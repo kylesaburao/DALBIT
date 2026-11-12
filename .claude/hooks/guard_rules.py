@@ -20,7 +20,7 @@ from __future__ import annotations
 import os
 import re
 
-from code_writes import python_targets
+from code_writes import Target, python_targets
 from shell_parse import SHELLS, WRITE_REDIRECTS, Command, parse, resolve
 
 # The gate's own files, by their repo paths (the gate names its baseline in tools/rs/gate/src/baseline.rs's BASELINE;
@@ -54,6 +54,9 @@ MJOB_GATE_CHECK = "gate"
 # Text that names a protected path in code: a file's name, or a folder's last two parts; DELETE_MENTIONS for a delete.
 DELETE_MENTIONS = (os.path.basename(BASELINE), "bin/" + GATE_BINARY, "rs/" + GATE_PACKAGE)
 MENTIONS = (*DELETE_MENTIONS, GATE_CACHE, *(path.split("/", 1)[1] for path in GATE_BUILDS))
+# A mention counts only as whole path parts: no path-name character touches either end, so "rs/gate" matches
+# "tools/rs/gate/src" and 'rs/gate' but not "study/gate.rs/gate" or "rs/gate.rs".
+PATH_NAME_CHARS = r"\w.\-"
 RUN_SUITES = "tools/rs/bin/run_suites"  # the wrapper; _runs also takes a binary named run_suites
 SUITES_NOT_FULL = ("--only", "--list", "--self-test-lock")
 SEOUL_PLAN = "seoul_plan.py"
@@ -389,19 +392,44 @@ def _restored_ancestor(sub: str, rest: list[str], base: str) -> str | None:
     return None
 
 
-def _code_writes(name: str, code: str) -> bool:
-    """Whether inline code writes or deletes the gate's files: for Python, a write or delete whose target names one,
-    or whose target code_writes can't know while the code names one; for other interpreters (and Python that doesn't
-    parse), any write in code that names one."""
+def _mention_pattern(mentions: tuple[str, ...]) -> re.Pattern[str]:
+    """Matches any of mentions as whole path parts (PATH_NAME_CHARS)."""
+    edge = f"[{PATH_NAME_CHARS}]"
+    return re.compile(f"(?<!{edge})(?:{'|'.join(map(re.escape, mentions))})(?!{edge})")
+
+
+MENTION = _mention_pattern(MENTIONS)
+DELETE_MENTION = _mention_pattern(DELETE_MENTIONS)
+
+
+def _resolves_to_gate(t: Target, cwd: str) -> bool:
+    """Whether a target, resolved against cwd as _protected does, is one of the gate's paths: its texts joined (a path
+    built from parts), or one text alone (a loop's alternatives). A lone text that is a protected folder itself counts
+    only as the whole target, since in a longer path (`join(d, "gate", "mod.rs")`) it is one part."""
+    joined = os.sep.join(t.texts)
+    if _protected(joined, cwd, t.deleting):
+        return True
+    for text in t.texts:
+        hit = _protected(text, cwd, t.deleting)
+        if hit and not (hit.endswith(os.sep) and resolve(text, cwd).endswith(os.sep + hit.rstrip(os.sep))):
+            return True
+    return False
+
+
+def _code_writes(name: str, code: str, cwd: str) -> bool:
+    """Whether inline code run in cwd writes or deletes the gate's files: for Python, a write or delete whose target
+    names one (MENTION, as whole path parts) or resolves to one (_resolves_to_gate), or whose target code_writes can't
+    know while the code names one; for other interpreters (and Python that doesn't parse), any write in code that
+    names one."""
     targets = python_targets(code) if PYTHONS.match(name) else None
     if targets is None:
-        return any(m in code for m in MENTIONS) and CODE_WRITES.search(code) is not None
+        return MENTION.search(code) is not None and CODE_WRITES.search(code) is not None
     for t in targets:
-        mentions = DELETE_MENTIONS if t.deleting else MENTIONS
+        mention = DELETE_MENTION if t.deleting else MENTION
         texts = [*t.texts, os.sep.join(t.texts)]
-        if any(m in text for m in mentions for text in texts):
+        if any(mention.search(text) for text in texts) or _resolves_to_gate(t, cwd):
             return True
-        if t.unknown and any(m in code for m in mentions):
+        if t.unknown and mention.search(code):
             return True
     return False
 
@@ -453,7 +481,7 @@ def _gate_write(cmd: Command) -> str | None:
     if INTERPRETERS.match(name):
         code, rest, script, module = _script(cmd)
         if code is not None:
-            if _code_writes(name, code):
+            if _code_writes(name, code, cwd):
                 return _gate_reason(f"inline {name} code that writes the gate's file")
         elif script is not None:
             positional = _positionals(rest)
