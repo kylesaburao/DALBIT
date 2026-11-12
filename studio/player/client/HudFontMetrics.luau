@@ -15,10 +15,10 @@
 -- API:
 --   HudFontMetrics.FIRST, HudFontMetrics.LAST   the character codes the rows hold (printable ASCII)
 --   HudFontMetrics.REFERENCE                    the size whose row a size without its own row scales from
---   HudFontMetrics.Key                          { Font, Weight, Sizes = { [size name]: px } }: the Kit.Display values
---                                               the rows were read at
---   HudFontMetrics.Sizes[px]                    a Row: LineHeight (px), Advance (px, Advance[code - FIRST + 1]) and
---                                               Widest (its widest capital's advance)
+--   HudFontMetrics.Key                          { HudFont, HudFontWeight, Sizes = { [size name]: px } }: the Kit.Display
+--                                               values the rows were read at
+--   HudFontMetrics.Sizes[px]                    a Row: Height (its line height, px), Advance (px, by character:
+--                                               Advance[code - FIRST + 1]) and Widest (its widest capital's advance)
 --   HudFontMetrics.width(text, px) -> number    `text`'s one-row width at text size `px`: the sum of its characters'
 --     advances in px's row, or in REFERENCE's scaled by px / REFERENCE when px has no row. A character outside FIRST to
 --     LAST (an accent, a symbol, a Hangul syllable) counts as the row's widest capital, an allowance on the wide side.
@@ -28,8 +28,8 @@
 -- studio/player/client/HudFontMetrics.luau in the project folder.
 local HudFontMetrics = {}
 
-export type Row = { LineHeight: number, Advance: { number }, Widest: number }
-export type Key = { Font: string, Weight: string, Sizes: { [string]: number } }
+export type Row = { Height: number, Advance: { number }, Widest: number }
+export type Key = { HudFont: string, HudFontWeight: string, Sizes: { [string]: number } }
 
 HudFontMetrics.FIRST = string.byte(" ")
 HudFontMetrics.LAST = string.byte("~")
@@ -38,8 +38,8 @@ HudFontMetrics.REFERENCE = 100
 local CAPITAL_FIRST, CAPITAL_LAST = string.byte("A"), string.byte("Z")
 
 HudFontMetrics.Key = table.freeze({
-	Font = "rbxasset://fonts/families/Montserrat.json",
-	Weight = "Medium",
+	HudFont = "rbxasset://fonts/families/Montserrat.json",
+	HudFontWeight = "Medium",
 	Sizes = table.freeze({ Title = 56, Message = 18, Chip = 14, Label = 12, Control = 24 }),
 }) :: Key
 
@@ -54,7 +54,7 @@ local function row(lineHeight: number, runs: { { number } }): Row
 	for code = CAPITAL_FIRST, CAPITAL_LAST do
 		widest = math.max(widest, advance[code - HudFontMetrics.FIRST + 1])
 	end
-	return table.freeze({ LineHeight = lineHeight, Advance = table.freeze(advance), Widest = widest })
+	return table.freeze({ Height = lineHeight, Advance = table.freeze(advance), Widest = widest })
 end
 
 HudFontMetrics.Sizes = table.freeze({

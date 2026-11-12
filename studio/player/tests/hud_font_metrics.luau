@@ -56,8 +56,8 @@ local function advance(px: number, char: string): number
 end
 
 test("the key is Kit.Display's HudFont, HudFontWeight and every tier's text size", function()
-	eq(KEY.Font, D.HudFont, "Kit.Display.HudFont (a new face needs a new Studio read)")
-	eq(KEY.Weight, D.HudFontWeight, "Kit.Display.HudFontWeight (a new weight needs a new Studio read)")
+	eq(KEY.HudFont, D.HudFont, "Kit.Display.HudFont (a new face needs a new Studio read)")
+	eq(KEY.HudFontWeight, D.HudFontWeight, "Kit.Display.HudFontWeight (a new weight needs a new Studio read)")
 	local tiers = string.split(D[NAME.Tiers], ",")
 	truthy(#tiers > 0, "Kit.Display.TextTiers names the tiers")
 	for _, tier in tiers do
@@ -75,7 +75,7 @@ test("every row holds each printable character, its line height and its widest c
 	truthy(M.Sizes[M.REFERENCE] ~= nil, "the REFERENCE row")
 	for px, r in M.Sizes do
 		eq(#r.Advance, M.LAST - M.FIRST + 1, px .. "'s advances")
-		eq(r.LineHeight, px, px .. "'s line height (Montserrat's at a whole px)")
+		eq(r.Height, px, px .. "'s line height (Montserrat's at a whole px)")
 		local widest = 0
 		for code = string.byte("A"), string.byte("Z") do
 			widest = math.max(widest, r.Advance[code - M.FIRST + 1])
