@@ -8,9 +8,9 @@
 -- new line when they don't; a group wider than the room stands alone on its line, narrowed to the room (its flexible
 -- column, GOALS' words or STATS' labels, gives way and its words end in an ellipsis). Lines stand `down` apart. Wide, each
 -- group keeps its own width and the groups stand `across` apart, so the content is as wide as its widest line and the
--- panel shrinks to it. Compact (the panel takes the whole width it is given, as the phone boards draw), a line fills
--- the room: its spare width goes into the gaps between its groups, and a line of one group widens that group to the
--- room, so no column stands empty. A divider stands centred in each gap between two groups of a line, as tall as it.
+-- panel shrinks to it. Compact (the panel takes the whole width it is given, as the phone boards draw), a line shares
+-- its spare width out into the gaps between its groups, each gap at most `most` (the groups keep their content's width;
+-- spare width past that lies at the line's end), and a line of one group widens that group to the room. A divider stands centred in each gap between two groups of a line, as tall as it.
 --   MoonTabFit.lines(widths, room, gap) -> { { number } }   the groups' indices by line
 --   MoonTabFit.place(sizes, room, gaps) -> Placement   each group's box and each divider's box, and the content's size
 --   MoonTabFit.key(placement) -> string   a placement's identity: its boxes to the px, so a tab knows when the
@@ -30,8 +30,8 @@
 --   MoonTabFit.content(placement, room) -> Fit   the content size the panel takes: the placement's, never past the
 --       room's height (the body scrolls the rest: `scrolls`)
 -- Types: Room (the body's mode and room: width and height, px; the lead above the first line), Size, Box (x, y, width,
--- height from the content's top left), Gaps (across: between groups on a line, ContentGroupGap; down: between lines,
--- BlockGap), Placement (lines, boxes by group index, dividers, width, height), Fit (width, height, scrolls).
+-- height from the content's top left), Gaps (across: between groups on a line, ContentGroupGap; most: the widest a
+-- compact line's gap grows, ContentGroupGapMost; down: between lines, BlockGap), Placement (lines, boxes by group index, dividers, width, height), Fit (width, height, scrolls).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonTabFit. Mirror of studio/player/client/MoonTabFit.luau in the
 -- project folder.
 local HudFontMetrics = require("./HudFontMetrics")
@@ -41,7 +41,7 @@ local MoonLayout = require("./MoonLayout")
 export type Room = { mode: MoonLayout.Mode, width: number, height: number, lead: number }
 export type Size = { width: number, height: number }
 export type Box = { x: number, y: number, width: number, height: number }
-export type Gaps = { across: number, down: number }
+export type Gaps = { across: number, most: number, down: number }
 export type Placement = {
 	lines: { { number } },
 	boxes: { Box },
@@ -85,7 +85,7 @@ function MoonTabFit.lines(widths: { number }, room: number, gap: number): { { nu
 end
 
 -- one line's groups placed from x 0 at y: their widths, and the gap between them (wide: `across`; compact: the line's
--- spare width shared out, a lone group widened to the room)
+-- spare width shared out up to `most`, a lone group widened to the room)
 local function placeLine(
 	line: { number },
 	sizes: { Size },
@@ -102,7 +102,7 @@ local function placeLine(
 	local spread = room.mode == COMPACT
 	local gap = gaps.across
 	if spread and #line > 1 then
-		gap = math.max(gaps.across, (room.width - natural) / (#line - 1))
+		gap = math.clamp((room.width - natural) / (#line - 1), gaps.across, math.max(gaps.across, gaps.most))
 	end
 	local x = 0
 	for k, i in line do

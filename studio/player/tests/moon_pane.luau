@@ -411,15 +411,19 @@ test("a Robux gift: CONFIRM, then Roblox's prompt to that recipient", function()
 	eq(m.phase, PHASE.Sent, "Sent")
 end)
 
-test("E: staff: EQUIP on top, BUY and GIFT as halves; EQUIP sends the equip", function()
-	local item = gat()
-	item.equippable = true
-	local m = machine(item)
-	eq(acts(view(m, item, ctx(0, 1240, true))), "Equip, Buy, Gift", "EQUIP, BUY | GIFT")
-	eq(acts(view(m, item, ctx(0, 35, true))), "Equip, Buy Unavailable, Gift Unavailable", "short: the halves rest")
-	local e = assert(MoonPaneRules.press(m, ACT.Equip, item, ctx(1, 1240, true)), "EQUIP asks")
-	eq(e.action, A.Equip, "Equip")
-end)
+-- item 188.5: ownership alone decides the main action, so a staff account's unowned item reads as anyone's
+test(
+	"E: staff: an item not owned leads with BUY (GET MOON while short), never EQUIP; an EQUIP press still asks",
+	function()
+		local item = gat()
+		item.equippable = true
+		local m = machine(item)
+		eq(acts(view(m, item, ctx(0, 1240, true))), "Buy, Gift", "BUY, then GIFT")
+		eq(acts(view(m, item, ctx(0, 35, true))), "GetMoon, Gift Unavailable", "short: GET MOON, GIFT resting")
+		local e = assert(MoonPaneRules.press(m, ACT.Equip, item, ctx(1, 1240, true)), "EQUIP asks")
+		eq(e.action, A.Equip, "Equip")
+	end
+)
 
 test("every failure reason goes where the boards put it", function()
 	local back = { [REASON.Short] = true, [REASON.Owned] = true, [REASON.NoGiftPass] = true, [REASON.Cancelled] = true }

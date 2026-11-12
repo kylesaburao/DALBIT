@@ -30,6 +30,7 @@ local MoonItemPaneRules = require("../client/MoonItemPaneRules")
 local MoonItemPaneView = require("../client/MoonItemPaneView")
 local MoonLayout = require("../client/MoonLayout")
 local MoonPaneRules = require("../client/MoonPaneRules")
+local MoonPreviewRules = require("../client/MoonPreviewRules")
 local MoonStoreRules = require("../client/MoonStoreRules")
 local ProfileResult = require("../../services/ReplicatedStorage/DalbitProfile/ProfileResult")
 local ScreenMatrix = require("./screen_matrix")
@@ -348,12 +349,9 @@ test("each state's stack and META line are its board's", function()
 	expect("C owned", EQ .. " / " .. G, T.Owned)
 	expect("C2 owned gift", EQ .. " / " .. G, T.Owned)
 	expect("D worn", T.Worn .. " Secondary Lit / " .. G, T.Worn)
-	expect("E staff", EQ .. " / " .. T.Buy .. " Spend | " .. G, nil)
-	expect(
-		"E staff short",
-		EQ .. " / " .. T.Buy .. " Spend Unavailable | " .. G .. " Unavailable",
-		T.Need .. " " .. moon(165)
-	)
+	-- a staff account's unowned item is any player's: BUY (or GET MOON while short) leads, never EQUIP (item 188.5)
+	expect("E staff", B .. " / " .. G, nil)
+	expect("E staff short", GM .. " / " .. G .. " Unavailable", T.Need .. " " .. moon(165))
 	expect("F robux", T.Buy .. " R$ 199 Robux main / " .. T.Gift .. " R$ 199 Secondary", nil)
 	expect("F2 no gift pass", T.Buy .. " R$ 99 Robux main / " .. T.ViewPass .. " Secondary", nil)
 	expect("G off sale", NoticeKind.Info .. " " .. T.NotOnSale, nil)
@@ -391,6 +389,26 @@ test("each state's stack and META line are its board's", function()
 	)
 	expect("O pack", T.Buy .. " R$ 249 Robux main / " .. T.Gift .. " R$ 249 Secondary", T.Becomes .. " " .. moon(2890))
 	expect("L moment full", T.Buy .. " R$ 99 Robux main Unavailable", T.StoreFull)
+end)
+
+-- item 188.5: ownership alone decides the main action, staff or not, at every balance
+test("an item not owned never shows EQUIP, for any account at any balance", function()
+	for _, c in CASES do
+		if c.item.owned or c.phase == PHASE.Bought then
+			continue
+		end
+		for _, staff in { false, true } do
+			local cx = table.clone(c.ctx)
+			cx.staff = staff
+			local v = MoonItemPaneView.view(machine(c), c.item, cx, T)
+			for _, b in MoonItemPaneView.buttons(v) do
+				check(
+					b.act ~= ACT.Equip,
+					string.format("%s (staff %s): EQUIP on an item not owned", c.name, tostring(staff))
+				)
+			end
+		end
+	end
 end)
 
 test("the header asks while a spend is asked or sent; the body is the preview, the list or the queue", function()
@@ -517,14 +535,32 @@ local function fitsButton(b: MoonItemPaneView.Button, width: number, what: strin
 	check(need <= width, string.format("%s: %s needs %.0f px of %.0f", what, words(b), need, width))
 end
 
--- the views track over the preview: its pills (the words and ChipPaddingX each side, never under ButtonHeight),
--- TrackPadding inside and between, its RingWidth line
-local function trackWidth(views: { string }): number
-	local w = 2 * (D.TrackPadding + D.RingWidth) + (#views - 1) * D.TrackPadding
-	for _, word in views do
-		w += math.max(D.ButtonHeight, estimate(word, HEADING_PX) + 2 * D.ChipPaddingX)
+-- the views' words' widths at HEADING (the track's Label-size words)
+local VIEW_TEXTS = { estimate(T.OnTable, HEADING_PX), estimate(T.OnShow, HEADING_PX) }
+
+-- the views' track as MoonPaneChrome stands it (MoonItemPaneRules.views): inside the preview, TrackPadding in, its
+-- options' words fitting their pills
+local function viewsFit(body: MoonItemPaneRules.Rect, what: string): MoonItemPaneRules.Views
+	local f = MoonItemPaneRules.views(body.width, body.height, VIEW_TEXTS, D, T)
+	local x = f.box
+	check(
+		x.x >= D.TrackPadding - 1e-6
+			and x.y >= D.TrackPadding - 1e-6
+			and x.x + x.width <= body.width - D.TrackPadding + 1e-6
+			and x.y + x.height <= body.height - D.TrackPadding + 1e-6,
+		string.format(
+			"%s: the views' track (%d x %d) leaves a %d x %d preview",
+			what,
+			x.width,
+			x.height,
+			body.width,
+			body.height
+		)
+	)
+	for _, t in VIEW_TEXTS do
+		check(t + 2 * f.padX <= x.width + 1e-6, what .. ": a view's words outgrow the track")
 	end
-	return w
+	return f
 end
 
 -- every shown element's box in a state, from the pane's blocks
@@ -551,8 +587,7 @@ local function boxes(v: MoonItemPaneView.View, b: MoonItemPaneRules.Blocks, comp
 	table.insert(out, box("body", b.body.x, b.body.y, b.body.width, b.body.height))
 	local inside = b.body.width - 2 * D.TrackPadding
 	if v.body.kind == BodyKind.Preview then
-		local views = { T.OnTable, T.OnShow }
-		check(trackWidth(views) <= inside, string.format("%s: the views' track in a %d preview", what, b.body.width))
+		viewsFit(b.body, what)
 		local bodyTag = v.body.tag
 		check(bodyTag == nil or estimate(bodyTag, PX.meta) <= inside, what .. ": the preview's tag")
 	end
@@ -721,6 +756,27 @@ test(
 		end
 	end
 )
+
+-- item 188.2: the views' track fits its column or stacks, at any preview width, and stands over the item
+test("the views' track fits any preview: across, then tighter, then stacked; on the preview's Overlay layer", function()
+	local seen: { [string]: boolean } = {}
+	local height = MoonItemPaneRules.blocks(Layout.Compact, 555, PX, D, T).body.height
+	-- down to the narrowest preview a stacked track fits: its widest words at the least padding, TrackPadding each side
+	local least = math.ceil(math.max(VIEW_TEXTS[1], VIEW_TEXTS[2]) + 2 * (T.CompactTabPaddingXMin + D.TrackPadding))
+	for w = 400, least, -1 do
+		local f = viewsFit({ x = 0, y = 0, width = w, height = height }, string.format("a %d px preview", w))
+		seen[if f.vertical then "stacked" elseif f.padX == T.TabPaddingX then "across" else "tighter"] = true
+	end
+	check(seen.across and seen.tighter and seen.stacked, "every layout of the views' track is reached")
+	local L = MoonPreviewRules.Layer
+	check(L.Overlay > L.View and L.Overlay > L.Title and L.Overlay > L.Glow, "the overlay stands over the item")
+end)
+
+-- item 188.3: the item stands on the pane's opaque backing, never on the world through the glass
+test("the preview's backing is the Solid plate", function()
+	eq(MoonItemPaneRules.Backing, "Solid", "the backing's plate role")
+	check(D.PlateSolidTransparency < D.PlatePanelTransparency, "the Solid plate is the more opaque")
+end)
 
 test(
 	"every state at every size: nothing overlaps, everything inside the pane, the pane inside its panel and screen",

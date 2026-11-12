@@ -43,14 +43,13 @@ local MoonStatsTab = {}
 
 local D, V = Kit.Display, Kit.MoonPanel
 local Children = Fusion.Children
-local GAPS: MoonTabFit.Gaps = { across = V.ContentGroupGap, down = D.BlockGap }
+local GAPS: MoonTabFit.Gaps = { across = V.ContentGroupGap, most = V.ContentGroupGapMost, down = D.BlockGap }
 local HEIGHTS: HudListRules.Heights = D
 local ROOM = MoonTabFit.roomTokens(V, D)
 local MEASURE = MoonTabFit.measure(D)
 local STATS = MoonNames.Tab.Stats
 local CLEAR = 1 -- a fully clear frame (Roblox's transparency scale)
-local CLASS = table.freeze({ Frame = "Frame", List = "UIListLayout", Padding = "UIPadding" })
-local LEFT_MIDDLE, RIGHT_MIDDLE = Vector2.new(0, 0.5), Vector2.new(1, 0.5)
+local CLASS = table.freeze({ Frame = "Frame", List = "UIListLayout", Padding = "UIPadding", Flex = "UIFlexItem" })
 
 local function clear(scope: Scope, props: { [any]: any }): Frame
 	props.BackgroundTransparency = CLEAR
@@ -58,12 +57,23 @@ local function clear(scope: Scope, props: { [any]: any }): Frame
 	return scope:New(CLASS.Frame)(props) :: Frame
 end
 
--- a group's heading: its words at the left, its state (META, Rest) at the right, RowGap in from the group's edges
+-- a group's heading: its words filling the left (HudType.Label's fit: a tier down, then cut, never past their box), its
+-- state (META, Rest) at the right, RowGap in from the group's edges and RowGap after the words
 local function heading(scope: Scope, g: MoonContentRules.Group): Frame
-	local words = HudType.Label(scope, { spec = { tier = HudNames.Tier.Heading, text = g.heading } })
-	words.AnchorPoint, words.Position = LEFT_MIDDLE, UDim2.fromScale(0, 0.5)
+	local words = HudType.Label(scope, { spec = { tier = HudNames.Tier.Heading, text = g.heading }, fit = {} })
+	scope:Hydrate(words)({
+		LayoutOrder = 1,
+		Size = UDim2.fromScale(0, 1),
+		[Children] = { scope:New(CLASS.Flex)({ FlexMode = Enum.UIFlexMode.Fill }) },
+	})
 	local kids: { Fusion.Child } = {
 		scope:New(CLASS.Padding)({ PaddingLeft = UDim.new(0, D.RowGap), PaddingRight = UDim.new(0, D.RowGap) }),
+		scope:New(CLASS.List)({
+			FillDirection = Enum.FillDirection.Horizontal,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, D.RowGap),
+		}),
 		words,
 	}
 	local state = g.state
@@ -72,7 +82,7 @@ local function heading(scope: Scope, g: MoonContentRules.Group): Frame
 			scope,
 			{ spec = { tier = HudNames.Tier.Meta, strength = HudNames.Strength.Rest, text = state } }
 		)
-		tag.AnchorPoint, tag.Position = RIGHT_MIDDLE, UDim2.fromScale(1, 0.5)
+		tag.LayoutOrder = 2
 		table.insert(kids, tag)
 	end
 	return clear(scope, { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, D.LabelHeight), [Children] = kids })

@@ -12,7 +12,8 @@
 --   - hovered by the mouse at rest (MouseEnter while a mouse is the last input; a touch never hovers): the ring at
 --     HoverRingTransparency, the icon Primary, and the label shown as a Small HudChips pill RowGap left of the disc's
 --     outer edge, centred on it (HudLayout.hoverLabel), fading in and out over the HUDs' fade (Kit.Settings.Client.FadeTime);
---     whether the label shows is EdgeDiscRules.look's;
+--     whether the label shows is EdgeDiscRules.look's; its words stand in EdgeDiscRules.labelWidth's box, and the
+--     pill is not Visible once hidden (EdgeDiscRules.labelShown), so a hidden label covers no panel under it;
 --   - at rest: the ring Rest and the icon in the Secondary text role, its glow by its motion (HudNames.Motion): Still,
 --     or Breathe (BreathePeriod) and Pulse (PulsePeriod), where a faint second ring just outside the disc (brief 36
 --     answer 14: a glow is a faint second ring, no blur) rises to RuleTransparency and back while the ring rises to
@@ -158,6 +159,13 @@ local function apply(disc: Disc, tween: TweenInfo?)
 	local look = EdgeDiscRules.look(disc.state, disc.hovered, disc.rest, disc.reduce)
 	if disc.pill.shown ~= look.label then
 		HudChips.show(disc.pill, look.label, tween)
+		-- a hidden label leaves the screen once its fade ends (EdgeDiscRules.labelShown), so it covers nothing under it
+		disc.pill.root.Visible = EdgeDiscRules.labelShown(look.label, tween ~= nil)
+		if not look.label and tween ~= nil then
+			task.delay(tween.Time, function()
+				disc.pill.root.Visible = EdgeDiscRules.labelShown(disc.pill.shown, false)
+			end)
+		end
 	end
 	if look.ring == Ring.Unavailable then
 		HudText.ringRole(disc.ring, HudText.RingRole.Disabled)
@@ -286,12 +294,16 @@ function EdgeDisc.new(parent: Instance?, opts: Options): Disc
 	icon.AnchorPoint = CENTRE
 	icon.Position = UDim2.fromScale(0.5, 0.5)
 	local pill = HudChips.pill(art, { text = opts.label, size = HudNames.PillSize.Small })
+	-- the words' own box, a whole px wider than they are (EdgeDiscRules.labelWidth), never the engine's exact fit
+	pill.label.AutomaticSize = Enum.AutomaticSize.None
+	pill.label.Size = UDim2.new(0, EdgeDiscRules.labelWidth(opts.label, HudLook.number(N.LabelTextSize)), 1, 0)
 	pill.root.AnchorPoint = Vector2.new(1, 0.5)
 	-- from the face's right edge, which stands the ring's width inside the disc's
 	local ringW = HudLook.number(N.RingWidth)
 	local fromFace = HudLayout.hoverLabel(size, HudLook.number(N.RowGap)) - ringW
 	pill.root.Position = UDim2.new(1, -fromFace, 0.5, 0)
 	HudChips.show(pill, false)
+	pill.root.Visible = EdgeDiscRules.labelShown(false, false)
 	local disc: Disc = {
 		root = root,
 		ring = ring,

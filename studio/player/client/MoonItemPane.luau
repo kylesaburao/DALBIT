@@ -4,7 +4,8 @@
 -- section 6 "the MOON item pane"): one HudPane composed only of the house components, driven by one state object, the
 -- pane's MoonItemPaneView.View. It builds no control of its own:
 --   - header: HudPaneHeader (the TITLE, the slot word or @username as its tag, BACK on the compact pane);
---   - preview slot (the body): a clear frame the caller mounts the item's preview and its views' track into, GIFT TO's
+--   - preview slot (the body): a frame on the pane's opaque backing (MoonItemPaneRules.Backing, CornerRadius corners)
+--     the caller mounts the item's preview and its views' track into, GIFT TO's
 --     HudList of pick rows (or, nobody to gift to, a HudNotice in its place) or a moment's queue as a HudList, one shown
 --     at a time by the view's body kind;
 --   - price: HudPriceBlock (absent for an item with no price);
@@ -22,8 +23,8 @@
 --     The ItemPane: root (place it with its Position and AnchorPoint), preview (the frame the item's preview mounts
 --     into), focus(view) -> GuiObject? (the button or row the view's focus names, for the gamepad) and back() ->
 --     GuiObject? (the header's BACK).
--- Kit values: Kit.MoonPanel's ItemPreviewHeight and ItemStackSlots; Kit.Display's spacing through MoonItemPaneRules
--- and the tiers' text sizes.
+-- Kit values: Kit.MoonPanel's ItemPreviewHeight and ItemStackSlots; Kit.Display's spacing through MoonItemPaneRules,
+-- CornerRadius and the tiers' text sizes.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonItemPane. Mirror of studio/player/client/MoonItemPane.luau in the
 -- project folder.
 local Fusion = require("../Packages/Fusion")
@@ -206,7 +207,13 @@ function MoonItemPane.new(scope: HudProps.Scope, props: Props): ItemPane
 			return v.body.empty ~= nil
 		end),
 	})
-	local body = clear(scope, NAME.Body, bodyH, { preview, list, empty })
+	local body = clear(scope, NAME.Body, bodyH, {
+		preview,
+		list,
+		empty,
+		scope:New("UICorner")({ CornerRadius = UDim.new(0, D.CornerRadius) }),
+	})
+	HudText.plate(body, MoonItemPaneRules.Backing)
 	local hasPrice = scope:Computed(function(use): boolean
 		return use(view).price ~= nil
 	end)

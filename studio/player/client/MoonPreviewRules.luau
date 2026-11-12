@@ -6,6 +6,9 @@
 --   MoonPreviewRules.Kind.<k>      Wearable, TableItem, Dance, Emote, Title, Icon, PhotoFilters, Card
 --   MoonPreviewRules.View.<v>      OnMe, OnShow, OnTable
 --   MoonPreviewRules.Role.<r>      Pane (the item pane's preview), Card (a grid card's picture)
+--   MoonPreviewRules.Layer.<l>     the preview frame's ZIndex layers, bottom to top: Glow (the picture and its glow),
+--                                  View (the scene, an icon), Title, Overlay (the controls on the preview: its views'
+--                                  track, a gift's tag), so the item never draws over a control (item 188.2)
 --   MoonPreviewRules.Source.<s>    Item (a catalogue item), Pass, Pack, Moment (STORE's), Star (an ALBUM card)
 --   MoonPreviewRules.spec(item, catalogue, kinds) -> Spec   an item's preview: its kind; the views it offers (a wearable
 --       ON ME and ON SHOW, a table item ON TABLE and ON SHOW, a dance, an emote, a title and PHOTO EXTRAS the avatar
@@ -73,6 +76,7 @@ MoonPreviewRules.Role = table.freeze({
 	Pane = "Pane" :: Role,
 	Card = "Card" :: Role,
 })
+MoonPreviewRules.Layer = table.freeze({ Glow = 1, View = 2, Title = 3, Overlay = 4 })
 MoonPreviewRules.Source = table.freeze({
 	Item = "Item" :: Source,
 	Pass = "Pass" :: Source,

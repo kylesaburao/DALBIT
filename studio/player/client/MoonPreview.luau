@@ -108,7 +108,7 @@ local NEUTRAL_TINT = Color3.new(1, 1, 1) -- a ViewportFrame's ImageColor3 with n
 local CENTRE = Vector2.new(0.5, 0.5)
 local BOTTOM_CENTRE = Vector2.new(0.5, 1) -- a title stands on the point over the head
 local CORNERS = 8 -- a part's box corners, which the glow's rect is drawn round
-local Z_GLOW, Z_VIEW, Z_TITLE = 1, 2, 3
+local Z_GLOW, Z_VIEW, Z_TITLE = MoonPreviewRules.Layer.Glow, MoonPreviewRules.Layer.View, MoonPreviewRules.Layer.Title
 local TRACK_FADE = 0 -- seconds: a preview's loop starts at once, with no blend from the copy's pose
 -- the house glyph a STORE entry shows until its icon is uploaded (brief 61 Q9)
 local GLYPH: { [MoonPreviewRules.Source]: string } = table.freeze({

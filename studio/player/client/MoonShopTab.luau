@@ -32,7 +32,9 @@ local DisplayRules = require("../DalbitProfile/DisplayRules")
 local Kit = require("../DalbitShared/Kit")
 local SayOnce = require("../DalbitShared/SayOnce")
 
+local HudFontMetrics = require("./HudFontMetrics")
 local HudText = require("./HudText")
+local HudTypeRules = require("./HudTypeRules")
 local MoonCard = require("./MoonCard")
 local MoonFade = require("./MoonFade")
 local MoonHudState = require("./MoonHudState")
@@ -58,6 +60,7 @@ local MoonShopTab = {}
 
 local MODULE = "MoonShopTab: "
 local TIER = MoonType.Tier
+local TEXT_SIZE = "TextSize" -- a text size name's px in Kit.Display: <Size>TextSize
 local PLACE = MoonShopRules.Place
 local CARD = MoonCard.State
 local CLEAR = 1
@@ -174,12 +177,23 @@ local function pick(l: Lanes, c: Card)
 	end
 end
 
--- a slot's heading: its word on the TITLE tier, its count TAG at the right
-local function heading(into: Frame, s: Section, look: MoonLook.Look)
+-- a slot's heading: its word on the TITLE tier filling the row (cut at its end, never past its box), its count TAG at
+-- the right in its own box (HudTypeRules.box: never the engine's exact fit), RowGap apart
+local function heading(into: Frame, s: Section, look: MoonLook.Look, D: any)
+	look.list(into, D.RowGap, true).VerticalAlignment = Enum.VerticalAlignment.Center
 	local word = look.text(into, TIER.Title, s.slot)
-	word.AnchorPoint, word.Position = Vector2.new(0, 0.5), UDim2.fromScale(0, 0.5)
+	word.AutomaticSize = Enum.AutomaticSize.None
+	word.Size = UDim2.fromScale(0, 1)
+	word.TextTruncate = Enum.TextTruncate.AtEnd
+	word.LayoutOrder = 1
+	local fill = Instance.new("UIFlexItem")
+	fill.FlexMode = Enum.UIFlexMode.Fill
+	fill.Parent = word
 	local count = look.text(into, TIER.Tag, s.count)
-	count.AnchorPoint, count.Position = Vector2.new(1, 0.5), UDim2.fromScale(1, 0.5)
+	local px: number = D[MoonType.look(TIER.Tag).size .. TEXT_SIZE]
+	count.AutomaticSize = Enum.AutomaticSize.None
+	count.Size = UDim2.new(0, HudTypeRules.box(string.upper(s.count), px, HudFontMetrics.width), 1, 0)
+	count.LayoutOrder = 2
 end
 
 -- a row of cards (wide) or tiles (compact), CardColumns across CardGap apart, each with its item's still preview
@@ -241,7 +255,7 @@ local function grid(l: Lanes, laneFrame: Frame, compact: boolean): MoonScroller.
 			height = r.height,
 			build = function(into: Frame)
 				if r.heading then
-					heading(into, l.list[r.section], look)
+					heading(into, l.list[r.section], look, l.draw.D)
 				else
 					cardRow(l, into, r, compact)
 				end

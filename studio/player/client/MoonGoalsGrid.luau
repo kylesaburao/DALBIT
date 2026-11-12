@@ -3,10 +3,11 @@
 -- which column group each section stands in, each section's HudList action rows and each group's size. Pure Luau on
 -- plain values, no Roblox API, so the offline tests (studio/player/tests/moon_content.luau, moon_tab_fit.luau) drive it;
 -- MoonGoalsTab draws from it and MoonTabFit stands the groups in the panel's room. Sizes are px at ReferenceHeight.
--- A section is its heading (LabelHeight) over a HudList of its rows (HudListRules.height: ButtonHeight rows RowGap
--- apart, padded RowGap all round). A row is HudList's action row: RowGap list padding and ChipPaddingX inside each side,
--- the goal's words (VALUE, the part that gives way when the group is narrowed), its count (META) and its reward (a
--- VALUE Amount) RowGap apart, then the list's action column (RowActionWidth: a Row SWAP or INVITE, or a DONE tag). A
+-- A section is its heading (LabelHeight) over a HudList of its rows (HudListRules.listHeight: the GOALS boards' pitch,
+-- a row with a button ButtonHeight and every other ListLineHeight, no gap between them, padded RowGap all round). A row
+-- is HudList's action row, every goal with its count and reward: RowGap list padding and ChipPaddingX inside each side,
+-- the goal's words (HEADING, as the boards draw them; the part that gives way when the group is narrowed), its count
+-- (META) and its reward (a VALUE Amount) RowGap apart, then the list's action column (RowActionWidth: a Row SWAP or INVITE, or a DONE tag). A
 -- heading has the same insets, its words (HEADING) and its bonus (META words and Amount) GoalsHeadingGap apart, the
 -- bonus on the rows' right edge.
 --   MoonGoalsGrid.Tier.<part>   each part's text tier: Words, Count, Reward, Heading, Bonus
@@ -20,8 +21,9 @@
 --   MoonGoalsGrid.rowWidth(row, amounts, measure, T) -> (width, fixed)   a row's natural width and the part of it that never
 --       gives way (all but its words)
 --   MoonGoalsGrid.headingWidth(heading, measure, T) -> number   a heading's natural width
---   MoonGoalsGrid.sectionHeight(rows, H) -> number   a section's height: its heading and its list of `rows` rows
---   MoonGoalsGrid.groupHeight(sectionRows, H) -> number   a group's sections (their row counts) SectionGap apart
+--   MoonGoalsGrid.sectionHeight(rows, H) -> number   a section's height: its heading and its list of `rows` (its
+--       HudList rows)
+--   MoonGoalsGrid.groupHeight(sectionRows, H) -> number   a group's sections (each its HudList rows) SectionGap apart
 --   MoonGoalsGrid.groups(sections, wide, P) -> { Group }   the payload's sections as the column groups the tab draws:
 --       split's groups, BRING A FRIEND last in the group of the untimed sections (its last section's, or the last group's
 --       when every section is timed), each with its sections' rows, width, fixed width and height
@@ -41,7 +43,13 @@ export type Heading = { words: string, bonus: string? }
 -- Kit.MoonPanel's row and heading insets and gaps (HudList's anatomy, components.md "ListRow")
 export type Tokens = { RowGap: number, ChipPaddingX: number, RowActionWidth: number, GoalsHeadingGap: number }
 -- Kit.Display's heights and gaps a group's height reads
-export type Heights = { ButtonHeight: number, RowGap: number, LabelHeight: number, SectionGap: number }
+export type Heights = {
+	ButtonHeight: number,
+	RowGap: number,
+	LabelHeight: number,
+	ListLineHeight: number,
+	SectionGap: number,
+}
 export type Row = {
 	words: string,
 	have: number,
@@ -84,10 +92,10 @@ export type Group = {
 
 local MoonGoalsGrid = {}
 
--- each part's text tier (components.md 1.2; HudList's action row): a goal's words VALUE, its count META, its reward a
--- VALUE Amount; a heading HEADING with its bonus META
+-- each part's text tier (components.md 1.2; HudList's action row): a goal's words HEADING (the GOALS boards' rows), its
+-- count META, its reward a VALUE Amount; a heading HEADING with its bonus META
 MoonGoalsGrid.Tier = table.freeze({
-	Words = HudNames.Tier.Value,
+	Words = HudNames.Tier.Heading,
 	Count = HudNames.Tier.Meta,
 	Reward = HudNames.Tier.Value,
 	Heading = HudNames.Tier.Heading,
@@ -174,11 +182,11 @@ function MoonGoalsGrid.headingWidth(heading: Heading, measure: Measure, T: Token
 	return math.ceil(w)
 end
 
-function MoonGoalsGrid.sectionHeight(rows: number, H: Heights): number
-	return H.LabelHeight + HudListRules.height(rows, H.ButtonHeight, H.RowGap)
+function MoonGoalsGrid.sectionHeight(rows: { HudTypes.ListRowSpec }, H: Heights): number
+	return H.LabelHeight + HudListRules.listHeight(rows, H)
 end
 
-function MoonGoalsGrid.groupHeight(sectionRows: { number }, H: Heights): number
+function MoonGoalsGrid.groupHeight(sectionRows: { { HudTypes.ListRowSpec } }, H: Heights): number
 	local h = math.max(#sectionRows - 1, 0) * H.SectionGap
 	for _, rows in sectionRows do
 		h += MoonGoalsGrid.sectionHeight(rows, H)
@@ -189,7 +197,6 @@ end
 local function groupOf(sections: { Section }, indices: { number }, invite: boolean, P: Plan): Group
 	local W = P.words
 	local group: Group = { sections = indices, rows = {}, invite = invite, width = 0, fixed = 0, height = 0 }
-	local counts: { number } = {}
 	for k, i in indices do
 		local section = sections[i]
 		local bonusWords, bonus = GoalsRowText.bonusWords(W, section), GoalsRowText.bonus(section)
@@ -204,9 +211,8 @@ local function groupOf(sections: { Section }, indices: { number }, invite: boole
 			group.width, group.fixed = math.max(group.width, w), math.max(group.fixed, fixed)
 		end
 		group.rows[k] = rows
-		counts[k] = #rows
 	end
-	group.height = MoonGoalsGrid.groupHeight(counts, P.H)
+	group.height = MoonGoalsGrid.groupHeight(group.rows, P.H)
 	return group
 end
 

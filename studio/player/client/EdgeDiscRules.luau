@@ -27,10 +27,16 @@
 --   EdgeDiscRules.glowAt(level, rest, lit, clear, peak) -> (ring, glow): the main ring's and the glow ring's
 --                             transparency for a level 0..1 (held to 0..1): the ring from `rest` (0) to `lit` (1), the
 --                             glow from `clear` (0) to `peak` (1), with Kit.Display's strengths passed in
+--   EdgeDiscRules.labelWidth(words, px) -> number: the hover label's box width, px: HudTypeRules.box of its words in
+--                             capitals (HudFontMetrics), never the engine's exact AutomaticSize fit
+--   EdgeDiscRules.labelShown(shown, fading) -> boolean: whether the hover label's pill is Visible: while shown, or
+--                             while it fades out; a hidden label is not on screen, so it covers nothing under it
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EdgeDiscRules. Mirror of studio/player/client/EdgeDiscRules.luau in
 -- the project folder.
+local HudFontMetrics = require("./HudFontMetrics")
 local HudLayout = require("./HudLayout")
 local HudNames = require("./HudNames")
+local HudTypeRules = require("./HudTypeRules")
 
 local Motion = HudNames.Motion
 
@@ -48,6 +54,14 @@ local Ring: { Rest: Ring, Hover: Ring, Lit: Ring, Unavailable: Ring } = table.fr
 export type Look = { ring: Ring, icon: HudNames.State, motion: HudNames.Motion, label: boolean }
 
 local EdgeDiscRules = {}
+
+function EdgeDiscRules.labelWidth(words: string, px: number): number
+	return HudTypeRules.box(string.upper(words), px, HudFontMetrics.width)
+end
+
+function EdgeDiscRules.labelShown(shown: boolean, fading: boolean): boolean
+	return shown or fading
+end
 
 EdgeDiscRules.Ring = Ring
 

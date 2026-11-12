@@ -32,6 +32,13 @@
 --   MoonItemPaneRules.titleRoom(headerW, backW, tagW, D) -> px   the title's one line in the PaneHeader: what BACK
 --       (backW, 0 without) and the tag (tagW, 0 without) leave, RowGap after BACK and before the tag (the header's
 --       parts' gap); a title wider steps down a tier, then cuts (HudType's fit, item 186.3)
+--   MoonItemPaneRules.views(bodyW, bodyH, texts, D, P) -> Views   the preview's views' track (ON TABLE, ON SHOW: the words'
+--       widths `texts` at HEADING, px) at the preview's foot, TrackPadding in: across at P.TabPaddingX where it fits the
+--       preview's width inside TrackPadding, else at P.CompactTabPaddingXMin, else stacked (one option under another, as
+--       wide as the widest, never wider than the preview); its box from the preview's top left (item 188.2: it fits its
+--       column or stacks, never cut at the preview's edge)
+--   MoonItemPaneRules.Backing   the preview's backing plate role (HudText.PlateRole's Solid): the item stands on the
+--       pane's opaque surface, never on the world through the glass (item 188.3)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonItemPaneRules. Mirror of studio/player/client/MoonItemPaneRules.luau
 -- in the project folder.
 local HudNames = require("./HudNames")
@@ -52,6 +59,8 @@ export type Sizes = {
 	RowGap: number,
 	SectionGap: number,
 	BlockGap: number,
+	TrackPadding: number,
+	RingWidth: number,
 }
 -- the tiers' text sizes, px (Kit.Display's Tier<Name>Size read through HudLook.tier): TITLE, VALUE and META
 export type TierPx = { title: number, value: number, meta: number }
@@ -59,6 +68,10 @@ export type TierPx = { title: number, value: number, meta: number }
 export type Lane = { ItemPreviewHeight: number, ItemStackSlots: number }
 -- a stack slot's halves (a Pair row's keep and commit)
 export type Halves = { left: Rect, right: Rect }
+-- Kit.MoonPanel's tab paddings the views' track takes (its full one and the least)
+export type ViewPads = { TabPaddingX: number, CompactTabPaddingXMin: number }
+-- the views' track: its options' padding, whether it stacks, and its box in the preview
+export type Views = { padX: number, vertical: boolean, box: Rect }
 export type Blocks = {
 	header: Rect,
 	body: Rect,
@@ -73,6 +86,7 @@ export type Blocks = {
 local Layout = HudNames.PaneLayout
 
 local MoonItemPaneRules = {}
+MoonItemPaneRules.Backing = "Solid" :: HudTypes.Plate
 
 function MoonItemPaneRules.profile(mode: MoonLayout.Mode): HudNames.PaneLayout
 	return if mode == MoonLayout.Mode.Wide then Layout.Tall else Layout.Compact
@@ -191,6 +205,33 @@ function MoonItemPaneRules.titleRoom(headerW: number, backW: number, tagW: numbe
 		room -= tagW + D.RowGap
 	end
 	return room
+end
+
+-- the views' track across at padX: its options (each its words and padX either side, never under ButtonHeight), the
+-- house track's TrackPadding inside and between them and its RingWidth line (MoonLayout.trackWidth)
+local function across(texts: { number }, padX: number, D: Sizes): number
+	local spacing = { padding = D.TrackPadding, gap = D.TrackPadding, line = D.RingWidth, padX = padX }
+	return MoonLayout.trackWidth(texts, D.ButtonHeight, spacing, padX)
+end
+
+function MoonItemPaneRules.views(bodyW: number, bodyH: number, texts: { number }, D: Sizes, P: ViewPads): Views
+	local inside = bodyW - 2 * D.TrackPadding
+	local least = math.min(P.TabPaddingX, P.CompactTabPaddingXMin)
+	local function at(w: number, h: number): Rect
+		return rect(D.TrackPadding, bodyH - D.TrackPadding - h, w, h)
+	end
+	for _, padX in { P.TabPaddingX, least } do
+		local w = across(texts, padX, D)
+		if w <= inside then
+			return { padX = padX, vertical = false, box = at(w, D.ButtonHeight + 2 * (D.TrackPadding + D.RingWidth)) }
+		end
+	end
+	local widest = 0
+	for _, t in texts do
+		widest = math.max(widest, math.max(D.ButtonHeight, t + 2 * least))
+	end
+	local h = #texts * D.ButtonHeight + math.max(0, #texts - 1) * D.TrackPadding
+	return { padX = least, vertical = true, box = at(math.min(widest, inside), h) }
 end
 
 return table.freeze(MoonItemPaneRules)
