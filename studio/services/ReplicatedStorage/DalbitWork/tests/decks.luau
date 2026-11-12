@@ -359,7 +359,7 @@ end)
 
 test("handed: the line chip's deck while claimed refuses NEXT, SKIP, pads and CROSSFADE, never HYPE", function()
 	-- catches a claimed hall deck still taking a press the mixer owns, HYPE refused to the mixer, or a deck refusing
-	-- anything while unclaimed or off the line chip (ECLIPSE's)
+	-- anything while unclaimed
 	local V2 = WorkNames.DeckVerb
 	eq(DeckRules.handed(true, true), true, "the line chip, claimed")
 	eq(DeckRules.handed(true, false), false, "unclaimed")
@@ -371,16 +371,13 @@ test("handed: the line chip's deck while claimed refuses NEXT, SKIP, pads and CR
 	for _, verb in V2 do
 		eq(DeckRules.handedRefuses(false, verb, V2.Hype), false, verb .. " while not handed")
 	end
-	local hallLine, eclipseLine = nil, nil
+	local hallLine = nil
 	for _, chip in W.Chips do
 		if chip.id == "HallDj" then
 			hallLine = chip.line
-		elseif chip.id == "EclipseDj" then
-			eclipseLine = chip.line
 		end
 	end
 	eq(hallLine, true, "the hall's chip is the line chip")
-	eq(eclipseLine, nil, "ECLIPSE's is untouched")
 	eq(type(D.RefusalWords[WorkNames.DeckRefusal.Handed]), "string", "a handed refusal has its word")
 end)
 

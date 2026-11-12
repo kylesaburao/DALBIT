@@ -296,32 +296,9 @@ test("clockIn: one shift a player; clockOut frees the entry", function()
 	eq(WorkRules.clockOut(book, "p1"), nil, "nothing more")
 end)
 
-test("the ECLIPSE deck is a seat chip: kept whole with its role, OPEN until held or closed by the club", function()
-	local seat = chipOf(chips, "EclipseDj")
-	assert(seat ~= nil and seat.seat == true, "EclipseDj is a seat chip")
-	eq(seat.role, WorkNames.Role.Dj, "its role")
-	eq(seat.deck, Kit.ClubLife.SoundZone, "its deck is ECLIPSE's zone")
-	eq(chipOf(chips, "HallDj").role, WorkNames.Role.Dj, "the hall's Dj role is the same word")
-	eq(seat.names[1], "EclipseDj", "its one seat is named by the chip")
-	assert(WorkRules.entry(N.Staff, seat.id) == nil, "no roster entry stands behind it")
-	local book = WorkRules.new()
-	eq(WorkRules.state(book, seat), WorkNames.State.Open, "open")
-	book.closed[seat.id] = true
-	eq(WorkRules.state(book, seat), WorkNames.State.Full, "FULL while the club says closed")
-	book.closed[seat.id] = nil
-	local s = WorkRules.clockIn(book, "p1", seat, seat.id, 0, AT)
-	assert(s ~= nil and s.role == WorkNames.Role.Dj, "a player takes the seat as a Dj")
-	eq(WorkRules.state(book, seat), WorkNames.State.Full, "FULL while held")
-	local hall = chipOf(chips, "HallDj")
-	eq(WorkRules.state(book, hall), WorkNames.State.Line, "the hall deck is its own chip: the DJ line's")
-	local ended = WorkRules.clockOut(book, "p1")
-	assert(ended ~= nil and ended.chip == "EclipseDj", "the seat's shift ends")
-	eq(WorkRules.state(book, seat), WorkNames.State.Open, "open again")
-end)
-
 test("the line chip: the hall's alone; Line from a fresh book, claimed or not, so no one clocks into it", function()
-	-- catches a line chip on ECLIPSE's deck, or a line chip that reads OPEN on a fresh server (no DJ line has claimed
-	-- the hall yet), where a WORK press would clock in the old way and take the NPC name a called DJ's seat needs
+	-- catches a second line chip, or a line chip that reads OPEN on a fresh server (no DJ line has claimed the hall
+	-- yet), where a WORK press would clock in the old way and take the NPC name a called DJ's seat needs
 	local lineChips = {}
 	for _, chip in chips do
 		if chip.line == true then
@@ -422,15 +399,18 @@ test("heir: a seat apart never takes the NPC's name, in either order (catches th
 	end
 end)
 
-test("CROSSFADE is the hall deck's alone: ECLIPSE's seat chip has none", function()
+test("the line chip is the one deck chip, and CROSSFADE is its alone", function()
+	-- catches a deck reached other than through the DJ line (a chip with a deck that is not the line's), or a CROSSFADE
+	-- chip with no zone
 	for _, chip in W.Chips do
+		if chip.deck ~= nil then
+			eq(chip.line, true, chip.id .. ": a deck chip is the DJ line's")
+		end
 		if chip.fade == true then
-			assert(chip.deck ~= nil and chip.seat ~= true, chip.id .. ": a CROSSFADE deck is a roster chip with a zone")
-			assert(chip.deck ~= Kit.ClubLife.SoundZone, chip.id .. ": ECLIPSE's saved shows follow one track at a time")
+			assert(chip.deck ~= nil, chip.id .. ": a CROSSFADE deck is a chip with a zone")
 		end
 	end
 	eq(chipOf(W.Chips, "HallDj").fade, true, "the hall keeps CROSSFADE")
-	eq(chipOf(W.Chips, "EclipseDj").fade, nil, "ECLIPSE has none")
 	eq(W.Decks.Fade.Least, 4, "4 to 16 s")
 	eq(W.Decks.Fade.Most, 16, "4 to 16 s")
 end)

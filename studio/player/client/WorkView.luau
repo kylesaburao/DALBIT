@@ -77,7 +77,6 @@ export type ChipRow = {
 	deck: string?,
 	role: string?,
 	fade: boolean?,
-	seat: boolean?,
 	line: boolean?,
 }
 export type Names = typeof(require("../DalbitWork/WorkNames"))
