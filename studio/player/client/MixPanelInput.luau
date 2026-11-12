@@ -52,7 +52,10 @@ local TAB_OF = table.freeze({
 })
 local STEP_UP, STEP_DOWN = 1, -1
 -- the deck control a key stands for, whose access it follows (the nudges are the jog's)
-local KEY_PART = table.freeze({ [Verb.Cue] = DeckPart.Cue, [Verb.Play] = DeckPart.Play })
+local keyPart: { [string]: string } = {}
+keyPart[Verb.Cue] = DeckPart.Cue
+keyPart[Verb.Play] = DeckPart.Play
+local KEY_PART = table.freeze(keyPart)
 -- the D-pad's moves: MixPanelNames.focusGraph's link names, and each one's step across a row (-1 left, 1 right)
 local DIRECTION = table.freeze({ Up = "Up", Down = "Down", Left = "Left", Right = "Right" })
 local ACROSS = table.freeze({ [DIRECTION.Left] = -1, [DIRECTION.Right] = 1 })
