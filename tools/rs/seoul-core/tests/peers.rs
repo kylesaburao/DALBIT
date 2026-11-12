@@ -116,6 +116,8 @@ fn the_spot_rows_hold_the_page_text() {
     let text = &texts.modules[0].text;
     let ring = &rig.rings[0];
     let r = entry(text, &ring.id, 3);
+    assert!(r.contains(&format!("Role = \"{}\",", ring.role)) && !ring.role.is_empty());
+    assert!(r.contains(&format!("Material = \"{}\",", ring.material)) && !ring.material.is_empty());
     for (k, v) in [("InnerR", ring.inner_r), ("OuterR", ring.outer_r), ("ZMax", ring.z_max)] {
         assert!(r.contains(&format!("{k} = {v},")), "{k}");
     }
@@ -181,8 +183,8 @@ fn every_ring_holds_its_centre_bottom_and_segments() {
 /// A hand-written Production table: a ring, a hanger with a saddle and one without, a truss, a fixture.
 const PRODUCTION_TABLES: &str = r#"return {
     Rig = {
-        Rings = { { Id = "r.ring.001", Centre = { 1700, -200 }, InnerR = 87.5, OuterR = 98, ZMin = 101.533,
-                    ZMax = 109.333, Segments = 50 } },
+        Rings = { { Id = "r.ring.001", Role = "production_annulus", Material = "structural", Centre = { 1700, -200 },
+                    InnerR = 87.5, OuterR = 98, ZMin = 101.533, ZMax = 109.333, Segments = 50 } },
         Hangers = {
             { Id = "r.hanger.001", A = { 1, 2, 30 }, B = { 1, 2, 10 }, W = 1.2, H = 1.2,
               Saddle = { Id = "h.saddle.001", Seat = { 1, 2, 30.5 }, C = { 1, 2, 30.4 }, Size = { 1.7, 0.2, 1.7 },
@@ -203,6 +205,10 @@ fn the_rig_and_fixtures_read_from_a_hand_written_table() {
     let p = rig(at, &t).unwrap();
     let ring = &p.rings[0];
     assert_eq!(ring.centre, Vec2::new(1700.0, -200.0));
+    assert_eq!(
+        (ring.role.as_str(), ring.material.as_str()),
+        ("production_annulus", "structural")
+    );
     assert_eq!((ring.inner_r, ring.outer_r), (87.5, 98.0));
     assert_eq!((ring.z_min, ring.z_max, ring.segments), (101.533, 109.333, 50));
     assert_eq!(p.hangers.len(), 2);
@@ -228,6 +234,8 @@ fn a_ring_s_segments_are_a_whole_count() {
         )
     };
     assert_eq!(rig(at, &table(&ring("12"))).unwrap().rings[0].segments, 12);
+    // a ring row with no Role or Material reads them as empty
+    assert!(rig(at, &table(&ring("12"))).unwrap().rings[0].role.is_empty());
     assert!(rig(at, &table(&ring("12.5"))).is_err());
     assert!(rig(at, &table(&ring("-1"))).is_err());
     let missing = "return { Rig = { Rings = { { Id = \"r\", InnerR = 1, OuterR = 2, ZMax = 1 } } } }";
