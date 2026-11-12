@@ -202,8 +202,10 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
 director and commits. One writer at a time to the place, `render_plan.py`,
 the README and the Build modules; read-only subagents may run in parallel.
 Parallel implementers branch from a landed skeleton that already holds the shared types, ids, constants' one home and
-numeric helpers; one that needs a new shared helper asks you instead of writing its own (b5, 2026-11-11: five branches
-made three copies of each). Implementers have SendMessage (the user, 2026-11-11): a brief names the siblings and peers whose work it can change,
+numeric helpers, plus every helper two or more packages will share (part writers, decoded state views, finish and name
+tables), found by the skeleton brief before it is written; one that needs a new shared helper asks you instead of
+writing its own (b5, 2026-11-11: five branches made three copies of each; 2026-11-12: shared helpers surfaced
+mid-flight). Parallel packages in one crate check only their own targets; the integration step runs the whole crate once. Implementers have SendMessage (the user, 2026-11-11): a brief names the siblings and peers whose work it can change,
 and the implementer messages them and you directly with a finding, a progress answer or a block.
 Hold a package only on an input it reads (the user, 2026-11-11, on a tower rebuild stalled two hours by holds: "Expedite
 as much as possible but don't blindly do it where we crash into bugs or conflicts at the merge point"). Start it against

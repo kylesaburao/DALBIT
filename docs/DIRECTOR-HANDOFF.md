@@ -21,8 +21,9 @@ b5r-64-doorsturn 8f46de1b6, building Stadium and Below for item 30's test; TestP
   joint build from the accepted drawing, casings to the real column tops; check rows) -> towers --write and expected
   diff -> MOONLIGHT turn (with b5's Stadium and Below) -> tower Play in MOONLIGHT. Fitout skeleton (b6-64-fitout) lands
   if close; no fan-out.
-- b5 af2b8aa1429b8c658 (critical path): TestPlace2 doors build and Play (leaf pivots, joints, NEEDLE service lift in
-  the moved shaft), door-width fact for b6, Site Stage B once b6's facts land; P14b and the rest wait.
+- b5 af2b8aa1429b8c658: TestPlace2 Play PASSED (36 leaves at OpenPivot, three joints closed, NEEDLE service lift in the
+  moved shaft, no errors); b5r-64-doorsturn afdb39e3d held for the one turn with b6; Below heads fact on main 346eb3026.
+  Idle: Site Stage B waits on b6's facts/towers.json; PR2 (3b28f45c2, ready), P14b and the rest after the reset.
 - Finishing then idle: g2 ae09cc290e56c466a (fix round 4 on capture run 4's faults), g4 ac98cf172ce659048 (E6 Play
   with a scripted second player in TestPlace3), b4 afb40a92f627a59af (gencheck landing), b7's Opus merge implementer
   a5936568a4c5f3231 (old Fable b7 a9b6d6df180e234f6 idle; the hand-back comes here, held for the new b7).
