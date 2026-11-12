@@ -435,3 +435,38 @@ Other verdicts:
 - STATS, desktop: BUILT, with content-width columns. DIFFERENT: the panel stays full width, leaving about 700 px empty
   at the right ("no wasted space": the panel sizes to its content).
 - R3-7 OPEN: at 667 the rail discs sit against the panel's right edge, and at 844 the rail sits beside it but clear.
+
+### Verdicts on capture run 4 at 437c09ff6 (moon4/, TestPlace, Studio viewport 1115 x 658; full images)
+
+Played by a Sonnet `playtest` (g2's capture run 4); judged by board-check from full images against the accepted boards
+(item 192.1), components and the DJ and DJ LINE boards. At 1115 x 658 MOON is in its compact layout and the DJ panel in its
+Metrics tab layout; the 880 and 1168 widths, wide SHOP, the DJ Main layout and Wide1440 are not judgeable at this size.
+
+- MOON: shop-item desktop DIFFERENT (section titles at 12 not TITLE 18; BUY/GIFT faces 48 with 4 px gaps, the ring drawn
+  outside the 44 box; a MOON word before the header coin and the balance off the track's centre line; 6 ITEMS off the
+  shared right edge; SAVING OFF not the Tag). shop-item p844 FAIL (a heading cut through its letters at the panel edge;
+  all six rail discs shown while MOON is open, against 186.1/191.2). shop-item p667 FAIL (the rail; the preview 197 wide,
+  board 243). goals desktop/p844 DIFFERENT (SWAP 48/4; "+ coin 20" where the board draws coin then +20); goals p667
+  DIFFERENT (the selected GOALS pill cut flat at the track end; 70 px empty band). stats and events desktop FAIL (the
+  phone two-column table stretched across the 1011 panel; Tabs draws three content-wide columns that fit). stats p844,
+  events p844 and p667 PASS but for the rail; stats p667 FAIL low (OUT AND ABOUT cut through its letters).
+  The tab track cutting an edge tab at 844/667 matches the accepted phone boards (not a fault).
+- DJ panel: "BP..." and "SON..." cut mid-word (labels never truncate); the track list and the leave confirm are
+  see-through; track rows ringed at rest (ListRow rest has no ring) and clipped at the list's edges; pads peek out;
+  LEAVE THE DECKS? far over TITLE 18 with unequal LEAVE/STAY; the left-edge LEFT EARLY card (retired by 173.1; D2 is
+  one row above the hotbar); a HALL DJ pill no board draws. The popover covering the deck column is the States design.
+- DJ LINE: title at tag height (board TITLE 18); buttons about 56 (board 44); panel height varies by state (board one
+  293); YOU'RE UP outranks the title; a top-left call-up pill while the panel is open (178.6); UNLOCK and CONFIRM read
+  "MOON 2,500 2,500" (state 17: UNLOCK coin 2,500; 179.3: CONFIRM alone); the confirm stacks CONFIRM over CANCEL at two
+  heights (state 18: equal halves), the question carries no price and BALANCE no coins. LINE PAUSED (no board) judged on
+  house rules: same faults. The paused call-up clock came from the capture fixture forcing Closed during a live call.
+- Fixes in order: rings inside the 44 edge (faces 44, gaps 8); phone rail discs hide while a panel is open; DJ LINE on
+  the components (44 buttons, TITLE 18, one height); the unlock words and halves; the emergency pill as one row above
+  the hotbar, no left card, no call-up pill while DJ LINE is open; BPM and SONG whole; opaque track list and leave
+  confirm, TITLE 18 leave title, equal halves, plain rows, no peeking pads; desktop STATS/EVENTS per Tabs; MOON section
+  titles 18 and the header on one line without MOON; no heading cut at a scroll edge, the selected tab in view at 667;
+  low: coin then +20, 6 ITEMS on the right edge, mixer knob ticks, the pad grid on the content edge, SAVING OFF as the
+  Tag, the HALL DJ pill.
+- Owed: two-player states (GIFT TO rows, Queue rows, DJ LINE NEXT/YOUR PLACE/LEAVE/SKIP/vote/B2B/handover, the
+  read-only and B2B DJ panel); solo states not in this run (other item states, STORE/OWNED/ALBUM, phones' DJ panel and
+  mixer, MORE, LOAD pending/failed, hot cues, emergency pill frames, ShiftPill, toasts, focus graph); a 1280+ desktop.
