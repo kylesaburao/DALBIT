@@ -1,11 +1,17 @@
-//! Whether a quoted Kit block name in a Python or sh file's code is on another object
-//! ([`PyQuoted::on_another_object`]), so it names no Kit block. Two positions are:
+//! Where a quoted name sits in a Python or sh file's code: whether a quoted Kit block name is on another object
+//! ([`PyQuoted::on_another_object`]), so it names no Kit block, and the quoted parents a quoted key sits under
+//! ([`PyQuoted::quoted_parents`]). Two positions are on another object:
 //! - a value in a `dict(KEY="Name", ...)` name table: the table's data, under its own key;
 //! - a subscript key (`base["Name"]`, `base.get("Name"`) on a bare name the file binds only by plain assignments
 //!   (`base = ...`, `base += ...`) whose values, with every name of this file they use (its defs' bodies, its
 //!   assignments' values, followed in turn), reach no Kit loader (`py_reads_kit`). A table built from another module's
 //!   function is that module's; a base the file binds any other way (a parameter, a loop or `with` target, an import,
 //!   a tuple target) can't be traced and stays a Kit read.
+//!
+//! A key in a subscript or `.get(` position has quoted parents when the expression right before its opener ends with
+//! `["A"]` or `.get("A")`, read back while they continue (`x["A"].get("B")["Key"]` has A then B); a parent wrapped as
+//! `(x.get("A") or {})`, a single operand or an empty dict, counts as `x.get("A")`. The reading stops at anything
+//! else (a variable key, a call, another fallback, a line's start), keeping the parents read up to there.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -22,6 +28,14 @@ const NAME_TABLE: &str = r"\bdict\s*$";
 const SUBSCRIPT_BEFORE: &str = r"(?:^|[^\w.\])])([A-Za-z_]\w*)\s*(?:\[|\.get\s*\()\s*$";
 /// What closes a subscript key, or follows a `.get(` key.
 const SUBSCRIPT_AFTER: &str = r"^\s*[\],)]";
+/// A key's opener at the end of the text before it: a subscript or a `.get(`.
+const KEY_OPEN: &str = r"(?:\[|\.get\s*\()\s*$";
+/// A quoted parent at the end of an expression: `["A"]` (group 1) or `.get("A")` (group 2).
+const QUOTED_PARENT: &str = r#"(?:\[\s*["']([A-Za-z_]\w*)["']\s*\]|\.get\s*\(\s*["']([A-Za-z_]\w*)["']\s*\))\s*$"#;
+/// The tail of a `(value or {})` at the end of an expression, from the `or` to the closing paren.
+const EMPTY_FALLBACK: &str = r"\s+or\s*\{\s*\}\s*\)\s*$";
+/// A single operand: a name, then attributes, subscripts and calls with no brackets inside them.
+const OPERAND: &str = r"^\s*[A-Za-z_]\w*(?:\s*(?:\.\s*[A-Za-z_]\w*|\[[^\[\]()]*\]|\([^()\[\]]*\)))*\s*$";
 /// A name.
 const NAME: &str = r"[A-Za-z_]\w*";
 /// A plain assignment's target (group 1) and the byte its value starts at (group 2's start).
@@ -48,6 +62,10 @@ pub struct PyQuoted {
     name_table: Regex,
     subscript_before: Regex,
     subscript_after: Regex,
+    key_open: Regex,
+    quoted_parent: Regex,
+    empty_fallback: Regex,
+    operand: Regex,
     name: Regex,
     plain: Regex,
     other: Vec<Regex>,
@@ -73,6 +91,10 @@ impl PyQuoted {
             name_table: c(NAME_TABLE)?,
             subscript_before: c(SUBSCRIPT_BEFORE)?,
             subscript_after: c(SUBSCRIPT_AFTER)?,
+            key_open: c(KEY_OPEN)?,
+            quoted_parent: c(QUOTED_PARENT)?,
+            empty_fallback: c(EMPTY_FALLBACK)?,
+            operand: c(OPERAND)?,
             name: c(NAME)?,
             plain: c(PLAIN)?,
             other: OTHER_BINDINGS.iter().map(|p| c(p)).collect::<Result<_, _>>()?,
@@ -107,6 +129,43 @@ impl PyQuoted {
         }
         let index = index.get_or_insert_with(|| self.index(code));
         self.traced_off_kit(index, group(&base, 1), loader)
+    }
+
+    /// The quoted parents of the quoted key at `at` (its quotes included) in `code`, outermost first; None when it
+    /// isn't in a subscript or `.get(` position or no quoted parent is read.
+    pub fn quoted_parents(&self, code: &str, at: (usize, usize)) -> Option<Vec<String>> {
+        let line_start = code[..at.0].rfind('\n').map_or(0, |n| n + 1);
+        let before = &code[line_start..at.0];
+        let opener = self.key_open.find(before)?;
+        if !self.subscript_after.is_match(&code[at.1..]) {
+            return None;
+        }
+        let mut rest = &before[..opener.start()];
+        let mut parents = Vec::new();
+        loop {
+            if let Some(m) = self.quoted_parent.captures(rest) {
+                parents.push(m.get(1).or_else(|| m.get(2)).map_or("", |n| n.as_str()).to_owned());
+                rest = &rest[..m.get(0).map_or(0, |whole| whole.start())];
+            } else if let Some(inner) = self.fallback_operand(rest) {
+                rest = inner;
+            } else {
+                break;
+            }
+        }
+        parents.reverse();
+        (!parents.is_empty()).then_some(parents)
+    }
+
+    /// The operand of a `(value or {})` that ends `text`, when it is a single operand in parentheses that open no
+    /// call.
+    fn fallback_operand<'c>(&self, text: &'c str) -> Option<&'c str> {
+        let tail = self.empty_fallback.find(text)?;
+        let close = text.trim_end().len() - 1;
+        let open = innermost_open(&text[..close])?;
+        let inner = &text[open + 1..tail.start()];
+        let head = text[..open].trim_end();
+        let call = head.ends_with(|c: char| c.is_alphanumeric() || c == '_' || c == ')' || c == ']');
+        (!call && self.operand.is_match(inner)).then_some(inner)
     }
 
     /// The file's bindings.

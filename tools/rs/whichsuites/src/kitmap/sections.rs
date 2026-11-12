@@ -236,6 +236,11 @@ impl<'a, 't> KitSections<'a, 't> {
             .collect()
     }
 
+    /// The Kit paths line `i` defines ([`Paths::defined`]).
+    pub fn defined(&self, i: usize) -> Vec<Path> {
+        self.paths.defined(i)
+    }
+
     /// The sections line `i` touches itself (its locals' reach included), a function's code touching the function;
     /// None when it touches none.
     pub fn at_line(&self, i: usize) -> Option<BTreeSet<String>> {

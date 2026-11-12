@@ -22,7 +22,11 @@
 //!   traces to no Kit loader); and in a file that
 //!   reads Kit's text (`py_reads_kit`), a quoted key that Kit's text assigns at a line's start exactly once (a reader
 //!   that finds a key by its name alone can only find such a key) names that line's sections, or all of Kit when no
-//!   section holds the line. A key name passed to such a reader from another file isn't seen.
+//!   section holds the line. A key name passed to such a reader from another file isn't seen. A quoted key under
+//!   quoted parents on its expression ([`pyquoted::PyQuoted::quoted_parents`]: `x.get("A").get("B")`, `x["A"]["B"]`,
+//!   `(x.get("A") or {}).get("B")`) names them only when one of the Kit paths its line defines for that key ends with
+//!   those parents and the key (over the shorter of the two); with no quoted parent read, or a line defining no path
+//!   that ends in the key, the key alone names them.
 //!
 //! ANY_TABLE_SECTIONS are the keys the build reads in whichever Kit table its data names: a section with one of them as
 //! its key is build-read.
@@ -44,6 +48,7 @@ use regex::Regex;
 use crate::consts::{LUAU_EXT, PY_EXT, SCANNED_EXTS, SH_EXT, SHORTEST_KEY, ends_with_any, is_not_walked};
 use crate::error::Error;
 use crate::holdreport::{NUMERICS_INPUT_PART, SHOW_GENERATOR};
+use crate::kitmap::paths::Path;
 use crate::kitmap::sections::{KitSections, SECTION_DOT, reads_kit_whole};
 use crate::kitmap::{self, block_names};
 use crate::numerics::numerics_inputs;
@@ -155,11 +160,39 @@ fn row_keys(tree: &Tree<'_>, p: &Patterns, files: &BTreeSet<String>) -> Result<B
     Ok(keys)
 }
 
-/// Kit's unique keys, each with its line's sections (None: no section holds it).
-type UniqueKeys = BTreeMap<String, Option<BTreeSet<String>>>;
+/// A unique key's line.
+struct UniqueKey {
+    /// The sections it touches (None: no section holds it).
+    sections: Option<BTreeSet<String>>,
+    /// The Kit paths it defines that end in the key.
+    paths: Vec<Path>,
+}
+
+impl UniqueKey {
+    /// Whether a quoted `key` under the quoted `parents` (outermost first; None: none read) can read this key: no
+    /// parent was read, the line defines no path ending in the key, or one such path ends with the parents and the key
+    /// over the shorter of the two.
+    fn read_by(&self, key: &str, parents: Option<&[String]>) -> bool {
+        let Some(parents) = parents else {
+            return true;
+        };
+        let chain: Vec<&str> = parents.iter().map(String::as_str).chain([key]).collect();
+        self.paths.is_empty()
+            || self.paths.iter().any(|path| {
+                let n = path.len().min(chain.len());
+                path[path.len() - n..]
+                    .iter()
+                    .map(String::as_str)
+                    .eq(chain[chain.len() - n..].iter().copied())
+            })
+    }
+}
+
+/// Kit's unique keys, each with its line.
+type UniqueKeys = BTreeMap<String, UniqueKey>;
 
 /// Kit's keys assigned at a line's start exactly once, each with the sections that line touches (None: it can't be
-/// placed, so a reader of it reads what no section names).
+/// placed, so a reader of it reads what no section names) and the paths it defines for the key.
 fn unique_keys(p: &Patterns, kit_text: &str) -> UniqueKeys {
     let parsed = kitmap::parse(p, kit_text);
     let sections = KitSections::new(p, &parsed);
@@ -172,7 +205,18 @@ fn unique_keys(p: &Patterns, kit_text: &str) -> UniqueKeys {
     lines
         .into_iter()
         .filter(|(key, at)| at.len() == 1 && char_len(key) >= SHORTEST_KEY)
-        .map(|(key, at)| (key, sections.at_line(at[0])))
+        .map(|(key, at)| {
+            let paths = sections
+                .defined(at[0])
+                .into_iter()
+                .filter(|path| path.last() == Some(&key))
+                .collect();
+            let line = UniqueKey {
+                sections: sections.at_line(at[0]),
+                paths,
+            };
+            (key, line)
+        })
         .collect()
 }
 
@@ -213,7 +257,8 @@ impl BuildReads {
     }
 
     /// A Python or sh file's quoted names: a block name names the block unless it is on another object; when the file
-    /// reads Kit's text, a unique key names its line's sections, or all of Kit when no section holds that line.
+    /// reads Kit's text, a unique key its quoted parents allow names its line's sections, or all of Kit when no section
+    /// holds that line.
     fn quoted(
         &mut self,
         p: &Patterns,
@@ -226,20 +271,25 @@ impl BuildReads {
         let mut index = None;
         for quoted in p.quoted_name.captures_iter(code) {
             let name = group(&quoted, 1);
+            let at = quoted.get(0).map_or((0, 0), |m| (m.start(), m.end()));
             if blocks.contains(name) {
-                let at = quoted.get(0).map_or((0, 0), |m| (m.start(), m.end()));
                 if !py.on_another_object(code, at, &p.py_reads_kit, &mut index) {
                     self.name(name.to_owned(), path);
                 }
                 continue;
             }
-            match keys.and_then(|keys| keys.get(name)) {
-                Some(Some(sections)) => sections.iter().for_each(|s| self.name(s.clone(), path)),
-                Some(None) => {
+            let Some(key) = keys.and_then(|keys| keys.get(name)) else {
+                continue;
+            };
+            if !key.read_by(name, py.quoted_parents(code, at).as_deref()) {
+                continue;
+            }
+            match &key.sections {
+                Some(sections) => sections.iter().for_each(|s| self.name(s.clone(), path)),
+                None => {
                     let why = format!("{path}, which names {name}, a Kit key on a line no section holds");
                     self.whole.get_or_insert(why);
                 }
-                None => {}
             }
         }
     }
