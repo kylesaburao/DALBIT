@@ -21,8 +21,9 @@
 --   HeaderSpec      a PaneHeader: its TITLE, a TERTIARY BACK, a META tag, one TERTIARY trailing button
 --   NoticeSpec      a Notice: its kind, HEADING words and a META detail
 --   ListRowSpec     one ListRow: a pick row (its name and META detail, pressed whole), an action row (its name, a
---                   META count, an Amount and, in the list's action column, a Row button or a Tag) or a fact row (a
---                   META label and its value, never pressed); ListSpec the list and its pick
+--                   META count, an Amount and, in the list's action column, a Row button or META words) or a fact row
+--                   (a META label and its VALUE number, never pressed); ListColumns an action list's column widths;
+--                   ListSpec the list and its pick
 --   Plate           a plate role (HudText.PlateRole): Panel or Solid
 --   PaneSpec        a Pane: its layout, fixed height, plate and whether it is nested (an EdgePanel's body: no plate
 --                   or padding of its own); PaneSlots the frames a Pane hands its groups; PaneParts one state's group
@@ -102,14 +103,17 @@ export type ListRowSpec = {
 	detail: string?, -- a pick row's META detail, right
 	keep: string?,
 	state: HudNames.PickState,
-	-- an action row (GOALS, STATS): its values end on the list's one right edge
+	-- an action row (GOALS): its values end on the list's one right edge
 	count: string?, -- a META count
 	amount: AmountSpec?, -- an Amount after the count
 	action: ButtonSpec?, -- a Row button in the list's action column
-	tag: string?, -- a Tag in the action column (DONE) where there is no action
-	-- a fact row (STATS): the name a META label, its value on the right edge, never pressed
+	tag: string?, -- META words in the action column (DONE) where there is no action
+	-- a fact row (STATS, EVENTS): the name a META label, its VALUE number on the right edge, never pressed
 	value: string?,
 }
+
+-- an action list's column widths, px: its count's, its reward's and its action column's (0: none); HudListRules.columns
+export type ListColumns = { count: number, amount: number, action: number }
 
 export type ListSpec = { rows: { ListRowSpec }, onPick: (index: number) -> () }
 

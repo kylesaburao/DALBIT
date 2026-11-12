@@ -3,8 +3,9 @@
 -- panel 08): the event (EVENT, ON or OFF; while on STARTED BY over ENDS, and while a venue's own event is on a row with
 -- the venue's label, Kit.ShowCrowd.Venues' ownEvent, the stadium's), the SCHEDULE (EVERY 3 NIGHTS, one row per
 -- event night: EventsRules.schedule, tonight's night Primary) and the SERVER (PLAYERS, TIME, WEATHER, CROWD), as
--- Kit.Events words (EventsRules): the three groups side by side, a divider between them (MoonContentView, brief 61 S6;
--- the Tabs board and PhoneEvents), each heading with its state Secondary over its fact rows. The tab is content-sized
+-- Kit.Events words (EventsRules): the three groups filling the tab's width, BlockGap apart (MoonContentView, brief 61 S6
+-- and item 189; the Tabs board and PhoneEvents), each title with its state Secondary over its fact rows. The tab is
+-- content-sized
 -- (the "Content" sizing MoonHud registers it with). Built once into its tab box and updated in place.
 --   MoonEventsTab.new(b, look, E, sync, rainLevel, venues, V) -> Events
 --       b the tab's box, look MoonLook's, V Kit.MoonPanel by name, E Kit.Events read by name
