@@ -10,6 +10,7 @@ use keepout::{Clearance, KeepOutClass};
 use seoul_core::ElementId;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::sources::archive_object;
+use seoul_production::compounds::floor::CompoundFloorSpec;
 use seoul_production::compounds::rows::CompoundSpec;
 use seoul_production::fixtures::model::FixtureSpec;
 use seoul_production::lines::ring_lines::RingLinesSpec;
@@ -62,7 +63,13 @@ fn members() -> Vec<Member> {
 fn interface() -> InterfacePlan {
     InterfacePlan {
         compound_sources: src("production.compound_plinth.001"),
-        compounds: COMPOUNDS.to_vec(),
+        compounds: COMPOUNDS
+            .iter()
+            .map(|&n| CompoundFloorSpec {
+                n,
+                sources: src("production.distribution_cabinet.001"),
+            })
+            .collect(),
         riser_sources: src("basement.production_shaft.001"),
         members: members(),
         portal: members()
@@ -96,6 +103,7 @@ fn tables() -> TablesPlan {
         fixtures: vec![FixtureSpec {
             key: "Head001".to_owned(),
             mounts: vec![ids::production(RING, &rings()[0]).unwrap()],
+            sources: vec![],
         }],
         sensors: vec![SensorSpec {
             id: "experience.rig_sensor.001".to_owned(),
