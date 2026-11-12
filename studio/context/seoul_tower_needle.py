@@ -54,9 +54,9 @@ API
     site(ctx, inputs=Inputs(), door=None) -> Site(centre, bearing, form, door, terrace, joint, cuts, trim):
         NEEDLE placed
         with every world cut the skin and the spec read, and trim() the drum-side fin's trim (fin_trim, worked out
-        once, on its first call outside a placement; None inside one, seoul_face_cuts.is_placing: the roof's inputs
-        are a placement, and they read this spec, so the trim it reads them through never runs there); add() and
-        spec() share it
+        once, on its first call; None to a call made while it is being worked out, TRIM_BUSY on ctx: the trim reads the
+        roof's inputs, which read this spec, so a read of the fin from inside them sees it whole), so placements and
+        builds read one fin; add() and spec() share it
     fin_trim(ctx, form, bearing) -> seoul_towerkit_fin.Trim or None: what the drum-side fin keeps at the stadium
         (seoul_towers_stadium, the keep-out): its foot (seoul_towers_stadium.foot over the fin's width and runs, to
         Kit.Detail.COPLANAR_SET) on the roof's top skin, and its stub from the face to the drum's outer line
@@ -91,7 +91,6 @@ from typing import Any, Optional, Tuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import seoul_face_cuts as FC  # noqa: E402
 import seoul_tower_needle_plan as P  # noqa: E402
 import seoul_tower_needle_spec as S  # noqa: E402
 import seoul_towerkit_bracket as BR  # noqa: E402
@@ -114,6 +113,7 @@ Cuts = Tuple[SP.Cut, ...]
 FACE_CUTS_FN = "face_cuts"     # an exporter's {tower key: [cut]} of what it cuts into the towers' faces
 EXPORTERS = (("seoul_stadium_wall_forks", "ties"), ("seoul_towers_roof_seat", "shoes"))   # (module, Inputs field)
 NOTE_NO_EXPORT = "NOTE seoul_tower_needle: %s has no %s here, so it cuts nothing into NEEDLE"
+TRIM_BUSY = "_needle_fin_trim_busy"   # the ctx attribute set while the drum-side fin's trim is worked out
 
 
 @dataclass(frozen=True)
@@ -207,8 +207,14 @@ def site(ctx: Any, inputs: Inputs = Inputs(), door: Optional[DoorSize] = None) -
     own = (P.terrace_cut(terrace, bearing, size.terrace_h), P.seal_cut(centre, bearing))
     found = functools.lru_cache(maxsize=1)(lambda: fin_trim(ctx, fm, bearing))
 
-    def trim() -> Optional[FIN.Trim]:   # a placement reads the designed stone (seoul_face_cuts): no trim there
-        return None if FC.is_placing(ctx) else found()
+    def trim() -> Optional[FIN.Trim]:
+        if getattr(ctx, TRIM_BUSY, False):   # read from inside its own working-out (site()'s docstring line)
+            return None
+        setattr(ctx, TRIM_BUSY, True)
+        try:
+            return found()
+        finally:
+            setattr(ctx, TRIM_BUSY, False)
     return Site(centre, bearing, fm, street, terrace, quad, fins + own + inputs.ties + inputs.shoes, trim)
 
 
