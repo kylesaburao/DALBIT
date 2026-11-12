@@ -12,6 +12,7 @@
 
 use std::sync::Arc;
 
+use crate::assigns::assigns;
 use crate::ast::{BinOp, Expr, ExprKind, FieldKind, FuncBody, Span, Stmt, StmtKind};
 use crate::builtins::{ArgUse, arg_use};
 use crate::env::{Env, lookup};
@@ -128,7 +129,11 @@ impl Machine<'_> {
                 // A walked table's expressions are read, not kept (a listed constructor's items only name values).
                 let walked = self.iterated(exprs, ctx);
                 self.walk_all(exprs, walked.is_none(), ctx, trace);
-                let (key, entry) = walked.map_or((Res::Local, Res::Local), |w| (w.key, w.entry));
+                let (mut key, entry) = walked.map_or((Res::Local, Res::Local), |w| (w.key, w.entry));
+                // A key variable the body assigns stands for any entry, as the other variables do.
+                if matches!(key, Res::KeyOf(_)) && vars.first().is_some_and(|v| assigns(body, v)) {
+                    key = entry.clone();
+                }
                 let vars = vars
                     .iter()
                     .enumerate()

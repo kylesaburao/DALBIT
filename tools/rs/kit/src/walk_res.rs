@@ -126,10 +126,12 @@ impl Machine<'_> {
     }
 
     /// What a traced local assigned `expr` stands for, when the tracer can follow it (a table, an entry of one, a
-    /// function or an unknown value); `None` when the value is made by the traced code from parts that must escape.
+    /// function or an unknown value); `None` when the value is made by the traced code from parts that must escape,
+    /// and for a loop's key variable, which stands for the walked table's keys only under its own name (a local or
+    /// parameter given it may be assigned elsewhere, or bound again by a second call the trace doesn't follow).
     pub(crate) fn alias(&self, expr: &Expr, ctx: &Ctx) -> Option<Res> {
         match self.resolve(expr, ctx) {
-            Res::Local => None,
+            Res::Local | Res::KeyOf(_) => None,
             res => Some(res),
         }
     }
