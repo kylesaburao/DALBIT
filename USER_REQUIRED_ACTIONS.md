@@ -53,15 +53,13 @@ Brief 61 (monetization), everything at once (the user: one request when every ba
    group, names exactly as in each folder's `upload_list.md`; images need their Image ids, not Decal ids. Fill the id
    column of each `upload_list.md` (or `.tsv`); files under "Already uploaded" are in an earlier folder, upload once.
 
-5. **MOON coin icon** (brief 61 item 171): upload `/Users/kyle/Documents/MOONLIGHT/uploads/MoonCoin/MoonCoin.png` as an image
-   named MoonCoin and send its id. It is white with the shape in its alpha, so some viewers show it as a white square.
-   The id goes in Kit.Display.MoonCoinImage. Until it is set, amounts keep the word MOON.
-
 ## Coming (not ready yet)
 
 - Brief 61 icons for every pass and product: once a test place is open for the renders.
 
 ## Done
+
+MOON coin icon (2026-11-12, brief 61 item 171): `MoonCoin`, image id 121785920441531, uploaded by the user; in `Kit.Display.MoonCoinImage` (main 62588ba83).
 
 Stadium floor pool image (2026-11-06, brief 46 item 56): `SoftRadialGlow`, image id 138008987916418, uploaded by the user; goes in `Kit`'s `PatchImage`.
 
