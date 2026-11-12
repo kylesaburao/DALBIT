@@ -133,3 +133,6 @@ Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take 
   `seoul_core::finishes`; add a `FacadeError` variant wrapping `LowerError`; make `study::needle::sites` public so
   L3's `clear.rs` uses `sites::CROWN_GLASS`; the lowering marks the seals' white grid boxes `Replaced(Seal)` through
   `game::seal::stands_in`.
+- **Running now:** the wave-2 integration on `b6-64-wave2` (from `b6-64-wave1`; stacks L1, game0, L3, L6, L2's additions,
+  the shared fixes; L4, L5, L7, L8 join as they report); G3 the ground level (`b6-64-g3`); L4, L5, L7, L8, G5.
+  Still to brief: G1 keep-outs, G2 interface band (needs b5's P3), G4 facts, C1 checks, R1 run and pages, D1 deploy.
