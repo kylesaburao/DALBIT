@@ -105,8 +105,10 @@ Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take 
   per segment; `lifted` = a corner lift above 0 at either row.
 - **F8 done:** 14b46b72f (`b6-64-f8`): `face_rooms` matches the study on 552 rooms; counts 3,174 / 3,481 / 3,023 (any
   lit pixel shown); stacked after F2.
-- **Wave 2 running:** L1 the lowering (`b6-64-l1`, committed 841b2b11d, finishing checks); L2 the 46 palette-01 Kit
-  entries plus a held commit of the 5 changed ones (`b6-64-l2`, from main 5613b881c); the game surface `b6-64-game0`
+- **Wave 2 running:** L1 the lowering (`b6-64-l1` f1048cfef; follow-up running: lofted eave segments face by face, as
+  the box-and-wedge rule missed by up to 5.8 studs); L2 done on `b6-64-l2`: additions 0ac73f200
+  plus its comment-only follow-up 66d42774e (they stack), and the held commit 13df8728f (the 5 changed entries, for the
+  MOONLIGHT turn only); rooms stored at the study tone x 0.5 (Neon at the house's low value, not yet seen in Play); the game surface `b6-64-game0`
   d3ed292f1 (`src/game/mod.rs`: GameRow, RowFlags, GameLight, GameOut), and on it L3 rooms and backings, L4 planting,
   L5 park and ceiling, L6 seals, L7 elements, flags and streaming (`b6-64-l3`..`l7`). L8 show lines waits for a slot;
   G5 (lift stops per leg) after. Game contract: `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w2-contract.md`.
