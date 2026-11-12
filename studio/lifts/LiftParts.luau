@@ -3,6 +3,13 @@
 -- panels and a car's operating panel, cab, moving parts and doorways, which LiftBuild (the passenger cars and the
 -- landings) and ServiceBuild (the service car and its landings) put together. LiftBuild's header describes each piece
 -- (its parts, finishes, tags and attributes) and is the contract; LiftBuild re-exports measure, slide, rise and light.
+-- A bank's frame (LiftFrame) meets the world here: every piece is built from its bank's local plan numbers, then
+--   LiftParts.turnOf(frame) -> CFrame         the frame as a world CFrame: its yaw about its pivot (identity unturned)
+--   LiftParts.turn(m, frame)                  a built model (a car or a landing) turned into the world by it
+--   LiftParts.turnVector(frame, v) -> Vector3 a world offset worked out in the local layout (a leaf's slide) turned
+--   LiftParts.world(frame, x, y, z) -> Vector3   a local plan point's world point (Kit.world of LiftFrame.toWorld)
+--   LiftParts.facing(frame, p, o, z) -> CFrame   standing at local plan point p on level z, facing local direction o
+-- An identity frame leaves every number as built.
 -- ModuleScript at ServerScriptService.DalbitLifts.LiftParts. Mirror of studio/lifts/LiftParts.luau in the project
 -- folder.
 local CollectionService = game:GetService("CollectionService")
@@ -14,6 +21,7 @@ local TextService = game:GetService("TextService")
 -- ReplicatedStorage.DalbitLifts, there before any server script runs)
 local N = require(ReplicatedStorage.DalbitLifts.LiftNames)
 local LiftGui = require(ReplicatedStorage.DalbitLifts.LiftGui)
+local LiftFrame = require("./LiftFrame")
 local LiftGeometry = require("./LiftGeometry")
 local LiftTypes = require("./LiftTypes")
 -- Kit's type from its static path; the runtime require waits for it by name
@@ -147,6 +155,39 @@ end
 function LiftParts.slide(part: BasePart, mid: Vector3, axis: Vector3, width: number): Vector3
 	local side = if (part.Position - mid):Dot(axis) >= 0 then 1 else -1
 	return axis * side * (width + D.COPLANAR_SET)
+end
+
+function LiftParts.turnOf(frame: LiftFrame.Frame): CFrame
+	if LiftFrame.isIdentity(frame) then
+		return CFrame.identity
+	end
+	local pivot = Kit.world(frame.pivot.x, frame.pivot.y, 0)
+	return CFrame.new(pivot) * Kit.yaw(LiftFrame.yaw(frame, 0)) * CFrame.new(-pivot)
+end
+
+-- m's every part rigidly by the frame (its PivotTo), so what it carries in its own parts' frames (a leaf's LiftShut,
+-- a doorway's zone, a prompt's attachment, a SurfaceGui) turns with it; an identity frame leaves m as built
+function LiftParts.turn(m: Model, frame: LiftFrame.Frame)
+	if not LiftFrame.isIdentity(frame) then
+		m:PivotTo(LiftParts.turnOf(frame) * m:GetPivot())
+	end
+end
+
+function LiftParts.turnVector(frame: LiftFrame.Frame, v: Vector3): Vector3
+	if LiftFrame.isIdentity(frame) then
+		return v
+	end
+	local t = LiftParts.turnOf(frame)
+	return t * v - t.Position
+end
+
+function LiftParts.world(frame: LiftFrame.Frame, x: number, y: number, z: number): Vector3
+	local p = LiftFrame.toWorld(frame, { x, y })
+	return Kit.world(p[1], p[2], z)
+end
+
+function LiftParts.facing(frame: LiftFrame.Frame, p: LiftGeometry.Point, o: LiftGeometry.Point, z: number): CFrame
+	return CFrame.lookAt(LiftParts.world(frame, p[1], p[2], z), LiftParts.world(frame, p[1] + o[1], p[2] + o[2], z))
 end
 
 -- the world offset that raises part (a service lift leaf or gate, or a piece riding it) fully open: height (the door's)

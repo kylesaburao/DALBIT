@@ -16,16 +16,21 @@
 --                                  its names then join taken)
 --   LiftTowers.check(towers, taken, cfg) -> ({ Tower }, { string })   the valid towers, and every problem of the rest
 --   LiftTowers.keys(tower) -> { string }          its floor keys, lowest first
+--   LiftTowers.frame(tower) -> LiftFrame.Frame   its frame (LiftFrame.IDENTITY when it gives none)
 --   LiftTowers.wall(tower) -> LiftGeometry.WallSpec; LiftTowers.doors(tower) -> { Door }, its cars' doors in order
 --   LiftTowers.shafts(tower, doors, cfg) -> { Shaft }   the car behind each door
 --   LiftTowers.spec(tower) -> LiftGeometry.BankSpec      the bank the runtime starts
 --   LiftTowers.served(tower, cfg) -> LiftGeometry.Served  its floors and look for the build
 --   LiftTowers.panelAt(tower, doors) -> number   its call panel's centre along the wall
 --   LiftTowers.groups(towers) -> { string }; LiftTowers.teleports(towers, group) -> { Teleport }   the staff teleport
---                                  points of the towers in a group (the sky panel's tower chips)
+--                                  points of the towers in a group (the sky panel's tower chips), world plan points
+-- A tower's numbers (its doors, directory and floors' teleports) are in its frame's local plan coordinates (LiftFrame:
+-- its turn about its pivot; none, the plan's own), so every wall is across local plan x; the runtime turns them into
+-- the world through the frame (LiftBanks, LiftBuild, Lifts), and teleports gives its points in the world.
 -- Types: Tower, TowerFloor, TowerDoors, TowerDirectory, DirectoryStop, Taken, CheckCfg, Teleport.
 -- ModuleScript at ServerScriptService.DalbitLifts.LiftTowers. Mirror of studio/lifts/LiftTowers.luau in the project
 -- folder.
+local LiftFrame = require("./LiftFrame")
 local LiftGeometry = require("./LiftGeometry")
 
 local LiftTowers = {}
@@ -36,7 +41,8 @@ type Door = LiftGeometry.Door
 -- landing leaves, parts named Kit.Lifts.DoorName, and nothing more is needed of it: a slide gate with no wall above
 -- serves), ko and en (its names on the displays and the directory), label (the figure its displays, panels and HUD
 -- show: "L", "88"), n (its counter number, unique in the bank: a ride's counter runs between the two), framed (its
--- doors have architraves: the held strip sits on them) and teleport (the staff teleport's plan point { x, y } on it)
+-- doors have architraves: the held strip sits on them) and teleport (the staff teleport's local plan point { x, y } on
+-- it)
 export type TowerFloor = {
 	z: number,
 	lobby: string,
@@ -47,9 +53,10 @@ export type TowerFloor = {
 	framed: boolean,
 	teleport: { number }?,
 }
--- A tower bank's doors, all in one landing wall (the same on every floor): axis (LiftGeometry.Axis.X: the wall across
--- plan x; plan y is not built yet), face (the wall's hall face, plan x), inward (+1 or -1 along plan x, into the hall),
--- wall (its thickness), a0 (the first shaft's low edge along the wall, plan y), pitch (shaft to shaft), size (a shaft's
+-- A tower bank's doors, all in one landing wall (the same on every floor), in its frame's local plan coordinates: axis
+-- (LiftGeometry.Axis.X: the wall across local plan x; local plan y is not built), face (the wall's hall face, local x),
+-- inward (+1 or -1 along local x, into the hall), wall (its thickness), a0 (the first shaft's low edge along the wall,
+-- local y), pitch (shaft to shaft), size (a shaft's
 -- width), depth (from the wall's back face to the shaft's back), door (a door's width), height (a door's height), carH
 -- (the cabs' height, floor to ceiling; Kit.Lifts.CarH when nil) and panel (the call panel's centre along the wall; nil
 -- puts it between the first two doors, so a one-car bank must give it)
@@ -83,8 +90,9 @@ export type TowerDirectory = {
 }
 -- A tower bank: id (its bank's name: the car states' Bank, the hall lamps' prefix), group (the staff teleport group
 -- its floors' chips list under), cars (names, each unique across every bank, and numbers, the bank's own, in door
--- order), home (the floor its cars start at), floors (key -> TowerFloor, two or more), doors, directory (or none) and
--- tickets (false: no NPC tickets ride it)
+-- order), home (the floor its cars start at), floors (key -> TowerFloor, two or more), doors, directory (or none),
+-- tickets (false: no NPC tickets ride it) and frame (the turn and pivot its numbers are laid out in: LiftFrame; none,
+-- unturned)
 export type Tower = {
 	id: string,
 	group: string,
@@ -94,6 +102,7 @@ export type Tower = {
 	doors: TowerDoors,
 	directory: TowerDirectory?,
 	tickets: boolean,
+	frame: LiftFrame.Frame?,
 }
 -- the names in use: bank names, car names and floor keys, each -> true
 export type Taken = { banks: { [string]: boolean }, cars: { [string]: boolean }, floors: { [string]: boolean } }
@@ -279,7 +288,7 @@ local function stopProblems(t: Tower, out: { string })
 	end
 end
 
--- the doors' problems: their fields, a plan-x wall, a door narrower than its shaft, shafts that do not overlap, a cab
+-- the doors' problems: their fields, a wall across local plan x, a door narrower than its shaft, shafts that do not overlap, a cab
 -- with room inside, doors under the cab's ceiling, a call panel clear of the doors (given for one car) and a directory
 -- plate clear of every architrave, with its stops (stopProblems) when it lists them
 local function doorProblems(t: Tower, cfg: CheckCfg, out: { string })
@@ -291,7 +300,7 @@ local function doorProblems(t: Tower, cfg: CheckCfg, out: { string })
 	local d = t.doors
 	local carH = if d.carH ~= nil then d.carH else cfg.CarH
 	local rules: { { boolean | string } } = {
-		{ d.axis == LiftGeometry.Axis.X, "doors are only built in a wall across plan x" },
+		{ d.axis == LiftGeometry.Axis.X, "doors are only built in a wall across its frame's local plan x" },
 		{ d.inward == 1 or d.inward == -1, "inward is not +1 or -1" },
 		{ d.door < d.size and d.pitch >= d.size, "a door is not narrower than its shaft, or the shafts overlap" },
 		{ d.depth > 2 * cfg.CarGap + cfg.CarFront + cfg.CarWall, "the shaft is too shallow for a cab" },
@@ -338,6 +347,13 @@ function LiftTowers.problems(tower: Tower, taken: Taken, cfg: CheckCfg): { strin
 	if tower.tickets ~= false then
 		table.insert(out, string.format(PROBLEM, tower.id, "tickets must be false: no NPC tickets ride a tower bank"))
 	end
+	local frame = tower.frame
+	local frameWhy = if frame ~= nil
+		then (if type(frame) == TABLE then LiftFrame.problem(frame.turn, frame.pivot) else "is not a table")
+		else nil
+	if frameWhy ~= nil then
+		table.insert(out, string.format(PROBLEM, tower.id .. " frame", frameWhy))
+	end
 	carProblems(tower, taken, out)
 	floorProblems(tower, taken, out)
 	doorProblems(tower, cfg, out)
@@ -377,6 +393,11 @@ function LiftTowers.keys(tower: Tower): { string }
 		return tower.floors[a].z < tower.floors[b].z
 	end)
 	return keys
+end
+
+function LiftTowers.frame(tower: Tower): LiftFrame.Frame
+	local frame = tower.frame
+	return if frame ~= nil then frame else LiftFrame.IDENTITY
 end
 
 -- tower's landing wall as LiftGeometry.wallDoors reads it, a door per car
@@ -473,15 +494,17 @@ function LiftTowers.groups(towers: { Tower }): { string }
 end
 
 -- every staff teleport point of the towers in group: tower by tower in towers' order, each tower's floors lowest
--- first, the floors with a teleport only
+-- first, the floors with a teleport only, each point turned into the world by its tower's frame
 function LiftTowers.teleports(towers: { Tower }, group: string): { Teleport }
 	local out: { Teleport } = {}
 	for _, tower in towers do
 		if tower.group == group then
+			local frame = LiftTowers.frame(tower)
 			for _, key in LiftTowers.keys(tower) do
 				local f = tower.floors[key]
-				local tp = f.teleport
-				if tp ~= nil then
+				local given = f.teleport
+				if given ~= nil then
+					local tp = LiftFrame.toWorld(frame, given)
 					table.insert(out, {
 						key = key,
 						label = f.label,

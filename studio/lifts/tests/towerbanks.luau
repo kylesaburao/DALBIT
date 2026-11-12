@@ -2,7 +2,8 @@
 -- panelD, bayWidth), the terrace (brief 42 answer 104: an optional third stop), and brief 64 item 21's bank per lift
 -- wall: SKY GATE's core and its two legs, each leg's park stop and terraces, a rider's route from the lobby to every leg
 -- terrace, every bank's plate listing the tower's stops with their banks' names (Kit.Lifts.TowerBanks) and the
--- refusals a bank meets alone. The fixtures are LiftFixture.luau's (s4's rows and names, the lifts below).
+-- refusals a bank meets alone; a bank's frame (brief 64 item 30.3: its turn and pivot, a turned bank's teleports, the
+-- frame's refusals). The fixtures are LiftFixture.luau's (s4's rows and names, the lifts below).
 -- Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as studio/lifts/tests/hud.luau
 -- does). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/lifts/tests/towerbanks.luau studio/build/Plan.luau kit
@@ -534,6 +535,112 @@ test("banks: two walls in a bank, one stop alone, a bad wall or no role refuses 
 		assert(string.find(problems[1], "SkyGate_" .. case[4], 1, true) ~= nil, "names the bank: " .. problems[1])
 		assert(string.find(problems[1], case[6], 1, true) ~= nil, case[6] .. ": " .. problems[1])
 	end
+end)
+
+-- ---------------------------------------------------------------- the bank's frame (brief 64 item 30.3)
+-- GUST's tower turn (plan degrees, counter-clockwise) and a pivot off its wall (the tests' own)
+local GUST_TURN, GUST_PIVOT = 29.072, { x = 1460.116, y = 231.491 }
+
+-- the Seoul plan with GUST's rows (only those named; nil: every one) given turn and pivot (each row its own copy)
+local function turnedPlan(only: { string }?, turn: any, pivot: any): any
+	local plan = towersPlan(true)
+	for floorKey, r in plan.Towers.Lifts.Gust do
+		if only == nil or table.find(only, floorKey) ~= nil then
+			r.turn = turn
+			r.pivot = if type(pivot) == "table" then table.clone(pivot) else pivot
+		end
+	end
+	return plan
+end
+
+-- the bank named id among towers
+local function bankOf(towers: { any }, id: string): any
+	for _, t in towers do
+		if t.id == id then
+			return t
+		end
+	end
+	error("no bank " .. id)
+end
+
+test(
+	"frame: GUST's rows turned give its bank their frame, laid out as the unturned bank; rows without are unturned",
+	function()
+		local turned, problems = LiftTowerRows.towers(turnedPlan(nil, GUST_TURN, GUST_PIVOT), ROWS_CFG)
+		eq(table.concat(problems, "; "), "", "problems")
+		local plain = LiftTowerRows.towers(towersPlan(true), ROWS_CFG)
+		local g, p = bankOf(turned, "Gust"), bankOf(plain, "Gust")
+		eq(g.frame.turn, GUST_TURN, "the frame's turn")
+		eq(g.frame.pivot.x, GUST_PIVOT.x, "the pivot's x")
+		eq(g.frame.pivot.y, GUST_PIVOT.y, "the pivot's y")
+		eq(p.frame, nil, "rows with neither field: no frame")
+		for _, t in plain do
+			eq(t.frame, nil, t.id .. ": unturned")
+		end
+		for _, field in { "axis", "face", "inward", "wall", "a0", "pitch", "size", "depth", "door", "height", "panel" } do
+			eq(g.doors[field], p.doors[field], "doors." .. field .. " in the local layout")
+		end
+		for _, field in { "a0", "a1", "clad" } do
+			eq(g.directory[field], p.directory[field], "directory." .. field .. " in the local layout")
+		end
+		for key, f in p.floors do
+			eq(g.floors[key].teleport[1], f.teleport[1], key .. "'s local teleport x")
+			eq(g.floors[key].teleport[2], f.teleport[2], key .. "'s local teleport y")
+		end
+		local valid, found = LiftTowers.check({ g }, moonTaken(), CHECK)
+		eq(#valid, 1, "LiftTowers.check takes the turned bank: " .. table.concat(found, "; "))
+	end
+)
+
+test("frame: a turned bank's staff teleports are its local points turned about the pivot", function()
+	local turned = LiftTowerRows.towers(turnedPlan(nil, GUST_TURN, GUST_PIVOT), ROWS_CFG)
+	local gust = FIX[2]
+	eq(gust.key, "Gust", "the fixture's GUST")
+	local c, s = math.cos(GUST_TURN * math.pi / 180), math.sin(GUST_TURN * math.pi / 180)
+	local dx, dy = gust.tpX - GUST_PIVOT.x, gust.dirY - GUST_PIVOT.y
+	local points = LiftTowers.teleports({ bankOf(turned, "Gust") }, TOWERS)
+	eq(#points, 2, "a teleport a stop")
+	for _, tp in points do
+		near(tp.x, GUST_PIVOT.x + c * dx - s * dy, tp.key .. "'s world x")
+		near(tp.y, GUST_PIVOT.y + s * dx + c * dy, tp.key .. "'s world y")
+	end
+	local plain = LiftTowers.teleports({ bankOf(LiftTowerRows.towers(towersPlan(true), ROWS_CFG), "Gust") }, TOWERS)
+	for _, tp in plain do
+		eq(tp.x, gust.tpX, tp.key .. ": an unturned bank's teleport x is its row's")
+		eq(tp.y, gust.dirY, tp.key .. ": an unturned bank's teleport y is its row's")
+	end
+end)
+
+test("frame: one row turned, a turn or a pivot alone, or two pivots refuse that bank alone", function()
+	local apart = turnedPlan(nil, GUST_TURN, GUST_PIVOT)
+	apart.Towers.Lifts.Gust.SkyFloor.pivot.x += 1
+	-- the plan, the problem's words
+	local cases: { { any } } = {
+		{ turnedPlan({ "Lobby" }, GUST_TURN, GUST_PIVOT), "walls differ" },
+		{ turnedPlan(nil, GUST_TURN, nil), "pivot is not a plan point" },
+		{ turnedPlan(nil, nil, GUST_PIVOT), "turn is not a number" },
+		{ turnedPlan(nil, tostring(GUST_TURN), GUST_PIVOT), "turn is given but is not a number" },
+		{ turnedPlan(nil, GUST_TURN, { x = GUST_PIVOT.x }), "pivot is not a plan point" },
+		{ apart, "walls differ" },
+	}
+	for _, case in cases do
+		local towers, problems = LiftTowerRows.towers(case[1], ROWS_CFG)
+		eq(#towers, #FIX - 1, case[2] .. ": the other towers kept")
+		eq(#problems, 1, case[2] .. ": one problem")
+		assert(string.find(problems[1], "Gust", 1, true) ~= nil, "names the bank: " .. problems[1])
+		assert(string.find(problems[1], case[2], 1, true) ~= nil, case[2] .. ": " .. problems[1])
+	end
+end)
+
+test("frame: LiftTowers.check refuses a tower whose frame is not a turn and a pivot", function()
+	local g = bankOf(LiftTowerRows.towers(turnedPlan(nil, GUST_TURN, GUST_PIVOT), ROWS_CFG), "Gust")
+	g.frame = { turn = GUST_TURN }
+	local valid, problems = LiftTowers.check({ g }, moonTaken(), CHECK)
+	eq(#valid, 0, "refused")
+	assert(
+		string.find(table.concat(problems, "; "), "Gust frame: pivot is not a plan point", 1, true) ~= nil,
+		"names the frame: " .. table.concat(problems, "; ")
+	)
 end)
 
 finish()
