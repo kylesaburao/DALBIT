@@ -12,5 +12,8 @@ graph = { path = "../graph" }
 kit = { path = "../kit" }
 serde.workspace = true
 
+[dev-dependencies]
+pysource = { path = "../pysource" }
+
 [lints]
 workspace = true

@@ -136,6 +136,7 @@ dependencies = [
  "geom",
  "graph",
  "kit",
+ "pysource",
  "serde",
 ]
 
