@@ -39,3 +39,4 @@
 {"id":"b5:68","writer":"b5","seq":68,"t":"2026-11-12T01:26:22.458Z","task":"b5:brief62-roof-p3","kind":"step","stage":"oracle passes (270 floats bit-equal)","n":1,"total":3}
 {"id":"b5:69","writer":"b5","seq":69,"t":"2026-11-12T01:26:22.475Z","task":"b5:brief62-roof-p3","kind":"step","stage":"fmt, clippy, crate tests","n":2,"total":3}
 {"id":"b5:70","writer":"b5","seq":70,"t":"2026-11-12T01:26:51.928Z","task":"b5:brief62-finishes","kind":"step","stage":"finishes-module-and-dump","n":2,"total":4}
+{"id":"b5:71","writer":"b5","seq":71,"t":"2026-11-12T01:28:44.351Z","task":"b5:brief62-finishes","kind":"step","stage":"tests-and-readme","n":3,"total":4}
