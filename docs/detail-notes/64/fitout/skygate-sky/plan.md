@@ -48,9 +48,9 @@ open to sky; the next slab on the same leg is 215 up.
   shell stays a house core shell open at its mouth; LegPark and LegTerrace stops stay lobbies inside the legs behind
   the doorway. Exact interior clear sizes come from b6 after 30.3. **Every position inside a shell in this plan is
   "to be checked"** against those frames.
-- b6 took one finding from this survey: the study's dark door frame and hanji leaves seem to stand across the LegPark
-  and terrace doorways (only glass is cut, `src/lower/opening.rs`). b6 fixes it inside item 30: plan on a clear
-  doorway the lobby mouth's width (26).
+- The leg stops' doorways are open today: b6 checked all 8 in MOONLIGHT (rays at floor + 3, 7 and 11 run clear from
+  each lobby to the park or the deck; no frame slab, hanji leaf or glass stands across a doorway). Item 30.3 turns the
+  lobbies and keeps the doorways.
 - Keep-outs: README section 4 (12 primary routes, 6 aisles), each lobby mouth clear, the park's paths and the
   terraces' decks are walk prisms, every reachable edge over a drop keeps its guard.
 
@@ -297,8 +297,7 @@ release.
    The terraces need display names for those plates. Proposed: 1, 2 "달빛 바 TERRACE BAR"; 3, 4 "다실 TEA TERRACE";
    5, 6 "전망 라운지 SKY LOUNGE".
 2. **Lobby interiors** wait on b6's item 30.3 frames; the counts hold, the positions are set then.
-3. **The doorways** (b6's, inside item 30): the frame and leaves across the LegPark and terrace doorways.
-4. **Runtime** is out of scope here and is a later brief: the bar, kiosk and game tables are furniture with Seats, with
+3. **Runtime** is out of scope here and is a later brief: the bar, kiosk and game tables are furniture with Seats, with
    no service, ordering or game.
 
 ## 9. Departures from the accepted study

@@ -29,5 +29,4 @@ fully detailed at the level of furniture and construction detail as the moonligh
 
 - Signs: rows carry no text today (b6). The list of signs is plan section 8.
 - Lobby furnishing positions wait on b6's item 30.3 frames.
-- The doorway frames and leaves across the leg stops' doorways are b6's to fix in item 30.
 - Runtime for the bar, kiosk and game tables is a later brief.
