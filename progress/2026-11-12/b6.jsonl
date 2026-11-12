@@ -23,3 +23,4 @@
 {"id":"b6:33","writer":"b6","seq":33,"t":"2026-11-12T01:12:12.532Z","task":"brief64:f6","kind":"step","stage":"implementing","n":1,"total":1}
 {"id":"b6:34","writer":"b6","seq":34,"t":"2026-11-12T01:12:12.606Z","task":"brief64:f7","kind":"step","stage":"implementing","n":1,"total":1}
 {"id":"b6:35","writer":"b6","seq":35,"t":"2026-11-12T01:12:12.821Z","task":"brief64:f5","kind":"step","stage":"implementing","n":1,"total":1}
+{"id":"b6:36","writer":"b6","seq":36,"t":"2026-11-12T01:19:25.421Z","task":"land:b6-w0","kind":"start","owner":"b6","title":"land.sh b6-64-w0 (seoul-facades skeleton)","expect_s":2400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b6-w0","branch":"b6-64-w0","host_pid":65200}
