@@ -21,16 +21,21 @@ the measurements are in `b4-rust-history.md`; the earlier b4's club record is `b
   landing's baseline commit on db232f650): reserved gate pool, mgate, try_take_many, HeldSlots, land.sh running the
   gate through mgate after the landing lock. Measured: with mgate and no Part B the gate's result and time are
   unchanged. It lands only after the user applies the hook diff `scratchpad/gatekey/hooks-wrappers.diff` (shell_parse
-  WRAPPERS gains mgate, and `mhold slots ... --` unwraps; guard_test 203 pass, its 6 new deny cases fail without it).
+  WRAPPERS gains mgate, and `mhold slots ... --` unwraps; guard_test 203 pass, its 6 new deny cases fail without it;
+  the user: "Not now").
   Part B, the gate user diff `scratchpad/gatekey/gateslot-gate.diff` (9 gate files: under mgate the gate takes its
   reserved slot plus at most its cache-missed batches' worth of free slots, 4 batches per slot, never waiting), is
   refreshed and re-checked against Part A's landed sha before it goes to the user. mgate is installed on PATH only
   after both, on the director's word. `scratchpad` here is
   `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/1055c968-e50e-4d66-9111-8524fb7efcf6/scratchpad`.
 - Deploy driver: not needed for b6's item 30 (b6); held until D1a resumes or a turn spans several sections.
-- Next pass: bin/hudicons builds with no pool slots though the README's mhold row says the bin/ wrappers' builds take
-  them; `suites/src/parity/replay.rs` still calls `--cache` "a cached run". The shared wrapper refusal helper stays an
-  idea (the director). Held on the director's word: client, pyfreeze.
+- hudpool 9398a1077: bin/hudicons builds under `mhold slots build --quiet` and runs the mtargets cap, as the other
+  wrappers do (`hudicons/tests/wrapper_test.rs`). replayword e57b1b1c5: the parity replay's first run is the default
+  (cached) run and passes no `--cache`.
+- The user, 2026-11-12, on the hook diff: "Not now". Gate-slot Part A stays held (brief 62); the branch and both diffs
+  stay as they are, and mgate is not on PATH.
+- Next pass: none. The shared wrapper refusal helper stays an idea (the director). Held on the director's word:
+  client, pyfreeze, the deploy driver. b4 idles until the director brings more.
 - Worktrees: `-b4-docland` (docs branches) and the held ones below; the landed ones are removed.
 
 ## Live state (2026-11-11 late night, the third b4)
