@@ -11,6 +11,7 @@
 //!   filled its build returns [`RoofError::Unported`].
 //! - [`joint`]: the joints gate's corner measure and the closers that hold a turn under it (no node; the edges, ribs
 //!   and deck read it).
+//! - [`rise`]: how far a keep-out stands over a piece's underside (no node; the skin and the deck lift by it).
 //! - [`register`]: one `register_*` per layer.
 
 pub mod checks;
@@ -28,6 +29,7 @@ pub mod peers;
 pub mod primaries;
 pub mod register;
 pub mod ribs;
+pub mod rise;
 pub mod skin;
 pub mod spines;
 
