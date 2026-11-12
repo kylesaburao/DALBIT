@@ -9,9 +9,14 @@ work, then stop; start nothing new.
 
 - **g1** (`docs/builders/mb1.md`): stopped after landing the DJ fixes 258fcf72e and the wide MOON panel 7391c25f8;
   its open items are in mb1.md.
-- **g2** (`docs/builders/mb2.md`): the first g2 of this session landed items 141 to 152 and the bug loop's fixes,
-  then handed over (cb356a2e1). A fresh g2 runs from mb2.md's hand-over: one Play verification batch first, then
-  item 151 parts 2 and 3 (the rail), 154, 153, the item 150 follow-ups and the logged Lows.
+- **g2** (`docs/builders/mb2.md`, ref "g2 [cc4419]"): a fresh g2 since cb356a2e1. Its verification Play batch passed (the DJ
+  works in Play). Order: item 155 (nothing over the open DJ panel, ON THE DECKS removed, one-row shift pill), 156 (jog
+  marks), BC-LIGHTS and BC-MOON (in flight), 153.1 hall presence, 159 (the DJ LINE disc and panel), BC-DJ (starting with
+  the MixPanelLayout split; 158: the phone panel follows the board, rail shows only DECKS while open), BC-CARDS where
+  159 leaves them, 160 (tertiary buttons full Led), 151.2/3 rail, 154, the rest of 153, 150 follow-ups, Lows.
+- **board-check** (Opus, read-only; item 157 and ui-loop's "boards are the spec"): round 1 from code is done
+  (docs/reviews/61-board-check.md, a5ea9cd60). It stopped; resume it by SendMessage when g2 lands a screen's BC fixes,
+  for rounds 2 and 3 from Play captures. Then the captures go to the user.
 - **g3** (`docs/builders/g3.md`): stopped. Tool-based jobs slice 1 is on main (ce11e5fa0). Slices 2 (bars) and
   3 (tableside and front roles) are next session, planned in g3.md.
 
