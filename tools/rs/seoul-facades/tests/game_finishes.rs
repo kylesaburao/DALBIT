@@ -1,0 +1,44 @@
+//! Every finish key the game packages write resolves to a swatch in this checkout's Kit (`studio/build/Kit.luau`, read
+//! by `seoul_core::finishes`): the glass backing, each lit-room tone's `TowerRoom` entry and the seal strokes'.
+//!
+//! Run: `cargo test -p seoul-facades --test game_finishes` (from `tools/rs`).
+
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::path::{Path, PathBuf};
+
+use seoul_core::finishes::{FinishKey, Finishes};
+use seoul_facades::game::rooms::BACKING_FINISH;
+use seoul_facades::game::rooms::tone::{distinct_tones, tone_finishes};
+use seoul_facades::game::seal::STROKE_FINISH;
+
+/// The repository root, whose Kit the rows' finishes name.
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+/// Every key the game packages write.
+fn game_keys() -> Vec<FinishKey> {
+    let mut keys = vec![
+        FinishKey::parse(BACKING_FINISH).unwrap(),
+        FinishKey::parse(STROKE_FINISH).unwrap(),
+    ];
+    let tones = tone_finishes().expect("every lit-room tone has a finish key");
+    keys.extend(tones.into_iter().flatten());
+    keys.sort();
+    keys.dedup();
+    keys
+}
+
+#[test]
+fn every_game_finish_resolves_in_the_kit() {
+    let finishes = Finishes::load(&repo()).unwrap();
+    let keys = game_keys();
+    // The backing, the strokes and one entry per distinct tone.
+    assert_eq!(keys.len(), 2 + distinct_tones().len());
+    let missing: Vec<String> = keys
+        .iter()
+        .filter_map(|key| finishes.swatch(key).err().map(|e| format!("{key}: {e}")))
+        .collect();
+    assert!(missing.is_empty(), "finish keys with no swatch in Kit: {missing:#?}");
+}

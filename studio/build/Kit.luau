@@ -12646,6 +12646,26 @@ Kit.SeoulStadium = {
 	},
 }
 
+-- Brief 64 item 19's lit rooms (Kit.SeoulTowers.Finish's TowerRoom entries, the study's litTexture tones): Neon, each
+-- tone at TOWER_ROOM_VALUE of its channels, so a room reads as a lit interior behind the glass and never as a light
+-- source, the house's low-value Neon as Kit.Palette.Glow holds it (Kit.SkyArt.NightScale's Play run: Neon at the full
+-- colour blows out to white). The tones keep their relative brightness, so the study's dim rooms stay dim.
+local TOWER_ROOM_VALUE = 0.5
+local function towerRoom(r: number, g: number, b: number): Color3
+	return rgb(math.round(r * TOWER_ROOM_VALUE), math.round(g * TOWER_ROOM_VALUE), math.round(b * TOWER_ROOM_VALUE))
+end
+-- Brief 64 item 19's ceiling painting (the TowerCeiling entries, the study's ceilingArt palette): Kit.SkyArt's colour
+-- `over` laid over its Paper at `share`, each channel rounded to a whole step of Color3.fromRGB's 0 to 255 range (the
+-- 255 below is that range, not a tunable) as the study's canvas fills it.
+local function towerOver(over: Color3, share: number): Color3
+	local paper = Kit.SkyArt.Paper
+	return rgb(
+		math.round((paper.R + (over.R - paper.R) * share) * 255),
+		math.round((paper.G + (over.G - paper.G) * share) * 255),
+		math.round((paper.B + (over.B - paper.B) * share) * 255)
+	)
+end
+
 Kit.SeoulTowers = {
 	Finish = {
 		TowerWhite = { M.Neon, rgb(236, 244, 255) },
@@ -12669,6 +12689,66 @@ Kit.SeoulTowers = {
 		-- brief 60: the seal's white strokes, softened so the glow fills no gap (a low-value Neon, as Kit.Palette.Glow)
 		TowerSealStroke = { M.Neon, rgb(150, 150, 146) },
 		TowerAccent = { M.Neon, rgb(80, 230, 255) }, -- the cold cyan show line on eaves and chamfers (the user's swatch)
+		-- brief 64 item 19 (palette 01, Moonlit Seoul; docs/detail-notes/64/rust-facades.md section 12): the Rust
+		-- towers' entries, each named for the study's material key with its 01 colour, or its ORIGINAL colour where 01
+		-- names none; the Roblox material is the builder's (the study fixes none)
+		TowerConcrete = { M.Concrete, rgb(166, 169, 170) }, -- brief 64 item 19: stone, 01 A6A9AA
+		TowerOak = { M.Wood, rgb(150, 104, 58) }, -- brief 64 item 19: oak, 01 96683A
+		TowerSteel = { M.Metal, rgb(52, 58, 65) }, -- brief 64 item 19: bronze and dark, 01 steel 343A41
+		TowerGiwa = { M.Slate, rgb(41, 47, 54) }, -- brief 64 item 19: giwa, 01 292F36
+		TowerLine = { M.Neon, rgb(242, 248, 255) }, -- brief 64 item 19: line, 01 F2F8FF
+		TowerHanji = { M.Neon, rgb(234, 187, 134) }, -- brief 64 item 19: hanji, 01 F3C28B as drawn (EABB86)
+		TowerWarm = { M.Neon, rgb(243, 194, 139) }, -- brief 64 item 19: warm (GUST's junction storey), 01 F3C28B
+		TowerRail = { M.Metal, rgb(180, 190, 198) }, -- brief 64 item 19: rail, ORIGINAL B4BEC6
+		TowerPave = { M.Pavement, rgb(178, 174, 163) }, -- brief 64 item 19: pave, ORIGINAL B2AEA3
+		TowerLeaf = { M.LeafyGrass, rgb(74, 115, 64) }, -- brief 64 item 19: green, ORIGINAL 4A7340
+		TowerLawn = { M.Grass, rgb(82, 112, 62) }, -- brief 64 item 19: lawn, ORIGINAL 52703E
+		TowerPine = { M.LeafyGrass, rgb(46, 81, 54) }, -- brief 64 item 19: pine, ORIGINAL 2E5136
+		TowerMaple = { M.LeafyGrass, rgb(162, 60, 40) }, -- brief 64 item 19: maple, ORIGINAL A23C28
+		TowerBamboo = { M.LeafyGrass, rgb(125, 160, 78) }, -- brief 64 item 19: bamboo, ORIGINAL 7DA04E
+		TowerAzalea = { M.LeafyGrass, rgb(192, 102, 138) }, -- brief 64 item 19: azalea, ORIGINAL C0668A
+		TowerTrunk = { M.Wood, rgb(74, 58, 44) }, -- brief 64 item 19: trunk, ORIGINAL 4A3A2C
+		TowerRock = { M.Rock, rgb(123, 125, 126) }, -- brief 64 item 19: rock, ORIGINAL 7B7D7E
+		-- brief 64 item 19: water, ORIGINAL 223E42, opaque, roughness 0.05 and metalness 0.7. Reflectance stands for
+		-- both: the surface is smooth, but Roblox's reflection is untinted and takes its share of the face from the
+		-- sky, while the study's metal reflection is tinted by the dark base; at this share the pool reads
+		-- mirror-still and the teal stays its colour
+		TowerWater = { M.Glass, rgb(34, 62, 66), Reflectance = 0.3 },
+		-- brief 64 item 19: bglass, ORIGINAL A9C4CC at the study's 0.32 opacity
+		TowerGuardGlass = { M.Glass, rgb(169, 196, 204), Transparency = 0.68 },
+		TowerCanopy = { M.Fabric, rgb(230, 218, 192) }, -- brief 64 item 19: canopy, ORIGINAL E6DAC0
+		-- brief 64 item 19: the lit rooms, litTexture's tones as drawn in the study's order, each once, at the low
+		-- value towerRoom gives them (above)
+		TowerRoom1 = { M.Neon, towerRoom(255, 194, 122) }, -- brief 64 item 19: room tone FFC27A
+		TowerRoom2 = { M.Neon, towerRoom(255, 212, 156) }, -- brief 64 item 19: room tone FFD49C
+		TowerRoom3 = { M.Neon, towerRoom(240, 168, 94) }, -- brief 64 item 19: room tone F0A85E
+		TowerRoom4 = { M.Neon, towerRoom(154, 110, 64) }, -- brief 64 item 19: room tone 9A6E40
+		TowerRoom5 = { M.Neon, towerRoom(230, 200, 160) }, -- brief 64 item 19: room tone E6C8A0
+		TowerRoom6 = { M.Neon, towerRoom(255, 200, 132) }, -- brief 64 item 19: room tone FFC884
+		TowerRoom7 = { M.Neon, towerRoom(255, 220, 174) }, -- brief 64 item 19: room tone FFDCAE
+		TowerRoom8 = { M.Neon, towerRoom(242, 178, 106) }, -- brief 64 item 19: room tone F2B26A
+		TowerRoom9 = { M.Neon, towerRoom(207, 214, 226) }, -- brief 64 item 19: room tone CFD6E2
+		TowerRoom10 = { M.Neon, towerRoom(255, 217, 168) }, -- brief 64 item 19: room tone FFD9A8
+		TowerRoom11 = { M.Neon, towerRoom(255, 240, 216) }, -- brief 64 item 19: room tone FFF0D8
+		TowerRoom12 = { M.Neon, towerRoom(138, 116, 88) }, -- brief 64 item 19: room tone 8A7458
+		TowerRoom13 = { M.Neon, towerRoom(226, 232, 242) }, -- brief 64 item 19: room tone E2E8F2
+		-- brief 64 item 19: the ceiling painting's 13 colours (the study's ceilingArt palette, a to m), Kit.SkyArt's
+		-- roles as the Sky Garden's ceiling paints them: Paper, the six inks palest first (Ink6 to Ink1), Indigo,
+		-- Ochre, Moon, Halo, Seal and Pavilion. Each holds its day swatch only (Kit.SkyArt.DayMaterial); the
+		-- painting's night values are Kit.SkyArt's (NightMaterial, NightNeon, NightScale)
+		TowerCeiling1 = { Kit.SkyArt.DayMaterial, Kit.SkyArt.Paper }, -- brief 64 item 19: ceiling a, Paper
+		TowerCeiling2 = { Kit.SkyArt.DayMaterial, towerOver(Kit.SkyArt.K, Kit.SkyArt.Ink6) }, -- brief 64 item 19: b
+		TowerCeiling3 = { Kit.SkyArt.DayMaterial, towerOver(Kit.SkyArt.K, Kit.SkyArt.Ink5) }, -- brief 64 item 19: c
+		TowerCeiling4 = { Kit.SkyArt.DayMaterial, towerOver(Kit.SkyArt.K, Kit.SkyArt.Ink4) }, -- brief 64 item 19: d
+		TowerCeiling5 = { Kit.SkyArt.DayMaterial, towerOver(Kit.SkyArt.K, Kit.SkyArt.Ink3) }, -- brief 64 item 19: e
+		TowerCeiling6 = { Kit.SkyArt.DayMaterial, towerOver(Kit.SkyArt.K, Kit.SkyArt.Ink2) }, -- brief 64 item 19: f
+		TowerCeiling7 = { Kit.SkyArt.DayMaterial, towerOver(Kit.SkyArt.K, Kit.SkyArt.Ink1) }, -- brief 64 item 19: g
+		TowerCeiling8 = { Kit.SkyArt.DayMaterial, Kit.SkyArt.Indigo }, -- brief 64 item 19: ceiling h, Indigo
+		TowerCeiling9 = { Kit.SkyArt.DayMaterial, Kit.SkyArt.Ochre }, -- brief 64 item 19: ceiling i, Ochre
+		TowerCeiling10 = { Kit.SkyArt.DayMaterial, Kit.SkyArt.Moon }, -- brief 64 item 19: ceiling j, Moon
+		TowerCeiling11 = { Kit.SkyArt.DayMaterial, towerOver(Kit.SkyArt.Moon, Kit.SkyArt.Halo) }, -- brief 64 item 19: k
+		TowerCeiling12 = { Kit.SkyArt.DayMaterial, Kit.SkyArt.Seal }, -- brief 64 item 19: ceiling l, Seal
+		TowerCeiling13 = { Kit.SkyArt.DayMaterial, Kit.SkyArt.Pavilion }, -- brief 64 item 19: ceiling m, Pavilion
 	},
 }
 

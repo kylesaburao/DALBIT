@@ -43,7 +43,7 @@ pub const ROOM_SET: f64 = 1.0;
 pub const BACKING_SET: f64 = 4.65;
 
 /// The backing's finish (the plan's section 6 item 1, "`P:Hood`, as today's").
-const BACKING_FINISH: &str = "P:Hood";
+pub const BACKING_FINISH: &str = "P:Hood";
 
 /// A room's flags: decor (the plan's section 6 item 5), no shadow.
 const ROOM_FLAGS: RowFlags = RowFlags {
