@@ -1,2 +1,32 @@
-//! Production's cross-section fact types (`docs/detail-notes/62/rust-production-stadium.md` section 3.1): compounds,
-//! risers, the portal top and the show tables Production's nodes export. Filled in by wave 0's Production share.
+//! Production's cross-section fact types (`docs/detail-notes/62/rust-production-stadium.md` section 3.1), one file per
+//! family, each field in the Python table's order:
+//!
+//! - [`compounds`]: [`CompoundIndex`], [`RiserBox`], [`CompoundRow`] and its parts;
+//! - [`rig`]: [`PortalTop`], [`PaHang`] (the ring and hanger facts are [`crate::facts::peers`]' `RigRing`, `Hanger`);
+//! - [`show`]: [`Spots`], [`Detail`], [`MonitorRow`], [`SoundPoint`], [`LaserSets`];
+//! - [`fixtures`]: [`FixtureRow`], [`LedRun`], [`FixtureRows`];
+//! - [`domains`]: [`ArchDomain`] with [`stadium_domain`], [`ShowRun`] (both show sections write them);
+//! - [`anchors`]: [`Anchors`].
+
+pub mod anchors;
+pub mod compounds;
+pub mod domains;
+pub mod fixtures;
+pub mod rig;
+pub mod show;
+
+#[cfg(test)]
+mod tests;
+
+pub use anchors::{Anchors, Ceiling, GapHeights, Halo, RingGap, Stands};
+pub use compounds::{
+    ArrayModule, Cabinet, CabinetKind, CompoundIndex, CompoundMember, CompoundRow, Gate, Ladder, Pylon, PylonArray,
+    RiserBox,
+};
+pub use domains::{ArchDomain, RunModel, ShowRun, stadium_domain};
+pub use fixtures::{Family, FixtureGroup, FixtureRow, FixtureRows, LedRun};
+pub use rig::{PaHang, PortalTop};
+pub use show::{
+    Approach, DeckSet, Detail, DjSpot, Emitter, FixtureSizes, Floor, LaserPost, LaserSets, MonitorRow, Parapet,
+    SoundPoint, Spots, Walk, Zone,
+};
