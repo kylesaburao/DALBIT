@@ -1,9 +1,10 @@
 --!strict
 -- MixPanelMake: makes each piece of the hall DJ panel once, by its laid out kind (MixPanelLayout's Entry): a knob (its glass
 -- dial, ring, mark, centre-click mark and Secondary label), a fader (its rail, its glass cap ringed Lit and its centre mark),
--- a meter's cells, a graphic (a lane in a track well, a hairline rule), a button (a hot cue pad with MixPanelPads' inside, the DECKS disc
--- with its note), a jog (MixPanelJog), a text row on its tone's tier (MixPanelMake.RowText) in its alignment, or a plate
--- (the panel, an overlay, the tab track's well). Roblox glue; every look value is Kit.Display's through HudLook, every text
+-- a meter's cells, a graphic (a lane in a track well, a hairline rule), a button (its ring inside its edge, HudChips.ring; a
+-- hot cue pad with MixPanelPads' inside, the DECKS disc with its note), a jog (MixPanelJog), a text row on its tone's tier
+-- (MixPanelMake.RowText) in its alignment, or a plate (the panel's glass; an overlay, the Opaque plate; the tab track's
+-- well). Roblox glue; every look value is Kit.Display's through HudLook, every text
 -- HudText's. MixPanelView places and paints what it returns, and fits each text row's words to its row.
 --   MixPanelMake.piece(name, entry, deps) -> Piece   deps: scope (a jog's), shown() (the panel shows), warn(reason) (once)
 --   MixPanelMake.radii() -> MixPanelPieces.Radii     the corner radii MixPanelPieces.corner reads (Kit.Display's, scale 1)
@@ -12,6 +13,7 @@
 --   MixPanelMake.RowText                             the text rows' tiers and fit (MixPanelText over MixPanelNames.Tone)
 -- Types: Piece, Deps. ModuleScript at ReplicatedStorage.DalbitPlayer.MixPanelMake. Mirror of
 -- studio/player/client/MixPanelMake.luau.
+local HudChips = require("./HudChips")
 local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
 local HudText = require("./HudText")
@@ -208,7 +210,8 @@ local function makeButton(name: string, entry: MixPanelLayout.Entry): Piece
 	local button = HudText.new("TextButton", nil, { text = entry.text, size = HudText.Size.Label })
 	glass(button)
 	HudLook.corner(button)
-	local piece: Piece = { frame = button, ring = HudText.ring(button, ringRole.Rest) }
+	-- the house button ring, inside the face's edge (HudChips.ring), so a pad's ring never reaches past its box
+	local piece: Piece = { frame = button, ring = HudChips.ring(button) }
 	if entry.role == Role.Pad then
 		piece.pad = MixPanelPads.new(button)
 	end
@@ -250,8 +253,9 @@ function MixPanelMake.piece(name: string, entry: MixPanelLayout.Entry, deps: Dep
 	if look == Surface.Well then
 		return { frame = frame, corner = well(frame, name, k) }
 	end
-	if look == Surface.Panel or look == Surface.Solid then
-		HudText.plate(frame, if look == Surface.Panel then HudText.PlateRole.Panel else HudText.PlateRole.Solid)
+	if look == Surface.Panel or look == Surface.Opaque then
+		-- an overlay (a LOAD list, the MORE menu, a notice) is opened over the panel's controls: nothing under it shows
+		HudText.plate(frame, if look == Surface.Panel then HudText.PlateRole.Panel else HudText.PlateRole.Opaque)
 		local corner = HudLook.corner(frame, MixPanelPieces.corner(name, k, radii(), 1))
 		if entry.text ~= nil then
 			local label = HudText.new("TextLabel", frame, { text = entry.text, size = HudText.Size.Label })

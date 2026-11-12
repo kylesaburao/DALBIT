@@ -72,6 +72,7 @@ local MixTrackList = require("../DalbitMix/MixTrackList")
 local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
 local MixPanelLayout = require("../DalbitMix/MixPanelLayout")
 local MixPanelNames = require("../DalbitMix/MixPanelNames")
+local MixPanelText = require("./MixPanelText")
 local MixPanelView = require("./MixPanelView")
 local MixState = require("../DalbitMix/MixState")
 local PlayerNames = require("./PlayerNames")
@@ -687,6 +688,7 @@ relayout = function()
 		padHints = true, -- MixKeyRow draws the gamepad's row too
 		-- the header's title row grows to the title shown (the layout's Title tone, a Value)
 		title = { words = words, width = MixPanelView.rowWidth(MixPanelNames.Tone.Value, words) },
+		measure = MixPanelText.rowWidth, -- every word laid out at its measured width, so labels show whole
 	}
 	local result = MixPanelLayout.compute(layoutInput)
 	if not open and not built and size.X > 0 and size.Y > 0 then

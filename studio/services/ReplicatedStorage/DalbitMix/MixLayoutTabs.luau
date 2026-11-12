@@ -5,7 +5,8 @@
 -- the PhoneCompact board) and cluster, and
 -- its LOAD list over the body) or the mixer tab (HYPE and MORE; the strips at the ends, SONG, the lanes, phase meter and
 -- headphone level between them), and both PLAY buttons and the crossfader pinned along the bottom. Pure numbers, no Roblox
--- API; requires MixLayoutCtx, MixLayoutOverlays, MixLayoutParts, MixNames, MixPanelConfig and MixPanelNames.
+-- API; requires MixLayoutCtx, MixLayoutOverlays, MixLayoutParts, MixNames, MixPanelClientConfig, MixPanelConfig and
+-- MixPanelNames.
 --   buildTabs(ctx, tab, panelW, panelH) -> height   the panel from the origin at scale 1, panelW wide and panelH tall
 --                                           (MixPanelFit.tabsHeight's): the Tablet board's profile, or the PhoneCompact
 --                                           board's (MixPanelConfig.Tabs.Compact) when panelW is under Tabs.Width
@@ -14,6 +15,7 @@ local MixLayoutCtx = require("./MixLayoutCtx")
 local MixLayoutOverlays = require("./MixLayoutOverlays")
 local MixLayoutParts = require("./MixLayoutParts")
 local MixNames = require("./MixNames")
+local MixPanelClientConfig = require("./MixPanelClientConfig")
 local MixPanelConfig = require("./MixPanelConfig")
 local MixPanelNames = require("./MixPanelNames")
 
@@ -28,6 +30,7 @@ local addHype, addMore, addAir = MixLayoutParts.addHype, MixLayoutParts.addMore,
 local addTrackAndNotice, addStrip, stripWidth =
 	MixLayoutParts.addTrackAndNotice, MixLayoutParts.addStrip, MixLayoutParts.stripWidth
 local addHeadphoneLevel, headphoneLevelWidth = MixLayoutParts.addHeadphoneLevel, MixLayoutParts.headphoneLevelWidth
+local stripMinHeight = MixLayoutParts.stripMinHeight
 local addCrossfader, addTransport = MixLayoutParts.addCrossfader, MixLayoutParts.addTransport
 local addHotPads, addJog = MixLayoutParts.addHotPads, MixLayoutParts.addJog
 local addReading, addDeckReadings = MixLayoutParts.addReading, MixLayoutParts.addDeckReadings
@@ -35,6 +38,7 @@ local addLaneStack, addTempoFader = MixLayoutParts.addLaneStack, MixLayoutParts.
 local deckReadingsWidth, addPhaseReadout = MixLayoutParts.deckReadingsWidth, MixLayoutParts.addPhaseReadout
 local addList = MixLayoutOverlays.addList
 local HOT_TABS_COLUMNS = 2 -- the tabs' hot cues: two columns of two
+local TRANSPORT_TABS_COLUMNS = 3 -- the tabs' transport pads: three columns (CUE spans two)
 
 type Ctx = MixLayoutCtx.Ctx
 type Profile = MixLayoutCtx.Profile
@@ -116,30 +120,41 @@ local function addMixerHeader(ctx: Ctx, x: number, y: number, w: number): number
 	return trackH
 end
 
--- The deck tab's cluster as on a player, centred: transport pads, hot cues, jog, fine tempo buttons (touch), tempo fader.
-local function addCluster(ctx: Ctx, id: string, x: number, y: number, w: number, h: number, p: Profile)
+-- The deck tab's cluster as on a player, from the content's left edge to its right: transport pads, hot cues, jog, fine
+-- tempo buttons (touch), tempo fader, the profile's Gap apart. The transport cells take the width the rest leave (never
+-- under the profile's Cell), so the grid starts on the content edge and the tempo fader ends on the right one. Returns
+-- the right edge of each column, left to right.
+local function addCluster(ctx: Ctx, id: string, x: number, y: number, w: number, h: number, p: Profile): { number }
 	local m = ctx.m
-	local gridW = 3 * p.Cell + 2 * m.gap
 	local gridH = 2 * m.rowH + m.gap
 	local hotW = HOT_TABS_COLUMNS * p.Hot + m.gap
-	local parts = { gridW, hotW, p.Jog, m.knob }
+	local rest = { hotW, p.Jog, m.knob }
 	if m.fine then
-		table.insert(parts, 3, p.Fine)
+		table.insert(rest, 3, p.Fine)
 	end
-	local total = p.Gap * (#parts - 1)
-	for _, width in parts do
-		total += width
+	local restW = p.Gap * #rest
+	for _, width in rest do
+		restW += width
 	end
-	local cx = x + (w - total) / 2
+	local cell = math.max(p.Cell, (w - restW - (TRANSPORT_TABS_COLUMNS - 1) * m.gap) / TRANSPORT_TABS_COLUMNS)
+	local gridW = TRANSPORT_TABS_COLUMNS * cell + (TRANSPORT_TABS_COLUMNS - 1) * m.gap
+	local edges: { number } = {}
+	local cx = x
 	local function mid(size: number): number
 		return y + (h - size) / 2
 	end
-	addTransport(ctx, id, MixPanelNames.TransportTabs, cx, mid(gridH), p.Cell, false)
-	cx += gridW + p.Gap
+	addTransport(ctx, id, MixPanelNames.TransportTabs, cx, mid(gridH), cell, false)
+	cx += gridW
+	table.insert(edges, cx)
+	cx += p.Gap
 	addHotPads(ctx, id, cx, mid(gridH), p.Hot, HOT_TABS_COLUMNS)
-	cx += hotW + p.Gap
+	cx += hotW
+	table.insert(edges, cx)
+	cx += p.Gap
 	addJog(ctx, id, cx, mid(p.Jog), p.Jog)
-	cx += p.Jog + p.Gap
+	cx += p.Jog
+	table.insert(edges, cx)
+	cx += p.Gap
 	if m.fine then
 		put(
 			ctx,
@@ -154,13 +169,18 @@ local function addCluster(ctx: Ctx, id: string, x: number, y: number, w: number,
 		put(ctx, deckName(id, DeckPart.TempoFineUp), Kind.Button, cx, mid(gridH) + m.rowH + m.gap, p.Fine, m.rowH, {
 			text = Text[DeckPart.TempoFineUp],
 		})
-		cx += p.Fine + p.Gap
+		cx += p.Fine
+		table.insert(edges, cx)
+		cx += p.Gap
 	end
 	addTempoFader(ctx, id, cx, y, h)
+	table.insert(edges, cx + m.knob)
+	return edges
 end
 
--- The deck tab's body: the lanes A and B, tagged (the Tablet, PhoneDeck and PhoneCompact boards), the time row (time, BPM and TEMPO on the compact profile, overview, phase readout)
--- and the cluster.
+-- The deck tab's body: the lanes A and B, tagged (the Tablet, PhoneDeck and PhoneCompact boards), the time row (time, BPM
+-- and TEMPO on the compact profile, then the overview RowGap after them, the phase readout) and the cluster; returns the
+-- cluster's column edges (addCluster's).
 local function addDeckBody(
 	ctx: Ctx,
 	id: string,
@@ -170,7 +190,7 @@ local function addDeckBody(
 	h: number,
 	p: Profile,
 	compact: boolean
-)
+): { number }
 	local m = ctx.m
 	local timeY = y + addLaneStack(ctx, x, y, w, p.Lane, false) + m.unit
 	local timeW = textWidth(m, Text[DeckPart.Time], m.valueSize)
@@ -194,15 +214,19 @@ local function addDeckBody(
 		overH
 	)
 	local clusterY = timeY + m.textRowH + m.unit
-	addCluster(ctx, id, x, clusterY, w, y + h - clusterY, p)
+	return addCluster(ctx, id, x, clusterY, w, y + h - clusterY, p)
 end
 
--- The mixer tab's body: the strips at the ends, the lanes, phase meter and headphone level between them.
+-- The mixer tab's body: the strips at the ends, the lanes, phase meter and headphone level between them. The strips stand
+-- low enough that their knobs' centre-click marks (MixPanelClientConfig.Look.KnobClickRise over a dial) keep
+-- TargetSpacing from the header's tab track and disc above them, as far as the body's room over stripMinHeight allows.
 local function addMixerBody(ctx: Ctx, x: number, y: number, w: number, h: number, p: Profile)
 	local m = ctx.m
 	local stripW = stripWidth(m)
-	addStrip(ctx, Deck.A, x, y, h)
-	addStrip(ctx, Deck.B, x + w - stripW, y, h)
+	local tickRoom = m.targetSpacing + MixPanelClientConfig.Look.KnobClickRise - m.unit
+	local drop = math.clamp(tickRoom, 0, math.max(0, h - stripMinHeight(m)))
+	addStrip(ctx, Deck.A, x, y + drop, h - drop)
+	addStrip(ctx, Deck.B, x + w - stripW, y + drop, h - drop)
 	local cx, cw = x + stripW + p.Gap, w - 2 * stripW - 2 * p.Gap
 	addReading(
 		ctx,
@@ -240,17 +264,27 @@ local function buildTabs(ctx: Ctx, tab: string, panelW: number, panelH: number):
 	else
 		headerH = addDeckHeader(ctx, if tab == Tab.DeckA then Deck.A else Deck.B, pad, pad, inner, compact)
 	end
-	-- the boards' 5 px between the rows, on the grid: one Kit.Display.Unit, so two lanes and the cluster fit a deck tab
+	-- the boards' 5 px between the rows, on the grid: one Kit.Display.Unit, so two lanes and the cluster fit a deck tab;
+	-- the body ends TargetSpacing over the pinned row, so no control (nor the LOAD list over them) crowds PLAY
 	local bodyY = pad + headerH + m.unit
 	local pinnedY = panelH - pad - m.rowH
-	local bodyH = pinnedY - m.unit - bodyY
+	local bodyH = pinnedY - m.targetSpacing - bodyY
 	if tab == Tab.Mixer then
 		addMixerBody(ctx, pad, bodyY, inner, bodyH, profile)
 	else
 		local id = if tab == Tab.DeckA then Deck.A else Deck.B
-		addDeckBody(ctx, id, pad, bodyY, inner, bodyH, profile, compact)
+		local edges = addDeckBody(ctx, id, pad, bodyY, inner, bodyH, profile, compact)
 		if ctx.listDeck == id then
-			addList(ctx, deckName(id, DeckPart.TrackList), { x = pad, y = bodyY, w = inner, h = 0 }, bodyH)
+			-- the LOAD list over the lanes and the cluster's first columns: at least List.Width wide, its right edge on a
+			-- column's, so it covers each control under it whole or none of it
+			local right = pad + inner
+			for _, edge in edges do
+				if edge - pad >= MixPanelConfig.List.Width then
+					right = math.min(right, edge)
+					break
+				end
+			end
+			addList(ctx, deckName(id, DeckPart.TrackList), { x = pad, y = bodyY, w = right - pad, h = 0 }, bodyH)
 		end
 	end
 	addPinned(ctx, pad, pinnedY, inner)

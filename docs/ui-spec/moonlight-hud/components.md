@@ -513,6 +513,10 @@ HudPane.new(parent: Instance, spec: PaneSpec) -> Pane  -- pane.header, pane.prev
 It has glass (`PlatePanel`, day and night), a `RingWidth` edge at `GlassEdgeTransparency`, `CornerRadius` corners and
 `PanelPadding` inside.
 
+**Plate roles** (`HudText.plate`, `Kit.Display.PlateRoles`): Panel, the day and night glass; Solid, near opaque behind
+text read over a busy scene (photo mode's overlay); Opaque (`PlateOpaqueTransparency` 0), an overlay that sits over moving
+content, such as the DJ panel's LOAD list, its MORE menu and the LEAVE THE DECKS? confirm over the lit lanes.
+
 - **Width:** a stack-holding Pane is `PaneWidth` (320), so the stack fills its content width. The stack, the header
   tag and every right-aligned value share one right edge. The preview, name, PriceBlock and stack share one left edge.
 - **Tall:** the content flows from the top: PaneHeader, `SectionGap`, preview, `BlockGap`, PriceBlock, `SectionGap`,
