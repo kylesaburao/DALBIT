@@ -15,8 +15,8 @@
 -- API:
 --   HudFontMetrics.FIRST, HudFontMetrics.LAST   the character codes the rows hold (printable ASCII)
 --   HudFontMetrics.REFERENCE                    the size whose row a size without its own row scales from
---   HudFontMetrics.Key                          { HudFont, HudFontWeight, Sizes = { [size name]: px } }: the Kit.Display
---                                               values the rows were read at
+--   HudFontMetrics.Key                          { HudFont, HudFontWeight, Sizes = { [size name]: px } }: the
+--                                               Kit.Display values the rows were read at
 --   HudFontMetrics.Sizes[px]                    a Row: Height (its line height, px), Advance (px, by character:
 --                                               Advance[code - FIRST + 1]) and Widest (its widest capital's advance)
 --   HudFontMetrics.width(text, px) -> number    `text`'s one-row width at text size `px`: the sum of its characters'
