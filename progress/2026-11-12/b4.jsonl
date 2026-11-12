@@ -99,3 +99,5 @@
 {"id":"b4:203","writer":"b4","seq":203,"t":"2026-11-12T03:44:49.074Z","task":"b4:retire","kind":"start","owner":"b4","title":"retire Python Seoul suites","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-retire","branch":"b4-62-retire","host_pid":5365}
 {"id":"b4:204","writer":"b4","seq":204,"t":"2026-11-12T03:47:00.413Z","task":"b4:tgt","kind":"done","result":"pass","sha":"6c89a6fcae50245592e5e84f70fd3ceb2f5da8c4"}
 {"id":"b4:205","writer":"b4","seq":205,"t":"2026-11-12T03:47:46.213Z","task":"b4:gateslot","kind":"done","result":"pass","sha":"6473f55864f4e128fd5cb2728393cca2c1785627"}
+{"id":"b4:206","writer":"b4","seq":206,"t":"2026-11-12T03:49:13.137Z","task":"land:b4-62-disp","kind":"done","result":"pass","sha":"26eea6032"}
+{"id":"b4:207","writer":"b4","seq":207,"t":"2026-11-12T03:49:13.208Z","task":"land:b4-62-tgt","kind":"start","owner":"b4","title":"land shared-target refusal","log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b4r/tgt-land.log","expect_s":2400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-tgt","branch":"b4-62-tgt","host_pid":1194}
