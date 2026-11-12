@@ -242,3 +242,10 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     keeps its accepted envelope and landscape items (item 31.3: windows, trim, the park's planting, stone, paving and
     jeongja, the terrace benches and Seats). Step 1 is a plan per floor with a part estimate; the director brings the
     combined budget to the user before any build.
+33. **The part cap is 750,000, and every Fable proposal is judged** (the user, 2026-11-12: "750k part is approved";
+    "Have sonnet agents judge each of the proposals by the fable detail improvement agents. Operate in an autonomous
+    review and fix loop with maximum 5 rounds or until no issues are found."). The cap is in `docs/ops/rules.md` "The
+    part cap". Each Fable builder (b7 and the six fit-out builders) runs its own loop on its plan: a new Sonnet judge per
+    round reads the plan, the brief and the sources independently and lists issues; the builder fixes them; up to 5
+    rounds, or until a judge finds none. Then the plan goes to the director; departures from the accepted study still
+    need the user's word.
