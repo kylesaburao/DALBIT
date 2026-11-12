@@ -122,19 +122,44 @@ plinth's pier bays are closed alcoves, no colonnade walk; GUST's junction warm p
 **Branches:** `b6-64-turn` (full history), `b6-64-land` (the landed squash), the package branches `b6-64-*` (folded;
 their worktrees `k-bbq-roblox-b6-*` can go at the close-out). `b6-64-d1a` 346ae3d7c is parked WIP (Folders and Models).
 
-**Next session, first: brief 64 item 30** (the user's findings in MOONLIGHT after the turn; read the item in full):
-1. Stadium to towers: item 21 not delivered (it asked for a sensible architectural transition with designed
-   terminations, not a naive cut; the turn shipped a void). The towers and the stadium join with no void, and the
-   closed stadium has a door per tower; the copied roof-seat blocks sit loose on the drum wall's top.
-2. Gaps in the ground around the new towers.
-3. The Sky Garden lift box stands rotated against its building.
+**Item 30, in progress (2026-11-12): diagnosis, accepted by the director.** Evidence: MOONLIGHT reads,
+docs/reviews/64-towers-review.md and an offline survey of the pages.
+1. **Stadium to towers.**
+   - The returns and terminations are built as the study draws them (study/site/bay.rs, pieces/stop.rs, needle/foot.rs),
+     and nothing is cut at the keep-out.
+   - The void is the junction bay: the study draws the seat mass in front of the bay glass only as context
+     (facade-3d.html 1320-1327), so it was never built. The joint block (a Stadium part) ends at r 278.5 and the glass
+     stands at r 295 to 297, which leaves a 17 to 18.5 deep void from grade to the roof.
+   - No passage floor, jambs or door; the copied seat stones bear on nothing; GUST has an open 27-stud glass slot.
+   - Fix (b6, branch `b6-64-item30-study`): draw the bay infill, passage, door and seat bearing into the study for the
+     user's acceptance, then build them. The stadium's exit door leaves are b5's (brief 65).
+2. **Ground gaps.**
+   - Site paving and the district plate are cut to the Python footprints' bounding rectangles
+     (DistrictPlan.luau:6063-6102), while the hall follows the chamfered outline.
+   - NEEDLE's fin feet overhang the ground's east edge by 55.8.
+   - Fix: b5's Rust Site regenerates from facts/towers.json (fin feet included). b6 builds the drum-side passage floors
+     with 30.1, with no stopgap paving. The director's call on the east edge: extend the ground. The 12-wide walks
+     round each tower are b5's Site work (the director).
+3. **Rotated lobbies.**
+   - 12 of 14 LiftLobby models are on plan axes (GUST 29.072, SKY GATE -209.037) because LiftTowerRows took only a
+     plan-x wall.
+   - Fix (b6): a turned-frame contract on the lift rows (`turn`, `pivot`; a row without them is today's bank) on branch
+     `b6-64-item30-lifts`, and lobbies in the tower frame, sky-stop shells and ground cores to 88 on branch
+     `b6-64-item30` (warm worktree k-bbq-roblox-b6-turn).
+   - The two land together at the turn.
+4. **Checks (review finding 6):** check rows for the joint floor, the ground round each tower and a route from each exit
+   to its hall, with towers.walks, guards and interface-parity run.
+5. **Fit-out builders (item 32) and b7 (item 31):** b6 lands one `Fitout` kind skeleton with a stub per package. b7's
+   kinds glazing, garden_fit and trim are agreed. src/error.rs stays b6's.
 
-**Then: the turn's one Play** (the user deferred it, 2026-11-12). A fresh `playtest` subagent
-(Sonnet) in MOONLIGHT, main path only:
+**Then: the turn's one Play** (the user deferred it, 2026-11-12). It runs after the item 30 turn and includes 30.3's
+checks (the director). A fresh `playtest` subagent (Sonnet) in MOONLIGHT, main path only:
 1. Walk each tower's ground hall from its street entrance (GUST, NEEDLE, SKY GATE): the portal is open and the hall floor at 0 is continuous.
 2. Ride each tower's lift from the Lobby to its SkyFloor and back (GUST 2,000, NEEDLE 3,010, SKY GATE the park at 1,701).
 3. On SKY GATE, ride a leg bank to LegPark1 and to one LegTerrace, and step out through the doorway onto the park and the terrace, with no glass across it.
-4. F9 shows no script errors during the runs.
+4. On GUST and SKY GATE (turned banks), each lift's doors open in its turned lobby wall, and a ride arrives facing out
+   of the doors into the hall.
+5. F9 shows no script errors during the runs.
 
 **Next-pass list**
 - The lobby halls' fit-out the study doesn't draw (reception, seating, sign, planters), built fresh (item 27).
@@ -145,5 +170,7 @@ their worktrees `k-bbq-roblox-b6-*` can go at the close-out). `b6-64-d1a` 346ae3
 - The Rust Towers pages' header still names seoul_plan.py and "pages 1 to 12"; it should name the towers binary and 13.
 - Folders and Models (D1a, `b6-64-d1a`): three tests, the README and its suites left; b4's deploy driver builds on it.
 - Adopt b4's clash crate (broad phase for the checks) once it lands.
+- Review findings 7 and 8: the keep-outs are reserved only inside checks, and the generator reads its own
+  SeoulPlanTowers output.
 - b5's: the copied landing rows' component names for its Towers classifier (seoul-roof peers expects `{tower}` now), and
   the Rust rig portal (the committed fixture predates towerfix2's lowering).
