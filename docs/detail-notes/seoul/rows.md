@@ -11,9 +11,9 @@ the encoding "Encoding" gives (the fields below are the decoded ones). Every ind
 (about the part's local plan-y axis, signed as "The exact transform" says), then roll (about its local x).
 
 - `Models` {name, parent, stream, attrs, tags, pivotAttr, pivot}: parent a Models index (0 = the section's model);
-  stream "atomic" | "persistent" | "default"; attrs a map name -> string/number/bool; tags a list; pivotAttr an
-  attribute name ("" none) set to the CFrame pivot {x, y, z, yaw, pitch, roll}. A model is a chunk: at most about
-  1,000 parts. The builder yields once every `Root.chunk` writes, counted across models and passes (`SeoulRows.luau`
+  stream "atomic" | "persistent" | "default" | "nonatomic" (seoul-core only); attrs a map name -> string/number/bool;
+  tags a list; pivotAttr an attribute name ("" none) set to the CFrame pivot {x, y, z, yaw, pitch, roll}. A model is
+  a chunk: at most about 1,000 parts. The builder yields once every `Root.chunk` writes, counted across models and passes (`SeoulRows.luau`
   header), not after each model.
 - `Parts` {shape, cx, cy, cz, sx, sy, sz, yaw, pitch, roll, finish, meta, flags, model}: shape "box" | "wedge" |
   "cyl" (axis along local x) | "ball"; sizes in the part's own axes (sx local x, sy local plan-y, sz vertical before

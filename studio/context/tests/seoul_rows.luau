@@ -8,11 +8,9 @@
 -- a stand-in Walls), the haze, both sign styles, the interior and the tablet place and seat; the parenting; the yields
 -- (one per Root.chunk writes, counted across models, against a small chunk); that Parts rows with a non-positive size
 -- still build, that size at SeoulRowsRead.PartSize.Least, with one warning naming SeoulRows, the count and the first
--- row; the Models row's stream and optional levelOfDetail cell (a nonatomic model; an 11-cell row naming StreamingMesh;
--- a 10-cell row, as the Python pages write, left at the default; a name that isn't a level warning once and left at the
--- default); and that bad rows (an index, a shape, a finish, a tone, a Strings index, a boolean, a face, a beam's
--- attachment or transparency, a gate's width of 0, a gate with no Walls) error naming SeoulRows and the row, building
--- nothing.
+-- row; that a nonatomic model streams Nonatomic; and that bad rows (an index, a shape, a finish, a tone, a Strings
+-- index, a boolean, a face, a beam's attachment or transparency, a gate's width of 0, a gate with no Walls) error naming
+-- SeoulRows and the row, building nothing.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_rows.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau
 -- Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
@@ -90,18 +88,12 @@ local function s(text: string): number
 	return #strings
 end
 
--- each key's optional trailing column, which a row holds only when its model sets it (Models' levelOfDetail)
-local OPTIONAL: { [string]: string } = { [K.Models] = "levelOfDetail" }
-
--- a row of key from its fields by name (SeoulNames.Rows.Columns); a field left out is 0, an optional column left out
--- is no cell
+-- a row of key from its fields by name (SeoulNames.Rows.Columns); a field left out is 0
 local function row(key: string, fields: { [string]: number }): { number }
 	local cols = C[key]
 	local width = 0
-	for name, pos in cols do
-		if name ~= OPTIONAL[key] or fields[name] ~= nil then
-			width = math.max(width, pos)
-		end
+	for _, pos in cols do
+		width = math.max(width, pos)
 	end
 	local out = table.create(width, 0)
 	for name, v in fields do
@@ -540,61 +532,19 @@ do
 	)
 end
 
--- the Models row's stream and level of detail: each case builds base() with one change and finds its two models
-local MC = C.Models
-local LOD = R.LevelOfDetail
-local function buildModels(change: (models: { { number } }) -> ()): (any, any)
+-- a nonatomic model; catches a stream table without Nonatomic, which the read rejects ("isn't one of the row's
+-- choices") or the build leaves unmapped
+do
 	local t = base()
-	change(t[K.Models] :: { { number } })
+	local models = t[K.Models] :: { { number } }
+	models[2][C.Models.stream] = s(ST.Nonatomic)
 	local target = Mock.new("Model")
 	SeoulRows.build(target, t, SeoulPlan, kit)
 	local d = target:FindFirstChild("Deck")
-	return d, if d ~= nil then d:FindFirstChild("Gate") else nil
-end
-do
-	-- catches a stream table without Nonatomic: the read would reject the row ("isn't one of the row's choices")
-	local _, nested = buildModels(function(models)
-		models[2][MC.stream] = s(ST.Nonatomic)
-	end)
+	local nested = if d ~= nil then d:FindFirstChild("Gate") else nil
 	check(
 		nested ~= nil and tostring(nested.ModelStreamingMode) == "Enum.ModelStreamingMode.Nonatomic",
 		"a nonatomic model's streaming is Nonatomic"
-	)
-	-- catches an 11th cell that is ignored or mapped to the wrong level
-	local deck11, gate10 = buildModels(function(models)
-		models[1][MC.levelOfDetail] = s(LOD.StreamingMesh)
-	end)
-	check(
-		deck11 ~= nil and tostring(deck11.LevelOfDetail) == "Enum.ModelLevelOfDetail.StreamingMesh",
-		"an 11-cell Models row naming StreamingMesh sets LevelOfDetail"
-	)
-	check(gate10 ~= nil and gate10.LevelOfDetail == nil, "a sibling row without the cell leaves LevelOfDetail unset")
-	-- catches a 10-cell row (the Python pages') that errors on the missing cell or sets a level anyway
-	Mock.clearWarnings()
-	local deck10 = buildModels(function(models)
-		assert(#models[1] == MC.proll, "seoul_rows test: base() writes 10-cell Models rows")
-	end)
-	check(
-		deck10 ~= nil and deck10.LevelOfDetail == nil and #Mock.warnings == 0,
-		"a 10-cell Models row builds with LevelOfDetail left at the default, no warning"
-	)
-	-- catches a name that isn't a level erroring the set, setting a level, or warning silently or once per row
-	Mock.clearWarnings()
-	local deckBad, gateBad = buildModels(function(models)
-		models[1][MC.levelOfDetail] = s("Bogus")
-		models[2][MC.levelOfDetail] = s(string.lower(LOD.Disabled))
-	end)
-	local said = Mock.warnings[1]
-	check(
-		deckBad ~= nil and deckBad.LevelOfDetail == nil and gateBad ~= nil and gateBad.LevelOfDetail == nil,
-		"a levelOfDetail that isn't a ModelLevelOfDetail name leaves the default"
-	)
-	check(
-		#Mock.warnings == 1
-			and string.find(said, "SeoulRows", 1, true) ~= nil
-			and string.find(said, "2 Models rows", 1, true) ~= nil
-			and string.find(said, "row 1)", 1, true) ~= nil,
-		`an unknown levelOfDetail warns once, naming SeoulRows, the count and the first row: {tostring(said)}`
 	)
 end
 
