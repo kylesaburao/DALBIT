@@ -77,6 +77,7 @@ SPIRAL_OUTLINE = ((0, 3), (0, 2), (2, 2), (2, 1), (1, 1), (1, 0), (3, 0), (3, 3)
 SPIRAL_STEP = (1686.7, -199.0, -90.0)
 CONCOURSE_BOX, CONCOURSE_STEP = (1690.5, 13.6, 1733.0, 25.6), (1733.0, 19.6, 180.0)
 CONCOURSE_TURNS = (("Concourse180", 0.0), ("Concourse060", -120.0), ("Concourse300", 120.0))  # plan degrees, unsorted
+SECTION_MODEL = 0                          # a Parts row's model index for the section's own model (seoul_rows)
 FIXTURE_MODEL = "Fixture"                  # the hand-made row's model: any name, as the lock check excepts none
 FAR = 10.0                                 # studs: a step-off this far from every edge stands on none
 
@@ -120,7 +121,7 @@ def test_locked() -> None:
     def section(flags: str) -> dict[str, list[Any]]:
         w = rows.RowWriter()
         fixture = w.model(FIXTURE_MODEL)
-        w.box(0, 0, 0, UNIT, UNIT, UNIT, finish=FINISH, flags=rows.FLAG_STRUCTURAL)
+        w.box(0, 0, 0, UNIT, UNIT, UNIT, finish=FINISH, flags=rows.FLAG_STRUCTURAL, model=SECTION_MODEL)
         w.box(UNIT, 0, 0, UNIT, UNIT, UNIT, finish=FINISH, flags=flags, model=fixture)
         return w.decoded()
 
