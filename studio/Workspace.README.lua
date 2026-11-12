@@ -6532,8 +6532,14 @@ OWNED         The items the player may use by slot (owned, the VIP set
               among them, each with its row action
               (MoonRules.ownedAction): WORN lit on what's worn (a tap takes
               it off), EQUIP on the rest (a tap wears it), none on a MOVE or
-              EMOTE (played, never equipped); a GIFT FROM <NAME> tag
-              (HudChips.tag) under a gift; NOTHING YET when empty.
+              EMOTE (played, never equipped); in the pane a GIFT FROM <NAME>
+              tag pill (HudChips.tag) beside a gift's name. With nothing
+              yet: NOTHING YET on its own line and OPEN SHOP (the PRIMARY)
+              across under it, the panel sized to that (MoonTabs opts.now,
+              MoonOwnedTab.sizingNow). Compact item tiles are
+              CompactCardHeight (84) tall; SHOP and OWNED's grids keep a
+              CardGap spacer before each heading after the first (24 px
+              from a section's last cards to the next heading).
 STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
               MoonStoreTab, MoonStoreRules; Kit.Store): PASSES (VIP, DOUBLE
               MOON, GIFT PASS, PHOTO EXTRAS, BARTENDER, CHEF, DJ in
@@ -6551,6 +6557,34 @@ STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
               player's InEclipse attribute, a hint: the server checks).
               BUY sends BuyRobux (kind, key, recipient?) through the panel's
               request queue.
+              The pane (BC-MOON round 1; MoonPaneView, MoonPaneExtras): a
+              STORE tile's preview is StorePreviewHeight (220); a pass not
+              held carries BUY R$ n on its price row (no FOR YOU), off sale
+              its price dimmed with NOT ON SALE YET; the VIP pass shows
+              YOURS FOR GOOD over Kit.Store.Passes.Vip.Perks; a pack's price
+              row reads <balance> BECOMES <balance + MOON>. Under the VIP
+              pass's preview the VIP set's pick-one track (a pick wears that
+              piece on the preview); under PHOTO EXTRAS' its filters
+              (FilterColumns across) and StoreFiltersNote. A moment's pane
+              lists every moment (name over R$ price, BUY R$ n or FULL /
+              ECLIPSE ONLY at the right), the VIP DAILY CONFETTI row, then
+              NOW and NEXT (moment and buyer in columns); the tile lane has
+              no free row or queue. Robux spends and GET MOON are
+              SpendButtonWidth (160); stepped-back spends are SPEND RING and
+              ROBUX RING (full ring, words in brass or the Robux green);
+              TERTIARY words are full Led at rest. The confirm, SENT, LEFT
+              and GIFT TO stand in a highlight box; GIFT TO's heading is on
+              the TAG tier and NO ONE HERE WITHOUT IT is its own row; a MOON
+              gift's confirm line reads MOON <price> FROM YOUR <balance>.
+              Wide drops the price row in the confirms, GIFT TO, SENT and
+              LEFT; compact keeps it above the confirm.
+GOALS         The goals' own client registers it (MoonGoalsTab, MoonGoalsGrid;
+              the Tabs board): wide, two column groups ContentGroupGap apart
+              with the divider between (FIRST NIGHT, NIGHTS OUT and BRING A
+              FRIEND; TONIGHT and THIS WEEK); compact, one. Each group is a
+              grid: the goal's words, its count and +N MOON right-aligned
+              in their own columns, and the action column (GoalsActionMin)
+              with DONE on the TAG tier or SWAP / INVITE as a SECONDARY.
 Worn items    Decision 25, 6a-14. An equipped PIN, NECK, HEAD, FACE, POCKET
 and flair     or HAND item is built from Parts (built-in materials; its
               uploaded meshes instead once an item's ids are set, section 34) and
@@ -6602,7 +6636,8 @@ ALBUM         The star roster's cards in a grid AlbumColumns (3) across,
               up shows the star mark and its name over its group, and flips
               on a tap to its back: the full Lit ring, the crescent over
               COLLECTED and its day (UTC); a missing one is its faint ring
-              round "?" (MoonAlbumFace). Under the grid HOLD alone and full
+              round "?" (MoonAlbumFace; MissingGlyphSize 28 px, Disabled).
+              Under the grid HOLD alone and full
               width (a Footer action; answer 10), for the tapped card: lit
               while the character holds it, a tap putting it away;
               unavailable with no collected card tapped.
@@ -6645,8 +6680,8 @@ Schedule      This server's own night count, the server's: SkySync's
               it on, as it does the event nights. The tab adds no server
               state.
 Toast         Each Toast ("+20 MOON MEAL", "GIFT FROM <NAME>", the name in
-              its own case) shows as a HudChips pill at PillSize Large (36
-              px) with its glyph (MoonToastRules, from Kit.Profile's
+              its own case) shows as a HudChips pill at PillSize Toast
+              (PillToastHeight, 36 px, no ring: never a button) with its glyph (MoonToastRules, from Kit.Profile's
               formats: a MOON grant or debit the crescent, a gift the gift
               glyph, other words such as the food loop's notices none),
               ScreenMargin under the top bar,
