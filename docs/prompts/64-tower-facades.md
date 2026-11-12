@@ -289,6 +289,8 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
        floor, cased to the coping; the drawing shows the floor whole): the user, 2026-11-12: "Show me first": captured in
        TestPlace2 with b6's pages and b5's Below, all three towers, and shown to the user before item 30's MOONLIGHT turn.
        The tower doors are closed by default and open as people come, on b3's stadium doors runtime (no departure).
+       The user, 2026-11-12, after the 12 daylight captures from TestPlace2 (b5r-64-tp2 aa7d8caa1): "Accept, go to
+       MOONLIGHT": the openings are accepted as built; item 30 goes into MOONLIGHT in one turn.
        6. **SKY GATE's terrace sides** (item 14's "the low stacked-stone terraces"; the study's lawns cover the stone
           bodies, so every side reads as lawn): "Face them in stone": a thin coursed-stone facing on each lawn terrace's
           exposed side, lawn tops and every drawn piece unchanged (b7's G1).
