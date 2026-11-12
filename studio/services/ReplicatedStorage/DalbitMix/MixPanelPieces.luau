@@ -3,7 +3,8 @@
 -- MixConfig, MixNames, MixPanelClientConfig, MixPanelInputRules and MixPanelNames. MixPanelView (the client glue) applies
 -- what these return. The boards: docs/detail-notes/61/dj-ui/ (Main, Tablet, PhoneCompact).
 --   surface(name, kind) -> Surface    what an element's own frame is drawn as: Panel (the panel's glass), Solid (an overlay's
---                                     plate), Well (a waveform lane or the tab track: a faint track),
+--                                     plate), Well (a waveform lane or the tab track: a faint track), Rule (the mixer
+--                                     column's hairlines: Led at Kit.Display.RuleTransparency),
 --                                     None (a Region, never drawn) or Clear (the rest draw their own parts)
 --   corner(name, kind, radii, scale) -> number?  an element's corner radius in screen px, nil for fully round: the panel
 --                                     and the MORE menu Kit.Display.CornerRadius, the tab track TrackRadius, the LOAD list
@@ -43,7 +44,8 @@ export type Radii = { CornerRadius: number, TrackRadius: number, ListRadius: num
 export type KnobMetrics = { dial: number, labelRow: number, gap: number } -- screen px: the dial's size, a text row, a gap
 export type KnobParts = { dial: Rect, label: Rect, beside: boolean }
 
-local Surface = table.freeze({ Panel = "Panel", Solid = "Solid", Well = "Well", Clear = "Clear", None = "None" })
+local Surface =
+	table.freeze({ Panel = "Panel", Solid = "Solid", Well = "Well", Rule = "Rule", Clear = "Clear", None = "None" })
 
 -- Element names by what they are, made once from the deck ids.
 local lanes: { [string]: boolean } = {}
@@ -76,6 +78,8 @@ local function surface(name: string, kind: string): string
 		return Surface.Panel
 	elseif kind == Kind.Overlay then
 		return Surface.Solid
+	elseif name == Element.MixerRuleLeft or name == Element.MixerRuleRight then
+		return Surface.Rule
 	elseif lanes[name] == true or name == Element.Tabs then
 		return Surface.Well
 	end

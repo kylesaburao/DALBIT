@@ -109,6 +109,7 @@ function MixPanelView.display(): MixPanelLayout.Display
 		TrackPadding = HudLook.number(Name.TrackPadding),
 		LabelTextSize = HudLook.number(HudText.Size.Label .. SIZE_SUFFIX),
 		ChipTextSize = HudLook.number(HudText.Size.Chip .. SIZE_SUFFIX),
+		Hairline = HudLook.number(Name.Hairline),
 		TextAdvanceEstimate = HudLook.number(Name.TextAdvanceEstimate),
 		ReferenceHeight = HudLook.number(Name.ReferenceHeight),
 		MaxScale = HudLook.number(Name.MaxScale),

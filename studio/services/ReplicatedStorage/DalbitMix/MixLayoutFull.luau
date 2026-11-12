@@ -126,6 +126,9 @@ local function addFullMixer(ctx: Ctx, x: number, y: number, w: number, h: number
 	addStrip(ctx, Deck.A, x + m.gap, stripY, stripH)
 	addStrip(ctx, Deck.B, x + w - m.gap - stripWidth(m), stripY, stripH)
 	addTaggedCrossfader(ctx, x + m.gap, y + h - m.rowH, w - 2 * m.gap)
+	-- the column's hairlines left and right (the Main board's 18% rules)
+	put(ctx, Element.MixerRuleLeft, Kind.Graphic, x, y, m.hairline, h)
+	put(ctx, Element.MixerRuleRight, Kind.Graphic, x + w - m.hairline, y, m.hairline, h)
 end
 
 local function addFullHeader(ctx: Ctx, x: number, y: number, w: number)

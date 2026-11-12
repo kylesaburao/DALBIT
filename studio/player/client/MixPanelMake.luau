@@ -1,7 +1,7 @@
 --!strict
 -- MixPanelMake: makes each piece of the hall DJ panel once, by its laid out kind (MixPanelLayout's Entry): a knob (its glass
 -- dial, ring, mark, centre-click mark and Secondary label), a fader (its rail, its glass cap ringed Lit and its centre mark),
--- a meter's cells, a graphic (a lane in a track well), a button (a hot cue pad with MixPanelPads' inside, the DECKS disc
+-- a meter's cells, a graphic (a lane in a track well, a hairline rule), a button (a hot cue pad with MixPanelPads' inside, the DECKS disc
 -- with its note), a jog (MixPanelJog), a text row in its tone and alignment, or a plate (the panel, an overlay, the tab
 -- track's well). Roblox glue; every look value is Kit.Display's through HudLook, every text HudText's. MixPanelView places
 -- and paints what it returns.
@@ -175,8 +175,12 @@ local function makeGraphic(name: string, entry: MixPanelLayout.Entry): Piece
 	frame.BackgroundTransparency = CLEAR
 	frame.BorderSizePixel = 0
 	frame.ClipsDescendants = true
-	if MixPanelPieces.surface(name, entry.kind) == Surface.Well then
+	local look = MixPanelPieces.surface(name, entry.kind)
+	if look == Surface.Well then
 		return { frame = frame, corner = well(frame, name, entry.kind) }
+	elseif look == Surface.Rule then
+		frame.BackgroundColor3 = HudLook.color(Name.Led)
+		frame.BackgroundTransparency = HudLook.number(Name.RuleTransparency)
 	end
 	return { frame = frame }
 end
