@@ -33,3 +33,32 @@ pub fn free_spans(a: f64, b: f64, cuts: &[(f64, f64)], min_piece: f64) -> Vec<(f
         .filter(|(s0, s1)| s1 - s0 >= min_piece)
         .collect()
 }
+
+/// `a`, `a + step`, ... up to `b` and [`FRANGE_EPS`](crate::eps::FRANGE_EPS) past it, each the running sum
+/// (`frange` of `seoul_landscape_geom.py`). Empty for a step that isn't positive.
+#[must_use]
+pub fn frange(a: f64, b: f64, step: f64) -> Vec<f64> {
+    let mut out = Vec::new();
+    if step <= 0.0 {
+        return out;
+    }
+    let mut x = a;
+    while x <= b + crate::eps::FRANGE_EPS {
+        out.push(x);
+        x += step;
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn frange_runs_to_its_end_and_a_hair_past() {
+        assert_eq!(frange(0.0, 2.0, 1.0), vec![0.0, 1.0, 2.0]);
+        assert_eq!(frange(0.0, 0.3, 0.1).len(), 4);
+        assert!(frange(1.0, 0.0, 1.0).is_empty());
+        assert!(frange(0.0, 1.0, 0.0).is_empty());
+    }
+}

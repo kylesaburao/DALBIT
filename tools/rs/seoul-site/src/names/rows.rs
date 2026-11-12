@@ -158,3 +158,95 @@ pub mod key {
     /// Its end.
     pub const DOOR_TO: &str = "door_to";
 }
+
+/// The finishes, flags and other names the fills write (`seoul_landscape_base.py:70-79`, `:426-427`), under their
+/// Python names. A finish key is seoul-core's `FINISH_PALETTE` and a Kit.Palette entry (written out whole, since a
+/// `const` can't join strings; `tests` checks each against `FINISH_PALETTE`).
+pub mod finish {
+    use seoul_core::rows::names::{FLAG_DECOR, FLAG_NO_SHADOW, FLAG_STRUCTURAL};
+
+    /// `F_SLAB` (`seoul_landscape_base.py:71`): the paving's slabs.
+    pub const F_SLAB: &str = "P:Stone";
+    /// `F_BAND` (`seoul_landscape_base.py:71`): the paving's bands.
+    pub const F_BAND: &str = "P:Paving";
+    /// `F_BED` (`seoul_landscape_base.py:71`): the joint bed.
+    pub const F_BED: &str = "P:Concrete";
+    /// `F_DARK` (`seoul_landscape_base.py:71`): kerbs, pads and the exits' bands.
+    pub const F_DARK: &str = "P:BlackStone";
+    /// `F_BRASS` (`seoul_landscape_base.py:72`).
+    pub const F_BRASS: &str = "P:Brass";
+    /// `F_LAWN` (`seoul_landscape_base.py:72`).
+    pub const F_LAWN: &str = "P:Lawn";
+    /// `F_YARD` (`seoul_landscape_base.py:72`).
+    pub const F_YARD: &str = "P:Concrete";
+    /// `F_YARD_BED` (`seoul_landscape_base.py:72`).
+    pub const F_YARD_BED: &str = "P:Charcoal";
+    /// `F_MARK` (`seoul_landscape_base.py:73`).
+    pub const F_MARK: &str = "P:Ceramic";
+    /// `F_GLASS` (`seoul_landscape_base.py:73`).
+    pub const F_GLASS: &str = "P:Glass";
+    /// `F_BRONZE` (`seoul_landscape_base.py:73`).
+    pub const F_BRONZE: &str = "P:Fin";
+    /// `F_GLOW` (`seoul_landscape_base.py:73`).
+    pub const F_GLOW: &str = "P:Glow";
+    /// `F_INK` (`seoul_landscape_base.py:73`).
+    pub const F_INK: &str = "P:Hood";
+    /// Every finish, for the test.
+    pub const ALL: [&str; 13] = [
+        F_SLAB, F_BAND, F_BED, F_DARK, F_BRASS, F_LAWN, F_YARD, F_YARD_BED, F_MARK, F_GLASS, F_BRONZE, F_GLOW, F_INK,
+    ];
+
+    /// `FLAG_S` (`seoul_landscape_base.py:74`, seoul-core's `FLAG_STRUCTURAL`).
+    pub const FLAG_S: char = FLAG_STRUCTURAL;
+    /// `FLAG_D` (`seoul_landscape_base.py:74`, seoul-core's `FLAG_DECOR`).
+    pub const FLAG_D: char = FLAG_DECOR;
+    /// `FLAG_N` (`seoul_landscape_base.py:74`, seoul-core's `FLAG_NO_SHADOW`).
+    pub const FLAG_N: char = FLAG_NO_SHADOW;
+    /// `LOCKED` (`seoul_landscape_base.py:94`): the flags every family's parts carry (`FAMILY_FLAGS`), as a flags
+    /// string.
+    pub const LOCKED: &str = "s";
+    /// `FLAG_S + FLAG_N`: a locked part that casts no shadow (the brass lines, the exits' bands, the marks).
+    pub const LOCKED_NO_SHADOW: &str = "sn";
+
+    /// `SIGN_FONT` (`seoul_landscape_base.py:75`): Kit.Display's in-world display face.
+    pub const SIGN_FONT: &str = "LabelFont";
+    /// `FACE_RIGHT` (`seoul_landscape_base.py:76`): Enum.NormalId, local +X.
+    pub const FACE_RIGHT: &str = "Right";
+    /// `FACE_LEFT` (`seoul_landscape_base.py:76`): local -X.
+    pub const FACE_LEFT: &str = "Left";
+    /// `FACE_FRONT` (`seoul_landscape_base.py:76`): local -Z (plan yaw + 90).
+    pub const FACE_FRONT: &str = "Front";
+    /// `FACE_BACK` (`seoul_landscape_base.py:76`): local +Z (plan yaw - 90).
+    pub const FACE_BACK: &str = "Back";
+    /// `DOOR_SOUND` (`seoul_landscape_base.py:78`): the Kit.Sound.Doors key.
+    pub const DOOR_SOUND: &str = "Flush";
+    /// `PAVILION_LIGHT` (`seoul_landscape_base.py:79`): seoul-core's `LIGHT_KIT` and Kit.Light's `ShopDown`.
+    pub const PAVILION_LIGHT: &str = "kit:ShopDown";
+
+    /// `SURF_PAVE` (`seoul_landscape_base.py:426`): a top flush with the paving.
+    pub const SURF_PAVE: &str = "pave";
+    /// `SURF_OVER` (`seoul_landscape_base.py:426`): an overlay's top.
+    pub const SURF_OVER: &str = "overlay";
+    /// `SURF_LAWN` (`seoul_landscape_base.py:426`): the lawn's top.
+    pub const SURF_LAWN: &str = "lawn";
+    /// `S5` (`seoul_landscape_base.py:427`): the prefix of Below's outlines among the owners (`Site.owners`).
+    pub const S5: &str = "s5 ";
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use seoul_core::rows::names::{FINISH_PALETTE, LIGHT_KIT};
+
+        #[test]
+        fn the_names_are_their_homes() {
+            for f in ALL {
+                assert!(f.starts_with(FINISH_PALETTE), "{f}");
+                assert!(seoul_core::rows::Finish::parse(f).is_some(), "{f}");
+            }
+            assert!(PAVILION_LIGHT.starts_with(LIGHT_KIT));
+            assert_eq!(LOCKED, FLAG_S.to_string());
+            assert_eq!(LOCKED_NO_SHADOW, format!("{FLAG_S}{FLAG_N}"));
+            assert!(!LOCKED.contains(FLAG_D));
+        }
+    }
+}
