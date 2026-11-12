@@ -59,6 +59,9 @@ pub const WALK: &str = "walk";
 pub const FACE_KERB: &str = "face_kerb";
 /// `site.footpath.<path>`: a footpath group (south, north, link1, link2, yard).
 pub const FOOTPATH: &str = "footpath";
+/// `site.entrance_court.<T>`: the paved court before a tower's street door (Stage B; b6's plan, rust-facades.md section 8
+/// item 8), with its benches and planters, joined to the tower's walk.
+pub const ENTRANCE_COURT: &str = "entrance_court";
 /// `site.yard.main`: the loading yard and its booth.
 pub const YARD: &str = "yard";
 /// `site.service_head.<head>`: a service head's pavilion, door, signs and path.
@@ -94,7 +97,7 @@ const fn kind(name: &'static str, layer: Layer, key: &'static str) -> Kind {
 }
 
 /// Every Site kind, in section 4's order.
-pub const KINDS: [Kind; 28] = [
+pub const KINDS: [Kind; 29] = [
     kind(DISTRICT, Layer::Interface, "main"),
     kind(DISTRICT_BLOCK, Layer::Interface, "main"),
     kind(OPENINGS, Layer::Interface, "main"),
@@ -114,6 +117,7 @@ pub const KINDS: [Kind; 28] = [
     kind(WALK, Layer::Fill, "<T>"),
     kind(FACE_KERB, Layer::Fill, "<T>"),
     kind(FOOTPATH, Layer::Fill, "<path>"),
+    kind(ENTRANCE_COURT, Layer::Fill, "<T>"),
     kind(YARD, Layer::Fill, "main"),
     kind(SERVICE_HEAD, Layer::Fill, "<head>"),
     kind(FRAMES, Layer::Fill, "main"),
@@ -127,8 +131,9 @@ pub const KINDS: [Kind; 28] = [
 
 /// The kinds that write rows or pieces, in `seoul_landscape.generate`'s call order (`seoul_landscape.py:1125`): page
 /// assembly numbers each model family's chunk models and lays the Pieces in this order, so a part's chunk and a
-/// piece's place are the Python's.
-pub const FILL_ORDER: [&str; 16] = [
+/// piece's place are the Python's. The entrance courts (Stage B, no Python) follow the footpaths, since they read the
+/// walks.
+pub const FILL_ORDER: [&str; 17] = [
     PLAZA,
     APRON,
     ENTRY,
@@ -137,6 +142,7 @@ pub const FILL_ORDER: [&str; 16] = [
     WALK,
     FACE_KERB,
     FOOTPATH,
+    ENTRANCE_COURT,
     YARD,
     SERVICE_HEAD,
     FRAMES,

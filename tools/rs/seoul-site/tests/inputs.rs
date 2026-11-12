@@ -80,6 +80,7 @@ fn district_reads_districtplan_s_values() {
         (11.0, 4.0, 4.0, 0.6)
     );
     assert_eq!((s.bench_l, s.bin_r, s.bollard_r), (6.0, 0.6, 0.6));
+    assert_eq!((s.planter_l, s.planter_w), (8.0, 3.0));
 }
 
 #[test]

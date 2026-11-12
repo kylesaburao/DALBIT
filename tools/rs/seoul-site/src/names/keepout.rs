@@ -84,7 +84,7 @@ const PAGE_JOINT: ClearanceSource = ClearanceSource::Page {
 };
 
 /// The fills (layer 3).
-pub const FILLS: [&str; 13] = [
+pub const FILLS: [&str; 14] = [
     kinds::PLAZA,
     kinds::APRON,
     kinds::ENTRY,
@@ -93,6 +93,7 @@ pub const FILLS: [&str; 13] = [
     kinds::WALK,
     kinds::FACE_KERB,
     kinds::FOOTPATH,
+    kinds::ENTRANCE_COURT,
     kinds::YARD,
     kinds::SERVICE_HEAD,
     kinds::FRAMES,
@@ -100,7 +101,7 @@ pub const FILLS: [&str; 13] = [
     kinds::LAWN,
 ];
 /// Every kind that places a part or piece: the fills and the pieces (layer 4).
-pub const PLACERS: [&str; 16] = [
+pub const PLACERS: [&str; 17] = [
     kinds::PLAZA,
     kinds::APRON,
     kinds::ENTRY,
@@ -109,6 +110,7 @@ pub const PLACERS: [&str; 16] = [
     kinds::WALK,
     kinds::FACE_KERB,
     kinds::FOOTPATH,
+    kinds::ENTRANCE_COURT,
     kinds::YARD,
     kinds::SERVICE_HEAD,
     kinds::FRAMES,
@@ -119,7 +121,7 @@ pub const PLACERS: [&str; 16] = [
     kinds::GROVES,
 ];
 /// The fills that lay walkable tops.
-const PAVERS: [&str; 12] = [
+const PAVERS: [&str; 13] = [
     kinds::PLAZA,
     kinds::APRON,
     kinds::ENTRY,
@@ -128,6 +130,7 @@ const PAVERS: [&str; 12] = [
     kinds::WALK,
     kinds::FACE_KERB,
     kinds::FOOTPATH,
+    kinds::ENTRANCE_COURT,
     kinds::YARD,
     kinds::SERVICE_HEAD,
     kinds::FRAMES,

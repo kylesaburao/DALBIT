@@ -14,3 +14,5 @@ pub const BENCH: &str = PIECE_KINDS[3];
 pub const BOLLARD: &str = PIECE_KINDS[4];
 /// `bin`.
 pub const BIN: &str = PIECE_KINDS[5];
+/// `planter`.
+pub const PLANTER: &str = PIECE_KINDS[6];

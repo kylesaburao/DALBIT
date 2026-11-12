@@ -9,9 +9,11 @@
 //! - [`geom`], `seoul_landscape_geom.py`.
 //! - [`checks`], `seoul_landscape_checks.py`.
 //! - [`district`], the `district_plan.py` values the Site reads that no page holds.
+//! - [`court`], Stage B's ground-level values (b6's design; no Python).
 
 pub mod base;
 pub mod checks;
+pub mod court;
 pub mod district;
 pub mod entry;
 pub mod geom;

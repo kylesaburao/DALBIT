@@ -178,7 +178,8 @@ pub fn build_from(repo: &RepoInputs, exec: &Executor<'_>, run_checks: bool) -> R
     let view = view_inputs(&outputs, &towers)?;
 
     let mut g = Graph::new();
-    let fill = plans::fill(&SiteView::assemble(view.clone())?, &towers)?;
+    let doors = (repo.footprints == FootprintSource::Facades).then_some(&repo.towers_facts);
+    let fill = plans::fill(&SiteView::assemble(view.clone())?, &towers, doors)?;
     let fills = register::register_fill(&mut g, &ctx, &fill)?;
     run_layer(g, exec, repo, &mut outputs)?;
 

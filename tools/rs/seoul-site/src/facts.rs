@@ -37,6 +37,10 @@ pub struct StreetDims {
     pub bin_r: f64,
     /// `bollard.r`.
     pub bollard_r: f64,
+    /// `planter.l`: its length, across its facing.
+    pub planter_l: f64,
+    /// `planter.w`.
+    pub planter_w: f64,
 }
 
 /// `site.district.main`: the district's values the Site reads, from `DistrictPlan.luau` (and `SETBACK`, the one on no

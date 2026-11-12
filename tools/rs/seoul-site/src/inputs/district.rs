@@ -123,5 +123,7 @@ fn street_dims(t: &Map) -> Result<StreetDims, SiteError> {
         bench_l: piece(s::BENCH, s::L)?,
         bin_r: piece(s::BIN, s::R)?,
         bollard_r: piece(s::BOLLARD, s::R)?,
+        planter_l: piece(s::PLANTER, s::L)?,
+        planter_w: piece(s::PLANTER, s::W)?,
     })
 }
