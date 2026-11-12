@@ -108,6 +108,10 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 - `Pool::try_take_many(max)` takes up to `max` machine slots that are free at once, without waiting for any, and
   returns them (none from a full pool), each released on drop: it never waits while holding a slot, so it keeps the
   multi-slot rule's no-hold-and-wait, and it never hands out the inherited slot.
+- `HeldSlots` hands a process's held slots (inherited ones, plus machine slots `widen(wanted)` took with
+  `try_take_many`) to its workers one at a time, a guard handing each back on drop; it never waits on the machine pool,
+  and its machine slots are released when it drops. `reserved_held` reads `GATE_RESERVED_ENV`
+  (`MOONLIGHT_GATE_RESERVED`), the reserved slots a parent holds, which mgate sets to its one slot.
 - `machine_lock::reserved_pool`: the gate's reserved slots, a `Pool` of `GATE_RESERVED_SLOTS` beside the machine
   pool and outside its count, which `mgate` holds for land.sh's gate ("mgate" below).
 - `runlog`: a run's log (`RunLog`, open in append mode), whose final line is the run's DONE line, and the wait
@@ -226,9 +230,10 @@ Extra arguments are appended to the command (each after `--only`, for `suites`).
 ### mgate
 
 `mgate <command> [args...]` (`mjob::gate_slot`, on PATH, "Installed binaries" below) takes one of the gate's reserved
-slots and runs the command with `MOONLIGHT_LOCK_HELD` set to its pid, so the command's first slot is the reserved one;
-it exits with the command's code (128 plus the signal that killed it), `USAGE_EXIT` (2) with no command, and
-`STEP_FAILED_EXIT` (125) with one `mgate: error:` line when the slot can't be taken or the command can't start.
+slots and runs the command with `MOONLIGHT_LOCK_HELD` set to its pid, so the command's first slot is the reserved one,
+and `MOONLIGHT_GATE_RESERVED` to that one slot; it exits with the command's code (128 plus the signal that killed it),
+`USAGE_EXIT` (2) with no command, and `STEP_FAILED_EXIT` (125) with one `mgate: error:` line when the slot can't be
+taken or the command can't start.
 `tools/land.sh` runs its code-quality gate through it, so the gate's first slot never waits behind suites that hold
 every machine slot (without mgate on PATH, land.sh runs the gate on machine slots and its gate line says so).
 

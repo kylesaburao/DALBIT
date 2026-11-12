@@ -7,6 +7,7 @@
 //! A holder (`mgate`, `tools/rs/README.md` "mgate") takes one reserved slot and runs the gate with
 //! [`super::LOCK_HELD_ENV`] set ([`super::held_env`]), so the gate's first slot is the reserved one.
 
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -19,6 +20,9 @@ pub const RESERVED_SUFFIX: &str = ".reserved";
 /// other workers into the machine queue doesn't hold back every other landing's gate; small, since each runs beyond
 /// the machine pool's count.
 pub const GATE_RESERVED_SLOTS: usize = 2;
+/// The number of reserved slots a parent (`mgate`) holds for this process, set beside [`super::LOCK_HELD_ENV`] and read
+/// by [`reserved_held`].
+pub const GATE_RESERVED_ENV: &str = "MOONLIGHT_GATE_RESERVED";
 
 /// The reserved pool's queue file beside the machine pool at `path`: `path` + [`RESERVED_SUFFIX`].
 pub fn reserved_path(path: &Path) -> PathBuf {
@@ -30,4 +34,14 @@ pub fn reserved_path(path: &Path) -> PathBuf {
 /// The gate's reserved pool beside the machine pool at `path`: [`GATE_RESERVED_SLOTS`] slots, none inherited.
 pub fn reserved_pool(path: &Path) -> io::Result<Pool> {
     Pool::new(reserved_path(path), Some(GATE_RESERVED_SLOTS), 0)
+}
+
+/// The reserved slots the environment (`lookup`, e.g. `|name| std::env::var_os(name)`) says a parent holds for this
+/// process: [`GATE_RESERVED_ENV`] as a count from 1 to [`GATE_RESERVED_SLOTS`], else 0.
+pub fn reserved_held(lookup: impl Fn(&str) -> Option<OsString>) -> usize {
+    lookup(GATE_RESERVED_ENV)
+        .and_then(|value| value.into_string().ok())
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|count| (1..=GATE_RESERVED_SLOTS).contains(count))
+        .unwrap_or(0)
 }

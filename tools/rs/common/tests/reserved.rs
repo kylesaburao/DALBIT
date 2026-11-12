@@ -1,5 +1,5 @@
 //! The gate's reserved pool: its files are disjoint from the machine pool's, it takes a slot while every machine slot
-//! is held, and it holds [`GATE_RESERVED_SLOTS`] slots. Every pool lives under the target's temp dir.
+//! is held, it holds [`GATE_RESERVED_SLOTS`] slots, and `reserved_held` reads the count a parent passes. Every pool lives under the target's temp dir.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod support;
@@ -7,8 +7,8 @@ mod support;
 use std::path::PathBuf;
 
 use common::machine_lock::{
-    FULL_RUN_LOCK, FULL_SUITE_LOCK, GATE_RESERVED_SLOTS, GATE_SUFFIX, Pool, RESERVED_SUFFIX, multi_path, reserved_path,
-    reserved_pool, slot_path,
+    FULL_RUN_LOCK, FULL_SUITE_LOCK, GATE_RESERVED_ENV, GATE_RESERVED_SLOTS, GATE_SUFFIX, Pool, RESERVED_SUFFIX,
+    multi_path, reserved_held, reserved_path, reserved_pool, slot_path,
 };
 use support::pool_path;
 
@@ -56,4 +56,26 @@ fn reserved_slot_is_free_while_the_machine_pool_is_full() {
     }
     assert!(reserved.probe_held().unwrap().is_empty());
     machine.release(held).unwrap();
+}
+
+#[test]
+fn reserved_held_reads_a_count_up_to_the_reserved_slots() {
+    let env = |value: Option<String>| {
+        move |name: &str| {
+            if name == GATE_RESERVED_ENV {
+                value.clone().map(Into::into)
+            } else {
+                None
+            }
+        }
+    };
+    assert_eq!(reserved_held(env(Some("1".to_owned()))), 1);
+    assert_eq!(
+        reserved_held(env(Some(GATE_RESERVED_SLOTS.to_string()))),
+        GATE_RESERVED_SLOTS
+    );
+    assert_eq!(reserved_held(env(Some((GATE_RESERVED_SLOTS + 1).to_string()))), 0);
+    assert_eq!(reserved_held(env(Some("0".to_owned()))), 0);
+    assert_eq!(reserved_held(env(Some("x".to_owned()))), 0);
+    assert_eq!(reserved_held(env(None)), 0);
 }

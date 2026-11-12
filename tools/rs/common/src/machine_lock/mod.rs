@@ -17,13 +17,15 @@
 //! per process and need no multi-take lock.
 //!
 //! [`Pool::try_take_many`] is the other way to take several slots: only the slots free at once, without waiting for
-//! any, so its taker never waits while holding slots either.
+//! any, so its taker never waits while holding slots either. [`HeldSlots`] hands a process's held slots to its
+//! workers and grows only that way.
 //!
 //! Every constant of the port carries the Python name and value; the interop tests compare them with the Python
 //! module. The multi-take constants ([`MULTI_SUFFIX`], [`MULTI_WAITING`]) are Rust only.
 
 mod files;
 mod full_suite;
+mod held;
 mod lines;
 mod multi;
 mod pool;
@@ -36,10 +38,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub use full_suite::{hold_full_suite, probe_full_suite};
+pub use held::{HeldGuard, HeldSlots};
 pub use lines::{Lock, LockLine, lock_line};
 pub use multi::multi_path;
 pub use pool::{Pool, Slot, SlotGuard};
-pub use reserved::{GATE_RESERVED_SLOTS, RESERVED_SUFFIX, reserved_path, reserved_pool};
+pub use reserved::{
+    GATE_RESERVED_ENV, GATE_RESERVED_SLOTS, RESERVED_SUFFIX, reserved_held, reserved_path, reserved_pool,
+};
 
 use crate::template::fill;
 
