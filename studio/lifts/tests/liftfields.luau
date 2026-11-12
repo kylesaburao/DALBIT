@@ -1,8 +1,8 @@
 -- Offline tests for the Seoul plan's lift banks: the lifts below the stadium's street (brief 42 answers 44, 59, 60 and
 -- 61: LiftFields, the plan's LiftFields records as Tower records at absolute levels, and their staff teleport chips),
 -- the three towers' banks (answers 6, 10, 19, 26, 49 and 104: LiftTowerRows, s4's lift rows as Tower records, the
--- terrace an optional third stop, both together
--- through LiftTowerRows.seoul, the runtime's merge with values passed in) and Kit, which reads no SeoulPlan
+-- terrace an optional third stop, and brief 64 item 21's bank per lift wall: SKY GATE's core and its two legs), both
+-- together through LiftTowerRows.seoul, the runtime's merge with values passed in) and Kit, which reads no SeoulPlan
 -- (Kit.Lifts.Towers stays empty and ExtraTeleports holds only Kit's own stops with one beside it). The below fixture is a synthetic SeoulPlan in
 -- lift_fields' shape (studio/context/seoul_below_lifts.py): the goods lift (plant, dock and yard) and three podium
 -- service lifts, every z above the street, a teleport on the dock and plant stops only. The towers' fixture is s4's rows (studio/context/seoul_towers_lift.py's lifts_row: the lobbies' figures as
@@ -947,6 +947,113 @@ test("rows and seoul: absent data gives nothing", function()
 		eq(#problems, 0, "problems")
 		local all, chips, found = LiftTowerRows.seoul(p, SEOUL_CFG)
 		eq(#all + #chips + #found, 0, "seoul")
+	end
+end)
+
+-- ---------------------------------------------------------------- LiftTowerRows: a bank per wall (brief 64 item 21)
+-- SKY GATE's three banks: its own (Lobby, Terrace, SkyFloor) and a bank per leg, each leg's three terraces on its own
+-- wall, the -x leg's facing +x and the +x leg's facing -x (the tests' own numbers: the legs' walls LEG_X off the core's,
+-- LegTerrace k LEG_Z times k over the sky floor, the odd ones on leg A), each row's storey Kit's
+local LEG_Z, LEG_X = 100, 50
+local LEGS = { { wall = "LegA", inward = 1, keys = { 1, 3, 5 } }, { wall = "LegB", inward = -1, keys = { 2, 4, 6 } } }
+local function legsPlan(): (any, TowerFix)
+	local plan = towersPlan(true, true)
+	local gate = FIX[3]
+	for _, leg in LEGS do
+		local t = table.clone(gate)
+		t.faceX, t.inward = gate.faceX - leg.inward * LEG_X, leg.inward
+		t.tpX = t.faceX + leg.inward
+		for _, k in leg.keys do
+			local key = "LegTerrace" .. k
+			local r = row(t, key, gate.skyZ + k * LEG_Z)
+			r.wall, r.storey = leg.wall, KIT.Lifts.TowerFloors[key].storey
+			plan.Towers.Lifts.SkyGate[key] = r
+		end
+	end
+	return plan, gate
+end
+
+test("banks: today's rows give one bank per tower, named, homed and with cars as the tower's", function()
+	for _, terrace in { false, true } do
+		local towers, problems = LiftTowerRows.towers(towersPlan(true, terrace), ROWS_CFG)
+		eq(table.concat(problems, "; "), "", "problems")
+		eq(#towers, #FIX, "a bank a tower")
+		for k, t in FIX do
+			eq(towers[k].id, t.key, t.key .. "'s bank")
+			eq(towers[k].home, t.key .. "_Lobby", t.key .. "'s home")
+			eq(table.concat(towers[k].cars.names, ","), t.key .. "Lift1," .. t.key .. "Lift2", t.key .. "'s cars")
+			eq(#LiftTowers.keys(towers[k]), if terrace then 3 else 2, t.key .. "'s stops")
+		end
+	end
+end)
+
+test("banks: SKY GATE's core and two legs give three banks, nine stops, every chip under SKY GATE", function()
+	local plan, gate = legsPlan()
+	local towers, chips, problems = LiftTowerRows.seoul(plan, SEOUL_CFG)
+	eq(table.concat(problems, "; "), "", "problems")
+	eq(#towers, #FIX + 2 + #IDS, "the towers' banks, the legs', then the lifts below")
+	local valid, found = LiftTowers.check(towers, moonTaken(), CHECK)
+	eq(table.concat(found, "; "), "", "check's problems")
+	eq(#valid, #towers, "valid banks")
+	local roles = KIT.Lifts.TowerFloors
+	eq(towers[3].id, "SkyGate", "the core bank keeps the tower's name")
+	for i, leg in LEGS do
+		local bank = towers[3 + i]
+		eq(bank.id, "SkyGate_" .. leg.wall, "leg " .. i .. "'s bank")
+		local want = {}
+		for _, k in leg.keys do
+			table.insert(want, "SkyGate_LegTerrace" .. k)
+		end
+		eq(table.concat(LiftTowers.keys(bank), ","), table.concat(want, ","), bank.id .. "'s stops")
+		eq(bank.home, want[1], bank.id .. "'s home: its lowest")
+		eq(bank.cars.names[1], bank.id .. "Lift1", bank.id .. "'s first car")
+		eq(bank.doors.face, gate.faceX - leg.inward * LEG_X, bank.id .. "'s wall")
+		eq(bank.doors.inward, leg.inward, bank.id .. "'s inward")
+		eq(bank.directory.en, gate.en, bank.id .. "'s plate titled with the tower")
+		for _, k in leg.keys do
+			local key, f = "LegTerrace" .. k, bank.floors["SkyGate_LegTerrace" .. k]
+			eq(f.label, tostring(roles[key].storey), key .. "'s figure")
+			eq(f.n, roles[key].storey, key .. "'s counter")
+			eq(f.ko .. " " .. f.en, roles[key].ko .. " " .. roles[key].en, key .. "'s names")
+		end
+	end
+	local order = { "Lobby", "Terrace", "SkyFloor" }
+	for k = 1, 6 do
+		table.insert(order, "LegTerrace" .. k)
+	end
+	local gateChips = 0
+	for _, chip in chips do
+		if chip.tower ~= nil and chip.tower.id == "SkyGate" then
+			gateChips += 1
+			eq(chip.key, "SkyGate_" .. order[gateChips], "chip " .. gateChips .. ", lowest first")
+			eq(chip.label, roles[order[gateChips]].en, chip.key .. "'s text")
+			eq(chip.tower.label, gate.en, chip.key .. "'s heading")
+			eq(chip.group, TOWERS, chip.key .. "'s group")
+		end
+	end
+	eq(gateChips, #order, "SKY GATE's chips, every bank's stops")
+	eq(#chips, 3 * #FIX + 6 + #BELOW_CHIPS, "chips: the towers', the legs', then the three below")
+end)
+
+test("banks: two walls in a bank, one stop alone, a bad wall or no role refuses that bank alone", function()
+	-- the row changed, its field and value (a number is added), the bank refused, the banks kept, the problem's words
+	local cases: { { any } } = {
+		{ "LegTerrace4", "door1Y", 1, "LegB", 1, "walls differ" },
+		{ "LegTerrace4", "wall", "LegC", "LegC", 2, "one stop alone" },
+		{ "LegTerrace4", "wall", "Leg-B", "Leg-B", 2, "letters and digits" },
+		{ "Foo", "wall", "LegA", "LegA", 1, "no role" },
+	}
+	for _, case in cases do
+		local plan = legsPlan()
+		local rows = plan.Towers.Lifts.SkyGate
+		local r = if rows[case[1]] ~= nil then rows[case[1]] else table.clone(rows.LegTerrace1)
+		rows[case[1]] = r
+		r[case[2]] = if type(case[3]) == "number" then r[case[2]] + case[3] else case[3]
+		local towers, problems = LiftTowerRows.towers(plan, ROWS_CFG)
+		eq(#towers, #FIX + case[5], case[6] .. ": the core and the other banks kept")
+		eq(#problems, 1, case[6] .. ": one problem")
+		assert(string.find(problems[1], "SkyGate_" .. case[4], 1, true) ~= nil, "names the bank: " .. problems[1])
+		assert(string.find(problems[1], case[6], 1, true) ~= nil, case[6] .. ": " .. problems[1])
 	end
 end)
 

@@ -9925,15 +9925,24 @@ Kit.Lifts.RequestGap = 0.1
 -- are added at server start by the lifts' runtime from SeoulPlan (ServerScriptService.DalbitLifts.SeoulBanks), so Kit
 -- reads no SeoulPlan and requires no runtime module
 Kit.Lifts.Towers = {}
--- The Seoul towers' banks' floors (brief 42 answers 6, 10 and 19; brief 60): the lobby, the terrace (a tower's optional
--- second stop, on the collar's top) and the sky deck, by the floor keys of the Seoul plan's lift rows
--- (SeoulPlan.Towers.Lifts[tower]; LiftTowerRows): each floor's names on the displays and the directory, and the lobby's
--- figure, the street level's as the levels below label theirs (the terrace's and the sky deck's figures are their
--- storeys, from their rows). The terrace's storey is the user's 5층 테라스 TERRACE on all three towers (brief 60), the
--- figure the context plan's terrace rows carry (studio/context/seoul_towers_lift.py reads it here)
+-- The Seoul towers' banks' floors (brief 42 answers 6, 10 and 19; brief 60; brief 64 items 21 and 22): the stops a
+-- tower's lift rows may carry, by the floor keys of the Seoul plan's lift rows (SeoulPlan.Towers.Lifts[tower];
+-- LiftTowerRows): each floor's names on the displays and the directory, and the lobby's figure, the street level's as
+-- the levels below label theirs (every other stop's figure is its storey, from its row). The stops: the lobby and the
+-- sky deck on every tower; the terrace (an optional stop on the collar's top, on the Python pages' towers), its storey
+-- the user's 5층 테라스 TERRACE on all three towers (brief 60), the figure the context plan's terrace rows carry
+-- (studio/context/seoul_towers_lift.py reads it here); and SKY GATE's six leg terraces (brief 64 item 21: each its own
+-- stop, on the opening's inner faces, a bank per leg), numbered lowest first, the odd ones on the study's -x leg and the
+-- even ones on its +x leg, each storey by the 4 m rule from its level (the Rust towers' rows carry it)
 Kit.Lifts.TowerFloors = {
 	Lobby = { ko = "로비", en = "LOBBY", label = "L" },
 	Terrace = { ko = "테라스", en = "TERRACE", storey = 5 },
+	LegTerrace1 = { ko = "테라스 1", en = "TERRACE 1", storey = 139 },
+	LegTerrace2 = { ko = "테라스 2", en = "TERRACE 2", storey = 147 },
+	LegTerrace3 = { ko = "테라스 3", en = "TERRACE 3", storey = 155 },
+	LegTerrace4 = { ko = "테라스 4", en = "TERRACE 4", storey = 163 },
+	LegTerrace5 = { ko = "테라스 5", en = "TERRACE 5", storey = 171 },
+	LegTerrace6 = { ko = "테라스 6", en = "TERRACE 6", storey = 179 },
 	SkyFloor = { ko = "전망대", en = "SKY DECK" },
 }
 -- the context plan's names: the DalbitContext folder, its ContextPlan module and ServerStorage, which holds it
