@@ -23,10 +23,10 @@
 -- ink (ink = true) in a cell frame placed by placeChips (DanceHudLayout.cellBox: inset by the chip's outward ring): the
 -- single chips first, then each shop dance the player may not use on a row of its own after them, spanning it
 -- (DanceHudRules.spans, DanceHudLayout.flow). A shop dance's chip shows its name, then its lock (HudIcons lock at
--- IconSize S) and price (ProfileState.price) on one row in the Disabled role, ChipPaddingX between the name and the lock,
--- RowGap between the lock and the price; the lock and price show only while the player may not use it. A shop dance's
--- chip is pressable (HudChips): Unavailable in look, it still takes a tap, which opens the MOON panel's SHOP at it
--- (spec.onChoose: DanceHudDance.choose, ProfileState.openShop).
+-- IconSize S) and price (ProfileState.price, a MOON amount drawn by Amount) on one row in the Disabled role,
+-- ChipPaddingX between the name and the lock, RowGap between the lock and the price; the lock and price show only
+-- while the player may not use it. A shop dance's chip is pressable (HudChips): Unavailable in look, it still takes
+-- a tap, which opens the MOON panel's SHOP at it (spec.onChoose: DanceHudDance.choose, ProfileState.openShop).
 --
 --   DanceHudView.build(c, spec) -> View   spec: { player, tabs, slices, shakeValue, onShake(value), speedValue,
 --                                          onSpeed(value), readSpeed(value?), onTab(index), onSticks(on), onRandom(),
@@ -53,6 +53,7 @@ local DanceHudRules = require("./DanceHudRules")
 local DanceHudWidgets = require("./DanceHudWidgets")
 local DanceHudSlider = require("./DanceHudSlider")
 local playerFolder = ReplicatedStorage.DalbitPlayer
+local Amount = require(playerFolder.Amount)
 local HudText = require(playerFolder.HudText)
 local HudViewport = require(playerFolder.HudViewport)
 local EdgeSlot = require(playerFolder.EdgeSlot)
@@ -215,8 +216,9 @@ local function priceRow(c: Config, chip: HudChips.Chip, amount: number?, name: s
 		warn("DanceHudView: the shop dance " .. name .. " has no price; its chip shows none")
 	end
 	local text = if amount ~= nil then ProfileState.price(amount) else ""
-	local price = HudText.new(N.Class.TextLabel, row, { text = text, size = N.Size.Chip, role = N.Role.Disabled })
+	local price = HudText.new(N.Class.TextLabel, row, { size = N.Size.Chip, role = N.Role.Disabled })
 	price.AutomaticSize = Enum.AutomaticSize.XY
+	Amount.into(price, text, { size = HudNames.TextSizeName.Chip, role = HudNames.TextRole.Disabled })
 	price.LayoutOrder = 2
 	row.Parent = chip.root
 	return row
