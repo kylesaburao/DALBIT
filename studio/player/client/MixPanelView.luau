@@ -281,6 +281,12 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 
 	local function ensure(name: string, entry: MixPanelLayout.Entry): Piece
 		local piece = pieces[name]
+		if piece ~= nil and entry.kind == Kind.Text and piece.tone ~= entry.tone then
+			-- a row whose tone changed with the mode (a track title is a Value on the tabs) is made again in its tone
+			piece.frame:Destroy()
+			pieces[name], frames[name] = nil, nil
+			piece = nil
+		end
 		if piece == nil then
 			piece = MixPanelMake.piece(name, entry, make)
 			piece.frame.Name = name
@@ -426,6 +432,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 				piece.jog.layout(entry.rect.w, scale)
 			elseif piece.label ~= nil then
 				HudText.scale(piece.label, scale)
+				if entry.kind == Kind.Text then
+					MixPanelMake.align(piece.label :: TextLabel, entry)
+				end
 			end
 			if entry.kind == Kind.Button then
 				HudText.scale(piece.frame, scale)
