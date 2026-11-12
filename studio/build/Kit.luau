@@ -501,7 +501,8 @@ do
 	D.ButtonSecondaryFocus = D.Led
 	D.ButtonSecondaryHeight = D.ChipHeight
 	D.ButtonTertiaryFill, D.ButtonTertiaryFillTransparency = D.Button, 1 -- no face: words only
-	D.ButtonTertiaryTextRest, D.ButtonTertiaryTextLit = "Secondary", "Primary"
+	-- full Led words at rest (brief 61 item 160): with no face or ring, the words alone carry the button
+	D.ButtonTertiaryTextRest, D.ButtonTertiaryTextLit = "Primary", "Primary"
 	D.ButtonTertiaryRing, D.ButtonTertiaryRingTransparency = D.Ring, 1 -- no ring in any state
 	D.ButtonTertiaryRingLitTransparency = 1
 	D.ButtonTertiaryFocus = D.Led

@@ -205,6 +205,8 @@ test("Tertiary: words only, no face or ring in any state", function()
 		eq(p.ringTransparency, 1, state .. " ring")
 	end
 	eq(ButtonRoles.paint(t, State.Lit, OFF).text, "Primary", "lit text")
+	-- brief 61 item 160 (BC-MOON-9b): CANCEL's and BACK's words are full Led at rest, the States board's roles row
+	eq(ButtonRoles.paint(t, State.Rest, OFF).text, "Primary", "rest text")
 end)
 
 test("Spend is brass, Robux the Robux green and Danger the danger red: rings and focus; Danger's words Led", function()
