@@ -16,6 +16,7 @@ pub mod house;
 pub mod names;
 pub mod node;
 pub mod pages;
+pub mod passage;
 pub mod place;
 pub mod rule;
 pub mod shell;
