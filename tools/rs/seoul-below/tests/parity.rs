@@ -17,6 +17,7 @@ use geom::Milli;
 use kit::Kit;
 use seoul_below::block::{port_form, seeds_of, select};
 use seoul_below::house::House;
+use seoul_below::names::Lift;
 use seoul_below::node::{PAGES_DIR, node_id, rebuild_lobby};
 use seoul_below::pages::Pages;
 use seoul_below::shell::room::Room;
@@ -40,6 +41,14 @@ struct Fixture {
     models: (u32, Vec<u32>),
     /// Its rows, in the port's form.
     rows: ElementRows,
+}
+
+/// The lift the oracle is.
+const NEEDLE: &str = "Needle";
+
+/// NEEDLE's service lift.
+fn needle() -> Lift {
+    Lift::new("A")
 }
 
 fn repo() -> PathBuf {
@@ -69,12 +78,12 @@ fn cut_the_python_fixture() {
     let dir = PathBuf::from(std::env::var(PYTHON_PAGES).unwrap());
     let pages = Pages::read(&dir).unwrap();
     let rows = pages.decode().unwrap().rows;
-    let block = select(&rows).unwrap();
-    let room = lobby_room(&mut pages.clone().section_mut().unwrap().clone()).unwrap();
+    let block = select(&rows, &needle()).unwrap();
+    let room = lobby_room(&mut pages.clone().section_mut().unwrap().clone(), &needle()).unwrap();
     let fixture = Fixture {
         room,
         models: (block.room_model, block.leaf_models.clone()),
-        rows: port_form(&rows, &block, node_id().unwrap()).unwrap(),
+        rows: port_form(&rows, &block, node_id(NEEDLE).unwrap()).unwrap(),
     };
     let text = serde_json::to_string(&fixture).unwrap() + "\n";
     std::fs::create_dir_all(fixture_path().parent().unwrap()).unwrap();
@@ -89,7 +98,15 @@ fn the_port_rebuilds_the_python_lobby() {
         panic!("the lobby omits one side")
     };
     let seeds = seeds_of(&f.rows.meta).unwrap();
-    let port = rebuild_lobby(seeds, (f.models.0, &f.models.1), &house, &f.room, *end).unwrap();
+    let port = rebuild_lobby(
+        seeds,
+        (f.models.0, &f.models.1),
+        &house,
+        &f.room,
+        *end,
+        (&needle(), NEEDLE),
+    )
+    .unwrap();
     assert_eq!(port.parts.len(), f.rows.parts.len());
     let mut off = 0;
     for (i, (p, q)) in port.parts.iter().zip(&f.rows.parts).enumerate() {
@@ -120,7 +137,7 @@ fn the_port_rebuilds_the_python_lobby() {
 fn unchanged_rows_write_the_committed_bytes() {
     let mut pages = Pages::read(&repo().join(PAGES_DIR)).unwrap();
     let rows = pages.decode().unwrap().rows;
-    let block = select(&rows).unwrap();
+    let block = select(&rows, &needle()).unwrap();
     pages.put_rows(&rows, block.first + 1).unwrap();
     for (path, text) in pages.texts().unwrap() {
         assert!(

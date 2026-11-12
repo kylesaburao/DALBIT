@@ -141,6 +141,7 @@ pub struct Sink {
     /// The rows.
     pub w: ElementWriter,
     next: BTreeMap<&'static str, u32>,
+    given: Option<u32>,
 }
 
 /// One helper call's ids (`_Ids`): its role, number and placement (the model's name).
@@ -149,17 +150,36 @@ pub struct Ids {
     role: &'static str,
     n: u32,
     placement: String,
+    given: Option<u32>,
 }
 
 impl Sink {
     /// A sink writing to `w`, each role numbered from its seed (the first number the rebuilt rows carry).
     #[must_use]
     pub fn new(w: ElementWriter, seeds: BTreeMap<&'static str, u32>) -> Self {
-        Self { w, next: seeds }
+        Self {
+            w,
+            next: seeds,
+            given: None,
+        }
     }
 
-    /// `_Ids(w, role, model, 0)`: the next number of `role`.
+    /// The helpers' `meta` argument: `Some(m)` makes every part of the calls that follow take Meta row m and mint
+    /// nothing (`_Ids(w, role, model, m)` with m != 0); `None` mints again.
+    pub fn given(&mut self, meta: Option<u32>) {
+        self.given = meta;
+    }
+
+    /// `_Ids(w, role, model, meta)`: the next number of `role`, or the given Meta row ([`Sink::given`]).
     pub fn ids(&mut self, role: &'static str, placement: &str) -> Result<Ids> {
+        if let Some(m) = self.given {
+            return Ok(Ids {
+                role,
+                n: 0,
+                placement: placement.to_owned(),
+                given: Some(m),
+            });
+        }
         let n = self
             .next
             .get_mut(role)
@@ -168,13 +188,17 @@ impl Sink {
             role,
             n: *n,
             placement: placement.to_owned(),
+            given: None,
         };
         *n += 1;
         Ok(out)
     }
 
-    /// `ids(component)`: the Meta row of `house.basement.<role>.<nnn>` for `component`.
+    /// `ids(component)`: the Meta row of `house.basement.<role>.<nnn>` for `component`, or the given one.
     pub fn meta(&mut self, ids: &Ids, component: &str) -> Result<u32> {
+        if let Some(m) = ids.given {
+            return Ok(m);
+        }
         let sid = house_id(GROUP, ids.role, ids.n);
         Ok(self.w.meta(&sid, GROUP, component, &ids.placement)?)
     }
