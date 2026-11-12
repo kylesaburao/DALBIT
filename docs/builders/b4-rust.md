@@ -5,6 +5,35 @@ begin Rust tooling adoption, and new tooling is Rust"; "Full rewrite per tool"; 
 updates this file at each step end and before the director stops or compacts. Earlier sections, the landed list and
 the measurements are in `b4-rust-history.md`; the earlier b4's club record is `b4.md`.
 
+## Pause record (2026-11-12, form: pause; the user: "start closing up")
+- Phase / step: brief 62 tooling and brief 64's deploy driver, all held until b6's MOONLIGHT turn (the director). No
+  subagent or run of b4's is going.
+- HEAD: this commit on main (pushed); uncommitted on purpose: none. Every held branch is pushed to origin and its
+  worktree is clean.
+- Place: n/a (b4 has no test place and wrote nothing to any place).
+- Transient changes left in the place: none.
+- Done this session (on main): procnarrow, wire, the Towers tier rows, the Display over-pick, the temp-folder race, the
+  shared-target refusal, the Python Seoul suites retired, the cargo target cap (mtargets, installed), the `--only`
+  guard; user-applied: the gate key, the gate wrapper's target refusal, the Fusion exclusion, land.sh's target delete.
+  List and shas: `b4-rust-history.md`.
+- Held (branch, head; notes and diffs copied to `docs/detail-notes/62/b4-pause/`):
+  - clash `b4-62-clash` e837006d3: ready; lands right after b6's turn (Cargo.lock change, every cargo build cold once).
+  - sdef `b4-62-sdef` d2d5a8233: ready (cache on by default, the count line, `--plan`).
+  - caps `b4-62-caps` 4b7e62971: drop its land.sh commit (that change is `caps-land.diff`), run check.sh end to end.
+  - gate slot `b4-62-gateslot` 96943b896: Rust side done; the gate-only user diff is still to make (`gateslot.md`);
+    land.sh side is `gateslot-land.diff`.
+  - client `b4-62-client` (no code): cause in `client.md`.
+  - pyfreeze: user diff `pyfreeze.diff`, two small gaps (`pyfreeze.md`).
+  - deploy driver `b4-64-deploy` at 346ae3d7c (b6's D1a, no b4 files yet): design `deploy-design.md`.
+  - `--check-new` gate user diff `check-new.diff` (tested, applies to ceece3d8f), not yet sent to the user: it prints
+    `NEW <p>: strict, every count 0` and passes for a clean new file, a line the director's brief didn't set.
+  - Shelved: cols `b4-62-cols` fed2a8566. Leftover worktrees of cancelled work: `-b4-kred`, `-b4-prepared` (no
+    unlanded work of value; remove on resume).
+- Half done: none beyond the list above.
+- Waiting on: the director's word that b6's turn is done; the director's review of `check-new.diff`.
+- Resume: send the director `docs/detail-notes/62/b4-pause/check-new.diff` for the user; then land clash, sdef and
+  caps in that order with land.sh after b6's turn; then the gate-slot user diff and the deploy driver.
+
 ## Live state (2026-11-11 late night, the third b4)
 
 - **Brief:** `docs/prompts/62-rust-tooling.md` and `63-status-dashboard.md`. Rules: `docs/ops/rules.md` "Tooling is

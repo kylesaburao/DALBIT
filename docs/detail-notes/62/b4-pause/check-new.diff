@@ -1,0 +1,507 @@
+diff --git a/tools/rs/gate/src/args.rs b/tools/rs/gate/src/args.rs
+index 75a946a..6414613 100644
+--- a/tools/rs/gate/src/args.rs
++++ b/tools/rs/gate/src/args.rs
+@@ -1,10 +1,11 @@
+-//! The command line, parsed as the Python's argparse parser parses it: the same options (plus `--full`), unique
+-//! prefixes accepted (`--rebase` is `--rebaseline`), `--opt=value` and `--opt value`, unknown arguments collected and
+-//! reported together, and argparse's usage, help and `prog: error: message` text (exit 2), wrapped at its default
+-//! 80 columns.
++//! The command line, parsed as the Python's argparse parser parses it: the same options (plus `--full` and
++//! `--check-new`), unique prefixes accepted (`--rebase` is `--rebaseline`) except for [`CHECK_NEW`], which matches
++//! only in full (so `--check` stays an unrecognized argument), `--opt=value` and `--opt value`, unknown arguments
++//! collected and reported together, and argparse's usage, help and `prog: error: message` text (exit 2), wrapped at
++//! its default 80 columns.
+ 
+ /// The options, in argparse's order: `(long name, metavar when it takes a value, help)`.
+-const OPTIONS: [(&str, Option<&str>, &str); 7] = [
++const OPTIONS: [(&str, Option<&str>, &str); 8] = [
+     ("--help", None, "show this help message and exit"),
+     (
+         "--rebaseline",
+@@ -33,7 +34,17 @@ const OPTIONS: [(&str, Option<&str>, &str); 7] = [
+          no ratchet)",
+     ),
+     ("--full", None, "measure every file, reading and writing no cache"),
++    (
++        CHECK_NEW,
++        None,
++        "check each new file as --rebaseline does (strict, then every count 0) and write nothing; files in the \
++         baseline as without it",
++    ),
+ ];
++/// The check-only option for new files, matched only when written in full.
++pub const CHECK_NEW: &str = "--check-new";
++/// The options no prefix of their name selects.
++const EXACT_ONLY: [&str; 1] = [CHECK_NEW];
+ /// The short form of `--help`.
+ const SHORT_HELP: &str = "-h";
+ /// The parser's description.
+@@ -64,6 +75,8 @@ pub struct Args {
+     pub dump_analyze: Option<String>,
+     /// `--full`.
+     pub full: bool,
++    /// `--check-new`.
++    pub check_new: bool,
+ }
+ 
+ /// What the command line asks.
+@@ -162,12 +175,14 @@ pub fn error(prog: &str, message: &str) -> String {
+     format!("{}{prog}: error: {message}\n", usage(prog))
+ }
+ 
+-/// The long option `word` names: exact, or the one option it is a prefix of.
++/// The long option `word` names: exact, or the one option outside [`EXACT_ONLY`] it is a prefix of.
+ fn option(word: &str) -> Result<Option<usize>, String> {
+     if let Some(i) = OPTIONS.iter().position(|(name, _, _)| *name == word) {
+         return Ok(Some(i));
+     }
+-    let matches: Vec<usize> = (0..OPTIONS.len()).filter(|&i| OPTIONS[i].0.starts_with(word)).collect();
++    let matches: Vec<usize> = (0..OPTIONS.len())
++        .filter(|&i| !EXACT_ONLY.contains(&OPTIONS[i].0) && OPTIONS[i].0.starts_with(word))
++        .collect();
+     match matches.as_slice() {
+         [] => Ok(None),
+         [one] => Ok(Some(*one)),
+@@ -236,7 +251,8 @@ pub fn parse(prog: &str, argv: &[String]) -> Parsed {
+             2 => args.allow_raise = true,
+             3 => args.self_test = true,
+             4 => args.per_file = true,
+-            _ => args.full = true,
++            6 => args.full = true,
++            _ => args.check_new = true,
+         }
+     }
+     if !extras.is_empty() {
+@@ -261,7 +277,7 @@ mod tests {
+         assert_eq!(
+             usage("code_quality_test.py"),
+             "usage: code_quality_test.py [-h] [--rebaseline] [--allow-raise] [--self-test]\n                            \
+-             [--per-file] [--dump-analyze OUT_JSON] [--full]\n"
++             [--per-file] [--dump-analyze OUT_JSON] [--full]\n                            [--check-new]\n"
+         );
+     }
+ 
+@@ -290,4 +306,26 @@ mod tests {
+         );
+         assert!(matches!(run(&["--full=1"]), Parsed::Error(e) if e.ends_with("ignored explicit argument '1'\n")));
+     }
++
++    #[test]
++    fn check_new_matches_only_in_full() {
++        let want = Args {
++            check_new: true,
++            ..Args::default()
++        };
++        assert_eq!(run(&[CHECK_NEW]), Parsed::Run(want));
++        for prefix in ["--check", "--check-n", "--c"] {
++            assert!(
++                matches!(run(&[prefix]), Parsed::Error(e) if e.ends_with(&format!("error: unrecognized arguments: {prefix}\n"))),
++                "{prefix}"
++            );
++        }
++        assert_eq!(
++            run(&["--full"]),
++            Parsed::Run(Args {
++                full: true,
++                ..Args::default()
++            })
++        );
++    }
+ }
+diff --git a/tools/rs/gate/src/lib.rs b/tools/rs/gate/src/lib.rs
+index 053719f..f68ea0d 100644
+--- a/tools/rs/gate/src/lib.rs
++++ b/tools/rs/gate/src/lib.rs
+@@ -4,7 +4,8 @@
+ //! fast gate"): incremental, cached analysis, and one pass per landing. Its checks, counts, thresholds, file list
+ //! (less the vendor folder the user left out, [`scope::EXCLUDED_PREFIXES`]), ratchet, baseline file and format,
+ //! messages, exit codes and modes are the Python's, byte for byte (`tests/selftest.expected` is the Python's
+-//! `--self-test` output); this header is their contract.
++//! `--self-test` output), with two options the Python lacks, `--full` and the check-only `--check-new`; this header is
++//! their contract.
+ //!
+ //! # The checks
+ //!
+@@ -40,14 +41,16 @@
+ //! slot is free the gate prints `waiting for lock <path> (<free> of <size> slots free; held by <holders>)` once, then
+ //! `lock taken`; run as a suite, its first slot is the one its parent holds for it.
+ //!
+-//! A run fails on: a file not in the baseline (record it with `--rebaseline`; it must be strict); a file recorded
+-//! strict that isn't; any count above its baseline; a file with a numeric analyze count that becomes too complex; a
+-//! missing tool; a baseline entry that lacks a count key; a failed tool run, never read as zero diagnostics (a luau-lsp
+-//! run that exits nonzero or logs `[ERROR]`, a selene run that exits nonzero with no diagnostic, is killed by a
+-//! signal, writes to stderr or writes a line that isn't JSON).
++//! A run fails on: a file not in the baseline (record it with `--rebaseline`; it must be strict; under `--check-new`
++//! only a new file that `--rebaseline` would refuse); a file recorded strict that isn't; any count above its baseline;
++//! a file with a numeric analyze count that becomes too complex; a missing tool; a baseline entry that lacks a count
++//! key; a failed tool run, never read as zero diagnostics (a luau-lsp run that exits nonzero or logs `[ERROR]`, a
++//! selene run that exits nonzero with no diagnostic, is killed by a signal, writes to stderr or writes a line that
++//! isn't JSON).
+ //!
+ //! ```text
+ //! tools/rs/bin/code_quality [--full]
++//! tools/rs/bin/code_quality --check-new [--full]
+ //! tools/rs/bin/code_quality --rebaseline
+ //! tools/rs/bin/code_quality --self-test
+ //! tools/rs/bin/code_quality --dump-analyze <out.json> [--per-file]
+@@ -68,6 +71,14 @@
+ //! exits, writing nothing else, so `--per-file` and the batches can be compared on one commit. `--self-test` checks
+ //! the counters, the strict check, the ratchet and the batches on fixtures.
+ //!
++//! `--check-new` (matched only in full, never with `--rebaseline` or `--dump-analyze`) is the plain run with each new
++//! file checked as `--rebaseline` checks it, so a file's debt shows before it lands. A new file that isn't strict
++//! fails with `FAIL strict <path>: new file does not start with --!strict`; a strict one with any non-zero count fails
++//! with `FAIL new-debt <path>: a new file starts at 0, it has <key> <count>, ...`; one that passes both prints
++//! `NEW <path>: strict, every count 0 (record it with --rebaseline)` in place of the plain run's `FAIL new` line.
++//! Every file in the baseline, the STALE lines, the totals and the exit codes are the plain run's. It writes no
++//! baseline and nothing but the cache entries every run writes.
++//!
+ //! # What is cached
+ //!
+ //! Two kinds of entry live in the one shared cache, `cache/gate/` at the main checkout's root (docs/ops/rules.md
+@@ -270,6 +281,11 @@ pub fn main_with(prog: &str, argv: &[String], mut settings: Settings, runner: &d
+         out.err_line(args::error(prog, message).trim_end_matches('\n'));
+         return args::USAGE_EXIT;
+     }
++    if parsed.check_new && (parsed.rebaseline || parsed.dump_analyze.is_some()) {
++        let message = "--check-new is check-only: not with --rebaseline or --dump-analyze";
++        out.err_line(args::error(prog, message).trim_end_matches('\n'));
++        return args::USAGE_EXIT;
++    }
+     if parsed.self_test {
+         return selftest::self_test(runner, &settings.repo, out);
+     }
+@@ -281,7 +297,11 @@ pub fn main_with(prog: &str, argv: &[String], mut settings: Settings, runner: &d
+             if parsed.allow_raise {
+                 out.tamper_warning("--allow-raise was passed: this run records raised counts and non-strict new files");
+             }
+-            gate.run(parsed.rebaseline, parsed.allow_raise, parsed.per_file)
++            if parsed.check_new {
++                gate.check_new(parsed.per_file)
++            } else {
++                gate.run(parsed.rebaseline, parsed.allow_raise, parsed.per_file)
++            }
+         }
+     };
+     match result {
+diff --git a/tools/rs/gate/src/rows.rs b/tools/rs/gate/src/rows.rs
+index 564b931..9a41807 100644
+--- a/tools/rs/gate/src/rows.rs
++++ b/tools/rs/gate/src/rows.rs
+@@ -10,12 +10,14 @@ use crate::record::{COUNTS, KEYS, Record};
+ use crate::run::Gate;
+ 
+ impl Gate<'_> {
+-    /// A file not in the baseline (Python's `if p not in base` branch).
++    /// A file not in the baseline (Python's `if p not in base` branch). `check_new` (`--check-new`, never with
++    /// `rebaseline`) runs `--rebaseline`'s checks, strict and then the debt, with their lines, and records nothing: a
++    /// file that passes them gets a NEW note instead of the plain run's `FAIL new` line.
+     pub(crate) fn new_file(
+         &self,
+         p: &str,
+         rec: &Record,
+-        (rebaseline, allow_raise): (bool, bool),
++        (rebaseline, allow_raise, check_new): (bool, bool, bool),
+         failures: &mut Vec<String>,
+         notes: &mut Vec<String>,
+         written: &mut Vec<(String, Value)>,
+@@ -24,12 +26,16 @@ impl Gate<'_> {
+             failures.push(format!(
+                 "FAIL strict {p}: new file does not start with {STRICT_DIRECTIVE}"
+             ));
+-        } else if rebaseline {
++        } else if rebaseline || check_new {
+             let debt = ratchet::new_file_debt(rec);
+             if !debt.is_empty() && !allow_raise {
+                 failures.push(format!("FAIL new-debt {p}: {} {debt}", ratchet::NEW_FILE_DEBT));
+                 return;
+             }
++            if check_new {
++                notes.push(format!("NEW {p}: strict, every count 0 (record it with --rebaseline)"));
++                return;
++            }
+             written.push((p.to_owned(), rec.to_value()));
+             notes.push(format!("ADDED {p}"));
+             if !rec.strict {
+diff --git a/tools/rs/gate/src/run.rs b/tools/rs/gate/src/run.rs
+index f2f1220..aed98b4 100644
+--- a/tools/rs/gate/src/run.rs
++++ b/tools/rs/gate/src/run.rs
+@@ -1,5 +1,6 @@
+ //! A gate run, ported from code_quality_test.py: `in_scope`, `measure`, `run` (the ratchet and the baseline) and
+-//! `dump_analyze`. Each returns the exit code; a [`GateError`] is where the Python stops with a traceback.
++//! `dump_analyze`, plus `check_new` (`--check-new`). Each returns the exit code; a [`GateError`] is where the Python
++//! stops with a traceback.
+ 
+ use std::collections::BTreeMap;
+ use std::fs;
+@@ -216,6 +217,16 @@ impl Gate<'_> {
+ 
+     /// Python's `run`.
+     pub fn run(&self, rebaseline: bool, allow_raise: bool, per_file: bool) -> Result<i32, GateError> {
++        self.ratchet(rebaseline, allow_raise, false, per_file)
++    }
++
++    /// `--check-new`: the plain run, with each new file checked as `--rebaseline` checks it; writes no baseline.
++    pub fn check_new(&self, per_file: bool) -> Result<i32, GateError> {
++        self.ratchet(false, false, true, per_file)
++    }
++
++    /// The ratchet over the tree: [`Gate::run`], or [`Gate::check_new`] with `check_new` (never with `rebaseline`).
++    fn ratchet(&self, rebaseline: bool, allow_raise: bool, check_new: bool, per_file: bool) -> Result<i32, GateError> {
+         let paths = self.in_scope()?;
+         let base = baseline::load(&self.settings.repo)?;
+         let m = self.measure(&paths, per_file)?;
+@@ -245,7 +256,7 @@ impl Gate<'_> {
+                 self.new_file(
+                     p,
+                     rec,
+-                    (rebaseline, allow_raise),
++                    (rebaseline, allow_raise, check_new),
+                     &mut failures,
+                     &mut notes,
+                     &mut written,
+diff --git a/tools/rs/gate/tests/check_new.rs b/tools/rs/gate/tests/check_new.rs
+new file mode 100644
+index 0000000..9775c07
+--- /dev/null
++++ b/tools/rs/gate/tests/check_new.rs
+@@ -0,0 +1,237 @@
++//! `--check-new` on fixture repos with the real tools: its FAIL lines are `--rebaseline`'s (a new file that isn't
++//! strict fails the strict check, a strict one with debt fails `new-debt`), a clean new file passes with a NEW note,
++//! the files in the baseline print what the plain run prints, and nothing is written, the baseline least of all. It
++//! is never combined with `--rebaseline` or `--dump-analyze`.
++
++#![allow(clippy::unwrap_used, clippy::expect_used)]
++
++mod support;
++
++use std::collections::BTreeMap;
++use std::fs;
++use std::path::{Path, PathBuf};
++
++use gate::args::{CHECK_NEW, USAGE_EXIT};
++use gate::baseline::BASELINE;
++use gate::out::{Out, text};
++use support::{FILES, Recorder, fixture, run_gate, tools_present, write};
++
++/// Skips a test (with a line saying so) when the tools aren't installed.
++macro_rules! need_tools {
++    () => {
++        if !tools_present() {
++            eprintln!("SKIP: luau-lsp, rojo, selene, stylua or git is not installed");
++            return;
++        }
++    };
++}
++
++/// The fixture's clean strict file, recorded in the baseline.
++const KNOWN: &str = FILES[0].0;
++/// A new file with the known file's clean source.
++const FRESH: &str = "studio/src/Fresh.luau";
++/// A new strict file with a literal-string name access.
++const DEBT: (&str, &str) = (
++    "studio/src/Debt.luau",
++    "--!strict\nlocal v = workspace:FindFirstChild(\"A\")\nreturn v\n",
++);
++/// The known file with a literal-string name access added.
++const KNOWN_RAISED: &str = "--!strict\nlocal v = workspace:FindFirstChild(\"A\")\nreturn { x = 1, v = v }\n";
++/// The fixture's machine pool, the test's stand-in for the machine's lock files: its queue file and the files beside it
++/// that start with its name.
++const POOL: &str = "pool.lock";
++/// The folders a snapshot leaves out: git's own and the cache's.
++const UNSNAPSHOTTED: [&str; 2] = [".git", cache::CACHE_DIR];
++
++/// Every file under `repo` but git's, the cache's and the pool's, with its bytes (a link's target).
++fn snapshot(repo: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
++    fn walk(dir: &Path, repo: &Path, into: &mut BTreeMap<PathBuf, Vec<u8>>) {
++        for entry in fs::read_dir(dir).unwrap() {
++            let path = entry.unwrap().path();
++            let rel = path.strip_prefix(repo).unwrap().to_owned();
++            let pool = rel.to_str().is_some_and(|r| r.starts_with(POOL));
++            if pool || UNSNAPSHOTTED.iter().any(|skip| rel == Path::new(skip)) {
++                continue;
++            }
++            let meta = fs::symlink_metadata(&path).unwrap();
++            if meta.is_dir() {
++                walk(&path, repo, into);
++            } else if meta.file_type().is_symlink() {
++                into.insert(rel, fs::read_link(&path).unwrap().into_os_string().into_encoded_bytes());
++            } else {
++                into.insert(rel, fs::read(&path).unwrap());
++            }
++        }
++    }
++    let mut files = BTreeMap::new();
++    walk(repo, repo, &mut files);
++    files
++}
++
++/// The paths whose bytes differ between two snapshots, or that only one holds.
++fn changed(before: &BTreeMap<PathBuf, Vec<u8>>, after: &BTreeMap<PathBuf, Vec<u8>>) -> Vec<PathBuf> {
++    before
++        .keys()
++        .chain(after.keys())
++        .filter(|p| before.get(*p) != after.get(*p))
++        .cloned()
++        .collect::<std::collections::BTreeSet<_>>()
++        .into_iter()
++        .collect()
++}
++
++/// The run's lines that start with `prefix`.
++fn lines_with<'a>(printed: &'a str, prefix: &str) -> Vec<&'a str> {
++    printed.lines().filter(|l| l.starts_with(prefix)).collect()
++}
++
++/// A scoped run on `repo`: `check_new` or the plain run or `--rebaseline`, its exit code and stdout.
++fn scoped(repo: &Path, scope: &[&str], how: &str) -> (i32, String) {
++    let (out, stdout, _) = Out::buffers();
++    let runner = Recorder::default();
++    let gate = support::gate(
++        repo,
++        &runner,
++        &out,
++        Some(scope.iter().map(|p| (*p).to_owned()).collect()),
++    );
++    let code = match how {
++        CHECK_NEW => gate.check_new(false),
++        "--rebaseline" => gate.run(true, false, false),
++        _ => gate.run(false, false, false),
++    }
++    .unwrap();
++    (code, text(&stdout))
++}
++
++#[test]
++fn check_new_fails_as_rebaseline_fails_and_writes_nothing() {
++    need_tools!();
++    let repo = fixture("checknew-parity");
++    let plain = run_gate(&repo, &[], &Recorder::default());
++    let before = snapshot(&repo);
++    let rebaseline = run_gate(&repo, &["--rebaseline"], &Recorder::default());
++    let check = run_gate(&repo, &[CHECK_NEW], &Recorder::default());
++    assert_eq!((plain.code, rebaseline.code, check.code), (1, 1, 1), "{}", check.stdout);
++    assert_eq!(check.stderr, "");
++    assert_eq!(
++        lines_with(&check.stdout, "FAIL"),
++        lines_with(&rebaseline.stdout, "FAIL"),
++        "{}",
++        check.stdout
++    );
++    assert!(lines_with(&check.stdout, "FAIL new ").is_empty(), "{}", check.stdout);
++    assert!(
++        check
++            .stdout
++            .contains("FAIL strict studio/src/Lone.luau: new file does not start with --!strict"),
++        "{}",
++        check.stdout
++    );
++    assert!(
++        check
++            .stdout
++            .contains("FAIL new-debt studio/src/Chain.luau: a new file starts at 0, it has "),
++        "{}",
++        check.stdout
++    );
++    let added: Vec<String> = lines_with(&rebaseline.stdout, "ADDED ")
++        .iter()
++        .map(|l| l["ADDED ".len()..].to_owned())
++        .collect();
++    let new: Vec<String> = lines_with(&check.stdout, "NEW ")
++        .iter()
++        .map(|l| l["NEW ".len()..].split(':').next().unwrap().to_owned())
++        .collect();
++    assert_eq!(new, added);
++    assert_eq!(
++        lines_with(&check.stdout, "totals: "),
++        lines_with(&plain.stdout, "totals: ")
++    );
++    assert_eq!(
++        changed(&before, &snapshot(&repo)),
++        Vec::<PathBuf>::new(),
++        "nothing but the cache is written"
++    );
++    assert!(!repo.join(BASELINE).exists());
++}
++
++#[test]
++fn known_files_print_as_plain_and_a_clean_new_file_passes() {
++    need_tools!();
++    let repo = fixture("checknew-known");
++    assert_eq!(scoped(&repo, &[KNOWN], "--rebaseline").0, 0);
++    write(&repo, FRESH, FILES[0].1);
++    let scope = [KNOWN, FRESH];
++    let (plain_code, plain) = scoped(&repo, &scope, "");
++    let before = snapshot(&repo);
++    let (code, check) = scoped(&repo, &scope, CHECK_NEW);
++    assert_eq!((plain_code, code), (1, 0), "{check}");
++    let note = format!("NEW {FRESH}: strict, every count 0 (record it with --rebaseline)\n");
++    let fail = format!("FAIL new {FRESH}: not in the baseline (record it with --rebaseline)\n");
++    assert!(plain.contains(&fail), "{plain}");
++    assert_eq!(check, plain.replace(&fail, &note).replace("1 failures\n", "ALL PASS\n"));
++    assert_eq!(
++        changed(&before, &snapshot(&repo)),
++        Vec::<PathBuf>::new(),
++        "a passing --check-new writes nothing, the baseline least of all"
++    );
++
++    write(&repo, KNOWN, KNOWN_RAISED);
++    write(&repo, DEBT.0, DEBT.1);
++    let scope = [KNOWN, FRESH, DEBT.0];
++    let (plain_code, plain) = scoped(&repo, &scope, "");
++    let (rebaseline_code, rebaseline) = scoped(&repo, &scope, "--rebaseline");
++    let before = snapshot(&repo);
++    let (code, check) = scoped(&repo, &scope, CHECK_NEW);
++    assert_eq!((plain_code, rebaseline_code, code), (1, 1, 1), "{check}");
++    assert_eq!(lines_with(&check, "FAIL"), lines_with(&rebaseline, "FAIL"), "{check}");
++    let known = |printed: &str| -> Vec<String> {
++        printed
++            .lines()
++            .filter(|l| !l.contains(FRESH) && !l.contains(DEBT.0) && !l.ends_with(" failures"))
++            .map(str::to_owned)
++            .collect()
++    };
++    assert_eq!(
++        known(&check),
++        known(&plain),
++        "the known file's lines are the plain run's"
++    );
++    assert!(
++        check.contains(&format!("FAIL literals {KNOWN}: literals 1 > baseline 0")),
++        "{check}"
++    );
++    assert!(
++        check.contains(&format!("FAIL new-debt {}: a new file starts at 0, it has ", DEBT.0)),
++        "{check}"
++    );
++    assert_eq!(
++        changed(&before, &snapshot(&repo)),
++        Vec::<PathBuf>::new(),
++        "a failing --check-new writes nothing"
++    );
++}
++
++#[test]
++fn check_new_never_runs_with_rebaseline_or_dump_analyze() {
++    let repo = fixture("checknew-usage");
++    let before = snapshot(&repo);
++    let dump = repo.join("dump.json");
++    for argv in [
++        vec![CHECK_NEW, "--rebaseline"],
++        vec![CHECK_NEW, "--rebaseline", "--allow-raise"],
++        vec![CHECK_NEW, "--dump-analyze", dump.to_str().unwrap()],
++    ] {
++        let ran = run_gate(&repo, &argv, &Recorder::default());
++        assert_eq!(ran.code, USAGE_EXIT, "{argv:?}");
++        assert_eq!(ran.stdout, "", "{argv:?}: no run and no tampering warning");
++        assert!(
++            ran.stderr
++                .ends_with("error: --check-new is check-only: not with --rebaseline or --dump-analyze\n"),
++            "{argv:?}: {}",
++            ran.stderr
++        );
++    }
++    assert_eq!(changed(&before, &snapshot(&repo)), Vec::<PathBuf>::new());
++}
