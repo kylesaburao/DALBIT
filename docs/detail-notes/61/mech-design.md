@@ -97,7 +97,9 @@ the alternative). Knowing the tool and switching fast is the skill.
 
 **Holds are held uses, not prompts.** THE LINE's held steps (SIMMER, STEAM, BREW) and the tower's pour are a held use
 on the target: hold the mouse button, the touch or R2. WorkHoldPress's latch (unchanged) sends Hold at the begin and one
-Do at the release or at the cap. LineSteps grades it exactly as it grades a prompt hold today. A cook's whole station
+Do at the release or at the cap. LineSteps grades it exactly as it grades a prompt hold today. The server ends every
+hold and tells THE LINE either way: graded through the closing Do in reach (LineHooks.step), ungraded through
+LineHooks.holdEnded when that Do comes out of reach or the job drops mid-hold (item 150.1). A cook's whole station
 runs on one input, and no on-screen button appears on a phone. The work ProximityPrompts retire. WorkPrompts keeps only
 the time clock's words.
 
@@ -160,7 +162,7 @@ server-side as MenuCardModel builds the cards' models). Each step changes it:
 - LADLE fills a ttukbaegi.
 - PLATE moves the plate to the pass.
 
-**THE LINE's timing in the world.** LineRules, LineSteps, LineConfig and LineHooks are unchanged. SIMMER's 3.0 to
+**THE LINE's timing in the world.** LineRules, LineSteps and LineConfig are unchanged; LineHooks adds holdEnded ("Holds are held uses", above). SIMMER's 3.0 to
 3.8 s is the user's, and items 74 and 75 stand.
 - **Hold (SIMMER, STEAM, BREW).** The pot reads its own state (WorkProps):
   - from greenFrom, bubbling builds (a ParticleEmitter's rate) and a looping simmer sound rises in pitch;
@@ -193,8 +195,9 @@ ORDER RUSH (LineRush) stays as built, and the crowded rail is the second read.
   CLOTH on a ticket then sends Match(plate, ticket).
   - Right: the ticket is spiked and the plate slides to the lamps' hot end as the ticket's carry-ready tray.
   - Wrong: both outlines blink and nothing is taken, as today.
-- **CALL.** A press with any tool on the brass bell (WorkProps, at the rail's end) rings LiftDing for everyone near and
-  marks the tray called for CallGlow (8 s, existing). The called tray's heat lamp brightens.
+- **CALL.** A press with any tool on the brass bell (WorkProps, at the rail's end), by any worker in reach, rings
+  LiftDing for everyone near. It marks a tray called for CallGlow (8 s, existing) only when the tray is the player's own
+  last MATCH and still on the pass (item 150.2, JOB-R1-6); the called tray's heat lamp brightens.
 - **RUN** becomes two presses (a JobPress change): TRAY on a matched lower-floor tray takes the Lift job and the boards
   (Trays, below), then TRAY on the service car's rack at Plan.SVC_LIFT loads it and finishes the job (Kit.Npc.Anim's
   LiftLoad).

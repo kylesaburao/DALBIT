@@ -1,7 +1,8 @@
 --!strict
 -- Offline tests of JobPress's presses on the work tools (brief 61 item 88; mech-design.md sections 2 and 3): the tool
 -- check (the right tool, a wrong one, an offer with no tool, no tool out), RUN as two presses, TAKE TRAY calling
--- StaffBus.carry, DELIVER calling StaffBus.setDown, a hold's closing Do with the tool gone, and an unconverted verb (MIX)
+-- StaffBus.carry, DELIVER calling StaffBus.setDown, a hold's closing Do with the tool gone, a hold ended ungraded, the
+-- bell (any tool rings it; it calls only the player's own matched tray on the pass), and an unconverted verb (MIX)
 -- pressed with no tool. Run from the repo
 -- root:
 --     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitWork/tests/jobpress.luau studio/services/ServerScriptService/DalbitWork/JobPress.luau
@@ -60,6 +61,7 @@ local function harness(): any
 		gestures = {},
 		done = {},
 		said = {},
+		holdEnded = 0,
 	}
 	local function path(name: string): any
 		return setmetatable({ name = name }, {
@@ -93,6 +95,9 @@ local function harness(): any
 			began = function() end,
 			holdBegan = function()
 				h.holdBegan = true
+			end,
+			holdEnded = function()
+				h.holdEnded += 1
 			end,
 			step = function(_: any, step: string): boolean
 				h.stepped = step
@@ -190,7 +195,7 @@ local function harness(): any
 				get = function(_: any, id: number): any
 					return k.tickets[id]
 				end,
-				STATE = { Ready = "Ready" },
+				STATE = { Ready = "Ready", Plating = "Plating", Plated = "Plated", Loading = "Loading" },
 			},
 			menu = {},
 			done = function(_: any, verb: string)
@@ -371,6 +376,38 @@ test("a hold's closing Do is graded wherever the tool is now; a tool switched mi
 	eq(h.p.cook.i, 2)
 end)
 
+test("a hold the server ends without a grade tells LineHooks: an out-of-reach closing Do, the job dropped", function()
+	-- catches a hold cleared with no word to THE LINE (JOB-R1-5's gap), so its hold start outlives the hold
+	local h = harness()
+	h.post(Kind.Cook, 7)
+	h.q.jobs[1].staff = h.player
+	h.p.job, h.p.ticket = h.q.jobs[1], 7
+	h.p.cook = { method = "Stew", i = 1 }
+	h.env.ctx.W.Cook = { Methods = { Stew = { steps = { "Simmer", "Plate" }, station = "Hob" } }, Holds = {} }
+	local id = string.format(WorkNames.OfferId.Step, "7", 1)
+	local o =
+		{ id = id, verb = Offer.Step, at = POINT, step = "Simmer", tool = T.Ladle, target = key(Target.Food, "7") }
+	h.offers = { o }
+	h.tool = T.Ladle
+	eq(h.press(Request.Hold, o.verb, o.id), true)
+	o.at = nil -- the cook walked out of reach
+	eq(h.press(Request.Do, o.verb, o.id), true, "the closing Do is taken")
+	eq(h.p.holdAt, nil, "the hold ends")
+	eq(h.stepped, nil, "ungraded")
+	eq(h.holdEnded, 1, "THE LINE hears the hold end")
+	o.at = POINT
+	eq(h.press(Request.Hold, o.verb, o.id), true)
+	eq(h.press(Request.Do, o.verb, o.id), true, "a graded close")
+	eq(h.stepped, "Simmer")
+	eq(h.holdEnded, 1, "a graded close is LineHooks.step's, not an ungraded end")
+	o.step = "Plate"
+	eq(h.press(Request.Hold, o.verb, o.id), true)
+	h.JobPress.drop(h.p)
+	eq(h.holdEnded, 2, "a dropped job's hold is told too")
+	h.JobPress.drop(h.p)
+	eq(h.holdEnded, 2, "with no hold, nothing")
+end)
+
 test("an unconverted verb (MIX) is pressed with no tool out", function()
 	-- catches the tool check reaching a job still on its prompt (the bars until slice 2)
 	local h = harness()
@@ -468,18 +505,46 @@ test("the untargeted TAKE TRAY takes only a bar lane's Carry, never a kitchen tr
 	eq(#only.unloaded, 0, "nothing off the rack")
 end)
 
-test("the bell rings with no tray to call, and calls only a ticket the kitchen has", function()
-	-- catches a ring refused before the player's own MATCH (brief 61 item 150.2), or a call marking a missing ticket
+test("the bell: any player with any work tool out rings it, at any time; with no tool out, nothing", function()
+	-- catches a ring refused to a worker with no PASS verb or before their own MATCH (brief 61 item 150.2), or one made
+	-- bare-handed
 	local h = harness()
-	h.env.ctx.W.Pass.CallGlow = 1 -- the fake config's glow, any positive seconds
-	eq(h.press(Request.Call, nil), true, "a ring with no tray")
+	h.p.verbs = { [Verb.Carry] = true } -- a SERVER: no PASS verb
+	h.tool = T.Tray
+	eq(h.press(Request.Call, nil), true, "a server's tray rings it")
 	eq(h.said[1], "bell", "it rings (the harness's bell has no sound, so it says so)")
 	eq(next(h.env.called), nil, "nothing called")
+	h.tool = nil
+	eq(h.press(Request.Call, nil), false, "no tool out")
+	eq(#h.said, 1, "no second ring")
+end)
+
+test("CALL marks only the player's own matched tray while it is on the pass (JOB-R1-6)", function()
+	-- catches a call trusting any ticket id the kitchen has: a Ready ticket no one matched, another's tray, a missing
+	-- ticket, or a tray already gone from the pass
+	local h = harness()
+	h.env.ctx.W.Pass.CallGlow = 1 -- the fake config's glow, any positive seconds
+	h.tool = T.Cloth
 	eq(h.press(Request.Call, 8), true, "a ticket the kitchen lacks: still a ring")
 	eq(h.env.called[8], nil, "but no call")
-	h.post(Kind.Plate, 8)
+	h.post(Kind.Plate, 8, { state = "Ready", lane = ZONE })
 	eq(h.press(Request.Call, 8), true)
-	assert(h.env.called[8] ~= nil, "the tray is called")
+	eq(h.env.called[8], nil, "a Ready ticket not yet matched is not called")
+	h.post(Kind.Carry, 9, { state = "Plated", lane = ZONE })
+	eq(h.press(Request.Call, 9), true)
+	eq(h.env.called[9], nil, "a tray this player did not match is not called")
+	eq(h.press(Request.Match, 8, 8), true, "the player's own MATCH")
+	h.k.tickets[8].state = "Plating" -- the plate finished; the kitchen has not moved the ticket on yet
+	eq(h.press(Request.Call, 8), true)
+	assert(h.env.called[8] ~= nil, "called right after the match")
+	h.env.called[8] = nil
+	h.k.tickets[8].state = "Plated"
+	eq(h.press(Request.Call, 8), true)
+	assert(h.env.called[8] ~= nil, "called under the lamps")
+	h.env.called[8] = nil
+	h.k.tickets[8].state = "Loading"
+	eq(h.press(Request.Call, 8), true, "off the pass: still a ring")
+	eq(h.env.called[8], nil, "but no call")
 end)
 
 test("MATCH needs the CLOTH", function()

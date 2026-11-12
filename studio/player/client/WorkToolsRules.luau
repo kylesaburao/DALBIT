@@ -16,7 +16,7 @@
 --   rules.resolve(key, offers, pass) -> Resolved?
 --       what a pick box's key takes now: { kind = Kind.Offer, key, offer, held } for a current offer
 --       (WorkGearRules.offerFor), { kind = Kind.Plate | Kind.Ticket, key, id } for a plate or ticket on this player's
---       PASS (pass nil: not a PASS worker, nothing), { kind = Kind.Bell, key } with a PASS; nil for anything else
+--       PASS (pass nil: not a PASS worker, nothing), { kind = Kind.Bell, key } for every worker; nil for anything else
 --   rules.toolOf(r) -> string?        the tool the press takes: the offer's tool, else WorkGearRules.toolFor of its verb
 --                                     (Match for a plate or ticket, Call for the bell)
 --   rules.press(r, heldTool, two) -> Action
@@ -40,6 +40,9 @@
 --       (code ~= none: a key or a gamepad button), else its UserInputType (a mouse button). The glue passes an input's
 --       InputObject, UserInputType and KeyCode, with Enum.UserInputType.Touch and Enum.KeyCode.None, at its begin and
 --       its end; the hold ends when the two agree
+--   WorkToolsRules.rootOf(humanoidRoot, namedRoot) -> the character's root for aim and reach: the Humanoid's RootPart,
+--       else the character's own HumanoidRootPart child (the glue reads both again as each child arrives, so a root part
+--       that arrives after the Humanoid is found); nil while neither is there
 -- Names: WorkToolsRules.Kind, Act, Why. Types: Vec, OfferBase, Offer, PassLite, Resolved, Action, TwoStep, Deps, Rules.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.WorkToolsRules. Mirror of studio/player/client/WorkToolsRules.luau.
 local WorkToolsRules = {}
@@ -107,6 +110,10 @@ export type Rules = {
 	step: (ordered: { string }, current: string?, dir: number) -> string?,
 }
 
+function WorkToolsRules.rootOf<P>(humanoidRoot: P?, namedRoot: P?): P?
+	return if humanoidRoot ~= nil then humanoidRoot else namedRoot
+end
+
 function WorkToolsRules.holdBy<O, K, C>(object: O, kind: K, code: C, touch: K, none: C): O | K | C
 	if kind == touch then
 		return object
@@ -151,17 +158,15 @@ function WorkToolsRules.new(deps: Deps): Rules
 		if kind == nil then
 			return nil
 		end
-		if pass ~= nil then
-			if kind == T.Plate or kind == T.Ticket then
-				local id = wholeId(rawId)
-				local list = if kind == T.Plate then pass.plates else pass.tickets
-				if id == nil or not has(list, id) then
-					return nil
-				end
-				return { kind = if kind == T.Plate then Kind.Plate else Kind.Ticket, key = key, held = false, id = id }
-			elseif kind == T.Bell then
-				return { kind = Kind.Bell, key = key, held = false }
+		if pass ~= nil and (kind == T.Plate or kind == T.Ticket) then
+			local id = wholeId(rawId)
+			local list = if kind == T.Plate then pass.plates else pass.tickets
+			if id == nil or not has(list, id) then
+				return nil
 			end
+			return { kind = if kind == T.Plate then Kind.Plate else Kind.Ticket, key = key, held = false, id = id }
+		elseif kind == T.Bell then
+			return { kind = Kind.Bell, key = key, held = false }
 		end
 		local offer = gear.offerFor(offers, key)
 		if offer == nil then

@@ -10,7 +10,8 @@
 -- the target last tapped, no assist; gamepad, the screen centre's ray with the assist, and a flick of the right stick
 -- from rest (past WorkGearConfig.Aim.StickStep) steps the aim to the next live target along the screen's row (the
 -- stick also turns the camera; the stepped target holds until it leaves reach or the centre's own pick moves while the
--- stick rests). Reach: WorkConfig.Client.StationReach from the character's root.
+-- stick rests). Reach: WorkConfig.Client.StationReach from the character's root (WorkToolsRules.rootOf, read again as
+-- each child arrives until there is one).
 --   The use press, through InputGate (photo mode or a click UI took sends nothing): a left click at its point; on touch
 -- a held step begins with the touch on its target and a tap's press goes on TouchTap, so a camera drag sends nothing;
 -- the gamepad's Kit.Food.Tools.Hotbar.Gamepad.Use on the aimed target. The end of the input ends a held use.
@@ -80,7 +81,8 @@ type Live = {
 }
 
 local MODULE = WorkClientNames.Warn .. "WorkTools: "
-local CLASS = table.freeze({ Tool = "Tool", Humanoid = "Humanoid" })
+local CLASS = table.freeze({ Tool = "Tool", Humanoid = "Humanoid", BasePart = "BasePart" })
+local ROBLOX = PlayerNames.Roblox
 local MODE = table.freeze({ Mouse = "Mouse", Touch = "Touch", Gamepad = "Gamepad" })
 local ATTR, TARGET, REQUEST = WorkGearNames.Attr, WorkGearNames.Target, WorkNames.Request
 local KIND = WorkToolsRules.Kind
@@ -318,16 +320,26 @@ local function isWork(inst: Instance): boolean
 	return inst:IsA(CLASS.Tool) and inst:GetAttribute(ATTR.Gear) == true
 end
 
+-- the character's root, read again as each child arrives (WorkToolsRules.rootOf), so the Humanoid and its root part
+-- may come in either order
+local function readRoot(l: Live, character: Model)
+	local humanoid = character:FindFirstChildOfClass(CLASS.Humanoid) :: Humanoid?
+	local named = character:FindFirstChild(ROBLOX.HumanoidRootPart)
+	l.root = WorkToolsRules.rootOf(
+		if humanoid ~= nil then humanoid.RootPart else nil,
+		if named ~= nil and named:IsA(CLASS.BasePart) then named :: BasePart else nil
+	)
+end
+
 local function onCharacter(l: Live, character: Model)
 	l.charScope:clean()
 	stow(l)
-	local humanoid = character:FindFirstChildOfClass(CLASS.Humanoid) :: Humanoid?
-	l.root = if humanoid ~= nil then humanoid.RootPart else nil
+	readRoot(l, character)
 	l.charScope:add(character.ChildAdded:Connect(function(c: Instance)
 		if isWork(c) then
 			equip(l, c :: Tool)
-		elseif c:IsA(CLASS.Humanoid) then
-			l.root = (c :: Humanoid).RootPart
+		elseif l.root == nil then
+			readRoot(l, character)
 		end
 	end))
 	for _, c in character:GetChildren() do

@@ -77,7 +77,7 @@ test("a held step is a Hold press", function()
 	assert(a.act == Act.Hold and a.id == "Step:b:8")
 end)
 
-test("plates, tickets and the bell exist only on this player's PASS", function()
+test("plates and tickets exist only on this player's PASS", function()
 	assert(rules.resolve(key(T.Plate, "3"), offers, nil) == nil)
 	assert(rules.resolve(key(T.Plate, "9"), offers, pass) == nil)
 	assert(rules.resolve(key(T.Plate, "x"), offers, pass) == nil)
@@ -113,6 +113,24 @@ test("a second CLOTH on the picked plate unpicks it", function()
 	local plate = assert(rules.resolve(key(T.Plate, "4"), offers, pass))
 	rules.press(plate, Tool.Cloth, two)
 	assert(rules.press(plate, Tool.Cloth, two).act == Act.Unpick and two.picked == nil)
+end)
+
+test("the bell is every worker's: it resolves with no PASS and rings with any tool", function()
+	-- catches a bell only PASS workers can aim at or ring (brief 61 item 150.2: any player with any tool rings it)
+	local bell = assert(rules.resolve(T.Bell, offers, nil), "no PASS: the bell still resolves")
+	assert(bell.kind == Kind.Bell)
+	local ring = rules.press(bell, Tool.Tray, rules.twoStep())
+	assert(ring.act == Act.Call and ring.ticket == nil, "a server's TRAY rings it and calls no tray")
+end)
+
+test("the root is the Humanoid's RootPart, else the character's HumanoidRootPart once it arrives (JOB-R1-7)", function()
+	-- catches a root left nil when the HumanoidRootPart arrives after the Humanoid (every aim and reach then empty)
+	local hrp = {}
+	assert(WorkToolsRules.rootOf(nil, nil) == nil, "neither yet")
+	assert(WorkToolsRules.rootOf(hrp, nil) == hrp, "the Humanoid's RootPart")
+	assert(WorkToolsRules.rootOf(nil, hrp) == hrp, "the Humanoid has no RootPart yet; the part has arrived")
+	local other = {}
+	assert(WorkToolsRules.rootOf(hrp, other) == hrp, "the Humanoid's RootPart first")
 end)
 
 test("the bell rings with any tool at any time; it calls the last right match's ticket only", function()
