@@ -6,7 +6,8 @@ seoul_production.py (its _rig, rig_envelopes and spine_lines call this file's), 
 shared roles, shapes and helpers.
 
 API
-    rig(ctx) -> dict          the Rig table: Footings, Columns (each with its built top Top, lowered: portal_top),
+    rig(ctx) -> dict          the Rig table: Footings, Columns (each with its built top Top, lowered: portal_top,
+                              and Cap, False on RETURN_COLUMN alone),
                               Beams (less DROPPED_BEAMS, lowered: portal_top), Trusses (trimmed to their seats; none
                               while the roof's spine curves carry the rings), Hangers (the ring hangers), Rings (the
                               archive's three, thickened, then the house rings: seoul_production_rings), CrossMembers
@@ -20,7 +21,8 @@ API
                               rig_top the roof's lowest underside less its FIXTURE_CLEAR (seoul_roof_dims.rig_top),
                               which every column's cap plate and every collecting beam's top flange stays at or under;
                               return_top the deck line of RETURN_COLUMN's truss plus the roof's skin_up (the return's
-                              skin top, seoul_roof_dims.deck_z), the top of that column's cap plate. Shell-free: from
+                              skin top, seoul_roof_dims.deck_z), that column's built top, with no cap plate on it
+                              (the roof's return and its shoe close over it). Shell-free: from
                               the drum's top and the archive's truss chords through seoul_roof_dims alone
     DROPPED_BEAMS, TOWER_NEEDLE, TOWER_SKY_GATE, EXPOSED, EXPOSED_KEY, HANGER_ID, RETURN_COLUMN   the decisions' names
 
@@ -60,8 +62,9 @@ TOWER_SKY_GATE = "SkyGate"
 EXPOSED = {RIG_ID % (Role.MEGACOLUMN, 3): TOWER_SKY_GATE, RIG_ID % (Role.COLLECTOR, 2): TOWER_SKY_GATE}
 EXPOSED_KEY = "Exposed"   # rig_envelopes' field on an exposed member's envelopes
 # The column SKY GATE's roof return lands on (answer 142: its shoe on the column's face): it stands outside the roof's
-# plan, so it rises to the return's skin top (portal_top's return_top), carrying the shoe and showing nothing above the
-# roof; every other column and every collecting beam stops at portal_top's rig_top, under the roof.
+# plan, so its shaft rises to the return's skin top (portal_top's return_top) with no cap plate (the director's call:
+# a cap there meets the shoe and the skin), carrying the shoe and showing nothing above the roof; every other column and
+# every collecting beam stops at portal_top's rig_top, under the roof.
 RETURN_COLUMN = RIG_ID % (Role.MEGACOLUMN, 3)
 # The ring hangers beyond the archive's three primary hangers (answer 139: every ring hangs from the spines), "house.
 # <archive group>.<role>.<nnn>", s1's form.
@@ -237,15 +240,17 @@ def _lowered_beam(b, built):
 def _portal(ctx):
     """The Rig table's Footings, Columns (each with its built Top) and Beams, lowered (portal_top): every column's and
     beam's built top portal_top's rig_top less the cap plate (seoul_production_rig.CAP_T), RETURN_COLUMN's its
-    return_top less the cap plate; the beams' tops flush with the columns' built top."""
+    return_top with no cap plate (Cap False); the beams' tops flush with the columns' built top."""
     rig_top, return_top = portal_top(ctx)
     built = _floor(rig_top - RIG["CAP_T"])
     beams = [_lowered_beam(b, built) for b in _beams(ctx)]
     ends = [(b["Id"], b["A"], b["B"], b["W"], b["H"]) for b in beams]
     columns = []
     for c in _all_of(ctx, Role.MEGACOLUMN, _box):
-        c = _lowered_column(c, _floor(return_top - RIG["CAP_T"]) if c["Id"] == RETURN_COLUMN else built)
-        columns.append(dict(c, Top=_r(RIG["column_top"]((c["Id"], c["C"], c["S"], c["Yaw"]), ends))))
+        cap = c["Id"] != RETURN_COLUMN
+        c = _lowered_column(c, built if cap else _floor(return_top))
+        columns.append(dict(c, **{RIG["COLUMN_TOP"]: _r(RIG["column_top"]((c["Id"], c["C"], c["S"], c["Yaw"]), ends)),
+                                  RIG["COLUMN_CAP"]: cap}))
     return dict(Footings=_all_of(ctx, Role.FOOTING, _box), Columns=columns, Beams=beams)
 
 
