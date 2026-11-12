@@ -113,7 +113,7 @@ pub fn groves_out(
     };
     let mut o = Out::new(ElementId::of(ids::SECTION, GROVES, key)?);
     grove_trees(&mut o, &g, -(D_TILE_T + set), |p| clear(&g, p))?;
-    o.finish(FillFacts::default(), swatches)
+    o.finish(FillFacts::default(), swatches, &v.facts.district)
 }
 
 /// The build: the Site's view, the tops from the tiles in `extra`, Kit's `COPLANAR_SET`, then [`groves_out`].

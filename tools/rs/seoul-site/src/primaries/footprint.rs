@@ -38,6 +38,7 @@ use crate::names::ids;
 use crate::names::keepout::{FOUNDATION, JOINT, class};
 use crate::names::kinds::{FOOTPRINT, Layer};
 use crate::node::{BuildResult, Inputs, NodeCtx, element_node};
+use crate::primaries::view::owner_band;
 use raft::RaftSources;
 
 /// A footprint step's failure (a geometry helper's, or the Python's raise) as the crate's error.
@@ -140,8 +141,8 @@ fn element(
     set: f64,
 ) -> Result<ElementOut<Footprint>, SiteError> {
     let fp = footprint_from(t, form, sources, ctx, set)?;
-    let band = [district.road_z - district.ground_t, district.road_z];
-    let keep_outs = keep_outs(&id(t)?, &fp, band, district.joint)?;
+    let (z0, z1) = owner_band(district);
+    let keep_outs = keep_outs(&id(t)?, &fp, [z0, z1], district.joint)?;
     Ok(ElementOut {
         rows: ElementRows::new(ElementId::of(ids::SECTION, FOOTPRINT, ids::tower_key(t))?),
         keep_outs,

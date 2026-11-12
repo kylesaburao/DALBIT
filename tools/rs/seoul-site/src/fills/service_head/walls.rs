@@ -152,7 +152,13 @@ mod tests {
                 g1: 13.0
             }
         );
-        let e = o.finish(FillFacts::default(), &crate::fills::out::swatches()).unwrap();
+        let e = o
+            .finish(
+                FillFacts::default(),
+                &crate::fills::out::swatches(),
+                &crate::fills::out::district(),
+            )
+            .unwrap();
         // the west wall in two, its header and sill, then the south and north walls
         assert_eq!(e.rows.parts.len(), 6);
         assert_eq!(e.facts.tops.len(), 1);

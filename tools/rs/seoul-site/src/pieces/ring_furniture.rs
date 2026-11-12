@@ -101,7 +101,7 @@ pub fn ring_out(v: &SiteView, key: &str, swatches: &impl Swatches) -> Result<cra
     let owners = v.owners();
     let mut o = Out::new(ElementId::of(ids::SECTION, RING_FURNITURE, key)?);
     ring_pieces(&mut o, v, &ring_arcs(v), &keep_of(v, &owners))?;
-    o.finish(FillFacts::default(), swatches)
+    o.finish(FillFacts::default(), swatches, &v.facts.district)
 }
 
 /// `seoul.site.ring_furniture.<key>` (`key` `names::ids::MAIN`).

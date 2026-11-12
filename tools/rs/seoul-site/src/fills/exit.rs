@@ -29,12 +29,10 @@ use crate::fills::walk::towers_of;
 use crate::names::ids;
 use crate::names::kinds::{EXIT, Layer};
 use crate::names::rows::finish::{F_BAND, F_BRASS, F_DARK, F_SLAB, LOCKED, LOCKED_NO_SHADOW};
-use crate::names::rows::{EXIT_COMPONENT, EXIT_PLACEMENT, PIECE_KINDS, family};
+use crate::names::rows::{EXIT_COMPONENT, EXIT_PLACEMENT, family};
 use crate::node::{BuildResult, Inputs, NodeCtx, element_node};
+use crate::pieces::kinds::BOLLARD;
 use crate::primaries::view::SiteView;
-
-/// The bollard's piece kind (`BOLLARD`, `seoul_landscape_base.py:106`).
-pub const BOLLARD: &str = PIECE_KINDS[4];
 
 /// The finishes an exit lays.
 pub const FINISHES: [&str; 4] = [F_DARK, F_BRASS, F_BAND, F_SLAB];

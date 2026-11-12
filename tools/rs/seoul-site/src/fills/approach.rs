@@ -107,6 +107,7 @@ pub fn approach_out(
             ..FillFacts::default()
         },
         swatches,
+        &v.facts.district,
     )
 }
 

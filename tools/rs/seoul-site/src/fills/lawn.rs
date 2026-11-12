@@ -30,7 +30,7 @@ pub fn build(key: &str, reads: &[NodeId], inputs: &BuildInputs) -> BuildResult<F
     let (s, rules, mut out) = start(LAWN, key, reads, inputs)?;
     lay(&mut out, role::LAWN, LAWN_PLACEMENT, &strips::lawn(&s, &rules)?)?;
     let swatches = FinishSet::from_inputs(inputs, &finish_keys(&FINISHES)?)?;
-    Ok(out.finish(FillFacts::default(), &swatches)?)
+    Ok(out.finish(FillFacts::default(), &swatches, &s.facts.district)?)
 }
 
 /// `seoul.site.lawn.<key>`: the primaries (`fills::primaries`), `extra`, then `consts`.

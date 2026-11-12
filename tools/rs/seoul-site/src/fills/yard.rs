@@ -106,7 +106,7 @@ pub fn yard_out(
     let owners = v.owners();
     let mut o = Out::new(ElementId::of(ids::SECTION, YARD, key)?);
     yard(&mut o, &Paving::new(&v.facts.district, set), v, &keep_of(v, &owners))?;
-    o.finish(FillFacts::default(), swatches)
+    o.finish(FillFacts::default(), swatches, &v.facts.district)
 }
 
 /// `seoul.site.yard.<key>` (`key` `names::ids::MAIN`).

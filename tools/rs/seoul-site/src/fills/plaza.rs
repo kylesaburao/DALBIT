@@ -50,7 +50,7 @@ pub fn build(key: &str, reads: &[NodeId], inputs: &BuildInputs) -> BuildResult<F
     let (role, slabs) = layout(key, &s, &rules)?;
     lay(&mut out, role, PLAZA_PLACEMENT, &slabs)?;
     let swatches = FinishSet::from_inputs(inputs, &finish_keys(&FINISHES)?)?;
-    Ok(out.finish(FillFacts::default(), &swatches)?)
+    Ok(out.finish(FillFacts::default(), &swatches, &s.facts.district)?)
 }
 
 /// `seoul.site.plaza.<key>`: the primaries (`fills::primaries`), `extra`, then `consts`.

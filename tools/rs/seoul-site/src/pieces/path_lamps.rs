@@ -97,7 +97,7 @@ pub fn lamps_out(
     };
     let mut o = Out::new(ElementId::of(ids::SECTION, PATH_LAMPS, key)?);
     lamps(&mut o, &g, -(D_TILE_T + set), paths)?;
-    o.finish(FillFacts::default(), swatches)
+    o.finish(FillFacts::default(), swatches, &v.facts.district)
 }
 
 /// The build: the Site's view, the paths of the fill nodes in `extra` (in their order), the tops from its tiles, Kit's

@@ -135,7 +135,7 @@ pub fn head_out(
     let mut o = Out::new(ElementId::of(ids::SECTION, SERVICE_HEAD, key)?);
     let mut lost = Vec::new();
     let Some(head) = v.heads.iter().find(|h| h.opening_name.key == key) else {
-        return o.finish(FillFacts::default(), swatches);
+        return o.finish(FillFacts::default(), swatches, &v.facts.district);
     };
     let door = pavilion(&mut o, v, head, k, &mut lost)?;
     if dist(head_door_point(&head.rect, head.door, head.span, 0.0), v.root) >= D_PLAZA_R {
@@ -190,6 +190,7 @@ pub fn head_out(
             ..FillFacts::default()
         },
         swatches,
+        &v.facts.district,
     )
 }
 
