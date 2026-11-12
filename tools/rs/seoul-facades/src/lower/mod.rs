@@ -15,11 +15,12 @@
 //!   by an umbrella; a seal's white grid bars by the seal's strokes ([`seal::stands_in`]), so they ship as no rows.
 //!
 //! The pieces' frame becomes plan space by [`Placement`] (the plan's section 7); the parts' frames are the rows'
-//! (`geom::frame`). [`section`] cuts a convex section into rectangles and right triangles, [`solid`] makes them boxes
+//! (`geom::frame`). [`finish`] gives each material's finish on its tower (the plan's section 12). [`section`] cuts a convex section into rectangles and right triangles, [`solid`] makes them boxes
 //! and wedges, [`limits`] names every tolerance.
 
 pub mod boxes;
 pub mod error;
+pub mod finish;
 pub mod limits;
 pub mod place;
 pub mod prism;

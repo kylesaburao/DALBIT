@@ -1,7 +1,7 @@
 //! L7's element map on the three towers as the port builds them (each from its fixture's `seedStart`), with the
-//! lowering run through it: per tower the elements, the largest element by pieces placed ([`ElementMap::counts`]) and
-//! by parts lowered, printed; every lowered row's element is a placed piece's, never the container's fallback; and the
-//! planting's rows per tower (L4).
+//! lowering run through it, each part's finish its material's (`lower::finish`): per tower the elements, the largest
+//! element by pieces placed ([`ElementMap::counts`]) and by parts lowered, printed; every lowered row's element is a
+//! placed piece's, never the container's fallback; and the planting's rows per tower (L4).
 //!
 //! `cargo test -p seoul-facades --test game_elements_towers -- --ignored --nocapture`
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -10,9 +10,9 @@ mod support;
 
 use std::collections::BTreeMap;
 
-use seoul_core::finishes::FinishKey;
 use seoul_facades::game::elements::ElementMap;
 use seoul_facades::game::planting::planting;
+use seoul_facades::lower::finish::finish;
 use seoul_facades::lower::{Placement, lower};
 use seoul_facades::names::{ElementId, Mat, StudyTower};
 use seoul_facades::study::gate::build_gate;
@@ -22,10 +22,6 @@ use seoul_facades::study::rng::Lcg;
 use seoul_facades::study::site::SiteData;
 use seoul_facades::study::{PieceTag, Tower};
 use support::{meta, parity, read_json, tower_fixture};
-
-/// One finish for every material: the parts and their elements don't depend on it, and the materials' finish table is
-/// L2's `lower::finish`, not on this stack yet.
-const ANY_FINISH: &str = "P:Hood";
 
 /// The tower built from its fixture's seed.
 fn built(tower: StudyTower) -> Tower {
@@ -50,7 +46,6 @@ fn built(tower: StudyTower) -> Tower {
 #[test]
 #[ignore = "builds and lowers the three towers: run by hand for the counts"]
 fn count_the_elements() {
-    let finish = FinishKey::parse(ANY_FINISH).unwrap();
     for tower in [StudyTower::Gust, StudyTower::Needle, StudyTower::Gate] {
         let t = built(tower);
         let key = tower.tower_key();
@@ -62,7 +57,7 @@ fn count_the_elements() {
             centre: [0.0, 0.0],
             yaw_deg: 0.0,
         };
-        let lowered = lower(&t, &t.prims, &place, &|_: Mat| finish.clone(), &|tag: &PieceTag| {
+        let lowered = lower(&t, &t.prims, &place, &|mat: Mat| finish(mat, key), &|tag: &PieceTag| {
             map.element_of(tag)
         })
         .unwrap();

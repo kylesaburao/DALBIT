@@ -21,7 +21,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use geom::Vec3;
 use seoul_core::facts::tower_key::TowerKey;
-use seoul_core::finishes::FinishKey;
 use seoul_core::rows::Shape;
 use seoul_facades::FacadeError;
 use seoul_facades::game::elements::{ElementError, ElementMap};
@@ -30,6 +29,7 @@ use seoul_facades::game::show::{
     show,
 };
 use seoul_facades::lower::boxes::{StudyBox, solid};
+use seoul_facades::lower::finish::finish;
 use seoul_facades::lower::limits::SECTION_CORNERS;
 use seoul_facades::lower::ring::segment;
 use seoul_facades::lower::solid::Solid;
@@ -820,9 +820,6 @@ fn the_element_map_moves_each_played_piece_to_its_run() {
     ));
 }
 
-/// One finish for every material: the parts and their elements don't depend on it.
-const ANY_FINISH: &str = "P:Hood";
-
 /// The tower built from its fixture's seed.
 fn built(tower: StudyTower) -> Tower {
     let fx = read_json(&tower_fixture(tower.as_str()));
@@ -864,7 +861,6 @@ fn worst_shared(r: &ShowRun) -> f64 {
 #[test]
 #[ignore = "builds and lowers the three towers: run by hand for the counts"]
 fn count_the_towers_runs() {
-    let finish = FinishKey::parse(ANY_FINISH).unwrap();
     for tower in [StudyTower::Gust, StudyTower::Needle, StudyTower::Gate] {
         let t = built(tower);
         let p = Placement {
@@ -885,7 +881,7 @@ fn count_the_towers_runs() {
         }
         let mut map = ElementMap::of(p.tower, &t, &t.prims).unwrap();
         map.assign_runs(&out).unwrap();
-        let lowered = lower(&t, &t.prims, &p, &|_: Mat| finish.clone(), &|tag: &PieceTag| {
+        let lowered = lower(&t, &t.prims, &p, &|mat: Mat| finish(mat, p.tower), &|tag: &PieceTag| {
             map.element_of(tag)
         })
         .unwrap();
