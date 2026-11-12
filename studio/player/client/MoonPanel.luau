@@ -50,6 +50,8 @@
 -- folder.
 local TweenService = game:GetService("TweenService")
 
+local Amount = require("./Amount")
+local AmountRules = require("./AmountRules")
 local EdgeBox = require("./EdgeBox")
 local EdgeDisc = require("./EdgeDisc")
 local EdgeSlot = require("./EdgeSlot")
@@ -420,7 +422,9 @@ function MoonPanel.new(
 		header.figure.Visible = state.view ~= nil
 		header.unavailable.Visible = h.unavailable ~= nil
 		if state.view ~= nil then
-			HudText.text(header.figure, MoonLayout.figure(state.view.balance, V))
+			-- the balance, a MOON amount: the coin and the figure, or the figure alone (MOON is the header's label)
+			local figure = MoonLayout.figure(state.view.balance, V)
+			Amount.into(header.figure, AmountRules.amount(figure, figure), MoonType.look(TIER.Figure))
 		end
 		if h.unavailable ~= nil then
 			HudText.text(header.unavailable, h.unavailable)
