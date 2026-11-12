@@ -12,141 +12,24 @@
 //!   none), since a `clip_all` over them depends on it.
 //! - Outlines are raw, grown only where the Python grows them (`long_blocks`, `small_blocks`, by `JOINT`).
 
+pub mod keep;
+pub mod plan;
+
 use geom::Vec2;
 use graph::{BuildError, BuildInputs, NodeId};
-use poly::convex::overlap;
-use poly::locate::in_poly;
 use seoul_core::facts::tower_key::TowerKey;
 use serde::de::DeserializeOwned;
 
-use crate::consts::base::D_WALL;
+pub use keep::{disc_probe, joint_clearance, owner_band, plan_probe, prism_keep_outs};
+pub use plan::{Owner, OwnerKind, closed, grow_rect, on_site, owners, poly_center, rect_centre, rect_poly};
+
 use crate::facts::{ArchiveFacts, District, DistrictBlock, Face, Footprint, Head, PlanRect, PlateOpening, SiteFrame};
 use crate::names::ids::{self, HEADS, OPENINGS, OpeningName, RAMP};
 use crate::names::kinds::Layer;
 use crate::primaries::frame::doors::FACE_DEFAULT;
+use crate::primaries::frame::north::{self, Sides};
+use crate::primaries::frame::roads;
 use crate::{ElementOut, SiteError, inputs, primaries};
-
-/// A plan rect's corners, CCW from (x0, y0) (`box_poly`).
-#[must_use]
-pub fn rect_poly(r: &PlanRect) -> Vec<Vec2> {
-    let [x0, y0, x1, y1] = *r;
-    vec![
-        Vec2::new(x0, y0),
-        Vec2::new(x1, y0),
-        Vec2::new(x1, y1),
-        Vec2::new(x0, y1),
-    ]
-}
-
-/// A plan rect grown by `g` each way (`grow_box`).
-#[must_use]
-pub fn grow_rect(r: &PlanRect, g: f64) -> PlanRect {
-    [r[0] - g, r[1] - g, r[2] + g, r[3] + g]
-}
-
-/// A rect's middle.
-#[must_use]
-pub fn rect_centre(r: &PlanRect) -> Vec2 {
-    Vec2::new((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0)
-}
-
-/// The vertex mean, divided by the count as Python's `poly_center` divides.
-#[must_use]
-pub fn poly_center(poly: &[Vec2]) -> Vec2 {
-    #[allow(clippy::cast_precision_loss)]
-    let n = poly.len().max(1) as f64;
-    Vec2::new(
-        poly.iter().map(|p| p.x).sum::<f64>() / n,
-        poly.iter().map(|p| p.y).sum::<f64>() / n,
-    )
-}
-
-/// Which owner an outline is (`Site.owners`' names, numbered from 1 as the Python's messages are).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum OwnerKind {
-    /// `portal column <n>`.
-    Column(usize),
-    /// `foundation <n>`: the tower's number (each of its convex parts).
-    Foundation(usize),
-    /// `district <n>`: a district box.
-    District(usize),
-    /// Below's ramp trench.
-    Ramp,
-    /// One of Below's shafts on the site, by its Python name.
-    Shaft(&'static str),
-}
-
-/// One owner's outline at grade, convex.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Owner {
-    /// Which owner.
-    pub kind: OwnerKind,
-    /// Its convex outline.
-    pub poly: Vec<Vec2>,
-}
-
-/// Every other owner's outline at grade (`Site.owners`), in its order: the columns, each foundation's convex parts, the
-/// district boxes, the ramp, the shafts.
-#[must_use]
-pub fn owners(
-    columns: &[Vec<Vec2>],
-    foundation_parts: &[Vec<Vec<Vec2>>],
-    district_boxes: &[PlanRect],
-    ramp: &PlanRect,
-    shafts: &[(PlanRect, &'static str)],
-) -> Vec<Owner> {
-    let mut out: Vec<Owner> = Vec::new();
-    let own = |kind, poly| Owner { kind, poly };
-    out.extend(
-        columns
-            .iter()
-            .enumerate()
-            .map(|(i, p)| own(OwnerKind::Column(i + 1), p.clone())),
-    );
-    for (i, parts) in foundation_parts.iter().enumerate() {
-        out.extend(parts.iter().map(|p| own(OwnerKind::Foundation(i + 1), p.clone())));
-    }
-    out.extend(
-        district_boxes
-            .iter()
-            .enumerate()
-            .map(|(i, b)| own(OwnerKind::District(i + 1), rect_poly(b))),
-    );
-    out.push(own(OwnerKind::Ramp, rect_poly(ramp)));
-    out.extend(shafts.iter().map(|(b, n)| own(OwnerKind::Shaft(n), rect_poly(b))));
-    out
-}
-
-/// Whether plan point `p` lies on the site (`Site.on_site`): outside the drum's disc and every footprint, column and
-/// district box (the boxes as the caller has them).
-#[must_use]
-pub fn on_site(p: Vec2, archive: &ArchiveFacts, foundations: &[Vec<Vec2>], district_boxes: &[PlanRect]) -> bool {
-    if (p - archive.root).length() < archive.drum_r {
-        return false;
-    }
-    let boxes: Vec<Vec<Vec2>> = district_boxes.iter().map(rect_poly).collect();
-    !foundations
-        .iter()
-        .chain(&archive.columns)
-        .chain(&boxes)
-        .any(|q| in_poly(p, q))
-}
-
-/// Whether a footprint part or column closes `side` (0 west, 1 south, 2 east, 3 north) of the box within a wall's
-/// thickness (`Site.closed`).
-#[must_use]
-pub fn closed(b: &PlanRect, side: u8, solids: &[Vec<Vec2>], joint: f64) -> bool {
-    let [x0, y0, x1, y1] = *b;
-    let t = D_WALL + joint;
-    let strip = match side {
-        0 => [x0 - t, y0, x0, y1],
-        1 => [x0, y0 - t, x1, y0],
-        2 => [x1, y0, x1 + t, y1],
-        _ => [x0, y1, x1, y1 + t],
-    };
-    let s = rect_poly(&strip);
-    solids.iter().any(|p| overlap(&s, p, -joint))
-}
 
 /// A service head as the fills read it: its box and walls (`site.head.<head>`) with its eaves and door as the frame
 /// fitted them.
@@ -234,9 +117,14 @@ pub struct SiteView {
     pub block_boxes: Vec<PlanRect>,
     /// The boulevard's band to the root's x, from a part's length west of the bounds (`entry_band`).
     pub entry_band: Vec<Vec2>,
+    /// The towers by side (`north_name`, `east_name`; `seoul_plan.side_tower` by each footprint's centroid).
+    pub sides: Sides,
+    /// The east tower's centroid x (`Site.east_x`).
+    pub east_x: f64,
 }
 
-fn decode<T: DeserializeOwned>(i: &BuildInputs, reader: Layer, id: &NodeId) -> Result<T, BuildError> {
+/// A layer 2 node's facts, read by a node of `reader`'s layer.
+pub fn fact<T: DeserializeOwned>(i: &BuildInputs, reader: Layer, id: &NodeId) -> Result<T, BuildError> {
     let out: ElementOut<T> = i.get(&ids::link(reader, id)?)?;
     Ok(out.facts)
 }
@@ -246,22 +134,22 @@ impl SiteView {
     pub fn from_inputs(i: &BuildInputs, reader: Layer, towers: &[TowerKey]) -> Result<Self, BuildError> {
         let mut footprints = Vec::new();
         for id in primaries::footprint_ids(towers)? {
-            footprints.push(decode(i, reader, &id)?);
+            footprints.push(fact(i, reader, &id)?);
         }
         let mut openings = Vec::new();
         for o in OPENINGS {
-            openings.push(decode(i, reader, &primaries::opening::id(o)?)?);
+            openings.push(fact(i, reader, &primaries::opening::id(o)?)?);
         }
         let mut heads = Vec::new();
         for h in HEADS {
-            heads.push(decode(i, reader, &primaries::head::id(h)?)?);
+            heads.push(fact(i, reader, &primaries::head::id(h)?)?);
         }
         let facts = ViewInputs {
-            district: decode(i, reader, &inputs::district::id()?)?,
-            block: decode(i, reader, &inputs::district_block::id()?)?,
-            archive: decode(i, reader, &inputs::archive::id()?)?,
-            frame: decode(i, reader, &primaries::frame::id()?)?,
-            plate: decode(i, reader, &primaries::plate::id()?)?,
+            district: fact(i, reader, &inputs::district::id()?)?,
+            block: fact(i, reader, &inputs::district_block::id()?)?,
+            archive: fact(i, reader, &inputs::archive::id()?)?,
+            frame: fact(i, reader, &primaries::frame::id()?)?,
+            plate: fact(i, reader, &primaries::plate::id()?)?,
             footprints,
             openings,
             heads,
@@ -330,11 +218,17 @@ impl SiteView {
         let small_blocks: Vec<Vec<Vec2>> = small.iter().map(|b| rect_poly(&grow_rect(b, joint))).collect();
         let blocks = long_blocks.iter().chain(&small_blocks).cloned().collect();
         let block_boxes = std::iter::once(ramp).chain(small).collect();
-        let bv = &facts.district.boulevard;
-        let half = bv.half + bv.sw[0];
-        let y = facts.block.boulevard_y;
+        let [b0, b1] = roads::boulevard_band(&facts.district, &facts.block);
         let root = facts.archive.root;
-        let entry_band = rect_poly(&[f.bounds[0] - facts.district.max_part, y - half, root.x, y + half]);
+        let entry_band = rect_poly(&[f.bounds[0] - facts.district.max_part, b0, root.x, b1]);
+        let sides = north::sides(&facts.footprints, root)?;
+        let east_x = facts
+            .footprints
+            .iter()
+            .find(|p| p.tower == sides.east)
+            .ok_or_else(|| SiteError::Name(format!("no footprint of {}", sides.east.key())))?
+            .centroid()?
+            .x;
         let foundations: Vec<Vec<Vec2>> = facts.footprints.iter().map(|p| p.points.clone()).collect();
         let foundation_parts: Vec<Vec<Vec<Vec2>>> = facts.footprints.iter().map(|p| p.parts.clone()).collect();
         Ok(Self {
@@ -357,6 +251,8 @@ impl SiteView {
             blocks,
             block_boxes,
             entry_band,
+            sides,
+            east_x,
             facts,
         })
     }

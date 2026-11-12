@@ -1,5 +1,7 @@
 //! The graph's source items every Seoul section reads, under one id convention so the binary adds each once:
 //! - an archive object, `archive.<object id>`, its ndjson line as the value, under [`Object::fingerprint`];
+//! - a scene constant, `scene.<name>` (scene.json's `constants`), its JSON text as the value, under
+//!   [`Constant::fingerprint`];
 //! - a Kit number, `kit.<path>` (`kit.Detail.GLASS_T`), the number as the value, under kit's fingerprint of the path;
 //! - a finish key's swatch ([`crate::finishes`]), its encoded `Swatch` as the value: `kit.Palette.<entry>` and
 //!   `kit.<table>.Finish.<entry>` under kit's fingerprint of the path, and `context.Finish.<entry>` (Context.luau's
@@ -9,20 +11,23 @@
 //!   The frames' constants are datum items: `datum.GROUND_Z`, `datum.M_PER_STUD` and `datum.FALL_Z`
 //!   ([`frames_sources`]).
 //!
-//! A build function reads them back with [`object_from`], [`frames_from`] and [`kit_number_from`].
+//! A build function reads them back with [`object_from`], [`scene_number_from`], [`frames_from`] and
+//! [`kit_number_from`].
 
 use cache::Fingerprint;
 use datum::{Datum, Item};
 use graph::{BuildError, BuildInputs, InputId, Output, SourceId, encode};
 use kit::Kit;
 
-use crate::archive::Object;
+use crate::archive::{Constant, Object};
 use crate::error::{Result, SeoulError};
 use crate::facts::PeerSection;
 use crate::frames::Frames;
 
 /// The namespace of an archive object's source id.
 pub const ARCHIVE_SOURCE: &str = "archive";
+/// The namespace of a scene constant's source id.
+pub const SCENE_SOURCE: &str = "scene";
 /// The namespace of a Kit value's source id.
 pub const KIT_SOURCE: &str = "kit";
 /// The namespace of a context module value's source id (Context.luau, `finishes::CONTEXT_PATH`).
@@ -46,6 +51,11 @@ fn source_id(text: String) -> Result<SourceId> {
 /// The source id of the archive object `id`.
 pub fn archive_object(id: &str) -> Result<SourceId> {
     source_id(format!("{ARCHIVE_SOURCE}.{id}"))
+}
+
+/// The source id of scene.json's constant `name`.
+pub fn scene_constant(name: &str) -> Result<SourceId> {
+    source_id(format!("{SCENE_SOURCE}.{name}"))
 }
 
 /// The source id of the Kit value at `path` (`["Detail", "GLASS_T"]` gives `kit.Detail.GLASS_T`).
@@ -82,6 +92,11 @@ pub fn kit_number_from(inputs: &BuildInputs, path: &[&str]) -> std::result::Resu
 /// An archive object as a source item: its line, under its fingerprint.
 pub fn object_source(obj: &Object) -> Result<SourceItem> {
     Ok((archive_object(&obj.id)?, obj.fingerprint(), encode(&obj.line)?))
+}
+
+/// A scene constant as a source item: its JSON text, under its fingerprint.
+pub fn scene_constant_source(c: &Constant) -> Result<SourceItem> {
+    Ok((scene_constant(&c.name)?, c.fingerprint(), encode(&c.text)?))
 }
 
 /// The datum items the frames are made of, in [`Frames::from_values`]' order.
@@ -127,6 +142,13 @@ pub fn object_from(inputs: &BuildInputs, id: &str) -> std::result::Result<Object
     Object::parse(&line, OBJECT_PLACE).map_err(|e| id_failed(&e))
 }
 
+/// Scene constant `name` as a number, from a build's inputs ([`scene_constant_source`]'s).
+pub fn scene_number_from(inputs: &BuildInputs, name: &str) -> std::result::Result<f64, BuildError> {
+    let text: String = inputs.source(&scene_constant(name).map_err(|e| id_failed(&e))?)?;
+    serde_json::from_str(&text)
+        .map_err(|e| BuildError::failed(format!("scene constant {name} is {text}, not a number: {e}")))
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
@@ -165,5 +187,25 @@ mod tests {
         );
         assert_eq!(kit_path(&["Detail", "GLASS_T"]).unwrap().as_str(), "kit.Detail.GLASS_T");
         assert_eq!(datum_item("TIER").unwrap().as_str(), "datum.TIER");
+    }
+
+    #[test]
+    fn a_scene_constant_reads_back_as_its_number() {
+        let c = |name: &str, text: &str| Constant {
+            name: name.to_owned(),
+            text: text.to_owned(),
+            value: serde_json::from_str(text).unwrap(),
+        };
+        let mut values = BTreeMap::new();
+        for k in [c("r", "75.0"), c("list", "[1, 2]")] {
+            let (id, fp, out) = scene_constant_source(&k).unwrap();
+            assert_eq!(fp, k.fingerprint());
+            values.insert(InputId::Source(id), Arc::from(out.into_bytes()));
+        }
+        let inputs = BuildInputs::new(values);
+        assert_eq!(scene_constant("r").unwrap().as_str(), "scene.r");
+        assert_eq!(scene_number_from(&inputs, "r").unwrap(), 75.0);
+        assert!(scene_number_from(&inputs, "list").is_err());
+        assert!(scene_number_from(&inputs, "absent").is_err());
     }
 }
