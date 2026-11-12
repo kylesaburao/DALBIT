@@ -1,6 +1,7 @@
 //! What the towers' nodes read, each value with the fingerprint of what decides it: the plan frame ([`Frames`], with
 //! the datum's source items it is made of), the datum's `GROUND_Z`, `LOBBY_TOP` and Plan's `Z_DECK_BOT`, Kit's `COLLAR_PROUD`,
-//! `SEAM_W` and `COPLANAR_SET`, and each pad's archive mass. Nothing here reads a Python file (brief 62 rule 2):
+//! `SEAM_W` and `COPLANAR_SET`, each pad's archive mass, and each tower's stone spec values
+//! ([`crate::spec::values::SpecValues`]). Nothing here reads a Python file (brief 62 rule 2):
 //! context_plan's values come through the `datum` crate, Kit's and Plan's through `kit`.
 
 use std::collections::BTreeMap;
@@ -23,6 +24,7 @@ use crate::drum_line::archive_dir;
 use crate::error::{Result, TowersError};
 use crate::law::LawContext;
 use crate::law::gust::Z_DECK_BOT;
+use crate::spec::values::{self, SpecValues};
 use crate::towers::{ALL, pad_mass};
 
 /// Kit's `SeoulTowerKit.COLLAR_PROUD` (`seoul_towerkit_values.COLLAR_PROUD`).
@@ -86,6 +88,8 @@ pub struct TowerContext {
     pub lobby_top: Sourced<f64>,
     /// Each tower's pad mass.
     pub pads: BTreeMap<TowerKey, PadMass>,
+    /// Each tower's stone spec values, under the fingerprint of the Kit paths they are read from.
+    pub spec_values: BTreeMap<TowerKey, Sourced<SpecValues>>,
 }
 
 impl TowerContext {
@@ -109,7 +113,15 @@ impl TowerContext {
                 .finish(),
         };
         let mut pads = BTreeMap::new();
+        let mut spec_values = BTreeMap::new();
         for key in ALL {
+            spec_values.insert(
+                key,
+                Sourced {
+                    value: SpecValues::from_kit(key, &kit)?,
+                    fingerprint: values::fingerprint(key, &kit)?,
+                },
+            );
             let id = pad_mass(key);
             let object = archive.object(id)?.clone();
             pads.insert(
@@ -137,6 +149,7 @@ impl TowerContext {
             },
             lobby_top,
             pads,
+            spec_values,
         })
     }
 
@@ -149,6 +162,13 @@ impl TowerContext {
             z_deck_bot: self.z_deck_bot.value,
             arrival_dir_deg: archive_dir(&self.frame, ARRIVAL.deg),
         }
+    }
+
+    /// `key`'s stone spec values.
+    pub fn spec_values(&self, key: TowerKey) -> Result<&Sourced<SpecValues>> {
+        self.spec_values
+            .get(&key)
+            .ok_or_else(|| TowersError::value(format!("no stone spec values for {key:?}")))
     }
 
     /// `key`'s pad mass.

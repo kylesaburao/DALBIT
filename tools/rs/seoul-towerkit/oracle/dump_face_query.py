@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-
-After a new dump, copy (or sample) it into tests/fixtures/face_query.json, then record the inputs it was dumped from:
-SEOUL_ORACLE_RECORD=1 cargo test -p seoul-towerkit --test oracle
-(rewrites tests/fixtures/face_query.inputs; until then the test prints STALE ORACLE face_query and skips whenever the
-repo inputs it names have moved since the last record).
 """The seoul-towerkit oracle (brief 62 order item 3, step A3): the Python face query, the roof's stone reads and
 KitFins evaluated on each kit tower's spec at heights through the roof band, dumped as JSON for the Rust crate's
 oracle test (tests/oracle.rs; SEOUL_ORACLE_FACE_QUERY=<out.json> names this output, and without it the test reads
@@ -32,6 +27,11 @@ proud solid's z0 and z1, each collar's eave bottom, top and lifted top, NEEDLE's
 
 Every float is written as a JSON string of its repr, so the Rust side parses it exactly (f64::from_str); the Kit
 values the Python read are dumped too, so the test can refuse a dump made from another Kit.
+
+After a new dump, copy (or sample) it into tests/fixtures/face_query.json, then record the inputs it was dumped from:
+SEOUL_ORACLE_RECORD=1 cargo test -p seoul-towerkit --test oracle
+(rewrites tests/fixtures/face_query.inputs; until then the test prints STALE ORACLE face_query and skips whenever the
+repo inputs it names have moved since the last record).
 """
 from __future__ import annotations
 
