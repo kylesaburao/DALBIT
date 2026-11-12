@@ -244,6 +244,20 @@ test(
 	end
 )
 
+test("a press on a deck locked for the next DJ is echoed alone (the outgoing DJ's press would stay applied)", function()
+	local r = rig()
+	hold(r)
+	send(r, DJ, { [Field.Verb] = Verb.Load, [Field.Deck] = Deck.B, [Field.Track] = TRACK, [Field.Seq] = 1 })
+	r.tick()
+	hold(r, { [DJ] = Lock.Idle })
+	r.tick()
+	expect(r.attrs[Attr.key(Deck.B, Attr.Flag.NextDj)] == true, "deck B was not locked for the next DJ")
+	local count = #r.published
+	press(r, DJ, Verb.Play, Deck.B, 2)
+	expect(echoOnly(r, count, DJ.UserId), "the locked deck's press was not echoed alone")
+	expect(r.attrs[Attr.ack(DJ.UserId)] == 2, "the locked deck's Ack is not its seq")
+end)
+
 test(
 	"a press over the transport limit is echoed though it is dropped (the client's ninth press would stay applied)",
 	function()
