@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The blocking check towers.clear-stadium-envelope (studio/context/seoul_towers_stadium_checks.py), offline on a fake
 stadium (a square drum and a flat-topped roof over it), a fake ring, rig envelope and fixture, and Towers rows written
-through seoul_rows. Each check names the failure it catches. Run from the repo root:
+through seoul_rows, and the lines judged against roof_accepted. Each check names the failure it catches. Run from
+the repo root:
     python3 studio/context/tests/seoul_towers_stadium_checks_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -115,6 +116,22 @@ def check_seat_classes():
         % (in_band[0][0], not above))
 
 
+def check_drum_passage():
+    """Catches the drum passage (the lobby's joint roof and glazing, brief 64 item 21: it stays on the drum side)
+    failing the volume line in the drum under the drum's top, or let off over it; another lobby role in the drum let
+    off; the passage let off the rig line."""
+    under = DRUM_TOP - SIZE
+    passage = ["house.skyscrapers.%s.001" % role for role in SC.DRUM_PASSAGE_ROLES]
+    in_drum = run([row(0.0, 0.0, under, source=src) for src in passage])[0][0]
+    over = run([row(0.0, 0.0, DRUM_TOP + SIZE, source=passage[0])])[0][0]
+    other = run([row(0.0, 0.0, under, source="house.skyscrapers.%s.001" % LY.ROLE["floor"])])[0][0]
+    x, y, z, sx, _, _ = ENVELOPE
+    rig_line = run([row(x - sx / 2 - SIZE / 2 - RD.FIXTURE_CLEAR / 2, y, z, source=passage[0])])[2][0]
+    return in_drum and not over and not other and not rig_line, (
+        "the drum passage in the drum under its top passes %s, over its top fails %s; a lobby floor there fails %s; "
+        "the passage half FIXTURE_CLEAR off the envelope fails %s" % (in_drum, not over, not other, not rig_line))
+
+
 def check_in_stadium():
     """Catches a rig envelope outside the stadium (beyond the drum's outer line and the roof's plan) measured, or one
     under the roof's plan outside the drum left out."""
@@ -123,8 +140,22 @@ def check_in_stadium():
     return got == [True, True, False], "in the drum, under the roof's plan, past both: %s" % got
 
 
+def check_judged():
+    """Catches an accepted line (roof_accepted's SUITE_TOWERS entry, whole) still failing, or one with a changed figure
+    or a passing line let through as ACCEPTED."""
+    import roof_accepted as RA
+
+    entry = next(e for e in RA.ENTRIES if RA.SUITE_TOWERS in e.suites)
+    changed = entry.message.replace("-0.003", "-0.004")
+    got = SC.judged([(False, entry.message), (False, changed), (True, OTHER)])
+    want = [(True, "%s %s" % (RA.ACCEPTED_WORD, entry.message)), (False, changed), (True, OTHER)]
+    return changed != entry.message and got == want, "the accepted line passes as ACCEPTED, a changed figure fails, " \
+                                                      "a passing line is kept: %s" % (got == want)
+
+
 def main():
-    results = [check_clear(), check_volume(), check_ring(), check_rig(), check_seat_classes(), check_in_stadium()]
+    results = [check_clear(), check_volume(), check_ring(), check_rig(), check_seat_classes(), check_drum_passage(),
+               check_in_stadium(), check_judged()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1
