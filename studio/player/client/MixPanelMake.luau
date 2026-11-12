@@ -2,14 +2,14 @@
 -- MixPanelMake: makes each piece of the hall DJ panel once, by its laid out kind (MixPanelLayout's Entry): a knob (its glass
 -- dial, ring, mark, centre-click mark and Secondary label), a fader (its rail, its glass cap ringed Lit and its centre mark),
 -- a meter's cells, a graphic (a lane in a track well, a hairline rule), a button (a hot cue pad with MixPanelPads' inside, the DECKS disc
--- with its note), a jog (MixPanelJog), a text row on its tone's tier (MixPanelMake.Text) in its alignment, or a plate (the
--- panel, an overlay, the tab track's well). Roblox glue; every look value is Kit.Display's through HudLook, every text
+-- with its note), a jog (MixPanelJog), a text row on its tone's tier (MixPanelMake.RowText) in its alignment, or a plate
+-- (the panel, an overlay, the tab track's well). Roblox glue; every look value is Kit.Display's through HudLook, every text
 -- HudText's. MixPanelView places and paints what it returns, and fits each text row's words to its row.
 --   MixPanelMake.piece(name, entry, deps) -> Piece   deps: scope (a jog's), shown() (the panel shows), warn(reason) (once)
 --   MixPanelMake.radii() -> MixPanelPieces.Radii     the corner radii MixPanelPieces.corner reads (Kit.Display's, scale 1)
 --   MixPanelMake.align(label, entry)                 a text row's alignment for its entry, set again on each layout
 --   MixPanelMake.Child                               the named parts a control piece keeps (Dial, Rail, Handle)
---   MixPanelMake.Text                                the text rows' tiers and fit (MixPanelText over MixPanelNames.Tone)
+--   MixPanelMake.RowText                             the text rows' tiers and fit (MixPanelText over MixPanelNames.Tone)
 -- Types: Piece, Deps. ModuleScript at ReplicatedStorage.DalbitPlayer.MixPanelMake. Mirror of
 -- studio/player/client/MixPanelMake.luau.
 local HudIcons = require("./HudIcons")
@@ -59,7 +59,7 @@ export type Deps = { scope: Scope.Scope, shown: () -> boolean, warn: (string) ->
 
 local ROW_TEXT = MixPanelText.new(Tone) -- each text row's tier by its tone, and its words' fit
 
-local MixPanelMake = { Child = PIECE_CHILD, Text = ROW_TEXT }
+local MixPanelMake = { Child = PIECE_CHILD, RowText = ROW_TEXT }
 
 local function glass(frame: GuiObject)
 	frame.BackgroundColor3 = HudLook.color(Name.Button)
