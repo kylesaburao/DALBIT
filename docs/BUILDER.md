@@ -41,7 +41,7 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
 - **No forced discards**: remove a worktree with plain `git worktree remove` (git refuses while it holds changes; commit and push or report them first). `git checkout -- .`, `git reset --hard` and `git clean` run only on a worktree whose every change is generated output you are about to regenerate, and the report says so.
 - **No `git stash` in worktrees**: the stash list is shared by every worktree of the repo, so a pop can apply someone else's work. Commit work in progress to the branch instead.
 - **Heavy runs: one per merge candidate, never superseded** (the user, 2026-11-01: "Please devise a rule to avoid this test jam in the future", after redundant per-branch gate runs filled the machine pool). The code-quality gate (any mode, `--rebaseline` included) and the full suite are heavy runs. `tools/land.sh` ("Landing on main") does the rebase, picks the suites, runs the gate once and retries when main moves; the items say what you still decide.
-  1. Implementers never start a heavy run. They run only the suites their change touches (`run_suites --only <name>`) and check the files they changed with the gate's per-file tools (`luau-lsp analyze` with the pinned definitions, selene and StyLua on those files, as `ops/gates.md` "Code quality" gives it), which must show no new diagnostic.
+  1. Implementers never start a heavy run. They run only the suites their change touches (`run_suites --cache --only <name>`) and check the files they changed with the gate's per-file tools (`luau-lsp analyze` with the pinned definitions, selene and StyLua on those files, as `ops/gates.md` "Code quality" gives it), which must show no new diagnostic.
   2. A branch that changes only files under `docs/` lands without land.sh: rebase it onto origin/main and push, since no
      gate input or suite reads docs (the gameplay director, 2026-11-11: three area-file landings ran full gates at load 116).
      One gate run per merge candidate, by `tools/land.sh`. land.sh runs that gate as the downward `tools/rs/bin/code_quality --rebaseline` and commits the baseline on the branch when it changed, so new files enter it at 0; nobody runs it by hand first (b4, gameplay's g2, 2026-11-11). The full suite runs once per delivery batch (the rule above), only when `which_suites` says so, or when the director names a builder to run it on main before a MOONLIGHT turn; then it replaces the listed suites. Proofs and golden runs happen once, on the final candidate. At most one full suite runs on the machine at a time (`run_suites` holds the lock, `ops/gates.md`).
@@ -62,7 +62,7 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      picks these by Kit section (the block a reader names); its `kit:` line says which rule applied.
      **A landing by hand pushes only when every step passed** (g2, 2026-11-11, after a push went out with its suites
      never run: the suite runner had moved and the chain checked only the rebase and the gate). Chain every step with
-     `&&` (or `set -e`): rebase, `tools/rs/bin/run_suites --only ...`, the gate, then `git push`; never `;` or a
+     `&&` (or `set -e`): rebase, `tools/rs/bin/run_suites --cache --only ...`, the gate, then `git push`; never `;` or a
      chain that tests only the last step, and no pipe on a chained step without `set -o pipefail` (g2, 2026-11-11: a
      `git rebase ... | tail -1` hid a stopped rebase). A missing tool is a failure, never a skip. Skipping the full suite still runs
      every suite `which_suites` names for the range, `prepared_freshness` included (b4, after a docstring edit to a
@@ -73,7 +73,9 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      Never stack branches on each other to land them one by one. Before any landing's suites start, read the count:
      a client-only HUD change that selects Seoul `studio/context` suites or club show-data suites is an over-pick;
      stop it and land per 3a with only the changed files' direct and closure suites. Every landing report gives the
-     suite count and wall time.
+     suite count and wall time. **Every suite run passes `--cache`** (implementers' runs and hand landings alike, as
+     land.sh does; the user, 2026-11-11, on an implementer "waiting on its own suite run": "this is exactly the kind of
+     crap we are trying to avoid"), so a suite already passed on the same inputs is reused, never rerun at integration.
   4. Stop only a run you started: `kill -TERM <pid>` to the run's own `land.sh`, `run_suites`, `seoul_plan.py`,
      `seoul_plan_check.py` or `mjob` pid, then TaskStop its task (TaskStop alone ends only the wrapper shell), and
      confirm with `kill -0 <pid>`. The tools trap TERM and end their whole tree, printing `STOPPED by signal`. Never

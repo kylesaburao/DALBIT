@@ -38,7 +38,7 @@ other sections:
   (see `tools/rs/bin/run_suites`). Changed behaviour gets a test change.
 - **No heavy runs** (docs/BUILDER.md "Heavy runs"): never run the code-quality gate (any mode, `--rebaseline`
   included) or the full suite; your builder runs the gate once per merge candidate and the full suite once per delivery batch. Run only the affected suites
-  (`tools/rs/bin/run_suites --only <name>`) from the worktree's root, and check each file you changed with
+  (`tools/rs/bin/run_suites --cache --only <name>`) from the worktree's root, and check each file you changed with
   the gate's per-file tools: `luau-lsp analyze --formatter=plain --defs=<repo>/tools/luau/globalTypes.None.d.luau
   <file>`, `selene <file>` and `stylua --check <file>`. They must show no new diagnostic; a new file shows none.
 - **Runs and waits** (`docs/BUILDER.md` "Runs and waits"): short single-file checks run inline. A long run is its own Bash `run_in_background` job,
