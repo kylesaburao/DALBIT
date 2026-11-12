@@ -171,7 +171,7 @@ if still used. The graph's expected diff covers "committed pages equal generator
   closure `cache::code_closure_of`, the six hermetic oracle fixtures, the build-script guard); the seoul-core element
   move (693d16f0d); the finish keys (5613b881c).
 - **The Roof train:** these branches are done and land as one train behind b6's wave 1 (the director's order): retire
-  and P8, P10, P11, P12, P9, P13, P3, then the follow-ups below, one `check.sh` after rebasing onto main (it covers
+  and P8, P10, P11, P12, P9, P13, P14, P3, then the follow-ups below, one `check.sh` after rebasing onto main (it covers
   P11's deferred check), one land.
 
   | Branch | Sha | What |
@@ -182,10 +182,40 @@ if still used. The graph's expected diff covers "committed pages equal generator
   | `b5r-62-p10` | ebfd0a9b7 | the edges: end frames, mouths, arrival and return, tower edges, spine lights |
   | `b5r-62-p11` | 37e5355ca | the Roof's facts and envelopes, Towers' shoes and housed ranges |
   | `b5r-62-p12` | b91b1ba25 | the lattice's lines and kept crossings (210 ribs, 1427 kept, 57 skipped) |
-  | `b5r-62-p3` | 8e16328cd | `seoul.towers.stone_spec.<Tower>`, bit-equal to the Python base_spec (270 floats) |
+  | `b5r-62-p3` | 8e16328cd | `seoul.towers.stone_spec.<Tower>`, bit-equal to the Python base_spec (270 floats); also fixes five oracle dump scripts that didn't parse |
+  | `b5r-62-p13` | a67fa066b (on P12) | rib frames, stations, crossings node: 1599 runs, 1427 kept crossings, inner stations [2177, 340] as the Python |
+  | `b5r-62-p14` | (running) | rib parts, nodes, cross: the rest of the lattice (on P13) |
 
-- **In flight:** P13, the rib frames (`b5r-62-p13`, on P12). It joins the train when done.
-- **Next:** P14 rib parts, P15 skin, P16 deck, P18 the check nodes, P19 the binary (`rust-roof.md` wave 3 on).
+  Every package's report is in the session scratchpad (may be gone):
+  `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b5/<pkg>.md`
+  (`retire`, `p3`, `p8` to `p14`), with the briefs `wave-common.md` and `wave-packages.md` beside them.
+- **The deferred P11 check:** P11's workspace check.sh was stopped on the director's order. The train's one check.sh,
+  on main with b4's checkset narrowing (f1c04780e), covers it.
+- **Running implementers** (each reports through SubagentHandback; their reports may reach the director):
+  - P14, agent a835ffbf2af76e0e5: rib parts, nodes and cross on `b5r-62-p14`; report `S/b5/p14.md`.
+  - Models rows, agent a4d8264a6bb705ac8: the `nonatomic` stream and a LevelOfDetail column (optional on read, no
+    Python change) for b6, on `b5r-62-models` from main; report `S/b5/models-cols.md`. It lands for b6 (not in the train).
+  - Peers move, agent a1c94c673bd1b85b1: the peer-page reader into seoul-core (re-exports left in seoul-roof),
+    `RigRing` gains centre, z_min and segments, `RING_PHASE` in consts::production, for b6, on `b5r-62-peers2`;
+    report `S/b5/peers-move.md`. It lands for b6 (not in the train).
+- **Lattice timing** (release build, CPU user+sys, load average 66 to 84): lines 0.25 ms; all 210 rib frames plus
+  the crossings 0.19 s. The recorded Python figure is the whole `_lattice` build at 21 s, 72% of its first 21 s in
+  `mitre.clear`, which P14 replaces with keep-out queries; P14's report gives the whole lattice family's figure.
+- **The Rust Stadium target** (b3, brief 60 Corrections "The bronze tie's end runs on the new towers"): the AIMED
+  re-aims, GUST's two runs and GustSkyGate's last leg onto the drum face, plates whole on stone at z 74 to 79 (intent 5
+  above). The Python forks_land test now checks only the straight runs Python builds; the re-aims are the Rust Stadium's.
+- **Next, in parallel (the user wants it expedited):**
+  1. Land the two b6 packages (models, peers2) as each finishes; send b6 the shas.
+  2. The Roof train behind b6's wave 1, then the Roof's finish: P15 skin with the beak-ray crest seams (decision 4),
+     P16 deck, P18 the check nodes, P19 the binary and the diff report (`rust-roof.md` waves 3 and 4).
+  3. **Production and Stadium start now, beside the Roof's finish, not after it:** each section's survey and element
+     design (the Roof's pattern: keep-out classes, node table, fix-up loops to rules, check tiers, packages), then
+     packages. Stadium carries brief 65's black glass and the door leaves (intents 7 and the door contract), the
+     towers.clear-stadium-envelope keep-outs it reserves (intent 8), and the AIMED tie re-aims. Production carries the
+     lowered rig columns (portal columns 001, 002, 004, 005, 006 and collecting beam 002 under the roof's underside
+     less FIXTURE_CLEAR).
+  4. After towerfix2 lands (b2 sends its sha and counts), b5 reruns the oracle dumps and their record step,
+     announced to the director first.
 
 ## Roof train follow-ups
 
