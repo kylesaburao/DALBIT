@@ -1,7 +1,7 @@
 --!strict
 -- MixLayoutTabs: the hall player DJ panel's tabs mode at its design size (the Tablet and PhoneCompact boards,
 -- docs/detail-notes/61/dj-ui/): the DECK A, MIXER and DECK B tabs track with the DECKS disc, a deck tab (its header with
--- the track title, BPM and TEMPO on the Tablet board, and the air tag; its waveform lane, time row (with BPM and TEMPO on
+-- the track title, BPM and TEMPO on the Tablet board, and the air tag; lanes A and B, the time row (with BPM and TEMPO on
 -- the PhoneCompact board) and cluster, and
 -- its LOAD list over the body) or the mixer tab (HYPE and MORE; the strips at the ends, SONG, the lanes, phase meter and
 -- headphone level between them), and both PLAY buttons and the crossfader pinned along the bottom. Pure numbers, no Roblox
@@ -31,6 +31,7 @@ local addHeadphoneLevel, headphoneLevelWidth = MixLayoutParts.addHeadphoneLevel,
 local addCrossfader, addTransport = MixLayoutParts.addCrossfader, MixLayoutParts.addTransport
 local addHotPads, addJog = MixLayoutParts.addHotPads, MixLayoutParts.addJog
 local addReading, addDeckReadings = MixLayoutParts.addReading, MixLayoutParts.addDeckReadings
+local addLaneStack = MixLayoutParts.addLaneStack
 local deckReadingsWidth, addPhaseReadout = MixLayoutParts.deckReadingsWidth, MixLayoutParts.addPhaseReadout
 local addList = MixLayoutOverlays.addList
 local HOT_TABS_COLUMNS = 2 -- the tabs' hot cues: two columns of two
@@ -143,7 +144,7 @@ local function addCluster(ctx: Ctx, id: string, x: number, y: number, w: number,
 	put(ctx, deckName(id, DeckPart.TempoFader), Kind.Fader, cx, y, m.knob, h)
 end
 
--- The deck tab's body: the waveform lane, the time row (time, BPM and TEMPO on the compact profile, overview, phase readout)
+-- The deck tab's body: the lanes A and B, tagged (the Tablet, PhoneDeck and PhoneCompact boards), the time row (time, BPM and TEMPO on the compact profile, overview, phase readout)
 -- and the cluster.
 local function addDeckBody(
 	ctx: Ctx,
@@ -156,9 +157,7 @@ local function addDeckBody(
 	compact: boolean
 )
 	local m = ctx.m
-	local tagW = MixPanelConfig.Units.LaneTag * m.unit + m.gap
-	put(ctx, deckName(id, DeckPart.Waveform), Kind.Graphic, x + tagW, y, w - tagW, p.Lane)
-	local timeY = y + p.Lane + m.gap
+	local timeY = y + addLaneStack(ctx, x, y, w, p.Lane, false) + m.unit
 	local timeW = textWidth(m, Text[DeckPart.Time], m.valueSize)
 	putWord(ctx, deckName(id, DeckPart.Time), x, timeY, m.textRowH, timeW, {
 		text = Text[DeckPart.Time],
@@ -179,7 +178,7 @@ local function addDeckBody(
 		x + w - readoutW - m.gap - overX,
 		overH
 	)
-	local clusterY = timeY + m.textRowH + m.gap
+	local clusterY = timeY + m.textRowH + m.unit
 	addCluster(ctx, id, x, clusterY, w, y + h - clusterY, p)
 end
 
@@ -199,13 +198,7 @@ local function addMixerBody(ctx: Ctx, x: number, y: number, w: number, h: number
 		m.textRowH,
 		nil
 	)
-	local waveY = y + m.textRowH + m.gap
-	put(ctx, deckName(Deck.A, DeckPart.Waveform), Kind.Graphic, cx, waveY, cw, p.Lane)
-	local phaseY = waveY + p.Lane + m.unit
-	local phaseH = MixPanelConfig.Units.Phase * m.unit
-	local readoutW = addPhaseReadout(ctx, cx + cw, phaseY, phaseH)
-	put(ctx, Element.PhaseMeter, Kind.Graphic, cx, phaseY, cw - readoutW - m.gap, phaseH)
-	put(ctx, deckName(Deck.B, DeckPart.Waveform), Kind.Graphic, cx, phaseY + phaseH + m.unit, cw, p.Lane)
+	addLaneStack(ctx, cx, y + m.textRowH + m.gap, cw, p.Lane, true)
 	local levelW = headphoneLevelWidth(m)
 	addHeadphoneLevel(ctx, cx + (cw - levelW) / 2, y + h - m.knob, levelW)
 end
@@ -232,9 +225,10 @@ local function buildTabs(ctx: Ctx, tab: string, panelW: number, panelH: number):
 	else
 		headerH = addDeckHeader(ctx, if tab == Tab.DeckA then Deck.A else Deck.B, pad, pad, inner, compact)
 	end
-	local bodyY = pad + headerH + m.gap
+	-- the boards' 5 px between the rows, on the grid: one Kit.Display.Unit, so two lanes and the cluster fit a deck tab
+	local bodyY = pad + headerH + m.unit
 	local pinnedY = panelH - pad - m.rowH
-	local bodyH = pinnedY - m.gap - bodyY
+	local bodyH = pinnedY - m.unit - bodyY
 	if tab == Tab.Mixer then
 		addMixerBody(ctx, pad, bodyY, inner, bodyH, profile)
 	else

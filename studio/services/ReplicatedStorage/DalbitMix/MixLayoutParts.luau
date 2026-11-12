@@ -9,6 +9,7 @@
 --   addReading(ctx, names, keys, x, y, band, parent) -> right   a label (Secondary) and its value (ChipTextSize)
 --   addDeckReadings(ctx, id, x, y, band, parent) -> right, deckReadingsWidth(m)   a deck's BPM and TEMPO readings
 --   addPhaseReadout(ctx, right, y, band) -> width        the phase readout, a Value right-aligned to right
+--   addLaneStack(ctx, x, y, w, laneH, phase) -> height   lanes A and B, tagged, with the phase meter between them or not
 --   addStrip(ctx, id, x, y, h) (deck B's mirrored, the faders facing the crossfader); stripWidth(m), stripMinHeight(m)
 --   addHeadphoneLevel(ctx, x, y, w), headphoneLevelWidth(m); addCrossfader(ctx, x, y, w)
 --   addTempoColumn(ctx, id, x, y, h); addTransport(ctx, id, layout, x, y, cell, byColumn)
@@ -123,6 +124,40 @@ local function addPhaseReadout(ctx: Ctx, right: number, y: number, band: number)
 		align = Align.Right,
 	})
 	return w
+end
+
+-- The lanes A and B, each with its deck's letter at its left, Unit apart; with phase, the phase meter between them (its
+-- rows tagged A over B) and its readout at the right. Returns the stack's height.
+local function addLaneStack(ctx: Ctx, x: number, y: number, w: number, laneH: number, phase: boolean): number
+	local m, units = ctx.m, MixPanelConfig.Units
+	local tagW = units.LaneTag * m.unit
+	local lx = x + tagW + m.gap
+	local lw = x + w - lx
+	local function lane(id: string, ly: number)
+		putWord(ctx, deckName(id, DeckPart.LaneTag), x, ly, laneH, tagW, { text = id })
+		put(ctx, deckName(id, DeckPart.Waveform), Kind.Graphic, lx, ly, lw, laneH)
+	end
+	lane(Deck.A, y)
+	local ny = y + laneH + m.unit
+	if phase then
+		local phaseH = units.Phase * m.unit
+		put(ctx, deckName(Deck.A, DeckPart.PhaseTag), Kind.Text, x, ny, tagW, phaseH / 2, { text = Deck.A })
+		put(
+			ctx,
+			deckName(Deck.B, DeckPart.PhaseTag),
+			Kind.Text,
+			x,
+			ny + phaseH / 2,
+			tagW,
+			phaseH / 2,
+			{ text = Deck.B }
+		)
+		local readoutW = addPhaseReadout(ctx, lx + lw, ny, phaseH)
+		put(ctx, Element.PhaseMeter, Kind.Graphic, lx, ny, lw - readoutW - m.gap, phaseH)
+		ny += phaseH + m.unit
+	end
+	lane(Deck.B, ny)
+	return ny + laneH - y
 end
 
 -- The deck's air tag at the right of its name row; returns its width.
@@ -313,6 +348,7 @@ return table.freeze({
 	addDeckReadings = addDeckReadings,
 	deckReadingsWidth = deckReadingsWidth,
 	addPhaseReadout = addPhaseReadout,
+	addLaneStack = addLaneStack,
 	addTrackAndNotice = addTrackAndNotice,
 	addStrip = addStrip,
 	stripWidth = stripWidth,

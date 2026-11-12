@@ -27,7 +27,7 @@ local addCrossfader, addTempoColumn, addTransport =
 	MixLayoutParts.addCrossfader, MixLayoutParts.addTempoColumn, MixLayoutParts.addTransport
 local addHotPads, addJog = MixLayoutParts.addHotPads, MixLayoutParts.addJog
 local addReading, addDeckReadings = MixLayoutParts.addReading, MixLayoutParts.addDeckReadings
-local addPhaseReadout = MixLayoutParts.addPhaseReadout
+local addLaneStack = MixLayoutParts.addLaneStack
 local addList = MixLayoutOverlays.addList
 local FULL_TRANSPORT_ROWS = 3 -- the full panel's transport pads: two columns of three
 
@@ -112,18 +112,9 @@ local function addFullDeck(ctx: Ctx, id: string, x: number, y: number, w: number
 	addTempoColumn(ctx, id, x + w - m.knob, clusterY, clusterH)
 end
 
--- The parallel waveforms A and B with the phase meter between them, the lane tags' room at the left.
+-- The parallel waveforms A and B with the phase meter between them, each tagged at the left.
 local function addLanes(ctx: Ctx, x: number, y: number, w: number): number
-	local m, units = ctx.m, MixPanelConfig.Units
-	local laneH, phaseH = units.Lane * m.unit, units.Phase * m.unit
-	local lx = x + units.LaneTag * m.unit + m.gap
-	local lw = w - (lx - x)
-	put(ctx, deckName(Deck.A, DeckPart.Waveform), Kind.Graphic, lx, y, lw, laneH)
-	local phaseY = y + laneH + m.unit
-	local readoutW = addPhaseReadout(ctx, lx + lw, phaseY, phaseH)
-	put(ctx, Element.PhaseMeter, Kind.Graphic, lx, phaseY, lw - readoutW - m.gap, phaseH)
-	put(ctx, deckName(Deck.B, DeckPart.Waveform), Kind.Graphic, lx, phaseY + phaseH + m.unit, lw, laneH)
-	return 2 * laneH + phaseH + 2 * m.unit
+	return addLaneStack(ctx, x, y, w, MixPanelConfig.Units.Lane * ctx.m.unit, true)
 end
 
 local function addFullMixer(ctx: Ctx, x: number, y: number, w: number, h: number)
