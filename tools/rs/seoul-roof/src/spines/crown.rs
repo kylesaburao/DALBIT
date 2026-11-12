@@ -192,7 +192,9 @@ pub fn prism_solids(origin: Vec2, yaw: f64, pieces: &[PlanPiece], z0: f64, z1: f
 pub fn hub_keep_out(owner: &NodeId, root: Vec2, z0: f64, z1: f64) -> Result<KeepOut> {
     let (frame, length) = Frame::from_member(root.at_z(z0), root.at_z(z1))?;
     let raw = Solid::Cylinder(Cylinder::new(frame, length, RoofDims::HUB_CLEAR)?);
-    let name = row(HUB).map_or(HUB, |r| r.clearance);
+    let name = row(HUB)
+        .ok_or_else(|| crate::error::RoofError::Name(format!("no keep-out class {HUB:?}")))?
+        .clearance;
     Ok(KeepOut::inflated(
         owner.clone(),
         class(HUB)?,

@@ -12,53 +12,24 @@
 
 mod spines;
 
-use std::path::{Path, PathBuf};
-
 use geom::{Milli, Vec3};
 use graph::NodeId;
 use seoul_core::ElementRows;
-use seoul_core::consts::kit_refs::{COPLANAR_SET_PATH, JOINT_TOL_PATH};
-use seoul_core::oracle::{self, OracleInput};
 use seoul_core::rows::Ref;
-use seoul_core::tolerance::COPLANAR_TOL_PATH;
 use seoul_roof::names::keepout::{FIXTURE as FIXTURE_CLASS, class};
 use seoul_roof::spines::consts::{FIT_TOL, SPINE_OVER_S, SPINE_UNDER_AT};
 use seoul_roof::spines::crown::crown;
-use seoul_roof::spines::curve::{cut_end, eased, over_at_spring, spine_curve, under_s};
+use seoul_roof::spines::curve::{cut_end, eased, over_at_spring, plate, spine_curve, under_s};
 use seoul_roof::spines::layout::layout;
 use seoul_roof::spines::spine::spine;
+use seoul_roof::spines::sweep::swept_overlap;
 use seoul_roofshell::ShellEval;
 use serde_json::Value;
 
-use spines::{PARITY, arr, curve, f, fixture_keep_outs, member, pts, rules, shell};
+use spines::{PARITY, arr, curve, dump, f, fixture_keep_outs, member, pts, repo, rules, shell};
 
-/// The env var naming a dump to read instead of [`FIXTURE`].
-const ORACLE: &str = "SEOUL_ORACLE_SPINES";
-/// The committed dump (whole: under 1 MB).
-const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/spines.json");
-/// The fixture's name in a STALE line.
-const NAME: &str = "spines";
-/// The repo inputs the test reads (the spine rules' Kit values; the Shell and curves are the dump's).
-const INPUTS: [OracleInput; 3] = [
-    OracleInput::Kit(&JOINT_TOL_PATH),
-    OracleInput::Kit(&COPLANAR_TOL_PATH),
-    OracleInput::Kit(&COPLANAR_SET_PATH),
-];
 /// The Python's names for which rule cut a shipped curve.
 const CUT_FIN: &str = "fin";
-
-fn repo() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
-}
-
-/// The dump, or `None` when the fixture's inputs moved (a STALE line is printed).
-fn dump() -> Option<Value> {
-    let path = std::env::var(ORACLE).map_or_else(|_| PathBuf::from(FIXTURE), PathBuf::from);
-    if std::env::var_os(ORACLE).is_none() && !oracle::fresh(NAME, Path::new(FIXTURE), &repo(), &INPUTS).unwrap() {
-        return None;
-    }
-    Some(serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap())
-}
 
 fn close(what: &str, got: Vec3, want: Vec3, tol: f64) {
     let d = (got - want).length();
@@ -72,6 +43,7 @@ fn close(what: &str, got: Vec3, want: Vec3, tol: f64) {
 fn curves_match_the_python_under_the_rust_rules() {
     let Some(d) = dump() else { return };
     let sh = shell(&d);
+    let mut rust_curves = Vec::new();
     for (i, c) in arr(&d["curves"]).iter().enumerate() {
         let seat = &sh.seats[i];
         let tower = seat.key;
@@ -147,6 +119,22 @@ fn curves_match_the_python_under_the_rust_rules() {
                 seat.spring.at_z(seat.deck_z - section.h / 2.0)
             }
         );
+        let u = (full.points[full.points.len() - 1].plan() - full.points[0].plan())
+            .normalise()
+            .unwrap();
+        for w in full.points.windows(2) {
+            let start = plate(w[0], u, section).unwrap();
+            for k in &keep {
+                let fixed = geom::Prepared::new(k.solid()).unwrap();
+                if let Some((lo, hi)) = swept_overlap(&start, w[1] - w[0], &fixed) {
+                    assert!(
+                        hi <= PARITY || lo >= 1.0 - PARITY,
+                        "{tower:?}: A3 leaves a chord in a fixture keep-out"
+                    );
+                }
+            }
+        }
+        rust_curves.push(full.clone());
         println!(
             "spines oracle: {tower:?} the member cut point lies {} from the Python's; the Rust curve keeps {} points",
             (got[0] - want[0]).length(),
@@ -163,6 +151,22 @@ fn curves_match_the_python_under_the_rust_rules() {
             );
         }
     }
+    let rules = rules(&repo());
+    for c in &rust_curves {
+        let id = NodeId::new(format!("seoul.roof.spine.{}", c.tower.key())).unwrap();
+        let out = spine(&id, c, sh.root, &rules).unwrap();
+        println!(
+            "spines oracle: {:?} on the Rust curve: {} rows",
+            c.tower,
+            out.rows.parts.len()
+        );
+    }
+    let id = NodeId::new("seoul.roof.spine_crown.main").unwrap();
+    let out = crown(&id, &rust_curves, &sh, &rules).unwrap();
+    println!(
+        "spines oracle: the crown on the Rust curves: {} rows",
+        out.rows.parts.len()
+    );
 }
 
 /// The Python's Parts rows of the models whose names start with `prefix`, with their Meta and model names.
