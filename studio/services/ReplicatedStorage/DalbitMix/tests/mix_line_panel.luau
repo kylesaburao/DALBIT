@@ -2,7 +2,7 @@
 -- Offline test of the DJ LINE panel's content model (DalbitMix/MixLinePanel.luau, brief 61 items 159, 165 and 169.2; the DjLine
 -- board's states 1 to 21): the tag (the count, LINE EMPTY, DECKS FREE, LINE PAUSED, a notice, COULDN'T JOIN, DJ ROLE LOCKED,
 -- nothing while loading), NEXT (never the DJ; YOU at the head), YOUR PLACE, JOIN or LEAVE DJ LINE, the call-up, the bar, the
--- role's unlocks with their prices as spans of their own, the confirms, SKIP DJ (its clock before the vote opens, else not drawn), a running vote,
+-- role's unlocks with each price once on its button, the confirms (keep left, commit right), SKIP DJ (its clock before the vote opens, else not drawn), a running vote,
 -- its result and the B2B invite in the set block, LOADING, with no hint or reason lines. Each row's form and group are the
 -- board's (what the layout stacks). Each test names the failure it catches; every time is read from
 -- MixConfig and every word from MixNames.Words. Run from the repo root:
@@ -23,14 +23,13 @@ local Act, Ask = MixLinePanel.Act, MixLinePanel.Ask
 local Form, Group, Tier = MixLinePanel.Form, MixLinePanel.Group, MixLinePanel.Tier
 local VoteCfg, LineCfg = MixConfig.Vote, MixConfig.Line
 local NOW = 1000
--- the role's prices as a client words them (the test's own figures: the client reads Kit's)
+-- the role's prices and the balance as numbers (the test's own figures: the client reads Kit's)
 local UNLOCK: MixLinePanel.Unlock = {
-	price = "2,500 MOON",
-	pass = "R$ 299",
+	moon = 2500,
+	robux = 299,
 	passName = "DJ PASS",
-	balanceLabel = "MOON",
-	now = "3,120",
-	after = "620",
+	now = 3120,
+	after = 620,
 	short = false,
 }
 
@@ -80,14 +79,23 @@ local function row(model: MixLinePanel.Model, id: string): MixLinePanel.Row?
 	end
 	return nil
 end
--- a row's words, a part's price after its words
+-- a part's words: an Amount as [coin] and its number, a button's price after its words ([coin] or R$ and the number)
+local function partWords(part: MixLinePanel.Part): string
+	local moon, robux = part.amount, part.robux
+	local price = if moon ~= nil then "[coin] " .. moon elseif robux ~= nil then "R$ " .. robux else nil
+	if part.kind == PartKind.Amount then
+		return price :: string
+	end
+	return if price ~= nil then part.text .. " " .. price else part.text
+end
+-- a row's words
 local function words(r: MixLinePanel.Row?): string
 	if r == nil then
 		return "<none>"
 	end
 	local out: { string } = {}
 	for _, part in r.parts do
-		table.insert(out, if part.price ~= nil then part.text .. " " .. part.price else part.text)
+		table.insert(out, partWords(part))
 	end
 	return table.concat(out, " | ")
 end
@@ -209,9 +217,12 @@ test("forms, groups and tiers: the board's header, label and value rows, buttons
 	local tag = (row(m, RowId.Tag) :: MixLinePanel.Row).parts[1]
 	expect(tag.tier == Tier.Hint, "the count is not at the hint tier")
 	local next = (row(m, RowId.Next) :: MixLinePanel.Row).parts
-	expect(next[1].tier == Tier.Hint and next[2].tier == Tier.Item, "NEXT's label and value tiers")
+	expect(next[1].tier == Tier.Hint and next[2].tier == Tier.Hint, "NEXT's label and name tiers (both HINT)")
 	local head = (row(m, RowId.SetHead) :: MixLinePanel.Row).parts
-	expect(head[1].tier == Tier.Title and head[2].tier == Tier.Item, "SKIP DJ? and its clock's tiers")
+	expect(
+		head[1].tier == Tier.Item and head[2].tier == Tier.Item,
+		"SKIP DJ? and its clock's tiers (ITEM, under TITLE)"
+	)
 end)
 
 test("state 4: a waiting player sees YOUR PLACE and LEAVE DJ LINE (SECONDARY, asks first)", function()
@@ -227,28 +238,34 @@ test("state 4: a waiting player sees YOUR PLACE and LEAVE DJ LINE (SECONDARY, as
 	expect(leave ~= nil and leave.role == PartRole.Secondary, "LEAVE DJ LINE is not SECONDARY")
 end)
 
-test("state 5: LEAVE DJ LINE? under NEXT, LEAVE (DANGER) and STAY (PRIMARY) in halves, SKIP DJ stepped down", function()
-	local e = extra()
-	e.place = 3
-	local s = strip()
-	s.canSkip = true
-	local m = build(s, mine(LineState.Waiting, Action.Leave), hall("JOON", 3, true), e, NOW, Ask.Leave, nil)
-	expect(m.ask == Ask.Leave, "the ask lapsed")
-	expect(ids(m) == "Tag,Next,Ask,Line,SetActs", "state 5's rows: " .. ids(m))
-	expect(said(m, RowId.Ask) == "LEAVE DJ LINE?", said(m, RowId.Ask))
-	local ask = row(m, RowId.Ask) :: MixLinePanel.Row
-	expect(ask.form == Form.Item and ask.parts[1].tier == Tier.Item, "the question's form and tier")
-	expect(said(m, RowId.Line) == "LEAVE | STAY", said(m, RowId.Line))
-	expect((row(m, RowId.Line) :: MixLinePanel.Row).form == Form.Halves, "LEAVE and STAY not in halves")
-	local leave = pressable(m, Words.LeaveConfirm)
-	expect(leave ~= nil and leave.verb == Verb.LeaveLine and leave.role == PartRole.Danger and leave.enabled, "LEAVE")
-	local stay = pressable(m, Words.Stay)
-	expect(stay ~= nil and stay.act == Act.Cancel and stay.role == PartRole.Primary and stay.enabled, "STAY")
-	local skip = pressable(m, Words.SkipDj)
-	expect(skip ~= nil and not skip.enabled, "SKIP DJ stays live while LEAVE asks")
-	local stranger = build(s, mine(nil, Action.Join), hall("JOON", 3, true), e, NOW, Ask.Leave, nil)
-	expect(stranger.ask == nil and row(stranger, RowId.Ask) == nil, "a LEAVE confirm outlived the place")
-end)
+test(
+	"state 5: LEAVE DJ LINE? under NEXT, STAY (SECONDARY, left) and LEAVE (DANGER, right), SKIP DJ stepped down",
+	function()
+		local e = extra()
+		e.place = 3
+		local s = strip()
+		s.canSkip = true
+		local m = build(s, mine(LineState.Waiting, Action.Leave), hall("JOON", 3, true), e, NOW, Ask.Leave, nil)
+		expect(m.ask == Ask.Leave, "the ask lapsed")
+		expect(ids(m) == "Tag,Next,Ask,Line,SetActs", "state 5's rows: " .. ids(m))
+		expect(said(m, RowId.Ask) == "LEAVE DJ LINE?", said(m, RowId.Ask))
+		local ask = row(m, RowId.Ask) :: MixLinePanel.Row
+		expect(ask.form == Form.Item and ask.parts[1].tier == Tier.Item, "the question's form and tier")
+		expect(said(m, RowId.Line) == "STAY | LEAVE", said(m, RowId.Line))
+		expect((row(m, RowId.Line) :: MixLinePanel.Row).form == Form.Halves, "LEAVE and STAY not in halves")
+		local leave = pressable(m, Words.LeaveConfirm)
+		expect(
+			leave ~= nil and leave.verb == Verb.LeaveLine and leave.role == PartRole.Danger and leave.enabled,
+			"LEAVE"
+		)
+		local stay = pressable(m, Words.Stay)
+		expect(stay ~= nil and stay.act == Act.Cancel and stay.role == PartRole.Secondary and stay.enabled, "STAY")
+		local skip = pressable(m, Words.SkipDj)
+		expect(skip ~= nil and not skip.enabled, "SKIP DJ stays live while LEAVE asks")
+		local stranger = build(s, mine(nil, Action.Join), hall("JOON", 3, true), e, NOW, Ask.Leave, nil)
+		expect(stranger.ask == nil and row(stranger, RowId.Ask) == nil, "a LEAVE confirm outlived the place")
+	end
+)
 
 test("state 6: NEXT reads YOU at the head of the line; YOUR PLACE reads 1ST", function()
 	local e = extra()
@@ -258,7 +275,7 @@ test("state 6: NEXT reads YOU at the head of the line; YOUR PLACE reads 1ST", fu
 	expect(said(m, RowId.Place) == Words.YourPlaceLabel .. " | 1ST", said(m, RowId.Place))
 end)
 
-test("state 11: YOU'RE UP and its clock as a title, TAKE THE DECKS, no NEXT row, no SKIP DJ in a handover", function()
+test("state 11: YOU'RE UP and its clock at ITEM, TAKE THE DECKS, no NEXT row, no SKIP DJ in a handover", function()
 	local called = mine(LineState.CalledUp, Action.Take)
 	called.calledEndsAt = NOW + LineCfg.CallUpSeconds - 0.5
 	local h = hall("ME", 2, true)
@@ -267,7 +284,8 @@ test("state 11: YOU'RE UP and its clock as a title, TAKE THE DECKS, no NEXT row,
 	expect(ids(m) == "Tag,Called,Line", "state 11's rows: " .. ids(m))
 	local clock = MixLineView.clock(LineCfg.CallUpSeconds - 0.5)
 	expect(said(m, RowId.Called) == Words.YoureUp .. " | " .. clock, said(m, RowId.Called))
-	expect((row(m, RowId.Called) :: MixLinePanel.Row).form == Form.Title, "YOU'RE UP is not a title")
+	local up = row(m, RowId.Called) :: MixLinePanel.Row
+	expect(up.form == Form.Pair and up.parts[1].tier == Tier.Item, "YOU'RE UP outranks the TITLE")
 	local take = pressable(m, Words.TakeDecks)
 	expect(take ~= nil and take.verb == Verb.TakeDecks and take.role == PartRole.Primary, "TAKE THE DECKS")
 	expect(m.refreshAt == NOW + 0.5, "refreshAt " .. tostring(m.refreshAt))
@@ -286,7 +304,7 @@ test("state 19: barred, BACK IN mm:ss unavailable in place of JOIN, gone when th
 end)
 
 test(
-	"state 17: DJ ROLE LOCKED, UNLOCK and DJ PASS stacked with their prices as spans; no pass when not offered",
+	"state 17: DJ ROLE LOCKED, UNLOCK and DJ PASS stacked, each price once on its button; no pass when not offered",
 	function()
 		local e = extra()
 		e.locked = true
@@ -296,43 +314,53 @@ test(
 		expect(ids(m) == "Tag,Next,Line,SetActs", "state 17's rows: " .. ids(m))
 		local tag = (row(m, RowId.Tag) :: MixLinePanel.Row).parts[1]
 		expect(tag.text == Words.DjRoleLocked and tag.tier == Tier.Label, "the tag: " .. tag.text)
-		expect(said(m, RowId.Line) == "UNLOCK 2,500 MOON | DJ PASS R$ 299", said(m, RowId.Line))
+		expect(said(m, RowId.Line) == "UNLOCK [coin] 2500 | DJ PASS R$ 299", said(m, RowId.Line))
 		expect((row(m, RowId.Line) :: MixLinePanel.Row).form == Form.Wide, "the spends are not stacked")
 		local unlock = pressable(m, Words.Unlock)
-		expect(unlock ~= nil and unlock.price == UNLOCK.price, "UNLOCK's price is not its own span")
+		expect(unlock ~= nil and unlock.amount == UNLOCK.moon and unlock.robux == nil, "UNLOCK's MOON price")
 		expect(unlock ~= nil and unlock.act == Act.AskUnlock and unlock.role == PartRole.Spend, "UNLOCK")
 		local pass = pressable(m, "DJ PASS")
 		expect(
-			pass ~= nil and pass.act == Act.Pass and pass.role == PartRole.Robux and pass.price == UNLOCK.pass,
+			pass ~= nil and pass.act == Act.Pass and pass.role == PartRole.Robux and pass.robux == UNLOCK.robux,
 			"DJ PASS"
 		)
 		local hidden = table.clone(UNLOCK)
-		hidden.pass = nil
+		hidden.robux = nil
 		local alone = build(strip(), mine(nil, Action.Join), hall("JOON", 0, true), e, NOW, nil, hidden)
-		expect(said(alone, RowId.Line) == "UNLOCK 2,500 MOON", said(alone, RowId.Line))
+		expect(said(alone, RowId.Line) == "UNLOCK [coin] 2500", said(alone, RowId.Line))
 	end
 )
 
-test("state 18: UNLOCK THE DJ ROLE?, MOON 3,120 TO 620, CONFIRM <price> and CANCEL; no NEXT, no set block", function()
-	local e = extra()
-	e.locked = true
-	local s = strip()
-	s.canSkip = true
-	local m = build(s, mine(nil, Action.Join), hall("JOON", 0, true), e, NOW, Ask.Unlock, UNLOCK)
-	expect(ids(m) == "Tag,Ask,Balance,Line", "state 18's rows: " .. ids(m))
-	expect(said(m, RowId.Ask) == Words.UnlockAsk, said(m, RowId.Ask))
-	expect(said(m, RowId.Balance) == "MOON | 3,120 TO 620", said(m, RowId.Balance))
-	expect(said(m, RowId.Line) == "CONFIRM 2,500 MOON | " .. Words.Cancel, said(m, RowId.Line))
-	local confirm = pressable(m, Words.Confirm)
-	expect(confirm ~= nil and confirm.act == Act.Unlock and confirm.enabled, "CONFIRM")
-	expect(confirm ~= nil and confirm.role == PartRole.SpendMain, "CONFIRM is not the solid brass")
-	local cancel = pressable(m, Words.Cancel)
-	expect(cancel ~= nil and cancel.role == PartRole.Cancel and cancel.act == Act.Cancel, "CANCEL")
-	local unknown = table.clone(UNLOCK)
-	unknown.now, unknown.after = nil, nil
-	local noBalance = build(s, mine(nil, Action.Join), hall("JOON", 0, true), e, NOW, Ask.Unlock, unknown)
-	expect(row(noBalance, RowId.Balance) == nil, "a balance row with no balance")
-end)
+test(
+	"state 18: UNLOCK FOR [coin] 2,500?, BALANCE [coin] TO [coin], CANCEL | CONFIRM (no price); no NEXT or set",
+	function()
+		local e = extra()
+		e.locked = true
+		local s = strip()
+		s.canSkip = true
+		local m = build(s, mine(nil, Action.Join), hall("JOON", 0, true), e, NOW, Ask.Unlock, UNLOCK)
+		expect(ids(m) == "Tag,Ask,Balance,Line", "state 18's rows: " .. ids(m))
+		expect(said(m, RowId.Ask) == Words.UnlockFor .. " | [coin] 2500 | " .. Words.Question, said(m, RowId.Ask))
+		local ask = (row(m, RowId.Ask) :: MixLinePanel.Row).parts
+		expect(
+			ask[3].attached == true and ask[2].kind == PartKind.Amount,
+			"the question mark does not follow the Amount"
+		)
+		local balance = Words.BalanceLabel .. " | [coin] 3120 | " .. Words.BalanceTo .. " | [coin] 620"
+		expect(said(m, RowId.Balance) == balance, said(m, RowId.Balance))
+		expect(said(m, RowId.Line) == Words.Cancel .. " | " .. Words.Confirm, said(m, RowId.Line))
+		expect((row(m, RowId.Line) :: MixLinePanel.Row).form == Form.Halves, "CANCEL and CONFIRM are not halves")
+		local confirm = pressable(m, Words.Confirm)
+		expect(confirm ~= nil and confirm.act == Act.Unlock and confirm.enabled, "CONFIRM")
+		expect(confirm ~= nil and confirm.role == PartRole.SpendMain, "CONFIRM is not the solid brass")
+		local cancel = pressable(m, Words.Cancel)
+		expect(cancel ~= nil and cancel.role == PartRole.Cancel and cancel.act == Act.Cancel, "CANCEL")
+		local unknown = table.clone(UNLOCK)
+		unknown.now, unknown.after = nil, nil
+		local noBalance = build(s, mine(nil, Action.Join), hall("JOON", 0, true), e, NOW, Ask.Unlock, unknown)
+		expect(row(noBalance, RowId.Balance) == nil, "a balance row with no balance")
+	end
+)
 
 test("state 9: SKIP DJ asks first: START A SKIP VOTE? with VOTE YES and CANCEL, JOIN unavailable meanwhile", function()
 	local s = strip()
@@ -344,7 +372,7 @@ test("state 9: SKIP DJ asks first: START A SKIP VOTE? with VOTE YES and CANCEL, 
 	expect(said(asked, RowId.SetHead) == Words.SkipAsk, said(asked, RowId.SetHead))
 	local head = (row(asked, RowId.SetHead) :: MixLinePanel.Row).parts[1]
 	expect(head.tier == Tier.Item, "START A SKIP VOTE? is not at the item tier")
-	expect(said(asked, RowId.SetActs) == Words.VoteYes .. " | " .. Words.Cancel, said(asked, RowId.SetActs))
+	expect(said(asked, RowId.SetActs) == Words.Cancel .. " | " .. Words.VoteYes, said(asked, RowId.SetActs))
 	local yes = pressable(asked, Words.VoteYes)
 	expect(yes ~= nil and yes.verb == Verb.VoteStart and yes.enabled and yes.role == PartRole.Danger, "VOTE YES")
 	local cancel = pressable(asked, Words.Cancel)
@@ -402,7 +430,7 @@ test("states 10a and 10b: the result word alone as the set block's title, refres
 		local m = build(s, mine(nil, Action.Join), hall("JOON", 3, true), extra(), NOW, nil, nil)
 		expect(ids(m) == "Tag,Next,Line,SetHead", "the result's rows: " .. ids(m))
 		local head = (row(m, RowId.SetHead) :: MixLinePanel.Row).parts
-		expect(#head == 1 and head[1].text == word and head[1].tier == Tier.Title, said(m, RowId.SetHead))
+		expect(#head == 1 and head[1].text == word and head[1].tier == Tier.Item, said(m, RowId.SetHead))
 		expect(m.refreshAt == NOW + VoteCfg.ResultSeconds, "the result's end refreshes nothing")
 	end
 end)

@@ -495,9 +495,15 @@ local function djLineRows(): { { MixLinePanel.Row } }
 	return out
 end
 
-local function measure(text: string, size: number): number
+local function words(text: string, size: number): number
 	return HudLayout.estimateWidth(text, size, D.TextAdvanceEstimate)
 end
+local measure: MixLinePanelLayout.Measure = {
+	text = words,
+	amount = function(moon: number, size: number): number
+		return words(tostring(moon), size) + size -- the figure and a coin about a text size wide
+	end,
+}
 
 -- every DJ LINE case: each matrix size with a mouse and with touch, each tallest state; the panel's rect and the HUD's,
 -- screen px, by the client's own steps (DjLineScreen.rail, MixLinePanelLayout.panel and place)
@@ -541,11 +547,11 @@ local function eachDjLine(fn: (case: DjCase) -> ())
 			end
 			for i, rows in djLineRows() do
 				local p = MixLinePanelLayout.scale(h, D)
-				local laid = MixLinePanelLayout.panel(rows, D, LOOK, phone, measure)
+				local drawn = MixLinePanelLayout.box(MixLinePanelLayout.panel(rows, D, LOOK, measure), D)
 				local rect = MixLinePanelLayout.place({
 					viewH = guiH,
 					hud = s,
-					panel = { w = laid.w * p, h = laid.h * p },
+					panel = { w = drawn.w * p, h = drawn.h * p },
 					right = rail.right,
 					discTop = rail.discTop,
 					topbar = 0,

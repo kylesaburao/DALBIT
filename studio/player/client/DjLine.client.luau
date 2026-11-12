@@ -50,7 +50,6 @@ local HudIcons = require("./HudIcons")
 local HudNames = require("./HudNames")
 local LineWhenChild = require("./LineWhenChild")
 local MixBound = require("./MixBound")
-local MoonRules = require("./MoonRules")
 local PlayerNames = require("./PlayerNames")
 local ProfileState = require("./ProfileState")
 local SettingsRules = require("./SettingsRules")
@@ -130,21 +129,19 @@ LineWhenChild(ReplicatedStorage, MixNames.Remote.Parent, scope, function(folder)
 	end)
 end)
 
--- the role's prices as the panel words them (MOON for the unlock, the pass's Robux while it can be bought: it has an Id
--- and the player's policy allows Robux purchases, ProfileState.canBuy; else no DJ PASS) and the MOON balance around the
--- price from the profile's State as the MOON panel reads it (ProfileState, the one listener; nil until a State arrives)
-local function unlockWords(): MixLinePanel.Unlock
+-- the role's prices as numbers (the MOON unlock; the pass's Robux while it can be bought: it has an Id and the player's
+-- policy allows Robux purchases, ProfileState.canBuy; else no DJ PASS) and the MOON balance around the price from the
+-- profile's State as the MOON panel reads it (ProfileState, the one listener; nil until a State arrives)
+local function unlockOf(): MixLinePanel.Unlock
 	local lock, pass = Kit.Profile.RoleLocks[DJ_LOCK], Kit.Store.Passes[DJ_LOCK]
 	local view = ProfileState.view()
 	local b = MixLinePanel.balance(if view ~= nil then view.balance else nil, lock.Moon)
-	local T = Kit.MoonPanel
 	return {
-		price = MoonRules.price(lock.Moon, T),
-		pass = if pass.Id ~= nil and ProfileState.canBuy() then MoonRules.robux(pass.Robux, T) else nil,
+		moon = lock.Moon,
+		robux = if pass.Id ~= nil and ProfileState.canBuy() then pass.Robux else nil,
 		passName = pass.Name,
-		balanceLabel = T.ButtonText,
-		now = if b.now ~= nil then MoonRules.number(b.now, T.Thousands) else nil,
-		after = if b.after ~= nil then MoonRules.number(b.after, T.Thousands) else nil,
+		now = b.now,
+		after = b.after,
 		short = b.short,
 	}
 end
@@ -281,11 +278,12 @@ local function draw(model: MixLinePanel.Model, now: number)
 	end
 	local display = DjLinePanelView.display()
 	local p = MixLinePanelLayout.scale(screenSize().Y, display)
-	local laid = MixLinePanelLayout.panel(model.rows, display, LOOK, phone, DjLinePanelView.measure)
+	local laid = MixLinePanelLayout.panel(model.rows, display, LOOK, DjLinePanelView.measure)
+	local box = MixLinePanelLayout.box(laid, display)
 	local rect = MixLinePanelLayout.place({
 		viewH = HudViewport.area(gui).Y,
 		hud = hudScale(),
-		panel = { w = laid.w * p, h = laid.h * p },
+		panel = { w = box.w * p, h = box.h * p },
 		right = r.right,
 		discTop = r.discTop,
 		topbar = 0,
@@ -321,7 +319,7 @@ local function refresh()
 		extra = MixLinePanel.extraOf(playerGet),
 		now = now,
 		ask = flow.ask,
-		unlock = unlockWords(),
+		unlock = unlockOf(),
 		loading = config == nil,
 		refused = MixLinePress.look(flow.press, now) == MixLinePress.Look.Refused,
 	})
