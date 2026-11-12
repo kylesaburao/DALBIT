@@ -1037,3 +1037,11 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
        rail and shift pill don't hide whenever the pill shows.
     4. When the solve hides a pinned Roblox control (the thumbstick, jump, RUN), one glue step disables it until it
        shows again.
+181. **HANMADANG player DJ placement and safety** (the director's calls, 2026-11-11, from g4's survey; within item
+    147.2's "Main set, NPC stay but they don't speak or say anything. Just animate"):
+    1. While a player holds the decks at Set01, the NPC DJs at stands 2 and 3 step back 1.5 studs off the counter at
+       runtime (no geometry change) and keep animating; the player stands at the set's centre, and a B2B guest at
+       stand 2 or 3 on their deck's side.
+    2. At a call-up, the hold finishes any NPC walk and walks the group to Set01, so they animate beside the player.
+    3. The flash cap holds at any tempo: the moving heads' cap (VenueHeadLevels) scales by PlaybackSpeed, so +12%
+       tempo never raises a flash rate above MaxRate. FlashGuard itself is unchanged.
