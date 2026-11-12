@@ -250,3 +250,4 @@
 {"id":"g2:296","writer":"g2","seq":296,"t":"2026-11-12T18:12:11.262Z","task":"g2:brief61-fix4d","kind":"done","result":"pass","sha":"6876c3ca2"}
 {"id":"g2:297","writer":"g2","seq":297,"t":"2026-11-12T20:21:20.620Z","task":"g2:brief61-193server","kind":"start","owner":"g2","title":"I2: brief 61 item 193 server side (echo, per-control limit, sampled after press)","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":86430}
 {"id":"g2:298","writer":"g2","seq":298,"t":"2026-11-12T20:22:38.011Z","task":"g2:brief61-193local","kind":"start","owner":"g2","title":"I1: MixLocal, DeckMath.syncTempo, MixJudge.levelsAt (item 193)","expect_s":5400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":89092}
+{"id":"g2:299","writer":"g2","seq":299,"t":"2026-11-12T20:35:34.594Z","task":"g2:brief61-193server","kind":"done","result":"pass","sha":"96201c3b4"}
