@@ -155,6 +155,11 @@ at load), box (a world axis-aligned box or rect, which a yaw breaks), other. The
 - `club/client/ConePlaces.luau:55, 60` - `around`/`side` on world X/Z, beside RigCache's and ClubRigFixtures' plate
   angles - other
 - `studio/Workspace.README.lua` - the Updraft and weather text still describes the old terms - other
+- `club/ClubLifeGeo.luau` (planOf, djSpot, routeFeet, worldDir now on the frame) - clubMin/Max, the vestibule box,
+  pitCenter/pitRadii, ClubSpots given Kit.world; and their users `ClubLifeSetup:100-104`, `ClubLifeExit:111`,
+  `ClubLifeTrip:210`, `ClubLifeDancer:440` - box, forward
+- `club/client/RigCache.luau` pit box, VipLo/VipHi, cfg.pitMin; `ClubMoments:34`; `ClubBlasts:406, 418`; InlayTiles
+  ordering - box, forward
 
 #### S files that must stay on the site mapping (Kit.world / own mapping)
 Context/* (12 files, District, SkyGarden, Shophouse...), streets/StreetRoute+Streets.server, club/Venue* (VenueStageParts/Swaps/Setup, VenueFloor, VenueConfig), client VenueAt/StadiumRings/StadiumDjStands/StadiumMoments/StadiumBlastsPlan/SeoulManifest/BeamLimit, sky/SkyTeleports, sky/client/DryZone, lifts tower banks (LiftTowers, LiftTowerRows, LiftFields), MixVenues/MixVenueProbe, Bars.server:409-419, Kit ExtraTeleports and G/181 teleports.
