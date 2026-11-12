@@ -1,8 +1,8 @@
 --!strict
--- MixDanger: the DANGER ring colour of the hall DJ's buttons (LEAVE DECKS, REMOVE DJ, REMOVE AND BAR), one place for the panel and
--- the line HUD. It is Kit.Display's button danger ring (ButtonDangerRing); while the kit has none it is nil and the caller keeps
--- its own ring and warns once (it holds the warning state; this module holds none). HudChips with role Danger (g1's
--- origin/g1-roles) replaces this fallback once it is on main.
+-- MixDanger: the DANGER ring colour of the hall DJ panel's buttons (LEAVE DECKS, REMOVE DJ, REMOVE AND BAR; the line HUD's
+-- buttons take their role's, HudChips with role Danger). It is Kit.Display's button danger ring (ButtonDangerRing); while
+-- the kit has none it is nil and the caller keeps its own ring and warns once (it holds the warning state; this module
+-- holds none). HudChips with role Danger (g1's origin/g1-roles) replaces this fallback once it is on main.
 --   MixDanger.ring() -> Color3?
 --   MixDanger.MISSING                  the words a caller's warning gives: "Kit.Display has no ButtonDangerRing"
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixDanger. Mirror of studio/player/client/MixDanger.luau.

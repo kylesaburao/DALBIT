@@ -14,6 +14,7 @@ local HudLayout = require("../client/HudLayout")
 local LeftStackRules = require("../client/LeftStackRules")
 local MixLineNames = require("../../services/ReplicatedStorage/DalbitMix/MixLineNames")
 local MixLineView = require("../../services/ReplicatedStorage/DalbitMix/MixLineView")
+local MixConfig = require("../../services/ReplicatedStorage/DalbitMix/MixConfig")
 local MixNames = require("../../services/ReplicatedStorage/DalbitMix/MixNames")
 local MixPanelConfig = require("../../services/ReplicatedStorage/DalbitMix/MixPanelConfig")
 local SettingsRules = require("../client/SettingsRules")
@@ -40,8 +41,24 @@ local D = Kit.Display
 local Words, LineState, PartKind = MixNames.Words, MixNames.LineState, MixLineView.PartKind
 local L: LeftStackRules.Spacing =
 	{ ScreenMargin = D.ScreenMargin, RowGap = D.RowGap, ButtonSize = D.ButtonSize, ButtonGap = D.ButtonGap }
-local R: LeftStackRules.RowSpacing =
-	{ StripPaddingX = D.StripPaddingX, SectionGap = D.SectionGap, RowGap = D.RowGap, ChipHeight = D.ChipHeight }
+local R: LeftStackRules.RowSpacing = {
+	PadLeft = D.PanelPadding,
+	PadRight = D.Unit,
+	PadEnd = D.PanelPadding,
+	PadY = D.Unit,
+	SectionGap = D.SectionGap,
+	RowGap = D.RowGap,
+	ChipHeight = D.ChipHeight,
+}
+local C: LeftStackRules.CardSpacing = {
+	PadX = D.PanelPadding,
+	PadY = D.SectionGap,
+	Gap = D.RowGap,
+	HeadGap = D.SectionGap,
+	WordHeight = D.MessageTextSize,
+	LineHeight = D.LabelHeight,
+	Hairline = D.Hairline,
+}
 
 -- the screen-size matrix (ui-loop stage 2 metric 1) and the two MacBook windows of brief 61 items 141 and 149, viewport px
 local MATRIX: { { number } } =
@@ -97,6 +114,11 @@ local function worstRows(alternates: boolean?): { MixLineView.Row }
 		notice = longestWord(),
 		setWord = Words.GreatSet,
 		setWordEndsAt = LATER,
+		setOutcome = MixLineNames.Outcome.Completed,
+		setGrades = table.concat(table.create(MixConfig.Turn.Songs, Words.Smooth), Words.GradeSeparator),
+		setShift = 9999,
+		setJobs = 9999,
+		barEndsAt = nil,
 	}
 	local rows = MixLineView.model(strip, mine, NOW, true).rows
 	if alternates ~= true then
@@ -122,17 +144,48 @@ local function worstRows(alternates: boolean?): { MixLineView.Row }
 	return rows
 end
 
--- a row's parts' widths, reference px
-local function widths(row: MixLineView.Row): { number }
-	local out: { number } = {}
+local function estimate(text: string, px: number): number
+	return HudLayout.estimateWidth(text, px, D.TextAdvanceEstimate)
+end
+
+-- a row's parts' widths, reference px (a part's reserve when it has one: the widest words it takes), and which are buttons
+-- (their words at LabelTextSize, ChipPaddingX each side; words at ChipTextSize)
+local function widths(row: MixLineView.Row): ({ number }, { boolean })
+	local out: { number }, buttons: { boolean } = {}, {}
 	for _, part in row.parts do
-		local w = HudLayout.estimateWidth(part.text, D.ChipTextSize, D.TextAdvanceEstimate)
-		if part.kind == PartKind.Button then
-			w += 2 * D.ChipPaddingX
-		end
+		local words = if part.reserve ~= nil then part.reserve else part.text
+		local isButton = part.kind == PartKind.Button
+		local w = if isButton
+			then estimate(words, D.LabelTextSize) + 2 * D.ChipPaddingX
+			else estimate(words, D.ChipTextSize)
 		table.insert(out, w)
+		table.insert(buttons, isButton)
 	end
-	return out
+	return out, buttons
+end
+
+-- a row's box at `room` reference px: its plate, or the turn-end card's box
+local function boxOf(row: MixLineView.Row, room: number): { w: number, h: number, lines: number }
+	local card = row.card
+	if card ~= nil then
+		local head = { estimate(card.word, D.MessageTextSize) }
+		if card.detail ~= nil then
+			table.insert(head, estimate(card.detail, D.LabelTextSize))
+		end
+		local pay: { number } = {}
+		for _, line in card.lines do
+			table.insert(pay, estimate(line.label, D.LabelTextSize) + C.HeadGap + estimate(line.value, D.LabelTextSize))
+		end
+		local action = card.action
+		local size = if action ~= nil
+			then { w = estimate(action.text, D.LabelTextSize) + 2 * D.ChipPaddingX, h = D.MainButtonHeight }
+			else nil
+		local box = LeftStackRules.card(C, head, pay, size, room)
+		return { w = box.w, h = box.h, lines = if box.split then 2 else 1 }
+	end
+	local w, buttons = widths(row)
+	local box = LeftStackRules.row(w, room, R, buttons)
+	return { w = box.w, h = box.h, lines = #box.lines }
 end
 
 -- where the cards stand on a w x h screen under a chat window reaching `chatBottom` of the GUI (nil: none): each card's box
@@ -149,7 +202,7 @@ local function place(w: number, h: number, chatBottom: number?): Placed
 	local boxes: { LeftStackRules.Box } = {}
 	local y = top
 	for _, row in worstRows(true) do
-		local box = LeftStackRules.row(widths(row), room, R)
+		local box = boxOf(row, room)
 		table.insert(boxes, { x = x, y = y, w = box.w * s, h = box.h * s })
 		y += (box.h + D.RowGap) * s
 	end
@@ -230,25 +283,80 @@ test("column: the cards stack downward, RowGap apart, none over another", functi
 	end)
 end)
 
-test("wrap: a card wider than its room breaks into lines; one that fits keeps one ChipHeight line", function()
-	local one = LeftStackRules.row({ 100, 50 }, 1000, R)
-	expect(#one.lines == 1, "a card that fits wrapped")
-	expect(one.w == 100 + R.SectionGap + 50 + 2 * R.StripPaddingX, "one line's width")
-	expect(one.h == R.ChipHeight + 2 * R.RowGap, "one line's height is rowLook's")
-	local room = 2 * R.StripPaddingX + 100 + R.SectionGap + 40
-	local two = LeftStackRules.row({ 100, 50, 30 }, room, R)
-	expect(#two.lines == 2 and two.lines[1][1] == 1 and two.lines[2][1] == 2 and two.lines[2][2] == 3, "the lines")
-	expect(two.xs[2] == R.StripPaddingX and two.line[3] == 2, "a new line starts at the padding")
-	expect(two.h == 2 * R.ChipHeight + 3 * R.RowGap, "two lines RowGap apart inside the insets")
-	expect(two.w <= room, "the card is wider than its room")
-end)
+test(
+	"plate (BC-CARDS-8, the HallStrip board): a line is ChipHeight with a Unit above and below, PanelPadding in on the left, a Unit after a last button, PanelPadding after last words, fully round while one line",
+	function()
+		local one = LeftStackRules.row({ 100, 50 }, 1000, R, { false, true })
+		expect(#one.lines == 1 and one.round, "a card that fits wrapped, or is not round")
+		expect(one.h == D.ChipHeight + 2 * D.Unit, "one line is " .. one.h .. " tall, not the board's 52")
+		expect(one.xs[1] == D.PanelPadding, "the first part stands PanelPadding in")
+		expect(one.w == D.PanelPadding + 100 + R.SectionGap + 50 + D.Unit, "a last button nests a Unit from the end")
+		local words = LeftStackRules.row({ 100, 50 }, 1000, R, { true, false })
+		expect(words.w == D.PanelPadding + 100 + R.SectionGap + 50 + D.PanelPadding, "last words keep PanelPadding")
+		local room = R.PadLeft + 100 + R.SectionGap + 40 + R.PadEnd
+		local two = LeftStackRules.row({ 100, 50, 30 }, room, R)
+		expect(#two.lines == 2 and two.lines[1][1] == 1 and two.lines[2][1] == 2 and two.lines[2][2] == 3, "the lines")
+		expect(two.xs[2] == R.PadLeft and two.line[3] == 2, "a new line starts at the padding")
+		expect(two.h == 2 * R.ChipHeight + R.RowGap + 2 * R.PadY, "two lines RowGap apart inside the insets")
+		expect(not two.round, "a wrapped card takes CornerRadius corners")
+		expect(two.w <= room, "the card is wider than its room")
+	end
+)
+
+test(
+	"reserve (item 154.3): a card's lines are set at its first lay from its widest words, so measuring its parts or a count's new digit never wraps it again",
+	function()
+		local tally = string.format(Words.VoteTally, 9, 23)
+		local reserve = string.format(Words.VoteTally, 99, 99)
+		local clock = MixLineView.clock(24)
+		local wordsNow = { estimate(tally, D.ChipTextSize), estimate(clock, D.ChipTextSize) }
+		local widest = { estimate(reserve, D.ChipTextSize), estimate(clock, D.ChipTextSize) }
+		-- a room the tally and its clock fit on one line now, but not at their widest
+		local room = R.PadLeft + wordsNow[1] + R.SectionGap + wordsNow[2] + R.PadEnd + 1
+		expect(#LeftStackRules.row(wordsNow, room, R).lines == 1, "the case: one line now")
+		local lineOf = LeftStackRules.wrap(widest, room, R)
+		local first = LeftStackRules.row({ 0, 0 }, room, R, nil, lineOf) -- the first lay, nothing measured yet
+		local measured = LeftStackRules.row(wordsNow, room, R, nil, lineOf)
+		local grown = LeftStackRules.row(widest, room, R, nil, lineOf)
+		expect(
+			first.h == measured.h and measured.h == grown.h,
+			"the card's height moved as its words were measured or grew"
+		)
+		expect(grown.h == 2 * R.ChipHeight + R.RowGap + 2 * R.PadY, "it reserves the wrapped height from the start")
+	end
+)
+
+test(
+	"card: the worst-case turn-end card fits its room at every matrix size and keeps one height while it shows",
+	function()
+		for _, size in MATRIX do
+			local s = scaleOf(size[2])
+			local room = LeftStackRules.room(size[1], L, s) / s
+			for _, row in worstRows() do
+				if row.card ~= nil then
+					local box = boxOf(row, room)
+					expect(box.w <= room, string.format("%dx%d: the card is wider than its room", size[1], size[2]))
+				end
+			end
+		end
+		local room = 400
+		local fixed = LeftStackRules.card(C, { 100, 300 }, { 80, 80 }, { w = 120, h = D.MainButtonHeight }, room)
+		local ticked = LeftStackRules.card(C, { 100, 300 }, { 80, 80 }, { w = 130, h = D.MainButtonHeight }, room)
+		expect(fixed.h == ticked.h, "a wider action word changed the card's height")
+		local oneLine = LeftStackRules.card(C, { 100, 120 }, { 80 }, nil, room)
+		expect(
+			oneLine.h == 2 * C.PadY + C.WordHeight + C.Gap + C.Hairline + C.Gap + C.LineHeight and not oneLine.split,
+			"the card's rows: padding, the word, the hairline, a pay line"
+		)
+	end
+)
 
 test("wrap: no part of a worst-case card is wider than its room's line at any matrix size", function()
 	for _, size in MATRIX do
 		local s = scaleOf(size[2])
-		local inner = LeftStackRules.room(size[1], L, s) / s - 2 * R.StripPaddingX
+		local inner = LeftStackRules.room(size[1], L, s) / s - R.PadLeft - R.PadEnd
 		for _, row in worstRows(true) do
-			for _, w in widths(row) do
+			for _, w in (widths(row)) do
 				expect(w <= inner, string.format("%dx%d: a %.1f px part in a %.1f px line", size[1], size[2], w, inner))
 			end
 		end
@@ -256,7 +364,7 @@ test("wrap: no part of a worst-case card is wider than its room's line at any ma
 end)
 
 test("kept: a card never gets shorter while the stack is up, whatever its words do (item 145)", function()
-	local look = R.ChipHeight + 2 * R.RowGap
+	local look = R.ChipHeight + 2 * R.PadY
 	expect(LeftStackRules.kept(look, nil) == look, "nothing kept yet: the height the parts need")
 	expect(LeftStackRules.kept(look, look + 52) == look + 52, "a taller kept height stays")
 	expect(LeftStackRules.kept(look + 52, look) == look + 52, "a card that grows keeps its new height")
@@ -264,7 +372,7 @@ test("kept: a card never gets shorter while the stack is up, whatever its words 
 	-- result (the one-line look); its kept height never falls, so no card under it rises
 	local s = scaleOf(375)
 	local room = LeftStackRules.room(667, L, s) / s
-	local inner = room - 2 * R.StripPaddingX
+	local inner = room - R.PadLeft - R.PadEnd
 	local name = string.rep("W", 20)
 	local invite =
 		{ HudLayout.estimateWidth(string.format(Words.B2bWith, name), D.ChipTextSize, D.TextAdvanceEstimate) }
@@ -324,7 +432,7 @@ local function wrapsAt(w: number, h: number): number
 			NOW,
 			true
 		).rows
-		if #LeftStackRules.row(widths(rows[1]), room, R).lines > 1 then
+		if boxOf(rows[1], room).lines > 1 then
 			return n
 		end
 	end
@@ -339,8 +447,8 @@ for _, size in MATRIX do
 	local lines: { string } = {}
 	local height = -D.RowGap
 	for _, row in worstRows() do
-		local box = LeftStackRules.row(widths(row), LeftStackRules.room(size[1], L, s) / s, R)
-		table.insert(lines, tostring(#box.lines))
+		local box = boxOf(row, LeftStackRules.room(size[1], L, s) / s)
+		table.insert(lines, tostring(box.lines))
 		height += box.h + D.RowGap
 	end
 	print(

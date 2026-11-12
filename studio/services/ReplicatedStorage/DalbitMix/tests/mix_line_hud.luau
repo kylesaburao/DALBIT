@@ -306,6 +306,26 @@ test(
 	end
 )
 
+test(
+	"gamepad focus goes to the card's REJOIN DJ LINE once the card shows (Metrics: focus after each state change), never to a disabled button or with no gamepad",
+	function()
+		local ends = NOW + 15
+		local open = cardOf(
+			MixLineView.model(strip({}), mine({ [M.SetWord] = Words.SetDone, [M.SetWordEndsAt] = ends }), NOW, true)
+		)
+		expect(MixLineView.takesFocus(open, true, true), "a shown card with REJOIN takes the gamepad's focus")
+		expect(
+			not MixLineView.takesFocus(open, false, true),
+			"a card hidden under the open DJ panel takes no focus yet"
+		)
+		expect(not MixLineView.takesFocus(open, true, false), "no focus moves without a gamepad")
+		local barred = mine({ [M.SetWord] = Words.Skipped, [M.SetWordEndsAt] = ends, [M.BarEndsAt] = NOW + 600 })
+		local card = cardOf(MixLineView.model(strip({}), barred, NOW, true))
+		expect(not MixLineView.takesFocus(card, true, true), "focus on a disabled DJ LINE BACK IN")
+		expect(not MixLineView.takesFocus(nil, true, true), "focus with no card")
+	end
+)
+
 test("a stranger with nothing to say gets no rows", function()
 	expect(#MixLineView.model(strip({}), STRANGER, NOW, true).rows == 0, "rows drawn for nothing")
 end)

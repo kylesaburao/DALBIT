@@ -31,6 +31,9 @@
 --       (SHIFT and JOBS for a completed turn, SHIFT alone otherwise; +N MOON, or NONE when nothing was paid) and the action:
 --       REJOIN DJ LINE (Primary, JoinLine) for a player out of the line, the disabled DJ LINE BACK IN <clock> while a vote's bar
 --       runs, none for a player in the line or on the decks. No clock shows the card's own end.
+--   MixLineView.takesFocus(card, shown, gamepad) -> boolean   the card's action takes the gamepad's focus (the Metrics board:
+--       the turn-end card's REJOIN DJ LINE): a card whose action can be pressed, once it shows on the screen, with a gamepad
+--       in use; never a disabled action
 -- Types: Strip, Mine, Result, SetCard, Part, Row, Card, PayLine, Model. Names: RowId, PartKind, PartRole.
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineView. Tested through the server's tests/mix_line.luau and tests/mix_line_hud.luau.
 local MixConfig = require("./MixConfig")
@@ -388,6 +391,11 @@ local function setCard(mine: Mine, now: number): CardDraft?
 	end
 	card.action = cardAction(mine, now, changes)
 	return { card = card, changes = changes }
+end
+
+function MixLineView.takesFocus(card: Card?, shown: boolean, gamepad: boolean): boolean
+	local action = if card ~= nil then card.action else nil
+	return shown and gamepad and action ~= nil and action.kind == PartKind.Button and action.verb ~= nil
 end
 
 function MixLineView.model(strip: Strip, mine: Mine, now: number, inHall: boolean): Model
