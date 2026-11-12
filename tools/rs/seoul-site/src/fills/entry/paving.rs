@@ -12,7 +12,7 @@ use crate::facts::Surface;
 use crate::fills::plaza::slab::{Rules, Slab, boulevard};
 use crate::names::rows::family;
 use crate::names::rows::finish as look;
-use crate::pieces::put::BOLLARD;
+use crate::pieces::kinds::BOLLARD;
 use crate::primaries::view::SiteView;
 
 /// The entry plaza's frame: where its paving starts (`x0`), the boulevard's edges and the drum's edge less a joint.
