@@ -46,6 +46,8 @@ body { background: var(--bg); color: var(--fg); font-family: var(--mono); font-s
     <button type="button" id="b-needle" data-v="needle">NEEDLE</button>
     <button type="button" id="b-gate" data-v="gate">SKY GATE</button>
     <button type="button" id="b-park" data-v="gate-park">PARK</button>
+    <button type="button" id="b-stadium" data-v="stadium">STADIUM</button>
+    <button type="button" id="b-roof" aria-pressed="true">ROOF</button>
     <button type="button" id="b-generic" data-v="generic">GENERIC</button>
     <span class="gap"></span>
     <button type="button" id="b-close" aria-pressed="false">CLOSE</button>
@@ -129,6 +131,114 @@ function insidePoly(poly, x, z) {
   return true;
 }
 function fpt(f, u, d) { return [f.a[0] + f.e[0] * u + f.n[0] * d, f.a[1] + f.e[1] * u + f.n[1] * d]; }
+function clipHP(poly, px, pz, nx, nz) {   // keeps the part where (p - P) . n <= 0; convex in, convex out
+  var n = poly.length, out = [];
+  for (var i = 0; i < n; i++) {
+    var a = poly[i], b = poly[(i + 1) % n], da = (a[0] - px) * nx + (a[1] - pz) * nz, db = (b[0] - px) * nx + (b[1] - pz) * nz;
+    if (da <= 1e-9) out.push(a);
+    if ((da <= 1e-9) !== (db <= 1e-9)) { var t = da / (da - db); out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]); }
+  }
+  return out;
+}
+
+/* ---------- the towers' real sites and the stadium's envelope: data every build reads ----------
+   Plan coordinates are the Seoul plan's (x, y), heights in studs above the street. A tower's study frame maps to the plan by
+   plan = centre + (x cos t + z sin t, x sin t - z cos t), t its turn about +y; the Roblox world is (plan x, height, -plan y).
+   The envelope no tower piece may enter: inside the drum's outer line from the street to the roof's top skin (the drum's top
+   where no roof is over it), and inside the roof's plan from its underside (S - depth) to its top skin (S + skin). S is the
+   roof shell's deck height, sampled on a 20-stud grid about the root; the outline is the roof's plan edge. */
+var SITES = {
+  gust: { c: [1460.116, 231.491], yaw: 29.072 },
+  needle: { c: [2252.067, -200], yaw: 270 },
+  gate: { c: [1468.864, -616.338], yaw: -209.037 }
+};
+var STADIUM = {
+  root: [1700, -200], drumR: 250, outerR: 252.99, drumTop: 67, skin: 1.3, depth: 16.37, step: 20, half: 15,
+  outline: [[1976.5,-285.3],[1976.5,-114.7],[1973.2,-106.2],[1969.8,-98],[1966,-89.8],[1962,-81.7],[1957.8,-73.8],[1953.4,-66],[1948.7,-58.4],[1943.8,-51],[1938.7,-43.7],[1933.4,-36.5],[1927.9,-29.5],[1922.2,-22.7],[1916.4,-16.1],[1910.3,-9.7],[1904.1,-3.4],[1897.7,2.7],[1891.1,8.6],[1884.4,14.3],[1877.5,19.8],[1870.5,25.1],[1863.3,30.2],[1856,35],[1848.6,39.7],[1841,44.2],[1833.3,48.5],[1825.5,52.5],[1817.6,56.4],[1809.6,60],[1801.5,63.4],[1793.3,66.5],[1785,69.4],[1776.6,72.1],[1768.1,74.6],[1759.6,76.8],[1751,78.8],[1742.3,80.5],[1733.6,82],[1724.8,83.2],[1716,84.2],[1707.1,84.9],[1698.2,85.3],[1689.3,85.5],[1680.4,85.4],[1671.5,85.1],[1662.6,84.5],[1653.7,83.5],[1644.8,82.4],[1635.9,80.9],[1486.6,-2.1],[1481,-9.2],[1475.6,-16.5],[1470.5,-23.9],[1465.6,-31.5],[1460.9,-39.2],[1456.5,-47],[1452.3,-55],[1448.4,-63],[1444.7,-71.1],[1441.2,-79.3],[1438,-87.7],[1435,-96],[1432.3,-104.5],[1429.8,-113],[1427.5,-121.5],[1425.5,-130.1],[1423.8,-138.8],[1422.2,-147.4],[1420.9,-156.2],[1419.9,-164.9],[1419.1,-173.7],[1418.5,-182.4],[1418.1,-191.2],[1418,-200],[1418.1,-208.8],[1418.5,-217.6],[1419.1,-226.3],[1419.9,-235.1],[1420.9,-243.8],[1422.2,-252.6],[1423.8,-261.2],[1425.5,-269.9],[1427.5,-278.5],[1429.8,-287],[1432.3,-295.5],[1435,-304],[1438,-312.4],[1441.2,-320.6],[1444.7,-328.9],[1448.4,-337],[1452.3,-345],[1456.5,-353],[1460.9,-360.8],[1465.6,-368.5],[1470.5,-376.1],[1475.6,-383.5],[1481,-390.8],[1486.6,-397.9],[1513.5,-403.9],[1520.4,-400],[1530.8,-409.5],[1530.4,-410.9],[1524.1,-418.8],[1635.9,-480.9],[1644.8,-482.3],[1653.7,-483.5],[1662.6,-484.4],[1671.5,-485],[1680.4,-485.4],[1689.3,-485.5],[1698.2,-485.3],[1707.1,-484.9],[1716,-484.1],[1724.8,-483.2],[1733.6,-482],[1742.3,-480.5],[1751,-478.8],[1759.6,-476.8],[1768.1,-474.6],[1776.6,-472.1],[1785,-469.4],[1793.3,-466.5],[1801.5,-463.4],[1809.6,-460],[1817.6,-456.4],[1825.5,-452.5],[1833.3,-448.5],[1841,-444.2],[1848.6,-439.7],[1856,-435.1],[1863.3,-430.2],[1870.5,-425.1],[1877.5,-419.8],[1884.4,-414.3],[1891.1,-408.6],[1897.7,-402.7],[1904.1,-396.6],[1910.3,-390.3],[1916.4,-383.9],[1922.2,-377.3],[1927.9,-370.5],[1933.4,-363.5],[1938.8,-356.3],[1943.8,-349],[1948.7,-341.6],[1953.4,-334],[1957.8,-326.2],[1962,-318.3],[1966,-310.2],[1969.8,-302.1],[1973.2,-293.8]],
+  grid: [[26.4,41.6,58.9,71,80.8,89.2,96.4,102.6,107.9,112.4,116.1,119,121.3,123,123.9,124.2,123.9,123,121.3,119,116.1,112.4,107.9,102.6,96.4,89.2,80.8,71,58.9,41.9,30.2],[29.9,44.8,59,74.8,85.7,94.5,101.9,108.3,113.6,118.2,121.9,124.9,127.2,128.8,129.8,130.1,129.8,128.8,127.2,124.9,121.9,118.2,113.6,108.3,101.9,94.5,85.7,74.8,59,48.1,36.7],[29.6,48.1,62,75.7,89.5,99.1,106.9,113.4,118.9,123.5,127.3,130.3,132.5,134.2,135.1,135.4,135.1,134.2,132.5,130.3,127.3,123.5,118.9,113.4,106.9,99.1,89.5,75.7,64.8,54.2,43.1],[49.4,48.7,65,77.9,90.9,102.8,111.3,118.1,123.8,128.4,132.2,135.2,137.6,139.2,140.2,140.5,140.2,139.2,137.6,135.2,132.2,128.4,123.8,118.1,111.3,102.8,90.9,80.3,70.5,60.2,49.4],[55.5,66,66.5,80.7,92.5,104.7,114.8,122,128,132.9,136.8,139.8,142.2,143.8,144.8,145.1,144.8,143.8,142.2,139.8,136.8,132.9,128,122,114.8,104.7,94.6,85.6,76,66,55.5],[61.4,71.7,81.4,82.8,93.2,105.9,116.5,125.2,131.8,136.9,140.9,144.1,146.4,148,149,149.3,149,148,146.4,144.1,140.9,136.9,131.8,125.2,117,107.6,99.4,90.6,81.4,71.7,61.4],[67.2,77.1,86.6,95.6,97.8,105.4,118.1,127.3,134.8,140.4,144.6,147.8,150.1,151.7,152.7,153,152.7,151.7,150.1,147.8,144.6,140.4,134.9,127.8,120,112,104,95.5,86.6,77.1,67.2],[72.8,82.5,91.6,100.3,108.5,114,120.9,129,136.9,143.1,147.5,150.9,153.3,155,156,156.3,156,155,153.3,150.9,147.5,143.1,137.3,130.4,123.4,116.2,108.5,100.3,91.6,82.5,72.8],[78.2,87.6,96.5,104.9,112.9,119.7,125.7,131.7,139,145.2,149.8,153.4,155.9,157.7,158.8,159.1,158.8,157.7,156,153.5,150.1,145.6,139.9,133.5,127.1,120.3,112.9,104.9,96.5,87.6,78.2],[83.5,92.6,101.2,109.4,117.1,124.2,130.4,136,142.1,147.8,152.4,155.8,158.4,160.1,161.1,161.5,161.2,160.2,158.4,156,152.6,148.2,142.8,136.9,130.7,124.2,117.1,109.4,101.2,92.6,83.5],[88.6,97.5,105.8,113.8,121.1,127.9,134.2,139.8,145.4,150.6,154.9,158.3,160.7,162.3,163.3,163.6,163.3,162.4,160.8,158.4,155.1,150.9,145.8,140.2,134.2,127.9,121.1,113.8,105.8,97.5,88.6],[93.6,102.2,110.3,117.9,124.9,131.4,137.6,143.2,148.6,153.5,157.5,160.6,162.9,164.4,165.2,165.5,165.3,164.4,163,160.7,157.6,153.7,148.8,143.4,137.6,131.4,124.9,117.9,110.3,102.2,93.6],[101.8,108.5,115.9,122.6,129,135,141.1,146.5,151.5,156,159.7,162.6,164.8,166.2,166.9,167.2,166.9,166.2,164.8,162.7,159.8,156.1,151.6,146.6,141.1,135.1,129,122.6,115.9,108.6,101.8],[108.5,115.7,121.9,128.1,133.9,139.3,144.5,149.4,153.9,158,161.4,164.1,166.1,167.4,168.2,168.5,168.2,167.4,166.1,164.2,161.5,158.1,154,149.4,144.5,139.3,133.9,128.1,121.9,115.7,108.5],[112.8,119.8,126.3,132.4,138,143,147.5,151.8,155.8,159.4,162.5,165,166.9,168.2,169,169.2,169,168.2,166.9,165.1,162.6,159.4,155.8,151.8,147.5,143,138,132.4,126.3,119.9,112.8],[115.7,122.6,129,135,140.5,145.4,149.6,153.5,157,160.2,163.1,165.4,167.2,168.5,169.2,169.5,169.2,168.5,167.2,165.4,163.1,160.3,157.1,153.5,149.6,145.4,140.5,135,129,122.7,115.7],[117.7,124.4,130.6,136.5,141.8,146.6,150.8,154.5,157.7,160.6,163.1,165.2,166.9,168.2,169,169.2,169,168.2,166.9,165.2,163.1,160.6,157.7,154.5,150.8,146.6,141.8,136.5,130.7,124.4,117.7],[118.8,125.4,131.5,137.1,142.3,147,151.2,154.7,157.8,160.4,162.7,164.6,166.2,167.4,168.2,168.5,168.2,167.5,166.2,164.6,162.7,160.4,157.8,154.8,151.2,147,142.3,137.1,131.5,125.4,118.8],[119.1,125.6,131.6,137.1,142.2,146.7,150.8,154.3,157.3,159.8,161.8,163.5,165,166.2,166.9,167.2,166.9,166.2,165,163.5,161.8,159.8,157.3,154.3,150.8,146.7,142.2,137.1,131.6,125.6,119.1],[118.8,125.2,131,136.4,141.3,145.8,149.7,153.2,156.1,158.5,160.4,161.9,163.3,164.4,165.1,165.3,165.1,164.4,163.3,161.9,160.4,158.5,156.1,153.2,149.7,145.8,141.3,136.4,131,125.2,118.8],[117.8,124.1,129.8,135.1,139.9,144.2,148.1,151.4,154.3,156.6,158.3,159.7,160.9,161.8,162.4,162.7,162.4,161.8,160.9,159.7,158.3,156.6,154.3,151.4,148.1,144.2,139.9,135.1,129.8,124.1,117.8],[116.3,122.4,128,133.2,137.8,142.1,145.8,149.1,151.9,154.1,155.7,156.8,157.7,158.4,158.9,159.1,158.9,158.4,157.7,156.8,155.7,154.1,151.9,149.1,145.8,142.1,137.8,133.2,128,122.4,116.3],[114.1,120.1,125.6,130.7,135.2,139.3,143,146.2,148.8,151,152.4,153.3,153.8,154.2,154.5,154.6,154.5,154.2,153.8,153.3,152.4,151,148.8,146.2,143,139.3,135.2,130.7,125.6,120.1,114.1],[111.3,117.2,122.6,127.6,132,136,139.6,142.6,145.2,147.2,148.5,149,149.2,149.2,149.1,149.2,149.1,149.2,149.2,149,148.5,147.2,145.2,142.6,139.6,136,132,127.6,122.6,117.2,111.3],[107.9,113.7,119,123.9,128.2,132.1,135.5,138.4,140.8,142.7,143.9,144,143.6,143.2,142.9,142.9,142.9,143.2,143.6,144,143.9,142.7,140.8,138.4,135.5,132.1,128.2,123.8,119,113.7,107.9],[104,109.6,114.8,119.6,123.8,127.6,130.8,133.6,135.8,137.4,138.3,138.1,136.9,136.3,136.2,136.2,136.2,136.3,136.9,138.1,138.3,137.4,135.8,133.6,130.8,127.6,123.8,119.5,114.8,109.6,104],[99.4,105,110,114.7,118.8,122.4,125.5,128.1,130.1,131.5,131.9,131,129.6,129.1,129.1,129.1,129.1,129.1,129.6,131,131.9,131.5,130.1,128.1,125.5,122.4,118.8,114.7,110,105,99.4],[94.3,99.7,104.7,109.1,113.1,116.6,119.6,122,123.8,124.7,124.6,123.1,121.7,121.4,121.4,121.4,121.4,121.4,121.7,123.1,124.6,124.7,123.8,122,119.6,116.6,113.1,109.1,104.7,99.7,94.3],[88.5,93.8,98.7,103,106.8,110.2,112.9,115.1,116.7,117.4,116.7,114.3,113.1,113,113,113,113,113,113.1,114.3,116.7,117.4,116.7,115.1,112.9,110.2,106.8,103,98.7,93.8,88.5],[82.2,87.3,92,96.2,99.9,103,105.6,107.5,108.8,109,107.7,103.8,103.8,103.8,103.8,103.8,103.8,103.8,103.8,103.8,107.7,109,108.8,107.5,105.6,103,99.9,96.2,92,87.3,82.2],[75.2,80.2,84.8,88.8,92.3,95.3,97.6,99.2,100.1,99.8,97.2,94.1,94.1,94.1,94.1,94.1,94.1,94.1,94.1,94.1,97.2,99.8,100.1,99.2,97.6,95.3,92.3,88.8,84.8,80.2,75.2]],
+  // today's landing pieces on the drum side, kept as built; the study draws them as plain blocks in the STADIUM view only
+  passageTop: 27.67, jointTop: 67, deck: 105.43, seatHalf: 87,
+  joints: {
+    needle: [[1938.2, -273.5], [1978.5, -285.9], [1978.5, -114.1], [1938.2, -126.5]],
+    gust: [[1485.1, -0.6], [1517.2, -30.5], [1644.6, 43.1], [1635.5, 83.0]],
+    gate: [[1485.0, -399.4], [1635.5, -482.9], [1644.6, -443.1], [1517.2, -369.5]]
+  },
+  columns: {   // the rig's portal columns: plan x0, x1, y0, y1, top, and the top of the tower pilaster housing it (0: none)
+    needle: [[1964, 1980, -258, -243, 122.5, 0], [1964, 1980, -157, -142, 122.5, 0]],
+    gate: [[1511, 1530, -420, -401, 126.5, 0], [1599, 1616, -469, -453, 126.5, 132.5]],
+    gust: [[1599, 1616, 53, 69, 122.5, 128.5], [1511, 1530, 1, 20, 122.5, 128.5]]
+  },
+  spines: { gust: [1561.2, 40.5, 89.0, 105.4], gate: [1571.5, -422.6, 98.1, 114.3], needle: [1976.5, -200, 89.0, 105.4] },
+  tieBand: [74, 80]
+};
+function roofIn(px, py) {
+  var o = STADIUM.outline, n = o.length, c = false;
+  for (var i = 0, j = n - 1; i < n; j = i++) {
+    if ((o[i][1] > py) !== (o[j][1] > py) && px < o[i][0] + (py - o[i][1]) * (o[j][0] - o[i][0]) / (o[j][1] - o[i][1])) c = !c;
+  }
+  return c;
+}
+function roofS(px, py) {
+  var G = STADIUM, g = G.grid, m = 2 * G.half - 1, fx = (px - G.root[0]) / G.step + G.half, fy = (py - G.root[1]) / G.step + G.half;
+  var i = Math.min(m, Math.max(0, Math.floor(fx))), j = Math.min(m, Math.max(0, Math.floor(fy))), a = fx - i, b = fy - j;
+  return g[i][j] * (1 - a) * (1 - b) + g[i + 1][j] * a * (1 - b) + g[i][j + 1] * (1 - a) * b + g[i + 1][j + 1] * a * b;
+}
+function envTop(px, py) {                 // the envelope's top over a plan point; -Infinity where it has none
+  var G = STADIUM;
+  if (roofIn(px, py)) return roofS(px, py) + G.skin;
+  return Math.hypot(px - G.root[0], py - G.root[1]) < G.outerR ? G.drumTop : -Infinity;
+}
+function envHits(px, py, y0, y1) {        // does the envelope hold any of the heights y0..y1 over a plan point
+  var G = STADIUM, inDrum = Math.hypot(px - G.root[0], py - G.root[1]) < G.outerR;
+  if (roofIn(px, py)) { var S = roofS(px, py); return y0 < S + G.skin && (inDrum || y1 > S - G.depth); }
+  return inDrum && y0 < G.drumTop;
+}
+function siteEnv(key) {                   // a tower's site: study (x, z) to the plan and back, and the envelope in the study frame
+  var s = SITES[key], t = s.yaw * D2R, c = Math.cos(t), sn = Math.sin(t);
+  function plan(x, z) { return [s.c[0] + x * c + z * sn, s.c[1] + x * sn - z * c]; }
+  return {
+    plan: plan,
+    local: function (p) { var dx = p[0] - s.c[0], dy = p[1] - s.c[1]; return [dx * c + dy * sn, dx * sn - dy * c]; },
+    top: function (x, z) { var p = plan(x, z); return envTop(p[0], p[1]); },
+    hits: function (x, z, y0, y1) { var p = plan(x, z); return envHits(p[0], p[1], y0, y1); }
+  };
+}
+// where a tower's collar meets the stadium: the drum-side face of block 0, the stretch the envelope takes, the returns and the junction bay
+function stadiumBay(key, poly) {
+  var E = siteEnv(key), G = STADIUM, fs = edges(poly), rl = E.local(G.root), f = null, best = -Infinity, u, d, j;
+  fs.forEach(function (g) {
+    var m = fpt(g, g.L / 2, 0), dx = rl[0] - m[0], dz = rl[1] - m[1], q = (g.n[0] * dx + g.n[1] * dz) / Math.hypot(dx, dz);
+    if (g.tag === 'm' && q > best) { best = q; f = g; }
+  });
+  function uOf(p) { return (p[0] - f.a[0]) * f.e[0] + (p[1] - f.a[1]) * f.e[1]; }
+  // the stretch of the face where the envelope enters the collar's zone: 47 deep (the lifted eave's reach), street to the eave's lifted top
+  var h0 = Infinity, h1 = -Infinity;
+  for (u = 0; u <= f.L; u += 1) for (d = 1; d <= 47; d += 2) {
+    var p = fpt(f, u, d);
+    if (E.hits(p[0], p[1], 0, 146)) { if (u < h0) h0 = u; if (u > h1) h1 = u; break; }
+  }
+  // the returns stand at the bay-side flank of the nearest colonnade pier clear of that stretch by the eave return's own reach
+  var n = Math.max(1, Math.round(f.L / 75)), RET = 16, j0 = 0, j1 = n;
+  for (j = 0; j <= n; j++) if (f.L * j / n + 10 + RET <= h0) j0 = j;
+  for (j = n; j >= 0; j--) if (f.L * j / n - 10 - RET >= h1) j1 = j;
+  // the junction bay: whole pier bays round today's passage and joint block and the rig's portal columns (each with its fixture clearance)
+  var q0 = Infinity, q1 = -Infinity;
+  G.joints[key].forEach(function (pp) { var v = uOf(E.local(pp)); q0 = Math.min(q0, v - 4); q1 = Math.max(q1, v + 4); });
+  G.columns[key].forEach(function (cc) {
+    [[cc[0], cc[2]], [cc[0], cc[3]], [cc[1], cc[2]], [cc[1], cc[3]]].forEach(function (pp) { var v = uOf(E.local(pp)); q0 = Math.min(q0, v - 10); q1 = Math.max(q1, v + 10); });
+  });
+  var ja = j0 + 1, jb = j1 - 1;
+  for (j = j0 + 1; j < j1; j++) if (f.L * j / n + 10 <= q0) ja = j;
+  for (j = j1 - 1; j > j0; j--) if (f.L * j / n - 10 >= q1) jb = j;
+  var ur0 = f.L * j0 / n + 10, ur1 = f.L * j1 / n - 10, O = offset(poly, 25), ring = [], i;
+  for (i = 0; i < O.length; i++) {
+    ring.push(O[i]);
+    if (i === f.i) ring.push(fpt(f, ur0, 25), fpt(f, ur0, -30), fpt(f, ur1, -30), fpt(f, ur1, 25));
+  }
+  ring.tags = [];
+  for (i = 0; i < O.length; i++) { if (i === f.i) ring.tags.push('m', 'r', 'x', 'r', 'm'); else ring.tags.push(O.tags[i]); }
+  return { i: f.i, n: n, j0: j0, j1: j1, ja: ja, jb: jb, h0: h0, h1: h1, ur0: ur0, ur1: ur1, r0: f.L * ja / n + 10, r1: f.L * jb / n - 10, ring: ring, O: O };
+}
 
 /* ---------- geometry batches ---------- */
 var _m = new THREE.Matrix4(), _t = new THREE.Matrix4();
@@ -199,8 +309,13 @@ Tower.prototype.ring = function (mat, poly, y, prof, liftLen) {
   function mit(n1, n2) { var k = 1 + n1[0] * n2[0] + n1[1] * n2[1]; return [(n1[0] + n2[0]) / k, (n1[1] + n2[1]) / k]; }
   function g(t) { return t < 1 ? (1 - t) * (1 - t) : 0; }
   fs.forEach(function (f) {
+    if (f.tag === 'x') return;                                     // an open run: the ring stops either side of it
     var sl = f.prev.tag === 'c', el = f.next.tag === 'c', S = [];
     if (f.tag === 'c') { S.push([0, 1], [f.L / 2, 1.35], [f.L, 1]); }
+    else if (f.tag === 'r') {                                      // a return to the wall: it keeps the lift its run arrives with
+      var nb = f.prev.tag === 'x' ? f.next : f.prev, lv = liftLen > 0 && (nb === f.prev ? nb.prev : nb.next).tag === 'c' ? g(nb.L / liftLen) : 0;
+      S.push([0, lv], [f.L, lv]);
+    }
     else {
       var ss = [0, f.L];
       if (liftLen > 0) for (var k = 1; k <= 6; k++) { var s = liftLen * k / 6; if (s < f.L / 2 - 1) ss.push(s, f.L - s); }
@@ -302,16 +417,49 @@ function stack(yb, yt, target, plantMid) {                       // tiers of abo
   }
   return { tiers: tiers, plants: plants };
 }
-function collar(T, poly) {                                      // stone base collar to 130, 25 proud, with X accents
-  var O = offset(poly, 25);
-  T.prism('glass', poly, poly, 0, 110, { uv: 0.9 });
-  T.prism('stone', O, O, 0, 12);
-  T.prism('stone', O, O, 88, 110);
-  T.ring('giwa', O, 110, eaveProf(10, 20, 15, 10, 30), 80);
-  T.ring('line', O, 110, lipProf(10, 20, 15, 10), 80);
-  T.ring('oak', O, 91, function () { return [[0, 0], [1.2, 0], [1.2, 15], [0, 15]]; }, 0);
+function collarGlass(T, poly, bay, rec) {                       // the hall's glass, as prism('glass', poly, poly, 0, 110, { uv: 0.9 }) draws it (the same
+  var n = poly.length, fs = edges(poly), run = 0, y0 = 0, y1 = 110;   // random draws), with the junction bay set back to the tower's own glass line
+  T.tb('glass');
+  for (var i = 0; i < n; i++) {
+    var j = (i + 1) % n, L = Math.hypot(poly[j][0] - poly[i][0], poly[j][1] - poly[i][1]);
+    var bb = T.tb('glass' + Math.max(0, Math.min(2, Math.round(y1 / 1500 + (rnd() - 0.5) * 1.3))));
+    var uo = rnd(), us = UVU * (0.8 + rnd() * 0.5), vo = Math.floor(rnd() * 256) / 256;
+    if (i !== bay.i) {
+      quad(bb, [poly[i][0], y0, poly[i][1]], [poly[j][0], y0, poly[j][1]], [poly[j][0], y1, poly[j][1]], [poly[i][0], y1, poly[i][1]],
+        [[uo + run * us, y0 * UVV + vo], [uo + (run + L) * us, y0 * UVV + vo], [uo + (run + L) * us, y1 * UVV + vo], [uo + run * us, y1 * UVV + vo]]);
+    } else {
+      var f = fs[i];
+      [[0, bay.r0 - 10, 0], [bay.r0 - 10, bay.r1 + 10, -rec], [bay.r1 + 10, L, 0]].forEach(function (sg) {   // each run ends inside a jamb pier
+        var a = fpt(f, sg[0], sg[2]), b = fpt(f, sg[1], sg[2]);
+        quad(bb, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]],
+          [[uo + (run + sg[0]) * us, y0 * UVV + vo], [uo + (run + sg[1]) * us, y0 * UVV + vo], [uo + (run + sg[1]) * us, y1 * UVV + vo], [uo + (run + sg[0]) * us, y1 * UVV + vo]]);
+      });
+    }
+    run += L;
+  }
+}
+// stone base collar to 130, 25 proud, with X accents. Toward the stadium it stops: the colonnade, plinth, slab and eave return to the
+// shaft at the drum face's corner piers, the face between carries the order in low relief (inside the roof's 2-stud slot), and the
+// junction bay in its middle sets back to the tower's glass line round today's passage, joint block, roof seat and rig columns
+function collar(T, poly, key, rec) {
+  var bay = stadiumBay(key, poly), O = bay.O, R = bay.ring, bf = edges(poly)[bay.i];
+  T.collarBay = bay;
+  collarGlass(T, poly, bay, rec);
+  function hp(P, du, dd, c) {                                    // clip to u <= c (du 1), u >= c (du -1), d <= c (dd 1) or d >= c (dd -1) on the drum face
+    var q = du ? fpt(bf, c, 0) : fpt(bf, 0, c);
+    return du ? clipHP(P, q[0], q[1], bf.e[0] * du, bf.e[1] * du) : clipHP(P, q[0], q[1], bf.n[0] * dd, bf.n[1] * dd);
+  }
+  var behind = hp(hp(O, 0, -1, -rec - 0.5), 0, 1, -0.5), front = hp(O, 0, -1, -0.5);
+  var parts = [hp(O, 0, 1, -rec - 0.5), hp(behind, 1, 0, bay.r0 - 10), hp(behind, -1, 0, bay.r1 + 10), hp(front, 1, 0, bay.ur0), hp(front, -1, 0, bay.ur1)]
+    .filter(function (P) { return P.length > 2; });
+  parts.forEach(function (P) { T.prism('stone', P, P, 0, 12); });
+  parts.forEach(function (P) { T.prism('stone', P, P, 88, 110); });
+  T.ring('giwa', R, 110, eaveProf(10, 20, 15, 10, 30), 80);        // the eave hips back to the shaft at each return
+  T.ring('line', R, 110, lipProf(10, 20, 15, 10), 80);
+  T.ring('oak', R, 91, function () { return [[0, 0], [1.2, 0], [1.2, 15], [0, 15]]; }, 0);
   edges(poly).forEach(function (f) {
     var n = f.tag === 'm' ? Math.max(1, Math.round(f.L / 75)) : 1, j;
+    if (f.i === bay.i) { collarStop(T, f, bay, rec); return; }
     for (j = 0; j <= n; j++) fbox(T, 'stone', f, f.L * j / n, 50, 12.5, 20, 76, 25);
     if (f.tag !== 'm') return;
     for (j = 0; j < n; j++) {
@@ -322,6 +470,38 @@ function collar(T, poly) {                                      // stone base co
       fbox(T, 'line', f, um, 50, 11.8, 1.4, len - 6, 0.8, 0, -a);
     }
   });
+}
+function collarStop(T, f, bay, rec) {                            // the drum face of the collar
+  var n = bay.n, j, RP = 1.5;                                    // RP: the relief's projection, inside the roof's slot off the face
+  [[bay.j0, 1, bay.ur0], [bay.j1, -1, bay.ur1]].forEach(function (e) {   // the end piers, a light line down each one's bay-side flank
+    fbox(T, 'stone', f, f.L * e[0] / n, 50, 12.5, 20, 76, 25);
+    var g = { a: fpt(f, e[2], 0), e: f.n, n: [f.e[0] * e[1], f.e[1] * e[1]] };
+    vline(T, g, 12.5, 12, 88, 0.7);
+  });
+  [[bay.ur0, bay.r0 - 20, bay.j0, bay.ja], [bay.r1 + 20, bay.ur1, bay.jb, bay.j1]].forEach(function (sp) {   // the flanks: the order in low relief
+    var a = sp[0], b = sp[1], um = (a + b) / 2, W = b - a;
+    fbox(T, 'stone', f, um, 6, RP / 2 - 0.25, W, 12, RP + 0.5);                 // plinth course
+    fbox(T, 'stone', f, um, 99, RP / 2 - 0.25, W, 22, RP + 0.5);                // slab course
+    fbox(T, 'stone', f, um, 120, RP / 2 - 3, W, 20, RP + 6);                    // head band over the roof's edge, a light slot under it
+    fbox(T, 'giwa', f, um, 129, -2.05, W, 2.6, 7.9);
+    fbox(T, 'line', f, um, 112, RP + 0.1, W, 1.2, 0.5);
+    for (j = sp[2]; j < sp[3]; j++) {                             // the X accents, flat on the glass
+      var Wb = f.L / n - 24, xm = f.L * (j + 0.5) / n, an = Math.atan2(Wb, 72), len = Math.hypot(Wb, 72);
+      fbox(T, 'bronze', f, xm, 50, 0.6, 3.4, len, 1, 0, an);
+      fbox(T, 'bronze', f, xm, 50, 0.6, 3.4, len, 1, 0, -an);
+      fbox(T, 'line', f, xm, 50, 1.4, 1.4, len - 6, 0.5, 0, an);
+      fbox(T, 'line', f, xm, 50, 1.4, 1.4, len - 6, 0.5, 0, -an);
+      if (j > sp[2]) fbox(T, 'stone', f, f.L * j / n, 50, RP / 2 - 0.25, 20, 76, RP + 0.5);   // an engaged pier between two flank bays
+    }
+  });
+  [bay.ja, bay.jb].forEach(function (jj) {                        // the jamb piers of the junction bay: engaged in front, the bay's full depth behind
+    fbox(T, 'stone', f, f.L * jj / n, 65, (RP - rec - 1) / 2, 20, 130, RP + rec + 1);
+    vline(T, f, f.L * jj / n, 12, 110, RP + 0.15);
+  });
+  var um2 = (bay.r0 + bay.r1) / 2, W2 = bay.r1 - bay.r0;         // the bay's head, on the tower's glass line
+  fbox(T, 'stone', f, um2, 120, -rec + RP / 2 - 3, W2, 20, RP + 6);
+  fbox(T, 'giwa', f, um2, 129, -rec - 2.05, W2, 2.6, 7.9);
+  fbox(T, 'line', f, um2, 112, -rec + RP + 0.1, W2, 1.2, 0.5);
 }
 function seal(T, f, u, y, d, s) {
   fbox(T, 'sig_bronze', f, u, y, d, s * 1.1, s * 1.1, 2);          // the seal's frame: the tower's signature metal
@@ -342,11 +522,12 @@ function plantTerrace(T, poly, above, y, count) {              // trees on the d
 /* ---------- GUST: tiers under stone eaves, bronze blades leaning one way then the other ---------- */
 function buildGust(T) {
   T.accent = 'titan';
+  var JT = 2092;                                                 // the junction storey's head: MOONLIGHT's two floors, 2,000 to 2,092
   var B = [
     { w: 560, d: 430, y0: 0, y1: 680, rot: 0, tf: 12, sp: 17, rec: 18, bw: 2.4, ls: 15 },
     { w: 530, d: 410, y0: 680, y1: 1340, rot: 30, tf: 11, sp: 15, rec: 15, bw: 2.0, ls: 13 },
     { w: 495, d: 385, y0: 1340, y1: 2000, rot: 60, tf: 9, sp: 13, rec: 12, bw: 1.6, ls: 11, log: 1 },
-    { w: 445, d: 340, y0: 2045, y1: 3000, rot: 90, tf: 8, sp: 11, rec: 10, bw: 1.2, ls: 9, log: 1, mid: 1 }
+    { w: 445, d: 340, y0: JT, y1: 3000, rot: 90, tf: 8, sp: 11, rec: 10, bw: 1.2, ls: 9, log: 1, mid: 1 }
   ];
   B.forEach(function (b) { b.poly = chamferRect(b.w, b.d, 0.15, b.rot); });
   var J = offset(B[2].poly, -30);
@@ -424,30 +605,32 @@ function buildGust(T) {
     });
     if (k < 3) plantTerrace(T, poly, k < 2 ? B[k + 1].poly : J, top + 1, 46);
   });
-  // the junction storey, 2,000 to 2,045, set 30 inside the block below
-  T.prism('warm', J, J, 2001, 2045);
+  // the junction storey, 2,000 to 2,092, set 30 inside the block below
+  T.prism('warm', J, J, 2001, JT);
   // the junction's roof: a slab over the whole footprint of the block below, so no part of the terrace is open to the sky
-  var R3 = B[2].poly;
-  T.prism('giwa', R3, R3, 2045, 2053);
-  T.ring('giwa', R3, 2043, eaveProf(14, 10, 12, 10, 2), 80);
-  T.ring('line', R3, 2043, lipProf(14, 10, 12, 10), 80);
+  var R3 = B[2].poly, JM = (2001 + JT) / 2;
+  T.prism('giwa', R3, R3, JT, JT + 8);
+  T.ring('giwa', R3, JT - 2, eaveProf(14, 10, 12, 10, 2), 80);
+  T.ring('line', R3, JT - 2, lipProf(14, 10, 12, 10), 80);
   edges(R3).forEach(function (f) {
     var n = Math.max(1, Math.round(f.L / 60));
-    for (var j = 0; j <= n; j++) fbox(T, 'sig_bronze', f, Math.min(f.L - 3, Math.max(3, f.L * j / n)), 2022.5, -5, 3, 43, 3);
+    for (var j = 0; j <= n; j++) fbox(T, 'sig_bronze', f, Math.min(f.L - 3, Math.max(3, f.L * j / n)), JM - 0.5, -5, 3, JT - 2002, 3);
   });
+  T.ring('bronze', J, JM - 1.5, function () { return [[0, 0], [3.6, 0], [3.6, 3], [0, 3]]; }, 0);   // the floor between the storey's two levels
+  T.ring('line', J, JM - 0.4, function () { return [[3.6, 0], [4.2, 0], [4.2, 0.8], [3.6, 0.8]]; }, 0);
   edges(J).forEach(function (f) {
     var n = Math.max(1, Math.round(f.L / 32)), j;
-    for (j = 0; j <= n; j++) fbox(T, 'bronze', f, f.L * j / n, 2023, 0.6, 2.4, 44, 3.4);
+    for (j = 0; j <= n; j++) fbox(T, 'bronze', f, f.L * j / n, JM, 0.6, 2.4, JT - 2001, 3.4);
     if (f.tag !== 'm') return;
     for (j = 0; j < 2; j++) {
-      var Wb = f.L / 2 - 10, a = Math.atan2(Wb, 40), len = Math.hypot(Wb, 40);
-      fbox(T, 'bronze', f, f.L * (j + 0.5) / 2, 2023, 1.4, 2.4, len, 2.4, 0, a);
-      fbox(T, 'bronze', f, f.L * (j + 0.5) / 2, 2023, 1.4, 2.4, len, 2.4, 0, -a);
-      fbox(T, 'line', f, f.L * (j + 0.5) / 2, 2023, 3, 1.2, len - 4, 0.8, 0, a);
-      fbox(T, 'line', f, f.L * (j + 0.5) / 2, 2023, 3, 1.2, len - 4, 0.8, 0, -a);
+      var Wb = f.L / 2 - 10, hx = JT - 2005, a = Math.atan2(Wb, hx), len = Math.hypot(Wb, hx);
+      fbox(T, 'bronze', f, f.L * (j + 0.5) / 2, JM, 1.4, 2.4, len, 2.4, 0, a);
+      fbox(T, 'bronze', f, f.L * (j + 0.5) / 2, JM, 1.4, 2.4, len, 2.4, 0, -a);
+      fbox(T, 'line', f, f.L * (j + 0.5) / 2, JM, 3, 1.2, len - 4, 0.8, 0, a);
+      fbox(T, 'line', f, f.L * (j + 0.5) / 2, JM, 3, 1.2, len - 4, 0.8, 0, -a);
     }
   });
-  collar(T, B[0].poly);
+  collar(T, B[0].poly, 'gust', B[0].rec);
   var sf = edges(B[3].poly).filter(function (f) { return f.tag === 'm'; }).sort(function (a, c) { return c.n[1] - a.n[1]; })[0];
   seal(T, sf, sf.L / 2, 2850, 2, 80);
 }
@@ -461,6 +644,7 @@ function buildNeedle(T) {
   var PW = [16, 13, 10, 7], REC = [18, 14, 11, 8], FS = [9, 7, 5.5, 4], FD = {};
   var plants = [[347, 375], [692, 720], [1097, 1125], [1442, 1470], [1847, 1875], [2192, 2220], [2597, 2625], [2972, 3000]];
   var roofs = { 4: 720, 9: 1470, 14: 2220 };
+  var basePoly = chamferRect(550, 550, 0.15, 0), DF = stadiumBay('needle', basePoly).i, NE = siteEnv('needle');   // DF: the drum-side face
   for (var k = 0; k < 20; k++) (function (k) {
     var y0 = k * 150, y1 = y0 + 150, z = Math.floor(k / 5), poly = chamferRect(side(y0), side(y0), sh(y0), 0), fs = edges(poly);
     var rec = REC[z], pw = PW[z], ya = k === 0 ? 130 : y0, h = y1 - ya, yc = (ya + y1) / 2, t = rec + 1, feather = k % 5 === 4;
@@ -498,6 +682,53 @@ function buildNeedle(T) {
         for (var q = 1; q < m; q++) fbox(T, 'bronze', f, ua + (ub - ua) * q / m, yc, -rec + 2.5, 0.9, h, 4);
       }
       plants.forEach(function (p) { if (p[0] >= ya && p[1] <= y1) louvres(T, f, p[0], p[1], rec, 0, f.L); });
+      if (main && y0 < ft && f.i === DF && k < 2) {                // the drum-side fin stops above the stadium's roof: a dressed, feathered foot
+        var dO = function (y) { return Math.max(0.5, side(y) / 2 + proj(y, ft) - half0); }, a0 = f.L / 2 - 60, a1 = f.L / 2 + 60;
+        var seg = function (yA, yB, sc) {                            // a length of the fin at a share of its projection, nose dressed as the fin's
+          var dB = dO(yA) * sc, dT = dO(yB) * sc;
+          T.prism('stone',
+            [fpt(f, a0, -12), fpt(f, a0, dB), fpt(f, a1, dB), fpt(f, a1, -12)],
+            [fpt(f, a0, -12), fpt(f, a0, dT), fpt(f, a1, dT), fpt(f, a1, -12)], yA, yB);
+          var pit = -Math.atan2(dB - dT, yB - yA), hl = Math.hypot(dB - dT, yB - yA), ym = (yA + yB) / 2, dm = (dB + dT) / 2;
+          fbox(T, 'sig_dark', f, a0 + 4, ym, dm + 0.5, 8.6, hl, 1.6, 0, 0, pit);
+          fbox(T, 'sig_dark', f, a1 - 4, ym, dm + 0.5, 8.6, hl, 1.6, 0, 0, pit);
+          fbox(T, 'line', f, a0 + 17, ym, dm + 0.7, 2, hl, 1.2, 0, 0, pit);
+          fbox(T, 'line', f, a1 - 17, ym, dm + 0.7, 2, hl, 1.2, 0, 0, pit);
+          fbox(T, 'glassBox', f, f.L / 2 - 25, ym, dm + 0.4, 12, hl, 0.8, 0, 0, pit);
+          fbox(T, 'glassBox', f, f.L / 2 + 25, ym, dm + 0.4, 12, hl, 0.8, 0, 0, pit);
+          fbox(T, 'oak', f, f.L / 2, ym, dm + 0.4, 26, hl, 0.8, 0, 0, pit);
+          fbox(T, 'giwa', f, f.L / 2, yA - 1.5, (dB + 3) / 2 - 0.5, 128, 3, dB + 4);          // a giwa drip course under the length, a light line along its edge
+          fbox(T, 'line', f, f.L / 2, yA - 1.5, dB + 3.8, 128, 1, 0.6);
+          if (sc === 1) [a0 - 0.7, a1 + 0.7].forEach(function (uf) {   // the fin's black glass flanks carry on down its full length
+            var da = Math.max(18, dB - 24), dc = Math.max(18, dT - 24), q0 = fpt(f, uf, 18), q1 = fpt(f, uf, da), q2 = fpt(f, uf, dc);
+            quad(T.tb('glassBox'), [q0[0], yA, q0[1]], [q1[0], yA, q1[1]], [q2[0], yB, q2[1]], [q0[0], yB, q0[1]]);
+            fbox(T, 'dark', f, uf, yA + 2.5, (18 + da) / 2, 2.8, 5, da - 18 + 4);
+          });
+        };
+        var keel = function (yA, yB) {                               // below the foot the fin's nose lies flat on the shaft, down to the collar's head
+          fbox(T, 'stone', f, f.L / 2, (yA + yB) / 2, -4.5, 124, yB - yA, 15);
+          fbox(T, 'sig_dark', f, a0 + 4, (yA + yB) / 2, 3.3, 8.6, yB - yA, 0.6);
+          fbox(T, 'sig_dark', f, a1 - 4, (yA + yB) / 2, 3.3, 8.6, yB - yA, 0.6);
+          vline(T, f, a0 + 17, yA, yB, 3.4); vline(T, f, a1 - 17, yA, yB, 3.4);
+          fbox(T, 'oak', f, f.L / 2, (yA + yB) / 2, 3.3, 26, yB - yA, 0.6);
+          fbox(T, 'dark', f, a0 - 4, (yA + yB) / 2, 2.2, 6, yB - yA, 6);
+          fbox(T, 'dark', f, a1 + 4, (yA + yB) / 2, 2.2, 6, yB - yA, 6);
+        };
+        if (k === 0) keel(ya, y1);
+        else {
+          // the foot's level: the envelope's top under its lowest tier, plus 35 clear, to the next 5
+          var et = 0, eu, ed;
+          for (eu = a0 - 4; eu <= a1 + 4; eu += 4) for (ed = 0; ed <= dO(y0) * 0.45 + 4; ed += 4) { var ep = fpt(f, eu, ed); et = Math.max(et, NE.top(ep[0], ep[1])); }
+          var yF = Math.ceil((et + 35) / 5) * 5, HF = y1 - yF;
+          T.finFoot = { level: yF, envelopeTop: et };
+          keel(y0, yF - 3);
+          seg(yF, yF + HF * 0.28, 0.45);                             // three tiers back to the shaft, in the piers' feather shares
+          seg(yF + HF * 0.28, yF + HF * 0.5, 0.7);
+          seg(yF + HF * 0.5, y1, 1);
+          fbox(T, 'dark', f, a0 - 4, (yF + y1) / 2, 2.2, 6, y1 - yF, 6);
+          fbox(T, 'dark', f, a1 + 4, (yF + y1) / 2, 2.2, 6, y1 - yF, 6);
+        }
+      } else
       if (main && y0 < ft) {                                       // the buttress fin: a stone wedge with dark glass flanks
         var yt = Math.min(y1, ft), dOut = function (y) { return Math.max(0.5, side(y) / 2 + proj(y, ft) - half0); };
         var u0 = f.L / 2 - 60, u1 = f.L / 2 + 60, dB = dOut(y0), dT = dOut(yt);
@@ -559,7 +790,7 @@ function buildNeedle(T) {
   var o1 = chamferRect(140, 140, 0.2929, 0), o2 = chamferRect(170, 170, 0.2929, 0);
   T.prism('sig_abronze', o1, o1, 3290, 3333);
   T.prism('sig_abronze', o2, o2, 3305, 3314);
-  collar(T, chamferRect(550, 550, 0.15, 0));
+  collar(T, basePoly, 'needle', REC[0]);
 }
 
 /* ---------- SKY GATE: deep frames 4 bays by 10 floors, every other one a tteulsal screen ---------- */
@@ -611,6 +842,19 @@ function buildGate(T) {
             fbox(T, 'oak', f, um, ty + 17.6, 22, 110, 1.6, 1.8); fbox(T, 'oak', f, um, ty + 17.6, 72, 110, 1.6, 1.8);
             for (q = -5; q <= 5; q++) fbox(T, 'oak', f, um + q * 10, ty + 19, 47, 1.2, 1.2, 60);
           }
+          // the terrace's lift stop, on the leg's core in line with the park's lobby doors: a two-car bank, the waiting bench between its doors
+          var vy = ty + 2.6;
+          fbox(T, 'dark', f, um, vy + 10.5, 0.6, 46, 21, 1.2);
+          fbox(T, 'stone', f, um, vy + 0.15, 8.5, 46, 0.3, 16);
+          [-1, 1].forEach(function (sd) {
+            fbox(T, 'hanji', f, um + sd * 15.5, vy + 8.5, 1.45, 11, 17, 0.5);
+            fbox(T, 'line', f, um + sd * 15.5, vy + 18.4, 1.45, 11, 0.8, 0.5);
+            var vg = { a: fpt(f, um + sd * 24, 0), e: f.n, n: [f.e[0] * sd, f.e[1] * sd] };      // tteulsal side screens, square to the face
+            gridBars(T, 'bronze', vg, 1.5, 15.5, vy, vy + 21, 7, 0, 0.8, 1.2);
+            fbox(T, 'dark', f, um + sd * 24, vy + 10.5, 16.2, 1.8, 21, 1.8);
+          });
+          fbox(T, 'oak', f, um, vy + 22, 8.5, 54, 1.4, 17);
+          fbox(T, 'line', f, um, vy + 21.4, 17.3, 54, 0.6, 0.6);
         }
         return;
       }
@@ -673,7 +917,7 @@ function buildGate(T) {
     }
     for (j = 0; j <= n; j++) bracket(T, f, Math.min(f.L - 6, Math.max(6, f.L * j / n)), 2637, 1);
   });
-  collar(T, A);
+  collar(T, A, 'gate', segs[0].rec);
   var lf = edges(segs[3].poly).filter(function (f) { return f.tag === 'm'; }).sort(function (a, c) { return c.n[1] - a.n[1]; })[0];
   seal(T, lf, lf.L / 2, 2400, 2, 44);
 }
@@ -816,18 +1060,30 @@ renderer.shadowMap.autoUpdate = false;
 
 var DAY_SUN = 0.56, DAY_HEMI = 0.76, ENV_SOLID = 0.0;   // tuned so a sunlit face reads within about 15% of its hex
 function col(hex) { return new THREE.Color(hex).convertSRGBToLinear(); }
-function litTexture(base, span, tones) {                                          // rooms: one cell a floor tall, some lit, some with blinds part-way
-  var N = 256, px = 8, cv = document.createElement('canvas'); cv.width = cv.height = N * px;
-  var g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
+var LITGRID = [];
+function litCells(base, span, nTones) {                                           // rooms: one cell a floor tall, some lit, some with blinds part-way
+  var N = 256, tone = new Int8Array(N * N).fill(-1), blind = new Uint8Array(N * N);   // tone -1: dark; blind: canvas pixels (of 8) drawn down from the cell's top
   for (var r = 0; r < N; r++) {
     var rowP = base + span * Math.pow(rnd(), 2.2), on = false;
     for (var c = 0; c < N; c++) {
       on = on ? rnd() < 0.55 : rnd() < rowP;
       if (!on) continue;
-      g.fillStyle = tones[Math.floor(Math.pow(rnd(), 1.6) * tones.length)];
-      var blind = rnd() < 0.35 ? 2 + Math.floor(rnd() * 3) : 0;
-      g.fillRect(c * px + 1, r * px + 1 + blind, px - 1, px - 2 - blind);
+      tone[r * N + c] = Math.floor(Math.pow(rnd(), 1.6) * nTones);
+      blind[r * N + c] = rnd() < 0.35 ? 2 + Math.floor(rnd() * 3) : 0;
     }
+  }
+  return { base: base, span: span, tone: tone, blind: blind };
+}
+function litTexture(base, span, tones) {
+  var N = 256, px = 8, cv = document.createElement('canvas'); cv.width = cv.height = N * px;
+  var g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
+  var cells = litCells(base, span, tones.length);
+  cells.tones = tones; LITGRID.push(cells);
+  for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) {
+    var tn = cells.tone[r * N + c], blind = cells.blind[r * N + c];
+    if (tn < 0) continue;
+    g.fillStyle = tones[tn];
+    g.fillRect(c * px + 1, r * px + 1 + blind, px - 1, px - 2 - blind);
   }
   var t = new THREE.CanvasTexture(cv);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding;
@@ -872,7 +1128,8 @@ var MAT = {
   abronze: std(0x9c6e3e, 0.4, 0.35),
   hanji: new THREE.MeshBasicMaterial({ color: col(0xf0c088) }),
   seal: new THREE.MeshBasicMaterial({ color: col(0xe0281c) }),
-  white: new THREE.MeshBasicMaterial({ color: col(0xfff4e0) })
+  white: new THREE.MeshBasicMaterial({ color: col(0xfff4e0) }),
+  ctx: std(0xc4c1b9, 0.95, 0), ctxRoof: std(0xd2cfc7, 0.95, 0), ctxDark: std(0x77787a, 0.9, 0)   // the stadium and today's landing pieces: context, drawn plainly
 };
 // the sky reflection is kept for glass and water only; on the solid finishes it would wash the palette out
 var ENV_KEEP = { glass: 1, glass0: 1, glass1: 1, glass2: 1, glassBox: 1, ggreen: 1, water: 1, bglass: 1, warm: 1 };
@@ -987,9 +1244,10 @@ function label(text, sub) {
   s.scale.set(860, 197, 1); s.renderOrder = 10;
   return s;
 }
-var total = 0;
+var total = 0, rowGroup = new THREE.Group(), stadGroup = new THREE.Group();
+scene.add(rowGroup); scene.add(stadGroup); stadGroup.visible = false;
 // one build per tower; each colour set mounts the same geometry and instance buffers with its own materials
-function mount(T, mats, x, H, name, sub) {
+function mount(T, mats, x, H, name, sub, parent) {
   var grp = new THREE.Group(), k, C = T.cache || (T.cache = { box: {}, geo: {}, blob: {} });
   for (k in T.boxes) {
     if (!C.box[k]) C.box[k] = new THREE.InstancedBufferAttribute(new Float32Array(T.boxes[k]), 16);
@@ -1020,17 +1278,18 @@ function mount(T, mats, x, H, name, sub) {
     tm.castShadow = true; tm.receiveShadow = true; tm.frustumCulled = false; grp.add(tm);
   }
   T.meshes.forEach(function (me) { grp.add(me.clone()); });
+  if (parent) { parent.add(grp); return grp; }                  // the stadium view's mounts: placed by the caller, not counted again
   var lb = label(name, sub); lb.position.set(0, H + 230, 0); grp.add(lb);
-  grp.position.x = x; scene.add(grp);
+  grp.position.x = x; rowGroup.add(grp);
   total += T.count;
   return lb;
 }
 // each tower stands as a pair: ORIGINAL at x, the proposed colour set at px
 var TOWERS = {
   generic: { x: -3500, H: 2600, close: 1300, name: 'GENERIC', build: buildGeneric },
-  gate: { x: -2400, px: -1580, H: 2667, close: 1690, name: 'SKY GATE', build: buildGate },
-  gust: { x: -330, px: 530, H: 3000, close: 1330, name: 'GUST', build: buildGust },
-  needle: { x: 1900, px: 2900, H: 3333, close: 1480, name: 'NEEDLE', build: buildNeedle }
+  gate: { x: -2400, px: -1580, H: 2667, close: 1690, name: 'SKY GATE', build: buildGate, poly0: chamferRect(565, 395, 0.15, 0) },
+  gust: { x: -330, px: 530, H: 3000, close: 1330, name: 'GUST', build: buildGust, poly0: chamferRect(560, 430, 0.15, 0) },
+  needle: { x: 1900, px: 2900, H: 3333, close: 1480, name: 'NEEDLE', build: buildNeedle, poly0: chamferRect(550, 550, 0.15, 0) }
 };
 Object.keys(TOWERS).forEach(function (k) {
   var t = TOWERS[k], T = new Tower();
@@ -1040,6 +1299,57 @@ Object.keys(TOWERS).forEach(function (k) {
 });
 statEl.textContent = (total / 1000).toFixed(1) + 'k';
 
+/* ---------- STADIUM: the three towers at their real sites round the drum and the roof's envelope ----------
+   The group is the Roblox world moved so the root stands on the origin: x = plan x - root x, z = -(plan y - root y). */
+function wpt(p) { return [p[0] - STADIUM.root[0], -(p[1] - STADIUM.root[1])]; }
+function buildContext(T) {
+  var G = STADIUM, i, j, n = G.outline.length, K = 8, top = T.tb('ctxRoof'), drum = [];
+  for (i = 0; i < 96; i++) drum.push([G.drumR * Math.cos(-i * Math.PI / 48), G.drumR * Math.sin(-i * Math.PI / 48)]);
+  T.prism('ctx', drum, drum, 0, G.drumTop);
+  function rp(i, k, dy) {                                        // the roof's envelope: rings shrunk toward the root, top skin and underside
+    var o = G.outline[i % n], t = 1 - k / K, px = G.root[0] + (o[0] - G.root[0]) * t, py = G.root[1] + (o[1] - G.root[1]) * t, w = wpt([px, py]);
+    return [w[0], roofS(px, py) + dy, w[1]];
+  }
+  for (i = 0; i < n; i++) {
+    for (j = 0; j < K; j++) {
+      quad(top, rp(i, j, G.skin), rp(i + 1, j, G.skin), rp(i + 1, j + 1, G.skin), rp(i, j + 1, G.skin));
+      quad(top, rp(i, j, -G.depth), rp(i, j + 1, -G.depth), rp(i + 1, j + 1, -G.depth), rp(i + 1, j, -G.depth));
+    }
+    quad(top, rp(i, 0, -G.depth), rp(i + 1, 0, -G.depth), rp(i + 1, 0, G.skin), rp(i, 0, G.skin));
+  }
+  Object.keys(SITES).forEach(function (key) {
+    var E = siteEnv(key), jp = G.joints[key].map(wpt), bay = TOWERS[key].T.collarBay, f = edges(TOWERS[key].poly0)[bay.i];
+    function lp(u, d) { var q = fpt(f, u, d); return wpt(E.plan(q[0], q[1])); }
+    T.prism('ctxDark', jp, jp, 0, G.passageTop);                                    // the passage, then the joint block over it
+    T.prism('ctx', jp, jp, G.passageTop, G.jointTop);
+    var um = f.L / 2, sh = G.seatHalf, seat = [lp(um - sh, -17), lp(um - sh, 2), lp(um + sh, 2), lp(um + sh, -17)];
+    T.prism('ctxDark', seat, seat, 0, G.passageTop);                                  // the passage and the joint block carry back to the bay's glass,
+    T.prism('ctx', seat, seat, G.passageTop, G.deck + G.skin);                        // and the roof's seat stone stands on them, to the deck line
+    var tie = [lp(um - sh, 2), lp(um - sh, 3), lp(um + sh, 3), lp(um + sh, 2)];
+    T.prism('ctxDark', tie, tie, G.tieBand[0], G.tieBand[1]);                         // the fork and tie shoes' band
+    [-sh, 0, sh].forEach(function (du) {                                             // the roof's shoes: the two edge springs and the spine
+      var a = du === 0 ? 9 : 5, shoe = [lp(um + du - a, 2), lp(um + du - a, 5.3), lp(um + du + a, 5.3), lp(um + du + a, 2)];
+      T.prism('ctxDark', shoe, shoe, du === 0 ? G.spines[key][2] : 93.4, du === 0 ? G.spines[key][3] : G.deck);
+    });
+    G.columns[key].forEach(function (c) {                                            // the rig's portal columns, and the pilasters housing them
+      var w = wpt([(c[0] + c[1]) / 2, (c[2] + c[3]) / 2]);
+      T.boxW('ctxDark', w[0], c[4] / 2, w[1], c[1] - c[0], c[4], c[3] - c[2]);
+      if (c[5]) T.boxW('ctx', w[0], (G.jointTop + c[5]) / 2, w[1], c[1] - c[0] + 5, c[5] - G.jointTop, c[3] - c[2] + 5);
+    });
+  });
+}
+var roofMesh = null;
+(function () {
+  var C = new Tower();
+  buildContext(C);
+  mount(C, MAT, 0, 0, '', '', stadGroup).children.forEach(function (m) { if (m.material === MAT.ctxRoof) roofMesh = m; });
+  Object.keys(SITES).forEach(function (k) {
+    var g = mount(TOWERS[k].T, PM[k], 0, 0, '', '', stadGroup), w = wpt(SITES[k].c);
+    g.position.set(w[0], 0, w[1]); g.rotation.y = SITES[k].yaw * D2R;
+    var lb = label(TOWERS[k].name, 'AT ITS SITE'); lb.position.set(w[0], TOWERS[k].H + 230, w[1]); stadGroup.add(lb);
+  });
+})();
+
 /* ---------- views ---------- */
 var state = { v: 'all', close: false, dusk: false }, pending = false;
 function render() { pending = false; dome.position.copy(camera.position); renderer.render(scene, camera); }
@@ -1048,9 +1358,34 @@ function resize() {
   var w = view.clientWidth || 1, h = view.clientHeight || 1;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
+// the stadium view's close-ups, one per tower's termination: target and camera in the tower's study frame
+var STAD_CLOSE = {                                              // seen from over the stage, looking down at the tower's drum face
+  'stadium-gust': ['gust', [0, 110, 215], [0, 760, 640], 520],
+  'stadium-needle': ['needle', [0, 170, 275], [0, 860, 700], 560],
+  'stadium-gate': ['gate', [0, 110, 197.5], [0, 760, 620], 520]
+};
+function sitePoint(key, p) {                                     // a study-frame point in the stadium group's frame
+  var w = wpt(siteEnv(key).plan(p[0], p[2])); return new THREE.Vector3(w[0], p[1], w[1]);
+}
 function frame() {
   var t = TOWERS[state.v], target = new THREE.Vector3(), dir = new THREE.Vector3(), h, w, R;
-  if (state.v !== 'gate-park' && !t) { target.set(-600, 1560, 0); dir.set(-0.2, -0.1, 1); h = 3900; w = 8300; R = 4100; }
+  var inStad = state.v.indexOf('stadium') === 0 || !!state.cam;
+  stadGroup.visible = inStad && !(state.cam && state.cam[0] !== 'stadium'); rowGroup.visible = !stadGroup.visible;
+  if (roofMesh) roofMesh.visible = state.roof !== false;
+  if (state.cam) {                                               // a free camera, for captures: #cam=stadium|row;x,y,z;x,y,z, with ;noroof to lift the roof off
+    camera.position.fromArray(state.cam[1]); target.fromArray(state.cam[2]);
+    controls.target.copy(target); controls.update(); fitShadow(target, Math.min(4100, Math.max(380, camera.position.distanceTo(target) * 0.5))); request(); return;
+  }
+  if (STAD_CLOSE[state.v]) {
+    var sc = STAD_CLOSE[state.v];
+    target.copy(sitePoint(sc[0], sc[1])); camera.position.copy(sitePoint(sc[0], sc[2]));
+    controls.target.copy(target); controls.update(); fitShadow(target, sc[3]); request(); return;
+  }
+  if (state.v === 'stadium') {                                   // from over the arrival, between GUST and SKY GATE
+    target.set(0, 300, 0); camera.position.set(-2300, 1300, 0);
+    controls.target.copy(target); controls.update(); fitShadow(target, 1500); request(); return;
+  }
+  else if (state.v !== 'gate-park' && !t) { target.set(-600, 1560, 0); dir.set(-0.2, -0.1, 1); h = 3900; w = 8300; R = 4100; }
   else if (state.v === 'gate-park') { target.set(TOWERS.gate.x, 1750, 0); dir.set(-0.34, 0.5, 1); h = 330; w = 400; R = 420; t = null; }
   else {                                                         // a tower button frames both colourways side by side
     var pair = t.px !== undefined, cx = pair ? (t.x + t.px) / 2 : t.x;
@@ -1083,15 +1418,29 @@ function syncButtons() {
   document.getElementById('b-close').setAttribute('aria-pressed', state.close ? 'true' : 'false');
 }
 function go(v, close) {
-  state.v = v; state.close = !!close && !!TOWERS[v];
+  state.v = v; state.close = !!close && !!TOWERS[v]; state.cam = null;
   syncButtons(); frame();
   try { history.replaceState(null, '', '#' + state.v + (state.close ? '-close' : '')); } catch (e) { /* the hash is a convenience */ }
 }
 Array.prototype.forEach.call(document.querySelectorAll('#bar button[data-v]'), function (b) {
   b.addEventListener('click', function () { go(b.getAttribute('data-v'), state.close); });
 });
-document.getElementById('b-close').addEventListener('click', function () { go(TOWERS[state.v] ? state.v : (state.v === 'gate-park' ? 'gate' : 'gust'), !state.close); });
+document.getElementById('b-close').addEventListener('click', function () {
+  if (state.v.indexOf('stadium') === 0) {                         // in the stadium view CLOSE steps round the three terminations
+    var ks = ['stadium', 'stadium-gust', 'stadium-needle', 'stadium-gate'];
+    go(ks[(ks.indexOf(state.v) + 1) % ks.length], false);
+    document.getElementById('b-stadium').setAttribute('aria-pressed', 'true');
+    document.getElementById('b-close').setAttribute('aria-pressed', state.v === 'stadium' ? 'false' : 'true');
+    return;
+  }
+  go(TOWERS[state.v] ? state.v : (state.v === 'gate-park' ? 'gate' : 'gust'), !state.close);
+});
 document.getElementById('b-dusk').addEventListener('click', function () { setDusk(!state.dusk); });
+document.getElementById('b-roof').addEventListener('click', function () {   // the stadium's roof on or off, to see the landings under it
+  state.roof = state.roof === false;
+  document.getElementById('b-roof').setAttribute('aria-pressed', state.roof ? 'true' : 'false');
+  if (roofMesh) roofMesh.visible = state.roof; renderer.shadowMap.needsUpdate = true; request();
+});
 Array.prototype.forEach.call(document.querySelectorAll('#bar button[data-p]'), function (b) {
   b.addEventListener('click', function () { applyPalette(+b.getAttribute('data-p')); request(); });
 });
@@ -1104,7 +1453,11 @@ controls.addEventListener('end', function () {                    // keep the sh
 function fromHash() {
   var hsh = (location.hash || '').replace('#', ''), close = /-close$/.test(hsh), v = hsh.replace(/-close$/, '');
   if (v === 'dusk') { setDusk(true); v = 'all'; }
-  go(TOWERS[v] || v === 'gate-park' ? v : 'all', close);
+  var cm = /^cam=(\w+);([-\d.,]+);([-\d.,]+)(;noroof)?$/.exec(hsh);
+  if (cm) { state.roof = !cm[4]; document.getElementById('b-roof').setAttribute('aria-pressed', state.roof ? 'true' : 'false'); }
+  if (cm) { state.v = 'all'; state.close = false; state.cam = [cm[1], cm[2].split(',').map(Number), cm[3].split(',').map(Number)]; syncButtons(); frame(); return; }
+  go(TOWERS[v] || v === 'gate-park' || v === 'stadium' || STAD_CLOSE[v] ? v : 'all', close);
+  if (STAD_CLOSE[v]) { document.getElementById('b-stadium').setAttribute('aria-pressed', 'true'); document.getElementById('b-close').setAttribute('aria-pressed', 'true'); }
 }
 if (window.ResizeObserver) new ResizeObserver(function () { resize(); request(); }).observe(view);
 else window.addEventListener('resize', function () { resize(); request(); });
@@ -1139,6 +1492,9 @@ function towerJSON(key, T) {
     glassKeys: 'glass0, glass1 and glass2 are one dark glass with three lit-room textures (busier low, sparser high); sig_* keys take the tower\'s signature metal in a palette and are bronze/dark/rail/abronze in ORIGINAL',
     rnd: 'seed = (seed * 1664525 + 1013904223) mod 2^32; rnd() = seed / 2^32. One global seed, initial value 20261111',
     buildOrder: order, orderIndex: order.indexOf(key), seedStart: T.seed0, seedEnd: T.seed1,
+    site: { centre: SITES[key].c, yawDegrees: SITES[key].yaw, note: 'the tower at its real site: plan = centre + (x cos t + z sin t, x sin t - z cos t), t the turn about +y; the Roblox world is (plan x, height, -plan y). The build reads the stadium envelope through it' },
+    collarBay: (function (b) { return { edge: b.i, bays: b.n, envelope: [b.h0, b.h1], returns: [b.ur0, b.ur1], junction: [b.r0, b.r1], piers: [b.j0, b.ja, b.jb, b.j1], note: 'the collar\'s stop at the stadium, in studs along block 0\'s drum-side edge: the stretch the envelope enters, the two returns, and the junction bay set back to the glass line' }; })(T.collarBay),
+    finFoot: T.finFoot || null,
     seedNote: 'the seed is global: the three lit-room textures draw from it first, then the towers build in buildOrder (generic draws nothing). Setting seed = seedStart and running this tower\'s build alone reproduces this file',
     rounding: 'every float is rounded to 4 decimals',
     counts: cnt, materials: mats
@@ -1158,6 +1514,23 @@ function towerJSON(key, T) {
   });
   return '{' + parts.join(',') + '}';
 }
+function litJSON(grids) {
+  var N = 256;
+  return JSON.stringify({
+    note: 'the three lit-room textures (glass0, glass1, glass2), 256 by 256 cells each, drawn first from the initial seed in this order. tone[r] and blind[r] are one string per row r, one character per column c: tone is "." for a dark room or the index into tones; blind is "." for a dark room, else 0 (no blind) or 2 to 4 (canvas pixels of the cell\'s 8 the blind covers from the top of the lit area). Row 0 is the canvas top: with the texture\'s flipY, cell (r, c) covers u in [c/256, (c+1)/256) and v in [1 - (r+1)/256, 1 - r/256). Each lit cell is painted at canvas x = 8c + 1, y = 8r + 1 + blind, 7 wide and 6 - blind high, on black',
+    rnd: 'per row: rowP = base + span * rnd()^2.2; per cell: on = on ? rnd() < 0.55 : rnd() < rowP; then if on: tone = floor(rnd()^1.6 * tones.length), blind = rnd() < 0.35 ? 2 + floor(rnd() * 3) : 0',
+    seedStart: 20261111, cells: N,
+    grids: grids.map(function (g, i) {
+      var tone = [], blind = [];
+      for (var r = 0; r < N; r++) {
+        var a = '', b = '';
+        for (var c = 0; c < N; c++) { var t = g.tone[r * N + c]; a += t < 0 ? '.' : t; b += t < 0 ? '.' : g.blind[r * N + c]; }
+        tone.push(a); blind.push(b);
+      }
+      return { key: 'glass' + i, base: g.base, span: g.span, tones: g.tones, tone: tone, blind: blind };
+    })
+  });
+}
 function runExport() {
   var panel = document.createElement('div'), keep = seed, keepMat = ceilMat;
   panel.id = 'export';
@@ -1171,6 +1544,14 @@ function runExport() {
     try { a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = key + '.json'; } catch (e) { /* a local convenience only */ }
     a.setAttribute('data-same', same ? '1' : '0'); panel.appendChild(a);
   });
+  // the three lit-room grids, drawn again from the initial seed: the export must not change
+  var lj = litJSON(LITGRID);
+  seed = 20261111;
+  var same2 = litJSON(LITGRID.map(function (g) { var c = litCells(g.base, g.span, g.tones.length); c.tones = g.tones; return c; })) === lj;
+  var sl = document.createElement('script'); sl.type = 'application/json'; sl.id = 'export-lit'; sl.textContent = lj; document.body.appendChild(sl);
+  var al = document.createElement('a'); al.textContent = 'lit.json ' + lj.length + (same2 ? ' SAME' : ' DIFFERS'); al.style.color = 'inherit';
+  try { al.href = URL.createObjectURL(new Blob([lj], { type: 'application/json' })); al.download = 'lit.json'; } catch (e) { /* a local convenience only */ }
+  al.setAttribute('data-same', same2 ? '1' : '0'); panel.appendChild(al);
   seed = keep; ceilMat = keepMat;
   view.appendChild(panel);
 }
