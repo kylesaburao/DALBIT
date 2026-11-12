@@ -8883,7 +8883,9 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               SHIFT and JOBS as the MOON paid with VIP or DOUBLE MOON applied,
               MixLinePay, a row with nothing earned left out; REJOIN DJ LINE, or
               DJ LINE BACK IN while a vote's bar runs; the gamepad's B closes
-              it; no card for a B2B guest who left). The hall's decks are the
+              it; no card for a B2B guest who left; a B2B host who leaves the
+              decks gets LEFT EARLY at once, unless they left the server; no
+              hairline on a card with no pay rows). The hall's decks are the
               player DJ's
               mixer panel (DalbitMix: two decks with PLAY, CUE, LOAD, SYNC, hot
               cues, loops, jog and tempo, a three-band EQ, filter and fader per

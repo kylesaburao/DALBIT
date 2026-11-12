@@ -2,7 +2,8 @@
 -- MixLineCardView: the hall DJ line's turn-end card on the screen (the Moments board's "Turn end" and "other set words", the
 -- States board's "Skipped by a vote"; brief 61 BC-CARDS-1). It draws a MixLineView.Card as a glass plate with CornerRadius
 -- corners, PanelPadding in at the sides and SectionGap at the top and bottom: the headline word at MessageTextSize with its
--- detail dim beside it at LabelTextSize (on a line of its own when they don't fit), a hairline rule, each pay line's label
+-- detail dim beside it at LabelTextSize (on a line of its own when they don't fit), a hairline rule over the pay lines (none
+-- without one: the headline sits straight above its button), each pay line's label
 -- with its value right-aligned, and the action as a full-width button: REJOIN DJ LINE in the Primary role
 -- (MainButtonHeight), or the bar's DJ LINE BACK IN unavailable in the Secondary role. Its box is LeftStackRules.card's
 -- from the words' estimated widths (HudLayout.estimateWidth at Kit.Display.TextAdvanceEstimate, a bound above the face's
@@ -191,10 +192,12 @@ function MixLineCardView.new(
 		detail.Position = UDim2.fromOffset(C.PadX, y + C.Gap)
 		y += C.Gap + C.RowHeight
 	end
-	local rule = HudLines.rule(frame)
-	rule.Position = UDim2.fromOffset(C.PadX, y + C.Gap)
-	rule.Size = UDim2.fromOffset(inner, C.Hairline)
-	y += C.Gap + C.Hairline
+	if box.rule then
+		local rule = HudLines.rule(frame)
+		rule.Position = UDim2.fromOffset(C.PadX, y + C.Gap)
+		rule.Size = UDim2.fromOffset(inner, C.Hairline)
+		y += C.Gap + C.Hairline
+	end
 	for _, row in rows do
 		y += C.Gap
 		row.Position = UDim2.fromOffset(C.PadX, y)

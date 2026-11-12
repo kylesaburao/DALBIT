@@ -18,7 +18,8 @@
 --                  deck A Left, deck B Right)
 --   GuestLeft      the guest is unseated as Left and both decks go back to the host (an incoming DJ holding them keeps them); during
 --                  a handover the host's idle-deck lock (and at the cap the cap lock) stays on
---   HostLeft       the host is unseated; the guest holds both decks (an incoming DJ holding them keeps them), locked as GuestLeft
+--   HostLeft       the host is unseated and, still in the server (not gone), gets the turn-end card reading LEFT EARLY (its pay
+--                  as TurnEnd's); the guest holds both decks (an incoming DJ holding them keeps them), locked as GuestLeft
 --   IncomingLeft   the incoming DJ is unseated as Left; the turn's DJ (and guest) get the decks back unlocked, and their idle deck
 --                  locks again while the handover goes on (another player is called); with no turn the house holds the decks
 --   TurnEnd        each of the turn's players gets the turn-end card (MixLineView.SetCard, for MixLineConfig.SetWord.Seconds
@@ -194,6 +195,22 @@ local function lockOutgoing(ctx: Ctx, dj: number, guest: number?, now: number)
 	end
 end
 
+-- a turn's card for one of its players: a Completed turn's set word and grades, SKIPPED for a Forfeit, LEFT EARLY otherwise;
+-- SHIFT only when a Completed turn pays the player, and the MOON of the JOBs the shift book paid
+local function setCard(ctx: Ctx, id: number, outcome: string?, word: string?, now: number): MixLineView.SetCard
+	local completed = outcome == Outcome.Completed
+	local headline = if word ~= nil then word elseif outcome == Outcome.Forfeit then Words.Skipped else Words.LeftEarly
+	local paid = ctx.jobsMoon[id]
+	return {
+		word = headline,
+		endsAt = now + MixLineConfig.SetWord.Seconds,
+		outcome = if outcome ~= nil then outcome else Outcome.Left,
+		grades = if completed and #ctx.ratings > 0 then table.concat(ctx.ratings, Words.GradeSeparator) else nil,
+		shift = if completed and ctx.earns[id] == true then ctx.deps.pay.shift(id) else 0,
+		jobs = if paid ~= nil then paid else 0,
+	}
+end
+
 -- the one of a pair who stays holds both decks, still locked while the handover goes on
 local function keepPair(ctx: Ctx, stays: number, now: number)
 	ctx.deps.decks:setOwners(stays, stays)
@@ -212,11 +229,15 @@ local function onGuestLeft(ctx: Ctx, event: Event, now: number)
 end
 
 local function onHostLeft(ctx: Ctx, event: Event, now: number)
+	local id = event.id :: number
 	local outcome = ctx.deps.outcomes.Left
 	if (event.count or 0) >= Songs then
 		outcome = ctx.deps.outcomes.Completed
 	end
-	unseat(ctx, event.id :: number, outcome)
+	if event.gone ~= true then
+		ctx.sets[id] = setCard(ctx, id, outcome, nil, now)
+	end
+	unseat(ctx, id, outcome)
 	if ctx.line.incoming == nil then
 		keepPair(ctx, event.other :: number, now)
 	end
@@ -271,22 +292,6 @@ local function renewShift(ctx: Ctx, id: number): boolean
 		return false
 	end
 	return true
-end
-
--- a turn's card for one of its players: a Completed turn's set word and grades, SKIPPED for a Forfeit, LEFT EARLY otherwise;
--- SHIFT only when a Completed turn pays the player, and the MOON of the JOBs the shift book paid
-local function setCard(ctx: Ctx, id: number, outcome: string?, word: string?, now: number): MixLineView.SetCard
-	local completed = outcome == Outcome.Completed
-	local headline = if word ~= nil then word elseif outcome == Outcome.Forfeit then Words.Skipped else Words.LeftEarly
-	local paid = ctx.jobsMoon[id]
-	return {
-		word = headline,
-		endsAt = now + MixLineConfig.SetWord.Seconds,
-		outcome = if outcome ~= nil then outcome else Outcome.Left,
-		grades = if completed and #ctx.ratings > 0 then table.concat(ctx.ratings, Words.GradeSeparator) else nil,
-		shift = if completed and ctx.earns[id] == true then ctx.deps.pay.shift(id) else 0,
-		jobs = if paid ~= nil then paid else 0,
-	}
 end
 
 local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })

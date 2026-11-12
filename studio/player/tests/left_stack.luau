@@ -348,6 +348,12 @@ test(
 			oneLine.h == 2 * C.PadY + C.WordHeight + C.Gap + C.Hairline + C.Gap + C.RowHeight and not oneLine.split,
 			"the card's rows: padding, the word, the hairline, a pay line"
 		)
+		expect(oneLine.rule, "a card with pay lines has its hairline")
+		local unpaid = LeftStackRules.card(C, { 100, 120 }, {}, { w = 120, h = D.MainButtonHeight }, room)
+		expect(
+			unpaid.h == 2 * C.PadY + C.WordHeight + C.Gap + D.MainButtonHeight and not unpaid.rule,
+			"a card with no pay lines has no hairline: the word sits straight above its button (item 169.4)"
+		)
 	end
 )
 

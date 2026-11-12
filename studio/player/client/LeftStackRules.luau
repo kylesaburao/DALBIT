@@ -37,7 +37,8 @@
 --                                  none); the word and detail on one line while they fit the room less PadX each side, else
 --                                  the detail on a second line; as wide as its widest content and its padding, never wider
 --                                  than the room, and as tall as its fixed rows (PadY, the word's line, Gap between rows, the
---                                  hairline, each pay line, the button), so it never changes height while it shows
+--                                  hairline while it has a pay line, each pay line, the button), so it never changes height
+--                                  while it shows; `rule` whether it draws the hairline (a pay line under it)
 --   LeftStackRules.kept(height, keptHeight) -> number   a card's drawn height: the taller of the height its parts need now
 --                                  and the height it has kept while the stack stays up (nil: none yet), so no card gets
 --                                  shorter under a press (a clock's digits flipping a line, the vote card turning from SKIP
@@ -70,8 +71,8 @@ export type CardSpacing = {
 }
 -- a width and height, reference px
 export type Size = { w: number, h: number }
--- the card's box: w and h, and whether its detail stands on a second line
-export type CardBox = { w: number, h: number, split: boolean }
+-- the card's box: w and h, whether its detail stands on a second line and whether it draws the hairline
+export type CardBox = { w: number, h: number, split: boolean, rule: boolean }
 export type Box = { x: number, y: number, w: number, h: number }
 -- a card: w and h its plate, lines[i] the parts on line i (indices into widths), xs[j] part j's left from the plate's left and
 -- line[j] the line it stands on
@@ -181,7 +182,10 @@ function LeftStackRules.card(C: CardSpacing, head: { number }, pay: { number }, 
 	if split then
 		h += C.Gap + C.RowHeight
 	end
-	h += C.Gap + C.Hairline
+	local rule = #pay > 0
+	if rule then
+		h += C.Gap + C.Hairline
+	end
 	for _, w in pay do
 		widest = math.max(widest, w)
 		h += C.Gap + C.RowHeight
@@ -190,7 +194,7 @@ function LeftStackRules.card(C: CardSpacing, head: { number }, pay: { number }, 
 		widest = math.max(widest, action.w)
 		h += C.Gap + action.h
 	end
-	return { w = math.min(room, widest + 2 * C.PadX), h = h, split = split }
+	return { w = math.min(room, widest + 2 * C.PadX), h = h, split = split, rule = rule }
 end
 
 function LeftStackRules.kept(height: number, keptHeight: number?): number
