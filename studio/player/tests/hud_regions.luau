@@ -25,6 +25,9 @@ local R = HudRegions.Region
 local SPACING: HudRegions.Spacing =
 	{ ScreenMargin = D.ScreenMargin, ButtonGap = D.ButtonGap, RowGap = D.RowGap, TargetSpacing = D.TargetSpacing }
 local DISCS = #string.split(D.EdgeButtons, ",")
+-- the discs present while the DJ panel is open: every one but DJ LINE, which goes while the player is on the decks
+local _, DECKS_DISCS =
+	EdgeSlot.index(D.EdgeButtons, string.split(D.EdgeButtons, ",")[1], { [Kit.DjLine.EdgeName] = false })
 local TOOLS = #HOTBAR.Keys
 
 local passed, failed = 0, 0
@@ -119,14 +122,16 @@ local function thumbBox(screen: Screen): Rect
 	return { x = safe.left, y = screen.h - safe.bottom - TOUCH_CLEAR, w = TOUCH_CLEAR, h = TOUCH_CLEAR }
 end
 
--- the rail's box: EdgeSlot's grid of every disc on this screen's GUI height (on touch, over the jump button)
-local function railSize(screen: Screen): (number, number)
+-- the rail's box: EdgeSlot's grid of the discs present with `panel` open (DJ LINE goes with the DJ panel), on this
+-- screen's GUI height (on touch, over the jump button)
+local function railSize(screen: Screen, panel: string): (number, number)
 	local s = screen.scale
 	local guiH = screen.h - screen.safe.top
 	local jumpTop = if screen.touch then jumpBox(screen).y - screen.safe.top else nil
-	local grid = EdgeSlot.grid(DISCS, guiH, s, D, jumpTop)
-	local held = math.min(grid.rows, DISCS)
-	local w = EdgeSlot.extent(DISCS, guiH, s, D, jumpTop) - D.ScreenMargin * s
+	local discs = if panel == PANEL.Decks then DECKS_DISCS else DISCS
+	local grid = EdgeSlot.grid(discs, guiH, s, D, jumpTop)
+	local held = math.min(grid.rows, discs)
+	local w = EdgeSlot.extent(discs, guiH, s, D, jumpTop) - D.ScreenMargin * s
 	return w, held * (D.ButtonSize + grid.gap) * s - grid.gap * s
 end
 
@@ -138,7 +143,7 @@ local function panelSize(kind: string, screen: Screen, area: Rect): (number, num
 		local p = math.max(1, s)
 		return math.min(MixPanelConfig.Tabs.Width * p, area.w), math.min(MixPanelConfig.Tabs.Height * p, area.h)
 	elseif kind == PANEL.Moon then
-		local railW = railSize(screen)
+		local railW = railSize(screen, kind)
 		local room = area.w - railW - D.ButtonGap * s
 		return math.min(MOON.PanelWidthMax * s, if room > 0 then room else area.w), area.h
 	end
@@ -150,7 +155,7 @@ local function claimsOf(screen: Screen, panel: string, pill: boolean): { [string
 	local s = screen.scale
 	local pillScale = math.max(1, s) -- the boards' pills: never under 12 px text or 44 px targets (item 129)
 	local area = HudRegions.area(screen, SPACING)
-	local railW, railH = railSize(screen)
+	local railW, railH = railSize(screen, panel)
 	local chip = D.ChipHeight * s
 	local row = 2 * D.RowActionWidth * s -- a status row about two row actions wide
 	local c: { [string]: Claim } = {
