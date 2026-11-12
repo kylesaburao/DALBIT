@@ -22,7 +22,7 @@ use crate::joint::JointRules;
 use crate::joint::bar::Bar;
 use crate::joint::clear::PadClear;
 use crate::joint::mitre::Shape;
-use crate::joint::wedge::{Piece, RunFrame, fill_wedge, mitre, piece_shape, station_caps, written};
+use crate::joint::wedge::{Piece, RunFrame, fill_wedge, live, mitre, piece_shape, station_caps, written};
 use crate::names::rows::component;
 use crate::ribs::face::Face;
 use crate::ribs::lay::{EndStop, NearFn, cut_end, fill_back, fill_turn};
@@ -201,10 +201,12 @@ fn as_written(s: &Shape) -> crate::joint::Result<Bar> {
     written(s)
 }
 
-/// A run's parts from its pieces after their ends were cut (`full`) and the ends' stops (module doc), each pad's way
-/// chosen by `pads`.
+/// A run's parts from its frames, its pieces after their ends were cut (`full`) and the ends' stops (module doc), each
+/// pad's way chosen by `pads`. An end's fill stands on its piece's frame even where the other end then left that piece
+/// out.
 pub fn lay_parts<S: KeepOutSource + ?Sized>(
     c: &PartCtx<'_>,
+    frames: &[RunFrame],
     full: &[Option<Piece>],
     ends: &[(EndStop, bool)],
     pads: &PadRule<'_, S>,
@@ -213,11 +215,8 @@ pub fn lay_parts<S: KeepOutSource + ?Sized>(
     let mut extras = Vec::new();
     for (end, high) in ends {
         if end.stop.fill > c.rules.coplanar_set {
-            let f = full
-                .get(end.piece)
-                .and_then(|p| p.map(|p| p.f))
-                .ok_or(RoofError::Rib("an end stop on a piece left out"))?;
-            extras.push(fill(fill_part(c, &f, end, *high)?));
+            let f = frames.get(end.piece).ok_or(RoofError::Rib("an end stop on no piece"))?;
+            extras.push(fill(fill_part(c, f, end, *high)?));
         }
     }
     let mut pieces = full.to_vec();
@@ -290,6 +289,9 @@ fn turn_closers<S: KeepOutSource + ?Sized>(
     pads: &PadRule<'_, S>,
 ) -> Result<Vec<Shape>, RoofError> {
     let sec = c.rules.sec;
+    if !live(full.0.as_ref(), full.1.as_ref(), c.joint) || !live(built.0.as_ref(), built.1.as_ref(), c.joint) {
+        return Ok(Vec::new());
+    }
     let mut own = Vec::with_capacity(2 + held.len());
     for p in [built.0, built.1].into_iter().flatten() {
         own.push(written(&piece_shape(&p, sec))?);

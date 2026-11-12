@@ -55,6 +55,26 @@ pub struct BuiltPiece {
     pub s1: f64,
     /// Its place in [`RibOut::parts`].
     pub part: usize,
+    /// Its run.
+    pub run: usize,
+    /// Its place in its run.
+    pub k: usize,
+}
+
+/// How one run end stopped in the parts stage: its run, which end, its face's kind, whether it landed on a solid,
+/// and how far its cut moved from the frames' (when it cut the same piece).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EndLanded {
+    /// Its run.
+    pub run: usize,
+    /// The run's high end.
+    pub high: bool,
+    /// What its face is.
+    pub kind: FaceKind,
+    /// Whether it landed on a solid, not only its face's planes.
+    pub landed: bool,
+    /// Its cut less the frames' cut of the same piece.
+    pub moved: Option<f64>,
 }
 
 /// What laying a rib counted.
@@ -88,6 +108,8 @@ pub struct RibOut {
     pub parts: Vec<LatticePart>,
     /// Its pieces.
     pub pieces: Vec<BuiltPiece>,
+    /// How its runs' ends stopped.
+    pub ends: Vec<EndLanded>,
     /// Its built plan range along its line (`rib_extent`), from its runs as laid before the keep-outs.
     pub extent: Option<(f64, f64)>,
     /// What laying it counted.
@@ -104,25 +126,49 @@ pub fn part_planes(p: &LatticePart) -> Result<PlaneSolid, RoofError> {
     }
 }
 
+/// A built part an end may land on: its centre, its reach from it (half its box's diagonal) and its planes
+/// (`Placed`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Landed {
+    /// The centre.
+    pub c: Vec3,
+    /// Its reach.
+    pub reach: f64,
+    /// Its planes.
+    pub planes: PlaneSolid,
+}
+
+impl Landed {
+    /// A laid part as an end lands on it.
+    pub fn of(p: &LatticePart) -> Result<Self, RoofError> {
+        let [x, y, z] = p.shape.size;
+        Ok(Self {
+            c: p.shape.c,
+            reach: (x * x + y * y + z * z).sqrt() / 2.0,
+            planes: part_planes(p)?,
+        })
+    }
+}
+
 /// What a rib's ends land on: the keep-outs of `classes` near an end, and the parts of the ribs it lands on.
 pub struct Landing<'a, S: KeepOutSource + ?Sized> {
     /// The keep-outs.
     pub source: &'a S,
     /// The classes an end lands on there (`structure`).
     pub classes: &'a [KeepOutClass],
-    /// The landed ribs' parts' planes, each with its centre.
-    pub landed: Vec<(Vec3, PlaneSolid)>,
+    /// The landed ribs' parts.
+    pub landed: &'a [Landed],
 }
 
 impl<S: KeepOutSource + ?Sized> Landing<'_, S> {
-    /// The solids within `radius` of `x`: the keep-outs', then the landed parts' whose centres lie within it.
+    /// The solids reaching within `radius` of `x` (`_near`): the keep-outs', then the landed parts'.
     pub fn near(&self, x: Vec3, radius: f64) -> Result<Vec<PlaneSolid>, RoofError> {
         let mut out = near_planes(self.source, self.classes, x, radius)?;
         out.extend(
             self.landed
                 .iter()
-                .filter(|(c, _)| (*c - x).length() <= radius)
-                .map(|(_, p)| p.clone()),
+                .filter(|l| (l.c - x).length() <= l.reach + radius)
+                .map(|l| l.planes.clone()),
         );
         Ok(out)
     }
@@ -159,11 +205,12 @@ pub fn rib_parts<S: KeepOutSource + ?Sized>(
         rib: frames.rib,
         parts: Vec::new(),
         pieces: Vec::new(),
+        ends: Vec::new(),
         extent: None,
         counts: RibCounts::default(),
     };
-    for run in &frames.runs {
-        lay_run_parts(c, run, landing, pads, reserve, &mut out)?;
+    for (n, run) in frames.runs.iter().enumerate() {
+        lay_run_parts(c, (n, run), landing, pads, reserve, &mut out)?;
     }
     Ok(out)
 }
@@ -171,7 +218,7 @@ pub fn rib_parts<S: KeepOutSource + ?Sized>(
 /// One run's parts into `out`.
 fn lay_run_parts<S: KeepOutSource + ?Sized>(
     c: &PartCtx<'_>,
-    run: &RunFrames,
+    (n, run): (usize, &RunFrames),
     landing: &Landing<'_, S>,
     pads: &PadRule<'_, S>,
     reserve: &Reserve<'_, S>,
@@ -200,7 +247,20 @@ fn lay_run_parts<S: KeepOutSource + ?Sized>(
     if let Some(e) = failed.into_inner() {
         return Err(e);
     }
-    let laid = lay_parts(c, &pieces, &stops, pads)?;
+    for (es, high) in &stops {
+        let i = usize::from(*high);
+        let frames_cut = run.stops[i].filter(|f| f.piece == es.piece).map(|f| es.cut - f.cut);
+        if let Some(face) = &faces[i] {
+            out.ends.push(EndLanded {
+                run: n,
+                high: *high,
+                kind: face.kind,
+                landed: es.landed,
+                moved: frames_cut,
+            });
+        }
+    }
+    let laid = lay_parts(c, &run.frames, &pieces, &stops, pads)?;
     out.counts.laid = out.counts.laid.plus(laid.counts);
     let live: Vec<(usize, f64, f64)> = laid
         .pieces
@@ -224,6 +284,8 @@ fn lay_run_parts<S: KeepOutSource + ?Sized>(
                 s0: ss[k],
                 s1: ss[k + 1],
                 part: out.parts.len(),
+                run: n,
+                k,
             });
         }
         out.parts.push(placed);
@@ -274,7 +336,7 @@ pub fn build_rib(inputs: &BuildInputs, spec: &RibSpec) -> BuildResult<RibOut> {
         };
         let o: ElementOut<RibOut> = read(inputs, &rib_id(first)?)?;
         for p in &o.facts.parts {
-            landed.push((p.shape.c, part_planes(p)?));
+            landed.push(Landed::of(p)?);
         }
         lists.push(o.keep_outs);
     }
@@ -290,7 +352,7 @@ pub fn build_rib(inputs: &BuildInputs, spec: &RibSpec) -> BuildResult<RibOut> {
     let landing = Landing {
         source: &reg,
         classes: &land,
-        landed,
+        landed: &landed,
     };
     let pads = PadRule {
         source: &reg,
