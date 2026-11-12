@@ -83,65 +83,83 @@ arranges one for the look).
 4. A Play look in a test place built from the Rust pages, which the director arranges. Then the expected diff, the
    hold and one MOONLIGHT turn by a `moonlight-writer`.
 
-## Live state
+## Live state (handoff, 2026-11-11, written by the first b6 for its replacement)
 
-Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take over from here.
+Worktrees are `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b6-<name>`. Helper reports come to the new b6. Scratch
+contracts the helpers follow (ephemeral): `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w1-contract.md` (wave 1 rules, tags, primitive records) and
+`/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w2-contract.md` (the game layer).
 
-- **Plan:** `docs/detail-notes/64/rust-facades.md` on `b6-64-plan` (worktree `../k-bbq-roblox-b6-64`), head a2768352e;
-  answers in brief 64 items 21 to 23. The spec is the revised study, main eeda0bd9d (sha256 starts 9f20ee01).
-- **Wave 0 (skeleton):** `b6-64-w0` (worktree `../k-bbq-roblox-b6-w0`), head 349314b4a (skeleton, fix pass, TagCursor),
-  on main 0354cfdef. Its land.sh passed the gate and check.sh but stopped at the push retry (main moved: Cargo.lock,
-  README, checkset); not rerun: it lands inside `b6-64-wave1`'s one land.sh.
-- **w0b** (one shared commit: oracle and fixtures moved to eeda0bd9d from `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/r2/out3`, `data/site.json`
-  `{sites, stadium}`, new Helper names `CollarGlass`/`CollarStop`, a `site.rs` stub, `serde_json` as a normal dep,
-  `FacadeError::Data`, a shared `TOL` in `tests/support`): implementer running on `b6-64-w0b`
-  (`../k-bbq-roblox-b6-w0b`), from 349314b4a.
-- **Wave 1, committed, each from the skeleton** (unlanded; worktrees `../k-bbq-roblox-b6-<pkg>`):
-  F1 kernel 1e2b972bb (`b6-64-f1`; needs `EdgeTag::Return`/`Open` ('r', 'x') for F2, and its `kernel_ref.js` moved to the
-  new spec); F2 primitives, pieces, `site.rs` f79746905; F7 park and ceiling ac80983e2; F4 GUST 0b289da52; F5 NEEDLE
-  dc96940fd; F6 SKY GATE cb7a04568. Builders take `(t, rng, data: &SiteData)`; F6 still needs `data` added.
-- **w0b done:** 8d63a1849 (new spec sha256 9f20ee01...a491c4; counts gate 4,236/6,804/761, gust 5,780/26,908/138,
-  needle 7,970/10,084/48; seeds and draws unchanged).
-- **Wave 1 stacked and at parity** on `b6-64-wave1` (`../k-bbq-roblox-b6-wave1`) head a68930ce2 on main ca5032ef5:
-  skeleton, w0b, F1, F2, F8, F7, F4, F5, F6, the convention commit, the primitive records (`study/prim.rs`). Every
-  tower matches its revised-spec export (counts exact, samples within 1e-4 with tags, seedEnd, collarBay, NEEDLE's fin
-  foot 170). Its one `land.sh` is running (pid 59909, log `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/land/wave1.log`, mcheck `land:b6-wave1`).
-  Calls made: collar glass, NEEDLE's fin glass and NEEDLE's first crown tier (its sky stop) get no lit rooms (lobby
-  glazing, black glass, a real room); a room's tone maps (texture, tone) to the hex's first place among LIT's 13; a `RingSegment` record
-  per segment; `lifted` = a corner lift above 0 at either row.
-- **F8 done:** 14b46b72f (`b6-64-f8`): `face_rooms` matches the study on 552 rooms; counts 3,174 / 3,481 / 3,023 (any
-  lit pixel shown); stacked after F2.
-- **Wave 2:** L1 the lowering done (`b6-64-l1` e6d81bdc5: the user's hybrid ring route, item 24, in `lower/route.rs`;
-  rings 21,268 / 5,820 / 4,484, worst miss 0.096); L2 done on `b6-64-l2`: additions 0ac73f200
-  plus its comment-only follow-up 66d42774e (they stack), and the held commit 13df8728f (the 5 changed entries, for the
-  MOONLIGHT turn only); rooms stored at the study tone x 0.5 (Neon at the house's low value, not yet seen in Play); the game surface `b6-64-game0`
-  d3ed292f1 (`src/game/mod.rs`: GameRow, RowFlags, GameLight, GameOut), and on it L3 rooms and backings (584718b36: rooms 2,960 / 3,231 / 2,843, backings 184 / 176 / 188, NEEDLE's sky-stop tier clear; F8's GUST
-  count used a pre-revision export), L4 planting (4e7e8819a + 5c1b71d36 cylinders as the Sky Garden; in the wave-2 stack; about 1,104 /
-  384 / 2,732 parts, full detail kept),
-  L5 park and ceiling, L6 seals (done e1f7aee2c: strokes 17 / 14 / 24, narrowest gap 2 strokes at every size), L7 elements, flags and streaming (done e9aad2645; into the wave-2 stack with the container id `towers.<Tower>`
-  and the missing ElementKind variants) (`b6-64-l3`..`l7`). Asked b5 for a `nonatomic` stream and a LevelOfDetail
-  column in seoul-core's Models rows; D1 changes the Luau reader to match. L8 show lines (done 47f1c555c: runs eave/chamfer GUST 6/32, NEEDLE 7/160, SKY GATE 4/12 against today's 4/16,
-  7/80, 4/16; run models are elements of a ShowRun kind; the inventory goes to b3 with the stack's sha)
-  and G5, the lift banks per leg with more stops (`b6-64-g5` 7fce3aabe: several banks per tower by a `wall` field,
-  LegTerrace1-6 roles; follow-up running: LegPark1/2 stops so players reach the leg banks from the park, every plate
-  lists all the tower's stops, liftfields split, README 22 updated; lands on its own; walls stay plan-x, so G3 puts
-  each LiftLobby on a plan-x wall inside the core or the leg). Game contract: `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w2-contract.md`.
-- **Contract for the ports:** `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w1-contract.md` (ephemeral; its rules: frozen shared surface, own files, own
-  cargo target, no check.sh outside land.sh, tags, parity at 1e-4).
-- **Peers:** b5's finish keys (`seoul_core::finishes`) landing on `b5r-62-finishes`; P3 `stone_spec` 8e16328cd lands
-  after wave 1 (G2 reads it); b3 sends NEEDLE's spine z and runs the show lines' movement-data procedure on b6's sha;
-  the hook's "rs/gate" false positive is fixed on main 1d5368bed.
-- **NEEDLE matched its export in full** (old spec, on an overlay of F1 and F2); GUST reaches seedEnd; park pieces equal.
-- **The Play look's checklist** (before the turn, in the director's test place): the room tones at x0.5 Neon and
-  TowerWater's Reflectance 0.3, SKY GATE's 44 seal with its 1.33-stud strokes, and TowerSealStroke at the study's
-  white (255,244,224) as Neon (the Python kept a low value so the glow fills no gap) against the study's same views (the director's house conventions, changed there only if
-  they don't read like the study).
-- **For the wave-2 integration:** swap L1's local mirrors (`Prim`, `GlassFaces`, `FinishKey`) for the stack's and
-  `seoul_core::finishes`; add a `FacadeError` variant wrapping `LowerError`; make `study::needle::sites` public so
-  L3's `clear.rs` uses `sites::CROWN_GLASS`; the lowering marks the seals' white grid boxes `Replaced(Seal)` through
-  `game::seal::stands_in`.
-- **Running now:** the wave-2 integration on `b6-64-wave2` (from `b6-64-wave1`; stacks L1, game0, L3, L6, L2's additions,
-  the shared fixes; L4, L5, L7, L8 join as they report); G3 the ground level (`b6-64-g3`); L4, L5, L7, L8, G5.
-  C1 with G1 running (`b6-64-c1`: keep-outs from the peer pages and the towers.* checks; local mirrors of seoul-roof's
-  peer reader and RigRing's fields until b5 moves them into seoul-core; walks and guards port skygarden_plan.py's rules). Still to brief: G2
-  interface band (needs b5's P3), G4 facts, R1 run and pages (after the wave-2 stack's first steps), D1 deploy (Luau).
+**The spec and the user's answers.** The revised study is the spec: main eeda0bd9d `docs/detail-notes/64/facade-3d.html`
+(sha256 9f20ee01b690bd9960dbb43ab03876ed846f279a8a53bf15f8f33836a5a491c4). Brief 64 item 23: it adds the collar stops at
+the stadium (designed terminations), NEEDLE's drum-side fin stopping at 170 with a keel, GUST's junction 2,000 to 2,092,
+SKY GATE's six terrace lift stops; draw counts and seeds unchanged. Item 24: the ring route "Hybrid plates": eaves as
+face plates, lips, rails and closures one solid each. Items 21 and 22: the user's and the director's answers to the plan.
+
+**Plan:** `docs/detail-notes/64/rust-facades.md` (this branch, `b6-64-plan`). Section 11: about 74,800 parts for the three
+towers (today 85,349), MOONLIGHT about 394,100 of 500,000.
+
+**Landed / landing**
+- Wave 0 + wave 1 on `b6-64-wave1` head a68930ce2 (on main ca5032ef5): skeleton, w0b (oracle on the revised spec),
+  F1 kernel, F2 primitives and pieces and `site.rs`, F8 rooms on glass faces, F7 park and ceiling, F4 GUST, F5 NEEDLE,
+  F6 SKY GATE, one builder shape, primitive records (`study/prim.rs`). All three towers match their export (counts
+  exact, samples within 1e-4 with tags, seedEnd, collarBay, NEEDLE's fin foot 170). **Its one `tools/land.sh` is
+  running:** pid 59909, log `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/land/wave1.log` (ends `DONE exit N`), mcheck `land:b6-wave1`. If it stops on a
+  moved main, don't rerun it blind: rebase the branch onto main, rerun once, tell the director.
+
+**Wave 2 packages (committed on their own branches)**
+- L1 lowering `b6-64-l1` e6d81bdc5 (on f1048cfef, c3e4686a1): the hybrid route in `lower/route.rs`; rings 21,268 /
+  5,820 / 4,484, worst miss 0.096. L2 Kit `b6-64-l2`: additions 0ac73f200 + comment 66d42774e (46 entries); **held**
+  13df8728f (the 5 changed tower entries: only at the MOONLIGHT turn). Game surface `b6-64-game0` d3ed292f1. L3 rooms
+  `b6-64-l3` 4159f8f38 + 584718b36 (NEEDLE's sky-stop tier clear). L4 planting `b6-64-l4` 4e7e8819a + 5c1b71d36
+  (cylinders as the Sky Garden; 1,104 / 384 / 2,732 parts). L6 seals `b6-64-l6` e1f7aee2c. L7 elements `b6-64-l7`
+  e9aad2645. L8 show lines `b6-64-l8` 47f1c555c (runs eave/chamfer GUST 6/32, NEEDLE 7/160, SKY GATE 4/12).
+- **Wave-2 stacking plan** (agent a9175b83459ad46a4, branch `b6-64-wave2` from `b6-64-wave1`, reports to b6): L1 (swap
+  its mirrors for `study::prim` and `seoul_core::finishes`; `FacadeError::Lower`), game0, L3 (make `needle::sites`
+  public), L6 (lowering marks the seal grid `Replaced(Seal)` via `seal::stands_in`), L2 additions only, errors to
+  `crate::Result`, then L7 (ElementKind variants; the tower container id `towers.<Tower>` sorting first; measure
+  `ElementMap::counts()`), L8 (run models as ShowRun elements; `Show.Runs.Model` resolved at page write), L4. Then L5
+  and C1 when they report. Then rebase onto main once wave 1 lands, and one land.sh.
+
+**Running helpers** (agent id, branch, task; all report to b6)
+- a9175b83459ad46a4 `b6-64-wave2`: the wave-2 stack above.
+- a7b30d45e6121c5b0 `b6-64-g3`: G3 ground level (lobby hall 0-88, entrance portals, colonnade on the plinth with
+  stairs and guards, the drum-side passage, sky stops and leg-terrace LiftLobbies on plan-x walls, lift rows per G5's
+  contract).
+- ab9bc0481b9be5665 `b6-64-l5`: L5 park as a place (walks, Seats, guards, bollards and uplights, its lift lobby) and the
+  ceiling painting as greedy rectangles.
+- a53220a5b531ebf78 `b6-64-c1`: C1/G1 keep-outs from the peer pages and the towers.* checks (local mirrors of
+  seoul-roof's peer reader and RigRing fields until b5's move; walks and guards from skygarden_plan.py's rules; its
+  proposed tier rows go to b4).
+- a1a36acf388d8ba88 `b6-64-g5` (Luau, `studio/lifts`, on main; first commit 7fce3aabe, suites 17/0): follow-up for
+  LegPark1/2 stops, every plate listing all the tower's stops, liftfields split, README section 22. Lands on its own
+  with land.sh (`Kit.Lifts.TowerFloors` additions: the director's merge-rule call; which_suites names 340 suites).
+
+**b5's work for b6** (b5 sends shas): `b5r-62-models` (a `nonatomic` stream and an optional LevelOfDetail column in
+seoul-core's Models rows); `b5r-62-peers2` (the peer-page reader into seoul-core, RigRing centre, z_min, segments,
+RING_PHASE); P3 `stone_spec` 8e16328cd (lands after wave 1; G2 reads it). Landed: finishes 5613b881c, element move
+693d16f0d.
+
+**Decisions on record** (beyond the plan): collar glass, NEEDLE's fin glass and its first crown tier (the sky stop) get
+no lit rooms; room tones `TowerRoom1-13` by the hex's first place among LIT's tones, stored x0.5 Neon; TowerWater its
+own entry, Reflectance 0.3; TowerCeiling keys Rust-only (no Python emits them); everything under `DalbitSeoul` locked;
+lift walls stay plan-x; SKY GATE's leg banks (wall LegA/LegB) stop at LegPark1/2 and LegTerrace1-6; L8's play rules
+(band, collar and junction lips play; tier lines steady; SKY GATE leg ends play; 12 chamfer runs).
+
+**The Play look's checklist** (before the turn, in the director's test place, against the study's same views): the
+room tones at x0.5 Neon; TowerWater's Reflectance 0.3; SKY GATE's 44 seal with 1.33-stud strokes; TowerSealStroke at
+255,244,224 as Neon (gaps must not fill); the eaves' face plates at close range.
+
+**Open items**
+- G5 lifts (above), and the lifts' own suites at its landing.
+- Deploy tooling (the spec copied above, "Moved from b5"): the Studio deploy driver and the generated expected diff.
+- Folders and Models (D1, Luau): `SeoulBuild` Folders, the audit's list (`docs/detail-notes/64/luau-folder-audit.md`),
+  `SeoulRows` reading the new stream and LOD column.
+- The test-place look (the director arranges the place).
+- NEEDLE's spine z on the shaft face from b3 (post-trim build), for G2.
+- L8's run inventory to b3 for the movement-data procedure, with the stack's sha.
+
+**Next steps, in order:** land wave 1 (running) -> rebase `b6-64-wave2` onto main -> brief R1 (the run and pages:
+`towers` binary, Towers section pages and `facts/towers.json`, --check cold and warm, --element, --diff) on the stack ->
+G2 interface band (on P3) and G4 facts with b2's Python readers and `seoul_plan.py`'s Rust-section skip (b2's) -> D1
+(Luau Folders, deploy driver, expected diff) -> land wave 2 with one land.sh -> the test-place look -> the expected diff,
+the hold and the MOONLIGHT turn (with L2's held 13df8728f).
