@@ -49,7 +49,7 @@ NOT_REPORTED = "roof_accepted: a listed failure wasn't reported as FAIL (fixed o
                "expected: %s"
 REPORTED_AGAIN = "roof_accepted: a listed failure was reported again: %s"
 
-_, GUST, SKY_GATE = (row[0] for row in tv.TOWERS)   # the towers' keys, in TOWERS' order
+NEEDLE, GUST, SKY_GATE = (row[0] for row in tv.TOWERS)   # the towers' keys, in TOWERS' order
 OUTSIDE = "roof outside %s: "                       # seoul_roof_checks.tower_lines' line, per tower
 
 # the keys: each check's message opening
@@ -58,7 +58,8 @@ K_SKIN_COVER = "roof skin closes the outline: "                                 
 K_SKIN_JOINTS = "roof skin head joints: "
 K_SKIN_IN_SKIN = "roof skin: no part in another past "
 K_EDGES_SKIN = "roof edges: "                                                         # seoul_roof_edges_checks
-K_OUTSIDE_GUST = OUTSIDE % GUST                                                       # seoul_roof_checks
+K_OUTSIDE_NEEDLE = OUTSIDE % NEEDLE                                                   # seoul_roof_checks
+K_OUTSIDE_GUST = OUTSIDE % GUST
 K_OUTSIDE_SKY_GATE = OUTSIDE % SKY_GATE
 K_INTERPENETRATION = "roof interpenetration: "
 
@@ -100,6 +101,10 @@ ENTRIES: tuple[Accepted, ...] = (
              "3 interpenetrations over 0.01, 3 of them skin plates (at most 2, within 51.5 of a mouth spring: brief "
              "46 item 26) (first [(508, 43718, 0.20000000000004547), (509, 43718, 0.0479443477249788), (511, 43718, "
              "0.07709175376339772)])",
+             (SUITE_ROOF,)),
+    Accepted(K_OUTSIDE_NEEDLE,
+             "least -0.000 studs outside its outline (seoul_roof_spines row 1; at most 0.01 in), off the seats least "
+             "-0.000 studs (seoul_roof_spines row 1) (the slot 2)",
              (SUITE_ROOF,)),
     Accepted(K_OUTSIDE_GUST,
              "least 0.001 studs outside its outline (seoul_roof_spines row 1378; at most 0.01 in), off the seats "
