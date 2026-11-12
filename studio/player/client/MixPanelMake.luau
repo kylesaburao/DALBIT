@@ -1,0 +1,248 @@
+--!strict
+-- MixPanelMake: makes each piece of the hall DJ panel once, by its laid out kind (MixPanelLayout's Entry): a knob (its glass
+-- dial, ring, mark, centre-click mark and Secondary label), a fader (its rail, its glass cap ringed Lit and its centre mark),
+-- a meter's cells, a graphic (a lane in a track well), a button (a hot cue pad with MixPanelPads' inside, the DECKS disc
+-- with its note), a jog (MixPanelJog), a text row in its tone and alignment, or a plate (the panel, an overlay, the tab
+-- track's well). Roblox glue; every look value is Kit.Display's through HudLook, every text HudText's. MixPanelView places
+-- and paints what it returns.
+--   MixPanelMake.piece(name, entry, deps) -> Piece   deps: scope (a jog's), shown() (the panel shows), warn(reason) (once)
+--   MixPanelMake.radii() -> MixPanelPieces.Radii     the corner radii MixPanelPieces.corner reads (Kit.Display's, scale 1)
+--   MixPanelMake.Child                               the named parts a control piece keeps (Dial, Rail, Handle)
+-- Types: Piece, Deps. ModuleScript at ReplicatedStorage.DalbitPlayer.MixPanelMake. Mirror of
+-- studio/player/client/MixPanelMake.luau.
+local HudIcons = require("./HudIcons")
+local HudLook = require("./HudLook")
+local HudText = require("./HudText")
+local MixPanelFocus = require("./MixPanelFocus")
+local MixPanelJog = require("./MixPanelJog")
+local MixPanelLayout = require("../DalbitMix/MixPanelLayout")
+local MixPanelNames = require("../DalbitMix/MixPanelNames")
+local MixPanelPads = require("./MixPanelPads")
+local MixPanelPieces = require("../DalbitMix/MixPanelPieces")
+local Scope = require("../DalbitShared/Scope")
+
+local Element, Kind, Role = MixPanelNames.Element, MixPanelNames.Kind, MixPanelNames.Role
+local Tone, Align = MixPanelNames.Tone, MixPanelNames.Align
+local Surface = MixPanelPieces.Surface
+local Name = HudLook.Name
+local ringRole = HudText.RingRole
+local PIECE_CHILD = table.freeze({ Dial = "Dial", Rail = "Rail", Handle = "Handle" }) -- the named parts a control piece keeps
+local CLEAR = 1
+local HALF = 0.5
+local HANDLE_LAYER = 2 -- a fader's handle over its rail and centre mark
+local ALIGN: { [string]: Enum.TextXAlignment } = table.freeze({
+	[Align.Left] = Enum.TextXAlignment.Left,
+	[Align.Right] = Enum.TextXAlignment.Right,
+	[Align.Center] = Enum.TextXAlignment.Center,
+})
+
+export type Piece = {
+	frame: GuiObject,
+	ring: UIStroke?,
+	mark: Frame?,
+	handle: Frame?,
+	rail: Frame?,
+	label: TextLabel?,
+	corner: UICorner?, -- a plate's or handle's corners, sized again on each layout as the scale changes
+	jog: MixPanelJog.Jog?,
+	focus: MixPanelFocus.Outline?, -- the focus outline, made the first time the piece takes the focus
+	centre: Frame?, -- a fader's centre mark
+	click: Frame?, -- a knob's centre-click mark
+	pad: MixPanelPads.Pad?, -- a hot cue pad's words and clear line
+}
+export type Deps = { scope: Scope.Scope, shown: () -> boolean, warn: (string) -> () }
+
+local MixPanelMake = { Child = PIECE_CHILD }
+
+local function glass(frame: GuiObject)
+	frame.BackgroundColor3 = HudLook.color(Name.Button)
+	frame.BackgroundTransparency = HudLook.number(Name.ButtonTransparency)
+	frame.BorderSizePixel = 0
+end
+
+function MixPanelMake.radii(): MixPanelPieces.Radii
+	return {
+		CornerRadius = HudLook.number(Name.CornerRadius),
+		TrackRadius = HudLook.number(Name.TrackRadius),
+		ListRadius = HudLook.number(Name.ListRadius),
+		Unit = HudLook.number(Name.Unit),
+	}
+end
+
+local radii = MixPanelMake.radii
+
+local function makeKnob(entry: MixPanelLayout.Entry): Piece
+	local frame = Instance.new("Frame")
+	frame.BackgroundTransparency = CLEAR
+	frame.Active = true
+	local dial = Instance.new("Frame")
+	glass(dial)
+	HudLook.corner(dial)
+	local ring = HudText.ring(dial, ringRole.Rest)
+	local mark = Instance.new("Frame")
+	mark.BackgroundColor3 = HudLook.color(Name.Led)
+	mark.BorderSizePixel = 0
+	mark.AnchorPoint = Vector2.new(HALF, 1)
+	mark.Parent = dial
+	-- the centre-click mark over the dial (an EQ or filter knob's; MixPanelInk.knob), shown by showValue
+	local click = Instance.new("Frame")
+	click.BackgroundColor3 = HudLook.color(Name.Led)
+	click.BorderSizePixel = 0
+	click.AnchorPoint = Vector2.new(HALF, 0)
+	click.Visible = false
+	click.Parent = dial
+	dial.Name = PIECE_CHILD.Dial
+	dial.Parent = frame
+	local label =
+		HudText.new("TextLabel", frame, { text = entry.text, size = HudText.Size.Label, role = HudText.Role.Secondary })
+	label.TextXAlignment = Enum.TextXAlignment.Center
+	return { frame = frame, ring = ring, mark = mark :: Frame, label = label, click = click }
+end
+
+local function makeFader(): Piece
+	local frame = Instance.new("Frame")
+	frame.BackgroundTransparency = CLEAR
+	frame.Active = true
+	-- the Main board's fader: a slider rail (its fill and border) with a glass cap ringed in Led riding on it
+	local rail = Instance.new("Frame")
+	rail.BackgroundColor3 = HudLook.color(Name.Led)
+	rail.BackgroundTransparency = HudLook.number(Name.RailFillTransparency)
+	rail.BorderSizePixel = 0
+	HudLook.corner(rail)
+	HudLook.stroke(
+		rail,
+		HudLook.color(Name.Led),
+		HudLook.number(Name.RailBorderTransparency),
+		HudLook.number(Name.Hairline)
+	)
+	rail.Name = PIECE_CHILD.Rail
+	rail.Parent = frame
+	local handle = Instance.new("Frame")
+	glass(handle)
+	local corner = HudLook.corner(handle)
+	HudText.ring(handle, ringRole.Lit)
+	handle.Name = PIECE_CHILD.Handle
+	handle.Parent = frame
+	handle.ZIndex = HANDLE_LAYER
+	-- the centre mark across the rail (MixPanelPieces.centreMark), under the handle
+	local centre = Instance.new("Frame")
+	centre.BackgroundColor3 = HudLook.color(Name.Led)
+	centre.BackgroundTransparency = HudLook.number(Name.RingTransparency)
+	centre.BorderSizePixel = 0
+	centre.AnchorPoint = Vector2.new(HALF, HALF)
+	centre.Position = UDim2.fromScale(HALF, HALF)
+	centre.Visible = false
+	centre.Parent = frame
+	return { frame = frame, handle = handle, rail = rail, corner = corner, centre = centre }
+end
+
+local function makeMeter(entry: MixPanelLayout.Entry, warn: (string) -> ()): Piece
+	local frame = Instance.new("Frame")
+	frame.BackgroundTransparency = CLEAR
+	local cells = entry.cells
+	if cells == nil then
+		warn("a meter was laid out with no cell count")
+		cells = 0
+	end
+	for index = 1, cells :: number do
+		local cell = Instance.new("Frame")
+		cell.Name = tostring(index)
+		cell.BorderSizePixel = 0
+		cell.BackgroundColor3 = HudLook.color(Name.Led)
+		cell.BackgroundTransparency = CLEAR
+		cell.Parent = frame
+	end
+	return { frame = frame }
+end
+
+-- A track well: Led at TrackFillTransparency in a Hairline TrackBorder line (a lane, the phase meter, the tab track).
+local function well(frame: Frame, name: string, kind: string): UICorner
+	frame.BackgroundColor3 = HudLook.color(Name.Led)
+	frame.BackgroundTransparency = HudLook.number(Name.TrackFillTransparency)
+	HudLook.stroke(
+		frame,
+		HudLook.color(Name.Led),
+		HudLook.number(Name.TrackBorderTransparency),
+		HudLook.number(Name.Hairline)
+	)
+	return HudLook.corner(frame, MixPanelPieces.corner(name, kind, radii(), 1))
+end
+
+-- A waveform lane or the phase meter sits in a faint track well (the Main board); the overview has no plate. Their
+-- contents are MixWave's.
+local function makeGraphic(name: string, entry: MixPanelLayout.Entry): Piece
+	local frame = Instance.new("Frame")
+	frame.BackgroundTransparency = CLEAR
+	frame.BorderSizePixel = 0
+	frame.ClipsDescendants = true
+	if MixPanelPieces.surface(name, entry.kind) == Surface.Well then
+		return { frame = frame, corner = well(frame, name, entry.kind) }
+	end
+	return { frame = frame }
+end
+
+local function makeButton(name: string, entry: MixPanelLayout.Entry): Piece
+	local button = HudText.new("TextButton", nil, { text = entry.text, size = HudText.Size.Label })
+	glass(button)
+	HudLook.corner(button)
+	local piece: Piece = { frame = button, ring = HudText.ring(button, ringRole.Rest) }
+	if entry.role == Role.Pad then
+		piece.pad = MixPanelPads.new(button)
+	end
+	if name == Element.DecksDisc then
+		local icon = HudIcons.new(button, HudIcons.Name.note)
+		icon.AnchorPoint = Vector2.new(HALF, HALF)
+		icon.Position = UDim2.fromScale(HALF, HALF)
+	end
+	return piece
+end
+
+function MixPanelMake.piece(name: string, entry: MixPanelLayout.Entry, deps: Deps): Piece
+	local k = entry.kind
+	if k == Kind.Knob then
+		return makeKnob(entry)
+	elseif k == Kind.Fader then
+		return makeFader()
+	elseif k == Kind.Meter then
+		return makeMeter(entry, deps.warn)
+	elseif k == Kind.Graphic then
+		return makeGraphic(name, entry)
+	elseif k == Kind.Button then
+		return makeButton(name, entry)
+	elseif k == Kind.Jog then
+		local jog = MixPanelJog.new(deps.scope, deps.shown)
+		return { frame = jog.frame, ring = jog.ring, jog = jog }
+	elseif k == Kind.Text then
+		-- one row: a long title is cut at its own field's end, never run into the next field
+		local label = HudText.new("TextLabel", nil, {
+			text = entry.text,
+			size = if entry.tone == Tone.Value then HudText.Size.Chip else HudText.Size.Label,
+			role = if entry.tone == Tone.Label then HudText.Role.Secondary else HudText.Role.Primary,
+		})
+		label.TextXAlignment = ALIGN[entry.align or Align.Left]
+		label.TextTruncate = Enum.TextTruncate.AtEnd
+		label.ClipsDescendants = true
+		return { frame = label, label = label }
+	end
+	local frame = Instance.new("Frame")
+	frame.BackgroundTransparency = CLEAR
+	frame.BorderSizePixel = 0
+	local look = MixPanelPieces.surface(name, k)
+	if look == Surface.Well then
+		return { frame = frame, corner = well(frame, name, k) }
+	end
+	if look == Surface.Panel or look == Surface.Solid then
+		HudText.plate(frame, if look == Surface.Panel then HudText.PlateRole.Panel else HudText.PlateRole.Solid)
+		local corner = HudLook.corner(frame, MixPanelPieces.corner(name, k, radii(), 1))
+		if entry.text ~= nil then
+			local label = HudText.new("TextLabel", frame, { text = entry.text, size = HudText.Size.Label })
+			label.Size = UDim2.fromScale(1, 1)
+			label.TextTruncate = Enum.TextTruncate.AtEnd
+			return { frame = frame, label = label, corner = corner }
+		end
+		return { frame = frame, corner = corner }
+	end
+	return { frame = frame }
+end
+
+return table.freeze(MixPanelMake)
