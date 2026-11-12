@@ -230,7 +230,7 @@ end
 local function grid(l: Lanes, laneFrame: Frame, compact: boolean): MoonScroller.Scroller
 	local V, D, look = l.draw.V, l.draw.D, l.draw.look
 	local cardH = if compact then V.CompactCardHeight else V.CardHeight
-	l.lane = MoonShopRules.lane(l.list, V.CardColumns, cardH, D.LabelHeight)
+	l.lane = MoonShopRules.lane(l.list, V.CardColumns, cardH, D.LabelHeight, V.CardGap)
 	local rows: { MoonScroller.Row } = {}
 	l.gridHeights = {}
 	for _, r in l.lane do
