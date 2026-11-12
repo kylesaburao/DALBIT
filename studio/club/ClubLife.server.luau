@@ -127,7 +127,7 @@
 --   ClubLifeDj         a DJ's role, act and scripted walks
 --   ClubLifeBooth      the rotation, the handovers and the event's end
 --   ClubLifeTrip       the B2B DJs' and the guest's way in and out, and the lounge
---   ClubLifeGuest      the guest set
+--   ClubLifeGuest      the guest set; GuestSetFlag whether one is on, on the event's folder for the DJ line (pure)
 --   ClubLifeB2BLoop    the B2B's controller, the night clock and the stand-aside
 --   ClubLifeHold       the house hold for a player DJ (SoundSync's Handed for ECLIPSE's zone); ClubLifeAside the hold's
 --                      rules and Hina's spot beside the booth (pure); VenueDeckSource and DeckOnAir the deck on air

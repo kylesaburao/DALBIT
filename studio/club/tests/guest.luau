@@ -2,7 +2,8 @@
 -- CueClock as ClubLife drives them): the board the celebrity runtime asks on with the star's own body (lent, shown
 -- and given back), the B2B DJ a guest takes the place of, the waiting spot it takes, the booth's slots through a set
 -- (outside the event and in it, never a fourth body), the hand-back after its tracks, the hand-over point against
--- B2B.route, and the rail spots against the real Kit and Plan. Run from the repo root:
+-- B2B.route, the rail spots against the real Kit and Plan, and the flag the DJ line reads (GuestSetFlag: on by the
+-- phase, written only on a change). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/guest.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim (beside this test) loads Kit behind those stubs and
 -- gives back studio/build/Plan.luau, the Plan Kit requires. It prints one line per test and ends with the totals; it exits with an error when a test fails. The B2B cfg is the
@@ -11,6 +12,8 @@ local GuestSet = require("../GuestSet")
 local B2B = require("../B2B")
 local CueClock = require("../CueClock")
 local ClubSpots = require("../../npc/ClubSpots")
+local GuestSetFlag = require("../GuestSetFlag")
+local ClubLifeNames = require("../ClubLifeNames")
 local kitSrc, stubsHostSrc = ...
 local Kit, Plan = require("./KitShim")(kitSrc, stubsHostSrc)
 
@@ -259,6 +262,43 @@ test("the rail spots (Kit.ClubLife.GuestSet.Rail): one per rail member, behind t
 		eq(spot.face, Kit.ClubLife.B2B.Deck, "spot " .. i .. " faces the deck")
 	end
 end)
+
+test("GuestSetFlag.on: on from the take-up to the hand-back (Wait, In, Deck), off at Out and with none", function()
+	local P = ClubLifeNames.Phase
+	eq(GuestSetFlag.on(P.Wait), true, "Wait: taken up, the line pauses before the guest is in")
+	eq(GuestSetFlag.on(P.In), true, "In: on its way in, or waiting out a player's turn")
+	eq(GuestSetFlag.on(P.Deck), true, "Deck: at the deck")
+	eq(GuestSetFlag.on(P.Out), false, "Out: handed back (or never began), the line resumes")
+	eq(GuestSetFlag.on(nil), false, "none under way")
+end)
+
+test(
+	"GuestSetFlag.write: true while on, cleared when off, written only on a change (catches a write every Tick)",
+	function()
+		local attrs: { [string]: unknown } = {}
+		local writes = 0
+		local access = {
+			get = function(name: string): unknown
+				return attrs[name]
+			end,
+			set = function(name: string, value: unknown)
+				writes += 1
+				attrs[name] = value
+			end,
+		}
+		GuestSetFlag.write(access, false)
+		eq(writes, 0, "off over nothing: no write")
+		GuestSetFlag.write(access, true)
+		eq(attrs[GuestSetFlag.Attr], true, "on: the attribute is true")
+		GuestSetFlag.write(access, true)
+		eq(writes, 1, "on again: no second write")
+		GuestSetFlag.write(access, false)
+		eq(attrs[GuestSetFlag.Attr], nil, "off: the attribute is cleared, not false")
+		attrs[GuestSetFlag.Attr] = false
+		GuestSetFlag.write(access, false)
+		eq(attrs[GuestSetFlag.Attr], nil, "a stale false is cleared")
+	end
+)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then

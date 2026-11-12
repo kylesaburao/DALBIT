@@ -2,12 +2,16 @@
 -- Offline tests of ECLIPSE's booth while a player DJ holds its decks (the pure module studio/club/ClubLifeAside.luau): the
 -- rules over the line's hold and the EclipseDj chip's (with nothing handed, exactly the chip's rules before the line), an
 -- event during a line player's turn, Hina's spot beside the booth against the real Kit and Plan (clear of both monitors, both
--- waiting spots, the deck, the lane and the LED wall) and the walk to and from it. Run from the repo root:
+-- waiting spots, the deck, the lane and the LED wall) and the walk to and from it; under the line's hold both waiting spots
+-- free for the event's B2B DJs or a guest set's DJ, and a guest set's DJ waiting until Hina is back on the deck (item
+-- 192.2). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/clublifeaside.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsHostSrc = ...
 local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
 local Aside = require("../ClubLifeAside")
+local Rules = require("../ClubLifeRules")
+local GuestSet = require("../GuestSet")
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
@@ -153,6 +157,63 @@ test("the walk to a waiting spot is the back line's four points; to the spot on 
 	for i = 1, 3 do
 		truthy(same(back[i], there[4 - i]), "reversed at " .. i)
 	end
+end)
+
+-- each booth-bound trip in turn takes a side as ClubLifeB2BLoop's startTrips does: its own when free, else the other
+-- (GuestSet.freeSide over the sides held), the booth's slots counted through heldSlots with aside left out
+local function tripSides(slots: { Aside.Slot }, aside: number?, wants: { number }): { number? }
+	local pending: { number } = {}
+	local got: { number? } = {}
+	for i, want in wants do
+		local side = GuestSet.freeSide(Rules.heldSides(Aside.heldSlots(slots, aside), pending), want, #B.Wait)
+		got[i] = side
+		if side ~= nil then
+			table.insert(pending, side)
+		end
+	end
+	return got
+end
+
+test("heldSlots: nothing left out with none aside; the aside DJ's slot left out, the rest kept", function()
+	local slots: { Aside.Slot } = { 1, 2, Kit.ClubLife.Client.DjDeck }
+	local all = Aside.heldSlots(slots, nil)
+	eq(#all, 3, "none aside: every slot")
+	local held = Rules.heldSides(Aside.heldSlots(slots, 1), {})
+	eq(held[1], nil, "the aside DJ's side is free")
+	eq(held[2], true, "another DJ's side stays held")
+end)
+
+test("handed and the event: both B2B DJs get trips, to B.Wait[1] and B.Wait[2], while Hina is aside", function()
+	for side in B.Wait do
+		local got = tripSides({ side }, 1, { 1, 2 })
+		eq(got[1], 1, "Hina aside behind side " .. side .. ": the first B2B DJ to B.Wait[1]")
+		eq(got[2], 2, "Hina aside behind side " .. side .. ": the second B2B DJ to B.Wait[2]")
+	end
+end)
+
+test("under the chip alone Hina's waiting spot stays held, as before the line (one B2B side, then none)", function()
+	local got = tripSides({ 1 }, nil, { 1, 2 })
+	eq(got[1], 2, "the first takes the other side")
+	eq(got[2], nil, "the second finds none")
+end)
+
+test("a guest set during a held turn: its DJ gets the free side's waiting spot and waits until Hina is back", function()
+	for side in B.Wait do
+		local got = tripSides({ side }, 1, { side })
+		eq(got[1], side, "the guest on the waiting spot in front of Hina's spot (side " .. side .. ")")
+	end
+	eq(Aside.guestWaits(true, true), true, "handed: the guest waits")
+	eq(Aside.guestWaits(false, true), true, "released, Hina on her way back: the guest still waits")
+	eq(Aside.guestWaits(false, false), false, "Hina back on the deck: the guest takes it")
+	eq(Aside.guestWaits(true, false), true, "handed before Hina has stepped aside: the guest waits")
+end)
+
+test("a guest set during a held turn clears nothing: the turn runs on, Hina aside", function()
+	local rule = Aside.rule({ handed = true, chip = false, eventOn = false, guestOn = true, hina = true })
+	eq(rule.clear, false, "nothing cleared")
+	eq(rule.aside, true, "Hina stays aside, the rotation paused")
+	eq(rule.line, true, "the line's hold: Hina at her spot, silent")
+	eq(rule.open, false, "the chip closed while the guest holds the booth")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
