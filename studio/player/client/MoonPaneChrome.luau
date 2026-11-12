@@ -31,6 +31,7 @@
 --       apart, RowGap between rows, each cell rowH tall
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonPaneChrome. Mirror of studio/player/client/MoonPaneChrome.luau in
 -- the project folder.
+local AmountRules = require("./AmountRules")
 local ButtonRoles = require("./ButtonRoles")
 local HudChips = require("./HudChips")
 local HudLayout = require("./HudLayout")
@@ -203,9 +204,9 @@ function MoonPaneChrome.cells(look: MoonLook.Look, draw: MoonLook.Draw, parent: 
 	return f
 end
 
--- a text's estimated width at a size name's px (HudLayout)
+-- a text's estimated width at a size name's px (HudLayout; a MOON amount by its words, AmountRules.plain)
 local function estimate(D: any, text: string, size: string): number
-	return HudLayout.estimateWidth(text, D[size .. TEXT_SIZE], D.TextAdvanceEstimate)
+	return HudLayout.estimateWidth(AmountRules.plain(text), D[size .. TEXT_SIZE], D.TextAdvanceEstimate)
 end
 
 -- a part's sizes for MoonPaneCompact.part: its first button's width and words' room, its words' own width, its button's
