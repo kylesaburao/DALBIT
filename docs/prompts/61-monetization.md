@@ -869,3 +869,17 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     Phone captures use a Studio-only layout override (the director's call, per ui-loop stage 4's "forced through the
     layout module's mode"): one attribute the HUD layouts read only under RunService:IsStudio(), giving the viewport
     size and touch; never read in a live server.
+165. **The DJ LINE boards' questions** (the user, 2026-11-11, on the boards DjLine.dc.html and PhoneDjLine.dc.html):
+    1. The open panel may reach into the centre column on phones and the tablet ("Allow it").
+    2. A call-up's TAKE THE DECKS card stays on top of any open edge panel for its 45 s ("Stays on top").
+    3. The B2B invite sits inside the DJ LINE panel, shown by the disc's pending ring ("Inside the panel").
+    4. On phones, while the DJ LINE panel is open, the other edge discs, jump and RUN hide; the player can still walk
+       ("Hide them").
+    5. The DJ LINE disc goes just above the gear and STAFF in Kit.Display.EdgeButtons ("Above gear and STAFF").
+    6. The buttons read JOIN DJ LINE and LEAVE DJ LINE ("JOIN / LEAVE DJ LINE").
+    7. A player without the DJ role sees UNLOCK 2,500 MOON (with a confirm) and DJ PASS R$ 299 in the panel ("Unlocks
+       in the panel").
+    8. LEAVE DJ LINE and starting a skip vote each ask to confirm ("Confirm both").
+    9. No explanatory hint text (the user: "stop with the LLM fluff text \"MISS IT: BACK OF DJ LINE\""): the panel and
+       cards show state, names, numbers and actions only; consequence lines such as MISS IT: BACK OF DJ LINE and MISS
+       AGAIN: OFF DJ LINE are removed from the boards and never built.
