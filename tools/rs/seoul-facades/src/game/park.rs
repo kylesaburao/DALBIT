@@ -26,6 +26,7 @@
 //! The house's values ([`ParkValues`]) are Plan's and Kit's, which this crate doesn't read: the caller passes them.
 
 pub mod guards;
+pub mod jeongja;
 pub mod lights;
 pub mod lobby;
 pub mod pieces;
@@ -61,7 +62,17 @@ pub const WALK_SITES: [u32; 10] = [
 pub const OPEN_SITES: [u32; 2] = [site::WATER, site::CORE_GLASS];
 
 /// The study sites whose pieces the game builds properly in place of their lowered rows.
-pub const REBUILT_SITES: [u32; 3] = [site::PINE_TRUNKS, site::CULMS, site::STONES];
+pub const REBUILT_SITES: [u32; 9] = [
+    site::PINE_TRUNKS,
+    site::CULMS,
+    site::STONES,
+    site::POSTS,
+    site::ROOF_CEILING,
+    site::EAVE,
+    site::EAVE_LINE,
+    site::ROOF,
+    site::FINIAL,
+];
 
 /// A walk surface or a guard: it collides and casts its shadow.
 pub const WALK_FLAGS: RowFlags = RowFlags {

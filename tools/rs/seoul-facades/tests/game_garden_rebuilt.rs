@@ -10,6 +10,10 @@
 //! - **Stepping stones:** each stone keeps its centre, sizes, height and finish, turned by at most `STONE_TURN`; the
 //!   chain from the landing over the turned stones to the plinth keeps the garden plan's gap
 //!   (`skygarden_plan.py`'s `STONE_GAP`) and a riser in height.
+//! - **The jeongja:** its posts, ceiling, eave, light line, pyramid and finial are replaced; the rebuilt posts are
+//!   round at the study's places and sizes, the roof's wedges rise from the study eave's reach at the pyramid's foot to
+//!   the pyramid's top, the finial ends at the study finial's top, and no part reaches past the study's lifted
+//!   eave corners.
 //!
 //! Run: `cargo test -p seoul-facades --test game_garden_rebuilt` (from `tools/rs`).
 
@@ -24,6 +28,7 @@ use geom::Vec3;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::rows::Shape;
 use seoul_facades::game::elements::ElementMap;
+use seoul_facades::game::park::jeongja::{Frame, HIP_W, ROOF_RUN};
 use seoul_facades::game::park::stones::STONE_TURN;
 use seoul_facades::game::park::{ParkBox, REBUILT_SITES, WALK_FLAGS, park, park_boxes};
 use seoul_facades::game::planting::plants::{PlantKind, plants};
@@ -31,7 +36,7 @@ use seoul_facades::game::planting::stems::{CULM_LEAN, TRUNK_TOP_SHARE, culm_unde
 use seoul_facades::game::planting::{finish, planting};
 use seoul_facades::game::{GameOut, GameRow};
 use seoul_facades::lower::finish::finish as lower_finish;
-use seoul_facades::lower::{Coplanar, Family, GameObject, Lowered, MapOutcome, lower};
+use seoul_facades::lower::{Coplanar, Family, GameObject, JEONGJA_SITES, Lowered, MapOutcome, lower};
 use seoul_facades::names::Mat;
 use seoul_facades::study::Tower;
 use seoul_facades::study::gate::build_gate_segments;
@@ -324,4 +329,91 @@ fn the_stones_keep_their_place_and_the_chain_its_gaps() {
         assert!((pair[0].1 - pair[1].1).abs() <= riser() + CLOSE);
     }
     println!("stones: {} ({turned} turned), widest water {widest}", rows.len());
+}
+
+/// A row's reach either way along each study axis: half its box's extent.
+fn reach(row: &GameRow) -> [f64; 3] {
+    let [yaw, pitch, roll] = row.part.angles;
+    let r = geom::frame::row_rotation(geom::frame::RowAngles { yaw, pitch, roll });
+    let s = row.part.size;
+    let axes = [r.column(0) * s.x, r.column(1) * s.y, r.column(2) * s.z];
+    let half = |k: usize| axes.iter().map(|a| [a.x, a.y, a.z][k].abs()).sum::<f64>() / 2.0;
+    // Plan (x, y, z) is study (x, -z, y).
+    [half(0), half(2), half(1)]
+}
+
+#[test]
+fn the_jeongja_is_rebuilt_at_the_studys_footprint_and_height() {
+    let b = built();
+    let pieces = b.boxes.iter().filter(|x| JEONGJA_SITES.contains(&x.site())).count()
+        + b.t
+            .prims
+            .iter()
+            .filter(|p| JEONGJA_SITES.contains(&p.tag().site))
+            .count();
+    let line = &b.lowered.report.families[&Family::JeongjaPiece];
+    assert_eq!(line.outcome, MapOutcome::Replaced(GameObject::Jeongja));
+    assert_eq!((line.pieces, line.parts), (pieces, 0));
+    assert!(JEONGJA_SITES.iter().all(|s| REBUILT_SITES.contains(s)));
+    let lowered = b.lowered.rows.values().flatten();
+    assert_eq!(lowered.filter(|r| JEONGJA_SITES.contains(&r.tag.site)).count(), 0);
+    // The plinth, the floor and the centre block stay as drawn.
+    for at in [site::PLINTH, site::FLOOR, site::CENTRE_BLOCK] {
+        assert_eq!(
+            b.lowered.rows.values().flatten().filter(|r| r.tag.site == at).count(),
+            1
+        );
+    }
+    let f = Frame::of(&b.t).unwrap();
+    let rows: Vec<&GameRow> = JEONGJA_SITES.iter().flat_map(|s| rows_at(&b, *s)).collect();
+    let elements: Vec<_> = b
+        .planted
+        .rows
+        .iter()
+        .filter(|(_, rs)| rs.iter().any(|r| JEONGJA_SITES.contains(&r.part.tag.site)))
+        .collect();
+    assert_eq!(elements.len(), 1, "the jeongja is one element's");
+    // Round posts at the study's places and sizes.
+    let posts = rows_at(&b, site::POSTS);
+    assert_eq!(posts.len(), f.posts.len());
+    for (r, p) in posts.iter().zip(&f.posts) {
+        assert_eq!(r.part.shape, Shape::Cyl);
+        let (c, mid) = (study(r.part.centre), p.centre());
+        assert!((0..3).all(|k| ([c.x, c.y, c.z][k] - mid[k]).abs() < CLOSE));
+        assert!((r.part.size.x - (p.hi[1] - p.lo[1])).abs() < CLOSE);
+        assert!((r.part.size.y - (p.hi[0] - p.lo[0])).abs() < CLOSE);
+    }
+    // The roof: a wedge a face a ring, from the eave's reach at the pyramid's foot to the pyramid's top.
+    let wedges: Vec<_> = rows.iter().filter(|r| r.part.shape == Shape::Wedge).collect();
+    assert_eq!(wedges.len(), 4 * ROOF_RUN.len());
+    let rings = f.rings();
+    assert!((rings[0][0] - f.eave_half()).abs() < CLOSE && (rings[0][1] - f.roof.lo[1]).abs() < CLOSE);
+    assert!((rings[rings.len() - 1][1] - f.roof.hi[1]).abs() < CLOSE);
+    assert!(rings.windows(2).all(|p| p[1][0] < p[0][0] && p[1][1] > p[0][1]));
+    let pitch = |p: &[[f64; 2]]| (p[1][1] - p[0][1]) / (p[0][0] - p[1][0]);
+    assert!(
+        rings.windows(3).all(|p| pitch(&p[1..]) > pitch(&p[..2])),
+        "flatter at the eave"
+    );
+    // Nothing reaches past the eave but the tips, nor above the study finial's top.
+    let [cx, cz] = f.centre;
+    let (mut out, mut top): (f64, f64) = (0.0, f64::NEG_INFINITY);
+    for r in &rows {
+        let (c, h) = (study(r.part.centre), reach(r));
+        out = out.max((c.x - cx).abs() + h[0]).max((c.z - cz).abs() + h[2]);
+        top = top.max(c.y + h[1]);
+    }
+    // A tip is a bar on the corner's diagonal: its box reaches its width past its centre line.
+    assert!(out <= f.eave_whole.hi[0] - cx + HIP_W + CLOSE, "{out}");
+    assert!(
+        top <= f.finial.hi[1] + CLOSE,
+        "{top} over the study's {}",
+        f.finial.hi[1]
+    );
+    println!(
+        "jeongja: {pieces} study pieces replaced by {} parts ({} wedges), eave half {}, top {top}",
+        rows.len(),
+        wedges.len(),
+        f.eave_half()
+    );
 }
