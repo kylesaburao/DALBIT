@@ -1,6 +1,6 @@
-//! Ports the towers' real sites and the stadium's envelope (html lines 134 to 242): `clipHP` (line 134), the site and
-//! stadium data (`SITES`, line 150, and `STADIUM`, line 155, as [`SiteData`]), `roofIn` (174), `roofS` (181), `envTop`
-//! (186), `envHits` (191), `siteEnv` (196) and `stadiumBay` (207, in `site/bay.rs`), where a tower's collar meets the
+//! Ports the towers' real sites and the stadium's envelope (html lines 134 to 270): `clipHP` (line 134), the site and
+//! stadium data (`SITES`, line 150, and `STADIUM`, line 155, as [`SiteData`]), `roofIn` (202), `roofS` (209), `envTop`
+//! (214), `envHits` (219), `siteEnv` (224) and `stadiumBay` (235, in `site/bay.rs`), where a tower's collar meets the
 //! stadium.
 //!
 //! Plan coordinates are the Seoul plan's (x, y); heights are studs above the street. A tower's study frame maps to the
@@ -22,7 +22,7 @@ use crate::{FacadeError, Result};
 
 /// `clipHP`'s margin on its side test (html lines 138 and 139, `<= 1e-9`).
 const CLIP_EPS: f64 = 1e-9;
-/// Two: the grid's sides about its root (html line 182, `2 * G.half - 1`) and a face's halves (line 210, `g.L / 2`).
+/// Two: the grid's sides about its root (html line 210, `2 * G.half - 1`) and a face's halves (line 238, `g.L / 2`).
 pub(super) const GRID_SIDES: f64 = 2.0;
 /// The table named when a tower has no site (`SITES`).
 const SITES_TABLE: &str = "SITES";
@@ -68,15 +68,74 @@ pub struct Stadium {
     pub joints: BTreeMap<String, Vec<Pt>>,
     /// Each tower's rig portal columns, by the tower's key: plan x0, x1, y0, y1, top and the housing pilaster's top.
     pub columns: BTreeMap<String, Vec<[f64; 6]>>,
+    /// Today's joint block's top: the deck the roof's seat stones stand on.
+    pub joint_top: f64,
+    /// A housed rig column's casing: how far the housing reaches off the column.
+    pub housing: f64,
+    /// The set-back a casing keeps off its column (`Kit.Detail.COPLANAR_SET`).
+    pub coplanar_set: f64,
+    /// Below's gallery lid's top, under the passage's floor.
+    pub lid_top: f64,
+    /// The joint span's head: the neck roof's underside.
+    pub joint_head: f64,
+    /// b5's glazed closure across each joint span: its outer face is the drum seam.
+    pub closure: Closure,
+    /// The joint span's clear width between its end posts.
+    pub span_clear: f64,
+    /// The doored openings: clear width, frame and transom.
+    pub doors: DoorSpec,
+    /// Each tower's three door centres on the plan (the Stadium's entrance records), by the tower's key.
+    pub entrances: BTreeMap<String, Vec<Pt>>,
+    /// The roof's seat stones each tower's seat bears, by the tower's key: plan centre x, y, size along and across the
+    /// yaw, yaw in degrees, bottom, top.
+    pub seats: BTreeMap<String, Vec<[f64; 7]>>,
+    /// Today's other pieces in the bay's recess the seat clears, by the tower's key, as [`Stadium::seats`].
+    pub keeps: BTreeMap<String, Vec<[f64; 7]>>,
+    /// Below's shafts that cross the bay's glass into the passage, by the tower's key: plan x0, x1, y0, y1.
+    pub shafts: BTreeMap<String, Vec<[f64; 4]>>,
 }
 
-/// The study's site data: `SITES` by tower key and `STADIUM`.
+/// b5's glazed closure across a joint span (`STADIUM.closure`).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Closure {
+    /// Its centre radius about the drum's centre.
+    pub r: f64,
+    /// Its thickness.
+    pub t: f64,
+}
+
+/// The doored openings (`STADIUM.doors`).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct DoorSpec {
+    /// The clear width.
+    pub w: f64,
+    /// The frame's width and depth.
+    pub frame: f64,
+    /// The transom's height.
+    pub transom: f64,
+}
+
+/// The study's site data: `SITES` by tower key and `STADIUM`, with the game's fit of the junction seat to the place
+/// (none as the spec is read: the port's parity runs draw the study as written).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SiteData {
     /// `SITES`, by the tower's key.
     pub sites: BTreeMap<String, Site>,
     /// `STADIUM`.
     pub stadium: Stadium,
+    /// The game's fit of the junction seat ([`SeatFit`]); not in the spec's data.
+    #[serde(skip)]
+    pub seat_fit: SeatFit,
+}
+
+/// The game's fit of the junction seat (`collarSeat`) to the place, recorded in the map report: each rig portal
+/// column's real top, as Production's committed page builds it, in place of the study's `STADIUM.columns` top, by
+/// the tower's key in that table's order. A column's keep-out stops at its real top, the seat is solid above it, and
+/// its casing stops there. Empty: the study as drawn.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SeatFit {
+    /// Each tower's columns' real tops, by the tower's key.
+    pub column_tops: BTreeMap<String, Vec<f64>>,
 }
 
 impl SiteData {

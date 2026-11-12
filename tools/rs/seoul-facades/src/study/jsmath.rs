@@ -3,11 +3,11 @@
 //! - [`js_round`]: JS `Math.round` rounds halves toward +infinity (`Math.round(-2.5)` is -2), where Rust's `round`
 //!   rounds them away from zero. Ported as V8 computes it (the ceiling, less one when it lies more than a half above),
 //!   so it is exact, including on 0.49999999999999994 and past 2^52 where `floor(x + 0.5)` is wrong. The study's
-//!   counts come from it (`stack`, line 412, and the per-edge counts), so it must be exact.
+//!   counts come from it (`stack`, line 440, and the per-edge counts), so it must be exact.
 //! - [`js_hypot`]: `Math.hypot` takes any number of values. V8 scales by the largest and sums the squares with a
 //!   compensation; this takes Rust's `hypot` pairwise, which agrees with it to about an ulp, far below the port's
 //!   tolerance (`docs/ops/rules.md` "Don't overdo accuracy").
-//! - [`js_pow`]: `Math.pow` (`litCells`, lines 1067 and 1071) is Rust's `powf`, which may differ from V8's in the last
+//! - [`js_pow`]: `Math.pow` (`litCells`, lines 1297 and 1301) is Rust's `powf`, which may differ from V8's in the last
 //!   bit; the lit-room grids' cell-for-cell test proves no draw's branch moves.
 //!
 //! The rest the kernel calls equal Rust's on the study's (finite) inputs: `Math.floor`, `Math.abs`, `Math.sqrt`, and

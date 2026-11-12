@@ -14,7 +14,7 @@
 //! give the same bytes.
 
 use crate::run::lifts::LiftFact;
-use crate::run::openings::LobbyOpeningFact;
+use crate::run::openings::{DoorFact, LobbyOpeningFact};
 use cache::{Cache, Fingerprint, FingerprintBuilder, Lookup};
 use seoul_core::ElementRows;
 use serde::{Deserialize, Serialize};
@@ -109,6 +109,8 @@ pub struct TowerIndex {
     pub lifts: Vec<LiftFact>,
     /// Its lobby's `LobbyOpenings` rows.
     pub openings: Vec<LobbyOpeningFact>,
+    /// Its doorways into the hall (the facts' `doors`).
+    pub doors: Vec<DoorFact>,
 }
 
 /// An element's entry: its written rows.

@@ -4,6 +4,7 @@
 //! from the floor to the slab, open at its mouth ([`super::stops::core`], in the `Lobby` Model), its feet reaching into
 //! the floor a set short of its foot and its sills a set under its top ([`in_own_floor`]), its shafts floored
 //! by their pit under the parked car (the street is the bank's lowest stop); and the heads Below lands in the hall,
+//! open across the junction seat's passage, whose floor the seat draws ([`super::joint::floor_holes`]),
 //! under `Lobby.Heads` at today's places ([`super::places`]): a guard round the stair's opening but over the edge it
 //! arrives at, and the service lift's shaft walled to the slab but for its door, which the landing's leaves close
 //! ([`service_door`]). Today's places reach past the study's junction-bay glass, so each heads wall stops at the glass
@@ -30,7 +31,7 @@ use crate::study::poly::fpt;
 
 /// The study's glass materials a collar quad of the hall's glass takes (`collarGlass`'s faces).
 const GLASS: [Mat; 3] = [Mat::Glass0, Mat::Glass1, Mat::Glass2];
-/// The collar's slab's foot (html line 456): the hall's head, the slab its ceiling.
+/// The collar's slab's foot (html line 484): the hall's head, the slab its ceiling.
 pub(crate) const SLAB_FOOT: f64 = 88.0;
 /// The hall's element (`towers.<tower>.lobby.1.<f>.0`; `lobby.0` is SKY GATE's park lobby, L5's): the shell, the lift
 /// hall and the heads by face.
@@ -38,7 +39,7 @@ pub(crate) const B_HALL: u32 = 1;
 const F_SHELL: u32 = 0;
 const F_LIFT: u32 = 2;
 const F_HEADS: u32 = 4;
-/// The study's balustrade (html lines 821 and 823): the glass's centre over the terrace's slab, its height and depth;
+/// The study's balustrade (html lines 1050 and 1052): the glass's centre over the terrace's slab, its height and depth;
 /// the rail's centre, height and depth; the deck's top over the slab. The heads' guard stands on the hall's floor.
 const GUARD_Y: f64 = 5.0;
 const GUARD_H: f64 = 5.6;
@@ -97,7 +98,7 @@ fn wall(a: Vec2, b: Vec2, t: f64, z: [f64; 2]) -> Option<crate::lower::solid::So
 /// A heads wall cut at a pane's back itself, none short of it ([`heads_wall`]).
 const AT_BACK: f64 = 0.0;
 
-/// One of the hall's glass panes (the collar's glass quads, html lines 420 to 440), as the lowering builds it: a panel
+/// One of the hall's glass panes (the collar's glass quads, html lines 448 to 468), as the lowering builds it: a panel
 /// [`PANEL_DEPTH`] deep behind the quad's front, from its plan edge's `span` along `along` and its heights `z`.
 struct Pane {
     /// A point on the quad's plane, plan.
@@ -353,19 +354,32 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: Place, h: &P
     heads(ctx, acc, h, floor_t)?;
     let id = ctx.id(ElementKind::Lobby, B_HALL, F_SHELL);
     acc.model(id, &[M_LOBBY, M_SHELL]);
+    let seat_holes = super::joint::floor_holes(ctx)?;
     let holes = [
         geo::ccw(h.stair.clone()),
         geo::ccw(h.shaft.clone()),
         stops::under(acc, lift, 0.0),
     ];
+    // The seat's holes first (they notch the outline's drum face), then the others; each hole cuts only the pieces it
+    // meets (or touches), so its sides' lines don't split the rest of the hall into slivers too thin to build.
     let mut floor = vec![geo::ccw(ctx.outline())];
-    for hole in holes.iter().filter(|p| p.len() >= 3) {
-        floor = floor.iter().flat_map(|p| subtract(p, hole)).collect();
+    for hole in seat_holes.iter().chain(holes.iter()).filter(|p| p.len() >= 3) {
+        floor = floor
+            .iter()
+            .flat_map(|p| if geo::meets(p, hole) { subtract(p, hole) } else { vec![p.clone()] })
+            .collect();
     }
     let pave = ctx.finish(Mat::Pave);
+    let along = super::joint::face_dir(ctx);
     for p in floor {
         let tag = acc.tag(Helper::Collar, site);
-        for row in slab(&p, -floor_t, 0.0, &pave, tag)? {
+        // A piece beside the seat's floor keeps its edge there exact: the seat's floor is the study's.
+        let rows = if super::joint::borders(&p, &seat_holes) {
+            geo::slab_along(&p, -floor_t, 0.0, &pave, tag, along)?
+        } else {
+            slab(&p, -floor_t, 0.0, &pave, tag)?
+        };
+        for row in rows {
             acc.push(id, row, SOLID, None);
         }
     }

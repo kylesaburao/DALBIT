@@ -60,6 +60,8 @@ pub mod game_object {
     pub const CORE_SHELL: &str = "CoreShell";
     /// The ground level's plinth band (G3, `game::ground`), for the study's plinth prisms.
     pub const PLINTH_BAND: &str = "PlinthBand";
+    /// A tower door's leaves and pulls standing open (`game::ground::joint`), for the junction seat's closed leaves.
+    pub const DOOR_LEAVES: &str = "DoorLeaves";
 }
 
 /// The user's questions on the plan (section 13b), by number.

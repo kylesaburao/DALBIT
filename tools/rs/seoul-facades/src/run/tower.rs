@@ -41,7 +41,7 @@ use crate::page::hooks::Hook;
 use crate::run::error::{Result, RunError};
 use crate::run::floors::merge_ground;
 use crate::run::lifts::{LiftFact, LiftHeights, StopNames, check_banks};
-use crate::run::openings::{self, LobbyOpeningFact};
+use crate::run::openings::{self, DoorFact, LobbyOpeningFact};
 use crate::run::stage1::Built;
 use crate::study::ceiling::ceiling_art;
 use crate::study::rooms::RoomGrid;
@@ -90,6 +90,8 @@ pub struct TowerGame {
     pub lifts: Vec<LiftFact>,
     /// The lobby's `LobbyOpenings` rows (the ground level's street entrance).
     pub openings: Vec<LobbyOpeningFact>,
+    /// The doorways into the hall (the facts' `doors`).
+    pub doors: Vec<DoorFact>,
     /// The ground level's recorded intrusions.
     pub intrusions: Vec<Intrusion>,
 }
@@ -210,6 +212,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
     let went = merge_ground(&ground, &mut out, &mut hooks)?;
     let intrusions = intrusions(&ground, &went, &|tag| map.element_of(tag))?;
     let openings = openings::of_changes(&ground.changes);
+    let doors = openings::doors_of_changes(&ground.changes)?;
     let mut lifts = Vec::new();
     for r in &ground.lifts {
         let names = StopNames {
@@ -310,6 +313,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         report,
         lifts,
         openings,
+        doors,
         intrusions,
     })
 }

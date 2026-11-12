@@ -1,5 +1,5 @@
-//! Ports `litCells` (html lines 1064 to 1076, which `litTexture` at line 1077 calls) and the three `litTexture` calls
-//! (`LIT`, lines 1094 to 1098): the lit-room cell grids, each cell lit or not with its tone and its blind, which draw
+//! Ports `litCells` (html lines 1294 to 1306, which `litTexture` at line 1307 calls) and the three `litTexture` calls
+//! (`LIT`, lines 1324 to 1328): the lit-room cell grids, each cell lit or not with its tone and its blind, which draw
 //! from the random sequence before any tower. Its oracle is `tests/fixtures/rooms.json`. [`faces`] maps the grids onto
 //! the glass faces.
 
@@ -8,22 +8,22 @@ pub mod faces;
 use super::jsmath::js_pow;
 use super::rng::Lcg;
 
-/// A grid's rows and columns (html line 1065, `var N = 256`).
+/// A grid's rows and columns (html line 1295, `var N = 256`).
 pub const N: usize = 256;
-/// The chance that a lit cell's right neighbour is lit too (html line 1069, `rnd() < 0.55`).
+/// The chance that a lit cell's right neighbour is lit too (html line 1299, `rnd() < 0.55`).
 const RUN_ON: f64 = 0.55;
-/// The power on a row's draw for its chance to start a lit run (html line 1067, `Math.pow(rnd(), 2.2)`).
+/// The power on a row's draw for its chance to start a lit run (html line 1297, `Math.pow(rnd(), 2.2)`).
 const ROW_POWER: f64 = 2.2;
-/// The power on a cell's draw for its tone (html line 1071, `Math.pow(rnd(), 1.6)`).
+/// The power on a cell's draw for its tone (html line 1301, `Math.pow(rnd(), 1.6)`).
 const TONE_POWER: f64 = 1.6;
-/// The chance a lit cell has a blind (html line 1072, `rnd() < 0.35`).
+/// The chance a lit cell has a blind (html line 1302, `rnd() < 0.35`).
 const BLIND_CHANCE: f64 = 0.35;
-/// The least blind, in a cell's pixels (html line 1072, `2 + ...`).
+/// The least blind, in a cell's pixels (html line 1302, `2 + ...`).
 const BLIND_MIN: u8 = 2;
-/// The number of blind depths above the least (html line 1072, `Math.floor(rnd() * 3)`).
+/// The number of blind depths above the least (html line 1302, `Math.floor(rnd() * 3)`).
 const BLIND_DEPTHS: f64 = 3.0;
 
-/// One `litTexture` call's arguments: the row chance's base and span, and the tones (html lines 1095 to 1097).
+/// One `litTexture` call's arguments: the row chance's base and span, and the tones (html lines 1325 to 1327).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LitSpec {
     /// The least chance a row starts a lit run.
@@ -34,7 +34,7 @@ pub struct LitSpec {
     pub tones: [&'static str; 5],
 }
 
-/// The three calls, busier and warmer low down, sparser and paler toward the top (html lines 1094 to 1098).
+/// The three calls, busier and warmer low down, sparser and paler toward the top (html lines 1324 to 1328).
 pub const LIT: [LitSpec; 3] = [
     LitSpec {
         base: 0.04,

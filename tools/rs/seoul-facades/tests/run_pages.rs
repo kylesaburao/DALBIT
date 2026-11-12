@@ -3,7 +3,7 @@
 //! after it write the same page and facts bytes, every tower built cold and none warm; SKY GATE's garden, SkyFloor
 //! lobby (with its LiftLobby Model) and ceiling blocks, and each tower's interface band, among the elements; the
 //! facts' shape; the pages read back as the Towers section with its Show, every tower's Lobby and SkyFloor in Lifts,
-//! LobbyOpenings (the entrance read back from it), no Terraces, the kept BelowHeads (read back), and Facade; an
+//! LobbyOpenings (the entrance read back from it), no Terraces, the written BelowHeads (read back), and Facade; an
 //! unused page (a name one past the section's committed pages) is the Python's form and an earlier page the run
 //! doesn't write becomes one; the hooks write a ceiling panel's tags and Model attributes (its colours as Color3), a
 //! lift stop's LiftLobby rows and LiftHall Interiors row and the street lobby's Heads rows, and every element's Model
@@ -74,7 +74,7 @@ const PAGES: &str = "studio/context";
 /// Kit.SkyArt's Color3 entries (brief 64 R1: the colours its ceiling hook writes).
 const SKY_ART_COLOURS: usize = 12;
 /// The facts' keys of a tower.
-const TOWER_KEYS: [&str; 11] = [
+const TOWER_KEYS: [&str; 12] = [
     "key",
     "nameEn",
     "nameKo",
@@ -82,6 +82,7 @@ const TOWER_KEYS: [&str; 11] = [
     "yawDeg",
     "footprint",
     "gradeParts",
+    "doors",
     "terraces",
     "liftStops",
     "showRuns",
@@ -238,6 +239,21 @@ fn cold_and_warm_runs_write_the_same_bytes() {
                 .sum();
             assert!(part.len() >= 3 && twice > 0.0, "a grade part runs counter-clockwise");
         }
+        // The doorways (schema 3): the junction seat's three tower doors and the street entrance, each with its
+        // middle, clear width, frame, head and the glass line's inner face across it, as wide as the door.
+        let doors = t["doors"].as_array().unwrap();
+        let kinds: Vec<&str> = doors.iter().map(|d| d["kind"].as_str().unwrap()).collect();
+        assert_eq!(kinds.iter().filter(|k| **k == "stadium").count(), 3, "{kinds:?}");
+        assert_eq!(kinds.iter().filter(|k| **k == "street").count(), 1, "{kinds:?}");
+        for d in doors {
+            let fields: BTreeSet<&str> = d.as_object().unwrap().keys().map(String::as_str).collect();
+            assert_eq!(fields, ["centre", "clear", "frame", "glass", "head", "kind"].into_iter().collect());
+            let (a, b) = (&d["glass"]["a"], &d["glass"]["b"]);
+            let span = (b["x"].as_f64().unwrap() - a["x"].as_f64().unwrap())
+                .hypot(b["y"].as_f64().unwrap() - a["y"].as_f64().unwrap());
+            assert!((span - d["clear"].as_f64().unwrap()).abs() < 1e-2, "a door's glass spans its clear width");
+            assert!(d["head"].as_f64().unwrap() > 0.0);
+        }
         let ids: Vec<&serde_json::Value> = t["archDomains"].as_array().unwrap().iter().map(|d| &d["id"]).collect();
         let runs: Vec<&serde_json::Value> = t["showRuns"].as_array().unwrap().iter().collect();
         assert_eq!(ids, runs);
@@ -290,20 +306,20 @@ fn cold_and_warm_runs_write_the_same_bytes() {
             tower.key()
         );
     }
-    // The kept BelowHeads read back as the heads the ground level was built from, and the street entrance as the
-    // middle of the entrance's cut the run wrote in LobbyOpenings.
+    // The written BelowHeads read back as the heads the ground level was built from (Below's fact with the Towers
+    // section's own fields), and the street entrance as the middle of the entrance's cut the run wrote in LobbyOpenings.
     let dir = fresh("run_pages_kept");
     write(&section_files(&dir, "Towers", &modules).unwrap()).unwrap();
     let (back, built) = (
         places::read(&dir).unwrap(),
-        places::read(&repo().join("studio/context")).unwrap(),
+        places::read_run(&repo(), &repo().join("studio/context")).unwrap(),
     );
     for t in &warm.towers {
         let (b, p) = (&back[&t.tower], &built[&t.tower]);
         assert_eq!(
             (&b.stair, b.arrival, &b.shaft, b.door, b.wall_t),
             (&p.stair, p.arrival, &p.shaft, p.door, p.wall_t),
-            "{:?}'s BelowHeads kept",
+            "{:?}'s BelowHeads written",
             t.tower
         );
         let entrance = t

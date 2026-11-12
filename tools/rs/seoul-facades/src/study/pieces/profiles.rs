@@ -1,4 +1,4 @@
-//! Ports the band's cross-sections and the band (html lines 342 to 355): `eaveProf`, `lipProf` and `railProf`, each a
+//! Ports the band's cross-sections and the band (html lines 370 to 383): `eaveProf`, `lipProf` and `railProf`, each a
 //! [`Profile`] of the corner lift `f`, and `band`, the joint band of a dark giwa eave, an accent lip and a terrace rail.
 //! The profiles draw nothing, so their pieces take the helper of the call that sweeps them.
 
@@ -8,25 +8,25 @@ use crate::study::Tower;
 use crate::study::poly::Poly;
 use crate::study::ring::Profile;
 
-/// The eave's inner edge's rise, a share of the lift (html line 343, `lift * f * 0.5`).
+/// The eave's inner edge's rise, a share of the lift (html line 371, `lift * f * 0.5`).
 const EAVE_INNER_RISE: f64 = 0.5;
-/// The eave's outer edge's underside, a share of its thickness (html line 343, `t * 0.45`).
+/// The eave's outer edge's underside, a share of its thickness (html line 371, `t * 0.45`).
 const EAVE_UNDER: f64 = 0.45;
-/// The lip's depth back from its face (html line 346, `o - 3`).
+/// The lip's depth back from its face (html line 374, `o - 3`).
 const LIP_BACK: f64 = 3.0;
-/// The lip's projection past the eave (html line 346, `o + 0.7`).
+/// The lip's projection past the eave (html line 374, `o + 0.7`).
 const LIP_PROUD: f64 = 0.7;
-/// The lip's drop at its face (html line 346, `y - 1`).
+/// The lip's drop at its face (html line 374, `y - 1`).
 const LIP_DROP: f64 = 1.0;
-/// The lip's height (html line 346, `y + 2.6`).
+/// The lip's height (html line 374, `y + 2.6`).
 const LIP_H: f64 = 2.6;
-/// The rail's thickness (html line 349, `o - 0.7`).
+/// The rail's thickness (html line 377, `o - 0.7`).
 const RAIL_T: f64 = 0.7;
-/// The rail's rise, a share of the lift (html line 349, `lift * f * 0.9`).
+/// The rail's rise, a share of the lift (html line 377, `lift * f * 0.9`).
 const RAIL_RISE: f64 = 0.9;
-/// The rail's height (html line 349, `y + 5`).
+/// The rail's height (html line 377, `y + 5`).
 const RAIL_H: f64 = 5.0;
-/// The rail's setback from the eave's projection (html line 354, `p - 5`).
+/// The rail's setback from the eave's projection (html line 382, `p - 5`).
 const RAIL_SET: f64 = 5.0;
 
 /// `eaveProf(p, t, lift, extra, inn)`: an eave projecting `p` (plus `extra` at full lift), `th` thick, rising `lift`

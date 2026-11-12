@@ -22,7 +22,7 @@ const GROUPS: [(&str, &str); 3] = [
     (field::BLOBS, field::BLOBS),
 ];
 
-/// `meta.collarBay`'s fields (the study's export, html line 1496).
+/// `meta.collarBay`'s fields (the study's export, html line 1795).
 mod bay {
     /// The drum-side face's index (`i`).
     pub const EDGE: &str = "edge";
@@ -36,6 +36,26 @@ mod bay {
     pub const JUNCTION: &str = "junction";
     /// The piers (`j0`, `ja`, `jb`, `j1`).
     pub const PIERS: &str = "piers";
+}
+
+/// `meta.collarSeat`'s fields (the study's export, html line 1796).
+mod seat {
+    /// The seat's face depth.
+    pub const FACE: &str = "face";
+    /// The passage between its jambs.
+    pub const PASSAGE: &str = "passage";
+    /// A jamb's width.
+    pub const JAMB: &str = "jamb";
+    /// The drum seam's radius.
+    pub const SEAM: &str = "seam";
+    /// The bay glass's depth.
+    pub const GLASS: &str = "glass";
+    /// The doors' centres along the face.
+    pub const DOORS: &str = "doors";
+    /// A door's clear width, frame, transom and head.
+    pub const DOOR: &str = "door";
+    /// The doors' centres on the plan.
+    pub const DOORS_PLAN: &str = "doorsPlan";
 }
 
 /// How much of the tower a check holds the built pieces to.
@@ -204,8 +224,38 @@ pub fn bay_differs(fx: &Value, got: &StadiumBay) -> Option<String> {
     })
 }
 
-/// The tower's whole parity: its pieces, the seed it leaves (`rng_seed`) and its collar bay; prints one line of what
-/// it compared and panics, naming the first mismatch, when anything differs.
+/// Why `t`'s junction seat differs from the fixture's `meta.collarSeat`, or `None`.
+pub fn seat_differs(fx: &Value, t: &Tower) -> Option<String> {
+    let want = &fx[field::META][meta::COLLAR_SEAT];
+    let Some(got) = &t.collar_seat else {
+        return Some("collarSeat: not drawn".to_owned());
+    };
+    let flat = |pts: &[[f64; 2]]| pts.iter().flatten().copied().collect::<Vec<f64>>();
+    let fields: [(&str, Vec<f64>); 8] = [
+        (seat::FACE, vec![got.face]),
+        (seat::PASSAGE, got.passage.to_vec()),
+        (seat::JAMB, vec![got.jamb]),
+        (seat::SEAM, vec![got.seam]),
+        (seat::GLASS, vec![got.glass]),
+        (seat::DOORS, got.doors.clone()),
+        (seat::DOOR, got.door.to_vec()),
+        (seat::DOORS_PLAN, flat(&got.doors_plan)),
+    ];
+    fields.into_iter().find_map(|(name, ours)| {
+        let w = &want[name];
+        let wanted = match w {
+            Value::Array(items) if items.iter().all(Value::is_array) => {
+                Value::from(items.iter().flat_map(|i| i.as_array().unwrap().clone()).collect::<Vec<_>>())
+            }
+            Value::Array(_) => w.clone(),
+            _ => Value::from(vec![w.clone()]),
+        };
+        (sample_diff(&wanted, &ours) > TOL).then(|| format!("collarSeat.{name}: built {ours:?}, the export {w}"))
+    })
+}
+
+/// The tower's whole parity: its pieces, the seed it leaves (`rng_seed`), its collar bay and its junction seat; prints
+/// one line of what it compared and panics, naming the first mismatch, when anything differs.
 pub fn assert_tower(name: &str, fx: &Value, t: &Tower, rng_seed: u32, bay: &StadiumBay) {
     let summary = check_pieces(fx, t, Scope::Whole).unwrap_or_else(|first| panic!("{name}: first mismatch: {first}"));
     assert_eq!(
@@ -214,6 +264,9 @@ pub fn assert_tower(name: &str, fx: &Value, t: &Tower, rng_seed: u32, bay: &Stad
         "{name}: the seed after the build (seedEnd)"
     );
     if let Some(why) = bay_differs(fx, bay) {
+        panic!("{name}: {why}");
+    }
+    if let Some(why) = seat_differs(fx, t) {
         panic!("{name}: {why}");
     }
     let [boxes, tris, blobs] = summary.counts;

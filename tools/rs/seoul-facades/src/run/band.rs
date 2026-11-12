@@ -9,6 +9,7 @@ use cache::{Fingerprint, FingerprintBuilder};
 use kit::Kit;
 use seoul_core::facts::PeerSection;
 use seoul_core::facts::form::PlacedForm;
+use seoul_core::facts::peers::RigPortal;
 use seoul_core::facts::rig::RigEnvelope;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::peers::{At, PageTree, tables};
@@ -44,10 +45,14 @@ impl BandInputs {
 
 /// The rig envelopes of Production's committed page in `pages`.
 pub fn page_rig(pages: &std::path::Path) -> Result<Vec<RigEnvelope>> {
+    Ok(portal_envelopes(&page_portal(pages)?))
+}
+
+/// The rig's portal (`Rig`) of Production's committed page in `pages`.
+pub fn page_portal(pages: &std::path::Path) -> Result<RigPortal> {
     let section = PeerSection::Production;
     let tree = PageTree::read(pages, section)?;
-    let portal = tables::portal(At::new(section.key()), &tree.table)?;
-    Ok(portal_envelopes(&portal))
+    Ok(tables::portal(At::new(section.key()), &tree.table)?)
 }
 
 /// `tower`'s band and the fingerprint of its rows.

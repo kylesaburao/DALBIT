@@ -1,7 +1,7 @@
 //! `ceiling_art` against the study's export (SKY GATE's fixture keeps its `ceiling` whole): the decoded tiles equal the
 //! export's rows letter for letter, the palette equals the export's within `Math.round`'s half step (the export rounds
-//! each channel, html line 1512), and the plane's corners and texture coordinates equal the export's within the parity
-//! bound `TOL` (the export rounds to 4 decimals, `r4`, line 1469).
+//! each channel, html line 1812), and the plane's corners and texture coordinates equal the export's within the parity
+//! bound `TOL` (the export rounds to 4 decimals, `r4`, line 1768).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod support;
@@ -11,11 +11,11 @@ use seoul_facades::study::ceiling::{CeilingGrid, N, PALETTE_LEN, ceiling_art};
 use serde_json::Value;
 use support::{TOL, field, read_json, tower_fixture};
 
-/// The export's palette channels are `Math.round`ed (html line 1512): within half a unit.
+/// The export's palette channels are `Math.round`ed (html line 1812): within half a unit.
 const ROUND_HALF: f64 = 0.5;
 /// The plane's centre in texture coordinates.
 const HALF: f64 = 0.5;
-/// The export's names for the plane's corners and texture coordinates and its palette (html lines 1511 and 1512).
+/// The export's names for the plane's corners and texture coordinates and its palette (html lines 1811 and 1812).
 const POSITIONS: &str = "positions";
 const UVS: &str = "uvs";
 const PALETTE: &str = "palette";

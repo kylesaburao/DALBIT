@@ -1,4 +1,4 @@
-//! An opening's inner face (html lines 813 to 860): all glass behind bronze mullions, with sky terraces 100 out,
+//! An opening's inner face (html lines 1042 to 1089): all glass behind bronze mullions, with sky terraces 100 out,
 //! staggered leg to leg: slab, brackets, deck, nose, balustrades, planters and their trees, tables and stools under
 //! umbrellas on every other terrace, benches, a pergola on the rest, and each terrace's lift stop
 //! ([`super::lift_stop`]).
@@ -13,22 +13,22 @@ use crate::study::poly::{Edge, fpt};
 use crate::study::rng::Lcg;
 
 /// The mullions: the first one's place along the face, their spacing, their depth out, width and thickness (html line
-/// 814, `for (u = 13; u < f.L; u += 27) fbox(T, 'bronze', f, u, ..., -0.4, 1, ..., 2.2)`).
+/// 1043, `for (u = 13; u < f.L; u += 27) fbox(T, 'bronze', f, u, ..., -0.4, 1, ..., 2.2)`).
 const MULLION_FIRST: f64 = 13.0;
 const MULLION_STEP: f64 = 27.0;
 const MULLION_D: f64 = -0.4;
 const MULLION_W: f64 = 1.0;
 const MULLION_T: f64 = 2.2;
-/// The terraces stop this far below the top, and stand this far apart (html line 815, `ty < top - 90; ty += 215`).
+/// The terraces stop this far below the top, and stand this far apart (html line 1044, `ty < top - 90; ty += 215`).
 const TERRACE_TOP_CLEAR: f64 = 90.0;
 const TERRACE_STEP: f64 = 215.0;
-/// A terrace's width short of the face, and its depth out (html line 816, `W = f.L - 110, P = 100`).
+/// A terrace's width short of the face, and its depth out (html line 1045, `W = f.L - 110, P = 100`).
 pub(super) const TERRACE_SHORT: f64 = 110.0;
 const P: f64 = 100.0;
-/// The slab's thickness (html line 817).
+/// The slab's thickness (html line 1046).
 const SLAB_H: f64 = 4.0;
 /// The slab's four brackets: their spread over the width, the brackets' drop, set-in, width, height and depth short of
-/// the slab (html line 818, `um + W * (q / 3 - 0.5) * 0.9, ty - 5, P / 2 - 2, 5, 6, P - 4`).
+/// the slab (html line 1047, `um + W * (q / 3 - 0.5) * 0.9, ty - 5, P / 2 - 2, 5, 6, P - 4`).
 const SLAB_BRACKETS: u32 = 4;
 const SLAB_BRACKET_SPANS: f64 = 3.0;
 pub(super) const CENTRED: f64 = 0.5;
@@ -37,18 +37,18 @@ const SLAB_BRACKET_DROP: f64 = 5.0;
 const SLAB_BRACKET_IN: f64 = 2.0;
 const SLAB_BRACKET_W: f64 = 5.0;
 const SLAB_BRACKET_H: f64 = 6.0;
-/// The deck's and the bracket's depth and width short of the slab (html lines 818 and 819, `W - 4`, `P - 4`).
+/// The deck's and the bracket's depth and width short of the slab (html lines 1047 and 1048, `W - 4`, `P - 4`).
 const DECK_SHORT: f64 = 4.0;
-/// The deck's rise and thickness (html line 819).
+/// The deck's rise and thickness (html line 1048).
 const DECK_RISE: f64 = 2.3;
 const DECK_H: f64 = 0.6;
-/// The nose's light line: its drop, its reach past the slab, height and thickness (html line 820).
+/// The nose's light line: its drop, its reach past the slab, height and thickness (html line 1049).
 const NOSE_DROP: f64 = 1.0;
 const NOSE_OUT: f64 = 0.5;
 const NOSE_H: f64 = 1.2;
 const NOSE_T: f64 = 1.0;
 /// The balustrades: the glass's centre and height over the deck, its set-in from the edges and its thickness, the
-/// rail's height and its section (html lines 821 and 823).
+/// rail's height and its section (html lines 1050 and 1052).
 const GUARD_Y: f64 = 5.0;
 const GUARD_H: f64 = 5.6;
 const GUARD_IN: f64 = 0.6;
@@ -56,28 +56,28 @@ const GUARD_T: f64 = 0.5;
 const RAIL_Y: f64 = 8.0;
 const RAIL_H: f64 = 0.7;
 const RAIL_T: f64 = 1.0;
-/// The two sides of a terrace (html line 822, `[-1, 1]`).
+/// The two sides of a terrace (html line 1051, `[-1, 1]`).
 pub(super) const SIDES: [f64; 2] = [-1.0, 1.0];
 /// The front planters: their set-in from the sides and back from the edge, rise, width, height and depth (html line
-/// 824, `um + sd * (W / 2 - 14), ty + 4.2, P - 12, 20, 3.4, 16`).
+/// 1053, `um + sd * (W / 2 - 14), ty + 4.2, P - 12, 20, 3.4, 16`).
 const PLANTER_IN: f64 = 14.0;
 const PLANTER_BACK: f64 = 12.0;
 const PLANTER_Y: f64 = 4.2;
 const PLANTER_W: f64 = 20.0;
 const PLANTER_H: f64 = 3.4;
 const PLANTER_D: f64 = 16.0;
-/// The planter's tree: its foot and its radius, least and spread (html line 825, `ty + 5.5`, `5 + rnd() * 2`).
+/// The planter's tree: its foot and its radius, least and spread (html line 1054, `ty + 5.5`, `5 + rnd() * 2`).
 const PLANTER_TREE_Y: f64 = 5.5;
 const PLANTER_TREE_R: f64 = 5.0;
 const TREE_R_SPREAD: f64 = 2.0;
-/// The back tree: its set-in from the sides, its depth out, foot and least radius (html line 826, `um + sd * (W / 2 -
+/// The back tree: its set-in from the sides, its depth out, foot and least radius (html line 1055, `um + sd * (W / 2 -
 /// 8), 14`, `ty + 2.6`, `4 + rnd() * 2`).
 const BACK_TREE_IN: f64 = 8.0;
 const BACK_TREE_D: f64 = 14.0;
 const BACK_TREE_Y: f64 = 2.6;
 const BACK_TREE_R: f64 = 4.0;
 /// The middle planter and its green: back from the edge, the share of the width, rises, heights, depths and the
-/// green's width short of the planter (html line 828).
+/// green's width short of the planter (html line 1057).
 const BED_BACK: f64 = 6.0;
 const BED_SHARE: f64 = 0.3;
 const BED_Y: f64 = 4.0;
@@ -88,7 +88,7 @@ const BED_GREEN_SHORT: f64 = 2.0;
 const BED_GREEN_H: f64 = 2.4;
 const BED_GREEN_D: f64 = 4.0;
 /// The benches at the back: three, a share of the width apart, their rise, depth out, width, height and depth (html
-/// line 839, `um + q * W * 0.3, ty + 4, 5, 18, 1, 4`).
+/// line 1068, `um + q * W * 0.3, ty + 4, 5, 18, 1, 4`).
 const BENCH_REACH: i32 = 1;
 const BENCH_SHARE: f64 = 0.3;
 const BENCH_Y: f64 = 4.0;
@@ -98,20 +98,20 @@ const BENCH_H: f64 = 1.0;
 const BENCH_T: f64 = 4.0;
 
 /// The html lines of the inner face's drawing calls.
-const SITE_MULLION: u32 = 814;
-const SITE_SLAB: u32 = 817;
-const SITE_SLAB_BRACKET: u32 = 818;
-const SITE_DECK: u32 = 819;
-const SITE_NOSE: u32 = 820;
-const SITE_FRONT_GUARD: u32 = 821;
-const SITE_SIDE_GUARD: u32 = 823;
-const SITE_PLANTER: u32 = 824;
-const SITE_PLANTER_TREE: u32 = 825;
-const SITE_BACK_TREE: u32 = 826;
-const SITE_BED: u32 = 828;
-const SITE_BENCH: u32 = 839;
+const SITE_MULLION: u32 = 1043;
+const SITE_SLAB: u32 = 1046;
+const SITE_SLAB_BRACKET: u32 = 1047;
+const SITE_DECK: u32 = 1048;
+const SITE_NOSE: u32 = 1049;
+const SITE_FRONT_GUARD: u32 = 1050;
+const SITE_SIDE_GUARD: u32 = 1052;
+const SITE_PLANTER: u32 = 1053;
+const SITE_PLANTER_TREE: u32 = 1054;
+const SITE_BACK_TREE: u32 = 1055;
+const SITE_BED: u32 = 1057;
+const SITE_BENCH: u32 = 1068;
 
-/// The inner face `f` of segment `s` (html lines 814 to 858): the mullions, then the terraces from `s.ty` up.
+/// The inner face `f` of segment `s` (html lines 1043 to 1087): the mullions, then the terraces from `s.ty` up.
 pub(super) fn inner_face(t: &mut Tower, rng: &mut Lcg, s: &Seg, f: &Edge) -> Result<()> {
     let top = s.y1;
     let mut u = MULLION_FIRST;
@@ -139,7 +139,7 @@ pub(super) fn inner_face(t: &mut Tower, rng: &mut Lcg, s: &Seg, f: &Edge) -> Res
     Ok(())
 }
 
-/// Terrace `tn` at `ty` on `f` (html lines 816 to 844).
+/// Terrace `tn` at `ty` on `f` (html lines 1045 to 1073).
 fn terrace(t: &mut Tower, rng: &mut Lcg, f: &Edge, ty: f64, tn: u32) -> Result<()> {
     let w = f.l - TERRACE_SHORT;
     let um = f.l / HALVE;
@@ -225,7 +225,7 @@ fn terrace(t: &mut Tower, rng: &mut Lcg, f: &Edge, ty: f64, tn: u32) -> Result<(
     lift_stop::build(t, f, ty)
 }
 
-/// One side `sd` of the terrace at `ty` on `f` (html lines 823 to 826): the side guard, the planter and two trees.
+/// One side `sd` of the terrace at `ty` on `f` (html lines 1052 to 1055): the side guard, the planter and two trees.
 fn side(t: &mut Tower, rng: &mut Lcg, f: &Edge, ty: f64, sd: f64) -> Result<()> {
     let w = f.l - TERRACE_SHORT;
     let um = f.l / HALVE;

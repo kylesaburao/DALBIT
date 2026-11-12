@@ -1,4 +1,4 @@
-//! Ports `fbox` (html lines 258 to 267): a box on a face, `basis · T(u, y, d) · [Rx(pitch)] · [Rz(lean)] · [Ry(yaw)] ·
+//! Ports `fbox` (html lines 286 to 295): a box on a face, `basis · T(u, y, d) · [Rx(pitch)] · [Rz(lean)] · [Ry(yaw)] ·
 //! S(w, h, t)`, the basis being the face's direction, up and outward normal at its start point. A zero angle skips
 //! its factor, as the study's falsy test does (the study's callers omit trailing angles; the port passes 0).
 

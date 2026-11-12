@@ -7,15 +7,15 @@ use super::named_enum;
 named_enum! {
     /// The study builder a piece's call site lies in (`recorder.js`'s `BUILDERS`).
     pub enum Builder {
-        /// `buildGust` (html lines 523 to 638).
+        /// `buildGust` (html lines 750 to 866).
         Gust => "gust",
-        /// `buildNeedle` (lines 639 to 796).
+        /// `buildNeedle` (lines 867 to 1025).
         Needle => "needle",
-        /// `buildGate` (lines 797 to 924).
+        /// `buildGate` (lines 1026 to 1154).
         Gate => "gate",
-        /// `buildPark` (lines 937 to 1012), called by `buildGate`.
+        /// `buildPark` (lines 1167 to 1242), called by `buildGate`.
         Park => "park",
-        /// `ceilingArt` (lines 1013 to 1038), called by `buildGate`.
+        /// `ceilingArt` (lines 1243 to 1268), called by `buildGate`.
         Ceiling => "ceiling",
     }
 }
@@ -29,52 +29,54 @@ named_enum! {
         Inline => "inline",
         /// `clipHP` (line 134), the half-plane clip; it draws nothing itself.
         ClipHp => "clipHP",
-        /// `siteEnv` (line 196), a tower's site and the stadium's envelope in its frame; it draws nothing itself.
+        /// `siteEnv` (line 224), a tower's site and the stadium's envelope in its frame; it draws nothing itself.
         SiteEnv => "siteEnv",
-        /// `stadiumBay` (line 207), where a collar meets the stadium; it draws nothing itself.
+        /// `stadiumBay` (line 235), where a collar meets the stadium; it draws nothing itself.
         StadiumBay => "stadiumBay",
-        /// `eaveProf` (line 342).
+        /// `eaveProf` (line 370).
         EaveProf => "eaveProf",
-        /// `lipProf` (line 345).
+        /// `lipProf` (line 373).
         LipProf => "lipProf",
-        /// `railProf` (line 348).
+        /// `railProf` (line 376).
         RailProf => "railProf",
-        /// `band` (line 351).
+        /// `band` (line 379).
         Band => "band",
-        /// `bracket` (line 356).
+        /// `bracket` (line 384).
         Bracket => "bracket",
-        /// `hbar` (line 362).
+        /// `hbar` (line 390).
         Hbar => "hbar",
-        /// `vbar` (line 363).
+        /// `vbar` (line 391).
         Vbar => "vbar",
-        /// `vline` (line 364).
+        /// `vline` (line 392).
         Vline => "vline",
-        /// `frameBars` (line 365).
+        /// `frameBars` (line 393).
         FrameBars => "frameBars",
-        /// `diagBars` (line 369).
+        /// `diagBars` (line 397).
         DiagBars => "diagBars",
-        /// `gridBars` (line 380).
+        /// `gridBars` (line 408).
         GridBars => "gridBars",
-        /// `ajaCell` (line 386).
+        /// `ajaCell` (line 414).
         AjaCell => "ajaCell",
-        /// `louvres` (line 395).
+        /// `louvres` (line 423).
         Louvres => "louvres",
-        /// `loggia` (line 398).
+        /// `loggia` (line 426).
         Loggia => "loggia",
-        /// `glassSlices` (line 408).
+        /// `glassSlices` (line 436).
         GlassSlices => "glassSlices",
-        /// `collarGlass` (line 420), the collar's glass; only `collar` calls it, so its pieces carry [`Helper::Collar`].
+        /// `collarGlass` (line 448), the collar's glass; only `collar` calls it, so its pieces carry [`Helper::Collar`].
         CollarGlass => "collarGlass",
-        /// `collar` (line 444).
+        /// `collar` (line 472).
         Collar => "collar",
-        /// `collarStop` (line 474), the collar's drum face; only `collar` calls it, so its pieces carry
+        /// `collarStop` (line 502), the collar's drum face; only `collar` calls it, so its pieces carry
         /// [`Helper::Collar`].
         CollarStop => "collarStop",
-        /// `seal` (line 506).
+        /// `collarSeat` (line 539), the junction seat, passage and doors; each builder draws it last.
+        CollarSeat => "collarSeat",
+        /// `seal` (line 733).
         Seal => "seal",
-        /// `plantTerrace` (line 511).
+        /// `plantTerrace` (line 738).
         PlantTerrace => "plantTerrace",
-        /// `Tower.prototype.tree` (line 257).
+        /// `Tower.prototype.tree` (line 285).
         Tree => "tree",
     }
 }
@@ -127,21 +129,21 @@ impl StudyFn {
         match self {
             Self::Rnd => 77,
             Self::MathHypot => 96,
-            Self::Matrix4 => 244,
+            Self::Matrix4 => 272,
             Self::ChamferRect => 81,
-            Self::TowerPush => 248,
-            Self::Quad => 268,
-            Self::Prism => 285,
-            Self::Ring => 307,
-            Self::Fbox => 259,
-            Self::Collar => 444,
-            Self::SiteEnv => 196,
-            Self::BuildGust => 523,
-            Self::BuildNeedle => 639,
-            Self::BuildGate => 797,
-            Self::BuildPark => 937,
-            Self::CeilingArt => 1013,
-            Self::LitTexture => 1077,
+            Self::TowerPush => 276,
+            Self::Quad => 296,
+            Self::Prism => 313,
+            Self::Ring => 335,
+            Self::Fbox => 287,
+            Self::Collar => 472,
+            Self::SiteEnv => 224,
+            Self::BuildGust => 750,
+            Self::BuildNeedle => 867,
+            Self::BuildGate => 1026,
+            Self::BuildPark => 1167,
+            Self::CeilingArt => 1243,
+            Self::LitTexture => 1307,
         }
     }
 }

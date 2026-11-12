@@ -50,14 +50,14 @@ pub(crate) const F_LIFT: u32 = 2;
 /// A core bank stop's core shell: after its lift hall and the street hall's heads, so their rows keep their places in
 /// the floor's element.
 pub(crate) const F_CORE: u32 = 5;
-/// NEEDLE's first crown tier (html lines 770 to 773): its size, corner share, the glass's inset, its floor (`y0 + 10`)
+/// NEEDLE's first crown tier (html lines 998 to 1001): its size, corner share, the glass's inset, its floor (`y0 + 10`)
 /// and its head (`rt - 14`).
 const CROWN: [f64; 2] = [470.0, 0.2929];
 const CROWN_GLASS_IN: f64 = 8.0;
 const CROWN_FLOOR: f64 = 3010.0;
 const CROWN_HEAD: f64 = 3066.0;
 /// The html line of NEEDLE's crown glass, the study piece its core stop stands in.
-const SITE_CROWN: u32 = 772;
+const SITE_CROWN: u32 = 1000;
 /// Why GUST's junction prism is lowered hollow.
 const JUNCTION_WHY: &str = "GUST's sky stop's lift hall stands inside the junction storey: its warm prism (html line 609) is lowered as its side faces, the glow surface, and nothing solid fills the storey";
 /// The walk from a stop's lift out onto its floor.

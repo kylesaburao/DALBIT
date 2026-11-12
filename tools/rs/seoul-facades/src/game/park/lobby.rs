@@ -1,5 +1,5 @@
 //! The park's lift lobby (the plan's section 8 item 6): SKY GATE's `SkyFloor` stop in the garden's core. The study draws
-//! the core as one solid stone block (html line 955) with a glass front, a canopy, an eave and a light line; the game
+//! the core as one solid stone block (html line 1185) with a glass front, a canopy, an eave and a light line; the game
 //! replaces the block by a shell of the house's core walls at the block's place and size, square to the study's axes
 //! and open behind the study's glass front ([`Shell`]), and builds today's lift lobby inside it: the `LiftLobby` model
 //! of `studio/context/seoul_towers_lift.py`'s `lift_lobby` ([`hall`]) and the stop's `Lifts` row fields ([`LiftStop`],

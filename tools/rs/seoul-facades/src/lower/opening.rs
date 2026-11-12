@@ -1,5 +1,5 @@
 //! The doorways the lowering cuts through the study's glass (brief 64 item 6(a), the director's ruling): a SKY GATE sky
-//! terrace's lift stop draws its portal (html line 847, [`LIFT_STOP_PORTAL`]) on its leg's inner face in front of the
+//! terrace's lift stop draws its portal (html line 1076, [`LIFT_STOP_PORTAL`]) on its leg's inner face in front of the
 //! face's glass, and the game's stop stands behind that glass (`game::ground::legs`), so the walk from the terrace to
 //! the lift passes through the glass where the portal stands. The other doorways have no portal: their doors come from
 //! the ground level ([`Door`]: SKY GATE's two park stops', their lift lobbies' mouths, and each tower's street entrance

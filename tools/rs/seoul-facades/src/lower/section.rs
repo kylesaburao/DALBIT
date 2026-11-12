@@ -88,25 +88,56 @@ pub fn area(points: &[Vec2]) -> f64 {
     area2(&hull(points)) / 2.0
 }
 
+/// The thinnest side of any piece of `c` (a rectangle's two extents, a right triangle's two legs).
+fn thinnest(c: &Cut) -> f64 {
+    c.pieces
+        .iter()
+        .map(|p| match p {
+            Piece2::Rect { a, b, .. } => (a[1] - a[0]).min(b[1] - b[0]),
+            Piece2::Tri { r, p, q } => (*p - *r).length().min((*q - *r).length()),
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+
 /// Cuts a convex outline (its points in any order) into rectangles and right triangles; no pieces when it has no area.
+/// The cut with the fewest pieces wins; when it leaves a piece thinner than [`MIN_THICKNESS`] (a skewed sliver no part
+/// can be), the fewest-piece cut that leaves none does, if any direction gives one.
 pub fn cut(points: &[Vec2]) -> Cut {
     let poly = hull(points);
     if poly.len() < 3 || area2(&poly) <= EPS {
         return Cut::default();
     }
     let mut best: Option<Cut> = None;
+    let mut whole: Option<Cut> = None;
     for i in 0..poly.len() {
         let Ok(d) = (poly[(i + 1) % poly.len()] - poly[i]).normalise() else {
             continue;
         };
         for dir in [d, d.perp()] {
             let c = slabs(&poly, dir);
+            let thick = thinnest(&c) >= MIN_THICKNESS;
+            if thick && whole.as_ref().is_none_or(|b| c.pieces.len() < b.pieces.len()) {
+                whole = Some(c.clone());
+            }
             if best.as_ref().is_none_or(|b| c.pieces.len() < b.pieces.len()) {
                 best = Some(c);
             }
         }
     }
-    best.unwrap_or_default()
+    match best {
+        Some(b) if thinnest(&b) < MIN_THICKNESS => whole.unwrap_or(b),
+        other => other.unwrap_or_default(),
+    }
+}
+
+/// A convex outline cut in slabs along the unit direction `d` only: its sides along `d` are kept exactly and only the
+/// others are laid flat where they slope too little (the caller drops any piece too thin to be a part).
+pub fn cut_along(points: &[Vec2], d: Vec2) -> Cut {
+    let poly = hull(points);
+    if poly.len() < 3 || area2(&poly) <= EPS {
+        return Cut::default();
+    }
+    slabs(&poly, d)
 }
 
 /// The lower and upper sides' heights (along `d.perp()`) at both ends of the slab `[a0, a1]`.

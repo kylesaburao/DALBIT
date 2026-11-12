@@ -23,7 +23,7 @@ use crate::lower::row::PartRow;
 use crate::names::{Builder, ElementId, Helper, Mat};
 use crate::study::{PieceTag, Prim, Tower};
 
-/// GUST's junction storey's warm prism (html line 609): its foot one stud over block 2 and its head the junction's
+/// GUST's junction storey's warm prism (html line 836): its foot one stud over block 2 and its head the junction's
 /// (`JT`).
 const JUNCTION_FOOT: f64 = 2001.0;
 const JUNCTION_HEAD: f64 = 2092.0;
@@ -52,14 +52,14 @@ pub fn corners(part: &PartRow) -> Vec<Vec3> {
     local.into_iter().map(|p| f.point_to_world(p)).collect()
 }
 
-/// Whether a primitive is one of the plinth's prisms (`collar`, html line 455: stone from the street to 12), which the
+/// Whether a primitive is one of the plinth's prisms (`collar`, html line 483: stone from the street to 12), which the
 /// ground level's band replaces: the lowering reports it replaced and lowers no rows for it.
 pub fn is_plinth(prim: &Prim) -> bool {
     matches!(prim, Prim::Prism { mat: Mat::Stone, tag, y0, y1, .. }
         if tag.helper == Helper::Collar && *y0 == 0.0 && *y1 == PLINTH_TOP)
 }
 
-/// Whether a primitive is GUST's junction storey prism (html line 609: warm, 2,001 to 2,092), which the lowering makes
+/// Whether a primitive is GUST's junction storey prism (html line 836: warm, 2,001 to 2,092), which the lowering makes
 /// hollow: its side faces, the glow surface, each a panel behind its face, and no solid filling the storey, so the sky
 /// stop's lift hall stands inside.
 pub fn is_junction_glow(prim: &Prim) -> bool {

@@ -1,4 +1,4 @@
-//! Ports the sink's pushes (html lines 245 to 257): `Tower.prototype.bb`, `tb`, `push` (line 248, a box under a
+//! Ports the sink's pushes (html lines 273 to 285): `Tower.prototype.bb`, `tb`, `push` (line 276, a box under a
 //! matrix), `boxW`, `blob` and `tree`, each raising `count` as the study does; and [`TagCursor`]'s methods, which give
 //! every piece its [`PieceTag`] as the node harness attributes it (`oracle/recorder.js`).
 //!
@@ -13,9 +13,9 @@ use crate::{FacadeError, Result};
 
 /// The name table reported when a piece is drawn before its builder is set: the tag has no builder key.
 const BUILDER_TABLE: &str = "Builder";
-/// `tree`'s canopy centre above its base, in radii (html line 257, `y + r * 0.8`).
+/// `tree`'s canopy centre above its base, in radii (html line 285, `y + r * 0.8`).
 const TREE_RISE: f64 = 0.8;
-/// `tree`'s canopy height over its radius (html line 257, `r * 1.15`).
+/// `tree`'s canopy height over its radius (html line 285, `r * 1.15`).
 const TREE_TALL: f64 = 1.15;
 
 impl TagCursor {

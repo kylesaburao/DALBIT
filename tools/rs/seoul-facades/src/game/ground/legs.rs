@@ -1,8 +1,8 @@
 //! SKY GATE's leg stops (brief 64 items 21 and 22): a bank per leg (`wall` `LegA` on the study's -x leg, `LegB` on its
 //! +x leg), each stopping at the park's level (`LegPark1`, `LegPark2`) and at its leg's three sky terraces
-//! (`LegTerrace1` to `LegTerrace6`, numbered lowest first, the odd ones on the -x leg; html lines 815 and 846).
+//! (`LegTerrace1` to `LegTerrace6`, numbered lowest first, the odd ones on the -x leg; html lines 1044 and 1075).
 //!
-//! Each stop is a shell inside the leg behind the study's lift-stop portal (html line 847) on the leg's inner face, laid
+//! Each stop is a shell inside the leg behind the study's lift-stop portal (html line 1076) on the leg's inner face, laid
 //! out in the face's frame (along it `u`, out from it `d`): the house lift lobby on a local wall across x (G5's rule),
 //! turned square to the tower ([`Turn`]) so its mouth faces the face straight, about the middle [`set_back`] gives it
 //! (so it stands behind the face's glass, which is checked); round it a floor (at
@@ -32,34 +32,34 @@ use crate::names::{ElementId, ElementKind, Helper, Mat};
 use crate::study::park::PY;
 use crate::study::poly::{Edge, EdgeTag, fpt};
 
-/// The legs' inner faces (html lines 803 and 804, `clipX(Bp, -/+162.5)`), their length (`Bp`'s depth, html line 799),
+/// The legs' inner faces (html lines 1032 and 1033, `clipX(Bp, -/+162.5)`), their length (`Bp`'s depth, html line 1028),
 /// and each leg's first terrace over the legs' foot (`ty`, 150 and 255) at 1,700.
 const LEG_X: f64 = 162.5;
 const FACE_L: f64 = 375.0;
 const LEG_FOOT: f64 = 1700.0;
 const FIRST: [f64; 2] = [150.0, 255.0];
-/// The terraces' step, and how far under the legs' top (2,560) the last stops (html line 815).
+/// The terraces' step, and how far under the legs' top (2,560) the last stops (html line 1044).
 const STEP: f64 = 215.0;
 const LEG_TOP: f64 = 2560.0;
 const TOP_CLEAR: f64 = 90.0;
-/// The stop's floor over the terrace's slab (html line 846, `vy = ty + 2.6`).
+/// The stop's floor over the terrace's slab (html line 1075, `vy = ty + 2.6`).
 const FLOOR_RISE: f64 = 2.6;
-/// The portal (html line 847): its width, height, and its front (0.6 out, 1.2 deep).
+/// The portal (html line 1076): its width, height, and its front (0.6 out, 1.2 deep).
 const PORTAL_W: f64 = 46.0;
 const PORTAL_H: f64 = 21.0;
 const PORTAL_FRONT: f64 = 1.2;
-/// The inner face's glass's set-in (html line 808, `-1.5` on an `i` face).
+/// The inner face's glass's set-in (html line 1037, `-1.5` on an `i` face).
 const GLASS_IN: f64 = 1.5;
-/// The terrace's deck (html line 819): its width short of the face's less 110 (html line 816), its depth out.
+/// The terrace's deck (html line 1048): its width short of the face's less 110 (html line 1045), its depth out.
 const DECK: [f64; 2] = [4.0, 100.0];
 const TERRACE_SHORT: f64 = 110.0;
-/// The terrace slab's depth (html line 817, `fbox(T, 'soffit', f, um, ty, P / 2, W, 4, P)`).
+/// The terrace slab's depth (html line 1046, `fbox(T, 'soffit', f, um, ty, P / 2, W, 4, P)`).
 const SLAB_H: f64 = 4.0;
-/// The side screens' place from the stop's middle and their reach out (html lines 852 and 853).
+/// The side screens' place from the stop's middle and their reach out (html lines 1081 and 1082).
 const SCREEN_U: f64 = 24.0;
 const SCREEN_OUT: [f64; 2] = [1.5, 15.5];
 /// The html lines the leg stops stand behind: the terrace stop's portal.
-const SITE_PORTAL: u32 = 847;
+const SITE_PORTAL: u32 = 1076;
 /// Half: a middle.
 const HALF: f64 = 2.0;
 /// The banks' walls and their stops.
@@ -594,7 +594,7 @@ fn park_floors(ctx: &Ctx, acc: &mut Acc, walks: &[ParkBox]) {
     }
 }
 
-/// A terrace's slab, deck and balustrades (html lines 817, 819, 821 and 823: along its front and its two sides) at the
+/// A terrace's slab, deck and balustrades (html lines 1046, 1048, 1050 and 1052: along its front and its two sides) at the
 /// stop's level `z`.
 fn terrace(ctx: &Ctx, acc: &mut Acc, f: &Edge, z: f64) {
     let um = f.l / HALF;
@@ -626,7 +626,7 @@ fn terrace(ctx: &Ctx, acc: &mut Acc, f: &Edge, z: f64) {
         poly: geo::ccw(deck),
         z,
     });
-    // The terrace's slab round the deck (html line 817), its top under the deck's.
+    // The terrace's slab round the deck (html line 1046), its top under the deck's.
     let slab: Vec<Vec2> = [[um - wt, 0.0], [um + wt, 0.0], [um + wt, p], [um - wt, p]]
         .iter()
         .map(|q| plan2(ctx.place, fpt(f, q[0], q[1])))

@@ -14,6 +14,8 @@
 //!   ([`StopVolume`]).
 //! - [`check`]: the walk and guard flood and the study-solid intrusion test the tests run, and the predicates that pick
 //!   the study prisms the ground level replaces ([`check::is_plinth`], [`check::is_junction_glow`]).
+//! - [`joint`]: the junction seat's game side: the tower doors through the bay glass with their leaves standing open,
+//!   the hall's floor clear of the seat's floor.
 //! - [`places`]: the places kept from today's towers as values (the heads Below lands, the street entrance's side),
 //!   read from the committed Towers pages.
 //!
@@ -25,6 +27,7 @@ mod band;
 pub mod check;
 mod geo;
 mod hall;
+pub mod joint;
 mod legs;
 pub mod places;
 mod stops;
@@ -71,6 +74,8 @@ pub const M_PLINTH: &str = "Plinth";
 pub const M_COLONNADE: &str = "Colonnade";
 /// The street entrance's cut, forecourt and benches.
 pub const M_ENTRANCE: &str = "Entrance";
+/// The tower doors' open leaves at the junction seat ([`joint`]).
+pub const M_JOINT: &str = "Joint";
 
 /// A landing's storey figure (`seoul_towers_lift.py` `storey`, the user's answer 67): its height in metres scaled so
 /// the junction's altitude is the lower floor's key. The caller gives the values from their homes: `M_PER_STUD` and
@@ -98,7 +103,7 @@ impl StoreyRule {
 /// A study piece the ground level changes, or needs changed by its owner, and a conflict it leaves.
 #[derive(Clone, Debug, PartialEq)]
 pub enum StudyChange {
-    /// The plinth's prisms (`collar`, html line 455: stone, 0 to 12, the builder's collar call `site`) are lowered as
+    /// The plinth's prisms (`collar`, html line 483: stone, 0 to 12, the builder's collar call `site`) are lowered as
     /// the band outside block 0's glass: their plan area and the band's (the entrance's cut taken out).
     PlinthBand {
         /// The collar call's tag fields: the builder and the html line of its call.
@@ -143,6 +148,22 @@ pub enum StudyChange {
         row: PieceTag,
         /// How deep.
         depth: f64,
+    },
+    /// A doorway into the hall (the facts' `doors`): a tower door at the junction seat or the street entrance, its
+    /// middle on the hall's glass line, its clear width, frame and head, and the glass line's inner face across it.
+    Doorway {
+        /// `stadium` (a tower door behind a Stadium entrance) or `street`.
+        kind: &'static str,
+        /// Its middle on the glass line, in plan.
+        centre: Vec2,
+        /// Its clear width.
+        clear: f64,
+        /// Its frame's width (none at the street entrance).
+        frame: f64,
+        /// Its head.
+        head: f64,
+        /// The glass line's inner face across it, in plan.
+        glass: [Vec2; 2],
     },
     /// A study prism the lowering makes hollow, its side faces only, so a stop stands inside it
     /// ([`check::is_junction_glow`]): the prism and why.
@@ -342,6 +363,7 @@ pub fn layout(t: &Tower, bay: &StadiumBay, place: &Placement, inputs: &Inputs<'_
     let door = geo::plan2(ctx.place, crate::study::poly::fpt(&f, entrance.uc, 0.0));
     let core = stops::core_place(&ctx, door)?;
     hall::build(&ctx, &mut acc, &entrance, core, inputs.places)?;
+    joint::build(&ctx, &mut acc)?;
     stops::build(&ctx, &mut acc, core, inputs.storey)?;
     legs::build(&ctx, &mut acc, inputs.storey)?;
     let band: Vec<ElementId> = acc

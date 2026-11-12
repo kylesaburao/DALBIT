@@ -19,6 +19,7 @@ pub mod band;
 pub mod checks;
 pub mod entries;
 pub mod error;
+pub mod fit;
 pub mod floors;
 pub mod lifts;
 pub mod openings;
@@ -130,8 +131,8 @@ pub struct RunOut {
     pub hooks: HookValues,
     /// The Towers checks' outcomes, when [`RunInputs::checks`] asks for them.
     pub checks: Vec<::checks::Outcome>,
-    /// The tables the pages keep from the committed Towers page (`page::extras::KEPT`).
-    pub kept: Vec<(String, luaupage::Value)>,
+    /// The `BelowHeads` table the pages write (`game::ground::places::below_heads`).
+    pub heads: luaupage::Value,
 }
 
 /// Runs stage 1, then each tower's elements from the cache or stage 2 (module doc).
@@ -153,7 +154,11 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         .fingerprint(&coplanar_fp)
         .fingerprint(&pieces_fp)
         .finish();
-    let stage1 = stage1::build(&SiteData::load()?)?;
+    let pages = inputs.repo.join(checks::PEER_PAGES);
+    let mut site = SiteData::load()?;
+    let (seat_fit, fit_lines) = fit::seat_fit(&band::page_portal(&pages)?, &site)?;
+    site.seat_fit = seat_fit;
+    let stage1 = stage1::build(&site)?;
     let mut out = RunOut {
         elements: Vec::new(),
         towers: Vec::new(),
@@ -161,9 +166,9 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         floor: datum.derived().own_tower_floor,
         hooks,
         checks: Vec::new(),
-        kept: crate::page::extras::kept(&inputs.repo.join(checks::PEER_PAGES))?,
+        heads: places::below_heads(inputs.repo)?,
     };
-    let places = places::read(&inputs.repo.join(checks::PEER_PAGES))?;
+    let places = places::read_run(inputs.repo, &inputs.repo.join(checks::PEER_PAGES))?;
     let storey = StoreyRule {
         m_per_stud: datum::M_PER_STUD,
         lower_storey: kit
@@ -191,7 +196,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         let tower_kit = FingerprintBuilder::new(KIT_DOMAIN)
             .fingerprint(&kit_fp)
             .fingerprint(&band_fp)
-            .str(&format!("{tower_places:?} {storey:?}"))
+            .str(&format!("{tower_places:?} {storey:?} {:?}", site.seat_fit))
             .finish();
         let container = ElementId::container(key);
         let fingerprint = tower_fingerprint(
@@ -213,7 +218,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         let (index, elements) = match cached {
             Some(found) => found,
             None => {
-                let game = stage2(
+                let mut game = stage2(
                     built,
                     &Stage2 {
                         grids: &stage1.grids,
@@ -230,6 +235,10 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         pieces: &pieces,
                     },
                 )?;
+                let study = StudyTower::of_tower_key(key);
+                game.report
+                    .fits
+                    .extend(fit_lines.iter().filter(|f| f.tower == study).map(fit::ColumnFit::line));
                 if inputs.checks {
                     checked.push(checks::TowerCheck {
                         tower: key,
@@ -350,13 +359,14 @@ fn to_cache(
         .collect();
     index.lifts = game.lifts;
     index.openings = game.openings;
+    index.doors = game.doors;
     let bytes = entries::write(cache, &index_item(&container), fingerprint, &index)?;
     Ok((graph::decode(&bytes)?, elements))
 }
 
 /// The plan points of every piece the study stands at grade, one list per piece: each prism's outline drawn from the
 /// street, and the corners of every other piece (a box, a ring segment, a quad) reaching down to the street (NEEDLE's
-/// fins' strips, html lines 739 to 745, which run to the street proud of the fins' prisms).
+/// fins' strips, html lines 967 to 973, which run to the street proud of the fins' prisms).
 fn grade_points(t: &Tower, place: &Placement) -> Vec<Vec<Vec2>> {
     let plan = |pts: &[[f64; 3]]| -> Vec<Vec2> {
         pts.iter()

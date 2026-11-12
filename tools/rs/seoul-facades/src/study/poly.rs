@@ -1,5 +1,5 @@
 //! Ports the study's plan polygons (html lines 79 to 133): `rot2` (line 80), `chamferRect` (81), `rect` (88),
-//! `edges` (93), `offset` (103), `clipX` (113), `insidePoly` (128) and `fpt` (133), and `stack` (411), the tiers
+//! `edges` (93), `offset` (103), `clipX` (113), `insidePoly` (128) and `fpt` (133), and `stack` (439), the tiers
 //! between bands. Points are `[x, z]`; a polygon winds so that each edge's outward normal is `(-ez, ex)`.
 //!
 //! The study hangs a `tags` array on its point arrays (edge `i`, from point `i` to `i + 1`, is `'m'`, `'c'`, `'i'`, `'r'`
@@ -15,11 +15,11 @@ pub const D2R: f64 = std::f64::consts::PI / 180.0;
 const CLIP_INSIDE_EPS: f64 = 1e-9;
 /// `clipX`'s margin on the cut and diagonal tests of its tags (html lines 123 and 124).
 const CLIP_TAG_EPS: f64 = 1e-6;
-/// The floors in `stack`'s plant band (html line 412, `P = 2 * F`).
+/// The floors in `stack`'s plant band (html line 440, `P = 2 * F`).
 const PLANT_FLOORS: f64 = 2.0;
-/// `stack`'s least tier count (html line 412, `Math.max(1, ...)`).
+/// `stack`'s least tier count (html line 440, `Math.max(1, ...)`).
 const MIN_TIERS: f64 = 1.0;
-/// The halving divisor: half-widths (html lines 82 and 89, `w / 2`) and `stack`'s middle tier (line 413, `n / 2`).
+/// The halving divisor: half-widths (html lines 82 and 89, `w / 2`) and `stack`'s middle tier (line 441, `n / 2`).
 const HALF: f64 = 2.0;
 
 /// A plan point, `[x, z]`.
@@ -34,11 +34,11 @@ pub enum EdgeTag {
     Chamfer,
     /// `'i'`: the inner face `clipX` cuts.
     Inner,
-    /// `'r'`: a return to the wall either side of the junction bay in `stadiumBay`'s collar ring (html line 239); `ring`
-    /// keeps the lift its run arrives with (line 315).
+    /// `'r'`: a return to the wall either side of the junction bay in `stadiumBay`'s collar ring (html line 267); `ring`
+    /// keeps the lift its run arrives with (line 343).
     Return,
-    /// `'x'`: the junction bay's open run in `stadiumBay`'s collar ring (html line 239); `ring` stops either side of it
-    /// (line 312).
+    /// `'x'`: the junction bay's open run in `stadiumBay`'s collar ring (html line 267); `ring` stops either side of it
+    /// (line 340).
     Open,
 }
 

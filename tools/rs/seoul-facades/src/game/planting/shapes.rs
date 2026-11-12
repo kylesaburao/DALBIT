@@ -1,8 +1,8 @@
 //! Each plant's parts in the study's frame (y up), before placement: Balls, Blocks and Cylinders, all Parts (rules.md
 //! "Materials and geometry": no meshes).
 //!
-//! The study draws each blob as three.js's unit icosahedron (`IcosahedronGeometry(1, 0)`, html line 1231 at
-//! eeda0bd9d) scaled by its semi-axes: its twelve vertices are the cyclic permutations of `(0, +-SHORT, +-LONG)`
+//! The study draws each blob as three.js's unit icosahedron (`IcosahedronGeometry(1, 0)`, html line 1462 at
+//! b6a96f5a4) scaled by its semi-axes: its twelve vertices are the cyclic permutations of `(0, +-SHORT, +-LONG)`
 //! ([`ico_short`], [`ico_long`]), so it reaches `LONG` of each semi-axis along each axis and stays inside the blob's
 //! ellipsoid. Every mass below reaches at least as far as that icosahedron along the eight ground directions (the axes
 //! and their diagonals), up, and up at 45 degrees over each, and stays within the blob's ellipsoid grown by its
@@ -36,13 +36,13 @@ use crate::Result;
 use crate::lower::LowerError;
 use crate::lower::limits::EPS;
 
-/// The study's `tree()` foot below the blob's centre, over its radius (`y + r * 0.8`, html line 257).
+/// The study's `tree()` foot below the blob's centre, over its radius (`y + r * 0.8`, html line 285).
 pub const TREE_FOOT: f64 = 0.8;
-/// A rock blob's rise above its base, over its height (`r[2] + r[5] * 0.4`, html line 1006).
+/// A rock blob's rise above its base, over its height (`r[2] + r[5] * 0.4`, html line 1236).
 pub const ROCK_RISE: f64 = 0.4;
-/// A rock blob's vertical semi-axis over its height (`r[5] * 0.6`, html line 1006).
+/// A rock blob's vertical semi-axis over its height (`r[5] * 0.6`, html line 1236).
 pub const ROCK_TALL: f64 = 0.6;
-/// The study's umbrella pole's section (`fbox(T, 'dark', f, tu, ty + 10.5, td, 0.6, 16, 0.6)`, html line 835).
+/// The study's umbrella pole's section (`fbox(T, 'dark', f, tu, ty + 10.5, td, 0.6, 16, 0.6)`, html line 1064).
 pub const UMBRELLA_POLE: f64 = 0.6;
 /// A rib's section over the pole's (the builder's call, b6's L4: thinner than the pole, so a rib's faces never lie in
 /// the pole's planes where they cross it).

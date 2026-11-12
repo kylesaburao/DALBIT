@@ -5,7 +5,7 @@
 //! twigs and ribs) are exempt, since they run to the trunk or under the canopy. Each row's finish is the plan's key for
 //! its role and material, its flags as the module says, its place the piece's under the placement, and every row
 //! (Balls included) goes through `seoul_core`'s row writer. The study's blobs here are drawn as the study draws them
-//! (html lines at eeda0bd9d).
+//! (html lines at b6a96f5a4).
 //!
 //! Run: `cargo test -p seoul-facades --test game_planting` (from `tools/rs`).
 
@@ -33,7 +33,7 @@ const TOL: f64 = 1e-9;
 const LAT: usize = 24;
 const LON: usize = 48;
 
-/// The park's scale (`PS = 0.9`, html line 930).
+/// The park's scale (`PS = 0.9`, html line 1160).
 const PS: f64 = 0.9;
 
 fn tag(builder: Builder, helper: Helper, site: u32, call: u32) -> PieceTag {
@@ -70,7 +70,7 @@ fn blob(t: &mut Tower, mat: Mat, tag: PieceTag, v: [f64; 6]) {
     t.blobs.entry(mat).push(Tagged { piece: v, tag });
 }
 
-/// `tree(x, y, z, r)` (html line 257).
+/// `tree(x, y, z, r)` (html line 285).
 fn tree(t: &mut Tower, tag: PieceTag, x: f64, y: f64, z: f64, r: f64) {
     blob(t, Mat::Green, tag, [x, y + r * 0.8, z, r, r * 1.15, r]);
 }
@@ -80,7 +80,7 @@ fn trunk(t: &mut Tower, call: u32, x: f64, y: f64, z: f64, w: f64, h: f64) {
     let m = [w, 0.0, 0.0, 0.0, 0.0, h, 0.0, 0.0, 0.0, 0.0, w, 0.0, x, y, z, 1.0];
     t.boxes.entry(Mat::Trunk).push(Tagged {
         piece: m,
-        tag: tag(Builder::Park, Helper::Inline, 993, call),
+        tag: tag(Builder::Park, Helper::Inline, 1223, call),
     });
 }
 
@@ -90,7 +90,7 @@ fn tower() -> Tower {
     let mut t = Tower::new();
     tree(
         &mut t,
-        tag(Builder::Gust, Helper::PlantTerrace, 518, 0),
+        tag(Builder::Gust, Helper::PlantTerrace, 745, 0),
         120.0,
         640.0,
         -75.0,
@@ -98,18 +98,18 @@ fn tower() -> Tower {
     );
     tree(
         &mut t,
-        tag(Builder::Gate, Helper::Tree, 826, 0),
+        tag(Builder::Gate, Helper::Tree, 1055, 0),
         -74.5,
         1858.0,
         118.5,
         4.0,
     );
-    let umbrella = tag(Builder::Gate, Helper::Inline, 836, 0);
+    let umbrella = tag(Builder::Gate, Helper::Inline, 1065, 0);
     blob(&mut t, Mat::Canopy, umbrella, [-132.5, 2083.0, 82.15, 9.0, 1.5, 9.0]);
     trunk(&mut t, 0, 10.0, 1718.0, 20.0, 1.62, 34.0);
     trunk(&mut t, 1, -30.0, 1707.75, 5.0, 0.9, 13.5);
     trunk(&mut t, 2, -60.0, 1707.75, 5.0, 1.0, 13.5);
-    let pad = |call| tag(Builder::Park, Helper::Inline, 994, call);
+    let pad = |call| tag(Builder::Park, Helper::Inline, 1224, call);
     for (call, (x, y, z, r)) in [
         (13.0, 1715.0, 20.0, 5.3),
         (10.2, 1733.0, 20.2, 3.0),
@@ -121,19 +121,19 @@ fn tower() -> Tower {
         let call = u32::try_from(call).unwrap();
         blob(&mut t, Mat::Pine, pad(call), [x, y, z, r * PS, 1.3 * PS, r * PS]);
     }
-    let leaf = |call| tag(Builder::Park, Helper::Inline, 998, call);
+    let leaf = |call| tag(Builder::Park, Helper::Inline, 1228, call);
     let clump = |x: f64, y: f64, z: f64, l: f64| [x, y, z, l * 1.5 * PS, l * 0.9 * PS, l * 1.5 * PS];
     blob(&mut t, Mat::Maple, leaf(0), clump(-27.0, 1716.0, 6.0, 2.1));
     blob(&mut t, Mat::Maple, leaf(1), clump(-31.5, 1713.0, 3.0, 1.2));
     blob(&mut t, Mat::Green, leaf(2), clump(-62.0, 1717.0, 7.0, 2.8));
-    let crown = tag(Builder::Park, Helper::Inline, 1003, 0);
+    let crown = tag(Builder::Park, Helper::Inline, 1233, 0);
     blob(
         &mut t,
         Mat::Bamboo,
         crown,
         [19.89, 1724.994, 70.38, 1.953, 3.906, 1.953],
     );
-    let azalea = |call| tag(Builder::Park, Helper::Inline, 1005, call);
+    let azalea = |call| tag(Builder::Park, Helper::Inline, 1235, call);
     blob(
         &mut t,
         Mat::Azalea,
@@ -146,7 +146,7 @@ fn tower() -> Tower {
         azalea(1),
         [-54.9, 1701.81, -91.71, 1.35, 0.945, 1.35],
     );
-    let rock = tag(Builder::Park, Helper::Inline, 1006, 0);
+    let rock = tag(Builder::Park, Helper::Inline, 1236, 0);
     blob(&mut t, Mat::Rock, rock, [-29.61, 1706.616, 13.86, 0.594, 0.324, 0.918]);
     t
 }
@@ -497,7 +497,7 @@ fn a_blob_no_plant_takes_is_an_error() {
         blob(
             &mut t,
             Mat::Pine,
-            tag(Builder::Park, Helper::Inline, 994, 0),
+            tag(Builder::Park, Helper::Inline, 1224, 0),
             [0.0, 0.0, 0.0, 3.0, 1.17, 3.0],
         );
         t

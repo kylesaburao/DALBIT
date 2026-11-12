@@ -10,7 +10,7 @@ use crate::Result;
 use crate::lower::limits::{COINCIDENT, MIN_THICKNESS};
 use crate::lower::place::Placement;
 use crate::lower::row::PartRow;
-use crate::lower::section::cut;
+use crate::lower::section::{cut, cut_along};
 use crate::lower::solid::{Plane, Solid, cuboid, extrude};
 use crate::study::PieceTag;
 use crate::study::poly::{Edge, EdgeTag, Offset, Poly, Pt, offset};
@@ -60,6 +60,34 @@ pub fn clip(poly: &[Vec2], p: Vec2, n: Vec2) -> Vec<Vec2> {
         }
     }
     out
+}
+
+/// Whether the convex `a` and the convex `b` share any area.
+pub fn shares_area(a: &[Vec2], b: &[Vec2]) -> bool {
+    let b = ccw(b.to_vec());
+    let mut rest = a.to_vec();
+    for i in 0..b.len() {
+        let (p, q) = (b[i], b[(i + 1) % b.len()]);
+        rest = clip(&rest, p, Vec2::new(q.y - p.y, p.x - q.x));
+        if rest.len() < 3 {
+            return false;
+        }
+    }
+    area(&rest) > EPS
+}
+
+/// Whether the convex `a` and the convex `b` meet: share any area or touch along a side or at a corner.
+pub fn meets(a: &[Vec2], b: &[Vec2]) -> bool {
+    let b = ccw(b.to_vec());
+    let mut rest = a.to_vec();
+    for i in 0..b.len() {
+        let (p, q) = (b[i], b[(i + 1) % b.len()]);
+        rest = clip(&rest, p, Vec2::new(q.y - p.y, p.x - q.x));
+        if rest.is_empty() {
+            return false;
+        }
+    }
+    true
 }
 
 /// Twice the signed area of a polygon (positive counter-clockwise).
@@ -140,6 +168,31 @@ pub fn slab(poly: &[Vec2], z0: f64, z1: f64, finish: &FinishKey, tag: PieceTag) 
     }
     let plane = Plane::horizontal(Vec3::new(0.0, 0.0, z0));
     let rows = extrude(&plane, &cut(&poly), [0.0, z1 - z0])
+        .iter()
+        .filter(|s| s.size.iter().copied().fold(f64::INFINITY, f64::min) >= MIN_THICKNESS)
+        .map(|s| PartRow::of(s, finish, tag))
+        .collect::<crate::lower::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
+/// [`slab`], keeping its sides along the plan direction `along` exact: cut as [`slab`] cuts when that lays no slope
+/// flat, else along `along` ([`cut_along`]), so only the other sides are laid flat.
+pub fn slab_along(
+    poly: &[Vec2],
+    z0: f64,
+    z1: f64,
+    finish: &FinishKey,
+    tag: PieceTag,
+    along: Vec2,
+) -> Result<Vec<PartRow>> {
+    let poly = clean(poly);
+    if poly.len() < 3 || area(&poly) <= EPS {
+        return Ok(Vec::new());
+    }
+    let plane = Plane::horizontal(Vec3::new(0.0, 0.0, z0));
+    let whole = cut(&poly);
+    let c = if whole.gap <= EPS { whole } else { cut_along(&poly, along) };
+    let rows = extrude(&plane, &c, [0.0, z1 - z0])
         .iter()
         .filter(|s| s.size.iter().copied().fold(f64::INFINITY, f64::min) >= MIN_THICKNESS)
         .map(|s| PartRow::of(s, finish, tag))

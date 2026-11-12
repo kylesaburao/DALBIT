@@ -1,4 +1,4 @@
-//! Ports `plantTerrace` (html lines 511 to 520): trees on the deck a setback leaves open, placed by rejection inside the
+//! Ports `plantTerrace` (html lines 738 to 747): trees on the deck a setback leaves open, placed by rejection inside the
 //! deck's inset and outside the keep-out round the block above (two draws per try and one per tree placed).
 
 use crate::Result;
@@ -7,15 +7,15 @@ use crate::study::Tower;
 use crate::study::poly::{Offset, Poly, inside_poly, offset};
 use crate::study::rng::Lcg;
 
-/// The deck's inset from its edge (html line 514, `offset(poly, -10)`).
+/// The deck's inset from its edge (html line 741, `offset(poly, -10)`).
 const DECK_INSET: f64 = -10.0;
-/// The keep-out round the block above (html line 514, `offset(above, 12)`).
+/// The keep-out round the block above (html line 741, `offset(above, 12)`).
 const ABOVE_KEEP: f64 = 12.0;
-/// The tries per tree asked for (html line 515, `count * 30`).
+/// The tries per tree asked for (html line 742, `count * 30`).
 const TRIES_PER_TREE: u32 = 30;
-/// The least tree radius (html line 518, `6 + ...`).
+/// The least tree radius (html line 745, `6 + ...`).
 const TREE_R_MIN: f64 = 6.0;
-/// The tree radius's span above its least (html line 518, `rnd() * 6`).
+/// The tree radius's span above its least (html line 745, `rnd() * 6`).
 const TREE_R_SPAN: f64 = 6.0;
 
 /// `plantTerrace(T, poly, above, y, count)`: up to `count` trees at `y` on `poly`'s deck, clear of `above`.

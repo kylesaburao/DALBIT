@@ -1,4 +1,4 @@
-//! Ports `quad` (html line 268): two triangles p0, p1, p2 and p0, p2, p3 with one normal, from p0, p1, p2 or, when
+//! Ports `quad` (html line 296): two triangles p0, p1, p2 and p0, p2, p3 with one normal, from p0, p1, p2 or, when
 //! those three are collinear, from p0, p2, p3 (a zero-area quad keeps its triangles, with a zero normal), and the
 //! texture coordinates when given. A direct call is recorded whole ([`Prim::Quad`]).
 
@@ -13,10 +13,10 @@ pub type P3 = [f64; 3];
 /// A quad's texture coordinates, `[u, v]` at p0, p1, p2 and p3.
 pub type Uvs = [[f64; 2]; 4];
 
-/// The normal's length below which p0, p1 and p2 are taken as collinear (html line 272, `l < 1e-9`).
+/// The normal's length below which p0, p1 and p2 are taken as collinear (html line 300, `l < 1e-9`).
 const COLLINEAR: f64 = 1e-9;
 
-/// The corners of each triangle, as indices into p0 to p3 (html line 278, `v` and `ui`).
+/// The corners of each triangle, as indices into p0 to p3 (html line 306, `v` and `ui`).
 const TRIS: [[usize; 3]; 2] = [[0, 1, 2], [0, 2, 3]];
 
 /// `a - b`.

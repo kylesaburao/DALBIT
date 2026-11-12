@@ -10,6 +10,10 @@ use super::super::support::{meta, rooms, sites};
 pub const LIT_FILE: &str = "lit.json";
 /// The harness's collar bays in `groups.json`, by tower.
 pub const BAYS: &str = "collarBay";
+/// The harness's collar seats in `groups.json`, by tower.
+pub const SEATS: &str = "collarSeat";
+/// The export's collar seat fields, each the harness's `T.collarSeat` field of the same name (`towerJSON`).
+const SEAT_FIELDS: [&str; 9] = ["face", "passage", "jamb", "seam", "glass", "doors", "doorsPlan", "door", "casings"];
 /// The harness's fin feet in `groups.json`, by tower.
 pub const FIN_FOOT: &str = "finFoot";
 /// The harness's copy of the spec's data blocks (`SITES` and `STADIUM`, with the spec's sha256).
@@ -40,8 +44,8 @@ const DARK: char = '.';
 /// The radix of `lit.json`'s tone and blind digits.
 const RADIX: u32 = 10;
 
-/// `key`'s export meta against the harness: its site against the spec's `SITES`, its collar bay against the bay the
-/// harness's build kept, and its fin foot.
+/// `key`'s export meta against the harness: its site against the spec's `SITES`, its collar bay and collar seat against
+/// the ones the harness's build kept, and its fin foot.
 pub fn check_meta(key: &str, m: &Value, groups: &Value, spec_sites: &Value) {
     let site = &spec_sites[key];
     assert_eq!(m[meta::SITE][meta::CENTRE], site[sites::CENTRE], "{key}: site centre");
@@ -53,6 +57,13 @@ pub fn check_meta(key: &str, m: &Value, groups: &Value, spec_sites: &Value) {
             many => Value::Array(many.iter().map(|k| bay[*k].clone()).collect()),
         };
         assert_eq!(m[meta::COLLAR_BAY][field], want, "{key}: collarBay.{field}");
+    }
+    for field in SEAT_FIELDS {
+        assert_eq!(
+            m[meta::COLLAR_SEAT][field],
+            groups[SEATS][key][field],
+            "{key}: collarSeat.{field}"
+        );
     }
     assert_eq!(m[meta::FIN_FOOT], groups[FIN_FOOT][key], "{key}: finFoot");
 }

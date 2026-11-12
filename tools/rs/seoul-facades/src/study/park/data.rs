@@ -1,4 +1,4 @@
-//! The study's `PARK` data (html line 926, cut verbatim to `data/park.json`), read into typed records.
+//! The study's `PARK` data (html line 1156, cut verbatim to `data/park.json`), read into typed records.
 //!
 //! The data is the Sky Garden's plan as `SkyGardenPlan.luau` writes it, in garden-plan studs, read through serde_json
 //! (the study's arrays as tuples); a file of the wrong shape is [`FacadeError::Data`]. `guardTop`, which `buildPark`
@@ -13,7 +13,7 @@ const PARK_FILE: &str = "park.json";
 /// The data, embedded.
 const PARK_JSON: &str = include_str!("../../../data/park.json");
 
-/// The pool (`G.pool`, read at html lines 961 to 966).
+/// The pool (`G.pool`, read at html lines 1191 to 1196).
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(from = "PoolRow")]
 pub struct Pool {
@@ -27,7 +27,7 @@ pub struct Pool {
     pub landing: [f64; 4],
 }
 
-/// The jeongja (`G.pav`, read at html lines 969 to 981).
+/// The jeongja (`G.pav`, read at html lines 1199 to 1211).
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(from = "PavRow")]
 pub struct Pavilion {
@@ -43,7 +43,7 @@ pub struct Pavilion {
     pub heights: [f64; 3],
 }
 
-/// One pine (`G.pines`, html lines 991 to 995).
+/// One pine (`G.pines`, html lines 1221 to 1225).
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(from = "PineRow")]
 pub struct Pine {
@@ -57,7 +57,7 @@ pub struct Pine {
     pub pads: Vec<[f64; 4]>,
 }
 
-/// One maple (`G.maples`, html lines 996 to 999).
+/// One maple (`G.maples`, html lines 1226 to 1229).
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(from = "MapleRow")]
 pub struct Maple {
@@ -112,14 +112,14 @@ pub struct Park {
     pub rocks: Vec<[f64; 6]>,
 }
 
-/// `G.pool` as the data writes it: `pr`, the waters, `pm` and `ld` (html lines 961 and 966).
+/// `G.pool` as the data writes it: `pr`, the waters, `pm` and `ld` (html lines 1191 and 1196).
 type PoolRow = ([f64; 4], Vec<[f64; 4]>, [f64; 3], [f64; 4]);
-/// `G.pav` as the data writes it: `pc`, the plinth, the floor, the posts and `pz` (html line 969).
+/// `G.pav` as the data writes it: `pc`, the plinth, the floor, the posts and `pz` (html line 1199).
 type PavRow = ([f64; 2], [f64; 4], [f64; 4], Vec<[f64; 2]>, [f64; 3]);
-/// A pine as the data writes it: foot, head, half width and pads (html lines 992 to 994).
+/// A pine as the data writes it: foot, head, half width and pads (html lines 1222 to 1224).
 type PineRow = ([f64; 3], [f64; 3], f64, Vec<[f64; 4]>);
 /// A maple as the data writes it: the foot's x, y, z and half width, the head, the colour and the leaves (html lines
-/// 997 and 998).
+/// 1227 and 1228).
 type MapleRow = (f64, f64, f64, f64, [f64; 3], f64, Vec<[f64; 4]>);
 
 impl From<PoolRow> for Pool {

@@ -1,8 +1,8 @@
 //! The facts other sections' Python readers take from the Towers (the plan's section 10, G4):
 //! `tools/rs/seoul-facades/facts/towers.json`, outside every Rojo tree, so it never becomes a ModuleScript. Per tower,
 //! in `TOWERS` order: its key and names, its placement, its grade footprint (its outer bound and the pieces whose union
-//! Site cuts to), its terraces, its lift stops with their
-//! LiftLobby paths, its show runs and their ArchDomains.
+//! Site cuts to), its doorways into the hall (the junction seat's tower doors and the street entrance), its terraces,
+//! its lift stops with their LiftLobby paths, its show runs and their ArchDomains.
 //!
 //! The file is the run's: [`facts`] makes it from [`RunOut`] and [`to_json`] writes it (pretty, a newline at the end,
 //! keys in the structs' order, so a cold and a warm run write the same bytes). [`SCHEMA`] numbers its shape.
@@ -13,12 +13,13 @@ use crate::game::elements::{Floor, Slot, lift_path};
 use crate::game::seal::glyphs::hangul;
 use crate::names::ElementKind;
 use crate::run::RunOut;
+use crate::run::openings::DoorFact;
 use crate::run::error::{Result, RunError};
 
 /// The file in the repo.
 pub const FACTS_PATH: &str = "tools/rs/seoul-facades/facts/towers.json";
 /// The shape's number: a reader refuses another.
-pub const SCHEMA: u32 = 2;
+pub const SCHEMA: u32 = 3;
 
 /// The whole file.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -50,6 +51,10 @@ pub struct TowerFacts {
     /// The outline Site cuts to, as the pieces the study stands at grade: each its plan outline, convex, plan points
     /// counter-clockwise (`run::grade_parts`); the outline is their union.
     pub grade_parts: Vec<Vec<[f64; 2]>>,
+    /// The doorways into the hall (`run::openings::DoorFact`): each tower door behind a Stadium entrance (`stadium`)
+    /// and the street entrance (`street`), with its middle on the glass line, clear width, frame, head and the glass
+    /// line's inner face across it, plan studs.
+    pub doors: Vec<DoorFact>,
     /// The terraces.
     pub terraces: Vec<TerraceFact>,
     /// The lift stops.
@@ -126,6 +131,7 @@ pub fn facts(run: &RunOut) -> Result<TowersFacts> {
                 yaw_deg: snap(t.placement.yaw_deg)?,
                 footprint: t.footprint.clone(),
                 grade_parts: t.grade_parts.clone(),
+                doors: t.index.doors.clone(),
                 // TODO(G3): the terraces' decks.
                 terraces: Vec::new(),
                 lift_stops,

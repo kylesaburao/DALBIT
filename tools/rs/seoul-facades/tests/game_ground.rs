@@ -7,6 +7,8 @@
 mod game_park_support;
 mod support;
 
+use seoul_facades::run::band::page_portal;
+use seoul_facades::run::fit::seat_fit;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -78,7 +80,7 @@ fn storey() -> StoreyRule {
 /// The places kept from today's towers, read once.
 fn places() -> &'static BTreeMap<TowerKey, Places> {
     static PLACES: OnceLock<BTreeMap<TowerKey, Places>> = OnceLock::new();
-    PLACES.get_or_init(|| places::read(&repo().join(CONTEXT)).unwrap())
+    PLACES.get_or_init(|| places::read_run(&repo(), &repo().join(CONTEXT)).unwrap())
 }
 
 /// A tower as the port builds it: its pieces, its collar's bay and its placement on its site.
@@ -94,7 +96,10 @@ fn built(tower: TowerKey) -> Built {
     let fx = read_json(&tower_fixture(study.as_str()));
     let mut rng = Lcg(parity::seed(&fx, meta::SEED_START));
     let mut t = Tower::new();
-    let data = SiteData::load().unwrap();
+    // The run's stage 1: the junction seat fitted to the rig's real column tops (`run::fit`).
+    let mut data = SiteData::load().unwrap();
+    let portal = page_portal(&repo().join(CONTEXT)).unwrap();
+    data.seat_fit = seat_fit(&portal, &data).unwrap().0;
     let bay = match study {
         StudyTower::Gust => build_gust(&mut t, &mut rng, &data).unwrap(),
         StudyTower::Needle => build_needle(&mut t, &mut rng, &data).unwrap().0,
@@ -453,11 +458,12 @@ const HALF_OF: f64 = 0.5;
 fn the_leg_stop_doorways_are_open() {
     let (b, g) = &towers()[&TowerKey::SkyGate];
     let parks = 2;
-    // The park stops' doors and the street entrance's.
+    let seat = b.t.collar_seat.as_ref().map_or(0, |s| s.doors.len());
+    // The park stops' doors, the street entrance's and the junction seat's tower doors.
     assert_eq!(
         g.doors.len(),
-        parks + 1,
-        "the park stops' doors and the street entrance's"
+        parks + 1 + seat,
+        "the park stops' doors, the street entrance's and the tower doors"
     );
     for (name, stops) in [(WALK_LEG, 6), (WALK_PARK, parks)] {
         assert_eq!(g.walks.iter().filter(|w| w.name == name).count(), stops, "{name}");
@@ -1207,7 +1213,7 @@ fn each_street_portal_is_open_through_the_halls_glass() {
 
 /// Each tower's grade footprint: its outer bound (the facts' `footprint`, `run::footprint`) holds every piece Site
 /// cuts to (`run::grade_parts`, the facts' `gradeParts`), and the pieces hold the plinth's outline (block 0's offset 25)
-/// on the main faces and, on NEEDLE, its main fins' strips (html lines 739 to 745) where they reach the street proud of
+/// on the main faces and, on NEEDLE, its main fins' strips (html lines 967 to 973) where they reach the street proud of
 /// the fins' prisms; the bound bridges hollows the pieces don't fill.
 #[test]
 fn the_grade_footprint_holds_the_plinth_and_needles_fin_strips() {
@@ -1392,5 +1398,24 @@ fn the_street_lobbys_shafts_stand_on_their_pit() {
                 assert!(!rows.iter().any(is_pit), "{tower:?}: {other} has a pit");
             }
         }
+    }
+}
+
+#[test]
+fn zz_probe_row() {
+    let (b, g) = &towers()[&TowerKey::SkyGate];
+    for (id, rows) in &g.out.rows {
+        for r in rows {
+            if r.part.tag.site == 1149 && r.part.tag.call == 106 {
+                println!("{id} {:?} c={:?} s={:?} a={:?} shape={:?}", r.part.tag.call, r.part.centre, r.part.size, r.part.angles, r.part.shape);
+            }
+        }
+    }
+    let s = b.t.collar_seat.as_ref().unwrap();
+    println!("seat passage {:?} jamb {} face {} glass {}", s.passage, s.jamb, s.face, s.glass);
+    for (mat, vals) in b.t.boxes.iter() {
+        for v in vals { if v.tag.site == 1152 && v.tag.call == 157 {
+            for c in seoul_facades::lower::boxes::corners(&v.piece) { println!("{mat:?} corner {:?}", b.place.point(c)); }
+        } }
     }
 }

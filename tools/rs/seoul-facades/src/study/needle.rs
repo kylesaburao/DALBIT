@@ -1,4 +1,4 @@
-//! Ports `buildNeedle` (html lines 639 to 794): NEEDLE's twenty courses of stone piers feathering at each pagoda tier,
+//! Ports `buildNeedle` (html lines 867 to 1023): NEEDLE's twenty courses of stone piers feathering at each pagoda tier,
 //! its fins (the drum-side one stopping over the stadium's envelope on a feathered foot), crown octagons, finial, seal
 //! and base collar (wave 1, package F5), in the study's order and with its every draw.
 //!
@@ -10,7 +10,7 @@
 //! - `crown`: the crown's tiers, the finial and the base collar.
 //! - `sites`: the html line of each drawing call, for the pieces' tags.
 //!
-//! The study's `T.accent = 'abronze'` (line 640) is not ported: no geometry reads it, and the `sig_*` material keys
+//! The study's `T.accent = 'abronze'` (line 868) is not ported: no geometry reads it, and the `sig_*` material keys
 //! carry the signature metal.
 
 mod bays;
@@ -28,10 +28,10 @@ use super::site::{SiteData, SiteEnv, StadiumBay, stadium_bay};
 use crate::Result;
 use crate::names::{Builder, StudyTower};
 
-/// The base plan's side (html line 647, `chamferRect(550, ...)`): the collar's polygon and the one the drum-side face
+/// The base plan's side (html line 875, `chamferRect(550, ...)`): the collar's polygon and the one the drum-side face
 /// is found on.
 const BASE_SIDE: f64 = 550.0;
-/// The base plan's chamfer share (html line 647, `0.15`).
+/// The base plan's chamfer share (html line 875, `0.15`).
 const BASE_SHARE: f64 = 0.15;
 
 /// Where the drum-side fin's foot stands (the study's `T.finFoot`, which its export writes as `meta.finFoot`).

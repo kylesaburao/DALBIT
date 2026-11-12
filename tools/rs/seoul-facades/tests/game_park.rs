@@ -49,9 +49,9 @@ const CLOSE: f64 = 1e-6;
 /// The plan's lights: 15 bollards and 4 uplights (section 6 item 7).
 const BOLLARDS: usize = 15;
 const UPLIGHTS: usize = 4;
-/// The forecourts' bollards (html line 946): five each side, each a post and a `line` cap.
+/// The forecourts' bollards (html line 1176): five each side, each a post and a `line` cap.
 const FORECOURT_BOLLARDS: usize = 10;
-/// The study's forecourt bollard cap (html line 946): 0.9 by 0.6 high by 0.9.
+/// The study's forecourt bollard cap (html line 1176): 0.9 by 0.6 high by 0.9.
 const CAP: [f64; 3] = [0.9, 0.6, 0.9];
 /// A part's corners: each axis's half size either way.
 const SIGNS: [f64; 2] = [-0.5, 0.5];

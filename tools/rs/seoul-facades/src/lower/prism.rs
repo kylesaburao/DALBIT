@@ -192,7 +192,21 @@ pub fn prism(call: &PrismCall<'_>, place: &Placement) -> Result<Lowering> {
         let plane = Plane::horizontal(bottom[0]);
         let outline: Vec<Vec2> = bottom.iter().map(|p| plane.local(*p)).collect();
         if !is_convex(&outline) {
-            return Err(LowerError::NotConvex { tag });
+            let mut solids = Vec::new();
+            let mut gap = Gap::default();
+            for run in fan_runs(&outline).ok_or(LowerError::NotConvex { tag })? {
+                let c = cut(&run);
+                gap.section = gap.section.max(c.gap);
+                solids.extend(extrude(&plane, &c, [0.0, call.y1 - call.y0]));
+            }
+            if solids.is_empty() {
+                return Err(LowerError::Degenerate { tag, what: "the prism" });
+            }
+            return Ok(Lowering {
+                family: Family::SolidFan,
+                parts: solids.into_iter().map(|s| (call.mat, s)).collect(),
+                gap,
+            });
         }
         let c = cut(&outline);
         let family = match n {
@@ -223,6 +237,34 @@ pub fn prism(call: &PrismCall<'_>, place: &Placement) -> Result<Lowering> {
         parts: solids.into_iter().map(|s| (call.mat, s)).collect(),
         gap,
     })
+}
+
+/// A non-convex outline's cap as the study draws it, the fan of triangles from point 0, gathered into convex runs: each
+/// run is point 0 and the next corners for as long as they stay convex. `None` when a fan triangle turns against the
+/// outline's winding (the fan from point 0 doesn't cover the outline).
+fn fan_runs(outline: &[Vec2]) -> Option<Vec<Vec<Vec2>>> {
+    let wind = (1..outline.len() - 1)
+        .map(|i| (outline[i] - outline[0]).cross(outline[i + 1] - outline[0]))
+        .sum::<f64>()
+        .signum();
+    let mut runs: Vec<Vec<Vec2>> = Vec::new();
+    let mut run = vec![outline[0], outline[1]];
+    for i in 1..outline.len() - 1 {
+        let next = outline[i + 1];
+        if (outline[i] - outline[0]).cross(next - outline[0]) * wind < -EPS {
+            return None;
+        }
+        let mut grown = run.clone();
+        grown.push(next);
+        if grown.len() > 3 && !is_convex(&grown) {
+            runs.push(run);
+            run = vec![outline[0], outline[i], next];
+        } else {
+            run = grown;
+        }
+    }
+    runs.push(run);
+    Some(runs)
 }
 
 /// A four-corner prism whose side faces k and k + 2 are one face moved square to itself: that face extruded.
