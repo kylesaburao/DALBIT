@@ -65,6 +65,18 @@ test("a missing hold-begin still completes as PLAIN (a lost event never blocks a
 	eq(LineSteps.mark(s), Mark.Plain, "mark")
 end)
 
+test("unhold forgets the hold start: the next press with no fresh hold is PLAIN, not one long hold", function()
+	-- catches a hold the server ended ungraded (LineHooks.holdEnded) leaving its start behind to grade a later press
+	local s = dish({ Step.Simmer })
+	local b = LineConfig.Holds[Step.Simmer]
+	eq(LineSteps.hold(s, Step.Simmer, T0), true, "hold")
+	LineSteps.unhold(s)
+	eq(s.holdStart, nil, "hold start forgotten")
+	eq(LineSteps.current(s), Step.Simmer, "the step stays current")
+	eq(LineSteps.press(s, Step.Simmer, T0 + b.amberTo * 10), true, "a later press with no hold")
+	eq(LineSteps.mark(s), Mark.Plain, "graded as no hold, not a long one")
+end)
+
 test("hold on a non-current or unheld step is ignored", function()
 	local s = dish({ Step.Plate, Step.Simmer })
 	eq(LineSteps.hold(s, Step.Simmer, T0), false, "not current")

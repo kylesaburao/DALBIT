@@ -88,6 +88,19 @@ test("a hold released too early cancels and the step stays current", function()
 	)
 end)
 
+test("holdEnded forgets the hold, so a later press is not graded from the old start", function()
+	-- catches LineHooks.holdEnded (a hold the server ended ungraded) not reaching THE LINE's state
+	local session = make(0)
+	session.began(player, { ticket = 1, method = "Simmer" }, 0)
+	assert(session.step(player, "Add", 1), "the plain first step must pass")
+	session.holdBegan(player, Step.Simmer, 2)
+	session.holdEnded(player, 2 + band.greenFrom * 0.5)
+	assert(session.step(player, Step.Simmer, 2 + band.amberTo * 10), "a later press with no fresh hold must pass")
+	assert(session.step(player, "Ladle", 50), "the last step must pass")
+	assert(session.finished(player, 1) ~= Mark.Perfect, "no hold was graded, so not PERFECT")
+	session.holdEnded({ name = "nobody" }, 1) -- a player with no state: nothing happens
+end)
+
 test("a PERFECT dish bumps perfectDishes once", function()
 	local session, bumps = make(0)
 	assert(cookSimmer(session, band.greenFrom), "the green hold must pass")
