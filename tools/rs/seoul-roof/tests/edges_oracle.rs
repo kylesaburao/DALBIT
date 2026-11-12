@@ -15,7 +15,7 @@ use std::fs;
 use std::path::Path;
 
 use edges_dump::rows::{RowList, compare_rows, python_rows, rust_rows, shipped_diff};
-use edges_dump::{Check, arr, curves, idx, shell, shoes};
+use edges_dump::{Check, PARITY, arr, curves, idx, num, shell, shoes};
 use kit::Kit;
 use seoul_core::ElementId;
 use seoul_core::consts::kit_refs::{COPLANAR_SET_PATH, JOINT_ASPECT_PATH, JOINT_SECTION_PATH, JOINT_TOL_PATH};
@@ -224,6 +224,13 @@ fn edges_match_the_python() {
             c.num("line_band.under", &want["under"], band.under);
             c.num("line_band.half_w", &want["half_w"], band.half_w);
             c.num("line_band.depth", &want["depth"], band.depth);
+            let top = num(&want["under"]) + num(&want["depth"]);
+            c.within(
+                "the fact's top (the brace's under + depth)",
+                top,
+                band.fact().unwrap().top,
+                PARITY,
+            );
             checks::light_line(&r.name, &[r.at], &r.lit, r.span).unwrap();
             checks::uplight_count(&r.name, r.uplights.len(), &[], r.span).unwrap();
             let at = model(&mut w, &r.name, sid(source::RETURN_EDGE, k).unwrap()).unwrap();
