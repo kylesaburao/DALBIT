@@ -43,3 +43,5 @@
 {"id":"g2:89","writer":"g2","seq":89,"t":"2026-11-12T00:41:53.165Z","task":"brief61:g2-lights162","kind":"start","owner":"g2","title":"item 162 hall lights","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":36794}
 {"id":"g2:90","writer":"g2","seq":90,"t":"2026-11-12T00:43:34.991Z","task":"brief61:g2-bcmoon","kind":"step","stage":"BC-MOON-20, 10 landed","n":11,"total":25}
 {"id":"g2:91","writer":"g2","seq":91,"t":"2026-11-12T00:44:30.905Z","task":"brief61:g2-lights162","kind":"step","stage":"tests-first","n":1,"total":4}
+{"id":"g2:92","writer":"g2","seq":92,"t":"2026-11-12T00:45:18.380Z","task":"brief61:g2-lights162","kind":"step","stage":"suites","n":3,"total":4}
+{"id":"g2:93","writer":"g2","seq":93,"t":"2026-11-12T00:45:25.560Z","task":"brief61:g2-bcmoon","kind":"step","stage":"BC-MOON-15, 23 landed","n":13,"total":25}
