@@ -26,6 +26,10 @@
 --                               each side and never under ButtonHeight (wordsPx is read for Fit only)
 --   ButtonRoles.faceHeight(sizes, compact?) -> px   a Button's face: ButtonHeight, or ButtonCompactHeight when compact
 --                               (inside a SlotPill only, item 179.1); its hit box is ButtonHeight either way
+--   ButtonRoles.RingInside: true, the face's RingWidth ring is drawn inside its edge (components.md section 3
+--                               "Anatomy"), so the drawn face is its box and stacked faces stand RowGap apart
+--   ButtonRoles.drawnHeight(sizes, ringWidth, compact?) -> px   the face as drawn, ring included: faceHeight, the ring
+--                               adding nothing inside the edge (2 x ringWidth were it outside)
 --   ButtonRoles.oneFilled(roles, tokensOf) -> boolean   whether the buttons of a view (their roles, tokensOf reading a
 --                               role's tokens) hold at most one filled button (note n1: never two)
 --   ButtonRoles.focusFill(tokens, tint) -> transparency   the gamepad focus ring's fill: `tint` (Kit.Display's
@@ -178,6 +182,13 @@ end
 
 function ButtonRoles.faceHeight(sizes: Sizes, compact: boolean?): number
 	return if compact == true then sizes.compactHeight else sizes.buttonHeight
+end
+
+ButtonRoles.RingInside = true
+
+function ButtonRoles.drawnHeight(sizes: Sizes, ringWidth: number, compact: boolean?): number
+	local outside = if ButtonRoles.RingInside then 0 else 2 * ringWidth
+	return ButtonRoles.faceHeight(sizes, compact) + outside
 end
 
 function ButtonRoles.attr(role: HudNames.ButtonRole, token: string): string
