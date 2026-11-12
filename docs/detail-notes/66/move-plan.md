@@ -2,7 +2,7 @@
 
 Planning only; nothing is built or moved by this document. Render: [`move-fit.svg`](move-fit.svg) (the fit in plan,
 and a section). Sources: brief 66 and brief 64 items 12, 18 to 35; the accepted study
-`docs/detail-notes/64/facade-3d.html` (html line numbers as at main 51a609901); `studio/Workspace.README.lua` sections
+`docs/detail-notes/64/facade-3d.html` (html line numbers checked against the file at b6a96f5a4, its last change); `studio/Workspace.README.lua` sections
 2, 3, 5, 6, 20 to 27, 32 and 33; the crate `tools/rs/seoul-facades`; MOONLIGHT read-only (a `studio-reader` helper and
 b6's reads); two helpers' surveys of the repo. Numbers I did not measure myself are marked with who measured them.
 
@@ -159,7 +159,10 @@ one conversion, so the axis-aligned boxes stay axis-aligned.
 (`Build/Service.luau`, `Fitout.luau`), door hinges and their axes (`Walls.luau`), sizzle and sound anchors
 (`Furniture.luau`, `Build/init.luau`), floor heights (`init.luau`). Setting the model on the frame does not move
 them. So the Build's last step, right after the model is set on the frame, carries every such attribute through the
-frame from one table that names each and its kind (a CFrame, a point, a direction, a height). An offline test builds
+frame from one table that names each and its kind (a CFrame, a point, a direction, a height). This is one
+pass from a fixed table, with no check and retry, so it is not one of the fix-up loops `docs/ops/rules.md`
+"Construction architecture" forbids; giving every constructor the frame before it stamps would touch each of them
+for the same result. An offline test builds
 on the mock with a turned, raised frame and checks that each named attribute keeps its value relative to its own
 part, and that no CFrame- or Vector3-valued attribute is missing from the table.
 
@@ -178,10 +181,11 @@ current builder, and the director names one.
 | House lifts (`studio/lifts`) | Cars built from `Kit.world`; a door slide axis along plan y (`LiftBuild.luau`, `LiftBanks.luau`); G and 181 at the old site; the staff sky panel's TELEPORT chips list every floor's lobby and the tower banks' (`Kit.Lifts.TeleportGroup`) | Cars and door axis through a landing frame per floor (the building's frame at 150 and 151, the ground hall's at G, G's height from the site's mapping); floors G, 150, 151; 181 and the service GARDEN stop retired; the staff chips follow the new floors and lose GUST's tower-bank entries | no owner (b6 did the last lifts change) |
 | Tower banks (`SeoulPlan.Towers.Lifts`, `LiftTowerRows`) | GUST's `Lobby` and `SkyFloor` rows; the rule wants both rows per tower | GUST's rows removed; a tower may have no bank (b6: simple) | b6, b5 |
 | ECLIPSE runtime (`studio/club`) | Hand-written inverses and world boxes (dance HUD, haze, laser fan) | The frame's conversions; tests in plate coordinates | no owner (g4 is working in ECLIPSE) |
-| ECLIPSE show data (`EclipseManifest`, `PreparedNumerics`) | Absolute world coordinates, zones with no rotation and an along-x flag; the manifest hashes the Plan and records Kit reads | By the saved-movement procedure this is a geometry change (its first row): update the manifest inputs, regenerate all ECLIPSE numerics, run its suites, proofs and one Play check; turned zones and the along-x flag need a compiler change first. Proposed instead (question 8, the user's call since the procedure is a standing rule; the show's owner confirms it can be done): the saved data stays in the building's own frame (today's world frame) and playback applies the building frame, so no number is regenerated. That departs from the procedure, so the procedure's doc changes with it and its step 4 and 5 checks still run. Either way it is a code change in ECLIPSE, where g4 is working | the show's owner (to be named), b3 for the procedure |
+| ECLIPSE show data (`EclipseManifest`, `PreparedNumerics`) | Absolute world coordinates, zones with no rotation and an along-x flag; the manifest hashes the Plan and records Kit reads | By the saved-movement procedure this is a geometry change (its first row): update the manifest inputs, regenerate all ECLIPSE numerics, run its suites, proofs and one Play check; turned zones and the along-x flag need a compiler change first. Proposed instead (question 8, the user's call since the procedure is a standing rule; the show's owner confirms it can be done): the saved data stays in the building's own frame (today's world frame) and playback applies the building frame, so the move changes no saved number: a regenerate after it is expected to return the same bytes. That departs from the procedure's geometry row, so the procedure's doc changes with it and its step 4 and 5 checks still run. Either way it is a code change in ECLIPSE, where g4 is working | the show's owner (to be named), b3 for the procedure |
 | Food, bars, work, mix, profile | About 25 hand-written `X, -Z` inverses and plan boxes | The frame's conversions | gameplay's builders (g1 to g4), through their director |
 | Bars' tray route to the Sky Garden (`FoodBus`, `Kit.Lifts.GARDEN`) | The service lift's GARDEN stop and the garden's pad | Goes with the Sky Garden's brief | that brief's owner |
 | Music rooms (`Build/init.luau`, `MusicRooms.client`) | Rectangles in world X and Z | Tested in plate coordinates | no owner |
+| Ambience (`studio/sound`): the portal's wind and the outdoor beds | Anchors stamped by the Build; zones | The anchors follow with the stamped attributes. Proposed: the portal keeps its wind under J's roof, since the court is a 91-high hall that opens to the ring; the sound's owner may quieten it | no owner |
 | Interior ambient zones | Tagged parts' CFrames | Nothing | - |
 | Build-stamped attributes (motion pivots, door hinges, sizzle and sound anchors, floor heights) and their readers (`Build.motion`, the door and sound scripts) | World values written at build time | Carried through the frame at the Build's last step, from one table; the offline test above | gust-sky (proposed) |
 | Streets (`studio/streets`: `StreetGuests`, `StreetRoute.exit`, `Kit.Streets`, `Kit.Npc.StreetFloor`) | Leaving parties step out at G and are walked out of the megatall's hall and along Dalbit-daero | An exit from GUST's ground hall through its street portal onto its forecourt. If the route data comes from `district_plan.py` (frozen Python), the new route waits for its Rust rewrite, and until then parties are released at the hall's portal: to be checked by the owner | no owner |
@@ -195,7 +199,11 @@ current builder, and the director names one.
 | Streaming | The building is 2,000 above the street at both sites | A check in a test place that the storey streams in for a player spawning in it | gust-sky (proposed) |
 | `Workspace.README` | Sections 1 to 3, 5, 16, 20 to 27, 32, 33.4 describe the old site | Rewritten at the move's turn | each section's owner |
 
-Hanmadang's saved data is not touched: no stadium, rig or tower show fixture moves.
+Hanmadang's saved numbers do not change: no stadium, rig or tower show fixture moves. But the numerics manifest
+(`docs/detail-notes/45-precomputed-shows/tools/numerics_manifest.json`) is shared by ECLIPSE and Hanmadang and
+records a hash of almost every `studio/club/client` file, so step 1's edits there fail its freshness check. Step 1
+therefore runs the procedure's regenerate and check for both shows, by their owners, expecting numerics identical
+byte for byte, since no geometry changes.
 
 ## 9. Order of work and MOONLIGHT turns
 
@@ -203,7 +211,8 @@ Hanmadang's saved data is not touched: no stadium, rig or tower show fixture mov
    Build, the snapshot, the gates and every runtime conversion read it. Nothing moves, so the Building's snapshot stays
    byte-identical, which proves the change. About 25 older files lose a hand-written inverse; each is migrated as
    `docs/ops/rules.md` "Code quality" asks when a file is touched, its gate count lowered in the same commit, landed
-   by `land.sh` per owner. Offline, then **turn 1** (a rebuild in place that changes nothing).
+   by `land.sh` per owner. Offline, then **turn 1**: the Building built as a sibling and swapped in as always (`docs/ops/rules.md` "Building
+   in the place"), with a trial diff that must be empty.
 2. **The Sky Garden's runtime to SKY GATE's park** (brief 64 item 21's follow-on, its own brief and owner); the house
    lifts lose floor 181 and the service lift its GARDEN stop. **Turn 2.** It can run beside step 1.
 3. **A look in a test place:** the Building set on the new frame beside the Rust towers, with the facade glazing
@@ -215,7 +224,7 @@ Hanmadang's saved data is not touched: no stadium, rig or tower show fixture mov
    house G lobby in the ground hall), the old site's junction infill, then the Building built as a sibling on the
    new frame and swapped in with its fins gone, the gates, and one Play on the main path: spawn, ride G to 151 and
    back, walk both floors, one NPC party from arrival to leaving, a song in ECLIPSE. The portal's updraft edges stay live.
-5. **The court and the ring** (F7, question 7): the garden, the portal's stair, the four doorways, the ring's walk
+5. **The court and the ring** (F7, questions 6 and 7): the garden, the portal's stair, the four doorways, the ring's walk
    among b6's and b7's planting, updraft edges on the band, and the portal's two edges retired. **Turn 4.** About
    23,000 parts at the Sky Garden's density (16,573 parts on a 240 x 240 plate), to be planned in its own step.
 6. **The old site's tidy-up** (section 7), when the context generators are rewritten. **Turn 5.**
@@ -232,7 +241,10 @@ The place stands at 397,491 of 750,000.
 3. **The facade (section 5, F5, F8, F9).** Proposed: J's faces glazed clear in GUST's design with the near-view detail
    listed, the warm glow coming from the restaurant itself; one new transparent tower finish for that glazing; the
    building's fins go, and with them the slow fin motion the README counts part of the tone (GUST's sky section has
-   no moving part); its glass stays; the mid ring stays as drawn.
+   no moving part); its glass stays; the mid ring stays as drawn. What the windows then see: the main floor (eye level about 2,037)
+   looks over the court and the ring's planting (beds to about 2,023, trees to about 2,027) to the city through J's
+   glazing, 24 to 150 away. ECLIPSE and UMBRA on the lower floor (eye level about 2,017) look through their black
+   glass across the court to the facade, and the ring's beds stand in front of parts of the city beyond it.
 4. **The Sky Garden.** Proposed: it does not come to GUST; its runtime moves to SKY GATE's park first, as item 21
    planned, and floor 181 and the service lift's garden stop retire.
 5. **The lifts and the street front.** Proposed: the house's six lifts become GUST's core lifts (G in GUST's ground
@@ -246,8 +258,9 @@ The place stands at 397,491 of 750,000.
 7. **The ring.** Proposed: four doorways on the chamfer faces from the court to the ring, a walk laid among the
    planting, and updraft edges on the band behind its guard, all in the court's phase.
 8. **ECLIPSE's saved show data.** The standing procedure regenerates it after any geometry change. Proposed: the
-   saved data stays in the building's own frame and playback applies the frame, so nothing is regenerated for a
-   move that changes nothing inside the club; the procedure's doc gains that case and its checks still run. If the
+   saved data stays in the building's own frame and playback applies the frame, so a move that changes nothing
+   inside the club changes no saved number. The numerics are still regenerated and checked once, in step 1, because
+   the club's code files change there, and are expected to come back identical. The procedure's doc gains that case. If the
    answer is no, the procedure stands: a compiler change for turned zones, then a full regenerate.
 9. **The old site.** Proposed: the megatall stays as a skyline tower, its junction closed with a plain infill at the
    move and its G hall shut; anything finer waits for its generators' rewrites.
