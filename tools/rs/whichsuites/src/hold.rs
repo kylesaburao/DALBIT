@@ -318,20 +318,17 @@ mod tests {
 
     #[test]
     fn refusals_name_held_and_reached_suites() {
-        let h = held(&["seoul_plan_check"]);
-        let selected = vec![
-            "a/tests/x.luau".to_owned(),
-            "context/tests/seoul_plan_check.py".to_owned(),
-        ];
+        let h = held(&["stadium_e2e"]);
+        let selected = vec!["a/tests/x.luau".to_owned(), "club/tests/stadium_e2e.luau".to_owned()];
         let reach = BTreeMap::from([(
             "a/tests/x.luau".to_owned(),
-            BTreeSet::from(["context/tests/seoul_plan_check.py".to_owned()]),
+            BTreeSet::from(["club/tests/stadium_e2e.luau".to_owned()]),
         )]);
         let line = hold_refusal(&h, true, &selected, |_| Ok(reach)).unwrap();
         assert_eq!(
             line,
-            "REFUSED by the hold: a/tests/x.luau reaches held context/tests/seoul_plan_check.py, \
-             context/tests/seoul_plan_check.py is held; hold: seoul_plan_check (kyle in /w, no reason given)"
+            "REFUSED by the hold: a/tests/x.luau reaches held club/tests/stadium_e2e.luau, \
+             club/tests/stadium_e2e.luau is held; hold: stadium_e2e (kyle in /w, no reason given)"
         );
         let full = hold_refusal(&h, false, &selected, |_| Ok(BTreeMap::new())).unwrap();
         assert!(full.contains("a full run"), "{full}");
