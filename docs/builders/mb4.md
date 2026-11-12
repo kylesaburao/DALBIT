@@ -74,9 +74,13 @@ ended 135 s after LEAVE.
   shared from VenueHoldWire (matched by zone) into ClubLifeMusic, CueClock, ClubDance, and ClubLifeDeck reading Handed
   (club); E4 RigClub and ClubLightsRig reading MixOnAir, the analyzer wired at runtime (club; eclipse_proofs and
   rave_golden by hand); E5 retiring the EclipseDj chip and NEXT, SKIP, the pads and HYPE (DalbitWork, HUD, club); E6
-  enable and one two-client Play. Nothing hashed; no movement-data procedure. Questions with the director: Hina's yield
-  (6c-design item 13 "steps aside and hypes by the booth" vs 147.2's stay and animate), hand-over timing, event-night
-  JOIN and guest waiting spots, carry on and off the booth, the ECLIPSE cheer.
+  enable and one two-client Play (needs the user's second client; the last step). Nothing hashed; no movement-data
+  procedure. The user's answers (brief 61 item 190, 105eea0e5): Hina steps aside to her spot beside the booth and
+  animates only, no lines; the hand-over at once; on event nights players may still join the paused line, which resumes
+  in order after, and the two guest DJs wait at the booth's two waiting spots while Hina is at her spot; the player is
+  moved onto the booth from a JOIN point on the club floor and back, as HANMADANG; the cheer from good blends is the
+  dancers' reaction only, no HypeCheer sound. E2's contract and E5's go to g2; E3 and E4's club edits to the director
+  before they start; E4's proofs by hand in a director's slot.
 - g2's conditions on ECLIPSE (2026-11-12): DjWord.Eclipse "ECLIPSE DJ" duplicates the EclipseDj chip's word only while
   the entry is disabled, so the change that enables ECLIPSE also retires the EclipseDj chip; "ECLIPSE DECKS" goes through
   MixVenues.panelTitle (g2's HudType.Label word-cut fit). g2 owns DalbitWork: E5 goes to g2 as a contract first (files,
