@@ -45,3 +45,18 @@ pub mod selftest;
 pub mod stop;
 mod template;
 pub mod timing;
+
+/// Counts [`fresh_temp`]'s folders in this process.
+#[cfg(test)]
+static TEMPS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// A fresh empty folder per call for the unit tests, named by `name`, the pid and the call's count. A folder a failed
+/// run left under a recycled pid is cleared first.
+#[cfg(test)]
+pub(crate) fn fresh_temp(name: &str) -> std::path::PathBuf {
+    let n = TEMPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("suites-{name}-{}-{n}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir(&dir).unwrap();
+    dir
+}

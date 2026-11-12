@@ -932,3 +932,39 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     content (ui-loop "no wasted space"): the preview and the item's text side by side, the name, the price and the
     actions grouped, buttons at house sizes, one PRIMARY, and no hint lines. A designer and judge redraw the Shop and
     PhoneItem item states first if the boards themselves draw this layout; the user sees the boards before the build.
+171. **The MOON currency shows as an icon** (the user, 2026-11-11: "Moon Currency name should be changed from \"MOON\" to
+    something else like a MOON icon"; answers "Every amount" and "Coin with crescent"):
+    - every amount of the currency shows the icon before its number instead of the word: the balance, prices,
+      rewards, pay, toasts, confirms and the before-and-after balance (for example [coin] 200);
+    - names and actions keep the word: the MOON panel and its button, GET MOON, MOON in plain sentences;
+    - the icon is a new round coin with a crescent on it, drawn in the house icon pipeline with the other HUD icons,
+      at text size (its height is the amount's cap height), in the amount's own colour, with an accessible name;
+    - it is a new image the user uploads (`USER_REQUIRED_ACTIONS.md`); until its id is set, amounts keep the word.
+172. **Capture fixtures** (the director's calls, 2026-11-11, from board-check's MOON round 3):
+    1. A Studio-only MOON balance fixture, behind the same RunService:IsStudio() gate as the viewport override, so the
+       affordable, confirm and GIFT TO states can be captured. It never writes a DataStore and is never read in a live
+       server.
+    2. R3-4 (the item info layout) is fixed by item 170's redraw, not separately.
+    3. The wide MOON and full DJ Main layouts are captured with the Studio window enlarged (about 1250 wide; 1200 x 640),
+       since the override only crops; the director asks the user before that capture run.
+173. **The rejoin card and the shift pill** (the user, 2026-11-11, with two captures):
+    1. The turn-end card (LEFT EARLY with a full REJOIN DJ LINE button, top left under the chat) "is ugly and oversized.
+       It should be subtle. Consider defining the section above the toolbar as an emergency action section." The area
+       just above the tools' hotbar becomes the house's emergency action section: it holds at most one urgent,
+       time-limited action at a time, as one compact one-row pill (the outcome or prompt word and one small action),
+       never a card. It holds the turn-end card's REJOIN DJ LINE and the call-up's TAKE THE DECKS (item 165.2's card
+       moves here); it stays above an open edge panel, keeps clear of the jump button, the thumbstick and the rail, and
+       goes when its time ends. The left-edge turn-end card is retired.
+    2. The shift pill (ON SHIFT, the role, CLOCK OUT, top centre) "is clunky and there's no reason for it to be in the
+       dead centre of the screen. It's going to bother and distract players. Place it on the bottom left". It moves to
+       the bottom left as a quieter, compact pill: CLOCK OUT becomes a small DANGER control, not a large ring. On a touch
+       phone, where the thumbstick owns the bottom left, it sits at the left edge just above the thumbstick area. Its
+       goal Message (item 161.2) moves with it.
+    Both get boards first (a designer and a judge, desktop and both phones); the user sees them before the build.
+174. **Explicit states and one owner for screen space** (the user, 2026-11-11: "This constant iteration requiring play
+    test to find issues is unacceptable. The code should've been following coding guidelines with modular interfaces
+    and public APIs. A junior developer could easily handle this state transitions and interactions"). The rule is in
+    `docs/ops/rules.md` "Code quality". For brief 61's code: a read-only review lists every DJ, line, shift, card and HUD
+    flow whose transitions are implicit (spread over scripts, flags or event order) and every HUD element that places
+    itself; g2 then moves each into a pure state machine or the shared layout owner, worst first, each with the full
+    state-by-event or size-matrix test. New work (items 159, 170, 171 and 173) is built this way from the start.

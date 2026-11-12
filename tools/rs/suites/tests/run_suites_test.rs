@@ -6,6 +6,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use common::machine_lock::{FULL_SUITE_HELD_ENV, LOCK_HELD_ENV, Pool};
 use suites::app::POOL_FILE_ENV;
@@ -18,11 +20,23 @@ use suites::select::Suite;
 
 const BIN: &str = env!("CARGO_BIN_EXE_run_suites");
 
+/// Counts [`temp`]'s folders in this process.
+static TEMPS: AtomicU64 = AtomicU64::new(0);
+
+/// A fresh empty folder per call, named by the pid and the call's count: no two calls share one, and no entry named by
+/// a pid alone stands in its way. A folder a failed run left under a recycled pid is cleared first.
 fn temp(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("suites-test-{name}-{}", std::process::id()));
+    let n = TEMPS.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("suites-test-{name}-{}-{n}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    fs::create_dir(&dir).unwrap();
     dir
+}
+
+/// The binary's pool file for this process, in a [`temp`] folder of its own.
+fn pool_file() -> &'static Path {
+    static POOL: OnceLock<PathBuf> = OnceLock::new();
+    POOL.get_or_init(|| temp("pool-file").join("pool"))
 }
 
 fn git(dir: &Path, args: &[&str]) {
@@ -64,10 +78,7 @@ fn run(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Output {
         .current_dir(dir)
         .env(LOCK_HELD_ENV, std::process::id().to_string())
         .env(FULL_SUITE_HELD_ENV, std::process::id().to_string())
-        .env(
-            POOL_FILE_ENV,
-            std::env::temp_dir().join(format!("suites-test-pool-{}", std::process::id())),
-        )
+        .env(POOL_FILE_ENV, pool_file())
         .envs(env.iter().copied())
         .output()
         .unwrap()

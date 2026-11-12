@@ -192,7 +192,7 @@ mod tests {
 
     #[test]
     fn a_digest_follows_its_files_and_folders() {
-        let dir = std::env::temp_dir().join(format!("suites-closure-{}", std::process::id()));
+        let dir = crate::fresh_temp("closure");
         fs::create_dir_all(dir.join("studio/a/tests")).unwrap();
         fs::write(dir.join("studio/a/tests/x.luau"), "print(1)").unwrap();
         let closure = Closure {
