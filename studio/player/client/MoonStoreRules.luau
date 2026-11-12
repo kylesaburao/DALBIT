@@ -84,8 +84,8 @@ export type Group = { heading: string, tag: string?, now: string?, tiles: { Tile
 export type RowKind = "Notice" | "Heading" | "Tiles"
 -- a row of the tile lane: its kind, height, group (Heading, Tiles) and tiles (Tiles)
 export type LaneRow = { kind: RowKind, height: number, group: number?, tiles: { Tile } }
--- the lane rows' heights, reference px: a line of words, a tile
-export type Heights = { line: number, tile: number }
+-- the lane rows' heights, reference px: a line of words, a group's heading (a section title's row), a tile
+export type Heights = { line: number, head: number, tile: number }
 -- a moment's row in a moment's pane: its name over its price, and BUY (sale) or its status at the right edge
 export type MomentRow = { key: string, name: string, price: string, robux: number, status: string?, sale: boolean }
 -- a piece of the VIP set: its slot's word and its item's key
@@ -303,7 +303,7 @@ function MoonStoreRules.lane(s: Sections, groups: { Group }, columns: number, H:
 		table.insert(rows, laneRow(RowKind.Notice, H.line))
 	end
 	for i, g in groups do
-		table.insert(rows, laneRow(RowKind.Heading, H.line, i))
+		table.insert(rows, laneRow(RowKind.Heading, H.head, i))
 		local current: LaneRow? = nil
 		for _, t in g.tiles do
 			if current == nil or #current.tiles >= columns then

@@ -64,7 +64,7 @@ test("the threshold: the Compact item pane, the slot's heading and a row of its 
 	local px: MoonItemPaneRules.TierPx = { title = tierPx("Title"), value = tierPx("Value"), meta = tierPx("Meta") }
 	local pane = MoonItemPaneRules.height(HudNames.PaneLayout.Compact, px, D, T)
 	eq(pane, 212, "the PhoneItem board's pane")
-	eq(MoonPaneCompact.tallFrom(T, D), pane + D.RowGap + D.LabelHeight + D.RowGap + T.CompactCardHeight, "tallFrom")
+	eq(MoonPaneCompact.tallFrom(T, D), pane + D.RowGap + D.ListLineHeight + D.RowGap + T.CompactCardHeight, "tallFrom")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

@@ -132,11 +132,11 @@ end)
 
 test("the grid lane: a heading row then the cards two across; the index's jumps and a request's row", function()
 	local list = MoonShopRules.shop(CAT, viewOf({}), T, STORE, isNew)
-	local rows = MoonShopRules.lane(list, T.CardColumns, T.CardHeight, D.LabelHeight, T.CardGap)
+	local rows = MoonShopRules.lane(list, T.CardColumns, T.CardHeight, D.ListLineHeight, T.CardGap)
 	-- CHOPSTICKS: heading, 1 row of 2; a spacer; CUP: heading, 1 row of 2; a spacer; MOVE: heading, 1 row of 1
 	eq(#rows, 8, "rows")
 	eq(rows[1].heading, true, "a heading first")
-	eq(rows[1].height, D.LabelHeight, "its height")
+	eq(rows[1].height, D.ListLineHeight, "its height: a section title's row")
 	eq(#rows[2].cards, 2, "two across")
 	eq(rows[2].height, T.CardHeight, "a card row's height")
 	-- BC-MOON-21 (Shop, Owned): 24 px from a section's last cards to the next heading: gap 8, an 8 spacer, gap 8

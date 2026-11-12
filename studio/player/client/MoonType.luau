@@ -10,7 +10,8 @@
 --   MoonType.Strength.<s>    Full (the tier's own role), Rest (a Primary tier at 55%: a row's label, a card's price),
 --                            Dim (a dimmed name or price, the Disabled role)
 --   MoonType.look(tier, strength?) -> Look   { size: HudNames.TextSizeName, role: HudNames.TextRole }: Figure Title size,
---                            Price Message, Item Chip, Title, Tag, Value and Body Label; Figure, Price, Item, Title and
+--                            Price and Title Message (the house TITLE, 18: a section title, components.md section 2),
+--                            Item Chip, Tag, Value and Body Label; Figure, Price, Item, Title and
 --                            Value Primary, Tag and Body Secondary; a strength is HudTypeRules.look's (Rest
 --                            the tier's size in Secondary, Dim in Disabled). An unknown tier or strength is the
 --                            caller's error and raises
@@ -61,7 +62,7 @@ local TIERS: { [Tier]: Look } = table.freeze({
 	[Tier.Figure] = table.freeze({ size = SIZE.Title, role = ROLE.Primary }),
 	[Tier.Price] = table.freeze({ size = SIZE.Message, role = ROLE.Primary }),
 	[Tier.Item] = table.freeze({ size = SIZE.Chip, role = ROLE.Primary }),
-	[Tier.Title] = table.freeze({ size = SIZE.Label, role = ROLE.Primary }),
+	[Tier.Title] = table.freeze({ size = SIZE.Message, role = ROLE.Primary }),
 	[Tier.Tag] = table.freeze({ size = SIZE.Label, role = ROLE.Secondary }),
 	[Tier.Value] = table.freeze({ size = SIZE.Label, role = ROLE.Primary }),
 	[Tier.Body] = table.freeze({ size = SIZE.Label, role = ROLE.Secondary }),

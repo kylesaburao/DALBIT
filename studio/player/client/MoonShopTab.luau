@@ -177,7 +177,8 @@ local function pick(l: Lanes, c: Card)
 	end
 end
 
--- a slot's heading: its word on the TITLE tier filling the row (cut at its end, never past its box), its count TAG at
+-- a slot's heading, a ListLineHeight row (a section title's, components.md "Section titles"): its word on the TITLE tier
+-- filling the row (cut at its end, never past its box), its count TAG at
 -- the right in its own box (HudTypeRules.box: never the engine's exact fit), RowGap apart
 local function heading(into: Frame, s: Section, look: MoonLook.Look, D: any)
 	look.list(into, D.RowGap, true).VerticalAlignment = Enum.VerticalAlignment.Center
@@ -246,7 +247,7 @@ end
 local function grid(l: Lanes, laneFrame: Frame, compact: boolean): MoonScroller.Scroller
 	local V, D, look = l.draw.V, l.draw.D, l.draw.look
 	local cardH = if compact then V.CompactCardHeight else V.CardHeight
-	l.lane = MoonShopRules.lane(l.list, V.CardColumns, cardH, D.LabelHeight, V.CardGap)
+	l.lane = MoonShopRules.lane(l.list, V.CardColumns, cardH, D.ListLineHeight, V.CardGap)
 	local rows: { MoonScroller.Row } = {}
 	l.gridHeights = {}
 	for _, r in l.lane do

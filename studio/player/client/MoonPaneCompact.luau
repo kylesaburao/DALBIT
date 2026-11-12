@@ -18,7 +18,7 @@ export type Room = "Phone" | "Tablet"
 -- Kit.MoonPanel, as far as the rooms read it
 export type Panel = { CompactCardHeight: number, ItemPreviewHeight: number, ItemStackSlots: number }
 -- Kit.Display, as far as the rooms read it (and its tiers' sizes by name)
-export type Display = MoonItemPaneRules.Sizes & { LabelHeight: number, [string]: any }
+export type Display = MoonItemPaneRules.Sizes & { ListLineHeight: number, [string]: any }
 
 local Room: { Phone: Room, Tablet: Room } = table.freeze({ Phone = "Phone" :: Room, Tablet = "Tablet" :: Room })
 -- a tier's text size: Kit.Display's Tier<Name>Size names its <Size>TextSize
@@ -36,7 +36,7 @@ function MoonPaneCompact.tallFrom(V: Panel, D: Display): number
 	local px: MoonItemPaneRules.TierPx =
 		{ title = tierPx(D, T.Title), value = tierPx(D, T.Value), meta = tierPx(D, T.Meta) }
 	local pane = MoonItemPaneRules.height(HudNames.PaneLayout.Compact, px, D, V)
-	return pane + D.RowGap + D.LabelHeight + D.RowGap + V.CompactCardHeight
+	return pane + D.RowGap + D.ListLineHeight + D.RowGap + V.CompactCardHeight
 end
 
 function MoonPaneCompact.room(bodyH: number, V: Panel, D: Display): Room
