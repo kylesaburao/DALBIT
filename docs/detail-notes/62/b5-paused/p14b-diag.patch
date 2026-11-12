@@ -1,0 +1,75 @@
+diff --git a/tools/rs/seoul-roof/src/ribs/parts.rs b/tools/rs/seoul-roof/src/ribs/parts.rs
+index 378437369..33b49aa00 100644
+--- a/tools/rs/seoul-roof/src/ribs/parts.rs
++++ b/tools/rs/seoul-roof/src/ribs/parts.rs
+@@ -304,7 +304,18 @@ fn lay_run_parts<S: KeepOutSource + ?Sized>(
+         out.extent = Some(out.extent.map_or(e, |(a, b)| (a.min(e.0), b.max(e.1))));
+     }
+     let mut fates = Vec::with_capacity(laid.parts.len());
++    let trace = out.rib.family == 2 || (out.rib.lobe == 1 && ((out.rib.family == 0 && out.rib.index == 21) || (out.rib.family == 1 && out.rib.index == 13)));
++    if trace {
++        for (es, high) in &stops {
++            eprintln!("DIAGEND {:?} run {n} high {high} piece {} landed {} back {} fill {} far {} across {} cut {} s {}", out.rib, es.piece, es.landed, es.back, es.stop.fill, es.stop.far, es.stop.across, es.cut, es.stop.s);
++        }
++    }
+     for part in &laid.parts {
++        if trace {
++            let r = reserve.place(part, &mut PlaceCounts::default())?;
++            let what = match r { Placed::Whole(_) => "whole".to_owned(), Placed::Cut(p) => format!("cut to c {:?} size {:?}", p.shape.c, p.shape.size), Placed::Out => "out".to_owned() };
++            eprintln!("DIAGPART {:?} run {n} {:?} piece {:?} c {:?} ex {:?} size {:?}: {what}", out.rib, part.kind, part.piece, part.shape.c, part.shape.ex, part.shape.size);
++        }
+         let placed = match reserve.place(part, &mut out.counts.placed)? {
+             Placed::Whole(p) => {
+                 fates.push(Fate::Whole);
+@@ -335,6 +346,19 @@ fn lay_run_parts<S: KeepOutSource + ?Sized>(
+     for (end, (es, _)) in out.ends[first_end..].iter_mut().zip(&stops) {
+         if es.stop.fill > c.rules.coplanar_set {
+             end.fill = fates.get(fill).copied();
++            if end.fill == Some(Fate::Out) {
++                let part = &laid.parts[fill];
++                let w = part.shape.wedge_solid()?;
++                let pr = geom::Prepared::new(&w).map_err(crate::ribs::reads::geom_err)?;
++                let mut why = Vec::new();
++                for h in reserve.source.near(pr.aabb(), reserve.classes)? {
++                    let k = h.prepare()?;
++                    if keepout::clash_prepared(&pr, &k, reserve.tol)? {
++                        why.push(format!("{} {} {:?}", h.keep_out.owner(), h.keep_out.class().as_str(), geom::gjk::proximity_prepared(&pr, &k).ok()));
++                    }
++                }
++                eprintln!("DIAGFILL rib {:?} run {n} high {} kind {:?} landed {} back {} fill {} far {} across {} cut {} shape {:?} clash {:?}", out.rib, end.high, end.kind, es.landed, es.back, es.stop.fill, es.stop.far, es.stop.across, es.cut, part.shape, why);
++            }
+             fill += 1;
+         }
+     }
+diff --git a/tools/rs/seoul-roof/tests/ribparts_lattice.rs b/tools/rs/seoul-roof/tests/ribparts_lattice.rs
+index c73950541..de321e9f9 100644
+--- a/tools/rs/seoul-roof/tests/ribparts_lattice.rs
++++ b/tools/rs/seoul-roof/tests/ribparts_lattice.rs
+@@ -156,6 +156,27 @@ fn ends_of(f: &mut Found, p: &Pieces<'_>, all: &Registry, tol: f64, reach: f64,
+             });
+             if !touches {
+                 let kind = p.kinds.get(n).map_or("cross piece", |k| k[e].as_str());
++                let wide = all.near(&slice.aabb().unwrap().expand(2.0).unwrap(), &classes).unwrap();
++                let mut gaps: Vec<String> = wide
++                    .iter()
++                    .filter(|h| !(h.keep_out.owner() == p.owner && h.index == *j))
++                    .filter_map(|h| match proximity(&slice, h.keep_out.solid()).unwrap() {
++                        Proximity::Apart(sep) if sep.distance < 1.0 => Some(format!(
++                            "{:.4} {}#{} {}",
++                            sep.distance,
++                            h.keep_out.owner(),
++                            h.index,
++                            h.keep_out.class().as_str()
++                        )),
++                        _ => None,
++                    })
++                    .collect();
++                gaps.sort();
++                gaps.truncate(4);
++                eprintln!(
++                    "DIAGLOOSE {} piece {j} n {n} high {high} kind {kind} end {end:?} size {:?} near {gaps:?}",
++                    p.owner, s.size
++                );
+                 *f.loose.entry(kind.to_owned()).or_insert(0) += 1;
+             }
+         }

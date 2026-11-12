@@ -6,6 +6,47 @@ Rust seoul rewrite; "expedite and parallelize for thoroughness and clear improve
 file at each step end and before the director stops or compacts. The lifts, sky and streets record of an older b5 is
 `b5.md`; the brief 46 lasers record is `b5-lasers.md`.
 
+## Pause record (2026-11-12, form: pause; the user: "start closing up")
+- Phase / step: brief 62 order item 3, the Rust Seoul: the Roof train is landed (P8 to P14, P3); the Production and
+  Stadium design is done and answered; the packages after it are held (the director's hold until b6's MOONLIGHT turn).
+- HEAD: main 61d3d1e92 is b5's last landing (SEAT_BEAM and the fin_holes drift fix); this record is its own commit.
+  Uncommitted on purpose: none. The briefs, plans, surveys and the lowered-rig dump are in
+  `docs/detail-notes/62/b5-paused/` (copied from the session scratchpad).
+- Place: n/a (b5 has no test place and no MOONLIGHT turn; nothing of b5's is in a place).
+- Transient changes left in the place: none.
+- Done this phase: models, peers2 and the shared Towers classifier, the Color3 and CFrame row attributes (for b6), main
+  green twice (datum and pyrandom snapshots, no live Python; SEAT_BEAM and the fin_holes drift after towerfix2), the
+  Roof train, `docs/detail-notes/62/rust-production-stadium.md` (on `b5r-62-psskel`).
+- Half done (held branches, each pushed; each restarts on main, its brief and plan in `docs/detail-notes/62/b5-paused/`,
+  rules for every package in `pkg-common.md`):
+  - `b5r-62-psskel` (`../k-bbq-roblox-b5r-psskel`): the design doc (72178c352 and earlier) and the landed attribute
+    kinds; wave 0 items 1 to 4, 6 and 7 not started (`brief-psskel.md`, `psskel.md`, which also holds the notes below).
+  - `b5r-62-p15` (skin), `b5r-62-p16` (deck), `b5r-62-p14b` (the 22 loose rib ends and the dedupes): no code; plans in
+    `p15.md`, `p16.md`, `p14b.md` (P14b's diagnostics in `p14b-diag.patch`).
+  - `b5r-62-lu` (68087fd82): the Luau Color3 and CFrame decode, folded into b6's `b6-64-turn`; it reaches main with
+    b6's turn, not on its own.
+- Open items for the resume:
+  - **Oracle redump:** Python is frozen and the Python Seoul suites go after towerfix2's turn, so there is no Python
+    redump. Oracles are the committed pages at towerfix2's sha, the committed fixtures and invariants; each package
+    brief names the page sha it reads.
+  - **PR2, the rig portal:** towerfix2 lowered it on the committed Production page (columns 001, 002, 004 to 006 top at
+    79.057, 003 at 106.7235, beam 002 lowered); `seoul-production`'s `rig_envelopes.json` fixture and the Rust portal
+    still hold the old one (the oracle test is ignored, so main is green). b6's dump of the lowered rig is
+    `docs/detail-notes/62/b5-paused/rig_envelopes-lowered.json`: PR2 updates the Rust portal and the fixture from it and
+    the page.
+  - **The Towers component names:** b6's turn changes `seoul-roof` `peers::each_section_has_its_classes` (test-only)
+    to `{tower}`, since the Rust pages' landing rows (shoe, bearer, bearer_beam, roof seat) may not carry the Python
+    component names `seoul_core::peers::towers::{tower_tag, role_of}` read. Once b6's pages are on main and b6 sends
+    the names the rows carry: pick the rule (match the Rust names, or b6's rows carry the Python ones) and restore the
+    test's class set.
+  - b6's turn also lets `seoul-roof` `tests/peers.rs` accept an empty Towers Terraces table (no terrace ledge, brief 64
+    item 22); P18's `terrace-headroom` treats it as no terraces.
+- Waiting on: b6's MOONLIGHT turn (lifts the hold); b3's `b3-65-doors` and its door contract (ST4's leaves); brief 65's
+  black-glass transparency trial (ST8 and ST14 panes, asked for when they exist).
+- Resume: (1) land the skeleton (finish wave 0 on `b5r-62-psskel` from `brief-psskel.md` on main, then one land.sh with
+  the design doc); (2) start P15, P16 and P14b from their plans in parallel with RF, PR1, PR2, PR3, ST1, ST2 and ST10 per
+  the design doc's order; (3) the component-name rule once b6's pages and names are in.
+
 ## The area
 
 The split with b6 (the user: "Towers to Rust first"): b5 owns the Roof, the generators (order item 5) and brief 65's
@@ -176,9 +217,9 @@ Older live state, the Roof train's follow-up list and the accepted rulings of P3
   committed pages; the director's answers in its section 10 (Q13 B: crest seams as joint strips in each tower's
   `TowerAccentMetal<T>`, switch `Kit.SeoulTowerKit.CREST_SEAM`; Q3 and Q4 keep today's build). Standing rule (the
   director): an option that keeps today's build is taken without asking; additions go to the next pass. The surveys
-  behind it (session-local): `S/b5n/survey-{PR,SA,SB,SC}.md`.
+  behind it (session-local): `docs/detail-notes/62/b5-paused/survey-{PR,SA,SB,SC}.md`.
 - **Held until b6's MOONLIGHT turn** (the director: the pool is full and the towers come first). Each branch is pushed;
-  its brief and resume plan are in `S/b5n/` (`S` = this session's scratchpad); restart each on main c3c1dfc94:
+  its brief and resume plan are in `docs/detail-notes/62/b5-paused/`; restart each on main c3c1dfc94:
 
   | Branch | Worktree | State | Brief, plan |
   |---|---|---|---|
@@ -187,7 +228,7 @@ Older live state, the Roof train's follow-up list and the accepted rulings of P3
   | `b5r-62-p16` | `../k-bbq-roblox-b5r-p16` | no code; plan written | `brief-p16.md`, `p16.md` |
   | `b5r-62-p14b` | `../k-bbq-roblox-b5r-p14b` | no code; diagnostics patch `p14b-diag.patch` | `brief-p14b.md`, `p14b.md` |
 
-  Every package reads `S/b5n/pkg-common.md` (the rules for a b5 Rust package: no Python, oracles from pages,
+  Every package reads `docs/detail-notes/62/b5-paused/pkg-common.md` (the rules for a b5 Rust package: no Python, oracles from pages,
   fixtures and invariants, check once).
 - **After the hold:** the skeleton (wave 0) lands first; then RF, PR1, PR3, ST1, ST2, ST10 in parallel with P15, P16
   and P14b; then the rest in the design doc's order. P18 (the Roof's check nodes) and P19 (the binary and the diff
@@ -212,7 +253,7 @@ Older live state, the Roof train's follow-up list and the accepted rulings of P3
 - datum's snapshot holds nine lines derived from P (`PLATE`, `CENTRE`, `Z_MAIN`, `Z_LOWER`, `OWN_TOWER_FLOOR`,
   `FALL_MARGIN`, `FALL_Z`): a change to `PLATE`, `Z_MAIN` or `Z_LOWER` in Plan.luau needs a re-bless
   (`cargo test -p datum --test parity -- --ignored bless_snapshot`).
-- The skeleton's findings (`S/b5n/psskel.md`): 3.2 at face value is about 600 Python constants (port per package
+- The skeleton's findings (`docs/detail-notes/62/b5-paused/psskel.md`): 3.2 at face value is about 600 Python constants (port per package
   instead); moving `joint_line` and `drum_line` needs re-exports in `seoul-towers`; move only the `structure` and `shoe`
   keep-out names to seoul-core.
 - P19 (the binary): kit and archive sources that two crates add are registered centrally, or they hit DuplicateSource.
