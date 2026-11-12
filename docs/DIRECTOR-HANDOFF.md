@@ -46,7 +46,7 @@ b5r-64-doorsturn 8f46de1b6, building Stadium and Below for item 30's test; TestP
 **After the reset:** new Opus builders of the same names from their area files (b6's Fitout skeleton is on main at
 f5f97bf3e: Fitout kind, ids, five package stubs with no gust_sky, the pieces API with the bench, sign rows), GUST first: gust-sky (turn 1, brief
 66 accepted; confirm its section 8 owners; the Sky Garden brief needs an owner and comes first), gust-lobby, b7; then
-needle-lobby, needle-sky, skygate-lobby, skygate-sky. g2's recapture; g4's next; g2 and g4 audit brief 61 item 193 (DJ controls local first, no server wait).
+needle-lobby, needle-sky, skygate-lobby, skygate-sky. g2's recapture; g4's next. NOW: g2 and g4 on brief 61 item 193 (DJ controls local first; the user started it during the cut).
 
 **For the user:** the hook diff (scratchpad/gatekey/hooks-wrappers.diff; "Not now"; gate-slot Part A held); the old
 DalbitDistrict_Pre5o folder in MOONLIGHT (optional removal).
