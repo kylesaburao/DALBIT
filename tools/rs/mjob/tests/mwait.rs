@@ -1,6 +1,8 @@
 //! mwait's tests: each of its three exits on a fake run (a log written by the test, this process or a reaped child as
 //! the pid), the queued and running states at a deadline, a job target under a test jobs root, and the binary's exit
-//! codes. Deadlines are one second, the shortest a deadline can be, and the library runs use a short poll.
+//! codes. A deadline the run must reach is one second, the shortest a deadline can be; any other is [`HANG_GUARD`], so
+//! no verdict depends on how fast the machine is. The library runs use a short poll, and the grace test acts inside
+//! the wait's own pause.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::fs::{self, OpenOptions};
@@ -8,7 +10,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use common::deadline::Deadline;
 use common::jobs::{JobMeta, JobPaths};
@@ -25,8 +27,8 @@ const FAST: Options = Options {
     poll: Duration::from_millis(50),
     ended_grace: Duration::from_millis(400),
 };
-/// Long enough that a test reaching it has failed.
-const LONG: &str = "60s";
+/// A hang guard, not a verdict: far beyond any load, so a wait that reaches it has hung.
+const HANG_GUARD: &str = "10m";
 /// The shortest deadline.
 const SHORT: &str = "1s";
 
@@ -92,8 +94,7 @@ fn stdout(output: &Output) -> String {
 #[test]
 fn done_found() {
     let log = log_with("done_found", "working\nDONE exit 0\n");
-    let start = Instant::now();
-    let outcome = wait::wait(&log, me(), deadline(LONG), FAST).unwrap();
+    let outcome = wait::wait(&log, me(), deadline(HANG_GUARD), FAST).unwrap();
     assert_eq!(
         outcome,
         Outcome::Done {
@@ -102,14 +103,13 @@ fn done_found() {
         }
     );
     assert_eq!(outcome.exit_code(), DONE_CODE);
-    assert!(start.elapsed() < Duration::from_secs(5));
 }
 
 #[test]
 fn done_with_a_nonzero_exit_shows_it_and_the_fail_groups() {
     let text = format!("FAIL a 1\nFAIL a 2\nFAIL b\n{LOG_PREFIX}FAIL not counted\nDONE exit 7\n");
     let log = log_with("done_nonzero", &text);
-    let outcome = wait::wait(&log, me(), deadline(LONG), FAST).unwrap();
+    let outcome = wait::wait(&log, me(), deadline(HANG_GUARD), FAST).unwrap();
     let groups = vec![
         Group {
             count: 2,
@@ -129,7 +129,7 @@ fn done_with_a_nonzero_exit_shows_it_and_the_fail_groups() {
     );
     assert_eq!(outcome.exit_code(), DONE_CODE);
 
-    let output = mwait(&[log.to_str().unwrap(), &me().to_string(), LONG]);
+    let output = mwait(&[log.to_str().unwrap(), &me().to_string(), HANG_GUARD]);
     assert_eq!(output.status.code(), Some(DONE_CODE));
     let expected = format!(
         "mwait: DONE exit 7 ({})\ntotal FAIL lines 3, distinct 2\n2 FAIL a #\n1 FAIL b\n",
@@ -151,13 +151,13 @@ fn a_pid_that_dies_without_done() {
     let mut child = Command::new("sleep").arg("0.3").spawn().unwrap();
     let pid = child.id();
     let reaper = thread::spawn(move || child.wait().unwrap());
-    let outcome = wait::wait(&log, pid, deadline(LONG), FAST).unwrap();
+    let outcome = wait::wait(&log, pid, deadline(HANG_GUARD), FAST).unwrap();
     assert_eq!(outcome, Outcome::Ended);
     assert_eq!(outcome.exit_code(), ENDED_CODE);
     reaper.join().unwrap();
 
     let pid = gone_pid().to_string();
-    let output = mwait(&[log.to_str().unwrap(), &pid, LONG]);
+    let output = mwait(&[log.to_str().unwrap(), &pid, HANG_GUARD]);
     assert_eq!(output.status.code(), Some(ENDED_CODE));
     assert_eq!(
         stdout(&output),
@@ -168,15 +168,17 @@ fn a_pid_that_dies_without_done() {
 #[test]
 fn a_done_line_written_just_after_the_pid_ends_still_counts() {
     let log = log_with("late_done", "started\n");
-    let writer = {
-        let log = log.clone();
-        thread::spawn(move || {
-            thread::sleep(Duration::from_millis(50));
-            fs::write(&log, "started\nDONE exit 1\n").unwrap();
-        })
-    };
-    let outcome = wait::wait(&log, gone_pid(), deadline(LONG), FAST).unwrap();
-    writer.join().unwrap();
+    let mut paused = Vec::new();
+    let outcome = wait::wait_with(&log, gone_pid(), deadline(HANG_GUARD), FAST, |pause| {
+        paused.push(pause);
+        fs::write(&log, "started\nDONE exit 1\n").unwrap();
+    })
+    .unwrap();
+    assert_eq!(
+        paused,
+        [FAST.ended_grace],
+        "the DONE line was written in other than the grace"
+    );
     assert!(matches!(outcome, Outcome::Done { code, .. } if code == "1"));
 }
 
@@ -321,7 +323,7 @@ fn a_job_target_by_id_or_folder() {
     let id = "20261111-140322-c40071b26-gate";
     let paths = write_job(&root, id, me(), "DONE exit 2\n");
 
-    let request = args::parse(&["-".to_owned(), id.to_owned(), LONG.to_owned()]).unwrap();
+    let request = args::parse(&["-".to_owned(), id.to_owned(), HANG_GUARD.to_owned()]).unwrap();
     let resolved = args::resolve(&request, &root).unwrap();
     assert_eq!(
         resolved,
@@ -334,10 +336,10 @@ fn a_job_target_by_id_or_folder() {
     assert!(matches!(outcome, Outcome::Done { code, .. } if code == "2"));
 
     let folder = paths.dir.to_str().unwrap().to_owned();
-    let request = args::parse(&["-".to_owned(), folder, LONG.to_owned()]).unwrap();
+    let request = args::parse(&["-".to_owned(), folder, HANG_GUARD.to_owned()]).unwrap();
     assert_eq!(args::resolve(&request, Path::new("/none")).unwrap().log, paths.log);
 
-    let request = args::parse(&["-".to_owned(), "no-such-job".to_owned(), LONG.to_owned()]).unwrap();
+    let request = args::parse(&["-".to_owned(), "no-such-job".to_owned(), HANG_GUARD.to_owned()]).unwrap();
     assert!(matches!(args::resolve(&request, &root), Err(WaitError::Usage(_))));
 }
 

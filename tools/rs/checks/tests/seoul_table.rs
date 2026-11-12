@@ -32,18 +32,33 @@ const ADDED_BLOCKING: usize = 1;
 const RULING_RETIRE_TO_BLOCKING: usize = 4;
 const RULING_WARNING_TO_BLOCKING: usize = 1;
 const RULING_WARNING_TO_RETIRED: usize = 1;
+/// The Rust Roof's edits (`docs/detail-notes/62/rust-roof.md` sections 7 and 10): height-probes blocks to warn
+/// (decision 14), flags-brass added blocking (ruling 8), rib-fill-edge and curb-rising warn to retired (ruling 8: they
+/// can't fire).
+const ROOF_BLOCKING_TO_WARNING: usize = 1;
+const ROOF_ADDED_BLOCKING: usize = 1;
+const ROOF_WARNING_TO_RETIRED: usize = 2;
+/// The Rust Towers checks (`docs/detail-notes/64/rust-facades.md` section 9), added blocking: clear-stadium-envelope,
+/// study-map, interface-parity, junction-roofed, lift-paths, coplanar, walks and guards.
+const TOWERS_ADDED_BLOCKING: usize = 8;
 
 const EXPECTED_BLOCKING: usize = REVIEW_BLOCKING + RETIRE_TO_BLOCKING + WARNING_TO_BLOCKING - BLOCKING_TO_WARNING
     + ADDED_BLOCKING
     + RULING_RETIRE_TO_BLOCKING
-    + RULING_WARNING_TO_BLOCKING;
+    + RULING_WARNING_TO_BLOCKING
+    - ROOF_BLOCKING_TO_WARNING
+    + ROOF_ADDED_BLOCKING
+    + TOWERS_ADDED_BLOCKING;
 const EXPECTED_WARNING: usize = REVIEW_WARNING + BLOCKING_TO_WARNING + RETIRE_TO_WARNING
     - WARNING_TO_BLOCKING
     - RULING_WARNING_TO_BLOCKING
-    - RULING_WARNING_TO_RETIRED;
+    - RULING_WARNING_TO_RETIRED
+    + ROOF_BLOCKING_TO_WARNING
+    - ROOF_WARNING_TO_RETIRED;
 const EXPECTED_RETIRED: usize =
     REVIEW_RETIRED - RETIRE_TO_BLOCKING - RETIRE_TO_WARNING - MERGED - RULING_RETIRE_TO_BLOCKING
-        + RULING_WARNING_TO_RETIRED;
+        + RULING_WARNING_TO_RETIRED
+        + ROOF_WARNING_TO_RETIRED;
 
 fn table() -> TierTable {
     TierTable::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join(TABLE)).unwrap()

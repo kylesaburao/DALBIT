@@ -2420,3 +2420,10 @@ The answers of `docs/prompts/61-monetization.md` that mb1 built (answers 1 to 24
 | # | Decision | Options | Chosen |
 |---|---|---|---|
 | gd-1 | The smog look (the user: "remove the smog look from MOONLIGHT which it tends to have by default") | Clear air / thin it, keep warm / remove it fully | **Clear air**: every sky key's Atmosphere Color turns pale blue-grey (Decay a light warm tint near the sun at Golden, Sunset and Sunrise), Haze drops by more than half (Golden, Sunset, Sunrise 1.0; Blue, Dawn 0.8; Night 0.7; Noon 0.5). Density is unchanged, so the far towers still fade and the city's edge stays hidden. The saved Lighting.Atmosphere takes the new Golden key |
+
+## Director 5c, 2026-11-11
+
+| # | Decision | Options | Chosen |
+|---|---|---|---|
+| d5c-1 | Locks under the generated Seoul root (the user, on lights and planting staying editable: "but why would that decision even be made? it was arbitrary") | Keep the restaurant's editable lights and planting / lock everything under DalbitSeoul | **Lock everything**: every part under DalbitSeoul, lights and planting included, carries the lock; the writers refuse an unlocked part (towerfix2; docs/DIRECTOR.md) |
+| d5c-2 | Tower facades | Adapt the study onto today's forms / build it as drawn | **As drawn**, the study the floor (brief 64 items 18, 20, 23); eaves as face plates (item 24); bank names (item 25) |

@@ -1,0 +1,17 @@
+[package]
+name = "seoul-towerkit"
+version = "0.1.0"
+description = "The kit towers' stone evaluator: the face query, the eave law, the stone the roof reads, the mitred push and the fins, as pure functions over seoul-core's TowerStoneSpec."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+geom = { path = "../geom" }
+kit = { path = "../kit" }
+seoul-core = { path = "../seoul-core" }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

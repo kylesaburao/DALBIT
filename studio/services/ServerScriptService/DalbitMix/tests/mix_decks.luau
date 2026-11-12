@@ -78,6 +78,10 @@ end
 local KNOT = MixConfig.Judge.SampleSeconds -- the analysis's curve spacing
 local QUIET, BLIP = MixConfig.Silence.Audible / 2, MixConfig.Silence.Audible * 1.4
 local QUIET_SECONDS = MixConfig.Silence.FillSeconds * 2
+-- a DJ's PAUSE silences the hall: the house fills after the silence rule's own wait and the pause's grace, whichever is longer
+local PAUSE_FILL = math.max(MixConfig.Silence.FillSeconds, MixConfig.Silence.PauseGraceSeconds)
+-- a PAUSE pressed before the taken deck A starts lands at its start, Takeback.HandLeadSeconds ahead, and the grace runs from there
+local FIRST_PAUSE_FILL = PAUSE_FILL + MixConfig.Takeback.HandLeadSeconds
 local BLIP_KNOT = 3
 local OFF_PHASE = KNOT * 1.2 -- a tick step off the curve's knots, as a live server's ticks are
 local function quietIntro(): MixDecks.TrackInfo
@@ -129,9 +133,9 @@ local function harness(withPlaylists: boolean): Harness
 	local playlists: MixDecks.Playlists? = nil
 	if withPlaylists then
 		playlists = {
-			hand = function(at: number)
+			hand = function(at: number): (MixDecks.Handed?, boolean)
 				table.insert(h.hands, at)
-				return { key = "t1", start = at - 12 }
+				return { key = "t1", start = at - 12 }, true
 			end,
 			release = function(endsAt: number)
 				table.insert(h.releases, endsAt)
@@ -291,22 +295,100 @@ test(
 	end
 )
 
+-- a press that flips deck A's play state, so every press that lands shows
+local function toggle(h: Harness)
+	press(h, DJ, if attr(h, Deck.A, Attr.Deck.Playing) == true then Verb.Pause else Verb.Play, Deck.A)
+end
+-- the rolling second of the transport limit has passed since every earlier press
+local function clearWindow(h: Harness)
+	advance(h, 1 + 0.001)
+end
+-- deck B loaded (paused) under the DJ, with the transport window clear
+local function bothDecks(): Harness
+	local h = started()
+	h.decks:setOwners(DJ, DJ)
+	load(h, DJ, Deck.B, "t2")
+	clearWindow(h)
+	return h
+end
+
 test(
-	"transport is rate limited per player, the release verbs have their own act and the latest continuous value lands on the next tick (a spam would flood the state; a dropped last drag value would stick)",
+	"two transport presses on both decks inside one second both land (a dropped PLAY B after PAUSE A silences the hall)",
 	function()
-		local h = started()
+		local h = bothDecks()
+		expect(attr(h, Deck.B, Attr.Deck.Track) == "t2", "deck B did not load")
 		press(h, DJ, Verb.Pause, Deck.A)
+		advance(h, 0.08)
+		press(h, DJ, Verb.Play, Deck.B)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == false, "PAUSE A did not land")
+		expect(attr(h, Deck.B, Attr.Deck.Playing) == true, "PLAY B 80 ms after PAUSE A was dropped")
 		press(h, DJ, Verb.Play, Deck.A)
-		expect(attr(h, Deck.A, Attr.Deck.Playing) == false, "a second press inside the gap went through")
-		advance(h, 1 / MixConfig.Rate.TransportPerSecond + 0.001)
-		press(h, DJ, Verb.Play, Deck.A)
-		expect(attr(h, Deck.A, Attr.Deck.Playing) == true, "a press after the gap was refused")
-		press(h, DJ, Verb.NudgeUp, Deck.A)
-		press(h, DJ, Verb.NudgeRelease, Deck.A)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == true, "a third press at the same instant was dropped")
+	end
+)
+
+test(
+	"transport allows Rate.TransportPerSecond presses in any rolling second per player and drops the next (a spam would flood the state)",
+	function()
+		local h = bothDecks()
+		local step = 1 / (MixConfig.Rate.TransportPerSecond * 2)
+		local first = h.clock.now
+		for _ = 1, MixConfig.Rate.TransportPerSecond do
+			local before = attr(h, Deck.A, Attr.Deck.Playing)
+			toggle(h)
+			expect(attr(h, Deck.A, Attr.Deck.Playing) ~= before, "a press within the per-second count was dropped")
+			advance(h, step)
+		end
+		local before = attr(h, Deck.A, Attr.Deck.Playing)
+		toggle(h)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == before, "a press over the per-second count went through")
+		h.clock.now = first + 1 + 0.001
+		toggle(h)
 		expect(
-			attr(h, Deck.A, Attr.Deck.Nudge) == 0,
-			"a release right after a press was dropped, leaving the nudge held"
+			attr(h, Deck.A, Attr.Deck.Playing) ~= before,
+			"a press once the first left the rolling second was refused"
 		)
+		before = attr(h, Deck.A, Attr.Deck.Playing)
+		toggle(h)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == before, "the window reset whole instead of rolling")
+	end
+)
+
+test(
+	"a release always follows its press, even with the transport count spent, and two releases on both decks land together (a dropped release leaves a CUE or nudge held)",
+	function()
+		local h = bothDecks()
+		press(h, DJ, Verb.CueHold, Deck.B)
+		press(h, DJ, Verb.CueRelease, Deck.B)
+		expect(attr(h, Deck.B, Attr.Deck.Preview) == false, "a CUE release right after its hold was dropped")
+		press(h, DJ, Verb.CueHold, Deck.B)
+		press(h, DJ, Verb.NudgeUp, Deck.A)
+		expect(
+			attr(h, Deck.B, Attr.Deck.Preview) == true and attr(h, Deck.A, Attr.Deck.Nudge) == 1,
+			"a CUE hold and a nudge inside one second did not both land"
+		)
+		local spent = 3 -- the two CUE holds and the nudge; the paired release is not counted
+		for _ = spent + 1, MixConfig.Rate.TransportPerSecond do
+			press(h, DJ, Verb.NudgeUp, Deck.A)
+		end
+		press(h, DJ, Verb.CueRelease, Deck.B)
+		press(h, DJ, Verb.NudgeRelease, Deck.A)
+		expect(attr(h, Deck.B, Attr.Deck.Preview) == false, "a CUE release with the count spent was dropped")
+		expect(attr(h, Deck.A, Attr.Deck.Nudge) == 0, "a nudge release with the count spent was dropped")
+		press(h, DJ, Verb.Pause, Deck.A)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == true, "the releases opened room over the per-second count")
+	end
+)
+
+test(
+	"a release with nothing held is a transport press, and the latest continuous value lands on the next tick (release spam would flood the state; a dropped last drag value would stick)",
+	function()
+		local h = bothDecks()
+		for _ = 1, MixConfig.Rate.TransportPerSecond do
+			press(h, DJ, Verb.NudgeRelease, Deck.A)
+		end
+		press(h, DJ, Verb.Pause, Deck.A)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == true, "releases with nothing held were not counted")
 		send(h, DJ, { [Field.Verb] = Verb.Crossfader, [Field.Value] = 0.2 })
 		send(h, DJ, { [Field.Verb] = Verb.Crossfader, [Field.Value] = 0.9 })
 		expect(h.attrs[Attr.Shared.Crossfader] == 0.2, "the first continuous value was not applied at once")
@@ -368,16 +450,90 @@ test(
 			#h.rated == 1 and h.rated[1].owners == 2 and h.rated[1].rating == Rating.Clean,
 			"onRated was not given the rating and both owners"
 		)
-		table.insert(h.events, event(Rating.Clean, Deck.B))
-		h.tick()
-		expect(#h.rated == 2, "the repeat rating was not reported")
 		advance(h, MixConfig.Load.GapSeconds + 0.1)
 		load(h, GUEST, Deck.B, "t3")
-		table.insert(h.events, event(Rating.Rough, Deck.B))
-		h.tick()
 		table.insert(h.events, event(Rating.Smooth, Deck.B))
 		h.tick()
-		expect(#h.hypes == 2, "SMOOTH started a HYPE or the second CLEAN did not")
+		expect(#h.rated == 2 and #h.hypes == 1, "SMOOTH of a new load was not rated, or it started a HYPE")
+	end
+)
+
+test(
+	"a blend is rated once per loaded song: a re-blend of the same two loads is neither told, hyped nor reported, and a new load is rated again (crossfader flips of one pair paid a JOB each)",
+	function()
+		local h = started()
+		load(h, DJ, Deck.B, "t2")
+		table.insert(h.events, event(Rating.Clean, Deck.B))
+		h.tick()
+		expect(#h.rated == 1 and #h.hypes == 1 and #h.told == 1, "the first blend into the new load was not rated")
+		for _, back in { Deck.A, Deck.B, Deck.A } do
+			table.insert(h.events, event(Rating.Clean, back))
+			h.tick()
+		end
+		expect(
+			#h.rated == 1 and #h.hypes == 1 and #h.told == 1,
+			"a re-blend of the same loads was rated " .. #h.rated .. " times in all"
+		)
+		advance(h, MixConfig.Load.GapSeconds + 0.1)
+		load(h, DJ, Deck.A, "t3")
+		advance(h, MixConfig.Load.ReplaceSeconds / 2)
+		load(h, DJ, Deck.A, "t3")
+		expect(attr(h, Deck.A, Attr.Deck.Track) == "t3", "deck A was not loaded again")
+		table.insert(h.events, event(Rating.Clean, Deck.A))
+		h.tick()
+		expect(#h.rated == 2, "the blend into a new load was not rated")
+	end
+)
+
+test(
+	"a rated blend spends the outgoing load as well as the incoming one: blending back into the handed house track or into a song that just faded out unrated is not rated (the house track is not the DJ's song; a fade back paid a second JOB)",
+	function()
+		local h = started()
+		load(h, DJ, Deck.B, "t2")
+		table.insert(h.events, event(Rating.Clean, Deck.B))
+		h.tick()
+		expect(#h.rated == 1, "the blend out of the house track was not rated")
+		table.insert(h.events, event(Rating.Clean, Deck.A))
+		h.tick()
+		expect(#h.rated == 1, "the blend back into the handed house track was rated")
+
+		local faded = started()
+		load(faded, DJ, Deck.B, "t2") -- deck B comes on air with no rated blend into it
+		advance(faded, MixConfig.Load.GapSeconds + 0.1)
+		load(faded, DJ, Deck.A, "t3")
+		advance(faded, MixConfig.Load.ReplaceSeconds / 2)
+		load(faded, DJ, Deck.A, "t3")
+		expect(attr(faded, Deck.A, Attr.Deck.Track) == "t3", "deck A was not loaded again")
+		table.insert(faded.events, event(Rating.Clean, Deck.A))
+		faded.tick()
+		expect(#faded.rated == 1, "the blend into the new load was not rated")
+		table.insert(faded.events, event(Rating.Clean, Deck.B))
+		faded.tick()
+		expect(#faded.rated == 1, "the blend back into the song that just faded out was rated")
+	end
+)
+
+test(
+	"the published Louder is the server's held louder deck: it follows onLouder, the house's held deck while the house holds the decks, and none after the release (the panel and the lights read their own louder deck)",
+	function()
+		local h = started()
+		expect(h.attrs[Attr.Shared.Louder] == MixNames.Encoding.NoDeck, "a louder deck was published before any tick")
+		tickFor(h, MixConfig.Takeback.HandLeadSeconds + MixConfig.Judge.SampleSeconds * 2)
+		expect(#h.louder >= 1 and h.louder[#h.louder] == Deck.A, "deck A did not become the louder deck")
+		expect(h.attrs[Attr.Shared.Louder] == Deck.A, "the louder deck the server holds was not published")
+
+		local early = started() -- deck A plays but no tick has read a louder deck yet
+		early.decks:fadeToHouse()
+		expect(early.decks:heldDeck() == Deck.A, "the house does not hold the playing deck A")
+		expect(
+			early.attrs[Attr.Shared.Louder] == Deck.A,
+			"the held deck was not published as the louder one while the house holds it"
+		)
+		early.decks:release(early.clock.now)
+		expect(
+			early.attrs[Attr.Shared.Louder] == MixNames.Encoding.NoDeck,
+			"a louder deck was left published after the release"
+		)
 	end
 )
 
@@ -386,7 +542,7 @@ test(
 	function()
 		local h = started()
 		press(h, DJ, Verb.Pause, Deck.A)
-		tickFor(h, MixConfig.Silence.FillSeconds - MixConfig.Judge.SampleSeconds * 2)
+		tickFor(h, FIRST_PAUSE_FILL - MixConfig.Judge.SampleSeconds * 2)
 		expect(#h.filled == 0, "filled before the silence had lasted long enough")
 		tickFor(h, MixConfig.Judge.SampleSeconds * 3)
 		expect(#h.filled == 1 and h.filled[1] == Deck.A, "the silent deck was not filled")
@@ -404,7 +560,7 @@ test("a fill with no next track warns and changes nothing (a silent skip would h
 	local h = started()
 	h.nextTrack.key = nil
 	press(h, DJ, Verb.Pause, Deck.A)
-	tickFor(h, MixConfig.Silence.FillSeconds + MixConfig.Judge.SampleSeconds * 2)
+	tickFor(h, FIRST_PAUSE_FILL + MixConfig.Judge.SampleSeconds * 2)
 	expect(#h.filled == 0 and #h.warns > 0, "no warning and no fill was expected")
 end)
 
@@ -524,7 +680,7 @@ test(
 		expect(h.attrs[Attr.Shared.Crossfader] == 0, "the crossfader did not come to deck A")
 		table.insert(h.events, event(Rating.Clean, Deck.B))
 		h.tick()
-		expect(#h.rated == 0 and #h.filled == 0, "a handed-back blend was rated or filled")
+		expect(#h.rated == 0 and #h.filled == 0, "a handed-back blend was rated, or a fill was told to the line")
 	end
 )
 
@@ -640,7 +796,7 @@ test(
 		expect(h.attrs[Attr.Shared.Crossfader] == crossfader, "the hand-back fade kept moving the crossfader")
 		press(h, GUEST, Verb.Pause, Deck.A)
 		expect(attr(h, Deck.A, Attr.Deck.Playing) == false, "the new DJ's press was refused")
-		tickFor(h, MixConfig.Silence.FillSeconds + MixConfig.Judge.SampleSeconds * 2)
+		tickFor(h, PAUSE_FILL + MixConfig.Judge.SampleSeconds * 2)
 		expect(#h.filled == 1, "the silence rule stayed off after the take")
 	end
 )
@@ -665,7 +821,7 @@ test(
 		local h = started()
 		h.nextTrack.key = "t5"
 		press(h, DJ, Verb.Pause, Deck.A)
-		tickEvery(h, OFF_PHASE, MixConfig.Silence.FillSeconds + OFF_PHASE * 2)
+		tickEvery(h, OFF_PHASE, FIRST_PAUSE_FILL + OFF_PHASE * 2)
 		expect(#h.filled == 1, "the silence was not filled")
 		local pos = attr(h, Deck.A, Attr.Deck.Pos)
 		expect(pos == QUIET_SECONDS, "the fill started at " .. tostring(pos) .. ", not where its level holds")
@@ -681,7 +837,7 @@ test(
 		local h = started()
 		h.nextTrack.key = "t6"
 		press(h, DJ, Verb.Pause, Deck.A)
-		tickFor(h, MixConfig.Silence.FillSeconds + MixConfig.Judge.SampleSeconds * 2)
+		tickFor(h, FIRST_PAUSE_FILL + MixConfig.Judge.SampleSeconds * 2)
 		expect(#h.filled == 1 and attr(h, Deck.A, Attr.Deck.Pos) == 0, "the fill did not start at 0")
 		expect(#h.warns == 1, "expected one warning, got " .. #h.warns)
 	end

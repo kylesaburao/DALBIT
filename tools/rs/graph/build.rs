@@ -1,21 +1,22 @@
-//! Hashes this crate's and the cache crate's sources and the workspace's `Cargo.lock` into `CODE_HASH` (the working
-//! example of `cache::code_hash_with_files`'s use from a build script): any change to either crate's `.rs` files or to
-//! a dependency's locked version changes the hash, so nodes keyed on it miss the cache.
+//! Hashes the sources whose code shapes this crate's outputs into `CODE_HASH`, the code fingerprint of its own nodes
+//! (its tests'): this crate's `src` and that of every path dependency in its `[dependencies]` closure
+//! (`cache::code_closure_of`, read from the manifests), and the workspace's `Cargo.lock`. Cargo reruns it when any of
+//! those folders, the closure's manifests or the lock changes.
 
 use std::error::Error;
-use std::path::Path;
+use std::path::PathBuf;
 
-/// The source folders hashed, relative to this crate's folder.
-const CODE_DIRS: [&str; 2] = ["src", "../cache/src"];
 /// The environment variable the crate reads with `env!`.
 const CODE_HASH_VAR: &str = "CODE_HASH";
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let dirs: Vec<_> = CODE_DIRS.iter().map(|dir| manifest.join(dir)).collect();
+    // Read when the script runs, not baked in when it compiles: a shared target dir reuses the compiled script for
+    // every checkout, and each must hash its own sources.
+    let manifest = PathBuf::from(std::env::var(cache::MANIFEST_DIR_VAR)?);
+    let closure = cache::code_closure_of(&manifest)?;
     let lock = manifest.join(cache::WORKSPACE_LOCK);
-    let hash = cache::code_hash_with_files(&dirs, &[(cache::CARGO_LOCK, &lock)])?;
-    for path in dirs.iter().chain([&lock]) {
+    let hash = cache::code_hash_with_files(&closure.dirs, &[(cache::CARGO_LOCK, &lock)])?;
+    for path in closure.dirs.iter().chain(&closure.manifests).chain([&lock]) {
         println!("cargo:rerun-if-changed={}", path.display());
     }
     println!("cargo:rustc-env={CODE_HASH_VAR}={}", hash.to_hex());

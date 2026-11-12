@@ -9,6 +9,7 @@ local StoreRules = require("../../../ReplicatedStorage/DalbitProfile/StoreRules"
 local StoreRetry = require("../../../ReplicatedStorage/DalbitShared/StoreRetry")
 local Catalogue = require("../../../../build/Catalogue")
 local Store = require("../Store")
+local ProfileOwedRun = require("../ProfileOwedRun")
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
@@ -79,6 +80,7 @@ local CFG = {
 		jade_tongs = { Robux = 49, Description = "d", Id = 31 },
 		aurora_scarf = { Robux = 99, Description = "d", Id = 32 },
 		neon_fan = { Robux = 79, Description = "d" },
+		tongs_gilt = { Robux = 49, Description = "d", Id = 33 }, -- also sold for MOON (the catalogue's price)
 	},
 }
 local R = ProfileRules.new(K, Catalogue, {}, CFG.VipPass)
@@ -86,6 +88,7 @@ local rules = StoreRules.new(CFG)
 local KEY = "key"
 local DECISION = { Granted = "GRANTED", NotProcessedYet = "LATER" }
 local JADE_PRODUCT, SCARF_PRODUCT, PACK_PRODUCT, MOMENT_PRODUCT = 31, 32, 11, 21
+local GILT_PRODUCT = CFG.Items.tongs_gilt.Id
 local BUYER, FRIEND, STRANGER = 100, 200, 300
 
 local function copy(v: any): any
@@ -115,6 +118,7 @@ local function newWorld()
 		said = {},
 		policy = {},
 		moments = {},
+		outcome = {},
 		handler = nil,
 		finishedProduct = nil,
 		finishedPass = nil,
@@ -143,7 +147,8 @@ local function newWorld()
 	}
 	-- a live player: the session loaded from the stored value (as the profile server's join does)
 	function w.join(userId: number)
-		local session = ProfileRules.session("job:" .. userId, ProfileRules.decode(copy(w.db[key(userId)]), R), true)
+		local stored = ProfileRules.decode(copy(w.db[key(userId)]), R)
+		local session = ProfileRules.session("job:" .. userId, stored, true, userId)
 		w.live[userId] = session
 		return session
 	end
@@ -179,7 +184,7 @@ local function newWorld()
 				{ loaded = ledger.loaded, entries = table.move(ledger.entries, 1, covered, 1, {}), equips = {} }
 			local out, _, refused = ProfileRules.merge(ProfileRules.decode(copy(w.db[key(userId)]), R), snap, R)
 			w.db[key(userId)] = copy(ProfileRules.encode(out, R))
-			ProfileRules.saved(session, out, covered, refused)
+			w.outcome[userId] = ProfileRules.saved(session, out, covered, refused)
 			return true
 		end,
 		changed = function(_: number) end,
@@ -264,6 +269,7 @@ local function newWorld()
 	function w.receipt(buyer: number, product: number, purchaseId: string): any
 		return w.handler({ PurchaseId = purchaseId, PlayerId = buyer, ProductId = product })
 	end
+	w.flush = sessions.flush
 	function w.stored(userId: number): any
 		return ProfileRules.decode(copy(w.db[key(userId)]), R)
 	end
@@ -615,6 +621,182 @@ test("a pack gift prompts without the gift pass and grants the recipient the MOO
 	w.policy[FRIEND] = { IsPaidItemTradingAllowed = false }
 	w.store.join(FRIEND)
 	truthy(not w.store.canPrompt(BUYER, "Pack", "Moon500", FRIEND), "refused when a policy is off")
+end)
+
+-- ---------------------------------------------------------------- MOON owed back (brief 61 item 151)
+-- A held MOON gift whose recipient's stored profile gained the same item from a Robux gift on another server: the
+-- recipient's save drops the gift (claim), and the giver is repaid exactly once, live or at their next load.
+local GILT_PRICE: number = Catalogue.Items.tongs_gilt.price
+local LINE = "the owed line" -- the tests' own stand-in for Kit.MoonPanel.Reason_RecipientOwns
+
+-- this server's ProfileOwedRun on the fake world: forwards run at once, toasts and warnings are kept
+local function owedRun(w: any): any
+	w.toasts = {}
+	local function stateOf(userId: number): any
+		local session = w.live[userId]
+		if session == nil or not session.ledger.loaded then
+			return nil
+		end
+		return { session = session, leaving = false }
+	end
+	local run = ProfileOwedRun.new({
+		settleOwed = ProfileRules.settleOwed,
+		repay = w.store.repay,
+		userIdOf = function(player: any): number
+			return player.UserId
+		end,
+		liveState = function(userId: number): (any, any)
+			local s = stateOf(userId)
+			return if s ~= nil then { UserId = userId } else nil, s
+		end,
+		changed = function(player: any, _: any)
+			assert(w.flush(player.UserId), "the changed save")
+		end,
+		toast = function(player: any, words: string)
+			table.insert(w.toasts, { userId = player.UserId, words = words })
+		end,
+		line = LINE,
+		spawn = function(fn: () -> ())
+			fn()
+		end,
+		say = function(reason: string, message: string)
+			w.said[reason] = message
+		end,
+	})
+	return {
+		check = function(userId: number)
+			run.check({ UserId = userId }, (assert(stateOf(userId), "a live state")))
+		end,
+	}
+end
+
+local function toastsTo(w: any, userId: number): number
+	local n = 0
+	for _, t in w.toasts do
+		if t.userId == userId and t.words == LINE then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- the giver (BUYER, GILT_PRICE MOON) gives the gilt tongs to FRIEND on this server; the payment lands and the gift is
+-- delivered onto FRIEND's stale view; then a Robux gift of the same item from STRANGER on another server is written to
+-- FRIEND's key (FRIEND isn't live there); FRIEND's save drops the MOON gift. Returns the world and the gift's paid id.
+local function droppedGift(): (any, string)
+	local w = newWorld()
+	local other = newWorld() -- another server, on the same DataStore
+	other.db = w.db
+	local giverStart = ProfileRules.fresh()
+	giverStart.balance = GILT_PRICE
+	w.db[KEY .. BUYER] = ProfileRules.encode(giverStart, R)
+	w.db[KEY .. FRIEND] = ProfileRules.encode(ProfileRules.fresh(), R)
+	local giver, friend = w.join(BUYER), w.join(FRIEND)
+	local gave, _, _, held = ProfileRules.gift(giver, friend, "tongs_gilt", "Giver", 0, R, true)
+	truthy(gave and held, "the MOON gift held for its payment")
+	assert(w.flush(BUYER), "the payment's save")
+	eq(w.stored(BUYER).balance, 0, "the payment landed")
+	local g = w.outcome[BUYER].deliver[1]
+	truthy(g ~= nil, "the gift to deliver")
+	truthy(ProfileRules.deliver(giver, g, R), "delivered onto the recipient's view (it shows no Robux gift yet)")
+	other.join(STRANGER)
+	other.intent(STRANGER, GILT_PRODUCT, FRIEND)
+	eq(other.receipt(STRANGER, GILT_PRODUCT, "rg1"), DECISION.Granted, "the Robux gift on the other server")
+	truthy(w.stored(FRIEND).owned.tongs_gilt, "written to the recipient's key")
+	assert(w.flush(FRIEND), "the recipient's save")
+	return w, g.entry.refundTo.paid
+end
+
+test(
+	"owed: a dropped MOON gift is recorded on its recipient in the same save (it survives any later failure)",
+	function()
+		local w, paid = droppedGift()
+		local friend = w.stored(FRIEND)
+		eq(friend.gifts.tongs_gilt, "Giver", "the Robux gift's ribbon stays (no duplicate)")
+		local rec = friend.owedOut[paid]
+		truthy(rec ~= nil, "the debt recorded on the recipient")
+		eq(rec.giver, BUYER, "owed to the giver")
+		eq(rec.amount, GILT_PRICE, "the price paid")
+	end
+)
+
+test("owed: a giver live here is refunded at once, exactly once, with the line", function()
+	local w, paid = droppedGift()
+	local run = owedRun(w)
+	run.check(FRIEND)
+	eq(w.stored(BUYER).balance, GILT_PRICE, "the giver's MOON back")
+	eq(w.stored(BUYER).earned, 0, "a refund isn't earned")
+	eq(toastsTo(w, BUYER), 1, "the giver hears the line once")
+	eq(w.stored(FRIEND).owedOut[paid], nil, "the recipient's record cleared")
+	run.check(FRIEND)
+	run.check(BUYER)
+	local rec = { giver = BUYER, amount = GILT_PRICE, item = "tongs_gilt" }
+	truthy(w.store.repay(FRIEND, paid, rec), "a repeated forward lands")
+	eq(w.stored(BUYER).balance, GILT_PRICE, "and refunds nothing more")
+	eq(toastsTo(w, BUYER), 1, "no second line from the checks")
+end)
+
+test("owed: a giver gone is owed a record, settled once at their next load", function()
+	local w, paid = droppedGift()
+	w.live[BUYER] = nil -- the giver left
+	local run = owedRun(w)
+	run.check(FRIEND)
+	local giver = w.stored(BUYER)
+	eq(giver.balance, 0, "nothing refunded yet")
+	eq(giver.owedMoon[paid].amount, GILT_PRICE, "the owed record on the giver")
+	eq(w.stored(FRIEND).owedOut[paid], nil, "the recipient's record cleared")
+	local rec = { giver = BUYER, amount = GILT_PRICE, item = "tongs_gilt" }
+	truthy(w.store.repay(FRIEND, paid, rec), "a repeated forward lands")
+	w.join(BUYER)
+	run.check(BUYER)
+	giver = w.stored(BUYER)
+	eq(giver.balance, GILT_PRICE, "the giver's MOON back at their load")
+	eq(giver.earned, 0, "a refund isn't earned")
+	eq(giver.owedMoon[paid], nil, "the record cleared in the same save")
+	eq(toastsTo(w, BUYER), 1, "the line once")
+	run.check(BUYER)
+	truthy(w.store.repay(FRIEND, paid, rec), "a forward after the settle lands")
+	w.join(BUYER)
+	run.check(BUYER)
+	eq(w.stored(BUYER).balance, GILT_PRICE, "nothing repaid twice")
+	eq(toastsTo(w, BUYER), 1, "and no second line")
+end)
+
+test("owed: two sessions settling the same record refund it once", function()
+	local w, paid = droppedGift()
+	w.live[BUYER] = nil
+	owedRun(w).check(FRIEND)
+	local first = w.join(BUYER)
+	local stale = ProfileRules.session("job:stale", w.stored(BUYER), true, BUYER) -- loaded from the same value
+	eq(#ProfileRules.settleOwed(first), 1, "the first session settles")
+	eq(#ProfileRules.settleOwed(first), 0, "and doesn't add it twice")
+	assert(w.flush(BUYER), "the first save")
+	eq(#ProfileRules.settleOwed(stale), 1, "the stale session tries too")
+	eq(ProfileRules.view(stale, R).balance, GILT_PRICE, "its view counts the refund once")
+	w.live[BUYER] = stale
+	assert(w.flush(BUYER), "the stale save")
+	eq(w.stored(BUYER).balance, GILT_PRICE, "refunded once")
+	eq(w.stored(BUYER).owedMoon[paid], nil, "no record left")
+end)
+
+test("owed: a forward that fails keeps the recipient's record and repays once when it is tried again", function()
+	local w, paid = droppedGift()
+	w.live[BUYER] = nil
+	local run = owedRun(w)
+	w.failUpdates = CFG.Retry.Tries -- the giver's direct write fails every try
+	run.check(FRIEND)
+	truthy(w.said["repay:" .. paid] ~= nil, "warned")
+	truthy(w.stored(FRIEND).owedOut[paid] ~= nil, "the record kept")
+	eq(w.stored(BUYER).owedMoon[paid], nil, "nothing owed yet")
+	w.failFlushes = 1 -- the giver's write lands, the recipient's clear doesn't
+	run.check(FRIEND)
+	truthy(w.stored(BUYER).owedMoon[paid] ~= nil, "owed")
+	truthy(w.stored(FRIEND).owedOut[paid] ~= nil, "the record kept until its clear lands")
+	run.check(FRIEND)
+	eq(w.stored(FRIEND).owedOut[paid], nil, "cleared")
+	w.join(BUYER)
+	run.check(BUYER)
+	eq(w.stored(BUYER).balance, GILT_PRICE, "repaid once")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

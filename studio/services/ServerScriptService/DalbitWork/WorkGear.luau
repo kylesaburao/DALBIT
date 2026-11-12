@@ -24,7 +24,8 @@
 -- Kit.Food.Tools.Gaps.Equip per Tool (ToolFlip; a flip inside the gap waits it out, then the Tool's state then
 -- applies). The root is welded at the grip hand's attachment (WorkGearPlan.hand: the left for a LEFT-HANDED player,
 -- Kit.Food.Hand.LeftHandedAttr, read at each equip; Kit.Food.Eat's names), tipped forward by the tool's grip.pitch,
--- and ToolPose's hold pose plays; put away, the weld goes and the pose stops unless another Tool is in hand.
+-- and ToolPose's hold pose plays; put away, or taken back with the kit while in hand, the weld goes and the pose stops
+-- unless another Tool is in hand (WorkGearPlan.poseEnds).
 --
 -- The TRAY's set: TRAY out calls StaffBus.unstow(player) and TRAY put away StaffBus.stow(player, tool) at once, on the
 -- Tool's own Equipped and Unequipped (Life's TrayCarry hand rides inside the Tool while stowed). Taking the TRAY back
@@ -361,14 +362,17 @@ function WorkGear.start(d: Deps): Gear
 		end
 	end
 
+	-- the weld gone and the model hidden; the hold pose ends when this Tool was in hand and no other is out
+	-- (WorkGearPlan.poseEnds)
 	local function putAway(player: Player, h: Held)
 		local char = player.Character
+		local welded = h.weld ~= nil
 		if h.weld ~= nil then
 			h.weld:Destroy()
 			h.weld = nil
 		end
 		showModel(h, char)
-		if char ~= nil and not anyOtherOut(char, h.tool) then
+		if char ~= nil and WorkGearPlan.poseEnds(welded, anyOtherOut(char, h.tool)) then
 			pose.hold(char, false, isLeft(player))
 		end
 	end
@@ -411,8 +415,9 @@ function WorkGear.start(d: Deps): Gear
 		end
 	end
 
-	-- the Tool and its model gone, its connections first (no Unequipped stows into a Tool going away); a TRAY's stowed
-	-- set comes back to the body first (StaffBus.unstow), so it outlives the Tool
+	-- the Tool and its model gone, its connections first (no Unequipped stows into a Tool going away); a Tool in hand is
+	-- put away first (its hold pose ends, as at an unequip); a TRAY's stowed set comes back to the body first
+	-- (StaffBus.unstow), so it outlives the Tool
 	local function drop(player: Player, h: Held)
 		h.dropped = true
 		local waiting = h.waiting
@@ -424,6 +429,9 @@ function WorkGear.start(d: Deps): Gear
 			c:Disconnect()
 		end
 		table.clear(h.conns)
+		if h.weld ~= nil then
+			putAway(player, h)
+		end
 		if h.key == Names.Tool.Tray and h.tool.Parent ~= nil then
 			stowCall(player, h, true)
 		end

@@ -230,11 +230,12 @@ test("a MOON gift: sent at once, or pending then sent, left or refused", functio
 	r.rt.moonGift(me, HAT, 2, true, nil, false, nil)
 	eq(last(r).status, S.Sent, "landed at once")
 	eq(last(r).recipient, 2, "the recipient")
-	type Case = { settle: (entry: unknown) -> (), status: string }
+	type Case = { settle: (entry: unknown) -> (), status: string, reason: string? }
 	local cases: { Case } = {
 		{ settle = r.rt.giftDelivered, status = S.Sent },
 		{ settle = r.rt.giftRefunded, status = S.Left },
-		{ settle = r.rt.giftRefused, status = S.Failed },
+		{ settle = r.rt.giftOwned, status = S.Failed, reason = R.RecipientOwns },
+		{ settle = r.rt.giftRefused, status = S.Failed, reason = R.Short },
 	}
 	for _, case in cases do
 		local entry = {}
@@ -244,8 +245,8 @@ test("a MOON gift: sent at once, or pending then sent, left or refused", functio
 		eq(last(r).status, case.status, "settled " .. case.status)
 		eq(last(r).item, HAT, "the settled item")
 		eq(last(r).recipient, 2, "the settled recipient")
+		eq(last(r).reason, case.reason, "the settled reason")
 	end
-	eq(last(r).reason, R.Short, "a refused payment is Short")
 	local count = #r.sent
 	r.rt.giftDelivered({})
 	eq(#r.sent, count, "an unknown held gift sends nothing")

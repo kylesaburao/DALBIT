@@ -64,16 +64,18 @@ def run_flush(command: list, env: dict, cwd: str | None, timeout_s: float) -> di
 
 
 class Flusher:
-    """Schedules and runs the flushes; publish(state) is called with the `flush` part after each change."""
+    """Schedules and runs the flushes; publish(state) is called with the `flush` part after each change. Each window
+    is a timer(delay_s, function) with threading.Timer's start and cancel; a test passes timers it fires itself."""
 
     def __init__(self, command: list, env: dict, cwd: str | None, publish, delay_s: float = FLUSH_DELAY_S,
-                 timeout_s: float = FLUSH_TIMEOUT_S) -> None:
+                 timeout_s: float = FLUSH_TIMEOUT_S, timer=threading.Timer) -> None:
         self.command = command
         self.env = env
         self.cwd = cwd
         self.publish = publish
         self.delay_s = delay_s
         self.timeout_s = timeout_s
+        self.timer = timer
         self._lock = threading.Lock()
         self._timer: threading.Timer | None = None
         self._running = False
@@ -97,7 +99,7 @@ class Flusher:
         if self._pending_since is None:
             self._pending_since = wall()
         self._due = wall(self.delay_s)
-        self._timer = threading.Timer(self.delay_s, self._fire)
+        self._timer = self.timer(self.delay_s, self._fire)
         self._timer.daemon = True
         self._timer.start()
 

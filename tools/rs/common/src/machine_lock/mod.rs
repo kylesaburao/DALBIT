@@ -13,7 +13,7 @@
 //! part of the pool and wait on each other forever (hold and wait). [`Pool::take_many`] holds the multi-take lock
 //! ([`multi_path`], beside the queue file) while it takes its slots, so multi-slot takers go one at a time, and only
 //! one of them ever waits while holding slots. Every other holder takes one slot and never waits while holding it, so
-//! the waiting taker always gets its slots. Python's users (machine_lock.py's callers, run_suites.py) take one slot
+//! the waiting taker always gets its slots. Python's users (machine_lock.py's callers) take one slot
 //! per process and need no multi-take lock.
 //!
 //! Every constant of the port carries the Python name and value; the interop tests compare them with the Python
@@ -82,7 +82,7 @@ pub const FULL_SUITE_LOCK: &str = concat!(full_run_lock!(), ".fullsuite");
 pub const FULL_SUITE_HELD_ENV: &str = "MOONLIGHT_FULL_SUITE_HELD";
 /// Printed once when [`hold_full_suite`] has to wait.
 pub const FULL_SUITE_WAITING: &str =
-    "waiting for the full-suite lock {path}: one full run_suites.py at a time on this machine; held by {holder}";
+    "waiting for the full-suite lock {path}: one full run_suites at a time on this machine; held by {holder}";
 /// Printed once [`hold_full_suite`] has the lock after waiting.
 pub const FULL_SUITE_TAKEN: &str = "full-suite lock taken";
 /// The multi-take lock file's suffix ([`multi_path`]), held by [`Pool::take_many`] while it takes its slots.

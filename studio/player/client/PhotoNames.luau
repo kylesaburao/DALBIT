@@ -107,6 +107,7 @@ PhotoNames.Attr = table.freeze({
 	SpeedValueWidth = "SpeedValueWidth",
 	TapSlop = "TapSlop",
 	TapTime = "TapTime",
+	TargetSpacing = "TargetSpacing",
 	TouchHint = "TouchHint",
 	TouchLook = "TouchLook",
 	Unit = "Unit",

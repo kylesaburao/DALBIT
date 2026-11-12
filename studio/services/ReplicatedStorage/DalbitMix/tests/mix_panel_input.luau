@@ -6,6 +6,7 @@
 local MixConfig = require("../MixConfig")
 local MixNames = require("../MixNames")
 local MixState = require("../MixState")
+local DeckMath = require("../DeckMath")
 local Rules = require("../MixPanelInputRules")
 
 local Verb, Field, Deck = MixNames.Verb, MixNames.Field, MixNames.Deck
@@ -140,6 +141,22 @@ test(
 		expect(near(Rules.readoutBpm(beats, 0, 0) :: number, 120))
 		expect(near(Rules.readoutBpm(beats, 0.05, 0) :: number, 126))
 		expect(Rules.readoutBpm({ 0 }, 0, 0) == nil)
+	end
+)
+
+test(
+	"the BPM readout with NUDGE held bends by Nudge.Bend, as the server's effective BPM does (not by the whole nudge)",
+	function()
+		local beats = { 0, 0.5, 1, 1.5, 2 } -- 120 BPM
+		local own, tempo = 120, 0.05
+		for _, nudge in { 1, -1 } do
+			local shown = Rules.readoutBpm(beats, tempo, nudge) :: number
+			expect(near(shown, own * (1 + tempo + nudge * MixConfig.Nudge.Bend)), "the readout must bend by Nudge.Bend")
+			expect(
+				near(shown, DeckMath.effectiveBpm(own, tempo, nudge)),
+				"the readout must equal DeckMath.effectiveBpm"
+			)
+		end
 	end
 )
 

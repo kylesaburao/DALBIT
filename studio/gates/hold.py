@@ -5,7 +5,7 @@ runs" item 3, "The hold is a file the tools read" and "Landing during a hold").
 The director writes it with `tools/director/places.sh hold <suite>... [--reason <text>] [--regen <tag>]` and removes it
 with `places.sh hold --clear`. It is HOLD_FILE (HOLD_FILE_ENV overrides the path, so a test never touches the real one), a
 JSON object with these keys:
-    KEY_SUITES  the held suites' names, matched as run_suites.py's --only matches: a suite is held when its name holds
+    KEY_SUITES  the held suites' names, matched as run_suites' --only matches: a suite is held when its name holds
                 one of them (seoul_plan_check holds context/tests/seoul_plan_check.py); an empty list holds no suite
     KEY_USER    who set it ($USER)
     KEY_WHERE   where it was set (the git worktree, else the directory)
@@ -16,9 +16,10 @@ JSON object with these keys:
 A missing file is no hold. A file that can't be read, isn't JSON or lacks a key is HoldError, never "no hold".
 
 Who reads it:
-- run_suites.py refuses a run (hold_refusal) when a selected suite is held, or reaches a held one, and refuses a full run
-  unless the hold holds no suite. A suite reaches another when its closure (`tools/rs/bin/which_suites --reach`, the
-  closure which_suites lists by) reads that suite's own script, so it runs that suite's code.
+- run_suites (tools/rs/bin/run_suites, through the whichsuites crate's port of this file) refuses a run (hold_refusal)
+  when a selected suite is held, or reaches a held one, and refuses a full run unless the hold holds no suite. A suite
+  reaches another when its closure (`tools/rs/bin/which_suites --reach`, the closure which_suites lists by) reads that
+  suite's own script, so it runs that suite's code.
 - which_suites (tools/rs/whichsuites, its `hold` module reading this file as read_hold does) leaves the held and
   reaching suites out of its run line, one line each, and prints the hold's line and the landing verdict: a branch
   touching a Kit file, Plan.luau, studio/context/ or studio/build/, show data or a numerics input lands after the clear,
@@ -52,7 +53,7 @@ KEY_REGEN = "regen"
 TEXT_KEYS = (KEY_USER, KEY_WHERE, KEY_REASON, KEY_SINCE)
 SUMMARY_FLAG = "--summary"
 
-HOLD_EXIT = 3          # run_suites.py and seoul_plan.py exit with this when the hold refuses them
+HOLD_EXIT = 3          # run_suites and seoul_plan.py exit with this when the hold refuses them
 UNREADABLE_EXIT = 2    # this script's exit when the hold file can't be read
 SUITE_SEPARATOR = ", "
 NO_SUITES = "no suites"
@@ -162,7 +163,7 @@ def reach_text(reach: Reach) -> str:
 
 def hold_refusal(hold: Hold, only: bool, selected: list[str],
                  closure: Callable[[list[str]], Mapping[str, Iterable[str]]]) -> str | None:
-    """The one refusal line run_suites.py prints for a run of selected (only: an --only run), or None to run. A hold that holds no
+    """The one refusal line run_suites prints for a run of selected (only: an --only run), or None to run. A hold that holds no
     suite refuses nothing; else a full run is refused, and an --only run when held_in finds a held suite. closure is called
     only then."""
     if not hold.suites:

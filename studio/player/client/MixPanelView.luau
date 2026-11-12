@@ -11,23 +11,28 @@
 --     view.render(state, now, extras)  puts the decoded state and the flags on the frames: knob and fader values (the DJ's
 --                                 own held values first), hot cue pads lit, the PLAY and PHONES lit states, the deck name
 --                                 rows (BPM, TEMPO, time, track title, air tag), LOAD AGAIN TO REPLACE while the flag's time
---                                 is ahead, the SYNC flash, the rating word. extras: Extras
+--                                 is ahead, the SYNC flash, the rating word, each jog (MixPanelJog: its ring lit on air,
+--                                 MixPanelAir.onAir; unavailable on a deck another player holds). extras: Extras
 --     view.frames[name]           the GuiObject of an element; onCreate(name, frame, entry) is called once as each is made
 --     view.value(name)            the value shown on a knob or fader (0..1); before the state gives one, its default
 --                                 (MixPanelPieces.defaultValue)
 --     view.setValue(name, v)      a knob or fader's shown value (the DJ's drag)
---     view.setFocus(name?)        the gamepad focus ring
+--     view.setFocus(name?, side?) the gamepad focus ring; on a jog, side (MixJogRules.Side) is the focused half's ring
 --     view.slots(ledDim) -> Slots the Frames MixWave draws into: per deck waveform, overview and the meter's cells (bottom
 --                                 up), the phase meter and its readout. The Frames persist across layouts
 --     view.destroy()
 -- Slot Frames are never recreated, so a mounted MixWave keeps its Frames when the layout changes.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixPanelView. Mirror of studio/player/client/MixPanelView.luau.
+local Players = game:GetService("Players")
+
 local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
 local HudText = require("./HudText")
 local MixDanger = require("./MixDanger")
+local MixPanelJog = require("./MixPanelJog")
 local DeckMath = require("../DalbitMix/DeckMath")
 local MixConfig = require("../DalbitMix/MixConfig")
+local MixJogRules = require("../DalbitMix/MixJogRules")
 local MixPanelAir = require("../DalbitMix/MixPanelAir")
 local MixNames = require("../DalbitMix/MixNames")
 local MixPanelClientConfig = require("../DalbitMix/MixPanelClientConfig")
@@ -68,7 +73,7 @@ export type View = {
 	render: (MixState.MixState?, number, Extras) -> (),
 	value: (string) -> number,
 	setValue: (string, number) -> (),
-	setFocus: (string?) -> (),
+	setFocus: (string?, MixJogRules.Side?) -> (),
 	slots: (number?) -> Slots,
 	destroy: () -> (),
 }
@@ -142,6 +147,7 @@ type Piece = {
 	rail: Frame?,
 	label: TextLabel?,
 	corner: UICorner?, -- a plate's or handle's corners, sized again on each layout as the scale changes
+	jog: MixPanelJog.Jog?,
 }
 
 local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate): View
@@ -166,6 +172,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 	local scale = 1
 	local warned: { [string]: boolean } = {}
 	local ringRole = HudText.RingRole
+	local unavailable: { [string]: boolean } = {} -- a jog on a deck another player holds (a B2B partner's)
+	local me = Players.LocalPlayer.UserId
+	local jogLook = MixPanelJog.look()
 	local flashUntil: { [string]: number } = {}
 	local seenRefusal: { [string]: number } = {}
 
@@ -190,11 +199,14 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		if lit[name] == true then
 			role = ringRole.Lit
 		end
-		if focused == name then
-			role = ringRole.Strong
+		if focused == name and entry.kind ~= Kind.Jog then
+			role = ringRole.Strong -- a focused jog shows its half's ring instead (MixPanelJog.focus)
 		end
 		if entry.role == Role.Danger and danger == nil and role == ringRole.Rest then
 			role = ringRole.Strong -- without a danger ring colour the button still stands out
+		end
+		if unavailable[name] == true then
+			role = ringRole.Disabled
 		end
 		local ring = piece.ring :: UIStroke
 		HudText.ringRole(ring, role)
@@ -316,11 +328,10 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		elseif k == Kind.Button then
 			return makeButton(name, entry)
 		elseif k == Kind.Jog then
-			local frame = Instance.new("Frame")
-			glass(frame)
-			frame.Active = true
-			HudLook.corner(frame)
-			return { frame = frame, ring = HudText.ring(frame, ringRole.Rest) }
+			local jog = MixPanelJog.new(scope, function(): boolean
+				return root.Visible
+			end)
+			return { frame = jog.frame, ring = jog.ring, jog = jog }
 		elseif k == Kind.Text then
 			-- one row: a long title is cut at its own field's end, never run into the next field
 			local label = HudText.new("TextLabel", nil, { text = entry.text, size = HudText.Size.Label })
@@ -452,6 +463,8 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 				arrangeFader(piece, entry.rect)
 			elseif entry.kind == Kind.Meter then
 				arrangeMeter(piece, entry.rect, entry)
+			elseif piece.jog ~= nil then
+				piece.jog.layout(entry.rect.w, scale)
 			elseif piece.label ~= nil then
 				HudText.scale(piece.label, scale)
 			end
@@ -508,7 +521,33 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 	end
 
-	local function renderDeck(id: string, now: number, extras: Extras, deck: MixState.DeckState)
+	-- a deck's jog: lit on air, the MixJogRules face of its state; unavailable on a deck another player holds
+	local function renderJog(id: string, deck: MixState.DeckState, pos: number, duration: number?, onAir: boolean)
+		local name = MixPanelNames.deck(id, DeckPart.Jog)
+		local piece = pieces[name]
+		if piece == nil or piece.jog == nil then
+			return
+		end
+		local owned = deck.owner == me
+		if unavailable[name] ~= not owned then
+			unavailable[name] = not owned
+			paintRing(name)
+		end
+		setLit(name, owned and onAir)
+		local face = MixJogRules.face({
+			deck = id,
+			owned = owned,
+			loaded = deck.track ~= MixNames.Encoding.NoTrack,
+			position = pos,
+			duration = duration,
+			cue = deck.cue,
+			nudge = deck.nudge,
+		}, jogLook)
+		piece.jog.render(face, { deck = deck, duration = duration })
+	end
+
+	-- louder: the server's held louder deck (MixState.louder), which ON AIR follows
+	local function renderDeck(id: string, now: number, extras: Extras, deck: MixState.DeckState, louder: string?)
 		local deckName = if id == Deck.A then Words.DeckA else Words.DeckB
 		setText(MixPanelNames.deck(id, DeckPart.Name), deckName)
 		local flags = extras.flags[id]
@@ -534,16 +573,16 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 		setText(MixPanelNames.deck(id, DeckPart.Time), timeText)
 		local load = extras.loads[id]
-		setText(
-			MixPanelNames.deck(id, DeckPart.Air),
-			MixPanelAir.word({
-				deck = id,
-				rated = extras.rated[id],
-				nextDj = flags ~= nil and flags.nextDj,
-				load = load,
-				levels = extras.levels,
-			})
-		)
+		local air: MixPanelAir.Input = {
+			deck = id,
+			rated = extras.rated[id],
+			nextDj = flags ~= nil and flags.nextDj,
+			load = load,
+			levels = extras.levels,
+			louder = louder,
+		}
+		setText(MixPanelNames.deck(id, DeckPart.Air), MixPanelAir.word(air))
+		renderJog(id, deck, pos, duration, MixPanelAir.onAir(air))
 		local notice = MixPanelNames.deck(id, DeckPart.Notice)
 		local noticeWord = MixPanelAir.notice(load, flags ~= nil and flags.loadAgainUntil > now)
 		if noticeWord ~= nil then
@@ -577,7 +616,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			return
 		end
 		for _, id in Deck.Ids do
-			renderDeck(id, now, extras, state.decks[id])
+			renderDeck(id, now, extras, state.decks[id], state.louder)
 			local channel = state.channels[id]
 			for _, part in MixPanelInputRules.listOf(MixPanelNames.ChannelPart) do
 				local v = channelValue(channel, part)
@@ -603,11 +642,19 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		showValue(name)
 	end
 
-	local function setFocus(name: string?)
+	local function setFocus(name: string?, side: MixJogRules.Side?)
 		local before = focused
 		focused = name
 		if before ~= nil then
 			paintRing(before)
+			local jog = if pieces[before] ~= nil then pieces[before].jog else nil
+			if jog ~= nil then
+				jog.focus(nil)
+			end
+		end
+		local jog = if name ~= nil and pieces[name] ~= nil then pieces[name].jog else nil
+		if jog ~= nil then
+			jog.focus(if side ~= nil then side else MixJogRules.Side.Minus)
 		end
 		if name ~= nil then
 			paintRing(name)

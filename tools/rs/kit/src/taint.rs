@@ -31,6 +31,15 @@ pub(crate) struct Trace {
     replayed: BTreeSet<TraceId>,
     /// Tables this trace marked throughout: nothing is assigned during a trace, so their trees are already marked.
     tainted: BTreeSet<TableId>,
+    /// Writes keyed by a loop's key variable, marked on the keys their walked table held (`crate::walk_keys`).
+    pub(crate) narrowed: Vec<Narrowed>,
+}
+
+/// A write `target[k]` with `k` one of `walked`'s keys, marked on `keys`, the keys `walked` held then.
+pub(crate) struct Narrowed {
+    pub(crate) target: TableId,
+    pub(crate) walked: TableId,
+    pub(crate) keys: BTreeSet<Key>,
 }
 
 impl Trace {
@@ -53,6 +62,7 @@ impl Machine<'_> {
             visited: BTreeSet::new(),
             replayed: BTreeSet::new(),
             tainted: BTreeSet::new(),
+            narrowed: Vec::new(),
         }
     }
 
@@ -101,6 +111,12 @@ impl Machine<'_> {
             e.keys.push((t, key.clone()));
         });
         self.heap.taint_key(t, key, &trace.taint);
+    }
+
+    /// Records that a value this trace made unknown may be any of `tables` (a value stored in a field it marked), so a
+    /// call or write through that value marks them throughout. Nothing is marked now.
+    pub(crate) fn may_be(&mut self, tables: Vec<TableId>, trace: &Trace) {
+        self.record(trace, |e| e.may_be.extend(tables));
     }
 
     /// Marks local `id` as changed; as for a field, a replay marks the table it held.

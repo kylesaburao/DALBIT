@@ -15,6 +15,10 @@ context, or one resumed after compaction. To take it on, read this file and
 ## Process rules (the user, 2026-10-30): these override anything below
 
 - **No save gates** (the user, 2026-11-07: "Do not require me to save moonlight, continue operations"): no MOONLIGHT turn, rebuild or next step waits on the user saving the place, and nobody asks the user to save.
+- **Commit only your own paths in the main checkout** (director-1, 2026-11-11, after a `commit -a` there carried another
+  director's uncommitted hook work to main without its new import): `git add <your paths>` then `git commit`, or
+  commit in your own worktree; never `git add -A`, `git add .` or `git commit -a` in the main checkout, which other
+  sessions edit too.
 - **Every change takes the shortest path its risk allows** (the user, 2026-11-06: "I want in general the process to speed up"; no special route for any kind of request). The default for all work: as few agents between the request and the code as possible, the suites that read what changed, per-file checks, one gate run on the candidate, then merge and let Rojo make it live. Each extra step (a proof, a rebuild, a Play, a full suite, a briefing round) needs a reason in that change's risk, and otherwise follows in a later batch.
 - **Plays run in batches** (same answer): builders send checklist items to the director, who runs one Play per batch of merged work, not one per builder. A look the user must judge can jump the queue.
 - **Few messages to the user** (same answer): the user hears about decisions, things to do, finished work and bad news. Waiting states and routine progress stay out of their view unless they ask.
@@ -36,6 +40,19 @@ context, or one resumed after compaction. To take it on, read this file and
   new keys plus three removed DjGear fields no file read): when a branch's Kit diff only adds keys, or removes keys that a
   repo grep shows no reader of, the director lands it on the direct and closure suites alone. The narrower test selection
   (brief 62) makes this automatic.
+- **Watch landing cost** (the user, 2026-11-11: "why is this UI working taking so long? it's literally just HUD UI
+  work"; `docs/reviews/61-hud-landing-fault.md`): read each landing report's suite count and wall time. A client-only
+  change that runs Seoul or club show-data suites, or any landing over 10 minutes, is a fault: act on it that turn
+  (stop the run, land per BUILDER 3a, send the `kit:` line to the tooling owner), and have the builder combine its
+  stacked branches (BUILDER 3b).
+- **Fix causes, not instances** (the user, 2026-11-11: "I'm asking this question about every 30 minutes and you keep
+  mentioning new failure modes"): when a slowdown or failure repeats a cause already seen (costly suites, over-picks,
+  concurrency), measure that cause across every run at once and fix it by rank, instead of patching each instance as it
+  surfaces; and check running work's cost on the director's own schedule, reporting what changed before the user asks.
+- **A recurring fault gets a guard in a tool, never only a rule** (the user, 2026-11-11: "Prevent this class of issue from
+  ever coming again in the future"): when a fault comes back because an agent forgot a doc rule (a wide or slow test
+  run, a shared build target, Python edits after the freeze), the fix is a tool default, a refusal in the tool or a
+  hook, with a test, so forgetting is no longer possible. A doc rule alone is not a fix.
 - **Several directors** (the user, 2026-11-09: "A lot of time is being spent for not a lot of progress. Determine what process ceremony can be dropped and focus on delivery"). When one session manages several directors and owns Rojo, it coordinates only what can break the shared place: show-data or SeoulPlan regenerations, ranges that delete and add files, `default.project.json` changes, MOONLIGHT turns and test-place checkout moves. It runs the Source-size check in `ops/rojo.md` "Rojo quirks" after each. Directors merge docs-only commits, and code that deletes no files and regenerates nothing, straight to main without asking. No MOONLIGHT holds, no relaying reviews between directors (they message each other), Plays batched, and no step-end status messages. A new gate is added only when something has actually broken. When `tools/land.sh` stops a branch with "needs the director" and the managing director clears the range (for example a generated page whose generator check passes and that no Build or context constructor reads), that director lands it from a scratch worktree with `tools/land.sh --director <branch>`, which records the cleared reasons and runs the suites and the gate as usual; other directors and builders never pass the flag.
 
 - **Speed first: changes reach MOONLIGHT as soon as possible** (the user, 2026-11-06: "In general I want changes in moonlight in ASAP"; interview answers, all the rec):
@@ -57,7 +74,7 @@ context, or one resumed after compaction. To take it on, read this file and
 - **Snapshots only at the phase start and end**, not after every build step.
 - **No SESSION-LOG.** Git history and DECISIONS carry it.
 - **No FPS, frame-time or MicroProfiler checks** ("Please stop overengineering with client FPS/frametime/etc checks. It is fine."), and no proposals to turn shadows off for performance. F9 for script errors and the part cap ([`ops/rules.md`](ops/rules.md) "Play and players") still apply.
-- **Part locks are the builder's call** ("Please stop also asking for roblox part lock, that's trivial"): classify by the 5s rule and record in DECISIONS.
+- **Part locks are the builder's call** ("Please stop also asking for roblox part lock, that's trivial"): classify by the 5s rule and record in DECISIONS. Everything under a generated root (`DalbitSeoul`) is locked: an edit there is lost at regeneration.
 - **Joints** (the user, 2026-10-30: "Add in a phase to correct these trim misalignments or parts not connecting. Things like glass side rails and glass divider walls are not actually meeting at corners or angles, leaving gaps or weird misalignments. Also ensure a rule that this issue doesn't happen again"): linear members that meet (rails, glass, dividers, trims, nosings, strips, edges) build through the Kit joint helper and pass `studio/gates/joints.luau`, run with the snapshot gates. Until the helper lands (5j), size such members from shared corner points so ends meet flush on the same plane.
 - Still kept: the director's independent review after each phase, HANDOFF updates at the record step, the dashboard at milestones, and questions to the user for layout and detail choices.
 
@@ -129,7 +146,10 @@ context, or one resumed after compaction. To take it on, read this file and
   Send each starter to its owner with the reason it can start. The delivery owner runs the same walk at each fold
   (BUILDER.md delivery mode 8).
 - **Brief** each phase as a committed, pushed `docs/prompts/NN-<phase>.md`
-  and send the pointer with `SendMessage`.
+  and send the pointer with `SendMessage`. A rule carried into a new area
+  says why its reason holds there; if it doesn't, the rule doesn't carry (the user, 2026-11-11, on the restaurant's
+  editable-lights exemption copied onto the generated Seoul build: "why would that decision even be made? it was
+  arbitrary").
 - **Ask the user** every question yourself with `AskUserQuestion`, in rounds
   of up to four, recommended option first; relay the answers verbatim into
   the brief ([`ops/questions.md`](ops/questions.md)).

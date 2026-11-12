@@ -11,10 +11,33 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 
 - `cargo build` builds every crate to `target/` (gitignored); binaries land in `target/debug/`, or `target/release/`
   with `--release`.
-- `./check.sh` runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`, stopping at the
-  first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`fmt`, `clippy` or `test`)
-  with the failing step's exit code. It passes `CARGO_BUILD_JOBS` through: set `CARGO_BUILD_JOBS=2` while the director
-  has announced a delivery regeneration (brief 62 rule 5).
+- Each worktree builds and tests with its own cargo target, never another checkout's (`CARGO_TARGET_DIR` unset for the
+  in-tree `target/`, or a folder of its own): cargo builds a workspace crate as one unit in every checkout that shares a
+  target and treats it as fresh by file times, so a shared target can test another tree's code (`docs/BUILDER.md`).
+- `./check.sh [--all]` runs `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` over the whole
+  workspace, then `cargo test` for only the crates the change touches and their reverse dependents, stopping at the
+  first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`select`, `fmt`, `clippy` or
+  `test`) with the failing step's exit code. It passes `CARGO_BUILD_JOBS` through: set `CARGO_BUILD_JOBS=2` while the
+  director has announced a delivery regeneration (brief 62 rule 5).
+- The `checkset` crate picks the crates (`cargo run -q -p checkset`), and check.sh prints its line first:
+  - **The change** is the workspace's paths in `git diff --name-only --no-renames <base>...HEAD`, its uncommitted
+    changes and its untracked files. The base is `CHECK_BASE` when set, else the merge-base with `origin/main`
+    (`tools/land.sh` runs check.sh after rebasing onto `origin/main`, so there the base is `origin/main`).
+  - **A crate changes** when a changed path lies in its folder (by `cargo metadata --no-deps`), or when a changed
+    wrapper in `bin/` names it on its `CRATE=` line (`bin/which_suites` → `whichsuites`). Its **reverse dependents**
+    are the workspace crates that depend on it by path, of any kind (normal, dev, build), transitively.
+  - `check.sh: testing <crates> (changed: <crates>; reverse dependents: <crates>)` runs
+    `cargo test -p <crate> ...` once for the set.
+  - `check.sh: testing everything (<reason>)` runs `cargo test --workspace`: with `--all`, when there is no
+    merge-base, or when a workspace-wide file changed (`Cargo.lock`, `rust-toolchain.toml`, the workspace's
+    `Cargo.toml`, `rustfmt.toml`, `clippy.toml` or `check.sh`).
+  - **Added crates** are the exception: when the workspace's `Cargo.toml` and `Cargo.lock` change only by added
+    `members` entries and added `[[package]]` tables (read structurally, base at the merge-base against the working
+    tree), the added crates count as changed. Any other change to them (a version, source, checksum or dependency
+    list of an existing package, a removed member, a profile, a workspace dependency, lints) or a file the strict
+    reader can't parse tests everything, with the reason after the file names.
+  - `check.sh: testing nothing (no crate changed)` runs no test: a change only to this README, a wrapper naming no
+    crate or files outside the workspace.
 
 ## Quality bar (brief 62 rule 4)
 
@@ -31,15 +54,16 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 
 | Crate | Binary | Replaces |
 |---|---|---|
-| `cache` | none (library) | nothing; the computed-result cache (`docs/ops/rules.md` "Computed-result cache"): sha256 fingerprints, crate code hashes for `build.rs` (a crate's sources and the workspace's `Cargo.lock`), and atomic entries at `<main checkout>/cache/<tool>/<item>.<fingerprint>.bin`, the one cache every worktree shares (`shared_root`, `Cache::open_shared`) |
+| `cache` | none (library) | nothing; the computed-result cache (`docs/ops/rules.md` "Computed-result cache"): sha256 fingerprints, crate code hashes for `build.rs` (the sources of a crate and of every path dependency in its `[dependencies]` closure, read from the manifests, and the workspace's `Cargo.lock`), and atomic entries at `<main checkout>/cache/<tool>/<item>.<fingerprint>.bin`, the one cache every worktree shares (`shared_root`, `Cache::open_shared`) |
 | `checks` | none (library) | nothing; the plan generators' check tiers (a checked-in tier table of blocking, warning and retired checks with named exception pairs; a retired check can't be reported), their PASS, FAIL, WARN and EXCEPTED lines (only a failure's line holds FAIL, only a warning's WARN), the tally, the summary and the exit code. `tables/seoul.tiers` is the Seoul plan's table from the user's check review (brief 62), hand-curated, until a seoul crate takes it |
+| `checkset` | `checkset` (run by `check.sh`) | nothing (a new tool): the crates `check.sh` tests for a change, the changed crates and their reverse dependents ("Build and check" above) |
 | `common` | none (library) | nothing; it shares `studio/gates/machine_lock.py`'s pool, so Python and Rust runs take slots from one pool |
 | `datum` | none (library) | nothing; layer 0 of the construction graph: `studio/context/context_plan.py`'s values the plan generators read (its constants, `TOWERS`, `DESIGNS`, `TIER`, `OWN`, `DETAIL`, `CITY`, `TAXI_ROUTES`, `P` through `kit` and what derives from it, and the helpers `rect`, `extents`, `rect_dist`, `catmull`) as typed values with Python's bits (CPython's `math` through `geom::pymath`, re-exported), each a fingerprinted graph source item; a live parity test against the Python |
 | `gate` | `code_quality` (run as `tools/rs/bin/code_quality`) | `studio/gates/tests/code_quality_test.py`: the code-quality gate, incremental and cached, its output byte for byte the Python's |
-| `geom` | none (library) | nothing: the shared construction kernel (vectors, the output lattice, row frames, solids, SAT, GJK, `cut_linear` whose kept pieces never overlap a keep-out deeper than `tol` under SAT, `cut_linear_prepared` on prepared keep-outs with the same results, `Prepared` solids built once for repeated SAT and GJK tests, and `pymath`, CPython 3.9's `hypot`, `radians` and `degrees` with the Python's bits for ported code), pure, no I/O; an optional `serde` feature (off by default) derives serde on the values a `Solid` holds |
+| `geom` | none (library) | nothing: the shared construction kernel (vectors, the output lattice, row frames, solids, SAT, GJK, `cut_linear` whose kept pieces never overlap a keep-out deeper than `tol` under SAT, `cut_linear_prepared` on prepared keep-outs with the same results, `Prepared` solids built once for repeated SAT and GJK tests, and `pymath`, CPython 3.9's `hypot`, `dist`, `radians`, `degrees`, `isclose`, float `%`, `divmod` and `math.remainder`, and `round` (`pyround`, the output lattice's rounding) with the Python's bits for ported code), pure, no I/O; an optional `serde` feature (off by default) derives serde on the values a `Solid` holds |
 | `graph` | none (library) | nothing; the shared build engine: element nodes keyed by fingerprints, early cutoff, a parallel deterministic executor on the machine pool, and the manifest |
 | `keepout` | none (library) | nothing: keep-outs for every plan generator (`docs/ops/rules.md` "Construction architecture"): `KeepOut` (owner, a named class, its solid grown by a named clearance), a `Registry` on `spatial`'s grid answering in key order with each solid prepared once, keep-out tiles for the graph (`TileGrid`, tile node ids and inputs through `graph::tile_inputs`, `TileKeepOuts`, merging), placement by construction (`clear_linear` on the prepared solids, `clear_panel`, `first_clear`) and the `violations` assertion, with one overlap predicate shared by placement and checks; serde values for the graph cache (it turns on geom's `serde` feature), pure, no I/O |
-| `kit` | none (library) | nothing; Kit's values (`studio/build/Kit.luau`, its sibling modules as `studio/gates/kit_source.py` lists them, and `Plan.luau`) read statically as typed values by path, each with a fingerprint of the source text that decides it; a value Kit only knows when it runs is a typed error naming its line |
+| `kit` | none (library) | nothing; Kit's values (`studio/build/Kit.luau`, its sibling modules as `studio/gates/kit_source.py` lists them, and `Plan.luau`) read statically as typed values by path, each with a fingerprint of the source text that decides it; a value Kit only knows when it runs is a typed error naming its line; `Kit::load_module` reads another module the same way (Context.luau's finish table), and a loop's write keyed by the keys of a known table marks only those fields |
 | `luaupage` | none (library) | nothing; the generated Luau data pages every plan generator writes: a value model, a writer already in StyLua's format for the repo's `stylua.toml` (no StyLua per run), paging under a byte cap at element boundaries, and the reader (the diff report's and the Roof-first inputs') |
 | `mcheck` | `mcheck` | nothing (a new tool): the check-in tool of brief 63; each call appends one status event to its writer's journal (`<main checkout>/status/journal/<writer>.jsonl`, flock, one write, fsync) and notifies the dashboard (`tools/dash/server.py`) within 200 ms, never blocking or failing on it; `mcheck flush` copies the journals to the append-only `progress` branch, commits and pushes |
 | `mjob` | `mjob`, `mwait` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does |
@@ -49,9 +73,19 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `plandiff` | none (library) | nothing: the per-element diff report (brief 62 item 3): two plans' parts matched inside each element (shape, finish, size within a tolerance, then nearest solid), parts added, removed, moved more than `MOVE_TOL` (0.1 stud), turned or reflagged (lock flags differ), joined counts (touching blocks joined as `seoul_rows_compact.py` joins rows), region groups and named cases, as a text report and a CSV, deterministic, pure, no I/O |
 | `poly` | none (library) | nothing: the plan generators' 2D polygon operations on `geom`'s `Vec2` (areas, convexity, point tests, clipping, convex differences, mitred offsets, ear clipping and convex parts, the strip fill, the rect cuts and box algebra), ported by name, pure, no I/O |
 | `pyrandom` | none (library) | nothing; CPython 3.9's `random.Random` reproduced exactly (MT19937, int and str seeds and the methods the plan generators call), so seeded parts don't move between the Python and Rust plans |
-| `seoul-core` | none (library) | nothing: what every Seoul section crate shares: the archive (typed objects with their source lines, scene constants, lookups), `context_plan.py`'s GROUND_Z, M_PER_STUD and FALL_Z from `datum` with its fingerprints, `Ctx`'s frame helpers, the `seoul_rows` row model element-local on the lattice with its writer, element ids and rows, page assembly in element-id order with the Elements table and the part ledger, the page decoder and element split, per-element compaction and the tolerance table |
+| `pysource` | none (library) | nothing: test support only (a dev-dependency, never a runtime one): a Python module's top-level constants read from its text (multi-line statements, tuple targets, strings, tuples, `dict(...)`, `max`/`min`, arithmetic over bound names, annotated assignments, class attributes; a statement's line and text, a top-level `def`'s line, an expression's number and string literals), so a port's drift test fails when a ported constant or formula no longer matches its Python source |
+| `seoul` | `seoul` | nothing yet (it replaces `studio/context/seoul_plan.py` once every section is ported): the Seoul plan generator's binary, the layered element run; a stub until its package lands |
+| `seoul-core` | none (library) | nothing: what every Seoul section crate shares: the archive (typed objects with their source lines, scene constants, lookups), `Frames`: `context_plan.py`'s GROUND_Z, M_PER_STUD and FALL_Z from `datum` (a node reads them as datum's items) and `Ctx`'s frame helpers, the `seoul_rows` row model element-local on the lattice with its writer, element ids and rows, page assembly in element-id order with the Elements table and the part ledger, the page decoder and element split, per-element compaction and the tolerance table; element nodes (`node`: `ElementOut`, a section's layers as `SectionLayer`, `link`, `Inputs`, `element_node`) and a row's solid (`rows::geometry::solid_of`); the cross-section fact types (`facts`: rig envelopes and member faces, `TowerKey`, placed forms, stone specs with their `FaceKit`, joints, the Shell, the Roof's) and the datum constants (`consts`, one module per Python file: the roof dims, the seat, the stadium dims, drum, wall and forks, NEEDLE's shaft, the towers' and production's values; each a Rust constant under its Python name citing its file and line, keyed by the code hash and checked against the Python by a test only; Kit values by path at run time); Python's `round` (`pyround`, re-exported from `geom::pymath`); the graph source ids every section reads (`archive.<id>`, `kit.<path>`, `context.<path>`, `datum.<NAME>`); the finish keys (`finishes`: `P:`, `F:` and `K:` keys resolved through `kit` to `seoul_rows_finish`'s material and transparency, each a fingerprinted source item, a node's declared `FinishSet` that a writer made `with_finishes` enforces, and the compaction's `Opaque` predicate); the peer-page reader (`peers`: a section's committed pages as `PageTexts`, its Parts rows classed by the caller's classifier, Towers' terraces, Production's rig and fixtures) with the one Towers classifier its readers share (`peers::towers`: `tower_tag`, `role_of` and the Towers classes) |
+| `seoul-facades` | none (library) | nothing: the Seoul towers' facades (GUST, NEEDLE, SKY GATE) from the accepted facade study (`docs/detail-notes/64/facade-3d.html` at eeda0bd9d, `docs/detail-notes/64/rust-facades.md`): its names (the study's material keys, towers and build order, builders and helpers, element ids, the Towers check ids and keep-out classes); stage 1, the study ported as written: the kernel (the LCG, JS math, the r128 `Matrix4`, the plan polygons), the `Tower` sink with tagged pieces and the primitive records (`Prim`) the lowering reads, the primitives and shared pieces, the sites and the stadium's envelope, the three builders (`build_gust`, `build_needle`, `build_gate` with the park), the ceiling painting and the lit rooms on the glass faces; stage 2's `MapOutcome`; its oracle: the node harness and reference scripts in `oracle/` that run the study verbatim, the sampled per-tower exports and reference fixtures in `tests/fixtures/`, and the `PARK`, `CEIL`, `SITES` and `STADIUM` data cut from the spec to `data/` |
+| `seoul-production` | none (library) | nothing: Seoul's production section, ported node by node; today the rig's clearance boxes (`seoul_production.rig_envelopes`) as graph nodes, one per portal member and their list, with the Python oracle's dump script and a drift test holding its rig detail to the Python text |
+| `seoul-roof` | none (library) | nothing: the Seoul plan's Roof as graph elements (`docs/detail-notes/62/rust-roof.md`): its names (node kinds and layers, ids, the keep-out class table, row names, the curb widths), `ElementOut`, one node constructor per kind with its id and inputs, and one `register_*` per layer; filled: the page peers (`peers`: the committed Stadium, Towers and Production pages as classed solids, terraces, rig and fixtures, read by seoul-core's reader, with Towers rows classed by seoul-core's `peers::towers` and the fork-family and Production classes its own); a kind its package hasn't filled returns `RoofError::Unported` |
+| `seoul-roofshell` | none (library) | nothing: the roof Shell (`seoul_roof_geom.Shell`, `seoul_roof_window.py`, `seoul_roof_edge_slides.py`) built as seoul-core's `ShellData` fact and evaluated over it (`ShellEval`: S, its normal and frame, sectors, R and Z, the outline, spines, mouths, the return), with the sectors and window bridges found through bearing indexes, S's crease lines found from its breakpoints, and the edge beams' 1-D slides; pure, no I/O |
+| `seoul-stadium` | none (library) | nothing: the Seoul stadium's interface node `seoul.stadium.joints.all` (the three towers' joint records assigned to `GALLERIES` by each record's centre, `seoul_stadium.joints_at`), with its oracle test |
+| `seoul-towerkit` | none (library) | nothing: the kit towers' stone evaluator, pure functions over seoul-core's `TowerStoneSpec` that the Towers and Roof crates share: the face query (`seoul_towerkit_face.face_section` without cuts: the owned-piece union, the rhythm's slot edges, the bands' and collars' eaves), the eave law (`eave_ring`, `split`), the stone the roof reads (`stone_at`, `edge_stone_at`, `pushed`), `KitFins` and NEEDLE's fin law; its Python oracle is `oracle/dump_face_query.py` |
+| `seoul-towers` | none (library) | nothing: the Seoul towers' interface nodes `seoul.towers.form.<Tower>` (each tower's form law placed on its slid pad against the drum's joint line, `seoul_towerkit_form.place_on_pad`) and `seoul.towers.joint.<Tower>` (`seoul_towers_joint.joint`, read from the form), their sources, the oracle dump `oracle/dump_form_joints.py` with its ignored test, and a drift test of every ported Python constant; context_plan's values come through `datum`, Kit's through `kit` |
 | `spatial` | none (library) | nothing: one deterministic 3D index (a uniform grid over AABBs) for keep-outs and local checks |
-| `whichsuites` | `which_suites` (run through `bin/which_suites`), `which_suites_parity` | `studio/gates/which_suites.py` with `which_suites_kit.py`, whole: the suites to run for a diff, and with `--reach` the closure `run_suites.py` refuses a run under a hold by. `which_suites_parity` replays the parity cases on a reference build and this one to prove a change to what it selects |
+| `suites` | `run_suites` (run through `bin/run_suites`), `run_suites_parity` | `studio/gates/run_suites.py`, whole: runs every offline suite by its header's command on the machine pool, at byte parity when it switched, with light suites batched on one slot, a per-suite result cache (off by default) and per-suite times; `run_suites_parity` is its cache harness (replay, uncacheable) |
+| `whichsuites` | `which_suites` (run through `bin/which_suites`), `which_suites_parity` | `studio/gates/which_suites.py` with `which_suites_kit.py`, whole: the suites to run for a diff, and with `--reach` the closure `run_suites` refuses a run under a hold by. `which_suites_parity` replays the parity cases on a reference build and this one to prove a change to what it selects; also the library `suites` takes discovery and closures from |
 
 ### common
 
@@ -69,8 +103,8 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
   slots, and every other holder takes one slot and never waits while holding it. The lock file holds its holder's
   details; a taker that has to wait for it prints `waiting for the multi-slot lock <path>: one multi-slot taker at a
   time; held by <holder>` once (`MULTI_WAITING`). `take_many(0)` takes nothing and `take_many(1)` is a plain `take`
-  (a single taker can't hold and wait); more than the pool's size is an error. Python's users (`machine_lock.py`,
-  `run_suites.py`) take one slot per process, so they need no change and never touch the multi-take lock.
+  (a single taker can't hold and wait); more than the pool's size is an error. Python's users (`machine_lock.py`'s
+  callers) take one slot per process, so they need no change and never touch the multi-take lock.
 - `runlog`: a run's log (`RunLog`, open in append mode), whose final line is the run's DONE line, and the wait
   command a caller prints. `RunLog::writer` hands out another append handle (a child's stdout and stderr).
 - `status`: the `<log>.status` file (`StatusFile` writes it; `parse` and `read` read it).
@@ -96,16 +130,15 @@ baseline file, messages, exit codes and modes are the Python's, and its output i
 abbreviations included (`--rebase` is `--rebaseline`), plus `--full`. The crate docs (`gate/src/lib.rs`) are its
 contract. Run it from inside the repo: the repo is the working directory's git toplevel.
 
-Every caller runs it through `tools/rs/bin/code_quality`, a zsh wrapper in `which_suites`'s pattern: it builds the gate
-crate of the checkout it is run in (`cargo build --release -q -p gate` from that checkout's `tools/rs`, so with the
-pinned toolchain) into the machine's one shared build folder, `/private/tmp/moonlight-rs-target` (`CARGO_TARGET_DIR`
-replaces it when set), and under a lock in that folder hard-links the binary to a path of this checkout's own
-(`code_quality-trees/`), which it runs with the arguments in the working directory, so another worktree's build can't
-swap the binary between the build and the run. A failed build prints cargo's errors and exits with cargo's code; it
-never runs an older binary. When the last build came from the same checkout, the wrapper costs about 0.15 s (`--help`:
-0.16 to 0.19 s wall through it, 0.02 s from the binary, at a load average of 15; one run of five took 2.8 s, since the
-build folder and its cargo lock are every wrapper's); after another checkout's build, cargo rebuilds the gate crate
-(its dependencies stay built), about 3 s.
+Every caller runs it through `tools/rs/bin/code_quality`, a zsh wrapper, as `bin/run_suites` and `bin/which_suites`
+run theirs ("whichsuites" below): it builds the gate crate of the checkout it is run in (`cargo build --release -q -p
+gate` from that checkout's `tools/rs`, so with the pinned toolchain) into that checkout's own cargo target,
+`code_quality-trees/<checkout path, + for each />/target` in the machine's shared folder `/private/tmp/moonlight-rs-target`
+(`CARGO_TARGET_DIR` replaces the shared folder when set). Under a lock in the shared folder (`code_quality.lock`) it
+removes each checkout folder whose checkout path no longer exists, builds, hard-links the binary to
+`code_quality-trees/<checkout>/code_quality` and runs that link with the arguments in the working directory, so another
+worktree's build can't swap the binary between the build and the run. A failed build prints cargo's errors and exits
+with cargo's code; it never runs an older binary. A warm build is a no-op check; a checkout's first build is cold.
 
 - **An unusable cache is a miss.** A cache folder the gate can't create, list, read or write (a read-only folder, a
   sandbox that blocks writes) turns the cache off for the run with one `NOTE cache` line on stderr; every file is
@@ -166,6 +199,12 @@ didn't start) is one `mjob: error: <reason>` line in the log; the report and cle
 by a signal exits 128 plus the signal. An unknown check or missing required arguments is a usage error (exit 2) before
 any job folder is made. A setup failure once the log exists (the status or meta file not written, stdout closed)
 also ends the log on `DONE exit 125`. If mjob is killed, the OS frees its slot locks and the multi-take lock.
+Each stage of the status file is also a check-in (`mcheck::checkin` below; `runner::Config::checkin`): a start of the
+task `mjob:<job id>` (its pid and log; writer and owner `MCHECK_WRITER`, else `runner::CHECKIN_WRITER`, `mjob`), a step
+per stage (n of 5) and a done after the status's (`pass` on exit 0, else `fail`, with the job's sha when it resolved).
+The check runs with `MCHECK_TASK` set to that task, so its run_suites (`--log` in the job's folder,
+`checks::SUITES_LOG`) steps it; an mjob under a parent task writes only `mjob: <stage>` steps of it and passes the
+parent on.
 SIGTERM and SIGINT stop the job (`mjob::stop`, through signal-hook): mjob sends SIGTERM to the check's process group,
 then SIGKILL when anything of it is still alive after `stop::STOP_GRACE`; a stop while the slots are awaited or before
 the check starts means the check never starts. The report and cleanup still run, and the job ends on
@@ -175,8 +214,8 @@ The checks (`mjob checks`; one constant each in `mjob/src/checks.rs`, in the tab
 
 | Check | Command (in the job's worktree) | Slots mjob holds |
 |---|---|---|
-| `suites <name>...` | `python3 studio/gates/run_suites.py --only <n1> --only <n2> ...` (at least one name) | 0 (it takes its own) |
-| `full-suite` | `python3 studio/gates/run_suites.py` | 0 (it takes its own) |
+| `suites <name>...` | `tools/rs/bin/run_suites --log <jobdir>/run_suites.log --only <n1> --only <n2> ...` (at least one name) | 0 (it takes its own) |
+| `full-suite` | `tools/rs/bin/run_suites --log <jobdir>/run_suites.log` | 0 (it takes its own) |
 | `gate` | `zsh tools/rs/bin/code_quality` | 0 (it takes its own) |
 | `seoul-check` | `python3 studio/context/seoul_plan.py --check` | `WORKERS_MAX` of the job's `studio/context/seoul_fork.py` (an error if missing) |
 | `numerics` | `python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --check` | 1 |
@@ -268,6 +307,15 @@ mcheck flush [--if-due | --when-due]
   fsync and the notify attempt. Measured on the release build: about 11 to 13 ms a call from a linked worktree (a
   start, a step found by its start's owner, a step with `--writer`) and with `MCHECK_ROOT`, of which about 8 ms is
   starting a process; the same with the server down, with a listener up, and with a self-flush started.
+- **Check-ins from another tool** (`mcheck::checkin`, brief 63 item 2): `run_suites` and `mjob` link the crate and
+  check in from their own process, with no mcheck process: `CheckIn::begin` (a start, unless under a parent), `step`
+  and `done`. Events are written and delivered (`checkin::deliver`: the notify, then the self-flush through `mcheck` on
+  PATH, `checkin::SELF_FLUSH_PROGRAM`, when the notify failed) in order on a thread of their own, so the tool never
+  waits on the server; only `done` waits for the queued events. A check-in prints nothing and never changes the tool's
+  output or exit code; a value mcheck's command line would refuse is dropped. **The parent scheme:** a tool that
+  checks in hands its task to its children in `MCHECK_TASK` (`checkin::PARENT_TASK_ENV`); a tool that finds it set
+  opens no task of its own and records its stages as steps `<label>: <stage>` of the parent's task, and its end as the
+  step `<label>: done pass|fail`, with no start and no done. `tools/land.sh` exports its `land:<branch>`.
 - **The progress branch (brief 63 items 7 and 8):** `mcheck flush` copies journal lines not yet flushed into the
   worktree `<root's parent>/<root's name>-progress` of the branch `progress` (made when missing: from the local
   branch, else tracking `origin/progress`, else a new orphan branch), as `progress/<YYYY-MM-DD>/<writer>.jsonl` (the
@@ -434,23 +482,41 @@ tools/rs/target/release/which_suites_parity --reference <which_suites build> [--
 ```
 
 `which_suites` lists the suites to run for a diff; its crate docs (`whichsuites/src/lib.rs`, with `kitmap`'s for Kit)
-are the spec. Every caller (`tools/land.sh`, `run_suites.py`'s hold check, the docs' commands) runs it through the
-wrapper `bin/which_suites`, which builds the crate of the checkout it is run in with
-`cargo build --release -q -p whichsuites` into one target folder shared by every worktree, `/private/tmp/moonlight-rs-target`
-(outside every checkout, so a sandbox that blocks writes into one can't stop it; `CARGO_TARGET_DIR` replaces it when
-set), then runs
-it with the caller's arguments. The binary reads the repo of the current folder (`git rev-parse --show-toplevel`), so
-the tool that reads a tree is the one built from that tree. Cargo uplifts every worktree's build to the same
-`release/which_suites`, so under a lock (`which_suites.lock` in the target folder) the wrapper hard-links the binary it
-just built to `which_suites-trees/<checkout path>/which_suites` and runs that link: another worktree's build can't
-swap the binary between the build and the run. A warm build is a no-op check, about 0.16 s; a cold one builds the
-crate and its dependencies (about 20 s).
+are the spec. Every caller (`tools/land.sh`, the docs' commands) runs it through the wrapper `bin/which_suites`, which
+builds the crate of the checkout it is run in with `cargo build --release -q -p whichsuites`, then runs it with the
+caller's arguments. The binary reads the repo of the current folder (`git rev-parse --show-toplevel`), so the tool
+that reads a tree is the one built from that tree. Each checkout builds into a cargo target of its own,
+`which_suites-trees/<checkout path, + for each />/target` in the machine's shared folder
+`/private/tmp/moonlight-rs-target` (outside every checkout, so a sandbox that blocks writes into one can't stop it;
+`CARGO_TARGET_DIR` replaces it when
+set): cargo's unit for a workspace crate is the same in every checkout and is fresh by file times, so one target for
+every checkout runs another checkout's build whenever this checkout's files are older than that build (the `+` because
+rustc's strip fails under a path holding `%`). Under a lock in the shared folder (`which_suites.lock`) the wrapper
+removes each checkout folder whose checkout path no longer exists; then, under the checkout folder's own `lock`, so one
+checkout's cold build never holds up another's run, it builds, hard-links the binary to
+`which_suites-trees/<checkout>/which_suites` and runs that link. A warm build is a no-op check, about 1 s; a checkout's
+first build is cold and builds the crate and its dependencies (about 35 s under load, about 50 MB).
+`suites/tests/wrapper_tree_test.rs` checks the wrappers of `which_suites` and `run_suites` on two fixture checkouts.
+
+A Kit change whose every changed line is a value in a named section (`Block.Key`) runs only its own suites, the
+sections' kit-field readers, `prepared_freshness` and the gate (docs/BUILDER.md "Heavy runs" item 3a): the wide Kit
+set and the Seoul suites join only when a touched section, or one Kit computes from it, is read by a Seoul generator,
+a constructor or the show data (`kitrule`, `buildread`, `kitmap`'s `paths` and `sections`). Its `kit:` line says which
+part applied, and the run without the rule follows on the `wider` line.
 
 It reads the hold file as `hold.py` does (`MOONLIGHT_HOLD_FILE` overrides the path) and, under a hold, leaves out the
 held and reaching picks and prints the hold's line and the landing verdict (`hold`, `holdreport`; their one home).
-`--reach <suite>...` prints, per named suite, its name and each suite its closure reaches, tab-separated: run_suites.py
-reads it to refuse a run that reaches a held suite. Paths under `tools/rs/` and `tools/dash/` list no suite and never
-ask for the full suite: `check.sh` and `tools/dash/tests` check them, and a diff touching them prints a reminder. `analyze` is the pure core, on a `Tree` whose texts, bytes and real
+`--reach <suite>...` prints, per named suite, its name and each suite its closure reaches, tab-separated: the reach
+run_suites refuses a run by (walked in-process through the `closures` module). Paths under `tools/rs/` list no suite
+(but the process tools' smoke run, below) and never ask for the full suite: `check.sh` checks them, and a diff touching them prints a reminder. `tools/dash/` is a
+suite root beside `studio/`: its tests are suites named by their full paths, and a change there no suite is found to
+read runs all of them. The process scripts (`PROCESS_SCRIPTS`, `PROCESS_CRATES`: `tools/land.sh`,
+`tools/director/places.sh`, `studio/gates/machine_lock.py`, `studio/gates/hold.py`, run_suites and which_suites with
+their wrappers and crates) never ask for the full suite: a change lists their own tests (the suites whose test file
+reads one directly) and the smoke run (`process`): per runner kind (plain `luau`, `luau_bundle`, `python3`) the suite
+with the fewest closure files, on the `smoke` tier, which the counts line shows only when it lists one. A process
+script counts as read but isn't walked (its reads are the tools it drives). `analyze` is
+the pure core, on a `Tree` whose texts, bytes and real
 paths come from a `Source` (the disk, or a test's fixture). Its output was byte-identical to the Python tool it
 replaced on the parity corpus, and the `py` module keeps the CPython 3.9 behaviour that output is defined by:
 `posixpath`, text-mode reads (universal newlines, UTF-8 with replacement), `str.splitlines` and `isspace`, `shlex`,
@@ -469,6 +535,74 @@ cases (a temp hold file holding a picked, a reached and an unpicked suite or non
 and the stdout lines only one build printed (`- ` the reference's, `+ ` the new build's), then the counts, the first
 difference and both builds' average and maximum times, and exits 0 only when every case is byte-identical. Run it in
 the background with a log.
+
+### suites
+
+`run_suites` runs every offline suite (docs/ops/gates.md "Every offline suite"). Run it through its wrapper,
+`tools/rs/bin/run_suites [--only NAME ...] [--skip NAME ...] [--list] [--self-test-lock]`, which builds the crate of
+the checkout it is run in into that checkout's own target in the shared folder and runs that build, under the locks
+`bin/which_suites` takes (`run_suites.lock`, `run_suites-trees/<checkout>/lock`). It replaced
+`studio/gates/run_suites.py`, rewritten whole at byte parity: the same options, discovery, `--only`/`--skip` matching,
+hold refusal (hold.py's file and `MOONLIGHT_HOLD_FILE`), machine pool and full-suite lock (`common::machine_lock`,
+`MOONLIGHT_LOCK_HELD` to each suite), one process group per suite, the stop on SIGTERM and SIGINT (`STOPPED by
+signal ...`, exit 128 + n), timeouts, and the same lines in the same order; its usage and error lines name
+`run_suites`, as argparse prints them for that name.
+Its repo is the git top folder of the current folder.
+
+Discovery and closures have one owner, the whichsuites crate: this crate uses its `discover` (the suites and the run
+commands past the header), its `closures` module (the tree and suites as `--reach` reads them, each suite's reach,
+owned closures with `takes_kit`), `FULL_SUITE_FILES`, `KIT_FILES` and its CPython `py` helpers. The closures a run
+needs are walked in-process for the selected suites only: under a hold of suites for an `--only` run (the reach), and
+when `--cache`, `--known-red` or `--log` needs keys; a plain run walks nothing. Discovery lists `studio/` and
+`tools/dash/` (`SUITE_ROOTS`). The walk isn't cached: every suite's closures take about 0.6 s, and a key over the tree's contents would cost as much (reading the tracked tree is about
+0.6 s).
+
+What differed from the Python at the switch:
+- `--help` adds a section for the options the Python lacks; those options are left out of the usage line and match
+  only when written in full, so every command line the Python took parses and errs as it did, the usage and error
+  lines naming `run_suites`.
+- The hold's reach is the same walk `which_suites --reach` runs, in-process; when it can't list the repo, the run is
+  refused with the Python's `REACH_FAILED` line as which_suites' own error would fill it (exit 1, its
+  `which_suites: error: ` line). A failure of the which_suites wrapper itself (its build) has no in-process match.
+- A suite runs in a process group of its own (`process_group(0)`), not a new session: safe Rust has no `setsid`.
+- The hold is the whichsuites crate's port of hold.py (its CPython JSON errors included); a hold file that isn't
+  UTF-8 stops the run with an error line, where the Python's `read_hold` raises.
+
+Beyond the Python (none of it changes a line on stdout but `KNOWN RED`):
+- **Batched slot takes** (`batch`): a suite whose last measured run took at most `LIGHT_MAX_SECONDS` is light, and
+  consecutive light suites share one slot while their seconds add up to at most `BATCH_BUDGET_SECONDS`; a suite never
+  measured counts as light (`UNMEASURED_LUAU_SECONDS`) when its command is a plain `luau <test>`, else heavy. Each
+  suite's last seconds live in the shared cache (`cache/run_suites_times/`, keyed by its command), written by every run.
+- **Per-suite result cache** (`--cache`, off by default until the director turns it on; `--no-cache` wins): a suite
+  whose key (`key`: the code hash, the `luau`, `python3` and `sh` binaries and `sys.version`, `SUITE_ENV`, its name and
+  command, its closure's files and folders by content, `FULL_SUITE_FILES`, Kit's files when it takes Kit, each
+  `git:<ref>:<path>` blob, the ignored files under studio/ for a luau_bundle suite, the hold file when its closure holds
+  hold.py) has a stored result prints that result's lines without running; PASS and FAIL are stored alike, in the main
+  checkout's `cache/run_suites/`. A suite the scan marks always runs (`scan`: the time, unseeded randomness, entropy
+  or the network read by a language's own API in its own code, each file lexed in its language with comments and
+  string literals apart, and a shell script's here-documents and `-c` strings scanned as the language they feed; git,
+  cargo or rojo run from shell code or named at the start of a Python string; a whole-subtree read; and
+  `FORCE_UNCACHEABLE`, the gate's two suites). Every closure file is scanned, the shared infrastructure included; the
+  rule is static, with no exemption list. A pure formatter or linter (stylua, selene, luau-lsp) found the same way
+  doesn't stop caching: the key holds its binary by content, its `--version` and its configuration files.
+- **Known reds** (`--known-red`): a FAIL whose key has a FAIL stored at a commit on `main` (its key files all as that
+  commit has them) prints `KNOWN RED on main <sha>: <name>` in place of its FAIL line, counts as `, N known red on main`
+  in the DONE line and doesn't fail the run.
+- **`--log <path>`**: `<path>.status` (common's format; the stage names the last suite's seconds and slot wait, the
+  step counts suites done) and `<path>.times` (one tab-separated line per suite: name, `run` or `hit`, seconds, slot
+  wait, verdict, key, a hash of its lines). Each status change is also a check-in (`suites::checkin`, through
+  `mcheck::checkin` below): a start of the task `suites:<pid>-<start's unix seconds>` (its pid and log; writer and owner
+  `MCHECK_WRITER`, else `run_suites`), a step per stage with the status file's stage text (`lock` at step 0, then
+  `suites, last ...`), and a done (`pass` on exit 0, else `fail`, with `git rev-parse HEAD`); under a parent task, only
+  `run_suites: <stage>` steps of it. A plain run (no `--log`) checks in nothing; no check-in reaches stdout, stderr or
+  the log.
+
+`run_suites_parity` (never under `check.sh`; it runs real suites): `replay <run_suites binary> <scratch> <args file>
+<sha>...` runs a cached and a fresh run at each commit in a worktree of its own and checks they print alike (after
+masking the pool's waiting and taken lines, the self-test's pids, times and temp folder, and luau_bundle's temp folder)
+and that a key met at an earlier commit gives the same lines, starting cold (run it from a fresh `git clone
+--no-checkout`, whose `cache/` is its own; a hit at the first commit fails it); `uncacheable` lists the suites the
+cache never reuses, with the walk's seconds on stderr. Its byte-parity cases against the Python went with the Python.
 
 ## Installed binaries
 

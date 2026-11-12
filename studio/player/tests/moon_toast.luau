@@ -91,6 +91,13 @@ test("every kind has an icon, and the names are frozen", function()
 	eq(table.isfrozen(PATTERNS), true, "patterns")
 end)
 
+-- BC-MOON-17 (the Shop board, n1 "never a button"): the toast is a 36 px glass pill with no ring, its own pill size
+test("the toast's pill: PillSize Toast, 36 px", function()
+	local HudNames = require("../client/HudNames")
+	eq(HudNames.PillSize.Toast, "Toast", "a Toast pill size")
+	eq(Kit.Display.PillToastHeight, 36, "the board's 36 px")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("moon_toast: " .. table.concat(failed, ", "))

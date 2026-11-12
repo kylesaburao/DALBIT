@@ -12,8 +12,8 @@ pub const PALETTE_FILE: &str = KIT_MODULES[1];
 /// The suite runner the bundled tests go through (`BUNDLE_RUNNER`, studio/gates/run_suites.py:98).
 pub const BUNDLE_RUNNER: &str = "studio/gates/luau_bundle.py";
 
-/// The plain run line (`RUN_LINE`).
-pub const RUN_LINE: &str = "python3 studio/gates/run_suites.py";
+/// The plain run line (`RUN_LINE`): run_suites' wrapper, which builds the Rust runner from the checkout.
+pub const RUN_LINE: &str = "tools/rs/bin/run_suites";
 /// `FULL_REASON`.
 pub const FULL_REASON: &str = "run the full suite: ";
 /// `FULL_SHARED`.
@@ -73,19 +73,22 @@ pub const KIT_FILES: [&str; 3] = [KIT_MODULES[0], KIT_MODULES[1], KIT_FORWARDER]
 pub const BUILD_MOCK_MODULE: &str = "build_mock_test";
 /// The one shared-infrastructure file that is walked (luau_bundle imports long_string from it).
 pub const BUILD_MOCK_FILE: &str = "studio/gates/tests/build_mock_test.py";
-/// `FULL_SUITE_FILES`: shared test infrastructure.
-pub const FULL_SUITE_FILES: [&str; 8] = [
+/// `FULL_SUITE_FILES`: shared test infrastructure, which every suite (or every Kit reader) runs on.
+pub const FULL_SUITE_FILES: [&str; 6] = [
     BUNDLE_RUNNER,
     KIT_SOURCE_FILE,
-    "studio/gates/run_suites.py",
-    "studio/gates/machine_lock.py",
     BUILD_MOCK_FILE,
     "studio/npc/tests/kit.luau",
     "studio/npc/tests/kitload.luau",
     "studio/club/tests/KitShim.luau",
 ];
-/// Checks Kit's whole text against the numerics' hash (`EVERY_KIT_FIELD`).
+/// Listed for every Kit change (`EVERY_KIT_FIELD`): its check compares the digests of the Kit values the show compiler
+/// reads (generate_numerics.py's `Kit.luau#reads` entry), and which values those are only a compiler run can say, so no
+/// changed field's name can rule it out.
 pub const EVERY_KIT_FIELD: [&str; 1] = ["club/tests/prepared_freshness.py"];
+/// The Seoul suites' name prefix (studio/context/tests/seoul_*): docs/BUILDER.md "Heavy runs" item 3a runs them for a
+/// Kit change only when a touched section is build-read.
+pub const SEOUL_SUITES_PREFIX: &str = "context/tests/seoul_";
 
 /// `NUMERICS_TOOLS`.
 pub const NUMERICS_TOOLS: &str = "docs/detail-notes/45-precomputed-shows/tools";
@@ -115,10 +118,24 @@ pub const RUST_TOOLS_PREFIX: &str = "tools/rs/";
 /// `RUST_CHECK`.
 pub const RUST_CHECK: &str = "tools/rs/check.sh";
 
-/// The dashboard's tools (brief 63's server): their own tests check them, never run_suites.
-pub const DASH_TOOLS_PREFIX: &str = "tools/dash/";
-/// The dashboard tools' tests, each file run on its own.
-pub const DASH_TESTS: &str = "tools/dash/tests";
+/// The dashboard's tools (brief 63's server): a suite root ([`crate::discover::SUITE_ROOTS`]), so their tests are
+/// suites, named by their full paths.
+pub const DASH_TOOLS: &str = "tools/dash";
+
+/// The process scripts: the tools that land a branch, hold suites and run them, and the machine pool's Python side.
+/// A change to one runs its own tests ([`crate::process`]) and the smoke run, never the full suite or every suite its
+/// closure reaches: a suite reads them to run, not for what it checks. The Rust ones' crates are in [`PROCESS_CRATES`].
+pub const PROCESS_SCRIPTS: [&str; 6] = [
+    "tools/land.sh",
+    "tools/director/places.sh",
+    "studio/gates/machine_lock.py",
+    "studio/gates/hold.py",
+    "tools/rs/bin/run_suites",
+    "tools/rs/bin/which_suites",
+];
+/// The process tools' crates, under RUST_TOOLS_PREFIX: run_suites' and which_suites' (with the hold's Rust form).
+/// RUST_CHECK tests them; a change to one also gets the smoke run.
+pub const PROCESS_CRATES: [&str; 2] = ["tools/rs/suites/", "tools/rs/whichsuites/"];
 
 /// `SCOPE_ROOT_ALL`.
 pub const SCOPE_ROOT_ALL: &str = "studio";
@@ -136,6 +153,11 @@ pub fn ends_with_any(path: &str, exts: &[&str]) -> bool {
     exts.iter().any(|e| path.ends_with(e))
 }
 
+/// Whether a suite is a Seoul suite (SEOUL_SUITES_PREFIX).
+pub fn is_seoul_suite(name: &str) -> bool {
+    name.starts_with(SEOUL_SUITES_PREFIX)
+}
+
 /// Whether `path` is shared test infrastructure.
 pub fn is_full_suite_file(path: &str) -> bool {
     FULL_SUITE_FILES.contains(&path)
@@ -146,21 +168,24 @@ pub fn is_kit_file(path: &str) -> bool {
     KIT_FILES.contains(&path)
 }
 
-/// Whether `path` isn't walked for reads (`NOT_WALKED`): shared infrastructure but build_mock_test, Kit's files and
-/// the plan.
+/// Whether `path` isn't walked for reads (`NOT_WALKED`): shared infrastructure but build_mock_test, Kit's files, the
+/// plan, and the process scripts, whose reads are the tools they drive (land.sh names the gate, the show generator and
+/// whole folders), not the inputs of a suite that names or loads them.
 pub fn is_not_walked(path: &str) -> bool {
-    (is_full_suite_file(path) && path != BUILD_MOCK_FILE) || is_kit_file(path) || path == PLAN_FILE
+    (is_full_suite_file(path) && path != BUILD_MOCK_FILE)
+        || is_kit_file(path)
+        || path == PLAN_FILE
+        || PROCESS_SCRIPTS.contains(&path)
 }
 
-/// True for a path under DASH_TOOLS_PREFIX, which DASH_TESTS check instead of any suite.
+/// True for a path under DASH_TOOLS, whose own suites check it.
 pub fn is_dash_tool(path: &str) -> bool {
-    path.starts_with(DASH_TOOLS_PREFIX)
+    path.strip_prefix(DASH_TOOLS).is_some_and(|rest| rest.starts_with('/'))
 }
 
-/// True for a path checked outside run_suites (the Rust tools and the dashboard's tools): it lists no suite and gives
-/// no full-suite reason, only its reminder.
-pub fn is_self_checked(path: &str) -> bool {
-    is_rust_tool(path) || is_dash_tool(path)
+/// True for a process script or a path in a process tool's crate.
+pub fn is_process_script(path: &str) -> bool {
+    PROCESS_SCRIPTS.contains(&path) || PROCESS_CRATES.iter().any(|c| path.starts_with(c))
 }
 
 /// True for a path under RUST_TOOLS_PREFIX, which RUST_CHECK checks instead of any suite (`is_rust_tool`).

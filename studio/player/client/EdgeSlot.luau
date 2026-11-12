@@ -1,8 +1,8 @@
 --!strict
 -- Where a disc stands among the screen's right-edge discs (Kit.Display.EdgeButtons, README section 29), shared by every
 -- disc's client (the settings gear, Settings; the STAFF disc, SkyPanel; the dance disc, DanceHud; the emote disc,
--- EmoteWheel; the MOON disc, MoonHud; the photo disc, PhotoCamera) and driven by the offline tests
--- (studio/player/tests/edge.luau).
+-- EmoteWheel; the MOON disc, MoonHud; the photo disc, PhotoCamera; the DECKS disc, MixPanel through MixPanelEdge; the
+-- away copy, DalbitFood's AwayTimer) and driven by the offline tests (studio/player/tests/edge.luau).
 -- Which discs are present is the module's too: Kit.Display.EdgePresence names the discs that come and go and the
 -- LocalPlayer attribute true while each is shown (STAFF for staff); every other disc in EdgeButtons (DANCE among them)
 -- is always present. A client calls EdgeSlot.watch once (re-placing on every presence change) and EdgeSlot.place with
@@ -14,13 +14,32 @@
 -- The present discs stand in rows ButtonSize + ButtonGap apart (a pitch), ScreenMargin in from the right edge
 -- (Kit.Display's spacing system, whole Units, at the HUD scale), in EdgeButtons' order upward from the lowest, the
 -- column centred on the screen's vertical middle. A column holds the rows whose discs stay ScreenMargin inside the
--- screen's top and bottom (at least one). When the present discs don't fit one column at ButtonGap, the gap tightens
--- to RowGap (the spacing system's gap between buttons in a row), so a landscape phone holds every disc in one column;
--- when they don't fit at RowGap either, the edge column fills and the rest continue in the next column in (a pitch to
--- the left), downward from its top, then upward in the one after, and so on, each column centred on the middle on its
--- own (a shorter column stands half a pitch off the edge column's rows when their counts differ by an odd number; half
--- a pitch is whole Units). So every disc keeps a pitch from its neighbours (none overlaps another) and stays inside the
--- screen's margins, the first present disc in EdgeButtons is the lowest, and the order reads as one path.
+-- screen's top and its floor (at least one): ScreenMargin over the bottom, and on a touch screen ScreenMargin over the
+-- touch jump button's top, the edge column lifted from the middle just enough to stand on that floor where centred it
+-- would cross it (on a landscape phone it stands on the floor). When the present discs don't fit one column at
+-- ButtonGap, the gap tightens to RowGap (the spacing system's gap between buttons in a row) only where RowGap at the
+-- HUD scale keeps Kit.Display.TargetSpacing device px (ui-loop metric 6), else it stays ButtonGap; when they still don't fit, the edge column fills and the rest continue in the next column in (a pitch to
+-- the left), downward from its top, then upward in the one after, and so on, each column centred on the edge column's
+-- middle on its own (a shorter column stands half a pitch off the edge column's rows when their counts differ by an
+-- odd number; half a pitch is whole Units). With all eight discs up: one column at 1366x768, 1024x768, 1510x855 and
+-- 1920x1080; two (7 + 1, at ButtonGap) at 1280x600 and 1000x585; three (3, 3, 2) on a touch phone at 844x390 and
+-- 667x375. So every disc keeps a pitch from its neighbours (none overlaps another, and none is nearer another than
+-- TargetSpacing), stays inside the screen's margins and over the jump button, the first present disc in EdgeButtons is
+-- the lowest, and the order reads as one path.
+-- Every disc's client passes the same inputs, so all discs agree on one layout: its ScreenGui's height in screen px,
+-- the HUD scale (SettingsRules.scale of the viewport's height; a client drawing under a UIScale divides the slot by
+-- it), and on touch the jump button's top in its GUI's px: the box the Sprint client publishes in the LocalPlayer
+-- attribute Kit.Display.EdgeJumpAttribute (a Rect in absolute GUI px, measured from PlayerGui.TouchGui's JumpButton,
+-- else EdgeSlot.jumpRule's, nil off touch), read with EdgeBox.read against the GUI's AbsolutePosition. A client watches
+-- that attribute with EdgeSlot.watch's `jump`.
+-- A panel that covers the rail (the hall DJ panel open on a phone, brief 61 item 158) keeps one disc there: the LocalPlayer
+-- attribute Kit.Display.EdgeCoverAttribute (set locally by that panel's client, nil while nothing covers the rail) names the
+-- disc that keeps showing, and every other disc hides until it clears (EdgeSlot.shows, watched with EdgeSlot.watch's
+-- `cover`). The discs keep their places meanwhile, so they come back where they were.
+--   EdgeSlot.shows(name, keep) -> boolean   disc `name` shows: nothing covers the rail (`keep`, the attribute's value, not
+--                                           a string) or it is the disc kept
+--   EdgeSlot.extent(n, screenH, s, p, jumpTop) -> number   the rail's width from its GUI's right edge, screen px: its
+--                                           columns of `n` present discs (EdgeSlot.grid) and ScreenMargin
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EdgeSlot. Mirror of studio/player/client/EdgeSlot.luau in the
 -- project folder.
 local EdgeSlot = {}
@@ -31,8 +50,15 @@ local EdgeSlot = {}
 -- UDim2.new(1, -inset, 0.5, -rise).
 export type Slot = { inset: number, rise: number, size: number, column: number, row: number }
 
--- Kit.Display's spacing values a place is worked out from (read by name), px at ReferenceHeight.
-export type Spacing = { ScreenMargin: number, ButtonSize: number, ButtonGap: number, RowGap: number }
+-- Kit.Display's spacing values a place is worked out from (read by name), px at ReferenceHeight (TargetSpacing device
+-- px).
+export type Spacing = {
+	ScreenMargin: number,
+	ButtonSize: number,
+	ButtonGap: number,
+	RowGap: number,
+	TargetSpacing: number,
+}
 
 -- The discs that come and go and the attribute that shows each, from Kit.Display.EdgePresence ("<disc>=<attribute>",
 -- comma-separated).
@@ -57,12 +83,20 @@ function EdgeSlot.shown(player: any, spec: string): { [string]: boolean }
 end
 
 -- Calls `callback` whenever one of the presence attributes (Kit.Display.EdgePresence `spec`) changes on `player`, as
--- every disc moves when one comes or goes; returns the connections.
-function EdgeSlot.watch(player: any, spec: string, callback: () -> ()): { any }
+-- every disc moves when one comes or goes, when `jump` (Kit.Display.EdgeJumpAttribute) is given, whenever the jump
+-- button's published box does, and when `cover` (Kit.Display.EdgeCoverAttribute) is given, whenever a panel starts or
+-- stops covering the rail; returns the connections.
+function EdgeSlot.watch(player: any, spec: string, callback: () -> (), jump: string?, cover: string?): { any }
 	local connections = {}
 	for _, attribute in EdgeSlot.presence(spec) do
 		local connection = player:GetAttributeChangedSignal(attribute):Connect(callback)
 		table.insert(connections, connection)
+	end
+	if jump ~= nil then
+		table.insert(connections, player:GetAttributeChangedSignal(jump):Connect(callback))
+	end
+	if cover ~= nil then
+		table.insert(connections, player:GetAttributeChangedSignal(cover):Connect(callback))
 	end
 	return connections
 end
@@ -72,7 +106,8 @@ end
 -- either (the disc's press: a panel has no close button); isOpen() says which. The LocalPlayer attribute `attribute`
 -- (Kit.Display.EdgeOpenAttribute) holds the open disc's name, nil when none is open: this panel follows it, closing
 -- when another disc's name takes it, and starts closed (clearing its own name left over). When the disc stops being
--- present by `spec` (Kit.Display.EdgePresence: STAFF revoked) its panel closes.
+-- present by `spec` (Kit.Display.EdgePresence: STAFF revoked) its panel closes; a nil `spec` leaves the closing to the
+-- disc's own client (DECKS, whose presence also goes while its open panel draws a DECKS button of its own).
 export type Panel = {
 	open: () -> (),
 	close: () -> (),
@@ -80,7 +115,7 @@ export type Panel = {
 	isOpen: () -> boolean,
 	connections: { any },
 }
-function EdgeSlot.panel(player: any, attribute: string, spec: string, name: string, apply: (boolean) -> ()): Panel
+function EdgeSlot.panel(player: any, attribute: string, spec: string?, name: string, apply: (boolean) -> ()): Panel
 	local isOpen = false
 	local function set(open: boolean)
 		if open ~= isOpen then
@@ -118,7 +153,7 @@ function EdgeSlot.panel(player: any, attribute: string, spec: string, name: stri
 			set(player:GetAttribute(attribute) == name)
 		end),
 	}
-	local shownBy = EdgeSlot.presence(spec)[name]
+	local shownBy = if spec ~= nil then EdgeSlot.presence(spec)[name] else nil
 	if shownBy ~= nil then
 		local connection = player:GetAttributeChangedSignal(shownBy):Connect(function()
 			if player:GetAttribute(shownBy) ~= true then
@@ -146,49 +181,108 @@ function EdgeSlot.index(order: string, name: string, shown: { [string]: boolean 
 	return index, count
 end
 
+-- The lowest a disc's bottom may stand on a screen screenH tall at scale s, px from the screen's top: ScreenMargin over
+-- its bottom and, on a touch screen (`jumpTop` given), ScreenMargin over the jump button's top.
+local function floorOf(screenH: number, s: number, p: Spacing, jumpTop: number?): number
+	local floor = screenH - p.ScreenMargin * s
+	if jumpTop ~= nil then
+		floor = math.min(floor, jumpTop - p.ScreenMargin * s)
+	end
+	return floor
+end
+
 -- The rows one column holds on a screen screenH tall at scale s with `gap` (px at ReferenceHeight) between discs:
--- those whose disc stays ScreenMargin inside the screen's top and bottom, at least one.
-function EdgeSlot.rows(screenH: number, s: number, p: Spacing, gap: number): number
+-- those whose disc stays ScreenMargin inside the screen's top and its floor (ScreenMargin over the bottom, or on touch
+-- over the jump button's top `jumpTop`), at least one.
+function EdgeSlot.rows(screenH: number, s: number, p: Spacing, gap: number, jumpTop: number?): number
 	local size, pitch = p.ButtonSize * s, (p.ButtonSize + gap) * s
-	return math.max(1, math.floor((screenH - 2 * p.ScreenMargin * s - size) / pitch) + 1)
+	local room = floorOf(screenH, s, p, jumpTop) - p.ScreenMargin * s
+	return math.max(1, math.floor((room - size) / pitch) + 1)
 end
 
 -- The gap between `n` present discs on a screen screenH tall at scale s (px at ReferenceHeight): ButtonGap when they
--- fit one column at it, else RowGap.
-function EdgeSlot.gap(n: number, screenH: number, s: number, p: Spacing): number
-	return if EdgeSlot.rows(screenH, s, p, p.ButtonGap) >= n then p.ButtonGap else p.RowGap
+-- fit one column at it, else RowGap where it keeps TargetSpacing device px at s (ButtonGap where it doesn't).
+function EdgeSlot.gap(n: number, screenH: number, s: number, p: Spacing, jumpTop: number?): number
+	if EdgeSlot.rows(screenH, s, p, p.ButtonGap, jumpTop) >= n then
+		return p.ButtonGap
+	end
+	return if p.RowGap * s >= p.TargetSpacing then p.RowGap else p.ButtonGap
+end
+
+-- The grid `n` present discs stand in on a screen screenH tall at scale s (on touch, over `jumpTop`): the gap between
+-- them (px at ReferenceHeight), the rows a column holds and the columns.
+export type Grid = { gap: number, rows: number, columns: number }
+function EdgeSlot.grid(n: number, screenH: number, s: number, p: Spacing, jumpTop: number?): Grid
+	local gap = EdgeSlot.gap(n, screenH, s, p, jumpTop)
+	local rows = EdgeSlot.rows(screenH, s, p, gap, jumpTop)
+	return { gap = gap, rows = rows, columns = math.max(1, math.ceil(n / rows)) }
+end
+
+-- Roblox's touch jump button where none is measured: its small-screen place (the PlayerModule's TouchJump) on a
+-- screen w x h px, from Kit.Player's SprintJumpSize, SprintJumpRight and SprintJumpBottom (read by name): its left
+-- and top, px from the screen's top left, and its size.
+export type JumpRule = { SprintJumpSize: number, SprintJumpRight: number, SprintJumpBottom: number }
+export type Jump = { x: number, y: number, size: number }
+function EdgeSlot.jumpRule(w: number, h: number, rule: JumpRule): Jump
+	local size = rule.SprintJumpSize
+	return { x = w - rule.SprintJumpRight - size, y = h - rule.SprintJumpBottom - size, size = size }
 end
 
 -- Where disc `name` stands on a screen screenH tall (the ScreenGui's height, under the topbar's inset) at the HUD
 -- scale s, among the discs present by `shown` (EdgeSlot.shown), with `p` Kit.Display's ScreenMargin, ButtonSize,
--- ButtonGap and RowGap (read by name): see Slot. nil when `name` isn't in `order`. The screen's width doesn't enter:
--- the columns grow inward from the right edge.
+-- ButtonGap, RowGap and TargetSpacing (read by name): see Slot. On a touch screen `jumpTop` is the touch jump button's
+-- top, px from the screen's top (its measured box, or EdgeSlot.jumpRule's), and nil off touch. nil when `name` isn't
+-- in `order`. The screen's width doesn't enter: the columns grow inward from the right edge.
 function EdgeSlot.place(
 	order: string,
 	name: string,
 	shown: { [string]: boolean },
 	screenH: number,
 	s: number,
-	p: Spacing
+	p: Spacing,
+	jumpTop: number?
 ): Slot?
 	local i, n = EdgeSlot.index(order, name, shown)
 	if i == nil then
 		return nil
 	end
-	local gap = EdgeSlot.gap(n, screenH, s, p)
-	local rows = EdgeSlot.rows(screenH, s, p, gap)
+	local grid = EdgeSlot.grid(n, screenH, s, p, jumpTop)
+	local rows = grid.rows
 	local column, along = (i - 1) // rows + 1, (i - 1) % rows + 1
 	local held = math.min(rows, n - (column - 1) * rows) -- the discs in this column
 	-- odd columns run upward, even ones downward from their top row
 	local row = if column % 2 == 1 then along else held + 1 - along
-	local size, pitch = p.ButtonSize * s, (p.ButtonSize + gap) * s
+	local size, pitch = p.ButtonSize * s, (p.ButtonSize + grid.gap) * s
+	-- the edge column's middle, risen from the screen's: on touch, lifted just enough that its lowest disc clears the
+	-- floor (centred where it already does)
+	local middle = 0
+	if jumpTop ~= nil then
+		local edgeHeld = math.min(rows, n)
+		local bottom = screenH / 2 + (size + (edgeHeld - 1) * pitch) / 2 -- the centred edge column's lowest edge
+		middle = math.max(0, bottom - floorOf(screenH, s, p, jumpTop))
+	end
 	return {
 		inset = p.ScreenMargin * s + (column - 1) * pitch,
-		rise = (row - (held + 1) / 2) * pitch,
+		rise = middle + (row - (held + 1) / 2) * pitch,
 		size = size,
 		column = column,
 		row = row,
 	}
+end
+
+function EdgeSlot.extent(n: number, screenH: number, s: number, p: Spacing, jumpTop: number?): number
+	local grid = EdgeSlot.grid(n, screenH, s, p, jumpTop)
+	return p.ScreenMargin * s + (grid.columns - 1) * (p.ButtonSize + grid.gap) * s + p.ButtonSize * s
+end
+
+function EdgeSlot.shows(name: string, keep: unknown): boolean
+	return type(keep) ~= "string" or name == keep
+end
+
+-- `slot` (screen px at the HUD scale s, as EdgeSlot.place gives) in the units of a GUI drawn under a UIScale of s: its
+-- inset, rise and size over s, its cell the same (the dance disc's and the STAFF disc's)
+function EdgeSlot.inUnits(slot: Slot, s: number): Slot
+	return { inset = slot.inset / s, rise = slot.rise / s, size = slot.size / s, column = slot.column, row = slot.row }
 end
 
 return EdgeSlot

@@ -84,6 +84,8 @@ local edgeParts: PanelFrame.Edge = {
 	slot = EdgeSlot,
 	disc = require(playerFolder:WaitForChild(O.EdgeDisc)) :: PanelFrame.EdgeDiscApi,
 	icons = require(playerFolder:WaitForChild(O.HudIcons)) :: PanelFrame.HudIconsApi,
+	box = EdgeBox,
+	viewport = require(playerFolder:WaitForChild(O.HudViewport)) :: PanelFrame.HudViewportApi,
 }
 local comps: PanelUi.Comps = {
 	names = require(playerFolder:WaitForChild(O.HudNames)) :: PanelUi.HudNamesApi,

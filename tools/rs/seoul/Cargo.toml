@@ -1,0 +1,19 @@
+[package]
+name = "seoul"
+version = "0.1.0"
+description = "The Seoul plan generator's binary: the layered element run, the pages, --check, --only, --element, --check-id and --diff."
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "seoul"
+path = "src/main.rs"
+
+[dependencies]
+seoul-roof = { path = "../seoul-roof" }
+
+[build-dependencies]
+cache = { path = "../cache" }
+
+[lints]
+workspace = true

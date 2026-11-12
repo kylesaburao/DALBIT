@@ -4,21 +4,32 @@
 -- view's types. Every player is a user id; Mix.server maps a Player to its id and back.
 --   Decks    -- MixDecks' interface as the line uses it (by user id: MixLineDecks wraps the real one): take(owner),
 --               setOwners(aOwner, bOwner), lockHandover(outgoing), lockIdle(outgoing), capLock(owner),
---               fadeToHouse(), release(endsAt), endsAt(deckId) (the deck's track end, nil when it has none), louder() (the on-air deck's id, nil with none), destroy()
+--               fadeToHouse(), release(endsAt), endsAt(deckId) (the deck's track end, nil when it has none), louder() (the on-air deck's id, nil with none),
+--               heldDeck() (the deck the house holds since fadeToHouse, nil with none), airDeck() (the held-deck rule: the
+--               louder deck; with none, A when it plays, else B), destroy()
 --   Hooks    -- DeckHooks' calls by user id: seat, unseat, job, busy, may, and renew (optional: a rollover's fresh shift on the same
 --               chip; absent, the line unseats and seats again)
 --   Outcomes -- DeckHooks.Outcome's values
---   Deps     -- what MixLine is built from: decks, hooks, outcomes, the chip's id and word, clocks, names, the stat bump, the Goals
---               and crowd buses, the distance to DJ_SPOT, the publisher and the one-time warning
---   Ctx      -- the line's state: the Line, who this module seated, who is paid, the turn's ratings and JOB counts, who is being
---               unseated (the stopped callback ignores them), the house hold, the last result and the notices
+--   Pay      -- the MOON one SHIFT and one JOB pay a player as the profile credits them, the play multiplier applied
+--               (MixLinePay), for the turn-end card
+--   Deps     -- what MixLine is built from: decks, hooks, outcomes, pay, the chip's id and word, clocks, names, the stat bump, the
+--               Goals and crowd buses, the distance to DJ_SPOT, the publisher and the one-time warning, the longest hall track's
+--               length for the turn cap (nil: MixConfig.Turn.CapFallbackTrackSeconds stands in), and place (optional: stands a
+--               player who took the decks, joined back to back or steps back at a handover)
+--   Ctx      -- the line's state: the Line, who this module seated, who is paid, the turn's ratings, JOB counts and the MOON of
+--               the JOBs paid, who is being unseated (the stopped callback ignores them), who stands at the booth's rear for a
+--               handover, the house hold, the last result, the notices and the turn-end cards
 -- ModuleScript at ServerScriptService.DalbitMix.MixLineTypes.
 local MixLineRules = require("../../ReplicatedStorage/DalbitMix/MixLineRules")
+local MixLineSpot = require("../../ReplicatedStorage/DalbitMix/MixLineSpot")
 local MixLineView = require("../../ReplicatedStorage/DalbitMix/MixLineView")
 local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
 
+-- stands a player at one of MixLineSpot.stand's places (Deps.place)
+export type Place = (id: number, side: MixLineSpot.SideName) -> ()
+
 export type Decks = {
-	take: (self: Decks, owner: number) -> (),
+	take: (self: Decks, owner: number) -> boolean, -- false: nothing was taken
 	setOwners: (self: Decks, aOwner: number?, bOwner: number?) -> (),
 	lockHandover: (self: Decks, outgoing: number) -> (),
 	lockIdle: (self: Decks, outgoing: number) -> (),
@@ -27,6 +38,8 @@ export type Decks = {
 	release: (self: Decks, endsAt: number) -> (),
 	endsAt: (self: Decks, deckId: string) -> number?,
 	louder: (self: Decks) -> string?,
+	heldDeck: (self: Decks) -> string?, -- the deck the house holds since fadeToHouse, nil with none
+	airDeck: (self: Decks) -> string, -- the held-deck rule: the louder deck; with none, A when it plays, else B
 	trackOf: (self: Decks, deckId: string) -> string?, -- the track key loaded on a deck, nil when empty
 	destroy: (self: Decks) -> (),
 }
@@ -39,10 +52,12 @@ export type Hooks = {
 	renew: ((id: number) -> boolean)?,
 }
 export type Outcomes = { Completed: string, Forfeit: string, Left: string }
+export type Pay = { shift: (id: number) -> number, job: (id: number) -> number }
 export type Deps = {
 	decks: Decks,
 	hooks: Hooks,
 	outcomes: Outcomes,
+	pay: Pay,
 	chipId: string,
 	lineWord: string?,
 	now: () -> number,
@@ -53,6 +68,10 @@ export type Deps = {
 	distanceToSpot: (id: number) -> number?,
 	publish: (strip: MixLineView.Strip, mine: { [number]: MixLineView.Mine }) -> (),
 	say: (reason: string, message: string) -> (),
+	longestTrackSeconds: number?, -- the longest hall track's length in seconds, for the turn cap
+	-- stands a player who took the decks (side MixLineSpot.Side.Spot), joined back to back (Left or Right: their deck's side) or
+	-- steps back at a handover (Rear, RearLeft or RearRight) at MixLineSpot.stand's place; nil (offline rigs): nobody is moved
+	place: Place?,
 }
 export type Ctx = {
 	line: MixLineRules.Line,
@@ -60,14 +79,15 @@ export type Ctx = {
 	seated: { [number]: boolean },
 	earns: { [number]: boolean },
 	ratings: { MixNames.RatingName },
-	jobs: { [number]: number },
+	jobs: { [number]: number }, -- the JOBs offered to each player this turn (at most Turn.Songs)
+	jobsMoon: { [number]: number }, -- the MOON of those the shift book paid (DeckHooks.job true), for the turn-end card
 	ending: { [number]: boolean },
+	rear: { [number]: boolean }, -- the outgoing DJ and guest a handover sent to the booth's rear, until they go back or leave
 	houseHeld: boolean,
-	heldDeck: string?,
 	result: MixLineView.Result?,
 	notices: { [number]: MixLineView.Result },
 	played: { string }, -- the track keys that were on air this turn, in order (the strip's Played)
-	sets: { [number]: MixLineView.Result }, -- a finished turn's set word by player, until its endsAt
+	sets: { [number]: MixLineView.SetCard }, -- a finished turn's card by player, until its endsAt
 }
 
 return {}

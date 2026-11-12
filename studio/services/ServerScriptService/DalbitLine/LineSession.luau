@@ -8,6 +8,8 @@
 --   session.began(player, info, at)      a state for the job's method (a warning and no state when the method has no steps);
 --                                        replaces any state the player had
 --   session.holdBegan(player, step, at)  the current held step's hold start
+--   session.holdEnded(player, at)        the server ended the hold without grading it: its start is forgotten
+--                                        (LineSteps.unhold), so a later press is not graded from it
 --   session.step(player, step, at)       -> boolean  LineSteps.press with a Ring step's lead half the ping (judged at the
 --                                        arrival: the press time minus half the round trip); false refuses the step silently.
 --                                        true for a player with no state (the Cook behaves as without THE LINE)
@@ -47,6 +49,7 @@ export type BeganInfo = { ticket: number, method: string, dish: string?, station
 export type Session<P> = {
 	began: (player: P, info: BeganInfo, at: number) -> (),
 	holdBegan: (player: P, step: string, at: number) -> (),
+	holdEnded: (player: P, at: number) -> (),
 	step: (player: P, step: string, at: number) -> boolean,
 	finished: (player: P, ticket: number) -> string?,
 	stopped: (player: P) -> (),
@@ -116,6 +119,13 @@ function LineSession.new<P>(deps: Deps<P>): Session<P>
 		local entry = entries[player]
 		if entry ~= nil then
 			LineSteps.hold(entry.state, step, at)
+		end
+	end
+
+	function session.holdEnded(player, _at)
+		local entry = entries[player]
+		if entry ~= nil then
+			LineSteps.unhold(entry.state)
 		end
 	end
 

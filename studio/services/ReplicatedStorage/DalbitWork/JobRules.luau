@@ -68,6 +68,10 @@
 --   JobRules.carryFrom(ticket, kitchenZone) -- the target kind a Carry of this ticket is taken at: LiftRack for a tray
 --                                           -- that rides the service lift (ticket.lift), PassTray for the kitchen's lane
 --                                           -- (ticket.lane == kitchenZone), nil for a bar lane's (its prompt stays)
+--   JobRules.handTickets(kind, ticket, kitchenZone) -- the tickets a player's tray hand carries for a job of kind on
+--                                           -- ticket (nil: gone from the kitchen), and lift (true for a Lift's): a Lift's
+--                                           -- ticket, a Carry's when carryFrom names its pickup (the pass or the rack); a
+--                                           -- bar lane's Carry and every other kind carry none
 --   JobRules.card(job, ticket, cook, menu, config, number, extra) -- the job card: { verb, dish, steps?, step?, table?,
 --                                           -- key?, look?, called?, done? } (extra: { look, called, done }), nil with no job;
 --                                           -- a held GRILL FOR GUESTS reads the Grill verb with its table's number, done once
@@ -502,6 +506,19 @@ function JobRules.carryFrom(ticket: Ticket, kitchenZone: string): string?
 		return Target.LiftRack
 	end
 	return if ticket.lane == kitchenZone then Target.PassTray else nil
+end
+
+function JobRules.handTickets(kind: string, ticket: Ticket?, kitchenZone: string): ({ number }, boolean)
+	if ticket == nil then
+		return {}, false
+	end
+	if kind == Kind.Lift then
+		return { ticket.id }, true
+	end
+	if kind == Kind.Carry and JobRules.carryFrom(ticket, kitchenZone) ~= nil then
+		return { ticket.id }, false
+	end
+	return {}, false
 end
 
 function JobRules.offers(s: OfferState, config: CookConfig): { Offer }

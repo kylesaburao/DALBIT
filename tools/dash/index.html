@@ -3,7 +3,12 @@
      style or font. It reads GET /events (the whole state on connect, then one message per change) and renders the
      state; all text from the state goes in through textContent. Brief 63 item 5's look: plain dense tables in one
      monospace font, a state as a short word with at most one muted colour, single-word labels, absolute clock
-     times and durations like 12m04s. -->
+     times and durations like 12m04s. Every row is one line: each table has fixed column widths (in ch), every cell
+     is cut with an ellipsis and carries its full text as a tooltip, and only a table's own box scrolls sideways,
+     never the page. All tasks are one table, a header row per group and lane, so columns line up across lanes.
+     A task's stage, n/N, elapsed and age come from its run's status file (state.runstatus) when its check-ins name no
+     stage or the status was written after the last one; an untracked run shows its own status. The status line
+     shows the server's scan word (state.server.scan) while its first scan runs. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -19,22 +24,25 @@
          font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace; }
   h1, h2, h3 { font: inherit; font-weight: bold; margin: 10px 0 2px; }
   h1 { margin-top: 0; }
-  table { border-collapse: collapse; margin-bottom: 4px; }
-  th, td { text-align: left; padding: 0 12px 0 0; vertical-align: top; white-space: nowrap; }
+  .scroll { overflow-x: auto; max-width: 100%; margin-bottom: 4px; }
+  table { border-collapse: collapse; table-layout: fixed; }
+  th, td, .line { text-align: left; padding: 0 1ch 0 0; white-space: nowrap; overflow: hidden;
+                  text-overflow: ellipsis; }
   th { color: var(--muted); font-weight: normal; border-bottom: 1px solid var(--rule); }
-  td.wrap { white-space: normal; }
-  pre { margin: 0; font: inherit; }
+  tr.group td { font-weight: bold; padding-top: 6px; }
+  tr.lane td { padding-top: 3px; }
   .muted, .st-done-pass { color: var(--muted); }
   .st-blocked, .st-overdue, .warn { color: var(--warn); }
   .st-done-fail, .st-lost, .st-landed-not-closed, .bad { color: var(--bad); }
-  #status span { margin-right: 16px; }
+  #status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #status span { margin-right: 2ch; }
 </style>
 </head>
 <body>
 <h1 id="status"></h1>
 <div id="needs"></div>
 <div id="lanes"></div>
-<div id="unclaimed"></div>
+<div id="untracked"></div>
 <div id="machine"></div>
 <div id="places"></div>
 <div id="main"></div>
@@ -49,6 +57,12 @@ const BUILDER_NAME = /^b\d+$/;
 const DONE_KEPT_S = 12 * 3600;   // a done task older than this is counted, not listed
 const RETRY_MS = 2000;           // a closed stream is opened again after this
 const RENDER_MS = 1000;          // elapsed and age tick at this rate
+const FLEX_MIN_CH = 24;          // a table's last, unsized column is at least this wide
+const TOP_CPU = "top cpu";
+const UNTRACKED = "untracked runs";
+const NONE = "none";
+const RED = "red";
+const SHA_SHOWN = 9;
 
 let state = null;
 let offlineSince = null;
@@ -64,7 +78,7 @@ function el(tag, text, cls) {
 function pad2(n) { return String(n).padStart(2, "0"); }
 
 function clock(date) {
-  if (!date) return "";
+  if (!date || isNaN(date)) return "";
   const today = new Date();
   const hms = `${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
   if (date.toDateString() === today.toDateString()) return hms;
@@ -90,26 +104,78 @@ function since(t, end) {
   return duration((stop - start) / 1000);
 }
 
-function table(headers, rows) {
+function cellNode(tag, cell) {
+  const spec = cell && typeof cell === "object" ? cell : {text: cell};
+  const node = el(tag, spec.text, spec.cls);
+  const text = spec.tip !== undefined ? spec.tip : spec.text;
+  if (text !== undefined && text !== null && text !== "") node.title = String(text);
+  return node;
+}
+
+function line(text, cls) { return cellNode("div", {text, cls: "line" + (cls ? " " + cls : "")}); }
+
+// cols: [[label, width in ch]], the last width 0 for a column that takes the rest. rows: arrays of cells (a value
+// or {text, cls, tip}), or {span, cls} for a header row across every column.
+function table(cols, rows) {
   const t = el("table");
+  const group = el("colgroup");
+  let sum = 0;
+  for (const [, width] of cols) {
+    const col = el("col");
+    if (width) { col.style.width = `${width}ch`; sum += width; }
+    group.appendChild(col);
+  }
+  t.appendChild(group);
+  if (cols[cols.length - 1][1]) t.style.width = `${sum}ch`;
+  else { t.style.width = "100%"; t.style.minWidth = `${sum + FLEX_MIN_CH}ch`; }
   const head = el("tr");
-  for (const h of headers) head.appendChild(el("th", h));
+  for (const [label] of cols) head.appendChild(cellNode("th", label));
   t.appendChild(head);
   for (const row of rows) {
     const tr = el("tr");
-    for (const cell of row) {
-      if (cell instanceof Node) { const td = el("td"); td.appendChild(cell); tr.appendChild(td); }
-      else if (cell && typeof cell === "object") tr.appendChild(el("td", cell.text, cell.cls));
-      else tr.appendChild(el("td", cell));
+    if (Array.isArray(row)) {
+      for (const cell of row) tr.appendChild(cellNode("td", cell));
+    } else {
+      tr.className = row.cls;
+      const td = cellNode("td", row.span);
+      td.colSpan = cols.length;
+      tr.appendChild(td);
     }
     t.appendChild(tr);
   }
-  return t;
+  const box = el("div", null, "scroll");
+  box.appendChild(t);
+  return box;
+}
+
+function base(path) { return path ? path.split("/").pop() : ""; }
+
+// Brings old in line with next in place, so a box keeps its sideways scroll and an unchanged cell keeps its tooltip
+// across the once-a-second render; a node whose kind or child count differs is replaced.
+function morph(old, next) {
+  if (old.nodeName !== next.nodeName || old.childNodes.length !== next.childNodes.length) {
+    old.replaceWith(next);
+    return;
+  }
+  if (old.nodeType === Node.TEXT_NODE) {
+    if (old.data !== next.data) old.data = next.data;
+    return;
+  }
+  for (const name of ["className", "title", "colSpan"]) if (old[name] !== next[name]) old[name] = next[name];
+  const style = next.getAttribute("style");
+  if (old.getAttribute("style") !== style) {
+    if (style === null) old.removeAttribute("style"); else old.setAttribute("style", style);
+  }
+  const olds = [...old.childNodes];
+  const nexts = [...next.childNodes];
+  for (let i = 0; i < nexts.length; i++) morph(olds[i], nexts[i]);
 }
 
 function section(id, title, nodes) {
-  const box = document.getElementById(id);
-  box.replaceChildren(el("h2", title), ...nodes);
+  const fresh = el("div");
+  fresh.id = id;
+  fresh.append(el("h2", title), ...nodes);
+  morph(document.getElementById(id), fresh);
 }
 
 function laneGroup(owner) {
@@ -132,24 +198,44 @@ function stateClass(task) {
   return "st-" + (flags.length ? flags[0] : task.state);
 }
 
+function statusWritten(st) { return st.started + st.elapsed; }
+
+function statusElapsed(st, ended) {
+  return st.done !== null || ended ? st.elapsed : Date.now() / 1000 - st.started;
+}
+
+// The run's status when the task's check-ins name no stage or it was written after the last one, else null.
+function freshStatus(task) {
+  const st = ((state.runstatus || {}).tasks || {})[task.task];
+  if (!st) return null;
+  const checkin = task.updated ? Date.parse(task.updated) / 1000 : 0;
+  return task.stage === null || statusWritten(st) >= checkin ? st : null;
+}
+
 function where(task) {
   if (task.sha) return task.sha.slice(0, 9);
   return task.branch || "";
 }
 
+const TASK_COLS = [["task", 20], ["state", 18], ["stage", 12], ["n/N", 7], ["elapsed", 9], ["age", 9], ["ref", 11],
+                   ["log", 20], ["title", 36], ["last", 0]];
+
 function taskRow(task) {
   const note = task.reason ? task.reason : (task.notes.length ? task.notes[task.notes.length - 1].text : "");
+  const st = freshStatus(task);
+  const lost = flagsOf(task).includes("lost");
   return [
     task.task,
     {text: shownState(task), cls: stateClass(task)},
-    task.stage || "",
-    task.n === null ? "" : `${task.n}/${task.total}`,
-    since(task.started, task.ended),
-    since(task.updated),
+    st ? st.stage : task.stage || "",
+    st ? `${st.step}/${st.steps}` : task.n === null ? "" : `${task.n}/${task.total}`,
+    st ? duration(statusElapsed(st, lost)) : since(task.started, task.ended),
+    st ? duration(Math.min(Date.now() / 1000 - statusWritten(st), (Date.now() - when(task.updated)) / 1000))
+       : since(task.updated),
     where(task),
-    task.log || "",
-    {text: task.title, cls: "wrap"},
-    {text: note, cls: "wrap muted"},
+    {text: base(task.log), tip: task.log || ""},
+    task.title,
+    {text: note, cls: "muted"},
   ];
 }
 
@@ -165,49 +251,59 @@ function renderLanes() {
     const lane = (groups[laneGroup(owner)][owner] ||= {shown: [], old: 0});
     if (isOld(task, now)) lane.old += 1; else lane.shown.push(task);
   }
-  const nodes = [];
+  const rows = [];
   for (const [group, lanes] of Object.entries(groups)) {
     const owners = Object.keys(lanes).sort((a, b) => a.localeCompare(b, "en", {numeric: true}));
     if (!owners.length) continue;
-    nodes.push(el("h2", group));
+    rows.push({span: group, cls: "group"});
     for (const owner of owners) {
       const lane = lanes[owner];
       lane.shown.sort((a, b) => (a.ended ? 1 : 0) - (b.ended ? 1 : 0)
                                 || (b.updated || "").localeCompare(a.updated || ""));
-      nodes.push(el("h3", lane.old ? `${owner}  done+${lane.old}` : owner));
-      nodes.push(table(["task", "state", "stage", "n/N", "elapsed", "age", "ref", "log", "title", "last"],
-                       lane.shown.map(taskRow)));
+      rows.push({span: lane.old ? `${owner}  done+${lane.old}` : owner, cls: "lane"});
+      rows.push(...lane.shown.map(taskRow));
     }
   }
-  document.getElementById("lanes").replaceChildren(...nodes);
+  section("lanes", "tasks", [table(TASK_COLS, rows)]);
 }
 
 function renderNeeds() {
   const items = state.needs_user || [];
-  const rows = items.map(n => [n.nid, n.writer, clock(when(n.t)), {text: n.text, cls: "wrap"}]);
-  section("needs", "needs", rows.length ? [table(["id", "from", "at", "text"], rows)] : [el("div", "none", "muted")]);
+  const rows = items.map(n => [n.nid, n.writer, clock(when(n.t)), n.text]);
+  section("needs", "needs", rows.length ? [table([["id", 12], ["from", 10], ["at", 16], ["text", 0]], rows)]
+                                        : [line(NONE, "muted")]);
 }
 
 function renderJournals() {
   const rows = Object.entries(state.journals || {}).sort().map(([w, h]) => [
     w, h.offset, {text: h.malformed, cls: h.malformed ? "warn" : ""}, h.resets, h.pending]);
   const server = state.server || {};
-  const info = el("div", `snapshot ${server.snapshot || ""}  rejected ${server.notify_rejected || 0}`, "muted");
-  section("journals", "journals", [table(["writer", "offset", "malformed", "resets", "pending"], rows), info]);
+  const skipped = (state.runstatus || {}).skipped || [];
+  const info = line(`snapshot ${server.snapshot || ""}  rejected ${server.notify_rejected || 0}`, "muted");
+  const bad = cellNode("div", {text: `status-skipped ${skipped.length}`, tip: skipped.join(" "),
+                               cls: "line " + (skipped.length ? "warn" : "muted")});
+  section("journals", "journals", [table([["writer", 16], ["offset", 10], ["malformed", 10], ["resets", 8],
+                                          ["pending", 8]], rows), info, bad]);
 }
 
-function errorLine(text) { return el("div", text, "bad"); }
+function errorLine(text) { return line(text, "bad"); }
 
-function renderUnclaimed() {
-  const u = state.unclaimed;
+function renderUntracked() {
+  const u = state.untracked;
   if (!u) return;
   const nodes = [];
   if (u.error) nodes.push(errorLine(u.error));
-  const rows = u.runs.map(r => [{text: r.pid, cls: "bad"}, r.source, r.slots, r.cwd || "", r.since || "",
-                                {text: r.command, cls: "wrap muted"}]);
-  nodes.push(rows.length ? table(["pid", "source", "slots", "cwd", "since", "command"], rows)
-                          : el("div", "none", "muted"));
-  section("unclaimed", "unclaimed", nodes);
+  const now = Date.now() / 1000;
+  const rows = u.runs.map(r => {
+    const st = r.status;
+    const elapsed = st ? statusElapsed(st, false) : r.started ? now - r.started : null;
+    return [r.what, r.who, r.slots, st ? st.stage : "", st ? `${st.step}/${st.steps}` : "", duration(elapsed), r.pid,
+            {text: base(r.log), tip: r.log || ""}];
+  });
+  nodes.push(rows.length ? table([["what", 34], ["who", 24], ["slots", 6], ["stage", 12], ["n/N", 7], ["elapsed", 10],
+                                  ["pid", 8], ["log", 20]], rows)
+                          : line(NONE, "muted"));
+  section("untracked", UNTRACKED, nodes);
 }
 
 function renderMachine() {
@@ -218,16 +314,26 @@ function renderMachine() {
   const slots = pool.error ? {text: pool.error, cls: "bad"} : {text: `${pool.free}/${pool.size}`,
                                                                cls: pool.free ? "" : "warn"};
   const holdCls = hold.error ? "bad" : hold.line ? "warn" : "muted";
-  const holdCell = {text: hold.error || hold.line || "none", cls: holdCls + " wrap"};
-  const nodes = [table(["load", "free", "regen", "hold"], [[m.load.join(" "), slots, hold.regen || "", holdCell]])];
+  const held = hold.summary ? `${hold.summary} ${clock(when(hold.since))}`.trim() : NONE;
+  const holdCell = {text: hold.error || held, cls: holdCls};
+  const regen = {text: hold.regen || NONE, cls: hold.regen ? "" : "muted"};
+  const nodes = [table([["load 1m 5m 15m", 18], ["pool free", 11], ["regen", 12], ["hold", 0]],
+                       [[m.load.map(x => x.toFixed(2)).join(" "), slots, regen, holdCell]])];
   if ((pool.unparsed || []).length) nodes.push(errorLine(`unparsed holders: ${pool.unparsed.join("; ")}`));
+  const top = state.top;
+  if (top) {
+    nodes.push(el("h3", TOP_CPU));
+    if (top.error) nodes.push(errorLine(top.error));
+    nodes.push(table([["who", 24], ["cpu", 9], ["kinds", 0]],
+                     top.rows.map(r => [r.who, r.cpu.toFixed(1), r.kinds.join(", ")])));
+  }
   section("machine", "machine", nodes);
 }
 
 function renderPlaces() {
   const p = state.places;
   if (!p) return;
-  const nodes = [el("pre", p.lines.join("\n"))];
+  const nodes = [table([["line", 0]], p.lines.map(text => [text]))];
   if (p.error) nodes.push(errorLine(p.error));
   section("places", "places", nodes);
 }
@@ -237,9 +343,20 @@ function renderMain() {
   if (!m) return;
   const nodes = [];
   if (m.error) nodes.push(errorLine(m.error));
-  nodes.push(table(["sha", "at", "author", "subject"],
-                   m.commits.map(c => [c.sha, clock(new Date(Number(c.t) * 1000)), c.author,
-                                       {text: c.subject, cls: "wrap"}])));
+  nodes.push(table([["sha", 11], ["at", 16], ["author", 14], ["subject", 0]],
+                   m.commits.map(c => [c.sha, clock(new Date(Number(c.t) * 1000)), c.author, c.subject])));
+  nodes.push(el("h3", RED));
+  if (m.red_error) nodes.push(errorLine(m.red_error));
+  const red = m.red || [];
+  const now = Date.now() / 1000;
+  nodes.push(red.length ? table([["sha", 11], ["at", 16], ["age", 10], ["suite", 0]],
+                                red.map(r => [r.sha.slice(0, SHA_SHOWN), clock(new Date(r.at * 1000)),
+                                              duration(now - r.at), {text: r.name, cls: "bad"}]))
+                        : line(NONE, "muted"));
+  const skipped = m.red_skipped || [];
+  if (skipped.length) {
+    nodes.push(cellNode("div", {text: `cache-skipped ${skipped.length}`, tip: skipped.join(" "), cls: "line warn"}));
+  }
   section("main", m.ref ? `main ${m.ref.replace("refs/remotes/", "").replace("refs/heads/", "")}` : "main", nodes);
 }
 
@@ -250,8 +367,9 @@ function renderFlush() {
   const lastCls = last.result && last.result !== "ok" ? "bad" : "";
   const rows = [[{text: f.state, cls: f.state === "idle" ? "muted" : ""}, clock(when(f.pending_since)),
                  clock(when(f.due)), clock(when(last.at)), {text: last.result || "", cls: lastCls},
-                 {text: last.line || "", cls: "wrap " + lastCls}]];
-  section("flush", "flush", [table(["state", "pending", "due", "last", "result", "line"], rows)]);
+                 {text: last.line || "", cls: lastCls}]];
+  section("flush", "flush", [table([["state", 10], ["pending", 16], ["due", 16], ["last", 16], ["result", 8],
+                                    ["line", 0]], rows)]);
 }
 
 function steps(fig) {
@@ -261,24 +379,27 @@ function steps(fig) {
 function renderSpeed() {
   const sp = state.speed;
   if (!sp) return;
-  if (sp.error) { section("speed", "speed", [el("div", sp.error, "bad")]); return; }
-  const nodes = [el("div", `${sp.source}  events ${sp.events}  malformed ${sp.malformed}`, "muted")];
+  if (sp.error) { section("speed", "speed", [errorLine(sp.error)]); return; }
+  const source = String(sp.source || "").split(" ").map(w => w.startsWith("/") ? base(w) : w).join(" ");
+  const nodes = [line(`${source}  events ${sp.events}  malformed ${sp.malformed}`, "muted")];
   for (const group of ["kind", "builder", "brief"]) {
     const sums = Object.entries((sp.sums || {})[group] || {})
       .sort((a, b) => a[0].localeCompare(b[0], "en", {numeric: true}));
     if (!sums.length) continue;
     nodes.push(el("h3", group));
-    nodes.push(table([group, "tasks", "done", "pass", "fail", "total", "mean", "blocked", "waits", "waited"],
+    nodes.push(table([[group, 16], ["tasks", 7], ["done", 7], ["pass", 7], ["fail", 7], ["total", 11], ["mean", 11],
+                      ["blocked", 11], ["waits", 7], ["waited", 11]],
       sums.map(([k, v]) => [k, v.tasks, v.done, v.pass, {text: v.fail, cls: v.fail ? "bad" : ""},
                             duration(v.total_s), v.done ? duration(v.total_s / v.done) : "", duration(v.blocked_s),
                             v.waits, duration(v.wait_s)])));
   }
   if ((sp.recent || []).length) {
     nodes.push(el("h3", "recent"));
-    nodes.push(table(["task", "owner", "kind", "brief", "result", "ended", "time", "blocked", "waited", "steps"],
+    nodes.push(table([["task", 20], ["owner", 10], ["kind", 10], ["brief", 7], ["result", 7], ["ended", 16],
+                      ["time", 10], ["blocked", 10], ["waited", 10], ["steps", 0]],
       sp.recent.map(f => [f.task, f.owner, f.kind, f.brief, {text: f.result, cls: f.result === "fail" ? "bad" : ""},
                           clock(when(f.ended)), duration(f.duration_s), duration(f.blocked_s), duration(f.wait_s),
-                          {text: steps(f), cls: "wrap muted"}])));
+                          {text: steps(f), cls: "muted"}])));
   }
   section("speed", "speed", nodes);
 }
@@ -286,7 +407,9 @@ function renderSpeed() {
 function renderStatus() {
   const box = document.getElementById("status");
   const link = offlineSince ? el("span", `offline since ${clock(offlineSince)}`, "bad") : el("span", "live");
-  box.replaceChildren(el("span", "moonlight"), link, el("span", `updated ${clock(updated)}`, "muted"));
+  const scan = state && state.server ? state.server.scan : null;   // present while the server's first scan runs
+  box.replaceChildren(el("span", "moonlight"), link, ...(scan ? [el("span", scan, "warn")] : []),
+                      el("span", `updated ${clock(updated)}`, "muted"));
 }
 
 function render() {
@@ -294,7 +417,7 @@ function render() {
   if (!state) return;
   renderNeeds();
   renderLanes();
-  renderUnclaimed();
+  renderUntracked();
   renderMachine();
   renderPlaces();
   renderMain();

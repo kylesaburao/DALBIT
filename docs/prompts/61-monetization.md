@@ -688,3 +688,276 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     reserved place that doesn't push them, and stack only among themselves. Fixed in the bug loop (item 143) at the
     owner of that stack, with a layout test that a message's arrival and departure leave every control's position
     unchanged.
+    Applied by the director under the same rule: a control keeps its height while it is up. The ON SHIFT pill
+    reserves its goal row for the whole shift (the row empty when there is no goal), and the DJ line's strip row
+    keeps its place when no DJ is on the decks (drawn empty), so a goal's completion or a skip never moves the cards.
+146. **Venue DJ design round, batch 1** (the user, 2026-11-11; the questions are `docs/detail-notes/61/venue-dj-prep.md`
+    section 5):
+    1. Lights through a mix: **at the bass swap**. The lights follow the deck carrying the bassline and change on the
+       next bar after the DJ brings the new bass in, however the DJ blends. No show-data regeneration; the on-air
+       source and rig seams stay out of the fingerprint list (director-1 agreed, and agreed item 60's "louder" means
+       the bassline).
+    2. Order: **HANMADANG first**, then ECLIPSE. HANMADANG's work starts from main after b3's lowered rig columns and
+       the towerfix2 regeneration land (director-1 says when).
+    3. ECLIPSE event night: **the player finishes their turn**, then the guest DJs take over; the line waits until the
+       event ends.
+    4. ECLIPSE's current deck buttons (NEXT, SKIP, the pads, HYPE): **retired**; the cheer comes from good blends and
+       the drops from each song's own show.
+    director-1's standing points: the analyzer is a runtime wire, not a Build change; ECLIPSE's rig slice runs
+    eclipse_proofs and rave_golden by hand before landing; flash caps at up to 12% fast tempo are checked in the
+    build's tests.
+147. **Venue DJ design round, batch 2, and the house fill** (the user, 2026-11-11):
+    1. The house fill after a DJ's own PAUSE: **wait longer first**. A pause the DJ makes starts a grace period of
+       Silence.PauseGraceSeconds (30 s, one 16-bar phrase at the hall's tempo; a MixConfig value) before any fill.
+       Silence the DJ didn't make (a track ending, an empty deck) keeps the 4 s fill. After the grace, the fill goes
+       as today.
+    2. HANMADANG's stage: the player DJs at **the main set's centre, and the NPC DJs stay** beside them, the user: "NPC
+       stay but they don't speak or say anything. Just animate". They take no turns, no lines and no chat while a
+       player has the decks; they animate only.
+    3. Getting on stage: **moved onto the stage**. A JOIN DJ LINE point on the floor at the stage front; when called
+       up the player is moved onto the stage, and back to the floor after the turn, as the lifts move riders.
+    4. The role: **one DJ role and unlock for all three venues** (the hall, ECLIPSE and HANMADANG), with the hall's
+       pay rules.
+148. **Venue DJ design round, batch 3** (the user, 2026-11-11), every recommendation:
+    1. HANMADANG turns are **3 songs**, as the hall's.
+    2. **One DJ line at a time**: joining another venue's line leaves the first.
+    3. The decks load **every song the venue plays**, its hard set included, any time (ECLIPSE 10, HANMADANG 33).
+    4. **Only the players in that venue** can vote to skip its DJ (needs hall presence, gap G1, wired per venue).
+    Good sets at ECLIPSE and HANMADANG pay and count toward HEADLINER as the hall's, under the one DJ role (item
+    147.4). With items 146 and 147 the design round is complete; the build follows
+    `docs/detail-notes/61/venue-dj-prep.md` section 7, HANMADANG first, from main after the towerfix2 regeneration.
+    Applied by the director (item 59, the hall's DJ job is the line): the HALL DJ chip reads the line from server
+    start, so the DJ line is the only way to be hall DJ and no one clocks into it the old way (bug-review DJ-R2-2).
+149. **No controls in the centre of the screen** (the user, 2026-11-11: "Did you place the UI controls in the dead
+    centre of the screen? I don't want that."; asked how to fix it, chose "DJ cards to the left edge"). The top-centre
+    stack keeps the status pills only (ON SHIFT, the work line, FIRST NIGHT). The DJ line and turn cards (the strip,
+    the line, waiting, call-up, vote, set and B2B cards, every card with buttons) move to the left edge, under the
+    chat, stacking downward there with the same Control and Message rule (item 145). They clear the chat window and
+    the Roblox topbar at every size of the screen-size matrix (`docs/ops/ui-loop.md`) and never reach the screen's
+    centre column. A layout test checks this at each matrix size.
+150. **Tool jobs, two calls from the spec** (the director, from `docs/detail-notes/61/mech-design.md`, for bug-review's
+    JOB-R1-5 and a spec gap):
+    1. A held step (SIMMER, STEAM, BREW, the pour) ends at its release or its cap, and switching or stowing the tool
+       mid-hold is a release ("Knowing the tool and switching fast is the skill"). The closing Do is graded
+       wherever the tool is, since the hold began with the right tool; the server always ends the hold (holdAt
+       cleared, the cues stopped, LineHooks told).
+    2. The bell: a press with any tool rings it for everyone near, at any time (mech-design "CALL"). It marks a tray
+       called (CallGlow, the heat lamp) only when the player has a matched tray.
+151. **Director calls in the bug loop** (from items 143 and 145 and `docs/ops/ui-loop.md`'s metrics):
+    1. A MOON gift dropped at save because a Robux gift of the same item reached the recipient on another server
+       refunds the giver: an owed-MOON record on the giver's profile, settled at their next load (or at once if they
+       are live here), with the line "THEY HAVE IT ALREADY; NOTHING WAS SPENT". Purchase integrity is a must; no
+       spend is ever lost.
+    2. The right rail clears Roblox's touch jump button and thumbstick on a landscape phone (ui-loop metric 6),
+       measured from the real button rect, not estimated: the rail moves up or into its two columns until it clears.
+    3. The rail's discs keep at least 8 px between them at every matrix size (metric 6); where one column can't, it
+       takes two.
+    The director's answers for parts 2 and 3: a new Kit.Display.TargetSpacing = 8 (device px between adjacent touch
+    targets at any HUD scale, in Kit.DisplaySpacing; it lands after director-1's hold ends). On a touch phone the
+    measured jump button (25 to 95 px from the right edge) leaves 3 discs per column above it, so the rail takes 3
+    columns (3, 3, 2) on 844 x 390 and 667 x 375; 1280 x 600 and 1000 x 585 take 2 columns; larger sizes keep 1. Every
+    disc client passes touch and the real HUD scale so all discs agree on one layout (Settings, PhotoCamera,
+    EmoteWheel, MoonPanel and MoonLayout, MixPanel.client, the club's DanceHudView, DalbitFood's AwayTimer, the STAFF
+    disc through the sky's PanelFrame), none of them show data.
+152. **DJ rulings for g2-srv2** (the director, from dj-workflow.md; each the recommended option):
+    1. CUE on a playing deck pauses it and starts the 30 s pause grace too, as a DJ-made silence.
+    2. One rating per load also spends the outgoing deck's load, so blending back into the handed house track never
+       rates; the house track isn't the DJ's song.
+    3. A refused take that rolls back keeps the player's misses and resets only the 45 s call window.
+    4. The blend and louder-flip hold stays in seconds (Judge.HoldSeconds), since a deck may have no tempo.
+    5. A B2B guest takes the held deck by the held-deck rule when no deck is louder at accept.
+    The client readers of the louder deck (MixPanelAir, HallPulse) use the server's held deck, so the panel and the
+    lights agree with the judge.
+153. **The bug loop's design calls** (the user, 2026-11-11, every recommendation; from docs/reviews/61-bug-loop.md):
+    1. **Hall presence is built next**: wired from the room tracker on main (RoomAt), so leaving the hall drops a
+       player from the line after 60 s (item 70) and only players in the hall vote to skip (item 71) or get B2B
+       invites (item 72). The venue DJ reuses it per venue (item 148.4).
+    2. **The hall is released when idle**: when the house takes the music back and the line is empty, the DJ system
+       releases the hall, and DROP and the house's normal music rules return until the next take.
+    3. **The outgoing DJ's panel turns read-only** until their last song fades out: no control acts, LEAVE still
+       works, then it closes (dj-workflow.md).
+    4. **Taking the decks places the DJ** at the DJ spot behind the console, and a B2B guest 3 studs beside it, so the
+       room sees who is DJing and the on-air stamp runs.
+    These are the fresh g2's queue after item 151's rail work.
+154. **Item 149 follow-ups** (the director, under items 145 and 149 and ui-loop metrics 6 and 7), the fresh g2's queue:
+    1. ButtonSize as the centre-column keep-out stands.
+    2. While the DJ panel is open the left cards stay hidden; the panel itself shows the strip's state and the
+       live SKIP vote tally, so the DJ loses nothing.
+    3. Cards never shrink or grow while the stack is up: each card reserves its wrapped height from the start
+       (item 145's rule), so a first wrap moves nothing.
+    4. The left stack clears the touch thumbstick and the wide top-centre pills: on a phone it shows only the strip
+       and the one card the player acts on, the rest folded behind the strip's count, and it never runs off the
+       bottom at 667 x 375.
+    5. The next Play batch checks that ChatWindowConfiguration's position matches a GUI's AbsolutePosition and that
+       the cards rise when chat collapses.
+    6. The Metrics board (`docs/detail-notes/61/dj-ui/Metrics.dc.html`) is brought to the left-stack placement.
+155. **The DJ panel with the HUD stacks** (the user, 2026-11-11, a capture of the open DJ panel on desktop: "Buggy
+    look. Centre pill thing has weird sizing spacing and overlaps DJ. Remove the "ON THE DECKS" thing"). Seen: the ON
+    SHIFT pill drawn two rows tall with its reserved goal row empty, overlapping the panel's top edge; the FIRST NIGHT
+    pill drawn over DECK A's title and BPM; the left strip "ON THE DECKS <name>" shown to the DJ.
+    1. **Remove the ON THE DECKS strip** everywhere (the DJ line's strip row and its kept spacer): nothing names the
+       DJ on screen; the line and turn cards keep their own words.
+    2. **Nothing overlaps the open DJ panel**: while it is open, the top-centre pills (ON SHIFT, the work line,
+       FIRST NIGHT) and the left cards hide, as the other edge panels do (item 154.2); they return when it closes.
+    3. **The ON SHIFT pill is one row**: its work goal is a passing message under the controls (item 145's Message
+       kind), not a reserved empty row. This replaces item 145's reserved goal row; the no-jump rule still holds,
+       since a message moves no control.
+    A layout test checks, at every matrix size, that no HUD element intersects the open DJ panel's rect.
+156. **The jog wheel draws its marks** (the user, 2026-11-11, on the same capture: "the CDJ platter/spinner has no marks
+    on it. We literally had an artifact on the UI for the CDJ which showed it"). The panel's jog is drawn as on the
+    approved board `docs/detail-notes/61/dj-ui/Main.dc.html` (Jog A and Jog B) and cdj-booth.md "Jog centre": the
+    ring (lit while the deck is on air), the ticked band (a tick every 6 degrees), the centre line top and bottom, the
+    - and + nudge labels (the held side lit), the centre display (the deck letter and the time left; an empty deck
+    shows the house crescent), the cue notch at the cue point's angle, and the position notch turning one turn per
+    1.8 s while playing (item 64). Built from Kit.Display, with a layout test that each mark exists and the position
+    notch's angle follows the play time.
+157. **Board conformance for every brief 61 screen** (the user, 2026-11-11: "despite the bug review loop, you did not
+    consider the actual artifact design"). An Opus verifier compares each built screen with its approved boards,
+    element by element, from the code (offline) and then from Play captures of each board state (ui-loop stage 4):
+    the DJ panel and its phone layouts (`docs/detail-notes/61/dj-ui/`), the DJ line cards and moments, the MOON panel
+    (`docs/detail-notes/61/moon-ui/`) and the hall lights. Every difference goes to g2 as a numbered fix; a
+    difference the user has since overruled (items 141 to 156) is listed, not fixed. Exit: every state matches, or 3
+    rounds, then the captures go to the user.
+158. **The DJ panel on a landscape phone follows the board** (the user, 2026-11-11, for board-check BC-DJ-3): at 844 x
+    390 the panel is the board's 750 px Tablet profile inside the 47 px safe insets, with BPM and TEMPO in its header.
+    While the DJ panel is open on a phone, every rail disc hides (the user's answer: "Board layout, hide rail"); the
+    DECKS disc in the panel's own header closes it, as the Phone, Tablet and PhoneCompact boards draw, and the rail
+    returns when it closes (a rail disc at 844 would sit over the 750 px panel). On desktop and tablet the whole rail stays beside the open panel.
+159. **The DJ line behind one HUD control** (the user, 2026-11-11, on where NEXT and SKIP DJ go once the strip is
+    removed: "The skip DJ UI should not be showing all the time. It should follow progress disclosure where you have
+    to open something else instead. Like a new UI control in the HUD that appears for users in a music area").
+    - A new DJ LINE disc on the right rail (EdgeSlot), shown only while the player is in a music area (the hall
+      now; ECLIPSE and HANMADANG with item 140), through the presence item 153.1 wires.
+    - It opens a small edge panel (the one-open-panel rule): who's next, the player's own place, JOIN or LEAVE THE
+      LINE, SKIP DJ, and a running vote's YES and NO with its timer. Nothing names the DJ.
+    - A running vote, a call-up or a turn result shows on the disc as its pending ring until the player opens it; no
+      card appears on its own, except the call-up's TAKE THE DECKS when the player is called.
+    - The left line cards (item 149) fold into this panel; only the call-up and the DJ's own turn-end card stay as
+      cards. Applies to every non-DJ player; the DJ uses the DJ panel.
+160. **Text-only buttons at full brightness** (the user, 2026-11-11, for board-check BC-MOON-9b): the shared
+    Kit.Display.ButtonTertiaryTextRest is the Primary role (full Led) on every house screen, as the MOON board draws.
+161. **Item 155 follow-ups** (the director's calls, 2026-11-11, from g2's item 155 build):
+    1. Until item 159's DJ LINE panel lands, the SKIP DJ vote stays as its own left card.
+    2. The ON SHIFT goal Message may stand under the next top-stack row (for example FIRST NIGHT); Messages keep
+       the TopStackRules order below the Control rows.
+    3. Item 154.4's "strip's count" fold is dropped: the strip is gone, and item 159 folds the line cards.
+    4. Item 155 overrides the Main, Metrics and HallStrip boards on the HUD ON THE DECKS strip: the boards' strip
+       is not built. The in-world booth display in cdj-booth.md is not the HUD strip and stays as designed.
+162. **Hall lightstick follow-ups** (the director's calls, 2026-11-11, from g2's BC-LIGHTS landing 116bfbcaf):
+    1. The house track's rms is scaled by the MusicRooms room level too, so lightsticks don't pulse where the DJ
+       fader is 0 (south dining inside the hall gate).
+    2. With no lead or a gate level of 0, the attribute is removed and lightsticks sit as built; no dimming.
+    3. The hall pulse is normalised so a lightstick reaches full glow under the house track, as in ECLIPSE.
+    4. Other players' lightsticks pulse only while the viewer is inside the gate.
+    5. The UNBROKEN and HOLO LIGHTSTICK Catalogue text names the hall as well as ECLIPSE; it lands with
+       studio/build at its owner's next MOONLIGHT turn.
+    6. In a deck blend each deck's beats pulse at that deck's mix weight (about half glow each at an even mix), so a
+       quiet deck's off-grid beats never flash at full glow (the director's call, from g2's landing d642509b6).
+163. **Hall presence and the DJ LINE boards** (2026-11-11, from g2's item 153.1 build):
+    1. The director's call: "in the hall" is the main floor's MusicRooms Rest zone (the lobby, kitchen, core-side
+       dining and portal; not the dining rooms or the east wing), where the hall music plays. A player with no
+       character counts as out; on the stair, the floor flips at the midpoint.
+    2. The user, asked whether item 159's DJ LINE disc and panel get boards first: "Boards first". A designer and a
+       judge draw them through ui-loop stage 2 (desktop and phone, every state item 159 names); the user approves
+       them; g2 builds the look from them, and wires the logic and the disc's presence gate meanwhile.
+164. **Every screen change is captured** (the user, 2026-11-11: "Have you been taking screenshots at all for play
+    tests? I don't think so because I had to manually tell you about the UI issue", then "Stop proposing and just do
+    it"): every Play run that touches a screen captures each affected state at desktop and phone (844 x 390); an Opus
+    verifier compares them with the approved boards before the change counts as done (`docs/ops/ui-loop.md` stage 4).
+    The captures are the reviewer's evidence, not sent to the user (the user, 2026-11-11: "You don't necessarily need to show the UI, but the screenshots should be used by reviewer to confirm that the UI isn't actually totally broken"). It applies to every brief 61 screen already on
+    main or landing: the DJ panel, the HUD top stack and left cards, the right rail, the MOON panel.
+    Phone captures use a Studio-only layout override (the director's call, per ui-loop stage 4's "forced through the
+    layout module's mode"): one attribute the HUD layouts read only under RunService:IsStudio(), giving the viewport
+    size and touch; never read in a live server.
+165. **The DJ LINE boards' questions** (the user, 2026-11-11, on the boards DjLine.dc.html and PhoneDjLine.dc.html):
+    1. The open panel may reach into the centre column on phones and the tablet ("Allow it").
+    2. A call-up's TAKE THE DECKS card stays on top of any open edge panel for its 45 s ("Stays on top").
+    3. The B2B invite sits inside the DJ LINE panel, shown by the disc's pending ring ("Inside the panel").
+    4. On phones, while the DJ LINE panel is open, the other edge discs, jump and RUN hide; the player can still walk
+       ("Hide them").
+    5. The DJ LINE disc goes just above the gear and STAFF in Kit.Display.EdgeButtons ("Above gear and STAFF").
+    6. The buttons read JOIN DJ LINE and LEAVE DJ LINE ("JOIN / LEAVE DJ LINE").
+    7. A player without the DJ role sees UNLOCK 2,500 MOON (with a confirm) and DJ PASS R$ 299 in the panel ("Unlocks
+       in the panel").
+    8. LEAVE DJ LINE and starting a skip vote each ask to confirm ("Confirm both").
+    9. No explanatory hint text (the user: "stop with the LLM fluff text \"MISS IT: BACK OF DJ LINE\""): the panel and
+       cards show state, names, numbers and actions only; consequence lines such as MISS IT: BACK OF DJ LINE and MISS
+       AGAIN: OFF DJ LINE are removed from the boards and never built.
+166. **CALL at the pass** (the director's call, 2026-11-11, from g2's landing 2c867c29b): CALL marks a tray called only
+    when it is the player's own last MATCH and that ticket is Plating or Plated in the kitchen lane; another PASS
+    worker can't call a tray they didn't match, so credit stays with the worker who matched it.
+167. **Placing DJs at the console** (the director's calls, 2026-11-11, from g2's landing cdb43b601 of items 153.2 and
+    153.4):
+    1. A B2B guest stands 3 studs to their own deck's side: deck A on the DJ's left, deck B on the right.
+    2. MixLineStand's use of LiftBodies.stand gets a LiftNames entry through the lifts owner; until then it is a Low.
+    3. In a handover, the outgoing DJ is moved off DJ_SPOT before the incoming DJ is placed on it, so two players never
+       share the spot. The outgoing DJ steps to the booth's rear, clear of both deck sides, and keeps the read-only
+       panel (item 153.3) until the song ends.
+    4. The rear spot is off the plinth, on the hall floor behind it between the speakers (MixConfig.Handover.RearStuds),
+       so the outgoing DJ steps down off the decks.
+    5. If the handover is called off (IncomingLeft or HandoverCancelled), the outgoing DJ, still the DJ, is placed back
+       on DJ_SPOT.
+168. **The MOON panel on phones** (the director's calls, 2026-11-11, from g2's BC-MOON batch):
+    1. The compact panel's chrome matches the board (86 px: the 50 px header and one 8 px gap), giving the body 239 px
+       at 844 x 390 and 229 px at 667 x 375.
+    2. A spend confirm never scrolls: its price, balance and CONFIRM are always in view. Where item 136's three-row
+       confirm doesn't fit the phone body, it drops the item preview, never a row of the confirm.
+    3. An open STORE item on a phone uses the 124 px phone preview.
+169. **g2's open calls** (the director's calls, 2026-11-11):
+    1. BC-CARDS: the turn-end card shows the pay the player actually got (base with any VIP or DOUBLE applied), as one
+       number. A row with nothing earned is left out (no NONE, no +0). The outcome words: LEFT EARLY (a short turn) and
+       SKIPPED (removed by vote); B2B guests who leave get no card. The card lasts 15 s from the turn's end. Gamepad B
+       dismisses it (B always backs out).
+    2. Item 159: the disc shows on Kit.DjLine.MusicAreaAttribute alone; there is no second attribute. When SKIP DJ
+       can't be used, that is state only (not drawn, or disabled with its clock, per item 165), never a reason line.
+       A pending notice stays on the disc's ring until the player opens the panel.
+    3. The Studio viewport override confines the house HUDs only; Roblox's chat and jump button aren't moved, and a
+       capture says so. A house HUD the override doesn't reach yet (MENU) is routed through it when its screen is next
+       checked.
+    4. A B2B host whose turn ends because they left (HostLeft) gets the turn-end card with LEFT EARLY while they are
+       still in the game; only a player who has left the server gets none. A card with no pay rows draws no hairline:
+       the outcome line sits straight above its button.
+170. **The MOON item detail is ugly and wastes space** (the user, 2026-11-11, with a capture of SHOP's open item, the
+    BANGJJA BRASS SET at desktop: "Document that this store UI for item detail is quite ugly and uses way too much
+    space. Don't let the fix block delivery of current work but handle it next"). What the capture shows:
+    - the panel fills the screen while the content uses its top half; the lower half is empty;
+    - EQUIP is a full-width bar across the whole panel, far wider than any house button;
+    - the name, category, description, price and YOU HAVE run along one line from edge to edge, so the eye travels
+      across the screen;
+    - the preview floats small in a large empty area, with BACK, ON TABLE / ON SHOW and DRAG TO TURN spread to the
+      corners;
+    - 165 MORE MOON, GET MOON and GIFT NEEDS MOON sit under EQUIP, and GIFT NEEDS MOON is a hint line (item 165.9);
+    - EQUIP shows beside the price and GET MOON for an item the player can equip, against the owned board (BC-MOON R2-2).
+    The fix, next after the work in flight and never blocking it: the item detail becomes a compact pane sized to its
+    content (ui-loop "no wasted space"): the preview and the item's text side by side, the name, the price and the
+    actions grouped, buttons at house sizes, one PRIMARY, and no hint lines. A designer and judge redraw the Shop and
+    PhoneItem item states first if the boards themselves draw this layout; the user sees the boards before the build.
+171. **The MOON currency shows as an icon** (the user, 2026-11-11: "Moon Currency name should be changed from \"MOON\" to
+    something else like a MOON icon"; answers "Every amount" and "Coin with crescent"):
+    - every amount of the currency shows the icon before its number instead of the word: the balance, prices,
+      rewards, pay, toasts, confirms and the before-and-after balance (for example [coin] 200);
+    - names and actions keep the word: the MOON panel and its button, GET MOON, MOON in plain sentences;
+    - the icon is a new round coin with a crescent on it, drawn in the house icon pipeline with the other HUD icons,
+      at text size (its height is the amount's cap height), in the amount's own colour, with an accessible name;
+    - it is a new image the user uploads (`USER_REQUIRED_ACTIONS.md`); until its id is set, amounts keep the word.
+172. **Capture fixtures** (the director's calls, 2026-11-11, from board-check's MOON round 3):
+    1. A Studio-only MOON balance fixture, behind the same RunService:IsStudio() gate as the viewport override, so the
+       affordable, confirm and GIFT TO states can be captured. It never writes a DataStore and is never read in a live
+       server.
+    2. R3-4 (the item info layout) is fixed by item 170's redraw, not separately.
+    3. The wide MOON and full DJ Main layouts are captured with the Studio window enlarged (about 1250 wide; 1200 x 640),
+       since the override only crops; the director asks the user before that capture run.
+173. **The rejoin card and the shift pill** (the user, 2026-11-11, with two captures):
+    1. The turn-end card (LEFT EARLY with a full REJOIN DJ LINE button, top left under the chat) "is ugly and oversized.
+       It should be subtle. Consider defining the section above the toolbar as an emergency action section." The area
+       just above the tools' hotbar becomes the house's emergency action section: it holds at most one urgent,
+       time-limited action at a time, as one compact one-row pill (the outcome or prompt word and one small action),
+       never a card. It holds the turn-end card's REJOIN DJ LINE and the call-up's TAKE THE DECKS (item 165.2's card
+       moves here); it stays above an open edge panel, keeps clear of the jump button, the thumbstick and the rail, and
+       goes when its time ends. The left-edge turn-end card is retired.
+    2. The shift pill (ON SHIFT, the role, CLOCK OUT, top centre) "is clunky and there's no reason for it to be in the
+       dead centre of the screen. It's going to bother and distract players. Place it on the bottom left". It moves to
+       the bottom left as a quieter, compact pill: CLOCK OUT becomes a small DANGER control, not a large ring. On a touch
+       phone, where the thumbstick owns the bottom left, it sits at the left edge just above the thumbstick area. Its
+       goal Message (item 161.2) moves with it.
+    Both get boards first (a designer and a judge, desktop and both phones); the user sees them before the build.

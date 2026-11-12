@@ -7,7 +7,7 @@
 -- shown ToastSeconds; one at a time in order, and none while the staff's banner holds the top of the screen
 -- (MoonRules.push, by SkySync's banner attribute, Kit.MoonPanel.BannerAttribute). Words that aren't text are dropped
 -- with a warning, once per type.
--- The pill is the shared HudChips.pill at PillSize Large, its glyph HudIcons' crescent or gift. It sizes itself to its
+-- The pill is the shared HudChips.pill at PillSize Toast (no ring), its glyph HudIcons' crescent or gift. It sizes itself to its
 -- words (AutomaticSize X); the toast wraps it in a CanvasGroup as wide as it, inset by the ring's width, so it fades
 -- whole without clipping the ring, and places itself anew whenever that width settles.
 -- A notice (FlashNotice) comes in two forms and shows the one FlashNoticeRules.pick takes for its row
@@ -115,7 +115,7 @@ local function wrap(look: MoonLook.Look, words: string, icon: string?, s: number
 	scale.Parent = p
 	local pill = HudChips.pill(p, {
 		text = words,
-		size = HudNames.PillSize.Large,
+		size = HudNames.PillSize.Toast,
 		icon = if icon ~= nil then ICON_NAME[icon] else nil,
 		keep = HudText.Keep.Typed,
 	})

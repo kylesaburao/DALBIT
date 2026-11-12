@@ -4,7 +4,7 @@
 -- Kit.Food.Hand.Sounds.Spot for this player only and sends nothing; Do sends (WorkNames.Request.Do, verb, id); a held
 -- step sends (Hold, verb, id) at the begin and its one Do at the release, the cap (holdSeconds, WorkView's offerHold) or
 -- the tool going away, whichever is first (WorkHoldPress's latch); a right or wrong MATCH sends (Match, plate, ticket),
--- a wrong one blinking both; the bell sends (Call, ticket). A press that sends nothing for a reason warns once per
+-- a wrong one blinking both; the bell sends (Call, ticket), ticket nil for a ring with no tray to call. A press that sends nothing for a reason warns once per
 -- reason. Holding tells who reads a held use (LineHudView's rim) when one begins and ends.
 --
 --   WorkToolsPress.new(scope, deps) -> Press
@@ -13,8 +13,10 @@
 --     deps.holdSeconds(offer) -> number   a held step's cap
 --     deps.blink(plateKey, ticketKey)     a wrong MATCH's blink
 --     deps.changed()    the picked plate may have changed (the outline redraws)
---   press.press(key, r, heldTool, input)  a use press on key (r: what it takes now; nil sends nothing)
---   press.release(input)                  an input ended: the held use it began, if any, ends (its Do goes)
+--   press.press(key, r, heldTool, input)  a use press on key (r: what it takes now; nil sends nothing); input is
+--                                         WorkToolsRules.holdBy's for the press's input
+--   press.release(input)                  an input ended (WorkToolsRules.holdBy's for it): the held use it began, if
+--                                         any, ends (its Do goes)
 --   press.stop()                          the tool went away: a held use ends (its Do goes)
 --   press.two                             the PASS's two-step state (WorkToolsRules.twoStep), for prune and the outline
 --   press.Holding.changed                 RBXScriptSignal fired with (key: string?, startedAt: number?) as a held use
@@ -36,7 +38,7 @@ local WorkToolsRules = require("./WorkToolsRules")
 
 local WorkToolsPress = {}
 
-export type Input = Enum.UserInputType | Enum.KeyCode
+export type Input = InputObject | Enum.UserInputType | Enum.KeyCode
 export type Holding = { changed: RBXScriptSignal, get: () -> (string?, number?) }
 export type Deps = {
 	rules: WorkToolsRules.Rules,

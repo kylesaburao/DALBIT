@@ -1,6 +1,7 @@
 //! The require graph: one node per file path luau-lsp could read for a target (the targets, every file their
 //! requires can reach, transitively, and every candidate path a string require could name, present or not), each
-//! with its content's fingerprint. A target's closure is every node reachable from it.
+//! with its content's fingerprint and the names it can look an instance up by. A target's closure is every node
+//! reachable from it.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
@@ -8,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use cache::Fingerprint;
 
+use super::names::mentions;
 use super::requires::{Reach, all_names, requires};
 use super::sourcemap::Sourcemap;
 use crate::analyze::normalize;
@@ -39,6 +41,8 @@ struct Node {
     path: PathBuf,
     display: String,
     content: Content,
+    /// The names the file can look an instance up by ([`mentions`]; none for an absent file).
+    names: BTreeSet<String>,
     edges: BTreeSet<usize>,
 }
 
@@ -83,12 +87,16 @@ impl Graph {
         if let Some(&id) = self.index.get(path) {
             return id;
         }
-        let content = match fs::metadata(path) {
-            Ok(meta) if meta.is_file() => {
-                fs::read(path).map_or(Content::Absent, |b| Content::File(Fingerprint::of_bytes(&b)))
-            }
-            _ => Content::Absent,
+        let read = match fs::metadata(path) {
+            Ok(meta) if meta.is_file() => fs::read(path).ok(),
+            _ => None,
         };
+        let (content, names) = read.map_or((Content::Absent, BTreeSet::new()), |b| {
+            (
+                Content::File(Fingerprint::of_bytes(&b)),
+                mentions(&String::from_utf8_lossy(&b)),
+            )
+        });
         let display = path
             .strip_prefix(repo)
             .map_or_else(|_| path.display().to_string(), |p| p.display().to_string());
@@ -96,6 +104,7 @@ impl Graph {
             path: path.to_owned(),
             display,
             content,
+            names,
             edges: BTreeSet::new(),
         });
         self.index.insert(path.to_owned(), self.nodes.len() - 1);
@@ -178,8 +187,8 @@ impl Graph {
         self.index.get(path).copied()
     }
 
-    /// Every node reachable from `id` (itself included), as `(display, content)`, sorted by display.
-    pub fn closure(&self, id: usize) -> Vec<(&str, Content)> {
+    /// Every node reachable from `id` (itself included), by id.
+    pub fn reachable(&self, id: usize) -> Vec<usize> {
         let mut seen = vec![false; self.nodes.len()];
         let mut stack = vec![id];
         seen[id] = true;
@@ -191,22 +200,43 @@ impl Graph {
                 }
             }
         }
-        let mut out: Vec<(&str, Content)> = self
-            .nodes
+        seen.iter().enumerate().filter(|(_, s)| **s).map(|(n, _)| n).collect()
+    }
+
+    /// The nodes `ids` as `(display, content)`, sorted by display: a closure as the key holds it.
+    pub fn closure_of(&self, ids: &[usize]) -> Vec<(&str, Content)> {
+        let mut out: Vec<(&str, Content)> = ids
             .iter()
-            .zip(seen)
-            .filter(|(_, s)| *s)
-            .map(|(n, _)| (n.display.as_str(), n.content))
+            .map(|&n| (self.nodes[n].display.as_str(), self.nodes[n].content))
             .collect();
         out.sort_by(|a, b| a.0.cmp(b.0));
         out
     }
 
-    /// Every real path in the graph (the pseudo node for every sourcemap file left out).
-    pub fn paths(&self) -> impl Iterator<Item = &Path> {
-        self.nodes
-            .iter()
-            .map(|n| n.path.as_path())
+    /// Node `id`'s path (the pseudo node's is [`ALL_FILES`]).
+    pub fn path(&self, id: usize) -> &Path {
+        &self.nodes[id].path
+    }
+
+    /// The names node `id`'s file can look an instance up by.
+    pub fn names(&self, id: usize) -> &BTreeSet<String> {
+        &self.nodes[id].names
+    }
+
+    /// How many nodes the graph has.
+    pub fn len(&self) -> usize {
+        self.nodes.len()
+    }
+
+    /// Whether the graph has no node.
+    pub fn is_empty(&self) -> bool {
+        self.nodes.is_empty()
+    }
+
+    /// The real paths of the nodes `ids` (the pseudo node for every sourcemap file left out).
+    pub fn paths_of<'a>(&'a self, ids: &'a [usize]) -> impl Iterator<Item = &'a Path> {
+        ids.iter()
+            .map(|&n| self.nodes[n].path.as_path())
             .filter(|p| p.as_os_str() != ALL_FILES)
     }
 }

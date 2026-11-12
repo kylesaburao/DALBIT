@@ -61,10 +61,12 @@ pub enum SeoulError {
     Luau(luaupage::Error),
     /// Kit couldn't give a value.
     Kit(kit::KitError),
-    /// The datum (`context_plan.py`'s values) couldn't be loaded or give a source item.
+    /// The datum (`context_plan.py`'s values) couldn't be loaded or give a value or its source item.
     Datum(datum::DatumError),
     /// The graph's codec failed (an element's output hash).
     Codec(graph::CodecError),
+    /// A finish key that isn't one, doesn't resolve or wasn't declared (`finishes`).
+    Finish(crate::finishes::FinishError),
     /// The compaction's own invariants failed (`seoul_rows_compact`'s ValueErrors).
     Compact {
         /// The element.
@@ -92,6 +94,7 @@ impl fmt::Display for SeoulError {
             Self::Kit(e) => write!(f, "seoul-core: {e}"),
             Self::Datum(e) => write!(f, "seoul-core: {e}"),
             Self::Codec(e) => write!(f, "seoul-core: {e}"),
+            Self::Finish(e) => write!(f, "seoul-core: {e}"),
             Self::Compact { element, reason } => write!(f, "seoul-core: compacting {element}: {reason}"),
         }
     }
@@ -107,6 +110,7 @@ impl std::error::Error for SeoulError {
             Self::Kit(e) => Some(e),
             Self::Datum(e) => Some(e),
             Self::Codec(e) => Some(e),
+            Self::Finish(e) => Some(e),
             _ => None,
         }
     }
@@ -139,6 +143,12 @@ impl From<datum::DatumError> for SeoulError {
 impl From<graph::CodecError> for SeoulError {
     fn from(e: graph::CodecError) -> Self {
         Self::Codec(e)
+    }
+}
+
+impl From<crate::finishes::FinishError> for SeoulError {
+    fn from(e: crate::finishes::FinishError) -> Self {
+        Self::Finish(e)
     }
 }
 

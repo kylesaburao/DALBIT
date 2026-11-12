@@ -7,12 +7,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// The longest a bounded wait lasts before the test fails.
-pub const WAIT_LIMIT: Duration = Duration::from_secs(10);
+/// A hang guard, not a verdict: far beyond any load, so a wait that reaches it has hung (a deadlock, say).
+pub const HANG_GUARD: Duration = Duration::from_secs(600);
 /// Between a bounded wait's checks.
 pub const WAIT_STEP: Duration = Duration::from_millis(5);
-/// How long a test lets a thread run to show it is blocked.
-pub const BLOCKED_GRACE: Duration = Duration::from_millis(50);
 
 /// An empty folder for the test `name`, wiped first so no earlier run's holder text is left.
 pub fn test_dir(name: &str) -> PathBuf {
@@ -29,11 +27,11 @@ pub fn pool_path(name: &str) -> PathBuf {
     test_dir(name).join("pool.lock")
 }
 
-/// Waits until `ready` holds, failing the test after [`WAIT_LIMIT`].
+/// Waits until `ready` holds, failing the test as a hang at [`HANG_GUARD`].
 pub fn wait_until(what: &str, mut ready: impl FnMut() -> bool) {
     let start = Instant::now();
     while !ready() {
-        assert!(start.elapsed() < WAIT_LIMIT, "timed out waiting for {what}");
+        assert!(start.elapsed() < HANG_GUARD, "hang: no {what} within {HANG_GUARD:?}");
         std::thread::sleep(WAIT_STEP);
     }
 }

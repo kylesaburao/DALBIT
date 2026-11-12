@@ -61,7 +61,9 @@ tools move by "Full rewrite per tool"; the owner is "New builder b4" (no test pl
    test place built from the Rust pages passes a look at the changed elements. The rest of brief 62 keeps byte parity.
    **Development order:** the shared geometry kernel and the graph, then Roof first (most of brief 60's rounds were
    there; during development it reads the earlier sections' committed pages as inputs), then Towers, Production,
-   Stadium, Below, Site. The tool switches whole, once all six are done ("Full rewrite per tool"). Python Seoul fixes
+   Stadium, Below, Site. The tool switches whole, once all six are done ("Full rewrite per tool"), except the Towers
+   section's built parts, which switch first with brief 64's facades (the user, 2026-11-11, "Towers to Rust first";
+   brief 64 item 17). Python Seoul fixes
    keep landing meanwhile (brief 60's second pass); b4 keeps the list of Seoul commits on main since it started and
    carries each one's intent into the Rust design.
 4. **Beside 3, by helpers:** `which_suites` rewritten whole with narrower selection (it reads which Kit section and
@@ -105,3 +107,13 @@ candidate rule (the 2,141 station joints stay); curb heights in one exact pass; 
 keep the Python decomposition on the exact cell (the three kept deck boards stay); boards lift exactly over pads (no pad
 cap). Tiers: roof.edges-light-line, roof.edges-uplights and roof.edges-uplight-window block; roof.height-probes warns;
 INFO lines become notes, not checks. The flag_lines brass rule is enforced.
+
+## Rust Production and Stadium decisions (2026-11-11 night)
+
+The director's calls on b5's design (`docs/detail-notes/62/rust-production-stadium.md` section 10, branch
+b5r-62-psdesign), as b5 recommended except Q3, Q4 and Q13 (no additions: `docs/DIRECTOR.md` "smallest fix"): Q1 A (two rig classes); Q2 C with (ii); Q3 B, no head track across the opening (next pass);
+Q4: the tie ends as the Python builds them today, the 0.48 lip and the other accepted entries carried (next pass); Q5 as recommended (b5 names bead and pane sizes
+in Kit, the transparency from brief 65's trial); Q6 A; Q7 B, the end screens stay clear (brief 65 answer 1: "behind the
+louvres"); Q8 budgets reset to the built counts, the place cap holds (about 397,000 of 500,000 with the glass); Q9 to
+Q12 as recommended. **Q13, the crest seams: B**, a joint strip in each tower's own `TowerAccentMetal<T>` with the
+per-tower switch (all three on): each tower's seams take its own joint finish (section above) with no new Finish.

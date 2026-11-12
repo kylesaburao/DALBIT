@@ -15,7 +15,7 @@
 --                          -- disc is named by its EdgeButtons name, Kit.MoonPanel.EdgeSelf)
 --   MoonNames.Class.<c>    -- the Roblox class names the panel looks up among its instances' children (UIPadding)
 --   MoonNames.Action.<a>   -- the ContextActionService actions MoonInput binds while the panel is open: MoonTabs (LB
---                          -- and RB), MoonClose (B)
+--                          -- and RB), MoonClose (B), MoonView (Y)
 --   MoonNames.Tab.<t>      -- the panel's tabs (Kit.Profile.Client.Tabs, whose order Kit.MoonPanel.Tabs carries):
 --                          -- MoonHud's renderer for each
 --   MoonNames.Module.<m>   -- the modules beside MoonHud it requires (its own and the shared ones), each waited for
@@ -43,6 +43,7 @@ MoonNames.Gui = table.freeze({
 	Panel = "Panel",
 	Header = "Header",
 	HeaderLeft = "HeaderLeft",
+	TabRow = "TabRow",
 	HeaderWords = "HeaderWords",
 	SavingOff = "SavingOff",
 	Body = "Body",
@@ -56,6 +57,7 @@ MoonNames.Class = table.freeze({
 MoonNames.Action = table.freeze({
 	MoonTabs = "MoonTabs",
 	MoonClose = "MoonClose",
+	MoonView = "MoonView",
 })
 
 MoonNames.Tab = table.freeze({
@@ -118,6 +120,11 @@ MoonNames.Module = table.freeze({
 	TopStackRules = MODULE.TopStackRules,
 	TopStack = MODULE.TopStack,
 	MoonPaneRules = MODULE.MoonPaneRules,
+	MoonPaneView = MODULE.MoonPaneView,
+	MoonPaneExtras = MODULE.MoonPaneExtras,
+	MoonPaneCompact = MODULE.MoonPaneCompact,
+	MoonPaneChrome = MODULE.MoonPaneChrome,
+	MoonFade = MODULE.MoonFade,
 	MoonPane = MODULE.MoonPane,
 	MoonShopRules = MODULE.MoonShopRules,
 	MoonContentRules = MODULE.MoonContentRules,

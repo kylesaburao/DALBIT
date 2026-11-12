@@ -21,7 +21,8 @@
 --                                      scale), type (MoonType) and focus: a tab sets focus.first to the GuiObject the
 --                                      gamepad lands on after a tab switch
 --   MoonTabs.get(name) -> Render?      the tab's render; nil when none is registered
---   MoonTabs.sizing(name) -> Sizing    the tab's sizing (Content when unregistered or registered without one)
+--   MoonTabs.sizing(name) -> Sizing    the tab's sizing now (Content when unregistered or registered without one;
+--                                      opts.now() when it gives one: MoonLayout.sizingNow)
 --   MoonTabs.names(order) -> { string }   the names in `order` that are registered, in that order
 --   MoonTabs.changed(fn) -> disconnect    fn() after each registration; call the returned function to stop
 -- State: the registry is this module's own (one table of renders, one of sizings and the changed listeners), shared
@@ -37,10 +38,11 @@ local WARN = "MoonTabs: "
 local MoonTabs = {}
 
 export type Render = (body: Frame, draw: MoonLook.Draw) -> ()
-export type Options = { sizing: MoonLayout.Sizing? }
+export type Options = { sizing: MoonLayout.Sizing?, now: (() -> MoonLayout.Sizing?)? }
 
 local renders: { [string]: Render } = {}
 local sizings: { [string]: MoonLayout.Sizing } = {}
+local nows: { [string]: (() -> MoonLayout.Sizing?)? } = {}
 local listeners: { [number]: () -> () } = {}
 local nextListener = 0
 
@@ -54,6 +56,7 @@ function MoonTabs.register(name: string, render: Render, opts: Options?)
 		sizing = opts.sizing
 	end
 	sizings[name] = sizing
+	nows[name] = if opts ~= nil then opts.now else nil
 	for _, fn in table.clone(listeners) do
 		fn()
 	end
@@ -68,7 +71,7 @@ function MoonTabs.sizing(name: string): MoonLayout.Sizing
 	if sizing == nil then
 		return MoonLayout.Sizing.Content
 	end
-	return sizing
+	return MoonLayout.sizingNow(sizing, nows[name])
 end
 
 function MoonTabs.names(order: { string }): { string }

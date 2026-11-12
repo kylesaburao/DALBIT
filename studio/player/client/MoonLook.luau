@@ -25,9 +25,9 @@
 --                                actionW: STORE's column and a SHOP Robux spend pass look.spendW's) at row f's
 --                                right end, the row actions' one column: Lit, Rest or Unavailable (no tap), or Status as
 --                                plain Secondary words centred in the column; onTap on a tap (the chip's own
---                                connection, ended with it). A Buy or a Send (MoonRules.Act) takes the Spend button
---                                role (HudNames.ButtonRole), or Robux when the Action is a Robux spend; every other
---                                action the default
+--                                connection, ended with it). A Buy or a Send (MoonRules.Act) takes the SpendRing
+--                                button role (HudNames.ButtonRole), or RobuxRing when the Action is a Robux spend;
+--                                every other action the default
 --   look.tag(parent, words, keep?)  a tag (HudChips.tag: GIFT FROM and the sender's name) as parent's next row, in its
 --                                own case with a HudText.Keep reason `keep`
 --   look.nameText(f, name, maxW, keep?)  a player's name as plain words (Primary at ChipTextSize, HudText.Size.Chip, in
@@ -51,7 +51,9 @@
 --                                options: across (the tab track, TabPaddingX inside each option's sides) by default;
 --                                opts.vertical the slot index (its options
 --                                the parent's width, a NEW pill, Kit.MoonPanel.New with NewPillIndexPaddingX, on each label
---                                in opts.pills); opts.selected, opts.onSelect(index, label) as HudTracks.track's
+--                                in opts.pills); opts.padX: px inside each option's sides in place of TabPaddingX (the
+--                                pane's pick-one tracks); opts.padding, opts.gap, opts.line (the compact tab track's),
+--                                opts.selected, opts.onSelect(index, label) as HudTracks.track's
 --   MoonLook.Draw (a type)       what a tab's module draws with: the Look, the panel's state (MoonHudState), Kit.MoonPanel
 --                                and Kit.Display by name, send (MoonRequests) and render (the shown tab drawn anew); and,
 --                                once the wide panel's frame sets them (each optional until then): mode
@@ -89,7 +91,11 @@ export type TextOptions = {
 export type TrackOptions = {
 	selected: number?,
 	vertical: boolean?,
+	padX: number?,
 	pills: { [string]: boolean }?,
+	padding: number?,
+	gap: number?,
+	line: number?,
 	onSelect: ((index: number, label: string) -> ())?,
 }
 
@@ -358,7 +364,7 @@ local CHIP_STATE: { [string]: HudNames.State } = {
 	[LOOK.Unavailable] = STATE.Unavailable,
 }
 
--- the Actions that spend: a Buy or a Send, its button Spend (MOON) or Robux (a Robux spend, Action.robux); every other
+-- the Actions that spend: a Buy or a Send, its button SpendRing (MOON) or RobuxRing (a Robux spend, Action.robux); every other
 -- action the default (HudChips.chip's)
 local SPENDS: { [string]: boolean } = table.freeze({ [ACT.Buy] = true, [ACT.Send] = true })
 
@@ -366,7 +372,7 @@ local function roleOf(a: MoonRules.Action): HudNames.ButtonRole?
 	if SPENDS[a.act] ~= true then
 		return nil
 	end
-	return if a.robux == true then HudNames.ButtonRole.Robux else HudNames.ButtonRole.Spend
+	return if a.robux == true then HudNames.ButtonRole.RobuxRing else HudNames.ButtonRole.SpendRing
 end
 
 -- inst at row f's right end, centred down it
@@ -455,12 +461,15 @@ local function tiers(look: Look, V: any, D: any)
 		return HudTracks.track(parent, {
 			labels = labels,
 			height = D.TargetHeight,
-			padX = if o.vertical == true then nil else V.TabPaddingX,
+			padX = if o.vertical == true then nil elseif o.padX ~= nil then o.padX else V.TabPaddingX,
 			selected = o.selected,
 			vertical = o.vertical,
 			pill = V.New,
 			pillPadX = V.NewPillIndexPaddingX,
 			pills = o.pills,
+			padding = o.padding,
+			gap = o.gap,
+			line = o.line,
 			onSelect = o.onSelect,
 		})
 	end

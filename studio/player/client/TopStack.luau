@@ -1,27 +1,56 @@
 --!strict
--- TopStack: the one vertical stack of the HUD rows centred at the top of the screen (the ON SHIFT pill, the line pill under
--- it, the FIRST NIGHT row), so none draws over another. A HUD claims a slot with its row; the row's top is worked out by
--- TopStackRules from the shown rows above it and re-worked when any claimed row's Visible or AbsoluteSize changes. TopStack
+-- TopStack: the HUD's two vertical stacks, so no row draws over another of its own column (the Left column's cards keep
+-- left of the screen's centre column, LeftStackRules; a wide card under a short chat window can still meet a wide top pill): the Top column of status pills centred at
+-- the top of the screen (the ON SHIFT pill, the FIRST NIGHT row, and under them the passing work line) and the Left column of
+-- cards with buttons at the left edge under the hall chat window (the DJ line's cards; brief 61 item 149). A HUD claims a
+-- slot with its row; the row's top is worked out by TopStackRules in its slot's column (the controls from the shown controls
+-- above them, so a passing message never moves one; the messages under the controls) and re-worked when any claimed row's
+-- Visible or AbsoluteSize changes, or the chat's boxes or the window's Enabled do, or GuiService's TopbarInset does, and once
+-- CHAT_SETTLE_SECONDS after the client starts (the chat lays itself out after the HUD). The Top column starts at
+-- TopStackRules.firstTop; the Left column at LeftStackRules.firstTop under the chat, whose box is LeftStackRules.chatBox of
+-- TextChatService's ChatWindowConfiguration (the message list) and ChatInputBarConfiguration (the input bar), each's
+-- AbsolutePosition and AbsoluteSize made relative to the row's GUI as EdgeBox.read does, and StarterGui's ChatActive core
+-- value (pcall: unread keeps the box). With no box (a missing, disabled or unsized configuration, chat collapsed) the cards
+-- stand ScreenMargin under the topbar's inset; there is no fallback box. TopStack
 -- writes only the row's Position Y (X scale and offset stay as the HUD set them), sets the row's AnchorPoint Y to 0 and,
--- while the stack is hidden, holds the row in its holder (TopStack.hide).
+-- while the stack is hidden, holds the row in its holder. The stacks hide while TopStackRules.hidden says: while a client holds
+-- them hidden (TopStack.hide: the MOON panel) or while the hall DJ panel is open (the LocalPlayer's attribute
+-- Kit.Display.EdgeOpenAttribute names Kit.Display.EdgeDecks, watched here; brief 61 item 155), the two causes apart, so one
+-- ending leaves the other's hide in place.
 --   TopStack.Slot                       TopStackRules.Slot
 --   TopStack.claim(slot, row) -> release   put row in the slot; release ends the claim and its connections. A second
 --                                       claim on a slot replaces the first (warned); an unknown slot warns and claims nothing.
---   TopStack.hide(hidden)               every claimed row hidden (true) or shown again (false), as while the MOON panel is
---                                       open over the top of the screen (brief 61 item 135). A row's Visible stays its
+--   TopStack.hide(held)                 a client holds every claimed row hidden (true) or lets go (false), as while the MOON
+--                                       panel is open over the top of the screen (brief 61 item 135). A row's Visible stays its
 --                                       HUD's: a hidden row waits in a hidden holder frame (HOLDER) beside it in its
 --                                       parent, as large as the parent, and goes back to the parent when shown, so
 --                                       whatever its HUD set its Visible to meanwhile shows then. A row claimed while
 --                                       hidden waits there too.
--- Its registry of claims and whether the rows are hidden are this module's own state, one per client.
+-- Its registry of claims, the hide's hold and whether the rows are hidden, and its watches on the chat window, the chat's input
+-- bar and the open edge panel are this module's own state, one per client.
 -- Values: Kit.Display through HudLook. ModuleScript at ReplicatedStorage.DalbitPlayer.TopStack.
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local StarterGui = game:GetService("StarterGui")
+local TextChatService = game:GetService("TextChatService")
+
+local Scope = require("../DalbitShared/Scope")
 local HudLook = require("./HudLook")
+local HudViewport = require("./HudViewport")
+local LeftStackRules = require("./LeftStackRules")
 local SettingsRules = require("./SettingsRules")
 local TopStackRules = require("./TopStackRules")
 
 local WARN = "TopStack: "
 local HEIGHT_PROPERTY = "AbsoluteSize"
 local VISIBLE_PROPERTY = "Visible"
+-- the chat configurations' properties that move the Left column
+local CHAT_PROPERTIES = table.freeze({ "AbsolutePosition", "AbsoluteSize", "Enabled" })
+local TOPBAR_PROPERTY = "TopbarInset" -- GuiService's: the topbar's box, which moves the chat with it
+local CHAT_ACTIVE = "ChatActive" -- StarterGui's core value: false while chat is collapsed
+-- seconds after the client starts to read the chat's boxes once more: the chat lays itself out after the HUD, and no signal
+-- of ours is sure to fire when it does
+local CHAT_SETTLE_SECONDS = 2
 local HOLDER = "TopStackHidden" -- the hidden frame a row waits in while the stack is hidden
 
 -- a claimed row, and while the stack is hidden the holder it waits in and the parent it goes back to
@@ -31,7 +60,15 @@ local TopStack = {}
 TopStack.Slot = TopStackRules.Slot
 
 local claims: { [string]: Claim } = {}
-local hidden = false
+local held = false -- a client holds the stacks hidden (TopStack.hide)
+local hidden = false -- the rows wait in their holders (TopStackRules.hidden)
+local player = Players.LocalPlayer
+local EDGE_OPEN = HudLook.text(HudLook.Name.EdgeOpenAttribute) -- the LocalPlayer attribute naming the open edge panel
+local EDGE_DECKS = HudLook.text(HudLook.Name.EdgeDecks) -- the hall DJ panel's name there
+local chatWatched: ChatWindowConfiguration? = nil -- the chat window whose changes restack
+local chatConnections: { RBXScriptConnection } = {} -- its watch, ended when it leaves TextChatService
+local barWatched: ChatInputBarConfiguration? = nil -- the chat's input bar whose changes restack
+local barConnections: { RBXScriptConnection } = {} -- its watch, ended when it leaves TextChatService
 
 local function spacing(): TopStackRules.Spacing
 	local N = HudLook.Name
@@ -44,9 +81,8 @@ end
 
 local function hudScale(): number
 	local N = HudLook.Name
-	local camera: Camera? = workspace.CurrentCamera
 	local ref = HudLook.number(N.ReferenceHeight)
-	return SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else ref, {
+	return SettingsRules.scale(HudViewport.height(ref), {
 		ReferenceHeight = ref,
 		MinScale = HudLook.number(N.MinScale),
 		MaxScale = HudLook.number(N.MaxScale),
@@ -55,13 +91,64 @@ local function hudScale(): number
 	})
 end
 
+local function leftSpacing(): LeftStackRules.Spacing
+	local N = HudLook.Name
+	return {
+		ScreenMargin = HudLook.number(N.ScreenMargin),
+		RowGap = HudLook.number(N.RowGap),
+		ButtonSize = HudLook.number(N.ButtonSize),
+		ButtonGap = HudLook.number(N.ButtonGap),
+	}
+end
+
+-- a chat configuration's box in px from `origin` (a GUI's AbsolutePosition)
+local function boxOf(p: Vector2, size: Vector2, origin: Vector2): LeftStackRules.Box
+	return { x = p.X - origin.X, y = p.Y - origin.Y, w = size.X, h = size.Y }
+end
+
+-- StarterGui's ChatActive: false while chat is collapsed; nil when it can't be read (the core value not registered yet)
+local function chatActive(): boolean?
+	local ok, active = pcall(StarterGui.GetCore, StarterGui, CHAT_ACTIVE)
+	if ok and type(active) == "boolean" then
+		return active
+	end
+	return nil
+end
+
+-- the chat's box in px from `origin` (LeftStackRules.chatBox of the window and its input bar); nil with no chat to clear
+local function chatBox(origin: Vector2): LeftStackRules.Box?
+	local window, bar = chatWatched, barWatched
+	return LeftStackRules.chatBox(
+		if window ~= nil then boxOf(window.AbsolutePosition, window.AbsoluteSize, origin) else nil,
+		if bar ~= nil then boxOf(bar.AbsolutePosition, bar.AbsoluteSize, origin) else nil,
+		window ~= nil and window.Enabled,
+		chatActive()
+	)
+end
+
+-- the Left column's first top in the GUI of its first claimed row (the Top column's when none is claimed)
+local function leftFirst(s: number): number
+	local origin = Vector2.zero
+	local columns: { [string]: string } = TopStackRules.ColumnOf
+	for slot, claim in claims do
+		local home = if claim.home ~= nil then claim.home else claim.row.Parent
+		if columns[slot] == TopStackRules.Column.Left and home ~= nil and home:IsA("GuiBase2d") then
+			origin = home.AbsolutePosition
+			break
+		end
+	end
+	return LeftStackRules.firstTop(chatBox(origin), leftSpacing(), s)
+end
+
 local function restack()
 	local T, s = spacing(), hudScale()
 	local rows: { [string]: TopStackRules.Row } = {}
 	for slot, claim in claims do
 		rows[slot] = { visible = claim.row.Visible, height = claim.row.AbsoluteSize.Y }
 	end
-	local tops = TopStackRules.tops(rows, TopStackRules.firstTop(T, s), TopStackRules.gap(T, s))
+	local C = TopStackRules.Column
+	local firsts = { [C.Top] = TopStackRules.firstTop(T, s), [C.Left] = leftFirst(s) }
+	local tops = TopStackRules.tops(rows, firsts, TopStackRules.gap(T, s))
 	for slot, top in tops do
 		local row = (claims[slot] :: Claim).row
 		local p = row.Position
@@ -101,7 +188,9 @@ local function untuck(claim: Claim)
 	holder:Destroy()
 end
 
-function TopStack.hide(on: boolean)
+-- the rows into their holders or back, as TopStackRules.hidden says now
+local function apply()
+	local on = TopStackRules.hidden(held, player:GetAttribute(EDGE_OPEN), EDGE_DECKS)
 	if on == hidden then
 		return
 	end
@@ -114,6 +203,11 @@ function TopStack.hide(on: boolean)
 		end
 	end
 	restack()
+end
+
+function TopStack.hide(on: boolean)
+	held = on
+	apply()
 end
 
 local function release(slot: string, claim: Claim)
@@ -150,5 +244,60 @@ function TopStack.claim(slot: string, row: GuiObject): () -> ()
 		release(slot, claim)
 	end
 end
+
+-- the chat window's and input bar's moves and resizes (MixPanelChat resizes the window while the DJ panel is open) restack the
+-- Left column
+local function watchChat(child: Instance)
+	local connections: { RBXScriptConnection }
+	if chatWatched == nil and child:IsA("ChatWindowConfiguration") then
+		chatWatched, connections = child, chatConnections
+	elseif barWatched == nil and child:IsA("ChatInputBarConfiguration") then
+		barWatched, connections = child, barConnections
+	else
+		return
+	end
+	for _, property in CHAT_PROPERTIES do
+		table.insert(connections, child:GetPropertyChangedSignal(property):Connect(restack))
+	end
+	restack()
+end
+
+-- a watched configuration gone: its watch ends, and the Left column stands under the topbar until another comes
+local function unwatchChat(child: Instance)
+	local connections: { RBXScriptConnection }
+	if child == chatWatched then
+		connections, chatConnections, chatWatched = chatConnections, {}, nil
+	elseif child == barWatched then
+		connections, barConnections, barWatched = barConnections, {}, nil
+	else
+		return
+	end
+	for _, connection in connections do
+		connection:Disconnect()
+	end
+	restack()
+end
+
+for _, child in TextChatService:GetChildren() do
+	watchChat(child)
+end
+-- TextChatService's own signals, in a scope for the client's lifetime (TopStack is one per client and never ends)
+local serviceScope = Scope.new()
+serviceScope:add(TextChatService.ChildAdded:Connect(watchChat))
+serviceScope:add(TextChatService.ChildRemoved:Connect(unwatchChat))
+serviceScope:add(GuiService:GetPropertyChangedSignal(TOPBAR_PROPERTY):Connect(restack))
+local settled = false -- the settle read has run
+local settle = task.delay(CHAT_SETTLE_SECONDS, function()
+	settled = true
+	restack()
+end)
+serviceScope:add(function()
+	if not settled then
+		task.cancel(settle)
+	end
+end)
+-- the open edge panel: the hall DJ panel's opening hides the stacks, its closing shows them unless a client holds them
+serviceScope:add(player:GetAttributeChangedSignal(EDGE_OPEN):Connect(apply))
+apply()
 
 return table.freeze(TopStack)

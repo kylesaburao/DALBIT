@@ -12,8 +12,11 @@
 --   MoonShopRules.index(sections) -> (labels, pills)   the slot index's words in order and the slots with a NEW item
 --   MoonShopRules.slotFor(sections, picked?, remembered?) -> number?   the section the tab opens on: the picked item's
 --       slot, else the remembered slot (metric 12: the panel reopens where it was), else the first
---   MoonShopRules.lane(sections, columns, cardH, headH) -> { LaneRow }   the grid's rows top to bottom: each section's
+--   MoonShopRules.lane(sections, columns, cardH, headH, spacer) -> { LaneRow }   the grid's rows top to bottom (a
+--       `spacer` row, no heading or cards, before each heading after the first: the Shop board's 24 px); each section's
 --       heading row (headH) then its cards `columns` across (cardH each row)
+--   MoonShopRules.strip(D) -> (height, taken)   the compact slot strip's height (a TargetHeight track in its
+--       TrackPadding and line) and the room the grid under it gives up (the strip and RowGap)
 --   MoonShopRules.headingRow(rows, sectionIndex) -> number?   the lane row of a section's heading (the index's jump)
 --   MoonShopRules.cardRow(rows, key) -> number?   the lane row holding item `key` (a shop request's scroll)
 --   MoonShopRules.paneItem(card, look, spec, T, place) -> MoonPaneRules.PaneItem   a card as the pane shows it, with
@@ -237,9 +240,18 @@ function MoonShopRules.slotFor(list: { Section }, picked: string?, remembered: s
 	return if #list > 0 then 1 else nil
 end
 
-function MoonShopRules.lane(list: { Section }, columns: number, cardH: number, headH: number): { LaneRow }
+function MoonShopRules.lane(
+	list: { Section },
+	columns: number,
+	cardH: number,
+	headH: number,
+	spacer: number
+): { LaneRow }
 	local rows: { LaneRow } = {}
 	for i, s in list do
+		if i > 1 then
+			table.insert(rows, { height = spacer, section = i, heading = false, cards = {} })
+		end
 		table.insert(rows, { height = headH, section = i, heading = true, cards = {} })
 		local current: LaneRow? = nil
 		for _, c in s.cards do
@@ -252,6 +264,13 @@ function MoonShopRules.lane(list: { Section }, columns: number, cardH: number, h
 		end
 	end
 	return rows
+end
+
+export type StripDisplay = { TargetHeight: number, TrackPadding: number, RingWidth: number, RowGap: number }
+
+function MoonShopRules.strip(D: StripDisplay): (number, number)
+	local h = D.TargetHeight + 2 * (D.TrackPadding + D.RingWidth)
+	return h, h + D.RowGap
 end
 
 function MoonShopRules.headingRow(rows: { LaneRow }, sectionIndex: number): number?

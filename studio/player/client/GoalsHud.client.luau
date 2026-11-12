@@ -2,10 +2,11 @@
 -- The retention HUD (brief 61 item 45), on each client: it listens to the goals server's View remote
 -- (ReplicatedStorage.DalbitGoals.View, GoalsNames.Remote) into one GoalsStore, registers the GOALS tab with the MOON panel
 -- (MoonGoalsTab.install), and shows the FIRST NIGHT pill: a small black-glass pill ("FIRST NIGHT 2/6: EAT A MEAL") with a
--- HIDE chip in one row, its top TopStack's (the Goals slot, under the ON SHIFT rows), centred or in the strip left of an
--- open edge panel (GoalsPillRules.centreX), hidden once FIRST NIGHT is finished or hidden (the payload's
--- pill is empty) and while the staff banner holds the top (MoonRules.bannerUntil). HIDE and a tab's SWAP go to the goals
--- server's Request remote (GoalsNames.Action).
+-- HIDE chip in one row, its top TopStack's (the Goals slot, under the ON SHIFT pill), centred or in the strip left of an
+-- open edge panel other than the hall DJ panel (GoalsPillRules.centreX), hidden once FIRST NIGHT is finished or hidden (the
+-- payload's pill is empty), and with the rest of the stack while the hall DJ panel is open (TopStack); a passing message (the
+-- staff's banner, a MOON toast) never hides or moves it. HIDE and a tab's SWAP go to
+-- the goals server's Request remote (GoalsNames.Action).
 -- Connections: every one is held in `connections` and ended when the HUD's GUI is destroyed (it never resets).
 -- Values: Kit.MoonPanel (the Moon Configuration beside this script) and Kit.Display (HudLook, the shared Kit); names: GoalsNames.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.GoalsHud. Mirror of
@@ -20,12 +21,11 @@ local GoalsPillRules = require("./GoalsPillRules")
 local GoalsStore = require("./GoalsStore")
 local HudChips = require("./HudChips")
 local HudLook = require("./HudLook")
+local HudViewport = require("./HudViewport")
 local HudNames = require("./HudNames")
 local MoonGoalsTab = require("./MoonGoalsTab")
-local MoonRules = require("./MoonRules")
 local PlayerNames = require("./PlayerNames")
 local SettingsRules = require("./SettingsRules")
-local SkyNames = require("../DalbitSky/SkyNames")
 local TopStack = require("./TopStack")
 
 type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
@@ -44,7 +44,6 @@ local SayOnce = require(shared:WaitForChild(GoalsNames.Module.SayOnce)) :: SayOn
 local say = SayOnce.new(warn)
 local moon = folder:WaitForChild(PlayerNames.Config.Moon)
 local V: any = moon:GetAttributes() -- Kit.MoonPanel by name, published before the Configuration's Parent
-local sync = ReplicatedStorage:WaitForChild(SkyNames.Inst.SkySync)
 local goals = ReplicatedStorage:WaitForChild(GoalsNames.Remote.Folder)
 local viewRemote = goals:WaitForChild(GoalsNames.Remote.View) :: RemoteEvent
 local requestRemote = goals:WaitForChild(GoalsNames.Remote.Request) :: RemoteEvent
@@ -110,10 +109,11 @@ local PLACE: GoalsPillRules.Place = {
 	ButtonGap = V.ButtonGap,
 }
 
--- the open edge panel's left edge in this GUI's px, nil while none is open (the toast's own clearance)
+-- the open edge panel's left edge in this GUI's px, nil while none is open (the toast's own clearance); the hall DJ panel
+-- (Kit.Display.EdgeDecks) hides the pill (TopStack), so the pill keeps its centred place for its return
 local function panelLeft(): number?
 	local open = player:GetAttribute(EDGE_OPEN)
-	if type(open) ~= "string" then
+	if type(open) ~= "string" or open == Kit.Display.EdgeDecks then
 		return nil
 	end
 	local box = EdgeBox.read(player, EdgeBox.name(EDGE_BOX, open), gui.AbsolutePosition)
@@ -121,33 +121,17 @@ local function panelLeft(): number?
 end
 
 local function place()
-	local camera = workspace.CurrentCamera
-	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else V.ReferenceHeight, V)
+	local s = SettingsRules.scale(HudViewport.height(V.ReferenceHeight), V)
 	scale.Scale = s
-	local x = GoalsPillRules.centreX(gui.AbsoluteSize.X, row.AbsoluteSize.X, panelLeft(), s, PLACE)
+	local x = GoalsPillRules.centreX(HudViewport.area(gui).X, row.AbsoluteSize.X, panelLeft(), s, PLACE)
 	row.Position = UDim2.new(0, x, row.Position.Y.Scale, row.Position.Y.Offset)
 end
 
-local bannerWait: thread? = nil
-local refresh: () -> ()
-function refresh()
+local function refresh()
 	local payload = store.get()
 	local text = if payload ~= nil then payload.pill else ""
-	local bannerUntil = MoonRules.bannerUntil(sync:GetAttribute(V.BannerAttribute), V)
-	local now = workspace:GetServerTimeNow()
-	local show = GoalsPillRules.shown(text, bannerUntil, now)
+	local show = GoalsPillRules.shown(text)
 	row.Visible = show
-	if bannerWait ~= nil then
-		task.cancel(bannerWait)
-		bannerWait = nil
-	end
-	if text ~= "" and not show then
-		-- the pill returns when the banner has faded; the wait clears itself first, so refresh never cancels its own thread
-		bannerWait = task.delay(bannerUntil - now, function()
-			bannerWait = nil
-			refresh()
-		end)
-	end
 	if show then
 		HudChips.text(pill, text)
 		place()
@@ -155,12 +139,14 @@ function refresh()
 end
 
 table.insert(connections, store.changed:Connect(refresh))
-table.insert(connections, sync:GetAttributeChangedSignal(V.BannerAttribute):Connect(refresh))
 local function watchSize(watched: Instance)
 	table.insert(connections, watched:GetPropertyChangedSignal(SIZE_PROPERTY):Connect(place))
 end
 watchSize(row)
 watchSize(gui)
+for _, c in HudViewport.watch(place) do
+	table.insert(connections, c)
+end
 table.insert(
 	connections,
 	player.AttributeChanged:Connect(function(attribute: string)
@@ -180,3 +166,4 @@ table.insert(
 	end)
 )
 gui.Parent = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
+HudViewport.confine(gui)

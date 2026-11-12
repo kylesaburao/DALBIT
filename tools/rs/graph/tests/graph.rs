@@ -6,7 +6,7 @@
 mod support;
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use graph::{
@@ -14,6 +14,9 @@ use graph::{
     code_fingerprint, decode, encode, node_fingerprint, tile_inputs,
 };
 use support::{Counts, add_value, id, node_in, src, src_in, sum_node};
+
+/// The crates graph's code hash must cover: itself and its path dependencies.
+const CLOSURE: [&str; 3] = ["graph", "cache", "common"];
 
 #[test]
 fn ids_are_validated_and_split() {
@@ -179,9 +182,16 @@ fn tile_inputs_are_the_touching_producers_sorted() {
 }
 
 #[test]
-fn the_code_hash_covers_this_crate_the_cache_crate_and_the_lock() {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let dirs = [manifest.join("src"), manifest.join("../cache/src")];
+fn the_code_hash_covers_the_dependency_closure_and_the_lock() {
+    let manifest = PathBuf::from(std::env::var(cache::MANIFEST_DIR_VAR).unwrap());
+    let dirs = cache::code_dirs_of(&manifest).unwrap();
+    let workspace = manifest.parent().unwrap().canonicalize().unwrap();
+    for krate in CLOSURE {
+        assert!(
+            dirs.contains(&workspace.join(krate).join(cache::SRC_DIR)),
+            "{krate} is in {dirs:?}"
+        );
+    }
     let lock = manifest.join(cache::WORKSPACE_LOCK);
     let expected = cache::code_hash_with_files(&dirs, &[(cache::CARGO_LOCK, &lock)]).unwrap();
     assert_eq!(code_fingerprint().unwrap(), expected);

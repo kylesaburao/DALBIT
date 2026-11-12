@@ -106,8 +106,13 @@ fn a_loop_that_may_change_a_block_is_in_its_fingerprint() {
     assert_ne!(block, fp("loop2", &looped, &["Detail"]));
     let kit = load("loop3", &module(&looped)).unwrap();
     assert!(
-        matches!(kit.fingerprint(&["Detail", "A"]), Err(kit::KitError::NotStatic { .. })),
+        matches!(kit.number(&["Detail", "A"]), Err(kit::KitError::NotStatic { .. })),
         "its field isn't static"
+    );
+    assert_ne!(
+        fp("loop4", BASE, &["Detail", "A"]),
+        kit.fingerprint(&["Detail", "A"]).unwrap(),
+        "a loop keyed by the block's own keys is in each field's fingerprint"
     );
 }
 

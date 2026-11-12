@@ -37,6 +37,12 @@
 --   store.buy(userId, kind, key, recipientId?) -> (boolean, reason?)   the BuyRobux action: canPrompt, the gift intent saved,
 --                               then the prompt
 --   store.process(receipt) -> Decision value   the receipt handler's body
+--   store.repay(recipientId, paid, rec) -> (landed, live)   a dropped MOON gift's debt (the recipient's `owedOut` record
+--                               `paid` -> rec, ProfileOwed) forwarded through the same writes as a receipt: the giver's
+--                               entry first (ProfileOwed.owe: a Refund at once when `live` here, else an owedMoon record;
+--                               its receipt `owed:<paid>` makes a retry repay nothing more), then, once that landed with
+--                               its receipt, the recipient's record cleared. landed is false when either write didn't land
+--                               (warned; the record stays for the next try)
 --   store.momentBought.connect(fn(userId, kind, purchaseId)) -> disconnect;  store.momentDone(userId, purchaseId) -> boolean
 --                               removes the owed moment with a write
 -- Types: Deps, Store. Owner: the profile server. Values: Kit.Store. Offline test: tests/store.luau.
@@ -46,6 +52,7 @@ local StorePasses = require("./StorePasses")
 local StorePolicy = require("./StorePolicy")
 local StoreSaves = require("./StoreSaves")
 local StoreTypes = require("./StoreTypes")
+local ProfileOwed = require("../../ReplicatedStorage/DalbitProfile/ProfileOwed")
 
 local Store = {}
 
@@ -108,6 +115,7 @@ export type Store = {
 	process: (receipt: StoreTypes.Receipt) -> any,
 	momentBought: { connect: (fn: (userId: number, kind: string, purchaseId: string) -> ()) -> () -> () },
 	momentDone: (userId: number, purchaseId: string) -> boolean,
+	repay: (recipientId: number, paid: string, rec: ProfileOwed.OwedOut) -> (boolean, boolean),
 }
 
 local function receiptId(purchaseId: string): string
@@ -216,6 +224,27 @@ function Store.new(d: Deps): Store
 			return false, false
 		end
 		return true, pid == nil or (written ~= nil and written.receipts[pid] ~= nil)
+	end
+
+	local function repay(recipientId: number, paid: string, rec: ProfileOwed.OwedOut): (boolean, boolean)
+		local live = d.sessions.live(rec.giver) ~= nil
+		local landed, recorded =
+			writeEntries(rec.giver, { ProfileOwed.owe(paid, rec, live) }, ProfileOwed.receipt(paid))
+		if not (landed and recorded) then
+			d.say(
+				"repay:" .. paid,
+				"Store: MOON owed to " .. rec.giver .. " for " .. paid .. " not written: kept to retry"
+			)
+			return false, live
+		end
+		if not writeEntries(recipientId, { ProfileOwed.sent(paid) }, nil) then
+			d.say(
+				"repaid:" .. paid,
+				"Store: repaid " .. paid .. ", its record on " .. recipientId .. " not cleared yet"
+			)
+			return false, live
+		end
+		return true, live
 	end
 
 	-- a premium item's entry: the item (a gift ribbon `from`), and, when the stored profile owns it already, its MOON
@@ -502,6 +531,7 @@ function Store.new(d: Deps): Store
 		mayBuy = policy.mayBuy,
 		canPrompt = canPrompt,
 		buy = buy,
+		repay = repay,
 		process = process,
 		momentBought = {
 			connect = function(fn: (userId: number, kind: string, purchaseId: string) -> ()): () -> ()

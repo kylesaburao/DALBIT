@@ -5,18 +5,20 @@
 --   HudNames.ChipKind.<k>  HudChips.chip's shapes: Chip (a pill as wide as its label), RowAction (RowActionWidth, label
 --                          centred), Footer (its parent's width, label centred), Cancel (footer-shaped, the cancel
 --                          fill), Square (ChipHeight square, an icon only)
---   HudNames.PillSize.<p>  HudChips.pill's two sizes: Small (PillSmallHeight, the label text size), Large (ChipHeight,
---                          the chip text size)
+--   HudNames.PillSize.<p>  HudChips.pill's sizes: Small (PillSmallHeight, the label text size), Large (ChipHeight,
+--                          the chip text size), Toast (PillToastHeight, as Large with no ring)
 --   HudNames.Motion.<m>    an edge disc's ring: Still, Breathe (BreathePeriod), Pulse (PulsePeriod)
 --   HudNames.IconSize.<i>  an icon's size: S (IconSmall), M (IconMedium), Default (IconRegular), L (IconLarge)
 --   HudNames.ButtonRole.<r>  a button's semantic role (brief 61 item 112; its look is Kit.Display's
 --                          Button<Role><Token>, ButtonRoles): Primary (the view's one main action), Secondary (the
 --                          default: the Led ring), Tertiary (minor or navigation: words only), Spend (spends MOON),
 --                          Robux (spends Robux, its R$ price on it), Danger (risky or irreversible), SpendMain and
---                          RobuxMain (Spend and Robux as the view's main action: filled in their colour, MainButtonHeight)
+--                          RobuxMain (Spend and Robux as the view's main action: filled in their colour, MainButtonHeight),
+--                          SpendRing and RobuxRing (the MOON panel's ring spends: a full ring and words in their colour)
 --   HudNames.TextSizeName.<s>  HudText's text sizes (Kit.Display's <Size>TextSize): Chip, Label, Title, Message,
 --                          Control
---   HudNames.TextRole.<r>  HudText's text roles (Kit.Display.TextRoles): Primary, Secondary, Disabled, Inverted
+--   HudNames.TextRole.<r>  HudText's text roles (Kit.Display.TextRoles): Primary, Secondary, Disabled, Inverted, Brass,
+--                          Robux
 --   HudNames.Attr.<a>      instance attributes: PromptOff (a ProximityPrompt's; true = the house prompt renderer leaves
 --                          it alone), PromptHouse (a ProximityPrompt's house mark, set on the client only by
 --                          HousePrompts: true = restyled by it, false = given back to Roblox's style)
@@ -25,12 +27,22 @@
 
 export type State = "Rest" | "Lit" | "Unavailable"
 export type ChipKind = "Chip" | "RowAction" | "Footer" | "Cancel" | "Square"
-export type PillSize = "Small" | "Large"
+export type PillSize = "Small" | "Large" | "Toast"
 export type Motion = "Still" | "Breathe" | "Pulse"
 export type IconSize = "S" | "M" | "Default" | "L"
-export type ButtonRole = "Primary" | "Secondary" | "Tertiary" | "Spend" | "Robux" | "Danger" | "SpendMain" | "RobuxMain"
+export type ButtonRole =
+	"Primary"
+	| "Secondary"
+	| "Tertiary"
+	| "Spend"
+	| "Robux"
+	| "Danger"
+	| "SpendMain"
+	| "RobuxMain"
+	| "SpendRing"
+	| "RobuxRing"
 export type TextSizeName = "Chip" | "Label" | "Title" | "Message" | "Control"
-export type TextRole = "Primary" | "Secondary" | "Disabled" | "Inverted"
+export type TextRole = "Primary" | "Secondary" | "Disabled" | "Inverted" | "Brass" | "Robux"
 
 local State: { Rest: State, Lit: State, Unavailable: State } = table.freeze({
 	Rest = "Rest" :: State,
@@ -47,9 +59,10 @@ local ChipKind: { Chip: ChipKind, RowAction: ChipKind, Footer: ChipKind, Cancel:
 		Square = "Square" :: ChipKind,
 	})
 
-local PillSize: { Small: PillSize, Large: PillSize } = table.freeze({
+local PillSize: { Small: PillSize, Large: PillSize, Toast: PillSize } = table.freeze({
 	Small = "Small" :: PillSize,
 	Large = "Large" :: PillSize,
+	Toast = "Toast" :: PillSize,
 })
 
 local Motion: { Still: Motion, Breathe: Motion, Pulse: Motion } = table.freeze({
@@ -74,6 +87,8 @@ local ButtonRole: {
 	Danger: ButtonRole,
 	SpendMain: ButtonRole,
 	RobuxMain: ButtonRole,
+	SpendRing: ButtonRole,
+	RobuxRing: ButtonRole,
 } =
 	table.freeze({
 		Primary = "Primary" :: ButtonRole,
@@ -84,6 +99,8 @@ local ButtonRole: {
 		Danger = "Danger" :: ButtonRole,
 		SpendMain = "SpendMain" :: ButtonRole,
 		RobuxMain = "RobuxMain" :: ButtonRole,
+		SpendRing = "SpendRing" :: ButtonRole,
+		RobuxRing = "RobuxRing" :: ButtonRole,
 	})
 
 local TextSizeName: { Chip: TextSizeName, Label: TextSizeName, Title: TextSizeName, Message: TextSizeName, Control: TextSizeName } =
@@ -95,12 +112,22 @@ local TextSizeName: { Chip: TextSizeName, Label: TextSizeName, Title: TextSizeNa
 		Control = "Control" :: TextSizeName,
 	})
 
-local TextRole: { Primary: TextRole, Secondary: TextRole, Disabled: TextRole, Inverted: TextRole } = table.freeze({
-	Primary = "Primary" :: TextRole,
-	Secondary = "Secondary" :: TextRole,
-	Disabled = "Disabled" :: TextRole,
-	Inverted = "Inverted" :: TextRole,
-})
+local TextRole: {
+	Primary: TextRole,
+	Secondary: TextRole,
+	Disabled: TextRole,
+	Inverted: TextRole,
+	Brass: TextRole,
+	Robux: TextRole,
+} =
+	table.freeze({
+		Primary = "Primary" :: TextRole,
+		Secondary = "Secondary" :: TextRole,
+		Disabled = "Disabled" :: TextRole,
+		Inverted = "Inverted" :: TextRole,
+		Brass = "Brass" :: TextRole,
+		Robux = "Robux" :: TextRole,
+	})
 
 local Attr = table.freeze({
 	PromptOff = "PromptOff",

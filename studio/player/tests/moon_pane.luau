@@ -1,7 +1,8 @@
 --!strict
--- Offline tests for the MOON panel's item pane, the pure part (brief 61 S4): studio/player/client/MoonPaneRules on Kit's
--- words and the profile server's Result names (ProfileResult). Every States board state A to S is reached by its
--- presses and answers and checked for its words, button roles and focus target, written by hand from the boards
+-- Offline tests for the MOON panel's item pane, the pure part (brief 61 S4): studio/player/client/MoonPaneRules (the
+-- machine) and MoonPaneView (what each state shows) on Kit's words and the profile server's Result names
+-- (ProfileResult). Every States board state A to S is reached by its presses and answers and checked for its words,
+-- button roles and focus target, written by hand from the boards
 -- (docs/detail-notes/61/moon-ui/States.dc.html and the Phone* item boards) with item 109's correction (the price on
 -- CONFIRM, the question line "BUY <NAME>?"): never two filled buttons in any state, CONFIRM's guard and BUYING's delay
 -- on a passed-in clock, the answer timeout, GET MOON's and VIEW PASS's targets, STAFF and the gifting rules, a recipient
@@ -13,6 +14,7 @@ local ButtonRoles = require("../client/ButtonRoles")
 local HudNames = require("../client/HudNames")
 local KitArg = require("./kit_arg")
 local MoonPaneRules = require("../client/MoonPaneRules")
+local MoonPaneView = require("../client/MoonPaneView")
 local ProfileResult = require("../../services/ReplicatedStorage/DalbitProfile/ProfileResult")
 
 local Kit = KitArg.load(...)
@@ -123,7 +125,7 @@ end
 -- every view checked holds at most one filled button (note n1)
 local viewsChecked = 0
 local function view(m: MoonPaneRules.Machine, item: MoonPaneRules.PaneItem, c: MoonPaneRules.Ctx, compact: boolean?)
-	local v = MoonPaneRules.view(m, item, c, T, compact == true)
+	local v = MoonPaneView.view(m, item, c, T, compact == true)
 	local roles: { HudNames.ButtonRole } = {}
 	for _, r in v.rows do
 		for _, b in r.buttons do
@@ -174,7 +176,7 @@ test("browse (the Shop board): price, YOU HAVE, BUY the filled spend, GIFT a rin
 	eq(only(v.rows[2]).role, ROLE.Secondary, "GIFT's role")
 	eq(only(v.rows[2]).lit, false, "GIFT at rest")
 	eq((assert(v.focus, "v.focus is missing")).act, ACT.Buy, "focus")
-	eq(MoonPaneRules.letter(m, item, ctx(0)), "Browse", "letter")
+	eq(MoonPaneView.letter(m, item, ctx(0)), "Browse", "letter")
 end)
 
 test("A: BUY becomes CONFIRM with its price, the question on its own row, CANCEL; the guard holds 0.4 s", function()
@@ -196,7 +198,7 @@ test("A: BUY becomes CONFIRM with its price, the question on its own row, CANCEL
 	eq(no.words, "CANCEL", "CANCEL")
 	eq(no.role, ROLE.Tertiary, "CANCEL's role")
 	eq((assert(v.focus, "v.focus is missing")).act, ACT.Confirm, "focus lands on CONFIRM")
-	eq(MoonPaneRules.letter(m, item, ctx(10)), "A", "letter")
+	eq(MoonPaneView.letter(m, item, ctx(10)), "A", "letter")
 	local guard = T.ConfirmGuardSeconds
 	eq(MoonPaneRules.press(m, ACT.Confirm, item, ctx(10 + guard / 2)), nil, "a double click inside the guard")
 	eq(m.phase, PHASE.Confirm, "still Confirm")
@@ -237,7 +239,7 @@ test("P: BUYING only after the pending delay, with its line; GIFT hidden; the ti
 	eq(later.rows[2].label, "WAITING FOR THE SERVER; NOTHING IS SPENT YET", "the pending line")
 	truthy(not hasAct(later, ACT.Gift), "GIFT hides")
 	eq(MoonPaneRules.wake(m, at + T.PendingDelaySeconds), at + T.BuyAnswerSeconds, "wake for the timeout")
-	eq(MoonPaneRules.letter(m, item, ctx(at)), "P", "letter")
+	eq(MoonPaneView.letter(m, item, ctx(at)), "P", "letter")
 end)
 
 test("D: bought: OWNED and ALSO IN OWNED, EQUIP the one PRIMARY, GIFT; EQUIP sends the equip", function()
@@ -263,7 +265,7 @@ test("D: bought: OWNED and ALSO IN OWNED, EQUIP the one PRIMARY, GIFT; EQUIP sen
 	eq(e.action, A.Equip, "Equip")
 	eq(e.a, "HEAD", "its slot")
 	eq(e.b, item.key, "its item")
-	eq(MoonPaneRules.letter(m, item, ctx(at + 1)), "D", "letter")
+	eq(MoonPaneView.letter(m, item, ctx(at + 1)), "D", "letter")
 end)
 
 test("Q: failed: DIDN'T GO THROUGH, TRY AGAIN the filled spend, the reason's line; TRY AGAIN goes back to A", function()
@@ -283,7 +285,7 @@ test("Q: failed: DIDN'T GO THROUGH, TRY AGAIN the filled spend, the reason's lin
 	eq((assert(v.focus, "v.focus is missing")).act, ACT.TryAgain, "focus on TRY AGAIN")
 	MoonPaneRules.press(m, ACT.TryAgain, item, ctx(at + 2))
 	eq(m.phase, PHASE.Confirm, "back to A")
-	eq(MoonPaneRules.letter(m, item, ctx(at + 2)), "A", "letter")
+	eq(MoonPaneView.letter(m, item, ctx(at + 2)), "A", "letter")
 end)
 
 test("no answer: past BuyAnswerSeconds the server DIDN'T ANSWER; owned by then, it's D", function()
@@ -342,7 +344,7 @@ test(
 			ctx(2)
 		)
 		eq(m.phase, PHASE.Browse, "the prompt closed: back to the item")
-		eq(MoonPaneRules.letter(m, item, ctx(2)), "Browse", "letter")
+		eq(MoonPaneView.letter(m, item, ctx(2)), "Browse", "letter")
 	end
 )
 
@@ -356,7 +358,7 @@ test("B: short of MOON: 210 MORE MOON with GET MOON (to MOON PACKS), NEEDS MOON 
 	eq(only(v.rows[1]).role, ROLE.SpendMain, "GET MOON's role")
 	eq(v.rows[2].label, "FOR SOMEONE HERE", "the gift row")
 	eq(v.rows[2].status, "NEEDS MOON", "NEEDS MOON")
-	eq(MoonPaneRules.letter(m, item, ctx(0, 240)), "B", "letter")
+	eq(MoonPaneView.letter(m, item, ctx(0, 240)), "B", "letter")
 	local e = assert(
 		MoonPaneRules.press(m, ACT.GetMoon, item, ctx(0, 240)),
 		"MoonPaneRules.press(m, ACT.GetMoon, item, ctx(0, 240)) is missing"
@@ -377,7 +379,7 @@ test("E: not on sale: the price dimmed, NOT ON SALE YET at the right", function(
 	eq(v.rows[1].label, "FOR YOU", "FOR YOU")
 	eq(v.rows[1].status, "NOT ON SALE YET", "the status")
 	eq(#v.rows, 1, "no gift row")
-	eq(MoonPaneRules.letter(m, item, ctx(0)), "E", "letter")
+	eq(MoonPaneView.letter(m, item, ctx(0)), "E", "letter")
 end)
 
 test("H1: a premium gift without the GIFT PASS: VIEW PASS (to GIFT PASS)", function()
@@ -388,7 +390,7 @@ test("H1: a premium gift without the GIFT PASS: VIEW PASS (to GIFT PASS)", funct
 	eq(v.rows[2].label, "GIFT NEEDS GIFT PASS", "the reason")
 	eq(only(v.rows[2]).words, "VIEW PASS", "VIEW PASS")
 	eq(only(v.rows[2]).role, ROLE.Secondary, "VIEW PASS's role")
-	eq(MoonPaneRules.letter(m, item, ctx(0)), "H1", "letter")
+	eq(MoonPaneView.letter(m, item, ctx(0)), "H1", "letter")
 	local e = assert(
 		MoonPaneRules.press(m, ACT.ViewPass, item, ctx(0)),
 		"MoonPaneRules.press(m, ACT.ViewPass, item, ctx(0)) is missing"
@@ -425,7 +427,7 @@ test(
 		eq((assert(wait.list, "wait.list is missing")).empty, "WAITING", "WAITING while the list is asked for")
 		local m, item = giftList({ MINJI.id, MINJI2.id, LONG.id })
 		local v = view(m, item, ctx(0))
-		eq(only(v.rows[1]).role, ROLE.Spend, "BUY steps back")
+		eq(only(v.rows[1]).role, ROLE.SpendRing, "BUY steps back (SPEND RING)")
 		eq(only(v.rows[2]).lit, true, "GIFT lit")
 		local list = assert(v.list, "v.list is missing")
 		eq(list.heading, "GIFT TO", "heading")
@@ -438,7 +440,7 @@ test(
 		local focus = assert(v.focus, "v.focus is missing")
 		eq(focus.act, ACT.Send, "focus on the first SEND")
 		eq(focus.target, MINJI.id, "MINJI's")
-		eq(MoonPaneRules.letter(m, item, ctx(0)), "F", "letter")
+		eq(MoonPaneView.letter(m, item, ctx(0)), "F", "letter")
 		local owners = giftList({ MINJI2.id })
 		eq(
 			#(assert(view(owners, item, ctx(0)).list, "view(owners, item, ctx(0)).list is missing")).rows,
@@ -450,14 +452,16 @@ test(
 	end
 )
 
-test("H2: nobody here without it: NO ONE HERE WITHOUT IT", function()
+test("H2: nobody here without it: NO ONE HERE WITHOUT IT on its own row, the ITEM tier at 55% (BC-MOON-20)", function()
 	local m, item = giftList({})
-	eq(
-		(assert(view(m, item, ctx(0)).list, "view(m, item, ctx(0)).list is missing")).empty,
-		"NO ONE HERE WITHOUT IT",
-		"H2's words"
-	)
-	eq(MoonPaneRules.letter(m, item, ctx(0)), "H2", "letter")
+	local list = assert(view(m, item, ctx(0)).list, "the list")
+	eq(list.empty, nil, "not at the heading's right")
+	eq(#list.rows, 1, "a row of its own")
+	eq(list.rows[1].label, "NO ONE HERE WITHOUT IT", "H2's words")
+	eq(list.rows[1].tier, "Item", "the ITEM tier")
+	eq(list.rows[1].strength, "Rest", "at 55%")
+	eq(#list.rows[1].buttons, 0, "no button")
+	eq(MoonPaneView.letter(m, item, ctx(0)), "H2", "letter")
 end)
 
 test("GiftTargets unanswered: the list falls back to everyone here (the caller warns)", function()
@@ -481,11 +485,11 @@ test("G: SEND confirms the recipient by name and @username; CANCEL goes back to 
 	local v = view(m, item, ctx(0))
 	eq(v.rows[1].label, "GIFT TO MINJI?", "the question")
 	eq(v.rows[1].user, "@minji_k", "the @username")
-	eq(v.rows[2].label, "1,240 MOON LEAVES 790", "the LEAVES line")
+	eq(v.rows[2].label, "MOON 450 FROM YOUR 1,240", "the gift's line (BC-MOON-19, States G)")
 	eq(v.rows[3].buttons[2].words, "CONFIRM MOON 450", "CONFIRM with the price")
 	eq(v.rows[3].buttons[2].role, ROLE.SpendMain, "CONFIRM's role")
 	eq((assert(v.focus, "v.focus is missing")).act, ACT.Confirm, "focus on CONFIRM")
-	eq(MoonPaneRules.letter(m, item, ctx(0)), "G", "letter")
+	eq(MoonPaneView.letter(m, item, ctx(0)), "G", "letter")
 	MoonPaneRules.press(m, ACT.Cancel, item, ctx(1))
 	eq(m.phase, PHASE.GiftList, "back to the list")
 	MoonPaneRules.press(m, ACT.Send, item, ctx(2), MINJI.id)
@@ -520,7 +524,7 @@ test("R: sent: SENT TO MINJI, DONE, the LEAVES line, FOR SOMEONE ELSE with GIFT;
 	eq(v.rows[3].label, "FOR SOMEONE ELSE", "FOR SOMEONE ELSE")
 	eq(only(v.rows[3]).act, ACT.Gift, "GIFT")
 	eq(MoonPaneRules.tick(m, item, ctx(1000, 790)), false, "it stays until the item or tab changes")
-	eq(MoonPaneRules.letter(m, item, ctx(1, 790)), "R", "letter")
+	eq(MoonPaneView.letter(m, item, ctx(1, 790)), "R", "letter")
 end)
 
 test("back (B in the pane): A to BUY, G to the list, GIFT TO closed; nothing to step back from elsewhere", function()
@@ -556,7 +560,7 @@ test("S: the recipient left: from G, and from the server's answer; PICK AGAIN re
 	eq(only(v.rows[1]).role, ROLE.Secondary, "PICK AGAIN's role")
 	eq(v.rows[2].label, "NOTHING WAS SPENT", "nothing spent")
 	eq((assert(v.focus, "v.focus is missing")).act, ACT.PickAgain, "focus")
-	eq(MoonPaneRules.letter(m, item, ctx(1)), "S", "letter")
+	eq(MoonPaneView.letter(m, item, ctx(1)), "S", "letter")
 	local e = assert(
 		MoonPaneRules.press(m, ACT.PickAgain, item, ctx(2)),
 		"MoonPaneRules.press(m, ACT.PickAgain, item, ctx(2)) is missing"
@@ -619,10 +623,10 @@ test("I: STAFF: EQUIP the PRIMARY, BUY a Spend ring, GIFT", function()
 	local v = view(m, item, ctx(0, 1240, true))
 	eq(v.rows[1].label, "FOR STAFF", "FOR STAFF")
 	eq(only(v.rows[1]).role, ROLE.Primary, "EQUIP")
-	eq(only(v.rows[2]).role, ROLE.Spend, "BUY steps back")
+	eq(only(v.rows[2]).role, ROLE.SpendRing, "BUY steps back (SPEND RING)")
 	eq(only(v.rows[3]).act, ACT.Gift, "GIFT")
 	eq((assert(v.focus, "v.focus is missing")).act, ACT.Equip, "focus on EQUIP")
-	eq(MoonPaneRules.letter(m, item, ctx(0, 1240, true)), "I", "letter")
+	eq(MoonPaneView.letter(m, item, ctx(0, 1240, true)), "I", "letter")
 	item.worn = true
 	local worn = view(m, item, ctx(0, 1240, true))
 	eq(only(worn.rows[1]).words, "WORN", "WORN")
@@ -726,11 +730,103 @@ test("steps per task (note n1): buy 5, gift 6 taps from a closed panel", functio
 	eq(OPEN_TO_CARD + presses, 6, "gift")
 end)
 
+-- R2-2 (board-check round 2a; Bangjja Brass in Studio, where the player is STAFF): STAFF short of MOON keep EQUIP the
+-- one PRIMARY; GET MOON steps back to a SPEND RING as BUY does in state I, never a second filled button
+test("I short of MOON: EQUIP the PRIMARY, GET MOON a SPEND RING (never two filled buttons)", function()
+	local item = gat()
+	item.equippable = true
+	local v = view(machine(item), item, ctx(0, 35, true))
+	eq(v.rows[1].label, "FOR STAFF", "FOR STAFF first")
+	eq(only(v.rows[1]).role, ROLE.Primary, "EQUIP")
+	eq(only(v.rows[2]).act, ACT.GetMoon, "GET MOON")
+	eq(only(v.rows[2]).role, ROLE.SpendRing, "GET MOON steps back")
+end)
+
+-- BC-MOON-11 (States A, F, G, H2, R, S; PhoneConfirm, PhoneGiftConfirm): wide, the price row is gone in the confirms,
+-- while GIFT TO is open, after SENT and after LEFT; compact keeps it above the confirm
+test("the price row: wide, none in A, F, G, R, S; compact, kept above the confirm", function()
+	local item = gat()
+	local shown: { [string]: { wide: boolean, compact: boolean } } = {
+		[PHASE.Browse] = { wide = true, compact = true },
+		[PHASE.Confirm] = { wide = false, compact = true },
+		[PHASE.GiftConfirm] = { wide = false, compact = true },
+		[PHASE.GiftList] = { wide = false, compact = false },
+		[PHASE.Sent] = { wide = false, compact = false },
+		[PHASE.Left] = { wide = false, compact = false },
+	}
+	for phase, want in shown do
+		local m = machine(item)
+		MoonPaneRules.force(m, phase :: MoonPaneRules.Phase, ctx(0), MINJI)
+		eq(view(m, item, ctx(0), false).price ~= nil, want.wide, phase .. " wide")
+		eq(view(m, item, ctx(0), true).price ~= nil, want.compact, phase .. " compact")
+	end
+end)
+
+-- BC-MOON-12 (States C, H1, H2, M, O, Store; PhoneShort): a Robux spend and GET MOON are 160 px; CONFIRM its own
+-- width; every other button MainButtonWidth or its words' room
+local BOARD_SPEND_W = 160
+test("button widths: BUY R$ n and GET MOON 160, CONFIRM ConfirmWidth, GIFT MainButtonWidth", function()
+	local halo = robux("halo", 199, true, true, false)
+	local v = view(machine(halo), halo, ctx(0))
+	eq(MoonPaneView.buttonWidth(only(v.rows[1]), T, D), BOARD_SPEND_W, "BUY R$ 199")
+	eq(MoonPaneView.buttonWidth(only(v.rows[2]), T, D), T.MainButtonWidth, "GIFT")
+	local short = view(machine(gat()), gat(), ctx(0, 240))
+	eq(MoonPaneView.buttonWidth(only(short.rows[1]), T, D), BOARD_SPEND_W, "GET MOON")
+	local m = machine(gat())
+	MoonPaneRules.press(m, ACT.Buy, gat(), ctx(0))
+	local a = view(m, gat(), ctx(0))
+	eq(MoonPaneView.buttonWidth(a.rows[#a.rows].buttons[2], T, D), T.ConfirmWidth, "CONFIRM")
+	eq(MoonPaneView.buttonWidth(a.rows[#a.rows].buttons[1], T, D), T.MainButtonWidth, "CANCEL")
+end)
+
+-- BC-MOON-2 (States A, F, G, H2, R, S; PhoneConfirm, PhoneGiftConfirm): the confirm, SENT and LEFT stand in the
+-- highlight box (the GIFT TO list always does); the browse rows never
+test("the highlight box: A, G, R and S hold their rows in it; browse, P and Q don't", function()
+	local item = gat()
+	local boxed: { [string]: boolean } = {
+		[PHASE.Confirm] = true,
+		[PHASE.GiftConfirm] = true,
+		[PHASE.Sent] = true,
+		[PHASE.Left] = true,
+		[PHASE.Browse] = false,
+		[PHASE.Pending] = false,
+		[PHASE.Failed] = false,
+		[PHASE.GiftList] = false,
+	}
+	for phase, want in boxed do
+		local m = machine(item)
+		MoonPaneRules.force(m, phase :: MoonPaneRules.Phase, ctx(0), MINJI)
+		for _, compact in { false, true } do
+			eq(view(m, item, ctx(0), compact).boxed, want, phase .. (if compact then " compact" else " wide"))
+		end
+	end
+end)
+
+-- BC-MOON-16 (the Inputs board, note n1 "Inputs"): while the last input is a gamepad the preview's hint is RS TURN and,
+-- with two views, Y ON ME OR ON SHOW, in place of DRAG TO TURN; the tab track's caps are LB and RB
+test("the turn hint: DRAG TO TURN, or RS TURN and Y ON ME OR ON SHOW on a gamepad", function()
+	local mouse = MoonPaneView.hint(false, { T.OnMe, T.OnShow }, T)
+	eq(#mouse, 1, "mouse: one part")
+	eq(mouse[1].cap, nil, "mouse: no cap")
+	eq(mouse[1].words, "DRAG TO TURN", "mouse: DRAG TO TURN")
+	local pad = MoonPaneView.hint(true, { T.OnMe, T.OnShow }, T)
+	eq(#pad, 2, "pad: two parts")
+	eq(pad[1].cap, "RS", "pad: RS")
+	eq(pad[1].words, "TURN", "pad: TURN")
+	eq(pad[2].cap, "Y", "pad: Y")
+	eq(pad[2].words, "ON ME OR ON SHOW", "pad: ON ME OR ON SHOW")
+	eq(MoonPaneView.hint(true, { T.OnTable, T.OnShow }, T)[2].words, "ON TABLE OR ON SHOW", "a table item")
+	eq(#MoonPaneView.hint(true, { T.OnShow }, T), 1, "one view: RS TURN alone")
+	eq(T.TabBackCap, "LB", "LB")
+	eq(T.TabNextCap, "RB", "RB")
+	eq(T.ViewKey, "ButtonY", "Y toggles the views")
+end)
+
 test("a Studio fixture's forced state, and BuyAnswerSeconds past the request gap", function()
 	local item = gat()
 	local m = machine(item)
 	MoonPaneRules.force(m, PHASE.Left, ctx(0), MINJI, nil)
-	eq(MoonPaneRules.letter(m, item, ctx(0)), "S", "forced S")
+	eq(MoonPaneView.letter(m, item, ctx(0)), "S", "forced S")
 	MoonPaneRules.force(m, PHASE.Failed, ctx(0), nil, REASON.Short)
 	eq(view(m, item, ctx(0)).rows[2].label, T.Reason_Short, "forced Q with its reason")
 	truthy(T.BuyAnswerSeconds > T.RequestGap, "past the request gap")

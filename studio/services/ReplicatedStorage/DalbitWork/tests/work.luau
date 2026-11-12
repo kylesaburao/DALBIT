@@ -313,14 +313,15 @@ test("the ECLIPSE deck is a seat chip: kept whole with its role, OPEN until held
 	assert(s ~= nil and s.role == WorkNames.Role.Dj, "a player takes the seat as a Dj")
 	eq(WorkRules.state(book, seat), WorkNames.State.Full, "FULL while held")
 	local hall = chipOf(chips, "HallDj")
-	eq(WorkRules.state(book, hall), WorkNames.State.Open, "the hall deck is its own chip")
+	eq(WorkRules.state(book, hall), WorkNames.State.Line, "the hall deck is its own chip: the DJ line's")
 	local ended = WorkRules.clockOut(book, "p1")
 	assert(ended ~= nil and ended.chip == "EclipseDj", "the seat's shift ends")
 	eq(WorkRules.state(book, seat), WorkNames.State.Open, "open again")
 end)
 
-test("the line chip: the hall's alone; Line while claimed, whatever its shifts; back as it was after", function()
-	-- catches a line chip on ECLIPSE's deck, a chip the claim leaves OPEN or FULL, or a claim that outlives its end
+test("the line chip: the hall's alone; Line from a fresh book, claimed or not, so no one clocks into it", function()
+	-- catches a line chip on ECLIPSE's deck, or a line chip that reads OPEN on a fresh server (no DJ line has claimed
+	-- the hall yet), where a WORK press would clock in the old way and take the NPC name a called DJ's seat needs
 	local lineChips = {}
 	for _, chip in chips do
 		if chip.line == true then
@@ -331,19 +332,15 @@ test("the line chip: the hall's alone; Line while claimed, whatever its shifts; 
 	eq(lineChips[1], "HallDj", "the hall's")
 	local book = WorkRules.new()
 	local hall, cook = chipOf(chips, "HallDj"), chipOf(chips, "Cook")
-	assert(WorkRules.clockIn(book, "p1", hall, "HallDj", 0, AT))
-	eq(WorkRules.state(book, hall), WorkNames.State.Full, "FULL while held, unclaimed")
-	WorkRules.lineHeld(book, chips, true)
-	eq(WorkRules.state(book, hall), WorkNames.State.Line, "Line while claimed, held or not")
+	eq(WorkRules.state(book, hall), WorkNames.State.Line, "Line on a fresh book: the press joins the DJ line")
 	eq(WorkRules.state(book, cook), WorkNames.State.Open, "other chips untouched")
 	for _, row in WorkRules.view(book, chips, "p2", true).chips do
 		if row.id == hall.id then
 			eq(row.state, WorkNames.State.Line, "the panel's view reads Line")
 		end
 	end
-	WorkRules.lineHeld(book, chips, false)
-	eq(WorkRules.state(book, hall), WorkNames.State.Full, "FULL again once unclaimed")
-	eq(next(book.line), nil, "nothing left in the line set")
+	assert(WorkRules.seat(book, "p1", hall, "HallDj", 0, AT), "a called DJ's seat takes the hall's roster name")
+	eq(WorkRules.state(book, hall), WorkNames.State.Line, "Line while a DJ seat holds it")
 	eq(W.JoinLine, W.Client.JoinLine, "the chip's word reaches the HUD")
 end)
 

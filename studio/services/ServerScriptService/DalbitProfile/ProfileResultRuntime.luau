@@ -5,7 +5,8 @@
 --   MOON Buy: Ok, or Failed with the shop's reason (ProfileResultRules.shopReason).
 --   MOON Gift: Left when the recipient isn't here; Failed with the shop's reason; Sent when it lands at once; Pending
 --     when it is held for its payment's save (ProfileShop.gift's hold), then Sent when it is delivered, Left when the
---     recipient left first (the MOON came back), Failed Short when the stored balance refused the payment.
+--     recipient left first (the MOON came back), Failed RecipientOwns when the recipient came to own the item meanwhile
+--     (the MOON came back), Failed Short when the stored balance refused the payment.
 --   BuyRobux: Pending while Roblox's prompt is open, or the store's refusal (ProfileResultRules.storeAnswer); then Ok
 --     when the receipt landed for the buyer (a pack, an item, MOON for an item owned, a moment) or the pass was bought,
 --     Sent when a gift landed with its recipient, Failed Cancelled when the prompt was closed. A gift whose recipient
@@ -21,8 +22,9 @@
 --   rt.moonGift(player, item, recipientId, gave, why, held, entry)   a MOON Gift: gave and why ProfileShop.gift's, held
 --                                         whether it waits for the save, entry the recipient's entry (the held key)
 --   rt.giftLeft(player, item, recipientId)             a MOON Gift whose recipient has no state here
---   rt.giftDelivered(entry), rt.giftRefunded(entry), rt.giftRefused(entry)   a held gift's end (its recipient's entry):
---                                         Sent, Left (the recipient left, the MOON came back), Failed Short
+--   rt.giftDelivered(entry), rt.giftRefunded(entry), rt.giftOwned(entry), rt.giftRefused(entry)   a held gift's end
+--                                         (its recipient's entry): Sent, Left (the recipient left, the MOON came back),
+--                                         Failed RecipientOwns (the MOON came back), Failed Short
 --   rt.robuxAsked(player, kind, key, recipientId, ok, reason)   a BuyRobux: store.buy's answer
 --   rt.robuxLanded(userId, item, buyer)                Store's notify of a landed item or MOON (buyer for a gift)
 --   rt.momentLanded(userId, kind)                      a bought moment's receipt landed
@@ -76,6 +78,7 @@ export type Runtime<P> = {
 	giftLeft: (player: P, item: string, recipientId: number) -> (),
 	giftDelivered: (entry: unknown) -> (),
 	giftRefunded: (entry: unknown) -> (),
+	giftOwned: (entry: unknown) -> (),
 	giftRefused: (entry: unknown) -> (),
 	robuxAsked: (player: P, kind: string, key: string, recipientId: number?, ok: boolean, reason: string?) -> (),
 	robuxLanded: (userId: number, item: string?, buyer: number?) -> (),
@@ -260,6 +263,9 @@ function ProfileResultRuntime.new<P>(d: Deps<P>): Runtime<P>
 		end,
 		giftRefunded = function(entry: unknown)
 			settle(entry, STATUS.Left, nil)
+		end,
+		giftOwned = function(entry: unknown)
+			settle(entry, STATUS.Failed, REASON.RecipientOwns)
 		end,
 		giftRefused = function(entry: unknown)
 			settle(entry, STATUS.Failed, REASON.Short)

@@ -58,7 +58,7 @@ pub const ENCODED_KEYS: [&str; 17] = [
     KEY_TABLET_SEATS,
 ];
 
-/// The encoded Models columns (`COLUMNS[KEY_MODELS]`).
+/// The encoded Models columns (`COLUMNS[KEY_MODELS]`), every row's; [`MODEL_COLUMN_LEVEL_OF_DETAIL`] may follow.
 pub const MODEL_COLUMNS: [&str; 10] = [
     "name",
     "parent",
@@ -110,8 +110,23 @@ pub const STREAM_ATOMIC: &str = "atomic";
 pub const STREAM_PERSISTENT: &str = "persistent";
 /// `STREAM_DEFAULT`.
 pub const STREAM_DEFAULT: &str = "default";
-/// `STREAMS`.
-pub const STREAMS: [&str; 3] = [STREAM_ATOMIC, STREAM_PERSISTENT, STREAM_DEFAULT];
+/// Roblox's `ModelStreamingMode.Nonatomic`; Rust only (the Python pages never write it).
+pub const STREAM_NONATOMIC: &str = "nonatomic";
+/// `STREAMS`, with [`STREAM_NONATOMIC`].
+pub const STREAMS: [&str; 4] = [STREAM_ATOMIC, STREAM_PERSISTENT, STREAM_DEFAULT, STREAM_NONATOMIC];
+
+/// The Models column after [`MODEL_COLUMNS`], optional: a row holds it only when its model sets a level of detail
+/// (Roblox's `Model.LevelOfDetail`, a Strings index naming one of [`LEVELS_OF_DETAIL`]); a row without it leaves
+/// Roblox's default. Rust only (the Python pages never write it).
+pub const MODEL_COLUMN_LEVEL_OF_DETAIL: &str = "levelOfDetail";
+/// Roblox's `ModelLevelOfDetail.Automatic`.
+pub const LOD_AUTOMATIC: &str = "Automatic";
+/// Roblox's `ModelLevelOfDetail.StreamingMesh`.
+pub const LOD_STREAMING_MESH: &str = "StreamingMesh";
+/// Roblox's `ModelLevelOfDetail.Disabled`.
+pub const LOD_DISABLED: &str = "Disabled";
+/// The level-of-detail names, Roblox's `ModelLevelOfDetail` item names.
+pub const LEVELS_OF_DETAIL: [&str; 3] = [LOD_AUTOMATIC, LOD_STREAMING_MESH, LOD_DISABLED];
 
 /// `FINISH_PALETTE`: + a Kit.Palette entry.
 pub const FINISH_PALETTE: &str = "P:";
@@ -166,6 +181,20 @@ pub const ATTR_KIND_NUMBER: i64 = 1;
 pub const ATTR_KIND_STRING: i64 = 2;
 /// `ATTR_KIND_BOOLEAN`: its value is 0 or 1.
 pub const ATTR_KIND_BOOLEAN: i64 = 3;
+/// A CFrame: its value is [`PIVOT_LEN`] cells {x, y, z, yaw, pitch, roll}. Rust only (the Python pages never write it).
+pub const ATTR_KIND_CFRAME: i64 = 4;
+/// A Color3: its value is [`COLOR3_LEN`] cells {r, g, b}, each a whole number from 0 to 255. Rust only.
+pub const ATTR_KIND_COLOR3: i64 = 5;
+/// A Color3 value's cells.
+pub const COLOR3_LEN: usize = 3;
+/// The value cells of the one-cell kinds (number, string and boolean).
+pub const ATTR_SCALAR_LEN: usize = 1;
+
+/// The Models columns after [`MODEL_COLUMN_LEVEL_OF_DETAIL`], optional: a row holds them only when its model sets a
+/// world pivot (Roblox's `Model.WorldPivot`, the CFrame {x, y, z, yaw, pitch, roll}), and such a row holds the
+/// levelOfDetail cell too, [`NO_STRING`] when the model sets no level of detail. Rust only (the Python pages never
+/// write them).
+pub const MODEL_COLUMNS_WORLD_PIVOT: [&str; PIVOT_LEN] = ["wx", "wy", "wz", "wyaw", "wpitch", "wroll"];
 
 /// `ATTR_SHOW_DOMAIN`: mirrors SeoulNames.Attr.ShowDomain (a lit strip's show domain).
 pub const ATTR_SHOW_DOMAIN: &str = "ShowDomain";

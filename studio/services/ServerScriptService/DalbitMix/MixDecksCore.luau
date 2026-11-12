@@ -11,12 +11,12 @@
 --   Core.setControl(channel, control, value) / Core.getControl(channel, control)   -- one knob of a channel by MixNames.Control name
 --   Core.ownerIds(core)               -- the distinct nonzero owners of both decks, deck A's first
 --   Core.playersOf(core)              -- those owners as players (an owner never seen as a player is warned of and left out)
---   Core.reset(core, state)           -- a fresh turn on `state`: serials, arms, locks, pending, judge, louder and silence cleared
+--   Core.airDeck(core)                -- the held-deck rule: the louder deck; with none, A when it plays, else B
+--   Core.reset(core, state)           -- a fresh turn on `state`: serials, arms, locks, pending, judge, louder, silence and pause cleared
 --   Core.MODULE                       -- the prefix every warning of the mixer server starts with
 -- Types are MixDecksTypes'. Tested by tests/mix_decks.luau through MixDecks.
 local DeckMath = require("../../ReplicatedStorage/DalbitMix/DeckMath")
 local MixBeat = require("../../ReplicatedStorage/DalbitMix/MixBeat")
-local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
 local MixJudge = require("../../ReplicatedStorage/DalbitMix/MixJudge")
 local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
 local MixState = require("../../ReplicatedStorage/DalbitMix/MixState")
@@ -50,19 +50,23 @@ function MixDecksCore.new<P>(env: Env<P>, gaps: Limiter.Gaps): Core<P>
 		loadAgainUntil = {},
 		syncRefusedAt = {},
 		loadSerial = { [Deck.A] = 0, [Deck.B] = 0 },
+		blendedLoad = {},
 		people = {},
 		locked = {},
 		pending = {},
 		judge = MixJudge.new(),
-		louder = nil,
+		louderNext = nil,
+		louderSince = nil,
 		silentSince = nil,
+		pausedAt = nil,
 		active = false,
 		houseHeld = false,
+		heldDeck = nil,
 		unclaim = nil,
 		stopTick = nil,
 		fade = nil,
 		warnedHand = false,
-		idleOwner = nil,
+		idleOwners = {},
 		nextDj = {},
 		capLocked = {},
 	}
@@ -119,7 +123,7 @@ function MixDecksCore.bpmOf<P>(core: Core<P>, id: MixNames.DeckId): number?
 		return nil
 	end
 	local deck = core.state.decks[id]
-	return DeckMath.effectiveBpm(MixBeat.bpmOf(info.analysis), deck.tempo, deck.nudge * MixConfig.Nudge.Bend)
+	return DeckMath.effectiveBpm(MixBeat.bpmOf(info.analysis), deck.tempo, deck.nudge)
 end
 
 function MixDecksCore.setControl(channel: MixState.ChannelState, control: string, value: number)
@@ -176,6 +180,15 @@ function MixDecksCore.playersOf<P>(core: Core<P>): { P }
 	return players
 end
 
+-- the held-deck rule: the louder deck; with none, A when it plays, else B
+function MixDecksCore.airDeck<P>(core: Core<P>): MixNames.DeckId
+	local louder = core.state.louder
+	if louder ~= nil then
+		return louder
+	end
+	return if core.state.decks[Deck.A].playing then Deck.A else Deck.B
+end
+
 function MixDecksCore.reset<P>(core: Core<P>, state: MixState.MixState)
 	core.state = state
 	table.clear(core.armed)
@@ -184,13 +197,17 @@ function MixDecksCore.reset<P>(core: Core<P>, state: MixState.MixState)
 	table.clear(core.locked)
 	table.clear(core.nextDj)
 	table.clear(core.capLocked)
-	core.idleOwner = nil
+	table.clear(core.idleOwners)
 	table.clear(core.pending)
 	core.loadSerial = { [Deck.A] = 0, [Deck.B] = 0 }
-	core.louder = nil
+	table.clear(core.blendedLoad)
+	core.state.louder = nil
+	core.louderNext, core.louderSince = nil, nil
 	core.silentSince = nil
+	core.pausedAt = nil
 	core.fade = nil
 	core.houseHeld = false
+	core.heldDeck = nil
 	MixJudge.reset(core.judge)
 end
 

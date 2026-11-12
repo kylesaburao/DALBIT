@@ -37,6 +37,7 @@ DanceHudNames.Config = table.freeze({
 	PanelPadding = "PanelPadding",
 	SectionGap = "SectionGap",
 	RowGap = "RowGap",
+	TargetSpacing = "TargetSpacing",
 	ChipHeight = "ChipHeight",
 	ChipPaddingX = "ChipPaddingX",
 	LabelHeight = "LabelHeight",
@@ -74,6 +75,8 @@ DanceHudNames.Display = table.freeze({
 	EdgePresence = "EdgePresence",
 	EdgeOpenAttribute = "EdgeOpenAttribute",
 	EdgeBoxAttribute = "EdgeBoxAttribute",
+	EdgeJumpAttribute = "EdgeJumpAttribute",
+	EdgeCoverAttribute = "EdgeCoverAttribute",
 })
 
 DanceHudNames.Emotes = table.freeze({

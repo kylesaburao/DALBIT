@@ -9,7 +9,7 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
 - **A builder is the director's subagent** (the user, 2026-10-31), started as `subagent_type: "builder"` (`.claude/agents/builder.md`). It reports to the director as `main` with `SendMessage` and in its final message each turn, spawns its own `implementer`, `playtest` and `general-purpose` helpers, and never talks to the user.
 - **Rojo is the director's and always on.** The director runs `rojo serve` from the main checkout and never stops or repoints it. Builders work in their own worktree and go live by merging into main (the user: "BUILDERS WORK ON WORKTREE, THEN THEIR CHANGES ARE MERGED INTO MAIN"). Builders never start, stop or repoint Rojo ([`ops/rojo.md`](ops/rojo.md)).
 - **Send improvements to the director** (the user, 2026-11-11: "if process improvements or efficiencies are identified, they should automatically be written into the agent rules and processes"): when you or your helpers find a process improvement or efficiency, message the director at once with the change and why, so it goes into the rules (`DIRECTOR.md` "Improvements become rules"). Apply it in your own work from then on.
-- **No invented checks** (the user, 2026-11-07: "Please stop all of these arbitrary checks"): add a threshold, floor, share or tolerance only when it enforces a rule the user answered. Ask the director for anything else. See [`ops/rules.md`](ops/rules.md) "No invented checks".
+- **No invented checks** (the user, 2026-11-07: "Please stop all of these arbitrary checks"): add a threshold, floor, share or tolerance only when it enforces a rule the user answered. Ask the director for anything else. Don't overdo accuracy: a margin below what shows in the game is accepted as it is. See [`ops/rules.md`](ops/rules.md) "No invented checks".
 - **Standing yes in scope** (the user's answer, rec): once a phase brief is answered, the builder merges, builds and swaps without asking. Ask the user (through the director) only for things outside the brief: Palette, Finish or Lighting changes, and anything destructive beyond the builder's own backups.
 - **Backups:** the builder deletes its own `Building_*` and `DalbitBuild_*` backups once its phase gate passes, without asking.
 - **No mirror checksums.** Rojo syncs from main, so don't compare modules or the README with their mirrors by checksum.
@@ -24,19 +24,30 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
 - **Pick the Studio instance by placeId** (the user, 2026-10-30) from `list_roblox_studios`, never by position or name. MOONLIGHT is placeId `104997607967276`: only for applying gated changes, at a turn the director released. The test places are for parallel builds, gates and Play checks, each served from a director-owned checkout; their placeIds, ports and holders are in [`ops/studio-mcp.md`](ops/studio-mcp.md).
 - **Architecture (the user approved brief 33, 2026-10-31):** new and changed code follows `docs/ops/rules.md` "Architecture patterns" (`ops/architecture.md`). Each builder takes its area's migration steps from `docs/reviews/architecture-proposal.md` section 4, in its cross-area order. Every step is add-only: no deletes or renames.
 - **Speed first** (the user, 2026-11-06: "In general I want changes in moonlight in ASAP"; `DIRECTOR.md` "Process rules"): code-only changes merge once the focused suites and the code-quality gate pass, and one `playtest` subagent runs against main afterwards, with any bug it finds fixed quickly on main. Ship whatever works on today's rig; a rebuild follows on its own. Old failures never block: put them on the fix list, which starts straight away in parallel, and report them as failing. New failures always block. Send the director questions only for what the user would see, a folder vanishing, and Palette or Lighting; send everything else as a decision to make, with your recommendation.
-- **One full suite run per delivery batch** (the user, 2026-11-06: "What other process improvements can be made? Implement them"): while working and at merge, run the suites a change touches (`run_suites.py --only <name>`), including every suite that reads a shared module or Kit field you changed. `tools/rs/bin/which_suites [<base-ref>]` lists them for a diff, with the line to paste; it's a suggestion that errs toward more, and it says when to run the full suite instead. The director names one builder to run the full suite on main before each MOONLIGHT save it wants published. A full run that dies without output (exit 241 and the like) is rerun, never recorded as known.
+- **One full suite run per delivery batch** (the user, 2026-11-06: "What other process improvements can be made? Implement them"): while working and at merge, run the suites a change touches (`run_suites --only <name>`), including every suite that reads a shared module or Kit field you changed. `tools/rs/bin/which_suites [<base-ref>]` lists them for a diff, with the line to paste; it's a suggestion that errs toward more, and it says when to run the full suite instead. The director names one builder to run the full suite on main before each MOONLIGHT save it wants published. A full run that dies without output (exit 241 and the like) is rerun, never recorded as known.
 - **Look first, proof last** (same answer): a change judged by eye gets its capture or client-side probe before any expensive proof, so a look the user would reject never pays for one. A green suite says nothing about a look: mocks can't see one.
 - **"On", "stops at" and "reaches" are checked as geometry** (same answer): a check that a thing sits on another covers every part of it, not its legs. A Play report that says PASS for anything placed says what supports it.
-- **Tests stay cheap** (same answer): a new test states the failure it catches. It reads tuning values from Kit instead of restating them, tests logic rather than how a look renders, and uses a shared plan build when one exists. If a tuning change breaks a test but no behaviour, fix the test so it no longer pins that value.
+- **Tests stay cheap** (same answer): a new test states the failure it catches. It reads tuning values from Kit instead of restating them, tests logic rather than how a look renders, and uses a shared plan build when one exists. If a tuning change breaks a test but no behaviour, fix the test so it no longer pins that value. **Tests are
+  deterministic** (the user, 2026-11-11: "why do you have tests that could flake under load? that is bad design"; "don't
+  just blindly restart tests again and again and again"). No test asserts wall-clock time or waits a fixed deadline on
+  another process or thread: it waits on an event (a lock, a pipe, a file the other side writes) or uses an injected
+  clock. A deadline only guards a hang, far beyond any load; a specified latency is measured and reported, never asserted. A test that fails nondeterministically is fixed at its
+  cause by its owner before the next run, never rerun for a pass. A suite the runner stopped at its timeout is "not run" in
+  every report, never a pass (b3, 2026-11-11: a timed-out roof_test was reported as passing and hid two reds).
+  No suite stays red by design: a sub-visible breach the user has accepted becomes an exact-match accepted entry (it
+  prints ACCEPTED, goes on the deploy list and fails again if its value changes), never a changed threshold and never a
+  standing FAIL that every landing picking that suite must step around.
 - **Never write into the main checkout**: builders, implementers and helpers write only in their own worktree or the scratchpad. The main checkout belongs to the director's serve and auto-pull.
 - **No forced discards**: remove a worktree with plain `git worktree remove` (git refuses while it holds changes; commit and push or report them first). `git checkout -- .`, `git reset --hard` and `git clean` run only on a worktree whose every change is generated output you are about to regenerate, and the report says so.
 - **No `git stash` in worktrees**: the stash list is shared by every worktree of the repo, so a pop can apply someone else's work. Commit work in progress to the branch instead.
 - **Heavy runs: one per merge candidate, never superseded** (the user, 2026-11-01: "Please devise a rule to avoid this test jam in the future", after redundant per-branch gate runs filled the machine pool). The code-quality gate (any mode, `--rebaseline` included) and the full suite are heavy runs. `tools/land.sh` ("Landing on main") does the rebase, picks the suites, runs the gate once and retries when main moves; the items say what you still decide.
-  1. Implementers never start a heavy run. They run only the suites their change touches (`run_suites.py --only <name>`) and check the files they changed with the gate's per-file tools (`luau-lsp analyze` with the pinned definitions, selene and StyLua on those files, as `ops/gates.md` "Code quality" gives it), which must show no new diagnostic.
-  2. One gate run per merge candidate, by `tools/land.sh`. A downward `tools/rs/bin/code_quality --rebaseline` happens in that branch, once, before the run, so new files enter the baseline at 0. The full suite runs once per delivery batch (the rule above), only when `which_suites` says so, or when the director names a builder to run it on main before a MOONLIGHT turn; then it replaces the listed suites. Proofs and golden runs happen once, on the final candidate. At most one full suite runs on the machine at a time (`run_suites.py` holds the lock, `ops/gates.md`).
+  1. Implementers never start a heavy run. They run only the suites their change touches (`run_suites --cache --only <name>`) and check the files they changed with the gate's per-file tools (`luau-lsp analyze` with the pinned definitions, selene and StyLua on those files, as `ops/gates.md` "Code quality" gives it), which must show no new diagnostic.
+  2. A branch that changes only files under `docs/` lands without land.sh: rebase it onto origin/main and push, since no
+     gate input or suite reads docs (the gameplay director, 2026-11-11: three area-file landings ran full gates at load 116).
+     One gate run per merge candidate, by `tools/land.sh`. land.sh runs that gate as the downward `tools/rs/bin/code_quality --rebaseline` and commits the baseline on the branch when it changed, so new files enter it at 0; nobody runs it by hand first (b4, gameplay's g2, 2026-11-11). The full suite runs once per delivery batch (the rule above), only when `which_suites` says so, or when the director names a builder to run it on main before a MOONLIGHT turn; then it replaces the listed suites. Proofs and golden runs happen once, on the final candidate. At most one full suite runs on the machine at a time (`run_suites` holds the lock, `ops/gates.md`).
   3. Each builder has at most two heavy runs queued or running at once, across all its worktrees.
      **A delivery's regeneration runs alone.** The hold is a file the tools read: the director sets it with
-     `tools/director/places.sh hold <suites>` and ends it with `places.sh hold --clear`. While it exists, `run_suites.py`,
+     `tools/director/places.sh hold <suites>` and ends it with `places.sh hold --clear`. While it exists, `run_suites`,
      `land.sh` and `which_suites` expand each run's suites through their closures and refuse to start a held one, and
      `seoul_plan.py` refuses a full run that isn't the regeneration the hold names; single-module suites, docs and Studio
      work go on. **Landing during a hold** (the user via gameplay, 2026-11-11: "why is
@@ -47,14 +58,25 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      which of the two applies and what it left out. A landing by hand stops on the rebase's exit code
      (`git rebase origin/main || exit`) before any check, so no check runs on a conflicted tree.
   3a. **A Kit value change runs only its readers' suites** (the user, 2026-11-11, on a haze-colour change that pulled in
-     the Seoul suites: "That's idiotic you don't need a heavy compute test to change lighting"). A branch whose Kit
-     edits only change or add values in named Kit sections lands on: its own direct suites, the suites that read those
-     sections (`grep -rl 'Kit.<Section>'` over the tests and the code they load), `prepared_freshness`, and the gate.
-     The wide Kit set and the Seoul suites run only when the branch touches a section a Seoul generator, a constructor
-     or the show data reads. Until `which_suites` picks suites by Kit section (b4), land such a branch by hand: rebase
-     (`git rebase origin/main || exit`), run those suites through `run_suites.py --only`, run the gate, push, and
-     name the sections and suites in the commit or report.
-  4. Stop only a run you started: `kill -TERM <pid>` to the run's own `land.sh`, `run_suites.py`, `seoul_plan.py`,
+     the Seoul suites: "That's idiotic you don't need a heavy compute test to change lighting"). `which_suites`
+     picks these by Kit section (the block a reader names); its `kit:` line says which rule applied.
+     **A landing by hand pushes only when every step passed** (g2, 2026-11-11, after a push went out with its suites
+     never run: the suite runner had moved and the chain checked only the rebase and the gate). Chain every step with
+     `&&` (or `set -e`): rebase, `tools/rs/bin/run_suites --cache --only ...`, the gate, then `git push`; never `;` or a
+     chain that tests only the last step, and no pipe on a chained step without `set -o pipefail` (g2, 2026-11-11: a
+     `git rebase ... | tail -1` hid a stopped rebase). A missing tool is a failure, never a skip. Skipping the full suite still runs
+     every suite `which_suites` names for the range, `prepared_freshness` included (b4, after a docstring edit to a
+     numerics input landed by hand turned it red on main).
+  3b. **One area's fix branches land as one** (the user, 2026-11-11: "why is this UI working taking so long? it's
+     literally just HUD UI work"; `docs/reviews/61-hud-landing-fault.md`). Fixes for the same screens merge locally into
+     one branch: conflicts resolved once, the suites and the gate run once, one push, then one Play capture round.
+     Never stack branches on each other to land them one by one. Before any landing's suites start, read the count:
+     a client-only HUD change that selects Seoul `studio/context` suites or club show-data suites is an over-pick;
+     stop it and land per 3a with only the changed files' direct and closure suites. Every landing report gives the
+     suite count and wall time. **Every suite run passes `--cache`** (implementers' runs and hand landings alike, as
+     land.sh does; the user, 2026-11-11, on an implementer "waiting on its own suite run": "this is exactly the kind of
+     crap we are trying to avoid"), so a suite already passed on the same inputs is reused, never rerun at integration.
+  4. Stop only a run you started: `kill -TERM <pid>` to the run's own `land.sh`, `run_suites`, `seoul_plan.py`,
      `seoul_plan_check.py` or `mjob` pid, then TaskStop its task (TaskStop alone ends only the wrapper shell), and
      confirm with `kill -0 <pid>`. The tools trap TERM and end their whole tree, printing `STOPPED by signal`. Never
      `kill -9`, never another agent's run: report those to the director with their pids. Before starting a heavy run
@@ -63,7 +85,7 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
   6. **A green run stays valid when main gains only other files** (the user, 2026-11-01, after a builder reran its
      full suite three times as other merges landed: "Merge if no shared files"). `land.sh` applies this when its push
      finds main moved. By hand (a train, a fold): merge main in; if the merge is clean and main's new commits change no
-     file the candidate also changes, rerun only the candidate's own suites (`run_suites.py --only`) and fast-forward. A
+     file the candidate also changes, rerun only the candidate's own suites (`run_suites --only`) and fast-forward. A
      shared file whose merge is clean and where main changed no line or entry the candidate itself changed (for example
      other entries in Kit.luau) counts as not shared (the user, 2026-11-01: "Yes, relax it"). A full heavy run again only
      when the merge had conflicts, or main changed a line or entry the candidate also changed.
@@ -142,7 +164,9 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
 - **At most eight subagents at a time** (the user, 2026-11-02, raising the cap of five to eight to expedite brief 41): a builder has no more than eight of its own subagents (implementers, playtests, readers, writers, helpers) running at once. Queue the rest.
 - **Reporting** (one rule: the user, 2026-10-31, after a builder went idle without reporting and the user had to prompt it; the user, 2026-11-06: "What other process improvements can be made? Implement them", report results, not waiting).
   - **Never go idle silently.** Every turn ends with a final message, your step report: what finished (shas, suite and gate results), what waits and on what, then `helpers N/8; pool runs: <which>` and your live background jobs in one line (`jobs`, pids). A wait with nothing new ends the turn with one line.
-  - **SendMessage the director (`main`)** only for a sha, a decision, a question, a block, a move or release request, or a delivery's milestone: five lines at most, everything for one event in one message, since each message wakes the receiver's whole context. Never "still running", never the director's or the user's words echoed back; a forced hand-back says only what changed. When a peer woke you, your final message goes to that peer, so send the director what it must know.
+  - **SendMessage the director (`main`)** only for a sha, a decision, a question, a block, a move or release request, or a delivery's milestone: five lines at most, everything for one event in one message, since each message wakes the receiver's whole context. Never "still running", never the director's or the user's words echoed back; a forced hand-back says only what changed. When a peer woke you, your final message goes to that peer, so send the director what it must know. Message a peer
+    only with something it acts on, never an acknowledgement: a message resumes an idle peer and its hand-back comes to
+    you (b4 and b6, 2026-11-11, each relaying b5's hand-backs after a one-line ack).
   - **Check in with `mcheck`** (brief 63; the dashboard at http://127.0.0.1:34900/): every task starts with `mcheck
     start <owner>:<id> --owner <you> --title <text> [--pid N] [--log path] [--expect 40m]` and ends with `mcheck done
     <task> pass|fail [--sha X]`, with `mcheck step` at each stage and `mcheck block` when it waits on someone. Task ids
@@ -158,7 +182,7 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
     and shells etc that I have to ask to clean up?"). A wait on a log alone is forbidden. A wait `mwait` can't express (a commit or an ALLDONE line another agent promised) has a deadline and a pid check in the same loop. Before a helper hands back, and before you report or shut down, stop every wait, Monitor and loop whose target has ended or that you started and no longer need (TaskStop, then `kill -0` to confirm; the user, 2026-11-09, after such a wait outlived `/exit`: "Why is there a shell running"). Never stop a run just to hand back: name it in the report with its log and pid, and the parent arms one `mwait` on it at once and carries on from the result, not expecting the helper to resume.
   - **No polling while you wait** (the user, 2026-11-02: "your agent has been wasting tokens like crazy polling 20 times with spam like 'echo w'"): once a wait is armed, make no call just to pass time or check on the run: no `echo`, no status or `ps` checks, no re-reading its log, no second wait on it, no restarting a run that is still going. Do other work or end your turn. Ending your turn does not end your run: the wait's exit resumes you (an implementer that believed otherwise spent about 80 calls waiting, the user, 2026-11-02). **A status probe is allowed** (the user, 2026-11-11: "Ideally scripts should be probable on status"): when a decision depends on where a run is, read its status once with one call (the run's `<log>.status` file when the script writes one, else `tail -3 <log>`), decide, and go on. **Before ending a turn on a wait**, every run or helper the report calls running is checked alive with one call (`kill -0 <pid>`, or the helper's task still listed as running) and has a wait armed that will resume you; a run that has ended is read and acted on now, and a helper that stopped without its result is restarted or reported, never waited on. Never edit code a running job will read while you need its result.
   - Stopping a run is "Heavy runs" item 4. A held lock goes to your parent at once with its pids.
-- **No captures or look-check rounds unless the user asks** (2026-10-31: "this again is wasting tokens"), and **Play runs only where offline tests can't show the result** ("do not require play tests if they do not provide meaningful value").
+- **A change to a screen is captured before it counts as done** (the user, 2026-11-11: "Have you been taking screenshots at all for play tests? ... I had to manually tell you about the UI issue", then "just do it"): its Play run captures every affected state at desktop and phone, and an Opus verifier compares them with the approved boards (`ops/ui-loop.md` stage 4). Other captures and look-check rounds only when the user asks (2026-10-31: "this again is wasting tokens"), and **Play runs only where offline tests can't show the result** ("do not require play tests if they do not provide meaningful value").
 - **No time estimates** (the user, 2026-10-31: "the time estimates provided by Claude look like estimates derived from human works. LLMs are substantially much faster so please stop trying to estimate time"): don't give hours or days in plans, reports or rebalancing requests. Describe scope instead (what's in, how it splits, what it blocks).
 - **Report every placeholder** (the user, 2026-11-06): when your work leaves a user's request behind an "until X", "for now" or a stand-in, or covers less than an earlier answer, tell the director at once, so it gets a numbered brief item and an owner (`ops/briefs.md`). A note in a contract, area file, README or comment isn't tracking.
 - Still kept: the director's independent review after each phase, `STATE.md` updates at the record step, the dashboard at milestones, and questions to the user for layout and detail choices.
@@ -180,7 +204,19 @@ director and commits. One writer at a time to the place, `render_plan.py`,
 the README and the Build modules; read-only subagents may run in parallel.
 Parallel implementers branch from a landed skeleton that already holds the shared types, ids, constants' one home and
 numeric helpers; one that needs a new shared helper asks you instead of writing its own (b5, 2026-11-11: five branches
-made three copies of each).
+made three copies of each). Implementers have no SendMessage, so a brief never tells one to message a sibling or peer:
+it reports to you, and you relay what changes a sibling's work (b5, 2026-11-11).
+Hold a package only on an input it reads (the user, 2026-11-11, on a tower rebuild stalled two hours by holds: "Expedite
+as much as possible but don't blindly do it where we crash into bugs or conflicts at the merge point"). Start it against
+the landed skeleton's signatures and the current spec, and rebase or apply a later spec diff on top. Merges stay clean
+because each package owns its files. The shared surface (names, types, the crate root, Cargo files) is frozen at the
+skeleton: a change to it is one small commit of yours, landed before the packages rebase. Packages that depend on each
+other stack in order onto one integration branch, each step built and checked in its own worktree, and the branch lands
+with one land.sh run, not one per package. A conflicting rebase or a failed step stops and comes to you.
+Each worktree builds and tests Rust with its own cargo target, never another checkout's (`CARGO_TARGET_DIR` unset for
+the in-tree `tools/rs/target`, or a folder of its own). Cargo builds a workspace crate as one unit in every checkout
+that shares a target, and treats it as fresh by file times, so a shared target can test another tree's code (b4,
+e9a54e8d0).
 
 ## The loop
 
@@ -192,7 +228,7 @@ made three copies of each).
 2. **Build offline** in your worktree: code against `Plan` and `Kit`, with
    unparented and offline tests. Land on main with `tools/land.sh`
    ("Landing on main" below): it runs the suites the diff touches and the
-   code-quality gate; the full `run_suites.py` only under "Heavy runs" item 2.
+   code-quality gate; the full `run_suites` only under "Heavy runs" item 2.
 3. **The MOONLIGHT turn**, when the director releases it (one holder at a
    time): Rojo has synced main into the place, and a `moonlight-writer`
    subagent builds a sibling, trial-diffs it, swaps it in and runs the gates.
@@ -231,7 +267,7 @@ one line:
 3. runs the gate, then the suites: `tools/rs/bin/which_suites`'s list for the
    range and the hold's verdict first, then the code-quality gate once (a gate
    failure stops it before minutes of suites), then the listed suites (the full
-   suite when `which_suites` says so) through `run_suites.py` and its machine
+   suite when `which_suites` says so) through `run_suites` and its machine
    lock, and `tools/rs/check.sh` when the range touches `tools/rs/`;
 4. pushes `<branch>:main`, a fast-forward or nothing, never forced; if main
    moved meanwhile it rebases and retries (rerunning the suites when main's new
@@ -240,8 +276,7 @@ one line:
 5. prints five lines: what happened, the suites, the gate, main's sha and
    what the director must do.
 
-`--dry-run` stops before the push. A downward `--rebaseline` still happens in
-the branch before it ("Heavy runs" item 2).
+`--dry-run` stops before the push; its gate step still commits a changed baseline on the branch ("Heavy runs" item 2).
 
 ## Open when needed
 

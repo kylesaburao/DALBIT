@@ -20,8 +20,6 @@ local function write(target: Instance, name: string, value: string | number | bo
 end
 
 local function writeStrip(config: Instance, strip: MixLineView.Strip)
-	write(config, Strip.OnDecks, strip.onDecks)
-	write(config, Strip.Next, strip.next)
 	write(config, Strip.CanSkip, strip.canSkip)
 	write(config, Strip.VoteText, strip.voteText)
 	write(config, Strip.VoteEndsAt, strip.voteEndsAt)
@@ -41,6 +39,11 @@ local function writeMine(player: Instance, mine: MixLineView.Mine?)
 	write(player, Mine.Notice, if mine ~= nil then mine.notice else nil)
 	write(player, Mine.SetWord, if mine ~= nil then mine.setWord else nil)
 	write(player, Mine.SetWordEndsAt, if mine ~= nil then mine.setWordEndsAt else nil)
+	write(player, Mine.SetOutcome, if mine ~= nil then mine.setOutcome else nil)
+	write(player, Mine.SetGrades, if mine ~= nil then mine.setGrades else nil)
+	write(player, Mine.SetShift, if mine ~= nil then mine.setShift else nil)
+	write(player, Mine.SetJobs, if mine ~= nil then mine.setJobs else nil)
+	write(player, Mine.BarEndsAt, if mine ~= nil then mine.barEndsAt else nil)
 end
 
 function MixLinePublish.new(

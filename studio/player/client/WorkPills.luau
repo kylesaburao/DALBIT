@@ -1,14 +1,15 @@
 --!strict
--- The shift's two pills at the top centre of the screen (6c-design.md decisions 5 and 7), WorkHud's: ON SHIFT and the
--- line under it. Each is a black-glass pill, fully round, in a CanvasGroup so it fades whole over Client.LineFade.
--- The ON SHIFT pill. While the player's State has a shift it shows two rows: ON SHIFT, the chip's word (with the rank
--- word before it, WorkView's shiftWord) and a CLOCK OUT chip (WorkNames.Request.ClockOut; HudChips' Danger role), then
--- under them the goal's words and count when the goals system has a work goal for the role (WorkGoal); the second row
--- is absent without one. It fades out when the shift ends. It claims TopStack's Shift slot, under the band the MOON
--- toast and the staff's banner take.
--- The line pill. A passing line (a job's line, or the State's own, CLOCKED OUT on the idle clock-out) shows in a pill under
--- it (TopStack's WorkLine slot) for Client.LineSeconds and fades over Client.LineFade; an older line's fade leaves a newer
--- line be.
+-- The shift's pills at the top centre of the screen (6c-design.md decisions 5 and 7), WorkHud's: ON SHIFT, its work goal and
+-- the line. Each is a black-glass pill of one row, fully round, in a CanvasGroup so it fades whole over Client.LineFade.
+-- The ON SHIFT pill. While the player's State has a shift it shows ON SHIFT, the chip's word (with the rank word before it,
+-- WorkView's shiftWord) and a CLOCK OUT chip (WorkNames.Request.ClockOut; HudChips' Danger role). It fades out when the
+-- shift ends. It claims TopStack's Shift slot, a control's, under the band the MOON toast and the staff's banner take.
+-- The goal pill. While the shift shows and the goals system has a work goal for the role (WorkGoal), the goal's words and
+-- count show in a pill of their own that fades in and out with them. It claims TopStack's WorkGoal slot, a message's: it
+-- stands under the stack's controls (the ON SHIFT pill, the FIRST NIGHT row) and never moves them (brief 61 item 155).
+-- The line pill. A passing line (a job's line, or the State's own, CLOCKED OUT on the idle clock-out) shows in a pill for
+-- Client.LineSeconds and fades over Client.LineFade; an older line's fade leaves a newer line be. It claims TopStack's
+-- WorkLine slot, a message's, under the goal pill.
 --   WorkPills.new(ui, state, gui, scope) -> Pills
 --   pills.shift(word)     the shift's role word (rank included), or nil when there is no shift
 --   pills.goal(words)     the goal's words after the role, or nil for none
@@ -39,6 +40,9 @@ export type Pills = {
 local PILL = WorkClientNames.Pill
 local ROLE = HudText.Role
 
+-- a pill that fades in and out, and whether it is on now
+type Fader = { pill: CanvasGroup, on: boolean }
+
 function WorkPills.new(ui: WorkUi.Ui, state: WorkState.State, gui: ScreenGui, scope: Scope.Scope): Pills
 	local T, look = state.T, ui.look
 	local chipH: number = T.ChipHeight
@@ -47,12 +51,12 @@ function WorkPills.new(ui: WorkUi.Ui, state: WorkState.State, gui: ScreenGui, sc
 
 	-- a pill: a CanvasGroup holding a fully round glass sheet inset by the edge line's width (it clips), its words and
 	-- chips across it RowGap apart, PanelPadding in from its round ends on both sides, so a row reads with even margins
-	local function shell(name: string, stacked: boolean): (CanvasGroup, Frame, UIScale)
+	local function shell(name: string): (CanvasGroup, Frame, UIScale)
 		local p = Instance.new("CanvasGroup")
 		p.Name = name
 		p.AnchorPoint = Vector2.new(0.5, 0)
-		p.AutomaticSize = if stacked then Enum.AutomaticSize.XY else Enum.AutomaticSize.X
-		p.Size = UDim2.fromOffset(0, if stacked then 0 else pillH)
+		p.AutomaticSize = Enum.AutomaticSize.X
+		p.Size = UDim2.fromOffset(0, pillH)
 		p.BackgroundTransparency = 1
 		p.GroupTransparency = 1
 		p.Visible = false
@@ -60,31 +64,20 @@ function WorkPills.new(ui: WorkUi.Ui, state: WorkState.State, gui: ScreenGui, sc
 		local s = Instance.new("UIScale")
 		s.Parent = p
 		local sheet = Instance.new("Frame")
-		sheet.AutomaticSize = if stacked then Enum.AutomaticSize.XY else Enum.AutomaticSize.X
-		sheet.Size = if stacked then UDim2.fromOffset(0, 0) else UDim2.fromScale(0, 1)
+		sheet.AutomaticSize = Enum.AutomaticSize.X
+		sheet.Size = UDim2.fromScale(0, 1)
 		HudText.plate(sheet, HudText.PlateRole.Panel)
 		look.corner(sheet, look.round)
 		local inset = Instance.new("UIPadding")
 		inset.PaddingLeft, inset.PaddingRight = UDim.new(0, T.PanelPadding), UDim.new(0, T.PanelPadding)
 		inset.PaddingTop, inset.PaddingBottom = UDim.new(0, T.RowGap), UDim.new(0, T.RowGap)
 		inset.Parent = sheet
-		local flow = look.list(sheet, T.RowGap, not stacked)
+		local flow = look.list(sheet, T.RowGap, true)
 		flow.VerticalAlignment = Enum.VerticalAlignment.Center
 		flow.HorizontalAlignment = Enum.HorizontalAlignment.Center
 		sheet.Parent = p
 		p.Parent = gui
 		return p, sheet, s
-	end
-	-- a row of the stacked pill: its words and chips across, RowGap apart
-	local function across(sheet: Frame): Frame
-		local r = Instance.new("Frame")
-		r.BackgroundTransparency = 1
-		r.AutomaticSize = Enum.AutomaticSize.XY
-		r.Size = UDim2.fromOffset(0, 0)
-		local l = look.list(r, T.RowGap, true)
-		l.VerticalAlignment = Enum.VerticalAlignment.Center
-		look.place(r, sheet)
-		return r
 	end
 	local function word(sheet: Frame, role: string): TextLabel
 		local t = HudText.new("TextLabel", nil, { text = "", role = role })
@@ -94,13 +87,9 @@ function WorkPills.new(ui: WorkUi.Ui, state: WorkState.State, gui: ScreenGui, sc
 		return t
 	end
 
-	local shiftPill, shiftSheet, shiftScale = shell(PILL.OnShift, true)
-	local roleRow = across(shiftSheet)
-	local goalRow = across(shiftSheet)
-	goalRow.Visible = false
-	HudText.text(word(roleRow, ROLE.Secondary), T.OnShift)
-	local chipWord = word(roleRow, ROLE.Primary)
-	local goalWord = word(goalRow, ROLE.Secondary)
+	local shiftPill, shiftSheet, shiftScale = shell(PILL.OnShift)
+	HudText.text(word(shiftSheet, ROLE.Secondary), T.OnShift)
+	local chipWord = word(shiftSheet, ROLE.Primary)
 	local clockOut = HudChips.chip(nil, {
 		text = T.ClockOut,
 		role = HudNames.ButtonRole.Danger,
@@ -108,11 +97,13 @@ function WorkPills.new(ui: WorkUi.Ui, state: WorkState.State, gui: ScreenGui, sc
 			state.send(WorkNames.Request.ClockOut)
 		end,
 	})
-	look.place(clockOut.root, roleRow)
+	look.place(clockOut.root, shiftSheet)
 	scope:add(clockOut.activated)
 
-	-- the line pill: words only
-	local linePill, lineSheet, lineScale = shell(PILL.Line, false)
+	-- the goal pill and the line pill: words only
+	local goalPill, goalSheet, goalScale = shell(PILL.Goal)
+	local goalWord = word(goalSheet, ROLE.Secondary)
+	local linePill, lineSheet, lineScale = shell(PILL.Line)
 	local lineWord = word(lineSheet, ROLE.Primary)
 
 	local function fadeTo(pill: CanvasGroup, shown: boolean, onGone: () -> ())
@@ -123,32 +114,44 @@ function WorkPills.new(ui: WorkUi.Ui, state: WorkState.State, gui: ScreenGui, sc
 		t:Play()
 	end
 
-	local pillShown = false
+	-- a pill fading in or out as `on` changes; its Visible goes once its fade out ends, unless it came back meanwhile
+	local function show(f: Fader, on: boolean)
+		if on == f.on then
+			return
+		end
+		f.on = on
+		if on then
+			f.pill.Visible = true
+		end
+		fadeTo(f.pill, on, function()
+			if not f.on then
+				f.pill.Visible = false
+			end
+		end)
+	end
+
+	local shiftFade: Fader = { pill = shiftPill, on = false }
+	local goalFade: Fader = { pill = goalPill, on = false }
+	local goalWords: string? = nil
+	local function showGoal()
+		if goalWords ~= nil then
+			HudText.text(goalWord, goalWords)
+		end
+		show(goalFade, shiftFade.on and goalWords ~= nil)
+	end
+
 	local pills = {} :: Pills
 	function pills.shift(chip: string?)
 		if chip ~= nil then
 			HudText.text(chipWord, chip)
 		end
-		local on = chip ~= nil
-		if on == pillShown then
-			return
-		end
-		pillShown = on
-		if on then
-			shiftPill.Visible = true
-		end
-		fadeTo(shiftPill, on, function()
-			if not pillShown then
-				shiftPill.Visible = false
-			end
-		end)
+		show(shiftFade, chip ~= nil)
+		showGoal()
 	end
 
 	function pills.goal(words: string?)
-		goalRow.Visible = words ~= nil
-		if words ~= nil then
-			HudText.text(goalWord, words)
-		end
+		goalWords = words
+		showGoal()
 	end
 
 	local lineCount = 0 -- the lines shown, so an older line's fade leaves a newer one be
@@ -171,13 +174,15 @@ function WorkPills.new(ui: WorkUi.Ui, state: WorkState.State, gui: ScreenGui, sc
 
 	local function place()
 		local s = ui.scale()
-		shiftScale.Scale, lineScale.Scale = s, s
+		shiftScale.Scale, goalScale.Scale, lineScale.Scale = s, s, s
 	end
 	scope:add(ui.rescaled:Connect(place))
 	place()
 	shiftPill.Position = UDim2.fromScale(0.5, 0)
+	goalPill.Position = UDim2.fromScale(0.5, 0)
 	linePill.Position = UDim2.fromScale(0.5, 0)
 	scope:add(TopStack.claim(TopStack.Slot.Shift, shiftPill))
+	scope:add(TopStack.claim(TopStack.Slot.WorkGoal, goalPill))
 	scope:add(TopStack.claim(TopStack.Slot.WorkLine, linePill))
 
 	return pills

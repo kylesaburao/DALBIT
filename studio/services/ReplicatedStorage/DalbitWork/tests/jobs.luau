@@ -439,6 +439,32 @@ test("tools: TAKE TRAY at the pass or the rack with the TRAY; a bar lane's keeps
 	eq(JobRules.carryFrom({ id = 1, lift = false, lane = "SomeBar" }, F.Kitchen.Zone), nil, "a bar lane's")
 end)
 
+test("handTickets: the tray hand carries a kitchen or lift Carry and a Lift, never a bar lane's Carry", function()
+	-- catches a bar-lane Carry filling a drink tray into a hand an earlier kitchen Carry registered (JOB-R1-2)
+	local zone = F.Kitchen.Zone
+	local pass, rack, bar = { id = 4, lane = zone }, { id = 5, lift = true, lane = zone }, { id = 6, lane = "SomeBar" }
+	local function hand(kind: string, t: any): (number?, boolean)
+		local ids, lift = JobRules.handTickets(kind, t, zone)
+		eq(#ids <= 1, true, "at most one ticket")
+		return ids[1], lift
+	end
+	local id, lift = hand(WorkNames.Kind.Carry, pass)
+	eq(id, 4, "the pass's tray")
+	eq(lift, false)
+	id, lift = hand(WorkNames.Kind.Carry, rack)
+	eq(id, 5, "the rack's tray")
+	eq(lift, false, "a Carry is never the Lift's hand")
+	id, lift = hand(WorkNames.Kind.Lift, rack)
+	eq(id, 5, "the Lift's tray")
+	eq(lift, true)
+	id = hand(WorkNames.Kind.Carry, bar)
+	eq(id, nil, "a bar lane's Carry has no tray in hand")
+	id = hand(WorkNames.Kind.Carry, nil)
+	eq(id, nil, "a ticket gone from the kitchen")
+	id = hand(WorkNames.Kind.Cook, pass)
+	eq(id, nil, "a Cook holds no tray")
+end)
+
 test("tools: DELIVER is TRAY on its table; an unconverted verb names no tool or target", function()
 	-- catches a delivery any table takes when the ticket has a table, or MIX losing its prompt
 	local d = JobRules.offers({

@@ -357,7 +357,13 @@ test("the phase offset is the judge's: the same gap in ms as a cut's gapMs, same
 		end
 		MixJudge.step(judge, sample(0, 1, 0))
 		MixJudge.step(judge, sample(0.25, 0, 0))
-		local event = MixJudge.step(judge, sample(0.5, 0, 1))
+		-- the cut lands at 0.5 s and is raised once it has held Judge.HoldSeconds
+		local event: MixJudge.Event? = nil
+		local t = 0.5
+		while event == nil and t <= 0.5 + MixConfig.Judge.HoldSeconds + MixConfig.Judge.SampleSeconds do
+			event = MixJudge.step(judge, sample(t, 0, 1))
+			t += MixConfig.Judge.SampleSeconds
+		end
 		expect(event ~= nil and event.gapMs ~= nil, "no cut event to compare")
 		local offset = MixWaveRules.phaseOffset(
 			{ track = base, pos = case.posIn, bpm = case.bpmIn },

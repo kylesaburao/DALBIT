@@ -1,17 +1,21 @@
 //! [`ElementWriter`]: `seoul_rows.RowWriter` for one element. Each method checks its values as the Python does (sizes
 //! positive and finite, finish keys, flags, names, kinds, local references naming rows already written) and puts every
 //! number on the lattice as it writes it, so the element's rows are what the page will hold. A reference to another
-//! element's row is checked at page assembly.
+//! element's row is checked at page assembly. A writer made with [`ElementWriter::with_finishes`] also rejects a
+//! finish key (a part's, a light's, a sign's or a beam's colour) outside its node's declared [`FinishSet`], a typed
+//! [`crate::finishes::FinishError::Undeclared`]; one made with [`ElementWriter::new`] checks the key's form only.
 
 use geom::{Milli, Vec3};
 
 use crate::element::{ElementId, ElementRows, count_u32};
 use crate::error::{Result, row_error};
+use crate::finishes::FinishSet;
+use crate::rows::detail::LevelOfDetail;
 use crate::rows::geometry::member_frame;
-use crate::rows::names::{EMITTER_KINDS, FLAG_SEAT, LIGHT_CLASSES, LIGHT_KIT, MIDDLE_DOT, SIGN_STYLES};
+use crate::rows::names::{EMITTER_KINDS, FLAG_SEAT, LIGHT_CLASSES, LIGHT_KIT, MIDDLE_DOT, PIVOT_LEN, SIGN_STYLES};
 use crate::rows::part::{Meta, Model, Part, Pivot};
 use crate::rows::schema::{Cell, RowKey};
-use crate::rows::value::{AttrValue, Finish, Flags, Ref, Shape, Stream};
+use crate::rows::value::{AttrValue, CFrame, Finish, Flags, Ref, Shape, Stream};
 
 /// A number on the lattice; an error naming the field when it isn't finite.
 fn num(what: &str, field: &str, v: f64) -> Result<Milli> {
@@ -26,14 +30,32 @@ fn text(what: &str, field: &str, v: &str) -> Result<String> {
     Ok(v.to_owned())
 }
 
-/// A finish key.
-fn finish(what: &str, field: &str, v: &str) -> Result<Finish> {
-    Finish::parse(v).ok_or_else(|| row_error(what, format!("{field} must be a finish key, got {v:?}")))
+/// A finish key, held by `declared` when there is one.
+fn finish(declared: Option<&FinishSet>, what: &str, field: &str, v: &str) -> Result<Finish> {
+    let key = Finish::parse(v).ok_or_else(|| row_error(what, format!("{field} must be a finish key, got {v:?}")))?;
+    if let Some(set) = declared {
+        set.check(&key)?;
+    }
+    Ok(key)
 }
 
 /// A number as an attribute value on the lattice.
 pub fn attr_number(v: f64) -> Result<AttrValue> {
     Ok(AttrValue::Number(num("attr", "value", v)?))
+}
+
+/// A CFrame {x, y, z, yaw, pitch, roll} on the lattice; an error naming `what` when a value isn't finite.
+pub fn cframe(what: &str, place: [f64; PIVOT_LEN]) -> Result<CFrame> {
+    let mut out = [Milli(0); PIVOT_LEN];
+    for (o, v) in out.iter_mut().zip(place) {
+        *o = num(what, "cframe", v)?;
+    }
+    Ok(CFrame(out))
+}
+
+/// A CFrame {x, y, z, yaw, pitch, roll} as an attribute value on the lattice.
+pub fn attr_cframe(place: [f64; PIVOT_LEN]) -> Result<AttrValue> {
+    Ok(AttrValue::CFrame(cframe("attr", place)?))
 }
 
 /// A part's placement and look for [`ElementWriter::part`].
@@ -82,6 +104,7 @@ pub struct LightSpec<'a> {
 #[derive(Clone, Debug)]
 pub struct ElementWriter {
     rows: ElementRows,
+    declared: Option<FinishSet>,
 }
 
 impl ElementWriter {
@@ -90,6 +113,17 @@ impl ElementWriter {
     pub fn new(id: ElementId) -> Self {
         Self {
             rows: ElementRows::new(id),
+            declared: None,
+        }
+    }
+
+    /// A writer for the element `id` whose finish keys must be among `declared`, the node's declared finishes
+    /// (`FinishSet::from_inputs`).
+    #[must_use]
+    pub fn with_finishes(id: ElementId, declared: FinishSet) -> Self {
+        Self {
+            rows: ElementRows::new(id),
+            declared: Some(declared),
         }
     }
 
@@ -157,8 +191,37 @@ impl ElementWriter {
             attrs,
             tags,
             pivot,
+            level_of_detail: None,
+            world_pivot: None,
         });
         Ok(Ref::Local(count_u32(self.rows.models.len())?))
+    }
+
+    /// Sets the level of detail of `model`, a Models row this element wrote (none until set: Roblox's default).
+    pub fn level_of_detail(&mut self, model: &Ref, level: LevelOfDetail) -> Result<()> {
+        self.own_model("level_of_detail", model)?.level_of_detail = Some(level);
+        Ok(())
+    }
+
+    /// Sets the world pivot of `model`, a Models row this element wrote, to the CFrame {x, y, z, yaw, pitch, roll}
+    /// (none until set: the builder leaves Roblox's default).
+    pub fn world_pivot(&mut self, model: &Ref, place: [f64; PIVOT_LEN]) -> Result<()> {
+        let what = "world_pivot";
+        let frame = cframe(what, place)?;
+        self.own_model(what, model)?.world_pivot = Some(frame);
+        Ok(())
+    }
+
+    /// The Models row `model` names, one this element wrote; an error naming `what` otherwise.
+    fn own_model(&mut self, what: &str, model: &Ref) -> Result<&mut Model> {
+        let Ref::Local(i) = model else {
+            return Err(row_error(what, "the model must be one of this element's Models rows"));
+        };
+        usize::try_from(*i)
+            .ok()
+            .and_then(|i| i.checked_sub(1))
+            .and_then(|i| self.rows.models.get_mut(i))
+            .ok_or_else(|| row_error(what, format!("{i} isn't a Models row")))
     }
 
     /// `meta(source_id, group, component, placement)`: a Meta row; the same tuple returns the same index.
@@ -211,7 +274,7 @@ impl ElementWriter {
             centre,
             size,
             angles,
-            finish: finish(what, "finish", spec.finish)?,
+            finish: finish(self.declared.as_ref(), what, "finish", spec.finish)?,
             meta: spec.meta,
             flags,
             model: spec.model.clone(),
@@ -283,7 +346,7 @@ impl ElementWriter {
             ));
         }
         if !is_kit || !l.colour.is_empty() {
-            finish(what, "colour", l.colour)?;
+            finish(self.declared.as_ref(), what, "colour", l.colour)?;
         }
         let row = vec![
             Cell::Ref(part),
@@ -338,7 +401,7 @@ impl ElementWriter {
                 format!("style must be one of {SIGN_STYLES:?}, got {style:?}"),
             ));
         }
-        finish(what, "colour", colour)?;
+        finish(self.declared.as_ref(), what, "colour", colour)?;
         let row = vec![
             Cell::Ref(part),
             Cell::Str(text(what, "face", face)?),
@@ -415,7 +478,7 @@ impl ElementWriter {
                 format!("transparency must be from 0 to 1, got {}", b.transparency),
             ));
         }
-        finish(what, "colour", b.colour)?;
+        finish(self.declared.as_ref(), what, "colour", b.colour)?;
         let segments = i64::from(b.segments);
         let row = vec![
             Cell::Ref(b.part0.clone()),
@@ -534,6 +597,8 @@ mod tests {
         let deck = w
             .model("Deck", Ref::None, Stream::Persistent, vec![], vec![], None)
             .unwrap();
+        assert!(w.level_of_detail(&Ref::Local(2), LevelOfDetail::Disabled).is_err());
+        w.level_of_detail(&deck, LevelOfDetail::Disabled).unwrap();
         let m = w.meta("seoul.deck.slab.001", "deck", "slab", "deck").unwrap();
         assert_eq!(w.meta("seoul.deck.slab.001", "deck", "slab", "deck").unwrap(), m);
         let slab = w
@@ -545,6 +610,7 @@ mod tests {
         w.tag(Ref::Local(slab), "SeoulRail").unwrap();
         let rows = w.finish();
         assert_eq!(rows.parts.len(), 1);
+        assert_eq!(rows.models[0].level_of_detail, Some(LevelOfDetail::Disabled));
         assert_eq!(rows.parts[0].size[0], Milli(40_000));
         assert_eq!(rows.rows(RowKey::PartTags).len(), 1);
     }

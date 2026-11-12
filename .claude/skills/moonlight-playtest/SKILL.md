@@ -33,7 +33,7 @@ checklist in the brief that asked for this run. Then follow this list.
   (`os.clock` against wall time, an unfocused Studio) that the server is falling behind, physics is throttled or game
   time ran slow.
 - Force rare events from a server script (a visit, an order, a flare-up) rather than waiting for chance.
-- No captures and no look-check unless the brief says the user asked for one.
+- A run that touches a screen captures every state the change affects, at desktop and phone (844 x 390), saved under `docs/*-captures/`, and says what each shows (`docs/ops/ui-loop.md` stage 4). Other captures only when the brief asks.
 - No FPS, frame-time or MicroProfiler checks.
 
 **Finishing**

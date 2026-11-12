@@ -1,0 +1,179 @@
+--!strict
+-- MixLayoutFull: the hall player DJ panel's full mode at its design size (the Main board, docs/detail-notes/61/dj-ui/):
+-- the header (title, HYPE, MORE), the parallel waveforms with the phase meter, the two decks (screen, hot cue row, pads,
+-- jog, tempo fader) either side of the mixer (headphone level, the two strips, the crossfader), and an open LOAD list
+-- over its deck's column and waveform lane. Pure numbers, no Roblox API; requires MixLayoutCtx, MixLayoutOverlays,
+-- MixLayoutParts, MixNames, MixPanelConfig and MixPanelNames.
+--   buildFull(ctx) -> height   the panel from the origin at scale 1, MixPanelConfig.Full.Width wide; sets the panel's height
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutFull. Tested through tests/mix_panel_layout.luau and
+-- tests/mix_panel_split.luau.
+local MixLayoutCtx = require("./MixLayoutCtx")
+local MixLayoutOverlays = require("./MixLayoutOverlays")
+local MixLayoutParts = require("./MixLayoutParts")
+local MixNames = require("./MixNames")
+local MixPanelConfig = require("./MixPanelConfig")
+local MixPanelNames = require("./MixPanelNames")
+
+local Element, DeckPart, Kind, Text =
+	MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.Kind, MixPanelNames.Text
+local Deck = MixNames.Deck
+local put, putWord, textWidth, deckName =
+	MixLayoutCtx.put, MixLayoutCtx.putWord, MixLayoutCtx.textWidth, MixLayoutCtx.deckName
+local addHype, addMore, addAir = MixLayoutParts.addHype, MixLayoutParts.addMore, MixLayoutParts.addAir
+local addTrackAndNotice, addStrip = MixLayoutParts.addTrackAndNotice, MixLayoutParts.addStrip
+local stripWidth, stripMinHeight = MixLayoutParts.stripWidth, MixLayoutParts.stripMinHeight
+local addHeadphoneLevel, headphoneLevelWidth = MixLayoutParts.addHeadphoneLevel, MixLayoutParts.headphoneLevelWidth
+local addCrossfader, addTempoColumn, addTransport =
+	MixLayoutParts.addCrossfader, MixLayoutParts.addTempoColumn, MixLayoutParts.addTransport
+local addHotPads, addJog = MixLayoutParts.addHotPads, MixLayoutParts.addJog
+local addList = MixLayoutOverlays.addList
+local FULL_TRANSPORT_ROWS = 3 -- the full panel's transport pads: two columns of three
+
+type Ctx = MixLayoutCtx.Ctx
+type Metrics = MixLayoutCtx.Metrics
+
+local function screenHeight(m: Metrics): number
+	return 2 * m.textRowH + 2 * m.unit + MixPanelConfig.Units.Overview * m.unit
+end
+
+local function transportFullWidth(m: Metrics): number
+	return 2 * MixPanelConfig.Full.TransportCell + m.gap
+end
+
+local function transportFullHeight(m: Metrics): number
+	return FULL_TRANSPORT_ROWS * m.rowH + (FULL_TRANSPORT_ROWS - 1) * m.gap
+end
+
+local function deckMinHeight(m: Metrics): number
+	return screenHeight(m) + m.gap + m.rowH + m.gap + transportFullHeight(m)
+end
+
+-- A full panel deck: the screen (name row, readouts, overview), the hot cue row, then the pads, the jog and the tempo fader.
+local function addFullDeck(ctx: Ctx, id: string, x: number, y: number, w: number, h: number)
+	local m = ctx.m
+	local screen = deckName(id, DeckPart.Screen)
+	local screenH = screenHeight(m)
+	put(ctx, screen, Kind.Container, x, y, w, screenH)
+	local nameW = textWidth(m, Text[DeckPart.Name])
+	putWord(ctx, deckName(id, DeckPart.Name), x, y, m.textRowH, nameW, { parent = screen, text = Text[DeckPart.Name] })
+	local airW = addAir(ctx, id, x + w, y, m.textRowH, screen)
+	local trackX = x + nameW + m.gap
+	addTrackAndNotice(ctx, id, { x = trackX, y = y, w = x + w - airW - m.gap - trackX, h = m.textRowH }, screen)
+	local readY = y + m.textRowH + m.unit
+	local bpmW = textWidth(m, Text[DeckPart.Bpm])
+	putWord(ctx, deckName(id, DeckPart.Bpm), x, readY, m.textRowH, bpmW, { parent = screen, text = Text[DeckPart.Bpm] })
+	local tempoW = textWidth(m, Text[DeckPart.Tempo])
+	putWord(ctx, deckName(id, DeckPart.Tempo), x + bpmW + m.gap, readY, m.textRowH, tempoW, {
+		parent = screen,
+		text = Text[DeckPart.Tempo],
+	})
+	local timeW = textWidth(m, Text[DeckPart.Time])
+	putWord(
+		ctx,
+		deckName(id, DeckPart.Time),
+		x + w - timeW,
+		readY,
+		m.textRowH,
+		timeW,
+		{ parent = screen, text = Text[DeckPart.Time] }
+	)
+	local overH = MixPanelConfig.Units.Overview * m.unit
+	put(
+		ctx,
+		deckName(id, DeckPart.Overview),
+		Kind.Graphic,
+		x,
+		readY + m.textRowH + m.unit,
+		w,
+		overH,
+		{ parent = screen }
+	)
+	local hotY = y + screenH + m.gap
+	local hotW = (w - (#MixPanelNames.PadParts - 1) * m.gap) / #MixPanelNames.PadParts
+	addHotPads(ctx, id, x, hotY, hotW, #MixPanelNames.PadParts)
+	local clusterY = hotY + m.rowH + m.gap
+	local clusterH = y + h - clusterY
+	local gridW, gridH = transportFullWidth(m), transportFullHeight(m)
+	addTransport(
+		ctx,
+		id,
+		MixPanelNames.TransportFull,
+		x,
+		clusterY + (clusterH - gridH) / 2,
+		MixPanelConfig.Full.TransportCell,
+		true
+	)
+	local jog = math.min(w - gridW - m.knob - 2 * m.gap, clusterH)
+	addJog(ctx, id, x + gridW + m.gap, clusterY + (clusterH - jog) / 2, jog)
+	addTempoColumn(ctx, id, x + w - m.knob, clusterY, clusterH)
+end
+
+-- The parallel waveforms A and B with the phase meter between them, the lane tags' room at the left.
+local function addLanes(ctx: Ctx, x: number, y: number, w: number): number
+	local m, units = ctx.m, MixPanelConfig.Units
+	local laneH, phaseH = units.Lane * m.unit, units.Phase * m.unit
+	local lx = x + units.LaneTag * m.unit + m.gap
+	local lw = w - (lx - x)
+	put(ctx, deckName(Deck.A, DeckPart.Waveform), Kind.Graphic, lx, y, lw, laneH)
+	local phaseY = y + laneH + m.unit
+	local readoutW = textWidth(m, Text[Element.PhaseReadout])
+	put(ctx, Element.PhaseMeter, Kind.Graphic, lx, phaseY, lw - readoutW - m.gap, phaseH)
+	putWord(ctx, Element.PhaseReadout, lx + lw - readoutW, phaseY, phaseH, readoutW)
+	put(ctx, deckName(Deck.B, DeckPart.Waveform), Kind.Graphic, lx, phaseY + phaseH + m.unit, lw, laneH)
+	return 2 * laneH + phaseH + 2 * m.unit
+end
+
+local function addFullMixer(ctx: Ctx, x: number, y: number, w: number, h: number)
+	local m = ctx.m
+	local levelW = headphoneLevelWidth(m)
+	addHeadphoneLevel(ctx, x + (w - levelW) / 2, y, levelW)
+	local stripY = y + m.knob + m.gap
+	local stripH = h - 2 * (m.knob + m.gap)
+	addStrip(ctx, Deck.A, x + m.gap, stripY, stripH)
+	addStrip(ctx, Deck.B, x + w - m.gap - stripWidth(m), stripY, stripH)
+	addCrossfader(ctx, x + m.gap, y + h - m.rowH, w - 2 * m.gap)
+end
+
+local function addFullHeader(ctx: Ctx, x: number, y: number, w: number)
+	local m = ctx.m
+	local moreW = addMore(ctx, x + w, y, m.knob)
+	local hypeW = addHype(ctx, x + w - moreW - m.gap, y, m.knob)
+	local titleW = w - moreW - hypeW - 2 * m.gap
+	putWord(ctx, Element.Title, x, y, m.knob, titleW)
+end
+
+-- The full panel at its design size, from the origin; returns its height.
+local function buildFull(ctx: Ctx): number
+	local m, full = ctx.m, MixPanelConfig.Full
+	local pad = full.Pad
+	local inner = full.Width - 2 * pad
+	local deckW = (inner - 2 * m.section - full.MixerWidth) / 2
+	put(ctx, Element.Panel, Kind.Container, 0, 0, full.Width, 0)
+	addFullHeader(ctx, pad, pad, inner)
+	local lanesY = pad + m.knob + m.gap
+	local lanesH = addLanes(ctx, pad, lanesY, inner)
+	local bodyY = lanesY + lanesH + m.gap
+	local mixerMin = 2 * (m.knob + m.gap) + stripMinHeight(m)
+	local bodyH = math.max(deckMinHeight(m), mixerMin)
+	local deckX = { [Deck.A] = pad, [Deck.B] = pad + deckW + 2 * m.section + full.MixerWidth }
+	addFullDeck(ctx, Deck.A, deckX[Deck.A], bodyY, deckW, bodyH)
+	addFullMixer(ctx, pad + deckW + m.section, bodyY, full.MixerWidth, bodyH)
+	addFullDeck(ctx, Deck.B, deckX[Deck.B], bodyY, deckW, bodyH)
+	local open = ctx.listDeck
+	if open ~= nil then
+		-- over the deck's column and its waveform lane
+		addList(
+			ctx,
+			deckName(open, DeckPart.TrackList),
+			{ x = deckX[open], y = lanesY, w = deckW, h = 0 },
+			bodyY + bodyH - lanesY
+		)
+	end
+	local height = bodyY + bodyH + pad
+	ctx.entries[Element.Panel].rect.h = height
+	return height
+end
+
+return table.freeze({
+	buildFull = buildFull,
+})

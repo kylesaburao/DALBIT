@@ -79,6 +79,8 @@ local LIST: { HudNames.ButtonRole } = {
 	Role.Danger,
 	Role.SpendMain,
 	Role.RobuxMain,
+	Role.SpendRing,
+	Role.RobuxRing,
 }
 ButtonRoles.List = table.freeze(LIST)
 

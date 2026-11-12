@@ -9,7 +9,9 @@
 --   isSpent(turn)              -- every song counted and no handover begun
 --   isBarred(line, id, now)    -- a vote's bar is still running
 --   setLongestTrack(line, seconds or nil), capSeconds(line) -- the turn cap: songs x longest track + extra
--- ModuleScript at ReplicatedStorage.DalbitMix.MixLineData. Tested through tests/mix_line_rules.luau.
+--   longestTrack(keys, lengthOf) -- the longest length lengthOf gives among keys (nil for a key without one), nil with none
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixLineData. Tested through tests/mix_line_rules.luau and, for the turn cap and
+-- longestTrack, ServerScriptService/DalbitMix/tests/mix_line_cap.luau.
 local MixConfig = require("./MixConfig")
 local MixLineNames = require("./MixLineNames")
 
@@ -34,6 +36,7 @@ export type Event = {
 	carryOn: boolean?, -- the turn ended on a rollover: the same DJ carries on in a new turn
 	rough: boolean?, -- the song counted was a house fill
 	blocked: boolean?,
+	gone: boolean?, -- a HostLeft's host left the server (MixLineRules.playerLeft)
 }
 export type Entry = { id: number, misses: number, calledAt: number?, outSince: number? }
 export type Invite = { guest: number, may: boolean, expiresAt: number }
@@ -50,6 +53,7 @@ export type Turn = {
 	vote: Vote?,
 	invite: Invite?,
 	declines: { [string]: number },
+	misses: number, -- the call-ups the DJ missed in the line before this take, kept if the decks refuse it (MixLineTurn.untake)
 }
 export type Vote = {
 	turn: Turn,
@@ -87,6 +91,17 @@ end
 
 function MixLineData.setLongestTrack(line: Line, seconds: number?)
 	line.longestTrackSeconds = seconds
+end
+
+function MixLineData.longestTrack(keys: { string }, lengthOf: (key: string) -> number?): number?
+	local longest: number? = nil
+	for _, key in keys do
+		local seconds = lengthOf(key)
+		if seconds ~= nil and (longest == nil or seconds > longest) then
+			longest = seconds
+		end
+	end
+	return longest
 end
 
 function MixLineData.capSeconds(line: Line): number

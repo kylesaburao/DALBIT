@@ -2,8 +2,9 @@
 -- MixPanelInput: every way the DJ drives the hall player DJ panel (docs/detail-notes/61/dj-workflow.md "The inputs",
 -- "Loading and cueing", "Beatmatching", "Hot cues"): mouse and touch presses and drags on the frames MixPanelView makes, the
 -- keys of MixConfig.Keys and a pad's buttons through ContextActionService, and the gamepad's focus grid. Roblox glue over
--- MixPanelInputRules (the arithmetic) and MixPanelNames.focusGraph; it sends requests through deps.send and keeps no state a
--- caller needs.
+-- MixPanelInputRules (the arithmetic), MixPanelNames.focusGraph and MixJogRules (a jog's two halves are two focus stops on
+-- a pad, A holding that half's nudge; brief 61 item 156, the States board's PAD FOCUS); it sends requests through
+-- deps.send and keeps no state a caller needs.
 --   MixPanelInput.new(deps) -> Input
 --     deps.view, deps.holds (MixPanelInputRules.Hold), deps.scope, deps.now() (the server time), deps.send(request),
 --     deps.getState(), deps.setHeadphone(deck, on, level),
@@ -24,6 +25,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local DeckMath = require("../DalbitMix/DeckMath")
 local MixConfig = require("../DalbitMix/MixConfig")
+local MixJogRules = require("../DalbitMix/MixJogRules")
 local MixNames = require("../DalbitMix/MixNames")
 local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
 local MixPanelLayout = require("../DalbitMix/MixPanelLayout")
@@ -47,6 +49,9 @@ local TAB_OF = table.freeze({
 	[Element.TabDeckB] = Tab.DeckB,
 })
 local STEP_UP, STEP_DOWN = 1, -1
+-- the D-pad's moves: MixPanelNames.focusGraph's link names, and each one's step across a row (-1 left, 1 right)
+local DIRECTION = table.freeze({ Up = "Up", Down = "Down", Left = "Left", Right = "Right" })
+local ACROSS = table.freeze({ [DIRECTION.Left] = -1, [DIRECTION.Right] = 1 })
 
 export type PanelHooks = {
 	close: () -> (),
@@ -119,6 +124,7 @@ local function newInput(deps: Deps): Input
 	local phonesOn: { [string]: boolean } = { [Deck.A] = false, [Deck.B] = false }
 	local level = MixConfig.Audio.HeadphoneLevel
 	local focus: string? = nil
+	local jogSide: MixJogRules.Side? = nil -- the focused half while the focus is on a jog
 	local lastDeck = Deck.A
 	local open = false
 	local bound: { string } = {}
@@ -509,10 +515,20 @@ local function newInput(deps: Deps): Input
 		return out
 	end
 
+	local function isJog(name: string?): boolean
+		return name ~= nil and entries[name] ~= nil and entries[name].kind == Kind.Jog
+	end
+
 	local function moveFocus(direction: string)
 		local graph = MixPanelNames.focusGraph(focusables())
 		local from = focus
-		if from == nil or graph[from] == nil then
+		local across = ACROSS[direction] or 0
+		local inside: MixJogRules.Side? = if isJog(from) and jogSide ~= nil
+			then MixJogRules.step(jogSide :: MixJogRules.Side, across)
+			else nil
+		if inside ~= nil then
+			jogSide = inside -- the other half of the same jog
+		elseif from == nil or graph[from] == nil then
 			focus = if graph[Element.Crossfader] ~= nil then Element.Crossfader else next(graph)
 		else
 			local links = graph[from]
@@ -521,7 +537,10 @@ local function newInput(deps: Deps): Input
 				focus = to
 			end
 		end
-		view.setFocus(focus)
+		if focus ~= from then
+			jogSide = if isJog(focus) then MixJogRules.entrySide(across) else nil
+		end
+		view.setFocus(focus, jogSide)
 		local target = if focus ~= nil then Rules.target(focus) else nil
 		if target ~= nil and target.deck ~= nil then
 			lastDeck = target.deck
@@ -654,6 +673,12 @@ local function newInput(deps: Deps): Input
 			if focus == nil then
 				return
 			end
+			local target = Rules.target(focus :: string)
+			if jogSide ~= nil and target ~= nil and target.deck ~= nil and isJog(focus) then
+				local verb = if MixJogRules.nudge(jogSide :: MixJogRules.Side) < 0 then Verb.NudgeDown else Verb.NudgeUp
+				press(if down then verb else Verb.NudgeRelease, target.deck)
+				return
+			end
 			if down then
 				beginButton(focus, fineHeld())
 			else
@@ -662,10 +687,10 @@ local function newInput(deps: Deps): Input
 		end, true)
 		for key, direction in
 			{
-				[Enum.KeyCode.DPadUp] = "Up",
-				[Enum.KeyCode.DPadDown] = "Down",
-				[Enum.KeyCode.DPadLeft] = "Left",
-				[Enum.KeyCode.DPadRight] = "Right",
+				[Enum.KeyCode.DPadUp] = DIRECTION.Up,
+				[Enum.KeyCode.DPadDown] = DIRECTION.Down,
+				[Enum.KeyCode.DPadLeft] = DIRECTION.Left,
+				[Enum.KeyCode.DPadRight] = DIRECTION.Right,
 			}
 		do
 			button(key, function(down: boolean)
@@ -715,7 +740,7 @@ local function newInput(deps: Deps): Input
 		if not open then
 			releaseAll()
 			view.setFocus(nil)
-			focus = nil
+			focus, jogSide = nil, nil
 			return
 		end
 		for id, keys in MixConfig.Keys.Deck do
@@ -749,7 +774,7 @@ local function newInput(deps: Deps): Input
 			entries[name] = entry
 		end
 		if focus ~= nil and present[focus] ~= true then
-			focus = nil
+			focus, jogSide = nil, nil
 			view.setFocus(nil)
 		end
 	end

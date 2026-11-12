@@ -8,24 +8,45 @@
 //!   functions.
 //! - [`rows`]: the row model of `seoul_rows.py`, element-local, on the lattice, with its writer.
 //! - [`element`]: [`ElementId`] and [`ElementRows`].
+//! - [`node`]: making a section's element nodes: [`ElementOut`], the section's layers ([`node::SectionLayer`]),
+//!   [`node::link`], [`node::Inputs`] and [`node::element_node`].
 //! - [`assemble`]: page assembly: the global numbering in element-id order, the section table in the Python's key
 //!   order, paging at element boundaries, the Elements table and the part ledger.
 //! - [`decode`]: a section table (a committed page tree) back into rows, and its split into elements, the round
 //!   trip's and the diff report's reader.
 //! - [`compact`]: `seoul_rows_compact` per element.
 //! - [`tolerance`]: the one tolerance table.
+//! - [`finishes`]: the rows' finish keys resolved to their material and transparency through `kit`, each a graph
+//!   source item; a node's declared finishes, the writer's check and the compaction's opaque predicate.
+//! - [`facts`]: the cross-section fact types one section's nodes export and another's read.
+//! - [`peers`]: the peer-page reader: a section's committed pages as [`facts::PagePeers`]' rows and tables.
+//! - [`consts`]: the datum constants, each under its Python name with its line and fingerprint.
+//! - [`pyround`]: Python's `round(x, nd)`, re-exported from its home, `geom::pymath`.
+//! - [`oracle`]: the oracle fixtures' inputs: their fingerprint, the `.inputs` sidecar and the stale check that keeps
+//!   an oracle test hermetic.
+//! - [`sources`]: the graph source ids every section reads (archive objects, Kit paths, context module paths, datum
+//!   items) and the source items for archive objects and the frames' datum items.
 
 pub mod archive;
 pub mod assemble;
 pub mod compact;
+pub mod consts;
 pub mod decode;
 pub mod element;
 pub mod error;
+pub mod facts;
+pub mod finishes;
 pub mod frames;
+pub mod node;
+pub mod oracle;
+pub mod peers;
 pub mod rows;
+pub mod sources;
 pub mod tolerance;
 
 pub use archive::Archive;
 pub use element::{ElementId, ElementRows};
 pub use error::{Result, SeoulError};
 pub use frames::Frames;
+pub use geom::pymath::pyround;
+pub use node::ElementOut;

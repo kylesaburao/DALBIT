@@ -1,0 +1,340 @@
+//! `tools/land.sh`'s gate step, which runs the gate as its downward `--rebaseline` and commits a changed baseline on
+//! the branch before the suites, end to end on a fixture: a bare origin, a main checkout and a worktree on branch
+//! `feature` holding one commit, with stubs for the gate, which_suites, the suites, the hold reader and mcheck. The
+//! driver sources land.sh's functions (every line before its trap loop) and points its tool constants at the stubs; the
+//! gate keeps land.sh's own arguments, so the stub fails unless it is given `--rebaseline`. The baseline sits at a
+//! fixture path, which the stub names in its `wrote` line as the gate does; the real gate and baseline are never run or
+//! touched.
+//!
+//! - `a_new_file_at_zero_commits_the_baseline_and_lands`: the rebaseline adds a file at 0 and lowers a count, so one
+//!   commit of the baseline alone, BASELINE_SUBJECT naming both files, is on the branch when the suites run, and the
+//!   push carries it to origin's main.
+//! - `a_rise_stops_at_the_gate_with_no_commit` and `new_file_debt_stops_at_the_gate_with_no_commit`: the rebaseline
+//!   fails, so land.sh prints its FAIL line, stops at step 3, commits nothing and runs no suite.
+//! - `an_unchanged_baseline_makes_no_commit`: the rebaseline rewrites the same bytes, so the dry run goes on with no
+//!   commit.
+//!
+//! Run: cargo test -p suites --test land_rebaseline_test
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// land.sh's line that names the baseline commit's subject, which the test reads rather than copies.
+const SUBJECT_KEY: &str = "BASELINE_SUBJECT=";
+/// The fixture's baseline: a path of the fixture's own, never the gate's.
+const BASELINE: &str = "gates/fixture_baseline.json";
+const BASELINE_TEXT: &str = "{\"studio/x/Old.luau\": 2}\n";
+const OLD_FILE: &str = "studio/x/Old.luau";
+const NEW_FILE: &str = "studio/x/New.luau";
+const BRANCH: &str = "feature";
+const FEATURE_SUBJECT: &str = "feature: New";
+/// What the stubs record: the gate's arguments, one line per call, and the branch as the suites see it.
+const GATE_CALLS: &str = "gate.calls";
+const SUITES_SEEN: &str = "suites.seen";
+/// The case the gate stub plays.
+const CASE_ENV: &str = "FIXTURE_CASE";
+
+/// Sources land.sh's functions, points its tools at the stubs in `$2`, then lands: `zsh -c DRIVER land <land.sh>
+/// <stubs> <land.sh's arguments>`.
+const DRIVER: &str = r#"
+set -u
+land_sh=$1 stubs=$2
+shift 2
+source =(sed '/^for sig in \$STOP_SIGNALS/,$d' $land_sh)
+GATE[1]=$stubs/gate
+WHICH=($stubs/which)
+RUN_LINE=$stubs/suites
+HOLD_READER=($stubs/hold)
+CHECK=($stubs/mcheck)
+PLACES=$stubs/places.sh
+SHOW_GENERATOR=$stubs/generate.py
+land "$@"
+"#;
+
+/// The gate stub: records its arguments, then plays the case in FIXTURE_CASE in the gate's own lines.
+const GATE_STUB: &str = r#"#!/bin/zsh
+print -r -- "$*" >> ${0:h:h}/gate.calls
+[[ "$*" == --rebaseline ]] || { print -r -- "FAIL stub: given '$*', not --rebaseline"; exit 2 }
+b=gates/fixture_baseline.json
+case $FIXTURE_CASE in
+  enter)
+    print -r -- "ADDED studio/x/New.luau"
+    print -r -- '{"studio/x/New.luau": 0, "studio/x/Old.luau": 1}' > $b
+    print -r -- "wrote $b"
+    print -r -- "RATCHET DOWN ONLY: no count rose and no new file carries debt; 1 entries lowered"
+    print -r -- "  lowered studio/x/Old.luau literals 2 -> 1"
+    ;;
+  same)
+    print -r -- '{"studio/x/Old.luau": 2}' > $b
+    print -r -- "wrote $b"
+    print -r -- "RATCHET DOWN ONLY: no count rose and no new file carries debt; 0 entries lowered"
+    ;;
+  rise|debt)
+    if [[ $FIXTURE_CASE == rise ]]; then
+      print -r -- "FAIL literals studio/x/Old.luau: 2 -> 3"
+    else
+      print -r -- "FAIL new-debt studio/x/New.luau: new file carries debt literals 1"
+    fi
+    print -r -- "$b NOT written: --rebaseline only lowers counts, and the failures above would not"
+    print -r -- "totals: fixture"
+    print -r -- "1 failures"
+    exit 1
+    ;;
+esac
+print -r -- "totals: fixture"
+print -r -- "ALL PASS"
+"#;
+
+/// which_suites' stub: one listed suite, run through the suites stub beside it.
+const WHICH_STUB: &str = "#!/bin/zsh\nprint -r -- \"${0:h}/suites --only fixture/tests/run.luau\"\n";
+/// The suites stub: records the branch's last subject and the tree's status, then passes.
+const SUITES_STUB: &str = r#"#!/bin/zsh
+{ git log -1 --format=%s; git status --porcelain } > ${0:h:h}/suites.seen
+print -r -- "PASS fixture/tests/run.luau"
+print -r -- "DONE 1 passed, 0 failed"
+"#;
+/// No hold, and a silent mcheck.
+const QUIET_STUB: &str = "#!/bin/zsh\nexit 0\n";
+/// places.sh's DIR table with no served checkout.
+const PLACES_STUB: &str = "DIR=(\n)\n";
+
+/// One fixture: its folder, the worktree land.sh runs in, the bare origin and main's first commit.
+struct Fixture {
+    dir: PathBuf,
+    wt: PathBuf,
+    origin: PathBuf,
+    base: String,
+}
+
+/// What a landing printed and how it ended.
+struct Landing {
+    out: String,
+    code: i32,
+}
+
+/// The real tools/land.sh, beside the workspace `tools/rs`.
+fn land_sh() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../land.sh")
+}
+
+fn subject() -> String {
+    let text = fs::read_to_string(land_sh()).unwrap();
+    let line = text
+        .lines()
+        .find(|l| l.starts_with(SUBJECT_KEY))
+        .expect("land.sh names BASELINE_SUBJECT");
+    line[SUBJECT_KEY.len()..].trim_matches('"').to_owned()
+}
+
+/// `program` in `dir` with git reading no user or system config, so the machine's settings can't change a fixture
+/// commit (land.sh's baseline commit included).
+fn isolated(program: &str, dir: &Path) -> Command {
+    let mut cmd = Command::new(program);
+    cmd.current_dir(dir)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_AUTHOR_NAME", "fixture")
+        .env("GIT_AUTHOR_EMAIL", "fixture@example.invalid")
+        .env("GIT_COMMITTER_NAME", "fixture")
+        .env("GIT_COMMITTER_EMAIL", "fixture@example.invalid");
+    cmd
+}
+
+fn git(dir: &Path, args: &[&str]) -> String {
+    let out = isolated("git", dir).args(args).output().unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).unwrap().trim_end().to_owned()
+}
+
+fn write(path: &Path, text: &str) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
+fn stub(path: &Path, text: &str) {
+    write(path, text);
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+fn fixture(name: &str) -> Fixture {
+    let dir = std::env::temp_dir().join(format!("land-rebaseline-test-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let main = dir.join("main");
+    let origin = dir.join("origin.git");
+    let wt = dir.join("wt");
+    fs::create_dir_all(&main).unwrap();
+    git(&main, &["init", "-q", "-b", "main"]);
+    write(&main.join(BASELINE), BASELINE_TEXT);
+    write(&main.join(OLD_FILE), "--!strict\nreturn 1\n");
+    git(&main, &["add", "-A"]);
+    git(&main, &["commit", "-q", "-m", "base"]);
+    let base = git(&main, &["rev-parse", "HEAD"]);
+    git(&dir, &["init", "-q", "--bare", "-b", "main", origin.to_str().unwrap()]);
+    git(&main, &["remote", "add", "origin", origin.to_str().unwrap()]);
+    git(&main, &["push", "-q", "origin", "main"]);
+    git(&main, &["fetch", "-q", "origin"]);
+    git(&main, &["worktree", "add", "-q", "-b", BRANCH, wt.to_str().unwrap()]);
+    write(&wt.join(NEW_FILE), "--!strict\nreturn 2\n");
+    git(&wt, &["add", "-A"]);
+    git(&wt, &["commit", "-q", "-m", FEATURE_SUBJECT]);
+    let stubs = dir.join("stubs");
+    stub(&stubs.join("gate"), GATE_STUB);
+    stub(&stubs.join("which"), WHICH_STUB);
+    stub(&stubs.join("suites"), SUITES_STUB);
+    stub(&stubs.join("hold"), QUIET_STUB);
+    stub(&stubs.join("mcheck"), QUIET_STUB);
+    write(&stubs.join("places.sh"), PLACES_STUB);
+    write(&stubs.join("generate.py"), "");
+    Fixture { dir, wt, origin, base }
+}
+
+impl Fixture {
+    fn land(&self, case: &str, args: &[&str]) -> Landing {
+        let stubs = self.dir.join("stubs");
+        let path = format!("{}:{}", stubs.display(), std::env::var("PATH").unwrap());
+        let out = isolated("zsh", &self.wt)
+            .env("PATH", path)
+            .env(CASE_ENV, case)
+            .env_remove("MCHECK_TASK")
+            .env_remove("MCHECK_WRITER")
+            .args(["-c", DRIVER, "land"])
+            .arg(land_sh())
+            .arg(&stubs)
+            .args(args)
+            .output()
+            .unwrap();
+        Landing {
+            out: String::from_utf8_lossy(&out.stdout).into_owned(),
+            code: out.status.code().unwrap_or(-1),
+        }
+    }
+
+    fn read(&self, name: &str) -> Option<String> {
+        fs::read_to_string(self.dir.join(name)).ok()
+    }
+
+    fn gate_calls(&self) -> Vec<String> {
+        self.read(GATE_CALLS)
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// The branch's subjects beyond main's first commit, newest first.
+    fn branch_subjects(&self) -> Vec<String> {
+        let log = git(&self.wt, &["log", "--format=%s", &format!("{}..HEAD", self.base)]);
+        log.lines().map(str::to_owned).collect()
+    }
+
+    fn clean(&self) -> bool {
+        git(&self.wt, &["status", "--porcelain"]).is_empty()
+    }
+
+    fn done(self) {
+        fs::remove_dir_all(&self.dir).unwrap();
+    }
+}
+
+#[test]
+fn a_new_file_at_zero_commits_the_baseline_and_lands() {
+    let f = fixture("enter");
+    let landing = f.land("enter", &[BRANCH]);
+    assert_eq!(landing.code, 0, "{}", landing.out);
+    assert!(
+        landing.out.contains(&format!("LANDED {BRANCH} on main")),
+        "{}",
+        landing.out
+    );
+    assert!(
+        landing.out.contains("gate: ALL PASS (baseline committed at "),
+        "{}",
+        landing.out
+    );
+    assert_eq!(f.gate_calls(), ["--rebaseline"]);
+    let subject = subject();
+    assert_eq!(f.branch_subjects(), [subject.clone(), FEATURE_SUBJECT.to_owned()]);
+    let body = git(&f.wt, &["log", "-1", "--format=%b"]);
+    assert!(body.contains(&format!("entered at 0: {NEW_FILE}")), "{body}");
+    assert!(body.contains(&format!("went down: {OLD_FILE}")), "{body}");
+    assert_eq!(git(&f.wt, &["show", "--format=", "--name-only", "HEAD"]), BASELINE);
+    assert_eq!(
+        f.read(SUITES_SEEN).unwrap(),
+        format!("{subject}\n"),
+        "the suites ran after the commit, clean"
+    );
+    assert_eq!(
+        git(&f.origin, &["rev-parse", "main"]),
+        git(&f.wt, &["rev-parse", "HEAD"])
+    );
+    assert!(f.clean());
+    f.done();
+}
+
+/// A failing rebaseline: its FAIL line, the step 3 stop, no commit, no suite, nothing pushed.
+fn assert_stopped_at_the_gate(case: &str, fail_line: &str) {
+    let f = fixture(case);
+    let before = git(&f.wt, &["rev-parse", "HEAD"]);
+    let origin_before = git(&f.origin, &["rev-parse", "main"]);
+    let landing = f.land(case, &[BRANCH]);
+    assert_eq!(landing.code, 1, "{}", landing.out);
+    assert!(landing.out.lines().any(|l| l == fail_line), "{}", landing.out);
+    assert!(
+        landing
+            .out
+            .contains("STOPPED at step 3: code-quality gate failed: 1 FAIL lines, exit 1"),
+        "{}",
+        landing.out
+    );
+    assert_eq!(f.gate_calls(), ["--rebaseline"]);
+    assert_eq!(git(&f.wt, &["rev-parse", "HEAD"]), before);
+    assert_eq!(f.branch_subjects(), [FEATURE_SUBJECT]);
+    assert!(f.read(SUITES_SEEN).is_none(), "no suite runs after a failed gate");
+    assert_eq!(git(&f.origin, &["rev-parse", "main"]), origin_before);
+    assert!(f.clean());
+    f.done();
+}
+
+#[test]
+fn a_rise_stops_at_the_gate_with_no_commit() {
+    assert_stopped_at_the_gate("rise", "FAIL literals studio/x/Old.luau: 2 -> 3");
+}
+
+#[test]
+fn new_file_debt_stops_at_the_gate_with_no_commit() {
+    assert_stopped_at_the_gate(
+        "debt",
+        "FAIL new-debt studio/x/New.luau: new file carries debt literals 1",
+    );
+}
+
+#[test]
+fn an_unchanged_baseline_makes_no_commit() {
+    let f = fixture("same");
+    let landing = f.land("same", &["--dry-run", BRANCH]);
+    assert_eq!(landing.code, 0, "{}", landing.out);
+    assert!(
+        landing
+            .out
+            .contains(&format!("DRY RUN {BRANCH}: stopped before the push")),
+        "{}",
+        landing.out
+    );
+    assert!(
+        landing.out.contains("gate: ALL PASS (baseline unchanged)"),
+        "{}",
+        landing.out
+    );
+    assert_eq!(f.gate_calls(), ["--rebaseline"]);
+    assert_eq!(f.branch_subjects(), [FEATURE_SUBJECT]);
+    assert_eq!(f.read(SUITES_SEEN).unwrap(), format!("{FEATURE_SUBJECT}\n"));
+    assert!(f.clean());
+    f.done();
+}

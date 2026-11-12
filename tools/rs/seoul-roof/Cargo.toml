@@ -1,0 +1,28 @@
+[package]
+name = "seoul-roof"
+version = "0.1.0"
+description = "The Seoul plan's Roof as fingerprinted graph elements: keep-outs first, fills placed by construction, checks local."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+cache = { path = "../cache" }
+geom = { path = "../geom", features = ["serde"] }
+graph = { path = "../graph" }
+keepout = { path = "../keepout" }
+luaupage = { path = "../luaupage" }
+seoul-core = { path = "../seoul-core" }
+serde.workspace = true
+
+[dev-dependencies]
+# The joint tests read Kit.Detail's values (kit), the oracle dump (serde_json) and, in the drift test, the Python's
+# text (pysource).
+kit = { path = "../kit" }
+pysource = { path = "../pysource" }
+serde_json.workspace = true
+
+[build-dependencies]
+cache = { path = "../cache" }
+
+[lints]
+workspace = true
