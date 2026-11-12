@@ -2,16 +2,16 @@
 -- The hall player DJ line's HUD, on each client (docs/detail-notes/61/dj-workflow.md sections 1 and 2; brief 61 items 93, 128 and
 -- 132). It reads what the server publishes (the HallMixLine Configuration's MixLineNames.Strip attributes and the local Player's
 -- MixLineNames.Mine attributes), has MixLineView turn them into rows, and has MixLineHudView draw them at the screen's left edge
--- under the chat window (brief 61 item 149): the player's own YOU ARE 3RD with LEAVE DJ LINE, YOU'RE UP, TAKE THE DECKS with
--- its clock, a B2B invite's ACCEPT and DECLINE, the turn-end card with REJOIN DJ LINE, and the vote card's SKIP DJ and the
--- vote's YES and NO; nothing names the player on the decks. A turn-end card the gamepad's B closed (MixLineHudView) stays
+-- under the chat window (brief 61 items 149 and 159): YOU'RE UP, TAKE THE DECKS with its clock and the turn-end card with
+-- REJOIN DJ LINE; the waiting place, the B2B invite, the vote and the notices are the DJ LINE panel's (DjLine). Nothing names
+-- the player on the decks. A turn-end card the gamepad's B closed (MixLineHudView) stays
 -- closed until its end: the next card, with another end, shows (MixLineView.model's closedEndsAt). A press sends its line
 -- verb to the MixNames.Remote.Request remote as the one-field request MixState.Shape gives it; the server checks it. It also copies the player's own Action word onto the console's one
 -- ProximityPrompt (found under Workspace by MixLineNames.Console), so each player's prompt reads their own words, and turns the
 -- prompt off for a player on the decks.
 -- It redraws when an attribute changes (coalesced to once a frame) and once on each second boundary of a clock on screen (the
--- model's refreshAt); nothing runs per frame. Each button's look is its role's (MixLineHudView). Hall presence is not published to clients yet, so the vote card shows wherever a
--- player DJs, with one warning. Every connection and instance is the script's scope's.
+-- model's refreshAt); nothing runs per frame. Each button's look is its role's (MixLineHudView). Every connection and
+-- instance is the script's scope's.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.MixLineHud. Mirror of
 -- studio/player/client/MixLineHud.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -71,7 +71,6 @@ LineWhenChild(ReplicatedStorage, MixNames.Remote.Parent, scope, function(folder)
 end)
 
 -- ---------------------------------------------------------------- the rows
-local config: Instance? = nil
 local closedEndsAt: number? = nil -- the end of the turn-end card the player closed
 local schedule: () -> ()
 local function mineOf(): MixLineView.Mine
@@ -111,13 +110,9 @@ function refresh()
 		task.cancel(timed)
 		timed = nil
 	end
-	local source = config
-	local strip = MixLineView.stripOf(function(name: string): unknown
-		return if source ~= nil then source:GetAttribute(name) else nil
-	end)
 	local mine = mineOf()
 	local now = Workspace:GetServerTimeNow()
-	local model = MixLineView.model(strip, mine, now, true, closedEndsAt)
+	local model = MixLineView.model(mine, now, closedEndsAt)
 	view.render(model)
 	syncPrompt(mine)
 	local at = model.refreshAt
@@ -145,13 +140,7 @@ local function watch(target: Instance, names: { [string]: string })
 	end
 end
 
-warnOnce("presence", "the hall's presence is not published to clients, so the vote card shows wherever a player DJs")
 watch(player, MixLineNames.Mine)
-LineWhenChild(ReplicatedStorage, MixLineNames.State.Name, scope, function(found)
-	config = found
-	watch(found, MixLineNames.Strip)
-	schedule()
-end)
 
 local Console = MixLineNames.Console
 LineWhenChild(Workspace, Console.Folder, scope, function(folder)
