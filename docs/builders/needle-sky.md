@@ -36,7 +36,8 @@ design subagents for fine detail.
 - **Agreed with b6** (by message, 2026-11-12):
   - Element ids `seoul.towers.facade.towers.Needle.fitout.1.<zone>.<n>` (stop 1 = SkyFloor; zones 0 to 7 in the
     order floor, court, avenues, bar, tea, gallery, garden, promenade; n = 0, or the face 0 to 7 for the promenade).
-    Models `Needle.SkyFloor.Fitout.<zone>`. No row joins an existing element.
+    One Model per element, flat in the tower's container, named `Fitout-<Stop>-<zone>-<n>` (`Needle.Fitout-SkyFloor-7-0` to `-7-7` for the promenade) by the skeleton's one naming function, never a literal (b6, 2026-11-12: `fitout` sorts before `lobby`, so a model inside the stop's would be left unparented). No row joins an existing element.
+  - Pieces take plan coordinates (x, y, z height) and a yaw in plan degrees counter-clockwise from plan +x; NEEDLE's 270 turn is this package's to apply (the footprint table is already in plan x, y). The shared library holds atomic pieces and compositions two or more packages use; compositions only this package uses (lounge cluster, venue cells) are this package's, built from the shared pieces (b6, 2026-11-12).
   - b6 lands the `Fitout` skeleton (branch `b6-64-fitout`) with `src/game/fitout/pieces`: a local frame of origin
     and yaw, a finish set passed in, the house constructor's size parameters; returns rows and lights. A piece two
     or more packages ask for is shared; one only this package asks for is this package's. The table in
@@ -54,13 +55,19 @@ design subagents for fine detail.
   3. The SkyFloor shell's outer size and top at NEEDLE, from b6's item 30 pages at integration. Until then the
      keep-out is provisional: plan x 2236 to 2264, y -219 to -181, floor to soffit, with a 12-wide clear mouth east
      of x 2263.817. When it arrives, re-check the court ring at 12 wide.
-- **Open for the build:** whether the Sky Garden's dusk switch (`Kit.SkyArt.GardenLights`) reaches lights of kind
-  `GardenUplight` on this floor (the plan's open item 5).
-- **Next:** when the skeleton lands, brief implementers (Opus) per zone in `src/game/fitout/needle_sky`: the layout
-  data with the keep-outs reserved first and the four README section 4 checks as its test, then the floor, the
-  court, the four venues, the promenade and the sign plates; each brief gives the plan, the footprint table and
-  b6's contract above. Files: the plan's section 10. Then one `moonlight-writer` turn through b6's expected diff
-  and one Play, both cleared with the director.
+- **Open for the build:** answered: `Sky.DayNight` finds lights by its CollectionService tag and the light's kind
+  name anywhere in the place, so `GardenUplight`s built through `src/game/park/lights.rs`'s carrier and tag switch at
+  dusk here; the Sky Garden's ceiling dimming (`SkyCeilingGlow`) reaches only the Sky Garden.
+- **Next:** the implementer briefs are drafted in `docs/detail-notes/64/fitout/needle-sky/build-briefs.md` (common
+  part with b6's contract, the order L, P, zones in parallel, S; a coverage table giving every plan row one brief and
+  element; one section per brief). Their **[skeleton]** blocks wait on b6's sha (the entry point, naming function,
+  `pieces.rs`'s signatures and table, the signs row type). Reuse found: the `keepout` crate for the keep-outs and
+  `src/checks/grid.rs` and `walks.rs` for README section 4's flood. Paused 2026-11-12 by the usage cut (critical path
+  only until the 11pm reset): no implementer or design subagent started. On resume: (1) a Fable design pass split by
+  piece kind (seating compositions and the two counters; gallery, garden and hero pieces; floor, overhead and glass
+  line, parametric on the shell keep-out; promenade bays, telescope and sign placement) into `detail/` beside the plan,
+  if the director clears its cost; (2) fill the [skeleton] blocks when b6's sha lands; (3) start L, then P, then the
+  zones.
 
 ## Facts worth keeping
 
