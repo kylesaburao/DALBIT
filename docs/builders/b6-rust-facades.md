@@ -1,5 +1,20 @@
 # b6: the Rust tower facades (brief 64)
 
+## Pause record (2026-11-12, form: pause)
+- Phase / step: brief 64, the Rust tower facades: the MOONLIGHT turn is done; item 30 and the deferred Play are next.
+- HEAD: this commit on main (pushed); uncommitted on purpose: none in this file's worktree. Package worktrees
+  `k-bbq-roblox-b6-*` stay in place for the next session to remove (the director lists them).
+- Place: MOONLIGHT 397,491 parts; `DalbitSeoul.Towers` Snapshot rows 73261 / 954442407 (73,214 parts, 2,033 elements,
+  live from main 95931259d plus 173c6c0d9); the other five sections byte-identical to before the turn.
+- Transient changes left in the place: none (backup SeoulGraft_b6-64 and the writer's _G keys deleted; no hold).
+- Done this phase: waves 0 to 2, R1, G2 (item 27's copied landing pieces), G3b (fresh halls and stops), G5 (lift banks
+  per wall), L8b (show samples by length), Z1/Z2 (item 28's coplanar rules), the pages and b3's show numerics, the turn.
+- Half done: D1a (DalbitSeoul as Folders) parked at `b6-64-d1a` 346ae3d7c, WIP.
+- Waiting on: nothing.
+- Resume: brief 64 item 30 (1: the towers and the stadium join with no void, a door per tower; 2: the ground gaps;
+  3: the Sky Garden lift's rotation), then the deferred Play (checklist below), then the next-pass list.
+
+
 Started 2026-11-11 by k-bbq-roblox-5c (brief 64 items 17 and 18). Offline; no test place of its own (the director
 arranges one for the look).
 
