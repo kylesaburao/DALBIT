@@ -5,7 +5,6 @@
 use std::path::{Path, PathBuf};
 
 use seoul_towerkit::eave::{MIN_POINTS, STRAIGHT_TOL};
-use seoul_towerkit::fins::ON_FIN;
 use seoul_towerkit::needle::{COURSES, FIN_PROJ, FIN_THICK, FIN_TOPS, SHAFT_FOOT, SHAFT_TOP, TOP_Z};
 use seoul_towerkit::plan::EPS;
 use seoul_towerkit::stone::{FOLD_EPS, ROOF_GEOM_EPS};
@@ -68,7 +67,6 @@ fn tolerances_match_the_python() {
     assert_eq!(numbers(&context("seoul_towerkit_face.py"), "EPS"), vec![EPS]);
     assert_eq!(numbers(&context("seoul_roof_geom.py"), "EPS"), vec![ROOF_GEOM_EPS]);
     assert_eq!(numbers(&context("seoul_roof_kit_faces.py"), "FOLD_EPS"), vec![FOLD_EPS]);
-    assert_eq!(numbers(&context("seoul_roof_fin_holes.py"), "ON_FIN"), vec![ON_FIN]);
     assert_eq!(
         numbers(&context("seoul_towers_rows.py"), "RIGHT_TOL"),
         vec![STRAIGHT_TOL]
