@@ -19,8 +19,9 @@ const WRITER: &str = "tool";
 const TASK: &str = "suites:42-1";
 const LABEL: &str = "run_suites";
 const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
-/// How long the self-flush test waits for its fake program to write.
-const SPAWN_WAIT: Duration = Duration::from_secs(5);
+/// A hang guard, not a verdict: far beyond any load, so a wait that reaches it is reported as a hang.
+const HANG_GUARD: Duration = Duration::from_secs(600);
+/// How often the self-flush test looks for its fake program's output.
 const SPAWN_POLL: Duration = Duration::from_millis(20);
 
 fn settings(root: &Path, parent: Option<&str>) -> Settings {
@@ -168,7 +169,11 @@ fn a_failed_notify_starts_the_named_program_as_the_self_flush() {
     };
     assert!(checkin::deliver(&written, &delivery).is_err());
     let began = Instant::now();
-    while !out.exists() && began.elapsed() < SPAWN_WAIT {
+    while !out.exists() {
+        assert!(
+            began.elapsed() < HANG_GUARD,
+            "hang: no self-flush output within {HANG_GUARD:?}"
+        );
         std::thread::sleep(SPAWN_POLL);
     }
     let lock = root.join("flush.lock");
