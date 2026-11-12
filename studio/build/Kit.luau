@@ -446,9 +446,9 @@ do
 	D.ControlTextSize = 24    -- a control that must read over a busy scene with the HUDs hidden (photo mode's overlay):
 	                          -- the size the user approved there, still under a title's
 	D.TightGap = U            -- the ladder's first step: a MOON amount's coin to its number (components.md section 8)
-	D.ValueRowHeight = D.LabelHeight + D.TightGap -- a list's value row (STATS, EVENTS: a label and its VALUE number),
-	                          -- RowGap apart
 	D.CoinMin = 10            -- a MOON amount's coin is never shorter (px; components.md section 8)
+	-- a list's value row (STATS, EVENTS: a label and its VALUE number), RowGap apart
+	D.ValueRowHeight = D.LabelHeight + D.TightGap
 end
 -- The spacing system's names (a list, so not in Kit.Display, which stays flat): the Kit blocks a client reads
 -- instead of ReplicatedStorage.DalbitDisplay (the dance HUD's, the sky panel's, the settings', the emote wheel's) copy
