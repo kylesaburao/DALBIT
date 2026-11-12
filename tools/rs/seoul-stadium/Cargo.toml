@@ -1,7 +1,7 @@
 [package]
 name = "seoul-stadium"
 version = "0.1.0"
-description = "The Seoul stadium's interface nodes: the three joints in GALLERIES order, each gallery with the tower standing at it (seoul.stadium.joints.all), ported from seoul_stadium.joints_at."
+description = "The Seoul plan's Stadium as fingerprinted graph elements: the plan, drum, floor, entrances, stage, wall, joints and forks, keep-outs first, checks local."
 edition.workspace = true
 publish.workspace = true
 
@@ -9,7 +9,9 @@ publish.workspace = true
 cache = { path = "../cache" }
 geom = { path = "../geom", features = ["serde"] }
 graph = { path = "../graph" }
+keepout = { path = "../keepout" }
 seoul-core = { path = "../seoul-core" }
+serde.workspace = true
 
 [build-dependencies]
 cache = { path = "../cache" }
