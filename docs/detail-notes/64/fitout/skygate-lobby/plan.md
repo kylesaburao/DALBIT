@@ -2,7 +2,7 @@
 
 Step 1 was the survey and plan; this is the step 2 revision to the denser layout the user chose (brief 64 item
 36: "Denser", "Accept all", "Allow them"). No code yet. Builder: skygate-lobby. Sibling on the tower: skygate-sky. Render:
-`ground-hall.png` (and `ground-hall.svg`) beside this file. All coordinates are in the study's frame for SKY GATE
+`ground-hall.png` (and `ground-hall.svg`) beside this file; every drawn piece's rectangle is in `placements.md`. All coordinates are in the study's frame for SKY GATE
 (x along the slab, z across it, +z toward the Hanmadang drum, -z toward the street; `src/lower/place.rs` maps them to
 the plan with the site in `data/site.json` key `gate`: centre plan (1468.864, -616.338), turn -209.037). Heights are
 plan z above the street (0 = the hall floor's top). Paths are under `tools/rs/seoul-facades/` unless given.
