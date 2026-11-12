@@ -38,6 +38,8 @@
 --   FrontRules.offers(s) -> { Offer }       the front prompts: s = { verbs (the chip's, a set of WorkNames.Verb), ready (a set
 --                                           of WorkNames.Offer names a guest is waiting for), at = each offer's place }
 --                                           each { id, verb, at } for a ready verb the chip has, in a panel's order
+--   FrontRules.fronts(verbs) -> boolean     the chip (verbs: a set of WorkNames.Verb) has a front prompt, so it works at a
+--                                           post stand; a chip with none (a DJ's DECKS) needs no stand
 --   FrontRules.newFloor() -> Floor         the guest floor's book: per worked post, when a guest last came or the post opened
 --   FrontRules.floorSync(floor, worked, now)  worked (a set of post names) are the posts with a player on them now: a newly
 --                                           worked post starts its window at now, an unworked one is forgotten
@@ -320,6 +322,15 @@ function FrontRules.boothPick(booths: { Booth }, size: number): string?
 		end
 	end
 	return nil
+end
+
+function FrontRules.fronts(verbs: { [string]: boolean }): boolean
+	for _, offer in ORDER do
+		if verbs[offer] == true then
+			return true
+		end
+	end
+	return false
 end
 
 function FrontRules.offers(s: OfferState): { Offer }
