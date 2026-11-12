@@ -213,3 +213,12 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
        rotated against its building (a lone dark box on the paving).
     Also in the captures: a dark ground hall with copper line lights and two floor pools, and a lift lobby doorway
     (concrete, oak canopy, bollards) opening onto black.
+31. **Two Fable agents on the new towers** (the user, 2026-11-12: "Start 2 fable agents for the following topics: (code
+    review and bug and physical construction review of the new 3 towers around the stadium), (detail improvement pass
+    of the 3 new towers {facade window detail improvement, skygarden detail improvement, physical detail resolution
+    improvement})"):
+    1. **tower-review** (reviewer, Fable, read-only): code review, bugs, and the physical construction of GUST, NEEDLE
+       and SKY GATE as built in MOONLIGHT; one report in `docs/reviews/`.
+    2. **b7** (builder, Fable): the detail pass on the three towers: facade window detail, sky garden detail, physical
+       detail resolution. The accepted study stays the floor (item 18, rules.md "Building in the place"); b6 owns
+       `tools/rs/seoul-facades`, so every change there is agreed with b6 first.
