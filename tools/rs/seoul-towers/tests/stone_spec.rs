@@ -6,6 +6,9 @@
 //! kinds and `k` exact; floats within [`ORACLE_TOL`]). The node's output on the repo is checked to be the same
 //! function's (`support::build`).
 //!
+//! `SEOUL_ORACLE_FACE_QUERY=<out.json>` (towerkit's variable) and `SEOUL_ORACLE_RIG_ENVELOPES=<out.json>`
+//! (Production's) name full dumps to read instead of the committed ones.
+//!
 //! Hermetic: the dumps give the form and the rig, so the live inputs are the Kit and Plan paths the specs read
 //! ([`INPUTS`]); this test's sidecar is `tests/fixtures/stone_spec.inputs` (`SEOUL_ORACLE_RECORD=1 cargo test -p
 //! seoul-towers --test stone_spec` rewrites it after a new face query dump). Run with `-- --nocapture` for the counts.
@@ -39,6 +42,8 @@ const FACE_QUERY: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../seoul-towerkit/tests/fixtures/face_query.json"
 );
+/// The environment variable naming a face query dump to read instead of [`FACE_QUERY`] (towerkit's oracle's).
+const FACE_QUERY_ENV: &str = "SEOUL_ORACLE_FACE_QUERY";
 /// This test's sidecar's stem (`oracle::sidecar` adds `.inputs`): the dumps it reads are other crates' fixtures.
 const SIDECAR_STEM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/stone_spec");
 /// The name in a STALE line.
@@ -276,7 +281,10 @@ fn the_specs_match_the_python_base_spec() {
     if !oracle::fresh(NAME, Path::new(SIDECAR_STEM), &repo, &INPUTS).unwrap() {
         return;
     }
-    let dump: Value = serde_json::from_str(&std::fs::read_to_string(FACE_QUERY).unwrap()).unwrap();
+    let dump: Value = serde_json::from_str(
+        &std::fs::read_to_string(std::env::var(FACE_QUERY_ENV).unwrap_or_else(|_| FACE_QUERY.to_owned())).unwrap(),
+    )
+    .unwrap();
     let kit = Kit::load(&repo).unwrap();
     let rig = support::rig();
     let mut diff = Diff::default();
