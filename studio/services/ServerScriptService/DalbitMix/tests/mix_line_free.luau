@@ -1,7 +1,7 @@
 --!strict
 -- Offline test of placing a player (DalbitMix/MixLineFree.luau, brief 61 items 153.4 and 167; docs/ops/rules.md "States and
 -- screen space are explicit"): one general step. A character is first freed from whatever holds it (its sitting, and every joint
--- or constraint from one of its parts to a part outside it), and moved only once a fresh look finds nothing holding it; a hold
+-- or constraint from one of its parts to an anchored part outside it), and moved only once a fresh look finds nothing holding it; a hold
 -- that will not let go is given up on after the wait, and the character placed anyway. The Play bug it was written for: a take
 -- while seated on a hall stool unseated the character but left it at the stool, since the move ran before the unseat took
 -- effect. Each test names the failure it catches. Run from the repo root:
@@ -27,22 +27,23 @@ end
 
 local WAIT = 1 -- the wait the tests give a hold to let go (the runtime's is MixLineConfig.Place.FreeSeconds)
 
--- a body: its sitting and its joints (each to a part inside the character or outside it)
+-- a body: its sitting and its joints (each one that holds it, to an anchored part outside it, or one that doesn't: its own, or a
+-- carried prop's)
 local function body(sitting: boolean, outside: { string }, inside: { string }?): MixLineFree.Body
 	local joints: { MixLineFree.Joint<string> } = {}
 	for _, id in outside do
-		table.insert(joints, { joint = id, outside = true })
+		table.insert(joints, { joint = id, holds = true })
 	end
 	if inside ~= nil then
 		for _, id in inside do
-			table.insert(joints, { joint = id, outside = false })
+			table.insert(joints, { joint = id, holds = false })
 		end
 	end
 	return { sitting = sitting, joints = joints } :: MixLineFree.Body
 end
 
-test("a character nothing holds is placed at once (its own joints are not holds)", function()
-	local plan = MixLineFree.look(body(false, {}, { "Neck", "RootJoint" }), 0, WAIT)
+test("a character nothing holds is placed at once (its own joints and a carried tray's weld are not holds)", function()
+	local plan = MixLineFree.look(body(false, {}, { "Neck", "RootJoint", "TrayWeld" }), 0, WAIT)
 	assert(plan.step == Step.Place, "a free character was not placed at once: " .. plan.step)
 	assert(#plan.release == 0 and not plan.unsit, "a free character's own joints were let go")
 end)
