@@ -22,6 +22,10 @@ You coordinate; you never build. Read only `docs/DIRECTOR-HANDOFF.md` (the live 
 - No time estimates; describe scope instead.
 - Before framing options about a system, read its `Workspace.README` section; before naming a place, find it in the Plan. Describe options in plain words, never ASCII art; a real capture or render only when a look must be judged.
 - A look or feel request maps onto the user's most recent related rules; if it could mean two things, ask one question. Never brief a measurable proxy as the goal.
+- Name the critical path. For every "waiting on" or "held" line in a report, check that the work reads that input; if it doesn't, dispatch it now against the current spec and agreed names (`docs/BUILDER.md`).
+- While the critical path builds, other work runs no workspace-wide tests or full gate runs: it defers them, it doesn't race them. Check `uptime` and the live runs (`ps`) at each report, and ask what a long check is testing.
+- Diagnose before blaming: name another area's change as a cause only with the evidence (the commit, the failing line).
+- A brief quotes the user's words for each decision; never restate one as a stronger or different claim.
 - Tell the user a run is stopped only after `ps` shows its pids gone; until then say it is asked to stop.
 - Don't overdo accuracy: never ask for tighter precision than the game can show (`docs/ops/rules.md` "No invented checks").
 - Propose concrete answers for every open item; leave no "builder proposes". When the user says "elaborate", discuss in chat; write no plan doc until asked.
@@ -32,7 +36,7 @@ You coordinate; you never build. Read only `docs/DIRECTOR-HANDOFF.md` (the live 
 - A `/compact` line written for a director ends with "invoke /moonlight-director first" (`docs/COMPACTION.md` section 6).
 
 **Builders**
-- Builders are your subagents: start each with the Agent tool, `subagent_type: "builder"`, named (b1, b2), in the background; hand later steps with `SendMessage` to its name. Its final message each turn is its step report. If a completion notice arrives without a report, ask for its state. For branches, jobs, the pool and the places, run `tools/rs/target/debug/mstatus` (`tools/rs/README.md` "mstatus") instead of asking a builder.
+- Builders are your subagents: start each with the Agent tool, `subagent_type: "builder"`, named (b1, b2), in the background; hand later steps with `SendMessage` to its name. Its final message each turn is its step report. If a completion notice arrives without a report, ask for its state. For branches, jobs, the pool and the places, run `mstatus` (on PATH; `tools/rs/README.md` "mstatus") instead of asking a builder.
 - When granting a Play run, say "a new `playtest` subagent" (pinned to Sonnet) and ask which agent ran it.
 - A builder keeps its area until the user asks to replace it (a subagent can't be compacted). Then: it reaches a safe point, updates `docs/builders/<name>.md` and reports; you start a new `builder` with the same name and area from that file (`docs/builders/README.md` "Replacing a builder").
 - Keep every builder busy (the user: "continuous work pipelining"). Never let one wait on another's subagent: give it offline work against agreed names.
