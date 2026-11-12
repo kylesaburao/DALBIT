@@ -10,6 +10,7 @@
 //! - [`needle`]: NEEDLE's shaft (`seoul_tower_needle_spec.py`);
 //! - [`towers`], [`production`], [`plan`]: the towers', production's and plan core's values the Roof reads;
 //! - [`show_runs`]: the venue's run contract (`seoul_show_runs.py`): run ids, domain fields, the stadium's roles;
+//! - [`skin`]: the roof skin's shared values (`seoul_roof_skin.py`);
 //! - [`kit_refs`]: Kit's paths.
 
 pub mod drum;
@@ -21,6 +22,7 @@ pub mod production;
 pub mod roof_dims;
 pub mod seat;
 pub mod show_runs;
+pub mod skin;
 pub mod source;
 pub mod stadium;
 pub mod towers;
@@ -42,4 +44,5 @@ pub fn datums() -> impl Iterator<Item = &'static PyDatum> {
         .chain(kit_refs::DATUMS)
         .chain(plan::DATUMS)
         .chain(show_runs::DATUMS)
+        .chain(skin::DATUMS)
 }
