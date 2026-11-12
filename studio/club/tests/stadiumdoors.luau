@@ -3,7 +3,8 @@
 -- shut by default, a player's approach within Radius opens it, it shuts HoldMargin after the approach clears, the
 -- fraction runs at 1 / Duration and carries on from where it stood when it turns, the pose's ease, an NPC's hold, the
 -- wait before an NPC walks through), the leaves' discovery (studio/club/client/StadiumDoorLeaves.luau) on mocks built to
--- the contract (SeoulNames.StadiumDoors: 28 leaves, 4 at each of the Arrival and Exits 01, 02, 05, 06, 09 and 10), the
+-- the contract (SeoulNames.StadiumDoors: 4 leaves, two tracks a side, at each doored entrance, whatever its kind: the
+-- Arrival, Exits 01, 02, 05, 06, 09 and 10, and the tower joints' three openings each, their two exits and gallery), the
 -- crowd's shared holds (studio/club/StadiumDoorHolds.luau), and the client names' mirror of SeoulNames.StadiumDoors.
 -- Values are Kit.StadiumDoors' and the crowd's walk speeds Kit.ClubLife's. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/stadiumdoors.luau kit studio/npc/tests/kit.luau
@@ -166,8 +167,8 @@ end)
 type Pivot = { x: number, y: number, z: number }
 type Mock = { attrs: { [string]: unknown } }
 
-local function isPivot(v: unknown): boolean
-	return type(v) == "table" and type((v :: { x: unknown }).x) == "number"
+local function asPivot(v: unknown): Pivot?
+	return if type(v) == "table" and type((v :: { x: unknown }).x) == "number" then v :: Pivot else nil
 end
 local function position(p: Pivot): Leaves.Point
 	return { x = p.x, y = p.y, z = p.z }
@@ -175,17 +176,39 @@ end
 local function readMock(m: Mock): (Leaves.Leaf<Pivot>?, string?)
 	return Leaves.read(function(key: string): unknown
 		return m.attrs[key]
-	end, isPivot)
+	end, asPivot)
 end
 
--- the contract's entrances: the Arrival and the doored exits, by SeoulNames.Stadium's model names
+-- the contract's doored exits, by number: those beside the Arrival's (intent 11 of docs/builders/b5-rust-seoul.md) and
+-- the tower joints' exits either side of each gallery (tools/rs/seoul-stadium/src/doors/spec.rs, joints)
+local DOORED_EXITS = table.freeze({ 1, 2, 5, 6, 9, 10 })
+local JOINT_EXITS = table.freeze({ 3, 4, 7, 8, 11, 12 })
+
+-- the contract's entrances by SeoulNames.Stadium's model names: the Arrival, every doored exit and the galleries
 local function entranceNames(): { string }
 	local M = SeoulNames.Stadium.Model
 	local out = { M.Arrival }
-	for _, n in { 1, 2, 5, 6, 9, 10 } do
-		table.insert(out, M.Exit .. string.format(SeoulNames.Stadium.NumberFormat, n))
+	for _, numbers in { DOORED_EXITS, JOINT_EXITS } do
+		for _, n in numbers do
+			table.insert(out, M.Exit .. string.format(SeoulNames.Stadium.NumberFormat, n))
+		end
+	end
+	for _, gallery in M.Galleries do
+		table.insert(out, gallery)
 	end
 	return out
+end
+
+-- the leaves at one entrance: a leaf for each track and side
+local function perEntrance(): number
+	local tracks, sides = 0, 0
+	for _ in Names.Track do
+		tracks += 1
+	end
+	for _ in Names.Side do
+		sides += 1
+	end
+	return tracks * sides
 end
 
 -- an entrance's four leaves to the contract: two tracks, a side each, closed about (cx, 0, 0), open apart
@@ -236,9 +259,10 @@ test("a leaf with a missing or mistyped attribute is refused with its reason", f
 	eq(broken(ATTR.ClosedPivot, 5), R.BadPivot .. " (" .. ATTR.ClosedPivot .. ")", "ClosedPivot a number")
 end)
 
-test("28 leaves group into 7 entrances of 4, each centred on its closed pivots", function()
+test("every doored entrance's leaves, the Arrival, the exits and the galleries, group by their Entrance", function()
 	local reg = Leaves.new(position)
 	local names = entranceNames()
+	local each = perEntrance()
 	for i, name in names do
 		for _, m in leavesAt(name, i * 100) do
 			local data = readMock(m)
@@ -251,15 +275,17 @@ test("28 leaves group into 7 entrances of 4, each centred on its closed pivots",
 		count += 1
 		leaves += e.count
 		eq(e.name, name, "named")
-		eq(e.count, 4, name .. "'s leaves")
+		eq(e.count, each, name .. "'s leaves")
 	end
 	eq(count, #names, "entrances")
-	eq(leaves, 28, "leaves")
-	local exit10 = reg.entrance(names[#names])
-	assert(exit10 ~= nil, "Exit10 held")
-	near(exit10.centre.x, #names * 100, "centre x")
-	near(exit10.centre.y, 0, "centre y")
-	near(exit10.centre.z, 1.5, "centre z: between the tracks")
+	eq(leaves, #names * each, "leaves")
+	for i, name in names do
+		local e = reg.entrance(name)
+		assert(e ~= nil, name .. " held")
+		near(e.centre.x, i * 100, name .. "'s centre x")
+		near(e.centre.y, 0, name .. "'s centre y")
+		near(e.centre.z, 1.5, name .. "'s centre z: between the tracks")
+	end
 end)
 
 test("a leaf streamed out and in again leaves and rejoins its entrance", function()

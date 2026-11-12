@@ -7,9 +7,9 @@
 -- (StadiumDoorRules.openWait on the door's motion, which the take has just turned); a walk towards a door (a leaver to
 -- its exit) takes it as the body comes within the radius, and Radius is more than a walker covers in Duration
 -- (studio/club/tests/stadiumdoors.luau). Every hold is let go when its walk ends or raises, and at stop. A walk nowhere
--- near a door (a drift over the floor) runs as it is. The entrances with no leaves (the galleries, the open exits) have
--- no Configuration, so nothing is held there. Runtime glue; the server never moves a leaf, so a hold changes only what
--- the clients see.
+-- near a door (a drift over the floor) runs as it is. Every entrance with leaves is doored, whatever its kind (the
+-- Arrival, an exit or a tower joint's gallery); an entrance with no leaves has no Configuration, so nothing is held
+-- there. Runtime glue; the server never moves a leaf, so a hold changes only what the clients see.
 --
 --   StadiumDoorPass.new(o) -> Pass
 --       -- o.tick: (callback(now)) -> disconnect, the venue's crowd clock (each tick the walkers' holds follow their
@@ -22,10 +22,20 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local ClubLifeNames = require("./ClubLifeNames")
 local Holds = require("./StadiumDoorHolds")
-local Kit = require(ServerStorage.DalbitBuild.Kit)
-local Names = require(ReplicatedStorage.DalbitClub.StadiumDoorNames)
-local Rules = require(ReplicatedStorage.DalbitClub.StadiumDoorRules)
+
+local M = ClubLifeNames.Module
+
+-- the other folders' modules: each one's type from its fixed location (never run), found by name and cast to it
+type Kit = typeof(require(ServerStorage.DalbitBuild.Kit))
+type DoorNames = typeof(require(ReplicatedStorage.DalbitClub.StadiumDoorNames))
+type DoorRules = typeof(require(ReplicatedStorage.DalbitClub.StadiumDoorRules))
+
+local Kit = require(ServerStorage:WaitForChild(M.DalbitBuild):WaitForChild(M.Kit)) :: Kit
+local Shared = ReplicatedStorage:WaitForChild(M.DalbitClub)
+local Names = require(Shared:WaitForChild(M.StadiumDoorNames)) :: DoorNames
+local Rules = require(Shared:WaitForChild(M.StadiumDoorRules)) :: DoorRules
 
 local STATE = Names.State
 local VECTOR3 = "Vector3" -- a Centre attribute's typeof
@@ -55,11 +65,9 @@ local function doorsBy(from: Vector3, to: Vector3): { Door }
 		return out
 	end
 	for _, config in folder:GetChildren() do
-		local centre = config:GetAttribute(STATE.Centre)
-		if
-			typeof(centre) == VECTOR3
-			and ((from - centre).Magnitude <= V.Radius or (to - centre).Magnitude <= V.Radius)
-		then
+		local value = config:GetAttribute(STATE.Centre)
+		local centre: Vector3? = if typeof(value) == VECTOR3 then value :: Vector3 else nil
+		if centre ~= nil and ((from - centre).Magnitude <= V.Radius or (to - centre).Magnitude <= V.Radius) then
 			table.insert(out, { name = config.Name, centre = centre, config = config })
 		end
 	end

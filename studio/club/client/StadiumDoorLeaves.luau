@@ -5,9 +5,9 @@
 -- drives it with mocks built to the contract. The door server (StadiumDoorState) and each client (StadiumDoorClient) keep
 -- one registry each, fed by the tag's instance-added and instance-removed signals. Owns no module state.
 --
---   StadiumDoorLeaves.read(get, isPivot) -> (Leaf?, string?)
+--   StadiumDoorLeaves.read(get, asPivot) -> (Leaf?, string?)
 --       -- one leaf's attributes (get(name) reads the attribute of that name): Entrance a non-empty string, Side one of
---       -- StadiumDoorNames.Side, Track one of StadiumDoorNames.Track, OpenPivot and ClosedPivot pivots (isPivot); nil
+--       -- StadiumDoorNames.Side, Track one of StadiumDoorNames.Track, OpenPivot and ClosedPivot pivots (asPivot(v): v as a pivot, nil when it is none); nil
 --       -- and the Reason (with the attribute's name) when one is missing or mistyped
 --   StadiumDoorLeaves.new(position) -> Registry
 --       -- an empty registry; position(pivot) -> Point is a pivot's world position
@@ -56,7 +56,7 @@ local function oneOf(v: unknown, names: { [string]: number }): boolean
 	return false
 end
 
-function StadiumDoorLeaves.read<P>(get: (name: string) -> unknown, isPivot: (v: unknown) -> boolean): (Leaf<P>?, string?)
+function StadiumDoorLeaves.read<P>(get: (name: string) -> unknown, asPivot: (v: unknown) -> P?): (Leaf<P>?, string?)
 	local entrance = get(ATTR.Entrance)
 	if type(entrance) ~= "string" or entrance == "" then
 		return nil, REASON.NoEntrance
@@ -69,14 +69,15 @@ function StadiumDoorLeaves.read<P>(get: (name: string) -> unknown, isPivot: (v: 
 	if type(track) ~= "number" or not oneOf(track, Names.Track) then
 		return nil, REASON.BadTrack
 	end
-	local open, closed = get(ATTR.OpenPivot), get(ATTR.ClosedPivot)
-	if not isPivot(open) then
+	local open = asPivot(get(ATTR.OpenPivot))
+	if open == nil then
 		return nil, REASON.BadPivot .. " (" .. ATTR.OpenPivot .. ")"
 	end
-	if not isPivot(closed) then
+	local closed = asPivot(get(ATTR.ClosedPivot))
+	if closed == nil then
 		return nil, REASON.BadPivot .. " (" .. ATTR.ClosedPivot .. ")"
 	end
-	return { entrance = entrance, side = side, track = track, open = open :: P, closed = closed :: P }, nil
+	return { entrance = entrance, side = side, track = track, open = open, closed = closed }, nil
 end
 
 function StadiumDoorLeaves.new<L, P>(position: (pivot: P) -> Point): Registry<L, P>

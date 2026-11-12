@@ -336,10 +336,10 @@ local Roof = table.freeze({
 -- ------------------------------------------------------------------ StadiumDoors (b5's Rust Stadium emits them; b3's
 -- runtime moves them)
 -- The stadium's dark-glass sliding doors (brief 65 answer 1): each leaf is its own Model, a child of its entrance's model
--- (Stadium.Model.Arrival or an Exit), named Leaf and tagged Tag, built in its open pose. Its attributes (Attr): Entrance
--- (string, its entrance model's name), Side (-1 or 1), Track (1 the outer, 2 the inner), OpenPivot and ClosedPivot (world
--- CFrames). The client mirror is ReplicatedStorage.DalbitClub.StadiumDoorNames (studio/club/tests/stadiumdoors.luau
--- checks the two agree).
+-- (Stadium.Model.Arrival, an Exit or one of Stadium.Model.Galleries), named Leaf and tagged Tag, built in its open pose.
+-- Its attributes (Attr): Entrance (string, its entrance model's name), Side (-1 or 1), Track (1 the outer, 2 the
+-- inner), OpenPivot and ClosedPivot (world CFrames). The client mirror is ReplicatedStorage.DalbitClub.StadiumDoorNames
+-- (studio/club/tests/stadiumdoors.luau checks the two agree).
 local StadiumDoors = table.freeze({
 	Leaf = "DoorLeaf",
 	Tag = "SeoulStadiumDoorLeaf",
