@@ -36,90 +36,186 @@
 <rect x="960.0" y="377.6" width="16.0" height="22.4" fill="#c33" fill-opacity="1" stroke="#c33" stroke-width="0.8"/>
 <text x="971.2" y="355.2" text-anchor="middle" font-size="6.5" fill="#a00">street portal</text>
 <text x="971.2" y="368.0" text-anchor="middle" font-size="6.5" fill="#a00">14 x 12</text>
-<rect x="928.0" y="377.6" width="28.8" height="22.4" fill="#d8c39a" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
-<text x="942.4" y="392.0" text-anchor="middle" font-size="6" fill="#111">canopy</text>
+<rect x="929.6" y="377.6" width="28.8" height="22.4" fill="#d8c39a" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
+<text x="944.0" y="392.0" text-anchor="middle" font-size="6" fill="#111">canopy</text>
 <text x="611.2" y="494.4" text-anchor="start" font-size="7" fill="#a00">lift mouth</text>
-<rect x="916.8" y="356.8" width="38.4" height="12.8" fill="#c9b28a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="936.0" y="360.0" text-anchor="middle" font-size="7" fill="#111">Z1a</text>
-<text x="936.0" y="374.4" text-anchor="middle" font-size="6" fill="#111">36</text>
-<rect x="916.8" y="408.0" width="38.4" height="12.8" fill="#c9b28a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="936.0" y="411.2" text-anchor="middle" font-size="7" fill="#111">Z1b</text>
-<text x="936.0" y="425.6" text-anchor="middle" font-size="6" fill="#111">36</text>
 <rect x="720.0" y="428.8" width="76.8" height="57.6" fill="#b98d5a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="758.4" y="454.4" text-anchor="middle" font-size="7" fill="#111">Z2 Reception</text>
+<text x="758.4" y="454.4" text-anchor="middle" font-size="6.5" fill="#111">Z2 Reception</text>
 <text x="758.4" y="468.8" text-anchor="middle" font-size="6" fill="#111">406</text>
-<rect x="630.4" y="428.8" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="656.0" y="451.2" text-anchor="middle" font-size="7" fill="#111">L1</text>
-<text x="656.0" y="465.6" text-anchor="middle" font-size="6" fill="#111">303</text>
-<rect x="835.2" y="428.8" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="860.8" y="451.2" text-anchor="middle" font-size="7" fill="#111">L2</text>
-<text x="860.8" y="465.6" text-anchor="middle" font-size="6" fill="#111">304</text>
-<rect x="630.4" y="550.4" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="656.0" y="572.8" text-anchor="middle" font-size="7" fill="#111">L3</text>
-<text x="656.0" y="587.2" text-anchor="middle" font-size="6" fill="#111">303</text>
-<rect x="732.8" y="550.4" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="758.4" y="572.8" text-anchor="middle" font-size="7" fill="#111">L4</text>
-<text x="758.4" y="587.2" text-anchor="middle" font-size="6" fill="#111">304</text>
-<rect x="835.2" y="550.4" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="860.8" y="572.8" text-anchor="middle" font-size="7" fill="#111">L5</text>
-<text x="860.8" y="587.2" text-anchor="middle" font-size="6" fill="#111">303</text>
-<rect x="630.4" y="652.8" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="656.0" y="675.2" text-anchor="middle" font-size="7" fill="#111">L6</text>
-<text x="656.0" y="689.6" text-anchor="middle" font-size="6" fill="#111">304</text>
-<rect x="732.8" y="652.8" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="758.4" y="675.2" text-anchor="middle" font-size="7" fill="#111">L7</text>
-<text x="758.4" y="689.6" text-anchor="middle" font-size="6" fill="#111">303</text>
-<rect x="835.2" y="652.8" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="860.8" y="675.2" text-anchor="middle" font-size="7" fill="#111">L8</text>
-<text x="860.8" y="689.6" text-anchor="middle" font-size="6" fill="#111">304</text>
-<rect x="841.6" y="275.2" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="867.2" y="297.6" text-anchor="middle" font-size="7" fill="#111">L9</text>
-<text x="867.2" y="312.0" text-anchor="middle" font-size="6" fill="#111">303</text>
-<rect x="284.8" y="563.2" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="310.4" y="585.6" text-anchor="middle" font-size="7" fill="#111">L10</text>
-<text x="310.4" y="600.0" text-anchor="middle" font-size="6" fill="#111">304</text>
-<rect x="361.6" y="563.2" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="387.2" y="585.6" text-anchor="middle" font-size="7" fill="#111">L11</text>
-<text x="387.2" y="600.0" text-anchor="middle" font-size="6" fill="#111">303</text>
 <rect x="681.6" y="243.2" width="128.0" height="89.6" fill="#a0715a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="745.6" y="284.8" text-anchor="middle" font-size="7" fill="#111">Z4 Lobby bar</text>
+<text x="745.6" y="284.8" text-anchor="middle" font-size="6.5" fill="#111">Z4 Lobby bar</text>
 <text x="745.6" y="299.2" text-anchor="middle" font-size="6" fill="#111">1321</text>
-<rect x="630.4" y="160.0" width="51.2" height="51.2" fill="#b9a98a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="656.0" y="182.4" text-anchor="middle" font-size="7" fill="#111">T1</text>
-<text x="656.0" y="196.8" text-anchor="middle" font-size="6" fill="#111">323</text>
-<rect x="707.2" y="160.0" width="51.2" height="51.2" fill="#b9a98a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="732.8" y="182.4" text-anchor="middle" font-size="7" fill="#111">T2</text>
-<text x="732.8" y="196.8" text-anchor="middle" font-size="6" fill="#111">323</text>
-<rect x="784.0" y="160.0" width="51.2" height="51.2" fill="#b9a98a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="809.6" y="182.4" text-anchor="middle" font-size="7" fill="#111">T3</text>
-<text x="809.6" y="196.8" text-anchor="middle" font-size="6" fill="#111">323</text>
 <rect x="630.4" y="755.2" width="153.6" height="76.8" fill="#8a7a66" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="707.2" y="790.4" text-anchor="middle" font-size="7" fill="#111">Z5 Library</text>
+<text x="707.2" y="790.4" text-anchor="middle" font-size="6.5" fill="#111">Z5 Library</text>
 <text x="707.2" y="804.8" text-anchor="middle" font-size="6" fill="#111">768</text>
 <rect x="822.4" y="755.2" width="76.8" height="51.2" fill="#6f8f5f" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="860.8" y="777.6" text-anchor="middle" font-size="7" fill="#111">Z6 Winter bed</text>
+<text x="860.8" y="777.6" text-anchor="middle" font-size="6.5" fill="#111">Z6 Winter bed</text>
 <text x="860.8" y="792.0" text-anchor="middle" font-size="6" fill="#111">236</text>
 <rect x="208.0" y="652.8" width="204.8" height="204.8" fill="#5f8f5f" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="310.4" y="752.0" text-anchor="middle" font-size="7" fill="#111">Z7 Garden court</text>
+<text x="310.4" y="752.0" text-anchor="middle" font-size="6.5" fill="#111">Z7 Garden court</text>
 <text x="310.4" y="766.4" text-anchor="middle" font-size="6" fill="#111">3026</text>
 <rect x="438.4" y="729.6" width="102.4" height="102.4" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="489.6" y="777.6" text-anchor="middle" font-size="7" fill="#111">Z8 Work lounge</text>
+<text x="489.6" y="777.6" text-anchor="middle" font-size="6.5" fill="#111">Z8 Work lounge</text>
 <text x="489.6" y="792.0" text-anchor="middle" font-size="6" fill="#111">590</text>
 <rect x="182.4" y="550.4" width="64.0" height="38.4" fill="#b98d5a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="214.4" y="566.4" text-anchor="middle" font-size="7" fill="#111">Z9 Stadium info</text>
+<text x="214.4" y="566.4" text-anchor="middle" font-size="6.5" fill="#111">Z9 Stadium info</text>
 <text x="214.4" y="580.8" text-anchor="middle" font-size="6" fill="#111">242</text>
 <rect x="246.4" y="422.4" width="76.8" height="51.2" fill="#b98d5a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="284.8" y="444.8" text-anchor="middle" font-size="7" fill="#111">Z10 Coat and luggage</text>
+<text x="284.8" y="444.8" text-anchor="middle" font-size="6.5" fill="#111">Z10 Coat and luggage</text>
 <text x="284.8" y="459.2" text-anchor="middle" font-size="6" fill="#111">223</text>
 <rect x="208.0" y="192.0" width="204.8" height="153.6" fill="#9a94a8" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="310.4" y="265.6" text-anchor="middle" font-size="7" fill="#111">Z11 Gallery</text>
-<text x="310.4" y="280.0" text-anchor="middle" font-size="6" fill="#111">1170</text>
+<text x="310.4" y="265.6" text-anchor="middle" font-size="6.5" fill="#111">Z11 Gallery</text>
+<text x="310.4" y="280.0" text-anchor="middle" font-size="6" fill="#111">1195</text>
 <rect x="438.4" y="192.0" width="102.4" height="128.0" fill="#9a94a8" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="489.6" y="252.8" text-anchor="middle" font-size="7" fill="#111">Z12 Gallery annex</text>
+<text x="489.6" y="252.8" text-anchor="middle" font-size="6.5" fill="#111">Z12 Gallery annex</text>
 <text x="489.6" y="267.2" text-anchor="middle" font-size="6" fill="#111">374</text>
 <rect x="348.8" y="448.0" width="89.6" height="38.4" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
-<text x="393.6" y="464.0" text-anchor="middle" font-size="7" fill="#111">Z13 Stadium benches</text>
+<text x="393.6" y="464.0" text-anchor="middle" font-size="6.5" fill="#111">Z13 Stadium benches</text>
 <text x="393.6" y="478.4" text-anchor="middle" font-size="6" fill="#111">76</text>
+<rect x="220.8" y="128.0" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="246.4" y="150.4" text-anchor="middle" font-size="6.5" fill="#111">B01 LA</text>
+<text x="246.4" y="164.8" text-anchor="middle" font-size="6" fill="#111">303</text>
+<rect x="284.8" y="128.0" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="310.4" y="150.4" text-anchor="middle" font-size="6.5" fill="#111">B02 LB</text>
+<text x="310.4" y="164.8" text-anchor="middle" font-size="6" fill="#111">304</text>
+<rect x="348.8" y="128.0" width="51.2" height="51.2" fill="#b9a98a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="374.4" y="150.4" text-anchor="middle" font-size="6.5" fill="#111">B03 T</text>
+<text x="374.4" y="164.8" text-anchor="middle" font-size="6" fill="#111">323</text>
+<rect x="412.8" y="128.0" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="438.4" y="150.4" text-anchor="middle" font-size="6.5" fill="#111">B04 LA</text>
+<text x="438.4" y="164.8" text-anchor="middle" font-size="6" fill="#111">303</text>
+<rect x="476.8" y="128.0" width="51.2" height="51.2" fill="#9a94a8" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="502.4" y="150.4" text-anchor="middle" font-size="6.5" fill="#111">B05 G</text>
+<text x="502.4" y="164.8" text-anchor="middle" font-size="6" fill="#111">292</text>
+<rect x="617.6" y="128.0" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="643.2" y="150.4" text-anchor="middle" font-size="6.5" fill="#111">B06 LB</text>
+<text x="643.2" y="164.8" text-anchor="middle" font-size="6" fill="#111">304</text>
+<rect x="681.6" y="128.0" width="51.2" height="51.2" fill="#8a7a66" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="707.2" y="150.4" text-anchor="middle" font-size="6.5" fill="#111">B07 R</text>
+<text x="707.2" y="164.8" text-anchor="middle" font-size="6" fill="#111">278</text>
+<rect x="745.6" y="128.0" width="51.2" height="51.2" fill="#a89a7a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="771.2" y="150.4" text-anchor="middle" font-size="6.5" fill="#111">B08 G</text>
+<text x="771.2" y="164.8" text-anchor="middle" font-size="6" fill="#111">319</text>
+<rect x="809.6" y="153.6" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="835.2" y="176.0" text-anchor="middle" font-size="6.5" fill="#111">B09 LA</text>
+<text x="835.2" y="190.4" text-anchor="middle" font-size="6" fill="#111">303</text>
+<rect x="617.6" y="192.0" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="643.2" y="214.4" text-anchor="middle" font-size="6.5" fill="#111">B10 LB</text>
+<text x="643.2" y="228.8" text-anchor="middle" font-size="6" fill="#111">304</text>
+<rect x="144.0" y="204.8" width="51.2" height="51.2" fill="#b9a98a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="169.6" y="227.2" text-anchor="middle" font-size="6.5" fill="#111">B11 T</text>
+<text x="169.6" y="241.6" text-anchor="middle" font-size="6" fill="#111">323</text>
+<rect x="822.4" y="217.6" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="848.0" y="240.0" text-anchor="middle" font-size="6.5" fill="#111">B12 LA</text>
+<text x="848.0" y="254.4" text-anchor="middle" font-size="6" fill="#111">303</text>
+<rect x="617.6" y="256.0" width="51.2" height="51.2" fill="#9a94a8" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="643.2" y="278.4" text-anchor="middle" font-size="6.5" fill="#111">B13 G</text>
+<text x="643.2" y="292.8" text-anchor="middle" font-size="6" fill="#111">292</text>
+<rect x="144.0" y="268.8" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="169.6" y="291.2" text-anchor="middle" font-size="6.5" fill="#111">B14 LB</text>
+<text x="169.6" y="305.6" text-anchor="middle" font-size="6" fill="#111">304</text>
+<rect x="822.4" y="281.6" width="51.2" height="51.2" fill="#8a7a66" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="848.0" y="304.0" text-anchor="middle" font-size="6.5" fill="#111">B15 R</text>
+<text x="848.0" y="318.4" text-anchor="middle" font-size="6" fill="#111">278</text>
+<rect x="144.0" y="332.8" width="51.2" height="51.2" fill="#a89a7a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="169.6" y="355.2" text-anchor="middle" font-size="6.5" fill="#111">B16 G</text>
+<text x="169.6" y="369.6" text-anchor="middle" font-size="6" fill="#111">319</text>
+<rect x="425.6" y="332.8" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="451.2" y="355.2" text-anchor="middle" font-size="6.5" fill="#111">B17 LA</text>
+<text x="451.2" y="369.6" text-anchor="middle" font-size="6" fill="#111">303</text>
+<rect x="489.6" y="332.8" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="515.2" y="355.2" text-anchor="middle" font-size="6.5" fill="#111">B18 LB</text>
+<text x="515.2" y="369.6" text-anchor="middle" font-size="6" fill="#111">304</text>
+<rect x="240.0" y="358.4" width="51.2" height="51.2" fill="#b9a98a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="265.6" y="380.8" text-anchor="middle" font-size="6.5" fill="#111">B19 T</text>
+<text x="265.6" y="395.2" text-anchor="middle" font-size="6" fill="#111">323</text>
+<rect x="304.0" y="358.4" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="329.6" y="380.8" text-anchor="middle" font-size="6.5" fill="#111">B20 LA</text>
+<text x="329.6" y="395.2" text-anchor="middle" font-size="6" fill="#111">303</text>
+<rect x="617.6" y="422.4" width="51.2" height="51.2" fill="#9a94a8" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="643.2" y="444.8" text-anchor="middle" font-size="6.5" fill="#111">B21 G</text>
+<text x="643.2" y="459.2" text-anchor="middle" font-size="6" fill="#111">292</text>
+<rect x="809.6" y="422.4" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="835.2" y="444.8" text-anchor="middle" font-size="6.5" fill="#111">B22 LB</text>
+<text x="835.2" y="459.2" text-anchor="middle" font-size="6" fill="#111">304</text>
+<rect x="259.2" y="537.6" width="51.2" height="51.2" fill="#8a7a66" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="284.8" y="560.0" text-anchor="middle" font-size="6.5" fill="#111">B23 R</text>
+<text x="284.8" y="574.4" text-anchor="middle" font-size="6" fill="#111">278</text>
+<rect x="323.2" y="537.6" width="51.2" height="51.2" fill="#a89a7a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="348.8" y="560.0" text-anchor="middle" font-size="6.5" fill="#111">B24 G</text>
+<text x="348.8" y="574.4" text-anchor="middle" font-size="6" fill="#111">319</text>
+<rect x="387.2" y="537.6" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="412.8" y="560.0" text-anchor="middle" font-size="6.5" fill="#111">B25 LA</text>
+<text x="412.8" y="574.4" text-anchor="middle" font-size="6" fill="#111">303</text>
+<rect x="617.6" y="537.6" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="643.2" y="560.0" text-anchor="middle" font-size="6.5" fill="#111">B26 LB</text>
+<text x="643.2" y="574.4" text-anchor="middle" font-size="6" fill="#111">304</text>
+<rect x="681.6" y="537.6" width="51.2" height="51.2" fill="#b9a98a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="707.2" y="560.0" text-anchor="middle" font-size="6.5" fill="#111">B27 T</text>
+<text x="707.2" y="574.4" text-anchor="middle" font-size="6" fill="#111">323</text>
+<rect x="745.6" y="537.6" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="771.2" y="560.0" text-anchor="middle" font-size="6.5" fill="#111">B28 LA</text>
+<text x="771.2" y="574.4" text-anchor="middle" font-size="6" fill="#111">303</text>
+<rect x="809.6" y="537.6" width="51.2" height="51.2" fill="#9a94a8" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="835.2" y="560.0" text-anchor="middle" font-size="6.5" fill="#111">B29 G</text>
+<text x="835.2" y="574.4" text-anchor="middle" font-size="6" fill="#111">292</text>
+<rect x="451.2" y="588.8" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="476.8" y="611.2" text-anchor="middle" font-size="6.5" fill="#111">B30 LB</text>
+<text x="476.8" y="625.6" text-anchor="middle" font-size="6" fill="#111">304</text>
+<rect x="144.0" y="601.6" width="51.2" height="51.2" fill="#8a7a66" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="169.6" y="624.0" text-anchor="middle" font-size="6.5" fill="#111">B31 R</text>
+<text x="169.6" y="638.4" text-anchor="middle" font-size="6" fill="#111">278</text>
+<rect x="617.6" y="601.6" width="51.2" height="51.2" fill="#a89a7a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="643.2" y="624.0" text-anchor="middle" font-size="6.5" fill="#111">B32 G</text>
+<text x="643.2" y="638.4" text-anchor="middle" font-size="6" fill="#111">319</text>
+<rect x="681.6" y="601.6" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="707.2" y="624.0" text-anchor="middle" font-size="6.5" fill="#111">B33 LA</text>
+<text x="707.2" y="638.4" text-anchor="middle" font-size="6" fill="#111">303</text>
+<rect x="745.6" y="601.6" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="771.2" y="624.0" text-anchor="middle" font-size="6.5" fill="#111">B34 LB</text>
+<text x="771.2" y="638.4" text-anchor="middle" font-size="6" fill="#111">304</text>
+<rect x="809.6" y="601.6" width="51.2" height="51.2" fill="#b9a98a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="835.2" y="624.0" text-anchor="middle" font-size="6.5" fill="#111">B35 T</text>
+<text x="835.2" y="638.4" text-anchor="middle" font-size="6" fill="#111">323</text>
+<rect x="425.6" y="652.8" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="451.2" y="675.2" text-anchor="middle" font-size="6.5" fill="#111">B36 LA</text>
+<text x="451.2" y="689.6" text-anchor="middle" font-size="6" fill="#111">303</text>
+<rect x="489.6" y="652.8" width="51.2" height="51.2" fill="#9a94a8" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="515.2" y="675.2" text-anchor="middle" font-size="6.5" fill="#111">B37 G</text>
+<text x="515.2" y="689.6" text-anchor="middle" font-size="6" fill="#111">292</text>
+<rect x="144.0" y="665.6" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="169.6" y="688.0" text-anchor="middle" font-size="6.5" fill="#111">B38 LB</text>
+<text x="169.6" y="702.4" text-anchor="middle" font-size="6" fill="#111">304</text>
+<rect x="617.6" y="665.6" width="51.2" height="51.2" fill="#8a7a66" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="643.2" y="688.0" text-anchor="middle" font-size="6.5" fill="#111">B39 R</text>
+<text x="643.2" y="702.4" text-anchor="middle" font-size="6" fill="#111">278</text>
+<rect x="681.6" y="665.6" width="51.2" height="51.2" fill="#a89a7a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="707.2" y="688.0" text-anchor="middle" font-size="6.5" fill="#111">B40 G</text>
+<text x="707.2" y="702.4" text-anchor="middle" font-size="6" fill="#111">319</text>
+<rect x="745.6" y="665.6" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="771.2" y="688.0" text-anchor="middle" font-size="6.5" fill="#111">B41 LA</text>
+<text x="771.2" y="702.4" text-anchor="middle" font-size="6" fill="#111">303</text>
+<rect x="809.6" y="665.6" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="835.2" y="688.0" text-anchor="middle" font-size="6.5" fill="#111">B42 LB</text>
+<text x="835.2" y="702.4" text-anchor="middle" font-size="6" fill="#111">304</text>
+<rect x="144.0" y="729.6" width="51.2" height="51.2" fill="#b9a98a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="169.6" y="752.0" text-anchor="middle" font-size="6.5" fill="#111">B43 T</text>
+<text x="169.6" y="766.4" text-anchor="middle" font-size="6" fill="#111">323</text>
+<rect x="796.8" y="819.2" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="822.4" y="841.6" text-anchor="middle" font-size="6.5" fill="#111">B44 LA</text>
+<text x="822.4" y="856.0" text-anchor="middle" font-size="6" fill="#111">303</text>
+<rect x="425.6" y="844.8" width="51.2" height="51.2" fill="#9a94a8" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="451.2" y="867.2" text-anchor="middle" font-size="6.5" fill="#111">B45 G</text>
+<text x="451.2" y="881.6" text-anchor="middle" font-size="6" fill="#111">292</text>
+<rect x="489.6" y="844.8" width="51.2" height="51.2" fill="#8fa58c" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="515.2" y="867.2" text-anchor="middle" font-size="6.5" fill="#111">B46 LB</text>
+<text x="515.2" y="881.6" text-anchor="middle" font-size="6" fill="#111">304</text>
+<rect x="617.6" y="844.8" width="51.2" height="51.2" fill="#8a7a66" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="643.2" y="867.2" text-anchor="middle" font-size="6.5" fill="#111">B47 R</text>
+<text x="643.2" y="881.6" text-anchor="middle" font-size="6" fill="#111">278</text>
+<rect x="681.6" y="844.8" width="51.2" height="51.2" fill="#a89a7a" fill-opacity="0.85" stroke="#333" stroke-width="0.8"/>
+<text x="707.2" y="867.2" text-anchor="middle" font-size="6.5" fill="#111">B48 G</text>
+<text x="707.2" y="881.6" text-anchor="middle" font-size="6" fill="#111">319</text>
 <rect x="936.0" y="752.0" width="12.8" height="12.8" fill="#7d8a6a" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
 <rect x="936.0" y="628.8" width="12.8" height="12.8" fill="#7d8a6a" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
 <rect x="936.0" y="259.2" width="12.8" height="12.8" fill="#7d8a6a" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
@@ -139,18 +235,20 @@
 <rect x="876.8" y="860.8" width="12.8" height="12.8" fill="#7d8a6a" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
 <rect x="166.4" y="150.4" width="12.8" height="12.8" fill="#7d8a6a" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
 <rect x="166.4" y="860.8" width="12.8" height="12.8" fill="#7d8a6a" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
-<rect x="627.2" y="411.2" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
-<rect x="627.2" y="363.2" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
-<rect x="678.4" y="411.2" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
-<rect x="678.4" y="363.2" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
-<rect x="729.6" y="411.2" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
-<rect x="729.6" y="363.2" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
-<rect x="780.8" y="411.2" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
-<rect x="780.8" y="363.2" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
-<rect x="832.0" y="411.2" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
-<rect x="832.0" y="363.2" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
-<rect x="883.2" y="411.2" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
-<rect x="883.2" y="363.2" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
+<rect x="627.2" y="408.8" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
+<rect x="627.2" y="365.6" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
+<rect x="678.4" y="408.8" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
+<rect x="678.4" y="365.6" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
+<rect x="729.6" y="408.8" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
+<rect x="729.6" y="365.6" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
+<rect x="780.8" y="408.8" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
+<rect x="780.8" y="365.6" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
+<rect x="832.0" y="408.8" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
+<rect x="832.0" y="365.6" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
+<rect x="883.2" y="408.8" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
+<rect x="883.2" y="365.6" width="6.4" height="3.2" fill="#f1d9a0" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
+<rect x="918.4" y="411.2" width="9.6" height="9.6" fill="#6f8f5f" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
+<rect x="918.4" y="356.8" width="9.6" height="9.6" fill="#6f8f5f" fill-opacity="1" stroke="#333" stroke-width="0.8"/>
 <circle cx="548.0" cy="512.0" r="9.600000000000001" fill="none" stroke="#b8860b" stroke-width="2"/>
 <text x="550.4" y="470.4" text-anchor="start" font-size="6.5" fill="#7a5a00">hero moon over the mouth</text>
 <text x="768.0" y="387.2" text-anchor="middle" font-size="8" fill="#111">Avenue (24 wide), kerb wash blocks</text>
@@ -158,6 +256,6 @@
 <text x="288.0" y="510.4" text-anchor="middle" font-size="8" fill="#111">Stadium walk (16)</text>
 <text x="784.0" y="510.4" text-anchor="middle" font-size="8" fill="#111">East axis (16)</text>
 <text x="528.0" y="24.0" text-anchor="middle" font-size="13" fill="#111">NEEDLE ground hall (Lobby stop, z 0): fit-out plan, needle-lobby, step 1</text>
-<text x="528.0" y="46.4" text-anchor="middle" font-size="8" fill="#111">north (plan +y) up; 550 octagon at plan x 1977.1 to 2527.1, y -475 to 75; dashed: ceiling ribs on the pier lines (77 pitch); small squares at the edge: perimeter bench modules, 16 in from the glass</text>
+<text x="528.0" y="46.4" text-anchor="middle" font-size="8" fill="#111">north (plan +y) up; 550 octagon at plan x 1977.1 to 2527.1, y -475 to 75; dashed: ceiling ribs on the pier lines (77 pitch); small squares at the edge: perimeter bench modules, 16 in from the glass; B01 and on: 32-square pavilion bays</text>
 <text x="528.0" y="980.8" text-anchor="middle" font-size="8" fill="#111">pale yellow: clear walks (16 or wider); grey: b6's and Below's pieces; red: doors; numbers: parts per zone; stadium to the west, street portal on the east face</text>
 </svg>
