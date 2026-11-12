@@ -289,8 +289,9 @@ fn course_85_head_joint() {
 /// The square-end joint rule (P15's plan item 5): at the joint nearest the named point, the earlier plate's end lies
 /// square on the joint point and the later plate's start corners all lie on or past that plane by JOINT_HAIR; the
 /// joint's opening at its farther corners is the Python's measure (`_reaches`). Laid on the joint's own stretch,
-/// which no seam crosses (the gate above), so the bridge split gives the same figure. It also prints the opening's two terms
-/// and the two plates refitted on one across axis (the fold `_folds` makes, which the gate's aspect rule skips here).
+/// which no seam crosses (the gate above), so the bridge split gives the same figure. It also prints the opening's two
+/// terms and the two plates refitted on one across axis (the fold `_folds` makes, which the gate's aspect rule skips
+/// here).
 #[test]
 fn course_85_square_end_rule() {
     let s = shell();
