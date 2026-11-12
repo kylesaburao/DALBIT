@@ -6798,6 +6798,10 @@ STATS         State's statRows, one group per stat group under its TITLE (AT
               phone boards' columns (MoonContentRules.Compact: AT THE TABLE
               over OUT AND ABOUT, then ON SHIFT; EVENT over SCHEDULE, then
               SERVER), one column where a group outgrows its column.
+              Compact, STATS, EVENTS and GOALS place their content
+              SectionGap clear of the body's right (MoonTabFit.clearRoom;
+              the phone boards' padding-right), between the content and the
+              scroll bar or panel edge.
 EVENTS        EVENT: ON or OFF on its title as a Tag; while
               on, STARTED BY AUTOMATIC (SkySync's EventLocked: the event
               night's own) or STAFF (Event without the lock), and ENDS with
