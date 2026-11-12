@@ -331,3 +331,40 @@ the same overlap.
   captures of its own, started and stopped nothing, and saved nothing. Process improvement for the director to write:
   a playtest that finds Play already running stops and reports before any call, and every Play run is cleared by the
   director first.
+
+### Verdicts from g2's MOON capture run on 0ad39b4f2 (32 captures in g2's scratchpad captures-moon/)
+
+FAIL, the SHOP item pane against item 179's boards (Shop, PhoneItem, PhoneShort, Tablet), at every size:
+- short (desktop-, p844-, p667-shop-short):
+  - At 844, SHORT 100 MOON overprints the GET MOON ring.
+  - At desktop the words clear the ring only by luck of width. The row mixes a full-width primary EQUIP with SHORT
+    100 MOON and GET MOON, and GIFT NEEDS MOON floats at the right as a hint.
+  - Board short state: n MORE MOON beside GET MOON (SpendMain) on the FOR YOU row, and FOR SOMEONE HERE with NEEDS
+    MOON on its own row.
+- affordable (shop-item-affordable):
+  - EQUIP, BUY and GIFT are three equal 530 px buttons, with no FOR YOU or FOR SOMEONE HERE rows.
+  - Board: FOR YOU + BUY SpendMain 120x52, then FOR SOMEONE HERE + GIFT Secondary 120x44.
+- The info row is one run at one tier: name, slot, a description that repeats the name (BRASS SOJU CUP CUP BRASS SOJU
+  CUP), the price and YOU HAVE. Board: name ITEM with the slot TAG, the description BODY 55% under it, and the price
+  row on its own.
+
+FAIL, the confirm (shop-confirm):
+- The line reads "50,000 MOON LEAVES 49,850". It names the balance as if it were the spend. Board: "MOON 150 FROM YOUR
+  50,000" with LEAVES.
+- CONFIRM carries the amount ("CONFIRM MOON 150"). Item 179.3: CONFIRM alone, with the amount in the PriceBlock above.
+- The highlight box is mostly empty space under the question.
+
+FAIL, GOALS (desktop-tab-goals):
+- The two column groups are built, but the panel is sized shorter than its content. The THIS WEEK rows and the BRING
+  A FRIEND / INVITE row are drawn below the panel's bottom edge, over the world, unclipped and unscrollable.
+
+DIFFERENT:
+- GIFT TO (empty): the mini item row and NO ONE HERE WITHOUT IT are built; the GIFT TO heading sits at the right as a
+  tag, not on the heading tier (BC-MOON-20).
+- The right rail's DJ LINE disc (people icon) is smaller than the other discs and off their centre line.
+- At 844 and 667 the sprint disc and hotbar still touch the panel's lower right (R3-7).
+
+Capture note: the p844 and p667 files are cut from a wrong origin again (the panel's left part is outside the image),
+so the left half of the phone panes can't be judged. R2-DJ-4's crop rule applies to every capture brief.
+
+Not captured: the GIFT TO rows (they need a second player) and the toast.
