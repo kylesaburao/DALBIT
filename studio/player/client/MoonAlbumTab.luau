@@ -109,7 +109,8 @@ local function cardLine(look: Look, into: Frame, l: MoonAlbumFace.Line)
 	look.place(t, into)
 end
 
--- a section's grid: cards cardW by cardH, RowGap apart, `columns` across, centred
+-- a section's grid: cards cardW by cardH, RowGap apart, `columns` across from the heading's left edge, filling left to
+-- right (board-check R2-4: a short set is not centred, nor any set inset)
 local function grid(look: Look, sec: Frame, cardW: number, cardH: number, columns: number): Frame
 	local f = Instance.new("Frame")
 	f.BackgroundTransparency = 1
@@ -119,7 +120,7 @@ local function grid(look: Look, sec: Frame, cardW: number, cardH: number, column
 	g.CellSize = UDim2.fromOffset(cardW, cardH)
 	g.CellPadding = UDim2.fromOffset(look.rowGap, look.rowGap)
 	g.FillDirectionMaxCells = columns
-	g.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	g.HorizontalAlignment = Enum.HorizontalAlignment.Left
 	g.SortOrder = Enum.SortOrder.LayoutOrder
 	g.Parent = f
 	look.place(f, sec)
@@ -368,7 +369,7 @@ end
 local function drawGrid(b: Frame, lane: Frame, laneW: number, album: { MoonRules.AlbumSection }, ctx: Context)
 	local draw, parts, g = ctx.draw, ctx.parts, ctx.grid
 	local look, V = draw.look, draw.V
-	local cardW, cardH = MoonRules.grid(laneW, V) -- centred, any slack split either side
+	local cardW, cardH = MoonRules.grid(laneW, V) -- from the left edge, any slack at the right
 	for i, heading in MoonAlbumFace.headings(album, V) do
 		if i > 1 then
 			look.row(lane, look.rowGap) -- the gap between two sections
