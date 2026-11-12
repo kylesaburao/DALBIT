@@ -108,6 +108,11 @@ pub fn analyze(
     let mut reader = Reader::new(tree, p);
     let all_changed: BTreeSet<String> = changed.iter().map(|c| tree.real(c)).collect();
     let process: BTreeSet<String> = all_changed.iter().filter(|r| is_process_script(r)).cloned().collect();
+    let rust: BTreeSet<String> = all_changed
+        .iter()
+        .filter(|r| is_rust_tool(r) && !is_process_script(r))
+        .cloned()
+        .collect();
     let real_changed: BTreeSet<String> = all_changed
         .into_iter()
         .filter(|r| !is_rust_tool(r) && !is_process_script(r))
@@ -143,8 +148,12 @@ pub fn analyze(
                 wide_reason.clone()
             };
         }
-        let pick = pick(suite, &plain, main_reason.clone(), &mut read_paths);
-        let wide = self::pick(suite, &plain, wide_reason.or(main_reason), &mut read_paths);
+        let changed = Changed {
+            plain: &plain,
+            rust: &rust,
+        };
+        let pick = pick(suite, &changed, main_reason.clone(), &mut read_paths);
+        let wide = self::pick(suite, &changed, wide_reason.or(main_reason), &mut read_paths);
         picks.extend(pick);
         wide_picks.extend(wide);
     }
@@ -232,16 +241,29 @@ fn needs_a_reader(path: &str) -> bool {
     ends_with_any(path, &ATTRIBUTED_EXTS) && (!path.starts_with(DOCS_PREFIX) || path.contains(DOCS_TOOLS))
 }
 
+/// The changed paths a suite is picked by.
+struct Changed<'c> {
+    /// The changed paths but Kit's files, the process scripts and the Rust tools.
+    plain: &'c BTreeSet<String>,
+    /// The changed paths under RUST_TOOLS_PREFIX but the process tools': they select only a suite that builds them
+    /// ([`Suite::built`]).
+    rust: &'c BTreeSet<String>,
+}
+
 /// The suite's pick at its first tier that holds a changed path; every changed path it reads at any tier goes into
-/// `read_paths` (`_pick`).
+/// `read_paths` (`_pick`). A changed Rust tool it builds is a closure read.
 fn pick(
     suite: &Suite,
-    plain: &BTreeSet<String>,
+    changed: &Changed<'_>,
     kit_reason: Option<String>,
     read_paths: &mut BTreeSet<String>,
 ) -> Option<Pick> {
+    let plain = changed.plain;
     let direct: Vec<&String> = plain.intersection(&suite.roots).collect();
-    let closure: Vec<&String> = plain.intersection(&suite.files).collect();
+    let closure: Vec<&String> = plain
+        .intersection(&suite.files)
+        .chain(changed.rust.intersection(&suite.built))
+        .collect();
     let in_folder: Vec<&String> = plain.iter().filter(|p| under(p, &suite.reach_folders)).collect();
     read_paths.extend(direct.iter().chain(&closure).chain(&in_folder).map(|p| (*p).clone()));
     let make = |tier, reason| {

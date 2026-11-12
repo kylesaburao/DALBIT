@@ -590,8 +590,14 @@ part applied, and the run without the rule follows on the `wider` line.
 It reads the hold file as `hold.py` does (`MOONLIGHT_HOLD_FILE` overrides the path) and, under a hold, leaves out the
 held and reaching picks and prints the hold's line and the landing verdict (`hold`, `holdreport`; their one home).
 `--reach <suite>...` prints, per named suite, its name and each suite its closure reaches, tab-separated: the reach
-run_suites refuses a run by (walked in-process through the `closures` module). Paths under `tools/rs/` list no suite
-(but the process tools' smoke run, below) and never ask for the full suite: `check.sh` checks them, and a diff touching them prints a reminder. `tools/dash/` is a
+run_suites refuses a run by (walked in-process through the `closures` module). Paths under `tools/rs/` never ask for
+the full suite: `check.sh` checks them, and a diff touching them prints a reminder. They list only the process tools'
+smoke run (below) and the suites that build them: a suite whose own script sets `CRATE=<name>` (checkset's wrapper key,
+`crates`) reads that crate, the crates it depends on by normal and build path dependencies (read from the tree's
+manifests) and the workspace-wide files, so a generator's `--check` suite (`studio/context/tests/seoul_towers_check.sh`
+for `towers`) runs when its code changes; under a hold that leaves such a suite out, a changed file it builds makes the
+branch land after the clear (`held_builds`). A file-name glob in a read (`studio/context/SeoulPlanTowers*.luau`) reads
+the files of its folder it matches, not the folder. `tools/dash/` is a
 suite root beside `studio/`: its tests are suites named by their full paths, and a change there no suite is found to
 read runs all of them. The process scripts (`PROCESS_SCRIPTS`, `PROCESS_CRATES`: `tools/land.sh`,
 `tools/director/places.sh`, `studio/gates/machine_lock.py`, `studio/gates/hold.py`, run_suites and which_suites with
