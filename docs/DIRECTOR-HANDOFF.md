@@ -10,10 +10,14 @@ list is this seat's to ask.
 tools/hud vanished): MOONLIGHT 34872 (main, auto-pull on); TestPlace2 34873 b6; TestPlace 34874 g2; TestPlace3 34875
 g4. No test place has the Rust towers built.
 
-**Builders (new this session):** b6 (Rust towers: item 30 diagnosis then fixes, then the deferred tower Play), b4
-(Rust tooling: clash, sdef, caps, the land.sh docs-only guard; offline), b5 (wave 0 psskel then P15, P16, P14b, PR2,
-after clash lands; offline), g2 (HUD, DJ, MOON), g4 (HANMADANG DJ stadium rerun, then ECLIPSE). b2 and b3 stay paused
-in their area files until item 30's diagnosis routes work to them.
+**Builders (new this session):** b6 (Rust towers: item 30; 30.3 lifts and the check rows building, 30.1 starts with a
+study drawing for the user), b4 (Rust tooling: clash, sdef, caps, docland landed; caps-land.diff next), b5 (wave 0,
+P15, P16; item 30's Rust Site regeneration and stadium door leaves ahead of P14b and PR2), g2 (HUD, DJ, MOON; items 189
+answered; boards on g2-moonboards-189 for the user's review after a judge), g4 (ECLIPSE E2 to E4, item 190 answered),
+b7 (Fable: brief 64 item 31.3 detail pass, approved), and six Fable fit-out builders planning (item 32,
+docs/detail-notes/64/fitout-brief.md): gust-lobby, gust-sky, needle-lobby, needle-sky, skygate-lobby, skygate-sky; their
+combined part budget goes to the user before any build. tower-review (Fable) reported: docs/reviews/64-towers-review.md.
+b2 and b3 stay paused.
 
 **Order:** item 30 before the tower Play; b4's clash (cold cargo build) before b5 starts; Plays in MOONLIGHT one at a
 time and never during a write turn, each cleared by this seat.
