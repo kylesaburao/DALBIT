@@ -9,13 +9,23 @@
 -- a held CUE or nudge always lets go; each such release follows an allowed press. A release with nothing held counts as a press.
 -- A release from a player who does not own its deck (any more) is nothing to do, with no warning: the deck let go of their
 -- holds when it changed hands (MixDecks' apply).
---   Requests.gaps()                       -- the limiter's gaps: one second per transport slot, continuous at 1 / Rate.ControlPerSecond,
---                                            Load.GapSeconds per deck (act Requests.loadAct(deck))
+-- Continuous values (Tempo, Channel, Crossfader): at most Rate.ControlPerSecond per second per player and per control
+-- (MixNames.controlKey), so two controls moved at once both apply; a value over its control's limit is parked and applied on
+-- the next tick, the latest per control.
+-- The echo (docs/detail-notes/61/dj-latency-audit.md "Local-first contract", section 1 "Echo"): a request with a Seq
+-- (MixNames.Field.Seq) sets the sender's ack to it at every exit, accepted, refused, parked or refused by its shape when its
+-- Seq reads (MixState.seqOf), and is flushed with the state it changed (MixDecksCore.flush publishes the ack and the parked
+-- Seq). A request with no Seq is not echoed. The drain never moves an ack; it applies a parked value and flushes, which clears
+-- its Seq from the parked one.
+--   Requests.gaps()                       -- the limiter's gaps: one second per transport slot, 1 / Rate.ControlPerSecond per continuous
+--                                            control (act Requests.controlAct), Load.GapSeconds per deck (act Requests.loadAct(deck))
 --   Requests.loadAct(deck)                -- the limiter's act of one deck's LOAD
---   Requests.handle(core, onRequest, player, raw)   -- one request as the remote delivers it; an accepted control publishes the
---                                            state and calls onRequest(player)
---   Requests.drain(core, onRequest)       -- applies each continuous value the limit held back, the latest per control (the tick
---                                            calls it, so "latest value wins" holds when the last of a drag was refused)
+--   Requests.controlAct(verb, deck?, control?)   -- the limiter's act of one continuous control
+--   Requests.handle(core, accepted, player, raw)   -- one request as the remote delivers it; an accepted control publishes the
+--                                            state and calls accepted(player)
+--   Requests.drain(core, accepted)        -- applies each continuous value the limit held back, the latest per control (the tick
+--                                            calls it, so "latest value wins" holds when the last of a drag was refused), and
+--                                            calls accepted(player) for each one applied
 -- Press times go through DeckMath.acceptPress and never before the deck's anchor. A LOAD onto an audible deck arms LOAD AGAIN
 -- TO REPLACE for Load.ReplaceSeconds (the Attr.Flag.LoadAgainUntil timestamp); the second press of the same track inside it
 -- loads. A PAUSE, or a CUE that stops a playing deck, of a deck the hall hears stamps core.pausedAt (the silence rule's
@@ -32,7 +42,24 @@ local Types = require("./MixDecksTypes")
 local Verb, Deck, Encoding = MixNames.Verb, MixNames.Deck, MixNames.Encoding
 
 type Core<P> = Types.Core<P>
-type Flat = { verb: string, deck: string?, at: number?, track: string?, value: number?, control: string?, pad: number? }
+type Flat = {
+	verb: string,
+	deck: string?,
+	at: number?,
+	track: string?,
+	value: number?,
+	control: string?,
+	pad: number?,
+	seq: number?,
+}
+-- what one run of a request came to: the line's (not this server's), refused, parked for the next tick, or applied
+type Outcome = "Ignored" | "Refused" | "Parked" | "Applied"
+local Outcome = table.freeze({
+	Ignored = "Ignored" :: "Ignored",
+	Refused = "Refused" :: "Refused",
+	Parked = "Parked" :: "Parked",
+	Applied = "Applied" :: "Applied",
+})
 
 local MODULE = Core.MODULE
 local ACT_TRANSPORT, ACT_RELEASE, ACT_CONTINUOUS, ACT_LOAD = "transport", "release", "continuous", "load"
@@ -77,15 +104,24 @@ local function slotAct(slot: number): string
 	return ACT_TRANSPORT .. MixNames.Attr.Separator .. slot
 end
 
+function Requests.controlAct(verb: string, deck: string?, control: string?): string
+	return ACT_CONTINUOUS .. MixNames.Attr.Separator .. MixNames.controlKey(verb, deck, control)
+end
+
 function Requests.gaps(): { [string]: number }
+	local controlGap = 1 / MixConfig.Rate.ControlPerSecond
 	local gaps: { [string]: number } = {
-		[ACT_CONTINUOUS] = 1 / MixConfig.Rate.ControlPerSecond,
+		[Requests.controlAct(Verb.Crossfader, nil, nil)] = controlGap,
 	}
 	for slot = 1, MixConfig.Rate.TransportPerSecond do
 		gaps[slotAct(slot)] = TRANSPORT_WINDOW_SECONDS
 	end
 	for _, id in Deck.Ids do
 		gaps[Requests.loadAct(id)] = MixConfig.Load.GapSeconds
+		gaps[Requests.controlAct(Verb.Tempo, id, nil)] = controlGap
+		for _, control in MixNames.Control.Ids do
+			gaps[Requests.controlAct(Verb.Channel, id, control)] = controlGap
+		end
 	end
 	return gaps
 end
@@ -128,7 +164,7 @@ local function allowed<P>(core: Core<P>, player: P, act: string, flat: Flat, now
 	if act == ACT_RELEASE and releasesHeld(core, flat) then
 		return true
 	elseif act == ACT_CONTINUOUS then
-		return core.limiter.allow(player, act, now)
+		return core.limiter.allow(player, Requests.controlAct(flat.verb, flat.deck, flat.control), now)
 	end
 	return allowPress(core, player, now)
 end
@@ -276,83 +312,107 @@ local function perform<P>(core: Core<P>, player: P, userId: number, flat: Flat, 
 end
 
 local function pendingKey(flat: Flat): string
-	return flat.verb
-		.. MixNames.Attr.Separator
-		.. tostring(flat.deck)
-		.. MixNames.Attr.Separator
-		.. tostring(flat.control)
+	return MixNames.controlKey(flat.verb, flat.deck, flat.control)
 end
 
-local function run<P>(core: Core<P>, onRequest: (P) -> (), player: P, request: MixState.Request, now: number)
-	local flat = request :: Flat
-	local act = actOf(flat.verb)
-	if act == nil then
-		return
-	end
-	local userId = core.env.idOf(player)
-	core.people[userId] = player
-	if RELEASE[flat.verb] and not mayDo(core, userId, flat) then
-		return
-	end
+-- whether the sender's request is refused before its rate limit: a lock, NEXT DJ, the cap or another owner's control (warned)
+local function refusedOutright<P>(core: Core<P>, userId: number, flat: Flat): boolean
 	if core.locked[userId] == true then
 		core.say(
 			"locked:" .. userId,
 			MODULE .. "request from " .. userId .. " refused: their panel is read-only for the handover"
 		)
-		return
+		return true
 	end
 	if flat.deck ~= nil and core.nextDj[flat.deck] == true then
 		core.say(
 			"nextdj:" .. flat.deck,
 			MODULE .. flat.verb .. " on deck " .. flat.deck .. " refused: it is locked for the next DJ"
 		)
-		return
+		return true
 	end
 	if core.capLocked[userId] == true and TRANSPORT[flat.verb] and flat.verb ~= Verb.Hype then
 		core.say(
 			"cap:" .. userId,
 			MODULE .. flat.verb .. " from " .. userId .. " refused: the turn is at its cap, transport is locked"
 		)
-		return
+		return true
 	end
 	if not mayDo(core, userId, flat) then
 		core.say(
 			"owner:" .. userId .. flat.verb,
 			MODULE .. flat.verb .. " from " .. userId .. " refused: not the owner of that control"
 		)
-		return
+		return true
+	end
+	return false
+end
+
+local function run<P>(core: Core<P>, player: P, userId: number, request: MixState.Request, now: number): Outcome
+	local flat = request :: Flat
+	local act = actOf(flat.verb)
+	if act == nil then
+		return Outcome.Ignored
+	end
+	core.people[userId] = player
+	if RELEASE[flat.verb] and not mayDo(core, userId, flat) then
+		return Outcome.Refused
+	end
+	if refusedOutright(core, userId, flat) then
+		return Outcome.Refused
 	end
 	if not allowed(core, player, act, flat, now) then
-		if act == ACT_CONTINUOUS then
-			core.pending[pendingKey(flat)] = { player = player, request = request }
-		end
 		core.say(
 			"rate:" .. act,
 			MODULE .. act .. " requests over the limit are dropped (continuous ones apply on the next tick)"
 		)
-		return
+		if act ~= ACT_CONTINUOUS then
+			return Outcome.Refused
+		end
+		core.pending[pendingKey(flat)] = { player = player, userId = userId, request = request, seq = flat.seq }
+		return Outcome.Parked
 	end
 	core.pending[pendingKey(flat)] = nil
-	if perform(core, player, userId, flat, now) then
-		Core.flush(core)
-		onRequest(player)
-	end
+	return if perform(core, player, userId, flat, now) then Outcome.Applied else Outcome.Refused
 end
 
-function Requests.handle<P>(core: Core<P>, onRequest: (P) -> (), player: P, raw: unknown)
+function Requests.handle<P>(core: Core<P>, accepted: (P) -> (), player: P, raw: unknown)
+	local seq = MixState.seqOf(raw)
 	local request, reason = MixState.parseRequest(raw)
+	local userId = core.env.idOf(player)
 	if request == nil then
 		core.say("parse:" .. tostring(reason), MODULE .. "a request was refused: " .. tostring(reason))
+		if seq ~= nil then
+			core.acks[userId] = seq
+			Core.flush(core)
+		end
 		return
 	end
-	run(core, onRequest, player, request, core.env.now())
+	local outcome = run(core, player, userId, request, core.env.now())
+	if outcome == Outcome.Ignored then
+		return
+	end
+	local flat = request :: Flat
+	if flat.seq ~= nil then
+		core.acks[userId] = flat.seq
+	end
+	if outcome == Outcome.Applied or flat.seq ~= nil then
+		Core.flush(core)
+	end
+	if outcome == Outcome.Applied then
+		accepted(player)
+	end
 end
 
-function Requests.drain<P>(core: Core<P>, onRequest: (P) -> ())
+function Requests.drain<P>(core: Core<P>, accepted: (P) -> ())
 	local now = core.env.now()
 	for key, held in table.clone(core.pending) do
 		core.pending[key] = nil
-		run(core, onRequest, held.player, held.request, now)
+		local outcome = run(core, held.player, held.userId, held.request, now)
+		Core.flush(core)
+		if outcome == Outcome.Applied then
+			accepted(held.player)
+		end
 	end
 end
 
