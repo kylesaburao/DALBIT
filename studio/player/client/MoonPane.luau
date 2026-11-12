@@ -111,6 +111,25 @@ local function clearFrame(name: string?): Frame
 	return f
 end
 
+-- the pane's frame: its lane's size, scrolling down when a state's rows run past the lane's bottom (board-check R2-1:
+-- GET MOON under a tall preview), its bar ScrollBarWidth in the Led at the resting ring's strength; the gamepad's
+-- selection scrolls it into view (the ScrollingFrame's own behaviour)
+local function paneScroll(D: any): ScrollingFrame
+	local f = Instance.new("ScrollingFrame")
+	f.Name = GUI.Pane
+	f.BackgroundTransparency = CLEAR
+	f.BorderSizePixel = 0
+	f.Size = UDim2.fromScale(1, 1)
+	f.CanvasSize = UDim2.new()
+	f.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	f.ScrollingDirection = Enum.ScrollingDirection.Y
+	f.ScrollBarThickness = D.ScrollBarWidth
+	f.ScrollBarImageColor3 = D.Led
+	f.ScrollBarImageTransparency = D.RingRestTransparency
+	f.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+	return f
+end
+
 -- the preview's view words (Kit.MoonPanel)
 local function viewWord(view: string, V: any): string
 	return if view == VIEW.OnMe then V.OnMe elseif view == VIEW.OnTable then V.OnTable else V.OnShow
@@ -149,7 +168,7 @@ end
 
 -- ---------------------------------------------------------------- the pane
 
-type Drawn = { root: Frame, body: Frame?, previewFrame: Frame?, handle: MoonPreview.Handle?, key: string? }
+type Drawn = { root: ScrollingFrame, body: Frame?, previewFrame: Frame?, handle: MoonPreview.Handle?, key: string? }
 
 local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPreview.Preview?): Pane
 	local V, D = draw.V, draw.D
@@ -420,7 +439,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 	end
 
 	-- the focus target's button; the gamepad's selection follows it while it is inside the pane
-	local function refocus(v: MoonPaneRules.View, root: Frame)
+	local function refocus(v: MoonPaneRules.View, root: GuiObject)
 		local f = v.focus
 		focusOn = if f ~= nil then buttons[f.act .. tostring(f.target)] else nil
 		local selected = GuiService.SelectedObject
@@ -480,8 +499,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 		end
 		item = shown
 		if d == nil then
-			local root = clearFrame(GUI.Pane)
-			root.Size = UDim2.fromScale(1, 1)
+			local root = paneScroll(D)
 			look.list(root, V.PaneGap)
 			d = { root = root, key = shown.key }
 			drawn = d
