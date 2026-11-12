@@ -44,7 +44,9 @@
 --       --   (ClubLifeSpeech.hype, booked on the stage's speech and warned). A body's tracks stop
 --       --   when the runner removes it, and a newer move (a later walk, a place) or a removal ends its walk under way.
 --       --   A DJ's hype moves differ while Dances has enough (DjRoster.pickMove); a walk skips a point the body stands on,
---       --   and a leg of a walk between the sets that fails sets the body on its end (warned once) and goes on;
+--       --   a leg of a walk between the sets that fails sets the body on its end (warned once) and goes on, and every walk
+--       --   ends with the body set on its last point (Kit.ClubLife.SpotReach says when it stops walking, not where it
+--       --   stands, so a move shorter than the reach, the hold's step back, lands too);
 --       --   the swaps (brief 46 item 25, VenueDjs' o.swap): the route from the plan's Below (DjSwapRoute, warned once with
 --       --   no swaps when it can't be made), the green room's door leaf found once by its Hinge attribute at the gate row
 --       --   and held open through HoldOpen for a pass (warned once and walked unheld when not found), the seconds left the

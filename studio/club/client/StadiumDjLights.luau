@@ -17,7 +17,8 @@
 -- stage; no Configuration name, a stage that isn't two numbers, a ShowStands MixShowStands can't read (DjStand then
 -- stands), no plan stands, or a light whose parent is no part warned once each.
 -- With no state (reduce motion, no track, no grid) or no music (the bus's heads cleared, which VenueHeadLevels.write
--- then isn't refreshing) each goes back to its built Brightness and Color. A staff dark cue holds them dark: no ECLIPSE
+-- then isn't refreshing) a light at Play goes back to its built Brightness and Color, and Dark and Idle stand as they
+-- are, so the stage's stands still read (a player DJ's two lit, the set's others dark) whatever the music. A staff dark cue holds them dark: no ECLIPSE
 -- light has a dark state to copy (its Off lease hands the light back as built, and built is lit), so here Brightness is 0.
 --   StadiumDjLights.start(rig, levels, bus, scope, venueId, warn, stage) -> Handle?
 --     rig      the show rig: the lights are found under the Stadium section beside its own section
@@ -79,8 +80,6 @@ type Lights = {
 	spots: StadiumDjStands.Spots?,
 	idle: number?,
 	playing: Playing?,
-	-- whether a frame has written them since they were last back as built
-	lit: boolean,
 	-- a staff dark cue holds them dark
 	isDark: boolean,
 	warned: boolean,
@@ -137,7 +136,6 @@ local function rest(l: Lights)
 	for light, b in l.held do
 		restOne(light, b)
 	end
-	l.lit = false
 end
 
 -- the light's part in the stage: Play with no stage or no stand, else Play at any stand playing, else its part
@@ -165,6 +163,8 @@ local function writeStill(l: Lights, light: Light, b: Bound, role: StadiumDjStan
 	light.Color = Kit.LightColorLed
 end
 
+-- each light's part this frame: a stand playing follows the heads' State (as built with none), every other part stands
+-- whatever the music
 local function step(l: Lights)
 	if not l.warned then
 		l.warned = true
@@ -176,25 +176,25 @@ local function step(l: Lights)
 		return
 	end
 	local state = if next(l.bus.heads) ~= nil then VenueHeadLevels.state(l.levels) else nil
-	if state == nil then
-		if l.lit then
-			rest(l)
-		end
-		return
-	end
-	l.lit = true
 	local P = l.levels.deps.params
 	for light, b in l.held do
 		local role = roleOf(l, b)
-		if role == ROLE.Play then
+		if role ~= ROLE.Play then
+			if role ~= b.role then
+				writeStill(l, light, b, role)
+				b.role = role
+			end
+		elseif state == nil then
+			if b.role ~= nil then
+				restOne(light, b)
+			end
+		else
 			if b.role ~= nil and b.role ~= ROLE.Play then
 				restOne(light, b)
 			end
 			DjLight.write(b.held, state, P, P.cones, l.accents, Kit.LightColorLed)
-		elseif role ~= b.role then
-			writeStill(l, light, b, role)
+			b.role = role
 		end
-		b.role = role
 	end
 end
 
@@ -273,7 +273,6 @@ function StadiumDjLights.start(
 		spots = StadiumDjStands.spotsOf(stage.plan),
 		idle = stage.idle,
 		playing = nil,
-		lit = false,
 		isDark = false,
 		warned = false,
 		venueId = venueId,
