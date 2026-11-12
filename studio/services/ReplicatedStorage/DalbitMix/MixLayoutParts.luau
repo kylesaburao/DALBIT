@@ -23,6 +23,7 @@ local MixPanelNames = require("./MixPanelNames")
 local Element, DeckPart, ChannelPart = MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.ChannelPart
 local Kind, Text, Tone, Align = MixPanelNames.Kind, MixPanelNames.Text, MixPanelNames.Tone, MixPanelNames.Align
 local Role = MixPanelNames.Role
+local spans = MixPanelNames.TransportTabsSpan
 local Deck = MixNames.Deck
 local put, putWord, textWidth, chipWidth =
 	MixLayoutCtx.put, MixLayoutCtx.putWord, MixLayoutCtx.textWidth, MixLayoutCtx.chipWidth
@@ -339,10 +340,14 @@ local function addTransport(
 )
 	local m = ctx.m
 	for first, group in layout do
+		local across = 0 -- by row: the cells the row's pads take so far
 		for second, part in group do
 			local col, row = first - 1, second - 1
+			local span = 1
 			if not byColumn then
-				col, row = second - 1, first - 1
+				span = spans[part] or 1
+				col, row = across, first - 1
+				across += span
 			end
 			put(
 				ctx,
@@ -350,7 +355,7 @@ local function addTransport(
 				Kind.Button,
 				x + col * (cell + m.gap),
 				y + row * (m.rowH + m.gap),
-				cell,
+				span * cell + (span - 1) * m.gap,
 				m.rowH,
 				{
 					text = Text[part],

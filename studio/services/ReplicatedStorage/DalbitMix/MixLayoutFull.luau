@@ -4,7 +4,8 @@
 -- jog, tempo fader) either side of the mixer (headphone level, the two strips, the crossfader), and an open LOAD list
 -- over its deck's column and waveform lane. Pure numbers, no Roblox API; requires MixLayoutCtx, MixLayoutOverlays,
 -- MixLayoutParts, MixNames, MixPanelConfig and MixPanelNames.
---   buildFull(ctx) -> height   the panel from the origin at scale 1, MixPanelConfig.Full.Width wide; sets the panel's height
+--   buildFull(ctx) -> height   the panel from the origin at scale 1, MixPanelConfig.Full.Width by Full.Height (taller only
+--                              if its columns need it); sets the panel's height
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutFull. Tested through tests/mix_panel_layout.luau.
 local MixLayoutCtx = require("./MixLayoutCtx")
 local MixLayoutOverlays = require("./MixLayoutOverlays")
@@ -169,7 +170,8 @@ local function buildFull(ctx: Ctx): number
 	local lanesH = addLanes(ctx, pad, lanesY, inner)
 	local bodyY = lanesY + lanesH + m.gap
 	local mixerMin = 2 * (m.knob + m.gap) + stripMinHeight(m)
-	local bodyH = math.max(deckMinHeight(m), mixerMin)
+	-- the Main board's height, the body taking what the rows over it leave; never under what its columns need
+	local bodyH = math.max(full.Height - pad - bodyY, deckMinHeight(m), mixerMin)
 	local deckX = { [Deck.A] = pad, [Deck.B] = pad + deckW + 2 * m.section + full.MixerWidth }
 	addFullDeck(ctx, Deck.A, deckX[Deck.A], bodyY, deckW, bodyH)
 	addFullMixer(ctx, pad + deckW + m.section, bodyY, full.MixerWidth, bodyH)
