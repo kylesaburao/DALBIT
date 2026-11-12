@@ -43,6 +43,14 @@ pub enum RoofError {
     Spine(Box<SpineError>),
     /// The edges' plan or rows failed where the Python would raise, or a blocking check of theirs failed.
     Edges(EdgesError),
+    /// The Shell's evaluator failed.
+    Shell(seoul_roofshell::ShellError),
+    /// A fact the Roof exports can't be made: why.
+    Fact(&'static str),
+    /// A solid or frame failed.
+    Geom(geom::GeomError),
+    /// A plan polygon operation failed.
+    Poly(poly::PolyError),
 }
 
 impl fmt::Display for RoofError {
@@ -61,6 +69,10 @@ impl fmt::Display for RoofError {
             Self::Primary(e) => write!(f, "primary: {e}"),
             Self::Spine(e) => e.fmt(f),
             Self::Edges(e) => e.fmt(f),
+            Self::Shell(e) => write!(f, "shell: {e}"),
+            Self::Fact(reason) => write!(f, "seoul_roof: {reason}"),
+            Self::Geom(e) => write!(f, "geom: {e}"),
+            Self::Poly(e) => write!(f, "poly: {e}"),
         }
     }
 }
@@ -112,6 +124,24 @@ impl From<SpineError> for RoofError {
 impl From<EdgesError> for RoofError {
     fn from(e: EdgesError) -> Self {
         Self::Edges(e)
+    }
+}
+
+impl From<seoul_roofshell::ShellError> for RoofError {
+    fn from(e: seoul_roofshell::ShellError) -> Self {
+        Self::Shell(e)
+    }
+}
+
+impl From<geom::GeomError> for RoofError {
+    fn from(e: geom::GeomError) -> Self {
+        Self::Geom(e)
+    }
+}
+
+impl From<poly::PolyError> for RoofError {
+    fn from(e: poly::PolyError) -> Self {
+        Self::Poly(e)
     }
 }
 

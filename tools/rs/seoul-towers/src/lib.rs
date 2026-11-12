@@ -20,12 +20,14 @@ pub mod drum_line;
 pub mod error;
 pub mod form;
 pub mod form_query;
+pub mod housed;
 pub mod joint;
 pub mod joint_line;
 pub mod kit_form;
 pub mod law;
 pub mod nodes;
 pub mod place;
+pub mod shoes;
 pub mod towers;
 
 pub use error::{Result, TowersError};
