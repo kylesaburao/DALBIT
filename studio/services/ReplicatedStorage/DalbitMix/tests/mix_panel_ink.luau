@@ -91,6 +91,15 @@ test(
 	end
 )
 
+-- BC-DJ-13: the air tag is a ringed pill: ON AIR the Led ring and words, any other word the resting ring and 55% words
+test("air: ON AIR lit, IN MIX and the rest at rest, nothing without a word", function()
+	local on = MixPanelInk.air("ON AIR", true)
+	expect(on.ring == State.Lit and on.text == TextRole.Primary, "ON AIR is not lit")
+	local mix = MixPanelInk.air("IN MIX", false)
+	expect(mix.ring == State.Rest and mix.text == TextRole.Secondary, "IN MIX is not at rest")
+	expect(MixPanelInk.air("", false).ring == nil, "an empty tag draws a ring")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("mix_panel_ink: " .. table.concat(failed, "; "))

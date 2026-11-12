@@ -645,6 +645,25 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		piece.jog.render(face, { deck = deck, duration = duration })
 	end
 
+	-- the air tag: a pill (a ring round its words, fully round) lit on air, at rest otherwise, none without a word
+	local function renderAir(name: string, word: string, onAir: boolean)
+		local piece = pieces[name]
+		if piece == nil or piece.label == nil then
+			return
+		end
+		local label = piece.label :: TextLabel
+		if piece.ring == nil then
+			piece.ring = HudText.ring(label, ringRole.Rest)
+			HudLook.corner(label)
+		end
+		setText(name, word)
+		local look = MixPanelInk.air(word, onAir)
+		local ring = piece.ring :: UIStroke
+		ring.Enabled = look.ring ~= nil
+		setLit(name, look.ring == MixPanelInk.State.Lit)
+		HudText.role(label, look.text)
+	end
+
 	-- louder: the server's held louder deck (MixState.louder), which ON AIR follows
 	local function renderDeck(id: string, now: number, extras: Extras, deck: MixState.DeckState, louder: string?)
 		local deckName = if id == Deck.A then Words.DeckA else Words.DeckB
@@ -676,8 +695,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			levels = extras.levels,
 			louder = louder,
 		}
-		setText(MixPanelNames.deck(id, DeckPart.Air), MixPanelAir.word(air))
-		renderJog(id, deck, pos, duration, MixPanelAir.onAir(air))
+		local onAir = MixPanelAir.onAir(air)
+		renderAir(MixPanelNames.deck(id, DeckPart.Air), MixPanelAir.word(air), onAir)
+		renderJog(id, deck, pos, duration, onAir)
 		local notice = MixPanelNames.deck(id, DeckPart.Notice)
 		local noticeWord = MixPanelAir.notice(load, flags ~= nil and flags.loadAgainUntil > now)
 		if noticeWord ~= nil then
