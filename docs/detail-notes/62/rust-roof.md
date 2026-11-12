@@ -92,7 +92,7 @@ Types use `geom::{Vec2, Vec3}`; `TowerKey` = {Needle, Gust, SkyGate} (`seoul_tow
 | `RoofSpring` | tower, role (Spine, EdgeL, EdgeR), point (face point), dir, section (w, h) | roof.facts -> towers.shoes, Production |
 | `SpineCurve` | tower, spring (the cut point when cut, `seoul_roof.py:846`), points (SPINE_SAMPLES 32), section | roof.spine_curve -> Production, Towers brace, Roof fills |
 | `EndFrame`, `MouthPlan` | EndFrame{tower, side, point, dir, plane}; MouthPlan{k, axis, stations, ends, lengths, joints} | roof.end_frames, roof.mouth -> Stadium forks |
-| `RoofEdge`, `RoofReturn`, `LineBand` | RoofEdge{tower, chain at deck_z}; RoofReturn{tower, points [E, J], section (EDGE_W, EDGE_H)}; LineBand{polygon, z} | roof.facts, roof.arrival -> Towers |
+| `RoofEdge`, `RoofReturn`, `LineBand` | RoofEdge{tower, chain at deck_z}; RoofReturn{tower, points [E, J], section (EDGE_W, EDGE_H)}; LineBand{polygon, z, top (under + depth)} | roof.facts, roof.arrival -> Towers |
 | `ShoePair` | envelope: RoofEnvelope (role SHOE_ROLE), spring: RoofSpring | towers.shoes -> roof.envelopes, checks |
 | `RoofEnvelope` | id (`house.roof.<role>.<n:03d>`), role (spine, mouth_edge, tower_edge, shell), c, s, yaw | roof.envelopes -> Towers checks |
 | `DryZone` | polygons, z_min (STREET_Z), z_max, z_top | roof.facts -> client page `SeoulShowPlan.Roof` |
@@ -159,7 +159,7 @@ singletons `.main`. Each node outputs `ElementOut<F> { rows: ElementRows, keep_o
 | 2 primary | `roof.trusses.main`, `roof.band.main` | roof::primaries | archive chords; DRUM_TOP, dims | Vec<Truss>; RoofBand, RoofHeights | 2 |
 | 2 | `roof.tower.<T>` | primaries | joints.all, stone_spec, rig_envelopes.all, band | RoofTower (members in band, not housed) | 3 |
 | 2 keep-out | `roof.slot.<T>`, `roof.keepoff.<T>` | primaries | stone_spec, band, RoofTower | keep-outs `slot`; `beam-gap`, `fixture` | 6 |
-| 2 | `roof.seat.<T>` | primaries | tower, trusses, band, slot, keepoff, seat consts | Seat (spring by exact slide, tagged edge chain, `unfolded`) | 3 |
+| 2 | `roof.seat.<T>` | primaries | tower, trusses, band, slot, seat consts (its member keep-offs computed in the node, `keepoff::keep_offs`) | Seat (spring by exact slide, tagged edge chain, `unfolded`) | 3 |
 | 2 | `roof.shell.main` | primaries (data) + roofshell | 3 seats, params | ShellData (incl. creases) | 1 |
 | 2 | `roof.spine_curve.<T>` | spines | shell, seat, fixture keep-outs | SpineCurve | 3 |
 | 2 | `roof.end_frames.main` | edges | shell | per tower [left, right] EndFrame (no shoes, no curves) | 1 |
