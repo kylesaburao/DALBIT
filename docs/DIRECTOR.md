@@ -61,7 +61,7 @@ context, or one resumed after compaction. To take it on, read this file and
 - **Snapshots only at the phase start and end**, not after every build step.
 - **No SESSION-LOG.** Git history and DECISIONS carry it.
 - **No FPS, frame-time or MicroProfiler checks** ("Please stop overengineering with client FPS/frametime/etc checks. It is fine."), and no proposals to turn shadows off for performance. F9 for script errors and the part cap ([`ops/rules.md`](ops/rules.md) "Play and players") still apply.
-- **Part locks are the builder's call** ("Please stop also asking for roblox part lock, that's trivial"): classify by the 5s rule and record in DECISIONS.
+- **Part locks are the builder's call** ("Please stop also asking for roblox part lock, that's trivial"): classify by the 5s rule and record in DECISIONS. Everything under a generated root (`DalbitSeoul`) is locked: an edit there is lost at regeneration.
 - **Joints** (the user, 2026-10-30: "Add in a phase to correct these trim misalignments or parts not connecting. Things like glass side rails and glass divider walls are not actually meeting at corners or angles, leaving gaps or weird misalignments. Also ensure a rule that this issue doesn't happen again"): linear members that meet (rails, glass, dividers, trims, nosings, strips, edges) build through the Kit joint helper and pass `studio/gates/joints.luau`, run with the snapshot gates. Until the helper lands (5j), size such members from shared corner points so ends meet flush on the same plane.
 - Still kept: the director's independent review after each phase, HANDOFF updates at the record step, the dashboard at milestones, and questions to the user for layout and detail choices.
 
@@ -133,7 +133,10 @@ context, or one resumed after compaction. To take it on, read this file and
   Send each starter to its owner with the reason it can start. The delivery owner runs the same walk at each fold
   (BUILDER.md delivery mode 8).
 - **Brief** each phase as a committed, pushed `docs/prompts/NN-<phase>.md`
-  and send the pointer with `SendMessage`.
+  and send the pointer with `SendMessage`. A rule carried into a new area
+  says why its reason holds there; if it doesn't, the rule doesn't carry (the user, 2026-11-11, on the restaurant's
+  editable-lights exemption copied onto the generated Seoul build: "why would that decision even be made? it was
+  arbitrary").
 - **Ask the user** every question yourself with `AskUserQuestion`, in rounds
   of up to four, recommended option first; relay the answers verbatim into
   the brief ([`ops/questions.md`](ops/questions.md)).
