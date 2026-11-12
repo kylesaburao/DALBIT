@@ -231,7 +231,7 @@ keeps its place and size; these are the additions that could be seen against it.
   re-checked at 12 wide. The shell cladding (section 4) has b6's yes.
 - **Registration (b6's seam):** b6 lands the skeleton (one ElementKind `Fitout`, `src/game/fitout.rs`, one merge
   point in `run/tower.rs`). I own only my package. Element ids `seoul.towers.facade.towers.Needle.fitout.1.<zone>.<n>` (b6's scheme for all six packages, 2026-11-12: stop index 1 is SkyFloor; the zone's index 0 to 7 in the order listed below; n = 0, or the face 0 to 7 (E, NE, N, NW, W, SW, S, SE) for the promenade),
-  models `Needle.SkyFloor.Fitout.<zone>`, zones: `floor`, `court`, `avenues`, `bar`, `tea`, `gallery`, `garden` and
+  one Model per element named by the skeleton's function, `Fitout-SkyFloor-<zone>-<n>` flat in the tower's container (b6, 2026-11-12), zones: `floor`, `court`, `avenues`, `bar`, `tea`, `gallery`, `garden` and
   `promenade-<face>` (eight). No row joins an existing element, so every existing element keeps its hash.
 - **Shared pieces** (b6's message to me, 2026-11-12; not yet in its area file): b6 owns `src/game/fitout/pieces` (pure functions returning rows in a local frame, finishes
   passed in) and merges the six builders' lists. My list: stool, chair, floor seat, sofa, armchair, wing chair, low
