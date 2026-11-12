@@ -270,6 +270,11 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
        Below's ServiceLiftA and the tables that name it, stepping the shaft back behind the door by the house's primary
        aisle (CLEAR_PRIMARY, 12), so the door opens onto a clear hall with the shaft wall beyond. GUST and SKY GATE have
        no shaft on their door lines. No show data changes.
+       **GUST too** (the director, 2026-11-12, applying the user's answer to the check it named: b6's implementer found
+       GUST's third tower door opening 2.058 of its 16.667 onto Below's ServiceLiftC, 3.9 to 8.7 behind the glass, so the
+       note above was wrong for GUST): the same seoul-below rule moves ServiceLiftC CLEAR_PRIMARY 12 behind that door's
+       glass (b5), folded into the item 30 turn branch with one more TestPlace2 build; the joint and door stay as drawn,
+       so no leaf stacks. SKY GATE's three doors are clear.
        6. **SKY GATE's terrace sides** (item 14's "the low stacked-stone terraces"; the study's lawns cover the stone
           bodies, so every side reads as lawn): "Face them in stone": a thin coursed-stone facing on each lawn terrace's
           exposed side, lawn tops and every drawn piece unchanged (b7's G1).
