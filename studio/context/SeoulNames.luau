@@ -82,8 +82,10 @@ local CHUNK_SEPARATOR = "_"
 
 -- The part rows' names (docs/detail-notes/seoul/rows.md, SeoulRows), the same strings and numbers as seoul_rows.py's
 -- KEY_*, COLUMNS, SHAPE_*, FLAG_*, STREAM_*, FINISH_*, LIGHT_*, EMITTER_*, SIGN_*, ATTR_*, BOOL_* and NO_STRING
--- constants. Columns gives each encoded key's column positions in a row (1-based, COLUMNS' order): every cell is a
--- number, a string cell an index into the table set's Strings (NoString for an empty optional one), a boolean 0 or 1.
+-- constants and seoul-core's rows::names (tools/rs/seoul-core), which adds Stream.Nonatomic, the Models column
+-- levelOfDetail and LevelOfDetail; the Python pages write neither. Columns gives each encoded key's column positions in
+-- a row (1-based, COLUMNS' order): every cell is a number, a string cell an index into the table set's Strings
+-- (NoString for an empty optional one), a boolean 0 or 1.
 local Rows = table.freeze({
 	Key = table.freeze({
 		Models = "Models",
@@ -117,6 +119,8 @@ local Rows = table.freeze({
 			pyaw = 8,
 			ppitch = 9,
 			proll = 10,
+			-- optional: a row holds it only when its model sets a level of detail (a LevelOfDetail name)
+			levelOfDetail = 11,
 		}),
 		ModelAttrs = table.freeze({ model = 1, name = 2, kind = 3, value = 4 }),
 		ModelTags = table.freeze({ model = 1, tag = 2 }),
@@ -187,7 +191,14 @@ local Rows = table.freeze({
 	Shape = table.freeze({ Box = "box", Wedge = "wedge", Cyl = "cyl", Ball = "ball" }),
 	-- a part's flag letters: decor (no collide, no touch), structural (Kit.structural), no shadow, a Seat
 	Flag = table.freeze({ Decor = "d", Structural = "s", NoShadow = "n", Seat = "S" }),
-	Stream = table.freeze({ Atomic = "atomic", Persistent = "persistent", Default = "default" }),
+	Stream = table.freeze({
+		Atomic = "atomic",
+		Persistent = "persistent",
+		Default = "default",
+		Nonatomic = "nonatomic",
+	}),
+	-- a model's level of detail: Roblox's ModelLevelOfDetail item names
+	LevelOfDetail = table.freeze({ Automatic = "Automatic", StreamingMesh = "StreamingMesh", Disabled = "Disabled" }),
 	-- a finish key's prefixes: a Kit.Palette entry, a Context.Finish entry, "<Kit table><KitSeparator><entry>" (that
 	-- Kit table's Finish entry)
 	Finish = table.freeze({ Palette = "P:", Context = "F:", Kit = "K:", KitSeparator = "." }),
