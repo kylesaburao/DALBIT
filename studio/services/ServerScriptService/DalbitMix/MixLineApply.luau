@@ -11,8 +11,9 @@
 --   TookDecks      seat the player (the first DJ retires the NPC DJ, an incoming DJ books beside it; a refused seat rolls them back),
 --                  give the decks over (refused: unseated and called again at the head of the line, MixLineRules.untake), lock the
 --                  outgoing DJ's controls on a handover, and stand the player at DJ_SPOT (deps.place, MixLineSpot.Side.Spot). On a
---                  handover the outgoing DJ steps to the booth's rear first (Side.Rear) and an outgoing guest to the rear of their
---                  deck's side (Side.RearLeft for deck A, RearRight for deck B, by the held-deck split), so nobody shares the spot
+--                  handover the outgoing DJ steps to the booth's rear first (Side.Rear) and an outgoing guest to the rear on the
+--                  side of the deck the held-deck rule does not pick then (decks:airDeck: Side.RearLeft for deck A, RearRight for
+--                  deck B), so nobody shares the spot
 --   HandoverBegan  the outgoing DJ's (and guest's) idle deck locks; at the turn cap their transport and loop-in lock too
 --   HandoverCancelled   the turn's DJ (and guest) get the decks back with those locks lifted
 --   GuestJoined    seat the guest beside the host; the guest takes the deck the held-deck rule does not pick (decks:airDeck: the
@@ -57,7 +58,7 @@ local Side = MixLineSpot.Side
 -- a back to back guest stands on their deck's side of the DJ: deck A on the DJ's left, deck B on the right
 type SideOf = { [string]: MixLineSpot.SideName }
 local GUEST_SIDE: SideOf = table.freeze({ [MixNames.Deck.A] = Side.Left, [MixNames.Deck.B] = Side.Right } :: SideOf)
--- at a handover an outgoing guest steps back on their deck's side
+-- at a handover an outgoing guest steps back on the side of the deck not on air (decks:airDeck)
 local GUEST_REAR: SideOf =
 	table.freeze({ [MixNames.Deck.A] = Side.RearLeft, [MixNames.Deck.B] = Side.RearRight } :: SideOf)
 local MODULE = "DalbitMix.MixLineApply: "

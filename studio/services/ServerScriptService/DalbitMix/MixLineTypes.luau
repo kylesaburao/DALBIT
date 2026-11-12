@@ -26,6 +26,9 @@ local MixLineSpot = require("../../ReplicatedStorage/DalbitMix/MixLineSpot")
 local MixLineView = require("../../ReplicatedStorage/DalbitMix/MixLineView")
 local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
 
+-- stands a player at one of MixLineSpot.stand's places (Deps.place)
+export type Place = (id: number, side: MixLineSpot.SideName) -> ()
+
 export type Decks = {
 	take: (self: Decks, owner: number) -> boolean, -- false: nothing was taken
 	setOwners: (self: Decks, aOwner: number?, bOwner: number?) -> (),
@@ -69,7 +72,7 @@ export type Deps = {
 	longestTrackSeconds: number?, -- the longest hall track's length in seconds, for the turn cap
 	-- stands a player who took the decks (side MixLineSpot.Side.Spot), joined back to back (Left or Right: their deck's side) or
 	-- steps back at a handover (Rear, RearLeft or RearRight) at MixLineSpot.stand's place; nil (offline rigs): nobody is moved
-	place: ((id: number, side: MixLineSpot.SideName) -> ())?,
+	place: Place?,
 }
 export type Ctx = {
 	line: MixLineRules.Line,
