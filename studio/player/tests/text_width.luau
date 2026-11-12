@@ -5,7 +5,7 @@
 -- for, times 1 + SLACK. A required module of the tests, not a suite.
 --   TextWidth.AT                 a text size (px) with a measured row: HudFontMetrics' Label size
 --   TextWidth.SLACK              the allowance over the sum: the advances are per character to one decimal and hold no
---                                pair kerning, so a whole run may measure a little off their sum
+--                                pair kerning, and no Studio read of whole runs has checked the sum against them yet
 --   TextWidth.width(text, px)    `text`'s width in capitals at text size `px`; errors naming a character the measured
 --                                rows don't hold (a test's words are printable ASCII)
 local HudFontMetrics = require("../client/HudFontMetrics")
