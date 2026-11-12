@@ -13,8 +13,8 @@
 --       - the seat: the entry's retiresNpc (MixLine's Deps; false, every DJ books beside the chip's NPC DJ) and the shift's
 --         word shown as a seat ends (entry.djWord, else the chip's);
 --       - the claim: shared.claim, the line chip's deck's one claim (DeckHooks.claimHall, counted over the venues), held while
---         any venue's decks are taken, so a DJ seated on the chip from any venue gets no DECKS panel of the chip's own zone;
---       - a CLEAN's HYPE: the entry's hype (MixVenues: the hall's DeckHooks.hype; HANMADANG has none, by design);
+--         any venue's decks are taken;
+--       - a CLEAN's HYPE: the entry's hype (MixVenues: the hall's DeckHooks.hype; HANMADANG and ECLIPSE have none, by design);
 --       - the crowd bus: every venue's crowd fires it with the rating word and the venue's zone (MixVenues.crowd);
 --       - the pause: entry.closed (the server's feed, Mix.server's; nil: open always) read by poll, which pauses or resumes the
 --         line (MixLine.setClosed) only when its answer changes (MixVenues.closedPoll);
