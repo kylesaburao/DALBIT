@@ -107,8 +107,8 @@ ring per tree, understorey shrubs on GUST's three planted steps.
 - **Sources of the counts:** floor 181's 729 course blocks, about 815 tiles and 2,232 bamboo node rings were counted
   from `studio/context/SkyGardenPlan.luau` (built by `studio/context/SkyGarden.luau`) by b7's survey helper; the 414
   culms, 48 bodies and 18 benches are in `tools/rs/seoul-facades/data/park.json` and `src/study/gate/`.
-- **The terrace items beyond the benches** (stools' Seats, planter soil and shrubs, deck joints, balustrade posts) and
-  G6's seating wall and G7 start only once the director records the split with skygate-sky in `fitout-brief.md`.
+- **The terrace items beyond the benches** (stools' Seats, planter soil and shrubs, deck joints, balustrade posts),
+  G6's seating wall and G7 are b7's by the director's record in `fitout-brief.md` (main a58783849).
 - **Lights added:** about 10 (6 step, 4 jeongja lanterns). Terrace lighting is skygate-sky's (section 6).
 - **Unchanged:** every bed, path slab, pool, deck, table, stool, pergola, umbrella, planter, hedge, balustrade pane,
   bollard and uplight; moss is added as pads, joints are overlaid.
@@ -158,10 +158,7 @@ section 6 at delivery.
 
 - **b6:** item 30 and everything in `src/ground/`, `src/keep/`, `src/lower/opening.rs`, `src/run/band.rs`,
   `src/run/lifts.rs`, `src/game/ground*`, `src/game/park/lobby*`, `data/interface_rows.json`, `studio/lifts`.
-- **skygate-sky** (item 32): b7 sent it this plan's park and terrace list on 2026-11-12 (b7 keeps the benches, the
-  stools' Seats, the planters' soil and shrubs, deck joints, balustrade posts, the seating wall, the plates and the
-  telescopes, all in the plan the director approved; `fitout-brief.md` names only the benches, so the director aligns
-  it). skygate-sky's: terrace lighting, bar and lounge furniture, signage, bins, drink ledges, lift lobby
+- **skygate-sky** (item 32): `fitout-brief.md` records the split. skygate-sky's: terrace lighting, bar and lounge furniture, signage, bins, drink ledges, lift lobby
   furnishing, observation-deck fittings other than the plates and telescopes.
 - **The lobby and sky builders** (item 32): everything inside the halls and sky floors. b7 keeps the envelope:
   windows, rooms, trim, the pier chamfers.
