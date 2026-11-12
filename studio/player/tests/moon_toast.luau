@@ -7,6 +7,7 @@
 -- per test and the totals; it exits with an error when a test fails. Every toast is made with Kit's own formats and
 -- words.
 local Kit = require("./kit_arg").load(...)
+local AmountRules = require("../client/AmountRules")
 local MoonToastRules = require("../client/MoonToastRules")
 
 local F = Kit.Profile
@@ -23,7 +24,9 @@ local NAME = "MinJi" -- a giver's display name in its own case
 local passed, failed = 0, {}
 
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function()
+		fn()
+	end)
 	if ok then
 		passed += 1
 		print("PASS  " .. name)
@@ -96,6 +99,28 @@ test("the toast's pill: PillSize Toast, 36 px", function()
 	local HudNames = require("../client/HudNames")
 	eq(HudNames.PillSize.Toast, "Toast", "a Toast pill size")
 	eq(Kit.Display.PillToastHeight, 36, "the board's 36 px")
+end)
+
+test("a grant's and a debit's MOON is a MOON amount; its words read as the server wrote them", function()
+	local formats: MoonToastRules.Formats =
+		{ PointsToast = F.PointsToast, DebitToast = F.DebitToast, GiftToast = F.GiftToast }
+	local grant = string.format(F.PointsToast, AMOUNT, F.ToastWords.Meal)
+	local marked = MoonToastRules.amountWords(grant, formats)
+	eq(AmountRules.plain(marked), grant, "the grant's words")
+	local kinds = {}
+	for _, p in AmountRules.pieces(marked) do
+		table.insert(kinds, if p.kind == AmountRules.Kind.Word then p.text else p.kind)
+	end
+	eq(
+		table.concat(kinds, ","),
+		"+,Icon,IconGap," .. AMOUNT .. ",Space," .. F.ToastWords.Meal,
+		"sign, coin, figure, word"
+	)
+	local debit = string.format(F.DebitToast, AMOUNT, F.ToastWords.Spill)
+	eq(AmountRules.plain(MoonToastRules.amountWords(debit, formats)), debit, "the debit's words")
+	eq(AmountRules.has(MoonToastRules.amountWords(debit, formats)), true, "the debit's MOON is an amount")
+	local gift = string.format(F.GiftToast, NAME)
+	eq(MoonToastRules.amountWords(gift, formats), gift, "a gift's words as they are")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

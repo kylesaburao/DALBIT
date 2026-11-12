@@ -13,8 +13,13 @@
 --   MoonToastRules.kind(words, patterns) -> Kind?   -- the format the words were made from; nil for none
 --   MoonToastRules.icon(kind) -> Icon?              -- the kind's glyph; nil for no kind
 --   MoonToastRules.iconFor(words, patterns) -> Icon? -- kind then icon, for one toast's words
+--   MoonToastRules.amountWords(words, F) -> string  -- a grant's or a debit's words with their MOON as a MOON amount
+--                                  -- (AmountRules.amount: the format's words before its %s, "+20 MOON", and its sign
+--                                  -- before the %d), the rest after it as written; any other words as they are
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonToastRules. Mirror of studio/player/client/MoonToastRules.luau
 -- in the project folder.
+local AmountRules = require("./AmountRules")
+
 local MoonToastRules = {}
 
 MoonToastRules.Kind = table.freeze({
@@ -109,6 +114,43 @@ end
 
 function MoonToastRules.iconFor(words: string, patterns: Patterns): string?
 	return MoonToastRules.icon(MoonToastRules.kind(words, patterns))
+end
+
+local NUMBER, REST = "%d", "%s" -- a format's figure and its ledger word
+local PUNCTUATION, FIGURE, TRIMMED = "%p", "(%d+)", "^(.-)%s*$" -- a sign's characters, a figure, words less end spaces
+local ESCAPED = "%%%0" -- a punctuation character as itself in a pattern
+
+-- words written by `format` (a figure, then words after its %s) with the figure's part as a MOON amount; nil when the
+-- words aren't the format's
+local function marked(words: string, format: string): string?
+	local figureAt = string.find(format, NUMBER, 1, true)
+	local restAt = string.find(format, REST, 1, true)
+	if figureAt == nil or restAt == nil or restAt < figureAt then
+		return nil
+	end
+	local head = string.sub(format, 1, restAt - 1)
+	local sign = string.sub(format, 1, figureAt - 1)
+	local figure = string.match(words, START .. (string.gsub(sign, PUNCTUATION, ESCAPED)) .. FIGURE)
+	if figure == nil then
+		return nil
+	end
+	local headWords = string.format(head, tonumber(figure) :: number)
+	if string.sub(words, 1, #headWords) ~= headWords then
+		return nil
+	end
+	local amountWords = string.match(headWords, TRIMMED) :: string
+	return AmountRules.amount(figure, amountWords, if sign ~= "" then sign else nil)
+		.. string.sub(words, #amountWords + 1)
+end
+
+function MoonToastRules.amountWords(words: string, F: Formats): string
+	for _, format in { F.PointsToast, F.DebitToast } do
+		local m = marked(words, format)
+		if m ~= nil then
+			return m
+		end
+	end
+	return words
 end
 
 return table.freeze(MoonToastRules)
