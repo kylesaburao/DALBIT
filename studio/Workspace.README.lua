@@ -8874,7 +8874,14 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               (MixHallRelease): Playlists.release, and the claim is given
               back, so DROP and the house's music rules return until the next
               take claims it again; a take while that release is pending calls
-              it off. The hall's decks are the player DJ's
+              it off.
+              The line's cards (MixLineHud) stand at
+              the left edge under the chat window and its input bar: the
+              waiting place, YOU'RE UP, TAKE THE DECKS with its clock (the take
+              is the booth prompt), and the DJ's turn-end card (the set word and
+              grades, or LEFT EARLY or SKIPPED; SHIFT and JOBS pay; REJOIN DJ
+              LINE, or DJ LINE BACK IN while a vote's bar runs).
+              The hall's decks are the player DJ's
               mixer panel (DalbitMix: two decks with PLAY, CUE, LOAD, SYNC, hot
               cues, loops, jog and tempo, a three-band EQ, filter and fader per
               channel, the crossfader, HEADPHONE, HYPE and MORE). Each jog
