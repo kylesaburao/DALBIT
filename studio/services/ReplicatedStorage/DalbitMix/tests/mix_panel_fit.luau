@@ -114,7 +114,8 @@ test(
 		end
 		local deep = tabs.Top + 14
 		local h, top = MixPanelFit.tabsHeight(390, D, NOTCH, deep)
-		expect(top == deep and h == 390 - NOTCH.bottom - deep, `a {deep} px band: {h} tall from y {top}`)
+		local room = 390 - NOTCH.bottom - deep
+		expect(top == deep and h == math.max(room, tabs.MinHeight), `a {deep} px band: {h} tall from y {top}`)
 		h, top = MixPanelFit.tabsHeight(375, D, nil, deep)
 		expect(top == deep and h == tabs.MinHeight, `667 x 375 under a {deep} px band: {h} tall from y {top}`)
 	end
