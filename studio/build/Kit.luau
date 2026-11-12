@@ -9344,6 +9344,11 @@ Kit.StadiumBreath = table.freeze({
 	Period = 7, -- seconds of one breath, floor to floor: a slow resting breath (item 57's "slow breathing")
 	Steps = 20, -- levels across the swing: a step too fine to see, and a line written only when its step changes
 })
+-- The players' DJ lines (brief 61 items 70 to 72, 153.1 and 159; DalbitMix): MusicAreaAttribute is the Player attribute the
+-- server (DalbitMix's Mix) keeps true, every MixLineConfig.Tick, while the player's character is in a music area with a DJ
+-- line (the hall's music zone, MixConfig.Audio.HallZone; ECLIPSE and HANMADANG join with their lines), and nil elsewhere;
+-- the DJ LINE disc shows by it (EdgePresence). Read by DalbitMix and its clients, no Build.
+Kit.DjLine = { MusicAreaAttribute = "InMusicArea" }
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are
 -- DjScreenLevels'). Read by that client alone, no Build. Spacing is the house's, in the screens' SurfaceGui px.
 Kit.DjScreens = {

@@ -1,19 +1,38 @@
 --!strict
--- MixLineProbe: the seams of other systems that are not on every branch yet, looked for at run time so the line degrades with one
--- warning instead of failing (docs/detail-notes/61/dj-workflow.md section 5). Roblox glue; requires MixLineNames and SayOnce's type.
+-- MixLineProbe: the seams of other systems the line looks for at run time, so it degrades with one warning instead of failing
+-- (docs/detail-notes/61/dj-workflow.md section 5). Roblox glue; requires MixLineNames and MixPresence.
 --   MixLineProbe.playlists(serverScriptService, zone, say) -> Playlists?   DalbitSound's Playlists as MixDecks' seam: hand(at) is
 --       Playlists.hand(zone) as { key, start } (nil with no track) and whether the zone is the decks' (true while still handed),
 --       release(endsAt) Playlists.release(zone, endsAt); nil, said once,
 --       when the module or either function is missing (MixDecks then cannot take the hall)
---   MixLineProbe.presence(replicatedStorage, say) -> (Player) -> boolean   whether a player is in the hall: without DalbitSound's
---       RoomAt, everyone in the server counts as in the hall (said once). With it present its shape is not wired yet: the same
---       fallback and the same warning, naming it
--- ModuleScript at ServerScriptService.DalbitMix.MixLineProbe.
+--   MixLineProbe.presence(world, say, where) -> (Player, zone) -> boolean   whether a player's character (its PrimaryPart) is in
+--       a venue's music zone (a Kit.Sound.Rooms zone: the hall's is MixConfig.Audio.HallZone), by MixPresence over the rooms the
+--       Building's MusicRooms carries (reached from world, the Workspace, by where.path; its Zone_<zone> references' Floor, Rest
+--       and Room<i> rects and its FloorLow and FloorHigh, by where.names) and RoomAt's room test (where.inside), inside the
+--       Building's box (where.box). The rooms are read once, here. No character: not in. Without MusicRooms or any zone in it,
+--       every player counts as in every zone (said once); a zone it doesn't carry counts every player in (said once per zone)
+-- Types: Handed, Playlists, RoomNames, Where. ModuleScript at ServerScriptService.DalbitMix.MixLineProbe. Tested through
+-- tests/mix_presence.luau.
 local MixLineNames = require("../../ReplicatedStorage/DalbitMix/MixLineNames")
+local MixPresence = require("./MixPresence")
 
 local Path = MixLineNames.Path
 export type Handed = { key: string, start: number }
 export type Playlists = { hand: (at: number) -> (Handed?, boolean), release: (endsAt: number) -> () }
+-- the MusicRooms names presence reads (BuildNames.MusicRooms)
+export type RoomNames = {
+	ZonePrefix: string,
+	Floor: string,
+	Rest: string,
+	RoomPrefix: string,
+	FloorLow: string,
+	FloorHigh: string,
+	Floors: { Main: string, Lower: string },
+}
+-- where presence looks: RoomAt's room test, the Building's box (MixPresence.building), the names from the Workspace down to
+-- the Building's MusicRooms (PlaceNames.Root, PlaceNames.Building, BuildNames.Sound.Folder, BuildNames.Templates.MusicRooms)
+-- and the MusicRooms names
+export type Where = { inside: MixPresence.Inside, box: MixPresence.Box, path: { string }, names: RoomNames }
 
 local MODULE = "DalbitMix.MixLineProbe: "
 local HAND, RELEASE = "hand", "release"
@@ -69,24 +88,72 @@ function MixLineProbe.playlists(
 	}
 end
 
+-- the rooms the MusicRooms instance carries, nil when it is missing or carries no zone
+local function roomsOf(music: Instance, names: RoomNames, box: MixPresence.Box): MixPresence.Rooms?
+	local zones: { MixPresence.Zone } = {}
+	for _, ref in music:GetChildren() do
+		local prefix = names.ZonePrefix
+		if ref:IsA("ObjectValue") and #ref.Name > #prefix and string.sub(ref.Name, 1, #prefix) == prefix then
+			local rooms: { Rect } = {}
+			local room = ref:GetAttribute(names.RoomPrefix .. #rooms + 1)
+			while room ~= nil do
+				table.insert(rooms, room :: Rect)
+				room = ref:GetAttribute(names.RoomPrefix .. #rooms + 1)
+			end
+			table.insert(zones, {
+				name = string.sub(ref.Name, #prefix + 1),
+				floor = tostring(ref:GetAttribute(names.Floor)),
+				rest = ref:GetAttribute(names.Rest) == true,
+				rooms = rooms,
+			})
+		end
+	end
+	local low, high = music:GetAttribute(names.FloorLow), music:GetAttribute(names.FloorHigh)
+	if #zones == 0 or type(low) ~= "number" or type(high) ~= "number" then
+		return nil
+	end
+	return { zones = zones, low = low, high = high, main = names.Floors.Main, lower = names.Floors.Lower, box = box }
+end
+
+local function everyone(_player: Player, _zone: string): boolean
+	return true
+end
+
 function MixLineProbe.presence(
-	replicatedStorage: Instance,
-	say: (reason: string, message: string) -> ()
-): (player: Player) -> boolean
-	local present = replicatedStorage:FindFirstChild(Path.Sound) ~= nil
-		and (replicatedStorage:FindFirstChild(Path.Sound) :: Instance):FindFirstChild(Path.Room) ~= nil
-	local reason = if present then "its shape is not wired here yet" else "it is missing"
-	say(
-		"presence",
-		MODULE
-			.. "DalbitSound's "
-			.. Path.Room
-			.. " "
-			.. reason
-			.. ", so every player in the server counts as in the hall"
-	)
-	return function(_player: Player): boolean
-		return true
+	world: Instance,
+	say: (reason: string, message: string) -> (),
+	where: Where
+): (player: Player, zone: string) -> boolean
+	local music: Instance? = world
+	for _, name in where.path do
+		music = if music ~= nil then music:FindFirstChild(name) else nil
+	end
+	local rooms = if music ~= nil then roomsOf(music, where.names, where.box) else nil
+	if rooms == nil then
+		say(
+			"presence",
+			MODULE
+				.. "the Building's "
+				.. table.concat(where.path, ".")
+				.. " carries no music rooms, so every player in the server counts as in every music area"
+		)
+		return everyone
+	end
+	local carried: { [string]: boolean } = {}
+	for _, zone in rooms.zones do
+		carried[zone.name] = true
+	end
+	return function(player: Player, zone: string): boolean
+		if not carried[zone] then
+			say(
+				"presence:" .. zone,
+				MODULE .. "MusicRooms carries no zone " .. zone .. ", so every player in the server counts as in it"
+			)
+			return true
+		end
+		local character = player.Character
+		local root = if character ~= nil then character.PrimaryPart else nil
+		return root ~= nil and MixPresence.zoneAt(rooms, where.inside, root.Position) == zone
 	end
 end
 

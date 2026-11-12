@@ -8740,7 +8740,16 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               item 148): a press in WORK joins the line through DeckHooks.line,
               never a clock-in, so the line is the only way to be hall DJ; the
               hall's claim (DeckHooks.hallClaimed) only hands the deck to the
-              mixer and turns DROP off. The hall's decks are the player DJ's
+              mixer and turns DROP off. The line counts a player in the hall
+              while their character stands in the hall's music zone, by
+              MusicRooms' own rule (the louder floor, then its room zones'
+              Room<i> rects through RoomAt, else the floor's Rest, which for
+              the main floor is the hall), inside the Building only (DalbitMix
+              MixPresence and MixLineProbe.presence, each tick): 60 s out of it
+              drops a waiting player from the line, and only players in it
+              vote SKIP DJ or are invited back to back. The server keeps the
+              Player attribute Kit.DjLine.MusicAreaAttribute true there and nil
+              elsewhere. The hall's decks are the player DJ's
               mixer panel (DalbitMix: two decks with PLAY, CUE, LOAD, SYNC, hot
               cues, loops, jog and tempo, a three-band EQ, filter and fader per
               channel, the crossfader, HEADPHONE, HYPE and MORE). The ECLIPSE

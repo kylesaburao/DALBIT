@@ -1,0 +1,365 @@
+-- Offline test of the DJ line's presence (brief 61 items 70 to 72 and 153.1): MixLineProbe.presence over stub instances
+-- shaped as the Building's MusicRooms (BuildNames.MusicRooms' names, the real RoomAt), and the line (MixLine over the real
+-- rules and MixConfig) fed from it each tick as Mix.server feeds it. A player outside the hall's music zone drops from the
+-- line after MixConfig.Line.OutOfHallSeconds, is no SKIP DJ voter and can't be a B2B guest; inside, they stay, vote and
+-- can be invited. MixPresence's box is tested here too, on the real Plan. Run from the repo root:
+--     luau studio/services/ServerScriptService/DalbitMix/tests/mix_presence.luau
+-- It prints one line per test and the totals; it exits with an error when a test fails. The coordinates are the tests'
+-- own: points and rects are plain tables shaped as Vector3 (X, Y, Z) and Rect (Min and Max, X and Y).
+local BuildNames = require("../../../../build/BuildNames")
+local PlaceNames = require("../../../../build/PlaceNames")
+local Plan = require("../../../../build/Plan")
+local MixConfig = require("../../../ReplicatedStorage/DalbitMix/MixConfig")
+local RoomAt = require("../../../../sound/client/RoomAt")
+local MixLine = require("../MixLine")
+local MixLineProbe = require("../MixLineProbe")
+local MixNames = require("../../../ReplicatedStorage/DalbitMix/MixNames")
+
+local N = BuildNames.MusicRooms
+local HALL = MixConfig.Audio.HallZone
+local Line, Vote = MixConfig.Line, MixConfig.Vote
+-- the tests' other zones: a main-floor room zone, the lower floor's rest and a lower-floor room zone
+local DINING, LOWER_REST, CLUB = "Dining", "Hwa", "Eclipse"
+local OUTCOMES = { Completed = "Completed", Forfeit = "Forfeit", Left = "Left" }
+
+local passed, failed = 0, {}
+local function test(name, fn)
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function eq(a, b, what)
+	if a ~= b then
+		error(what .. ": " .. tostring(a) .. " ~= " .. tostring(b), 2)
+	end
+end
+
+-- ---------------------------------------------------------------- the stub place
+local function vec(x, y, z)
+	return { X = x, Y = y, Z = z }
+end
+local function rect(x0, z0, x1, z1)
+	return { Min = { X = x0, Y = z0 }, Max = { X = x1, Y = z1 } }
+end
+
+-- a stub instance: its name, class, attributes and children, with the methods the probe calls
+local function inst(name, class, attrs, kids)
+	local self = { Name = name, ClassName = class }
+	function self.FindFirstChild(_, child)
+		for _, k in kids or {} do
+			if k.Name == child then
+				return k
+			end
+		end
+		return nil
+	end
+	function self.GetChildren(_)
+		return table.clone(kids or {})
+	end
+	function self.GetAttribute(_, key)
+		return (attrs or {})[key]
+	end
+	function self.IsA(_, c)
+		return c == class
+	end
+	return self
+end
+
+-- the floors: FloorLow 16, FloorHigh 20 (so 18 is the louder floor's line); the box: x 0..100, y -10..60, z -100..0
+local LOW, HIGH = 16, 20
+local BOX = { min = vec(0, -10, -100), max = vec(100, 60, 0) }
+local MAIN_Y, LOWER_Y = 25, 5
+local DINING_ROOM = rect(60, -100, 100, -60)
+local CLUB_ROOM = rect(0, -30, 30, 0)
+
+-- the Workspace's path to MusicRooms, as Mix.server hands it in
+local PATH = { PlaceNames.Root, PlaceNames.Building, BuildNames.Sound.Folder, BuildNames.Templates.MusicRooms }
+
+local function zoneRef(name, floor, rest, rooms)
+	local attrs = { [N.Floor] = floor, [N.Rest] = rest }
+	for i, r in rooms do
+		attrs[N.RoomPrefix .. i] = r
+	end
+	return inst(N.ZonePrefix .. name, "ObjectValue", attrs, {})
+end
+
+local function newWorld()
+	local music = inst(BuildNames.Templates.MusicRooms, "LocalScript", { [N.FloorLow] = LOW, [N.FloorHigh] = HIGH }, {
+		zoneRef(HALL, N.Floors.Main, true, {}),
+		zoneRef(DINING, N.Floors.Main, false, { DINING_ROOM }),
+		zoneRef(LOWER_REST, N.Floors.Lower, true, {}),
+		zoneRef(CLUB, N.Floors.Lower, false, { CLUB_ROOM }),
+		-- a door reference: not a zone
+		inst(N.DoorPrefix .. "Flush", "ObjectValue", { [N.DoorRoom] = LOWER_REST }, {}),
+	})
+	local sound = inst(BuildNames.Sound.Folder, "Folder", {}, { music })
+	local building = inst(PlaceNames.Building, "Model", {}, { sound })
+	return inst("Workspace", "Workspace", {}, { inst(PlaceNames.Root, "Model", {}, { building }) })
+end
+
+local function player(id, at)
+	local character = if at ~= nil then { PrimaryPart = { Position = at } } else nil
+	return { UserId = id, Character = character }
+end
+
+-- the presence over the stub place, and what it warned
+local function presence(world)
+	local said = {}
+	local inZone = MixLineProbe.presence(world, function(reason, message)
+		table.insert(said, reason .. ": " .. message)
+	end, { inside = RoomAt.inside, box = BOX, path = PATH, names = N })
+	return inZone, said
+end
+
+-- places in the stub place
+local IN_HALL = vec(20, MAIN_Y, -50)
+local IN_DINING = vec(80, MAIN_Y, -80)
+local ON_LOWER = vec(50, LOWER_Y, -50)
+local IN_CLUB = vec(10, LOWER_Y, -10)
+local ABOVE = vec(20, 500, -50) -- over the hall, above the Building (a garden higher up the tower)
+local BELOW = vec(20, -500, -50) -- under the hall, below the Building (the ground district)
+local OFF_PLATE = vec(150, MAIN_Y, -50)
+
+-- ---------------------------------------------------------------- presence
+test("presence: in the hall's zone only on the main floor outside every room zone and inside the Building", function()
+	local inZone, said = presence(newWorld())
+	eq(inZone(player(1, IN_HALL), HALL), true, "the hall")
+	eq(inZone(player(1, vec(20, (LOW + HIGH) / 2, -50)), HALL), true, "the stair's midpoint counts as the main floor")
+	eq(inZone(player(1, IN_DINING), HALL), false, "a dining room is its own zone")
+	eq(inZone(player(1, ON_LOWER), HALL), false, "the lower floor")
+	eq(inZone(player(1, ABOVE), HALL), false, "above the Building")
+	eq(inZone(player(1, BELOW), HALL), false, "below the Building")
+	eq(inZone(player(1, OFF_PLATE), HALL), false, "off the plate at the hall's height")
+	eq(inZone(player(1, nil), HALL), false, "no character")
+	eq(#said, 0, "nothing warned")
+end)
+
+test("presence: keyed by venue zone (a room zone and a floor's rest)", function()
+	local inZone = presence(newWorld())
+	eq(inZone(player(1, IN_CLUB), CLUB), true, "in the club's room")
+	eq(inZone(player(1, IN_CLUB), LOWER_REST), false, "the club's room is not the lower floor's rest")
+	eq(inZone(player(1, ON_LOWER), LOWER_REST), true, "the lower floor's rest")
+	eq(inZone(player(1, IN_DINING), DINING), true, "in a dining room")
+	eq(inZone(player(1, IN_HALL), CLUB), false, "the hall is not the club")
+end)
+
+test("presence: without the Building's MusicRooms every player counts, warned once", function()
+	local inZone, said = presence(inst("Workspace", "Workspace", {}, {}))
+	eq(inZone(player(1, BELOW), HALL), true, "everyone counts")
+	eq(inZone(player(2, ABOVE), HALL), true, "everyone counts")
+	eq(#said >= 1, true, "warned")
+end)
+
+test("presence: a venue zone MusicRooms doesn't carry counts everyone, warned", function()
+	local inZone, said = presence(newWorld())
+	eq(inZone(player(1, BELOW), "NoSuchZone"), true, "everyone counts")
+	eq(#said, 1, "warned")
+end)
+
+test("MixPresence.building spans the plate from the dance pit to the deck's top", function()
+	local MixPresence = require("../MixPresence")
+	local plan = Plan
+	-- Kit.world's shape: plan (x, y, z) -> world (x, z, -y)
+	local box = MixPresence.building(function(x, y, z)
+		return vec(x, z, -y)
+	end, plan)
+	eq(box.min.X, 0, "west")
+	eq(box.max.X, plan.PLATE, "east")
+	eq(box.min.Z, -plan.PLATE, "north (world -Z)")
+	eq(box.max.Z, 0, "south")
+	eq(box.min.Y, plan.Z_LOWER - plan.PIT_DEPTH, "the pit's floor")
+	eq(box.max.Y, plan.Z_DECK_TOP, "the deck's top")
+end)
+
+-- ---------------------------------------------------------------- the line fed from presence
+type Rig = {
+	line: any,
+	clock: { now: number },
+	log: { string },
+	mine: { [number]: any },
+	strip: { last: any },
+	where: { [number]: any },
+	inZone: (any, string) -> boolean,
+}
+
+local function newRig(): Rig
+	local log, clock, mine, strip = {}, { now = 1000 }, {}, { last = nil }
+	local function note(entry)
+		table.insert(log, entry)
+	end
+	local decks = {
+		take = function()
+			return true
+		end,
+		setOwners = function(_, a, b)
+			note("owners:" .. tostring(a) .. "," .. tostring(b))
+		end,
+		lockHandover = function() end,
+		lockIdle = function() end,
+		capLock = function() end,
+		fadeToHouse = function() end,
+		release = function() end,
+		endsAt = function()
+			return clock.now + 90
+		end,
+		louder = function()
+			return nil
+		end,
+		heldDeck = function()
+			return nil
+		end,
+		airDeck = function()
+			return MixNames.Deck.A
+		end,
+		trackOf = function()
+			return nil
+		end,
+		destroy = function() end,
+	}
+	local line = MixLine.new({
+		decks = decks,
+		hooks = {
+			seat = function()
+				return true
+			end,
+			unseat = function(id, _, outcome)
+				note("unseat:" .. id .. ":" .. outcome)
+			end,
+			job = function()
+				return true
+			end,
+			busy = function()
+				return true
+			end,
+			may = function()
+				return true
+			end,
+		},
+		outcomes = OUTCOMES,
+		chipId = "ChipId",
+		lineWord = "ChipWord",
+		now = function()
+			return clock.now
+		end,
+		nameOf = function(id)
+			return "P" .. id
+		end,
+		bump = function()
+			return true
+		end,
+		setRated = function() end,
+		crowd = function() end,
+		distanceToSpot = function()
+			return nil
+		end,
+		publish = function(newStrip, newMine)
+			strip.last = newStrip
+			for k in mine do
+				mine[k] = nil
+			end
+			for k, v in newMine do
+				mine[k] = v
+			end
+		end,
+		say = function(reason, message)
+			note("say:" .. reason .. ": " .. message)
+		end,
+	} :: any)
+	local inZone = presence(newWorld())
+	return { line = line, clock = clock, log = log, mine = mine, strip = strip, where = {}, inZone = inZone }
+end
+
+-- one of Mix.server's ticks: every player's presence in the hall's zone, then the line's clocks
+local function tick(rig: Rig)
+	for id, at in rig.where do
+		rig.line.setInHall(id, rig.inZone(player(id, at), HALL))
+	end
+	rig.line.tick()
+end
+
+local function seatDj(rig: Rig, id: number)
+	rig.where[id] = IN_HALL
+	tick(rig)
+	rig.line.join(id)
+	rig.line.takeDecks(id)
+end
+
+local function count(log, entry)
+	local n = 0
+	for _, e in log do
+		if e == entry then
+			n += 1
+		end
+	end
+	return n
+end
+
+test("item 70: a line holder out of the hall drops after OutOfHallSeconds; one in the hall stays", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.where[2], rig.where[3] = IN_HALL, IN_HALL
+	tick(rig)
+	rig.line.join(2)
+	rig.line.join(3)
+	rig.where[2] = IN_DINING
+	tick(rig)
+	rig.clock.now += Line.OutOfHallSeconds
+	tick(rig)
+	eq(rig.mine[2] == nil or rig.mine[2].state == nil, true, "the one out of the hall left the line")
+	eq(rig.mine[3] ~= nil and rig.mine[3].place ~= nil, true, "the one in the hall keeps their place")
+end)
+
+test("item 70: a line holder above or below the Building is out of the hall too", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.where[2], rig.where[3] = ABOVE, BELOW
+	tick(rig)
+	rig.line.join(2)
+	rig.line.join(3)
+	rig.clock.now += Line.OutOfHallSeconds
+	tick(rig)
+	eq(rig.mine[2] == nil or rig.mine[2].state == nil, true, "above: dropped")
+	eq(rig.mine[3] == nil or rig.mine[3].state == nil, true, "below: dropped")
+end)
+
+test("item 71: only players in the hall vote to skip; one outside can't start or join a vote", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	for id = 11, 10 + Vote.MinVoters do
+		rig.where[id] = IN_HALL
+	end
+	rig.where[20] = ON_LOWER
+	rig.clock.now += Vote.NotBeforeSeconds + 1
+	tick(rig)
+	rig.line.voteStart(20)
+	eq(rig.strip.last.voteText, nil, "the outsider's start is refused")
+	rig.line.voteStart(11)
+	eq(rig.strip.last.voteText ~= nil, true, "an insider starts the vote")
+	eq(rig.mine[12] ~= nil and rig.mine[12].canVote, true, "an insider may vote")
+	eq(rig.mine[20] ~= nil and rig.mine[20].canVote, false, "the outsider may not")
+end)
+
+test("item 72: a B2B invite reaches a player in the hall, never one outside", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.where[5], rig.where[6] = IN_CLUB, IN_HALL
+	tick(rig)
+	rig.line.invite(1, 5)
+	eq(rig.mine[5] ~= nil and rig.mine[5].invite ~= nil, false, "no invite outside the hall")
+	rig.line.accept(5)
+	eq(count(rig.log, "owners:1,5"), 0, "the outsider is not a guest")
+	rig.line.invite(1, 6)
+	eq(rig.mine[6] ~= nil and rig.mine[6].invite ~= nil, true, "the insider is invited")
+	rig.line.accept(6)
+	eq(count(rig.log, "owners:1,6"), 1, "the insider is the guest (the host keeps deck A)")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("failed: " .. table.concat(failed, "; "))
+end
