@@ -83,3 +83,5 @@ plate and world, not about 25):
 4. **The numerics regenerate** for a club client file's hash: an Opus implementer of gust-sky runs it on gust-sky's
    branch (the movement-data procedure); numerics must come out byte-identical with only hashes and Kit reads
    changing, or it stops and reports.
+13. **Turn 1 now** (the user, 2026-11-12, after item 30 went live: "GUST move, turn 1 now"): step 1's building frame
+    lands and goes into MOONLIGHT before the 11pm reset; nothing else starts.
