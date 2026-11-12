@@ -496,8 +496,8 @@ fn reads_are_found_at_their_tiers() {
     let (got, _) = f.picks(&["studio/e/Built.luau"], None);
     assert_eq!(
         got,
-        BTreeMap::from([("d/tests/globs.py".to_owned(), Tier::Folder)]),
-        "a globbing suite is left out"
+        BTreeMap::from([("d/tests/globs.py".to_owned(), Tier::Closure)]),
+        "a file-name glob's match is left out"
     );
     let (got, result) = f.picks(&[USES_FIXTURE, FIXTURE], None);
     assert!(

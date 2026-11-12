@@ -24,10 +24,15 @@
 //! - Python imports by stem, and repo paths in string literals and `os.path.join` calls, except inside a
 //!   `sys.path.insert` or `sys.path.append` call: an import search path is not a read ([`syspath`]), and the modules
 //!   imported from it are found by stem;
-//! - sh scripts' named paths, their `VAR=` expansions, and words naming a `.luau` in a folder they name.
+//! - sh scripts' named paths, their `VAR=` expansions, and words naming a `.luau` in a folder they name;
+//! - in any of these, a file-name glob (`dir/Name*.luau`, GLOB_ANY its only placeholder) reads the files of its folder
+//!   it matches, so a changed file it doesn't match doesn't pick the suite; when it matches none, it reads the folder;
+//! - the Rust a suite builds ([`crates`]): its own script's `CRATE=<name>` line (checkset's wrapper key) reads that
+//!   workspace crate, the crates it depends on by normal and build path dependencies, transitively, read from the
+//!   tree's manifests, and the workspace-wide files.
 //!
 //! Tiers, each included in the command: direct (the suite's command or test file is the changed file), closure (reads
-//! it transitively), kit-field (below), folder (a read this can't name: a glob, a name built at run time, a `cp -R`, so
+//! it transitively), kit-field (below), folder (a read this can't name: a glob over folders, a name built at run time, a `cp -R`, so
 //! anything in that folder counts; those folders are listed but not walked), smoke (below; counted only when listed).
 //!
 //! Kit, by field: [`kitmap`] maps a diff's Kit hunks to top-level blocks. A suite that takes Kit (the `kit` source,
@@ -71,8 +76,8 @@
 //! folders), not an input of a suite that names or loads it.
 //!
 //! The Rust tools under RUST_TOOLS_PREFIX are checked by RUST_CHECK (fmt, clippy, test), never by run_suites: a path
-//! there lists no suite (but a process tool's smoke run) and gives no full-suite reason, and a diff touching one prints
-//! a reminder to run RUST_CHECK. The dashboard's tools under DASH_TOOLS have their suites: a change there no suite is
+//! there lists only the suites that build it ([`crates`]; a generator's `--check` suite) and a process tool's smoke
+//! run, gives no full-suite reason, and a diff touching one prints a reminder to run RUST_CHECK. The dashboard's tools under DASH_TOOLS have their suites: a change there no suite is
 //! found to read runs every one of them.
 //!
 //! --only matches any name containing its argument, so a selected name inside another suite's name would run that one
@@ -83,8 +88,8 @@
 //! another suite's own script reaches it; run_suites refuses by the same closure, walked in-process
 //! by [`closures`]), with a LEFT_OUT line each; then the hold's line and the landing verdict ("Landing during a hold",
 //! `apply_hold`): VERDICT_WAITS when the diff touches a Kit file, Plan.luau, studio/context/ or studio/build/, show
-//! data (the folders SHOW_GENERATOR's GENERATED_SINKS names, and the manifests in NUMERICS_TOOLS) or a numerics input,
-//! or when the answer is the full suite and the hold holds a suite; else VERDICT_LANDS. The first line stays a ready
+//! data (the folders SHOW_GENERATOR's GENERATED_SINKS names, and the manifests in NUMERICS_TOOLS), a numerics input or
+//! a Rust file a left-out suite builds (`held_builds`: the generator of what a held suite checks), or when the answer is the full suite and the hold holds a suite; else VERDICT_LANDS. The first line stays a ready
 //! run line. A hold file that can't be read is an error (exit UNREADABLE_EXIT).
 //!
 //! `--reach <suite>...` prints, for each named suite discovery finds, one line: its name, then each suite it reaches,
@@ -98,6 +103,7 @@
 //! - [`cli`]: argparse's parse of the command line;
 //! - [`analyze`]: the pure core, on a [`tree::Tree`] and the changed paths;
 //! - [`reads`] and [`suites`]: the transitive read walk and each suite's closure;
+//! - [`crates`]: the Rust a suite builds;
 //! - [`kitmap`] and [`kitreaders`]: Kit's changed blocks, fields and sections, and the suites that read them;
 //! - [`kitrule`] and [`buildread`]: BUILDER.md 3a's narrowing, and what the build reads of Kit;
 //! - [`process`]: the process scripts' own tests and smoke run, and the dashboard's suites;
@@ -119,6 +125,7 @@ pub mod buildread;
 pub mod cli;
 pub mod closures;
 pub mod consts;
+pub mod crates;
 pub mod diffs;
 pub mod discover;
 pub mod disk;

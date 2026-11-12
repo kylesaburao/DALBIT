@@ -145,6 +145,9 @@ pub const LUAU_MODULE_SUFFIXES: [&str; 5] = [".luau", ".client.luau", ".server.l
 pub const RELATIVE_REQUIRE_SUFFIXES: [&str; 3] = [LUAU_EXT, ".lua", "/init.luau"];
 /// What marks a glob over a whole tree in a placeholder path (`_add_path`).
 pub const DEEP_GLOB: &str = "**";
+/// A glob's any-run placeholder: in a literal's last component, alone among the placeholders, it reads the matching
+/// files of that folder rather than the folder.
+pub const GLOB_ANY: &str = "*";
 /// The shell's `ls-files` call that reads the whole tree (`_scan_py`).
 pub const LS_FILES: &str = "ls-files";
 

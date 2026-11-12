@@ -188,6 +188,7 @@ pub fn proof_lines(
                 takes_kit: true,
                 files,
                 reach_folders: folders,
+                built: BTreeSet::new(),
             };
             reason = kit_hit(&probe, &mut readers, kit_change.unwrap_or(&every), &all_blocks).map(|hit| hit.reason);
             note = STADIUM_NOTE;

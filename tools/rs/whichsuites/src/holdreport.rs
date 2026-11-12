@@ -160,6 +160,30 @@ pub fn hold_report(
         .map(|p| p.name.clone())
         .collect();
     let reach = suite_reach(tree, p, suite_list, &hold::selected_by(&picked, &names));
-    let blockers = hold_blockers(tree, p, changed)?;
+    let mut blockers = hold_blockers(tree, p, changed)?;
+    let out: BTreeSet<String> = hold::left_out(hold, &picked, &names, &reach)
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    blockers.extend(held_builds(tree, p, suite_list, &out, changed));
     Ok(apply_hold(&result, hold, &reach, &names, &blockers))
+}
+
+/// The changed paths a left-out suite builds ([`crate::suites::Suite::built`]), sorted: a crate a held suite's
+/// generator is built from changes what that suite checks, as a changed page under HOLD_BLOCKED_PREFIXES does, so the
+/// branch lands after the clear (`held_builds`).
+pub fn held_builds(
+    tree: &Tree<'_>,
+    p: &Patterns,
+    suite_list: &[(String, String)],
+    out: &BTreeSet<String>,
+    changed: &BTreeSet<String>,
+) -> Vec<String> {
+    let mut reader = Reader::new(tree, p);
+    let mut found = BTreeSet::new();
+    for (name, cmd) in suite_list.iter().filter(|(name, _)| out.contains(name)) {
+        let built = build_suite(tree, p, &mut reader, name, cmd).built;
+        found.extend(changed.intersection(&built).cloned());
+    }
+    found.into_iter().collect()
 }
