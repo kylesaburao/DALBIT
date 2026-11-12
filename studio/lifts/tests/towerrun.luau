@@ -12,7 +12,7 @@
 -- its bank's names. Then, run afresh beside NEEDLE, TURN: NEEDLE's data turned by a frame (brief 64 item 30.3): every
 -- part of its landings and cars stands as NEEDLE's turned about the pivot (Kit.yaw's sense checked on the mock's
 -- CFrame, which turns as Roblox's does), its car leaves' and lobby leaves' slides turned, each lobby leaf tagged to its
--- own car, and a hall call answered with its cab riding straight up.
+-- own car, a hall call answered with its cab riding straight up, and a player over that cab's floor aboard it.
 -- Run from the repo root:
 --     python3 studio/lifts/tests/towerrun.py
 -- Prints one line per check and errors on the first failure.
@@ -513,4 +513,26 @@ step(L.RideFar + 4 * L.SlideTime + L.ArrivalLoadMax)
 check(rs.DalbitLifts.Cars[turnCar]:GetAttribute("Floor") == "TURN_SKY", "the turned car stands at the sky deck")
 check(close(built[turnCar].Cab.Position, before[turnCar] + env.Vector3.new(0, 900 - 10, 0)),
 	"the turned cab moved straight up by the sky deck's level")
+-- a stand-in player over the turned cab's floor (its root's place alone, mid-jump: no part touches the Cab) is aboard
+-- that car: the lifts read its world point back into the bank's frame (NEEDLE's car, the same local numbers unturned,
+-- would not take it)
+local standIn = realNew("Model"); standIn.Name = "Player"
+local standRoot = realNew("Part"); standRoot.Name = "HumanoidRootPart"
+local cabAt = built[turnCar].Cab.Position
+standRoot.CFrame = env.CFrame.new(cabAt.X, Kit.world(0, 0, 900).Y + 1, cabAt.Z)
+standRoot.Parent = standIn
+local standHum = realNew("Humanoid"); standHum.Name = "Humanoid"
+standHum.RootPart, standHum.Health = standRoot, 100
+standHum.Parent = standIn
+standIn.Parent = workspace
+local standAttrs = {}
+local standPlayer = { Character = standIn, Name = "Rider", Parent = PlayersS,
+	GetAttribute = function(_, k) return standAttrs[k] end, SetAttribute = function(_, k, v) standAttrs[k] = v end }
+PlayersS.GetPlayers = function() return { standPlayer } end
+PlayersS.GetPlayerFromCharacter = function(_, m) return if m == standIn then standPlayer else nil end
+step(L.Scan)
+check(standAttrs[L.PlayerAttribute] == turnCar, "a player over the turned cab's floor is aboard it: "
+	.. tostring(standAttrs[L.PlayerAttribute]))
+PlayersS.GetPlayers = function() return {} end
+PlayersS.GetPlayerFromCharacter = function() return nil end
 print("towerrun: every check passed")

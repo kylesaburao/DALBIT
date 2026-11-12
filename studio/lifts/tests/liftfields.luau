@@ -77,7 +77,7 @@ test("check: LiftTowers.check takes them all against Moonlight's names and Kit's
 	eq(#valid, #IDS, "valid towers")
 end)
 
-test("towers: figures, counters, home and doors survive", function()
+test("towers: figures, counters, home, doors and a frame survive", function()
 	local plan = seoulPlan()
 	local towers = LiftFields.towers(plan, BELOW)
 	local a, goods = towers[1], towers[4]
@@ -110,6 +110,11 @@ test("towers: figures, counters, home and doors survive", function()
 		"GoodsLift_PLANT,GoodsLift_DOCK,GoodsLift_PLAZA",
 		"the goods lift's stops, lowest first"
 	)
+	eq(goods.frame, nil, "a record with no frame stays unturned")
+	local turned = seoulPlan()
+	local frame = { turn = 29.072, pivot = { x = 1900, y = -400 } } -- the tests' own
+	turned.Below.LiftFields[4].frame = frame
+	eq(LiftFields.towers(turned, BELOW)[4].frame, frame, "a record's frame survives")
 end)
 
 test("chips: only the dock and the plant level carry a staff teleport", function()
