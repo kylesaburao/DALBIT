@@ -899,3 +899,14 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     2. A spend confirm never scrolls: its price, balance and CONFIRM are always in view. Where item 136's three-row
        confirm doesn't fit the phone body, it drops the item preview, never a row of the confirm.
     3. An open STORE item on a phone uses the 124 px phone preview.
+169. **g2's open calls** (the director's calls, 2026-11-11):
+    1. BC-CARDS: the turn-end card shows the pay the player actually got (base with any VIP or DOUBLE applied), as one
+       number. A row with nothing earned is left out (no NONE, no +0). The outcome words: LEFT EARLY (a short turn) and
+       SKIPPED (removed by vote); B2B guests who leave get no card. The card lasts 15 s from the turn's end. Gamepad B
+       dismisses it (B always backs out).
+    2. Item 159: the disc shows on Kit.DjLine.MusicAreaAttribute alone; there is no second attribute. When SKIP DJ
+       can't be used, that is state only (not drawn, or disabled with its clock, per item 165), never a reason line.
+       A pending notice stays on the disc's ring until the player opens the panel.
+    3. The Studio viewport override confines the house HUDs only; Roblox's chat and jump button aren't moved, and a
+       capture says so. A house HUD the override doesn't reach yet (MENU) is routed through it when its screen is next
+       checked.
