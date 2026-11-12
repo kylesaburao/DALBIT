@@ -16,6 +16,8 @@ keepout = { path = "../keepout" }
 kit = { path = "../kit" }
 luaupage = { path = "../luaupage" }
 planar = { path = "../planar" }
+# The per-element diff report against the committed page (`diff`).
+plandiff = { path = "../plandiff" }
 poly = { path = "../poly" }
 pyrandom = { path = "../pyrandom" }
 seoul-core = { path = "../seoul-core" }
