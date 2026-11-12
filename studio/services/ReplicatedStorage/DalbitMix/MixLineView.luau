@@ -48,6 +48,8 @@ export type Strip = {
 	result: string?, -- DJ SKIPPED or VOTE FAILED, until resultEndsAt
 	resultEndsAt: number?,
 	played: string?, -- the track keys on air this turn, joined by MixLineNames.Encoding.PlayedSeparator
+	capEndsAt: number?, -- the server time the running turn reaches its cap (MixLineRules.capSeconds), nil with no turn or
+	-- once its handover began
 }
 export type Mine = {
 	state: string?, -- a MixNames.LineState name, nil for a stranger
@@ -123,7 +125,12 @@ function MixLineView.strip(line: Line, now: number, result: Result?): Strip
 		result = nil,
 		resultEndsAt = nil,
 		played = nil,
+		capEndsAt = nil,
 	}
+	local turn = line.turn
+	if turn ~= nil and not turn.handover then
+		strip.capEndsAt = turn.startedAt + MixLineRules.capSeconds(line)
+	end
 	if result ~= nil and now < result.endsAt then
 		strip.result, strip.resultEndsAt = result.word, result.endsAt
 	end
@@ -197,6 +204,7 @@ function MixLineView.stripOf(get: (string) -> unknown): Strip
 		result = str(get, S.Result),
 		resultEndsAt = num(get, S.ResultEndsAt),
 		played = str(get, S.Played),
+		capEndsAt = num(get, S.CapEndsAt),
 	}
 end
 

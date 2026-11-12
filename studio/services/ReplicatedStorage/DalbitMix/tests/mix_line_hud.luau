@@ -311,6 +311,27 @@ test("every word the HUD draws is upper case and free of the middle dot", functi
 	end
 end)
 
+-- the director's call 2 (BC-DJ-8): the strip carries the turn cap's end, so the DJ panel's header shows TURN CAP from it
+test("cap: the strip carries the running turn's cap end, none with no turn or once its handover began", function()
+	local MixLineRules = require("../MixLineRules")
+	local line = MixLineRules.new()
+	for _, id in { 1, 2 } do
+		MixLineRules.setInHall(line, id, true, 0)
+	end
+	expect(MixLineView.strip(line, 0, nil).capEndsAt == nil, "an idle booth has a cap")
+	MixLineRules.join(line, 1, 0)
+	MixLineRules.takeDecks(line, 1, 0)
+	local cap = MixLineRules.capSeconds(line)
+	expect(
+		MixLineView.strip(line, 10, nil).capEndsAt == cap,
+		"the running turn's cap end is not its start plus the cap"
+	)
+	MixLineRules.join(line, 2, 5)
+	MixLineRules.tick(line, cap)
+	expect(MixLineView.strip(line, cap, nil).capEndsAt == nil, "a turn handing over still shows a cap")
+	expect(strip({ [S.CapEndsAt] = 1234 }).capEndsAt == 1234, "stripOf does not read CapEndsAt")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
