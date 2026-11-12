@@ -1088,3 +1088,8 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
        it. A font or size change re-measures it.
     3. A PaneHeader title stays on one line; the longest real catalogue name must fit at every size, and only a longer
        name truncates at its end.
+187. **The phone rail sits flush to the safe-area inset** (the user, 2026-11-11, asked which of two approved boards
+     the rail follows: "Flush to notch"). EdgeSlot's one margin rule, max(inset, ScreenMargin x scale), governs the rail
+     and every edge panel, so on a notched phone the rail sits at the inset as the MOON boards (PhoneShop, PhoneItem)
+     draw it. PhoneDjLine's rail one ScreenMargin inside the inset is a recorded deviation until that board is next
+     redrawn; the DJ LINE panel moves 11.2 px right at 844 x 390.
