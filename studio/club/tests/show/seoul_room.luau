@@ -7,8 +7,8 @@
 -- ranks and senses unchanged by them; on the plan with two wall rows added, the rig's and the towers' domains keep their
 -- places and the wall's follow them, ahead of the two rings; the fixtures (one RoomLed fixture per domain, each bar's BindingKey its
 -- azimuth-order sample); the keys (each reveal's BindingKey its azimuth-order sample, the washes' and the cabinets'); every
--- scene's arch row moving RoomLed's levels for the rig's, the bars' and the reveals' domains on a real session's frames; a
--- forced scene reaching the frame's room row and clearing back to the plan; the strips' level passing the knee at a real
+-- scene's arch row moving RoomLed's levels for the rig's, the bars' and the reveals' domains on a real session's frames
+-- (but its one ACCEPTED_DARK domain, an exact match); a forced scene reaching the frame's room row and clearing back to the plan; the strips' level passing the knee at a real
 -- track's biggest energy, which itself never does; the blasts' emitters (StadiumBlastsPlan) and no haze zones; every
 -- Kit-sourced value (the rows, semantic, flash, beats a bar, every family's params) ECLIPSE's own, as EclipseRoom builds
 -- them over the house Plan; and the venue's RoomShow compiling on a logged stadium track through the venue session
@@ -26,6 +26,7 @@ local SeoulManifest = require("../../client/SeoulManifest")
 local EclipseManifest = require("../../client/EclipseManifest")
 local BeatMap = require("../../client/Show/BeatMap")
 local RoomNames = require("../../client/Show/RoomNames")
+local ShowNames = require("../../client/Show/ShowNames")
 local RoomShow = require("../../client/Show/RoomShow")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local StadiumBlastsPlan = require("../../client/StadiumBlastsPlan")
@@ -506,7 +507,8 @@ end)
 -- the song times a scene's levels are compared at: base plus LEVEL_TIMES and, for an alternate row, the middle of each
 -- bank pulse after base over the row's periodBeats (a pulse alternateWidth beats from its subdivision's start, one
 -- every alternateEvery beats, from the forced cue's start on the track's beat clock): every bank lit at least once, so
--- a domain whose samples sit in one bank (a single light) is seen lit as well as dark
+-- a domain whose samples sit in one bank (a single light) is seen lit as well as dark; for a barfill row, probes across
+-- the whole cue instead, so every sample's ramp is seen
 local function probeTimes(
 	stepper: VenueStep.Stepper,
 	key: string,
@@ -520,6 +522,23 @@ local function probeTimes(
 		table.insert(times, base + dt)
 	end
 	local arch = ROWS[scene].arch
+	if arch.field == RoomNames.ArchField.Barfill then
+		-- a barfill sample ramps over barfillEdge / (1 + barfillEdge) of the cue's progress: probes at half that
+		-- across the whole cue put one inside every sample's ramp, however few samples a domain has
+		VenueStep.begin(stepper, key, base, duration, true, scene)
+		local room = VenueStep.frame(stepper).room
+		assert(room ~= nil, scene .. ": no room frame at the probes' base")
+		local ctx = room.context
+		local edge = ROOM.arch.params.barfillEdge
+		local step = edge / (1 + edge) / 2
+		for k = 1, math.ceil(1 / step) - 1 do
+			local t = BeatMap.timeAt(beats, ctx.cueStartBeat + k * step * (ctx.cueEndBeat - ctx.cueStartBeat))
+			if t ~= nil and t >= 0 and t < duration then
+				table.insert(times, t)
+			end
+		end
+		return times
+	end
 	if arch.field ~= RoomNames.ArchField.Alternate then
 		return times
 	end
@@ -538,10 +557,27 @@ local function probeTimes(
 	return times
 end
 
+-- the one path domain a scene's row is accepted to leave dark, by scene: an exact match, so any other dark domain, or
+-- this one in another scene, still fails, and the accepted domain moving fails too until its entry goes.
+-- fracture's broken_orbit: ArchLooks.keyed appends the gap index last, so its FNV-1a hash barely moves between gaps and
+-- the gaps hardly redraw, leaving this short SKY GATE line dark at every probe. Brief 64 item 29 accepts it (the
+-- user, 2026-11-11: "Accept until next pass"); the entry ends when the next pass decides the ArchLooks hash-order fix.
+local ACCEPTED_DARK: { [ShowTypes.SceneId]: string } = {
+	[ShowNames.SceneId.Fracture] = "house.SkyGate.chamfer_line.004",
+}
+for scene, id in ACCEPTED_DARK do
+	assert(ROWS[scene] ~= nil, "an accepted dark domain's scene has a room row: " .. scene)
+	local found = false
+	for _, row in TOWER_ROWS do
+		found = found or row.id == id
+	end
+	assert(found, "an accepted dark domain is a tower row: " .. id)
+end
+
 -- every scene's row, forced on a real session's frames: which of the fixtures' levels move over its probe times. RoomLed's
 -- table on its own bus is what the stadium's strips read. A row whose intensity is at or under Show.Arch's floor is flat
 -- by ArchFields' rule (a level is floor + (intensity - floor) * shape, the floor min(floor, intensity)) on every domain,
--- ECLIPSE's too: such a scene holds its intensity, and every other scene moves every domain
+-- ECLIPSE's too: such a scene holds its intensity, and every other scene moves every domain but its ACCEPTED_DARK one
 test(
 	"each scene's arch row reaches RoomLed for the rig's, the bars' and the reveals' domains: moving, or flat under the floor",
 	function()
@@ -565,6 +601,7 @@ test(
 		local beats = if clock.ok then clock.value else error(key .. ": no beat map: " .. tostring(clock.reason))
 		local floor = Kit.ClubLife.Show.Arch.floor
 		local wrong: { string } = {}
+		local stale: { string } = {}
 		for _, scene in scenes do
 			local seen: { [string]: { number } } = {}
 			local moved: { [string]: boolean } = {}
@@ -601,9 +638,14 @@ test(
 				end
 			end
 			local strips = 0
+			local dark: { string } = {}
 			for _, f in fx.led.LedWalls do
-				if f.key ~= SeoulRoom.BarDomain and f.key ~= SeoulRoom.RevealDomain and moved[f.key] == true then
-					strips += 1
+				if f.key ~= SeoulRoom.BarDomain and f.key ~= SeoulRoom.RevealDomain then
+					if moved[f.key] == true then
+						strips += 1
+					else
+						table.insert(dark, f.key)
+					end
 				end
 			end
 			local barsMoved = moved[SeoulRoom.BarDomain] == true
@@ -621,14 +663,25 @@ test(
 					tostring(sharesMoved)
 				)
 			)
-			local right = written == #times
-				and strips == (if flat then 0 else PATHS)
-				and barsMoved == not flat
-				and revealsMoved == not flat
+			local accepted = ACCEPTED_DARK[scene :: ShowTypes.SceneId]
+			if not flat and accepted ~= nil and moved[accepted] == true then
+				table.insert(stale, scene .. " " .. accepted)
+			end
+			-- a flat row leaves every path domain dark; any other leaves none, or exactly its accepted one
+			local darkRight = if flat
+				then strips == 0
+				else #dark == (if accepted ~= nil then 1 else 0) and (accepted == nil or dark[1] == accepted)
+			local right = written == #times and darkRight and barsMoved == not flat and revealsMoved == not flat
 			if not right then
-				table.insert(wrong, scene)
+				table.insert(wrong, scene .. " (dark: " .. table.concat(dark, " ") .. ")")
 			end
 		end
+		-- an accepted dark domain that now moves fails, so its ACCEPTED_DARK entry can't go stale silently
+		eq(
+			#stale,
+			0,
+			"accepted dark domains that move, whose ACCEPTED_DARK entry goes (" .. table.concat(stale, ", ") .. ")"
+		)
 		eq(#wrong, 0, "scenes that don't reach their domains (" .. table.concat(wrong, ", ") .. ")")
 		eq(#said, 0, "warnings (" .. table.concat(said, "; ") .. ")")
 	end
