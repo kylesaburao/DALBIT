@@ -367,6 +367,18 @@ test("a pack in the pane: BUY R$ n on the ROBUX main role, opening Roblox's prom
 	eq(m.phase, MoonPaneRules.Phase.Waiting, "Roblox's prompt is the confirm")
 end)
 
+-- BC-MOON-13 (States O): a pack's price row reads what the balance becomes at its right
+test("a pack in the pane: the price row's right reads 1,240 BECOMES 2,890", function()
+	local item = kitPack(false)
+	local m = MoonPaneRules.new(NAMES, M)
+	local ctx: MoonPaneRules.Ctx = { now = 0, balance = 1240, staff = false, others = {} }
+	local adds = Kit.Store.Packs[Kit.Store.PackOrder[1]].Moon
+	local want = string.format(M.BecomesFormat, "1,240", MoonRules.number(1240 + adds, M.Thousands))
+	eq(assert(MoonPaneView.view(m, item, ctx, M, false).price).right, want, "BECOMES")
+	MoonPaneRules.press(m, MoonPaneRules.Act.Buy, item, ctx)
+	eq(assert(MoonPaneView.view(m, item, ctx, M, false).price).right, M.RobloxConfirms, "Roblox's prompt open")
+end)
+
 test("a pack's gift: GIFT TO, SEND, then CONFIRM R$ n, then Roblox's prompt for the recipient", function()
 	local item = kitPack(true)
 	local m = MoonPaneRules.new(NAMES, M)

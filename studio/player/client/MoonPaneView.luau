@@ -170,6 +170,15 @@ local function browseRows(
 	return rows
 end
 
+-- a pack's price row at its right: the balance, then the balance with the pack's MOON (States O); nil for the rest
+local function becomes(item: MoonPaneRules.PaneItem, ctx: MoonPaneRules.Ctx, T: MoonRules.Words): string?
+	local adds = item.adds
+	if adds == nil then
+		return nil
+	end
+	return string.format(T.BecomesFormat, number(ctx.balance, T), number(ctx.balance + adds, T))
+end
+
 local function priceRow(
 	m: MoonPaneRules.Machine,
 	item: MoonPaneRules.PaneItem,
@@ -184,7 +193,7 @@ local function priceRow(
 		return {
 			words = priceWords(item, T),
 			dim = not item.saleable,
-			right = if m.phase == Phase.Waiting then T.RobloxConfirms else nil,
+			right = if m.phase == Phase.Waiting then T.RobloxConfirms else becomes(item, ctx, T),
 		}
 	end
 	return { words = priceWords(item, T), dim = false, right = string.format(T.YouHaveFormat, number(ctx.balance, T)) }

@@ -158,6 +158,7 @@ export type PaneItem = {
 	isNew: boolean?,
 	preview: MoonPreviewRules.Spec?,
 	extras: unknown?,
+	adds: number?, -- the MOON a pack adds (its price row reads what the balance becomes)
 }
 -- a player a gift can go to: their UserId, DisplayName and username
 export type Recipient = { id: number, name: string, user: string }
