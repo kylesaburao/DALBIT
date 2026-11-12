@@ -73,7 +73,7 @@ impl FaceKind {
 }
 
 /// What a rib end stops at (`Face`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Face {
     /// Its plane.
     pub near: Plane,

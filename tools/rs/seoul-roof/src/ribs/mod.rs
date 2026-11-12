@@ -8,6 +8,7 @@
 //! and holes) and [`lay`] (laying a run).
 
 pub mod cross;
+pub mod emit;
 pub mod face;
 pub mod follow;
 pub mod frames;
@@ -15,6 +16,9 @@ pub mod lay;
 pub mod members;
 pub mod nodes;
 pub mod parts;
+pub mod pieces;
+pub mod reads;
+pub mod reserve;
 pub mod rib;
 pub mod runs;
 pub mod stations;
