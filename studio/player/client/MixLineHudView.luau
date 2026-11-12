@@ -9,7 +9,8 @@
 -- Kit.Display through HudLook). Its lines are wrapped once when it is built (LeftStackRules.wrap) from each part's widest
 -- words (its reserve, else its words) estimated by HudLayout.estimateWidth at Kit.Display.TextAdvanceEstimate (a bound above
 -- the face's advance), in the room LeftStackRules.room leaves short of the screen's centre column, so its words being
--- measured or changing never wraps it again (item 154.3); a new room (the screen's size) wraps it again. A text part is a
+-- measured or changing within its reserve never wraps it again (item 154.3); a new room (the screen's size), or new words
+-- wider than it was wrapped for, wraps it again. A text part is a
 -- HudText label at ChipTextSize, Secondary when dim; a button is a HudChips chip ChipHeight tall in its role
 -- (MixLineCardView.buttonRole: Primary, Danger or Secondary, whose tokens give its face, ring, words and focus ring) with its
 -- words at LabelTextSize, Lit, or Unavailable when it sends nothing. The Set row is the turn-end card (MixLineCardView);
@@ -260,6 +261,8 @@ local function build(stack: Frame, row: MixLineView.Row, order: number, deps: De
 	return built
 end
 
+-- the row's new words; a part's words past the widest it was wrapped for (new words its reserve did not cover, a second
+-- invite's longer name) wrap the row again at its next lay, so it never runs past its room
 local function retext(built: Built, row: MixLineView.Row)
 	local card, drawn = row.card, built.card
 	if card ~= nil and drawn ~= nil then
@@ -272,6 +275,10 @@ local function retext(built: Built, row: MixLineView.Row)
 		elseif handle.label ~= nil then
 			HudText.text(handle.label, part.text)
 			HudText.role(handle.label, textRole(part))
+		end
+		local widest = widestOf(part, handle)
+		if widest > built.widest[i] then
+			built.widest[i], built.room = widest, NO_ROOM
 		end
 	end
 end

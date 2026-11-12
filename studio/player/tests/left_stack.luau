@@ -56,7 +56,7 @@ local C: LeftStackRules.CardSpacing = {
 	Gap = D.RowGap,
 	HeadGap = D.SectionGap,
 	WordHeight = D.MessageTextSize,
-	LineHeight = D.LabelHeight,
+	RowHeight = D.LabelHeight,
 	Hairline = D.Hairline,
 }
 
@@ -345,7 +345,7 @@ test(
 		expect(fixed.h == ticked.h, "a wider action word changed the card's height")
 		local oneLine = LeftStackRules.card(C, { 100, 120 }, { 80 }, nil, room)
 		expect(
-			oneLine.h == 2 * C.PadY + C.WordHeight + C.Gap + C.Hairline + C.Gap + C.LineHeight and not oneLine.split,
+			oneLine.h == 2 * C.PadY + C.WordHeight + C.Gap + C.Hairline + C.Gap + C.RowHeight and not oneLine.split,
 			"the card's rows: padding, the word, the hairline, a pay line"
 		)
 	end

@@ -57,7 +57,7 @@ export type RowSpacing = {
 	ChipHeight: number,
 }
 -- the turn-end card's spacing (Kit.Display): PadX PanelPadding, PadY SectionGap, Gap RowGap between its rows, HeadGap
--- SectionGap between the word and its detail, WordHeight MessageTextSize (the word's line), LineHeight LabelHeight (a detail
+-- SectionGap between the word and its detail, WordHeight MessageTextSize (the word's line), RowHeight LabelHeight (a detail
 -- or pay line), Hairline (the rule under the headline)
 export type CardSpacing = {
 	PadX: number,
@@ -65,7 +65,7 @@ export type CardSpacing = {
 	Gap: number,
 	HeadGap: number,
 	WordHeight: number,
-	LineHeight: number,
+	RowHeight: number,
 	Hairline: number,
 }
 -- a width and height, reference px
@@ -179,12 +179,12 @@ function LeftStackRules.card(C: CardSpacing, head: { number }, pay: { number }, 
 	local widest = if split then math.max(word, detail) elseif detail > 0 then word + C.HeadGap + detail else word
 	local h = 2 * C.PadY + C.WordHeight
 	if split then
-		h += C.Gap + C.LineHeight
+		h += C.Gap + C.RowHeight
 	end
 	h += C.Gap + C.Hairline
 	for _, w in pay do
 		widest = math.max(widest, w)
-		h += C.Gap + C.LineHeight
+		h += C.Gap + C.RowHeight
 	end
 	if action ~= nil then
 		widest = math.max(widest, action.w)
