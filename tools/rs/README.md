@@ -21,9 +21,12 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
   folder inside it. `suites/tests/wrapper_tree_test.rs` and `suites/tests/check_target_test.rs` check it.
 - `./check.sh [--all]` runs `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` over the whole
   workspace, then `cargo test` for only the crates the change touches and their reverse dependents, stopping at the
-  first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`target`, `select`, `fmt`,
-  `clippy` or `test`) with the failing step's exit code. It passes `CARGO_BUILD_JOBS` through: set `CARGO_BUILD_JOBS=2`
-  while the director has announced a delivery regeneration (brief 62 rule 5).
+  first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`target`, `hold`, `select`,
+  `fmt`, `clippy` or `test`) with the failing step's exit code. Every cargo step runs under 8 machine-pool slots
+  (`mhold slots check`, below), with cargo's jobs and test threads capped at them; a lower `CARGO_BUILD_JOBS` or
+  `RUST_TEST_THREADS` from the environment stands: set `CARGO_BUILD_JOBS=2` while the director has announced a delivery
+  regeneration (brief 62 rule 5). When the holder can't be built or hold the slots, the line is
+  `check.sh: FAIL at hold`.
 - The `checkset` crate picks the crates (`cargo run -q -p checkset`), and check.sh prints its line first:
   - **The change** is the workspace's paths in `git diff --name-only --no-renames <base>...HEAD`, its uncommitted
     changes and its untracked files. The base is `CHECK_BASE` when set, else the merge-base with `origin/main`
@@ -72,6 +75,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `keepout` | none (library) | nothing: keep-outs for every plan generator (`docs/ops/rules.md` "Construction architecture"): `KeepOut` (owner, a named class, its solid grown by a named clearance), a `Registry` on `spatial`'s grid answering in key order with each solid prepared once, keep-out tiles for the graph (`TileGrid`, tile node ids and inputs through `graph::tile_inputs`, `TileKeepOuts`, merging), placement by construction (`clear_linear` on the prepared solids, `clear_panel`, `first_clear`) and the `violations` assertion, with one overlap predicate shared by placement and checks; serde values for the graph cache (it turns on geom's `serde` feature), pure, no I/O |
 | `kit` | none (library) | nothing; Kit's values (`studio/build/Kit.luau`, its sibling modules as `studio/gates/kit_source.py` lists them, and `Plan.luau`) read statically as typed values by path, each with a fingerprint of the source text that decides it; a value Kit only knows when it runs is a typed error naming its line; `Kit::load_module` reads another module the same way (Context.luau's finish table), and a loop's write keyed by the keys of a known table marks only those fields |
 | `luaupage` | none (library) | nothing; the generated Luau data pages every plan generator writes: a value model, a writer already in StyLua's format for the repo's `stylua.toml` (no StyLua per run), paging under a byte cap at element boundaries, and the reader (the diff report's and the Roof-first inputs') |
+| `mhold` | `mhold` (run as `tools/rs/bin/mhold`) | nothing (a new tool): the machine's caps from the cost audit of 2026-11-11: pool slots held around cargo's builds and tests (`check.sh`, the `bin/` wrappers' builds), and the machine's landing lock for `tools/land.sh` |
 | `mcheck` | `mcheck` | nothing (a new tool): the check-in tool of brief 63; each call appends one status event to its writer's journal (`<main checkout>/status/journal/<writer>.jsonl`, flock, one write, fsync) and notifies the dashboard (`tools/dash/server.py`) within 200 ms, never blocking or failing on it; `mcheck flush` copies the journals to the append-only `progress` branch, commits and pushes |
 | `mjob` | `mjob`, `mwait`, `mtargets` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does; `mtargets` is the cap on the machine's cargo targets ("mtargets" below), in this crate so `Cargo.lock`, which every code hash reads, gains no package |
 | `msizes` | `msizes` | nothing (a new tool): the Source-size and duplicate check of `docs/ops/rojo.md` "Rojo quirks": every script Rojo maps from a checkout with its Source size, compared with the place's rows |
@@ -120,6 +124,17 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 - `deadline`: a wait's `Deadline` (whole non-zero seconds), parsed from and printed as `90s`, `20m`, `2h` or bare
   seconds, so `runlog::wait_command` prints what `mwait` parses.
 - `process`: `pid_alive`, `kill -0 <pid>` run as a child process (`mstatus` and `mwait` use it).
+- `machine_lock::held_slots` and `LOCK_SLOTS_ENV` (`MOONLIGHT_LOCK_SLOTS`): a holder of several slots sets it beside
+  `MOONLIGHT_LOCK_HELD` with its count, so a child under them takes no slot of its own and sizes its threads to them
+  (1 when only `MOONLIGHT_LOCK_HELD` is set). `POOL_FILE_ENV` (`MOONLIGHT_POOL_FILE`) moves the pool for a test's runs
+  (run_suites and mhold read it).
+- `machine_lock::LandingQueue`: the machine's landing lock (`LANDING_LOCK`, `/private/tmp/moonlight-landing.lock`;
+  `LANDING_LOCK_ENV` moves it for tests). A landing joins (`join`) under the queue's mutex with the next number and a
+  ticket file of that number in `<lock>.queue/`, flocked for as long as it waits and holds, holding `<pid> <checkout>
+  <branch>`. The live ticket with the lowest number holds the lock; `Ticket::wait_turn` blocks on every live ticket
+  ahead at once and looks again when one ends, calling back with its `Position` (`landing queue: position N of M, held
+  by <holder>`: N counts the live tickets ahead, the holder's included, M the waiting ones) whenever it changed. A
+  ticket whose flock can be taken is dead and the next reader removes it; dropping a `Ticket` leaves the queue.
 - `machine_lock::lock_line` reads a log line as a lock line (`LockLine::Waiting` or `Taken` of a `Lock`: `Machine`,
   `FullSuite` or `Multi`), matching `LOCK_WAITING`, `FULL_SUITE_WAITING` and `MULTI_WAITING` by their text before the
   first field, and `LOCK_TAKEN` and `FULL_SUITE_TAKEN` whole.
@@ -172,6 +187,39 @@ with cargo's code; it never runs an older binary. A warm build is a no-op check;
   `<ref>`. Both scripts' headers give their commands. They are the record of the user's acceptance and reproduce it
   against pre-switch shas: `parity.sh` runs each compared sha's own Python gate, and `fixture.sh` the one at `<ref>`
   (`671063080`, the acceptance's base, has it); neither reads the live tree's.
+
+### mhold
+
+```
+tools/rs/bin/mhold slots <check|build> [--quiet] -- <command> [args...]
+tools/rs/bin/mhold land <checkout> <branch>
+```
+
+The caps from the cost audit of 2026-11-11 (cause 1: cargo took no pool slot while the suites did, so the machine ran
+at a load of 53 to 72 on 18 cores; cause 5: concurrent landings ran the same suites side by side). Run it through
+`tools/rs/bin/mhold`, a wrapper like `bin/which_suites` (`mhold-trees/<checkout>` in the shared folder): its own build
+takes no slot (it is the holder; a warm build is a no-op check), and its build output goes to stderr.
+
+- **`slots`** holds the profile's slots in one `Pool::take_many` call (the multi-slot rule): `check` 8
+  (`caps::CHECK_SLOTS`, a quarter of this machine's 32-slot pool), `build` 4 (`caps::BUILD_SLOTS`), at most the
+  pool's size. It runs the command with `CARGO_BUILD_JOBS` and `RUST_TEST_THREADS` capped at that count (a lower value
+  from the environment stands), `MOONLIGHT_LOCK_HELD` (its pid) and `MOONLIGHT_LOCK_SLOTS` (the count), and exits with
+  the command's code (128 plus the signal when one killed it; 125 when mhold itself failed, 2 for a bad command line).
+  **Under an ancestor's slots** (`MOONLIGHT_LOCK_HELD` set) it takes none and caps the threads at the ancestor's count
+  (`held_slots`): a nested holder that took more while its ancestor holds some would hold and wait. `--quiet` drops the
+  pool's waiting and taken lines (stdout otherwise). The pool is `MOONLIGHT_POOL_FILE`'s, else the machine's.
+  - `check.sh` runs itself again under `slots check`, so its select, fmt, clippy and test share one hold.
+  - `bin/run_suites` and `bin/which_suites` run their build phase (the tree lock, `cargo build`, the link) under
+    `slots build --quiet`, by running themselves again with `MOONLIGHT_WRAPPER_BUILD` set; the binary then runs outside
+    the hold (run_suites takes its own slots). The slots come before the tree lock, so nothing waits for that lock while
+    holding slots that its holder waits for. `suites/tests/wrapper_tree_test.rs` gives its fixtures a stand-in holder.
+- **`land`** is `tools/land.sh`'s coprocess (step 3, after which_suites' plan and before the gate): it joins the
+  landing queue (`common::machine_lock::LandingQueue`) as `<land.sh's pid> <checkout> <branch>`, prints `landing queue:
+  position N of M, held by <pid> <checkout> <branch>` when it starts waiting and whenever that changes (another landing
+  ahead ends; one that joins behind doesn't reprint it), then `landing lock taken` (`land::LANDING_TAKEN`), and holds the
+  lock until its stdin ends. land.sh holds the other end of that pipe, so the lock lasts exactly as long as land.sh,
+  however it ends; a waiter whose stdin ends leaves at once. So at most one landing on the machine runs its gate,
+  suites and Rust check at a time.
 
 ### mjob
 
@@ -522,7 +570,8 @@ rustc's strip fails under a path holding `%`). Under a lock in the shared folder
 removes each checkout folder whose checkout path no longer exists; then, under the checkout folder's own `lock`, so one
 checkout's cold build never holds up another's run, it builds, hard-links the binary to
 `which_suites-trees/<checkout>/which_suites` and runs that link. A warm build is a no-op check, about 1 s; a checkout's
-first build is cold and builds the crate and its dependencies (about 35 s under load, about 50 MB).
+first build is cold and builds the crate and its dependencies (about 35 s under load, about 50 MB). The build phase
+runs under 4 machine-pool slots (`mhold slots build`, "mhold" above), silently, before it takes the checkout's lock.
 `suites/tests/wrapper_tree_test.rs` checks the wrappers of `which_suites` and `run_suites` on two fixture checkouts.
 
 A Kit change whose every changed line is a value in a named section (`Block.Key`) runs only its own suites, the
@@ -598,7 +647,7 @@ What differed from the Python at the switch:
 - The hold is the whichsuites crate's port of hold.py (its CPython JSON errors included); a hold file that isn't
   UTF-8 stops the run with an error line, where the Python's `read_hold` raises.
 
-Beyond the Python (none of it changes a line on stdout but the first line and `KNOWN RED`):
+Beyond the Python (none of it changes a line on stdout but the first line, `KNOWN RED` and the DONE line's additions):
 - **The first line** (`summary`): before any suite runs, one line (`summary::PLAN_LINE`) with the count of suites
   selected, the sum of their last measured seconds (the times below, in whole seconds) and how many were never
   measured. It only informs: no count or time stops a run. `--list` and a hold's refusal print none. `--plan` prints
@@ -619,6 +668,9 @@ Beyond the Python (none of it changes a line on stdout but the first line and `K
   `FORCE_UNCACHEABLE`, the gate's two suites). Every closure file is scanned, the shared infrastructure included; the
   rule is static, with no exemption list. A pure formatter or linter (stylua, selene, luau-lsp) found the same way
   doesn't stop caching: the key holds its binary by content, its `--version` and its configuration files.
+- **Cache counts** (unless `--no-cache`): the DONE line ends on `, <hits> cached, <ran> run` (after any known reds), so
+  a caller that keeps only that line (`tools/land.sh`) reads how well the cache did; `parity::mask` drops it, so a
+  cached run and a fresh one still compare alike.
 - **Known reds** (`--known-red`): a FAIL whose key has a FAIL stored at a commit on `main` (its key files all as that
   commit has them) prints `KNOWN RED on main <sha>: <name>` in place of its FAIL line, counts as `, N known red on main`
   in the DONE line and doesn't fail the run.

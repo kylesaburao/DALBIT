@@ -1,7 +1,10 @@
 //! The wrapper in `tools/rs/bin` whose `CRATE=` line names this test's crate runs the build of its own checkout and
 //! clears the folders of checkouts that are gone. Two fixture checkouts, A and B, each a git repo with a `tools/rs`
 //! workspace whose library crate `marker` holds the checkout's name and whose crate of this test's name prints it from
-//! the wrapper's binary, both written before any build, share one private target folder (`CARGO_TARGET_DIR`).
+//! the wrapper's binary, both written before any build, share one private target folder (`CARGO_TARGET_DIR`). The
+//! wrapper builds under its holder (its `HOLD=` line, `bin/mhold`), so each fixture also has a copy of the real holder
+//! wrapper and a stand-in of the holder's crate that runs the command after `--` and takes no slot: the machine's pool
+//! is never touched.
 //!
 //! - `each_checkout_runs_its_own_build`: running the real wrapper in A, B, A, B, each run prints its own checkout's
 //!   name and nothing on stderr. It catches a shared cargo target: cargo's unit for a workspace crate is the same in
@@ -56,6 +59,13 @@ const REFUSAL_OWN: &str = "or use a folder of your own";
 const GIT_CEILING_ENV: &str = "GIT_CEILING_DIRECTORIES";
 /// git's variables that name a repo outright, removed so a run outside any repo stays outside one.
 const GIT_REPO_ENVS: [&str; 2] = ["GIT_DIR", "GIT_WORK_TREE"];
+/// The wrapper's line naming its holder, a wrapper beside it in the workspace.
+const HOLD_KEY: &str = "HOLD=";
+/// The holder's stand-in: runs the command after this argument with the holder's environment as it is.
+const HOLD_STAND_IN: &str = "fn main() {\n    let args: Vec<std::ffi::OsString> = std::env::args_os().collect();\n    \
+    let start = args.iter().position(|a| a == \"--\").map_or(args.len(), |i| i + 1);\n    let status = \
+    std::process::Command::new(&args[start]).args(&args[start + 1..]).status().unwrap();\n    \
+    std::process::exit(status.code().unwrap_or(1));\n}\n";
 /// The fixture's library crate, which holds the checkout's name.
 const MARKER: &str = "marker";
 /// The fixture checkouts, in the order of the first runs: B's first run is the one a shared target gets wrong.
@@ -84,6 +94,10 @@ struct Wrapper {
     tmp_link: String,
     tmp_real: String,
     refused_exit: i32,
+    /// The holder wrapper's path in the workspace, its crate and its binary.
+    hold: String,
+    hold_crate: String,
+    hold_bin: String,
 }
 
 /// The real workspace, `tools/rs`: the parent of this crate's folder.
@@ -110,7 +124,13 @@ fn wrapper() -> Wrapper {
         let Ok(text) = fs::read_to_string(&path) else { continue };
         if value(&text, CRATE_KEY).as_deref() == Some(krate) {
             let named = |key: &str| value(&text, key).unwrap_or_else(|| panic!("{} has no {key} line", path.display()));
+            let hold = named(HOLD_KEY);
+            let hold_text = fs::read_to_string(workspace().join(&hold)).unwrap();
+            let hold_named = |key: &str| value(&hold_text, key).unwrap_or_else(|| panic!("{hold} has no {key} line"));
             return Wrapper {
+                hold_crate: hold_named(CRATE_KEY),
+                hold_bin: hold_named(BIN_KEY),
+                hold,
                 file: path.file_name().unwrap().to_string_lossy().into_owned(),
                 bin: named(BIN_KEY),
                 trees: named(TREES_KEY),
@@ -140,8 +160,29 @@ fn checkout(root: &Path, name: &str, wrapper: &Wrapper) -> PathBuf {
     let rs = top.join("tools/rs");
     write(
         &rs.join("Cargo.toml"),
-        &format!("[workspace]\nresolver = \"3\"\nmembers = [\"{MARKER}\", \"{krate}\"]\n"),
+        &format!(
+            "[workspace]\nresolver = \"3\"\nmembers = [\"{MARKER}\", \"{krate}\", \"{}\"]\n",
+            wrapper.hold_crate
+        ),
     );
+    write(
+        &rs.join(&wrapper.hold_crate).join("Cargo.toml"),
+        &format!(
+            "[package]\nname = \"{}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[[bin]]\nname = \"{}\"\n\
+             path = \"src/main.rs\"\n",
+            wrapper.hold_crate, wrapper.hold_bin
+        ),
+    );
+    write(&rs.join(&wrapper.hold_crate).join("src/main.rs"), HOLD_STAND_IN);
+    write(
+        &rs.join(&wrapper.hold),
+        &fs::read_to_string(workspace().join(&wrapper.hold)).unwrap(),
+    );
+    fs::set_permissions(
+        rs.join(&wrapper.hold),
+        fs::metadata(workspace().join(&wrapper.hold)).unwrap().permissions(),
+    )
+    .unwrap();
     fs::copy(workspace().join(TOOLCHAIN_FILE), rs.join(TOOLCHAIN_FILE)).unwrap();
     write(
         &rs.join(MARKER).join("Cargo.toml"),
