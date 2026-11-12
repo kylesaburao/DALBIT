@@ -2,11 +2,13 @@
 //! edges, each edge's ends mitred with its neighbours. The section is a [`Profile`] of the corner lift `f`: a chamfer
 //! edge lifts 1 at its ends and 1.35 at its middle; a main edge samples its ends and, when `liftLen` is positive, six
 //! steps in from each end, lifted quadratically toward a chamfer neighbour; a return (`'r'`) keeps the lift its run
-//! arrives with; an open run (`'x'`) is skipped, so the ring stops either side of it.
+//! arrives with; an open run (`'x'`) is skipped, so the ring stops either side of it. Each segment (an edge's sample
+//! row to the next) is recorded whole ([`Prim::RingSegment`]) before its quads.
 
-use super::Tower;
 use super::poly::{Edge, EdgeTag, Poly, edges};
-use super::quad::{P3, quad};
+use super::prim::SEGMENT_CORNERS;
+use super::quad::{P3, quad_tris};
+use super::{Prim, Tower};
 use crate::Result;
 use crate::names::Mat;
 
@@ -106,9 +108,10 @@ impl Tower {
             }
             let m0 = mit(fs[f.prev].n, f.n);
             let m1 = mit(f.n, fs[f.next].n);
-            let rows: Vec<[P3; PROFILE_POINTS]> = samples(&fs, f, lift_len)
-                .into_iter()
-                .map(|[s, lift]| {
+            let sampled = samples(&fs, f, lift_len);
+            let rows: Vec<[P3; PROFILE_POINTS]> = sampled
+                .iter()
+                .map(|&[s, lift]| {
                     prof(lift).map(|[o, dy]| {
                         // The study's exact tests: the ends take the mitres.
                         if s == 0.0 {
@@ -125,11 +128,20 @@ impl Tower {
                     })
                 })
                 .collect();
-            for pair in rows.windows(2) {
+            for (pair, lifts) in rows.windows(2).zip(sampled.windows(2)) {
                 let (r0, r1) = (&pair[0], &pair[1]);
+                let mut corners = [[0.0; 3]; SEGMENT_CORNERS];
+                corners[..PROFILE_POINTS].copy_from_slice(r0);
+                corners[PROFILE_POINTS..].copy_from_slice(r1);
+                self.prims.push(Prim::RingSegment {
+                    mat,
+                    tag: self.cursor.peek()?,
+                    corners,
+                    lifted: lifts.iter().any(|[_, lift]| *lift != 0.0),
+                });
                 for q in 0..PROFILE_POINTS {
                     let q1 = (q + 1) % PROFILE_POINTS;
-                    quad(self, mat, r0[q], r1[q], r1[q1], r0[q1], None)?;
+                    quad_tris(self, mat, r0[q], r1[q], r1[q1], r0[q1], None)?;
                 }
             }
         }

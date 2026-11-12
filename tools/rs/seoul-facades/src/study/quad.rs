@@ -1,9 +1,9 @@
 //! Ports `quad` (html line 268): two triangles p0, p1, p2 and p0, p2, p3 with one normal, from p0, p1, p2 or, when
 //! those three are collinear, from p0, p2, p3 (a zero-area quad keeps its triangles, with a zero normal), and the
-//! texture coordinates when given.
+//! texture coordinates when given. A direct call is recorded whole ([`Prim::Quad`]).
 
 use super::jsmath::js_hypot;
-use super::{Tagged, Tower, Tri};
+use super::{Prim, Tagged, Tower, Tri};
 use crate::Result;
 use crate::names::Mat;
 
@@ -33,8 +33,21 @@ fn cross(a: P3, b: P3) -> P3 {
     ]
 }
 
-/// `quad(tb(mat), p0, p1, p2, p3, uvs)`: the two triangles into `mat`'s key, each tagged by the tower's cursor.
+/// `quad(tb(mat), p0, p1, p2, p3, uvs)` called directly: records the call ([`Prim::Quad`]), then draws its two
+/// triangles ([`quad_tris`]).
 pub fn quad(t: &mut Tower, mat: Mat, p0: P3, p1: P3, p2: P3, p3: P3, uvs: Option<Uvs>) -> Result<()> {
+    let tag = t.cursor.peek()?;
+    t.prims.push(Prim::Quad {
+        mat,
+        tag,
+        p: [p0, p1, p2, p3],
+    });
+    quad_tris(t, mat, p0, p1, p2, p3, uvs)
+}
+
+/// The two triangles of `quad(tb(mat), p0, p1, p2, p3, uvs)` into `mat`'s key, each tagged by the tower's cursor, with
+/// no record: `prism` and `ring` draw through it and record their own calls.
+pub(crate) fn quad_tris(t: &mut Tower, mat: Mat, p0: P3, p1: P3, p2: P3, p3: P3, uvs: Option<Uvs>) -> Result<()> {
     let mut nv = cross(sub(p1, p0), sub(p2, p0));
     let mut l = js_hypot(&nv);
     if l < COLLINEAR {

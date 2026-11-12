@@ -39,7 +39,7 @@ fn canvas() -> f64 {
 }
 
 /// A glass face's texture: one of the three lit-room textures, the face's glass key.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 pub enum GlassTex {
     /// `glass0`, over `LIT[0]`.
     Glass0,
