@@ -24,8 +24,9 @@
 --       player's last JOIN or LEAVE did not take (the client's MixLinePress).
 --       Each row has a Form (how the layout draws it), a Group (Head: the header; Line: the line's rows and action; Set: the
 --       set block under the rule) and its parts. Head: Tag, the header's right side: the notice (CALL MISSED, LEFT THE DJ
---       LINE, UNLOCK), else COULDN'T JOIN, else DJ ROLE LOCKED (each at the Label tier), else 4 IN LINE (MaxCount+ past
---       MixLineConfig.Panel.MaxCount), LINE EMPTY while a player DJs, or DECKS FREE (the Hint tier); empty while loading.
+--       LINE, UNLOCK), else COULDN'T JOIN, else DJ ROLE LOCKED (each at the Label tier), else LINE PAUSED while the line is
+--       paused (the strip's closed: MixLineRules.setClosed), else 4 IN LINE (MaxCount+ past MixLineConfig.Panel.MaxCount), LINE
+--       EMPTY while a player DJs, or DECKS FREE (the Hint tier); empty while loading.
 --       Line: Next (NEXT and the name, or YOU at the head; not while called up or while an unlock is asked; nothing names the
 --       DJ), Place (YOUR PLACE and 3RD while waiting), Ask (LEAVE DJ LINE? or UNLOCK THE DJ ROLE?), Balance (MOON and 3,120 TO
 --       620), Loading (LOADING), Called (YOU'RE UP and its clock), then Line: JOIN DJ LINE (PRIMARY), LEAVE DJ LINE (asks
@@ -348,8 +349,8 @@ local function waiting(hall: Hall): number
 	return if hall.nextName ~= nil then hall.nextMore + HEAD else 0
 end
 
--- the header's tag: a notice (the server's, else the client's COULDN'T JOIN) at the label tier, else the line's state as a hint;
--- nothing while loading
+-- the header's tag: a notice (the server's, else the client's COULDN'T JOIN) at the label tier, else the line's state as a hint
+-- (LINE PAUSED while it is paused, else its count); nothing while loading
 local function tagRow(b: Build, input: Input)
 	local mine, hall, extra = input.mine, input.hall, input.extra
 	local count = waiting(hall)
@@ -363,6 +364,8 @@ local function tagRow(b: Build, input: Input)
 		words, tier = Words.CouldntJoin, Tier.Label
 	elseif extra.locked and mine.state == nil then
 		words, tier = Words.DjRoleLocked, Tier.Label
+	elseif input.strip.closed == true then
+		words = Words.LinePaused
 	elseif count > max then
 		words = string.format(Words.InLineOver, max)
 	elseif count > 0 then

@@ -1,10 +1,11 @@
 --!strict
--- Offline test of the hall player DJ's line, turn, back to back, vote and seat rules (DalbitMix/MixLineRules.luau, MixLineSeat
--- under it). Each test names the
+-- Offline test of the hall player DJ's line, turn, back to back, vote, seat and pause rules (DalbitMix/MixLineRules.luau,
+-- MixLineSeat under it). Each test names the
 -- failure it catches; every limit is read from MixConfig. Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitMix/tests/mix_line_rules.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails.
 local MixConfig = require("../MixConfig")
+local MixHallRelease = require("../MixHallRelease")
 local MixLineRules = require("../MixLineRules")
 local MixNames = require("../MixNames")
 
@@ -797,6 +798,208 @@ test(
 		expect(MixLineRules.seatOf(line, 1).phase == SeatPhase.Off, "a closed seat is still held")
 	end
 )
+
+-- ---------------------------------------------------------------- the pause (MixLineRules.setClosed, brief 61 items 146.3, 190.3)
+
+-- pauses (closed true) or resumes the line at `at`; returns the events
+local function setClosed(line: MixLineRules.Line, closed: boolean, at: number): { MixLineRules.Event }
+	local events: { MixLineRules.Event } = {}
+	MixLineRules.setClosed(line, closed, at, events)
+	return events
+end
+local function count(events: { MixLineRules.Event }, kind: string): number
+	local n = 0
+	for _, e in events do
+		if e.kind == kind then
+			n += 1
+		end
+	end
+	return n
+end
+
+test(
+	"pausing emits one LineClosed and resuming one LineOpened; setting what the line already is emits nothing",
+	function()
+		local line = hallWith({ 1 })
+		local closed = setClosed(line, true, 1)
+		expect(count(closed, Kind.LineClosed) == 1 and #closed == 1, "pausing an idle line made other events")
+		expect(#setClosed(line, true, 2) == 0, "pausing a paused line emitted again")
+		local opened = setClosed(line, false, 3)
+		expect(count(opened, Kind.LineOpened) == 1 and #opened == 1, "resuming an empty line made other events")
+		expect(#setClosed(line, false, 4) == 0, "resuming an open line emitted again")
+	end
+)
+
+test("while paused nobody is called, JOIN and LEAVE work and the order is kept", function()
+	local line = hallWith({ 1, 2, 3 })
+	setClosed(line, true, 0)
+	expect(not has(MixLineRules.join(line, 1, 1), Kind.CallUp), "a paused line called a joiner at an idle booth")
+	MixLineRules.join(line, 2, 2)
+	MixLineRules.join(line, 3, 3)
+	expect(has(MixLineRules.leaveLine(line, 2, 4), Kind.LeftLine), "LEAVE did not work in a paused line")
+	expect(MixLineRules.placeOf(line, 1) == 1 and MixLineRules.placeOf(line, 3) == 2, "the paused line's order changed")
+	expect(not has(MixLineRules.tick(line, 4 + LineCfg.CallUpSeconds), Kind.CallUp), "a tick called someone")
+	expect(MixLineRules.stateOf(line, 1) == LineState.Waiting, "the head of a paused line is not waiting")
+end)
+
+test("(a) a call outstanding at the pause is withdrawn: the player stays first with their misses", function()
+	local line = hallWith({ 1, 2 })
+	seated(line, 1, 0)
+	MixLineRules.join(line, 2, 1)
+	local at = 0
+	for _ = 1, Turns.Songs do
+		playSong(line, at)
+		at += Turns.OnAirSeconds
+	end
+	expect(MixLineRules.stateOf(line, 2) == LineState.CalledUp, "the rig's player 2 is not called up")
+	local closed = setClosed(line, true, at)
+	expect(has(closed, Kind.HandoverCancelled), "the handover begun for the withdrawn call was not cancelled")
+	expect(
+		MixLineRules.stateOf(line, 2) == LineState.Waiting and MixLineRules.placeOf(line, 2) == 1,
+		"the withdrawn player is not first and waiting"
+	)
+	expect(line.entries[2].misses == 0, "withdrawing the call counted a miss")
+	expect(has(MixLineRules.takeDecks(line, 2, at + 1), Kind.Refused), "a withdrawn call could still take the decks")
+	expect(
+		not has(MixLineRules.tick(line, at + LineCfg.CallUpSeconds), Kind.Missed),
+		"the withdrawn call ran out as a miss"
+	)
+	expect(MixLineRules.stateOf(line, 1) == LineState.OnDecks, "the DJ is not back on the decks")
+end)
+
+test("(b) a handover under way completes into the incoming DJ's turn, and nobody is called after it", function()
+	local line = hallWith({ 1, 2, 3 })
+	seated(line, 1, 0)
+	MixLineRules.join(line, 2, 1)
+	MixLineRules.join(line, 3, 1)
+	local at = 0
+	for _ = 1, Turns.Songs do
+		playSong(line, at)
+		at += Turns.OnAirSeconds
+	end
+	expect(has(MixLineRules.takeDecks(line, 2, at), Kind.TookDecks), "the called-up player could not take the decks")
+	local closed = setClosed(line, true, at + 1)
+	expect(not has(closed, Kind.HandoverCancelled), "the pause unwound a handover under way")
+	local ended = find(MixLineRules.onAir(line, at + 2), Kind.TurnEnd)
+	expect(ended ~= nil and ended.id == 1 and ended.outcome == Outcome.Completed, "the outgoing turn did not complete")
+	expect(MixLineRules.djOf(line) == 2, "the incoming DJ did not take the turn")
+	at += 2
+	for _ = 1, Turns.Songs do
+		local events = MixLineRules.tick(line, at + Turns.OnAirSeconds)
+		expect(not has(events, Kind.CallUp) and not has(events, Kind.HandoverBegan), "a paused line called the next")
+		at += Turns.OnAirSeconds
+		expect(not has(MixLineRules.onAir(line, at), Kind.CallUp), "a paused line called the next at a song")
+	end
+	expect(MixLineRules.djOf(line) == nil, "the incoming DJ's spent turn did not end at their next song")
+	expect(MixLineRules.stateOf(line, 3) == LineState.Waiting, "player 3 is not waiting")
+end)
+
+test("(b) the incoming DJ leaving while paused cancels the handover and the outgoing DJ plays on", function()
+	local line = hallWith({ 1, 2 })
+	seated(line, 1, 0)
+	MixLineRules.join(line, 2, 1)
+	local at = 0
+	for _ = 1, Turns.Songs do
+		playSong(line, at)
+		at += Turns.OnAirSeconds
+	end
+	MixLineRules.takeDecks(line, 2, at)
+	setClosed(line, true, at)
+	local left = MixLineRules.leaveDecks(line, 2, at + 1)
+	expect(has(left, Kind.IncomingLeft) and has(left, Kind.HandoverCancelled), "the handover was not cancelled")
+	expect(MixLineRules.stateOf(line, 1) == LineState.OnDecks, "the outgoing DJ is not on the decks")
+end)
+
+test(
+	"closing never ends a turn before it is spent (the cap and a B2B guest's included); a spent turn ends at its next song",
+	function()
+		local line = hallWith({ 1, 2, 5 })
+		seated(line, 1, 0)
+		MixLineRules.invite(line, 1, 5, 1, true)
+		MixLineRules.accept(line, 5, 1)
+		MixLineRules.join(line, 2, 2)
+		setClosed(line, true, 3)
+		local cap = MixLineRules.capSeconds(line)
+		local capped = MixLineRules.tick(line, cap + 1)
+		expect(not has(capped, Kind.HandoverBegan) and not has(capped, Kind.TurnEnd), "the cap ended a paused turn")
+		local at = cap + 2
+		for _ = 1, Turns.Songs do
+			expect(not has(playSong(line, at), Kind.TurnEnd), "a paused turn ended before it was spent")
+			at += Turns.OnAirSeconds
+		end
+		expect(MixLineRules.djOf(line) == 1 and MixLineRules.guestOf(line) == 5, "the pair is not on the decks")
+		local next = MixLineRules.onAir(line, at)
+		local ended = find(next, Kind.TurnEnd)
+		expect(
+			ended ~= nil and ended.outcome == Outcome.Completed and ended.other == 5 and ended.carryOn ~= true,
+			"the spent turn did not end Completed at the next song"
+		)
+		expect(MixLineRules.djOf(line) == nil and not has(next, Kind.CallUp), "a new turn started in a paused line")
+		expect(MixLineRules.placeOf(line, 2) == 1, "the waiting player lost their place")
+		expect(MixHallRelease.due(true, line), "the hall did not go back to the house with the line paused")
+	end
+)
+
+test("a spent turn in a paused line ends at a house fill too, which counts no song", function()
+	local line = hallWith({ 1 })
+	seated(line, 1, 0)
+	setClosed(line, true, 1)
+	local at = 1
+	for _ = 1, Turns.Songs do
+		playSong(line, at)
+		at += Turns.OnAirSeconds
+	end
+	local filled = MixLineRules.fill(line, at)
+	local ended = find(filled, Kind.TurnEnd)
+	expect(ended ~= nil and ended.outcome == Outcome.Completed, "the fill did not end the spent turn Completed")
+	expect(not has(filled, Kind.SongCounted), "the fill that ended the turn counted a song")
+end)
+
+test("(c) resuming during a running turn calls nobody early; the call comes when the turn is due", function()
+	local line = hallWith({ 1, 2 })
+	seated(line, 1, 0)
+	setClosed(line, true, 1)
+	MixLineRules.join(line, 2, 2)
+	local opened = setClosed(line, false, 3)
+	expect(not has(opened, Kind.CallUp) and not has(opened, Kind.HandoverBegan), "resuming called someone early")
+	local due = MixLineRules.tick(line, MixLineRules.capSeconds(line))
+	local call = find(due, Kind.CallUp)
+	expect(has(due, Kind.HandoverBegan) and call ~= nil and call.id == 2, "the due turn did not call the next")
+end)
+
+test("(d) resuming with no running turn calls the first in line at once", function()
+	local line = hallWith({ 1, 2 })
+	setClosed(line, true, 0)
+	MixLineRules.join(line, 1, 1)
+	MixLineRules.join(line, 2, 2)
+	local call = find(setClosed(line, false, 3), Kind.CallUp)
+	expect(call ~= nil and call.id == 1, "resuming did not call the first in line")
+end)
+
+test(
+	"leaving the music area while waiting in a paused line is the one presence event: out past the grace drops",
+	function()
+		local line = hallWith({ 3 })
+		setClosed(line, true, 0)
+		MixLineRules.join(line, 3, 1)
+		MixLineRules.setInHall(line, 3, false, 2)
+		MixLineRules.tick(line, 2 + LineCfg.OutOfHallSeconds - 1)
+		expect(MixLineRules.stateOf(line, 3) == LineState.Waiting, "the place ended before the grace")
+		local dropped = find(MixLineRules.tick(line, 2 + LineCfg.OutOfHallSeconds), Kind.Dropped)
+		expect(dropped ~= nil and dropped.id == 3, "a paused line kept a player out past the grace")
+	end
+)
+
+test("a B2B guest leaving mid-turn in a paused line returns the decks to the host, as in an open one", function()
+	local line = hallWith({ 1, 5 })
+	seated(line, 1, 0)
+	MixLineRules.invite(line, 1, 5, 1, true)
+	MixLineRules.accept(line, 5, 1)
+	setClosed(line, true, 3)
+	expect(has(MixLineRules.leaveDecks(line, 5, 4), Kind.GuestLeft), "the guest could not leave")
+	expect(MixLineRules.djOf(line) == 1 and MixLineRules.guestOf(line) == nil, "the host lost the decks")
+	expect(MixLineRules.stateOf(line, 5) == nil, "the guest still holds a place")
+end)
 
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then

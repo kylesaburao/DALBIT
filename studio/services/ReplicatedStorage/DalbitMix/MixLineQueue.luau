@@ -4,9 +4,14 @@
 -- handover: MixLineTurn.advance runs after them.
 --   join(line, id, now, events), leave(line, id, events), dequeue(line, id)
 --   placeOf(line, id), ordinal(n) (3RD), placeText(line, id) (YOU ARE 3RD), stateOf(line, id) (a MixNames.LineState name, nil for a stranger)
---   hasCallable(line), anyCalled(line), callNext(line, now, events) (calls the first waiting player who is not at the decks, when
---   nobody is called and the decks are free or handing over), expireCalls(line, now, events) (a miss goes to the back once, a
---   second drops), drop(line, id, reason, events)
+--   hasCallable(line) (a waiting player the line may call: none while it is paused), anyCalled(line), callNext(line, now, events)
+--   (calls the first waiting player who is not at the decks, when the line is open, nobody is called and the decks are free or
+--   handing over), expireCalls(line, now, events) (a miss goes to the back once, a second drops), drop(line, id, reason, events)
+--   setClosed(line, closed, now, events) -- pauses (closed true) or resumes the line; a change emits LineClosed or LineOpened
+--       (at = now), setting what it already is emits nothing. Pausing withdraws an outstanding call: the player called stays
+--       where they are in the line with their misses, waiting. While paused the line treats itself as empty for calling: nobody
+--       is called (callNext) and hasCallable is false, so no handover begins and one left with nobody called is cancelled
+--       (MixLineTurn.advance). JOIN and LEAVE work and the order is kept. MixLineRules.setClosed states the whole rule.
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineQueue. Tested through tests/mix_line_rules.luau.
 local MixConfig = require("./MixConfig")
 local MixLineData = require("./MixLineData")
@@ -33,6 +38,9 @@ function MixLineQueue.dequeue(line: Line, id: number)
 end
 
 function MixLineQueue.hasCallable(line: Line): boolean
+	if line.closed == true then
+		return false
+	end
 	for _, id in line.queue do
 		if not isPair(line, id) then
 			return true
@@ -52,7 +60,7 @@ end
 
 function MixLineQueue.callNext(line: Line, now: number, events: { Event })
 	local t = line.turn
-	if (t ~= nil and not t.handover) or line.incoming ~= nil or MixLineQueue.anyCalled(line) then
+	if line.closed == true or (t ~= nil and not t.handover) or line.incoming ~= nil or MixLineQueue.anyCalled(line) then
 		return
 	end
 	for _, id in line.queue do
@@ -62,6 +70,22 @@ function MixLineQueue.callNext(line: Line, now: number, events: { Event })
 			emit(events, { kind = Kind.CallUp, id = id, at = now, expiresAt = now + LineCfg.CallUpSeconds })
 			return
 		end
+	end
+end
+
+function MixLineQueue.setClosed(line: Line, closed: boolean, now: number, events: { Event })
+	if (line.closed == true) == closed then
+		return
+	end
+	if closed then
+		line.closed = true
+		for _, entry in line.entries do
+			entry.calledAt = nil
+		end
+		emit(events, { kind = Kind.LineClosed, at = now })
+	else
+		line.closed = nil
+		emit(events, { kind = Kind.LineOpened, at = now })
 	end
 end
 

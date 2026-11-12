@@ -1,8 +1,8 @@
 --!strict
 -- Offline test of the DJ LINE panel's content model (DalbitMix/MixLinePanel.luau, brief 61 items 159, 165 and 169.2; the DjLine
--- board's states 1 to 21): the tag (the count, LINE EMPTY, DECKS FREE, a notice, COULDN'T JOIN, DJ ROLE LOCKED, nothing while
--- loading), NEXT (never the DJ; YOU at the head), YOUR PLACE, JOIN or LEAVE DJ LINE, the call-up, the bar, the role's unlocks with
--- their prices as spans of their own, the confirms, SKIP DJ (its clock before the vote opens, else not drawn), a running vote,
+-- board's states 1 to 21): the tag (the count, LINE EMPTY, DECKS FREE, LINE PAUSED, a notice, COULDN'T JOIN, DJ ROLE LOCKED,
+-- nothing while loading), NEXT (never the DJ; YOU at the head), YOUR PLACE, JOIN or LEAVE DJ LINE, the call-up, the bar, the
+-- role's unlocks with their prices as spans of their own, the confirms, SKIP DJ (its clock before the vote opens, else not drawn), a running vote,
 -- its result and the B2B invite in the set block, LOADING, with no hint or reason lines. Each row's form and group are the
 -- board's (what the layout stacks). Each test names the failure it catches; every time is read from
 -- MixConfig and every word from MixNames.Words. Run from the repo root:
@@ -452,6 +452,53 @@ test("states 12, 13 and 16: CALL MISSED, LEFT THE DJ LINE and COULDN'T JOIN take
 	local m = build(strip(), called, hall("ME", 0, true), extra(), NOW, nil, nil)
 	expect(not anyText(m, "MISS"), "a consequence hint under the call-up")
 end)
+
+test(
+	"a paused line: LINE PAUSED takes the tag as the line's state, notices win, JOIN and LEAVE stay pressable",
+	function()
+		local paused = MixLineView.stripOf(function(name: string): unknown
+			return if name == MixLineNames.Strip.Closed then true else nil
+		end)
+		expect(paused.closed == true, "the strip does not read the line's Closed attribute")
+		for _, onDecks in { false, true } do
+			local stranger = build(paused, mine(nil, Action.Join), hall("JOON", 2, onDecks), extra(), NOW, nil, nil)
+			local tag = (row(stranger, RowId.Tag) :: MixLinePanel.Row).parts[1]
+			expect(
+				tag.text == Words.LinePaused and tag.tier == Tier.Hint,
+				"the paused tag: " .. tag.text .. " " .. tag.tier
+			)
+			local join = pressable(stranger, Words.JoinLine)
+			expect(
+				join ~= nil and join.enabled and join.verb == Verb.JoinLine,
+				"JOIN is not pressable in a paused line"
+			)
+			expect(
+				ids(stranger)
+					== ids(build(strip(), mine(nil, Action.Join), hall("JOON", 2, onDecks), extra(), NOW, nil, nil)),
+				"the pause changed the rows"
+			)
+		end
+		local e = extra()
+		e.place = 1
+		local waiting = build(paused, mine(LineState.Waiting, Action.Leave), hall("ME", 0, true), e, NOW, nil, nil)
+		expect(said(waiting, RowId.Tag) == Words.LinePaused, said(waiting, RowId.Tag))
+		local leave = pressable(waiting, Words.LeaveLine)
+		expect(leave ~= nil and leave.enabled, "LEAVE is not pressable in a paused line")
+		local told = mine(nil, Action.Join)
+		told.notice = Words.LeftLine
+		expect(
+			said(build(paused, told, hall(nil, 0, true), extra(), NOW, nil, nil), RowId.Tag) == Words.LeftLine,
+			"a notice lost the tag"
+		)
+		local locked = extra()
+		locked.locked = true
+		expect(
+			said(build(paused, mine(nil, Action.Join), hall(nil, 0, true), locked, NOW, nil, nil), RowId.Tag)
+				== Words.DjRoleLocked,
+			"DJ ROLE LOCKED lost the tag"
+		)
+	end
+)
 
 test("state 21: LOADING before the line's attributes, JOIN unavailable, an empty tag, no set block", function()
 	local s = strip()
