@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-206 -128 412 286" width="1648" height="1144" font-family="Helvetica,Arial,sans-serif" font-size="3">
+<defs>
+<g id="py"><rect x="-5" y="-5" width="10" height="10" fill="#f3dcc0" stroke="#b5651d" stroke-width="0.4"/><rect x="-1.5" y="-1.5" width="3" height="3" fill="#7a4a1c"/><circle r="0.8" fill="#f2c200"/></g>
+<g id="tt"><rect x="-4.5" y="-4.5" width="9" height="9" fill="#f3dcc0" stroke="#b5651d" stroke-width="0.25"/><rect x="-1.5" y="-1.5" width="3" height="3" fill="#7a4a1c"/></g>
+<g id="gt"><rect x="-5.25" y="-5.25" width="10.5" height="10.5" fill="#f3dcc0" stroke="#b5651d" stroke-width="0.25"/><rect x="-2" y="-2" width="4" height="4" fill="#7a4a1c"/></g>
+<g id="pl"><rect x="-1" y="-2" width="2" height="4" fill="#3f7d4a" stroke="#234" stroke-width="0.15"/></g>
+<g id="sk"><rect x="-0.9" y="-0.9" width="1.8" height="1.8" fill="#666"/><circle r="0.7" fill="#f2c200"/></g>
+<g id="lg"><rect x="-1.7" y="0" width="3.4" height="8.2" fill="#b5651d"/></g>
+<g id="bn"><rect x="-1" y="-1" width="2" height="2" fill="#333"/></g>
+<g id="tm"><rect x="-1" y="-0.5" width="2" height="1" fill="#c0392b"/></g>
+<g id="sb"><circle r="0.8" fill="#888"/></g>
+</defs>
+<rect x="-206" y="-128" width="412" height="286" fill="#fff"/>
+<text x="-202" y="-120" font-size="5" font-weight="bold">SKY GATE park SkyFloor (1,701) with LegPark1 (left leg) and LegPark2 (right leg). Top of sheet = +z, toward the stadium.</text>
+<!-- legs -->
+<rect x="-204" y="-108.2" width="41.5" height="216.4" fill="#e9e9ee"/><rect x="162.5" y="-108.2" width="41.5" height="216.4" fill="#e9e9ee"/>
+<rect x="-188" y="-23" width="25.5" height="46" fill="#fff" stroke="#445" stroke-width="0.5"/><rect x="162.5" y="-23" width="25.5" height="46" fill="#fff" stroke="#445" stroke-width="0.5"/>
+<rect x="-187.5" y="-13" width="12" height="26" fill="#d5d5dd"/><rect x="175.5" y="-13" width="12" height="26" fill="#d5d5dd"/>
+<text x="-203" y="-26">LegPark1 lobby (shell b6)</text><text x="164" y="-26">LegPark2 lobby (shell b6)</text>
+<rect x="-174" y="-22" width="9" height="2.2" fill="#b5651d"/><rect x="-174" y="19.8" width="8" height="2.2" fill="#b5651d"/><rect x="165" y="-22" width="9" height="2.2" fill="#b5651d"/><rect x="166" y="19.8" width="8" height="2.2" fill="#b5651d"/>
+<!-- ledge -->
+<rect x="-162.5" y="-108.2" width="325" height="216.4" fill="#dfe8d6" stroke="#777" stroke-width="0.5"/>
+<line x1="-162.5" y1="-108.2" x2="162.5" y2="-108.2" stroke="#4aa" stroke-width="0.8"/><line x1="-162.5" y1="108.2" x2="162.5" y2="108.2" stroke="#4aa" stroke-width="0.8"/>
+<rect x="-162" y="-108" width="54" height="216" fill="#f4f2ee"/><rect x="108" y="-108" width="54" height="216" fill="#f4f2ee"/>
+<rect x="-107.1" y="-107.1" width="214.2" height="33.3" fill="#e6d2b0"/><text x="-104" y="-76.5" fill="#765">oak deck (study)</text>
+<g fill="#f4f2ee"><rect x="-107.1" y="-73.8" width="9" height="180.9"/><rect x="98.1" y="-73.8" width="9" height="180.9"/><rect x="-98.1" y="98.1" width="196.2" height="9"/><rect x="23.4" y="-73.8" width="10.8" height="171.9"/><rect x="3.6" y="-54" width="19.8" height="14.4"/><rect x="-23.4" y="46.8" width="10.8" height="51.3"/><rect x="-98.1" y="-52.2" width="17.1" height="10.8"/></g>
+<rect x="34.2" y="-64.8" width="46.8" height="136.8" fill="#bcd3dc" stroke="#888" stroke-width="0.3"/><rect x="46.8" y="3.6" width="21.6" height="21.6" fill="#c9b79a" stroke="#666" stroke-width="0.3"/><text x="48" y="15">jeongja (b7)</text>
+<rect x="-78.3" y="-25.2" width="79.2" height="69.3" fill="#c8c8c0" stroke="#888" stroke-width="0.3"/><rect x="-78.3" y="-65.7" width="38.7" height="40.5" fill="#c8c8c0" stroke="#888" stroke-width="0.3"/><text x="-74" y="12">stone terraces and planting (b7)</text>
+<rect x="-39.6" y="-68.4" width="43.2" height="43.2" fill="#fff" stroke="#445" stroke-width="0.8"/><rect x="-32" y="-60" width="24" height="26" fill="#d5d5dd" transform="rotate(-29 -18 -46.8)"/><text x="-38" y="-70">core lobby shell (b6); LiftLobby turns square in item 30.3</text>
+<rect x="-6" y="-66.5" width="8" height="2.2" fill="#b5651d"/><rect x="-37.5" y="-30" width="9" height="2.2" fill="#b5651d"/><use xlink:href="#pl" x="1" y="-56"/><use xlink:href="#pl" x="1" y="-38"/>
+<!-- existing fittings -->
+<g><use xlink:href="#sb" x="-112" y="0"/><use xlink:href="#sb" x="-112" y="44"/><use xlink:href="#sb" x="-112" y="-44"/><use xlink:href="#sb" x="-112" y="88"/><use xlink:href="#sb" x="-112" y="-88"/><use xlink:href="#sb" x="112" y="0"/><use xlink:href="#sb" x="112" y="44"/><use xlink:href="#sb" x="112" y="-44"/><use xlink:href="#sb" x="112" y="88"/><use xlink:href="#sb" x="112" y="-88"/></g>
+<g fill="#9a9a9a"><rect x="-38.25" y="-97.4" width="9" height="2.2"/><rect x="-60.75" y="-97.4" width="9" height="2.2"/><rect x="29.25" y="-97.4" width="9" height="2.2"/><rect x="51.75" y="-97.4" width="9" height="2.2"/><rect x="23.4" y="-26.1" width="2.2" height="9"/><rect x="23.4" y="31.5" width="2.2" height="9"/></g>
+<g fill="#555"><circle cx="-67.5" cy="-104.4" r="1"/><circle cx="-45" cy="-104.4" r="1"/><circle cx="-22.5" cy="-104.4" r="1"/><circle cx="22.5" cy="-104.4" r="1"/><circle cx="45" cy="-104.4" r="1"/><circle cx="67.5" cy="-104.4" r="1"/></g><text x="-20" y="-101.5" fill="#555">telescopes, plates (b7)</text>
+<g fill="none" stroke="#777" stroke-width="0.3" stroke-dasharray="3 1.5"><rect x="-162" y="-23" width="16" height="46"/><rect x="146" y="-23" width="16" height="46"/></g>
+<!-- routes -->
+<g fill="#4a90d9" opacity="0.22"><rect x="-125" y="-106" width="12" height="212"/><rect x="113" y="-106" width="12" height="212"/><rect x="-160" y="-12" width="52" height="24"/><rect x="108" y="-12" width="52" height="24"/><rect x="-105" y="-86" width="210" height="12"/></g>
+<!-- skygate-sky: north moon-viewing courts -->
+<g><use xlink:href="#py" x="143" y="-42"/><use xlink:href="#py" x="143" y="-66"/><use xlink:href="#py" x="143" y="-90"/><use xlink:href="#py" x="-143" y="-42"/><use xlink:href="#py" x="-143" y="-66"/><use xlink:href="#py" x="-143" y="-90"/></g>
+<text x="128" y="-30" fill="#7a4a1c">moon-viewing court:</text><text x="128" y="-26.5" fill="#7a4a1c">3 pyeongsang</text><text x="-160" y="-30" fill="#7a4a1c">moon-viewing court</text>
+<rect x="128" y="-106.8" width="28" height="1.4" fill="#7a4a1c"/><rect x="-156" y="-106.8" width="28" height="1.4" fill="#7a4a1c"/>
+<!-- south courts -->
+<rect x="140" y="41" width="13" height="11" fill="#f3dcc0" stroke="#b5651d" stroke-width="0.5"/><text x="128" y="38.5" fill="#7a4a1c">tea court: kiosk, 4 tea tables</text>
+<use xlink:href="#tt" x="135" y="68"/><use xlink:href="#tt" x="151" y="68"/><use xlink:href="#tt" x="135" y="88"/><use xlink:href="#tt" x="151" y="88"/>
+<use xlink:href="#gt" x="-143" y="42"/><use xlink:href="#gt" x="-143" y="66"/><use xlink:href="#gt" x="-143" y="90"/><text x="-160" y="33" fill="#7a4a1c">baduk court: 3 game tables</text><rect x="-159" y="52" width="2.2" height="8" fill="#7a4a1c"/>
+<rect x="128" y="105.4" width="28" height="1.4" fill="#7a4a1c"/><rect x="-156" y="105.4" width="28" height="1.4" fill="#7a4a1c"/>
+<!-- planters, screens, lanterns, bins, totems -->
+<g><use xlink:href="#pl" x="158" y="-34"/><use xlink:href="#pl" x="158" y="-54"/><use xlink:href="#pl" x="158" y="-78"/><use xlink:href="#pl" x="158" y="-98"/><use xlink:href="#pl" x="128" y="-32"/><use xlink:href="#pl" x="128" y="-100"/>
+<use xlink:href="#pl" x="-158" y="-34"/><use xlink:href="#pl" x="-158" y="-54"/><use xlink:href="#pl" x="-158" y="-78"/><use xlink:href="#pl" x="-158" y="-98"/><use xlink:href="#pl" x="-128" y="-32"/><use xlink:href="#pl" x="-128" y="-100"/>
+<use xlink:href="#pl" x="158" y="34"/><use xlink:href="#pl" x="158" y="60"/><use xlink:href="#pl" x="158" y="78"/><use xlink:href="#pl" x="158" y="98"/><use xlink:href="#pl" x="128" y="32"/><use xlink:href="#pl" x="128" y="100"/>
+<use xlink:href="#pl" x="-158" y="34"/><use xlink:href="#pl" x="-158" y="66"/><use xlink:href="#pl" x="-158" y="78"/><use xlink:href="#pl" x="-158" y="98"/><use xlink:href="#pl" x="-128" y="32"/><use xlink:href="#pl" x="-128" y="100"/></g>
+<g stroke="#7a4a1c" stroke-width="0.7"><line x1="155" y1="-48" x2="155" y2="-36"/><line x1="155" y1="-72" x2="155" y2="-60"/><line x1="155" y1="-96" x2="155" y2="-84"/><line x1="-155" y1="-48" x2="-155" y2="-36"/><line x1="-155" y1="-72" x2="-155" y2="-60"/><line x1="-155" y1="-96" x2="-155" y2="-84"/><line x1="-152" y1="54" x2="-134" y2="54"/><line x1="-152" y1="78" x2="-134" y2="78"/></g>
+<g><use xlink:href="#sk" x="130" y="-54"/><use xlink:href="#sk" x="130" y="-78"/><use xlink:href="#sk" x="-130" y="-54"/><use xlink:href="#sk" x="-130" y="-78"/><use xlink:href="#sk" x="130" y="58"/><use xlink:href="#sk" x="130" y="78"/><use xlink:href="#sk" x="-130" y="54"/><use xlink:href="#sk" x="-130" y="78"/><use xlink:href="#sk" x="145" y="-26"/><use xlink:href="#sk" x="145" y="26"/><use xlink:href="#sk" x="-145" y="-26"/><use xlink:href="#sk" x="-145" y="26"/>
+<use xlink:href="#sk" x="12" y="-99"/><use xlink:href="#sk" x="-12" y="-99"/><use xlink:href="#sk" x="105" y="-92"/><use xlink:href="#sk" x="-105" y="-92"/><use xlink:href="#sk" x="5.5" y="-37.5"/><use xlink:href="#sk" x="5.5" y="-56"/></g>
+<g><use xlink:href="#bn" x="127" y="-22"/><use xlink:href="#bn" x="127" y="22"/><use xlink:href="#bn" x="-127" y="-22"/><use xlink:href="#bn" x="-127" y="22"/><use xlink:href="#bn" x="72" y="-90"/><use xlink:href="#bn" x="-72" y="-90"/>
+<use xlink:href="#tm" x="150" y="-15"/><use xlink:href="#tm" x="-150" y="-15"/><use xlink:href="#tm" x="22" y="-56"/><use xlink:href="#tm" x="0" y="-88"/></g>
+<!-- deck loungers -->
+<g><use xlink:href="#lg" x="80" y="-96.2"/><use xlink:href="#lg" x="86" y="-96.2"/><rect x="89" y="-93.5" width="3" height="3" fill="#7a4a1c"/><use xlink:href="#lg" x="95" y="-96.2"/><use xlink:href="#lg" x="101" y="-96.2"/>
+<use xlink:href="#lg" x="-80" y="-96.2"/><use xlink:href="#lg" x="-86" y="-96.2"/><rect x="-92" y="-93.5" width="3" height="3" fill="#7a4a1c"/><use xlink:href="#lg" x="-95" y="-96.2"/><use xlink:href="#lg" x="-101" y="-96.2"/></g>
+<!-- legend -->
+<g transform="translate(-202 116)"><rect x="0" y="0" width="6" height="3.5" fill="#c8c8c0"/><text x="9" y="3">study pieces, b6 shells and b7's garden (planting, stone, paving, jeongja, benches, telescopes, plates, seating wall), kept as drawn</text>
+<rect x="0" y="6" width="6" height="3.5" fill="#4a90d9" opacity="0.22"/><text x="9" y="9">12-wide routes kept empty on the forecourts and the deck; the garden's own paths (study, 9 to 10.8 wide) take no pieces</text>
+<rect x="0" y="12" width="6" height="3.5" fill="#b5651d"/><text x="9" y="15">skygate-sky furniture (pyeongsang, tea tables, game tables, kiosk, loungers, lean rails, lobby furnishing); green = new planters; red = sign totems; black = bins</text>
+<circle cx="3" cy="19.5" r="1" fill="#f2c200"/><text x="9" y="21">a Light (seokdeung or table lantern); grey discs = the study's forecourt bollards; dashed = the leg doors' canopies</text>
+<text x="0" y="27">Axes: tower-local x (left to right, LegA at -x) and z (up), studs. Open edges with glass guards at z +/-108.2. Lobby interiors are schematic: to be checked against b6 item 30.3.</text></g>
+</svg>
