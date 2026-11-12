@@ -30,3 +30,14 @@
    - every system and data set the move touches (the Plan and `plans/render_plan.py`, Kit, Build, the context, NPC paths,
      the lifts, show data and the movement-data procedure for ECLIPSE, the README sections) and who owns each;
    - the order of work and its MOONLIGHT turns.
+
+## The user's answers on gust-sky's move plan (2026-11-12; `docs/detail-notes/66/move-plan.md` section 10)
+
+1. **Placement:** "Turn with the storey": the building turns about 31 degrees to sit square in J, its lift lobby's
+   middle on GUST's axis; everything inside moves as built.
+2. **Height:** "Raise 12, fill the storey": lower floor at 2,012, main floor at 2,032.
+3. **Facade:** "Yes, as described": the building's fins go; J's faces are glazed in GUST's sky-section design with
+   near-view detail (about 2,400 parts, Rust towers), one new clear tower finish that is not plain glass; the
+   building's own glass and the study's mid ring stay.
+4. **The Sky Garden:** "Move to SKY GATE's park": its runtime moves to SKY GATE's park first, in its own brief; floor
+   181 retires.
