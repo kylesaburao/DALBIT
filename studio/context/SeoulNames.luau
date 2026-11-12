@@ -82,9 +82,10 @@ local CHUNK_SEPARATOR = "_"
 
 -- The part rows' names (docs/detail-notes/seoul/rows.md, SeoulRows), the same strings and numbers as seoul_rows.py's
 -- KEY_*, COLUMNS, SHAPE_*, FLAG_*, STREAM_*, FINISH_*, LIGHT_*, EMITTER_*, SIGN_*, ATTR_*, BOOL_* and NO_STRING
--- constants, and seoul-core's rows::names (tools/rs/seoul-core), which adds Stream.Nonatomic (the Python pages never
--- write it). Columns gives each encoded key's column positions in a row (1-based, COLUMNS' order): every cell is a
--- number, a string cell an index into the table set's Strings (NoString for an empty optional one), a boolean 0 or 1.
+-- constants, and seoul-core's rows::names (tools/rs/seoul-core), which adds Stream.Nonatomic and AttrKind's CFrame and
+-- Color3 (the Python pages never write them). Columns gives each encoded key's column positions in a row (1-based,
+-- COLUMNS' order): every cell is a number, a string cell an index into the table set's Strings (NoString for an empty
+-- optional one), a boolean 0 or 1.
 local Rows = table.freeze({
 	Key = table.freeze({
 		Models = "Models",
@@ -212,8 +213,13 @@ local Rows = table.freeze({
 	-- the Strings index of an empty optional string, and a boolean's two numbers
 	NoString = 0,
 	Bool = table.freeze({ False = 0, True = 1 }),
-	-- an attribute row's kind: its value a number, a Strings index, or a boolean's number
-	AttrKind = table.freeze({ Number = 1, String = 2, Boolean = 3 }),
+	-- an attribute row's kind: its value a number, a Strings index or a boolean's number (one value cell each), a
+	-- CFrame (PivotLength cells, a pivot's {x, y, z, yaw, pitch, roll}) or a Color3 (Rgb.Length cells {r, g, b})
+	AttrKind = table.freeze({ Number = 1, String = 2, Boolean = 3, CFrame = 4, Color3 = 5 }),
+	-- the value cells of a number, string or boolean attribute
+	AttrScalarLength = 1,
+	-- a Color3 attribute's value: Rgb.Length whole numbers from Least to Most, Color3.fromRGB's scale (the engine's)
+	Rgb = table.freeze({ Length = 3, Least = 0, Most = 255 }),
 })
 
 -- ------------------------------------------------------------------ Site (s1's seoul_site; s1 adds its names here)
