@@ -242,3 +242,92 @@ DJ jog (item 156), while batch 2 and items 155 and 158 land.
   row); items 155 and 158; BC-CARDS-1, 2, 4, 8, 9 (REJOIN) and 10; the chat rect; 154.3, 169.1 and 169.4; the jog (156).
 - g2's playtest is capturing the DJ panel, jog, rail and top stack at desktop, 844x390 and 667x375 (paths to follow for
   board-check's comparison). Board-check's MOON round (batches 1 and 2, every size) follows when the slot is free.
+
+### Round 2, the DJ panel from Play on 8766088ac (g2's playtest; Studio viewport 1115x658)
+
+Captures are under docs/61-board-check-captures/. Board-check judged from the -full files; the -crop files are cut from the
+wrong origin (R2-DJ-4).
+
+What each capture shows:
+- desktop-a-hud-closed.jpg: the top stack (ON SHIFT HOST with CLOCK OUT, FIRST NIGHT with HIDE, the SEAT 4 PARTIES
+  message) and the right rail.
+- desktop-b-dj-panel-open.jpg: the tabs panel at scale 1.34 (Metrics: tabs for widths under 1200), with pills and cards
+  hidden.
+- phone844-a-hud-closed-full.jpg: the LEFT EARLY card at the top left, the top stack, the 2-column rail and the sprint
+  disc.
+- phone844-b-dj-panel-open-full.jpg: the 750x325 Tablet-profile panel, rail hidden, the sprint disc over PLAY B.
+- phone667-b-dj-panel-open-full.jpg: the 635x325 compact panel, the sprint disc over PLAY B.
+
+Built:
+- item 158: the 844x390 panel at 750x325 in the 47 px insets, Tablet profile, BPM and TEMPO in the header;
+- the jog (156): ring lit on air, tick band, centre lines, - and +, time, cue and position notches;
+- the pinned PLAY A, PLAY B and crossfader; fine TEMPO on touch;
+- HUD elements hidden while the panel is open (155.2, 158).
+
+New fixes (sent to g2):
+- R2-DJ-1 (high) The sprint disc covers PLAY B at 844 and 667 (g2-bcdjb).
+- R2-DJ-2 (high) At 667x375 the panel is 325 tall from y about 34, inside the topbar band. PhoneCompact and Metrics:
+  635x315, from y 44 to 16 above the bottom.
+- R2-DJ-3 (medium) The LEFT EARLY card lacks its JOBS +n MOON row (Moments board).
+- R2-DJ-4 (tooling) The crops come from the wrong origin.
+
+Still different in Play (round-1 items, assumed in g2-bcdja): BC-DJ-1, 5, 6, 9, 10, 11, 13, 14 and 16.
+
+Not run: the desktop full panel (Main), which needs a viewport of 1200x640 or more.
+- g2's routing: R2-DJ-1 is in g2-bcdjb; R2-DJ-2 and BC-DJ-1, 5, 6, 9, 10, 11, 13, 14 and 16 are in g2-bcdja.
+- R2-DJ-3 is overruled by item 169: rows with nothing earned are left out.
+- R2-DJ-4 is fixed in the capture briefs.
+- The next DJ capture tries the override at 1512x855 for Main. The override only crops, so it needs a Studio viewport of
+  at least 1512x855; with today's 1115x658 it will report the limit.
+
+### Round 3, the MOON panel from Play on 5735be2e6 (batches 1 and 2; board-check's Sonnet playtest)
+
+Sizes: native 1115x658 (compact), 844x390 and 667x375 through the viewport override. Captures:
+docs/61-board-check-captures/moon2-<native|844|667>-<shop|item-short|owned|store|store-pass|album|stats|goals|events>.jpg.
+The panel measured x 16 to 720 and 316 tall at 844, and x 16 to 543 and 301 tall at 667, each beside the rail.
+
+Fixed in Play:
+- R2-1: GET MOON is reachable, as a SPEND ring.
+- R2-2.
+- R2-3: the SWAP rows are clear.
+- BC-MOON-3, in part: the GOALS count and reward are separate columns.
+- BC-MOON-4, in part: BACK and the ON TABLE/ON SHOW track sit inside the preview.
+
+Built, per tab at every size: shop, owned, store with its off-sale line, album, stats, events.
+
+Open (sent to g2):
+- R3-1 (high) At 667, SAVING OFF overprints the GOALS and EVENTS tabs, and the tab track overhangs the panel edge.
+- R3-2 (high) At 667, the card NEW pill overprints the item name.
+- R3-3 (high) At 844 and 667, the item pane stacks EQUIP and GET MOON in full-width rows, so GET MOON, n MORE MOON and
+  GIFT NEEDS MOON fall below the panel edge. PhoneItem: one row, split equally.
+- R3-4 (medium) The item info row runs the name, slot, description, price and YOU HAVE on one row at one tier. The
+  description truncates at 667.
+- R3-5 (medium) The header's edge rule is gone at every size, so the first heading butts the tab track.
+- R3-6 (medium) At native compact, STATS keeps the full height (BC-MOON-6). GOALS is one column with the right half of
+  the panel empty (BC-MOON-3's two groups).
+- R3-7 (medium) The sprint disc and the hotbar slot sit over the panel's lower right at 844 and 667.
+- R3-8 (low) A ViewportOverrideRoot child stays after the override is cleared.
+
+Not run:
+- confirm, GIFT TO and focus: in Studio the profile never loads, so ProfileApi.grantFixed refuses and nothing becomes
+  affordable;
+- the Wide layout: it needs a viewport of about 1250 or wider; the override only crops.
+
+### FAIL: the item pane at desktop on main 0ad39b4f2 (the user's report, item 179)
+
+The user found the SHOP item pane broken at desktop, on BRASS SOJU CUP:
+- SHORT 100 MOON overlaps the GET MOON ring;
+- a full-width EQUIP shows while the player is short;
+- GIFT NEEDS MOON appears as a hint line;
+- the old one-line info row (R3-4) is still there.
+
+This is a FAIL against the approved item boards (moon-ui Shop, States A to S, PhoneItem and the rest). Board-check
+missed the overlap in round 3: the round-3 native capture showed GET MOON clear of 165 MORE MOON, on a different item
+and state. g2 is rebuilding the pane from the boards. Board-check is checking every item state at all three sizes for
+the same overlap.
+- Collision (board-check's): board-check started a playtest for the item states without the director's clearance, while
+  g2's cleared MOON capture run held MOONLIGHT. It was stopped on g2's word, but it had already attached to g2's
+  running Play and cleared the ViewportOverride (844,390,1); g2 was told to retake its 844 captures. It took no
+  captures of its own, started and stopped nothing, and saved nothing. Process improvement for the director to write:
+  a playtest that finds Play already running stops and reports before any call, and every Play run is cleared by the
+  director first.
