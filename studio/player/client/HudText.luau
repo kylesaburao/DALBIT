@@ -76,6 +76,8 @@ HudText.Role = table.freeze({
 	Secondary = "Secondary",
 	Disabled = "Disabled",
 	Inverted = "Inverted",
+	Brass = "Brass",
+	Robux = "Robux",
 })
 
 -- the text sizes (Kit.Display's <Size>TextSize)

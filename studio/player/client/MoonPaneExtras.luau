@@ -135,7 +135,7 @@ local function momentRow(
 	local chip = HudChips.chip(nil, {
 		text = string.format(V.RobuxActionFormat, V.Buy, r.price),
 		kind = HudNames.ChipKind.RowAction,
-		role = HudNames.ButtonRole.Robux,
+		role = HudNames.ButtonRole.RobuxRing,
 		width = MoonPaneView.wordsWidth(string.format(V.RobuxActionFormat, V.Buy, r.price), V.SpendButtonWidth, draw.D),
 		onActivated = function()
 			local buy = e.buy

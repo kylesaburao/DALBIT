@@ -447,7 +447,10 @@ do
 	D.TextDisabled = D.Led
 	D.TextDisabledTransparency = 0.8 -- past RingTransparency: dimmer than a ring at rest, still legible as a word
 	D.TextInverted, D.TextInvertedTransparency = D.InvertInk, 0
-	D.TextRoles = "Primary,Secondary,Disabled,Inverted"
+	-- Brass and Robux: a ring spend's words in its ring's colour (the MOON panel's SPEND RING and ROBUX RING, BC-MOON-9a)
+	D.TextBrass, D.TextBrassTransparency = Kit.Palette.Brass[2], 0
+	D.TextRobux, D.TextRobuxTransparency = Kit.Palette.RobuxGreen[2], 0
+	D.TextRoles = "Primary,Secondary,Disabled,Inverted,Brass,Robux"
 	D.LineHeight = 1.2 -- a label of several lines (HudText's `lines`): a fifth of a line between them, so they read
 	                   -- apart at every text size
 end
@@ -547,7 +550,21 @@ do
 	D.ButtonRobuxMainRingLitTransparency = D.RingLitTransparency
 	D.ButtonRobuxMainFocus = robux
 	D.ButtonRobuxMainHeight = D.MainButtonHeight
-	D.ButtonRoles = "Primary,Secondary,Tertiary,Spend,Robux,Danger,SpendMain,RobuxMain"
+	-- SpendRing and RobuxRing: the MOON panel's ring spends (the States board's roles row, BC-MOON-9a): Spend and Robux
+	-- with the ring at full and the words in its colour (the Brass and Robux text roles)
+	D.ButtonSpendRingFill, D.ButtonSpendRingFillTransparency = D.Button, D.ButtonTransparency
+	D.ButtonSpendRingTextRest, D.ButtonSpendRingTextLit = "Brass", "Brass"
+	D.ButtonSpendRingRing, D.ButtonSpendRingRingTransparency = brass, 0
+	D.ButtonSpendRingRingLitTransparency = D.RingLitTransparency
+	D.ButtonSpendRingFocus = brass
+	D.ButtonSpendRingHeight = D.ChipHeight
+	D.ButtonRobuxRingFill, D.ButtonRobuxRingFillTransparency = D.Button, D.ButtonTransparency
+	D.ButtonRobuxRingTextRest, D.ButtonRobuxRingTextLit = "Robux", "Robux"
+	D.ButtonRobuxRingRing, D.ButtonRobuxRingRingTransparency = robux, 0
+	D.ButtonRobuxRingRingLitTransparency = D.RingLitTransparency
+	D.ButtonRobuxRingFocus = robux
+	D.ButtonRobuxRingHeight = D.ChipHeight
+	D.ButtonRoles = "Primary,Secondary,Tertiary,Spend,Robux,Danger,SpendMain,RobuxMain,SpendRing,RobuxRing"
 	-- the gamepad focus ring (a button's SelectionImageObject): RingWidth wide in its role's Focus colour, this many
 	-- px outside the button's edge, so a RingWidth of clear shows between it and the button's own ring
 	D.ButtonFocusGap = 2 * D.RingWidth

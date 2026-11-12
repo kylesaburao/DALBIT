@@ -105,9 +105,9 @@ end
 
 local function spendRole(item: MoonPaneRules.PaneItem, main: boolean): HudNames.ButtonRole
 	if isMoon(item) then
-		return if main then ROLE.SpendMain else ROLE.Spend
+		return if main then ROLE.SpendMain else ROLE.SpendRing
 	end
-	return if main then ROLE.RobuxMain else ROLE.Robux
+	return if main then ROLE.RobuxMain else ROLE.RobuxRing
 end
 
 local function buyButton(item: MoonPaneRules.PaneItem, T: MoonRules.Words, main: boolean): MoonPaneRules.Button
@@ -466,7 +466,7 @@ function MoonPaneView.buttonWidth(b: MoonPaneRules.Button, V: any, D: any): numb
 	if b.confirm then
 		return V.ConfirmWidth
 	end
-	local spend = b.role == ROLE.Robux or b.role == ROLE.RobuxMain or b.act == Act.GetMoon
+	local spend = b.role == ROLE.RobuxRing or b.role == ROLE.RobuxMain or b.act == Act.GetMoon
 	return MoonPaneView.wordsWidth(b.words, if spend then V.SpendButtonWidth else V.MainButtonWidth, D)
 end
 

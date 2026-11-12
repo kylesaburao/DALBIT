@@ -228,6 +228,21 @@ test("Spend is brass, Robux the Robux green and Danger the danger red: rings and
 	eq(robux.height, spend.height, "Robux as tall as Spend")
 end)
 
+-- BC-MOON-9a (the States board's roles row): SPEND RING and ROBUX RING, the MOON panel's ring spends, draw a full ring
+-- in brass or the Robux green with words in the same colour (the Brass and Robux text roles)
+test("SpendRing and RobuxRing: a full ring and words in brass and the Robux green", function()
+	for _, pair in { { Role.SpendRing, "Brass", "Brass" }, { Role.RobuxRing, "RobuxGreen", "Robux" } } do
+		local t, colour, words = tokensOf(pair[1]), pair[2], pair[3]
+		eq(paletteOf(t.ring), colour, pair[1] .. "'s ring")
+		eq(t.ringTransparency, 0, pair[1] .. "'s ring at full")
+		eq(t.textRest, words, pair[1] .. "'s words at rest")
+		eq(paletteOf(D["Text" .. words]), colour, "the " .. words .. " text role's colour")
+		eq(D["Text" .. words .. "Transparency"], 0, "at full")
+		truthy(not ButtonRoles.filled(t), pair[1] .. " is a ring, not filled")
+		eq(paletteOf(t.focus), colour, pair[1] .. "'s focus ring")
+	end
+end)
+
 test("the focus ring sits outside the button's own ring, a clear line between", function()
 	truthy(D.ButtonFocusGap > D.RingWidth, "ButtonFocusGap leaves no clear between the rings")
 end)
