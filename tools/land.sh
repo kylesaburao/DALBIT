@@ -11,14 +11,19 @@
 #      folder (named, so the director runs the Source-size check after); --director (only the director, after clearing
 #      the range itself) prints those reasons as "director cleared: <reason>" and continues;
 #   3. the gate, then the suites: tools/rs/bin/which_suites's list for the range and the hold's verdict (seconds);
-#      then the code-quality gate, once, run as its own downward `--rebaseline` (docs/BUILDER.md "Heavy runs" item 2),
-#      so a gate failure stops the landing before minutes of suites: it fails where the plain gate fails, but records
+#      then the machine's landing lock (at most one landing past its plan at a time, the rest queued in order; a
+#      waiting landing prints `landing queue: position N of M, held by <pid> <checkout> <branch>` when it starts
+#      waiting and each time that changes), held by tools/rs/bin/mhold land as land.sh's coprocess until land.sh ends
+#      (its stdin is land.sh's pipe, so a stopped or killed landing frees it); then the code-quality gate, once, run as
+#      its own downward `--rebaseline` (docs/BUILDER.md "Heavy runs" item 2), so a gate failure stops the landing
+#      before minutes of suites: it fails where the plain gate fails, but records
 #      a new file at 0 where the plain gate fails it as not in the baseline, fails on a new file with any non-zero
 #      count, and lowers each count that went down; a failure writes nothing. When it passes and the baseline it wrote
 #      differs, one commit of the baseline alone (BASELINE_SUBJECT, its body naming the files that entered, went down,
 #      left or were filled) goes on the branch before the suites, a dry run's too, so the push carries it (no suite
 #      reads the baseline, so the plan stands); then the listed suites, through tools/rs/bin/run_suites and its
-#      machine lock; then tools/rs/check.sh (fmt, clippy, test) when the range touches tools/rs/, which no suite
+#      machine lock, with --log (its .status and .times files beside suites.log, and the cache's hits and runs in its
+#      DONE line); then tools/rs/check.sh (fmt, clippy, test) when the range touches tools/rs/, which no suite
 #      checks. While a hold exists
 #      (studio/gates/hold.py, docs/BUILDER.md "Landing during a hold") its line
 #      prints before step 3; when which_suites' verdict is that the branch lands after the clear, it prints the verdict
@@ -52,6 +57,8 @@ BASELINE_FILLED="FILLED "    # a count key an entry lacked, filled from the meas
 BASELINE_SUBJECT="code-quality baseline: the landing's downward --rebaseline"
 BASELINE_LOG=baseline_commit.log
 WHICH=(tools/rs/bin/which_suites)  # builds the Rust tool from this checkout, then runs it
+LANDING_HOLDER=(tools/rs/bin/mhold)  # builds the landing lock's holder from this checkout, then runs it
+LANDING_TAKEN="landing lock taken"   # mhold's LANDING_TAKEN (tools/rs/mhold/src/land.rs): the lock is this landing's
 RUN_LINE="tools/rs/bin/run_suites"  # builds the Rust runner from this checkout, then runs it
 NO_SUITES="no suites to run"
 FULL_REASON="run the full suite: "
@@ -252,7 +259,8 @@ plan_suites() {  # which_suites for $UPSTREAM..HEAD and the hold's verdict; sets
 listed_suites() {  # runs the caller's run (plan_suites), if any; sets the caller's suites_line
   local logs=$1 rc done_line kind
   (( $#run )) || return 0
-  child ${run[@]} --cache --known-red > $logs/suites.log 2>&1  # a hit reuses a result; an unchanged FAIL on main is KNOWN RED
+  # a hit reuses a result; an unchanged FAIL on main is KNOWN RED; --log writes suites.log.status and suites.log.times
+  child ${run[@]} --cache --known-red --log $logs/suites.log > $logs/suites.log 2>&1
   rc=$?
   done_line=$(grep '^DONE' $logs/suites.log | tail -1)
   if (( rc != 0 )); then
@@ -263,6 +271,18 @@ listed_suites() {  # runs the caller's run (plan_suites), if any; sets the calle
   kind="listed by which_suites"
   [[ ${run[(Ie)--only]} == 0 ]] && kind="the full suite (which_suites: ${$(grep "^$FULL_REASON" $logs/which.txt)#$FULL_REASON})"
   suites_line="suites: ${done_line#DONE } ($kind)$hold_note"
+}
+
+landing_lock() {  # the machine's landing lock for checkout $1's branch $2, held by a coprocess until land.sh ends; its
+                  # queue lines print as they come
+  local line
+  coproc ${LANDING_HOLDER[@]} land $1 $2
+  while read -r -p line; do
+    print -r -- $line
+    [[ $line == $LANDING_TAKEN ]] && return 0
+  done
+  stop 3 "the landing lock's holder (${LANDING_HOLDER[1]} land) ended before it held the lock"
+  return 1
 }
 
 hold_step() {  # under a hold, which_suites' output $1 -> a stop when its verdict waits, else the caller's hold_note
@@ -362,11 +382,13 @@ land() {
   hold_line=$(${HOLD_READER[@]}) || { stop 3 "the hold file can't be read: $hold_line"; return 1 }
   [[ -n $hold_line ]] && print -r -- $hold_line
 
-  # 3. the gate, then the suites the range touches: the plan and the hold's verdict first (seconds), then the gate, which
-  #    fails fast, and the baseline commit when its rebaseline changed the baseline, then the suites and the Rust check
+  # 3. the gate, then the suites the range touches: the plan and the hold's verdict first (seconds), then the landing
+  #    lock, then the gate, which fails fast, and the baseline commit when its rebaseline changed the baseline, then
+  #    the suites and the Rust check
   local suites_line gate_line hold_note
   local -a run
   plan_suites $logs || return 1
+  landing_lock $top $branch || return 1
   gate_step $logs || return 1
   baseline_step $logs || return 1
   listed_suites $logs || return 1
