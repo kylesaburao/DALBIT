@@ -64,8 +64,9 @@ test(
 			album = {},
 			passes = { Chef = true, Vip = true },
 		}
-		ProfileView.json(deps, v, true, false, false, true)
+		ProfileView.json(deps, v, true, false, false, true, false)
 		eq(captured.canGift, true, "canGift")
+		eq(captured.canBuy, false, "canBuy: the player's policy turns Robux buying off")
 		eq(table.concat(captured.passes, ","), "Vip,Chef", "passes in order")
 		eq(#captured.owned, 1, "owned")
 		eq(captured.owned[1].from, "Zed", "the ribbon")
@@ -73,7 +74,8 @@ test(
 		eq(captured.saving, true, "saving")
 		eq(captured.balance, 5, "balance")
 		eq(captured.multiplier, 1.5, "the play multiplier")
-		ProfileView.json(deps, v, true, false, true)
+		ProfileView.json(deps, v, true, false, true, false, true)
+		eq(captured.canBuy, true, "canBuy")
 		eq(captured.multiplier, 1, "STAFF earn none")
 		eq(captured.moments.full, false, "the moments view is in the State")
 	end
