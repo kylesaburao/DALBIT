@@ -118,7 +118,7 @@ The skeleton registers 63 nodes over 27 kinds.
 |---|---|---|
 | `yard` step search (`seoul_site.py:180`) | moves the yard a stud at a time until it keeps SETBACK | not ported: the block is held; `site.yard_setback` asserts it (and may warn in Stage B) |
 | `link_line` fixed point (`seoul_landscape.py:623`, `LINK_STEPS` 16) | re-runs the link's line until its run's end settles | placed by rule: the line is the nearest y to `far` whose run to the plaza edge clears the side's `foundation` parts grown by `primary / 2 + walk + 2 JOINT`, found in one pass over the candidate ys (`far` and each part's band edge less the gap) |
-| `clear_line` bisection (`seoul_landscape_base.py:177`, 48 halvings) | halves for the north promenade's least clear y | exact: the line meets the upper envelope of each north footprint grown by SETBACK over the run (vertices as arcs, edges offset); it agrees to under 2^-48 of SETBACK |
+| `clear_line` bisection (`seoul_landscape_base.py:177`, 48 halvings) | halves for the north promenade's least clear y | exact: the line meets the upper envelope of each north footprint grown by SETBACK over the run (vertices as arcs, edges offset); then the least float on the clear side (a finishing step of a few ulps), so its gap is at least SETBACK, as the Python's clear-side bound is |
 | `clip_fit` (`seoul_landscape_geom.py:214`, ported in `poly::fit`) | halves a rect until each cut's gap is within D.frame | kept as a deterministic bisection against the keep-out, reading no placed part (R1) |
 | `groves` rejection sampler (`:1090`, 20,000 tries) | draws centres and trees, keeps the clear ones | kept draw for draw against the registry (`paved`, `lawn`, owners) (R2); Stage B reshuffles every grove tree, listed as a visible change |
 | `put`, `path_lamps` skips (`:317`, `:1064`) | drops a piece near an owner | placement rule: a candidate inside an owner keep-out grown by the piece's reach is not placed |
@@ -191,6 +191,9 @@ Tiers are the table's.
 
 - Stage B's footprint path and schema come from b6 (`seoul-facades` `run.rs:350`); S7 waits for them.
 - Python Below's NE stair pin (rust-facades 8 item 9) is planned on the old footprints. b2 moves it when the Site
-  regenerates; until then the Site reads Below's committed openings as they are.
+  regenerates; until then the Site reads Below's committed openings as they are. The committed Site page predates
+  Below's move: its NE stair head stands on an opening 2 west and 1 south of Below's (1857, 11.583, 1888, 33.583
+  against 1859, 12.583, 1890, 34.583; the door span 1 lower). Stage A builds on Below's, and every row that opening
+  places or cuts moves by (+2, +1) against the page: S8's diff lists them as input-caused (b5).
 - In Stage B, `site.road_leg_setback`, `site.yard_setback` and `site.ramp_setback` may warn against the new footprints
   while the District block is held. They are warnings: b5 reports them; nothing moves.

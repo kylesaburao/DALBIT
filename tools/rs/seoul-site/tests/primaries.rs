@@ -22,15 +22,15 @@ use seoul_site::names::rows::{family, house_source, role};
 use seoul_site::oracle::{OracleKey, OracleRow, PageOracle};
 use seoul_site::primaries::frame::doors::{along_y, door_gap, face_range, face_side};
 use seoul_site::primaries::frame::east::plate_east;
-use seoul_site::primaries::view::{SiteView, rect_poly};
+use seoul_site::primaries::view::{SiteView, grow_rect, owner_band, rect_poly};
 use seoul_site::primaries::{columns, drum, frame, head, opening, plate};
 
 /// DistrictPlan's places.
 const DISTRICT_DIGITS: i32 = 2;
 /// The Site page's places (`seoul_plan.DIGITS`).
 const PAGE_DIGITS: i32 = 3;
-/// How near SETBACK the moved promenade stands, relative (the Python halves to 2^-48 of it).
-const GAP_REL: f64 = 1e-9;
+/// How far a keep-out's box may stand off its owner's outline grown by its clearance (float error only).
+const BOX_EPS: f64 = 1e-9;
 /// The north promenade path's name (`seoul_landscape.py:703`).
 const PROMENADE: &str = "promenade";
 
@@ -61,8 +61,15 @@ fn span(rs: impl Iterator<Item = PlanRect>) -> PlanRect {
     )
 }
 
+/// The page's lattice step.
+fn page_step() -> f64 {
+    10f64.powi(-PAGE_DIGITS)
+}
+
+/// Within a step and a half of the page's lattice: a page margin is a difference of two rounded values (a step), set
+/// against our unrounded one (half a step).
 fn near(a: f64, b: f64) -> bool {
-    (a - b).abs() < 1.5e-3
+    (a - b).abs() <= 1.5 * page_step()
 }
 
 fn view() -> SiteView {
@@ -230,13 +237,12 @@ fn the_north_promenade_keeps_the_setback() {
         "north: promenade rows span x {}..{}, run {:?}",
         run[0], run[2], f.north_run
     );
+    assert!(gap >= setback, "gap {gap} under SETBACK {setback}");
     if f.north_walk > mirrored {
-        assert!(
-            (gap - setback).abs() <= GAP_REL * setback,
-            "gap {gap} against SETBACK {setback}"
-        );
-    } else {
-        assert!(gap >= setback, "gap {gap} under SETBACK {setback}");
+        // The least such float: the one below it falls short.
+        let y = f.north_walk.next_down();
+        let below = dist_poly_poly(sky, &[Vec2::new(f.north_run[0], y), Vec2::new(f.north_run[1], y)]);
+        assert!(below < setback, "the float below the line is clear too ({below})");
     }
 }
 
@@ -252,8 +258,17 @@ fn the_plate_and_the_keep_outs() {
     assert_eq!(i.plate, cuts);
     println!("plate: {} cuts ({} PlateCuts)", cuts.len(), i.block.plate_cuts.len());
     let d = &i.district;
+    // The drum stands upright: root plus or minus its radius and JOINT in plan, the plate's band plus or minus JOINT.
     let k = drum::keep_outs(&drum::id().unwrap(), &i.archive, d).unwrap();
     assert_eq!(k.len(), 1);
+    let (z0, z1) = owner_band(d);
+    let r = i.archive.drum_r + d.joint;
+    let root = i.archive.root;
+    assert_box(
+        &k[0],
+        [root.x - r, root.y - r, root.x + r, root.y + r],
+        (z0 - d.joint, z1 + d.joint),
+    );
     let k = columns::keep_outs(&columns::id().unwrap(), &i.archive.columns, d).unwrap();
     assert!(k.len() >= i.archive.columns.len());
     for (o, got) in ids::OPENINGS.into_iter().zip(&i.openings) {
@@ -263,10 +278,26 @@ fn the_plate_and_the_keep_outs() {
     for (h, got) in ids::HEADS.into_iter().zip(&i.heads) {
         let k = head::keep_outs(&head::id(h).unwrap(), got.as_ref(), d).unwrap();
         assert_eq!(k.len(), usize::from(got.is_some()), "{}", h.name);
+        if let Some(g) = got {
+            assert_box(&k[0], grow_rect(&g.rect, d.joint), (z0 - d.joint, z1 + d.joint));
+        }
     }
     let k = frame::keep_outs(&frame::id().unwrap(), &v.district_boxes, d).unwrap();
     assert_eq!(k.len(), v.district_boxes.len());
     let k = plate::keep_outs(&plate::id().unwrap(), &cuts, d).unwrap();
     assert_eq!(k.len(), cuts.len());
     assert!(v.owners().iter().all(|o| o.poly.len() >= 3) && !rect_poly(&v.ramp).is_empty());
+}
+
+/// The keep-out's box is the plan rect `r` and z range `z`.
+fn assert_box(k: &keepout::KeepOut, r: PlanRect, z: (f64, f64)) {
+    let b = k.aabb().unwrap();
+    let (lo, hi) = (b.min(), b.max());
+    let got = [lo.x, lo.y, hi.x, hi.y, lo.z, hi.z];
+    let want = [r[0], r[1], r[2], r[3], z.0, z.1];
+    assert!(
+        got.iter().zip(&want).all(|(a, b)| (a - b).abs() <= BOX_EPS),
+        "{}: box {got:?}, want {want:?}",
+        k.owner()
+    );
 }

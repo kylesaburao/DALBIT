@@ -4,6 +4,7 @@
 //! halves 48 times: design section 5); and the promenade's line ([`north_walk`]).
 
 use geom::Vec2;
+use poly::locate::dist_poly_poly;
 use seoul_core::facts::tower_key::TowerKey;
 
 use crate::consts::base::{D_LINK, D_PAD, D_PATH};
@@ -13,6 +14,8 @@ use crate::facts::Footprint;
 
 /// A link's quarter: the north path's offset from the north tower's top corner and its east end (`D["link"] / 4`).
 const LINK_QUARTERS: f64 = 4.0;
+/// The most floats [`clear_side`] steps the closed form's line toward clear (its float error is a few ulps).
+const CLEAR_ULPS: u32 = 8;
 
 /// The towers by side (`seoul_plan.side_tower`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -136,5 +139,24 @@ pub fn clear_line(polys: &[Vec<Vec2>], run: [f64; 2], gap: f64) -> f64 {
 pub fn north_walk(sky: &[Vec2], run: [f64; 2], setback: f64, root_y: f64, south_walk: f64) -> (f64, f64) {
     let mirrored = 2.0 * root_y - south_walk;
     let extra = (clear_line(&[sky.to_vec()], run, setback) - mirrored).max(0.0);
-    (mirrored + extra, extra)
+    if extra == 0.0 {
+        return (mirrored, extra);
+    }
+    let walk = clear_side(sky, run, setback, mirrored + extra);
+    (walk, walk - mirrored)
+}
+
+/// The least float at or over `y` whose line over `run` stands at least `gap` off `sky`, within [`CLEAR_ULPS`] steps
+/// (the closed form's last bits; b5's ruling: the line meets its own constraint exactly, as the Python's halving
+/// returns its clear side).
+fn clear_side(sky: &[Vec2], run: [f64; 2], gap: f64, y: f64) -> f64 {
+    let clear = |y: f64| dist_poly_poly(sky, &[Vec2::new(run[0], y), Vec2::new(run[1], y)]) >= gap;
+    let mut y = y;
+    for _ in 0..CLEAR_ULPS {
+        if clear(y) {
+            break;
+        }
+        y = y.next_up();
+    }
+    y
 }

@@ -13,6 +13,7 @@
 //! - Outlines are raw, grown only where the Python grows them (`long_blocks`, `small_blocks`, by `JOINT`).
 
 pub mod keep;
+pub mod parts;
 pub mod plan;
 
 use geom::Vec2;
@@ -21,58 +22,16 @@ use seoul_core::facts::tower_key::TowerKey;
 use serde::de::DeserializeOwned;
 
 pub use keep::{disc_probe, joint_clearance, owner_band, plan_probe, prism_keep_outs};
+pub use parts::{ViewHead, ViewInputs};
 pub use plan::{Owner, OwnerKind, closed, grow_rect, on_site, owners, poly_center, rect_centre, rect_poly};
 
-use crate::facts::{ArchiveFacts, District, DistrictBlock, Face, Footprint, Head, PlanRect, PlateOpening, SiteFrame};
-use crate::names::ids::{self, HEADS, OPENINGS, OpeningName, RAMP};
+use crate::facts::{Face, PlanRect, PlateOpening, SiteFrame};
+use crate::names::ids::{self, HEADS, OPENINGS, RAMP};
 use crate::names::kinds::Layer;
 use crate::primaries::frame::doors::FACE_DEFAULT;
 use crate::primaries::frame::north::{self, Sides};
 use crate::primaries::frame::roads;
 use crate::{ElementOut, SiteError, inputs, primaries};
-
-/// A service head as the fills read it: its box and walls (`site.head.<head>`) with its eaves and door as the frame
-/// fitted them.
-#[derive(Clone, Debug, PartialEq)]
-pub struct ViewHead {
-    /// The opening's key and Python name.
-    pub opening_name: OpeningName,
-    /// The head's box.
-    pub rect: PlanRect,
-    /// The opening.
-    pub opening: PlanRect,
-    /// The walled sides.
-    pub walls: Vec<u8>,
-    /// The sides the roof overhangs.
-    pub eaves: Vec<u8>,
-    /// The door's face: the frame's, else (a give-up) Below's.
-    pub door: Face,
-    /// Whether the frame found a face its door clears the owners on (`false`: `Site.lost_doors`).
-    pub door_placed: bool,
-    /// The door's span, when Below's is placed.
-    pub span: Option<[f64; 2]>,
-}
-
-/// The layer 2 facts a [`SiteView`] is made from.
-#[derive(Clone, Debug)]
-pub struct ViewInputs {
-    /// `site.district.main`.
-    pub district: District,
-    /// `site.district_block.main`.
-    pub block: DistrictBlock,
-    /// `site.archive.main`.
-    pub archive: ArchiveFacts,
-    /// `site.frame.main`.
-    pub frame: SiteFrame,
-    /// `site.plate.main`.
-    pub plate: Vec<PlanRect>,
-    /// Each footprint, in `TOWER_NAMES` order.
-    pub footprints: Vec<Footprint>,
-    /// Each `site.opening.<o>`, in `OPENINGS` order.
-    pub openings: Vec<Option<PlateOpening>>,
-    /// Each `site.head.<h>`, in `HEADS` order.
-    pub heads: Vec<Option<Head>>,
-}
 
 /// The Python `Site`'s derived state (see the module doc).
 #[derive(Clone, Debug)]
