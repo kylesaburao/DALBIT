@@ -18,7 +18,7 @@
 --   tab.render(body, draw)         the render function for MoonTabs.register
 --   tab.fit(room) -> MoonTabFit.Fit?   the content size in that room (MoonTabs' fit); nil until a payload arrives
 --   MoonGoalsTab.install(store, request, say)   registers a new tab under GoalsNames.Tab with MoonTabs (Content sizing)
--- Kit values: Kit.Display's ButtonHeight, RowGap, LabelHeight, SectionGap, BlockGap and TightGap; Kit.MoonPanel's
+-- Kit values: Kit.Display's ButtonHeight, ListLineHeight, RowGap, LabelHeight, SectionGap, BlockGap and TightGap; Kit.MoonPanel's
 -- RowGap, ChipPaddingX, RowActionWidth, GoalsHeadingGap, ContentGroupGap, amount words, Unavailable and the room's
 -- sizes (MoonTabFit.RoomTokens).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonGoalsTab. Mirror of studio/player/client/MoonGoalsTab.luau in the
@@ -63,7 +63,7 @@ local MODE = MoonLayout.Mode
 local Children = Fusion.Children
 -- the timed sections, one column group (MoonGoalsGrid.split)
 local TIMED = { GoalsNames.Section.Tonight, GoalsNames.Section.Week }
-local GAPS: MoonTabFit.Gaps = { across = V.ContentGroupGap, down = D.BlockGap }
+local GAPS: MoonTabFit.Gaps = { across = V.ContentGroupGap, most = V.ContentGroupGapMost, down = D.BlockGap }
 local HEIGHTS: MoonGoalsGrid.Heights = D
 local TOKENS: MoonGoalsGrid.Tokens = V
 local ROOM = MoonTabFit.roomTokens(V, D)
@@ -73,8 +73,8 @@ local CLASS = table.freeze({
 	Frame = "Frame",
 	List = "UIListLayout",
 	Padding = "UIPadding",
+	Flex = "UIFlexItem",
 })
-local LEFT_MIDDLE, RIGHT_MIDDLE = Vector2.new(0, 0.5), Vector2.new(1, 0.5)
 -- a row's or heading's inset from its group's edges: the list's RowGap padding and the row's ChipPaddingX
 local INSET = V.RowGap + V.ChipPaddingX
 
@@ -113,12 +113,18 @@ local function list(scope: Scope, across: boolean, gap: number): Instance
 	})
 end
 
--- a section's heading: its words at the left, its bonus's words and Amount TightGap apart on the rows' right edge
+-- a section's heading: its words filling the left (HudType.Label's fit: a tier down, then cut, never past their box),
+-- its bonus's words and Amount TightGap apart on the rows' right edge, GoalsHeadingGap after the words
 local function heading(scope: Scope, section: MoonGoalsGrid.Section, order: number): Frame
-	local words = HudType.Label(scope, { spec = { tier = PART.Heading, text = section.words } })
-	words.AnchorPoint, words.Position = LEFT_MIDDLE, UDim2.fromScale(0, 0.5)
+	local words = HudType.Label(scope, { spec = { tier = PART.Heading, text = section.words }, fit = {} })
+	scope:Hydrate(words)({
+		LayoutOrder = 1,
+		Size = UDim2.fromScale(0, 1),
+		[Children] = { scope:New(CLASS.Flex)({ FlexMode = Enum.UIFlexMode.Fill }) },
+	})
 	local kids: { Fusion.Child } = {
 		scope:New(CLASS.Padding)({ PaddingLeft = UDim.new(0, INSET), PaddingRight = UDim.new(0, INSET) }),
+		list(scope, true, V.GoalsHeadingGap),
 		words,
 	}
 	local bonusWords, bonus = GoalsRowText.bonusWords(W, section), GoalsRowText.bonus(section)
@@ -131,8 +137,7 @@ local function heading(scope: Scope, section: MoonGoalsGrid.Section, order: numb
 		table.insert(
 			kids,
 			clear(scope, {
-				AnchorPoint = RIGHT_MIDDLE,
-				Position = UDim2.fromScale(1, 0.5),
+				LayoutOrder = 2,
 				Size = UDim2.fromScale(0, 1),
 				AutomaticSize = Enum.AutomaticSize.X,
 				[Children] = { list(scope, true, D.TightGap), label, amount },
@@ -207,7 +212,7 @@ local function group(
 					heading(scope, section, 1),
 					clear(scope, {
 						LayoutOrder = 2,
-						Size = UDim2.new(1, 0, 0, HudListRules.height(#rows, D.ButtonHeight, D.RowGap)),
+						Size = UDim2.new(1, 0, 0, HudListRules.listHeight(rows, HEIGHTS)),
 						[Children] = { rowsList },
 					}),
 				},

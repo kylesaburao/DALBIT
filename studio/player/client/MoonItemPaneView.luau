@@ -247,7 +247,9 @@ end
 
 -- ---------------------------------------------------------------- the stack per state
 
--- the item as it stands (browsing, GIFT TO's item, Roblox's prompt): the main action on top, the gift slot under it
+-- the item as it stands (browsing, GIFT TO's item, Roblox's prompt): the main action on top, the gift slot under it.
+-- Ownership alone decides the main action, for every account: EQUIP only on an item owned, else BUY, or GET MOON
+-- while short (components.md section 6's states rest, short, owned and worn)
 local function standing(item: MoonPaneRules.PaneItem, ctx: MoonPaneRules.Ctx, T: Words): { Row }
 	local rows: { Row } = {}
 	local gift = giftButton(item, ctx, T)
@@ -264,14 +266,6 @@ local function standing(item: MoonPaneRules.PaneItem, ctx: MoonPaneRules.Ctx, T:
 	elseif item.kind == Kind.Moment then
 		add(rows, one(buyButton(item, T, true)))
 		add(rows, one(freeButton(item, T)))
-	elseif ctx.staff and item.equippable == true then
-		-- staff wear any item free: EQUIP on top, BUY a ring beside GIFT
-		add(rows, one(equipButton(item, T)))
-		local buy = buyButton(item, T, false)
-		if not affordable(item, ctx) then
-			buy.state = BState.Unavailable
-		end
-		add(rows, if gift ~= nil then pair(buy, gift) else one(buy))
 	elseif not affordable(item, ctx) then
 		add(rows, one(button(Act.GetMoon, T.GetMoon, Role.Spend, true)))
 		add(rows, one(gift))

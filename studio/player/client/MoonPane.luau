@@ -120,8 +120,8 @@ end
 
 -- ---------------------------------------------------------------- the pane
 
--- what one item's tree holds: its Fusion scope, the view's state object, the pane, its preview's handle and views'
--- track (the view shown), and whether it is the compact pane
+-- what one item's tree holds: its Fusion scope, the view's state object, the pane, its preview's handle and overlay
+-- (the views' track shown now), and whether it is the compact pane
 type Drawn = {
 	scope: HudProps.Scope,
 	view: Fusion.Value<MoonItemPaneView.View>,
@@ -129,7 +129,7 @@ type Drawn = {
 	key: string,
 	compact: boolean,
 	handle: MoonPreview.Handle?,
-	track: HudTracks.Track?,
+	overlay: MoonPaneChrome.Overlay?,
 	views: { MoonPreviewRules.View },
 	viewAt: number,
 }
@@ -295,7 +295,10 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 			extras = extras == true,
 			tag = shown.from,
 		})
-		d.track = overlay.track
+		d.overlay = overlay
+		for _, c in overlay.held do
+			table.insert(d.scope, c)
+		end
 	end
 
 	-- the tree destroyed (its preview and every instance), the machine kept
@@ -368,7 +371,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 			key = shown.key,
 			compact = compact,
 			handle = nil,
-			track = nil,
+			overlay = nil,
 			views = {},
 			viewAt = 1,
 		}
@@ -398,7 +401,8 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 
 	function pane.toggleView(): boolean
 		local d = drawn
-		local track = if d ~= nil then d.track else nil
+		local overlay = if d ~= nil then d.overlay else nil
+		local track = if overlay ~= nil then overlay.track else nil
 		if d == nil or track == nil or d.pane.root.Parent == nil or #d.views < 2 or not d.pane.preview.Visible then
 			return false
 		end

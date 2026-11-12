@@ -94,6 +94,7 @@ HudLook.Name = table.freeze({
 	SectionGap = "SectionGap",
 	PanelPadding = "PanelPadding",
 	LabelHeight = "LabelHeight",
+	ListLineHeight = "ListLineHeight",
 	CornerRadius = "CornerRadius",
 	ButtonSize = "ButtonSize",
 	KnobSize = "KnobSize",

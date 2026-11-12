@@ -4,12 +4,18 @@
 -- motion's glow
 -- period, and an outside level's glow (when it drives, at rest or lit, and the ring and glow strengths it maps to). The
 -- periods passed in stand for Kit.Display's BreathePeriod and PulsePeriod, and the strengths for its ring and glow
--- transparencies: any distinct values, read by the disc from Kit. Run from
--- the repo root:
---     luau studio/player/tests/edge_disc.luau
+-- transparencies: any distinct values, read by the disc from Kit. It also fails when a rail disc's hover label (every
+-- Kit.Display.EdgeButtons entry, and the DJ LINE disc's) stands in a box no wider than its words, which the engine
+-- reports as overflowing (the in-Studio overlap gate's MOON and DJ LINE label FAILs), or stays on screen once hidden.
+-- Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/player/tests/edge_disc.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local EdgeDiscRules = require("../client/EdgeDiscRules")
+local HudFontMetrics = require("../client/HudFontMetrics")
 local HudNames = require("../client/HudNames")
+local KitArg = require("./kit_arg")
+
+local Kit = KitArg.load(...)
 
 local Motion, Ring, State = HudNames.Motion, EdgeDiscRules.Ring, HudNames.State
 local BREATHE, PULSE = 2, 1 -- stand-ins: any two distinct periods
@@ -147,6 +153,27 @@ test("glowAt: level 0 rests, 1 lights, between mixes, outside held", function()
 	ring, glow = EdgeDiscRules.glowAt(2, REST, LIT, CLEAR, PEAK)
 	eq(ring, LIT, "ring above 1")
 	eq(glow, PEAK, "glow above 1")
+end)
+
+test("every rail disc's hover label stands in a box wider than its words, and leaves the screen once hidden", function()
+	local D = Kit.Display
+	local words: { string } = string.split(D.EdgeButtons, ",")
+	table.insert(words, Kit.DjLine.EdgeName)
+	for _, w in words do
+		local shown = string.upper(w)
+		for _, px in { D.LabelTextSize, D.LabelTextSize * D.MinScale, D.LabelTextSize * D.MaxScale } do
+			local need = HudFontMetrics.width(shown, px)
+			local box = EdgeDiscRules.labelWidth(w, px)
+			assert(
+				box >= need + 1,
+				string.format("%s at %.1f px: a %.1f px box for %.2f px of words", shown, px, box, need)
+			)
+			eq(box, math.floor(box), shown .. ": a whole px box")
+		end
+	end
+	eq(EdgeDiscRules.labelShown(true, false), true, "shown")
+	eq(EdgeDiscRules.labelShown(false, true), true, "fading out")
+	eq(EdgeDiscRules.labelShown(false, false), false, "hidden")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

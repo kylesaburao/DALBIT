@@ -1,14 +1,16 @@
 --!strict
 -- The house ListRow group (brief 61 items 179 and 184; docs/ui-spec/moonlight-hud/components.md section 4 "ListRow"), a
 -- Fusion component: a list of rows, each the list's width and HudListRules.rowHeight tall (ButtonHeight; a fact row
--- LabelHeight), RowGap apart in a scroller padded RowGap so a focus ring is never clipped (a UIListLayout and UIPadding;
--- its scroll height HudListRules.listHeight). Its maths and looks are HudListRules' (pure, offline tested). Every row's
+-- LabelHeight; an action row with no button ListLineHeight), HudListRules.gap apart (none in a list with an action
+-- column, else RowGap) in a scroller padded RowGap so a focus ring is never clipped (a UIListLayout and UIPadding; its
+-- scroll height HudListRules.listHeight). Its maths and looks are HudListRules' (pure, offline tested). Every row's
 -- name fills the room its row leaves it and steps down a tier before it is cut (HudType.Label's fit; item 186.3).
 --   - A pick row (GIFT TO's players) is pressed whole, with no button inside: the name VALUE at the left, cut short at
 --     the end, and one META detail at the right content edge. States: rest, hover (HighlightTransparency), pressed and
 --     selected (SelectedFillTransparency; selected adds the lit Led ring inside its edge and all its words at full),
 --     focus (the Led ring outside, HudChips.focus) and unavailable (Dim words, no press).
---   - An action row (GOALS) is never pressed itself: its name, then a META count and an Amount, then the list's action
+--   - An action row (GOALS) is never pressed itself: its name (HEADING, the GOALS boards' row words), then a META count
+--     and an Amount, then the list's action
 --     column (RowActionWidth) holding a Row HudButton or a Tag (DONE), so every row's values end on one right edge. A
 --     list with any action row keeps the column on every row.
 --   - A fact row (STATS) is never pressed: its name a META label (Rest) filling the row, cut short at the end, and its
@@ -42,6 +44,16 @@ local EVENT = table.freeze({ Activated = "Activated" })
 local PROP = table.freeze({ GuiState = "GuiState" })
 local LAYOUT = table.freeze({ Name = 1, Detail = 2, Count = 2, Value = 2, Amount = 3, Column = 4 })
 local Z = table.freeze({ Tint = 1, Content = 2 })
+
+-- Kit.Display's row heights and gap (HudListRules.Heights)
+local function heights(): HudListRules.Heights
+	return {
+		ButtonHeight = HudLook.number(N.ButtonHeight),
+		LabelHeight = HudLook.number(N.LabelHeight),
+		ListLineHeight = HudLook.number(N.ListLineHeight),
+		RowGap = HudLook.number(N.RowGap),
+	}
+end
 
 -- the pointer on a pick row (a record, so the state keeps its type)
 type Pointer = { now: ButtonRoles.Interaction }
@@ -253,7 +265,7 @@ local function actionRow(
 	local function full(_: Fusion.Use): HudNames.Strength
 		return HudNames.Strength.Full
 	end
-	local name = nameText(scope, row, full)
+	local name = nameText(scope, row, full, Tier.Heading)
 	local count = rowText(scope, row, Tier.Meta, function(r)
 		return r.count
 	end, full, LAYOUT.Count)
@@ -284,7 +296,9 @@ local function actionRow(
 	return scope:New("Frame")({
 		BackgroundTransparency = CLEAR,
 		LayoutOrder = i,
-		Size = UDim2.new(1, 0, 0, HudLook.number(N.ButtonHeight)),
+		Size = scope:Computed(function(use): UDim2
+			return UDim2.new(1, 0, 0, HudListRules.rowHeight(use(row), heights()))
+		end),
 		[Children] = { content(scope, { name, count, amount, col }) },
 	})
 end
@@ -341,11 +355,7 @@ end
 
 local function List(scope: HudProps.Scope, props: HudProps.ListProps): ScrollingFrame
 	local gap = HudLook.number(N.RowGap)
-	local heights: HudListRules.Heights = {
-		ButtonHeight = HudLook.number(N.ButtonHeight),
-		LabelHeight = HudLook.number(N.LabelHeight),
-		RowGap = gap,
-	}
+	local H = heights()
 	local count = scope:Computed(function(use): number
 		return #use(props.rows)
 	end)
@@ -365,7 +375,9 @@ local function List(scope: HudProps.Scope, props: HudProps.ListProps): Scrolling
 		scope:New("UIListLayout")({
 			FillDirection = Enum.FillDirection.Vertical,
 			SortOrder = Enum.SortOrder.LayoutOrder,
-			Padding = UDim.new(0, gap),
+			Padding = scope:Computed(function(use): UDim
+				return UDim.new(0, HudListRules.gap(use(props.rows), H))
+			end),
 		}),
 		scope:New("UIPadding")({
 			PaddingTop = UDim.new(0, gap),
@@ -383,7 +395,7 @@ local function List(scope: HudProps.Scope, props: HudProps.ListProps): Scrolling
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		ScrollBarThickness = HudLook.number(N.ScrollBarWidth),
 		CanvasSize = scope:Computed(function(use): UDim2
-			return UDim2.fromOffset(0, HudListRules.listHeight(use(props.rows), heights))
+			return UDim2.fromOffset(0, HudListRules.listHeight(use(props.rows), H))
 		end),
 		[Children] = kids,
 	}) :: ScrollingFrame

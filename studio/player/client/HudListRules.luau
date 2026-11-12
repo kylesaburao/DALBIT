@@ -6,8 +6,8 @@
 --   HudListRules.Kind.<k>       a row's kind: Pick (pressed whole, no button inside), Action (its own button or tag in
 --                               the list's action column, the row itself never pressed) or Fact (a label and its value,
 --                               never pressed: STATS)
---   HudListRules.kind(row) -> Kind   Action when the row has an action or a tag, else Fact when it has a value, else
---                               Pick
+--   HudListRules.kind(row) -> Kind   Action when the row has an action, a tag, a count or an amount (a GOALS row with
+--                               or without its button), else Fact when it has a value, else Pick
 --   HudListRules.hasColumn(rows) -> boolean   whether the list keeps an action column (RowActionWidth): any action
 --                               row, so every row's values end on that column's one right edge
 --   HudListRules.look(state, interaction, tints) -> RowLook   a pick row's paint: tint (the Led tint's transparency:
@@ -20,8 +20,11 @@
 --                               press, and not the row already selected (HudLayout.listPress, no re-press)
 --   HudListRules.height(count, rowHeight, gap) -> px   the rows' scroll height: count rows rowHeight tall, gap apart,
 --                               padded gap all round so a focus ring is never clipped (HudLayout.listHeight)
---   HudListRules.rowHeight(row, H) -> px   a row's height: a Fact row H.LabelHeight, every other ButtonHeight
---   HudListRules.listHeight(rows, H) -> px   a list's scroll height: its rows at their heights, RowGap apart, padded
+--   HudListRules.rowHeight(row, H) -> px   a row's height: a Fact row H.LabelHeight, an Action row with no button in
+--                               it H.ListLineHeight (the GOALS boards' line), every other ButtonHeight
+--   HudListRules.gap(rows, H) -> px   the gap between a list's rows: none in a list with an action column (the GOALS
+--                               boards' rows stand on one pitch, a button's row its ButtonHeight), else RowGap
+--   HudListRules.listHeight(rows, H) -> px   a list's scroll height: its rows at their heights, gap(rows) apart, padded
 --                               RowGap all round (height's rule for rows of mixed kinds)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudListRules. Mirror of studio/player/client/HudListRules.luau in the
 -- project folder.
@@ -35,7 +38,7 @@ local Kind: { Pick: "Pick", Action: "Action", Fact: "Fact" } =
 	table.freeze({ Pick = "Pick" :: "Pick", Action = "Action" :: "Action", Fact = "Fact" :: "Fact" })
 
 -- Kit.Display's row heights and gap a list's height reads
-export type Heights = { ButtonHeight: number, LabelHeight: number, RowGap: number }
+export type Heights = { ButtonHeight: number, LabelHeight: number, ListLineHeight: number, RowGap: number }
 
 -- Kit.Display's tints: HighlightTransparency (hover) and SelectedFillTransparency (press, selected)
 export type Tints = { hover: number, press: number }
@@ -57,7 +60,7 @@ local HudListRules = {}
 HudListRules.Kind = Kind
 
 function HudListRules.kind(row: HudTypes.ListRowSpec): Kind
-	if row.action ~= nil or row.tag ~= nil then
+	if row.action ~= nil or row.tag ~= nil or row.count ~= nil or row.amount ~= nil then
 		return Kind.Action
 	end
 	return if row.value ~= nil then Kind.Fact else Kind.Pick
@@ -107,11 +110,19 @@ function HudListRules.height(count: number, rowHeight: number, gap: number): num
 end
 
 function HudListRules.rowHeight(row: HudTypes.ListRowSpec, H: Heights): number
-	return if HudListRules.kind(row) == Kind.Fact then H.LabelHeight else H.ButtonHeight
+	local kind = HudListRules.kind(row)
+	if kind == Kind.Fact then
+		return H.LabelHeight
+	end
+	return if kind == Kind.Action and row.action == nil then H.ListLineHeight else H.ButtonHeight
+end
+
+function HudListRules.gap(rows: { HudTypes.ListRowSpec }, H: Heights): number
+	return if HudListRules.hasColumn(rows) then 0 else H.RowGap
 end
 
 function HudListRules.listHeight(rows: { HudTypes.ListRowSpec }, H: Heights): number
-	local h = (#rows + 1) * H.RowGap
+	local h = 2 * H.RowGap + math.max(0, #rows - 1) * HudListRules.gap(rows, H)
 	for _, row in rows do
 		h += HudListRules.rowHeight(row, H)
 	end

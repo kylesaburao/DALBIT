@@ -13,6 +13,10 @@
 --       text (HudFontMetrics.width), pxOf(tier) is a tier's text size
 --   HudTypeRules.stepDown(tier) -> HudNames.Tier?   the tier a tier steps down to (Title to Value, Value to Heading;
 --       nil for the rest)
+--   HudTypeRules.box(words, px, widthOf) -> number   a label's own box width for one row of `words` (as shown) at px:
+--       their width up to the whole px and BOX_SLACK more, so the engine never finds them a sub-pixel wider than
+--       their box (a box exactly their width, as AutomaticSize gives, can read as not fitting: the in-Studio overlap
+--       gate's TextOverflow on the rail discs' labels and the MOON lists' headings)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudTypeRules. Mirror of studio/player/client/HudTypeRules.luau in the
 -- project folder.
 local HudNames = require("./HudNames")
@@ -58,6 +62,13 @@ function HudTypeRules.fit(
 		return tier
 	end
 	return down
+end
+
+-- px past a label's rounded-up width: one device px, the engine's sub-pixel rounding of a text's advances
+local BOX_SLACK = 1
+
+function HudTypeRules.box(words: string, px: number, widthOf: (text: string, px: number) -> number): number
+	return math.ceil(widthOf(words, px)) + BOX_SLACK
 end
 
 return table.freeze(HudTypeRules)

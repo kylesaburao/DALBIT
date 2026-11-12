@@ -51,7 +51,8 @@
 -- (MoonLayout.scrollToShow; item 185). A Content tab's room carries MoonTabFit's lead, so its content stands BlockGap
 -- under the header while wide.
 -- The edge line has PaneGap clear
--- above and below; the body scrolls only while its box is taller than it, the bar in the padding's lane.
+-- above and below; the body scrolls only while its box is taller than it, the bar (the scroll cue, shown while the box
+-- runs past either end of the body) in the padding's lane.
 -- Coordinates. The panel's ScreenGui keeps to the core UI's safe insets (ScreenInsets CoreUISafeInsets, as the other edge
 -- discs' GUIs); a second, empty ScreenGui (`probe`, ScreenInsets None) spans the whole viewport, so the insets are the
 -- two GUIs' areas' difference, read from their frames (never the boards' topbar height). Both GUIs are HudViewport.confine's,
@@ -77,6 +78,7 @@ local MoonFade = require("./MoonFade")
 local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
 local MoonNames = require("./MoonNames")
+local MoonParts = require("./MoonParts")
 local MoonRules = require("./MoonRules")
 local MoonTabFit = require("./MoonTabFit")
 local MoonTabs = require("./MoonTabs")
@@ -133,6 +135,8 @@ local MODE, SIZING = MoonLayout.Mode, MoonLayout.Sizing
 local TIER, STRENGTH = MoonType.Tier, MoonType.Strength
 local CLEAR = 1
 local AUTO_X, AUTO_Y, AUTO_XY = Enum.AutomaticSize.X, Enum.AutomaticSize.Y, Enum.AutomaticSize.XY
+-- the body's readings its scroll cue follows
+local BODY_READINGS: { string } = table.freeze({ "CanvasPosition", "AbsoluteCanvasSize", "AbsoluteWindowSize" })
 
 local function screen(name: string, insets: Enum.ScreenInsets, V: any): (ScreenGui, Frame)
 	local gui = Instance.new("ScreenGui")
@@ -320,7 +324,7 @@ local function makeBody(
 	body.CanvasSize = UDim2.new()
 	body.AutomaticCanvasSize = AUTO_Y
 	body.ScrollingDirection = Enum.ScrollingDirection.Y
-	body.ScrollBarThickness = 0 -- RingWidth only while the box is taller than the body (layout)
+	body.ScrollBarThickness = 0 -- RingWidth only while the tab runs past the body's ends (the scroll cue)
 	body.ScrollBarImageColor3 = D.RingRest
 	body.ScrollBarImageTransparency = D.RingRestTransparency
 	look.place(body, frame)
@@ -391,6 +395,16 @@ function MoonPanel.new(
 	local drawn: MoonRules.Track? = nil -- the track's tabs as last drawn (drawHeader), put back on a track made anew
 	local rule, ruleLine = makeRule(V, look, frame)
 	local body, bodyLayout, tabBoxes = makeBody(D, look, frame, order)
+	-- the body's scroll cue: its bar, RingWidth while more of the tab lies past either end (MoonParts.fades), on the
+	-- body's own readings, so a tab drawn after the layout gets its cue too
+	local function showBar()
+		local start, finish =
+			MoonParts.fades(body.CanvasPosition.Y, body.AbsoluteCanvasSize.Y, body.AbsoluteWindowSize.Y)
+		body.ScrollBarThickness = if start or finish then look.ringWidth else 0
+	end
+	for _, prop in BODY_READINGS do
+		table.insert(fades, body:GetPropertyChangedSignal(prop):Connect(showBar))
+	end
 	local resize = TweenInfo.new(V.ResizeSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	local target: Vector2? = nil -- the panel's size as last laid out (its own px)
 	local laidFor: { mode: MoonLayout.Mode?, screen: Vector2 } = { mode = nil, screen = Vector2.zero }
@@ -771,7 +785,6 @@ function MoonPanel.new(
 		scale.Scale = state.p
 		sizeTo(w, h, still, mode, view)
 		body.Size = UDim2.new(1, 0, 0, state.bodyH)
-		body.ScrollBarThickness = if boxSize(state).Y > state.bodyH then look.ringWidth else 0
 		return true
 	end
 
