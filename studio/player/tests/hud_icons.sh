@@ -5,6 +5,9 @@
 #     sh studio/player/tests/hud_icons.sh
 # It writes no files under the repo (the wrapper builds in the shared cargo target outside every checkout).
 set -e
+# The crate the wrapper builds, named so a change to it or a crate it depends on selects this suite (tools/rs/README.md
+# "whichsuites").
+CRATE=hudicons
 # The generator's input, named in code so a change to the spec selects this suite (which_suites reads a script's paths;
 # the generator itself is Rust, whose reads it doesn't walk).
 SPEC=docs/ui-spec/moonlight-hud/source/generator/kit.py

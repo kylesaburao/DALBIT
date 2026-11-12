@@ -1,11 +1,15 @@
 //! A suite that builds a Rust crate (its own script's `CRATE=` line, `whichsuites::crates`): a change to that crate, to
 //! a crate it depends on, to a workspace-wide file or to a page its file-name glob matches selects it, and nothing else
-//! does; under a hold that leaves it out, a changed crate it builds keeps the branch until the clear. On a fixture tree.
+//! does; under a hold that leaves it out, a changed crate it builds keeps the branch until the clear. On a fixture tree,
+//! and on the real tree for the generators' suites that carry the line.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 
 use whichsuites::analyze::{Analysis, Tier, analyze};
+use whichsuites::closures::Repo;
+use whichsuites::disk::Disk;
 use whichsuites::hold::{self, Hold, VERDICT_LANDS, VERDICT_WAITS};
 use whichsuites::holdreport::{apply_hold, held_builds, suite_reach};
 use whichsuites::patterns::Patterns;
@@ -250,4 +254,32 @@ fn a_held_generator_keeps_a_change_to_its_crates_until_the_clear() {
         blockers.is_empty() && last == VERDICT_LANDS,
         "an unheld generator's crate waits: {blockers:?} {last}"
     );
+}
+
+/// Each real generator suite with the crate file a change to which must select it: its own crate's, and a dependency's.
+const REAL_GENERATORS: [(&str, &str); 3] = [
+    ("player/tests/hud_icons.sh", "tools/rs/hudicons/src/main.rs"),
+    (
+        "context/tests/seoul_towers_check.sh",
+        "tools/rs/seoul-facades/src/lib.rs",
+    ),
+    ("context/tests/seoul_towers_check.sh", "tools/rs/seoul-core/src/lib.rs"),
+];
+
+#[test]
+fn the_real_generator_suites_run_on_their_crates() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let repo = Repo::open(&root).unwrap();
+    let p = Patterns::new().unwrap();
+    let disk = Disk::new(&repo.root);
+    let tree = Tree::new(&disk, &repo.files);
+    let list = repo.suites(&p).unwrap();
+    for (suite, changed) in REAL_GENERATORS {
+        let result = analyze(&tree, &p, &list, &[changed.to_owned()], None);
+        let picks: Vec<(&str, Tier)> = result.picks.iter().map(|pk| (pk.name.as_str(), pk.tier)).collect();
+        assert!(
+            picks.contains(&(suite, Tier::Closure)),
+            "{changed} doesn't select {suite}: {picks:?}"
+        );
+    }
 }
