@@ -168,7 +168,7 @@ local function forYou(
 		local short = (item.price :: number) - ctx.balance
 		return row(
 			string.format(T.MoreMoonFormat, number(short, T)),
-			{ button(Act.GetMoon, T.GetMoon, ROLE.SpendMain) }
+			{ button(Act.GetMoon, T.GetMoon, if main then ROLE.SpendMain else ROLE.SpendRing) }
 		)
 	end
 	return row(T.ForYou, { buyButton(item, T, main) }, true)
