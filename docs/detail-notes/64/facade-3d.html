@@ -170,12 +170,18 @@ var STADIUM = {
   },
   spines: { gust: [1561.2, 40.5, 89.0, 105.4], gate: [1571.5, -422.6, 98.1, 114.3], needle: [1976.5, -200, 89.0, 105.4] },
   tieBand: [74, 80],
-  // the junction seat (collarSeat) and its context: the rig's fixture clearance (seoul_roof_dims FIXTURE_CLEAR), Below's gallery lid's
-  // top under the passage, the joint span's head (b5's JOINT_HEAD, the neck roof's underside), b5's glazed closure across each span
-  // (centre radius and thickness: its outer face is the drum seam), the span's clear width between its oak end posts, and its three
-  // doored openings (clear width, frame, door head and transom), one on the joint's axis and one at each exit, against the end posts
-  fixtureClear: 10, lidTop: -2.5, jointHead: 26.67,
+  // the junction seat (collarSeat) and its context: a housed rig column's casing (the housing pilasters' reach off the column) and its
+  // set-back off the column (Kit.Detail.COPLANAR_SET), Below's gallery lid's top under the passage, the joint span's head (b5's
+  // JOINT_HEAD, the neck roof's underside), b5's glazed closure across each span (centre radius and thickness: its outer face is the drum
+  // seam), the span's clear width between its oak end posts, and its doored openings (clear width, frame, door head and transom)
+  housing: 2.5, coplanarSet: 0.02, lidTop: -2.5, jointHead: 26.67,
   closure: { r: 248.67, t: 1.4 }, spanClear: 144.343, doors: { w: 16.667, frame: 1, transom: 12 },
+  // each tower's three doors, centred on the Stadium's entrance records (SeoulPlanStadium.luau entrances: an exit, the gallery, an exit)
+  entrances: {
+    needle: [[1940.194, -264.36], [1948.667, -200], [1940.194, -135.64]],
+    gust: [[1635.64, 40.194], [1575.667, 15.352], [1524.166, -24.166]],
+    gate: [[1524.166, -375.834], [1575.667, -415.352], [1635.64, -440.194]]
+  },
   // today's pieces in the bay's recess the seat clears (tools/rs/seoul-facades/data/interface_rows.json): plan centre x, y, size along
   // and across the yaw, yaw in degrees, bottom, top. The roof's seat stones (NEEDLE's seat patch under the spine's end plate, GUST's
   // roof seat) bear on the seat; SKY GATE's tie shoes stand in its rig column's clearance; NEEDLE's fin stub (its wedges' bounding box)
@@ -525,13 +531,13 @@ function collarStop(T, f, bay, rec) {                            // the drum fac
   fbox(T, 'giwa', f, um2, 129, -rec - 2.05, W2, 2.6, 7.9);
   fbox(T, 'line', f, um2, 112, -rec + RP + 0.1, W2, 1.2, 0.5);
 }
-// the junction seat (brief 64 item 30.1): between the jamb piers the bay closes in front of its glass from the street to the head band,
-// a stone seat round today's joint block, the roof's seat stones (a bearing face under each) and the rig columns (a niche at the
-// fixture clearance round each). The passage runs through it from b5's closure (the drum seam) on a floor at 0, between jambs under the
-// joint span's head, to a framed glass door in the bay's glass straight behind each of the closure's three doors. Each build draws it
-// last, after the seal, so every earlier piece keeps its place in the export
+// the junction seat (brief 64 items 30.1 and 34): between the jamb piers the bay closes in front of its glass from the street to the head
+// band, a stone seat round today's joint block, the roof's seat stones (a bearing face under each) and the rig columns, each housed in a
+// stone casing a set-back off it. The passage runs through it from b5's closure (the drum seam) on a floor at 0, between jambs under the
+// joint span's head, to a framed glass door in the bay's glass square behind each of the Stadium's entrances; the column casings are
+// the outer doors' jambs. Each build draws it last, after the seal, so every earlier piece keeps its place in the export
 function collarSeat(T, poly, key, rec) {
-  var G = STADIUM, bay = T.collarBay, f = edges(poly)[bay.i], E = siteEnv(key), RP = 1.5, FIX = G.fixtureClear, PH = G.jointHead;
+  var G = STADIUM, bay = T.collarBay, f = edges(poly)[bay.i], E = siteEnv(key), RP = 1.5, PH = G.jointHead, SET = G.coplanarSet, CT = G.housing;
   var SLAB = 88, HEAD = 110, PLINTH = 12, COPE = 1.3;            // the collar's order: plinth course to 12, slab course 88 to 110 under the head band, a giwa coping
   function ud(p) { var l = E.local(p); return [(l[0] - f.a[0]) * f.e[0] + (l[1] - f.a[1]) * f.e[1], (l[0] - f.a[0]) * f.n[0] + (l[1] - f.a[1]) * f.n[1]]; }
   function sp(q) { return fpt(f, q[0], q[1]); }                 // a face point (u, d) on the study's plan
@@ -560,12 +566,16 @@ function collarSeat(T, poly, key, rec) {
     });
     return b;
   }
-  var K = [];                                                     // keep-outs as face boxes [u0, u1, y0, y1, d0, d1]
-  G.columns[key].forEach(function (c) {                           // the rig columns, each with its fixture clearance, below the street to over its top
-    var b = boxUD((c[0] + c[1]) / 2, (c[2] + c[3]) / 2, c[1] - c[0], c[3] - c[2], 0);
-    K.push([b[0] - FIX, b[1] + FIX, -Infinity, c[4] + FIX, b[2] - FIX, b[3] + FIX]);
+  var K = [], KS = [];                                            // keep-outs as face boxes [u0, u1, y0, y1, d0, d1]: the columns', then today's pieces'
+  function colRect(c, s) { return [[c[0] - s, c[2] - s], [c[1] + s, c[2] - s], [c[1] + s, c[3] + s], [c[0] - s, c[3] + s]].map(ud); }   // a column grown by s, on the face
+  var cols = G.columns[key].map(function (c) {                    // each column: its set-back outline and its casing's
+    var SB = colRect(c, SET), OR = colRect(c, CT), us = SB.map(function (q) { return q[0]; }), ds = SB.map(function (q) { return q[1]; });
+    var bb = [Math.min.apply(null, us), Math.max.apply(null, us), Math.min.apply(null, ds), Math.max.apply(null, ds)];
+    K.push([bb[0], bb[1], -Infinity, Infinity, bb[2], bb[3]]);
+    return { c: c, SB: SB, OR: OR, bb: bb, u: (bb[0] + bb[1]) / 2 };
   });
-  (G.seats[key] || []).concat(G.keeps[key] || []).forEach(function (s) { var b = boxUD(s[0], s[1], s[2], s[3], s[4]); K.push([b[0], b[1], s[5], s[6], b[2], b[3]]); });
+  (G.seats[key] || []).concat(G.keeps[key] || []).forEach(function (s) { var b = boxUD(s[0], s[1], s[2], s[3], s[4]); KS.push([b[0], b[1], s[5], s[6], b[2], b[3]]); });
+  K = K.concat(KS);
   function cut(bx) {                                              // a face box less every keep-out, as face boxes
     var out = [bx];
     K.forEach(function (k) {
@@ -646,12 +656,69 @@ function collarSeat(T, poly, key, rec) {
     });
   });
   fl.forEach(function (r) { fbox(T, 'stone', f, (r[0] + r[1]) / 2, G.lidTop / 2, (dF + dB) / 2, r[1] - r[0], -G.lidTop, dF - dB); });
-  var mid = lerp(C0, C1, 0.5), ax = [mid[0] - R[0], mid[1] - R[1]], al = Math.hypot(ax[0], ax[1]), DW = G.doors.w, FR = G.doors.frame, TR = G.doors.transom;
-  ax = [ax[0] / al, ax[1] / al];
-  var s1 = G.spanClear / 2 - FR - DW / 2, doors = [];
-  [-s1, 0, s1].forEach(function (s) {                             // a door straight behind each of the closure's: the run is square to the face
-    var uc = R[0] + ax[0] * Math.sqrt(G.closure.r * G.closure.r - s * s) - ax[1] * s, dz = -rec + FR / 2, k;
-    doors.push(uc);
+  var DW = G.doors.w, FR = G.doors.frame, TR = G.doors.transom, doors = G.entrances[key].map(function (p) { return ud(p)[0]; });
+  function clip(P, nu, nd, c) { return P.length ? clipHP(P, nu * c, nd * c, nu, nd) : P; }   // keep u*nu + d*nd <= c on the face
+  function slab(P, y0, y1) { if (y1 - y0 > 0.05 && P.length > 2) { var Q = wind(P.map(sp)); T.prism('stone', Q, Q, y0, y1); } }
+  function hull(pts) {
+    pts = pts.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    function cr(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
+    var lo2 = [], hi2 = [], i2;
+    for (i2 = 0; i2 < pts.length; i2++) { while (lo2.length > 1 && cr(lo2[lo2.length - 2], lo2[lo2.length - 1], pts[i2]) <= 0) lo2.pop(); lo2.push(pts[i2]); }
+    for (i2 = pts.length - 1; i2 >= 0; i2--) { while (hi2.length > 1 && cr(hi2[hi2.length - 2], hi2[hi2.length - 1], pts[i2]) <= 0) hi2.pop(); hi2.push(pts[i2]); }
+    return lo2.slice(0, -1).concat(hi2.slice(0, -1));
+  }
+  cols.forEach(function (cl) {                                    // the column casings
+    var SB = cl.SB, OR = cl.OR, bb = cl.bb, c = cl.c, k, top = c[4], CAP = HEAD + COPE;
+    var e0 = [SB[1][0] - SB[0][0], SB[1][1] - SB[0][1]];
+    if (Math.abs(e0[0] * e0[1]) > 1e-9) {                         // a column turned on the face: the seat's square cut round it, filled to its set-back
+      [[0, 2, 0, 2], [1, 2, 1, 2], [1, 3, 1, 3], [0, 3, 0, 3]].forEach(function (q) {
+        var A = [bb[q[0]], bb[q[1]]], ext = function (ax2, mx) { return SB.reduce(function (b, v) { return (mx ? v[ax2] > b[ax2] : v[ax2] < b[ax2]) ? v : b; }); };
+        var tri = clip([A, ext(0, q[0] === 1), ext(1, q[1] === 3)], 0, 1, dF);
+        var ys = [PH, CAP];
+        KS.forEach(function (ks) { if (ks[2] > PH && ks[2] < CAP) ys.push(ks[2]); if (ks[3] > PH && ks[3] < CAP) ys.push(ks[3]); });
+        ys.sort(function (a, b) { return a - b; });
+        for (var yi = 0; yi < ys.length - 1; yi++) {               // round today's pieces, keeping the larger side of each
+          var P = tri, ym = (ys[yi] + ys[yi + 1]) / 2;
+          KS.forEach(function (ks) {
+            if (ym < ks[2] || ym > ks[3] || !P.length) return;
+            var us2 = P.map(function (v) { return v[0]; }), ds2 = P.map(function (v) { return v[1]; });
+            if (Math.min.apply(null, us2) >= ks[1] || Math.max.apply(null, us2) <= ks[0] || Math.min.apply(null, ds2) >= ks[5] || Math.max.apply(null, ds2) <= ks[4]) return;
+            P = [clip(P, -1, 0, -ks[1]), clip(P, 1, 0, ks[0]), clip(P, 0, -1, -ks[5]), clip(P, 0, 1, ks[4])]
+              .reduce(function (b, Q) { return Q.length > 2 && Math.abs(area(Q)) > (b.length > 2 ? Math.abs(area(b)) : 0) ? Q : b; }, []);
+          });
+          slab(P, ys[yi], ys[yi + 1]);
+        }
+      });
+    }
+    var walls = [];                                               // the casing: four walls from the set-back to the housing's reach, mitred
+    for (k = 0; k < 4; k++) walls.push([SB[k], SB[(k + 1) % 4], OR[(k + 1) % 4], OR[k]]);
+    walls.forEach(function (W) { slab(W, 0, PH); });               // in the passage, the street to the span's head
+    if (!c[5]) {                                                  // over the joint block to the column's top, where no pilaster houses it, clear of the roof
+      var rb = [Infinity, -Infinity], ou = OR.map(function (q) { return q[0]; }), od = OR.map(function (q) { return q[1]; }), gu, gd;
+      for (gu = Math.min.apply(null, ou); gu <= Math.max.apply(null, ou) + 0.25; gu += 0.25) for (gd = Math.min.apply(null, od); gd <= Math.max.apply(null, od) + 0.25; gd += 0.25) {
+        var pp = E.plan.apply(null, sp([gu, gd]));                 // the roof's band over the casing's square, on a quarter-stud grid
+        if (roofIn(pp[0], pp[1])) { var Sr = roofS(pp[0], pp[1]); rb = [Math.min(rb[0], Sr - G.depth), Math.max(rb[1], Sr + G.skin)]; }
+      }
+      var ys = [G.jointTop, CAP, top].concat(rb[0] < rb[1] ? rb : []).filter(function (y) { return y >= G.jointTop && y <= top; }).sort(function (a, b) { return a - b; });
+      for (var yi = 0; yi < ys.length - 1; yi++) {
+        var ym = (ys[yi] + ys[yi + 1]) / 2;
+        if (ym > rb[0] && ym < rb[1]) continue;
+        walls.forEach(function (W) { slab(ym < CAP ? clip(W, 0, -1, -dF) : W, ys[yi], ys[yi + 1]); });   // the seat wraps it behind its face
+      }
+    }
+    cl.ext = function (nearU) {                                   // the casing's jamb to the glass beside a door on its side nearU
+      var sg = nearU > cl.u ? 1 : -1, uj = nearU - sg * (DW / 2 + FR), cd = (OR[0][1] + OR[1][1] + OR[2][1] + OR[3][1]) / 4;
+      var far = OR.reduce(function (b, v) { return sg * v[0] < sg * b ? v[0] : b; }, uj);
+      var low = OR.filter(function (v) { return v[1] < cd; });
+      slab(hull([[uj, -rec], [uj, -rec + FR], [far, -rec]].concat(low)), 0, PH);
+    };
+  });
+  [0, 2].forEach(function (i) {                                   // the outer doors' jambs: the casing of the column beside each
+    var cl = cols.reduce(function (b, x) { return Math.abs(x.u - doors[i]) < Math.abs(b.u - doors[i]) ? x : b; });
+    cl.ext(doors[i]);
+  });
+  doors.forEach(function (uc) {                                   // a door square behind each of the Stadium's entrances
+    var dz = -rec + FR / 2, k;
     for (k = -1; k <= 1; k += 2) fbox(T, 'sig_bronze', f, uc + k * (DW + FR) / 2, PH / 2, dz, FR, PH, FR);   // the portal's posts, head and transom
     fbox(T, 'sig_bronze', f, uc, PH - FR / 2, dz, DW, FR, FR);
     fbox(T, 'sig_bronze', f, uc, TR + FR / 2, dz, DW, FR, FR);
@@ -660,7 +727,8 @@ function collarSeat(T, poly, key, rec) {
       fbox(T, 'rail', f, uc + k * 1.2, TR / 2, -rec + 0.9, 0.4, 5, 0.4);
     }
   });
-  T.collarSeat = { face: dF, passage: [pL, pR], jamb: WJ, seam: S, glass: -rec, doors: doors, door: [DW, FR, TR, PH], root: R };
+  T.collarSeat = { face: dF, passage: [pL, pR], jamb: WJ, seam: S, glass: -rec, doors: doors, door: [DW, FR, TR, PH], root: R,
+    doorsPlan: doors.map(function (u) { return E.plan.apply(null, sp([u, -rec])); }), casings: cols.map(function (cl) { return { column: cl.c, reach: CT, set: SET }; }) };
 }
 function seal(T, f, u, y, d, s) {
   fbox(T, 'sig_bronze', f, u, y, d, s * 1.1, s * 1.1, 2);          // the seal's frame: the tower's signature metal
@@ -1491,7 +1559,7 @@ function buildContext(T) {
   Object.keys(SITES).forEach(function (key) {
     var c = G.joints[key].map(wpt).sort(function (a, b) { return Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]); });
     var b0 = Math.atan2(c[0][1], c[0][0]), b1 = Math.atan2(c[1][1], c[1][0]), ax = Math.atan2(c[0][1] + c[1][1], c[0][0] + c[1][0]);
-    spans.push({ ax: ax, hw: Math.abs(nd(b1 - b0)) / 2 });
+    spans.push({ key: key, ax: ax, hw: Math.abs(nd(b1 - b0)) / 2 });
   });
   function rAt(an) { for (var k = 0; k < spans.length; k++) if (Math.abs(nd(an - spans[k].ax)) < spans[k].hw) return rIn; return G.drumR; }
   var low = [], angs = drum.map(function (p, k) { return -k * Math.PI / 48; }), e = 1e-6;
@@ -1504,13 +1572,13 @@ function buildContext(T) {
   T.prism('ctx', drum, drum, G.jointHead, G.drumTop);
   spans.forEach(function (sn) {
     function bs(s) { return sn.ax + Math.asin(s / CL.r); }       // the bearing of a chord offset s off the span's axis
-    var h = G.spanClear / 2, s1 = h - DR.frame - DR.w / 2;
+    var h = G.spanClear / 2;
     arcBand('bglass', bs(-h), bs(h), rIn, rOut, 0, G.jointHead, false);                      // the closure's glazing
     arcBand('ctx', bs(-h), bs(h), rIn, rOut, G.jointHead - DR.frame, G.jointHead, true);     // its head bar
     arcBand('oak', sn.ax - sn.hw, bs(-h), rIn, rOut, 0, G.jointHead, true);                  // the oak end posts
     arcBand('oak', bs(h), sn.ax + sn.hw, rIn, rOut, 0, G.jointHead, true);
-    [-s1, 0, s1].forEach(function (s) {                                                      // the doored openings: frames, transom, leaves
-      var w = DR.w / 2, fr = DR.frame;
+    G.entrances[sn.key].forEach(function (p) {                                               // the doored openings on the entrance records
+      var q = wpt(p), s = CL.r * Math.sin(nd(Math.atan2(q[1], q[0]) - sn.ax)), w = DR.w / 2, fr = DR.frame;
       arcBand('ctx', bs(s - w - fr), bs(s - w), rIn, rOut, 0, G.jointHead, true);
       arcBand('ctx', bs(s + w), bs(s + w + fr), rIn, rOut, 0, G.jointHead, true);
       arcBand('ctx', bs(s - w), bs(s + w), rIn, rOut, DR.transom, DR.transom + fr, true);
@@ -1555,7 +1623,7 @@ function buildContext(T) {
     G.columns[key].forEach(function (c) {                                            // the rig's portal columns, and the pilasters housing them
       var w = wpt([(c[0] + c[1]) / 2, (c[2] + c[3]) / 2]);
       T.boxW('ctxDark', w[0], c[4] / 2, w[1], c[1] - c[0], c[4], c[3] - c[2]);
-      if (c[5]) T.boxW('ctx', w[0], (G.jointTop + c[5]) / 2, w[1], c[1] - c[0] + 5, c[5] - G.jointTop, c[3] - c[2] + 5);
+      if (c[5]) T.boxW('ctx', w[0], (G.jointTop + c[5]) / 2, w[1], c[1] - c[0] + 2 * G.housing, c[5] - G.jointTop, c[3] - c[2] + 2 * G.housing);
     });
   });
 }
@@ -1725,7 +1793,7 @@ function towerJSON(key, T) {
     buildOrder: order, orderIndex: order.indexOf(key), seedStart: T.seed0, seedEnd: T.seed1,
     site: { centre: SITES[key].c, yawDegrees: SITES[key].yaw, note: 'the tower at its real site: plan = centre + (x cos t + z sin t, x sin t - z cos t), t the turn about +y; the Roblox world is (plan x, height, -plan y). The build reads the stadium envelope through it' },
     collarBay: (function (b) { return { edge: b.i, bays: b.n, envelope: [b.h0, b.h1], returns: [b.ur0, b.ur1], junction: [b.r0, b.r1], piers: [b.j0, b.ja, b.jb, b.j1], note: 'the collar\'s stop at the stadium, in studs along block 0\'s drum-side edge: the stretch the envelope enters, the two returns, and the junction bay set back to the glass line' }; })(T.collarBay),
-    collarSeat: (function (s) { return { face: s.face, passage: s.passage, jamb: s.jamb, seam: s.seam, glass: s.glass, doors: s.doors, door: s.door, note: 'the junction seat, passage and doors (brief 64 item 30.1), drawn last in this build, in studs on the same edge: the seat\'s face depth, the passage between its jambs at the face, a jamb\'s width, the drum seam\'s radius (b5\'s closure\'s outer face), the bay glass\'s depth, the three doors\' centres, and a door\'s clear width, frame, transom and head. The hall\'s glass (collarGlass) runs on behind each door: the port opens it there, the door\'s width and the head\'s height' }; })(T.collarSeat),
+    collarSeat: (function (s) { return { face: s.face, passage: s.passage, jamb: s.jamb, seam: s.seam, glass: s.glass, doors: s.doors, doorsPlan: s.doorsPlan, door: s.door, casings: s.casings, note: 'the junction seat, passage and doors (brief 64 item 30.1), drawn last in this build, in studs on the same edge: the seat\'s face depth, the passage between its jambs at the face, a jamb\'s width, the drum seam\'s radius (b5\'s closure\'s outer face), the bay glass\'s depth, the three doors\' centres, and a door\'s clear width, frame, transom and head. The hall\'s glass (collarGlass) runs on behind each door: the port opens it there, the door\'s width and the head\'s height' }; })(T.collarSeat),
     finFoot: T.finFoot || null,
     seedNote: 'the seed is global: the three lit-room textures draw from it first, then the towers build in buildOrder (generic draws nothing). Setting seed = seedStart and running this tower\'s build alone reproduces this file',
     rounding: 'every float is rounded to 4 decimals',
