@@ -1,7 +1,10 @@
 //! The Room record the lobby shell builds from (contract "Layout records", the Below section's `Rooms` table): its
-//! sides, doors and omitted sides, as `seoul_below_kit.room_shell` reads them.
+//! sides, doors and omitted sides, as `seoul_below_kit.room_shell` reads them, and a re-placed lift's lobby from the
+//! rule's fit ([`Room::fitted`], [`Room::beside`] for the lobby beside its passage).
 
 use serde::{Deserialize, Serialize};
+
+use crate::place::LiftFit;
 
 /// A Room record's side (`SIDES`): the walls at u = -w/2, u = +w/2, v = -d/2 and v = +d/2.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,4 +85,52 @@ pub struct Room {
     pub doors: Vec<RoomDoor>,
     /// The sides another element walls.
     pub omit: Vec<Side>,
+}
+
+impl Room {
+    /// The lobby beside its passage (`seoul_below_slots._build_lift` with a `_passage_beside` passage): this record's
+    /// rect with `near` (the shaft's landing wall) and `side` (the passage's wall, one wall between) omitted, and its
+    /// one door `width` wide in the middle of `side`, as `door_to_corridor` adds it. The shell keeps `near`.
+    #[must_use]
+    pub fn beside(&self, near: Side, side: Side, width: f64) -> Self {
+        Self {
+            doors: vec![RoomDoor {
+                side,
+                s: 0.0,
+                width,
+                kind: String::new(),
+            }],
+            omit: vec![near, side],
+            ..self.clone()
+        }
+    }
+
+    /// The lobby `lift_fit` gives (`_build_lift`'s `room` and its door), at this record's floor and height: `fit`'s
+    /// rect with its shaft side omitted and one door `width` wide where the passage leaves, [`Room::beside`] for a
+    /// passage beside the lobby, else at the passage's s in its side.
+    #[must_use]
+    pub fn fitted(&self, fit: &LiftFit, width: f64) -> Self {
+        let (l, p) = (&fit.lobby, &fit.passage);
+        let rect = Self {
+            cx: l.c.x.to_f64(),
+            cy: l.c.y.to_f64(),
+            yaw: l.yaw.to_f64(),
+            w: l.w.to_f64(),
+            d: l.d.to_f64(),
+            ..self.clone()
+        };
+        if p.beside {
+            return rect.beside(l.near, p.side, width);
+        }
+        Self {
+            doors: vec![RoomDoor {
+                side: p.side,
+                s: p.s.to_f64(),
+                width,
+                kind: String::new(),
+            }],
+            omit: vec![l.near],
+            ..rect
+        }
+    }
 }

@@ -1,5 +1,5 @@
-//! NEEDLE's service lift's rows in the decoded section (one element, global indices): selected by model (the
-//! `ServiceLiftA` subtree, never by sourceId, since some of its house ids are other models' too), then rebuilt in
+//! A service lift's rows in the decoded section (one element, global indices): selected by model (the
+//! `ServiceLift<letter>` subtree, never by sourceId, since some of its house ids are other models' too), then rebuilt in
 //! place. The lift's own pieces (house ids of role `lift`: the shaft, the landing wall, its door and leaves, the plate)
 //! move by dx; the B1 lobby's shell is rebuilt from its shortened Room record through the kit's port; the block keeps
 //! its place in Parts, and every per-part row follows its part.
@@ -12,7 +12,7 @@ use seoul_core::rows::{Cell, Meta, Ref, Row, RowKey};
 use seoul_core::{ElementId, ElementRows};
 
 use crate::error::{Result, page, rule};
-use crate::names::{PAGE, kit::GROUP, lift, role};
+use crate::names::{Lift, PAGE, kit::GROUP, lift, role};
 
 /// The house ids' role of the lift's own pieces (`seoul_below_lifts.ROLE`, `seoul_below_lifts.py:102`).
 pub const LIFT_ROLE: &str = "lift";
@@ -59,10 +59,8 @@ fn model_of(rows: &ElementRows, name: &str, parent: &Ref) -> Result<u32> {
     }
 }
 
-/// Selects the block (module doc).
-pub fn select(rows: &ElementRows) -> Result<Block> {
-    let top = model_of(rows, lift::ID, &Ref::None)?;
-    let room_model = model_of(rows, lift::SERVICE, &Ref::Local(top))?;
+/// A top model's subtree, 1-based.
+fn subtree(rows: &ElementRows, top: u32) -> Result<BTreeSet<u32>> {
     let mut tree = BTreeSet::from([top]);
     loop {
         let before = tree.len();
@@ -74,9 +72,42 @@ pub fn select(rows: &ElementRows) -> Result<Block> {
             }
         }
         if tree.len() == before {
-            break;
+            return Ok(tree);
         }
     }
+}
+
+/// The rows of a tree of models, one run of Parts (indices, 0-based).
+fn rows_of(rows: &ElementRows, tree: &BTreeSet<u32>, what: &str) -> Result<(usize, usize)> {
+    let mine: Vec<usize> = (0..rows.parts.len())
+        .filter(|&i| matches!(rows.parts[i].model, Ref::Local(m) if tree.contains(&m)))
+        .collect();
+    match (mine.first(), mine.last()) {
+        (Some(&a), Some(&b)) if b + 1 - a == mine.len() => Ok((a, b)),
+        _ => Err(page(format!("{what}'s rows aren't one block"))),
+    }
+}
+
+/// Selects the block of the top model `name` whose rows are all replaced (a passage's run): every row is a lobby row,
+/// none moves.
+pub fn select_model(rows: &ElementRows, name: &str) -> Result<Block> {
+    let top = model_of(rows, name, &Ref::None)?;
+    let tree = subtree(rows, top)?;
+    let (first, last) = rows_of(rows, &tree, name)?;
+    Ok(Block {
+        first,
+        lobby: (first..=last).collect(),
+        lift: Vec::new(),
+        room_model: top,
+        leaf_models: Vec::new(),
+    })
+}
+
+/// Selects lift `l`'s block (module doc).
+pub fn select(rows: &ElementRows, l: &Lift) -> Result<Block> {
+    let top = model_of(rows, &l.id(), &Ref::None)?;
+    let room_model = model_of(rows, &l.service(), &Ref::Local(top))?;
+    let tree = subtree(rows, top)?;
     let leaf_models: Vec<u32> = tree
         .iter()
         .copied()
@@ -85,13 +116,7 @@ pub fn select(rows: &ElementRows) -> Result<Block> {
                 && rows.models[i as usize - 1].parent == Ref::Local(room_model)
         })
         .collect();
-    let mine: Vec<usize> = (0..rows.parts.len())
-        .filter(|&i| matches!(rows.parts[i].model, Ref::Local(m) if tree.contains(&m)))
-        .collect();
-    let (first, last) = match (mine.first(), mine.last()) {
-        (Some(&a), Some(&b)) if b + 1 - a == mine.len() => (a, b),
-        _ => return Err(page("ServiceLiftA's rows aren't one block")),
-    };
+    let (first, last) = rows_of(rows, &tree, &l.id())?;
     let is_lift = |i: usize| {
         let meta = rows.meta.get(rows.parts[i].meta as usize - 1);
         meta.and_then(|m| house_role(&m.source_id))
@@ -100,7 +125,7 @@ pub fn select(rows: &ElementRows) -> Result<Block> {
     let lobby: Vec<usize> = (first..=last).filter(|&i| !is_lift(i)).collect();
     let lift: Vec<usize> = (first..=last).filter(|&i| is_lift(i)).collect();
     if lobby.last().zip(lift.first()).is_some_and(|(a, b)| a > b) {
-        return Err(page("ServiceLiftA's lobby rows don't all come before its own"));
+        return Err(page(format!("{}'s lobby rows don't all come before its own", l.id())));
     }
     Ok(Block {
         first,
@@ -151,8 +176,9 @@ fn global(r: &Ref, first1: u32, page: &ElementId, target: Target) -> Result<Ref>
     }
 }
 
-/// Splices the rebuilt lobby (`port`, the port's element) and the lift's rows moved by dx into `rows` (module doc).
-pub fn splice(rows: &mut ElementRows, block: &Block, port: &ElementRows, dx: Milli) -> Result<()> {
+/// Splices the rebuilt lobby (`port`, the port's element) and the lift's rows moved by `by` (dx, dy) into `rows`
+/// (module doc).
+pub fn splice(rows: &mut ElementRows, block: &Block, port: &ElementRows, by: (Milli, Milli)) -> Result<()> {
     let pid = page_id()?;
     let first1 = u32::try_from(block.first + 1).map_err(|_| page("a part index past u32"))?;
     let mut parts = Vec::with_capacity(port.parts.len() + block.lift.len());
@@ -174,7 +200,8 @@ pub fn splice(rows: &mut ElementRows, block: &Block, port: &ElementRows, dx: Mil
     }
     for &i in &block.lift {
         let mut q = rows.parts[i].clone();
-        q.centre[0] = Milli(q.centre[0].0 + dx.0);
+        q.centre[0] = Milli(q.centre[0].0 + by.0.0);
+        q.centre[1] = Milli(q.centre[1].0 + by.1.0);
         parts.push(q);
     }
     let old_end = block.first + block.lobby.len() + block.lift.len();

@@ -1,15 +1,26 @@
-//! The tower doors the shaft stands back from, in the shape b6 publishes them (`facts/towers.json` SCHEMA 3, per
-//! tower `doors`: kind, centre, clear, frame on each side, head, and the glass line's inner face as a plan segment),
-//! and their one reader, [`needle_doors`].
-//!
-//! Until b6's fact carries them, [`needle_doors`] gives NEEDLE's three doors from the accepted drawing's numbers
-//! (`docs/detail-notes/64/facade-3d.html`, the STADIUM view's CLOSE steps): each door square behind one of the
-//! Stadium's entrance records, on the junction bay's glass. Switching to the fact changes only that function.
+//! The hall inputs the service lift stands back from, as b6 publishes them per tower in `facts/towers.json` (SCHEMA
+//! 3): the doors (kind, centre, clear width, frame on each side, head, and the glass line's inner face as a plan
+//! segment over the clear width), the hall (its floor outline, counter-clockwise, and its floor and ceiling z), the
+//! core (an outline), and the columns and jambs (outlines with z ranges), all in plan studs. Their one reader is
+//! [`read`], which takes the fact's path: until b6's turn lands the fact, the crate reads its copy at [`FIXTURE`].
+//! A tower's fields this crate doesn't read are ignored; the records it reads deny unknown fields.
+
+use std::collections::BTreeMap;
+use std::path::Path;
 
 use serde::Deserialize;
 
+use crate::error::{BelowError, Result, page};
+
+/// The fact's schema this reader takes.
+pub const SCHEMA: u32 = 3;
+/// The crate's copy of b6's fact (b6-64-item30 at 4e30e1ddd, `tools/rs/seoul-facades/facts/towers.json`), under the
+/// crate.
+pub const FIXTURE: &str = "tests/fixtures/towers.json";
+
 /// A plan point.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Point {
     /// x.
     pub x: f64,
@@ -19,6 +30,7 @@ pub struct Point {
 
 /// A plan segment.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Segment {
     /// The start.
     pub a: Point,
@@ -38,10 +50,11 @@ pub enum DoorKind {
 
 /// One tower door.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TowerDoor {
     /// The kind.
     pub kind: DoorKind,
-    /// The opening's centre on the glass.
+    /// The opening's centre.
     pub centre: Point,
     /// The clear width.
     pub clear: f64,
@@ -49,52 +62,68 @@ pub struct TowerDoor {
     pub frame: f64,
     /// The door's head.
     pub head: f64,
-    /// The glass line's inner face, as a plan segment.
+    /// The glass line's inner face over the clear width, as a plan segment.
     pub glass: Segment,
 }
 
-/// `STADIUM.entrances.needle` (facade-3d.html:181): the Stadium's entrance records NEEDLE's doors centre on (an
-/// exit, the gallery, an exit), plan x, y.
-const NEEDLE_ENTRANCES: [(f64, f64); 3] = [(1940.194, -264.36), (1948.667, -200.0), (1940.194, -135.64)];
-/// `STADIUM.doors.w` (facade-3d.html:178): a door's clear width.
-const DOOR_W: f64 = 16.667;
-/// `STADIUM.doors.frame` (facade-3d.html:178): the portal's posts, each side.
-const DOOR_FRAME: f64 = 1.0;
-/// `STADIUM.jointHead` (facade-3d.html:177): the portal's head (`PH = G.jointHead`, :540).
-const DOOR_HEAD: f64 = 26.67;
-/// NEEDLE's junction-bay glass, its inner (hall) face as plan x: the drawing's glass line `collarSeat.glass = -rec`
-/// (facade-3d.html:730, drawn by `collarGlass` at :459) on NEEDLE's drum-side edge, with the glass panel behind it on
-/// the hall side (the Towers page's `Needle.collar-0-7-0` TowerGlass). The glass runs along plan y there, so each
-/// door's centre is its entrance record's y on it.
-const NEEDLE_GLASS_INNER_X: f64 = 1995.567;
+/// The hall's floor.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Hall {
+    /// The floor's outline, counter-clockwise, as x, y pairs.
+    pub outline: Vec<[f64; 2]>,
+    /// The floor's z.
+    pub floor_z: f64,
+    /// The ceiling's z.
+    pub ceiling_z: f64,
+}
 
-/// NEEDLE's tower doors (module doc).
-#[must_use]
-pub fn needle_doors() -> Vec<TowerDoor> {
-    NEEDLE_ENTRANCES
-        .iter()
-        .map(|&(_, y)| {
-            let half = DOOR_W / 2.0 + DOOR_FRAME;
-            TowerDoor {
-                kind: DoorKind::Stadium,
-                centre: Point {
-                    x: NEEDLE_GLASS_INNER_X,
-                    y,
-                },
-                clear: DOOR_W,
-                frame: DOOR_FRAME,
-                head: DOOR_HEAD,
-                glass: Segment {
-                    a: Point {
-                        x: NEEDLE_GLASS_INNER_X,
-                        y: y - half,
-                    },
-                    b: Point {
-                        x: NEEDLE_GLASS_INNER_X,
-                        y: y + half,
-                    },
-                },
-            }
-        })
-        .collect()
+/// An outline with its z range (a column's casing or a jamb).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Upright {
+    /// The plan outline, as x, y pairs.
+    pub outline: Vec<[f64; 2]>,
+    /// Its bottom and top z.
+    pub z: [f64; 2],
+}
+
+/// One tower's hall inputs (module doc).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct HallInputs {
+    /// The tower's key (`Needle`, `Gust`, `SkyGate`), the Towers' landing path segment.
+    pub key: String,
+    /// Its doors.
+    pub doors: Vec<TowerDoor>,
+    /// Its hall.
+    pub hall: Hall,
+    /// The ground lift core's outline, as x, y pairs.
+    pub core: Vec<[f64; 2]>,
+    /// The columns' casings.
+    pub columns: Vec<Upright>,
+    /// The passage jambs.
+    pub jambs: Vec<Upright>,
+}
+
+/// The fact's shape, as far as this reader goes.
+#[derive(Deserialize)]
+struct Fact {
+    /// The schema.
+    schema: u32,
+    /// Each tower.
+    towers: Vec<HallInputs>,
+}
+
+/// Every tower's hall inputs from the fact at `path`, by key.
+pub fn read(path: &Path) -> Result<BTreeMap<String, HallInputs>> {
+    let text = std::fs::read_to_string(path).map_err(|e| BelowError::Io(format!("{}: {e}", path.display())))?;
+    let fact: Fact = serde_json::from_str(&text).map_err(|e| page(format!("{}: {e}", path.display())))?;
+    if fact.schema != SCHEMA {
+        return Err(page(format!(
+            "{}: schema {}, not {SCHEMA}",
+            path.display(),
+            fact.schema
+        )));
+    }
+    Ok(fact.towers.into_iter().map(|t| (t.key.clone(), t)).collect())
 }
