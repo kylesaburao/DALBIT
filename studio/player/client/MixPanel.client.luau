@@ -338,7 +338,6 @@ local function railFit(): (number, MixPanelFit.Safe)
 		left = math.max(0, ap.X - wp.X),
 		right = math.max(0, wp.X + ws.X - ap.X - as.X),
 		bottom = math.max(0, wp.Y + ws.Y - ap.Y - as.Y),
-		top = math.max(0, ap.Y - wp.Y), -- the topbar's band: the disc GUI keeps the inset the panel's GUI ignores
 	}
 	return safe.right + EdgeSlot.extent(count, HudViewport.area(discGui).Y, s, SPACING, jumpTop), safe
 end

@@ -13,8 +13,6 @@ local D = Kit.Display
 local TABS_W = MixPanelConfig.Tabs.Width
 -- the Phone board's notch phone: its safe insets, px, as the device reports them (a device's own, no Kit value)
 local NOTCH: MixPanelFit.Safe = { left = 47, right = 47, bottom = 21 }
--- the phone boards' top: Roblox's topbar band on a landscape phone, under which the panel starts (Phone, PhoneCompact)
-local PHONE_TOP = 44
 
 local passed, failed = 0, 0
 local function expect(cond: boolean, what: string)
@@ -80,17 +78,26 @@ test("bottom: ScreenMargin, or the bottom safe inset where it is more", function
 	expect(MixPanelFit.bottom(D, NOTCH) == math.max(D.ScreenMargin, NOTCH.bottom), "the notch phone's home bar")
 end)
 
+-- R2-DJ-2: the phone boards' panel starts under the topbar's band at MixPanelConfig.Tabs.Top whatever inset the device
+-- reports (a Play run drew it at y 34, in the band); 315 tall at 667 x 375 and the Tablet board's 325 where that fits
 test(
 	"height: the PhoneCompact board's 315 under the topbar at 667 x 375; the Tablet board's 325 where it fits",
 	function()
 		local tabs = MixPanelConfig.Tabs
-		local h, top = MixPanelFit.tabsHeight(375, D, { left = 0, right = 0, bottom = 0, top = PHONE_TOP })
-		expect(h == tabs.MinHeight and top == PHONE_TOP, `667 x 375: {h} tall from y {top}, not 315 from y 44`)
-		h, top = MixPanelFit.tabsHeight(390, D, { left = 47, right = 47, bottom = 21, top = PHONE_TOP })
-		expect(h == tabs.Height and top == PHONE_TOP, `the notch phone: {h} tall from y {top}, not 325 from y 44`)
+		local h, top = MixPanelFit.tabsHeight(375, D, nil)
+		expect(
+			h == tabs.MinHeight and top == tabs.Top,
+			`667 x 375: {h} tall from y {top}, not 315 from the boards' top`
+		)
+		expect(375 - top - h == D.ScreenMargin, "667 x 375: not ScreenMargin over the bottom")
+		h, top = MixPanelFit.tabsHeight(390, D, NOTCH)
+		expect(
+			h == tabs.Height and 390 - NOTCH.bottom - h == top,
+			`the notch phone: {h} tall, not 325 from the boards' top`
+		)
 		h = MixPanelFit.tabsHeight(768, D, nil)
 		expect(h == tabs.Height, "a tablet keeps the Tablet board's 325")
-		h = MixPanelFit.tabsHeight(300, D, { left = 0, right = 0, bottom = 0, top = PHONE_TOP })
+		h = MixPanelFit.tabsHeight(300, D, nil)
 		expect(h == tabs.MinHeight, "never under the shortest the tab content fits")
 	end
 )
