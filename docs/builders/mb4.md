@@ -62,8 +62,11 @@ DalbitNpcs errors. Not observed: the release half (the NPCs' return, DjStand bac
 ended 135 s after LEAVE.
 
 **Open items (deferred by the user, 2026-11-11: "defer future bugs to documented issues"):**
-- The release half of the rerun (the stand 2 and 3 NPCs back on their stands, DjStand back, lines resuming): a short
-  follow-up Play, asked of the director.
+- Release half (TestPlace3, 2026-11-12, a Sonnet playtest): PASS the release 101.5 s after LEAVE (the held deck's end
+  minus the hand fade), Handed false, ShowStands cleared and the next house track in one sample, stand 3's NPC back, Set01's
+  lights back to DjStand alone. Not confirmed: stage-DJ lines resuming (no drop in the window). Documented, not fixed: the
+  DJ swap (DjSwaps) fires on the release's track change and its clock was frozen in the hold, so stand 2's DJ walks down
+  at once and the incoming one sets off only then, leaving the stand empty for the walk.
 - The skip vote by stadium players only: not runnable live (one Play client, no second Player). Offline: g4-venuevote
   09032ee00 adds three item 148.4 tests to mix_venue_presence (two venue lines fed by MixVenuePresence as Mix.server does;
   a hall player can't vote on HANMADANG's DJ and back; a player who walks out before the vote is no voter); waits for
