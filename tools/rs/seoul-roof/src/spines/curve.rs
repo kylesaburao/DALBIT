@@ -136,7 +136,7 @@ pub fn over_at_spring(shell: &ShellData, pts: &[Vec3], s: MemberSection) -> Resu
 }
 
 /// The end plate centred at `c`, square to the plan direction `u` (`_plate`), as a plumb prism `h` tall.
-fn plate(c: Vec3, u: Vec2, s: MemberSection) -> Result<Prepared> {
+pub fn plate(c: Vec3, u: Vec2, s: MemberSection) -> Result<Prepared> {
     let left = Vec2::new(-u.y * s.w / 2.0, u.x * s.w / 2.0);
     let half = FIT_TOL / 2.0;
     let corners: Vec<Vec2> = PLATE_SIGNS
@@ -165,10 +165,10 @@ fn last_exit<S: KeepOutSource + ?Sized>(
         let start = plate(a, u, s)?;
         let reach = start.aabb().union(plate(b, u, s)?.aabb());
         for hit in keep.near(&reach, classes)? {
-            let Some((_, hi)) = swept_overlap(&start, b - a, &*hit.prepare()?) else {
+            let Some((lo, hi)) = swept_overlap(&start, b - a, &*hit.prepare()?) else {
                 continue;
             };
-            if hi <= 0.0 {
+            if hi <= 0.0 || lo >= 1.0 {
                 continue;
             }
             let share = hi.min(1.0);
@@ -222,4 +222,59 @@ pub fn spine_curve<S: KeepOutSource + ?Sized>(
         points,
         section,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+    use graph::NodeId;
+    use keepout::{Clearance, KeepOut};
+
+    const SECTION: MemberSection = MemberSection { w: 2.0, h: 2.0 };
+
+    /// A thin slanted wall whose box meets the chord's sweep but which the plate meets only past the chord's end.
+    fn wall_past_the_end() -> Vec<KeepOut> {
+        let poly = [
+            Vec2::new(12.0, -5.0),
+            Vec2::new(12.2, -5.0),
+            Vec2::new(10.2, 5.0),
+            Vec2::new(10.0, 5.0),
+        ];
+        let raw = Solid::Prism(Prism::new(&poly, -5.0, 5.0).unwrap());
+        let owner = NodeId::new("seoul.roof.keepoff.test").unwrap();
+        let class = crate::names::keepout::class(crate::names::keepout::FIXTURE).unwrap();
+        vec![KeepOut::inflated(owner, class, &raw, Clearance::new("FIXTURE_CLEAR", 0.0).unwrap()).unwrap()]
+    }
+
+    #[test]
+    fn a_keep_out_past_the_chords_end_cuts_nothing() {
+        let keep = wall_past_the_end();
+        let class = keep[0].class().clone();
+        let pts = [Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 0.0, 0.0)];
+        let got = cut_end(TowerKey::Needle, &pts, SECTION, keep.as_slice(), &[class]).unwrap();
+        assert!(got.is_none());
+    }
+
+    #[test]
+    fn the_curve_starts_at_the_last_exit() {
+        let keep = wall_past_the_end();
+        let class = keep[0].class().clone();
+        let pts = [
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(10.0, 0.0, 0.0),
+            Vec3::new(20.0, 0.0, 0.0),
+        ];
+        let got = cut_end(TowerKey::Needle, &pts, SECTION, keep.as_slice(), &[class])
+            .unwrap()
+            .unwrap();
+        // The wall's far side runs from (12.2, -5) to (10.2, 5): at the plate's corner y = -1 it stands at x = 11.4,
+        // which the plate's back face, FIT_TOL / 2 behind its centre, leaves last.
+        assert!((got[0].x - (11.4 + FIT_TOL / 2.0)).abs() < 1e-9, "{:?}", got[0]);
+        assert_eq!(
+            got.len(),
+            2,
+            "the exit lies before the chord's middle: its far point kept"
+        );
+    }
 }
