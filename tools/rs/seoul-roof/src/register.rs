@@ -121,19 +121,19 @@ pub fn register_interface(g: &mut Graph, ctx: &NodeCtx, plan: &InterfacePlan) ->
 /// Adds layer 2's nodes.
 pub fn register_primary(g: &mut Graph, ctx: &NodeCtx, plan: &PrimaryPlan) -> Result<(), RoofError> {
     let towers = &plan.towers;
-    g.add_node(primaries::trusses_node(ctx, &plan.chords, &plan.consts)?)?;
-    g.add_node(primaries::band_node(ctx, &plan.consts)?)?;
+    g.add_node(primaries::trusses_node(ctx, &plan.chords)?)?;
+    g.add_node(primaries::band_node(ctx)?)?;
     for &t in towers {
         g.add_node(primaries::tower_node(ctx, t)?)?;
         g.add_node(primaries::slot_node(ctx, t)?)?;
         g.add_node(primaries::keepoff_node(ctx, t)?)?;
-        g.add_node(primaries::seat_node(ctx, t, &plan.consts)?)?;
+        g.add_node(primaries::seat_node(ctx, t)?)?;
         g.add_node(spines::spine_curve_node(ctx, t)?)?;
         g.add_node(spines::spine_node(ctx, t)?)?;
         g.add_node(edges::tower_edge_node(ctx, t)?)?;
         g.add_node(edges::spine_lights_node(ctx, t)?)?;
     }
-    g.add_node(primaries::shell_node(ctx, towers, &plan.consts)?)?;
+    g.add_node(primaries::shell_node(ctx, towers)?)?;
     g.add_node(spines::spine_crown_node(ctx, towers)?)?;
     g.add_node(edges::end_frames_node(ctx)?)?;
     for &ab in &plan.mouths {

@@ -6,6 +6,7 @@ use graph::NodeId;
 
 use crate::joint::JointError;
 use crate::names::kinds::Layer;
+use crate::primaries::error::PrimaryError;
 
 /// What went wrong.
 #[derive(Debug)]
@@ -33,6 +34,9 @@ pub enum RoofError {
     Cache(cache::CacheError),
     /// A joint (the lattice's corners, mitres, pads and wedges) failed where the Python would raise.
     Joint(JointError),
+    /// A primary (the trusses, band, a tower, its keep-outs, its seat or the shell) failed where the Python would
+    /// raise.
+    Primary(PrimaryError),
 }
 
 impl fmt::Display for RoofError {
@@ -48,6 +52,7 @@ impl fmt::Display for RoofError {
             Self::Graph(e) => write!(f, "graph: {e}"),
             Self::Cache(e) => write!(f, "cache: {e}"),
             Self::Joint(e) => e.fmt(f),
+            Self::Primary(e) => write!(f, "primary: {e}"),
         }
     }
 }
@@ -81,6 +86,12 @@ impl From<cache::CacheError> for RoofError {
 impl From<JointError> for RoofError {
     fn from(e: JointError) -> Self {
         Self::Joint(e)
+    }
+}
+
+impl From<PrimaryError> for RoofError {
+    fn from(e: PrimaryError) -> Self {
+        Self::Primary(e)
     }
 }
 
