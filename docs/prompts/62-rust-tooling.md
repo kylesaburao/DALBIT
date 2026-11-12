@@ -128,3 +128,9 @@ per-tower switch (all three on): each tower's seams take its own joint finish (s
   otherwise the accepted entry stands (the director, 2026-11-12).
 - **SKY GATE's second inward step** under the return's J bridge, plan (1518.22, -400.48) to (1520.98, -400.38): seamed
   like the others, by the user's word "every tower's steps" (the director, 2026-11-12).
+- **P15's whole skin** (2026-11-12): 23 head joints past the 0.1 hairline (the Python page had 28), 20 at SKY GATE's
+  step; decision 5's high-over-low lift raises course 0229's joint to 0.792 and course 0227's to 0.631, so the 0.608
+  entry no longer applies. skin-head-joints is a warning-tier check. The director: ship as built (23 WARNs); a fold or
+  seam at SKY GATE's step goes to the next pass; no invented cap on the lift.
+- **The hook diff for mgate and mhold** (`.claude/hooks`, b4's hooks-wrappers.diff): the user, 2026-11-12: "Not now".
+  Gate-slot Part A stays held until it is applied.
