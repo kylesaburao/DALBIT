@@ -426,7 +426,10 @@ fn terrace(ctx: &Ctx, acc: &mut Acc, f: &Edge, z: f64) {
         ([um - wt, 0.0], [um - wt, p]),
         ([um + wt, 0.0], [um + wt, p]),
     ] {
-        let at = [plan2(ctx.place, fpt(f, a[0], a[1])), plan2(ctx.place, fpt(f, b[0], b[1]))];
+        let at = [
+            plan2(ctx.place, fpt(f, a[0], a[1])),
+            plan2(ctx.place, fpt(f, b[0], b[1])),
+        ];
         acc.g.walls.push(StudyWall { at, z: zs });
     }
     let w = (f.l - TERRACE_SHORT - DECK[0]) / HALF;

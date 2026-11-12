@@ -1,10 +1,11 @@
 //! R1, the run and the pages: stage 1's seed chain (the lit-room textures, then SKY GATE, GUST and NEEDLE, each from
 //! the seed the one before leaves, equal to its fixture's `seedStart`); a cold run on an empty cache and a warm run
-//! after it write the same page and facts bytes, every tower built cold and none warm; the facts' shape; the pages read
-//! back as the Towers section with its Show, Facade and empty Lifts and Terraces; an unused page is the Python's form
-//! and an earlier page the run doesn't write becomes one; the hooks write a ceiling panel's tags and Model attributes
-//! and a lift stop's LiftLobby rows and LiftHall Interiors row, and every element's Model its ElementId; the expected
-//! diff's route and lists from two Elements tables.
+//! after it write the same page and facts bytes, every tower built cold and none warm; SKY GATE's garden, SkyFloor
+//! lobby (with its LiftLobby Model) and ceiling blocks among the elements; the facts' shape; the pages read back as the
+//! Towers section with its Show, Facade and empty Lifts and Terraces; an unused page is the Python's form and an
+//! earlier page the run doesn't write becomes one; the hooks write a ceiling panel's tags and Model attributes and a
+//! lift stop's LiftLobby rows and LiftHall Interiors row, and every element's Model its ElementId; the expected diff's
+//! route and lists from two Elements tables.
 //!
 //! Run: `cargo test -p seoul-facades --test run_pages` (from `tools/rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -23,6 +24,8 @@ use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::FinishKey;
 use seoul_core::rows::{AttrValue, Ref, RowKey, Shape};
 use seoul_facades::facts::{TowersFacts, facts, from_json, to_json};
+use seoul_facades::game::ceiling::SEAM_LAYER;
+use seoul_facades::game::ceiling::rects::BLOCKS;
 use seoul_facades::game::elements::models::LIFT_LOBBY;
 use seoul_facades::game::elements::{Floor, ceiling_panel};
 use seoul_facades::game::{GameRow, RowFlags};
@@ -88,6 +91,7 @@ fn run_on(cache: &Cache) -> RunOut {
             repo: &repo(),
             finish: &finish_of,
             finish_name: ANY_FINISH,
+            checks: false,
             rebuild: None,
         },
         cache,
@@ -147,6 +151,34 @@ fn cold_and_warm_runs_write_the_same_bytes() {
         );
         assert!(t.parts > 0);
     }
+
+    // SKY GATE's park and painting: the garden, the SkyFloor stop's lobby with its LiftLobby Model, and every block
+    // of the ceiling painting and its seams.
+    let by_id: BTreeMap<String, &seoul_core::ElementRows> =
+        warm.elements.iter().map(|e| (e.id.to_string(), e)).collect();
+    let written = |e: ElementId| by_id.get(&rows_id(&e).unwrap().to_string()).copied();
+    let gate = TowerKey::SkyGate;
+    assert!(
+        written(ElementId::new(gate, ElementKind::Garden, 0, 0, 0)).is_some(),
+        "the garden"
+    );
+    let lobby = written(Floor::SkyFloor.slot(gate).id().unwrap()).expect("the SkyFloor lobby");
+    assert!(
+        lobby.models.iter().any(|m| m.name == LIFT_LOBBY),
+        "the lobby's LiftLobby Model"
+    );
+    for col in 0..BLOCKS as u32 {
+        for row in 0..BLOCKS as u32 {
+            assert!(
+                written(ElementId::new(gate, ElementKind::Ceiling, col, row, 0)).is_some(),
+                "ceiling block"
+            );
+        }
+    }
+    assert!(
+        written(ElementId::new(gate, ElementKind::Ceiling, 0, 0, SEAM_LAYER)).is_some(),
+        "the seams"
+    );
 
     // The facts' shape.
     let json: serde_json::Value = serde_json::from_str(&warm_facts).unwrap();

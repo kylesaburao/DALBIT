@@ -108,9 +108,11 @@ fn shafts(rows: &[TodayRow]) -> Vec<Vec2> {
     let lo = pts.iter().fold(Vec2::new(f64::INFINITY, f64::INFINITY), |a, p| {
         Vec2::new(a.x.min(p.x), a.y.min(p.y))
     });
-    let hi = pts.iter().fold(Vec2::new(f64::NEG_INFINITY, f64::NEG_INFINITY), |a, p| {
-        Vec2::new(a.x.max(p.x), a.y.max(p.y))
-    });
+    let hi = pts
+        .iter()
+        .fold(Vec2::new(f64::NEG_INFINITY, f64::NEG_INFINITY), |a, p| {
+            Vec2::new(a.x.max(p.x), a.y.max(p.y))
+        });
     vec![lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)]
 }
 

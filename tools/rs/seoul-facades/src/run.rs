@@ -6,11 +6,13 @@
 //! - [`park`]: the park's house values from Kit;
 //! - [`place`]: each tower's placed form (`seoul-towers`) and the study frame's placement from it;
 //! - [`tower`]: stage 2 and the game packages for one tower, by element;
+//! - [`checks`]: the Towers checks over every tower's stage 2 built in the run;
 //! - [`entries`]: the per-element entries and each tower's index in the shared cache;
 //! - [`error`]: the run's error, [`RunError`].
 //!
 //! [`run`] takes the repo (Kit, the archive), the finish map and the cache, so a test runs it on a cache of its own.
 
+pub mod checks;
 pub mod entries;
 pub mod error;
 pub mod park;
@@ -71,6 +73,8 @@ pub struct RunInputs<'a> {
     pub finish_name: &'a str,
     /// A tower whose stage 2 runs whatever the cache holds (`--element`'s).
     pub rebuild: Option<TowerKey>,
+    /// Whether to run the Towers checks ([`checks`]), which build every tower's stage 2 whatever the cache holds.
+    pub checks: bool,
 }
 
 /// One tower's run.
@@ -109,6 +113,8 @@ pub struct RunOut {
     pub floor: f64,
     /// The hooks' Kit values (their colours the rows can't carry).
     pub hooks: HookValues,
+    /// The Towers checks' outcomes, when [`RunInputs::checks`] asks for them.
+    pub checks: Vec<::checks::Outcome>,
 }
 
 /// Runs stage 1, then each tower's elements from the cache or stage 2 (module doc).
@@ -131,7 +137,9 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         lobby_top: cx.lobby_top.value,
         floor: datum.derived().own_tower_floor,
         hooks,
+        checks: Vec::new(),
     };
+    let mut checked = Vec::new();
     for key in seoul_towers::towers::ALL {
         let built = stage1
             .tower(StudyTower::of_tower_key(key))
@@ -151,7 +159,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                 finish: inputs.finish_name,
             },
         );
-        let cached = if inputs.rebuild == Some(key) {
+        let cached = if inputs.checks || inputs.rebuild == Some(key) {
             None
         } else {
             from_cache(cache, &container, &fingerprint, &out.hooks)?
@@ -170,6 +178,20 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         park: &park_values,
                     },
                 )?;
+                if inputs.checks {
+                    checked.push(checks::TowerCheck {
+                        tower: key,
+                        t: &built.t,
+                        place: placement,
+                        rows: game
+                            .elements
+                            .iter()
+                            .map(|(id, e)| (*id, e.rows.iter().map(|r| r.part.clone()).collect()))
+                            .collect(),
+                        report: game.report.clone(),
+                        stops: game.stops.clone(),
+                    });
+                }
                 to_cache(cache, &fingerprint, game, &out.hooks)?
             }
         };
@@ -188,6 +210,9 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
             built: built_now,
             parts,
         });
+    }
+    if inputs.checks {
+        out.checks = checks::outcomes(inputs.repo, &kit, &checked, &out.elements)?;
     }
     Ok(out)
 }

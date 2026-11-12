@@ -112,7 +112,11 @@ fn ground(tower: TowerKey) -> &'static Ground {
 
 /// A plan polygon's area.
 fn area(p: &[Vec2]) -> f64 {
-    (0..p.len()).map(|i| p[i].cross(p[(i + 1) % p.len()])).sum::<f64>().abs() / 2.0
+    (0..p.len())
+        .map(|i| p[i].cross(p[(i + 1) % p.len()]))
+        .sum::<f64>()
+        .abs()
+        / 2.0
 }
 
 #[test]
@@ -125,7 +129,10 @@ fn today_is_read_from_the_towers_pages() {
         let zones = t.rows.iter().filter(|r| r.name == Some(PartName::LiftHallZone)).count();
         assert_eq!(zones, 1, "{tower:?}: one lift hall zone");
         assert!(t.lift.inward == 1.0 || t.lift.inward == -1.0, "{tower:?}");
-        assert_eq!(t.lift.call_panel[0], t.lift.face_x, "{tower:?}: the call panel is on the wall");
+        assert_eq!(
+            t.lift.call_panel[0], t.lift.face_x,
+            "{tower:?}: the call panel is on the wall"
+        );
         assert!(area(&t.entrance) > 0.0 && area(&t.stair_open) > 0.0 && area(&t.shaft) > 0.0);
     }
 }
@@ -157,7 +164,11 @@ fn the_banks_meet_the_lift_row_contract() {
             let a = bank[0];
             for r in &bank {
                 assert!(r.inward == 1.0 || r.inward == -1.0, "{tower:?} {}", r.floor);
-                assert_eq!(r.call_panel[0], r.face_x, "{tower:?} {}: the call panel is on the wall", r.floor);
+                assert_eq!(
+                    r.call_panel[0], r.face_x,
+                    "{tower:?} {}: the call panel is on the wall",
+                    r.floor
+                );
                 assert!(r.inward * (r.directory[0] - r.face_x) >= 0.0, "{tower:?} {}", r.floor);
                 for (x, y) in [
                     (r.face_x, a.face_x),
@@ -178,7 +189,11 @@ fn the_banks_meet_the_lift_row_contract() {
         }
     }
     let gate = ground(TowerKey::SkyGate);
-    let legs: Vec<_> = gate.lifts.iter().filter(|r| r.floor.starts_with("LegTerrace")).collect();
+    let legs: Vec<_> = gate
+        .lifts
+        .iter()
+        .filter(|r| r.floor.starts_with("LegTerrace"))
+        .collect();
     assert_eq!(legs.len(), LEG_STOREYS.len());
     for (k, r) in legs.iter().enumerate() {
         assert_eq!(r.floor, format!("LegTerrace{}", k + 1));
@@ -209,7 +224,11 @@ fn every_stop_reserves_its_volume() {
             let v = g.stops.iter().find(|s| s.floor == row.floor);
             let v = v.unwrap_or_else(|| panic!("{tower:?} {}: no reserved volume", row.floor));
             let tp = geom::Vec3::new(row.teleport[0], row.teleport[1], row.z);
-            assert!(v.holds(tp), "{tower:?} {}: the lift's teleport is outside its stop", row.floor);
+            assert!(
+                v.holds(tp),
+                "{tower:?} {}: the lift's teleport is outside its stop",
+                row.floor
+            );
         }
     }
 }
@@ -265,7 +284,14 @@ fn nothing_enters_a_study_solid_but_the_recorded_ones() {
     for tower in TowerKey::ALL {
         let g = ground(tower);
         let heads = ElementId::new(tower, ElementKind::Lobby, HALL, HEADS, 0);
-        let head_tags: Vec<PieceTag> = g.out.rows.get(&heads).into_iter().flatten().map(|r| r.part.tag).collect();
+        let head_tags: Vec<PieceTag> = g
+            .out
+            .rows
+            .get(&heads)
+            .into_iter()
+            .flatten()
+            .map(|r| r.part.tag)
+            .collect();
         let openings: Vec<[Vec2; 2]> = g
             .changes
             .iter()
@@ -298,7 +324,11 @@ fn nothing_enters_a_study_solid_but_the_recorded_ones() {
 fn a_study_solid_in_the_hall_is_found() {
     let tower = TowerKey::Needle;
     let (b, g) = &towers()[&tower];
-    let before = g.changes.iter().filter(|c| matches!(c, StudyChange::Intrusion { .. })).count();
+    let before = g
+        .changes
+        .iter()
+        .filter(|c| matches!(c, StudyChange::Intrusion { .. }))
+        .count();
     let mut t = b.t.clone();
     // A study box in the hall over the lift teleport, on its floor.
     let tp = g.lifts[0].teleport;
@@ -307,7 +337,9 @@ fn a_study_solid_in_the_hall_is_found() {
     let (dx, dy) = (tp[0] - at.centre[0], tp[1] - at.centre[1]);
     // The study point whose plan is (tp.x, tp.y): the placement's turn undone.
     let (x, z) = (dx * c + dy * s, dx * s - dy * c);
-    let m = [10.0, 0.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 10.0, 0.0, x, 5.0, z, 1.0];
+    let m = [
+        10.0, 0.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 10.0, 0.0, x, 5.0, z, 1.0,
+    ];
     let tag = PieceTag {
         builder: seoul_facades::names::Builder::Needle,
         helper: seoul_facades::names::Helper::Inline,
@@ -336,7 +368,9 @@ fn the_plinth_band_is_the_collar_outside_the_glass() {
             .changes
             .iter()
             .find_map(|c| match c {
-                StudyChange::PlinthBand { band_area, study_area, .. } => Some((*band_area, *study_area)),
+                StudyChange::PlinthBand {
+                    band_area, study_area, ..
+                } => Some((*band_area, *study_area)),
                 _ => None,
             })
             .unwrap();
@@ -345,7 +379,10 @@ fn the_plinth_band_is_the_collar_outside_the_glass() {
             "{tower:?}: the plinth prisms {drawn} against the band's study area {study}"
         );
         let block0 = area(&b.bay.o.pts.iter().map(|q| Vec2::new(q[0], q[1])).collect::<Vec<_>>());
-        assert!(band < study && study < block0, "{tower:?}: band {band}, study {study}, collar outline {block0}");
+        assert!(
+            band < study && study < block0,
+            "{tower:?}: band {band}, study {study}, collar outline {block0}"
+        );
     }
 }
 
@@ -355,7 +392,11 @@ fn the_junction_prism_is_gusts_one_warm_storey() {
         let (b, g) = &towers()[&tower];
         let glows = b.t.prims.iter().filter(|p| is_junction_glow(p)).count();
         assert_eq!(glows, usize::from(tower == TowerKey::Gust), "{tower:?}");
-        let hollow = g.changes.iter().filter(|c| matches!(c, StudyChange::Hollow { .. })).count();
+        let hollow = g
+            .changes
+            .iter()
+            .filter(|c| matches!(c, StudyChange::Hollow { .. }))
+            .count();
         assert_eq!(hollow, glows, "{tower:?}: the hollow prism is recorded");
     }
 }
@@ -366,7 +407,11 @@ fn count_the_ground_rows() {
     for tower in TowerKey::ALL {
         let g = ground(tower);
         let rows: usize = g.out.rows.values().map(Vec::len).sum();
-        let intrusions: Vec<_> = g.changes.iter().filter(|c| matches!(c, StudyChange::Intrusion { .. })).collect();
+        let intrusions: Vec<_> = g
+            .changes
+            .iter()
+            .filter(|c| matches!(c, StudyChange::Intrusion { .. }))
+            .collect();
         println!(
             "{tower:?}: {rows} ground rows in {} elements, {} lights, {} lift rows, {} stops, {} fit-out rows cleared, \
              {} intrusions: {intrusions:?}",

@@ -82,7 +82,11 @@ fn today(section: &DecodedSection, at: &At<'_>, tower: TowerKey) -> Result<Today
     let stair = at.map(at.get(heads, key::STAIR, key::BELOW_HEADS)?, key::STAIR)?;
     let shaft = at.map(at.get(heads, key::SHAFT, key::BELOW_HEADS)?, key::SHAFT)?;
     let openings = at.list(
-        at.get(at.map(table(section, at, key::LOBBY_OPENINGS)?, key::LOBBY_OPENINGS)?, name, key::LOBBY_OPENINGS)?,
+        at.get(
+            at.map(table(section, at, key::LOBBY_OPENINGS)?, key::LOBBY_OPENINGS)?,
+            name,
+            key::LOBBY_OPENINGS,
+        )?,
         key::LOBBY_OPENINGS,
     )?;
     let mut entrance = None;

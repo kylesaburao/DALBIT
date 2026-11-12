@@ -10,7 +10,9 @@
 //!
 //! - `--check` makes the pages (`studio/context/SeoulPlanTowers*.luau`, an earlier page this run doesn't need as an
 //!   empty table) and the facts (`tools/rs/seoul-facades/facts/towers.json`), compares each with the file on disk and
-//!   exits 1 when any differs;
+//!   exits 1 when any differs; it runs the Towers checks on every tower's stage 2 built afresh (`run::checks`), prints
+//!   every check line (`PASS`, `FAIL`, `WARN`), each check it doesn't run (`NOT RUN`) and the summary, and exits 4
+//!   on a blocking `FAIL`;
 //! - `--write` writes the files that differ;
 //! - `--element <id>` runs the element's tower's stage 2 whatever the cache holds and prints the element's line;
 //! - `--diff <ref>` prints the per-tower diff report against the committed Towers pages at `<ref>`, and writes the
@@ -24,6 +26,8 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use cache::Cache;
+use checks::{PASS_EXIT, TierTable};
+use seoul_facades::checks::{TIER_TABLE, report as checks_report};
 use seoul_facades::facts::{FACTS_PATH, facts, to_json};
 use seoul_facades::lower::finish::finish;
 use seoul_facades::names::ElementId;
@@ -32,6 +36,7 @@ use seoul_facades::page::element::{SECTION, rows_id};
 use seoul_facades::page::expected::{EXPECTED_PATH, element_hashes, expected, to_json as expected_json};
 use seoul_facades::page::files::{Compare, FileText, PAGES_DIR, check, section_files, write};
 use seoul_facades::page::pages;
+use seoul_facades::run::checks::{NOT_RUN, PARTIAL};
 use seoul_facades::run::entries::TOOL;
 use seoul_facades::run::{RunError, RunInputs, RunOut, run};
 
@@ -45,6 +50,8 @@ const EXIT_DIFFERS: u8 = 1;
 const EXIT_USAGE: u8 = 2;
 /// The run failed.
 const EXIT_FAILED: u8 = 3;
+/// `--check`: a blocking Towers check failed (whether or not a file differs).
+const EXIT_CHECK_FAILED: u8 = 4;
 /// The finish map's name in the cache keys: L2's map, [`finish`].
 const FINISH_NAME: &str = "lower::finish";
 
@@ -115,6 +122,7 @@ fn go(args: &Args) -> Result<u8, RunError> {
             finish: &finish,
             finish_name: FINISH_NAME,
             rebuild: args.element.map(|e| e.tower),
+            checks: !args.write,
         },
         &cache,
     )?;
@@ -144,9 +152,25 @@ fn go(args: &Args) -> Result<u8, RunError> {
             }
             println!("towers: {word} {}", shown(&root, &f.path));
         }
-        let verdict = if differ == 0 { "PASS" } else { "FAIL" };
-        println!("towers: --check {verdict} ({differ} of {} files differ)", files.len());
-        if differ == 0 { EXIT_SAME } else { EXIT_DIFFERS }
+        println!("towers: --check files: {differ} of {} differ", files.len());
+        let table = TierTable::load(&root.join(TIER_TABLE)).map_err(RunError::Check)?;
+        let report = checks_report(&table, out.checks.clone())?;
+        for line in report.lines() {
+            println!("{line}");
+        }
+        for (id, why) in NOT_RUN {
+            println!("towers: NOT RUN {id}: {why}");
+        }
+        for (id, why) in PARTIAL {
+            println!("towers: PARTIAL {id}: {why}");
+        }
+        if report.exit_code() != PASS_EXIT {
+            EXIT_CHECK_FAILED
+        } else if differ == 0 {
+            EXIT_SAME
+        } else {
+            EXIT_DIFFERS
+        }
     };
     if let Some(git_ref) = &args.diff {
         let theirs = read_table(&modules_at(&root, git_ref)?)?;

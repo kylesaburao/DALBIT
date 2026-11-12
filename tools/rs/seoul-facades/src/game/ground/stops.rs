@@ -235,8 +235,11 @@ pub fn path(tower: TowerKey, model: &str) -> String {
 }
 
 /// The core's sky stop: its level, head over it, floor outline (plan), the html line it stands in, and the study prism
-/// it stands in that is lowered hollow (GUST's junction storey, [`is_junction_glow`]).
-fn sky(ctx: &Ctx) -> Result<Option<(f64, f64, Vec<Vec2>, u32, Option<PieceTag>)>> {
+/// it stands in that is lowered hollow.
+type SkyStop = (f64, f64, Vec<Vec2>, u32, Option<PieceTag>);
+
+/// The core's sky stop ([`SkyStop`]; GUST's in its junction storey, [`is_junction_glow`]).
+fn sky(ctx: &Ctx) -> Result<Option<SkyStop>> {
     let plan = |pts: &[[f64; 2]]| geo::ccw(pts.iter().map(|p| plan2(ctx.place, *p)).collect());
     match ctx.tower {
         TowerKey::Gust => {
@@ -254,7 +257,13 @@ fn sky(ctx: &Ctx) -> Result<Option<(f64, f64, Vec<Vec2>, u32, Option<PieceTag>)>
             let [s, share] = CROWN;
             let tier = chamfer_rect(s, s, share, 0.0);
             let floor = offset_pts(&tier, -(CROWN_GLASS_IN + PANEL_DEPTH));
-            Ok(Some((CROWN_FLOOR, CROWN_HEAD - CROWN_FLOOR, plan(&floor), SITE_CROWN, None)))
+            Ok(Some((
+                CROWN_FLOOR,
+                CROWN_HEAD - CROWN_FLOOR,
+                plan(&floor),
+                SITE_CROWN,
+                None,
+            )))
         }
         TowerKey::SkyGate => Ok(None),
     }

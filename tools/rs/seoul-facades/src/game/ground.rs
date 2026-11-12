@@ -36,9 +36,9 @@ pub use stops::{LiftRow, StopVolume};
 
 use crate::Result;
 use crate::game::{GameOut, GameRow, RowFlags};
+use crate::lower::finish::finish;
 use crate::lower::place::Placement;
 use crate::lower::row::PartRow;
-use crate::lower::finish::finish;
 use crate::names::{Builder, ElementId, ElementKind, Helper, Mat, StudyTower};
 use crate::study::poly::{Edge, Offset, Poly, edges, offset};
 use crate::study::site::StadiumBay;
@@ -303,13 +303,7 @@ fn block0(bay: &StadiumBay) -> Poly {
 /// The ground level of the built tower `t` (its collar's `bay`, as its builder returns it, placed by `place`, its lobby
 /// today `today`): its rows, models, lift rows (storeys by `storey`), study changes, stop volumes and walks. Its rows
 /// are tested for intrusion into `t`'s pieces ([`check::intrusions`]); each is a [`StudyChange::Intrusion`].
-pub fn layout(
-    t: &Tower,
-    bay: &StadiumBay,
-    place: &Placement,
-    today: &Today,
-    storey: &StoreyRule,
-) -> Result<Ground> {
+pub fn layout(t: &Tower, bay: &StadiumBay, place: &Placement, today: &Today, storey: &StoreyRule) -> Result<Ground> {
     let tower = place.tower;
     let poly = block0(bay);
     let ctx = Ctx {
@@ -336,12 +330,6 @@ pub fn layout(
 }
 
 /// The ground level's rows and lights ([`layout`]'s).
-pub fn ground(
-    t: &Tower,
-    bay: &StadiumBay,
-    place: &Placement,
-    today: &Today,
-    storey: &StoreyRule,
-) -> Result<GameOut> {
+pub fn ground(t: &Tower, bay: &StadiumBay, place: &Placement, today: &Today, storey: &StoreyRule) -> Result<GameOut> {
     Ok(layout(t, bay, place, today, storey)?.out)
 }

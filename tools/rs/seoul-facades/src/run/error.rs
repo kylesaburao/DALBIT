@@ -1,4 +1,4 @@
-//! [`RunError`]: what the run, the pages and the binary can fail on, each wrapping the error of the crate that failed.
+//! [`RunError`]: what the run, the checks, the pages and the binary can fail on, each wrapping the error of the crate that failed.
 
 use std::fmt;
 use std::path::PathBuf;
@@ -28,6 +28,10 @@ pub enum RunError {
     Diff(plandiff::PlanDiffError),
     /// The facts' JSON.
     Json(serde_json::Error),
+    /// The Towers checks' keep-outs and checks.
+    Keep(crate::keep::KeepError),
+    /// The checks' tier table and report.
+    Check(::checks::Error),
     /// A file the run reads or writes.
     Io {
         /// The file or folder.
@@ -67,6 +71,8 @@ impl fmt::Display for RunError {
             Self::Luau(e) => write!(f, "a page: {e}"),
             Self::Diff(e) => write!(f, "the diff: {e}"),
             Self::Json(e) => write!(f, "the facts: {e}"),
+            Self::Keep(e) => write!(f, "the checks: {e}"),
+            Self::Check(e) => write!(f, "the check report: {e}"),
             Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
             Self::Git(e) => write!(f, "git: {e}"),
             Self::Value(e) => write!(f, "{e}"),
@@ -87,6 +93,8 @@ impl std::error::Error for RunError {
             Self::Luau(e) => Some(e),
             Self::Diff(e) => Some(e),
             Self::Json(e) => Some(e),
+            Self::Keep(e) => Some(e),
+            Self::Check(e) => Some(e),
             Self::Io { source, .. } => Some(source),
             Self::Git(_) | Self::Value(_) => None,
         }
@@ -115,6 +123,8 @@ wraps!(
     Luau(luaupage::Error),
     Diff(plandiff::PlanDiffError),
     Json(serde_json::Error),
+    Keep(crate::keep::KeepError),
+    Check(::checks::Error),
 );
 
 impl From<crate::lower::LowerError> for RunError {

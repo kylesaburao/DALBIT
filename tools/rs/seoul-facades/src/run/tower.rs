@@ -17,7 +17,7 @@ use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::FinishKey;
 
 use crate::game::ceiling::{SEAM_LAYER, ceiling};
-use crate::game::elements::ElementMap;
+use crate::game::elements::{ElementMap, Floor};
 use crate::game::park::lobby::names::name::ZONE;
 use crate::game::park::{ParkOut, ParkValues, lobby_element, park, park_boxes};
 use crate::game::planting::planting;
@@ -25,7 +25,7 @@ use crate::game::rooms::rooms;
 use crate::game::seal::{SealBlock, seal};
 use crate::game::show::{ShowOut, ShowRole, show};
 use crate::game::{GameLight, GameOut, GameRow};
-use crate::lower::{Placement, lower};
+use crate::lower::{Lowered, MapReport, Placement, lower};
 use crate::names::{ElementId, ElementPart, Mat, StudyTower};
 use crate::page::hooks::Hook;
 use crate::run::error::{Result, RunError};
@@ -68,6 +68,10 @@ pub struct TowerGame {
     pub elements: BTreeMap<ElementId, ElementGame>,
     /// The show runs.
     pub show: ShowOut,
+    /// The lowering's map report (`towers.study-map` reads it).
+    pub report: MapReport,
+    /// The lift stops stage 2 builds a lobby for (the park's `SkyFloor`), whose paths `towers.lift-paths` checks.
+    pub stops: Vec<Floor>,
 }
 
 /// What stage 2 reads besides the tower.
@@ -95,9 +99,9 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
     let element_of = |tag: &PieceTag| map.element_of(tag);
     let parked = park_of(t, place, inputs.park)?;
     let core = parked.as_ref().map_or(&[][..], |p| &p.replaced[..]);
-    let lowered = lower(t, &t.prims, place, inputs.finish, &element_of, core)?;
+    let Lowered { rows: lowered, report } = lower(t, &t.prims, place, inputs.finish, &element_of, core)?;
     let mut out = GameOut::default();
-    for (id, rows) in lowered.rows {
+    for (id, rows) in lowered {
         let rows = rows
             .into_iter()
             .map(|part| GameRow {
@@ -115,7 +119,11 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         out.merge(seal(tower, &block, place)?);
     }
     let mut hooks: BTreeMap<ElementId, Vec<Hook>> = BTreeMap::new();
+    let mut stops = Vec::new();
     if let Some(p) = parked {
+        if p.stop.is_some() {
+            stops.push(Floor::SkyFloor);
+        }
         if let Some(from) = p.lobby_model {
             let id = lobby_element(place);
             let at = out.rows.get(&id).map_or(0, Vec::len);
@@ -162,6 +170,8 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         tower,
         elements,
         show: shown,
+        report,
+        stops,
     })
 }
 
