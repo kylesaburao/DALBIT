@@ -110,8 +110,9 @@ Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take 
   per segment; `lifted` = a corner lift above 0 at either row.
 - **F8 done:** 14b46b72f (`b6-64-f8`): `face_rooms` matches the study on 552 rooms; counts 3,174 / 3,481 / 3,023 (any
   lit pixel shown); stacked after F2.
-- **Wave 2 running:** L1 the lowering (`b6-64-l1` f1048cfef; follow-up running: lofted eave segments face by face, as
-  the box-and-wedge rule missed by up to 5.8 studs); L2 done on `b6-64-l2`: additions 0ac73f200
+- **Wave 2 running:** L1 the lowering (`b6-64-l1` f1048cfef; c3e4686a1 face plates; now implementing the hybrid route:
+  eaves as face plates, lips, rails and closures one solid each, ring parts 31,572, worst miss 0.1, the route in one
+  named switch; the choice goes to the user at the count review: section 11 becomes about 75,300 for three towers); L2 done on `b6-64-l2`: additions 0ac73f200
   plus its comment-only follow-up 66d42774e (they stack), and the held commit 13df8728f (the 5 changed entries, for the
   MOONLIGHT turn only); rooms stored at the study tone x 0.5 (Neon at the house's low value, not yet seen in Play); the game surface `b6-64-game0`
   d3ed292f1 (`src/game/mod.rs`: GameRow, RowFlags, GameLight, GameOut), and on it L3 rooms and backings, L4 planting,
