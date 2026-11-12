@@ -1,9 +1,9 @@
 //! The peer-page reader (`seoul_core::peers`) on the committed pages and on hand-written tables.
 //!
 //! - The committed Stadium, Towers and Production pages: every Parts row is a peer, as many as `decode` reads, with its
-//!   Meta names handed to the classifier; the tables' spot rows (a terrace, a ring, a hanger with its saddle, a
-//!   fixture) and every ring's centre, bottom and segment count hold what the page text says; the files resolve to the
-//!   table `luaupage::read_tree` reads. Prints its timings (`-- --nocapture`).
+//!   Meta names handed to the classifier; Towers' Terraces table is empty and reads as no terraces; the tables' spot
+//!   rows (a ring, a hanger with its saddle, a fixture) and every ring's centre, bottom and segment count hold what the
+//!   page text says; the files resolve to the table `luaupage::read_tree` reads. Prints its timings (`-- --nocapture`).
 //! - Hand-written tables: a rig with a hanger with no saddle and a truss, the fixtures, a terrace's two ends, and a
 //!   ring's segment count a whole number.
 //! - The Towers classifier (`peers::towers`) tags rows as `seoul_roof_tower_rules.tower_tag` does.
@@ -19,6 +19,7 @@ use seoul_core::consts::towers::{BEARER_BEAM_ROLE, COMPONENT_CAP};
 use seoul_core::decode::read_section;
 use seoul_core::facts::PeerSection;
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::peers::key::TERRACES;
 use seoul_core::peers::rows::peer_rows;
 use seoul_core::peers::tables::{Rig, fixtures, rig, terraces};
 use seoul_core::peers::towers::{PEER_BEARER, PEER_SHOE, PEER_STONE, PEER_TOWER, role_of, tower_tag};
@@ -102,20 +103,14 @@ fn the_files_resolve_to_read_trees_table_and_make_the_source_item() {
 
 #[test]
 fn the_spot_rows_hold_the_page_text() {
-    let (texts, tree) = read(PeerSection::Towers);
-    let towers = terraces(At::new(PeerSection::Towers.key()), &tree.table).unwrap();
-    let entry_text = &texts.modules[0].text;
-    let terrace = &towers[0];
-    let table = entry_text.find("\n\tTerraces = {").unwrap();
-    let start = table
-        + entry_text[table..]
-            .find(&format!("\n\t\t{} = {{", terrace.key.key()))
-            .unwrap();
-    let block = &entry_text[start..start + entry_text[start..].find("\n\t\t},").unwrap()];
-    assert!(block.contains(&format!("z = {},", terrace.z)));
-    for p in [terrace.outline[0], terrace.ends[0].inner, terrace.ends[1].outer] {
-        assert!(block.contains(&format!("x = {},\n", p.x)) && block.contains(&format!("y = {},\n", p.y)));
-    }
+    // Towers' Terraces table is empty: the halls are built fresh and nothing reads it (brief 64 item 27).
+    let (_, tree) = read(PeerSection::Towers);
+    assert!(tree.table.get(TERRACES).is_some_and(Value::is_empty_table));
+    assert!(
+        terraces(At::new(PeerSection::Towers.key()), &tree.table)
+            .unwrap()
+            .is_empty()
+    );
 
     let (texts, rig, tree) = production();
     let text = &texts.modules[0].text;
@@ -152,10 +147,7 @@ fn the_spot_rows_hold_the_page_text() {
         assert!(f.contains(&format!(" = {v},\n")), "{v}");
     }
     println!(
-        "terrace {}: z {}, {} outline points; {} rings, {} hangers ({} with saddles), {} trusses, {} fixtures",
-        terrace.key.key(),
-        terrace.z,
-        terrace.outline.len(),
+        "{} rings, {} hangers ({} with saddles), {} trusses, {} fixtures",
         rig.rings.len(),
         rig.hangers.len(),
         rig.hangers.iter().filter(|h| h.saddle.is_some()).count(),
