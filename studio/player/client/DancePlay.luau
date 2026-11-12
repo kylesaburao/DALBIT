@@ -28,6 +28,16 @@
 -- A change of venue mid-dance (env.venue's answer differs at a clubChanged) moves the dance's music watch to the new
 -- venue's player and, inside a venue, lands the dance on its beat. Music that arrives in a venue after the dance
 -- started (a player streaming in, seen at the lock's tick) is taken up the same way.
+-- A player DJ's deck on air (brief 61 item 146): each dance session (follow, until its stop) asks env.onAir for the
+-- composer of the player DJ zone of the venue it follows (env.zoneOf of env.venue's answer: ECLIPSE's
+-- Kit.ClubLife.SoundZone while it follows ECLIPSE, none for another venue), and asks again, its last cleaned first, when
+-- that zone changes (a change of venue);
+-- the composer's watches live in a scope of the session's own (DancePlay.onAirOf), cleaned as the session stops. While
+-- the composed source gives a player other than env.music()'s (the deck on air), the session's track key, its time and
+-- tempo are the deck's: its key, its TimePosition, and the bpm, time and downbeat at the deck's PlaybackSpeed
+-- (DancePlay.onTempo: bpm x speed, seconds / speed, so the dance keeps the deck's beat in wall time at any tempo); a deck
+-- with no key places nothing. Otherwise, with no composer, or with the source dark (no deck lit), the music is
+-- env.music()'s exactly as above. The lock's tick also re-places the dance when the deck on air or its key changes.
 -- reading(name?, value?) is what the speed slider shows at `value` (the attribute when nil, maybe unset): for move
 -- name in a venue (a move with a beat) the step it picks and the steps (its notches), else the value itself (or
 -- SpeedDefault) and no steps. DancePlay.label(value) is its label text ("1.5×").
@@ -49,12 +59,18 @@
 --   speedAttribute, speedDefault, tempoPrefix, cuePrefix, loadWait   Kit.Emotes'
 --   wait, spawn     task.wait's and task.spawn's contracts (task.wait and task.spawn when nil)
 --   names           the attribute names follow() reads (DancePlay.Names; DancePlay.names() when nil)
+--   zoneOf          optional: (venueId?) -> zone?, the player DJ zone a dance in that venue follows (DancePlay.zoneOf
+--                   when nil)
+--   onAir           optional: (zone) -> (OnAir?, stop), a session's composer for that zone and its cleanup
+--                   (DancePlay.onAirOf when nil)
 -- Names, each from its owner, required only inside the functions that run in the place, so the offline test loads this
 -- module alone: DancePlay.names() gives a playlist player's Track and TrackStart (ReplicatedStorage.DalbitSound's
 -- SoundNames.Attr) and ClubLife's LockTick (ReplicatedStorage.DalbitClub's ClubNames.Config); eventOf reads SkySync
 -- (ReplicatedStorage.DalbitSky's SkyNames.Inst) and ClubLife's EventAttribute (ClubNames.Config); musicOf finds the rig
 -- by BuildNames' (ReplicatedStorage.DalbitShared.BuildNames: Templates.ClubRig, Rig.Model, Rig.Music) and the Building
--- (Root, Building) by PlaceNames', which it waits for in ReplicatedStorage.DalbitShared (PlayerNames.Shared).
+-- (Root, Building) by PlaceNames', which it waits for in ReplicatedStorage.DalbitShared (PlayerNames.Shared); zoneOf
+-- reads Kit.ClubLife's Venue and SoundZone (ReplicatedStorage.DalbitShared.Kit); onAirOf is MixOnAir.new (this
+-- folder's) over a DalbitShared.Scope.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.DancePlay. Mirror of studio/player/client/DancePlay.luau in the
 -- project folder.
 local PlayerNames = require("./PlayerNames")
@@ -66,6 +82,10 @@ local DancePlay = {}
 
 -- the attribute names follow() reads: a playlist player's Track and TrackStart, and ClubLife's LockTick
 export type Names = { Track: string, TrackStart: string, LockTick: string }
+-- the on-air music (MixOnAir's, by shape): a source gives the playing AudioPlayer and its track key; a composer takes the
+-- house source and a prepare and gives the source to read
+export type Source = () -> (AudioPlayer?, string?)
+export type OnAir = (house: Source, prepare: (trackKey: string) -> boolean) -> Source
 
 -- follow()'s attribute names from their owners (SoundNames.Attr, ClubNames.Config), required when called
 function DancePlay.names(): Names
@@ -111,6 +131,41 @@ local LABEL = "%.2f" -- a value to the hundredth (the smooth slider's), a traili
 function DancePlay.label(value: number): string
 	local text = string.gsub(string.format(LABEL, value), "(%.%d)0$", "%1")
 	return text .. "×"
+end
+
+-- the bpm, time and downbeat of a song playing at PlaybackSpeed speed, in wall-time terms: bpm x speed, seconds / speed
+-- and downbeat / speed (each nil kept), so a beat position and a rate taken from them match what is heard; as given at
+-- speed 1 or a speed that isn't above 0
+function DancePlay.onTempo(
+	bpm: number?,
+	seconds: number?,
+	downbeat: number?,
+	speed: number
+): (number?, number?, number?)
+	if speed == 1 or speed <= 0 then
+		return bpm, seconds, downbeat
+	end
+	return if bpm ~= nil then bpm * speed else nil,
+		if seconds ~= nil then seconds / speed else nil,
+		if downbeat ~= nil then downbeat / speed else nil
+end
+
+-- the player DJ zone a dance in venue venueId follows: ECLIPSE's music zone (Kit.ClubLife.SoundZone) while the dance
+-- follows ECLIPSE (Kit.ClubLife.Venue, or no venue), else nil (no on-air music for another venue's dances)
+function DancePlay.zoneOf(venueId: string?): string?
+	local Kit = require("../DalbitShared/Kit")
+	return if venueId == nil or venueId == Kit.ClubLife.Venue then Kit.ClubLife.SoundZone else nil
+end
+
+-- a dance session's on-air composer for zone (MixOnAir.new; nil for a zone no player DJ venue plays) and the cleanup of
+-- its watches, which live in a scope of the session's own
+function DancePlay.onAirOf(zone: string): (OnAir?, () -> ())
+	local Scope = require("../DalbitShared/Scope")
+	local MixOnAir = require("./MixOnAir")
+	local scope = Scope.new()
+	return MixOnAir.new(zone, scope), function()
+		scope:clean()
+	end
 end
 
 -- runs fn every `seconds` (task.wait) until the returned stop()
@@ -242,6 +297,17 @@ export type Env = {
 	wait: (() -> number)?,
 	spawn: ((fn: () -> ()) -> any)?,
 	names: Names?,
+	zoneOf: ((venueId: string?) -> string?)?,
+	onAir: ((zone: string) -> (OnAir?, () -> ()))?,
+}
+-- a dance session's on-air link: its zone, the composed source (nil: none), its cleanup, and the deck and key it last
+-- placed the dance on
+type Air = {
+	zone: string?,
+	source: Source?,
+	stop: (() -> ())?,
+	deck: AudioPlayer?,
+	key: string?,
 }
 export type Dance = {
 	follow: (track: AnimationTrack, name: string, sync: Sync?) -> Handle,
@@ -264,15 +330,61 @@ function DancePlay.new(env: Env): Dance
 		return if env.venue ~= nil then env.venue() else nil
 	end
 
+	-- the house source an on-air composer falls back on: the venue's player (its key is read on today's path, never
+	-- through the composer); a dance compiles nothing ahead, so its prepare has nothing to do
+	local function house(): (AudioPlayer?, string?)
+		return env.music() :: AudioPlayer?, nil
+	end
+	local function prepared(_trackKey: string): boolean
+		return true
+	end
+
 	-- whether the playing track `key` has the venue at its hype
 	local function isHyped(key: string?): boolean
 		return env.tempo.hyped(env.eventOn(), key, if env.hard ~= nil then env.hard() else nil)
 	end
 
-	-- the playing track's key, bpm, time and first downbeat; nil each when unknown. On the show's shared beat (the
-	-- Dancers switch on and a beat for the track: tempo.grid) the time is the beats since the grid's zero as seconds at
-	-- its nominal bpm (tempo.gridSeconds) from a downbeat of 0, so position and steer run on the shared beat
-	local function context(): (string?, number?, number?, number?)
+	-- a track key's bpm, time (from seconds, the song's) and first downbeat; nil each when unknown. On the show's shared
+	-- beat (the Dancers switch on and a beat for the track: tempo.grid) the time is the beats since the grid's zero as
+	-- seconds at its nominal bpm (tempo.gridSeconds) from a downbeat of 0, so position and steer run on the shared beat
+	local function beatOf(key: string, seconds: number?): (number?, number?, number?)
+		local grid = if env.tempo.grid ~= nil then env.tempo.grid(key, venue()) else nil
+		if grid ~= nil then
+			local beats = if seconds ~= nil then grid.at(seconds) else nil
+			return grid.bpm, if beats ~= nil then env.tempo.gridSeconds(grid.bpm, beats) else nil, 0
+		end
+		local life = if env.lifeHere ~= nil then env.lifeHere() else env.life
+		local bpm = life:GetAttribute(env.tempoPrefix .. key)
+		local map = life:GetAttribute(env.cuePrefix .. key)
+		local downbeat = if type(map) == "string" and map ~= "" then env.tempo.downbeat(map) else nil
+		return if type(bpm) == "number" then bpm else nil, seconds, downbeat
+	end
+
+	-- the deck on air a session's air gives and its key, or nil (no air, no composer, the house or no deck lit)
+	local function deckOf(air: Air?): (AudioPlayer?, string?)
+		local source = if air ~= nil then air.source else nil
+		if source == nil then
+			return nil, nil
+		end
+		local player, key = source()
+		if player == nil or player == env.music() then
+			return nil, nil
+		end
+		return player, key
+	end
+
+	-- the playing track's key, bpm, time and first downbeat; nil each when unknown: the deck on air's (its key and
+	-- TimePosition, in wall-time terms at its PlaybackSpeed: DancePlay.onTempo), else the venue's player's
+	local function context(air: Air?): (string?, number?, number?, number?)
+		local deck, deckKey = deckOf(air)
+		if deck ~= nil then
+			if deckKey == nil then
+				return nil, nil, nil, nil
+			end
+			local bpm, seconds, downbeat = beatOf(deckKey, deck.TimePosition)
+			bpm, seconds, downbeat = DancePlay.onTempo(bpm, seconds, downbeat, deck.PlaybackSpeed)
+			return deckKey, bpm, seconds, downbeat
+		end
 		local audio = env.music()
 		if audio == nil then
 			return nil, nil, nil, nil
@@ -281,16 +393,8 @@ function DancePlay.new(env: Env): Dance
 		if key == nil then
 			return nil, nil, nil, nil
 		end
-		local grid = if env.tempo.grid ~= nil then env.tempo.grid(key, venue()) else nil
-		if grid ~= nil then
-			local beats = if seconds ~= nil then grid.at(seconds) else nil
-			return key, grid.bpm, if beats ~= nil then env.tempo.gridSeconds(grid.bpm, beats) else nil, 0
-		end
-		local life = if env.lifeHere ~= nil then env.lifeHere() else env.life
-		local bpm = life:GetAttribute(env.tempoPrefix .. key)
-		local map = life:GetAttribute(env.cuePrefix .. key)
-		local downbeat = if type(map) == "string" and map ~= "" then env.tempo.downbeat(map) else nil
-		return key, if type(bpm) == "number" then bpm else nil, seconds, downbeat
+		local bpm, at, downbeat = beatOf(key, seconds)
+		return key, bpm, at, downbeat
 	end
 
 	-- the slider's value, nil while untouched and for a pair's dance (its default)
@@ -301,9 +405,10 @@ function DancePlay.new(env: Env): Dance
 		return env.player:GetAttribute(env.speedAttribute) :: number?
 	end
 
-	-- Sets the track's speed for the dance `name` and, with `place`, its position (the beat's, else sync's)
-	local function apply(track: AnimationTrack, name: string, place: boolean, sync: Sync?)
-		local key, bpm, seconds, downbeat = context()
+	-- Sets the track's speed for the dance `name` and, with `place`, its position (the beat's, else sync's), on the
+	-- session's air (the deck on air while there is one)
+	local function apply(track: AnimationTrack, name: string, place: boolean, sync: Sync?, air: Air?)
+		local key, bpm, seconds, downbeat = context(air)
 		local inClub = env.inClub()
 		local hyped = isHyped(key)
 		local speed, offset =
@@ -325,14 +430,45 @@ function DancePlay.new(env: Env): Dance
 	end
 
 	-- the phase lock: in the club while hyped, a dance with a beat has its speed nudged back onto the beat at its step
-	local function lock(track: AnimationTrack, name: string, sync: Sync?)
+	local function lock(track: AnimationTrack, name: string, sync: Sync?, air: Air?)
 		if not env.inClub() or env.tempo.base(name) == nil then
 			return
 		end
-		local key, bpm, seconds, downbeat = context()
+		local key, bpm, seconds, downbeat = context(air)
 		if downbeat ~= nil and isHyped(key) then
 			local scale = env.tempo.scale(name, bpm, slider(sync), true)
 			env.tempo.steer(track, name, bpm, seconds, downbeat, true, scale)
+		end
+	end
+
+	-- a session's on-air link let go: its composer's watches cleaned
+	local function unbindAir(air: Air)
+		local stop = air.stop
+		air.zone, air.source, air.stop, air.deck, air.key = nil, nil, nil, nil, nil
+		if stop ~= nil then
+			stop()
+		end
+	end
+
+	-- a session's on-air link bound to the followed venue's zone: a new composer (the last one's watches cleaned) when
+	-- the zone changed, none for no zone; the deck it last placed on is kept, so the lock's tick sees a change
+	local function bindAir(air: Air)
+		local zoneOf: (venueId: string?) -> string? = if env.zoneOf ~= nil then env.zoneOf else DancePlay.zoneOf
+		local zone = zoneOf(venue())
+		if zone == air.zone and air.stop ~= nil then
+			return
+		end
+		local deck, key = air.deck, air.key
+		unbindAir(air)
+		air.deck, air.key = deck, key
+		if zone == nil then
+			return
+		end
+		local onAirOf: (zone: string) -> (OnAir?, () -> ()) = if env.onAir ~= nil then env.onAir else DancePlay.onAirOf
+		local onAir, stop = onAirOf(zone)
+		air.zone, air.stop = zone, stop
+		if onAir ~= nil then
+			air.source = onAir(house, prepared)
 		end
 	end
 
@@ -342,7 +478,11 @@ function DancePlay.new(env: Env): Dance
 	-- club re-lands it on the beat, and the lock holds it there. A new venue moves the music's watch and, in a venue,
 	-- re-lands it; so does music arriving after the start (the lock's tick). stop() lets go.
 	local function follow(track: AnimationTrack, name: string, sync: Sync?): Handle
-		apply(track, name, true, sync)
+		-- the session's on-air link, bound to the followed venue's zone (bindAir) before the first placing
+		local air: Air = { zone = nil, source = nil, stop = nil, deck = nil, key = nil }
+		bindAir(air)
+		air.deck, air.key = deckOf(air)
+		apply(track, name, true, sync, air)
 		local held = true
 		if track.Length <= 0 then
 			local spawn: (() -> ()) -> any = if env.spawn ~= nil then env.spawn else task.spawn
@@ -351,7 +491,7 @@ function DancePlay.new(env: Env): Dance
 				if not held then
 					return
 				elseif isLoaded then
-					apply(track, name, true, sync)
+					apply(track, name, true, sync, air)
 				else
 					warnOnce(name .. "'s animation did not load within LoadWait, so it is not placed on its beat again")
 				end
@@ -373,7 +513,7 @@ function DancePlay.new(env: Env): Dance
 					table.insert(
 						musicConnections,
 						audio:GetAttributeChangedSignal(attribute):Connect(function()
-							apply(track, name, true, sync)
+							apply(track, name, true, sync, air)
 						end)
 					)
 				end
@@ -383,7 +523,7 @@ function DancePlay.new(env: Env): Dance
 		table.insert(
 			connections,
 			env.player:GetAttributeChangedSignal(env.speedAttribute):Connect(function()
-				apply(track, name, env.inClub(), sync)
+				apply(track, name, env.inClub(), sync, air)
 			end)
 		)
 		table.insert(
@@ -391,18 +531,19 @@ function DancePlay.new(env: Env): Dance
 			env.clubChanged:Connect(function()
 				local here = venue()
 				if here == boundVenue then
-					apply(track, name, false, sync)
+					apply(track, name, false, sync, air)
 					return
 				end
 				boundVenue = here
 				bindMusic()
-				apply(track, name, env.inClub(), sync)
+				bindAir(air)
+				apply(track, name, env.inClub(), sync, air)
 			end)
 		)
 		table.insert(
 			connections,
 			env.eventChanged:Connect(function()
-				apply(track, name, true, sync)
+				apply(track, name, true, sync, air)
 			end)
 		)
 		bindMusic()
@@ -415,10 +556,16 @@ function DancePlay.new(env: Env): Dance
 					local audio = env.music()
 					if audio ~= nil and audio ~= bound then
 						bindMusic()
-						apply(track, name, true, sync)
+						apply(track, name, true, sync, air)
 					end
 				end
-				lock(track, name, sync)
+				-- the deck on air came, went or changed its track: placed on its beat again
+				local deck, key = deckOf(air)
+				if deck ~= air.deck or key ~= air.key then
+					air.deck, air.key = deck, key
+					apply(track, name, true, sync, air)
+				end
+				lock(track, name, sync, air)
 			end)
 		else
 			warnOnce("ClubLife has no LockTick, so dances are not phase-locked to the beat")
@@ -429,6 +576,7 @@ function DancePlay.new(env: Env): Dance
 				if stopLock ~= nil then
 					stopLock()
 				end
+				unbindAir(air)
 				for _, c in connections do
 					c:Disconnect()
 				end
