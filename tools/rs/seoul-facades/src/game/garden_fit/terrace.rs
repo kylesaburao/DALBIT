@@ -19,7 +19,7 @@ use geom::Vec3;
 
 use super::fittings::bench_seat;
 use super::stone::{JOINT_SINK, JOINT_W};
-use super::{FLAGS, Fit, SEAT, SOLID, joint, no_host, seat_finish};
+use super::{FLAGS, FOOT_SINK, Fit, SEAT, SOLID, joint, no_host, seat_finish};
 use crate::Result;
 use crate::game::layers::DetailLayer;
 use crate::game::park::solids::Local;
@@ -259,10 +259,10 @@ fn tables(fit: &mut Fit<'_>, t: &Terrace, [_, seat_t]: [f64; 2]) -> Result<()> {
     let tops: Vec<&Piece> = t.at(gate_site::TABLE, Mat::Oak).collect();
     for leg in t.at(gate_site::TABLE, Mat::Dark) {
         let [side, thick] = PEDESTAL;
-        let centre = leg.at(0.0, 0.0, leg.foot() + thick / 2.0);
+        let centre = leg.at(0.0, 0.0, leg.foot() + (thick - FOOT_SINK) / 2.0);
         fit.add(
             leg.tag,
-            leg.part(centre, [side, thick, side]),
+            leg.part(centre, [side, thick + FOOT_SINK, side]),
             steel.clone(),
             FLAGS,
             DetailLayer::Fitting,
