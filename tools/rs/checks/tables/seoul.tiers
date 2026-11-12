@@ -9,7 +9,9 @@
 #   2. per-section and per-chunk part budgets warn; the whole-place part cap blocks.
 # The three duplicate pairs the corrections name are one check each, under the first-listed id. Ids are the review's,
 # verbatim. Grouped by the review's kinds, in its order; the Rust Towers checks (docs/detail-notes/64/rust-facades.md
-# section 9) follow as their own group, and the whole-place part cap, which the review had no row for, closes the file.
+# section 9) follow as their own group, then the Rust Production's and Stadium's new rows
+# (docs/detail-notes/62/rust-production-stadium.md section 7), and the whole-place part cap, which the review had no
+# row for, closes the file.
 
 # clearance
 roof.spring-edge-plate warning  # Edge-beam end plate and face stay outside the tower outlines. Protects: beam touching or poking into the tower glass
@@ -207,6 +209,8 @@ towers.roof_seat_shoe_clear warning  # A shoe meets no Towers row and no facade 
 towers.bearer_plates_back warning  # Bearer plate backs sit COPLANAR_SET off the kit tower's stone at every height. Protects: Plate z-fighting with stone
 towers.crown_coplanar blocking  # No crown face is coplanar with the facade's top (rebuilt facade parts against crown parts within a floor of the foot). Protects: Z-fighting between crown and facade top
 towers.frame_aperture_pod warning  # No SKY GATE frame part overlaps the sky pod's box by more than NODE_TOL on every axis. Protects: Frame beams through the sky pod
+# production.spines-outside-towers is b6's: seoul-facades runs it with the Towers checks; Production doesn't emit it
+# (docs/detail-notes/62/rust-production-stadium.md decision S6).
 production.spines-outside-towers blocking  # No beam or truss envelope of the rig lies inside a tower's outline (exposed members excepted). Protects: a rig beam poking through a tower
 production.riser-in-plinth warning  # Every riser sits inside its plinth in the compound's frame. Protects: A riser hanging off its plinth edge
 production.fence-on-plinth warning  # Every fence line stands on its plinth within its edge. Protects: A fence overhanging the plinth
@@ -785,6 +789,12 @@ except towers.clear-stadium-envelope towers.SkyGate.interface.3.0.0 seoul.stadiu
 except towers.coplanar towers.Needle.collar.0.0.0 towers.Needle.detail.0.1.0  # brief 64 item 28, director's ruling 4: the collar's concrete and two detail steel posts stand on the street, their feet in its plane facing down into the ground; study pieces the lowering places, outside the round's game files
 except towers.coplanar towers.Needle.collar.0.2.0 towers.Needle.detail.0.3.0  # brief 64 item 28, director's ruling 4: the collar's concrete and two detail steel posts stand on the street, their feet in its plane facing down into the ground; study pieces the lowering places, outside the round's game files
 except towers.coplanar towers.Needle.collar.0.4.0 towers.Needle.detail.0.5.0  # brief 64 item 28, director's ruling 4: the collar's concrete and two detail steel posts stand on the street, their feet in its plane facing down into the ground; study pieces the lowering places, outside the round's game files
+
+# rust production and stadium
+stadium.door_gate_point blocking  # Each doored entrance's `entrances` gate point lies within Kit.StadiumDoors.Radius of its leaves' ClosedPivot centre, measured in 3-D as the doors runtime measures it. Protects: a stadium door that never opens as a player walks up to it
+stadium.door_leaves blocking  # Every doored entrance has its 4 DoorLeaf models (28 in all), each tagged, with its attributes, Atomic, its built pivot at its OpenPivot. Protects: a missing or mis-built door leaf the doors runtime can't drive
+core.show-data-identical blocking  # Every show output byte (SeoulShowPlan.Production with ArchDomains, Show.Runs, RingGaps, the built-rig contract attributes, the Stadium's interfaces, entrances, StageRecord and DrumRecord model order, TaskLight, the DjFront parents, the strips' ShowDomain, ShowSample and sample counts) equals the committed pages at the package brief's baseline sha. Protects: the precomputed shows drifting from the built rig and stadium (lights and moves aimed at the wrong fixtures)
+production.portal-under-rig-top blocking  # Every portal column but 003, and every beam but 002, stands at or under rig_top; column 003 at or under return_top and at or over the deck plus SHOE_MARGIN. Protects: a rig column or beam poking up through the roof
 
 # the whole place
 core.place_part_cap blocking  # The place's total parts (every Seoul section's built parts with the district, the Building and the Sky Garden) are at most the part cap in docs/ops/rules.md "The part cap", its single source; no code constant holds it (rules.md "The part cap"). Protects: a place over the part budget the user set

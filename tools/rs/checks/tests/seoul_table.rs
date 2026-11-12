@@ -53,6 +53,10 @@ const EXCEPTIONS: usize = 6 + 3;
 /// Towers' warn_roof_fins_left_out warn to retired.
 const FINS_BLOCKING_TO_RETIRED: usize = 2;
 const FINS_WARNING_TO_RETIRED: usize = 5;
+/// The Rust Production's and Stadium's new rows (`docs/detail-notes/62/rust-production-stadium.md` section 7), added
+/// blocking: stadium.door_gate_point, stadium.door_leaves, core.show-data-identical and
+/// production.portal-under-rig-top.
+const PS_ADDED_BLOCKING: usize = 4;
 
 const EXPECTED_BLOCKING: usize = REVIEW_BLOCKING + RETIRE_TO_BLOCKING + WARNING_TO_BLOCKING - BLOCKING_TO_WARNING
     + ADDED_BLOCKING
@@ -61,6 +65,7 @@ const EXPECTED_BLOCKING: usize = REVIEW_BLOCKING + RETIRE_TO_BLOCKING + WARNING_
     - ROOF_BLOCKING_TO_WARNING
     + ROOF_ADDED_BLOCKING
     + TOWERS_ADDED_BLOCKING
+    + PS_ADDED_BLOCKING
     - FINS_BLOCKING_TO_RETIRED;
 const EXPECTED_WARNING: usize = REVIEW_WARNING + BLOCKING_TO_WARNING + RETIRE_TO_WARNING
     - WARNING_TO_BLOCKING
