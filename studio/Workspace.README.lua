@@ -6468,8 +6468,8 @@ Amounts       Every MOON amount on every screen (brief 61 item 171: the
               pack's line [coin] 1,500 +[coin] 150 BONUS; names and actions
               keep the word (the MOON panel, GET MOON, NEEDS MOON, pack names).
               A MOON toast shows no glyph of its own: the coin is its icon. The
-              coin is the user's upload MoonCoin: Kit.Display.MoonCoinImage takes
-              its id, and until it is set every amount reads as before, with
+              coin is the user's upload MoonCoin (Kit.Display.MoonCoinImage
+              holds its id); with that value empty every amount reads with
               MOON written out. One component draws them all:
               ReplicatedStorage.DalbitPlayer.AmountRules (pure: an amount is
               a marked run inside a screen's words carrying both forms,

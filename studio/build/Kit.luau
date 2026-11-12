@@ -270,10 +270,10 @@ Kit.Display.HudFontCapHeight = 700 / 1000
 -- MOON amount's coin
 Kit.Display.HudFontSpace = 269 / 1219
 -- A MOON amount (brief 61 item 171; Amount; components.md section 2 "Amount"): the coin with a crescent before its
--- number, in the amount's own colour. MoonCoinImage is the user's upload MoonCoin ("rbxassetid://<id>"); empty until
--- its id arrives, every amount shows its words with MOON written out. AmountName is the coin's accessible name (its
+-- number, in the amount's own colour. MoonCoinImage is the user's upload MoonCoin ("rbxassetid://<id>"); empty, every
+-- amount shows its words with MOON written out. AmountName is the coin's accessible name (its
 -- Name). The coin's smallest height (CoinMin) and its gap to the number (TightGap) are in the spacing system below.
-Kit.Display.MoonCoinImage = ""
+Kit.Display.MoonCoinImage = "rbxassetid://121785920441531"
 Kit.Display.AmountName = "MOON"
 -- Measuring a screen text's width (HudText.width: TextService:GetTextBoundsAsync, which yields and can fail): tried
 -- this many times, then estimated: in HudFont from its measured advances (ReplicatedStorage.DalbitPlayer's
