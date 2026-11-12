@@ -117,7 +117,7 @@ Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take 
   MOONLIGHT turn only); rooms stored at the study tone x 0.5 (Neon at the house's low value, not yet seen in Play); the game surface `b6-64-game0`
   d3ed292f1 (`src/game/mod.rs`: GameRow, RowFlags, GameLight, GameOut), and on it L3 rooms and backings (584718b36: rooms 2,960 / 3,231 / 2,843, backings 184 / 176 / 188, NEEDLE's sky-stop tier clear; F8's GUST
   count used a pre-revision export), L4 planting,
-  L5 park and ceiling, L6 seals, L7 elements, flags and streaming (`b6-64-l3`..`l7`). L8 show lines (`b6-64-l8`, hands its run inventory to b3)
+  L5 park and ceiling, L6 seals (done e1f7aee2c: strokes 17 / 14 / 24, narrowest gap 2 strokes at every size), L7 elements, flags and streaming (`b6-64-l3`..`l7`). L8 show lines (`b6-64-l8`, hands its run inventory to b3)
   and G5, the lift banks per leg with more stops (`b6-64-g5`, Luau in `studio/lifts`, from main; lands on its own). Game contract: `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w2-contract.md`.
 - **Contract for the ports:** `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w1-contract.md` (ephemeral; its rules: frozen shared surface, own files, own
   cargo target, no check.sh outside land.sh, tags, parity at 1e-4).
@@ -126,8 +126,10 @@ Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take 
   the hook's "rs/gate" false positive is fixed on main 1d5368bed.
 - **NEEDLE matched its export in full** (old spec, on an overlay of F1 and F2); GUST reaches seedEnd; park pieces equal.
 - **The Play look's checklist** (before the turn, in the director's test place): the room tones at x0.5 Neon and
-  TowerWater's Reflectance 0.3 against the study's same views (the director's house conventions, changed there only if
+  TowerWater's Reflectance 0.3, SKY GATE's 44 seal with its 1.33-stud strokes, and TowerSealStroke at the study's
+  white (255,244,224) as Neon (the Python kept a low value so the glow fills no gap) against the study's same views (the director's house conventions, changed there only if
   they don't read like the study).
 - **For the wave-2 integration:** swap L1's local mirrors (`Prim`, `GlassFaces`, `FinishKey`) for the stack's and
   `seoul_core::finishes`; add a `FacadeError` variant wrapping `LowerError`; make `study::needle::sites` public so
-  L3's `clear.rs` uses `sites::CROWN_GLASS`.
+  L3's `clear.rs` uses `sites::CROWN_GLASS`; the lowering marks the seals' white grid boxes `Replaced(Seal)` through
+  `game::seal::stands_in`.
