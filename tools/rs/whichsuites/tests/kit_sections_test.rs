@@ -2,7 +2,8 @@
 //! reads runs its readers and prepared_freshness without the wide set or the Seoul suites; a build-read section (read
 //! directly, or computed into one the build reads), an unattributable hunk and a deleted key keep everything. A block
 //! the Seoul rows index by a row's value (ROW_KEYED_READS) is build-read only at the keys it names and the names a row
-//! can hold; a block iterated stays whole. Each test is named for the failure it catches.
+//! can hold; a block iterated stays whole; a quoted block name on another object in a generator names no block. Each
+//! test is named for the failure it catches.
 //! Run: tools/rs/check.sh (cargo test -p whichsuites --test kit_sections_test)
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -380,5 +381,25 @@ fn a_display_the_build_iterates_stays_whole() {
     assert!(
         matches!(&rule, Some(KitRule::BuildRead(_, by)) if by.ends_with(&format!("Kit.Display in {LAMP}"))),
         "a constructor iterating the block: {rule:?}"
+    );
+}
+
+#[test]
+fn a_block_name_on_another_object_is_not_a_kit_read() {
+    let other = "NAMES = os.path.join(REPO, \"LiftNames.luau\")\n\ndef _names():\n    part = KIT.fields(KIT.read_text(NAMES))\n    return part[\"Display\"]\n\nPART = dict(BASE=\"Base\", DISPLAY=\"Display\")\n";
+    let mut build = rows(SET_FONT);
+    build.push(("studio/context/seoul_lifts.py", other));
+    assert_eq!(
+        rule_for_new_key("EdgeJump", &build),
+        Some(KitRule::Narrow(vec!["Display.EdgeJump".to_owned()])),
+        "a LiftNames part or a name table's value read as Kit.Display"
+    );
+    let loaded = "def _kit():\n    return parse(kit_text())\n\nkit = _kit()\nfont = kit[\"Display\"]\n";
+    let mut build = rows(SET_FONT);
+    build.push(("studio/context/seoul_lifts.py", loaded));
+    let rule = rule_for_new_key("EdgeJump", &build);
+    assert!(
+        matches!(&rule, Some(KitRule::BuildRead(_, by)) if by.ends_with("Kit.Display in studio/context/seoul_lifts.py")),
+        "a table the file loads from Kit's text, subscripted by a block name: {rule:?}"
     );
 }

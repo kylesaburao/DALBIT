@@ -8,19 +8,25 @@
 //! open before it on the line (`Glare = 0.6, Haze = 1.0 },` changes `...Glare` and `...Haze`); a line naming no key
 //! defines the path of what holds it.
 //!
-//! An alias is a statement's `local a, b = Kit.X, a.Y` whose every value is a chain from Kit or an earlier alias; a
-//! one-line top-level one is seen by every statement, as is a top-level local stored whole into Kit (`local Joint =
-//! {}` with `Kit.Joint = Joint`). A function's head (`function Joint.audit(`) writes the path its name resolves to. A
+//! An alias is a name a statement's `local` line binds to a chain from Kit or an earlier alias (`local a, b = Kit.X,
+//! a.Y`; in `local n, D = V.Note, Kit.Display` only D); a one-line top-level one is seen by every statement, as is a
+//! top-level local stored whole into Kit (`local Joint = {}` with `Kit.Joint = Joint`). A function's head (`function Joint.audit(`) writes the path its name resolves to. A
 //! line reads every chain from Kit or an alias on it (its write target aside), up to the first name the text can't
-//! follow (`[`, `:`, a call), so a read the text can't resolve reads the whole of what it names. Kit itself indexed by
-//! a variable, or iterated, reads all of Kit (`reads_kit_whole`); an alias defining line reads nothing itself.
+//! follow (`[`, `:`, a call), so a read the text can't resolve reads the whole of what it names, with one exception: a
+//! chain indexed by the value of an enclosing `for _, v in L do` (or `ipairs(L)`) whose L is a Kit list of strings
+//! only (one `L = { "a", "b" }` statement, no other write into it) reads the chain at each of those strings
+//! (`Kit.displaySpacing`'s `Kit.Display[name]` over Kit.DisplaySpacing). Kit itself indexed by a variable, or
+//! iterated, reads all of Kit (`reads_kit_whole`); an alias's own value on its defining line isn't a read.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+
+use regex::Regex;
 
 use super::lines::{after_write, assignment, line_keys_open, split_list};
 use super::parse::{Kind, Parsed, Statement};
 use crate::patterns::Patterns;
-use crate::py::re::{find_all_not_after, group, is_word};
+use crate::py::re::{compile, find_all_not_after, group, is_word};
 
 /// A value's keys from Kit down.
 pub type Path = Vec<String>;
@@ -33,11 +39,22 @@ const DOT: char = '.';
 const METHOD: &str = ":";
 /// Where an indexed target's index starts.
 const INDEX_OPEN: char = '[';
+/// A `for _, v in L do` (or `ipairs(L)`) loop's head: the value's name (group 1) and the list's chain (group 2).
+const LIST_LOOP: &str = r"^\s*for\s+[A-Za-z_]\w*\s*,\s*([A-Za-z_]\w*)\s+in\s+(?:ipairs\s*\(\s*)?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*\)?\s*do\b";
+/// A chain's index by a name (group 1), at the text right after the chain.
+const NAME_INDEX: &str = r"^\[\s*([A-Za-z_]\w*)\s*\]";
+/// What a list of strings' code holds besides its strings (`Parsed::code` empties each string to `""`): separators, its braces and space.
+const LIST_CODE: &str = r#"^[\s,{}]*(?:""[\s,{}]*)*$"#;
+/// Starts a Luau comment.
+const COMMENT: &str = "--";
 
 /// The names of a dotted chain's text.
 fn names(chain: &str) -> impl Iterator<Item = String> + '_ {
     chain.split(DOT).filter(|n| !n.is_empty()).map(str::to_owned)
 }
+
+/// An alias a `local` line binds: its name, its path and its value's text.
+type LineAlias = (String, Path, String);
 
 /// Kit's text with each statement's aliases, for paths.
 pub struct Paths<'a, 't> {
@@ -47,6 +64,12 @@ pub struct Paths<'a, 't> {
     aliases: Vec<(BTreeMap<String, Path>, Vec<usize>)>,
     /// The top-level aliases (`local LH = Kit.LiftHall`), seen by every statement.
     global: BTreeMap<String, Path>,
+    /// Lines that bind aliases among other values: each alias's name and value text, which the line doesn't read.
+    partial: BTreeMap<usize, BTreeSet<String>>,
+    /// LIST_LOOP, NAME_INDEX and LIST_CODE, compiled (None: lists aren't followed, so such an index reads its chain).
+    lists: Option<(Regex, Regex, Regex)>,
+    /// Each Kit list of strings asked for, with its strings (None: not one).
+    list_strings: RefCell<BTreeMap<Path, Option<Vec<String>>>>,
 }
 
 impl<'a, 't> Paths<'a, 't> {
@@ -55,14 +78,22 @@ impl<'a, 't> Paths<'a, 't> {
     pub fn new(p: &'a Patterns, parsed: &'a Parsed<'t>) -> Self {
         let mut global: BTreeMap<String, Path> = BTreeMap::new();
         let mut aliases = Vec::with_capacity(parsed.statements.len());
+        let mut partial: BTreeMap<usize, BTreeSet<String>> = BTreeMap::new();
         for s in &parsed.statements {
             let mut found: BTreeMap<String, Path> = BTreeMap::new();
             let mut lines = Vec::new();
             for j in s.start..=s.end {
                 let known = |name: &str| found.get(name).or_else(|| global.get(name)).cloned();
-                if let Some(defined) = Self::alias_line(p, &parsed.code(p, j), known) {
-                    found.extend(defined);
-                    lines.push(j);
+                if let Some((defined, every)) = Self::alias_line(p, &parsed.code(p, j), known) {
+                    if every {
+                        lines.push(j);
+                    } else {
+                        let own = defined
+                            .iter()
+                            .flat_map(|(name, _, value)| [name.clone(), value.clone()]);
+                        partial.insert(j, own.collect());
+                    }
+                    found.extend(defined.into_iter().map(|(name, path, _)| (name, path)));
                 }
             }
             if s.kind == Kind::Local {
@@ -77,11 +108,18 @@ impl<'a, 't> Paths<'a, 't> {
                 aliases[n].1.push(s.start);
             }
         }
+        let lists = match (compile(LIST_LOOP), compile(NAME_INDEX), compile(LIST_CODE)) {
+            (Ok(head), Ok(index), Ok(code)) => Some((head, index, code)),
+            _ => None,
+        };
         Self {
             p,
             parsed,
             aliases,
             global,
+            partial,
+            lists,
+            list_strings: RefCell::new(BTreeMap::new()),
         }
     }
 
@@ -107,8 +145,9 @@ impl<'a, 't> Paths<'a, 't> {
         self.aliases[n].0.get(name).or_else(|| self.global.get(name))
     }
 
-    /// A `local` line whose every value is a chain from Kit or a known alias: (alias, path) per name.
-    fn alias_line(p: &Patterns, code: &str, known: impl Fn(&str) -> Option<Path>) -> Option<Vec<(String, Path)>> {
+    /// A `local` line's aliases: (alias, path, its value's text) per name bound to a chain from Kit or a known alias,
+    /// and whether every value is one; None when none is.
+    fn alias_line(p: &Patterns, code: &str, known: impl Fn(&str) -> Option<Path>) -> Option<(Vec<LineAlias>, bool)> {
         let list = p.local_list.captures(code)?;
         let names_part: Vec<&str> = split_list(group(&list, 1));
         let values = split_list(group(&list, 2));
@@ -117,13 +156,101 @@ impl<'a, 't> Paths<'a, 't> {
         }
         let mut out = Vec::new();
         for (name, value) in names_part.into_iter().zip(values) {
-            let chain = p.whole_chain.captures(value)?;
+            let Some(chain) = p.whole_chain.captures(value) else {
+                continue;
+            };
             let head = group(&chain, 1);
-            let mut path = if head == KIT_NAME { Path::new() } else { known(head)? };
+            let Some(mut path) = (if head == KIT_NAME {
+                Some(Path::new())
+            } else {
+                known(head)
+            }) else {
+                continue;
+            };
             path.extend(names(group(&chain, 2)));
-            out.push((name.to_owned(), path));
+            out.push((name.to_owned(), path, value.to_owned()));
         }
-        Some(out)
+        let every = out.len() == split_list(group(&list, 2)).len();
+        (!out.is_empty()).then_some((out, every))
+    }
+
+    /// The strings of the Kit list at `path`: one block statement `path = { "a", "b", ... }` holding only strings,
+    /// and no other line writing into it; None otherwise. Memoised.
+    fn list_strings(&self, path: &Path) -> Option<Vec<String>> {
+        if let Some(found) = self.list_strings.borrow().get(path) {
+            return found.clone();
+        }
+        let found = self.find_list_strings(path);
+        self.list_strings.borrow_mut().insert(path.clone(), found.clone());
+        found
+    }
+
+    fn find_list_strings(&self, path: &Path) -> Option<Vec<String>> {
+        let (_, _, list_code) = self.lists.as_ref()?;
+        let (p, parsed) = (self.p, self.parsed);
+        let mut owner = None;
+        for (n, s) in parsed.statements.iter().enumerate() {
+            for j in s.start..=s.end {
+                let writes = self.write_bases(n, s, j);
+                if !writes.iter().any(|w| w.starts_with(path) || path.starts_with(w)) {
+                    continue;
+                }
+                let is_head = j == s.start && s.kind == Kind::Block && writes == [path.clone()];
+                if !is_head || owner.replace(n).is_some() {
+                    return None;
+                }
+            }
+        }
+        let s = &parsed.statements[owner?];
+        let mut strings = Vec::new();
+        for j in s.start..=s.end {
+            let code = parsed.code(p, j);
+            let code = if j == s.start {
+                after_write(&code).to_owned()
+            } else {
+                code
+            };
+            if !list_code.is_match(&code) {
+                return None;
+            }
+            let line = parsed.lines[j];
+            let mut from = 0;
+            for m in p.string.find_iter(line) {
+                if line[from..m.start()].contains(COMMENT) {
+                    break;
+                }
+                strings.push(m.as_str()[1..m.as_str().len() - 1].to_owned());
+                from = m.end();
+            }
+        }
+        Some(strings)
+    }
+
+    /// The keys a chain followed by `after` is indexed at on line `i` of statement `n`: the strings of the list an
+    /// enclosing loop's value walks, when it indexes by that value; None for any other index (or none).
+    fn loop_keys(&self, n: usize, i: usize, after: &str) -> Option<Vec<String>> {
+        let (head, index, _) = self.lists.as_ref()?;
+        let name = group(&index.captures(after)?, 1).to_owned();
+        let s = &self.parsed.statements[n];
+        let loop_head = (s.start..=i)
+            .rev()
+            .filter_map(|j| {
+                head.captures(&self.parsed.code(self.p, j))
+                    .map(|c| (group(&c, 1).to_owned(), group(&c, 2).to_owned()))
+            })
+            .find(|(value, _)| *value == name)?;
+        let mut list_names = names(&loop_head.1);
+        let first = list_names.next()?;
+        let mut list = if first == KIT_NAME {
+            Path::new()
+        } else {
+            self.alias(n, &first)?.clone()
+        };
+        list.extend(list_names);
+        if list.is_empty() {
+            return None;
+        }
+        self.list_strings(&list)
     }
 
     fn statement(&self, i: usize) -> Option<(usize, &'a Statement)> {
@@ -240,6 +367,7 @@ impl<'a, 't> Paths<'a, 't> {
         if self.aliases[n].1.contains(&i) {
             return Vec::new();
         }
+        let alias_values = self.partial.get(&i);
         let full = self.parsed.code(self.p, i);
         let code = after_write(&full);
         let mut found = Vec::new();
@@ -248,6 +376,9 @@ impl<'a, 't> Paths<'a, 't> {
         }
         let rejects = |c: char| is_word(c) || c == DOT;
         for m in find_all_not_after(&self.p.dotted_chain, code, rejects) {
+            if alias_values.is_some_and(|values| values.contains(m.as_str())) {
+                continue;
+            }
             let mut parts = names(m.as_str());
             let Some(head) = parts.next() else {
                 continue;
@@ -259,8 +390,19 @@ impl<'a, 't> Paths<'a, 't> {
             };
             if let Some(mut path) = base {
                 path.extend(parts);
-                if !path.is_empty() || head != KIT_NAME {
-                    found.push(path);
+                if path.is_empty() && head == KIT_NAME {
+                    continue;
+                }
+                match (!path.is_empty())
+                    .then(|| self.loop_keys(n, i, &code[m.end()..]))
+                    .flatten()
+                {
+                    Some(keys) => found.extend(keys.into_iter().map(|key| {
+                        let mut keyed = path.clone();
+                        keyed.push(key);
+                        keyed
+                    })),
+                    None => found.push(path),
                 }
             }
         }
