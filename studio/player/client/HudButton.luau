@@ -21,8 +21,9 @@
 --       - hover and press (the root's GuiState): HighlightTransparency and SelectedFillTransparency tints over the face,
 --         InvertInk over a filled face, Led otherwise; a hover lifts a weaker ring to HoverRingTransparency.
 --   HudButton.setState(button, state)   Rest, Lit, Unavailable (the glass, the Disabled ring and words; no press) or
---       Pending (no press; after Kit.Display.PendingDelay a HudPulse outline pulses inside the face's edge, steady with
---       the player's reduce motion on); any state change ends a pending wait or pulse
+--       Pending (no press; after Kit.Display.PendingDelay a HudPulse outline pulses inside the face's edge, on the
+--       tint so the face's own ring stays apart, steady with the player's reduce motion on); any state change ends a
+--       pending wait or pulse
 --   HudButton.setText(button, text)     new words (the price kept after them), the Fit width laid out anew
 -- A Fit width is laid out at once at the house estimate (HudLayout.estimateWidth at TextAdvanceEstimate), then again
 -- once HudText.width has measured the words. A view holds at most one filled button: ButtonRoles.looks and
@@ -56,6 +57,7 @@ export type Button = {
 	tint: Frame,
 	ring: UIStroke,
 	words: TextLabel,
+	cap: UISizeConstraint, -- the words' room
 	icon: Frame?,
 	key: HudChips.Key?,
 	look: HudNames.ButtonRole,
@@ -156,13 +158,12 @@ local function fit(button: Button, wordsPx: number)
 		table.insert(parts, HudLook.number(N.KeyCapSize))
 	end
 	local content = ButtonRoles.contentWidth(parts, S.rowGap)
-	local w = ButtonRoles.width(button.width, S, content)
+	local w = math.ceil(ButtonRoles.width(button.width, S, content))
 	button.root.Size = UDim2.fromOffset(w, S.buttonHeight)
+	-- a Fit is as wide as its words, so they are never cut; a fixed width cuts them at its room
 	local room = w - 2 * S.chipPaddingX - (content - (if hasWords then wordsPx else 0))
-	local cap = button.words:FindFirstChildWhichIsA("UISizeConstraint")
-	if cap ~= nil then
-		cap.MaxSize = Vector2.new(math.max(room, 0), math.huge)
-	end
+	local most = if button.width == HudNames.Width.Fit then math.huge else math.max(room, 0)
+	button.cap.MaxSize = Vector2.new(most, math.huge)
 end
 
 -- the words drawn and the width laid out: at the estimate now, at the measure once it returns (Fit only)
@@ -226,8 +227,9 @@ local function row(content: Frame, fromLeft: boolean)
 	pad.Parent = content
 end
 
--- the words: one line at the Action size, as wide as they are up to their room (fit sets it), cut short at the end
-local function wordsLabel(content: Frame): TextLabel
+-- the words: one line at the Action size, as wide as they are up to their room (the constraint, which fit sets), cut
+-- short at the end
+local function wordsLabel(content: Frame): (TextLabel, UISizeConstraint)
 	local opts: HudText.Options = { text = "", size = actionSize() }
 	local t: TextLabel = HudText.new("TextLabel", nil, opts)
 	t.Size = UDim2.fromScale(0, 1)
@@ -237,7 +239,7 @@ local function wordsLabel(content: Frame): TextLabel
 	local cap = Instance.new("UISizeConstraint")
 	cap.Parent = t
 	t.Parent = content
-	return t
+	return t, cap
 end
 
 local function checkSpec(spec: HudTypes.ButtonSpec)
@@ -267,7 +269,7 @@ local function setState(button: Button, state: HudNames.ButtonState)
 		end
 		local look = ButtonRoles.pending(HudLook.role(button.look), HudLook.color(N.InvertInk))
 		if look.outline then
-			local stop = HudPulse.outline(button.face, look.colour, still())
+			local stop = HudPulse.outline(button.tint, look.colour, still())
 			button.pending:add(stop)
 		end
 	end)
@@ -318,12 +320,12 @@ local function new(parent: Instance, spec: HudTypes.ButtonSpec, width: HudNames.
 		glyph.LayoutOrder = LAYOUT.Icon
 		icon = glyph
 	end
-	local words = wordsLabel(content)
+	local words, cap = wordsLabel(content)
 	local key: HudChips.Key? = nil
 	if spec.key ~= nil then
-		local cap = HudChips.key(content, spec.key)
-		cap.root.LayoutOrder = LAYOUT.Key
-		key = cap
+		local keyCap = HudChips.key(content, spec.key)
+		keyCap.root.LayoutOrder = LAYOUT.Key
+		key = keyCap
 	end
 	local look: HudNames.ButtonRole = ButtonRoles.look(spec.role, spec.main)
 	HudChips.focus(root, look)
@@ -333,6 +335,7 @@ local function new(parent: Instance, spec: HudTypes.ButtonSpec, width: HudNames.
 		tint = tint,
 		ring = ring,
 		words = words,
+		cap = cap,
 		icon = icon,
 		key = key,
 		look = look,

@@ -40,6 +40,7 @@ local function new(parent: Instance, spec: HudTypes.ToggleSpec): Toggle
 	local switch = HudInputs.switch(root, { on = spec.on, onChange = spec.onChange })
 	switch.root.AnchorPoint = Vector2.new(1, 0.5)
 	switch.root.Position = UDim2.fromScale(1, 0.5)
+	switch.root.Selectable = false -- the row is the one gamepad stop
 	local toggle: Toggle = { root = root, label = label, switch = switch, scope = Scope.new() }
 	toggle.scope:add(root.Activated:Connect(function()
 		local on = not switch.on
