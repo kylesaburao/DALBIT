@@ -144,7 +144,10 @@ export type ButtonApi<B> = {
 	setText: (button: B, text: string) -> (),
 }
 
-export type ToggleApi<T> = { new: (parent: Instance, spec: ToggleSpec) -> T }
+export type ToggleApi<T> = {
+	new: (parent: Instance, spec: ToggleSpec) -> T,
+	set: (toggle: T, on: boolean) -> (), -- a value set by code (onChange doesn't fire)
+}
 
 export type ActionStackApi<S> = {
 	new: (parent: Instance, spec: StackSpec) -> S,
