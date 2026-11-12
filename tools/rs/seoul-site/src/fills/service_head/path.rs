@@ -69,3 +69,60 @@ pub fn clear_path(
     let (p, q) = (r.centre - u * r.hu, r.centre + u * r.hu);
     path(o, c.pv, c.blocks, &PathSpec::new(name, p, q, w, class::PATH))
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+    use crate::consts::base::{D_FRAME, D_TILE_T};
+    use crate::facts::FillFacts;
+    use crate::names::ids::SECTION;
+    use crate::names::kinds::SERVICE_HEAD;
+    use seoul_core::ElementId;
+
+    #[test]
+    fn a_path_toward_the_plaza_ends_at_its_edge() {
+        let root = Vec2::ZERO;
+        let a = Vec2::new(0.0, -400.0);
+        let end = to_plaza(root, 0.1, a, Vec2::new(0.0, 0.0));
+        assert!((end.y - -(D_PLAZA_R + 0.1)).abs() < 0.2);
+        let away = Vec2::new(0.0, -500.0);
+        assert_eq!(to_plaza(root, 0.1, a, away), away);
+    }
+
+    #[test]
+    fn a_path_across_an_owner_is_cut_back_or_lost() {
+        let pv = Paving {
+            joint: 0.1,
+            grid: 8.0,
+            band: 1.0,
+            band_every: 2,
+            road_z: -3.0,
+            set: 0.05,
+            tile_t: D_TILE_T,
+            frame: D_FRAME,
+            min_piece: MIN_PIECE,
+        };
+        let block = [
+            Vec2::new(30.0, -20.0),
+            Vec2::new(40.0, -20.0),
+            Vec2::new(40.0, 20.0),
+            Vec2::new(30.0, 20.0),
+        ];
+        let owners: [&[Vec2]; 1] = [&block];
+        let c = Clear {
+            pv: &pv,
+            blocks: &[],
+            owners: &owners,
+        };
+        let mut o = Out::new(ElementId::of(SECTION, SERVICE_HEAD, "ne_stair").unwrap());
+        let mut lost = Vec::new();
+        let r = clear_path(&mut o, &c, "x path", (Vec2::ZERO, Vec2::new(35.0, 0.0)), &mut lost).unwrap();
+        assert!(r.is_some_and(|r| r.hu < 17.5));
+        assert_eq!(lost.len(), 1);
+        let inside = (Vec2::new(35.0, -15.0), Vec2::new(35.0, 15.0));
+        assert!(clear_path(&mut o, &c, "y path", inside, &mut lost).unwrap().is_none());
+        assert_eq!(lost.len(), 2);
+        assert_eq!(o.finish(FillFacts::default()).unwrap().facts.paths.len(), 1);
+    }
+}

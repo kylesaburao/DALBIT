@@ -10,13 +10,20 @@ use crate::consts::base::layer::{L_AXIS, L_BORDER, L_INLAY, L_LETTER};
 use crate::consts::base::{D_BORDER, D_GLYPH, D_LAWN_RING, D_PLAZA_R, D_STROKE, D_TILE_T};
 use crate::consts::entry::{GLYPH_GAP, PLATE_PAD_GLYPHS, PLATE_PADS, PLATE_SET_IN_GRIDS, PLATE_SIDE_PADS, WORDMARK};
 use crate::consts::geom::MIN_PIECE;
-use crate::fills::entry::paving::EntryFrame;
 use crate::facts::Surface;
+use crate::fills::entry::paving::EntryFrame;
 use crate::fills::plaza::slab::{Rules, Slab};
-use crate::names::rows::finish as look;
 use crate::names::rows::family;
+use crate::names::rows::finish as look;
 
-fn mark(rect: Rect, z: (f64, f64), finish: &'static str, flags: &'static str, surface: Option<Surface>, base: bool) -> Slab {
+fn mark(
+    rect: Rect,
+    z: (f64, f64),
+    finish: &'static str,
+    flags: &'static str,
+    surface: Option<Surface>,
+    base: bool,
+) -> Slab {
     Slab {
         rect,
         z0: z.0,
@@ -43,8 +50,20 @@ pub fn borders(f: &EntryFrame, rules: &Rules) -> Vec<Slab> {
             let near = (ya - c.y).abs().min((yb - c.y).abs());
             let xw = c.x - (outer * outer - near * near).sqrt();
             let xe = c.x - (inner * inner - near * near).sqrt();
-            let r = Rect::new(Vec2::new((xw + xe) / 2.0, (ya + yb) / 2.0), (xe - xw) / 2.0, (yb - ya) / 2.0, 0.0);
-            mark(r, (-D_TILE_T, rules.l(L_BORDER)), look::F_DARK, look::LOCKED, Some(Surface::Over), true)
+            let r = Rect::new(
+                Vec2::new((xw + xe) / 2.0, (ya + yb) / 2.0),
+                (xe - xw) / 2.0,
+                (yb - ya) / 2.0,
+                0.0,
+            );
+            mark(
+                r,
+                (-D_TILE_T, rules.l(L_BORDER)),
+                look::F_DARK,
+                look::LOCKED,
+                Some(Surface::Over),
+                true,
+            )
         })
         .collect()
 }
@@ -96,8 +115,20 @@ pub fn wordmark(f: &EntryFrame, rules: &Rules) -> Vec<Slab> {
                 let pb = (top - (row.cell_h - b.1) * u, left - b.0 * u);
                 let ln = hypot(pb.0 - pa.0, pb.1 - pa.1) + st;
                 let yaw = degrees((pb.1 - pa.1).atan2(pb.0 - pa.0));
-                let r = Rect::new(Vec2::new((pa.0 + pb.0) / 2.0, (pa.1 + pb.1) / 2.0), ln / 2.0, st / 2.0, yaw);
-                out.push(mark(r, (rules.l(L_INLAY), rules.l(L_LETTER)), look::F_BRASS, look::LOCKED_NO_SHADOW, None, false));
+                let r = Rect::new(
+                    Vec2::new((pa.0 + pb.0) / 2.0, (pa.1 + pb.1) / 2.0),
+                    ln / 2.0,
+                    st / 2.0,
+                    yaw,
+                );
+                out.push(mark(
+                    r,
+                    (rules.l(L_INLAY), rules.l(L_LETTER)),
+                    look::F_BRASS,
+                    look::LOCKED_NO_SHADOW,
+                    None,
+                    false,
+                ));
             }
             left -= (row.cell_w + GLYPH_GAP) * u;
         }
@@ -118,7 +149,14 @@ pub fn axis(f: &EntryFrame, rules: &Rules) -> Vec<Slab> {
         .filter(|(a, b)| b - a > MIN_PIECE)
         .map(|(a, b)| {
             let r = Rect::new(Vec2::new((a + b) / 2.0, cy), (b - a) / 2.0, rules.brass_w / 2.0, 0.0);
-            mark(r, (0.0, rules.l(L_AXIS)), look::F_BRASS, look::LOCKED_NO_SHADOW, None, false)
+            mark(
+                r,
+                (0.0, rules.l(L_AXIS)),
+                look::F_BRASS,
+                look::LOCKED_NO_SHADOW,
+                None,
+                false,
+            )
         })
         .collect()
 }

@@ -117,3 +117,55 @@ pub fn walls_round(o: &mut Out, w: &Walls<'_>, owners: &[&[Vec2]]) -> Result<Doo
     }
     out.ok_or_else(|| SiteError::Name("a head's door wall wasn't laid".to_owned()))
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+    use crate::facts::FillFacts;
+    use crate::names::ids::SECTION;
+    use crate::names::kinds::SERVICE_HEAD;
+    use seoul_core::ElementId;
+
+    #[test]
+    fn the_door_wall_leaves_a_centred_gap_with_header_and_sill() {
+        let mut o = Out::new(ElementId::of(SECTION, SERVICE_HEAD, "ne_stair").unwrap());
+        let w = Walls {
+            rect: [-1.0, -1.0, 11.0, 21.0],
+            opening: [0.0, 0.0, 10.0, 20.0],
+            sides: &[0, 1, 3],
+            h: 14.0,
+            face: Face::W,
+            span: None,
+            road_z: -3.0,
+            door_h: 8.0,
+            joint: 0.1,
+            meta: 0,
+        };
+        let door = walls_round(&mut o, &w, &[]).unwrap();
+        assert_eq!(door, Door { face: Face::W, edge: -1.0, g0: 7.0, g1: 13.0 });
+        let e = o.finish(FillFacts::default()).unwrap();
+        // the west wall in two, its header and sill, then the south and north walls
+        assert_eq!(e.rows.parts.len(), 6);
+        assert_eq!(e.facts.tops.len(), 1);
+        assert_eq!(e.facts.bases.len(), 5);
+    }
+
+    #[test]
+    fn a_door_on_an_open_side_is_an_error() {
+        let mut o = Out::new(ElementId::of(SECTION, SERVICE_HEAD, "ne_stair").unwrap());
+        let w = Walls {
+            rect: [0.0, 0.0, 10.0, 20.0],
+            opening: [0.0, 0.0, 10.0, 20.0],
+            sides: &[1, 3],
+            h: 14.0,
+            face: Face::E,
+            span: None,
+            road_z: -3.0,
+            door_h: 8.0,
+            joint: 0.1,
+            meta: 0,
+        };
+        assert!(walls_round(&mut o, &w, &[]).is_err());
+    }
+}

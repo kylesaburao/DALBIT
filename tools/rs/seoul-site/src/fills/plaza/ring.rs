@@ -101,7 +101,12 @@ pub fn ring_cut(s: &SiteView, rules: &Rules, rect: &Rect, slab_grow: f64) -> Vec
     let mut out = Vec::new();
     for q in tower_cut(Some(rect), &parts, rules.joint) {
         if let Some(q) = clip_all(&q, &long, slab_grow, MIN_PIECE) {
-            out.extend(cut_round(&carve_all(&[q], &columns, slab_grow, MIN_PIECE), &small, slab_grow, MIN_PIECE));
+            out.extend(cut_round(
+                &carve_all(&[q], &columns, slab_grow, MIN_PIECE),
+                &small,
+                slab_grow,
+                MIN_PIECE,
+            ));
         }
     }
     out

@@ -11,8 +11,8 @@ use crate::facts::PieceRow;
 use crate::facts::Surface;
 use crate::fills::plaza::slab::{Rules, Slab, boulevard};
 use crate::names::rows::finish as look;
-use crate::primaries::view::SiteView;
 use crate::names::rows::{PIECE_KINDS, family};
+use crate::primaries::view::SiteView;
 
 /// The bollard's piece kind (`BOLLARD`).
 const BOLLARD: &str = PIECE_KINDS[4];
@@ -109,8 +109,18 @@ pub fn paving(f: &EntryFrame, rules: &Rules) -> Vec<Slab> {
     let mut out = Vec::new();
     let last = ys.len() - 1;
     for jr in 0..last {
-        let ya = ys[jr] + if jr > 0 { line_w(rules, ys[jr], cy) / 2.0 } else { j / 2.0 };
-        let yb = ys[jr + 1] - if jr + 1 < last { line_w(rules, ys[jr + 1], cy) / 2.0 } else { j / 2.0 };
+        let ya = ys[jr]
+            + if jr > 0 {
+                line_w(rules, ys[jr], cy) / 2.0
+            } else {
+                j / 2.0
+            };
+        let yb = ys[jr + 1]
+            - if jr + 1 < last {
+                line_w(rules, ys[jr + 1], cy) / 2.0
+            } else {
+                j / 2.0
+            };
         let xe = f.east(ya, yb);
         let (ym, hy) = ((ya + yb) / 2.0, (yb - ya) / 2.0);
         #[allow(clippy::cast_precision_loss)]
@@ -124,7 +134,12 @@ pub fn paving(f: &EntryFrame, rules: &Rules) -> Vec<Slab> {
         ));
         for i in 0..xs.len() {
             let xa = xs[i] + if i > 0 { line_w(rules, xs[i], x0) / 2.0 } else { 0.0 };
-            let xb = if i + 1 < xs.len() { xs[i + 1] - line_w(rules, xs[i + 1], x0) / 2.0 } else { xe }.min(xe);
+            let xb = if i + 1 < xs.len() {
+                xs[i + 1] - line_w(rules, xs[i + 1], x0) / 2.0
+            } else {
+                xe
+            }
+            .min(xe);
             if xb - xa >= MIN_PIECE {
                 let r = Rect::new(Vec2::new((xa + xb) / 2.0, ym), (xb - xa) / 2.0, hy, 0.0);
                 out.push(tile(r, (-D_TILE_T, 0.0), look::F_SLAB, Some(Surface::Pave), false));
@@ -155,7 +170,11 @@ pub fn bollards(f: &EntryFrame) -> Vec<PieceRow> {
             let (k, n) = (k as f64, n as f64);
             PieceRow {
                 kind: BOLLARD.to_owned(),
-                at: [f.x0 + D_ENTRY_BOLLARD / 2.0, f.c.y + (k - n / 2.0) * D_ENTRY_BOLLARD, 0.0],
+                at: [
+                    f.x0 + D_ENTRY_BOLLARD / 2.0,
+                    f.c.y + (k - n / 2.0) * D_ENTRY_BOLLARD,
+                    0.0,
+                ],
                 yaw: 0.0,
                 seed: 0,
             }

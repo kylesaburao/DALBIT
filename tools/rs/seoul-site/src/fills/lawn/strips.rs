@@ -13,13 +13,13 @@ use crate::consts::base::{D_LAWN_RING, D_PLAZA_R, D_TILE_T};
 use crate::consts::geom::MIN_PIECE;
 use crate::consts::landscape::LAWN_RUN_EPS;
 use crate::facts::PlanRect;
+use crate::facts::Surface;
 use crate::fills::plaza::courses::{LAWN_STRIP, grid_arc};
 use crate::fills::plaza::ring::{chords, ring_pieces, sag};
-use crate::facts::Surface;
 use crate::fills::plaza::slab::{Rules, Slab, polys};
+use crate::names::rows::family;
 use crate::names::rows::finish as look;
 use crate::primaries::view::SiteView;
-use crate::names::rows::family;
 
 /// The box of a plan rect.
 fn box2(b: &PlanRect) -> Box2 {
@@ -102,7 +102,11 @@ pub fn lawn(s: &SiteView, rules: &Rules) -> Vec<Slab> {
             .filter_map(|p| poly::band::band_overlap_xrange(p, ya, yb))
             .map(|(a, b)| (a - rules.joint, b + rules.joint))
             .collect();
-        let dy = if ya <= c.y && c.y <= yb { 0.0 } else { (ya - c.y).abs().min((yb - c.y).abs()) };
+        let dy = if ya <= c.y && c.y <= yb {
+            0.0
+        } else {
+            (ya - c.y).abs().min((yb - c.y).abs())
+        };
         if dy < big_r {
             let hw = (big_r * big_r - dy * dy).sqrt();
             cuts.push((c.x - hw, c.x + hw));
@@ -111,7 +115,12 @@ pub fn lawn(s: &SiteView, rules: &Rules) -> Vec<Slab> {
             let mut a = a0;
             while b - a > LAWN_RUN_EPS {
                 let e = b.min(a + rules.max_part);
-                let r = Rect::new(Vec2::new((a + e) / 2.0, (ya + yb) / 2.0), (e - a) / 2.0, (yb - ya) / 2.0, 0.0);
+                let r = Rect::new(
+                    Vec2::new((a + e) / 2.0, (ya + yb) / 2.0),
+                    (e - a) / 2.0,
+                    (yb - ya) / 2.0,
+                    0.0,
+                );
                 out.push(turf(r, (rules.road_z, z)));
                 a = e;
             }

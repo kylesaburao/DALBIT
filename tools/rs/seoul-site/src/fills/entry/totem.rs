@@ -12,8 +12,8 @@ use crate::consts::base::{D_SIGN_GAP, D_SIGN_H, D_SIGN_T, D_TOTEM};
 use crate::consts::entry::{HALF_TURN_DEG, TOTEM_LINES, TOTEM_SET_IN_GRIDS, TURN_DEG, TotemLine, WRAP_SHIFT_DEG};
 use crate::fills::entry::paving::EntryFrame;
 use crate::fills::plaza::slab::{Rules, Slab};
-use crate::names::rows::finish as look;
 use crate::names::rows::family;
+use crate::names::rows::finish as look;
 
 /// A totem part and, for a lettered plate, its sign (face, text).
 #[derive(Clone, Debug, PartialEq)]
@@ -52,7 +52,14 @@ pub fn totem(f: &EntryFrame, rules: &Rules, landmarks: &[(TowerKey, Vec2)]) -> V
     let cy = f.y[0] + f.walk_w / 2.0;
     let plain = |slab| TotemPart { slab, sign: None };
     let mut out = vec![
-        plain(part(cx, cy, dpt / 2.0 + base, w / 2.0 + base, (0.0, base), look::F_DARK)),
+        plain(part(
+            cx,
+            cy,
+            dpt / 2.0 + base,
+            w / 2.0 + base,
+            (0.0, base),
+            look::F_DARK,
+        )),
         plain(part(cx, cy, dpt / 2.0, w / 2.0, (base, h - cap), look::F_DARK)),
         plain(part(cx, cy, dpt / 2.0, w / 2.0, (h - cap, h), look::F_BRASS)),
     ];
@@ -60,15 +67,23 @@ pub fn totem(f: &EntryFrame, rules: &Rules, landmarks: &[(TowerKey, Vec2)]) -> V
     for (side, face, view) in [(-1.0, look::FACE_LEFT, 0.0), (1.0, look::FACE_RIGHT, HALF_TURN_DEG)] {
         let mut z = h - cap - gap;
         let left_first = |line: &TotemLine| {
-            landmarks.iter().find(|(k, _)| Some(*k) == line.2).map_or(0.0, |(_, p)| {
-                -relative(degrees((p.y - cy).atan2(p.x - cx)), view)
-            })
+            landmarks
+                .iter()
+                .find(|(k, _)| Some(*k) == line.2)
+                .map_or(0.0, |(_, p)| -relative(degrees((p.y - cy).atan2(p.x - cx)), view))
         };
         let mut rest: Vec<TotemLine> = TOTEM_LINES[1..].to_vec();
         rest.sort_by(|a, b| left_first(a).total_cmp(&left_first(b)));
         for (kr, en, _) in std::iter::once(TOTEM_LINES[0]).chain(rest) {
             for text in [kr, en] {
-                let slab = part(cx + side * (dpt / 2.0 + t / 2.0), cy, t / 2.0, w / 2.0 - gap, (z - sh, z), look::F_DARK);
+                let slab = part(
+                    cx + side * (dpt / 2.0 + t / 2.0),
+                    cy,
+                    t / 2.0,
+                    w / 2.0 - gap,
+                    (z - sh, z),
+                    look::F_DARK,
+                );
                 out.push(TotemPart {
                     slab,
                     sign: Some((face, text)),

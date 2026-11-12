@@ -11,13 +11,13 @@ use crate::consts::base::layer::{L_COLLAR, L_FOOT};
 use crate::consts::base::{D_BED_ARC, D_BED_RING, D_COLLAR, D_FOOT, D_FRAME, D_PLAZA_R, D_TILE_T, GRID_MULTIPLES};
 use crate::consts::geom::MIN_PIECE;
 use crate::consts::landscape::BED_EDGE_EPS;
+use crate::facts::Surface;
 use crate::fills::cut::tower_cut;
 use crate::fills::plaza::ring::{chords, ring_cut, ring_lines, ring_pieces, sag};
-use crate::facts::Surface;
 use crate::fills::plaza::slab::{Rules, Slab, polys};
+use crate::names::rows::family;
 use crate::names::rows::finish as look;
 use crate::primaries::view::SiteView;
-use crate::names::rows::family;
 
 /// A `D` entry that is a multiple of the grid (`kerb_arc`, `foot_arc`, `band_arc`, `lawn_strip`), in studs.
 #[must_use]
@@ -37,7 +37,14 @@ pub const BAND_ARC: &str = "band_arc";
 /// `D["lawn_strip"]`'s key.
 pub const LAWN_STRIP: &str = "lawn_strip";
 
-fn slab(rect: Rect, z: (f64, f64), finish: &'static str, fam: &'static str, surface: Option<Surface>, base: bool) -> Slab {
+fn slab(
+    rect: Rect,
+    z: (f64, f64),
+    finish: &'static str,
+    fam: &'static str,
+    surface: Option<Surface>,
+    base: bool,
+) -> Slab {
     Slab {
         rect,
         z0: z.0,
@@ -70,16 +77,37 @@ pub fn paving(s: &SiteView, rules: &Rules) -> Vec<Slab> {
         let (r0, r1) = (radii[k] + widths[k] / 2.0, radii[k + 1] - widths[k + 1] / 2.0);
         for p in ring_pieces(s, r0, r1, rules.grid, rules.joint, false) {
             for rect in ring_cut(s, rules, &p.rect, rules.joint) {
-                out.push(slab(rect, z, look::F_SLAB, family::PLAZA_SLABS, Some(Surface::Pave), false));
+                out.push(slab(
+                    rect,
+                    z,
+                    look::F_SLAB,
+                    family::PLAZA_SLABS,
+                    Some(Surface::Pave),
+                    false,
+                ));
             }
         }
     }
     let band_arc = grid_arc(rules, BAND_ARC);
     for (rr, is_band) in lines {
         if is_band {
-            for p in ring_pieces(s, rr - rules.band / 2.0, rr + rules.band / 2.0, band_arc, rules.joint, false) {
+            for p in ring_pieces(
+                s,
+                rr - rules.band / 2.0,
+                rr + rules.band / 2.0,
+                band_arc,
+                rules.joint,
+                false,
+            ) {
                 for rect in ring_cut(s, rules, &p.rect, rules.joint) {
-                    out.push(slab(rect, z, look::F_BAND, family::PLAZA_BANDS, Some(Surface::Pave), false));
+                    out.push(slab(
+                        rect,
+                        z,
+                        look::F_BAND,
+                        family::PLAZA_BANDS,
+                        Some(Surface::Pave),
+                        false,
+                    ));
                 }
             }
         }
@@ -93,10 +121,24 @@ pub fn kerb(s: &SiteView, rules: &Rules) -> Vec<Slab> {
     let (radii, _, _) = courses(s, rules);
     let last = radii.last().copied().unwrap_or(s.drum_r + rules.joint);
     let mut out = Vec::new();
-    let pieces = ring_pieces(s, last + rules.joint / 2.0, D_PLAZA_R, grid_arc(rules, KERB_ARC), rules.joint, false);
+    let pieces = ring_pieces(
+        s,
+        last + rules.joint / 2.0,
+        D_PLAZA_R,
+        grid_arc(rules, KERB_ARC),
+        rules.joint,
+        false,
+    );
     for p in pieces {
         for rect in ring_cut(s, rules, &p.rect, rules.joint) {
-            out.push(slab(rect, (-D_TILE_T, 0.0), look::F_DARK, family::PLAZA_KERB, Some(Surface::Pave), true));
+            out.push(slab(
+                rect,
+                (-D_TILE_T, 0.0),
+                look::F_DARK,
+                family::PLAZA_KERB,
+                Some(Surface::Pave),
+                true,
+            ));
         }
     }
     out
@@ -123,7 +165,14 @@ pub fn bed(s: &SiteView, rules: &Rules) -> Vec<Slab> {
             for piece in tower_cut(cut.as_ref(), &parts, rules.joint) {
                 let carved = carve_all(&[piece], &columns, rules.joint, MIN_PIECE);
                 for q in fit_all(&carved, &small, rules.joint, D_FRAME, MIN_PIECE) {
-                    out.push(slab(q, (rules.road_z - lv, -D_TILE_T - lv), look::F_BED, family::PLAZA_BED, None, true));
+                    out.push(slab(
+                        q,
+                        (rules.road_z - lv, -D_TILE_T - lv),
+                        look::F_BED,
+                        family::PLAZA_BED,
+                        None,
+                        true,
+                    ));
                 }
             }
         }
@@ -145,7 +194,14 @@ pub fn foot(s: &SiteView, rules: &Rules) -> Vec<Slab> {
     for p in ring_pieces(s, r0, r1, arc, rules.joint, false) {
         let cut = clip_all(&p.rect, &columns, rules.joint, MIN_PIECE);
         for q in tower_cut(cut.as_ref(), &parts, rules.joint) {
-            out.push(slab(q, (-D_TILE_T, rules.l(L_FOOT)), look::F_DARK, family::PLAZA_FOOT, Some(Surface::Over), true));
+            out.push(slab(
+                q,
+                (-D_TILE_T, rules.l(L_FOOT)),
+                look::F_DARK,
+                family::PLAZA_FOOT,
+                Some(Surface::Over),
+                true,
+            ));
         }
     }
     let half = rules.brass_w / 2.0;
@@ -154,7 +210,14 @@ pub fn foot(s: &SiteView, rules: &Rules) -> Vec<Slab> {
         for q in tower_cut(cut.as_ref(), &parts, rules.joint) {
             out.push(Slab {
                 flags: look::LOCKED_NO_SHADOW,
-                ..slab(q, (0.0, rules.l(L_FOOT + 1)), look::F_BRASS, family::PLAZA_FOOT, None, false)
+                ..slab(
+                    q,
+                    (0.0, rules.l(L_FOOT + 1)),
+                    look::F_BRASS,
+                    family::PLAZA_FOOT,
+                    None,
+                    false,
+                )
             });
         }
     }
@@ -186,7 +249,14 @@ pub fn collars(s: &SiteView, rules: &Rules) -> Vec<Slab> {
             ];
             for strip in strips {
                 for q in tower_cut(Some(&strip), &parts, rules.joint) {
-                    out.push(slab(q, (-D_TILE_T, rules.l(L_COLLAR)), look::F_DARK, family::PLAZA_FOOT, Some(Surface::Over), true));
+                    out.push(slab(
+                        q,
+                        (-D_TILE_T, rules.l(L_COLLAR)),
+                        look::F_DARK,
+                        family::PLAZA_FOOT,
+                        Some(Surface::Over),
+                        true,
+                    ));
                 }
             }
         }

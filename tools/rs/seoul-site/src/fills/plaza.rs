@@ -17,8 +17,8 @@ use crate::names::ids;
 use crate::names::kinds::{Layer, PLAZA};
 use crate::names::rows::role;
 use crate::node::{BuildResult, Inputs, NodeCtx, element_node};
-use slab::{PLAZA_PLACEMENT, Rules, Slab, lay, start};
 use crate::primaries::view::SiteView;
+use slab::{PLAZA_PLACEMENT, Rules, Slab, lay, start};
 
 /// `seoul.site.plaza.<key>` (`key` one of `names::ids::PLAZA_COURSES`).
 pub fn id(key: &str) -> Result<NodeId, SiteError> {
