@@ -24,8 +24,10 @@ b5r-64-doorsturn 8f46de1b6, building Stadium and Below for item 30's test; TestP
 - b5 af2b8aa1429b8c658: TestPlace2 Play PASSED (36 leaves at OpenPivot, three joints closed, NEEDLE service lift in the
   moved shaft, no errors); b5r-64-doorsturn afdb39e3d held for the one turn with b6; Below heads fact on main 346eb3026.
   Idle: Site Stage B waits on b6's facts/towers.json; PR2 (3b28f45c2, ready), P14b and the rest after the reset.
-- Finishing then idle: g2 ae09cc290e56c466a (fix round 4 on capture run 4's faults), g4 ac98cf172ce659048 (E6 Play
-  with a scripted second player in TestPlace3), b4 afb40a92f627a59af idle (gencheck f92f41986 and hold-rule doc c2f36124b landed; its area file update waits for the reset), b7's Opus merge implementer
+- Idle: g2 ae09cc290e56c466a (fix round 4 landed 065b6b7d6, ebea90022, 9c6028a15, 22a4d86cf; recapture and board-check
+  plus leftovers in mb2.md 55b120f71, after the reset), g4 ac98cf172ce659048 (g4-stale 3ccecb116; E6 blocked: a scripted
+  player fails MixVenue's playerOf; director's call after the reset: (a) a Studio-only test seam injected in TestPlace3
+  for the run, never committed), b4 afb40a92f627a59af idle (gencheck f92f41986 and hold-rule doc c2f36124b landed; its area file update waits for the reset), b7's Opus merge implementer
   a5936568a4c5f3231 (old Fable b7 a9b6d6df180e234f6 idle; the hand-back comes here, held for the new b7).
 - Fable design builders: gust-lobby done (plan d3f04f490, area file 45614adf5; 83,652 parts, below the 108,000 named;
   its last judge round found 0 blockers, 4 visible, 12 minor, all fixed but not re-judged: the Opus builder's first judge).
