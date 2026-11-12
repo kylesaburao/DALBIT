@@ -8,6 +8,9 @@
 --       cutoff, a high-pass the mirror; bass = bass curve x LOW gain x filter pass at 100 Hz x fader x crossfader gain. A deck
 --       that is paused or previewing (PHONES) is 0.
 --   MixJudge.deckLevel(...)                                    -- the level alone
+--   MixJudge.levelsAt(id, state, info, t)                     -- { level, bass } of the state's deck `id` at server time t: deckLevels
+--       over info's curves at the deck's position (held at info.duration); with no analysis (info nil) a deck heard (playing, not
+--       previewing, loaded) reads UNANALYSED_LEVEL, else 0. The server's silence and LOAD rules and the DJ's client call this one rule
 --   MixJudge.new()                                              -- a fresh judge: { phase, onAir, ... }, mutated by step
 --   MixJudge.step(judge, sample)                                -- Sample = { time, decks = { [DeckId]: DeckInput } }: one look at
 --       both decks, every Judge.SampleSeconds. DeckInput = { track, pos (song seconds), bpm (effective), level, bass }. Returns an
@@ -32,7 +35,7 @@
 --   incoming deck sits within Phrase.Beats of a phrase line; otherwise ROUGH. A cut is rated as it lands and raised once the
 --   incoming deck has stayed audible, and the outgoing one inaudible, for Judge.HoldSeconds. Overlap and bass beats count at the outgoing deck's
 --   effective tempo.
--- Types: GridSide, DeckInput, Sample, Measures, Event, Judge. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_judge.luau.
+-- Types: TrackInfo, GridSide, DeckInput, Sample, Measures, Event, Judge. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_judge.luau.
 local DeckMath = require("./DeckMath")
 local MixBeat = require("./MixBeat")
 local MixConfig = require("./MixConfig")
@@ -45,6 +48,7 @@ local Filter = MixNames.Filter
 type DeckId = MixNames.DeckId
 type RatingName = MixNames.RatingName
 
+export type TrackInfo = { analysis: MixBeat.Track, duration: number } -- a track's beat analysis and length in seconds
 export type GridSide = { track: MixBeat.Track, pos: number, bpm: number }
 export type DeckInput = { track: MixBeat.Track, pos: number, bpm: number, level: number, bass: number }
 export type Sample = { time: number, decks: { [string]: DeckInput } }
@@ -95,6 +99,8 @@ type Silent = { outgoing: DeckId, since: number, cut: Event?, cutAt: number? }
 export type Judge = { onAir: DeckId?, last: number?, blend: Blend?, silent: Silent? }
 
 local MS = 1000
+-- A playing deck whose track has no analysis is heard at full as far as the silence rule goes: the room hears it, the curves are unknown.
+local UNANALYSED_LEVEL = 1
 local SECONDS_PER_MINUTE = 60
 
 local MixJudge = {}
@@ -153,6 +159,16 @@ function MixJudge.deckLevel(
 	crossfader: number
 ): number
 	return MixJudge.deckLevels(id, deck, curves, channel, crossfader).level
+end
+
+function MixJudge.levelsAt(id: DeckId, state: MixState.MixState, info: TrackInfo?, t: number): DeckLevels
+	local deck = state.decks[id]
+	if info == nil then
+		local heard = deck.playing and not deck.preview and deck.track ~= MixNames.Encoding.NoTrack
+		return { level = if heard then UNANALYSED_LEVEL else 0, bass = 0 }
+	end
+	local curves = MixBeat.curvesAt(info.analysis, DeckMath.position(deck, t, info.duration))
+	return MixJudge.deckLevels(id, deck, curves, state.channels[id], state.crossfader)
 end
 
 function MixJudge.new(): Judge

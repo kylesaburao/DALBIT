@@ -203,11 +203,12 @@ end
 -- SYNC: this deck's tempo from the other deck's effective BPM, or the refusal flash when none of x1, x0.5, x2 fits
 local function syncTempo<P>(core: Core<P>, deckId: string, now: number): number?
 	local other = if deckId == Deck.A then Deck.B else Deck.A
-	local own, theirs = Core.trackOf(core, deckId), Core.bpmOf(core, other)
-	local tempo = nil
-	if own ~= nil and theirs ~= nil then
-		tempo = DeckMath.sync(MixBeat.bpmOf(own.analysis), theirs, MixConfig.Tempo.Range)
-	end
+	local own, theirs = Core.trackOf(core, deckId), Core.trackOf(core, other)
+	local tempo = DeckMath.syncTempo(
+		if own ~= nil then MixBeat.bpmOf(own.analysis) else nil,
+		if theirs ~= nil then MixBeat.bpmOf(theirs.analysis) else nil,
+		core.state.decks[other]
+	)
 	if tempo == nil then
 		core.syncRefusedAt[deckId] = now
 	end

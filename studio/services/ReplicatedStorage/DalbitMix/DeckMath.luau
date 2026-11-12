@@ -21,6 +21,9 @@
 --   effectiveBpm(baseBpm, tempo, nudge)   -- baseBpm x (1 + tempo + nudge x Nudge.Bend): the deck's BPM as played at its speed,
 --                                            nudge the deck's held nudge (-1, 0 or 1); the server and every client readout call it
 --   sync(thisBpm, otherEffBpm, range)     -- the tempo fraction that matches the other deck at x1, x0.5 or x2 (first inside range), or nil
+--   syncTempo(ownBpm, otherBpm, other)    -- SYNC's tempo for a deck: sync(ownBpm, the other deck's effectiveBpm from its track's own
+--                                            otherBpm, Tempo.Range); nil when either track's BPM is unknown or none fits. The server and
+--                                            the DJ's client both call it
 --   stepTempo(tempo, direction, size)     -- one fader step up (1) or down (-1) of Tempo.Step or FineStep, on the step grid, clamped
 --   keyLockPitch(speed)                   -- 1 / speed: the pitch shifter's setting that keeps the key
 --   loopCount(loop, beats)                -- Loop.Short or Loop.Long: the beats an active loop spans on this grid, nil when none or neither
@@ -115,6 +118,13 @@ function DeckMath.sync(thisBpm: number, otherEffBpm: number, range: number): num
 		end
 	end
 	return nil
+end
+
+function DeckMath.syncTempo(ownBpm: number?, otherBpm: number?, other: DeckState): number?
+	if ownBpm == nil or otherBpm == nil then
+		return nil
+	end
+	return DeckMath.sync(ownBpm, DeckMath.effectiveBpm(otherBpm, other.tempo, other.nudge), MixConfig.Tempo.Range)
 end
 
 local function clampTempo(tempo: number): number
