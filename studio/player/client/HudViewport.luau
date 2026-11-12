@@ -13,13 +13,19 @@
 --                                            GUI's own insets (HudViewportRules.area)
 --   HudViewport.watch(callback) -> { RBXScriptConnection }   callback() when the override changes (empty outside
 --                                            Studio); the caller keeps the connections for its lifetime
---   HudViewport.confine(gui)                  in Studio, while the override is set, every GuiObject child of `gui` (and
---                                            each one added) sits in one clipped Frame (ROOT_NAME) at the GUI's top left,
---                                            the size of HudViewport.area(gui) (under a UIScale on the GUI, divided by
---                                            its Scale), so right- and bottom-anchored parts land at the override's
---                                            edges; with the override cleared they go back to `gui`
---                                            and the Frame goes. Its connections end with the GUI. Nothing outside
---                                            Studio.
+--   HudViewport.confine(gui)                  in Studio, from the first time the override is set, every GuiObject child of
+--                                            `gui` (and each one added) sits in one Frame (ROOT_NAME) at the GUI's top
+--                                            left, the size of HudViewport.area(gui) (under a UIScale on the GUI,
+--                                            divided by its Scale) and clipped while the override is set, so right- and
+--                                            bottom-anchored parts land at the override's edges; cleared, the Frame
+--                                            stays, as large as the GUI and unclipped (a HUD may hold its children's
+--                                            parent, as TopStack.hide does). Its connections end with the GUI. Nothing
+--                                            outside Studio.
+-- Routed through it: MixPanel (the panel's and the DECKS disc's GUIs), MoonPanel (its GUI and its probe), Settings,
+-- ReplicatedStorage.DalbitFood.Hotbar and AwayTimer (the AWAY disc), TopStack's scale, EmoteWheel (both GUIs),
+-- PhotoCamera, Sprint, ReplicatedStorage.DalbitClub.DanceHudView and DanceHud, ReplicatedStorage.DalbitSky.PanelFrame
+-- (STAFF, through SkyPanel's Edge), GoalsHud, MixLineHudView (the DJ line's cards) and WorkUi's GUIs (WorkHud, BarHud,
+-- DecksHud, HostHud). Any other HUD reads the real screen.
 -- A capture is of the whole Studio viewport: the override's screen is its top-left width x height px, and the Studio
 -- viewport must be at least that large. The core UI (chat, topbar), BillboardGuis and ProximityPrompts are not confined.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudViewport. Mirror of studio/player/client/HudViewport.luau in the
@@ -116,7 +122,7 @@ function HudViewport.confine(gui: ScreenGui)
 		return
 	end
 	local root: Frame? = nil
-	local adding: RBXScriptConnection? = nil -- while the root stands: each child added moves into it
+	local adding: RBXScriptConnection? = nil -- once the root stands: each child added moves into it
 	local scaled: UIScale? = nil -- a UIScale under the GUI scales the root too, so the root's size divides by it
 	local scaling: RBXScriptConnection? = nil
 
@@ -124,20 +130,6 @@ function HudViewport.confine(gui: ScreenGui)
 		local r = root
 		if r ~= nil and child ~= r and child.Parent == gui and child:IsA(GUI_OBJECT) then
 			child.Parent = r
-		end
-	end
-
-	local function release()
-		local r = root
-		root, scaled = nil, nil
-		cut(adding)
-		cut(scaling)
-		adding, scaling = nil, nil
-		if r ~= nil then
-			for _, child in r:GetChildren() do
-				child.Parent = gui
-			end
-			r:Destroy()
 		end
 	end
 
@@ -159,16 +151,15 @@ function HudViewport.confine(gui: ScreenGui)
 	end
 
 	local function apply()
-		if override() == nil then
-			release()
-			return
-		end
+		local set = override() ~= nil
 		if root == nil then
+			if not set then
+				return
+			end
 			local made = Instance.new("Frame")
 			made.Name = ROOT_NAME
 			made.BackgroundTransparency = 1
 			made.BorderSizePixel = 0
-			made.ClipsDescendants = true
 			made.Parent = gui
 			root = made
 			for _, child in gui:GetChildren() do
@@ -179,6 +170,8 @@ function HudViewport.confine(gui: ScreenGui)
 				task.defer(hold, child)
 			end)
 		end
+		local r = root :: Frame
+		r.ClipsDescendants = set
 		resize()
 	end
 
