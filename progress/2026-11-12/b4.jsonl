@@ -107,3 +107,4 @@
 {"id":"b4:211","writer":"b4","seq":211,"t":"2026-11-12T03:53:53.899Z","task":"b4:caps","kind":"note","text":"paused by b4 at 4b7e62971; left: check.sh run end to end, land_rebaseline_test against origin/main's land.sh, workspace tests under the hold"}
 {"id":"b4:212","writer":"b4","seq":212,"t":"2026-11-12T03:55:09.905Z","task":"b4:retire","kind":"done","result":"pass"}
 {"id":"b4:213","writer":"b4","seq":213,"t":"2026-11-12T03:56:04.632Z","task":"b4:tmpdir","kind":"start","owner":"b4","title":"racy test temp folders","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-tmpdir/tools/rs","branch":"b4-62-tmpdir","host_pid":78192}
+{"id":"b4:214","writer":"b4","seq":214,"t":"2026-11-12T03:59:35.273Z","task":"b4:tmpdir","kind":"done","result":"pass"}

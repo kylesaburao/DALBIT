@@ -84,3 +84,4 @@
 {"id":"b5:113","writer":"b5","seq":113,"t":"2026-11-12T03:46:12.650Z","task":"brief62:b5-p16","kind":"start","owner":"b5","title":"p16","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-p16","branch":"b5r-62-p16","host_pid":25877}
 {"id":"b5:114","writer":"b5","seq":114,"t":"2026-11-12T03:46:15.202Z","task":"brief62:b5-psskel","kind":"start","owner":"b5","title":"psskel","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":26302}
 {"id":"b5:115","writer":"b5","seq":115,"t":"2026-11-12T03:46:15.377Z","task":"brief62:b5-p14b","kind":"start","owner":"b5","title":"p14b","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":26314}
+{"id":"b5:116","writer":"b5","seq":116,"t":"2026-11-12T03:59:08.077Z","task":"brief62:b5-psskel","kind":"block","reason":"held by b5 (machine pool full): attribute kinds landed at 04be081a8; skeleton items 1-4, 6, 7 not started"}
