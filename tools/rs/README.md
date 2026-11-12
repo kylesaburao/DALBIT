@@ -11,6 +11,9 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 
 - `cargo build` builds every crate to `target/` (gitignored); binaries land in `target/debug/`, or `target/release/`
   with `--release`.
+- Each worktree builds and tests with its own cargo target, never another checkout's (`CARGO_TARGET_DIR` unset for the
+  in-tree `target/`, or a folder of its own): cargo builds a workspace crate as one unit in every checkout that shares a
+  target and treats it as fresh by file times, so a shared target can test another tree's code (`docs/BUILDER.md`).
 - `./check.sh [--all]` runs `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` over the whole
   workspace, then `cargo test` for only the crates the change touches and their reverse dependents, stopping at the
   first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`select`, `fmt`, `clippy` or
@@ -126,17 +129,15 @@ baseline file, messages, exit codes and modes are the Python's, and its output i
 abbreviations included (`--rebase` is `--rebaseline`), plus `--full`. The crate docs (`gate/src/lib.rs`) are its
 contract. Run it from inside the repo: the repo is the working directory's git toplevel.
 
-Every caller runs it through `tools/rs/bin/code_quality`, a zsh wrapper: it builds the gate
-crate of the checkout it is run in (`cargo build --release -q -p gate` from that checkout's `tools/rs`, so with the
-pinned toolchain) into the machine's one shared build folder, `/private/tmp/moonlight-rs-target` (`CARGO_TARGET_DIR`
-replaces it when set), and under a lock in that folder hard-links the binary to a path of this checkout's own
-(`code_quality-trees/`), which it runs with the arguments in the working directory, so another worktree's build can't
-swap the binary between the build and the run. A failed build prints cargo's errors and exits with cargo's code; it
-never runs an older binary. When the last build came from the same checkout, the wrapper costs about 0.15 s (`--help`:
-0.16 to 0.19 s wall through it, 0.02 s from the binary, at a load average of 15; one run of five took 2.8 s, since the
-build folder and its cargo lock are every wrapper's). Every checkout shares the gate crate's one cargo unit, which is
-fresh by file times, so a checkout whose files are older than another checkout's last build runs that build; the
-user's patch to the wrapper gives each checkout a target of its own, as `bin/which_suites` has ("whichsuites" below).
+Every caller runs it through `tools/rs/bin/code_quality`, a zsh wrapper, as `bin/run_suites` and `bin/which_suites`
+run theirs ("whichsuites" below): it builds the gate crate of the checkout it is run in (`cargo build --release -q -p
+gate` from that checkout's `tools/rs`, so with the pinned toolchain) into that checkout's own cargo target,
+`code_quality-trees/<checkout path, + for each />/target` in the machine's shared folder `/private/tmp/moonlight-rs-target`
+(`CARGO_TARGET_DIR` replaces the shared folder when set). Under a lock in the shared folder (`code_quality.lock`) it
+removes each checkout folder whose checkout path no longer exists, builds, hard-links the binary to
+`code_quality-trees/<checkout>/code_quality` and runs that link with the arguments in the working directory, so another
+worktree's build can't swap the binary between the build and the run. A failed build prints cargo's errors and exits
+with cargo's code; it never runs an older binary. A warm build is a no-op check; a checkout's first build is cold.
 
 - **An unusable cache is a miss.** A cache folder the gate can't create, list, read or write (a read-only folder, a
   sandbox that blocks writes) turns the cache off for the run with one `NOTE cache` line on stderr; every file is
