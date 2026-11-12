@@ -16,7 +16,7 @@ use crate::plan::HALVES;
 use crate::stone::{ROOF_GEOM_EPS, pushed};
 use crate::union::EdgeKind;
 
-/// `seoul_roof_fin_holes.py:68` `ON_FIN`: a section edge whose middle lies this close to a fin's outline is that fin's face.
+/// `ON_FIN`: a section edge whose middle lies this close to a fin's outline is that fin's face.
 pub const ON_FIN: f64 = 1e-6;
 
 /// A footprint face: the footprint's edge `(a, b)`.
