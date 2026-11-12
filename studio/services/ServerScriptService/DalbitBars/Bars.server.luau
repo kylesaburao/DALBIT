@@ -174,8 +174,12 @@ end
 local function seatOf(seat: Seat)
 	local cf = seat.CFrame
 	local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z).Unit
-	local top = cf.Position.Y + seat.Size.Y / 2 - Kit.Y0
-	local s = { x = cf.Position.X, y = -cf.Position.Z, z = top, lx = look.X, ly = -look.Z }
+	local sx, sy, top = TableItems.planPoint(
+		{ X = cf.Position.X, Y = cf.Position.Y + seat.Size.Y / 2, Z = cf.Position.Z },
+		Kit.Building
+	)
+	local lx, ly = TableItems.planDirection(look, Kit.Building)
+	local s = { x = sx, y = sy, z = top, lx = lx, ly = ly }
 	refreshCast(seat)
 	local holder = holderOf(seat)
 	local function cast(x: number, y: number): (number?, boolean?)
@@ -266,7 +270,8 @@ local towers = Tower.new(TW, {
 		return Tables.ofSeat(seat)
 	end,
 	build = function(at: Vector3)
-		return BarModels.tower(towersRoot, at.X, -at.Z, at.Y - Kit.Y0)
+		local x, y, z = TableItems.planPoint(at, Kit.Building)
+		return BarModels.tower(towersRoot, x, y, z)
 	end,
 	prompt = function(tower: Model, owner: Player, onPress)
 		local P = TW.Prompt
