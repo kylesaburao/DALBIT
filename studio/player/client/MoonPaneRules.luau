@@ -159,6 +159,7 @@ export type PaneItem = {
 	preview: MoonPreviewRules.Spec?,
 	extras: unknown?,
 	adds: number?, -- the MOON a pack adds (its price row reads what the balance becomes)
+	perks: { string }?, -- a pass's perks, BODY lines under its line (the VIP pass)
 }
 -- a player a gift can go to: their UserId, DisplayName and username
 export type Recipient = { id: number, name: string, user: string }
@@ -236,7 +237,8 @@ export type Row = {
 	buttons: { Button },
 	plain: boolean,
 }
-export type PriceRow = { words: string, dim: boolean, right: string? }
+-- the price row: the price (dim: not on sale), and at its right words or a button (a pass's BUY R$ n)
+export type PriceRow = { words: string, dim: boolean, right: string?, button: Button? }
 -- GIFT TO: its heading, its rows, and WAITING at the heading's right while the list is asked for (empty)
 export type List = { heading: string, rows: { Row }, empty: string? }
 export type Focus = { act: Act, target: number? }

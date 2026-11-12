@@ -11153,6 +11153,15 @@ Kit.Store = {
 		moon_halo = { Robux = 199, Description = "A softly glowing ring above your head." },
 	},
 }
+-- the VIP pass's perks: one BODY line each under YOURS FOR GOOD in STORE's pane (BC-MOON-10; the Store board), its
+-- MOON multiplier read from Multiplier
+Kit.Store.Passes.Vip.Perks = table.freeze({
+	"GOLD VIP TITLE",
+	"THE VIP SET OF FOUR",
+	string.format("%gX MOON FROM PLAY", Kit.Store.Multiplier.Vip),
+	"A FREE CONFETTI EVERY DAY",
+	"FIRST CALL ON THE VIP BOOTHS",
+})
 for _, group in { Kit.Store.Passes, Kit.Store.Packs, Kit.Store.Moments, Kit.Store.Items } do
 	for _, entry in group do
 		table.freeze(entry)
@@ -13195,6 +13204,7 @@ do
 	V.PaneGap = 3 * U
 	V.MainButtonWidth = D.RowActionWidth
 	V.ConfirmWidth = 53 * U
+	V.StorePreviewHeight = 55 * U -- a STORE tile's preview in the wide pane (BC-MOON-10; the Store board)
 	V.SpendButtonWidth = 40 * U -- a Robux spend (BUY R$ n) and GET MOON in the pane (BC-MOON-12; States C, M, O)
 	V.Confirm = "CONFIRM"
 	V.SpendActionFormat = "%s %s" -- a MOON spend's button: its word, then its MOON price ("CONFIRM MOON 450")

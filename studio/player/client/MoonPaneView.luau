@@ -8,6 +8,8 @@
 --       A moment shows no price row and, browsing, no rows: its pane lists every moment (States L, MoonPaneExtras)
 --       price: nil for a moment, and wide in the confirms, GIFT TO, SENT and LEFT (compact keeps it in the confirms)
 --       boxed: the rows stand in the highlight box (the confirm, SENT and LEFT; States A, G, R and S)
+--   MoonPaneView.previewHeight(item, V) -> number   the wide pane's preview: StorePreviewHeight for a STORE tile (a
+--       pass, a pack, a moment), PreviewHeight for a catalogue item
 --   MoonPaneView.buttonWidth(b, V, D) -> number   a pane button's px: CONFIRM ConfirmWidth; a Robux spend and GET MOON
 --       SpendButtonWidth; any other MainButtonWidth; each widened to its words' own room (ChipPaddingX at each end)
 --   MoonPaneView.wordsWidth(words, width, D) -> number   `width`, or the words' own room when wider
@@ -209,6 +211,15 @@ local function priceRow(
 		return nil
 	elseif item.owned and item.kind == Kind.Item then
 		return { words = T.Owned, dim = false, right = T.AlsoInOwned }
+	elseif item.kind == Kind.Pass and m.phase == Phase.Browse then
+		-- a pass's price row carries BUY R$ n, or NOT ON SALE YET at its right (the Store board, StoreToday)
+		local buy = if item.saleable then buyButton(item, T, true) else nil
+		return {
+			words = priceWords(item, T),
+			dim = not item.saleable,
+			right = if item.saleable then nil else T.NotOnSale,
+			button = buy,
+		}
 	elseif not isMoon(item) then
 		return {
 			words = priceWords(item, T),
@@ -401,6 +412,8 @@ local function rowsOf(
 		return leftRows(m, T)
 	elseif item.kind == Kind.Moment then
 		return {} -- a moment's pane lists every moment, each row with its price and BUY (MoonPaneExtras, States L)
+	elseif item.kind == Kind.Pass and not item.owned then
+		return {} -- a pass's BUY stands on its price row (the Store board)
 	end
 	return browseRows(item, ctx, T, phase == Phase.GiftList)
 end
@@ -425,14 +438,23 @@ function MoonPaneView.view(
 	local rows = rowsOf(m, item, ctx, T)
 	local list = if phase == Phase.GiftList then giftList(m, T) else nil
 	local noPrice = item.kind == Kind.Moment or (if compact then NO_PRICE_COMPACT else NO_PRICE_WIDE)[phase] == true
+	local price = if noPrice then nil else priceRow(m, item, ctx, T)
+	local focus = focusOf(m, rows, list)
+	if focus == nil and price ~= nil and price.button ~= nil then
+		focus = { act = price.button.act }
+	end
 	return {
 		phase = phase,
-		price = if noPrice then nil else priceRow(m, item, ctx, T),
+		price = price,
 		rows = if compact then compactRows(rows) else rows,
 		boxed = BOXED[phase] == true,
 		list = list,
-		focus = focusOf(m, rows, list),
+		focus = focus,
 	}
+end
+
+function MoonPaneView.previewHeight(item: MoonPaneRules.PaneItem, V: any): number
+	return if item.kind == Kind.Item then V.PreviewHeight else V.StorePreviewHeight
 end
 
 function MoonPaneView.wordsWidth(words: string, width: number, D: any): number
