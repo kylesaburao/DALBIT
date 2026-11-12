@@ -17,9 +17,11 @@
 -- so they can be tuned live; the player's own (ReduceMotion, ShakeSliderDefault) are ClubLife's.
 -- The signal, a venue's beat: with its ShowBeatShake attribute true (Kit.ClubLife.ShowBeat.Shake), the show's shared
 -- beat over that venue's own set, built on first use in a spawned setup (VenueSets): its source
--- (ClubBeatPlace.source(id)), its ClubBeat follower and state, and its AudioPlayer (VenueMusic.of), the song seconds
--- DanceTempo.track's on it on the server clock. The Beat envelope is ShakeMath.gridBeat over the seconds since the last
--- grid beat, with the venue's BeatDecay (the decay ClubRig's own Beat uses); the swell is the semantic stream's energy
+-- (ClubBeatPlace.source(id)), its ClubBeat follower and state, and its song (VenueMusic.song: the house AudioPlayer's
+-- key and song seconds, DanceTempo.track's on the server clock, or while a player DJ holds the venue's music the deck on
+-- air's key and TimePosition). The Beat envelope is ShakeMath.gridBeat over the seconds since the last grid beat, in wall
+-- time at the song's PlaybackSpeed (the deck's; 1 for the house), with the venue's BeatDecay (the decay ClubRig's own
+-- Beat uses); the swell is the semantic stream's energy
 -- (ClubBeat.state); the jolt comes on each peak event (a drop cue, ClubBeat.isPeak) the follower crosses, so a join or
 -- seek replays none. That signal needs a playing track, not a Rig. A setup that fails, no song position or no ClubBeat
 -- Track for the key warns once each, by venue where it can repeat.
@@ -44,7 +46,7 @@ local ShakeMath = require("./ShakeMath")
 local ClubWarn = require("./ClubWarn")
 local ClubBeat = require("./ClubBeat")
 local ClubBeatPlace = require("./ClubBeatPlace")
-local DanceTempo = require("./DanceTempo")
+local ClubMusic = require("./ClubMusic")
 local DjHandsUp = require("./DjHandsUp")
 local VenueHere = require("./VenueHere")
 local VenueMusic = require("./VenueMusic")
@@ -115,9 +117,8 @@ type Grid = {
 	id: string,
 	source: ClubBeat.Source,
 	follower: ClubBeat.Follower,
-	music: () -> Instance?,
+	song: ClubMusic.Song,
 	state: RoomTypes.SemanticState,
-	pausedAt: string,
 	words: Words,
 	handsUp: () -> (),
 }
@@ -125,8 +126,6 @@ type Grid = {
 -- builds a venue's set once its folders have arrived (a string require does not wait for replication)
 local function buildGrid(id: string): Grid
 	ReplicatedStorage:WaitForChild(N.Inst.DalbitPlayer)
-	ReplicatedStorage:WaitForChild(N.Inst.DalbitSound)
-	local SoundNames = require("../DalbitSound/SoundNames")
 	local source = ClubBeatPlace.source(id)
 	local config = VenueHere.config(id)
 	if config == nil then
@@ -136,9 +135,8 @@ local function buildGrid(id: string): Grid
 		id = id,
 		source = source,
 		follower = ClubBeat.follow(),
-		music = VenueMusic.of(id, scope),
+		song = VenueMusic.song(id, scope, warnOnce),
 		state = ClubBeat.newState(),
-		pausedAt = SoundNames.Attr.PausedAt,
 		words = WORDS[id == DEFAULT],
 		handsUp = if id == DEFAULT then djDrop else DjHandsUp.new(config, warnOnce),
 	}
@@ -189,7 +187,7 @@ end
 -- the grid's beat and swell this frame, and a jolt and the venue's hands-up on a peak event; nil when the grid has no
 -- playing track to follow (warned once; for ECLIPSE, not for no AudioPlayer)
 local function readGrid(g: Grid, decay: number, seekJump: number): (number?, number?)
-	local audio = g.music()
+	local audio, key, seconds, speed, paused = g.song()
 	if audio == nil then
 		-- ECLIPSE's AudioPlayer streams in with the Rig: without it the Rig's signal is none too, so nothing the player
 		-- sees changes and nothing warns
@@ -198,7 +196,6 @@ local function readGrid(g: Grid, decay: number, seekJump: number): (number?, num
 		end
 		return nil, nil
 	end
-	local key, seconds = DanceTempo.track(audio)
 	if key == nil or seconds == nil then
 		warnOnce(g.words.noSong, key)
 		return nil, nil
@@ -209,7 +206,6 @@ local function readGrid(g: Grid, decay: number, seekJump: number): (number?, num
 		g.follower:step(nil, seconds, workspace:GetServerTimeNow(), false, seekJump)
 		return nil, nil
 	end
-	local paused = type(audio:GetAttribute(g.pausedAt)) == "number"
 	for _, e in g.follower:step(track, seconds, workspace:GetServerTimeNow(), paused, seekJump) do
 		if ClubBeat.isPeak(e) then
 			jolts[g.id] = 1
@@ -219,7 +215,7 @@ local function readGrid(g: Grid, decay: number, seekJump: number): (number?, num
 	end
 	local beats = ClubBeat.beats(track, seconds)
 	local at = if beats ~= nil then ClubBeat.timeAt(track, math.floor(beats)) else nil
-	local beat = if at ~= nil then ShakeMath.gridBeat(seconds - at, decay) else 0
+	local beat = if at ~= nil then ShakeMath.gridBeat((seconds - at) / speed, decay) else 0
 	local swell = if ClubBeat.state(track, seconds, g.state) then g.state.energy else 0
 	return beat, swell
 end

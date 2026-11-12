@@ -10,11 +10,13 @@
 -- The look: a backing of Kit.Display.Glass, one row of Kit.Display.Led bars inside its margin and padding
 -- (Kit.DjScreens), unlit meter bars at Kit.Display.LedDim.
 -- The signal: each venue's own set, built on first use in a spawned setup (VenueSets): its source
--- (ClubBeatPlace.source) and AudioPlayer (VenueMusic.of), the song seconds DanceTempo.track's, the beats
--- ClubBeat.beats' and the energy ClubBeat.state's. With reduce motion on (the player attribute ClubLife's
--- ReduceMotion names, as ClubShake reads it) the meter holds steady and the waveform stands still. Paused music rests
--- the screens. No AudioPlayer, no song position or no ClubBeat Track rests them too, warned once each; so does a set
--- that fails to build, for good.
+-- (ClubBeatPlace.source) and song (VenueMusic.song: the house AudioPlayer's key and song seconds, DanceTempo.track's,
+-- or while a player DJ holds the venue's music the deck on air's key and TimePosition), the beats ClubBeat.beats' and
+-- the energy ClubBeat.state's; the flash limit's pulse is DjScreenLevels.pulseBeats at the track's bpm times the song's
+-- PlaybackSpeed (the deck's; 1 for the house), so it holds in wall time. With reduce motion on (the player attribute
+-- ClubLife's ReduceMotion names, as ClubShake reads it) the meter holds steady and the waveform stands still. Paused
+-- music (the house's PausedAt, a deck not playing) rests the screens. No AudioPlayer, no song position or no ClubBeat
+-- Track rests them too, warned once each; so does a set that fails to build, for good.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitClub.DjScreens. Mirror of
 -- studio/club/client/DjScreens.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -24,8 +26,8 @@ local RunService = game:GetService("RunService")
 local N = require("./ClubClientNames")
 local ClubBeat = require("./ClubBeat")
 local ClubBeatPlace = require("./ClubBeatPlace")
+local ClubMusic = require("./ClubMusic")
 local ClubWarn = require("./ClubWarn")
-local DanceTempo = require("./DanceTempo")
 local DjScreenLevels = require("./DjScreenLevels")
 local StadiumRigNames = require("./StadiumRigNames")
 local VenueMusic = require("./VenueMusic")
@@ -57,23 +59,19 @@ local scope = Scope.new()
 type Venue = {
 	id: string,
 	source: ClubBeat.Source,
-	music: () -> Instance?,
+	song: ClubMusic.Song,
 	state: RoomTypes.SemanticState,
-	pausedAt: string,
 	signal: DjScreenLevels.Signal,
 }
 
 -- builds a venue's set once its folders have arrived (a string require does not wait for replication)
 local function buildVenue(id: string): Venue
 	ReplicatedStorage:WaitForChild(N.Inst.DalbitPlayer)
-	ReplicatedStorage:WaitForChild(N.Inst.DalbitSound)
-	local SoundNames = require("../DalbitSound/SoundNames")
 	return {
 		id = id,
 		source = ClubBeatPlace.source(id),
-		music = VenueMusic.of(id, scope),
+		song = VenueMusic.song(id, scope, warnOnce),
 		state = ClubBeat.newState(),
-		pausedAt = SoundNames.Attr.PausedAt,
 		signal = DjScreenLevels.newSignal(),
 	}
 end
@@ -192,15 +190,14 @@ end
 -- the venue's signal this frame
 local function readVenue(v: Venue, calm: boolean)
 	local sig = v.signal
-	local audio = v.music()
+	local audio, key, seconds, speed, paused = v.song()
 	if audio == nil then
 		return rest(sig, "no AudioPlayer streamed in: its DJ screens rest", v.id)
 	end
-	local key, seconds = DanceTempo.track(audio)
 	if key == nil or seconds == nil then
 		return rest(sig, "no song position: its DJ screens rest", v.id)
 	end
-	if type(audio:GetAttribute(v.pausedAt)) == "number" then
+	if paused then
 		return rest(sig)
 	end
 	local track = v.source:track(key)
@@ -208,7 +205,7 @@ local function readVenue(v: Venue, calm: boolean)
 	if track == nil or beats == nil then
 		return rest(sig, "no ClubBeat track or beat: its DJ screens rest", key)
 	end
-	local pulse = DjScreenLevels.pulseBeats(track.bpm, MAX_RATE)
+	local pulse = DjScreenLevels.pulseBeats(track.bpm * speed, MAX_RATE)
 	if DjScreenLevels.newPulse(sig, key, beats, pulse) then
 		if ClubBeat.state(track, seconds, v.state) then
 			sig.energy = v.state.energy
