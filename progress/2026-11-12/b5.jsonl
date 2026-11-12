@@ -59,3 +59,6 @@
 {"id":"b5:88","writer":"b5","seq":88,"t":"2026-11-12T02:57:55.293Z","task":"b5:brief62-roof-p14","kind":"done","result":"pass","sha":"9d20d91c4"}
 {"id":"b5:89","writer":"b5","seq":89,"t":"2026-11-12T03:00:14.130Z","task":"land:b5-models","kind":"start","owner":"b5","title":"land b5r-62-models for b6 D1","pid":51899,"log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b5n/land-models/run.log","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":64953}
 {"id":"b5:90","writer":"b5","seq":90,"t":"2026-11-12T03:00:14.146Z","task":"brief62:b5-ps-surveys","kind":"start","owner":"b5","title":"Production and Stadium surveys PR SA SB SC","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":64953}
+{"id":"b5:91","writer":"b5","seq":91,"t":"2026-11-12T03:00:38.467Z","task":"land:b5-roof-train","kind":"start","owner":"b5","title":"Roof train fold","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":67604}
+{"id":"b5:92","writer":"b5","seq":92,"t":"2026-11-12T03:00:43.652Z","task":"land:b5-roof-train","kind":"step","stage":"retire","n":1,"total":9}
+{"id":"b5:93","writer":"b5","seq":93,"t":"2026-11-12T03:00:46.927Z","task":"land:b5-roof-train","kind":"step","stage":"p8","n":2,"total":9}
