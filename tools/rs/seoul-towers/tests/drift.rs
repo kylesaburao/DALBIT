@@ -9,6 +9,7 @@ use pysource::{PySource, numbers, strings};
 use seoul_core::consts::kit_refs::COPLANAR_SET_PATH;
 use seoul_core::consts::{drum, seat, stadium, wall};
 use seoul_towers::law::{gust, needle, skygate};
+use seoul_towers::spec::{face, gust as gust_spec, needle_fins, skygate as skygate_spec, values};
 use seoul_towers::towers::{TOWERS, pad};
 use seoul_towers::{drum_line, joint, kit_form, place};
 
@@ -194,4 +195,48 @@ fn the_form_laws_match_the_python() {
     }
     assert_eq!(assigned(&k, "TOP_M"), "GATE.TOP_M");
     assert_eq!(number(&text("seoul_towers_crown_gate.py"), "TOP_M"), skygate::TOP_M);
+}
+
+#[test]
+fn the_stone_spec_values_match_the_python() {
+    let s = text("seoul_tower_needle_spec.py");
+    assert_eq!(number(&s, "FIN_DRUM"), needle_fins::FIN_DRUM as f64);
+    assert_eq!(
+        assigned(&s, "ROOF_STONE_Z"),
+        "tuple(a[1] for a, b in zip(SPANS, SPANS[1:]) if a[1] < b[0])"
+    );
+    let g = text("seoul_tower_gust.py");
+    let housed: Vec<f64> = gust_spec::HOUSED_COLUMNS.iter().map(|&n| f64::from(n)).collect();
+    assert_eq!(numbers(&assigned(&g, "HOUSED_COLUMNS")), housed);
+    assert_eq!(number(&g, "KEEP_EVERY"), f64::from(gust_spec::KEEP_EVERY));
+    assert_eq!(assigned(&g, "_STREET"), "-TV.CP[\"GROUND_Z\"]");
+    assert_eq!(
+        assigned(&g, "JUNCTION_Z1"),
+        format!("_STREET + _P[{:?}]", values::Z_DECK_TOP)
+    );
+    assert!(g.text().contains("- FQ.EPS   #"), "GUST's in_front steps FQ.EPS out");
+    let k = text("seoul_tower_skygate.py");
+    let housed: Vec<f64> = skygate_spec::HOUSED_COLUMNS.iter().map(|&n| f64::from(n)).collect();
+    assert_eq!(numbers(&assigned(&k, "HOUSED_COLUMNS")), housed);
+    assert!(
+        k.text()
+            .contains("BLOCK_BASE, BLOCK_SLAB, BLOCK_LEG_ARRIVAL, BLOCK_LEG_FAR, BLOCK_LINTEL = range(5)")
+    );
+    assert_eq!(
+        (
+            skygate_spec::BLOCK_BASE,
+            skygate_spec::BLOCK_SLAB,
+            skygate_spec::BLOCK_LINTEL
+        ),
+        (0, 1, 4)
+    );
+    assert_eq!(assigned(&k, "BANDED"), "(BLOCK_BASE, BLOCK_SLAB, BLOCK_LINTEL)");
+    assert_eq!(assigned(&k, "FOOT_BANDED"), "(BLOCK_LINTEL,)");
+    let r = text("seoul_production_rigtable.py");
+    assert_eq!(
+        strings(&assigned(&r, "RIG_ID")),
+        [format!("{}.%s.%03d", face::RIG_SECTION)]
+    );
+    let p = text("seoul_production.py");
+    assert!(p.text().contains(&format!("MEGACOLUMN = {:?}", face::MEGACOLUMN)));
 }
