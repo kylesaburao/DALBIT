@@ -310,7 +310,11 @@ test(
 			local house = R.lightValue(peak, built, frameOf(level, 0, C.HouseScale, 1), 0, params)
 			expect(
 				near(house, full),
-				("at L %s the house track's brightness %s is not the decks' %s"):format(level, house, full)
+				("at L %s the house track's brightness %s is not the decks' %s"):format(
+					tostring(level),
+					tostring(house),
+					tostring(full)
+				)
 			)
 			expect(near(full, R.canBrightness(peak, level, 0, params)), "the level term is not L")
 		end
@@ -342,11 +346,47 @@ test("a world point is tested on the gate in plan space, the gate's radius MixCo
 end)
 
 test("the hall's beat is published only while the lights run with a lead feed (BC-LIGHTS-1)", function()
-	expect(R.published(frameOf(0.5, 0.7, 1, 1), true) == 0.7, "the pulse is not what is published")
+	local published = R.published(frameOf(0.5, 0.7, 1, 1), true)
+	expect(published ~= nil and published > 0, "the pulse is not what is published")
 	expect(R.published(frameOf(0.5, 0, 1, 1), true) == 0, "a lead between beats is not 0")
 	expect(R.published(frameOf(0.5, 0.7, 1, 1), false) == nil, "an idle hall (no lead) dims the lightsticks")
 	expect(R.published(frameOf(0.5, 0.7, 1, 0), true) == nil, "outside the gate the beat is still published")
 end)
+
+test("the house track pulses only where the hall zone's MusicRooms level makes it audible (item 162.1)", function()
+	local rms = MixConfig.Silence.Audible * 4 -- a curve well above the judge's audible floor
+	expect(R.houseWeight(rms, 0) == 0, "a muted hall zone still pulses")
+	expect(R.houseWeight(rms, 1) == 1, "the hall at full level does not pulse")
+	expect(R.houseWeight(rms, 1 / 8) == 0, "a room level that takes the rms under the floor still pulses")
+	expect(R.houseWeight(rms, 2) == 1 and R.houseWeight(rms, -1) == 0, "the room level is not held to 0..1")
+	expect(R.houseWeight(rms, nil) == 1, "with the fader missing the curve's rms does not decide")
+	expect(R.houseWeight(MixConfig.Silence.Audible / 2, 1) == 0, "an inaudible curve pulses")
+end)
+
+test(
+	"the published beat peaks at 1 under the house track and the decks, as ECLIPSE's Beat does (item 162.3)",
+	function()
+		for _, level in { 0, 0.5, 1 } do
+			for _, scale in { 1, C.HouseScale } do
+				local top = R.height(1, level, scale)
+				local value = R.published(frameOf(level, top, scale, 1), true)
+				expect(
+					value ~= nil and near(value, 1),
+					("a beat at L %s and scale %s publishes %s, not 1"):format(
+						tostring(level),
+						tostring(scale),
+						tostring(value)
+					)
+				)
+				local half = R.published(frameOf(level, top / 2, scale, 1), true)
+				expect(half ~= nil and near(half, 0.5), "the envelope is not kept in proportion")
+			end
+		end
+		local over = R.published(frameOf(0, R.height(1, 1, 1), C.HouseScale, 1), true)
+		expect(over == 1, "a pulse fired at a larger scale than it is read at is not held to 1")
+		expect(R.published(frameOf(1, 0, C.HouseScale, 1), true) == 0, "between beats is not 0")
+	end
+)
 
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then

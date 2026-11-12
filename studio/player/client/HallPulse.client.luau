@@ -6,12 +6,13 @@
 -- server's held louder deck (MixState.louder, HallPulseRules.lead); otherwise (no player
 -- DJ, after a release, or no readable state) the hall zone's house track through MusicState (HallPulseRules.source). The
 -- house track, and the decks while the house holds them, drive the heights at MixConfig.Lights.HouseScale. The house
--- track's bass (its L) is taken at the hall zone's MusicRooms level (the Volume MusicRooms sets on the zone's music
--- fader on this client, HallPulseRules.roomLevel); its rms (whether it is audible, so whether it pulses) stays the
--- curve's. With that fader missing the level reads as a gap (hold, then fall).
+-- track's bass (its L) and rms (whether it is audible, so whether it pulses) are taken at the hall zone's MusicRooms
+-- level (the Volume MusicRooms sets on the zone's music fader on this client, HallPulseRules.roomLevel and houseWeight),
+-- so it doesn't pulse where that fader is 0. With that fader missing the level reads as a gap (hold, then fall) and the
+-- curve's rms decides the pulses.
 -- It publishes the hall's beat for the lightsticks (ProfileFxClient): the attribute MixNames.Lights.Pulse on the Folder
--- MixNames.Lights.Folder it makes under the player's PlayerGui, HallPulseRules.published (cleared while the lights are
--- idle or outside the gate). It writes nothing to the server.
+-- MixNames.Lights.Folder it makes under the player's PlayerGui, HallPulseRules.published (0..1, 1 on the beat; cleared
+-- while the lights are idle or outside the gate). It writes nothing to the server.
 -- When it runs: the player is on the main floor within Config.GateRadius of DJ_FRONT (checked every Config.GateCheckSeconds), the gate
 -- fades the lights from and back to the built state over FadeSeconds, and one RenderStepped connection lives only while the gate
 -- is open or fading. Each deck's beat number is looked up per frame (no allocation); the decks' levels and bass are sampled
@@ -301,7 +302,7 @@ local function sampleLevels(now: number)
 	if state ~= nil then
 		feeds[1].weight, feeds[2].weight = HallPulseRules.weights(feeds[1].level, feeds[2].level)
 	else
-		houseFeed.weight = if MixJudge.isAudible(houseFeed.level) then 1 else 0
+		houseFeed.weight = HallPulseRules.houseWeight(houseFeed.level, room)
 	end
 	local full = bassFull
 	levelTarget = if full == nil then 0 elseif known then bassSum / full else nil

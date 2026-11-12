@@ -41,9 +41,14 @@
 --                                                 faded from the built value by the frame's gate
 --   HallPulseRules.roomLevel(bass, room)       -- the house track's bass (its L) at the hall zone's MusicRooms level (its
 --                                                 music fader's Volume on this client, held to 0..1)
---   HallPulseRules.published(frame, hasLead)   -- the hall's beat for the lightsticks (MixNames.Lights.Pulse): the frame's pulse
---                                                 while the lights run (gate above 0) with a lead feed, nil otherwise (the
---                                                 lightsticks then stay as built)
+--   HallPulseRules.houseWeight(rms, room)      -- the house track's weight: 1 while its rms at the room level (roomLevel) is
+--                                                 audible (MixJudge.isAudible), else 0, so it doesn't pulse where the hall's
+--                                                 fader is 0; room nil (the fader missing) takes the curve's rms
+--   HallPulseRules.published(frame, hasLead)   -- the hall's beat for the lightsticks (MixNames.Lights.Pulse): while the lights
+--                                                 run (gate above 0) with a lead feed, the frame's pulse over a full-weight
+--                                                 beat's height at its L and scale (height(1, level, scale)), held to 0..1, so
+--                                                 it peaks at 1 on the beat under the house track and the decks as ECLIPSE's
+--                                                 Beat does; nil otherwise (the lightsticks then stay as built)
 --   HallPulseRules.stripTransparency(drive, params) -- StripRest less StripDrive x drive
 --   HallPulseRules.panelBrightness(base, lift)  -- a hanji panel's: base x (1 + PanelLift x lift)
 --   HallPulseRules.fade(rest, value, gate)     -- from the built state at gate 0 to the value at gate 1
@@ -262,8 +267,16 @@ function HallPulseRules.roomLevel(bass: number, room: number): number
 	return bass * math.clamp(room, 0, 1)
 end
 
+function HallPulseRules.houseWeight(rms: number, room: number?): number
+	local level = if room ~= nil then HallPulseRules.roomLevel(rms, room) else rms
+	return if MixJudge.isAudible(level) then 1 else 0
+end
+
 function HallPulseRules.published(frame: Frame, hasLead: boolean): number?
-	return if hasLead and frame.gate > 0 then frame.pulse else nil
+	if not hasLead or frame.gate <= 0 then
+		return nil
+	end
+	return math.clamp(frame.pulse / HallPulseRules.height(1, frame.level, frame.scale), 0, 1)
 end
 
 function HallPulseRules.stripTransparency(drive: number, params: Params): number
