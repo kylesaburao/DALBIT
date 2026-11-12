@@ -1,8 +1,8 @@
 //! A section's Parts rows as [`PeerRow`]s, in page order (a row's position is its Python row index less 1), every row
 //! kept: the region, seat and housed filters are the checks' (`seoul_roof_checks_peers.peer_solids`).
 //!
-//! - The solid is `seoul_roof_checks_solids.solid_of`'s: a wedge row a [`Wedge`], any other row the oriented box of
-//!   `seoul_rows.corners` (a cyl's box sx long and its least cross size across, a ball's sx cube).
+//! - The solid is [`solid_of`]'s (its home `seoul_core::rows::geometry`): a wedge row a wedge, any other row the
+//!   oriented box of `seoul_rows.corners`.
 //! - The class is the Roof's rules': a Stadium row in the wall's fork family (a model it is in, or a parent of it,
 //!   named with `FAMILY.model_prefix`) [`PEER_FORK_SHOE`] by `FAMILY.top_shoe` or [`PEER_FORK`], any other
 //!   [`PEER_DRUM`]; a Towers row by `seoul_roof_tower_rules.tower_tag`; a Production row by
@@ -13,16 +13,13 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use geom::solid::{Block, Wedge};
-use geom::{Solid, Vec3};
 use seoul_core::consts::RoofDims;
 use seoul_core::consts::forks::FAMILY;
 use seoul_core::consts::seat::SHOE_ROLE;
 use seoul_core::consts::towers::{BEARER_BEAM_ROLE, COMPONENT, COMPONENT_CAP, COMPONENT_PILASTER};
 use seoul_core::decode::decode_section;
 use seoul_core::facts::{PeerRow, PeerSection};
-use seoul_core::rows::geometry::frame;
-use seoul_core::rows::{Meta, Model, Part, Ref, Shape};
+use seoul_core::rows::{Meta, Model, Ref};
 use seoul_core::{ElementRows, SeoulError};
 
 use crate::error::RoofError;
@@ -33,6 +30,8 @@ use crate::names::peers::class::{
     PEER_STONE, PEER_TOWER, PEER_TRUSS,
 };
 use crate::peers::tables::Rig;
+
+pub use seoul_core::rows::geometry::solid_of;
 
 /// The kit's proud stone's Meta components (`seoul_roof_tower_rules.stone_components`).
 const STONE_COMPONENTS: [&str; 3] = [COMPONENT, COMPONENT_PILASTER, COMPONENT_CAP];
@@ -76,22 +75,6 @@ pub fn peer_rows(table: &luaupage::Map, section: PeerSection, rig: &Rig) -> Resu
         });
     }
     Ok(out)
-}
-
-/// A row's solid (module doc).
-pub fn solid_of(part: &Part) -> Result<Solid, RoofError> {
-    let s = part.size_f64();
-    let f = frame(part);
-    let geom = |e| RoofError::Core(SeoulError::Geom(e));
-    Ok(match part.shape {
-        Shape::Wedge => Solid::Wedge(Wedge::new(f, Vec3::new(s[0], s[1], s[2])).map_err(geom)?),
-        Shape::Box => Solid::Block(Block::new(f, Vec3::new(s[0], s[1], s[2])).map_err(geom)?),
-        Shape::Cyl => {
-            let across = s[1].min(s[2]);
-            Solid::Block(Block::new(f, Vec3::new(s[0], across, across)).map_err(geom)?)
-        }
-        Shape::Ball => Solid::Block(Block::new(f, Vec3::new(s[0], s[0], s[0])).map_err(geom)?),
-    })
 }
 
 /// A Towers row's class (`seoul_roof_tower_rules.tower_tag`): a shoe by its house id's role, the kit's stone and the

@@ -1,17 +1,21 @@
 //! Node and source ids: the Roof's node ids by kind and key (`seoul.roof.<kind>.<key>`), the ids of the interface nodes
 //! other sections own that Roof nodes read (by their design section 5 patterns; this crate depends on no other section
-//! crate), the Roof's own source id (`page.<Section>`, [`page_source`]) and [`link`], how one node reads another
-//! across the layers. The shared source ids (`archive.<id>`, `kit.<path>`, `datum.<NAME>`) are `seoul_core::sources`';
-//! the `seoul_core::consts` constants are code, never sources.
+//! crate), the Roof's own source id (`page.<Section>`, [`page_source`]) and [`link`] (its home `seoul_core::node`), how
+//! one node reads another across the layers, by the Roof's [`Layer`] as its `SectionLayer`. The shared source ids
+//! (`archive.<id>`, `kit.<path>`, `datum.<NAME>`) are `seoul_core::sources`'; the `seoul_core::consts` constants are
+//! code, never sources.
 
-use graph::{InputId, NodeId, SourceId};
+use graph::{NodeId, SourceId};
 use seoul_core::ElementId;
 use seoul_core::element::TOOL;
 use seoul_core::facts::PeerSection;
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::node::SectionLayer;
 
 use crate::error::RoofError;
 use crate::names::kinds::{self, Layer};
+
+pub use seoul_core::node::link;
 
 /// The Roof's section segment.
 pub const SECTION: &str = "roof";
@@ -172,19 +176,22 @@ pub fn producer_layer(id: &NodeId) -> Result<Option<Layer>, RoofError> {
     }
 }
 
-/// How a node of layer `reader` reads `id`: a node input in its own layer, a source item of the same id text from an
-/// earlier layer (the binary adds it with the producer's output hash as its fingerprint), and an error from a later
-/// layer.
-pub fn link(reader: Layer, id: &NodeId) -> Result<InputId, RoofError> {
-    match producer_layer(id)? {
-        None => Ok(InputId::Node(id.clone())),
-        Some(layer) if layer == reader => Ok(InputId::Node(id.clone())),
-        Some(layer) if layer < reader => Ok(InputId::Source(SourceId::new(id.as_str()).map_err(id_error)?)),
-        Some(layer) => Err(RoofError::Layer {
+/// The Roof's layers are its section's: its nodes are `seoul.roof.<kind>.<key>`, a node's layer is
+/// [`producer_layer`]'s, and reading a later layer is [`RoofError::Layer`].
+impl SectionLayer for Layer {
+    const SECTION: &'static str = SECTION;
+    type Error = RoofError;
+
+    fn producer_layer(id: &NodeId) -> Result<Option<Self>, RoofError> {
+        producer_layer(id)
+    }
+
+    fn later_layer(reader: Self, input: &NodeId, layer: Self) -> RoofError {
+        RoofError::Layer {
             reader,
-            input: id.clone(),
+            input: input.clone(),
             layer,
-        }),
+        }
     }
 }
 

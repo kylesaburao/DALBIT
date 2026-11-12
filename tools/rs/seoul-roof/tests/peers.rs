@@ -4,7 +4,7 @@
 //!   reads; the tables' spot rows (a terrace, a ring, a hanger with its saddle, a fixture) hold what the page text
 //!   says; the node's build gives what `peers` gives. Prints its timings and class counts (`-- --nocapture`).
 //! - A hand-built section written by seoul-core's page writer: the classes (the fork family through a parent model, a
-//!   row with no Meta, every Production class), a truss, a hanger with no saddle, and the solids' corners.
+//!   row with no Meta, every Production class), a truss and a hanger with no saddle.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
-use geom::{Solid, Vec3};
+use geom::Vec3;
 use graph::{BuildInputs, InputId};
 use luaupage::{Value, parse_page};
 use seoul_core::assemble::{Assembly, SectionExtras};
@@ -23,9 +23,8 @@ use seoul_core::consts::towers::{BEARER_BEAM_ROLE, COMPONENT_CAP};
 use seoul_core::decode::read_section;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::facts::{PagePeers, PeerSection};
-use seoul_core::rows::geometry::corners;
 use seoul_core::rows::{ElementWriter, PartSpec, Ref, Shape, Stream};
-use seoul_core::{ElementId, ElementRows};
+use seoul_core::ElementId;
 use seoul_roof::ElementOut;
 use seoul_roof::names::ids::peer_key;
 use seoul_roof::names::peers::class::*;
@@ -34,8 +33,6 @@ use seoul_roof::peers::{self, PageTexts, PageTree};
 
 /// The pages' folder under the repo.
 const PAGES: &str = "studio/context";
-/// The corners' agreement.
-const CORNER_TOL: f64 = 1e-9;
 /// A hand-built row's finish.
 const FINISH: &str = "P:Concrete";
 
@@ -366,29 +363,4 @@ fn a_terrace_needs_its_two_ends() {
     assert_eq!(p.terraces[0].ends[1].outer.x, 0.0);
     let one = section_texts(PeerSection::Towers, &[("t.a.001", "c", Ref::None)], &[], &terraces(end));
     assert!(peers::peers(&one.tree().unwrap(), PeerSection::Towers).is_err());
-}
-
-#[test]
-fn a_solid_has_the_rows_corners() {
-    let mut w = ElementWriter::new(ElementId::of("towers", "hand", "all").unwrap());
-    for shape in [Shape::Box, Shape::Wedge, Shape::Cyl, Shape::Ball] {
-        w.part(&spec(shape, 0, Ref::None)).unwrap();
-    }
-    let rows: ElementRows = w.finish();
-    for part in &rows.parts {
-        let got = match solid_of(part).unwrap() {
-            Solid::Block(b) => b.corners(),
-            Solid::Wedge(w) => w.corners(),
-            other => panic!("{other:?}"),
-        };
-        let want = corners(part);
-        assert_eq!(got.len(), want.len(), "{:?}", part.shape);
-        for c in &want {
-            assert!(
-                got.iter().any(|g| (*g - *c).length() < CORNER_TOL),
-                "{:?}: {c:?}",
-                part.shape
-            );
-        }
-    }
 }
