@@ -153,7 +153,7 @@ pub fn register_envelopes(g: &mut Graph, ctx: &NodeCtx, plan: &EnvelopesPlan) ->
 /// Adds layer 3's nodes.
 pub fn register_fill(g: &mut Graph, ctx: &NodeCtx, plan: &FillPlan) -> Result<(), RoofError> {
     for &k in &plan.lobes {
-        g.add_node(lattice::lines_node(ctx, k, &plan.consts)?)?;
+        g.add_node(lattice::lines_node(ctx, k)?)?;
         let ribs: Vec<RibKey> = plan.ribframes.iter().map(|r| r.rib).filter(|r| r.lobe == k).collect();
         g.add_node(crossings_node(ctx, k, &ribs)?)?;
         g.add_node(domain_node(ctx, k, &plan.lobes, &plan.towers)?)?;
