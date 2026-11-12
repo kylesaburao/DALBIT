@@ -14,11 +14,16 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 - Each worktree builds and tests with its own cargo target, never another checkout's (`CARGO_TARGET_DIR` unset for the
   in-tree `target/`, or a folder of its own): cargo builds a workspace crate as one unit in every checkout that shares a
   target and treats it as fresh by file times, so a shared target can test another tree's code (`docs/BUILDER.md`).
+  `check.sh`, `bin/run_suites` and `bin/which_suites` refuse a `CARGO_TARGET_DIR` that is the machine's shared build
+  folder itself (the wrappers' `SHARED_TARGET`, which check.sh reads from `bin/run_suites`; a trailing `/` dropped,
+  `/tmp` read as `/private/tmp`) with one line naming this rule and the allowed route, and exit with their
+  `REFUSED_EXIT`: check.sh's is `check.sh: FAIL at target: ...` on stdout, a wrapper's is on stderr. The wrappers take a
+  folder inside it. `suites/tests/wrapper_tree_test.rs` and `suites/tests/check_target_test.rs` check it.
 - `./check.sh [--all]` runs `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` over the whole
   workspace, then `cargo test` for only the crates the change touches and their reverse dependents, stopping at the
-  first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`select`, `fmt`, `clippy` or
-  `test`) with the failing step's exit code. It passes `CARGO_BUILD_JOBS` through: set `CARGO_BUILD_JOBS=2` while the
-  director has announced a delivery regeneration (brief 62 rule 5).
+  first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`target`, `select`, `fmt`,
+  `clippy` or `test`) with the failing step's exit code. It passes `CARGO_BUILD_JOBS` through: set `CARGO_BUILD_JOBS=2`
+  while the director has announced a delivery regeneration (brief 62 rule 5).
 - The `checkset` crate picks the crates (`cargo run -q -p checkset`), and check.sh prints its line first:
   - **The change** is the workspace's paths in `git diff --name-only --no-renames <base>...HEAD`, its uncommitted
     changes and its untracked files. The base is `CHECK_BASE` when set, else the merge-base with `origin/main`
