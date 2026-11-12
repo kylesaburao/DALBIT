@@ -2,9 +2,10 @@
 //! run_suites wrapper names: a copy of `check.sh` and of that wrapper, in a folder with no Cargo workspace, run with
 //! `CARGO_TARGET_DIR` at that folder as written, with one or two trailing `/` and in its `TMP_LINK` form, exits with
 //! check.sh's `REFUSED_EXIT` and prints one line, `check.sh: FAIL at target: ...`, naming the rule and the allowed
-//! route; at a folder of the test's own it goes on to its select step. It catches a check whose cargo runs build in the
-//! target every checkout would share, where cargo runs another checkout's build. With no workspace in the copy's
-//! folder, a check.sh that goes on stops at its select step, before any build.
+//! route; at a folder of the test's own it goes on past its target check. It catches a check whose cargo runs build in
+//! the target every checkout would share, where cargo runs another checkout's build. With no holder (`bin/mhold`) and
+//! no workspace in the copy's folder, a check.sh that goes on stops at its hold step, or at its select step when it
+//! runs under a check's hold already, before any build.
 //! Run: cargo test -p suites --test check_target_test
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 

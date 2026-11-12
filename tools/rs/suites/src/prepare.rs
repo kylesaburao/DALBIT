@@ -1,6 +1,6 @@
 //! What a run works out before its suites start, beyond the Python's: the shared cache's stores, each suite's result
 //! key, and the work items (which suites share a slot). Every way this loses the cache warns on stderr once and runs
-//! the suites uncached, so stdout stays the Python's.
+//! the suites uncached, so each suite's lines stay the Python's (the DONE line then counts no hits).
 
 use std::collections::BTreeSet;
 use std::io::{self, Write};
