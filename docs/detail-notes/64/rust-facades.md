@@ -469,11 +469,11 @@ are shared, so the towers get new entries and those stay unchanged. Entries only
 | pave | terrace decks, park paving, stairs, stepping stones | ORIGINAL B2AEA3 | **new** `TowerPave` | Pavement |
 | green, lawn, pine, maple, bamboo, azalea, trunk | planting | ORIGINAL 4A7340, 52703E, 2E5136, A23C28, 7DA04E, C0668A, 4A3A2C | **new** `TowerLeaf`, `TowerLawn`, `TowerPine`, `TowerMaple`, `TowerBamboo`, `TowerAzalea`, `TowerTrunk` | Grass for lawn, LeafyGrass for foliage, Wood for trunks |
 | rock | stacked terraces, rocks | ORIGINAL 7B7D7E | **new** `TowerRock` | Rock |
-| water | the pool | ORIGINAL 223E42 | **new** `TowerWater` = `Context.Finish.GardenWater` by name (same value) | Glass |
+| water | the pool | ORIGINAL 223E42 | **new** `TowerWater` at 34,62,66 (its own value: Kit can't read Context, and a shared entry would tie the towers to the garden) | Glass |
 | bglass | balustrades, guards | ORIGINAL A9C4CC at 0.32 opacity | **new** `TowerGuardGlass` (Transparency 0.68) | Glass |
 | canopy | umbrellas | ORIGINAL E6DAC0 | **new** `TowerCanopy` | Fabric |
-| room tones | the lit rooms (litTexture's 13 tones) | as drawn: FFC27A, FFD49C, F0A85E, 9A6E40, E6C8A0, FFC884, FFDCAE, F2B26A, CFD6E2, FFD9A8, FFF0D8, 8A7458, E2E8F2 | **new** `TowerRoom` (a list of 13) | Neon at low value |
-| ceiling palette | the painting's 13 colours | as drawn (`ceiling.palette`) | **new** `TowerCeiling` (a list of 13), with `Kit.SkyArt`'s seam and night rules | SmoothPlastic by day, Neon by night |
+| room tones | the lit rooms (litTexture's 13 tones) | as drawn: FFC27A, FFD49C, F0A85E, 9A6E40, E6C8A0, FFC884, FFDCAE, F2B26A, CFD6E2, FFD9A8, FFF0D8, 8A7458, E2E8F2 | **new** `TowerRoom1` to `TowerRoom13`, one entry per tone (a finish key has no index) | Neon at low value |
+| ceiling palette | the painting's 13 colours | as drawn (`ceiling.palette`) | **new** `TowerCeiling1` to `TowerCeiling13`, one per colour, with `Kit.SkyArt`'s seam and night rules | SmoothPlastic by day, Neon by night |
 
 The new and changed entries are Build-read Kit values, so they merge with the build at b6's MOONLIGHT turn
 (rules.md "When studio/build merges"). The tower-only entries the Rust towers stop using (`TowerPlinth`, `TowerFin`,
