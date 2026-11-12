@@ -26,3 +26,4 @@
 {"id":"b6:36","writer":"b6","seq":36,"t":"2026-11-12T01:19:25.421Z","task":"land:b6-w0","kind":"start","owner":"b6","title":"land.sh b6-64-w0 (seoul-facades skeleton)","expect_s":2400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b6-w0","branch":"b6-64-w0","host_pid":65200}
 {"id":"b6:37","writer":"b6","seq":37,"t":"2026-11-12T01:23:25.306Z","task":"brief64:w0b","kind":"start","owner":"b6","title":"Brief 64: oracle and fixtures move to the revised spec eeda0bd9d","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":94343}
 {"id":"b6:38","writer":"b6","seq":38,"t":"2026-11-12T01:23:49.706Z","task":"brief64:w0b","kind":"step","stage":"implementing","n":1,"total":1}
+{"id":"b6:39","writer":"b6","seq":39,"t":"2026-11-12T01:40:42.391Z","task":"brief64:f2","kind":"step","stage":"done","n":1,"total":1}
