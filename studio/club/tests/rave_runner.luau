@@ -10,7 +10,12 @@
 --   stopping either rig's session (its tag removed) clears its bus and its VenueShows entry and leaves the other running;
 --   a family no writer covers warns once, naming it, through RigSession at its start, and only then;
 --   the mock's log: a line reads as its text however it is stored, and comparing logs by their parts finds every
---     difference comparing their texts does (frame, writer, target, value, length), so a sameLogs can't pass on a change.
+--     difference comparing their texts does (frame, writer, target, value, length), so a sameLogs can't pass on a change;
+--   the player DJ's deck on air (a stand-in for DalbitPlayer's MixOnAir, brief 61 item 146): RaveRig asks it for
+--     ECLIPSE's zone; a source that gives the house writes exactly what no source does; with a deck on air RigClub reads
+--     the deck's track and publishes the deck for ClubRig (ClubAir: the analyzer's wire and its mapped drops), and off air
+--     hands both back; ClubAir.clear restores the wire; the beat clock's floor and the cones' flash gap scale with the
+--     music's speed above 1 (RaveRigBeat.tick, RaveRigCones.fastest) and stay as they are at speed 1 or none.
 -- Run from the repo root (a part of the set rave.luau's header names; rave.sh passes the sources):
 --     sh studio/club/tests/rave_runner.sh
 -- Prints PASS or FAIL per test, then its totals; exits with an error when a test fails.
@@ -23,6 +28,8 @@ local RigFamilies = require("../client/RigFamilies")
 local RoomBus = require("../client/RoomBus")
 local VenueNames = require("../client/VenueNames")
 local VenueShows = require("../client/VenueShows")
+local ClubNames = require("../client/ClubNames")
+local RaveRigNames = require("../client/RaveRigNames")
 
 local suite = RaveSuite.new(...)
 local mock = RaveMock.new(suite)
@@ -33,6 +40,7 @@ local truthy = suite.truthy
 local data = RaveRoblox.data
 local new = RaveRoblox.new
 local put = RaveRoblox.put
+local methods = RaveRoblox.methods
 
 local VENUE_S = "runner_second"
 -- no such Kit.Sound list: no track is the second venue's shipped one, so its test track compiles (RaveRigVenue's hard list warns)
@@ -435,6 +443,152 @@ test("the mock's log: lines read as their text, and a compare by parts finds wha
 		not ok and string.find(tostring(err), "write 2: '4 RaveRig a.b=2' vs '3 RaveRig a.c=x=y'", 1, true) ~= nil,
 		tostring(err)
 	)
+end)
+
+-- the on-air stand-in for DalbitPlayer's MixOnAir: what RaveRig asked for, and the deck it gives while air.deck is set
+type Air = { zone: string?, prepare: any, deck: any, key: string?, asked: number }
+local function airModule(air: Air): any
+	return {
+		new = function(zone: string, _scope: any): any
+			air.zone = zone
+			return function(house: any, prepare: any): any
+				air.prepare = prepare
+				return function(): (any, string?)
+					air.asked += 1
+					if air.deck ~= nil then
+						return air.deck, air.key
+					end
+					return house()
+				end
+			end
+		end,
+	}
+end
+local function newAir(): Air
+	return { zone = nil, prepare = nil, deck = nil, key = nil, asked = 0 }
+end
+
+-- ECLIPSE's rig alone, its ClubRig and RaveRig run, with the stand-in (nil: the place's, which gives no source)
+local function onAirWorld(air: Air?, track: string, tempo: number?): any
+	local w = mock.world({
+		track = track,
+		heads = mock.FLASH_HEADS,
+		room = true,
+		tempo = tempo,
+		onAir = if air ~= nil then airModule(air) else nil,
+	})
+	mock.run(w, "ClubRig", suite.rigSrc)
+	mock.run(w, "RaveRig", suite.raveSrc)
+	return w
+end
+
+-- ClubAir as world w runs it (it makes its value in the mock's world), the analyzer's wire under ClubRig's script, and
+-- ClubAir's published value there
+local function clubAir(w: any): any
+	return mock.envFor(w, w.scripts.RaveRig).require("./ClubAir")
+end
+local function wireOf(w: any): any
+	return methods.FindFirstChildOfClass(w.scripts.ClubRig, "Wire")
+end
+local function airValue(w: any): any
+	return methods.FindFirstChild(w.scripts.ClubRig, clubAir(w).Names.Value)
+end
+
+test("on air: a source that gives the house writes what no source does", function()
+	local frames = 4 * 60
+	local plain = onAirWorld(nil, TRACK_E)
+	mock.openLog()
+	mock.play(plain, FROM, frames)
+	local none = mock.closeLog()
+	local air = newAir()
+	local through = onAirWorld(air, TRACK_E)
+	mock.openLog()
+	mock.play(through, FROM, frames)
+	local house = mock.closeLog()
+	truthy(air.zone == Kit.ClubLife.SoundZone, "RaveRig asked for ECLIPSE's zone: " .. tostring(air.zone))
+	truthy(type(air.prepare) == "function" and air.asked >= frames, "RigClub reads the source every frame")
+	truthy(#none > 0, "the runs write")
+	mock.sameLogs(house, none, "the house through the source")
+	truthy(airValue(through) == nil, "nothing published off air")
+	truthy(data[wireOf(through)].props.SourceInstance == through.music, "the analyzer stays on the set's player")
+end)
+
+test("on air: RigClub follows the deck and publishes it for ClubRig, and hands both back off air", function()
+	local air = newAir()
+	-- the house on a club track (Club: the loop alone), the deck on a hard one (Rave: the loop and the lasers)
+	local w = onAirWorld(air, TRACK_S, nil)
+	mock.play(w, FROM, 60)
+	truthy(data[w.rig].attrs[CLIENT.Rave_Own] == CLIENT.Rave_OwnLoop, "the house's club track asks the loop")
+	local deck = new("AudioPlayer", "Deck", nil, { TimePosition = 0, PlaybackSpeed = 1 })
+	air.deck, air.key = deck, TRACK_E
+	mock.play(w, FROM + 60, 60, false, function(f: number)
+		put(deck, "TimePosition", f * mock.DT)
+	end)
+	truthy(data[w.rig].attrs[CLIENT.Rave_Own] == CLIENT.Rave_OwnAll, "the deck's hard track asks the loop and lasers")
+	local value = airValue(w)
+	truthy(value ~= nil and data[value].props.Value == deck, "the deck published under ClubRig's script")
+	local names = clubAir(w).Names
+	truthy(data[value].attrs[names.Track] == TRACK_E, "with its key")
+	truthy(data[wireOf(w)].props.SourceInstance == deck, "the analyzer hears the deck")
+	air.deck, air.key = nil, nil
+	mock.play(w, FROM + 120, 60)
+	truthy(data[value].props.Value == nil and data[value].attrs[names.Track] == nil, "off air: cleared")
+	truthy(data[wireOf(w)].props.SourceInstance == w.music, "off air: the analyzer hears the set's player again")
+	truthy(data[w.rig].attrs[CLIENT.Rave_Own] == CLIENT.Rave_OwnLoop, "off air: the house's track again")
+	air.deck, air.key = deck, TRACK_E
+	mock.play(w, FROM + 180, 2)
+	clubAir(w).clear(w.scripts.ClubRig, w.music)
+	truthy(airValue(w) == nil, "clear destroys the published value")
+	truthy(data[wireOf(w)].props.SourceInstance == w.music, "clear hands the analyzer back")
+end)
+
+test("on air: ClubRig's mapped drops follow the deck while the set's player stands stopped", function()
+	-- from the first drop's lead to past the second (RaveMock.TEST_MAP), the house held at its start
+	local from, frames = 3 * 60, 21 * 60
+	local function drops(withDeck: boolean): number
+		local air = newAir()
+		local w = onAirWorld(air, TRACK_S, nil)
+		local deck = new("AudioPlayer", "Deck", nil, { TimePosition = 0, PlaybackSpeed = 1 })
+		if withDeck then
+			air.deck, air.key = deck, TRACK_S
+		end
+		mock.play(w, from, frames, false, function(f: number)
+			put(w.music, "TimePosition", 0)
+			put(deck, "TimePosition", f * mock.DT)
+		end)
+		local count = data[w.rig].attrs[ClubNames.Signal.Drop]
+		return if type(count) == "number" then count else 0
+	end
+	local onAir, stopped = drops(true), drops(false)
+	truthy(onAir >= 2, "the deck's two mapped drops counted: " .. onAir)
+	truthy(onAir > stopped, "more than the stopped house gives: " .. onAir .. " vs " .. stopped)
+end)
+
+test("on air: the beat clock's floor and the cones' flash gap scale with speed above 1", function()
+	local w = onAirWorld(nil, TRACK_S, nil)
+	local env = mock.envFor(w, w.scripts.RaveRig)
+	local RaveRigBeat, RaveRigCones = env.require("./RaveRigBeat"), env.require("./RaveRigCones")
+	-- a tempo whose beat sits just over the floor's gap: at +12% it would come faster than the floor in wall time
+	local slowGap = 1 / Kit.Detail.FLASH_CALM_RATE
+	local bpm = 60 / (slowGap * 1.06)
+	data[w.life].attrs[RaveRigNames.Life.TempoPrefix .. TRACK_S] = bpm
+	local params: any = { NominalBeat = 0.5, OnsetSlowest = 1 }
+	local c: any = { slowGap = slowGap, fastest = 1 / Kit.Detail.FLASH_CAP_RATE }
+	local function beatLen(speed: number?): number
+		local ctx: any = { clock = 0 }
+		local _, _, len = RaveRigBeat.tick(RaveRigBeat.new(), ctx, c, w.rig, w.life, params, TRACK_S, 10, speed)
+		return len
+	end
+	local base = beatLen(nil)
+	truthy(base == 60 / bpm, "a beat over the floor's gap counts whole: " .. base)
+	truthy(beatLen(1) == base, "speed 1 as none")
+	truthy(beatLen(1.12) == 2 * base, "at +12% it counts half time: " .. beatLen(1.12))
+	truthy(beatLen(1.12) / 1.12 >= slowGap, "so the counted beat keeps the floor's gap in wall time")
+	truthy(RaveRigCones.fastest(c, false, nil) == c.fastest, "the flash gap at no speed")
+	truthy(RaveRigCones.fastest(c, false, 1) == c.fastest, "and at speed 1")
+	truthy(RaveRigCones.fastest(c, false, 1.12) == c.fastest * 1.12, "in song seconds at +12%")
+	truthy(RaveRigCones.fastest(c, true, 1.12) == c.slowGap * 1.12, "the floor's under reduce motion")
+	truthy(RaveRigCones.fastest(c, false, 0.9) == c.fastest, "a slower song keeps the gap")
 end)
 
 suite.finish()

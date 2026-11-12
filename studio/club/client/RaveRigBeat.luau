@@ -3,12 +3,14 @@
 -- special moments, from the club set's player and ClubRig's detector. The maths is ClubRave's; this module keeps its
 -- state between frames and reads the attributes.
 --   RaveRigBeat.new() -> Beat   -- no track yet: no onset clock, no cues
---   RaveRigBeat.tick(h, ctx, c, r, lf, params, track, pos)
+--   RaveRigBeat.tick(h, ctx, c, r, lf, params, track, pos, speed?)
 --               -> (onsets, beats, beatLen, base, phraseBase, bpm?)
 --                               -- the beat clock (kept through Normal, so a level change lands on the beat): a track
 --                               -- with a published tempo (ClubLife's Tempo_<key>) on a grid anchored on its cue map's
---                               -- first drop, else ClubRig's Beat onsets; the onset clock and the cue map's cues and
---                               -- anchor made again on a new track or map (h.lastDropAt dropped with them)
+--                               -- first drop, its counted beat at least the floor's gap (c.slowGap) in wall time at the
+--                               -- music's PlaybackSpeed speed (ClubMusic.songGap; nil: 1), else ClubRig's Beat onsets
+--                               -- (frame time already); the onset clock and the cue map's cues and anchor made again
+--                               -- on a new track or map (h.lastDropAt dropped with them)
 --   RaveRigBeat.sections(h, ctx, r, params, pos, b, beatLen)
 --                               -- ctx.sec and ctx.lsec: the cue map's, else the detector's (the lasers' on the
 --                               -- half-beat grid: every laser start and stop falls on it)
@@ -26,6 +28,7 @@ local Players = game:GetService("Players")
 
 local ClubRave = require("./ClubRave")
 local ClubCues = require("./ClubCues")
+local ClubMusic = require("./ClubMusic")
 local RigCache = require("./RigCache")
 local N = require("./RaveRigNames")
 local RaveRigState = require("./RaveRigState")
@@ -98,7 +101,8 @@ function RaveRigBeat.tick(
 	lf: Instance,
 	params: ClubRave.Params,
 	track: string?,
-	pos: number
+	pos: number,
+	speed: number?
 ): (ClubRave.Onsets, number, number, number, number, number?)
 	local clockNow = clockFor(h, lf, params, track)
 	local beat = r:GetAttribute(N.Live.Beat) :: number?
@@ -110,7 +114,7 @@ function RaveRigBeat.tick(
 	local tempo = if track ~= nil then lf:GetAttribute(N.Life.TempoPrefix .. track) else nil
 	local bpm = if type(tempo) == "number" then tempo else nil
 	if bpm ~= nil then
-		local beatLen = ClubRave.tempoBeat(bpm, 1 / c.slowGap)
+		local beatLen = ClubRave.tempoBeat(bpm, 1 / ClubMusic.songGap(c.slowGap, speed))
 		return clockNow, (pos - h.anchor) / beatLen, beatLen, 0, 0, bpm
 	end
 	return clockNow, ClubRave.onsetBeats(clockNow, ctx.clock), clockNow.len, clockNow.base, clockNow.phrases, nil

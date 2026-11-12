@@ -3,6 +3,9 @@
 --   ClubRigLevels.analyzer(script, music) -> AudioAnalyzer
 --       an AudioAnalyzer (its spectrum on, for the Beat's low band) wired off the set's AudioPlayer, under script: it
 --       reads the level before distance and muffling
+--   ClubRigLevels.feed(script, music)   -- the analyzer's input at runtime: the Wire analyzer() made under script takes
+--       music as its source (a player DJ's deck on air, ClubAir's, or the set's player again), written only when it
+--       changes; a script with no such Wire warns
 --   ClubRigLevels.clock(s)  -- the frame-time clock: s.clock counts the frames' seconds, s.t drifts toward
 --       workspace:GetServerTimeNow() over ClockResync seconds, so every player sees about the same scan and a re-sync
 --       never steps it
@@ -28,6 +31,8 @@ local ClubRigState = require("./ClubRigState")
 type State = ClubRigState.State
 
 local L = ClubRigNames.Life
+-- the wire's class: analyzer() makes the one Wire under ClubRig's script, and feed() finds it by it
+local WIRE = "Wire"
 
 local ClubRigLevels = {}
 
@@ -40,7 +45,7 @@ function ClubRigLevels.analyzer(script: Instance, music: Instance?): AudioAnalyz
 	local analyzer = Instance.new("AudioAnalyzer")
 	analyzer.SpectrumEnabled = true -- the Beat's low band
 	analyzer.Parent = script
-	local wire = Instance.new("Wire")
+	local wire = Instance.new(WIRE) :: Wire
 	if music ~= nil then
 		wire.SourceInstance = music
 	else
@@ -49,6 +54,18 @@ function ClubRigLevels.analyzer(script: Instance, music: Instance?): AudioAnalyz
 	wire.TargetInstance = analyzer
 	wire.Parent = script
 	return analyzer
+end
+
+function ClubRigLevels.feed(script: Instance, music: Instance)
+	local found = script:FindFirstChildOfClass(WIRE)
+	if found == nil then
+		warn("ClubRigLevels: " .. script.Name .. " has no analyzer Wire; the lights hear the set's player")
+		return
+	end
+	local wire = found :: Wire
+	if wire.SourceInstance ~= music then
+		wire.SourceInstance = music
+	end
 end
 
 function ClubRigLevels.clock(s: State)

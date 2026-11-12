@@ -22,7 +22,10 @@
 -- StadiumLightsCues', which writes Running too.
 -- While a cue runs it steps each Heartbeat and writes only what changed, so a rig streaming back in (with Build's
 -- Music) takes the cue again on the next frame; with no cue it is idle. The set's track (its key, TimePosition, cue
--- map, tempo) is ClubRig's ObjectValue Music's player, its cue map and tempo ClubLife's CueMap_ and Tempo_ attributes.
+-- map, tempo) is the music source's (ClubMusic): ClubRig's ObjectValue Music's player and its Track, or while a player DJ
+-- holds ECLIPSE's music (Kit.ClubLife.SoundZone) the deck on air and its key (PlayerOnAir.follow, made as the first rig
+-- streams in, its watches in the script's own scope; a place without DalbitPlayer's MixOnAir warns once and follows the
+-- house); its cue map and tempo ClubLife's CueMap_ and Tempo_ attributes.
 -- Destroyed (a script sync), it hands everything back. Nothing it sets replicates.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitClub.ClubLightsRig. Mirror of
 -- studio/club/client/ClubLightsRig.client.luau in the project folder.
@@ -31,12 +34,16 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local ClubCues = require("./ClubCues")
+local ClubMusic = require("./ClubMusic")
+local PlayerOnAir = require("./PlayerOnAir")
 local ClubFixtures = require("./ClubFixtures")
 local ClubClientNames = require("./ClubClientNames")
 local Names = require("./ClubLightsNames")
 local Config = require("./ClubLightsConfig")
 local Rules = require("./ClubLightsRules")
 local RN = require("./RaveRigNames")
+local Kit = require("../DalbitShared/Kit")
+local Scope = require("../DalbitShared/Scope")
 -- the sound system's names, once its folder has replicated
 ReplicatedStorage:WaitForChild(RN.Module.SoundFolder):WaitForChild(RN.Module.SoundNames)
 local SoundNames = require("../DalbitSound/SoundNames")
@@ -80,6 +87,7 @@ local life: Instance? = nil
 local lifeConn: RBXScriptConnection? = nil
 local stepping: RBXScriptConnection? = nil
 local fogEnd: thread? = nil -- the puff's end, while FOG BLAST blows
+local air = Scope.new() -- the on-air source's watches, cleaned as the script is destroyed
 
 -- a haze machine's emitter blowing hard, its own rate and speed kept
 local function blow(e: ParticleEmitter)
@@ -132,11 +140,27 @@ local function cue(value: string)
 	end
 end
 
+-- the set's music: the house set (ClubRig's ObjectValue Music under the rig's script), and once a rig streams in the
+-- player DJ's deck on air through it (follow)
+local house = ClubMusic.house(function(): Instance?
+	local r = rig
+	return if r ~= nil then r:FindFirstChild(RN.Rig.Script) else nil
+end, SoundNames.Attr.Track)
+local source: ClubMusic.Source = house
+local following = false
+local function follow()
+	if not following then
+		following = true
+		source = PlayerOnAir.follow(Kit.ClubLife.SoundZone, air, house, ClubMusic.prepared, warn)
+	end
+end
+
 local function take(inst: Instance)
 	local found = ClubFixtures.rigOf(inst)
 	local machine = if found == nil then ClubFixtures.machineOf(inst) else nil
 	if found ~= nil then
 		rig = found
+		follow()
 	elseif machine ~= nil then
 		machines[machine] = true
 		if show.fog then
@@ -151,14 +175,6 @@ local function drop(inst: Instance)
 		local e = inst :: ParticleEmitter
 		machines[e], fogged[e] = nil, nil
 	end
-end
-
--- the set's player (ClubRig's ObjectValue Music)
-local function music(r: Model): AudioPlayer?
-	local cs = r:FindFirstChild(RN.Rig.Script)
-	local ref = if cs ~= nil then cs:FindFirstChild(RN.Rig.Music) else nil
-	local value = if ref ~= nil and ref:IsA(ClubClientNames.Class.ObjectValue) then (ref :: ObjectValue).Value else nil
-	return if value ~= nil and value:IsA(ClubClientNames.Class.AudioPlayer) then value :: AudioPlayer else nil
 end
 
 -- the track's cue map and tempo now (its attribute names made once per key)
@@ -181,7 +197,10 @@ end
 -- the set's track now, or nil (no rig streamed in, no player, ClubLife's values not here yet)
 local function trackNow(): Rules.Track?
 	local r, lf = rig, life
-	local audio = if r ~= nil and r.Parent ~= nil then music(r) else nil
+	local audio: AudioPlayer?, key: string? = nil, nil
+	if r ~= nil and r.Parent ~= nil then
+		audio, key = source()
+	end
 	if audio == nil or lf == nil then
 		return nil
 	end
@@ -194,8 +213,7 @@ local function trackNow(): Rules.Track?
 		)
 		return nil
 	end
-	local key = audio:GetAttribute(SoundNames.Attr.Track)
-	track.key = if type(key) == "string" then key else nil
+	track.key = key
 	track.pos, track.lead, track.barBeats = audio.TimePosition, lead, bar
 	trackValues(lf, track.key)
 	return track
@@ -327,6 +345,7 @@ stopping = script.Destroying:Connect(function()
 		task.cancel(fogEnd)
 		fogEnd = nil
 	end
+	air:clean()
 	stop()
 	fog(false)
 end)
