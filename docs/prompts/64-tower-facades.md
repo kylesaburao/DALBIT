@@ -229,3 +229,6 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
        3. **Windows:** "Depth, not a grid": deeper lit rooms, partitions, real blinds, loggia balustrades and door frames
           on all three towers; transoms only on SKY GATE's own frames; no added grid on GUST and NEEDLE (items 4, 6, 15).
        4. **Part budget:** "Every face": the window detail on every face, about 17,900 parts in all.
+       5. **SKY GATE's doorway benches** (LegTerrace1, 3 and 5, an 18-long bench 7 studs in front of each lift doorway, as
+          the study draws them; review finding 5): "Keep as drawn": all 18 benches stay where the study puts them,
+          given legs, backs and Seats.
