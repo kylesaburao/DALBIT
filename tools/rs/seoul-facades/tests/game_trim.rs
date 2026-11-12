@@ -29,6 +29,7 @@ use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::FinishKey;
 use seoul_core::rows::Shape;
 use seoul_facades::game::elements::ElementMap;
+use seoul_facades::game::layers::DetailLayer;
 use seoul_facades::game::park::DECOR;
 use seoul_facades::game::trim::eave::{Lane, Plate, Seg, Side, base, rings, stations as stations_of};
 use seoul_facades::game::trim::names::{GATE_BAND, GUST_BAND, Item, JUNCTION_EAVE, JUNCTION_LIP, Site, joint};
@@ -66,12 +67,12 @@ const LEVEL: f64 = 1e-4;
 /// The collar's top (the study's street-level band ends at 130): the trims start above it.
 const COLLAR_TOP: f64 = 130.0;
 /// The part count of each item on GUST and on SKY GATE, as the run measures them.
-const GUST_COUNTS: [(Item, usize); 2] = [(Item::Rafters, 196), (Item::Rolls, 243)];
+const GUST_COUNTS: [(Item, usize); 2] = [(Item::Rafters, 218), (Item::Rolls, 243)];
 const GATE_COUNTS: [(Item, usize); 4] = [
     (Item::Rolls, 258),
-    (Item::Bands, 96),
+    (Item::Bands, 192),
     (Item::Ribs, 30),
-    (Item::Lintel, 8),
+    (Item::Lintel, 4),
 ];
 /// The items.
 const ITEMS: [Item; 5] = [Item::Rafters, Item::Rolls, Item::Bands, Item::Ribs, Item::Lintel];
@@ -333,6 +334,8 @@ fn detail_rows_place_parts_in_their_kinds_elements_set_back_and_checked() {
 
 fn check_detail_rows(t: &Tower, place: &Placement, map: &ElementMap, coplanar: Coplanar) {
     const NAME: &str = "TrimTest";
+    // The parts' class: a trim layer.
+    const LAYER: DetailLayer = DetailLayer::Rib;
     let (stone, oak) = (key_of(entry::CONCRETE), key_of(entry::OAK));
     // A fixed slab whose top is at z = 10, and two parts: one standing on it (foot to top, back to back, so it stays)
     // and one let into it with its top in the slab's top's plane (it steps back).
@@ -347,6 +350,7 @@ fn check_detail_rows(t: &Tower, place: &Placement, map: &ElementMap, coplanar: C
         solid: cuboid(centre, Vec3::X, Vec3::Y, size),
         finish: oak.clone(),
         tag: NO_TAG,
+        layer: LAYER,
         flags: DECOR,
         name,
     };
@@ -373,14 +377,11 @@ fn check_detail_rows(t: &Tower, place: &Placement, map: &ElementMap, coplanar: C
     assert_eq!(rows.len(), 2);
     assert_eq!((rows[0].name, rows[0].flags), (Some(NAME), DECOR));
     assert_eq!(rows[0].part.size, Vec3::new(2.0, 2.0, 2.0));
-    // The second part's top was in the slab's top's plane: it steps down by the set.
+    // The second part's top was in the slab's top's plane: it steps down by its layer's sets.
+    let step = coplanar.set * LAYER.sets() as f64;
     assert_eq!(rows[1].name, None);
-    assert!(
-        (rows[1].part.size.z - (1.0 - coplanar.set)).abs() < 1e-9,
-        "{:?}",
-        rows[1].part
-    );
-    assert!((rows[1].part.centre.z - (9.5 - coplanar.set / 2.0)).abs() < 1e-9);
+    assert!((rows[1].part.size.z - (1.0 - step)).abs() < 1e-9, "{:?}", rows[1].part);
+    assert!((rows[1].part.centre.z - (9.5 - step / 2.0)).abs() < 1e-9);
     assert_eq!(out.rows[&second].len(), 1);
     assert_eq!(out.rows[&second][0].part.finish, oak);
     // No parts, no elements; a part under the part limit is an error.
@@ -573,8 +574,12 @@ fn joint_bands_lie_on_concrete_faces_level_and_at_the_pitch() {
     }
     assert_eq!(by_element.len(), 8, "the eight leg masses");
     for (id, rows) in &by_element {
+        // Each band is split either side of its mass's light line: two pieces at each height.
         let mut heights: Vec<f64> = rows.iter().map(|r| r.centre.z).collect();
         heights.sort_by(f64::total_cmp);
+        let pieces = heights.len();
+        heights.dedup_by(|a, b| (*a - *b).abs() <= ROW_TOL);
+        assert_eq!(pieces, 2 * heights.len(), "{id}: a band not split in two");
         assert!(
             heights
                 .windows(2)
@@ -647,12 +652,31 @@ fn ribs_hang_from_the_terrace_slabs_and_the_trim_from_the_lintel() {
             .unwrap();
         assert!((e[long][1] - e[long][0] - (sizes(slab)[long] - 2.0 * ribs::END_SET)).abs() <= ROW_TOL);
     }
+    // The lintel's trim: its courses along the underside's front and back edges, each hanging from the lintel, none
+    // over the glass under it (which carries the lit ceiling painting) and none below the glass's foot.
     let stone = key_of(entry::CONCRETE);
+    let glass_key = key_of(entry::GLASS);
+    let glass = standing
+        .iter()
+        .copied()
+        .filter(|g| g.finish == glass_key && g.shape == Shape::Box)
+        .max_by(|a, b| (sizes(a)[0] * sizes(a)[1]).total_cmp(&(sizes(b)[0] * sizes(b)[1])))
+        .unwrap();
+    let (gax, ghalf) = (axes(glass), sizes(glass).map(|s| s / 2.0));
+    let foot = glass.centre.z - (0..3).map(|k| gax[k].z.abs() * ghalf[k]).sum::<f64>();
     let trim = t.item(Item::Lintel);
-    assert_eq!(trim.len(), 2 * 2 * lintel::COURSES.len());
+    assert_eq!(trim.len(), 2 * lintel::COURSES.len());
     for r in trim {
         assert_eq!(r.finish, stone);
         assert!(hangs_from(r, &stone).is_some(), "{r:?} hangs from no lintel");
+        // In the glass's own frame: off its outline across the ground, and above its foot.
+        let e = extent(r, glass.centre, &gax);
+        let over = (0..3)
+            .filter(|k| gax[*k].z.abs() < LEVEL)
+            .all(|k| e[k][0] < ghalf[k] - ROW_TOL && e[k][1] > -ghalf[k] + ROW_TOL);
+        assert!(!over, "{r:?} passes under the glass");
+        let low = extent(r, Vec3::ZERO, &[Vec3::X, Vec3::Y, Vec3::Z])[2][0];
+        assert!(low > foot, "{r:?} hangs below the glass");
     }
 }
 

@@ -18,11 +18,17 @@
 //!
 //! Nothing is clamped, moved or dropped: a strip thinner than the lowering's limit ([`MIN_THICKNESS`]) in thickness,
 //! width or run, one past the face, two that overlap, or a sink through the host is a [`StripError`].
+//!
+//! **Keep-outs** ([`cut`]): a caller gives the solids that stand in a strip's way on the face (a bench's leg let into a
+//! slab, a planter on a deck, a light line the show plays), each with the gap a strip keeps from it ([`Keep`]), and a
+//! strip is laid in the lengths of its run that keep that gap: one strip where nothing stands, two either side of one
+//! solid, and none where solids leave no length of at least its width. A strip so never enters another solid nor ends
+//! in the plane of one of its faces.
 
 use std::fmt;
 
-use geom::Vec3;
 use geom::frame::{Frame, RowAngles};
+use geom::{Aabb3, Vec3};
 use seoul_core::rows::Shape;
 
 use crate::lower::limits::MIN_THICKNESS;
@@ -273,6 +279,93 @@ pub fn strips(host: &Host, spec: &StripSpec, coplanar: Coplanar) -> Result<Vec<S
         .collect())
 }
 
+/// A box's corners.
+const CORNERS: usize = 8;
+
+/// A solid a strip keeps clear of ([`cut`]): its corners (a turned, round or sloped solid by its box) and the gap.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Keep {
+    /// The corners, in plan space.
+    pub corners: [Vec3; CORNERS],
+    /// The least gap a strip keeps from it.
+    pub clear: f64,
+}
+
+impl Keep {
+    /// The box at `centre` with `axes` and `size`, kept `clear` of.
+    fn of_box(centre: Vec3, axes: [Vec3; 3], size: [f64; 3], clear: f64) -> Self {
+        let corners = std::array::from_fn(|i| {
+            (0..axes.len()).fold(centre, |p, k| {
+                let side = if i >> k & 1 == 1 { 1.0 } else { -1.0 };
+                p + axes[k] * (side * size[k] / 2.0)
+            })
+        });
+        Self { corners, clear }
+    }
+
+    /// A row's box, kept `clear` of.
+    pub fn of_row(row: &PartRow, clear: f64) -> Self {
+        let [yaw, pitch, roll] = row.angles;
+        let axes = Frame::from_row(row.centre, RowAngles { yaw, pitch, roll }).axes();
+        Self::of_box(row.centre, axes, [row.size.x, row.size.y, row.size.z], clear)
+    }
+
+    /// A solid's box, kept `clear` of.
+    pub fn of_solid(solid: &Solid, clear: f64) -> Self {
+        Self::of_box(solid.centre, solid.axes, solid.size, clear)
+    }
+
+    /// Its corners' bounds.
+    pub fn bounds(&self) -> geom::Result<Aabb3> {
+        Aabb3::from_points(&self.corners)
+    }
+}
+
+/// `strip` (a box: one of [`strips`]'s, or any trim laid along a face) in the lengths of its run, its axis `run`,
+/// that keep each solid of `around` its gap (module doc, "Keep-outs"), in run order: a solid that comes within its gap
+/// of the strip across the run (along the strip's other two axes) takes the stretch of the run it covers, grown by the
+/// gap at both ends, and a length no longer than `least` (a strip's width) by `tol` (the coplanar tolerance) is none.
+/// A solid within `tol` of exactly its gap off the strip is not in its way, so a rounding never decides either.
+pub fn cut(strip: &Solid, run: Axis, least: f64, around: &[Keep], tol: f64) -> Vec<Solid> {
+    let r = run.index();
+    let half = strip.size.map(|s| s / 2.0);
+    let local = |p: Vec3, k: usize| (p - strip.centre).dot(strip.axes[k]);
+    let mut taken: Vec<[f64; 2]> = around
+        .iter()
+        .filter_map(|keep| {
+            let extent = |k: usize| {
+                keep.corners
+                    .iter()
+                    .map(|p| local(*p, k))
+                    .fold([f64::INFINITY, f64::NEG_INFINITY], |[lo, hi], x| [lo.min(x), hi.max(x)])
+            };
+            let near = (0..strip.axes.len()).filter(|k| *k != r).all(|k| {
+                let [lo, hi] = extent(k);
+                lo - keep.clear < half[k] - tol && hi + keep.clear > -half[k] + tol
+            });
+            let [lo, hi] = extent(r);
+            near.then_some([lo - keep.clear, hi + keep.clear])
+        })
+        .collect();
+    taken.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    // The free lengths between the taken stretches, low end first.
+    let mut free = Vec::new();
+    let mut from = -half[r];
+    for [lo, hi] in taken {
+        free.push([from, lo.min(half[r])]);
+        from = from.max(hi);
+    }
+    free.push([from, half[r]]);
+    free.into_iter()
+        .filter(|[a, b]| b - a > least + tol)
+        .map(|[a, b]| Solid {
+            centre: strip.centre + strip.axes[r] * ((a + b) / 2.0),
+            size: std::array::from_fn(|k| if k == r { b - a } else { strip.size[k] }),
+            ..*strip
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::Path;
@@ -492,5 +585,50 @@ mod tests {
             ..cuboid(CENTRE, Vec3::X, Vec3::Y, HOST)
         };
         assert_eq!(Host::of_solid(&wedge), Err(StripError::NotABox(Shape::Wedge)));
+    }
+
+    /// A keep-out: a box at `at` along the strip's run (in the strip's frame), `size` along each strip axis.
+    fn keep_on(strip: &Solid, at: [f64; 3], size: [f64; 3], clear: f64) -> Keep {
+        let centre = (0..3).fold(strip.centre, |p, k| p + strip.axes[k] * at[k]);
+        Keep::of_solid(&Solid { centre, size, ..*strip }, clear)
+    }
+
+    #[test]
+    fn a_cut_strip_keeps_its_gap_from_each_solid_in_its_way() {
+        let (host, v) = (host(), coplanar());
+        let face = Face {
+            normal: Axis::W,
+            positive: true,
+        };
+        let spec = spec(face, Axis::U, Lines::At(vec![HOST[1] / 2.0]));
+        let strip = strips(&host, &spec, v).unwrap()[0];
+        let r = Axis::U.index();
+        let run = strip.size[r];
+        let clear = v.set;
+        // Nothing in the way: the strip itself.
+        assert_eq!(cut(&strip, Axis::U, WIDTH, &[], v.tol), vec![strip]);
+        // A leg let into the face across the strip's middle: two lengths, each its gap short of the leg.
+        let leg = 2.0;
+        let middle = keep_on(&strip, [0.0, 0.0, 0.0], [leg, 4.0 * WIDTH, 2.0], clear);
+        let two = cut(&strip, Axis::U, WIDTH, &[middle], v.tol);
+        assert_eq!(two.len(), 2);
+        for piece in &two {
+            let mid = (piece.centre - strip.centre).dot(strip.axes[r]);
+            let near = mid.abs() - piece.size[r] / 2.0;
+            assert!((near - (leg / 2.0 + clear)).abs() < TOL, "{near}");
+            assert!((piece.size[r] - (run / 2.0 - leg / 2.0 - clear)).abs() < TOL);
+            assert_eq!((piece.axes, piece.shape), (strip.axes, strip.shape));
+        }
+        // A solid beside the strip, its gap off it across the run, takes nothing; nearer, it cuts.
+        let off = WIDTH / 2.0 + clear + 1.0;
+        let beside = keep_on(&strip, [0.0, off, 0.0], [leg, 2.0, 2.0], clear);
+        assert_eq!(cut(&strip, Axis::U, WIDTH, &[beside], v.tol), vec![strip]);
+        let touching = keep_on(&strip, [0.0, off - 2.0 * clear, 0.0], [leg, 2.0, 2.0], clear);
+        assert_eq!(cut(&strip, Axis::U, WIDTH, &[touching], v.tol).len(), 2);
+        // A solid near one end leaves one length; one over the whole run leaves none.
+        let end = keep_on(&strip, [run / 2.0, 0.0, 0.0], [leg, 1.0, 1.0], clear);
+        assert_eq!(cut(&strip, Axis::U, WIDTH, &[end], v.tol).len(), 1);
+        let over = keep_on(&strip, [0.0, 0.0, 0.0], [run, 1.0, 1.0], clear);
+        assert!(cut(&strip, Axis::U, WIDTH, &[over], v.tol).is_empty());
     }
 }

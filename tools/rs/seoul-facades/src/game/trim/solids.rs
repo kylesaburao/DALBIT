@@ -1,5 +1,5 @@
 //! The solids a trim piece is: a roll lying on a seat and a bar hanging from one, each sunk [`SEAT`] into the piece it
-//! sits on so the two join whatever the coplanar set-back moved.
+//! sits on so the two join whatever the coplanar set-back or a layer's step moved.
 
 use geom::Vec3;
 use seoul_core::rows::Shape;

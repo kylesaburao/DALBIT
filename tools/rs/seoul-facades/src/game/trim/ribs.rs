@@ -7,6 +7,7 @@ use super::FLAGS;
 use super::names::{Item, SLAB};
 use super::rows::{AXES, axes, boxes_of, sizes, upright};
 use super::solids::SEAT;
+use crate::game::layers::DetailLayer;
 use crate::game::{DetailInputs, DetailPart};
 use crate::lower::solid::cuboid;
 
@@ -51,6 +52,7 @@ pub fn ribs(inputs: &DetailInputs<'_>) -> Vec<DetailPart> {
                 ),
                 finish: slab.finish.clone(),
                 tag: slab.tag,
+                layer: DetailLayer::Rib,
                 flags: FLAGS,
                 name: None,
             });

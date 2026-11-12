@@ -28,14 +28,21 @@ mod support;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::OnceLock;
 
-use geom::Vec3;
+use geom::frame::{Frame as GeomFrame, RowAngles};
+use geom::{Vec2, Vec3};
 use seoul_core::finishes::FinishKey;
 use seoul_facades::checks::Values;
 use seoul_facades::checks::coplanar::{COUNT_TEXTURED_SAME_FINISH, Looks, coplanar};
+use seoul_facades::checks::grid::{
+    Area, GRID, Grid as CheckGrid, Level, REACH_SLACK, START_REACH, Walk, distance2, inside,
+};
+use seoul_facades::checks::walks::flood;
 use seoul_facades::game::elements::ElementMap;
 use seoul_facades::game::garden_fit::fittings::{SeatingWall, WALL_LEN};
-use seoul_facades::game::garden_fit::stone::{COURSE_H, FACING_T};
+use seoul_facades::game::garden_fit::stone::{COURSE_H, FACING_T, GROUND_SITES};
+use seoul_facades::game::garden_fit::terrace::gate_site;
 use seoul_facades::game::garden_fit::{PARK_BLOCK, Tally, garden_fit, tally};
+use seoul_facades::game::layers::DetailLayer;
 use seoul_facades::game::park::jeongja::Frame;
 use seoul_facades::game::park::{ParkBox, ParkOut, WALK_SITES, lobby_element, park, park_boxes};
 use seoul_facades::game::planting::planting_against;
@@ -86,6 +93,12 @@ fn tower(which: StudyTower) -> &'static Tower {
 
 fn coplanar_values() -> Coplanar {
     Coplanar::read(kit()).unwrap().0
+}
+
+/// The most a detail face moves off a plane it shares (`game::layers`): past a stack of up to the table's length of
+/// slots, by up to the table's length of sets.
+fn layer_step_most() -> f64 {
+    coplanar_values().set * (2 * DetailLayer::TOP) as f64
 }
 
 /// `which` lowered, planted and detailed: unturned on the study's axis, or `turned` and moved as SKY GATE stands.
@@ -361,7 +374,18 @@ struct Site {
     boxes: Vec<ParkBox>,
 }
 
-fn site_grid(w: &World) -> Site {
+/// Whether `solid` is what the Seat `seat` sits on or is (a bench's board, the seating wall, a stool, a cushion, the
+/// Seat itself): it holds the Seat's centre and its top meets the Seat, which may sit a layer's step below it
+/// ([`layer_step_most`]). The clearance standard reads a seat as a target, never as an obstacle (README section 4).
+fn holds(solid: &Solid, seat: &Solid) -> bool {
+    let (lo, hi) = seat.bounds();
+    solid.covers((lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0)
+        && solid.y[1] >= seat.y[0] - CLOSE
+        && solid.y[1] <= seat.y[1] + layer_step_most()
+}
+
+/// The ledge's grid with the detail on it, what each of `seats` sits on left out of what blocks ([`holds`]).
+fn site_grid(w: &World, seats: &[Solid]) -> Site {
     let t = tower(StudyTower::Gate);
     let boxes = park_boxes(t);
     let park = w.park.as_ref().unwrap();
@@ -437,6 +461,7 @@ fn site_grid(w: &World) -> Site {
                 && !park.replaced.contains(&b.tag)
         })
         .map(of_box)
+        .filter(|s| !seats.iter().any(|seat| holds(s, seat)))
         .collect();
     for p in &t.prims {
         if let Prim::Prism { pb, y0, y1, tag, .. } = p
@@ -458,6 +483,7 @@ fn site_grid(w: &World) -> Site {
         fit_rows
             .iter()
             .filter(|r| r.flags.collide && r.part.tag.builder == Builder::Park && !(on_walk(r) && !r.flags.seat))
+            .filter(|r| !seats.iter().any(|seat| holds(&of_row(r), seat)))
             .map(|r| {
                 let s = of_row(r);
                 let (lo, hi) = s.bounds();
@@ -520,7 +546,7 @@ fn reached(w: &World, s: &Site) -> Vec<bool> {
 #[test]
 fn the_walks_and_every_seat_are_still_reached() {
     let w = gate();
-    let s = site_grid(w);
+    let s = site_grid(w, &[]);
     let seen = reached(w, &s);
     let g = &s.grid;
     let any_in = |b: &ParkBox| g.points(&of_box(b)).into_iter().any(|k| seen[k]);
@@ -799,10 +825,325 @@ fn the_terraces_seats_sit_on_their_drawn_stools_and_benches() {
         }
         let top = host.m[13] + col(1).length() / 2.0;
         assert!(
-            (c.y + r.part.size.z / 2.0 - top).abs() < STEPPED,
-            "a Seat's top is its host's"
+            (c.y + r.part.size.z / 2.0 - top).abs() < layer_step_most(),
+            "a Seat's top is its host's, less its layer's step"
         );
     }
     println!("terrace Seats on their drawn stools and benches: {seats}");
     assert_eq!(seats, TERRACES * item(w, "terrace")[0].seats);
+}
+
+/// A Seat's front: the middle of its edge on the side its sitter faces (its row's `v`), in plan.
+fn seat_front(r: &PartRow) -> Vec3 {
+    let [yaw, pitch, roll] = r.angles;
+    let v = GeomFrame::from_row(r.centre, RowAngles { yaw, pitch, roll }).axes()[1];
+    r.centre + v * (r.size.y / 2.0)
+}
+
+/// How near a Seat's front a point reached at `width` must come: within half the width and a grid step on each axis,
+/// the Sky Garden's rule for a bench (`skygarden_plan.py`'s `check_walk`).
+fn seat_near(width: f64) -> f64 {
+    width / 2.0 + GRID
+}
+
+/// Whether any `seen` point of `g` lies within `near` of `p` on each axis.
+fn reached_near(g: &CheckGrid, seen: &[bool], p: Vec2, near: f64) -> bool {
+    (0..g.ny).any(|j| {
+        (0..g.nx).any(|i| {
+            let q = g.point(i, j);
+            seen[g.idx(i, j)] && (q.x - p.x).abs() <= near && (q.y - p.y).abs() <= near
+        })
+    })
+}
+
+/// The park's flood at the aisle width (README section 4, `Plan.CLEAR_AISLE`) on the ledge's grid (`site_grid`, what
+/// the Seats sit on left out), the crate's walk check's rule (`checks::walks::flood`): a walk point is clear where no
+/// blocked or unwalked point is nearer than half the width plus a step (`checks::grid::distance2`); from the lobby's
+/// hall, then on from the plinth (the stepping stones' chain, as [`reached`]).
+fn reached_at(w: &World, s: &Site, width: f64) -> (CheckGrid, Vec<bool>) {
+    let g = &s.grid;
+    let cg = CheckGrid {
+        x0: g.x0,
+        y0: g.z0,
+        nx: g.nx,
+        ny: g.nz,
+    };
+    let blocked: Vec<bool> = (0..g.level.len()).map(|k| !g.walk[k] || g.blocked[k]).collect();
+    let d2 = distance2(&cg, &blocked);
+    let need = width / 2.0;
+    let ok = |k: usize| !blocked[k] && d2[k].sqrt() * GRID >= need + GRID - REACH_SLACK;
+    let stop = w.park.as_ref().unwrap().stop.as_ref().unwrap();
+    let start = [stop.teleport.x, -stop.teleport.y];
+    let mut seen = vec![false; g.level.len()];
+    let mut queue: VecDeque<usize> = VecDeque::new();
+    let seed = |pick: &dyn Fn(usize) -> bool, seen: &mut Vec<bool>, queue: &mut VecDeque<usize>| {
+        for k in 0..g.level.len() {
+            if !seen[k] && ok(k) && pick(k) {
+                seen[k] = true;
+                queue.push_back(k);
+            }
+        }
+    };
+    let near_start = |k: usize| {
+        let [x, z] = g.at(k % g.nx, k / g.nx);
+        (x - start[0]).hypot(z - start[1]) <= need + START_REACH
+    };
+    seed(&near_start, &mut seen, &mut queue);
+    let plinth = of_box(s.boxes.iter().find(|b| b.site() == site::PLINTH).unwrap());
+    for round in 0..2 {
+        while let Some(k) = queue.pop_front() {
+            for n in g.neighbours(k).flatten() {
+                let step = (g.level[n].unwrap_or(f64::INFINITY) - g.level[k].unwrap_or(0.0)).abs();
+                if !seen[n] && ok(n) && step <= riser() + CLOSE {
+                    seen[n] = true;
+                    queue.push_back(n);
+                }
+            }
+        }
+        if round == 0 {
+            let on_plinth = |k: usize| {
+                let [x, z] = g.at(k % g.nx, k / g.nx);
+                plinth.covers(x, z)
+            };
+            seed(&on_plinth, &mut seen, &mut queue);
+        }
+    }
+    (cg, seen)
+}
+
+/// Every Seat of the park reached at the aisle width: the point reached comes within half the width and a step of the
+/// Seat's front ([`seat_near`]), with what the Seats sit on left out of what blocks.
+#[test]
+fn every_park_seat_is_reached_at_the_aisle_width() {
+    let w = gate();
+    let width = support::clear_aisle();
+    let seats: Vec<&GameRow> = w
+        .made
+        .rows
+        .values()
+        .flatten()
+        .chain(w.fit.rows.values().flatten())
+        .filter(|r| r.flags.seat && r.part.tag.builder == Builder::Park)
+        .collect();
+    let solids: Vec<Solid> = seats.iter().map(|r| of_row(r)).collect();
+    let s = site_grid(w, &solids);
+    let (g, seen) = reached_at(w, &s, width);
+    let missed: Vec<Vec3> = seats
+        .iter()
+        .map(|r| seat_front(&r.part))
+        .filter(|f| !reached_near(&g, &seen, Vec2::new(f.x, -f.y), seat_near(width)))
+        .collect();
+    println!(
+        "park Seats reached at {width}: {} of {}",
+        seats.len() - missed.len(),
+        seats.len()
+    );
+    assert!(missed.is_empty(), "park Seats not reached at {width}: {missed:?}");
+}
+
+/// A row's plan footprint: its corners' convex hull, counter-clockwise.
+fn footprint(r: &PartRow) -> Vec<Vec2> {
+    let [yaw, pitch, roll] = r.angles;
+    let axes = GeomFrame::from_row(r.centre, RowAngles { yaw, pitch, roll }).axes();
+    let size = [r.size.x, r.size.y, r.size.z];
+    let mut pts: Vec<Vec2> = (0..8)
+        .map(|i: usize| {
+            let p = (0..3).fold(r.centre, |p, k| {
+                let side = if i >> k & 1 == 1 { 0.5 } else { -0.5 };
+                p + axes[k] * (side * size[k])
+            });
+            Vec2::new(p.x, p.y)
+        })
+        .collect();
+    pts.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
+    pts.dedup_by(|a, b| (a.x - b.x).abs() < CLOSE && (a.y - b.y).abs() < CLOSE);
+    let cross = |o: Vec2, a: Vec2, b: Vec2| (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    let mut hull: Vec<Vec2> = Vec::new();
+    for pass in [false, true] {
+        let start = hull.len();
+        let order: Vec<Vec2> = if pass {
+            pts.iter().rev().copied().collect()
+        } else {
+            pts.clone()
+        };
+        for p in order {
+            while hull.len() >= start + 2 && cross(hull[hull.len() - 2], hull[hull.len() - 1], p) <= 0.0 {
+                hull.pop();
+            }
+            hull.push(p);
+        }
+        hull.pop();
+    }
+    hull
+}
+
+/// A row's heights in plan.
+fn heights(r: &PartRow) -> [f64; 2] {
+    let [yaw, pitch, roll] = r.angles;
+    let axes = GeomFrame::from_row(r.centre, RowAngles { yaw, pitch, roll }).axes();
+    let reach = axes[0].z.abs() * r.size.x / 2.0 + axes[1].z.abs() * r.size.y / 2.0 + axes[2].z.abs() * r.size.z / 2.0;
+    [r.centre.z - reach, r.centre.z + reach]
+}
+
+/// Every terrace's Seats reached at the aisle width by the crate's walk check (`checks::walks::flood`) over the
+/// terrace's deck, from the deck's middle: each terrace is its deck, a walk at the aisle width; what stands on it from
+/// below a riser up to over a riser blocks, but what a Seat sits on; each Seat's front is reached as a park Seat's.
+#[test]
+fn every_terrace_seat_is_reached_at_the_aisle_width() {
+    let w = gate();
+    let width = support::clear_aisle();
+    let rows: Vec<&GameRow> = w
+        .made
+        .rows
+        .values()
+        .flatten()
+        .chain(w.fit.rows.values().flatten())
+        .collect();
+    let seats: Vec<&GameRow> = rows
+        .iter()
+        .copied()
+        .filter(|r| r.flags.seat && r.part.tag.builder == Builder::Gate)
+        .collect();
+    let seat_solids: Vec<Solid> = seats.iter().map(|r| of_row(r)).collect();
+    // The decks as the lowering made them (the detail's joints carry a deck's piece too).
+    let decks: Vec<&GameRow> = w
+        .made
+        .rows
+        .values()
+        .flatten()
+        .filter(|r| r.part.tag.builder == Builder::Gate && r.part.tag.site == gate_site::DECK)
+        .collect();
+    // A Seat is on the highest deck under it.
+    let deck_of = |p: Vec3| {
+        decks
+            .iter()
+            .enumerate()
+            .filter(|(_, d)| inside(&footprint(&d.part), Vec2::new(p.x, p.y)) && heights(&d.part)[1] < p.z)
+            .max_by(|a, b| heights(&a.1.part)[1].total_cmp(&heights(&b.1.part)[1]))
+            .map(|(i, _)| i)
+    };
+    let mut reached = 0;
+    let mut missed = Vec::new();
+    for (n, deck) in decks.iter().enumerate() {
+        let outline = footprint(&deck.part);
+        let top = heights(&deck.part)[1];
+        let mine: Vec<&GameRow> = seats
+            .iter()
+            .copied()
+            .filter(|r| deck_of(r.part.centre) == Some(n))
+            .collect();
+        let span = |pts: &[Vec2]| {
+            pts.iter().fold(
+                [f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY],
+                |[x0, x1, y0, y1], p| [x0.min(p.x), x1.max(p.x), y0.min(p.y), y1.max(p.y)],
+            )
+        };
+        let on = span(&outline);
+        let obstacles: Vec<Vec<Vec2>> = rows
+            .iter()
+            .filter(|r| r.flags.collide && !r.flags.seat)
+            .filter(|r| {
+                let [lo, hi] = heights(&r.part);
+                lo < top + riser() && hi > top + riser()
+            })
+            .filter(|r| !seat_solids.iter().any(|seat| holds(&of_row(r), seat)))
+            .map(|r| footprint(&r.part))
+            .filter(|f| {
+                let s = span(f);
+                s[0] < on[1] && s[1] > on[0] && s[2] < on[3] && s[3] > on[2]
+            })
+            .collect();
+        let centre = outline
+            .iter()
+            .fold(Vec2::new(0.0, 0.0), |a, p| Vec2::new(a.x + p.x, a.y + p.y));
+        let area = Area {
+            walks: vec![Walk {
+                name: String::from("deck"),
+                outline: outline.clone(),
+                level: Level::Flat(top),
+                width,
+            }],
+            surfaces: Vec::new(),
+            obstacles,
+            start: Vec2::new(centre.x / outline.len() as f64, centre.y / outline.len() as f64),
+            targets: Vec::new(),
+        };
+        let (wg, seen) = flood(&area, riser()).unwrap();
+        for r in &mine {
+            let f = seat_front(&r.part);
+            if reached_near(&wg.grid, &seen, Vec2::new(f.x, f.y), seat_near(width)) {
+                reached += 1;
+            } else {
+                missed.push((n, r.part.centre, r.part.size, f));
+            }
+        }
+    }
+    println!(
+        "terrace Seats reached at {width}: {reached} on {} terraces",
+        decks.len()
+    );
+    assert!(
+        missed.is_empty(),
+        "terrace Seats not reached at {width} (deck, centre, size, front): {missed:#?}"
+    );
+    assert_eq!(reached, seats.len());
+}
+
+/// At each corner of a raised lawn where its stone facing ends, the facing closes the corner: the square the two
+/// sides' facings meet in is a facing's, a ground piece's as high as the lawn, or a stair's (which a facing never
+/// stands over: a flight's block or the park's treads on it), so no lawn shows at the corner.
+#[test]
+fn the_stone_facing_closes_each_lawns_corners() {
+    let w = gate();
+    let boxes = park_boxes(tower(StudyTower::Gate));
+    let rock = lower_finish(Mat::Rock, StudyTower::Gate.tower_key());
+    let facings: Vec<(PieceTag, Solid)> = w
+        .fit
+        .rows
+        .values()
+        .flatten()
+        .filter(|r| r.part.tag.builder == Builder::Park && r.part.tag.site == site::BEDS && r.part.finish == rock)
+        .map(|r| (r.part.tag, of_row(r)))
+        .collect();
+    let stairs: Vec<Solid> = w
+        .made
+        .rows
+        .values()
+        .flatten()
+        .filter(|r| r.part.tag.builder == Builder::Park && r.part.tag.site == site::STAIRS)
+        .map(of_row)
+        .chain(boxes.iter().filter(|b| b.site() == site::STAIRS).map(of_box))
+        .collect();
+    let mut corners = 0;
+    for bed in boxes.iter().filter(|b| b.site() == site::BEDS) {
+        let mine: Vec<&Solid> = facings.iter().filter(|(t, _)| *t == bed.tag).map(|(_, s)| s).collect();
+        for (cx, sx) in [(bed.lo[0], -1.0), (bed.hi[0], 1.0)] {
+            for (cz, sz) in [(bed.lo[2], -1.0), (bed.hi[2], 1.0)] {
+                // A facing of this lawn ends at the corner: it reaches the corner's square on one of its two sides.
+                let (px, pz) = (cx + sx * FACING_T / 2.0, cz + sz * FACING_T / 2.0);
+                let ends = mine
+                    .iter()
+                    .any(|f| f.covers(px, cz - sz * CLOSE) || f.covers(cx - sx * CLOSE, pz));
+                if !ends {
+                    continue;
+                }
+                corners += 1;
+                let faced = facings.iter().any(|(_, f)| f.covers(px, pz));
+                let stood = boxes.iter().any(|b| {
+                    b.tag != bed.tag
+                        && GROUND_SITES.contains(&b.site())
+                        && of_box(b).covers(px, pz)
+                        && b.top() >= bed.top() - STEPPED
+                });
+                let stair = stairs.iter().any(|s| s.covers(px, pz));
+                assert!(
+                    faced || stood || stair,
+                    "lawn {:?}'s corner at ({cx}, {cz}) is open",
+                    bed.tag
+                );
+            }
+        }
+    }
+    println!("stone facing: {corners} faced corners, each closed");
+    assert!(corners > 0);
 }

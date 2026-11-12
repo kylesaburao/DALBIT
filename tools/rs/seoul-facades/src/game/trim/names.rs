@@ -96,6 +96,8 @@ pub const SLAB: Site = inline(Builder::Gate, 817);
 pub const LINTEL: Site = inline(Builder::Gate, 903);
 /// The glass under the lintel (html line 904).
 pub const LINTEL_GLASS: Site = inline(Builder::Gate, 904);
+/// The opening's light lines on its two faces, the jambs' and the heads' (html line 906), which stay steady.
+pub const OPENING_LINES: Site = inline(Builder::Gate, 906);
 
 /// `Kit.SeoulTowers`' joint entry: the joint bands' finish.
 const JOINT_ENTRY: &str = "TowerJoint";

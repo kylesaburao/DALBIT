@@ -12,9 +12,13 @@
 //!   copings, nosings, the jeongja's rails, bench legs and backs).
 //! - **Never the show:** it adds nothing to a show run's element (`towers.<Tower>.show.*`) and lays nothing on the lip
 //!   rings and chamfer lines the show plays.
-//! - **Set back against what stands:** its parts are placed against [`DetailInputs::fixed`] (the lowered rows and the
-//!   earlier game packages', which never move) by `lower::set_back::set_back_against`, in [`detail_rows`], and a part
-//!   whose centre a stop's reserved volume holds ([`DetailInputs::stops`]) is not made.
+//! - **Placed by layer against what stands:** its parts are placed once against [`DetailInputs::fixed`] (the lowered
+//!   rows, the earlier game packages' and the glazing's, which never move) and one another by each part's
+//!   [`DetailLayer`] (`game::layers`), in [`detail_rows`].
+//! - **Keep-outs first:** a part whose centre a stop's reserved volume holds ([`DetailInputs::stops`]), or that comes
+//!   near a row the show plays (`game::played`), is not made, and its item counts it ([`Tally::kept_out`]). A part
+//!   whose host piece is no piece of the tower, or whose host's rows are missing, is an error ([`NO_HOST`]), never a
+//!   skip.
 //! - **Inset strips** come from [`super::strips`], the one owner of that detail.
 //! - **Finishes:** each part takes the finish of the study piece it details ([`Fit::finish`], the lowering's table);
 //!   joints are [`JOINT`], a Seat is invisible ([`SEAT_FINISH`]). **Lights** are Kit.Light kinds on the part that
@@ -36,13 +40,19 @@ use std::collections::BTreeMap;
 
 use seoul_core::finishes::FinishKey;
 use seoul_core::rows::names::LIGHT_KIT;
+use spatial::{Grid3, SpatialError};
 
 use super::ceiling::finish as finish_of_key;
 use super::elements::Kind;
+use super::layers::DetailLayer;
 use super::park::solids::Local;
 use super::park::{DECOR, WALK_FLAGS, seats::SEAT_FINISH};
+use super::played::Played;
+use super::strips::Keep;
 use super::{DetailInputs, DetailKind, DetailPart, GameLight, GameOut, RowFlags, detail_rows};
 use crate::Result;
+use crate::keep::column::INDEX_CELL;
+use crate::lower::LowerError;
 use crate::lower::finish::finish as finish_of_mat;
 use crate::lower::row::PartRow;
 use crate::lower::solid::Solid;
@@ -76,6 +86,15 @@ pub const LANTERN_KIND: &str = "GardenLantern";
 pub const STEP_KIND: &str = "GardenStep";
 /// A part's face along its `+v` (`geom::frame`: a row's `v` is Roblox's `-Z`, the part's Front).
 pub const FRONT: &str = "Front";
+/// Why the package fails on a host piece that is no piece of the tower, or whose rows it reads are missing.
+pub const NO_HOST: &str = "the garden detail's host piece has no element or none of the rows the detail reads";
+/// Why the package fails on a light whose part has no row.
+pub const NO_LAMP_PART: &str = "the garden detail hangs a light on a part that has no row";
+
+/// The error for a host piece the package can't read ([`NO_HOST`]).
+pub(crate) fn no_host(tag: PieceTag) -> LowerError {
+    LowerError::Unmapped { tag, why: NO_HOST }
+}
 
 /// A light on one of the package's parts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,29 +111,67 @@ pub struct Lamp {
 pub struct Fit<'a> {
     /// What the package reads.
     pub inputs: &'a DetailInputs<'a>,
-    /// The parts, before their set-back.
+    /// The parts, before their placing by layer.
     pub parts: Vec<DetailPart>,
     /// The lights.
     pub lamps: Vec<Lamp>,
-    /// The items made so far, each with the parts made up to its end ([`Fit::mark`]).
-    pub marks: Vec<(&'static str, usize)>,
+    /// The items made so far, each with the parts made and the parts kept out up to its end ([`Fit::mark`]).
+    pub marks: Vec<(&'static str, usize, usize)>,
+    /// The parts kept out so far (a stop's volume, the show's rows).
+    kept_out: usize,
     /// The fixed rows by their source, the first of each.
     rows: BTreeMap<PieceTag, &'a PartRow>,
+    /// The rows the show plays.
+    played: Played,
+    /// The fixed rows' bounds, indexed: what stands near a strip ([`Fit::keeps`]).
+    index: Grid3<usize>,
 }
 
 impl<'a> Fit<'a> {
-    fn new(inputs: &'a DetailInputs<'a>) -> Self {
+    fn new(inputs: &'a DetailInputs<'a>) -> Result<Self> {
         let mut rows = BTreeMap::new();
-        for row in inputs.fixed {
+        let failed = |e: SpatialError| LowerError::Index { why: e.to_string() };
+        let mut index = Grid3::new(INDEX_CELL).map_err(failed)?;
+        for (i, row) in inputs.fixed.iter().enumerate() {
             rows.entry(row.tag).or_insert(*row);
+            let at = Keep::of_row(row, 0.0)
+                .bounds()
+                .map_err(|e| LowerError::Index { why: e.to_string() })?;
+            index.insert(i, at).map_err(failed)?;
         }
-        Self {
+        Ok(Self {
             inputs,
             parts: Vec::new(),
             lamps: Vec::new(),
             marks: Vec::new(),
+            kept_out: 0,
             rows,
-        }
+            played: Played::of(inputs),
+            index,
+        })
+    }
+
+    /// What a joint strip laid on `host` keeps clear of where it lies at `strip` ([`super::strips::cut`]): every
+    /// fixed row near it of another piece and another finish than the joints', kept the coplanar set clear, so a
+    /// strip enters none and ends in none of its faces' planes.
+    pub fn keeps(&self, host: PieceTag, strip: &Solid) -> Result<Vec<Keep>> {
+        let set = self.inputs.coplanar.set;
+        let joint = joint()?;
+        let near = Keep::of_solid(strip, 0.0)
+            .bounds()
+            .and_then(|b| b.expand(set))
+            .map_err(|e| LowerError::Index { why: e.to_string() })?;
+        let mut ids = self
+            .index
+            .query(&near)
+            .map_err(|e| LowerError::Index { why: e.to_string() })?;
+        ids.sort_unstable();
+        Ok(ids
+            .into_iter()
+            .map(|i| self.inputs.fixed[i])
+            .filter(|r| r.tag != host && r.finish != joint)
+            .map(|r| Keep::of_row(r, set))
+            .collect())
     }
 
     /// The finish of the study material `mat` on the inputs' tower.
@@ -122,9 +179,10 @@ impl<'a> Fit<'a> {
         finish_of_mat(mat, self.inputs.place.tower)
     }
 
-    /// The first fixed row whose source is `tag` (a study piece's lowered row, a game package's row).
-    pub fn row(&self, tag: &PieceTag) -> Option<&'a PartRow> {
-        self.rows.get(tag).copied()
+    /// The first fixed row whose source is `tag` (a study piece's lowered row, a game package's row); an error
+    /// ([`NO_HOST`]) when there is none.
+    pub fn row(&self, tag: &PieceTag) -> Result<&'a PartRow> {
+        Ok(self.rows.get(tag).copied().ok_or_else(|| no_host(*tag))?)
     }
 
     /// Every fixed row.
@@ -132,13 +190,22 @@ impl<'a> Fit<'a> {
         self.inputs.fixed
     }
 
-    /// Adds a part in plan space that details the study piece `host`, in the element of the package's kind at the
-    /// host's `b`, `f` and `t`; its index, or `None` when the host is no piece of the tower or a stop's volume holds
-    /// the part's centre.
-    pub fn solid(&mut self, host: PieceTag, solid: Solid, finish: FinishKey, flags: RowFlags) -> Option<usize> {
-        let slot = self.inputs.map.placed(&host)?.slot;
-        if self.inputs.stops.iter().any(|s| s.holds(solid.centre)) {
-            return None;
+    /// Adds a part of class `layer` in plan space that details the study piece `host`, in the element of the
+    /// package's kind at the host's `b`, `f` and `t`: its index, or `None` when a keep-out holds it (a stop's volume
+    /// holds its centre, or it comes near a row the show plays), which its item counts. An error ([`NO_HOST`]) when
+    /// the host is no piece of the tower.
+    pub fn solid(
+        &mut self,
+        host: PieceTag,
+        solid: Solid,
+        finish: FinishKey,
+        flags: RowFlags,
+        layer: DetailLayer,
+    ) -> Result<Option<usize>> {
+        let slot = self.inputs.map.placed(&host).ok_or_else(|| no_host(host))?.slot;
+        if self.inputs.stops.iter().any(|s| s.holds(solid.centre)) || self.played.meets(&solid) {
+            self.kept_out += 1;
+            return Ok(None);
         }
         let b = if slot.kind == Kind::Park {
             PARK_BLOCK + slot.b
@@ -150,21 +217,29 @@ impl<'a> Fit<'a> {
             solid,
             finish,
             tag: host,
+            layer,
             flags,
             name: None,
         });
-        Some(self.parts.len() - 1)
+        Ok(Some(self.parts.len() - 1))
     }
 
     /// [`Fit::solid`] for a part in the study's frame.
-    pub fn add(&mut self, host: PieceTag, part: Local, finish: FinishKey, flags: RowFlags) -> Option<usize> {
+    pub fn add(
+        &mut self,
+        host: PieceTag,
+        part: Local,
+        finish: FinishKey,
+        flags: RowFlags,
+        layer: DetailLayer,
+    ) -> Result<Option<usize>> {
         let solid = part.placed(self.inputs.place);
-        self.solid(host, solid, finish, flags)
+        self.solid(host, solid, finish, flags, layer)
     }
 
-    /// Ends the item `label`: the parts added since the last mark are its.
+    /// Ends the item `label`: the parts added and kept out since the last mark are its.
     pub fn mark(&mut self, label: &'static str) {
-        self.marks.push((label, self.parts.len()));
+        self.marks.push((label, self.parts.len(), self.kept_out));
     }
 
     /// Hangs a light of `kind` on part `part`, on its `face` ("" none).
@@ -183,9 +258,9 @@ pub(crate) fn seat_finish() -> Result<FinishKey> {
     finish_of_key(SEAT_FINISH)
 }
 
-/// The package's parts and lights before their set-back, with each item's mark.
+/// The package's parts and lights before their placing by layer, with each item's mark.
 fn collect<'a>(inputs: &'a DetailInputs<'a>) -> Result<Fit<'a>> {
-    let mut fit = Fit::new(inputs);
+    let mut fit = Fit::new(inputs)?;
     stone::stone(&mut fit)?;
     pavilion::pavilion(&mut fit)?;
     fittings::fittings(&mut fit)?;
@@ -194,7 +269,7 @@ fn collect<'a>(inputs: &'a DetailInputs<'a>) -> Result<Fit<'a>> {
     Ok(fit)
 }
 
-/// One item's tally: its label, its parts, its Seats and its lights.
+/// One item's tally: its label, its parts, its Seats and its lights, and the parts its keep-outs held back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tally {
     /// The item ([`Fit::mark`]'s label).
@@ -205,21 +280,24 @@ pub struct Tally {
     pub seats: usize,
     /// Its lights.
     pub lights: usize,
+    /// The parts a keep-out held back (a stop's volume, the show's rows): not made.
+    pub kept_out: usize,
 }
 
 /// The package's measured counts on the inputs' tower, item by item in the order they are made.
 pub fn tally(inputs: &DetailInputs<'_>) -> Result<Vec<Tally>> {
     let fit = collect(inputs)?;
-    let mut from = 0;
+    let (mut from, mut held) = (0, 0);
     let mut out = Vec::new();
-    for (item, to) in &fit.marks {
+    for &(item, to, kept) in &fit.marks {
         out.push(Tally {
             item,
             parts: to - from,
-            seats: fit.parts[from..*to].iter().filter(|p| p.flags.seat).count(),
-            lights: fit.lamps.iter().filter(|l| (from..*to).contains(&l.part)).count(),
+            seats: fit.parts[from..to].iter().filter(|p| p.flags.seat).count(),
+            lights: fit.lamps.iter().filter(|l| (from..to).contains(&l.part)).count(),
+            kept_out: kept - held,
         });
-        from = *to;
+        (from, held) = (to, kept);
     }
     Ok(out)
 }
@@ -238,7 +316,7 @@ pub fn garden_fit(inputs: &DetailInputs<'_>) -> Result<GameOut> {
             *n - 1
         })
         .collect();
-    let lit: Vec<(ElementId, &'static str, &'static str, usize)> = lamps
+    let lit: Vec<(ElementId, &'static str, &'static str, usize, PieceTag)> = lamps
         .iter()
         .map(|l| {
             let [b, f, t] = parts[l.part].at;
@@ -247,14 +325,19 @@ pub fn garden_fit(inputs: &DetailInputs<'_>) -> Result<GameOut> {
                 l.kind,
                 l.face,
                 index[l.part],
+                parts[l.part].tag,
             )
         })
         .collect();
+    // Every part was made past its keep-outs (`Fit::solid`) and the layers move but never drop one, so each light's
+    // part is its element's row at its index.
     let mut out = detail_rows(KIND, parts, inputs)?;
-    for (id, kind, face, part) in lit {
-        let Some(row) = out.rows.get(&id).and_then(|rows| rows.get(part)) else {
-            continue;
-        };
+    for (id, kind, face, part, tag) in lit {
+        let row = out
+            .rows
+            .get(&id)
+            .and_then(|rows| rows.get(part))
+            .ok_or(LowerError::Unmapped { tag, why: NO_LAMP_PART })?;
         let light = GameLight {
             class: format!("{LIGHT_KIT}{kind}"),
             part,

@@ -6,9 +6,9 @@
 //!   to an element another package or the lowering makes, and never moves, resizes or removes a row.
 //! - **Never the show:** it adds nothing to a show run's element (`towers.<Tower>.show.*`) and lays nothing on the lip
 //!   rings and chamfer lines the show plays.
-//! - **Set back against what stands:** its parts are placed against [`DetailInputs::fixed`] (the lowered rows and the
-//!   earlier game packages', which never move) by `lower::set_back::set_back_against`, in [`detail_rows`], and keep
-//!   out of [`DetailInputs::stops`].
+//! - **Placed by layer against what stands:** its parts are placed once against [`DetailInputs::fixed`] (the lowered
+//!   rows, the earlier game packages' and the glazing's and garden detail's, which never move) by each part's layer
+//!   (`game::layers`), in [`detail_rows`], and keep out of [`DetailInputs::stops`].
 //! - **Inset strips** come from [`super::strips`], the one owner of that detail.
 //!
 //! Its items (the plan's section 4, T6 to T10; nothing below the collar's top), each in its own module and its own
@@ -49,7 +49,7 @@ pub fn trim(inputs: &DetailInputs<'_>) -> Result<GameOut> {
     detail_rows(KIND, parts(inputs)?, inputs)
 }
 
-/// The package's parts before their set-back, item by item.
+/// The package's parts before their placing by layer, item by item.
 pub fn parts(inputs: &DetailInputs<'_>) -> Result<Vec<DetailPart>> {
     let mut out = rafters::rafters(inputs);
     out.extend(rolls::rolls(inputs));

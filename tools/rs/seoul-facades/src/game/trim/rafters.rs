@@ -2,7 +2,8 @@
 //! underside, running out across it and ending under the back of the eave's lip (which the show plays: the rafter
 //! ends stay under the eave, behind it), one per about [`PITCH`] along every segment of the ring, flat run and lifted
 //! sweep alike, seated on the segment's own underside plate (`eave`). A rafter end that would come within
-//! `lane::CLEAR` of a row of another finish or a stop's volume is left out (`lane`).
+//! `lane::CLEAR` of a row of another finish (by the solids' exact separation, `lane::Blockers::clear_of`) or of a
+//! stop's volume is left out.
 
 use super::eave::{Lane, Side, edges, rings, seats, stations};
 use super::lane::Blockers;
@@ -10,8 +11,10 @@ use super::names::{Item, JUNCTION_EAVE, JUNCTION_LIP};
 use super::rows::finish_of;
 use super::solids::{SEAT, bar};
 use super::{FLAGS, span};
+use crate::game::layers::DetailLayer;
 use crate::game::{DetailInputs, DetailPart};
 use crate::lower::limits::EPS;
+use crate::lower::solid::Solid;
 use crate::names::Mat;
 
 /// The rafter ends' spacing along the eave, studs (the brief's T6: one per about 8 studs).
@@ -60,32 +63,24 @@ pub fn rafters(inputs: &DetailInputs<'_>) -> Vec<DetailPart> {
             if made.is_empty() {
                 continue;
             }
-            let z = span(made.iter().flat_map(|s| [s.a.z, s.b.z]).map(|z| z - lane.origin.z));
-            let filled = [x - WIDTH / 2.0, x + WIDTH / 2.0];
-            // A rafter end under a slope leans by less than its depth: the stretch it must have clear is that much
-            // longer at both ends.
-            let swept = [want[0] - DEPTH, want[1] + DEPTH];
-            let clear = blockers
-                .free(filled, swept, [z[0] - DEPTH, z[1] + SEAT])
-                .is_some_and(|free| free[0] <= swept[0] + EPS && free[1] >= swept[1] - EPS);
-            if !clear {
+            // The station's rafter end, one bar on each plate it crosses, made whole or not at all.
+            let bars: Vec<Solid> = made
+                .iter()
+                .filter(|seat| seat.len() >= MIN_LEN)
+                .filter_map(|seat| bar(seat, WIDTH, DEPTH))
+                .collect();
+            if !bars.iter().all(|b| blockers.clear_of(b, &lane)) {
                 continue;
             }
-            for seat in made {
-                if seat.len() < MIN_LEN {
-                    continue;
-                }
-                if let Some(solid) = bar(&seat, WIDTH, DEPTH) {
-                    out.push(DetailPart {
-                        at: [Item::Rafters.index(), edge, 0],
-                        solid,
-                        finish: finish.clone(),
-                        tag: seg.tag,
-                        flags: FLAGS,
-                        name: None,
-                    });
-                }
-            }
+            out.extend(bars.into_iter().map(|solid| DetailPart {
+                at: [Item::Rafters.index(), edge, 0],
+                solid,
+                finish: finish.clone(),
+                tag: seg.tag,
+                layer: DetailLayer::RafterEnd,
+                flags: FLAGS,
+                name: None,
+            }));
         }
     }
     out
