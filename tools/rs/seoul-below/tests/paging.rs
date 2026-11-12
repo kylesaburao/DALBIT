@@ -17,6 +17,7 @@ use luaupage::{Map, Value, parse_page};
 use seoul_below::node::PAGES_DIR;
 use seoul_below::pages::Pages;
 use seoul_below::pages::estimate::{self, PART_ESTIMATE};
+use seoul_core::assemble::headers::thousands;
 
 /// The commit whose Below pages are the Python's last (the towerfix2 regeneration), and the section module's path.
 const PYTHON_PAGES: &str = "5f404cdc9:studio/context/SeoulPlanBelow.luau";
@@ -53,7 +54,7 @@ fn re_paging_keeps_the_rows_and_moves_the_counts() {
     let second = pages.texts().unwrap()[2].1.clone();
     let first = before[0] + 2;
     assert!(
-        second.contains(&format!("Parts rows {},{:03} to", first / 1000, first % 1000)),
+        second.contains(&format!("Parts rows {} to", thousands(first))),
         "the second page's header starts at row {first}"
     );
     assert!(pages.put_rows_at(&rows, &[(1, 1)]).is_err());
