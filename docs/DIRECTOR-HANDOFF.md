@@ -2,6 +2,10 @@
 
 ## Live state (2026-11-12, 11:20, before compaction)
 
+**DO NOT DISCONNECT ROJO** (the user, 2026-11-12 11:25: "DO NOT DISCONNECT ROJO. I will not be able to fix it for a few
+hours"): no `places.sh stop`, no serve restart, no checkout move that needs one, and no landing of a range where a folder
+vanishes (the folder check must print nothing; such a range waits for the user). Nothing may ask the user to reconnect.
+
 **One director this session** (the user: gameplay "Fold it into this session"); M1-HANDOFF's gameplay is this seat's.
 **Usage cut** (the user, 11:05, 54% of the window used: "Critical path only" until the 11pm reset): only item 30 runs.
 **GUST first** after item 30 (the user: "Focus on the gust tower first since it carries MOONLIGHT").
