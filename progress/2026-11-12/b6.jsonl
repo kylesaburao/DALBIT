@@ -91,3 +91,4 @@
 {"id":"b6:101","writer":"b6","seq":101,"t":"2026-11-12T02:47:59.781Z","task":"brief64:c1","kind":"block","reason":"stopped before code: seoul-facades needs new deps (keepout, graph, spatial, checks, luaupage, kit, planar, seoul-towers) and a page-peer reader in seoul-core; shared changes for b6"}
 {"id":"b6:102","writer":"b6","seq":102,"t":"2026-11-12T02:48:48.758Z","task":"brief64:wave2","kind":"step","stage":"stacking","n":6,"total":6}
 {"id":"b6:103","writer":"b6","seq":103,"t":"2026-11-12T02:49:06.309Z","task":"brief64:c1","kind":"step","stage":"implementing","n":1,"total":1}
+{"id":"b6:104","writer":"b6","seq":104,"t":"2026-11-12T02:51:39.553Z","task":"land:b6-plan","kind":"start","owner":"b6","title":"land.sh b6-64-plan (docs: plan, area file handoff)","pid":16145,"expect_s":2400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":16512}
