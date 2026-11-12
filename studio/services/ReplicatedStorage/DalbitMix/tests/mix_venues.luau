@@ -1,8 +1,10 @@
 --!strict
 -- Offline test of the player DJ's venue registry (DalbitMix/MixVenues.luau, brief 61 items 140 and 146 to 148) on the real Kit,
--- Plan and SeoulShowPlan: the hall's entry is today's constants (names, zone, booth), HANMADANG's is present and off with its zone,
--- show id and plan from Kit.ShowVenues.hanmadang, ids are unique and no instance name is shared by two venues, and the stadium's
--- booth stands between its set's two inner stands with the JOIN prompt on the floor in front of the stage. Each test names the
+-- Plan and SeoulShowPlan: the hall's entry is today's constants (names, zone, booth, its first DJ retiring the NPC DJ, no show deck,
+-- nobody carried), HANMADANG's is on with its zone, show id and plan from Kit.ShowVenues.hanmadang (its DJs booking beside the NPC
+-- DJ, its show deck published), ids are unique and no instance name is shared by two venues, and the stadium's booth stands between
+-- its set's two inner stands with the JOIN prompt on the floor in front of the stage, a guest on the inner stand of their deck's
+-- side and the exit on the floor at the JOIN point. Each test names the
 -- failure it catches. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitMix/tests/mix_venues.luau kit studio/npc/tests/kit.luau
 -- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau in studio/player/tests). It prints one line per test
@@ -57,6 +59,12 @@ test("the hall's entry is today's constants: the hall unchanged", function()
 	expect(hall.analysis == MixVenueNames.Analysis.Hall, "the hall reads HallTrackData")
 	expect(hall.presence == MixVenueNames.Presence.Room, "the hall's presence is the music rooms")
 	expect(hall.show == nil, "the hall is no show venue")
+	expect(
+		hall.retiresNpc and not hall.showDeck and hall.djWord == nil,
+		"the hall's seat, show deck and word are today's"
+	)
+	expect(hall.panelTitle == MixNames.Words.PanelTitle, "the hall's DECKS title is today's")
+	expect(hall.hype, "a CLEAN in the hall HYPEs")
 end)
 
 test("the hall's booth is today's stand and prompt", function()
@@ -76,12 +84,18 @@ test("the hall's booth is today's stand and prompt", function()
 	for i = 1, 3 do
 		near(booth.prompt[i], prompt[i], "the prompt")
 	end
+	expect(booth.side == nil and booth.exit == nil, "the hall's guest offset is MixConfig's and nobody is carried")
 end)
 
-test("HANMADANG is present and off, its zone, show and plan Kit's", function()
+test("HANMADANG is on, its zone, show and plan Kit's", function()
 	local stadium = MixVenues.find(entries, Id.Hanmadang)
 	assert(stadium ~= nil, "no HANMADANG entry")
-	expect(not stadium.enabled, "HANMADANG lands off")
+	expect(stadium.enabled, "HANMADANG is on")
+	expect(not stadium.retiresNpc, "its DJs book beside the NPC DJ (its NPC DJs stay on stage)")
+	expect(stadium.showDeck, "its decks publish the show deck")
+	expect(stadium.djWord == MixVenueNames.DjWord.Hanmadang, "its shift's word is its own")
+	expect(stadium.panelTitle == MixVenueNames.PanelTitle.Hanmadang, "its DECKS title is its own")
+	expect(not stadium.hype, "a CLEAN at HANMADANG has no HYPE, by design")
 	expect(stadium.zone == stadiumKit.Zone, "the stadium's zone is Kit.ShowVenues.hanmadang.Zone")
 	expect(Kit.Sound.Playlists[stadium.zone] ~= nil, "the stadium's zone has a playlist")
 	local show = stadium.show
@@ -89,7 +103,7 @@ test("HANMADANG is present and off, its zone, show and plan Kit's", function()
 	expect(show.id == stadiumKit.Id and show.plan == stadiumKit.Plan, "its show id and plan are Kit's")
 	expect(stadium.analysis == MixVenueNames.Analysis.Show, "the stadium reads Show/TrackData")
 	expect(stadium.presence == MixVenueNames.Presence.ShowVenue, "the stadium's presence is its show plan's zone")
-	expect(#MixVenues.enabled(entries) == 1, "only the hall is on")
+	expect(#MixVenues.enabled(entries) == 2, "the hall and HANMADANG are on")
 end)
 
 test("venue ids are unique and no instance name is shared by two venues", function()
@@ -148,6 +162,21 @@ test(
 		near(px * sy - py * sx, 0, "the prompt on the line from the centre through the stand")
 		expect(px * sx + py * sy > 0, "the prompt on the stand's side of the centre")
 		near(booth.prompt[3], floor.Z + Plan.AVATAR_H / 2 + raise, "the prompt at a standing avatar's middle")
+		-- a guest stands on the inner stand of their deck's side: Left on the first, Right on the second
+		local offsets = { side = booth.side :: number, rear = MixConfig.Handover.RearStuds }
+		local left = MixLineSpot.stand(booth.stand, MixLineSpot.Side.Left, offsets)
+		local right = MixLineSpot.stand(booth.stand, MixLineSpot.Side.Right, offsets)
+		near(left.at[1], a.x, "deck A's guest on the first stand (x)")
+		near(left.at[2], a.y, "deck A's guest on the first stand (y)")
+		near(right.at[1], b.x, "deck B's guest on the second stand (x)")
+		near(right.at[2], b.y, "deck B's guest on the second stand (y)")
+		local exit = booth.exit
+		assert(exit ~= nil, "a seat end carries the player")
+		near(exit.at[1], booth.prompt[1], "the exit at the JOIN point (x)")
+		near(exit.at[2], booth.prompt[2], "the exit at the JOIN point (y)")
+		near(exit.at[3], floor.Z + raise, "the exit's feet on the floor")
+		near(exit.face[1], booth.stand.DJ_SPOT[1], "the exit faces the stand (x)")
+		near(exit.face[2], booth.stand.DJ_SPOT[2], "the exit faces the stand (y)")
 		expect(stadium.booth(Plan, nil) == nil, "no show plan: no booth")
 	end
 )

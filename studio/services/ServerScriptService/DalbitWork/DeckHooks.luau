@@ -20,11 +20,14 @@
 -- The shift seam (Work.server attaches it; the binding system calls these; each is false or a no-op with a warn, once until
 -- it attaches, while nothing is attached):
 --   DeckHooks.attachWork(w: WorkSeam) -> () -> ()   the detach (a stale detach leaves a newer attach alone)
---   DeckHooks.seat(player, chipId, retireNpc) -> boolean   the player clocked in on the DJ chip as a DJ seat, without the WORK
---                                 panel and its role lock: retireNpc steps the chip's NPC DJ aside (the first DJ of the
---                                 hall), else it books beside it (an incoming or back-to-back DJ: the one-name chip never reads
---                                 FULL to them). A player on another shift is clocked out of it first; already on this chip:
---                                 true. False when the chip is no line chip or the house has no NPC to step aside
+--   DeckHooks.seat(player, chipId, retireNpc, apart) -> boolean   the player clocked in on the DJ chip as a DJ seat, without
+--                                 the WORK panel and its role lock: retireNpc steps the chip's NPC DJ aside (the first DJ of
+--                                 the hall), else it books beside it (an incoming or back-to-back DJ: the one-name chip never
+--                                 reads FULL to them). apart: the seat is another venue's (its DJs never step the NPC aside),
+--                                 so it never takes over the NPC's name when the DJ who stepped it aside ends (only a seat
+--                                 at the NPC's own booth does). A player on another shift is clocked out of it first; already
+--                                 on this chip: true. False when the chip is no line chip or the house has no NPC to step
+--                                 aside
 --   DeckHooks.unseat(player, line, outcome)   a line chip's DJ shift ends, line shown on the player's State; outcome a DeckHooks.Outcome:
 --                                 Completed (SHIFT and a saved Dj shift whatever its length and jobs), Forfeit (no SHIFT),
 --                                 Left (the plain clock-out). It calls Decks' stopped, so the bound stopped handler runs
@@ -65,7 +68,7 @@ export type Handlers = {
 export type HypeSeam = { hype: (player: Player) -> boolean }
 export type Outcome = string -- a DeckHooks.Outcome value
 export type WorkSeam = {
-	seat: (player: Player, chipId: string, retireNpc: boolean) -> boolean,
+	seat: (player: Player, chipId: string, retireNpc: boolean, apart: boolean) -> boolean,
 	unseat: (player: Player, line: string?, outcome: Outcome) -> (),
 	renew: (player: Player) -> boolean,
 	job: (player: Player) -> boolean,
@@ -206,9 +209,9 @@ function DeckHooks.attachWork(w: WorkSeam): () -> ()
 	end
 end
 
-function DeckHooks.seat(player: Player, chipId: string, retireNpc: boolean): boolean
+function DeckHooks.seat(player: Player, chipId: string, retireNpc: boolean, apart: boolean): boolean
 	local w = seam("seat")
-	return w ~= nil and w.seat(player, chipId, retireNpc)
+	return w ~= nil and w.seat(player, chipId, retireNpc, apart)
 end
 
 function DeckHooks.unseat(player: Player, line: string?, outcome: Outcome)

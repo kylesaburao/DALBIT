@@ -6,7 +6,9 @@
 -- ticks every MixConfig.Judge.SampleSeconds (the judge, the louder deck, the silence fill, nudge release, track end, the
 -- hand-back fade: MixDecksWatch, MixDecksFade) while the players hold the hall, and gives the house its music back.
 --   MixDecks.new(deps) -> decks              deps: env, onRated(deck, rating, owners), onLouder(deck?), onFilled(deck),
---                                            onRequest(player) (each accepted control), and an optional judge step (tests)
+--                                            onRequest(player) (each accepted control), an optional judge step (tests) and an
+--                                            optional sampled(mix, now), called each tick after the judge until a release (the
+--                                            house's hold included)
 --   decks:take(owner)       the players take the hall over: Env.playlists.hand(now + Takeback.HandLeadSeconds) stops the house music
 --                           and returns its track and start; deck A plays it from there at speed 1, from the lead on; `owner` owns
 --                           both decks and the crossfader, which sits at A; the hall is claimed (Env.claimHall); the tick starts.
@@ -108,6 +110,10 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 	local function tick()
 		Requests.drain(core, deps.onRequest)
 		Watch.tick(core, deps)
+		local sampled = deps.sampled
+		if sampled ~= nil and core.active then
+			sampled(core.state, env.now())
+		end
 		if not core.active and core.fade == nil then
 			stopTick()
 		end

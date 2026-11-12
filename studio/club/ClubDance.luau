@@ -12,7 +12,11 @@
 --                             -- clubState), clubState (ServerStorage.<its event folder>), player (the venue's zone
 --                             -- player, ClubLifeMusic.playerOf: nil while it is absent), rng (a Random), owner (the
 --                             -- ClubLife script), beatSource (ClubLifeDeps' ClubBeat source; nil: the cue map's grid,
---                             -- warned while the Dancers switch is on) }. It hears the drop signal
+--                             -- warned while the Dancers switch is on), onAir (optional: () -> (held, key?, seconds?,
+--                             -- speed?); while held, the music the tempo and the beat lock read is that key, its seconds
+--                             -- and its speed (DanceCrowd's tempo: the dancers keep time with a deck's speed), a
+--                             -- player DJ's deck on air (VenueStage's hold, VenueDance.onAir's source), nothing when it
+--                             -- gives no key; not held or absent, the zone player's) }. It hears the drop signal
 --                             -- (clubState.<dropSignal>, whenever that exists) and ticks every Tick while owner is
 --                             -- parented. ClubLifeSetup.startDance passes ECLIPSE's values
 --   ClubDance.new(env)        -- the controller itself (DanceCrowd's), pure Luau over env (below), so the offline tests
@@ -169,6 +173,8 @@ export type Options = {
 	rng: Random,
 	owner: Instance,
 	beatSource: BeatSource?, -- ClubLifeDeps' shared beat (nil: the cue map's grid, warned once while Dancers is on)
+	-- while it says held, the music on air in place of the zone player's: its key and seconds into it (nil: the zone player)
+	onAir: (() -> (boolean, string?, number?, number?))?,
 }
 
 -- one Neon stick (ClubStick's) welded in hand at its grip (the first lit)
@@ -258,7 +264,14 @@ local function placeEnv(o: Options, DanceTempo: PlaceTempo, drop: string): Env
 	local C = o.Kit.ClubLife
 	local zone = o.zone
 	local lost = false -- the player is missing now (said once each time it goes)
-	local function music(): (string?, number?)
+	local function music(): (string?, number?, number?)
+		local onAir = o.onAir
+		if onAir ~= nil then
+			local held, key, seconds, speed = onAir()
+			if held then
+				return key, seconds, speed
+			end
+		end
 		if zone == nil then
 			return nil, nil
 		end

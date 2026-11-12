@@ -51,6 +51,13 @@
 --                               -- hears), kept for dropMove and calling each of dance.onDrop
 --   dance.onPlaying             -- a listener list: each of it gets the zone player's Playing every music tick (the stage's
 --                               -- DJ mix state)
+--   dance.onAir(source?)        -- the music on air while a player holds the venue's decks (brief 61 item 181): while
+--                               -- source is set, the music tick reads source() (a deck's Playing, DalbitMix's DeckPlaying)
+--                               -- in place of the zone player, so the track signal, the beats, drops and the mix state
+--                               -- follow that deck, nothing on a tick it gives nil, and a DJ's drop move is timed on its
+--                               -- place; nil gives the zone player back. The controllers' tempo and beat lock read the
+--                               -- same source while it is set (ClubDance's onAir, with the deck's speed: the dancers
+--                               -- keep time with it)
 --   dance.onTrack, onDrop, onClock -- those listener lists, VenueDjs' subscribing through the stage
 --   dance.source                -- the venue's beat source (o.source)
 --
@@ -83,6 +90,8 @@ type MusicModule = typeof(require("./ClubLifeMusic"))
 type SignalsModule = typeof(require("./VenueSignals"))
 type Venue = typeof(assert((require("./ClubLifeVenue").new(nil :: never)), "a venue"))
 type Playing = typeof(assert((require("./ClubLifeMusic").playingOf(nil :: never)), "a track"))
+-- the music on air in place of the zone player: its Playing now, nil with none
+export type OnAirSource = () -> Playing?
 
 -- NpcBody's record with the stage's fields, a table keyed by name as ClubLifeState's Npc is
 export type Npc = { [string]: any }
@@ -156,6 +165,7 @@ export type Dance = {
 	onDrop: { () -> () },
 	onClock: { (left: number?, now: number) -> () },
 	onPlaying: { (playing: Playing) -> () },
+	onAir: (source: OnAirSource?) -> (),
 	source: BeatSource,
 }
 
@@ -168,6 +178,8 @@ function VenueDance.new(o: Opts): Dance
 	local onDrop: { () -> () } = {}
 	local onClock: { (left: number?, now: number) -> () } = {}
 	local onPlaying: { (playing: Playing) -> () } = {}
+	local onAir: OnAirSource? = nil -- the music on air in place of the zone player
+	local airPos: number? = nil -- its place at the last music tick
 
 	-- the walk back on a thread of its own: nothing yields in the tick. npc.walking keeps a new walk or a removal off it;
 	-- a stint ended meanwhile (dance.left) finishes now, as the walk has put the dancer's posture back
@@ -324,6 +336,9 @@ function VenueDance.new(o: Opts): Dance
 		dropMove = function(npc: Npc, track: AnimationTrack, name: string, onPlay: (() -> ())?)
 			local drop = lastDrop
 			local _, _, seconds = djs:music()
+			if onAir ~= nil then
+				seconds = airPos -- the controllers' music is the zone player's, not the deck on air
+			end
 			local late = if drop ~= nil and seconds ~= nil
 				then seconds - (drop.time + o.lag(C, drop.track, drop.time, npc.name))
 				else nil
@@ -342,8 +357,15 @@ function VenueDance.new(o: Opts): Dance
 			local follower = o.beat.follow()
 			local current: string? = nil
 			return tick(function()
-				local p = o.player()
-				local playing = if p ~= nil then o.playing(p) else nil
+				local playing: Playing? = nil
+				local air = onAir
+				if air ~= nil then
+					playing = air()
+					airPos = if playing ~= nil then playing.pos else nil
+				else
+					local p = o.player()
+					playing = if p ~= nil then o.playing(p) else nil
+				end
 				if playing == nil then
 					return
 				end
@@ -370,6 +392,9 @@ function VenueDance.new(o: Opts): Dance
 		onDrop = onDrop,
 		onClock = onClock,
 		onPlaying = onPlaying,
+		onAir = function(source: OnAirSource?)
+			onAir, airPos = source, nil
+		end,
 		source = o.source,
 	})
 end
@@ -408,6 +433,19 @@ function VenueDance.start(s: StartOpts): Dance
 	local function player(): Instance?
 		return s.Music.playerOf(s.dalbit, venue)
 	end
+	-- the music on air while a player holds the decks (dance.onAir's source), read by the controllers too
+	local held: OnAirSource? = nil
+	local function onAir(): (boolean, string?, number?, number?)
+		local air = held
+		if air == nil then
+			return false, nil, nil, nil
+		end
+		local p = air()
+		if p == nil then
+			return true, nil, nil, nil
+		end
+		return true, p.key, p.pos, p.speed
+	end
 	local function controller(gridSwitch: string)
 		return D.ClubDance.start({
 			Kit = Kit,
@@ -430,6 +468,7 @@ function VenueDance.start(s: StartOpts): Dance
 			rng = rng,
 			owner = s.owner,
 			beatSource = source,
+			onAir = onAir,
 		})
 	end
 	local Attr = ClubLifeNames.Attr
@@ -482,7 +521,13 @@ function VenueDance.start(s: StartOpts): Dance
 		aim = Vector3.new,
 	})
 	table.insert(s.connections, signal.Event:Connect(dance.throwOnDrop))
-	return dance
+	-- the controllers follow the same source as the music tick
+	local wired = table.clone(dance)
+	wired.onAir = function(air: OnAirSource?)
+		held = air
+		dance.onAir(air)
+	end
+	return table.freeze(wired)
 end
 
 return table.freeze(VenueDance)

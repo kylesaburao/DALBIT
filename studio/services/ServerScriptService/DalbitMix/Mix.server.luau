@@ -2,8 +2,11 @@
 -- Mix: the player DJ's server runtime, thin wiring (docs/detail-notes/61/dj-workflow.md, brief 61 items 77 to 93, 140 and 146 to
 -- 148). It builds one MixVenue per enabled MixVenues entry (each venue's decks, line, strip, stand and console prompt: MixVenue's
 -- header) and keeps what the venues share:
---   the line chip: the WORK config's chip with `line` (the hall's DJ chip), which the hall's line seats; a venue with no chip is
---     not built (said once);
+--   the line chip: the WORK config's chip with `line` (the hall's DJ chip, HallDj), the one DJ role every venue's line seats
+--     through;
+--   the line chip's deck's claim (DeckHooks.claimHall), counted over the venues (MixVenueShare.counted): held while any venue's
+--     decks are taken, given back when the last lets go, so a DJ seated on the chip from any venue gets no DECKS panel of the
+--     chip's own zone;
 --   the limiter (one MixLineArgs gap per player) and the bus;
 --   the request and rated RemoteEvents (MixDecksEnv.remotes, the names the hall's entry gives: MixNames.Remote): one router hands
 --     each request to the venue MixVenueLine.venueOf picks (the venue whose line holds the player, else the one they stand in,
@@ -14,6 +17,10 @@
 --     venue; a player leaving the server is SeatEnd.Left at every venue;
 --   one DJ line at a time across venues (MixVenueLine.join, asked by each venue's join): refused while the player holds a turn at
 --     another venue, else any other line they wait in is left first;
+--   each player's own Player attributes (MixLineNames.Mine, PanelMine) come from one venue's line at a time, the one their
+--     requests go to (MixVenueLine.venueOf): a venue's line writes them only while it owns the player (MixLinePublish's owns),
+--     and when the owner changes, at the tick, the old owner's are cleared (MixVenue's release, by MixVenueShare.owners) before the
+--     new owner publishes;
 --   presence, once per tick: each player's one venue (MixVenueProbe: the hall by its music rooms, MixLineProbe.presence over the
 --     Building's MusicRooms with DalbitSound's RoomAt inside the Building's box from Plan; a show venue by VenueAt over its show
 --     plan), kept by MixVenuePresence. Its changed event, once per change of venue, is the one in or out event each venue's line
@@ -28,7 +35,7 @@
 -- cannot take the venue), the Building's MusicRooms (without it every player in the server counts as in the hall), a show
 -- venue's plan module (without it nobody counts as in that venue).
 -- Publishes: each venue's strip (ReplicatedStorage.HallMixLine for the hall: MixLineNames.Strip's attributes), the Player
--- attributes MixLineNames.Mine names and Kit.DjLine.MusicAreaAttribute, and under ServerStorage.DalbitMix the BindableEvents
+-- attributes MixLineNames.Mine names, MixVenueNames.Attr.LineVenue and Kit.DjLine.MusicAreaAttribute, and under ServerStorage.DalbitMix the BindableEvents
 -- MixLineNames.Bus names: SetRated (player, set word, zone: a GOOD or GREAT SET, the Goals bus; the venue's zone) and Crowd (rating
 -- word: NPC guests near the booth raise a glass).
 -- Connections: every one is held in `scope`, cleaned when the script is destroyed.
@@ -63,6 +70,7 @@ local MixPresence = require("./MixPresence")
 local MixVenue = require("./MixVenue")
 local MixVenuePresence = require("./MixVenuePresence")
 local MixVenueProbe = require("./MixVenueProbe")
+local MixVenueShare = require("./MixVenueShare")
 
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
 type PlanT = typeof(require(ServerStorage.DalbitBuild.Plan))
@@ -78,7 +86,7 @@ local Plan = require(build:WaitForChild(PlaceNames.Plan)) :: PlanT
 local ProfileApi =
 	require(ServerScriptService:WaitForChild(WorkPaths.ProfileServer):WaitForChild(WorkPaths.ProfileApi)) :: ProfileApiT
 
--- the hall's DJ chip: the one chip a DJ line takes over
+-- the hall's DJ chip: the one DJ chip every venue's line seats through
 local chip: WorkConfig.Chip? = nil
 for _, candidate in WorkConfig.build(Kit :: WorkConfig.KitView, Plan).Chips do
 	if candidate.line == true then
@@ -170,6 +178,14 @@ local function mayJoin(target: MixVenueNames.VenueId, id: number): boolean
 	return true
 end
 
+-- the line chip's deck's one claim, held while any venue's decks hold theirs
+local claim = MixVenueShare.counted(DeckHooks.claimHall)
+
+-- the venue a player's request goes to (set once the venues and presence are built)
+local venueOf: (id: number) -> MixVenue.Venue? = function(_id: number): MixVenue.Venue?
+	return nil
+end
+
 local plans: { [MixVenueNames.VenueId]: unknown } = {}
 for _, entry in entries do
 	local plan = MixVenueProbe.plan(entry, say)
@@ -177,14 +193,7 @@ for _, entry in entries do
 		plans[entry.id] = plan
 	end
 end
--- the line chip each venue seats: the hall's DJ chip
-local chips: { [MixVenueNames.VenueId]: WorkConfig.Chip } = { [MixVenueNames.Id.Hall] = lineChip }
 for _, entry in entries do
-	local venueChip = chips[entry.id]
-	if venueChip == nil then
-		say("chip:" .. entry.id, MODULE .. entry.id .. " has no line chip, so its player DJ stays off")
-		continue
-	end
 	local plan = plans[entry.id]
 	local venue = MixVenue.build(entry, {
 		kit = Kit,
@@ -205,7 +214,12 @@ for _, entry in entries do
 			end
 		end,
 		mayJoin = mayJoin,
-	}, venueChip)
+		claim = claim,
+		owns = function(venueId, id)
+			local owner = venueOf(id)
+			return owner ~= nil and owner.id == venueId
+		end,
+	}, lineChip)
 	if venue ~= nil then
 		table.insert(order, venue.id)
 		venues[venue.id] = venue
@@ -245,7 +259,7 @@ local venueAt = MixVenueProbe.new(builtEntries, workspace, say, {
 }, plans)
 
 -- the venue a player's request goes to: the one whose line holds them, else the one they stand in, else the first
-local function venueOf(id: number): MixVenue.Venue?
+venueOf = function(id: number): MixVenue.Venue?
 	local player = playerOf(id)
 	local routed = MixVenueLine.venueOf(order, function(venueId)
 		return MixVenueLine.holds(statusAt(venues[venueId], id))
@@ -313,7 +327,16 @@ local function showArea(player: Player, venueId: MixVenueNames.VenueId?)
 		player:SetAttribute(areaAttribute, value)
 	end
 end
+-- the venue whose line writes each player's own attributes; as it changes the old one's are cleared
+local owners = MixVenueShare.owners(function(was: MixVenueNames.VenueId, id: number)
+	venues[was].release(id)
+end)
+local function syncOwner(id: number)
+	local venue = venueOf(id)
+	owners.sync(id, if venue ~= nil then venue.id else nil)
+end
 scope:add(Players.PlayerRemoving:Connect(function(player: Player)
+	owners.forget(player.UserId)
 	for _, venueId in order do
 		local venue = venues[venueId]
 		venue.line.seatEnded(player.UserId, MixLineRules.SeatEnd.Left)
@@ -327,6 +350,7 @@ local ticking = task.spawn(function()
 		for _, player in Players:GetPlayers() do
 			local at = venueAt(player)
 			presence.set(player, at)
+			syncOwner(player.UserId)
 			showArea(player, at)
 		end
 		for _, venueId in order do

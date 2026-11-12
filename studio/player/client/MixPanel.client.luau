@@ -1,7 +1,10 @@
 --!strict
--- The hall player DJ panel on each client (brief 61 items 89 to 93 and 114 to 132; docs/detail-notes/61/dj-workflow.md
--- section 1 "The panel"): while the local player owns a deck in the published state (the HallMix Configuration in
--- ReplicatedStorage), it shows MixPanelView, laid out by MixPanelLayout for the screen and the input in use, and driven by
+-- The player DJ panel on each client (brief 61 items 89 to 93, 114 to 132 and 140; docs/detail-notes/61/dj-workflow.md
+-- section 1 "The panel"), bound to one venue (MixBound: the hall, or HANMADANG while the player is there or holds its line or
+-- decks; a change of venue drops the state, the strip, the track list and the waves and binds the new venue's, and the panel's
+-- title is the venue's MixVenues panelTitle): while the
+-- local player owns a deck in the venue's published state (its MixVenues names.state Configuration in ReplicatedStorage,
+-- HallMix for the hall), it shows MixPanelView, laid out by MixPanelLayout for the screen and the input in use, and driven by
 -- MixPanelInput. Thin wiring: it decodes the state when an attribute changes (event driven, one decode per change burst),
 -- re-lays the panel out when the screen size or the input kind (inputKind) changes (both through HudViewport), draws the state at MixConfig.Wave.StateHz while
 -- the panel is open, shows the rating word MixNames.Remote.Rated brings for MixConfig.Rating.ShowSeconds, and sends the DJ's
@@ -18,7 +21,9 @@
 -- DECKS disc and every other disc hides until it closes (EdgeSlot.shows; brief 61 item 158). Track titles are MixPanelNames.displayTitle's (no library
 -- credit). It mounts MixWave (the waveforms, overviews, meters and the
 -- phase meter) into the slot Frames when that module is present, warning once when it is not. LOAD opens the deck's track list and
--- MORE's INVITE B2B the guest picker (MixPanelLists, laid out by MixPanelLayout); the played marks are the line strip's Played. While
+-- MORE's INVITE B2B the guest picker (MixPanelLists, laid out by MixPanelLayout); the track list is the venue zone's Kit.Sound
+-- Playlists and Party keys, timed by the venue's analyses (MixBound.tracks); the played marks are the venue's line strip's
+-- (names.line) Played. While
 -- the panel is open the hall's chat window is resized to the layout's chat rect (MixPanelChat). The deck name rows' air tags and
 -- notices come from MixPanelAir, the load status from MixEngine.loadAttribute and the levels from MixWave. The header's SONG is
 -- MixPanelHeader.song of the played count; TURN CAP is MixPanelHeader.cap of the time left to the strip's CapEndsAt (hidden
@@ -37,7 +42,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
-local HallTrackData = require("../DalbitClub/HallTrackData")
 local EdgeBox = require("./EdgeBox")
 local EdgeDisc = require("./EdgeDisc")
 local EdgeSlot = require("./EdgeSlot")
@@ -46,6 +50,7 @@ local HudLook = require("./HudLook")
 local HudViewport = require("./HudViewport")
 local Kit = require("../DalbitShared/Kit")
 local MixConfig = require("../DalbitMix/MixConfig")
+local MixBound = require("./MixBound")
 local MixEngine = require("./MixEngine")
 local MixNames = require("../DalbitMix/MixNames")
 local MixLineNames = require("../DalbitMix/MixLineNames")
@@ -113,6 +118,7 @@ scope:add(gui)
 HudViewport.confine(gui)
 
 local state: MixState.MixState? = nil
+local stateConfig: Instance? = nil -- the bound venue's state Configuration, once found
 local stateDirty = false
 local rated: { [string]: string } = {}
 local flags: { [string]: { loadAgainUntil: number, syncRefusedAt: number, nextDj: boolean } } = {}
@@ -132,30 +138,33 @@ local holds = MixPanelInputRules.newHold()
 local lastKind: string? = nil -- the input kind the panel was last laid out for
 local discShown = false -- the DECKS edge disc shows (its presence attribute is true)
 
-local zone = MixConfig.Audio.HallZone
+-- the bound venue's tracks (bindTracks): its analyses, its zone's playlist and party keys, their titles and the list's sources
+local tracks: MixBound.Tracks = {}
 local trackKeys: { string } = {}
-for _, list in { Kit.Sound.Playlists :: { [string]: { string } }, Kit.Sound.Party :: { [string]: { string } } } do
-	local keys = list[zone]
-	if keys ~= nil then
-		for _, key in keys do
-			table.insert(trackKeys, key)
+local titles: { [string]: string } = {}
+local sources: { [string]: MixTrackList.Source } = {}
+local function bindTracks(entry: MixBound.Entry)
+	tracks, trackKeys, titles, sources = MixBound.tracks(entry), {}, {}, {}
+	for _, list in { Kit.Sound.Playlists :: { [string]: { string } }, Kit.Sound.Party :: { [string]: { string } } } do
+		local keys = list[entry.zone]
+		if keys ~= nil then
+			for _, key in keys do
+				table.insert(trackKeys, key)
+			end
 		end
 	end
-end
-local titles: { [string]: string } = {}
-for _, key in trackKeys do
-	local asset = (Kit.Sound.Assets :: { [string]: { name: string } })[key]
-	if asset ~= nil then
-		titles[key] = MixPanelNames.displayTitle(asset.name)
+	for _, key in trackKeys do
+		local asset = (Kit.Sound.Assets :: { [string]: { name: string } })[key]
+		if asset ~= nil then
+			titles[key] = MixPanelNames.displayTitle(asset.name)
+		end
 	end
-end
-
-local sources: { [string]: MixTrackList.Source } = {}
-for _, key in trackKeys do
-	local analysis = (HallTrackData :: MixPanelView.Tracks)[key]
-	local title = titles[key]
-	if analysis ~= nil and title ~= nil then
-		sources[key] = { title = title, beats = analysis.beats, duration = analysis.duration }
+	for _, key in trackKeys do
+		local analysis = tracks[key]
+		local title = titles[key]
+		if analysis ~= nil and title ~= nil then
+			sources[key] = { title = title, beats = analysis.beats, duration = analysis.duration }
+		end
 	end
 end
 
@@ -207,10 +216,13 @@ local function readFlags(config: Instance)
 	end
 end
 
+-- the bound venue's panel title (MixVenues' panelTitle: the hall's MixNames.Words.PanelTitle until a venue binds)
+local panelTitle = MixNames.Words.PanelTitle
+
 local extras: MixPanelView.Extras = {
-	tracks = HallTrackData,
+	tracks = tracks,
 	titles = titles,
-	title = MixNames.Words.PanelTitle,
+	title = panelTitle,
 	flags = flags,
 	rated = rated,
 	phonesOn = {},
@@ -473,9 +485,9 @@ scope:add(discGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeDisc))
 local chat = MixPanelChat.new(scope)
 local lists: MixPanelLists.Lists
 
--- a hall track's own tempo with the deck's tempo and nudge on it
+-- a venue track's own tempo with the deck's tempo and nudge on it
 local function deckBpm(deck: MixState.DeckState): number?
-	local analysis = (HallTrackData :: MixPanelView.Tracks)[deck.track]
+	local analysis = tracks[deck.track]
 	if analysis == nil then
 		return nil
 	end
@@ -596,7 +608,7 @@ local function mountWave()
 		getState = function(): MixState.MixState?
 			return state
 		end,
-		tracks = HallTrackData,
+		tracks = tracks,
 		led = HudLook.color(HudLook.Name.Led),
 		ledDim = Kit.Display.LedDim,
 		now = function(): number
@@ -623,7 +635,7 @@ local function tick()
 		holder = holderOf(Deck.B)
 	end
 	local readOnly = MixPanelAccess.title(mode, holder)
-	extras.title = if readOnly ~= nil then readOnly else MixNames.Words.PanelTitle
+	extras.title = if readOnly ~= nil then readOnly else panelTitle
 	-- a deck another player owns names them while the panel is the player's own (a back to back partner's)
 	local deckWords: { [string]: string } = {}
 	extras.deckWords = deckWords
@@ -709,6 +721,9 @@ relayout = function()
 end
 
 local function decode(config: Instance)
+	if config ~= stateConfig then
+		return -- a deferred decode of the venue bound before
+	end
 	stateDirty = false
 	local decoded, reason = MixState.decode(config:GetAttributes())
 	if decoded == nil then
@@ -733,27 +748,47 @@ scope:add(player:GetAttributeChangedSignal(MixLineNames.Mine.State):Connect(func
 	relayout()
 end))
 
-whenChild(ReplicatedStorage, MixNames.State.Name, scope, function(config: Instance)
-	decode(config)
-	scope:add(config.AttributeChanged:Connect(function()
-		if not stateDirty then
-			stateDirty = true
-			task.defer(decode, config)
-		end
-	end))
-end)
-
-whenChild(ReplicatedStorage, MixLineNames.State.Name, scope, function(config: Instance)
-	local function read()
-		local strip = MixLineView.stripOf(function(name: string): unknown
-			return config:GetAttribute(name)
-		end)
-		played = MixLineView.playedKeys(strip.played)
-		extras.song = MixPanelHeader.song(#played)
-		capEndsAt = strip.capEndsAt
+-- the bound venue (MixBound): its tracks, its state and its line strip, each dropped on a change of venue
+MixBound.watch(scope, function(entry: MixBound.Entry, bound: Scope.Scope)
+	bindTracks(entry)
+	extras.tracks, extras.titles = tracks, titles
+	panelTitle = entry.panelTitle
+	extras.title = panelTitle
+	state, stateConfig, stateDirty = nil, nil, false
+	played, capEndsAt, extras.song = {}, nil, nil
+	table.clear(flags)
+	-- MixWave mounts again over the venue's analyses
+	mountKey = ""
+	local waves = mount
+	if waves ~= nil then
+		waves.destroy()
+		mount = nil
 	end
-	read()
-	scope:add(config.AttributeChanged:Connect(read))
+	whenChild(ReplicatedStorage, entry.names.state, bound, function(config: Instance)
+		stateConfig = config
+		decode(config)
+		bound:add(config.AttributeChanged:Connect(function()
+			if not stateDirty then
+				stateDirty = true
+				task.defer(decode, config)
+			end
+		end))
+	end)
+	whenChild(ReplicatedStorage, entry.names.line, bound, function(config: Instance)
+		local function read()
+			local strip = MixLineView.stripOf(function(name: string): unknown
+				return config:GetAttribute(name)
+			end)
+			played = MixLineView.playedKeys(strip.played)
+			extras.song = MixPanelHeader.song(#played)
+			capEndsAt = strip.capEndsAt
+		end
+		read()
+		bound:add(config.AttributeChanged:Connect(read))
+	end)
+	edge.owned(hasPanel())
+	refreshAccess()
+	relayout()
 end)
 
 whenChild(ReplicatedStorage, Remote.Parent, scope, function(folder: Instance)

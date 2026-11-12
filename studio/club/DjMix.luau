@@ -8,8 +8,9 @@
 --   DjMix.step(mix, change, start, paused) -> boolean
 --       -- one tick of the playing track: on CueClock's new-track change the other player goes on air and is published;
 --       -- returns whether the mix's end is due, the track not paused and its start not yet published for
---   DjMix.publishEnd(mix, start, seconds)
---       -- publishes the mix's end, seconds into the track started at start, for that start
+--   DjMix.publishEnd(mix, start, seconds, speed?)
+--       -- publishes the mix's end, seconds into the track started at start, for that start: the server time
+--       -- start + seconds / speed (speed: song seconds per server second, a player DJ's deck's; nil: 1, the house's)
 -- State: each Mix's own.
 -- Mirror of studio/club/DjMix.luau in the project folder.
 local N = require("./ClubLifeNames")
@@ -45,8 +46,8 @@ function DjMix.step(mix: Mix, change: string?, start: number, paused: boolean): 
 	return not paused and start ~= mix.mixFor
 end
 
-function DjMix.publishEnd(mix: Mix, start: number, seconds: number)
-	mix.set(mix.names.MixEnd, start + seconds)
+function DjMix.publishEnd(mix: Mix, start: number, seconds: number, speed: number?)
+	mix.set(mix.names.MixEnd, start + seconds / (if speed ~= nil then speed else 1))
 	mix.mixFor = start
 end
 

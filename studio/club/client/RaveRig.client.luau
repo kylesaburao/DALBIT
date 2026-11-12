@@ -102,7 +102,11 @@
 -- A rig with no ClubRig script (RaveRigNames.Rig.Script; the Seoul stadium's) runs RigStadium's drive in place of
 -- RigClub's (DRIVES below): its venue show session alone drives it, with no ClubRig handshake (RigStadium's header). A rig
 -- is told by its ClubRig script at its start: the stadium's rig streams Atomic and ECLIPSE's streams whole (RigClub's
--- header), arriving with its script. Both drives are handed the same deps (RigSession.RigDeps).
+-- header), arriving with its script. Both drives are handed the same deps (RigSession.RigDeps). The stadium's drive also
+-- takes the player DJ's on-air source (ReplicatedStorage.DalbitPlayer.MixOnAir, found with no yield: while a player DJ holds
+-- the venue's music its lights follow the deck on air; nil for a zone no player DJ venue plays), its watches in a scope of
+-- the rig's own, cleaned as the rig's session stops; a place without the module warns once and its stadium rigs follow the
+-- house music alone.
 -- The venue show session and RigClub take the venue's beam limits (VenueBeams.of its entry's Beams, a bad
 -- value warned once per venue): the heads' reach and tilt cap and the lasers' reach, today's where the venue sets none
 -- (ECLIPSE). RigStadium reads VenueBeams itself: its heads get the tilt cap and reach through its venue show session's
@@ -142,14 +146,11 @@ type VenuePlan = RaveRigVenue.VenuePlan
 local scope = Scope.new()
 local watches: { [Instance]: RBXScriptConnection } = {}
 
--- the drive a rig runs, by whether it carries a ClubRig script (N.Rig.Script)
-local DRIVES: { [boolean]: (deps: RigSession.RigDeps) -> Session } = table.freeze({
-	[true] = RigClub.start,
-	[false] = RigStadium.start,
-})
-
--- a venue's bad beam limits, one warning per reason and venue
-local warnBeams = ClubWarn.new("VenueBeams", warn)
+-- the player DJ's on-air module (DalbitPlayer's MixOnAir), found by name so a place without it still runs its rigs
+local PLAYER_DJ = table.freeze({ Folder = "DalbitPlayer", OnAir = "MixOnAir" })
+type MixOnAirModule = typeof(require("../DalbitPlayer/MixOnAir"))
+-- each stadium rig's on-air watches' cleanup, run as its session stops
+local airs: { [Instance]: () -> () } = {}
 
 -- one warning per reason (venue ids, rig shapes)
 local warned: { [string]: boolean } = {}
@@ -159,6 +160,38 @@ local function warnOnce(key: string, message: string)
 		warn(MODULE .. ": " .. message)
 	end
 end
+
+-- the stadium's drive, with the player DJ's on-air source for its zone when this place has one
+local function startStadium(deps: RigSession.RigDeps): Session
+	local folder = ReplicatedStorage:FindFirstChild(PLAYER_DJ.Folder)
+	local module = if folder ~= nil then folder:FindFirstChild(PLAYER_DJ.OnAir) else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		warnOnce(
+			PLAYER_DJ.OnAir,
+			"no " .. PLAYER_DJ.Folder .. "." .. PLAYER_DJ.OnAir .. ": the stadium's rigs follow the house music alone"
+		)
+		return RigStadium.start(deps)
+	end
+	local before: (() -> ())? = airs[deps.rig]
+	if before ~= nil then
+		before()
+	end
+	local air = Scope.new()
+	airs[deps.rig] = function()
+		air:clean()
+	end
+	local MixOnAir = require(module) :: MixOnAirModule
+	return RigStadium.start(deps, MixOnAir.new(deps.venue.Zone, air))
+end
+
+-- the drive a rig runs, by whether it carries a ClubRig script (N.Rig.Script)
+local DRIVES: { [boolean]: (deps: RigSession.RigDeps) -> Session } = table.freeze({
+	[true] = RigClub.start,
+	[false] = startStadium,
+})
+
+-- a venue's bad beam limits, one warning per reason and venue
+local warnBeams = ClubWarn.new("VenueBeams", warn)
 
 -- a venue's plan data module by its entry's Plan name (VenuePlans.find), cast to the house Plan's type
 -- (RaveRigVenue.VenuePlan), or nil and why
@@ -231,6 +264,11 @@ local function remove(rig: Instance)
 	end
 	if registry:session(rig :: Model) ~= nil then
 		registry:remove(rig :: Model)
+	end
+	local stopAir: (() -> ())? = airs[rig]
+	if stopAir ~= nil then
+		airs[rig] = nil
+		stopAir()
 	end
 end
 

@@ -4,12 +4,28 @@
 -- strip Configuration), where a player who takes its decks stands (MixLineSpot.stand over the entry's booth, MixLineStand), its
 -- console prompt, and the seams by user id. Roblox glue; Mix.server keeps what the venues share (the limiter, the bus, DeckHooks'
 -- one bind, the request router, presence and the tick) and builds one MixVenue per enabled entry.
---   MixVenue.build(entry, shared, chip) -> Venue?   chip: the WorkConfig chip the line seats (its id and word); nil, said once,
---       when the entry's booth cannot be derived (its show plan is missing). The venue's line is MixLine's, with join first asking
---       shared.mayJoin (one DJ line at a time across venues: MixVenueLine.join). The turn cap reads the longest length among the
---       venue zone's Kit.Sound.Playlists tracks through the decks' track reader; with none analysed it warns once and
---       MixConfig.Turn.CapFallbackTrackSeconds stands in. SetRated fires with the venue's zone.
---   Venue: id, line (the guarded MixLine), forget(player) (the decks forget a player who left), destroy()
+--   MixVenue.build(entry, shared, chip) -> Venue?   chip: the WorkConfig chip the line seats (its id and word: the one DJ chip,
+--       HallDj, for every venue); nil, said once, when the entry's booth cannot be derived (its show plan is missing). The venue's
+--       line is MixLine's, with join first asking shared.mayJoin (one DJ line at a time across venues: MixVenueLine.join). The
+--       turn cap reads the longest length among the venue zone's Kit.Sound.Playlists tracks through the decks' track reader;
+--       with none analysed it warns once and MixConfig.Turn.CapFallbackTrackSeconds stands in. SetRated fires with the venue's
+--       zone. Per entry:
+--       - the seat: the entry's retiresNpc (MixLine's Deps; false, every DJ books beside the chip's NPC DJ) and the shift's
+--         word shown as a seat ends (entry.djWord, else the chip's);
+--       - the claim: shared.claim, the line chip's deck's one claim (DeckHooks.claimHall, counted over the venues), held while
+--         any venue's decks are taken, so a DJ seated on the chip from any venue gets no DECKS panel of the chip's own zone;
+--       - a CLEAN's HYPE: the entry's hype (MixVenues: the hall's DeckHooks.hype; HANMADANG has none, by design);
+--       - the chip's own room (a venue whose zone is the chip's deck zone, the hall): the crowd bus; any other venue fires
+--         none;
+--       - the stand: MixLineSpot.stand over the booth, a guest booth.side aside (else MixConfig.B2b.GuestOffsetStuds); a seat
+--         that ends (MixLine's carryOff) carries the player to booth.exit when the booth has one;
+--       - the players' own attributes: written only while shared.owns(venue, id) (MixLinePublish's owns), cleared by release,
+--         with MixVenueNames.Attr.LineVenue the venue's id while its line holds the player (MixVenueLine.holds);
+--       - the show deck (entry.showDeck): MixShowDeckFeed fed on each tick of the decks (MixDecks' sampled), reset as each
+--         turn takes the decks, its ShowDeck (a MixNames.Deck id, nil for none) and ShowAt (server time) set on the decks'
+--         state Configuration (entry.names.state) when they change.
+--   Venue: id, line (the guarded MixLine), release(id) (the line's player attributes cleared: MixLinePublish's release),
+--       forget(player) (the decks forget a player who left), destroy()
 -- Types: Venue, Shared. ModuleScript at ServerScriptService.DalbitMix.MixVenue. Runtime only: its parts are tested on their own
 -- (tests/mix_line.luau, mix_decks.luau, mix_presence.luau, ReplicatedStorage's mix_venues.luau and mix_line_stand.luau).
 local Players = game:GetService("Players")
@@ -26,6 +42,10 @@ local MixConfig = require(ReplicatedStorage.DalbitMix.MixConfig)
 local MixLineNames = require(ReplicatedStorage.DalbitMix.MixLineNames)
 local MixLineRules = require(ReplicatedStorage.DalbitMix.MixLineRules)
 local MixLineSpot = require(ReplicatedStorage.DalbitMix.MixLineSpot)
+local MixBeat = require("../../ReplicatedStorage/DalbitMix/MixBeat")
+local MixShowDeckFeed = require("../../ReplicatedStorage/DalbitMix/MixShowDeckFeed")
+local MixState = require("../../ReplicatedStorage/DalbitMix/MixState")
+local MixVenueLine = require("../../ReplicatedStorage/DalbitMix/MixVenueLine")
 local MixVenueNames = require("../../ReplicatedStorage/DalbitMix/MixVenueNames")
 local MixVenues = require("../../ReplicatedStorage/DalbitMix/MixVenues")
 local MixDecks = require("./MixDecks")
@@ -59,10 +79,15 @@ export type Shared = {
 	connect: (venue: MixVenueNames.VenueId, handler: (player: Player, raw: unknown) -> ()) -> () -> (),
 	-- one DJ line at a time: whether the player may join this venue's line now (any other line they wait in is left first)
 	mayJoin: (venue: MixVenueNames.VenueId, id: number) -> boolean,
+	-- the line chip's deck's claim, counted over the venues (DeckHooks.claimHall while any holds); returns the unclaim
+	claim: () -> () -> (),
+	-- whether this venue's line writes the player's own attributes now (the venue their requests go to)
+	owns: (venue: MixVenueNames.VenueId, id: number) -> boolean,
 }
 export type Venue = {
 	id: MixVenueNames.VenueId,
 	line: MixLine.MixLine,
+	release: (id: number) -> (),
 	forget: (player: Player) -> (),
 	destroy: () -> (),
 }
@@ -97,9 +122,9 @@ type RenewHooks = { renew: ((player: Player) -> boolean)? }
 local renewHooks = DeckHooks :: typeof(DeckHooks) & RenewHooks
 
 local hooks: MixLine.Hooks = {
-	seat = function(id, chipId, retireNpc)
+	seat = function(id, chipId, retireNpc, apart)
 		local player = playerOf(id)
-		return player ~= nil and DeckHooks.seat(player, chipId, retireNpc)
+		return player ~= nil and DeckHooks.seat(player, chipId, retireNpc, apart)
 	end,
 	unseat = function(id, lineWord, outcome)
 		local player = playerOf(id)
@@ -140,9 +165,35 @@ local function analysisOf(entry: MixVenues.Entry): MixDecksEnv.Analysis
 	return require(ReplicatedStorage.DalbitClub.HallTrackData)
 end
 
--- the venue's claim: the hall's DJ chips stand aside for the hall's line only
-local function claimOf(entry: MixVenues.Entry): () -> () -> ()
-	return if entry.id == MixVenueNames.Id.Hall then DeckHooks.claimHall else MixDecksEnv.noClaim
+-- the show deck: fed on each tick of the decks, its changes set on the decks' state Configuration
+local function showDeckFeed(
+	entry: MixVenues.Entry,
+	say: SayOnce.Say,
+	track: (key: string) -> MixDecks.TrackInfo?
+): (MixShowDeckFeed.Feed, (mix: MixState.MixState, now: number) -> ())
+	local feed = MixShowDeckFeed.new()
+	local Attr = MixVenueNames.Attr
+	local function trackOf(key: string): MixBeat.Track?
+		local info = track(key)
+		return if info ~= nil then info.analysis else nil
+	end
+	return feed,
+		function(mix: MixState.MixState, now: number)
+			local change = MixShowDeckFeed.sample(feed, mix, now, trackOf)
+			if change == nil then
+				return
+			end
+			local state = ReplicatedStorage:FindFirstChild(entry.names.state)
+			if state == nil then
+				say(
+					"showdeck:" .. entry.id,
+					MODULE .. entry.names.state .. " is missing, so the show deck is not published"
+				)
+				return
+			end
+			state:SetAttribute(Attr.ShowDeck, change.showDeck)
+			state:SetAttribute(Attr.ShowAt, change.showAt)
+		end
 end
 
 function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig.Chip): Venue?
@@ -165,13 +216,26 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 	-- a player who takes the decks stands at the booth's spot facing the decks, a back to back guest beside it, and at a
 	-- handover the outgoing pair steps back to the booth's rear (MixLineSpot.stand, MixLineStand)
 	local standAt = MixLineStand.new(Kit.world)
-	local standOffsets = { side = MixConfig.B2b.GuestOffsetStuds, rear = MixConfig.Handover.RearStuds }
-	local place: MixLineTypes.Place = function(id, side)
+	local side = if booth.side ~= nil then booth.side else MixConfig.B2b.GuestOffsetStuds
+	local standOffsets = { side = side, rear = MixConfig.Handover.RearStuds }
+	local place: MixLineTypes.Place = function(id, slot)
 		local player = playerOf(id)
 		if player ~= nil then
-			standAt(player, MixLineSpot.stand(booth.stand, side, standOffsets))
+			standAt(player, MixLineSpot.stand(booth.stand, slot, standOffsets))
 		end
 	end
+	-- any seat end leaves the booth: the player is carried to the booth's exit, when it has one
+	local exit = booth.exit
+	local carryOff = if exit ~= nil
+		then function(id: number)
+			local player = playerOf(id)
+			if player ~= nil then
+				standAt(player, exit)
+			end
+		end
+		else nil
+	-- the chip's own room (its deck's zone): its crowd
+	local ownRoom = zone == chip.deck
 
 	local function distanceToSpot(id: number): number?
 		local player = playerOf(id)
@@ -208,12 +272,17 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 		nextTrack = nextTrack,
 		state = entry.names.state,
 		analysis = analysisOf(entry),
-		claim = claimOf(entry),
+		claim = shared.claim,
 		remotes = shared.remotes,
 		connect = function(handler)
 			return shared.connect(entry.id, handler)
 		end,
+		hype = entry.hype,
 	})
+	local feed, sampled = nil, nil
+	if entry.showDeck then
+		feed, sampled = showDeckFeed(entry, say, env.track)
+	end
 
 	-- the turn cap's longest track: the longest length among the venue zone's playlist tracks the decks can load
 	local function longestTrack(): number?
@@ -256,11 +325,39 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 				line.onRequest(player.UserId)
 			end
 		end,
+		sampled = sampled,
 	})
 	scope:add(function()
 		realDecks:destroy()
 	end)
 	local decks = MixLineDecks.wrap(realDecks, playerOf, say)
+	local showFeed = feed
+	if showFeed ~= nil then
+		-- each turn's take starts the show deck afresh
+		local take = decks.take
+		decks = table.clone(decks)
+		decks.take = function(self, owner)
+			local taken = take(self, owner)
+			if taken then
+				MixShowDeckFeed.reset(showFeed)
+			end
+			return taken
+		end
+	end
+	local publish, release = MixLinePublish.new(config, playerOf, function(id)
+		return shared.owns(entry.id, id)
+	end, {
+		id = entry.id,
+		holds = function(id: number): boolean
+			local current = line
+			return current ~= nil
+				and MixVenueLine.holds({
+					venue = entry.id,
+					state = current.stateOf(id),
+					phase = current.seatOf(id).phase,
+				})
+		end,
+	})
 
 	local real = MixLine.new({
 		decks = decks,
@@ -276,7 +373,7 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 			end,
 		}),
 		chipId = chip.id,
-		lineWord = chip.word,
+		lineWord = if entry.djWord ~= nil then entry.djWord else chip.word,
 		now = function()
 			return workspace:GetServerTimeNow()
 		end,
@@ -292,13 +389,17 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 			end
 		end,
 		crowd = function(rating)
-			shared.crowd:Fire(rating)
+			if ownRoom then
+				shared.crowd:Fire(rating)
+			end
 		end,
 		distanceToSpot = distanceToSpot,
 		place = place,
-		publish = MixLinePublish.new(config, playerOf),
+		publish = publish,
 		say = say,
 		longestTrackSeconds = longestTrack(),
+		retiresNpc = entry.retiresNpc,
+		carryOff = carryOff,
 	})
 	-- one DJ line at a time: every join (the remote's, the prompt's and the WORK chip's) asks first
 	local guarded = table.clone(real)
@@ -326,6 +427,7 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 	return {
 		id = entry.id,
 		line = mixLine,
+		release = release,
 		forget = function(player: Player)
 			realDecks:forget(player)
 		end,

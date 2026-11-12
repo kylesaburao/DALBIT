@@ -10,10 +10,12 @@
 --   Idle, a stand at the other set: steady at the venue's Djs.IdleFront share of its built Brightness, in white
 --     Kit.LightColorLed (no share: warned once, it stands as built).
 -- Dark and Idle are written on a change of part alone. The stage is the venue Configuration's Kit.ShowVenueAttr DjSet
--- (the set's plan number) and DjStand (the stand playing), VenueStage's over VenueDjs, read as either changes; it moves
--- at the track change that starts the DJs' walk to the other set. With no stage every light plays as Play: none
--- published (no DJs on stage: the server runs none, or hasn't yet) quietly, as before the stage; no Configuration name,
--- a stage that isn't two numbers, no plan stands, or a light whose parent is no part warned once each.
+-- (the set's plan number) and the stands playing there: MixShowStands.Attr's stands while a player DJ holds the decks
+-- (brief 61 item 148: both stands they stand between light), else DjStand (the stand playing), VenueStage's over VenueDjs,
+-- read as any of them changes; it moves at the track change that starts the DJs' walk to the other set. With no stage
+-- every light plays as Play: none published (no DJs on stage: the server runs none, or hasn't yet) quietly, as before the
+-- stage; no Configuration name, a stage that isn't two numbers, a ShowStands MixShowStands can't read (DjStand then
+-- stands), no plan stands, or a light whose parent is no part warned once each.
 -- With no state (reduce motion, no track, no grid) or no music (the bus's heads cleared, which VenueHeadLevels.write
 -- then isn't refreshing) each goes back to its built Brightness and Color. A staff dark cue holds them dark: no ECLIPSE
 -- light has a dark state to copy (its Off lease hands the light back as built, and built is lit), so here Brightness is 0.
@@ -50,6 +52,7 @@ local StadiumDjStands = require("./StadiumDjStands")
 local StadiumRigNames = require("./StadiumRigNames")
 local VenueHeadLevels = require("./VenueHeadLevels")
 local Kit = require("../DalbitShared/Kit")
+local MixShowStands = require("../DalbitMix/MixShowStands")
 local Scope = require("../DalbitShared/Scope")
 
 local MODULE = "StadiumDjLights"
@@ -65,8 +68,8 @@ export type Handle = Lights
 
 -- a bound light: its writer, its stand (nil: none found, it plays) and the part last written (nil: none since built)
 type Bound = { held: DjLight.Held, set: number?, stand: number?, role: StadiumDjStands.Role? }
--- the stage published: the set's plan number and the stand playing
-type Playing = { set: number, stand: number }
+-- the stage published: the set's plan number and the stands playing there
+type Playing = { set: number, stands: { number } }
 
 type Lights = {
 	levels: VenueHeadLevels.Levels,
@@ -137,13 +140,13 @@ local function rest(l: Lights)
 	l.lit = false
 end
 
--- the light's part in the stage: Play with no stage or no stand
+-- the light's part in the stage: Play with no stage or no stand, else Play at any stand playing, else its part
 local function roleOf(l: Lights, b: Bound): StadiumDjStands.Role
 	local playing, set, stand = l.playing, b.set, b.stand
 	if playing == nil or set == nil or stand == nil then
 		return ROLE.Play
 	end
-	return StadiumDjStands.role(set, stand, playing.set, playing.stand)
+	return StadiumDjStands.roleAmong(set, stand, playing.set, playing.stands)
 end
 
 -- a light at Dark or Idle, written as its part changes
@@ -204,8 +207,16 @@ end
 -- stage's set not yet there), and warned when either is set to no number
 local function readStage(l: Lights, config: Instance)
 	local set, stand = config:GetAttribute(ATTR.DjSet), config:GetAttribute(ATTR.DjStand)
+	local held, readable = MixShowStands.decode(config:GetAttribute(MixShowStands.Attr))
+	if not readable then
+		l.warnOnce("the venue's " .. MixShowStands.Attr .. " is unreadable: its DjStand plays alone", l.venueId)
+	end
+	if type(set) == "number" and held ~= nil and #held > 0 then
+		l.playing = { set = set, stands = held }
+		return
+	end
 	if type(set) == "number" and type(stand) == "number" then
-		l.playing = { set = set, stand = stand }
+		l.playing = { set = set, stands = { stand } }
 		return
 	end
 	l.playing = nil
@@ -227,7 +238,7 @@ local function watchStage(l: Lights, scope: Scope.Scope, stage: Stage)
 	RigWatch.whenChild(scope, ReplicatedStorage, name, function(config: Instance)
 		readStage(l, config)
 		scope:add(config.AttributeChanged:Connect(function(attribute: string)
-			if attribute == ATTR.DjSet or attribute == ATTR.DjStand then
+			if attribute == ATTR.DjSet or attribute == ATTR.DjStand or attribute == MixShowStands.Attr then
 				readStage(l, config)
 			end
 		end))

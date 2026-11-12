@@ -9,8 +9,9 @@
 -- reduce motion) while the line has news the player hasn't seen (MixLineDisc.pending of MixLineNames.PanelMine's MarkAt and
 -- MarkEndsAt against the flow's seenAt): it stays until the panel is opened (item 169.2). The panel is one of the edge panels
 -- (EdgeSlot.panel: its open and shut are the flow's Opened and Closed; the disc's press is Toggle, the gamepad's B is Back).
--- It reads the HallMixLine Configuration's Strip and PanelHall attributes and the player's Mine and PanelMine attributes;
--- any change is the flow's Answer and draws again. On a phone, while it is the open edge panel, it covers the rail
+-- It reads the Strip and PanelHall attributes of the line Configuration (MixVenues names.line, HallMixLine for the hall) of
+-- the venue it is bound to (MixBound; a change of venue drops the last venue's and is an Answer) and the player's Mine and
+-- PanelMine attributes; any change is the flow's Answer and draws again. On a phone, while it is the open edge panel, it covers the rail
 -- (Kit.Display.EdgeCoverAttribute names the DJ LINE disc, so the other discs hide and Sprint hides the jump button and RUN;
 -- MixLineDisc.phoneHides, item 165.4). While it shows it publishes its box (EdgeBox, under its disc's name). The flow's sends
 -- go to MixNames.Remote.Request (the server checks them); UNLOCK's CONFIRM and DJ PASS go through the profile server as the
@@ -48,6 +49,7 @@ local EdgeSlot = require("./EdgeSlot")
 local HudIcons = require("./HudIcons")
 local HudNames = require("./HudNames")
 local LineWhenChild = require("./LineWhenChild")
+local MixBound = require("./MixBound")
 local MoonRules = require("./MoonRules")
 local PlayerNames = require("./PlayerNames")
 local ProfileState = require("./ProfileState")
@@ -454,19 +456,28 @@ end
 local function changed()
 	feed(event(Kind.Answer))
 end
-local function watch(target: Instance, names: { [string]: string })
+local function watch(target: Instance, names: { [string]: string }, within: Scope.Scope)
 	for _, name in names do
-		scope:add(target:GetAttributeChangedSignal(name):Connect(changed))
+		within:add(target:GetAttributeChangedSignal(name):Connect(changed))
 	end
 end
-watch(player, MixLineNames.Mine)
-watch(player, MixLineNames.PanelMine)
+watch(player, MixLineNames.Mine, scope)
+watch(player, MixLineNames.PanelMine, scope)
 scope:add(ProfileState.changed:Connect(schedule)) -- the balance on the UNLOCK confirm and the DJ PASS offer (canBuy)
-LineWhenChild(ReplicatedStorage, MixLineNames.State.Name, scope, function(found)
-	config = found
-	watch(found, MixLineNames.Strip)
-	watch(found, MixLineNames.PanelHall)
-	schedule()
+-- the bound venue's line Configuration (MixBound), dropped on a change of venue
+local rebinding = false -- a venue was bound before: the change is an Answer
+MixBound.watch(scope, function(entry: MixBound.Entry, bound: Scope.Scope)
+	config = nil
+	if rebinding then
+		changed()
+	end
+	rebinding = true
+	LineWhenChild(ReplicatedStorage, entry.names.line, bound, function(found)
+		config = found
+		watch(found, MixLineNames.Strip, bound)
+		watch(found, MixLineNames.PanelHall, bound)
+		schedule()
+	end)
 end)
 scope:add(function()
 	if deferred ~= nil then

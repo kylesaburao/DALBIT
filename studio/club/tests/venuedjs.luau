@@ -2,10 +2,12 @@
 -- Offline tests for a venue's DJ runner, the "set" rotation kind (studio/club/VenueDjs.luau) with fake adapters: the
 -- start's spawn at the run's set, the role passing at each track, the group's walk to the other set round the side
 -- WalkVia names, the stage given (the set's plan number and the stand playing, on a change), the drop move, a restart, a fast double set change, two runners side by side, the enabled switch, stop,
--- the rejected kinds and data, and the swaps at the two sets. Run from the repo root:
+-- the rejected kinds and data, the swaps at the two sets, and the house hold (DjHold: the group at the main set, room made
+-- at two stands, the counter, swaps and lines held, the player's stand staged, and the resume). Run from the repo root:
 --     luau studio/club/tests/venuedjs.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The sets, cast, path
 -- cfg and drop move are the tests' own: two sets of 4 stands half a turn apart on a circle, a headliner and 6 hype DJs.
+local DjHold = require("../DjHold")
 local DjRotation = require("../DjRotation")
 local KeyedRandom = require("../client/Show/KeyedRandom")
 local VenueDjs = require("../VenueDjs")
@@ -97,6 +99,7 @@ type Body = {
 	removed: boolean,
 	moves: { Point },
 	played: { string },
+	spoke: { boolean }, -- each drop move's speak
 	playing: boolean,
 	roles: number,
 }
@@ -140,6 +143,7 @@ local function fake(): Fake
 					removed = false,
 					moves = {},
 					played = {},
+					spoke = {},
 					playing = playing,
 					roles = 0,
 				}
@@ -161,8 +165,9 @@ local function fake(): Fake
 			face = function(b, yaw)
 				b.yaw = yaw
 			end,
-			play = function(b, move)
+			play = function(b, move, speak)
 				table.insert(b.played, move)
+				table.insert(b.spoke, speak)
 			end,
 			role = function(b, playing)
 				b.playing = playing
@@ -668,6 +673,161 @@ test("swaps: a route that can't make its paths warns and the DJs stay", function
 	ok(#f.warnings >= 1, "warned")
 	ok(string.find(f.warnings[1], VenueDjs.REASON.NO_SWAPS, 1, true) ~= nil, "named: " .. f.warnings[1])
 end)
+
+-- the hold's spot: the player's stand, room made at stands 2 and 3, the tests' own step back
+local BACK = 1.5
+local Phase = DjHold.Phase
+local SPOT: VenueDjs.HoldSpot = { stand = 2, room = { 2, 3 }, back = BACK }
+
+-- stand at set stepped back BACK against its Facing
+local function backOf(set: DjSet, stand: number): Point
+	local p = set.Stands[stand]
+	return { x = p.x - BACK * math.cos(set.Facing), y = p.y - BACK * math.sin(set.Facing), z = p.z }
+end
+
+-- every drop move's speak so far, over every body
+local function spoken(f: Fake): { boolean }
+	local out = {}
+	for _, b in f.bodies do
+		for _, said in b.spoke do
+			table.insert(out, said)
+		end
+	end
+	return out
+end
+
+test(
+	"hold: from the other set the group walks to the main set, stands 2 and 3 stepped back; Held on arrival",
+	function()
+		local f = fake()
+		local r = assert(VenueDjs.new(runOpts(f, "stadium", { 4, 4 })), "a runner")
+		for t = 1, 5 do
+			fire(f, "t" .. t)
+		end
+		finishAll(f)
+		eq(r.state().set, 2, "play 5 is at the other set")
+		local walks = #f.walks
+		r.hold(true, SPOT)
+		eq(r.holding(), Phase.Holding, "on its way")
+		eq(#f.walks, walks + ON_STAGE, "every DJ walks")
+		eq(r.state().set, 1, "the stage stands at the main set")
+		for k = walks + 1, walks + ON_STAGE do
+			local w = f.walks[k]
+			local stand = assert(table.find(f.bodies, w.body), "a body")
+			local target = if stand == 2 or stand == 3 then backOf(sets[1], stand) else sets[1].Stands[stand]
+			near(w.points[#w.points], target, "DJ " .. stand .. " to its place at the main set")
+			w.done()
+			eq(w.body.yaw, sets[1].Facing, "facing the main set's way")
+		end
+		eq(r.holding(), Phase.Held, "Held once no walk is under way")
+		local last = f.stages[#f.stages]
+		eq(last.set, sets[1].Set, "DjSet: the main set")
+		eq(last.stand, SPOT.stand, "DjStand: the player's")
+		eq(#f.warnings, 0, "no warnings")
+	end
+)
+
+test("hold at the main set: stands 2 and 3 step back, the others stay; hold(false) steps them back on", function()
+	local f = fake()
+	local r = assert(VenueDjs.new(runOpts(f, "stadium", { 4, 4 })), "a runner")
+	fire(f, "t1")
+	r.hold(true, SPOT)
+	eq(#f.walks, 2, "two DJs step back")
+	near(f.bodies[2].at, backOf(sets[1], 2), "stand 2's DJ stepped back")
+	near(f.bodies[3].at, backOf(sets[1], 3), "stand 3's DJ stepped back")
+	near(f.bodies[1].at, sets[1].Stands[1], "stand 1's stays")
+	near(f.bodies[4].at, sets[1].Stands[4], "stand 4's stays")
+	local dx, dy = f.bodies[2].at.x - sets[1].Stands[2].x, f.bodies[2].at.y - sets[1].Stands[2].y
+	ok(math.abs(math.sqrt(dx * dx + dy * dy) - BACK) < EPS, "by the distance passed")
+	finishAll(f)
+	eq(r.holding(), Phase.Held, "held")
+	r.hold(false)
+	eq(r.holding(), Phase.Resuming, "resuming")
+	eq(#f.walks, 4, "the two step back on")
+	near(f.bodies[2].at, sets[1].Stands[2], "stand 2's DJ on its stand")
+	near(f.bodies[3].at, sets[1].Stands[3], "stand 3's DJ on its stand")
+	local last = f.stages[#f.stages]
+	eq(last.stand, r.state().playing, "the stage's stand playing again")
+end)
+
+test("hold: the counter holds across track changes, no line while held, lines after, the resume walks", function()
+	local f = fake()
+	local r = assert(VenueDjs.new(runOpts(f, "stadium", { 4, 4 })), "a runner")
+	for t = 1, 5 do
+		fire(f, "t" .. t)
+	end
+	finishAll(f)
+	local held = r.state()
+	r.hold(true, SPOT)
+	finishAll(f)
+	local stages = #f.stages
+	for t = 1, 6 do
+		fire(f, "deck" .. t)
+	end
+	eq(r.state().play, held.play, "the play counter held")
+	eq(r.state().playing, held.playing, "the stand playing held")
+	eq(r.state().set, 1, "the group stays at the main set")
+	eq(#f.stages, stages, "no stage given while held")
+	local drop = assert(f.drop, "onDrop connected")
+	drop()
+	local said = spoken(f)
+	ok(#said > 0, "the DJs still dance the drop")
+	for _, s in said do
+		eq(s, false, "no line while held")
+	end
+	r.hold(false)
+	finishAll(f)
+	drop()
+	said = spoken(f)
+	eq(said[#said], true, "lines after")
+	local walks = #f.walks
+	fire(f, "house")
+	eq(r.state().play, held.play + 1, "the next play from the held counter")
+	eq(r.state().set, setAt(held.play + 1, "stadium"), "at its run's set")
+	eq(r.holding(), Phase.Free, "free again")
+	eq(#f.walks, walks + ON_STAGE, "the group walks there")
+	eq(#f.warnings, 0, "no warnings")
+end)
+
+test("hold with swaps: no swap while held, the clock held too", function()
+	local f = fake()
+	local r = assert(VenueDjs.new(swapOpts(f, nil, { 4, 4 })), "a runner")
+	local track = assert(f.track, "track signal")
+	track("a1")
+	r.hold(true, SPOT)
+	finishAll(f)
+	track("deck1")
+	track("deck2")
+	eq(r.onStand(2), true, "the first hype DJ still on")
+	eq(r.onStand(5), false, "the one waiting still waits")
+	assert(f.onClock, "the clock")(0, 0)
+	eq(r.onStand(5), false, "the clock sends no one while held")
+	r.hold(false)
+	finishAll(f)
+	track("b1")
+	eq(r.onStand(2), false, "the swap on the next play")
+	eq(r.onStand(5), true, "the one off longest came")
+	r.stop()
+end)
+
+test(
+	"hold with no spot warns, makes no room and stages the stand playing; an idle runner's hold does nothing",
+	function()
+		local f = fake()
+		local r = assert(VenueDjs.new(runOpts(f, "stadium", { 4, 4 })), "a runner")
+		fire(f, "t1")
+		r.hold(true, nil)
+		eq(#f.walks, 0, "no room made")
+		eq(#f.warnings, 1, "warned")
+		ok(string.find(f.warnings[1], VenueDjs.REASON.NO_HOLD_SPOT, 1, true) ~= nil, "its reason")
+		eq(f.stages[#f.stages].stand, r.state().playing, "the stand playing staged")
+		local off = fake()
+		off.on = false
+		local idle = assert(VenueDjs.new(opts(off, "stadium")), "an idle runner")
+		idle.hold(true, SPOT)
+		eq(idle.holding(), Phase.Free, "idle stays free")
+	end
+)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then

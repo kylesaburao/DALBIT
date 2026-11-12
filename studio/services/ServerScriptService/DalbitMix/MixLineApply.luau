@@ -12,7 +12,9 @@
 --   MixLineApply.rated(ctx, deckId, rating, owners)   a rated blend: it joins the turn's ratings, pays a JOB to each owner
 --       who may (the line is the only payer: at most Turn.Songs a turn) and tells the crowd on CLEAN or SMOOTH
 -- What each event does to the decks and the shift book (docs/detail-notes/61/dj-workflow.md sections 1 and 4):
---   TookDecks      seat the player (the first DJ retires the NPC DJ, an incoming DJ books beside it; a refused seat rolls them back),
+--   TookDecks      seat the player (the first DJ retires the NPC DJ unless deps.retiresNpc is false, an incoming DJ books beside
+--                  it; with retiresNpc false every seat is booked apart, so it never takes over the NPC's name; a refused seat
+--                  rolls them back),
 --                  give the decks over (refused: unseated and called again at the head of the line, MixLineRules.untake), lock the
 --                  outgoing DJ's controls on a handover, and stand the player at DJ_SPOT (deps.place, MixLineSpot.Side.Spot). On a
 --                  handover the outgoing DJ steps to the booth's rear first (Side.Rear) and an outgoing guest to the rear on the
@@ -107,7 +109,7 @@ end
 
 -- the shift book takes the player's seat, earning `earning`; false (warned) when it refuses
 local function seatIn(ctx: Ctx, id: number, retireNpc: boolean, earning: boolean): boolean
-	local ok, seated = pcall(ctx.deps.hooks.seat, id, ctx.deps.chipId, retireNpc)
+	local ok, seated = pcall(ctx.deps.hooks.seat, id, ctx.deps.chipId, retireNpc, ctx.deps.retiresNpc == false)
 	if not ok or seated ~= true then
 		ctx.deps.say(
 			"seat",
@@ -199,7 +201,7 @@ end
 local function onTookDecks(ctx: Ctx, event: Event, now: number, more: { Event })
 	local id = event.id :: number
 	local outgoing = event.other
-	if not seatIn(ctx, id, outgoing == nil, ctx.deps.hooks.may(id)) then
+	if not seatIn(ctx, id, outgoing == nil and ctx.deps.retiresNpc ~= false, ctx.deps.hooks.may(id)) then
 		rollBack(ctx, id, now, more)
 		return
 	end

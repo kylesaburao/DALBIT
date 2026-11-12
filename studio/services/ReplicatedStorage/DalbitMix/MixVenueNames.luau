@@ -4,8 +4,18 @@
 -- at them. Pure Luau, no Roblox API; requires nothing.
 --   Id         the venue ids: Hall, Hanmadang, Eclipse (reserved: no entry yet). Kit.DjLine.MusicAreaAttribute's value is one
 --   Word       each venue's screen word
---   Attr       the state attributes a venue publishes for its show to follow (a later task writes them): ShowDeck (the deck
---              the show follows, a MixNames.Deck) and ShowAt (the server time it switched)
+--   PanelTitle the DECKS panel's title of a venue other than the hall (the hall's is MixNames.Words.PanelTitle)
+--   DjWord     the DJ shift's word a venue other than the hall shows on the player's State as its seat ends (the hall's is its
+--              chip's word, WorkConfig's HALL DJ)
+--   Attr       the attributes a venue publishes for its show to follow. On the decks' state Configuration (MixVenue, a venue
+--              whose MixVenues entry has showDeck): ShowDeck (the deck the show follows, a MixNames.Deck id; nil for none) and
+--              ShowAt (the server time the switch lands: until then the other deck stays lit, MixShowDeck.litAt). On the
+--              venue's show Configuration (Kit.ShowVenues' Names.Config, beside Kit.ShowVenueAttr's DjSet and DjStand):
+--              ShowStands (the stands lit for the player who holds the decks, their indexes joined by Encoding.StandSeparator,
+--              such as "2,3"; nil while nobody does)
+--              On each Player: LineVenue (the id of the venue whose DJ line holds the player: waiting, called, on its
+--              decks or seated, MixVenueLine.holds; nil otherwise), written by that venue's line publisher (MixLinePublish)
+--   Encoding   StandSeparator (ShowStands' separator)
 --   Presence   how a venue's presence is tested: Room (the Building's MusicRooms, DalbitSound's RoomAt) or ShowVenue (the venue's
 --              show plan's Zone, DalbitClub's VenueAt)
 --   Analysis   which beat analysis a venue's decks read: Hall (DalbitClub.HallTrackData) or Show (DalbitClub.Show.TrackData)
@@ -26,7 +36,15 @@ local Word = table.freeze({
 	Hall = "HALL",
 	Hanmadang = "HANMADANG",
 })
-local Attr = table.freeze({ ShowDeck = "ShowDeck", ShowAt = "ShowAt" })
+local PanelTitle = table.freeze({
+	Hanmadang = "HANMADANG DECKS",
+})
+local DjWord = table.freeze({
+	Hanmadang = "HANMADANG DJ",
+})
+local Attr =
+	table.freeze({ ShowDeck = "ShowDeck", ShowAt = "ShowAt", ShowStands = "ShowStands", LineVenue = "LineVenue" })
+local Encoding = table.freeze({ StandSeparator = "," })
 local Presence = table.freeze({
 	Room = "Room",
 	ShowVenue = "ShowVenue",
@@ -45,7 +63,10 @@ local Hanmadang = table.freeze({
 return table.freeze({
 	Id = Id,
 	Word = Word,
+	PanelTitle = PanelTitle,
+	DjWord = DjWord,
 	Attr = Attr,
+	Encoding = Encoding,
 	Presence = Presence,
 	Analysis = Analysis,
 	Hanmadang = Hanmadang,

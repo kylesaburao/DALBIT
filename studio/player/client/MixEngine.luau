@@ -1,14 +1,18 @@
 --!strict
--- MixEngine: the hall player DJ's audio on this client (docs/detail-notes/61/dj-workflow.md section 3). While
--- ReplicatedStorage[MixNames.State.Name] (the HallMix Configuration) exists, it builds a local copy of both decks and
--- keeps it on the state: per deck an AudioPlayer, AudioPitchShifter, AudioEqualizer, low-pass and high-pass AudioFilter,
--- channel AudioFader and crossfader AudioFader, the last wired to what the hall zone's player is wired to (MusicFade.outputs),
--- so the MusicRooms fader still scales the mix. Each chain wire lives under its target node, so the Channel-to-Crossfader wire
--- is a child of the crossfader; the crossfader's output wires are tracked apart (Chain.outs) and only they are rewired. No Configuration: nothing is built and the hall's own music is untouched.
+-- MixEngine: the player DJ's audio on this client (docs/detail-notes/61/dj-workflow.md section 3), for the one venue this
+-- client is bound to (MixBound: the hall, or HANMADANG while the player is there or holds its line or decks). While that
+-- venue's state Configuration (its MixVenues names.state under ReplicatedStorage: HallMix for the hall) exists, it builds a
+-- local copy of both decks in the venue's chain folder (names.audio) and keeps it on the state: per deck an AudioPlayer,
+-- AudioPitchShifter, AudioEqualizer, low-pass and high-pass AudioFilter, channel AudioFader and crossfader AudioFader, the
+-- last wired to what the venue zone's player is wired to (MusicFade.outputs), so the zone's fader still scales the mix. A
+-- change of venue tears the chain down (its folder and the Player attributes below cleared) and builds the new venue's.
+-- Each chain wire lives under its target node, so the Channel-to-Crossfader wire is a child of the crossfader; the
+-- crossfader's output wires are tracked apart (Chain.outs) and only they are rewired. No Configuration: nothing is built
+-- and the venue's own music is untouched.
 -- The rules are MixAudioRules (pure); this module is the Roblox glue: it applies them when an attribute changes and on a
 -- Listener.CheckSeconds tick that lives as long as the scope. The chain sits in a local Folder under SoundService; nothing
 -- here replicates.
---   MixEngine.start(scope)                  watch for the Configuration and run for the scope's life
+--   MixEngine.start(scope)                  follow the bound venue (MixBound.watch) and its Configuration for the scope's life
 --   MixEngine.setHeadphone(deck, on, level) PHONES for a deck, local to this client: it is heard only while this player
 --                                           owns the deck and it is on, as a branch from the shifter's output (after the
 --                                           key-lock shifter, before the equalizer) to an AudioDeviceOutput at level 0..1
@@ -18,6 +22,11 @@
 --   MixEngine.errorAttribute(deck)          the attribute on the local Player holding that deck's error in ms (this copy's
 --                                           TimePosition minus the target, set each tick while the deck plays and cleared
 --                                           when it stops): what the two-client sync check reads
+--   MixEngine.deckPlayer(deck, container)   the deck's local AudioPlayer in a venue's chain (SoundService's folder named
+--                                           container, a MixVenues names.audio; the deck's folder, its Player node); nil
+--                                           while that chain isn't built (this client is bound to another venue, or the
+--                                           state isn't there), and nil warned for no such deck: what the venue rig's
+--                                           on-air source reads
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixEngine. Mirror of studio/player/client/MixEngine.luau in the project
 -- folder. Started by MixAudio.client.luau.
 local Players = game:GetService("Players")
@@ -26,6 +35,7 @@ local SoundService = game:GetService("SoundService")
 
 local Kit = require("../DalbitShared/Kit")
 local MixAudioRules = require("../DalbitMix/MixAudioRules")
+local MixBound = require("./MixBound")
 local MixConfig = require("../DalbitMix/MixConfig")
 local MixNames = require("../DalbitMix/MixNames")
 local MixState = require("../DalbitMix/MixState")
@@ -53,7 +63,7 @@ type Chain = {
 	startedAt: number?, -- the clock time the current track was set while it is still loading
 	failedAt: number?, -- the clock time the current track failed to load
 	phones: { fader: AudioFader, out: AudioDeviceOutput }?,
-	outs: { Wire }, -- the crossfader's wires to the hall's outputs, replaced whenever route() rewires
+	outs: { Wire }, -- the crossfader's wires to the venue zone's outputs, replaced whenever route() rewires
 }
 
 function MixEngine.errorAttribute(deck: string): string
@@ -62,6 +72,17 @@ end
 
 function MixEngine.loadAttribute(deck: string): string
 	return MixNames.Attr.key(deck, MixAudioRules.Names.LoadAttribute)
+end
+
+function MixEngine.deckPlayer(deck: string, container: string): AudioPlayer?
+	if table.find(MixNames.Deck.Ids, deck) == nil then
+		warn(WARN .. "deckPlayer: no deck " .. tostring(deck))
+		return nil
+	end
+	local folder = SoundService:FindFirstChild(container)
+	local chain = if folder ~= nil then folder:FindFirstChild(deck) else nil
+	local player = if chain ~= nil then chain:FindFirstChild(Node.Player) else nil
+	return if player ~= nil and player:IsA("AudioPlayer") then player else nil
 end
 
 local function phonesAttribute(deck: string): string
@@ -149,11 +170,9 @@ function MixEngine.start(scope: Scope.Scope)
 	local lowType, highType =
 		filterType(MixConfig.Audio.FilterTypes.Lowpass), filterType(MixConfig.Audio.FilterTypes.Highpass)
 	if windowSize == nil or lowType == nil or highType == nil then
-		warn(WARN .. "MixConfig names an unknown shifter window or filter type; the hall mix is not built")
+		warn(WARN .. "MixConfig names an unknown shifter window or filter type; no venue's mix is built")
 		return
 	end
-	local zone = MusicState.watch(MixConfig.Audio.HallZone)
-	scope:add(zone.destroy)
 	local warned: { [string]: boolean } = {}
 	local function warnOnce(reason: string)
 		if not warned[reason] then
@@ -162,36 +181,48 @@ function MixEngine.start(scope: Scope.Scope)
 		end
 	end
 
-	local session: Scope.Scope? = nil -- the built chain's lifetime: ends when the Configuration goes
-	local function run(config: Instance)
+	local session: Scope.Scope? = nil -- the built chain's lifetime: ends when the Configuration goes or the venue changes
+	local function run(config: Instance, entry: MixBound.Entry, zone: MusicState.Watch)
 		local mine = Scope.new()
 		session = mine
-		local folder = placed(Instance.new("Folder"), MixAudioRules.Names.Container, SoundService)
+		local folder = placed(Instance.new("Folder"), entry.names.audio, SoundService)
 		mine:add(folder)
+		mine:add(function()
+			for _, id in MixNames.Deck.Ids do
+				Players.LocalPlayer:SetAttribute(MixEngine.loadAttribute(id), nil)
+				Players.LocalPlayer:SetAttribute(MixEngine.errorAttribute(id), nil)
+			end
+		end)
 		local chains: { [string]: Chain } = {}
 		for _, id in MixNames.Deck.Ids do
 			chains[id] = build(id, folder, windowSize)
 			chains[id].lowpass.FilterType, chains[id].highpass.FilterType = lowType, highType
 		end
-		local hallPlayer: AudioPlayer? = nil
+		local zonePlayer: AudioPlayer? = nil
 		local outputs: { Instance } = {}
-		-- the crossfaders are wired to the hall player's targets, again when its player or a target changes
+		-- the crossfaders are wired to the venue zone player's targets, again when its player or a target changes
 		local function route()
-			local hall = zone.player()
-			if hall == nil then
-				warnOnce("the hall zone's player isn't on this client; the mix is not heard until it is")
+			local music = zone.player()
+			if music == nil then
+				warnOnce(
+					"the " .. entry.zone .. " zone's player isn't on this client; the mix is not heard until it is"
+				)
 				return
 			end
 			local alive: { boolean } = {}
 			for i, target in outputs do
 				alive[i] = target.Parent ~= nil
 			end
-			if MixAudioRules.routeIntact(hall == hallPlayer, alive) then
+			if MixAudioRules.routeIntact(music == zonePlayer, alive) then
 				return
 			end
-			hallPlayer, outputs = hall, MusicFade.outputs(hall)
+			zonePlayer, outputs = music, MusicFade.outputs(music)
 			if #outputs == 0 then
-				warnOnce("the hall zone's player has no outputs on this client yet; the mix is not heard until it does")
+				warnOnce(
+					"the "
+						.. entry.zone
+						.. " zone's player has no outputs on this client yet; the mix is not heard until it does"
+				)
 			end
 			for _, chain in chains do
 				for _, w in chain.outs do
@@ -289,7 +320,13 @@ function MixEngine.start(scope: Scope.Scope)
 		local function apply()
 			local state, bad = MixState.decode(config:GetAttributes())
 			if state == nil then
-				warnOnce("the HallMix state is unreadable (" .. tostring(bad) .. "); the mix keeps its last settings")
+				warnOnce(
+					"the "
+						.. entry.names.state
+						.. " state is unreadable ("
+						.. tostring(bad)
+						.. "); the mix keeps its last settings"
+				)
 				return
 			end
 			route()
@@ -332,21 +369,27 @@ function MixEngine.start(scope: Scope.Scope)
 		end)
 	end
 
-	local function watchFor(child: Instance)
-		if child.Name == MixNames.State.Name and session == nil then
-			run(child)
+	-- the bound venue's chain: built while its state is there, torn down when the venue changes
+	MixBound.watch(scope, function(entry: MixBound.Entry, bound: Scope.Scope)
+		local zone = MusicState.watch(entry.zone)
+		bound:add(zone.destroy)
+		local function watchFor(child: Instance)
+			if child.Name == entry.names.state and session == nil then
+				run(child, entry, zone)
+			end
 		end
-	end
-	scope:add(ReplicatedStorage.ChildAdded:Connect(watchFor))
-	scope:add(function()
-		if session ~= nil then
-			session:clean()
+		bound:add(ReplicatedStorage.ChildAdded:Connect(watchFor))
+		bound:add(function()
+			if session ~= nil then
+				session:clean()
+				session = nil
+			end
+		end)
+		local existing = ReplicatedStorage:FindFirstChild(entry.names.state)
+		if existing ~= nil then
+			run(existing, entry, zone)
 		end
 	end)
-	local existing = ReplicatedStorage:FindFirstChild(MixNames.State.Name)
-	if existing ~= nil then
-		run(existing)
-	end
 end
 
 return table.freeze(MixEngine)

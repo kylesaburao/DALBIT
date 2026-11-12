@@ -40,6 +40,7 @@ local ShowNames = require("../../client/Show/ShowNames")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local TrackData = require("../../client/Show/TrackData")
 local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
+local MixConfig = require("../../../services/ReplicatedStorage/DalbitMix/MixConfig")
 local kitSrc, stubsHostSrc = ...
 local Kit = require("../KitShim")(kitSrc, stubsHostSrc)
 
@@ -56,6 +57,8 @@ local RATE_FPS = 30
 local RATE_TOL = 1e-9
 -- seconds a rate is counted over: a rate is flashes a second
 local RATE_WINDOW = 1
+-- the fastest a player's deck plays (MixConfig): the tempo fader's top, a held nudge's bend and the listener's own bend
+local TOP_SPEED = (1 + MixConfig.Tempo.Range + MixConfig.Nudge.Bend) * (1 + MixConfig.Listener.BendMax)
 
 local passed, failed = 0, {}
 
@@ -219,11 +222,16 @@ end)
 -- one LED strip, its limiter key (the strips' hit test)
 local STRIP = "strip"
 local STRIP_KEYS = { [STRIP] = FlashGuard.emitterKey(RoomNames.RoomFamily.Architecture, STRIP) }
+-- the peak onsets a wall second over the whole track and their count, the song running speed song seconds a wall second
+-- (nil: 1) and written the speed write is told (nil: none)
 local function peakRate(
 	key: string,
 	event: boolean,
-	onset: (levels: VenueHeadLevels.Levels) -> boolean
+	onset: (levels: VenueHeadLevels.Levels) -> boolean,
+	speed: number?,
+	written: number?
 ): (number, number)
+	local rate = if speed ~= nil then speed else 1
 	local bus = RaveBuses.new()
 	local levels = VenueHeadLevels.new({
 		params = P,
@@ -241,9 +249,9 @@ local function peakRate(
 	local window = RATE_WINDOW
 	local times: { number } = {}
 	local most, was = 0, false
-	for i = 0, math.floor(TrackData[key].duration * RATE_FPS) do
+	for i = 0, math.floor(TrackData[key].duration / rate * RATE_FPS) do
 		local t = i / RATE_FPS
-		VenueHeadLevels.write(levels, bus, key, t, 1, false, event)
+		VenueHeadLevels.write(levels, bus, key, t * rate, 1, false, event, written)
 		local now = onset(levels)
 		if now and not was then
 			table.insert(times, t)
@@ -287,6 +295,70 @@ test("a beat flash's boost is the level's and no faster than Show.Flash.MaxRate,
 	truthy(VenueHeadLevels.flashBoost(levels, false, false) == nil, "a scene with no hit: none")
 	VenueHeadLevels.write(levels, bus, CLUB_KEY, START, 0, false, false)
 	truthy(VenueHeadLevels.flashBoost(levels, false, true) == nil, "Club: none, on a hit too")
+end)
+
+test("at the deck's top speed the heads' flashes stay at or under Show.Flash.MaxRate in wall time", function()
+	local function flashOf(levels: VenueHeadLevels.Levels): boolean
+		return VenueHeadLevels.flashBoost(levels, true, false) ~= nil
+	end
+	truthy(TOP_SPEED > 1, "the deck's top speed is above 1: " .. TOP_SPEED)
+	local top, count = 0, 0
+	for _, key in HARD_LIST do
+		if TrackData[key] ~= nil then
+			for _, event in { false, true } do
+				local rate, onsets = peakRate(key, event, flashOf, TOP_SPEED, TOP_SPEED)
+				truthy(rate <= SHOW.Flash.MaxRate, key .. "'s boost onsets peak at " .. rate .. " a wall second")
+				top, count = math.max(top, rate), count + onsets
+			end
+		end
+	end
+	truthy(count > 0, "the hard tracks have beat flashes")
+	print("TOP SPEED " .. TOP_SPEED .. ": BOOST peak " .. top .. " a wall second over " .. count .. " onsets")
+end)
+
+test("at speed 1 every output is the same as with no speed", function()
+	local function levelsOf(): VenueHeadLevels.Levels
+		return VenueHeadLevels.new({
+			params = P,
+			heads = HEADS,
+			hard = HARD,
+			tracks = TrackData,
+			tempo = Kit.ClubLife.Tempo,
+			cues = RaveShow.trackCues(SHOW.Cues, ClubWarn.new("venue_head_levels", function() end)),
+			flashMaxRate = SHOW.Flash.MaxRate,
+			emitters = FlashGuard.emitters(),
+			calmRate = SHOW.Flash.CalmRate,
+			flashOn = Kit.Detail.FLASH_ON,
+			warn = function() end,
+		})
+	end
+	local plain, one = levelsOf(), levelsOf()
+	local plainBus, oneBus = RaveBuses.new(), RaveBuses.new()
+	local frames = 0
+	for _, event in { false, true } do
+		for i = 0, math.floor(TrackData[HARD_KEY].duration * RATE_FPS) do
+			local t = i / RATE_FPS
+			VenueHeadLevels.write(plain, plainBus, HARD_KEY, t, 1, false, event)
+			VenueHeadLevels.write(one, oneBus, HARD_KEY, t, 1, false, event, 1)
+			local at = HARD_KEY .. " at " .. t
+			truthy(VenueHeadLevels.level(plain) == VenueHeadLevels.level(one), "the level, " .. at)
+			truthy(VenueHeadLevels.beat(plain) == VenueHeadLevels.beat(one), "the beat, " .. at)
+			truthy(
+				VenueHeadLevels.flashBoost(plain, true, false) == VenueHeadLevels.flashBoost(one, true, false),
+				"the boost, " .. at
+			)
+			for n = 1, HEADS do
+				truthy(
+					plainBus.heads[n] == oneBus.heads[n]
+						and plainBus.headWhite[n] == oneBus.headWhite[n]
+						and VenueHeadLevels.headFlashing(plain, n) == VenueHeadLevels.headFlashing(one, n),
+					"head " .. n .. ", " .. at
+				)
+			end
+			frames += 1
+		end
+	end
+	truthy(frames > 0, "frames compared")
 end)
 
 test("each head's beat flash passes its own limiter: a head refused shows none while the others flash", function()
@@ -404,6 +476,23 @@ test("the flash gate is the cap's: a drop inside the floor's gap flashes, one in
 	truthy(not flashing(levels, bus, START + inside), "a drop inside the cap's gap is left out")
 end)
 
+test("at the deck's top speed a drop inside the cap's wall gap is left out; told no speed it would flash", function()
+	local capGap = 1 / SHOW.Flash.MaxRate
+	-- a song gap over the cap's but under it at the top speed in wall time: capGap * TOP_SPEED song seconds
+	local between = capGap * (1 + TOP_SPEED) / 2
+	truthy(between / TOP_SPEED < capGap and Kit.Detail.FLASH_ON < between, "the gap sits inside the cap's wall gap")
+	local function flashing(levels: VenueHeadLevels.Levels, bus: any, t: number, speed: number?): boolean
+		VenueHeadLevels.write(levels, bus, HARD_KEY, t, 1, false, false, speed)
+		return VenueHeadLevels.flashBoost(levels, true, false) ~= nil
+	end
+	local bus, levels = twoDrops(between)
+	truthy(flashing(levels, bus, START, TOP_SPEED), "the first drop flashes")
+	truthy(not flashing(levels, bus, START + between, TOP_SPEED), "the second, inside the wall gap, is left out")
+	bus, levels = twoDrops(between)
+	truthy(flashing(levels, bus, START, nil), "told no speed: the first drop flashes")
+	truthy(flashing(levels, bus, START + between, nil), "told no speed: the second flashes, over the wall cap")
+end)
+
 test("the cones' grid counts the cap's gap, not the floor's", function()
 	local bus = RaveBuses.new()
 	local _, _, levels = rig({})
@@ -420,6 +509,18 @@ test("the cones' grid counts the cap's gap, not the floor's", function()
 		end
 	end
 	truthy(seen > 0, "the cones have a look")
+	-- at the deck's top speed the grid counts the cap's gap in wall time: TOP_SPEED times it in song time
+	seen = 0
+	for i = 0, FRAMES - 1 do
+		VenueHeadLevels.write(levels, bus, HARD_KEY, START + i * FRAME * TOP_SPEED, 1, false, true, TOP_SPEED)
+		local s: any = assert(VenueHeadLevels.state(levels), "the heads' State")
+		if s.coneLook ~= nil then
+			local wallStep = ClubRave.coneGrid(s.levelCones, P.cones, s.beatLen, TOP_SPEED / SHOW.Flash.MaxRate)
+			truthy(s.coneStep == wallStep, "the step at the top speed is the wall cap's: " .. tostring(s.coneStep))
+			seen += 1
+		end
+	end
+	truthy(seen > 0, "the cones have a look at the top speed")
 end)
 
 test("under reduce motion every head holds the Glow on every frame", function()

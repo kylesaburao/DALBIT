@@ -4,7 +4,8 @@
 --   Env<P>      what the server needs from outside, injected so offline tests drive it: the clock, the ticker, the state's
 --               publish, the request remote, the rating event, the hall tracks, the playlists seam, the hall claim and
 --               HYPE. P is the player type (a Roblox Player at runtime); idOf turns one into its UserId.
---   Deps<P>     Env plus MixLine's callbacks: onRated, onLouder, onFilled, onRequest, and an optional judge step (tests).
+--   Deps<P>     Env plus MixLine's callbacks: onRated, onLouder, onFilled, onRequest, an optional judge step (tests) and an optional
+--               sampled (the mix each tick until a release: MixVenue's show deck feed).
 --   Core<P>     the mutable state one MixDecks owns, passed to its helper modules.
 --   Decks<P>    the public API MixLine calls.
 -- Types: TrackInfo, Handed, Playlists, Env, Deps, Core, Decks, Arm, Pending, Ramp, FadePlan.
@@ -48,6 +49,8 @@ export type Deps<P> = {
 	onFilled: (deck: MixNames.DeckId) -> (),
 	onRequest: (player: P) -> (),
 	step: ((judge: MixJudge.Judge, sample: MixJudge.Sample) -> MixJudge.Event?)?, -- defaults to MixJudge.step
+	-- each tick until a release, after the judge: the mix as the server holds it and the tick's server time
+	sampled: ((mix: MixState.MixState, now: number) -> ())?,
 }
 export type Arm = { track: string, expires: number } -- a LOAD onto an audible deck waiting for its second press
 export type Pending<P> = { player: P, request: MixState.Request } -- a refused continuous value, applied on the next tick

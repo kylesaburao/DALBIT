@@ -339,7 +339,7 @@ test("the line chip: the hall's alone; Line from a fresh book, claimed or not, s
 			eq(row.state, WorkNames.State.Line, "the panel's view reads Line")
 		end
 	end
-	assert(WorkRules.seat(book, "p1", hall, "HallDj", 0, AT), "a called DJ's seat takes the hall's roster name")
+	assert(WorkRules.seat(book, "p1", hall, "HallDj", 0, AT, false), "a called DJ's seat takes the hall's roster name")
 	eq(WorkRules.state(book, hall), WorkNames.State.Line, "Line while a DJ seat holds it")
 	eq(W.JoinLine, W.Client.JoinLine, "the chip's word reaches the HUD")
 end)
@@ -348,14 +348,14 @@ test("seat: a DJ seat books beside a held name, never twice for a player, with s
 	-- catches a second DJ refused FULL on the one-name chip, or a player booked on two shifts
 	local book = WorkRules.new()
 	local hall = chipOf(chips, "HallDj")
-	local first = WorkRules.seat(book, "p1", hall, "HallDj", 0, AT)
+	local first = WorkRules.seat(book, "p1", hall, "HallDj", 0, AT, false)
 	assert(first ~= nil and first.seat == true and first.role == WorkNames.Role.Dj, "the first DJ seated as a Dj")
-	local again, why = WorkRules.seat(book, "p2", hall, "HallDj", 0, AT)
+	local again, why = WorkRules.seat(book, "p2", hall, "HallDj", 0, AT, false)
 	eq(again, nil, "the same name twice")
 	eq(why, WorkNames.Refusal.Full)
 	local name = string.format(WorkNames.SeatName, hall.id, 2)
-	assert(WorkRules.seat(book, "p2", hall, name, 0, AT) ~= nil, "the second DJ under a seat name")
-	local _, twice = WorkRules.seat(book, "p2", hall, string.format(WorkNames.SeatName, hall.id, 3), 0, AT)
+	assert(WorkRules.seat(book, "p2", hall, name, 0, AT, false) ~= nil, "the second DJ under a seat name")
+	local _, twice = WorkRules.seat(book, "p2", hall, string.format(WorkNames.SeatName, hall.id, 3), 0, AT, false)
 	eq(twice, WorkNames.Refusal.Shift, "one shift a player")
 	local ended = WorkRules.clockOut(book, "p2")
 	eq(if ended ~= nil then ended.name else nil, name, "clockOut ends the seat")
@@ -366,12 +366,12 @@ test("heir: the NPC a leaving DJ stepped aside stays aside for a seat still on t
 	local book = WorkRules.new()
 	local hall = chipOf(chips, "HallDj")
 	local seatB = string.format(WorkNames.SeatName, hall.id, 2)
-	assert(WorkRules.seat(book, "pA", hall, "HallDj", 0, AT), "A stepped the NPC aside")
-	assert(WorkRules.seat(book, "pB", hall, seatB, 0, AT), "B beside")
+	assert(WorkRules.seat(book, "pA", hall, "HallDj", 0, AT, false), "A stepped the NPC aside")
+	assert(WorkRules.seat(book, "pB", hall, seatB, 0, AT, false), "B beside")
 	local b = WorkRules.clockOut(book, "pB")
 	assert(b ~= nil, "B ends first")
 	eq(WorkRules.heir(book, hall, b), nil, "B held no NPC: nothing to hand over")
-	assert(WorkRules.seat(book, "pB", hall, seatB, 0, AT), "B again")
+	assert(WorkRules.seat(book, "pB", hall, seatB, 0, AT, false), "B again")
 	local a = WorkRules.clockOut(book, "pA")
 	assert(a ~= nil, "A ends")
 	eq(WorkRules.heir(book, hall, a), "pB", "B takes the NPC's place")
@@ -379,6 +379,47 @@ test("heir: the NPC a leaving DJ stepped aside stays aside for a seat still on t
 	assert(last ~= nil, "B ends")
 	last.name = "HallDj" -- as WorkShifts renames the heir's shift
 	eq(WorkRules.heir(book, hall, last), nil, "the last DJ gone: the NPC goes back")
+end)
+
+test("heir: a seat apart never takes the NPC's name, in either order (catches the hall's next DJ stalled)", function()
+	-- a hall DJ's shift ends while a stadium DJ sits on the same chip: the NPC goes back to the house, so the hall's next first
+	-- DJ finds it free to step aside; a hall seat beside still inherits, whichever seat was booked first
+	local hall = chipOf(chips, "HallDj")
+	local roster = hall.names[1]
+	local stadium = string.format(WorkNames.SeatName, hall.id, 3)
+	local beside = string.format(WorkNames.SeatName, hall.id, 2)
+
+	local book = WorkRules.new()
+	assert(WorkRules.seat(book, "pA", hall, roster, 0, AT, false), "the hall's first DJ stepped the NPC aside")
+	local apart = WorkRules.seat(book, "pS", hall, stadium, 0, AT, true)
+	assert(apart ~= nil and apart.apart == true, "the stadium DJ booked apart")
+	local a = WorkRules.clockOut(book, "pA")
+	assert(a ~= nil, "the hall DJ ends")
+	eq(WorkRules.heir(book, hall, a), nil, "the stadium seat takes no NPC's name")
+	eq(WorkRules.free(book, hall)[roster], true, "the NPC is free for the hall's next first DJ")
+	assert(WorkRules.seat(book, "pN", hall, roster, 0, AT, false), "the next first DJ steps the NPC aside")
+	local s = WorkRules.clockOut(book, "pS")
+	assert(s ~= nil, "the stadium DJ ends")
+	eq(WorkRules.heir(book, hall, s), nil, "a seat apart hands nothing on")
+
+	for _, apartFirst in { true, false } do
+		local both = WorkRules.new()
+		assert(WorkRules.seat(both, "pA", hall, roster, 0, AT, false), "A stepped the NPC aside")
+		if apartFirst then
+			assert(WorkRules.seat(both, "pS", hall, stadium, 0, AT, true), "the stadium seat first")
+			assert(WorkRules.seat(both, "pB", hall, beside, 0, AT, false), "the hall seat beside")
+		else
+			assert(WorkRules.seat(both, "pB", hall, beside, 0, AT, false), "the hall seat beside first")
+			assert(WorkRules.seat(both, "pS", hall, stadium, 0, AT, true), "the stadium seat")
+		end
+		local ended = WorkRules.clockOut(both, "pA")
+		assert(ended ~= nil, "A ends")
+		eq(
+			WorkRules.heir(both, hall, ended),
+			"pB",
+			"the hall seat beside inherits (apart first: " .. tostring(apartFirst) .. ")"
+		)
+	end
 end)
 
 test("CROSSFADE is the hall deck's alone: ECLIPSE's seat chip has none", function()

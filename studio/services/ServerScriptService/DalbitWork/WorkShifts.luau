@@ -9,10 +9,12 @@
 --   shifts.clockIn(player, chipId)  an OPEN chip the player may take (access.may), when the house has an entry free (no house
 --                                   running: the first free name); the panel closes. A chip reading Line (the line chip,
 --                                   always) the player may take goes to ctx.line instead: nothing is booked here
---   shifts.seat(player, chip, retireNpc) -> boolean   a DJ seat booked with no role lock and no OPEN check (DeckSeats'):
---                                   retireNpc takes the chip's free roster name from the house as clockIn does, else the
---                                   seat is named WorkNames.SeatName (chip id, UserId) and no NPC steps aside; then as
---                                   clockIn. False when the player is on a shift or the name is not to be had
+--   shifts.seat(player, chip, retireNpc, apart) -> boolean   a DJ seat booked with no role lock and no OPEN check
+--                                   (DeckSeats'): retireNpc takes the chip's free roster name from the house as clockIn
+--                                   does, else the seat is named WorkNames.SeatName (chip id, UserId) and no NPC steps
+--                                   aside; apart books it as another venue's seat, which never takes over the NPC's name
+--                                   (WorkRules.heir); then as clockIn. False when the player is on a shift or the name is
+--                                   not to be had
 --   shifts.clockOut(player, line, why?)   the shift ended, the NPC back (or kept aside for a DJ seat still on the chip:
 --                                   WorkRules.heir), the uniform off; line shows on the player's State;
 --                                   why (a WorkNames.ClockOutWhy, nil for a plain clock-out) goes with the ClockOut event
@@ -59,7 +61,7 @@ export type Ctx = {
 }
 export type Shifts = {
 	clockIn: (player: Player, chipId: string) -> (),
-	seat: (player: Player, chip: WorkConfig.Chip, retireNpc: boolean) -> boolean,
+	seat: (player: Player, chip: WorkConfig.Chip, retireNpc: boolean, apart: boolean) -> boolean,
 	clockOut: (player: Player, line: string?, why: string?) -> (),
 	renew: (player: Player, why: string?) -> (),
 	pass: () -> (),
@@ -171,7 +173,7 @@ function WorkShifts.new(ctx: Ctx): Shifts
 		begin(player, chip, shift)
 	end
 
-	local function seat(player: Player, chip: WorkConfig.Chip, retireNpc: boolean): boolean
+	local function seat(player: Player, chip: WorkConfig.Chip, retireNpc: boolean, apart: boolean): boolean
 		if state.book.shifts[player] ~= nil then
 			return false
 		end
@@ -185,8 +187,15 @@ function WorkShifts.new(ctx: Ctx): Shifts
 			)
 			return false
 		end
-		local shift, why =
-			WorkRules.seat(state.book, player, chip, name, workspace:GetServerTimeNow(), WorkState.rootAt(player))
+		local shift, why = WorkRules.seat(
+			state.book,
+			player,
+			chip,
+			name,
+			workspace:GetServerTimeNow(),
+			WorkState.rootAt(player),
+			apart
+		)
 		if shift == nil then
 			ctx.say(
 				"seat:" .. tostring(why),

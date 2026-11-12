@@ -10,7 +10,11 @@
 -- beat (the show's, brief 41 item 20): { bpm (the nominal tempo), at (seconds) -> beats since the grid's zero }. With
 -- env.grid giving one for the playing track, every move's place and lock is on it (DanceTempo.positionAt, steerAt) at
 -- its bpm; with no env.grid, or nil back (the Dancers switch off, no Track), the cue map's grid as before. A track's
--- tempo is Kit.ClubLife.Tempo's, else env.published's (the Tempo_<key> ClubLife publishes).
+-- tempo is Kit.ClubLife.Tempo's, else env.published's (the Tempo_<key> ClubLife publishes). Under tempo (env.music's
+-- speed, a player DJ's deck: song seconds per server second, nil or 1 the track's own) the dancers keep time: the track
+-- plays as one at its tempo times the speed, its song seconds over the speed in real seconds, so every rate is the speed
+-- times the track's own and every place stays on the song's beat (the cue map's grid becomes the same beat as a shared
+-- one); at speed 1 nothing changes.
 -- No Roblox API but the types and Random.new (ClubDance.lag's default, called only when no newRandom is given).
 -- ModuleScript at ServerScriptService.DalbitClub.DanceCrowd. Mirror of studio/club/DanceCrowd.luau in the project
 -- folder.
@@ -118,7 +122,7 @@ export type Env = {
 	tempo: Tempo,
 	rng: Random,
 	clock: () -> number,
-	music: () -> (string?, number?),
+	music: () -> (string?, number?, number?), -- the playing track's key, its song seconds and its speed (nil: 1)
 	eventOn: () -> boolean,
 	setAction: (Npc, Track?) -> (),
 	load: (Npc, string) -> Track?,
@@ -209,15 +213,53 @@ function Crowd.state(self: Crowd, npc: Npc): State
 end
 
 -- the playing track's key, its tempo (nil when unpublished; the shared beat's nominal one on it), seconds into it
--- and its shared beat (nil: the cue map's grid)
+-- and its shared beat (nil: the cue map's grid), each as heard under the music's speed (Crowd.tempoed)
 function Crowd.music(self: Crowd): (string?, number?, number?, Grid?)
 	local env = self.env
-	local key, seconds = env.music()
+	local key, seconds, speed = env.music()
 	local grid = if key ~= nil and env.grid ~= nil then env.grid(key) else nil
-	if grid ~= nil then
-		return key, grid.bpm, seconds, grid
+	local bpm = if grid ~= nil then grid.bpm elseif key ~= nil then self:bpmOf(key) else nil
+	return self:tempoed(key, bpm, seconds, grid, speed)
+end
+
+-- the music as heard at speed (song seconds per real second): unchanged at nil or 1; else its tempo times the speed, its
+-- seconds over the speed and its beat on the song's (the cue map's grid made a shared one from the first cue), so a rate
+-- is the speed times the track's own and a place stays on the song's beat. A speed that is no positive number is
+-- warned once and read as 1
+function Crowd.tempoed(
+	self: Crowd,
+	key: string?,
+	bpm: number?,
+	seconds: number?,
+	grid: Grid?,
+	speed: number?
+): (string?, number?, number?, Grid?)
+	if speed == nil or speed == 1 or key == nil or bpm == nil then
+		return key, bpm, seconds, grid
 	end
-	return key, if key ~= nil then self:bpmOf(key) else nil, seconds, nil
+	if not (speed > 0 and speed < math.huge) then
+		self:once("speed", "music speed " .. tostring(speed) .. " is no positive number: dancers at the track's own")
+		return key, bpm, seconds, grid
+	end
+	local song: Grid = if grid ~= nil then grid else self:cueGrid(key, bpm)
+	local heard: Grid = {
+		bpm = song.bpm * speed,
+		at = function(real: number): number?
+			return song.at(real * speed)
+		end,
+	}
+	return key, heard.bpm, if seconds ~= nil then seconds / speed else nil, heard
+end
+
+-- key's cue map grid as a shared beat at bpm: the beats since its first cue
+function Crowd.cueGrid(self: Crowd, key: string, bpm: number): Grid
+	local downbeat = self:downbeat(key)
+	return {
+		bpm = bpm,
+		at = function(seconds: number): number?
+			return (seconds - downbeat) * bpm / SECONDS_A_MINUTE
+		end,
+	}
 end
 
 -- key's tempo: Kit.ClubLife.Tempo's, else the published one (nil when neither names it)

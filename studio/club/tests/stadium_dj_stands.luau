@@ -90,6 +90,13 @@ test("a light's part: Play at the stage's stand, Dark at another stand there, Id
 	eq(StadiumDjStands.role(1, 3, 1, 2), ROLE.Dark, "another stand at the set")
 	eq(StadiumDjStands.role(2, 2, 1, 2), ROLE.Idle, "the same stand at the other set")
 	eq(StadiumDjStands.role(2, 1, 1, 2), ROLE.Idle, "another stand at the other set")
+	-- a player DJ between stands 2 and 3 (brief 61 item 148): both play, the set's others are dark, the other set idles
+	local held = { 2, 3 }
+	eq(StadiumDjStands.roleAmong(1, 2, 1, held), ROLE.Play, "the first stand held")
+	eq(StadiumDjStands.roleAmong(1, 3, 1, held), ROLE.Play, "the second stand held")
+	eq(StadiumDjStands.roleAmong(1, 1, 1, held), ROLE.Dark, "a stand beside them")
+	eq(StadiumDjStands.roleAmong(2, 2, 1, held), ROLE.Idle, "the other set")
+	eq(StadiumDjStands.roleAmong(1, 2, 1, { 2 }), StadiumDjStands.role(1, 2, 1, 2), "one stand: role's part")
 end)
 
 test("spotsOf: nil without a plan, its Spots, Sets or Floor's Centre; no stand with no set", function()

@@ -5,9 +5,9 @@
 -- ModuleScript at ServerScriptService.DalbitWork.DeckSeats.
 --
 --   DeckSeats.new(ctx) -> DeckHooks.WorkSeam   ctx: Ctx below
---   seat(player, chipId, retireNpc) -> boolean   a line chip (WorkConfig.Chips' line) only: true at once when the player is on
---                                 it already; a player on another shift is clocked out of it (the plain clock-out) first;
---                                 then ctx.seat books it (WorkShifts.seat). Every refusal is warned
+--   seat(player, chipId, retireNpc, apart) -> boolean   a line chip (WorkConfig.Chips' line) only: true at once when the
+--                                 player is on it already; a player on another shift is clocked out of it (the plain
+--                                 clock-out) first; then ctx.seat books it (WorkShifts.seat). Every refusal is warned
 --   unseat(player, line, outcome)  a DJ shift on a line chip ends: Completed and Forfeit clock out with that
 --                                 WorkNames.ClockOutWhy, Left with none (the plain clock-out); an unknown outcome is warned
 --                                 and ends as Left; off one it is warned and does nothing. A player who may not work the
@@ -32,7 +32,7 @@ local WorkRules = require("../../ReplicatedStorage/DalbitWork/WorkRules")
 export type Ctx = {
 	book: WorkRules.Book,
 	chipById: { [string]: WorkConfig.Chip },
-	seat: (player: Player, chip: WorkConfig.Chip, retireNpc: boolean) -> boolean, -- WorkShifts.seat
+	seat: (player: Player, chip: WorkConfig.Chip, retireNpc: boolean, apart: boolean) -> boolean, -- WorkShifts.seat
 	clockOut: (player: Player, line: string?, why: string?) -> (), -- WorkShifts.clockOut
 	renew: (player: Player, why: string?) -> (), -- WorkShifts.renew
 	mayRole: (player: Player, role: string) -> boolean, -- WorkAccess.mayRole
@@ -63,7 +63,7 @@ function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
 		return role ~= nil and ctx.mayRole(player, role)
 	end
 
-	local function seat(player: Player, chipId: string, retireNpc: boolean): boolean
+	local function seat(player: Player, chipId: string, retireNpc: boolean, apart: boolean): boolean
 		local chip = ctx.chipById[chipId]
 		if chip == nil or chip.line ~= true then
 			ctx.say("seat:" .. chipId, MODULE .. "a DJ seat asked on " .. chipId .. ", which is no line chip; refused")
@@ -75,7 +75,7 @@ function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
 		elseif shift ~= nil then
 			ctx.clockOut(player, nil, nil)
 		end
-		return ctx.seat(player, chip, retireNpc)
+		return ctx.seat(player, chip, retireNpc, apart)
 	end
 
 	-- the ClockOut reason of a Completed close: none for a player who may not work the role (item 79)

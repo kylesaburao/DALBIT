@@ -92,6 +92,7 @@ export type Playing = {
 	length: number,
 	start: number,
 	nextStart: unknown, -- the NextStart attribute as published (the readers check it is a number)
+	speed: number?, -- song seconds per server second (a player DJ's deck, DalbitMix's DeckPlaying); nil: 1, the house's
 }
 
 -- the drop signal's payload (dropLoop)

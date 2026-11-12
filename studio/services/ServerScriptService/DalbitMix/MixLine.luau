@@ -13,6 +13,10 @@
 --                             when the player leaves the server and ShiftEnded from DeckHooks' stopped callback): the rules
 --                             decide the outcome once (MixLineRules.seatEnded), so the order two ends arrive in changes nothing;
 --                             for a player gone from the server (MixLineRules.gone) their disc mark, notice and turn result go
+--                             any seat end leaves the booth: after every act, seat end and tick, each player who held a seat
+--                             (MixLineRules.seatOf: a phase other than Off) before it and holds none after is carried off
+--                             through deps.carryOff (absent: nobody is moved), however the seat ended; a rollover that closes
+--                             and opens a seat in one act keeps its player on the booth
 --   seatOf(id)                the player's seat record (MixLineRules.Seat: phase, slot, earns), a copy
 --   setInHall(id, inHall)     the one in or out of the music area event (Mix.server feeds it when the player's venue changes)
 --   tick()                    the clocks (the 30 s on air, the call-up, the vote, the invite, the area absence), the AFK stamp
@@ -207,10 +211,34 @@ function MixLine.new(deps: Deps): MixLine
 	local line = ctx.line
 	MixLineRules.setLongestTrack(line, deps.longestTrackSeconds)
 
-	-- runs one of the rules' acts: its events are applied, then the view is published
+	-- the players who hold a seat now, in any phase but Off
+	local function seated(): { [number]: boolean }
+		local ids: { [number]: boolean } = {}
+		for id in line.seats do
+			ids[id] = true
+		end
+		return ids
+	end
+
+	-- any seat end leaves the booth: each of `before` who holds no seat now is carried off
+	local function carryEnded(before: { [number]: boolean })
+		local carryOff = deps.carryOff
+		if carryOff == nil then
+			return
+		end
+		for id in before do
+			if MixLineRules.seatOf(line, id).phase == MixLineRules.SeatPhase.Off then
+				carryOff(id)
+			end
+		end
+	end
+
+	-- runs one of the rules' acts: its events are applied, a seat it ended is carried off, then the view is published
 	local function act(rules: (now: number) -> { Event })
 		local now = deps.now()
+		local before = seated()
 		MixLineApply.run(ctx, rules(now), now)
+		carryEnded(before)
 		publish(ctx, now)
 	end
 
@@ -273,7 +301,9 @@ function MixLine.new(deps: Deps): MixLine
 		end,
 		seatEnded = function(id, why)
 			local now = deps.now()
+			local before = seated()
 			MixLineApply.run(ctx, MixLineRules.seatEnded(line, id, why, now), now)
+			carryEnded(before)
 			if MixLineRules.gone(why) then
 				ctx.marks[id], ctx.notices[id], ctx.results[id], ctx.kept[id] = nil, nil, nil, nil
 			end

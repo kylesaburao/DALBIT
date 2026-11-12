@@ -1,9 +1,15 @@
 --!strict
--- Offline test of the mix's state a venue's clients read (studio/club/DjMix.luau). Run from the repo root:
+-- Offline test of the mix's state a venue's clients read (studio/club/DjMix.luau), the mix's end at a player DJ's deck speed
+-- through DalbitMix's DeckPlaying. Run from the repo root:
 --     luau studio/club/tests/djmix.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local ClubLifeNames = require("../ClubLifeNames")
+local DeckMath = require("../../services/ReplicatedStorage/DalbitMix/DeckMath")
+local DeckPlaying = require("../../services/ReplicatedStorage/DalbitMix/DeckPlaying")
 local DjMix = require("../DjMix")
+local MixConfig = require("../../services/ReplicatedStorage/DalbitMix/MixConfig")
+local MixNames = require("../../services/ReplicatedStorage/DalbitMix/MixNames")
+local MixState = require("../../services/ReplicatedStorage/DalbitMix/MixState")
 
 local passed, failed = 0, 0
 local function test(name: string, fn: () -> ())
@@ -64,6 +70,26 @@ test("the mix's end is due once a start, never while paused", function()
 	eq(DjMix.step(mix, nil, 100, false), false, "published for this start")
 	eq(DjMix.step(mix, NEW, 300, false), true, "due again at a new start")
 end)
+
+test(
+	"a deck at the top of its tempo range publishes the mix's end when the deck reaches it (catches speed 1 assumed)",
+	function()
+		local d = MixState.empty().decks[MixNames.Deck.A]
+		d.track, d.pos, d.anchor, d.tempo, d.playing = "TestTrack", 30, 100, MixConfig.Tempo.Range, true
+		local p = assert(
+			DeckPlaying.of(d, 110, function()
+				return 200
+			end),
+			"a Playing"
+		)
+		local mix, written = fresh()
+		DjMix.publishEnd(mix, p.start, 64, p.speed)
+		local reaches = d.anchor + (64 - d.pos) / DeckMath.speed(d) -- the server time the deck plays song second 64
+		if math.abs((written.End :: number) - reaches) > 1e-9 then
+			error("the end is at " .. tostring(written.End) .. ", the deck reaches it at " .. reaches)
+		end
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
