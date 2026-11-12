@@ -1,2 +1,3 @@
-Fusion v0.3-beta (https://github.com/dphfox/Fusion, tag v0.3-beta, src/), vendored unedited by brief 61 item 184.
+Fusion v0.3-beta (https://github.com/dphfox/Fusion, git tag v0.3-beta, its src/ folder), vendored unedited by brief 61 item 184.
+v0.3-beta is the latest release: the repository has no stable 0.3 tag (its tags are v0.1-beta, v0.2-beta, v0.3-beta).
 Never edit these files; upgrade by replacing the folder at a new pinned tag.
