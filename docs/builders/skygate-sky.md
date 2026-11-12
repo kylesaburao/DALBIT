@@ -13,15 +13,15 @@ fully detailed at the level of furniture and construction detail as the moonligh
 - **Files (once b6's skeleton lands):** `tools/rs/seoul-facades/src/game/fitout/skygate_sky.rs`, its folder and
   `tests/fitout_skygate_sky.rs`.
 - **Brief and plan:** `docs/detail-notes/64/fitout-brief.md`; `docs/detail-notes/64/fitout/skygate-sky/plan.md` with
-  four renders beside it.
+  five renders beside it.
 - **Worktree and branch:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-skygate-sky`, `skygate-sky-64-plan`.
 - **Sibling:** skygate-lobby (the ground hall).
 
 ## State (2026-11-12, step 1: survey and plan, no code)
 
 - **Live:** nothing of skygate-sky's.
-- **Plan:** about 21,770 parts, 359 Lights and 372 Seats over the nine stops (six terraces 18,126; the park floor
-  3,644). The judge loop's rounds and the plan's sha are in the step report to the director.
+- **Plan:** about 25,180 parts, 331 Lights and 468 Seats over the nine stops (six terraces 21,672; the park floor
+  3,512). The judge loop's rounds and the plan's sha are in the step report to the director.
 - **Waiting on:** the director's release; the user's word on the three listed choices; b6's skeleton, its item 30.3
   frames (lobby positions) and its answer on signs.
 
