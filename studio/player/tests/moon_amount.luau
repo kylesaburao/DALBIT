@@ -18,7 +18,9 @@ local ADVANCE = 0.6 -- a stand-in measure's px per character per px of size (any
 local passed, failed = 0, {}
 
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function()
+		fn()
+	end)
 	if ok then
 		passed += 1
 		print("PASS  " .. name)
