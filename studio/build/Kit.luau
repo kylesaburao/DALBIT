@@ -9415,9 +9415,10 @@ Kit.StadiumBreath = table.freeze({
 })
 -- The players' DJ lines (brief 61 items 70 to 72, 153.1 and 159; DalbitMix): MusicAreaAttribute is the Player attribute the
 -- server (DalbitMix's Mix) keeps true, every MixLineConfig.Tick, while the player's character is in a music area with a DJ
--- line (the hall's music zone, MixConfig.Audio.HallZone; ECLIPSE and HANMADANG join with their lines), and nil elsewhere;
--- the DJ LINE disc shows by it (EdgePresence). Read by DalbitMix and its clients, no Build.
-Kit.DjLine = { MusicAreaAttribute = "InMusicArea" }
+-- line (the hall's music zone, MixConfig.Audio.HallZone; ECLIPSE and HANMADANG join with their lines) and the player is not
+-- on its decks (MixLineDisc.shown: the DJ, a B2B guest and the outgoing DJ use the DJ panel), and nil otherwise; the DJ
+-- LINE disc, EdgeName in Kit.Display.EdgeButtons, shows by it (EdgePresence). Read by DalbitMix and its clients, no Build.
+Kit.DjLine = { MusicAreaAttribute = "InMusicArea", EdgeName = "DjLine" }
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are
 -- DjScreenLevels'). Read by that client alone, no Build. Spacing is the house's, in the screens' SurfaceGui px.
 Kit.DjScreens = {
@@ -14330,7 +14331,7 @@ Kit.Food = {
 		AwayRingWidth = 3,
 		-- px (at the HUD scale) across the screen copy, ring included; inside the edge disc's ButtonSize cell it stands in
 		AwayScreenSize = 12 * Kit.Display.Unit,
-		-- the copy's name in Kit.Display.EdgeButtons (the top disc, after PHOTO)
+		-- the copy's name in Kit.Display.EdgeButtons (over PHOTO and DECKS)
 		EdgeName = "Away",
 		-- LocalPlayer attribute true while the copy shows (Kit.Display.EdgePresence)
 		EdgeShownAttribute = "AwayRingShown",
@@ -14890,8 +14891,8 @@ Kit.Display.EdgePresence = Kit.Display.EdgePresence
 	.. Kit.Display.EdgeDecks
 	.. "="
 	.. Kit.Display.EdgeDecksAttribute
--- the away timer's screen copy stands among the right-edge discs (EdgeSlot), the last one up the column, present only
--- while its LocalPlayer attribute is true (Kit.Food.Place.EdgeShownAttribute)
+-- the away timer's screen copy stands among the right-edge discs (EdgeSlot), over DECKS, present only while its
+-- LocalPlayer attribute is true (Kit.Food.Place.EdgeShownAttribute)
 Kit.Display.EdgeButtons = Kit.Display.EdgeButtons .. "," .. Kit.Food.Place.EdgeName
 Kit.Display.EdgePresence = Kit.Display.EdgePresence
 	.. ","
@@ -14902,6 +14903,14 @@ assert(
 	Kit.Food.Place.AwayScreenSize <= Kit.Display.ButtonSize,
 	"Kit.Food.Place.AwayScreenSize: wider than an edge disc"
 )
+-- the DJ LINE disc (brief 61 item 159, Kit.DjLine.EdgeName) stands among the right-edge discs (EdgeSlot), the last one up
+-- the column, present only while Kit.DjLine.MusicAreaAttribute is true: in a music area with a DJ line and off its decks
+Kit.Display.EdgeButtons = Kit.Display.EdgeButtons .. "," .. Kit.DjLine.EdgeName
+Kit.Display.EdgePresence = Kit.Display.EdgePresence
+	.. ","
+	.. Kit.DjLine.EdgeName
+	.. "="
+	.. Kit.DjLine.MusicAreaAttribute
 -- Table detail near the player (brief 22 items 22 and 25; docs/detail-notes/6b/interfaces.md, "Item 22: TableDetail"):
 -- the server keeps each table's setting and food as TableItems entries (Configurations, no parts) and one slab Part per
 -- grill piece; each client builds an entry in full while its table (or, at a table judged per entry, the entry) is

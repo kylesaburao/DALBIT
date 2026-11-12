@@ -3,7 +3,8 @@
 -- values: Kit.Display.EdgeButtons and EdgePresence, Kit.Display's spacing (TargetSpacing among it) and scale clamp,
 -- Kit.Player's touch jump button rule (the rail over the jump button on a touch phone),
 -- Kit.Atmosphere.Panel.EdgeName (the STAFF disc, only staff have it), Kit.ClubLife.Client.EdgeName (the DANCE
--- disc, always present) and Kit.Display.EdgeDecks (the hall DJ panel's DECKS disc, while the player owns a deck); a stand-in Player for the presence helpers
+-- disc, always present), Kit.Display.EdgeDecks (the hall DJ panel's DECKS disc, while the player owns a deck) and
+-- Kit.DjLine.EdgeName (the DJ LINE disc, while in a music area off the decks); a stand-in Player for the presence helpers
 -- and the edge panels (EdgeSlot.panel, and the DJ panel's MixPanelEdge); and that every Settings Configuration attribute
 -- the gear's panel reads by name (studio/player/client/SettingsNames.luau's Attr) is a Kit.Settings.Client key.
 -- Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as studio/lifts/tests/hud.luau's).
@@ -86,9 +87,11 @@ local P = Kit.Display
 local LISTED: string = Kit.Display.EdgeButtons
 local AWAY: string = Kit.Food.Place.EdgeName
 local DECKS: string = Kit.Display.EdgeDecks
--- the six discs always on offer: the list less the DECKS disc (only while the player owns a hall deck) and the away copy
+local DJLINE: string = Kit.DjLine.EdgeName
+-- the six discs always on offer: the list less the DECKS disc (only while the player owns a hall deck), the DJ LINE disc
+-- (only while in a music area off the decks) and the away copy
 -- (only while a player is away), each with its own test below
-local EDGE: string = string.sub(LISTED, 1, #LISTED - #DECKS - #AWAY - 2)
+local EDGE: string = string.sub(LISTED, 1, #LISTED - #DECKS - #AWAY - #DJLINE - 3)
 local PRESENCE: string = Kit.Display.EdgePresence
 local STAFF: string = Kit.Atmosphere.Panel.EdgeName
 local DANCE: string = Kit.ClubLife.Client.EdgeName
@@ -235,10 +238,13 @@ local function check(
 end
 
 test(
-	"the list: bottom-up SETTINGS, STAFF, DANCE, EMOTE, MOON, PHOTO, DECKS, then the away copy, each named by its Kit block",
+	"the list: SETTINGS, STAFF, DANCE, EMOTE, MOON, PHOTO, DECKS, the away copy, DJ LINE, each named by its Kit block",
 	function()
 		truthy(EDGE == "Settings,Staff,Dance,Emote,Moon,Photo", "EdgeButtons is " .. LISTED)
-		truthy(LISTED == EDGE .. "," .. DECKS .. "," .. AWAY, "DECKS over PHOTO, the away copy last: " .. LISTED)
+		truthy(
+			LISTED == EDGE .. "," .. DECKS .. "," .. AWAY .. "," .. DJLINE,
+			"DECKS, the away copy, DJ LINE: " .. LISTED
+		)
 		local order = string.split(EDGE, ",")
 		truthy(order[1] == Kit.Settings.Client.EdgeSelf, "the gear first")
 		truthy(order[2] == STAFF, "STAFF right on top of the gear")
@@ -254,7 +260,7 @@ test(
 	end
 )
 
-test("presence: STAFF, DECKS and the away copy come and go by their attributes, every other disc stays", function()
+test("presence: STAFF, DECKS, the away copy and DJ LINE come and go by their attributes, the rest stay", function()
 	local map = EdgeSlot.presence(PRESENCE)
 	truthy(map[STAFF] == Kit.Atmosphere.Staff.attribute, "STAFF by the staff attribute")
 	truthy(map[DANCE] == nil, "DANCE always present")
@@ -262,7 +268,8 @@ test("presence: STAFF, DECKS and the away copy come and go by their attributes, 
 	for _ in map do
 		count += 1
 	end
-	truthy(count == 3, "only STAFF, DECKS and the away copy come and go")
+	truthy(count == 4, "only STAFF, DECKS, the away copy and DJ LINE come and go")
+	truthy(map[DJLINE] == Kit.DjLine.MusicAreaAttribute, "DJ LINE by the music-area attribute")
 	truthy(map[AWAY] == Kit.Food.Place.EdgeShownAttribute, "the away copy by its attribute")
 	truthy(map[DECKS] == Kit.Display.EdgeDecksAttribute, "DECKS by its attribute")
 	-- a stand-in Player: its attributes, and a change signal per attribute that records its connections
@@ -698,12 +705,12 @@ local MATRIX: { { w: number, h: number, insets: Insets } } = {
 }
 
 -- Prints one line per screen: the scale, the columns and the rows each holds, and the gap used.
-test("all eight discs (STAFF, DECKS and the away copy up) fit the screen-size matrix, apart and inside", function()
+test("all nine discs (STAFF, DECKS, the away copy, DJ LINE up) fit the screen-size matrix, apart and inside", function()
 	local count = #string.split(LISTED, ",")
 	for _, m in MATRIX do
 		local discs, h, s = check(LISTED, true, m.w, m.h, nil, m.insets)
 		local where = m.w .. "x" .. m.h
-		truthy(#discs == count, "all eight placed at " .. where)
+		truthy(#discs == count, "all nine placed at " .. where)
 		local columns = 0
 		for _, d in discs do
 			columns = math.max(columns, d.slot.column)

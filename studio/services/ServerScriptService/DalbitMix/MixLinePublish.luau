@@ -2,14 +2,19 @@
 -- MixLinePublish: writes what the line shows to the clients (Roblox glue over MixLineView's plain data). The hall's strip is the
 -- attributes MixLineNames.Strip names on one Configuration (MixLineNames.State: ReplicatedStorage.HallMixLine); each player's own
 -- view is the Player attributes MixLineNames.Mine names. A value that did not change is not written, and a player who is no longer
--- in the view has their attributes cleared. Requires MixLineNames and MixLineView (types).
---   MixLinePublish.new(config, playerOf) -> (strip, mine) -> ()     config: the Configuration; playerOf: a user id's Player, nil when
---                                                                   they have left
+-- in the view has their attributes cleared. The DJ LINE panel's part (MixLinePanel.Published) is the attributes
+-- MixLineNames.PanelHall names on the same Configuration and PanelMine names on each Player: the bar and turn result go with the
+-- view, and a player's disc mark (MarkAt) stays written while they are in the server. Requires MixLineNames, MixLinePanel and
+-- MixLineView (types).
+--   MixLinePublish.new(config, playerOf) -> (strip, mine, panel) -> ()     config: the Configuration; playerOf: a user id's Player,
+--                                                                          nil when they have left
 -- ModuleScript at ServerScriptService.DalbitMix.MixLinePublish.
 local MixLineNames = require("../../ReplicatedStorage/DalbitMix/MixLineNames")
+local MixLinePanel = require("../../ReplicatedStorage/DalbitMix/MixLinePanel")
 local MixLineView = require("../../ReplicatedStorage/DalbitMix/MixLineView")
 
 local Strip, Mine = MixLineNames.Strip, MixLineNames.Mine
+local PanelHall, PanelMine = MixLineNames.PanelHall, MixLineNames.PanelMine
 
 local MixLinePublish = {}
 
@@ -46,18 +51,41 @@ local function writeMine(player: Instance, mine: MixLineView.Mine?)
 	write(player, Mine.BarEndsAt, if mine ~= nil then mine.barEndsAt else nil)
 end
 
+local function writeExtra(player: Instance, extra: MixLinePanel.Extra?)
+	write(player, PanelMine.BarredUntil, if extra ~= nil then extra.barredUntil else nil)
+	write(player, PanelMine.TurnResult, if extra ~= nil then extra.turnResult else nil)
+	write(player, PanelMine.TurnResultEndsAt, if extra ~= nil then extra.turnResultEndsAt else nil)
+end
+
+-- the panel's hall part, and every player's disc mark (never cleared here: a mark goes with its player)
+local function writePanel(config: Instance, panel: MixLinePanel.Published, playerOf: (id: number) -> Player?)
+	write(config, PanelHall.NextName, panel.hall.nextName)
+	write(config, PanelHall.NextMore, panel.hall.nextMore)
+	for id, markAt in panel.marks do
+		local player = playerOf(id)
+		if player ~= nil then
+			write(player, PanelMine.MarkAt, markAt)
+		end
+	end
+end
+
 function MixLinePublish.new(
 	config: Instance,
 	playerOf: (id: number) -> Player?
-): (strip: MixLineView.Strip, mine: { [number]: MixLineView.Mine }) -> ()
+): (
+	strip: MixLineView.Strip,
+	mine: { [number]: MixLineView.Mine },
+	panel: MixLinePanel.Published
+) -> ()
 	local shown: { [number]: boolean } = {}
-	return function(strip, mine)
+	return function(strip, mine, panel)
 		writeStrip(config, strip)
 		for id in shown do
 			if mine[id] == nil then
 				local player = playerOf(id)
 				if player ~= nil then
 					writeMine(player, nil)
+					writeExtra(player, nil)
 				end
 				shown[id] = nil
 			end
@@ -66,9 +94,11 @@ function MixLinePublish.new(
 			local player = playerOf(id)
 			if player ~= nil then
 				writeMine(player, view)
+				writeExtra(player, panel.mine[id])
 				shown[id] = true
 			end
 		end
+		writePanel(config, panel, playerOf)
 	end
 end
 

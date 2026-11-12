@@ -211,6 +211,13 @@ GOOD SET and GREAT SET both bump `greatSets` through `ProfileApi.bump` ("good se
 - **The result:** DJ SKIPPED or VOTE FAILED, shown in the hall for 3 s.
 - **What a pass does to the decks:** the same as section 4's case 1 without a guest. The DJ's controls lock at once. The louder deck plays out under the house to its end (item 71's "the playing track finishes"), the other fades out over 4 s, and the next DJ is called up. REMOVE DJ by staff does the same.
 
+**The DJ LINE disc and panel (item 159; the logic is built, the look waits for its boards, item 163.2).**
+- **The disc:** a DJ LINE disc on the right rail (`EdgeSlot`, the last in `Kit.Display.EdgeButtons`), shown while the player is in a music area with a DJ line and isn't on its decks: the DJ, a B2B guest and the outgoing DJ use the DJ panel (`MixLineDisc.shown`). The server publishes it as `Kit.DjLine.MusicAreaAttribute`, the disc's `EdgePresence` attribute, each tick. DECKS shows only to a deck owner, so the two never show together beyond that tick, and at most eight discs stand on the rail.
+- **The panel** (`MixLinePanel.model`), one edge panel like the rest, in rows: who's next (NEXT JOON +2; nothing names the DJ), the player's place with LEAVE DJ LINE, or the call-up's YOU'RE UP, TAKE THE DECKS with its clock, or JOIN DJ LINE, or while barred a disabled DJ LINE BACK IN 14:20; a running vote's SKIP DJ? YES NO and its clock (the tally and clock once voted); SKIP DJ while a vote may start and none runs or shows its result; the result (DJ SKIPPED, VOTE FAILED); the B2B invite (B2B WITH <HOST>, ACCEPT, DECLINE and its clock); the notice (MISSED, BACK OF DJ LINE; LEFT THE DJ LINE; UNLOCK).
+- **The pending ring** (`MixLineDisc`): these line events stamp the player's disc mark (the Player attribute `MixLineMarkAt`, the event's server time): a vote's start and its shown result (every listener in the hall but the DJ and guest), a call-up, a miss, a drop for a second miss or for the hall left too long, a B2B invite (its guest) and a turn's end (the DJ and guest; not a rollover). The player's own presses mark nothing. The ring shows while the mark is newer than the last time the panel opened or closed and the panel is shut, so opening clears it and an event while it is open is seen with it. The mark stays while the player is in the server, so a line holder dropped out of the hall finds the ring on their return.
+- **Cards:** only two events show a card of their own, the call-up's TAKE THE DECKS and the player's own turn end (the set word, or SKIPPED or LEFT EARLY by the turn's outcome); everything else is the ring.
+- **Published for it:** on `HallMixLine`, `PanelNextName` and `PanelNextMore`; on each player, `MixLineBarredUntil` (a skipped DJ's bar end), `MixLineTurnResult` and `MixLineTurnResultEndsAt` (their own last turn's outcome, for the set word's 15 s), `MixLineMarkAt`; and the notices MISSED, BACK OF DJ LINE (a first miss) and LEFT THE DJ LINE (a second miss, or over 60 s out of the hall) for 3 s. A player told of a miss or a drop, or with a turn result showing, stays in the published view while it shows.
+
 **NPC crowd.**
 - **On CLEAN:** NPC guests in the hall within 40 studs of DJ_FRONT raise a glass (the `Toast` gesture), staggered over 0 to 1.5 s, and the HYPE cheer plays once through `Hype_Dj`.
 - **On SMOOTH:** the glasses only.
@@ -369,6 +376,7 @@ Definitions from that level:
   - `DeckMath` (anchor, position, loops, SYNC, key-lock pitch);
   - `MixJudge` (levels, the measures, ratings and set words);
   - `LineRules` (the line, turns, the cap, handover, B2B, the vote and bars);
+  - `MixLineDisc` (the DJ LINE disc's presence, pending ring and cards) and `MixLinePanel` (the DJ LINE panel's rows and what the server publishes for it);
   - `MixBeat` (moved here from mb2-mix's server copy): the one beat lookup over `ClubBeat` and HallTrackData, used by the server's judge and the client's meter and waveform alike.
 - **Server:**
   - `Mix.server` (wiring);
@@ -383,7 +391,7 @@ Definitions from that level:
 **Hall presence.** A player is in the hall while their character stands in the hall's music zone, by the rule each client's `MusicRooms` hears the music by: the louder of the two floors, then the first zone on it whose `Room<i>` rects hold the player (the pure `RoomAt` in `ReplicatedStorage.DalbitSound`), else that floor's Rest zone. The hall is the main floor's Rest, so it takes in the lobby, the kitchen, core-side dining and the portal, and not the dining rooms or the east wing.
 - `MixPresence` (server, pure) applies that rule inside the Building's box (the plate, from the dance pit to the deck's top), so a player above or below the Building (the Sky Garden, the street) is out.
 - `MixLineProbe.presence` reads the Building's `MusicRooms` once and answers per venue zone, so ECLIPSE and HANMADANG plug in their own zone or test (item 148.4). Without `MusicRooms`, or for a zone it doesn't carry, every player counts as in, with one warning.
-- Every tick `Mix.server` feeds it to `MixLine` (the 60 s drop, the SKIP DJ voters and the B2B guests) and publishes it as the Player attribute `Kit.DjLine.MusicAreaAttribute`: true while in a music area with a DJ line, nil elsewhere. The DJ LINE disc (item 159) shows by it.
+- Every tick `Mix.server` feeds it to `MixLine` (the 60 s drop, the SKIP DJ voters and the B2B guests) and publishes the DJ LINE disc's presence (item 159) as the Player attribute `Kit.DjLine.MusicAreaAttribute`: true while in a music area with a DJ line and off its decks (`MixLineDisc.shown`), nil otherwise.
 - A player with no character is out.
 
 `MusicRooms` (studio/build) moves onto `RoomAt` at its owner's next Build turn, under the merge rule.

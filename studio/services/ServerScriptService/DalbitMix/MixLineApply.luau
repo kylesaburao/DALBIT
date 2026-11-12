@@ -4,7 +4,8 @@
 -- Requires the rules, the judge (setWord), MixLineView (the SetCard type) and MixLineTypes. State lives in the Ctx MixLine passes in.
 --   MixLineApply.run(ctx, events, now)      applies the events in order, then each follow-up they cause (a refused seat rolls the
 --       player back out of the turn; a take the decks refuse unseats them and calls them again at the head of the line), then settles
---       the house hold: once MixHallRelease.due, the hall is released at the held deck's end (decks:release)
+--       the house hold: once MixHallRelease.due, the hall is released at the held deck's end (decks:release), then stamps `now` as
+--       the DJ LINE disc's mark of each player the events mark (MixLineDisc.marks)
 --   MixLineApply.rated(ctx, deckId, rating, owners)   a rated blend: it joins the turn's ratings, pays a JOB to each owner
 --       who may (the line is the only payer: at most Turn.Songs a turn) and tells the crowd on CLEAN or SMOOTH
 -- What each event does to the decks and the shift book (docs/detail-notes/61/dj-workflow.md sections 1 and 4):
@@ -31,11 +32,14 @@
 --                  from the turn's end): a Completed turn's set word and its grades, SKIPPED for a Forfeit, LEFT EARLY for a Left
 --                  or Short; the SHIFT pay (deps.pay.shift, the player's multiplier applied) when a Completed turn pays the
 --                  player SHIFT, and the sum of deps.pay.job for each JOB the shift book paid (each rounded as the profile
---                  credits it). A B2B guest who left the decks before the end is no turn player: no card. A Completed
+--                  credits it); each is shown their turn's Outcome name (the DJ LINE panel's TurnResult) for the same time. A B2B guest
+--                  who left the decks before the end is no turn player: no card. A Completed
 --                  turn with a GOOD or GREAT SET bumps the stat and fires the Goals bus for each paid player; the turn's players are unseated with the outcome (Short is a Left: it pays no SHIFT); a rollover renews each player's shift through
 --                  hooks.renew (absent or refused: the player is unseated and seated again), a handover gives the decks to the next DJ, otherwise the house takes the decks back
 --   SongCounted    a house fill is a ROUGH song in the turn's ratings
 --   VotePassed, VoteFailed (too few yes)   the strip's result words for MixConfig.Vote.ResultSeconds
+--   Missed         the player's notice MISSED, BACK OF DJ LINE for MixLineConfig.Notice.Seconds
+--   Dropped        for a second miss or out of the hall, the player's notice LEFT THE DJ LINE for MixLineConfig.Notice.Seconds
 --   Refused        a warning with the player and the reason, once per reason
 -- ModuleScript at ServerScriptService.DalbitMix.MixLineApply. Tested through tests/mix_line.luau, tests/mix_line_place.luau and
 -- tests/mix_line_rear.luau.
@@ -43,6 +47,7 @@ local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
 local MixHallRelease = require("../../ReplicatedStorage/DalbitMix/MixHallRelease")
 local MixJudge = require("../../ReplicatedStorage/DalbitMix/MixJudge")
 local MixLineConfig = require("../../ReplicatedStorage/DalbitMix/MixLineConfig")
+local MixLineDisc = require("../../ReplicatedStorage/DalbitMix/MixLineDisc")
 local MixLineNames = require("../../ReplicatedStorage/DalbitMix/MixLineNames")
 local MixLineRules = require("../../ReplicatedStorage/DalbitMix/MixLineRules")
 local MixLineSpot = require("../../ReplicatedStorage/DalbitMix/MixLineSpot")
@@ -342,6 +347,9 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 	local renewed: { [number]: boolean } = {}
 	for _, id in members do
 		earned[id] = ctx.earns[id] == true
+		if event.outcome ~= nil then
+			ctx.results[id] = { word = event.outcome, endsAt = now + MixLineConfig.SetWord.Seconds }
+		end
 		ctx.sets[id] = setCard(ctx, id, event.outcome, word, now)
 		if word == SetWord.GreatSet or word == SetWord.GoodSet then
 			payGoodSet(ctx, id, word)
@@ -396,6 +404,22 @@ local function onVote(ctx: Ctx, event: Event, now: number)
 	end
 end
 
+-- a miss or a drop the player did not choose: their notice says so
+local function onLineNotice(ctx: Ctx, event: Event, now: number)
+	local id = event.id
+	local word: string? = nil
+	if event.kind == Kind.Missed then
+		word = Words.Missed
+	elseif event.reason == Reason.Missed or event.reason == Reason.OutOfHall then
+		word = Words.LeftLine
+	end
+	if id ~= nil and word ~= nil then
+		local endsAt = now + MixLineConfig.Notice.Seconds
+		ctx.notices[id] = { word = word, endsAt = endsAt }
+		ctx.kept[id] = endsAt
+	end
+end
+
 local function onRefused(ctx: Ctx, event: Event)
 	local who = if event.id ~= nil and event.id ~= 0 then ctx.deps.nameOf(event.id) else ""
 	ctx.deps.say(
@@ -432,6 +456,8 @@ local function handle(ctx: Ctx, event: Event, now: number, more: { Event })
 		end
 	elseif kind == Kind.VotePassed or kind == Kind.VoteFailed then
 		onVote(ctx, event, now)
+	elseif kind == Kind.Missed or kind == Kind.Dropped then
+		onLineNotice(ctx, event, now)
 	elseif kind == Kind.Refused then
 		onRefused(ctx, event)
 	end
@@ -462,6 +488,9 @@ function MixLineApply.run(ctx: Ctx, events: { Event }, now: number)
 		at += 1
 	end
 	settle(ctx, now)
+	for _, id in MixLineDisc.marks(ctx.line, pending) do
+		ctx.marks[id] = now
+	end
 end
 
 function MixLineApply.rated(ctx: Ctx, deckId: string, rating: string, owners: { number })
