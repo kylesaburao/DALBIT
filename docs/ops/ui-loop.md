@@ -121,6 +121,14 @@ as built, built differently or missing; spec items and code alone never count as
   - MOON balance captures in Studio: `game.Players.LocalPlayer:SetAttribute("MoonBalanceFixture", 5000)`
     (`Kit.MoonPanel.BalanceFixtureAttribute`, `ProfileState`) shows that balance for the affordable, confirm and GIFT TO
     states; it writes no DataStore, the server still refuses a buy its real balance can't pay, and `nil` restores.
+  - Non-staff captures in Studio: the place's owner is staff, which the server marks once at join (`SkyStaff` sets the
+    player's `Kit.Atmosphere.Staff.attribute` true) and the profile reads on the server, so a client attribute changes
+    nothing. Once the sky panel's disc shows, run `execute_luau` on the Play **Server** datamodel:
+    `local Kit = require(game.ReplicatedStorage.DalbitShared.Kit) game.Players:GetPlayers()[1]:SetAttribute(Kit.Atmosphere.Staff.attribute, nil)`.
+    The profile server takes off the equips of items the player doesn't own and publishes the non-staff view (no staff
+    equips or multiplier, the sky panel's disc leaves the rail); no game code changes. Setting it `true` again restores
+    staff but not those equips (stop Play for a clean session); a Studio session without API access (SAVING OFF) can't
+    save the change.
 - In the same run, a script walks the open screen's GuiObjects at each viewport and fails on any two visible
   interactive or text elements whose AbsolutePosition and AbsoluteSize boxes overlap, or that leave their pane: the
   engine's real layout is a pass/fail check, not only a picture (the user, 2026-11-11: "why are there so many faults
