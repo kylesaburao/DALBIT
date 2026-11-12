@@ -4,7 +4,8 @@
 //! (`g_plate_east`, `:5123`), less the cuts. The south row of the grown rect lies wholly south of the east run, since
 //! that run spans only a footprint's y range grown by SETBACK and `east_lawn`. So the grown rect's east edge is the
 //! furthest east x1 of a plate on the least y0. The east run's plates lie east of that edge and the rest lie west of
-//! it; a plate across it is a page error. The bounds are the western plates' span, shrunk by `reach`.
+//! it; a plate across it is a page error. The bounds are the western plates' span, shrunk by `reach`; the run east is
+//! the eastern plates' span ([`plates_east`]).
 
 use luaupage::Map;
 
@@ -51,4 +52,19 @@ pub fn district_bounds(t: &Map, reach: f64) -> Result<PlanRect, SiteError> {
         |s, p| [s[0].min(p[0]), s[1].min(p[1]), s[2].max(p[2]), s[3].max(p[3])],
     );
     Ok([span[0] + reach, span[1] + reach, span[2] - reach, span[3] - reach])
+}
+
+/// The span of the plates east of the grown rect's east edge: DistrictPlan's run east (its plates tile it less the cuts
+/// inside it), or `None` when no plate lies there.
+pub fn plates_east(t: &Map) -> Result<Option<PlanRect>, SiteError> {
+    let all = plates(t)?;
+    let Some(edge) = east_edge(&all) else {
+        return Ok(None);
+    };
+    Ok(all
+        .iter()
+        .filter(|p| p[0] >= edge)
+        .fold(None, |s: Option<PlanRect>, p| {
+            Some(s.map_or(*p, |s| [s[0].min(p[0]), s[1].min(p[1]), s[2].max(p[2]), s[3].max(p[3])]))
+        }))
 }

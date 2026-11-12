@@ -71,6 +71,9 @@ pub struct District {
     pub walk_ends: [f64; 2],
     /// `g_district_bounds()`: the district's bounds (the GROUND plates' bounds less `reach`).
     pub bounds: PlanRect,
+    /// The span of the ground's plates east of the grown bounds' east edge (DistrictPlan's run east, `g_plate_east`
+    /// on the footprints it was built from), or `None`: where the district already lays ground east of the plate.
+    pub plates_east: Option<PlanRect>,
     /// The StreetKit dimensions.
     pub street: StreetDims,
     /// `roadways()`: every street's roadway rect, in STREETS order (the checks' `site.plate_cuts_roads`).

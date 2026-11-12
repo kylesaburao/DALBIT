@@ -74,6 +74,24 @@ pub fn rows(s: &SiteView, rules: &Rules) -> Result<Vec<(f64, f64)>, SiteError> {
     Ok(ys.windows(2).map(|w| (w[0], w[1])).collect())
 }
 
+/// The span `a..b` across the band `ya..yb` as rects no longer than `max_part`, from `a` (`lawn`'s run).
+#[must_use]
+pub fn runs(a: f64, b: f64, (ya, yb): (f64, f64), max_part: f64) -> Vec<Rect> {
+    let mut out = Vec::new();
+    let mut a = a;
+    while b - a > LAWN_RUN_EPS {
+        let e = b.min(a + max_part);
+        out.push(Rect::new(
+            Vec2::new((a + e) / 2.0, (ya + yb) / 2.0),
+            (e - a) / 2.0,
+            (yb - ya) / 2.0,
+            0.0,
+        ));
+        a = e;
+    }
+    out
+}
+
 fn turf(rect: Rect, z: (f64, f64)) -> Slab {
     Slab {
         rect,
@@ -110,18 +128,9 @@ pub fn lawn(s: &SiteView, rules: &Rules) -> Result<Vec<Slab>, SiteError> {
             let hw = (big_r * big_r - dy * dy).sqrt();
             cuts.push((c.x - hw, c.x + hw));
         }
-        for (a0, b) in free_spans(x0, s.east_x1(ya, yb), &cuts, MIN_PIECE) {
-            let mut a = a0;
-            while b - a > LAWN_RUN_EPS {
-                let e = b.min(a + rules.max_part);
-                let r = Rect::new(
-                    Vec2::new((a + e) / 2.0, (ya + yb) / 2.0),
-                    (e - a) / 2.0,
-                    (yb - ya) / 2.0,
-                    0.0,
-                );
+        for (a, b) in free_spans(x0, s.east_x1(ya, yb), &cuts, MIN_PIECE) {
+            for r in runs(a, b, (ya, yb), rules.max_part) {
                 out.push(turf(r, (rules.paving.road_z, z)));
-                a = e;
             }
         }
     }
