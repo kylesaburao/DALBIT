@@ -20,6 +20,10 @@
 //!   `f`, or `i + 1` when the piece wraps the outline ([`ElementMap::rooms`]); a tree or plant to its blob's element; a ceiling panel to
 //!   [`ceiling_panel`]; a lobby to [`models::Floor::slot`].
 //!
+//! A show run is its own element ([`crate::game::show`]): [`ElementMap::assign_runs`] moves each played line piece from
+//! its facade element to its run's, the one override of the rule above, so its lowered parts ship in the run's Model.
+//! The piece keeps its slot (where it sits), and its id becomes the run's.
+//!
 //! [`models`] writes each element's Models rows.
 
 pub mod classify;
@@ -36,10 +40,11 @@ pub use error::ElementError;
 
 use crate::Result;
 pub use kind::{Kind, LevelOfDetail, Slot, StreamMode, Streaming};
-pub use models::{ElementModels, Floor, Unwritten, lift_path, model_name, write_models};
+pub use models::{ElementModels, Floor, Unwritten, lift_path, model_name, write_models, write_run_model};
 pub use slices::{At, Slice, Slices};
 
 use crate::game::RowFlags;
+use crate::game::show::{ShowOut, play_of_box, play_of_ring};
 use crate::names::{ElementId, Mat};
 use crate::study::{PieceTag, Prim, Tower};
 
@@ -55,9 +60,9 @@ const PARK_SIDE: [u32; 2] = [0, 1];
 /// One piece placed: its slot, id and flags.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Placed {
-    /// The slot.
+    /// The slot: where the piece sits.
     pub slot: Slot,
-    /// The element id.
+    /// The element id: its slot's, or its show run's ([`ElementMap::assign_runs`]).
     pub id: ElementId,
     /// The flags.
     pub flags: RowFlags,
@@ -225,12 +230,37 @@ impl ElementMap {
     }
 
     /// The number of pieces in each element.
-    pub fn counts(&self) -> BTreeMap<Slot, usize> {
+    pub fn counts(&self) -> BTreeMap<ElementId, usize> {
         let mut out = BTreeMap::new();
         for p in self.placed.values() {
-            *out.entry(p.slot).or_insert(0) += 1;
+            *out.entry(p.id).or_insert(0) += 1;
         }
         out
+    }
+
+    /// Moves each piece of `show`'s runs to its run's element. A run's piece must be one this map placed, that
+    /// [`play_of_box`] or [`play_of_ring`] gives the run's role, and in no other run; anything else is an error.
+    pub fn assign_runs(&mut self, show: &ShowOut) -> Result<()> {
+        for run in &show.runs {
+            for part in &run.parts {
+                let bad = ElementError::RunPiece {
+                    tag: part.tag,
+                    run: run.element,
+                };
+                let Some(placed) = self.placed.get_mut(&part.tag) else {
+                    return Err(bad.into());
+                };
+                if placed.id == run.element {
+                    continue;
+                }
+                let plays = play_of_box(placed.mat, &part.tag).or_else(|| play_of_ring(placed.mat, &part.tag));
+                if plays != Some(run.role) || placed.id.kind().is_none() {
+                    return Err(bad.into());
+                }
+                placed.id = run.element;
+            }
+        }
+        Ok(())
     }
 }
 

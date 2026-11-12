@@ -18,7 +18,8 @@ pub enum FacadeError {
         /// The key read.
         key: String,
     },
-    /// An element id that isn't of the form `towers.<tower>.<kind>.<b>.<f>.<t>` or `towers.<tower>`: the text read.
+    /// An element id that isn't of the form `towers.<tower>.<kind>.<b>.<f>.<t>`, `towers.<tower>` or
+    /// `towers.<tower>.show.<role>.<n>`: the text read.
     ElementId(String),
     /// A data file cut from the study (`data/`) that doesn't hold what its reader expects.
     Data {
@@ -50,7 +51,8 @@ impl fmt::Display for FacadeError {
             Self::UnknownKey { table, key } => write!(f, "{table}: no key {key:?}"),
             Self::ElementId(text) => write!(
                 f,
-                "{text:?} is not an element id (towers.<tower>.<kind>.<b>.<f>.<t> or towers.<tower>)"
+                "{text:?} is not an element id (towers.<tower>.<kind>.<b>.<f>.<t>, towers.<tower> or \
+                 towers.<tower>.show.<role>.<n>)"
             ),
             Self::Data { file, detail } => write!(f, "data/{file}: {detail}"),
             Self::Lower(err) => write!(f, "the lowering: {err}"),

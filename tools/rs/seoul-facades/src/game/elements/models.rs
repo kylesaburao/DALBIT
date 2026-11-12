@@ -6,7 +6,8 @@
 //!
 //! An element's Model name is its id's kind and indices joined by [`NAME_SEP`] (`slice-2-5-11`): stable, derived from
 //! the id (its Meta sourceId), and free of `/`, `|`, newlines, a leading `(` and the paths' `.`. A lobby is named by
-//! its floor and the container by its tower's key, as the paths need.
+//! its floor and the container by its tower's key, as the paths need; a show run's Model by its run id
+//! ([`write_run_model`]), as today's are (no lift path runs through it).
 //!
 //! The row writer's Models rows carry `atomic`, `persistent` and `default` and no level of detail, so [`write_models`]
 //! writes Nonatomic as `default` and leaves `LevelOfDetail` unset, and returns each as an [`Unwritten`].
@@ -17,7 +18,8 @@ use seoul_core::rows::{ElementWriter, Ref, Stream};
 use super::error::ElementError;
 use super::kind::{Kind, LevelOfDetail, Slot, StreamMode};
 use crate::Result;
-use crate::names::named_enum;
+use crate::game::show::run_id;
+use crate::names::{ElementId, ElementPart, named_enum};
 
 /// The separator of an element Model's name parts.
 pub const NAME_SEP: char = '-';
@@ -134,6 +136,29 @@ pub fn write_models(w: &mut ElementWriter, slot: &Slot, container: Ref) -> Resul
         element,
         lift_lobby,
         heads,
+        unwritten,
+    })
+}
+
+/// Writes a show run's Model into its element's writer `w`, in `container` (the tower's container Model's reference):
+/// named by its run id ([`run_id`]), as today's run Models are, and streaming as decor does ([`Kind::Detail`]: its
+/// lines are decor rows), its level of detail returned as [`Unwritten`].
+pub fn write_run_model(w: &mut ElementWriter, run: &ElementId, container: Ref) -> Result<ElementModels> {
+    let ElementPart::ShowRun { role, n } = run.part else {
+        return Err(ElementError::NotARun(*run).into());
+    };
+    let streaming = Kind::Detail.streaming();
+    let stream = match streaming.mode {
+        StreamMode::Persistent => Stream::Persistent,
+        StreamMode::Atomic => Stream::Atomic,
+        StreamMode::Nonatomic => Stream::Default,
+    };
+    let unwritten = streaming.lod.map(Unwritten::LevelOfDetail).into_iter().collect();
+    let element = model(w, &run_id(run.tower.key(), role, n), container, stream)?;
+    Ok(ElementModels {
+        element,
+        lift_lobby: None,
+        heads: None,
         unwritten,
     })
 }

@@ -75,7 +75,7 @@ fn count_the_elements() {
              with {n_parts} parts",
             tower.display_name(),
             counts.len(),
-            most_pieces.id().unwrap(),
+            most_pieces,
             parts.len(),
             parts.values().sum::<usize>(),
             most_parts

@@ -1,6 +1,7 @@
 //! Element ids (the plan's section 3): an element is one tower's slice (block or segment `b`, face `f`, tier `t`) or one
 //! named assembly, with the id `towers.<tower>.<kind>.<b>.<f>.<t>`, `<tower>` being the tower's [`TowerKey::key`]; the
-//! tower's container Model, which every other element's Model sits in, is the element `towers.<tower>`, with no kind.
+//! tower's container Model, which every other element's Model sits in, is the element `towers.<tower>`, with no kind;
+//! one show run (its played line pieces, in its own Model) is the element `towers.<tower>.show.<role>.<n>`.
 //! The id keys the element's fingerprint and its cache entry, so it is stable across runs, and each id has one text.
 //!
 //! Page assembly (`seoul_core::assemble`) writes elements in the order of their `seoul_core` ids, which order as
@@ -23,6 +24,20 @@ pub const ELEMENT_SEP: char = '.';
 const ELEMENT_PARTS: usize = 6;
 /// The parts of a container's id: the root and the tower.
 const CONTAINER_PARTS: usize = 2;
+/// The parts of a show run's id: the root, the tower, [`SHOW_KIND`], the role and the run's number.
+const SHOW_PARTS: usize = 5;
+/// A show run's id's third part, where an element's kind stands.
+pub const SHOW_KIND: &str = "show";
+
+named_enum! {
+    /// A show line's role (`seoul_towerkit_values.py`'s `SHOW_ROLES`, in its order).
+    pub enum ShowRole {
+        /// The cool line along an eave's lifted lip (`SHOW_EAVE`).
+        Eave => "eave_line",
+        /// The cool line up a chamfer (`SHOW_CHAMFER`).
+        Chamfer => "chamfer_line",
+    }
+}
 
 named_enum! {
     /// What an element is: a facade slice or one of the named assemblies.
@@ -72,6 +87,13 @@ pub enum ElementPart {
         /// The tier.
         t: u32,
     },
+    /// A show run: `towers.<tower>.show.<role>.<n>`, `n` its number within its tower and role (its run id's).
+    ShowRun {
+        /// The role.
+        role: ShowRole,
+        /// The run's number.
+        n: u32,
+    },
 }
 
 /// An element's id, its `Display` form one of the module's two shapes; `FromStr` reads it back.
@@ -100,10 +122,18 @@ impl ElementId {
         }
     }
 
-    /// Its kind; `None` for a container.
+    /// The id of `tower`'s show run `n` of `role`.
+    pub const fn show_run(tower: TowerKey, role: ShowRole, n: u32) -> Self {
+        Self {
+            tower,
+            part: ElementPart::ShowRun { role, n },
+        }
+    }
+
+    /// Its kind; `None` for a container or a show run.
     pub const fn kind(&self) -> Option<ElementKind> {
         match self.part {
-            ElementPart::Container => None,
+            ElementPart::Container | ElementPart::ShowRun { .. } => None,
             ElementPart::Element { kind, .. } => Some(kind),
         }
     }
@@ -122,6 +152,7 @@ impl fmt::Display for ElementId {
         match self.part {
             ElementPart::Container => Ok(()),
             ElementPart::Element { kind, b, f: face, t } => write!(f, "{sep}{kind}{sep}{b}{sep}{face}{sep}{t}"),
+            ElementPart::ShowRun { role, n } => write!(f, "{sep}{SHOW_KIND}{sep}{role}{sep}{n}"),
         }
     }
 }
@@ -142,7 +173,6 @@ impl FromStr for ElementId {
         if parts.len() == CONTAINER_PARTS {
             return Ok(Self::container(tower));
         }
-        let [_, _, kind, b, f, t] = <[&str; ELEMENT_PARTS]>::try_from(parts).map_err(|_| bad())?;
         let index = |part: &str| -> Result<u32, FacadeError> {
             // Only the canonical decimal form, so every id has one text.
             let value: u32 = part.parse().map_err(|_| bad())?;
@@ -152,6 +182,18 @@ impl FromStr for ElementId {
                 Err(bad())
             }
         };
+        if parts.len() == SHOW_PARTS {
+            let [_, _, show, role, n] = <[&str; SHOW_PARTS]>::try_from(parts).map_err(|_| bad())?;
+            if show != SHOW_KIND {
+                return Err(bad());
+            }
+            return Ok(Self::show_run(
+                tower,
+                ShowRole::from_key(role).ok_or_else(bad)?,
+                index(n)?,
+            ));
+        }
+        let [_, _, kind, b, f, t] = <[&str; ELEMENT_PARTS]>::try_from(parts).map_err(|_| bad())?;
         let kind = ElementKind::from_key(kind).ok_or_else(bad)?;
         Ok(Self::new(tower, kind, index(b)?, index(f)?, index(t)?))
     }
@@ -169,14 +211,21 @@ mod tests {
         let container = ElementId::container(TowerKey::SkyGate);
         assert_eq!(container.to_string(), "towers.SkyGate");
         assert_eq!(container.to_string().parse::<ElementId>(), Ok(container));
+        let run = ElementId::show_run(TowerKey::Needle, ShowRole::Chamfer, 12);
+        assert_eq!(run.to_string(), "towers.Needle.show.chamfer_line.12");
+        assert_eq!(run.to_string().parse::<ElementId>(), Ok(run));
     }
 
     #[test]
     fn a_container_orders_before_its_towers_elements() {
         for tower in [TowerKey::Gust, TowerKey::Needle, TowerKey::SkyGate] {
             let container = ElementId::container(tower);
-            for kind in ElementKind::ALL {
-                let id = ElementId::new(tower, *kind, 0, 0, 0);
+            let runs = ShowRole::ALL.iter().map(|role| ElementId::show_run(tower, *role, 1));
+            for id in ElementKind::ALL
+                .iter()
+                .map(|kind| ElementId::new(tower, *kind, 0, 0, 0))
+                .chain(runs)
+            {
                 assert!(container < id, "{container} after {id}");
                 assert!(container.to_string() < id.to_string(), "{container} after {id} as text");
             }
@@ -197,6 +246,10 @@ mod tests {
             "towers.Gust.slice.01.0.0",
             "towers.Gust.slice.0.0.0.0",
             "towers.Gust.slice.-1.0.0",
+            "towers.Gust.show.eave_line",
+            "towers.Gust.show.eave_line.01",
+            "towers.Gust.show.rim_line.1",
+            "towers.Gust.slice.eave_line.1",
         ] {
             assert_eq!(
                 text.parse::<ElementId>(),
