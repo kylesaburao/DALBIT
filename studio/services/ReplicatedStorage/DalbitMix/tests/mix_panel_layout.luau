@@ -460,6 +460,22 @@ test(
 	end
 )
 
+-- BC-DJ-22: the left scales with the panel (the Metrics board's 1920 x 1080 row: left 34 at 1.4), and a scaled panel keeps
+-- clear of the rail
+test("geometry: the full panel's left is Full.Left at its scale, and it stays left of the rail", function()
+	for _, case in CASES do
+		local r = layout(case.w, case.h, case.kind)
+		if r.mode == Mode.Full then
+			local full = MixPanelConfig.Full
+			expect(math.abs(r.panel.x - full.Left * r.scale) < EPS, `{case.name}: left {r.panel.x} at scale {r.scale}`)
+			expect(
+				r.panel.x + r.panel.w <= case.w - MixPanelFit.clear(DISPLAY, nil) + EPS,
+				`{case.name}: into the rail`
+			)
+		end
+	end
+end)
+
 test("overlap: no two elements overlap, containers aside, at every size and tab", function()
 	eachState(false, function(case, result)
 		local names = result.order
