@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>MOON panel, worst case</title>
+<title>MOON panel wide, worst case</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -16,58 +16,14 @@ button{font-family:inherit;font-weight:500;text-transform:uppercase}
 </style>
 </helmet>
 <div style="width: 1280px; height: 720px; box-sizing: border-box; position: relative; overflow: hidden; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; line-height: 16px;">
-<div style="position: absolute; inset: 0; background: #101214;"></div>
-<div style="position: absolute; left: 0; top: 0; width: 1280px; height: 58px; display: flex; align-items: center; padding-left: 16px; box-sizing: border-box; color: rgba(222,228,236,.2);">ROBLOX MENU BAR</div>
-<div style="position: absolute; left: 180px; width: 380px; top: 4px; color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.04em;">Worst case: a 7-digit balance, the longest catalogue name (22 letters) on a card and in the pane, a 5-digit price.</div>
-<div aria-label="Right-edge disc column" style="position: absolute; right: 16px; top: 157px; display: flex; flex-direction: column; gap: 16px;"><div aria-label="SETTINGS" style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;"></div><div aria-label="MOON" style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid #DEE4EC; background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#DEE4EC" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></div><div aria-label="DANCE" style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;"></div><div aria-label="EMOTE" style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;"></div><div aria-label="PHOTO" style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;"></div><div aria-label="MENU" style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;"></div></div><section aria-label="MOON panel" style="position: absolute; left: 16px; top: 74px; width: 1168px; height: 630px; box-sizing: border-box; padding: 20px; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 12px; display: flex; flex-direction: column;">
-<div style="display: flex; align-items: center; gap: 32px; height: 56px; flex: none;">
-<div style="display: flex; align-items: baseline; gap: 16px;"><span style="font-size: 12px; letter-spacing: 0.16em; color: #DEE4EC; white-space: nowrap;">MOON</span><span style="font-size: 56px; line-height: 56px; letter-spacing: 0.01em;">9,999,999</span></div>
-<div style="display: flex; align-items: center; gap: 8px;"><div role="tablist" aria-label="MOON tabs" style="display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(222,228,236,.06); border: 2px solid rgba(222,228,236,.1);">
-<sc-for list="{{tabs}}" as="tb" hint-placeholder-count="7"><button type="button" role="tab" aria-selected="{{tb.sel}}" style="height: 44px; padding: 0 16px; border-radius: 22px; border: none; background: {{tb.fill}}; color: {{tb.ink}}; outline: {{tb.focus}}; outline-offset: 4px; font-size: 12px; letter-spacing: 0.04em;">{{tb.label}}</button></sc-for>
-</div></div>
-<div style="flex-grow: 1;"></div>
-
-</div>
-<div style="height: 12px; flex: none;"></div><div style="height: 1px; background: rgba(222,228,236,.18); flex: none;"></div><div style="height: 12px; flex: none;"></div>
-<div style="display: flex; gap: 16px; flex-grow: 1; min-height: 0;">
-<nav aria-label="Slots" role="tablist" aria-orientation="vertical" style="width: 152px; flex: none; display: flex; flex-direction: column; overflow: hidden; position: relative; padding-right: 8px; box-sizing: border-box;">
-<sc-for list="{{slots}}" as="s" hint-placeholder-count="13"><button type="button" role="tab" aria-selected="{{s.sel}}" style="height: 44px; flex: none; padding: 0 8px 0 12px; border-radius: 22px; border: none; background: {{s.fill}}; color: {{s.ink}}; outline: {{s.focus}}; outline-offset: -2px; font-size: 12px; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; gap: 8px;"><span>{{s.label}}</span><sc-if value="{{s.isNew}}" hint-placeholder-val="{{false}}"><span style="height: 20px; box-sizing: border-box; padding: 0 4px; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid rgba(222,228,236,.4); color: #DEE4EC; font-size: 12px; letter-spacing: 0.04em;">NEW</span></sc-if></button></sc-for>
-<div aria-hidden="true" style="position: absolute; left: 0; right: 8px; bottom: 0; height: 48px; background: linear-gradient(180deg, rgba(20,22,24,0), rgba(20,22,24,1)); pointer-events: none;"></div>
-<div aria-hidden="true" style="position: absolute; right: 0; top: 0; width: 2px; height: 452px; border-radius: 1px; background: rgba(222,228,236,.4);"></div>
-</nav><div style="position: relative; flex: none; overflow: hidden; box-sizing: border-box; padding: 8px 16px 8px 8px; margin: -8px 0 -8px -8px; width: 596px;">
-<div style="display: flex; flex-direction: column; gap: 8px;">
-<div style="display: flex; justify-content: space-between; align-items: center; height: 16px; flex: none;"><span style="font-size: 12px; letter-spacing: 0.16em; color: #DEE4EC; white-space: nowrap;">CUP</span><span style="font-size: 12px; letter-spacing: 0.16em; color: rgba(222,228,236,.55); white-space: nowrap;">6 ITEMS</span></div>
-<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;"><sc-for list="{{cup}}" as="c" hint-placeholder-count="4">
-<button type="button" aria-label="{{c.aria}}" style="box-sizing: border-box; height: 208px; padding: 0; border-radius: 12px; border: 2px solid {{c.ring}}; background: {{c.fill}}; outline: {{c.focus}}; outline-offset: 4px; color: #DEE4EC; display: flex; flex-direction: column; text-align: left; position: relative; min-width: 0;">
-<div style="position: relative; flex: none; height: 144px; margin: 8px 8px 0; border-radius: 8px; background: rgba(222,228,236,.04); border: 1px dashed {{c.picRing}}; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px;">
-<span style="font-size: 12px; letter-spacing: 0.04em; color: {{c.picInk}}; white-space: nowrap;">{{c.pic}}</span>
-<sc-if value="{{c.isNew}}" hint-placeholder-val="{{false}}"><span style="position: absolute; left: 8px; top: 8px; height: 28px; box-sizing: border-box; padding: 0 12px; display: inline-flex; align-items: center; border-radius: 999px; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); color: #DEE4EC; font-size: 12px; letter-spacing: 0.04em;">NEW</span></sc-if>
-</div>
-<div style="padding: 8px 12px 0; font-size: 14px; line-height: 18px; letter-spacing: 0.08em; color: {{c.nameInk}}; white-space: nowrap; width: 100%; box-sizing: border-box;">{{c.name}}</div>
-<div style="padding: 4px 12px 0; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; width: 100%; box-sizing: border-box;"><span style="font-size: 12px; letter-spacing: 0.04em; color: {{c.priceInk}}; white-space: nowrap;">{{c.price}}</span><span style="font-size: 12px; letter-spacing: 0.16em; color: {{c.markInk}}; white-space: nowrap;">{{c.mark}}</span></div>
-</button>
-</sc-for></div>
-</div>
-<div aria-hidden="true" style="position: absolute; right: 4px; top: 8px; width: 2px; height: 200px; border-radius: 1px; background: rgba(222,228,236,.4);"></div>
-</div><aside aria-label="Item detail" style="width: 356px; flex: none; display: flex; flex-direction: column; gap: 12px; min-height: 0; position: relative;"><div aria-label="Preview" style="position: relative;  height: 240px; flex: none; border-radius: 12px; background: rgba(222,228,236,.04); border: 1px dashed rgba(222,228,236,.28); box-sizing: border-box; overflow: hidden;">
-<div style="position: absolute; left: 70%; top: 150px; width: 140px; height: 14px; margin-left: -70px; background: rgba(222,228,236,.1); border-radius: 4px;"></div><div style="position: absolute; left: 70%; top: 110px; width: 90px; height: 40px; margin-left: -45px; border: 2px solid #DEE4EC; border-top: none; border-radius: 0 0 45px 45px; box-sizing: border-box;"></div>
-<div style="position: absolute; left: 12px; top: 50%; transform: translateY(-30%); display: flex; flex-direction: column; gap: 2px; pointer-events: none;"><span style="font-size: 12px; letter-spacing: 0.04em; color: #DEE4EC; white-space: nowrap; display: block;">PLACEHOLDER</span><span style="font-size: 12px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap; display: block;">LIVE 3D PREVIEW</span><span style="font-size: 12px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap; display: block;">THE BOWL AT YOUR</span><span style="font-size: 12px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap; display: block;">PLACE SETTING</span></div>
-<div style="position: absolute; left: 8px; top: 8px;"><div role="tablist" aria-label="Preview" style="display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.1);"><button type="button" role="tab" aria-selected="true" style="height: 44px; padding: 0 12px; border-radius: 22px; border: none; background: rgba(222,228,236,.14); color: #DEE4EC; font-size: 12px; letter-spacing: 0.04em;">ON TABLE</button><button type="button" role="tab" aria-selected="false" style="height: 44px; padding: 0 12px; border-radius: 22px; border: none; background: transparent; color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em;">ON SHOW</button></div></div>
-
-<div style="position: absolute; left: 12px; bottom: 8px;"><span style="display: inline-flex; align-items: center; gap: 8px;"><span style="color: rgba(222,228,236,.55); white-space: nowrap; margin-right: 8px;">DRAG TO TURN</span></span></div>
-</div><div style="display: flex; flex-direction: column; gap: 4px; flex: none;">
-<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px;"><div style="display: flex; align-items: center; gap: 8px; min-width: 0;"><span style="font-size: 14px; line-height: 18px; letter-spacing: 0.08em; color: #DEE4EC; white-space: nowrap;">CELADON MAKGEOLLI BOWL</span></div><span style="font-size: 12px; letter-spacing: 0.16em; color: rgba(222,228,236,.55); white-space: nowrap;">CUP</span></div>
-<span style="font-size: 12px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;">CELADON MAKGEOLLI BOWL</span>
-</div><div style="height: 1px; background: rgba(222,228,236,.18); flex: none;"></div><div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px;"><span style="font-size: 18px; line-height: 22px; letter-spacing: 0.08em; color: #DEE4EC; white-space: nowrap;">MOON 12,500</span><span style="font-size: 12px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap; text-align: right;">YOU HAVE 9,999,999</span></div><div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px;"><span style="font-size: 14px; line-height: 18px; letter-spacing: 0.08em; color: rgba(222,228,236,.55); white-space: nowrap; min-width: 0;">FOR YOU</span><button type="button" style="width: 120px; height: 52px; flex: none; box-sizing: border-box; padding: 0 16px; border-radius: 26px; border: 2px solid #B59258; background: #B59258; color: #121212; font-size: 14px; letter-spacing: 0.08em; white-space: nowrap;">BUY</button></div><div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px;"><span style="font-size: 14px; line-height: 18px; letter-spacing: 0.08em; color: rgba(222,228,236,.55); white-space: nowrap; min-width: 0;">FOR SOMEONE HERE</span><button type="button" style="width: 120px; height: 44px; flex: none; box-sizing: border-box; padding: 0 16px; border-radius: 22px; border: 2px solid rgba(222,228,236,.4); background: transparent; color: rgba(222,228,236,.55); font-size: 14px; letter-spacing: 0.08em; white-space: nowrap;">GIFT</button></div></aside>
-</div>
-</section>
+<div style="position: absolute; left: 0; top: 0px;"><div style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: #0B0C0D;"><div aria-hidden="true" style="position: absolute; left: 0; top: 0; right: 0; height: 58px; background: rgba(222,228,236,.03); display: flex; align-items: center; padding-left: 16px; color: rgba(222,228,236,.2);">ROBLOX MENU BAR</div><div style="position: absolute; left: 180px; top: 20px; color: rgba(222,228,236,.62); text-transform: none;">Worst case: 9,999,999, the longest catalogue name (22 letters) on a Card and in the PaneHeader's two TITLE lines, a 5-digit price. Nothing truncates.</div><div style="position: absolute; right: 16px; top: 158px; display: flex; flex-direction: column; gap: 16px;"><div style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box;" aria-label="SETTINGS"></div><div style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid #DEE4EC; background: rgba(20,22,24,.85); box-sizing: border-box;" aria-label="MOON"></div><div style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box;" aria-label="DANCE"></div><div style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box;" aria-label="EMOTE"></div><div style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box;" aria-label="PHOTO"></div><div style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box;" aria-label="MENU"></div></div><section aria-label="MOON panel, SHOP" style="position: absolute; left: 16px; top: 74px; width: 1168px; height: 630px; box-sizing: border-box; padding: 20px; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 12px; display: flex; flex-direction: column;"><div style="display: flex; align-items: center; gap: 32px; height: 56px; flex: none;"><div style="display: flex; align-items: baseline; gap: 16px;"><svg aria-hidden="true" width="39" height="39" viewBox="0 0 24 24" style="flex: none; display: inline-block;"><circle cx="12" cy="12" r="12" fill="#DEE4EC"/><path d="M13.6 5.2A7 7 0 1 0 18.8 15.4A5.6 5.6 0 0 1 13.6 5.2z" fill="#141618"/></svg><span style="font-size: 56px; line-height: 56px; letter-spacing: 0.01em;">9,999,999</span></div><div style="display: flex; align-items: center; gap: 8px;"><div role="tablist" aria-label="MOON tabs" style="display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(222,228,236,.06); border: 2px solid rgba(222,228,236,.1);"><sc-for list="{{tabs0}}" as="tb" hint-placeholder-count="7"><button type="button" role="tab" aria-selected="{{tb.sel}}" style="height: 44px; padding: 0 16px; border-radius: 22px; border: none; background: {{tb.fill}}; color: {{tb.ink}}; outline: {{tb.focus}}; outline-offset: 4px; font-size: 12px; letter-spacing: 0.04em;">{{tb.label}}</button></sc-for></div></div><div style="flex-grow: 1;"></div></div><div style="height: 12px; flex: none;"></div><div style="height: 1px; background: rgba(222,228,236,.18); flex: none;"></div><div style="height: 12px; flex: none;"></div><div style="display: flex; height: 505px; flex: none;"><nav role="tablist" aria-orientation="vertical" style="position: relative; width: 184px; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 4px; box-sizing: border-box; align-self: flex-start; max-height: 505px; overflow: hidden; border-radius: 26px; background: rgba(222,228,236,.06); border: 2px solid rgba(222,228,236,.1);"><button type="button" role="tab" aria-selected="false" style="height: 44px; flex: none; padding: 0 8px 0 12px; border-radius: 22px; border: none; background: transparent; color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; gap: 8px;"><span>CHOPSTICKS</span><span style="height: 20px; box-sizing: border-box; padding: 0 8px; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; white-space: nowrap;">NEW</span></button><button type="button" role="tab" aria-selected="true" style="height: 44px; flex: none; padding: 0 8px 0 12px; border-radius: 22px; border: none; background: rgba(222,228,236,.14); color: #DEE4EC; font-size: 12px; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; gap: 8px;"><span>CUP</span><span style="height: 20px; box-sizing: border-box; padding: 0 8px; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; white-space: nowrap;">NEW</span></button><button type="button" role="tab" aria-selected="false" style="height: 44px; flex: none; padding: 0 8px 0 12px; border-radius: 22px; border: none; background: transparent; color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; gap: 8px;"><span>TONGS</span></button><button type="button" role="tab" aria-selected="false" style="height: 44px; flex: none; padding: 0 8px 0 12px; border-radius: 22px; border: none; background: transparent; color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; gap: 8px;"><span>PLATE</span></button><button type="button" role="tab" aria-selected="false" style="height: 44px; flex: none; padding: 0 8px 0 12px; border-radius: 22px; border: none; background: transparent; color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; gap: 8px;"><span>PIN</span></button><button type="button" role="tab" aria-selected="false" style="height: 44px; flex: none; padding: 0 8px 0 12px; border-radius: 22px; border: none; background: transparent; color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; gap: 8px;"><span>NECK</span><span style="height: 20px; box-sizing: border-box; padding: 0 8px; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; white-space: nowrap;">NEW</span></button><button type="button" role="tab" aria-selected="false" style="height: 44px; flex: none; padding: 0 8px 0 12px; border-radius: 22px; border: none; background: transparent; color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; gap: 8px;"><span>HEAD</span><span style="height: 20px; box-sizing: border-box; padding: 0 8px; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; white-space: nowrap;">NEW</span></button><button type="button" role="tab" aria-selected="false" style="height: 44px; flex: none; padding: 0 8px 0 12px; border-radius: 22px; border: none; background: transparent; color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; gap: 8px;"><span>FACE</span></button><button type="button" role="tab" aria-selected="false" style="height: 44px; flex: none; padding: 0 8px 0 12px; border-radius: 22px; border: none; background: transparent; color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; gap: 8px;"><span>POCKET</span><span style="height: 20px; box-sizing: border-box; padding: 0 8px; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; white-space: nowrap;">NEW</span></button><button type="button" role="tab" aria-selected="false" style="height: 44px; flex: none; padding: 0 8px 0 12px; border-radius: 22px; border: none; background: transparent; color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; gap: 8px;"><span>HAND</span></button><button type="button" role="tab" aria-selected="false" style="height: 44px; flex: none; padding: 0 8px 0 12px; border-radius: 22px; border: none; background: transparent; color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; gap: 8px;"><span>MOVE</span></button><div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 48px; background: linear-gradient(180deg, rgba(20,22,24,0), rgba(20,22,24,1));"></div></nav><div style="width: 32px; flex: none;"></div><div style="position: relative; width: 620px; height: 521px; flex: none; overflow: hidden; box-sizing: border-box; padding: 8px 16px 8px 8px; margin: -8px -16px -8px -8px;"><div style="display: flex; flex-direction: column; gap: 16px;"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; height: 24px;"><span style="font-size: 18px; line-height: 24px; letter-spacing: 0.04em; color: #DEE4EC; white-space: nowrap;">CUP</span><span style="font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;">6 ITEMS</span></div><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;"><button type="button" aria-label="BRASS SOJU CUP" style="box-sizing: border-box; height: 208px; padding: 8px; border-radius: 12px; border: 2px solid rgba(222,228,236,.4); background: rgba(222,228,236,.06); color: #DEE4EC; display: flex; flex-direction: column; gap: 8px; text-align: left; min-width: 0;"><div style="position: relative; height: 144px; flex: none; border-radius: 8px; background: rgba(222,228,236,.04); border: 1px dashed rgba(222,228,236,.28); box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px;"><span style="font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;">3D MODEL</span><span style="position: absolute; left: 8px; top: 8px;"><span style="height: 20px; box-sizing: border-box; padding: 0 8px; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; white-space: nowrap;">NEW</span></span></div><div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;"><span style="font-size: 14px; line-height: 20px; letter-spacing: 0.04em; color: #DEE4EC; white-space: nowrap; overflow: hidden;">BRASS SOJU CUP</span><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;"><span aria-label="150 MOON" style="display: inline-flex; align-items: baseline; gap: 4px; font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" style="flex: none; display: inline-block;"><circle cx="12" cy="12" r="12" fill="rgba(222,228,236,.55)"/><path d="M13.6 5.2A7 7 0 1 0 18.8 15.4A5.6 5.6 0 0 1 13.6 5.2z" fill="#141618"/></svg><span>150</span></span></div></div></button><button type="button" aria-label="CELADON MAKGEOLLI BOWL" style="box-sizing: border-box; height: 208px; padding: 8px; border-radius: 12px; border: 2px solid #DEE4EC; background: rgba(222,228,236,.06); color: #DEE4EC; display: flex; flex-direction: column; gap: 8px; text-align: left; min-width: 0;"><div style="position: relative; height: 144px; flex: none; border-radius: 8px; background: rgba(222,228,236,.04); border: 1px dashed rgba(222,228,236,.28); box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px;"><span style="font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;">3D MODEL</span><span style="position: absolute; left: 8px; top: 8px;"><span style="height: 20px; box-sizing: border-box; padding: 0 8px; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; white-space: nowrap;">NEW</span></span></div><div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;"><span style="font-size: 14px; line-height: 20px; letter-spacing: 0.04em; color: #DEE4EC; white-space: nowrap; overflow: hidden;">CELADON MAKGEOLLI BOWL</span><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;"><span aria-label="12,500 MOON" style="display: inline-flex; align-items: baseline; gap: 4px; font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" style="flex: none; display: inline-block;"><circle cx="12" cy="12" r="12" fill="rgba(222,228,236,.55)"/><path d="M13.6 5.2A7 7 0 1 0 18.8 15.4A5.6 5.6 0 0 1 13.6 5.2z" fill="#141618"/></svg><span>12,500</span></span></div></div></button><button type="button" aria-label="CRYSTAL TUMBLER" style="box-sizing: border-box; height: 208px; padding: 8px; border-radius: 12px; border: 2px solid rgba(222,228,236,.4); background: rgba(222,228,236,.06); color: #DEE4EC; display: flex; flex-direction: column; gap: 8px; text-align: left; min-width: 0;"><div style="position: relative; height: 144px; flex: none; border-radius: 8px; background: rgba(222,228,236,.04); border: 1px dashed rgba(222,228,236,.28); box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px;"><span style="font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;">3D MODEL</span><span style="position: absolute; left: 8px; top: 8px;"><span style="height: 20px; box-sizing: border-box; padding: 0 8px; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; white-space: nowrap;">NEW</span></span></div><div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;"><span style="font-size: 14px; line-height: 20px; letter-spacing: 0.04em; color: #DEE4EC; white-space: nowrap; overflow: hidden;">CRYSTAL TUMBLER</span><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;"><span aria-label="250 MOON" style="display: inline-flex; align-items: baseline; gap: 4px; font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" style="flex: none; display: inline-block;"><circle cx="12" cy="12" r="12" fill="rgba(222,228,236,.55)"/><path d="M13.6 5.2A7 7 0 1 0 18.8 15.4A5.6 5.6 0 0 1 13.6 5.2z" fill="#141618"/></svg><span>250</span></span></div></div></button><button type="button" aria-label="GOLD-RIM COUPE" style="box-sizing: border-box; height: 208px; padding: 8px; border-radius: 12px; border: 2px solid rgba(222,228,236,.4); background: rgba(222,228,236,.06); color: #DEE4EC; display: flex; flex-direction: column; gap: 8px; text-align: left; min-width: 0;"><div style="position: relative; height: 144px; flex: none; border-radius: 8px; background: rgba(222,228,236,.04); border: 1px dashed rgba(222,228,236,.28); box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px;"><span style="font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;">3D MODEL</span><span style="position: absolute; left: 8px; top: 8px;"><span style="height: 20px; box-sizing: border-box; padding: 0 8px; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; white-space: nowrap;">NEW</span></span></div><div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;"><span style="font-size: 14px; line-height: 20px; letter-spacing: 0.04em; color: #DEE4EC; white-space: nowrap; overflow: hidden;">GOLD-RIM COUPE</span><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;"><span aria-label="250 MOON" style="display: inline-flex; align-items: baseline; gap: 4px; font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" style="flex: none; display: inline-block;"><circle cx="12" cy="12" r="12" fill="rgba(222,228,236,.55)"/><path d="M13.6 5.2A7 7 0 1 0 18.8 15.4A5.6 5.6 0 0 1 13.6 5.2z" fill="#141618"/></svg><span>250</span></span></div></div></button><button type="button" aria-label="ONGGI SHOT CUP" style="box-sizing: border-box; height: 208px; padding: 8px; border-radius: 12px; border: 2px solid rgba(222,228,236,.4); background: rgba(222,228,236,.06); color: #DEE4EC; display: flex; flex-direction: column; gap: 8px; text-align: left; min-width: 0;"><div style="position: relative; height: 144px; flex: none; border-radius: 8px; background: rgba(222,228,236,.04); border: 1px dashed rgba(222,228,236,.28); box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px;"><span style="font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;">3D MODEL</span></div><div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;"><span style="font-size: 14px; line-height: 20px; letter-spacing: 0.04em; color: #DEE4EC; white-space: nowrap; overflow: hidden;">ONGGI SHOT CUP</span><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;"><span aria-label="200 MOON" style="display: inline-flex; align-items: baseline; gap: 4px; font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" style="flex: none; display: inline-block;"><circle cx="12" cy="12" r="12" fill="rgba(222,228,236,.55)"/><path d="M13.6 5.2A7 7 0 1 0 18.8 15.4A5.6 5.6 0 0 1 13.6 5.2z" fill="#141618"/></svg><span>200</span></span><span style="font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;">OWNED</span></div></div></button><button type="button" aria-label="GOLD MOON CUP" style="box-sizing: border-box; height: 208px; padding: 8px; border-radius: 12px; border: 2px solid rgba(222,228,236,.4); background: rgba(222,228,236,.06); color: #DEE4EC; display: flex; flex-direction: column; gap: 8px; text-align: left; min-width: 0;"><div style="position: relative; height: 144px; flex: none; border-radius: 8px; background: rgba(222,228,236,.04); border: 1px dashed rgba(222,228,236,.28); box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px;"><span style="font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;">3D MODEL</span></div><div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;"><span style="font-size: 14px; line-height: 20px; letter-spacing: 0.04em; color: #DEE4EC; white-space: nowrap; overflow: hidden;">GOLD MOON CUP</span><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;"><span aria-label="300 MOON" style="display: inline-flex; align-items: baseline; gap: 4px; font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" style="flex: none; display: inline-block;"><circle cx="12" cy="12" r="12" fill="rgba(222,228,236,.55)"/><path d="M13.6 5.2A7 7 0 1 0 18.8 15.4A5.6 5.6 0 0 1 13.6 5.2z" fill="#141618"/></svg><span>300</span></span><span style="font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;">WORN</span></div></div></button></div></div><div aria-hidden="true" style="position: absolute; right: 2px; top: 8px; width: 2px; height: 120px; border-radius: 1px; background: rgba(222,228,236,.4);"></div><div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 32px; background: linear-gradient(180deg, rgba(20,22,24,0), rgba(20,22,24,1));"></div></div><div style="width: 32px; flex: none;"></div><aside aria-label="Item detail" style="width: 280px; flex: none; display: flex; flex-direction: column; align-self: stretch;"><div style="height: 48px; flex: none; display: flex; align-items: center;"><div style="flex: 1;"><div style="display: flex; align-items: center; gap: 16px; min-height: 44px; flex: none;"><span style="flex: 1; min-width: 0; font-size: 18px; line-height: 24px; letter-spacing: 0.04em; color: #DEE4EC; white-space: normal;">CELADON MAKGEOLLI BOWL</span><span style="flex: none;"><span style="font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;">CUP</span></span></div></div></div><div style="height: 16px; flex: none;"></div><div aria-label="Preview" style="position: relative; width: 280px; height: 200px; flex: none; border-radius: 12px; background: rgba(222,228,236,.04); border: 1px dashed rgba(222,228,236,.28); box-sizing: border-box; overflow: hidden;"><div style="position: absolute; left: 50%; top: 50%; margin: -24px 0 0 -16px; width: 32px; height: 40px; border-radius: 8px; background: rgba(222,228,236,.1);"></div><div style="position: absolute; left: 50%; top: 50%; margin: -46px 0 0 -10px; width: 20px; height: 20px; border-radius: 50%; background: rgba(222,228,236,.12);"></div><div style="position: absolute; left: 12px; top: 10px;"><span style="font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;">LIVE 3D</span></div><div style="position: absolute; left: 4px; right: 4px; bottom: 4px; overflow: hidden;"><div role="tablist" style="display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.1);"><button type="button" role="tab" aria-selected="true" style="height: 44px; min-width: 44px; padding: 0 12px; border-radius: 22px; border: none; flex: none; background: rgba(222,228,236,.14); color: #DEE4EC; font-size: 12px; letter-spacing: 0.04em; white-space: nowrap;">ON TABLE</button><button type="button" role="tab" aria-selected="false" style="height: 44px; min-width: 44px; padding: 0 12px; border-radius: 22px; border: none; flex: none; background: transparent; color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; white-space: nowrap;">ON SHOW</button></div></div></div><div style="height: 32px; flex: none;"></div><div aria-label="Price" style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px; height: 40px; flex: none;"><span aria-label="12,500 MOON" style="display: inline-flex; align-items: baseline; gap: 4px; font-size: 14px; line-height: 20px; letter-spacing: 0.04em; color: #DEE4EC; white-space: nowrap;"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" style="flex: none; display: inline-block;"><circle cx="12" cy="12" r="12" fill="#DEE4EC"/><path d="M13.6 5.2A7 7 0 1 0 18.8 15.4A5.6 5.6 0 0 1 13.6 5.2z" fill="#141618"/></svg><span>12,500</span></span><span style="font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: rgba(222,228,236,.55); white-space: nowrap;">&nbsp;</span></div><div style="height: 16px; flex: none;"></div><div aria-label="Actions" style="width: 280px; height: 96px; flex: none; display: flex; flex-direction: column; gap: 8px;"><div style="display: flex; gap: 8px; height: 44px;"><button type="button" style="width: 280px; height: 44px; flex: none; box-sizing: border-box; border-radius: 22px; border: 2px solid #B59258; background: #B59258; color: #121212; font-size: 12px; letter-spacing: 0.04em; white-space: nowrap; outline: 2px solid #B59258; outline-offset: 4px;">BUY</button></div><div style="display: flex; gap: 8px; height: 44px;"><button type="button" style="width: 280px; height: 44px; flex: none; box-sizing: border-box; border-radius: 22px; border: 2px solid rgba(222,228,236,.4); background: transparent; color: rgba(222,228,236,.55); font-size: 12px; letter-spacing: 0.04em; white-space: nowrap;">GIFT</button></div></div></aside></div></section></div></div>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
 class Component extends DCLogic {
   renderVals() {
     return {
- "tabs": [
+ "tabs0": [
   {
    "label": "SHOP",
    "sel": "true",
@@ -116,178 +72,6 @@ class Component extends DCLogic {
    "fill": "transparent",
    "ink": "rgba(222,228,236,.55)",
    "focus": "none"
-  }
- ],
- "slots": [
-  {
-   "label": "CHOPSTICKS",
-   "sel": "false",
-   "fill": "transparent",
-   "ink": "rgba(222,228,236,.55)",
-   "isNew": false,
-   "focus": "none"
-  },
-  {
-   "label": "CUP",
-   "sel": "true",
-   "fill": "rgba(222,228,236,.14)",
-   "ink": "#DEE4EC",
-   "isNew": false,
-   "focus": "none"
-  },
-  {
-   "label": "TONGS",
-   "sel": "false",
-   "fill": "transparent",
-   "ink": "rgba(222,228,236,.55)",
-   "isNew": false,
-   "focus": "none"
-  },
-  {
-   "label": "PLATE",
-   "sel": "false",
-   "fill": "transparent",
-   "ink": "rgba(222,228,236,.55)",
-   "isNew": false,
-   "focus": "none"
-  },
-  {
-   "label": "PIN",
-   "sel": "false",
-   "fill": "transparent",
-   "ink": "rgba(222,228,236,.55)",
-   "isNew": false,
-   "focus": "none"
-  },
-  {
-   "label": "NECK",
-   "sel": "false",
-   "fill": "transparent",
-   "ink": "rgba(222,228,236,.55)",
-   "isNew": false,
-   "focus": "none"
-  },
-  {
-   "label": "HEAD",
-   "sel": "false",
-   "fill": "transparent",
-   "ink": "rgba(222,228,236,.55)",
-   "isNew": false,
-   "focus": "none"
-  },
-  {
-   "label": "FACE",
-   "sel": "false",
-   "fill": "transparent",
-   "ink": "rgba(222,228,236,.55)",
-   "isNew": false,
-   "focus": "none"
-  },
-  {
-   "label": "POCKET",
-   "sel": "false",
-   "fill": "transparent",
-   "ink": "rgba(222,228,236,.55)",
-   "isNew": false,
-   "focus": "none"
-  },
-  {
-   "label": "HAND",
-   "sel": "false",
-   "fill": "transparent",
-   "ink": "rgba(222,228,236,.55)",
-   "isNew": false,
-   "focus": "none"
-  },
-  {
-   "label": "MOVE",
-   "sel": "false",
-   "fill": "transparent",
-   "ink": "rgba(222,228,236,.55)",
-   "isNew": false,
-   "focus": "none"
-  },
-  {
-   "label": "EMOTE",
-   "sel": "false",
-   "fill": "transparent",
-   "ink": "rgba(222,228,236,.55)",
-   "isNew": false,
-   "focus": "none"
-  },
-  {
-   "label": "TITLE",
-   "sel": "false",
-   "fill": "transparent",
-   "ink": "rgba(222,228,236,.55)",
-   "isNew": false,
-   "focus": "none"
-  }
- ],
- "cup": [
-  {
-   "name": "BRASS SOJU CUP",
-   "price": "MOON 150",
-   "mark": "",
-   "isNew": false,
-   "pic": "3D MODEL",
-   "aria": "BRASS SOJU CUP",
-   "ring": "rgba(222,228,236,.4)",
-   "fill": "transparent",
-   "focus": "none",
-   "picRing": "rgba(222,228,236,.28)",
-   "picInk": "rgba(222,228,236,.55)",
-   "nameInk": "#DEE4EC",
-   "priceInk": "rgba(222,228,236,.55)",
-   "markInk": "rgba(222,228,236,.55)"
-  },
-  {
-   "name": "CELADON MAKGEOLLI BOWL",
-   "price": "MOON 12,500",
-   "mark": "",
-   "isNew": false,
-   "pic": "3D MODEL, TURNING",
-   "aria": "CELADON MAKGEOLLI BOWL",
-   "ring": "#DEE4EC",
-   "fill": "rgba(222,228,236,.08)",
-   "focus": "none",
-   "picRing": "#DEE4EC",
-   "picInk": "#DEE4EC",
-   "nameInk": "#DEE4EC",
-   "priceInk": "rgba(222,228,236,.55)",
-   "markInk": "rgba(222,228,236,.55)"
-  },
-  {
-   "name": "CRYSTAL TUMBLER",
-   "price": "MOON 250",
-   "mark": "",
-   "isNew": false,
-   "pic": "3D MODEL",
-   "aria": "CRYSTAL TUMBLER",
-   "ring": "rgba(222,228,236,.4)",
-   "fill": "transparent",
-   "focus": "none",
-   "picRing": "rgba(222,228,236,.28)",
-   "picInk": "rgba(222,228,236,.55)",
-   "nameInk": "#DEE4EC",
-   "priceInk": "rgba(222,228,236,.55)",
-   "markInk": "rgba(222,228,236,.55)"
-  },
-  {
-   "name": "GOLD-RIM COUPE",
-   "price": "MOON 250",
-   "mark": "",
-   "isNew": false,
-   "pic": "3D MODEL",
-   "aria": "GOLD-RIM COUPE",
-   "ring": "rgba(222,228,236,.4)",
-   "fill": "transparent",
-   "focus": "none",
-   "picRing": "rgba(222,228,236,.28)",
-   "picInk": "rgba(222,228,236,.55)",
-   "nameInk": "#DEE4EC",
-   "priceInk": "rgba(222,228,236,.55)",
-   "markInk": "rgba(222,228,236,.55)"
   }
  ]
 };

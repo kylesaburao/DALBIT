@@ -64,10 +64,10 @@ every tier at one letter-spacing, 0.04 em, and never use spacing as a cue. Every
 | Tier | Size token | px | Strength | Used for | Rank (item 177.4) |
 |---|---|---|---|---|---|
 | FIGURE | `TitleTextSize` | 56 | Primary | the one large number of a view (balance, lift floor) | — |
-| TITLE | `MessageTextSize` | 18 | Primary | a pane's subject: the item name, a confirm's question | 1 name |
+| TITLE | `MessageTextSize` | 18 | Primary | a pane's subject (the item name, a confirm's question); a list section's title | 1 name |
 | VALUE | `ChipTextSize` | 14 | Primary | the key value: the price Amount, BPM, a time, a list row's name | 2 price |
 | ACTION | `LabelTextSize` | 12 | the role's | a Button's words | 3 actions |
-| HEADING | `LabelTextSize` | 12 | Primary | section titles, a Notice's words, a SlotPill's words | — |
+| HEADING | `LabelTextSize` | 12 | Primary | a Notice's words, a SlotPill's words, a Toggle's or Slider's label | — |
 | META | `LabelTextSize` | 12 | Secondary | tags, counts, status words, field names, hints | 4 meta |
 | CONTROL | `ControlTextSize` | 24 | Primary | photo mode's overlay only | — |
 
@@ -464,6 +464,11 @@ compact panel leaves them too little room.
 left; then, `RowGap` apart, a META `count` and an `amount`; then the list's own action column, `RowActionWidth` wide,
 holding a Row Button or, where there is no action, a Tag (DONE) at the column's right edge. A list with any action row
 keeps the column on every row, so all its values end on one right edge.
+
+A section of a list starts with its title. The title is TITLE 18 at Primary, so it outranks its rows' VALUE 14 names.
+Any META word or Amount for the section sits on the title's right, on the content edge. Above the first row the gap
+is `RowGap` 8 for Action and Pick rows, since a 44 row centres its words, and `SectionGap` 16 for Fact rows.
+Sections sit `BlockGap` 32 apart.
 
 ## 5. Containers
 
