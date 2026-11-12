@@ -14,11 +14,12 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 - Each worktree builds and tests with its own cargo target, never another checkout's (`CARGO_TARGET_DIR` unset for the
   in-tree `target/`, or a folder of its own): cargo builds a workspace crate as one unit in every checkout that shares a
   target and treats it as fresh by file times, so a shared target can test another tree's code (`docs/BUILDER.md`).
-  `check.sh`, `bin/run_suites` and `bin/which_suites` refuse a `CARGO_TARGET_DIR` that is the machine's shared build
-  folder itself (the wrappers' `SHARED_TARGET`, which check.sh reads from `bin/run_suites`; a trailing `/` dropped,
-  `/tmp` read as `/private/tmp`) with one line naming this rule and the allowed route, and exit with their
+  `check.sh`, `bin/run_suites`, `bin/which_suites` and `bin/mhold` refuse a `CARGO_TARGET_DIR` that is the machine's
+  shared build folder itself (the wrappers' `SHARED_TARGET`, which check.sh reads from `bin/run_suites`; a trailing `/`
+  dropped, `/tmp` read as `/private/tmp`) with one line naming this rule and the allowed route, and exit with their
   `REFUSED_EXIT`: check.sh's is `check.sh: FAIL at target: ...` on stdout, a wrapper's is on stderr. The wrappers take a
-  folder inside it. `suites/tests/wrapper_tree_test.rs` and `suites/tests/check_target_test.rs` check it.
+  folder inside it. `suites/tests/wrapper_tree_test.rs`, `suites/tests/check_target_test.rs` and
+  `mhold/tests/wrapper_test.rs` check it.
 - `./check.sh [--all]` runs `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` over the whole
   workspace, then `cargo test` for only the crates the change touches and their reverse dependents, stopping at the
   first failure, and ends on one line: `check.sh: PASS`, or `check.sh: FAIL at <step>` (`target`, `hold`, `select`,
@@ -198,7 +199,9 @@ tools/rs/bin/mhold land <checkout> <branch>
 The caps from the cost audit of 2026-11-11 (cause 1: cargo took no pool slot while the suites did, so the machine ran
 at a load of 53 to 72 on 18 cores; cause 5: concurrent landings ran the same suites side by side). Run it through
 `tools/rs/bin/mhold`, a wrapper like `bin/which_suites` (`mhold-trees/<checkout>` in the shared folder): its own build
-takes no slot (it is the holder; a warm build is a no-op check), and its build output goes to stderr.
+takes no slot (it is the holder; a warm build is a no-op check), and its build output goes to stderr. Like it, it
+refuses `CARGO_TARGET_DIR` at the shared folder itself and runs the cargo target cap ("mtargets") before its locks, from
+its own checkout, with nothing on its stdout, which `tools/land.sh`'s coprocess reads (`mhold/tests/wrapper_test.rs`).
 
 - **`slots`** holds the profile's slots in one `Pool::take_many` call (the multi-slot rule): `check` 8
   (`caps::CHECK_SLOTS`, a quarter of this machine's 32-slot pool), `build` 4 (`caps::BUILD_SLOTS`), at most the
@@ -335,10 +338,10 @@ deletes the caller's own checkout's targets, a main checkout's (a `.git` folder)
 `RECHECK_SECS` (10 min) of the last in the same shared folder does nothing (its stamp `mtargets.stamp` there). It
 prints `mtargets: deleted <path> (<size>, <bytes> bytes)` per deletion and a summary of the totals before and after,
 the bytes freed and the cap (`--quiet` prints only when it deleted one or the total stays over the cap), and exits 0
-whatever it freed. `check.sh` runs it before its cargo runs (its lines on stdout); `bin/run_suites` and
-`bin/which_suites` run it before their builds with its lines appended to `<shared>/mtargets.log`, never on their own
-output, which callers parse. Each runs it only when it is on PATH ("Installed binaries"). `tools/land.sh` deletes the
-landing worktree's own `tools/rs/target` after a push. The workspace's dev profile keeps line tables only, and
+whatever it freed. `check.sh` runs it before its cargo runs (its lines on stdout); `bin/run_suites`,
+`bin/which_suites` and `bin/mhold` (from its own checkout) run it before their builds with its lines appended to
+`<shared>/mtargets.log`, never on their own output, which callers parse. Each runs it only when it is on PATH
+("Installed binaries"). `tools/land.sh` deletes the landing worktree's own `tools/rs/target` after a push. The workspace's dev profile keeps line tables only, and
 dependencies no debuginfo. Tests: `cargo test -p mjob --test targets`.
 
 ### mcheck
