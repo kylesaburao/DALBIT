@@ -10,7 +10,8 @@
 //!   length as the Sky Garden's boards do.
 //! - **Bed kerbs** ([`kerbs`]): where lawns lie along a path slab's side, a low stone kerb stands on the lawns' edge,
 //!   one length per unbroken run of lawn.
-//! - **Pool coping** ([`coping`]): a thin stone cap on each rim, overhanging the water.
+//! - **Pool coping** ([`coping`]): a thin stone cap on each rim, overhanging the water, open where the landing
+//!   crosses its rim.
 //!
 //! Joints are inset strips (`game::strips`) of the joint finish; no slab is split.
 
@@ -22,7 +23,7 @@ use crate::Result;
 use crate::game::park::solids::Local;
 use crate::game::park::{ParkBox, park_boxes};
 use crate::game::strips::{Axis, Face, Host, Lines, StripSpec, strips};
-use crate::lower::limits::EPS;
+use crate::lower::limits::{COINCIDENT, EPS};
 use crate::names::{Builder, Mat};
 use crate::study::PieceTag;
 use crate::study::park::{PS, site};
@@ -120,32 +121,60 @@ fn lay(fit: &mut Fit<'_>, b: &ParkBox, host: &Host, spec: &StripSpec) -> Result<
     Ok(())
 }
 
-/// The park's ground as it stands, in the study's frame: the lowered ground pieces and the park package's treads and
-/// cheeks, each with its source and extent.
-fn ground_rows(fit: &Fit<'_>) -> Vec<(PieceTag, [f64; 3], [f64; 3])> {
+/// One piece of the park's ground in the study's frame.
+struct Ground {
+    tag: PieceTag,
+    lo: [f64; 3],
+    hi: [f64; 3],
+    /// A stair's block or tread: what a facing never stands over.
+    step: bool,
+}
+
+/// The park's ground: the study's ground pieces as drawn (so the facing doesn't follow the lowering's stepped faces,
+/// which differ with the tower's turn), and the park package's treads and cheeks on the stairs.
+fn ground_pieces(fit: &Fit<'_>, boxes: &[ParkBox]) -> Vec<Ground> {
     let place = *fit.inputs.place;
-    fit.fixed()
+    let pave = fit.finish(Mat::Pave);
+    let drawn = boxes
         .iter()
-        .filter(|r| r.tag.builder == Builder::Park && GROUND_SITES.contains(&r.tag.site))
+        .filter(|b| GROUND_SITES.contains(&b.site()))
+        .map(|b| Ground {
+            tag: b.tag,
+            lo: b.lo,
+            hi: b.hi,
+            step: b.site() == site::STAIRS,
+        });
+    let stairs = fit
+        .fixed()
+        .iter()
+        .filter(|r| r.tag.builder == Builder::Park && r.tag.site == site::STAIRS)
         .map(|r| {
             let (lo, hi) = study_extent(&place, r);
-            (r.tag, lo, hi)
-        })
-        .collect()
+            Ground {
+                tag: r.tag,
+                lo,
+                hi,
+                step: r.finish == pave,
+            }
+        });
+    drawn.chain(stairs).collect()
 }
 
 /// G1: the coursed stone facing on the raised lawns' sides that show (brief 64 item 31.3.6, "Face them in stone").
 ///
 /// Along each side of a lawn that stands [`FACING_RISE`] or more over the ledge, the facing stands [`FACING_T`] in
 /// front of the lawn's face from the top of whatever stands against that face there (a lower lawn, a path, a stair,
-/// a stone body; the ledge where nothing does) up to the lawn's top, one length per run of one such height. At a
+/// a stone body, a stair's cheek; the ledge where nothing does) up to the lawn's top, one length per run of one such
+/// height, and none over a stair's block or tread. At a
 /// lawn's own corner it returns [`FACING_T`] past the corner where nothing stands in the way, so the next side's
 /// facing closes on it. Each length takes a joint strip at every course line ([`COURSE_H`] from the ledge) that
 /// crosses it.
 fn facing(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
     let place = *fit.inputs.place;
     let stone = fit.finish(Mat::Rock);
-    let ground = ground_rows(fit);
+    let ground = ground_pieces(fit, boxes);
+    // Lengths this near are one: the stairs' rows come back from plan space.
+    let slack = COINCIDENT;
     for bed in boxes.iter().filter(|b| b.site() == site::BEDS) {
         if bed.top() - bed.lo[UP] < FACING_RISE {
             continue;
@@ -160,14 +189,18 @@ fn facing(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
                 // What stands in that slab along the run: each piece's span and top.
                 let against: Vec<([f64; 2], f64)> = ground
                     .iter()
-                    .filter(|(tag, lo, hi)| *tag != bed.tag && lo[k] < far - EPS && hi[k] > near + EPS)
-                    .map(|(_, lo, hi)| ([lo[run].max(bed.lo[run]), hi[run].min(bed.hi[run])], hi[UP]))
-                    .filter(|(span, _)| span[1] - span[0] > EPS)
+                    .filter(|g| g.tag != bed.tag && g.lo[k] < far - EPS && g.hi[k] > near + EPS)
+                    .map(|g| {
+                        // A stair's block or tread is never faced over: it counts as tall as the lawn.
+                        let top = if g.step { g.hi[UP].max(bed.top()) } else { g.hi[UP] };
+                        ([g.lo[run].max(bed.lo[run]), g.hi[run].min(bed.hi[run])], top)
+                    })
+                    .filter(|(span, _)| span[1] - span[0] > slack)
                     .collect();
                 let mut cuts: Vec<f64> = vec![bed.lo[run], bed.hi[run]];
                 cuts.extend(against.iter().flat_map(|(span, _)| *span));
                 cuts.sort_by(f64::total_cmp);
-                cuts.dedup_by(|a, b| (*a - *b).abs() <= EPS);
+                cuts.dedup_by(|a, b| (*a - *b).abs() <= slack);
                 // The runs of one height: where the facing starts along each.
                 let mut runs: Vec<([f64; 2], f64)> = Vec::new();
                 for pair in cuts.windows(2) {
@@ -178,7 +211,10 @@ fn facing(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
                         .map(|(_, top)| *top)
                         .fold(bed.lo[UP], f64::max);
                     match runs.last_mut() {
-                        Some((span, at)) if (*at - foot).abs() <= EPS => span[1] = pair[1],
+                        Some((span, at)) if (*at - foot).abs() <= slack => {
+                            span[1] = pair[1];
+                            *at = at.max(foot);
+                        }
                         _ => runs.push(([pair[0], pair[1]], foot)),
                     }
                 }
@@ -188,20 +224,20 @@ fn facing(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
                     }
                     // The return past each of the lawn's own corners, where nothing stands in the corner.
                     let clear = |a: f64, b: f64| {
-                        !ground.iter().any(|(tag, lo, hi)| {
-                            *tag != bed.tag
-                                && lo[k] < far - EPS
-                                && hi[k] > near + EPS
-                                && lo[run] < b - EPS
-                                && hi[run] > a + EPS
-                                && hi[UP] > foot + EPS
+                        !ground.iter().any(|g| {
+                            g.tag != bed.tag
+                                && g.lo[k] < far - EPS
+                                && g.hi[k] > near + EPS
+                                && g.lo[run] < b - EPS
+                                && g.hi[run] > a + EPS
+                                && (g.step || g.hi[UP] > foot + slack)
                         })
                     };
                     let (mut from, mut to) = (from, to);
-                    if (from - bed.lo[run]).abs() <= EPS && clear(from - FACING_T, from) {
+                    if (from - bed.lo[run]).abs() <= slack && clear(from - FACING_T, from) {
                         from -= FACING_T;
                     }
-                    if (to - bed.hi[run]).abs() <= EPS && clear(to, to + FACING_T) {
+                    if (to - bed.hi[run]).abs() <= slack && clear(to, to + FACING_T) {
                         to += FACING_T;
                     }
                     let (mut lo, mut hi) = ([0.0; 3], [0.0; 3]);
@@ -344,7 +380,23 @@ fn kerbs(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
                         _ => runs.push((bed, span)),
                     }
                 }
-                for (bed, span) in runs {
+                for (bed, mut span) in runs {
+                    // A kerb stops a facing short of a higher lawn at its end, where that lawn's facing stands.
+                    let higher = |at: f64| {
+                        beds.iter().any(|o| {
+                            let face = if positive { o.lo[k] } else { o.hi[k] };
+                            o.top() > bed.top() + EPS
+                                && (face - plane).abs() <= EPS
+                                && o.lo[run] <= at + EPS
+                                && o.hi[run] >= at - EPS
+                        })
+                    };
+                    if higher(span[0] - 2.0 * EPS) {
+                        span[0] += FACING_T;
+                    }
+                    if higher(span[1] + 2.0 * EPS) {
+                        span[1] -= FACING_T;
+                    }
                     if span[1] - span[0] < KERB_MIN * PS {
                         continue;
                     }
@@ -370,6 +422,7 @@ fn coping(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
         return;
     };
     let mid = pool.centre();
+    let landing = boxes.iter().find(|b| b.site() == site::LANDING);
     for rim in boxes
         .iter()
         .filter(|b| [site::RIMS_ALONG_X, site::RIMS_ALONG_Y].contains(&b.site()))
@@ -388,6 +441,25 @@ fn coping(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
             lo[k] -= COPING_OUT;
         }
         let finish = fit.finish(rim.mat);
-        fit.add(rim.tag, Local::upright(lo, hi), finish, SOLID);
+        // The landing crosses its rim on the way to the stepping stones: the coping stops either side of it.
+        let run = GROUND_AXES[usize::from(k == GROUND_AXES[0])];
+        let crossing = landing.filter(|l| {
+            l.lo[k] < rim.hi[k] - EPS
+                && l.hi[k] > rim.lo[k] + EPS
+                && l.lo[run] < hi[run] - EPS
+                && l.hi[run] > lo[run] + EPS
+        });
+        let spans = match crossing {
+            Some(l) => vec![[lo[run], l.lo[run]], [l.hi[run], hi[run]]],
+            None => vec![[lo[run], hi[run]]],
+        };
+        for [from, to] in spans {
+            if to - from < COPING_T {
+                continue;
+            }
+            let (mut a, mut b) = (lo, hi);
+            (a[run], b[run]) = (from, to);
+            fit.add(rim.tag, Local::upright(a, b), finish.clone(), SOLID);
+        }
     }
 }

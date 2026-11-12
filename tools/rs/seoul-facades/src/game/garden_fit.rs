@@ -2,7 +2,8 @@
 //! Its contract:
 //!
 //! - **Additive rows only, in its own elements:** every row is a new part in an element of [`KIND`]
-//!   (`towers.<Tower>.garden_fit.<b>.<f>.<t>`, the `b`, `f` and `t` of the study piece the part details), Atomic. It
+//!   (`towers.<Tower>.garden_fit.<b>.<f>.<t>`, the `b`, `f` and `t` of the study piece the part details, a park
+//!   piece's `b` its section past [`PARK_BLOCK`]), Atomic. It
 //!   never adds a row to an element another package or the lowering makes, and never moves, resizes or removes a row.
 //!   The study pieces the game builds properly instead (pine trunks, culms, stepping stones, the jeongja's posts and
 //!   roof) are `game::park`'s and `game::planting`'s, not this package's.
@@ -37,6 +38,7 @@ use seoul_core::finishes::FinishKey;
 use seoul_core::rows::names::LIGHT_KIT;
 
 use super::ceiling::finish as finish_of_key;
+use super::elements::Kind;
 use super::park::solids::Local;
 use super::park::{DECOR, WALK_FLAGS, seats::SEAT_FINISH};
 use super::{DetailInputs, DetailKind, DetailPart, GameLight, GameOut, RowFlags, detail_rows};
@@ -63,6 +65,9 @@ pub const SEAT: RowFlags = RowFlags {
 /// (`lower::limits::MIN_THICKNESS`) by enough that a face stepping back by the coplanar set, even twice, leaves it
 /// no thinner.
 pub const THIN: f64 = 0.2;
+/// A park part's `b` is its host's park section past this: past every tower's block index, so a park element shares
+/// no id with a terrace's or a facade's.
+pub const PARK_BLOCK: u32 = 1000;
 /// The joints' finish (`Kit.SeoulTowers.Finish.TowerJoint`).
 pub const JOINT: &str = "K:SeoulTowers.TowerJoint";
 /// The jeongja lanterns' Kit.Light kind.
@@ -135,8 +140,13 @@ impl<'a> Fit<'a> {
         if self.inputs.stops.iter().any(|s| s.holds(solid.centre)) {
             return None;
         }
+        let b = if slot.kind == Kind::Park {
+            PARK_BLOCK + slot.b
+        } else {
+            slot.b
+        };
         self.parts.push(DetailPart {
-            at: [slot.b, slot.f, slot.t],
+            at: [b, slot.f, slot.t],
             solid,
             finish,
             tag: host,
