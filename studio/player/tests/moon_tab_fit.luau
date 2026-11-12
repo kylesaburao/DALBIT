@@ -1,26 +1,22 @@
 --!strict
--- Offline tests for the content-sized MOON tabs' screen space (brief 61 items 176, 177, 185 and 189): STATS and GOALS stood
--- in the panel's room by studio/player/client/MoonTabFit.luau, their groups' sizes from MoonContentRules and
--- MoonGoalsGrid, on Kit's values, at every size of studio/player/tests/screen_matrix.luau (every disc present, touch
--- over the jump button). Text widths are MoonTabFit.measure's (HudFontMetrics: the engine's own advances), the same the
--- tabs read, never an estimate.
+-- Offline tests for the data tabs' screen space (brief 61 items 176, 177, 185, 189, 191.6 and 192.1, the accepted
+-- boards): STATS, EVENTS and GOALS stood in the panel's room by studio/player/client/MoonTabFit.luau, their groups'
+-- sizes from MoonContentRules and MoonGoalsGrid, on Kit's values, at every size of studio/player/tests/screen_matrix.luau
+-- (every disc present, touch over the jump button). Text widths are MoonTabFit.measure's (HudFontMetrics: the engine's
+-- own advances), the same the tabs read, never an estimate.
 -- The failures it catches, per tab and screen:
---   - two groups, or a group and a divider, overlap;
---   - a group stands outside the panel's content box: across (OUT AND ABOUT's values cut off past a phone panel's edge,
---     item 185), or down without the body scrolling (GOALS run below the panel with no scroll);
---   - empty room: a wide panel larger than its content (or its header's floor), a wide line that doesn't fill its room
---     with its groups BlockGap apart (the Tabs board; STATS in the 880 px floor, GOALS across the 1168 px panel), or a
---     compact line that leaves a dead column at its right while its gaps are under ContentGroupGapMost;
---   - a GOALS name that would step down or cut on a desktop screen (item 189.3: the real names fit at the board width);
---   - columns past their content: a compact line's groups wider than their content, or spread further apart than
---     ContentGroupGapMost (STATS' three groups across a 1115 x 658 panel);
---   - a GOALS row that loses its count or reward (every goal an action row, THIS WEEK's and FIRST NIGHT's too), off the
---     one pitch (item 189.1: every row ButtonHeight, RowGap apart), or a value column that ends short of its group's
---     right edge;
---   - the content less than BlockGap under the header while wide (STATS; GOALS takes the board's PaneGap, unled);
+--   - two groups overlap;
+--   - a group stands outside the panel's content box: across, or down without the body scrolling;
+--   - the panel off its width: STATS and EVENTS not at the panel's floor (the wider of HeaderMinWidth and the header,
+--     item 189.2), GOALS not across the whole panel (the Tabs board's 1168);
+--   - a wide line that isn't the board's equal columns BlockGap apart, or a group narrower than its content (and the
+--     fallback, content and an equal share of the spare, where a group is wider than its share);
+--   - a compact tab off its board's columns (PhoneStats, PhoneEvents; GOALS one column, item 191.6);
+--   - a GOALS row that loses its count or reward, off the one pitch (every row ButtonHeight, RowGap apart), or a real
+--     goal name that cuts at 844 x 390, 667 x 375 or 640 x 360 (it steps down and fits, HudTypeRules.fit);
+--   - the board's worst-case GOALS (TONIGHT's three, THIS WEEK's five) scrolling a wide panel;
 --   - a scrolling tab track that leaves its selected tab out of view.
--- The portrait phone (390 x 844) is left out: there the compact panel beside the disc column has about 160 px across, under
--- a GOALS row's fixed parts, and no board draws the MOON panel in portrait (an open question for the builder).
+-- The portrait phone (390 x 844) is left out: no board draws the MOON panel in portrait.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/moon_tab_fit.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -28,12 +24,16 @@ local EdgeSlot = require("../client/EdgeSlot")
 local HudFontMetrics = require("../client/HudFontMetrics")
 local HudListRules = require("../client/HudListRules")
 local HudNames = require("../client/HudNames")
+local HudAmountRules = require("../client/HudAmountRules")
+local HudTypeRules = require("../client/HudTypeRules")
+local HudTypes = require("../client/HudTypes")
 local GoalsConfig = require("../../services/ReplicatedStorage/DalbitGoals/GoalsConfig")
 local GoalsNames = require("../../services/ReplicatedStorage/DalbitGoals/GoalsNames")
 local KitArg = require("./kit_arg")
 local MoonContentRules = require("../client/MoonContentRules")
 local MoonGoalsGrid = require("../client/MoonGoalsGrid")
 local MoonLayout = require("../client/MoonLayout")
+local MoonNames = require("../client/MoonNames")
 local MoonTabFit = require("../client/MoonTabFit")
 local ScreenMatrix = require("./screen_matrix")
 
@@ -64,7 +64,8 @@ local PX_TOL = 1
 local ALL_DISCS = #string.split(D.EdgeButtons, ",")
 
 local MEASURE = MoonTabFit.measure(D)
-local ROOM = MoonTabFit.roomTokens(V, D)
+local ROOM = MoonTabFit.roomTokens(V)
+local GAP = D.BlockGap -- between groups and columns (the boards' 32)
 -- a text's width at a text size, px (HudFontMetrics, in capitals)
 local function widthAt(text: string, px: number): number
 	return HudFontMetrics.width(string.upper(text), px)
@@ -76,6 +77,7 @@ end
 -- the boards' STATS (Tabs, PhoneStats), each value at the widest the counters show on the boards and a five-digit count
 local STATS: { MoonContentRules.Group } = {
 	{
+		id = MoonNames.StatGroup.Table,
 		heading = "AT THE TABLE",
 		facts = {
 			{ label = "MEALS EATEN", value = "12,345" },
@@ -86,6 +88,7 @@ local STATS: { MoonContentRules.Group } = {
 		},
 	},
 	{
+		id = MoonNames.StatGroup.Work,
 		heading = "ON SHIFT",
 		facts = {
 			{ label = "SHIFTS", value = "4" },
@@ -97,6 +100,7 @@ local STATS: { MoonContentRules.Group } = {
 		},
 	},
 	{
+		id = MoonNames.StatGroup.Night,
 		heading = "OUT AND ABOUT",
 		facts = {
 			{ label = "VENUES VISITED", value = "3" },
@@ -160,18 +164,43 @@ local GOALS: { MoonGoalsGrid.Section } = {
 	{ id = SECTION.Nights, words = "NIGHTS OUT", rows = { row("NEXT AT 7 NIGHTS", 5, 7, 100) } },
 }
 local WORDS: MoonGoalsGrid.Words = GoalsConfig.Words
+-- a text's width at a size (MoonTabFit's measure, by px)
+local function wordWidth(text: string, px: number): number
+	return widthAt(text, px)
+end
+-- an amount as Amount draws it (the coin form while Kit's coin id is set)
+local function amountWidth(spec: HudTypes.AmountSpec): number
+	local px: number = D[D["Tier" .. spec.tier .. "Size"] .. "TextSize"]
+	return HudAmountRules.width(spec, V, px, D.MoonCoinImage ~= "", wordWidth, D)
+end
 local PLAN: MoonGoalsGrid.Plan = {
 	words = WORDS,
 	timed = { SECTION.Tonight, SECTION.Week },
-	amounts = V,
 	measure = MEASURE,
+	amount = amountWidth,
 	T = V,
 	H = D,
 }
 
-type Tab = "STATS" | "GOALS"
-local TAB: { Stats: Tab, Goals: Tab } = table.freeze({ Stats = "STATS" :: Tab, Goals = "GOALS" :: Tab })
-local TABS: { Tab } = { TAB.Stats, TAB.Goals }
+-- the board's EVENTS (Tabs, PhoneEvents) while an event is on
+local EVENTS: { MoonContentRules.Group } = MoonContentRules.events({
+	status = { state = Kit.Events.On, source = Kit.Events.Automatic, ends = Kit.Events.EndsAutomatic },
+	venues = {},
+	schedule = {
+		{ night = "NIGHT 7", when = "TONIGHT", ahead = 0 },
+		{ night = "NIGHT 10", when = "TOMORROW", ahead = 1 },
+		{ night = "NIGHT 13", when = "IN 2 NIGHTS", ahead = 2 },
+	},
+	players = "12",
+	clock = "22:40",
+	weather = "CLEAR",
+	crowd = "BUSY",
+}, Kit.Events, MoonNames.EventGroup)
+
+type Tab = "STATS" | "EVENTS" | "GOALS"
+local TAB: { Stats: Tab, Events: Tab, Goals: Tab } =
+	table.freeze({ Stats = "STATS" :: Tab, Events = "EVENTS" :: Tab, Goals = "GOALS" :: Tab })
+local TABS: { Tab } = { TAB.Stats, TAB.Events, TAB.Goals }
 type Case = {
 	screen: ScreenMatrix.Screen,
 	mode: MoonLayout.Mode,
@@ -196,7 +225,7 @@ local function wideHeader(): number
 	return words + V.HeaderGap + track + V.HeaderGap + saving + 2 * D.PanelPadding
 end
 
--- the panel's room on a screen, as MoonPanel lays it out
+-- the panel's room on a screen, as MoonPanel lays it out (wide, with the panel's floor: HeaderMinWidth or the header)
 local function caseOf(sc: ScreenMatrix.Screen): Case
 	local insets = ScreenMatrix.insets(sc, D, V.TopbarReference)
 	local mode = MoonLayout.mode(sc.w, sc.h, D, V)
@@ -204,15 +233,17 @@ local function caseOf(sc: ScreenMatrix.Screen): Case
 		local p = MoonLayout.panelScale(sc.w, sc.h, D, V)
 		local w = MoonLayout.panelWidth(sc.w, sc.h, D, V)
 		local h = MoonLayout.fullHeight(sc.h - insets.bottom, insets.top, p, D, V)
+		local headerW = wideHeader()
+		local floor = math.max(V.HeaderMinWidth, headerW) - 2 * D.PanelPadding
 		return {
 			screen = sc,
 			mode = mode,
-			room = MoonTabFit.room(mode, w - 2 * D.PanelPadding, h - V.PanelChrome, ROOM),
+			room = MoonTabFit.room(mode, w - 2 * D.PanelPadding, h - V.PanelChrome, floor),
 			pad = D.PanelPadding,
 			chrome = V.PanelChrome,
 			panelRoomW = w,
 			panelRoomH = h,
-			headerW = wideHeader(),
+			headerW = headerW,
 		}
 	end
 	local s = MoonLayout.hudScale(sc.h, D)
@@ -223,7 +254,7 @@ local function caseOf(sc: ScreenMatrix.Screen): Case
 	return {
 		screen = sc,
 		mode = MODE.Compact,
-		room = MoonTabFit.room(MODE.Compact, rect.width - 2 * V.CompactPadding, rect.height - V.CompactChrome, ROOM),
+		room = MoonTabFit.room(MODE.Compact, rect.width - 2 * V.CompactPadding, rect.height - V.CompactChrome),
 		pad = V.CompactPadding,
 		chrome = V.CompactChrome,
 		panelRoomW = rect.width,
@@ -232,13 +263,17 @@ local function caseOf(sc: ScreenMatrix.Screen): Case
 	}
 end
 
--- a tab's groups' sizes (the same in every room)
+-- a fact tab's groups
+local function factGroups(tab: Tab): { MoonContentRules.Group }
+	return if tab == TAB.Stats then STATS else EVENTS
+end
+
+-- a tab's groups' sizes (the same in every room), and GOALS' groups
 local function sizesOf(tab: Tab): ({ MoonTabFit.Size }, { MoonGoalsGrid.Group }?)
 	local sizes: { MoonTabFit.Size } = {}
-	if tab == TAB.Stats then
-		for i, g in STATS do
-			sizes[i] =
-				{ width = MoonContentRules.factWidth(g, MEASURE, D.RowGap), height = MoonContentRules.factHeight(g, D) }
+	if tab ~= TAB.Goals then
+		for i, g in factGroups(tab) do
+			sizes[i] = { width = MoonContentRules.factWidth(g, MEASURE, D), height = MoonContentRules.factHeight(g, D) }
 		end
 		return sizes, nil
 	end
@@ -249,18 +284,31 @@ local function sizesOf(tab: Tab): ({ MoonTabFit.Size }, { MoonGoalsGrid.Group }?
 	return sizes, groups
 end
 
--- a tab's room in a case: STATS a data tab's (MoonTabFit.dataRoom), GOALS the panel's with no lead (MoonTabFit.unled)
+-- a tab's room in a case: STATS and EVENTS a data tab's (MoonTabFit.dataRoom), GOALS the panel's
 local function roomOf(tab: Tab, c: Case): MoonTabFit.Room
-	return if tab == TAB.Stats then MoonTabFit.dataRoom(c.room, ROOM) else MoonTabFit.unled(c.room)
+	return if tab == TAB.Goals then c.room else MoonTabFit.dataRoom(c.room, ROOM)
 end
 
--- the matrix and the native 1115 x 658 window the desktop GOALS capture and board-check's FAIL were taken at (compact)
+-- a tab's declared compact columns, as its tab places them
+local function columnsOf(tab: Tab): { { number } }?
+	if tab == TAB.Goals then
+		return nil
+	end
+	local ids: { string } = {}
+	for i, g in factGroups(tab) do
+		ids[i] = g.id :: string
+	end
+	local declared = if tab == TAB.Stats then MoonContentRules.Compact.Stats else MoonContentRules.Compact.Events
+	return MoonTabFit.columnsOf(ids, declared)
+end
+
+local function placeOf(tab: Tab, c: Case): MoonTabFit.Placement
+	return MoonTabFit.place((sizesOf(tab)), roomOf(tab, c), GAP, columnsOf(tab))
+end
+
+-- the matrix and the native 1115 x 658 window the desktop GOALS capture was taken at (compact)
 local SCREENS: { ScreenMatrix.Screen } = table.clone(ScreenMatrix.Screens)
 table.insert(SCREENS, { name = "1115x658 capture", w = 1115, h = 658, touch = false, phone = false, notch = false })
-
--- the tabs' gaps (MoonStatsTab's and MoonGoalsTab's): a wide line filled, BlockGap apart
-local GAPS: MoonTabFit.Gaps =
-	{ across = V.ContentGroupGap, most = V.ContentGroupGapMost, down = D.BlockGap, fill = D.BlockGap }
 
 local function overlaps(a: MoonTabFit.Box, b: MoonTabFit.Box): boolean
 	return a.x < b.x + b.width - PX_TOL
@@ -291,61 +339,21 @@ end
 local function eachCase(fn: (tab: Tab, c: Case, p: MoonTabFit.Placement, fit: MoonTabFit.Fit) -> ())
 	for _, sc in SCREENS do
 		if sc.h > sc.w then
-			continue -- portrait: no board yet (see the header)
+			continue -- portrait: no board (see the header)
 		end
 		local c = caseOf(sc)
 		for _, tab: Tab in TABS do
-			local sizes, goals = sizesOf(tab)
-			local room = roomOf(tab, c)
-			local p = MoonTabFit.place(sizes, room, GAPS)
-			for i, b in p.boxes do
-				if b.width < sizes[i].width - PX_TOL then
-					-- a narrowed group: only its words give way (GOALS' fixed parts all stand)
-					if goals ~= nil then
-						assert(
-							goals[i].fixed <= b.width,
-							string.format("%s: group %d's fixed parts overflow its %.1f px", where(tab, c), i, b.width)
-						)
-						-- item 186.3: a name steps down one tier before it is cut; what is still cut there
-						local cut = 0
-						for _, rows in goals[i].rows do
-							for _, spec in rows do
-								local w = MoonGoalsGrid.rowWidth(spec, goals[i].columns, MEASURE, V)
-								local down = w
-									- MEASURE(spec.name, MoonGoalsGrid.Tier.Words)
-									+ MEASURE(spec.name, HudNames.Tier.Heading)
-								cut = math.max(cut, down - b.width)
-							end
-						end
-						print(
-							string.format("      %s: group %d cut %.1f px at the HEADING tier", where(tab, c), i, cut)
-						)
-					end
-					print(
-						string.format(
-							"      %s: group %d narrowed by %.1f px",
-							where(tab, c),
-							i,
-							sizes[i].width - b.width
-						)
-					)
-				end
-			end
-			fn(tab, c, p, MoonTabFit.content(p, room))
+			local p = placeOf(tab, c)
+			fn(tab, c, p, MoonTabFit.content(p, roomOf(tab, c)))
 		end
 	end
 end
 
-test("no two groups overlap, and no divider crosses a group, at every matrix size", function()
+test("no two groups overlap at any matrix size", function()
 	eachCase(function(tab, c, p)
 		for i, a in p.boxes do
 			for j, b in p.boxes do
 				assert(i == j or not overlaps(a, b), string.format("%s: groups %d and %d overlap", where(tab, c), i, j))
-			end
-			for _, d in p.dividers do
-				local across = d.x > a.x + PX_TOL and d.x < a.x + a.width - PX_TOL
-				local inside = across and d.y < a.y + a.height and a.y < d.y + d.height
-				assert(not inside, string.format("%s: a divider crosses group %d", where(tab, c), i))
 			end
 		end
 	end)
@@ -378,77 +386,111 @@ test("every group stands inside the panel's content box; past its room's height 
 	end)
 end)
 
+test("wide: STATS and EVENTS at the panel's floor, GOALS across the whole panel, as tall as the content", function()
+	eachCase(function(tab, c, p, fit)
+		if c.mode ~= MODE.Wide then
+			return
+		end
+		local w, h = panelOf(c, fit)
+		local want = if tab == TAB.Goals
+			then c.panelRoomW
+			else math.min(math.max(V.HeaderMinWidth, c.headerW), c.panelRoomW)
+		assert(
+			math.abs(w - want) <= PX_TOL,
+			string.format("%s: the panel is %.1f wide for %.1f", where(tab, c), w, want)
+		)
+		local tall = math.min(p.height + c.chrome, c.panelRoomH)
+		assert(
+			math.abs(h - tall) <= PX_TOL,
+			string.format("%s: the panel is %.1f tall for %.1f", where(tab, c), h, tall)
+		)
+		assert(tab ~= TAB.Goals or not fit.scrolls, where(tab, c) .. ": the board's GOALS scrolls a wide panel")
+	end)
+end)
+
 test(
-	"a wide panel is its content's size up to its room; a compact line's groups are content wide, spread at most the cap",
+	"wide: a line is the board's equal columns BlockGap apart, filling its room, none narrower than its content",
 	function()
-		eachCase(function(tab, c, p, fit)
-			local w, h = panelOf(c, fit)
-			if c.mode == MODE.Wide then
-				local want = math.max(V.HeaderMinWidth, c.headerW, p.width + 2 * c.pad)
-				assert(
-					math.abs(w - math.min(want, c.panelRoomW)) <= PX_TOL,
-					string.format("%s: the panel is %.1f wide for %.1f", where(tab, c), w, want)
-				)
-				-- as tall as its content up to its room, then the body scrolls (item 189.2)
-				local tall = math.min(p.height + c.chrome, c.panelRoomH)
-				assert(
-					math.abs(h - tall) <= PX_TOL,
-					string.format("%s: the panel is %.1f tall for %.1f", where(tab, c), h, tall)
-				)
-				-- the Tabs board's GOALS (its worst case: TONIGHT's three and THIS WEEK's five) fits a wide panel whole
-				assert(tab ~= TAB.Goals or not fit.scrolls, where(tab, c) .. ": the board's GOALS scrolls")
+		eachCase(function(tab, c, p)
+			if c.mode ~= MODE.Wide then
 				return
 			end
 			local sizes = sizesOf(tab)
+			local room = roomOf(tab, c)
 			for _, line in p.lines do
-				local last = p.boxes[line[#line]]
-				local short = c.room.width - (last.x + last.width)
-				assert(
-					math.abs(p.boxes[line[1]].x) <= PX_TOL,
-					where(tab, c) .. ": a line starts off the content's edge"
-				)
-				local capped = false
-				for k = 2, #line do
-					local prev, b = p.boxes[line[k - 1]], p.boxes[line[k]]
-					local gap = b.x - (prev.x + prev.width)
+				local share = (room.width - (#line - 1) * GAP) / #line
+				for k, i in line do
+					local b = p.boxes[i]
+					assert(b.width >= sizes[i].width - PX_TOL, string.format("%s: group %d narrowed", where(tab, c), i))
 					assert(
-						gap >= GAPS.across - PX_TOL and gap <= GAPS.most + PX_TOL,
-						string.format(
-							"%s: groups %.1f px apart, past %d..%d",
-							where(tab, c),
-							gap,
-							GAPS.across,
-							GAPS.most
-						)
+						math.abs(b.width - share) <= PX_TOL,
+						string.format("%s: group %d off its share", where(tab, c), i)
 					)
-					capped = capped or gap >= GAPS.most - PX_TOL
-					local want = math.min(sizes[line[k]].width, c.room.width)
-					assert(math.abs(b.width - want) <= PX_TOL, where(tab, c) .. ": a group wider than its content")
+					if k > 1 then
+						local prev = p.boxes[line[k - 1]]
+						eq(math.floor(b.x - (prev.x + prev.width) + 0.5), GAP, where(tab, c) .. ": the gap")
+					end
 				end
+				local last = p.boxes[line[#line]]
 				assert(
-					math.abs(short) <= PX_TOL or (capped and short > 0),
-					string.format(
-						"%s: a line ends %.1f px short of the content edge, its gaps under the cap",
-						where(tab, c),
-						short
-					)
+					math.abs(last.x + last.width - room.width) <= PX_TOL,
+					where(tab, c) .. ": a line short of its room"
 				)
-				if #line > 1 then
-					print(string.format("      %s: a line of %d, %.1f px left at its end", where(tab, c), #line, short))
-				end
 			end
-			assert(
-				fit.scrolls or math.abs(h - (p.height + c.chrome)) <= PX_TOL,
-				string.format(
-					"%s: the panel is %.1f tall for its content's %.1f",
-					where(tab, c),
-					h,
-					p.height + c.chrome
-				)
-			)
+			if tab == TAB.Goals then
+				eq(#p.lines, 1, where(tab, c) .. ": GOALS' two columns side by side")
+				eq(#p.lines[1], 2, where(tab, c) .. ": two columns")
+			end
 		end)
 	end
 )
+
+test("wide: a group wider than its share takes its width and an equal share of the spare", function()
+	local room = MoonTabFit.room(MODE.Wide, 1000, 500)
+	local p = MoonTabFit.place({ { width = 600, height = 10 }, { width = 100, height = 10 } }, room, GAP)
+	local spare = (1000 - GAP - 700) / 2
+	eq(p.boxes[1].width, 600 + spare, "the wide group")
+	eq(p.boxes[2].width, 100 + spare, "the narrow group")
+	eq(p.boxes[2].x + p.boxes[2].width, 1000, "the line fills the room")
+	local even = MoonTabFit.place({ { width = 300, height = 10 }, { width = 100, height = 10 } }, room, GAP)
+	eq(even.boxes[1].width, even.boxes[2].width, "equal columns while every group fits its share")
+end)
+
+test("compact: each tab stands in its board's columns (PhoneStats, PhoneEvents, PhoneGoals' one column)", function()
+	local SG, EG = MoonNames.StatGroup, MoonNames.EventGroup
+	local function ids(tab: Tab, column: { number }): string
+		local out: { string } = {}
+		for _, i in column do
+			table.insert(out, factGroups(tab)[i].id :: string)
+		end
+		return table.concat(out, ",")
+	end
+	local held = 0
+	eachCase(function(tab, c, p)
+		if c.mode ~= MODE.Compact then
+			return
+		end
+		if tab == TAB.Goals then
+			eq(#p.columns, 1, where(tab, c) .. ": one column")
+			for i, b in p.boxes do
+				eq(b.width, c.room.width, string.format("%s: group %d the full width", where(tab, c), i))
+			end
+			return
+		end
+		if #p.columns == 1 then
+			print("      " .. where(tab, c) .. ": one column (a group wider than its board column's share)")
+			return
+		end
+		held += 1
+		eq(#p.columns, 2, where(tab, c) .. ": the board's two columns")
+		local first = if tab == TAB.Stats then SG.Table .. "," .. SG.Night else EG.Event .. "," .. EG.Schedule
+		local second = if tab == TAB.Stats then SG.Work else EG.Server
+		eq(ids(tab, p.columns[1]), first, where(tab, c) .. ": the first column")
+		eq(ids(tab, p.columns[2]), second, where(tab, c) .. ": the second column")
+	end)
+	assert(held > 0, "no compact screen holds a board's two columns")
+	eq(#MoonTabFit.columnsOf({ "A", "B" }, { { "B" } }), 1, "an unnamed id joins the last column")
+end)
 
 test(
 	"GOALS: every goal an action row with its count and reward, on one pitch, its values on its group's edges",
@@ -467,65 +509,39 @@ test(
 				end
 			end
 		end
-		-- the boards' TONIGHT: three SWAP rows; FIRST NIGHT: six; each list RowGap apart and padded RowGap
 		local tonight = MoonGoalsGrid.rows(GOALS[2], WORDS, false)
-		local first = MoonGoalsGrid.rows(GOALS[1], WORDS, false)
 		local title, gap = HudListRules.titleHeight(D), D.RowGap
-		eq(MoonGoalsGrid.sectionHeight(tonight, D), title + 3 * D.ButtonHeight + 2 * gap + 2 * gap, "TONIGHT")
-		eq(MoonGoalsGrid.sectionHeight(first, D), title + 6 * D.ButtonHeight + 5 * gap + 2 * gap, "FIRST NIGHT")
-		eq(MoonGoalsGrid.sectionGap(D) + gap, D.BlockGap, "a list's last row and the next title BlockGap apart")
-		eq(
-			MoonGoalsGrid.groupHeight({ tonight, first }, D),
-			MoonGoalsGrid.sectionHeight(tonight, D)
-				+ MoonGoalsGrid.sectionHeight(first, D)
-				+ MoonGoalsGrid.sectionGap(D),
-			"sections"
-		)
+		eq(MoonGoalsGrid.sectionHeight(tonight, D), title + gap + 3 * D.ButtonHeight + 2 * gap, "TONIGHT, flush")
+		eq(MoonGoalsGrid.sectionGap(D), D.BlockGap, "sections BlockGap apart")
 	end
 )
 
-test(
-	"wide: each line fills its room, its groups BlockGap apart, none narrower than its content (no name cut)",
-	function()
-		eachCase(function(tab, c, p)
-			if c.mode ~= MODE.Wide then
-				return
-			end
-			local sizes = sizesOf(tab)
-			local room = roomOf(tab, c)
-			for _, line in p.lines do
-				for k, i in line do
-					local b = p.boxes[i]
-					assert(b.width >= sizes[i].width - PX_TOL, string.format("%s: group %d narrowed", where(tab, c), i))
-					if k > 1 then
-						local prev = p.boxes[line[k - 1]]
-						local gap = b.x - (prev.x + prev.width)
-						assert(
-							math.abs(gap - D.BlockGap) <= PX_TOL,
-							string.format("%s: groups %.1f apart", where(tab, c), gap)
-						)
-					end
-				end
-				local last = p.boxes[line[#line]]
-				assert(
-					math.abs(last.x + last.width - room.width) <= PX_TOL,
-					string.format(
-						"%s: a line ends %.1f px short of its room",
-						where(tab, c),
-						room.width - last.x - last.width
-					)
-				)
-			end
-			eq(#p.dividers, 0, where(tab, c) .. ": no divider in a filled line")
-			if tab == TAB.Stats then
-				assert(
-					p.width <= V.HeaderMinWidth - 2 * D.PanelPadding + PX_TOL,
-					where(tab, c) .. ": STATS past its floor"
-				)
-			end
-		end)
+-- item 191.6: every real goal name, in its group's placed box, comes back whole from HudTypeRules.fit (a tier down at
+-- most) on the phones and every wide screen
+test("GOALS: no real goal name cuts at 844 x 390, 667 x 375, 640 x 360 or any wide screen", function()
+	local function pxOf(tier: HudNames.Tier): number
+		return D[D["Tier" .. tier .. "Size"] .. "TextSize"]
 	end
-)
+	local checked = 0
+	eachCase(function(tab, c, p)
+		local phone = c.screen.phone
+		if tab ~= TAB.Goals or (c.mode ~= MODE.Wide and not phone) then
+			return
+		end
+		local _, groups = sizesOf(tab)
+		for i, g in groups :: { MoonGoalsGrid.Group } do
+			for _, rows in g.rows do
+				for _, spec in rows do
+					local room = p.boxes[i].width - g.fixed
+					local _, shown = HudTypeRules.fit(MoonGoalsGrid.Tier.Words, spec.name, room, wordWidth, pxOf)
+					eq(shown, spec.name, where(tab, c) .. ": " .. spec.name .. " in " .. math.floor(room) .. " px")
+					checked += 1
+				end
+			end
+		end
+	end)
+	assert(checked > 0, "no name checked")
+end)
 
 -- item 185: the compact header (MOON and the figure, the tab track, SAVING OFF) at Montserrat's widths stays inside the
 -- panel, and on the phone boards' 844 x 390 the track shows every tab without scrolling
@@ -574,9 +590,9 @@ test("the compact header fits inside the panel; at 844 x 390 the whole tab track
 end)
 
 test("a placement's key changes with its boxes; the first room is the widest panel's (wide) or the body's", function()
-	local room = MoonTabFit.room(MODE.Wide, 500, 500, ROOM)
-	local a = MoonTabFit.place({ { width = 100, height = 50 }, { width = 120, height = 60 } }, room, GAPS)
-	local b = MoonTabFit.place({ { width = 100, height = 50 }, { width = 130, height = 60 } }, room, GAPS)
+	local room = MoonTabFit.room(MODE.Wide, 500, 500)
+	local a = MoonTabFit.place({ { width = 100, height = 50 }, { width = 300, height = 60 } }, room, GAP)
+	local b = MoonTabFit.place({ { width = 100, height = 50 }, { width = 310, height = 60 } }, room, GAP)
 	eq(MoonTabFit.key(a) == MoonTabFit.key(a), true, "the same placement")
 	eq(MoonTabFit.key(a) == MoonTabFit.key(b), false, "a wider group")
 	local wide = MoonTabFit.firstRoom(MODE.Wide, 0, 0, ROOM)
@@ -587,12 +603,14 @@ test("a placement's key changes with its boxes; the first room is the widest pan
 	eq(compact.height, 200, "compact height")
 end)
 
-test("the content stands BlockGap under the header while wide; compact keeps the boards' RowGap", function()
-	eq(MoonTabFit.lead(MODE.Wide, ROOM) + 2 * V.PaneGap, D.BlockGap, "wide: the lead and the edge line's clearance")
-	eq(MoonTabFit.lead(MODE.Compact, ROOM), 0, "compact: no lead")
-	local p = MoonTabFit.place({ { width = 100, height = 50 } }, MoonTabFit.room(MODE.Wide, 500, 500, ROOM), GAPS)
-	eq(p.boxes[1].y, MoonTabFit.lead(MODE.Wide, ROOM), "the first line starts the lead down")
-	eq(p.height, 50 + MoonTabFit.lead(MODE.Wide, ROOM), "the content's height holds the lead")
+test("the content starts at the body's top, the edge line's PaneGap above it (the boards' 12 px)", function()
+	local p = MoonTabFit.place({ { width = 100, height = 50 } }, MoonTabFit.room(MODE.Wide, 500, 500), GAP)
+	eq(p.boxes[1].y, 0, "the first line at the top")
+	eq(p.height, 50, "the content's height")
+	local floor = MoonTabFit.dataRoom(MoonTabFit.room(MODE.Wide, 1128, 500, 908), ROOM)
+	eq(floor.width, 908, "a data tab's wide room: the panel's floor")
+	local first = MoonTabFit.dataRoom(MoonTabFit.room(MODE.Wide, 1128, 500), ROOM)
+	eq(first.width, V.HeaderMinWidth - 2 * V.PanelPadding, "with no floor yet: HeaderMinWidth inside the padding")
 end)
 
 test("a scrolling track keeps its selected tab in view, scrolled the least", function()
@@ -603,7 +621,7 @@ test("a scrolling track keeps its selected tab in view, scrolled the least", fun
 end)
 
 test("the ladder: more room between groups than inside them", function()
-	assert(GAPS.across > D.SectionGap and GAPS.down > D.SectionGap, "a group gap no larger than a section gap")
+	assert(GAP > D.SectionGap, "a group gap no larger than a section gap")
 	assert(D.SectionGap > D.RowGap, "a section gap no larger than a row gap")
 end)
 

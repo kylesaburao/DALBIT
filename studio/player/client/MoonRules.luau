@@ -47,7 +47,7 @@
 --                                          -- as a set { group, set (SetFormat), cards }; each card { id, name, group,
 --                                          -- collected, date (DateFormat of its time), held (its star is `held`,
 --                                          -- MoonRules.heldCard's) }, ordered by name
---   MoonRules.stats(rows, T)               -- STATS' lines from State's statRows: { heading } at each group, then
+--   MoonRules.stats(rows, T)               -- STATS' lines from State's statRows: { heading, group } at each group, then
 --                                          -- { label, value }
 --   MoonRules.disc(open, live, welcome, still)
 --                                          -- the disc's EdgeDisc look: lit (the panel is open) and its motion
@@ -499,7 +499,7 @@ end
 
 -- ---------------------------------------------------------------- STATS
 
-export type StatLine = { heading: string } | { label: string, value: string }
+export type StatLine = { heading: string, group: string? } | { label: string, value: string }
 
 function MoonRules.stats(rows: { StatRow }, T: Words): { StatLine }
 	local yesNo: { [string]: boolean } = {}
@@ -510,7 +510,7 @@ function MoonRules.stats(rows: { StatRow }, T: Words): { StatLine }
 	for _, r in rows do
 		if r.group ~= group then
 			group = r.group
-			table.insert(lines, { heading = T["Group_" .. r.group] })
+			table.insert(lines, { heading = T["Group_" .. r.group], group = r.group })
 		end
 		local value = if yesNo[r.name]
 			then (if r.value > 0 then T.Yes else T.No)

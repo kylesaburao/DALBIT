@@ -104,8 +104,6 @@ export type Panel = {
 	PaneWidth: number,
 	ColumnGap: number,
 	HeaderMinWidth: number,
-	LabelValueGap: number,
-	ContentGroupGap: number,
 }
 
 -- the tab track's spacing (HudTracks.track's padding, gap and line; MoonLook.track's padX)
