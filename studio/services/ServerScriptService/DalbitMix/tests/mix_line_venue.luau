@@ -382,7 +382,8 @@ test(
 	"ECLIPSE's feed: Hina missing from the booth, with neither on, is open (catches a feed on the chip's open rule)",
 	function()
 		-- the folder as ClubLife leaves it with no DJ in the booth: no event, no guest set, its dancers' count 0
-		expect(feedOver({ [FEED.event] = false, [COUNT] = 0 }) == false, "Hina missing closed the line")
+		local attrs: { [string]: unknown } = { [FEED.event] = false, [COUNT] = 0 }
+		expect(feedOver(attrs) == false, "Hina missing closed the line")
 	end
 )
 
