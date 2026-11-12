@@ -20,10 +20,9 @@ expected, gates PASS; place 398,551; tower Play in MOONLIGHT 9/9 PASS). Item 193
 (ee2dcba8f, cbd74b79e, 64067dcf3); g4's house readers (ba7b58d9a) and show-deck prediction P (8cfb4066a; proofs SAME) on main; E6 two-client Play held to after the reset.
 
 **Running (message by name or id):**
-- gust-sky Opus ac489864a5da2d422: brief 66 TURN 1 released (answer 13): rebase gust-sky-66-frame (0542957a5), recheck
-  HallPulse:422, add the approved build.md/gates.md recipe text, land, send me the sha -> I run the MOONLIGHT Source-size
-  check (msizes disk --out, studio-reader bucket sums, compare) -> its moonlight-writer (sibling with Build.onFrame last,
-  empty trial diff, swap, gates) -> a smoke Play I clear. It holds MOONLIGHT from the writer's start.
+- gust-sky Opus ac489864a5da2d422: idle. Brief 66 TURN 1 LIVE (step 1 1864d7ba7, sums 11503b4aa; trial diff only the 2
+  MusicDj rows; gates PASS; smoke Play 6/6 PASS incl. spawn-to-stair path; backup deleted; MOONLIGHT released). Step 1b
+  (incl. the BuildingFrame symlink as a regular forwarder) after the reset.
 - g4 ac98cf172ce659048: idle; E6 (TestPlace3, Studio-only seam, measures item 193) waits for my go after the reset;
   its mb4.md entry for H, P and E6 lands at its next step.
 - b5 af2b8aa1429b8c658: idle. Site Stage B integrated and green on b5r-64-site-s7 90226fd37 (page 7,338 parts, 0 blocking,
