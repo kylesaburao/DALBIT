@@ -1,8 +1,9 @@
 //! A section's committed page files as a peers node's source item ([`PageTexts`]: each module's name and text, its
 //! fingerprint their text hash), and the section table they resolve to ([`PageTree`]).
 //!
-//! The files are the section module (`SeoulPlan<Section>.luau`) and every module it requires, followed through the
-//! requires (never a name pattern), read from one folder. The build resolves them in memory, so it reads nothing but
+//! The files are the section module (`SeoulPlan<Section>.luau`), or any named module ([`PageTexts::read_module`]: a
+//! page that isn't a section, such as `DistrictPlan`), and every module it requires, followed through the requires
+//! (never a name pattern), read from one folder. The build resolves them in memory, so it reads nothing but
 //! its input.
 
 use std::collections::BTreeSet;
@@ -11,6 +12,7 @@ use std::path::Path;
 use cache::{Fingerprint, FingerprintBuilder};
 use luaupage::resolve::{MODULE_EXT, require_name};
 use luaupage::{Map, Value, parse_page, read_tree};
+use graph::SourceId;
 use serde::{Deserialize, Serialize};
 
 use crate::assemble::section_module;
@@ -48,7 +50,13 @@ pub struct PageTree {
 impl PageTexts {
     /// Reads `section`'s page files from `folder`.
     pub fn read(folder: &Path, section: PeerSection) -> Result<Self, SeoulError> {
-        let entry = section_module(section.key());
+        Self::read_module(folder, &section_module(section.key()))
+    }
+
+    /// Reads the page module `module` (its file name without the extension) and every module it requires from
+    /// `folder`.
+    pub fn read_module(folder: &Path, module: &str) -> Result<Self, SeoulError> {
+        let entry = module.to_owned();
         let mut modules = Vec::new();
         let mut seen = BTreeSet::from([entry.clone()]);
         let mut stack = vec![entry];
@@ -58,9 +66,9 @@ impl PageTexts {
             let page = parse_page(&text).map_err(SeoulError::from)?;
             let mut next = Vec::new();
             for r in &page.requires {
-                let module = require_name(&r.path).ok_or_else(|| page_error(section, &name, &r.path))?;
-                if seen.insert(module.to_owned()) {
-                    next.push(module.to_owned());
+                let required = require_name(&r.path).ok_or_else(|| page_error(module, &name, &r.path))?;
+                if seen.insert(required.to_owned()) {
+                    next.push(required.to_owned());
                 }
             }
             stack.extend(next.into_iter().rev());
@@ -80,8 +88,14 @@ impl PageTexts {
 
     /// The source item for `section`: its id ([`page_source`]), fingerprint and encoded value.
     pub fn source(&self, section: PeerSection) -> Result<SourceItem, SeoulError> {
+        self.source_as(page_source(section)?)
+    }
+
+    /// The source item under the id `id` (a page that isn't a section names its own, `page.<Module>`): its
+    /// fingerprint and encoded value as [`Self::source`] gives them.
+    pub fn source_as(&self, id: SourceId) -> Result<SourceItem, SeoulError> {
         let value = graph::encode(self).map_err(SeoulError::from)?;
-        Ok((page_source(section)?, self.fingerprint(), value))
+        Ok((id, self.fingerprint(), value))
     }
 
     /// The section table the files resolve to.
@@ -122,9 +136,9 @@ impl PageTree {
     }
 }
 
-fn page_error(section: PeerSection, module: &str, path: &str) -> SeoulError {
+fn page_error(entry: &str, module: &str, path: &str) -> SeoulError {
     SeoulError::Page {
-        section: section.key().to_owned(),
+        section: entry.to_owned(),
         reason: format!("{module} requires {path}, which isn't a module beside it"),
     }
 }
