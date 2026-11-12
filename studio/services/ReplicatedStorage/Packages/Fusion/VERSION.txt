@@ -1,0 +1,2 @@
+Fusion v0.3-beta (https://github.com/dphfox/Fusion, tag v0.3-beta, src/), vendored unedited by brief 61 item 184.
+Never edit these files; upgrade by replacing the folder at a new pinned tag.
