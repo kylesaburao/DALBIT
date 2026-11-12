@@ -113,3 +113,4 @@
 {"id":"b4:217","writer":"b4","seq":217,"t":"2026-11-12T04:03:41.098Z","task":"b4:cols","kind":"done","result":"pass","sha":"fed2a8566"}
 {"id":"b4:218","writer":"b4","seq":218,"t":"2026-11-12T04:04:10.900Z","task":"land:b4-62-tmpdir","kind":"done","result":"pass","sha":"494365f9c"}
 {"id":"b4:219","writer":"b4","seq":219,"t":"2026-11-12T04:17:14.846Z","task":"land:b4-62-tgt","kind":"start","owner":"b4","title":"land shared-target refusal (retry)","log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b4r/tgt-land2.log","expect_s":2400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-tgt","branch":"b4-62-tgt","host_pid":42636}
+{"id":"b4:220","writer":"b4","seq":220,"t":"2026-11-12T04:24:23.210Z","task":"land:b4-62-tgt","kind":"done","result":"pass","sha":"4663eafae"}
