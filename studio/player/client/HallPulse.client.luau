@@ -6,8 +6,9 @@
 -- server's held louder deck (MixState.louder, HallPulseRules.lead); otherwise (no player
 -- DJ, after a release, or no readable state) the hall zone's house track through MusicState (HallPulseRules.source). The
 -- house track, and the decks while the house holds them, drive the heights at MixConfig.Lights.HouseScale. The house
--- track's level and bass are taken at the hall zone's MusicRooms level (the Volume MusicRooms sets on the zone's music
--- fader on this client, HallPulseRules.roomLevel); with that fader missing the level reads as a gap (hold, then fall).
+-- track's bass (its L) is taken at the hall zone's MusicRooms level (the Volume MusicRooms sets on the zone's music
+-- fader on this client, HallPulseRules.roomLevel); its rms (whether it is audible, so whether it pulses) stays the
+-- curve's. With that fader missing the level reads as a gap (hold, then fall).
 -- It publishes the hall's beat for the lightsticks (ProfileFxClient): the attribute MixNames.Lights.Pulse on the Folder
 -- MixNames.Lights.Folder it makes under the player's PlayerGui, HallPulseRules.published (cleared while the lights are
 -- idle or outside the gate). It writes nothing to the server.
@@ -284,11 +285,13 @@ local function sampleLevels(now: number)
 			local deck, channel = state.decks[feed.id], state.channels[feed.id]
 			local levels = MixJudge.deckLevels(feed.id, deck, curves, channel, state.crossfader)
 			feed.level, feed.bass = levels.level, levels.bass
-		elseif room ~= nil then
-			feed.level, feed.bass =
-				HallPulseRules.roomLevel(curves.rms, room), HallPulseRules.roomLevel(curves.bass, room)
 		else
-			known = false
+			feed.level = curves.rms
+			if room ~= nil then
+				feed.bass = HallPulseRules.roomLevel(curves.bass, room)
+			else
+				known = false
+			end
 		end
 		bassSum += feed.bass
 		if HallPulseRules.inGap(feed.gaps, feed.pos) then
