@@ -74,7 +74,7 @@ struct Found {
     ends: usize,
     loose: BTreeMap<String, usize>,
     landed: BTreeMap<String, (usize, usize)>,
-    moved: f64,
+    moved: Vec<(f64, String)>,
     in_member: usize,
     rows_in_member: usize,
     offenders: Vec<String>,
@@ -109,7 +109,12 @@ fn end_kinds(out: &seoul_roof::ribs::parts::RibOut) -> Vec<[String; 2]> {
                     .iter()
                     .find(|e| at_end && e.run == bp.run && e.high == high)
                     .map_or("inner or cut".to_owned(), |e| {
-                        format!("{}{}", e.kind.py_name(), if e.landed { "" } else { " (on its planes)" })
+                        format!(
+                            "{}{}, fill {:?}",
+                            e.kind.py_name(),
+                            if e.landed { "" } else { " (on its planes)" },
+                            e.fill
+                        )
                     })
             };
             [kind(false), kind(true)]
@@ -227,7 +232,8 @@ fn holds(lobes: &[usize]) {
                     slot.1 += 1;
                 }
                 if let Some(m) = e.moved {
-                    f.moved = f.moved.max(m.abs());
+                    let what = format!("{} run {} high {} {}", r.id, e.run, e.high, e.kind.py_name());
+                    f.moved.push((m.abs(), what));
                 }
             }
             for (j, p) in r.facts.parts.iter().enumerate() {
@@ -381,7 +387,7 @@ fn print(f: &Found, d: &Value) {
         f.tries_first_off
     );
     println!(
-        "  nodes left out: {} (at a member or the hub); Python {} (its resolve's) plus its footprint rule's",
+        "  nodes left out: {} (a part meets a member or the hub); Python {} (its stand-in footprint rule's)",
         f.nodes_left, after["counts"]["nodes left out"]
     );
     println!(
@@ -389,9 +395,14 @@ fn print(f: &Found, d: &Value) {
         f.tops.0, f.tops.1, f.tops.2
     );
     println!("  run ends by face kind (ends, not landed on a solid): {:?}", f.landed);
+    let mut moved = f.moved.clone();
+    moved.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let past = moved.iter().filter(|m| m.0 > RoofDims::RIB_W + RoofDims::RIB_H).count();
     println!(
-        "  parts-stage cuts against the frames' (same piece), worst move: {:.4}",
-        f.moved
+        "  parts-stage cuts against the frames' (same piece): {} ends, {past} moved past the slack (RIB_W + RIB_H); \
+         the most: {:?}",
+        moved.len(),
+        &moved[..moved.len().min(6)]
     );
     println!("  placing: {:?}", f.placed);
     println!(
