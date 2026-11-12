@@ -41,7 +41,7 @@ local MixState = require("./MixState")
 
 type DeckId = MixNames.DeckId
 
--- the DJ's engine for the venue (MixEngine's per-container accessors), keyed by the venue's chain container
+-- the DJ's engine for the venue, keyed by the venue's chain container (the injected shape; no caller passes one yet)
 export type Engine = {
 	state: (container: string) -> MixState.MixState?, -- the merged state; nil while the chain isn't built
 	pending: (container: string) -> number, -- the presses and values not yet echoed; 0 for a client owning no deck

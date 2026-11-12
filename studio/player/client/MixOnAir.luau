@@ -19,7 +19,8 @@
 --   attribute set to a key), and each already loaded as it binds, is handed to the rig's prepare once.
 --   MixOnAir.new(zone, scope, engine?) -> OnAir?   nil when no enabled venue plays that zone (the rig then follows the house
 --       alone). Its watches live in scope: the caller cleans it when the rig's session stops. engine: the DJ's engine for
---       the venue (Engine: MixEngine's state, pending, trackOf and changed, fired with a container); nil predicts nothing
+--       the venue (Engine: state, pending, trackOf and changed, fired with a container; nothing passes one yet); nil
+--       predicts nothing
 -- Types: Source, OnAir (RigStadium's, by shape), Engine. ModuleScript at ReplicatedStorage.DalbitPlayer.MixOnAir. Mirror of
 -- studio/player/client/MixOnAir.luau. Its pure parts are tested by ReplicatedStorage's DalbitMix/tests/mix_on_air_rules.luau and
 -- mix_on_air_local.luau.
