@@ -52,9 +52,10 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      work go on. **Landing during a hold** (the user via gameplay, 2026-11-11: "why is
      gameplay held when none of it needs a place rebuild"): a branch whose diff touches no Kit file (`Kit.luau`,
      `KitPalette.luau`, the Kit modules), no `Plan.luau`, nothing under `studio/context/` or `studio/build/`, and no show
-     data or numerics input lands beside the regeneration on its own direct suites plus the gate. A branch that touches a
-     Kit file needs `prepared_freshness` (it hashes Kit's whole text), so it lands after the clear. `land.sh` prints
-     which of the two applies and what it left out. A landing by hand stops on the rebase's exit code
+     data or numerics input lands beside the regeneration on its own direct suites plus the gate. A branch that changes a
+     crate a held suite builds (its script's `CRATE=` line and that crate's path dependencies) lands after the clear. A
+     branch that touches a Kit file needs `prepared_freshness` (it hashes Kit's whole text), so it lands after the clear.
+     `land.sh` prints which of the two applies and what it left out. A landing by hand stops on the rebase's exit code
      (`git rebase origin/main || exit`) before any check, so no check runs on a conflicted tree.
   3a. **A Kit value change runs only its readers' suites** (the user, 2026-11-11, on a haze-colour change that pulled in
      the Seoul suites: "That's idiotic you don't need a heavy compute test to change lighting"). `which_suites`
