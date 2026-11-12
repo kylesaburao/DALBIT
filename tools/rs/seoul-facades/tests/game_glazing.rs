@@ -1,6 +1,6 @@
 //! The window detail package (`game::glazing`, brief 64 item 31.3) on made-up pieces, and `game::detail_rows` on a
 //! list with parts: a package's parts become rows in its own kind's element at their indices, set back against the
-//! fixed rows; a glass prism's blinds fill their cells' unlit strips at the lit panels' front plane and its
+//! fixed rows to the rule's end, and none is made near a row the show plays; a glass prism's blinds fill their cells' unlit strips at the lit panels' front plane and its
 //! silhouettes stand in the free depth behind the glass, in about a third of the rooms; a loggia's parts and a louvre
 //! face's stiles lie inside the recess the study's own pieces fill; no part reaches into a lift stop's reserved
 //! volume; the transoms' lines and the closers' runs.
@@ -22,6 +22,7 @@ use seoul_facades::game::glazing::transom::lines;
 use seoul_facades::game::glazing::walk::{CORNER, HEAD};
 use seoul_facades::game::glazing::{FLAGS, Glazed, Item, KIND, glazed};
 use seoul_facades::game::ground::StopVolume;
+use seoul_facades::game::played::SHOW_CLEAR;
 use seoul_facades::game::rooms::{BACKING_FINISH, ROOM_SET};
 use seoul_facades::game::{DetailInputs, DetailPart, detail_rows};
 use seoul_facades::lower::finish::finish;
@@ -29,7 +30,7 @@ use seoul_facades::lower::limits::MIN_THICKNESS;
 use seoul_facades::lower::solid::{Solid, cuboid};
 use seoul_facades::lower::{Coplanar, PartRow, Placement};
 use seoul_facades::names::{Builder, ElementId, ElementKind, Helper, Mat};
-use seoul_facades::study::pieces::{loggia, louvres};
+use seoul_facades::study::pieces::{loggia, louvres, vline};
 use seoul_facades::study::poly::{Edge, F, edges, rect};
 use seoul_facades::study::prism::PrismOpt;
 use seoul_facades::study::rng::Lcg;
@@ -48,6 +49,9 @@ const LEVELS: [f64; 2] = [100.0, 380.0];
 const SITE_GLASS: u32 = 1;
 const SITE_LOGGIA: u32 = 2;
 const SITE_LOUVRES: u32 = 3;
+/// GUST's chamfer lines' site, which the show plays (`game::show::play`), and where the made-up one stands on face 0.
+const SITE_PLAYED: u32 = 550;
+const PLAYED_U: f64 = 60.0;
 /// The loggia's and the louvres' extents on face 0: along it, and in height.
 const LOGGIA_U: [f64; 2] = [150.0, 190.0];
 const LOGGIA_Y: [f64; 2] = [100.0, 240.0];
@@ -97,6 +101,8 @@ fn block() -> (Tower, Edge) {
     .unwrap();
     t.cursor.set_site(SITE_LOUVRES);
     louvres(&mut t, &face, LOUVRE_Y[0], LOUVRE_Y[1], REC, 0.0, face.l).unwrap();
+    t.cursor.set_site(SITE_PLAYED);
+    vline(&mut t, &face, PLAYED_U, LEVELS[0], LEVELS[1], 0.7).unwrap();
     (t, face)
 }
 
@@ -208,6 +214,75 @@ fn a_packages_parts_become_rows_in_its_kinds_element() {
     );
     // No parts, no elements.
     assert!(detail_rows(KIND, Vec::new(), &inputs).unwrap().rows.is_empty());
+}
+
+#[test]
+fn the_set_back_runs_to_its_end_and_keeps_off_the_show() {
+    let (t, _) = block();
+    let place = place();
+    let map = ElementMap::of(TOWER, &t, &t.prims).unwrap();
+    let v = coplanar();
+    let tag = PieceTag {
+        builder: Builder::Gust,
+        helper: Helper::Inline,
+        site: SITE_GLASS,
+        call: 0,
+    };
+    let line = t.boxes.get(Mat::Line).unwrap()[0].tag;
+    let (x, y) = (Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0));
+    let row = |centre: Vec3, size: [f64; 3], mat: Mat, tag: PieceTag| {
+        PartRow::of(&cuboid(centre, x, y, size), &finish(mat, TOWER), tag).unwrap()
+    };
+    // Two fixed rows side by side under one part: the first's top in the part's top plane, the second's a set
+    // behind it, as a row that has stepped already stands. A third, far off, is a line the show plays.
+    let level = row(Vec3::new(-2.0, 0.0, 5.0), [4.0, 4.0, 2.0], Mat::Stone, tag);
+    let stepped = row(
+        Vec3::new(2.0, 0.0, 5.0 - v.set / 2.0),
+        [4.0, 4.0, 2.0 - v.set],
+        Mat::Glass,
+        tag,
+    );
+    let played = row(Vec3::new(100.0, 0.0, 5.0), [0.7, 0.7, 10.0], Mat::Line, line);
+    let fixed = [&level, &stepped, &played];
+    let inputs = DetailInputs {
+        t: &t,
+        place: &place,
+        map: &map,
+        fixed: &fixed,
+        stops: &[],
+        coplanar: v,
+    };
+    let part = |at: u32, centre: Vec3, size: [f64; 3]| DetailPart {
+        at: [at, 0, 0],
+        solid: cuboid(centre, x, y, size),
+        finish: finish(Mat::Dark, TOWER),
+        tag,
+        flags: FLAGS,
+        name: None,
+    };
+    let near = 0.35 + 0.5 + SHOW_CLEAR;
+    let parts = vec![
+        part(0, Vec3::new(0.0, 0.0, 5.5), [6.0, 2.0, 1.0]),
+        // Inside the played line, just inside its clearance, and just outside it.
+        part(1, Vec3::new(100.0, 0.0, 5.0), [1.0, 1.0, 1.0]),
+        part(2, Vec3::new(100.0 + near - 0.01, 0.0, 5.0), [1.0, 1.0, 1.0]),
+        part(3, Vec3::new(100.0 + near + 0.01, 0.0, 5.0), [1.0, 1.0, 1.0]),
+    ];
+    let out = detail_rows(KIND, parts, &inputs).unwrap();
+    let at = |b: u32| out.rows.get(&ElementId::new(TOWER, ElementKind::Glazing, b, 0, 0));
+    // The part's top clears both fixed tops: two sets under the first's plane, one under the second's.
+    let top = at(0).unwrap()[0].part.clone();
+    assert!(
+        (top.centre.z + top.size.z / 2.0 - (6.0 - 2.0 * v.set)).abs() < NEAR,
+        "the top stands at {}",
+        top.centre.z + top.size.z / 2.0
+    );
+    assert!((top.centre.z - top.size.z / 2.0 - 5.0).abs() < NEAR, "the foot stays");
+    assert!(
+        at(1).is_none() && at(2).is_none(),
+        "no part within the show's clearance"
+    );
+    assert_eq!(at(3).map(Vec::len), Some(1), "a part past the clearance is made");
 }
 
 #[test]

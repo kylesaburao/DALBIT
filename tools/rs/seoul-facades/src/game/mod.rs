@@ -5,7 +5,8 @@
 //!
 //! The detail pass (brief 64 item 31.3) is three more packages, [`glazing`], [`garden_fit`] and [`trim`], each adding
 //! rows only in elements of its own kind ([`DetailKind`]) from what [`DetailInputs`] holds, through the one step
-//! [`detail_rows`]; [`strips`] is their shared inset-strip helper.
+//! [`detail_rows`]; [`strips`] is their shared inset-strip helper and [`played`] their shared keep-out round the rows
+//! the show plays.
 //!
 //! The fit-out (brief 64 item 32) is one package per tower floor in [`fitout`], each adding rows, lights and signs
 //! only in elements of kind `Fitout`, from what [`fitout::FitoutInputs`] holds, with the shared furniture of
@@ -19,6 +20,7 @@ pub mod glazing;
 pub mod ground;
 pub mod park;
 pub mod planting;
+pub mod played;
 pub mod rooms;
 pub mod seal;
 pub mod show;
@@ -188,6 +190,9 @@ pub struct DetailInputs<'a> {
     pub coplanar: Coplanar,
 }
 
+/// The most passes of the set-back [`detail_rows`] makes.
+pub const SET_BACK_PASSES: usize = 8;
+
 /// One part a detail package adds, before its set-back.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DetailPart {
@@ -209,8 +214,17 @@ pub struct DetailPart {
 /// [`DetailPart::at`] in the inputs' tower (so never in another package's element, a lowered one or a show run's),
 /// set back against the inputs' fixed rows and among themselves (`lower::set_back`), then checked against the part
 /// limits (`PartRow::of`). No parts give no elements.
+///
+/// - **The show's keep-out:** a part that comes near a fixed row the show plays ([`played::Played::meets`]) is not
+///   made.
+/// - **The set-back to its end:** the fixed rows have stepped already, so a face one set behind a shared plane can
+///   land in the plane of another fixed row's face, itself a set back. One pass of the rule steps a face once and
+///   does not look again, so the rule is applied until a pass steps no face ([`SET_BACK_PASSES`] at most: each pass
+///   moves a face one more set, and no row stands that many sets behind another).
 pub fn detail_rows(kind: DetailKind, parts: Vec<DetailPart>, inputs: &DetailInputs<'_>) -> Result<GameOut> {
     let mut out = GameOut::default();
+    let played = played::Played::of(inputs);
+    let parts: Vec<DetailPart> = parts.into_iter().filter(|p| !played.meets(&p.solid)).collect();
     if parts.is_empty() {
         return Ok(out);
     }
@@ -227,7 +241,11 @@ pub fn detail_rows(kind: DetailKind, parts: Vec<DetailPart>, inputs: &DetailInpu
             }
         })
         .collect();
-    set_back_against(&mut placed, inputs.fixed, inputs.coplanar)?;
+    for _ in 0..SET_BACK_PASSES {
+        if set_back_against(&mut placed, inputs.fixed, inputs.coplanar)? == 0 {
+            break;
+        }
+    }
     for (stepped, part) in placed.iter().zip(&parts) {
         out.rows.entry(stepped.element).or_default().push(GameRow {
             part: PartRow::of(&stepped.solid, &stepped.finish, stepped.tag)?,
