@@ -16,8 +16,9 @@
 --     another venue, else any other line they wait in is left first;
 --   presence, once per tick: each player's one venue (MixVenueProbe: the hall by its music rooms, MixLineProbe.presence over the
 --     Building's MusicRooms with DalbitSound's RoomAt inside the Building's box from Plan; a show venue by VenueAt over its show
---     plan), kept by MixVenuePresence (its changed event fires once per change of venue), feeds each venue's line whether the
---     player is in that venue (setInHall: the 60 s drop, the SKIP DJ voters, the B2B guests) and the Player attribute
+--     plan), kept by MixVenuePresence. Its changed event, once per change of venue, is the one in or out event each venue's line
+--     hears (setInHall: out to the venue left, in to the venue entered; the line's rules end a place held out past the grace, and
+--     keep the SKIP DJ voters and the B2B guests); the tick also sets the Player attribute
 --     Kit.DjLine.MusicAreaAttribute, the DJ LINE disc's presence: the venue's id (a MixVenueNames.Id) while in a venue and off its
 --     decks (MixLineDisc.shown), nil otherwise; cleared when the script goes;
 --   the tick: each venue's line clocks.
@@ -220,6 +221,16 @@ end
 
 -- ---------------------------------------------------------------- presence, once per tick
 local presence = MixVenuePresence.new()
+scope:add(presence.connect(function(player: Player, from: MixVenueNames.VenueId?, to: MixVenueNames.VenueId?)
+	local left = if from ~= nil then venues[from] else nil
+	if left ~= nil then
+		left.line.setInHall(player.UserId, false)
+	end
+	local entered = if to ~= nil then venues[to] else nil
+	if entered ~= nil then
+		entered.line.setInHall(player.UserId, true)
+	end
+end))
 local builtEntries: { MixVenues.Entry } = {}
 for _, entry in entries do
 	if venues[entry.id] ~= nil then
@@ -316,9 +327,6 @@ local ticking = task.spawn(function()
 		for _, player in Players:GetPlayers() do
 			local at = venueAt(player)
 			presence.set(player, at)
-			for _, venueId in order do
-				venues[venueId].line.setInHall(player.UserId, at == venueId)
-			end
 			showArea(player, at)
 		end
 		for _, venueId in order do

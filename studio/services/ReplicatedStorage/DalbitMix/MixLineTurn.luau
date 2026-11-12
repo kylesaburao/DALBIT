@@ -142,11 +142,7 @@ function MixLineTurn.untake(line: Line, id: number, now: number, events: { Event
 		refuse(events, id, Refusal.NotDj)
 		return
 	end
-	local entry: MixLineData.Entry = { id = id, misses = undone.misses, calledAt = nil, outSince = nil }
-	if not line.hall[id] then
-		entry.outSince = now
-	end
-	line.entries[id] = entry
+	line.entries[id] = { id = id, misses = undone.misses, calledAt = nil }
 	table.insert(line.queue, 1, id)
 	MixLineQueue.callNext(line, now, events)
 end

@@ -14,8 +14,8 @@
 --                             decide the outcome once (MixLineRules.seatEnded), so the order two ends arrive in changes nothing;
 --                             for a player gone from the server (MixLineRules.gone) their disc mark, notice and turn result go
 --   seatOf(id)                the player's seat record (MixLineRules.Seat: phase, slot, earns), a copy
---   setInHall(id, inHall)     hall presence, every player, every tick
---   tick()                    the clocks (the 30 s on air, the call-up, the vote, the invite, the hall absence), the AFK stamp
+--   setInHall(id, inHall)     the one in or out of the music area event (Mix.server feeds it when the player's venue changes)
+--   tick()                    the clocks (the 30 s on air, the call-up, the vote, the invite, the area absence), the AFK stamp
 --                             (each tick a deck is on air and an owner stands within MixConfig.Afk.StandRadiusStuds of DJ_SPOT,
 --                             deps.hooks.busy), then publishes
 --   onRated(deckId, rating, owners)   MixDecks' callback: the blend joins the turn's ratings, a CLEAN or SMOOTH pays an owner a JOB (the line is the only payer)

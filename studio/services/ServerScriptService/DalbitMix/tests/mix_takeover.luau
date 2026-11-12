@@ -240,6 +240,10 @@ local function newRig(): Rig
 		publish = function() end,
 		say = function() end,
 	})
+	-- every rig player stands in the music area: one out of it past the grace would lose their place
+	for id in rig.people do
+		lineOf(rig).setInHall(id, true)
+	end
 	return rig
 end
 

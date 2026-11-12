@@ -71,11 +71,7 @@ function MixLineQueue.join(line: Line, id: number, now: number, events: { Event 
 	elseif line.entries[id] ~= nil or isPair(line, id) or (line.incoming ~= nil and line.incoming.dj == id) then
 		refuse(events, id, Refusal.AlreadyQueued)
 	else
-		local entry: MixLineData.Entry = { id = id, misses = 0, calledAt = nil, outSince = nil }
-		if not line.hall[id] then
-			entry.outSince = now
-		end
-		line.entries[id] = entry
+		line.entries[id] = { id = id, misses = 0, calledAt = nil }
 		table.insert(line.queue, id)
 		emit(events, { kind = Kind.Joined, id = id, place = #line.queue })
 	end
@@ -112,9 +108,6 @@ function MixLineQueue.expireCalls(line: Line, now: number, events: { Event })
 		else
 			table.remove(line.queue, table.find(line.queue, id) :: number)
 			table.insert(line.queue, id)
-			if not line.hall[id] then
-				entry.outSince = now
-			end
 			emit(events, { kind = Kind.Missed, id = id, count = entry.misses, place = #line.queue })
 		end
 		MixLineQueue.callNext(line, now, events)

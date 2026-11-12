@@ -15,7 +15,8 @@
 --       it is; otherwise the player leaves the turn (MixLineTurn.leaveDecks: the outcome is the turn's, the same whatever ended
 --       it). What `why` changes is only what END says of it: gone (the player left the server: they leave the hall and the line,
 --       and a B2B host's HostLeft carries gone, so no card), forfeit (staff removal or a passed SKIP DJ vote: the turn the player
---       is the DJ or guest of ends Forfeit, SKIPPED with no SHIFT, rather than by the songs counted) and closed (the shift book has closed a shift already: when it holds
+--       is the DJ or guest of ends Forfeit, SKIPPED with no SHIFT, rather than by the songs counted; OutOfArea, fed by
+--       MixLinePresence, changes nothing of it) and closed (the shift book has closed a shift already: when it holds
 --       the player's seat, the record goes Off and the line does not close it again; when it holds none, the shift that closed
 --       was another one, such as the one a seat clocks the player out of, and the turn is left as it is)
 --   gone(why) -> boolean             END's gone for why

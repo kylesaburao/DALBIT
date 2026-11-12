@@ -13,7 +13,8 @@
 --   SeatEnd  -- why a seat ends, MixLineRules.seatEnded's one input: Left (the player left the server), ShiftEnded (the shift book
 --               ended a shift outside the line), Idle (the shift book's idle rule ended it), Removed (staff removal), OutOfArea (the
 --               player left the music area). Mix.server feeds Left and ShiftEnded (DeckHooks' stopped callback names no reason,
---               so an idle end arrives as ShiftEnded); a staff REMOVE DJ and a passed SKIP DJ vote end the DJ's seat as Removed
+--               so an idle end arrives as ShiftEnded); a staff REMOVE DJ and a passed SKIP DJ vote end the DJ's seat as Removed;
+--               MixLinePresence ends it as OutOfArea when the player stays out of the music area past the grace
 --   Ordinal  -- the place suffixes (1ST, 2ND, 3RD, then TH) and the digits that pick them
 --   State    -- the line's published Configuration: Name (HallMixLine) and Parent (ReplicatedStorage)
 --   Strip    -- the attribute keys on that Configuration: what every listener in the hall sees (CanSkip, VoteText, VoteEndsAt,

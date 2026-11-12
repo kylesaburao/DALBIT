@@ -362,19 +362,149 @@ test("a waiting player out of the hall for the limit is dropped, and coming back
 	)
 end)
 
-test("a called-up player keeps the window anywhere", function()
-	local line = hallWith({ 1, 2 })
+-- leaving the music area (MixLinePresence): one rule for every line state. The player in each state at time `at`, everyone in
+-- the hall: 1 the DJ, 2 next in line (called up, then the incoming DJ), 3 behind them, 5 the B2B guest, 9 a stranger
+type StateCase = { name: string, held: boolean, make: () -> (MixLineRules.Line, number, number) }
+local INCOMING, STRANGER = "incoming DJ", "stranger"
+local function lineAt(): MixLineRules.Line
+	local line = hallWith({ 1, 2, 3, 5, 9 })
 	seated(line, 1, 0)
+	return line
+end
+local function queued(): (MixLineRules.Line, number)
+	local line = lineAt()
 	MixLineRules.join(line, 2, 1)
+	MixLineRules.join(line, 3, 1)
 	local cap = MixLineRules.capSeconds(line)
-	MixLineRules.setInHall(line, 2, false, cap - LineCfg.OutOfHallSeconds + 10)
-	expect(has(MixLineRules.tick(line, cap), Kind.CallUp), "the cap calls the waiting player")
-	local later = MixLineRules.tick(line, cap + 20)
-	expect(
-		MixLineRules.stateOf(line, 2) == LineState.CalledUp and find(later, Kind.Dropped) == nil,
-		"a called-up player is not dropped"
-	)
+	expect(has(MixLineRules.tick(line, cap), Kind.CallUp), "the cap did not call the next player")
+	return line, cap
+end
+local function handingOver(): (MixLineRules.Line, number)
+	local line, cap = queued()
+	expect(has(MixLineRules.takeDecks(line, 2, cap), Kind.TookDecks), "the called-up player could not take the decks")
+	return line, cap
+end
+local STATE_CASES: { StateCase } = {
+	{
+		name = LineState.Waiting,
+		held = true,
+		make = function()
+			local line, cap = queued()
+			return line, 3, cap
+		end,
+	},
+	{
+		name = LineState.CalledUp,
+		held = true,
+		make = function()
+			local line, cap = queued()
+			return line, 2, cap
+		end,
+	},
+	{
+		name = LineState.OnDecks,
+		held = true,
+		make = function()
+			return lineAt(), 1, 1
+		end,
+	},
+	{
+		name = LineState.HandingOver,
+		held = true,
+		make = function()
+			local line, cap = handingOver()
+			return line, 1, cap
+		end,
+	},
+	{
+		name = INCOMING,
+		held = true,
+		make = function()
+			local line, cap = handingOver()
+			return line, 2, cap
+		end,
+	},
+	{
+		name = LineState.Guest,
+		held = true,
+		make = function()
+			local line = lineAt()
+			MixLineRules.invite(line, 1, 5, 1, true)
+			expect(has(MixLineRules.accept(line, 5, 1), Kind.GuestJoined), "the guest could not join")
+			return line, 5, 1
+		end,
+	},
+	{
+		name = STRANGER,
+		held = false,
+		make = function()
+			return lineAt(), 9, 1
+		end,
+	},
+}
+
+-- events about player `id` (as the one the event is about)
+local function about(events: { MixLineRules.Event }, id: number): number
+	local n = 0
+	for _, e in events do
+		if e.id == id then
+			n += 1
+		end
+	end
+	return n
+end
+
+test("each line state against in and out of the music area once: out past the grace loses the place, once", function()
+	local named: { [string]: boolean } = {}
+	for _, case in STATE_CASES do
+		named[case.name] = true
+	end
+	for _, state in pairs(LineState) do
+		expect(named[state] == true or state == LineState.Dropped, state .. ": a line state has no presence case")
+	end
+	local grace = LineCfg.OutOfHallSeconds
+	for _, case in STATE_CASES do
+		local line, id, at = case.make()
+		expect((MixLineRules.stateOf(line, id) ~= nil) == case.held, case.name .. ": the case is not in its state")
+		MixLineRules.setInHall(line, id, false, at)
+		MixLineRules.tick(line, at + grace - 1)
+		expect(
+			(MixLineRules.stateOf(line, id) ~= nil) == case.held,
+			case.name .. ": out of the area, the place ended early"
+		)
+		local events = MixLineRules.tick(line, at + grace)
+		expect(
+			MixLineRules.stateOf(line, id) == nil,
+			case.name .. ": out past the grace, the player still holds a place"
+		)
+		expect(
+			(about(events, id) > 0) == case.held,
+			case.name .. ": the place's end made no event, or a stranger's did"
+		)
+		expect(about(MixLineRules.tick(line, at + 2 * grace), id) == 0, case.name .. ": the place ended twice")
+
+		local back, backId, backAt = case.make()
+		MixLineRules.setInHall(back, backId, false, backAt)
+		MixLineRules.setInHall(back, backId, true, backAt + 1)
+		MixLineRules.tick(back, backAt + grace)
+		expect(
+			(MixLineRules.stateOf(back, backId) ~= nil) == case.held,
+			case.name .. ": back in the area before the grace, the place was lost"
+		)
+	end
 end)
+
+test("a place taken out of the area gets the whole grace, however long the player was out before", function()
+	local line = lineAt()
+	local joinedAt = 1 + 10 * LineCfg.OutOfHallSeconds
+	MixLineRules.setInHall(line, 3, false, 1)
+	MixLineRules.join(line, 3, joinedAt)
+	MixLineRules.tick(line, joinedAt + LineCfg.OutOfHallSeconds - 1)
+	expect(MixLineRules.stateOf(line, 3) == LineState.Waiting, "the time out before joining counted against the place")
+	local dropped = find(MixLineRules.tick(line, joinedAt + LineCfg.OutOfHallSeconds), Kind.Dropped)
+	expect(dropped ~= nil and dropped.id == 3, "a place taken out of the area was never dropped")
+end)
+
 test("a player joining from outside the hall is dropped after the limit unless they arrive", function()
 	local line = MixLineRules.new()
 	MixLineRules.join(line, 1, 0)
