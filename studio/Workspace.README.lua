@@ -7145,7 +7145,12 @@ Plan           studio/context/seoul_plan.py is the source of truth. It reads
                they are current.
 Rows           A section emits geometry through the shared row writer
                (seoul_rows.py, RowWriter via ctx.rows(); schema in
-               docs/detail-notes/seoul/rows.md): Models, Parts (box, wedge,
+               docs/detail-notes/seoul/rows.md): Models (name, parent,
+               stream atomic, persistent, default or nonatomic, pivotAttr,
+               the six pivot cells, then an optional levelOfDetail cell
+               naming Automatic, StreamingMesh or Disabled, which only
+               seoul-core writes; a 10-cell row keeps Roblox's default and
+               an unknown name warns and keeps it), Parts (box, wedge,
                cyl, ball; finish "P:" Kit.Palette, "F:" Context.Finish or
                "K:" Kit table, each with an optional tone step), Meta, names,
                tags, attributes, Lights, Attachments, Beams, Gates, Emitters,
