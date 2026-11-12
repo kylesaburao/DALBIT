@@ -3,9 +3,9 @@
 -- shape (MixState.parseRequest), whose it is to send (the deck's owner, the crossfader to either owner, a locked sender
 -- nothing), the per-player rate limit (DalbitShared.Limiter, gaps from MixConfig.Rate and Load), then the change itself. The
 -- line verbs (join, leave, invite, vote, take) are MixLine's and are ignored here without a warning or a limit spent.
--- Transport: at most Rate.TransportPerSecond presses in any rolling second per player, across both decks and every verb.
--- The limiter holds that count as Rate.TransportPerSecond slot acts with a gap of one second each; a press takes the first
--- free slot. A release (CueRelease, NudgeRelease) of something the deck holds (a CUE preview, a nudge) is never limited, so
+-- Transport (MixState.actOf's classes): at most Rate.TransportPerSecond presses in any rolling Rate.TransportWindowSeconds per
+-- player, across both decks and every verb. The limiter holds that count as Rate.TransportPerSecond slot acts with a gap of
+-- Rate.TransportWindowSeconds each; a press takes the first free slot. A release (CueRelease, NudgeRelease) of something the deck holds (a CUE preview, a nudge) is never limited, so
 -- a held CUE or nudge always lets go; each such release follows an allowed press. A release with nothing held counts as a press.
 -- A release from a player who does not own its deck (any more) is nothing to do, with no warning: the deck let go of their
 -- holds when it changed hands (MixDecks' apply).
@@ -17,7 +17,7 @@
 -- Seq reads (MixState.seqOf), and is flushed with the state it changed (MixDecksCore.flush publishes the ack and the parked
 -- Seq). A request with no Seq is not echoed. The drain never moves an ack; it applies a parked value and flushes, which clears
 -- its Seq from the parked one.
---   Requests.gaps()                       -- the limiter's gaps: one second per transport slot, 1 / Rate.ControlPerSecond per continuous
+--   Requests.gaps()                       -- the limiter's gaps: Rate.TransportWindowSeconds per transport slot, 1 / Rate.ControlPerSecond per continuous
 --                                            control (act Requests.controlAct), Load.GapSeconds per deck (act Requests.loadAct(deck))
 --   Requests.loadAct(deck)                -- the limiter's act of one deck's LOAD
 --   Requests.controlAct(verb, deck?, control?)   -- the limiter's act of one continuous control
@@ -62,36 +62,9 @@ local Outcome = table.freeze({
 })
 
 local MODULE = Core.MODULE
-local ACT_TRANSPORT, ACT_RELEASE, ACT_CONTINUOUS, ACT_LOAD = "transport", "release", "continuous", "load"
--- the window of Rate.TransportPerSecond: the "per second" of its name
-local TRANSPORT_WINDOW_SECONDS = 1
-
-local function verbSet(verbs: { string }): { [string]: boolean }
-	local set: { [string]: boolean } = {}
-	for _, verb in verbs do
-		set[verb] = true
-	end
-	return table.freeze(set)
-end
-local TRANSPORT = verbSet({
-	Verb.Load,
-	Verb.Play,
-	Verb.Pause,
-	Verb.Cue,
-	Verb.CueHold,
-	Verb.Sync,
-	Verb.NudgeDown,
-	Verb.NudgeUp,
-	Verb.Loop4,
-	Verb.Loop8,
-	Verb.LoopExit,
-	Verb.HotCueSet,
-	Verb.HotCueJump,
-	Verb.HotCueClear,
-	Verb.Hype,
-})
-local RELEASE = verbSet({ Verb.CueRelease, Verb.NudgeRelease })
-local CONTINUOUS = verbSet({ Verb.Tempo, Verb.Channel, Verb.Crossfader })
+local Act = MixState.Act
+-- the limiter's act of a deck's LOAD, beside the MixState.Act classes
+local ACT_LOAD = "load"
 
 local Requests = {}
 
@@ -101,11 +74,11 @@ end
 
 -- the limiter's act of one transport slot (1 .. Rate.TransportPerSecond)
 local function slotAct(slot: number): string
-	return ACT_TRANSPORT .. MixNames.Attr.Separator .. slot
+	return Act.Transport .. MixNames.Attr.Separator .. slot
 end
 
 function Requests.controlAct(verb: string, deck: string?, control: string?): string
-	return ACT_CONTINUOUS .. MixNames.Attr.Separator .. MixNames.controlKey(verb, deck, control)
+	return Act.Continuous .. MixNames.Attr.Separator .. MixNames.controlKey(verb, deck, control)
 end
 
 function Requests.gaps(): { [string]: number }
@@ -114,7 +87,7 @@ function Requests.gaps(): { [string]: number }
 		[Requests.controlAct(Verb.Crossfader, nil, nil)] = controlGap,
 	}
 	for slot = 1, MixConfig.Rate.TransportPerSecond do
-		gaps[slotAct(slot)] = TRANSPORT_WINDOW_SECONDS
+		gaps[slotAct(slot)] = MixConfig.Rate.TransportWindowSeconds
 	end
 	for _, id in Deck.Ids do
 		gaps[Requests.loadAct(id)] = MixConfig.Load.GapSeconds
@@ -126,18 +99,7 @@ function Requests.gaps(): { [string]: number }
 	return gaps
 end
 
-local function actOf(verb: string): string?
-	if TRANSPORT[verb] then
-		return ACT_TRANSPORT
-	elseif RELEASE[verb] then
-		return ACT_RELEASE
-	elseif CONTINUOUS[verb] then
-		return ACT_CONTINUOUS
-	end
-	return nil
-end
-
--- whether a transport press fits in the sender's rolling second: it takes the first slot free for a second
+-- whether a transport press fits in the sender's rolling window: it takes the first slot free for Rate.TransportWindowSeconds
 local function allowPress<P>(core: Core<P>, player: P, now: number): boolean
 	for slot = 1, MixConfig.Rate.TransportPerSecond do
 		if core.limiter.allow(player, slotAct(slot), now) then
@@ -161,9 +123,9 @@ end
 
 -- whether the rate limit lets this request through now
 local function allowed<P>(core: Core<P>, player: P, act: string, flat: Flat, now: number): boolean
-	if act == ACT_RELEASE and releasesHeld(core, flat) then
+	if act == Act.Release and releasesHeld(core, flat) then
 		return true
-	elseif act == ACT_CONTINUOUS then
+	elseif act == Act.Continuous then
 		return core.limiter.allow(player, Requests.controlAct(flat.verb, flat.deck, flat.control), now)
 	end
 	return allowPress(core, player, now)
@@ -331,7 +293,7 @@ local function refusedOutright<P>(core: Core<P>, userId: number, flat: Flat): bo
 		)
 		return true
 	end
-	if core.capLocked[userId] == true and TRANSPORT[flat.verb] and flat.verb ~= Verb.Hype then
+	if core.capLocked[userId] == true and MixState.actOf(flat.verb) == Act.Transport and flat.verb ~= Verb.Hype then
 		core.say(
 			"cap:" .. userId,
 			MODULE .. flat.verb .. " from " .. userId .. " refused: the turn is at its cap, transport is locked"
@@ -350,12 +312,12 @@ end
 
 local function run<P>(core: Core<P>, player: P, userId: number, request: MixState.Request, now: number): Outcome
 	local flat = request :: Flat
-	local act = actOf(flat.verb)
+	local act = MixState.actOf(flat.verb)
 	if act == nil then
 		return Outcome.Ignored
 	end
 	core.people[userId] = player
-	if RELEASE[flat.verb] and not mayDo(core, userId, flat) then
+	if act == Act.Release and not mayDo(core, userId, flat) then
 		return Outcome.Refused
 	end
 	if refusedOutright(core, userId, flat) then
@@ -366,7 +328,7 @@ local function run<P>(core: Core<P>, player: P, userId: number, request: MixStat
 			"rate:" .. act,
 			MODULE .. act .. " requests over the limit are dropped (continuous ones apply on the next tick)"
 		)
-		if act ~= ACT_CONTINUOUS then
+		if act ~= Act.Continuous then
 			return Outcome.Refused
 		end
 		core.pending[pendingKey(flat)] = { player = player, userId = userId, request = request, seq = flat.seq }
