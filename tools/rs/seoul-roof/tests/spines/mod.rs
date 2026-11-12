@@ -1,22 +1,20 @@
 //! The spines oracle's reader (tests only): the dump `oracle/dump_spines.py` writes, its Shell built from the dumped
-//! seats, the spine rules from Kit, the Python's curves and the `fixture` keep-outs the Python's member rule stands
-//! for.
+//! seats, the spine rules from Kit, the Python's curves and the keep-off node's `fixture` keep-outs, which the
+//! Python's member rule stands for.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
 
 use std::path::{Path, PathBuf};
 
-use geom::solid::prism::Prism;
-use geom::{Solid, Vec2, Vec3};
+use geom::{Vec2, Vec3};
 use graph::NodeId;
-use keepout::{Clearance, KeepOut};
+use keepout::KeepOut;
 use kit::Kit;
 use seoul_core::consts::kit_refs::{COPLANAR_SET_PATH, JOINT_TOL_PATH};
-use seoul_core::consts::roof_dims::RoofDims;
 use seoul_core::facts::shell::{ChainSource, ChainVertex, Seat, ShellData, ShellParams};
 use seoul_core::facts::{MemberFace, MemberSection, SpineCurve, Truss};
 use seoul_core::oracle::{self, OracleInput};
 use seoul_core::tolerance::COPLANAR_TOL_PATH;
-use seoul_roof::names::keepout::{FIXTURE as FIXTURE_CLASS, class};
+use seoul_roof::primaries::keepoff;
 use seoul_roof::spines::consts::SpineRules;
 use seoul_roofshell::build_shell;
 use serde_json::Value;
@@ -166,34 +164,8 @@ pub fn curve(c: &Value) -> SpineCurve {
     }
 }
 
-/// The Python's member rule as `fixture` keep-outs: each member face grown by `FIXTURE_CLEAR` across, along and
-/// plumb (a box; the Python's rule rounds the ends, so the two agree wherever the nearest point of the face is inside
-/// it, as at SKY GATE's beam 002).
+/// The Python's member rule as `fixture` keep-outs: the keep-off node's own ([`keepoff::fixture_keep_outs`], each
+/// member's capsule of `FIXTURE_CLEAR` over its heights grown by it).
 pub fn fixture_keep_outs(owner: &NodeId, members: &[MemberFace]) -> Vec<KeepOut> {
-    let c = RoofDims::FIXTURE_CLEAR;
-    members
-        .iter()
-        .map(|m| {
-            let e = (m.b - m.a) * (1.0 / (m.b - m.a).length());
-            let n = m.out;
-            let mut poly = vec![
-                m.a - e * c - n * c,
-                m.b + e * c - n * c,
-                m.b + e * c + n * c,
-                m.a - e * c + n * c,
-            ];
-            let area: f64 = (0..4).map(|i| poly[i].cross(poly[(i + 1) % 4])).sum();
-            if area < 0.0 {
-                poly.reverse();
-            }
-            let raw = Solid::Prism(Prism::new(&poly, m.z0 - c, m.z1 + c).unwrap());
-            KeepOut::inflated(
-                owner.clone(),
-                class(FIXTURE_CLASS).unwrap(),
-                &raw,
-                Clearance::new("FIXTURE_CLEAR", 0.0).unwrap(),
-            )
-            .unwrap()
-        })
-        .collect()
+    keepoff::fixture_keep_outs(owner, members).unwrap()
 }
