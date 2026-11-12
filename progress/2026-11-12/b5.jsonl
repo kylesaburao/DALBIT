@@ -1,0 +1,2 @@
+{"id":"b5:30","writer":"b5","seq":30,"t":"2026-11-12T00:07:31.830Z","task":"land:b5r-62-seoul","kind":"note","text":"land.sh stopped (user: no blind reruns); waits on b4 fixing mcheck flush.rs's wall-clock test"}
+{"id":"b5:31","writer":"b5","seq":31,"t":"2026-11-12T00:07:31.846Z","task":"land:b5r-62-seoul","kind":"block","reason":"b4: deterministic mcheck flush test"}
