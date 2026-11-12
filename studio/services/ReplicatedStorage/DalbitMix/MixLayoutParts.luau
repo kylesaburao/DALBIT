@@ -218,7 +218,8 @@ local function stripMinHeight(m: Metrics): number
 	return knobsHeight(m) + m.gap + m.rowH
 end
 
--- A channel strip: the knobs in a grid with HEADPHONE under them, then the fader and the 15 cell meter. Deck B's is the
+-- A channel strip: the knobs in a grid with HEADPHONE under them, then the fader over the deck's letter and the 15 cell
+-- meter level with the fader's track. Deck B's is the
 -- mirror, so the faders face the crossfader.
 local function addStrip(ctx: Ctx, id: string, x: number, y: number, h: number)
 	local m = ctx.m
@@ -250,7 +251,13 @@ local function addStrip(ctx: Ctx, id: string, x: number, y: number, h: number)
 	put(ctx, channelName(id, ChannelPart.Headphone), Kind.Button, knobsX, y + knobsHeight(m) + m.gap, knobsW, m.rowH, {
 		text = Text[ChannelPart.Headphone],
 	})
-	put(ctx, channelName(id, ChannelPart.Fader), Kind.Fader, faderX, y, m.knob, h)
+	-- the fader's track over the deck's letter, and the meter level with the track (the Main and Phone boards)
+	local trackH = h - m.textRowH
+	put(ctx, channelName(id, ChannelPart.Fader), Kind.Fader, faderX, y, m.knob, trackH)
+	putWord(ctx, channelName(id, ChannelPart.Tag), faderX, y + trackH, m.textRowH, m.knob, {
+		text = id,
+		align = Align.Center,
+	})
 	put(
 		ctx,
 		channelName(id, ChannelPart.Meter),
@@ -258,7 +265,7 @@ local function addStrip(ctx: Ctx, id: string, x: number, y: number, h: number)
 		meterX,
 		y,
 		meterW,
-		h,
+		trackH,
 		{ cells = MixPanelConfig.Count.MeterCells }
 	)
 end

@@ -33,6 +33,7 @@ export type Display = {
 	TrackPadding: number,
 	LabelTextSize: number,
 	ChipTextSize: number,
+	Hairline: number,
 	TextAdvanceEstimate: number,
 	ReferenceHeight: number,
 	MaxScale: number,
@@ -85,6 +86,7 @@ export type Metrics = {
 	trackPad: number,
 	textSize: number,
 	valueSize: number,
+	hairline: number,
 	advance: number,
 	fine: boolean,
 }
@@ -131,6 +133,7 @@ local function newCtx(display: Display, fine: boolean, listDeck: string?): Ctx
 			trackPad = display.TrackPadding,
 			textSize = display.LabelTextSize,
 			valueSize = display.ChipTextSize,
+			hairline = display.Hairline,
 			advance = display.TextAdvanceEstimate,
 			fine = fine,
 		},

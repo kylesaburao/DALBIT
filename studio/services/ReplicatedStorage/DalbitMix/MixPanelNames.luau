@@ -54,6 +54,8 @@ local Element = table.freeze({
 	PhaseMeter = "PhaseMeter",
 	PhaseReadout = "PhaseReadout",
 	Crossfader = "Crossfader",
+	MixerRuleLeft = "MixerRuleLeft", -- the full panel's hairlines either side of the mixer column
+	MixerRuleRight = "MixerRuleRight",
 	Chat = "Chat",
 	KeyRow = "KeyRow",
 })
@@ -97,6 +99,7 @@ local ChannelPart = table.freeze({
 	Headphone = "Headphone",
 	Fader = "Fader",
 	Meter = "Meter",
+	Tag = "Tag", -- the channel's deck letter under its fader
 	Region = "Region", -- a rect kept clear for another system (the hall chat window, the key hint row): never drawn
 })
 

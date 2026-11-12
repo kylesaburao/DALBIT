@@ -389,6 +389,45 @@ test("crossfader: A and B at the full crossfader's ends, outside its rail; none 
 	expect(tabs.elements[MixPanelNames.deck(Deck.A, DeckPart.CrossTag)] == nil, "the tabs tag the crossfader")
 end)
 
+-- BC-DJ-17: the channel's letter under its fader, the meter ending level with the fader's track, and the full panel's
+-- mixer column between two hairlines (the Main board)
+test(
+	"strips: each fader's deck letter under it, its meter level with its track; the mixer between two hairlines",
+	function()
+		for _, r in { layout(1280, 720, InputKind.Mouse), layout(1024, 768, InputKind.Mouse, Tab.Mixer) } do
+			for _, id in Deck.Ids do
+				local fader = r.elements[MixPanelNames.channel(id, ChannelPart.Fader)].rect
+				local meter = r.elements[MixPanelNames.channel(id, ChannelPart.Meter)].rect
+				local tag = r.elements[MixPanelNames.channel(id, ChannelPart.Tag)]
+				expect(tag ~= nil and tag.text == id, `{r.mode}: channel {id} has no letter`)
+				expect(
+					tag.rect.y >= fader.y + fader.h - EPS and math.abs(tag.rect.x - fader.x) < EPS,
+					`{r.mode}: {id} tag`
+				)
+				expect(
+					math.abs(meter.y + meter.h - (fader.y + fader.h)) < EPS,
+					`{r.mode}: meter {id} ends off the track`
+				)
+			end
+		end
+		local full = layout(1280, 720, InputKind.Mouse)
+		local left, right = full.elements[Element.MixerRuleLeft], full.elements[Element.MixerRuleRight]
+		expect(left ~= nil and right ~= nil, "the mixer column has no hairlines")
+		expect(math.abs(left.rect.w - DISPLAY.Hairline) < EPS, "a hairline is not Kit.Display.Hairline wide")
+		expect(MixPanelPieces.surface(Element.MixerRuleLeft, left.kind) == MixPanelPieces.Surface.Rule, "not a rule")
+		local strip = full.elements[MixPanelNames.channel(Deck.A, ChannelPart.High)].rect
+		expect(
+			left.rect.x < strip.x
+				and right.rect.x > full.elements[MixPanelNames.channel(Deck.B, ChannelPart.High)].rect.x,
+			"rules"
+		)
+		expect(
+			layout(1024, 768, InputKind.Mouse, Tab.Mixer).elements[Element.MixerRuleLeft] == nil,
+			"the tabs have rules"
+		)
+	end
+)
+
 test("overlap: no two elements overlap, containers aside, at every size and tab", function()
 	eachState(false, function(case, result)
 		local names = result.order
