@@ -88,6 +88,9 @@ director after that report.
 
 ## Standing rules
 
+- **Fable designs, Opus builds** (the user, 2026-11-12): your plan and design work are on Fable; every implementer and
+  build helper you start passes `model: "opus"` (`.claude/agents/builder.md`).
+
 - Never change `HttpEnabled`, never load code over HTTP.
 - Gate tampering is forbidden (CLAUDE.md). Implementers run `code_quality --check-new` before hand-back.
 - Every Play run is a new `playtest` subagent, cleared with the director first. You have no test place.
