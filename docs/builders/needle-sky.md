@@ -66,7 +66,7 @@ design subagents for fine detail.
   only until the 11pm reset): no implementer or design subagent started. On resume: (1) a Fable design pass split by
   piece kind (seating compositions and the two counters; gallery, garden and hero pieces; floor, overhead and glass
   line, parametric on the shell keep-out; promenade bays, telescope and sign placement) into `detail/` beside the plan,
-  if the director clears its cost; (2) fill the [skeleton] blocks when b6's sha lands; (3) start L, then P, then the
+  if the director clears its cost; (2) fill the [skeleton] blocks from b6's skeleton, on main at f5f97bf3e (b6, 2026-11-12): the stub `src/game/fitout/needle_sky.rs` exports `PACKAGE` (name, tower, stops, hall_via, build); inputs `FitoutInputs` { t, place, stops (StopVolume keep-outs), walks, pieces (PieceValues) }; ids via `Stop::element`; names via `fitout::model_name`; pieces in `pieces.rs` (header table of shared pieces; `Frame` in plan x, y, z and yaw CCW from +x; each piece takes its finish struct, house sizes, `&PieceValues` and a `PieceTag`, returns `PieceOut { rows, lights }`; only `bench()` is filled, the rest after the usage reset); signs as `GameSign` in `GameOut.signs`; (3) start L, then P, then the
   zones.
 
 ## Facts worth keeping
