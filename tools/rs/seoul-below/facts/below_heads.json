@@ -53,7 +53,9 @@
             "y": 33.599
           }
         ],
-        "wallT": 2.0
+        "wallT": 2.0,
+        "doorW": 5.0,
+        "doorMid": 41.099
       },
       "landing": {
         "poly": [
@@ -128,7 +130,9 @@
             "y": -138.5
           }
         ],
-        "wallT": 2.0
+        "wallT": 2.0,
+        "doorW": 5.0,
+        "doorMid": -146.0
       },
       "landing": {
         "poly": [
@@ -203,7 +207,9 @@
             "y": -545.053
           }
         ],
-        "wallT": 2.0
+        "wallT": 2.0,
+        "doorW": 5.0,
+        "doorMid": -537.553
       },
       "landing": {
         "poly": [

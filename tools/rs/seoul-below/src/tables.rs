@@ -55,6 +55,12 @@ pub(crate) mod field {
     pub const INWARD: &str = "inward";
     /// A bank's door wall's thickness.
     pub const WALL: &str = "wall";
+    /// A bank's first shaft's low edge along its door wall.
+    pub const A0: &str = "a0";
+    /// A bank's shaft width along its door wall.
+    pub const SIZE: &str = "size";
+    /// A bank's door width.
+    pub const DOOR: &str = "door";
 }
 
 /// A number's value on the lattice.
