@@ -75,3 +75,5 @@
 {"id":"b5:104","writer":"b5","seq":104,"t":"2026-11-12T03:12:57.101Z","task":"land:b5-peers2","kind":"start","owner":"b5","title":"land b5r-62-peers2 + classifier move for b6","pid":64746,"log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b5n/land-peers2/run.log","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":65634}
 {"id":"b5:105","writer":"b5","seq":105,"t":"2026-11-12T03:13:03.131Z","task":"land:b5-peers2","kind":"block","reason":"README rebase conflict, resolving"}
 {"id":"b5:106","writer":"b5","seq":106,"t":"2026-11-12T03:23:48.828Z","task":"land:b5-peers2","kind":"done","result":"pass","sha":"ef2bf1d49"}
+{"id":"b5:107","writer":"b5","seq":107,"t":"2026-11-12T03:24:04.334Z","task":"brief62:b5-ps-surveys","kind":"done","result":"pass"}
+{"id":"b5:108","writer":"b5","seq":108,"t":"2026-11-12T03:24:04.360Z","task":"brief62:b5-ps-design","kind":"start","owner":"b5","title":"rust-production-stadium.md design","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":47071}
