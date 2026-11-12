@@ -19,7 +19,7 @@ local MixPanelNames = require("./MixPanelNames")
 
 local Element, DeckPart, Tab, Kind =
 	MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.Tab, MixPanelNames.Kind
-local Text, Tone = MixPanelNames.Text, MixPanelNames.Tone
+local Text, Tone, Role = MixPanelNames.Text, MixPanelNames.Tone, MixPanelNames.Role
 local Deck = MixNames.Deck
 local put, putWord, textWidth, chipWidth =
 	MixLayoutCtx.put, MixLayoutCtx.putWord, MixLayoutCtx.textWidth, MixLayoutCtx.chipWidth
@@ -40,9 +40,11 @@ type Ctx = MixLayoutCtx.Ctx
 type Profile = MixLayoutCtx.Profile
 
 local TABS = table.freeze({ Element.TabDeckA, Element.TabMixer, Element.TabDeckB })
+local TAB_ELEMENT: { [string]: string } =
+	table.freeze({ [Tab.DeckA] = Element.TabDeckA, [Tab.Mixer] = Element.TabMixer, [Tab.DeckB] = Element.TabDeckB })
 
--- The track of three tabs at (x, y); returns its right edge.
-local function addTabsTrack(ctx: Ctx, x: number, y: number): number
+-- The track of three tabs at (x, y), the shown tab's TabSelected; returns its right edge.
+local function addTabsTrack(ctx: Ctx, x: number, y: number, shown: string): number
 	local m = ctx.m
 	local trackH = m.rowH + 2 * m.trackPad
 	local trackW = 2 * m.trackPad + (#TABS - 1) * m.trackPad
@@ -53,7 +55,11 @@ local function addTabsTrack(ctx: Ctx, x: number, y: number): number
 	local tx = x + m.trackPad
 	for _, name in TABS do
 		local tabW = chipWidth(m, Text[name])
-		put(ctx, name, Kind.Button, tx, y + m.trackPad, tabW, m.rowH, { parent = Element.Tabs, text = Text[name] })
+		put(ctx, name, Kind.Button, tx, y + m.trackPad, tabW, m.rowH, {
+			parent = Element.Tabs,
+			text = Text[name],
+			role = if name == shown then Role.TabSelected else Role.Tab,
+		})
 		tx += tabW + m.trackPad
 	end
 	return x + trackW
@@ -61,7 +67,16 @@ end
 
 local function addDecksDisc(ctx: Ctx, right: number, y: number, band: number): number
 	local m = ctx.m
-	put(ctx, Element.DecksDisc, Kind.Button, right - m.knob, y + (band - m.knob) / 2, m.knob, m.knob)
+	put(
+		ctx,
+		Element.DecksDisc,
+		Kind.Button,
+		right - m.knob,
+		y + (band - m.knob) / 2,
+		m.knob,
+		m.knob,
+		{ role = Role.Strong }
+	)
 	return right - m.knob - m.gap
 end
 
@@ -69,7 +84,7 @@ end
 local function addDeckHeader(ctx: Ctx, id: string, x: number, y: number, w: number, compact: boolean): number
 	local m = ctx.m
 	local trackH = m.knob + 2 * m.trackPad
-	local tabsRight = addTabsTrack(ctx, x, y)
+	local tabsRight = addTabsTrack(ctx, x, y, TAB_ELEMENT[if id == Deck.A then Tab.DeckA else Tab.DeckB])
 	local right = addDecksDisc(ctx, x + w, y, trackH)
 	local rightEdge = right - addAir(ctx, id, right, y, trackH, nil) - m.gap
 	local noticeRight = right
@@ -94,7 +109,7 @@ end
 local function addMixerHeader(ctx: Ctx, x: number, y: number, w: number): number
 	local m = ctx.m
 	local trackH = m.knob + 2 * m.trackPad
-	addTabsTrack(ctx, x, y)
+	addTabsTrack(ctx, x, y, TAB_ELEMENT[Tab.Mixer])
 	local right = addDecksDisc(ctx, x + w, y, trackH)
 	local moreW = addMore(ctx, right, y, trackH)
 	addHype(ctx, right - moreW - m.gap, y, trackH)
