@@ -177,7 +177,7 @@ test(
 		expect(MixConfig.Filter.DeadZone < MixConfig.Defaults.Knob)
 		expect(MixConfig.Eq.MinDb < 0 and MixConfig.Eq.MaxDb > 0)
 		expect(MixConfig.Listener.BandSeconds < MixConfig.Listener.SeekSeconds)
-		expect(MixConfig.Press.WindowSeconds < MixConfig.Press.LocalHoldSeconds)
+		expect(MixConfig.Press.WindowSeconds > 0)
 		expect(MixConfig.Wave.OverviewBars > MixConfig.Wave.WindowBars)
 		expect(MixConfig.Vote.MinYes >= 1 and MixConfig.Vote.MajorityShare > 0 and MixConfig.Vote.MajorityShare < 1)
 		expect(MixConfig.Judge.Smooth.TempoShare > MixConfig.Judge.Tempo.Share)
