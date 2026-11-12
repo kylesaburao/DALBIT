@@ -31,7 +31,8 @@
 --   HudNames.Align.<a>     a text's alignment: Left, Right
 --   HudNames.Currency.<c>  an Amount's currency: Moon, Robux
 --   HudNames.StackRowKind.<k>  an ActionStack row: One (a Stack button), Pair (keep and commit halves), Notice
---   HudNames.PriceMetaKind.<k>  a PriceBlock's META line: Left (the balance after), Need (the shortfall), Status
+--   HudNames.PriceMetaKind.<k>  a PriceBlock's META line: Left (the balance after), Need (the shortfall), Have (the
+--                          balance), Becomes (the balance with a pack), Status
 --   HudNames.NoticeKind.<k>  a Notice: Done, Failed, Info
 --   HudNames.PickState.<s>  a ListRow's or Card's state: Rest, Selected, Unavailable
 --   HudNames.PaneLayout.<l>  a Pane's layout: Tall (one column), Compact (header over columns)
@@ -70,7 +71,7 @@ export type Strength = "Full" | "Rest" | "Dim"
 export type Align = "Left" | "Right"
 export type Currency = "Moon" | "Robux"
 export type StackRowKind = "One" | "Pair" | "Notice"
-export type PriceMetaKind = "Left" | "Need" | "Status"
+export type PriceMetaKind = "Left" | "Need" | "Have" | "Becomes" | "Status"
 export type NoticeKind = "Done" | "Failed" | "Info"
 export type PickState = "Rest" | "Selected" | "Unavailable"
 export type PaneLayout = "Tall" | "Compact"
@@ -230,16 +231,20 @@ local Currency: { Moon: Currency, Robux: Currency } = table.freeze({
 	Robux = "Robux" :: Currency,
 })
 
-local StackRowKind: { One: StackRowKind, Pair: StackRowKind, Notice: StackRowKind } = table.freeze({
-	One = "One" :: StackRowKind,
-	Pair = "Pair" :: StackRowKind,
-	Notice = "Notice" :: StackRowKind,
+-- the kinds of a tagged record (HudTypes.StackRow, PriceMeta), each typed as its own singleton so comparing a record's
+-- kind with one narrows the record
+local StackRowKind: { One: "One", Pair: "Pair", Notice: "Notice" } = table.freeze({
+	One = "One" :: "One",
+	Pair = "Pair" :: "Pair",
+	Notice = "Notice" :: "Notice",
 })
 
-local PriceMetaKind: { Left: PriceMetaKind, Need: PriceMetaKind, Status: PriceMetaKind } = table.freeze({
-	Left = "Left" :: PriceMetaKind,
-	Need = "Need" :: PriceMetaKind,
-	Status = "Status" :: PriceMetaKind,
+local PriceMetaKind: { Left: "Left", Need: "Need", Have: "Have", Becomes: "Becomes", Status: "Status" } = table.freeze({
+	Left = "Left" :: "Left",
+	Need = "Need" :: "Need",
+	Have = "Have" :: "Have",
+	Becomes = "Becomes" :: "Becomes",
+	Status = "Status" :: "Status",
 })
 
 local NoticeKind: { Done: NoticeKind, Failed: NoticeKind, Info: NoticeKind } = table.freeze({

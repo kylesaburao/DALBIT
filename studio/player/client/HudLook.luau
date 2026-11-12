@@ -157,6 +157,7 @@ HudLook.Name = table.freeze({
 	PendingDelay = "PendingDelay",
 	ConfirmGuard = "ConfirmGuard",
 	TextTiers = "TextTiers",
+	TextLineHeight = "LineHeight", -- a text line's box over its size (a PriceBlock's lines sit on the grid by it)
 	LabelTextSize = "LabelTextSize",
 	MessageTextSize = "MessageTextSize",
 	ControlTextSize = "ControlTextSize",

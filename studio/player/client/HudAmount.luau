@@ -1,39 +1,59 @@
 --!strict
--- The house Amount primitive (brief 61 items 171 and 179; docs/ui-spec/moonlight-hud/components.md section 2
--- "Amount"): a currency and its number as one unit that never splits or wraps. Its words are HudAmountRules' (pure,
--- offline tested) on Kit.MoonPanel's; Amount draws them (MOON: the coin, Kit.Display.MoonCoinImage, before the number,
--- or the word MOON in its place until the coin's id is set; Robux: R$, a space and the number), at the spec's tier and
--- strength (HudType.look).
--- API (HudTypes.AmountApi):
---   HudAmount.new(parent, spec: HudTypes.AmountSpec) -> Amount   the amount in parent; `root` is the run's clear Frame,
---       as wide as the run and one line tall (you set Position, AnchorPoint and LayoutOrder; a column of amounts
---       right-aligns with AnchorPoint x 1); `run` is its Amount (Amount.new's handle: run.role and run.show restyle it)
---   HudAmount.set(amount, value)     a new number, laid out anew
--- The amount ends with its root (amount.run.destroy(), or the root destroyed with its parent).
+-- The house Amount primitive (brief 61 items 171, 179 and 184; docs/ui-spec/moonlight-hud/components.md section 2
+-- "Amount"), a Fusion component: a currency and its number as one unit that never splits or wraps. Its words are
+-- HudAmountRules' (pure, offline tested) on Kit.MoonPanel's; the Amount run (Amount.new) draws them (MOON: the coin,
+-- Kit.Display.MoonCoinImage, before the number, or the word MOON in its place until the coin's id is set; Robux: R$, a
+-- space and the number), at the spec's tier and strength (HudType.look).
+-- API (HudProps.AmountApi):
+--   HudAmount.Amount(scope, { spec: UsedAs<HudTypes.AmountSpec> }) -> Frame   a clear frame as wide and tall as the
+--       run (AutomaticSize XY; a column of amounts right-aligns with AnchorPoint x 1). It follows the spec state: a new
+--       number sets the run's words in place, a new tier or strength draws the run anew. Cleaned with scope.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudAmount. Mirror of studio/player/client/HudAmount.luau in the project
 -- folder.
 local AmountRun = require("./Amount")
+local Fusion = require("../Packages/Fusion")
 local HudAmountRules = require("./HudAmountRules")
+local HudProps = require("./HudProps")
 local HudType = require("./HudType")
 local HudTypes = require("./HudTypes")
 local Kit = require("../DalbitShared/Kit")
 
-export type Amount = { root: Frame, run: AmountRun.Amount, spec: HudTypes.AmountSpec }
+local peek = Fusion.peek
 
 local WORDS: HudAmountRules.Words = Kit.MoonPanel
+local CLEAR = 1 -- a fully clear frame (Roblox's transparency scale)
 
-local function new(parent: Instance, spec: HudTypes.AmountSpec): Amount
-	local look = HudType.look(spec.tier, spec.strength)
-	local own = table.clone(spec)
-	local run = AmountRun.new(parent, HudAmountRules.words(own, WORDS), { size = look.size, role = look.role })
-	return { root = run.root, run = run, spec = own }
+local function Amount(scope: HudProps.Scope, props: HudProps.AmountProps): Frame
+	local holder = scope:New("Frame")({
+		Name = script.Name,
+		BackgroundTransparency = CLEAR,
+		AutomaticSize = Enum.AutomaticSize.XY,
+	}) :: Frame
+	local run: AmountRun.Amount? = nil
+	local drawn: HudTypes.TierLook? = nil
+	table.insert(scope, function()
+		if run ~= nil then
+			run.destroy()
+		end
+	end)
+	-- a new look (tier or strength) draws the run anew at its size; new words alone set it in place
+	scope:Observer(props.spec):onBind(function()
+		local spec: HudTypes.AmountSpec = peek(props.spec)
+		local l = HudType.look(spec.tier, spec.strength)
+		local words = HudAmountRules.words(spec, WORDS)
+		if run ~= nil and drawn ~= nil and drawn.size == l.size and drawn.role == l.role then
+			run.set(words)
+			return
+		end
+		if run ~= nil then
+			run.destroy()
+		end
+		local made = AmountRun.new(holder, words, { size = l.size, role = l.role })
+		run, drawn = made, l
+	end)
+	return holder
 end
 
-local function set(amount: Amount, value: number)
-	amount.spec.value = value
-	amount.run.set(HudAmountRules.words(amount.spec, WORDS))
-end
-
-local HudAmount: HudTypes.AmountApi<Amount> = table.freeze({ new = new, set = set })
+local HudAmount: HudProps.AmountApi = table.freeze({ Amount = Amount })
 
 return HudAmount
