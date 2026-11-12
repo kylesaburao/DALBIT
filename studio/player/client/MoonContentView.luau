@@ -1,7 +1,7 @@
 --!strict
 -- The content-sized MOON tabs' groups drawn side by side (brief 61 S6 and item 189; the Tabs board's EVENTS and
--- PhoneEvents), for EVENTS. The groups fill the tab box's width, each an equal share of it, BlockGap apart with no
--- divider (the Tabs board), on HudListRules' tiers and heights so they read as STATS' fact lists do; the engine's
+-- PhoneEvents), for EVENTS. The groups fill the tab box's width, each its content's width and an equal share of the
+-- spare width (MoonTabFit's fill rule), BlockGap apart with no divider (the Tabs board), on HudListRules' tiers and heights so they read as STATS' fact lists do; the engine's
 -- automatic sizes give the height, so the panel reads its content size from the body (MoonLayout "Content" sizing).
 --   MoonContentView.new(b, look, V) -> View   one groups row in tab box b (already cleared), as wide as the box; V is
 --                              Kit.MoonPanel by name (its RowGap and SectionGap, Kit.Display's copied)
@@ -115,9 +115,9 @@ local function newGroup(look: Look, parent: Frame, V: Panel, heading: string, st
 	local titleH = HudListRules.titleHeight(H)
 	local titleCell = titleH + MoonContentRules.titleGap(H)
 	local factH = H.ValueRowHeight
-	-- the group: an equal share of the row (basis 0, grown), its label column at the left, its numbers at the right
+	-- the group: its content's width grown by an equal share of the row's spare width (never narrower than its words,
+	-- MoonTabFit's fill rule), its label column at the left, its numbers at the right
 	local body, bodyList = holder(true, H.RowGap)
-	body.AutomaticSize = Enum.AutomaticSize.Y
 	bodyList.HorizontalFlex = Enum.UIFlexAlignment.SpaceBetween
 	local flex = Instance.new("UIFlexItem")
 	flex.FlexMode = Enum.UIFlexMode.Grow
