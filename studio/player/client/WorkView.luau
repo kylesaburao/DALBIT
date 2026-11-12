@@ -25,9 +25,9 @@
 --                                          and the MOON chip unavailable as T.NeedMore with the shortfall; else UNLOCK with its
 --                                          price (Spend), whose tap asks first: while money.confirming, the confirm instead
 --                                          (T.UnlockQuestion with the role's word, PRICE and the price, CONFIRM with the price,
---                                          CANCEL). The pass chip is the pass's name (words.passName) with its Robux price, or
+--                                          CANCEL; CONFIRM takes no tap until money.askedFor reaches words.guard). The pass chip is the pass's name (words.passName) with its Robux price, or
 --                                          T.PassUnavailable with no Id; none while money.canBuy is false (Robux purchases
---                                          hidden by policy). words: passName, price(n), robux(n), number(n), confirm, cancel
+--                                          hidden by policy). words: passName, price(n), robux(n), number(n), confirm, cancel, guard
 --   rules.shiftWord(view) -> string?       the ON SHIFT pill's role word: the chip's word, with the rank word before it
 --                                          (T.RankFormat) when the State carries one
 --   rules.chipWord(id) -> string?          a chip's word
@@ -113,7 +113,14 @@ export type GroupChip = { id: string, word: string, state: string, look: string,
 export type LockChip = { word: string, state: string, look: HudNames.State, tap: boolean }
 -- a lock's rows: its heading; the balance row (while short); the MOON chip and the pass chip (nil when hidden by policy);
 -- or, while asked, the confirm: its question, its price, CONFIRM (with the price) and CANCEL
-export type LockConfirm = { question: string, priceLabel: string, price: string, confirm: string, cancel: string }
+export type LockConfirm = {
+	question: string,
+	priceLabel: string,
+	price: string,
+	confirm: string,
+	cancel: string,
+	ready: boolean, -- CONFIRM takes a tap: the guard since it appeared has passed (a double tap on UNLOCK never spends)
+}
 export type LockModel = {
 	key: string,
 	heading: string,
@@ -124,7 +131,7 @@ export type LockModel = {
 }
 -- what the lock row reads besides the State: the balance (nil until the profile says), whether Robux purchases are
 -- allowed, and whether this row's UNLOCK is asking
-export type LockMoney = { balance: number?, canBuy: boolean, confirming: boolean }
+export type LockMoney = { balance: number?, canBuy: boolean, confirming: boolean, askedFor: number? }
 -- the words and formats the lock row takes from Kit (the pass's name, MoonRules' price formats, Kit.MoonPanel's
 -- CONFIRM and CANCEL)
 export type LockWords = {
@@ -134,6 +141,7 @@ export type LockWords = {
 	number: (n: number) -> string,
 	confirm: string,
 	cancel: string,
+	guard: number, -- seconds CONFIRM takes no tap after it appears (Kit.MoonPanel.ConfirmGuardSeconds)
 }
 export type Group = { group: string, word: string, chips: { GroupChip } }
 export type Diff = { add: { OfferRaw }, change: { OfferRaw }, remove: { string } }
@@ -758,6 +766,7 @@ function WorkView.new(N: Names, T: Values, chips: { ChipRow }): Rules
 				price = w.price(row.moon),
 				confirm = w.confirm,
 				cancel = w.cancel,
+				ready = (money.askedFor or 0) >= w.guard,
 			}
 		end
 		if money.canBuy and row.pass then

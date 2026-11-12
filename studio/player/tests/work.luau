@@ -577,6 +577,7 @@ local function lockWords(key: string): WorkView.LockWords
 		end,
 		confirm = Kit.MoonPanel.Confirm,
 		cancel = Kit.MoonPanel.Cancel,
+		guard = Kit.MoonPanel.ConfirmGuardSeconds,
 	}
 end
 local DJ_LOCK = "Dj"
@@ -621,6 +622,16 @@ test("lockRow: UNLOCK asks first: the question names the role, PRICE, CONFIRM wi
 	eq(c.price, MoonRules.price(moon, Kit.MoonPanel), "the price")
 	eq(c.confirm, Kit.MoonPanel.Confirm, "CONFIRM")
 	eq(c.cancel, Kit.MoonPanel.Cancel, "CANCEL")
+	-- catches a double tap on UNLOCK landing its second tap on CONFIRM
+	eq(c.ready, false, "CONFIRM takes no tap as it appears")
+	local guard = Kit.MoonPanel.ConfirmGuardSeconds
+	local later = R.lockRow(
+		v,
+		v.locks[1],
+		{ balance = moon, canBuy = true, confirming = true, askedFor = guard },
+		lockWords(DJ_LOCK)
+	)
+	eq(assert(later.confirm).ready, true, "CONFIRM takes a tap once the guard has passed")
 end)
 
 test("lockRow: short of the price, BALANCE shows and UNLOCK is NEED n MORE, unavailable, even while asked", function()

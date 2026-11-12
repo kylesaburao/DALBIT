@@ -126,6 +126,7 @@ local function stateChip(parent: Instance, c: WorkView.GroupChip)
 end
 
 local asking: string? = nil -- the lock whose UNLOCK is asking to confirm
+local askedAt = 0 -- os.clock() when it began asking
 local renderWork: (view: WorkView.View?) -> ()
 
 -- a lock row's chip as the rules give it, dressed in its button role; a tap that acts runs onTap
@@ -145,9 +146,17 @@ local function lockConfirm(key: string, c: WorkView.LockConfirm)
 	look.note(drawn, ROLE.Primary, c.question)
 	look.line(drawn, c.priceLabel, ROLE.Secondary, c.price)
 	local grid = ui.grid(drawn, workW :: number, T.WorkColumns)
+	if not c.ready then
+		-- drawn again once CONFIRM takes a tap
+		task.delay(Kit.MoonPanel.ConfirmGuardSeconds - (os.clock() - askedAt), function()
+			if asking == key then
+				renderWork(state.view())
+			end
+		end)
+	end
 	lockChip(
 		grid,
-		{ word = c.confirm, state = c.price, look = CHIP.Rest, tap = true },
+		{ word = c.confirm, state = c.price, look = CHIP.Rest, tap = c.ready },
 		HudNames.ButtonRole.Spend,
 		function()
 			asking = nil
@@ -173,6 +182,7 @@ local function lockRow(view: WorkView.View, row: WorkView.LockRow)
 		balance = if profile ~= nil then profile.balance else nil,
 		canBuy = profile == nil or profile.canBuy,
 		confirming = asking == row.key,
+		askedFor = if asking == row.key then os.clock() - askedAt else nil,
 	}
 	local m = rules.lockRow(view, row, money, {
 		passName = Kit.Store.Passes[row.key].Name,
@@ -187,6 +197,7 @@ local function lockRow(view: WorkView.View, row: WorkView.LockRow)
 		end,
 		confirm = Kit.MoonPanel.Confirm,
 		cancel = Kit.MoonPanel.Cancel,
+		guard = Kit.MoonPanel.ConfirmGuardSeconds,
 	})
 	if m.confirm ~= nil then
 		lockConfirm(row.key, m.confirm)
@@ -198,7 +209,7 @@ local function lockRow(view: WorkView.View, row: WorkView.LockRow)
 	end
 	local grid = ui.grid(drawn, workW :: number, T.WorkColumns)
 	lockChip(grid, m.unlock, HudNames.ButtonRole.Spend, function()
-		asking = row.key
+		asking, askedAt = row.key, os.clock()
 		renderWork(state.view())
 	end)
 	local pass = m.pass
@@ -236,6 +247,7 @@ function renderWork(view: WorkView.View?)
 	local shown = view ~= nil and view.open and not dismissed and workW ~= nil
 	work.frame.Visible = shown
 	if not shown then
+		asking = nil -- a confirm never outlives the panel: it opens again on UNLOCK
 		return
 	end
 	look.clear(drawn)
