@@ -26,6 +26,13 @@ pub enum CacheError {
     BadHex(String),
     /// A path under a code-hash folder that isn't UTF-8, so it can't be hashed the same on every machine.
     NonUtf8Path(PathBuf),
+    /// [`crate::shared_root`] found no git repo holding the folder: the folder and why.
+    NoRepo {
+        /// The folder searched from.
+        start: PathBuf,
+        /// What git said.
+        why: String,
+    },
 }
 
 impl CacheError {
@@ -48,6 +55,7 @@ impl fmt::Display for CacheError {
             Self::ItemTooLong(item) => write!(f, "cache: item name too long: {item:?}"),
             Self::BadHex(text) => write!(f, "cache: not a fingerprint: {text:?}"),
             Self::NonUtf8Path(path) => write!(f, "cache: path is not UTF-8: {}", path.display()),
+            Self::NoRepo { start, why } => write!(f, "cache: no repo holds {}: {why}", start.display()),
         }
     }
 }

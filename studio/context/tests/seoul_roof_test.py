@@ -316,7 +316,8 @@ def test_spines_and_dry(ctx):
     check([s[roof.K_TOWER] for s in spines] == list(TOWER_KEYS), "a spine per tower in order")
     for s in spines:
         pts, (_, h) = s[roof.K_POINTS], s[roof.K_SECTION]
-        check(len(pts) == roof.SPINE_SAMPLES + 1, "a spine's samples")
+        check(2 <= len(pts) <= roof.SPINE_SAMPLES + 1, "%s's spine: %d samples (at most %d, cut per spine_curves_of)"
+              % (s[roof.K_TOWER], len(pts), roof.SPINE_SAMPLES + 1))
         check(all(b[2] > a[2] for a, b in zip(pts, pts[1:])), "%s's spine rises to the crown" % s[roof.K_TOWER])
         check(abs(pts[-1][2] - (roof.heights(ctx)[0] - h / 2)) < TOL, "%s's spine ends at the crown" % s[roof.K_TOWER])
     dz = roof.dry_zone(ctx)
@@ -332,26 +333,41 @@ def test_spines_and_dry(ctx):
 
 
 def test_no_rig_calls(ctx):
-    """s3's rig reads roof_springs and spine_curves, so neither may call s3's rig functions (no loop)."""
+    """s3's rig reads roof_springs and spine_curves (seoul_production_spines' roof read, behind spine_lines), so neither
+    may reach spine_lines or read itself back through the rig (no loop). The towers' housed columns read rig_envelopes,
+    which reads no roof function while the roof's spine curves are here."""
     import seoul_production as prod
-    held = prod.rig_envelopes
+    held = (prod.spine_lines, roof.roof_springs, roof.spine_curves)
+    depth = [0]
 
     def refuse(*_):
-        raise RuntimeError("called s3's rig_envelopes")
+        raise RuntimeError("reached s3's spine_lines")
 
-    prod.rig_envelopes = refuse
-    held_memo = vars(ctx).pop(roof.INPUTS_MEMO, None)   # build the inputs afresh under the refusing stub
+    def once(fn):
+        def run(*args, **kw):
+            if depth[0] > 0:
+                raise RuntimeError("the roof read back through s3's rig")
+            depth[0] += 1
+            try:
+                return fn(*args, **kw)
+            finally:
+                depth[0] -= 1
+        return run
+
+    prod.spine_lines, roof.roof_springs, roof.spine_curves = refuse, once(held[1]), once(held[2])
+    held_memo = vars(ctx).pop(roof.INPUTS_MEMO, None)   # build the inputs afresh under the guards
+    why = ""
     try:
         roof.roof_springs(ctx)
         roof.spine_curves(ctx)
-        ok = True
-    except RuntimeError:
-        ok = False
+    except RuntimeError as e:
+        why = str(e)
     finally:
-        prod.rig_envelopes = held
+        prod.spine_lines, roof.roof_springs, roof.spine_curves = held
         if held_memo is not None:
             setattr(ctx, roof.INPUTS_MEMO, held_memo)
-    check(ok, "roof_springs and spine_curves never call s3's rig_envelopes")
+    check(why == "", "roof_springs and spine_curves never reach s3's spine_lines or read the roof back (%s)"
+          % (why or "none"))
 
 
 def test_section_and_checks(ctx):

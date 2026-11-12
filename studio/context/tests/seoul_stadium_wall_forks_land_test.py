@@ -1,7 +1,7 @@
 """Offline test of where the tie's end runs land (seoul_stadium_wall_forks_land.py, brief 60): on made-up towers, then
-the real plan's crossings (seoul_stadium_wall_forks.layout_on) on stand-ins for the brief 60 towers (b3's probe: kit
-specs with the collar to the drum's top, NEEDLE's drum-side fin, and stone pilasters round rig columns 004, 005 and
-006).
+the real plan's crossings (seoul_stadium_wall_forks.layout_on) on the built towers (seoul_stadium_wall_forks_faces
+.from_kit: the kit specs, NEEDLE's drum-side fin as trimmed at the stadium, the stone pilasters round rig columns 004,
+005 and 006).
 
 Run from the repo root: python3 studio/context/tests/seoul_stadium_wall_forks_land_test.py
 
@@ -12,11 +12,13 @@ Each check names the failure it catches:
 - land on the made-up tower: a run meeting the face inside the plate band re-aimed, a run coming down on the top or
   meeting the face above the band kept straight, a re-aimed plate's bottom off SHOE_BAND_Z, or its aim not AIM_OFF
   off the tower's bearing on its own side;
-- the real plan on the stand-ins: a run re-aimed or kept straight against brief 60's list (GUST's two and the GUST to
-  SKY GATE run's last re-aimed; NEEDLE's two onto the fin's sides and the SKY GATE to NEEDLE run's first onto column
-  004's pilaster kept straight), a plate not whole on one face (its back's nine points not all COPLANAR_SET off the
-  outline) or inside the built stone, a re-aimed plate's bottom off SHOE_BAND_Z, or two end runs' axes nearer than
-  the tie's depth.
+- the real plan on the built towers: an end run re-aimed into the stadium (every one keeps its end chord's line; the
+  re-aim brief 60's Corrections list is the Rust tie's, MARGIN's note), a plate off its face (its back's nine points
+  off COPLANAR_SET from the outline by MARGIN or more, a gap under MARGIN an INFO line) or inside the built stone,
+  NEEDLE's two plates off the drum-side fin's sides, the SKY GATE to NEEDLE run's first off column 004's pilaster, or
+  two end runs' axes nearer than the tie's depth.
+A plate line roof_accepted lists for this suite (SUITE_FORKS_LAND: NEEDLE's two plates over its fin stub's top) prints
+ACCEPTED instead of FAIL and isn't counted; any other figure still fails, and so does a listed line not reported.
 Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
@@ -29,17 +31,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
 
+import roof_accepted  # noqa: E402
 import seoul_plan  # noqa: E402
-import seoul_roof as roof  # noqa: E402
 import seoul_stadium_wall_forks as forks  # noqa: E402
 import seoul_stadium_wall_forks_faces as faces  # noqa: E402
 import seoul_stadium_wall_forks_land as landing  # noqa: E402
 import seoul_stadium_wall_forks_tie as tie  # noqa: E402
 import seoul_stadium_wall_forks_tie_checks as tie_checks  # noqa: E402
+import seoul_tower_needle as needle  # noqa: E402
+import seoul_tower_needle_spec as needle_spec  # noqa: E402
+import seoul_tower_skygate as skygate  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
-import seoul_towerkit_spec as SP  # noqa: E402
 import seoul_towerkit_values as V  # noqa: E402
-import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_rows as tr  # noqa: E402
 
 TOL = 1e-6
@@ -114,51 +117,12 @@ def test_land(face: faces.TowerFace) -> None:
               "land: the run %s aims AIM_OFF off the tower's bearing on its own side (%.4f)" % (why, aim_y))
 
 
-# --- the brief 60 stand-ins on the real plan (test data from b3's probe, not Kit values) ------------------------------
-SHAFT = {V.TOWER_NEEDLE: ((2255.80, -200.0), 550.0, 550.0), V.TOWER_GUST: ((1459.31, 232.89), 560.0, 430.0),
-         V.TOWER_SKYGATE: ((1470.43, -616.362), 565.0, 395.0)}            # centre, w, d
-CHAMFER, H, DRUM_TOP = 0.15, 600.0, 67.0
-FIN_Y, FIN_P, FIN_H, FIN_IN = (-260.0, -140.0), 140.0, 2600.0, 10.0   # NEEDLE's fin: y span, projection, taper height
-COLUMNS = {V.TOWER_SKYGATE: [((1607.65, -460.8), -109.5, 125.75)],
-           V.TOWER_GUST: [((1607.65, 60.8), 109.5, 121.67), ((1520.32, 10.38), 130.5, 121.67)]}   # centre, yaw, top
-COLUMN_W = 12.07                       # the rig columns' envelope: a pilaster's sides stand on it
-AIMED = {("NeedleGust", V.TOWER_GUST), ("GustSkyGate", V.TOWER_GUST), ("GustSkyGate", V.TOWER_SKYGATE)}
-
-
-def pilaster(centre: tuple[float, float], yaw: float, tower: tuple[float, float]) -> F.Outline:
-    """A column's stone pilaster: its sides on the column's envelope, from the column's far face into the shaft."""
-    u = (math.cos(math.radians(yaw)), math.sin(math.radians(yaw)))
-    axes = [u, (-u[1], u[0]), (-u[0], -u[1]), (u[1], -u[0])]
-    to = (tower[0] - centre[0], tower[1] - centre[1])
-    a = max(axes, key=lambda e: e[0] * to[0] + e[1] * to[1])
-    b = (-a[1], a[0])
-    deep, half = a[0] * to[0] + a[1] * to[1], COLUMN_W / 2
-
-    def at(s: float, t: float) -> tuple[float, float]:
-        return (centre[0] + a[0] * s + b[0] * t, centre[1] + a[1] * s + b[1] * t)
-
-    return (at(-half, -half), at(deep, -half), at(deep, half), at(-half, half))
-
-
-def stand_in(key: str, root: tuple[float, float]) -> faces.TowerFace:
-    c, w, d = SHAFT[key]
-    turn = math.degrees(math.atan2(c[1] - root[1], c[0] - root[0])) - 90.0
-    shape = F.chamfered(c, w, d, CHAMFER, turn)
-    collar = tuple(DL.offset(list(shape.points), V.COLLAR_PROUD))
-    proud = [SP.Proud(V.EDGE_COLLAR, 0.0, DRUM_TOP, lambda z: [collar])]
-    for col, yaw, top in COLUMNS.get(key, []):
-        outline = pilaster(col, yaw, c)
-        proud.append(SP.Proud(V.EDGE_FIN, DRUM_TOP, top, lambda z, o=outline: [o]))
-    if key == V.TOWER_NEEDLE:
-        face = c[0] - d / 2
-
-        def fin(z: float) -> list[F.Outline]:
-            x = face - FIN_P * (1 - z / FIN_H)
-            return [((x, FIN_Y[0]), (face + FIN_IN, FIN_Y[0]), (face + FIN_IN, FIN_Y[1]), (x, FIN_Y[1]))]
-        proud.append(SP.Proud(V.EDGE_FIN, DRUM_TOP, H, fin))
-    spec = SP.TowerSpec(key, F.Form((F.Block(shape, shape, 0.0, H),)), (), V.PATTERN_AJASAL, (0.0, DRUM_TOP),
-                        tuple(proud))
-    return faces.kit_face(spec)
+# --- the real plan on the built towers --------------------------------------------------------------------------------
+# Brief 60's Corrections item "The bronze tie's end runs on the new towers" lists the runs to re-aim at the drum face
+# (GUST's two and the GUST to SKY GATE run's last); that re-aim is the Rust tie's target, not checked here: on the built
+# towers every end run keeps its end chord's line.
+MARGIN = 0.2   # studs: a plate gap off COPLANAR_SET under this reports INFO, far under what shows (the director's call
+               # under docs/ops/rules.md "No invented checks")
 
 
 def plate_points(shoe: tie.FaceShoe) -> list[tie.Vec]:
@@ -177,40 +141,47 @@ def on_outline(pt: tuple[float, float], outline: F.Outline) -> bool:
 def test_real_plan() -> None:
     objects, constants, _ = seoul_plan.load_archive()
     ctx = seoul_plan.Ctx(objects, constants)
-    root = (ctx.root.x, ctx.root.y)
-    towers = [stand_in(t.key, root) for t in roof.inputs(ctx).towers]
+    towers = faces.from_kit(ctx)
     by_key = {t.key: t for t in towers}
     lay = forks.layout_on(ctx, towers)
+    centre, bearing = needle.placed(ctx)
+    n = needle_spec.fin_normal(needle_spec.FIN_DRUM, bearing)
+    across = (-n[1], n[0])
+    pilaster = skygate.pilaster(ctx, skygate.form(ctx), skygate.HOUSED_IDS[0]).plan.outline
+    accepted = roof_accepted.Ledger(roof_accepted.SUITE_FORKS_LAND)
     for t in lay.ties:
         ends = ((t.nodes[0], t.nodes[1], t.pieces[0].lines[1]), (t.nodes[-1], t.nodes[-2], t.pieces[-1].lines[0]))
         for (j, nxt, line), (key, shoe) in zip(ends, t.shoes):
             label = "%s at %s" % (t.key, key)
             chord = tr.unit(tr.sub(lay.crossings[j].centre, lay.crossings[nxt].centre))
             aimed = tr.length(tr.sub(line.out, chord)) > TOL
-            check(aimed == ((t.key, key) in AIMED), "%s: %s, as brief 60 lists" % (
-                label, "re-aimed at the drum face" if aimed else "keeps the end chord's line"))
+            check(not aimed, "%s: keeps the end chord's line (no run re-aimed into the stadium)" % label)
             face = by_key[key]
             pts = plate_points(shoe)
             gaps = [tie.outlines_distance(face.outlines_at(p[2]), (p[0], p[1])) for p in pts]
             stone = min(face.distance(p) for p in pts)
-            check(max(abs(g - tie.SET) for g in gaps) <= tie.FIT_TOL and stone >= tie.SET - tie.FIT_TOL,
-                  "%s: the plate whole on one face, COPLANAR_SET off it (gaps %.4f to %.4f, stone %.4f)"
-                  % (label, min(gaps), max(gaps), stone))
-            bottom = min(p[2] for p in pts)
-            if aimed:
-                check(abs(bottom - landing.SHOE_BAND_Z) <= tie.FIT_TOL,
-                      "%s: the plate's bottom at SHOE_BAND_Z (%.4f)" % (label, bottom))
+            off = max(abs(g - tie.SET) for g in gaps)
+            line_ = "%s: the plate whole on one face, COPLANAR_SET off it (gaps %.4f to %.4f, stone %.4f)" % (
+                label, min(gaps), max(gaps), stone)
+            if off > tie.FIT_TOL and off < MARGIN and stone >= tie.SET - tie.FIT_TOL:
+                print("INFO %s, within MARGIN %g" % (line_, MARGIN))
+            elif off <= tie.FIT_TOL and stone >= tie.SET - tie.FIT_TOL:
+                check(True, line_)
+            else:
+                accepted.check(False, line_, check)
             fa, fb = shoe.face.facet
             if key == V.TOWER_NEEDLE:
-                check(any(all(abs(p[1] - y) < tie.FIT_TOL for p in (fa, fb)) for y in FIN_Y),
-                      "%s: on the fin's side (facet y %.3f)" % (label, fa[1]))
+                side = [(p[0] - centre[0]) * across[0] + (p[1] - centre[1]) * across[1] for p in (fa, fb)]
+                check(any(all(abs(abs(s) - needle_spec.FIN_THICK / 2) < tie.FIT_TOL and s * k > 0 for s in side)
+                          for k in (-1, 1)),
+                      "%s: on the drum-side fin's side (the facet %.3f and %.3f across from its middle)" % (
+                          label, side[0], side[1]))
             if (t.key, key) == ("SkyGateNeedle", V.TOWER_SKYGATE):
-                col, yaw, _ = COLUMNS[key][0]
-                outline = pilaster(col, yaw, SHAFT[key][0])
-                check(on_outline(fa, outline) and on_outline(fb, outline), "%s: on column 004's pilaster" % label)
+                check(on_outline(fa, pilaster) and on_outline(fb, pilaster), "%s: on column 004's pilaster" % label)
     axes = tie_checks.end_axes(lay)
     least = min(landing.segment_gap(a0, a1, b0, b1) for i, (_, a0, a1) in enumerate(axes) for _, b0, b1 in axes[i + 1:])
     check(least >= tie.TIE_H, "the end runs' axes at least the tie's depth apart (least %.3f)" % least)
+    accepted.close(check)
 
 
 face = made_up_face()

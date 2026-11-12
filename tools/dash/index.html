@@ -1,0 +1,331 @@
+<!doctype html>
+<!-- The status dashboard's page (brief 63 item 5), served by tools/dash/server.py. Local only: no external script,
+     style or font. It reads GET /events (the whole state on connect, then one message per change) and renders the
+     state; all text from the state goes in through textContent. Brief 63 item 5's look: plain dense tables in one
+     monospace font, a state as a short word with at most one muted colour, single-word labels, absolute clock
+     times and durations like 12m04s. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>moonlight status</title>
+<style>
+  :root { color-scheme: light dark; --fg: #222; --bg: #fff; --muted: #888; --rule: #ddd;
+          --warn: #9a6a00; --bad: #a33; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg: #ddd; --bg: #151515; --muted: #888; --rule: #333; --warn: #c9a24a; --bad: #d77; }
+  }
+  body { margin: 8px 12px; background: var(--bg); color: var(--fg);
+         font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace; }
+  h1, h2, h3 { font: inherit; font-weight: bold; margin: 10px 0 2px; }
+  h1 { margin-top: 0; }
+  table { border-collapse: collapse; margin-bottom: 4px; }
+  th, td { text-align: left; padding: 0 12px 0 0; vertical-align: top; white-space: nowrap; }
+  th { color: var(--muted); font-weight: normal; border-bottom: 1px solid var(--rule); }
+  td.wrap { white-space: normal; }
+  pre { margin: 0; font: inherit; }
+  .muted, .st-done-pass { color: var(--muted); }
+  .st-blocked, .st-overdue, .warn { color: var(--warn); }
+  .st-done-fail, .st-lost, .st-landed-not-closed, .bad { color: var(--bad); }
+  #status span { margin-right: 16px; }
+</style>
+</head>
+<body>
+<h1 id="status"></h1>
+<div id="needs"></div>
+<div id="lanes"></div>
+<div id="unclaimed"></div>
+<div id="machine"></div>
+<div id="places"></div>
+<div id="main"></div>
+<div id="flush"></div>
+<div id="speed"></div>
+<div id="journals"></div>
+<script>
+"use strict";
+// Writers the contract fixes for tools; a lane's name is its tasks' owner
+const TOOL_WRITERS = ["mjob", "land", "run_suites", "seoul_plan", "places"];
+const BUILDER_NAME = /^b\d+$/;
+const DONE_KEPT_S = 12 * 3600;   // a done task older than this is counted, not listed
+const RETRY_MS = 2000;           // a closed stream is opened again after this
+const RENDER_MS = 1000;          // elapsed and age tick at this rate
+
+let state = null;
+let offlineSince = null;
+let updated = null;
+
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  if (cls) node.className = cls;
+  return node;
+}
+
+function pad2(n) { return String(n).padStart(2, "0"); }
+
+function clock(date) {
+  if (!date) return "";
+  const today = new Date();
+  const hms = `${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
+  if (date.toDateString() === today.toDateString()) return hms;
+  return `${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${hms}`;
+}
+
+function when(t) { return t ? new Date(Date.parse(t)) : null; }
+
+function duration(seconds) {
+  if (seconds === null || seconds === undefined || isNaN(seconds)) return "";
+  let s = Math.max(0, Math.round(seconds));
+  const h = Math.floor(s / 3600); s -= h * 3600;
+  const m = Math.floor(s / 60); s -= m * 60;
+  if (h) return `${h}h${pad2(m)}m${pad2(s)}s`;
+  if (m) return `${m}m${pad2(s)}s`;
+  return `${s}s`;
+}
+
+function since(t, end) {
+  const start = when(t);
+  if (!start) return "";
+  const stop = end ? when(end) : new Date();
+  return duration((stop - start) / 1000);
+}
+
+function table(headers, rows) {
+  const t = el("table");
+  const head = el("tr");
+  for (const h of headers) head.appendChild(el("th", h));
+  t.appendChild(head);
+  for (const row of rows) {
+    const tr = el("tr");
+    for (const cell of row) {
+      if (cell instanceof Node) { const td = el("td"); td.appendChild(cell); tr.appendChild(td); }
+      else if (cell && typeof cell === "object") tr.appendChild(el("td", cell.text, cell.cls));
+      else tr.appendChild(el("td", cell));
+    }
+    t.appendChild(tr);
+  }
+  return t;
+}
+
+function section(id, title, nodes) {
+  const box = document.getElementById(id);
+  box.replaceChildren(el("h2", title), ...nodes);
+}
+
+function laneGroup(owner) {
+  if (TOOL_WRITERS.includes(owner)) return "tools";
+  if (BUILDER_NAME.test(owner)) return "builders";
+  return "directors";
+}
+
+function flagsOf(task) {
+  return ((state.flags || {})[task.task]) || [];
+}
+
+function shownState(task) {
+  const flags = flagsOf(task);
+  return flags.length ? flags.join("+") : task.state;
+}
+
+function stateClass(task) {
+  const flags = flagsOf(task);
+  return "st-" + (flags.length ? flags[0] : task.state);
+}
+
+function where(task) {
+  if (task.sha) return task.sha.slice(0, 9);
+  return task.branch || "";
+}
+
+function taskRow(task) {
+  const note = task.reason ? task.reason : (task.notes.length ? task.notes[task.notes.length - 1].text : "");
+  return [
+    task.task,
+    {text: shownState(task), cls: stateClass(task)},
+    task.stage || "",
+    task.n === null ? "" : `${task.n}/${task.total}`,
+    since(task.started, task.ended),
+    since(task.updated),
+    where(task),
+    task.log || "",
+    {text: task.title, cls: "wrap"},
+    {text: note, cls: "wrap muted"},
+  ];
+}
+
+function isOld(task, now) {
+  return task.ended && (now - when(task.ended)) / 1000 > DONE_KEPT_S && !flagsOf(task).length;
+}
+
+function renderLanes() {
+  const now = new Date();
+  const groups = {directors: {}, builders: {}, tools: {}};
+  for (const task of Object.values(state.tasks)) {
+    const owner = task.owner || task.writer;
+    const lane = (groups[laneGroup(owner)][owner] ||= {shown: [], old: 0});
+    if (isOld(task, now)) lane.old += 1; else lane.shown.push(task);
+  }
+  const nodes = [];
+  for (const [group, lanes] of Object.entries(groups)) {
+    const owners = Object.keys(lanes).sort((a, b) => a.localeCompare(b, "en", {numeric: true}));
+    if (!owners.length) continue;
+    nodes.push(el("h2", group));
+    for (const owner of owners) {
+      const lane = lanes[owner];
+      lane.shown.sort((a, b) => (a.ended ? 1 : 0) - (b.ended ? 1 : 0)
+                                || (b.updated || "").localeCompare(a.updated || ""));
+      nodes.push(el("h3", lane.old ? `${owner}  done+${lane.old}` : owner));
+      nodes.push(table(["task", "state", "stage", "n/N", "elapsed", "age", "ref", "log", "title", "last"],
+                       lane.shown.map(taskRow)));
+    }
+  }
+  document.getElementById("lanes").replaceChildren(...nodes);
+}
+
+function renderNeeds() {
+  const items = state.needs_user || [];
+  const rows = items.map(n => [n.nid, n.writer, clock(when(n.t)), {text: n.text, cls: "wrap"}]);
+  section("needs", "needs", rows.length ? [table(["id", "from", "at", "text"], rows)] : [el("div", "none", "muted")]);
+}
+
+function renderJournals() {
+  const rows = Object.entries(state.journals || {}).sort().map(([w, h]) => [
+    w, h.offset, {text: h.malformed, cls: h.malformed ? "warn" : ""}, h.resets, h.pending]);
+  const server = state.server || {};
+  const info = el("div", `snapshot ${server.snapshot || ""}  rejected ${server.notify_rejected || 0}`, "muted");
+  section("journals", "journals", [table(["writer", "offset", "malformed", "resets", "pending"], rows), info]);
+}
+
+function errorLine(text) { return el("div", text, "bad"); }
+
+function renderUnclaimed() {
+  const u = state.unclaimed;
+  if (!u) return;
+  const nodes = [];
+  if (u.error) nodes.push(errorLine(u.error));
+  const rows = u.runs.map(r => [{text: r.pid, cls: "bad"}, r.source, r.slots, r.cwd || "", r.since || "",
+                                {text: r.command, cls: "wrap muted"}]);
+  nodes.push(rows.length ? table(["pid", "source", "slots", "cwd", "since", "command"], rows)
+                          : el("div", "none", "muted"));
+  section("unclaimed", "unclaimed", nodes);
+}
+
+function renderMachine() {
+  const m = state.machine;
+  if (!m) return;
+  const pool = m.pool || {};
+  const hold = m.hold || {};
+  const slots = pool.error ? {text: pool.error, cls: "bad"} : {text: `${pool.free}/${pool.size}`,
+                                                               cls: pool.free ? "" : "warn"};
+  const holdCls = hold.error ? "bad" : hold.line ? "warn" : "muted";
+  const holdCell = {text: hold.error || hold.line || "none", cls: holdCls + " wrap"};
+  const nodes = [table(["load", "free", "regen", "hold"], [[m.load.join(" "), slots, hold.regen || "", holdCell]])];
+  if ((pool.unparsed || []).length) nodes.push(errorLine(`unparsed holders: ${pool.unparsed.join("; ")}`));
+  section("machine", "machine", nodes);
+}
+
+function renderPlaces() {
+  const p = state.places;
+  if (!p) return;
+  const nodes = [el("pre", p.lines.join("\n"))];
+  if (p.error) nodes.push(errorLine(p.error));
+  section("places", "places", nodes);
+}
+
+function renderMain() {
+  const m = state.main;
+  if (!m) return;
+  const nodes = [];
+  if (m.error) nodes.push(errorLine(m.error));
+  nodes.push(table(["sha", "at", "author", "subject"],
+                   m.commits.map(c => [c.sha, clock(new Date(Number(c.t) * 1000)), c.author,
+                                       {text: c.subject, cls: "wrap"}])));
+  section("main", m.ref ? `main ${m.ref.replace("refs/remotes/", "").replace("refs/heads/", "")}` : "main", nodes);
+}
+
+function renderFlush() {
+  const f = state.flush;
+  if (!f) return;
+  const last = f.last || {};
+  const lastCls = last.result && last.result !== "ok" ? "bad" : "";
+  const rows = [[{text: f.state, cls: f.state === "idle" ? "muted" : ""}, clock(when(f.pending_since)),
+                 clock(when(f.due)), clock(when(last.at)), {text: last.result || "", cls: lastCls},
+                 {text: last.line || "", cls: "wrap " + lastCls}]];
+  section("flush", "flush", [table(["state", "pending", "due", "last", "result", "line"], rows)]);
+}
+
+function steps(fig) {
+  return fig.steps.map(st => `${st.stage}=${duration(st.s)}`).join(" ");
+}
+
+function renderSpeed() {
+  const sp = state.speed;
+  if (!sp) return;
+  if (sp.error) { section("speed", "speed", [el("div", sp.error, "bad")]); return; }
+  const nodes = [el("div", `${sp.source}  events ${sp.events}  malformed ${sp.malformed}`, "muted")];
+  for (const group of ["kind", "builder", "brief"]) {
+    const sums = Object.entries((sp.sums || {})[group] || {})
+      .sort((a, b) => a[0].localeCompare(b[0], "en", {numeric: true}));
+    if (!sums.length) continue;
+    nodes.push(el("h3", group));
+    nodes.push(table([group, "tasks", "done", "pass", "fail", "total", "mean", "blocked", "waits", "waited"],
+      sums.map(([k, v]) => [k, v.tasks, v.done, v.pass, {text: v.fail, cls: v.fail ? "bad" : ""},
+                            duration(v.total_s), v.done ? duration(v.total_s / v.done) : "", duration(v.blocked_s),
+                            v.waits, duration(v.wait_s)])));
+  }
+  if ((sp.recent || []).length) {
+    nodes.push(el("h3", "recent"));
+    nodes.push(table(["task", "owner", "kind", "brief", "result", "ended", "time", "blocked", "waited", "steps"],
+      sp.recent.map(f => [f.task, f.owner, f.kind, f.brief, {text: f.result, cls: f.result === "fail" ? "bad" : ""},
+                          clock(when(f.ended)), duration(f.duration_s), duration(f.blocked_s), duration(f.wait_s),
+                          {text: steps(f), cls: "wrap muted"}])));
+  }
+  section("speed", "speed", nodes);
+}
+
+function renderStatus() {
+  const box = document.getElementById("status");
+  const link = offlineSince ? el("span", `offline since ${clock(offlineSince)}`, "bad") : el("span", "live");
+  box.replaceChildren(el("span", "moonlight"), link, el("span", `updated ${clock(updated)}`, "muted"));
+}
+
+function render() {
+  renderStatus();
+  if (!state) return;
+  renderNeeds();
+  renderLanes();
+  renderUnclaimed();
+  renderMachine();
+  renderPlaces();
+  renderMain();
+  renderFlush();
+  renderSpeed();
+  renderJournals();
+}
+
+function received() { updated = new Date(); offlineSince = null; }
+
+function connect() {
+  const source = new EventSource("/events");
+  source.addEventListener("state", e => { state = JSON.parse(e.data); received(); render(); });
+  source.addEventListener("task", e => {
+    const m = JSON.parse(e.data); state.tasks[m.task] = m.value; received(); render();
+  });
+  source.addEventListener("part", e => { const m = JSON.parse(e.data); state[m.key] = m.value; received(); render(); });
+  source.onerror = () => {
+    if (!offlineSince) offlineSince = new Date();
+    render();
+    if (source.readyState === EventSource.CLOSED) setTimeout(connect, RETRY_MS);
+  };
+}
+
+function tick() {
+  if (String(window.getSelection ? window.getSelection() : "")) return;  // a selection being copied stays put
+  render();
+}
+
+connect();
+setInterval(tick, RENDER_MS);
+</script>
+</body>
+</html>

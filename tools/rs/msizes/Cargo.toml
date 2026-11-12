@@ -1,0 +1,12 @@
+[package]
+name = "msizes"
+version = "0.1.0"
+description = "The Source-size and duplicate check: every script Rojo maps from a checkout, with its Source size, compared with the place's."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

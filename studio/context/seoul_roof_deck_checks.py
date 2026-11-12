@@ -10,7 +10,6 @@ from __future__ import annotations
 import math
 from typing import Any, Sequence
 
-import seoul_roof_fin_holes as fin_holes
 import seoul_roof_geom as geom
 import seoul_roof_lattice as lattice
 import seoul_roof_ribs as ribs
@@ -136,14 +135,11 @@ def _check_cover(shell: geom.Shell, dims: Any, d: Deck, corners: list[list[Vec]]
             tops.append([(q[0], q[1]) for q in sc.hull([(cs[x][0], cs[x][1]) for x in ribs.TOP_CORNERS])])
     fh, th = _hash(feet), _hash(tops)
     spine_tops = _spine_tops(shell, dims, spines)
-    total, missed, creased, no_rib, opened = 0, [], [], [], 0
+    total, missed, creased, no_rib = 0, [], [], []
     for p in (q for poly in d.cover for q in _grid([v for v, _ in poly])):
         total += 1
         if (_covered(p, feet, fh, COVER_TOL) or _covered(p, tops, th, 0.0)
                 or any(_seg_dist(a, b, p) <= half for a, b, half in spine_tops)):
-            continue
-        if fin_holes.left_open(d.fin_cut, p, COVER_TOL):
-            opened += 1
             continue
         if any(of[i] in misfit for i in _near(p, feet, fh, BOARD_MIN)):
             creased.append(p)
@@ -155,8 +151,7 @@ def _check_cover(shell: geom.Shell, dims: Any, d: Deck, corners: list[list[Vec]]
              "spine's top or within COVER_TOL of a board, outside misfit boards (%d not: %s)"
              % (COVER_STEP, total, len(missed), missed[:10])),
             (INFO, "%s deck cover: %d points not covered within BOARD_MIN of misfit boards (%s); %d on a seam's rib "
-             "line with no rib top over them (%s); %d left open round a kit tower's fin (seoul_roof_fin_holes)"
-             % (WARN, len(creased), creased[:12], len(no_rib), no_rib[:12], opened))]
+             "line with no rib top over them (%s)" % (WARN, len(creased), creased[:12], len(no_rib), no_rib[:12]))]
 
 
 def _above(shell: geom.Shell, cs: Sequence[Vec]) -> float:

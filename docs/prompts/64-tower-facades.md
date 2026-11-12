@@ -1,0 +1,48 @@
+# Brief 64: the towers' facades (design round)
+
+The user, 2026-11-11, on a capture of the built towers: "Built-as is they appear a bit too similar-monolithic to each
+other and share a bit too much design language. I still want gust and skygate to have the rectangular form sections but
+the details within the sections themselves should be distinct. I also mentioned previously that these are
+officer/residential towers therefore there should be horizontal windows as well. Right now, it looks closer to a mountain
+than a tower, especially because stone-concrete materials dominate the structure. Consider structures such as Central
+Park Tower or 111 West 57th Street, while maintaining future Korea / MOONLIGHT-like language."
+
+Built by the Rust Towers section (brief 62, b5): "all future work is based on the rust tooling".
+
+## Answers so far
+
+1. **The forms stay** (the user: "Don't literally redesign the forms. The massing structure drafted previously is
+   accepted. What I don't like is the simple/uniformity that makes it look like a blow up of a tiny scale draft, rather
+   than an inhabitable tower."). Brief 60's massing, blocks, heights, setbacks and crowns are unchanged; the work is the
+   facade at the scale of floors and people.
+2. **Stone at the base, the bands and the crowns** ("Base, bands and crowns"): the base collar, the eave bands and the
+   crowns stay stone (and NEEDLE's piers); the faces between become glass and metal.
+3. **Each tower keeps its own visual language** (brief 62, "Rust roof decisions"): the facade details differ per tower.
+4. **Not a glass office grid** (the user, on the director's first studies of glass share and window bands: "I don't
+   want to regress to the look of the other office tower. Redesign again. The whole point of the massing and tower
+   rebuild was the old version looked like a direct copy of the generic tower."). The facades read as these towers'
+   own, not the district's generic glass grid; the horizontal windows sit inside a distinctive, Korean-derived facade
+   system per tower. The director's second studies follow.
+5. **Life cues, all four** ("Balconies up high", "Terraces at setbacks", "Plant floors", "Lit rooms vary"): recessed
+   balconies on the upper blocks; a planted terrace with railings at each block step; louvred plant floors every 25 to
+   35 floors; lit rooms that vary by floor and night (some dark, some blinds part-way).
+6. **The second studies failed too** (the user: "It literally looks the same as the generic towers. You have seemed to
+   improve nothing."). The director's diagnosis: both rounds drew a flat per-floor grid (floor lines, mullions,
+   spandrel trim) that at any distance reads as the generic tower's texture. What sets towers like Central Park Tower
+   and 111 West 57th apart works above the floor: a **giant order** (frames, piers or bays spanning 6 to 15 floors),
+   **real depth** (elements metres proud, with shadow), **change with height** (each block its own variation, finer
+   toward the top, punctuated by plant floors, terraces and crowns), and the Korean language at that scale (eaves and
+   brackets at the giant order's capitals, lattice as large screens over groups of floors).
+7. **Next round: whole towers drawn at tower scale** ("Redraw at tower scale"): each tower in 3D with depth and light,
+   beside a generic tower, before anything is built.
+8. **Dark glass** (the user: "if anything, at least use black/dark tinted glass"): the glazing is black or dark-tinted.
+9. **Not a glass wraparound** (the user: "don't require literally total glass facade enclosure at every surface point.
+   There can be structural element that is not glass. The design doesn't require a total glass wraparound."): solid
+   structure shows (piers, frames, cores, blank stone or metal panels, fins, the gate's legs, solid corners); glass fills
+   the zones between.
+10. **Cohesion with Hanmadang** (the user: "there should be more visual cohesion with HANAMDANG stadium. The towers
+    currently look like out-of-place marble/granite monoliths next to a futuristic wood/concrete stadium."): the towers
+    take the stadium's material family: smooth light-grey architectural concrete (not textured granite or marble) where
+    "stone" stood in items 2 and 9, warm oak panel bands, dark steel structure, crisp cool-white linear light strips
+    picking out each tower's giant order, and dark glass. Brief 60 item 12 holds: X-diagonals only as accents. Each tower
+    stays distinct through its own giant-order system within the shared family.

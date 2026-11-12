@@ -11,6 +11,7 @@ local MixPanelConfig = require("../MixPanelConfig")
 local MixWaveRules = require("../MixWaveRules")
 
 local Wave = MixConfig.Wave
+local Look = MixWaveRules.Look
 local passed, failed = 0, {}
 local function expect(ok: boolean, what: string?)
 	if not ok then
@@ -97,22 +98,41 @@ test(
 )
 
 test(
-	"a bar's height is the rms and its stack splits it by the band shares, bottom up, LOW then MID then HIGH",
+	"a bar is three centred layers: LOW the whole height over the track's peak, MID inside it, HIGH on top (the Main board)",
 	function()
-		local profile = MixWaveRules.profile(trackOf(0.8, 0.5, 0.3, 0.2), DURATION)
-		local low, mid, high = MixWaveRules.binStack(profile, 4)
-		expect(near(low + mid + high, 0.8, 1e-6), "stack does not sum to the rms")
-		expect(near(low, 0.4, 1e-6) and near(mid, 0.24, 1e-6) and near(high, 0.16, 1e-6), "band shares wrong")
-		low, mid, high = MixWaveRules.binStack(profile, -1)
+		local profile = MixWaveRules.profile(trackOf(0.4, 0.5, 0.3, 0.2), DURATION)
+		expect(near(profile.peak, 0.4, 1e-6), "the peak is not the loudest bin's rms")
+		local low, mid, high = MixWaveRules.binLayers(profile, 4)
+		expect(near(low, 1, 1e-6), "the loudest bin does not fill the lane: " .. low)
+		expect(near(mid, 0.5, 1e-6) and near(high, 0.2, 1e-6), "band layers wrong: " .. mid .. " " .. high)
+		expect(low >= mid and mid >= high, "a later layer is taller than the one under it, hiding it")
+		low, mid, high = MixWaveRules.binLayers(profile, -1)
 		expect(low == 0 and mid == 0 and high == 0, "a bin before the track has height")
-		low, mid, high = MixWaveRules.binStack(profile, profile.count)
+		low, mid, high = MixWaveRules.binLayers(profile, profile.count)
 		expect(low == 0 and mid == 0 and high == 0, "a bin after the track has height")
 	end
 )
 
+test("on a real track the bars use the lane: the loudest fills it and the mean is well over half", function()
+	for key, analysis in HallTrackData do
+		local curves = analysis.curves
+		local track = MixBeat.track(analysis, curves.rms, curves.bass, curves.mid, curves.high)
+		local profile = MixWaveRules.profile(track, analysis.duration)
+		local tallest, sum = 0, 0
+		for bin = 0, profile.count - 1 do
+			local low, mid, high = MixWaveRules.binLayers(profile, bin)
+			expect(low <= 1 + 1e-9 and mid <= low + 1e-9 and high <= mid + 1e-9, key .. " layers out of order")
+			tallest = math.max(tallest, low)
+			sum += low
+		end
+		expect(near(tallest, 1, 1e-9), key .. " the loudest bar does not fill the lane")
+		expect(sum / profile.count > 0.5, key .. " the bars are a sliver of the lane: " .. sum / profile.count)
+	end
+end)
+
 test("a silent bin draws no bar, not a divide by zero", function()
 	local profile = MixWaveRules.profile(trackOf(0, 0, 0, 0), DURATION)
-	local low, mid, high = MixWaveRules.binStack(profile, 3)
+	local low, mid, high = MixWaveRules.binLayers(profile, 3)
 	expect(low == 0 and mid == 0 and high == 0, "silence has height")
 	expect(low == low and mid == mid and high == high, "NaN from silence")
 end)
@@ -127,13 +147,13 @@ test("a bar's colour is the weighted mean of the three band colours, HIGH from t
 end)
 
 test(
-	"the overview has the requested bar count, each the mean of its stretch, and the played part counts the bars passed",
+	"the overview has the requested bar count, each the mean of its stretch over the peak, and the played part counts the bars passed",
 	function()
 		local profile = MixWaveRules.profile(trackOf(0.6, 1, 0, 0), DURATION)
 		local view = MixWaveRules.overview(profile, Wave.OverviewBars, COLORS)
 		expect(#view.height == Wave.OverviewBars and #view.r == Wave.OverviewBars, "wrong bar count")
 		for i = 1, Wave.OverviewBars do
-			expect(near(view.height[i], 0.6, 1e-6), "bar " .. i .. " is not the mean rms")
+			expect(near(view.height[i], 1, 1e-6), "bar " .. i .. " is not the mean rms over the peak")
 			expect(near(view.r[i], Wave.Colors.Low.r, 1e-6), "bar " .. i .. " is not the bass colour")
 		end
 		local bars = Wave.OverviewBars
@@ -166,6 +186,98 @@ test("markRange finds exactly the beats inside the window, edges included, and n
 	expect(first > last, "beats found before the start")
 	first, last = MixWaveRules.markRange(times, -5, 99)
 	expect(first == 1 and last == 6, "whole track not found")
+end)
+
+-- The glue's mark pool as visibility flags: applies one range move the way MixWave does, returns the flips (a Visible that
+-- changed) and the marks that entered or left.
+local function applyMarks(
+	visible: { boolean },
+	oldFirst: number,
+	oldLast: number,
+	first: number,
+	last: number
+): (number, number)
+	local size = #visible
+	local hide, draw = MixWaveRules.markChanges(oldFirst, oldLast, first, last, size)
+	local flips = 0
+	for _, slot in hide do
+		flips += if visible[slot] then 1 else 0
+		visible[slot] = false
+	end
+	for _, index in draw do
+		local slot = MixWaveRules.poolSlot(index, size)
+		flips += if visible[slot] then 0 else 1
+		visible[slot] = true
+	end
+	local moved = 0
+	for index = first, last do
+		moved += if index < oldFirst or index > oldLast then 1 else 0
+	end
+	for index = oldFirst, oldLast do
+		moved += if index < first or index > last then 1 else 0
+	end
+	return flips, moved
+end
+
+-- Every slot of a mark in the range is shown and every other slot hidden.
+local function poolMatches(visible: { boolean }, first: number, last: number): boolean
+	local want = {}
+	for index = first, last do
+		want[MixWaveRules.poolSlot(index, #visible)] = true
+	end
+	for slot, shown in visible do
+		if shown ~= (want[slot] == true) then
+			return false
+		end
+	end
+	return true
+end
+
+test(
+	"at a steady play rate bars and marks change only as bins and beats enter or leave the window, never per frame",
+	function()
+		local track = trackOf(0.5, 0.4, 0.3, 0.3)
+		local fps, seconds, start = 60, 12, 40
+		local visible = table.create(Look.MaxMarks, false)
+		local first, last = 1, 0
+		local lo: number?, hi: number? = nil, nil
+		local flips, moved, bins = 0, 0, 0
+		for frame = 0, fps * seconds do
+			local ws = MixWaveRules.windowStart(start + frame / fps)
+			local f, l = MixWaveRules.markRange(track.beats, ws, ws + Wave.WindowSeconds)
+			local frameFlips, frameMoved = applyMarks(visible, first, last, f, l)
+			flips += frameFlips
+			moved += frameMoved
+			first, last = f, l
+			expect(poolMatches(visible, first, last), `frame {frame}: the shown ticks are not the window's beats`)
+			local newLo, newHi = MixWaveRules.binRange(ws)
+			local from, to = MixWaveRules.enterRange(lo, hi, newLo, newHi)
+			bins += math.max(to - from + 1, 0)
+			lo, hi = newLo, newHi
+		end
+		-- the first frame fills the window; after it one beat enters and one leaves per beat, one bin enters per bin
+		local fill = math.floor(Wave.WindowSeconds / SPACING) + 1
+		expect(flips <= moved, `{flips} tick flips for {moved} ticks entering or leaving`)
+		expect(flips <= fill + 2 * seconds / SPACING + 2, `{flips} tick flips in {seconds} s`)
+		local binBound = Wave.WindowBars + 1 + seconds / MixWaveRules.barSeconds() + 1
+		expect(bins <= binBound, `{bins} bars drawn in {seconds} s, over {binBound}`)
+	end
+)
+
+test("a seek or a move back redraws only the marks that changed, and a reused slot stays shown", function()
+	local size = Look.MaxMarks
+	local visible = table.create(size, false)
+	applyMarks(visible, 1, 0, 1, 10)
+	-- a jump of one pool length: every new mark lands in a slot an old one held, so nothing is hidden
+	local flips = applyMarks(visible, 1, 10, 1 + size, 10 + size)
+	expect(flips == 0, `{flips} flips when every slot was reused`)
+	expect(poolMatches(visible, 1 + size, 10 + size), "the reused slots are not the new marks")
+	flips = applyMarks(visible, 1 + size, 10 + size, 3, 12)
+	expect(poolMatches(visible, 3, 12), "a move back left the wrong ticks shown")
+	flips = applyMarks(visible, 3, 12, 3, 12)
+	expect(flips == 0, "an unchanged range flipped ticks")
+	flips = applyMarks(visible, 3, 12, 1, 0)
+	expect(flips == 10 and poolMatches(visible, 1, 0), "an empty range left ticks shown")
 end)
 
 test("a window never holds more beat ticks or phrase marks than the pools, on any real track", function()

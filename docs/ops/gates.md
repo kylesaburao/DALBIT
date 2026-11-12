@@ -33,7 +33,7 @@ suite's script, is a Studio script, or is a tool run by hand (`eclipse_proofs.sh
 and its two dumps, whose header reads `Usage:` or `Run by:` first). It prints `PASS <name> (<last line>)` or
 `FAIL <name>` with the tail of the output, then `DONE <n> passed, <m> failed`,
 and exits nonzero on a failure. `--list` names the suites; `--only` and
-`--skip` pick them by name or part of it; `python3 studio/gates/which_suites.py
+`--skip` pick them by name or part of it; `tools/rs/bin/which_suites
 [<base-ref>]` lists the suites a diff's files and Kit fields reach, as a ready
 `--only` line, with a wider line for suites that may read a changed Kit key
 generically. A suite that fails on main for a
@@ -58,7 +58,7 @@ The gate run as a suite counts the slot its parent holds for it as its first wor
 (holders, waiters, a killed holder) on a small temporary pool in seconds. A full run (no `--only`) also takes a machine-wide exclusive lock,
 `/private/tmp/moonlight-full-suite.lock.fullsuite`, before any suite starts, so only one full suite runs on the
 machine at a time (the user, 2026-11-09); a second prints `waiting for the full-suite lock ...` naming the holder.
-`--only` runs and the standalone gate don't take it. When `which_suites.py` says to run the full suite, it prints
+`--only` runs and the standalone gate don't take it. When `which_suites` says to run the full suite, it prints
 only the full run line and `FULL_ONLY`: the full run replaces the listed suites, never runs on top of them.
 
 Bundled suites and numerics generation run `luau -O2 --codegen`; `studio/gates/luau_bundle.py` owns those flags and its
@@ -75,9 +75,11 @@ sh studio/club/tests/show/eclipse_proofs.sh --plain <ref>
 either and prints a `NOTE` on native. The steps are in the
 [saved movement-data procedure](../detail-notes/45-precomputed-shows/README.md#generation-and-required-validation).
 
-## Code quality: `studio/gates/tests/code_quality_test.py`
+## Code quality: `tools/rs/bin/code_quality`
 
-The enforcement of the Code quality rule ([rules.md](rules.md)): a per-file
+The enforcement of the Code quality rule ([rules.md](rules.md)), the Rust crate `tools/rs/gate` (its crate docs are
+its contract; `tools/rs/README.md` "gate"), run through the wrapper `tools/rs/bin/code_quality`, which builds it into
+the machine's shared build folder `/private/tmp/moonlight-rs-target` and runs it from the working directory, inside the repo: a per-file
 ratchet over every `.luau` file under `studio/` that git tracks (test files
 excluded). `studio/gates/code_quality_baseline.json` records each file's
 `--!strict` first line, its literal-string name accesses (`GetAttribute("X")`,
@@ -96,14 +98,49 @@ counter and the strict check on fixtures.
 After migrating a file, or adding one, record it in the same commit:
 
 ```
-python3 studio/gates/tests/code_quality_test.py --rebaseline
+tools/rs/bin/code_quality --rebaseline
 ```
+
+The gate itself is `tools/rs/bin/code_quality` with no arguments, and `--full` measures every file without the cache.
+Both are heavy runs: a Bash `run_in_background` job with a log (docs/BUILDER.md "Heavy runs"); `--self-test` is quick.
 
 Counts only go down and `strict` only goes from false to true: a count that
 rose keeps its old value and fails. Nobody runs `--allow-raise`: only the user
 can accept a raise, and the hook denies the flag ([rules.md](rules.md) "No
 working around the gate"). Regenerate `roblox.yml` (`selene generate-roblox-std`) only in
 its own commit with a rebaseline, since a new API dump moves the selene counts.
+
+- **Analyze in batches (the user, 2026-11-01).** "I want the lock to compass a batch for parallelism rather than
+  waste trying to pipeline one script at a time." The gate's analyze step runs one `luau-lsp analyze` process per
+  batch of files, each holding one slot of the machine pool, with a few batches per slot for load balance. Attribution
+  is unchanged: a sentinel file after each file ends its block of output, and each file is charged only the
+  diagnostics on its own lines in its own block, exactly as when analyzed alone (too-complex per file, a mirror charged
+  to its own entry). A batch that times out or can't be split is analyzed file by file. Thresholds, the file list and
+  the baseline are unchanged; `--per-file` and `--dump-analyze <out.json>` compare the two paths on one commit.
+- **luau-lsp, the Roblox-aware type checker** (the user, 2026-10-31). The code-quality gate's analyze step runs
+  `luau-lsp` 1.70.1, installed at `~/.local/bin/luau-lsp` (on PATH) from its official GitHub release
+  (`JohnnyMorganz/luau-lsp`, `luau-lsp-macos.zip`); there is no Homebrew formula.
+  - Per file, the gate runs `luau-lsp analyze --formatter=plain --defs=<repo>/tools/luau/globalTypes.None.d.luau
+    --sourcemap=<temp> <absolute file path>` and charges each file only its own diagnostics.
+  - The Roblox type definitions are pinned at `tools/luau/globalTypes.None.d.luau` (tag 1.70.1; `tools/` isn't
+    Rojo-mapped or in the gate's scope). A copy for ad-hoc runs is at `~/.local/share/luau-lsp/globalTypes.None.d.luau`.
+  - The sourcemap comes from a one-shot `rojo sourcemap default.project.json -o <temp>` per run (not a serve), so
+    `require(script.Parent.X)` and relative string requires resolve.
+  - Plain `luau-analyze` (Homebrew `luau`) can't load definitions and reports every Roblox global and type
+    (`game`, `Instance`, `Vector3`, `BasePart`) as unknown: about 96% of its count was that noise (5,139
+    diagnostics under it, 180 under luau-lsp with the definitions).
+- **The fast gate (the user, 2026-11-11: "Improve whatever necessary. This project has bloated to checks and processes
+  rather than actually getting work done"; asked directly, "Yes, both").** The gate's runner is rewritten in Rust (brief
+  62 order item 5's "gate's runner", moved ahead) with two speed changes the user approved, which are not tampering:
+  (1) **incremental and cached**: it analyzes the changed files plus their reverse dependents (the sourcemap and require
+  graph) and reuses every other file's result from `cache/`, keyed by a fingerprint of the file, its dependencies, the
+  luau-lsp version, the definitions file and the configs (selene, StyLua, the gate's own); (2) **one pass per landing**:
+  the downward `--rebaseline` and the gate share one analysis. The checks, counts, ratchet, file list and baseline stay
+  exactly as they are. Before the switch: a full run and an incremental run at the same sha give byte-identical output,
+  over at least five landed commits on main; after it, `--full` stays available and runs on demand. The switch commit
+  moves the hook's protected paths ([rules.md](rules.md) "Hooks") to the Rust gate's files. Faster algorithms and runtime inside the
+  runner are in scope ([rules.md](rules.md) "Tooling is Rust", the user's 2026-11-11 scope line) as long as the output stays byte-identical;
+  any change to the checks, counts, thresholds, file list, ratchet or baseline is still tampering.
 
 ## Snapshots: prove two builds are the same
 

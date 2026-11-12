@@ -116,9 +116,10 @@ end)
 
 -- ---------------------------------------------------------------- showing
 test("shows only while carrying something, never in photo mode (26, 56)", function()
-	eq(HotbarRules.visible(0, false), false, "nothing carried")
-	eq(HotbarRules.visible(1, false), true, "one tool")
-	eq(HotbarRules.visible(3, true), false, "photo mode")
+	eq(HotbarRules.visible(0, false, false), false, "nothing carried")
+	eq(HotbarRules.visible(1, false, false), true, "one tool")
+	eq(HotbarRules.visible(3, true, false), false, "photo mode")
+	eq(HotbarRules.visible(3, false, true), false, "under the hall DJ panel")
 end)
 
 -- ---------------------------------------------------------------- input

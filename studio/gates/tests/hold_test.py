@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Offline checks of studio/gates/hold.py: reading the hold (present, missing, corrupt, the path's env override),
 run_suites.py's refusal, seoul_plan.py's regeneration guard (the function alone; seoul_plan.py is parsed, never run),
-the landing verdict, and tools/director/places.sh hold writing a file hold.py reads. Every file is in a temp folder; the
+and tools/director/places.sh hold writing a file hold.py reads. which_suites' verdict and left-out picks are checked by
+its own tests (tools/rs/whichsuites). Every file is in a temp folder; the
 real hold file is never touched. Each check names the failure it catches. Prints PASS or FAIL per check, then DONE, and
 exits nonzero on a failure. Run from the repo root:
     python3 studio/gates/tests/hold_test.py
@@ -109,9 +110,6 @@ def check_refusal():
     partial = hold.parse_hold(dict(GOOD, **{hold.KEY_SUITES: ["held"]}))
     check("a held name holds every suite whose name holds it, as --only matches",
           partial.holds(HELD) and not partial.holds(FREE))
-    left = hold.left_out(held, ["reaches", FREE], [HELD, REACHER, FREE], CLOSURE)
-    check("which_suites leaves out a pick whose --only runs a suite reaching a held one, and keeps the rest",
-          list(left) == ["reaches"] and REACHER in left["reaches"], left)
 
 
 def check_regen_guard():
@@ -133,21 +131,6 @@ def check_regen_guard():
     calls = [n.func.id for n in ast.walk(first) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]
     check("seoul_plan.py's main() asks the guard first, or a full run starts during a hold", calls == [SEOUL_GUARD],
           calls)
-
-
-def check_verdict():
-    held = hold.parse_hold(GOOD)
-    empty = hold.parse_hold(dict(GOOD, **{hold.KEY_SUITES: []}))
-    blockers = hold.landing_blockers(["blocked/X.luau", "free/Y.luau", "show/data.luau", "data/in.csv"],
-                                     ["data/in.csv"], ["blocked/", "show/"])
-    check("the landing rule blocks a named file and a path under a named folder, and nothing else",
-          blockers == ["blocked/X.luau", "data/in.csv", "show/data.luau"], blockers)
-    check("a blocked path makes the branch land after the clear",
-          hold.verdict(held, False, blockers).startswith(hold.VERDICT_WAITS.split("{")[0]))
-    check("a full-suite answer lands after the clear while a suite is held, and beside an empty hold",
-          hold.verdict(held, True, []).startswith(hold.VERDICT_WAITS.split("{")[0])
-          and hold.verdict(empty, True, []) == hold.VERDICT_LANDS)
-    check("a branch with no blocked path lands beside the hold", hold.verdict(held, False, []) == hold.VERDICT_LANDS)
 
 
 def places(path, *args):
@@ -187,7 +170,6 @@ def main():
         check_reading(tmp)
         check_refusal()
         check_regen_guard()
-        check_verdict()
         check_places(tmp)
     print("DONE %d checks, %d failed" % (len(results), results.count(False)))
     return 0 if all(results) else 1

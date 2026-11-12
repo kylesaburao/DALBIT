@@ -67,8 +67,9 @@
 -- one or a pick with no track.
 -- The player DJ's hand-over (brief 61, docs/detail-notes/61/dj-workflow.md section 3; DalbitMix calls these): hand(zone)
 -- stops the zone's player and calls off its next track's preload and start, marks the zone handed and returns the track
--- that was on and its TrackStart (a paused one's start as a resume would set it now; nil and nil while nothing of its
--- list plays), for the decks to take over. That start is a server time (workspace:GetServerTimeNow's clock) at which the
+-- that was on and its TrackStart (a paused one's start as a resume would set it now), for the decks to take over. While
+-- nothing of its list plays (the built track looping) it hands nothing: it warns once, returns nil and nil, and the zone
+-- plays on unhanded. That start is a server time (workspace:GetServerTimeNow's clock) at which the
 -- track was at 0 s playing at speed 1 (the zone's players never change PlaybackSpeed), so its position at server time t
 -- is t - start; for a paused track it is now less PausedAt, so its position now is where it held. While handed the zone's own transport refuses: skip, pick, pause, resume,
 -- seek and staff each warn once and do nothing, and a setList takes the list (published) but starts nothing, so an
@@ -76,8 +77,8 @@
 -- force) loads and starts at the decks' end, endsAt (server seconds), less the decks' default CROSSFADE
 -- (DalbitWork's WorkConfig Decks.Fade.Default), so it rises under their last seconds; loaded past that, one reach on
 -- (PlaylistRules.releaseAt). The handed mark clears as it starts (its TrackStart already set, so no client restarts the
--- old track), or as the built track loops when none loads. A hand while handed calls off a release under way and
--- returns nil; a release of a zone not handed, or with no finite end time, warns once and does nothing. handed(zone)
+-- old track), or as the built track loops when none loads. A hand while handed changes nothing (a release under way
+-- carries on, so the zone is never left handed with nothing to release it) and returns nil; a release of a zone not handed, or with no finite end time, warns once and does nothing. handed(zone)
 -- returns whether the zone is handed (nil for no such zone).
 -- For the STAFF panel (which can't rely on the players, as they stream), ReplicatedStorage.SoundSync carries each
 -- zone's Track_<zone> (the key playing), Paused_<zone> (true while paused), List_<zone> (its list, comma-joined) and
@@ -701,13 +702,16 @@ function Playlists.hand(zone: string): (string?, number?)
 		return nil, nil
 	end
 	local act, key, start = rules.hand(z, workspace:GetServerTimeNow())
-	-- calls off the next track's preload and start, a skip or pick loading, and a release under way
-	z.token += 1
-	z.cued = nil
-	if act == Act.Refuse then
-		warnOnce(zone, "hand while already handed: nothing more handed; a release under way is called off")
+	if act == Act.Warn then
+		warnOnce(zone, "hand with nothing of the list playing: nothing handed, the zone plays on")
+		return nil, nil
+	elseif act == Act.Refuse then
+		warnOnce(zone, "hand while already handed: nothing more handed; a release under way carries on")
 		return nil, nil
 	end
+	-- calls off the next track's preload and start, and a skip or pick loading
+	z.token += 1
+	z.cued = nil
 	z.handed = true
 	local p = z.player
 	p:SetAttribute(N.Attr.NextStart, nil)

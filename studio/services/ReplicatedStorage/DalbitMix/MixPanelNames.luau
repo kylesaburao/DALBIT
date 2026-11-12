@@ -6,6 +6,7 @@
 --   ChannelPart a channel strip's parts (High, Mid, Low, Filter, Fader, Meter)
 --   Tab, Mode, InputKind, Kind   the tab, layout mode, input kind and element kind names
 --   Names.deck(id, part), Names.channel(id, part)   an element's name for one deck or channel
+--   Names.displayTitle(name)   a library track's name without its trailing parenthesised library and artist credit
 --   Text        the longest words each element holds (upper case, no middle dot), what the layout sizes against
 --   TransportFull, TransportTabs   a deck's transport pads by column (full, six) or by row (tabs, five); KnobOrder the knobs' order
 --   Role        what a button means to the house colours (Plain, Danger); the client maps a role to its token
@@ -79,6 +80,7 @@ local ChannelPart = table.freeze({
 	Headphone = "Headphone",
 	Fader = "Fader",
 	Meter = "Meter",
+	Region = "Region", -- a rect kept clear for another system (the hall chat window, the key hint row): never drawn
 })
 
 local Tab = table.freeze({ DeckA = "DeckA", Mixer = "Mixer", DeckB = "DeckB" })
@@ -94,6 +96,7 @@ local Kind = table.freeze({
 	Text = "Text",
 	Graphic = "Graphic",
 	Meter = "Meter",
+	Region = "Region", -- a rect kept clear for another system (the hall chat window, the key hint row): never drawn
 })
 
 -- What a button means to the house colours: the client maps a role to its token, never a literal here.
@@ -128,7 +131,7 @@ local Text: { [string]: string } = table.freeze({
 	[Element.TabDeckA] = "DECK A",
 	[Element.TabMixer] = "MIXER",
 	[Element.TabDeckB] = "DECK B",
-	[Element.PhaseReadout] = "A +12 MS",
+	[Element.PhaseReadout] = "A +333 MS", -- the widest: an offset up to half a beat runs to three digits of ms
 	[DeckPart.Name] = "DECK A",
 	[DeckPart.Air] = "LOADING", -- the longest of ON AIR, IN MIX and LOADING
 	[DeckPart.Notice] = "LOAD AGAIN TO REPLACE", -- takes the track title's place for 2 s; LOAD FAILED (shorter) the same
@@ -156,7 +159,20 @@ local Text: { [string]: string } = table.freeze({
 	PlayB = "PLAY B",
 	-- the title in a tab, where the screen is narrower: the song and the cap
 	TitleTabs = "SONG 2 OF 3",
+	-- a readout's value while its deck has no track (BPM --)
+	EmptyReadout = "--",
 })
+
+-- A library track's name ends in its credit, the library and the artist in brackets ("Terrace After Dark (Soulful Mix)
+-- (DistroKid, Deep Vocallo)"); the deck shows the title before it. Only the last group goes, so a mix's own name stays;
+-- a name with no trailing group, or nothing before it, is shown as it is.
+local function displayTitle(name: string): string
+	local title = string.match(name, "^(.-)%s*%b()%s*$")
+	if title == nil or title == "" then
+		return name
+	end
+	return title
+end
 
 -- The deck's transport pads in the full panel: two columns of three, column by column, and in the tabs: three columns of
 -- two (PLAY is pinned along the bottom), row by row. CUE sits bottom left, nearest the jog (the boards).
@@ -317,4 +333,5 @@ return table.freeze({
 	channel = channel,
 	padPart = padPart,
 	focusGraph = focusGraph,
+	displayTitle = displayTitle,
 })

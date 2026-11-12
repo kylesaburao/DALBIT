@@ -3,10 +3,15 @@
 -- section 1 "The panel"): while the local player owns a deck in the published state (the HallMix Configuration in
 -- ReplicatedStorage), it shows MixPanelView, laid out by MixPanelLayout for the screen and the input in use, and driven by
 -- MixPanelInput. Thin wiring: it decodes the state when an attribute changes (event driven, one decode per change burst),
--- re-lays the panel out when the screen size or the last input kind changes, draws the state at MixConfig.Wave.StateHz while
+-- re-lays the panel out when the screen size or the input kind (inputKind) changes, draws the state at MixConfig.Wave.StateHz while
 -- the panel is open, shows the rating word MixNames.Remote.Rated brings for MixConfig.Rating.ShowSeconds, and sends the DJ's
 -- requests through MixNames.Remote.Request. The panel opens when the player takes a deck and the DECKS disc (a right edge
--- disc, and a button in the tab layout) closes and reopens it. It mounts MixWave (the waveforms, overviews, meters and the
+-- disc, and a button in the tab layout) closes and reopens it. The edge disc (Kit.Display.EdgeDecks) stands among the
+-- right-edge discs by EdgeSlot, in a GUI of its own under the topbar's inset as theirs are, present while the LocalPlayer
+-- attribute Kit.Display.EdgeDecksAttribute is true, which this script sets locally while the player owns a deck and the
+-- layout draws no DECKS disc of its own. While the panel shows it publishes the Panel frame's box (EdgeBox, under
+-- Kit.Display.EdgeDecks), and the tools' hotbar hides under it. Track titles are MixPanelNames.displayTitle's (no library
+-- credit). It mounts MixWave (the waveforms, overviews, meters and the
 -- phase meter) into the slot Frames when that module is present, warning once when it is not. LOAD opens the deck's track list and
 -- MORE's INVITE B2B the guest picker (MixPanelLists, laid out by MixPanelLayout); the played marks are the line strip's Played. While
 -- the panel is open the hall's chat window is resized to the layout's chat rect (MixPanelChat). The deck name rows' air tags and
@@ -18,7 +23,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local HallTrackData = require("../DalbitClub/HallTrackData")
+local EdgeBox = require("./EdgeBox")
 local EdgeDisc = require("./EdgeDisc")
+local EdgeSlot = require("./EdgeSlot")
 local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
 local Kit = require("../DalbitShared/Kit")
@@ -38,12 +45,15 @@ local MixPanelView = require("./MixPanelView")
 local MixState = require("../DalbitMix/MixState")
 local PlayerNames = require("./PlayerNames")
 local Scope = require("../DalbitShared/Scope")
+local SettingsRules = require("./SettingsRules")
 local whenChild = require("./LineWhenChild")
 
 local MODULE = "MixPanel"
 local MIX_WAVE = "MixWave" -- the sibling module that draws the waveforms and meters
 local GUI_NAME = "MixPanel"
-local DISC_NAME = "DecksDisc"
+local DISC_GUI_NAME = "MixPanelDisc"
+local D = Kit.Display
+local DECKS_BOX = EdgeBox.name(D.EdgeBoxAttribute, D.EdgeDecks)
 local InputKind, Tab = MixPanelNames.InputKind, MixPanelNames.Tab
 local Element, DeckPart = MixPanelNames.Element, MixPanelNames.DeckPart
 local NO_LEVELS: { [string]: number } = table.freeze({})
@@ -74,6 +84,7 @@ local gui = Instance.new("ScreenGui")
 gui.Name = GUI_NAME
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
 scope:add(gui)
 
@@ -95,6 +106,8 @@ local mountKey = ""
 local mount: WaveMount? = nil
 local holds = MixPanelInputRules.newHold()
 local lastResult: MixPanelLayout.Result? = nil
+local lastKind: string? = nil -- the input kind the panel was last laid out for
+local discShown = false -- the DECKS edge disc shows (its presence attribute is true)
 
 local zone = MixConfig.Audio.HallZone
 local trackKeys: { string } = {}
@@ -110,7 +123,7 @@ local titles: { [string]: string } = {}
 for _, key in trackKeys do
 	local asset = (Kit.Sound.Assets :: { [string]: { name: string } })[key]
 	if asset ~= nil then
-		titles[key] = asset.name
+		titles[key] = MixPanelNames.displayTitle(asset.name)
 	end
 end
 
@@ -228,6 +241,12 @@ end
 
 view = MixPanelView.new(gui, scope, function(name: string, frame: GuiObject, entry: MixPanelLayout.Entry)
 	input.onFrame(name, frame, entry)
+	if name == Element.Panel then
+		-- the panel's box while it shows, for the hotbar that hides under it (EdgeBox)
+		for _, connection in EdgeBox.publish(player, frame, DECKS_BOX) do
+			scope:add(connection)
+		end
+	end
 end)
 input = MixPanelInput.new({
 	view = view,
@@ -246,15 +265,55 @@ input = MixPanelInput.new({
 	panel = panelHooks,
 })
 
-local disc = EdgeDisc.new(gui, {
-	name = DISC_NAME,
+-- the DECKS edge disc's own GUI, under the topbar's inset as every other edge disc's, so EdgeSlot's column is theirs
+local discGui = Instance.new("ScreenGui")
+discGui.Name = DISC_GUI_NAME
+discGui.ResetOnSpawn = false
+discGui.IgnoreGuiInset = false
+discGui.Parent = gui.Parent
+scope:add(discGui)
+player:SetAttribute(D.EdgeDecksAttribute, nil)
+scope:add(function()
+	player:SetAttribute(D.EdgeDecksAttribute, nil)
+	player:SetAttribute(DECKS_BOX, nil)
+end)
+
+local disc = EdgeDisc.new(discGui, {
+	name = D.EdgeDecks,
 	icon = HudIcons.Name.note,
 	label = MixNames.Words.Mixer,
 	onActivated = panelHooks.toggle,
 })
 disc.root.AnchorPoint = Vector2.new(1, HALF)
-disc.root.Position = UDim2.new(1, -HudLook.number(HudLook.Name.ScreenMargin), HALF, 0)
 disc.root.Visible = false
+
+-- Kit.Display's spacing EdgeSlot places the disc by, and the HUD scale's clamp
+local SPACING: SettingsRules.Sizes & EdgeSlot.Spacing = table.freeze({
+	ReferenceHeight = D.ReferenceHeight,
+	MinScale = D.MinScale,
+	MaxScale = D.MaxScale,
+	ScreenMargin = D.ScreenMargin,
+	ButtonSize = D.ButtonSize,
+	ButtonGap = D.ButtonGap,
+	RowGap = D.RowGap,
+})
+
+-- the disc's place among the right-edge discs present, at the HUD scale; it only places, never re-lays the panel out
+local function placeDisc()
+	local camera = workspace.CurrentCamera
+	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else SPACING.ReferenceHeight, SPACING)
+	local present = EdgeSlot.shown(player, D.EdgePresence)
+	local slot = EdgeSlot.place(D.EdgeButtons, D.EdgeDecks, present, discGui.AbsoluteSize.Y, s, SPACING)
+	disc.root.Visible = discShown and slot ~= nil
+	if slot ~= nil then
+		disc.root.Size = UDim2.fromOffset(slot.size, slot.size)
+		disc.root.Position = UDim2.new(1, -slot.inset, HALF, -slot.rise)
+	end
+end
+for _, connection in EdgeSlot.watch(player, D.EdgePresence, placeDisc) do
+	scope:add(connection)
+end
+scope:add(discGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeDisc))
 
 local function inputKind(): string
 	local last = UserInputService:GetLastInputType()
@@ -425,9 +484,11 @@ relayout = function()
 	if not open then
 		listDeck, pickerOpen, moreOpen = nil, false, false
 	end
+	local kind = inputKind()
+	lastKind = kind
 	local result = MixPanelLayout.compute({
 		viewport = { w = math.max(size.X, 1), h = math.max(size.Y, 1) },
-		kind = inputKind(),
+		kind = kind,
 		display = MixPanelView.display(),
 		open = open,
 		tab = tab,
@@ -445,9 +506,7 @@ relayout = function()
 	input.setOpen(open)
 	local chatEntry = result.elements[Element.Chat]
 	chat.place(if open and chatEntry ~= nil then chatEntry.rect else nil, size)
-	local owns = ownsDeck()
-	local tabsDisc = result.elements[MixPanelNames.Element.DecksDisc] ~= nil
-	disc.root.Visible = owns and not tabsDisc
+	local tabsDisc = result.elements[Element.DecksDisc] ~= nil
 	EdgeDisc.lit(disc, open)
 	if open then
 		renderLists()
@@ -456,6 +515,13 @@ relayout = function()
 			ticking = true
 			tick()
 		end
+	end
+	-- last, as the presence attribute's change re-places every edge disc
+	local shown = ownsDeck() and not tabsDisc
+	if shown ~= discShown then
+		discShown = shown
+		placeDisc()
+		player:SetAttribute(D.EdgeDecksAttribute, if shown then true else nil)
 	end
 end
 
@@ -528,9 +594,9 @@ whenChild(ReplicatedStorage, Remote.Parent, scope, function(folder: Instance)
 end)
 
 scope:add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout))
+-- mouse, keyboard and every other input share one kind, so only a change of kind re-lays the panel out
 scope:add(UserInputService.LastInputTypeChanged:Connect(function()
-	local result = lastResult
-	if result ~= nil and open then
+	if open and inputKind() ~= lastKind then
 		relayout()
 	end
 end))

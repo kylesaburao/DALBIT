@@ -1,6 +1,7 @@
 //! Placement against keep-outs and the assertion, closing the loop: what clear_linear and clear_panel keep and what
-//! first_clear picks has no violations at the same tolerance, while the uncut piece does. Also the class filter, the
-//! owner skip, round keep-outs (capsule, ball, cylinder), and the typed errors.
+//! first_clear picks has no violations at the same tolerance, while the uncut piece does; a registry (keep-outs
+//! prepared once) and the plain list it was built from give the same violations. Also the class filter, the owner
+//! skip, round keep-outs (capsule, ball, cylinder), and the typed errors.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod support;
@@ -17,7 +18,7 @@ const MIN_LEN: f64 = 0.5;
 const MIN_AREA: f64 = 0.25;
 const CELL: f64 = 8.0;
 const SEED: u64 = 6_205;
-const CASES: usize = 120;
+const CASES: usize = 1_000;
 const KEEP_OUTS: usize = 6;
 
 /// A beam along x at z = 5, 20 long, 1 square.
@@ -240,10 +241,22 @@ fn random_members_kept_pieces_never_violate() {
     let mut rng = Lcg(SEED);
     let structure = [class(STRUCTURE)];
     for case in 0..CASES {
-        let reg = registry((0..KEEP_OUTS).map(|n| random_keep_out(&mut rng, n)).collect());
+        let list: Vec<KeepOut> = (0..KEEP_OUTS).map(|n| random_keep_out(&mut rng, n)).collect();
+        let reg = registry(list.clone());
         let a = Vec3::new(-10.0, rng.range(-1.0, 1.0), rng.range(4.0, 6.0));
         let b = Vec3::new(10.0, rng.range(-1.0, 1.0), rng.range(4.0, 6.0));
         let member = Block::member(a, b, rng.range(0.2, 1.0), rng.range(0.2, 1.0)).unwrap();
+        let whole = Solid::Block(member);
+        let from_reg = violations(&whole, &owner("member"), &reg, &structure, TOL).unwrap();
+        let from_list = violations(&whole, &owner("member"), list.as_slice(), &structure, TOL).unwrap();
+        assert_eq!(from_reg.len(), from_list.len(), "case {case}");
+        for (r, l) in from_reg.iter().zip(&from_list) {
+            assert_eq!(
+                (r.keep_out, r.index, r.proximity),
+                (l.keep_out, l.index, l.proximity),
+                "case {case}"
+            );
+        }
         let cut = clear_linear(&member, &reg, &structure, MIN_LEN, TOL).unwrap();
         for p in &cut.cut.kept {
             let found = violations(&Solid::Block(p.block), &owner("member"), &reg, &structure, TOL).unwrap();

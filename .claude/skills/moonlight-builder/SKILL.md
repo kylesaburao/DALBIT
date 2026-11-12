@@ -5,7 +5,7 @@ description: Fresh reminder of the Moonlight builder role. Use when starting a b
 
 # Moonlight builder: reminder
 
-Read `docs/HANDOFF.md`, then `docs/BUILDER.md` (its process rules override everything below them), `docs/ops/rules.md` and your brief. Then come back to this list.
+A refresher for a builder already at work (when the director asks, or when you've lost track); a starting builder subagent reads `.claude/agents/builder.md`'s start list instead and skips this. Re-read the parts of `docs/BUILDER.md` (its process rules override everything below) and the `docs/ops/rules.md` sections your work touches, then this list.
 
 **Working**
 - Work in your own worktree. Never start, stop or repoint Rojo, and never check out a served test checkout; ask the director to move it.
@@ -18,15 +18,7 @@ Read `docs/HANDOFF.md`, then `docs/BUILDER.md` (its process rules override every
 
 **Code quality** (`docs/ops/rules.md` "Code quality")
 - **Code changes run on an `implementer` subagent** (`subagent_type: "implementer"`, `.claude/agents/implementer.md`), one per sub-task, briefed with scope, worktree, branch, owned files and contract. It enforces these rules and the gate.
-- No magic strings: names come from a constant table.
-- `--!strict` with typed APIs in new modules.
-- Small composed modules, pure logic apart from runtime glue.
-- No globals.
-- Explicit nil checks; no silent failures.
-- Every connection tied to a lifetime.
-- Remotes validate everything; external calls go in `pcall`.
-- No deprecated APIs; events over polling.
-- Migrate what you touch and lower the gate baseline in the same commit.
+- The rules are that section's: read it, don't work from memory. Migrate what you touch and lower the gate baseline in the same commit.
 
 **The place**
 - MOONLIGHT only at your turn, given by the director.

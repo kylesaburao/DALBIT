@@ -290,6 +290,44 @@ test("a 3-song turn handed over unseats Completed, bumps greatSets and fires Goa
 	eq(count(rig.log, "fade"), 0, "the house does not take the decks on a handover")
 end)
 
+test(
+	"an incoming DJ who leaves gives the decks back to the outgoing DJ, whose idle deck locks again while the next is called (the outgoing DJ stayed read-only)",
+	function()
+		local rig = newRig()
+		seatDj(rig, 1)
+		for _, id in { 2, 3 } do
+			rig.line.setInHall(id, true)
+			rig.line.join(id)
+		end
+		for _ = 1, Turns.Songs do
+			playSong(rig, Deck.A)
+		end
+		rig.line.takeDecks(2)
+		eq(count(rig.log, "lock:1"), 1, "the outgoing DJ's controls lock")
+		rig.line.leaveDecks(2)
+		eq(count(rig.log, "unseat:2:" .. WORD .. ":Left"), 1, "the incoming DJ is unseated as Left")
+		eq(count(rig.log, "owners:1,1"), 1, "the decks go back to the outgoing DJ")
+		eq(rig.log[#rig.log], "idle:1", "the outgoing DJ's idle deck locks again with the handover still on")
+		eq(rig.line.actionOf(3), Action.Take, "the next in line is called up")
+	end
+)
+
+test(
+	"a handover called off (the called player leaves the line) gives the DJ their decks back unlocked (the NEXT DJ lock stayed for good)",
+	function()
+		local rig = newRig()
+		seatDj(rig, 1)
+		rig.line.setInHall(2, true)
+		rig.line.join(2)
+		for _ = 1, Turns.Songs do
+			playSong(rig, Deck.A)
+		end
+		eq(count(rig.log, "idle:1"), 1, "the handover locks the idle deck")
+		rig.line.leaveLine(2)
+		eq(rig.log[#rig.log], "owners:1,1", "the decks are not given back when the handover is called off")
+	end
+)
+
 test("at the turn cap the handover also locks the outgoing DJ's transport", function()
 	local rig = newRig()
 	seatDj(rig, 1)

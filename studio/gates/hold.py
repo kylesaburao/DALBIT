@@ -17,13 +17,14 @@ A missing file is no hold. A file that can't be read, isn't JSON or lacks a key 
 
 Who reads it:
 - run_suites.py refuses a run (hold_refusal) when a selected suite is held, or reaches a held one, and refuses a full run
-  unless the hold holds no suite. A suite reaches another when its closure (which_suites.suite_reach, the closure
-  which_suites lists by) reads that suite's own script, so it runs that suite's code.
-- which_suites.py leaves the held and reaching suites out of its run line, one LEFT_OUT line each, and prints the
-  landing verdict (VERDICT_LANDS or VERDICT_WAITS): a branch touching a Kit file, Plan.luau, studio/context/ or
-  studio/build/, show data or a numerics input lands after the clear (landing_blockers, with which_suites.py's
-  HOLD_BLOCKED_PREFIXES and its other inputs), as does one that needs the full suite while suites are held.
-- tools/land.sh prints the hold (this script, run as below) before step 3 and stops there on VERDICT_WAITS.
+  unless the hold holds no suite. A suite reaches another when its closure (`tools/rs/bin/which_suites --reach`, the
+  closure which_suites lists by) reads that suite's own script, so it runs that suite's code.
+- which_suites (tools/rs/whichsuites, its `hold` module reading this file as read_hold does) leaves the held and
+  reaching suites out of its run line, one line each, and prints the hold's line and the landing verdict: a branch
+  touching a Kit file, Plan.luau, studio/context/ or studio/build/, show data or a numerics input lands after the clear,
+  as does one that needs the full suite while suites are held.
+- tools/land.sh prints the hold (this script, run as below) before step 3 and stops there when which_suites' verdict is
+  that the branch lands after the clear.
 - seoul_plan.py refuses its full run unless it carries the hold's tag (regen_refusal).
 
 Run from the repo root to print the hold, as HOLD_LINE (or with --summary as SUMMARY), or nothing when there is none:
@@ -69,12 +70,6 @@ REGEN_REFUSED = ("REFUSED by the hold: seoul_plan.py's full run is the hold's re
                  "hold: {summary}")
 REGEN_NO_TAG = "and the hold names none"
 REGEN_WRONG_TAG = "which this run doesn't carry"
-LEFT_OUT = "hold: left out {pick}: {why}"
-VERDICT_LANDS = "hold verdict: lands beside the hold on the listed suites but the held ones, plus the gate"
-VERDICT_WAITS = "hold verdict: lands after the clear: {why}"
-WAITS_FULL = "it needs the full suite, which the hold refuses"
-WAITS_TOUCHES = "it touches {paths}"
-MORE = " and {count} more"
 
 
 class HoldError(Exception):
@@ -165,21 +160,6 @@ def reach_text(reach: Reach) -> str:
     return REACH_VIA.format(via=reach.via, held=reach.held)
 
 
-def selected_by(picks: Iterable[str], names: Iterable[str]) -> set[str]:
-    """The suites (of names) an --only run of picks runs: every name holding a pick."""
-    return {name for name in names for pick in picks if pick in name}
-
-
-def left_out(hold: Hold, picks: Iterable[str], names: list[str], reach: Mapping[str, Iterable[str]]) -> dict[str, str]:
-    """Each pick whose --only would run a held suite, or one reaching a held suite through reach -> its LEFT_OUT line."""
-    out = {}
-    for pick in picks:
-        reaches = held_in(hold, sorted(selected_by([pick], names)), reach)
-        if reaches and pick not in out:
-            out[pick] = LEFT_OUT.format(pick=pick, why=SUITE_SEPARATOR.join(map(reach_text, reaches)))
-    return out
-
-
 def hold_refusal(hold: Hold, only: bool, selected: list[str],
                  closure: Callable[[list[str]], Mapping[str, Iterable[str]]]) -> str | None:
     """The one refusal line run_suites.py prints for a run of selected (only: an --only run), or None to run. A hold that holds no
@@ -207,25 +187,6 @@ def regen_refusal(hold: Hold | None, environ: Mapping[str, str]) -> str | None:
     else:
         why = REGEN_WRONG_TAG
     return REGEN_REFUSED.format(env=SEOUL_REGEN_ENV, why=why, summary=hold.summary())
-
-
-def landing_blockers(changed: Iterable[str], files: Iterable[str], prefixes: Iterable[str]) -> list[str]:
-    """The changed paths that keep a branch from landing during a hold: any of files (the Kit files, Plan.luau, the
-    numerics inputs), or under one of prefixes (studio/context/, studio/build/, the show data), sorted."""
-    blocked_files = set(files)
-    blocked_prefixes = tuple(prefixes)
-    return sorted(p for p in set(changed) if p in blocked_files or p.startswith(blocked_prefixes))
-
-
-def verdict(hold: Hold, needs_full: bool, blockers: list[str]) -> str:
-    """The landing verdict: VERDICT_WAITS when blockers holds a path, or when the answer is the full suite and the hold
-    holds a suite; else VERDICT_LANDS."""
-    if blockers:
-        more = MORE.format(count=len(blockers) - 1) if len(blockers) > 1 else ""
-        return VERDICT_WAITS.format(why=WAITS_TOUCHES.format(paths=blockers[0] + more))
-    if needs_full and hold.suites:
-        return VERDICT_WAITS.format(why=WAITS_FULL)
-    return VERDICT_LANDS
 
 
 def main(argv: list[str]) -> int:

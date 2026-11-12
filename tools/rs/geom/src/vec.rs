@@ -3,6 +3,7 @@
 use std::ops::{Add, AddAssign, Mul, Neg, Sub, SubAssign};
 
 use crate::error::{GeomError, Result};
+use crate::pymath;
 
 /// A plan point or direction.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -48,10 +49,11 @@ impl Vec2 {
         self.x * o.y - self.y * o.x
     }
 
-    /// The length.
+    /// The length, as CPython's `math.hypot(x, y)` gives it ([`pymath::hypot`]), so a ported plan length has the
+    /// Python's bits.
     #[must_use]
     pub fn length(self) -> f64 {
-        self.x.hypot(self.y)
+        pymath::hypot(self.x, self.y)
     }
 
     /// The unit vector along `self`; an error when its length is zero or not finite.

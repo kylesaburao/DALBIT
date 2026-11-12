@@ -5,6 +5,7 @@
 //! before yaw); a box's corner `4 * ix + 2 * iy + iz` has X, Y, Z signs from the bits, so corner 0 to corner
 //! [`AXIS_CORNER`]`[a]` runs along local axis a. geom's plan-local axes are (u, v, w) = (X, -Z, Y).
 
+use geom::pymath::{degrees, hypot};
 use geom::{Aabb3, Frame, RowAngles, Vec3};
 
 use crate::error::{Result, SeoulError};
@@ -97,19 +98,20 @@ pub fn bounds(parts: &[Part]) -> Result<Aabb3> {
 
 /// A member from plan point `a` to `b` as `RowWriter.member` writes it: its centre (the midpoint), its length
 /// `|b - a|` (sx) and its yaw and pitch in degrees (yaw the plan angle of b - a, 0 when plumb; pitch its rise); an
-/// error when a and b are the same point.
+/// error when a and b are the same point. Lengths and angles are CPython's `math.hypot` and `math.degrees`
+/// (`geom::pymath`), so they have the Python's bits.
 pub fn member_frame(a: Vec3, b: Vec3) -> Result<(Vec3, f64, f64, f64)> {
     let d = b - a;
-    let run = d.x.hypot(d.y);
-    let length = run.hypot(d.z);
+    let run = hypot(d.x, d.y);
+    let length = hypot(run, d.z);
     if !(length > 0.0 && length.is_finite()) {
         return Err(SeoulError::Row {
             place: "member".to_owned(),
             reason: format!("a and b are the same point ({}, {}, {})", a.x, a.y, a.z),
         });
     }
-    let yaw = if run > 0.0 { d.y.atan2(d.x).to_degrees() } else { 0.0 };
-    let pitch = d.z.atan2(run).to_degrees();
+    let yaw = if run > 0.0 { degrees(d.y.atan2(d.x)) } else { 0.0 };
+    let pitch = degrees(d.z.atan2(run));
     let mid = Vec3::new((a.x + b.x) / 2.0, (a.y + b.y) / 2.0, (a.z + b.z) / 2.0);
     Ok((mid, length, yaw, pitch))
 }

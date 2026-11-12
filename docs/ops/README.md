@@ -9,6 +9,7 @@ override anything in the topic docs.
 | Doc | Open when |
 |---|---|
 | [rules.md](rules.md) | before your first build or code change in a phase, or when writing a brief: the binding build rules |
+| [architecture.md](architecture.md) | before adding a module, a remote or shared state to a system, or splitting or retiring a file: the nine patterns |
 | [studio-mcp.md](studio-mcp.md) | before your first Studio call in a session (picking the instance by placeId, the three windows), or when a Studio tool behaves oddly |
 | [place.md](place.md) | before your first place write, swap, Play run or Studio restart; the director's access to the place |
 | [rojo.md](rojo.md) | when a module or the README must reach the place, when the director starts or resumes, or when the plugin drops |

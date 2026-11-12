@@ -27,6 +27,8 @@ import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_edges as edges  # noqa: E402
 import seoul_roof_fork_rules as fr  # noqa: E402
 import seoul_roof_tower_rules as tr  # noqa: E402
+import seoul_towerkit_cap as cap_kit  # noqa: E402
+import seoul_towerkit_fin as fin_kit  # noqa: E402
 import seoul_towers_roof_brace as brace  # noqa: E402
 import seoul_towers_roof_seat as seat  # noqa: E402
 import seoul_rows as sr  # noqa: E402
@@ -107,14 +109,19 @@ def test_clearance():
           and tr.tower_tag(bearer_id, brace.BEARER_BEAM_ROLE) == tr.PEER_BEARER
           and tr.tower_tag(bearer_id, brace.BEARER_ROLE) == tr.PEER_TOWER and tr.tower_tag("", "") == tr.PEER_TOWER,
           "tower_tag tells a shoe's rows and the tip beam's from the tower's others (the bearer's plates and brace)")
-    stone_parts = sorted(tr.stone_components())
-    check(all(tr.tower_tag("", c) == tr.PEER_STONE for c in stone_parts) and len(stone_parts) == 3,
-          "tower_tag classes the kit's fin, pilaster and cap stone by their Meta components")
-    stone = box((50, 4.02, 5), (4, 4, 4), owner="Towers", tag=tr.PEER_STONE)
-    check(passes(rc.clearance_lines([loose], [stone], V), tr.LBL_STONE)[0],
-          "a Roof row a hair off the kit's stone passes (the roof stops COPLANAR_SET off it)")
-    stone_in = box((50, 3, 5), (4, 4, 4), owner="Towers", tag=tr.PEER_STONE)
-    check(not passes(rc.clearance_lines([loose], [stone_in], V), tr.LBL_STONE)[0], "a row 1 into the kit's stone fails")
+    check(tr.tower_tag("", tr.fin_component()) == tr.PEER_FIN
+          and tr.tower_tag("", fin_kit.COMPONENT_PILASTER) == tr.PEER_TOWER
+          and tr.tower_tag("", cap_kit.COMPONENT_CAP) == tr.PEER_TOWER,
+          "tower_tag classes the kit's fin by its Meta component, and its pilasters and cap stone as the tower's rows "
+          "(they stop under the roof and keep the slot)")
+    fin = box((50, 4.0, 5), (4, 4, 4), owner="Towers", tag=tr.PEER_FIN)
+    check(passes(rc.clearance_lines([loose], [fin], V), tr.LBL_FIN)[0],
+          "a Roof row touching the kit's fin passes (the fin stands on the roof's skin)")
+    fin_in = box((50, 3, 5), (4, 4, 4), owner="Towers", tag=tr.PEER_FIN)
+    check(not passes(rc.clearance_lines([loose], [fin_in], V), tr.LBL_FIN)[0], "a row 1 into the kit's fin fails")
+    pilaster = box((50, 4.02, 5), (4, 4, 4), owner="Towers", tag=tr.tower_tag("", fin_kit.COMPONENT_PILASTER))
+    check(not passes(rc.clearance_lines([loose], [pilaster], V), tr.LBL_TOWER)[0],
+          "a Roof row a hair off a pilaster fails (a pilaster keeps the slot: no roof row stops on it)")
     check(rc.grown_zones([(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)], 2.0) == [(-2.0, -2.0, -2.0, 3.0, 3.0, 3.0)],
           "grown_zones grows a zone on every side")
     glass_far = box((50, 7, 5), (4, 4, 4), owner="Towers", tag=tr.PEER_TOWER)
