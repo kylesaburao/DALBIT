@@ -281,7 +281,7 @@ above. Fixed pieces are summed from their own make-up.
   (b7's T1) and the stadium door are reserved as keep-outs first; every piece is placed against them from one layout
   table, so the clearance holds by construction. Checks are local and of two tiers: blocking (a piece in a walk, two
   pieces overlapping, a piece through the glass or the core, a Seat that cannot be reached at 6) and warning.
-  Intended contacts (hangers on the slab, fins on the kerb, pieces on the floor) are declared. No fix-up loops.
+  Intended contacts (hangers on the slab, the kerb on the floor, pieces on the floor) are declared. No fix-up loops.
 - **Files this package adds** (all under `src/game/fitout/`): `skygate_lobby.rs` (the entry, replacing b6's stub) and
   `skygate_lobby/`: `layout.rs` (zones, walks, the placement table), `envelope.rs` (floor, perimeter, ceiling),
   `pavilions.rs` (walls, canopies, counters, the back bar, doors, cladding), `garden.rs`, `gallery.rs`, `feature.rs`
@@ -325,7 +325,7 @@ owner's agreement (6 to 10). One proposed answer each.
    and b6 for sign rows for all six packages; the plates are built in the same turn if the rows land first, otherwise
    in a follow-up; the wording above is the proposal for the user; nothing lettered is faked from parts.
 5. **How full the hall is.** The plan furnishes six zones to the house's fineness and leaves the walks wide: 11 parts
-   per 100 square studs over the hall against the restaurant's 49. Proposed: accept as drawn (26,500 parts). If the
+   per 100 square studs over the hall against the restaurant's 49. Proposed: accept as drawn (27,000 parts). If the
    user wants it fuller, the lever is the walks (the spine and cross route at 12 instead of 24, and less margin
    round each zone), which this plan does not draw.
 6. **The floor (b6 and the director).** The hall floor's top stays at 0 (b6: a raise puts a lip at three doors on
@@ -340,7 +340,7 @@ owner's agreement (6 to 10). One proposed answer each.
    set, never joined in; nothing of the fit-out goes inside the LiftLobby model (its mouth is 26 by 9.5 and the
    runtime adds the call panel and plate). The core bank moves a little with 30.3 (b6); the keep-out, band and ring
    move with it. Needs b6's faces and the mouth's side.
-8. **The portal and the glass (b7).** The fit-out starts at the glass's inner face: the kerb, the fins and the mat
+8. **The portal and the glass (b7).** The fit-out starts at the glass's inner face: the kerb and the mat
    well stop clear of b7's T1 frame, threshold and reveals, and this package builds nothing in the portal's depth.
    To be agreed with b7 once item 30 fixes the portal.
 9. **The envelope's other meetings (b6).** The kerb stands off the glass's inner face; the beams, ribs, coffers and
