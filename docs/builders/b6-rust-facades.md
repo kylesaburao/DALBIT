@@ -157,7 +157,8 @@ docs/reviews/64-towers-review.md and an offline survey of the pages.
 5. **Checks (review finding 6):** check rows for the joint floor, the ground round each tower, a route from each exit
    to its hall and a route from each street entrance into its hall (the portals were glazed shut: collar-0-3-0's glass
    uncut, fixed in 30.3), and rows for the service-lift doors and the shaft floors, with towers.walks, guards and interface-parity run.
-6. **Fit-out builders (item 32) and b7 (item 31):** b6 lands one `Fitout` kind skeleton with a stub per package. b7's
+6. **Fit-out builders (item 32)** (the Fitout skeleton has no gust-sky stub: GUST's sky storey is MOONLIGHT's move, brief 64
+   item 35 and brief 66) **and b7 (item 31):** b6 lands one `Fitout` kind skeleton with a stub per package. b7's
    kinds glazing, garden_fit and trim are agreed. src/error.rs stays b6's.
 
 **Then: the turn's one Play** (the user deferred it, 2026-11-12). It runs after the item 30 turn and includes 30.3's
