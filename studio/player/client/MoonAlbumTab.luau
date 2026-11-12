@@ -95,10 +95,14 @@ local function heldCard(V: any): string?
 	)
 end
 
--- a card's line of words: centred across it, wrapping; the missing glyph at ControlTextSize, the rest LabelTextSize
+-- a card's line of words: centred across it, wrapping; the missing glyph at MissingGlyphSize (the Control size scaled),
+-- the rest LabelTextSize
 local function cardLine(look: Look, into: Frame, l: MoonAlbumFace.Line)
 	local size = if l.large then SIZE.Control else SIZE.Label
 	local t = HudText.new("TextLabel", nil, { text = l.words, size = size, role = l.role, lines = true }) :: TextLabel
+	if l.large then
+		HudText.scale(t, Kit.MoonPanel.MissingGlyphScale)
+	end
 	t.Size = UDim2.fromScale(1, 0)
 	t.TextWrapped = true
 	t.TextXAlignment = CENTRE
