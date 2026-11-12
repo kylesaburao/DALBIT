@@ -392,7 +392,8 @@ local function rescale()
 	wheelScale.Scale = s
 	local jump = EdgeBox.read(player, JUMP, gui.AbsolutePosition)
 	local jumpTop = if jump ~= nil then jump.y else nil
-	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), HudViewport.area(gui).Y, s, SPACING, jumpTop)
+	local slot =
+		EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), HudViewport.area(gui).Y, s, SPACING, jumpTop)
 	edgeDisc.root.Visible = slot ~= nil
 	if slot ~= nil then
 		edgeDisc.root.Size = UDim2.fromOffset(slot.size, slot.size)
