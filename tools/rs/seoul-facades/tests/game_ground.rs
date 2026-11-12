@@ -1,204 +1,133 @@
-//! G3's tests: the towers' ground level and stops (brief 64 package G3; the plan's section 8). Run with
-//! `cargo test -p seoul-facades --test game_ground`.
-//!
-//! The fixture is each tower's site and collar bay as the study's export records them (`tests/fixtures/<tower>.json`
-//! `meta.site` and `meta.collarBay` on the wave-1 stack), and the storey rule's values from their homes. The study's
-//! collar pieces the walks and the intrusion test meet (its piers, glass, slab and plinth) are drawn here as the study
-//! draws them (`collar`, html lines 420 to 473), since the study's builders join the game layer with the stack.
+//! G3's tests: the towers' ground level and stops (brief 64 package G3; the plan's section 8), on the three towers as
+//! the port builds them (each from its fixture's `seedStart`, placed on its site), with today's lobby read from the
+//! committed Towers pages and the storey rule's values from their homes. Run with
+//! `cargo test -p seoul-facades --test game_ground`; the walk test is slow unoptimised (a test opt-level shortens it).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod support;
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use geom::Vec2;
+use kit::Kit;
+use pysource::PySource;
 use seoul_core::facts::tower_key::TowerKey;
-use seoul_facades::game::ground::check::{self, walks};
-use seoul_facades::game::ground::{
-    Edge, Ground, M_LIFT, StadiumBay, StoreyRule, StudyChange, chamfer_rect, edges, layout,
-};
-use seoul_facades::lower::place::Placement;
-use seoul_facades::lower::prim::Prim;
-use seoul_facades::names::{Builder, ElementId, ElementKind, Helper, Mat};
-use seoul_facades::study::{PieceTag, Tagged, Tower};
+use seoul_facades::game::ground::check::{self, is_junction_glow, is_plinth, walks};
+use seoul_facades::game::ground::today::{self, PartName, Sub, Today};
+use seoul_facades::game::ground::{Ground, M_LIFT, StoreyRule, StudyChange, layout};
+use seoul_facades::lower::Placement;
+use seoul_facades::names::{ElementId, ElementKind, Mat, StudyTower};
+use seoul_facades::study::gate::build_gate;
+use seoul_facades::study::gust::build_gust;
+use seoul_facades::study::needle::build_needle;
+use seoul_facades::study::rng::Lcg;
+use seoul_facades::study::site::{SiteData, StadiumBay};
+use seoul_facades::study::{PieceTag, Prim, Tagged, Tower};
+use support::{meta, parity, read_json, tower_fixture};
 
-/// `context_plan.py` `M_PER_STUD` and `ALTITUDE_M`, and `Kit.Lifts.LOWER`.
-const STOREY: StoreyRule = StoreyRule {
-    m_per_stud: 0.3,
-    lower_storey: 150.0,
-    altitude_m: 600.0,
-};
-/// `Kit.Lifts.TowerFloors.LegTerrace1` to `LegTerrace6`'s storeys (G5, 2e9261533).
+/// The context plan (M_PER_STUD, ALTITUDE_M) and the Towers pages' folder.
+const CONTEXT_PLAN: &str = "studio/context/context_plan.py";
+const CONTEXT: &str = "studio/context";
+/// `Kit.Lifts.LOWER`: the lower floor's key, its storey.
+const LOWER: [&str; 2] = ["Lifts", "LOWER"];
+/// `Kit.Lifts.TowerFloors.LegTerrace1` to `LegTerrace6`'s storeys (G5, 2e9261533, not on this stack's Kit).
 const LEG_STOREYS: [u32; 6] = [139, 147, 155, 163, 171, 179];
-/// The study's collar (html lines 420 to 473): the glass's top, the plinth's top, the slab, the pier's centre height,
-/// distance out, width, height and depth, a main side's bay, the recess and the collar's projection.
-const GLASS_TOP: f64 = 110.0;
-const PLINTH_TOP: f64 = 12.0;
-const SLAB: [f64; 2] = [88.0, 110.0];
-const PIER: [f64; 5] = [50.0, 12.5, 20.0, 76.0, 25.0];
-const BAY: f64 = 75.0;
-const REC: f64 = 18.0;
-const PROUD: f64 = 25.0;
-const PIER_HALF: f64 = 10.0;
+/// The lift rows' path root.
+const PATH_ROOT: &str = "Workspace.DalbitSeoul.Towers";
+/// The hall's element block and the heads' face (`towers.<tower>.lobby.1.4.0`).
+const HALL: u32 = 1;
+const HEADS: u32 = 4;
 
-/// Each tower's site (centre, yaw) and collar bay (`meta.site`, `meta.collarBay`: its edge, bays, the return piers,
-/// the returns and the junction bay), block 0's size, and its builder and collar call's html line.
-fn fixture(tower: TowerKey) -> (Placement, StadiumBay, [f64; 2], Builder, u32) {
-    let (centre, yaw, n, ur1, r, size, builder, site) = match tower {
-        TowerKey::Gust => (
-            [1460.116, 231.491],
-            29.072,
-            6.0,
-            421.0,
-            [81.83333333333333, 349.1666666666667],
-            [560.0, 430.0],
-            Builder::Gust,
-            633,
-        ),
-        TowerKey::Needle => (
-            [2252.067, -200.0],
-            270.0,
-            5.0,
-            375.0,
-            [87.0, 298.0],
-            [550.0, 550.0],
-            Builder::Needle,
-            793,
-        ),
-        TowerKey::SkyGate => (
-            [1468.864, -616.338],
-            -209.037,
-            6.0,
-            436.5,
-            [84.41666666666667, 362.0833333333333],
-            [565.0, 395.0],
-            Builder::Gate,
-            920,
-        ),
-    };
-    let bay = StadiumBay {
-        i: 6,
-        n,
-        j0: 0.0,
-        j1: n,
-        ur0: 10.0,
-        ur1,
-        r0: r[0],
-        r1: r[1],
-    };
-    (
-        Placement {
-            tower,
-            centre,
-            yaw_deg: yaw,
-        },
-        bay,
-        size,
-        builder,
-        site,
-    )
+/// The checkout's root.
+fn repo() -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
-/// A tag of the collar's call.
-fn tag(builder: Builder, site: u32, call: u32) -> PieceTag {
-    PieceTag {
-        builder,
-        helper: Helper::Collar,
-        site,
-        call,
+/// The storey rule from its homes.
+fn storey() -> StoreyRule {
+    let py = PySource::load(&repo(), CONTEXT_PLAN).unwrap();
+    let kit = Kit::load(&repo()).unwrap();
+    StoreyRule {
+        m_per_stud: py.number("M_PER_STUD", &[]).unwrap(),
+        lower_storey: kit.str(&LOWER).unwrap().parse().unwrap(),
+        altitude_m: py.number("ALTITUDE_M", &[]).unwrap(),
     }
 }
 
-/// The study's `fbox` matrix on `f` with no turn (column-major).
-fn fbox(f: &Edge, u: f64, y: f64, d: f64, w: f64, h: f64, t: f64) -> [f64; 16] {
-    let p = f.at(u, d);
-    [
-        f.e[0] * w,
-        0.0,
-        f.e[1] * w,
-        0.0,
-        0.0,
-        h,
-        0.0,
-        0.0,
-        f.n[0] * t,
-        0.0,
-        f.n[1] * t,
-        0.0,
-        p[0],
-        y,
-        p[1],
-        1.0,
-    ]
+/// Today's lobbies, read once.
+fn todays() -> &'static BTreeMap<TowerKey, Today> {
+    static TODAY: OnceLock<BTreeMap<TowerKey, Today>> = OnceLock::new();
+    TODAY.get_or_init(|| today::read(&repo().join(CONTEXT)).unwrap())
 }
 
-/// The study's collar pieces the ground level meets: the piers off the drum face, the hall's glass, the slab and the
-/// plinth (over the collar's whole outline).
-fn collar(tower: TowerKey) -> (Tower, Vec<Prim>) {
-    let (_, bay, [w, d], builder, site) = fixture(tower);
-    let fs = edges(&chamfer_rect(w, d, 0.15, 0.0));
+/// A tower as the port builds it: its pieces, its collar's bay and its placement on its site.
+struct Built {
+    t: Tower,
+    bay: StadiumBay,
+    place: Placement,
+}
+
+/// The tower built from its fixture's seed and placed on its site.
+fn built(tower: TowerKey) -> Built {
+    let study = StudyTower::of_tower_key(tower);
+    let fx = read_json(&tower_fixture(study.as_str()));
+    let mut rng = Lcg(parity::seed(&fx, meta::SEED_START));
     let mut t = Tower::new();
-    let mut prims = Vec::new();
-    let mut call = 0;
-    let mut next = || {
-        call += 1;
-        tag(builder, site, call)
+    let data = SiteData::load().unwrap();
+    let bay = match study {
+        StudyTower::Gust => build_gust(&mut t, &mut rng, &data).unwrap(),
+        StudyTower::Needle => build_needle(&mut t, &mut rng, &data).unwrap().0,
+        StudyTower::Gate => build_gate(&mut t, &mut rng, &data).unwrap(),
     };
-    let [py, pd, pw, ph, pt] = PIER;
-    for f in fs.iter().filter(|f| f.i != bay.i) {
-        let n = if f.main { (f.l / BAY).round().max(1.0) } else { 1.0 };
-        for j in 0..=(n as u32) {
-            let m = fbox(f, f.l * f64::from(j) / n, py, pd, pw, ph, pt);
-            t.boxes.entry(Mat::Stone).push(Tagged { piece: m, tag: next() });
-        }
-    }
-    for f in &fs {
-        let runs = if f.i == bay.i {
-            vec![
-                [0.0, bay.r0 - PIER_HALF, 0.0],
-                [bay.r0 - PIER_HALF, bay.r1 + PIER_HALF, -REC],
-                [bay.r1 + PIER_HALF, f.l, 0.0],
-            ]
-        } else {
-            vec![[0.0, f.l, 0.0]]
-        };
-        for [u0, u1, dd] in runs {
-            let (a, b) = (f.at(u0, dd), f.at(u1, dd));
-            let p = [
-                [a[0], 0.0, a[1]],
-                [b[0], 0.0, b[1]],
-                [b[0], GLASS_TOP, b[1]],
-                [a[0], GLASS_TOP, a[1]],
-            ];
-            prims.push(Prim::Quad {
-                mat: Mat::Glass0,
-                tag: next(),
-                p,
-            });
-        }
-    }
-    let o: Vec<[f64; 2]> = (0..fs.len())
-        .map(|k| {
-            let (f, p) = (&fs[k], &fs[(k + fs.len() - 1) % fs.len()]);
-            let s = PROUD / (1.0 + p.n[0] * f.n[0] + p.n[1] * f.n[1]);
-            [f.a[0] + (p.n[0] + f.n[0]) * s, f.a[1] + (p.n[1] + f.n[1]) * s]
-        })
-        .collect();
-    for [y0, y1] in [[0.0, PLINTH_TOP], SLAB] {
-        prims.push(Prim::Prism {
-            mat: Mat::Stone,
-            tag: next(),
-            pb: o.clone(),
-            pt: o.clone(),
-            y0,
-            y1,
-            caps: true,
-            glass: None,
-        });
-    }
-    (t, prims)
+    let site = &data.sites[study.as_str()];
+    let place = Placement {
+        tower,
+        centre: site.c,
+        yaw_deg: site.yaw,
+    };
+    Built { t, bay, place }
 }
 
-/// The tower's ground level over its collar pieces.
-fn ground(tower: TowerKey) -> Ground {
-    let (place, bay, ..) = fixture(tower);
-    let (t, prims) = collar(tower);
-    layout(tower, &t, &prims, &bay, &place, &STOREY).unwrap()
+/// The built towers and their ground levels, made once.
+fn towers() -> &'static BTreeMap<TowerKey, (Built, Ground)> {
+    static ALL: OnceLock<BTreeMap<TowerKey, (Built, Ground)>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let rule = storey();
+        TowerKey::ALL
+            .into_iter()
+            .map(|tower| {
+                let b = built(tower);
+                let g = layout(&b.t, &b.bay, &b.place, &todays()[&tower], &rule).unwrap();
+                (tower, (b, g))
+            })
+            .collect()
+    })
+}
+
+/// The tower's ground level.
+fn ground(tower: TowerKey) -> &'static Ground {
+    &towers()[&tower].1
+}
+
+/// A plan polygon's area.
+fn area(p: &[Vec2]) -> f64 {
+    (0..p.len()).map(|i| p[i].cross(p[(i + 1) % p.len()])).sum::<f64>().abs() / 2.0
+}
+
+#[test]
+fn today_is_read_from_the_towers_pages() {
+    for tower in TowerKey::ALL {
+        let t = &todays()[&tower];
+        for sub in [Sub::Core, Sub::LiftLobby, Sub::Fitout, Sub::Heads] {
+            assert!(t.rows.iter().any(|r| r.sub == sub), "{tower:?}: no {sub:?} rows");
+        }
+        let zones = t.rows.iter().filter(|r| r.name == Some(PartName::LiftHallZone)).count();
+        assert_eq!(zones, 1, "{tower:?}: one lift hall zone");
+        assert!(t.lift.inward == 1.0 || t.lift.inward == -1.0, "{tower:?}");
+        assert_eq!(t.lift.call_panel[0], t.lift.face_x, "{tower:?}: the call panel is on the wall");
+        assert!(area(&t.entrance) > 0.0 && area(&t.stair_open) > 0.0 && area(&t.shaft) > 0.0);
+    }
 }
 
 #[test]
@@ -209,7 +138,7 @@ fn every_lift_path_resolves_to_a_lift_lobby_model() {
         for row in &g.lifts {
             let found = g.models.iter().any(|(id, path)| {
                 path.last() == Some(&M_LIFT)
-                    && row.path == format!("Workspace.DalbitSeoul.Towers.{}.{}", tower.key(), path.join("."))
+                    && row.path == format!("{PATH_ROOT}.{}.{}", tower.key(), path.join("."))
                     && g.out.rows.get(id).is_some_and(|r| !r.is_empty())
             });
             assert!(found, "{tower:?} {}: no LiftLobby model at {}", row.floor, row.path);
@@ -228,11 +157,7 @@ fn the_banks_meet_the_lift_row_contract() {
             let a = bank[0];
             for r in &bank {
                 assert!(r.inward == 1.0 || r.inward == -1.0, "{tower:?} {}", r.floor);
-                assert_eq!(
-                    r.call_panel[0], r.face_x,
-                    "{tower:?} {}: the call panel is on the wall",
-                    r.floor
-                );
+                assert_eq!(r.call_panel[0], r.face_x, "{tower:?} {}: the call panel is on the wall", r.floor);
                 assert!(r.inward * (r.directory[0] - r.face_x) >= 0.0, "{tower:?} {}", r.floor);
                 for (x, y) in [
                     (r.face_x, a.face_x),
@@ -243,8 +168,7 @@ fn the_banks_meet_the_lift_row_contract() {
                 ] {
                     assert!(
                         (x - y).abs() < 1e-9,
-                        "{tower:?} {:?}: {} and {} stand on two walls",
-                        wall,
+                        "{tower:?} {wall:?}: {} and {} stand on two walls",
                         a.floor,
                         r.floor
                     );
@@ -254,11 +178,7 @@ fn the_banks_meet_the_lift_row_contract() {
         }
     }
     let gate = ground(TowerKey::SkyGate);
-    let legs: Vec<_> = gate
-        .lifts
-        .iter()
-        .filter(|r| r.floor.starts_with("LegTerrace"))
-        .collect();
+    let legs: Vec<_> = gate.lifts.iter().filter(|r| r.floor.starts_with("LegTerrace")).collect();
     assert_eq!(legs.len(), LEG_STOREYS.len());
     for (k, r) in legs.iter().enumerate() {
         assert_eq!(r.floor, format!("LegTerrace{}", k + 1));
@@ -268,9 +188,30 @@ fn the_banks_meet_the_lift_row_contract() {
     assert!(
         gate.models
             .keys()
-            .all(|id| !(id.kind == ElementKind::Lobby && id.b == 0)),
+            .all(|id| !(id.kind() == Some(ElementKind::Lobby) && id_b(id) == Some(0))),
         "lobby.0 is L5's park lobby"
     );
+}
+
+/// An element's block index.
+fn id_b(id: &ElementId) -> Option<u32> {
+    match id.part {
+        seoul_facades::names::ElementPart::Element { b, .. } => Some(b),
+        _ => None,
+    }
+}
+
+#[test]
+fn every_stop_reserves_its_volume() {
+    for tower in TowerKey::ALL {
+        let g = ground(tower);
+        for row in g.lifts.iter().filter(|r| r.floor != "Lobby") {
+            let v = g.stops.iter().find(|s| s.floor == row.floor);
+            let v = v.unwrap_or_else(|| panic!("{tower:?} {}: no reserved volume", row.floor));
+            let tp = geom::Vec3::new(row.teleport[0], row.teleport[1], row.z);
+            assert!(v.holds(tp), "{tower:?} {}: the lift's teleport is outside its stop", row.floor);
+        }
+    }
 }
 
 #[test]
@@ -289,7 +230,7 @@ fn every_walk_is_continuous_and_every_reachable_drop_is_guarded() {
                 .filter(|&k| g.walks[k].from == from && g.walks[k].width == width)
                 .collect();
             let ends: Vec<_> = set.iter().map(|&k| g.walks[k].to).collect();
-            let r = walks(&g, from, width, &ends);
+            let r = walks(g, from, width, &ends);
             for (n, &k) in set.iter().enumerate() {
                 let w = &g.walks[k];
                 assert!(
@@ -309,32 +250,43 @@ fn every_walk_is_continuous_and_every_reachable_drop_is_guarded() {
     }
 }
 
-/// GUST's and NEEDLE's below-street heads (Below's landing, today's `Lobby.Heads`) stand across the study's junction bay
-/// glass, set back 18 behind the drum face: the one kind of intrusion, reported for b6.
+/// Whether a plan point lies within the recorded opening `at` (its span along the face, any depth through it).
+fn in_opening(p: Vec2, at: &[Vec2; 2]) -> bool {
+    let along = at[1] - at[0];
+    let t = (p - at[0]).dot(along) / along.dot(along);
+    (0.0..=1.0).contains(&t)
+}
+
+/// Every intrusion the ground level leaves: GUST's and NEEDLE's below-street heads (Below's landing, today's
+/// `Lobby.Heads`) across the study's junction-bay glass, recorded for the director (b6's call 2), and the rows through a
+/// recorded opening, which the opening's owner cuts. Nothing else enters a study solid.
 #[test]
-fn nothing_enters_a_study_solid_but_the_plinth() {
+fn nothing_enters_a_study_solid_but_the_recorded_ones() {
     for tower in TowerKey::ALL {
         let g = ground(tower);
-        let heads = ElementId {
-            tower,
-            kind: ElementKind::Lobby,
-            b: 1,
-            f: 4,
-            t: 0,
-        };
-        let head_tags: Vec<PieceTag> = g
-            .out
-            .rows
-            .get(&heads)
-            .into_iter()
-            .flatten()
-            .map(|r| r.part.tag)
+        let heads = ElementId::new(tower, ElementKind::Lobby, HALL, HEADS, 0);
+        let head_tags: Vec<PieceTag> = g.out.rows.get(&heads).into_iter().flatten().map(|r| r.part.tag).collect();
+        let openings: Vec<[Vec2; 2]> = g
+            .changes
+            .iter()
+            .filter_map(|c| match c {
+                StudyChange::Opening { at, .. } => Some(*at),
+                _ => None,
+            })
             .collect();
+        let through = |tag: &PieceTag| {
+            g.out
+                .rows
+                .values()
+                .flatten()
+                .filter(|r| r.part.tag == *tag)
+                .any(|r| openings.iter().any(|o| in_opening(r.part.centre.plan(), o)))
+        };
         let hits: Vec<_> = g
             .changes
             .iter()
             .filter(|c| match c {
-                StudyChange::Intrusion { row, .. } => !head_tags.contains(row),
+                StudyChange::Intrusion { row, .. } => !head_tags.contains(row) && !through(row),
                 _ => false,
             })
             .collect();
@@ -345,67 +297,85 @@ fn nothing_enters_a_study_solid_but_the_plinth() {
 #[test]
 fn a_study_solid_in_the_hall_is_found() {
     let tower = TowerKey::Needle;
-    let (place, bay, _, builder, site) = fixture(tower);
-    let (mut t, prims) = collar(tower);
-    // A study box at the hall's middle, on its floor.
-    let m = [
-        10.0, 0.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, -1.0, 0.0, 1.0,
-    ];
-    t.boxes.entry(Mat::Stone).push(Tagged {
-        piece: m,
-        tag: tag(builder, site, 0),
-    });
-    let g = layout(tower, &t, &prims, &bay, &place, &STOREY).unwrap();
-    let base = check::intrusions(&g.out, &Tower::new(), &prims, &place).unwrap().len();
-    assert!(
-        g.changes
-            .iter()
-            .filter(|c| matches!(c, StudyChange::Intrusion { .. }))
-            .count()
-            > base
-    );
+    let (b, g) = &towers()[&tower];
+    let before = g.changes.iter().filter(|c| matches!(c, StudyChange::Intrusion { .. })).count();
+    let mut t = b.t.clone();
+    // A study box in the hall over the lift teleport, on its floor.
+    let tp = g.lifts[0].teleport;
+    let at = b.place;
+    let (s, c) = at.yaw_deg.to_radians().sin_cos();
+    let (dx, dy) = (tp[0] - at.centre[0], tp[1] - at.centre[1]);
+    // The study point whose plan is (tp.x, tp.y): the placement's turn undone.
+    let (x, z) = (dx * c + dy * s, dx * s - dy * c);
+    let m = [10.0, 0.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 10.0, 0.0, x, 5.0, z, 1.0];
+    let tag = PieceTag {
+        builder: seoul_facades::names::Builder::Needle,
+        helper: seoul_facades::names::Helper::Inline,
+        site: 0,
+        call: 0,
+    };
+    t.boxes.entry(Mat::Stone).push(Tagged { piece: m, tag });
+    let after = check::intrusions(&g.out, &t, &b.place).len();
+    assert!(after > before, "{after} intrusions with the box, {before} without");
 }
 
 #[test]
 fn the_plinth_band_is_the_collar_outside_the_glass() {
     for tower in TowerKey::ALL {
-        let g = ground(tower);
-        let (_, bay, [w, d], ..) = fixture(tower);
-        let poly = chamfer_rect(w, d, 0.15, 0.0);
-        let area = |p: &[[f64; 2]]| {
-            (0..p.len())
-                .map(|i| p[i][0] * p[(i + 1) % p.len()][1] - p[(i + 1) % p.len()][0] * p[i][1])
-                .sum::<f64>()
-                .abs()
-                / 2.0
-        };
-        let fs = edges(&poly);
-        let o: Vec<[f64; 2]> = (0..fs.len())
-            .map(|k| {
-                let (f, p) = (&fs[k], &fs[(k + fs.len() - 1) % fs.len()]);
-                let s = PROUD / (1.0 + p.n[0] * f.n[0] + p.n[1] * f.n[1]);
-                [f.a[0] + (p.n[0] + f.n[0]) * s, f.a[1] + (p.n[1] + f.n[1]) * s]
+        let (b, g) = &towers()[&tower];
+        let plinth: Vec<&Prim> = b.t.prims.iter().filter(|p| is_plinth(p)).collect();
+        assert!(!plinth.is_empty(), "{tower:?}: no plinth prism");
+        let drawn: f64 = plinth
+            .iter()
+            .map(|p| match p {
+                Prim::Prism { pb, .. } => area(&pb.iter().map(|q| Vec2::new(q[0], q[1])).collect::<Vec<_>>()),
+                _ => 0.0,
             })
-            .collect();
-        let ring = area(&o) - area(&poly) - (bay.ur1 - bay.ur0) * PROUD;
-        let band = g.changes.iter().find_map(|c| match c {
-            StudyChange::PlinthBand {
-                band_area, study_area, ..
-            } => Some((*band_area, *study_area)),
-            _ => None,
-        });
-        let cut = g.changes.iter().find_map(|c| match c {
-            StudyChange::EntranceCut { area, .. } => Some(*area),
-            _ => None,
-        });
-        let ((band, study), cut) = (band.unwrap(), cut.unwrap());
+            .sum();
+        let (band, study) = g
+            .changes
+            .iter()
+            .find_map(|c| match c {
+                StudyChange::PlinthBand { band_area, study_area, .. } => Some((*band_area, *study_area)),
+                _ => None,
+            })
+            .unwrap();
         assert!(
-            (band + cut - ring).abs() < 1e-6 * ring,
-            "{tower:?}: band {band} + cut {cut} against {ring}"
+            (drawn - study).abs() < 1e-6 * study,
+            "{tower:?}: the plinth prisms {drawn} against the band's study area {study}"
         );
-        assert!(
-            study > band,
-            "{tower:?}: the study's plinth {study} covers the hall too"
+        let block0 = area(&b.bay.o.pts.iter().map(|q| Vec2::new(q[0], q[1])).collect::<Vec<_>>());
+        assert!(band < study && study < block0, "{tower:?}: band {band}, study {study}, collar outline {block0}");
+    }
+}
+
+#[test]
+fn the_junction_prism_is_gusts_one_warm_storey() {
+    for tower in TowerKey::ALL {
+        let (b, g) = &towers()[&tower];
+        let glows = b.t.prims.iter().filter(|p| is_junction_glow(p)).count();
+        assert_eq!(glows, usize::from(tower == TowerKey::Gust), "{tower:?}");
+        let hollow = g.changes.iter().filter(|c| matches!(c, StudyChange::Hollow { .. })).count();
+        assert_eq!(hollow, glows, "{tower:?}: the hollow prism is recorded");
+    }
+}
+
+#[test]
+#[ignore = "builds the three towers' ground levels: run by hand for the counts"]
+fn count_the_ground_rows() {
+    for tower in TowerKey::ALL {
+        let g = ground(tower);
+        let rows: usize = g.out.rows.values().map(Vec::len).sum();
+        let intrusions: Vec<_> = g.changes.iter().filter(|c| matches!(c, StudyChange::Intrusion { .. })).collect();
+        println!(
+            "{tower:?}: {rows} ground rows in {} elements, {} lights, {} lift rows, {} stops, {} fit-out rows cleared, \
+             {} intrusions: {intrusions:?}",
+            g.out.rows.len(),
+            g.out.lights.values().map(Vec::len).sum::<usize>(),
+            g.lifts.len(),
+            g.stops.len(),
+            g.cleared.len(),
+            intrusions.len()
         );
     }
 }

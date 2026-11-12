@@ -1,5 +1,7 @@
-//! The ground level's checks: [`intrusions`] (no row enters a study solid but the plinth's, which the band replaces)
-//! and [`walk`] (a walk reaches its end over continuous floors, and no edge it can reach drops unguarded).
+//! The ground level's checks: [`intrusions`] (no row enters a study solid but the plinth's, which the band replaces, or
+//! GUST's junction prism's inside, which the lowering leaves hollow) and [`walk`] (a walk reaches its end over
+//! continuous floors, and no edge it can reach drops unguarded); and the predicates that pick those two study prisms
+//! ([`is_plinth`], [`is_junction_glow`]), for the lowering to replace them.
 
 mod walk;
 
@@ -13,13 +15,16 @@ use seoul_core::rows::Shape;
 use super::StudyChange;
 use super::band::PLINTH_TOP;
 use crate::game::GameOut;
-use crate::lower::error::Result;
 use crate::lower::limits::{COINCIDENT, PANEL_DEPTH};
 use crate::lower::place::Placement;
-use crate::lower::prim::Prim;
 use crate::lower::row::PartRow;
-use crate::names::{Helper, Mat};
-use crate::study::{PieceTag, Tower};
+use crate::names::{Builder, Helper, Mat};
+use crate::study::{PieceTag, Prim, Tower};
+
+/// GUST's junction storey's warm prism (html line 609): its foot one stud over block 2 and its head the junction's
+/// (`JT`).
+const JUNCTION_FOOT: f64 = 2001.0;
+const JUNCTION_HEAD: f64 = 2092.0;
 
 /// A unit cube's half side (the study's boxes are unit cubes under their matrix).
 const UNIT_HALF: f64 = 0.5;
@@ -47,10 +52,29 @@ pub fn corners(part: &PartRow) -> Vec<Vec3> {
     local.into_iter().map(|p| f.point_to_world(p)).collect()
 }
 
-/// Whether a primitive is one of the plinth's prisms (html line 455), which the band replaces.
+/// Whether a primitive is one of the plinth's prisms (`collar`, html line 455: stone from the street to 12), which the
+/// ground level's band replaces: the lowering reports it replaced and lowers no rows for it.
 pub fn is_plinth(prim: &Prim) -> bool {
     matches!(prim, Prim::Prism { mat: Mat::Stone, tag, y0, y1, .. }
         if tag.helper == Helper::Collar && *y0 == 0.0 && *y1 == PLINTH_TOP)
+}
+
+/// Whether a primitive is GUST's junction storey prism (html line 609: warm, 2,001 to 2,092), which the lowering makes
+/// hollow: its side faces, the glow surface, each a panel behind its face, and no solid filling the storey, so the sky
+/// stop's lift hall stands inside.
+pub fn is_junction_glow(prim: &Prim) -> bool {
+    matches!(prim, Prim::Prism { mat: Mat::Warm, tag, y0, y1, .. }
+        if tag.builder == Builder::Gust && *y0 == JUNCTION_FOOT && *y1 == JUNCTION_HEAD)
+}
+
+/// A planar face's corners and the same thickened [`PANEL_DEPTH`] behind it (its winding's back), as the lowering's
+/// panel.
+fn panel(q: &[Vec3]) -> Vec<Vec3> {
+    let n = (q[1] - q[0]).cross(q[2] - q[0]).normalise().unwrap_or(Vec3::ZERO);
+    q.iter()
+        .copied()
+        .chain(q.iter().map(|c| *c - n * PANEL_DEPTH))
+        .collect()
 }
 
 /// A study piece's corners in plan space: a box's cube, a prism's outlines at its foot and top, a ring segment's
@@ -77,6 +101,20 @@ fn study_solids(t: &Tower, prims: &[Prim], place: &Placement) -> Vec<(PieceTag, 
         }
     }
     for prim in prims.iter().filter(|p| !is_plinth(p)) {
+        if let (true, Prim::Prism { pb, pt, y0, y1, .. }) = (is_junction_glow(prim), prim) {
+            let n = pb.len();
+            for i in 0..n {
+                let j = (i + 1) % n;
+                let side = [
+                    place.point([pb[i][0], *y0, pb[i][1]]),
+                    place.point([pb[j][0], *y0, pb[j][1]]),
+                    place.point([pt[j][0], *y1, pt[j][1]]),
+                    place.point([pt[i][0], *y1, pt[i][1]]),
+                ];
+                out.push((prim.tag(), panel(&side)));
+            }
+            continue;
+        }
         let pts = match prim {
             Prim::Prism { pb, pt, y0, y1, .. } => pb
                 .iter()
@@ -84,14 +122,7 @@ fn study_solids(t: &Tower, prims: &[Prim], place: &Placement) -> Vec<(PieceTag, 
                 .chain(pt.iter().map(|p| place.point([p[0], *y1, p[1]])))
                 .collect(),
             Prim::RingSegment { corners, .. } => corners.iter().map(|p| place.point(*p)).collect(),
-            Prim::Quad { p, .. } => {
-                let q: Vec<Vec3> = p.iter().map(|c| place.point(*c)).collect();
-                let n = (q[1] - q[0]).cross(q[2] - q[0]).normalise().unwrap_or(Vec3::ZERO);
-                q.iter()
-                    .copied()
-                    .chain(q.iter().map(|c| *c - n * PANEL_DEPTH))
-                    .collect()
-            }
+            Prim::Quad { p, .. } => panel(&p.iter().map(|c| place.point(*c)).collect::<Vec<_>>()),
         };
         out.push((prim.tag(), pts));
     }
@@ -109,10 +140,10 @@ fn bounds(pts: &[Vec3]) -> (Vec3, Vec3) {
     )
 }
 
-/// Every row of `out` entering a study solid of `t` or `prims` (placed by `place`) deeper than [`COINCIDENT`], the
-/// plinth's prisms left out ([`is_plinth`]).
-pub fn intrusions(out: &GameOut, t: &Tower, prims: &[Prim], place: &Placement) -> Result<Vec<StudyChange>> {
-    let study: Vec<(PieceTag, (Vec3, Vec3), Vec<Vec3>)> = study_solids(t, prims, place)
+/// Every row of `out` entering a study solid of `t` (placed by `place`) deeper than [`COINCIDENT`]: the plinth's prisms
+/// left out ([`is_plinth`]) and GUST's junction prism taken as its side panels ([`is_junction_glow`]).
+pub fn intrusions(out: &GameOut, t: &Tower, place: &Placement) -> Vec<StudyChange> {
+    let study: Vec<(PieceTag, (Vec3, Vec3), Vec<Vec3>)> = study_solids(t, &t.prims, place)
         .into_iter()
         .map(|(tag, pts)| (tag, bounds(&pts), pts))
         .collect();
@@ -148,7 +179,7 @@ pub fn intrusions(out: &GameOut, t: &Tower, prims: &[Prim], place: &Placement) -
             }
         }
     }
-    Ok(hits)
+    hits
 }
 
 /// The distance from `p` to the convex plan polygon `poly` (0 inside).

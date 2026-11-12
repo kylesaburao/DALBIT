@@ -9,13 +9,14 @@
 //! it with a bench each side.
 
 use geom::Vec2;
+use seoul_core::facts::tower_key::TowerKey;
 
-use super::geo::{self, Edge, area, plan2, slab, upright};
+use super::geo::{self, area, is_main, plan2, slab, upright};
 use super::today::TODAY_FLOOR_T;
 use super::{Acc, Ctx, M_ENTRANCE, M_PLINTH, SEAT, SOLID, StudyChange, StudyWall};
-use crate::lower::error::Result;
-use crate::names::{ElementKind, Helper};
-use seoul_core::facts::tower_key::TowerKey;
+use crate::Result;
+use crate::names::{ElementKind, Helper, Mat};
+use crate::study::poly::{Edge, fpt};
 
 /// How far the collar stands proud of block 0 (html line 233, `offset(poly, 25)`): the band's depth.
 pub(crate) const PROUD: f64 = 25.0;
@@ -47,17 +48,15 @@ const BENCH_Y: f64 = 4.0;
 const DECK_TOP: f64 = 2.6;
 /// Half: a middle.
 const HALF: f64 = 2.0;
-/// The paving (`Kit.SeoulTowers.Finish.TowerPave`), the plinth's stone (`TowerConcrete`) and the benches' oak
-/// (`TowerOak`).
-const PAVE: &str = "K:SeoulTowers.TowerPave";
-pub(crate) const STONE: &str = "K:SeoulTowers.TowerConcrete";
-const OAK: &str = "K:SeoulTowers.TowerOak";
+/// The paving's, the plinth's and the benches' study materials (their finishes are the lowering's, `lower::finish`).
+const PAVE: Mat = Mat::Pave;
+const STONE: Mat = Mat::Stone;
+const OAK: Mat = Mat::Oak;
 /// What the entrance needs opened in the hall's glass.
 const GLASS_OPENING: &str = "the hall's glass (collarGlass) at the street entrance";
 
 /// The element of the plinth's band, the entrance and the colonnade.
-pub(crate) const B_PLINTH: u32 = 0;
-pub(crate) const B_COLONNADE: u32 = 1;
+const B_PLINTH: u32 = 0;
 const B_ENTRANCE: u32 = 2;
 
 /// The html line of each tower's `collar` call: the site of every ground-level row standing for the collar.
@@ -82,7 +81,7 @@ pub(crate) struct Entrance {
 
 /// The pier bays of an edge (html line 461).
 pub(crate) fn bays(f: &Edge) -> f64 {
-    if f.main {
+    if is_main(f) {
         MIN_BAYS.max((f.l / BAY).round())
     } else {
         MIN_BAYS
@@ -92,10 +91,10 @@ pub(crate) fn bays(f: &Edge) -> f64 {
 /// The study quad `[u0, u1] x [d0, d1]` on edge `f`, in plan.
 pub(crate) fn quad(ctx: &Ctx, f: &Edge, u: [f64; 2], d: [f64; 2]) -> Vec<Vec2> {
     geo::ccw(vec![
-        plan2(ctx.place, f.at(u[0], d[0])),
-        plan2(ctx.place, f.at(u[1], d[0])),
-        plan2(ctx.place, f.at(u[1], d[1])),
-        plan2(ctx.place, f.at(u[0], d[1])),
+        plan2(ctx.place, fpt(f, u[0], d[0])),
+        plan2(ctx.place, fpt(f, u[1], d[0])),
+        plan2(ctx.place, fpt(f, u[1], d[1])),
+        plan2(ctx.place, fpt(f, u[0], d[1])),
     ])
 }
 
@@ -104,9 +103,9 @@ fn prev<'a>(ctx: &'a Ctx, k: usize) -> &'a Edge {
     &ctx.edges[(k + ctx.edges.len() - 1) % ctx.edges.len()]
 }
 
-/// The collar's outline's corner `k` (the study's `offset(poly, 25)`), study frame.
+/// The collar's outline's corner `k` (the study's `offset(poly, 25)`, the bay's `O`), study frame.
 fn miter(ctx: &Ctx, k: usize) -> [f64; 2] {
-    geo::offset(&ctx.edges, PROUD)[k]
+    ctx.bay.o.pts[k]
 }
 
 /// The corner `k`'s kite between the band strips of the edge before it and edge `k`, in plan.
@@ -114,7 +113,7 @@ fn kite(ctx: &Ctx, k: usize) -> Vec<Vec2> {
     let (f, p) = (&ctx.edges[k], prev(ctx, k));
     let o = miter(ctx, k);
     geo::ccw(
-        [f.a, p.at(p.l, PROUD), o, f.at(0.0, PROUD)]
+        [f.a, fpt(p, p.l, PROUD), o, fpt(f, 0.0, PROUD)]
             .iter()
             .map(|q| plan2(ctx.place, *q))
             .collect(),
@@ -124,12 +123,8 @@ fn kite(ctx: &Ctx, k: usize) -> Vec<Vec2> {
 /// The entrance: the middle of the main-face bay off the drum face nearest today's entrance (its keep-clear's
 /// centroid).
 fn entrance(ctx: &Ctx) -> Entrance {
-    let ent = ctx.today.entrance;
-    let n = ent.len() as f64;
-    let c = Vec2::new(
-        ent.iter().map(|p| p[0]).sum::<f64>() / n,
-        ent.iter().map(|p| p[1]).sum::<f64>() / n,
-    );
+    let ent = &ctx.today.entrance;
+    let c = ent.iter().fold(Vec2::ZERO, |a, p| a + *p) * (1.0 / ent.len().max(1) as f64);
     let mut best = (
         f64::INFINITY,
         Entrance {
@@ -138,14 +133,14 @@ fn entrance(ctx: &Ctx) -> Entrance {
             court: geom::Vec3::ZERO,
         },
     );
-    for f in ctx.edges.iter().filter(|f| f.main && f.i != ctx.bay.i) {
+    for f in ctx.edges.iter().filter(|f| is_main(f) && f.i != ctx.bay.i) {
         let nb = bays(f);
         let mut j = 0.0;
         while j < nb {
             let uc = f.l * (j + 1.0 / HALF) / nb;
-            let dist = (plan2(ctx.place, f.at(uc, PROUD)) - c).length();
+            let dist = (plan2(ctx.place, fpt(f, uc, PROUD)) - c).length();
             if dist < best.0 {
-                let court = geo::plan(ctx.place, f.at(uc, PROUD + FORECOURT_D / HALF), 0.0);
+                let court = geo::plan(ctx.place, fpt(f, uc, PROUD + FORECOURT_D / HALF), 0.0);
                 best = (dist, Entrance { edge: f.i, uc, court });
             }
             j += 1.0;
@@ -172,6 +167,7 @@ fn spans(ctx: &Ctx, f: &Edge, ent: &Entrance) -> Vec<[f64; 2]> {
 pub(crate) fn build(ctx: &Ctx, acc: &mut Acc) -> Result<Entrance> {
     let site = collar_site(ctx.tower);
     let ent = entrance(ctx);
+    let stone = ctx.finish(STONE);
     let mut band_area = 0.0;
     for k in 0..ctx.edges.len() {
         let f = ctx.edges[k];
@@ -186,7 +182,7 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc) -> Result<Entrance> {
         for p in pieces {
             band_area += area(&p);
             let tag = acc.tag(Helper::Collar, site);
-            for row in slab(&p, 0.0, PLINTH_TOP, STONE, tag)? {
+            for row in slab(&p, 0.0, PLINTH_TOP, &stone, tag)? {
                 acc.push(id, row, SOLID, None);
             }
         }
@@ -224,9 +220,10 @@ fn entrance_rows(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, site: u32) -> Result<
         area: area(&cut),
     });
     let court = quad(ctx, &f, [ent.uc - w, ent.uc + w], [PROUD, PROUD + FORECOURT_D]);
+    let (pave, stone, oak) = (ctx.finish(PAVE), ctx.finish(STONE), ctx.finish(OAK));
     for p in [cut, court] {
         let tag = acc.tag(Helper::Collar, site);
-        for row in slab(&p, -TODAY_FLOOR_T, 0.0, PAVE, tag)? {
+        for row in slab(&p, -TODAY_FLOOR_T, 0.0, &pave, tag)? {
             acc.push(id, row, SOLID, None);
         }
     }
@@ -235,14 +232,14 @@ fn entrance_rows(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, site: u32) -> Result<
     let along = geo::dir2(ctx.place, f.n);
     for side in [-1.0, 1.0] {
         let u = ent.uc + side * (w - bt / HALF);
-        let foot = geo::plan(ctx.place, f.at(u, PROUD + FORECOURT_D / HALF), 0.0);
+        let foot = geo::plan(ctx.place, fpt(&f, u, PROUD + FORECOURT_D / HALF), 0.0);
         let base_h = seat - bh / HALF;
         let base = upright(foot.plan().at_z(base_h / HALF), along, [bl, bt, base_h]);
         let tag = acc.tag(Helper::Collar, site);
-        acc.push(id, geo::row(&base, STONE, tag)?, SOLID, None);
+        acc.push(id, geo::row(&base, &stone, tag)?, SOLID, None);
         let top = upright(foot.plan().at_z(seat), along, [bl, bt, bh]);
         let tag = acc.tag(Helper::Collar, site);
-        acc.push(id, geo::row(&top, OAK, tag)?, SEAT, None);
+        acc.push(id, geo::row(&top, &oak, tag)?, SEAT, None);
     }
     Ok(())
 }
@@ -266,7 +263,7 @@ fn glass_walls(ctx: &Ctx, acc: &mut Acc, ent: &Entrance) {
             vec![([0.0, f.l], 0.0)]
         };
         for (u, d) in runs {
-            let at = [plan2(ctx.place, f.at(u[0], d)), plan2(ctx.place, f.at(u[1], d))];
+            let at = [plan2(ctx.place, fpt(f, u[0], d)), plan2(ctx.place, fpt(f, u[1], d))];
             acc.g.walls.push(StudyWall { at, z });
         }
     }
@@ -275,8 +272,8 @@ fn glass_walls(ctx: &Ctx, acc: &mut Acc, ent: &Entrance) {
     acc.g.changes.push(StudyChange::Opening {
         what: GLASS_OPENING,
         at: [
-            plan2(ctx.place, f.at(ent.uc - h, 0.0)),
-            plan2(ctx.place, f.at(ent.uc + h, 0.0)),
+            plan2(ctx.place, fpt(&f, ent.uc - h, 0.0)),
+            plan2(ctx.place, fpt(&f, ent.uc + h, 0.0)),
         ],
         z: [0.0, PLINTH_TOP],
     });

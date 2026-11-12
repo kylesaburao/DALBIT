@@ -8,18 +8,23 @@
 //!
 //! The core bank's rows are each tower's `Lobby` and its `SkyFloor` (SKY GATE's sky floor is the park's lift lobby,
 //! L5's, so this gives SKY GATE's `Lobby` only); the legs' banks are [`super::legs`]'.
+//!
+//! Each stop's shell reserves its volume ([`StopVolume`]): the lit rooms behind a stop's glass keep out of it.
 
 use geom::{Vec2, Vec3};
 use seoul_core::facts::tower_key::TowerKey;
 
-use super::geo::{self, chamfer_rect, edges, offset, plan2};
+use super::check::is_junction_glow;
+use super::geo::{self, offset_pts, plan2};
 use super::hall::{AISLE, put};
-use super::today::{Sub, TodayRow};
+use super::today::{PartName, Sub, TodayRow};
 use super::{Acc, Ctx, M_LIFT, StoreyRule, StudyChange, StudyFloor, StudyWall, Walk};
-use crate::lower::error::{LowerError, Result};
+use crate::Result;
+use crate::lower::error::LowerError;
 use crate::lower::limits::PANEL_DEPTH;
 use crate::names::{ElementKind, Helper};
-use crate::study::PieceTag;
+use crate::study::poly::chamfer_rect;
+use crate::study::{PieceTag, Prim};
 
 /// The lift rows' path root (`Workspace.DalbitSeoul.Towers`) and the separator between its names.
 const PATH_ROOT: &str = "Workspace.DalbitSeoul.Towers";
@@ -28,34 +33,40 @@ const PATH_SEP: &str = ".";
 pub const LOBBY: &str = "Lobby";
 /// The core bank's sky stop.
 pub const SKY_FLOOR: &str = "SkyFloor";
-/// The lift hall's zone row's name (`seoul_towers_layout.py` `N_ZONE`): its far side is the hall's mouth.
-pub(crate) const N_ZONE: &str = "LiftHallZone";
 /// A stop's element: `towers.<tower>.lobby.<b>.<f>.0`, the core's sky stop at [`B_SKY`], its lift hall at [`F_LIFT`].
 pub(crate) const B_SKY: u32 = 2;
 pub(crate) const F_SHELL: u32 = 0;
 pub(crate) const F_LIFT: u32 = 2;
-/// GUST's junction: block 2's size and turn (html line 529), its corner share (`chamferRect`'s 0.15), the junction's
-/// inset (html line 533, `offset(B[2].poly, -30)`), its floor (block 2's soffit's top, html line 600 at 2,000) and its
-/// head (html line 525, `JT`).
-const GUST_B2: [f64; 3] = [495.0, 385.0, 60.0];
-const SHARE: f64 = 0.15;
-const JUNCTION_IN: f64 = 30.0;
-const JUNCTION_FLOOR: f64 = 2001.0;
-const JUNCTION_HEAD: f64 = 2092.0;
 /// NEEDLE's first crown tier (html lines 770 to 773): its size, corner share, the glass's inset, its floor (`y0 + 10`)
 /// and its head (`rt - 14`).
 const CROWN: [f64; 2] = [470.0, 0.2929];
 const CROWN_GLASS_IN: f64 = 8.0;
 const CROWN_FLOOR: f64 = 3010.0;
 const CROWN_HEAD: f64 = 3066.0;
-/// The html lines of the study pieces the core stops stand in: GUST's warm junction prism and NEEDLE's crown glass.
-const SITE_JUNCTION: u32 = 609;
+/// The html line of NEEDLE's crown glass, the study piece its core stop stands in.
 const SITE_CROWN: u32 = 772;
-/// GUST's junction prism, solid in the study.
-const JUNCTION_PIECE: &str = "GUST's junction storey prism (html line 609, warm, J from 2,001 to 2,092)";
-const JUNCTION_WHY: &str = "the study draws the junction storey as a solid warm prism; its sky stop's lift hall stands inside it, so the prism's lowering must leave the storey hollow (glazed, its floor and posts) for the stop";
+/// Why GUST's junction prism is lowered hollow.
+const JUNCTION_WHY: &str = "GUST's sky stop's lift hall stands inside the junction storey: its warm prism (html line 609) is lowered as its side faces, the glow surface, and nothing solid fills the storey";
 /// The walk from a stop's lift out onto its floor.
 const WALK_STOP: &str = "a sky stop's lift to its floor";
+
+/// A stop's reserved volume: its plan outline (convex) from its floor to its head, keyed by its floor key.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StopVolume {
+    /// The stop's floor key.
+    pub floor: &'static str,
+    /// Its plan outline.
+    pub poly: Vec<Vec2>,
+    /// Its floor and head.
+    pub z: [f64; 2],
+}
+
+impl StopVolume {
+    /// Whether the point `p` (plan, z up) is inside.
+    pub fn holds(&self, p: Vec3) -> bool {
+        p.z >= self.z[0] && p.z <= self.z[1] && super::check::distance(p.plan(), &self.poly) <= 0.0
+    }
+}
 
 /// One lift row (`SeoulPlan.Towers.Lifts[tower][floor]`, G5's `LiftTowerRows` contract).
 #[derive(Clone, Debug, PartialEq)]
@@ -96,15 +107,13 @@ pub struct LiftRow {
     pub teleport: [f64; 3],
 }
 
-/// Today's lift hall as a template: its rows, the mouth's middle (plan) and half width, and the side along plan x it
+/// Today's lift hall as a template: its rows, the mouth's middle (plan), and the side along plan x it
 /// opens to.
 pub(crate) struct Template {
     /// The rows (`Sub::LiftLobby`).
     pub rows: Vec<TodayRow>,
     /// The mouth's middle.
     pub mouth: Vec2,
-    /// The mouth's half width along plan y.
-    pub half: f64,
     /// The hall's side along plan x (`inward`).
     pub inward: f64,
 }
@@ -117,19 +126,18 @@ impl Template {
             .rows
             .iter()
             .filter(|r| r.sub == Sub::LiftLobby)
-            .copied()
+            .cloned()
             .collect();
         let inward = ctx.today.lift.inward;
         let zone = rows
             .iter()
-            .find(|r| r.name == Some(N_ZONE))
+            .find(|r| r.name == Some(PartName::LiftHallZone))
             .ok_or(LowerError::Unmapped {
                 tag: tag0(),
                 why: "today's lift lobby has no LiftHallZone row",
             })?;
         Ok(Self {
             mouth: Vec2::new(zone.centre[0] + inward * zone.size[0] / 2.0, zone.centre[1]),
-            half: zone.size[1] / 2.0,
             inward,
             rows,
         })
@@ -150,7 +158,8 @@ impl Template {
                 return Err(LowerError::Unmapped {
                     tag: tag0(),
                     why: "a turned lift lobby row can't be mirrored",
-                });
+                }
+                .into());
             }
             let [z0, z1] = r.span();
             let foot = if study_floor { z0.max(0.0) } else { z0 };
@@ -158,7 +167,7 @@ impl Template {
                 continue;
             }
             let p = self.map(Vec2::new(r.centre[0], r.centre[1]), mouth, mirror);
-            let mut m = r.with_span(foot, z1.min(head));
+            let mut m = r.clone().with_span(foot, z1.min(head));
             m.centre = [p.x, p.y, m.centre[2] + z];
             out.push(m);
         }
@@ -225,37 +234,34 @@ pub fn path(tower: TowerKey, model: &str) -> String {
     [PATH_ROOT, tower.key(), model, M_LIFT].join(PATH_SEP)
 }
 
-/// The core's sky stop: its level, head over it, floor outline (study frame), the html line it stands in, and whether
-/// its rows stand in a study solid.
-fn sky(tower: TowerKey) -> Option<(f64, f64, Vec<[f64; 2]>, u32)> {
-    match tower {
+/// The core's sky stop: its level, head over it, floor outline (plan), the html line it stands in, and the study prism
+/// it stands in that is lowered hollow (GUST's junction storey, [`is_junction_glow`]).
+fn sky(ctx: &Ctx) -> Result<Option<(f64, f64, Vec<Vec2>, u32, Option<PieceTag>)>> {
+    let plan = |pts: &[[f64; 2]]| geo::ccw(pts.iter().map(|p| plan2(ctx.place, *p)).collect());
+    match ctx.tower {
         TowerKey::Gust => {
-            let [w, d, rot] = GUST_B2;
-            let b2 = edges(&chamfer_rect(w, d, SHARE, rot));
-            Some((
-                JUNCTION_FLOOR,
-                JUNCTION_HEAD - JUNCTION_FLOOR,
-                offset(&b2, -JUNCTION_IN),
-                SITE_JUNCTION,
-            ))
+            let glow = ctx.study.prims.iter().find(|p| is_junction_glow(p));
+            let Some(Prim::Prism { pb, y0, y1, tag, .. }) = glow else {
+                return Err(LowerError::Unmapped {
+                    tag: tag0(),
+                    why: "GUST's study has no junction storey prism for its sky stop",
+                }
+                .into());
+            };
+            Ok(Some((*y0, y1 - y0, plan(pb), tag.site, Some(*tag))))
         }
         TowerKey::Needle => {
             let [s, share] = CROWN;
-            let tier = edges(&chamfer_rect(s, s, share, 0.0));
-            Some((
-                CROWN_FLOOR,
-                CROWN_HEAD - CROWN_FLOOR,
-                offset(&tier, -(CROWN_GLASS_IN + PANEL_DEPTH)),
-                SITE_CROWN,
-            ))
+            let tier = chamfer_rect(s, s, share, 0.0);
+            let floor = offset_pts(&tier, -(CROWN_GLASS_IN + PANEL_DEPTH));
+            Ok(Some((CROWN_FLOOR, CROWN_HEAD - CROWN_FLOOR, plan(&floor), SITE_CROWN, None)))
         }
-        TowerKey::SkyGate => None,
+        TowerKey::SkyGate => Ok(None),
     }
 }
 
 /// Builds the core's sky stop (GUST, NEEDLE) and the core bank's rows; then the legs' stops.
-pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, storey: &StoreyRule) -> Result<()> {
-    let tpl = Template::of(ctx)?;
+pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, tpl: &Template, storey: &StoreyRule) -> Result<()> {
     let lobby = Stop {
         floor: LOBBY,
         wall: None,
@@ -264,7 +270,7 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, storey: &StoreyRule) -> Result<()>
         storey: None,
     };
     acc.g.lifts.push(tpl.row_at(ctx, lobby, tpl.mouth, false));
-    if let Some((z, head, floor, site)) = sky(ctx.tower) {
+    if let Some((z, head, poly, site, hollow)) = sky(ctx)? {
         let stop = Stop {
             floor: SKY_FLOOR,
             wall: None,
@@ -276,7 +282,7 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, storey: &StoreyRule) -> Result<()>
         acc.model(id, &[SKY_FLOOR, M_LIFT]);
         for r in tpl.rows_at(tpl.mouth, false, z, head, true)? {
             let tag = acc.tag(Helper::Inline, site);
-            put(acc, id, &r, tag)?;
+            put(acc, id, &r, tag);
         }
         let row = tpl.row_at(ctx, stop, tpl.mouth, false);
         let out = Vec2::new(tpl.inward * AISLE, 0.0);
@@ -286,7 +292,6 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, storey: &StoreyRule) -> Result<()>
             to: (tpl.mouth + out).at_z(z),
             width: AISLE,
         });
-        let poly = geo::ccw(floor.iter().map(|p| plan2(ctx.place, *p)).collect());
         // The storey's glazing round its floor, as the walks' walls.
         for i in 0..poly.len() {
             acc.g.walls.push(StudyWall {
@@ -294,14 +299,19 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, storey: &StoreyRule) -> Result<()>
                 z: [z, z + head],
             });
         }
+        acc.g.stops.push(StopVolume {
+            floor: SKY_FLOOR,
+            poly: poly.clone(),
+            z: [z, z + head],
+        });
         acc.g.floors.push(StudyFloor { poly, z });
         acc.g.lifts.push(row);
-        if ctx.tower == TowerKey::Gust {
-            acc.g.changes.push(StudyChange::Conflict {
-                piece: JUNCTION_PIECE,
+        if let Some(study) = hollow {
+            acc.g.changes.push(StudyChange::Hollow {
+                study,
                 why: JUNCTION_WHY,
             });
         }
     }
-    super::legs::build(ctx, acc, &tpl, storey)
+    super::legs::build(ctx, acc, tpl, storey)
 }

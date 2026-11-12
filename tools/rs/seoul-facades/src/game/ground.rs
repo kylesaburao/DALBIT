@@ -1,23 +1,25 @@
 //! G3: the towers' ground level and stops as game rows (the plan's section 8; brief 64 items 20 to 22).
 //!
 //! - [`band`]: the study's plinth lowered as its outer band only (the hall inside the glass), the one street entrance
-//!   cut through it under a main-face bay's X with its paved forecourt and benches.
-//! - [`colonnade`]: the plinth's top at 12, a glass guard with a rail along its outer edge between the piers and round
-//!   the entrance's cut, and a stair of 18 risers in each chamfer bay.
+//!   cut through it under a main-face bay's X with its paved forecourt and benches. The study's piers fill the band's
+//!   whole depth, so each pier bay is a closed alcove on the plinth's top: seen, not walked (b6's call, which the
+//!   director may revise), so the plinth's top carries no walk, stair or guard.
 //! - [`hall`]: the lobby hall inside block 0's glass, its floor at the street (open over the below-street heads), its
-//!   ceiling under the collar's slab, and today's core, lift lobby, fit-out and heads re-laid at their places.
-//! - [`stops`]: the sky stops' shells and `LiftLobby` models (GUST's junction, NEEDLE's first crown tier, SKY GATE's
-//!   six leg terraces and its legs' park stops), and every lift row G5's banks read ([`LiftRow`]).
-//! - [`check`]: the walk and guard flood and the study-solid intrusion test the tests run.
-//! - [`today`]: today's lobby, cut from the committed page.
+//!   ceiling under the collar's slab, and today's core, lift lobby, fit-out and heads re-laid at their places, with a
+//!   primary route kept clear from the entrance to the lift hall's mouth.
+//! - [`stops`]: the sky stops' shells and `LiftLobby` models (GUST's junction, inside its warm prism lowered hollow;
+//!   NEEDLE's first crown tier; SKY GATE's six leg terraces and its legs' park stops, [`legs`]), every lift row G5's
+//!   banks read ([`LiftRow`]) and each stop's reserved volume ([`StopVolume`]).
+//! - [`check`]: the walk and guard flood and the study-solid intrusion test the tests run, and the predicates that pick
+//!   the study prisms the ground level replaces ([`check::is_plinth`], [`check::is_junction_glow`]).
+//! - [`today`]: today's lobby, read from the committed Towers pages.
 //!
 //! [`layout`] gives the rows ([`GameOut`]) with what a `GameOut` can't carry: each element's model path, the lift rows,
-//! the study pieces the ground level changes or needs changed ([`StudyChange`]), the rows' signs and zones, and the
-//! walks the tests check. [`ground`] is its rows alone.
+//! the study pieces the ground level changes or needs changed ([`StudyChange`]), the rows' signs and zones, the stops'
+//! volumes and the walks the tests check. [`ground`] is its rows alone.
 
 mod band;
 pub mod check;
-mod colonnade;
 mod geo;
 mod hall;
 mod legs;
@@ -28,21 +30,20 @@ use std::collections::BTreeMap;
 
 use geom::{Vec2, Vec3};
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::finishes::FinishKey;
 
-pub use geo::{Edge, chamfer_rect, edges};
-pub use stops::LiftRow;
+pub use stops::{LiftRow, StopVolume};
 
+use crate::Result;
 use crate::game::{GameOut, GameRow, RowFlags};
-use crate::lower::error::Result;
 use crate::lower::place::Placement;
-use crate::lower::prim::Prim;
 use crate::lower::row::PartRow;
-use crate::names::{Builder, ElementId, ElementKind, Helper, StudyTower};
+use crate::lower::finish::finish;
+use crate::names::{Builder, ElementId, ElementKind, Helper, Mat, StudyTower};
+use crate::study::poly::{Edge, Offset, Poly, edges, offset};
+use crate::study::site::StadiumBay;
 use crate::study::{PieceTag, Tower};
 use today::{Extra, Today};
-
-/// `chamferRect`'s corner share of block 0 (html lines 527, 647 and 799, `0.15`).
-const BLOCK_SHARE: f64 = 0.15;
 /// The model a tower's lobby hall is (`seoul_towers_layout.py` `M_LOBBY`); Below lands its heads in it.
 pub const M_LOBBY: &str = "Lobby";
 /// The hall's floor and ceiling.
@@ -61,31 +62,6 @@ pub const M_PLINTH: &str = "Plinth";
 pub const M_COLONNADE: &str = "Colonnade";
 /// The street entrance's cut, forecourt and benches.
 pub const M_ENTRANCE: &str = "Entrance";
-
-/// The mirror of `study::site::StadiumBay` (html line 207) in the fields the ground level reads: the drum face's edge
-/// index in block 0, its pier bays, the piers the returns stand at, where the returns stand along it and the junction
-/// bay's span.
-///
-/// TODO(b6 stack): `study::site::StadiumBay` replaces this mirror when the stack brings wave 1 under the game layer.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct StadiumBay {
-    /// The drum face's edge index (`i`).
-    pub i: usize,
-    /// Its pier bays (`n`).
-    pub n: f64,
-    /// The near return's pier (`j0`).
-    pub j0: f64,
-    /// The far return's pier (`j1`).
-    pub j1: f64,
-    /// The near return's place along the face (`ur0`).
-    pub ur0: f64,
-    /// The far return's (`ur1`).
-    pub ur1: f64,
-    /// The junction bay's start (`r0`).
-    pub r0: f64,
-    /// Its end (`r1`).
-    pub r1: f64,
-}
 
 /// A landing's storey figure (`seoul_towers_lift.py` `storey`, the user's answer 67): its height in metres scaled so
 /// the junction's altitude is the lower floor's key. The caller gives the values from their homes: `M_PER_STUD` and
@@ -154,10 +130,11 @@ pub enum StudyChange {
         /// How deep.
         depth: f64,
     },
-    /// A study solid the ground level's rows stand in: what it is and why.
-    Conflict {
-        /// The piece.
-        piece: &'static str,
+    /// A study prism the lowering makes hollow, its side faces only, so a stop stands inside it
+    /// ([`check::is_junction_glow`]): the prism and why.
+    Hollow {
+        /// The prism.
+        study: PieceTag,
         /// Why.
         why: &'static str,
     },
@@ -218,6 +195,10 @@ pub struct Ground {
     /// Where a walk goes on off the ground level's floors: Below's stair rising through the hall's floor (today's
     /// heads' stair opening). Its edges aren't drops.
     pub ways: Vec<Vec<Vec2>>,
+    /// Each stop's reserved volume: what must keep out of it (the lit rooms behind its glass).
+    pub stops: Vec<StopVolume>,
+    /// Today's fit-out rows left out because their group meets the hall's primary route.
+    pub cleared: Vec<today::TodayRow>,
 }
 
 /// What every part of the ground level reads.
@@ -228,27 +209,30 @@ pub(crate) struct Ctx<'a> {
     pub place: &'a Placement,
     /// Where its collar meets the stadium.
     pub bay: &'a StadiumBay,
-    /// Block 0's edges, study frame.
+    /// Block 0's outline, study frame.
+    pub poly: Poly,
+    /// Its edges.
     pub edges: Vec<Edge>,
     /// Today's lobby.
-    pub today: &'static Today,
+    pub today: &'a Today,
+    /// The study's pieces.
+    pub study: &'a Tower,
 }
 
 impl Ctx<'_> {
     /// An element of the ground level.
     pub fn id(&self, kind: ElementKind, b: u32, f: u32) -> ElementId {
-        ElementId {
-            tower: self.tower,
-            kind,
-            b,
-            f,
-            t: 0,
-        }
+        ElementId::new(self.tower, kind, b, f, 0)
     }
 
     /// Block 0's outline in plan, as drawn.
     pub fn outline(&self) -> Vec<Vec2> {
         self.edges.iter().map(|e| geo::plan2(self.place, e.a)).collect()
+    }
+
+    /// The tower's finish of study material `mat` (`lower::finish`).
+    pub fn finish(&self, mat: Mat) -> FinishKey {
+        finish(mat, self.tower)
     }
 }
 
@@ -311,56 +295,53 @@ fn builder_of(tower: TowerKey) -> Builder {
     }
 }
 
-/// Block 0's width and depth (html lines 527, 647 and 799).
-fn block0(tower: TowerKey) -> [f64; 2] {
-    match tower {
-        TowerKey::Gust => [560.0, 430.0],
-        TowerKey::Needle => [550.0, 550.0],
-        TowerKey::SkyGate => [565.0, 395.0],
-    }
+/// Block 0's outline: the collar's outline (`bay.o`, block 0 moved [`band::PROUD`] out) moved back in.
+fn block0(bay: &StadiumBay) -> Poly {
+    offset(&bay.o, Offset::Uniform(-band::PROUD))
 }
 
-/// The ground level of `tower` (study pieces `t` and `prims`, its collar's `bay`, placed by `place`): its rows, models,
-/// lift rows (storeys by `storey`), study changes and walks. `t` and `prims` are tested for intrusion
-/// ([`check::intrusions`]); every intrusion is a [`StudyChange::Conflict`].
+/// The ground level of the built tower `t` (its collar's `bay`, as its builder returns it, placed by `place`, its lobby
+/// today `today`): its rows, models, lift rows (storeys by `storey`), study changes, stop volumes and walks. Its rows
+/// are tested for intrusion into `t`'s pieces ([`check::intrusions`]); each is a [`StudyChange::Intrusion`].
 pub fn layout(
-    tower: TowerKey,
     t: &Tower,
-    prims: &[Prim],
     bay: &StadiumBay,
     place: &Placement,
+    today: &Today,
     storey: &StoreyRule,
 ) -> Result<Ground> {
-    let [w, d] = block0(tower);
+    let tower = place.tower;
+    let poly = block0(bay);
     let ctx = Ctx {
         tower,
         place,
         bay,
-        edges: edges(&chamfer_rect(w, d, BLOCK_SHARE, 0.0)),
-        today: today::today(tower),
+        edges: edges(&poly),
+        poly,
+        today,
+        study: t,
     };
     let mut acc = Acc {
         g: Ground::default(),
         builder: builder_of(tower),
         calls: BTreeMap::new(),
     };
+    let tpl = stops::Template::of(&ctx)?;
     let entrance = band::build(&ctx, &mut acc)?;
-    colonnade::build(&ctx, &mut acc, &entrance)?;
-    hall::build(&ctx, &mut acc, &entrance)?;
-    stops::build(&ctx, &mut acc, storey)?;
-    let hits = check::intrusions(&acc.g.out, t, prims, place)?;
+    hall::build(&ctx, &mut acc, &entrance, &tpl)?;
+    stops::build(&ctx, &mut acc, &tpl, storey)?;
+    let hits = check::intrusions(&acc.g.out, t, place);
     acc.g.changes.extend(hits);
     Ok(acc.g)
 }
 
 /// The ground level's rows and lights ([`layout`]'s).
 pub fn ground(
-    tower: TowerKey,
     t: &Tower,
-    prims: &[Prim],
     bay: &StadiumBay,
     place: &Placement,
+    today: &Today,
     storey: &StoreyRule,
 ) -> Result<GameOut> {
-    Ok(layout(tower, t, prims, bay, place, storey)?.out)
+    Ok(layout(t, bay, place, today, storey)?.out)
 }
