@@ -7,9 +7,13 @@ publish.workspace = true
 
 [dependencies]
 cache = { path = "../cache" }
+checks = { path = "../checks" }
 geom = { path = "../geom", features = ["serde"] }
 graph = { path = "../graph" }
 keepout = { path = "../keepout" }
+kit = { path = "../kit" }
+luaupage = { path = "../luaupage" }
+poly = { path = "../poly" }
 seoul-core = { path = "../seoul-core" }
 serde.workspace = true
 

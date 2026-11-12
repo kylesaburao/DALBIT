@@ -13067,6 +13067,20 @@ Kit.SwingDoors = {
 	ActionText = "OPEN",
 	ScriptName = "DoorSwing", -- the template's name (studio/build/Build/DoorSwing.server.luau), its clone's in each door
 }
+-- The stadium's dark-glass sliding doors at the Arrival and the doored exits (brief 65 answer 1; the leaves are the Rust
+-- Stadium's, SeoulNames.StadiumDoors): shut by default, open while a player or a crowd NPC is near
+-- (ReplicatedStorage.DalbitClub.StadiumDoorRules). The server steps each entrance's door and publishes its motion
+-- (ServerScriptService.DalbitClub.StadiumDoorState); each client slides the leaves (StadiumDoorClient). No Build or
+-- context constructor reads it.
+Kit.StadiumDoors = {
+	-- studs from an entrance's centre (its leaves' closed pivots) within which a player or a crowd NPC holds its doors
+	-- open: wide enough that a player sprinting in at the Arrival's edge, the last place its leaves clear, still has more
+	-- than Duration, a Scan and a round trip to go when the radius first takes it in
+	Radius = 40,
+	Duration = 1, -- seconds a door takes from shut to fully open, and back
+	HoldMargin = 1.5, -- seconds a door stays open after its approach clears, so it never shuts on someone's heels
+	Scan = 0.1, -- seconds between the server's looks at the players near each entrance
+}
 
 -- The show venues' crowd levels (brief 42 answers 34, 36, 37, 49 and 50): each venue's staff setting and the level it
 -- resolves to, on one Configuration, ReplicatedStorage.<folder>.<name>, written only by the sky server

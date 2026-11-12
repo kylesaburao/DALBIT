@@ -26,3 +26,27 @@ pub const SIDES: [i8; 2] = [-1, 1];
 pub const TRACK_OUTER: u8 = 1;
 /// The inner track's value.
 pub const TRACK_INNER: u8 = 2;
+
+/// The tower joints' closure (brief 64 item 30.1): the house id role of every row the closure writes, frames, glass,
+/// tracks and leaves alike (`house.stadium.joint_closure.<n>`, n the joint's place in `GALLERIES` from 1), so its rows
+/// are known by their Meta.
+pub const CLOSURE_ROLE: &str = "joint_closure";
+/// The exit models' name start (`Exit%02d`, `seoul_stadium_dims.py:70`).
+pub const EXIT_PREFIX: &str = "Exit";
+/// Doored openings per tower joint: the exit at each end and the gallery between.
+pub const OPENINGS_PER_JOINT: usize = 3;
+
+/// An exit's key, `Exit<n:02>`.
+#[must_use]
+pub fn exit_key(n: usize) -> String {
+    format!("{EXIT_PREFIX}{n:02}")
+}
+/// The closure's element kind (`seoul.stadium.doors.closure`).
+pub const CLOSURE_KIND: &str = "doors";
+/// Its key.
+pub const CLOSURE_ELEMENT_KEY: &str = "closure";
+/// The committed page's stand-in element kind (`seoul.stadium.page.committed`), whose rows a closure row references by
+/// their index on the page.
+pub const PAGE_KIND: &str = "page";
+/// Its key.
+pub const PAGE_ELEMENT_KEY: &str = "committed";

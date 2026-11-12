@@ -600,9 +600,13 @@ name = "seoul-stadium"
 version = "0.1.0"
 dependencies = [
  "cache",
+ "checks",
  "geom",
  "graph",
  "keepout",
+ "kit",
+ "luaupage",
+ "poly",
  "pysource",
  "seoul-core",
  "serde",

@@ -10,6 +10,8 @@
 //!   [`interfaces`] (ST6), [`wall`] (ST7, ST8) and [`joint`] (ST7), [`innerwall`] (ST9), [`forks`] (ST10 to ST14),
 //!   [`show`] and [`section`] (ST15), [`checks`] (ST16). A kind whose package hasn't filled its build returns
 //!   [`StadiumError::Unported`].
+//! - [`doors`]: the tower joints' glazed closure and its `DoorLeaf` models, appended to the committed Stadium pages
+//!   (brief 64 items 30.1 and 34.4), with the `stadium_doors` binary.
 //! - [`register`]: one `register_*` per layer.
 //! - `seoul.stadium.joints.all` ([`nodes::joints_all_node`]): the three towers' joint records assigned to `GALLERIES`
 //!   by each record's centre ([`joints`], `seoul_stadium.joints_at`). The records themselves are seoul-towers'
@@ -18,6 +20,7 @@
 pub mod checks;
 pub mod djgear;
 pub mod djsets;
+pub mod doors;
 pub mod drum;
 pub mod entrances;
 pub mod error;
