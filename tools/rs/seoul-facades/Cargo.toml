@@ -6,13 +6,29 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+# The Towers checks' outcomes, check ids and element ids (checks).
+checks = { path = "../checks" }
 geom = { path = "../geom" }
+# A keep-out's owner, a node id (keep).
+graph = { path = "../graph" }
+# The keep-outs, their registry and the clash predicate (keep, checks).
+keepout = { path = "../keepout" }
+# Kit.Detail's and Plan's values the checks read by path (checks).
+kit = { path = "../kit" }
+# The Roof's, Stadium's and Production's committed pages, read as peers (keep).
+luaupage = { path = "../luaupage" }
+# The coplanar-face overlap test (checks: towers.coplanar).
+planar = { path = "../planar" }
 # TowerKey, the towers' one naming outside the oracle.
 seoul-core = { path = "../seoul-core" }
+# The drum's outer line (keep).
+seoul-towers = { path = "../seoul-towers" }
 serde.workspace = true
 # The data files cut from the study (data/park.json, data/site.json), the fixtures, the study's export and the harness's
 # output are JSON: float_roundtrip parses each number to its exact double.
 serde_json = { workspace = true, features = ["float_roundtrip"] }
+# The local index the checks query (checks).
+spatial = { path = "../spatial" }
 
 [dev-dependencies]
 # The spec's sha256 (the extractor refuses any other file).

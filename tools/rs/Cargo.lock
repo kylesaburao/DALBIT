@@ -496,11 +496,19 @@ name = "seoul-facades"
 version = "0.1.0"
 dependencies = [
  "cache",
+ "checks",
  "geom",
+ "graph",
+ "keepout",
+ "kit",
+ "luaupage",
+ "planar",
  "seoul-core",
+ "seoul-towers",
  "serde",
  "serde_json",
  "sha2",
+ "spatial",
 ]
 
 [[package]]

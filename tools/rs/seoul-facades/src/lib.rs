@@ -8,10 +8,15 @@
 //!   sink in the study's own frame and order. Its oracle is the study's export (`tests/fixtures/`, sampled by the
 //!   ignored `sample_oracle` test) and the node harness in `oracle/` that runs the study's code verbatim.
 //! - [`lower`]: stage 2, the total map from study pieces to game rows ([`lower::MapOutcome`]).
+//! - [`game`]: what the study only stands in for, made as game rows (rooms, planting, park, ceiling, seals, elements,
+//!   show lines).
+//! - [`keep`]: the Towers keep-outs, reserved before any tower element; [`checks`]: the Towers checks over the rows.
 //! - [`error`]: [`FacadeError`], the crate's one error type.
 
+pub mod checks;
 pub mod error;
 pub mod game;
+pub mod keep;
 pub mod lower;
 pub mod names;
 pub mod study;
