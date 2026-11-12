@@ -1,7 +1,7 @@
 //! What the lattice's part nodes read (package P14): Kit.Detail's values as source items and the rules they make
 //! ([`kit_sources`], [`rules_from`]), the keep-outs placed before a node as one registry ([`registry`]: its tiles'
-//! entries and the keep-outs of the element outputs it reads), and a keep-out's solid as the planes a rib end stops at
-//! ([`planes_of`], [`near_planes`]).
+//! entries and the keep-outs of the element outputs it reads; [`Both`], two sources as one), and a keep-out's solid as
+//! the planes a rib end stops at ([`planes_of`], [`near_planes`]).
 
 use geom::{Aabb3, GeomError, Solid, Vec3};
 use graph::{BuildError, BuildInputs, NodeId, SourceId};
