@@ -149,6 +149,13 @@ lift walls stay plan-x; SKY GATE's leg banks (wall LegA/LegB) stop at LegPark1/2
 room tones at x0.5 Neon; TowerWater's Reflectance 0.3; SKY GATE's 44 seal with 1.33-stud strokes; TowerSealStroke at
 255,244,224 as Neon (gaps must not fill); the eaves' face plates at close range.
 
+**Next session's first item: the turn's one Play** (the user deferred it, 2026-11-12). A fresh `playtest` subagent
+(Sonnet) in MOONLIGHT, main path only:
+1. Walk each tower's ground hall from its street entrance (GUST, NEEDLE, SKY GATE): the portal is open and the hall floor at 0 is continuous.
+2. Ride each tower's lift from the Lobby to its SkyFloor and back (GUST 2,000, NEEDLE 3,010, SKY GATE the park at 1,701).
+3. On SKY GATE, ride a leg bank to LegPark1 and to one LegTerrace, and step out through the doorway onto the park and the terrace, with no glass across it.
+4. F9 shows no script errors during the runs.
+
 **Open items**
 - G5 lifts (above), and the lifts' own suites at its landing.
 - Deploy tooling (the spec copied above, "Moved from b5"): the Studio deploy driver and the generated expected diff.
