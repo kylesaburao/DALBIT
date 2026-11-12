@@ -392,7 +392,8 @@ naming the rule and the allowed route:
   move, a git restore, a `git checkout <ref>` or `git restore` of a folder above one (`.`, `studio`, `tools/rs`, the
   root by absolute path), inline code whose write or delete targets one, a script handed its path, the gate's own
   `--dump-analyze` aimed at one), a write into its cache folder `cache/gate/` or onto its build (`release/code_quality`
-  and `code_quality-trees/` in `/private/tmp/moonlight-rs-target`; deleting entries or builds is safe), any
+  and `code_quality-trees/` in `/private/tmp/moonlight-rs-target`, each checkout's target and link; deleting entries or builds
+  is safe, and the wrapper itself removes the folders of vanished checkouts), any
   `--allow-raise`, and any abbreviation of it given to the gate. Allowed: the gate's own `--rebaseline`,
   and `tools/rs/bin/code_quality merge-baseline-lower <ours> <theirs> <out>` for a baseline merge conflict.
 - **Served checkouts** ([rojo.md](rojo.md) "The test places' project files"; BUILDER.md "Never write into the main
