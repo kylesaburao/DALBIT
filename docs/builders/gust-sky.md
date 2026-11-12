@@ -17,10 +17,118 @@ suitable for orchestrator"; `.claude/agents/builder.md`). Implementers and build
 - **The accepted plan:** `docs/detail-notes/66/move-plan.md`, render `move-fit.svg` beside it. Read it whole before
   anything else: sections 4 (the fit), 7 (arrival and lifts), 8 (every system, with owners) and 9 (order and turns).
 - **Withdrawn, kept as a record:** `docs/detail-notes/64/fitout/gust-sky/plan.md`.
-- **Worktree:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-gust-sky` (branches `gust-sky-64-plan`,
-  `gust-sky-66-move`, `gust-sky-66-area`, `gust-sky-66-accepted`, all landed; nothing uncommitted).
+- **Worktrees:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-gust-sky` (branch `gust-sky-66-frame`, step 1, on
+  the branch until turn 1), `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-gust-sky-b` (`gust-sky-66-frame-b`, an
+  implementer's step 1 sub-branch, merged into `gust-sky-66-frame`), `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-gust-sky-docs`
+  (docs-only landings). Earlier branches (`gust-sky-64-plan`, `gust-sky-66-move`, `gust-sky-66-area`,
+  `gust-sky-66-accepted`) all landed.
 
-## State (2026-11-12: the plan accepted by the user; no code, nothing built)
+## Step 1 (the building frame at today's place; the user, answer 11: "Start step 1 now, offline")
+
+- **The director's calls on step 1** (brief 66): step 1 is the frame (`studio/build/BuildingFrame.luau`, plain numbers;
+  `Kit.Building` a frozen literal at today's place), the set-on-frame step (`Build/OnFrame.luau`, the last step of
+  `docs/ops/build.md`'s swap recipe) with its stamped-attribute table and turned-frame test, Snapshot in the building's
+  frame (an optional argument, the Building root only), the three gates (pathfinding, clearances, joints) and about 24
+  world-to-plate inverses. gust-sky may edit food, bars, work, mix and club files for conversions only, one commit per
+  area, club last, telling g2 (food, bars, work, mix) or g4 (club) of each file. The ECLIPSE/Hanmadang numerics are
+  regenerated on gust-sky's branch by its implementer and must come back byte-identical (only hashes and Kit reads
+  change), else stop. Everything stays on `gust-sky-66-frame` until turn 1 (a sibling build, empty trial diff), which
+  waits for the director's release; that landing carries about 25 files from other areas.
+- **Proof:** `studio/gates/mock_snapshot.py --ref origin/main` SAME on all five roots, focused suites, `--check-new`.
+- **The section 8 owners** are confirmed as gust-sky proposed them (area map rows in `docs/builders/README.md`).
+- **Answer 12:** the cars stay homed at 151 (plan section 8's lifts row).
+
+### Step 1b: building conversions left after step 1 (done before step 3)
+
+From a read-only survey of main at 42cbc9263. Kinds: forward (runtime plate-to-world), load-time (a Kit value computed
+at load), box (a world axis-aligned box or rect, which a yaw breaks), other. The Build's box stamps (`Room<k>`,
+`VipLo`/`VipHi`, `PitMin`/`PitMax`) are re-encoded as a centre CFrame (carried) and a size (placeless).
+
+#### gust-sky: studio/build, music rooms, gates
+- `build/Kit.luau` - `:10152-10154` Lifts.Floors teleports (B for 150/151 only; G/181 stay site); `:12371-12386` M.Crowd lift-hall and bar-queue world AABBs; `:12310-12313` Eclipse crowd zone = clubBox; `:1448-1452` clubBox, `:1458-1462` umbraBox, `:1466-1469` worldRect; `:12465` WalkFail.World - load-time
+- `build/Build/init.luau` - `:796-806`+`:829` Room<k> rects (re-encode as centre CFrame + size); `:3532-3555`+`:3737-3738` VipLo/VipHi; `:3741-3770` PitMin/PitMax; `:812-813` FloorLow/FloorHigh, `:3770` LaserMinY heights; `:693` MusicRooms.At; `:2252-2253` TabletAt; `:4430-4447` seatlessPlace (Kit.Y0 inverse) - box (stamps) / other
+- `build/Build/MusicRooms.client.luau` - `:40, 71-72, 114` point-in-world-rect against Room<k>, heights, door At - box
+- `build/Build/DoorSwing.server.luau` - `:33-34` Hinge point, HingeAxis dir - other (stamped reader)
+- `build/Build/Ambient.client.luau` - `:135` SizzleAt, `:368/380/418` Motion.Pivot world CFrames - other (stamped reader)
+- `build/Build/ClubRig.client.luau` - carries PitMin/PitMax/LaserMinY to club rig - other (reader)
+- Build constructors (Walls, Furniture, Fitout, Service, Hall, Club stamps `Motion.Pivot`, `Walls:210-211` Hinge) - stamp world points/CFrames via Kit.world: build-time, kept in Kit.world's frame; stamped attribute values (A.1 #1-9) follow the frame - other
+
+#### gust-sky: npc
+- `npc/LifeGeo.luau` - `:39-46` box()/within() world AABB; `:64-71` floorPoint/floorAt - box, forward
+- `npc/LifePlaces.luau` - `:102` djAt, `:275`, `:294` face points, `:336` teleport fallback, `:346` coreMin/coreMax - forward, box
+- `npc/LifeHost.luau` - `:46` within(root.Position, coreMin, coreMax) - box
+- `npc/LifeCelebParty.luau` - `:191` look dir via EAST/NORTH; `:192, 241, 745` MoveTo(Kit.world); `:363, 497` face points - forward
+- `npc/HostDesk.luau` - `:236` WorldPosition; `:290` heights; `:598-600` outOf dir - forward
+- `npc/HostTrail.luau` - `:269` floor band height Kit.world(...).Y - forward
+- `npc/NpcSense.luau` - `:231` z.box(), `:251-255` M.Crowd AABBs as avoid zones - box
+- `npc/VipBooths.server.luau` - `:47-48` Kit.clubBox() - box
+- `npc/client/VipBooth.luau` - `:74-80` inBox world X/Z AABB - box
+- `npc/ClubSpots.luau` - `:67-71, 106` injected `world` mapping (callers pass Kit.world) - forward
+
+#### gust-sky: lifts (house banks 150/151 and service lift only)
+- `lifts/LiftBuild.luau` - `:432` slide axis dir, `:436` mid (+14 Kit part-helper calls) - forward
+- `lifts/LiftParts.luau` - `:155` rise dir, `:611` doorway, `:682` panel point (+6 helper calls) - forward
+- `lifts/LiftBanks.luau` - `:319` axis, `:328`, `:346` door positions - forward
+- `lifts/Lifts.luau` - `:425, 789` CFrame.lookAt(Kit.world...) - forward
+- `lifts/ServiceLift.luau` - `:187` lookAt(Kit.world...) - forward
+- `lifts/ServiceBuild.luau` - `:320` PointToObjectSpace(Kit.world), 14 helper calls - forward
+- `lifts/LiftBodies.luau` - forward side if any beyond planXY/planZ: none. Each lifts file needs a frame per bank (house B vs tower S).
+
+#### gust-sky: sky
+- `sky/Sky.server.luau` - `:280-281` LowerTop/MainEye heights (B); `:268` SkyStorm.world - forward
+- `sky/SkyCarriers.luau` - `:53-56` origin/worldDir, `:118, 127-150, 262, 289` glass drops/streak/portal carriers, `:211` bottomY, `:213` plate-clearing rect (p.X,-p.Z vs PLATE) - forward, box
+- `sky/SkyStaff.luau` - `:94` into dir (house floors), `:170-179` spots from teleports (B part) - forward
+
+#### gust-sky: sound
+- `sound/WeatherSound.server.luau` - `:69-80, 97-98` area Min/Max world boxes; `:110-111` portal hum points (B part) - box, forward
+- `sound/client/RoomAt.luau` - `:14` Rect over world X/Z (Room<k>) - box
+
+#### gust-sky: player/updraft (forward side; inverses in step 1)
+- `player/Updraft.server.luau` - `:151` Kit.world(toPlan), `:152` dir (portal edges B) - forward
+- `player/client/Updraft.client.luau` - `:90-101` world/worldVec, `:132, 179, 193` - forward
+
+#### gust-sky: food, bars, work, mix, profile
+- `DalbitFood/Setting.luau` - `:677-679` pivot, `:1742` plan-east dir - forward
+- `DalbitFood/SeatServe.luau` - `:126, 255` Kit.world, `:249, 290` look dir - forward
+- `DalbitFood/FoodTablets.luau` - `:93, 110, 150` TabletAt; long axis assumed world X or Z - other (world-axis assumption)
+- `DalbitFood/Tables.luau` - `:584, 605` SizzleAt stamped point - other (reader)
+- `DalbitFood/TableItems.luau` - `:201` nearestFloor(Y0), `:219` CFrame.new(K.world) * K.yaw - forward
+- `DalbitFood/FoodModelKit.luau` - `:113` (+7 helper calls) - forward
+- `DalbitFood/FoodMeat.luau` - `:152`; `FoodDishes.luau` `:123, 216, 259`; `FoodPot.luau` `:88-89, 126`; `FoodSides.luau` `:60-61`; `FoodDrinks.luau` 2 helper calls; `FoodDevices.luau` 6 helper calls (`:133`) - forward
+- `DalbitFood/SettingModels.luau` - `:57, 109` WorldPivot - forward
+- `DalbitBars/Bars.server.luau` - `:177-182, 187, 199, 252, 269` building sites (`:409-419` Sky Garden route stays site) - forward
+- `DalbitBars/BarModels.luau` - `:44, 65, 67` (+6 helper calls) - forward
+- `DalbitWork/FrontJobs.luau` - `:180, 185` stands - forward
+- `DalbitWork/FrontCoats.luau` - `:134, 152, 197, 200`; `WorkClocks.luau` `:62-63, 101` (dir); `WorkProps.luau` `:103, 131, 136`; `JobStations.luau` `:54` - forward
+- `DalbitMix/MixPresence.luau` - `:29-41` world AABB of the plate - box
+- `DalbitMix/MixLineProbe.luau` - `:98-111` reads Room<k> rects, FloorLow/High - box
+- `DalbitMix/MixVenue.luau` - `:216, 417` booth spot/prompt (B booths only) - forward
+- `DalbitProfile/ProfileAreas.luau` - `:33-58` boxes from Kit.world/clubBox/umbraBox, world AABB test (Eclipse/Umbra/Terrace/HwaMain/HwaLower B) - box
+- `DalbitProfile/Profile.server.luau` - `:131-140` clubBox/umbraBox, world = Kit.world - forward, box
+
+#### g4: club (studio/club)
+- `club/ClubLifeGeo.luau` - `:140` clubBox, `:142` vestibule AABB, `:149-151` ClubSpots, `:158-159` pitCenter + pitRadii vs world X/Z, `:103-118` worldDir/djSpot/routeFeet - forward, box
+- `club/ClubMoments.luau` - `:34` CLUB_MIN/MAX - box
+- `club/ClubLifeExtras.luau` - `:49-50, 285` world(p) - forward
+- `club/ClubLifeSetup.luau` - `:100-101` publishes ClubMin/ClubMax world AABB - box
+- `club/client/EclipseManifest.luau` (H) - `:112-133, 240, 266` forward + yaw, kit.Y0 read - forward
+- `club/client/RoomHaze.luau` (H) - `:188-198` worldRect pit/club/vestibule - box
+- `club/client/LaserScan.luau` (H) - `:71` inverse, venue-generic (rootZ) - other
+- `club/client/LaserFan.luau` - `:179, 186, 195` forward/dir/inverse with rootZ - other
+- `club/client/EngineLaserPass.luau` - `:93-94` inverse with rootZ - other
+- `club/client/RigClub.luau` - `:172` rootZ = Kit.Y0 - other
+- `club/client/RigCache.luau` - `:300` VipLo, `:154` laserMinY (`:216-218` inverse is step 1) - box
+- `club/client/ClubRigFixtures.luau` - `:148-149` VipLo/VipHi, `:212` pitMin (`:211` inverse is step 1) - box
+- `club/client/ClubRigConfig.luau` - `:183, 208-209` stamped laserMinY/pitMin/pitMax - other (reader)
+- `club/client/ClubBlasts.luau` - `:406` nozzles, `:418-419` box centre + size swizzle - forward
+- `club/client/ShakeMath.luau` - `:41` pit ellipse on world X/Z - box
+- `club/client/StickColor.client.luau` - `:132, 217`; `ClubRigHaze.luau` `:180`; `VenueHere.luau` `:46-47`; `ClubZone.luau` `:15-16` - ClubMin/ClubMax world AABB - box (generic ones need the frame per venue)
+- Numerics: H files (EclipseManifest, RoomHaze, LaserScan) need generate + --check; keep Kit.Y0 value and name.
+
+#### S files that must stay on the site mapping (Kit.world / own mapping)
+Context/* (12 files, District, SkyGarden, Shophouse...), streets/StreetRoute+Streets.server, club/Venue* (VenueStageParts/Swaps/Setup, VenueFloor, VenueConfig), client VenueAt/StadiumRings/StadiumDjStands/StadiumMoments/StadiumBlastsPlan/SeoulManifest/BeamLimit, sky/SkyTeleports, sky/client/DryZone, lifts tower banks (LiftTowers, LiftTowerRows, LiftFields), MixVenues/MixVenueProbe, Bars.server:409-419, Kit ExtraTeleports and G/181 teleports.
+
+## State before step 1 (2026-11-12: the plan accepted by the user)
 
 - **Live:** nothing of gust-sky's. MOONLIGHT 397,491 parts.
 - **The accepted design, in short:** the building turns with the storey (yaw -30.928 degrees: J's long axis is 30.928
@@ -54,10 +162,9 @@ suitable for orchestrator"; `.claude/agents/builder.md`). Implementers and build
 
 ## Open points for the next gust-sky
 
-1. Get the director's confirmation of section 8's owners, then brief each owner with its row.
-2. Step 1 (the building frame at the old place) can be designed in detail before the release: the frame's two
-   conversions in Kit, the list of about 25 hand-written inverses, the table of Build-stamped attributes, the
-   snapshot taken in the building's frame, and the offline tests. It changes nothing in the place.
+1. Section 8's owners are confirmed; brief each owner with its row when its step comes (g4: ECLIPSE playback
+   through the frame; b6: GUST's rows; gust-lobby: the hall box; b7: section 5's list).
+2. Step 1 is in flight on `gust-sky-66-frame` (section "Step 1" above); then step 1b, before step 3.
 3. Fine physical design that wants a Fable subagent: the facade's bays seen from inside and outside (with b7), the
    elevator hall's seat in b6's ground core shell, the junction infill at the old megatall, the court's stair, the
    garden court and the ring's walk.
