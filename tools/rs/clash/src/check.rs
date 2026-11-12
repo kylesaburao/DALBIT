@@ -3,9 +3,9 @@
 //!
 //! - [`Check::Contact`]: two parts overlapping deeper than `tol` (`keepout::clash_prepared`, the one overlap predicate
 //!   placement and checks share: geom's SAT on prepared solids for flat-faced pairs, GJK otherwise) are an
-//!   [`Kind::Overlap`]; two parts closer than `clearance` without that (`geom::gjk::proximity_prepared`, exact for
-//!   every solid kind) are a [`Kind::Touch`]. Touching faces are at distance 0, so a `clearance` of 0 (keepout's
-//!   `CONTACT`) still finds parts that meet.
+//!   [`Kind::Overlap`]; two parts at most [`Check::reach`] apart without that (the larger of `clearance` and `tol`,
+//!   by `geom::gjk::proximity_prepared`, exact for every solid kind) are a [`Kind::Touch`]. The tolerance holds both
+//!   ways, so with a `clearance` of 0 (keepout's `CONTACT`) parts a lattice rounding apart still touch.
 //! - [`Check::Coplanar`]: two flat-faced parts with faces facing the same way in one plane within `tol`, sharing more
 //!   than `sliver` of area (`planar::coplanar_overlap`, z-fighting) are a [`Kind::Coplanar`]. A ball or capsule has no
 //!   faces and is never coplanar; a cylinder is tested by its circumscribed prism, as the Python does.
@@ -33,7 +33,8 @@ pub enum Check {
     Contact {
         /// Overlap at most this deep is touching, not an overlap (the generator's touching tolerance).
         tol: f64,
-        /// Parts at most this far apart touch (keepout's `CONTACT` clearance, or the generator's own).
+        /// Parts at most this far apart touch (keepout's `CONTACT` clearance, or the generator's own); never less than
+        /// `tol`.
         clearance: f64,
     },
     /// Coplanar overlapping faces.
@@ -55,11 +56,12 @@ impl Check {
         }
     }
 
-    /// How far apart two parts' boxes may be and still give a finding: what the broad phase grows bounds by.
+    /// How far apart two parts may be and still give a finding: what the broad phase grows bounds by, and a contact's
+    /// touching distance.
     #[must_use]
     pub fn reach(&self) -> f64 {
         match *self {
-            Self::Contact { clearance, .. } => clearance,
+            Self::Contact { tol, clearance } => clearance.max(tol),
             Self::Coplanar { tol, .. } => tol,
         }
     }
@@ -123,8 +125,8 @@ pub enum Kind {
 /// run passes the lesser element (then the lesser part) as `a`.
 pub fn part_finding<F>(a: &Part<F>, b: &Part<F>, check: &Check) -> Result<Option<Kind>> {
     match *check {
-        Check::Contact { tol, clearance } => Ok(match proximity_prepared(a.solid(), b.solid())? {
-            Proximity::Apart(s) => (s.distance <= clearance).then_some(Kind::Touch { gap: s.distance }),
+        Check::Contact { tol, .. } => Ok(match proximity_prepared(a.solid(), b.solid())? {
+            Proximity::Apart(s) => (s.distance <= check.reach()).then_some(Kind::Touch { gap: s.distance }),
             Proximity::Overlapping(p) => Some(if clash_prepared(a.solid(), b.solid(), tol)? {
                 Kind::Overlap { depth: p.depth }
             } else {
