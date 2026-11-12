@@ -72,3 +72,5 @@
 {"id":"b5:101","writer":"b5","seq":101,"t":"2026-11-12T03:07:53.079Z","task":"land:b5-roof-train","kind":"step","stage":"p14","n":8,"total":9}
 {"id":"b5:102","writer":"b5","seq":102,"t":"2026-11-12T03:07:59.899Z","task":"land:b5-models","kind":"done","result":"pass","sha":"dcda40c35"}
 {"id":"b5:103","writer":"b5","seq":103,"t":"2026-11-12T03:08:39.711Z","task":"land:b5-roof-train","kind":"step","stage":"p3","n":9,"total":9}
+{"id":"b5:104","writer":"b5","seq":104,"t":"2026-11-12T03:12:57.101Z","task":"land:b5-peers2","kind":"start","owner":"b5","title":"land b5r-62-peers2 + classifier move for b6","pid":64746,"log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b5n/land-peers2/run.log","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":65634}
+{"id":"b5:105","writer":"b5","seq":105,"t":"2026-11-12T03:13:03.131Z","task":"land:b5-peers2","kind":"block","reason":"README rebase conflict, resolving"}
