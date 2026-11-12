@@ -1,8 +1,155 @@
 //! Stage 2, the lowering (the plan's sections 3 and 5): a total map from study pieces to game rows. Every piece has one
 //! [`MapOutcome`]: lowered to rows, replaced by a named game object, cut by a keep-out, or a listed conflict for the
-//! user. An unmapped piece is an error, never a skip. Wave 2 fills the map; this module holds its outcome types.
+//! user. An unmapped piece is an error, never a skip.
+//!
+//! [`lower`] takes one tower's stage-1 output (its boxes and blobs, and its primitive records [`Prim`]), its
+//! [`Placement`], the finish of each material and the element of each piece, and gives each element's [`PartRow`]s
+//! and the tower's [`MapReport`]:
+//!
+//! - [`boxes`]: a box is one part; coincident boxes one part;
+//! - [`ring`]: a ring segment is its section cut and extruded (a rectangle one box, a trapezoid a box and a wedge or
+//!   two), and a segment no exact solid fits its profile's route ([`route`]: the eaves plates on their faces, the
+//!   lips, rails, closures and bands one solid);
+//! - [`prism`]: a solid prism its outline cut and extruded, a glass prism one panel per face, a loose quad a panel;
+//! - blobs are replaced ([`GameObject`]): a `tree()` blob by a tree, a park blob by the Sky Garden's plant, a canopy
+//!   by an umbrella.
+//!
+//! The pieces' frame becomes plan space by [`Placement`] (the plan's section 7); the parts' frames are the rows'
+//! (`geom::frame`). [`section`] cuts a convex section into rectangles and right triangles, [`solid`] makes them boxes
+//! and wedges, [`limits`] names every tolerance.
 
-use crate::names::{game_object, keep_out, named_enum, question};
+pub mod boxes;
+pub mod error;
+pub mod limits;
+pub mod place;
+pub mod prism;
+pub mod report;
+pub mod ring;
+pub mod route;
+pub mod row;
+pub mod section;
+pub mod solid;
+
+use std::collections::BTreeMap;
+
+pub use error::{LowerError, Result};
+pub use place::Placement;
+pub use report::{Family, FamilyCount, Gap, Lowering, MapReport};
+pub use route::{ProfileKind, RingRoute};
+pub use row::PartRow;
+
+use seoul_core::finishes::FinishKey;
+
+use crate::names::{Builder, ElementId, Helper, Mat, game_object, keep_out, named_enum, question};
+use crate::study::{PieceTag, Prim, Tower};
+
+/// One tower lowered: each element's rows and the map report.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Lowered {
+    /// Each element's parts, in the study's draw order within it (boxes, then primitives).
+    pub rows: BTreeMap<ElementId, Vec<PartRow>>,
+    /// The map report.
+    pub report: MapReport,
+}
+
+/// The game object that replaces a blob, with its report family: a park blob is the Sky Garden's plant, a canopy an
+/// umbrella, a `tree()` blob (drawn by `tree` or `plantTerrace`) a tree; any other blob is unmapped.
+pub fn blob_object(mat: Mat, tag: &PieceTag) -> Result<(GameObject, Family)> {
+    if tag.builder == Builder::Park {
+        Ok((GameObject::SkyGardenPlant, Family::PlantBlob))
+    } else if mat == Mat::Canopy {
+        Ok((GameObject::Umbrella, Family::UmbrellaBlob))
+    } else if mat == Mat::Green && matches!(tag.helper, Helper::Tree | Helper::PlantTerrace) {
+        Ok((GameObject::Tree, Family::TreeBlob))
+    } else {
+        Err(LowerError::Unmapped {
+            tag: *tag,
+            why: "a blob no game object replaces",
+        })
+    }
+}
+
+/// Lowers one tower: its boxes (coincident ones merged), its primitives and its blobs, each to rows in the element
+/// `element_of` gives its tag, each part's finish `finish` of its material. An unmapped piece, a part outside the
+/// limits or totals that differ from stage 1's are errors.
+pub fn lower(
+    t: &Tower,
+    prims: &[Prim],
+    place: &Placement,
+    finish: &dyn Fn(Mat) -> FinishKey,
+    element_of: &dyn Fn(&PieceTag) -> ElementId,
+) -> Result<Lowered> {
+    let mut rows: BTreeMap<ElementId, Vec<PartRow>> = BTreeMap::new();
+    let mut report = MapReport::new(place.tower);
+    let rows_out = MapOutcome::Rows;
+
+    let (kept, merged) = boxes::merge(&boxes::study_boxes(t));
+    for b in &kept {
+        let row = PartRow::of(&boxes::solid(b, place)?, &finish(b.mat), b.tag)?;
+        rows.entry(element_of(&b.tag)).or_default().push(row);
+        let family = if merged.iter().any(|m| m.kept == b.tag) {
+            Family::CoincidentBox
+        } else {
+            Family::Box
+        };
+        let set = merged
+            .iter()
+            .find(|m| m.kept == b.tag)
+            .map_or(1, |m| 1 + m.dropped.len());
+        report.add(family, rows_out, set, 1, Gap::default(), b.tag);
+    }
+    report.merged = merged;
+
+    let mut prim_tris = 0;
+    for prim in prims {
+        prim_tris += prim.tri_count();
+        let tag = prim.tag();
+        let lowering = match prim {
+            Prim::Prism {
+                mat,
+                pb,
+                pt,
+                y0,
+                y1,
+                glass,
+                ..
+            } => {
+                let call = prism::PrismCall {
+                    mat: *mat,
+                    pb,
+                    pt,
+                    y0: *y0,
+                    y1: *y1,
+                    glass: glass.as_ref(),
+                    tag,
+                };
+                prism::prism(&call, place)?
+            }
+            Prim::RingSegment {
+                mat, corners, lifted, ..
+            } => ring::segment(*mat, corners, *lifted, tag, place)?,
+            Prim::Quad { mat, p, .. } => prism::quad(*mat, p, place),
+        };
+        if lowering.family == Family::ZeroArea {
+            report.zero_area.push(tag);
+        }
+        let element = rows.entry(element_of(&tag)).or_default();
+        for (mat, solid) in &lowering.parts {
+            element.push(PartRow::of(solid, &finish(*mat), tag)?);
+        }
+        report.add(lowering.family, rows_out, 1, lowering.parts.len(), lowering.gap, tag);
+    }
+
+    for (mat, values) in t.blobs.iter() {
+        for v in values {
+            let (object, family) = blob_object(mat, &v.tag)?;
+            report.add(family, MapOutcome::Replaced(object), 1, 0, Gap::default(), v.tag);
+        }
+    }
+
+    report.check_totals(t, prims.len(), prim_tris)?;
+    Ok(Lowered { rows, report })
+}
 
 /// What became of one study piece.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

@@ -2,10 +2,11 @@
 
 use std::fmt;
 
+use crate::lower::LowerError;
 use crate::names::StudyFn;
 
 /// What went wrong.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum FacadeError {
     /// A study function whose wave-1 package hasn't ported it yet.
     Unported(StudyFn),
@@ -25,6 +26,8 @@ pub enum FacadeError {
         /// What is wrong with it.
         detail: String,
     },
+    /// A study piece the lowering (stage 2) or a game package couldn't make into rows.
+    Lower(LowerError),
 }
 
 /// The crate's result.
@@ -44,8 +47,22 @@ impl fmt::Display for FacadeError {
             Self::UnknownKey { table, key } => write!(f, "{table}: no key {key:?}"),
             Self::ElementId(text) => write!(f, "{text:?} is not an element id (towers.<tower>.<kind>.<b>.<f>.<t>)"),
             Self::Data { file, detail } => write!(f, "data/{file}: {detail}"),
+            Self::Lower(err) => write!(f, "the lowering: {err}"),
         }
     }
 }
 
-impl std::error::Error for FacadeError {}
+impl std::error::Error for FacadeError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Lower(err) => Some(err),
+            _ => None,
+        }
+    }
+}
+
+impl From<LowerError> for FacadeError {
+    fn from(err: LowerError) -> Self {
+        Self::Lower(err)
+    }
+}
