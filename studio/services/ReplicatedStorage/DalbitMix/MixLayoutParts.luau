@@ -168,6 +168,7 @@ local function addAir(ctx: Ctx, id: string, right: number, y: number, band: numb
 	putWord(ctx, deckName(id, DeckPart.Air), right - airW, y, band, airW, {
 		parent = parent,
 		text = Text[DeckPart.Air],
+		align = Align.Center,
 	})
 	return airW
 end

@@ -10,10 +10,12 @@
 --   MixPanelInk.pad(index, cue?, opts) -> Pad   a hot cue pad's words: its number (ChipTextSize) and, set in the full panel,
 --       its cue time (MixNames.Words.Clock, whole seconds); progress: the clear line runs (a touch press held on a pad whose
 --       long press clears: MixPanelInputRules.padVerb's HotCueClear)
+--   MixPanelInk.air(word, onAir) -> Air   the air tag's pill (BC-DJ-13; the Main board): on air the lit ring and Primary
+--       words, else the resting ring and Secondary words; no ring while the tag has no word
 --   MixPanelInk.focusRect(size, gap, radius?) -> (Rect, number?)   the focus outline's rect, gap px outside a control of
 --       size (relative to its top left), and its corner (the control's grown by gap; nil for a round one)
 -- Names: ButtonRole (HudNames.ButtonRole's names it uses), State (HudNames.State's), TextRole (HudText.Role's).
--- Types: Flags, Look, Rect, PadOptions, Pad. ModuleScript at ReplicatedStorage.DalbitMix.MixPanelInk. Tested by tests/mix_panel_ink.luau.
+-- Types: Flags, Look, Rect, PadOptions, Pad, Air. ModuleScript at ReplicatedStorage.DalbitMix.MixPanelInk. Tested by tests/mix_panel_ink.luau.
 local MixNames = require("./MixNames")
 local MixPanelInputRules = require("./MixPanelInputRules")
 local MixPanelNames = require("./MixPanelNames")
@@ -82,6 +84,18 @@ function MixPanelInk.button(role: string, flags: Flags): Look
 		ring = true,
 		tint = role == Role.Pad and state == State.Lit and flags.held,
 		text = nil,
+	}
+end
+
+export type Air = { ring: string?, text: string }
+
+function MixPanelInk.air(word: string, onAir: boolean): Air
+	if word == "" then
+		return { ring = nil, text = TextRole.Secondary }
+	end
+	return {
+		ring = if onAir then State.Lit else State.Rest,
+		text = if onAir then TextRole.Primary else TextRole.Secondary,
 	}
 end
 

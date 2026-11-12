@@ -266,6 +266,15 @@ test("tiers: values at ChipTextSize, their labels Secondary, as the Main board d
 	expectTone(tablet, MixPanelNames.deck(Deck.A, DeckPart.Bpm), Tone.Value, "tablet")
 end)
 
+test("air: the air tag's words are centred in its pill, in every mode", function()
+	for _, r in
+		{ layout(1280, 720, InputKind.Mouse), layout(1024, 768, InputKind.Mouse), layout(667, 375, InputKind.Touch) }
+	do
+		local air = r.elements[MixPanelNames.deck(Deck.A, DeckPart.Air)]
+		expect(air ~= nil and air.align == Align.Center, `{r.mode}: the air tag is not centred`)
+	end
+end)
+
 test("compact: BPM and TEMPO move to the time row (PhoneCompact board), between the time and the overview", function()
 	local r = layout(667, 375, InputKind.Touch, Tab.DeckB)
 	local time = r.elements[MixPanelNames.deck(Deck.B, DeckPart.Time)]
