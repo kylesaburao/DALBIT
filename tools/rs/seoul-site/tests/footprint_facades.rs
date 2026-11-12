@@ -5,7 +5,8 @@
 //! - on the build, every `site.*` check's outcome (printed; no blocking FAIL), the per-element diff against the committed
 //!   page (`seoul_site::diff`), the Site parts whose plan centre stands inside each tower's hall (`hall.outline`: the
 //!   page's against the build's) and the corner holes of `docs/reviews/64-towers-review.md` finding 2 (the review's
-//!   twelve centroids: a Site part's walkable top over each, in the review's raster band).
+//!   twelve centroids: a Site part's walkable top over each, in the review's raster band), and the diff's changes
+//!   within SETBACK of each footprint.
 //!
 //! Prints the figures (`cargo test -p seoul-site --test footprint_facades -- --nocapture`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -25,6 +26,7 @@ use seoul_core::diff_parts::part;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::Finishes;
 use seoul_site::checks::outcome::{report as check_report, tier_table};
+use seoul_site::consts::district::SETBACK;
 use seoul_site::diff::{Causes, report};
 use seoul_site::inputs::towers_facts::{TowersFacts, from_repo};
 use seoul_site::names::ids::RAMP;
@@ -199,6 +201,19 @@ fn the_stage_b_build_passes_its_checks_clears_the_halls_and_fills_the_corners() 
             inside_of(&built, &tf.grade_parts)
         );
     }
+    let mut near: BTreeMap<(&str, String), usize> = BTreeMap::new();
+    for c in diff.diff.elements.iter().flat_map(|e| e.changes()) {
+        let Some(at) = c.b.as_ref().or(c.a.as_ref()) else {
+            continue;
+        };
+        let p = Vec2::new(at.centre.x, at.centre.y);
+        if let Some(fp) = b.view.footprints.iter().find(|fp| {
+            poly::locate::point_in_polygon(&fp.points, p) || poly::locate::dist_pt_poly(p, &fp.points) <= SETBACK
+        }) {
+            *near.entry((fp.tower.key(), format!("{:?}", c.kind))).or_insert(0) += 1;
+        }
+    }
+    println!("changes within SETBACK of a footprint, by tower and kind: {near:?}");
     for (t, holes) in HOLES {
         for (x, y) in holes {
             let q = Vec2::new(x, y);
