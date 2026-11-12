@@ -170,7 +170,7 @@ test("MOON PACKS: the bonus mark, GIFT only with an id and canGift", function()
 	eq(off.packs[1].key, "P1", "order")
 	eq(off.packs[1].sale, true, "on sale")
 	eq(off.packs[1].mark, nil, "no bonus")
-	eq(AmountRules.plain(assert(off.packs[2].mark)), "+1,250", "the bonus with its thousands")
+	eq(AmountRules.plain((assert(off.packs[2].mark, "a bonus mark"))), "+1,250", "the bonus with its thousands")
 	eq(off.packs[1].gift, false, "no gift without canGift")
 	local on = sections({ canGift = true })
 	eq(on.packs[1].gift, true, "GIFT")
@@ -409,7 +409,11 @@ test("a pack in the pane: the price row's right reads 1,240 BECOMES 2,890", func
 	local ctx: MoonPaneRules.Ctx = { now = 0, balance = 1240, staff = false, others = {} }
 	local adds = Kit.Store.Packs[Kit.Store.PackOrder[1]].Moon
 	local want = string.format(M.BecomesFormat, "1,240", MoonRules.number(1240 + adds, M.Thousands))
-	eq(AmountRules.plain(assert(assert(MoonPaneView.view(m, item, ctx, M, false).price).right)), want, "BECOMES")
+	eq(
+		AmountRules.plain((assert(assert(MoonPaneView.view(m, item, ctx, M, false).price).right, "a right"))),
+		want,
+		"BECOMES"
+	)
 	MoonPaneRules.press(m, MoonPaneRules.Act.Buy, item, ctx)
 	eq(assert(MoonPaneView.view(m, item, ctx, M, false).price).right, M.RobloxConfirms, "Roblox's prompt open")
 end)
@@ -503,7 +507,17 @@ test("Kit: STORE's words are published, the bonus marks name real packs", functi
 		eq(type(M[key]), "string", key)
 	end
 	local s = MoonStoreRules.sections(view({}), Kit.Store, M, MoonStoreRules.orderOf(Kit.Store), false)
-	eq(AmountRules.plain(assert(s.packs[2].mark)), "+150", "the second pack's bonus (the Store board)")
+	eq(
+		AmountRules.plain((assert(s.packs[2].mark, "a bonus mark"))),
+		"+150",
+		"the second pack's bonus (the Store board)"
+	)
+	-- a pack's line is MOON amounts (its base, then its bonus) that read as Kit.Store's Line without the coin
+	for i, key in Kit.Store.PackOrder do
+		local line = assert(s.packs[i].line, key .. ": a line")
+		eq(AmountRules.has(line), true, key .. ": its line holds MOON amounts")
+		eq(AmountRules.plain(line), Kit.Store.Packs[key].Line, key .. ": its line's words")
+	end
 end)
 
 type RawItem = { id: string, name: string, slot: string, price: number?, sale: string? }

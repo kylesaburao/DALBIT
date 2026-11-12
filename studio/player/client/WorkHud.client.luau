@@ -193,8 +193,9 @@ local function lockRow(view: WorkView.View, row: WorkView.LockRow)
 		robux = function(n: number): string
 			return MoonRules.robux(n, Kit.MoonPanel)
 		end,
-		number = function(n: number): string
-			return MoonRules.number(n, Kit.MoonPanel.Thousands)
+		number = function(n: number): string -- a shortfall (NEED n MORE): a MOON amount, its figure alone in words
+			local figure = MoonRules.number(n, Kit.MoonPanel.Thousands)
+			return AmountRules.amount(figure, figure)
 		end,
 		confirm = Kit.MoonPanel.Confirm,
 		cancel = Kit.MoonPanel.Cancel,

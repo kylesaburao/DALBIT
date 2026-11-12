@@ -1,7 +1,7 @@
 --!strict
 -- A MOON amount on screen (brief 61 item 171; README section 30): words holding AmountRules' marked amounts drawn
--- as one run, each amount the coin (Kit.Display.AmountIcon, an ImageLabel named AmountName, its accessible name) at the
--- capital height on the baseline, in the words' own colour, then its figure; until AmountIcon holds an id, the words
+-- as one run, each amount the coin (Kit.Display.MoonCoinImage, an ImageLabel named AmountName, its accessible name) at the
+-- capital height on the baseline, in the words' own colour, then its figure; until MoonCoinImage holds an id, the words
 -- with MOON written out. The run's screen space is AmountRules.layout's: every piece stands at its x, the run as
 -- wide as the layout claims (each piece measured by HudText.width, which yields, so a run is laid out at once at the
 -- house estimate, HudLayout.estimateWidth at Kit.Display.TextAdvanceEstimate, and again once measured).
@@ -13,7 +13,7 @@
 --                                 TweenInfo when given
 --   amount.show(shown, tween?)    its pieces at their role's transparency or fully clear, faded over a TweenInfo
 --   amount.destroy()              the run gone, its connections ended
---   Amount.iconShown() -> boolean   whether the coin shows (Kit.Display.AmountIcon holds an id)
+--   Amount.iconShown() -> boolean   whether the coin shows (Kit.Display.MoonCoinImage holds an id)
 --   Amount.Child.<c>              the names of a run (Run) and its words (Word)
 --   Amount.into(host, words, look)   a text's words (a TextLabel or TextButton HudText made, at look.size and
 --       look.role, a TextLook; at the host's own TextSize as HudText.scale left it): words with no amount, or any
@@ -39,12 +39,13 @@ local CHILD = Amount.Child
 
 -- the Kit.Display values a run reads (ReplicatedStorage.DalbitDisplay's attributes)
 local KIT = table.freeze({
-	Icon = "AmountIcon",
+	Icon = "MoonCoinImage",
 	Name = "AmountName",
 	CapHeight = "HudFontCapHeight",
 	Descent = "HudFontDescent",
 	Space = "HudFontSpace",
-	IconGap = "AmountIconGap",
+	TightGap = "TightGap",
+	CoinMin = "CoinMin",
 	Advance = "TextAdvanceEstimate",
 	SizeSuffix = "TextSize", -- a HudText size's px: Kit.Display's <Size>TextSize
 })
@@ -72,7 +73,8 @@ local function display(): AmountRules.Display
 		HudFontCapHeight = HudLook.number(KIT.CapHeight),
 		HudFontDescent = HudLook.number(KIT.Descent),
 		HudFontSpace = HudLook.number(KIT.Space),
-		AmountIconGap = HudLook.number(KIT.IconGap),
+		TightGap = HudLook.number(KIT.TightGap),
+		CoinMin = HudLook.number(KIT.CoinMin),
 	}
 end
 

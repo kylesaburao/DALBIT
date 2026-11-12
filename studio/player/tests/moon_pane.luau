@@ -353,12 +353,12 @@ test(
 	end
 )
 
-test("B: short of MOON: 210 MORE MOON with GET MOON (to MOON PACKS), NEEDS MOON on the gift row", function()
+test("B: short of MOON: SHORT 210 MOON with GET MOON (to MOON PACKS), NEEDS MOON on the gift row", function()
 	local item = gat()
 	local m = machine(item)
 	local v = view(m, item, ctx(0, 240))
 	eq((assert(v.price, "v.price is missing")).right, "YOU HAVE 240", "balance")
-	eq(v.rows[1].label, "210 MORE MOON", "the reason")
+	eq(v.rows[1].label, "SHORT 210 MOON", "the reason: SHORT and the shortfall, a MOON amount")
 	eq(only(v.rows[1]).words, "GET MOON", "GET MOON")
 	eq(only(v.rows[1]).role, ROLE.SpendMain, "GET MOON's role")
 	eq(v.rows[2].label, "FOR SOMEONE HERE", "the gift row")

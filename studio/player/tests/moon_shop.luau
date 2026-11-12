@@ -89,7 +89,7 @@ test("SHOP: sections in slot order with counts, NEW, premium prices; the VIP set
 	eq(list[2].isNew, false, "no new cup")
 	eq(list[3].count, "1 ITEM", "one move")
 	local lacquer, jade = list[1].cards[1], list[1].cards[2]
-	eq(AmountRules.plain(assert(lacquer.priceText)), "MOON 300", "a MOON price")
+	eq(AmountRules.plain((assert(lacquer.priceText, "a price"))), "MOON 300", "a MOON price")
 	eq(lacquer.robux, false, "MOON")
 	eq(jade.priceText, "R$ 49", "a Robux price")
 	eq(jade.sale, false, "no product yet")

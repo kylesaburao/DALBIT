@@ -49,11 +49,13 @@ local function measureAt(px: number): (string) -> number
 end
 
 test("Kit.Display: the coin's id, name and the HUD face's metrics", function()
-	eq(type(D.AmountIcon), "string", "AmountIcon: an asset id string (empty until the upload)")
+	eq(type(D.MoonCoinImage), "string", "MoonCoinImage: an asset id string (empty until the upload)")
 	truthy(type(D.AmountName) == "string" and #D.AmountName > 0, "AmountName: the coin's accessible name")
-	for _, key in { "HudFontCapHeight", "HudFontDescent", "HudFontSpace", "AmountIconGap" } do
+	for _, key in { "HudFontCapHeight", "HudFontDescent", "HudFontSpace" } do
 		truthy(type(D[key]) == "number" and D[key] > 0 and D[key] < 1, key .. ": a share of the text size")
 	end
+	eq(D.TightGap, D.Unit, "TightGap: the ladder's first step")
+	truthy(type(D.CoinMin) == "number" and D.CoinMin > 0, "CoinMin: the coin's smallest height")
 	truthy(D.HudFontCapHeight + D.HudFontDescent < 1, "a capital and the descent fit in one line")
 end)
 
@@ -85,11 +87,15 @@ test("metrics: the coin is the capital height and stands on the baseline", funct
 	for _, size in SIZES do
 		local px = D[size .. "TextSize"]
 		local m = AmountRules.metrics(px, D)
-		eq(m.icon, math.round(D.HudFontCapHeight * px), size .. ": the coin's side")
+		eq(
+			m.icon,
+			math.max(D.CoinMin, math.round(D.HudFontCapHeight * px)),
+			size .. ": the coin's side, never under CoinMin"
+		)
 		eq(m.top + m.icon, math.round((1 - D.HudFontDescent) * px), size .. ": its foot on the baseline")
 		truthy(m.top >= 0, size .. ": inside the line")
 		eq(m.space, D.HudFontSpace * px, size .. ": a space")
-		eq(m.gap, D.AmountIconGap * px, size .. ": the coin's gap")
+		eq(m.gap, D.TightGap, size .. ": the coin's gap")
 	end
 end)
 

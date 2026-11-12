@@ -8,7 +8,8 @@
 --       order: { packs, moments, eclipse } key lists (orderOf Kit.Store); inEclipse: the player is in ECLIPSE (a client
 --       hint: the server checks)
 --       passes: a Tile per Kit.Store.PassOrder pass, marked OWNED while held (no BUY then)
---       packs: a Tile per pack, marked with its bonus (StoreBonusFormat of StoreBonus_<key>); GIFT with view.canGift
+--       packs: a Tile per pack, marked with its bonus (StoreBonusFormat of StoreBonus_<key>), its line MOON amounts
+--       (PackLineFormat: its base and its bonus; its MOON alone without a bonus); GIFT with view.canGift
 --       moments: a Tile per moment; while the server's queue is full its mark is FULL, and a moment in order.eclipse
 --         reads ECLIPSE ONLY outside ECLIPSE: either status stands in for the price on the tile (the pane shows it) and
 --         the moment can't be bought from the tile's pane
@@ -135,6 +136,12 @@ local SOURCE = MoonPreviewRules.Source
 -- the Kit.MoonPanel key prefix of a pack's bonus MOON (StoreBonus_<pack key>)
 local BONUS_KEY = "StoreBonus_"
 
+-- a MOON amount worded with AmountAfterFormat ("1,500 MOON")
+local function afterAmount(n: number, T: MoonRules.Words): string
+	local figure = MoonRules.number(n, T.Thousands)
+	return AmountRules.amount(figure, string.format(T.AmountAfterFormat, figure))
+end
+
 local function has(list: { string }, key: string): boolean
 	return table.find(list, key) ~= nil
 end
@@ -176,9 +183,15 @@ local function packTiles(view: MoonRules.View, S: Config, T: MoonRules.Words, ke
 	for _, key in keys do
 		local t = tile(KIND.Pack, key, S.Packs[key], T)
 		local bonus = T[BONUS_KEY .. key]
+		local moon = S.Packs[key].Moon
 		if type(bonus) == "number" then
 			local figure = MoonRules.number(bonus, T.Thousands)
 			t.mark = AmountRules.amount(figure, string.format(T.StoreBonusFormat, figure), AmountRules.Sign.Plus)
+		end
+		if moon ~= nil and t.mark ~= nil then
+			t.line = string.format(T.PackLineFormat, afterAmount(moon - bonus, T), t.mark)
+		elseif moon ~= nil then
+			t.line = afterAmount(moon, T)
 		end
 		t.gift = t.sale and view.canGift
 		table.insert(tiles, t)
