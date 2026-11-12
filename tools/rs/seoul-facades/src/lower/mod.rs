@@ -12,7 +12,7 @@
 //!   lips, rails, closures and bands one solid);
 //! - [`prism`]: a solid prism its outline cut and extruded, a glass prism one panel per face, a loose quad a panel;
 //! - blobs are replaced ([`GameObject`]): a `tree()` blob by a tree, a park blob by the Sky Garden's plant, a canopy
-//!   by an umbrella.
+//!   by an umbrella; a seal's white grid bars by the seal's strokes ([`seal::stands_in`]), so they ship as no rows.
 //!
 //! The pieces' frame becomes plan space by [`Placement`] (the plan's section 7); the parts' frames are the rows'
 //! (`geom::frame`). [`section`] cuts a convex section into rectangles and right triangles, [`solid`] makes them boxes
@@ -40,6 +40,7 @@ pub use row::PartRow;
 
 use seoul_core::finishes::FinishKey;
 
+use crate::game::seal;
 use crate::names::{Builder, ElementId, Helper, Mat, game_object, keep_out, named_enum, question};
 use crate::study::{PieceTag, Prim, Tower};
 
@@ -69,9 +70,9 @@ pub fn blob_object(mat: Mat, tag: &PieceTag) -> Result<(GameObject, Family)> {
     }
 }
 
-/// Lowers one tower: its boxes (coincident ones merged), its primitives and its blobs, each to rows in the element
-/// `element_of` gives its tag, each part's finish `finish` of its material. An unmapped piece, a part outside the
-/// limits or totals that differ from stage 1's are errors.
+/// Lowers one tower: its boxes (coincident ones merged; a seal's white grid replaced, with no rows), its primitives and
+/// its blobs, each to rows in the element `element_of` gives its tag, each part's finish `finish` of its material. An
+/// unmapped piece, a part outside the limits or totals that differ from stage 1's are errors.
 pub fn lower(
     t: &Tower,
     prims: &[Prim],
@@ -83,7 +84,14 @@ pub fn lower(
     let mut report = MapReport::new(place.tower);
     let rows_out = MapOutcome::Rows;
 
-    let (kept, merged) = boxes::merge(&boxes::study_boxes(t));
+    let (grid, study): (Vec<_>, Vec<_>) = boxes::study_boxes(t)
+        .into_iter()
+        .partition(|b| seal::stands_in(b.mat, &b.tag));
+    for b in &grid {
+        let outcome = MapOutcome::Replaced(GameObject::Seal);
+        report.add(Family::SealGrid, outcome, 1, 0, Gap::default(), b.tag);
+    }
+    let (kept, merged) = boxes::merge(&study);
     for b in &kept {
         let row = PartRow::of(&boxes::solid(b, place)?, &finish(b.mat), b.tag)?;
         rows.entry(element_of(&b.tag)).or_default().push(row);

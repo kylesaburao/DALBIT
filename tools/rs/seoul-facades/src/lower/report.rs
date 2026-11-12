@@ -49,6 +49,8 @@ named_enum! {
         Quad => "quad",
         /// A quad with no area: nothing.
         ZeroArea => "zero-area",
+        /// A bar of a seal's white grid, replaced by the seal's strokes ([`crate::game::seal::stands_in`]).
+        SealGrid => "seal-grid",
         /// A study `tree()` blob, replaced by a tree.
         TreeBlob => "tree-blob",
         /// A park blob, replaced by the Sky Garden's plant or rock.

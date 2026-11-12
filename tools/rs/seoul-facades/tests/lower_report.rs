@@ -229,6 +229,30 @@ fn blobs_take_their_game_objects_and_an_unknown_blob_is_an_error() {
 }
 
 #[test]
+fn the_seals_white_grid_is_replaced_and_its_red_block_ships() {
+    let p = place(TowerKey::Gust, 29.072);
+    let block = tag(Builder::Gust, Helper::Seal, 0);
+    let grid = tag(Builder::Gust, Helper::Seal, 1);
+    let mut t = Tower::new();
+    t.boxes.entry(Mat::Seal).push(Tagged {
+        piece: matrix([0.0, 300.0, 0.0], 0.0, [80.0, 80.0, 2.0]),
+        tag: block,
+    });
+    t.boxes.entry(Mat::White).push(Tagged {
+        piece: matrix([0.0, 300.0, 1.5], 0.0, [60.0, 4.0, 1.0]),
+        tag: grid,
+    });
+    t.count = 2;
+    let out = lower(&t, &[], &p, &finish, &element).unwrap();
+    assert!(!out.rows.contains_key(&element(&grid)), "the grid ships no rows");
+    assert_eq!(out.rows[&element(&block)].len(), 1, "the red block ships as one part");
+    let line = &out.report.families[&Family::SealGrid];
+    assert_eq!(line.outcome, MapOutcome::Replaced(GameObject::Seal));
+    assert_eq!((line.pieces, line.parts), (1, 0));
+    assert_eq!(out.report.families[&Family::Box].pieces, 1);
+}
+
+#[test]
 fn a_part_outside_the_limits_is_an_error() {
     let p = place(TowerKey::Gust, 29.072);
     for (s, thin) in [([0.1, 10.0, 10.0], true), ([3000.0, 10.0, 10.0], false)] {
