@@ -84,7 +84,8 @@ named_enum! {
     pub enum StudyFn {
         /// The study's random numbers (`study::rng`).
         Rnd => "rnd",
-        /// V8's `Math.hypot` and `Math.round` as the study calls them (`study::jsmath`).
+        /// `Math.hypot` and `Math.round` as the study calls them (`study::jsmath`): hypot is Rust's plain
+        /// `f64::hypot`, round takes halves toward +infinity as JS does.
         MathHypot => "Math.hypot",
         /// three.js r128's `Matrix4` as the study composes it (`study::mat4`).
         Matrix4 => "THREE.Matrix4",

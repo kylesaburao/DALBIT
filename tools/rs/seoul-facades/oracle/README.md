@@ -18,6 +18,10 @@ sources, which the sampler checks against each other:
     blocks as `JSON.stringify` writes the study's own objects). `tris.js`: prints each tower's triangle counts. `rooms.js`: writes `rooms.json`, the three lit-room textures
     as cell grids (its header comment gives the cell letters).
   - `geom.js`: prints the study's derived massing (tiers, plant floors, polygons, edge lengths) for the kernel's tests.
+  - `kernel_ref.js`: runs the study's kernel (html lines 74 to 133 and `stack`, 411 to 419) on the towers' setup
+    inputs and writes `kernel_{rng,math,mat4,poly}.json` (the first draws, `Math.round`, `Math.hypot` and `Math.pow`
+    cases, `Matrix4` compositions as `boxW` and `fbox` make them, and every plan polygon, offset, clip and stack),
+    which the `kernel_*` tests read.
 
 ## Rerun
 
@@ -27,7 +31,8 @@ Never from inside the repo and never with network; node is `/Users/kyle/.nvm/ver
 1. `git -C <repo> show eeda0bd9d:docs/detail-notes/64/facade-3d.html > <scratch>/facade-3d.html`
 2. From `<scratch>`: `node <crate>/oracle/harness.js <scratch>/facade-3d.html <scratch>/out` (both arguments required;
    it prints the seeds, counts and the rooms' tallies). `node <crate>/oracle/geom.js <scratch>/facade-3d.html` prints
-   the massing.
+   the massing. `node <crate>/oracle/kernel_ref.js <scratch>/facade-3d.html <scratch>/kernel` writes the kernel's
+   fixtures; copy `<scratch>/kernel/kernel_*.json` to `tests/fixtures/`.
 3. The exports: `<scratch>/export/{gate,gust,needle,lit}.json` from the spec's `#export` view.
 4. From `tools/rs`:
    - `SEOUL_FACADES_EXPORT=<scratch>/export SEOUL_FACADES_HARNESS=<scratch>/out cargo test -p seoul-facades --
