@@ -8868,7 +8868,14 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               MixConfig.B2b.GuestOffsetStuds beside it on their deck's side (A
               left, B right), facing the same way (MixLineSpot.stand,
               MixLineStand; not moved while dead or riding a lift car), so the
-              room sees who is DJing and the on-air stamp runs. When the house
+              room sees who is DJing and the on-air stamp runs. At a handover
+              the outgoing DJ first steps MixConfig.Handover.RearStuds back
+              from DJ_SPOT, away from DJ_FRONT, off the plinth to the booth's
+              rear before the south glass (MixLineSpot.Side.Rear), and an
+              outgoing guest as far back on their deck's side (RearLeft,
+              RearRight), then the incoming DJ stands on DJ_SPOT; nobody shares
+              the spot, and the outgoing pair keep the read-only panel until
+              their song ends. When the house
               holds the decks after a turn and nobody is on them, called or
               waiting, the hall is released at the held deck's end
               (MixHallRelease): Playlists.release, and the claim is given
