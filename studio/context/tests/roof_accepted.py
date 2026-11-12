@@ -78,14 +78,13 @@ SKIN_SUITES = (SUITE_ROOF, SUITE_SKIN)
 
 ENTRIES: tuple[Accepted, ...] = (
     Accepted(K_LATTICE,
-             "(17 inside: [(8482, 333, 0.12325811366690687), (8482, 334, 0.07309264836112561), (8482, 335, "
-             "0.07336278438151567), (8482, 336, 0.046520678461035914), (8483, 336, 0.07373819813551563), (8483, 337, "
+             "(17 inside: [(9556, 333, 0.12325811366690687), (9556, 334, 0.07309264836112561), (9556, 335, "
+             "0.07336278438151567), (9556, 336, 0.046520678461035914), (9557, 336, 0.07373819813551563), (9557, 337, "
              "0.07422369266419082)])",
              LATTICE_SUITES),
     Accepted(K_SKIN_COVER,
              "4 of 251509 samples 1 apart uncovered (more than 0.5 inside the outline, 0.05 from a part): (1526.5, "
-             "-416.0), (1530.5, -411.0), (1531.5, -410.0), (1531.5, -409.0); 17438 left open round a kit tower's fin "
-             "(seoul_roof_fin_holes)",
+             "-416.0), (1530.5, -411.0), (1531.5, -410.0), (1531.5, -409.0)",
              SKIN_SUITES),
     Accepted(K_SKIN_JOINTS,
              "the widest opens 0.608 studs (at most 0.1; 28 wider, at most 0.508 within 58 of a mouth spring: brief "
@@ -93,29 +92,29 @@ ENTRIES: tuple[Accepted, ...] = (
              SKIN_SUITES),
     Accepted(K_SKIN_IN_SKIN,
              "0.01 studs (67 pairs, at most 65 within 62.6 of a mouth spring: brief 46 item 26; the deepest 0.200, "
-             "the first [(4141, 4183, 0.14666399076418202), (4181, 4183, 0.13344276811324107), (4221, 4265, "
-             "0.046907239969982584), (4266, 4310, 0.032057558407359465), (4535, 4579, 0.09390142974984883)]; 0.7, "
+             "the first [(5214, 5256, 0.14666399076418202), (5254, 5256, 0.13344276811324107), (5294, 5338, "
+             "0.046907239969982584), (5339, 5383, 0.032057558407359465), (5608, 5652, 0.09390142974984883)]; 0.7, "
              "8.2 and 28.6 studs from the nearest mouth spring, at least 249.4 from the root)",
              SKIN_SUITES),
     Accepted(K_EDGES_SKIN,
              "3 interpenetrations over 0.01, 3 of them skin plates (at most 2, within 51.5 of a mouth spring: brief "
-             "46 item 26) (first [(508, 39528, 0.20000000000004547), (509, 39528, 0.0479443477249788), (511, 39528, "
+             "46 item 26) (first [(508, 43718, 0.20000000000004547), (509, 43718, 0.0479443477249788), (511, 43718, "
              "0.07709175376339772)])",
              (SUITE_ROOF,)),
     Accepted(K_OUTSIDE_GUST,
-             "least 0.001 studs outside its outline (seoul_roof_spines row 719; at most 0.01 in), off the seats "
-             "least 1.957 studs (seoul_roof_skin row 34135) (the slot 2)",
+             "least 0.001 studs outside its outline (seoul_roof_spines row 1378; at most 0.01 in), off the seats "
+             "least 1.957 studs (seoul_roof_skin row 38226) (the slot 2)",
              (SUITE_ROOF,)),
     Accepted(K_OUTSIDE_SKY_GATE,
-             "least 1.957 studs outside its outline (seoul_roof_skin row 41012; at most 0.01 in), off the seats "
-             "least 1.957 studs (seoul_roof_skin row 41012) (the slot 2)",
+             "least 0.001 studs outside its outline (seoul_roof_spines row 2755; at most 0.01 in), off the seats "
+             "least 1.957 studs (seoul_roof_skin row 45187) (the slot 2)",
              (SUITE_ROOF,)),
     Accepted(K_INTERPENETRATION,
-             "322 offending pairs among 41983 box and wedge rows (5717 cylinders and balls skipped; tolerance "
-             "0.01), 74 past the figures of brief 46 item 26: seoul_roof_deck x seoul_roof_skin 248, "
+             "324 offending pairs among 46319 box and wedge rows (6417 cylinders and balls skipped; tolerance "
+             "0.01), 74 past the figures of brief 46 item 26: seoul_roof_deck x seoul_roof_skin 250, "
              "seoul_roof_skin x seoul_roof_skin 67, seoul_roof_ribs x seoul_roof_skin 4, seoul_roof_edges x "
-             "seoul_roof_skin 3; e.g. rows 11881 and 38671 (0.1295), rows 11882 and 38626 (0.2000), rows 11882 and "
-             "38671 (0.2000), rows 11883 and 38674 (0.0731), rows 25676 and 32193 (0.0926) studs",
+             "seoul_roof_skin 3; e.g. rows 13701 and 42846 (0.1295), rows 13702 and 42801 (0.2000), rows 13702 and "
+             "42846 (0.2000), rows 13703 and 42849 (0.0731), rows 28542 and 36112 (0.0106) studs",
              (SUITE_ROOF,)),
 )
 
