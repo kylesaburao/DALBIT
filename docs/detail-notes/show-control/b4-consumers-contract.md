@@ -82,7 +82,7 @@ music.TimePosition.
 - Existing APIs stay as they are; add beat-domain siblings beside them. Off-switch path = today's code, unchanged.
 - New files start at 0 on every gate count. No gate tampering of any kind (CLAUDE.md "Gate tampering is forbidden").
 - No deletes or renames of mapped files. No `git stash`. Write only in your own worktree or the scratchpad.
-- No heavy runs: only `python3 studio/gates/run_suites.py --only <suite>` for your suites, and per-file luau-lsp /
+- No heavy runs: only `tools/rs/bin/run_suites --only <suite>` for your suites, and per-file luau-lsp /
   selene / StyLua on your changed files (CLAUDE.md "luau-lsp"), no new diagnostic. Long runs in background with a
   Monitor that runs its own job and ends on DONE.
 - Never touch Studio, HttpEnabled, or load code over HTTP.
