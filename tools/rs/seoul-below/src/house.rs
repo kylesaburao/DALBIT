@@ -19,6 +19,12 @@ pub const DOOR_W_SINGLE: f64 = 8.0;
 pub struct House {
     /// `CLEAR_PRIMARY`: a primary route's clear width (`Plan.luau`), the shaft's set-back behind a tower door.
     pub clear_primary: f64,
+    /// `CLEAR_AISLE`: an aisle's clear width (`Plan.luau`), the heads' set-in from the hall's outline.
+    pub clear_aisle: f64,
+    /// `SVC_SHAFT`: the house's service lift (`Plan.SVC_LIFT`, x0, y0, x1, y1) across its door face and deep.
+    pub svc_shaft: (f64, f64),
+    /// `Kit.Detail.JOINT_TOL`: the tolerance a rotated door zone's touch takes.
+    pub joint_tol: f64,
     /// `DOOR_H`.
     pub door_h: f64,
     /// `DOOR_LEAF_T`.
@@ -92,8 +98,22 @@ impl House {
         let d = |n: &str| kit.number(&[DETAIL, n]);
         let (door_h, casing_w) = (p("DOOR_H")?, d("CASING_W")?);
         let fit_off = d("SKIRTING_D")?.max(d("RECESS")?);
+        let svc = kit
+            .list(&[PLAN, "SVC_LIFT"])?
+            .iter()
+            .map(|v| match v {
+                kit::Value::Number(n) => Ok(*n),
+                _ => Err(crate::error::page("Plan.SVC_LIFT isn't four numbers")),
+            })
+            .collect::<Result<Vec<f64>>>()?;
+        let [x0, y0, x1, y1] = svc.as_slice() else {
+            return Err(crate::error::page("Plan.SVC_LIFT isn't four numbers"));
+        };
         Ok(Self {
             clear_primary: p("CLEAR_PRIMARY")?,
+            clear_aisle: p("CLEAR_AISLE")?,
+            svc_shaft: (y1 - y0, x1 - x0),
+            joint_tol: d("JOINT_TOL")?,
             door_h,
             door_leaf_t: p("DOOR_LEAF_T")?,
             avatar_h: p("AVATAR_H")?,
