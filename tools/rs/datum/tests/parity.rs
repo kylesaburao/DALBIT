@@ -1,5 +1,5 @@
 //! Parity for the port of `studio/context/context_plan.py`: every ported value and the helpers' results on fixed
-//! inputs must match the committed snapshot (`support/snapshot.rs` gives its path and line format) line for line,
+//! inputs must match the committed snapshot (`support/reference.rs` gives its path and line format) line for line,
 //! floats bit for bit. The snapshot is datum's own output: a change to a ported value fails here until the snapshot is
 //! rewritten with `CARGO_BUILD_JOBS=2 cargo test -p datum --test parity -- --ignored bless_snapshot`. `P`'s values stay
 //! out of it, so a Plan.luau export doesn't fail it; datum must read every name `plan_scalars()` takes from Plan.luau.
@@ -7,7 +7,7 @@
 //! [`SKIPPED`], so a new Python name fails too. No Python runs.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-#[path = "support/snapshot.rs"]
+#[path = "support/reference.rs"]
 mod snapshot;
 
 use std::collections::BTreeSet;
