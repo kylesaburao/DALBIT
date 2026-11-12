@@ -12,6 +12,7 @@ use poly::{Box2, Rect};
 use crate::consts::base::{D_LAWN_RING, D_PLAZA_R, D_TILE_T};
 use crate::consts::geom::MIN_PIECE;
 use crate::consts::landscape::LAWN_RUN_EPS;
+use crate::error::SiteError;
 use crate::facts::PlanRect;
 use crate::facts::Surface;
 use crate::fills::plaza::courses::{LAWN_STRIP, grid_arc};
@@ -34,7 +35,7 @@ pub fn keep_out(s: &SiteView, rules: &Rules) -> Vec<Vec<Vec2>> {
         .district_boxes
         .iter()
         .chain(&s.block_boxes)
-        .map(|b| box2(b).grow(rules.joint).corners().to_vec())
+        .map(|b| box2(b).grow(rules.paving.joint).corners().to_vec())
         .collect();
     out.extend(s.solid_parts.iter().map(|p| ccw(p)));
     out
@@ -42,14 +43,13 @@ pub fn keep_out(s: &SiteView, rules: &Rules) -> Vec<Vec<Vec2>> {
 
 /// The lawn strips' y bands (`lawn_rows`): the strip grid from the site's south edge and every axis-aligned keep-out's
 /// y edges (so the strips meet them flush), edges within `BAND_EPS` of the last kept one a single break.
-#[must_use]
-pub fn rows(s: &SiteView, rules: &Rules) -> Vec<(f64, f64)> {
+pub fn rows(s: &SiteView, rules: &Rules) -> Result<Vec<(f64, f64)>, SiteError> {
     let (y0, y1) = (s.frame().bounds[1], s.frame().bounds[3]);
     let mut edges: Vec<f64> = s
         .district_boxes
         .iter()
         .chain(&s.block_boxes)
-        .flat_map(|b| [b[1] - rules.joint, b[3] + rules.joint])
+        .flat_map(|b| [b[1] - rules.paving.joint, b[3] + rules.paving.joint])
         .collect();
     if let Some(e) = s.frame().east {
         edges.extend([e[1], e[3]]);
@@ -62,7 +62,7 @@ pub fn rows(s: &SiteView, rules: &Rules) -> Vec<(f64, f64)> {
             cuts.push(y);
         }
     }
-    let strip = grid_arc(rules, LAWN_STRIP);
+    let strip = grid_arc(rules, LAWN_STRIP)?;
     let mut ys: Vec<f64> = poly::spans::frange(y0, y1, strip)
         .into_iter()
         .filter(|y| cuts.iter().all(|c| (y - c).abs() >= MIN_PIECE))
@@ -71,7 +71,7 @@ pub fn rows(s: &SiteView, rules: &Rules) -> Vec<(f64, f64)> {
         .collect();
     ys.sort_by(f64::total_cmp);
     ys.dedup();
-    ys.windows(2).map(|w| (w[0], w[1])).collect()
+    Ok(ys.windows(2).map(|w| (w[0], w[1])).collect())
 }
 
 fn turf(rect: Rect, z: (f64, f64)) -> Slab {
@@ -88,19 +88,18 @@ fn turf(rect: Rect, z: (f64, f64)) -> Slab {
 }
 
 /// `site.lawn.main`: the strips and the ring (`lawn`).
-#[must_use]
-pub fn lawn(s: &SiteView, rules: &Rules) -> Vec<Slab> {
+pub fn lawn(s: &SiteView, rules: &Rules) -> Result<Vec<Slab>, SiteError> {
     let x0 = s.frame().bounds[0];
-    let z = -(D_TILE_T + rules.set);
-    let big_r = D_PLAZA_R + rules.joint;
+    let z = -(D_TILE_T + rules.paving.set);
+    let big_r = D_PLAZA_R + rules.paving.joint;
     let keep = keep_out(s, rules);
     let c = s.root;
     let mut out = Vec::new();
-    for (ya, yb) in rows(s, rules) {
+    for (ya, yb) in rows(s, rules)? {
         let mut cuts: Vec<(f64, f64)> = keep
             .iter()
             .filter_map(|p| poly::band::band_overlap_xrange(p, ya, yb))
-            .map(|(a, b)| (a - rules.joint, b + rules.joint))
+            .map(|(a, b)| (a - rules.paving.joint, b + rules.paving.joint))
             .collect();
         let dy = if ya <= c.y && c.y <= yb {
             0.0
@@ -121,20 +120,20 @@ pub fn lawn(s: &SiteView, rules: &Rules) -> Vec<Slab> {
                     (yb - ya) / 2.0,
                     0.0,
                 );
-                out.push(turf(r, (rules.road_z, z)));
+                out.push(turf(r, (rules.paving.road_z, z)));
                 a = e;
             }
         }
     }
     let r1 = big_r + D_LAWN_RING;
-    let n = chords(r1, rules.grid);
+    let n = chords(r1, rules.paving.grid);
     let keep_refs = polys(&keep);
-    for p in ring_pieces(s, big_r, r1 + sag(r1, n), rules.grid, 0.0, true) {
+    for p in ring_pieces(s, big_r, r1 + sag(r1, n), rules.paving.grid, 0.0, true) {
         #[allow(clippy::cast_precision_loss)]
-        let lv = rules.set * (1 + p.i % 2) as f64;
-        for q in cut_round(&[p.rect], &keep_refs, rules.joint, MIN_PIECE) {
-            out.push(turf(q, (rules.road_z - lv, z - lv)));
+        let lv = rules.paving.set * (1 + p.i % 2) as f64;
+        for q in cut_round(&[p.rect], &keep_refs, rules.paving.joint, MIN_PIECE) {
+            out.push(turf(q, (rules.paving.road_z - lv, z - lv)));
         }
     }
-    out
+    Ok(out)
 }

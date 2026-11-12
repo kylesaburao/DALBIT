@@ -29,10 +29,10 @@ pub fn id(key: &str) -> Result<NodeId, SiteError> {
 pub fn layout(key: &str, s: &SiteView, rules: &Rules) -> Result<(&'static str, Vec<Slab>), SiteError> {
     let [paving, kerb, bed, foot, collar] = ids::PLAZA_COURSES;
     Ok(match key {
-        k if k == paving => (role::PLAZA_PAVING, courses::paving(s, rules)),
-        k if k == kerb => (role::PLAZA_KERB, courses::kerb(s, rules)),
+        k if k == paving => (role::PLAZA_PAVING, courses::paving(s, rules)?),
+        k if k == kerb => (role::PLAZA_KERB, courses::kerb(s, rules)?),
         k if k == bed => (role::PLAZA_BED, courses::bed(s, rules)),
-        k if k == foot => (role::DRUM_FOOT, courses::foot(s, rules)),
+        k if k == foot => (role::DRUM_FOOT, courses::foot(s, rules)?),
         k if k == collar => (role::COLUMN_COLLAR, courses::collars(s, rules)),
         other => return Err(SiteError::Name(format!("no plaza course {other:?}"))),
     })

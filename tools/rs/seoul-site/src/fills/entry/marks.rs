@@ -40,7 +40,7 @@ fn mark(
 /// drum (`entry_borders`).
 #[must_use]
 pub fn borders(f: &EntryFrame, rules: &Rules) -> Vec<Slab> {
-    let ([y0, y1], c, j) = (f.y, f.c, rules.joint);
+    let ([y0, y1], c, j) = (f.y, f.c, rules.paving.joint);
     let w = D_BORDER;
     let outer = D_PLAZA_R + D_LAWN_RING;
     let inner = f.rin;
@@ -86,7 +86,7 @@ fn plate_dims() -> ([f64; 2], f64, f64, f64) {
 #[must_use]
 pub fn plate_x(rules: &Rules, x0: f64) -> (f64, f64) {
     let (_, _, plate_d, _) = plate_dims();
-    let xp0 = x0 + rules.grid * PLATE_SET_IN_GRIDS;
+    let xp0 = x0 + rules.paving.grid * PLATE_SET_IN_GRIDS;
     (xp0, xp0 + plate_d)
 }
 
@@ -144,7 +144,7 @@ pub fn axis(f: &EntryFrame, rules: &Rules) -> Vec<Slab> {
     let cy = f.c.y;
     let (ip0, ip1) = plate_x(rules, f.x0);
     let x1 = f.east(cy, cy);
-    [(f.x0, ip0 - rules.joint), (ip1 + rules.joint, x1)]
+    [(f.x0, ip0 - rules.paving.joint), (ip1 + rules.paving.joint, x1)]
         .into_iter()
         .filter(|(a, b)| b - a > MIN_PIECE)
         .map(|(a, b)| {

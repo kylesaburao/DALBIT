@@ -10,12 +10,10 @@ use crate::consts::geom::MIN_PIECE;
 use crate::facts::PieceRow;
 use crate::facts::Surface;
 use crate::fills::plaza::slab::{Rules, Slab, boulevard};
+use crate::names::rows::family;
 use crate::names::rows::finish as look;
-use crate::names::rows::{PIECE_KINDS, family};
+use crate::pieces::kinds::BOLLARD;
 use crate::primaries::view::SiteView;
-
-/// The bollard's piece kind (`BOLLARD`).
-const BOLLARD: &str = PIECE_KINDS[4];
 
 /// The entry plaza's frame: where its paving starts (`x0`), the boulevard's edges and the drum's edge less a joint.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -37,10 +35,10 @@ impl EntryFrame {
     #[must_use]
     pub fn new(s: &SiteView, rules: &Rules) -> Self {
         Self {
-            x0: s.facts.block.boulevard_end_x + rules.joint / 2.0,
+            x0: s.facts.block.boulevard_end_x + rules.paving.joint / 2.0,
             y: boulevard(s),
             c: s.root,
-            rin: s.drum_r + rules.joint,
+            rin: s.drum_r + rules.paving.joint,
             walk_w: s.frame().walk_w,
         }
     }
@@ -57,14 +55,20 @@ impl EntryFrame {
     }
 }
 
-/// A grid line's width: a band on every `band_every`th line from `reference`, else a joint (`line_w`).
+/// Whether the grid line at `v` is a band: every `band_every`th line from `reference` (`line_w(v, ref) == BAND`).
+#[must_use]
+pub fn is_band(rules: &Rules, v: f64, reference: f64) -> bool {
+    let k = ((v - reference) / rules.paving.grid).round_ties_even();
+    k.rem_euclid(f64::from(rules.paving.band_every)) == 0.0
+}
+
+/// A grid line's width: a band's on a band line, else a joint's (`line_w`).
 #[must_use]
 pub fn line_w(rules: &Rules, v: f64, reference: f64) -> f64 {
-    let k = ((v - reference) / rules.grid).round_ties_even();
-    if k.rem_euclid(f64::from(rules.band_every)) == 0.0 {
-        rules.band
+    if is_band(rules, v, reference) {
+        rules.paving.band
     } else {
-        rules.joint
+        rules.paving.joint
     }
 }
 
@@ -92,7 +96,7 @@ fn whole(x: f64) -> i64 {
 #[must_use]
 pub fn paving(f: &EntryFrame, rules: &Rules) -> Vec<Slab> {
     let (x0, [y0, y1], cy) = (f.x0, f.y, f.c.y);
-    let (g, j) = (rules.grid, rules.joint);
+    let (g, j) = (rules.paving.grid, rules.paving.joint);
     let span = whole((y1 - y0) / g) + 1;
     let mut ys = vec![y0, y1];
     for k in -span..=span {
@@ -124,10 +128,10 @@ pub fn paving(f: &EntryFrame, rules: &Rules) -> Vec<Slab> {
         let xe = f.east(ya, yb);
         let (ym, hy) = ((ya + yb) / 2.0, (yb - ya) / 2.0);
         #[allow(clippy::cast_precision_loss)]
-        let step = rules.set * (jr % 2) as f64;
+        let step = rules.paving.set * (jr % 2) as f64;
         out.push(tile(
             Rect::new(Vec2::new((x0 + xe) / 2.0, ym), (xe - x0) / 2.0, hy, 0.0),
-            (rules.road_z, -D_TILE_T - step),
+            (rules.paving.road_z, -D_TILE_T - step),
             look::F_BED,
             None,
             true,
@@ -144,16 +148,21 @@ pub fn paving(f: &EntryFrame, rules: &Rules) -> Vec<Slab> {
                 let r = Rect::new(Vec2::new((xa + xb) / 2.0, ym), (xb - xa) / 2.0, hy, 0.0);
                 out.push(tile(r, (-D_TILE_T, 0.0), look::F_SLAB, Some(Surface::Pave), false));
             }
-            if i > 0 && line_w(rules, xs[i], x0) == rules.band && xs[i] + rules.band / 2.0 < xe {
-                let r = Rect::new(Vec2::new(xs[i], ym), rules.band / 2.0, hy, 0.0);
+            if i > 0 && is_band(rules, xs[i], x0) && xs[i] + rules.paving.band / 2.0 < xe {
+                let r = Rect::new(Vec2::new(xs[i], ym), rules.paving.band / 2.0, hy, 0.0);
                 out.push(tile(r, (-D_TILE_T, 0.0), look::F_BAND, Some(Surface::Pave), false));
             }
         }
     }
     for &y in &ys[1..last] {
-        if line_w(rules, y, cy) == rules.band {
-            let xe = f.east(y - rules.band / 2.0, y + rules.band / 2.0);
-            let r = Rect::new(Vec2::new((x0 + xe) / 2.0, y), (xe - x0) / 2.0, rules.band / 2.0, 0.0);
+        if is_band(rules, y, cy) {
+            let xe = f.east(y - rules.paving.band / 2.0, y + rules.paving.band / 2.0);
+            let r = Rect::new(
+                Vec2::new((x0 + xe) / 2.0, y),
+                (xe - x0) / 2.0,
+                rules.paving.band / 2.0,
+                0.0,
+            );
             out.push(tile(r, (-D_TILE_T, 0.0), look::F_BAND, Some(Surface::Pave), false));
         }
     }
@@ -185,16 +194,23 @@ pub fn bollards(f: &EntryFrame) -> Vec<PieceRow> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fills::path::Paving;
 
     fn rules() -> Rules {
-        Rules {
+        let paving = Paving {
             joint: 0.1,
             grid: 8.0,
             band: 1.0,
             band_every: 2,
             road_z: -0.5,
-            max_part: 2048.0,
             set: 0.02,
+            tile_t: D_TILE_T,
+            frame: 6.0,
+            min_piece: MIN_PIECE,
+        };
+        Rules {
+            paving,
+            max_part: 2048.0,
             brass_w: 0.25,
         }
     }
@@ -202,9 +218,8 @@ mod tests {
     #[test]
     fn every_second_line_from_the_reference_is_a_band() {
         let r = rules();
-        assert_eq!(line_w(&r, 100.0, 100.0), r.band);
-        assert_eq!(line_w(&r, 108.0, 100.0), r.joint);
-        assert_eq!(line_w(&r, 84.0, 100.0), r.band);
-        assert_eq!(line_w(&r, 92.0, 100.0), r.joint);
+        assert!(is_band(&r, 100.0, 100.0) && is_band(&r, 84.0, 100.0));
+        assert!(!is_band(&r, 108.0, 100.0) && !is_band(&r, 92.0, 100.0));
+        assert!((line_w(&r, 108.0, 100.0) - r.paving.joint).abs() < f64::EPSILON);
     }
 }

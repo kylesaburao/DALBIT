@@ -7,6 +7,7 @@ use poly::Rect;
 use crate::error::SiteError;
 use crate::facts::{District, Surface};
 use crate::fills::out::{Course, Out};
+use crate::fills::path::Paving;
 use crate::primaries::view::SiteView;
 
 /// One part a course lays (`Out.box`'s arguments).
@@ -30,23 +31,13 @@ pub struct Slab {
     pub base: bool,
 }
 
-/// The house values the courses are laid by.
+/// The house values the courses are laid by: the paths' [`Paving`], the part length and the brass line.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rules {
-    /// `JOINT` (DistrictPlan `PLACES.D.joint_w`).
-    pub joint: f64,
-    /// `GRID` (`PLACES.D.joint_step`).
-    pub grid: f64,
-    /// `BAND` (`PLACES.D.band_w`).
-    pub band: f64,
-    /// `BAND_EVERY` (`PLACES.D.band_every`).
-    pub band_every: u32,
-    /// `ROAD_Z` (`GROUND.D.road_z`).
-    pub road_z: f64,
+    /// The paving (`JOINT`, `GRID`, `BAND`, `BAND_EVERY`, `ROAD_Z`, `SET`).
+    pub paving: Paving,
     /// `MAX_PART` (`GROUND.D.max_part`).
     pub max_part: f64,
-    /// `SET` (Kit.Detail `COPLANAR_SET`).
-    pub set: f64,
     /// `BRASS_W` (Kit.Detail `BRASS_LINE`).
     pub brass_w: f64,
 }
@@ -56,21 +47,16 @@ impl Rules {
     #[must_use]
     pub fn new(district: &District, set: f64, brass_w: f64) -> Self {
         Self {
-            joint: district.joint,
-            grid: district.grid,
-            band: district.band,
-            band_every: district.band_every,
-            road_z: district.road_z,
+            paving: Paving::new(district, set),
             max_part: district.max_part,
-            set,
             brass_w,
         }
     }
 
-    /// The top of overlay layer `n`: `n` coplanar steps over the paving (`L`).
+    /// The top of overlay layer `n` (`L(n)`).
     #[must_use]
     pub fn l(&self, n: u32) -> f64 {
-        f64::from(n) * self.set
+        self.paving.layer(n)
     }
 }
 

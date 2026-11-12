@@ -11,21 +11,23 @@ use crate::consts::base::layer::{L_COLLAR, L_FOOT};
 use crate::consts::base::{D_BED_ARC, D_BED_RING, D_COLLAR, D_FOOT, D_FRAME, D_PLAZA_R, D_TILE_T, GRID_MULTIPLES};
 use crate::consts::geom::MIN_PIECE;
 use crate::consts::landscape::BED_EDGE_EPS;
+use crate::error::SiteError;
 use crate::facts::Surface;
 use crate::fills::cut::tower_cut;
 use crate::fills::plaza::ring::{chords, ring_cut, ring_lines, ring_pieces, sag};
 use crate::fills::plaza::slab::{Rules, Slab, polys};
 use crate::names::rows::family;
 use crate::names::rows::finish as look;
-use crate::primaries::view::SiteView;
+use crate::primaries::view::{SiteView, poly_center};
 
-/// A `D` entry that is a multiple of the grid (`kerb_arc`, `foot_arc`, `band_arc`, `lawn_strip`), in studs.
-#[must_use]
-pub fn grid_arc(rules: &Rules, key: &str) -> f64 {
+/// A `D` entry that is a multiple of the grid (`kerb_arc`, `foot_arc`, `band_arc`, `lawn_strip`), in studs; an error
+/// for a key `GRID_MULTIPLES` doesn't hold.
+pub fn grid_arc(rules: &Rules, key: &str) -> Result<f64, SiteError> {
     GRID_MULTIPLES
         .iter()
         .find(|(k, _, _)| *k == key)
-        .map_or(rules.grid, |(_, _, m)| m * rules.grid)
+        .map(|(_, _, m)| m * rules.paving.grid)
+        .ok_or_else(|| SiteError::Name(format!("no grid multiple D[{key:?}]")))
 }
 
 /// `D["kerb_arc"]`'s key.
@@ -60,23 +62,26 @@ fn slab(
 /// The radii and widths of the ring's courses: the drum's edge less a joint, then each grid line with its width.
 fn courses(s: &SiteView, rules: &Rules) -> (Vec<f64>, Vec<f64>, Vec<(f64, bool)>) {
     let lines = ring_lines(s, rules);
-    let mut radii = vec![s.drum_r + rules.joint];
+    let mut radii = vec![s.drum_r + rules.paving.joint];
     radii.extend(lines.iter().map(|(rr, _)| *rr));
     let mut widths = vec![0.0];
-    widths.extend(lines.iter().map(|(_, b)| if *b { rules.band } else { rules.joint }));
+    widths.extend(
+        lines
+            .iter()
+            .map(|(_, b)| if *b { rules.paving.band } else { rules.paving.joint }),
+    );
     (radii, widths, lines)
 }
 
 /// `site.plaza.paving`: Stone slabs in polar courses on the grid, a Paving band at every band line (`plaza`).
-#[must_use]
-pub fn paving(s: &SiteView, rules: &Rules) -> Vec<Slab> {
+pub fn paving(s: &SiteView, rules: &Rules) -> Result<Vec<Slab>, SiteError> {
     let (radii, widths, lines) = courses(s, rules);
     let z = (-D_TILE_T, 0.0);
     let mut out = Vec::new();
     for k in 0..radii.len() - 1 {
         let (r0, r1) = (radii[k] + widths[k] / 2.0, radii[k + 1] - widths[k + 1] / 2.0);
-        for p in ring_pieces(s, r0, r1, rules.grid, rules.joint, false) {
-            for rect in ring_cut(s, rules, &p.rect, rules.joint) {
+        for p in ring_pieces(s, r0, r1, rules.paving.grid, rules.paving.joint, false) {
+            for rect in ring_cut(s, rules, &p.rect, rules.paving.joint) {
                 out.push(slab(
                     rect,
                     z,
@@ -88,18 +93,18 @@ pub fn paving(s: &SiteView, rules: &Rules) -> Vec<Slab> {
             }
         }
     }
-    let band_arc = grid_arc(rules, BAND_ARC);
+    let band_arc = grid_arc(rules, BAND_ARC)?;
     for (rr, is_band) in lines {
         if is_band {
             for p in ring_pieces(
                 s,
-                rr - rules.band / 2.0,
-                rr + rules.band / 2.0,
+                rr - rules.paving.band / 2.0,
+                rr + rules.paving.band / 2.0,
                 band_arc,
-                rules.joint,
+                rules.paving.joint,
                 false,
             ) {
-                for rect in ring_cut(s, rules, &p.rect, rules.joint) {
+                for rect in ring_cut(s, rules, &p.rect, rules.paving.joint) {
                     out.push(slab(
                         rect,
                         z,
@@ -112,25 +117,24 @@ pub fn paving(s: &SiteView, rules: &Rules) -> Vec<Slab> {
             }
         }
     }
-    out
+    Ok(out)
 }
 
 /// `site.plaza.kerb`: the dark-stone kerb ring at the plaza's edge (`plaza`).
-#[must_use]
-pub fn kerb(s: &SiteView, rules: &Rules) -> Vec<Slab> {
+pub fn kerb(s: &SiteView, rules: &Rules) -> Result<Vec<Slab>, SiteError> {
     let (radii, _, _) = courses(s, rules);
-    let last = radii.last().copied().unwrap_or(s.drum_r + rules.joint);
+    let last = radii.last().copied().unwrap_or(s.drum_r + rules.paving.joint);
     let mut out = Vec::new();
     let pieces = ring_pieces(
         s,
-        last + rules.joint / 2.0,
+        last + rules.paving.joint / 2.0,
         D_PLAZA_R,
-        grid_arc(rules, KERB_ARC),
-        rules.joint,
+        grid_arc(rules, KERB_ARC)?,
+        rules.paving.joint,
         false,
     );
     for p in pieces {
-        for rect in ring_cut(s, rules, &p.rect, rules.joint) {
+        for rect in ring_cut(s, rules, &p.rect, rules.paving.joint) {
             out.push(slab(
                 rect,
                 (-D_TILE_T, 0.0),
@@ -141,7 +145,7 @@ pub fn kerb(s: &SiteView, rules: &Rules) -> Vec<Slab> {
             ));
         }
     }
-    out
+    Ok(out)
 }
 
 /// `site.plaza.bed`: the joint bed under the ring, overlapping outer-chord pieces at four tops by ring and piece
@@ -154,20 +158,20 @@ pub fn bed(s: &SiteView, rules: &Rules) -> Vec<Slab> {
     let mut long = vec![s.entry_band.as_slice()];
     long.extend(polys(&s.long_blocks));
     let mut out = Vec::new();
-    let (mut r, mut k) = (s.drum_r + rules.joint, 0_u32);
+    let (mut r, mut k) = (s.drum_r + rules.paving.joint, 0_u32);
     while r < D_PLAZA_R - BED_EDGE_EPS {
         let r1 = D_PLAZA_R.min(r + D_BED_RING);
         let n = chords(r1, D_BED_ARC);
         for p in ring_pieces(s, r, D_PLAZA_R.min(r1 + sag(r1, n)), D_BED_ARC, 0.0, true) {
             #[allow(clippy::cast_precision_loss)]
-            let lv = ((k % 2) * 2 + (p.i % 2) as u32) as f64 * rules.set;
-            let cut = clip_all(&p.rect, &long, rules.joint, MIN_PIECE);
-            for piece in tower_cut(cut.as_ref(), &parts, rules.joint) {
-                let carved = carve_all(&[piece], &columns, rules.joint, MIN_PIECE);
-                for q in fit_all(&carved, &small, rules.joint, D_FRAME, MIN_PIECE) {
+            let lv = ((k % 2) * 2 + (p.i % 2) as u32) as f64 * rules.paving.set;
+            let cut = clip_all(&p.rect, &long, rules.paving.joint, MIN_PIECE);
+            for piece in tower_cut(cut.as_ref(), &parts, rules.paving.joint) {
+                let carved = carve_all(&[piece], &columns, rules.paving.joint, MIN_PIECE);
+                for q in fit_all(&carved, &small, rules.paving.joint, D_FRAME, MIN_PIECE) {
                     out.push(slab(
                         q,
-                        (rules.road_z - lv, -D_TILE_T - lv),
+                        (rules.paving.road_z - lv, -D_TILE_T - lv),
                         look::F_BED,
                         family::PLAZA_BED,
                         None,
@@ -184,16 +188,15 @@ pub fn bed(s: &SiteView, rules: &Rules) -> Vec<Slab> {
 
 /// `site.plaza.foot`: the dark-stone foot course round the drum's foot and the brass line on its outer edge
 /// (`foot_course`).
-#[must_use]
-pub fn foot(s: &SiteView, rules: &Rules) -> Vec<Slab> {
+pub fn foot(s: &SiteView, rules: &Rules) -> Result<Vec<Slab>, SiteError> {
     let parts = polys(&s.solid_parts);
     let columns = polys(&s.columns);
-    let arc = grid_arc(rules, FOOT_ARC);
-    let (r0, r1) = (s.drum_r + rules.joint, s.drum_r + D_FOOT);
+    let arc = grid_arc(rules, FOOT_ARC)?;
+    let (r0, r1) = (s.drum_r + rules.paving.joint, s.drum_r + D_FOOT);
     let mut out = Vec::new();
-    for p in ring_pieces(s, r0, r1, arc, rules.joint, false) {
-        let cut = clip_all(&p.rect, &columns, rules.joint, MIN_PIECE);
-        for q in tower_cut(cut.as_ref(), &parts, rules.joint) {
+    for p in ring_pieces(s, r0, r1, arc, rules.paving.joint, false) {
+        let cut = clip_all(&p.rect, &columns, rules.paving.joint, MIN_PIECE);
+        for q in tower_cut(cut.as_ref(), &parts, rules.paving.joint) {
             out.push(slab(
                 q,
                 (-D_TILE_T, rules.l(L_FOOT)),
@@ -206,8 +209,8 @@ pub fn foot(s: &SiteView, rules: &Rules) -> Vec<Slab> {
     }
     let half = rules.brass_w / 2.0;
     for p in ring_pieces(s, r1 - half, r1 + half, arc, 0.0, false) {
-        let cut = clip_all(&p.rect, &columns, rules.joint, MIN_PIECE);
-        for q in tower_cut(cut.as_ref(), &parts, rules.joint) {
+        let cut = clip_all(&p.rect, &columns, rules.paving.joint, MIN_PIECE);
+        for q in tower_cut(cut.as_ref(), &parts, rules.paving.joint) {
             out.push(Slab {
                 flags: look::LOCKED_NO_SHADOW,
                 ..slab(
@@ -221,7 +224,7 @@ pub fn foot(s: &SiteView, rules: &Rules) -> Vec<Slab> {
             });
         }
     }
-    out
+    Ok(out)
 }
 
 /// `site.plaza.collar`: a dark-stone collar round each portal column, square to it: two strips the full width past
@@ -237,7 +240,7 @@ pub fn collars(s: &SiteView, rules: &Rules) -> Vec<Slab> {
         };
         let c = poly_center(poly);
         let e = *p1 - *p0;
-        let h = hypot(e.x, e.y) / 2.0 + rules.joint;
+        let h = hypot(e.x, e.y) / 2.0 + rules.paving.joint;
         let yaw = degrees(e.y.atan2(e.x));
         let a = radians(yaw);
         let (u, v) = (Vec2::new(a.cos(), a.sin()), Vec2::new(-a.sin(), a.cos()));
@@ -248,7 +251,7 @@ pub fn collars(s: &SiteView, rules: &Rules) -> Vec<Slab> {
                 Rect::new(Vec2::new(c.x + u.x * sg * m, c.y + u.y * sg * m), w / 2.0, h, yaw),
             ];
             for strip in strips {
-                for q in tower_cut(Some(&strip), &parts, rules.joint) {
+                for q in tower_cut(Some(&strip), &parts, rules.paving.joint) {
                     out.push(slab(
                         q,
                         (-D_TILE_T, rules.l(L_COLLAR)),
@@ -262,12 +265,4 @@ pub fn collars(s: &SiteView, rules: &Rules) -> Vec<Slab> {
         }
     }
     out
-}
-
-/// The vertex mean as `poly_center` sums it (each coordinate summed in order, then divided by the count).
-fn poly_center(poly: &[Vec2]) -> Vec2 {
-    #[allow(clippy::cast_precision_loss)]
-    let n = poly.len() as f64;
-    let (sx, sy) = poly.iter().fold((0.0, 0.0), |(x, y), p| (x + p.x, y + p.y));
-    Vec2::new(sx / n, sy / n)
 }

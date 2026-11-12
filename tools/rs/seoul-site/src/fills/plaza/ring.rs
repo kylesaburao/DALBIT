@@ -80,8 +80,8 @@ pub fn ring_lines(s: &SiteView, rules: &Rules) -> Vec<(f64, bool)> {
     let mut rr = D_PLAZA_R - D_KERB;
     let mut k: u32 = 0;
     while rr > s.drum_r {
-        out.push((rr, k % rules.band_every == 0 && k > 0));
-        rr -= rules.grid;
+        out.push((rr, k.is_multiple_of(rules.paving.band_every) && k > 0));
+        rr -= rules.paving.grid;
         k += 1;
     }
     out.reverse();
@@ -99,7 +99,7 @@ pub fn ring_cut(s: &SiteView, rules: &Rules, rect: &Rect, slab_grow: f64) -> Vec
     let columns = polys(&s.columns);
     let small = polys(&s.small_blocks);
     let mut out = Vec::new();
-    for q in tower_cut(Some(rect), &parts, rules.joint) {
+    for q in tower_cut(Some(rect), &parts, rules.paving.joint) {
         if let Some(q) = clip_all(&q, &long, slab_grow, MIN_PIECE) {
             out.extend(cut_round(
                 &carve_all(&[q], &columns, slab_grow, MIN_PIECE),

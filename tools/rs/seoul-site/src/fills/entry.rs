@@ -65,7 +65,7 @@ pub fn build(key: &str, reads: &[NodeId], inputs: &BuildInputs) -> BuildResult<F
             for f in &s.facts.footprints {
                 landmarks.push((f.tower, f.centroid()?));
             }
-            let parts = totem::totem(&f, &rules, &landmarks);
+            let parts = totem::totem(&f, &rules, &landmarks)?;
             let slabs: Vec<_> = parts.iter().map(|p| p.slab.clone()).collect();
             let at = lay(&mut out, role::ENTRY_TOTEM, ENTRY_PLACEMENT, &slabs)?;
             for (p, i) in parts.iter().zip(at) {
