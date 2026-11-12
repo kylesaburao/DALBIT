@@ -5,7 +5,8 @@
 
 use geom::Vec2;
 use poly::band::band_overlap_xrange;
-use poly::eps::BAND_EPS;
+use poly::eps::{BAND_EPS, MITRE_LIMIT};
+use poly::offset::offset_convex;
 
 use crate::consts::court::{COURT_D, COURT_W};
 use crate::error::SiteError;
@@ -102,9 +103,9 @@ pub struct Court {
     pub span: (f64, f64),
     /// The door's aisle's half width: its clear width's half and its frame.
     pub aisle: f64,
-    /// Where the axis leaves the tower's own grade parts (the plinth's face).
+    /// A joint past where the axis leaves the tower's own grade parts (the plinth's face): where the court starts.
     pub face: f64,
-    /// The walk's `t` extent across the span.
+    /// The walk's `t` extent across the span, its strips grown by a joint.
     pub walk: (f64, f64),
     /// The part between the plinth and the walk (where the walk stands off the plinth), then the part past the walk.
     pub parts: Vec<CourtPart>,
@@ -122,13 +123,18 @@ pub struct Against<'a> {
     pub walk: &'a [Vec<Vec2>],
 }
 
-/// Where the axis, across the door's clear width, leaves the tower's own parts: the end of their run from the door.
-fn face(axis: &Axis, door: &Door, own: &[Vec<Vec2>]) -> Option<f64> {
+/// Each outline grown by `joint` (mitred, so it holds the outline's every point within `joint`), as `(s, t)` points.
+fn grown<'a>(axis: &Axis, polys: impl Iterator<Item = &'a [Vec2]>, joint: f64) -> Result<Vec<Vec<Vec2>>, SiteError> {
+    polys
+        .map(|p| Ok(axis.local_poly(&offset_convex(p, joint, MITRE_LIMIT)?)))
+        .collect()
+}
+
+/// Where the axis, across the door's clear width, leaves the tower's own parts (`own`, local): the end of their run
+/// from the door.
+fn face(door: &Door, own: &[Vec<Vec2>]) -> Option<f64> {
     let h = door.clear / 2.0;
-    let mut runs: Vec<(f64, f64)> = own
-        .iter()
-        .filter_map(|p| t_within(&axis.local_poly(p), -h, h))
-        .collect();
+    let mut runs: Vec<(f64, f64)> = own.iter().filter_map(|p| t_within(p, -h, h)).collect();
     runs.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut end: Option<f64> = None;
     for (t0, t1) in runs {
@@ -140,14 +146,14 @@ fn face(axis: &Axis, door: &Door, own: &[Vec<Vec2>]) -> Option<f64> {
     end
 }
 
-/// The walk's `t` extent across `span`.
-fn walk_across(axis: &Axis, walk: &[Vec<Vec2>], span: (f64, f64)) -> Option<(f64, f64)> {
+/// The walk's (local) `t` extent across `span`.
+fn walk_across(walk: &[Vec<Vec2>], span: (f64, f64)) -> Option<(f64, f64)> {
     walk.iter()
-        .filter_map(|p| t_within(&axis.local_poly(p), span.0, span.1))
+        .filter_map(|p| t_within(p, span.0, span.1))
         .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
 }
 
-/// The court before `door` (module doc), its pieces kept `joint` off every outline of `on`; parts shorter than
+/// The court before `door` (module doc), kept `joint` off every outline of `on` (each grown by it); parts shorter than
 /// `min_piece` aren't kept. An error when the door stands on no part of its own tower, when the court meets no walk, or
 /// when an outline stands in the door's aisle short of the walk or leaves the court narrower than the aisle.
 pub fn layout(door: &Door, centre: Vec2, on: &Against<'_>, joint: f64, min_piece: f64) -> Result<Court, SiteError> {
@@ -158,31 +164,38 @@ pub fn layout(door: &Door, centre: Vec2, on: &Against<'_>, joint: f64, min_piece
             door.centre.x, door.centre.y
         )
     };
-    let face = face(&axis, door, on.own).ok_or_else(|| SiteError::Name(format!("{}: no plinth under it", at())))?;
+    let own = grown(&axis, on.own.iter().map(Vec::as_slice), joint)?;
+    let others = grown(&axis, on.others.iter().copied(), joint)?;
+    let strips = grown(&axis, on.walk.iter().map(Vec::as_slice), joint)?;
+    let face = face(door, &own).ok_or_else(|| SiteError::Name(format!("{}: no plinth under it", at())))?;
     let aisle = door.clear / 2.0 + door.frame;
     let wide = (-COURT_W / 2.0, COURT_W / 2.0);
-    let (_, reach) =
-        walk_across(&axis, on.walk, wide).ok_or_else(|| SiteError::Name(format!("{}: meets no walk", at())))?;
-    let (t_in, t_far) = (face + joint, reach + joint + COURT_D);
+    let (_, reach) = walk_across(&strips, wide).ok_or_else(|| SiteError::Name(format!("{}: meets no walk", at())))?;
+    let t_far = reach + COURT_D;
     let (mut s0, mut s1, mut cut) = (wide.0, wide.1, t_far);
-    for poly in on.others {
-        let local = axis.local_poly(poly);
-        let Some((a, b)) = s_within(&local, t_in, t_far) else {
+    for local in &others {
+        let Some((a, b)) = s_within(local, face, t_far) else {
             continue;
         };
         if a < aisle && b > -aisle {
-            let (t0, _) = t_within(&local, -aisle, aisle).unwrap_or((t_far, t_far));
+            let Some((t0, t1)) = t_within(local, -aisle, aisle) else {
+                continue;
+            };
+            if t1 <= face + BAND_EPS {
+                // Behind the court: the plinth itself, met only at its face.
+                continue;
+            }
             if t0 <= reach {
                 return Err(SiteError::Name(format!(
                     "{}: an outline stands in its aisle at t {t0:.1}",
                     at()
                 )));
             }
-            cut = cut.min(t0 - joint);
+            cut = cut.min(t0);
         } else if a >= aisle {
-            s1 = s1.min(a - joint);
+            s1 = s1.min(a);
         } else {
-            s0 = s0.max(b + joint);
+            s0 = s0.max(b);
         }
     }
     if s0 > -aisle || s1 < aisle {
@@ -191,16 +204,16 @@ pub fn layout(door: &Door, centre: Vec2, on: &Against<'_>, joint: f64, min_piece
             at()
         )));
     }
-    let walk = walk_across(&axis, on.walk, (s0, s1))
+    let walk = walk_across(&strips, (s0, s1))
         .ok_or_else(|| SiteError::Name(format!("{}: meets no walk across its span", at())))?;
     let inner = CourtPart {
-        t0: t_in,
-        t1: walk.0 - joint,
+        t0: face,
+        t1: walk.0,
         walk_at_t1: true,
     };
     let outer = CourtPart {
-        t0: walk.1 + joint,
-        t1: (walk.1 + joint + COURT_D).min(cut),
+        t0: walk.1,
+        t1: (walk.1 + COURT_D).min(cut),
         walk_at_t1: false,
     };
     let parts = [inner, outer].into_iter().filter(|p| p.len() >= min_piece).collect();
@@ -254,7 +267,7 @@ mod tests {
         };
         let c = layout(&door(), Vec2::new(-100.0, 0.0), &on, JOINT, 1.0).unwrap();
         assert_eq!(c.axis.n, Vec2::new(1.0, 0.0));
-        assert!((c.face - 25.0).abs() < EPS);
+        assert!((c.face - (25.0 + JOINT)).abs() < EPS);
         assert_eq!(c.span, (-COURT_W / 2.0, COURT_W / 2.0));
         assert_eq!(c.parts.len(), 1, "no room between the plinth and the walk");
         let p = c.parts[0];
@@ -283,7 +296,7 @@ mod tests {
     fn an_outline_in_the_aisle_past_the_walk_ends_it_and_one_short_of_it_is_refused() {
         let own = vec![rect(-200.0, -100.0, 25.0, 100.0)];
         let walk = vec![rect(25.0 + JOINT, -100.0, 37.0 + JOINT, 100.0)];
-        let post = rect(-1.0, 50.0, 1.0, 52.0);
+        let post = rect(50.0, -1.0, 52.0, 1.0);
         let others: Vec<&[Vec2]> = vec![&post];
         let on = Against {
             own: &own,
@@ -292,7 +305,7 @@ mod tests {
         };
         let c = layout(&door(), Vec2::new(-100.0, 0.0), &on, JOINT, 1.0).unwrap();
         assert!((c.parts[0].t1 - (50.0 - JOINT)).abs() < EPS);
-        let post = rect(-1.0, 30.0, 1.0, 32.0);
+        let post = rect(30.0, -1.0, 32.0, 1.0);
         let others: Vec<&[Vec2]> = vec![&post];
         let on = Against { others: &others, ..on };
         assert!(layout(&door(), Vec2::new(-100.0, 0.0), &on, JOINT, 1.0).is_err());
