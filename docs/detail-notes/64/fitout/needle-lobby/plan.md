@@ -60,7 +60,7 @@ or piece stands in one.
 
 - The core ring's three rows assume b6's core is no larger than plan x 2236.1 to 2263.8, y -219 to -181 (the
   LiftLobby box plus 4); the ring's outer edge is fixed and its width is what the core leaves (21 or more at that
-  size). If 30.3's core is larger, the ring's outer edge moves out by the difference; no zone is within 24 of it.
+  size). If 30.3's core is larger, the ring's outer edge moves out by the difference; no zone is within 16 of it.
 - Lift forecourt: the ring's east side, plan x 2263.8 to 2300.1. Its pieces (consoles, bamboo, benches) stand within
   6 of the core's east face, north and south of the 26-wide mouth, never in front of it; the walk in front of them
   is 30 wide.
@@ -248,7 +248,7 @@ fit-out builders. As drawn this plan is **18,527 parts** (5.5% of that), 252 Lig
 ## 5. Lights
 
 252 Light instances, none casting shadows (README section 9: accent lights cast none): 49 coffer fills, 4 hidden
-downlights per pavilion (25 pavilions, 100), 12 kerb washes, and the fixtures' own (lamps, picture lights, cases,
+downlights per pavilion (27 pavilions, 108), 12 kerb washes, and the fixtures' own (lamps, picture lights, cases,
 counters, pendants, the moon). Everything else that glows is Neon at low value in a recess, as in the restaurant.
 Visible fixtures are only kinds README section 9 already allows in the house: pendants (over the bar), small brass
 table lamps, floor lamps and picture lights. There are no free-standing lanterns with light; the stone lanterns
