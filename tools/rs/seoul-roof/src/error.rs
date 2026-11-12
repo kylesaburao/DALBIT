@@ -4,6 +4,7 @@ use std::fmt;
 
 use graph::NodeId;
 
+use crate::edges::error::EdgesError;
 use crate::joint::JointError;
 use crate::names::kinds::Layer;
 use crate::primaries::error::PrimaryError;
@@ -40,6 +41,8 @@ pub enum RoofError {
     Primary(PrimaryError),
     /// The spines' curve, layout or crown failed.
     Spine(Box<SpineError>),
+    /// The edges' plan or rows failed where the Python would raise, or a blocking check of theirs failed.
+    Edges(EdgesError),
 }
 
 impl fmt::Display for RoofError {
@@ -57,6 +60,7 @@ impl fmt::Display for RoofError {
             Self::Joint(e) => e.fmt(f),
             Self::Primary(e) => write!(f, "primary: {e}"),
             Self::Spine(e) => e.fmt(f),
+            Self::Edges(e) => e.fmt(f),
         }
     }
 }
@@ -102,6 +106,12 @@ impl From<PrimaryError> for RoofError {
 impl From<SpineError> for RoofError {
     fn from(e: SpineError) -> Self {
         Self::Spine(Box::new(e))
+    }
+}
+
+impl From<EdgesError> for RoofError {
+    fn from(e: EdgesError) -> Self {
+        Self::Edges(e)
     }
 }
 
