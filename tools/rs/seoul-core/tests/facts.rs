@@ -207,6 +207,8 @@ fn the_page_peers_round_trip() {
             }],
             rings: vec![RigRing {
                 id: "rigging.production_annulus.001".to_owned(),
+                role: "production_annulus".to_owned(),
+                material: "structural".to_owned(),
                 centre: v2(4.0),
                 inner_r: 87.5,
                 outer_r: 98.0,
