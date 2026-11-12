@@ -14331,7 +14331,7 @@ Kit.Food = {
 		AwayRingWidth = 3,
 		-- px (at the HUD scale) across the screen copy, ring included; inside the edge disc's ButtonSize cell it stands in
 		AwayScreenSize = 12 * Kit.Display.Unit,
-		-- the copy's name in Kit.Display.EdgeButtons (over PHOTO and DECKS)
+		-- the copy's name in Kit.Display.EdgeButtons (the top disc, after PHOTO)
 		EdgeName = "Away",
 		-- LocalPlayer attribute true while the copy shows (Kit.Display.EdgePresence)
 		EdgeShownAttribute = "AwayRingShown",
@@ -14891,8 +14891,8 @@ Kit.Display.EdgePresence = Kit.Display.EdgePresence
 	.. Kit.Display.EdgeDecks
 	.. "="
 	.. Kit.Display.EdgeDecksAttribute
--- the away timer's screen copy stands among the right-edge discs (EdgeSlot), over DECKS, present only while its
--- LocalPlayer attribute is true (Kit.Food.Place.EdgeShownAttribute)
+-- the away timer's screen copy stands among the right-edge discs (EdgeSlot), the last one up the column, present only
+-- while its LocalPlayer attribute is true (Kit.Food.Place.EdgeShownAttribute)
 Kit.Display.EdgeButtons = Kit.Display.EdgeButtons .. "," .. Kit.Food.Place.EdgeName
 Kit.Display.EdgePresence = Kit.Display.EdgePresence
 	.. ","
@@ -14903,9 +14903,16 @@ assert(
 	Kit.Food.Place.AwayScreenSize <= Kit.Display.ButtonSize,
 	"Kit.Food.Place.AwayScreenSize: wider than an edge disc"
 )
--- the DJ LINE disc (brief 61 item 159, Kit.DjLine.EdgeName) stands among the right-edge discs (EdgeSlot), the last one up
--- the column, present only while Kit.DjLine.MusicAreaAttribute is true: in a music area with a DJ line and off its decks
-Kit.Display.EdgeButtons = Kit.Display.EdgeButtons .. "," .. Kit.DjLine.EdgeName
+-- the DJ LINE disc (brief 61 items 159 and 165.5, Kit.DjLine.EdgeName) stands among the right-edge discs (EdgeSlot) just
+-- above the gear and STAFF, present only while Kit.DjLine.MusicAreaAttribute is true: in a music area with a DJ line and off
+-- its decks
+do
+	local order = string.split(Kit.Display.EdgeButtons, ",")
+	local staff = table.find(order, Kit.Atmosphere.Panel.EdgeName)
+	assert(staff, "Kit.Display.EdgeButtons: no STAFF disc to stand the DJ LINE disc over")
+	table.insert(order, staff + 1, Kit.DjLine.EdgeName)
+	Kit.Display.EdgeButtons = table.concat(order, ",")
+end
 Kit.Display.EdgePresence = Kit.Display.EdgePresence
 	.. ","
 	.. Kit.DjLine.EdgeName

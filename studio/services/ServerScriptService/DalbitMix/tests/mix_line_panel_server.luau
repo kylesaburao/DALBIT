@@ -43,11 +43,12 @@ local function expect(ok: boolean, what: string)
 end
 
 type Seen = { mine: { [number]: MixLineView.Mine }, panel: MixLinePanel.Published? }
-type Rig = { line: MixLine.MixLine, clock: { now: number }, seen: Seen }
+type Rig = { line: MixLine.MixLine, clock: { now: number }, seen: Seen, locked: { [number]: boolean } }
 
 local function newRig(): Rig
 	local clock = { now = START }
 	local seen: Seen = { mine = {}, panel = nil }
+	local locked: { [number]: boolean } = {}
 	local decks: MixLine.Decks = {
 		take = function(_self, _owner)
 			return true
@@ -88,8 +89,8 @@ local function newRig(): Rig
 			busy = function(_id)
 				return true
 			end,
-			may = function(_id)
-				return true
+			may = function(id)
+				return locked[id] ~= true
 			end,
 			renew = nil,
 		},
@@ -115,7 +116,7 @@ local function newRig(): Rig
 		end,
 		say = function(_reason, _message) end,
 	})
-	return { line = line, clock = clock, seen = seen }
+	return { line = line, clock = clock, seen = seen, locked = locked }
 end
 
 local function panelOf(rig: Rig): MixLinePanel.Published
@@ -124,6 +125,12 @@ local function panelOf(rig: Rig): MixLinePanel.Published
 		error("no panel was published", 2)
 	end
 	return panel
+end
+
+-- a player's published mark time, nil without one
+local function markAt(rig: Rig, id: number): number?
+	local mark = panelOf(rig).marks[id]
+	return if mark ~= nil then mark.at else nil
 end
 
 local function inHall(rig: Rig, ids: { number })
@@ -149,6 +156,25 @@ test("who's next is published by name without the DJ, and the DJ's line state is
 	eq(rig.line.stateOf(1), LineState.OnDecks, "the DJ's state, which hides their disc")
 	eq(rig.line.stateOf(2), LineState.Waiting, "a waiting player's state")
 	eq(rig.line.stateOf(4), nil, "a stranger's state")
+	eq(hall.onDecks, true, "a player DJs")
+	eq(hall.skipRefusal, MixLineNames.Refusal.TooEarly, "SKIP DJ's refusal in the DJ's first minutes")
+	eq(hall.skipOpensAt, START + VoteCfg.NotBeforeSeconds, "when voting opens")
+	local panel = panelOf(rig)
+	eq(panel.mine[3].place, 2, "a waiting player's place")
+	eq(panel.mine[4].locked, false, "a player with the DJ role reads locked")
+end)
+
+test("a player without the DJ role is published as locked, and a voter's ballot as voted", function()
+	local rig = newRig()
+	rig.locked[5] = true
+	inHall(rig, { 1, 2, 3, 4, 5 })
+	seatDj(rig, 1)
+	rig.clock.now += VoteCfg.NotBeforeSeconds
+	rig.line.voteStart(2)
+	local panel = panelOf(rig)
+	eq(panel.mine[5].locked, true, "the locked player")
+	eq(panel.mine[2].voted, true, "the starter's ballot")
+	eq(panel.mine[3].voted, false, "a voter yet to vote")
 end)
 
 test("a vote's start marks every listener at its time, never the DJ", function()
@@ -157,11 +183,13 @@ test("a vote's start marks every listener at its time, never the DJ", function()
 	seatDj(rig, 1)
 	rig.clock.now += VoteCfg.NotBeforeSeconds
 	rig.line.voteStart(2)
-	local marks = panelOf(rig).marks
 	for _, id in { 2, 3, 4 } do
-		eq(marks[id], rig.clock.now, "player " .. id .. "'s mark")
+		eq(markAt(rig, id), rig.clock.now, "player " .. id .. "'s mark")
+		eq(panelOf(rig).marks[id].endsAt, rig.clock.now + VoteCfg.Seconds, "the vote's mark lapses with it")
 	end
-	expect(marks[1] ~= rig.clock.now, "the DJ marked by the vote (their own call-up marked them before)")
+	expect(markAt(rig, 1) ~= rig.clock.now, "the DJ marked by the vote (their own call-up marked them before)")
+	local hall = panelOf(rig).hall
+	eq(hall.skipRefusal, MixLineNames.Refusal.VoteRunning, "SKIP DJ's refusal while the vote runs")
 end)
 
 test("a passed vote publishes the DJ's bar and turn result (SKIPPED, DJ LINE BACK IN), and marks them", function()
@@ -178,7 +206,8 @@ test("a passed vote publishes the DJ's bar and turn result (SKIPPED, DJ LINE BAC
 	eq(dj.barredUntil, rig.clock.now + VoteCfg.BarSeconds, "the bar's end")
 	eq(dj.turnResult, Outcome.Forfeit, "the turn result")
 	expect(dj.turnResultEndsAt ~= nil and dj.turnResultEndsAt > rig.clock.now, "the turn result's time")
-	eq(panel.marks[1], rig.clock.now, "the skipped DJ's mark")
+	eq(markAt(rig, 1), rig.clock.now, "the skipped DJ's mark")
+	eq(panel.marks[1].endsAt, nil, "the turn's end holds until seen")
 	rig.clock.now += VoteCfg.BarSeconds
 	rig.line.tick()
 	eq(panelOf(rig).mine[1].barredUntil, nil, "a bar published after its end")
@@ -191,7 +220,7 @@ test("a first miss publishes MISSED, BACK OF DJ LINE; the second LEFT THE DJ LIN
 	rig.clock.now += LineCfg.CallUpSeconds
 	rig.line.tick()
 	eq(rig.seen.mine[1].notice, Words.Missed, "the first miss's notice")
-	eq(panelOf(rig).marks[1], rig.clock.now, "the miss's mark")
+	eq(markAt(rig, 1), rig.clock.now, "the miss's mark")
 	rig.clock.now += LineCfg.CallUpSeconds
 	rig.line.tick()
 	eq(rig.seen.mine[1].notice, Words.LeftLine, "the drop's notice")
@@ -208,14 +237,14 @@ test("a line holder dropped out of the hall gets LEFT THE DJ LINE, and their mar
 	local mine = rig.seen.mine[2]
 	expect(mine ~= nil, "the dropped player left the view with their notice unseen")
 	eq(mine.notice, Words.LeftLine, "the drop's notice")
-	local markAt = rig.clock.now
-	eq(panelOf(rig).marks[2], markAt, "the drop's mark")
+	local droppedAt = rig.clock.now
+	eq(markAt(rig, 2), droppedAt, "the drop's mark")
 	rig.clock.now += LineCfg.OutOfHallSeconds
 	rig.line.tick()
 	eq(rig.seen.mine[2], nil, "the player still in view after the notice")
-	eq(panelOf(rig).marks[2], markAt, "the mark went with the view")
+	eq(markAt(rig, 2), droppedAt, "the mark went with the view")
 	rig.line.playerLeft(2)
-	eq(panelOf(rig).marks[2], nil, "a player who left the server keeps a mark")
+	eq(markAt(rig, 2), nil, "a player who left the server keeps a mark")
 end)
 
 test("leaving the line by one's own press marks nothing and gives no notice", function()
@@ -224,7 +253,7 @@ test("leaving the line by one's own press marks nothing and gives no notice", fu
 	seatDj(rig, 1)
 	rig.line.join(2)
 	rig.line.leaveLine(2)
-	eq(panelOf(rig).marks[2], nil, "a mark for the player's own leave")
+	eq(markAt(rig, 2), nil, "a mark for the player's own leave")
 	eq(rig.seen.mine[2].notice, nil, "a notice for the player's own leave")
 end)
 

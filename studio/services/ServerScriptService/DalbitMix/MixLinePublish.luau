@@ -52,6 +52,9 @@ local function writeMine(player: Instance, mine: MixLineView.Mine?)
 end
 
 local function writeExtra(player: Instance, extra: MixLinePanel.Extra?)
+	write(player, PanelMine.Place, if extra ~= nil then extra.place else nil)
+	write(player, PanelMine.Voted, if extra ~= nil and extra.voted then true else nil)
+	write(player, PanelMine.Locked, if extra ~= nil and extra.locked then true else nil)
 	write(player, PanelMine.BarredUntil, if extra ~= nil then extra.barredUntil else nil)
 	write(player, PanelMine.TurnResult, if extra ~= nil then extra.turnResult else nil)
 	write(player, PanelMine.TurnResultEndsAt, if extra ~= nil then extra.turnResultEndsAt else nil)
@@ -61,10 +64,14 @@ end
 local function writePanel(config: Instance, panel: MixLinePanel.Published, playerOf: (id: number) -> Player?)
 	write(config, PanelHall.NextName, panel.hall.nextName)
 	write(config, PanelHall.NextMore, panel.hall.nextMore)
-	for id, markAt in panel.marks do
+	write(config, PanelHall.OnDecks, panel.hall.onDecks)
+	write(config, PanelHall.SkipRefusal, panel.hall.skipRefusal)
+	write(config, PanelHall.SkipOpensAt, panel.hall.skipOpensAt)
+	for id, mark in panel.marks do
 		local player = playerOf(id)
 		if player ~= nil then
-			write(player, PanelMine.MarkAt, markAt)
+			write(player, PanelMine.MarkAt, mark.at)
+			write(player, PanelMine.MarkEndsAt, mark.endsAt)
 		end
 	end
 end
