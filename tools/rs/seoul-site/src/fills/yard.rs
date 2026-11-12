@@ -9,7 +9,7 @@ use geom::Vec2;
 use geom::pymath::degrees;
 use graph::{BuildInputs, Node, NodeId, SourceId};
 use poly::Rect;
-use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::finishes::{FinishSet, Swatches};
 use seoul_core::sources::kit_number_from;
 use seoul_core::{ElementId, ElementOut};
 
@@ -19,16 +19,20 @@ use crate::consts::base::{D_BAY, D_BAY_D, D_BAYS, D_BOOTH, D_FRAME, D_MARK, D_MA
 use crate::consts::landscape::YARD_PLACEMENT;
 use crate::error::SiteError;
 use crate::facts::{FillFacts, Surface};
-use crate::fills::out::{Course, Out};
+use crate::fills::out::{Course, Out, finish_keys};
 use crate::fills::path::Paving;
+use crate::fills::walk::towers_of;
 use crate::names::ids;
 use crate::names::kinds::{Layer, YARD};
-use crate::names::rows::finish::{F_MARK, F_YARD, F_YARD_BED, LOCKED_NO_SHADOW};
+use crate::names::rows::finish::{F_BRASS, F_BRONZE, F_DARK, F_GLASS, F_MARK, F_YARD, F_YARD_BED, LOCKED_NO_SHADOW};
 use crate::names::rows::{family, role};
 use crate::node::{BuildResult, Inputs, NodeCtx, element_node};
 use crate::pieces::ground::keep_of;
 use crate::pieces::kinds::{BOLLARD, LAMP};
 use crate::primaries::view::SiteView;
+
+/// The finishes the yard and its booth write (the booth's sign colour among them).
+pub const FINISHES: [&str; 7] = [F_YARD_BED, F_YARD, F_MARK, F_DARK, F_BRONZE, F_GLASS, F_BRASS];
 
 /// A yaw-0 rect.
 fn rect(x: f64, y: f64, hu: f64, hv: f64) -> Rect {
@@ -93,11 +97,16 @@ pub fn yard(o: &mut Out, pv: &Paving, v: &SiteView, keep: &[&[Vec2]]) -> Result<
 }
 
 /// The yard from the Site's view, `set` Kit's `COPLANAR_SET`.
-pub fn yard_out(v: &SiteView, key: &str, set: f64) -> Result<ElementOut<FillFacts>, SiteError> {
+pub fn yard_out(
+    v: &SiteView,
+    key: &str,
+    set: f64,
+    swatches: &impl Swatches,
+) -> Result<ElementOut<FillFacts>, SiteError> {
     let owners = v.owners();
     let mut o = Out::new(ElementId::of(ids::SECTION, YARD, key)?);
     yard(&mut o, &Paving::new(&v.facts.district, set), v, &keep_of(v, &owners))?;
-    o.finish(FillFacts::default())
+    o.finish(FillFacts::default(), swatches)
 }
 
 /// `seoul.site.yard.<key>` (`key` `names::ids::MAIN`).
@@ -105,11 +114,16 @@ pub fn id(key: &str) -> Result<NodeId, SiteError> {
     ids::site(YARD, key)
 }
 
-/// The build: the Site's view and Kit's `COPLANAR_SET`, then [`yard_out`].
-pub fn build(inputs: &BuildInputs, key: &str) -> BuildResult<FillFacts> {
-    let v = SiteView::from_inputs(inputs, Layer::Fill, &TowerKey::ALL)?;
+/// The build: the Site's view, Kit's `COPLANAR_SET` and the declared finishes' swatches, then [`yard_out`].
+pub fn build(
+    inputs: &BuildInputs,
+    towers: &[seoul_core::facts::tower_key::TowerKey],
+    key: &str,
+) -> BuildResult<FillFacts> {
+    let v = SiteView::from_inputs(inputs, Layer::Fill, towers)?;
     let set = kit_number_from(inputs, &COPLANAR_SET_PATH)?;
-    Ok(yard_out(&v, key, set)?)
+    let swatches = FinishSet::from_inputs(inputs, &finish_keys(&FINISHES)?)?;
+    Ok(yard_out(&v, key, set, &swatches)?)
 }
 
 /// `seoul.site.yard.<key>`: the primaries (`fills::primaries`), `extra`, then `consts`.
@@ -120,7 +134,11 @@ pub fn node(
     extra: &[NodeId],
     consts: &[SourceId],
 ) -> Result<Node, SiteError> {
-    let inputs = Inputs::new(Layer::Fill).nodes(reads)?.nodes(extra)?.sources(consts);
-    let owned = key.to_owned();
-    element_node(ctx, YARD, key, inputs, move |i| build(i, &owned))
+    let inputs = Inputs::new(Layer::Fill)
+        .nodes(reads)?
+        .nodes(extra)?
+        .sources(consts)
+        .finishes(&finish_keys(&FINISHES)?)?;
+    let (owned, towers) = (key.to_owned(), towers_of(reads));
+    element_node(ctx, YARD, key, inputs, move |i| build(i, &towers, &owned))
 }

@@ -16,6 +16,7 @@ use graph::{BuildInputs, Node, NodeId, SourceId};
 use pyrandom::Random;
 use seoul_core::ElementId;
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::finishes::{FinishSet, Swatches};
 use seoul_core::sources::kit_number_from;
 
 use crate::consts::base::kit_reads::COPLANAR_SET_PATH;
@@ -87,13 +88,15 @@ pub fn grove_trees(o: &mut Out, g: &Ground<'_>, z: f64, ok: impl Fn(Vec2) -> boo
     Ok(())
 }
 
-/// The groves from the Site's view and the fills' tops, `set` Kit's `COPLANAR_SET`.
+/// The groves from the Site's view and the fills' tops, `set` Kit's `COPLANAR_SET` (no part is written, so `swatches`
+/// only satisfies `Out::finish`).
 pub fn groves_out(
     v: &SiteView,
     key: &str,
     paved: &Tops,
     lawn: &Tops,
     set: f64,
+    swatches: &impl Swatches,
 ) -> Result<crate::ElementOut<FillFacts>, SiteError> {
     let owners = v.owners();
     let yard = rect_poly(&v.yard());
@@ -110,7 +113,7 @@ pub fn groves_out(
     };
     let mut o = Out::new(ElementId::of(ids::SECTION, GROVES, key)?);
     grove_trees(&mut o, &g, -(D_TILE_T + set), |p| clear(&g, p))?;
-    o.finish(FillFacts::default())
+    o.finish(FillFacts::default(), swatches)
 }
 
 /// The build: the Site's view, the tops from the tiles in `extra`, Kit's `COPLANAR_SET`, then [`groves_out`].
@@ -118,7 +121,8 @@ pub fn build(inputs: &BuildInputs, key: &str, extra: &[NodeId]) -> BuildResult<F
     let v = SiteView::from_inputs(inputs, Layer::Pieces, &TowerKey::ALL)?;
     let (paved, lawn) = tops_of(&tile_entries(inputs, extra)?);
     let set = kit_number_from(inputs, &COPLANAR_SET_PATH)?;
-    Ok(groves_out(&v, key, &paved, &lawn, set)?)
+    let swatches = FinishSet::from_inputs(inputs, std::iter::empty())?;
+    Ok(groves_out(&v, key, &paved, &lawn, set, &swatches)?)
 }
 
 /// `seoul.site.groves.<key>` (`key` `names::ids::MAIN`).

@@ -10,7 +10,7 @@ use geom::pymath::dist;
 use graph::{BuildInputs, Node, NodeId, SourceId};
 use poly::convex::overlap;
 use poly::fit::clip_all;
-use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::finishes::{FinishSet, Swatches};
 use seoul_core::sources::kit_number_from;
 use seoul_core::{ElementId, ElementOut};
 
@@ -22,14 +22,18 @@ use crate::consts::landscape::{RAMP_NAME, RAMP_SIDES, SHAFT_SIDES, SITE_PLACEMEN
 use crate::error::SiteError;
 use crate::facts::{FillFacts, KerbFrame, PlanRect, Surface};
 use crate::fills::frames::kerb::{kerb_lengths, rect_of, strip};
-use crate::fills::out::{Course, Out, rect_tuple};
+use crate::fills::out::{Course, Out, finish_keys, rect_tuple};
 use crate::fills::path::Paving;
+use crate::fills::walk::towers_of;
 use crate::names::ids::{self, HEADS};
 use crate::names::kinds::{FRAMES, Layer};
-use crate::names::rows::finish::{F_DARK, S5};
+use crate::names::rows::finish::{F_BRASS, F_BRONZE, F_DARK, S5};
 use crate::names::rows::{family, role};
 use crate::node::{BuildResult, Inputs, NodeCtx, element_node};
 use crate::primaries::view::{SiteView, grow_rect, rect_poly};
+
+/// The finishes the kerbs and the rail write.
+pub const FINISHES: [&str; 3] = [F_DARK, F_BRASS, F_BRONZE];
 
 /// One kerb job: the owner it frames, its box, the sides kerbed and whether a rail runs along them.
 struct Job {
@@ -119,13 +123,21 @@ pub fn frames(o: &mut Out, pv: &Paving, v: &SiteView) -> Result<Vec<KerbFrame>, 
 }
 
 /// The kerbs from the Site's view, `set` Kit's `COPLANAR_SET`: their strips in the facts' `frames`.
-pub fn frames_out(v: &SiteView, key: &str, set: f64) -> Result<ElementOut<FillFacts>, SiteError> {
+pub fn frames_out(
+    v: &SiteView,
+    key: &str,
+    set: f64,
+    swatches: &impl Swatches,
+) -> Result<ElementOut<FillFacts>, SiteError> {
     let mut o = Out::new(ElementId::of(ids::SECTION, FRAMES, key)?);
     let laid = frames(&mut o, &Paving::new(&v.facts.district, set), v)?;
-    o.finish(FillFacts {
-        frames: laid,
-        ..FillFacts::default()
-    })
+    o.finish(
+        FillFacts {
+            frames: laid,
+            ..FillFacts::default()
+        },
+        swatches,
+    )
 }
 
 /// `seoul.site.frames.<key>` (`key` `names::ids::MAIN`).
@@ -133,11 +145,16 @@ pub fn id(key: &str) -> Result<NodeId, SiteError> {
     ids::site(FRAMES, key)
 }
 
-/// The build: the Site's view and Kit's `COPLANAR_SET`, then [`frames_out`].
-pub fn build(inputs: &BuildInputs, key: &str) -> BuildResult<FillFacts> {
-    let v = SiteView::from_inputs(inputs, Layer::Fill, &TowerKey::ALL)?;
+/// The build: the Site's view, Kit's `COPLANAR_SET` and the declared finishes' swatches, then [`frames_out`].
+pub fn build(
+    inputs: &BuildInputs,
+    towers: &[seoul_core::facts::tower_key::TowerKey],
+    key: &str,
+) -> BuildResult<FillFacts> {
+    let v = SiteView::from_inputs(inputs, Layer::Fill, towers)?;
     let set = kit_number_from(inputs, &COPLANAR_SET_PATH)?;
-    Ok(frames_out(&v, key, set)?)
+    let swatches = FinishSet::from_inputs(inputs, &finish_keys(&FINISHES)?)?;
+    Ok(frames_out(&v, key, set, &swatches)?)
 }
 
 /// `seoul.site.frames.<key>`: the primaries (`fills::primaries`), `extra`, then `consts`.
@@ -148,7 +165,11 @@ pub fn node(
     extra: &[NodeId],
     consts: &[SourceId],
 ) -> Result<Node, SiteError> {
-    let inputs = Inputs::new(Layer::Fill).nodes(reads)?.nodes(extra)?.sources(consts);
-    let owned = key.to_owned();
-    element_node(ctx, FRAMES, key, inputs, move |i| build(i, &owned))
+    let inputs = Inputs::new(Layer::Fill)
+        .nodes(reads)?
+        .nodes(extra)?
+        .sources(consts)
+        .finishes(&finish_keys(&FINISHES)?)?;
+    let (owned, towers) = (key.to_owned(), towers_of(reads));
+    element_node(ctx, FRAMES, key, inputs, move |i| build(i, &towers, &owned))
 }

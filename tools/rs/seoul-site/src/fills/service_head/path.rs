@@ -123,6 +123,13 @@ mod tests {
         let inside = (Vec2::new(35.0, -15.0), Vec2::new(35.0, 15.0));
         assert!(clear_path(&mut o, &c, "y path", inside, &mut lost).unwrap().is_none());
         assert_eq!(lost.len(), 2);
-        assert_eq!(o.finish(FillFacts::default()).unwrap().facts.paths.len(), 1);
+        assert_eq!(
+            o.finish(FillFacts::default(), &crate::fills::out::swatches())
+                .unwrap()
+                .facts
+                .paths
+                .len(),
+            1
+        );
     }
 }

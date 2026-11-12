@@ -13,6 +13,7 @@ use geom::pymath::{degrees, py_divmod};
 use graph::{BuildInputs, Node, NodeId, SourceId};
 use seoul_core::ElementId;
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::finishes::{FinishSet, Swatches};
 
 use crate::consts::base::{D_BOLLARD_OFF, D_COLLAR, D_FRAME, D_SEED, D_TREE_ARC, D_TREE_R};
 use crate::consts::landscape::BENCH_GAP_JOINTS;
@@ -95,11 +96,12 @@ pub fn ring_arcs(v: &SiteView) -> Vec<(f64, f64)> {
 }
 
 /// The ring from the Site's view: its pieces kept off the site's blocks and the owners.
-pub fn ring_out(v: &SiteView, key: &str) -> Result<crate::ElementOut<FillFacts>, SiteError> {
+/// It writes no part, so `swatches` (any set) only satisfies `Out::finish`.
+pub fn ring_out(v: &SiteView, key: &str, swatches: &impl Swatches) -> Result<crate::ElementOut<FillFacts>, SiteError> {
     let owners = v.owners();
     let mut o = Out::new(ElementId::of(ids::SECTION, RING_FURNITURE, key)?);
     ring_pieces(&mut o, v, &ring_arcs(v), &keep_of(v, &owners))?;
-    o.finish(FillFacts::default())
+    o.finish(FillFacts::default(), swatches)
 }
 
 /// `seoul.site.ring_furniture.<key>` (`key` `names::ids::MAIN`).
@@ -110,7 +112,8 @@ pub fn id(key: &str) -> Result<NodeId, SiteError> {
 /// The build: the Site's view from the primaries, then [`ring_out`].
 pub fn build(inputs: &BuildInputs, key: &str) -> BuildResult<FillFacts> {
     let v = SiteView::from_inputs(inputs, Layer::Pieces, &TowerKey::ALL)?;
-    Ok(ring_out(&v, key)?)
+    let swatches = FinishSet::from_inputs(inputs, std::iter::empty())?;
+    Ok(ring_out(&v, key, &swatches)?)
 }
 
 /// `seoul.site.ring_furniture.<key>`: the primaries (`fills::primaries`), `extra`, then `consts`.

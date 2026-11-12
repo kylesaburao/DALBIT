@@ -17,6 +17,7 @@ use geom::pymath::dist;
 use graph::{BuildInputs, Node, NodeId, SourceId};
 use poly::locate::in_poly;
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::finishes::{FinishSet, Swatches};
 use seoul_core::sources::kit_number_from;
 use seoul_core::{ElementId, ElementOut};
 
@@ -25,17 +26,33 @@ use crate::consts::base::{D_FRAME, D_PAD, D_PATH, D_PAVILION_H, D_PLAZA_R};
 use crate::consts::landscape::{HEAD_PAD, PATH_SUFFIX, PLAN_TABLE};
 use crate::error::SiteError;
 use crate::facts::{Face, FillFacts, Lost};
-use crate::fills::out::Out;
+use crate::fills::out::{Out, finish_keys};
 use crate::fills::path::{Paving, pad};
 use crate::fills::service_head::path::{Clear, clear_path, to_plaza};
 use crate::fills::service_head::top::{Top, head_top};
 use crate::fills::service_head::walls::{Walls, walls_round};
+use crate::fills::walk::towers_of;
 use crate::names::ids;
 use crate::names::kinds::{Layer, SERVICE_HEAD};
+use crate::names::rows::finish::{F_BRASS, F_BRONZE, F_DARK, F_GLOW, F_INK, F_SLAB};
 use crate::names::rows::role;
 use crate::node::{BuildResult, Inputs, NodeCtx, element_node};
 use crate::primaries::frame::doors::head_door_point;
 use crate::primaries::view::{SiteView, ViewHead, poly_center, rect_poly};
+
+/// The finishes a head writes (its sign colour among them), then its path's (`fills::path::FINISHES`).
+pub const FINISHES: [&str; 10] = [
+    F_DARK,
+    F_SLAB,
+    F_BRASS,
+    F_BRONZE,
+    F_GLOW,
+    F_INK,
+    crate::fills::path::FINISHES[0],
+    crate::fills::path::FINISHES[1],
+    crate::fills::path::FINISHES[2],
+    crate::fills::path::FINISHES[3],
+];
 
 /// The Kit and Plan values a head reads.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -108,11 +125,17 @@ fn pavilion(
 }
 
 /// The head `key` from the Site's view and the yard link's x into an element.
-pub fn head_out(v: &SiteView, key: &str, link_x: Option<f64>, k: &HeadKit) -> Result<ElementOut<FillFacts>, SiteError> {
+pub fn head_out(
+    v: &SiteView,
+    key: &str,
+    link_x: Option<f64>,
+    k: &HeadKit,
+    swatches: &impl Swatches,
+) -> Result<ElementOut<FillFacts>, SiteError> {
     let mut o = Out::new(ElementId::of(ids::SECTION, SERVICE_HEAD, key)?);
     let mut lost = Vec::new();
     let Some(head) = v.heads.iter().find(|h| h.opening_name.key == key) else {
-        return o.finish(FillFacts::default());
+        return o.finish(FillFacts::default(), swatches);
     };
     let door = pavilion(&mut o, v, head, k, &mut lost)?;
     if dist(head_door_point(&head.rect, head.door, head.span, 0.0), v.root) >= D_PLAZA_R {
@@ -161,10 +184,13 @@ pub fn head_out(v: &SiteView, key: &str, link_x: Option<f64>, k: &HeadKit) -> Re
             }
         }
     }
-    o.finish(FillFacts {
-        lost,
-        ..FillFacts::default()
-    })
+    o.finish(
+        FillFacts {
+            lost,
+            ..FillFacts::default()
+        },
+        swatches,
+    )
 }
 
 /// `seoul.site.service_head.<key>` (`key` a key of `names::ids::HEADS`).
@@ -180,10 +206,11 @@ pub fn yard_link_x(inputs: &BuildInputs) -> Result<Option<f64>, graph::BuildErro
 }
 
 /// The build: the Site's view, the yard link's x and the Kit values, then [`head_out`].
-pub fn build(inputs: &BuildInputs, key: &str) -> BuildResult<FillFacts> {
-    let v = SiteView::from_inputs(inputs, Layer::Fill, &TowerKey::ALL)?;
+pub fn build(inputs: &BuildInputs, towers: &[TowerKey], key: &str) -> BuildResult<FillFacts> {
+    let v = SiteView::from_inputs(inputs, Layer::Fill, towers)?;
     let link_x = yard_link_x(inputs)?;
-    Ok(head_out(&v, key, link_x, &HeadKit::from_inputs(inputs)?)?)
+    let swatches = FinishSet::from_inputs(inputs, &finish_keys(&FINISHES)?)?;
+    Ok(head_out(&v, key, link_x, &HeadKit::from_inputs(inputs)?, &swatches)?)
 }
 
 /// `seoul.site.service_head.<key>`: the primaries (`fills::primaries`), `extra` (`site.footpath.yard`), then `consts`.
@@ -194,7 +221,11 @@ pub fn node(
     extra: &[NodeId],
     consts: &[SourceId],
 ) -> Result<Node, SiteError> {
-    let inputs = Inputs::new(Layer::Fill).nodes(reads)?.nodes(extra)?.sources(consts);
-    let owned = key.to_owned();
-    element_node(ctx, SERVICE_HEAD, key, inputs, move |i| build(i, &owned))
+    let inputs = Inputs::new(Layer::Fill)
+        .nodes(reads)?
+        .nodes(extra)?
+        .sources(consts)
+        .finishes(&finish_keys(&FINISHES)?)?;
+    let (owned, towers) = (key.to_owned(), towers_of(reads));
+    element_node(ctx, SERVICE_HEAD, key, inputs, move |i| build(i, &towers, &owned))
 }

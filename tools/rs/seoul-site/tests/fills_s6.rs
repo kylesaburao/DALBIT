@@ -12,7 +12,7 @@
 #[path = "support/site_view.rs"]
 mod site_view;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use geom::{Milli, Vec2};
 use kit::Kit;
@@ -45,19 +45,9 @@ const GATES: &str = "Gates";
 /// The page's Lights key.
 const LIGHTS: &str = "Lights";
 
-/// An element's rows compacted as the page's are (`seoul_plan.py:829`, the Site keeping no component), keyed as the
-/// oracle keys the page's.
+/// An element's rows (`Out::finish` compacted them as the page's are) keyed as the oracle keys the page's.
 fn keyed(e: &ElementOut<FillFacts>) -> BTreeMap<OracleKey, Vec<OracleRow>> {
-    let finishes = Finishes::load(&site_view::repo()).unwrap();
-    let opaque = Opaque::for_rows(&finishes, &e.rows).unwrap();
-    let spec = Spec {
-        opaque: &|f| opaque.is_opaque(f),
-        keep_components: BTreeSet::new(),
-        extra_refs: Vec::new(),
-        moving: BTreeSet::new(),
-    };
-    let compacted = compact(&e.rows, &spec).unwrap();
-    let r = &compacted.rows;
+    let r = &e.rows;
     let mut out: BTreeMap<OracleKey, Vec<OracleRow>> = BTreeMap::new();
     for p in &r.parts {
         let meta = &r.meta[p.meta as usize - 1];
@@ -135,6 +125,10 @@ fn link_line(o: &PageOracle, x: f64) -> PathLine {
     }
 }
 
+fn sw() -> Finishes {
+    Finishes::load(&site_view::repo()).unwrap()
+}
+
 fn view() -> SiteView {
     site_view::site_view(&site_view::repo())
 }
@@ -146,7 +140,7 @@ fn oracle() -> PageOracle {
 #[test]
 fn the_yard_and_its_booth_match_the_page() {
     let (v, o) = (view(), oracle());
-    let e = yard_out(&v, MAIN, kit().set).unwrap();
+    let e = yard_out(&v, MAIN, kit().set, &sw()).unwrap();
     let built = keyed(&e);
     let want = page_keys(&o, |k| k.component == role::YARD || k.component == role::YARD_BOOTH);
     assert_eq!(built.keys().cloned().collect::<Vec<_>>(), want);
@@ -192,7 +186,7 @@ fn page_gates() -> Vec<Vec<f64>> {
 /// gate hinge less the built one's. The page's head was built on an opening 2 west and 1 south of Below's committed
 /// one (b5), an input cause.
 fn ne_shift(v: &SiteView, o: &PageOracle) -> [f64; 2] {
-    let e = head_out(v, NE_STAIR.key, Some(link_x(o)), &kit()).unwrap();
+    let e = head_out(v, NE_STAIR.key, Some(link_x(o)), &kit(), &sw()).unwrap();
     let (built, page) = (&gate_numbers(&e)[0], &page_gates()[0]);
     [page[0] - built[0], page[1] - built[1]]
 }
@@ -205,7 +199,7 @@ fn the_service_heads_match_the_page() {
     println!("the NE stair head's input shift: {d:?}");
     let mut built_keys = Vec::new();
     for h in HEADS {
-        let e = head_out(&v, h.key, Some(x), &kit()).unwrap();
+        let e = head_out(&v, h.key, Some(x), &kit(), &sw()).unwrap();
         let mut built = keyed(&e);
         if h == NE_STAIR {
             built = built.into_iter().map(|(k, r)| (k, shifted(&r, d))).collect();
@@ -233,7 +227,7 @@ fn within(r: &OracleRow, b: PlanRect) -> bool {
 #[test]
 fn the_kerbs_and_the_ramps_rail_match_the_page_but_for_input_causes() {
     let (v, o) = (view(), oracle());
-    let e = frames_out(&v, MAIN, kit().set).unwrap();
+    let e = frames_out(&v, MAIN, kit().set, &sw()).unwrap();
     let built = keyed(&e);
     let want = page_keys(&o, |k| k.source_id == house_source(role::KERB));
     assert_eq!(built.keys().cloned().collect::<Vec<_>>(), want);
@@ -282,7 +276,7 @@ fn the_goods_lifts_landing_matches_the_page() {
         paths: &paths,
         x: Some(x),
     };
-    let e = approach_out(&v, GOODS_LIFT.key, &link, kit().set).unwrap();
+    let e = approach_out(&v, GOODS_LIFT.key, &link, kit().set, &sw()).unwrap();
     let built = keyed(&e);
     let n = diff_keys(&o, "approach", &built);
     assert_eq!(n, 0);
@@ -297,8 +291,8 @@ fn place(p: &PieceRow) -> (String, [i64; 4], u64) {
 #[test]
 fn the_yards_and_the_rings_pieces_follow_each_other_on_the_page() {
     let (v, o) = (view(), oracle());
-    let yard = yard_out(&v, MAIN, kit().set).unwrap().facts.pieces;
-    let ring = ring_out(&v, MAIN).unwrap().facts.pieces;
+    let yard = yard_out(&v, MAIN, kit().set, &sw()).unwrap().facts.pieces;
+    let ring = ring_out(&v, MAIN, &sw()).unwrap().facts.pieces;
     let mine: Vec<_> = yard.iter().chain(&ring).map(place).collect();
     let page: Vec<_> = o.pieces().iter().map(place).collect();
     let at = page
@@ -338,7 +332,7 @@ fn the_heads_gates_lights_and_signs_match_the_page_in_number_and_place() {
     let mut gates = Vec::new();
     let (mut lights, mut signs) = (0, 0);
     for h in HEADS {
-        let e = head_out(&v, h.key, Some(x), &kit()).unwrap();
+        let e = head_out(&v, h.key, Some(x), &kit(), &sw()).unwrap();
         for mut g in gate_numbers(&e) {
             if h == NE_STAIR {
                 // the hinge and the opening's centre, moved by the input shift

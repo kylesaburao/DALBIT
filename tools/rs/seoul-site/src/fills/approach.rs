@@ -9,6 +9,7 @@ use graph::{BuildInputs, Node, NodeId, SourceId};
 use poly::Rect;
 use poly::fit::clip_all;
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::finishes::{FinishSet, Swatches};
 use seoul_core::sources::kit_number_from;
 use seoul_core::{ElementId, ElementOut};
 
@@ -19,9 +20,10 @@ use crate::consts::geom::MIN_PIECE;
 use crate::consts::landscape::{APPROACH_PAD, PATH_SUFFIX, SITE_PLACEMENT, YARD_LINK};
 use crate::error::SiteError;
 use crate::facts::{Face, FillFacts, PathLine, Surface};
-use crate::fills::out::{Course, Out};
+use crate::fills::out::{Course, Out, finish_keys};
 use crate::fills::path::{Paving, pad};
 use crate::fills::service_head::path::{Clear, clear_path};
+use crate::fills::walk::towers_of;
 use crate::names::ids::{self, OPENINGS};
 use crate::names::kinds::{APPROACH, Layer};
 use crate::names::rows::finish::F_DARK;
@@ -29,6 +31,9 @@ use crate::names::rows::{family, role};
 use crate::node::{BuildResult, Inputs, NodeCtx, element_node};
 use crate::primaries::frame::doors::door_point;
 use crate::primaries::view::SiteView;
+
+/// The finishes the landing and its path write (`fills::path::FINISHES`, the dark stone among them).
+pub const FINISHES: [&str; 4] = crate::fills::path::FINISHES;
 
 /// What the landing reads from the yard's link: its paths in lay order and its x.
 #[derive(Clone, Copy, Debug)]
@@ -41,7 +46,13 @@ pub struct Link<'a> {
 
 /// The landing before the door of opening `key` from the Site's view, `set` Kit's `COPLANAR_SET`; an error when no
 /// landing fits.
-pub fn approach_out(v: &SiteView, key: &str, link: &Link<'_>, set: f64) -> Result<ElementOut<FillFacts>, SiteError> {
+pub fn approach_out(
+    v: &SiteView,
+    key: &str,
+    link: &Link<'_>,
+    set: f64,
+    swatches: &impl Swatches,
+) -> Result<ElementOut<FillFacts>, SiteError> {
     let mut o = Out::new(ElementId::of(ids::SECTION, APPROACH, key)?);
     let name = OPENINGS
         .iter()
@@ -90,10 +101,13 @@ pub fn approach_out(v: &SiteView, key: &str, link: &Link<'_>, set: f64) -> Resul
             }
         }
     }
-    o.finish(FillFacts {
-        lost,
-        ..FillFacts::default()
-    })
+    o.finish(
+        FillFacts {
+            lost,
+            ..FillFacts::default()
+        },
+        swatches,
+    )
 }
 
 /// `seoul.site.approach.<key>` (`key` the key of an opening whose door opens onto the site).
@@ -102,8 +116,8 @@ pub fn id(key: &str) -> Result<NodeId, SiteError> {
 }
 
 /// The build: the Site's view, `site.footpath.yard`'s paths and x, Kit's `COPLANAR_SET`, then [`approach_out`].
-pub fn build(inputs: &BuildInputs, key: &str) -> BuildResult<FillFacts> {
-    let v = SiteView::from_inputs(inputs, Layer::Fill, &TowerKey::ALL)?;
+pub fn build(inputs: &BuildInputs, towers: &[TowerKey], key: &str) -> BuildResult<FillFacts> {
+    let v = SiteView::from_inputs(inputs, Layer::Fill, towers)?;
     let id = crate::fills::footpath::id(ids::YARD_PATH)?;
     let yard: ElementOut<FillFacts> = inputs.get(&ids::link(Layer::Fill, &id)?)?;
     let link = Link {
@@ -111,7 +125,8 @@ pub fn build(inputs: &BuildInputs, key: &str) -> BuildResult<FillFacts> {
         x: yard.facts.yard_link_x,
     };
     let set = kit_number_from(inputs, &COPLANAR_SET_PATH)?;
-    Ok(approach_out(&v, key, &link, set)?)
+    let swatches = FinishSet::from_inputs(inputs, &finish_keys(&FINISHES)?)?;
+    Ok(approach_out(&v, key, &link, set, &swatches)?)
 }
 
 /// `seoul.site.approach.<key>`: the primaries (`fills::primaries`), `extra` (`site.footpath.yard`), then `consts`.
@@ -122,7 +137,11 @@ pub fn node(
     extra: &[NodeId],
     consts: &[SourceId],
 ) -> Result<Node, SiteError> {
-    let inputs = Inputs::new(Layer::Fill).nodes(reads)?.nodes(extra)?.sources(consts);
-    let owned = key.to_owned();
-    element_node(ctx, APPROACH, key, inputs, move |i| build(i, &owned))
+    let inputs = Inputs::new(Layer::Fill)
+        .nodes(reads)?
+        .nodes(extra)?
+        .sources(consts)
+        .finishes(&finish_keys(&FINISHES)?)?;
+    let (owned, towers) = (key.to_owned(), towers_of(reads));
+    element_node(ctx, APPROACH, key, inputs, move |i| build(i, &towers, &owned))
 }

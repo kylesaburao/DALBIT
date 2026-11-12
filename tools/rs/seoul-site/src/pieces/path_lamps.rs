@@ -9,6 +9,7 @@ use geom::Vec2;
 use geom::pymath::{degrees, dist};
 use graph::{BuildInputs, Node, NodeId, SourceId};
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::finishes::{FinishSet, Swatches};
 use seoul_core::sources::kit_number_from;
 use seoul_core::{ElementId, ElementOut};
 
@@ -72,13 +73,15 @@ pub fn lamps(o: &mut Out, g: &Ground<'_>, z: f64, paths: &[PathLine]) -> Result<
     Ok(())
 }
 
-/// The lamps from the Site's view, the paths in lay order and the walkable tops, `set` Kit's `COPLANAR_SET`.
+/// The lamps from the Site's view, the paths in lay order and the walkable tops, `set` Kit's `COPLANAR_SET` (no part
+/// is written, so `swatches` only satisfies `Out::finish`).
 pub fn lamps_out(
     v: &SiteView,
     key: &str,
     paths: &[PathLine],
     paved: &Tops,
     set: f64,
+    swatches: &impl Swatches,
 ) -> Result<ElementOut<FillFacts>, SiteError> {
     let owners = v.owners();
     let none = Tops::default();
@@ -94,7 +97,7 @@ pub fn lamps_out(
     };
     let mut o = Out::new(ElementId::of(ids::SECTION, PATH_LAMPS, key)?);
     lamps(&mut o, &g, -(D_TILE_T + set), paths)?;
-    o.finish(FillFacts::default())
+    o.finish(FillFacts::default(), swatches)
 }
 
 /// The build: the Site's view, the paths of the fill nodes in `extra` (in their order), the tops from its tiles, Kit's
@@ -108,7 +111,8 @@ pub fn build(inputs: &BuildInputs, key: &str, extra: &[NodeId]) -> BuildResult<F
     }
     let (paved, _) = tops_of(&tile_entries(inputs, extra)?);
     let set = kit_number_from(inputs, &COPLANAR_SET_PATH)?;
-    Ok(lamps_out(&v, key, &paths, &paved, set)?)
+    let swatches = FinishSet::from_inputs(inputs, std::iter::empty())?;
+    Ok(lamps_out(&v, key, &paths, &paved, set, &swatches)?)
 }
 
 /// `seoul.site.path_lamps.<key>` (`key` `names::ids::MAIN`).
