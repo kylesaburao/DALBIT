@@ -5,15 +5,18 @@
 //! reading crate's drift test. Kit values are read through the kit crate at run time ([`kit_refs`]), never copied.
 //!
 //! - [`roof_dims`]: `seoul_roof_dims.py`; [`seat`]: the roof seat's (`seoul_towers_roof_seat.py`, `SET`);
-//! - [`stadium`]: `seoul_stadium_dims.py`; [`drum`]: `seoul_stadium_drum.py`; [`wall`]: `seoul_stadium_wall_dims.py`;
+//! - [`stadium`]: `seoul_stadium_dims.py`; [`drum`]: `seoul_stadium_drum.py` and `seoul_towers_drum_line.py`;
+//!   [`wall`]: `seoul_stadium_wall_dims.py`; [`wall_lines`]: `seoul_stadium_wall_lines.py`'s line contract;
 //!   [`forks`]: `seoul_stadium_wall_forks.py`;
 //! - [`needle`]: NEEDLE's shaft (`seoul_tower_needle_spec.py`);
 //! - [`towers`], [`production`], [`plan`]: the towers', production's and plan core's values the Roof reads;
 //! - [`show_runs`]: the venue's run contract (`seoul_show_runs.py`): run ids, domain fields, the stadium's roles;
+//! - [`edges`]: the roof edges' values the forks share (`seoul_roof_edges.py`);
 //! - [`skin`]: the roof skin's shared values (`seoul_roof_skin.py`);
 //! - [`kit_refs`]: Kit's paths.
 
 pub mod drum;
+pub mod edges;
 pub mod forks;
 pub mod kit_refs;
 pub mod needle;
@@ -27,6 +30,7 @@ pub mod source;
 pub mod stadium;
 pub mod towers;
 pub mod wall;
+pub mod wall_lines;
 
 pub use roof_dims::RoofDims;
 pub use source::{PyDatum, PyValue};
@@ -45,4 +49,7 @@ pub fn datums() -> impl Iterator<Item = &'static PyDatum> {
         .chain(plan::DATUMS)
         .chain(show_runs::DATUMS)
         .chain(skin::DATUMS)
+        .chain(drum::DATUMS)
+        .chain(wall_lines::DATUMS)
+        .chain(edges::DATUMS)
 }

@@ -11,16 +11,12 @@ use seoul_core::tolerance::COPLANAR_TOL_PATH;
 use crate::joint::{JointRules, PAD_REACH};
 
 /// The edges' Python file.
-pub const EDGES_PY: &str = "studio/context/seoul_roof_edges.py";
+pub use seoul_core::consts::edges::ROOF_EDGES_PY as EDGES_PY;
+/// The values the Stadium's forks read too live in `seoul_core::consts::edges`.
+pub use seoul_core::consts::edges::{CORE_INSET, JOINT_REVEAL, LIGHT_PITCH, LINE_LIGHT_FACE, NO_COLOUR};
 
-/// The least gap between two oak lengths at a station, where the bronze core shows (`seoul_roof_edges.py:115`).
-pub const JOINT_REVEAL: f64 = 0.6;
-/// The core block stands this far inside the oak's faces, each side (`:116`).
-pub const CORE_INSET: f64 = 0.6;
 /// The bronze end plate at each spring, along the beam (`:117`).
 pub const END_PLATE_T: f64 = 0.6;
-/// A real line light about this often along a mouth (`:118`).
-pub const LIGHT_PITCH: f64 = 36.0;
 /// An uplight's bronze housing along the beam (`UPLIGHT_W`, `:119`).
 pub const UPLIGHT_W: f64 = 1.2;
 /// An uplight's housing out from the beam (`UPLIGHT_D`, `:119`).
@@ -39,12 +35,8 @@ pub const TOWER_CHORD_MIN: f64 = 2.0;
 pub const TOWER_CHORD_SHIFT: f64 = 0.4;
 /// An uplight each side of a spine, left then right of its run (`SPINE_SIDES`, `:103`).
 pub const SPINE_SIDES: [f64; 2] = [1.0, -1.0];
-/// The line lights' face: they light the space under the mouth (`LINE_LIGHT_FACE`, `:93`).
-pub const LINE_LIGHT_FACE: &str = "Bottom";
 /// The housings' face: the top faces the oak underside (`UPLIGHT_FACE`, `:94`).
 pub const UPLIGHT_FACE: &str = "Top";
-/// A kit light takes Kit.Light's colour (`NO_COLOUR`, `:95`).
-pub const NO_COLOUR: &str = "";
 /// A tower's left end (`ROLE_EDGE_L`, `:99`).
 pub const ROLE_EDGE_L: &str = "edge_l";
 /// A tower's right end (`ROLE_EDGE_R`, `:99`).
@@ -55,17 +47,12 @@ pub const ROLE_MEET: &str = "meet";
 /// The datum rows of the constants above, for the drift test. The Kit-valued names (`COPLANAR_SET`, `JOINT_TOL`,
 /// `JOINT_SECTION`, `LINE_PAD`, `LINE_REVEAL`) are [`EdgeKit`]'s, read as inputs.
 pub const DATUMS: &[PyDatum] = &[
-    datum("LINE_LIGHT_FACE", 93, PyValue::Str(LINE_LIGHT_FACE)),
     datum("UPLIGHT_FACE", 94, PyValue::Str(UPLIGHT_FACE)),
-    datum("NO_COLOUR", 95, PyValue::Str(NO_COLOUR)),
     datum("ROLE_EDGE_L", 99, PyValue::Str(ROLE_EDGE_L)),
     datum("ROLE_EDGE_R", 99, PyValue::Str(ROLE_EDGE_R)),
     datum("ROLE_MEET", 100, PyValue::Str(ROLE_MEET)),
     datum("SPINE_SIDES", 103, PyValue::Expr("(1.0, -1.0)")),
-    datum("JOINT_REVEAL", 115, PyValue::Float(JOINT_REVEAL)),
-    datum("CORE_INSET", 116, PyValue::Float(CORE_INSET)),
     datum("END_PLATE_T", 117, PyValue::Float(END_PLATE_T)),
-    datum("LIGHT_PITCH", 118, PyValue::Float(LIGHT_PITCH)),
     datum("UPLIGHT_W", 119, PyValue::Float(UPLIGHT_W)),
     datum("UPLIGHT_D", 119, PyValue::Float(UPLIGHT_D)),
     datum("UPLIGHT_H", 119, PyValue::Float(UPLIGHT_H)),

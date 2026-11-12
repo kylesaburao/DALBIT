@@ -74,6 +74,11 @@ pub enum SeoulError {
         /// Why.
         reason: String,
     },
+    /// A plan outline a helper can't work with (an edge of no length, an outline that doubles back).
+    Outline {
+        /// What is wrong, named by the helper.
+        reason: String,
+    },
 }
 
 /// The crate's result.
@@ -96,6 +101,7 @@ impl fmt::Display for SeoulError {
             Self::Codec(e) => write!(f, "seoul-core: {e}"),
             Self::Finish(e) => write!(f, "seoul-core: {e}"),
             Self::Compact { element, reason } => write!(f, "seoul-core: compacting {element}: {reason}"),
+            Self::Outline { reason } => write!(f, "seoul-core: {reason}"),
         }
     }
 }
