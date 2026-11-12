@@ -12749,6 +12749,11 @@ Kit.SeoulTowers = {
 		TowerCeiling11 = { Kit.SkyArt.DayMaterial, towerOver(Kit.SkyArt.Moon, Kit.SkyArt.Halo) }, -- brief 64 item 19: k
 		TowerCeiling12 = { Kit.SkyArt.DayMaterial, Kit.SkyArt.Seal }, -- brief 64 item 19: ceiling l, Seal
 		TowerCeiling13 = { Kit.SkyArt.DayMaterial, Kit.SkyArt.Pavilion }, -- brief 64 item 19: ceiling m, Pavilion
+		-- brief 64 item 19: the ceiling painting's seam overlay strips (rust-facades.md section 6 item 9), black at
+		-- Kit.SkyArt.Seam's opacity, so a seam darkens the colour under it by Seam as the Sky Garden's seams darken
+		-- the paper (SkyCeiling mixes toward black). The black stays a literal: it is the darkening's target, not a
+		-- tunable colour, and Kit names no pure black
+		TowerCeilingSeam = { Kit.SkyArt.DayMaterial, rgb(0, 0, 0), Transparency = 1 - Kit.SkyArt.Seam },
 	},
 }
 
