@@ -260,6 +260,19 @@ Kit.Display.HudFontWeight = "Medium"
 -- HudFont's line foot under its baseline, a share of TextSize (Montserrat hhea: descent 251 of 1219, ascent + descent;
 -- about 0.206): a text bottom-aligned in a box has its baseline this share of its size over the box's foot
 Kit.Display.HudFontDescent = 251 / 1219
+-- HudFont's capital height, a share of TextSize (Montserrat OS/2 sCapHeight 700 of 1219, ascent + descent; about
+-- 0.574): a MOON amount's coin is this tall, standing on the baseline
+Kit.Display.HudFontCapHeight = 700 / 1219
+-- HudFont's space advance, a share of TextSize (Montserrat hmtx: 269 of 1219): the gap a word break leaves beside a
+-- MOON amount's coin
+Kit.Display.HudFontSpace = 269 / 1219
+-- A MOON amount (brief 61 item 171; MoonAmount): the coin with a crescent before its number, in the amount's own
+-- colour. AmountIcon is the user's upload MoonCoin ("rbxassetid://<id>"); empty until its id arrives, every amount
+-- shows its words with MOON written out. AmountName is the coin's accessible name (its Name); AmountIconGap the gap
+-- between the coin and its number, a share of TextSize: half a space.
+Kit.Display.AmountIcon = ""
+Kit.Display.AmountName = "MOON"
+Kit.Display.AmountIconGap = Kit.Display.HudFontSpace / 2
 -- Measuring a screen text's width (HudText.width: TextService:GetTextBoundsAsync, which yields and can fail): tried
 -- this many times, then estimated as its characters times its text size times TextAdvanceEstimate, a share above
 -- HudFont's mean capital advance (about 0.62 of the size, studio/player/tests/text_width.luau's measured runs), so an
