@@ -58,7 +58,7 @@ local function spacing(): LeftStackRules.CardSpacing
 		Gap = HudLook.number(N.RowGap),
 		HeadGap = HudLook.number(N.SectionGap),
 		WordHeight = 0, -- set from the word's text size once it is made
-		LineHeight = HudLook.number(N.LabelHeight),
+		RowHeight = HudLook.number(N.LabelHeight),
 		Hairline = HudLook.number(N.Hairline),
 	}
 end
@@ -171,7 +171,7 @@ function MixLineCardView.new(
 	end
 	local rows: { Frame }, pays: { number } = {}, {}
 	for i, line in card.lines do
-		rows[i], pays[i] = payLine(frame, line, C.LineHeight)
+		rows[i], pays[i] = payLine(frame, line, C.RowHeight)
 	end
 	local slot: Frame?, chip: HudChips.Chip?, size: LeftStackRules.Size? = nil, nil, nil
 	local part = card.action
@@ -189,7 +189,7 @@ function MixLineCardView.new(
 	if box.split and detail ~= nil then
 		detail.Parent = frame
 		detail.Position = UDim2.fromOffset(C.PadX, y + C.Gap)
-		y += C.Gap + C.LineHeight
+		y += C.Gap + C.RowHeight
 	end
 	local rule = HudLines.rule(frame)
 	rule.Position = UDim2.fromOffset(C.PadX, y + C.Gap)
@@ -198,8 +198,8 @@ function MixLineCardView.new(
 	for _, row in rows do
 		y += C.Gap
 		row.Position = UDim2.fromOffset(C.PadX, y)
-		row.Size = UDim2.fromOffset(inner, C.LineHeight)
-		y += C.LineHeight
+		row.Size = UDim2.fromOffset(inner, C.RowHeight)
+		y += C.RowHeight
 	end
 	if slot ~= nil and size ~= nil then
 		slot.Position = UDim2.fromOffset(C.PadX, y + C.Gap)
