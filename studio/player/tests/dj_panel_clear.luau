@@ -232,7 +232,8 @@ local function discs(case: Case): { Hud }
 	local out: { Hud } = {}
 	for _, name in string.split(D.EdgeButtons, ",") do
 		if shown[name] ~= false and EdgeSlot.shows(name, case.keep) then
-			local slot = EdgeSlot.place(D.EdgeButtons, name, shown, case.guiH, case.s, EDGE, case.jumpTop)
+			local slot =
+				EdgeSlot.place(D.EdgeButtons, name, shown, case.guiH, case.s, EDGE, case.jumpTop, case.safeRight)
 			if slot ~= nil then
 				table.insert(out, {
 					name = "disc " .. name,
@@ -318,7 +319,7 @@ local function eachCase(fn: (case: Case) -> ())
 			local jumpTop = if kind == InputKind.Touch
 				then EdgeSlot.jumpRule(w - safeLeft - safeRight, guiH, Kit.Player).y
 				else nil
-			local rail = safeRight + EdgeSlot.extent(count, guiH, s, EDGE, jumpTop)
+			local rail = safeRight + EdgeSlot.extent(count, guiH, s, EDGE, jumpTop, safeRight)
 			for _, tab in TABS do
 				local result = MixPanelLayout.compute({
 					viewport = { w = w, h = h },
@@ -531,6 +532,7 @@ local function eachDjLine(fn: (case: DjCase) -> ())
 				s = s,
 				spacing = EDGE,
 				jump = jump,
+				safeRight = right,
 				phone = phone,
 				runGap = Kit.Player.SprintDiscGap,
 			})
@@ -553,7 +555,16 @@ local function eachDjLine(fn: (case: DjCase) -> ())
 				local huds: { Hud } = {}
 				for _, name in string.split(D.EdgeButtons, ",") do
 					local slot = if present[name] ~= false and EdgeSlot.shows(name, keep)
-						then EdgeSlot.place(D.EdgeButtons, name, present, guiH, s, EDGE, if j ~= nil then j.y else nil)
+						then EdgeSlot.place(
+							D.EdgeButtons,
+							name,
+							present,
+							guiH,
+							s,
+							EDGE,
+							if j ~= nil then j.y else nil,
+							right
+						)
 						else nil
 					if slot ~= nil then
 						local box = { x = guiW - slot.inset - slot.size, y = guiH / 2 - slot.rise - slot.size / 2 }

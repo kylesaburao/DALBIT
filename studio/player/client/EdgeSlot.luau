@@ -11,8 +11,10 @@
 -- each disc's client holds an EdgeSlot.panel that opens, closes and toggles its own and follows that attribute, so
 -- opening one closes the other; a disc that stops being present (Kit.Display.EdgePresence) closes its panel. It touches
 -- a Player only through GetAttribute, SetAttribute and GetAttributeChangedSignal.
--- The present discs stand in rows ButtonSize + ButtonGap apart (a pitch), ScreenMargin in from the right edge
--- (Kit.Display's spacing system, whole Units, at the HUD scale), in EdgeButtons' order upward from the lowest, the
+-- The present discs stand in rows ButtonSize + ButtonGap apart (a pitch), the edge column's right edge flush to the
+-- device's safe inset on the right, or ScreenMargin in from the screen's right edge where the inset is smaller
+-- (EdgeSlot.margin; Kit.Display's spacing system, whole Units, at the HUD scale; the phone boards' discs stand flush to
+-- the notch's inset), in EdgeButtons' order upward from the lowest, the
 -- column centred on the screen's vertical middle. A column holds the rows whose discs stay ScreenMargin inside the
 -- screen's top and its floor (at least one): ScreenMargin over the bottom, and on a touch screen ScreenMargin over the
 -- touch jump button's top, the edge column lifted from the middle just enough to stand on that floor where centred it
@@ -31,7 +33,8 @@
 -- it), and on touch the jump button's top in its GUI's px: the box the Sprint client publishes in the LocalPlayer
 -- attribute Kit.Display.EdgeJumpAttribute (a Rect in absolute GUI px, measured from PlayerGui.TouchGui's JumpButton,
 -- else EdgeSlot.jumpRule's, nil off touch), read with EdgeBox.read against the GUI's AbsolutePosition. A client watches
--- that attribute with EdgeSlot.watch's `jump`.
+-- that attribute with EdgeSlot.watch's `jump`. Each passes too the device's safe inset at its GUI's right
+-- (HudViewport.safeRight of that GUI, which keeps to the safe insets).
 -- A panel that covers the rail (the hall DJ panel open on a phone, brief 61 item 158) keeps one disc there: the LocalPlayer
 -- attribute Kit.Display.EdgeCoverAttribute (set locally by that panel's client, nil while nothing covers the rail) names the
 -- disc that keeps showing, and every other disc hides until it clears (EdgeSlot.shows, watched with EdgeSlot.watch's
@@ -51,14 +54,19 @@
 --                                           disc) otherwise
 --   EdgeSlot.alone(order, keep) -> { [string]: boolean }   the presence that stands `keep` alone: every other disc of
 --                                           `order` (EdgeButtons, comma-separated) absent, for EdgeSlot.place and index
---   EdgeSlot.extent(n, screenH, s, p, jumpTop) -> number   the rail's width from its GUI's right edge, screen px: its
---                                           columns of `n` present discs (EdgeSlot.grid) and ScreenMargin
+--   EdgeSlot.extent(n, screenH, s, p, jumpTop, safeRight) -> number   the rail's width from its GUI's right edge,
+--                                           screen px: its columns of `n` present discs (EdgeSlot.grid) and the edge
+--                                           column's place (EdgeSlot.place's)
+--   EdgeSlot.margin(inset, margin) -> number   how far a HUD element stands from the screen's edge on one side, px: flush
+--                                           to the device's safe inset there (`inset`), or `margin` in where the inset
+--                                           is smaller. The rail's right edge and the compact MOON panel's other sides
+--                                           (MoonLayout) stand by it
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EdgeSlot. Mirror of studio/player/client/EdgeSlot.luau in the
 -- project folder.
 local EdgeSlot = {}
 
--- A disc's place, in the units of the screen size given (screen px at scale s): `inset` from the screen's right edge
--- to the disc's right edge, `rise` from the screen's middle up to the disc's centre, `size` its diameter; `column`
+-- A disc's place, in the units of the screen size given (screen px at scale s): `inset` from its GUI's right edge (the
+-- safe area's, as every disc's GUI keeps to the device's safe insets) to the disc's right edge, `rise` from the screen's middle up to the disc's centre, `size` its diameter; `column`
 -- (1 the edge column) and `row` (1 the column's lowest) on the grid. With AnchorPoint (1, 0.5) its Position is
 -- UDim2.new(1, -inset, 0.5, -rise).
 export type Slot = { inset: number, rise: number, size: number, column: number, row: number }
@@ -246,11 +254,24 @@ function EdgeSlot.jumpRule(w: number, h: number, rule: JumpRule): Jump
 	return { x = w - rule.SprintJumpRight - size, y = h - rule.SprintJumpBottom - size, size = size }
 end
 
+function EdgeSlot.margin(inset: number, margin: number): number
+	return math.max(inset, margin)
+end
+
+-- The edge column's right edge in from its GUI's right edge at scale s, px: EdgeSlot.margin of the device's safe inset
+-- on the right (`safeRight`, px; nil where the GUI has none, as on a desktop) and ScreenMargin, less that inset, which
+-- the GUI already keeps
+local function edgeIn(s: number, p: Spacing, safeRight: number?): number
+	local right = if safeRight ~= nil then safeRight else 0
+	return EdgeSlot.margin(right, p.ScreenMargin * s) - right
+end
+
 -- Where disc `name` stands on a screen screenH tall (the ScreenGui's height, under the topbar's inset) at the HUD
 -- scale s, among the discs present by `shown` (EdgeSlot.shown), with `p` Kit.Display's ScreenMargin, ButtonSize,
 -- ButtonGap, RowGap and TargetSpacing (read by name): see Slot. On a touch screen `jumpTop` is the touch jump button's
--- top, px from the screen's top (its measured box, or EdgeSlot.jumpRule's), and nil off touch. nil when `name` isn't
--- in `order`. The screen's width doesn't enter: the columns grow inward from the right edge.
+-- top, px from the screen's top (its measured box, or EdgeSlot.jumpRule's), and nil off touch. `safeRight` is the
+-- device's safe inset at the GUI's right (HudViewport.safeRight), nil for none. nil when `name` isn't in `order`. The
+-- screen's width doesn't enter: the columns grow inward from the right edge.
 function EdgeSlot.place(
 	order: string,
 	name: string,
@@ -258,7 +279,8 @@ function EdgeSlot.place(
 	screenH: number,
 	s: number,
 	p: Spacing,
-	jumpTop: number?
+	jumpTop: number?,
+	safeRight: number?
 ): Slot?
 	local i, n = EdgeSlot.index(order, name, shown)
 	if i == nil then
@@ -280,7 +302,7 @@ function EdgeSlot.place(
 		middle = math.max(0, bottom - floorOf(screenH, s, p, jumpTop))
 	end
 	return {
-		inset = p.ScreenMargin * s + (column - 1) * pitch,
+		inset = edgeIn(s, p, safeRight) + (column - 1) * pitch,
 		rise = middle + (row - (held + 1) / 2) * pitch,
 		size = size,
 		column = column,
@@ -288,9 +310,16 @@ function EdgeSlot.place(
 	}
 end
 
-function EdgeSlot.extent(n: number, screenH: number, s: number, p: Spacing, jumpTop: number?): number
+function EdgeSlot.extent(
+	n: number,
+	screenH: number,
+	s: number,
+	p: Spacing,
+	jumpTop: number?,
+	safeRight: number?
+): number
 	local grid = EdgeSlot.grid(n, screenH, s, p, jumpTop)
-	return p.ScreenMargin * s + (grid.columns - 1) * (p.ButtonSize + grid.gap) * s + p.ButtonSize * s
+	return edgeIn(s, p, safeRight) + (grid.columns - 1) * (p.ButtonSize + grid.gap) * s + p.ButtonSize * s
 end
 
 function EdgeSlot.shows(name: string, keep: unknown): boolean

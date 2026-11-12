@@ -20,17 +20,19 @@
 --                                             flexing GridMin..GridMax
 --   MoonLayout.compact(h, insets, disc, D) -> Rect   the compact panel under UIScale 1, in the viewport's device px
 --                                             (the phone and Tablet boards): flush to each safe inset, or ScreenMargin
---                                             in where the inset is smaller, on its left, top and bottom; its right
---                                             edge the disc column's gap short of the column's left edge (`disc`:
---                                             EdgeSlot's placed discs, read at run time)
---   MoonLayout.discColumn(screenW, screenH, s, count, E, jumpTop?) -> DiscColumn   where EdgeSlot stands `count`
---                                             present discs on a ScreenGui screenW x screenH (device px) at HUD scale s
---                                             (on touch over the jump button's top, jumpTop: EdgeSlot.grid): the
---                                             innermost column's left edge and the gap between discs (E:
---                                             EdgeSlot.Spacing)
+--                                             in where the inset is smaller (EdgeSlot.margin, the rail's own rule), on
+--                                             its left, top and bottom; its right edge the disc column's gap short of
+--                                             the column's left edge (`disc`: EdgeSlot's placed discs, read at run time)
+--   MoonLayout.discColumn(screenW, screenH, s, count, E, jumpTop?, safeRight?, phone?) -> DiscColumn   where EdgeSlot
+--                                             stands `count` present discs on a ScreenGui screenW x screenH (device px)
+--                                             at HUD scale s (on touch over the jump button's top, jumpTop; the device's
+--                                             safe inset at the GUI's right, safeRight: EdgeSlot.extent): the innermost
+--                                             column's left edge and the gap the panel keeps from it (E:
+--                                             EdgeSlot.Spacing): the column's gap between discs, on a phone
+--                                             (EdgeSlot.phone) TargetSpacing, the phone boards' gap to the panel
 --   MoonLayout.wideOrigin(insets, s, D) -> (x, y)   the wide panel's top-left in the viewport's device px: ScreenMargin
---                                             x s in from the left (or flush to a wider safe inset), ScreenMargin x s
---                                             under the top inset
+--                                             x s in from the left (or flush to a wider safe inset, EdgeSlot.margin),
+--                                             ScreenMargin x s under the top inset
 --   MoonLayout.Sizing.<z>                     Full, Pane, Content: how a tab sizes the panel (MoonTabs.register)
 --   MoonLayout.compactHeight(sizing, contentH, roomH, chrome) -> device px   the compact panel's height: a Content
 --                                             tab's content and chrome (PhoneStats, PhoneEvents), never past roomH;
@@ -133,8 +135,8 @@ export type Mode = "Wide" | "Compact"
 export type Columns = { index: number, grid: number, pane: number }
 export type Insets = { top: number, left: number, right: number, bottom: number }
 export type Rect = { x: number, y: number, width: number, height: number }
--- the edge disc column as EdgeSlot placed it, device px: its left edge from the viewport's left, and its gap between
--- discs (ButtonGap, or RowGap where the column tightens), kept between the column and the panel too
+-- the edge disc column as EdgeSlot placed it, device px: its innermost column's left edge, and the gap the panel keeps
+-- from it (MoonLayout.discColumn's)
 export type DiscColumn = { left: number, gap: number }
 export type Sizing = "Full" | "Pane" | "Content"
 -- a size in px (reference px for the panel and its content, device px for the toast)
@@ -216,9 +218,9 @@ function MoonLayout.columns(panelW: number, V: Panel): Columns
 end
 
 function MoonLayout.compact(h: number, insets: Insets, disc: DiscColumn, D: Display): Rect
-	local left = math.max(insets.left, D.ScreenMargin)
-	local top = math.max(insets.top, D.ScreenMargin)
-	local bottom = h - math.max(insets.bottom, D.ScreenMargin)
+	local left = EdgeSlot.margin(insets.left, D.ScreenMargin)
+	local top = EdgeSlot.margin(insets.top, D.ScreenMargin)
+	local bottom = h - EdgeSlot.margin(insets.bottom, D.ScreenMargin)
 	return { x = left, y = top, width = disc.left - disc.gap - left, height = bottom - top }
 end
 
@@ -228,16 +230,20 @@ function MoonLayout.discColumn(
 	s: number,
 	count: number,
 	E: EdgeSlot.Spacing,
-	jumpTop: number?
+	jumpTop: number?,
+	safeRight: number?,
+	phone: boolean?
 ): DiscColumn
-	local grid = EdgeSlot.grid(count, screenH, s, E, jumpTop)
-	local pitch = (E.ButtonSize + grid.gap) * s
-	return { left = screenW - E.ScreenMargin * s - (grid.columns - 1) * pitch - E.ButtonSize * s, gap = grid.gap * s }
+	local left = screenW - EdgeSlot.extent(count, screenH, s, E, jumpTop, safeRight)
+	if phone == true then
+		return { left = left, gap = E.TargetSpacing }
+	end
+	return { left = left, gap = EdgeSlot.grid(count, screenH, s, E, jumpTop).gap * s }
 end
 
 function MoonLayout.wideOrigin(insets: Insets, s: number, D: Display): (number, number)
 	local margin = D.ScreenMargin * s
-	return math.max(insets.left, margin), insets.top + margin
+	return EdgeSlot.margin(insets.left, margin), insets.top + margin
 end
 
 function MoonLayout.tabSize(sizing: Sizing, content: Size, headerW: number, room: Size, V: Panel): (number, number)

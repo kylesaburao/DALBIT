@@ -505,7 +505,8 @@ local function place()
 		HudViewport.area(gui).Y,
 		s,
 		P,
-		if jump ~= nil then jump.y else nil
+		if jump ~= nil then jump.y else nil,
+		HudViewport.safeRight(gui)
 	)
 	disc.root.Visible = slot ~= nil and not active and EdgeSlot.shows(cfg(A.EdgeSelf), player:GetAttribute(COVER))
 	if slot ~= nil then

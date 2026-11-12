@@ -4,7 +4,8 @@
 -- requires MixPanelConfig. MixPanelLayout places the panel by it; MixPanel's client decides by it whether the open panel
 -- covers the rail. Every length is screen px.
 --   rail      the px from the screen's right edge to the rail's left edge (the client's: the safe inset on the right and
---             EdgeSlot.extent of the discs present), nil for one edge disc at scale 1 ScreenMargin in
+--             EdgeSlot.extent of the discs present, whose edge column stands at EdgeSlot.margin of that inset and
+--             ScreenMargin), nil for one edge disc at scale 1 ScreenMargin in, with no safe inset
 --   safe      the device's safe insets (left, right, bottom; the board's notch phone draws Kit.Display's NotchSide and
 --             NotchBottom), nil for none
 --   hud       the HUD scale (SettingsRules.scale) every Kit size here scales by (brief 61 item 183.1), nil for 1

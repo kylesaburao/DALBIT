@@ -9,7 +9,9 @@
 -- The area. Every placed element stays inside the screen's safe area (screen.safe: the device's insets and the topbar's
 -- inset on top) less Kit.Display.ScreenMargin at the HUD scale on each side. An element Roblox places (the jump button,
 -- the thumbstick, the chat window) or its own pure layout places (the rail by EdgeSlot, the DJ panel by MixPanelLayout,
--- the MOON panel by MoonLayout) is pinned: its claim carries that box (`at`), which never moves.
+-- the MOON panel by MoonLayout) is pinned: its claim carries that box (`at`), which never moves. The rail's right edge
+-- stands at EdgeSlot.margin: flush to the safe inset at the right where the inset is larger than ScreenMargin at the HUD
+-- scale, else ScreenMargin in from the screen's edge, so on a notch phone it has no ScreenMargin inside the safe area.
 -- The regions. Each region is an anchor in that area and a slide away from it (HudRegions.Spec):
 --   Panel      bottom right, sliding left       an open edge panel (MENU, MOON, DANCE, settings, emote, STAFF, DESK, DJ)
 --   Rail       right middle, sliding up         the right-edge disc column (EdgeSlot's box of the present discs)

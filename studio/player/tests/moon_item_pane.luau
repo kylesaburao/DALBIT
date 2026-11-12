@@ -19,6 +19,7 @@
 local AmountRules = require("../client/AmountRules")
 local Catalogue = require("../../build/Catalogue")
 local ButtonRoles = require("../client/ButtonRoles")
+local EdgeSlot = require("../client/EdgeSlot")
 local HudAmountRules = require("../client/HudAmountRules")
 local HudFontMetrics = require("../client/HudFontMetrics")
 local HudNames = require("../client/HudNames")
@@ -610,12 +611,15 @@ type Placed = {
 	device: MoonItemPaneRules.Rect,
 }
 
--- the disc column the compact boards draw beside the panel (PhoneItem, Tablet): one column of ButtonSize x s discs,
--- ScreenMargin x s (or the side inset) from the edge, ButtonGap x s from the panel
+-- the disc column the compact boards draw beside the panel (PhoneItem, Tablet), as EdgeSlot stands it: the open
+-- panel's own disc in one column at EdgeSlot.margin of the right inset and ScreenMargin x s, the panel the column's gap
+-- short of it (TargetSpacing on a phone; MoonLayout.discColumn), in the viewport's device px
 local function boardDiscs(sc: ScreenMatrix.Screen, insets: MoonLayout.Insets): MoonLayout.DiscColumn
 	local s = MoonLayout.hudScale(sc.h, D)
-	local right = math.max(insets.right, D.ScreenMargin * s)
-	return { left = sc.w - right - D.ButtonSize * s, gap = D.ButtonGap * s }
+	local guiW, guiH = sc.w - insets.left - insets.right, sc.h - insets.top - insets.bottom
+	local phone = EdgeSlot.phone(sc.w, sc.h, D.PhoneShortSide)
+	local column = MoonLayout.discColumn(guiW, guiH, s, 1, D, nil, insets.right, phone)
+	return { left = column.left + insets.left, gap = column.gap }
 end
 
 local function place(sc: ScreenMatrix.Screen): Placed
@@ -656,6 +660,28 @@ local function screen(name: string): ScreenMatrix.Screen
 	end
 	error("no screen " .. name)
 end
+
+-- the phone boards' compact panel widths (PhoneItem's 698 at 844 x 390; ui-loop metric 1's 583 at 667 x 375) and their
+-- disc, 44 px for ButtonSize x s; the boards hold to the whole px, so within half of one
+local BOARD_WIDTHS: { [string]: number } = { ["844x390 phone"] = 698, ["667x375 phone"] = 583 }
+local BOARD_DISC, BOARD_TOL = 44, 0.5
+
+test(
+	"phones: the compact panel the pane stands in reaches the boards' widths beside its lone disc (item 186)",
+	function()
+		for name, board in BOARD_WIDTHS do
+			local sc = screen(name)
+			local insets = ScreenMatrix.insets(sc, D, T.TopbarReference)
+			local rect = MoonLayout.compact(sc.h, insets, boardDiscs(sc, insets), D)
+			local rounding = D.ButtonSize * MoonLayout.hudScale(sc.h, D) - BOARD_DISC
+			assert(
+				rect.width + rounding >= board - BOARD_TOL,
+				string.format("%s: the panel %.1f px wide, short of the board's %d", name, rect.width, board)
+			)
+			print(string.format("      %s: the panel %.1f px wide, the board %d", name, rect.width, board))
+		end
+	end
+)
 
 -- the header's width at each size of the matrix (the pane's blocks), and whether it holds BACK
 local function headers(): { { name: string, width: number, back: boolean } }

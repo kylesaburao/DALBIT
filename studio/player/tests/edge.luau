@@ -154,7 +154,7 @@ local function placeAll(
 	local discs = {}
 	for _, name in string.split(order, ",") do
 		if shown[name] ~= false then
-			local slot = EdgeSlot.place(order, name, shown, h, k, P, jumpTop)
+			local slot = EdgeSlot.place(order, name, shown, h, k, P, jumpTop, inset.side)
 			truthy(slot ~= nil, name .. " placed")
 			-- its box on the screen, px from the screen's top left
 			local right, centre = w - inset.side - slot.inset, TOPBAR + h / 2 - slot.rise
@@ -184,7 +184,8 @@ end
 -- every combination of the discs that come and go: staff or not
 local CASES = { true, false }
 
--- on screen inside ScreenMargin (clear of the topbar and inside the safe insets; on touch, `jumpTop` given, ScreenMargin
+-- on screen inside ScreenMargin (clear of the topbar; across, inside the safe insets and ScreenMargin from the screen's
+-- edges, EdgeSlot.margin; on touch, `jumpTop` given, ScreenMargin
 -- over the jump button's top), apart from each other, each column centred on the middle (on touch, on the edge
 -- column's middle), and in order as one path
 local function check(
@@ -207,10 +208,8 @@ local function check(
 		if jumpTop ~= nil then
 			truthy(d.bottom <= TOPBAR + jumpTop - margin + 1e-9, d.name .. " ScreenMargin over the jump at " .. where)
 		end
-		truthy(
-			d.left >= inset.side + margin - 1e-9 and d.right <= w - inset.side - margin + 1e-9,
-			d.name .. " inside the width at " .. where
-		)
+		local across = EdgeSlot.margin(inset.side, margin)
+		truthy(d.left >= across - 1e-9 and d.right <= w - across + 1e-9, d.name .. " inside the width at " .. where)
 		near(d.slot.size, size, d.name .. "'s size at " .. where)
 		local c = d.slot.column
 		columns[c] = columns[c] or {}
@@ -965,6 +964,37 @@ test("phone: an open edge panel keeps only its own disc, alone in the edge colum
 		end
 	end
 	truthy(EdgeSlot.kept(true, nil) == nil and EdgeSlot.kept(true, true) == nil, "no panel open: the whole rail")
+end)
+
+-- item 186: the edge column's right edge stands flush to the device's safe inset at the right where it is wider than
+-- ScreenMargin x s (the phone boards' discs, flush to the notch's 47 px), else ScreenMargin x s in from the screen's
+-- edge (desktops and tablets, no inset: today's place); the rail's extent follows
+test("the edge column: flush to a wider safe inset, ScreenMargin in otherwise (item 186)", function()
+	local order = Kit.Display.EdgeButtons
+	local n = #string.split(order, ",")
+	for _, m in MATRIX do
+		local s = scale(m.h)
+		local h = m.h - TOPBAR - m.insets.bottom
+		local edge = EdgeSlot.margin(m.insets.side, P.ScreenMargin * s)
+		local discs = placeAll(order, true, m.w, m.h, nil, m.insets)
+		local where = m.w .. "x" .. m.h
+		for _, d in discs do
+			if d.slot.column == 1 then
+				near(d.right, m.w - edge, d.name .. "'s right edge at " .. where)
+			end
+		end
+		local widest = 0
+		for _, d in discs do
+			widest = math.max(widest, d.slot.inset + d.slot.size)
+		end
+		near(EdgeSlot.extent(n, h, s, P, nil, m.insets.side), widest, "the extent at " .. where)
+		if m.insets.side == 0 then
+			local alone = EdgeSlot.place(order, discs[1].name, {}, h, s, P) :: EdgeSlot.Slot
+			near(alone.inset, P.ScreenMargin * s, "no inset given: ScreenMargin in at " .. where)
+		end
+	end
+	near(EdgeSlot.margin(P.NotchSide, P.ScreenMargin * scale(390)), P.NotchSide, "the notch's inset is the wider")
+	near(EdgeSlot.margin(0, P.ScreenMargin), P.ScreenMargin, "no inset: the margin")
 end)
 
 test("extent: the rail's width is its columns of discs and ScreenMargin, its leftmost disc's left edge", function()

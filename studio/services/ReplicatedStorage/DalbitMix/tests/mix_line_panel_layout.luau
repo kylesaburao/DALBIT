@@ -345,8 +345,10 @@ local MATRIX: { Screen } = {
 		bottom = D.NotchBottom,
 		touch = true,
 		phone = true,
-		six = { 409.8, 729.8, 80.8 },
-		eight = { 409.8, 729.8, 80.8 },
+		-- the disc flush to the notch's inset (brief 61 item 186, the MOON phone boards' rail), ScreenMargin x s right of
+		-- the PhoneDjLine board's
+		six = { 421.0, 741.0, 80.8 },
+		eight = { 421.0, 741.0, 80.8 },
 	},
 	{
 		w = 667,
@@ -417,6 +419,7 @@ local function placed(sc: Screen, names: { string }): (MixLinePanelLayout.Rect, 
 		s = s,
 		spacing = EDGE,
 		jump = jump,
+		safeRight = sc.side,
 		phone = sc.phone,
 		runGap = Kit.Player.SprintDiscGap,
 	})

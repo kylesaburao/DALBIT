@@ -6271,7 +6271,15 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               jump button's top), so all discs agree on one layout. The
               present discs stand in rows ButtonSize + ButtonGap apart, in
               order upward, the column centred on the edge's vertical
-              middle, so the rest close up and recentre when one goes. A
+              middle, so the rest close up and recentre when one goes. The
+              edge column's right edge stands flush to the device's safe
+              inset at the right where that is wider than ScreenMargin at
+              the HUD scale, else ScreenMargin in from the screen's edge
+              (EdgeSlot.margin, the rule the compact MOON panel's other
+              sides follow too; on a notch phone the discs stand flush to
+              the notch's inset, as the phone boards draw them). Every
+              disc's client passes its GUI's safe inset at the right
+              (HudViewport.safeRight). A
               column holds the rows that stay ScreenMargin inside the
               screen's top and its floor: ScreenMargin over the bottom,
               and on a touch screen ScreenMargin over the top of Roblox's

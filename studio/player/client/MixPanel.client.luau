@@ -429,24 +429,30 @@ local function railInputs(): (number, { [string]: boolean }, number?)
 	return s, EdgeSlot.shown(player, D.EdgePresence), if jump ~= nil then jump.y else nil
 end
 
--- MixPanelFit's inputs, screen px, and the HUD scale: the device's safe insets (discGui keeps to them, the panel's GUI spans the screen) and
--- the rail's width from the screen's right edge (EdgeSlot.extent of the discs present, the DECKS disc among them)
-local function railFit(): (number, MixPanelFit.Safe, number)
-	local s, present, jumpTop = railInputs()
-	local _, count = EdgeSlot.index(D.EdgeButtons, D.EdgeDecks, present)
+-- the device's safe insets, screen px: discGui keeps to them, the panel's GUI spans the screen
+local function safeInsets(): MixPanelFit.Safe
 	local wp, ws, ap, as = gui.AbsolutePosition, gui.AbsoluteSize, discGui.AbsolutePosition, discGui.AbsoluteSize
-	local safe: MixPanelFit.Safe = {
+	return {
 		left = math.max(0, ap.X - wp.X),
 		right = math.max(0, wp.X + ws.X - ap.X - as.X),
 		bottom = math.max(0, wp.Y + ws.Y - ap.Y - as.Y),
 	}
-	return safe.right + EdgeSlot.extent(count, HudViewport.area(discGui).Y, s, SPACING, jumpTop), safe, s
+end
+
+-- MixPanelFit's inputs, screen px, and the HUD scale: the device's safe insets and the rail's width from the screen's
+-- right edge (EdgeSlot.extent of the discs present, the DECKS disc among them)
+local function railFit(): (number, MixPanelFit.Safe, number)
+	local s, present, jumpTop = railInputs()
+	local _, count = EdgeSlot.index(D.EdgeButtons, D.EdgeDecks, present)
+	local safe = safeInsets()
+	return safe.right + EdgeSlot.extent(count, HudViewport.area(discGui).Y, s, SPACING, jumpTop, safe.right), safe, s
 end
 
 -- the disc's place among the right-edge discs present, at the HUD scale; it only places, never re-lays the panel out
 local function placeDisc()
 	local s, present, jumpTop = railInputs()
-	local slot = EdgeSlot.place(D.EdgeButtons, D.EdgeDecks, present, HudViewport.area(discGui).Y, s, SPACING, jumpTop)
+	local guiH, safeRight = HudViewport.area(discGui).Y, safeInsets().right
+	local slot = EdgeSlot.place(D.EdgeButtons, D.EdgeDecks, present, guiH, s, SPACING, jumpTop, safeRight)
 	disc.root.Visible = discShown and slot ~= nil
 	if slot ~= nil then
 		disc.root.Size = UDim2.fromOffset(slot.size, slot.size)

@@ -176,6 +176,40 @@ test("667 x 375: compact (ui-loop metric 1)", function()
 	compact({ W = 667, h = 375, insets = insets, disc = disc, p = 0.54, x = 16, y = 44, width = 583, height = 315 })
 end)
 
+-- the phone boards' disc: 44 px, ButtonSize at the phones' HUD scale (MinScale) rounded to the board's whole px
+local BOARD_DISC = 44
+
+-- item 186: on a phone the open MOON panel's disc stands alone (EdgeSlot.alone), flush to the safe inset at the right or
+-- ScreenMargin x s in (EdgeSlot.margin), and the panel stands TargetSpacing short of it, flush to the left inset or
+-- ScreenMargin in: through EdgeSlot, discColumn and compact, the panel reaches the board's width
+-- (within the board's rounding of the disc, ButtonSize x s - BOARD_DISC)
+test("phones: the compact panel beside its lone disc reaches the boards' widths (item 186)", function()
+	local cases = {
+		{ W = 844, h = 390, insets = PHONE, board = 698 }, -- the phone boards
+		{ W = 667, h = 375, insets = { top = PHONE.top, left = 0, right = 0, bottom = 0 }, board = 583 }, -- metric 1
+	}
+	for _, case in cases do
+		local what = string.format("%dx%d", case.W, case.h)
+		local ins: MoonLayout.Insets = case.insets
+		local s = MoonLayout.hudScale(case.h, D)
+		local guiW, guiH = case.W - ins.left - ins.right, case.h - ins.top - ins.bottom
+		local phone = EdgeSlot.phone(case.W, case.h, D.PhoneShortSide)
+		assert(phone, what .. ": a phone")
+		local column = MoonLayout.discColumn(guiW, guiH, s, 1, D, nil, ins.right, phone)
+		local rect = MoonLayout.compact(case.h, ins, { left = column.left + ins.left, gap = column.gap }, D)
+		local discRight = case.W - EdgeSlot.margin(ins.right, D.ScreenMargin * s)
+		local left = EdgeSlot.margin(ins.left, D.ScreenMargin)
+		near(column.gap, D.TargetSpacing, PX_TOL, what .. " gap")
+		near(rect.width, discRight - D.ButtonSize * s - D.TargetSpacing - left, PX_TOL, what .. " width")
+		local rounding = D.ButtonSize * s - BOARD_DISC
+		assert(
+			rect.width + rounding >= case.board - PX_TOL,
+			string.format("%s: the panel %.1f px wide, short of the board's %d", what, rect.width, case.board)
+		)
+		print(string.format("      %s: the panel %.1f px wide, the board %d", what, rect.width, case.board))
+	end
+end)
+
 test("compact sizes are device px: text and targets at the house minimum under UIScale 1", function()
 	eq(D.LabelTextSize, MIN_TEXT, "LabelTextSize")
 	eq(D.TargetHeight, MIN_TARGET, "TargetHeight")
@@ -231,6 +265,14 @@ test("the disc column as EdgeSlot stands it: one column, two on a phone, three o
 	local jump = EdgeSlot.jumpRule(750, 325, Kit.Player)
 	local three = MoonLayout.discColumn(750, 325, 0.7, 8, D, jump.y)
 	near(three.left, 750 - 11.2 - 2 * 56 - 44.8, PX_TOL, "three columns' left")
+	-- the notch phone's safe GUI: the edge column flush to the 47 px inset, so none of the margin inside the GUI; on a
+	-- phone the panel keeps TargetSpacing from it
+	local notch = MoonLayout.discColumn(750, 325, 0.7, 1, D, nil, D.NotchSide, true)
+	near(notch.left, 750 - 44.8, PX_TOL, "flush to the notch's inset")
+	near(notch.gap, D.TargetSpacing, PX_TOL, "TargetSpacing on a phone")
+	-- no inset: the same as none given
+	local none = MoonLayout.discColumn(1280, 542, s, 6, D, nil, 0)
+	near(none.left, one.left, PX_TOL, "a zero inset keeps the margin")
 end)
 
 test("the wide panel's origin: ScreenMargin in and under the top inset, or flush to a wider inset", function()
@@ -367,7 +409,9 @@ local function compactRect(sc: Screen, count: number?): MoonLayout.Rect
 	local s = MoonLayout.hudScale(sc.h, D)
 	local guiW, guiH = sc.W - sc.insets.left - sc.insets.right, sc.h - sc.insets.top - sc.insets.bottom
 	local jumpTop = if sc.touch then EdgeSlot.jumpRule(guiW, guiH, Kit.Player).y else nil
-	local column = MoonLayout.discColumn(guiW, guiH, s, if count ~= nil then count else ALL_DISCS, D, jumpTop)
+	local phone = EdgeSlot.phone(sc.W, sc.h, D.PhoneShortSide)
+	local n = if count ~= nil then count else ALL_DISCS
+	local column = MoonLayout.discColumn(guiW, guiH, s, n, D, jumpTop, sc.insets.right, phone)
 	return MoonLayout.compact(sc.h, sc.insets, { left = column.left + sc.insets.left, gap = column.gap }, D)
 end
 

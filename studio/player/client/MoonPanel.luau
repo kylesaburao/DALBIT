@@ -708,8 +708,9 @@ function MoonPanel.new(
 
 	local function compactRect(player: Player, state: State, insets: MoonLayout.Insets, s: number, jumpTop: number?)
 		local _, count = EdgeSlot.index(D.EdgeButtons, V.EdgeSelf, EdgeSlot.shown(player, D.EdgePresence))
-		local screenSize = area.AbsoluteSize
-		local column = MoonLayout.discColumn(screenSize.X, screenSize.Y, s, count, V, jumpTop)
+		local screenSize, view = area.AbsoluteSize, whole.AbsoluteSize
+		local phone = EdgeSlot.phone(view.X, view.Y, D.PhoneShortSide)
+		local column = MoonLayout.discColumn(screenSize.X, screenSize.Y, s, count, V, jumpTop, insets.right, phone)
 		column = { left = column.left + insets.left, gap = column.gap }
 		local rect = MoonLayout.compact(whole.AbsoluteSize.Y, insets, column, V)
 		state.p = 1
@@ -717,12 +718,12 @@ function MoonPanel.new(
 		return rect.x, rect.y, rect.width, rect.height
 	end
 
-	-- the disc at its edge slot among the discs present (on touch over the jump button's top, jumpTop); false when it
-	-- has none
-	local function placeDisc(player: Player, s: number, jumpTop: number?): boolean
+	-- the disc at its edge slot among the discs present (on touch over the jump button's top, jumpTop; flush to the safe
+	-- inset at the right, safeRight, or ScreenMargin in); false when it has none
+	local function placeDisc(player: Player, s: number, jumpTop: number?, safeRight: number): boolean
 		local screenSize = area.AbsoluteSize
 		local shown = EdgeSlot.shown(player, D.EdgePresence)
-		local slot = EdgeSlot.place(D.EdgeButtons, V.EdgeSelf, shown, screenSize.Y, s, V, jumpTop)
+		local slot = EdgeSlot.place(D.EdgeButtons, V.EdgeSelf, shown, screenSize.Y, s, V, jumpTop, safeRight)
 		disc.root.Visible = slot ~= nil and EdgeSlot.shows(V.EdgeSelf, player:GetAttribute(D.EdgeCoverAttribute))
 		if slot == nil then
 			return false
@@ -739,7 +740,7 @@ function MoonPanel.new(
 		state.hudScale, state.topInset = s, insets.top
 		local jump = EdgeBox.read(player, D.EdgeJumpAttribute, area.AbsolutePosition)
 		local jumpTop = if jump ~= nil then jump.y else nil
-		if not placeDisc(player, s, jumpTop) then
+		if not placeDisc(player, s, jumpTop, insets.right) then
 			return false
 		end
 		local mode: MoonLayout.Mode = MoonLayout.mode(view.X, view.Y, V, V)

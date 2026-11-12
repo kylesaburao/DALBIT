@@ -6,7 +6,7 @@
 --   DjLineScreen.rail(input) -> Rail
 --     input: order (Kit.Display.EdgeButtons), name (the DJ LINE disc's), present (EdgeSlot.shown), keep (the
 --       EdgeCoverAttribute's value), w and h (the GUI's size), s (the HUD scale), spacing (EdgeSlot.Spacing), jump (the jump
---       button's box in the GUI, nil off touch), phone, runGap (Kit.Player.SprintDiscGap: the RUN disc's gap left of the
+--       button's box in the GUI, nil off touch), safeRight (the device's safe inset at the GUI's right, px), phone, runGap (Kit.Player.SprintDiscGap: the RUN disc's gap left of the
 --       jump button, a share of its size)
 --     rail: slot (the disc's EdgeSlot place, nil when it isn't present), shown (it is drawn: present and not under another
 --       panel's cover, EdgeSlot.shows), right (the left edge of the rail's leftmost column; on a phone the disc's own
@@ -28,6 +28,7 @@ export type Input = {
 	s: number,
 	spacing: EdgeSlot.Spacing,
 	jump: Box?,
+	safeRight: number,
 	phone: boolean,
 	runGap: number,
 }
@@ -41,7 +42,16 @@ local DjLineScreen = {}
 function DjLineScreen.rail(input: Input): Rail
 	local jumpTop = if input.jump ~= nil then input.jump.y else nil
 	local slot = if input.present[input.name] == true
-		then EdgeSlot.place(input.order, input.name, input.present, input.h, input.s, input.spacing, jumpTop)
+		then EdgeSlot.place(
+			input.order,
+			input.name,
+			input.present,
+			input.h,
+			input.s,
+			input.spacing,
+			jumpTop,
+			input.safeRight
+		)
 		else nil
 	if slot == nil then
 		return { slot = nil, shown = false, right = input.w, discTop = input.h * HALF, controls = {} }
@@ -50,7 +60,16 @@ function DjLineScreen.rail(input: Input): Rail
 	if not input.phone then
 		for _, other in string.split(input.order, SEPARATOR) do
 			if input.present[other] ~= false then
-				local o = EdgeSlot.place(input.order, other, input.present, input.h, input.s, input.spacing, jumpTop)
+				local o = EdgeSlot.place(
+					input.order,
+					other,
+					input.present,
+					input.h,
+					input.s,
+					input.spacing,
+					jumpTop,
+					input.safeRight
+				)
 				if o ~= nil then
 					right = math.min(right, input.w - o.inset - o.size)
 				end
