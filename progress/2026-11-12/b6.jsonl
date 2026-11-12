@@ -55,3 +55,8 @@
 {"id":"b6:65","writer":"b6","seq":65,"t":"2026-11-12T02:01:53.027Z","task":"brief64:wave1","kind":"step","stage":"stacking","n":8,"total":9}
 {"id":"b6:66","writer":"b6","seq":66,"t":"2026-11-12T02:06:20.358Z","task":"brief64:wave1","kind":"step","stage":"stacking","n":9,"total":9}
 {"id":"b6:67","writer":"b6","seq":67,"t":"2026-11-12T02:09:35.794Z","task":"brief64:wave1","kind":"step","stage":"rebase","n":9,"total":9}
+{"id":"b6:68","writer":"b6","seq":68,"t":"2026-11-12T02:13:00.940Z","task":"brief64:l3","kind":"start","owner":"b6","title":"Brief 64 wave 2 l3","expect_s":7200,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":53576}
+{"id":"b6:69","writer":"b6","seq":69,"t":"2026-11-12T02:13:03.906Z","task":"brief64:l4","kind":"start","owner":"b6","title":"Brief 64 wave 2 l4","expect_s":7200,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":53576}
+{"id":"b6:70","writer":"b6","seq":70,"t":"2026-11-12T02:13:07.068Z","task":"brief64:l5","kind":"start","owner":"b6","title":"Brief 64 wave 2 l5","expect_s":7200,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":53576}
+{"id":"b6:71","writer":"b6","seq":71,"t":"2026-11-12T02:13:10.071Z","task":"brief64:l6","kind":"start","owner":"b6","title":"Brief 64 wave 2 l6","expect_s":7200,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":53576}
+{"id":"b6:72","writer":"b6","seq":72,"t":"2026-11-12T02:13:13.186Z","task":"brief64:l7","kind":"start","owner":"b6","title":"Brief 64 wave 2 l7","expect_s":7200,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":53576}
