@@ -10,11 +10,14 @@
 -- Types:
 --   Scope           a Fusion scope holding Fusion's constructors (Fusion.scoped(Fusion))
 --   UsedAs<T>       a T or a Fusion state object of T
---   TextProps, AmountProps, ButtonProps, ToggleProps, NoticeProps, StackProps, PriceProps, HeaderProps, ListProps
+--   TextProps, AmountProps, ButtonProps, ToggleProps, NoticeProps, StackProps, PriceProps, HeaderProps, ListProps,
+--   PaneProps, EdgePanelProps, CardProps, SlotPillProps
 -- APIs: TypeApi (HudType), AmountApi (HudAmount), ButtonApi (HudButton), ToggleApi (HudToggle), NoticeApi (HudNotice),
--- ActionStackApi (HudActionStack), PriceBlockApi (HudPriceBlock), PaneHeaderApi (HudPaneHeader), ListApi (HudList).
+-- ActionStackApi (HudActionStack), PriceBlockApi (HudPriceBlock), PaneHeaderApi (HudPaneHeader), ListApi (HudList),
+-- PaneApi (HudPane), EdgePanelApi (HudEdgePanel), CardApi (HudCard), SlotPillApi (HudSlotPill).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudProps. Mirror of studio/player/client/HudProps.luau in the project
 -- folder.
+local EdgeSlot = require("./EdgeSlot")
 local Fusion = require("../Packages/Fusion")
 local HudNames = require("./HudNames")
 local HudTypes = require("./HudTypes")
@@ -47,6 +50,40 @@ export type HeaderProps = { spec: UsedAs<HudTypes.HeaderSpec> }
 -- the caller owns the rows' states (a pick sets its own row Selected); onPick fires for a row that takes a press
 export type ListProps = { rows: UsedAs<{ HudTypes.ListRowSpec }>, onPick: (index: number) -> () }
 
+-- containers
+
+-- a Pane's layout and nesting are fixed for its life; each slot takes a group's root (an Instance or Fusion children)
+export type PaneProps = {
+	layout: HudNames.PaneLayout,
+	height: UsedAs<number>, -- the tallest of its states (HudPaneRules.fixed), px at ReferenceHeight
+	plate: HudTypes.Plate?, -- default Panel
+	nested: boolean?, -- an EdgePanel's body: no plate, corners or padding of its own
+	scale: UsedAs<number>?, -- the HUD scale; laid out at max(PanelMinScale, s); nil when nested
+	header: Fusion.Child?,
+	preview: Fusion.Child?,
+	price: Fusion.Child?,
+	stack: Fusion.Child?,
+}
+
+-- an EdgePanel's disc name is fixed for its life; its size is per tab set
+export type EdgePanelProps = {
+	player: Player,
+	name: string, -- its disc's name in Kit.Display.EdgeButtons
+	width: UsedAs<number>,
+	height: UsedAs<number>,
+	scale: UsedAs<number>,
+	header: Fusion.Child?,
+	tabs: Fusion.Child?,
+	body: Fusion.Child?,
+	onOpen: ((boolean) -> ())?,
+}
+
+-- a Card's size is its grid's cell, the same for every card
+export type CardProps = { spec: UsedAs<HudTypes.CardSpec>, size: UsedAs<Vector2> }
+
+-- a SlotPill's slot is fixed for its life; a nil spec hides it
+export type SlotPillProps = { slot: HudNames.Slot, spec: UsedAs<HudTypes.SlotPillSpec?> }
+
 -- the components' APIs
 
 export type TypeApi = {
@@ -69,5 +106,14 @@ export type PriceBlockApi = { PriceBlock: (scope: Scope, props: PriceProps) -> F
 export type PaneHeaderApi = { PaneHeader: (scope: Scope, props: HeaderProps) -> Frame }
 
 export type ListApi = { List: (scope: Scope, props: ListProps) -> ScrollingFrame }
+
+export type PaneApi = { Pane: (scope: Scope, props: PaneProps) -> Frame }
+
+-- the panel's root and its EdgeSlot.Panel (open, close, toggle, isOpen: the disc calls toggle)
+export type EdgePanelApi = { EdgePanel: (scope: Scope, props: EdgePanelProps) -> (Frame, EdgeSlot.Panel) }
+
+export type CardApi = { Card: (scope: Scope, props: CardProps) -> TextButton }
+
+export type SlotPillApi = { SlotPill: (scope: Scope, props: SlotPillProps) -> Frame }
 
 return table.freeze({})

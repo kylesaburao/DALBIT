@@ -24,12 +24,16 @@
 --                   META count, an Amount and, in the list's action column, a Row button or a Tag); ListSpec the list
 --                   and its pick
 --   Plate           a plate role (HudText.PlateRole): Panel or Solid
---   PaneSpec        a Pane: its layout, fixed height and plate; PaneSlots the frames a Pane hands its groups
---   CardSpec        a Card in a grid
---   SlotPart        a SlotPill's words: Heading (HEADING words), Value (a VALUE clock), Amount; SlotPillSpec what a
---                   slot shows
--- APIs (components.md section 7) of the modules not yet Fusion components: ActionStackRulesApi (pure), PaneApi<P>,
--- CardApi<C>, SlotPillApi<P>. A module's API type takes its handle as a parameter (the record `new` returns).
+--   PaneSpec        a Pane: its layout, fixed height, plate and whether it is nested (an EdgePanel's body: no plate
+--                   or padding of its own); PaneSlots the frames a Pane hands its groups; PaneParts one state's group
+--                   heights and PaneGaps the spacing, for its one height; PaneOffsets a state's block tops and
+--                   PanePlan the height and every state's tops (HudPaneRules)
+--   CardSpec        a Card in a grid; CardTokens Kit's transparencies and CardLook a state's look (HudCardRules)
+--   SlotPart        a SlotPill's words: Heading (HEADING words), Meta (a META label), Value (a VALUE clock), Amount;
+--                   SlotPillSpec what a slot shows, SlotConfirm its Status confirm pair; SlotRow its one row's sizes
+--                   and SlotSizes Kit's (HudSlotPillRules)
+-- APIs of the pure modules (components.md section 7): ActionStackRulesApi, PaneRulesApi, CardRulesApi,
+-- SlotPillRulesApi. The Fusion components' APIs are HudProps'.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudTypes. Mirror of studio/player/client/HudTypes.luau in the project
 -- folder.
 local HudNames = require("./HudNames")
@@ -115,9 +119,22 @@ export type PaneSpec = {
 	layout: HudNames.PaneLayout,
 	height: number, -- fixed: the tallest of its states
 	plate: Plate?, -- default Panel (day and night glass)
+	nested: boolean?, -- an EdgePanel's body: no plate and no padding of its own
 }
 
 export type PaneSlots = { header: GuiObject, preview: GuiObject, price: GuiObject, stack: GuiObject }
+
+-- one state's group heights in a Pane, px at ReferenceHeight (HudPaneRules.height)
+export type PaneParts = { header: number, preview: number, price: number, stack: number }
+
+-- the spacing a Pane's height is worked out from, px at ReferenceHeight (padding: PanelPadding, 0 when nested)
+export type PaneGaps = { sectionGap: number, blockGap: number, padding: number }
+
+-- one state's blocks' tops, px down from the Pane's top at ReferenceHeight (HudPaneRules.offsets)
+export type PaneOffsets = { header: number, preview: number, price: number, stack: number }
+
+-- a Pane's one height and each state's block tops, in the states' order (HudPaneRules.plan)
+export type PanePlan = { height: number, offsets: { PaneOffsets } }
 
 export type CardSpec = {
 	preview: Instance,
@@ -128,14 +145,42 @@ export type CardSpec = {
 	onActivated: () -> (),
 }
 
+-- Kit.Display's transparencies a Card's look is worked out from (HudCardRules.look): its rings at rest, lit and
+-- disabled, the hover ring, its resting face (TrackFillTransparency) and the press tint
+export type CardTokens = {
+	ringRest: number,
+	ringLit: number,
+	ringDisabled: number,
+	hoverRing: number,
+	face: number,
+	press: number,
+}
+
+-- a Card's look in a state under the pointer: the ring's and face's transparencies, the name's and amount's strengths,
+-- whether it takes a press
+export type CardLook = {
+	ring: number,
+	face: number,
+	name: HudNames.Strength,
+	amount: HudNames.Strength,
+	presses: boolean,
+}
+
 export type SlotPart =
 	{ kind: "Heading", text: string }
+	| { kind: "Meta", text: string }
 	| { kind: "Value", text: string }
 	| { kind: "Amount", amount: AmountSpec }
 
+-- a confirm pair in a SlotPill (Status only, item 178.8): the keep (SECONDARY, left, focused) and the commit, two
+-- compact Row halves RowGap apart
+export type SlotConfirm = { keep: ButtonSpec, commit: ButtonSpec }
+
 export type SlotPillSpec = {
-	words: { SlotPart }, -- HEADING words, VALUE clocks, Amounts
+	words: { SlotPart }, -- HEADING words, META labels, VALUE clocks, Amounts: one group, RowGap apart
+	icon: string?, -- Toast: its HudIcons glyph at IconSize.S before the words
 	actions: { ButtonSpec }?, -- Emergency, Status: at most one, compact; Bar: up to two Row, keep first; Toast: none
+	confirm: SlotConfirm?, -- Status only, in its action's place: a confirm pair (item 178.8)
 	tag: string?, -- Status: the goal message, a Tag RowGap off the pill
 	seconds: number?, -- the slot clears itself when this runs out
 }
@@ -147,13 +192,56 @@ export type ActionStackRulesApi = {
 	check: (rows: { StackRow }, slots: number) -> (boolean, string?),
 }
 
-export type PaneApi<P> = { new: (parent: Instance, spec: PaneSpec) -> P }
+export type PaneRulesApi = {
+	height: (layout: HudNames.PaneLayout, parts: PaneParts, gaps: PaneGaps) -> number,
+	fixed: (layout: HudNames.PaneLayout, states: { PaneParts }, gaps: PaneGaps) -> number,
+	offsets: (layout: HudNames.PaneLayout, parts: PaneParts, gaps: PaneGaps) -> PaneOffsets,
+	plan: (layout: HudNames.PaneLayout, states: { PaneParts }, gaps: PaneGaps) -> PanePlan,
+	width: (layout: HudNames.PaneLayout, gaps: PaneGaps, stackWidth: number) -> number?,
+	scale: (s: number, panelMinScale: number) -> number,
+}
 
-export type CardApi<C> = { new: (parent: Instance, spec: CardSpec, size: Vector2) -> C }
+export type CardRulesApi = {
+	look: (state: HudNames.PickState, interaction: "Idle" | "Hover" | "Press", tokens: CardTokens) -> CardLook,
+}
 
-export type SlotPillApi<P> = {
-	show: (slot: HudNames.Slot, spec: SlotPillSpec) -> P,
-	clear: (slot: HudNames.Slot) -> (),
+-- a SlotPill's one row, px at ReferenceHeight (HudSlotPillRules.row): its padding at each end, the gap between its
+-- words, between the words and the actions and between two actions, its action faces' height and their nest (the
+-- clear room round a face in the round end), its width and height, and its box's height (Status: with the reserved
+-- Tag row above)
+export type SlotRow = {
+	padLeft: number,
+	padRight: number,
+	wordGap: number,
+	groupGap: number,
+	actionGap: number,
+	face: number,
+	nest: number,
+	width: number,
+	height: number,
+	box: number,
+}
+
+-- Kit.Display's sizes a SlotPill's row is worked out from, px at ReferenceHeight
+export type SlotSizes = {
+	buttonHeight: number,
+	compactHeight: number,
+	toastHeight: number,
+	barHeight: number,
+	tagHeight: number,
+	sectionGap: number,
+	rowGap: number,
+}
+
+export type SlotPillRulesApi = {
+	height: (slot: HudNames.Slot, sizes: SlotSizes) -> number,
+	most: (slot: HudNames.Slot) -> number,
+	compact: (slot: HudNames.Slot) -> boolean,
+	width: (slot: HudNames.Slot, pair: boolean) -> HudNames.Width,
+	actions: (spec: SlotPillSpec) -> { ButtonSpec },
+	check: (slot: HudNames.Slot, spec: SlotPillSpec) -> (boolean, string?),
+	shape: (slot: HudNames.Slot, spec: SlotPillSpec?) -> string?,
+	row: (slot: HudNames.Slot, words: { number }, actions: { number }, sizes: SlotSizes) -> SlotRow,
 }
 
 return table.freeze({})

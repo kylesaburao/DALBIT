@@ -43,9 +43,10 @@
 --   HudChips.dress(root, ring, role, state, tween?) -> text role: a button drawn outside HudChips.chip (a MoonLook
 --     chip) painted in a role and state: its face and ring (ButtonRoles.paint) and its gamepad focus ring; it returns
 --     the text role its words take, for the caller's HudText.role.
---   HudChips.focus(root, role?, inside?): any button's gamepad focus ring in a role (default Secondary: the Led ring),
---     as a chip's: a selection track's option, a MOON card; `inside` draws its line just inside root's edge instead
---     (an option in a list that scrolls flush to its lane, where a ring outside would be clipped).
+--   HudChips.focus(root, role?, inside?, radius?): any button's gamepad focus ring in a role (default Secondary: the Led
+--     ring), as a chip's: a selection track's option, a MOON card; `inside` draws its line just inside root's edge
+--     instead (an option in a list that scrolls flush to its lane, where a ring outside would be clipped); `radius`
+--     (root's corner radius, px: a Card's CornerRadius) gives it corners concentric with root's, else it is fully round.
 --   HudChips.pending(chip, still) -> stop: the chip's ring pulses (HudPulse.ring; the accent, else the role's ring
 --     colour) until stop, which repaints the ring for the chip's state at once; `still` holds it steady. Meanwhile
 --     HudChips.state leaves the ring to the pulse (its text, face and key ring still update), and the label and fill
@@ -232,8 +233,9 @@ end
 
 -- the gamepad focus ring: root's SelectionImageObject, a round frame ButtonFocusGap px outside root (`inside`: root's
 -- own size, the line inside its edge) with a RingWidth line in the role's Focus colour, its face the role's focus fill
--- (ButtonRoles.focusFill); made once, then only repainted
-local function focusRing(root: GuiObject, tokens: ButtonRoles.Tokens, inside: boolean?)
+-- (ButtonRoles.focusFill); with `radius` (root's corner radius, px) its corners are that radius and the gap, so it
+-- runs concentric round a cornered root; made once, then only repainted
+local function focusRing(root: GuiObject, tokens: ButtonRoles.Tokens, inside: boolean?, radius: number?)
 	local colour = tokens.focus
 	local fill = ButtonRoles.focusFill(tokens, HudLook.number(N.SelectedFillTransparency))
 	local shown: GuiObject? = root.SelectionImageObject
@@ -251,7 +253,7 @@ local function focusRing(root: GuiObject, tokens: ButtonRoles.Tokens, inside: bo
 	frame.BorderSizePixel = 0
 	frame.Size = UDim2.new(1, 2 * gap, 1, 2 * gap)
 	frame.Position = UDim2.fromOffset(-gap, -gap)
-	HudLook.corner(frame)
+	HudLook.corner(frame, if radius ~= nil then radius + gap else nil)
 	local ring = HudLook.stroke(frame, colour, HudLook.number(N.RingLitTransparency), HudLook.number(N.RingWidth))
 	if inside == true then
 		ring.BorderStrokePosition = Enum.BorderStrokePosition.Inner
@@ -341,8 +343,8 @@ function HudChips.dress(
 	return look.text
 end
 
-function HudChips.focus(root: GuiObject, role: HudNames.ButtonRole?, inside: boolean?)
-	focusRing(root, HudLook.role(if role ~= nil then role else ButtonRole.Secondary), inside)
+function HudChips.focus(root: GuiObject, role: HudNames.ButtonRole?, inside: boolean?, radius: number?)
+	focusRing(root, HudLook.role(if role ~= nil then role else ButtonRole.Secondary), inside, radius)
 end
 
 function HudChips.pending(chip: Chip, still: boolean): () -> ()
