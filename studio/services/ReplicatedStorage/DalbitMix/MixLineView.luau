@@ -28,8 +28,9 @@
 --       refreshAt is the server time the words next change (a clock's next second or an expiry), nil when they never do on
 --       their own.
 --   The Set row holds no parts but a Card (the Moments and States boards; brief 61 item 169.1): the headline word (GREAT SET,
---       GOOD SET, SET DONE, LEFT EARLY, SKIPPED) with its dim detail beside it (a completed turn's grades; otherwise JOBS +N
---       MOON), the pay lines of a completed turn (SHIFT +N MOON, then JOBS +N MOON: the MOON the player got, one number each)
+--       GOOD SET, SET DONE, LEFT EARLY, SKIPPED) with its dim detail beside it (a completed turn's grades; otherwise its
+--       jobs: the MOON the turn's jobs paid, drawn as JOBS and that MOON amount), the pay lines of a completed turn (SHIFT,
+--       then JOBS, each with moon: the MOON the player got, one number each; MixLineCardView words each as a MOON amount)
 --       and the action: REJOIN DJ LINE (Primary, JoinLine) for a player out of the line, the disabled DJ LINE BACK IN <clock>
 --       while a vote's bar runs, none for a player in the line or on the decks. Pay with nothing earned is left out: no line
 --       and no detail for it. No clock shows the card's own end. The card ends at its setWordEndsAt; a card the player closed
@@ -77,8 +78,8 @@ export type Mine = {
 -- grades the turn's ratings joined by Words.GradeSeparator (nil unless Completed), shift and jobs the MOON paid
 export type SetCard = { word: string, endsAt: number, outcome: string, grades: string?, shift: number, jobs: number }
 export type Part = { kind: string, text: string, dim: boolean, verb: string?, role: string?, reserve: string? }
-export type PayLine = { label: string, value: string }
-export type Card = { word: string, detail: string?, lines: { PayLine }, action: Part? }
+export type PayLine = { label: string, moon: number }
+export type Card = { word: string, detail: string?, jobs: number?, lines: { PayLine }, action: Part? }
 export type Row = { id: string, parts: { Part }, card: Card? }
 export type Model = { rows: { Row }, refreshAt: number? }
 type Line = MixLineRules.Line
@@ -382,18 +383,18 @@ local function setCard(mine: Mine, now: number, closedEndsAt: number?): CardDraf
 		return nil
 	end
 	local changes: { number } = { ends }
-	local card: Card = { word = word, detail = nil, lines = {}, action = nil }
+	local card: Card = { word = word, detail = nil, jobs = nil, lines = {}, action = nil }
 	local shift, jobs = earned(mine.setShift), earned(mine.setJobs)
 	if mine.setOutcome == MixLineNames.Outcome.Completed then
 		card.detail = mine.setGrades
 		if shift ~= nil then
-			table.insert(card.lines, { label = Words.Shift, value = string.format(Words.MoonPay, shift) })
+			table.insert(card.lines, { label = Words.Shift, moon = shift })
 		end
 		if jobs ~= nil then
-			table.insert(card.lines, { label = Words.Jobs, value = string.format(Words.MoonPay, jobs) })
+			table.insert(card.lines, { label = Words.Jobs, moon = jobs })
 		end
 	elseif jobs ~= nil then
-		card.detail = string.format(Words.LabelValue, Words.Jobs, string.format(Words.MoonPay, jobs))
+		card.jobs = jobs
 	end
 	card.action = cardAction(mine, now, changes)
 	return { card = card, changes = changes }
