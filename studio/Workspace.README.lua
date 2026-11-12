@@ -6586,6 +6586,19 @@ STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
               LEFT; compact keeps it above the confirm. The pane scrolls
               when a state runs past its lane. ALBUM's cards fill from the
               heading's left edge.
+              The compact item view (BC-MOON-4 and 5; MoonPaneCompact,
+              MoonPaneChrome): the preview is PhonePreviewHeight (124;
+              116 and 108 in the confirms) or, in the Tablet's room
+              (MoonPaneCompact.room), TabletPreviewHeight (300; a STORE
+              tile 220), BACK inside it at its top left and the views'
+              track at its top right; the name, slot, line and price
+              share one row, RowGap under the preview, no edge line; the
+              shared button row splits into equal cells (a lone EQUIP or
+              BUY R$ n fills it). GIFT TO gives the preview way to a mini
+              item row (BACK, a GiftThumb picture, the name, the price,
+              GIFT TO) over the recipients GiftColumns (2) across. On
+              the Tablet the open item's slot (its heading and tiles)
+              stays under it.
 GOALS         The goals' own client registers it (MoonGoalsTab, MoonGoalsGrid;
               the Tabs board): wide, two column groups ContentGroupGap apart
               with the divider between (FIRST NIGHT, NIGHTS OUT and BRING A

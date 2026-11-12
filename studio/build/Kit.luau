@@ -13301,6 +13301,18 @@ do
 	V.TileColumns = 3
 	-- SHOP's and OWNED's item tiles in the compact panel (the phone and Tablet boards): taller, the icon centred down them
 	V.CompactCardHeight = 21 * U
+	-- the compact item view (BC-MOON-4 and 5; the Phone* item boards and Tablet), device px: the preview by the room the
+	-- panel gives its body (MoonPaneCompact.room), shorter on a phone in the confirms; the item's row (its name, slot
+	-- and line at the left, its price at the right); GIFT TO's mini item row (its thumb) and its recipients, GiftColumns
+	-- across GiftColumnGap apart
+	V.PhonePreviewHeight = 31 * U
+	V.PhoneConfirmPreviewHeight = 29 * U
+	V.PhoneGiftConfirmPreviewHeight = 27 * U
+	V.TabletPreviewHeight = 75 * U
+	V.CompactItemRowHeight = 6 * U
+	V.GiftThumb = Kit.Display.TargetHeight
+	V.GiftColumns = 2
+	V.GiftColumnGap = 6 * U
 end
 -- The item pane, SHOP and OWNED (brief 61 S4; ReplicatedStorage.DalbitPlayer.MoonPane, MoonPaneRules, MoonShopRules,
 -- MoonShopTab and MoonOwnedTab; the boards Shop, Owned, States A to S and the Phone* item boards): the pane's words,

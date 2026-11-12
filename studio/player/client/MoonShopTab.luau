@@ -8,7 +8,8 @@
 --   picture, moving while hovered) and the pane (MoonPane). A tap on a card picks it (its ring lit) and shows it in the
 --   pane; a slot in the index scrolls the grid to its heading.
 --   Compact (phone and tablet): the slot words in a horizontal track over the grid of tiles (MoonCard.tile, two across);
---   a tap opens the item full width under BACK (TERTIARY), its preview on top (the pane); BACK returns to the grid.
+--   a tap opens the item full width, its preview on top with BACK (TERTIARY) inside it (the pane); BACK returns to the
+--   grid. In the Tablet's room (MoonPaneCompact.room) the open item's slot stays under it: its heading and its tiles.
 --   B (draw.back) steps back in the pane first (MoonPane.back: a confirm cancelled, GIFT TO closed), then from a compact
 --   open item to the grid; with neither, B closes the panel.
 --   The tab opens on the picked item's slot, else the slot last shown (remembered between opens, metric 12), else the
@@ -30,14 +31,13 @@ local DisplayRules = require("../DalbitProfile/DisplayRules")
 local Kit = require("../DalbitShared/Kit")
 local SayOnce = require("../DalbitShared/SayOnce")
 
-local HudChips = require("./HudChips")
-local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local MoonCard = require("./MoonCard")
 local MoonHudState = require("./MoonHudState")
 local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
 local MoonPane = require("./MoonPane")
+local MoonPaneCompact = require("./MoonPaneCompact")
 local MoonPaneRules = require("./MoonPaneRules")
 local MoonParts = require("./MoonParts")
 local MoonPreview = require("./MoonPreview")
@@ -355,6 +355,23 @@ local function wide(l: Lanes, b: Frame, root: Frame, slot: number?)
 	end
 end
 
+-- the Tablet's open item: its slot's heading and tiles under it, filling what the pane leaves (the Tablet board)
+local function slotUnder(l: Lanes, root: Frame, open: Card): MoonScroller.Scroller
+	local laneFrame = clearFrame()
+	laneFrame.Size = UDim2.fromScale(1, 0)
+	local grow = Instance.new("UIFlexItem")
+	grow.FlexMode = Enum.UIFlexMode.Fill
+	grow.Parent = laneFrame
+	l.draw.look.place(laneFrame, root)
+	for _, s in l.list do
+		if s.slot == open.slot then
+			l.list = { s }
+			break
+		end
+	end
+	return grid(l, laneFrame, true)
+end
+
 local function compactView(l: Lanes, b: Frame, root: Frame, slot: number?)
 	local draw = l.draw
 	local look = draw.look
@@ -366,25 +383,19 @@ local function compactView(l: Lanes, b: Frame, root: Frame, slot: number?)
 			draw.render()
 		end
 		draw.back = function(): boolean
-			if not l.pane.back() then
-				toGrid()
-			end
+			l.pane.stepBack()
 			return true
 		end
-		local back = HudChips.chip(nil, {
-			text = draw.V.Back,
-			role = HudNames.ButtonRole.Tertiary,
-			onActivated = toGrid,
-		})
-		look.place(back.root, root)
+		local tablet = MoonPaneCompact.room(draw.state.bodyH, draw.V, draw.D) == MoonPaneCompact.Room.Tablet
 		local holder = clearFrame()
-		holder.Size = UDim2.new(1, 0, 1, -(back.root.Size.Y.Offset + draw.D.RowGap))
+		holder.Size = if tablet then UDim2.fromScale(1, 0) else UDim2.fromScale(1, 1)
+		holder.AutomaticSize = if tablet then Enum.AutomaticSize.Y else Enum.AutomaticSize.None
 		look.place(holder, root)
-		l.pane.show(paneItemOf(open, draw, l.place), holder)
-		onClear(b, draw, l.pane, {})
+		l.pane.show(paneItemOf(open, draw, l.place), holder, { back = toGrid, fit = tablet })
+		onClear(b, draw, l.pane, if tablet then { slotUnder(l, root, open) } else {})
 		local focus = draw.focus
 		if focus ~= nil then
-			focus.first = back.root
+			focus.first = l.pane.backButton()
 		end
 		return
 	end

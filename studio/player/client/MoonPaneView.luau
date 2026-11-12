@@ -4,7 +4,8 @@
 -- on plain values with no Roblox API, so the offline test (studio/player/tests/moon_pane.luau) drives it.
 --   MoonPaneView.view(m, item, ctx, T, compact) -> MoonPaneRules.View   what the pane shows: the price row, the rows
 --       (label, status, buttons with their words, roles and widths), the GIFT TO list and the focus target. compact
---       (phone and tablet): FOR YOU and FOR SOMEONE HERE's buttons share one row with no labels, the phone boards' way.
+--       (phone and tablet): FOR YOU and FOR SOMEONE HERE's buttons share one row with no labels in equal cells, the
+--       phone boards' way (cells); GIFT TO shows its mini item row and the recipients alone (mini, PhoneGift).
 --       A moment shows no price row and, browsing, no rows: its pane lists every moment (States L, MoonPaneExtras)
 --       price: nil for a moment, and wide in the confirms, GIFT TO, SENT and LEFT (compact keeps it in the confirms)
 --       boxed: the rows stand in the highlight box (the confirm, SENT and LEFT; States A, G, R and S)
@@ -13,6 +14,7 @@
 --   MoonPaneView.buttonWidth(b, V, D) -> number   a pane button's px: CONFIRM ConfirmWidth; a Robux spend and GET MOON
 --       SpendButtonWidth; any other MainButtonWidth; each widened to its words' own room (ChipPaddingX at each end)
 --   MoonPaneView.wordsWidth(words, width, D) -> number   `width`, or the words' own room when wider
+--   MoonPaneView.priceWords(item, T) -> string   the item's price as words (MOON 450, R$ 199, or its priceText)
 --   MoonPaneView.letter(m, item, ctx) -> string   the States board's letter for this state ("A", "H1", "Browse")
 -- T is Kit.MoonPanel's words (MoonRules.Words). The machine, its phases and the types are MoonPaneRules'.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonPaneView. Mirror of studio/player/client/MoonPaneView.luau in the
@@ -380,8 +382,10 @@ local function compactRows(rows: { MoonPaneRules.Row }): { MoonPaneRules.Row }
 			table.insert(out, alone)
 		elseif r.plain and r.status == nil and #r.buttons > 0 then
 			if shared == nil then
-				shared = row(nil, {})
-				table.insert(out, shared :: MoonPaneRules.Row)
+				local made = row(nil, {})
+				made.cells = true
+				shared = made
+				table.insert(out, made)
 			end
 			for _, b in r.buttons do
 				table.insert((shared :: MoonPaneRules.Row).buttons, b)
@@ -435,7 +439,8 @@ function MoonPaneView.view(
 		bought.owned = true
 		item = bought
 	end
-	local rows = rowsOf(m, item, ctx, T)
+	local mini = compact and phase == Phase.GiftList
+	local rows = if mini then {} else rowsOf(m, item, ctx, T)
 	local list = if phase == Phase.GiftList then giftList(m, T) else nil
 	local noPrice = item.kind == Kind.Moment or (if compact then NO_PRICE_COMPACT else NO_PRICE_WIDE)[phase] == true
 	local price = if noPrice then nil else priceRow(m, item, ctx, T)
@@ -450,12 +455,15 @@ function MoonPaneView.view(
 		boxed = BOXED[phase] == true,
 		list = list,
 		focus = focus,
+		mini = mini,
 	}
 end
 
 function MoonPaneView.previewHeight(item: MoonPaneRules.PaneItem, V: any): number
 	return if item.kind == Kind.Item then V.PreviewHeight else V.StorePreviewHeight
 end
+
+MoonPaneView.priceWords = priceWords
 
 function MoonPaneView.wordsWidth(words: string, width: number, D: any): number
 	local own = HudLayout.estimateWidth(words, D.ChipTextSize, D.TextAdvanceEstimate) + 2 * D.ChipPaddingX

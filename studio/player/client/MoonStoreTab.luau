@@ -8,8 +8,8 @@
 --   a tile picks it (its ring lit) and shows it in the pane, the gamepad's selection moving to the pane's focus target
 --   (BUY: the Focus board's STORE TILE row). While no product has an id the lane opens on StoreOffSale's line, every
 --   tile dimmed, and the pane says NOT ON SALE YET.
---   Compact (phone and tablet): the tiles CardColumns across; a tap opens the item full width under BACK (TERTIARY),
---   as SHOP's compact view does.
+--   Compact (phone and tablet): the tiles CardColumns across; a tap opens the item full width, BACK (TERTIARY) inside
+--   its preview, as SHOP's compact view does.
 --   The pane's STORE extras (MoonStoreRules.extras on PaneItem.extras, drawn by MoonPaneExtras): the VIP set's pieces
 --   under the VIP pass's preview (a pick wears it there: MoonShopTab.specOf), PHOTO EXTRAS' filters, and in a moment's
 --   pane every moment's row (BUY on one picks its tile and presses BUY there), the VIP's daily confetti and NOW and the
@@ -36,9 +36,7 @@ local Catalogue = require("../DalbitShared/Catalogue")
 local Kit = require("../DalbitShared/Kit")
 local SayOnce = require("../DalbitShared/SayOnce")
 
-local HudChips = require("./HudChips")
 local HudIcons = require("./HudIcons")
-local HudNames = require("./HudNames")
 local PhotoExtrasRules = require("./PhotoExtrasRules")
 local HudText = require("./HudText")
 local MoonCard = require("./MoonCard")
@@ -354,25 +352,17 @@ local function compactView(l: Lanes, b: Frame, root: Frame)
 		draw.render()
 	end
 	draw.back = function(): boolean
-		if not l.pane.back() then
-			toGrid()
-		end
+		l.pane.stepBack()
 		return true
 	end
-	local back = HudChips.chip(nil, {
-		text = draw.V.Back,
-		role = HudNames.ButtonRole.Tertiary,
-		onActivated = toGrid,
-	})
-	look.place(back.root, root)
 	local holder = clearFrame()
-	holder.Size = UDim2.new(1, 0, 1, -(back.root.Size.Y.Offset + draw.D.RowGap))
+	holder.Size = UDim2.fromScale(1, 1)
 	look.place(holder, root)
-	l.pane.show(paneItemOf(l, open), holder)
+	l.pane.show(paneItemOf(l, open), holder, { back = toGrid })
 	onClear(b, draw, l.pane, {})
 	local focus = draw.focus
 	if focus ~= nil then
-		focus.first = back.root
+		focus.first = l.pane.backButton()
 	end
 end
 
