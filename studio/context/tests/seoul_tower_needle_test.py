@@ -618,10 +618,17 @@ def check_fin_trim() -> None:
           "PILASTER_COVER" % (trim.stub_run, DRUM_IN, trim.stub_top))
     ctx = SimpleNamespace(root=ROOT)
     st = N.site(ctx, door=DOOR)
-    with FCU.placing(ctx):
-        placed = st.trim()
-    check(placed is None and st.trim() is not None,
-          "a placement reads the fin untrimmed (the roof's inputs read this spec), the build its trim")
+    inner = []
+    real_trim = N.fin_trim
+    N.fin_trim = lambda c, fm, b: (inner.append(st.trim()), _trim())[1]   # a read of the fin from inside the trim
+    try:
+        with FCU.placing(ctx):
+            placed = st.trim()
+    finally:
+        N.fin_trim = real_trim
+    check(placed is not None and inner == [None],
+          "a placement reads the trimmed fin (placements and builds read one fin); a read from inside the trim's own "
+          "working-out (the roof's inputs read this spec) sees the fin whole")
 
 
 def check_order() -> None:
