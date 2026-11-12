@@ -46,8 +46,9 @@ pub fn stores(root: &Path) -> (Option<Results>, Option<Times>) {
 }
 
 /// Each suite's key, when the modes need keys or `logged` (the times file shows keys with the cache off too, which the
-/// replay compares); all `None` otherwise, so a plain run walks nothing. The closures are walked here, in-process, for
-/// these suites only. Warns once, and runs every suite uncached, when the walk or the key's shared part fails.
+/// replay compares); all `None` otherwise, so a `--no-cache` run without `--known-red` or `--log` walks nothing. The
+/// closures are walked here, in-process, for these suites only. Warns once, and runs every suite uncached, when the
+/// walk or the key's shared part fails.
 pub fn keys(root: &Path, suites: &[Suite], patterns: &Patterns, modes: Modes, logged: bool) -> Vec<Option<SuiteKey>> {
     let none = || suites.iter().map(|_| None).collect();
     if !(modes.cache || modes.known_red || logged) {

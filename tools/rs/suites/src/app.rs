@@ -144,7 +144,7 @@ fn run(args: &Args) -> Result<i32, Error> {
     let pool_path = env(POOL_FILE_ENV).unwrap_or_else(|| FULL_RUN_LOCK.into());
     let pool = Pool::new(pool_path, None, inherited_slots(env)).map_err(|e| Error::io("the machine pool", e))?;
     let modes = Modes {
-        cache: args.cache && !args.no_cache,
+        cache: !args.no_cache,
         known_red: args.known_red,
     };
     let (results, times) = prepare::stores(&root);
