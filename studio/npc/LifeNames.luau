@@ -100,6 +100,7 @@ LifeNames.Module = keyed({
 	-- the build's data
 	"DalbitBuild",
 	"Kit",
+	"BuildingFrame",
 	"Plan",
 	"Build",
 	"Circulation",

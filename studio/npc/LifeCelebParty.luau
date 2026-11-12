@@ -62,7 +62,7 @@ local C, CELEB = Kit.Npc, Kit.Celeb
 local FLOORS = Kit.Lifts.Floors
 local Want, What, State, Event = N.Want, N.What, N.State, N.Event
 local hold, rootHeight, animate, setAction = NpcBody.hold, NpcBody.rootHeight, NpcBody.animate, NpcBody.setAction
-local EAST, NORTH, planOf, floorPoint = LifeGeo.EAST, LifeGeo.NORTH, LifeGeo.planOf, LifeGeo.floorPoint
+local planOf, planVector, floorPoint = LifeGeo.planOf, LifeGeo.planVector, LifeGeo.floorPoint
 local SNAP_ABOVE = LifeGeo.SNAP_ABOVE
 local celeb = LifeLinks.celeb
 local djAt = LifePlaces.djAt
@@ -187,8 +187,8 @@ function Visit.followWant(r: Member, want: WantRecord): boolean
 		local root = lnpc.root
 		local feet = root.Position - Vector3.new(0, rootHeight(lnpc), 0)
 		local x, y, z = planOf(feet)
-		local look = root.CFrame.LookVector
-		local pt = cm.follow(visit, want.slot, { x, y }, { look:Dot(EAST), look:Dot(NORTH) })
+		local lookX, lookY = planVector(root.CFrame.LookVector)
+		local pt = cm.follow(visit, want.slot, { x, y }, { lookX, lookY })
 		npc.humanoid:MoveTo(Kit.world(pt[1], pt[2], z))
 		animate(npc)
 		task.wait(C.Tick)

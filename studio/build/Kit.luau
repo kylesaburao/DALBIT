@@ -12470,12 +12470,13 @@ Kit.Npc.SettleTime = Kit.ClubLife.SettleTime
 Kit.Npc.FaceJitter = Kit.ClubLife.FaceJitter
 -- a walk that finally gives up Stuck or NoPath (NpcWalk.walkTo, or LifeWalk.go after its tries; WalkFail) warns one
 -- line for the Play run: the bodies counted within Near of the waypoint it headed for (two standing bodies' widths), at
--- most one line per walker a Gap (a walk gives up no sooner than StuckTime), its points in plan through World
--- (Kit.world), and the floor it stood on: the Floors key whose z lies within Band of its height (FloorBand)
+-- most one line per walker a Gap (a walk gives up no sooner than StuckTime), its points in plan through Frame (the
+-- building frame, Kit.Building), and the floor it stood on: the Floors key whose z lies within Band of its height
+-- (FloorBand)
 Kit.Npc.WalkFail = {
 	Near = 2 * Kit.Npc.StandRoom,
 	Gap = Kit.Npc.StuckTime,
-	World = Kit.world,
+	Frame = Kit.Building,
 	Floors = Kit.Lifts.Floors,
 	Band = Kit.Npc.FloorBand,
 }

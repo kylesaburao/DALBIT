@@ -27,13 +27,28 @@
 -- out) stood within reach of that point, how it
 -- walked (Formation), the floor its feet stood on (HouseRules.floorNear over cfg.WalkFail.Floors and Band; "none" off
 -- every one), how many times it was tried again and whether it stepped out of a pocket. report takes points into plan
--- through cfg.WalkFail.World (Kit.world) and counts the bodies on the level (within AgentHeight) of the waypoint the
--- walker headed for (of the goal when it found no path), within cfg.WalkFail.Near of it.
+-- through cfg.WalkFail.Frame (the building frame, Kit.Building, by BuildingFrame, Kit's sibling, required at the first
+-- report) and counts the bodies on the level (within AgentHeight) of the waypoint the walker headed for (of the goal
+-- when it found no path), within cfg.WalkFail.Near of it.
 -- Mirror of studio/npc/WalkFail.luau in the project folder.
 local HouseRules = require("./HouseRules")
 local NpcBody = require("./NpcBody")
 
 local WalkFail = {}
+
+-- the building frame's conversions (ServerStorage.DalbitBuild.BuildingFrame), required at the first report, so the
+-- module loads offline; its type from that fixed place (never run)
+type BuildingFrameApi = typeof(require(game:GetService("ServerStorage").DalbitBuild.BuildingFrame))
+local buildingFrame: BuildingFrameApi? = nil
+local function frameApi(): BuildingFrameApi
+	local cached = buildingFrame
+	if cached ~= nil then
+		return cached
+	end
+	local api = require(game:GetService("ServerStorage").DalbitBuild.BuildingFrame) :: BuildingFrameApi
+	buildingFrame = api
+	return api
+end
 
 export type Point = { number }
 
@@ -143,13 +158,10 @@ function WalkFail.report(
 		return
 	end
 	local fail = o.fail
-	local origin: Vector3 = wf.World(0, 0, 0)
-	local east: Vector3 = wf.World(1, 0, 0) - origin
-	local north: Vector3 = wf.World(0, 1, 0) - origin
-	local up: Vector3 = wf.World(0, 0, 1) - origin
+	local BuildingFrame = frameApi()
 	local function toPlan(v: Vector3): Point
-		local d = v - origin
-		return { d:Dot(east), d:Dot(north) }
+		local x, y = BuildingFrame.toPlate(wf.Frame, v)
+		return { x, y }
 	end
 	local around: Vector3 = if fail.waypoint ~= nil then fail.waypoint else goal
 	local level = {}
@@ -159,6 +171,7 @@ function WalkFail.report(
 		end
 	end
 	local at = npc.root.Position
+	local _, _, atZ = BuildingFrame.toPlate(wf.Frame, at)
 	warn(WalkFail.line({
 		name = npc.model.Name,
 		why = o.why,
@@ -170,7 +183,7 @@ function WalkFail.report(
 		bodies = WalkFail.near(level, toPlan(around), wf.Near),
 		reach = wf.Near,
 		formation = fail.formation,
-		floor = HouseRules.floorNear((at - origin):Dot(up) - NpcBody.rootHeight(npc), wf.Floors, wf.Band),
+		floor = HouseRules.floorNear(atZ - NpcBody.rootHeight(npc), wf.Floors, wf.Band),
 		retries = o.retries,
 		stepOut = o.stepOut,
 	}))
