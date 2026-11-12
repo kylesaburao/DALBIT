@@ -287,8 +287,8 @@ accepted, the game build MUST match it. I am approving what I see in the artifac
   repeats this rule.
 - **The part cap:** total parts in the whole place (`Workspace.Dalbit`,
   `Workspace.DalbitContext` with the Sky Garden, and `Workspace.DalbitDistrict`)
-  at most about 500,000, with streaming (the user, 2026-11-02: "I am raising the build limit to 500k";
-  brief 15 section 1, DECISIONS 5o-1). When the user says "build limit" or
+  at most about 750,000, with streaming (the user, 2026-11-12: "750k part is approved", for brief 64's tower detail
+  and fit-out; brief 15 section 1, DECISIONS 5o-1). When the user says "build limit" or
   "Roblox token count", they mean this part count, not the builder
   replacement token trigger in [`builders/README.md`](../builders/README.md);
   ask one plain question before editing rules over an ambiguous limit.
