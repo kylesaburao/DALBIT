@@ -20,16 +20,20 @@ b6's reads); two helpers' surveys of the repo. Numbers I did not measure myself 
 **The building** (`Workspace.Dalbit.Building`, built by `studio/build` from `Plan.luau` and `Kit.luau`):
 - a 240 x 240 plate; section 92 tall: lower mega-deck -12 to 0, lower floor 0, main floor 20, soffit 68, upper
   mega-deck 68 to 80 (README section 3);
-- eight 16-diameter mega-columns and a centre cruciform; a 48 x 48 core at plan x 44 to 92, y 116 to 164 with six
-  lifts in two banks either side of a 20 x 32 lobby, the same on both floors;
+- eight 16-diameter mega-columns and a centre cruciform; a 48 x 48 core at plate x 44 to 92, y 116 to 164 with six
+  lifts in two banks either side of a 20 x 32 lobby (x 58 to 78, y 118 to 150), the same on both floors;
 - the open-air portal at x 144 to 200, full depth, its north and south ends open with a balustrade; the east wing at
   x 200 to 240;
 - its outside today: glass 3 inside the slab edge, dark bronze fins every 6, the two decks' edge bands;
-- 55,917 parts (docs/STATE.md); it stands at plan (0..240, 0..240), datum world Y 0.
+- 55,917 parts (docs/STATE.md); it stands at plan (0..240, 0..240), datum world Y 0, on plan axes.
 
 **The storey** (GUST's J, `Workspace.DalbitSeoul.Towers.Gust`, built by b6's Rust crate from the study):
-- an octagon 435 x 325 with chamfer legs of 40.2 (html 760), about 138,100 square studs, its long axis 89.072 degrees
-  from plan east (the tower's 29.072 turn plus the block's 60), centred on GUST's axis at plan (1460.116, 231.491);
+- an octagon 435 x 325 with chamfer legs of 40.2 (html 760), about 138,100 square studs, centred on GUST's axis at
+  plan (1460.116, 231.491);
+- **its long axis stands 30.928 degrees clockwise from plan east** (plan angle -30.928): the tower's turn 29.072 less
+  block 2's 60, since the study's +x lands at the turn's angle and its +z 90 degrees clockwise of that
+  (`tools/rs/seoul-facades/src/lower/place.rs`). The built slab agrees: its end pieces stand at plan (-187.5, +112.4)
+  and (+187.5, -112.4) from the axis (the studio-reader's read);
 - floor: block 2's slab, top at z 2,001 (html 826); head: the junction roof slab's underside at 2,092 (html 839);
 - walls: the study's warm prism (html 836), built as eight opaque Neon panels; outside them bronze posts at about 32,
   X braces on the main faces and a bronze ring at mid-height (html 846 to 858);
@@ -45,31 +49,35 @@ world Y -2,000 at both, and J's floor is world Y 1. GUST's axis is about 1,340 s
 
 ## 3. The proposal in one paragraph
 
-Move the building by translation only, with no turn, so that its east lift bank stands on GUST's axis, and raise it 12
-so its 92-stud section fills the storey exactly (deck bottom at 2,000, lower floor at 2,012, main floor at 2,032, deck
-top at 2,092 under the roof). Everything inside its glass moves as built. Its bronze fins go; J's faces become the
-outside, in GUST's sky-section design, glazed and detailed for a player standing next to them. The slab between the
-plate and the facade becomes a court at 2,001, level with the ring. The house's six lifts become GUST's core lifts:
-G in GUST's ground hall, 150 and 151 in the building. GUST's own two-door `SkyFloor` stop retires.
+Turn the building with the storey, 30.928 degrees clockwise, so its plate x runs along J's long axis; stand the middle
+of its lift lobby on GUST's axis; and raise it 12 so its 92-stud section fills the storey exactly (deck bottom at
+2,000, lower floor at 2,012, main floor at 2,032, deck top at 2,092 under the roof). Everything inside its glass moves
+as built. Its bronze fins go; J's faces become the outside, in GUST's sky-section design, glazed and detailed for a
+player standing next to them. The slab between the plate and the facade becomes a court at 2,001, level with the
+ring. The house's six lifts become GUST's core lifts: G in GUST's ground hall, 150 and 151 in the building. GUST's own
+two-door `SkyFloor` stop retires.
 
 ## 4. The fit, and where it doesn't fit
 
-Placement: the plate's south-west corner at plan (1375.616, 97.991), so plan (84.5, 133.5), the middle of the east
-bank's centre shaft, is on the axis. The building frame is then X0 1375.616, Y0 12, Z0 -97.991, no yaw.
+**Placement.** The building frame: plate point (68, 134), the lift lobby's middle, on the axis at plan
+(1460.116, 231.491); yaw -30.928 degrees (clockwise); Y0 12. The plate's corners land at plan (1332.9, 151.5),
+(1538.8, 28.1), (1662.1, 234.0) and (1456.3, 357.4), and stand 28.5 (south-west), 23.9 (south-east), 43.7 (north-east)
+and 56.5 (north-west) from J's face, in the plate's own directions. The court between the plate and the facade is
+149.5 wide on the plate's west, 45.5 on its east, 28.5 on its south and 56.5 on its north.
 
 | # | Where it doesn't fit as it is | Proposed answer |
 |---|---|---|
-| F1 | **Turn.** J's axes stand 89.072 degrees from the plate's. Turning the building to match breaks every plan-rectangle test and saved zone that assumes plan axes (the club's and UMBRA's boxes, music rooms, profile areas, the dance HUD, haze, the show compiler's zones). | No turn. The plate keeps north as north, 0.928 degrees off J's faces. Its corners stand 80.2 (south-west), 4.9 (south-east), 8.7 (north-east) and 76.3 (north-west) from J's face. The sunset still falls on the west glass. |
-| F2 | **The east side is tight.** With the lift bank on the axis the east wing's slab edge is 4.9 to 8.7 from the facade. | Accept: the east wing's window bar looks out through the facade from close up. The alternative (plate centred, 42.5 each side east and west) puts GUST's axis on the centre column and the lifts 52 off the tower's axis. |
-| F3 | **Height.** The building is 92 tall and the storey 92 (2,000 to 2,092), but the slab's top is at 2,001 and the lift row at 2,001. | Y0 12, the user's "Full 92". The lower deck's bottom stud sits inside b6's slab (buried, a declared contact) and the upper deck's top meets the roof's underside. The lifts stop at 2,012 (150) and 2,032 (151), not 2,001. |
-| F4 | **GUST's `SkyFloor` lobby and the shell b6 plans round it (item 30.3)** stand where the east lift bank lands. | They are removed; item 30.3's sky-stop shell is not built for GUST. |
+| F1 | **Turn.** J stands 30.928 degrees off plan axes and the building stands on them. Left unturned, the 240 plate does not fit: centred on the axis two corners poke 2.1 through J's face, and with a lift bank on the axis one pokes 8.8. Unturned it would also sit skew to every face, the mismatch the user rejected for the lift lobbies ("rotation is screwed up from the building", item 30). | Turn the building with the storey: yaw -30.928, the smallest turn that lines it up, so its west glass still faces west-north-west and the sunset. What the turn costs is in section 8: every runtime test that assumes plan axes moves into the building's own frame. |
+| F2 | **Where on the axis.** The plate is smaller than J, so its place is a choice. | The lift lobby's middle on GUST's axis: the house's lifts stand on the tower's axis, and their G lobby is at the middle of GUST's ground hall, where b6's lobby stands now. The alternative, the plate centred in J (97.5 east and west, 42.5 north and south), puts the lifts 52 off the axis. |
+| F3 | **Height.** The building is 92 tall and the storey 92 (2,000 to 2,092), but the slab's top is at 2,001 and the lift row at 2,001. | Y0 12, the user's "Full 92". The lower deck's bottom stud sits inside b6's 2-thick slab (buried, a declared contact) and the upper deck's top meets the roof's underside. The lifts stop at 2,012 (150) and 2,032 (151), not 2,001. |
+| F4 | **GUST's `SkyFloor` lobby and the shell b6 builds round it (item 30.3)** stand where the building's core lands. | Item 30.3 builds them now and its turn comes first (b6). They retire at the move's turn as a clean removal of their elements and GUST's lift rows. |
 | F5 | **The fins.** The building's outside is glass behind bronze fins on the plate's edge. | The fins go (the user's direction). The building's glass stays: it is where its rooms end (the east wing is a glazed pavilion, ECLIPSE and UMBRA look out through black glass). The decks' edge bands stay as the building's structure. |
-| F6 | **The portal is open-air.** Its two ends open to the sky and the wind, with a balustrade and updraft edges. Inside a glazed J they open onto the court. | The portal stays as built and opens onto the court. Its two updraft edges retire: a fall from an end lands on the court 31 below, as a fall into the stair void lands on the lower floor. |
-| F7 | **The band between the plate and the facade**: 80 wide on the west, 111 on the north, 84 on the south, 5 to 9 on the east, about 80,500 square studs at 2,001, 11 below the lower floor and 31 below the main floor. Nothing in the building reaches it. | A court at the slab's level, a Korean garden seen from every window, built in a later phase (section 9). It is reached by a stair from each end of the portal (question 6) and it opens onto the ring. Until that phase it is a bare slab, seen but not reached. |
-| F8 | **Glass behind glass.** Roblox does not draw transparent parts seen through a Glass-material part (Kit's Glass note). The building's own glass, EclipseGlass and glassware would vanish seen through a Glass facade. | J's glazing uses a transparent finish that draws what is behind it, chosen from existing Kit entries and tried in a test place before the build; if none exists it is a Kit question for the user. |
+| F6 | **The portal is open-air.** Its two ends open to the sky and the wind, with a balustrade and updraft edges. Inside a glazed J they open onto the court, 31 below. | The portal stays as built and opens onto the court. Its two updraft edges stay live through the move, set in the building's frame, so a player who goes over an end is carried back as now. They retire only in the court's phase, once the court has its stair and doorways. |
+| F7 | **The court**: about 80,500 square studs of slab at 2,001 between the plate and the facade, 11 below the lower floor and 31 below the main floor. Nothing in the building reaches it. | A Korean garden court seen from every window, built in a later phase (section 9), reached by a stair from the portal's north end (question 6) and opening onto the ring. Until that phase it is a bare slab, seen but not reached, with the portal's updraft still in place (F6). |
+| F8 | **Glass behind glass.** Roblox does not draw transparent parts seen through a Glass-material part. The towers' only glazing finish, `TowerGlass`, is Glass material (b6). The building's own glass, EclipseGlass and glassware would vanish seen through it. | J's bays take a transparent finish that is not Glass material. None exists in `Kit.SeoulTowers.Finish` today (b6), so it is a new Kit entry and a look decision for the user (question 3), tried in a test place first. |
 | F9 | **The study's mid-height ring** (2,045 to 2,048, "the floor between the storey's two levels", html 846) is 13 above the main floor at 2,032. | Keep it as drawn, as the facade's transom. It crosses no floor and stands above head height on both floors. |
 
-Nothing else in the building changes: the Plan is untouched, so `plans/render_plan.py` is not run and no Python changes.
+The Plan is untouched, so `plans/render_plan.py` is not run and no Python changes.
 
 ## 5. The facade: GUST's sky-section design at near-view detail
 
@@ -83,23 +91,23 @@ its eave and lip (the lip ring is a show fixture and is not touched). What chang
 | X braces | Plain boxes | Node plates where they cross and where they meet the slab and roof |
 | Sill and head | None | A stone kerb at the slab, a bronze head under the roof |
 | The court's ceiling | The roof slab's plain underside | Oak beams on the post bays' lines and hidden light, as the restaurant's soffit has |
-| Doorways | None | Four, 14 wide by 12 high, on the chamfer faces at a quarter point (clear of every post and brace), in the portal design accepted for SKY GATE's terrace stops (item 23) |
+| Doorways (the court's phase) | None | Four, 14 wide by 12 high, on the chamfer faces at a quarter point (clear of every post and brace), in the portal design accepted for SKY GATE's terrace stops (item 23) |
 
 Estimate: about 30 parts a bay (12 panes, 6 mullions and transoms, kerb, head, shoes, caps, beads, plates): 1,400; the
-doorways 200; the court's ceiling 800: about **2,400 parts**, built in the Rust towers. The crate is b6's; the
+court's ceiling 800; the doorways, later, 200: about **2,400 parts**, built in the Rust towers. The crate is b6's; the
 near-view window detail is b7's kind of work (brief 64 item 31.3). Who builds it is for the director.
 
 ## 6. What moves and what stays
 
 | Thing | Moves? | How |
 |---|---|---|
-| The restaurant's two floors, with HWA, UMBRA and ECLIPSE, the kitchen, the hall and its DJ, every room and fit-out | Moves, as built | The Building is rebuilt at the new frame from the same Plan |
+| The restaurant's two floors, with HWA, UMBRA and ECLIPSE, the kitchen, the hall and its DJ, every room and fit-out | Moves, as built | The Building is built from the same Plan, then set on the building frame |
 | The spawn (the 151 lift lobby) | Moves with it | Built from the Plan |
-| The six passenger lifts and the service lift | Move | The cars are built at server start from the building frame |
-| Staff, NPC parties, food, bars, celebrities, shifts, the store | Move | Their positions come from the built parts or the Plan; the hand-written world-to-plan inverses change (section 8) |
-| ECLIPSE's show | Moves | Its saved movement data holds world coordinates; it is regenerated under the saved-movement procedure |
+| The six passenger lifts and the service lift | Move | The cars are built at server start through the building frame |
+| Staff, NPC parties, food, bars, celebrities, shifts, the store | Move | Their positions come from the built parts or the Plan; their world-to-plan conversions go through the frame (section 8) |
+| ECLIPSE's show | Moves | Section 8's show row |
 | The building's fins | Go | F5 |
-| The Sky Garden (floor 181) | Does not come to GUST | Brief 64 item 21 already sends it to SKY GATE's park ("Keep until runtime moves"). Question 4 |
+| The Sky Garden (floor 181), its service pad and tray route | Does not come to GUST | Brief 64 item 21 already sends it to SKY GATE's park ("Keep until runtime moves"). Question 4 |
 | The megatall, the ground district, the skyline | Stay | Section 7 |
 | Hanmadang, the stadium, the other towers | Stay | No show byte of theirs changes |
 
@@ -110,41 +118,57 @@ runtime serves the house lifts and the Seoul tower banks. House NPC parties arri
 no NPCs.
 
 - **Proposed:** the house's six lifts are GUST's core lifts. Their floors become G (a house core lobby in GUST's
-  ground hall, built at the same plan place as the building's core, so it stands under it on the tower's axis), 150
-  and 151. GUST's two-door core bank (`Lobby`, `SkyFloor`) retires. NPC parties arrive from G as they do now.
+  ground hall, on the tower's axis under the building's core, at the street's height), 150 and 151. GUST's two-door core bank (`Lobby`, `SkyFloor`) retires. NPC parties
+  arrive from G as they do now.
 - **What that asks of others:** GUST's ground hall holds the house's G lobby (six doors, a 20 x 32 lobby in a 48 x 48
-  core) in place of b6's two-door lobby and core. That is b6's (item 30.3) and gust-lobby's floor. Both are told.
-- **The Sky Garden:** its floor 181 stop retires when its runtime moves to SKY GATE's park, which is reached by SKY
-  GATE's own lifts. That move is its own brief and comes first (section 9), so the house lifts never serve a floor in
-  another building.
+  core). The ground hall's block stands 60 degrees from J, so the G lobby is built in the hall's own frame, as item
+  30.3 turns every lobby to its tower, and not turned with the building; the rides are teleports, so the lifts take
+  one landing frame per floor in place of b6's two-door lobby and
+  core. Item 30.1's passage, the street portal and gust-lobby's fit-out all route to today's lobby mouth (b6), so the
+  core's box and its door's side go to b6 and gust-lobby as soon as the user answers. Both are told it is pending.
+- **The Sky Garden:** its passenger stop 181, the service lift's GARDEN stop, its service pad and the bars' tray
+  route to the jeongja (`FoodBus`, `Kit.Lifts.GARDEN`) all retire or re-home when its runtime moves to SKY GATE's
+  park, which is reached by SKY GATE's own lifts. That move is its own brief and comes first (section 9), so the
+  house lifts never serve a floor in another building.
 - **The old site** (the megatall, its G hall and plaza on Dalbit-daero, the skyline laid out round it): proposed to
-  stay as one more tower of the skyline. In the move's turn only the Building and, earlier, the Sky Garden leave it; its
-  junction then stands empty between its bare decks, and its G hall's lift doors stay shut. Closing the junction with
-  ordinary facade and re-fronting the G hall wait for the context and district generators' Rust rewrites (Python is
-  frozen), as their own item. The skyline is not re-laid for the new viewpoint in this plan.
+  stay as one more tower of the skyline. Only the Building and, earlier, the Sky Garden leave it; its junction then
+  stands empty between its bare decks, and its G hall's lift doors stay shut. Closing the junction with ordinary
+  facade and re-fronting the G hall wait for the context and district generators' Rust rewrites (Python is frozen),
+  as their own item. The skyline is not re-laid for the new viewpoint in this plan.
 
 ## 8. Every system and data set the move touches
+
+**The frame.** Today `Kit.world` is one global mapping with a height origin only, and the context, district and Seoul
+builders use it too. Proposed: `Kit.world` stays as it is (the site's mapping, and the frame the Build constructs
+in); Kit gains one named building frame (a position, a yaw and Y0) with one pair of conversions, plate to world and
+world to plate. The Build constructs the Building as today and sets the finished model on the frame as its last step
+(README section 2: "moving the building later is one PivotTo"). The snapshot is taken in the building's own frame, so
+`building.sums` reads the same before and after the move. Every runtime test then runs in plate coordinates after the
+one conversion, so the axis-aligned boxes stay axis-aligned.
 
 From a helper's read of the repo (file and line in its survey); "no owner" means `docs/builders/README.md` names no
 current builder, and the director names one.
 
 | System or data | What ties it to the place today | What the move needs | Owner |
 |---|---|---|---|
-| `Kit.world`, `Kit.Y0` (`studio/build/Kit.luau` 17 to 27) | One global mapping, a height origin only; the Seoul and district builders use the same function | A named building frame (X0, Y0, Z0, no yaw) for the Build and one inverse, with the global mapping kept under its own name for the context, district and Seoul builders | gust-sky (proposed) |
-| `Plan.luau`, `plans/render_plan.py` | Plan coordinates, local to the building | Nothing | - |
-| Build constructors (`studio/build/Build`) | Build through Kit | The fins dropped from `Facade`; the two portal-end stairs if question 6 is yes | gust-sky (proposed) |
-| `studio/snapshots/building.sums` | A position and orientation per part | Re-baselined once at the move; no yaw, so no rounding risk | gust-sky (proposed) |
-| Gates (`studio/gates`: pathfinding, clearances, joints) | Their own copies of the mapping | Use the building frame | gust-sky (proposed) |
-| NPC life (`studio/npc`) | Its own inverse and plan boxes; walking by PathfindingService on built parts | The shared inverse | no owner |
-| House lifts (`studio/lifts`) | Built from Kit; G and 181 landings at the old site | Floors G, 150, 151; the G landing's path in GUST's hall; 181 retired | no owner (b6 did the last lifts change) |
-| Tower banks (`SeoulPlan.Towers.Lifts`, `LiftTowerRows`) | GUST's `Lobby` and `SkyFloor` rows; `LiftTowerRows` requires a `SkyFloor` row | GUST's rows removed; the rule lets a tower have no bank | b6, b5 |
-| ECLIPSE runtime (`studio/club`) | Follows Kit; hand-written inverses | The shared inverse | no owner (g4 is working in ECLIPSE) |
-| ECLIPSE show data (`EclipseManifest`, `PreparedNumerics`) | Absolute world coordinates; the manifest hashes the Plan and records Kit reads | The saved-movement procedure's rigid-move row: manifest inputs, regenerate all ECLIPSE numerics, the three suites and the proofs, one Play check | the show's owner (to be named), b3 for the procedure |
-| Food, bars, work, mix, profile | About 25 hand-written `X, -Z` inverses and plan boxes | The shared inverse | gameplay's builders (g1 to g4), through their director |
-| Music rooms, interior zones (`studio/sound`, `studio/sky` client) | World rectangles; tagged parts | Follow the frame; nothing for the tagged zones | no owner |
-| Updraft (`studio/player`) | Edges from Plan and the Sky Garden's plan | The portal's two edges retire (F6); the ring's band if question 7 is yes | no owner |
-| Sky and weather (`studio/sky`, `WeatherSound`) | A storm centred on the plate; Sky Garden hum points | The shared inverse; the Sky Garden's points go with it | no owner |
+| `Kit.world`, `Kit.Y0` (`studio/build/Kit.luau` 17 to 27) | One global mapping | The building frame and its two conversions | gust-sky (proposed) |
+| `Plan.luau`, `plans/render_plan.py` | Plate coordinates | Nothing | - |
+| Build (`studio/build/Build`) | Builds through Kit | The model set on the frame at the end; the fins dropped from `Facade`; later the court's stair | gust-sky (proposed) |
+| `Snapshot.luau`, `studio/snapshots/building.sums` | A world position and orientation per part | Rows taken in the building's frame; re-baselined only for the fins | gust-sky (proposed) |
+| Gates (`studio/gates`: pathfinding, clearances, joints) | Their own copies of the mapping | The frame's conversions | gust-sky (proposed) |
+| NPC life (`studio/npc`) | Its own inverse, east and north vectors and plan boxes; walking by PathfindingService on built parts | The frame's conversions; boxes tested in plate coordinates | no owner |
+| House lifts (`studio/lifts`) | Cars built from `Kit.world`; a door slide axis along plan x; G and 181 at the old site | Cars and door axis through a landing frame per floor (the building's frame at 150 and 151, the ground hall's at G, G's height from the site's mapping); floors G, 150, 151; 181 and the service GARDEN stop retired | no owner (b6 did the last lifts change) |
+| Tower banks (`SeoulPlan.Towers.Lifts`, `LiftTowerRows`) | GUST's `Lobby` and `SkyFloor` rows; the rule wants both rows per tower | GUST's rows removed; a tower may have no bank (b6: simple) | b6, b5 |
+| ECLIPSE runtime (`studio/club`) | Hand-written inverses and world boxes (dance HUD, haze, laser fan) | The frame's conversions; tests in plate coordinates | no owner (g4 is working in ECLIPSE) |
+| ECLIPSE show data (`EclipseManifest`, `PreparedNumerics`) | Absolute world coordinates, zones with no rotation and an along-x flag; the manifest hashes the Plan and records Kit reads | Proposed: the saved data stays in the building's own frame, which is today's world frame, and playback applies the building frame, so no number is regenerated and the procedure's check and proofs run on unchanged data. If the show's owner finds playback cannot take a frame, the fallback is the saved-movement procedure's rigid-move row with a compiler change for turned zones, then a full regenerate | the show's owner (to be named), b3 for the procedure |
+| Food, bars, work, mix, profile | About 25 hand-written `X, -Z` inverses and plan boxes | The frame's conversions | gameplay's builders (g1 to g4), through their director |
+| Bars' tray route to the Sky Garden (`FoodBus`, `Kit.Lifts.GARDEN`) | The service lift's GARDEN stop and the garden's pad | Goes with the Sky Garden's brief | that brief's owner |
+| Music rooms (`Build/init.luau`, `MusicRooms.client`) | Rectangles in world X and Z | Tested in plate coordinates | no owner |
+| Interior ambient zones | Tagged parts' CFrames | Nothing | - |
+| Updraft (`studio/player`) | Edges from Plan and the Sky Garden's plan, through its own inverse | The frame's conversions now; the portal's edges retire in the court's phase (F6); the ring's band then | no owner |
+| Sky and weather (`studio/sky`, `WeatherSound`) | A hand-written inverse; a storm centred on the plate; Sky Garden hum points | The frame's conversions; the garden's points go with it | no owner |
 | The Rust towers (`tools/rs/seoul-facades`) | The junction keep-out, J's warm panels, GUST's stops | F4, section 5; the keep-out stays reserved for the building | b6 (b7 for window detail) |
+| Kit's tower finishes | No transparent finish but Glass material | One new entry for J's glazing (F8), with the user's yes | b6, through the director |
 | GUST's ground hall | b6's two-door lobby and core | The house's G lobby | gust-lobby, b6 |
 | Context and district (`studio/context`) | The megatall, its G hall, the Sky Garden, the skyline | Nothing at the move (section 7) | no owner |
 | Streaming | The building is 2,000 above the street at both sites | A check in a test place that the storey streams in for a player spawning in it | gust-sky (proposed) |
@@ -154,40 +178,42 @@ Hanmadang's saved data is not touched: no stadium, rig or tower show fixture mov
 
 ## 9. Order of work and MOONLIGHT turns
 
-1. **The building frame, at the old place.** Kit gains the frame with X0, Y0 and Z0 at zero; the Build, the gates and
-   every runtime inverse read it. Nothing moves, so the Building's snapshot stays byte-identical, which proves the
-   change. Offline, then **turn 1** (a rebuild in place that changes nothing).
+1. **The building frame, at the old place.** Kit gains the frame, set to today's place (no offset, no yaw, Y0 0); the
+   Build, the snapshot, the gates and every runtime conversion read it. Nothing moves, so the Building's snapshot stays
+   byte-identical, which proves the change. Offline, then **turn 1** (a rebuild in place that changes nothing).
 2. **The Sky Garden's runtime to SKY GATE's park** (brief 64 item 21's follow-on, its own brief and owner); the house
-   lifts lose floor 181. **Turn 2.** It can run beside step 1.
-3. **A look in a test place:** the Building built at the new frame beside the Rust towers, with the facade glazing
-   tried (F8), streaming checked, and the lifts riding G, 150, 151. No MOONLIGHT turn.
-4. **The move, one hold, turn 3:** b6's towers (GUST's sky lobby and rows out, the facade of section 5, the house G
-   lobby in the ground hall), then the Building rebuilt at the new frame as a sibling and swapped in with its fins
-   gone, the snapshot re-baselined, ECLIPSE's numerics regenerated, the gates, and one Play on the main path: spawn,
-   ride G to 151 and back, walk both floors, a song in ECLIPSE.
-5. **The court and the ring** (F7, question 7): the garden, the portal stairs, the four doorways, the ring's walk
-   among b6's and b7's planting, and updraft edges on the band. **Turn 4.** About 20,000 parts at the Sky Garden's
-   density (16,573 parts on a 240 x 240 plate), to be planned in its own step.
+   lifts lose floor 181 and the service lift its GARDEN stop. **Turn 2.** It can run beside step 1.
+3. **A look in a test place:** the Building set on the new frame beside the Rust towers, with the facade glazing
+   tried (F8), streaming checked, ECLIPSE's show played through the frame, and the lifts riding G, 150, 151. No
+   MOONLIGHT turn.
+4. **The move, one hold, turn 3:** b6's towers (GUST's sky lobby, shell and rows out, the facade of section 5, the
+   house G lobby in the ground hall), then the Building built as a sibling on the new frame and swapped in with its
+   fins gone, the gates, and one Play on the main path: spawn, ride G to 151 and back, walk both floors, a song in
+   ECLIPSE. The portal's updraft edges stay live.
+5. **The court and the ring** (F7, question 7): the garden, the portal's stair, the four doorways, the ring's walk
+   among b6's and b7's planting, updraft edges on the band, and the portal's two edges retired. **Turn 4.** About
+   23,000 parts at the Sky Garden's density (16,573 parts on a 240 x 240 plate), to be planned in its own step.
 6. **The old site's tidy-up** (section 7), when the context generators are rewritten. **Turn 5.**
 
-Parts: the move itself (steps 1 to 4) adds about 2,400 for the facade and about 1,500 for the G lobby, less the fins.
+Parts: the move itself (steps 1 to 4) adds about 2,200 for the facade and about 1,500 for the G lobby, less the fins.
 The place stands at 397,491 of 750,000.
 
 ## 10. Questions for the user (one proposed answer each)
 
-1. **Turn or no turn (F1, F2).** Proposed: no turn, the east lift bank on GUST's axis, the east side 4.9 to 8.7 from
-   the facade.
+1. **The turn and the place (F1, F2).** Proposed: the building turns with the storey (30.928 degrees clockwise), its
+   lift lobby's middle on GUST's axis.
 2. **Height (F3).** Proposed: the building raised 12, filling 2,000 to 2,092, the lifts stopping at 2,012 and 2,032.
 3. **The facade (section 5, F5, F8, F9).** Proposed: J's faces glazed clear in GUST's design with the near-view detail
-   listed, the warm glow coming from the restaurant itself; the building's fins go and its glass stays; the mid ring
-   stays as drawn.
+   listed, the warm glow coming from the restaurant itself; one new transparent tower finish for that glazing; the
+   building's fins go and its glass stays; the mid ring stays as drawn.
 4. **The Sky Garden.** Proposed: it does not come to GUST; its runtime moves to SKY GATE's park first, as item 21
-   planned, and floor 181 retires.
+   planned, and floor 181 and the service lift's garden stop retire.
 5. **The lifts.** Proposed: the house's six lifts become GUST's core lifts (G in GUST's ground hall, 150, 151) and
    GUST's two-door bank retires.
-6. **The court (F6, F7).** Proposed: a garden court at 2,001 in a later phase, reached by a stair from each end of the
-   portal (a 12-wide opening in each end's balustrade, the one change to the interior); the portal's updraft edges
-   retire.
+6. **The court (F6, F7).** Proposed: a garden court at 2,001 in a later phase, reached by one stair from the portal's
+   north end, where the court is 56.5 deep: two 12-wide flights with a landing, 1-stud risers on 2-deep treads, about
+   24 by 44, through a 12-wide opening in that end's balustrade (the one change to the interior). The portal's south
+   end, where the court is 28.5 deep, keeps its balustrade.
 7. **The ring.** Proposed: four doorways on the chamfer faces from the court to the ring, a walk laid among the
    planting, and updraft edges on the band behind its guard, all in the court's phase.
 8. **The old site.** Proposed: the megatall stays as a skyline tower with its junction empty and its G hall shut, and
@@ -195,7 +221,7 @@ The place stands at 397,491 of 750,000.
 
 ## 11. Open items for the director
 
-1. Owners for the rows marked "no owner" in section 8, and for the facade's near-view detail (b6 or b7).
+1. Owners for the rows marked "no owner" in section 8, the show's owner, and the facade's near-view detail (b6 or b7).
 2. The Sky Garden's move needs its own brief and owner before step 2.
-3. gust-lobby's plan and b6's item 30.3 change if question 5 is yes; both have been told it is pending.
+3. gust-lobby's plan and b6's ground lobby and core change if question 5 is yes; both have been told it is pending.
 4. README section 33's site figure for GUST is stale ((1512, 142) against the built (1460.116, 231.491)).
