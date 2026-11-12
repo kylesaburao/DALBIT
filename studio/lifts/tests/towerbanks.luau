@@ -445,11 +445,16 @@ local function reached(banks: { LiftTowers.Tower }, start: string): { [string]: 
 	return seen
 end
 
+-- Catches a leg terrace no rider can reach from the lobby: a leg bank built without its park stop, or with it at a
+-- level the core's bank does not stop at; and, through the negative case, a route test that would pass whatever the
+-- rows (legs without park stops must leave every leg terrace out of reach).
 test(
 	"banks: a rider reaches every leg terrace from the lobby, changing at the park; not without the park stops",
 	function()
 		for _, parks in { true, false } do
-			local towers = LiftTowerRows.towers(legsPlan(parks), ROWS_CFG)
+			local towers, problems = LiftTowerRows.towers(legsPlan(parks), ROWS_CFG)
+			eq(table.concat(problems, "; "), "", "parks " .. tostring(parks) .. ": problems")
+			eq(#towers, #FIX + 2, "parks " .. tostring(parks) .. ": the towers' banks and the legs'")
 			local gate = { towers[3], towers[4], towers[5] }
 			local seen = reached(gate, "SkyGate_Lobby")
 			for k = 1, 6 do
@@ -463,6 +468,9 @@ test(
 	end
 )
 
+-- Catches a plate on a tower of several banks that lists only its own bank's stops, lists them out of level order,
+-- gives a stop another bank's names or figure, or takes a bank's names from anywhere but Kit.Lifts.TowerBanks; a
+-- one-bank tower's plate given a stop list; and a wall with no names there refusing its bank instead of noting it.
 test("banks: every bank's plate lists the tower's every stop, lowest first, each over its bank's Kit names", function()
 	local towers = LiftTowerRows.towers(legsPlan(), ROWS_CFG)
 	local names = KIT.Lifts.TowerBanks
