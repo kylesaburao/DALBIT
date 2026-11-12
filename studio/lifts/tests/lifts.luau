@@ -1,11 +1,13 @@
 -- Offline tests for the lifts' runtime geometry and ride times (phase 5o: the pure part of studio/lifts/Lifts.luau, LiftGeometry's,
 -- Lifts.shaft, Lifts.depth, Lifts.cab, Lifts.board, Lifts.front, Lifts.ride, Lifts.aboard, Lifts.doorHold, the hall
--- call ways Lifts.way and Lifts.toward, and the void net's Lifts.inShaft, Lifts.void and Lifts.nearest). Run from the
--- repo root:
+-- call ways Lifts.way and Lifts.toward, the void net's Lifts.inShaft, Lifts.void and Lifts.nearest, and which
+-- floors' places are in the building frame's terms, Lifts.onBuilding, with that frame's inverse turned and raised). Run
+-- from the repo root:
 --     luau studio/lifts/tests/lifts.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan numbers and
 -- values below are the tests' own (Plan's and Kit's as typed here), and every expected value is worked out by hand.
 local Lifts = require("../Lifts")
+local BuildingFrame = require("../../build/BuildingFrame")
 
 local passed, failed = 0, {}
 
@@ -359,6 +361,31 @@ test("toward: the way toward the car; at the floor, either way it offers (up, do
 	eq(Lifts.toward(floors, "150", "150"), 1, "standing on the bottom floor: up")
 	eq(Lifts.toward({ "150", "151" }, "151", "150"), -1, "two floors: the one way 151 offers")
 end)
+
+test(
+	"onBuilding: the Building's two floors are in its frame's terms, the street, the Sky Garden and towers the site's",
+	function()
+		local cfg = { LOWER = "150", MAIN = "151" } -- Kit.Lifts' keys as typed here
+		eq(Lifts.onBuilding(cfg, "150"), true, "the lower floor")
+		eq(Lifts.onBuilding(cfg, "151"), true, "the main floor")
+		eq(Lifts.onBuilding(cfg, "G"), false, "the street")
+		eq(Lifts.onBuilding(cfg, "181"), false, "the Sky Garden")
+		eq(Lifts.onBuilding(cfg, "TowerLobby"), false, "a tower bank's floor")
+		-- a turned, raised frame (the move's): a root on the main floor comes back to its plate point through the
+		-- frame, while the street's root stays on the site's terms (x, -z, y), which the frame would turn
+		local frame: BuildingFrame.Frame =
+			{ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 }
+		local wx, wy, wz = BuildingFrame.plateToWorld(frame, 61.5, 120.25, 20)
+		local x, y, z = BuildingFrame.worldToPlate(frame, wx, wy, wz)
+		near(x, 61.5, "main floor x")
+		near(y, 120.25, "main floor y")
+		near(z, 20, "main floor z")
+		local gx, gy = BuildingFrame.worldToPlate(frame, 1460.116, -600, -231.491)
+		near(gx, 68, "the site anchor is the plate anchor in the frame's terms")
+		near(gy, 134, "the site anchor's y")
+		eq(gx == 1460.116, false, "the frame would move a street point off its site x")
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
