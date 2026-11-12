@@ -19,3 +19,4 @@
 {"id":"g2:65","writer":"g2","seq":65,"t":"2026-11-12T00:17:03.296Z","task":"brief61:g2-item156","kind":"step","stage":"view and docs","n":4,"total":6}
 {"id":"g2:66","writer":"g2","seq":66,"t":"2026-11-12T00:19:40.259Z","task":"brief61:g2-bclights","kind":"step","stage":"done, reporting","n":5,"total":5}
 {"id":"g2:67","writer":"g2","seq":67,"t":"2026-11-12T00:19:50.836Z","task":"brief61:g2-bcmoon","kind":"step","stage":"9b landed; MoonPaneRules split","n":2,"total":25}
+{"id":"g2:68","writer":"g2","seq":68,"t":"2026-11-12T00:20:20.768Z","task":"brief61:g2-bclights","kind":"step","stage":"landing","n":1,"total":1}
