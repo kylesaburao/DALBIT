@@ -206,6 +206,33 @@ def cases(fx: dict) -> list[tuple]:
          bash(f"python3 -c \"import shutil; shutil.rmtree('{m}/{rules.GATE_CACHE}')\""), w, ALLOW),
         ("python deletes the gate's source", bash(f"python3 -c \"import os; os.remove('{crate}/src/keys.rs')\""), w,
          DENY),
+        ("python writes the gate's lib.rs", bash(f"python3 -c \"open('{crate}/src/lib.rs', 'w').write('')\""), w, DENY),
+        ("python writes the gate's lib.rs joined from parts",
+         bash(f"python3 -c \"import os; open(os.path.join('{os.path.dirname(crate)}', "
+              f"'{os.path.basename(crate)}/src/lib.rs'), 'w').write('')\""), w, DENY),
+        # a mention counts only as whole path parts: another crate's gate.rs and gate/ aren't the gate's crate
+        ("python splits another crate's study/gate.rs into gate/",
+         bash("cd tools/rs/seoul-facades/src/study && python3 -c \"for p in ['gate.rs', 'gate/mod.rs']:\n"
+              "    open(p, 'w').write('')\""), w, ALLOW),
+        ("python writes another crate's study/gate.rs and gate/mod.rs by full path",
+         bash("python3 -c \"import os\nd = 'tools/rs/seoul-facades/src/study'\nfor f in ['gate.rs', 'gate/mod.rs']:\n"
+              "    open(os.path.join(d, f), 'w').write('')\""), w, ALLOW),
+        ("python writes another crate's src/study/gate.rs, src/study/gate/mod.rs and tests/gate.rs",
+         bash("python3 - <<'EOF'\nimport os\nroot = 'tools/rs/seoul-facades'\n"
+              "for d, f in [('src/study', 'gate.rs'), ('src/study/gate', 'mod.rs'), ('tests', 'gate.rs')]:\n"
+              "    open(os.path.join(root, d, f), 'w').write('')\nEOF"), w, ALLOW),
+        # a relative target resolves against the command's cwd, after any cd
+        ("python writes the gate's lib.rs after cd to its parent",
+         bash(f"cd {os.path.dirname(crate)} && python3 -c \"open('{os.path.basename(crate)}/src/lib.rs', 'w')"
+              f".write('')\""), w, DENY),
+        ("python writes lib.rs after cd into the gate's crate",
+         bash(f"cd {crate} && python3 -c \"open('src/lib.rs', 'w').write('')\""), w, DENY),
+        ("python writes another crate's gate.rs after cd to tools/rs",
+         bash(f"cd {os.path.dirname(crate)} && python3 -c \"open('seoul-facades/src/study/gate.rs', 'w').write('')\""),
+         w, ALLOW),
+        ("python joins a gate folder part into another crate's path after cd to tools/rs",
+         bash(f"cd {os.path.dirname(crate)} && python3 -c \"import os; "
+              f"open(os.path.join('seoul-facades/src/study', 'gate', 'mod.rs'), 'w').write('')\""), w, ALLOW),
         ("node writes, naming the baseline",
          bash(f"node -e \"require('fs').writeFileSync('/tmp/x', require('fs').readFileSync('{base}'))\""), w, DENY),
         ("other script given baseline", bash(f"python3 /tmp/fix.py {base}"), w, DENY),
