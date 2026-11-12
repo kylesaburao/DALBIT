@@ -9419,6 +9419,21 @@ Kit.StadiumBreath = table.freeze({
 -- on its decks (MixLineDisc.shown: the DJ, a B2B guest and the outgoing DJ use the DJ panel), and nil otherwise; the DJ
 -- LINE disc, EdgeName in Kit.Display.EdgeButtons, shows by it (EdgePresence). Read by DalbitMix and its clients, no Build.
 Kit.DjLine = { MusicAreaAttribute = "InMusicArea", EdgeName = "DjLine" }
+-- The DJ LINE disc and its panel on the screen (brief 61 items 159 and 165; docs/detail-notes/61/dj-ui/
+-- DjLine.dc.html and PhoneDjLine.dc.html, whose Build notes are the rules): sizes are px at ReferenceHeight on Kit.Display's
+-- grid, drawn by ReplicatedStorage.DalbitPlayer.DjLine and laid out by ReplicatedStorage.DalbitMix.MixLinePanelLayout; the rest of the look is
+-- Kit.Display's. Read by those clients alone, no Build.
+do
+	local U = Kit.Display.Unit
+	Kit.DjLine.Look = table.freeze({
+		-- the panel at scale 1 with its edge line; on desktop and tablet it grows in whole Units to its widest row
+		PanelWidth = 80 * U,
+		TitleHeight = 6 * U, -- a TITLE row: MessageTextSize words with a clock at its right (SKIP DJ?, YOU'RE UP, a result)
+		ItemHeight = 5 * U, -- a label and its value, or one line at ChipTextSize (NEXT JOON, LEAVE DJ LINE?, LOADING)
+		StackedGap = U, -- on a phone, a value too wide for its row stands this far under its label, right-aligned
+		PhoneShortSide = 500, -- px: a screen whose short side is this or less is a phone (the boards' breakpoint)
+	})
+end
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are
 -- DjScreenLevels'). Read by that client alone, no Build. Spacing is the house's, in the screens' SurfaceGui px.
 Kit.DjScreens = {
