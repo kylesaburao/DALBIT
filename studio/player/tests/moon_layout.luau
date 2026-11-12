@@ -429,8 +429,9 @@ end)
 
 -- board-check R3-7: with the compact MOON panel open, nothing off the rail shows over it: the touch RUN disc (Sprint: ButtonSize
 -- at the HUD scale, SprintDiscGap of Roblox's small-screen jump button left of it, in a GUI over the whole screen) hides
--- while the open panel's published box meets it (EdgeBox.meets), and the tools' hotbar (every slot taken, the panel's box
--- its obstacle) hides where HotbarRules.layout finds no room clear of it (HotbarRules.visible's `covered`), across the
+-- while the open panel's published box meets it (EdgeBox.meets), and the tools' hotbar (one slot and every slot; the
+-- panel's box and, on touch, the jump button's its obstacles: HotbarRules.obstacles) hides where HotbarRules.layout finds
+-- no room clear of them (HotbarRules.visible's `covered`), never over the panel or the jump button, across the
 -- size matrix with every count of present discs (the discs that come and go absent, then each present). Rects are screen
 -- px.
 test("R3-7: the RUN disc and the hotbar never show over the open compact MOON panel", function()
@@ -471,14 +472,26 @@ test("R3-7: the RUN disc and the hotbar never show over the open compact MOON pa
 			local guiH = sc.h - sc.insets.top
 			local scale = SettingsRules.scale(guiH, D)
 			local inGui = { x = box.x, y = box.y - sc.insets.top, w = box.w, h = box.h }
-			local l = HotbarRules.layout(HOTBAR, SLOTS, sc.W, guiH, scale, { inGui })
-			local bar: EdgeBox.Box = { x = l.x * scale, y = l.y * scale, w = l.width * scale, h = l.height * scale }
-			local shown = HotbarRules.visible(SLOTS, false, false, l.covered)
-			if l.covered then
-				print(string.format("      %s: no room for the hotbar beside the panel: hidden", what))
+			-- the jump button's box in the hotbar's GUI (on touch, Sprint publishes it)
+			local jumpBox: EdgeBox.Box? = nil
+			if sc.touch then
+				local j = EdgeSlot.jumpRule(sc.W, sc.h, Kit.Player)
+				jumpBox = { x = j.x, y = j.y - sc.insets.top, w = j.size, h = j.size }
 			end
-			if shown and EdgeBox.meets(bar, inGui) then
-				table.insert(hits, what .. ": the hotbar over the panel")
+			for _, slots in { 1, SLOTS } do
+				local l = HotbarRules.layout(HOTBAR, slots, sc.W, guiH, scale, HotbarRules.obstacles(inGui, jumpBox))
+				local bar: EdgeBox.Box = { x = l.x * scale, y = l.y * scale, w = l.width * scale, h = l.height * scale }
+				local shown = HotbarRules.visible(slots, false, false, l.covered)
+				local where = string.format("%s, %d slots", what, slots)
+				if l.covered then
+					print(string.format("      %s: no room for the hotbar beside the panel: hidden", where))
+				end
+				if shown and EdgeBox.meets(bar, inGui) then
+					table.insert(hits, where .. ": the hotbar over the panel")
+				end
+				if shown and jumpBox ~= nil and EdgeBox.meets(bar, jumpBox) then
+					table.insert(hits, where .. ": the hotbar over the jump button beside the panel")
+				end
 			end
 		end
 	end
