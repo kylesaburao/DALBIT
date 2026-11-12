@@ -14,7 +14,8 @@
 --   ended(line, id, why, now, events) -- every way a seat ends (MixLineNames.SeatEnd), one rule: a seat that is Ending stays as
 --       it is; otherwise the player leaves the turn (MixLineTurn.leaveDecks: the outcome is the turn's, the same whatever ended
 --       it). What `why` changes is only what END says of it: gone (the player left the server: they leave the hall and the line,
---       and a B2B host's HostLeft carries gone, so no card) and closed (the shift book has closed a shift already: when it holds
+--       and a B2B host's HostLeft carries gone, so no card), forfeit (staff removal or a passed SKIP DJ vote: the turn the player
+--       is the DJ or guest of ends Forfeit, SKIPPED with no SHIFT, rather than by the songs counted) and closed (the shift book has closed a shift already: when it holds
 --       the player's seat, the record goes Off and the line does not close it again; when it holds none, the shift that closed
 --       was another one, such as the one a seat clocks the player out of, and the turn is left as it is)
 --   gone(why) -> boolean             END's gone for why
@@ -31,16 +32,16 @@ type Seat = MixLineData.Seat
 type Event = MixLineData.Event
 type SeatEnd = MixLineNames.SeatEnd
 
-local Phase, Kind = MixLineNames.SeatPhase, MixLineNames.Kind
+local Phase, Kind, Outcome = MixLineNames.SeatPhase, MixLineNames.Kind, MixLineNames.Outcome
 
 -- what each way a seat ends means for the line
-type EndRule = { gone: boolean, closed: boolean }
+type EndRule = { gone: boolean, closed: boolean, forfeit: boolean }
 local END: { [SeatEnd]: EndRule } = table.freeze({
-	Left = table.freeze({ gone = true, closed = false }),
-	ShiftEnded = table.freeze({ gone = false, closed = true }),
-	Idle = table.freeze({ gone = false, closed = true }),
-	Removed = table.freeze({ gone = false, closed = false }),
-	OutOfArea = table.freeze({ gone = false, closed = false }),
+	Left = table.freeze({ gone = true, closed = false, forfeit = false }),
+	ShiftEnded = table.freeze({ gone = false, closed = true, forfeit = false }),
+	Idle = table.freeze({ gone = false, closed = true, forfeit = false }),
+	Removed = table.freeze({ gone = false, closed = false, forfeit = true }),
+	OutOfArea = table.freeze({ gone = false, closed = false, forfeit = false }),
 } :: { [SeatEnd]: EndRule })
 
 local MixLineSeat = {}
@@ -105,6 +106,10 @@ function MixLineSeat.ended(line: Line, id: number, why: SeatEnd, now: number, ev
 		line.seats[id] = nil
 	end
 	if not onTurn(line, id) then
+		return
+	end
+	if rule.forfeit and MixLineData.isPair(line, id) then
+		MixLineTurn.finish(line, Outcome.Forfeit, now, events)
 		return
 	end
 	local from = #events + 1

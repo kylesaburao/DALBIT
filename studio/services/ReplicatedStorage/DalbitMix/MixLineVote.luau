@@ -1,17 +1,19 @@
 --!strict
 -- MixLineVote: the SKIP DJ vote and its bars. Pure Luau, no Roblox API; requires MixConfig, MixNames, MixLineNames, MixLineData
--- and MixLineTurn. Voters are frozen at the start as the players in the hall minus the DJ and guest; the starter's press is YES;
+-- MixLineTurn and MixLineSeat. Voters are frozen at the start as the players in the hall minus the DJ and guest; the starter's press is YES;
 -- it passes when more than the majority share vote YES, with at least MinYes, within the vote's seconds; one vote per turn; a
 -- running vote finishes; a pass bars the DJ and the guest and drops them from the line.
 --   canStartVote(line, now) -- (true, nil), or (false, Refusal reason): the HUD offers SKIP DJ on true
 --   start(line, id, now, events), cast(line, id, approve, now, events), check(line, now, events) (pass at once, fail at the deadline)
 --   tally(line), tallyText(line) -- YES <yes so far> OF <needed> NEEDED
 --   remove(line, now, barThem, events) -- staff: a passed vote without the vote
+-- A passed vote and a staff removal end the turn as one seat end of the DJ (MixLineSeat.ended, SeatEnd.Removed: Forfeit).
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineVote. Tested through tests/mix_line_rules.luau.
 local MixConfig = require("./MixConfig")
 local MixLineData = require("./MixLineData")
 local MixLineNames = require("./MixLineNames")
 local MixLineQueue = require("./MixLineQueue")
+local MixLineSeat = require("./MixLineSeat")
 local MixLineTurn = require("./MixLineTurn")
 local MixNames = require("./MixNames")
 
@@ -20,8 +22,7 @@ type Turn = MixLineData.Turn
 type Vote = MixLineData.Vote
 type Event = MixLineData.Event
 
-local Kind, Outcome, Refusal, Reason =
-	MixLineNames.Kind, MixLineNames.Outcome, MixLineNames.Refusal, MixLineNames.Reason
+local Kind, Refusal, Reason = MixLineNames.Kind, MixLineNames.Refusal, MixLineNames.Reason
 local VoteCfg = MixConfig.Vote
 local emit, refuse, isPair, isSpent = MixLineData.emit, MixLineData.refuse, MixLineData.isPair, MixLineData.isSpent
 local FIRST = 1
@@ -109,7 +110,7 @@ local function forfeit(line: Line, t: Turn, barThem: boolean, now: number, event
 			bar(line, guest, now, events)
 		end
 	end
-	MixLineTurn.finish(line, Outcome.Forfeit, now, events)
+	MixLineSeat.ended(line, dj, MixLineNames.SeatEnd.Removed, now, events)
 end
 
 function MixLineVote.check(line: Line, now: number, events: { Event })
