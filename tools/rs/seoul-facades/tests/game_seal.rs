@@ -99,13 +99,7 @@ fn place(tower: TowerKey) -> Placement {
 }
 
 fn element(tower: TowerKey) -> ElementId {
-    ElementId {
-        tower,
-        kind: ElementKind::Slice,
-        b: 0,
-        f: 0,
-        t: 0,
-    }
+    ElementId::new(tower, ElementKind::Slice, 0, 0, 0)
 }
 
 /// The study's own seal block for `tower`: the one `seal` box in its fixture, with its tag.

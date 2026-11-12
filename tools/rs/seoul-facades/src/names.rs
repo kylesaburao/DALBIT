@@ -5,7 +5,8 @@
 //!   the one mapping to `seoul_core`'s `TowerKey`, which names a tower everywhere else.
 //! - [`Builder`], [`Helper`], [`StudyFn`]: where a piece comes from in the study (the node harness's attribution) and
 //!   the study functions the port follows, with their lines.
-//! - [`ElementId`] and [`ElementKind`]: `towers.<tower>.<kind>.<b>.<f>.<t>`, the tower by its `TowerKey`.
+//! - [`ElementId`], [`ElementPart`] and [`ElementKind`]: `towers.<tower>.<kind>.<b>.<f>.<t>`, and `towers.<tower>` for
+//!   the tower's container, the tower by its `TowerKey`.
 //! - [`check`], [`keep_out`], [`game_object`], [`question`]: the Towers check ids and keep-out classes (the plan's
 //!   section 9), the game objects that replace study pieces (section 6) and the user's questions (section 13b).
 
@@ -16,7 +17,7 @@ mod source;
 mod tower;
 
 pub use checks::{check, game_object, keep_out, question};
-pub use element::{ELEMENT_ROOT, ELEMENT_SEP, ElementId, ElementKind};
+pub use element::{ELEMENT_ROOT, ELEMENT_SEP, ElementId, ElementKind, ElementPart};
 pub use mat::Mat;
 pub use source::{Builder, Helper, StudyFn};
 pub use tower::{GENERIC_KEY, STUDY_BUILD_ORDER, StudyTower};

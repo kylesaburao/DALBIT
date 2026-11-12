@@ -43,13 +43,7 @@ fn tag(call: u32) -> PieceTag {
 }
 
 fn element(t: &PieceTag) -> ElementId {
-    ElementId {
-        tower: TowerKey::Gust,
-        kind: ElementKind::Slice,
-        b: t.call,
-        f: 0,
-        t: 0,
-    }
+    ElementId::new(TowerKey::Gust, ElementKind::Slice, t.call, 0, 0)
 }
 
 /// GUST's turn and a centre off the origin (the plan's section 7), so the frame rule is exercised.

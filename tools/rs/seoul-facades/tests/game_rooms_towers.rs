@@ -75,13 +75,7 @@ fn count_the_towers() {
         };
         // One element per prism, so each panel can be checked against its own prism's outline.
         let index: BTreeMap<PieceTag, u32> = t.prims.iter().zip(0..).map(|(p, i)| (p.tag(), i)).collect();
-        let element = |tag: &PieceTag| ElementId {
-            tower: tower.tower_key(),
-            kind: ElementKind::Slice,
-            b: index[tag],
-            f: 0,
-            t: 0,
-        };
+        let element = |tag: &PieceTag| ElementId::new(tower.tower_key(), ElementKind::Slice, index[tag], 0, 0);
         let got = rooms(&t.prims, &grids, &place, &element).unwrap();
         for prim in &t.prims {
             let Prim::Prism { pb, tag, .. } = prim else {

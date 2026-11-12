@@ -1,6 +1,11 @@
 //! Element ids (the plan's section 3): an element is one tower's slice (block or segment `b`, face `f`, tier `t`) or one
-//! named assembly, with the id `towers.<tower>.<kind>.<b>.<f>.<t>`, `<tower>` being the tower's [`TowerKey::key`]. The
-//! id keys the element's fingerprint and its cache entry, so it is stable across runs.
+//! named assembly, with the id `towers.<tower>.<kind>.<b>.<f>.<t>`, `<tower>` being the tower's [`TowerKey::key`]; the
+//! tower's container Model, which every other element's Model sits in, is the element `towers.<tower>`, with no kind.
+//! The id keys the element's fingerprint and its cache entry, so it is stable across runs, and each id has one text.
+//!
+//! Page assembly (`seoul_core::assemble`) writes elements in the order of their `seoul_core` ids, which order as
+//! strings, and a parent Model must come before its children; [`ElementId::rows_id`] keeps an id's text whole after a
+//! fixed prefix, so a tower's container, whose text is a prefix of each of its elements', comes first.
 
 use std::fmt;
 use std::str::FromStr;
@@ -14,8 +19,10 @@ use crate::FacadeError;
 pub const ELEMENT_ROOT: &str = "towers";
 /// The separator between an id's parts.
 pub const ELEMENT_SEP: char = '.';
-/// The parts of an id: the root, the tower, the kind and the three indices.
+/// The parts of an element's id: the root, the tower, the kind and the three indices.
 const ELEMENT_PARTS: usize = 6;
+/// The parts of a container's id: the root and the tower.
+const CONTAINER_PARTS: usize = 2;
 
 named_enum! {
     /// What an element is: a facade slice or one of the named assemblies.
@@ -36,36 +43,86 @@ named_enum! {
         Ceiling => "ceiling",
         /// One lift lobby.
         Lobby => "lobby",
+        /// The decor rows of an envelope element's face and tier.
+        Detail => "detail",
+        /// NEEDLE's fins and the drum-side fin's foot.
+        Fin => "fin",
+        /// GUST's junction storey and its roof.
+        Junction => "junction",
+        /// A seal.
+        Seal => "seal",
+        /// The lit rooms behind one glass face.
+        Rooms => "rooms",
     }
 }
 
-/// An element's id: `towers.<tower>.<kind>.<b>.<f>.<t>`, its `Display` form; `FromStr` reads it back.
+/// What within its tower an element is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
+pub enum ElementPart {
+    /// The tower's container: `towers.<tower>`. It orders before every element of its tower.
+    Container,
+    /// An element of a kind: `towers.<tower>.<kind>.<b>.<f>.<t>`.
+    Element {
+        /// The kind.
+        kind: ElementKind,
+        /// The block or segment (or the assembly's index).
+        b: u32,
+        /// The face.
+        f: u32,
+        /// The tier.
+        t: u32,
+    },
+}
+
+/// An element's id, its `Display` form one of the module's two shapes; `FromStr` reads it back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 pub struct ElementId {
     /// The tower.
     pub tower: TowerKey,
-    /// The kind.
-    pub kind: ElementKind,
-    /// The block or segment (or the assembly's index).
-    pub b: u32,
-    /// The face.
-    pub f: u32,
-    /// The tier.
-    pub t: u32,
+    /// The container or an element of a kind.
+    pub part: ElementPart,
+}
+
+impl ElementId {
+    /// The id of `tower`'s container.
+    pub const fn container(tower: TowerKey) -> Self {
+        Self {
+            tower,
+            part: ElementPart::Container,
+        }
+    }
+
+    /// The id of `tower`'s element of `kind` at `b`, `f` and `t`.
+    pub const fn new(tower: TowerKey, kind: ElementKind, b: u32, f: u32, t: u32) -> Self {
+        Self {
+            tower,
+            part: ElementPart::Element { kind, b, f, t },
+        }
+    }
+
+    /// Its kind; `None` for a container.
+    pub const fn kind(&self) -> Option<ElementKind> {
+        match self.part {
+            ElementPart::Container => None,
+            ElementPart::Element { kind, .. } => Some(kind),
+        }
+    }
+
+    /// Its `seoul_core` element id, `seoul.<section>.<node_kind>.<text>`, `<text>` this id's own text whole: the run
+    /// names the section and the node kind its elements are written under.
+    pub fn rows_id(&self, section: &str, node_kind: &str) -> seoul_core::error::Result<seoul_core::ElementId> {
+        seoul_core::ElementId::of(section, node_kind, &self.to_string())
+    }
 }
 
 impl fmt::Display for ElementId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let sep = ELEMENT_SEP;
-        write!(
-            f,
-            "{ELEMENT_ROOT}{sep}{}{sep}{}{sep}{}{sep}{}{sep}{}",
-            self.tower.key(),
-            self.kind,
-            self.b,
-            self.f,
-            self.t
-        )
+        write!(f, "{ELEMENT_ROOT}{sep}{}", self.tower.key())?;
+        match self.part {
+            ElementPart::Container => Ok(()),
+            ElementPart::Element { kind, b, f: face, t } => write!(f, "{sep}{kind}{sep}{b}{sep}{face}{sep}{t}"),
+        }
     }
 }
 
@@ -75,10 +132,17 @@ impl FromStr for ElementId {
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         let bad = || FacadeError::ElementId(text.to_owned());
         let parts: Vec<&str> = text.split(ELEMENT_SEP).collect();
-        let [root, tower, kind, b, f, t] = <[&str; ELEMENT_PARTS]>::try_from(parts).map_err(|_| bad())?;
+        let (root, tower) = match parts.as_slice() {
+            [root, tower, ..] => (*root, TowerKey::from_key(tower).ok_or_else(bad)?),
+            _ => return Err(bad()),
+        };
         if root != ELEMENT_ROOT {
             return Err(bad());
         }
+        if parts.len() == CONTAINER_PARTS {
+            return Ok(Self::container(tower));
+        }
+        let [_, _, kind, b, f, t] = <[&str; ELEMENT_PARTS]>::try_from(parts).map_err(|_| bad())?;
         let index = |part: &str| -> Result<u32, FacadeError> {
             // Only the canonical decimal form, so every id has one text.
             let value: u32 = part.parse().map_err(|_| bad())?;
@@ -88,13 +152,8 @@ impl FromStr for ElementId {
                 Err(bad())
             }
         };
-        Ok(Self {
-            tower: TowerKey::from_key(tower).ok_or_else(bad)?,
-            kind: ElementKind::from_key(kind).ok_or_else(bad)?,
-            b: index(b)?,
-            f: index(f)?,
-            t: index(t)?,
-        })
+        let kind = ElementKind::from_key(kind).ok_or_else(bad)?;
+        Ok(Self::new(tower, kind, index(b)?, index(f)?, index(t)?))
     }
 }
 
@@ -104,21 +163,32 @@ mod tests {
 
     #[test]
     fn an_id_reads_back() {
-        let id = ElementId {
-            tower: TowerKey::Gust,
-            kind: ElementKind::Slice,
-            b: 2,
-            f: 5,
-            t: 11,
-        };
+        let id = ElementId::new(TowerKey::Gust, ElementKind::Slice, 2, 5, 11);
         assert_eq!(id.to_string(), "towers.Gust.slice.2.5.11");
         assert_eq!(id.to_string().parse::<ElementId>(), Ok(id));
+        let container = ElementId::container(TowerKey::SkyGate);
+        assert_eq!(container.to_string(), "towers.SkyGate");
+        assert_eq!(container.to_string().parse::<ElementId>(), Ok(container));
+    }
+
+    #[test]
+    fn a_container_orders_before_its_towers_elements() {
+        for tower in [TowerKey::Gust, TowerKey::Needle, TowerKey::SkyGate] {
+            let container = ElementId::container(tower);
+            for kind in ElementKind::ALL {
+                let id = ElementId::new(tower, *kind, 0, 0, 0);
+                assert!(container < id, "{container} after {id}");
+                assert!(container.to_string() < id.to_string(), "{container} after {id} as text");
+            }
+        }
     }
 
     #[test]
     fn a_malformed_id_is_an_error() {
         for text in [
             "",
+            "towers",
+            "towers.Gust.slice",
             "towers.Gust.slice.2.5",
             "tower.Gust.slice.2.5.1",
             "towers.generic.slice.0.0.0",
