@@ -1,8 +1,8 @@
-//! `roof.envelopes.main` (the envelopes layer, package P11): the Roof's clearance boxes Towers' checks read
-//! (`seoul_roof.roof_envelopes`, `seoul_roof_envelopes.envelopes`), each in `rig_envelopes`' shape, none reaching into
-//! a shoe, by decision A10's rule (design section 6): the members' runs are cut along their length against the `shoe`
-//! keep-outs ([`members`]), and the shell's tiles are cut clear of the `slot` and `shoe` footprints ([`tiles`]); no
-//! halving and no quartering.
+//! `roof.envelopes.main` (the envelopes layer, package P11): the Roof's clearance volumes Towers' checks read
+//! (`seoul_roof.roof_envelopes`, `seoul_roof_envelopes.envelopes`), none reaching into a shoe, by decision A10's rule
+//! (design section 6): the members' boxes, in `rig_envelopes`' shape, are their runs cut along their length against
+//! the `shoe` keep-outs ([`members`]), and the shell's tiles are the convex pieces of the shell's domain less the `slot`
+//! and `shoe` footprints, each a prism ([`tiles`]), covering the domain exactly; no halving and no quartering.
 //!
 //! In order, each role numbered from 1 (`house.roof.<role>.<n:03d>`):
 //! - `spine`: each spine along its curve from its spring, within `ENVELOPE_SEG` of the spring in runs that rise at
@@ -10,7 +10,7 @@
 //! - `mouth_edge`: each mouth's edge beam with its light line, inside the mouth's edge line; then the return's beam
 //!   and its light line as its own band;
 //! - `tower_edge`: each tower edge's member, a run per chain segment;
-//! - `shell`: the shell's tiles.
+//! - `shell`: the shell's tiles ([`ShellTile`]s, numbered after their own role).
 //!
 //! The `shoe` keep-outs are made here from `towers.shoes.all`'s pairs ([`shoe_keep_outs`]: each shoe's box, owned by
 //! that node, grown by Kit.Detail's `JOINT_TOL` as the keep-out table names it), as seoul-towers can't read the Roof's
@@ -27,7 +27,7 @@ use seoul_core::consts::RoofDims;
 use seoul_core::consts::kit_refs::JOINT_TOL_PATH;
 use seoul_core::facts::shell::ShellData;
 use seoul_core::facts::tower_key::TowerKey;
-use seoul_core::facts::{EnvelopeRole, RoofEnvelope, ShoePair, SpineCurve};
+use seoul_core::facts::{EnvelopeRole, RoofEnvelope, RoofEnvelopes, ShellTile, ShoePair, SpineCurve};
 use seoul_core::sources::kit_path;
 use seoul_core::{ElementId, ElementRows};
 use seoul_roofshell::ShellEval;
@@ -143,7 +143,7 @@ pub fn envelopes(
     curves: &[SpineCurve],
     slot: &[KeepOut],
     shoes: &[KeepOut],
-) -> Result<Vec<RoofEnvelope>, RoofError> {
+) -> Result<RoofEnvelopes, RoofError> {
     let solids: Vec<Solid> = shoes.iter().map(|k| k.solid().clone()).collect();
     let mut e = Envelopes { out: Vec::new() };
     let zone = RoofDims::ENVELOPE_SEG;
@@ -199,14 +199,20 @@ pub fn envelopes(
     for k in slot.iter().chain(shoes) {
         keep.push(footprint(k)?);
     }
-    for b in tiles::shell_tiles(shell, &keep)? {
-        e.push(EnvelopeRole::Shell, b);
-    }
-    Ok(e.out)
+    let name = role_name(EnvelopeRole::Shell).unwrap_or_default();
+    let shell = tiles::shell_tiles(shell, &keep)?
+        .into_iter()
+        .enumerate()
+        .map(|(i, prism)| ShellTile {
+            id: format!("{ENV_PREFIX}.{name}.{:03}", i + 1),
+            prism,
+        })
+        .collect();
+    Ok(RoofEnvelopes { members: e.out, shell })
 }
 
 /// The build: the shell, the spine curves and the slots in seat order, the shoes and Kit's `JOINT_TOL`.
-fn build(inputs: &BuildInputs, towers: &[TowerKey]) -> BuildResult<Vec<RoofEnvelope>> {
+fn build(inputs: &BuildInputs, towers: &[TowerKey]) -> BuildResult<RoofEnvelopes> {
     let shell: ElementOut<ShellData> = inputs.node(&shell_id()?)?;
     let mut curves = Vec::with_capacity(towers.len());
     let mut slot = Vec::new();
