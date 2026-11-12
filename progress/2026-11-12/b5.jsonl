@@ -125,3 +125,4 @@
 {"id":"b5:154","writer":"b5","seq":154,"t":"2026-11-12T16:52:46.170Z","task":"brief62:b5-doors","kind":"start","owner":"b5","title":"doors: Stadium joint closure and DoorLeaf models","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-doors","branch":"b5r-64-doors","host_pid":15162}
 {"id":"b5:155","writer":"b5","seq":155,"t":"2026-11-12T16:53:38.800Z","task":"brief64:b5-site-s3","kind":"done","result":"pass","sha":"671097f1c"}
 {"id":"b5:156","writer":"b5","seq":156,"t":"2026-11-12T16:56:54.967Z","task":"brief64:b5-site-s6","kind":"done","result":"pass","sha":"e194c7a46"}
+{"id":"b5:157","writer":"b5","seq":157,"t":"2026-11-12T16:58:09.865Z","task":"brief64:b5-site-s4","kind":"done","result":"pass","sha":"2b9e5c8e2"}
