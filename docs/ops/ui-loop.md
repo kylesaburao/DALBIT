@@ -124,6 +124,9 @@ as built, built differently or missing; spec items and code alone never count as
   interactive or text elements whose AbsolutePosition and AbsoluteSize boxes overlap, or that leave their pane: the
   engine's real layout is a pass/fail check, not only a picture (the user, 2026-11-11: "why are there so many faults
   in making roblox GUI elements?").
+  - The script is `studio/gates/hud_overlap.luau` (its header is the contract): paste it into `execute_luau` on the Play
+    client with its last line `return check` replaced by `return check("<ScreenGui or path from PlayerGui>", { <skipped
+    root names> })`, once per viewport and state, and report its PASS or FAIL lines with that state's captures.
 - An Opus verifier compares each capture with its board and the house rules (one row per label, margins and padding,
   12 px text, 44 px targets, nothing clipped or overlapping) and the production UI principles (stage 2), and sends the builder numbered fixes.
 - The builder fixes through an implementer; the playtest recaptures only the states that changed.

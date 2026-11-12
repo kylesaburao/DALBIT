@@ -39,7 +39,8 @@
 --   HudNames.SlotPartKind.<k>  a SlotPill's words: Heading (HEADING words), Value (a VALUE clock), Amount
 --   HudNames.Attr.<a>      instance attributes: PromptOff (a ProximityPrompt's; true = the house prompt renderer leaves
 --                          it alone), PromptHouse (a ProximityPrompt's house mark, set on the client only by
---                          HousePrompts: true = restyled by it, false = given back to Roblox's style)
+--                          HousePrompts: true = restyled by it, false = given back to Roblox's style), HudPane (a
+--                          GuiObject's: true = a pane, the box studio/gates/hud_overlap.luau holds its leaves inside)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudNames. Mirror of studio/player/client/HudNames.luau in the project
 -- folder.
 
@@ -274,6 +275,7 @@ local SlotPartKind: { Heading: SlotPartKind, Value: SlotPartKind, Amount: SlotPa
 local Attr = table.freeze({
 	PromptOff = "PromptOff",
 	PromptHouse = "PromptHouse",
+	HudPane = "HudPane",
 })
 
 return table.freeze({
