@@ -530,11 +530,13 @@ test(
 )
 
 -- the seat (MixLineSeat): what each way a seat ends means, as the audit's rule states it. gone: the player left the server (the
--- hall and the line drop them, a B2B host gets no card); closed: the shift book closed the shift already (the record goes Off)
+-- hall and the line drop them, a B2B host gets no card); closed: the shift book closed the shift already (the record goes Off);
+-- forfeit: staff removal or a passed vote ends the turn Forfeit
 local SEAT_ENDS: { MixLineRules.SeatEnd } =
 	{ SeatEnd.Left, SeatEnd.ShiftEnded, SeatEnd.Idle, SeatEnd.Removed, SeatEnd.OutOfArea }
 local GONE: { [string]: boolean } = { [SeatEnd.Left] = true }
 local CLOSED: { [string]: boolean } = { [SeatEnd.ShiftEnded] = true, [SeatEnd.Idle] = true }
+local FORFEIT: { [string]: boolean } = { [SeatEnd.Removed] = true }
 
 -- player 1 in each seat phase: Off waits in the line behind DJ 2; Seated is the solo DJ; Ending is that DJ while the line closes
 -- the shift
@@ -554,7 +556,7 @@ local function inPhase(phase: MixLineRules.SeatPhase): MixLineRules.Line
 	return line
 end
 
-test("each seat phase against each way a seat ends: one rule, the why only says gone and closed", function()
+test("each seat phase against each way a seat ends: one rule, the why only says gone, closed and forfeit", function()
 	for _, why in SEAT_ENDS do
 		local off = inPhase(SeatPhase.Off)
 		local offEvents = MixLineRules.seatEnded(off, 1, why, 5)
@@ -570,7 +572,8 @@ test("each seat phase against each way a seat ends: one rule, the why only says 
 		local seatedLine = inPhase(SeatPhase.Seated)
 		local seatedEvents = MixLineRules.seatEnded(seatedLine, 1, why, 5)
 		local ended = find(seatedEvents, Kind.TurnEnd)
-		expect(ended ~= nil and ended.outcome == Outcome.Left, why .. ": a Seated DJ's turn did not end Left")
+		local outcome = if FORFEIT[why] == true then Outcome.Forfeit else Outcome.Left
+		expect(ended ~= nil and ended.outcome == outcome, why .. ": a Seated DJ's turn did not end " .. outcome)
 		expect(MixLineRules.djOf(seatedLine) == nil, why .. ": the DJ is still on")
 		local phase = MixLineRules.seatOf(seatedLine, 1).phase
 		local expected = if CLOSED[why] == true then SeatPhase.Off else SeatPhase.Seated
