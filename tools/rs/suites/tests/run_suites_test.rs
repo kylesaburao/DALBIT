@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use common::machine_lock::{FULL_SUITE_HELD_ENV, LOCK_HELD_ENV, Pool};
 use suites::app::POOL_FILE_ENV;
+use suites::consts::FAIL_EXIT;
 use suites::outcome::Outcome;
 use suites::patterns::Patterns;
 use suites::printer::Printer;
@@ -162,6 +163,24 @@ fn a_late_command_fails_the_run() {
          studio/x/tests/late.luau\n"
     );
     assert_eq!(out.status.code(), Some(1));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn an_only_name_that_matches_no_suite_stops_the_run() {
+    let dir = repo("onlymiss");
+    fs::write(
+        dir.join("studio/x/tests/c_new.sh"),
+        "# sh studio/x/tests/c_new.sh\necho never\n",
+    )
+    .unwrap();
+    let out = run(&dir, &["--only", "a_pass", "--only", "c_new", "--only", "typo"], &[]);
+    assert_eq!(
+        String::from_utf8_lossy(&out.stderr),
+        "no suite: c_new; is it committed?\nno suite: typo; is it committed?\n"
+    );
+    assert_eq!(out.status.code(), Some(FAIL_EXIT));
+    assert_eq!(stdout(&out), "");
     fs::remove_dir_all(&dir).unwrap();
 }
 

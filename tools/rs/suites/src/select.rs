@@ -1,6 +1,7 @@
-//! The suites a run selects (run_suites.py `main`): the test files whose command sits past the header, discovery, and
-//! the `--only`/`--skip` filter. Discovery itself is the whichsuites crate's ([`whichsuites::discover`]), the one
-//! port of run_suites.py's `discover()`; this module only adapts its (name, command) pairs into [`Suite`]s.
+//! The suites a run selects (run_suites.py `main`): the test files whose command sits past the header, discovery, the
+//! `--only`/`--skip` filter, and the `--only` names that match no suite. Discovery itself is the whichsuites crate's
+//! ([`whichsuites::discover`]), the one port of run_suites.py's `discover()`; this module only adapts its (name,
+//! command) pairs into [`Suite`]s.
 
 use std::path::Path;
 
@@ -12,6 +13,9 @@ use crate::error::Error;
 use crate::patterns::Patterns;
 use crate::repo;
 use crate::template::fill;
+
+/// The stderr line for an `--only` name that matches no suite (`unmatched`): the run stops before running anything.
+pub const NO_SUITE: &str = "no suite: {name}; is it committed?";
 
 /// One suite: its name and its command.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,6 +79,15 @@ pub fn select<'s>(suites: &'s [Suite], only: &[String], skip: &[String]) -> Vec<
         .iter()
         .filter(|s| only.is_empty() || only.iter().any(|o| s.name.contains(o.as_str())))
         .filter(|s| !skip.iter().any(|k| s.name.contains(k.as_str())))
+        .collect()
+}
+
+/// The `--only` names of `only` that no suite's name holds, in order: a typo, or a test file git doesn't list yet.
+/// `--skip` plays no part.
+pub fn unmatched<'o>(suites: &[Suite], only: &'o [String]) -> Vec<&'o str> {
+    only.iter()
+        .map(String::as_str)
+        .filter(|o| !suites.iter().any(|s| s.name.contains(o)))
         .collect()
 }
 
