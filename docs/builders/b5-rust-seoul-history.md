@@ -92,3 +92,46 @@ only). Scratchpad paths here are session-local and may be gone.
 - **Finish keys:** section nodes use `ElementWriter::with_finishes`; Opaque is false outside its rows; SIGNATURE F:
   entries don't resolve, as in the Python.
 
+## Live state (2026-11-11 night, main c3c1dfc94)
+
+Older live state, the Roof train's follow-up list and the accepted rulings of P3 and P8 to P12: `b5-rust-seoul-history.md`.
+
+- **On main:** the shared crates and `seoul-core` (earlier shas in the history file); the Seoul integration (5a301ad80,
+  w0 and P1 to P7); models rows for b6 (dcda40c35); the peer-page reader and the one Towers classifier in
+  `seoul_core::peers` (ef2bf1d49); the Color3 (kind 5) and CFrame (kind 4) row attributes and a Models row's world pivot
+  in seoul-core (c22bad6b2); datum's and pyrandom's parity against committed snapshots, no live Python (4d4da8277); the
+  Roof train (c3c1dfc94: retire, P8 to P14, P3, the seat's own member keep-offs, LineBand `top`).
+- **For b6's MOONLIGHT turn:** LU on `b5r-62-lu` (68087fd82, on b6-64-rows): SeoulRowsRead and SeoulRows decode and
+  set Color3 and CFrame attributes, `SeoulRowsRead.read(tables, kit, plan)`, `SeoulRowsRead.frame` the one transform;
+  b6 folds it into its turn (game-side Luau, merges at that turn). The Models row's world pivot isn't read by Luau yet.
+- **The Production and Stadium design:** `docs/detail-notes/62/rust-production-stadium.md` (on `b5r-62-psskel`,
+  lands with the skeleton): 25 packages (RF, PR1 to PR7, ST1 to ST16, LU) plus wave 0; show data byte-identical to the
+  committed pages; the director's answers in its section 10 (Q13 B: crest seams as joint strips in each tower's
+  `TowerAccentMetal<T>`, switch `Kit.SeoulTowerKit.CREST_SEAM`; Q3 and Q4 keep today's build). Standing rule (the
+  director): an option that keeps today's build is taken without asking; additions go to the next pass. The surveys
+  behind it (session-local): `docs/detail-notes/62/b5-paused/survey-{PR,SA,SB,SC}.md`.
+- **Held until b6's MOONLIGHT turn** (the director: the pool is full and the towers come first). Each branch is pushed;
+  its brief and resume plan are in `docs/detail-notes/62/b5-paused/`; restart each on main c3c1dfc94:
+
+  | Branch | Worktree | State | Brief, plan |
+  |---|---|---|---|
+  | `b5r-62-psskel` | `../k-bbq-roblox-b5r-psskel` | doc commits and the attribute kinds (landed); wave 0 items 1 to 4, 6, 7 not started | `brief-psskel.md`, `psskel.md` |
+  | `b5r-62-p15` | `../k-bbq-roblox-b5r-p15` | no code; plan with the named-case stop first | `brief-p15.md`, `p15.md` |
+  | `b5r-62-p16` | `../k-bbq-roblox-b5r-p16` | no code; plan written | `brief-p16.md`, `p16.md` |
+  | `b5r-62-p14b` | `../k-bbq-roblox-b5r-p14b` | no code; diagnostics patch `p14b-diag.patch` | `brief-p14b.md`, `p14b.md` |
+
+  Every package reads `docs/detail-notes/62/b5-paused/pkg-common.md` (the rules for a b5 Rust package: no Python, oracles from pages,
+  fixtures and invariants, check once).
+- **After the hold:** the skeleton (wave 0) lands first; then RF, PR1, PR3, ST1, ST2, ST10 in parallel with P15, P16
+  and P14b; then the rest in the design doc's order. P18 (the Roof's check nodes) and P19 (the binary and the diff
+  report) follow P15 and P16.
+- **Waiting on others:** PR2 (the rig portal) on b3's lowered portal landing (`b3-needle-roof`, b1537fc32 and
+  d33ad47a9); ST4's door leaves on `b3-65-doors` and b3's contract at ST4's brief (the doors runtime is b3's); the
+  black-glass panes (ST8, ST14) on brief 65's transparency trial (ask the director when they exist).
+- **P14's open items, settled** (fix only what a player sees): the 22 loose piece ends (`rib-end-touch`, blocking) are
+  P14b; the 26 SECOND ends moved up to 57 studs in the near-parallel band and the cross-try divergence (219 against 211)
+  show in the diff report; `Both` into keepout and the parts.rs split are in P14b's dedupes; the tile encoding, model
+  names (P19), the stretch rule, intra-rib placement, RibOut's exports (P15 and P16 read the `lattice` tiles), build_cross
+  through BuildInputs (P19) and the conservative fill cuts are accepted.
+- **Lattice timing** (release, CPU user+sys, load 116 to 138): the whole lattice family on 3 lobes about 2.6 s against
+  the Python's 21 s `_lattice`.
