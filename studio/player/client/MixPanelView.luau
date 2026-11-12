@@ -18,6 +18,9 @@
 --                                 (MixPanelPieces.defaultValue)
 --     view.setValue(name, v)      a knob or fader's shown value (the DJ's drag)
 --     view.setFocus(name?, side?) the gamepad focus ring; on a jog, side (MixJogRules.Side) is the focused half's ring
+--     view.setAccess(available)   the controls the player may use (MixPanelAccess.available, bound by the client): an
+--                                 interactive element it refuses shows unavailable (ring Disabled, its words Disabled);
+--                                 repainted at once and on each layout
 --     view.slots(ledDim) -> Slots the Frames MixWave draws into: per deck waveform, overview and the meter's cells (bottom
 --                                 up), the phase meter and its readout. The Frames persist across layouts
 --     view.destroy()
@@ -66,6 +69,7 @@ export type Extras = {
 	levels: { [string]: number }, -- each deck's level (MixWave's), empty while the waves are not mounted
 	loads: { [string]: string? }, -- each deck's MixNames.LoadStatus from MixEngine, by deck id
 	held: (name: string, published: number, now: number) -> number, -- the DJ's own value while it is held, else the published
+	deckWords: { [string]: string }?, -- each deck's name row (MixPanelAccess.deckWord: DECK B JOON), by deck id
 }
 export type View = {
 	frames: { [string]: GuiObject },
@@ -74,6 +78,7 @@ export type View = {
 	value: (string) -> number,
 	setValue: (string, number) -> (),
 	setFocus: (string?, MixJogRules.Side?) -> (),
+	setAccess: ((string) -> boolean) -> (),
 	slots: (number?) -> Slots,
 	destroy: () -> (),
 }
@@ -148,6 +153,7 @@ type Piece = {
 	label: TextLabel?,
 	corner: UICorner?, -- a plate's or handle's corners, sized again on each layout as the scale changes
 	jog: MixPanelJog.Jog?,
+	handleRing: UIStroke?, -- a fader handle's ring (its Lit ring, Disabled while the fader is unavailable)
 }
 
 local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate): View
@@ -176,6 +182,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 	local me = Players.LocalPlayer.UserId
 	local jogLook = MixPanelJog.look()
 	local flashUntil: { [string]: number } = {}
+	local access: (string) -> boolean = function(_name: string): boolean
+		return true
+	end
 	local seenRefusal: { [string]: number } = {}
 
 	local function warnOnce(reason: string)
@@ -205,13 +214,33 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		if entry.role == Role.Danger and danger == nil and role == ringRole.Rest then
 			role = ringRole.Strong -- without a danger ring colour the button still stands out
 		end
-		if unavailable[name] == true then
+		if unavailable[name] == true or (entry.interactive and not access(name)) then
 			role = ringRole.Disabled
 		end
 		local ring = piece.ring :: UIStroke
 		HudText.ringRole(ring, role)
 		if danger ~= nil and role == ringRole.Rest then
 			ring.Color = danger
+		end
+	end
+
+	-- an interactive element's words and a fader's handle ring in the access's look: Disabled while the player may not use it
+	local function paintAccess(name: string)
+		local piece, entry = pieces[name], entries[name]
+		if piece == nil or entry == nil or not entry.interactive then
+			return
+		end
+		local off = not access(name)
+		local words = if piece.label ~= nil
+			then piece.label
+			elseif piece.frame:IsA("TextButton") then piece.frame
+			else nil
+		if words ~= nil then
+			HudText.role(words :: TextLabel, if off then HudText.Role.Disabled else HudText.Role.Primary)
+		end
+		local handleRing = piece.handleRing
+		if handleRing ~= nil then
+			HudText.ringRole(handleRing, if off then ringRole.Disabled else ringRole.Lit)
 		end
 	end
 
@@ -256,10 +285,10 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		local handle = Instance.new("Frame")
 		glass(handle)
 		local corner = HudLook.corner(handle, handleRadius())
-		HudText.ring(handle, ringRole.Lit)
+		local handleRing = HudText.ring(handle, ringRole.Lit)
 		handle.Name = PIECE_CHILD.Handle
 		handle.Parent = frame
-		return { frame = frame, handle = handle, rail = rail, corner = corner }
+		return { frame = frame, handle = handle, rail = rail, corner = corner, handleRing = handleRing }
 	end
 
 	local function makeMeter(entry: MixPanelLayout.Entry): Piece
@@ -472,6 +501,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 				HudText.scale(piece.frame, scale)
 			end
 			paintRing(name)
+			paintAccess(name)
 			showValue(name)
 		end
 	end
@@ -548,7 +578,11 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 
 	-- louder: the server's held louder deck (MixState.louder), which ON AIR follows
 	local function renderDeck(id: string, now: number, extras: Extras, deck: MixState.DeckState, louder: string?)
-		local deckName = if id == Deck.A then Words.DeckA else Words.DeckB
+		local words = extras.deckWords
+		local deckName = if words ~= nil and words[id] ~= nil
+			then words[id]
+			elseif id == Deck.A then Words.DeckA
+			else Words.DeckB
 		setText(MixPanelNames.deck(id, DeckPart.Name), deckName)
 		local flags = extras.flags[id]
 		local analysis = if deck.track ~= MixNames.Encoding.NoTrack then extras.tracks[deck.track] else nil
@@ -661,6 +695,14 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 	end
 
+	local function setAccess(available: (string) -> boolean)
+		access = available
+		for name in entries do
+			paintRing(name)
+			paintAccess(name)
+		end
+	end
+
 	local function slots(ledDim: number?): Slots
 		local out: Slots = { decks = {}, phaseMeter = nil, phaseReadout = nil }
 		for _, id in Deck.Ids do
@@ -709,6 +751,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end,
 		setValue = setValue,
 		setFocus = setFocus,
+		setAccess = setAccess,
 		slots = slots,
 		destroy = function()
 			root:Destroy()
