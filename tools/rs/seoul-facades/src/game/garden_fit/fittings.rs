@@ -18,7 +18,7 @@ use geom::Vec3;
 use geom::frame::{RowAngles, row_rotation};
 use seoul_core::rows::Shape;
 
-use super::{FLAGS, FRONT, Fit, SEAT, SOLID, STEP_KIND, THIN, no_host, seat_finish};
+use super::{FLAGS, FOOT_SINK, FRONT, Fit, SEAT, SOLID, STEP_KIND, THIN, no_host, seat_finish};
 use crate::Result;
 use crate::game::layers::DetailLayer;
 use crate::game::park::solids::Local;
@@ -250,10 +250,10 @@ fn scopes(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
     for (post, head) in posts.iter().zip(&heads) {
         let (p, h) = (post.centre(), head.centre());
         let [base, base_t] = SCOPE_BASE.map(|v| v * PS);
-        let foot = Vec3::new(p[0], post.lo[UP] + base_t / 2.0, p[2]);
+        let foot = Vec3::new(p[0], post.lo[UP] + (base_t - FOOT_SINK) / 2.0, p[2]);
         fit.add(
             post.tag,
-            Local::turned(foot, 0.0, [base, base, base_t]),
+            Local::turned(foot, 0.0, [base, base, base_t + FOOT_SINK]),
             steel.clone(),
             FLAGS,
             DetailLayer::Fitting,
