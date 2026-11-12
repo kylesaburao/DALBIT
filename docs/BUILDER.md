@@ -60,7 +60,8 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      **A landing by hand pushes only when every step passed** (g2, 2026-11-11, after a push went out with its suites
      never run: the suite runner had moved and the chain checked only the rebase and the gate). Chain every step with
      `&&` (or `set -e`): rebase, `tools/rs/bin/run_suites --only ...`, the gate, then `git push`; never `;` or a
-     chain that tests only the last step. A missing tool is a failure, never a skip. Skipping the full suite still runs
+     chain that tests only the last step, and no pipe on a chained step without `set -o pipefail` (g2, 2026-11-11: a
+     `git rebase ... | tail -1` hid a stopped rebase). A missing tool is a failure, never a skip. Skipping the full suite still runs
      every suite `which_suites` names for the range, `prepared_freshness` included (b4, after a docstring edit to a
      numerics input landed by hand turned it red on main).
   4. Stop only a run you started: `kill -TERM <pid>` to the run's own `land.sh`, `run_suites`, `seoul_plan.py`,
