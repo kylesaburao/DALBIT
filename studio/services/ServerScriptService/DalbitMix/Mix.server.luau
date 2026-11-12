@@ -124,7 +124,7 @@ local spot = Kit.world(Plan.DJ_SPOT[1], Plan.DJ_SPOT[2], Plan.Z_MAIN)
 
 -- a player who takes the decks stands at DJ_SPOT facing the decks, a back to back guest beside it, and at a handover the outgoing
 -- pair steps back to the booth's rear (MixLineSpot.stand, MixLineStand)
-local standAt = MixLineStand.new(Kit.world, Kit.Lifts.PlayerAttribute, say)
+local standAt = MixLineStand.new(Kit.world)
 local standOffsets = { side = MixConfig.B2b.GuestOffsetStuds, rear = MixConfig.Handover.RearStuds }
 local place: MixLineTypes.Place = function(id, side)
 	local player = playerOf(id)
