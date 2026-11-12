@@ -276,3 +276,14 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
 35. **GUST's sky storey is MOONLIGHT's move, not a fit-out** (the user, 2026-11-12: "gust sky section takes moonlight
     move, not a new area that would be replaced later on by the move"; then "Plan the move now"): gust-sky's sky-lounge
     plan is withdrawn and gust-sky plans the move instead, in brief 66 (`docs/prompts/66-moonlight-move.md`).
+36. **The fit-out plans, the user's answers** (2026-11-12; plans in `docs/detail-notes/64/fitout/<builder>/plan.md`):
+    1. **Density:** "Denser": the three lobbies fill out toward the restaurant's density (narrower walks, zones running
+       to the glass), about 290,000 parts across the five floors with the sky floors as planned (the place about
+       706,000 of 750,000).
+    2. **Additions beyond the study and the house rules:** "Accept all": furnished warm-lit interiors seen through the
+       tower glass; beamed and coffered ceilings; round columns, oak rafts and lantern fields in the tall halls;
+       pavilions; a bar in each lobby; NEEDLE's hero moon; greenery beyond the one-gesture rule; visible lamps and
+       lanterns; round booths and stools; SKY GATE's terraces in three themed pairs; sliding glass portal doors
+       parked open.
+    3. **Finishes:** "Allow them": the house's finishes for interiors and furniture, the towers' own entries for the
+       building, and the tower hanji glow only as framed paper.
