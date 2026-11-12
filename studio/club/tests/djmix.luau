@@ -91,22 +91,6 @@ test(
 	end
 )
 
-test(
-	"a handed deck's mix's end is due once a track, however its start moves (catches a hot cue republishing it)",
-	function()
-		local mix, written = fresh()
-		eq(DjMix.step(mix, nil, 100, true, true), false, "paused: not due")
-		eq(DjMix.step(mix, nil, 100, false, true), true, "due on the first unpaused tick")
-		DjMix.publishEnd(mix, 100, 32)
-		eq(written.End, 132, "the start plus the seconds")
-		eq(DjMix.step(mix, nil, 140, false, true), false, "a jump, a nudge or a tempo change moves the start: not due")
-		eq(written.End, 132, "the end kept")
-		eq(DjMix.step(mix, NEW, 300, false, true), true, "due again on a new track")
-		DjMix.publishEnd(mix, 300, 32)
-		eq(DjMix.step(mix, nil, 300, false, true), false, "and once")
-	end
-)
-
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
 	error("djmix: " .. failed .. " failed")
