@@ -11,7 +11,8 @@
 --                                         back at the head of the line with the misses they had, called again with a fresh call
 --                                         window (MixLineQueue.callNext's CallUp)
 --   onAir(line, now, events), offAir(line), fill(line, now, events), count(line, now, events)
---   leaveDecks(line, id, now, events)  -- the DJ, the guest or the incoming DJ gives up the decks
+--   leaveDecks(line, id, now, events)  -- the DJ, the guest or the incoming DJ gives up the decks; the DJ's TurnEnd, or a B2B
+--                                         host's HostLeft, carries the outcome: Completed after all songs counted, else Left
 --   finish(line, outcome, now, events) -- ends the turn; an incoming DJ becomes the turn
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineTurn. Tested through tests/mix_line_rules.luau.
 local MixConfig = require("./MixConfig")
@@ -213,15 +214,13 @@ function MixLineTurn.leaveDecks(line: Line, id: number, now: number, events: { E
 	local t, incoming = line.turn, line.incoming
 	if t ~= nil and t.dj == id then
 		local guest = t.guest
+		-- leaving after all songs counted is Completed, before it Left
+		local outcome = if t.counted >= Turns.Songs then Outcome.Completed else Outcome.Left
 		if guest ~= nil then
-			emit(events, { kind = Kind.HostLeft, id = id, other = guest, count = t.counted })
+			emit(events, { kind = Kind.HostLeft, id = id, other = guest, count = t.counted, outcome = outcome })
 			t.dj, t.guest = guest, nil
 			t.invite = nil
 		else
-			local outcome = Outcome.Left
-			if t.counted >= Turns.Songs then
-				outcome = Outcome.Completed
-			end
 			MixLineTurn.finish(line, outcome, now, events)
 		end
 	elseif t ~= nil and t.guest == id then

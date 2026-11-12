@@ -9,10 +9,12 @@
 --     join(id) (needs the DJ role through deps.hooks.may: a locked player sees UNLOCK), leaveLine(id), takeDecks(id),
 --     leaveDecks(id), invite(host, guest), accept(id), decline(id), voteStart(id), vote(id, approve)
 --   remove(bar)               staff: REMOVE DJ (bar: and bar them)
---   playerLeft(id)            the player left the server; their disc mark, notice and turn result go
+--   seatEnded(id, why)        the one input for every way a player's seat ends (why a MixLineNames.SeatEnd: Mix.server feeds Left
+--                             when the player leaves the server and ShiftEnded from DeckHooks' stopped callback): the rules
+--                             decide the outcome once (MixLineRules.seatEnded), so the order two ends arrive in changes nothing;
+--                             for a player gone from the server (MixLineRules.gone) their disc mark, notice and turn result go
+--   seatOf(id)                the player's seat record (MixLineRules.Seat: phase, slot, earns), a copy
 --   setInHall(id, inHall)     hall presence, every player, every tick
---   stopped(id)               DeckHooks' stopped callback: a shift ended outside the line (the idle rule, a clock-in elsewhere);
---                             a player this module is unseating itself is ignored
 --   tick()                    the clocks (the 30 s on air, the call-up, the vote, the invite, the hall absence), the AFK stamp
 --                             (each tick a deck is on air and an owner stands within MixConfig.Afk.StandRadiusStuds of DJ_SPOT,
 --                             deps.hooks.busy), then publishes
@@ -54,9 +56,9 @@ export type MixLine = {
 	voteStart: (id: number) -> (),
 	vote: (id: number, approve: boolean) -> (),
 	remove: (bar: boolean) -> (),
-	playerLeft: (id: number) -> (),
+	seatEnded: (id: number, why: MixLineRules.SeatEnd) -> (),
+	seatOf: (id: number) -> MixLineRules.Seat,
 	setInHall: (id: number, inHall: boolean) -> (),
-	stopped: (id: number) -> (),
 	stateOf: (id: number) -> string?,
 	tick: () -> (),
 	onRated: (deckId: string, rating: string, owners: { number }) -> (),
@@ -76,14 +78,10 @@ local function newCtx(deps: Deps): Ctx
 	return {
 		line = MixLineRules.new(),
 		deps = deps,
-		seated = {},
-		earns = {},
 		ratings = {},
 		played = {},
 		jobs = {},
 		jobsMoon = {},
-		ending = {},
-		rear = {},
 		houseHeld = false,
 		result = nil,
 		notices = {},
@@ -216,8 +214,7 @@ function MixLine.new(deps: Deps): MixLine
 		publish(ctx, now)
 	end
 
-	local self: MixLine
-	self = {
+	local self: MixLine = {
 		join = function(id)
 			if not deps.hooks.may(id) then
 				ctx.notices[id] = { word = MixNames.Words.Unlock, endsAt = deps.now() + MixLineConfig.Notice.Seconds }
@@ -274,24 +271,19 @@ function MixLine.new(deps: Deps): MixLine
 				return MixLineRules.remove(line, now, bar)
 			end)
 		end,
-		playerLeft = function(id)
+		seatEnded = function(id, why)
 			local now = deps.now()
-			MixLineApply.run(ctx, MixLineRules.playerLeft(line, id, now), now)
-			ctx.marks[id], ctx.notices[id], ctx.results[id], ctx.kept[id] = nil, nil, nil, nil
+			MixLineApply.run(ctx, MixLineRules.seatEnded(line, id, why, now), now)
+			if MixLineRules.gone(why) then
+				ctx.marks[id], ctx.notices[id], ctx.results[id], ctx.kept[id] = nil, nil, nil, nil
+			end
 			publish(ctx, now)
+		end,
+		seatOf = function(id)
+			return MixLineRules.seatOf(line, id)
 		end,
 		setInHall = function(id, inHall)
 			MixLineRules.setInHall(line, id, inHall, deps.now())
-		end,
-		stopped = function(id)
-			if ctx.ending[id] == true then
-				return
-			end
-			ctx.seated[id], ctx.earns[id] = nil, nil
-			local t, incoming = line.turn, line.incoming
-			if (t ~= nil and (t.dj == id or t.guest == id)) or (incoming ~= nil and incoming.dj == id) then
-				self.leaveDecks(id)
-			end
 		end,
 		tick = function()
 			act(function(now)

@@ -2,9 +2,10 @@
 -- Mix: the hall player DJ's server runtime, thin wiring (docs/detail-notes/61/dj-workflow.md, brief 61 items 77 to 93). It builds
 -- MixDecks (the decks and the mixer) and MixLine (the line, the turns, B2B, the vote), claims the hall's DJ chip and binds
 -- DalbitWork's DeckHooks (line: a press of the WORK chip's JOIN DJ LINE, remove: the staff tools' REMOVE DJ, stopped: a shift that
--- ended outside the line), makes the console prompt and the line's remote, publishes the strip and each player's view, and ticks the
--- clocks and the hall's presence. The logic is MixLine's (MixLineRules under it; MixLineSpot places the console prompt and where a
--- player who takes the decks stands; MixPresence the music zone a point is in); the glue modules are MixLinePrompt, MixLinePublish,
+-- ended outside the line, fed to the line as SeatEnd.ShiftEnded; a player leaving the server is SeatEnd.Left), makes the console
+-- prompt and the line's remote, publishes the strip and each player's view, and ticks the clocks and the hall's presence. The logic
+-- is MixLine's (MixLineRules under it; MixLineSpot places the console prompt and where a player who takes the decks stands;
+-- MixPresence the music zone a point is in); the glue modules are MixLinePrompt, MixLinePublish,
 -- MixLineProbe and MixLineStand (which stands the DJ at DJ_SPOT and a back to back guest MixConfig.B2b.GuestOffsetStuds beside it).
 -- The turn-end card's pay is MixLinePay's: Kit.Profile.Earn with the player's play multiplier (their Pass_ attributes and STAFF,
 -- Kit.Store and Kit.Atmosphere.Staff), as the profile credits it.
@@ -360,7 +361,7 @@ scope:add(DeckHooks.bind({
 		mixLine.remove(bar)
 	end,
 	stopped = function(player)
-		mixLine.stopped(player.UserId)
+		mixLine.seatEnded(player.UserId, MixLineRules.SeatEnd.ShiftEnded)
 	end,
 }))
 
@@ -381,7 +382,7 @@ local function showArea(player: Player, inArea: boolean)
 	end
 end
 scope:add(Players.PlayerRemoving:Connect(function(player: Player)
-	mixLine.playerLeft(player.UserId)
+	mixLine.seatEnded(player.UserId, MixLineRules.SeatEnd.Left)
 	realDecks:forget(player)
 	limiter.forget(player)
 end))

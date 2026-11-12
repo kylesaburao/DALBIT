@@ -16,9 +16,8 @@
 --               Goals and crowd buses, the distance to DJ_SPOT, the publisher and the one-time warning, the longest hall track's
 --               length for the turn cap (nil: MixConfig.Turn.CapFallbackTrackSeconds stands in), and place (optional: stands a
 --               player who took the decks, joined back to back or steps back at a handover)
---   Ctx      -- the line's state: the Line, who this module seated, who is paid, the turn's ratings, JOB counts and the MOON of
---               the JOBs paid, who is being unseated (the stopped callback ignores them), who stands at the booth's rear for a
---               handover, the house hold, the last result, the notices, the turn-end cards, and for the DJ LINE panel each
+--   Ctx      -- the line's state: the Line (whose seat record says who is seated, where they stand and who is paid), the turn's
+--               ratings, JOB counts and the MOON of the JOBs paid, the house hold, the last result, the notices, the turn-end cards, and for the DJ LINE panel each
 --               player's own turn result (its Outcome name, until endsAt) and the disc's marks (MixLineDisc.marks)
 -- ModuleScript at ServerScriptService.DalbitMix.MixLineTypes.
 local MixLinePanel = require("../../ReplicatedStorage/DalbitMix/MixLinePanel")
@@ -79,13 +78,9 @@ export type Deps = {
 export type Ctx = {
 	line: MixLineRules.Line,
 	deps: Deps,
-	seated: { [number]: boolean },
-	earns: { [number]: boolean },
 	ratings: { MixNames.RatingName },
 	jobs: { [number]: number }, -- the JOBs offered to each player this turn (at most Turn.Songs)
 	jobsMoon: { [number]: number }, -- the MOON of those the shift book paid (DeckHooks.job true), for the turn-end card
-	ending: { [number]: boolean },
-	rear: { [number]: boolean }, -- the outgoing DJ and guest a handover sent to the booth's rear, until they go back or leave
 	houseHeld: boolean,
 	result: MixLineView.Result?,
 	notices: { [number]: MixLineView.Result },

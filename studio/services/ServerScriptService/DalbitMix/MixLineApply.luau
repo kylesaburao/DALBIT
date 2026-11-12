@@ -1,7 +1,10 @@
 --!strict
 -- MixLineApply: applies the Events MixLineRules returns to the seams (the decks, the shift book, the profile counter and the Goals
 -- and crowd buses). Thin: every decision is the rules' and every name and number is MixLineNames', MixNames' or MixConfig's.
--- Requires the rules, the judge (setWord), MixLineView (the SetCard type) and MixLineTypes. State lives in the Ctx MixLine passes in.
+-- Requires the rules, the judge (setWord), MixLineView (the SetCard type) and MixLineTypes. State lives in the Ctx MixLine passes in;
+-- who holds a seat, where they stand and whether they earn is the Line's seat record (MixLineRules.seatOf), which this module feeds
+-- (seated when the shift book takes a seat, placed when a player is stood somewhere, closing and closed around the book's close)
+-- and reads, with no copy of its own.
 --   MixLineApply.run(ctx, events, now)      applies the events in order, then each follow-up they cause (a refused seat rolls the
 --       player back out of the turn; a take the decks refuse unseats them and calls them again at the head of the line), then settles
 --       the house hold: once MixHallRelease.due, the hall is released at the held deck's end (decks:release), then stamps `now`
@@ -23,8 +26,8 @@
 --                  deck A Left, deck B Right)
 --   GuestLeft      the guest is unseated as Left and both decks go back to the host (an incoming DJ holding them keeps them); during
 --                  a handover the host's idle-deck lock (and at the cap the cap lock) stays on
---   HostLeft       the host is unseated and, still in the server (not gone), gets the turn-end card reading LEFT EARLY (its pay
---                  as TurnEnd's); the guest holds both decks (an incoming DJ holding them keeps them), locked as GuestLeft
+--   HostLeft       the host is unseated with the event's outcome and, still in the server (not gone), gets the turn-end card
+--                  reading LEFT EARLY (its pay as TurnEnd's); the guest holds both decks (an incoming DJ holding them keeps them), locked as GuestLeft
 --   IncomingLeft   the incoming DJ is unseated as Left; the turn's DJ (and guest) get the decks back unlocked and go back from the
 --                  rear as on HandoverCancelled, and their idle deck locks again while the handover goes on (another player is
 --                  called); with no turn the house holds the decks
@@ -62,6 +65,9 @@ local Kind, Outcome, Reason = MixLineRules.Kind, MixLineRules.Outcome, MixLineRu
 local Rating, SetWord, Words = MixNames.Rating, MixNames.SetWord, MixNames.Words
 local Songs = MixConfig.Turn.Songs
 local Side = MixLineSpot.Side
+-- the slots a handover sends the outgoing pair to (stepBack), which a called-off handover brings them back from (stepForward)
+local REAR: { MixLineSpot.SideName } =
+	table.freeze({ Side.Rear, Side.RearLeft, Side.RearRight } :: { MixLineSpot.SideName })
 -- a back to back guest stands on their deck's side of the DJ: deck A on the DJ's left, deck B on the right
 type SideOf = { [string]: MixLineSpot.SideName }
 local GUEST_SIDE: SideOf = table.freeze({ [MixNames.Deck.A] = Side.Left, [MixNames.Deck.B] = Side.Right } :: SideOf)
@@ -94,7 +100,13 @@ local function shiftOutcome(ctx: Ctx, outcome: string?): string
 	return o.Left
 end
 
-local function seatIn(ctx: Ctx, id: number, retireNpc: boolean): boolean
+-- whether the player's seat earns (the seat record's; false with no seat)
+local function earns(ctx: Ctx, id: number): boolean
+	return MixLineRules.seatOf(ctx.line, id).earns
+end
+
+-- the shift book takes the player's seat, earning `earning`; false (warned) when it refuses
+local function seatIn(ctx: Ctx, id: number, retireNpc: boolean, earning: boolean): boolean
 	local ok, seated = pcall(ctx.deps.hooks.seat, id, ctx.deps.chipId, retireNpc)
 	if not ok or seated ~= true then
 		ctx.deps.say(
@@ -103,19 +115,18 @@ local function seatIn(ctx: Ctx, id: number, retireNpc: boolean): boolean
 		)
 		return false
 	end
-	ctx.seated[id] = true
-	ctx.earns[id] = ctx.deps.hooks.may(id)
+	MixLineRules.seated(ctx.line, id, earning)
 	return true
 end
 
+-- a Seated player's shift closes with the outcome; the seat is Ending while the shift book closes it (its stopped callback, which
+-- comes back as a seat end, changes nothing then), then Off. A player with no Seated seat has nothing to close.
 local function unseat(ctx: Ctx, id: number, outcome: string)
-	if not ctx.seated[id] then
+	if not MixLineRules.closing(ctx.line, id) then
 		return
 	end
-	ctx.seated[id], ctx.earns[id], ctx.rear[id] = nil, nil, nil
-	ctx.ending[id] = true
 	local ok = pcall(ctx.deps.hooks.unseat, id, ctx.deps.lineWord, outcome)
-	ctx.ending[id] = nil
+	MixLineRules.closed(ctx.line, id)
 	if not ok then
 		ctx.deps.say("unseat", MODULE .. "the shift book failed to end the shift of " .. ctx.deps.nameOf(id))
 	end
@@ -144,8 +155,10 @@ local function untake(ctx: Ctx, id: number, now: number, more: { Event })
 	end
 end
 
--- stands a player who took the decks, joined back to back or steps back at a handover (deps.place; absent in offline rigs)
+-- stands a player who took the decks, joined back to back or steps back at a handover: their seat records the slot, and deps.place
+-- (absent in offline rigs) stands them there
 local function place(ctx: Ctx, id: number, side: MixLineSpot.SideName)
+	MixLineRules.placed(ctx.line, id, side)
 	local stand = ctx.deps.place
 	if stand ~= nil then
 		stand(id, side)
@@ -160,23 +173,25 @@ end
 -- the outgoing DJ, and their guest if any, step off DJ_SPOT and the deck sides to the booth's rear
 local function stepBack(ctx: Ctx, outgoing: number)
 	place(ctx, outgoing, Side.Rear)
-	ctx.rear[outgoing] = true
 	local turn = ctx.line.turn
 	if turn ~= nil and turn.dj == outgoing and turn.guest ~= nil then
 		place(ctx, turn.guest, GUEST_REAR[guestDeck(ctx)])
-		ctx.rear[turn.guest] = true
 	end
+end
+
+-- whether the player's seat stands at the booth's rear
+local function atRear(ctx: Ctx, id: number): boolean
+	local slot = MixLineRules.seatOf(ctx.line, id).slot
+	return slot ~= nil and table.find(REAR, slot) ~= nil
 end
 
 -- a handover called off: the turn's DJ and guest, still on, go back from the rear to DJ_SPOT and the guest's deck side (after
 -- ownPair, so the guest's deck is the one they hold); a player never sent to the rear stays where they are
 local function stepForward(ctx: Ctx, dj: number, guest: number?)
-	if ctx.rear[dj] == true then
-		ctx.rear[dj] = nil
+	if atRear(ctx, dj) then
 		place(ctx, dj, Side.Spot)
 	end
-	if guest ~= nil and ctx.rear[guest] == true then
-		ctx.rear[guest] = nil
+	if guest ~= nil and atRear(ctx, guest) then
 		place(ctx, guest, GUEST_SIDE[guestDeck(ctx)])
 	end
 end
@@ -184,7 +199,7 @@ end
 local function onTookDecks(ctx: Ctx, event: Event, now: number, more: { Event })
 	local id = event.id :: number
 	local outgoing = event.other
-	if not seatIn(ctx, id, outgoing == nil) then
+	if not seatIn(ctx, id, outgoing == nil, ctx.deps.hooks.may(id)) then
 		rollBack(ctx, id, now, more)
 		return
 	end
@@ -214,11 +229,11 @@ end
 
 local function onGuestJoined(ctx: Ctx, event: Event, now: number, more: { Event })
 	local guest, host = event.id :: number, event.other :: number
-	if not seatIn(ctx, guest, false) then
+	-- a guest earns only when they may DJ (the invite's may) and the role lock agrees
+	if not seatIn(ctx, guest, false, event.may == true and ctx.deps.hooks.may(guest)) then
 		rollBack(ctx, guest, now, more)
 		return
 	end
-	ctx.earns[guest] = event.may == true and ctx.earns[guest] == true
 	local deck = guestDeck(ctx)
 	ownPair(ctx, host, guest)
 	place(ctx, guest, GUEST_SIDE[deck])
@@ -251,7 +266,7 @@ local function setCard(ctx: Ctx, id: number, outcome: string?, word: string?, no
 		endsAt = now + MixLineConfig.SetWord.Seconds,
 		outcome = if outcome ~= nil then outcome else Outcome.Left,
 		grades = if completed and #ctx.ratings > 0 then table.concat(ctx.ratings, Words.GradeSeparator) else nil,
-		shift = if completed and ctx.earns[id] == true then ctx.deps.pay.shift(id) else 0,
+		shift = if completed and earns(ctx, id) then ctx.deps.pay.shift(id) else 0,
 		jobs = if paid ~= nil then paid else 0,
 	}
 end
@@ -275,10 +290,7 @@ end
 
 local function onHostLeft(ctx: Ctx, event: Event, now: number)
 	local id = event.id :: number
-	local outcome = ctx.deps.outcomes.Left
-	if (event.count or 0) >= Songs then
-		outcome = ctx.deps.outcomes.Completed
-	end
+	local outcome = shiftOutcome(ctx, event.outcome)
 	if event.gone ~= true then
 		ctx.sets[id] = setCard(ctx, id, outcome, nil, now)
 	end
@@ -307,7 +319,7 @@ local function onIncomingLeft(ctx: Ctx, event: Event, now: number)
 end
 
 local function payGoodSet(ctx: Ctx, id: number, word: string)
-	if ctx.earns[id] ~= true then
+	if not earns(ctx, id) then
 		return
 	end
 	local ok, counted = pcall(ctx.deps.bump, id, MixLineNames.Stat.GreatSets)
@@ -318,9 +330,7 @@ local function payGoodSet(ctx: Ctx, id: number, word: string)
 end
 
 local function reseat(ctx: Ctx, id: number, earned: boolean, now: number, more: { Event })
-	if seatIn(ctx, id, false) then
-		ctx.earns[id] = earned
-	else
+	if not seatIn(ctx, id, false, earned) then
 		rollBack(ctx, id, now, more)
 	end
 end
@@ -346,7 +356,7 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 	local earned: { [number]: boolean } = {}
 	local renewed: { [number]: boolean } = {}
 	for _, id in members do
-		earned[id] = ctx.earns[id] == true
+		earned[id] = earns(ctx, id)
 		if event.outcome ~= nil then
 			ctx.results[id] = { word = event.outcome, endsAt = now + MixLineConfig.SetWord.Seconds }
 		end
@@ -354,7 +364,8 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 		if word == SetWord.GreatSet or word == SetWord.GoodSet then
 			payGoodSet(ctx, id, word)
 		end
-		if event.carryOn == true and event.outcome == Outcome.Completed and ctx.seated[id] == true then
+		local seated = MixLineRules.seatOf(ctx.line, id).phase == MixLineRules.SeatPhase.Seated
+		if event.carryOn == true and event.outcome == Outcome.Completed and seated then
 			renewed[id] = renewShift(ctx, id)
 		end
 		if renewed[id] ~= true then
@@ -506,7 +517,7 @@ function MixLineApply.rated(ctx: Ctx, deckId: string, rating: string, owners: { 
 	end
 	for _, id in owners do
 		local paid = ctx.jobs[id] or 0
-		if ctx.earns[id] == true and paid < Songs then
+		if earns(ctx, id) and paid < Songs then
 			ctx.jobs[id] = paid + 1
 			if ctx.deps.hooks.job(id) then
 				local moon = ctx.jobsMoon[id]
