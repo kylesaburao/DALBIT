@@ -262,3 +262,7 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
        the three doors per tower stay at the Stadium's `entrances` records' centres, and the stone casings round the
        housed columns are the outer doors' jambs (each outer door about 7.5 to 13 clear). No show data changes. This
        replaces 34.2.
+    5. **NEEDLE's north tower door against Below's service shaft** (the tower door behind the record-centred stadium
+       door would open 5.5 of its 16.7 studs onto BelowHeads.Needle.shaft, y -153.5 to -138.5): "Move the shaft
+       instead": the joint stays exactly as drawn and accepted; Below's shaft moves clear of the door, which needs
+       Below's Rust port first (Python is frozen). GUST and SKY GATE get the same shaft check.
