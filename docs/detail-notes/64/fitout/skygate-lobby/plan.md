@@ -101,7 +101,7 @@ runtime in this pass (a later brief if the user wants them).
 | Spine, portal to the core | x -49 to -25, z -197.5 to 4 | 24 |
 | Cross route | x -270 to 270, z -24 to 0 | 24 |
 | Core ring | between the dress band and x -66 to 26, z 4 to 96 | 12 all round, so the mouth is clear whichever side 30.3 puts it |
-| North leg, core to the stadium door | x 0 to 24, z 96 to 179.3 | 24 |
+| North leg, core to the stadium door | x 0 to 24, z 96 to 179.5 | 24 |
 | Below stair landing | x -61 to -19, z 130 to 171 | 12 on the south (the stair's arrival side) and 12 either side |
 | Service shaft landing | x -87 to -38, z 101 to 148 | 12 round the shaft |
 | Promenade | 12 inside the glass, all round, measured from the fins' inner faces; 12 inside the junction-bay glass too, except where b6's Below stair opening itself stands 8.5 from that glass (a fact of the hall, raised with b6; it is a dead end beside the stair, not a route) | 12 |
