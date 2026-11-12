@@ -58,6 +58,7 @@
 <!-- deck loungers -->
 <g><use xlink:href="#lg" x="80" y="-96.2"/><use xlink:href="#lg" x="86" y="-96.2"/><rect x="89" y="-93.5" width="3" height="3" fill="#7a4a1c"/><use xlink:href="#lg" x="95" y="-96.2"/><use xlink:href="#lg" x="101" y="-96.2"/>
 <use xlink:href="#lg" x="-80" y="-96.2"/><use xlink:href="#lg" x="-86" y="-96.2"/><rect x="-92" y="-93.5" width="3" height="3" fill="#7a4a1c"/><use xlink:href="#lg" x="-95" y="-96.2"/><use xlink:href="#lg" x="-101" y="-96.2"/></g>
+<g fill="none" stroke="#b5651d" stroke-width="0.4"><circle cx="83" cy="-92" r="3"/><circle cx="98" cy="-92" r="3"/><circle cx="-83" cy="-92" r="3"/><circle cx="-98" cy="-92" r="3"/></g>
 <!-- legend -->
 <g transform="translate(-202 116)"><rect x="0" y="0" width="6" height="3.5" fill="#c8c8c0"/><text x="9" y="3">study pieces, b6 shells and b7's garden (planting, stone, paving, jeongja, benches, telescopes, plates, seating wall), kept as drawn</text>
 <rect x="0" y="6" width="6" height="3.5" fill="#4a90d9" opacity="0.22"/><text x="9" y="9">12-wide routes kept empty on the forecourts and the deck; the garden's own paths (study, 9 to 10.8 wide) take no pieces</text>
