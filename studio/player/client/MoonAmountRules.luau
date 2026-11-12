@@ -68,7 +68,7 @@ local function addWords(out: { Piece }, words: string)
 	local at = 1
 	while at <= #words do
 		local s, e = string.find(words, " +", at)
-		if s == nil then
+		if s == nil or e == nil then
 			table.insert(out, { kind = KIND.Text :: Kind, text = string.sub(words, at) })
 			return
 		end
@@ -85,7 +85,7 @@ function MoonAmountRules.pieces(text: string): { Piece }
 	local at = 1
 	while true do
 		local s, e, _, sign, number = string.find(text, RUN, at)
-		if s == nil then
+		if s == nil or e == nil then
 			addWords(out, string.sub(text, at))
 			return out
 		end
