@@ -16,15 +16,15 @@ use seoul_production::fixtures::model::FixtureSpec;
 use seoul_production::lines::ring_lines::RingLinesSpec;
 use seoul_production::lines::strips::StripsSpec;
 use seoul_production::names::ids::{self, MAIN, link, roof, stadium};
-use seoul_production::names::kinds::{HANGERS, KINDS, Layer, RIG_ENVELOPE, RIG_ENVELOPES, RING, kind_of};
+use seoul_production::names::kinds::{HANGERS, KINDS, Layer, PORTAL, RIG_ENVELOPE, RIG_ENVELOPES, RING, kind_of};
 use seoul_production::names::{KEEP_OUT, keepout as classes, rows};
 use seoul_production::nodes::{Member, MemberKind};
 use seoul_production::register::*;
 use seoul_production::show::fixturelist::FixtureRowsSpec;
 use seoul_production::{ElementOut, NodeCtx};
 
-/// The kinds whose builds are filled: the envelope nodes, which read their inputs first.
-const PORTED: [&str; 2] = [RIG_ENVELOPE, RIG_ENVELOPES];
+/// The kinds whose builds are filled: the envelope and portal nodes, which read their inputs first.
+const PORTED: [&str; 3] = [RIG_ENVELOPE, RIG_ENVELOPES, PORTAL];
 const COMPOUNDS: [u32; 2] = [1, 2];
 const HANGS: [u32; 2] = [1, 2];
 /// A stand-in peer node's kind.
@@ -72,13 +72,6 @@ fn interface() -> InterfacePlan {
             .collect(),
         riser_sources: src("basement.production_shaft.001"),
         members: members(),
-        portal: members()
-            .into_iter()
-            .map(|m| PortalSpec {
-                sources: src(&m.id),
-                member: m.id,
-            })
-            .collect(),
         rings: rings(),
         ring_sources: src("rigging.production_annulus.001"),
         cross_sources: src("rigging.cross_member.001"),

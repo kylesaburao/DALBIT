@@ -4,7 +4,8 @@
 //! holds each to the Python text: a [`PyDatum`] row (`tests/consts.rs`), or an assertion in `tests/datum.rs` or the
 //! reading crate's drift test. Kit values are read through the kit crate at run time ([`kit_refs`]), never copied.
 //!
-//! - [`roof_dims`]: `seoul_roof_dims.py`; [`seat`]: the roof seat's (`seoul_towers_roof_seat.py`, `SET`);
+//! - [`roof_dims`]: `seoul_roof_dims.py`, its deck line functions in [`roof_line`]; [`seat`]: the roof seat's
+//!   (`seoul_towers_roof_seat.py`, `SET`);
 //! - [`stadium`]: `seoul_stadium_dims.py`; [`drum`]: `seoul_stadium_drum.py` and `seoul_towers_drum_line.py`;
 //!   [`wall`]: `seoul_stadium_wall_dims.py`; [`wall_lines`]: `seoul_stadium_wall_lines.py`'s line contract;
 //!   [`forks`]: `seoul_stadium_wall_forks.py`;
@@ -23,6 +24,7 @@ pub mod needle;
 pub mod plan;
 pub mod production;
 pub mod roof_dims;
+pub mod roof_line;
 pub mod seat;
 pub mod show_runs;
 pub mod skin;
@@ -39,6 +41,7 @@ pub use source::{PyDatum, PyValue};
 pub fn datums() -> impl Iterator<Item = &'static PyDatum> {
     RoofDims::DATUMS
         .iter()
+        .chain(roof_line::DATUMS)
         .chain(stadium::DATUMS)
         .chain(wall::DATUMS)
         .chain(forks::DATUMS)

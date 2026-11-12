@@ -1,22 +1,39 @@
 //! The rig envelopes as graph nodes: one per portal member (`seoul.production.rig_envelope.<archive id>`: 6 footings, 6
 //! columns with shaft and foot, beam 002) and their list (`seoul.production.rig_envelopes.all`), in the Python's order:
-//! footings by id, columns by id (shaft then foot), the kept collecting beams by id. A member node reads the frames'
-//! constants and its archive object; a column's also reads the beams standing on it (`column_top`'s), chosen when the
-//! graph is made by the same test the build applies.
+//! footings by id, columns by id (shaft then foot), the kept collecting beams by id. The portal is lowered
+//! (`seoul_production_rigtable._portal`): a member node reads the frames' constants, the Roof's trusses
+//! (`roof.trusses.main`, for [`portal_top`]), the [`RETURN_COLUMN`]'s object (its bearing picks the return's truss), its
+//! own object and, a column's, the beams standing on it (`column_top`'s), chosen when the graph is made by the same
+//! test the build applies. Its output ([`MemberOut`]) is the member's envelopes (facts), each reserved as
+//! `stadium-rig-clearance` grown by FIXTURE_CLEAR, and its lowered row (layout), which its portal node writes; its
+//! build asserts `production.portal-under-rig-top`. The list node's output is the envelopes alone.
 
 use cache::{Fingerprint, FingerprintBuilder};
 use datum::Datum;
 use graph::{BuildError, BuildInputs, InputId, Node, NodeId, Output, encode};
+use keepout::{Clearance, KeepOut};
 use seoul_core::ElementId;
 use seoul_core::archive::{Archive, Object};
+use seoul_core::consts::RoofDims;
+use seoul_core::consts::stadium::DRUM_TOP;
+use seoul_core::element::ElementRows;
+use seoul_core::facts::Truss;
+use seoul_core::facts::production::PortalTop;
 use seoul_core::facts::rig::RigEnvelope;
 use seoul_core::frames::Frames;
+use seoul_core::keepouts::{self, RIG_CLEARANCE};
 use seoul_core::sources::{self, SourceItem};
 
 use crate::detail::{DROPPED_BEAMS, ROLE_COLLECTOR, ROLE_FOOTING, ROLE_MEGACOLUMN};
-use crate::envelope::{beam_envelope, column_envelopes, footing_envelope};
-use crate::error::Result;
-use crate::portal::{column_top, portal_beam, portal_box, r, stands_on};
+use crate::envelope::{check_under_rig_top, envelope_solid, row_envelopes};
+use crate::error::{ProductionError, Result};
+use crate::names::ids::{self, link, roof};
+use crate::names::keepout::class;
+use crate::names::kinds::Layer;
+use crate::node::ElementOut;
+use crate::portal::{
+    PortalRow, RETURN_COLUMN, capped_top, column_row, lowered_beam, portal_beam, portal_box, portal_top, stands_on,
+};
 
 /// The section segment of the nodes' ids.
 pub const SECTION: &str = "production";
@@ -28,6 +45,9 @@ pub const ALL_KIND: &str = "rig_envelopes";
 pub const ALL_KEY: &str = "all";
 /// The domain of the nodes' parameter fingerprints.
 const PARAMS_DOMAIN: &str = "seoul.production.rig_envelope";
+
+/// A member node's output: no rows, its envelopes' keep-outs, its envelopes (facts) and its lowered row (layout).
+pub type MemberOut = ElementOut<Vec<RigEnvelope>, PortalRow>;
 
 /// What a member is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -97,39 +117,58 @@ pub fn members(archive: &Archive, frames: &Frames) -> Result<Vec<Member>> {
     Ok(out)
 }
 
-/// One member's envelopes (one, or a column's shaft and foot), from its object and, for a column, its beams'.
-pub fn member_envelopes(
+/// The portal's tops (`portal_top(ctx)`) over the drum's top, the return's truss the one nearest the plan bearing of
+/// the [`RETURN_COLUMN`] (`ret`, its archive object) about the root.
+pub fn portal_top_of(frames: &Frames, trusses: &[Truss], ret: &Object) -> Result<PortalTop> {
+    let c = portal_box(frames, ret)?.c;
+    let bearing = (c.y - frames.root.y).atan2(c.x - frames.root.x);
+    portal_top(trusses, frames.z(DRUM_TOP), bearing)
+}
+
+/// One member's lowered row from its object and, for a column, its beams' (`_portal`).
+pub fn member_row(
     frames: &Frames,
     obj: &Object,
     kind: &MemberKind,
     beams: &[Object],
-) -> Result<Vec<RigEnvelope>> {
+    top: &PortalTop,
+) -> Result<PortalRow> {
     Ok(match kind {
-        MemberKind::Footing => vec![footing_envelope(&portal_box(frames, obj)?)],
+        MemberKind::Footing => PortalRow::Footing(portal_box(frames, obj)?),
         MemberKind::Column { .. } => {
-            let column = portal_box(frames, obj)?;
             let rows = beams
                 .iter()
                 .map(|b| portal_beam(frames, b))
                 .collect::<std::result::Result<Vec<_>, _>>()?;
-            // Every archive column carries its cap plate (its oracle's dump).
-            column_envelopes(&column, r(column_top(&column, &rows)), true).to_vec()
+            PortalRow::Column(column_row(&portal_box(frames, obj)?, &rows, top))
         }
-        MemberKind::Beam => vec![beam_envelope(&portal_beam(frames, obj)?)],
+        MemberKind::Beam => PortalRow::Beam(lowered_beam(&portal_beam(frames, obj)?, capped_top(top))),
     })
 }
 
-/// Every envelope, in order, without the graph (`seoul_production.rig_envelopes`).
-pub fn rig_envelopes(archive: &Archive, frames: &Frames) -> Result<Vec<RigEnvelope>> {
+/// Every member's lowered row in order, without the graph (`_portal`'s Footings, Columns and Beams).
+pub fn lowered_portal(archive: &Archive, frames: &Frames, top: &PortalTop) -> Result<Vec<PortalRow>> {
     let mut out = Vec::new();
     for m in members(archive, frames)? {
         let beams = column_beams(&m)
             .iter()
             .map(|id| archive.object(id).cloned())
             .collect::<std::result::Result<Vec<_>, _>>()?;
-        out.extend(member_envelopes(frames, archive.object(&m.id)?, &m.kind, &beams)?);
+        out.push(member_row(frames, archive.object(&m.id)?, &m.kind, &beams, top)?);
     }
     Ok(out)
+}
+
+/// Every envelope in order, without the graph (`seoul_production.rig_envelopes`), checked against
+/// `production.portal-under-rig-top` as the member nodes check them.
+pub fn rig_envelopes(archive: &Archive, frames: &Frames, trusses: &[Truss]) -> Result<Vec<RigEnvelope>> {
+    let top = portal_top_of(frames, trusses, archive.object(RETURN_COLUMN)?)?;
+    let envs: Vec<RigEnvelope> = lowered_portal(archive, frames, &top)?
+        .iter()
+        .flat_map(row_envelopes)
+        .collect();
+    check_under_rig_top(&envs, &top)?;
+    Ok(envs)
 }
 
 /// A column's beams' ids; none for another member.
@@ -138,6 +177,17 @@ fn column_beams(m: &Member) -> &[String] {
         MemberKind::Column { beams } => beams,
         _ => &[],
     }
+}
+
+/// The archive objects a member node reads, each once: the [`RETURN_COLUMN`], the member, a column's beams.
+fn read_ids(m: &Member) -> Vec<&str> {
+    let mut out = vec![RETURN_COLUMN];
+    for id in std::iter::once(m.id.as_str()).chain(column_beams(m).iter().map(String::as_str)) {
+        if !out.contains(&id) {
+            out.push(id);
+        }
+    }
+    out
 }
 
 /// The node id of a member's envelopes.
@@ -155,10 +205,41 @@ fn failed(e: impl std::fmt::Display) -> BuildError {
     BuildError::failed(e.to_string())
 }
 
-/// A member's node: inputs the frames' constants, its object and (a column) its beams', in that order.
+/// A member's output: its envelopes, checked against `production.portal-under-rig-top`, each reserved as
+/// `stadium-rig-clearance` (owned by `owner`, grown by FIXTURE_CLEAR), and its row.
+pub fn member_out(owner: &NodeId, row: PortalRow, top: &PortalTop) -> Result<MemberOut> {
+    let envelopes = row_envelopes(&row);
+    check_under_rig_top(&envelopes, top)?;
+    let class = class(RIG_CLEARANCE)?;
+    let name = keepouts::row(RIG_CLEARANCE)
+        .ok_or_else(|| ProductionError::Name(format!("no keep-out class {RIG_CLEARANCE:?}")))?
+        .clearance;
+    let clearance = Clearance::new(name, RoofDims::FIXTURE_CLEAR)?;
+    let keep_outs = envelopes
+        .iter()
+        .map(|e| {
+            Ok(KeepOut::inflated(
+                owner.clone(),
+                class.clone(),
+                &envelope_solid(e)?,
+                clearance.clone(),
+            )?)
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(ElementOut {
+        rows: ElementRows::new(ElementId::new(owner.as_str())?),
+        keep_outs,
+        facts: envelopes,
+        layout: row,
+    })
+}
+
+/// A member's node: inputs the frames' constants, the Roof's trusses and the objects of [`read_ids`], in that order.
 pub fn envelope_node(member: &Member, code: Fingerprint) -> Result<Node> {
+    let trusses = link(Layer::Interface, &ids::roof_main(roof::TRUSSES)?)?;
     let mut inputs = sources::frames_inputs()?;
-    for id in std::iter::once(&member.id).chain(column_beams(member)) {
+    inputs.push(trusses.clone());
+    for id in read_ids(member) {
         inputs.push(InputId::Source(sources::archive_object(id)?));
     }
     let params = FingerprintBuilder::new(PARAMS_DOMAIN)
@@ -166,15 +247,19 @@ pub fn envelope_node(member: &Member, code: Fingerprint) -> Result<Node> {
         .str(member.kind.name())
         .finish();
     let m = member.clone();
+    let owner = envelope_id(&member.id)?;
     let build = move |inp: &BuildInputs| -> std::result::Result<Output, BuildError> {
         let frames = sources::frames_from(inp)?;
+        let ts = inp.get::<ElementOut<Vec<Truss>>>(&trusses)?.facts;
+        let ret = sources::object_from(inp, RETURN_COLUMN)?;
         let obj = sources::object_from(inp, &m.id)?;
         let beams = column_beams(&m)
             .iter()
             .map(|id| sources::object_from(inp, id))
             .collect::<std::result::Result<Vec<_>, _>>()?;
-        let out = member_envelopes(&frames, &obj, &m.kind, &beams).map_err(failed)?;
-        Ok(encode(&out)?)
+        let top = portal_top_of(&frames, &ts, &ret).map_err(failed)?;
+        let row = member_row(&frames, &obj, &m.kind, &beams, &top).map_err(failed)?;
+        Ok(encode(&member_out(&owner, row, &top).map_err(failed)?)?)
     };
     Ok(Node::new(
         envelope_id(&member.id)?,
@@ -194,7 +279,7 @@ pub fn all_node(members: &[Member], code: Fingerprint) -> Result<Node> {
     let build = move |inp: &BuildInputs| -> std::result::Result<Output, BuildError> {
         let mut out: Vec<RigEnvelope> = Vec::new();
         for id in &ids {
-            out.extend(inp.node::<Vec<RigEnvelope>>(id)?);
+            out.extend(inp.node::<MemberOut>(id)?.facts);
         }
         Ok(encode(&out)?)
     };
@@ -219,6 +304,7 @@ pub fn nodes(archive: &Archive, frames: &Frames) -> Result<Vec<Node>> {
 }
 
 /// The source items the nodes read: the frames' constants (datum's items), then each member's object (a beam once).
+/// `roof.trusses.main`'s output comes from the Roof's node.
 pub fn sources(archive: &Archive, datum: &Datum) -> Result<Vec<SourceItem>> {
     let mut out = sources::frames_sources(datum)?;
     for m in members(archive, &Frames::from_datum(datum)?)? {
