@@ -13295,6 +13295,10 @@ do
 	V.NewPillIndexPaddingX = U
 	-- a tab track's option: its words this far in from its round ends (the Tabs board)
 	V.TabPaddingX = 4 * U
+	-- the scroll fades (BC-MOON-18): the slot index lane's at its bottom (Shop, Owned) and the phone slot strip's at its
+	-- ends (PhoneShop, PhoneOwned), each into the glass
+	V.IndexFade = 12 * U
+	V.StripFade = 10 * U
 	-- the compact tab track (BC-MOON-22; the phone and Tablet boards): half a step inside its line and between its tabs,
 	-- a hairline line (the track's height HudLayout.tabsHeight's)
 	V.CompactTrackPadding = U / 2

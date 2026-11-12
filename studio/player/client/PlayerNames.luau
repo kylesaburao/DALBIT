@@ -127,6 +127,7 @@ local PlayerNames = table.freeze({
 		MoonPaneExtras = "MoonPaneExtras",
 		MoonPaneCompact = "MoonPaneCompact",
 		MoonPaneChrome = "MoonPaneChrome",
+		MoonFade = "MoonFade",
 		MoonPane = "MoonPane",
 		MoonShopRules = "MoonShopRules",
 		MoonContentRules = "MoonContentRules",

@@ -186,6 +186,22 @@ test("the missing card's glyph: 28 px, at the Control size scaled", function()
 	eq(D.ControlTextSize * V.MissingGlyphScale, V.MissingGlyphSize, "the scale reaches it")
 end)
 
+-- BC-MOON-18 (Shop, Owned, PhoneShop, PhoneOwned): the index lane's 48 px glass fade at its bottom and the phone slot
+-- strip's 40 px fades at its ends, each shown while there is more to scroll that way
+test("scroll fades: 48 and 40 px, each shown while more lies past its edge", function()
+	eq(V.IndexFade, 48, "the index lane's fade (Shop, Owned)")
+	eq(V.StripFade, 40, "the slot strip's fades (PhoneShop, PhoneOwned)")
+	local function fades(position: number, canvas: number, window: number): string
+		local start, finish = MoonParts.fades(position, canvas, window)
+		return tostring(start) .. "," .. tostring(finish)
+	end
+	eq(fades(0, 600, 400), "false,true", "at the start: the end fade")
+	eq(fades(100, 600, 400), "true,true", "between: both")
+	eq(fades(200, 600, 400), "true,false", "at the end: the start fade")
+	eq(fades(0, 300, 400), "false,false", "all in view: none")
+	eq(fades(199.6, 600, 400), "true,false", "within half a px of the end: none past it")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("moon_parts: " .. table.concat(failed, "; "))
