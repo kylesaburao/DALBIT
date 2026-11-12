@@ -2,7 +2,7 @@
 -- MixLineData: the DJ line's state types and the small helpers every line module shares. Pure Luau, no Roblox API; requires
 -- MixConfig, MixLineNames and MixLineSpot (types). The Line is a plain table the caller owns (new()); no module-level state.
 -- Types: Event (kind plus the fields that kind sets), Entry, Invite, Dealt, Turn, Vote, Seat (a DJ seat's record: MixLineSeat), Line
--- (its hall and away are MixLinePresence's), Tally.
+-- (its hall and away are MixLinePresence's; closed is MixLineQueue.setClosed's, nil or true), Tally.
 --   new()                      -- an empty Line
 --   emit(events, event)        -- appends an event
 --   refuse(events, id, reason) -- appends a Refused event with a MixLineNames.Refusal reason
@@ -80,6 +80,7 @@ export type Line = {
 	incoming: Turn?,
 	seats: { [number]: Seat }, -- the one record of who holds a DJ seat (MixLineSeat)
 	longestTrackSeconds: number?,
+	closed: boolean?, -- the line is paused: nobody is called and no new turn starts (MixLineQueue.setClosed); nil while open
 }
 export type Tally = { yes: number, needed: number, voters: number, endsAt: number }
 
@@ -96,6 +97,7 @@ function MixLineData.new(): Line
 		incoming = nil,
 		seats = {},
 		longestTrackSeconds = nil,
+		closed = nil,
 	}
 end
 

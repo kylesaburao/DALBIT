@@ -26,6 +26,20 @@
 -- Who holds the decks (MixLineHolds; a projection of the line, never a copy of it): decksOf(line, now) -> Holds (each deck's
 --   owner, who is locked Idle or ReadOnly, who is cap locked), dealGuest(line, guest, deck) (the glue records the deck a joining
 --   guest holds) and guestDeck(line).
+-- The pause (brief 61 items 146.3 and 190.3: a venue's event night): setClosed(line, closed, now, events) appends LineClosed when it
+--   pauses the line and LineOpened when it resumes it (nothing when the line already is so), then settles. Its rules:
+--   - closing never ends or shortens a turn before it is spent (a B2B guest's included); while paused a spent turn does not carry
+--     on: it ends Completed at its natural end, the DJ's next song or a house fill (MixLineTurn), and no new turn starts after it;
+--   - while paused nobody is called and no handover begins: the line counts as empty for calling (MixLineQueue.hasCallable,
+--     callNext), so MixHallRelease.due gives the hall back to the house once the last turn ends, whoever waits;
+--   - JOIN and LEAVE work while paused and the order is kept; SKIP DJ, the presence rule and every seat end are unchanged;
+--   - (a) a call outstanding when the line pauses (called, not yet on the decks) is withdrawn: that player stays first, waiting,
+--     with their misses; a handover begun for that call is cancelled (HandoverCancelled);
+--   - (b) a handover already under way (the incoming DJ took the decks in the overlap) completes into the incoming DJ's turn, which
+--     runs as any turn does while paused;
+--   - (c) resuming during a running turn calls nobody early: the line calls as usual when that turn is due (a turn already spent
+--     or past its cap is due at once, so its handover begins and the first in line is called);
+--   - (d) resuming with no running turn calls the first in line at once.
 -- Back to back: invite(line, host, guest, now, may), accept(line, guest, now), decline(line, guest). `may` is whether the guest may
 --   DJ (WorkAccess.may); GuestJoined carries it, and only a guest who may is paid JOBs.
 -- The vote: canStartVote(line, now), voteStart(line, id, now), voteCast(line, id, approve, now), tally(line), tallyText(line) (YES 2 OF 3
@@ -105,6 +119,11 @@ function MixLineRules.guestOf(line: Line): number?
 		return nil
 	end
 	return t.guest
+end
+
+function MixLineRules.setClosed(line: Line, closed: boolean, now: number, events: { Event })
+	MixLineQueue.setClosed(line, closed, now, events)
+	settle(line, now, events)
 end
 
 function MixLineRules.join(line: Line, id: number, now: number): { Event }

@@ -1,8 +1,8 @@
 --!strict
 -- MixLineView: what the line shows, as plain data from a Line (docs/detail-notes/61/dj-workflow.md sections 1 and 2): the hall's
--- strip (whether a skip vote may start, the vote's tally, its result, the turn's played tracks; it names no player) and each
--- player's own view (their place, what the console prompt does for them, their call-up, the vote they may cast, the B2B invite
--- they hold). Pure Luau, no Roblox API;
+-- strip (whether a skip vote may start, the vote's tally, its result, the turn's played tracks, whether the line is paused; it names
+-- no player) and each player's own view (their place, what the console prompt does for them, their call-up, the vote they may
+-- cast, the B2B invite they hold, whether their line is paused). Pure Luau, no Roblox API;
 -- requires MixConfig, MixLineNames, MixLineRules and MixNames. Time and names are passed in; nothing is kept.
 --   MixLineView.strip(line, now, result) -> Strip
 --   MixLineView.mine(line, id, now, nameOf) -> Mine
@@ -51,6 +51,7 @@ export type Strip = {
 	played: string?, -- the track keys on air this turn, joined by MixLineNames.Encoding.PlayedSeparator
 	capEndsAt: number?, -- the server time the running turn reaches its cap (MixLineRules.capSeconds), nil with no turn or
 	-- once its handover began
+	closed: boolean?, -- true while the line is paused (MixLineRules.setClosed), else nil
 }
 export type Mine = {
 	state: string?, -- a MixNames.LineState name, nil for a stranger
@@ -71,6 +72,7 @@ export type Mine = {
 	setShift: number?,
 	setJobs: number?,
 	barEndsAt: number?, -- a vote's bar on the player ends (DJ LINE BACK IN), while it runs
+	closed: boolean?, -- true while the line this view comes from is paused (MixLineRules.setClosed), else nil
 }
 -- a finished turn's card for one player (the server keeps one until endsAt): word and outcome as Mine's setWord and setOutcome,
 -- grades the turn's ratings joined by Words.GradeSeparator (nil unless Completed), shift and jobs the MOON paid
@@ -127,6 +129,7 @@ function MixLineView.strip(line: Line, now: number, result: Result?): Strip
 		resultEndsAt = nil,
 		played = nil,
 		capEndsAt = nil,
+		closed = if line.closed == true then true else nil,
 	}
 	local turn = line.turn
 	if turn ~= nil and not turn.handover then
@@ -159,6 +162,7 @@ function MixLineView.mine(line: Line, id: number, now: number, nameOf: (number) 
 		setShift = nil,
 		setJobs = nil,
 		barEndsAt = nil,
+		closed = if line.closed == true then true else nil,
 	}
 	local barEnd = line.bars[id]
 	if barEnd ~= nil and now < barEnd then
@@ -206,6 +210,7 @@ function MixLineView.stripOf(get: (string) -> unknown): Strip
 		resultEndsAt = num(get, S.ResultEndsAt),
 		played = str(get, S.Played),
 		capEndsAt = num(get, S.CapEndsAt),
+		closed = if flag(get, S.Closed) then true else nil,
 	}
 end
 
@@ -248,6 +253,7 @@ function MixLineView.mineOf(get: (string) -> unknown): Mine
 		setShift = num(get, M.SetShift),
 		setJobs = num(get, M.SetJobs),
 		barEndsAt = num(get, M.BarEndsAt),
+		closed = if flag(get, M.Closed) then true else nil,
 	}
 end
 

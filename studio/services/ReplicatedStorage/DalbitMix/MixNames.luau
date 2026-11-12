@@ -236,6 +236,7 @@ local Words = table.freeze({
 	InLine = "%d IN LINE", -- the players waiting
 	InLineOver = "%d+ IN LINE", -- past MixLineConfig.Panel.MaxCount
 	LineEmpty = "LINE EMPTY",
+	LinePaused = "LINE PAUSED", -- the panel's tag while the line is paused (MixLineRules.setClosed)
 	DecksFree = "DECKS FREE",
 	DjRoleLocked = "DJ ROLE LOCKED",
 	NextLabel = "NEXT",

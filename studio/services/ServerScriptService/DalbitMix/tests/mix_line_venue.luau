@@ -3,19 +3,22 @@
 -- MixLineApply.luau and MixLinePublish.luau over the real rules): the seat flags (deps.retiresNpc false books every DJ beside the chip's
 -- NPC DJ and apart, so no seat of it takes over the NPC's name; nil keeps the hall's first DJ retiring it, its seats not apart), the one carry-off rule (any seat end leaves the booth: deps.carryOff gets
 -- exactly the players whose seat went from held to Off, however it ended) and the owns filter (each player's own attributes come
--- from the one line that owns them, LineVenue naming the line that holds them; the old owner's release clears what it wrote). Stub decks, a stub shift book, a stub clock and
+-- from the one line that owns them, LineVenue naming the line that holds them; the old owner's release clears what it wrote) and a
+-- paused line's Closed on the strip and each view. Stub decks, a stub shift book, a stub clock and
 -- stand-in attribute holders. Each test names the failure it catches. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitMix/tests/mix_line_venue.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails.
 local MixConfig = require("../../../ReplicatedStorage/DalbitMix/MixConfig")
 local MixLineNames = require("../../../ReplicatedStorage/DalbitMix/MixLineNames")
+local MixLinePanel = require("../../../ReplicatedStorage/DalbitMix/MixLinePanel")
 local MixLineRules = require("../../../ReplicatedStorage/DalbitMix/MixLineRules")
+local MixLineView = require("../../../ReplicatedStorage/DalbitMix/MixLineView")
 local MixNames = require("../../../ReplicatedStorage/DalbitMix/MixNames")
 local MixVenueNames = require("../../../ReplicatedStorage/DalbitMix/MixVenueNames")
 local MixLine = require("../MixLine")
 local MixLinePublish = require("../MixLinePublish")
 
-local Deck, Mine = MixNames.Deck, MixLineNames.Mine
+local Deck, Mine, Strip = MixNames.Deck, MixLineNames.Mine, MixLineNames.Strip
 local LineVenue = MixVenueNames.Attr.LineVenue
 local Off = MixLineRules.SeatPhase.Off
 
@@ -295,6 +298,34 @@ test("a player's attributes come from the line that owns them; the old owner's r
 	expect(player.attrs[Mine.State] == nil, "a stranger at the stadium has no line state")
 	expect(player.attrs[LineVenue] == nil, "no line holds a stranger: no LineVenue")
 end)
+
+test(
+	"a paused line publishes Closed on the strip and each player's view, and resuming clears both (never false)",
+	function()
+		local config, player = holder(), holder()
+		local publish = MixLinePublish.new(config :: any, function(id: number): any
+			return if id == GUEST then player else nil
+		end)
+		local line = MixLineRules.new()
+		MixLineRules.setInHall(line, GUEST, true, 0)
+		local function nameOf(_id: number): string
+			return "JOON"
+		end
+		local function show(at: number)
+			local mine = { [GUEST] = MixLineView.mine(line, GUEST, at, nameOf) }
+			local panel: MixLinePanel.Published = { hall = MixLinePanel.hall(line, nameOf, at), mine = {}, marks = {} }
+			publish(MixLineView.strip(line, at, nil), mine, panel)
+		end
+		MixLineRules.setClosed(line, true, 1, {})
+		MixLineRules.join(line, GUEST, 2)
+		show(2)
+		expect(config.attrs[Strip.Closed] == true, "the strip did not carry the pause")
+		expect(player.attrs[Mine.Closed] == true, "the player's view did not carry the pause")
+		MixLineRules.setClosed(line, false, 3, {})
+		show(3)
+		expect(config.attrs[Strip.Closed] == nil and player.attrs[Mine.Closed] == nil, "resuming left Closed written")
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

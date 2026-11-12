@@ -1,6 +1,6 @@
 --!strict
--- Offline test of when the DJ system gives the hall back to the house (DalbitMix/MixHallRelease.luau, brief 61 item 153.2) over the
--- real MixLineRules. Each test names the failure it catches. Run from the repo root:
+-- Offline test of when the DJ system gives the hall back to the house (DalbitMix/MixHallRelease.luau, brief 61 items 153.2 and
+-- 146.3) over the real MixLineRules. Each test names the failure it catches. Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitMix/tests/mix_hall_release.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails.
 local MixHallRelease = require("../MixHallRelease")
@@ -60,6 +60,20 @@ test("a DJ on the decks keeps the hall (a take that arrives while a release is d
 	expect(line.turn ~= nil and #line.queue == 0, "the rig's DJ is not on the decks")
 	expect(not MixHallRelease.due(HELD, line), "released under a DJ on the decks")
 end)
+
+test(
+	"a paused line counts as empty: the hall goes back to the house with players still waiting (the event night)",
+	function()
+		local line = MixLineRules.new()
+		MixLineRules.join(line, NEXT, NOW)
+		MixLineRules.setClosed(line, true, NOW, {})
+		expect(#line.queue == 1 and line.turn == nil, "the paused line is not one player waiting")
+		expect(MixHallRelease.due(HELD, line), "a paused line kept the hall from the house")
+		MixLineRules.setClosed(line, false, NOW, {})
+		expect(line.turn == nil and line.entries[NEXT].calledAt ~= nil, "resuming did not call the player waiting")
+		expect(not MixHallRelease.due(HELD, line), "released with a player called after the line resumed")
+	end
+)
 
 test("the release waits for the held deck's end, and an end already passed or unknown releases now", function()
 	expect(MixHallRelease.at(NOW + 90, NOW) == NOW + 90, "the release did not wait for the held deck's end")

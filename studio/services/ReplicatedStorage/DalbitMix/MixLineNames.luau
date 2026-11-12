@@ -3,7 +3,8 @@
 -- no Roblox API; requires WorkNames (the shift book's names).
 --   Kind     -- event kinds: Joined, LeftLine, CallUp, Missed, Dropped, TookDecks, HandoverBegan, HandoverCancelled, TurnEnd,
 --               SongCounted, InviteSent, InviteExpired, InviteDeclined, GuestJoined, GuestLeft, HostLeft, IncomingLeft, VoteStarted,
---               VoteBallot, VotePassed, VoteFailed, Barred, Refused
+--               VoteBallot, VotePassed, VoteFailed, Barred, Refused, LineClosed and LineOpened (the line paused and resumed:
+--               MixLineRules.setClosed)
 --   Outcome  -- a turn's end: Completed (all songs counted, or handed over at the cap, or left after all songs), Forfeit (voted off or
 --               removed), Left (left or disconnected before all songs counted), Short (a second silence fill ended it before all
 --               songs counted; not Forfeit, so the server decides its pay)
@@ -19,11 +20,12 @@
 --   State    -- the line's published Configuration: Name (HallMixLine) and Parent (ReplicatedStorage)
 --   Strip    -- the attribute keys on that Configuration: what every listener in the hall sees (CanSkip, VoteText, VoteEndsAt,
 --               Result, ResultEndsAt, Played: the turn's track keys joined by Encoding.PlayedSeparator, CapEndsAt: the server time
---               the running turn's cap is reached); no key names a player
+--               the running turn's cap is reached, Closed: true while the line is paused, else absent); no key names a player
 --   Encoding -- PlayedSeparator, the Played attribute's separator
 --   Mine     -- the Player attribute keys each player sees of themself (State, Place, Action, CalledEndsAt, CanVote, Invite,
 --               InviteEndsAt, Notice, and the turn-end card's SetWord, SetWordEndsAt, SetOutcome (an Outcome name), SetGrades
---               (the turn's blend ratings), SetShift and SetJobs (MOON), and BarEndsAt (a vote's bar on the player))
+--               (the turn's blend ratings), SetShift and SetJobs (MOON), BarEndsAt (a vote's bar on the player), and Closed
+--               (true while the line the player's view comes from is paused, else absent))
 --   PanelHall -- the DJ LINE panel's attribute keys on the line's Configuration (brief 61 items 159 and 165): NextName (the first
 --               player waiting, never the DJ or guest), NextMore (how many more wait), OnDecks (a player DJs; names nobody),
 --               SkipRefusal (why SKIP DJ may not start now, a MixLineNames.Refusal) and SkipOpensAt (when voting opens)
@@ -69,6 +71,8 @@ local Kind = table.freeze({
 	VoteFailed = "VoteFailed" :: "VoteFailed",
 	Barred = "Barred" :: "Barred",
 	Refused = "Refused" :: "Refused",
+	LineClosed = "LineClosed" :: "LineClosed",
+	LineOpened = "LineOpened" :: "LineOpened",
 })
 local Outcome = table.freeze({
 	Completed = "Completed" :: "Completed",
@@ -135,6 +139,7 @@ local Strip = table.freeze({
 	ResultEndsAt = "ResultEndsAt",
 	Played = "Played",
 	CapEndsAt = "CapEndsAt",
+	Closed = "Closed",
 })
 local Encoding = table.freeze({ PlayedSeparator = "," })
 local Mine = table.freeze({
@@ -153,6 +158,7 @@ local Mine = table.freeze({
 	SetShift = "MixLineSetShift",
 	SetJobs = "MixLineSetJobs",
 	BarEndsAt = "MixLineBarEndsAt",
+	Closed = "MixLineClosed",
 })
 local PanelHall = table.freeze({
 	NextName = "PanelNextName",

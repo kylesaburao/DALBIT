@@ -4,8 +4,10 @@
 -- "On air" is the doc's own 30 s of being the louder deck, so the last song going on air is its count. A turn that has counted all its
 -- songs with nobody waiting is spent: the DJ's next song (or fill) starts a new turn, while a join, or the cap, begins the handover.
 -- At the cap the handover begins as if the last song had gone on air, so it ends Completed. An incoming DJ's turn starts when their
--- first song is the louder deck.
---   advance(line, now, events)         -- begins or cancels a handover and calls the next player; runs after every change
+-- first song is the louder deck. While the line is paused (MixLineQueue.setClosed) it counts as empty for calling, and a spent turn
+-- does not carry on: the DJ's next song (or a fill) ends it Completed instead, so no new turn starts.
+--   advance(line, now, events)         -- begins or cancels a handover and calls the next player; runs after every change; while
+--                                         the line is paused it begins none, cancels one with nobody called and calls nobody
 --   takeDecks(line, id, now, events)   -- the called-up player (with a DJ still on, the incoming one waits)
 --   untake(line, id, now, events)      -- a take the decks refused: the turn (or the incoming one) it began is undone and the player is
 --                                         back at the head of the line with the misses they had, called again with a fresh call
@@ -93,6 +95,17 @@ local function rollover(line: Line, now: number, events: { Event })
 	line.turn = fresh
 end
 
+-- a spent turn at the DJ's next song or a fill: it carries on in a new turn, or ends Completed while the line is paused; true
+-- when it ended
+local function endSpent(line: Line, now: number, events: { Event }): boolean
+	if line.closed == true then
+		MixLineTurn.finish(line, Outcome.Completed, now, events)
+		return true
+	end
+	rollover(line, now, events)
+	return false
+end
+
 function MixLineTurn.newTurn(dj: number, now: number): Turn
 	return {
 		dj = dj,
@@ -161,7 +174,9 @@ function MixLineTurn.onAir(line: Line, now: number, events: { Event })
 		end
 	elseif not t.handover then
 		if isSpent(t) then
-			rollover(line, now, events)
+			if endSpent(line, now, events) then
+				return
+			end
 			t = line.turn :: Turn
 		end
 		t.onAirSince = now
@@ -196,7 +211,9 @@ function MixLineTurn.fill(line: Line, now: number, events: { Event })
 		refuse(events, 0, Refusal.NoTurn)
 	elseif line.incoming == nil and not t.handover then
 		if isSpent(t) then
-			rollover(line, now, events)
+			if endSpent(line, now, events) then
+				return
+			end
 			t = line.turn :: Turn
 		end
 		t.fills += 1

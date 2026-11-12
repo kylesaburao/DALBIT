@@ -43,6 +43,7 @@ local function writeStrip(config: Instance, strip: MixLineView.Strip)
 	write(config, Strip.ResultEndsAt, strip.resultEndsAt)
 	write(config, Strip.Played, strip.played)
 	write(config, Strip.CapEndsAt, strip.capEndsAt)
+	write(config, Strip.Closed, strip.closed)
 end
 
 local function writeMine(player: Instance, mine: MixLineView.Mine?)
@@ -61,6 +62,7 @@ local function writeMine(player: Instance, mine: MixLineView.Mine?)
 	write(player, Mine.SetShift, if mine ~= nil then mine.setShift else nil)
 	write(player, Mine.SetJobs, if mine ~= nil then mine.setJobs else nil)
 	write(player, Mine.BarEndsAt, if mine ~= nil then mine.barEndsAt else nil)
+	write(player, Mine.Closed, if mine ~= nil then mine.closed else nil)
 end
 
 local function writeExtra(player: Instance, extra: MixLinePanel.Extra?)
