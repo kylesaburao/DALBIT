@@ -13,6 +13,7 @@
 //!   (layer 4) and [`checks`] (layer 5). A kind whose package hasn't filled its build returns
 //!   [`SiteError::Unported`].
 //! - [`register`]: one `register_*` per layer.
+//! - [`section`]: the run end to end ([`section::build_all`]) and the page it writes.
 //! - [`oracle`]: the committed Site page decoded into rows keyed by Meta and model family, the packages' shared
 //!   oracle and the diff report's reader.
 
@@ -28,6 +29,7 @@ pub mod oracle;
 pub mod pieces;
 pub mod primaries;
 pub mod register;
+pub mod section;
 
 pub use error::SiteError;
 pub use node::{CODE_HASH, NodeCtx};
