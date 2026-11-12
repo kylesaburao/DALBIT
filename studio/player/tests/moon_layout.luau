@@ -387,7 +387,7 @@ end)
 
 -- board-check R3-1: the compact header over the size matrix (ui-loop metric 1, the phone boards' 844 x 390 and the
 -- native 1115 x 658; 844 x 390 also under Studio's phone override's insets), every disc present, touch over its jump
--- button on the phones: MOON and the figure, the tab track
+-- button on the phones: the balance, the tab track
 -- and, while saving is off, SAVING OFF (its words, else its warn icon alone) stand inside the panel's padding, the
 -- track narrowing its tabs' padding and then scrolling within its own region, never over the panel's edge. Widths are
 -- HudLayout's estimates at the tiers' sizes.
@@ -427,8 +427,13 @@ test("R3-1: the compact header (words, track, SAVING OFF) stays inside the panel
 	for i, tab in string.split(V.Tabs, ",") do
 		texts[i] = estimate(V["Tab_" .. tab], D.LabelTextSize)
 	end
-	local words = estimate(V.ButtonText, D.LabelTextSize) + D.RowGap + estimate("1,240", V.CompactFigureSize)
-	local saving = { icon = D.IconMedium, words = estimate(V.SavingOff, D.LabelTextSize), gap = D.RowGap }
+	-- the balance: the coin (never wider than the figure's text size), TightGap, the figure; SAVING OFF's tag
+	local words = V.CompactFigureSize + D.TightGap + estimate("1,240", V.CompactFigureSize)
+	local saving = {
+		icon = D.LabelTextSize + 2 * D.TagPaddingX,
+		words = estimate(V.SavingOff, D.LabelTextSize),
+		gap = D.TightGap,
+	}
 	for _, sc in MATRIX do
 		local room = compactRect(sc).width - 2 * V.CompactPadding
 		for _, off in { false, true } do

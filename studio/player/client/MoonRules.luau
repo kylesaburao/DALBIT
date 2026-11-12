@@ -6,7 +6,7 @@
 --   MoonRules.price(price, T)              -- a price as a MOON amount (AmountRules.amount): the coin and the
 --                                          -- figure, or PriceFormat's words ("MOON 300")
 --   MoonRules.robux(price, T)              -- a Robux price chip's words: RobuxFormat with the price ("R$ 49")
---   MoonRules.header(view, T)              -- the header's row: { label (ButtonText, "MOON"), figure (the balance as
+--   MoonRules.header(view, T)              -- the header's row (no MOON word: the boards'): { figure (the balance as
 --                                          -- MoonRules.number gives it, drawn at TitleTextSize) or unavailable
 --                                          -- (Unavailable in its place without a view), warn (State isn't saving:
 --                                          -- the warn icon) and savingOff (SavingOff, its words beside the icon) }
@@ -62,9 +62,6 @@
 --                                          -- start, hide, gone }
 --   MoonRules.bannerUntil(at, T)           -- when the staff banner sent at `at` (SkySync's BannerAt) has faded: at +
 --                                          -- BannerHold + BannerFade; 0 without one
---   MoonRules.baselineLift(descent, big, small)
---                                          -- px to lift a `small` text bottom-aligned beside a `big` one onto its
---                                          -- baseline: descent (Kit.Display.HudFontDescent) of the sizes' difference
 --   MoonRules.chipWidth(textW, T)          -- a chip round words textW px wide: ChipPaddingX each side, up to Unit
 --   MoonRules.grid(contentW, T)            -- an ALBUM card's width and height: AlbumColumns across contentW RowGap
 --                                          -- apart, CardAspect tall, each down to Unit; and the row's width, which
@@ -140,14 +137,13 @@ function MoonRules.robux(price: number, T: Words): string
 	return string.format(T.RobuxFormat, MoonRules.number(price, T.Thousands))
 end
 
-export type Header = { label: string, figure: string?, unavailable: string?, warn: boolean, savingOff: string? }
+export type Header = { figure: string?, unavailable: string?, warn: boolean, savingOff: string? }
 
 function MoonRules.header(view: View?, T: Words): Header
 	if view == nil then
-		return { label = T.ButtonText, figure = nil, unavailable = T.Unavailable, warn = false, savingOff = nil }
+		return { figure = nil, unavailable = T.Unavailable, warn = false, savingOff = nil }
 	end
 	return {
-		label = T.ButtonText,
 		figure = MoonRules.number(view.balance, T.Thousands),
 		unavailable = nil,
 		warn = not view.saving,
@@ -557,10 +553,6 @@ function MoonRules.bannerUntil(at: any, T: Words): number
 end
 
 -- ---------------------------------------------------------------- layout
-
-function MoonRules.baselineLift(descent: number, big: number, small: number): number
-	return descent * (big - small)
-end
 
 function MoonRules.chipWidth(textW: number, T: Words): number
 	return math.ceil((textW + 2 * T.ChipPaddingX) / T.Unit) * T.Unit

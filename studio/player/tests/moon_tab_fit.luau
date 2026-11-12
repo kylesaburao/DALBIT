@@ -214,7 +214,16 @@ type Case = {
 	headerW: number,
 }
 
--- the wide header's own width (MOON, the figure, the tab track, SAVING OFF), as MoonPanel's headerWidth adds it
+-- the header's balance at the worst case the boards draw (9,999,999): the coin, then the figure, at text size px
+local function balanceAt(px: number): number
+	local spec: HudTypes.AmountSpec =
+		{ currency = HudNames.Currency.Moon, value = 9999999, tier = HudNames.Tier.Figure }
+	return HudAmountRules.width(spec, V, px, true, widthAt, D)
+end
+-- SAVING OFF's tag (HudChips.tag with its icon): the icon alone in the tag, TightGap, then its words
+local SAVING_TAG = { icon = D.LabelTextSize + 2 * D.TagPaddingX, words = measure(V.SavingOff), gap = D.TightGap }
+
+-- the wide header's own width (the balance, the tab track, SAVING OFF), as MoonPanel's headerWidth adds it
 local function wideHeader(): number
 	local spacing = MoonLayout.trackSpacing(MODE.Wide, V, D)
 	local texts: { number } = {}
@@ -222,8 +231,8 @@ local function wideHeader(): number
 		texts[i] = measure(V["Tab_" .. tab])
 	end
 	local track = MoonLayout.trackWidth(texts, D.TargetHeight, spacing, spacing.padX)
-	local words = measure(V.ButtonText) + D.SectionGap + widthAt("9,999,999", D.TitleTextSize)
-	local saving = D.IconMedium + D.RowGap + measure(V.SavingOff)
+	local words = balanceAt(D.TitleTextSize)
+	local saving = SAVING_TAG.icon + SAVING_TAG.gap + SAVING_TAG.words
 	return words + V.HeaderGap + track + V.HeaderGap + saving + 2 * D.PanelPadding
 end
 
@@ -591,7 +600,7 @@ test("GOALS: no real goal name cuts at 844 x 390, 667 x 375, 640 x 360 or any wi
 	assert(checked > 0, "no name checked")
 end)
 
--- item 185: the compact header (MOON and the figure, the tab track, SAVING OFF) at Montserrat's widths stays inside the
+-- item 185: the compact header (the balance, the tab track, SAVING OFF) at Montserrat's widths stays inside the
 -- panel, and on the phone boards' 844 x 390 the track shows every tab without scrolling
 test("the compact header fits inside the panel; at 844 x 390 the whole tab track shows", function()
 	local spacing = MoonLayout.trackSpacing(MODE.Compact, V, D)
@@ -599,8 +608,8 @@ test("the compact header fits inside the panel; at 844 x 390 the whole tab track
 	for i, tab in string.split(V.Tabs, ",") do
 		texts[i] = measure(V["Tab_" .. tab])
 	end
-	local words = measure(V.ButtonText) + D.RowGap + widthAt("9,999,999", V.CompactFigureSize)
-	local saving = { icon = D.IconMedium, words = measure(V.SavingOff), gap = D.RowGap }
+	local words = balanceAt(V.CompactFigureSize)
+	local saving = SAVING_TAG
 	for _, sc in SCREENS do
 		local c = caseOf(sc)
 		if sc.h > sc.w or c.mode ~= MODE.Compact then
