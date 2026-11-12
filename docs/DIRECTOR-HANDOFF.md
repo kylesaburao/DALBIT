@@ -35,8 +35,8 @@ before delivery (brief 64 item 26).
    Next MOONLIGHT turn: gameplay's g4 HANMADANG DJ build, then b6's.
 3. **The Rust towers are LIVE in MOONLIGHT** (2026-11-12, main 95931259d plus the lift Kit key fix 173c6c0d9): every
    gate passed; Workspace 411,044 to 397,491 parts, Towers 86,767 to 73,214; backup deleted, hold cleared.
-4. **Next session, in order:** (a) brief 64 item 30, the user's findings: the stadium-to-towers interface (join the
-   buildings; a closed stadium with a door per tower, revising item 21), gaps in the ground round the towers, the Sky
+4. **Next session, in order:** (a) brief 64 item 30, the user's findings: the stadium-to-towers interface (item 21 not
+   delivered: join the buildings with no void; a closed stadium with a door per tower), gaps in the ground round the towers, the Sky
    Garden lift box rotated; (b) the deferred Play (b6's area file); (c) lift b4's and b5's holds (clash lands first:
    one cold cargo build).
 - **Paused until the next session:** D1a, the deploy driver (unless b6 says the turn needs it), b4's guards except tgt and

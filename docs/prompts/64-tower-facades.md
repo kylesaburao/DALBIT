@@ -202,10 +202,12 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     next session starts here, before the deferred Play:
     1. **Stadium to towers** ("There is no proper interface from the stadium to the towers, there's just an incomplete
        cutout which I assume must be some spatial guard preventing blocks - the buildings have to actually connect to
-       each other, and the stadium is an isolated enclosure with a door interface to the towers"). The captures show a
-       ragged opening between a tower and the roof, the stadium visible through an open, unframed gap from a tower's
-       ground level, and the copied roof-seat blocks sitting loose on the drum wall's top. This revises item 21's "cut at
-       the stadium": the towers and the stadium join as built, and the stadium stays closed with a door at each tower.
+       each other, and the stadium is an isolated enclosure with a door interface to the towers"; and: "Item 21 never said be lazy with
+       the connection and just leave a void gap"). The captures show a ragged opening between a tower and the roof, the
+       stadium visible through an open, unframed gap from a tower's ground level, and the copied roof-seat blocks sitting
+       loose on the drum wall's top. This is item 21 not delivered, not a change to it: item 21 asked for "sensible
+       architectural transition, not just a naive cut at plane" and designed terminations. The towers and the stadium
+       join with no void, and the stadium stays a closed enclosure with a door at each tower.
     2. **Gaps in the ground** around the new towers ("There's gaps in the ground around the new towers").
     3. **The Sky Garden lift** ("The sky garden elevator rotation is screwed up from the building"): the lift box stands
        rotated against its building (a lone dark box on the paving).
