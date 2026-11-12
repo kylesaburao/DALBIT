@@ -932,3 +932,11 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     content (ui-loop "no wasted space"): the preview and the item's text side by side, the name, the price and the
     actions grouped, buttons at house sizes, one PRIMARY, and no hint lines. A designer and judge redraw the Shop and
     PhoneItem item states first if the boards themselves draw this layout; the user sees the boards before the build.
+171. **The MOON currency shows as an icon** (the user, 2026-11-11: "Moon Currency name should be changed from \"MOON\" to
+    something else like a MOON icon"; answers "Every amount" and "Coin with crescent"):
+    - every amount of the currency shows the icon before its number instead of the word: the balance, prices,
+      rewards, pay, toasts, confirms and the before-and-after balance (for example [coin] 200);
+    - names and actions keep the word: the MOON panel and its button, GET MOON, MOON in plain sentences;
+    - the icon is a new round coin with a crescent on it, drawn in the house icon pipeline with the other HUD icons,
+      at text size (its height is the amount's cap height), in the amount's own colour, with an accessible name;
+    - it is a new image the user uploads (`USER_REQUIRED_ACTIONS.md`); until its id is set, amounts keep the word.
