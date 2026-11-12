@@ -12,7 +12,7 @@ use crate::error::Error;
 use crate::git::{Git, toplevel};
 use crate::holdreport::suite_reach;
 use crate::patterns::Patterns;
-use crate::py::path::join;
+use crate::py::path::{SEP, join};
 use crate::py::text::{decode, splitlines};
 use crate::reads::{Folder, Reader};
 use crate::suites::{build_suite, takes_kit};
@@ -72,13 +72,19 @@ impl Repo {
         Ok(Self { path, root, git, files })
     }
 
-    /// The suites, as run_suites.py discovers them: (name, command) in path order.
+    /// The suites, as run_suites.py discovers them, over the tree's files under studio/ ([`TREE_LISTING`]): a new test
+    /// file not yet added to git is a suite too, as the diff counts it changed. (name, command) in path order.
     ///
     /// # Errors
-    /// When git fails or a test file can't be read.
+    /// When a test file can't be read.
     pub fn suites(&self, p: &Patterns) -> Result<Vec<(String, String)>, Error> {
-        let studio = self.git.checked(&["ls-files", "--", STUDIO])?;
-        discover(p, &test_files(&splitlines(&studio)), &RepoFiles::new(&self.root))
+        let studio: Vec<&str> = self
+            .files
+            .iter()
+            .map(String::as_str)
+            .filter(|path| path.strip_prefix(STUDIO).is_some_and(|rest| rest.starts_with(SEP)))
+            .collect();
+        discover(p, &test_files(&studio), &RepoFiles::new(&self.root))
     }
 }
 
