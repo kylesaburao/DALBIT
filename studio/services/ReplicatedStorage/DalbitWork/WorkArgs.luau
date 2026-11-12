@@ -5,14 +5,12 @@
 -- ModuleScript at ReplicatedStorage.DalbitWork.WorkArgs.
 --
 --   WorkArgs.new(spec) -> Args   spec: { request (WorkNames.Request), panel (WorkNames.Panel), offer (WorkNames.Offer),
---       deckVerb (WorkNames.DeckVerb), pads (WorkConfig.Decks.Pads), maxTaps, maxText, separator } (each name table a
---       name -> name map)
+--       maxTaps, maxText, separator } (each name table a name -> name map)
 --   args.check(verb, a, b) -> act?   the act (a string key) the request counts as when its arguments are well formed:
 --       ClockIn (a: a chip id, text); ClockOut and Ready (none); Close (a: nil or a panel name); Do (a: an offer verb,
 --       b: the offer's id, text) counted per a; Hold (a: the Step offer verb, b: the offer's id, text: the hold-begin press of a held step); Match (a, b: whole numbers: a plate's and a ticket's id); Call (a: nil, a ring
 --       only, or a ticket's id); Mix (a: a list of at most maxTaps tap names, text; b: a method name, text); Assign (a: a whole number, b: a
---       grill key, text); Deck (a: a deck verb; b: Pad a pad name, Next a track key as text, Fade a finite number, else nil) counted per a, and a
---       Pad per its pad. Else nil. Text is a string of at most maxText characters. What a name or id means (is it a chip, a
+--       grill key, text). Else nil. Text is a string of at most maxText characters. What a name or id means (is it a chip, a
 --       tap, a method) is the handlers' to check against the config
 --   args.acts() -> { string }        every act check can return, for the limiter's gaps
 -- Types: Spec, Args.
@@ -22,8 +20,6 @@ export type Spec = {
 	request: { [string]: string },
 	panel: { [string]: string },
 	offer: { [string]: string },
-	deckVerb: { [string]: string },
-	pads: { string },
 	maxTaps: number,
 	maxText: number,
 	separator: string,
@@ -47,7 +43,7 @@ local function isWhole(value: unknown): boolean
 end
 
 function WorkArgs.new(spec: Spec): Args
-	local R, D = spec.request, spec.deckVerb
+	local R = spec.request
 	local sep = spec.separator
 
 	local function isText(value: unknown): boolean
@@ -70,21 +66,6 @@ function WorkArgs.new(spec: Spec): Args
 			end
 		end
 		return true
-	end
-
-	local function deck(a: unknown, b: unknown): string?
-		if not isName(D, a) then
-			return nil
-		end
-		local act = R.Deck .. sep .. (a :: string)
-		if a == D.Pad then
-			return if isText(b) and table.find(spec.pads, b :: string) ~= nil then act .. sep .. (b :: string) else nil
-		elseif a == D.Next then
-			return if isText(b) then act else nil
-		elseif a == D.Fade then
-			return if type(b) == "number" and b == b and math.abs(b) < math.huge then act else nil
-		end
-		return if b == nil then act else nil
 	end
 
 	local function check(verb: unknown, a: unknown, b: unknown): string?
@@ -111,24 +92,18 @@ function WorkArgs.new(spec: Spec): Args
 		elseif v == R.Assign then
 			return if isWhole(a) and isText(b) then v else nil
 		end
-		return deck(a, b)
+		return nil
 	end
 
 	local function acts(): { string }
 		local out: { string } = {}
 		for _, name in spec.request do
-			if name ~= R.Do and name ~= R.Deck then
+			if name ~= R.Do then
 				table.insert(out, name)
 			end
 		end
 		for _, name in spec.offer do
 			table.insert(out, R.Do .. sep .. name)
-		end
-		for _, name in D do
-			table.insert(out, R.Deck .. sep .. name)
-		end
-		for _, pad in spec.pads do
-			table.insert(out, R.Deck .. sep .. D.Pad .. sep .. pad)
 		end
 		return out
 	end

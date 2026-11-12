@@ -14,7 +14,7 @@
 --                                   does, else the seat is named WorkNames.SeatName (chip id, UserId) and no NPC steps
 --                                   aside; apart books it as another venue's seat, which never takes over the NPC's name
 --                                   (WorkRules.heir); then as clockIn, its deck started as the line's booking
---                                   (DeckRules.Booking: handed from its start, Decks). False when the player is on a shift or
+--                                   (DeckRules.Booking, Decks). False when the player is on a shift or
 --                                   the name is not to be had
 --   shifts.clockOut(player, line, why?)   the shift ended, the NPC back (or kept aside for a DJ seat still on the chip:
 --                                   WorkRules.heir), the uniform off; line shows on the player's State;

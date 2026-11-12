@@ -8962,8 +8962,8 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               item 148): a press in WORK joins the line through DeckHooks.line,
               never a clock-in, so the line is the only way to be hall DJ; the
               hall's claim (DeckHooks.hallClaimed), held while the players
-              hold the hall, only hands the deck to the mixer and turns DROP
-              off. The line counts a player in the hall
+              hold the hall, only hands the deck to the mixer. The line counts
+              a player in the hall
               while their character stands in the hall's music zone, by
               MusicRooms' own rule (the louder floor, then its room zones'
               Room<i> rects through RoomAt, else the floor's Rest, which for
@@ -9010,7 +9010,7 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               holds the decks after a turn and nobody is on them, called or
               waiting, the hall is released at the held deck's end
               (MixHallRelease): Playlists.release, and the claim is given
-              back, so DROP and the house's music rules return until the next
+              back, so the house's music rules return until the next
               take claims it again; a take while that release is pending calls
               it off.
               The line's cards (MixLineHud) stand at
@@ -9078,18 +9078,14 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               or a guest set pauses the line (LINE PAUSED, still joinable):
               the player on the decks finishes the turn and the guest DJs wait
               at the booth's two waiting spots until Hina is back on the deck
-              after the release. Decks (DalbitWork; DecksHud) still carries the
-              DECKS verbs NEXT, SKIP, the pads FILTER, ECHO and RISER (a RISER
-              landing within DropBeats of a phrase start pays a DJ DROP job)
-              and CROSSFADE (Decks.Fade 4 to 16 s, default 8; Playlists.fade and
-              the client's MusicFade), but no chip reaches them: the line
-              chip's deck is the mixer's for every seat. HYPE (a CLEAN at the
-              hall's decks, DeckHooks.hype) plays the licensed crowd cheer
+              after the release. Decks (DalbitWork) keeps who holds the line
+              chip's deck and fires HYPE: a CLEAN at the hall's decks
+              (DeckHooks.hype) plays the licensed crowd cheer
               (Kit.Sound.Assets.HypeCheer, asset 9120974708) through the hall's
-              zone (DecksCheer). DeckHooks (DalbitWork) is the one seam
-              other systems bind (played on a track change, padFired, stopped when a DJ stops, hype);
-              the MIX minigame (DalbitMix MixSession) binds it, and DecksHud
-              leaves a MixSlot under the plate for its client: zero height, growing to its content, its section hidden while empty, the plate refitting as it resizes.
+              zone (DecksCheer, which DecksHud runs on every client). DeckHooks
+              (DalbitWork) is the one seam other systems bind (stopped when a
+              DJ stops, line, remove, hype); the DJ line's mixer (DalbitMix's
+              Mix.server) binds it.
 Pay           Flat in every role: JOB 5 per job and SHIFT 50 once a shift has
               lasted Kit.Profile.Shift.MinMinutes (15) with MinJobs (3) jobs
               (Kit.Profile.Earn; both multiplied as play). FIRST SHIFT: the first

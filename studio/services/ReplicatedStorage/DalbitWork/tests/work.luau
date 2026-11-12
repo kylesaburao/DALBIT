@@ -399,20 +399,14 @@ test("heir: a seat apart never takes the NPC's name, in either order (catches th
 	end
 end)
 
-test("the line chip is the one deck chip, and CROSSFADE is its alone", function()
-	-- catches a deck reached other than through the DJ line (a chip with a deck that is not the line's), or a CROSSFADE
-	-- chip with no zone
+test("the line chip is the one deck chip", function()
+	-- catches a deck reached other than through the DJ line (a chip with a deck that is not the line's)
 	for _, chip in W.Chips do
 		if chip.deck ~= nil then
 			eq(chip.line, true, chip.id .. ": a deck chip is the DJ line's")
 		end
-		if chip.fade == true then
-			assert(chip.deck ~= nil, chip.id .. ": a CROSSFADE deck is a chip with a zone")
-		end
 	end
-	eq(chipOf(W.Chips, "HallDj").fade, true, "the hall keeps CROSSFADE")
-	eq(W.Decks.Fade.Least, 4, "4 to 16 s")
-	eq(W.Decks.Fade.Most, 16, "4 to 16 s")
+	eq(chipOf(W.Chips, "HallDj").deck ~= nil, true, "the hall's chip has a deck")
 end)
 
 test("clockIn refuses an entry the chip doesn't have or one held", function()
@@ -560,28 +554,12 @@ test("mix: the right taps and method; wrong taps look Off, a wrong method Cloudy
 end)
 
 -- ---------------------------------------------------------------- the decks
-test("decks: NEXT queues from the list and plays a lead before the end; a staff change clears it", function()
+test("decks: HYPE fires at most once each HypeGap", function()
 	local D = W.Decks
 	local deck = DeckRules.new()
-	local list = { "A", "B", "C" }
-	eq(DeckRules.queue(deck, "Z", list), false, "not on the list")
-	eq(DeckRules.queue(deck, "B", list), true)
-	eq(DeckRules.due(deck, 0, 100, 97, 2), nil, "three seconds left")
-	eq(DeckRules.due(deck, 0, 100, 98, 2), "B")
-	eq(deck.next, nil)
-	eq(DeckRules.seen(deck, "B"), false, "our own pick")
-	DeckRules.queue(deck, "C", list)
-	eq(DeckRules.seen(deck, "A"), true, "a change we did not make")
-	eq(deck.next, nil, "NEXT cleared")
-	local played, left = DeckRules.clock(10, 60, 40)
-	eq(played, 30)
-	eq(left, 30)
 	eq(DeckRules.hype(deck, 0, D), true)
 	eq(DeckRules.hype(deck, D.HypeGap - 1, D), false)
 	eq(DeckRules.hype(deck, D.HypeGap, D), true)
-	eq(DeckRules.pad(deck, "Filter", 0, D), true)
-	eq(DeckRules.pad(deck, "Filter", D.PadSeconds / 2, D), false, "still playing")
-	eq(DeckRules.pad(deck, "Nope", 0, D), false)
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
