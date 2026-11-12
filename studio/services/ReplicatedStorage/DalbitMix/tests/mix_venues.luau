@@ -4,7 +4,10 @@
 -- nobody carried), HANMADANG's is on with its zone, show id and plan from Kit.ShowVenues.hanmadang (its DJs booking beside the NPC
 -- DJ, its show deck published), ids are unique and no instance name is shared by two venues, and the stadium's booth stands between
 -- its set's two inner stands with the JOIN prompt on the floor in front of the stage, a guest on the inner stand of their deck's
--- side and the exit on the floor at the JOIN point. Each test names the
+-- side and the exit on the floor at the JOIN point. ECLIPSE's entry is off and comes after HANMADANG, with its zone Kit.ClubLife's
+-- SoundZone and its own names; MixVenues.clubBooth (on a fake plan and B2B, both facings, and on the real Kit) stands the DJ at
+-- B2B's Deck on the plinth facing the pit, a guest on the waiting spot of their deck's side (deck A's on Kit.ClubLife.Gear.Players'
+-- A end) and the JOIN point and exit on the lower floor in front of the console. Each test names the
 -- failure it catches. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitMix/tests/mix_venues.luau kit studio/npc/tests/kit.luau
 -- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau in studio/player/tests). It prints one line per test
@@ -180,6 +183,106 @@ test(
 		expect(stadium.booth(Plan, nil) == nil, "no show plan: no booth")
 	end
 )
+
+local clubKit = Kit.ClubLife
+local SOUTH = "south" -- Kit.ClubLife.Gear.Players' word for the low plan y end
+
+-- a guest's stand beside a booth's DJ on that side
+local function guestAt(booth: MixVenues.Booth, side: MixLineSpot.SideName): MixLineSpot.Stand
+	return MixLineSpot.stand(booth.stand, side, { side = booth.side :: number, rear = MixConfig.Handover.RearStuds })
+end
+
+test("ECLIPSE's entry is off, after HANMADANG, with its zone Kit's and its own names", function()
+	local club = MixVenues.find(entries, Id.Eclipse)
+	assert(club ~= nil, "no ECLIPSE entry")
+	expect(not club.enabled, "ECLIPSE is off: no runtime builds it")
+	expect(entries[#entries] == club and entries[#entries - 1].id == Id.Hanmadang, "ECLIPSE comes after HANMADANG")
+	for _, entry in MixVenues.enabled(entries) do
+		expect(entry.id ~= Id.Eclipse, "ECLIPSE among the enabled venues")
+	end
+	expect(club.zone == clubKit.SoundZone, "the club's zone is Kit.ClubLife.SoundZone")
+	expect(Kit.Sound.Playlists[club.zone] ~= nil, "the club's zone has a playlist")
+	expect(club.word == MixVenueNames.Word.Eclipse, "its screen word is its own")
+	expect(club.names.state == MixVenueNames.Eclipse.State, "its decks' state is its own")
+	expect(club.names.line == MixVenueNames.Eclipse.Line, "its line's strip is its own")
+	expect(club.names.audio == MixVenueNames.Eclipse.Audio, "its chain folder is its own")
+	expect(club.names.console == MixVenueNames.Eclipse.Console, "its console folder is its own")
+	expect(club.names.request == nil and club.names.rated == nil, "it uses the shared remotes")
+	expect(club.analysis == MixVenueNames.Analysis.Show, "the club reads Show/TrackData")
+	expect(club.presence == MixVenueNames.Presence.Room and club.show == nil, "the club's presence is the music rooms")
+	expect(not club.retiresNpc, "its DJs book beside the NPC DJ")
+	expect(club.showDeck, "its decks publish the show deck")
+	expect(club.djWord == MixVenueNames.DjWord.Eclipse, "its shift's word is its own")
+	expect(club.panelTitle == MixVenueNames.PanelTitle.Eclipse, "its DECKS title is its own")
+	expect(not club.hype, "a CLEAN at ECLIPSE has no HYPE")
+end)
+
+test(
+	"clubBooth on a fake plan: the stand at Deck on the plinth, guests on the waiting spots, JOIN and exit off the console",
+	function()
+		local plan = { DJ_CLUB = { 10, 20, 14, 40 }, Z_LOWER = 3, DJ_PLINTH = 1, AVATAR_H = 6 }
+		local gap = MixLineConfig.Prompt.FrontGap
+		-- facing -x: the console's pit-facing edge is its x0, the DJ's left the south
+		local west = { Deck = { 16, 30 }, Facing = { -1, 0 }, Wait = { { 16, 26 }, { 16, 34 } } }
+		local booth = MixVenues.clubBooth(plan, west)
+		near(booth.stand.DJ_SPOT[1], 16, "the stand's x")
+		near(booth.stand.DJ_SPOT[2], 30, "the stand's y")
+		near(booth.stand.DJ_FRONT[1], 15, "faces the pit (x)")
+		near(booth.stand.DJ_FRONT[2], 30, "faces the pit (y)")
+		near(booth.stand.Z_MAIN, 4, "the stand on the plinth")
+		near(booth.prompt[1], 10 - gap, "the prompt FrontGap off the console's pit-facing edge")
+		near(booth.prompt[2], 30, "the prompt on the deck's line")
+		near(booth.prompt[3], 3 + 6 / 2, "the prompt at a standing avatar's middle on the lower floor")
+		local left, right = guestAt(booth, MixLineSpot.Side.Left), guestAt(booth, MixLineSpot.Side.Right)
+		near(left.at[1], 16, "deck A's guest on the first waiting spot (x)")
+		near(left.at[2], 26, "deck A's guest on the first waiting spot (y)")
+		near(right.at[1], 16, "deck B's guest on the second waiting spot (x)")
+		near(right.at[2], 34, "deck B's guest on the second waiting spot (y)")
+		near(left.at[3], 4, "the guest on the plinth")
+		local exit = booth.exit
+		assert(exit ~= nil, "a seat end carries the player")
+		near(exit.at[1], booth.prompt[1], "the exit at the JOIN point (x)")
+		near(exit.at[2], booth.prompt[2], "the exit at the JOIN point (y)")
+		near(exit.at[3], 3, "the exit's feet on the lower floor")
+		near(exit.face[1], 16, "the exit faces the stand (x)")
+		near(exit.face[2], 30, "the exit faces the stand (y)")
+		-- facing +x: the edge is the console's x1
+		local east = MixVenues.clubBooth(plan, { Deck = { 8, 30 }, Facing = { 1, 0 }, Wait = { { 8, 34 }, { 8, 26 } } })
+		near(east.prompt[1], 14 + gap, "facing east, the prompt FrontGap off the console's x1")
+		near(east.stand.DJ_FRONT[1], 9, "facing east, the stand faces +x")
+		near(guestAt(east, MixLineSpot.Side.Left).at[2], 34, "facing east, deck A's guest on the first waiting spot")
+	end
+)
+
+test("ECLIPSE's booth on the real Kit: Kit.ClubLife.B2B's deck, deck A's guest on Gear.Players' A end", function()
+	local club = MixVenues.find(entries, Id.Eclipse)
+	assert(club ~= nil, "no ECLIPSE entry")
+	local booth = club.booth(Plan, nil)
+	assert(booth ~= nil, "the club has a booth with no show plan")
+	local b2b = clubKit.B2B
+	near(booth.stand.DJ_SPOT[1], b2b.Deck[1], "the stand at the deck (x)")
+	near(booth.stand.DJ_SPOT[2], b2b.Deck[2], "the stand at the deck (y)")
+	near(booth.stand.Z_MAIN, Plan.Z_LOWER + Plan.DJ_PLINTH, "the stand on the DJ plinth")
+	near(booth.stand.DJ_FRONT[1] - booth.stand.DJ_SPOT[1], b2b.Facing[1], "faces the booth's facing (x)")
+	near(booth.stand.DJ_FRONT[2] - booth.stand.DJ_SPOT[2], b2b.Facing[2], "faces the booth's facing (y)")
+	local pitX = (Plan.DANCE[1] + Plan.DANCE[3]) / 2
+	expect((booth.prompt[1] - b2b.Deck[1]) * (pitX - b2b.Deck[1]) > 0, "the JOIN point on the pit's side of the deck")
+	expect(
+		booth.prompt[1] < Plan.DJ_CLUB[1] or booth.prompt[1] > Plan.DJ_CLUB[3],
+		"the JOIN point off the console, on the floor"
+	)
+	local left, right = guestAt(booth, MixLineSpot.Side.Left), guestAt(booth, MixLineSpot.Side.Right)
+	for i = 1, 2 do
+		near(left.at[i], b2b.Wait[1][i], "deck A's guest on the first waiting spot")
+		near(right.at[i], b2b.Wait[2][i], "deck B's guest on the second waiting spot")
+	end
+	local aIsSouth = clubKit.Gear.Players.A == SOUTH
+	expect((left.at[2] < b2b.Deck[2]) == aIsSouth, "deck A's guest on Kit.ClubLife.Gear.Players' A end")
+	expect((right.at[2] < b2b.Deck[2]) ~= aIsSouth, "deck B's guest on the other end")
+	local exit = booth.exit
+	assert(exit ~= nil, "a seat end carries the player off the booth")
+	near(exit.at[3], Plan.Z_LOWER, "the exit on the lower floor")
+end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
