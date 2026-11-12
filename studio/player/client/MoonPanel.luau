@@ -422,7 +422,7 @@ function MoonPanel.new(
 	end
 
 	function p.contentChanged(state: State, sizing: MoonLayout.Sizing): boolean
-		if sizing == SIZING.Full or state.mode == MODE.Compact then
+		if sizing == SIZING.Full or (state.mode == MODE.Compact and sizing ~= SIZING.Content) then
 			return false
 		end
 		local now = boxSize(state)
@@ -520,6 +520,9 @@ function MoonPanel.new(
 			state.lanes = MoonLayout.columns(w, V)
 			if state.shown ~= nil then
 				shapeBox(tabBoxes[state.shown], sizing, true, 0, h - chrome)
+				-- a content tab's compact panel is as tall as its content (BC-MOON-6), never past the room
+				measured = boxSize(state)
+				h = MoonLayout.compactHeight(sizing, measured.Y, h, chrome)
 			end
 		end
 		state.panelW, state.bodyH = w, math.max(0, h - chrome)
