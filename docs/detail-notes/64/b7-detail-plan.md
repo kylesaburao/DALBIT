@@ -38,7 +38,8 @@ answers in brief 64 item 31.3 are settled and bind it.
   volumes, walk lanes, the show elements' bounds), builds per element with the cache, and is checked locally (coplanar,
   the park walk tests, the planting margin test). Only visible FAILs block. No fix-up loops.
 - **The expected diff** compares each element's output hash (b6). It will hold: the new elements; every `rooms`
-  element (the depth move); the park, terrace and tier elements whose plants, stones or jeongja change. Every other
+  element (the depth move); the park, terrace and tier elements whose plants, stones or jeongja change; the collar
+  elements holding the 82 piers and the plinth (T5). Every other
   element keeps its hash, and a test asserts it.
 - **Streaming:** the towers stand about 850 to 900 studs apart and the streaming radii are Roblox defaults
   (`docs/ops/release-check.md` "Settings"). All additions are Atomic, like the `detail` and `rooms` elements they sit
@@ -54,15 +55,15 @@ Glass, so every added piece behind or in front of tower glass is opaque.
 
 | Item | What | GUST | NEEDLE | SKY GATE |
 |---|---|---|---|---|
-| W1 | Deeper rooms: the lit panel moves from 1.0 to about 3.0 behind the glass (`ROOM_SET`); the backing stays | 0 | 0 | 0 |
-| W2 | A real blind (`TowerCanopy`) in each blind strip, in front of the room plane (35% of rooms) | 1,040 | 1,150 | 1,000 |
-| W3 | A partition or furniture silhouette (dark, opaque) between glass and panel in about a third of rooms, varied per room by the tower's seeded draws taken after the study's sequence ends | 1,000 | 1,100 | 950 |
+| W1 | Deeper rooms: `ROOM_SET` goes from 1.0 to 3.0, so the 0.5-deep lit panel sits 3.0 to 3.5 behind the glass, clear of the backing at 4.65, which stays | 0 | 0 | 0 |
+| W2 | A real blind (`TowerCanopy`, 0.3 thick) filling each blind's unlit strip at the top of its cell, its front at the lit panel's front plane (35% of rooms) | 1,040 | 1,150 | 1,000 |
+| W3 | A partition or furniture silhouette (dark, opaque) in about a third of rooms, standing between 0.75 and 2.75 behind the glass's back face (the free depth is 2.5), under the same set-back and stop-volume keep-outs as the rooms, varied per room by the tower's seeded draws taken after the study's sequence ends | 1,000 | 1,100 | 950 |
 | W4 | Loggias: opaque balustrade infill under the drawn rail, a door frame at the back where there is no hanji, a slab-edge fascia (about 6 per balcony; about 230, 170 and 120 balconies) | 1,380 | 1,020 | 720 |
 | W5 | Louvre stiles, 5 per louvre face (40, 64 and 48 faces) | 200 | 320 | 240 |
 | W6 | GUST: a sill at each tier's foot in each blade range, in the recess (2 x 76) | 152 | | |
-| W7 | NEEDLE: a closer over the 3-stud step at each course joint where the glass ring is uncapped (8 faces x 19 joints at most; only where no concrete covers it) | | 152 | |
-| W8 | SKY GATE: transoms in its open frames on the tteulsal module and at the 7 slice joints of the opening's inner faces | | | 164 |
-| | **Sum (estimates)** | **3,772** | **3,742** | **3,074** |
+| W7 | NEEDLE: a closer over the 3-stud step at each course joint where the glass ring is uncapped. 152 is the most (8 faces x 19 joints); it is built only where no concrete covers the step (the review's sample of the east face in the committed pages found 8 of 16 joints open), and only once the look confirms the ledge | | 152 | |
+| W8 | SKY GATE: transoms in its own open frames, on the tteulsal module (about 55 open frames, 2 to 3 each). None on the opening's inner faces, which are glass and verticals, not frames | | | 150 |
+| | **Sum (estimates)** | **3,772** | **3,742** | **3,060** |
 
 - **Not built** (items 4, 6, 15 and 31.3.3): per-floor slab lines or transoms, room-spacing mullions, any added grid
   on GUST or NEEDLE, more fine verticals on NEEDLE, split or thicker glass.
@@ -77,16 +78,16 @@ coursed blocks), 18 paving slabs (about 815 tiles), a 13-piece jeongja, 2-box te
 step lights. The six terraces have furniture but legless benches, bare planters and no Seats. GUST's and NEEDLE's
 planted steps are 8-part trees, seen from afar only.
 
-**SKY GATE park (about 2,770 parts, estimate):**
+**SKY GATE park (about 2,800 parts, estimate):**
 
 | Item | What | Parts |
 |---|---|---|
-| G1 | Stone coursing on the 48 terrace bodies (strips, as floor 181's 729 courses) | 729 |
-| G2 | Bamboo: leaning culms with node rings (item 31.3.1) | 1,100 |
+| G1 | Stone coursing on the 48 terrace bodies: one joint strip per course line per exposed face. 729 is the most, floor 181's course count for the same bodies; the generator's count replaces it | 729 |
+| G2 | Bamboo: the 414 culms lean (still one part each, net 0) and gain node rings, one per 10 studs of culm, where floor 181 has 2,232 at a finer pitch | 1,100 |
 | G3 | Paving joints, deck board joints, bed kerbs | 440 |
 | G4 | The jeongja with round posts and a tiled roof at the study's footprint and height (item 31.3.1), plus railing, 4 lanterns (`GardenLantern` Lights), tea table, 4 cushion Seats, brackets | 200 |
 | G5 | Rocks to 4 pieces each; moss pads at rocks and pine feet | 208 |
-| G6 | Posts on the two glass guards, pool coping, one seating wall with Seats along the garden walk, standing clear of the walls | 60 |
+| G6 | Posts on the two glass guards (about 26), pool coping, and one free-standing low seating wall with Seats on the bed side of the garden walk, at least 6 from the legs' faces, the core, the guards and every other wall, leaving the walk its full width | 60 |
 | G7 | 6 tower plates beside the telescopes; telescope detail | 36 |
 | G8 | Stair nosings and 6 step lights (`GardenStep` Lights) | 24 |
 | G9 | Pines with leaning, segmented trunks; shaped, toned stepping stones (item 31.3.1) | about 0 net |
@@ -115,16 +116,16 @@ boxes up to 870 long; the street entrance is an unframed 14 x 12 cut.
 | T1 | Entrance portal frame, threshold and lit head | each street entrance | 24 |
 | T2 | Pier base course, impost and 2 face joints | the 82 collar piers | 328 |
 | T3 | Plinth coping and joints at a 25 pitch | the plinth band, 0 to 12 | 230 |
-| T4 | Rafter ends under each collar eave | all three collars | 720 |
-| T5 | Chamfered edges on the collar's 82 piers and the plinth (item 31.3.2, "Chamfer them") | collar | 330 |
+| T4 | Rafter ends under each collar eave, one per 6 studs of the eave's flat runs (about 1,440 per tower) | all three collars | 720 |
+| T5 | Chamfered edges on the collar's 82 piers and the plinth (item 31.3.2, "Chamfer them"), as a game substitution in `trim`: each pier's box becomes a back box, a narrower front box and two wedges on its two outer vertical edges (4 parts, 3 more than today); each plinth segment a lower box and a wedge run along its top outer edge (2 more, about 30 segments per tower). The chamfer is 2 studs, b7's value | collar | 426 |
 | T6 | Rafter ends under GUST's junction roof eave | GUST 2,092 | 190 |
-| T7 | Tile ridge rolls on the band's giwa top | GUST 1,970; SKY GATE 1,700 | 400 |
+| T7 | Tile ridge rolls on the band's giwa top, one per 8 studs of the band's outline (about 1,600 each) | GUST 1,970; SKY GATE 1,700 | 400 |
 | T8 | Joint bands on the corner masses and leg ends facing the park and terraces, 1,690 to 2,400 | SKY GATE | 100 |
 | T9 | Terrace soffit ribs | SKY GATE's six terraces | 30 |
 | T10 | Lintel underside edge trim | SKY GATE 2,560 | 16 |
-| | **Sum (estimates)** | | **2,368** |
+| | **Sum (estimates)** | | **2,464** |
 
-- Per tower: GUST about 1,010, NEEDLE about 420, SKY GATE about 940.
+- Per tower: GUST about 1,042, NEEDLE about 452, SKY GATE about 970.
 - **Sequencing:** T1 to T5 touch the collar and the ground band, which b6's item 30 may change; they start after b6
   sends its item 30 file list. T6 to T10 start now.
 - **Not built:** hall glass mullions (a grid, item 31.3.3); hall ceiling beams and all hall interiors (item 32);
@@ -147,7 +148,10 @@ section 6 at delivery.
 
 - **b6:** item 30 and everything in `src/ground/`, `src/keep/`, `src/lower/opening.rs`, `src/run/band.rs`,
   `src/run/lifts.rs`, `src/game/ground*`, `src/game/park/lobby*`, `data/interface_rows.json`, `studio/lifts`.
-- **skygate-sky** (item 32): terrace lighting, bar and lounge furniture, signage, bins, drink ledges, lift lobby
+- **skygate-sky** (item 32): b7 sent it this plan's park and terrace list on 2026-11-12 (b7 keeps the benches, the
+  stools' Seats, the planters' soil and shrubs, deck joints, balustrade posts, the seating wall, the plates and the
+  telescopes, all in the plan the director approved; `fitout-brief.md` names only the benches, so the director aligns
+  it). skygate-sky's: terrace lighting, bar and lounge furniture, signage, bins, drink ledges, lift lobby
   furnishing, observation-deck fittings other than the plates and telescopes.
 - **The lobby and sky builders** (item 32): everything inside the halls and sky floors. b7 keeps the envelope:
   windows, rooms, trim, the pier chamfers.
@@ -156,14 +160,14 @@ section 6 at delivery.
 
 | | GUST | NEEDLE | SKY GATE | Sum |
 |---|---|---|---|---|
-| Windows | 3,772 | 3,742 | 3,074 | 10,588 |
-| Gardens | 1,090 | 240 | 3,626 | 4,956 |
-| Trim | 1,010 | 420 | 940 | 2,370 |
-| **Sum** | **5,872** | **4,402** | **7,640** | **17,914** |
+| Windows | 3,772 | 3,742 | 3,060 | 10,574 |
+| Gardens | 1,090 | 240 | 3,653 | 4,983 |
+| Trim | 1,042 | 452 | 970 | 2,464 |
+| **Sum** | **5,904** | **4,434** | **7,683** | **18,021** |
 
 All rows are estimates (a unit cost times a count read from the crate, the committed pages or the place). The
-generator's measured counts replace them before the MOONLIGHT turn; a measured total more than a tenth over 17,900
-goes to the director first. The place goes to about 415,400 of 750,000.
+generator's measured counts replace them before the MOONLIGHT turn; a measured total more than a tenth over the user's
+about 17,900 goes to the director first. The place goes to about 415,500 of 750,000.
 
 ## 8. Order and checks
 
