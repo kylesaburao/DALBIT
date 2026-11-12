@@ -1,11 +1,13 @@
-// Headless runner for facade-3d.html (the spec at sha256 SPEC_SHA256): runs the study's own geometry code (lines 67-804
-// verbatim, same line numbers), then the lit-room textures (819-842 verbatim, which consume rnd()) and the towers in
-// the study's build order, with an exact three.js r128 Matrix4 and stubs for the rest of three.js and the DOM.
+// Headless runner for facade-3d.html (the spec at recorder.js's SPEC_SHA256): runs the study's own geometry code (recorder.js's
+// GEOMETRY lines verbatim, same line numbers), then the lit-room textures (LIT_DEFS and LIT_CALLS verbatim, which consume
+// rnd()) and the towers in the study's build order, with an exact three.js r128 Matrix4 and stubs for the rest of
+// three.js and the DOM.
 // Usage: node harness.js <facade-3d.html> <out-dir>   (oracle/README.md)
 'use strict';
 const fs = require('fs'), vm = require('vm'), crypto = require('crypto');
-// The line ranges below and in recorder.js are this version's; another html is refused.
-const SPEC_SHA256 = '564d5323471d53a2ff45a4285060491552225603accf1be3ab3b69b783cf6b1f';
+// recorder.js holds the spec's sha256 and its line ranges; tris.js and rooms.js extend its report.
+require('./tris.js'); require('./rooms.js'); const rec = require('./recorder.js');
+const { SPEC_SHA256, GEOMETRY, LIT_DEFS, LIT_CALLS } = rec;
 const [SRC, OUT] = process.argv.slice(2);
 if (!SRC || !OUT) { console.error('usage: node harness.js <facade-3d.html> <out-dir>'); process.exit(2); }
 const TEXT = fs.readFileSync(SRC);
@@ -37,7 +39,7 @@ class Matrix4 {
   }
 }
 class Any { constructor() { } }
-// ceilingArt (line 790) writes its export data to the mesh's userData.
+// ceilingArt (line 1034) writes its export data to the mesh's userData.
 class Mesh { constructor() { this.userData = {}; } }
 const THREE = {
   Matrix4, CanvasTexture: Any, BufferGeometry: class { setAttribute() { } }, Float32BufferAttribute: Any,
@@ -54,13 +56,14 @@ const document = {
   getElementById: () => ({ textContent: '' }),
   createElement: () => { canv.push(ctx2d.fills); return { width: 0, height: 0, getContext: () => ctx2d }; }
 };
-const sandbox = { THREE, document, window: { THREE }, Math, console, Object, Array, JSON, Float32Array, Error };
+const sandbox = { THREE, document, window: { THREE }, Math, console, Object, Array, JSON, Float32Array, Int8Array, Uint8Array, Error };
 
 // ---- the study's code, padded so stack line numbers are the html's ----
-let code = '\n'.repeat(66) + line(67, 804) + '\n' + `
+let code = '\n'.repeat(GEOMETRY[0] - 1) + line(...GEOMETRY) + '\n' + `
 var renderer = { capabilities: { getMaxAnisotropy: function () { return 1; } } };
 var REC = __rec;
 REC.seedStart = seed;
+REC.specData = { SITES: SITES, STADIUM: STADIUM };
 var _push = Tower.prototype.push;
 Tower.prototype.push = function (mat) { REC.box(this, mat, _m.elements.slice()); return _push.call(this, mat); };
 var _blob = Tower.prototype.blob;
@@ -75,15 +78,14 @@ var _quad = quad;
 quad = function (b, p0, p1, p2, p3, uvs) { REC.quad(b); var at = REC.triBegin(b); var r = _quad.apply(null, arguments); REC.triEnd(b, at, uvs); return r; };
 var _tb = Tower.prototype.tb;
 Tower.prototype.tb = function (mat) { var b = _tb.call(this, mat); REC.buffer(this, mat, b); return b; };
-` + line(819, 837) + `
+` + line(...LIT_DEFS) + `
 var _lit = litTexture;
 litTexture = function (base, span, tones) { REC.litBegin(base, span, tones); var t = _lit(base, span, tones); REC.litEnd(); return t; };
-` + line(838, 842) + `
+` + line(...LIT_CALLS) + `
 REC.seedAfterLit = seed; REC.litFills = __ctx.fills;
 var order = ['generic', 'gate', 'gust', 'needle'], builds = { generic: buildGeneric, gate: buildGate, gust: buildGust, needle: buildNeedle };
 order.forEach(function (k) { var T = new Tower(); T.__name = k; REC.seedAt[k] = seed; builds[k](T); REC.towers[k] = T; REC.seedEnd[k] = seed; });
 })();`;
-require('./tris.js'); require('./rooms.js'); const rec = require('./recorder.js');
 rec.specSha256 = sha256;
 sandbox.__rec = rec; sandbox.__ctx = ctx2d; rec.ctx2d = ctx2d;
 vm.createContext(sandbox);

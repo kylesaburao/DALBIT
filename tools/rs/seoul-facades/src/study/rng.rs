@@ -1,5 +1,5 @@
-//! Ports the study's random numbers: `rnd` (html line 75), a 32-bit linear congruential generator over one global seed
-//! (set at line 74), which the lit-room textures draw from first, then the towers in the build order (wave 1, package
+//! Ports the study's random numbers: `rnd` (html line 77), a 32-bit linear congruential generator over one global seed
+//! (set at line 76), which the lit-room textures draw from first, then the towers in the build order (wave 1, package
 //! F1).
 
 use crate::names::StudyFn;

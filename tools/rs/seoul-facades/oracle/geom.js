@@ -1,11 +1,16 @@
 // Prints the study's derived massing numbers (tiers, plant floors, polygons, edge lengths) from its own helpers.
-// Usage: node geom.js <facade-3d.html>   (the spec at harness.js's SPEC_SHA256; oracle/README.md)
+// Usage: node geom.js <facade-3d.html>   (the spec at recorder.js's SPEC_SHA256; oracle/README.md)
 'use strict';
-const fs = require('fs'), vm = require('vm');
+const fs = require('fs'), vm = require('vm'), crypto = require('crypto');
+const { SPEC_SHA256 } = require('./recorder.js');
 const SRC = process.argv[2];
 if (!SRC) { console.error('usage: node geom.js <facade-3d.html>'); process.exit(2); }
-const L = fs.readFileSync(SRC, 'utf8').split('\n');
-const helpers = L.slice(71, 133).join('\n') + '\n' + L.slice(292, 304).join('\n');   // lines 72-133, 293-304
+const TEXT = fs.readFileSync(SRC);
+const sha256 = crypto.createHash('sha256').update(TEXT).digest('hex');
+if (sha256 !== SPEC_SHA256) { console.error('geom: ' + SRC + ' has sha256 ' + sha256 + ', not the spec ' + SPEC_SHA256); process.exit(2); }
+const L = TEXT.toString('utf8').split('\n');
+// the plan helpers (F to clipHP) and glassSlices and stack
+const helpers = L.slice(73, 142).join('\n') + '\n' + L.slice(407, 419).join('\n');   // lines 74-142, 408-419
 const sb = { Math, console, JSON, THREE: { Matrix4: function () { } } };
 vm.createContext(sb);
 vm.runInContext(helpers + `
@@ -16,7 +21,7 @@ function S(st) { return 'tiers ' + st.tiers.map(function (t) { return r2(t[0]) +
 console.log('== GUST');
 var B = [
   { w: 560, d: 430, y0: 0, y1: 680, rot: 0, tf: 12 }, { w: 530, d: 410, y0: 680, y1: 1340, rot: 30, tf: 11 },
-  { w: 495, d: 385, y0: 1340, y1: 2000, rot: 60, tf: 9 }, { w: 445, d: 340, y0: 2045, y1: 3000, rot: 90, tf: 8, mid: 1 }];
+  { w: 495, d: 385, y0: 1340, y1: 2000, rot: 60, tf: 9 }, { w: 445, d: 340, y0: 2092, y1: 3000, rot: 90, tf: 8, mid: 1 }];   // y0: buildGust's JT
 B.forEach(function (b, k) {
   b.poly = chamferRect(b.w, b.d, 0.15, b.rot);
   var yb = k === 0 ? 130 : (k === 3 ? b.y0 + 6 : b.y0), top = b.y1, bandY = top - 30, plantY = bandY - (k === 3 ? 56 : 28);

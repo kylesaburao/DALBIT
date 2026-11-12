@@ -1,5 +1,6 @@
 //! Shared by the integration tests: the fixture and data paths, their formats' names, JSON reading, the ceiling's
-//! run-length decoder and the spec's sha256.
+//! run-length decoder, the spec's sha256, and the bound and helper the ports' parity tests compare a built piece to a
+//! fixture's sample with ([`TOL`], [`assert_sample`]).
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
 
 use std::path::{Path, PathBuf};
@@ -15,6 +16,15 @@ pub const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/data");
 pub const PARK_FILE: &str = "park.json";
 /// The ceiling's run-length data (the spec's `var CEIL = '...';`).
 pub const CEIL_FILE: &str = "ceil.rle";
+/// The site data: `{"sites": <the spec's var SITES>, "stadium": <its var STADIUM>}` (the towers' sites, the stadium's
+/// envelope and landing pieces), each block as the harness's `spec-data.json` holds it.
+pub const SITE_FILE: &str = "site.json";
+/// The site data's blocks.
+pub const SITE_SITES: &str = "sites";
+/// The site data's stadium block.
+pub const SITE_STADIUM: &str = "stadium";
+/// The sha256 of the spec the data files were cut from, as `extract_spec_data` records it.
+pub const SPEC_FILE: &str = "spec.sha256";
 /// The lit-room grids' fixture (the harness's `rooms.json`).
 pub const ROOMS_FILE: &str = "rooms.json";
 /// A fixture's or an export's file extension.
@@ -64,6 +74,34 @@ pub mod field {
     pub const ROWS: &str = "rows";
 }
 
+/// Half a step of the export's 4 decimals: a fixture's sampled float is within this of the exact value it rounds.
+pub const EXPORT_HALF: f64 = 0.5e-4;
+/// Floating-point slack on a rounding bound.
+pub const SLACK: f64 = 1e-9;
+/// The plan's tolerance on a record (its section 1: the export rounds to 4 decimals), which every parity test holds a
+/// built piece's float to against a fixture's sampled record (boxes, triangles and blobs alike); it covers the
+/// export's rounding, [`EXPORT_HALF`].
+pub const TOL: f64 = 1e-4;
+
+/// The largest difference between a fixture's sampled floats (a JSON array: a box's `m`, a triangle's `pos`, `nor` or
+/// `uv`, a blob's `v`) and a built piece's; panics when their lengths differ.
+pub fn sample_diff(sample: &Value, built: &[f64]) -> f64 {
+    let want: Vec<f64> = sample
+        .as_array()
+        .unwrap_or_else(|| panic!("a sampled record is an array: {sample}"))
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .collect();
+    assert_eq!(want.len(), built.len(), "the sample's and the piece's float counts");
+    want.iter().zip(built).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max)
+}
+
+/// Panics, naming `what`, when a built piece's floats are farther than [`TOL`] from a fixture's sample.
+pub fn assert_sample(sample: &Value, built: &[f64], what: &str) {
+    let d = sample_diff(sample, built);
+    assert!(d <= TOL, "{what}: off by {d} (bound {TOL})");
+}
+
 /// The export's meta fields the fixture keeps.
 pub mod meta {
     /// The tower's study key.
@@ -84,17 +122,48 @@ pub mod meta {
     pub const MATERIALS: &str = "materials";
     /// The counts' triangle group (the records sit under `tris`).
     pub const TRIANGLES: &str = "triangles";
+    /// The tower's site: its plan centre and turn.
+    pub const SITE: &str = "site";
+    /// A site's plan centre (`SITES`' `c`).
+    pub const CENTRE: &str = "centre";
+    /// A site's turn about +y in degrees (`SITES`' `yaw`).
+    pub const YAW_DEGREES: &str = "yawDegrees";
+    /// Where the collar meets the stadium (`stadiumBay`'s result).
+    pub const COLLAR_BAY: &str = "collarBay";
+    /// NEEDLE's drum-side fin's foot (`null` on the other towers).
+    pub const FIN_FOOT: &str = "finFoot";
     /// Every field kept.
-    pub const KEPT: [&str; 8] = [
+    pub const KEPT: [&str; 11] = [
         TOWER,
         NAME,
         ORDER_INDEX,
         BUILD_ORDER,
         SEED_START,
         SEED_END,
+        SITE,
+        COLLAR_BAY,
+        FIN_FOOT,
         COUNTS,
         MATERIALS,
     ];
+}
+
+/// The spec's `SITES` fields (`data/site.json`'s `sites`, keyed by study tower).
+pub mod sites {
+    /// The plan centre.
+    pub const CENTRE: &str = "c";
+    /// The turn about +y, in degrees.
+    pub const YAW: &str = "yaw";
+}
+
+/// The spec's `STADIUM` fields the tests read (`data/site.json`'s `stadium`).
+pub mod stadium {
+    /// The roof's deck heights, a square grid about the root.
+    pub const GRID: &str = "grid";
+    /// The grid's half width in steps: it has `2 * half + 1` samples a side.
+    pub const HALF: &str = "half";
+    /// The keyed per-tower tables: today's joint blocks, the rig's portal columns and the roof's spines.
+    pub const PER_TOWER: [&str; 3] = ["joints", "columns", "spines"];
 }
 
 /// `rooms.json`'s fields.

@@ -1,8 +1,10 @@
-//! The fixture sampler (`sample_oracle`): cross-checks the study's exports against the node harness's output, then
-//! writes each tower's fixture and copies the lit-room grids.
+//! The fixture sampler (`sample_oracle`): cross-checks the study's exports against the node harness's output (every
+//! piece, each tower's seeds, site, collar bay and fin foot, and the lit-room grids cell for cell), then writes each
+//! tower's fixture and copies the lit-room grids.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod csv;
+mod study;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -12,7 +14,9 @@ use seoul_facades::SPEC_SHA256;
 use seoul_facades::names::StudyTower;
 use serde_json::{Map, Value, json};
 
-use super::support::{FIXTURES, JSON_EXT, ROOMS_FILE, field, meta, read_json, rooms, tower_fixture};
+use super::support::{
+    EXPORT_HALF, FIXTURES, JSON_EXT, ROOMS_FILE, SLACK, TOL, field, meta, read_json, rooms, tower_fixture,
+};
 use csv::{BoxRow, Rows, TriRow};
 
 /// Every `EVERY`th record of a key is sampled, and its last.
@@ -27,31 +31,35 @@ const BLOB_FLOATS: usize = 6;
 const AXES: usize = 3;
 const COLUMN_STRIDE: usize = 4;
 const TRANSLATION_AT: usize = 12;
-/// The plan's tolerance on a record (section 1: the export rounds to 4 decimals).
-const ORACLE_TOL: f64 = 1e-4;
-/// Half a step of the export's 4 decimals and of the harness csv's `toFixed(6)`. The csv holds a box's columns as
+/// Half a step of the harness csv's `toFixed(6)` (with the export's [`EXPORT_HALF`]). The csv holds a box's columns as
 /// sizes and unit vectors, so a matrix element rebuilt from them is off by up to `CSV_HALF * (1 + size)`; the export's
 /// element by `EXPORT_HALF`. A triangle's floats are in the csv as they are, so each is within
-/// `EXPORT_HALF + CSV_HALF` ([`TRI_BOUND`]).
-const EXPORT_HALF: f64 = 0.5e-4;
+/// `EXPORT_HALF + CSV_HALF` ([`TRI_BOUND`]), with [`SLACK`].
 const CSV_HALF: f64 = 0.5e-6;
-/// Floating-point slack on those bounds.
-const SLACK: f64 = 1e-9;
 /// The bound on a triangle's float: the export's and the csv's rounding.
 const TRI_BOUND: f64 = EXPORT_HALF + CSV_HALF + SLACK;
 /// The harness's per-tower seeds.
 const GROUPS_FILE: &str = "groups.json";
 const SEED_AT: &str = "seedAt";
 const SEED_END: &str = "seedEnd";
-/// The harness's rooms' record of the spec it ran.
-const ROOMS_SHA256: &str = "specSha256";
+/// The harness's record of the spec it ran (in `rooms.json`, `groups.json` and `spec-data.json`).
+const HARNESS_SHA256: &str = "specSha256";
 
 /// Cross-checks and writes every fixture.
 pub fn run(export: &Path, harness: &Path) {
     let room_text = std::fs::read_to_string(harness.join(ROOMS_FILE)).unwrap();
     let room_json: Value = serde_json::from_str(&room_text).unwrap();
-    assert_eq!(room_json[ROOMS_SHA256], SPEC_SHA256, "the harness ran the spec");
+    assert_eq!(room_json[HARNESS_SHA256], SPEC_SHA256, "the harness ran the spec");
     let groups = read_json(&harness.join(GROUPS_FILE));
+    assert_eq!(
+        groups[HARNESS_SHA256], SPEC_SHA256,
+        "the harness's groups are the spec's"
+    );
+    let spec_data = read_json(&harness.join(study::SPEC_DATA_FILE));
+    assert_eq!(
+        spec_data[HARNESS_SHA256], SPEC_SHA256,
+        "the harness's data blocks are the spec's"
+    );
     let mut rows = Rows::read(harness);
     for tower in StudyTower::BUILD_ORDER {
         let key = tower.as_str();
@@ -60,6 +68,7 @@ pub fn run(export: &Path, harness: &Path) {
         assert_eq!(m[meta::TOWER], key);
         assert_eq!(m[meta::SEED_START], groups[SEED_AT][key], "{key}: seedStart");
         assert_eq!(m[meta::SEED_END], groups[SEED_END][key], "{key}: seedEnd");
+        study::check_meta(key, m, &groups, &spec_data[study::SPEC_DATA_SITES]);
         let tags = cross_check(key, &exp, &mut rows);
         std::fs::write(tower_fixture(key), fixture(&exp, &tags)).unwrap();
     }
@@ -67,6 +76,7 @@ pub fn run(export: &Path, harness: &Path) {
         room_json[rooms::SEED_AFTER],
         groups[SEED_AT][StudyTower::BUILD_ORDER[0].as_str()]
     );
+    study::check_lit(&room_json, &read_json(&export.join(study::LIT_FILE)));
     std::fs::write(Path::new(FIXTURES).join(ROOMS_FILE), room_text).unwrap();
 }
 
@@ -142,7 +152,7 @@ fn cross_check(key: &str, exp: &Value, rows: &mut Rows) -> Tags {
                 .zip(&row.values)
                 .map(|(a, b)| (a - b).abs())
                 .fold(0.0, f64::max);
-            assert!(d <= ORACLE_TOL, "{key} {mat}: blob off by {d}");
+            assert!(d <= TOL, "{key} {mat}: blob off by {d}");
             worst_b = worst_b.max(d);
             n_blob += 1;
         }
@@ -165,12 +175,12 @@ fn box_error(e: &[f64], row: &BoxRow) -> (f64, f64, f64) {
     let mut worst = (0f64, 0f64, 0f64);
     for axis in 0..AXES {
         let t = (e[TRANSLATION_AT + axis] - row.centre[axis]).abs();
-        assert!(t <= ORACLE_TOL, "translation off by {t}");
+        assert!(t <= TOL, "translation off by {t}");
         worst.0 = worst.0.max(t);
         let column = &e[COLUMN_STRIDE * axis..COLUMN_STRIDE * axis + AXES];
         let size = column.iter().map(|v| v * v).sum::<f64>().sqrt();
         let s = (size - row.size[axis]).abs();
-        assert!(s <= ORACLE_TOL, "size off by {s}");
+        assert!(s <= TOL, "size off by {s}");
         worst.1 = worst.1.max(s);
         let bound = EXPORT_HALF + CSV_HALF * (1.0 + row.size[axis]) + SLACK;
         for (k, v) in column.iter().enumerate() {

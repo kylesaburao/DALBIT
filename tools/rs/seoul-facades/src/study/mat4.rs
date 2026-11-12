@@ -1,4 +1,4 @@
-//! Ports three.js r128's `Matrix4` as the study uses it (`_m` and `_t`, html line 134): `set`, `makeTranslation`,
+//! Ports three.js r128's `Matrix4` as the study uses it (`_m` and `_t`, html line 244): `set`, `makeTranslation`,
 //! `makeScale`, `makeRotationX`, `makeRotationY`, `makeRotationZ` and `multiply`, in three.js's operation order
 //! (wave 1, package F1).
 

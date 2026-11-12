@@ -1,4 +1,5 @@
-// The three lit-room textures (litTexture, html lines 819-836, called at 839-841) as cell grids, written to rooms.json.
+// The three lit-room textures (litCells and litTexture, html lines 1064-1092, called at 1095-1097) as cell grids, written
+// to rooms.json; sample_oracle checks them against the study's own grids (its export's lit.json) cell for cell.
 // harness.js wraps each litTexture call in litBegin/litEnd; every fillRect inside it arrives here with its fill style.
 // A grid is N rows of N cells, row r and column c as litTexture draws them. Each row is one string, one character a
 // cell: '.' unlit; else the letter 'a' + tone * 4 + slot, where tone is the index into that call's tones and slot is 0
@@ -7,7 +8,7 @@
 const fs = require('fs'), path = require('path');
 const rec = require('./recorder.js');
 
-// litTexture's grid and cell size (html line 820: `var N = 256, px = 8`).
+// litTexture's grid and cell size (html line 1078: `var N = 256, px = 8`).
 const N = 256, PX = 8;
 // The first lit letter, and the letters per tone (no blind, then blinds 2, 3 and 4).
 const FIRST = 'a'.charCodeAt(0), SLOTS = 4;

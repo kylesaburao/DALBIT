@@ -1,4 +1,4 @@
-//! Ports the sink's pushes (html lines 135 to 147): `Tower.prototype.bb`, `tb`, `push` (line 138, the box under the
+//! Ports the sink's pushes (html lines 245 to 257): `Tower.prototype.bb`, `tb`, `push` (line 248, the box under the
 //! current matrix), `boxW`, `blob` and `tree`, each raising `count` as the study does (wave 1, package F2).
 
 use super::Tower;
