@@ -305,21 +305,21 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 	}
 
 	local function ensure(name: string, entry: MixPanelLayout.Entry): Piece
-		local piece = pieces[name]
-		if piece ~= nil and entry.kind == Kind.Text and piece.tone ~= entry.tone then
+		local existing = pieces[name]
+		if existing ~= nil then
+			if entry.kind ~= Kind.Text or existing.tone == entry.tone then
+				return existing
+			end
 			-- a row whose tone changed with the mode (a track title is a Value on the tabs) is made again in its tone
-			piece.frame:Destroy()
+			existing.frame:Destroy()
 			pieces[name], frames[name] = nil, nil
-			piece = nil
 		end
-		if piece == nil then
-			piece = MixPanelMake.piece(name, entry, make)
-			piece.frame.Name = name
-			piece.frame.Parent = root
-			pieces[name] = piece
-			frames[name] = piece.frame
-			onCreate(name, piece.frame, entry)
-		end
+		local piece = MixPanelMake.piece(name, entry, make)
+		piece.frame.Name = name
+		piece.frame.Parent = root
+		pieces[name] = piece
+		frames[name] = piece.frame
+		onCreate(name, piece.frame, entry)
 		return piece
 	end
 
@@ -663,8 +663,16 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 	end
 
 	local function holdPad(name: string, on: boolean, touch: boolean)
-		held[name] = if on then true else nil
-		longPress[name] = if on and touch then true else nil
+		if on then
+			held[name] = true
+		else
+			held[name] = nil
+		end
+		if on and touch then
+			longPress[name] = true
+		else
+			longPress[name] = nil
+		end
 		paintRing(name)
 		renderPad(name)
 	end
