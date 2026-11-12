@@ -14,6 +14,9 @@
 --       -- nearest its stand's bearing (seoul_stadium_djgear's _counter), so its part's centre maps back to that stand
 --   StadiumDjStands.role(set, stand, stageSet, stageStand) -> Role
 --       -- the part of the light at (set, stand) for the stage (stageSet, stageStand)
+--   StadiumDjStands.roleAmong(set, stand, stageSet, stageStands) -> Role
+--       -- the same with several stands playing at the stage's set (a player DJ between two, brief 61 item 148): Play at
+--       -- any of them, else its part (Dark at that set with none playing listed: no stand there plays)
 -- spots is the venue plan's Production.Spots (SeoulShowPlan's). Owns no state.
 -- ModuleScript at ReplicatedStorage.DalbitClub.StadiumDjStands. Mirror of studio/club/client/StadiumDjStands.luau.
 
@@ -74,6 +77,13 @@ function StadiumDjStands.role(set: number, stand: number, stageSet: number, stag
 		return StadiumDjStands.ROLE.Idle
 	end
 	return if stand == stageStand then StadiumDjStands.ROLE.Play else StadiumDjStands.ROLE.Dark
+end
+
+function StadiumDjStands.roleAmong(set: number, stand: number, stageSet: number, stageStands: { number }): Role
+	if set ~= stageSet then
+		return StadiumDjStands.ROLE.Idle
+	end
+	return if table.find(stageStands, stand) ~= nil then StadiumDjStands.ROLE.Play else StadiumDjStands.ROLE.Dark
 end
 
 return table.freeze(StadiumDjStands)

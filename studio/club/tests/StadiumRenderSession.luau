@@ -268,6 +268,7 @@ local function loadSessionModules(K: World)
 	K.modules.StadiumFixtures = K.Mock.load(K.fixturesSrc, "StadiumFixtures", K.modules)
 	K.modules.DjLight = K.Mock.load(K.djLightSrc, "DjLight", K.modules)
 	K.modules.StadiumDjStands = require("../client/StadiumDjStands") -- pure: no Roblox API
+	K.modules["../DalbitMix/MixShowStands"] = require("../../services/ReplicatedStorage/DalbitMix/MixShowStands") -- pure
 	K.modules.StadiumDjLights = K.Mock.load(K.djLightsSrc, "StadiumDjLights", K.modules)
 	K.modules.RaveBuses = K.RaveBuses
 	K.modules.RigSession = K.Mock.load(K.rigSessionSrc, "RigSession", K.modules)

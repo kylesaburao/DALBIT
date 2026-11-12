@@ -20,6 +20,8 @@
 --   Runner.stop()                          -- removes the bodies and disconnects the signals; idempotent
 --   Runner.state() -> State                -- the play now, the set the stage stands at and the stand playing
 --   Runner.onStand(i) -> boolean           -- whether cast member i (1 the headliner) holds a stand now
+--   Runner.hold(on, spot?)                 -- the house hold while a player holds the decks (DjHold's machine; below)
+--   Runner.holding() -> string             -- the hold's phase now (DjHold.Phase)
 --
 -- Plays: the start play is o.track's index (trackIndex for a key; 1 with none, or warned when it names no track), and
 -- every change of track after it is the next play, whatever its key: the playlist shuffles, so a key's index says nothing
@@ -42,9 +44,18 @@
 -- ring, station the stand's index). A route whose paths can't be made warns and runs no swaps, as with no o.swap: the
 -- rest of the cast then has no body.
 -- Drops: each DJ on its stand but the one playing and those walking plays o.dropMove (a Kit value, the venue's Djs drop
--- move). enabled() is read again at each track change and drop: off, the event is ignored.
+-- move), adapters.play's speak telling whether it says its line (DjHold.speaks). enabled() is read again at each track
+-- change and drop: off, the event is ignored.
+-- The hold (brief 61 item 181; DjHold's phases and rules): hold(true, spot) finishes any walk, then the group walks to the
+-- main set (o.sets[1]) as a set change does, the DJs at spot.room's stands to their stand stepped spot.back studs away
+-- from the counter (against the set's Facing); the stage gives the main set and spot.stand (the player's), and the
+-- rotation, its swaps and the drop lines hold: a track change names the track alone. hold(false) finishes any walk and
+-- steps those DJs back onto their stands; the lines and the stage's stand playing come back at once, and the next track
+-- change is the next play from the held counter, walking to its run's set. The hold is Held once no walk is under way
+-- (a body with no walk adapter's done stays Holding, which behaves alike). A hold with no spot is warned and makes no room.
 -- Warnings go through adapters.warn, each reason at most once per runner (they repeat every track otherwise).
 -- ModuleScript at ServerScriptService.DalbitClub.VenueDjs. Mirror of studio/club/VenueDjs.luau.
+local DjHold = require("./DjHold")
 local DjRoster = require("./DjRoster")
 local DjRotation = require("./DjRotation")
 local DjSwapRoute = require("./DjSwapRoute")
@@ -57,6 +68,7 @@ local VenueDjs = {}
 
 local MODULE = "VenueDjs: "
 local HEADLINER = 1 -- cast index 1, on stand 1
+local MAIN_SET = 1 -- o.sets' first: the set the hold gathers the group at
 local FIRST_TRACK = 1
 
 VenueDjs.REASON = table.freeze({
@@ -69,6 +81,7 @@ VenueDjs.REASON = table.freeze({
 	UNKNOWN_TRACK = "the start track names an unknown key or an index that is not a positive integer",
 	NO_PATH = "no path for a DJ's walk to the other set: it is placed on its new stand",
 	NO_SWAPS = "the swap route can't be made: no swaps, the DJs on stage stay on and the rest are not spawned",
+	NO_HOLD_SPOT = "a hold named no spot: the DJs make no room and the stage keeps the stand playing",
 })
 
 -- a venue DJ set (the venue data's Sets entry, plan points): its id, number, the yaw its DJs face (radians from plan
@@ -103,7 +116,8 @@ export type Adapters<Look, Body> = {
 	-- sets body onto at, facing yaw, at once (it ends any walk the body is on)
 	place: (body: Body, at: Point, yaw: number) -> (),
 	face: (body: Body, yaw: number) -> (),
-	play: (body: Body, moveName: string) -> (),
+	-- plays moveName on body; speak: whether the DJ says its line with it
+	play: (body: Body, moveName: string, speak: boolean) -> (),
 	-- whether body is the DJ playing now (called only when that changes)
 	role: (body: Body, playing: boolean) -> (),
 	-- the set the stage stands at (its DjSet's Set number) and the stand playing there (called only when either changes)
@@ -136,10 +150,15 @@ export type Opts<Look, Body> = {
 	swap: Swap<Body>?,
 }
 export type State = { play: number, set: number, playing: number }
+-- where a hold puts the stage at the main set: the stand published for the player (its DJ front light), the stands whose
+-- DJs step back to make room, and how far, in studs
+export type HoldSpot = { stand: number, room: { number }, back: number }
 export type Runner = {
 	stop: () -> (),
 	state: () -> State,
 	onStand: (i: number) -> boolean,
+	hold: (on: boolean, spot: HoldSpot?) -> (),
+	holding: () -> string,
 }
 
 function VenueDjs.trackIndex(lists: { { string } }, key: string): number?
@@ -209,7 +228,24 @@ local function idleRunner(state: State): Runner
 		onStand = function(): boolean
 			return false
 		end,
+		hold = function() end,
+		holding = function(): string
+			return DjHold.Phase.Free
+		end,
 	}
+end
+
+-- where a DJ at stand stands at set: its stand, stepped back against the set's Facing when the hold's room names it
+local function placeAt(set: DjSet, stand: number, spot: HoldSpot?): Point
+	local p = set.Stands[stand]
+	if spot == nil or table.find(spot.room, stand) == nil then
+		return p
+	end
+	return { x = p.x - spot.back * math.cos(set.Facing), y = p.y - spot.back * math.sin(set.Facing), z = p.z }
+end
+
+local function samePoint(p: Point, q: Point): boolean
+	return p.x == q.x and p.y == q.y and p.z == q.z
 end
 
 -- what swaps need of the data: every set's slots' ways; nil and the reason when the route can't make them
@@ -305,6 +341,9 @@ local function connect<Look, Body>(o: Opts<Look, Body>, live: Live<Body>): Runne
 	local walking: { [number]: Walking } = {}
 	local stopped = false
 	local lastTrack: TrackId? = o.track
+	local phase = DjHold.Phase.Free
+	local spot: HoldSpot? = nil -- the hold's, while it holds
+	local stepped: { [number]: Point } = {} -- where a DJ stepped back from its stand stands
 
 	-- ends every walk under way at once, on its target and facing its set's way
 	local function finishWalks()
@@ -314,35 +353,61 @@ local function connect<Look, Body>(o: Opts<Look, Body>, live: Live<Body>): Runne
 		table.clear(walking)
 	end
 
-	-- every DJ on its stand at another set walks to the same stand at set
-	local function walkTo(set: number)
+	-- the hold's Arrived once no walk is under way
+	local function arrivedIfStill()
+		if next(walking) == nil then
+			phase = DjHold.step(phase, DjHold.Event.Arrived)
+		end
+	end
+
+	local function walkAlong(i: number, body: Body, path: { Point }, w: Walking)
+		walking[i] = w
+		ad.walkPath(body, path, function()
+			if stopped or walking[i] ~= w then
+				return -- superseded or stopped: the newer move owns the body
+			end
+			walking[i] = nil
+			ad.face(body, w.yaw)
+			arrivedIfStill()
+		end)
+	end
+
+	-- every DJ on its stand walks to its place at set (placeAt with room): from another set round the band, at set a step
+	local function walkTo(set: number, room: HoldSpot?)
 		local to = o.sets[set]
 		for i, body in live.bodies do
 			local stand, at = standOf(live, i)
-			if stand ~= nil and at ~= set then
-				local target = to.Stands[stand]
-				local path, why = DjRotation.bandPath(o.sets[at].Stands[stand], target, o.centre, cfg, o.djs.WalkVia)
-				if path == nil then
-					live.warnOnce(VenueDjs.REASON.NO_PATH .. " (" .. tostring(why) .. ")")
-					ad.place(body, target, to.Facing)
+			if stand ~= nil then
+				local off = stepped[i]
+				local from = if off ~= nil then off else o.sets[at].Stands[stand]
+				local target = placeAt(to, stand, room)
+				if target ~= to.Stands[stand] then
+					stepped[i] = target
 				else
-					local w: Walking = { at = target, yaw = to.Facing }
-					walking[i] = w
-					ad.walkPath(body, path, function()
-						if stopped or walking[i] ~= w then
-							return -- superseded or stopped: the newer move owns the body
-						end
-						walking[i] = nil
-						ad.face(body, w.yaw)
-					end)
+					stepped[i] = nil
+				end
+				local w: Walking = { at = target, yaw = to.Facing }
+				if at ~= set then
+					local path, why = DjRotation.bandPath(from, target, o.centre, cfg, o.djs.WalkVia)
+					if path == nil then
+						live.warnOnce(VenueDjs.REASON.NO_PATH .. " (" .. tostring(why) .. ")")
+						ad.place(body, target, to.Facing)
+					else
+						walkAlong(i, body, path, w)
+					end
+				elseif not samePoint(from, target) then
+					walkAlong(i, body, { target }, w)
 				end
 			end
 		end
 	end
 
-	-- the stage for the play now, given when it moved
+	-- the stage for the play now (the hold's stand for the player while frozen), given when it moved
 	local function passStage()
 		local set, stand = o.sets[state.set].Set, state.playing
+		if DjHold.frozen(phase) and spot ~= nil then
+			stand = spot.stand
+		end
 		if set ~= live.staged.set or stand ~= live.staged.stand then
 			live.staged.set, live.staged.stand = set, stand
 			ad.stage(set, stand)
@@ -373,6 +438,11 @@ local function connect<Look, Body>(o: Opts<Look, Body>, live: Live<Body>): Runne
 		if not changed then
 			return -- the first signal names the track playing
 		end
+		local effects: DjHold.Effects
+		phase, effects = DjHold.step(phase, DjHold.Event.Track)
+		if not effects.rotate then
+			return -- held: the track is the deck's, and the rotation waits
+		end
 		state.play += 1
 		if swaps ~= nil then
 			swaps.trackChanged()
@@ -382,7 +452,7 @@ local function connect<Look, Body>(o: Opts<Look, Body>, live: Live<Body>): Runne
 			live.warnOnce(tostring(why))
 		elseif run.set ~= state.set then
 			finishWalks()
-			walkTo(run.set)
+			walkTo(run.set, nil)
 			state.set = run.set
 			if swaps ~= nil then
 				swaps.setChanged(run.set)
@@ -397,11 +467,45 @@ local function connect<Look, Body>(o: Opts<Look, Body>, live: Live<Body>): Runne
 		if stopped or not ad.enabled() then
 			return
 		end
+		local speak = DjHold.speaks(phase)
 		for i, body in live.bodies do
 			if i ~= live.playingCast and walking[i] == nil and standOf(live, i) ~= nil then
-				ad.play(body, o.dropMove)
+				ad.play(body, o.dropMove, speak)
 			end
 		end
+	end
+
+	-- the group to the main set with the hold's room made
+	local function gather(at: HoldSpot?)
+		spot = at
+		finishWalks()
+		walkTo(MAIN_SET, at)
+		if state.set ~= MAIN_SET then
+			state.set = MAIN_SET
+			if swaps ~= nil then
+				swaps.setChanged(MAIN_SET)
+			end
+		end
+		arrivedIfStill()
+	end
+
+	local function hold(on: boolean, at: HoldSpot?)
+		if stopped then
+			return
+		end
+		if on and at == nil then
+			live.warnOnce(VenueDjs.REASON.NO_HOLD_SPOT)
+		end
+		local effects: DjHold.Effects
+		phase, effects = DjHold.step(phase, if on then DjHold.Event.Hold else DjHold.Event.Release)
+		if effects.gather then
+			gather(at)
+		elseif effects.restore then
+			finishWalks()
+			walkTo(state.set, nil)
+			spot = nil
+		end
+		passStage()
 	end
 
 	local disconnects = { ad.trackChanged(onTrack), ad.onDrop(onDrop) }
@@ -410,7 +514,7 @@ local function connect<Look, Body>(o: Opts<Look, Body>, live: Live<Body>): Runne
 		table.insert(
 			disconnects,
 			o.swap.clock(function(left: number?, now: number)
-				if lastTrack ~= nil then
+				if lastTrack ~= nil and not DjHold.frozen(phase) then
 					running.clock(left, now)
 				end
 			end)
@@ -440,6 +544,10 @@ local function connect<Look, Body>(o: Opts<Look, Body>, live: Live<Body>): Runne
 		end,
 		onStand = function(i: number): boolean
 			return live.bodies[i] ~= nil and standOf(live, i) ~= nil
+		end,
+		hold = hold,
+		holding = function(): string
+			return phase
 		end,
 	}
 end

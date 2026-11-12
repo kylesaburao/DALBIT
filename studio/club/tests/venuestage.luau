@@ -2,9 +2,9 @@
 -- Offline tests of the stadium's crowd and DJs in VenueStage (studio/club/VenueStage.luau): the real VenueStage, VenueDance,
 -- ClubDance, ClubLifeSpeech, DanceCrowd, DanceTempo, NpcBody, VenueCrowd, VenueDjs, VenueRun, VenueGeometry and ClubLifeVenue over the real
 -- Kit.ShowVenues.hanmadang, SeoulPlan and DJ looks, every Roblox call a fake. Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/venuestage.luau kit studio/npc/tests/kit.luau studio/club/VenueStage.luau studio/npc/NpcBody.luau studio/club/ClubDance.luau studio/club/VenueDance.luau studio/club/ClubLifeSpeech.luau studio/club/ClubLifeSpots.luau
--- The Luau command line can't give a required module globals (studio/npc/tests/kit.luau), so VenueStage, NpcBody, ClubDance,
--- VenueDance, ClubLifeSpeech and ClubLifeSpots come in as text and load here behind a fake environment; `task` is a scheduler the tests pump, the walks are
+--     python3 studio/gates/luau_bundle.py studio/club/tests/venuestage.luau kit studio/npc/tests/kit.luau studio/club/VenueStage.luau studio/npc/NpcBody.luau studio/club/ClubDance.luau studio/club/VenueDance.luau studio/club/ClubLifeSpeech.luau studio/club/ClubLifeSpots.luau studio/club/VenueStageParts.luau studio/club/VenueStageDjActs.luau studio/club/VenueStageSwaps.luau studio/club/VenueStageMix.luau studio/club/VenueStageDjs.luau studio/club/VenueStageCrowd.luau studio/club/VenueStageSetup.luau
+-- The Luau command line can't give a required module globals (studio/npc/tests/kit.luau), so VenueStage, its parts (STAGE_PARTS,
+-- in the command's order), NpcBody, ClubDance, VenueDance, ClubLifeSpeech and ClubLifeSpots come in as text and load here behind a fake environment; `task` is a scheduler the tests pump, the walks are
 -- NpcWalk's fake (they end when a test lets them, or when their keep answers false), and the music is the tests' own: a
 -- track number, a place and a queue of beat events read on each tick of VenueSignals' fake clock. The crowd is off but in
 -- the tests that say so (o.crowd). Left for Play: the real AlignOrientation, a pair's turn, the sticks in the hands, the
@@ -12,6 +12,17 @@
 -- back, and the thrown stick's flight.
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsHostSrc, stageSrc, bodySrc, danceSrc, venueDanceSrc, speechSrc, spotsSrc = ...
+local partSrcs = { select(9, ...) }
+-- VenueStage's parts, each required by the ones after it
+local STAGE_PARTS = table.freeze({
+	"VenueStageParts",
+	"VenueStageDjActs",
+	"VenueStageSwaps",
+	"VenueStageMix",
+	"VenueStageDjs",
+	"VenueStageCrowd",
+	"VenueStageSetup",
+})
 local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
 local Claims = require("../../npc/Claims")
 local ClubCrowdThrow = require("../ClubCrowdThrow")
@@ -749,7 +760,7 @@ local function start(opts: any?): any
 		["./ClubLifeNames"] = ClubLifeNames,
 		["./ClubLifeRules"] = ClubLifeRules,
 	})
-	local Stage = load(stageSrc, "VenueStage", {
+	local stageRequires: { [string]: any } = {
 		-- ClubDance.start's, required as it runs
 		DanceTempo = DanceTempo,
 		ClubCues = ClubCues,
@@ -856,7 +867,12 @@ local function start(opts: any?): any
 				return h.signal
 			end,
 		},
-	})
+	}
+	-- VenueStage's parts, each loaded with the requires before it; VenueStage loads last, so its requires stay bound
+	for i, name in STAGE_PARTS do
+		stageRequires["./" .. name] = load(partSrcs[i], name, stageRequires)
+	end
+	local Stage = load(stageSrc, "VenueStage", stageRequires)
 
 	-- the dancers on the floor now
 	function h.dancers(): number
@@ -900,7 +916,7 @@ local function start(opts: any?): any
 		owner.Parent = nil
 		h.pump()
 	end
-	Stage.start(owner, entry)
+	h.handle = Stage.start(owner, entry)
 	return h
 end
 
@@ -1916,6 +1932,86 @@ test("a door not found is warned once and the swap still walks", function()
 	h.tick()
 	h.frame(1)
 	check(moved(h, coming, spot), "it set off")
+end)
+
+-- the house hold's spot (VenueDjs.HoldSpot): the player's stand, room made at stands 2 and 3, the tests' own step back
+local HOLD_SPOT = table.freeze({ stand = 2, room = table.freeze({ 2, 3 }), back = 1.5 })
+local DECK_KEY = "DeckTrack" -- the deck's track on air, a key of the tests' own
+-- a deck's Playing on air at pos (DeckPlaying's shape)
+local function onAir(pos: number): any
+	return { key = DECK_KEY, pos = pos, now = 0, paused = false, length = 100, start = -pos, nextStart = nil }
+end
+
+test("a hold: the DJs dance the drop and say no line, the stage shows the player's stand at the main set", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	h.handle.hold(true, function(): any
+		return onAir(0)
+	end, HOLD_SPOT)
+	h.landAll()
+	local ATTR = Kit.ShowVenueAttr
+	eq(h.configAttrs[ATTR.DjSet], VENUE_SETS[1].Set, "the main set's plan number")
+	eq(h.configAttrs[ATTR.DjStand], HOLD_SPOT.stand, "the player's stand")
+	local npc = h.bodies[HYPE[1]]
+	local loaded = #npc.animator.tracks
+	table.insert(h.events, DROP)
+	h.tick()
+	eq(#h.said, 0, "no line while held")
+	eq(#npc.animator.tracks, loaded + 1, "the drop move still plays")
+	h.track += 1
+	h.tick()
+	eq(h.configAttrs[ATTR.DjStand], HOLD_SPOT.stand, "the zone player's change is not on air: the stage holds")
+	h.handle.hold(false)
+	h.tick() -- the zone player on air again: the next play
+	h.landAll()
+	h.tick()
+	table.insert(h.events, DROP)
+	h.tick()
+	check(#h.said > 0, "the lines come back after the hold")
+	eq(#h.warnings, 0, "no warning: " .. table.concat(h.warnings, "; "))
+end)
+
+test("a hold's music on air: the drops follow the source's track, nothing while it gives none", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	local air: any = nil
+	h.handle.hold(true, function(): any
+		return air
+	end, HOLD_SPOT)
+	h.landAll()
+	local asks, cues = h.trackAsks, #h.cues
+	h.tick()
+	eq(h.trackAsks, asks, "no beat while the source gives nothing, never the zone player's")
+	air = onAir(10)
+	table.insert(h.events, DROP)
+	h.tick()
+	eq(#h.cues, cues + 1, "the drop fires")
+	eq(h.cues[#h.cues].track, DECK_KEY, "on the deck's track")
+	h.handle.hold(false)
+	h.tick()
+	eq(h.cues[#h.cues].track, DECK_KEY, "no new drop yet")
+	table.insert(h.events, DROP)
+	h.tick()
+	eq(h.cues[#h.cues].track, h.key(), "the zone player's track again")
+end)
+
+test("a hold naming no music on air is warned once, and the beat stays the zone player's", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	h.handle.hold(true, nil, HOLD_SPOT)
+	table.insert(h.events, DROP)
+	h.tick()
+	eq(h.cues[#h.cues].track, h.key(), "the zone player's track")
+	local found = 0
+	for _, line in h.warnings do
+		if string.find(line, "no music on air", 1, true) ~= nil then
+			found += 1
+		end
+	end
+	eq(found, 1, "warned once")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

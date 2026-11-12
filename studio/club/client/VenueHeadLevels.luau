@@ -16,7 +16,7 @@
 --     deps.tempo         hand tempos by track key (Kit.ClubLife.Tempo); a track with none takes BeatMap.meanBpm of its
 --                        analysis
 --     deps.cues          the heads' cue list maker (RaveShow.trackCues of the venue's Show.Cues), asked once a track
---     deps.flashMaxRate  the venue's Show.Flash.MaxRate: no head flashes more often
+--     deps.flashMaxRate  the venue's Show.Flash.MaxRate: no head flashes more often, in wall time (write's speed)
 --     deps.emitters      the venue session's flash limiter state (FlashGuard.emitters): each head is its own emitter, its
 --                        key FlashGuard.emitterKey(the heads family, N), made once per head (brief 55 items 6, 7 and 23)
 --     deps.calmRate      the venue's Show.Flash.CalmRate: the beat is counted half time while faster
@@ -24,14 +24,17 @@
 --     deps.warn          prints one warning line (Roblox's warn at runtime); each reason warned once per track
 --     deps.momentFactor  the circle's turn over the lap's for the moment's lap (StadiumMoments.factor, ClubRave.momentFactor);
 --                        nil: 1, the cap's own lap
---   VenueHeadLevels.write(h, bus, trackKey, songTime, swell, calm, event)
+--   VenueHeadLevels.write(h, bus, trackKey, songTime, swell, calm, event, speed?)
 --     this frame's head levels on bus.heads[N] and bus.headWhite[N] for N = 1 .. deps.heads: the cones' level and
 --     white unless the level's fixtures take the wash's accent and the head's group the room's accent (RaveRigCones'
 --     rule). swell, the music's loudness share (0 .. 1; the venue session's last frame energy), is the swell a track
 --     section with no cue (MAIN) scales its flash peak by. Every head holds the cones' Glow, white, steady (nothing
 --     flashing): with calm (the player's reduce motion), with no logged analysis or tempo for the track (warned), and
 --     on a frame the cones give no look. No track: every head 0 (the venue session gives no heads either). event, the
---     venue's own event (VenueEvent), takes the level to Event by ECLIPSE's rule (ClubRave.level)
+--     venue's own event (VenueEvent), takes the level to Event by ECLIPSE's rule (ClubRave.level). speed, the music's
+--     PlaybackSpeed (nil: 1), scales the song-time flash cap: above 1 the heads' limiters and the cones' grid count
+--     deps.flashMaxRate / speed a song second, so no head flashes more often than deps.flashMaxRate a wall second; at
+--     or below 1 the cap is deps.flashMaxRate a song second, as at speed 1
 --   VenueHeadLevels.level(h) -> string?
 --     the last write's level: ClubRave.EVENT, RAVE or CLUB; nil with none (no write yet, no track, no grid, reduce motion)
 --   VenueHeadLevels.state(h) -> ClubRave.State?
@@ -40,8 +43,9 @@
 --     the level's FlashBoost while a head flash shows, nil otherwise or at Club: ECLIPSE's FlashBoost, on levels only, so
 --     no new onset. baseline true (a BASELINE frame): FlashOn seconds from each new flash key of the heads' own State
 --     (RaveRigCones' rule, on the grid the flash cap counts; a drop's own flash too, as the heads' levels stop at 1 here),
---     each head's through its own limiter (FlashGuard.emitter at deps.flashMaxRate on the song time; a head refused shows
---     no flash for that key), while any head's flash shows: every head takes the one boost (StadiumRig, StadiumHeadCap).
+--     each head's through its own limiter (FlashGuard.emitter on the song time at write's cap for its speed; a head
+--     refused shows no flash for that key), while any head's flash shows: every head takes the one boost (StadiumRig,
+--     StadiumHeadCap).
 --     baseline false (a scene's frame): while hit, the frame's accepted heads' hit (VenueColours), so a scene's steady
 --     head never pulses on the grid
 --   VenueHeadLevels.headFlashing(h, n) -> boolean
@@ -200,8 +204,15 @@ function VenueHeadLevels.flashBoost(h: Levels, baseline: boolean, hit: boolean):
 	return if on then h.boost else nil
 end
 
--- each head's flash window from the heads' State s (the header's); a seek back ends one that stands ahead of the song
-local function followFlash(h: Levels, s: ClubRave.State, songTime: number)
+-- the song-time flash cap at PlaybackSpeed speed (nil: 1): rate / speed above 1, so the wall-time rate stays rate; at or
+-- below 1 rate itself, so a slow deck never loosens the cap
+local function songRate(rate: number, speed: number?): number
+	return if speed ~= nil and speed > 1 then rate / speed else rate
+end
+
+-- each head's flash window from the heads' State s (the header's) under the song-time cap rate; a seek back ends one
+-- that stands ahead of the song
+local function followFlash(h: Levels, s: ClubRave.State, songTime: number, rate: number)
 	local key, drop = s.flashKey, h.headCues.sec.dropAt
 	local deps = h.deps
 	local flashOn, ends, shows = deps.flashOn, h.flashEnds, h.headFlash
@@ -209,7 +220,7 @@ local function followFlash(h: Levels, s: ClubRave.State, songTime: number)
 	h.flashKey, h.flashDrop = key, drop
 	local any = false
 	for n, limiterKey in h.keys do
-		if fresh and FlashGuard.emitter(deps.emitters, limiterKey, songTime, deps.flashMaxRate) then
+		if fresh and FlashGuard.emitter(deps.emitters, limiterKey, songTime, rate) then
 			ends[n] = songTime + flashOn
 		end
 		local on = songTime < ends[n] and songTime >= ends[n] - flashOn
@@ -258,7 +269,8 @@ function VenueHeadLevels.write(
 	songTime: number,
 	swell: number,
 	calm: boolean,
-	event: boolean
+	event: boolean,
+	speed: number?
 )
 	local deps = h.deps
 	local P, heads = deps.params, deps.heads
@@ -279,12 +291,13 @@ function VenueHeadLevels.write(
 	f.b, f.beatLen, f.pos = (songTime - grid.anchor) / grid.beatLen, grid.beatLen, songTime
 	h.beat = math.floor(f.b)
 	f.breath, f.base, f.phraseBase = swell, GRID_BASE, GRID_BASE
-	f.unison, f.forced, f.n, f.fastest = nil, nil, heads, 1 / deps.flashMaxRate
+	local rate = songRate(deps.flashMaxRate, speed)
+	f.unison, f.forced, f.n, f.fastest = nil, nil, heads, 1 / rate
 	f.factor = if deps.momentFactor ~= nil then deps.momentFactor else OWN_LAP
 	local s = RaveHeadCues.frame(h.headCues, grid.cues, P, f)
 	local L = s.L
 	h.boost = if L ~= nil then L.FlashBoost else nil
-	followFlash(h, s, songTime)
+	followFlash(h, s, songTime, rate)
 	h.lasersTake = L == nil or L.fixtures.Lasers == true
 	if s.coneLook == nil and s.momentBlend == nil then
 		steady(bus, heads, glow)

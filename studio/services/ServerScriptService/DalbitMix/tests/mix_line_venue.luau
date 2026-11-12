@@ -1,0 +1,305 @@
+--!strict
+-- Offline test of what a venue other than the hall changes on the DJ line's server (brief 61 items 146 to 148; DalbitMix/MixLine.luau,
+-- MixLineApply.luau and MixLinePublish.luau over the real rules): the seat flags (deps.retiresNpc false books every DJ beside the chip's
+-- NPC DJ and apart, so no seat of it takes over the NPC's name; nil keeps the hall's first DJ retiring it, its seats not apart), the one carry-off rule (any seat end leaves the booth: deps.carryOff gets
+-- exactly the players whose seat went from held to Off, however it ended) and the owns filter (each player's own attributes come
+-- from the one line that owns them, LineVenue naming the line that holds them; the old owner's release clears what it wrote). Stub decks, a stub shift book, a stub clock and
+-- stand-in attribute holders. Each test names the failure it catches. Run from the repo root:
+--     luau studio/services/ServerScriptService/DalbitMix/tests/mix_line_venue.luau
+-- It prints one line per test and the totals; it exits with an error when a test fails.
+local MixConfig = require("../../../ReplicatedStorage/DalbitMix/MixConfig")
+local MixLineNames = require("../../../ReplicatedStorage/DalbitMix/MixLineNames")
+local MixLineRules = require("../../../ReplicatedStorage/DalbitMix/MixLineRules")
+local MixNames = require("../../../ReplicatedStorage/DalbitMix/MixNames")
+local MixVenueNames = require("../../../ReplicatedStorage/DalbitMix/MixVenueNames")
+local MixLine = require("../MixLine")
+local MixLinePublish = require("../MixLinePublish")
+
+local Deck, Mine = MixNames.Deck, MixLineNames.Mine
+local LineVenue = MixVenueNames.Attr.LineVenue
+local Off = MixLineRules.SeatPhase.Off
+
+local passed, failed = 0, {}
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(function()
+		fn()
+	end)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function expect(ok: boolean, what: string)
+	if not ok then
+		error(what, 2)
+	end
+end
+
+local DJ, GUEST = 1, 5
+local PLAYERS = { DJ, GUEST }
+
+type Rig = {
+	line: MixLine.MixLine,
+	retired: { boolean }, -- each seat's retireNpc, in order
+	apart: { boolean }, -- each seat's apart, in order
+	carried: { number }, -- each carry-off, in order
+}
+
+type Opts = {
+	retiresNpc: boolean?,
+	publish: ((strip: any, mine: any, panel: any) -> ())?,
+}
+
+local function newRig(o: Opts): Rig
+	local retired: { boolean } = {}
+	local apart: { boolean } = {}
+	local carried: { number } = {}
+	local now = 1000
+	local decks: MixLine.Decks = {
+		take = function()
+			return true
+		end,
+		setOwners = function() end,
+		lockHandover = function() end,
+		lockIdle = function() end,
+		capLock = function() end,
+		fadeToHouse = function() end,
+		release = function() end,
+		endsAt = function()
+			return nil
+		end,
+		louder = function()
+			return Deck.A
+		end,
+		heldDeck = function()
+			return nil
+		end,
+		airDeck = function()
+			return Deck.A
+		end,
+		trackOf = function()
+			return nil
+		end,
+		destroy = function() end,
+	}
+	local line = MixLine.new({
+		decks = decks,
+		hooks = {
+			seat = function(_id, _chip, retireNpc, isApart)
+				table.insert(retired, retireNpc)
+				table.insert(apart, isApart)
+				return true
+			end,
+			unseat = function() end,
+			job = function()
+				return true
+			end,
+			busy = function()
+				return true
+			end,
+			may = function()
+				return true
+			end,
+		},
+		outcomes = { Completed = "Completed", Forfeit = "Forfeit", Left = "Left" },
+		pay = {
+			shift = function()
+				return 0
+			end,
+			job = function()
+				return 0
+			end,
+		},
+		chipId = "ChipId",
+		lineWord = "ChipWord",
+		now = function()
+			return now
+		end,
+		nameOf = tostring,
+		bump = function()
+			return true
+		end,
+		setRated = function() end,
+		crowd = function() end,
+		distanceToSpot = function()
+			return MixConfig.Afk.StandRadiusStuds + 1
+		end,
+		publish = if o.publish ~= nil then o.publish else function() end,
+		say = function() end,
+		retiresNpc = o.retiresNpc,
+		carryOff = function(id)
+			table.insert(carried, id)
+		end,
+	})
+	return { line = line, retired = retired, apart = apart, carried = carried }
+end
+
+local function take(rig: Rig, id: number)
+	rig.line.setInHall(id, true)
+	rig.line.join(id)
+	rig.line.takeDecks(id)
+end
+
+local function backToBack(rig: Rig)
+	take(rig, DJ)
+	rig.line.setInHall(GUEST, true)
+	rig.line.invite(DJ, GUEST)
+	rig.line.accept(GUEST)
+end
+
+-- ---------------------------------------------------------------- the seat flag
+test("retiresNpc false books the first DJ beside the NPC DJ (catches a stadium DJ retiring the hall's NPC)", function()
+	local rig = newRig({ retiresNpc = false })
+	backToBack(rig)
+	expect(#rig.retired == 2, "the DJ and the guest were seated")
+	expect(rig.retired[1] == false and rig.retired[2] == false, "nobody retires the NPC DJ")
+	expect(rig.apart[1] == true and rig.apart[2] == true, "every seat is apart: none takes over the NPC's name")
+end)
+
+test("retiresNpc nil keeps the hall's rule: the first DJ retires the NPC DJ (catches the hall changed)", function()
+	local rig = newRig({})
+	backToBack(rig)
+	expect(rig.retired[1] == true, "the first DJ retires the NPC DJ")
+	expect(rig.retired[2] == false, "the guest books beside it")
+	expect(rig.apart[1] == false and rig.apart[2] == false, "no hall seat is apart: the guest may inherit")
+end)
+
+-- ---------------------------------------------------------------- any seat end leaves the booth
+-- one rule, checked after every act of every way a seat ends: the carried players are exactly those whose seat went Off
+local function seatedSet(rig: Rig): { [number]: boolean }
+	local set: { [number]: boolean } = {}
+	for _, id in PLAYERS do
+		if rig.line.seatOf(id).phase ~= Off then
+			set[id] = true
+		end
+	end
+	return set
+end
+
+local function checked(rig: Rig, act: () -> ()): number
+	local before = seatedSet(rig)
+	local from = #rig.carried + 1
+	act()
+	local after = seatedSet(rig)
+	local carried: { [number]: boolean } = {}
+	for i = from, #rig.carried do
+		local id = rig.carried[i]
+		expect(carried[id] == nil, "carried twice: " .. id)
+		carried[id] = true
+	end
+	for _, id in PLAYERS do
+		local ended = before[id] == true and after[id] == nil
+		expect(ended == (carried[id] == true), "player " .. id .. " carried " .. tostring(carried[id] == true))
+	end
+	return #rig.carried - from + 1
+end
+
+test(
+	"any seat end carries exactly the players whose seat ended (catches a way out that leaves a DJ on stage)",
+	function()
+		for _, name in MixLineNames.SeatEnd do
+			local why: MixLineRules.SeatEnd = name :: any -- each SeatEnd value, read from its table
+			local rig = newRig({ retiresNpc = false })
+			checked(rig, function()
+				backToBack(rig)
+			end)
+			local guest = checked(rig, function()
+				rig.line.seatEnded(GUEST, why)
+			end)
+			expect(guest > 0, why .. ": the guest's end carried nobody")
+			checked(rig, function()
+				rig.line.seatEnded(DJ, why)
+			end)
+			expect(rig.line.seatOf(DJ).phase == Off, why .. ": the DJ's seat is on")
+		end
+		local acts: { [string]: (rig: Rig) -> () } = {
+			leaveDecks = function(rig)
+				rig.line.leaveDecks(DJ)
+			end,
+			remove = function(rig)
+				rig.line.remove(false)
+			end,
+		}
+		for name, act in acts do
+			local rig = newRig({ retiresNpc = false })
+			checked(rig, function()
+				backToBack(rig)
+			end)
+			local count = checked(rig, function()
+				act(rig)
+			end)
+			expect(count > 0, name .. " carried nobody")
+		end
+	end
+)
+
+-- ---------------------------------------------------------------- the owns filter
+type Holder = {
+	attrs: { [string]: unknown },
+	GetAttribute: (any, string) -> unknown,
+	SetAttribute: (any, string, unknown) -> (),
+}
+local function holder(): Holder
+	return {
+		attrs = {},
+		GetAttribute = function(self, name)
+			return self.attrs[name]
+		end,
+		SetAttribute = function(self, name, value)
+			self.attrs[name] = value
+		end,
+	}
+end
+
+test("a player's attributes come from the line that owns them; the old owner's release clears them", function()
+	local player = holder()
+	local owner = { venue = "Hall" }
+	local function playerOf(id: number): any
+		return if id == DJ then player else nil
+	end
+	local function lineOf(venue: string): (Rig, (id: number) -> ())
+		local box: { rig: Rig? } = { rig = nil }
+		local publish, release = MixLinePublish.new(holder() :: any, playerOf, function(_id)
+			return owner.venue == venue
+		end, {
+			id = venue,
+			holds = function(id)
+				local rig = box.rig
+				return rig ~= nil and rig.line.stateOf(id) ~= nil
+			end,
+		})
+		box.rig = newRig({ publish = publish })
+		return box.rig :: Rig, release
+	end
+	local hall, releaseHall = lineOf("Hall")
+	local stadium = lineOf("Hanmadang")
+	hall.line.setInHall(DJ, true)
+	hall.line.join(DJ)
+	local waiting = player.attrs[Mine.State]
+	expect(waiting ~= nil, "the hall wrote the waiting state")
+	expect(player.attrs[LineVenue] == "Hall", "LineVenue names the line that holds the player")
+	stadium.line.setInHall(DJ, true)
+	stadium.line.tick()
+	expect(
+		player.attrs[Mine.State] == waiting,
+		"a line that does not own the player writes nothing (catches clobbering)"
+	)
+	owner.venue = "Hanmadang"
+	hall.line.tick()
+	expect(player.attrs[Mine.State] == waiting, "a line that lost the player leaves the owner's attributes alone")
+	releaseHall(DJ)
+	expect(player.attrs[Mine.State] == nil and player.attrs[Mine.Action] == nil, "release clears what the hall wrote")
+	expect(player.attrs[LineVenue] == nil, "release clears LineVenue")
+	stadium.line.tick()
+	expect(player.attrs[Mine.Action] ~= nil, "the new owner writes the player's view (catches nothing written after)")
+	expect(player.attrs[Mine.State] == nil, "a stranger at the stadium has no line state")
+	expect(player.attrs[LineVenue] == nil, "no line holds a stranger: no LineVenue")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("mix_line_venue: " .. table.concat(failed, ", "))
+end

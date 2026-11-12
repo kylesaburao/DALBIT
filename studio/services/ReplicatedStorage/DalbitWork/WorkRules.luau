@@ -9,7 +9,7 @@
 -- Clock); roster is Kit.Npc.Staff, JobRoles is Kit.Npc.JobRoles, kitchen is Kit.Food.Kitchen (its Zone, and Bar.Role the
 -- bartender's role). A shift is { chip (its id), name (the roster entry stood in for), role (the roster role the
 -- profile counts), since, still (the plan point last counted still, a { x, y, z }), movedAt, jobAt, seat (booked as a DJ
--- seat: DeckHooks' seat, not the WORK panel) }.
+-- seat: DeckHooks' seat, not the WORK panel), apart (a DJ seat of a venue whose DJs never step the chip's NPC aside) }.
 --
 --   WorkRules.chips(config, roster)       -- the chips the house has, in config.Chips' order: a copy of each with `names`
 --                                         -- cut to the roster's (a chip with none is left out, its id listed in the
@@ -22,13 +22,15 @@
 --   WorkRules.state(book, chip)           -- WorkNames.State.Line for a line chip (chip.line: the DJ line is the only way
 --                                         -- onto it, from server start), else Open or Full (Full too while book.closed
 --                                         -- has the chip)
---   WorkRules.seat(book, player, chip, name, now, at) -> shift?, reason? -- a DJ seat booked under name (a roster
---                                         -- name the house freed, or a WorkNames.SeatName no NPC stands behind):
+--   WorkRules.seat(book, player, chip, name, now, at, apart) -> shift?, reason? -- a DJ seat booked under name (a
+--                                         -- roster name the house freed, or a WorkNames.SeatName no NPC stands behind):
 --                                         -- WorkNames.Refusal.Shift (already on one), Full (that name held) or Role;
---                                         -- the shift carries seat = true
+--                                         -- the shift carries seat = true, and apart = true when apart is (a seat of a
+--                                         -- venue whose DJs book beside the chip's NPC DJ and never step it aside)
 --   WorkRules.heir(book, chip, ended) -> player?   who takes over the NPC an ended shift stepped aside: a DJ seat on the
---                                         -- same chip booked under no roster name, when the ended shift held one; else
---                                         -- nil (the NPC goes back), so the NPC DJ stays off while players hold the booth
+--                                         -- same chip booked under no roster name and not apart, when the ended shift
+--                                         -- held one; else nil (the NPC goes back), so the NPC DJ stays off while players
+--                                         -- hold its booth, and a seat apart (another venue's) never holds the NPC's name
 --   WorkRules.free(book, chip)            -- { [name] = true } of the chip's entries not held (what StaffBus may retire)
 --   WorkRules.clockIn(book, player, chip, name, now, at) -> shift?, reason? -- WorkNames.Refusal.Shift (already on one)
 --                                         -- or Full
@@ -75,6 +77,7 @@ export type Shift = {
 	movedAt: number,
 	jobAt: number,
 	seat: boolean?,
+	apart: boolean?,
 }
 export type Book = { shifts: { [any]: Shift }, closed: { [string]: boolean } }
 export type RosterEntry = { name: string, role: string, zones: { string }?, runner: boolean? }
@@ -191,7 +194,8 @@ function WorkRules.seat(
 	chip: Chip,
 	name: string,
 	now: number,
-	at: { number }
+	at: { number },
+	apart: boolean
 ): (Shift?, string?)
 	if book.shifts[player] ~= nil then
 		return nil, Refusal.Shift
@@ -204,8 +208,11 @@ function WorkRules.seat(
 	if role == nil then
 		return nil, Refusal.Role
 	end
-	local shift =
+	local shift: Shift =
 		{ chip = chip.id, name = name, role = role, since = now, still = at, movedAt = now, jobAt = now, seat = true }
+	if apart then
+		shift.apart = true
+	end
 	book.shifts[player] = shift
 	return shift
 end
@@ -215,7 +222,7 @@ function WorkRules.heir(book: Book, chip: Chip, ended: Shift): any?
 		return nil
 	end
 	for player, s in book.shifts do
-		if s.chip == chip.id and s.seat == true and table.find(chip.names, s.name) == nil then
+		if s.chip == chip.id and s.seat == true and s.apart ~= true and table.find(chip.names, s.name) == nil then
 			return player
 		end
 	end

@@ -14,8 +14,10 @@
 --               (MixLinePay), for the turn-end card
 --   Deps     -- what MixLine is built from: decks, hooks, outcomes, pay, the chip's id and word, clocks, names, the stat bump, the
 --               Goals and crowd buses, the distance to DJ_SPOT, the publisher and the one-time warning, the longest hall track's
---               length for the turn cap (nil: MixConfig.Turn.CapFallbackTrackSeconds stands in), and place (optional: stands a
---               player who took the decks, joined back to back or steps back at a handover)
+--               length for the turn cap (nil: MixConfig.Turn.CapFallbackTrackSeconds stands in), place (optional: stands a
+--               player who took the decks, joined back to back or steps back at a handover), retiresNpc (optional: false, every
+--               DJ books beside the chip's NPC DJ; nil or true, a turn's first DJ retires it) and carryOff (optional: carries a
+--               player whose seat ended off the booth)
 --   Ctx      -- the line's state: the Line (whose seat record says who is seated, where they stand and who is paid), the turn's
 --               ratings, JOB counts and the MOON of the JOBs paid, the house hold, the last result, the notices, the turn-end cards, and for the DJ LINE panel each
 --               player's own turn result (its Outcome name, until endsAt) and the disc's marks (MixLineDisc.marks)
@@ -45,7 +47,7 @@ export type Decks = {
 	destroy: (self: Decks) -> (),
 }
 export type Hooks = {
-	seat: (id: number, chipId: string, retireNpc: boolean) -> boolean,
+	seat: (id: number, chipId: string, retireNpc: boolean, apart: boolean) -> boolean,
 	unseat: (id: number, line: string?, outcome: string) -> (),
 	job: (id: number) -> boolean,
 	busy: (id: number) -> boolean,
@@ -74,6 +76,10 @@ export type Deps = {
 	-- stands a player who took the decks (side MixLineSpot.Side.Spot), joined back to back (Left or Right: their deck's side) or
 	-- steps back at a handover (Rear, RearLeft or RearRight) at MixLineSpot.stand's place; nil (offline rigs): nobody is moved
 	place: Place?,
+	-- false: every DJ books beside the line chip's NPC DJ (a venue whose NPC DJs stay); nil or true: a turn's first DJ retires it
+	retiresNpc: boolean?,
+	-- carries a player whose seat ended (any way: MixLine's one rule) off the booth; nil: nobody is moved (the hall)
+	carryOff: ((id: number) -> ())?,
 }
 export type Ctx = {
 	line: MixLineRules.Line,

@@ -6,15 +6,26 @@
 -- MixLineNames.PanelHall names on the same Configuration and PanelMine names on each Player: the bar and turn result go with the
 -- view, and a player's disc mark (MarkAt) stays written while they are in the server. Requires MixLineNames, MixLinePanel and
 -- MixLineView (types).
---   MixLinePublish.new(config, playerOf) -> (strip, mine, panel) -> ()     config: the Configuration; playerOf: a user id's Player,
---                                                                          nil when they have left
+-- Every venue's line writes the same Player attributes, so each player's come from one line at a time: the one `owns` says owns
+-- them (Mix.server's: the venue MixVenueLine.venueOf routes the player to). A line writes a player's own view, panel part and disc
+-- mark only while it owns them; one that no longer owns a player it wrote leaves their attributes alone (the owner writes them)
+-- until release clears them, and clears them itself, as before, only when it still owns them and they left its view.
+--   MixLinePublish.new(config, playerOf, owns?, venue?) -> (publish, release)
+--       config: the Configuration; playerOf: a user id's Player, nil when they have left; owns(id): whether this line writes the
+--       player's attributes now (nil: every player, the one-venue build); venue: { id, holds(id) } (nil: none written): with
+--       each player's view the Player attribute MixVenueNames.Attr.LineVenue, venue.id while holds(id) (the line holds the
+--       player: MixVenueLine.holds), else nil. publish(strip, mine, panel) writes; release(id) clears the player's attributes
+--       this line wrote and forgets them (Mix.server calls it as the player's owner changes, before the new owner's next
+--       publish)
 -- ModuleScript at ServerScriptService.DalbitMix.MixLinePublish.
 local MixLineNames = require("../../ReplicatedStorage/DalbitMix/MixLineNames")
 local MixLinePanel = require("../../ReplicatedStorage/DalbitMix/MixLinePanel")
 local MixLineView = require("../../ReplicatedStorage/DalbitMix/MixLineView")
+local MixVenueNames = require("../../ReplicatedStorage/DalbitMix/MixVenueNames")
 
 local Strip, Mine = MixLineNames.Strip, MixLineNames.Mine
 local PanelHall, PanelMine = MixLineNames.PanelHall, MixLineNames.PanelMine
+local LineVenue = MixVenueNames.Attr.LineVenue
 
 local MixLinePublish = {}
 
@@ -61,8 +72,18 @@ local function writeExtra(player: Instance, extra: MixLinePanel.Extra?)
 	write(player, PanelMine.TurnResultEndsAt, if extra ~= nil then extra.turnResultEndsAt else nil)
 end
 
--- the panel's hall part, and every player's disc mark (never cleared here: a mark goes with its player)
-local function writePanel(config: Instance, panel: MixLinePanel.Published, playerOf: (id: number) -> Player?)
+local function writeMark(player: Instance, mark: MixLinePanel.PublishedMark?)
+	write(player, PanelMine.MarkAt, if mark ~= nil then mark.at else nil)
+	write(player, PanelMine.MarkEndsAt, if mark ~= nil then mark.endsAt else nil)
+end
+
+-- the panel's hall part, and the disc mark of every player this line owns (never cleared here: a mark goes with its player)
+local function writePanel(
+	config: Instance,
+	panel: MixLinePanel.Published,
+	playerOf: (id: number) -> Player?,
+	owns: (id: number) -> boolean
+)
 	write(config, PanelHall.NextName, panel.hall.nextName)
 	write(config, PanelHall.NextMore, panel.hall.nextMore)
 	write(config, PanelHall.OnDecks, panel.hall.onDecks)
@@ -70,44 +91,86 @@ local function writePanel(config: Instance, panel: MixLinePanel.Published, playe
 	write(config, PanelHall.SkipOpensAt, panel.hall.skipOpensAt)
 	for id, mark in panel.marks do
 		local player = playerOf(id)
-		if player ~= nil then
-			write(player, PanelMine.MarkAt, mark.at)
-			write(player, PanelMine.MarkEndsAt, mark.endsAt)
+		if player ~= nil and owns(id) then
+			writeMark(player, mark)
 		end
 	end
 end
 
-function MixLinePublish.new(
-	config: Instance,
-	playerOf: (id: number) -> Player?
-): (
+-- the venue a line publishes as the players' LineVenue: its id, and whether its line holds a player
+export type Venue = { id: string, holds: (id: number) -> boolean }
+
+local function everyone(_id: number): boolean
+	return true
+end
+
+export type Publish = (
 	strip: MixLineView.Strip,
 	mine: { [number]: MixLineView.Mine },
 	panel: MixLinePanel.Published
 ) -> ()
-	local shown: { [number]: boolean } = {}
-	return function(strip, mine, panel)
+
+function MixLinePublish.new(
+	config: Instance,
+	playerOf: (id: number) -> Player?,
+	owns: ((id: number) -> boolean)?,
+	venue: Venue?
+): (Publish, (id: number) -> ())
+	-- the player's LineVenue: this venue's id while its line holds them (nil clears it)
+	local function writeVenue(player: Instance, id: number?)
+		if venue ~= nil then
+			write(player, LineVenue, if id ~= nil and venue.holds(id) then venue.id else nil)
+		end
+	end
+	local isOwned: (id: number) -> boolean = if owns ~= nil then owns else everyone
+	local shown: { [number]: boolean } = {} -- the players whose attributes this line wrote
+	local marked: { [number]: boolean } = {} -- the players whose disc mark this line wrote
+	local function publish(
+		strip: MixLineView.Strip,
+		mine: { [number]: MixLineView.Mine },
+		panel: MixLinePanel.Published
+	)
 		writeStrip(config, strip)
 		for id in shown do
-			if mine[id] == nil then
+			if mine[id] == nil and isOwned(id) then
 				local player = playerOf(id)
 				if player ~= nil then
 					writeMine(player, nil)
 					writeExtra(player, nil)
+					writeVenue(player, nil)
 				end
 				shown[id] = nil
 			end
 		end
 		for id, view in mine do
 			local player = playerOf(id)
-			if player ~= nil then
+			if player ~= nil and isOwned(id) then
 				writeMine(player, view)
 				writeExtra(player, panel.mine[id])
+				writeVenue(player, id)
 				shown[id] = true
 			end
 		end
-		writePanel(config, panel, playerOf)
+		for id in panel.marks do
+			if isOwned(id) then
+				marked[id] = true
+			end
+		end
+		writePanel(config, panel, playerOf, isOwned)
 	end
+	local function release(id: number)
+		local player = playerOf(id)
+		if player ~= nil and shown[id] == true then
+			writeMine(player, nil)
+			writeExtra(player, nil)
+			writeVenue(player, nil)
+		end
+		if player ~= nil and marked[id] == true then
+			writeMark(player, nil)
+		end
+		shown[id], marked[id] = nil, nil
+	end
+	return publish, release
 end
 
 return table.freeze(MixLinePublish)

@@ -1,14 +1,14 @@
 --!strict
--- The hall player DJ line's HUD, on each client (docs/detail-notes/61/dj-workflow.md sections 1 and 2; brief 61 items 93, 128 and
--- 132). It reads what the server publishes (the HallMixLine Configuration's MixLineNames.Strip attributes and the local Player's
--- MixLineNames.Mine attributes), has MixLineView turn them into rows, and has MixLineHudView draw them at the screen's left edge
--- under the chat window (brief 61 items 149 and 159): YOU'RE UP, TAKE THE DECKS with its clock and the turn-end card with
+-- The player DJ line's HUD, on each client (docs/detail-notes/61/dj-workflow.md sections 1 and 2; brief 61 items 93, 128, 132
+-- and 140). It reads what the server publishes (the local Player's MixLineNames.Mine attributes), has MixLineView turn them
+-- into rows, and has MixLineHudView draw them at the screen's left edge under the chat window (brief 61 items 149 and 159): YOU'RE UP, TAKE THE DECKS with its clock and the turn-end card with
 -- REJOIN DJ LINE; the waiting place, the B2B invite, the vote and the notices are the DJ LINE panel's (DjLine). Nothing names
 -- the player on the decks. A turn-end card the gamepad's B closed (MixLineHudView) stays
 -- closed until its end: the next card, with another end, shows (MixLineView.model's closedEndsAt). A press sends its line
--- verb to the MixNames.Remote.Request remote as the one-field request MixState.Shape gives it; the server checks it. It also copies the player's own Action word onto the console's one
--- ProximityPrompt (found under Workspace by MixLineNames.Console), so each player's prompt reads their own words, and turns the
--- prompt off for a player on the decks.
+-- verb to the MixNames.Remote.Request remote as the one-field request MixState.Shape gives it; the server checks it. It also
+-- copies the player's own Action word onto the console's one ProximityPrompt of the venue it is bound to (MixBound: under
+-- Workspace by the venue's MixVenues names.console, then MixLineNames.Console's Part and Prompt; a change of venue drops it and
+-- finds the new venue's), so each player's prompt reads their own words, and turns the prompt off for a player on the decks.
 -- It redraws when an attribute changes (coalesced to once a frame) and once on each second boundary of a clock on screen (the
 -- model's refreshAt); nothing runs per frame. Each button's look is its role's (MixLineHudView). Every connection and
 -- instance is the script's scope's.
@@ -23,6 +23,7 @@ local MixLineView = require("../DalbitMix/MixLineView")
 local MixNames = require("../DalbitMix/MixNames")
 local Scope = require("../DalbitShared/Scope")
 local LineWhenChild = require("./LineWhenChild")
+local MixBound = require("./MixBound")
 local MixLineHudView = require("./MixLineHudView")
 local PlayerNames = require("./PlayerNames")
 
@@ -144,21 +145,24 @@ end
 watch(player, MixLineNames.Mine)
 
 local Console = MixLineNames.Console
-LineWhenChild(Workspace, Console.Folder, scope, function(folder)
-	LineWhenChild(folder, Console.Part, scope, function(part)
-		LineWhenChild(part, Console.Prompt, scope, function(found)
-			if found:IsA("ProximityPrompt") then
-				prompt = found
-				schedule()
-			else
-				warnOnce(
-					"prompt",
-					Console.Prompt
-						.. " is a "
-						.. found.ClassName
-						.. ", not a ProximityPrompt: its words stay the server's"
-				)
-			end
+MixBound.watch(scope, function(entry: MixBound.Entry, bound: Scope.Scope)
+	prompt = nil
+	LineWhenChild(Workspace, entry.names.console, bound, function(folder)
+		LineWhenChild(folder, Console.Part, bound, function(part)
+			LineWhenChild(part, Console.Prompt, bound, function(found)
+				if found:IsA("ProximityPrompt") then
+					prompt = found
+					schedule()
+				else
+					warnOnce(
+						"prompt",
+						Console.Prompt
+							.. " is a "
+							.. found.ClassName
+							.. ", not a ProximityPrompt: its words stay the server's"
+					)
+				end
+			end)
 		end)
 	end)
 end)

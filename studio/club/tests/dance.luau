@@ -564,12 +564,12 @@ local function newRandom(seed: number)
 	}
 end
 
--- a controller over fakes: w.key and w.seconds are the music, w.event the event mode, w.now the clock; every npc
--- stands at its x, z
+-- a controller over fakes: w.key, w.seconds and w.speed (nil: 1) are the music, w.event the event mode, w.now the clock;
+-- every npc stands at its x, z
 local function world()
 	local C = table.clone(CL)
 	C.Tempo = BPM
-	local w = { key = CLUB_KEY, seconds = 30, event = false, now = 0, sticksOn = 0 }
+	local w = { key = CLUB_KEY, seconds = 30, speed = nil :: number?, event = false, now = 0, sticksOn = 0 }
 	useTempo(DanceBeats, CL.TempoFold, CL.HardCycle)
 	w.crowd = ClubDance.new({
 		C = C,
@@ -580,7 +580,7 @@ local function world()
 			return w.now
 		end,
 		music = function()
-			return w.key, w.seconds
+			return w.key, w.seconds, w.speed
 		end,
 		eventOn = function()
 			return w.event
@@ -1113,6 +1113,40 @@ test("the sticks stay over every move and moment of the stint, and go when it en
 	d.model.Parent = nil -- the dancer is gone
 	w.crowd:tick()
 	eq(w.sticksOn, 0, "the sticks of a dancer gone")
+end)
+
+test("tempo: a deck's speed scales the rate, on the song's beat (catches dancers off time at +8%)", function()
+	local SPEED = 1.08
+	local kept = 0
+	for _, case in { { CLUB_KEY, false }, { HARD_KEY, true } } do
+		local w = world()
+		w.key, w.seconds, w.event = case[1], 47.3, case[2]
+		local bpm = BPM[w.key]
+		local d = npc(0)
+		w.crowd:play(d)
+		local name, t = d.club.name, d.action
+		w.crowd:perform(d, name)
+		local ownSpeed, ownPlace = t.speed, t.TimePosition
+		w.speed = 1
+		w.crowd:perform(d, name)
+		eq(t.speed, ownSpeed, name .. ": speed 1 keeps the rate")
+		eq(t.TimePosition, ownPlace, name .. ": speed 1 keeps the place")
+		w.speed = SPEED
+		w.crowd:perform(d, name)
+		local heard = DanceTempo.rate(name, bpm * SPEED, case[2])
+		near(t.speed, heard, name .. ": the rate at the heard tempo")
+		-- a loop whose fold or cycle stays put keeps its place on the song's beat at the speed times its rate
+		if math.abs(heard - SPEED * ownSpeed) <= CLOSE then
+			kept += 1
+			near(t.speed, SPEED * ownSpeed, name .. ": the speed times the track's own rate")
+			near(t.TimePosition, ownPlace, name .. ": the same place on the song's beat")
+		end
+		if not case[2] then
+			w.crowd:lock()
+			near(t.speed, heard, name .. ": the lock keeps the heard rate")
+		end
+	end
+	truthy(kept > 0, "no move kept its fold under the speed to check its place")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

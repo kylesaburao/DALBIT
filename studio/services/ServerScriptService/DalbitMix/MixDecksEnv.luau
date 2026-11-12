@@ -8,13 +8,15 @@
 --                                               shuffle track's key), state (the venue's state Configuration's name, its
 --                                               MixVenues names.state), analysis (the venue's beat analysis: HallTrackData or
 --                                               Show/TrackData, read through MixBeat.track, cached per key), claim (the venue's
---                                               claim: DeckHooks.claimHall for the hall, MixDecksEnv.noClaim elsewhere), remotes
+--                                               claim: Mix.server's counted DeckHooks.claimHall for every venue), remotes
 --                                               (MixDecksEnv.remotes': the rating word goes to the DJ on rated) and connect (the
 --                                               venue's share of the request remote: Mix.server's router hands it the requests of
---                                               the players it routes to the venue). It creates the state's Configuration under
+--                                               the players it routes to the venue), and hype (the venue's MixVenues hype: a
+--                                               CLEAN HYPEs through DeckHooks.hype, the line chip's deck zone's; false: a CLEAN
+--                                               shakes no camera, by design, unwarned). It creates the state's Configuration under
 --                                               ReplicatedStorage; distinct venue names keep venues from replacing each other's.
 --                                               The clock is the server's, the ticker a task loop whose errors are warned and
---                                               never stop it, HYPE is DeckHooks'. close() removes the state it made
+--                                               never stop it. close() removes the state it made
 --   MixDecksEnv.noClaim() -> () -> ()           a claim that holds nothing, for a venue the house's DJ chips don't play
 -- Types: Seams, Remotes, Analysis. MixDecks' types are MixDecksTypes'.
 local Players = game:GetService("Players")
@@ -37,11 +39,17 @@ export type Seams = {
 	claim: () -> () -> (),
 	remotes: Remotes,
 	connect: (handler: Handler) -> () -> (),
+	hype: boolean,
 }
 
 local MODULE = "DalbitMix.MixDecksEnv: "
 
 local MixDecksEnv = {}
+
+-- a venue with no HYPE (MixVenues' hype false): a CLEAN there shakes no camera
+local function noHype(_player: Player): boolean
+	return false
+end
 
 -- the instance named `name` under `parent`, a stale one of that name removed first (warned), the new one parented last
 local function fresh(className: string, name: string, parent: Instance): Instance
@@ -151,7 +159,7 @@ function MixDecksEnv.runtime(seams: Seams): Types.Env<Player>
 		nextTrack = seams.nextTrack,
 		playlists = seams.playlists,
 		claimHall = seams.claim,
-		hype = DeckHooks.hype,
+		hype = if seams.hype then DeckHooks.hype else noHype,
 		warn = function(message: string)
 			warn(message)
 		end,

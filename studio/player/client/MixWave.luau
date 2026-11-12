@@ -1,13 +1,13 @@
 --!strict
--- MixWave: draws the hall player DJ panel's waveforms, overviews, level meters and phase meter into Frames the panel view
+-- MixWave: draws the player DJ panel's waveforms, overviews, level meters and phase meter into Frames the panel view
 -- places from MixPanelLayout (brief 61 items 116 and 117, docs/detail-notes/61/dj-workflow.md "The waveform"). Roblox glue over
--- MixWaveRules (and MixWaveMarks for the lane's cue, loop and hot cue marks); it reads the decoded HallMix state and the
--- hall's track analyses and sends nothing.
+-- MixWaveRules (and MixWaveMarks for the lane's cue, loop and hot cue marks); it reads the decoded state and the track
+-- analyses of the venue the panel is bound to (MixBound) and sends nothing.
 --   MixWave.mount(slots, deps): Mount
 --     slots.decks[deckId]   { waveform: Frame?, overview: Frame?, cells: { Frame } } (cells bottom up: the meter's 15 cells)
 --     slots.phaseMeter      Frame?: the phase meter; slots.phaseReadout TextLabel?: the offset's words (MixWaveRules.phaseText)
---     deps.getState()       the decoded HallMix state (MixState), nil while it can't be read
---     deps.tracks           HallTrackData: analyses by track key (Kit.Sound.Assets key)
+--     deps.getState()       the bound venue's decoded state (MixState), nil while it can't be read
+--     deps.tracks           the bound venue's analyses by track key (Kit.Sound.Assets key; MixBound.tracks)
 --     deps.led              Kit.Display.Led: the HIGH band, the lit cells, the ticks and the playhead
 --     deps.ledDim           Kit.Display.LedDim?: an unlit cell's transparency over led (nil: unlit cells are clear)
 --     deps.now()            the server time (workspace:GetServerTimeNow)

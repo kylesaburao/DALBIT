@@ -5,7 +5,8 @@
 -- another's. ECLIPSE (VenueNames.Default) is the one venue whose crowd runs today: its geometry from Plan and Kit, its
 -- seats under Building.Lower.Eclipse, its client values on ClubNames.Inst.ClubLife, every value as before; with its
 -- Crowd.Runner on, its crowd level sets the fixed cast in or out and brings its event dancers (ClubLifeLevel). Any
--- other venue with crowd data runs its crowd and DJs through VenueStage (its own geometry, looks and music).
+-- other venue with crowd data runs its crowd and DJs through VenueStage (its own geometry, looks and music), its stage's
+-- handle kept for the house hold while a player DJ holds its decks (VenueHoldWire).
 --
 --   ClubLifeVenues.start(owner)   -- every venue's crowd started for the ClubLife Script owner; each one's teardown on
 --                                 -- owner's Destroying (ClubLifeSetup.teardown)
@@ -29,6 +30,7 @@ local Music = require("./ClubLifeMusic")
 local Spawn = require("./ClubLifeSpawn")
 local Level = require("./ClubLifeLevel")
 local ClubFront = require("./ClubFront")
+local VenueHoldWire = require("./VenueHoldWire")
 local VenueStage = require("./VenueStage")
 
 local Kit, ClubSpots, VenueNames = D.Kit, D.ClubSpots, D.VenueNames
@@ -103,6 +105,14 @@ local function run(S: S, owner: Script)
 	Level.extras(S, owner)
 end
 
+-- a show venue's stage, its handle wired to the house hold (VenueHoldWire)
+local function stage(owner: Script, entry: VenueStage.Entry)
+	local handle = VenueStage.start(owner, entry)
+	if handle ~= nil then
+		VenueHoldWire.start(owner, entry, handle)
+	end
+end
+
 -- the venue ids with crowd data, in order
 local function crowdVenues(): { string }
 	local ids = {}
@@ -118,7 +128,7 @@ end
 function ClubLifeVenues.start(owner: Script)
 	for _, id in crowdVenues() do
 		if id ~= VenueNames.Default then
-			task.spawn(VenueStage.start, owner, Kit.ShowVenues[id] :: VenueStage.Entry)
+			task.spawn(stage, owner, Kit.ShowVenues[id] :: VenueStage.Entry)
 			continue
 		end
 		local S, why = ClubLifeVenues.eclipse()
