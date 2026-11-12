@@ -58,7 +58,7 @@ local HudViewport = require("./HudViewport")
 local TIPSY = Kit.Food.Tipsy
 local LEVEL: string = TIPSY.LevelAttribute
 local PHOTO: string = Kit.PhotoMode.Attribute -- the LocalPlayer's, true while photo mode is on
-local COVER: string = Kit.Display.EdgeCoverAttribute -- the LocalPlayer's: set while an open panel covers the rail
+local COVER: string = Kit.Display.EdgeCoverAttribute -- the LocalPlayer's: the disc a panel covering the rail keeps
 
 local KEYS = { Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift }
 local TOUCH = "Touch" -- the touch disc's entry among the held keys while it is on
@@ -171,7 +171,6 @@ local HudLook = require("./HudLook")
 local SettingsRules = require("./SettingsRules")
 local EdgeSlot = require("./EdgeSlot")
 local JUMP: string = Kit.Display.EdgeJumpAttribute -- the LocalPlayer's: the jump button's box while touch shows
-local COVER: string = Kit.Display.EdgeCoverAttribute -- the LocalPlayer's: the disc a panel covering the rail keeps
 local OPEN: string = Kit.Display.EdgeOpenAttribute -- the LocalPlayer's: the edge panel open
 local DECKS: string = Kit.Display.EdgeDecks -- the hall DJ panel's name among the edge panels
 -- Roblox's small-screen jump button, where there is none to measure (Kit.Player's, published on the Config)
