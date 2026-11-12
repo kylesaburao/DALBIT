@@ -180,11 +180,30 @@ more from the core, the Below heads and the vestibule, 2 or more from every walk
 - B082 Lounge B: 1 pavilion, 6 club seat, 1 rug, 1 inlaid low table, 3 round side table, 1 floor lamp, 2 table props set, 2 slat screen, 2 vase plinth, 2 planter with tree, 2 bench
 - B083 Tea room: 1 pavilion, 3 kumiko screen, 2 inlaid low table, 8 floor seat, 2 brass table lamp, 2 vase plinth, 2 table props set, 1 bamboo planter
 - B084 Lounge A: 1 pavilion, 2 sofa, 2 armchair, 1 rug, 1 inlaid low table, 2 round side table, 1 floor lamp, 2 table props set, 2 slat screen, 2 vase plinth, 2 planter with tree, 2 bench
-
 Bay types (84 bays, 32 square): Lounge A (two sofas and armchairs), Lounge B (six club seats), Tea room (kumiko
 screens, low tables, floor seats, bamboo), Gallery bay (display walls carrying scrolls, vitrines, a folding
 screen), Reading bay (shelves, wing chairs), Game bay (four inlaid game tables, club seats). Scrolls hang on the
 display walls, two a side.
+
+**Inside a bay** (README section 4: aisles between furniture groups at least 6; every seat reachable). A bay is 32
+square with a 6-wide aisle on every side. Its pieces form one furniture group, or groups parted by a 6-wide
+passage through the bay; no passage inside a bay is narrower than 6, and every seat faces an aisle, a passage or
+its own table as the restaurant's waiting lounge does. Footprints (house sizes: sofa 10 by 3, armchair and club
+seat 3 by 3, low and game table 10 by 5, round table 2 across, shelf unit 6 by 2, screen 8 by 0.5, planter 2.5
+square, bench 4.5 by 0.85):
+- Lounge A: the two sofas face across the low table with an armchair at each end, a group 16 by 14 on the rug at
+  the centre; screens, plinths and planters at the four corners; the two benches on opposite edges facing out.
+  9 or more clear all round the group inside the posts.
+- Lounge B: six club seats round the low table, a group 16 by 16; the rest as Lounge A.
+- Tea room: two halves, each a low table with four floor seats (10 by 11), parted by a 6-wide passage east to west;
+  kumiko screens on three edges, the bamboo at a corner.
+- Gallery bay: display walls and vitrines along the north and south edges (each band 4 deep), benches down the
+  centre line, 9 clear each side of them.
+- Reading bay: shelf units along two edges (2 deep), four wing chairs round the low table at the centre (14 by 14).
+- Game bay: four sets of a game table with two club seats (each 11 by 5), one per quarter, parted by a 6-wide cross
+  passage.
+The layout module carries these footprints and the passage rectangles as keep-outs, so a piece that does not fit
+fails at generation, not in the place.
 
 Hall-wide:
 - Ceiling: a hung ceiling in the 3 under b6's slab (85 to 88; the slab is not cut): downstand ribs on the pier lines
@@ -336,12 +355,12 @@ the portal's frame and pier chamfers (b7); the shared furniture kit (b6).
 | B023 Reading bay | 2294.1 to 2326.1 | -42.0 to -10.0 | 1024 | 560 | 3 | 4 | 55 |
 | B024 Game bay | 2434.1 to 2466.1 | -42.0 to -10.0 | 1024 | 597 | 3 | 8 | 58 |
 | B025 Lounge A | 2472.1 to 2504.1 | -42.0 to -10.0 | 1024 | 474 | 2 | 8 | 46 |
-| B026 Lounge B | 2002.1 to 2034.1 | -80.0 to -48.0 | 1024 | 528 | 2 | 8 | 52 |
+| B026 Lounge B | 2004.1 to 2036.1 | -80.0 to -48.0 | 1024 | 528 | 2 | 8 | 52 |
 | B027 Tea room | 2154.1 to 2186.1 | -80.0 to -48.0 | 1024 | 573 | 4 | 8 | 56 |
 | B028 Lounge A | 2294.1 to 2326.1 | -80.0 to -48.0 | 1024 | 474 | 2 | 8 | 46 |
 | B029 Gallery bay | 2434.1 to 2466.1 | -80.0 to -48.0 | 1024 | 514 | 9 | 4 | 50 |
 | B030 Lounge B | 2472.1 to 2504.1 | -80.0 to -48.0 | 1024 | 528 | 2 | 8 | 52 |
-| B031 Reading bay | 2002.1 to 2034.1 | -118.0 to -86.0 | 1024 | 560 | 3 | 4 | 55 |
+| B031 Reading bay | 2004.1 to 2036.1 | -118.0 to -86.0 | 1024 | 560 | 3 | 4 | 55 |
 | B032 Game bay | 2154.1 to 2186.1 | -118.0 to -86.0 | 1024 | 597 | 3 | 8 | 58 |
 | B033 Lounge A | 2192.1 to 2224.1 | -118.0 to -86.0 | 1024 | 474 | 2 | 8 | 46 |
 | B034 Lounge B | 2230.1 to 2262.1 | -118.0 to -86.0 | 1024 | 528 | 2 | 8 | 52 |
@@ -381,7 +400,7 @@ the portal's frame and pier chamfers (b7); the shared furniture kit (b6).
 | B068 Lounge A | 2408.1 to 2440.1 | -316.0 to -284.0 | 1024 | 474 | 2 | 8 | 46 |
 | B069 Gallery bay | 2446.1 to 2478.1 | -316.0 to -284.0 | 1024 | 514 | 9 | 4 | 50 |
 | B070 Lounge B | 2484.1 to 2516.1 | -316.0 to -284.0 | 1024 | 528 | 2 | 8 | 52 |
-| B071 Reading bay | 2002.1 to 2034.1 | -324.0 to -292.0 | 1024 | 560 | 3 | 4 | 55 |
+| B071 Reading bay | 2004.1 to 2036.1 | -324.0 to -292.0 | 1024 | 560 | 3 | 4 | 55 |
 | B072 Game bay | 1986.1 to 2018.1 | -362.0 to -330.0 | 1024 | 597 | 3 | 8 | 58 |
 | B073 Lounge A | 1998.1 to 2030.1 | -400.0 to -368.0 | 1024 | 474 | 2 | 8 | 46 |
 | B074 Lounge B | 2402.1 to 2434.1 | -422.0 to -390.0 | 1024 | 528 | 2 | 8 | 52 |
@@ -404,7 +423,6 @@ the portal's frame and pier chamfers (b7); the shared furniture kit (b6).
 | Portal vestibule (inside the portal) | hall-wide | | | 187 | 4 | 0 | |
 | Glass foot: skirting on 16 runs, 12 window ledges | hall-wide | | | 2228 | 0 | 36 | |
 | **Total** | | | zones 129344 | **68052** | **511** | **762** | |
-
 **How it was got.** Each zone is a list of pieces (section 2) at the parts per piece in section 3.
 
 **Against the restaurant** (parts per 100 square studs). Measured in MOONLIGHT, every part inside a floor box: the
@@ -445,7 +463,8 @@ Nothing in this revision departs further from the study or from those answers.
 
 1. **b6, registration:** b6 lands one `Fitout` element kind, a stub per package, the shared `pieces` kit and the
    waypoint walks; mine is `tools/rs/seoul-facades/src/game/fitout/needle_lobby.rs` with its folder and tests.
-   Element ids `seoul.towers.facade.towers.Needle.fitout.Lobby.<zone>.0`, Models at `Needle.Lobby.Fitout.<zone>`.
+   Element ids `seoul.towers.facade.towers.Needle.fitout.Lobby.<zone>.<n>`; Models flat in the tower's container,
+   `Needle.Fitout-Lobby-<zone>` (b6, 2026-11-12), named by the skeleton's function, never a literal.
    No new row joins an existing element. No implementer starts before the skeleton is on main.
 2. **b6, the core and the doors:** the cladding and the moon stand proud of the core's outer faces in my own
    elements and need its size from 30.3; the west concourse, the north door walk, Z9 and the bays beside them
@@ -505,3 +524,5 @@ Nothing in this revision departs further from the study or from those answers.
 - Step 2 (2026-11-12): revised to the denser hall after the user's answers (item 36): walks at 12 to 18, 84 bays
   6 apart running to 8 from the glass, fuller bays and zones, the perimeter modules folded into the bays, the
   moved shaft and the three doors as built.
+- Step 2's judge round: 4 issues (1 visible, 3 minor), all fixed: the rule and footprints for the inside of a bay;
+  bays kept 8 from the junction bay's set-back glass; two render labels. Not judged again.
