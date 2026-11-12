@@ -9438,9 +9438,27 @@ Kit.StadiumBreath = table.freeze({
 })
 -- The players' DJ lines (brief 61 items 70 to 72, 153.1 and 159; DalbitMix): MusicAreaAttribute is the Player attribute the
 -- server (DalbitMix's Mix) keeps true, every MixLineConfig.Tick, while the player's character is in a music area with a DJ
--- line (the hall's music zone, MixConfig.Audio.HallZone; ECLIPSE and HANMADANG join with their lines), and nil elsewhere;
--- the DJ LINE disc shows by it (EdgePresence). Read by DalbitMix and its clients, no Build.
-Kit.DjLine = { MusicAreaAttribute = "InMusicArea" }
+-- line (the hall's music zone, MixConfig.Audio.HallZone; ECLIPSE and HANMADANG join with their lines) and the player is not
+-- on its decks (MixLineDisc.shown: the DJ, a B2B guest and the outgoing DJ use the DJ panel), and nil otherwise; the DJ
+-- LINE disc, EdgeName in Kit.Display.EdgeButtons, shows by it (EdgePresence). Read by DalbitMix and its clients, no Build.
+Kit.DjLine = { MusicAreaAttribute = "InMusicArea", EdgeName = "DjLine" }
+-- The line's cards (MixLineHud) draw over the open edge panels: the call-up stays on top for its call (item 165.2)
+Kit.DjLine.CardDisplayOrder = Kit.House.HudDisplayOrder + 1
+-- The DJ LINE disc and its panel on the screen (brief 61 items 159 and 165; docs/detail-notes/61/dj-ui/
+-- DjLine.dc.html and PhoneDjLine.dc.html, whose Build notes are the rules): sizes are px at ReferenceHeight on Kit.Display's
+-- grid, drawn by ReplicatedStorage.DalbitPlayer.DjLine and laid out by ReplicatedStorage.DalbitMix.MixLinePanelLayout; the rest of the look is
+-- Kit.Display's. Read by those clients alone, no Build.
+do
+	local U = Kit.Display.Unit
+	Kit.DjLine.Look = table.freeze({
+		-- the panel at scale 1 with its edge line; on desktop and tablet it grows in whole Units to its widest row
+		PanelWidth = 80 * U,
+		TitleHeight = 6 * U, -- a TITLE row: MessageTextSize words with a clock at its right (SKIP DJ?, YOU'RE UP, a result)
+		ItemHeight = 5 * U, -- a label and its value, or one line at ChipTextSize (NEXT JOON, LEAVE DJ LINE?, LOADING)
+		StackedGap = U, -- on a phone, a value too wide for its row stands this far under its label, right-aligned
+		PhoneShortSide = 500, -- px: a screen whose short side is this or less is a phone (the boards' breakpoint)
+	})
+end
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are
 -- DjScreenLevels'). Read by that client alone, no Build. Spacing is the house's, in the screens' SurfaceGui px.
 Kit.DjScreens = {
@@ -14925,6 +14943,21 @@ assert(
 	Kit.Food.Place.AwayScreenSize <= Kit.Display.ButtonSize,
 	"Kit.Food.Place.AwayScreenSize: wider than an edge disc"
 )
+-- the DJ LINE disc (brief 61 items 159 and 165.5, Kit.DjLine.EdgeName) stands among the right-edge discs (EdgeSlot) just
+-- above the gear and STAFF, present only while Kit.DjLine.MusicAreaAttribute is true: in a music area with a DJ line and off
+-- its decks
+do
+	local order = string.split(Kit.Display.EdgeButtons, ",")
+	local staff = table.find(order, Kit.Atmosphere.Panel.EdgeName)
+	assert(staff, "Kit.Display.EdgeButtons: no STAFF disc to stand the DJ LINE disc over")
+	table.insert(order, staff + 1, Kit.DjLine.EdgeName)
+	Kit.Display.EdgeButtons = table.concat(order, ",")
+end
+Kit.Display.EdgePresence = Kit.Display.EdgePresence
+	.. ","
+	.. Kit.DjLine.EdgeName
+	.. "="
+	.. Kit.DjLine.MusicAreaAttribute
 -- Table detail near the player (brief 22 items 22 and 25; docs/detail-notes/6b/interfaces.md, "Item 22: TableDetail"):
 -- the server keeps each table's setting and food as TableItems entries (Configurations, no parts) and one slab Part per
 -- grill piece; each client builds an entry in full while its table (or, at a table judged per entry, the entry) is

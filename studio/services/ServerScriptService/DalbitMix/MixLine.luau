@@ -9,7 +9,7 @@
 --     join(id) (needs the DJ role through deps.hooks.may: a locked player sees UNLOCK), leaveLine(id), takeDecks(id),
 --     leaveDecks(id), invite(host, guest), accept(id), decline(id), voteStart(id), vote(id, approve)
 --   remove(bar)               staff: REMOVE DJ (bar: and bar them)
---   playerLeft(id)            the player left the server
+--   playerLeft(id)            the player left the server; their disc mark, notice and turn result go
 --   setInHall(id, inHall)     hall presence, every player, every tick
 --   stopped(id)               DeckHooks' stopped callback: a shift ended outside the line (the idle rule, a clock-in elsewhere);
 --                             a player this module is unseating itself is ignored
@@ -20,13 +20,20 @@
 --   onLouder(deckId)          MixDecks' callback: a deck became the louder one (nil: none); starts the on-air clock
 --   onFilled(deckId)          MixDecks' callback: the house filled silence; a ROUGH song of the turn
 --   onRequest(id)             MixDecks' callback: an accepted control; the DJ's idle clock restarts
---   publish adds the turn's played track keys (the tracks that were on air, Strip.played) to the strip
+--   publish adds the turn's played track keys (the tracks that were on air, Strip.played) to the strip, and hands the DJ LINE
+--                             panel's part (MixLinePanel.Published: who's next and SKIP DJ's state, each viewed player's
+--                             place, ballot, role lock (deps.hooks.may), bar and turn result, every player's disc mark)
+--                             beside them; a player told of a miss or a drop, or with a turn result still showing, stays in
+--                             the view while it shows, so a line holder dropped out of the hall still gets LEFT THE DJ LINE
 --   actionOf(id)              the MixLineNames.Action the console prompt does for this player now
+--   stateOf(id)               the player's MixNames.LineState name, nil for a stranger (the DJ LINE disc's presence,
+--                             MixLineDisc.shown)
 -- Types: MixLine (the table new returns), plus MixLineTypes' Deps, Decks and Hooks.
 -- ModuleScript at ServerScriptService.DalbitMix.MixLine. Tested through tests/mix_line.luau and tests/mix_line_cap.luau.
 local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
 local MixLineConfig = require("../../ReplicatedStorage/DalbitMix/MixLineConfig")
 local MixLineNames = require("../../ReplicatedStorage/DalbitMix/MixLineNames")
+local MixLinePanel = require("../../ReplicatedStorage/DalbitMix/MixLinePanel")
 local MixLineRules = require("../../ReplicatedStorage/DalbitMix/MixLineRules")
 local MixLineView = require("../../ReplicatedStorage/DalbitMix/MixLineView")
 local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
@@ -50,6 +57,7 @@ export type MixLine = {
 	playerLeft: (id: number) -> (),
 	setInHall: (id: number, inHall: boolean) -> (),
 	stopped: (id: number) -> (),
+	stateOf: (id: number) -> string?,
 	tick: () -> (),
 	onRated: (deckId: string, rating: string, owners: { number }) -> (),
 	onLouder: (deckId: string?) -> (),
@@ -80,11 +88,15 @@ local function newCtx(deps: Deps): Ctx
 		result = nil,
 		notices = {},
 		sets = {},
+		results = {},
+		kept = {},
+		marks = {},
 	}
 end
 
--- every player with something to see: in the hall, in the line, on a turn, or holding a turn-end card until it ends (wherever
--- they are, even after they leave: the publisher skips a player who is gone); an ended card is dropped here
+-- every player with something to see: in the hall, in the line, on a turn, holding a turn-end card until it ends (wherever
+-- they are, even after they leave: the publisher skips a player who is gone), told of a miss or a drop, or shown their own
+-- turn's result; an ended card or tell is dropped here
 local function viewIds(ctx: Ctx, now: number): { [number]: boolean }
 	local ids: { [number]: boolean } = {}
 	for id, set in ctx.sets do
@@ -95,6 +107,18 @@ local function viewIds(ctx: Ctx, now: number): { [number]: boolean }
 		end
 	end
 	local line = ctx.line
+	for id, keptUntil in ctx.kept do
+		if now < keptUntil then
+			ids[id] = true
+		else
+			ctx.kept[id] = nil
+		end
+	end
+	for id, result in ctx.results do
+		if now < result.endsAt then
+			ids[id] = true
+		end
+	end
 	for id in line.hall do
 		ids[id] = true
 	end
@@ -125,6 +149,16 @@ local function notePlayed(ctx: Ctx)
 	end
 end
 
+-- the DJ LINE panel's part of the view: who's next and SKIP DJ's state, each viewed player's place, ballot, role lock, bar and
+-- turn result, and every player's disc mark
+local function panelOf(ctx: Ctx, mine: { [number]: MixLineView.Mine }, now: number): MixLinePanel.Published
+	local extras: { [number]: MixLinePanel.Extra } = {}
+	for id in mine do
+		extras[id] = MixLinePanel.extra(ctx.line, id, now, ctx.results[id], ctx.deps.hooks.may(id))
+	end
+	return { hall = MixLinePanel.hall(ctx.line, ctx.deps.nameOf, now), mine = extras, marks = table.clone(ctx.marks) }
+end
+
 local function publish(ctx: Ctx, now: number)
 	local deps = ctx.deps
 	notePlayed(ctx)
@@ -146,7 +180,7 @@ local function publish(ctx: Ctx, now: number)
 	if #ctx.played > 0 then
 		strip.played = table.concat(ctx.played, MixLineNames.Encoding.PlayedSeparator)
 	end
-	deps.publish(strip, mine)
+	deps.publish(strip, mine, panelOf(ctx, mine, now))
 end
 
 local function stampBusy(ctx: Ctx)
@@ -241,9 +275,10 @@ function MixLine.new(deps: Deps): MixLine
 			end)
 		end,
 		playerLeft = function(id)
-			act(function(now)
-				return MixLineRules.playerLeft(line, id, now)
-			end)
+			local now = deps.now()
+			MixLineApply.run(ctx, MixLineRules.playerLeft(line, id, now), now)
+			ctx.marks[id], ctx.notices[id], ctx.results[id], ctx.kept[id] = nil, nil, nil, nil
+			publish(ctx, now)
 		end,
 		setInHall = function(id, inHall)
 			MixLineRules.setInHall(line, id, inHall, deps.now())
@@ -286,6 +321,9 @@ function MixLine.new(deps: Deps): MixLine
 		end,
 		actionOf = function(id)
 			return MixLineView.actionOf(line, id)
+		end,
+		stateOf = function(id)
+			return MixLineRules.stateOf(line, id)
 		end,
 	}
 	return self

@@ -21,9 +21,12 @@
 --                                  { [slot]: Row } (a slot with no row is absent from the result), firsts each column's
 --                                  first top by column name
 -- Both columns hide while a panel covers the screen: the MOON panel (its client holds them hidden, TopStack.hide) or the hall
--- DJ panel (the LocalPlayer's Kit.Display.EdgeOpenAttribute naming the DECKS disc, Kit.Display.EdgeDecks), brief 61 item 155.
---   TopStackRules.hidden(held, open, decks) -> boolean   the stacks hide: held (a client holds them hidden) or `open` (the
---                                  EdgeOpenAttribute's value, any type) is `decks`
+-- DJ panel (the LocalPlayer's Kit.Display.EdgeOpenAttribute naming the DECKS disc, Kit.Display.EdgeDecks), brief 61 item 155,
+-- or a panel covering the rail on a phone (Kit.Display.EdgeCoverAttribute set: the DJ LINE panel reaches the screen's middle
+-- there, item 165.1).
+--   TopStackRules.hidden(held, open, decks, cover) -> boolean   the stacks hide: held (a client holds them hidden), `open`
+--                                  (the EdgeOpenAttribute's value, any type) is `decks`, or `cover` (the EdgeCoverAttribute's
+--                                  value, any type) names a disc
 export type Spacing = { ScreenMargin: number, ChipHeight: number, RowGap: number }
 export type Row = { visible: boolean, height: number }
 
@@ -96,8 +99,8 @@ function TopStackRules.tops(rows: { [string]: Row }, firsts: { [string]: number 
 	return out
 end
 
-function TopStackRules.hidden(held: boolean, open: unknown, decks: string): boolean
-	return held or open == decks
+function TopStackRules.hidden(held: boolean, open: unknown, decks: string, cover: unknown): boolean
+	return held or open == decks or type(cover) == "string"
 end
 
 return table.freeze(TopStackRules)

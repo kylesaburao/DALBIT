@@ -7,7 +7,7 @@
 -- rects: the top-centre stack (the ON SHIFT pill, the work goal and work line, the FIRST NIGHT pill: TopStackRules, each
 -- pill at least as wide as it is tall, as a fully round pill is), the left cards (the DJ line's worst-case cards placed by
 -- LeftStackRules under the chat window the panel keeps, MixPanelLayout's Chat region), the right-edge discs (EdgeSlot,
--- every disc that comes and goes present, on touch over the jump button by EdgeSlot.jumpRule; the DECKS disc only while
+-- every disc that comes and goes present but DJ LINE (gone while on the decks), on touch over the jump button by EdgeSlot.jumpRule; the DECKS disc only while
 -- the panel draws none of its own; on a phone only the DECKS disc, EdgeSlot.shows with MixPanelFit.phone) and the tools'
 -- hotbar (HotbarRules.layout with all ten slots, shown by HotbarRules.visible while the open panel's box is published). A
 -- stack hidden while the panel is open (TopStackRules.hidden), a card stack that steps aside (LeftStackRules.yields) or a
@@ -18,11 +18,14 @@
 -- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau). It prints one line per test and the totals;
 -- it exits with an error when a test fails.
 local Kit = require("./kit_arg").load(...)
+local DjLineScreen = require("../client/DjLineScreen")
 local EdgeSlot = require("../client/EdgeSlot")
 local HotbarRules = require("../../services/ReplicatedStorage/DalbitFood/HotbarRules")
 local HudLayout = require("../client/HudLayout")
 local LeftStackRules = require("../client/LeftStackRules")
 local MixLineNames = require("../../services/ReplicatedStorage/DalbitMix/MixLineNames")
+local MixLinePanel = require("../../services/ReplicatedStorage/DalbitMix/MixLinePanel")
+local MixLinePanelLayout = require("../../services/ReplicatedStorage/DalbitMix/MixLinePanelLayout")
 local MixLineView = require("../../services/ReplicatedStorage/DalbitMix/MixLineView")
 local MixNames = require("../../services/ReplicatedStorage/DalbitMix/MixNames")
 local MixPanelConfig = require("../../services/ReplicatedStorage/DalbitMix/MixPanelConfig")
@@ -142,29 +145,21 @@ end
 
 -- ---------------------------------------------------------------- the left cards
 
--- every card the line shows at once, worst-case words, with the vote's row for a voter
+-- every card the line shows at once: the call-up and the turn-end card (brief 61 item 159)
 local function worstRows(): { MixLineView.Row }
-	local strip: MixLineView.Strip = {
-		canSkip = true,
-		voteText = nil,
-		voteEndsAt = nil,
-		result = nil,
-		resultEndsAt = nil,
-		played = nil,
-	}
 	local mine: MixLineView.Mine = {
-		state = LineState.Waiting,
-		place = string.format(Words.YourPlace, "99TH"),
-		action = MixLineNames.Action.Leave,
-		calledEndsAt = nil,
+		state = LineState.CalledUp,
+		place = nil,
+		action = MixLineNames.Action.Take,
+		calledEndsAt = LATER,
 		canVote = false,
-		invite = NAME,
-		inviteEndsAt = LATER,
-		notice = Words.LeaveLine,
+		invite = nil,
+		inviteEndsAt = nil,
+		notice = nil,
 		setWord = Words.GreatSet,
 		setWordEndsAt = LATER,
 	}
-	return MixLineView.model(strip, mine, NOW, true).rows
+	return MixLineView.model(mine, NOW).rows
 end
 
 -- a row's parts' widths (a button's words at LabelTextSize with ChipPaddingX each side) and which are buttons
@@ -233,6 +228,7 @@ local function discs(case: Case): { Hud }
 		shown[disc] = true
 	end
 	shown[D.EdgeDecks] = case.panel.elements[Element.DecksDisc] == nil
+	shown[Kit.DjLine.EdgeName] = false -- the DJ LINE disc goes while the player is on the decks (MixLineDisc.shown)
 	local out: { Hud } = {}
 	for _, name in string.split(D.EdgeButtons, ",") do
 		if shown[name] ~= false and EdgeSlot.shows(name, case.keep) then
@@ -309,7 +305,7 @@ type Case = {
 }
 
 local function eachCase(fn: (case: Case) -> ())
-	local count = #string.split(D.EdgeButtons, ",")
+	local count = #string.split(D.EdgeButtons, ",") - 1 -- every disc but DJ LINE, which goes on the decks
 	for _, size in MATRIX do
 		local w, h = size[1], size[2]
 		local s = scaleOf(h)
@@ -396,7 +392,7 @@ for _, group in GROUPS do
 		local hits: { string } = {}
 		eachCase(function(case)
 			local p = case.panel.panel
-			local hidden = TopStackRules.hidden(false, D.EdgeDecks, D.EdgeDecks)
+			local hidden = TopStackRules.hidden(false, D.EdgeDecks, D.EdgeDecks, nil)
 			for _, hud in group.huds(case, scaleOf(case.h), hidden) do
 				if meets(hud.rect, p) then
 					local r = hud.rect
@@ -455,6 +451,176 @@ test(
 		end
 	end
 )
+
+-- ---------------------------------------------------------------- the open DJ LINE panel (brief 61 items 159 and 165)
+
+-- Roblox's DynamicThumbstick area on a touch screen: the left 40% of the screen and its lower two thirds (Roblox's own,
+-- as the PhoneDjLine board draws it; no Kit value)
+local THUMB_W, THUMB_H = 0.4, 2 / 3
+local LOOK = Kit.DjLine.Look
+local DJLINE = Kit.DjLine.EdgeName
+
+-- the panel's tallest states with the worst-case name (the DjLine board's states 7 and 20 and G's 20 x W): the rows
+local function djLineRows(): { { MixLinePanel.Row } }
+	local function none(_: string): unknown
+		return nil
+	end
+	local out: { { MixLinePanel.Row } } = {}
+	for _, invite in { false, true } do
+		local strip = MixLineView.stripOf(none)
+		strip.voteText, strip.voteEndsAt = string.format(Words.VoteTally, 99, 99), LATER
+		local mine = MixLineView.mineOf(none)
+		mine.state, mine.action, mine.canVote = LineState.Waiting, MixLineNames.Action.Leave, not invite
+		if invite then
+			strip.voteText, strip.voteEndsAt = nil, nil
+			mine.invite, mine.inviteEndsAt = NAME, LATER
+		end
+		local extra = MixLinePanel.extraOf(none)
+		extra.place = 99
+		local model = MixLinePanel.model({
+			strip = strip,
+			mine = mine,
+			hall = { nextName = NAME, nextMore = 120, onDecks = true, skipRefusal = nil, skipOpensAt = nil },
+			extra = extra,
+			now = NOW,
+			ask = nil,
+			unlock = nil,
+			loading = false,
+			refused = false,
+		})
+		table.insert(out, model.rows)
+	end
+	return out
+end
+
+local function measure(text: string, size: number): number
+	return HudLayout.estimateWidth(text, size, D.TextAdvanceEstimate)
+end
+
+-- every DJ LINE case: each matrix size with a mouse and with touch, each tallest state; the panel's rect and the HUD's,
+-- screen px, by the client's own steps (DjLineScreen.rail, MixLinePanelLayout.panel and place)
+type DjCase = { label: string, panel: Rect, huds: { Hud }, phone: boolean }
+local function eachDjLine(fn: (case: DjCase) -> ())
+	local present: { [string]: boolean } = {}
+	for disc in EdgeSlot.presence(D.EdgePresence) do
+		present[disc] = true
+	end
+	present[D.EdgeDecks] = false -- DECKS never shows beside DJ LINE (MixLineDisc.shown)
+	for _, size in MATRIX do
+		local w, h = size[1], size[2]
+		local s = scaleOf(h)
+		local safe: MixPanelFit.Safe? = if w == NOTCH_W and h == NOTCH_H then NOTCH else nil
+		local left = if safe ~= nil then safe.left else 0
+		local right = if safe ~= nil then safe.right else 0
+		local bottom = if safe ~= nil then safe.bottom else 0
+		local guiW, guiH = w - left - right, h - INSET - bottom
+		local phone = MixLinePanelLayout.isPhone(w, h, LOOK)
+		for _, kind in KINDS do
+			local touch = kind == InputKind.Touch
+			local j = if touch then EdgeSlot.jumpRule(guiW, guiH, Kit.Player) else nil
+			local jump = if j ~= nil then { x = j.x, y = j.y, w = j.size, h = j.size } else nil
+			local keep = if phone then DJLINE else nil -- the open panel's cover on a phone
+			local rail = DjLineScreen.rail({
+				order = D.EdgeButtons,
+				name = DJLINE,
+				present = present,
+				keep = keep,
+				w = guiW,
+				h = guiH,
+				s = s,
+				spacing = EDGE,
+				jump = jump,
+				phone = phone,
+				runGap = Kit.Player.SprintDiscGap,
+			})
+			local function toScreen(r: Rect): Rect
+				return { x = r.x + left, y = r.y + INSET, w = r.w, h = r.h }
+			end
+			for i, rows in djLineRows() do
+				local p = MixLinePanelLayout.scale(h, D)
+				local laid = MixLinePanelLayout.panel(rows, D, LOOK, phone, measure)
+				local rect = MixLinePanelLayout.place({
+					viewH = guiH,
+					hud = s,
+					panel = { w = laid.w * p, h = laid.h * p },
+					right = rail.right,
+					discTop = rail.discTop,
+					topbar = 0,
+					safeBottom = 0,
+					controls = rail.controls,
+				}, D)
+				local huds: { Hud } = {}
+				for _, name in string.split(D.EdgeButtons, ",") do
+					local slot = if present[name] ~= false and EdgeSlot.shows(name, keep)
+						then EdgeSlot.place(D.EdgeButtons, name, present, guiH, s, EDGE, if j ~= nil then j.y else nil)
+						else nil
+					if slot ~= nil then
+						local box = { x = guiW - slot.inset - slot.size, y = guiH / 2 - slot.rise - slot.size / 2 }
+						table.insert(huds, {
+							name = "disc " .. name,
+							rect = toScreen({ x = box.x, y = box.y, w = slot.size, h = slot.size }),
+						})
+					end
+				end
+				for k, c in rail.controls do
+					table.insert(huds, { name = if k == 1 then "jump" else "RUN", rect = toScreen(c) })
+				end
+				if touch then
+					table.insert(huds, {
+						name = "thumbstick",
+						rect = { x = 0, y = h * (1 - THUMB_H), w = w * THUMB_W, h = h * THUMB_H },
+					})
+				end
+				for _, top in topStack(w, s, TopStackRules.hidden(false, DJLINE, D.EdgeDecks, keep)) do
+					table.insert(huds, top)
+				end
+				local onPanel = { x = rect.x, y = rect.y, w = rect.w, h = rect.h }
+				local l = HotbarRules.layout(HOTBAR, HOTBAR_SLOTS, w, h - INSET, s, { onPanel })
+				table.insert(huds, {
+					name = "hotbar",
+					rect = onScreen({ x = l.x * s, y = l.y * s, w = l.width * s, h = l.height * s }),
+				})
+				fn({
+					label = string.format("%dx%d %s state %d", w, h, kind, i),
+					panel = toScreen(rect),
+					huds = huds,
+					phone = phone,
+				})
+			end
+		end
+	end
+end
+
+test(
+	"the open DJ LINE panel: nothing of the HUD overlaps it at any matrix size, mouse or touch (items 159, 165)",
+	function()
+		local hits: { string } = {}
+		eachDjLine(function(case)
+			for _, hud in case.huds do
+				if meets(case.panel, hud.rect) then
+					table.insert(hits, case.label .. ": " .. hud.name)
+				end
+			end
+		end)
+		if #hits > 0 then
+			error(#hits .. " overlaps:\n  " .. table.concat(hits, "\n  "))
+		end
+	end
+)
+
+test("the open DJ LINE panel stays on the screen, under the topbar and inside the safe insets", function()
+	local misses: { string } = {}
+	eachDjLine(function(case)
+		local p = case.panel
+		local w = if string.find(case.label, NOTCH_W .. "x", 1, true) == 1 then NOTCH_W else nil
+		if p.x < 0 or p.y < INSET or (w ~= nil and p.x + p.w > w - NOTCH.right) then
+			table.insert(misses, string.format("%s: %.0f, %.0f, %.0f x %.0f", case.label, p.x, p.y, p.w, p.h))
+		end
+	end)
+	if #misses > 0 then
+		error(table.concat(misses, "; "))
+	end
+end)
 
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then

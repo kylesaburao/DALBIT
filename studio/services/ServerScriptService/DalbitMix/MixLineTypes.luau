@@ -18,8 +18,10 @@
 --               player who took the decks, joined back to back or steps back at a handover)
 --   Ctx      -- the line's state: the Line, who this module seated, who is paid, the turn's ratings, JOB counts and the MOON of
 --               the JOBs paid, who is being unseated (the stopped callback ignores them), who stands at the booth's rear for a
---               handover, the house hold, the last result, the notices and the turn-end cards
+--               handover, the house hold, the last result, the notices, the turn-end cards, and for the DJ LINE panel each
+--               player's own turn result (its Outcome name, until endsAt) and the disc's marks (MixLineDisc.marks)
 -- ModuleScript at ServerScriptService.DalbitMix.MixLineTypes.
+local MixLinePanel = require("../../ReplicatedStorage/DalbitMix/MixLinePanel")
 local MixLineRules = require("../../ReplicatedStorage/DalbitMix/MixLineRules")
 local MixLineSpot = require("../../ReplicatedStorage/DalbitMix/MixLineSpot")
 local MixLineView = require("../../ReplicatedStorage/DalbitMix/MixLineView")
@@ -66,7 +68,8 @@ export type Deps = {
 	setRated: (id: number, setWord: string) -> (),
 	crowd: (rating: string) -> (),
 	distanceToSpot: (id: number) -> number?,
-	publish: (strip: MixLineView.Strip, mine: { [number]: MixLineView.Mine }) -> (),
+	-- panel: the DJ LINE panel's part (MixLinePanel.Published)
+	publish: (strip: MixLineView.Strip, mine: { [number]: MixLineView.Mine }, panel: MixLinePanel.Published) -> (),
 	say: (reason: string, message: string) -> (),
 	longestTrackSeconds: number?, -- the longest hall track's length in seconds, for the turn cap
 	-- stands a player who took the decks (side MixLineSpot.Side.Spot), joined back to back (Left or Right: their deck's side) or
@@ -88,6 +91,9 @@ export type Ctx = {
 	notices: { [number]: MixLineView.Result },
 	played: { string }, -- the track keys that were on air this turn, in order (the strip's Played)
 	sets: { [number]: MixLineView.SetCard }, -- a finished turn's card by player, until its endsAt
+	results: { [number]: MixLineView.Result }, -- a player's own last turn's Outcome name, until its endsAt
+	kept: { [number]: number }, -- the server time until which a player the line told of a miss or a drop stays in the view
+	marks: { [number]: MixLinePanel.PublishedMark }, -- the player's DJ LINE disc mark, kept while they are in the server
 }
 
 return {}
