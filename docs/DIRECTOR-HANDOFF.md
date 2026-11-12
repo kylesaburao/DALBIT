@@ -19,8 +19,10 @@ roads, Below, the train and the deploy pack, plus GUST and Production (laser_aim
 holds NEEDLE, the roof and the Stadium.
 
 **At compaction (2026-11-11 evening, second).** Dashboard http://127.0.0.1:34900/ (`places.sh dash`). Builders
-(message by id): b2 a37eb2f2070960637, b3 a091dea1534c7a8b7, b4 a9d7ff3b8e764100b, b5 a28ed945a9c35f14f, b6
-aedc4b3ca454db050. Replace at 400k `subagent_tokens` (b3 is at about 330k). Helper hand-backs often reach the director:
+(message by id): b2 a37eb2f2070960637; replacing at the user's word (2026-11-11 night): b3 a091dea1534c7a8b7 -> ab1abb97173399272,
+b4 a9d7ff3b8e764100b -> ae4c4dc994f982edd, b5 a28ed945a9c35f14f -> aa1927a1bf980c927, b6 aedc4b3ca454db050 ->
+ada52adb5d183ca02 (the new ones ramp up read-only until each old one's area-file sha arrives, then take over; TaskStop
+the old one at once). Replace at 400k `subagent_tokens` (b3 is at about 330k). Helper hand-backs often reach the director:
 forward each to its builder. Machine load ran at 55: b5's implementers run at CARGO_BUILD_JOBS=2 with at most two
 check.sh runs, and b4 runs one landing at a time, until towerfix2's regeneration ends.
 
