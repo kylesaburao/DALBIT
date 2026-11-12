@@ -24,8 +24,20 @@
 --   ClubLifeAside.route(B, spot, toSpot) -> { { number } }
 --       the plan points of a walk between the deck and a spot by the back line: B.Deck, the back line at the deck's y, the
 --       back line at the spot's y, the spot, each point that equals the one before it left out; reversed when not toSpot
--- Types: Booth (Kit.ClubLife.B2B's fields read here), Input, Rule.
+--   ClubLifeAside.heldSlots(slots, aside) -> { Slot }
+--       the booth's DJs' slots (S.djs' order) that count toward the waiting spots held (ClubLifeRules.heldSides), with the slot
+--       of the DJ at index aside left out: Hina standing aside for the line's hold (nil with none), who stands at her spot on
+--       the back line and not on the waiting spot her slot names, so both waiting spots stay free for the event's B2B DJs or a
+--       guest set's DJ (item 190.3). Under the chip alone nothing is left out
+--   ClubLifeAside.guestWaits(handed, away) -> boolean
+--       whether a guest set's DJ in the booth waits at its waiting spot rather than take the deck (item 192.2): while the
+--       line holds the decks (handed), and until Hina is back on the deck after the release (away: she is aside for the
+--       line's hold, or walking back from it). The guest takes the deck from her then. Nothing under the chip alone waits
+-- Types: Booth (Kit.ClubLife.B2B's fields read here), Input, Rule, Slot (ClubLifeRules.Slot).
 -- Mirror of studio/club/ClubLifeAside.luau in the project folder.
+local Rules = require("./ClubLifeRules")
+
+export type Slot = Rules.Slot
 export type Booth = { Deck: { number }, Wait: { { number } }, Back: number }
 export type Input = { handed: boolean, chip: boolean, eventOn: boolean, guestOn: boolean, hina: boolean }
 export type Rule = { open: boolean, clear: boolean, aside: boolean, line: boolean }
@@ -71,6 +83,20 @@ function ClubLifeAside.route(B: Booth, spot: { number }, toSpot: boolean): { { n
 		table.insert(reversed, pts[i])
 	end
 	return reversed
+end
+
+function ClubLifeAside.heldSlots(slots: { Slot }, aside: number?): { Slot }
+	local held: { Slot } = {}
+	for i, slot in slots do
+		if i ~= aside then
+			table.insert(held, slot)
+		end
+	end
+	return held
+end
+
+function ClubLifeAside.guestWaits(handed: boolean, away: boolean): boolean
+	return handed or away
 end
 
 return table.freeze(ClubLifeAside)

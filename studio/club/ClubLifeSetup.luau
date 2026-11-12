@@ -25,7 +25,8 @@
 --       -- release, ClubLifeDeck, makes her primary), the drop signal and the guest set's end
 --   ClubLifeSetup.teardown(S)         -- the Script is going: the crowd and the client values removed, its NPCs'
 --       -- seats and spots freed, its held doors let go (ClubLifeDoors.stop), its connections disconnected, the thrown
---       -- sticks taken down (ClubThrow.stop)
+--       -- sticks taken down (ClubThrow.stop), the guest set's flag cleared on the event's folder, which outlives the
+--       -- Script (ClubLifeGuest.flag)
 --   ClubLifeSetup.findBuilding(S)     -- waits for Workspace.Dalbit.Building and the venue's seat zone under it
 --       -- (names.seatZone: ECLIPSE's Lower.Eclipse); S.dalbit
 --   ClubLifeSetup.startDance(S)       -- S.clubDance (ClubDance.start over ECLIPSE's values, its zone, hard list, names
@@ -49,6 +50,7 @@ local ClubThrow = require("./ClubThrow")
 local VenueConfig = require("./VenueConfig")
 local VenueSignals = require("./VenueSignals")
 local Hold = require("./ClubLifeHold")
+local Guest = require("./ClubLifeGuest")
 local MixLineNames = require(ReplicatedStorage.DalbitMix.MixLineNames)
 
 local Kit, Claims, ClubDance, NpcBody = D.Kit, D.Claims, D.ClubDance, D.NpcBody
@@ -163,6 +165,7 @@ function ClubLifeSetup.teardown(S: S)
 	end
 	table.clear(S.connections)
 	ClubThrow.stop()
+	Guest.flag(S, false)
 end
 
 function ClubLifeSetup.findBuilding(S: S)
