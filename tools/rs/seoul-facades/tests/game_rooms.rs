@@ -3,13 +3,15 @@
 //! face's extent, its front at `ROOM_SET` behind the glass plane, its size the lit rectangle's and its finish its
 //! tone's Kit entry; the backing covers its face at `BACKING_SET`; the counts are `face_rooms`'; a face thinner than
 //! the part limit is counted, not dropped; only glass prisms get rows; NEEDLE's sky stop (its first crown tier's glass)
-//! is clear, with no rows; each face's rows go to the element of its prism and side.
+//! is clear, with no rows; each face's rows go to the element of its prism and side; a stop's reserved volume keeps
+//! the rooms and backings whose panels it holds out.
 //!
 //! `cargo test -p seoul-facades --test game_rooms`
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use geom::Vec3;
+use geom::{Vec2, Vec3};
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_facades::game::ground::StopVolume;
 use seoul_facades::game::rooms::tone::{distinct_tones, tone_entry};
 use seoul_facades::game::rooms::{BACKING_SET, ROOM_SET, rooms};
 use seoul_facades::lower::limits::{MIN_THICKNESS, PANEL_DEPTH};
@@ -134,7 +136,7 @@ fn on_face(a: [f64; 2], b: [f64; 2], p: Vec3) -> (f64, f64, f64) {
 fn check_outline(outline: &[[f64; 2]]) {
     let prim = glass_prism(7, outline, 280.0, 700.0);
     let g = grids();
-    let got = rooms(std::slice::from_ref(&prim), &g, &place(), &element).unwrap();
+    let got = rooms(std::slice::from_ref(&prim), &g, &place(), &element, &[]).unwrap();
     assert_eq!(got.out.rows.len(), outline.len(), "each side's rows in its own element");
     let mut lit = 0;
     let mut total = 0;
@@ -208,7 +210,7 @@ fn rooms_and_backings_lie_behind_their_faces() {
 fn a_face_thinner_than_a_part_is_counted() {
     let prim = glass_prism(1, &octagon(), 500.0, 500.0 + MIN_THICKNESS / 2.0);
     let g = grids();
-    let got = rooms(std::slice::from_ref(&prim), &g, &place(), &element).unwrap();
+    let got = rooms(std::slice::from_ref(&prim), &g, &place(), &element, &[]).unwrap();
     let lit: usize = prim.glass_faces().iter().map(|f| face_rooms(f, &g).len()).sum();
     let report = got.report;
     assert!(got.out.rows.is_empty());
@@ -234,13 +236,13 @@ fn the_sky_stop_glass_is_clear() {
     };
     let g = grids();
     // The first crown tier: the sky stop, no rooms and no backing.
-    let got = rooms(&[crown(0)], &g, &place(), &element).unwrap();
+    let got = rooms(&[crown(0)], &g, &place(), &element, &[]).unwrap();
     assert!(got.out.rows.is_empty());
     assert_eq!((got.report.faces, got.report.clear), (octagon().len(), octagon().len()));
     assert_eq!((got.report.rooms, got.report.backings, got.report.lit), (0, 0, 0));
     // A later crown tier (its first piece after the first tier's sides) keeps its rooms.
     let later = octagon().len() as u32 * 2;
-    let got = rooms(&[crown(later)], &g, &place(), &element).unwrap();
+    let got = rooms(&[crown(later)], &g, &place(), &element, &[]).unwrap();
     assert_eq!(got.report.clear, 0);
     assert_eq!(got.report.backings, octagon().len());
     assert!(got.report.rooms > 0);
@@ -263,7 +265,7 @@ fn only_glass_prisms_get_rows() {
         tag: tag(3),
         p: [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 14.0, 0.0], [0.0, 14.0, 0.0]],
     };
-    let got = rooms(&[solid, quad], &grids(), &place(), &element).unwrap();
+    let got = rooms(&[solid, quad], &grids(), &place(), &element, &[]).unwrap();
     assert!(got.out.rows.is_empty());
     assert_eq!(got.report.faces, 0);
 }
@@ -284,4 +286,39 @@ fn a_tone_is_its_kit_entry() {
     assert_eq!(tone_entry(GlassTex::Glass2, 2), Some(9));
     assert_eq!(tone_entry(GlassTex::Glass2, 4), Some(13));
     assert_eq!(tone_entry(GlassTex::Glass0, 5), None);
+}
+
+#[test]
+fn a_stop_volume_keeps_rooms_and_backings_out() {
+    let prim = glass_prism(7, &octagon(), 280.0, 700.0);
+    let g = grids();
+    let open = rooms(std::slice::from_ref(&prim), &g, &place(), &element, &[]).unwrap();
+    let centres: Vec<Vec3> = open.out.rows.values().flatten().map(|r| r.part.centre).collect();
+    let (lo, hi) = centres.iter().fold(
+        (
+            Vec3::new(f64::MAX, f64::MAX, f64::MAX),
+            Vec3::new(f64::MIN, f64::MIN, f64::MIN),
+        ),
+        |(lo, hi), c| {
+            (
+                Vec3::new(lo.x.min(c.x), lo.y.min(c.y), lo.z.min(c.z)),
+                Vec3::new(hi.x.max(c.x), hi.y.max(c.y), hi.z.max(c.z)),
+            )
+        },
+    );
+    let stop = StopVolume {
+        floor: "SkyFloor",
+        poly: vec![
+            Vec2::new(lo.x - 1.0, lo.y - 1.0),
+            Vec2::new(hi.x + 1.0, lo.y - 1.0),
+            Vec2::new(hi.x + 1.0, hi.y + 1.0),
+            Vec2::new(lo.x - 1.0, hi.y + 1.0),
+        ],
+        z: [lo.z - 1.0, hi.z + 1.0],
+    };
+    let got = rooms(std::slice::from_ref(&prim), &g, &place(), &element, &[stop]).unwrap();
+    assert!(got.out.rows.is_empty(), "nothing inside the stop's volume");
+    assert_eq!(got.report.stopped_rooms, open.report.rooms);
+    assert_eq!(got.report.stopped_backings, open.report.backings);
+    assert_eq!((got.report.rooms, got.report.backings), (0, 0));
 }

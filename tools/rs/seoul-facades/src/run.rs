@@ -38,6 +38,8 @@ use seoul_towers::context::TowerContext;
 pub use error::{Result, RunError};
 
 use crate::CODE_HASH;
+use crate::game::ground::StoreyRule;
+use crate::game::ground::places;
 use crate::game::show::ShowRole;
 use crate::lower::Placement;
 use crate::lower::section::hull;
@@ -56,6 +58,8 @@ pub const SHOW_TABLE: &str = "SeoulTowerKit";
 /// Each show role's switch in [`SHOW_TABLE`] (1 on, 0 off).
 pub const SHOW_SWITCHES: [(ShowRole, &str); 2] =
     [(ShowRole::Eave, "SHOW_EAVE_ON"), (ShowRole::Chamfer, "SHOW_CHAMFER_ON")];
+/// `Kit.Lifts.LOWER`: the lower floor's key, its storey (the ground level's storey rule).
+const LOWER_STOREY: [&str; 2] = ["Lifts", "LOWER"];
 /// A switch's value when its role plays.
 const SWITCH_ON: f64 = 1.0;
 /// The fingerprint domain of the Kit values every element's key reads.
@@ -117,6 +121,8 @@ pub struct RunOut {
     pub hooks: HookValues,
     /// The Towers checks' outcomes, when [`RunInputs::checks`] asks for them.
     pub checks: Vec<::checks::Outcome>,
+    /// The ground level's recorded intrusions, when [`RunInputs::checks`] asks for them.
+    pub intrusions: Vec<tower::Intrusion>,
 }
 
 /// Runs stage 1, then each tower's elements from the cache or stage 2 (module doc).
@@ -140,6 +146,16 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         floor: datum.derived().own_tower_floor,
         hooks,
         checks: Vec::new(),
+        intrusions: Vec::new(),
+    };
+    let places = places::read(&inputs.repo.join(checks::PEER_PAGES))?;
+    let storey = StoreyRule {
+        m_per_stud: datum::M_PER_STUD,
+        lower_storey: kit
+            .str(&LOWER_STOREY)?
+            .parse()
+            .map_err(|_| RunError::Value("Kit.Lifts.LOWER is not a number".to_owned()))?,
+        altitude_m: datum::ALTITUDE_M,
     };
     let mut checked = Vec::new();
     let band_inputs = band::BandInputs::read(inputs.repo, &cx, &kit)?;
@@ -154,9 +170,13 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         let placement = place::placement(key, &form.form);
         let (band_out, band_fp) = band::band(key, &form.form, &cx, &kit, &band_inputs)?;
         band_solids.extend(band_out.band.iter().cloned());
+        let tower_places = places
+            .get(&key)
+            .ok_or_else(|| RunError::Value(format!("no ground places for {}", key.key())))?;
         let tower_kit = FingerprintBuilder::new(KIT_DOMAIN)
             .fingerprint(&kit_fp)
             .fingerprint(&band_fp)
+            .str(&format!("{tower_places:?} {storey:?}"))
             .finish();
         let container = ElementId::container(key);
         let fingerprint = tower_fingerprint(
@@ -187,6 +207,8 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         roles: &roles,
                         park: &park_values,
                         interface: &band_out.rows,
+                        places: tower_places,
+                        storey: &storey,
                     },
                 )?;
                 if inputs.checks {
@@ -202,6 +224,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         report: game.report.clone(),
                         stops: game.stops.clone(),
                     });
+                    out.intrusions.extend(game.intrusions.iter().cloned());
                 }
                 to_cache(cache, &fingerprint, game, &out.hooks)?
             }

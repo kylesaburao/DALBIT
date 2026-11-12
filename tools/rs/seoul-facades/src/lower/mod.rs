@@ -43,6 +43,7 @@ pub use row::PartRow;
 
 use seoul_core::finishes::FinishKey;
 
+use crate::game::ground::check::{is_junction_glow, is_plinth};
 use crate::game::seal;
 use crate::names::{Builder, ElementId, Helper, Mat, game_object, keep_out, named_enum, question};
 use crate::study::{PieceTag, Prim, Tower};
@@ -128,6 +129,11 @@ pub fn lower(
     for prim in prims {
         prim_tris += prim.tri_count();
         let tag = prim.tag();
+        if is_plinth(prim) {
+            let outcome = MapOutcome::Replaced(GameObject::PlinthBand);
+            report.add(Family::Plinth, outcome, 1, 0, Gap::default(), tag);
+            continue;
+        }
         let lowering = match prim {
             Prim::Prism {
                 mat,
@@ -147,7 +153,11 @@ pub fn lower(
                     glass: glass.as_ref(),
                     tag,
                 };
-                prism::prism(&call, place)?
+                if is_junction_glow(prim) {
+                    prism::hollow(&call, place)?
+                } else {
+                    prism::prism(&call, place)?
+                }
             }
             Prim::RingSegment {
                 mat, corners, lifted, ..
@@ -201,6 +211,8 @@ named_enum! {
         Seal => game_object::SEAL,
         /// SKY GATE park's core shell with today's lift lobby inside, for the study's core block.
         CoreShell => game_object::CORE_SHELL,
+        /// The ground level's plinth band, for the study's plinth prisms.
+        PlinthBand => game_object::PLINTH_BAND,
     }
 }
 

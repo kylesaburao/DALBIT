@@ -92,6 +92,33 @@ pub fn quad(mat: Mat, p: &[[f64; 3]; 4], place: &Placement) -> Lowering {
     }
 }
 
+/// Lowers a prism hollow ([`Family::Hollow`]): a panel behind each side face, in the prism's material, no caps and no
+/// solid filling it.
+pub fn hollow(call: &PrismCall<'_>, place: &Placement) -> Result<Lowering> {
+    let tag = call.tag;
+    let n = call.pb.len();
+    let unmapped = |why| LowerError::Unmapped { tag, why };
+    if call.pt.len() != n || n < 3 {
+        return Err(unmapped(
+            "a prism's outlines differ in corner count or have fewer than three",
+        ));
+    }
+    let bottom: Vec<Vec3> = call.pb.iter().map(|p| place.point([p[0], call.y0, p[1]])).collect();
+    let top: Vec<Vec3> = call.pt.iter().map(|p| place.point([p[0], call.y1, p[1]])).collect();
+    let mut lowering = Lowering {
+        family: Family::Hollow,
+        parts: Vec::new(),
+        gap: Gap::default(),
+    };
+    for i in 0..n {
+        let face = [bottom[i], bottom[(i + 1) % n], top[(i + 1) % n], top[i]];
+        let (solids, gap) = panel(&face).ok_or_else(|| unmapped("a hollow prism's face leaves its plane"))?;
+        lowering.parts.extend(solids.into_iter().map(|s| (call.mat, s)));
+        lowering.gap = worse(lowering.gap, gap);
+    }
+    Ok(lowering)
+}
+
 /// Lowers a prism.
 pub fn prism(call: &PrismCall<'_>, place: &Placement) -> Result<Lowering> {
     let tag = call.tag;

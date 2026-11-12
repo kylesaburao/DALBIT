@@ -6,8 +6,10 @@
 //! per element ([`super::entries`]) and runs this once for a tower with any element missing.
 //!
 //! The order in an element is the lowering's rows first (the study's draw order), then the lit rooms and backings
-//! (L3, each glass face's in its own side's Rooms element), the planting (L4), the seals' strokes (L6), the interface
-//! band's rows (G2, in their own elements), then L5's: the park as a place on a tower with a park (its core block
+//! (L3, each glass face's in its own side's Rooms element, none in a ground-level stop's reserved volume), the
+//! planting (L4), the seals' strokes (L6), the interface band's rows (G2) and the ground level's (G3, its plinth band,
+//! hall and stops; the lowering replaces the plinth prisms and lowers GUST's junction prism hollow), each in their own
+//! elements, then L5's: the park as a place on a tower with a park (its core block
 //! replaced by the lift lobby, which the lowering leaves out; the lobby's `LiftLobby` model rows and zone as
 //! [`Hook::LiftLobby`]) and the ceiling painting under SKY GATE's lintel (each block's tiles as
 //! [`Hook::SkyArtTiles`]).
@@ -19,6 +21,8 @@ use seoul_core::finishes::FinishKey;
 
 use crate::game::ceiling::{SEAM_LAYER, ceiling};
 use crate::game::elements::{ElementMap, Floor};
+use crate::game::ground::places::Places;
+use crate::game::ground::{Ground, Inputs as GroundInputs, StoreyRule, StudyChange, layout};
 use crate::game::park::lobby::names::name::ZONE;
 use crate::game::park::{ParkOut, ParkValues, lobby_element, park, park_boxes};
 use crate::game::planting::planting;
@@ -73,6 +77,8 @@ pub struct TowerGame {
     pub report: MapReport,
     /// The lift stops stage 2 builds a lobby for (the park's `SkyFloor`), whose paths `towers.lift-paths` checks.
     pub stops: Vec<Floor>,
+    /// The ground level's recorded intrusions.
+    pub intrusions: Vec<Intrusion>,
 }
 
 /// What stage 2 reads besides the tower.
@@ -89,6 +95,24 @@ pub struct Stage2<'a> {
     pub park: &'a ParkValues,
     /// The tower's interface band's rows (G2, `ground::interface`), each class its own element.
     pub interface: &'a GameOut,
+    /// The places the ground level keeps from today's tower (G3).
+    pub places: &'a Places,
+    /// The ground level's storey rule.
+    pub storey: &'a StoreyRule,
+}
+
+/// A ground-level row entering a study solid deeper than the ground level's tolerance (G3's recorded intrusions,
+/// [`StudyChange::Intrusion`]), with the row's element.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Intrusion {
+    /// The ground level's element holding the row.
+    pub element: ElementId,
+    /// The study piece entered.
+    pub study: PieceTag,
+    /// The row.
+    pub row: PieceTag,
+    /// How deep.
+    pub depth: f64,
 }
 
 /// Stage 2 and the game layer of `built` (module doc).
@@ -115,13 +139,25 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
             .collect();
         out.rows.insert(id, rows);
     }
+    let ground = layout(
+        t,
+        &built.bay,
+        place,
+        &GroundInputs {
+            places: inputs.places,
+            lobby: &inputs.park.lobby,
+            storey: inputs.storey,
+        },
+    )?;
+    let intrusions = intrusions(&ground)?;
     let room_of = |tag: &PieceTag, side: usize| map.rooms(tag, side);
-    out.merge(rooms(&t.prims, inputs.grids, place, &room_of)?.out);
+    out.merge(rooms(&t.prims, inputs.grids, place, &room_of, &ground.stops)?.out);
     out.merge(planting(t, place, &element_of)?);
     for block in SealBlock::in_tower(t, &element_of)? {
         out.merge(seal(tower, &block, place)?);
     }
     out.merge(inputs.interface.clone());
+    out.merge(ground.out);
     let mut hooks: BTreeMap<ElementId, Vec<Hook>> = BTreeMap::new();
     let mut stops = Vec::new();
     if let Some(p) = parked {
@@ -176,7 +212,32 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         show: shown,
         report,
         stops,
+        intrusions,
     })
+}
+
+/// The ground level's recorded intrusions, each with the element holding its row.
+fn intrusions(ground: &Ground) -> Result<Vec<Intrusion>> {
+    let mut out = Vec::new();
+    for change in &ground.changes {
+        let StudyChange::Intrusion { study, row, depth } = change else {
+            continue;
+        };
+        let element = ground
+            .out
+            .rows
+            .iter()
+            .find(|(_, rows)| rows.iter().any(|r| r.part.tag == *row))
+            .map(|(id, _)| *id)
+            .ok_or_else(|| RunError::Value(format!("an intrusion's row {row:?} is in no ground element")))?;
+        out.push(Intrusion {
+            element,
+            study: *study,
+            row: *row,
+            depth: *depth,
+        });
+    }
+    Ok(out)
 }
 
 /// The park's game side on a tower with a park (any of the study's park pieces), else `None`.

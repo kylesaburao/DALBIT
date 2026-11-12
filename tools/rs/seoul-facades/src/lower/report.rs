@@ -59,6 +59,10 @@ named_enum! {
         UmbrellaBlob => "umbrella-blob",
         /// SKY GATE park's core block, replaced by the core shell and its lift lobby (`game::park`).
         CoreBlock => "core-block",
+        /// A plinth prism (`collar`, stone from the street to the plinth's top), replaced by the ground level's band.
+        Plinth => "plinth",
+        /// GUST's junction storey prism, lowered hollow: a panel behind each side face, so its sky stop stands inside.
+        Hollow => "hollow",
     }
 }
 

@@ -10,7 +10,7 @@ use crate::study::gust::build_gust;
 use crate::study::needle::build_needle;
 use crate::study::rng::Lcg;
 use crate::study::rooms::{RoomGrid, lit_textures};
-use crate::study::site::SiteData;
+use crate::study::site::{SiteData, StadiumBay};
 
 /// One tower built by stage 1.
 #[derive(Clone, Debug)]
@@ -21,6 +21,8 @@ pub struct Built {
     pub seed: u32,
     /// Its pieces and primitive records.
     pub t: Tower,
+    /// Where its collar meets the stadium, as its builder returns it (the ground level's input).
+    pub bay: StadiumBay,
 }
 
 /// Stage 1's output: the lit-room grids and the three towers in build order.
@@ -47,18 +49,12 @@ pub fn build(data: &SiteData) -> Result<Stage1> {
     for tower in StudyTower::BUILD_ORDER {
         let seed = rng.seed();
         let mut t = Tower::new();
-        match tower {
-            StudyTower::Gate => {
-                build_gate(&mut t, &mut rng, data)?;
-            }
-            StudyTower::Gust => {
-                build_gust(&mut t, &mut rng, data)?;
-            }
-            StudyTower::Needle => {
-                build_needle(&mut t, &mut rng, data)?;
-            }
-        }
-        towers.push(Built { tower, seed, t });
+        let bay = match tower {
+            StudyTower::Gate => build_gate(&mut t, &mut rng, data)?,
+            StudyTower::Gust => build_gust(&mut t, &mut rng, data)?,
+            StudyTower::Needle => build_needle(&mut t, &mut rng, data)?.0,
+        };
+        towers.push(Built { tower, seed, t, bay });
     }
     Ok(Stage1 { grids, towers })
 }

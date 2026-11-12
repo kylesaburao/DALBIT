@@ -24,6 +24,7 @@ use geom::Vec3;
 use seoul_core::finishes::FinishKey;
 
 use crate::Result;
+use crate::game::ground::StopVolume;
 use crate::game::{GameOut, GameRow, RowFlags};
 use crate::lower::error::LowerError;
 use crate::lower::limits::{EPS, MIN_THICKNESS, PANEL_DEPTH};
@@ -95,6 +96,10 @@ pub struct RoomReport {
     pub thin_rooms: Under,
     /// Glass faces thinner than the part limit, with no backing.
     pub thin_backings: Under,
+    /// Lit rectangles whose panel's centre lies in a stop's reserved volume, with no row.
+    pub stopped_rooms: usize,
+    /// Glass faces whose backing's centre lies in a stop's reserved volume, with no backing.
+    pub stopped_backings: usize,
 }
 
 /// A tower's room and backing rows and their report.
@@ -159,14 +164,20 @@ fn mid(place: &Placement, p: [f64; 3], q: [f64; 3]) -> Vec3 {
 
 /// The lit rooms and glass backings of one tower's glass prisms in `prims`, mapped onto the lit-room `grids`
 /// ([`crate::study::rooms::lit_textures`]) and placed by `place`, each row in the element `element_of` gives its
-/// prism's tag and the face's side (its index in the prism's outline). A face with no edge, an outline with no area or a panel past the part limits is an error; a panel
+/// prism's tag and the face's side (its index in the prism's outline); a room or backing whose panel's centre lies in
+/// one of the `stops`' reserved volumes (the ground level's, `game::ground::StopVolume`) gets no row. A face with no edge, an outline with no area or a panel past the part limits is an error; a panel
 /// thinner than [`MIN_THICKNESS`] is counted in the report.
 pub fn rooms(
     prims: &[Prim],
     grids: &[RoomGrid; 3],
     place: &Placement,
     element_of: &dyn Fn(&PieceTag, usize) -> Result<ElementId>,
+    stops: &[StopVolume],
 ) -> Result<Rooms> {
+    let stopped = |frame: &FaceFrame, on_face: Vec3, set: f64| {
+        let centre = on_face + frame.inward * (set + PANEL_DEPTH / 2.0);
+        stops.iter().any(|s| s.holds(centre))
+    };
     let finishes = tone::tone_finishes();
     let backing_finish = FinishKey::parse(BACKING_FINISH);
     let mut done = Rooms::default();
@@ -202,6 +213,12 @@ pub fn rooms(
             let thinnest = frame.len.min(height);
             if thinnest < MIN_THICKNESS {
                 report.thin_backings.add(thinnest);
+            } else if stopped(
+                &frame,
+                mid(place, [face.a[0], face.y0, face.a[1]], [face.b[0], face.y1, face.b[1]]),
+                BACKING_SET,
+            ) {
+                report.stopped_backings += 1;
             } else {
                 let on_face = mid(place, [face.a[0], face.y0, face.a[1]], [face.b[0], face.y1, face.b[1]]);
                 let solid = panel(&frame, on_face, frame.len, height, BACKING_SET);
@@ -225,6 +242,10 @@ pub fn rooms(
                     .and_then(|f| f.get(room.tex.index())?.get(room.tone))
                     .ok_or_else(|| unmapped("a lit room's tone has no finish"))?;
                 let on_face = mid(place, room.corners[0], room.corners[2]);
+                if stopped(&frame, on_face, ROOM_SET) {
+                    report.stopped_rooms += 1;
+                    continue;
+                }
                 let solid = panel(&frame, on_face, width, height, ROOM_SET);
                 rows.push(GameRow {
                     part: PartRow::of(&solid, finish, tag)?,

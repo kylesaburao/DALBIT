@@ -59,11 +59,17 @@ pub const NOT_RUN: [(&str, &str); 3] = [
 ];
 
 /// The inputs `towers.clear-stadium-envelope` runs without or stands in for.
-pub const PARTIAL: [(&str, &str); 1] = [(
-    check::CLEAR_STADIUM_ENVELOPE,
-    "no rig envelope or housed range is a keep-out input (the rings and fixtures are), and the roof seat's band top is \
-     the highest roof seat row's top, not the roof's seat deck line (seoul_roof_geom.Seat.deck_z)",
-)];
+pub const PARTIAL: [(&str, &str); 2] = [
+    (
+        check::CLEAR_STADIUM_ENVELOPE,
+        "no rig envelope or housed range is a keep-out input (the rings and fixtures are), and the roof seat's band \
+         top is the highest roof seat row's top, not the roof's seat deck line (seoul_roof_geom.Seat.deck_z)",
+    ),
+    (
+        check::LIFT_PATHS,
+        "only the park's SkyFloor stop: the ground level's lift rows (G3) are not written to the Lifts table",
+    ),
+];
 
 /// The interface band's classes b3's exemption names as the roof seat (`seoul_towers_stadium_checks.ROOF_SEAT_CLASSES`:
 /// the bearer, its beam and the shoes), with the stone the roof lands on.

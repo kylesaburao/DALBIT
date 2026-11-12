@@ -56,6 +56,8 @@ pub mod game_object {
     pub const SEAL: &str = "Seal";
     /// SKY GATE park's core shell with today's `LiftLobby` inside, for the study's core block.
     pub const CORE_SHELL: &str = "CoreShell";
+    /// The ground level's plinth band (G3, `game::ground`), for the study's plinth prisms.
+    pub const PLINTH_BAND: &str = "PlinthBand";
 }
 
 /// The user's questions on the plan (section 13b), by number.
