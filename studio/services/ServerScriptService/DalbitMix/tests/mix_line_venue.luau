@@ -62,10 +62,7 @@ local function newRig(o: Opts): Rig
 		take = function()
 			return true
 		end,
-		setOwners = function() end,
-		lockHandover = function() end,
-		lockIdle = function() end,
-		capLock = function() end,
+		apply = function() end,
 		fadeToHouse = function() end,
 		release = function() end,
 		endsAt = function()

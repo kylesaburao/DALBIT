@@ -3,7 +3,7 @@
 -- the line calls (the decks, the shift book) and the state it keeps. Types only, no runtime values; requires the rules' and the
 -- view's types. Every player is a user id; Mix.server maps a Player to its id and back.
 --   Decks    -- MixDecks' interface as the line uses it (by user id: MixLineDecks wraps the real one): take(owner),
---               setOwners(aOwner, bOwner), lockHandover(outgoing), lockIdle(outgoing), capLock(owner),
+--               apply(holds) (who owns each deck and who is locked: MixLineRules.decksOf, applied after every change),
 --               fadeToHouse(), release(endsAt), endsAt(deckId) (the deck's track end, nil when it has none), louder() (the on-air deck's id, nil with none),
 --               heldDeck() (the deck the house holds since fadeToHouse, nil with none), airDeck() (the held-deck rule: the
 --               louder deck; with none, A when it plays, else B), destroy()
@@ -33,10 +33,7 @@ export type Place = (id: number, side: MixLineSpot.SideName) -> ()
 
 export type Decks = {
 	take: (self: Decks, owner: number) -> boolean, -- false: nothing was taken
-	setOwners: (self: Decks, aOwner: number?, bOwner: number?) -> (),
-	lockHandover: (self: Decks, outgoing: number) -> (),
-	lockIdle: (self: Decks, outgoing: number) -> (),
-	capLock: (self: Decks, owner: number) -> (),
+	apply: (self: Decks, holds: MixLineRules.Holds) -> (),
 	fadeToHouse: (self: Decks) -> (),
 	release: (self: Decks, endsAt: number) -> (),
 	endsAt: (self: Decks, deckId: string) -> number?,

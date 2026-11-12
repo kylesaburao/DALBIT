@@ -8,7 +8,9 @@
 --               sampled (the mix each tick until a release: MixVenue's show deck feed).
 --   Core<P>     the mutable state one MixDecks owns, passed to its helper modules.
 --   Decks<P>    the public API MixLine calls.
--- Types: TrackInfo, Handed, Playlists, Env, Deps, Core, Decks, Arm, Pending, Ramp, FadePlan.
+--   Hold<P>     who owns each deck and how the players of an outgoing turn are locked (MixLineRules.decksOf, in players), which
+--               decks:apply sets.
+-- Types: TrackInfo, Handed, Playlists, Env, Deps, Core, Decks, Hold, Arm, Pending, Ramp, FadePlan.
 local MixBeat = require("../../ReplicatedStorage/DalbitMix/MixBeat")
 local MixJudge = require("../../ReplicatedStorage/DalbitMix/MixJudge")
 local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
@@ -76,7 +78,7 @@ export type Core<P> = {
 	loadSerial: { [string]: number }, -- per deck: loads so far
 	blendedLoad: { [string]: number }, -- per deck: the load serial a rated blend last went into or out of (nil: none yet)
 	people: { [number]: P },
-	locked: { [number]: boolean },
+	locked: { [number]: boolean }, -- players locked ReadOnly (MixNames.Lock): every request refused
 	pending: { [string]: Pending<P> },
 	judge: MixJudge.Judge,
 	louderNext: MixNames.DeckId?, -- the louder deck the levels read now, while it differs from state.louder (nil: none audible)
@@ -90,16 +92,18 @@ export type Core<P> = {
 	stopTick: (() -> ())?,
 	fade: FadePlan?,
 	warnedHand: boolean,
-	idleOwners: { [number]: boolean }, -- the outgoing DJs (a pair: both) whose inaudible non-air deck locks (lockIdle)
-	nextDj: { [string]: boolean }, -- per deck: locked and reading NEXT DJ
-	capLocked: { [number]: boolean }, -- owners whose transport and loop-in are locked (capLock)
+	idleOwners: { [number]: boolean }, -- players locked Idle (MixNames.Lock): their inaudible deck that is not on air locks
+	nextDj: { [string]: boolean }, -- per deck: locked and reading NEXT DJ, while its owner is locked Idle
+	capLocked: { [number]: boolean }, -- owners whose transport and loop-in are locked
+}
+export type Hold<P> = {
+	owners: { [MixNames.DeckId]: P }, -- by MixNames.Deck id (absent: nobody)
+	locked: { [P]: MixNames.LockName },
+	capLocked: { [P]: boolean },
 }
 export type Decks<P> = {
 	take: (self: Decks<P>, owner: P) -> boolean, -- true when `owner` holds the decks after it
-	setOwners: (self: Decks<P>, a: P?, b: P?) -> (),
-	lockHandover: (self: Decks<P>, outgoing: P) -> (),
-	lockIdle: (self: Decks<P>, outgoing: P) -> (),
-	capLock: (self: Decks<P>, owner: P) -> (),
+	apply: (self: Decks<P>, hold: Hold<P>) -> (),
 	fadeToHouse: (self: Decks<P>) -> (),
 	release: (self: Decks<P>, endsAt: number) -> (),
 	louder: (self: Decks<P>) -> MixNames.DeckId?,

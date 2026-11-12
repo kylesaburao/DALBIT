@@ -1,7 +1,7 @@
 --!strict
 -- MixLineData: the DJ line's state types and the small helpers every line module shares. Pure Luau, no Roblox API; requires
 -- MixConfig, MixLineNames and MixLineSpot (types). The Line is a plain table the caller owns (new()); no module-level state.
--- Types: Event (kind plus the fields that kind sets), Entry, Invite, Turn, Vote, Seat (a DJ seat's record: MixLineSeat), Line
+-- Types: Event (kind plus the fields that kind sets), Entry, Invite, Dealt, Turn, Vote, Seat (a DJ seat's record: MixLineSeat), Line
 -- (its hall and away are MixLinePresence's), Tally.
 --   new()                      -- an empty Line
 --   emit(events, event)        -- appends an event
@@ -42,6 +42,8 @@ export type Event = {
 }
 export type Entry = { id: number, misses: number, calledAt: number? }
 export type Invite = { guest: number, may: boolean, expiresAt: number }
+-- the deck a back to back guest holds (the host holds the other), as the glue dealt it when they joined (MixLineHolds.deal)
+export type Dealt = { guest: number, deck: string }
 export type Turn = {
 	dj: number,
 	guest: number?,
@@ -56,6 +58,7 @@ export type Turn = {
 	invite: Invite?,
 	declines: { [string]: number },
 	misses: number, -- the call-ups the DJ missed in the line before this take, kept if the decks refuse it (MixLineTurn.untake)
+	dealt: Dealt?, -- the guest's deck; it counts only while its guest is the turn's guest
 }
 export type Vote = {
 	turn: Turn,

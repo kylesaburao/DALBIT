@@ -25,6 +25,8 @@
 --   MixNames.Rating      -- a blend's rating, only to its DJ: Clean, Smooth, Rough
 --   MixNames.SetWord     -- a turn's closing word: GreatSet, GoodSet, SetDone
 --   MixNames.LineState   -- a player's place in the DJ line: Waiting, CalledUp, OnDecks, Guest, HandingOver, Dropped
+--   MixNames.Lock        -- how the decks lock a player of an outgoing turn (MixLineRules.decksOf, MixDecks' apply): Idle (their
+--                           inaudible deck that is not on air locks and reads NEXT DJ) and ReadOnly (every request refused)
 --   MixNames.Words       -- the screen words, upper case, no middle dot; formats take %s and %d
 --   MixNames.Lights      -- the hall lights' beat on this client: Folder (HallLights, the Folder HallPulse makes under the
 --                           LocalPlayer, where a respawn leaves it) and Pulse (HallPulse, its 0..1 attribute: the hall's
@@ -34,6 +36,7 @@
 
 export type DeckId = string -- "A" or "B": MixNames.Deck
 export type ControlName = string -- MixNames.Control
+export type LockName = "Idle" | "ReadOnly" -- MixNames.Lock
 export type VerbName =
 	"Load"
 	| "Play"
@@ -209,6 +212,11 @@ local LineState = table.freeze({
 	Dropped = "Dropped" :: "Dropped",
 })
 
+local Lock = table.freeze({
+	Idle = "Idle" :: "Idle",
+	ReadOnly = "ReadOnly" :: "ReadOnly",
+})
+
 -- Screen words: upper case, one row, no middle dot. A word with %s or %d is a format (string.format).
 local Words = table.freeze({
 	-- the booth and the line
@@ -354,6 +362,7 @@ local MixNames = table.freeze({
 	Rating = Rating,
 	SetWord = SetWord,
 	LineState = LineState,
+	Lock = Lock,
 	Words = Words,
 	Lights = Lights,
 })

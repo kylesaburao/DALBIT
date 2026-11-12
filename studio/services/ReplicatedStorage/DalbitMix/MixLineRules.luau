@@ -3,9 +3,9 @@
 -- (docs/detail-notes/61/dj-workflow.md sections 1, 2 and 4, brief 61 items 77 to 93). Pure Luau, no Roblox API: time is passed in
 -- (seconds on one clock), nothing runs by itself, and every call returns the Events it caused, so the server only applies them.
 -- This is the facade over MixLineQueue (the line and call-up), MixLineTurn (the turn and handover), MixLineB2b, MixLineVote (the vote
--- and bars), MixLinePresence (the hall) and MixLineSeat (a DJ's seat); the names are MixLineNames'. Every number is MixConfig's,
--- every screen word MixNames'. The state is a Line table the caller owns (MixLineRules.new()); no module-level state.
--- Types: Line, Event (kind plus the fields that kind sets), Tally, Turn, Vote, Entry, Seat, SeatPhase, SeatEnd.
+-- and bars), MixLinePresence (the hall), MixLineSeat (a DJ's seat) and MixLineHolds (who holds the decks); the names are
+-- MixLineNames'. Every number is MixConfig's, every screen word MixNames'. The state is a Line table the caller owns (MixLineRules.new()); no module-level state.
+-- Types: Line, Event (kind plus the fields that kind sets), Tally, Turn, Vote, Entry, Seat, SeatPhase, SeatEnd, Holds.
 -- Names: Kind, Outcome, Refusal, Reason, SeatPhase, SeatEnd (MixLineNames; see there).
 -- The seat (MixLineSeat; the one record of who holds a DJ seat, at which slot, earning or not): seated(line, id, earns),
 --   placed(line, id, slot), closing(line, id) -> boolean, closed(line, id), seatOf(line, id) -> Seat, gone(why) -> boolean, and
@@ -23,6 +23,9 @@
 --   onAir(line, now), offAir(line), fill(line, now), leaveDecks(line, id, now),
 --   remove(line, now, bar) (staff), setLongestTrack(line, seconds or nil), capSeconds(line),
 --   longestTrack(keys, lengthOf) (the longest of the keys' lengths, nil with none). See MixLineTurn.
+-- Who holds the decks (MixLineHolds; a projection of the line, never a copy of it): decksOf(line, now) -> Holds (each deck's
+--   owner, who is locked Idle or ReadOnly, who is cap locked), dealGuest(line, guest, deck) (the glue records the deck a joining
+--   guest holds) and guestDeck(line).
 -- Back to back: invite(line, host, guest, now, may), accept(line, guest, now), decline(line, guest). `may` is whether the guest may
 --   DJ (WorkAccess.may); GuestJoined carries it, and only a guest who may is paid JOBs.
 -- The vote: canStartVote(line, now), voteStart(line, id, now), voteCast(line, id, approve, now), tally(line), tallyText(line) (YES 2 OF 3
@@ -30,6 +33,7 @@
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_line_rules.luau.
 local MixLineB2b = require("./MixLineB2b")
 local MixLineData = require("./MixLineData")
+local MixLineHolds = require("./MixLineHolds")
 local MixLineNames = require("./MixLineNames")
 local MixLinePresence = require("./MixLinePresence")
 local MixLineQueue = require("./MixLineQueue")
@@ -47,6 +51,7 @@ export type Tally = MixLineData.Tally
 export type Seat = MixLineData.Seat
 export type SeatPhase = MixLineNames.SeatPhase
 export type SeatEnd = MixLineNames.SeatEnd
+export type Holds = MixLineHolds.Holds
 
 local MixLineRules = {
 	Kind = MixLineNames.Kind,
@@ -74,6 +79,9 @@ local MixLineRules = {
 	canStartVote = MixLineVote.canStartVote,
 	tally = MixLineVote.tally,
 	tallyText = MixLineVote.tallyText,
+	decksOf = MixLineHolds.decksOf,
+	dealGuest = MixLineHolds.deal,
+	guestDeck = MixLineHolds.guestDeck,
 }
 
 -- after every change: a handover begins or is cancelled and the next player is called (MixLineTurn.advance), and every place

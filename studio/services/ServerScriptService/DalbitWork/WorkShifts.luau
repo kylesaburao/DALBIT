@@ -13,8 +13,9 @@
 --                                   (DeckSeats'): retireNpc takes the chip's free roster name from the house as clockIn
 --                                   does, else the seat is named WorkNames.SeatName (chip id, UserId) and no NPC steps
 --                                   aside; apart books it as another venue's seat, which never takes over the NPC's name
---                                   (WorkRules.heir); then as clockIn. False when the player is on a shift or the name is
---                                   not to be had
+--                                   (WorkRules.heir); then as clockIn, its deck started as the line's booking
+--                                   (DeckRules.Booking: handed from its start, Decks). False when the player is on a shift or
+--                                   the name is not to be had
 --   shifts.clockOut(player, line, why?)   the shift ended, the NPC back (or kept aside for a DJ seat still on the chip:
 --                                   WorkRules.heir), the uniform off; line shows on the player's State;
 --                                   why (a WorkNames.ClockOutWhy, nil for a plain clock-out) goes with the ClockOut event
@@ -32,6 +33,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
+local DeckRules = require(ReplicatedStorage.DalbitWork.DeckRules)
 local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local WorkRules = require(ReplicatedStorage.DalbitWork.WorkRules)
@@ -110,14 +112,15 @@ function WorkShifts.new(ctx: Ctx): Shifts
 		end
 	end
 
-	-- a booked shift starts: the uniform, the profile's event, the jobs, the decks and the host desk's hooks
-	local function begin(player: Player, chip: WorkConfig.Chip, shift: WorkRules.Shift)
+	-- a booked shift starts: the uniform, the profile's event, the jobs, the decks (booking: a DJ seat the line booked) and the
+	-- host desk's hooks
+	local function begin(player: Player, chip: WorkConfig.Chip, shift: WorkRules.Shift, booking: DeckRules.Booking?)
 		local entry = WorkRules.entry(ctx.roster, shift.name)
 		ctx.uniform.wear(player, chip.uniform, ctx.access.piping(ctx.access.read(player), shift.role))
 		ctx.event:Fire(player, ShiftEvent.ClockIn, shift.role)
 		ctx.jobs.start(player, chip, entry)
 		if chip.deck ~= nil then
-			ctx.decks.start(player, chip)
+			ctx.decks.start(player, chip, booking)
 		end
 		if table.find(chip.jobs, WorkNames.Verb.Seat) ~= nil then
 			ctx.host.take(player)
@@ -206,7 +209,7 @@ function WorkShifts.new(ctx: Ctx): Shifts
 			end
 			return false
 		end
-		begin(player, chip, shift)
+		begin(player, chip, shift, { apart = apart })
 		return true
 	end
 

@@ -11,28 +11,25 @@
 --       (and when its news lapses) as the DJ LINE disc's mark of each player the events mark (MixLineDisc.marks)
 --   MixLineApply.rated(ctx, deckId, rating, owners)   a rated blend: it joins the turn's ratings, pays a JOB to each owner
 --       who may (the line is the only payer: at most Turn.Songs a turn) and tells the crowd on CLEAN or SMOOTH
+-- Who owns each deck and who is locked is not an event's: MixLine applies MixLineRules.decksOf after every run (MixDecks' apply).
 -- What each event does to the decks and the shift book (docs/detail-notes/61/dj-workflow.md sections 1 and 4):
 --   TookDecks      seat the player (the first DJ retires the NPC DJ unless deps.retiresNpc is false, an incoming DJ books beside
 --                  it; with retiresNpc false every seat is booked apart, so it never takes over the NPC's name; a refused seat
 --                  rolls them back),
---                  give the decks over (refused: unseated and called again at the head of the line, MixLineRules.untake), lock the
---                  outgoing DJ's controls on a handover, and stand the player at DJ_SPOT (deps.place, MixLineSpot.Side.Spot). On a
+--                  give the decks over (refused: unseated and called again at the head of the line, MixLineRules.untake), and
+--                  stand the player at DJ_SPOT (deps.place, MixLineSpot.Side.Spot). On a
 --                  handover the outgoing DJ steps to the booth's rear first (Side.Rear) and an outgoing guest to the rear on the
 --                  side of the deck the held-deck rule does not pick then (decks:airDeck: Side.RearLeft for deck A, RearRight for
 --                  deck B), so nobody shares the spot
---   HandoverBegan  the outgoing DJ's (and guest's) idle deck locks; at the turn cap their transport and loop-in lock too
---   HandoverCancelled   the turn's DJ (and guest) get the decks back with those locks lifted; a pair a handover sent to the rear
---                  goes back (deps.place: the DJ to Side.Spot, the guest to their deck's side)
---   GuestJoined    seat the guest beside the host; the guest takes the deck the held-deck rule does not pick (decks:airDeck: the
---                  louder deck; with none, A when it plays, else B) and stands beside DJ_SPOT on that deck's side (deps.place:
---                  deck A Left, deck B Right)
---   GuestLeft      the guest is unseated as Left and both decks go back to the host (an incoming DJ holding them keeps them); during
---                  a handover the host's idle-deck lock (and at the cap the cap lock) stays on
+--   HandoverCancelled   a pair a handover sent to the rear goes back (deps.place: the DJ to Side.Spot, the guest to their deck's side)
+--   GuestJoined    seat the guest beside the host; the guest is dealt the deck the held-deck rule does not pick (decks:airDeck: the
+--                  louder deck; with none, A when it plays, else B; MixLineRules.dealGuest) and stands beside DJ_SPOT on that deck's
+--                  side (deps.place: deck A Left, deck B Right)
+--   GuestLeft      the guest is unseated as Left
 --   HostLeft       the host is unseated with the event's outcome and, still in the server (not gone), gets the turn-end card
---                  reading LEFT EARLY (its pay as TurnEnd's); the guest holds both decks (an incoming DJ holding them keeps them), locked as GuestLeft
---   IncomingLeft   the incoming DJ is unseated as Left; the turn's DJ (and guest) get the decks back unlocked and go back from the
---                  rear as on HandoverCancelled, and their idle deck locks again while the handover goes on (another player is
---                  called); with no turn the house holds the decks
+--                  reading LEFT EARLY (its pay as TurnEnd's)
+--   IncomingLeft   the incoming DJ is unseated as Left; the turn's DJ (and guest) go back from the rear as on HandoverCancelled;
+--                  with no turn the house holds the decks
 --   TurnEnd        each of the turn's players gets the turn-end card (MixLineView.SetCard, for MixLineConfig.SetWord.Seconds
 --                  from the turn's end): a Completed turn's set word and its grades, SKIPPED for a Forfeit, LEFT EARLY for a Left
 --                  or Short; the SHIFT pay (deps.pay.shift, the player's multiplier applied) when a Completed turn pays the
@@ -40,7 +37,7 @@
 --                  credits it); each is shown their turn's Outcome name (the DJ LINE panel's TurnResult) for the same time. A B2B guest
 --                  who left the decks before the end is no turn player: no card. A Completed
 --                  turn with a GOOD or GREAT SET bumps the stat and fires the Goals bus for each paid player; the turn's players are unseated with the outcome (Short is a Left: it pays no SHIFT); a rollover renews each player's shift through
---                  hooks.renew (absent or refused: the player is unseated and seated again), a handover gives the decks to the next DJ, otherwise the house takes the decks back
+--                  hooks.renew (absent or refused: the player is unseated and seated again); with no next DJ the house takes the decks back
 --   SongCounted    a house fill is a ROUGH song in the turn's ratings
 --   VotePassed, VoteFailed (too few yes)   the strip's result words for MixConfig.Vote.ResultSeconds
 --   Missed         the player's notice MISSED, BACK OF DJ LINE for MixLineConfig.Notice.Seconds
@@ -167,8 +164,9 @@ local function place(ctx: Ctx, id: number, side: MixLineSpot.SideName)
 	end
 end
 
--- the deck a back to back guest holds: the one the held-deck rule (decks:airDeck) does not pick
-local function guestDeck(ctx: Ctx): string
+-- the deck the held-deck rule (decks:airDeck) does not pick now: the one a joining guest is dealt, and the side an outgoing guest
+-- steps back on
+local function offAirDeck(ctx: Ctx): string
 	return if ctx.deps.decks:airDeck() == MixNames.Deck.A then MixNames.Deck.B else MixNames.Deck.A
 end
 
@@ -177,7 +175,7 @@ local function stepBack(ctx: Ctx, outgoing: number)
 	place(ctx, outgoing, Side.Rear)
 	local turn = ctx.line.turn
 	if turn ~= nil and turn.dj == outgoing and turn.guest ~= nil then
-		place(ctx, turn.guest, GUEST_REAR[guestDeck(ctx)])
+		place(ctx, turn.guest, GUEST_REAR[offAirDeck(ctx)])
 	end
 end
 
@@ -187,14 +185,15 @@ local function atRear(ctx: Ctx, id: number): boolean
 	return slot ~= nil and table.find(REAR, slot) ~= nil
 end
 
--- a handover called off: the turn's DJ and guest, still on, go back from the rear to DJ_SPOT and the guest's deck side (after
--- ownPair, so the guest's deck is the one they hold); a player never sent to the rear stays where they are
+-- a handover called off: the turn's DJ and guest, still on, go back from the rear to DJ_SPOT and the side of the deck the guest
+-- was dealt (MixLineRules.guestDeck); a player never sent to the rear stays where they are
 local function stepForward(ctx: Ctx, dj: number, guest: number?)
 	if atRear(ctx, dj) then
 		place(ctx, dj, Side.Spot)
 	end
-	if guest ~= nil and atRear(ctx, guest) then
-		place(ctx, guest, GUEST_SIDE[guestDeck(ctx)])
+	local deck = MixLineRules.guestDeck(ctx.line)
+	if guest ~= nil and deck ~= nil and atRear(ctx, guest) then
+		place(ctx, guest, GUEST_SIDE[deck])
 	end
 end
 
@@ -210,51 +209,22 @@ local function onTookDecks(ctx: Ctx, event: Event, now: number, more: { Event })
 		return
 	end
 	if outgoing ~= nil then
-		ctx.deps.decks:lockHandover(outgoing)
 		stepBack(ctx, outgoing)
 	end
 	ctx.houseHeld = false
 	place(ctx, id, Side.Spot)
 end
 
--- the host and a guest hold the decks: the host keeps the deck the held-deck rule picks (decks:airDeck) and the guest takes
--- the other; with no guest the host holds both
-local function ownPair(ctx: Ctx, host: number, guest: number?)
-	if guest == nil then
-		ctx.deps.decks:setOwners(host, host)
-	elseif ctx.deps.decks:airDeck() == MixNames.Deck.A then
-		ctx.deps.decks:setOwners(host, guest)
-	else
-		ctx.deps.decks:setOwners(guest, host)
-	end
-end
-
 local function onGuestJoined(ctx: Ctx, event: Event, now: number, more: { Event })
-	local guest, host = event.id :: number, event.other :: number
+	local guest = event.id :: number
 	-- a guest earns only when they may DJ (the invite's may) and the role lock agrees
 	if not seatIn(ctx, guest, false, event.may == true and ctx.deps.hooks.may(guest)) then
 		rollBack(ctx, guest, now, more)
 		return
 	end
-	local deck = guestDeck(ctx)
-	ownPair(ctx, host, guest)
+	local deck = offAirDeck(ctx)
+	MixLineRules.dealGuest(ctx.line, guest, deck)
 	place(ctx, guest, GUEST_SIDE[deck])
-end
-
--- the outgoing DJ's (and guest's) idle deck locks for the handover, and at the turn cap their transport and loop-in too
-local function lockOutgoing(ctx: Ctx, dj: number, guest: number?, now: number)
-	local turn = ctx.line.turn
-	local capped = turn ~= nil and now - turn.startedAt >= MixLineRules.capSeconds(ctx.line)
-	local pair: { number } = { dj }
-	if guest ~= nil then
-		table.insert(pair, guest)
-	end
-	for _, id in pair do
-		ctx.deps.decks:lockIdle(id)
-		if capped then
-			ctx.deps.decks:capLock(id)
-		end
-	end
 end
 
 -- a turn's card for one of its players: a Completed turn's set word and grades, SKIPPED for a Forfeit, LEFT EARLY otherwise;
@@ -273,21 +243,8 @@ local function setCard(ctx: Ctx, id: number, outcome: string?, word: string?, no
 	}
 end
 
--- the one of a pair who stays holds both decks, still locked while the handover goes on
-local function keepPair(ctx: Ctx, stays: number, now: number)
-	ctx.deps.decks:setOwners(stays, stays)
-	local turn = ctx.line.turn
-	if turn ~= nil and turn.handover then
-		lockOutgoing(ctx, stays, nil, now)
-	end
-end
-
--- an incoming DJ who has taken the decks keeps them while the outgoing pair leaves
-local function onGuestLeft(ctx: Ctx, event: Event, now: number)
+local function onGuestLeft(ctx: Ctx, event: Event)
 	unseat(ctx, event.id :: number, ctx.deps.outcomes.Left)
-	if ctx.line.incoming == nil then
-		keepPair(ctx, event.other :: number, now)
-	end
 end
 
 local function onHostLeft(ctx: Ctx, event: Event, now: number)
@@ -297,14 +254,10 @@ local function onHostLeft(ctx: Ctx, event: Event, now: number)
 		ctx.sets[id] = setCard(ctx, id, outcome, nil, now)
 	end
 	unseat(ctx, id, outcome)
-	if ctx.line.incoming == nil then
-		keepPair(ctx, event.other :: number, now)
-	end
 end
 
--- the turn's DJ (and guest) get the decks back unlocked; a handover still on (the next player is being called) locks their
--- idle deck again. With no turn left the house holds the decks.
-local function onIncomingLeft(ctx: Ctx, event: Event, now: number)
+-- the turn's DJ (and guest) come back from the rear; with no turn left the house holds the decks
+local function onIncomingLeft(ctx: Ctx, event: Event)
 	unseat(ctx, event.id :: number, ctx.deps.outcomes.Left)
 	local turn = ctx.line.turn
 	if turn == nil then
@@ -313,11 +266,7 @@ local function onIncomingLeft(ctx: Ctx, event: Event, now: number)
 		ctx.houseHeld = true
 		return
 	end
-	ownPair(ctx, turn.dj, turn.guest)
 	stepForward(ctx, turn.dj, turn.guest)
-	if turn.handover then
-		lockOutgoing(ctx, turn.dj, turn.guest, now)
-	end
 end
 
 local function payGoodSet(ctx: Ctx, id: number, word: string)
@@ -389,24 +338,16 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 		end
 		return
 	end
-	local nextDj = MixLineRules.djOf(ctx.line)
-	if nextDj ~= nil then
-		ctx.deps.decks:setOwners(nextDj, nextDj)
-	else
+	if MixLineRules.djOf(ctx.line) == nil then
 		ctx.deps.decks:fadeToHouse()
 		ctx.houseHeld = true
 	end
 end
 
-local function onHandoverBegan(ctx: Ctx, event: Event, now: number)
-	lockOutgoing(ctx, event.id :: number, event.other, now)
-end
-
--- nobody is called any more: the turn's DJ (and guest) hold the decks again with no handover lock
+-- nobody is called any more: a pair the handover sent to the rear comes back
 local function onHandoverCancelled(ctx: Ctx)
 	local turn = ctx.line.turn
 	if turn ~= nil then
-		ownPair(ctx, turn.dj, turn.guest)
 		stepForward(ctx, turn.dj, turn.guest)
 	end
 end
@@ -458,13 +399,11 @@ local function handle(ctx: Ctx, event: Event, now: number, more: { Event })
 	elseif kind == Kind.GuestJoined then
 		onGuestJoined(ctx, event, now, more)
 	elseif kind == Kind.GuestLeft then
-		onGuestLeft(ctx, event, now)
+		onGuestLeft(ctx, event)
 	elseif kind == Kind.HostLeft then
 		onHostLeft(ctx, event, now)
 	elseif kind == Kind.IncomingLeft then
-		onIncomingLeft(ctx, event, now)
-	elseif kind == Kind.HandoverBegan then
-		onHandoverBegan(ctx, event, now)
+		onIncomingLeft(ctx, event)
 	elseif kind == Kind.HandoverCancelled then
 		onHandoverCancelled(ctx)
 	elseif kind == Kind.TurnEnd then

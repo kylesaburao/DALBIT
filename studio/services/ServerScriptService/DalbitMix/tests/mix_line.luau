@@ -17,7 +17,7 @@ local MixLineArgs = require("../MixLineArgs")
 local MixLinePay = require("../MixLinePay")
 
 local Turns, VoteCfg, LineCfg = MixConfig.Turn, MixConfig.Vote, MixConfig.Line
-local Rating, Deck = MixNames.Rating, MixNames.Deck
+local Rating, Deck, Lock = MixNames.Rating, MixNames.Deck, MixNames.Lock
 local Action = MixLineNames.Action
 local SeatEnd = MixLineRules.SeatEnd
 local CHIP, WORD = "ChipId", "ChipWord"
@@ -56,7 +56,9 @@ local function eq(a: unknown, b: unknown, what: string)
 	end
 end
 
--- a rig: the stubs, a log of every seam call and a clock the test moves
+-- a rig: the stubs, a log of every seam call and a clock the test moves. The stub decks log what MixDecks would change: a take
+-- gives the taker both decks, the house's fade gives them to nobody, and each apply logs a change of owners
+-- ("owners:a,b") and each player newly locked ReadOnly ("lock:id"), Idle ("idle:id") or cap locked ("cap:id")
 type Rig = {
 	line: MixLine.MixLine,
 	log: { string },
@@ -71,7 +73,9 @@ type Rig = {
 	said: { string },
 	attrs: { [number]: { [string]: unknown } },
 	book: { [number]: boolean }, -- the stub shift book: who holds a line chip's shift (DeckHooks.active)
+	held: Held, -- what the stub decks hold now
 }
+type Held = { owners: string, locked: { [number]: MixNames.LockName }, capped: { [number]: boolean } }
 
 local function count(log: { string }, entry: string): number
 	local n = 0
@@ -101,25 +105,36 @@ local function newRig(renewMode: string?): Rig
 	local function note(entry: string)
 		table.insert(log, entry)
 	end
+	-- what the stub decks hold now
+	local stub: Held = { owners = "owners:nil,nil", locked = {}, capped = {} }
+	local LOCK_NOTE: { [string]: string } = { [Lock.ReadOnly] = "lock:", [Lock.Idle] = "idle:" }
 	local decks: MixLine.Decks = {
 		take = function(_self, owner)
 			note("take:" .. owner)
+			stub.owners = "owners:" .. owner .. "," .. owner
 			return true
 		end,
-		setOwners = function(_self, a, b)
-			note("owners:" .. tostring(a) .. "," .. tostring(b))
-		end,
-		lockHandover = function(_self, outgoing)
-			note("lock:" .. outgoing)
-		end,
-		lockIdle = function(_self, outgoing)
-			note("idle:" .. outgoing)
-		end,
-		capLock = function(_self, owner)
-			note("cap:" .. owner)
+		apply = function(_self, holds)
+			local owners = "owners:" .. tostring(holds.owners[Deck.A]) .. "," .. tostring(holds.owners[Deck.B])
+			if owners ~= stub.owners then
+				stub.owners = owners
+				note(owners)
+			end
+			for id, lock in holds.locked do
+				if stub.locked[id] ~= lock then
+					note(LOCK_NOTE[lock] .. id)
+				end
+			end
+			for id in holds.capLocked do
+				if stub.capped[id] ~= true then
+					note("cap:" .. id)
+				end
+			end
+			stub.locked, stub.capped = table.clone(holds.locked), table.clone(holds.capLocked)
 		end,
 		fadeToHouse = function(_self)
 			note("fade")
+			stub.owners = "owners:nil,nil"
 		end,
 		release = function(_self, endsAt)
 			note("release:" .. endsAt)
@@ -235,6 +250,7 @@ local function newRig(renewMode: string?): Rig
 		said = said,
 		attrs = attrs,
 		book = book,
+		held = stub,
 	}
 end
 
@@ -344,7 +360,8 @@ test("a 3-song turn handed over unseats Completed, bumps greatSets and fires Goa
 		"the set word shows for its window"
 	)
 	eq(count(rig.log, "job:1"), Turns.Songs, "one JOB a clean blend, three a turn")
-	eq(count(rig.log, "owners:2,2"), 1, "the next DJ holds both decks")
+	eq(count(rig.log, "take:2"), 1, "the next DJ is given both decks")
+	eq(count(rig.log, "owners:2,2"), 0, "the next DJ's decks are not set again as the turn ends")
 	eq(count(rig.log, "fade"), 0, "the house does not take the decks on a handover")
 end)
 
@@ -381,8 +398,11 @@ test(
 			playSong(rig, Deck.A)
 		end
 		eq(count(rig.log, "idle:1"), 1, "the handover locks the idle deck")
+		local before = #rig.log
 		rig.line.leaveLine(2)
-		eq(rig.log[#rig.log], "owners:1,1", "the decks are not given back when the handover is called off")
+		eq(#rig.log, before, "the handover called off locked or moved something")
+		eq(rig.held.locked[1], nil, "the DJ is still locked after the handover was called off")
+		eq(rig.held.owners, "owners:1,1", "the DJ does not hold both decks")
 	end
 )
 

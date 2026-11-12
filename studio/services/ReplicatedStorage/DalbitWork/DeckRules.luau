@@ -49,9 +49,17 @@
 --                                           -- while the hall is claimed (DeckHooks.claimHall)
 --   DeckRules.handedRefuses(handed, verb, keep) -- whether a handed deck refuses verb: every verb but keep (HYPE, which
 --                                           -- the mixer fires through DeckHooks.hype); a deck not handed refuses none
--- Types: Deck, Music, View.
+--   DeckRules.lineHeld(booking, line, claimed) -- whether the DJ line's mixer holds a deck's zone: a seat the line booked
+--                                           -- (booking, DeckSeats') from its start, before any venue's claim, else
+--                                           -- DeckRules.handed. So a deck never writes its zone before the claim marks it
+--                                           -- handed
+--   DeckRules.zoneRefuses(handed, booking, verb, keep) -- whether a deck refuses verb: handedRefuses, and every verb (HYPE
+--                                           -- too) for a seat booked apart: its venue holds no part of the chip's zone
+-- Types: Deck, Music, View, Booking.
 local DeckRules = {}
 
+-- a DJ seat the line booked (DeckSeats.seat): apart, another venue's seat (one whose zone is not the chip's)
+export type Booking = { apart: boolean }
 export type Deck = {
 	next: string?,
 	picked: string?,
@@ -297,6 +305,14 @@ end
 
 function DeckRules.handedRefuses(handed: boolean, verb: string, keep: string): boolean
 	return handed and verb ~= keep
+end
+
+function DeckRules.lineHeld(booking: Booking?, line: boolean, claimed: boolean): boolean
+	return booking ~= nil or DeckRules.handed(line, claimed)
+end
+
+function DeckRules.zoneRefuses(handed: boolean, booking: Booking?, verb: string, keep: string): boolean
+	return (booking ~= nil and booking.apart) or DeckRules.handedRefuses(handed, verb, keep)
 end
 
 return DeckRules

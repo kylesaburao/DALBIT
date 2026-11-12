@@ -12,8 +12,8 @@ local MixJudge = require("../../../ReplicatedStorage/DalbitMix/MixJudge")
 local MixNames = require("../../../ReplicatedStorage/DalbitMix/MixNames")
 local MixState = require("../../../ReplicatedStorage/DalbitMix/MixState")
 
-local Attr, Control, Deck, Field, Rating, Verb =
-	MixNames.Attr, MixNames.Control, MixNames.Deck, MixNames.Field, MixNames.Rating, MixNames.Verb
+local Attr, Control, Deck, Field, Lock, Rating, Verb =
+	MixNames.Attr, MixNames.Control, MixNames.Deck, MixNames.Field, MixNames.Lock, MixNames.Rating, MixNames.Verb
 
 type P = { UserId: number }
 type Rated = { deck: string, rating: MixNames.RatingName, owners: number }
@@ -248,6 +248,23 @@ local function started(): Harness
 	h.decks:take(DJ)
 	return h
 end
+-- the line's hold applied: deck A's and deck B's owners, the players locked (MixNames.Lock) and the players cap locked
+local function own(h: Harness, a: P?, b: P?, locked: { [P]: MixNames.LockName }?, capped: { P }?)
+	local owners: { [string]: P } = {}
+	if a ~= nil then
+		owners[Deck.A] = a
+	end
+	if b ~= nil then
+		owners[Deck.B] = b
+	end
+	local capLocked: { [P]: boolean } = {}
+	if capped ~= nil then
+		for _, player in capped do
+			capLocked[player] = true
+		end
+	end
+	h.decks:apply({ owners = owners, locked = if locked ~= nil then locked else {}, capLocked = capLocked })
+end
 local function event(rating: MixNames.RatingName, incoming: string): MixJudge.Event
 	return {
 		kind = "Blend",
@@ -262,7 +279,7 @@ test(
 	"only a deck's owner moves it, a guest owns the other deck and the crossfader is any owner's (else anyone could pause a DJ)",
 	function()
 		local h = started()
-		h.decks:setOwners(DJ, GUEST)
+		own(h, DJ, GUEST)
 		press(h, GUEST, Verb.Pause, Deck.A)
 		expect(attr(h, Deck.A, Attr.Deck.Playing) == true, "a guest paused the host's deck")
 		press(h, STRANGER, Verb.Pause, Deck.A)
@@ -306,7 +323,7 @@ end
 -- deck B loaded (paused) under the DJ, with the transport window clear
 local function bothDecks(): Harness
 	local h = started()
-	h.decks:setOwners(DJ, DJ)
+	own(h, DJ, DJ)
 	load(h, DJ, Deck.B, "t2")
 	clearWindow(h)
 	return h
@@ -402,7 +419,7 @@ test(
 	"a LOAD onto an audible deck needs a second press inside Load.ReplaceSeconds, and a load gap of Load.GapSeconds holds per deck (an accidental double click would replace the track on air)",
 	function()
 		local h = started()
-		h.decks:setOwners(DJ, DJ)
+		own(h, DJ, DJ)
 		load(h, DJ, Deck.A, "t2")
 		expect(attr(h, Deck.A, Attr.Deck.Track) == "t1", "the first press replaced an audible deck")
 		local until_ = attr(h, Deck.A, Attr.Flag.LoadAgainUntil)
@@ -440,7 +457,7 @@ test(
 	"a blend's rating goes to both owners and onRated, and CLEAN starts one HYPE; MixDecks pays no JOB (MixLine pays, once)",
 	function()
 		local h = started()
-		h.decks:setOwners(DJ, GUEST)
+		own(h, DJ, GUEST)
 		load(h, GUEST, Deck.B, "t2")
 		table.insert(h.events, event(Rating.Clean, Deck.B))
 		h.tick()
@@ -631,7 +648,7 @@ test(
 	"SYNC sets the tempo that matches the other deck, and flashes with no change when none fits (a silent refusal would look broken)",
 	function()
 		local h = started()
-		h.decks:setOwners(DJ, DJ)
+		own(h, DJ, DJ)
 		load(h, DJ, Deck.B, "t2")
 		advance(h, 0.2)
 		press(h, DJ, Verb.Sync, Deck.B)
@@ -652,7 +669,7 @@ test(
 	"a locked outgoing DJ's panel is read-only, and the fade to the house flattens the louder deck and drops the other (a leaving DJ must not be able to sabotage; case 1)",
 	function()
 		local h = started()
-		h.decks:setOwners(DJ, GUEST)
+		own(h, DJ, GUEST)
 		send(
 			h,
 			DJ,
@@ -660,7 +677,7 @@ test(
 		)
 		h.tick()
 		expect(h.decks:louder() == Deck.A, "deck A was not the louder deck")
-		h.decks:lockHandover(DJ)
+		own(h, DJ, GUEST, { [DJ] = Lock.ReadOnly })
 		press(h, DJ, Verb.Pause, Deck.A)
 		expect(attr(h, Deck.A, Attr.Deck.Playing) == true, "a locked DJ paused")
 		h.decks:fadeToHouse()
@@ -685,14 +702,14 @@ test(
 )
 
 test(
-	"lockIdle locks the outgoing DJ's inaudible non-air deck and flags it NEXT DJ, until the incoming DJ is set (the handover must not let the outgoing DJ cue the next deck)",
+	"an Idle lock locks the outgoing DJ's inaudible non-air deck and flags it NEXT DJ, until the incoming DJ is set (the handover must not let the outgoing DJ cue the next deck)",
 	function()
 		local h = started()
-		h.decks:setOwners(DJ, DJ)
+		own(h, DJ, DJ)
 		advance(h, 0.2)
 		load(h, DJ, Deck.B, "t2")
 		h.tick()
-		h.decks:lockIdle(DJ)
+		own(h, DJ, DJ, { [DJ] = Lock.Idle })
 		h.tick()
 		expect(attr(h, Deck.B, Attr.Flag.NextDj) == true, "the idle deck was not flagged NEXT DJ")
 		expect(attr(h, Deck.A, Attr.Flag.NextDj) == false, "the on-air deck was flagged")
@@ -702,13 +719,15 @@ test(
 		advance(h, 0.2)
 		press(h, DJ, Verb.Cue, Deck.A)
 		expect(attr(h, Deck.A, Attr.Deck.Playing) == false, "the on-air deck was locked too")
-		h.decks:setOwners(GUEST, nil)
+		own(h, DJ, DJ, { [DJ] = Lock.Idle })
+		expect(attr(h, Deck.B, Attr.Flag.NextDj) == true, "the same hold applied again dropped the flag")
+		own(h, GUEST, nil)
 		expect(attr(h, Deck.B, Attr.Flag.NextDj) == false, "the flag outlived the handover")
 	end
 )
 
 test(
-	"capLock refuses an owner's transport and loop-in, keeps the mixer and HYPE, and frees a held loop at its end (an endless loop would hold the room while the line waits)",
+	"a cap lock refuses an owner's transport and loop-in, keeps the mixer and HYPE, and frees a held loop at its end (an endless loop would hold the room while the line waits)",
 	function()
 		local h = started()
 		press(h, DJ, Verb.Loop4, Deck.A)
@@ -717,7 +736,7 @@ test(
 				and attr(h, Deck.A, Attr.Deck.LoopLength) ~= MixNames.Encoding.NoLoop,
 			"the loop was not set"
 		)
-		h.decks:capLock(DJ)
+		own(h, DJ, DJ, nil, { DJ })
 		advance(h, 0.2)
 		press(h, DJ, Verb.Loop8, Deck.B)
 		press(h, DJ, Verb.Pause, Deck.A)
@@ -805,7 +824,7 @@ test(
 	"a take while another DJ holds the decks (the handover) passes both to the incoming DJ and leaves the locked outgoing DJ read-only (else nobody could mix)",
 	function()
 		local h = started()
-		h.decks:lockHandover(DJ)
+		own(h, DJ, DJ, { [DJ] = Lock.ReadOnly })
 		h.decks:take(GUEST)
 		expect(#h.hands == 1, "the handover handed the hall over again")
 		press(h, DJ, Verb.Pause, Deck.A)
@@ -819,10 +838,10 @@ test(
 	"after a take, no request of the outgoing pair acts: every control, HYPE and the crossfader are refused for the locked DJ and their deckless guest (brief 61 item 153.3: no sabotage while the incoming DJ mixes)",
 	function()
 		local h = started()
-		h.decks:setOwners(DJ, GUEST)
+		own(h, DJ, GUEST)
 		advance(h, 1)
-		h.decks:lockHandover(DJ)
 		h.decks:take(STRANGER)
+		own(h, STRANGER, STRANGER, { [DJ] = Lock.ReadOnly, [GUEST] = Lock.ReadOnly })
 		local before = h.attrs[Attr.Shared.Crossfader]
 		local accepted, hyped = #h.accepted, #h.hypes
 		for _, who in { DJ, GUEST } do
@@ -885,6 +904,102 @@ test(
 		tickFor(h, FIRST_PAUSE_FILL + MixConfig.Judge.SampleSeconds * 2)
 		expect(#h.filled == 1 and attr(h, Deck.A, Attr.Deck.Pos) == 0, "the fill did not start at 0")
 		expect(#h.warns == 1, "expected one warning, got " .. #h.warns)
+	end
+)
+
+test(
+	"the same hold applied again changes nothing: the crossfader's last mover stays (an apply each tick would hand it back)",
+	function()
+		local h = started()
+		own(h, DJ, GUEST)
+		advance(h, 1)
+		send(h, GUEST, { [Field.Verb] = Verb.Crossfader, [Field.Value] = 1 })
+		expect(h.attrs[Attr.Shared.CrossOwner] == GUEST.UserId, "the guest's crossfader move was not recorded")
+		own(h, DJ, GUEST)
+		expect(h.attrs[Attr.Shared.CrossOwner] == GUEST.UserId, "the same hold reset the crossfader's last mover")
+	end
+)
+
+-- a deck changing hands lets go of what its old owner held, and their late release is nothing, warned of by nobody: `holder`
+-- holds with `hold` on `deck` (read back as `field`), `change` moves the deck on, then `holder` sends `release`
+local function letsGo(
+	h: Harness,
+	holder: P,
+	deck: string,
+	hold: string,
+	release: string,
+	field: string,
+	change: () -> ()
+): string?
+	press(h, holder, hold, deck)
+	local held = attr(h, deck, field)
+	if held ~= true and held ~= 1 then
+		return "the hold did not land"
+	end
+	change()
+	local after = attr(h, deck, field)
+	if after ~= false and after ~= 0 then
+		return "the hold outlived the change of owner"
+	end
+	local warns, accepted = #h.warns, #h.accepted
+	press(h, holder, release, deck)
+	if #h.warns ~= warns then
+		return "the late release warned: " .. h.warns[#h.warns]
+	elseif #h.accepted ~= accepted then
+		return "the late release was taken as a request"
+	end
+	return nil
+end
+
+test(
+	"a nudge held as the incoming DJ takes over ends with the take, and the outgoing DJ's late release is nothing (no warning)",
+	function()
+		local h = started()
+		own(h, DJ, DJ)
+		local why = letsGo(h, DJ, Deck.A, Verb.NudgeUp, Verb.NudgeRelease, Attr.Deck.Nudge, function()
+			h.decks:take(GUEST)
+			own(h, GUEST, GUEST, { [DJ] = Lock.ReadOnly })
+		end)
+		expect(why == nil, tostring(why))
+	end
+)
+
+test(
+	"a nudge held as the turn ends to the house ends with the fade, and the late release is nothing (no warning)",
+	function()
+		local h = started()
+		own(h, DJ, DJ)
+		local why = letsGo(h, DJ, Deck.A, Verb.NudgeUp, Verb.NudgeRelease, Attr.Deck.Nudge, function()
+			h.decks:fadeToHouse()
+		end)
+		expect(why == nil, tostring(why))
+	end
+)
+
+test(
+	"a back to back guest's CUE preview ends as their deck goes back to the host, and their late release is nothing (no warning)",
+	function()
+		local h = started()
+		own(h, DJ, GUEST)
+		load(h, GUEST, Deck.B, "t2")
+		advance(h, 1.1)
+		local why = letsGo(h, GUEST, Deck.B, Verb.CueHold, Verb.CueRelease, Attr.Deck.Preview, function()
+			own(h, DJ, DJ)
+		end)
+		expect(why == nil, tostring(why))
+	end
+)
+
+test(
+	"an outgoing DJ's hold during the handover stays theirs while they own the deck (Idle locks no release)",
+	function()
+		local h = started()
+		own(h, DJ, DJ)
+		press(h, DJ, Verb.NudgeUp, Deck.A)
+		own(h, DJ, DJ, { [DJ] = Lock.Idle })
+		expect(attr(h, Deck.A, Attr.Deck.Nudge) == 1, "the handover let go of a hold its owner still has")
+		press(h, DJ, Verb.NudgeRelease, Deck.A)
+		expect(attr(h, Deck.A, Attr.Deck.Nudge) == 0, "the owner's release was refused")
 	end
 )
 

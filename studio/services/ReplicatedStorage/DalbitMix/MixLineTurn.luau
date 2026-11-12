@@ -84,7 +84,7 @@ local function rollover(line: Line, now: number, events: { Event })
 		carryOn = true,
 	})
 	local fresh = MixLineTurn.newTurn(old.dj, now)
-	fresh.guest, fresh.may, fresh.invite = old.guest, old.may, old.invite
+	fresh.guest, fresh.may, fresh.invite, fresh.dealt = old.guest, old.may, old.invite, old.dealt
 	fresh.vote = old.vote
 	fresh.voteSpent = old.vote ~= nil
 	if fresh.vote ~= nil then
@@ -108,6 +108,7 @@ function MixLineTurn.newTurn(dj: number, now: number): Turn
 		invite = nil,
 		declines = {},
 		misses = 0,
+		dealt = nil,
 	}
 end
 
