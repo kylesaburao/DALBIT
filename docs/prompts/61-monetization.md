@@ -1110,3 +1110,14 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
         item's ownership state (item 174), so an unowned item leads with BUY and has no EQUIP.
      6. The preview column and the action column don't share a baseline or a top edge (the toggle floats low, the
         price high), against item 175's paired halves and spacing.
+
+189. **The ui-judge questions, the user's answers** (2026-11-12, asked by the director from g2's proposals):
+     1. **List rows:** "Yes, one height": rows with a button are 44 px with the action column always reserved, so rows
+        with and without a button share one pitch; value rows (STATS, EVENTS) use a 28 px pitch; 18 px section titles.
+        This replaces the 24 px button-less line agreed earlier.
+     2. **Data tabs:** "Fixed width, height fits": 880 px wide on desktop (the tab row never moves, item 123), as tall as
+        the content up to the panel, then scrolling.
+     3. **The approved item boards** (Shop, PhoneItem, Tablet): "Bring them in line" with the components: ListRow, 18 px
+        titles, the coin Amount instead of "MOON 250", one glass plate, the components' letter-spacing.
+     4. **Old phone boards:** "Retire them": PhoneConfirm, PhoneEquip, PhoneGift, PhoneGiftConfirm, PhoneViewPass and
+        States go; PhoneItem and Shop cover them (docs only).
