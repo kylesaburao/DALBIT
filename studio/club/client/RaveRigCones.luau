@@ -10,8 +10,13 @@
 --                               -- and steps the heads' show (VenueStep: once a frame); h.comfort is the handle's comfort
 --                               -- record; the renderer's analyses are the handle's (handle.tracks: a Play check's
 --                               -- withheld track left out, RaveRigVenue)
---   RaveRigCones.write(h, ctx, c, params, C, music, track)
---                               -- this frame's cones on the bus, from ctx.state (below); the bus active
+--   RaveRigCones.write(h, ctx, c, params, C, music, track, speed?)
+--                               -- this frame's cones on the bus, from ctx.state (below); the bus active. speed: the
+--                               -- music's PlaybackSpeed while the beat clock is in song time (nil on the onset clock)
+--   RaveRigCones.fastest(c, calm, speed?) -> number
+--                               -- the cones' flash gap in the beat clock's seconds: RigCache.gap (the per-emitter limit
+--                               -- at the venue's rate, the floor's under reduce motion) in song time at speed
+--                               -- (ClubMusic.songGap), so the flash grid keeps it in wall time at any tempo
 --   RaveRigCones.off(h)         -- the bus cleared, so nothing carries over a hand-off
 --   h.comfort                   -- the show core's comfort policy; RigSession writes reduceMotion and flashMaxRate each frame
 -- Each head's and par's level and colour (white, or the room's accent where the wash takes it) at its place (its
@@ -42,6 +47,7 @@
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveRigCones. Mirror of studio/club/client/RaveRigCones.luau in the
 -- project folder.
 local ClubRave = require("./ClubRave")
+local ClubMusic = require("./ClubMusic")
 local RigCache = require("./RigCache")
 local ClubWarn = require("./ClubWarn")
 local RaveShow = require("./RaveShow")
@@ -235,6 +241,10 @@ local function levels(h: Cones, c: Cache, C: ClubRave.Values, wash: boolean, hs:
 	end
 end
 
+function RaveRigCones.fastest(c: Cache, calm: boolean, speed: number?): number
+	return ClubMusic.songGap(RigCache.gap(c, calm), speed)
+end
+
 function RaveRigCones.write(
 	h: Cones,
 	ctx: Ctx,
@@ -242,12 +252,13 @@ function RaveRigCones.write(
 	params: ClubRave.Params,
 	C: ClubRave.Values,
 	music: AudioPlayer?,
-	track: string?
+	track: string?,
+	speed: number?
 )
 	local bus, state = h.bus, ctx.state
 	bus.headDown, bus.headBoost = nil, nil
 	local n = if C.Mirror then c.half else c.count
-	local fastest = RigCache.gap(c, h.comfort.reduceMotion)
+	local fastest = RaveRigCones.fastest(c, h.comfort.reduceMotion, speed)
 	ClubRave.cones(state, params, n, fastest)
 	if c.momentAir ~= C.Air then
 		-- the heads' drop to the circle: (1 - Air) of their height over the floor, made again when Air changes

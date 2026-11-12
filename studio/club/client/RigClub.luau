@@ -9,7 +9,7 @@
 -- "The clock", the lasers, the lenses, the heads through the show core and the room generators); the parts are its
 -- strict siblings (RaveRigState, RaveRigBeat, RaveRigCones, RaveRigLoop, RaveRigRoom, RaveRigHaze, RoomHaze, RoomBus,
 -- RaveRigDj), each handed the one frame record, and the lasers are LaserSystem's on LaserAims' aim inputs.
---   RigClub.start(deps) -> RigSession.Session
+--   RigClub.start(deps, onAir?) -> RigSession.Session
 --     deps.rig      the rig model (Build's Rig, carrying its ClubRig script; it streams whole)
 --     deps.venueId  the rig's venue id (a Kit.ShowVenues key)
 --     deps.venue    the venue's entry: Show (its family switches, rooms and haze values) and Rave
@@ -23,6 +23,16 @@
 --     deps.beams    the venue's beam limits (VenueBeams.of its entry): the lasers' reach is its laserRange, else the
 --                   rig's LaserMax (VenueBeams.laserMax)
 --     deps.warn     Roblox's warn: the family check's output (RigFamilies.check over RigFamilies.Club, at the start)
+--     onAir         the rig's music source composer (ClubMusic.OnAir; nil: the house source alone). The house source is
+--                   ClubRig's ObjectValue Music under the cache's script and its deps.track attribute (ClubMusic.house);
+--                   onAir(house, prepare) gives the source every frame reads, once at start, prepare the venue session's
+--                   VenueShow prepare of a key under the comfort record's values (no show: nothing prepared). While the
+--                   source gives a player other than the house's (a player DJ's deck on air) the session publishes it
+--                   under ClubRig's script for ClubRig's own readers (ClubAir.publish: its analyzer and mapped drops),
+--                   and cleared there at stop (ClubAir.clear). The music's PlaybackSpeed reaches the seek check
+--                   (VenueStep.jumped) and, on a published tempo's grid (song time), the beat clock's floor
+--                   (RaveRigBeat.tick) and the cones' flash grid (RaveRigCones.write), so they keep their wall-time gaps
+--                   at any tempo; the lamps' own limits are ClubRig's, on its frame clock (ClubRigLook)
 --   RigSession.stop(session) stops it: its connections off (its Scope cleaned) and everything handed back to ClubRig: the
 --     loop's, the beams' and the lenses' built colours, the bus cleared, the ask withdrawn
 -- The hooks, each frame, in RigSession's order:
@@ -73,6 +83,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ClubAir = require("./ClubAir")
+local ClubMusic = require("./ClubMusic")
 local ClubNames = require("./ClubNames")
 local ClubRave = require("./ClubRave")
 local EclipseLasers = require("./EclipseLasers")
@@ -166,7 +178,7 @@ local function engineOf(deps: Deps, parts: RigSession.Parts): EclipseLasers.Lase
 end
 
 -- the drive over the session's scope and room writers
-local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
+local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnAir?): RigSession.Drive
 	local player = Players.LocalPlayer
 	local scope, roomBus = parts.scope, parts.roomBus
 	local venue, bus, rigModel = deps.venue, deps.bus, deps.rig
@@ -210,6 +222,8 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 		hold = false,
 	}
 	local djLight = RaveRigDj.new()
+	-- the music's PlaybackSpeed while the beat clock runs on a published tempo's grid, else nil (clock sets it)
+	local gridSpeed: number? = nil
 	-- the lasers and loop on the room generators: the venue's Show values
 	local venueShow = deps.show
 	local room = RaveRigRoom.new({
@@ -359,7 +373,7 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 		local C = if params ~= nil then params.cones else nil
 		local off = ctx.lease == ClubRave.LEASE.OFF
 		if on and cache ~= nil and params ~= nil and C ~= nil and C.Enabled then
-			RaveRigCones.write(coneBus, ctx, cache, params, C, music, track)
+			RaveRigCones.write(coneBus, ctx, cache, params, C, music, track, gridSpeed)
 			if off then
 				blackout(coneBus.bus)
 			end
@@ -484,12 +498,17 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 		end
 	end
 
-	-- the club set's player (ClubRig's ObjectValue Music)
-	local function musicOf(c: Cache): AudioPlayer?
-		local ref = c.script:FindFirstChild(N.Rig.Music)
-		local value = if ref ~= nil and ref:IsA("ObjectValue") then ref.Value else nil
-		return if value ~= nil and value:IsA("AudioPlayer") then value else nil
+	-- the music every frame reads (the header's onAir): the house set (ClubRig's ObjectValue Music under the cache's
+	-- script), through the player DJ's on-air composer when given
+	local function scriptOf(): Instance?
+		local c = ctx.cache
+		return if c ~= nil then c.script else nil
 	end
+	local function prepare(trackKey: string): boolean
+		local show = deps.show
+		return if show ~= nil then show.session.prepare(trackKey, nil, show.comfort) else false
+	end
+	local source = ClubMusic.compose(ClubMusic.house(scriptOf, deps.track), onAir, prepare)
 
 	-- the level and the scope asked for it, and how to write given ClubRig's answer; hands back what is no longer kept
 	local function ask(
@@ -561,10 +580,14 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 		dt: number
 	)
 		local pos = music.TimePosition
-		local clockNow, b, beatLen, base, phraseBase, bpm = RaveRigBeat.tick(beat, ctx, c, r, lf, params, track, pos)
+		local speed = music.PlaybackSpeed
+		local clockNow, b, beatLen, base, phraseBase, bpm =
+			RaveRigBeat.tick(beat, ctx, c, r, lf, params, track, pos, speed)
+		-- the cones' flash grid is in song time on a published tempo's grid, in frame time on the onset clock
+		gridSpeed = if bpm ~= nil then speed else nil
 		-- a seek (the set's TimePosition jumping more than a beat off its run): the onset clock starts a phrase there
 		-- (the tempo grid and the sections follow the position by themselves)
-		local jumped = VenueStep.jumped(pos, beat.lastPos, dt, music.PlaybackSpeed, clockNow.len)
+		local jumped = VenueStep.jumped(pos, beat.lastPos, dt, speed, clockNow.len)
 		beat.lastPos = pos
 		RaveRigBeat.sections(beat, ctx, r, params, pos, b, beatLen)
 		-- a drop's start (not a seek into one): the haze machines puff, at Club, Rave and Event only
@@ -617,14 +640,16 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 		refreshLife()
 		refreshRig()
 		local c, r, params, lf = ctx.cache, ctx.rig, ctx.params, ctx.life
-		local music = if c ~= nil then musicOf(c) else nil
+		local music: AudioPlayer?, track: string? = nil, nil
+		if c ~= nil then
+			music, track = source()
+			ClubAir.publish(c.script, music, track, ClubMusic.houseOf(c.script))
+		end
 		engineMusic, engineDt, engineHold, engineOff = nil, dt, false, false
 		if c == nil or r == nil or params == nil or ctx.halo == nil or lf == nil or music == nil then
 			resting = release
 			return nil
 		end
-		local value = music:GetAttribute(deps.track)
-		local track = if type(value) == "string" then value else nil
 		engineMusic, engineTrack = music, track
 		scene = RaveRigRoom.scene(room, coneBus.show, track, music.TimePosition)
 		local scope_, answer = ask(r, lf, params, track, dt, scene)
@@ -733,6 +758,10 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 		if engine ~= nil then
 			EclipseLasers.rest(engine)
 		end
+		local c = ctx.cache
+		if c ~= nil then
+			ClubAir.clear(c.script, ClubMusic.houseOf(c.script))
+		end
 	end)
 
 	return {
@@ -749,7 +778,7 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 	}
 end
 
-function RigClub.start(deps: Deps): Session
+function RigClub.start(deps: Deps, onAir: ClubMusic.OnAir?): Session
 	return RigSession.start({
 		venueId = deps.venueId,
 		venue = deps.venue,
@@ -758,7 +787,7 @@ function RigClub.start(deps: Deps): Session
 		coverage = RigFamilies.Club,
 		warn = deps.warn,
 	}, function(parts: RigSession.Parts): RigSession.Drive
-		return driveOf(deps, parts)
+		return driveOf(deps, parts, onAir)
 	end)
 end
 

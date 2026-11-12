@@ -2,7 +2,8 @@
 -- The rave tests' mock rig (rave.luau's header names the set; not a suite), over RaveRoblox's fake Roblox:
 --   RaveMock.new(suite) -> the mock for one part (suite: RaveSuite.new's), with
 --     world(opts): workspace's Dalbit.Building with the Rig (its ClubRig script and parts), ReplicatedStorage (ClubLife
---       with Kit's client values, SkySync, DalbitClub with the modules and RaveRig), the local player;
+--       with Kit's client values, SkySync, DalbitClub with the modules and RaveRig, DalbitPlayer's MixOnAir: opts.onAir,
+--       a test's stand-in, else one whose new gives nil), the local player;
 --     run(w, name, src), play(w, from, frames, reversed?, each?, dt?), level(t), DT and FRAMES: a script run in a world and
 --       its frames at 60 a second;
 --     writes(opts, scripts, reversed?, keep?) and baseWrites(opts, keep?): a run's writes, every one or those a keep passes
@@ -22,6 +23,8 @@ local ConePlaces = require("../client/ConePlaces")
 local RigCache = require("../client/RigCache")
 local RaveRigNames = require("../client/RaveRigNames")
 local ClubFixtures = require("../client/ClubFixtures")
+local ClubClientNames = require("../client/ClubClientNames")
+local ClubMusic = require("../client/ClubMusic")
 local ClubLightsNames = require("../client/ClubLightsNames")
 local SoundNames = require("../../sound/client/SoundNames")
 local ClubNames = require("../client/ClubNames")
@@ -344,6 +347,13 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		return setmetatable({ ShowVenues = venues }, { __index = kit })
 	end
 
+	-- the place's MixOnAir where no player DJ venue plays ECLIPSE's zone: no composer, so the rig follows the house alone
+	local NO_AIR = table.freeze({
+		new = function(): any
+			return nil
+		end,
+	})
+
 	local function world(opts: any)
 		local w = { handlers = {}, deferred = {}, time = 0 }
 		local game = new("DataModel", "game")
@@ -449,6 +459,8 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 				RigCache = RigCache,
 				RaveRigNames = RaveRigNames,
 				ClubFixtures = ClubFixtures,
+				ClubClientNames = ClubClientNames,
+				ClubMusic = ClubMusic,
 				ClubLightsNames = ClubLightsNames,
 				ClubNames = ClubNames,
 				ClubSweep = ClubSweep,
@@ -525,6 +537,10 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		-- the flash limiter and the room's names (ClubRig keys each lamp's flash limit by them)
 		data[new("ModuleScript", "FlashGuard", showFolder)].module = FlashGuard
 		data[new("ModuleScript", "RoomNames", showFolder)].module = RoomNames
+		-- the player DJ's on-air module (RaveRig's PlayerOnAir finds DalbitPlayer.MixOnAir by name): opts.onAir (a test's
+		-- stand-in for MixOnAir), else one for a place where no player DJ venue plays ECLIPSE's zone (new gives nil)
+		local playerDj = new("Folder", "DalbitPlayer", rs)
+		data[new("ModuleScript", "MixOnAir", playerDj)].module = opts.onAir or NO_AIR
 		-- the sound system's names (RaveRig reads the set's Track by them)
 		data[new("ModuleScript", "SoundNames", new("Folder", "DalbitSound", rs))].module = SoundNames
 		-- the build's names (ClubRig reads the rig's parts and attributes by BuildNames.Rig)

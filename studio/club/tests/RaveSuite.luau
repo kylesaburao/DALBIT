@@ -62,6 +62,8 @@ local RAVE_PARTS = table.freeze({
 	"RigSession",
 	"RigClub",
 	"RaveRigVenue",
+	"ClubAir",
+	"PlayerOnAir",
 })
 -- ClubRig at rave.sh's SPLIT (the last one-file ClubRig) after them, then ClubRig's parts (its strict ClubRig* modules,
 -- in this order), each run in the mock's globals on its first require, as RaveRig's

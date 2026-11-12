@@ -3,10 +3,12 @@
 -- (no part, no attribute, nothing on the bus). Its output goes to diagnostics only. Off (Kit.ClubLife.Show.Shadow
 -- false), it returns at once. It returns at once too while Kit.ClubLife.Show.Heads is on: the heads then run on the
 -- show core itself (RaveRig's RaveRigCones, through RaveShow), so the shadow stands down.
--- Each RenderStepped frame while the club set plays it reads the set the way RaveRig does: the ClubRig script's
--- ObjectValue Music (an AudioPlayer), its Track attribute (a Kit.Sound.Assets key, SoundNames.Attr.Track) and its
--- TimePosition and TimeLength. Nothing runs while there is no rig, no player or no track, or while the player carries
--- PausedAt. It builds the comfort policy from the player's reduce motion (the attribute ClubLife's ReduceMotion names, as
+-- Each RenderStepped frame while the club set plays it reads the set the way RaveRig does, through the music source
+-- (ClubMusic): the ClubRig script's ObjectValue Music (an AudioPlayer) and its Track attribute (a Kit.Sound.Assets key,
+-- SoundNames.Attr.Track), or while a player DJ holds ECLIPSE's music (Kit.ClubLife.SoundZone) the deck on air and its key
+-- (PlayerOnAir.follow, made as the first rig streams in; a place without DalbitPlayer's MixOnAir warns once and follows the
+-- house), and the player's TimePosition and TimeLength. Nothing runs while there is no rig, no player or no track, or
+-- while the player carries PausedAt. It builds the comfort policy from the player's reduce motion (the attribute ClubLife's ReduceMotion names, as
 -- RaveRig reads it) and Kit.ClubLife.Show.Flash (Comfort.flashRate), then calls
 -- EclipseShow's step in pcall with a BASELINE light source that gives intensity 0. EclipseShadowStats counts the
 -- frames, the failed steps (errors), the refused ones (skipped: a track with no show, which EclipseShow warns once),
@@ -41,8 +43,9 @@ local EclipseManifest = require("./EclipseManifest")
 local EclipseShow = require("./EclipseShow")
 local Stats = require("./EclipseShadowStats")
 local ClubFixtures = require("./ClubFixtures")
+local ClubMusic = require("./ClubMusic")
+local PlayerOnAir = require("./PlayerOnAir")
 local N = require("./RaveRigNames")
-local CLASS = require("./ClubClientNames").Class
 -- the sound system's names, once its folder has replicated
 ReplicatedStorage:WaitForChild(N.Module.SoundFolder):WaitForChild(N.Module.SoundNames)
 local SoundNames = require("../DalbitSound/SoundNames")
@@ -91,10 +94,22 @@ local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = 0, reduceMotion = fals
 
 -- the rig, found as its ClubRig script streams in (the rig streams whole)
 local rig: Model? = nil
+-- the set's music: the house set (ClubRig's ObjectValue Music under the rig's script), and once a rig streams in the
+-- player DJ's deck on air through it; this script compiles ahead at start, so it prepares nothing for the source
+local house = ClubMusic.house(function(): Instance?
+	local r = rig
+	return if r ~= nil then r:FindFirstChild(N.Rig.Script) else nil
+end, SoundNames.Attr.Track)
+local source: ClubMusic.Source = house
+local following = false
 local function take(inst: Instance)
 	local found = ClubFixtures.rigOf(inst)
 	if found ~= nil then
 		rig = found
+		if not following then
+			following = true
+			source = PlayerOnAir.follow(Kit.ClubLife.SoundZone, scope, house, ClubMusic.prepared, warn)
+		end
 	end
 end
 for _, d in building:GetDescendants() do
@@ -111,14 +126,6 @@ local function warnEvery(key: string, message: string)
 		warnedAt[key] = clock
 		warn(MODULE .. ": " .. message)
 	end
-end
-
--- the club set's player (ClubRig's ObjectValue Music) and the rig's script
-local function musicOf(r: Model): (AudioPlayer?, Instance?)
-	local cs = r:FindFirstChild(N.Rig.Script)
-	local ref = if cs ~= nil then cs:FindFirstChild(N.Rig.Music) else nil
-	local value = if ref ~= nil and ref:IsA(CLASS.ObjectValue) then (ref :: ObjectValue).Value else nil
-	return if value ~= nil and value:IsA(CLASS.AudioPlayer) then value :: AudioPlayer else nil, cs
 end
 
 -- this frame's comfort policy
@@ -183,27 +190,26 @@ local function log(track: string, pos: number)
 	print(line)
 end
 
--- the playing set's track and position, or nil while there is none or it is paused
-local function playing(): (AudioPlayer?, Instance?, string?)
+-- the playing set's player and track, or nil while there is none or it is paused
+local function playing(): (AudioPlayer?, string?)
 	local r = rig
 	if r == nil or r.Parent == nil then
-		return nil, nil, nil
+		return nil, nil
 	end
-	local music, cs = musicOf(r)
-	local value = if music ~= nil then music:GetAttribute(SoundNames.Attr.Track) else nil
-	if music == nil or cs == nil or type(value) ~= "string" then
-		return nil, nil, nil
+	local music, track = source()
+	if music == nil or track == nil then
+		return nil, nil
 	end
 	if type(music:GetAttribute(SoundNames.Attr.PausedAt)) == "number" then
-		return nil, nil, nil
+		return nil, nil
 	end
-	return music, cs, value
+	return music, track
 end
 
 local function onRender(dt: number)
 	clock += dt
-	local music, cs, track = playing()
-	if music == nil or cs == nil or track == nil then
+	local music, track = playing()
+	if music == nil or track == nil then
 		Stats.forget(stats)
 		lastTrack = nil
 		return

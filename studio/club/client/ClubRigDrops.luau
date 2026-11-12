@@ -18,8 +18,11 @@
 -- cue ends the drop and the burst on its time; a build cue does nothing. The detector then starts no drop of its own,
 -- and no peak within CuePeakWindow of a burst cue's time; a track with no map (or before those values are here) keeps
 -- the detector.
+-- A player DJ's deck on air (ClubAir.deck under ClubRig's script, which RigClub publishes): the cue map is the deck's
+-- track's, read against the deck's TimePosition and speed in place of the set's player; off air, the set's player as above.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubRigDrops. Mirror of studio/club/client/ClubRigDrops.luau in the
 -- project folder.
+local ClubAir = require("./ClubAir")
 local ClubCues = require("./ClubCues")
 local ClubNames = require("./ClubNames")
 local ClubRigNames = require("./ClubRigNames")
@@ -50,10 +53,9 @@ local function startPeak(s: State)
 	s.peakUntil = s.clock + s.cfg.burstHold
 end
 
--- the track's cue map: its early cues (the ramps) and due cues (the instant looks), under the default cue only
-local function cueMap(s: State, music: AudioPlayer, life: Instance)
-	local track: string?, pos, lead =
-		attr(music, SoundNames.Attr.Track), music.TimePosition, attr(life, ClubNames.Config.CueLead)
+-- the track's cue map (track the music's key): its early cues (the ramps) and due cues (the instant looks), under the default cue only
+local function cueMap(s: State, music: AudioPlayer, track: string?, life: Instance)
+	local pos, lead = music.TimePosition, attr(life, ClubNames.Config.CueLead)
 	local map = if track ~= nil then attr(life, ClubRigNames.Life.CueMapPrefix .. track) else nil
 	local early, due
 	early, due, s.holdDrops, s.holdPeaks = ClubCues.step(
@@ -92,7 +94,10 @@ local function cueMap(s: State, music: AudioPlayer, life: Instance)
 end
 
 function ClubRigDrops.step(s: State)
-	local c, music, life = s.cfg, s.music, s.life
+	local c, life = s.cfg, s.life
+	-- the deck on air, else the set's player and its Track
+	local deck, deckKey = ClubAir.deck(s.script)
+	local music = if deck ~= nil then deck else s.music
 	s.holdDrops, s.holdPeaks = false, false
 	-- the staff's pause: the reader is not stepped
 	if
@@ -101,7 +106,7 @@ function ClubRigDrops.step(s: State)
 		and life ~= nil
 		and life:GetAttribute(ClubNames.Config.CueLead)
 	then
-		cueMap(s, music, life)
+		cueMap(s, music, if deck ~= nil then deckKey else attr(music, SoundNames.Attr.Track), life)
 	end
 	local clock, fast, slow, default = s.clock, s.fast, s.slow, s.cue == DEFAULT
 	-- a drop may start, unless the track's cue map holds drops off, once the slow average has settled (joining mid-set

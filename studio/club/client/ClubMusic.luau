@@ -1,0 +1,65 @@
+--!strict
+-- ClubMusic: the music ECLIPSE's light rig reads (brief 61 item 146), for every client reader of ClubRig's set (RigClub,
+-- ClubLightsRig, EclipseShadow): the house set, or through a player DJ's on-air composer the deck on air. Pure: the
+-- instances it reads are passed in, and it requires no service.
+--   Source    a reader giving the playing AudioPlayer and its Kit.Sound.Assets key (nil, nil with no music); the key is
+--             nil when the player names none
+--   OnAir     a source composer, onAir(house, prepare) -> Source: DalbitPlayer's MixOnAir.new gives one for a zone a
+--             player DJ venue plays (its header); house is the source to fall back on, prepare(key) the reader's compile
+--             of a track key ahead of a switch to it (true once prepared)
+--   ClubMusic.houseOf(cs) -> AudioPlayer?     the set's player: the AudioPlayer ClubRig's ObjectValue Music
+--       (RaveRigNames.Rig.Music) names under ClubRig's script cs, or nil (no script, no value, or not an AudioPlayer)
+--   ClubMusic.house(scriptOf, track) -> Source   the house source: houseOf(scriptOf()) and its attribute track (a key
+--       only when a string)
+--   ClubMusic.compose(house, onAir?, prepare) -> Source   house through onAir when given, else house itself
+--   ClubMusic.prepared(key) -> true            the prepare of a reader that compiles nothing ahead
+--   ClubMusic.songGap(gap, speed?) -> number   a wall-time gap in song seconds at PlaybackSpeed speed: gap * speed above
+--       1, so a song-time grid built on it keeps gap in wall time; gap itself at or below 1 or with no speed (as
+--       VenueHeadLevels' songRate)
+-- Types: Source, OnAir, Prepare. ModuleScript at ReplicatedStorage.DalbitClub.ClubMusic. Mirror of
+-- studio/club/client/ClubMusic.luau. Tested by tests/club_music.luau.
+local ClubClientNames = require("./ClubClientNames")
+local RaveRigNames = require("./RaveRigNames")
+
+export type Source = () -> (AudioPlayer?, string?)
+export type Prepare = (trackKey: string) -> boolean
+export type OnAir = (house: Source, prepare: Prepare) -> Source
+
+local CLASS = ClubClientNames.Class
+local MUSIC = RaveRigNames.Rig.Music
+
+local ClubMusic = {}
+
+function ClubMusic.houseOf(cs: Instance?): AudioPlayer?
+	local ref = if cs ~= nil then cs:FindFirstChild(MUSIC) else nil
+	local value = if ref ~= nil and ref:IsA(CLASS.ObjectValue) then (ref :: ObjectValue).Value else nil
+	return if value ~= nil and value:IsA(CLASS.AudioPlayer) then value :: AudioPlayer else nil
+end
+
+function ClubMusic.house(scriptOf: () -> Instance?, track: string): Source
+	return function(): (AudioPlayer?, string?)
+		local m = ClubMusic.houseOf(scriptOf())
+		if m == nil then
+			return nil, nil
+		end
+		local value = m:GetAttribute(track)
+		return m, if type(value) == "string" then value else nil
+	end
+end
+
+function ClubMusic.compose(house: Source, onAir: OnAir?, prepare: Prepare): Source
+	if onAir == nil then
+		return house
+	end
+	return onAir(house, prepare)
+end
+
+function ClubMusic.prepared(_trackKey: string): boolean
+	return true
+end
+
+function ClubMusic.songGap(gap: number, speed: number?): number
+	return if speed ~= nil and speed > 1 then gap * speed else gap
+end
+
+return table.freeze(ClubMusic)
