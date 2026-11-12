@@ -8758,8 +8758,9 @@ Guest floor   A worked coat check, security podium or ECLIPSE bar sees a guest
 DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               item 148): a press in WORK joins the line through DeckHooks.line,
               never a clock-in, so the line is the only way to be hall DJ; the
-              hall's claim (DeckHooks.hallClaimed) only hands the deck to the
-              mixer and turns DROP off. The line counts a player in the hall
+              hall's claim (DeckHooks.hallClaimed), held while the players
+              hold the hall, only hands the deck to the mixer and turns DROP
+              off. The line counts a player in the hall
               while their character stands in the hall's music zone, by
               MusicRooms' own rule (the louder floor, then its room zones'
               Room<i> rects through RoomAt, else the floor's Rest, which for
@@ -8768,7 +8769,18 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               drops a waiting player from the line, and only players in it
               vote SKIP DJ or are invited back to back. The server keeps the
               Player attribute Kit.DjLine.MusicAreaAttribute true there and nil
-              elsewhere. The hall's decks are the player DJ's
+              elsewhere. Taking the decks stands the DJ at Plan.DJ_SPOT behind
+              the console facing Plan.DJ_FRONT, and a back to back guest
+              MixConfig.B2b.GuestOffsetStuds beside it on their deck's side (A
+              left, B right), facing the same way (MixLineSpot.stand,
+              MixLineStand; not moved while dead or riding a lift car), so the
+              room sees who is DJing and the on-air stamp runs. When the house
+              holds the decks after a turn and nobody is on them, called or
+              waiting, the hall is released at the held deck's end
+              (MixHallRelease): Playlists.release, and the claim is given
+              back, so DROP and the house's music rules return until the next
+              take claims it again; a take while that release is pending calls
+              it off. The hall's decks are the player DJ's
               mixer panel (DalbitMix: two decks with PLAY, CUE, LOAD, SYNC, hot
               cues, loops, jog and tempo, a three-band EQ, filter and fader per
               channel, the crossfader, HEADPHONE, HYPE and MORE). The ECLIPSE

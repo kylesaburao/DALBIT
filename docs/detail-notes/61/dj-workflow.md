@@ -32,7 +32,7 @@ Scope: the hall booth only (item 60). ECLIPSE keeps today's DECKS. Everything he
 - **The window is 45 s.** The hall's far corner is about 180 studs from the booth, roughly 11 s at walking pace, so that leaves slack.
 - **A miss** sends you to the back once. A second miss drops you.
 - **A refused take.** If the decks refuse your take (the house hands nothing over), the take rolls back: you are off the decks, back at the head of the line and called again with a fresh 45 s window. Your earlier misses stay, so a take refused after one miss leaves you one miss from the drop.
-- **Taking the decks** places you at DJ_SPOT, books the shift and opens the panel, closing any other edge panel (MOON, EMOTE, settings, photo and the rest: one edge panel is open at a time). You can close the panel (B, or the DECKS disc in the right rail) and move around; the decks stay yours. Opening another edge panel closes the DJ panel; the DECKS disc opens it again.
+- **Taking the decks** places you at DJ_SPOT behind the console, facing the decks and the hall (toward DJ_FRONT), so the room sees who is DJing and the on-air stamp (section 4 case 3) runs; it books the shift and opens the panel, closing any other edge panel (MOON, EMOTE, settings, photo and the rest: one edge panel is open at a time). You can close the panel (B, or the DECKS disc in the right rail) and move around; the decks stay yours. Opening another edge panel closes the DJ panel; the DECKS disc opens it again.
 
 **The first turn of a night.** The house track becomes deck A and keeps playing from where it was, at speed 1. You mix out of it with your first track on deck B. That house track isn't one of your songs.
 
@@ -163,6 +163,7 @@ GOOD SET and GREAT SET both bump `greatSets` through `ProfileApi.bump` ("good se
 - **If your last song runs out before they blend,** the house fills your deck (case 2 in section 4). The fill is nobody's song and isn't rated, and they mix out of it as out of a house track.
 - **With nobody in line,** you carry on and your next song starts a new turn (item 69). Each turn is its own shift.
 - **The NPC DJ** stays off the floor while players hold the booth back to back. It returns only when the house takes the music back.
+- **The hall is released when idle.** When the house holds the decks after a turn (the fill or hold) and nobody is on the decks, called or waiting in the line, the hall is released at the held deck's end: the house's music returns, and with it DROP and the house's normal music rules, until the next take hands the hall over again. A take while that release is still pending wins: the release is called off and the DJ takes the decks as the house left them.
 
 **The turn cap.** While the line isn't empty, a turn lasts at most (songs per turn × the longest hall track's length) + 3 minutes for blends.
 - The longest length is the longest hall playlist track in the hall analysis (`HallTrackData`), read when the server starts. Only when no hall track has an analysis does 5 minutes stand in, which gives 18 minutes for 3 songs and 13 for 2.
@@ -173,7 +174,7 @@ GOOD SET and GREAT SET both bump `greatSets` through `ProfileApi.bump` ("good se
 **Back to back (item 72).**
 - **The decks:** the host keeps the deck on air and the guest takes the other. The deck on air is the louder one; when no deck is louder at the accept, it is deck A while A plays, else deck B (the same rule as the house's held deck, section 4 case 1).
 - **The invite:** INVITE B2B lists players in the hall who may take the shift (open question 3). One invite is pending at a time, and it expires after 20 s.
-- **Accepting:** the guest sees B2B WITH <NAME>, ACCEPT, DECLINE. On accepting they stand beside you (DJ_SPOT, 3 studs to the side) on the same shift booking.
+- **Accepting:** the guest sees B2B WITH <NAME>, ACCEPT, DECLINE. On accepting they stand beside you, `MixConfig.B2b.GuestOffsetStuds` from DJ_SPOT on their deck's side (deck A on your left, deck B on your right) and facing the way you do, on the same shift booking.
 - **Controls:** each of you runs one deck and its channel strip, and the crossfader is shared, last move wins. Whoever's deck is free loads the next track, so control alternates with each blend.
 - **Counting and pay:** songs count for the pair's turn. A good blend pays the JOB to both.
 - **Handover and cap locks** cover both of you: during a handover each of you has the idle deck lock (NEXT DJ), and at the turn cap both of your transports and loop-ins lock. If one of you leaves during the handover, the one who stays holds both decks and keeps those locks.
@@ -261,7 +262,7 @@ The user then hears it at their normal Play review. If it fails, it goes to the 
 **The hall playlist.**
 - **Handing over:** a new `Playlists.hand(zone)` stops the zone's player and its preload and returns the key and start. Deck A takes them over at a stated server time 1 s ahead, and every client switches on that instant.
 - **While handed:** `SoundSync` carries `Handed_Dj`, and the STAFF panel's hall verbs read PLAYER DJ ON with REMOVE DJ.
-- **Taking back:** a new `Playlists.release(zone, endsAt)` starts the next drawn track at the on-air deck's end, overlapped by `Decks.Fade.Default` (8 s).
+- **Taking back:** a new `Playlists.release(zone, endsAt)` starts the next drawn track at the on-air deck's end, overlapped by `Decks.Fade.Default`. It is called once `MixHallRelease.due` (the house holds the decks and the line is empty), and the release also gives back the hall claim (`DeckHooks.claimHall`), so DROP and the house's music rules return; the next take claims it again.
 - **Events:** an event's `setList` made while handed waits for the release.
 
 **The beat data.**
