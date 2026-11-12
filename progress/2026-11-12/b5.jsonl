@@ -2,3 +2,7 @@
 {"id":"b5:31","writer":"b5","seq":31,"t":"2026-11-12T00:07:31.846Z","task":"land:b5r-62-seoul","kind":"block","reason":"b4: deterministic mcheck flush test"}
 {"id":"b5:32","writer":"b5","seq":32,"t":"2026-11-12T00:12:40.684Z","task":"b5:brief62-roof-retire","kind":"start","owner":"b5","title":"Brief 62 Roof: retire the curb and the fin keep-out class","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-retire","branch":"b5r-62-retire","host_pid":45615}
 {"id":"b5:33","writer":"b5","seq":33,"t":"2026-11-12T00:12:43.274Z","task":"b5:brief62-roof-retire","kind":"step","stage":"crate tests","n":2,"total":4}
+{"id":"b5:34","writer":"b5","seq":34,"t":"2026-11-12T00:13:39.209Z","task":"b5:brief62-roof-p10","kind":"start","owner":"b5","title":"Rust Roof p10: edges (end frames, mouths, arrival, tower edges, spine lights)","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":51754}
+{"id":"b5:35","writer":"b5","seq":35,"t":"2026-11-12T00:13:39.230Z","task":"b5:brief62-roof-p10","kind":"step","stage":"oracle-dump","n":1,"total":4}
+{"id":"b5:36","writer":"b5","seq":36,"t":"2026-11-12T00:13:40.583Z","task":"b5:brief62-roof-retire","kind":"step","stage":"check.sh","n":3,"total":4}
+{"id":"b5:37","writer":"b5","seq":37,"t":"2026-11-12T00:14:06.028Z","task":"b5:brief62-roof-p9","kind":"start","owner":"b5","title":"p9 spines: curve, layout, crown","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-p9","branch":"b5r-62-p9","host_pid":53893}

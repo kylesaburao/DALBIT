@@ -9,3 +9,6 @@
 {"id":"g2:55","writer":"g2","seq":55,"t":"2026-11-12T00:10:43.320Z","task":"brief61:g2-item155","kind":"step","stage":"implementer: hide rule and one-row ON SHIFT","n":4,"total":6}
 {"id":"g2:56","writer":"g2","seq":56,"t":"2026-11-12T00:12:13.146Z","task":"brief61:g2-item156","kind":"step","stage":"rules green","n":3,"total":6}
 {"id":"g2:57","writer":"g2","seq":57,"t":"2026-11-12T00:12:15.410Z","task":"brief61:g2-bcmoon","kind":"start","owner":"g2","title":"BC-MOON 1-23 MOON panel board fixes","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":44032}
+{"id":"g2:58","writer":"g2","seq":58,"t":"2026-11-12T00:13:41.740Z","task":"brief61:g2-bclights","kind":"step","stage":"implemented, suites green","n":3,"total":5}
+{"id":"g2:59","writer":"g2","seq":59,"t":"2026-11-12T00:13:58.700Z","task":"brief61:g2-item155","kind":"step","stage":"implementer: README and dj-workflow","n":5,"total":6}
+{"id":"g2:60","writer":"g2","seq":60,"t":"2026-11-12T00:14:05.102Z","task":"brief61:g2-bclights","kind":"step","stage":"committed, gate running","n":4,"total":5}
