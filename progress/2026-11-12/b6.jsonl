@@ -67,3 +67,6 @@
 {"id":"b6:77","writer":"b6","seq":77,"t":"2026-11-12T02:14:18.386Z","task":"brief64:l3","kind":"step","stage":"implementing","n":1,"total":1}
 {"id":"b6:78","writer":"b6","seq":78,"t":"2026-11-12T02:14:29.289Z","task":"brief64:wave1","kind":"done","result":"pass","sha":"a68930ce2"}
 {"id":"b6:79","writer":"b6","seq":79,"t":"2026-11-12T02:14:29.334Z","task":"land:b6-wave1","kind":"start","owner":"b6","title":"land.sh b6-64-wave1 (skeleton + wave 1: three towers' stage 1 at parity)","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b6-wave1","branch":"b6-64-wave1","host_pid":59439}
+{"id":"b6:80","writer":"b6","seq":80,"t":"2026-11-12T02:18:02.778Z","task":"brief64:l2","kind":"done","result":"pass","sha":"0ac73f200"}
+{"id":"b6:81","writer":"b6","seq":81,"t":"2026-11-12T02:18:23.819Z","task":"brief64:l8","kind":"start","owner":"b6","title":"Brief 64 wave 2 L8: show lines","expect_s":7200,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":79681}
+{"id":"b6:82","writer":"b6","seq":82,"t":"2026-11-12T02:18:23.840Z","task":"brief64:g5","kind":"start","owner":"b6","title":"Brief 64 G5: tower lift banks per leg, more stops","expect_s":7200,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":79681}
