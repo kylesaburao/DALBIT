@@ -368,3 +368,70 @@ Capture note: the p844 and p667 files are cut from a wrong origin again (the pan
 so the left half of the phone panes can't be judged. R2-DJ-4's crop rule applies to every capture brief.
 
 Not captured: the GIFT TO rows (they need a second player) and the toast.
+
+### Verdicts on g2's MOON round 2 at a3935b76d (item 170 pane on the components; GOALS and STATS rebuilt)
+
+Captures: g2's scratchpad captures-moon2/ (desktop, p844 and p667, full and crop, plus overlap.txt). Judged from the
+full images; the p844/p667 -crop files are cut from the wrong origin again.
+
+Item 188's six faults, judged from the p844 and p667 item shots:
+1. Tabs clip GOALS and crowd the balance: FIXED at 844 (all seven tabs and SAVING OFF fit). OPEN at 667: the track ends
+   at "GC" or "E" (cut), and SAVING OFF shrinks to a bare icon pressed against the clipped tab.
+2. ON TABLE toggle cut at the preview edge: FIXED at 844. OPEN at 667: the second segment reads "ON", cut mid-segment,
+   and the chopsticks render over the toggle.
+3. The pane is see-through behind the preview: OPEN at every size. The preview column has no backing, so the world's
+   lights and signage show through behind the item, in the same glass as the rest of the pane.
+4. The price is text with no coin, with a big gap above the buttons: OPEN. MOON 150 is plain text (the coin image is
+   unset), and about 70 px of empty band separates the price from EQUIP at every size.
+5. EQUIP leads on an item still for sale: OPEN. Every unowned item shows EQUIP as the solid primary over BUY and GIFT
+   (affordable and short alike).
+6. Columns misaligned: OPEN. The price sits at the column's top (y about 328) while the toggle sits at the bottom
+   (y about 509), with no shared top or baseline (item 175).
+
+Other verdicts:
+- FAIL item-short: BUY and GIFT go disabled with NEED MOON 100 under the price, and there's no GET MOON. Boards
+  (Shop and PhoneShort): n MORE MOON beside a GET MOON SpendMain, with the free path visible.
+- BUILT confirm: BUY RED LACQUER? as the title, the price, LEFT MOON 49,850, CANCEL and CONFIRM halves, and CONFIRM
+  carrying no amount (179.3). DIFFERENT: the board's line reads "MOON 150 FROM YOUR 50,000 / LEAVES 49,850";
+  "LEFT MOON" is a new word.
+- FAIL GOALS (desktop):
+  - The two groups are built, but only TONIGHT shows the count and reward columns. THIS WEEK, FIRST NIGHT and NIGHTS
+    OUT rows show no count or +MOON at all.
+  - Row pitch is about 85 px, about twice the board's.
+  - Goal names are a larger tier than the board's item tier.
+  - At 844 the rows below the panel's height are cut with no scroll cue.
+- BUILT STATS (desktop): three groups with hairlines, sized to content (BC-MOON-6 fixed at desktop). DIFFERENT: the
+  three groups spread across the full width with a large empty run between label and next group; board columns are
+  only as wide as their content.
+- The overlap gate FAILs on the MOON disc's label overflow at every size (DalbitMoon.Moon TextLabel 30x25, bounds
+  30x10, fits false; it overlaps the GOALS HudList at desktop), and on several section headers that don't fit their
+  width.
+- R3-7 OPEN: at 844 and 667 the sprint disc and hotbar slot still touch the panel's lower right.
+
+### Verdicts on g2's MOON round 3 at f561dd76f (captures-moon3/, full images; gate 17 of 18 PASS)
+
+Item 188's six faults:
+1. Tabs clip and crowd: FIXED at 844. OPEN at 667: all seven tabs now show, but the SAVING OFF warning glyph overprints
+   "EVENTS" at the tab track's right end.
+2. Toggle cut at the preview edge: FIXED, since the toggle fits inside the preview box at every size. Still open at
+   667: the rendered item draws over the ON SHOW segment (the preview model isn't kept clear of its own toggle).
+3. See-through pane: FIXED. The preview has a solid backing in its own ringed box.
+4. Price with no coin, big gap: the coin is PENDING the user's upload (director ruling). The gap is OPEN in the
+   affordable state: about 70 px of empty band between MOON 150 and BUY. In the short state NEED MOON n fills it.
+5. EQUIP leading on an item for sale: FIXED. BUY (SpendMain) leads, GIFT under it; short leads with GET MOON.
+6. Columns misaligned: FIXED. The preview box top (about y 310) and the price (y 328) share the top band, and the
+   toggle sits inside the preview.
+
+Other verdicts:
+- PASS: shop-affordable, shop-short, buy-confirm (LEFT MOON n per the director's ruling; CONFIRM without an amount),
+  gift-empty.
+- GOALS, desktop: improved, but still FAIL.
+  - Count and reward show on every row, and the rows without a button are 24 px apart.
+  - Names truncate ("SEE THE SKY GARDEN AT...", "WORK YOUR FIRST...", "VISIT 4 VENUES IN ONE...", "COLLECT A NEW...").
+    That fails metric 2 (no real string truncates), and the overlap gate fails on it.
+  - The three SWAP buttons touch with no gap, against metric 6's 8 px between targets.
+  - +MOON n is drawn larger and brighter than the count and the name, so the value tier outranks the item tier.
+  - At 667 the rows below THIS WEEK cut at the panel's edge with no scroll cue.
+- STATS, desktop: BUILT, with content-width columns. DIFFERENT: the panel stays full width, leaving about 700 px empty
+  at the right ("no wasted space": the panel sizes to its content).
+- R3-7 OPEN: at 667 the rail discs sit against the panel's right edge, and at 844 the rail sits beside it but clear.
