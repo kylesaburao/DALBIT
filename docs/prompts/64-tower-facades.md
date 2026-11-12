@@ -285,6 +285,10 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
        unchanged by construction): GUST's group moves about 38 west and 25 north, beside the stair, 36 behind door 3's
        glass, lobby 12, Passage C's gallery end unchanged. The user: "Accept the new spot": the accepted drawing's GUST
        shaft casing (`facade-3d.html` shafts.gust) moves with the shaft. Provisional until b6's GUST hall fact confirms it.
+       **Openings where Below rises through the seat** (b6's item30d: the stair and shaft heads cut the seat and passage
+       floor, cased to the coping; the drawing shows the floor whole): the user, 2026-11-12: "Show me first": captured in
+       TestPlace2 with b6's pages and b5's Below, all three towers, and shown to the user before item 30's MOONLIGHT turn.
+       The tower doors are closed by default and open as people come, on b3's stadium doors runtime (no departure).
        6. **SKY GATE's terrace sides** (item 14's "the low stacked-stone terraces"; the study's lawns cover the stone
           bodies, so every side reads as lawn): "Face them in stone": a thin coursed-stone facing on each lawn terrace's
           exposed side, lawn tops and every drawn piece unchanged (b7's G1).
