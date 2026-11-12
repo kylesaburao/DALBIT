@@ -1150,3 +1150,9 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
      6. GOALS on phones below the 844 board width stacks one group per screen width (TONIGHT, THIS WEEK, then FIRST NIGHT,
         NIGHTS OUT), the PhoneGoals board's own one-column stack, so the longest goal name ("SEE THE SKY GARDEN AT NIGHT")
         fits at 667 x 375 and 640 x 360 with no cut.
+192. **The user's answers, 2026-11-12 afternoon:**
+     1. **The redrawn MOON boards** (g2-moonboards-189 at 115cbe07b, with Components.dc.html's Queue row variant, the 84 px
+        Card Tile and GOALS' content-wide grid): "Accept". They are the spec; the build matches them.
+     2. **ECLIPSE guest sets outside events:** "Same as events": the player finishes their turn, then the guest takes
+        over, and the DJ line pauses (still joinable) until the guest set ends, as item 190.3. Hina missing is no pause;
+        the deck stays the player's (the director).
