@@ -6,8 +6,9 @@
 //!
 //! - **Layers.** A node's input from an earlier layer is a source item of the producer's id text under its output hash
 //!   (`names::ids::link`), so a layer's graph holds its own nodes and the items they declare.
-//! - **The Towers' forms.** `seoul.towers.form.<T>` runs in layer 1 (seoul-towers' node and sources): Stage A's
-//!   footprints read the placed forms as the Towers make them.
+//! - **The Towers' forms.** With Stage A's footprints (`RepoInputs::footprints`), `seoul.towers.form.<T>` runs in
+//!   layer 1 (seoul-towers' node and sources): they read the placed forms as the Towers make them. Stage B's read b6's
+//!   Towers facts instead.
 
 pub mod entry;
 pub mod page;
@@ -26,6 +27,7 @@ use crate::checks::outcome::SiteOutcome;
 use crate::error::SiteError;
 use crate::facts::FillFacts;
 use crate::node::NodeCtx;
+use crate::primaries::footprint::FootprintSource;
 use crate::primaries::view::{SiteView, ViewInputs};
 use crate::register;
 use crate::{ElementOut, inputs, primaries};
@@ -165,11 +167,13 @@ pub fn build_from(repo: &RepoInputs, exec: &Executor<'_>, run_checks: bool) -> R
     let mut g = Graph::new();
     let interface = plans::interface(&mut g, repo)?;
     register::register_interface(&mut g, &ctx, &interface)?;
-    plans::tower_forms(&mut g, repo)?;
+    if repo.footprints == FootprintSource::Towers {
+        plans::tower_forms(&mut g, repo)?;
+    }
     run_layer(g, exec, repo, &mut outputs)?;
 
     let mut g = Graph::new();
-    register::register_primary(&mut g, &ctx, &plans::primary(&towers)?)?;
+    register::register_primary(&mut g, &ctx, &plans::primary(&towers, repo.footprints)?)?;
     run_layer(g, exec, repo, &mut outputs)?;
     let view = view_inputs(&outputs, &towers)?;
 

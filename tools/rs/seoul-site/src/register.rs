@@ -9,6 +9,7 @@ use seoul_core::facts::tower_key::TowerKey;
 use crate::error::SiteError;
 use crate::names::ids::{self, OpeningName};
 use crate::node::NodeCtx;
+use crate::primaries::footprint::FootprintSource;
 use crate::{checks, fills, inputs, pieces, primaries};
 
 /// Layer 1: each input's source items.
@@ -24,11 +25,13 @@ pub struct InterfacePlan {
     pub archive: Vec<SourceId>,
 }
 
-/// Layer 2: the towers and the source items the primaries read.
+/// Layer 2: the towers, where their footprints come from and the source items the primaries read.
 #[derive(Clone, Debug)]
 pub struct PrimaryPlan {
     /// The towers' keys, in `TOWER_NAMES` order.
     pub towers: Vec<TowerKey>,
+    /// The footprints' stage.
+    pub footprints: FootprintSource,
     /// The source items (Kit fields, archive objects).
     pub consts: Vec<SourceId>,
 }
@@ -102,7 +105,7 @@ pub fn register_interface(g: &mut Graph, ctx: &NodeCtx, plan: &InterfacePlan) ->
 /// Adds layer 2's nodes: the footprints, drum and columns, the openings and heads, then the frame and the plate.
 pub fn register_primary(g: &mut Graph, ctx: &NodeCtx, plan: &PrimaryPlan) -> Result<(), SiteError> {
     for &t in &plan.towers {
-        g.add_node(primaries::footprint::node(ctx, t, &plan.consts)?)?;
+        g.add_node(primaries::footprint::node(ctx, t, plan.footprints, &plan.consts)?)?;
     }
     let footprints = primaries::footprint_ids(&plan.towers)?;
     g.add_node(primaries::drum::node(ctx)?)?;
