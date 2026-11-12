@@ -7,7 +7,7 @@
 --           HoldSeconds (0: a press), FrontGap (studs the prompt's part stands out from the console's hall-facing edge,
 --           Plan.DJ_CONSOLE's high plan y edge, into the hall: MixLineSpot)
 --   Notice  Seconds (how long a refusal's words, such as UNLOCK, show to the player)
---   SetWord Seconds (how long a finished turn's set word, with its REJOIN LINE button, shows to the DJ)
+--   SetWord Seconds (how long a finished turn's card, with its REJOIN DJ LINE button, shows to the DJ)
 --   Rate    ActSeconds (the gap between one player's takes, votes, accepts, declines and leaves of the decks)
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineConfig. Tested through the server's tests/mix_line.luau.
 export type MixLineConfig = {

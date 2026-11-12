@@ -270,7 +270,17 @@ local Words = table.freeze({
 	GreatSet = "GREAT SET",
 	GoodSet = "GOOD SET",
 	SetDone = "SET DONE",
-	RejoinLine = "REJOIN LINE",
+	RejoinLine = "REJOIN DJ LINE",
+	-- the turn-end card (the Moments and States boards)
+	LeftEarly = "LEFT EARLY",
+	Skipped = "SKIPPED",
+	Shift = "SHIFT",
+	Jobs = "JOBS",
+	None = "NONE", -- a pay row's value when nothing was paid
+	MoonPay = "+%d MOON",
+	LabelValue = "%s %s", -- a pay beside its label on one line: JOBS +5 MOON
+	GradeSeparator = " ", -- between the turn's blend ratings: CLEAN CLEAN SMOOTH
+	BackIn = "DJ LINE BACK IN %s", -- a skipped DJ's bar clock: DJ LINE BACK IN 14:20
 	-- the vote
 	SkipDj = "SKIP DJ",
 	SkipVote = "SKIP DJ? YES NO",

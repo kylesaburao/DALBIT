@@ -61,6 +61,27 @@ test(
 	end
 )
 
+test("the queue is DJ LINE in every word that names it (one word per thing: a stray REJOIN LINE reads as another queue)", function()
+	local W = MixNames.Words
+	for _, word in { W.JoinLine, W.LeaveLine, W.RejoinLine, W.BackIn } do
+		expect(string.find(word, "DJ LINE", 1, true) ~= nil, word)
+	end
+	expect(W.RejoinLine == "REJOIN DJ LINE", W.RejoinLine)
+end)
+
+test(
+	"the turn-end card's words: LEFT EARLY, SKIPPED, SHIFT, JOBS, NONE and the +N MOON pay (a missing word draws a blank row)",
+	function()
+		local W = MixNames.Words
+		expect(W.LeftEarly == "LEFT EARLY" and W.Skipped == "SKIPPED")
+		expect(W.Shift == "SHIFT" and W.Jobs == "JOBS" and W.None == "NONE")
+		expect(string.format(W.MoonPay, 15) == "+15 MOON", tostring(W.MoonPay))
+		expect(string.format(W.LabelValue, W.Jobs, string.format(W.MoonPay, 5)) == "JOBS +5 MOON")
+		expect(string.format(W.BackIn, "14:20") == "DJ LINE BACK IN 14:20")
+		expect(W.GradeSeparator == " ")
+	end
+)
+
 test("every Verb is its own key and distinct (a typo'd name would route a request nowhere)", function()
 	local seen: { [string]: boolean } = {}
 	for key, verb in MixNames.Verb :: any do
