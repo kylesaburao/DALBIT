@@ -83,8 +83,10 @@ local function djAdapters(st: Stage): VenueDjs.Adapters<Look, Npc>
 				NpcBody.hold(npc, false)
 				NpcBody.setAction(npc, nil)
 				DjActs.markRole(npc, false)
+				local last: Vector3? = nil
 				for _, p in points do
 					local feet = world(p)
+					last = feet
 					if not DjActs.standsOn(npc, feet) then
 						local arrived, why = NpcWalk.walkTo(npc, feet, C.SpotReach, nil, nil, isCurrent, nil, QUIET)
 						if not isCurrent() then
@@ -94,6 +96,11 @@ local function djAdapters(st: Stage): VenueDjs.Adapters<Look, Npc>
 							DjActs.setOnLeg(st, npc, feet, why)
 						end
 					end
+				end
+				-- the reach says when a walk stops, not where it ends: the body ends on its last point, so a move shorter
+				-- than the reach (the hold's step back) lands too
+				if last ~= nil then
+					NpcWalk.setOnto(npc, last, nil)
 				end
 				DjActs.settleDj(st, npc)
 				done()

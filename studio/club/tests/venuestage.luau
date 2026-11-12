@@ -1,6 +1,7 @@
 --!strict
 -- Offline tests of the stadium's crowd and DJs in VenueStage (studio/club/VenueStage.luau): the real VenueStage, VenueDance,
--- ClubDance, ClubLifeSpeech, DanceCrowd, DanceTempo, NpcBody, VenueCrowd, VenueDjs, VenueRun, VenueGeometry and ClubLifeVenue over the real
+-- ClubDance, ClubLifeSpeech, DanceCrowd, DanceTempo, NpcBody, VenueCrowd, VenueDjs, VenueRun, VenueGeometry, ClubLifeVenue and
+-- VenueHold (with DalbitMix's MixVenues.Stage, as VenueHoldWire wires it) over the real
 -- Kit.ShowVenues.hanmadang, SeoulPlan and DJ looks, every Roblox call a fake. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/venuestage.luau kit studio/npc/tests/kit.luau studio/club/VenueStage.luau studio/npc/NpcBody.luau studio/club/ClubDance.luau studio/club/VenueDance.luau studio/club/ClubLifeSpeech.luau studio/club/ClubLifeSpots.luau studio/club/VenueStageParts.luau studio/club/VenueStageDjActs.luau studio/club/VenueStageSwaps.luau studio/club/VenueStageMix.luau studio/club/VenueStageDjs.luau studio/club/VenueStageCrowd.luau studio/club/VenueStageSetup.luau
 -- The Luau command line can't give a required module globals (studio/npc/tests/kit.luau), so VenueStage, its parts (STAGE_PARTS,
@@ -46,6 +47,8 @@ local DjSwapRoute = require("../DjSwapRoute")
 local DjSwaps = require("../DjSwaps")
 local DjSwapWalk = require("../DjSwapWalk")
 local KeyedRandom = require("../client/Show/KeyedRandom")
+local MixShowStands = require("../../services/ReplicatedStorage/DalbitMix/MixShowStands")
+local MixVenues = require("../../services/ReplicatedStorage/DalbitMix/MixVenues")
 local NpcDrive = require("../../npc/NpcDrive")
 local RaveLookData = require("../RaveLookData")
 local SeoulNames = require("../../context/SeoulNames")
@@ -58,6 +61,7 @@ local VenueCrowd = require("../VenueCrowd")
 local VenueDjs = require("../VenueDjs")
 local VenueFloor = require("../VenueFloor")
 local VenueGeometry = require("../VenueGeometry")
+local VenueHold = require("../VenueHold")
 local VenueNames = require("../client/VenueNames")
 local VenueRun = require("../VenueRun")
 
@@ -123,6 +127,12 @@ V3.__add = function(a: any, b: any): any
 end
 V3.__sub = function(a: any, b: any): any
 	return V3.new(a.X - b.X, a.Y - b.Y, a.Z - b.Z)
+end
+
+-- the distance between two world points across the floor (the height left out), as NpcWalk measures arrival
+local function flatApart(a: any, b: any): number
+	local dx, dz = a.X - b.X, a.Z - b.Z
+	return math.sqrt(dx * dx + dz * dz)
 end
 
 local FRAME: any = {}
@@ -647,7 +657,7 @@ local function start(opts: any?): any
 			walkTo = function(
 				npc: any,
 				goal: any,
-				_reach: any,
+				reach: number,
 				_through: any,
 				_points: any,
 				keep: any
@@ -655,6 +665,11 @@ local function start(opts: any?): any
 				local isHead = npc == h.bodies[HEADLINER]
 				h.goals[npc] = h.goals[npc] or {}
 				table.insert(h.goals[npc], goal)
+				-- as the real walk: a body already within reach of goal has arrived, where it stands
+				local feet = npc.root.Position - V3.new(0, NpcBody.rootHeight(npc), 0)
+				if flatApart(feet, goal) <= reach then
+					return true
+				end
 				h.allWalkers += 1
 				if isHead then
 					h.walkers += 1
@@ -2012,6 +2027,49 @@ test("a hold naming no music on air is warned once, and the beat stays the zone 
 		end
 	end
 	eq(found, 1, "warned once")
+end)
+
+test("a player's hand steps the room's DJs back by the stage's step; the release puts them back", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	-- the hold as VenueHoldWire wires it: VenueHold over the stage's handle, with MixVenues.Stage's spot
+	local Stage = MixVenues.Stage
+	local hand = VenueHold.new({
+		hold = h.handle.hold,
+		source = function(): any
+			return onAir(0)
+		end,
+		spot = { stand = Stage.Stands[1], room = Stage.Stands, back = Stage.NpcStepBackStuds },
+		lit = Stage.Stands,
+		stands = function() end,
+		encode = MixShowStands.encode,
+	})
+	local function feetOf(npc: any): any
+		return npc.root.Position - V3.new(0, h.NpcBody.rootHeight(npc), 0)
+	end
+	local stood: { [any]: any } = {}
+	for _, npc in h.bodies do
+		stood[npc] = feetOf(npc)
+	end
+	hand.handed(true)
+	h.landAll()
+	local stepped = 0
+	for npc, feet in stood do
+		local moved = flatApart(feetOf(npc), feet)
+		if math.abs(moved - Stage.NpcStepBackStuds) < CLOSE then
+			stepped += 1
+		else
+			eq(moved, 0, "a DJ at a stand the hold makes no room at stays on it")
+		end
+	end
+	eq(stepped, #Stage.Stands, "the DJs at the room's stands stand the step back")
+	hand.handed(false)
+	h.landAll()
+	for npc, feet in stood do
+		eq(flatApart(feetOf(npc), feet), 0, "at the release each DJ is back on its stand")
+	end
+	eq(#h.warnings, 0, "no warning: " .. table.concat(h.warnings, "; "))
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

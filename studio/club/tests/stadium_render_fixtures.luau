@@ -22,15 +22,20 @@
 --   the DJ front lights (StadiumDjLights over a stub counter): the light's name is a Kit.Light key; absent warns once and
 --     writes nothing; bound, each frame's Brightness and Color are DjBrightness times ClubRave.dj's level, the accent while
 --     it takes it, else white, as ClubRave.dj moves; a frame with no level or a cleared bus, a light leaving, and the
---     scope's clean each put it back as built; a dark cue holds it at Brightness 0, written once, over no level and for a
+--     scope's clean each put it back as built (it maps to no stand, so it plays); a dark cue holds it at Brightness 0, written once, over no level and for a
 --     light streaming in, and cleared it plays again, or stands as built with no level; through the session, a dark cue
 --     darkens it, a held cue doesn't, cleared it plays and no music clears the dark;
 --   the DJ front lights by the stage (the venue Configuration's DjSet and DjStand, a light on each of the plan's stands):
 --     none published, every light plays; published, the stand playing plays, its set's others are dark and the other
 --     set's stand at the venue's Djs.IdleFront share of built, in white, written on a change alone; the role passing and a
---     change of set move them; a dark cue, no level, a light leaving and release as before; a stage that isn't two
+--     change of set move them; with no level or a cleared bus the stand playing stands as built and the others keep
+--     their parts; ShowStands (MixShowStands, MixVenues.Stage's stands, as VenueHoldWire writes them) lights both of a
+--     player DJ's stands, the set's others dark, with or without music, and cleared DjStand plays alone; a dark cue,
+--     a light leaving and release as before; a stage that isn't two
 --     numbers warns once and every light plays; no idle share warns and the other set stands as built; a light on no
 --     part warns and plays;
+local MixShowStands = require("../../services/ReplicatedStorage/DalbitMix/MixShowStands")
+local MixVenues = require("../../services/ReplicatedStorage/DalbitMix/MixVenues")
 local StadiumRenderKit = require("./StadiumRenderKit")
 local StadiumRenderSession = require("./StadiumRenderSession")
 
@@ -743,14 +748,16 @@ do
 	)
 	DjLights.dark(dj, false)
 	check(standsAs(atStage(2, 1)), "cleared, each light takes its part again")
+	-- with no head state the stand playing stands as built, and every other light keeps its part
+	local function unlit(want: (number, number) -> string): (number, number) -> string
+		return function(si: number, i: number): string
+			local w = want(si, i)
+			return if w == "play" then "built" else w
+		end
+	end
 	levels.level = nil
 	K.render:Fire(DT)
-	check(
-		standsAs(function()
-			return "built"
-		end),
-		"no level puts every light back as built"
-	)
+	check(standsAs(unlit(atStage(2, 1))), "no level: the stand playing as built, the others keep their parts")
 	levels.level = K.ClubRave.RAVE
 	K.render:Fire(DT)
 	check(standsAs(atStage(2, 1)), "a level gives each its part again")
@@ -775,6 +782,41 @@ do
 	publish(SETS[1].Set, 1)
 	K.render:Fire(DT)
 	check(standsAs(atStage(1, 1)), "a stage again: each its part")
+	-- a player DJ holds the main set: the stands of MixVenues.Stage play, the set's others dark (as VenueHoldWire writes them)
+	local Stage = MixVenues.Stage
+	local function atStands(setIndex: number, stands: { number }): (number, number) -> string
+		return function(si: number, i: number): string
+			if si ~= setIndex then
+				return "idle"
+			end
+			return if table.find(stands, i) ~= nil then "play" else "dark"
+		end
+	end
+	local function showStands(value: string?)
+		config:SetAttribute(MixShowStands.Attr, value)
+		config.AttributeChanged:Fire(MixShowStands.Attr)
+	end
+	publish(SETS[Stage.Set].Set, Stage.Stands[1])
+	showStands(MixShowStands.encode(Stage.Stands))
+	K.render:Fire(DT)
+	check(standsAs(atStands(Stage.Set, Stage.Stands)), "held: both of the player's stands play, the set's others dark")
+	-- the rig with no music on air (no deck lit): RigStadium's rest clears the heads and the dark cue
+	local heads = table.clone(bus.heads)
+	table.clear(bus.heads)
+	DjLights.dark(dj, false)
+	K.render:Fire(DT)
+	check(
+		standsAs(unlit(atStands(Stage.Set, Stage.Stands))),
+		"held with no music: the player's stands as built, the set's others still dark"
+	)
+	table.move(heads, 1, #heads, 1, bus.heads)
+	K.render:Fire(DT)
+	check(standsAs(atStands(Stage.Set, Stage.Stands)), "the music back: both play again")
+	showStands(nil)
+	K.render:Fire(DT)
+	check(standsAs(atStage(Stage.Set, Stage.Stands[1])), "released: the stand playing alone, by DjStand")
+	publish(SETS[1].Set, 1)
+	K.render:Fire(DT)
 	scope:clean()
 	check(
 		standsAs(function()
