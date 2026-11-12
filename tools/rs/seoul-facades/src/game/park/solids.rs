@@ -54,6 +54,17 @@ impl Local {
         }
     }
 
+    /// A level box at `centre` whose `v` (a Seat's look, a light's `Front`) is the ground direction `facing`: `size` is
+    /// across it, along it, and up.
+    pub fn facing(centre: Vec3, facing: Vec3, size: [f64; 3]) -> Self {
+        Self {
+            shape: Shape::Box,
+            centre,
+            axes: [facing.cross(Vec3::Y), facing, Vec3::Y],
+            size,
+        }
+    }
+
     /// A round bar (a Cylinder) `across` in diameter from `from` to `to`; `None` when they meet.
     pub fn tube(from: Vec3, to: Vec3, across: f64) -> Option<Self> {
         Self::bar(from, to, [across, across]).map(|bar| Self {

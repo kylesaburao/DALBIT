@@ -69,9 +69,9 @@ impl Extent {
         let mut out: Option<Self> = None;
         for p in points {
             let e = out.get_or_insert(Self { tag, lo: p, hi: p });
-            for k in 0..3 {
-                e.lo[k] = e.lo[k].min(p[k]);
-                e.hi[k] = e.hi[k].max(p[k]);
+            for (k, v) in p.iter().enumerate() {
+                e.lo[k] = e.lo[k].min(*v);
+                e.hi[k] = e.hi[k].max(*v);
             }
         }
         out
