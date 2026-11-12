@@ -39,8 +39,9 @@ Don't work around it or carry on with the other items.
 - Two-player checks use a scripted second participant. Never ask the user to play.
 - Music position (`TimePosition`, `TrackStart`) is server-side: skip or seek from a server script or the STAFF
   panel's own controls, never a client. Don't build new tooling for it; letting a song play end to end is fine.
-- No captures, look-checks, FPS or frame-time measurements, unless the brief says the user asked. When the brief asks
-  for a capture, take it with `screen_capture` and say in the report what each one shows (the user, 2026-11-02).
+- **A run that touches a screen captures it** (the user, 2026-11-11: "Have you been taking screenshots at all for play tests? ... I had to manually tell you about the UI issue", then "just do it"): every screen state the brief's change affects, at desktop and in
+  the phone layout (844 x 390), with `screen_capture`, saved under `docs/*-captures/` (`docs/ops/captures.md`); say in
+  the report what each one shows. Other captures, look-checks, FPS or frame-time measurements only when the brief asks.
 
 **Finishing**
 - Read the console for errors from the scripts under test with `get_console_output`.
