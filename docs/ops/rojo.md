@@ -191,7 +191,7 @@ source for ports, checkouts and placeIds. The steps it runs:
 - **A crashed serve can come back.** It restarts on the same port at once, and the user presses Connect and accepts the
   diff. The plugin doesn't retry by itself. Keeping connections up still saves the user that step.
 
-- **A new symlink doesn't sync under a running serve** (b6's TestPlace3 Play run, 2026-11-01): a symlink added under a mapped path after `rojo serve` started never reached the place (the regular file beside it did). Don't add symlinks under mapped paths; use a regular file. A new symlink needs the user's yes and a serve restart.
+- **A new symlink doesn't sync under a running serve** (b6's TestPlace3 Play run, 2026-11-01): a symlink added under a mapped path after `rojo serve` started never reached the place (the regular file beside it did). Don't add symlinks under mapped paths; use a regular file. A new symlink that is already on a served checkout reaches the place with the probe-file remedy above, no restart (brief 66 step 1's `DalbitShared/BuildingFrame`, MOONLIGHT 2026-11-12); the Source-size check before the next write finds it.
 
 ## No more disconnects (the user, 2026-10-31)
 
