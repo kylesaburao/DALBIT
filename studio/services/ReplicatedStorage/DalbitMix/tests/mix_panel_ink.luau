@@ -105,6 +105,21 @@ test("tempo mark: the centre mark is lit while the readout reads 0.0%, not past 
 	expect(not MixPanelInk.tempoCentred(0.0005) and not MixPanelInk.tempoCentred(-0.016), "+0.1% lights the mark")
 end)
 
+-- BC-DJ-15: an EQ or filter knob's ring lights while it is off centre and its centre-click mark while it is centred (the
+-- Main board's HIGH -40 and LOW -135 lit); HEADPHONE LEVEL has no centre click and its ring stays at rest
+test("knobs: off centre lights the ring, centred lights the click mark; HEADPHONE LEVEL neither", function()
+	local MixConfig = require("../MixConfig")
+	local MixNames = require("../MixNames")
+	local centre = MixConfig.Eq.CentreKnob
+	local high = MixPanelNames.channel(MixNames.Deck.B, MixPanelNames.ChannelPart.High)
+	local at = MixPanelInk.knob(high, centre)
+	expect(at.ring == State.Rest and at.click == true, "a centred knob")
+	local off = MixPanelInk.knob(high, 0.2)
+	expect(off.ring == State.Lit and off.click == false, "an off-centre knob")
+	local level = MixPanelInk.knob(MixPanelNames.Element.HeadphoneLevel, 0.9)
+	expect(level.ring == State.Rest and level.click == nil, "HEADPHONE LEVEL has a centre click or a lit ring")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("mix_panel_ink: " .. table.concat(failed, "; "))

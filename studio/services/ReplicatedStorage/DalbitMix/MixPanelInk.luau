@@ -1,6 +1,6 @@
 --!strict
--- MixPanelInk: how the hall DJ panel inks each button, pure (values passed in, no Roblox API); requires MixNames,
--- MixPanelInputRules and MixPanelNames.
+-- MixPanelInk: how the hall DJ panel inks each button, pure (values passed in, no Roblox API); requires MixConfig,
+-- MixNames, MixPanelClientConfig, MixPanelInputRules and MixPanelNames.
 -- MixPanelView paints what these return through HudChips.dress (Kit.Display's button roles) and HudText. The boards:
 -- docs/detail-notes/61/dj-ui/ (Main, Tablet, Phone, States).
 --   MixPanelInk.button(role, flags) -> Look   a MixPanelNames.Role's look in a state: Plain the Secondary role (55% words
@@ -12,12 +12,17 @@
 --       long press clears: MixPanelInputRules.padVerb's HotCueClear)
 --   MixPanelInk.air(word, onAir) -> Air   the air tag's pill (BC-DJ-13; the Main board): on air the lit ring and Primary
 --       words, else the resting ring and Secondary words; no ring while the tag has no word
+--   MixPanelInk.knob(name, value) -> Knob   an EQ or filter knob (MixPanelNames.KnobOrder): its ring lit while off centre
+--       (further than Look.KnobCentreShare from MixConfig.Eq.CentreKnob), its centre-click mark lit (click) while centred;
+--       any other knob (HEADPHONE LEVEL) a resting ring and no click (nil)
 --   MixPanelInk.tempoCentred(tempo) -> boolean   the tempo fader's centre mark is lit: the readout reads 0.0%
 --   MixPanelInk.focusRect(size, gap, radius?) -> (Rect, number?)   the focus outline's rect, gap px outside a control of
 --       size (relative to its top left), and its corner (the control's grown by gap; nil for a round one)
 -- Names: ButtonRole (HudNames.ButtonRole's names it uses), State (HudNames.State's), TextRole (HudText.Role's).
--- Types: Flags, Look, Rect, PadOptions, Pad, Air. ModuleScript at ReplicatedStorage.DalbitMix.MixPanelInk. Tested by tests/mix_panel_ink.luau.
+-- Types: Flags, Look, Rect, PadOptions, Pad, Air, Knob. ModuleScript at ReplicatedStorage.DalbitMix.MixPanelInk. Tested by tests/mix_panel_ink.luau.
+local MixConfig = require("./MixConfig")
 local MixNames = require("./MixNames")
+local MixPanelClientConfig = require("./MixPanelClientConfig")
 local MixPanelInputRules = require("./MixPanelInputRules")
 local MixPanelNames = require("./MixPanelNames")
 
@@ -91,6 +96,24 @@ function MixPanelInk.button(role: string, flags: Flags): Look
 end
 
 export type Air = { ring: string?, text: string }
+export type Knob = { ring: string, click: boolean? }
+
+-- the knobs with a centre click: each channel's EQ and filter knobs
+local clicked: { [string]: boolean } = {}
+for _, id in MixNames.Deck.Ids do
+	for _, part in MixPanelNames.KnobOrder do
+		clicked[MixPanelNames.channel(id, part)] = true
+	end
+end
+table.freeze(clicked)
+
+function MixPanelInk.knob(name: string, value: number): Knob
+	if clicked[name] ~= true then
+		return { ring = State.Rest, click = nil }
+	end
+	local centred = math.abs(value - MixConfig.Eq.CentreKnob) <= MixPanelClientConfig.Look.KnobCentreShare
+	return { ring = if centred then State.Rest else State.Lit, click = centred }
+end
 
 function MixPanelInk.air(word: string, onAir: boolean): Air
 	if word == "" then
