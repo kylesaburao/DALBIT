@@ -338,6 +338,89 @@ test("the tab track's spacing: compact padding 2, gap 2, a 1px line (50 tall); w
 	eq(w.padX, V.TabPaddingX, "wide tab padding")
 end)
 
+-- board-check R3-1: the compact header over the size matrix (ui-loop metric 1, the phone boards' 844 x 390 and the
+-- native 1115 x 658), every disc present, touch over its jump button on the phones: MOON and the figure, the tab track
+-- and, while saving is off, SAVING OFF (its words, else its warn icon alone) stand inside the panel's padding, the
+-- track narrowing its tabs' padding and then scrolling within its own region, never over the panel's edge. Widths are
+-- HudLayout's estimates at the tiers' sizes.
+type Screen = { W: number, h: number, insets: MoonLayout.Insets, touch: boolean }
+local STUDIO_TOP: MoonLayout.Insets = { top = V.TopbarReference, left = 0, right = 0, bottom = 0 }
+local MATRIX: { Screen } = {
+	{ W = 667, h = 375, insets = STUDIO_TOP, touch = true },
+	{ W = 844, h = 390, insets = PHONE, touch = true },
+	{ W = 1024, h = 768, insets = STUDIO_TOP, touch = false },
+	{ W = 1115, h = 658, insets = STUDIO_TOP, touch = false },
+	{ W = 1280, h = 600, insets = STUDIO_TOP, touch = false },
+}
+local ALL_DISCS = #string.split(D.EdgeButtons, ",")
+
+-- the compact panel's rect on a screen, as MoonPanel lays it out beside the disc column
+local function compactRect(sc: Screen): MoonLayout.Rect
+	local s = MoonLayout.hudScale(sc.h, D)
+	local guiW, guiH = sc.W - sc.insets.left - sc.insets.right, sc.h - sc.insets.top - sc.insets.bottom
+	local jumpTop = if sc.touch then EdgeSlot.jumpRule(guiW, guiH, Kit.Player).y else nil
+	local column = MoonLayout.discColumn(guiW, guiH, s, ALL_DISCS, D, jumpTop)
+	return MoonLayout.compact(sc.h, sc.insets, { left = column.left + sc.insets.left, gap = column.gap }, D)
+end
+
+local function estimate(text: string, px: number): number
+	return HudLayout.estimateWidth(text, px, D.TextAdvanceEstimate)
+end
+
+test("R3-1: the compact header (words, track, SAVING OFF) stays inside the panel across the size matrix", function()
+	local spacing = MoonLayout.trackSpacing(MODE.Compact, V, D)
+	local texts: { number } = {}
+	for i, tab in string.split(V.Tabs, ",") do
+		texts[i] = estimate(V["Tab_" .. tab], D.LabelTextSize)
+	end
+	local words = estimate(V.ButtonText, D.LabelTextSize) + D.RowGap + estimate("1,240", V.CompactFigureSize)
+	local saving = { icon = D.IconMedium, words = estimate(V.SavingOff, D.LabelTextSize), gap = D.RowGap }
+	for _, sc in MATRIX do
+		local room = compactRect(sc).width - 2 * V.CompactPadding
+		for _, off in { false, true } do
+			local what = string.format("%dx%d%s", sc.W, sc.h, if off then " saving off" else "")
+			local fit = MoonLayout.headerFit({
+				room = room,
+				words = words,
+				gap = V.CompactHeaderGap,
+				texts = texts,
+				height = D.TargetHeight,
+				spacing = spacing,
+				padXMin = V.CompactTabPaddingXMin,
+				saving = if off then saving else nil,
+			})
+			local savingW = 0
+			if fit.saving == MoonLayout.Saving.Words then
+				savingW = saving.icon + saving.gap + saving.words
+			elseif fit.saving == MoonLayout.Saving.Icon then
+				savingW = saving.icon
+			end
+			eq(fit.saving ~= nil, off, what .. ": SAVING OFF shown")
+			local used = words
+				+ V.CompactHeaderGap
+				+ fit.track
+				+ (if savingW > 0 then V.CompactHeaderGap + savingW else 0)
+			assert(used <= room, string.format("%s: the header takes %.1f of %.1f px", what, used, room))
+			local natural = MoonLayout.trackWidth(texts, D.TargetHeight, spacing, fit.padX)
+			assert(
+				fit.scrolls or natural <= fit.track,
+				what .. ": the track is wider than its region but doesn't scroll"
+			)
+			assert(fit.padX >= V.CompactTabPaddingXMin, what .. ": the tabs' padding under its floor")
+			print(
+				string.format(
+					"      %s: room %.1f, padX %d, track %.1f%s",
+					what,
+					room,
+					fit.padX,
+					fit.track,
+					if fit.scrolls then " (scrolls)" else ""
+				)
+			)
+		end
+	end
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("moon_layout: " .. table.concat(failed, "; "))

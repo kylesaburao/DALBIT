@@ -40,7 +40,11 @@
 -- (MoonLayout.trackSpacing; the track is made anew for the mode). The header is HeaderHeight tall (compact
 -- CompactHeaderHeight, with one RowGap and no edge line under it): MOON (Title tier) and the figure
 -- (Figure tier) SectionGap apart on one baseline (the Title words lifted by MoonRules.baselineLift), then HeaderGap, then
--- the tab track (MoonLook.track at TargetHeight); SAVING OFF stands at its right end. The edge line has PaneGap clear
+-- the tab track (MoonLook.track at TargetHeight) in its region (TrackClip); SAVING OFF stands at its right end.
+-- Compact, the header's regions are MoonLayout.headerFit's across the panel's width (board-check R3-1): SAVING OFF's
+-- words where they fit, else its warn icon alone; the tabs at CompactTabPaddingX, else CompactTabPaddingXMin (the track
+-- made anew), and a track still wider than its region scrolls across inside it, so nothing overhangs the panel's edge.
+-- The edge line has PaneGap clear
 -- above and below; the body scrolls only while its box is taller than it, the bar in the padding's lane.
 -- Coordinates. The panel's ScreenGui keeps to the core UI's safe insets (ScreenInsets CoreUISafeInsets, as the other edge
 -- discs' GUIs); a second, empty ScreenGui (`probe`, ScreenInsets None) spans the whole viewport, so the insets are the
@@ -98,11 +102,15 @@ type Header = {
 	root: Frame,
 	left: Frame,
 	tabRow: Frame,
+	clip: ScrollingFrame,
+	words: Frame,
 	caps: { GuiObject },
 	label: TextLabel,
 	figure: TextLabel,
 	unavailable: TextLabel,
 	saving: Frame,
+	savingIcon: GuiObject,
+	savingWords: TextLabel,
 	across: UIListLayout,
 	wordsList: UIListLayout,
 	lifts: { UIPadding },
@@ -176,6 +184,20 @@ local function makeHeader(V: any, look: Look, frame: Frame): Header
 		key.Visible = false
 		table.insert(caps, key)
 	end
+	-- the track's region between the caps: as wide as the track, or narrower and scrolling across where the compact
+	-- header lacks room (MoonLayout.headerFit)
+	local clip = Instance.new("ScrollingFrame")
+	clip.Name = GUI.TrackClip
+	clip.BackgroundTransparency = CLEAR
+	clip.BorderSizePixel = 0
+	clip.LayoutOrder = 2
+	clip.Size = UDim2.fromScale(0, 1)
+	clip.AutomaticSize = AUTO_X
+	clip.CanvasSize = UDim2.new()
+	clip.AutomaticCanvasSize = AUTO_X
+	clip.ScrollingDirection = Enum.ScrollingDirection.X
+	clip.ScrollBarThickness = 0
+	clip.Parent = tabRow
 	tabRow.Parent = left
 	local label, liftLabel = titleWord(look, words, 1, nil)
 	local figure = look.text(nil, TIER.Figure, "")
@@ -189,7 +211,8 @@ local function makeHeader(V: any, look: Look, frame: Frame): Header
 	saving.Position = UDim2.fromScale(1, 0)
 	saving.Visible = false
 	look.list(saving, look.rowGap, true).VerticalAlignment = Enum.VerticalAlignment.Center
-	HudIcons.new(saving, HudIcons.Name.warn, { size = HudNames.IconSize.M }).LayoutOrder = 1
+	local savingIcon = HudIcons.new(saving, HudIcons.Name.warn, { size = HudNames.IconSize.M })
+	savingIcon.LayoutOrder = 1
 	local savingWords = look.text(nil, TIER.Title, V.SavingOff)
 	savingWords.LayoutOrder = 2
 	savingWords.Parent = saving
@@ -198,11 +221,15 @@ local function makeHeader(V: any, look: Look, frame: Frame): Header
 		root = root,
 		left = left,
 		tabRow = tabRow,
+		clip = clip,
+		words = words,
 		caps = caps,
 		label = label,
 		figure = figure,
 		unavailable = unavailable,
 		saving = saving,
+		savingIcon = savingIcon,
+		savingWords = savingWords,
 		across = across,
 		wordsList = wordsList,
 		lifts = { liftLabel, liftUnavailable },
@@ -210,11 +237,11 @@ local function makeHeader(V: any, look: Look, frame: Frame): Header
 end
 
 -- the tab track: the tabs' words in Kit's order, spaced for the mode (MoonLayout.trackSpacing); a tap on a tab not
--- chosen names its tab to onTab; in `row` between the LB and RB caps
+-- chosen names its tab to onTab; in `row`, the track's region between the LB and RB caps
 local function makeTrack(
 	V: any,
 	look: Look,
-	row: Frame,
+	row: ScrollingFrame,
 	tabs: { string },
 	spacing: MoonLayout.TrackSpacing,
 	onTab: (name: string) -> ()
@@ -336,8 +363,11 @@ function MoonPanel.new(
 	disc.root.Parent = gui
 	local frame, scale = makeFrame(V, look, gui)
 	local header = makeHeader(V, look, frame)
-	local trackMode: MoonLayout.Mode = MODE.Wide -- the mode the track was made for
-	local track = makeTrack(V, look, header.tabRow, tabs, MoonLayout.trackSpacing(trackMode, V, D), onTab)
+	-- the spacing the track was made with: its mode's (MoonLayout.trackSpacing), its tabs' padding as the compact
+	-- header's room allows (MoonLayout.headerFit)
+	local spacing: MoonLayout.TrackSpacing = MoonLayout.trackSpacing(MODE.Wide, V, D)
+	local track = makeTrack(V, look, header.clip, tabs, spacing, onTab)
+	local drawn: MoonRules.Track? = nil -- the track's tabs as last drawn (drawHeader), put back on a track made anew
 	local rule, ruleLine = makeRule(V, look, frame)
 	local body, bodyLayout, tabBoxes = makeBody(D, look, frame, order)
 	local resize = TweenInfo.new(V.ResizeSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -361,14 +391,39 @@ function MoonPanel.new(
 		watched = { area, whole, header.left, header.saving },
 	} :: Panel
 
+	-- the track's tabs as `t` says: the shown one chosen, an unavailable one Disabled with no input, each tab's box
+	-- visible while shown
+	local function paintTrack(t: MoonRules.Track)
+		HudTracks.pick(track, t.selected)
+		for i, name in t.names do
+			-- an unavailable tab takes no input and reads Disabled (the pick above painted the rest)
+			track.buttons[i].Interactable = t.enabled[i]
+			if not t.enabled[i] then
+				HudText.role(track.texts[i], HudText.Role.Disabled)
+			end
+			tabBoxes[name].Visible = i == t.selected
+		end
+	end
+
+	-- the track made anew with `with`, its tabs as last drawn
+	local function remake(with: MoonLayout.TrackSpacing)
+		spacing = with
+		track.root:Destroy()
+		track = makeTrack(V, look, header.clip, tabs, spacing, onTab)
+		p.tabs = track
+		local t = drawn
+		if t ~= nil and #t.names == #tabs then
+			paintTrack(t)
+		end
+	end
+
 	function p.setTabs(names: { string })
 		if table.concat(names, ",") == table.concat(tabs, ",") then
 			return
 		end
 		tabs = names
-		track.root:Destroy()
-		track = makeTrack(V, look, header.tabRow, tabs, MoonLayout.trackSpacing(trackMode, V, D), onTab)
-		p.tabs = track
+		drawn = nil -- the caller draws the header for the new tabs
+		remake(spacing)
 	end
 
 	-- the padding and gaps for the mode (the phone and Tablet boards' tighter frame, CompactChrome: CompactPadding
@@ -400,12 +455,7 @@ function MoonPanel.new(
 		end
 		header.across.Padding = UDim.new(0, if compact then V.CompactHeaderGap else V.HeaderGap)
 		header.wordsList.Padding = UDim.new(0, if compact then look.rowGap else look.sectionGap)
-		if trackMode ~= mode then
-			trackMode = mode
-			track.root:Destroy()
-			track = makeTrack(V, look, header.tabRow, tabs, MoonLayout.trackSpacing(mode, V, D), onTab)
-			p.tabs = track
-		end
+		remake(MoonLayout.trackSpacing(mode, V, D))
 	end
 
 	-- MOON and the figure (or PROFILE UNAVAILABLE), on the figure's baseline at the mode's figure size
@@ -436,15 +486,75 @@ function MoonPanel.new(
 		drawWords(state)
 		local t = MoonRules.track(state.chosen, tabs, state.view ~= nil, always, V)
 		state.shown = if t.selected ~= nil then t.names[t.selected] else nil
-		HudTracks.pick(track, t.selected)
-		for i, name in t.names do
-			-- an unavailable tab takes no input and reads Disabled (the pick above painted the rest)
-			track.buttons[i].Interactable = t.enabled[i]
-			if not t.enabled[i] then
-				HudText.role(track.texts[i], HudText.Role.Disabled)
-			end
-			tabBoxes[name].Visible = i == t.selected
+		drawn = t
+		paintTrack(t)
+	end
+
+	-- the track's region: as wide as the track (nil), or `width` px with the track scrolling across inside it
+	local function setClip(width: number?)
+		local auto = if width == nil then AUTO_X else Enum.AutomaticSize.None
+		local size = UDim2.new(0, if width ~= nil then width else 0, 1, 0)
+		if header.clip.AutomaticSize ~= auto then
+			header.clip.AutomaticSize = auto
 		end
+		if header.clip.Size ~= size then
+			header.clip.Size = size
+		end
+	end
+
+	-- a text's width as last measured: a track made anew (or SAVING OFF's words hidden) reads 0 until the engine lays it
+	-- out, and its words' width doesn't change with the padding round them
+	local measuredW: { [string]: number } = {}
+	local function widthOf(key: string, label: GuiObject): number
+		local w = label.AbsoluteSize.X
+		if w > 0 and label.Visible then
+			measuredW[key] = w
+		end
+		return if measuredW[key] ~= nil then measuredW[key] else w
+	end
+
+	-- the header's regions for the mode: compact, MoonLayout.headerFit across the panel's width w (the tabs' padding, the
+	-- track made anew when it changes, the track's region, SAVING OFF's words or its icon alone); wide, the track as wide
+	-- as itself and SAVING OFF's words
+	local function fitHeader(compact: boolean, w: number)
+		local compactSpacing = MoonLayout.trackSpacing(MODE.Compact, V, D)
+		if not compact then
+			header.savingWords.Visible = true
+			setClip(nil)
+			return
+		end
+		local texts: { number } = {}
+		for i, text in track.texts do
+			texts[i] = widthOf(tabs[i], text)
+		end
+		local words = header.words.AbsoluteSize.X
+		for _, cap in header.caps do
+			if cap.Visible then
+				words += cap.AbsoluteSize.X + look.rowGap
+			end
+		end
+		local saving: MoonLayout.SavingParts? = nil
+		if header.saving.Visible then
+			local icon = header.savingIcon.AbsoluteSize.X
+			saving = { icon = icon, words = widthOf(V.SavingOff, header.savingWords), gap = look.rowGap }
+		end
+		local fit = MoonLayout.headerFit({
+			room = w - 2 * pad,
+			words = words,
+			gap = V.CompactHeaderGap,
+			texts = texts,
+			height = D.TargetHeight,
+			spacing = compactSpacing,
+			padXMin = V.CompactTabPaddingXMin,
+			saving = saving,
+		})
+		if fit.padX ~= spacing.padX then
+			local with = table.clone(compactSpacing)
+			with.padX = fit.padX
+			remake(with)
+		end
+		header.savingWords.Visible = fit.saving ~= MoonLayout.Saving.Icon
+		setClip(if fit.scrolls then fit.track else nil)
 	end
 
 	-- the header's own width across, in the panel's px (MOON, the figure, the track; SAVING OFF while it shows)
@@ -553,10 +663,12 @@ function MoonPanel.new(
 		local x, y, w, h
 		if mode == MODE.Wide then
 			local widest
+			fitHeader(false, 0)
 			x, y, w, h, widest = wideRect(state, sizing, view, insets)
 			state.lanes = MoonLayout.columns(widest, V)
 		else
 			x, y, w, h = compactRect(player, state, insets, s, jumpTop)
+			fitHeader(true, w)
 			state.lanes = MoonLayout.columns(w, V)
 			if state.shown ~= nil then
 				shapeBox(tabBoxes[state.shown], sizing, true, 0, h - chrome)

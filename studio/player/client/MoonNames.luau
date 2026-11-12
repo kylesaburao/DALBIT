@@ -44,6 +44,7 @@ MoonNames.Gui = table.freeze({
 	Header = "Header",
 	HeaderLeft = "HeaderLeft",
 	TabRow = "TabRow",
+	TrackClip = "TrackClip",
 	HeaderWords = "HeaderWords",
 	SavingOff = "SavingOff",
 	Body = "Body",
