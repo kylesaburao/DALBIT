@@ -1017,3 +1017,14 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     7. The job's passing line stays top centre with the other passing messages.
     8. CLOCK OUT confirms in place (CLOCK OUT? with STAY and CLOCK OUT as halves), since an early clock-out loses the
        shift's pay.
+179. **The component library and its screens are approved** (the user, 2026-11-11, "Approve all", on
+    Components.dc.html with components.md, DjLine and PhoneDjLine, the MOON item boards Shop, PhoneItem, PhoneShort and
+    Tablet, EmergencyAction and ShiftPill):
+    1. Inside the emergency and shift pills only, the button is a compact 28 px face with a 44 px hit area ("28 px in
+       pills"); everywhere else every button is 44 px.
+    2. On a touch phone the shift pill sits at the left edge just above the thumbstick area ("Above the thumbstick").
+    3. The director's calls on components.md section 9: the SPEND ring is a full Brass ring with Brass words; a MOON
+       CONFIRM half reads CONFIRM with the amount in the PriceBlock above it; button words are 12 px, below the price;
+       one letter-spacing for every tier; GIFT TO picks a recipient by pressing their list row.
+    The build order: the component modules and the new Kit.Display tokens first, then the screens move onto them
+    (DJ LINE, the MOON item pane, the emergency pill and shift pill, then the DJ panel and MOON panel).
