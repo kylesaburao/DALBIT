@@ -152,6 +152,7 @@ room tones at x0.5 Neon; TowerWater's Reflectance 0.3; SKY GATE's 44 seal with 1
 **Open items**
 - G5 lifts (above), and the lifts' own suites at its landing.
 - Deploy tooling (the spec copied above, "Moved from b5"): the Studio deploy driver and the generated expected diff.
+- Next pass: Model.LevelOfDetail for detail elements (dropped from the turn: no Model.LevelOfDetail in the pinned definitions, so no cast; the nonatomic stream stays).
 - Folders and Models (D1, Luau): `SeoulBuild` Folders, the audit's list (`docs/detail-notes/64/luau-folder-audit.md`),
   `SeoulRows` reading the new stream and LOD column.
 - The test-place look (the director arranges the place).
