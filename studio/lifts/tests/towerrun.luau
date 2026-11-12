@@ -349,8 +349,8 @@ table.clear(loaded)
 table.clear(warned)
 table.clear(prompts)
 -- NEEDLE's plate as on a tower of several banks: every stop of the tower, each over the names of its bank (Kit's
--- Lifts.TowerBanks Core and Leg1; a stop of another bank between its two)
-local CORE, OTHER = L.TowerBanks.Core, L.TowerBanks.Leg1
+-- Lifts.TowerBanks Core and LegA; a stop of another bank between its two)
+local CORE, OTHER = L.TowerBanks.Core, L.TowerBanks.LegA
 local function stop(key, label, ko, en, bank)
 	return { key = key, label = label, ko = ko, en = en, bankKo = bank.ko, bankEn = bank.en }
 end

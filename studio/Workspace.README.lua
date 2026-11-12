@@ -5521,8 +5521,8 @@ Tower banks     Lift banks in other towers and below the street, declared
                 (Below.StaffStops, LiftFields.stops). A tower has a bank
                 per lift wall its rows give: rows with no wall are its
                 own bank, named for the tower; rows giving a wall are
-                the bank <tower>_<wall> (SKY GATE's Leg1 on the study's
-                -x leg, Leg2 on its +x leg, each its park stop and three
+                the bank <tower>_<wall> (SKY GATE's LegA on the study's
+                -x leg, LegB on its +x leg, each its park stop and three
                 terraces). A rider changes banks on foot at SKY GATE's
                 park, from the core's sky deck to a leg's park stop. A
                 tower's staff teleport chips are all its banks' stops
@@ -5530,7 +5530,7 @@ Tower banks     Lift banks in other towers and below the street, declared
                 banks every bank's directory plate lists all of the
                 tower's stops, lowest first, each over the names of the
                 bank that serves it (Kit.Lifts.TowerBanks, by the wall:
-                Core for the tower's own bank, Leg1, Leg2); a wall with
+                Core for the tower's own bank, LegA, LegB); a wall with
                 no names there keeps its bank, its plates listing their
                 own floors, with a problem line. Each bank has floors of
                 its own (each its level, lobby path, Korean and English
