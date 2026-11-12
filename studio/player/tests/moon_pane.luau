@@ -727,6 +727,26 @@ test("steps per task (note n1): buy 5, gift 6 taps from a closed panel", functio
 	eq(OPEN_TO_CARD + presses, 6, "gift")
 end)
 
+-- BC-MOON-11 (States A, F, G, H2, R, S; PhoneConfirm, PhoneGiftConfirm): wide, the price row is gone in the confirms,
+-- while GIFT TO is open, after SENT and after LEFT; compact keeps it above the confirm
+test("the price row: wide, none in A, F, G, R, S; compact, kept above the confirm", function()
+	local item = gat()
+	local shown: { [string]: { wide: boolean, compact: boolean } } = {
+		[PHASE.Browse] = { wide = true, compact = true },
+		[PHASE.Confirm] = { wide = false, compact = true },
+		[PHASE.GiftConfirm] = { wide = false, compact = true },
+		[PHASE.GiftList] = { wide = false, compact = false },
+		[PHASE.Sent] = { wide = false, compact = false },
+		[PHASE.Left] = { wide = false, compact = false },
+	}
+	for phase, want in shown do
+		local m = machine(item)
+		MoonPaneRules.force(m, phase :: MoonPaneRules.Phase, ctx(0), MINJI)
+		eq(view(m, item, ctx(0), false).price ~= nil, want.wide, phase .. " wide")
+		eq(view(m, item, ctx(0), true).price ~= nil, want.compact, phase .. " compact")
+	end
+end)
+
 -- BC-MOON-12 (States C, H1, H2, M, O, Store; PhoneShort): a Robux spend and GET MOON are 160 px; CONFIRM its own
 -- width; every other button MainButtonWidth or its words' room
 local BOARD_SPEND_W = 160

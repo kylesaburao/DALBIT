@@ -6,6 +6,7 @@
 --       (label, status, buttons with their words, roles and widths), the GIFT TO list and the focus target. compact
 --       (phone and tablet): FOR YOU and FOR SOMEONE HERE's buttons share one row with no labels, the phone boards' way.
 --       A moment shows no price row and, browsing, no rows: its pane lists every moment (States L, MoonPaneExtras)
+--       price: nil for a moment, and wide in the confirms, GIFT TO, SENT and LEFT (compact keeps it in the confirms)
 --       boxed: the rows stand in the highlight box (the confirm, SENT and LEFT; States A, G, R and S)
 --   MoonPaneView.buttonWidth(b, V, D) -> number   a pane button's px: CONFIRM ConfirmWidth; a Robux spend and GET MOON
 --       SpendButtonWidth; any other MainButtonWidth; each widened to its words' own room (ChipPaddingX at each end)
@@ -27,6 +28,21 @@ local isMoon, affordable = MoonPaneRules.isMoon, MoonPaneRules.affordable
 local NO_ANSWER, REASON_KEY = MoonPaneRules.NoAnswer, MoonPaneRules.ReasonKey
 
 local MoonPaneView = {}
+
+-- the phases with no price row: wide, the confirms, GIFT TO open, SENT and LEFT (States A, F, G, H2, R, S); compact
+-- keeps it above the confirm (PhoneConfirm, PhoneGiftConfirm)
+local NO_PRICE_WIDE: { [MoonPaneRules.Phase]: boolean } = table.freeze({
+	[Phase.Confirm] = true,
+	[Phase.GiftConfirm] = true,
+	[Phase.GiftList] = true,
+	[Phase.Sent] = true,
+	[Phase.Left] = true,
+})
+local NO_PRICE_COMPACT: { [MoonPaneRules.Phase]: boolean } = table.freeze({
+	[Phase.GiftList] = true,
+	[Phase.Sent] = true,
+	[Phase.Left] = true,
+})
 
 -- the phases whose rows stand in the highlight box (States A, G, R and S)
 local BOXED: { [MoonPaneRules.Phase]: boolean } = table.freeze({
@@ -404,7 +420,7 @@ function MoonPaneView.view(
 	end
 	local rows = rowsOf(m, item, ctx, T)
 	local list = if phase == Phase.GiftList then giftList(m, T) else nil
-	local noPrice = phase == Phase.Confirm or phase == Phase.GiftConfirm or item.kind == Kind.Moment
+	local noPrice = item.kind == Kind.Moment or (if compact then NO_PRICE_COMPACT else NO_PRICE_WIDE)[phase] == true
 	return {
 		phase = phase,
 		price = if noPrice then nil else priceRow(m, item, ctx, T),
