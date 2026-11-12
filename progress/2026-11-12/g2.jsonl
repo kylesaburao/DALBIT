@@ -63,3 +63,4 @@
 {"id":"g2:109","writer":"g2","seq":109,"t":"2026-11-12T01:16:42.453Z","task":"brief61:g2-bccards","kind":"start","owner":"g2","title":"BC-CARDS kept + chat rect","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/bccards","branch":"g2-bccards","host_pid":46820}
 {"id":"g2:110","writer":"g2","seq":110,"t":"2026-11-12T01:16:45.093Z","task":"land:g2-djlows","kind":"done","result":"pass","sha":"6e28d7f6e"}
 {"id":"g2:111","writer":"g2","seq":111,"t":"2026-11-12T01:16:45.112Z","task":"brief61:g2-djlows","kind":"done","result":"pass","sha":"6e28d7f6e"}
+{"id":"g2:112","writer":"g2","seq":112,"t":"2026-11-12T01:21:01.012Z","task":"brief61:g2-viewport","kind":"start","owner":"g2","title":"Studio viewport override","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/viewport","branch":"g2-viewport","host_pid":76031}
