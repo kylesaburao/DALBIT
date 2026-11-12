@@ -654,6 +654,10 @@ local function stage(inClub: boolean, attributes: { [string]: any })
 			TrackStart = SoundNames.Attr.TrackStart,
 			LockTick = ClubNames.Config.LockTick,
 		},
+		-- no player DJ zone, so no on-air composer (the on-air tests give their own)
+		zoneOf = function()
+			return nil
+		end,
 	}
 	e.track = {
 		Length = 2,
@@ -1014,6 +1018,91 @@ test("music arriving after the start is taken up at the lock's tick, in a venue 
 	e.tick()
 	eq(arriving.connected, 2, "once")
 	eq(e.track.TimePosition, -1, "not placed again")
+end)
+
+-- the player DJ's deck on air (brief 61 item 146): a venue stage whose zones each have a composer stand-in, which gives
+-- e.deck (with key e.deckKey) while it is set, else the house; e.composers counts the composers asked, e.stopped those
+-- cleaned, by zone
+local ZONES = { eclipse = "EclipseZone", stadium = "StadiumZone" }
+local function airStage()
+	local e = venueStage()
+	e.deck, e.deckKey = nil, nil
+	e.composers, e.stopped = {}, {}
+	e.env.zoneOf = function(venue)
+		return ZONES[if venue ~= nil then venue else "eclipse"]
+	end
+	e.env.onAir = function(zone)
+		e.composers[zone] = (e.composers[zone] or 0) + 1
+		local composer = function(house, prepare)
+			eq(prepare("Key"), true, "a dance prepares nothing")
+			return function()
+				if e.deck ~= nil then
+					return e.deck, e.deckKey
+				end
+				return house()
+			end
+		end
+		return composer, function()
+			e.stopped[zone] = (e.stopped[zone] or 0) + 1
+		end
+	end
+	return e
+end
+-- the speed and place the stand-in tempo gives Hakken at bpm, the song's time and downbeat, untouched slider, not hyped
+local function expected(bpm, seconds, downbeat)
+	local scale = tempo.scale("Hakken", bpm, 1, false)
+	return tempo.rate("Hakken", bpm, false, scale), tempo.position("Hakken", bpm, seconds, downbeat, false, scale)
+end
+
+test("on air: a dance follows the deck's track, time and speed", function()
+	local e = airStage()
+	e.deck, e.deckKey = { TimePosition = 52, PlaybackSpeed = 1.12 }, "Key"
+	DancePlay.new(e.env).follow(e.track, "Hakken")
+	eq(e.composers.EclipseZone, 1, "one composer for ECLIPSE's zone")
+	local bpm, seconds, downbeat = DancePlay.onTempo(150, 52, 10, 1.12)
+	local speed, place = expected(bpm, seconds, downbeat)
+	eq(e.track.speed, speed, "the deck's tempo at its speed")
+	eq(e.track.TimePosition, place, "on the deck's beat")
+	eq(bpm, 150 * 1.12, "bpm x speed")
+	eq(seconds, 52 / 1.12, "seconds / speed")
+	eq(downbeat, 10 / 1.12, "downbeat / speed")
+	local same = table.pack(DancePlay.onTempo(150, 52, 10, 1))
+	eq(same[1] == 150 and same[2] == 52 and same[3] == 10, true, "speed 1: as given")
+end)
+
+test("on air: with no deck the dance takes the house's path, as with no composer", function()
+	local e = airStage()
+	DancePlay.new(e.env).follow(e.track, "Hakken")
+	local plain = venueStage()
+	DancePlay.new(plain.env).follow(plain.track, "Hakken")
+	eq(e.track.speed, plain.track.speed, "the house's speed")
+	eq(e.track.TimePosition, plain.track.TimePosition, "the house's place")
+	e.deck, e.deckKey = { TimePosition = 52, PlaybackSpeed = 1 }, nil
+	e.tick()
+	eq(e.track.speed, 1, "a deck with no key: no tempo")
+end)
+
+test("on air: the source switching mid-session re-places the dance; a zone change and stop clean the composer", function()
+	local e = airStage()
+	local handle = DancePlay.new(e.env).follow(e.track, "Hakken")
+	local houseSpeed, housePlace = e.track.speed, e.track.TimePosition
+	e.deck, e.deckKey = { TimePosition = 52, PlaybackSpeed = 1.12 }, "Key"
+	e.tick()
+	local speed, place = expected(DancePlay.onTempo(150, 52, 10, 1.12))
+	eq(e.track.speed, speed, "the deck came: its tempo")
+	eq(e.track.TimePosition, place, "on its beat")
+	e.deck, e.deckKey = nil, nil
+	e.track.TimePosition = -1
+	e.tick()
+	eq(e.track.speed, houseSpeed, "the deck went: the house's tempo")
+	eq(e.track.TimePosition, housePlace, "on the house's beat")
+	e.move("stadium", true)
+	eq(e.stopped.EclipseZone, 1, "ECLIPSE's composer cleaned at the zone change")
+	eq(e.composers.StadiumZone, 1, "the stadium's composer asked")
+	e.move("stadium", false)
+	eq(e.composers.StadiumZone, 1, "the same zone: no new composer")
+	handle.stop()
+	eq(e.stopped.StadiumZone, 1, "stop cleans the session's composer")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
