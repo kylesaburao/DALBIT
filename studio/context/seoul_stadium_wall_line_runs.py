@@ -145,7 +145,7 @@ def _attrs(dec: dict[str, list[Any]]) -> dict[int, dict[str, Any]]:
 
 def _lit(flags: str) -> bool:
     """Whether a strip's flags are lines.LIT's, with or without the structural lock's flag (the Stadium section's
-    structural_all adds it to every part outside the stage's models)."""
+    structural_all adds it to every part not written with it)."""
     return set(flags) - {rows.FLAG_STRUCTURAL} == set(lines.LIT)
 
 
