@@ -117,3 +117,6 @@ in Kit, the transparency from brief 65's trial); Q6 A; Q7 B, the end screens sta
 louvres"); Q8 budgets reset to the built counts, the place cap holds (about 397,000 of 500,000 with the glass); Q9 to
 Q12 as recommended. **Q13, the crest seams: B**, a joint strip in each tower's own `TowerAccentMetal<T>` with the
 per-tower switch (all three on): each tower's seams take its own joint finish (section above) with no new Finish.
+Q4 addition (b3's recommendation, taken): NEEDLE's fin stub reserves the tie plates' band (stub top at or above the plate
+top, 81.54 today), so NeedleGust@Needle and SkyGateNeedle@Needle seat whole and stay straight; this closes the 0.48
+forks_land lip.
