@@ -1093,3 +1093,20 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
      and every edge panel, so on a notched phone the rail sits at the inset as the MOON boards (PhoneShop, PhoneItem)
      draw it. PhoneDjLine's rail one ScreenMargin inside the inset is a recorded deviation until that board is next
      redrawn; the DJ LINE panel moves 11.2 px right at 844 x 390.
+188. **MOON item pane on a phone, faults for a future fix** (the user, 2026-11-11, "Document for future fix", a Play
+     capture of the SHOP item RED LACQUER chopsticks at phone landscape; the capture was
+     `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/images/25.png`,
+     ephemeral). What it shows:
+     1. The tab strip (SHOP STORE OWNED ALBUM STATS GOALS) is wider than its slot: GOALS is cut to "GC" at the right
+        and the strip runs up against the emergency pill; it also starts mid-way along the MOON balance row and crowds
+        it. The tabs fit their region (HudRegions) or step down a tier, never clip (items 180, 186.3's rule for text).
+     2. The preview's view toggle (ON TABLE / ON ...) is cut off at the preview column's right edge: the second segment
+        reads "ON" and the control's frame ends mid-segment. It fits its column or stacks.
+     3. The item preview has no backing: the game world (signage, lights) shows through the pane behind the chopsticks
+        and the price, so the pane reads as see-through. The pane's surface is opaque as on the Shop and PhoneItem boards.
+     4. The price reads "MOON 150" in text with no coin icon (item 171), and a large empty band separates it from the
+        buttons: the action column is not sized to its content (items 170, 177).
+     5. EQUIP is the primary button beside BUY on an item that is still for sale: the action set must come from the
+        item's ownership state (item 174), so an unowned item leads with BUY and has no EQUIP.
+     6. The preview column and the action column don't share a baseline or a top edge (the toggle floats low, the
+        price high), against item 175's paired halves and spacing.
