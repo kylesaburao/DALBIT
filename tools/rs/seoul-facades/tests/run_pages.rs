@@ -3,9 +3,9 @@
 //! after it write the same page and facts bytes, every tower built cold and none warm; SKY GATE's garden, SkyFloor
 //! lobby (with its LiftLobby Model) and ceiling blocks among the elements; the facts' shape; the pages read back as the
 //! Towers section with its Show, Facade and empty Lifts and Terraces; an unused page is the Python's form and an
-//! earlier page the run doesn't write becomes one; the hooks write a ceiling panel's tags and Model attributes and a
-//! lift stop's LiftLobby rows and LiftHall Interiors row, and every element's Model its ElementId; the expected diff's
-//! route and lists from two Elements tables.
+//! earlier page the run doesn't write becomes one; the hooks write a ceiling panel's tags and Model attributes (its
+//! colours as Color3) and a lift stop's LiftLobby rows and LiftHall Interiors row, and every element's Model its
+//! ElementId; the expected diff's route and lists from two Elements tables.
 //!
 //! Run: `cargo test -p seoul-facades --test run_pages` (from `tools/rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -54,6 +54,8 @@ const TMP: &str = env!("CARGO_TARGET_TMPDIR");
 const ANY_FINISH: &str = "P:Hood";
 /// A committed unused page and its section (the Python's unused-module form).
 const UNUSED_PAGE: (&str, &str) = ("Roof", "SeoulPlanRoof9");
+/// Kit.SkyArt's Color3 entries (brief 64 R1: the colours its ceiling hook writes).
+const SKY_ART_COLOURS: usize = 12;
 /// The facts' keys of a tower.
 const TOWER_KEYS: [&str; 10] = [
     "key",
@@ -320,10 +322,21 @@ fn the_hooks_write_what_rows_cant_carry() {
     assert_eq!(element_id.1, AttrValue::Str(rows.id.to_string()));
     let joined = rows.models[0].attrs.iter().find(|(k, _)| k == "NightNeon").unwrap();
     assert!(matches!(&joined.1, AttrValue::Str(s) if s.contains(',')));
-    assert!(
-        !values.sky_art_colours.is_empty(),
-        "Kit.SkyArt's colours are listed, not written"
-    );
+    // Every Kit.SkyArt colour is a Color3 attribute of its 0 to 255 components.
+    let mut colours = 0;
+    for (key, value) in &kit.table(&["SkyArt"]).unwrap().entries {
+        let (kit::Key::Name(name), kit::Value::Color3(c)) = (key, value) else {
+            continue;
+        };
+        let attr = rows.models[0].attrs.iter().find(|(k, _)| k == name);
+        assert_eq!(
+            attr.map(|(_, v)| v),
+            Some(&AttrValue::Color3(c.to_rgb8().unwrap())),
+            "Kit.SkyArt.{name} on the panel's Model"
+        );
+        colours += 1;
+    }
+    assert_eq!(colours, SKY_ART_COLOURS, "Kit.SkyArt's colours");
 
     // A lift stop: its rows in the LiftLobby Model, its zone the LiftHall interior.
     let lobby = Floor::SkyFloor.slot(tower).id().unwrap();

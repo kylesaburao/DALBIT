@@ -3,9 +3,8 @@
 //!
 //! - a ceiling-painting panel's tiles: each tagged `Kit.SkyArt.Tag` (the client finds them as they stream), and
 //!   `Kit.SkyArt`'s values as attributes on the panel's Model, as `SkyCeiling.build` sets them on its model: every
-//!   number and string, the materials by name ([`SKY_ART_MATERIALS`]) and the lists joined by its `ListSeparator`
-//!   ([`SKY_ART_LISTS`]). A `Color3` value has no attribute kind in the rows, so it is listed in
-//!   [`HookValues::sky_art_colours`] and not written;
+//!   number and string, every colour as a `Color3` (its 0 to 255 components), the materials by name
+//!   ([`SKY_ART_MATERIALS`]) and the lists joined by its `ListSeparator` ([`SKY_ART_LISTS`]);
 //! - a lift stop's lobby: the rows in its `LiftLobby` Model (the lobby element's [`crate::game::elements::Floor`]
 //!   Model holds that Model, so the lifts' path `<Key>.<Floor>.LiftLobby` resolves), and its zone part's Interiors row,
 //!   the LiftHall entry.
@@ -77,8 +76,6 @@ pub struct HookValues {
     pub sky_art_tag: String,
     /// `Kit.SkyArt`'s values as the panel Model's attributes, by key.
     pub sky_art_attrs: Vec<(String, AttrValue)>,
-    /// `Kit.SkyArt`'s `Color3` keys, which no row attribute carries.
-    pub sky_art_colours: Vec<String>,
     /// The LiftHall entry's name.
     pub lift_hall: String,
     /// The fingerprint of `Kit.SkyArt`'s text.
@@ -97,21 +94,17 @@ impl HookValues {
         };
         let separator = text(SKY_ART_SEPARATOR)?;
         let mut attrs = Vec::new();
-        let mut colours = Vec::new();
         for (key, value) in &table.entries {
             let Key::Name(name) = key else {
                 continue;
             };
             if let Some(attr) = sky_art_attr(name, value, &separator)? {
                 attrs.push((name.clone(), attr));
-            } else if matches!(value, Value::Color3(_)) {
-                colours.push(name.clone());
             }
         }
         Ok(Self {
             sky_art_tag: text(SKY_ART_TAG)?,
             sky_art_attrs: attrs,
-            sky_art_colours: colours,
             lift_hall: LIFT_HALL.to_owned(),
             sky_art_fingerprint: kit.fingerprint(&SKY_ART)?,
         })
@@ -130,12 +123,15 @@ impl HookValues {
     }
 }
 
-/// One `Kit.SkyArt` entry as an attribute, as `SkyCeiling.build` writes it, or `None` for one it doesn't (a colour,
-/// which the rows can't carry, a boolean or a table that is no list it joins).
+/// One `Kit.SkyArt` entry as an attribute, as `SkyCeiling.build` writes it, or `None` for one it doesn't (a boolean or
+/// a table that is no list it joins). A colour outside `Color3.fromRGB`'s range is an error.
 fn sky_art_attr(name: &str, value: &Value, separator: &str) -> Result<Option<AttrValue>> {
     Ok(match value {
         Value::Number(n) => Some(attr_number(*n)?),
         Value::Str(s) => Some(AttrValue::Str(s.clone())),
+        Value::Color3(c) => Some(AttrValue::Color3(c.to_rgb8().ok_or_else(|| {
+            RunError::Value(format!("Kit.SkyArt.{name} is outside Color3.fromRGB's range"))
+        })?)),
         Value::Enum(item) if SKY_ART_MATERIALS.contains(&name) => Some(AttrValue::Str(item.name.clone())),
         Value::Table(t) if SKY_ART_LISTS.contains(&name) => {
             let mut parts = Vec::new();

@@ -199,7 +199,7 @@ fn go(args: &Args) -> Result<u8, RunError> {
     Ok(code)
 }
 
-/// Prints each tower's line, the total, what the rows can't carry and the asked element's line.
+/// Prints each tower's line, the total and the asked element's line.
 fn summary(out: &RunOut, element: Option<&ElementId>) -> Result<(), RunError> {
     for t in &out.towers {
         let how = if t.built { "built" } else { "from cache" };
@@ -213,12 +213,6 @@ fn summary(out: &RunOut, element: Option<&ElementId>) -> Result<(), RunError> {
     }
     let parts: usize = out.towers.iter().map(|t| t.parts).sum();
     println!("towers: {parts} parts in {} elements", out.elements.len());
-    if !out.hooks.sky_art_colours.is_empty() {
-        println!(
-            "towers: NOTE Kit.SkyArt colours no row attribute carries: {}",
-            out.hooks.sky_art_colours.join(", ")
-        );
-    }
     if let Some(id) = element {
         let rows_id = rows_id(id)?;
         let found = out
