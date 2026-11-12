@@ -26,8 +26,14 @@ fully detailed at the level of furniture and construction detail as the moonligh
 - **Plan:** about 25,110 parts, 335 Lights and 468 Seats over the nine stops (six terraces 21,682; the park floor
   3,426). Judged five rounds by Sonnet judges (issues 17, 13, 5, 7, 6; no blocker after round 1); the last round's
   fixes are not re-judged. The record is the plan's section 10.
-- **Waiting on:** the director's release; the user's word on the three listed choices; b6's skeleton, its item 30.3
-  frames (lobby positions) and its answer on signs.
+- **The user's answers** (brief 64 item 36, relayed by the director): the floors are built as planned (about
+  25,100 parts); the three choices are accepted (terraces in three themed pairs, lights hung from the pergola and
+  under the umbrellas, house upholstery on loose seating). Signs: b6 and b5 add a text field to rows; totems and the
+  plate are built with their text when it lands, never blank.
+- **Next:** build in `src/game/fitout/skygate_sky` through implementers started with model "opus", once b6's `Fitout`
+  skeleton is on main. The design side stays skygate-sky's.
+- **Waiting on:** b6's skeleton and shared `pieces.rs`; b6's item 30.3 frames (lobby positions); the rows' text field
+  (signs).
 
 ## Open items
 
