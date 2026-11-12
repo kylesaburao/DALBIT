@@ -18,28 +18,33 @@
 --   MixLinePanel.model(input) -> Model   the panel's rows in order, only those with something to say, as the DjLine board's
 --       states 1 to 21 draw them. input: strip, mine, hall, extra, now; ask, the confirm the player has open (an Ask name, from a
 --       press of an Act: AskLeave, AskSkip, AskUnlock; Cancel closes it), nil when none, and model.ask is the one that still
---       applies (nil when its moment passed); unlock, the role's prices as the client words them from Kit
---       (Kit.Profile.RoleLocks.Dj's MOON, Kit.Store.Passes.Dj; pass nil where Robux purchases aren't allowed) and the balance
---       before and after under its label (nil: no balance row); loading, before the line's attributes arrive; refused, the
+--       applies (nil when its moment passed); unlock, the role's prices as numbers from Kit
+--       (Kit.Profile.RoleLocks.Dj's MOON, Kit.Store.Passes.Dj; robux nil where Robux purchases aren't allowed) and the
+--       balance before and after (nil: no balance row); loading, before the line's attributes arrive; refused, the
 --       player's last JOIN or LEAVE did not take (the client's MixLinePress).
 --       Each row has a Form (how the layout draws it), a Group (Head: the header; Line: the line's rows and action; Set: the
 --       set block under the rule) and its parts. Head: Tag, the header's right side: the notice (CALL MISSED, LEFT THE DJ
 --       LINE, UNLOCK), else COULDN'T JOIN, else DJ ROLE LOCKED (each at the Label tier), else LINE PAUSED while the line is
 --       paused (the strip's closed: MixLineRules.setClosed), else 4 IN LINE (MaxCount+ past MixLineConfig.Panel.MaxCount), LINE
 --       EMPTY while a player DJs, or DECKS FREE (the Hint tier); empty while loading.
---       Line: Next (NEXT and the name, or YOU at the head; not while called up or while an unlock is asked; nothing names the
---       DJ), Place (YOUR PLACE and 3RD while waiting), Ask (LEAVE DJ LINE? or UNLOCK THE DJ ROLE?), Balance (MOON and 3,120 TO
---       620), Loading (LOADING), Called (YOU'RE UP and its clock), then Line: JOIN DJ LINE (PRIMARY), LEAVE DJ LINE (asks
---       first), TAKE THE DECKS (PRIMARY), BACK IN 14:20 (the PRIMARY, unavailable) while barred, UNLOCK and the pass (each with its price
---       as its own span) for a player without the DJ role, LEAVE (DANGER) and STAY (PRIMARY) in halves, or CONFIRM (the solid
---       brass, with its price) over CANCEL. Set (not while an unlock is asked): SetHead, a title (the result, SKIP DJ? or B2B
---       INVITE with its clock, or START A SKIP VOTE? at the Item tier) over SetActs (YES and NO, DECLINE and ACCEPT, or VOTE
---       YES and CANCEL in halves; the tally and VOTED; or SKIP DJ, which asks first, or SKIP DJ IN 1:12 unavailable until
---       voting opens). SKIP DJ is not drawn when no vote can start for another reason (item 169.2: state only, never a
---       reason line). While a confirm is asked every other control is unavailable. A player on the decks gets no rows.
---       Each part is Text or Button (verb: the MixNames.Verb a press sends; act: an Act the client handles; a PartRole;
---       price: its price span; enabled false: drawn, not pressable), each at a Tier. refreshAt is the server time the words
---       next change, nil when none.
+--       Line: Next (NEXT and the name, both HINT, or YOU at the head; not while called up or while an unlock is asked;
+--       nothing names the DJ), Place (YOUR PLACE and 3RD while waiting), Ask (LEAVE DJ LINE?, or UNLOCK FOR, the price as
+--       a MOON Amount and the Question mark), Balance (BALANCE, then the balance and the balance after the spend as MOON
+--       Amounts with TO between), Loading (LOADING), Called (YOU'RE UP and its clock, both ITEM), then Line: JOIN DJ LINE
+--       (PRIMARY), LEAVE DJ LINE (asks first), TAKE THE DECKS (PRIMARY), BACK IN 14:20 (the PRIMARY, unavailable) while
+--       barred, UNLOCK with its MOON price and the pass with its Robux price (each on its button) for a player without the
+--       DJ role, or a confirm's halves, the keep on the left and the commit on the right: STAY (SECONDARY) and LEAVE
+--       (DANGER), or CANCEL and CONFIRM (the solid brass, no price: the question holds it). Set (not while an unlock is
+--       asked): SetHead, a title row at the Item tier (the result, SKIP DJ? or B2B INVITE with its clock, or START A SKIP
+--       VOTE?) over SetActs (YES and NO, DECLINE and ACCEPT, or CANCEL and VOTE YES in halves; the tally and VOTED; or SKIP
+--       DJ, which asks first, or SKIP DJ IN 1:12 unavailable until voting opens). SKIP DJ is not drawn when no vote can
+--       start for another reason (item 169.2: state only, never a reason line). While a confirm is asked every other
+--       control is unavailable. A player on the decks gets no rows.
+--       Each part is Text, Amount (amount: a MOON number the client draws as its Amount) or Button (verb: the
+--       MixNames.Verb a press sends; act: an Act the client handles; a PartRole; amount: its MOON price, robux: its Robux
+--       price; enabled false: drawn, not pressable), each at a Tier; an attached part stands right after the one before
+--       it, with no gap (the Question mark after an Amount). refreshAt is the server time the words next change, nil when
+--       none.
 --   MixLinePanel.balance(balance, price) -> Balance   the published MOON balance (nil before one arrives) around the unlock's
 --       price: now, after (nil when it doesn't cover the price) and short (CONFIRM unavailable)
 --   MixLinePanel.focus(model) -> (row, part)?   the gamepad's default focus when the panel opens or its state changes (the
@@ -79,16 +84,15 @@ export type Extra = {
 export type PublishedMark = { at: number, endsAt: number? }
 -- what MixLine hands its publisher beside the strip and mine: the hall's part, each viewed player's part, and every player's mark
 export type Published = { hall: Hall, mine: { [number]: Extra }, marks: { [number]: PublishedMark } }
--- the role's prices and the balance, worded by the client: price "2,500 MOON", pass "R$ 299" (nil: not offered), passName
--- "DJ PASS", balanceLabel "MOON", now "3,120" and after "620" (nil: the balance row isn't drawn), short (the balance doesn't
--- cover the price: CONFIRM is unavailable)
+-- the role's prices and the balance as numbers (the client draws them as Amounts): moon the MOON price, robux the pass's
+-- Robux price (nil: not offered), passName its name (DJ PASS), now and after the MOON balance before and after the spend
+-- (nil: the balance row isn't drawn), short (the balance doesn't cover the price: CONFIRM is unavailable)
 export type Unlock = {
-	price: string,
-	pass: string?,
+	moon: number,
+	robux: number?,
 	passName: string,
-	balanceLabel: string,
-	now: string?,
-	after: string?,
+	now: number?,
+	after: number?,
 	short: boolean,
 }
 -- the MOON balance around the unlock's price (MixLinePanel.balance): now, after the spend (nil when it doesn't cover it or
@@ -97,7 +101,9 @@ export type Balance = { now: number?, after: number?, short: boolean }
 export type Part = {
 	kind: string,
 	text: string,
-	price: string?,
+	amount: number?,
+	robux: number?,
+	attached: boolean?,
 	tier: string,
 	verb: string?,
 	act: string?,
@@ -149,7 +155,7 @@ local Form = table.freeze({
 local Group = table.freeze({ Head = "Head", Line = "Line", Set = "Set" })
 -- the board's text tiers: TITLE (18 px), ITEM (14 px), LABEL (12 px, lit) and HINT (12 px at 55%)
 local Tier = table.freeze({ Title = "Title", Item = "Item", Label = "Label", Hint = "Hint" })
-local PartKind = table.freeze({ Text = "Text", Button = "Button" })
+local PartKind = table.freeze({ Text = "Text", Amount = "Amount", Button = "Button" })
 local PartRole = table.freeze({
 	Primary = "Primary",
 	Secondary = "Secondary",
@@ -169,7 +175,7 @@ local Act = table.freeze({
 	Pass = "Pass",
 })
 local Ask = table.freeze({ Leave = "Leave", Skip = "Skip", Unlock = "Unlock" })
-local Format = table.freeze({ Question = "%s?" })
+local Format = table.freeze({ Question = "%s" .. Words.Question })
 local HEAD = 1 -- the head of the line's place
 
 local MixLinePanel = {}
@@ -280,7 +286,9 @@ local function text(words: string, tier: string): Part
 	return {
 		kind = PartKind.Text,
 		text = words,
-		price = nil,
+		amount = nil,
+		robux = nil,
+		attached = nil,
 		tier = tier,
 		verb = nil,
 		act = nil,
@@ -289,13 +297,22 @@ local function text(words: string, tier: string): Part
 	}
 end
 
+-- a MOON amount the client draws as its Amount
+local function amount(moon: number, tier: string): Part
+	local part = text("", tier)
+	part.kind, part.amount = PartKind.Amount, moon
+	return part
+end
+
 -- a button that sends `verb` to the server, or runs `act` on the client; neither: unavailable
-local function button(b: Build, words: string, role: string, verb: string?, act: string?, price: string?): Part
+local function button(b: Build, words: string, role: string, verb: string?, act: string?): Part
 	local live = (verb ~= nil or act ~= nil) and not b.stepped
 	return {
 		kind = PartKind.Button,
 		text = words,
-		price = price,
+		amount = nil,
+		robux = nil,
+		attached = nil,
 		tier = Tier.Label,
 		verb = verb,
 		act = act,
@@ -305,11 +322,13 @@ local function button(b: Build, words: string, role: string, verb: string?, act:
 end
 
 -- a confirm's own buttons stay live while the rest steps down
-local function confirmButton(words: string, role: string, verb: string?, act: string?, price: string?): Part
+local function confirmButton(words: string, role: string, verb: string?, act: string?): Part
 	return {
 		kind = PartKind.Button,
 		text = words,
-		price = price,
+		amount = nil,
+		robux = nil,
+		attached = nil,
 		tier = Tier.Label,
 		verb = verb,
 		act = act,
@@ -322,9 +341,9 @@ local function row(b: Build, id: string, form: string, group: string, parts: { P
 	table.insert(b.rows, { id = id, form = form, group = group, parts = parts })
 end
 
--- a label and its value on one row of the line group
-local function pair(b: Build, id: string, label: string, value: string)
-	row(b, id, Form.Pair, Group.Line, { text(label, Tier.Hint), text(value, Tier.Item) })
+-- a label and its value on one row of the line group (the value at `tier`, default Item)
+local function pair(b: Build, id: string, label: string, value: string, tier: string?)
+	row(b, id, Form.Pair, Group.Line, { text(label, Tier.Hint), text(value, if tier ~= nil then tier else Tier.Item) })
 end
 
 -- the server time a clock to `endsAt` next shows other words: the next whole second left
@@ -379,7 +398,8 @@ end
 local function nextRows(b: Build, input: Input, ask: string?)
 	local mine, hall, extra = input.mine, input.hall, input.extra
 	if hall.nextName ~= nil and mine.state ~= LineState.CalledUp and ask ~= Ask.Unlock then
-		pair(b, RowId.Next, Words.NextLabel, if extra.place == HEAD then Words.NextYou else hall.nextName :: string)
+		local name = if extra.place == HEAD then Words.NextYou else hall.nextName :: string
+		pair(b, RowId.Next, Words.NextLabel, name, Tier.Hint)
 	end
 	local place = extra.place
 	if mine.state == LineState.Waiting and place ~= nil and ask ~= Ask.Leave then
@@ -388,9 +408,13 @@ local function nextRows(b: Build, input: Input, ask: string?)
 end
 
 local function lockedParts(b: Build, unlock: Unlock): { Part }
-	local parts = { button(b, Words.Unlock, PartRole.Spend, nil, Act.AskUnlock, unlock.price) }
-	if unlock.pass ~= nil then
-		table.insert(parts, button(b, unlock.passName, PartRole.Robux, nil, Act.Pass, unlock.pass))
+	local unlockButton = button(b, Words.Unlock, PartRole.Spend, nil, Act.AskUnlock)
+	unlockButton.amount = unlock.moon
+	local parts = { unlockButton }
+	if unlock.robux ~= nil then
+		local pass = button(b, unlock.passName, PartRole.Robux, nil, Act.Pass)
+		pass.robux = unlock.robux
+		table.insert(parts, pass)
 	end
 	return parts
 end
@@ -405,12 +429,12 @@ local function lineRow(b: Build, input: Input)
 	if mine.state == LineState.Waiting then
 		wide(b, { button(b, Words.LeaveLine, PartRole.Secondary, nil, Act.AskLeave) })
 	elseif mine.state == LineState.CalledUp then
-		local parts = { text(Words.YoureUp, Tier.Title) }
+		local parts = { text(Words.YoureUp, Tier.Item) }
 		local endsAt = mine.calledEndsAt
 		if endsAt ~= nil and now < endsAt then
 			table.insert(parts, clock(b, endsAt, now))
 		end
-		row(b, RowId.Called, Form.Title, Group.Line, parts)
+		row(b, RowId.Called, Form.Pair, Group.Line, parts)
 		wide(b, { button(b, Words.TakeDecks, PartRole.Primary, Verb.TakeDecks, nil) })
 	elseif mine.state ~= nil then
 		return
@@ -427,21 +451,29 @@ end
 local function leaveAsk(b: Build)
 	row(b, RowId.Ask, Form.Item, Group.Line, { text(string.format(Format.Question, Words.LeaveLine), Tier.Item) })
 	row(b, RowId.Line, Form.Halves, Group.Line, {
+		confirmButton(Words.Stay, PartRole.Secondary, nil, Act.Cancel),
 		confirmButton(Words.LeaveConfirm, PartRole.Danger, Verb.LeaveLine, nil),
-		confirmButton(Words.Stay, PartRole.Primary, nil, Act.Cancel),
 	})
 end
 
 local function unlockAsk(b: Build, unlock: Unlock)
-	row(b, RowId.Ask, Form.Item, Group.Line, { text(Words.UnlockAsk, Tier.Item) })
-	if unlock.now ~= nil and unlock.after ~= nil then
-		pair(b, RowId.Balance, unlock.balanceLabel, string.format(Words.Balance, unlock.now, unlock.after))
+	local mark = text(Words.Question, Tier.Item)
+	mark.attached = true
+	row(b, RowId.Ask, Form.Item, Group.Line, { text(Words.UnlockFor, Tier.Item), amount(unlock.moon, Tier.Item), mark })
+	local now, after = unlock.now, unlock.after
+	if now ~= nil and after ~= nil then
+		row(b, RowId.Balance, Form.Pair, Group.Line, {
+			text(Words.BalanceLabel, Tier.Hint),
+			amount(now, Tier.Label),
+			text(Words.BalanceTo, Tier.Label),
+			amount(after, Tier.Label),
+		})
 	end
-	local confirm = confirmButton(Words.Confirm, PartRole.SpendMain, nil, Act.Unlock, unlock.price)
+	local confirm = confirmButton(Words.Confirm, PartRole.SpendMain, nil, Act.Unlock)
 	confirm.enabled = not unlock.short -- a balance short of the price can't spend it
-	wide(b, {
-		confirm,
+	row(b, RowId.Line, Form.Halves, Group.Line, {
 		confirmButton(Words.Cancel, PartRole.Cancel, nil, Act.Cancel),
+		confirm,
 	})
 end
 
@@ -458,7 +490,7 @@ local function voteRows(b: Build, input: Input)
 	local strip, mine, extra, now = input.strip, input.mine, input.extra, input.now
 	setHead(
 		b,
-		{ text(string.format(Format.Question, Words.SkipDj), Tier.Title), clock(b, strip.voteEndsAt :: number, now) }
+		{ text(string.format(Format.Question, Words.SkipDj), Tier.Item), clock(b, strip.voteEndsAt :: number, now) }
 	)
 	if mine.canVote then
 		setActs(b, Form.Halves, {
@@ -475,7 +507,7 @@ local function voteRows(b: Build, input: Input)
 end
 
 local function inviteRows(b: Build, mine: Mine, now: number)
-	setHead(b, { text(Words.B2bInvite, Tier.Title), clock(b, mine.inviteEndsAt :: number, now) })
+	setHead(b, { text(Words.B2bInvite, Tier.Item), clock(b, mine.inviteEndsAt :: number, now) })
 	setActs(b, Form.Halves, {
 		button(b, Words.Decline, PartRole.Secondary, Verb.Decline, nil),
 		button(b, Words.Accept, PartRole.Secondary, Verb.Accept, nil),
@@ -499,7 +531,7 @@ local function setRows(b: Build, input: Input, ask: string?)
 	local strip, mine, now = input.strip, input.mine, input.now
 	if strip.result ~= nil and running(strip.resultEndsAt, now) then
 		table.insert(b.changes, strip.resultEndsAt :: number)
-		setHead(b, { text(strip.result :: string, Tier.Title) })
+		setHead(b, { text(strip.result :: string, Tier.Item) })
 	elseif strip.voteText ~= nil and running(strip.voteEndsAt, now) then
 		voteRows(b, input)
 	elseif mine.invite ~= nil and running(mine.inviteEndsAt, now) then
@@ -507,8 +539,8 @@ local function setRows(b: Build, input: Input, ask: string?)
 	elseif ask == Ask.Skip then
 		setHead(b, { text(Words.SkipAsk, Tier.Item) })
 		setActs(b, Form.Halves, {
-			confirmButton(Words.VoteYes, PartRole.Danger, Verb.VoteStart, nil),
 			confirmButton(Words.Cancel, PartRole.Cancel, nil, Act.Cancel),
+			confirmButton(Words.VoteYes, PartRole.Danger, Verb.VoteStart, nil),
 		})
 	elseif input.hall.onDecks then
 		skipRow(b, input)
