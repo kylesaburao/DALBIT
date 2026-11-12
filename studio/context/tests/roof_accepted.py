@@ -94,8 +94,8 @@ SKIN_SUITES = (SUITE_ROOF, SUITE_SKIN)
 
 ENTRIES: tuple[Accepted, ...] = (
     Accepted(K_LATTICE,
-             "(17 inside: [(9556, 333, 0.12325811366690687), (9556, 334, 0.07309264836112561), (9556, 335, "
-             "0.07336278438151567), (9556, 336, 0.046520678461035914), (9557, 336, 0.07373819813551563), (9557, 337, "
+             "(17 inside: [(9556, 333, 0.12325811366690687), (9556, 334, 0.07309264836089824), (9556, 335, "
+             "0.07336278438151567), (9556, 336, 0.046465704233270344), (9557, 336, 0.07373819813551563), (9557, 337, "
              "0.07422369266419082)])",
              LATTICE_SUITES),
     Accepted(K_SKIN_COVER,
@@ -107,34 +107,34 @@ ENTRIES: tuple[Accepted, ...] = (
              "46 item 26; the farthest 37.5)",
              SKIN_SUITES),
     Accepted(K_SKIN_IN_SKIN,
-             "0.01 studs (67 pairs, at most 65 within 62.6 of a mouth spring: brief 46 item 26; the deepest 0.200, "
-             "the first [(5214, 5256, 0.14666399076418202), (5254, 5256, 0.13344276811324107), (5294, 5338, "
-             "0.046907239969982584), (5339, 5383, 0.032057558407359465), (5608, 5652, 0.09390142974984883)]; 0.7, "
-             "8.2 and 28.6 studs from the nearest mouth spring, at least 249.4 from the root)",
+             "0.01 studs (67 pairs, at most 65 within 62.6 of a mouth spring: brief 46 item 26; the deepest 0.200, the"
+             " first [(5214, 5256, 0.14666399051884582), (5254, 5256, 0.13344276773784713), (5294, 5338, "
+             "0.04690723996964152), (5339, 5383, 0.03205755843481484), (5608, 5652, 0.0939014297475751)]; 0.7, 8.2 and"
+             " 28.6 studs from the nearest mouth spring, at least 249.4 from the root)",
              SKIN_SUITES),
     Accepted(K_EDGES_SKIN,
-             "3 interpenetrations over 0.01, 3 of them skin plates (at most 2, within 51.5 of a mouth spring: brief "
-             "46 item 26) (first [(508, 43718, 0.20000000000004547), (509, 43718, 0.0479443477249788), (511, 43718, "
-             "0.07709175376339772)])",
+             "3 interpenetrations over 0.01, 3 of them skin plates (at most 2, within 51.5 of a mouth spring: brief 46"
+             " item 26) (first [(508, 43721, 0.20000000000004547), (509, 43721, 0.04794434771815759), (511, 43721, "
+             "0.07709181290738343)])",
              (SUITE_ROOF,)),
     Accepted(K_OUTSIDE_NEEDLE,
              "least -0.000 studs outside its outline (seoul_roof_spines row 1; at most 0.01 in), off the seats least "
              "-0.000 studs (seoul_roof_spines row 1) (the slot 2)",
              (SUITE_ROOF,)),
     Accepted(K_OUTSIDE_GUST,
-             "least 0.001 studs outside its outline (seoul_roof_spines row 1378; at most 0.01 in), off the seats "
-             "least 1.957 studs (seoul_roof_skin row 38226) (the slot 2)",
+             "least 0.001 studs outside its outline (seoul_roof_spines row 1378; at most 0.01 in), off the seats least"
+             " 1.957 studs (seoul_roof_skin row 38229) (the slot 2)",
              (SUITE_ROOF,)),
     Accepted(K_OUTSIDE_SKY_GATE,
-             "least 0.001 studs outside its outline (seoul_roof_spines row 2755; at most 0.01 in), off the seats "
-             "least 1.957 studs (seoul_roof_skin row 45187) (the slot 2)",
+             "least 0.001 studs outside its outline (seoul_roof_spines row 2755; at most 0.01 in), off the seats least"
+             " 1.957 studs (seoul_roof_skin row 45190) (the slot 2)",
              (SUITE_ROOF,)),
     Accepted(K_INTERPENETRATION,
-             "324 offending pairs among 46319 box and wedge rows (6417 cylinders and balls skipped; tolerance "
-             "0.01), 74 past the figures of brief 46 item 26: seoul_roof_deck x seoul_roof_skin 250, "
-             "seoul_roof_skin x seoul_roof_skin 67, seoul_roof_ribs x seoul_roof_skin 4, seoul_roof_edges x "
-             "seoul_roof_skin 3; e.g. rows 13701 and 42846 (0.1295), rows 13702 and 42801 (0.2000), rows 13702 and "
-             "42846 (0.2000), rows 13703 and 42849 (0.0731), rows 28542 and 36112 (0.0106) studs",
+             "324 offending pairs among 46322 box and wedge rows (6417 cylinders and balls skipped; tolerance 0.01), "
+             "74 past the figures of brief 46 item 26: seoul_roof_deck x seoul_roof_skin 250, seoul_roof_skin x "
+             "seoul_roof_skin 67, seoul_roof_ribs x seoul_roof_skin 4, seoul_roof_edges x seoul_roof_skin 3; e.g. rows"
+             " 13701 and 42849 (0.1295), rows 13702 and 42804 (0.2000), rows 13702 and 42849 (0.2000), rows 13703 and "
+             "42852 (0.0731), rows 28544 and 36115 (0.0106) studs",
              (SUITE_ROOF,)),
     # NEEDLE's tie end plates (z 75.5 to 81.54) rise 0.48 over its drum-side fin stub's top (81.058), so the plate's
     # top edge stands off the stub's face: a Rust Stadium target for b5 (ST7's forks).
