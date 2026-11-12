@@ -1,11 +1,13 @@
 //! The committed Below pages (`studio/context/SeoulPlanBelow.luau` and the pages it requires), read with luaupage
 //! (each renders back byte for byte) and written back with the committed paging kept.
 //!
-//! [`Pages::decode`] gives the whole section as one element with global indices. [`Pages::put_rows`] encodes the
+//! [`Pages::decode`] gives the whole section as one element with global indices. [`Pages::put_rows_at`] encodes the
 //! edited rows with seoul-core's encoder (its whole-set encoding is the committed lists and Strings, cell for cell)
 //! and puts them back: every row list and Strings in the section module, and the Parts rows over the same pages,
-//! each keeping its committed count but the one that holds the changed block, which takes the difference. The pages'
-//! headers give the new Parts ranges.
+//! each page's count changed by the row differences of the changed blocks that start on it ([`Pages::put_rows`] for
+//! one block). The pages' headers give the new Parts ranges. [`estimate`] refreshes `PartEstimate` from the records.
+
+pub mod estimate;
 
 use std::path::{Path, PathBuf};
 
@@ -131,32 +133,41 @@ impl Pages {
             .collect()
     }
 
-    /// Puts `rows` (the whole section, global indices) back (module doc); `block` is the first Parts row (from 1)
-    /// of the changed block, whose page takes the count's difference.
+    /// Puts `rows` (the whole section, global indices) back (module doc) with one changed block: `block` is its first
+    /// Parts row (from 1) on the committed pages, and its page takes the whole count's difference.
     pub fn put_rows(&mut self, rows: &ElementRows, block: usize) -> Result<()> {
+        let total: usize = self.parts_counts()?.iter().sum();
+        let delta = signed(rows.parts.len())? - signed(total)?;
+        self.put_rows_at(rows, &[(block, delta)])
+    }
+
+    /// Puts `rows` (the whole section, global indices) back (module doc); `changes` holds each changed block's first
+    /// Parts row (from 1) on the committed pages and its row count's difference, which its page takes.
+    pub fn put_rows_at(&mut self, rows: &ElementRows, changes: &[(usize, i64)]) -> Result<()> {
         let elements = vec![rows.clone()];
         let encoded = encode::encode(&elements, &Numbering::new(&elements)?)?;
         let homes = self.parts_modules()?;
         let mut counts = self.parts_counts()?;
-        let total: usize = counts.iter().sum();
-        let mut first = 1;
-        let mut changed = None;
-        for (k, n) in counts.iter().enumerate() {
-            if block >= first && block < first + n {
-                changed = Some(k);
-            }
-            first += n;
+        let mut moved: Vec<i64> = counts.iter().map(|&n| signed(n)).collect::<Result<_>>()?;
+        for &(block, delta) in changes {
+            let k = page_of(&counts, block).ok_or_else(|| page(format!("Parts row {block} is on no page")))?;
+            moved[k] += delta;
         }
-        let changed = changed.ok_or_else(|| page(format!("Parts row {block} is on no page")))?;
+        for (count, n) in counts.iter_mut().zip(&moved) {
+            *count = usize::try_from(*n).map_err(|_| page("a changed page would hold fewer than no rows"))?;
+        }
         let parts = encoded
             .lists
             .iter()
             .find(|l| l.key == KEY_PARTS)
             .ok_or_else(|| page("no Parts list"))?;
-        let new_n = (counts[changed] + parts.rows.len())
-            .checked_sub(total)
-            .ok_or_else(|| page("the changed page would hold fewer than no rows"))?;
-        counts[changed] = new_n;
+        if counts.iter().sum::<usize>() != parts.rows.len() {
+            return Err(page(format!(
+                "the changes' differences give {} Parts rows, the rows hold {}",
+                counts.iter().sum::<usize>(),
+                parts.rows.len()
+            )));
+        }
         let section = self.section_mut()?;
         for list in &encoded.lists {
             if list.key == KEY_PARTS {
@@ -219,4 +230,21 @@ fn page_parts(p: &Page) -> Result<Vec<luaupage::Row>> {
         .and_then(|m| m.get(KEY_PARTS))
         .and_then(Value::to_rows)
         .ok_or_else(|| page("a page with no Parts rows"))
+}
+
+/// The page (index in join order) whose rows, `counts` of them a page, hold Parts row `row` (from 1).
+fn page_of(counts: &[usize], row: usize) -> Option<usize> {
+    let mut first = 1;
+    for (k, &n) in counts.iter().enumerate() {
+        if row >= first && row < first + n {
+            return Some(k);
+        }
+        first += n;
+    }
+    None
+}
+
+/// A row count as a signed number.
+fn signed(n: usize) -> Result<i64> {
+    i64::try_from(n).map_err(|_| page("a row count past i64"))
 }
