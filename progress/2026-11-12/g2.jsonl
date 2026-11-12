@@ -34,3 +34,6 @@
 {"id":"g2:80","writer":"g2","seq":80,"t":"2026-11-12T00:35:32.447Z","task":"brief61:g2-djlows","kind":"step","stage":"suites","n":3,"total":4}
 {"id":"g2:81","writer":"g2","seq":81,"t":"2026-11-12T00:35:51.244Z","task":"brief61:g2-bcmoon","kind":"step","stage":"BC-MOON-3 landed","n":5,"total":25}
 {"id":"g2:82","writer":"g2","seq":82,"t":"2026-11-12T00:37:51.184Z","task":"brief61:g2-bcmoon","kind":"step","stage":"BC-MOON-19, 13 landed","n":7,"total":25}
+{"id":"g2:83","writer":"g2","seq":83,"t":"2026-11-12T00:39:51.156Z","task":"brief61:g2-bcmoon","kind":"step","stage":"BC-MOON-12, 11 landed","n":9,"total":25}
+{"id":"g2:84","writer":"g2","seq":84,"t":"2026-11-12T00:40:01.460Z","task":"brief61:g2-bclights","kind":"done","result":"pass","sha":"116bfbcaf"}
+{"id":"g2:85","writer":"g2","seq":85,"t":"2026-11-12T00:40:03.476Z","task":"brief61:g2-jobs150","kind":"step","stage":"code","n":1,"total":3}
