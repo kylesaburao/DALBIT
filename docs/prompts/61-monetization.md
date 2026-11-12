@@ -1178,3 +1178,13 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
      4. **Started now** (the user, 2026-11-12: "begin the work for my aforementioned DJ server timing concern"), during
         the usage cut: g2 and g4 audit, then fix each control found waiting on the server; the two-client measure
         follows with E6's test seam.
+     5. **ECLIPSE's audit answers** (the user, 2026-11-12, from g4's audit: every press is sent to the server and the
+        deck audio is built only from the server's state, so g2's local-first mixer path is the main fix):
+        - **The lights' deck switch:** "Instant for the DJ": the DJ's own client predicts the show deck from its local
+          deck state; the server also picks the show deck after each accepted press, not only on its 0.25 s tick, and
+          everyone else follows the server's pick. LOAD's show compile starts from the local press.
+        - **NPC dancers' tempo:** "Keep server timing": one shared crowd, the same on every screen (a round trip plus
+          0.2 s after a tempo change). The crowd cheer and TAKE stay server-side.
+        - **Found, fixed with this item** (the director): ECLIPSE's DJ screens, ClubShake, DanceBounce, DanceHud and
+          DjGear follow the house track, which is stopped during a player's set; they read the deck on air (MixOnAir or
+          PlayerOnAir) as the rig does (g4).
