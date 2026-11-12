@@ -105,6 +105,34 @@ All in b5's seoul train (seoul-train-below), proven offline only; the TestPlace5
   Show/Rave = ECLIPSE's tables, Room = SeoulRoom, Crowd/Djs Runners on).
 - b6-seoul-main b031d2b2: main 1cc0c6ce merged into the train, club conflicts resolved (16 club suites green).
 
+## Edits by g4 (the venue DJ, brief 61 items 140, 146 to 148, 181; cleared by the gameplay director and director-1, no show-data or hashed file touched)
+- New `studio/club/DjHold.luau`: the pure hold machine (Free, Holding, Held, Resuming; `step`, `speaks`, `frozen`).
+- New `studio/club/VenueHold.luau` (pure) and `VenueHoldWire.luau` (glue): while `Handed_<zone>`, `hold(true, source, {stand 2,
+  room {2,3}, back 1.5})` on VenueStage's handle and ShowStands written through DalbitMix's MixShowStands; `hold(false)` at release.
+- `VenueDjs.luau`: added `Runner.hold(on, spot?)`, `Runner.holding()`, the `HoldSpot` type, `REASON.NO_HOLD_SPOT`, `placeAt`,
+  `samePoint`, and inside `connect` `arrivedIfStill`, `walkAlong`, `gather`, `hold`. Changed `walkTo(set, room)`, `passStage`
+  (the player's stand while frozen), `onTrack` (a DjHold step; rotates only from Free or Resuming), `onDrop` (passes speak),
+  the swaps clock (frozen while held), `idleRunner` (a no-op hold), `Adapters.play(body, move, speak)`.
+- `VenueStage.luau` split behaviour-identical (997 to 144 lines) into VenueStageParts, VenueStageSetup, VenueStageCrowd,
+  VenueStageDjs, VenueStageDjActs, VenueStageSwaps, VenueStageMix; `start` returns `Handle? {hold(on, source?, spot?)}`;
+  the play adapter's line is gated on speak and `st.held`. `VenueStageMix.start` passes `p.speed`.
+- `VenueDance.luau`: `Dance.onAir(source?)`, type `OnAirSource`; the music tick reads the source (no house fallback while
+  held); `dropMove` timed on the deck's position; the `held`/`onAir()` getter (with speed) passed to both controllers.
+- `ClubDance.luau`: `Options.onAir` (with speed); `placeEnv`'s `music()` reads it while held.
+- `DanceCrowd.luau`: `Env.music` returns (key, seconds, speed?); `Crowd.music`; new `Crowd.tempoed`, `Crowd.cueGrid` (bpm x speed,
+  seconds / speed; identical at speed nil or 1).
+- `DjMix.luau`: `publishEnd(mix, start, seconds, speed?)` = start + seconds / speed. `ClubLifeMusic.Playing` gains `speed?`.
+- `ClubLifeVenues.luau`: new `stage()` keeps VenueStage's handle; wires VenueHold.
+- `client/RigStadium.luau`: types `Source` and `OnAir`; `start(deps, onAir?)`, `build(..., onAir?)`; `houseOf`, `sourceOf`;
+  `Built.music` became `Built.source`; `readInput` reads the source and passes speed to the heads.
+- `client/VenueHeadLevels.luau`: `write(..., event, speed?)`, new `songRate` (MaxRate / speed above 1); `followFlash` takes the
+  rate; the emitter cap and the cones' grid scale with speed, so +12% tempo never exceeds MaxRate in wall time (FlashGuard untouched).
+- `client/RaveRig.client.luau`: the stadium drive passes DalbitPlayer.MixOnAir's source (a scope per rig).
+- `client/StadiumDjLights.luau`: reads ShowStands (stands 2 and 3 lit for a player on Set01), falling back to DjStand;
+  new `StadiumDjStands.roleAmong`.
+- Tests: djhold, venuehold, venuedjs, venuestage (loads the split parts), venuedance, dance, djmix, venue_head_levels,
+  stadium_dj_stands; StadiumRenderSession's mock loader provides `../DalbitMix/MixShowStands`.
+
 ## Open items
 - Stadium: no Event level (no client reader of its event flag); no published HanmadangLife cue maps (one warning per track on the DJs' beat); HeadRest.Tilt rounds to -1.571 (0.01 deg, left).
 - Item 71's swaps aren't counted in FlashGuard's plan: at most 2.74 a second on the fastest track, on top of the plan's own count.
