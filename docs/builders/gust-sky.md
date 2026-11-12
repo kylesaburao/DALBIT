@@ -37,6 +37,19 @@ suitable for orchestrator"; `.claude/agents/builder.md`). Implementers and build
 - **Proof:** `studio/gates/mock_snapshot.py --ref origin/main` SAME on all five roots, focused suites, `--check-new`.
 - **The section 8 owners** are confirmed as gust-sky proposed them (area map rows in `docs/builders/README.md`).
 - **Answer 12:** the cars stay homed at 151 (plan section 8's lifts row).
+- **Done (implementer A, on `gust-sky-66-frame`):** d02f5d0b7 the frame (BuildingFrame, Kit.Building), 6cfac5652
+  Snapshot in the frame, 42cadafbe the Build's set-on-frame step (`Build.onFrame`, `Build/OnFrame.luau`), f90abdbdf the
+  three gates, b578b9687 the turned-frame test reads the whole Building in its frame. 22 focused suites PASS,
+  mock_snapshot SAME on all five roots, `--check-new` ALL PASS (3 new files at 0). `which_suites` lists 262 suites for
+  the branch (186 from Kit's new block): they run at turn 1's landing.
+- **Doc text the director lands with turn 1:** `docs/ops/build.md` swap recipe step 2, after "then Build.motion(root)
+  once": "then Build.onFrame(root) once (the order of Build.building)"; every Building Snapshot call in build.md (~:57,
+  ~:85, ~:328) and gates.md (~:155, ~:157, ~:172) passes `require(c.Kit).Building` as the last argument; gates.md ~:182
+  and ~:200 document the optional trailing frame.
+- **Open for step 1b or step 3 (from implementer A):** on a turned frame 1,583 of 55,955 snapshot lines read otherwise
+  (a yaw of plus or minus 180 written with the other sign, 0.0005 rounding boundaries, the pitch-90 gimbal), to settle in
+  `Snapshot.luau` before the move's turn; a lone `Build.zone`, props or sizzle rerun is not set on the frame; the
+  identity early return assumes the frame's y0 equals Kit.Y0; the WorldPivot carry is tested only on the mock.
 
 ### Step 1b: building conversions left after step 1 (done before step 3)
 
