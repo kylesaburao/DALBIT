@@ -475,8 +475,9 @@ that reads a tree is the one built from that tree. Each checkout builds into a c
 `CARGO_TARGET_DIR` replaces it when
 set): cargo's unit for a workspace crate is the same in every checkout and is fresh by file times, so one target for
 every checkout runs another checkout's build whenever this checkout's files are older than that build (the `+` because
-rustc's strip fails under a path holding `%`). Under a lock (`which_suites.lock` in the shared folder) the wrapper
-removes each checkout folder whose checkout path no longer exists, builds, hard-links the binary to
+rustc's strip fails under a path holding `%`). Under a lock in the shared folder (`which_suites.lock`) the wrapper
+removes each checkout folder whose checkout path no longer exists; then, under the checkout folder's own `lock`, so one
+checkout's cold build never holds up another's run, it builds, hard-links the binary to
 `which_suites-trees/<checkout>/which_suites` and runs that link. A warm build is a no-op check, about 1 s; a checkout's
 first build is cold and builds the crate and its dependencies (about 35 s under load, about 50 MB).
 `suites/tests/wrapper_tree_test.rs` checks the wrappers of `which_suites` and `run_suites` on two fixture checkouts.
@@ -515,12 +516,13 @@ the background with a log.
 
 `run_suites` runs every offline suite (docs/ops/gates.md "Every offline suite"). Run it through its wrapper,
 `tools/rs/bin/run_suites [--only NAME ...] [--skip NAME ...] [--list] [--self-test-lock]`, which builds the crate of
-the checkout it is run in into that checkout's own target in the shared folder and runs that build, under a lock as
-`bin/which_suites` does (`run_suites.lock`, `run_suites-trees/`). It replaced `studio/gates/run_suites.py`, rewritten
-whole at byte parity: the same options, discovery, `--only`/`--skip` matching, hold refusal (hold.py's file and
-`MOONLIGHT_HOLD_FILE`), machine pool and full-suite lock (`common::machine_lock`, `MOONLIGHT_LOCK_HELD` to each
-suite), one process group per suite, the stop on SIGTERM and SIGINT (`STOPPED by signal ...`, exit 128 + n), timeouts,
-and the same lines in the same order; its usage and error lines name `run_suites`, as argparse prints them for that name.
+the checkout it is run in into that checkout's own target in the shared folder and runs that build, under the locks
+`bin/which_suites` takes (`run_suites.lock`, `run_suites-trees/<checkout>/lock`). It replaced
+`studio/gates/run_suites.py`, rewritten whole at byte parity: the same options, discovery, `--only`/`--skip` matching,
+hold refusal (hold.py's file and `MOONLIGHT_HOLD_FILE`), machine pool and full-suite lock (`common::machine_lock`,
+`MOONLIGHT_LOCK_HELD` to each suite), one process group per suite, the stop on SIGTERM and SIGINT (`STOPPED by
+signal ...`, exit 128 + n), timeouts, and the same lines in the same order; its usage and error lines name
+`run_suites`, as argparse prints them for that name.
 Its repo is the git top folder of the current folder.
 
 Discovery and closures have one owner, the whichsuites crate: this crate uses its `discover` (the suites and the run

@@ -12,6 +12,11 @@
 //! - `a_vanished_checkouts_folder_goes`: after B's checkout is removed, a run in A removes B's folder in the wrapper's
 //!   trees folder and keeps A's and a folder not named by a path. It catches folders piling up for every removed
 //!   worktree (each mjob job adds one), and a cleanup that reaches past checkout folders.
+//! - `another_checkouts_build_holds_nothing_up`: while A's wrapper is inside its build (A's crate has a build script
+//!   that signals through one FIFO and waits on another), the shared lock is free, A's own lock is held (so a second
+//!   run in A waits for this one), and a run in B builds, prints B and clears a vanished checkout's folder. It catches a
+//!   lock held across the build that every checkout shares, which makes one checkout's cold build hold up every
+//!   other checkout's wrapper (and land.sh with it), and a build in a checkout that no longer serialises its own runs.
 //!
 //! The whichsuites crate runs this file too, for its own wrapper.
 //! Run: cargo test -p suites --test wrapper_tree_test (or -p whichsuites)
@@ -19,16 +24,18 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 /// The wrappers' folder, beside the crates in the workspace.
 const WRAPPERS_DIR: &str = "bin";
-/// A wrapper's lines naming the crate it builds, its binary, its trees folder and the mark that stands for `/` in a
-/// checkout folder's name.
+/// A wrapper's lines naming the crate it builds, its binary, its trees folder, the mark that stands for `/` in a
+/// checkout folder's name, its shared lock and a checkout folder's lock.
 const CRATE_KEY: &str = "CRATE=";
 const BIN_KEY: &str = "BIN_NAME=";
 const TREES_KEY: &str = "TREES_DIR=";
 const MARK_KEY: &str = "PATH_MARK=";
+const LOCK_KEY: &str = "LOCK_NAME=";
+const TREE_LOCK_KEY: &str = "TREE_LOCK=";
 /// The fixture's library crate, which holds the checkout's name.
 const MARKER: &str = "marker";
 /// The fixture checkouts, in the order of the first runs: B's first run is the one a shared target gets wrong.
@@ -37,6 +44,13 @@ const TREES: [&str; 2] = ["A", "B"];
 const TOOLCHAIN_FILE: &str = "rust-toolchain.toml";
 /// A folder in the trees folder that no checkout path names: the cleanup leaves it.
 const STRAY: &str = "stray";
+/// A checkout folder's name whose path doesn't exist, after the mark: the cleanup removes it.
+const VANISHED: &str = "vanished-checkout";
+/// The FIFOs A's build script signals its start through and waits on, in the fixture's root.
+const STARTED_FIFO: &str = "started";
+const RELEASE_FIFO: &str = "release";
+/// What A's build script writes to the start FIFO; an empty read means A's wrapper ended before its build.
+const STARTED: &str = "building";
 
 /// The wrapper under test, read from its own lines.
 struct Wrapper {
@@ -44,6 +58,8 @@ struct Wrapper {
     bin: String,
     trees: String,
     mark: String,
+    lock: String,
+    tree_lock: String,
 }
 
 /// The real workspace, `tools/rs`: the parent of this crate's folder.
@@ -75,6 +91,8 @@ fn wrapper() -> Wrapper {
                 bin: named(BIN_KEY),
                 trees: named(TREES_KEY),
                 mark: named(MARK_KEY),
+                lock: named(LOCK_KEY),
+                tree_lock: named(TREE_LOCK_KEY),
             };
         }
     }
@@ -143,14 +161,19 @@ fn fixture(test: &str, wrapper: &Wrapper) -> (PathBuf, PathBuf, Vec<PathBuf>) {
     (root, target, tops)
 }
 
-/// Runs the wrapper's copy in checkout `top` with `target` as the shared folder; it must succeed.
-fn run(wrapper: &Wrapper, top: &Path, target: &Path) -> Output {
-    let out = Command::new("zsh")
+/// The wrapper's copy in checkout `top`, as a command with `target` as the shared folder.
+fn command(wrapper: &Wrapper, top: &Path, target: &Path) -> Command {
+    let mut command = Command::new("zsh");
+    command
         .arg(top.join("tools/rs").join(WRAPPERS_DIR).join(&wrapper.file))
         .current_dir(top)
-        .env("CARGO_TARGET_DIR", target)
-        .output()
-        .unwrap();
+        .env("CARGO_TARGET_DIR", target);
+    command
+}
+
+/// Runs the wrapper's copy in checkout `top` with `target` as the shared folder; it must succeed.
+fn run(wrapper: &Wrapper, top: &Path, target: &Path) -> Output {
+    let out = command(wrapper, top, target).output().unwrap();
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
         out.status.success(),
@@ -219,5 +242,93 @@ fn a_vanished_checkouts_folder_goes() {
         "{} removed a folder no checkout path names",
         wrapper.file
     );
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// Whether lock file `file` is free now: one try with no wait, by zsh as the wrappers take it (creating the file first,
+/// as they do).
+fn lock_free(file: &Path) -> bool {
+    Command::new("zsh")
+        .args([
+            "-c",
+            "zmodload zsh/system && : >> $1 && zsystem flock -t 0 -f fd $1 2>/dev/null",
+            "zsh",
+        ])
+        .arg(file)
+        .status()
+        .unwrap()
+        .success()
+}
+
+#[test]
+fn another_checkouts_build_holds_nothing_up() {
+    let wrapper = wrapper();
+    let file = &wrapper.file;
+    let (root, target, tops) = fixture("lock", &wrapper);
+    let (started, release) = (root.join(STARTED_FIFO), root.join(RELEASE_FIFO));
+    for fifo in [&started, &release] {
+        let made = Command::new("mkfifo").arg(fifo).status().unwrap();
+        assert!(made.success(), "mkfifo {}", fifo.display());
+    }
+    // A's build script: opening the start FIFO waits for the test to read it, and reading the release FIFO waits for
+    // the test to write it, so A's wrapper is inside its build from the signal until the release.
+    write(
+        &tops[0].join("tools/rs").join(env!("CARGO_PKG_NAME")).join("build.rs"),
+        &format!(
+            "fn main() {{\n    std::fs::write({:?}, {STARTED:?}).unwrap();\n    let _ = std::fs::read({:?});\n}}\n",
+            started.to_string_lossy(),
+            release.to_string_lossy()
+        ),
+    );
+    let a = command(&wrapper, &tops[0], &target)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let watched = started.clone();
+    let a_done = std::thread::spawn(move || {
+        let out = a.wait_with_output().unwrap();
+        // Opening a FIFO read-write never waits, and it ends a read of the start FIFO that A's wrapper left waiting.
+        drop(fs::OpenOptions::new().read(true).write(true).open(&watched));
+        out
+    });
+    if fs::read_to_string(&started).unwrap() != STARTED {
+        let out = a_done.join().unwrap();
+        panic!(
+            "{file} in A ended before its build: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+    let shared_free = lock_free(&target.join(&wrapper.lock));
+    let a_folder = tree_folder(&wrapper, &target, &tops[0]);
+    let a_lock_held = !lock_free(&a_folder.join(&wrapper.tree_lock));
+    let vanished = target.join(&wrapper.trees).join(format!("{}{VANISHED}", wrapper.mark));
+    fs::create_dir_all(&vanished).unwrap();
+    // B's run waits on the shared lock when A's build holds it, so it runs only when that lock is free.
+    let b = shared_free.then(|| command(&wrapper, &tops[1], &target).output().unwrap());
+    fs::write(&release, "").unwrap();
+    let a = a_done.join().unwrap();
+    assert!(
+        shared_free,
+        "{file} holds its shared lock through a checkout's build: every other checkout's run waits for it"
+    );
+    assert!(
+        a_lock_held,
+        "{file} builds without its checkout's own lock: two runs in one checkout don't wait for each other"
+    );
+    let b = b.unwrap();
+    assert!(
+        b.status.success(),
+        "{file} in B failed during A's build: {}",
+        String::from_utf8_lossy(&b.stderr)
+    );
+    assert_eq!(String::from_utf8_lossy(&b.stdout).trim(), TREES[1]);
+    assert!(!vanished.exists(), "{file} in B kept a vanished checkout's folder");
+    assert!(
+        a.status.success(),
+        "{file} in A failed: {}",
+        String::from_utf8_lossy(&a.stderr)
+    );
+    assert_eq!(String::from_utf8_lossy(&a.stdout).trim(), TREES[0]);
     let _ = fs::remove_dir_all(&root);
 }
