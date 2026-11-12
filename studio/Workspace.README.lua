@@ -8876,7 +8876,9 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               (RearLeft for A, RearRight for B), then the incoming DJ stands on
               DJ_SPOT; nobody shares
               the spot, and the outgoing pair keep the read-only panel until
-              their song ends. When the house
+              their song ends. A handover called off (IncomingLeft,
+              HandoverCancelled) puts a pair sent to the rear back on DJ_SPOT
+              and the guest's deck side. When the house
               holds the decks after a turn and nobody is on them, called or
               waiting, the hall is released at the held deck's end
               (MixHallRelease): Playlists.release, and the claim is given

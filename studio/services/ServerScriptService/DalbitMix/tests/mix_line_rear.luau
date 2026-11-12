@@ -2,6 +2,8 @@
 -- Offline test of who steps back at a handover (DalbitMix/MixLineApply.luau through MixLine, brief 61 item 167): before the incoming
 -- DJ is stood at DJ_SPOT, the outgoing DJ steps to the booth's rear (MixLineSpot.Side.Rear) and an outgoing back to back guest to
 -- the rear on the side of the deck not on air (RearLeft for deck A, RearRight for deck B), so two players never share the spot.
+-- When the handover is called off (IncomingLeft, HandoverCancelled) the pair at the rear, still the turn's DJ and guest, go back to
+-- DJ_SPOT and the guest's deck side (item 167.5); a pair never sent to the rear is not moved.
 -- Over the real rules and MixConfig with stub decks, a stub shift book and a stub clock. Each test names the failure it catches.
 -- Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitMix/tests/mix_line_rear.luau
@@ -268,6 +270,65 @@ test("a handover take whose seat the shift book refuses moves nobody, the outgoi
 	local from = #rig.placed + 1
 	rig.refuseSeat[NEXT] = true
 	rig.line.takeDecks(NEXT)
+	local got = since(rig, from)
+	expect(#got == 0, "placements were " .. table.concat(got, " "))
+end)
+
+-- the pair has taken over from NEXT: the turn plays out with NEXT waiting, then NEXT takes the decks
+local function handOver(rig: Rig, deck: string): number
+	playOut(rig, deck)
+	rig.line.takeDecks(NEXT)
+	return #rig.placed + 1
+end
+
+local function withGuest(rig: Rig)
+	take(rig, DJ)
+	rig.line.setInHall(GUEST, true)
+	rig.line.invite(DJ, GUEST)
+	rig.line.accept(GUEST)
+end
+
+test("an incoming DJ who leaves puts the outgoing DJ back on DJ_SPOT (the DJ was left at the rear)", function()
+	local rig = newRig()
+	take(rig, DJ)
+	local from = handOver(rig, Deck.A)
+	rig.line.leaveDecks(NEXT)
+	local got = since(rig, from)
+	expect(same(got, { placement(DJ, Side.Spot) }), "placements were " .. table.concat(got, " "))
+end)
+
+test("an incoming DJ who leaves puts the outgoing guest back on their deck's side", function()
+	local rig = newRig()
+	rig.onAir.deck = Deck.A
+	withGuest(rig)
+	local from = handOver(rig, Deck.A)
+	rig.line.leaveDecks(NEXT)
+	local got = since(rig, from)
+	expect(
+		same(got, { placement(DJ, Side.Spot), placement(GUEST, Side.Right) }),
+		"placements were " .. table.concat(got, " ")
+	)
+end)
+
+test("the handover called off after the incoming DJ left moves nobody again (the pair was stood twice)", function()
+	local rig = newRig()
+	take(rig, DJ)
+	handOver(rig, Deck.A)
+	rig.line.leaveDecks(NEXT)
+	local from = #rig.placed + 1
+	rig.line.leaveLine(NEXT)
+	rig.line.tick()
+	local got = since(rig, from)
+	expect(#got == 0, "placements were " .. table.concat(got, " "))
+end)
+
+test("a handover called off before anyone took the decks moves nobody (a DJ who walked off was pulled back)", function()
+	local rig = newRig()
+	take(rig, DJ)
+	playOut(rig, Deck.A)
+	local from = #rig.placed + 1
+	rig.line.leaveLine(NEXT)
+	rig.line.tick()
 	local got = since(rig, from)
 	expect(#got == 0, "placements were " .. table.concat(got, " "))
 end)
