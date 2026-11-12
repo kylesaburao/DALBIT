@@ -13,7 +13,6 @@
 --           server before its button dims and pulses), AnswerSeconds (how long a JOIN or LEAVE waits for the line to take it
 --           before the panel reads COULDN'T JOIN: MixLinePress)
 --   Rate    ActSeconds (the gap between one player's takes, votes, accepts, declines and leaves of the decks)
---   Place   FreeSeconds (how long a player the line places is given to come free of what holds them: MixLineFree)
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineConfig. Tested through the server's tests/mix_line.luau.
 export type MixLineConfig = {
 	Tick: { Seconds: number },
@@ -22,7 +21,6 @@ export type MixLineConfig = {
 	SetWord: { Seconds: number },
 	Panel: { MaxCount: number, PendingSeconds: number, AnswerSeconds: number },
 	Rate: { ActSeconds: number },
-	Place: { FreeSeconds: number },
 }
 
 local MixLineConfig: MixLineConfig = {
@@ -43,9 +41,6 @@ local MixLineConfig: MixLineConfig = {
 		AnswerSeconds = 2, -- the line publishes a JOIN or LEAVE it took at once, so a round trip with slack: none came
 	}),
 	Rate = table.freeze({ ActSeconds = 0.5 }), -- a deliberate press, well under a double click, and no flood
-	-- a seat's let-go replicates from the player's own client within a few frames; a second is never felt at a take and ends a
-	-- hold that will not let go
-	Place = table.freeze({ FreeSeconds = 1 }),
 }
 
 return table.freeze(MixLineConfig)

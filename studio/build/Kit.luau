@@ -9902,6 +9902,10 @@ Kit.Lifts.FrontStep = Kit.House.AgentRadius + Kit.Lifts.SpotGap / 2
 -- Studs between the points of a cab's floor grid a boarding spot moves to when its own is taken (Lifts.board): half a
 -- spot gap, so a spot steps aside past a body by less than a whole gap
 Kit.Lifts.BoardPitch = Kit.Lifts.SpotGap / 2
+-- Seconds a character placed by LiftBodies.place is given to come free of what holds it (a seat, a lift ride, a paired
+-- dance) before it is placed anyway (LiftHolds.look): a seat's let-go replicates from the player's own client within a
+-- few frames, so a second is never felt at a move and ends a hold that will not let go
+Kit.Lifts.FreeSeconds = 1
 -- The service lift (brief 22 B1; docs/detail-notes/6b-design.md decisions 26, 28, 60, 61): one stainless freight car in
 -- the core's SVC_LIFT footprint, a bank of its own on the passenger lifts' machinery (Lifts.banks: its own dispatch,
 -- floors and call panels, no party tickets, only Lifts.depart's rider tickets), the passenger lifts' stationary ride and

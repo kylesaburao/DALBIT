@@ -20,14 +20,16 @@
 --   The net: a root still in the net NetGrace after it got there (NetLatency for one too far for a gust: Direct),
 --   which its client would have lifted out by then, and NetLatency past the end of its gust's carry (never while
 --   its client may still carry it), is set down by the server at its set-down point, standing and facing in, with a
---   Direct gust. A scan that errors is warned once per message and the next scan runs; a set-down whose streaming
---   request fails is warned once per message (the body is set down all the same).
+--   Direct gust. The set-down is DalbitLifts' LiftBodies.place, the one shared step (freed first from whatever holds
+--   the character, then stood, the place streamed in; its own warnings). A scan that errors is warned once per message
+--   and the next scan runs.
 -- Connections: the GustRequest's OnServerEvent and PlayerRemoving last the script's lifetime (the published
 -- Configuration never changes).
 -- Script (RunContext Legacy) at ServerScriptService.DalbitPlayer.Updraft. Mirror of studio/player/Updraft.server.luau
 -- in the project folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
 -- the modules' types from their static paths; the runtime requires below wait for them by name (DalbitShared's
@@ -54,6 +56,8 @@ local Names = require(folder:WaitForChild(MODULE.UpdraftNames)) :: UpdraftNamesT
 local Rules = require(folder:WaitForChild("UpdraftRules"))
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
+-- the lifts' shared place step, by its static path (the server has the place's tree at start)
+local LiftBodies = require(ServerScriptService.DalbitLifts.LiftBodies)
 local U = Kit.Updraft
 local KIND = Rules.Kind
 local VERDICT = Rules.Verdict
@@ -141,23 +145,12 @@ local function gust(model: Model, kind: string)
 	model:SetAttribute(U.GustAttribute, workspace:GetServerTimeNow())
 end
 
--- the server's set-down: standing on zone z's set-down point, facing in (as the client's Direct)
-local streamWarned: { [string]: boolean } = {}
-local function streamAround(p: Player, at: Vector3)
-	local ok, err = pcall(p.RequestStreamAroundAsync, p, at)
-	local msg = tostring(err)
-	if not ok and not streamWarned[msg] then
-		streamWarned[msg] = true
-		warn("Updraft: a set-down's streaming request failed: " .. msg)
-	end
-end
-local function stand(p: Player, model: Model, humanoid: Humanoid, root: BasePart, z: Rules.Zone)
+-- the server's set-down: standing on zone z's set-down point, facing in (as the client's Direct), by LiftBodies.place
+local function stand(p: Player, z: Rules.Zone)
 	local e = z.edge
-	local at = Kit.world(Rules.toPlan(e, z.ra, z.ro, z.rh + humanoid.HipHeight + root.Size.Y / 2))
+	local at = Kit.world(Rules.toPlan(e, z.ra, z.ro, z.rh))
 	local inward = Kit.world(Rules.vecPlan(e, 0, -1, 0)) - ORIGIN
-	model:PivotTo(CFrame.lookAt(at, at + inward) * root.CFrame:ToObjectSpace(model:GetPivot()))
-	root.AssemblyLinearVelocity = Vector3.zero
-	task.spawn(streamAround, p, at)
+	LiftBodies.place(p, CFrame.lookAt(at, at + inward))
 end
 
 -- a player's scan state: inside a zone, since when it is in the net, and its announcement record
@@ -229,7 +222,7 @@ local function scan()
 		s.netSince = since
 		local grace = if zone.kind == KIND.Direct then U.NetLatency else U.NetGrace
 		if now - since >= grace and now >= s.busyUntil + U.NetLatency then
-			stand(p, model, humanoid, root, zone)
+			stand(p, zone)
 			if Rules.announce(s, KIND.Direct, now, U) then
 				gust(model, KIND.Direct)
 			end
