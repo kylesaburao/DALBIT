@@ -15,8 +15,11 @@
 --                                the budget decides (MoonPreviewRules.arbiter)
 --   handle.turnBy(degrees)       turns the view round the item now (a caller's input; drag and the stick are built in)
 --   handle.filter(id?)           PHOTO EXTRAS: a Kit.PhotoMode.Filters id shown on the sample shot, nil for none
+--   handle.keepClear(px)         the band at the frame's foot (px in the frame's own units; 0 by default) the scene keeps
+--                                out of: the picture stands above it and the item is framed in what is left, so it never
+--                                draws behind the pane's views' track (MoonItemPaneRules.views' `clear`; item 188.2)
 --   handle.destroy()
--- The scene. A ViewportFrame filling the frame with a WorldModel and its own Camera at the shop card's lens
+-- The scene. A ViewportFrame filling the picture (the frame above its kept-clear band) with a WorldModel and its own Camera at the shop card's lens
 -- (Kit.Food.Menu.Card, MoonPreviewRules.camera). ON SHOW is the item on show (ProfileParts.display), ON TABLE the item
 -- as it sits at the place (ProfileParts.flair), ON ME a copy of the local character with the item worn
 -- (ProfileParts.wear in place of whatever the character wears in its slot), every scripts, sound, billboard and effect
@@ -162,6 +165,8 @@ type Mounted = {
 	scope: Life,
 	sceneScope: Life,
 	scene: Scene?,
+	picture: GuiObject?,
+	clear: number,
 	living: LivingCard.Handle?,
 	yaw: number,
 	live: boolean,
@@ -406,8 +411,10 @@ local function reduced(): boolean
 	return player:GetAttribute(Kit.Motion.ReduceMotion) == true
 end
 
+-- the scene's aspect: its picture's (the frame above the kept-clear band), else the frame's
 local function aspectOf(m: Mounted): number
-	local size = m.frame.AbsoluteSize
+	local picture = m.picture
+	local size = if picture ~= nil then picture.AbsoluteSize else m.frame.AbsoluteSize
 	return if size.X > 0 and size.Y > 0 then size.X / size.Y else 1
 end
 
@@ -544,14 +551,29 @@ end
 
 -- ---------------------------------------------------------------- mounting
 
--- the scene of a mount's view: a picture filling its frame with the viewport, its glow, title and loop
+-- the picture across the frame above its kept-clear band
+local function sizePicture(m: Mounted)
+	local picture = m.picture
+	if picture ~= nil then
+		picture.Size = UDim2.new(1, 0, 1, -m.clear)
+	end
+end
+
+-- the scene of a mount's view: a picture over its frame above the kept-clear band with the viewport, its glow, title and
+-- loop; framed again when the picture's size changes
 local function buildScene(state: State, m: Mounted)
 	m.sceneScope.clean()
 	m.scene = nil
+	m.picture = nil
 	local spec = m.spec
 	local model, item, box = modelFor(m)
 	local picture = blank(CLASS.Frame, m.frame, NAMES.Picture, Z_GLOW)
 	m.sceneScope.add(picture)
+	m.picture = picture
+	sizePicture(m)
+	m.sceneScope.add(picture:GetPropertyChangedSignal(PROPS.AbsoluteSize):Connect(function()
+		aim(m, state.V)
+	end))
 	if model == nil or box == nil then
 		return
 	end
@@ -651,6 +673,14 @@ local function handleOf(state: State, m: Mounted): Handle
 		end,
 		turnBy = function(degrees: number)
 			m.yaw = MoonPreviewRules.advance(m.yaw + degrees, 0, state.V)
+			aim(m, state.V)
+		end,
+		keepClear = function(px: number)
+			if destroyed or px == m.clear then
+				return
+			end
+			m.clear = px
+			sizePicture(m)
 			aim(m, state.V)
 		end,
 		filter = function(id: string?)
@@ -785,6 +815,7 @@ function MoonPreview.new(gui: Instance, look: MoonLook.Look, V: Tokens): Preview
 				view = MoonPreviewRules.view(spec, role),
 				scope = scope,
 				sceneScope = sceneScope,
+				clear = 0,
 				yaw = card.Yaw,
 				live = false,
 			}

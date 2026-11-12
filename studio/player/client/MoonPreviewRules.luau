@@ -127,6 +127,7 @@ export type Handle = {
 	live: (on: boolean) -> (),
 	turnBy: (degrees: number) -> (),
 	filter: (id: string?) -> (),
+	keepClear: (px: number) -> (),
 	destroy: () -> (),
 }
 export type Preview = {

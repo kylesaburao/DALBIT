@@ -4,12 +4,14 @@
 -- on the preview's Overlay layer (MoonPreviewRules.Layer), so the item never draws over a control:
 --   - the views' track (HudTracks, through MoonLook.track) at the preview's foot, TrackPadding in, laid out by
 --     MoonItemPaneRules.views for the preview's width (across, tighter, or stacked: never cut at the preview's edge),
---     and made anew when the preview's width calls for another layout;
+--     and made anew when the preview's width calls for another layout; each fit hands the band it takes at the
+--     preview's foot (MoonItemPaneRules.views' `clear`) to opts.onClear, so the item's scene is framed above it;
 --   - a gift's GIFT FROM Tag (HudChips.tag) at its top left.
 -- Sizes are Kit.Display's and Kit.MoonPanel's by name (draw.D, draw.V); the preview's width in reference px is its
 -- AbsoluteSize over the panel's scale (draw.state.p).
 --   MoonPaneChrome.overlay(look, draw, frame, opts) -> Overlay   on the preview `frame`: the views' track when there is
---       more than one view (opts.labels; opts.onView(index) on a pick), unless opts.extras (STORE's own track stands
+--       more than one view (opts.labels; opts.onView(index) on a pick; opts.onClear(px) with the band the track takes at
+--       the preview's foot, px in the preview's own units, on each fit), unless opts.extras (STORE's own track stands
 --       there: MoonPaneExtras.top); the tag (opts.tag, the sender's name kept as typed). overlay.track
 --       (HudTracks.Track?) is the track shown now; overlay.held the frame's connection that refits it (the frame's
 --       Destroy ends it too)
@@ -26,6 +28,7 @@ local MoonTabFit = require("./MoonTabFit")
 export type OverlayOptions = {
 	labels: { string },
 	onView: (index: number) -> (),
+	onClear: (px: number) -> (),
 	extras: boolean,
 	tag: string?,
 }
@@ -59,6 +62,7 @@ local function views(look: MoonLook.Look, draw: MoonLook.Draw, frame: Frame, opt
 			return -- not laid out yet: the size's change fits it
 		end
 		local f = MoonItemPaneRules.views(w, h, texts, D, V)
+		opts.onClear(f.clear)
 		if shown ~= nil and shown.padX == f.padX and shown.vertical == f.vertical then
 			return
 		end

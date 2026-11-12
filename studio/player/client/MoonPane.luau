@@ -6,7 +6,8 @@
 -- object, the view, which this glue sets after every event. The glue feeds the machine its events (presses, a GIFT TO
 -- row picked, the Result remote's answers, the clock, a player leaving) and applies its effects (a request, STORE
 -- opened at its packs or the GIFT PASS); it mounts the item's preview (MoonPreview) in the pane's preview slot with
--- its overlay (MoonPaneChrome: the views' track, a gift's tag) or STORE's own track (MoonPaneExtras.top).
+-- its overlay (MoonPaneChrome: the views' track, a gift's tag) or STORE's own track (MoonPaneExtras.top), the item
+-- framed above its views' track (the preview handle's keepClear with the band the track takes; item 188.2).
 -- Wide, the pane is a Tall HudPane on its own plate at the right edge of SHOP's pane lane (PaneWidth of the lane's
 -- width); compact (phone and tablet), a Compact pane in the panel's body, its header's BACK stepping back.
 --   MoonPane.new(look, draw, preview?) -> Pane   the panel's pane (MoonHud makes it with the panel's MoonPreview and
@@ -121,7 +122,8 @@ end
 -- ---------------------------------------------------------------- the pane
 
 -- what one item's tree holds: its Fusion scope, the view's state object, the pane, its preview's handle and overlay
--- (the views' track shown now), and whether it is the compact pane
+-- (the views' track shown now), the band at the preview's foot the views' track takes (the scene keeps clear of it),
+-- and whether it is the compact pane
 type Drawn = {
 	scope: HudProps.Scope,
 	view: Fusion.Value<MoonItemPaneView.View>,
@@ -132,6 +134,7 @@ type Drawn = {
 	overlay: MoonPaneChrome.Overlay?,
 	views: { MoonPreviewRules.View },
 	viewAt: number,
+	clear: number,
 }
 
 local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPreview.Preview?): Pane
@@ -272,6 +275,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 							made.destroy()
 						end
 						local worn = p.mount(frame, specOf(key), MoonPreviewRules.Role.Pane)
+						worn.keepClear(d.clear)
 						worn.live(true)
 						d.handle = worn
 					else
@@ -290,6 +294,13 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 				d.viewAt = index
 				if d.handle ~= nil then
 					d.handle.setView(d.views[index])
+				end
+			end,
+			-- the item framed above its own views' track (item 188.2)
+			onClear = function(px: number)
+				d.clear = px
+				if d.handle ~= nil then
+					d.handle.keepClear(px)
 				end
 			end,
 			extras = extras == true,
@@ -374,6 +385,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 			overlay = nil,
 			views = {},
 			viewAt = 1,
+			clear = 0,
 		}
 		mountPreview(d, shown)
 		return d
