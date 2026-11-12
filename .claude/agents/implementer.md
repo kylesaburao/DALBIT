@@ -36,10 +36,10 @@ other sections:
 **Tests and the gate**
 - Every new pure module ships with an offline test under its folder's `tests/`, whose header names its run command
   (see `tools/rs/bin/run_suites`). Changed behaviour gets a test change.
-- **No heavy runs** (docs/BUILDER.md "Heavy runs"): never run the code-quality gate (any mode, `--rebaseline`
-  included) or the full suite; your builder runs the gate once per merge candidate and the full suite once per delivery batch. Run only the affected suites
-  (`tools/rs/bin/run_suites --cache --only <name>`) from the worktree's root (commit a new test before its first run:
-  `--only` finds tracked files only, and 0 suites is not a pass), and check each file you changed with
+- **Heavy runs** (docs/BUILDER.md "Heavy runs" item 1): never run the full suite or `--rebaseline`. Before hand-back,
+  run the plain gate `tools/rs/bin/code_quality` once as a background job with `mwait`, fix any FAIL, and report its last
+  three lines (the user, 2026-11-11). Run only the affected suites
+  (`tools/rs/bin/run_suites --cache --only <name>`) from the worktree's root (`--only` exits 1 on a name that matches no suite), and check each file you changed with
   the gate's per-file tools: `luau-lsp analyze --formatter=plain --defs=<repo>/tools/luau/globalTypes.None.d.luau
   <file>`, `selene <file>` and `stylua --check <file>`. They must show no new diagnostic; a new file shows none.
 - **Runs and waits** (`docs/BUILDER.md` "Runs and waits"): short single-file checks run inline. A long run is its own Bash `run_in_background` job,
