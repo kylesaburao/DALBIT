@@ -9,13 +9,13 @@
 --                                            onRequest(player) (each accepted control), and an optional judge step (tests)
 --   decks:take(owner)       the players take the hall over: Env.playlists.hand(now + Takeback.HandLeadSeconds) stops the house music
 --                           and returns its track and start; deck A plays it from there at speed 1, from the lead on; `owner` owns
---                           both decks and the crossfader, which sits at A; the hall is claimed (Env.claimHall, once); the tick starts.
+--                           both decks and the crossfader, which sits at A; the hall is claimed (Env.claimHall); the tick starts.
 --                           Already taken: nothing is handed, and `owner` is given both decks and the crossfader as they are (a
 --                           handover: the outgoing DJ stays locked); while the house holds the decks (fadeToHouse) its fade stops
 --                           where it is and the judge and the silence rule start afresh. Released but the zone still handed (its
 --                           release pending, which Playlists.hand calls off): `owner` is given both decks and the crossfader as
---                           the house left them, the house's fade stops, the judge and the silence rule start afresh and the
---                           tick starts again. No playlists seam or nothing handed: warned once, nothing taken.
+--                           the house left them, the house's fade stops, the judge and the silence rule start afresh, the hall is
+--                           claimed again and the tick starts again (the take wins over the release). No playlists seam or nothing handed: warned once, nothing taken.
 --                           Returns true when `owner` holds the decks after it, false when nothing was taken
 --   decks:setOwners(a, b)   who owns deck A and deck B (nil: nobody); the crossfader's last mover is a's, else b's; a player set an
 --                           owner is no longer locked
@@ -30,7 +30,8 @@
 --                           come to it over Takeback.ChannelSeconds and the other deck fades out; nothing
 --                           is rated after, a held track that runs out is filled for the house (MixDecksWatch; the fill becomes
 --                           the held deck), and a DJ's pause grace ends. Not taken: warned, nothing
---   decks:release(endsAt)   the house takes the music back: Env.playlists.release(endsAt) (no seam: warned once), the owners are cleared
+--   decks:release(endsAt)   the house takes the music back: Env.playlists.release(endsAt) (no seam: warned once), the owners are cleared,
+--                           the hall claim is given back (DROP and the house's music rules return until the next take claims it)
 --                           and the tick stops (with a hand-back fade running, once it is done). Not taken: warned, nothing
 --   decks:louder() -> deck?   the louder deck as the server holds it (MixDecksWatch: a change holds Judge.HoldSeconds; nil while
 --                           neither is audible; while the house holds the decks, its held deck), published as the state's louder
@@ -44,7 +45,7 @@
 --                           paused, empty, looping (unless the hand-back fade releases its loop: then its end after that release) or
 --                           its track has no analysis
 --   decks:forget(player)    drops the player's rate-limit record (call it when they leave)
---   decks:destroy()         stops the tick, disconnects the remote, drops the hall claim, closes the Env
+--   decks:destroy()         stops the tick, disconnects the remote, drops the hall claim (when held), closes the Env
 -- Rating and HYPE: a Blend or Cut event goes to every owner's client (Env.tell) and to onRated; CLEAN starts Env.hype; once per
 -- loaded song: a rated blend spends both the incoming and the outgoing deck's load, so a re-blend into a load already blended
 -- (the handed house track, or a song a rated blend faded out) is none of these (MixDecksWatch). JOBs and greatSets are MixLine's (MixLine
@@ -135,7 +136,16 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 		Core.flush(core)
 	end
 
-	-- the players hold the hall from now: claimed (once) and ticking
+	-- the hall claim is given back (DROP and the house's music rules return); nothing when it is not held
+	local function unclaim()
+		local give = core.unclaim
+		if give ~= nil then
+			core.unclaim = nil
+			give()
+		end
+	end
+
+	-- the players hold the hall from now: claimed (until the release) and ticking
 	local function hold()
 		core.active = true
 		if core.unclaim == nil then
@@ -240,6 +250,7 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 		end
 		setOwnerIds(core, nil, nil)
 		table.clear(core.locked)
+		unclaim()
 		Core.flush(core)
 	end
 
@@ -293,11 +304,7 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 	function decks.destroy(_self: Decks<P>)
 		stopTick()
 		disconnect()
-		local unclaim = core.unclaim
-		if unclaim ~= nil then
-			core.unclaim = nil
-			unclaim()
-		end
+		unclaim()
 		core.active = false
 		env.close()
 	end
