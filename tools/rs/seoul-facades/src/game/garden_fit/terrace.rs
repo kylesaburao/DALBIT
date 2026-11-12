@@ -19,10 +19,11 @@ use geom::Vec3;
 
 use super::fittings::bench_seat;
 use super::stone::{JOINT_SINK, JOINT_W};
-use super::{FLAGS, Fit, SEAT, SOLID, joint, seat_finish};
+use super::{FLAGS, Fit, SEAT, SOLID, joint, no_host, seat_finish};
 use crate::Result;
+use crate::game::layers::DetailLayer;
 use crate::game::park::solids::Local;
-use crate::game::strips::{Axis, Face, Host, Lines, StripSpec, strips};
+use crate::game::strips::{Axis, Face, Host, Lines, StripSpec, cut, strips};
 use crate::lower::boxes::{StudyBox, study_boxes};
 use crate::names::{Builder, Mat};
 use crate::study::PieceTag;
@@ -198,18 +199,20 @@ const EPS_BELOW: f64 = 1.0;
 pub fn terraces(fit: &mut Fit<'_>) -> Result<()> {
     let seat = bench_seat(fit)?;
     for t in terraces_of(fit) {
+        // A terrace's Seats take the park benches' pitch and thickness: their rows must be there.
+        let seat = seat.ok_or_else(|| no_host(t.deck.tag))?;
         benches(fit, &t, seat)?;
         tables(fit, &t, seat)?;
-        planters(fit, &t);
+        planters(fit, &t)?;
         deck(fit, &t)?;
-        posts(fit, &t);
+        posts(fit, &t)?;
         fit.mark("terrace");
     }
     Ok(())
 }
 
 /// The benches' legs, back rests and Seats.
-fn benches(fit: &mut Fit<'_>, t: &Terrace, seat: Option<[f64; 2]>) -> Result<()> {
+fn benches(fit: &mut Fit<'_>, t: &Terrace, [pitch, seat_t]: [f64; 2]) -> Result<()> {
     let (oak, steel, invisible) = (fit.finish(Mat::Oak), fit.finish(Mat::Dark), seat_finish()?);
     let deck_top = t.deck.top();
     for b in t.at(gate_site::BENCH, Mat::Oak) {
@@ -223,14 +226,20 @@ fn benches(fit: &mut Fit<'_>, t: &Terrace, seat: Option<[f64; 2]>) -> Result<()>
                     b.part(centre, [LEG, gap, depth - 2.0 * LEG_EDGE]),
                     steel.clone(),
                     SOLID,
-                );
+                    DetailLayer::Fitting,
+                )?;
             }
         }
         let out = t.out(b);
         let [back_h, back_t] = BACK;
         let back = b.at(0.0, -out * (depth - back_t) / 2.0, b.top() + back_h / 2.0);
-        fit.add(b.tag, b.part(back, [len, back_h, back_t]), oak.clone(), SOLID);
-        let Some([pitch, seat_t]) = seat else { continue };
+        fit.add(
+            b.tag,
+            b.part(back, [len, back_h, back_t]),
+            oak.clone(),
+            SOLID,
+            DetailLayer::Fitting,
+        )?;
         let n = (len / pitch).floor().max(1.0);
         let step = len / n;
         for k in 0..n as usize {
@@ -238,27 +247,38 @@ fn benches(fit: &mut Fit<'_>, t: &Terrace, seat: Option<[f64; 2]>) -> Result<()>
             let centre = b.at(along, out * back_t / 2.0, b.top() - seat_t / 2.0);
             let facing = b.e[2] * out;
             let part = Local::facing(centre, facing, [step, depth - back_t, seat_t]);
-            fit.add(b.tag, part, invisible.clone(), SEAT);
+            fit.add(b.tag, part, invisible.clone(), SEAT, DetailLayer::Seat)?;
         }
     }
     Ok(())
 }
 
 /// The stools' Seats, and the tables' pedestals and edge bands.
-fn tables(fit: &mut Fit<'_>, t: &Terrace, seat: Option<[f64; 2]>) -> Result<()> {
+fn tables(fit: &mut Fit<'_>, t: &Terrace, [_, seat_t]: [f64; 2]) -> Result<()> {
     let (steel, invisible) = (fit.finish(Mat::Dark), seat_finish()?);
     let tops: Vec<&Piece> = t.at(gate_site::TABLE, Mat::Oak).collect();
     for leg in t.at(gate_site::TABLE, Mat::Dark) {
         let [side, thick] = PEDESTAL;
         let centre = leg.at(0.0, 0.0, leg.foot() + thick / 2.0);
-        fit.add(leg.tag, leg.part(centre, [side, thick, side]), steel.clone(), FLAGS);
+        fit.add(
+            leg.tag,
+            leg.part(centre, [side, thick, side]),
+            steel.clone(),
+            FLAGS,
+            DetailLayer::Fitting,
+        )?;
     }
     for top in &tops {
         let [reach, tall] = BAND;
         let size = [top.size[0] + 2.0 * reach, tall, top.size[2] + 2.0 * reach];
-        fit.add(top.tag, top.part(top.centre, size), steel.clone(), FLAGS);
+        fit.add(
+            top.tag,
+            top.part(top.centre, size),
+            steel.clone(),
+            FLAGS,
+            DetailLayer::Fitting,
+        )?;
     }
-    let Some([_, seat_t]) = seat else { return Ok(()) };
     for site in gate_site::STOOLS {
         for stool in t.at(site, Mat::Oak) {
             // The sitter faces the nearest table.
@@ -267,7 +287,7 @@ fn tables(fit: &mut Fit<'_>, t: &Terrace, seat: Option<[f64; 2]>) -> Result<()> 
                     .length()
                     .total_cmp(&(b.centre - stool.centre).length())
             }) else {
-                continue;
+                return Err(no_host(stool.tag).into());
             };
             let to = table.centre - stool.centre;
             let Ok(facing) = Vec3::new(to.x, 0.0, to.z).normalise() else {
@@ -275,14 +295,14 @@ fn tables(fit: &mut Fit<'_>, t: &Terrace, seat: Option<[f64; 2]>) -> Result<()> 
             };
             let centre = stool.at(0.0, 0.0, stool.top() - seat_t / 2.0);
             let part = Local::facing(centre, facing, [stool.size[0], stool.size[2], seat_t]);
-            fit.add(stool.tag, part, invisible.clone(), SEAT);
+            fit.add(stool.tag, part, invisible.clone(), SEAT, DetailLayer::Seat)?;
         }
     }
     Ok(())
 }
 
 /// The soil and the kerb on the top of the planter `p`; the soil's top.
-fn soil_and_kerb(fit: &mut Fit<'_>, p: &Piece) -> f64 {
+fn soil_and_kerb(fit: &mut Fit<'_>, p: &Piece) -> Result<f64> {
     let (stone, soil) = (fit.finish(p.mat), fit.finish(Mat::Trunk));
     let [len, _, depth] = p.size;
     let [kw, kh] = KERB;
@@ -291,21 +311,21 @@ fn soil_and_kerb(fit: &mut Fit<'_>, p: &Piece) -> f64 {
         p.at(0.0, 0.0, top + SOIL_T / 2.0),
         [len - 2.0 * kw, SOIL_T, depth - 2.0 * kw],
     );
-    fit.add(p.tag, inside, soil, FLAGS);
+    fit.add(p.tag, inside, soil, FLAGS, DetailLayer::Planting)?;
     for side in [-1.0, 1.0] {
         let long = p.part(p.at(0.0, side * (depth - kw) / 2.0, top + kh / 2.0), [len, kh, kw]);
-        fit.add(p.tag, long, stone.clone(), FLAGS);
+        fit.add(p.tag, long, stone.clone(), FLAGS, DetailLayer::Kerb)?;
         let end = p.part(
             p.at(side * (len - kw) / 2.0, 0.0, top + kh / 2.0),
             [kw, kh, depth - 2.0 * kw],
         );
-        fit.add(p.tag, end, stone.clone(), FLAGS);
+        fit.add(p.tag, end, stone.clone(), FLAGS, DetailLayer::Kerb)?;
     }
-    top + SOIL_T
+    Ok(top + SOIL_T)
 }
 
 /// The planters' and the middle bed's soil, kerbs and shrubs.
-fn planters(fit: &mut Fit<'_>, t: &Terrace) {
+fn planters(fit: &mut Fit<'_>, t: &Terrace) -> Result<()> {
     let mut shrub = 0;
     let mut leaf = |fit: &Fit<'_>| {
         shrub += 1;
@@ -316,31 +336,36 @@ fn planters(fit: &mut Fit<'_>, t: &Terrace) {
         })
     };
     for p in t.at(gate_site::PLANTER, Mat::Stone) {
-        let soil = soil_and_kerb(fit, p);
+        let soil = soil_and_kerb(fit, p)?;
         for [along, across] in SHRUB_AT {
             let centre = p.at(along * p.size[0], across * p.size[2], soil + SHRUB * 0.3);
             let finish = leaf(fit);
-            fit.add(p.tag, Local::ball(centre, SHRUB), finish, FLAGS);
+            fit.add(p.tag, Local::ball(centre, SHRUB), finish, FLAGS, DetailLayer::Shrub)?;
         }
     }
     for bed in t.at(gate_site::BED, Mat::Stone) {
-        soil_and_kerb(fit, bed);
+        soil_and_kerb(fit, bed)?;
     }
     for hedge in t.at(gate_site::BED, Mat::Green) {
         for along in HEDGE_AT {
             let y = hedge.top() + HEDGE_SHRUB * (HEDGE_OVER - 0.5);
             let centre = hedge.at(along * hedge.size[0], 0.0, y);
             let finish = leaf(fit);
-            fit.add(hedge.tag, Local::ball(centre, HEDGE_SHRUB), finish, FLAGS);
+            fit.add(
+                hedge.tag,
+                Local::ball(centre, HEDGE_SHRUB),
+                finish,
+                FLAGS,
+                DetailLayer::Shrub,
+            )?;
         }
     }
+    Ok(())
 }
 
 /// The deck's joints and border band.
 fn deck(fit: &mut Fit<'_>, t: &Terrace) -> Result<()> {
-    let Some(row) = fit.row(&t.deck.tag) else {
-        return Ok(());
-    };
+    let row = fit.row(&t.deck.tag)?;
     let host = Host::of_row(row)?;
     let face = Face {
         normal: Axis::W,
@@ -364,7 +389,15 @@ fn deck(fit: &mut Fit<'_>, t: &Terrace) -> Result<()> {
                 sink: JOINT_SINK,
             };
             for strip in strips(&host, &spec, fit.inputs.coplanar)? {
-                fit.solid(t.deck.tag, strip, finish.clone(), FLAGS);
+                for piece in cut(
+                    &strip,
+                    spec.run,
+                    spec.width,
+                    &fit.keeps(t.deck.tag, &strip)?,
+                    fit.inputs.coplanar.tol,
+                ) {
+                    fit.solid(t.deck.tag, piece, finish.clone(), FLAGS, DetailLayer::JointStrip)?;
+                }
             }
         }
     }
@@ -372,7 +405,7 @@ fn deck(fit: &mut Fit<'_>, t: &Terrace) -> Result<()> {
 }
 
 /// The balustrade's posts.
-fn posts(fit: &mut Fit<'_>, t: &Terrace) {
+fn posts(fit: &mut Fit<'_>, t: &Terrace) -> Result<()> {
     let steel = fit.finish(Mat::Dark);
     for (site, count) in [
         (gate_site::FRONT_GUARD, FRONT_POSTS),
@@ -384,7 +417,7 @@ fn posts(fit: &mut Fit<'_>, t: &Terrace) {
                     .length()
                     .total_cmp(&(b.centre - glass.centre).length())
             }) else {
-                continue;
+                return Err(no_host(glass.tag).into());
             };
             let (foot, head) = (glass.foot(), rail.foot());
             // The glass runs along its longer ground axis.
@@ -402,8 +435,10 @@ fn posts(fit: &mut Fit<'_>, t: &Terrace) {
                     glass.part(centre, [POST, head - foot, POST]),
                     steel.clone(),
                     FLAGS,
-                );
+                    DetailLayer::Fitting,
+                )?;
             }
         }
     }
+    Ok(())
 }

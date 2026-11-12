@@ -18,6 +18,7 @@ use seoul_core::facts::tower_key::TowerKey;
 use super::{FLAGS, Fit, THIN};
 use crate::Result;
 use crate::game::ceiling::finish as finish_of_key;
+use crate::game::layers::DetailLayer;
 use crate::game::park::solids::Local;
 use crate::game::park::{ParkBox, park_boxes};
 use crate::game::planting::finish_key;
@@ -38,8 +39,11 @@ pub const NODE_PITCH: f64 = 10.0;
 /// A node ring's diameter over its culm's, and its height (`BAMBOO["node_r"]`, `BAMBOO["node_h"]`).
 pub const NODE_R: f64 = 1.25;
 pub const NODE_H: f64 = THIN;
-/// A moss pad's thickness: the package's least size.
+/// A moss pad's height over its lawn: the package's least size.
 pub const MOSS_T: f64 = THIN;
+/// How far a moss pad is let into its lawn, of its lawn's finish: its foot lies inside the lawn, so it shares no plane
+/// with the foot of anything else that stands on the lawn. Less than a lawn is thick.
+pub const MOSS_SINK: f64 = MOSS_T / 2.0;
 /// A rock's moss pad's radius over the rock's wider semi-axis, and a pine's over its trunk's width.
 pub const MOSS_ROCK: f64 = 1.8;
 pub const MOSS_PINE: f64 = 2.5;
@@ -65,10 +69,10 @@ const UP: usize = 1;
 pub fn plants(fit: &mut Fit<'_>) -> Result<()> {
     let all = all_plants(fit.inputs.t)?;
     let boxes = park_boxes(fit.inputs.t);
-    node_rings(fit);
+    node_rings(fit)?;
     fit.mark("G2 node rings");
     rocks(fit, &all, &boxes)?;
-    pine_moss(fit, &all, &boxes);
+    pine_moss(fit, &all, &boxes)?;
     fit.mark("G5 rocks and moss");
     trees(fit, &all)?;
     fit.mark("trees");
@@ -76,18 +80,19 @@ pub fn plants(fit: &mut Fit<'_>) -> Result<()> {
 }
 
 /// G2: the culms' node rings.
-fn node_rings(fit: &mut Fit<'_>) {
+fn node_rings(fit: &mut Fit<'_>) -> Result<()> {
     let finish = fit.finish(Mat::Bamboo);
     for culm in culms(fit.inputs.t) {
         let mut along = NODE_PITCH;
         while along < culm.length() {
             let (a, b) = (culm.point(along - NODE_H / 2.0), culm.point(along + NODE_H / 2.0));
             if let Some(ring) = Local::tube(a, b, culm.width * NODE_R) {
-                fit.add(culm.tag, ring, finish.clone(), FLAGS);
+                fit.add(culm.tag, ring, finish.clone(), FLAGS, DetailLayer::NodeRing)?;
             }
             along += NODE_PITCH;
         }
     }
+    Ok(())
 }
 
 /// One of `planting`'s pieces as this package's part, with its role's finish.
@@ -102,13 +107,20 @@ fn piece(fit: &mut Fit<'_>, p: &Piece) -> Result<()> {
         axes: p.axes,
         size: p.size,
     };
-    fit.add(p.mass.tag, part, finish_of_key(key)?, FLAGS);
+    fit.add(p.mass.tag, part, finish_of_key(key)?, FLAGS, DetailLayer::Planting)?;
     Ok(())
 }
 
 /// A moss pad at (`x`, `z`) on the lawn of `boxes` that holds the point at height `y`, `radius` wide at most and
 /// held inside that lawn; none when no lawn holds it or the pad would be narrower than `least`.
-fn moss(fit: &mut Fit<'_>, host: crate::study::PieceTag, boxes: &[ParkBox], at: [f64; 3], radius: f64, least: f64) {
+fn moss(
+    fit: &mut Fit<'_>,
+    host: crate::study::PieceTag,
+    boxes: &[ParkBox],
+    at: [f64; 3],
+    radius: f64,
+    least: f64,
+) -> Result<()> {
     let [x, y, z] = at;
     let Some(bed) = boxes.iter().find(|b| {
         b.site() == site::BEDS
@@ -119,22 +131,23 @@ fn moss(fit: &mut Fit<'_>, host: crate::study::PieceTag, boxes: &[ParkBox], at: 
             && b.lo[UP] <= y + EPS
             && b.top() >= y - EPS
     }) else {
-        return;
+        return Ok(());
     };
     let room = (x - bed.lo[0]).min(bed.hi[0] - x).min(z - bed.lo[2]).min(bed.hi[2] - z);
     let radius = radius.min(room);
     if radius < least {
-        return;
+        return Ok(());
     }
     // The turned square's corners reach the radius.
     let side = radius * std::f64::consts::SQRT_2;
     let pad = Local::turned(
-        Vec3::new(x, bed.top() + MOSS_T / 2.0, z),
+        Vec3::new(x, bed.top() + (MOSS_T - MOSS_SINK) / 2.0, z),
         std::f64::consts::FRAC_PI_4,
-        [side, side, MOSS_T],
+        [side, side, MOSS_T + MOSS_SINK],
     );
     let finish = fit.finish(bed.mat);
-    fit.add(host, pad, finish, FLAGS);
+    fit.add(host, pad, finish, FLAGS, DetailLayer::Planting)?;
+    Ok(())
 }
 
 /// G5: the rocks' two more pieces and their moss pads.
@@ -160,14 +173,14 @@ fn rocks(fit: &mut Fit<'_>, all: &[Plant], boxes: &[ParkBox]) -> Result<()> {
                 })
                 .fold(f64::INFINITY, f64::min);
             let radius = (MOSS_ROCK * reach).min(room);
-            moss(fit, mass.tag, boxes, [c.x, ground, c.z], radius, ico_long() * reach);
+            moss(fit, mass.tag, boxes, [c.x, ground, c.z], radius, ico_long() * reach)?;
         }
     }
     Ok(())
 }
 
 /// G5: the moss pads at the pines' feet.
-fn pine_moss(fit: &mut Fit<'_>, all: &[Plant], boxes: &[ParkBox]) {
+fn pine_moss(fit: &mut Fit<'_>, all: &[Plant], boxes: &[ParkBox]) -> Result<()> {
     for trunk in boxes.iter().filter(|b| b.site() == site::PINE_TRUNKS) {
         let mid = trunk.centre();
         // The trunk's leaning foot, when its pine leans.
@@ -185,8 +198,9 @@ fn pine_moss(fit: &mut Fit<'_>, all: &[Plant], boxes: &[ParkBox]) {
             [foot.x, foot.y, foot.z],
             MOSS_PINE * width,
             width,
-        );
+        )?;
     }
+    Ok(())
 }
 
 /// The richer trees, and GUST's and NEEDLE's soil rings and understorey shrubs.
@@ -206,7 +220,7 @@ fn trees(fit: &mut Fit<'_>, all: &[Plant]) -> Result<()> {
             let foot = mass.centre - Vec3::Y * (TREE_FOOT * a);
             if rings {
                 let ring = Local::disc(foot + Vec3::Y * (SOIL_T / 2.0), SOIL_RING * a, SOIL_T);
-                fit.add(mass.tag, ring, soil.clone(), FLAGS);
+                fit.add(mass.tag, ring, soil.clone(), FLAGS, DetailLayer::Planting)?;
             }
             if shrubs && mass.tag.helper == Helper::PlantTerrace {
                 let mat = if shrub % SHRUB_FLOWERS == 0 {
@@ -214,7 +228,7 @@ fn trees(fit: &mut Fit<'_>, all: &[Plant]) -> Result<()> {
                 } else {
                     Mat::Green
                 };
-                understorey(fit, mass, foot, rng.rnd() * std::f64::consts::TAU, mat);
+                understorey(fit, mass, foot, rng.rnd() * std::f64::consts::TAU, mat)?;
                 shrub += 1;
             }
         }
@@ -223,15 +237,21 @@ fn trees(fit: &mut Fit<'_>, all: &[Plant]) -> Result<()> {
 }
 
 /// One understorey shrub of `mat` under the tree `mass`, `turn` radians round its trunk from the study's x.
-fn understorey(fit: &mut Fit<'_>, mass: &Mass, foot: Vec3, turn: f64, mat: Mat) {
+fn understorey(fit: &mut Fit<'_>, mass: &Mass, foot: Vec3, turn: f64, mat: Mat) -> Result<()> {
     let a = mass.semi.x;
     let at = foot + Vec3::new(turn.cos(), 0.0, turn.sin()) * (SHRUB_OUT * a);
     let finish = fit.finish(mat);
+    let layer = if mat == Mat::Azalea {
+        DetailLayer::Bloom
+    } else {
+        DetailLayer::Shrub
+    };
     let mut y = at.y;
     for [wide, share] in SHRUB_DISCS {
         let tall = share * SHRUB_H * a;
         let disc = Local::disc(Vec3::new(at.x, y + tall / 2.0, at.z), 2.0 * wide * SHRUB_R * a, tall);
-        fit.add(mass.tag, disc, finish.clone(), FLAGS);
+        fit.add(mass.tag, disc, finish.clone(), FLAGS, layer)?;
         y += tall;
     }
+    Ok(())
 }

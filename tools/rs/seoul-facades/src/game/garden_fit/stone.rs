@@ -20,9 +20,10 @@ use geom::Vec3;
 use super::fittings::study_extent;
 use super::{FLAGS, Fit, SOLID, THIN, joint};
 use crate::Result;
+use crate::game::layers::DetailLayer;
 use crate::game::park::solids::Local;
 use crate::game::park::{ParkBox, park_boxes};
-use crate::game::strips::{Axis, Face, Host, Lines, StripSpec, strips};
+use crate::game::strips::{Axis, Face, Host, Lines, StripSpec, cut, strips};
 use crate::lower::limits::{COINCIDENT, EPS};
 use crate::names::{Builder, Mat};
 use crate::study::PieceTag;
@@ -61,7 +62,7 @@ const GROUND_AXES: [usize; 2] = [0, 2];
 const UP: usize = 1;
 
 /// The sites of the park's ground solids: what can stand against a terrace body's face.
-const GROUND_SITES: [u32; 9] = [
+pub const GROUND_SITES: [u32; 9] = [
     site::BEDS,
     site::BODIES,
     site::PAVING,
@@ -80,9 +81,9 @@ pub fn stone(fit: &mut Fit<'_>) -> Result<()> {
     fit.mark("G1 stone facing and coursing");
     paving(fit, &boxes)?;
     deck(fit, &boxes)?;
-    kerbs(fit, &boxes);
+    kerbs(fit, &boxes)?;
     fit.mark("G3 paving joints, deck joints, kerbs");
-    coping(fit, &boxes);
+    coping(fit, &boxes)?;
     fit.mark("G6 pool coping");
     Ok(())
 }
@@ -112,11 +113,19 @@ fn study_dir(k: usize, positive: bool) -> [f64; 3] {
     d
 }
 
-/// Lays joint strips on `host` and adds them as decor detailing `b`.
+/// Lays joint strips on `host`, clear of what stands in their way, and adds them as decor detailing `b`.
 fn lay(fit: &mut Fit<'_>, b: &ParkBox, host: &Host, spec: &StripSpec) -> Result<()> {
     let finish = joint()?;
     for strip in strips(host, spec, fit.inputs.coplanar)? {
-        fit.solid(b.tag, strip, finish.clone(), FLAGS);
+        for piece in cut(
+            &strip,
+            spec.run,
+            spec.width,
+            &fit.keeps(b.tag, &strip)?,
+            fit.inputs.coplanar.tol,
+        ) {
+            fit.solid(b.tag, piece, finish.clone(), FLAGS, DetailLayer::JointStrip)?;
+        }
     }
     Ok(())
 }
@@ -245,7 +254,10 @@ fn facing(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
                     (lo[run], hi[run]) = (from, to);
                     (lo[UP], hi[UP]) = (foot, bed.top());
                     let solid = Local::upright(lo, hi).placed(&place);
-                    if fit.solid(bed.tag, solid, stone.clone(), FLAGS).is_none() {
+                    if fit
+                        .solid(bed.tag, solid, stone.clone(), FLAGS, DetailLayer::Facing)?
+                        .is_none()
+                    {
                         continue;
                     }
                     // The course lines that cross it, from the ledge up.
@@ -298,7 +310,7 @@ fn top(host: &Host) -> (Face, Axis, Axis) {
 /// G3: the paving joints on the path slabs.
 fn paving(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
     for b in boxes.iter().filter(|b| b.site() == site::PAVING) {
-        let Some(row) = fit.row(&b.tag) else { continue };
+        let row = fit.row(&b.tag)?;
         let host = Host::of_row(row)?;
         let (face, long, short) = top(&host);
         let pitch = PAVE_JOINT * PS;
@@ -331,7 +343,7 @@ fn paving(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
 /// G3: the board joints on the oak deck.
 fn deck(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
     for b in boxes.iter().filter(|b| b.site() == site::DECK) {
-        let Some(row) = fit.row(&b.tag) else { continue };
+        let row = fit.row(&b.tag)?;
         let host = Host::of_row(row)?;
         let (face, long, _) = top(&host);
         let boards = StripSpec {
@@ -347,7 +359,7 @@ fn deck(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
 }
 
 /// G3: the kerbs on the lawns' edges along the path slabs.
-fn kerbs(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
+fn kerbs(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
     let finish = fit.finish(Mat::Stone);
     let beds: Vec<&ParkBox> = boxes.iter().filter(|b| b.site() == site::BEDS).collect();
     for slab in boxes.iter().filter(|b| b.site() == site::PAVING) {
@@ -409,17 +421,24 @@ fn kerbs(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
                     (lo[k], hi[k]) = (plane.min(inner), plane.max(inner));
                     (lo[run], hi[run]) = (span[0], span[1]);
                     (lo[UP], hi[UP]) = (bed.top(), bed.top() + KERB_H * PS);
-                    fit.add(bed.tag, Local::upright(lo, hi), finish.clone(), SOLID);
+                    fit.add(
+                        bed.tag,
+                        Local::upright(lo, hi),
+                        finish.clone(),
+                        SOLID,
+                        DetailLayer::Kerb,
+                    )?;
                 }
             }
         }
     }
+    Ok(())
 }
 
 /// The coping on the pool's rims.
-fn coping(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
+fn coping(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
     let Some(pool) = boxes.iter().find(|b| b.site() == site::POOL_BED) else {
-        return;
+        return Ok(());
     };
     let mid = pool.centre();
     let landing = boxes.iter().find(|b| b.site() == site::LANDING);
@@ -459,7 +478,8 @@ fn coping(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
             }
             let (mut a, mut b) = (lo, hi);
             (a[run], b[run]) = (from, to);
-            fit.add(rim.tag, Local::upright(a, b), finish.clone(), SOLID);
+            fit.add(rim.tag, Local::upright(a, b), finish.clone(), SOLID, DetailLayer::Kerb)?;
         }
     }
+    Ok(())
 }

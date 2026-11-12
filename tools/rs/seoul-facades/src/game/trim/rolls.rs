@@ -10,6 +10,7 @@ use super::names::{GATE_BAND, GUST_BAND, Item, JUNCTION_EAVE};
 use super::rows::finish_of;
 use super::solids::{SEAT, roll};
 use super::{FLAGS, span};
+use crate::game::layers::DetailLayer;
 use crate::game::{DetailInputs, DetailPart};
 use crate::names::Mat;
 
@@ -76,6 +77,7 @@ pub fn rolls(inputs: &DetailInputs<'_>) -> Vec<DetailPart> {
                         solid,
                         finish: finish.clone(),
                         tag: seg.tag,
+                        layer: DetailLayer::Roll,
                         flags: FLAGS,
                         name: None,
                     });

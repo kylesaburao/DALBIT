@@ -5,8 +5,9 @@
 //!
 //! The detail pass (brief 64 item 31.3) is three more packages, [`glazing`], [`garden_fit`] and [`trim`], each adding
 //! rows only in elements of its own kind ([`DetailKind`]) from what [`DetailInputs`] holds, through the one step
-//! [`detail_rows`]; [`strips`] is their shared inset-strip helper, [`played`] their shared keep-out round the rows
-//! the show plays and [`layers`] the one table of how their parts leave a plane shared with another finish.
+//! [`detail_rows`], run in order by [`detail_pass`]; [`strips`] is their shared inset-strip helper, [`played`] their
+//! shared keep-out round the rows the show plays and [`layers`] the one table of how their parts leave a plane shared
+//! with another finish.
 //!
 //! The fit-out (brief 64 item 32) is one package per tower floor in [`fitout`], each adding rows, lights and signs
 //! only in elements of kind `Fitout`, from what [`fitout::FitoutInputs`] holds, with the shared furniture of
@@ -181,13 +182,41 @@ pub struct DetailInputs<'a> {
     pub place: &'a Placement,
     /// Every study piece's element, slot, flags and material, and the glass slices.
     pub map: &'a ElementMap,
-    /// Every row made before the detail pass (the lowering's and the earlier game packages'), which never move: a
-    /// package's parts are set back against them.
+    /// Every row made before the package (the lowering's, the earlier game packages' and, in [`detail_pass`], the
+    /// earlier detail packages'), which never move: a package's parts are placed against them by layer.
     pub fixed: &'a [&'a PartRow],
     /// The keep-outs: each ground-level stop's reserved volume, which no detail part may enter.
     pub stops: &'a [StopVolume],
     /// The coplanar set-back's Kit values.
     pub coplanar: Coplanar,
+}
+
+/// A detail package: one tower's inputs to its rows.
+type Package = fn(&DetailInputs<'_>) -> Result<GameOut>;
+
+/// The detail pass on the inputs' tower: [`glazing`], [`garden_fit`] and [`trim`] in that order, each placed against
+/// the inputs' fixed rows and the rows of the packages before it, which never move (the plan's section 1: "set back
+/// against every earlier row"). Each package is placed once, so a later package's part yields to an earlier
+/// package's as to any fixed row, and two packages' layers never meet in one placing.
+pub fn detail_pass(inputs: &DetailInputs<'_>) -> Result<GameOut> {
+    let mut out = GameOut::default();
+    let packages: [Package; 3] = [glazing::glazing, garden_fit::garden_fit, trim::trim];
+    for package in packages {
+        let made = {
+            let fixed: Vec<&PartRow> = inputs
+                .fixed
+                .iter()
+                .copied()
+                .chain(out.rows.values().flatten().map(|r| &r.part))
+                .collect();
+            package(&DetailInputs {
+                fixed: &fixed,
+                ..*inputs
+            })?
+        };
+        out.merge(made);
+    }
+    Ok(out)
 }
 
 /// One part a detail package adds, before its placing by layer.
