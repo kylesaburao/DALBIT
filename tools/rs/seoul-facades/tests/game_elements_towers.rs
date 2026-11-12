@@ -1,6 +1,7 @@
 //! L7's element map on the three towers as the port builds them (each from its fixture's `seedStart`), with the
 //! lowering run through it: per tower the elements, the largest element by pieces placed ([`ElementMap::counts`]) and
-//! by parts lowered, printed; every lowered row's element is a placed piece's, never the container's fallback.
+//! by parts lowered, printed; every lowered row's element is a placed piece's, never the container's fallback; and the
+//! planting's rows per tower (L4).
 //!
 //! `cargo test -p seoul-facades --test game_elements_towers -- --ignored --nocapture`
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -11,6 +12,7 @@ use std::collections::BTreeMap;
 
 use seoul_core::finishes::FinishKey;
 use seoul_facades::game::elements::ElementMap;
+use seoul_facades::game::planting::planting;
 use seoul_facades::lower::{Placement, lower};
 use seoul_facades::names::{ElementId, Mat, StudyTower};
 use seoul_facades::study::gate::build_gate;
@@ -79,6 +81,29 @@ fn count_the_elements() {
             parts.len(),
             parts.values().sum::<usize>(),
             most_parts
+        );
+    }
+}
+
+#[test]
+#[ignore = "builds the three towers: run by hand for the counts"]
+fn count_the_planting_rows() {
+    for tower in [StudyTower::Gust, StudyTower::Needle, StudyTower::Gate] {
+        let t = built(tower);
+        let key = tower.tower_key();
+        let map = ElementMap::of(key, &t, &t.prims).unwrap();
+        let place = Placement {
+            tower: key,
+            centre: [0.0, 0.0],
+            yaw_deg: 0.0,
+        };
+        let out = planting(&t, &place, &|tag: &PieceTag| map.element_of(tag)).unwrap();
+        let rows: usize = out.rows.values().map(Vec::len).sum();
+        println!(
+            "{}: {rows} planting rows in {} elements, from {} blobs",
+            tower.display_name(),
+            out.rows.len(),
+            t.blobs.total()
         );
     }
 }
