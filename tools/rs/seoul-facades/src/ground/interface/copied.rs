@@ -5,6 +5,13 @@
 //!
 //! A row keeps its shape, centre, size, angles and finish exactly as the page has them; its page flags give its
 //! [`RowFlags`] (`d` no collide, `n` no shadow, `S` a Seat; locking is not a flag here).
+//!
+//! **The landing band** (the director, on brief 64 item 27: "I don't want to migrate over the older tower"): a row
+//! copied because something lands on it is held to the z band its landers touch, each lander's own z extent widened
+//! by `Kit.Detail.COPLANAR_SET + Kit.Detail.JOINT_TOL` on each side ([`CopiedRow::band`]). A row reaching more than
+//! [`LANDING_SLACK`] above or below its band is trimmed to it: its section square to a horizontal axis of its own,
+//! clipped to the band and cut into boxes and wedges as the lowering cuts sections, keeping its plan section, finish
+//! and flags ([`CopiedRow::cut_from`] records the z extent it had). A row within the slack stays whole.
 
 use geom::{Milli, Solid, Vec3};
 use seoul_core::finishes::FinishKey;
@@ -22,6 +29,9 @@ use crate::study::PieceTag;
 pub const DATA_FILE: &str = "data/interface_rows.json";
 /// Its text, embedded (`build.rs` hashes it into the code fingerprint).
 const DATA: &str = include_str!("../../../data/interface_rows.json");
+/// How far a copied row may reach past its landing band before it is trimmed to it (the director's "about 10 studs",
+/// brief 64 item 27's follow-up).
+pub const LANDING_SLACK: f64 = 10.0;
 /// The table name in errors.
 const WHAT: &str = "the copied interface rows";
 
@@ -57,6 +67,12 @@ pub struct CopiedRow {
     pub finish: String,
     /// The page flags.
     pub flags: String,
+    /// Its landing band (z0, z1), for a row copied because something lands on it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub band: Option<[f64; 2]>,
+    /// The z extent of the page row it was trimmed from, for a trimmed row.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cut_from: Option<[f64; 2]>,
 }
 
 /// The data file: the pages read and the rows, in page order.
@@ -105,12 +121,17 @@ impl CopiedRow {
 
     /// Its volume, as a page row's (`seoul_core::rows::geometry::solid_of`).
     pub fn solid(&self) -> Result<Solid> {
+        solid_of(&self.part()?).map_err(|e| InterfaceError::input("all", WHAT, e.to_string()))
+    }
+
+    /// It as a page row (no Meta, the section's own model).
+    pub fn part(&self) -> Result<Part> {
         let bad = |what: &str| InterfaceError::input("all", WHAT, format!("{what} of {}", self.source));
         let milli = |v: [f64; 3]| -> Result<[Milli; 3]> {
             let [a, b, c] = v.map(Milli::from_f64);
             Ok([a?, b?, c?])
         };
-        let part = Part {
+        Ok(Part {
             shape: self.shape()?,
             centre: milli(self.centre)?,
             size: milli(self.size)?,
@@ -119,7 +140,6 @@ impl CopiedRow {
             meta: 0,
             flags: Flags::parse(&self.flags).ok_or_else(|| bad("flags"))?,
             model: Ref::None,
-        };
-        solid_of(&part).map_err(|e| InterfaceError::input("all", WHAT, e.to_string()))
+        })
     }
 }
