@@ -229,6 +229,19 @@ test(
 )
 
 test(
+	"syncTempo matches the other deck as it plays (tempo and nudge) and is nil without either BPM (the server and the DJ's client agree)",
+	function()
+		local range = MixConfig.Tempo.Range
+		local other = deck({ tempo = 0.01, nudge = -1 })
+		local playing = DeckMath.effectiveBpm(123, other.tempo, other.nudge)
+		expect(near(DeckMath.syncTempo(120, 123, other) :: number, DeckMath.sync(120, playing, range) :: number))
+		expect(near(DeckMath.syncTempo(120, 123, deck()) :: number, 0.025), "a still other deck syncs to its own BPM")
+		expect(DeckMath.syncTempo(122, 135, deck()) == nil, "a pair no multiplier fits synced")
+		expect(DeckMath.syncTempo(nil, 123, deck()) == nil and DeckMath.syncTempo(120, nil, deck()) == nil)
+	end
+)
+
+test(
 	"tempo steps stay on the grid and inside the range, fine steps are smaller (a drifting step would never return to zero)",
 	function()
 		local step, fine = MixConfig.Tempo.Step, MixConfig.Tempo.FineStep

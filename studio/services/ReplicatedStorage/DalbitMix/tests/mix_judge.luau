@@ -592,6 +592,33 @@ test(
 	end
 )
 
+test(
+	"levelsAt is deckLevels at the deck's position, held at the track's end, and an unanalysed deck reads heard only while it plays",
+	function()
+		local state = MixState.empty()
+		local d = deckState()
+		d.track, d.anchor, d.pos = "t1", 10, CENTRE
+		state.decks[Deck.A] = d
+		local info: MixJudge.TrackInfo = { analysis = TRACK, duration = CENTRE + 1 }
+		local at = MixJudge.levelsAt(Deck.A, state, info, 12)
+		local held = DeckMath.position(d, 12, info.duration)
+		local want =
+			MixJudge.deckLevels(Deck.A, d, MixBeat.curvesAt(TRACK, held), state.channels[Deck.A], state.crossfader)
+		expect(near(at.level, want.level) and near(at.bass, want.bass), "levelsAt is not deckLevels at the position")
+		expect(held == info.duration, "the position ran past the track's end")
+		local heard = MixJudge.levelsAt(Deck.A, state, nil, 12)
+		expect(
+			heard.level > MixConfig.Silence.Audible and heard.bass == 0,
+			"a playing deck with no analysis read silent"
+		)
+		d.preview = true
+		expect(MixJudge.levelsAt(Deck.A, state, nil, 12).level == 0, "a PHONES preview read as heard")
+		d.preview, d.playing = false, false
+		expect(MixJudge.levelsAt(Deck.A, state, nil, 12).level == 0, "a paused deck read as heard")
+		expect(MixJudge.levelsAt(Deck.B, state, nil, 12).level == 0, "an empty deck read as heard")
+	end
+)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
