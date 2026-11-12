@@ -82,6 +82,7 @@ local TextService = game:GetService("TextService")
 
 local build = ServerStorage:WaitForChild("DalbitBuild")
 local Kit = require(build:WaitForChild("Kit"))
+local BuildingFrame = require(build.BuildingFrame) -- Kit's sibling, there with it
 local Plan = require(build:WaitForChild("Plan"))
 local Claims = require(script.Parent:WaitForChild("Claims"))
 local HostRules = require(script.Parent:WaitForChild("HostRules"))
@@ -278,10 +279,10 @@ function HostDesk.freeTables(size: number, members: { Player }?): { string }
 	return HostRules.fits(list, size, members)
 end
 
--- the plan point (x, y) of a world position
+-- the plan point (x, y) of a world position on the Building (its frame)
 local function planOf(v: Vector3): (number, number)
-	local o = Kit.world(0, 0, 0)
-	return v.X - o.X, -(v.Z - o.Z)
+	local x, y = BuildingFrame.toPlate(Kit.Building, v)
+	return x, y
 end
 
 -- a room's grill keys: those whose grill stands in its plan rect on the lower floor

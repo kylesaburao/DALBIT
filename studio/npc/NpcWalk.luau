@@ -170,7 +170,7 @@
 -- raycasts past bodies exclude up front, CastFilter), StandRoom and StandStep (the clearance box), StandTime, StandRings and
 -- StandDirs (the rings searched for a place to stand by a seat), SlideTime (seconds a slide along a bench takes),
 -- SlidingAttribute (the body's mark while it slides), Tag (the NPCs' CollectionService tag, read by the manners),
--- Manners (optional: Kit.Npc.Manners), WalkFail (optional: Kit.Npc.WalkFail, the failure line's Near, Gap and World),
+-- Manners (optional: Kit.Npc.Manners), WalkFail (optional: Kit.Npc.WalkFail, the failure line's Near, Gap and Frame),
 -- and NpcBody's.
 -- Mirror of studio/npc/NpcWalk.luau in the project folder.
 -- Outside Roblox (the offline tests) there are no services: only the pure parts (count, choose, advance, progress,

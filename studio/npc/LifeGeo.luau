@@ -1,10 +1,11 @@
 --!strict
--- The house life's geometry (6b3-L, the Life split): plan coordinates of world points (Kit.world's axes), boxes, an
--- instance by its dotted path, and a standing place snapped onto the floor under it. Owns nothing: the floor snap
--- reads LifeState.cfg (the house's floor exclusions), so it is called only after LifeSetup.init.
+-- The house life's geometry (6b3-L, the Life split): plan coordinates of world points and directions on the Building
+-- (the building frame, Kit.Building), boxes, an instance by its dotted path, and a standing place snapped onto the
+-- floor under it. Owns nothing: the floor snap reads LifeState.cfg (the house's floor exclusions), so it is called
+-- only after LifeSetup.init.
 --
---   LifeGeo.ORIGIN, EAST, NORTH, UP        -- Kit.world's origin and its plan axes as world vectors
---   LifeGeo.planOf(v) -> x, y, z           -- plan coordinates of a world point
+--   LifeGeo.planOf(v) -> x, y, z           -- plan coordinates of a world point on the Building (BuildingFrame.toPlate)
+--   LifeGeo.planVector(v) -> x, y, z       -- plan components of a world direction (BuildingFrame.worldVectorToPlate)
 --   LifeGeo.flat(p) -> Vector3             -- p on the horizontal plane (Y 0)
 --   LifeGeo.box(x0, y0, z0, x1, y1, z1)    -- a plan box's world min and max corners
 --   LifeGeo.within(p, lo, hi) -> boolean   -- p inside the world box lo..hi
@@ -13,23 +14,24 @@
 --   LifeGeo.snap(v)                        -- the floor point under v (NpcWalk.floorUnder from SNAP_ABOVE), else v
 --   LifeGeo.floorPoint(p, floor)           -- plan point p on Kit.Lifts floor `floor`, snapped
 --   LifeGeo.floorAt(p) -> string?          -- the Kit.Lifts floor nearest a world point's height
--- Kit values: Kit.world, Kit.Lifts.Floors; Plan.AVATAR_H.
+-- Kit values: Kit.world, Kit.Building, Kit.Lifts.Floors; Plan.AVATAR_H.
 -- Mirror of studio/npc/LifeGeo.luau in the project folder.
 local DalbitNpcs = script.Parent
 local D = require(DalbitNpcs.LifeDeps) :: any
 local S = require(DalbitNpcs.LifeState) :: any
 
-local Kit, Plan, NpcWalk, HouseRules = D.Kit, D.Plan, D.NpcWalk, D.HouseRules
+local Kit, Plan, NpcWalk, HouseRules, BuildingFrame = D.Kit, D.Plan, D.NpcWalk, D.HouseRules, D.BuildingFrame
 local FLOORS = Kit.Lifts.Floors
 
 local LifeGeo = {}
 
--- plan coordinates of a world point (Kit.world's axes)
-local ORIGIN = Kit.world(0, 0, 0)
-local EAST, NORTH, UP = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN, Kit.world(0, 0, 1) - ORIGIN
-local function planOf(v: any): (number, number, number)
-	local d = v - ORIGIN
-	return d:Dot(EAST), d:Dot(NORTH), d:Dot(UP)
+-- plan coordinates of a world point on the Building, and plan components of a world direction (its frame)
+local function planOf(v: Vector3): (number, number, number)
+	return BuildingFrame.toPlate(Kit.Building, v)
+end
+
+local function planVector(v: Vector3): (number, number, number)
+	return BuildingFrame.worldVectorToPlate(Kit.Building, v.X, v.Y, v.Z)
 end
 
 local function flat(p: any): any
@@ -71,8 +73,8 @@ local function floorAt(p: any): string?
 	return HouseRules.floorAt(z, FLOORS)
 end
 
-LifeGeo.ORIGIN, LifeGeo.EAST, LifeGeo.NORTH, LifeGeo.UP = ORIGIN, EAST, NORTH, UP
 LifeGeo.planOf = planOf
+LifeGeo.planVector = planVector
 LifeGeo.flat = flat
 LifeGeo.box = box
 LifeGeo.within = within

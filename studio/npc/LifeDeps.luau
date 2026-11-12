@@ -5,6 +5,8 @@
 -- nothing else: no state, no instances.
 --
 --   LifeDeps.Kit, .Plan, .Circulation          -- the build's data and the lift hall's pieces (Build.Circulation)
+--   LifeDeps.BuildingFrame                     -- the building frame's conversions (Kit's sibling; the frame is
+--                                              -- Kit.Building)
 --   LifeDeps.Machine, .Service, .Seating, .Population, .Staff, .Claims, .SeatGroups, .NpcBody, .NpcWalk, .NpcLooks,
 --   .HouseLooks, .ClubSpots, .HouseRules, .Clubbers, .Kitchen, .FoodBus, .StaffBus, .StaffLines
 --                                              -- ServerScriptService.DalbitNpcs'
@@ -20,13 +22,15 @@ local ServerStorage = game:GetService("ServerStorage")
 local DalbitNpcs = script.Parent
 local M = (require(DalbitNpcs.LifeNames) :: any).Module
 
--- the lifts' contract, its type from its fixed location (never run)
+-- the lifts' contract and the building frame, their types from their fixed locations (never run)
 type LiftsApi = typeof(require(ServerScriptService.DalbitLifts.Lifts))
+type BuildingFrameApi = typeof(require(ServerStorage.DalbitBuild.BuildingFrame))
 
 local LifeDeps = {}
 
 local DalbitBuild = ServerStorage:WaitForChild(M.DalbitBuild)
 LifeDeps.Kit = require(DalbitBuild:WaitForChild(M.Kit)) :: any
+LifeDeps.BuildingFrame = require(DalbitBuild:WaitForChild(M.BuildingFrame)) :: BuildingFrameApi
 LifeDeps.Plan = require(DalbitBuild:WaitForChild(M.Plan)) :: any
 LifeDeps.Circulation = require(DalbitBuild:WaitForChild(M.Build):WaitForChild(M.Circulation)) :: any
 LifeDeps.DalbitNpcs = DalbitNpcs
