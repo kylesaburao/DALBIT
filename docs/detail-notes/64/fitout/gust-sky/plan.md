@@ -37,9 +37,9 @@ message for the six fit-out builders.
 | # | What | Proposed answer |
 |---|---|---|
 | D0 | **The junction keep-out.** `docs/detail-notes/64/rust-facades.md` line 345 reserves J: "nothing enters it but its own glazing, posts and floor (item 12)", and the study's comment calls it MOONLIGHT's two floors. Item 32 asks for this floor to be fitted out. | Fit it out now. Every row is in its own `Fitout` elements under `Gust.SkyFloor.Fitout.<zone>`, so the whole fit-out comes out as a list of elements when MOONLIGHT's runtime moves in. b6 agrees as crate owner and will make the keep-out name the kinds it admits. |
-| D1 | **Doorways to the planted ring** (the user's item 32 names "the sky terrace sections"; on GUST the roofed ring is the terrace the study draws). The stop is the SKY DECK, but the room has no view and the ring can't be reached. Cutting the warm prism reshapes a study piece, and a walkable ring makes a new fall edge about 1,600 studs round. | Open it, as one package with four owners: (a) b6 cuts four doorways, 14 wide by 12 high, one on each chamfer face of J, centred at a quarter point of the face, so the cut takes only the warm panel and clears the face's posts by about 6 (html 625; the main faces' middles carry brace feet, and the short ones a post), each in the portal design the user accepted for SKY GATE's terrace stops (item 23); (b) b6 completes the band's 5-high edge guard round the whole perimeter (b6 agreed by message: "If the user says yes, the cut and the guards are mine"; their parts are b6's to estimate and are not in my figure); (c) the ring gets updraft edges, the house's one jump-prevention measure (README section 32), from the updraft's owner, whom the director names; (d) I furnish the ring (section 5), placing against b6's tree rows and b7's garden detail. If the answer is no, the room stays sealed and section 5 drops (956 parts, 12 Lights). |
+| D1 | **Doorways to the planted ring** (the user's item 32 names "the sky terrace sections"; on GUST the roofed ring is the terrace the study draws). The stop is the SKY DECK, but the room has no view and the ring can't be reached. Cutting the warm prism reshapes a study piece, and a walkable ring makes a new fall edge about 1,600 studs round. | Open it, as one package with four owners: (a) b6 cuts four doorways, 14 wide by 12 high (the accepted portal's size, not the restaurant's 10-high doors), one on each chamfer face of J, centred at a quarter point of the face, so the cut takes only the warm panel and clears the face's posts by about 6 (html 625; the main faces' middles carry brace feet, and the short ones a post), each in the portal design the user accepted for SKY GATE's terrace stops (item 23); (b) b6 completes the band's 5-high edge guard round the whole perimeter (b6 agreed by message: "If the user says yes, the cut and the guards are mine"; their parts are b6's to estimate and are not in my figure); (c) the ring gets updraft edges, the house's one jump-prevention measure (README section 32), from the updraft's owner, whom the director names; (d) I furnish the ring (section 5), placing against b6's tree rows and b7's garden detail. The ring's walk is a garden path, not a primary route: 9.7 clear between J's posts (which stand 2.3 out from the face) and the trunks' line at 12, above the 6 an aisle needs and under a primary route's 12, since the study fixes both lines. If the answer is no, the room stays sealed and section 5 drops (956 parts, 12 Lights). |
 | D2 | **One level.** The study's bronze ring at mid-height is commented "the floor between the storey's two levels" (html 619). It draws no interior. | One floor at 2,001 under the full 91, as the restaurant's main floor is one volume with rafts. No mezzanine. |
-| D3 | **Signs.** The floor needs a directory at the lift and a name at each zone (the restaurant has its wordmark, directory board and table numbers). Rows carry no SurfaceGui today; b6's word to the six builders is to put signs to the director as an open item, "not a workaround", so this plan builds no letters from parts. | The director assigns the sign rows (`seoul-core`, b5's, plus the Luau reader) as their own item. When rows can carry text I add the carriers (a directory board in the court, a brass plate on a post at each zone, 49 parts, inside my asked share but in no total below) in screen spacing (`Kit.Display`). Until then the floor has no signs, which I report as a placeholder. |
+| D3 | **Signs.** The floor needs a directory at the lift and a name at each zone (the restaurant has its wordmark, directory board and table numbers). Rows carry no SurfaceGui today; b6's word to the six builders is to put signs to the director as an open item, "not a workaround", so this plan builds no letters from parts. | The director assigns the sign rows (`seoul-core`, b5's, plus the Luau reader) as their own item. When rows can carry text I add the carriers (a directory board in the court, a brass plate on a post at each zone: 9 parts for the board and 5 for each of the 8 plates, 49 in all, inside my asked share but in no total below) in screen spacing (`Kit.Display`). Until then the floor has no signs, which I report as a placeholder. |
 | D4 | **Visible light fixtures** (a house rule, not the study). README section 9 allows hoods and pendants, "a few small brass lamps" and the main floor's one hanji lantern as visible fixtures, and keeps chandeliers to UMBRA. A 91-high hall has no low ceiling to hide light in. | No chandeliers. Hidden light on the rafts (spots and a cove each), in the lining, under counters and screens. Visible: hooded pendants over the bar, card tables and pool tables; one small brass lamp per lounge group, as the bar lounge has one per booth (45: 12 clusters, 10 sofa groups, 13 wing-chair pairs, 6 booths, 4 banquette sides); a lantern in each of the 4 cabanas; and the court's cloud of 60 hanji lanterns (12 Lights among them). If the answer is no, the lamps and the cloud go, and the rafts' spots carry the zones. |
 
 Additions the study doesn't draw (item 20, "added for the game"): everything in sections 4 and 5. None moves, resizes
@@ -49,14 +49,15 @@ or hides a study piece from outside: the lining stands inside the warm panels, w
 
 **GUST SKY DECK, a sky lounge for adults**: one hall under the 91-stud roof, zoned the way the restaurant's main floor
 is (README section 3: "Dining zones are defined by floating oak-slat rafts"), with oak rafts at +24 over each zone.
-Quiet future, one warm light colour, hidden architectural light (README sections 1 and 9). GUST's signature metal is
+Quiet future, one warm light colour (fire, the house's one exception, in the seokdeung and cabana lanterns), hidden
+architectural light (README sections 1 and 9). GUST's signature metal is
 titanium (item 19); brass stays the thin-line trim.
 
 The layout is drawn in J's own frame: u along its long axis, v across, the tower axis at (0, 0).
 
 | Place | Where (u, v) | What it is |
 |---|---|---|
-| Arrival court | a circle of radius 50 round the axis | The lift shell (b6's), a 12-wide ring round it (to radius 34.7 for the provisional 30 x 34 shell), the concierge desk (20 x 5, set tangent beyond the ring, 15.7 from the provisional shell, 75 degrees round from the mouth and clear of its 12-wide walk), three maples in planters, a cloud of 60 hanji lanterns hung through the height over it |
+| Arrival court | a circle of radius 50 round the axis | The lift shell (b6's), a 12-wide ring round it (to radius 34.7 for the provisional 30 x 34 shell), the concierge desk (20 x 5, set tangent beyond the ring, 15.7 from the provisional shell, 75 degrees round from the mouth and clear of its 12-wide walk), three maples in planters, a cloud of 60 hanji lanterns hung from the ceiling beams over it, the lowest at +30 (above the rafts' line and any walker), none over the lift shell's footprint or within 2 of it |
 | Long avenue, cross avenue | v -7 to 7; u -7 to 7 | Two 14-wide primary routes from the court to the promenade at the four main faces |
 | Promenade | 4 to 16 inside every face | A 12-wide primary route round the whole room, along the lining's bench niches, passing the four doorways of D1 |
 | Bar | u 10 to 104, v 10 to 146 | An island bar (60 x 24 with a staff well, 28 stools), high-tops, cocktail groups, sofas |
@@ -66,8 +67,8 @@ The layout is drawn in J's own frame: u along its long axis, v across, the tower
 | Garden court | u -104 to -10, v -146 to -10 | A reflecting pool, maples, stone benches, cabanas, loungers |
 | Tea house | u -201 to -110, v -146 to -10 | A raised oak platform, 80 x 100, one 1-stud riser up, with 20 sobans and floor cushions; byeongpung, slat screens and sideboards along its two outer rims (away from the avenue and from the garden court); entered by a 12-wide step on its avenue side and a 6-wide step on its garden-court side; a tea counter beyond its far side, toward the promenade |
 | Games | u 10 to 104, v -146 to -10 | Card tables, pool tables, baduk tables, a service bar |
-| Private rooms | u 110 to 201, v -146 to -10 | Four screened rooms (26 x 22, ceilings at 14, no raft over them, each with an 8-wide door onto the 14-wide corridor between them), a restroom block (two 6-wide doors onto a 12-wide corridor), a waiting group |
-| The ring (D1 only) | 30 wide round J | 12 oak benches in the strip 20 to 23 from J, at the edge posts' mid-spans; 8 telescopes at the post line; 12 seokdeung, three by each doorway; the route is the 12 next to J, where the study puts no trunk |
+| Private rooms | u 110 to 201, v -146 to -10 | Four screened rooms (26 x 22, ceilings at 14, no raft over them, each with an 8-wide, 10-high doorway onto the 14-wide corridor between them), a restroom block (two 6-wide, 10-high doorways onto a 12-wide corridor), a waiting group |
+| The ring (D1 only) | 30 wide round J | 12 oak benches in the strip 20 to 23 from J, at the edge posts' mid-spans; 8 telescopes at the post line; 12 seokdeung, three by each doorway, also in the 20 to 23 strip; the walk is the 9.7 between J's posts and the trunks' line, where the study puts no trunk |
 
 **Clearances (README section 4), held by construction:** the avenues, the court ring, the promenade and the mouth's
 12-wide walk are reserved first; every group is placed against them. The render shows every group, the rafts, the room doors and the bench niches. On the drawn layout (175 groups): least gap
@@ -98,14 +99,17 @@ has no counterpart for, estimated from its nearest kin.
 | Hanging scrolls on the lining | 8 x 58 | 464 | `Props.frame` scroll 58 |
 | Service stations built into lining bays (sideboard, ware) | 8 x 64 | 512 | service station 19 plus 45 ware |
 | Floor finish 0.2 over the slab: 16 x 16 warm-stone tiles on the routes and court (about 134), oak-board and black-stone fields in the zones (about 395), brass inlay lines at the avenues' edges and the court's ring (about 60), thresholds | | 650 | `Surfaces.tileField` (HWA's 16 x 16 tiles), `boards` |
-| Ceiling at +91: oak beams at 32 both ways (23), a coffer panel and four reveal lines in each of the 140 cells (700), hidden cove lines (37) | | 760 | UMBRA's coffers: 136 parts for 16 coffers (`cofferReveals`), `Fitout.cove` |
+| Ceiling under the roof slab: oak beams at 32 both ways, their tops against the slab's underside at +91 (a declared contact, the face buried) (23); a coffer panel set 2 below the slab and four reveal lines in each of the 140 cells, so no face lies in the slab's plane (700); hidden cove lines (37) | | 760 | UMBRA's coffers: 136 parts for 16 coffers (`cofferReveals`), `Fitout.cove` |
 | Lantern cloud over the court: 60 hanji lanterns on rods | 60 x 4 | 240 | the main floor's hanji lantern (light inside paper) |
 | Court: concierge desk 20 long (counter 72, back shelf 22, props 30), 3 planters (108), floor inlay (40) | | 272 | `Fitout.barCounter` 3.6 per stud; `Hall.planter` 36 |
 | **Construction total** | | **6,238** | |
 
 Doors and frames are in the private rooms and the restroom block (below) and, with D1, b6's four portals. At each
 doorway the lining's bay is a door bay: b6's portal stands in the warm panel, and the jambs, head and threshold
-through the lining's 4 of depth are mine, in place of that bay's slat screen and within its 56 parts. Rails: the
+through the lining's 4 of depth are mine, in place of that bay's slat screen and within its 56 parts. The 20 niche bays are also counted at the full 56 although
+a niche replaces part of the bay's screen, so the lining's figure is high by up to about 800. Each private-room and
+restroom doorway has its frame and a screen leaf built parked open; they don't move, because the house's `DoorSwing`
+works on `Dalbit.Building` only (open item 5). Rails: the
 brass foot rails of the bar, ledges and counters; the ring's guard is b6's. Screens: the lining's slat screens, the
 tea house's byeongpung and slat screens, the rooms' kumiko fronts.
 
@@ -228,13 +232,13 @@ A raft's uplight is counted in section 6, not in the zone totals. The island bar
 | Inside each doorway: two slat screens and a mat | 4 x 40 | 160 | `Fitout.slatScreen` 15 |
 | **Ring total** | | **956** | |
 
-The edge posts stand 23.5 to 26.5 from J (html 615 to 617) and the benches stop at 23, each at a mid-span between
+The edge posts stand 23.5 to 26.5 from J (html 615 to 617) and the benches and seokdeung stop at 23, each at a mid-span between
 two posts (about 30 from either). The trees' trunks stand 12 to 20 from J, but their crowns (radius 6 to 12) reach over
 the route and the bench strip, and b7 adds soil rings and shrubs. So the ring's pieces are placed keep-out first: each
-of b6's tree rows and b7's rows reserves its trunk, soil ring, shrubs and any crown lower than a door's 10; the route
-(12 wide next to J) and each piece are placed against those volumes, and a bench whose mid-span is taken moves to the
+of b6's tree rows and b7's rows reserves its trunk, soil ring, shrubs and any crown lower than the doorways' 12; the walk
+(from J's posts to the trunks' line) and each piece are placed against those volumes, and a bench whose mid-span is taken moves to the
 next free one. The counts above are therefore the most the ring takes. To be checked with b6 before the build: that
-its trees leave 10 of headroom over the 12 next to J; if they don't, the route can't hold and D1 goes back to the
+its trees leave 12 of headroom over the walk; if they don't, the walk can't hold and D1 goes back to the
 director before anything is cut.
 
 ## 6. Part estimate, Lights and share
@@ -288,7 +292,8 @@ director before anything is cut.
 ## 8. Files I'd add
 
 - `tools/rs/seoul-facades/src/game/fitout/gust_sky.rs` and `gust_sky/`: `frame.rs` (J's frame and the reserved
-  volumes: lobby and shell, the mouth's walk, avenues, court, promenade, doorways, raft headroom), `layout.rs` (the
+  volumes: lobby and shell up to the ceiling, the mouth's walk, avenues, court, promenade, doorways, 10 of headroom
+  under every raft, and 30 under the lantern cloud), `layout.rs` (the
   placement table of section 4, the render's), `lining.rs`, `ceiling.rs`, `floor.rs`, `court.rs`, one file per zone
   (`bar.rs`, `listening.rs`, `lounge.rs`, `library.rs`, `garden.rs`, `tea.rs`, `games.rs`, `rooms.rs`), `ring.rs`,
   `lights.rs`, and `check.rs` (local, blocking: inside J, the reserved volumes clear, 6 between groups, and README section 4's
@@ -305,5 +310,7 @@ one fingerprinted element per zone; local checks as assertions; only a visible f
 1. D0 to D4 above; within D1, the updraft edges' owner.
 2. The shared furniture kit and its owner.
 3. A sound zone or ambience for the floor (no owner).
-4. From b6, pending: the lobby mouth's side, the shell's size and its top (b6's seam message says floor to the storey's
+5. Working door leaves for the private rooms and restrooms: built parked open; moving ones need `DoorSwing` to serve
+   `DalbitSeoul`, which has no owner in this plan. Proposed: leave them parked open.
+6. From b6, pending: the lobby mouth's side, the shell's size and its top (b6's seam message says floor to the storey's
    ceiling; nothing of mine closes a gap over it) (the court's ring, desk and planters move with them); whether the ring's edge guard runs the whole perimeter.
