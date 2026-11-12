@@ -791,6 +791,17 @@ local function start(opts: any?): any
 		},
 		["./VenueDance"] = VenueDance,
 		["./VenueFloor"] = VenueFloor,
+		-- the stadium's door pass (its own test is stadiumdoors.luau): here every walk runs unheld
+		["./StadiumDoorPass"] = {
+			new = function(): any
+				return {
+					walk = function(_: any, _: any, run: () -> boolean): boolean
+						return run()
+					end,
+					stop = function() end,
+				}
+			end,
+		},
 		["./DjMix"] = DjMix,
 		["./DjRoster"] = DjRoster,
 		["./DjSwapRoute"] = DjSwapRoute,
