@@ -611,7 +611,9 @@ dependencies = [
  "pyrandom",
  "pysource",
  "seoul-core",
+ "seoul-towers",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
