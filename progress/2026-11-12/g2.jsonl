@@ -194,3 +194,4 @@
 {"id":"g2:240","writer":"g2","seq":240,"t":"2026-11-12T05:49:30.576Z","task":"g2:outofarea","kind":"done","result":"pass","sha":"8e4ba9f26"}
 {"id":"g2:241","writer":"g2","seq":241,"t":"2026-11-12T05:50:08.133Z","task":"g2:fontmetrics","kind":"start","owner":"g2","title":"brief 61 item 186.2: HudFontMetrics","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/fontmetrics","branch":"g2-fontmetrics","host_pid":69344}
 {"id":"g2:242","writer":"g2","seq":242,"t":"2026-11-12T05:50:13.247Z","task":"g2:groups","kind":"done","result":"pass","sha":"172644f86"}
+{"id":"g2:243","writer":"g2","seq":243,"t":"2026-11-12T05:51:32.908Z","task":"g2:railhide","kind":"start","owner":"g2","title":"item 186.1: one phone rail rule","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":82705}
