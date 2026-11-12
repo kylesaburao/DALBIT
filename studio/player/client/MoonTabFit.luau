@@ -11,8 +11,8 @@
 -- flex: 1 columns); where a group's content is wider than that share, each group is its content's width and an equal
 -- share of the line's spare width instead, so no group is ever narrower than its content. A group wider than the room
 -- stands alone on its line, narrowed to the room (its flexible column gives way).
--- Compact: the tab's declared columns (each a list of its groups, the phone boards' own: MoonStatsTab's and
--- MoonEventsTab's tables, GOALS one column) stand `gap` apart, each the room's equal share, its groups stacked down it
+-- Compact: the tab's declared columns (each a list of its groups, the phone boards' own: MoonContentRules.Compact's
+-- and MoonGoalsGrid.Compact's) stand `gap` apart, each the room's equal share, its groups stacked down it
 -- `gap` apart at the column's width. Where a column's widest group is wider than the share, every group stands in one
 -- column instead, in the table's order, each the room's width.
 --   MoonTabFit.lines(widths, room, gap) -> { { number } }   the groups' indices by wide line
@@ -32,6 +32,10 @@
 --   MoonTabFit.dataRoom(room, T) -> Room   a data tab's room (STATS, EVENTS: item 189.2): wide, no wider than the
 --       room's floor (with none yet, HeaderMinWidth inside PanelPadding), so the panel keeps the header's width and the
 --       tab row never moves; compact, the room as it is
+--   MoonTabFit.clearRoom(room, clear) -> Room   the room a scrolling tab's content stands in (STATS, EVENTS, GOALS):
+--       compact, the room less `clear` at its right (the phone boards' clear between the content and the scroll bar or
+--       panel edge, Kit.Display.SectionGap), so the content ends that far in from the body's right; wide, the room as
+--       it is
 --   MoonTabFit.firstRoom(mode, panelW, bodyH, T) -> Room   the body's room before the panel has laid a tab out in this
 --       mode: wide, the widest panel's (PanelWidthMax) inside PanelPadding by PanelHeightFull less PanelChrome; compact,
 --       the panel's width (panelW) inside CompactPadding by its body (bodyH). The tab is drawn again once laid out
@@ -260,6 +264,13 @@ function MoonTabFit.dataRoom(room: Room, T: RoomTokens): Room
 	local floor = room.floor
 	local w = if floor ~= nil then floor else T.HeaderMinWidth - 2 * T.PanelPadding
 	return MoonTabFit.room(room.mode, math.min(room.width, w), room.height, floor)
+end
+
+function MoonTabFit.clearRoom(room: Room, clear: number): Room
+	if room.mode ~= COMPACT then
+		return room
+	end
+	return MoonTabFit.room(room.mode, room.width - clear, room.height, room.floor)
 end
 
 function MoonTabFit.firstRoom(mode: MoonLayout.Mode, panelW: number, bodyH: number, T: RoomTokens): Room
