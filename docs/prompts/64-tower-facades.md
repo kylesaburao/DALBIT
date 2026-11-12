@@ -280,6 +280,11 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
        service-lift group (shaft, landing, lobby and passage C's start) is re-placed clear of the door at full width,
        which needs Below's corridor fit-out ported to Rust and a new position rule (b5); item 30's MOONLIGHT turn waits
        for it. Not chosen: the folded leaf (about 15.2 clear) or a lobby under LOBBY 12.
+       **The new place** (b5's rule: one node with every door zone, the hall, core, columns, jambs, stair cut and B1
+       blocks as keep-outs; the first of keep, slide along the lift's axis, or a 1-stud search that clears all; NEEDLE
+       unchanged by construction): GUST's group moves about 38 west and 25 north, beside the stair, 36 behind door 3's
+       glass, lobby 12, Passage C's gallery end unchanged. The user: "Accept the new spot": the accepted drawing's GUST
+       shaft casing (`facade-3d.html` shafts.gust) moves with the shaft. Provisional until b6's GUST hall fact confirms it.
        6. **SKY GATE's terrace sides** (item 14's "the low stacked-stone terraces"; the study's lawns cover the stone
           bodies, so every side reads as lawn): "Face them in stone": a thin coursed-stone facing on each lawn terrace's
           exposed side, lawn tops and every drawn piece unchanged (b7's G1).
