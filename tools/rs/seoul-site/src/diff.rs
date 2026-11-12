@@ -11,8 +11,9 @@
 //!   on the joined basis, its raw counts beside (s8-notes: chunk-boundary joins).
 //! - **Causes** are plandiff's named cases ([`Causes`]): [`NE_STAIR_INPUT`], the box over both sides' north-east
 //!   stair head grown by the frame kerb and a joint; [`RAMP_NORTH_END`], the band along the ramp opening's north edge
-//!   grown the same. Page-rounded inputs move a part by a lattice step, under `MOVE_TOL` and `SIZE_TOL`, so they are
-//!   never listed.
+//!   grown the same. A part a page-rounded input moves by a lattice step is under `MOVE_TOL` and `SIZE_TOL`, so it is
+//!   not listed; one whose cut the rounding tips is (the ramp's north end). Causes are by place: a change whose part
+//!   meets a cause's box carries it, its shift unchecked.
 //! - **Former ACCEPT regions**: one region group ([`FORMER_ACCEPT`]), its elements and boxes the caller's (empty by
 //!   default: the Site's Python has no `ACCEPT_*` give-ups).
 //! - The text report leads with the [`UNEXPLAINED`] count, the changes in no case and no region group, with each
@@ -67,7 +68,7 @@ lattice-rounded opening tips which of them overlap it (S6)";
 pub const UNEXPLAINED: &str = "UNEXPLAINED";
 /// The notes the head prints for the causes no case carries.
 const NOTES: [&str; 2] = [
-    "page-rounded inputs move a part by a lattice step, under MOVE_TOL and SIZE_TOL: never listed",
+    "a part a page-rounded input moves by a lattice step is under MOVE_TOL and SIZE_TOL: not listed",
     "chunk-boundary joins: the join is on, so a run the Python split across chunk models counts once (raw beside)",
 ];
 
@@ -206,7 +207,7 @@ pub fn report(page: &DecodedSection, built: &DecodedSection, causes: &Causes) ->
     Ok(SiteDiff { diff })
 }
 
-/// The named causes' boxes, each over the section's height (both sides' parts); none when a side has no parts.
+/// The named causes' boxes, each over the section's height (both sides' parts); none when neither side has parts.
 fn cases(page: &DecodedSection, built: &DecodedSection, causes: &Causes) -> Result<Vec<Case>, DiffError> {
     let all: Vec<Part> = page.rows.parts.iter().chain(&built.rows.parts).cloned().collect();
     if all.is_empty() {
