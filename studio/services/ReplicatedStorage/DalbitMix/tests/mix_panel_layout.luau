@@ -13,6 +13,8 @@ local MixPanelFit = require("../MixPanelFit")
 local MixPanelLayout = require("../MixPanelLayout")
 local MixPanelNames = require("../MixPanelNames")
 local MixPanelPieces = require("../MixPanelPieces")
+local MixPanelText = require("../../../../player/client/MixPanelText")
+local MixVenueNames = require("../MixVenueNames")
 
 local Element, DeckPart, ChannelPart = MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.ChannelPart
 local Tab, Mode, InputKind, Kind = MixPanelNames.Tab, MixPanelNames.Mode, MixPanelNames.InputKind, MixPanelNames.Kind
@@ -1253,6 +1255,71 @@ test("jog: the full panel's jog is Kit.Display.JogSize at scale 1, as on the Mai
 	end
 	-- failure caught: the full panel's jog drawn smaller than the board's (item 156's board check: 136 for 142)
 end)
+
+-- the header's title input as MixPanel.client passes it: its words and MixPanelText's width on the Title row's tone
+local ROW_TEXT = MixPanelText.new(MixPanelNames.Tone)
+local function titleOf(words: string): MixPanelLayout.Title
+	return {
+		words = words,
+		width = ROW_TEXT.width(MixPanelNames.Tone.Value, words, function(tier: string): number
+			return DISPLAY[DISPLAY["Tier" .. tier .. "Size"] .. "TextSize"]
+		end),
+	}
+end
+
+local function withTitle(case: Case, title: MixPanelLayout.Title?): Result
+	return MixPanelLayout.compute({
+		safe = case.safe,
+		viewport = { w = case.w, h = case.h },
+		kind = case.kind,
+		display = DISPLAY,
+		open = true,
+		tab = Tab.DeckA,
+		moreOpen = false,
+		title = title,
+	})
+end
+
+test(
+	"header title: the hall's layout is the same with its title as without; HANMADANG DECKS grows its row, clear of SONG and HYPE",
+	function()
+		local hall, venue = titleOf(MixNames.Words.PanelTitle), titleOf(MixVenueNames.PanelTitle.Hanmadang)
+		for _, case in CASES do
+			local bare, withHall, withVenue = withTitle(case, nil), withTitle(case, hall), withTitle(case, venue)
+			for name, entry in bare.elements do
+				local other = withHall.elements[name]
+				expect(other ~= nil, `{case.name}: {name} is gone with the hall's title`)
+				local a, b = entry.rect, other.rect
+				expect(
+					math.abs(a.x - b.x) < EPS
+						and math.abs(a.y - b.y) < EPS
+						and math.abs(a.w - b.w) < EPS
+						and math.abs(a.h - b.h) < EPS,
+					`{case.name}: {name} moves with the hall's title`
+				)
+			end
+			local row = withVenue.elements[Element.Title]
+			if withVenue.mode == Mode.Full then
+				local s = withVenue.scale
+				expect(
+					row ~= nil and row.text == venue.words,
+					`{case.name}: the title row doesn't carry the venue's title`
+				)
+				expect(
+					row.rect.w + EPS >= venue.width * s,
+					`{case.name}: the title row is {row.rect.w / s} px for {venue.width}`
+				)
+				local song, hype = withVenue.elements[Element.SongLabel], withVenue.elements[Element.Hype]
+				local cap = withVenue.elements[Element.Cap]
+				expect(row.rect.x + row.rect.w < song.rect.x, `{case.name}: the title row runs into SONG`)
+				expect(cap.rect.x + cap.rect.w < hype.rect.x, `{case.name}: TURN CAP runs into HYPE`)
+			else
+				expect(row == nil, `{case.name}: the tabs mode has a title row`)
+			end
+		end
+		-- failure caught: HANMADANG DECKS laid out in the hall's slot, which cut it to HANMADANG... (brief 61 g2 djplay2)
+	end
+)
 
 print(`{passed} passed, {#failed} failed`)
 if #failed > 0 then

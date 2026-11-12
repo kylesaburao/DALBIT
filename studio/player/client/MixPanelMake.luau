@@ -2,13 +2,14 @@
 -- MixPanelMake: makes each piece of the hall DJ panel once, by its laid out kind (MixPanelLayout's Entry): a knob (its glass
 -- dial, ring, mark, centre-click mark and Secondary label), a fader (its rail, its glass cap ringed Lit and its centre mark),
 -- a meter's cells, a graphic (a lane in a track well, a hairline rule), a button (a hot cue pad with MixPanelPads' inside, the DECKS disc
--- with its note), a jog (MixPanelJog), a text row in its tone and alignment, or a plate (the panel, an overlay, the tab
--- track's well). Roblox glue; every look value is Kit.Display's through HudLook, every text HudText's. MixPanelView places
--- and paints what it returns.
+-- with its note), a jog (MixPanelJog), a text row on its tone's tier (MixPanelMake.Text) in its alignment, or a plate (the
+-- panel, an overlay, the tab track's well). Roblox glue; every look value is Kit.Display's through HudLook, every text
+-- HudText's. MixPanelView places and paints what it returns, and fits each text row's words to its row.
 --   MixPanelMake.piece(name, entry, deps) -> Piece   deps: scope (a jog's), shown() (the panel shows), warn(reason) (once)
 --   MixPanelMake.radii() -> MixPanelPieces.Radii     the corner radii MixPanelPieces.corner reads (Kit.Display's, scale 1)
 --   MixPanelMake.align(label, entry)                 a text row's alignment for its entry, set again on each layout
 --   MixPanelMake.Child                               the named parts a control piece keeps (Dial, Rail, Handle)
+--   MixPanelMake.Text                                the text rows' tiers and fit (MixPanelText over MixPanelNames.Tone)
 -- Types: Piece, Deps. ModuleScript at ReplicatedStorage.DalbitPlayer.MixPanelMake. Mirror of
 -- studio/player/client/MixPanelMake.luau.
 local HudIcons = require("./HudIcons")
@@ -20,6 +21,7 @@ local MixPanelLayout = require("../DalbitMix/MixPanelLayout")
 local MixPanelNames = require("../DalbitMix/MixPanelNames")
 local MixPanelPads = require("./MixPanelPads")
 local MixPanelPieces = require("../DalbitMix/MixPanelPieces")
+local MixPanelText = require("./MixPanelText")
 local Scope = require("../DalbitShared/Scope")
 
 local Element, Kind, Role = MixPanelNames.Element, MixPanelNames.Kind, MixPanelNames.Role
@@ -55,7 +57,9 @@ export type Piece = {
 }
 export type Deps = { scope: Scope.Scope, shown: () -> boolean, warn: (string) -> () }
 
-local MixPanelMake = { Child = PIECE_CHILD }
+local ROW_TEXT = MixPanelText.new(Tone) -- each text row's tier by its tone, and its words' fit
+
+local MixPanelMake = { Child = PIECE_CHILD, Text = ROW_TEXT }
 
 local function glass(frame: GuiObject)
 	frame.BackgroundColor3 = HudLook.color(Name.Button)
@@ -232,15 +236,11 @@ function MixPanelMake.piece(name: string, entry: MixPanelLayout.Entry, deps: Dep
 		local jog = MixPanelJog.new(deps.scope, deps.shown)
 		return { frame = jog.frame, ring = jog.ring, jog = jog }
 	elseif k == Kind.Text then
-		-- one row: a long title is cut at its own field's end, never run into the next field
-		local label = HudText.new("TextLabel", nil, {
-			text = entry.text,
-			size = if entry.tone == Tone.Value then HudText.Size.Chip else HudText.Size.Label,
-			role = if entry.tone == Tone.Label then HudText.Role.Secondary else HudText.Role.Primary,
-		})
+		-- one row on its tone's tier: MixPanelView fits its words to the row (a tier down, then cut to whole words)
+		local look = HudLook.tier(ROW_TEXT.tier(entry.tone))
+		local opts: HudText.Options = { text = entry.text, size = look.size, role = look.role }
+		local label = HudText.new("TextLabel", nil, opts)
 		label.TextXAlignment = ALIGN[entry.align or Align.Left]
-		label.TextTruncate = Enum.TextTruncate.AtEnd
-		label.ClipsDescendants = true
 		return { frame = label, label = label, tone = entry.tone }
 	end
 	local frame = Instance.new("Frame")
