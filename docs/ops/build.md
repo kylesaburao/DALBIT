@@ -123,8 +123,12 @@ changing the template.
    `BuildVersion` where the root has none. That value is a plan version, so find
    its first commit with
    `git log --reverse --format=%h -S'version = "<value>"' -- studio/context/SeoulPlan.luau`.
-   A version doesn't change for a turn that changed only a constructor or Kit, so
-   a later turn's record of the live commit wins over it. Then
+   A version doesn't change for a turn that changed only a constructor or Kit, nor
+   when the Rust page writers regenerate a section's pages, so a later turn's record
+   of the live commit wins over it: the writer's report and the owner's area file.
+   Towers, Below and Stadium are live from a8927c925 (item 30's turn, 2026-11-12)
+   though their stamp reads an older version, until `apply` stamps the live commit
+   per section (b4's tooling item). Then
    `python3 studio/context/seoul_plan_diff.py <last-live-sha> <new> --chunks`
    lists the chunks the plan changed. Add what rows can't see: every constructor,
    Kit or `SeoulProductionSound` commit in
