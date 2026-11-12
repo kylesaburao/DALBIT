@@ -270,6 +270,17 @@ pub struct Lost {
     pub why: String,
 }
 
+/// One kerb strip `site.frames.main` laid round an owner (`Out.frames`): what the checks read.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct KerbFrame {
+    /// The owner it frames (`s5 ramp`, `s5 <opening>`, a head's name).
+    pub owner: String,
+    /// The side (0 west, 1 south, 2 east, 3 north).
+    pub side: u8,
+    /// The strip, `(cx, cy, hu, hv, yaw)` as the Python's rect tuple.
+    pub rect: [f64; 5],
+}
+
 /// What a fill or piece node exports besides its rows and keep-outs.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct FillFacts {
@@ -281,4 +292,6 @@ pub struct FillFacts {
     pub lost: Vec<Lost>,
     /// The yard link's x where the service heads' paths meet it (`s.yard_link_x`; set by `site.footpath.yard` only).
     pub yard_link_x: Option<f64>,
+    /// The kerb strips round the ramp, Below's openings and the heads (set by `site.frames.main` only).
+    pub frames: Vec<KerbFrame>,
 }
