@@ -24,8 +24,6 @@ use crate::game::ceiling::{SEAM_LAYER, ceiling};
 use crate::game::elements::{ElementMap, Floor, lift_path};
 use crate::game::fitout::pieces::PieceValues;
 use crate::game::fitout::{FitoutInputs, fitout};
-use crate::game::garden_fit::garden_fit;
-use crate::game::glazing::glazing;
 use crate::game::ground::check::walks;
 use crate::game::ground::places::Places;
 use crate::game::ground::{Ground, Inputs as GroundInputs, StoreyRule, StudyChange, layout};
@@ -35,8 +33,7 @@ use crate::game::planting::planting_against;
 use crate::game::rooms::rooms;
 use crate::game::seal::{SealBlock, seal};
 use crate::game::show::{ShowKit, ShowOut, ShowRole, show_sampled};
-use crate::game::trim::trim;
-use crate::game::{DetailInputs, GameLight, GameOut, GameRow, GameSign};
+use crate::game::{DetailInputs, GameLight, GameOut, GameRow, GameSign, detail_pass};
 use crate::lower::{Coplanar, Lowered, MapReport, PartRow, Placement, lower_against};
 use crate::names::{ElementId, ElementPart, Mat, StudyTower};
 use crate::page::hooks::Hook;
@@ -336,7 +333,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         }
         out.merge(painting);
     }
-    // The detail pass: each package's rows in elements of its own kind, placed against every row made so far.
+    // The detail pass: each package's rows in elements of its own kind, placed against every row made before it.
     let detail = {
         let fixed: Vec<&PartRow> = out.rows.values().flatten().map(|r| &r.part).collect();
         let inputs = DetailInputs {
@@ -347,10 +344,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
             stops: &ground.stops,
             coplanar: inputs.coplanar,
         };
-        let mut detail = glazing(&inputs)?;
-        detail.merge(garden_fit(&inputs)?);
-        detail.merge(trim(&inputs)?);
-        detail
+        detail_pass(&inputs)?
     };
     out.merge(detail);
     // The fit-out: each of the tower's packages' rows in its own stops' Fitout elements.

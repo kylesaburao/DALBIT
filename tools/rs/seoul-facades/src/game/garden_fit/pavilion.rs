@@ -16,6 +16,7 @@ use geom::Vec3;
 
 use super::{FLAGS, Fit, LANTERN_KIND, SOLID, THIN};
 use crate::game::RowFlags;
+use crate::game::layers::DetailLayer;
 use crate::game::park::jeongja::Frame;
 use crate::game::park::solids::Local;
 use crate::game::park::{ParkBox, park_boxes};
@@ -105,7 +106,7 @@ pub fn pavilion(fit: &mut Fit<'_>) -> crate::Result<()> {
             let y = under - lh / 2.0;
             let beam = Local::bar(point(k, side, -half, y), point(k, side, half, y), [lw, lh]);
             if let Some(beam) = beam {
-                fit.add(host, beam, oak.clone(), FLAGS);
+                fit.add(host, beam, oak.clone(), FLAGS, DetailLayer::Fitting)?;
             }
             let [bl, bh, bw] = BRACKET.map(|v| v * PS);
             for end in [-1.0, 1.0] {
@@ -113,7 +114,7 @@ pub fn pavilion(fit: &mut Fit<'_>) -> crate::Result<()> {
                 let y = under - lh - bh / 2.0;
                 let bracket = Local::bar(point(k, side, from, y), point(k, side, from - end * bl, y), [bw, bh]);
                 if let Some(bracket) = bracket {
-                    fit.add(host, bracket, oak.clone(), FLAGS);
+                    fit.add(host, bracket, oak.clone(), FLAGS, DetailLayer::Fitting)?;
                 }
             }
         }
@@ -144,7 +145,7 @@ pub fn pavilion(fit: &mut Fit<'_>) -> crate::Result<()> {
                 for top in tops {
                     let y = top - rail_w / 2.0;
                     if let Some(rail) = Local::bar(point(k, side, a, y), point(k, side, b, y), [rail_w, rail_w]) {
-                        fit.add(host, rail, oak.clone(), SOLID);
+                        fit.add(host, rail, oak.clone(), SOLID, DetailLayer::Fitting)?;
                     }
                 }
                 // A baluster the railing's height at each station, between the low rail and the top rail.
@@ -154,7 +155,7 @@ pub fn pavilion(fit: &mut Fit<'_>) -> crate::Result<()> {
                     let (y0, y1) = (tops[2], tops[0] - rail_w);
                     let mid = point(k, side, d, (y0 + y1) / 2.0);
                     let baluster = Local::turned(mid, 0.0, [bal_w, bal_w, y1 - y0]);
-                    fit.add(host, baluster, oak.clone(), FLAGS);
+                    fit.add(host, baluster, oak.clone(), FLAGS, DetailLayer::Fitting)?;
                     d += pitch;
                 }
             }
@@ -175,20 +176,21 @@ pub fn pavilion(fit: &mut Fit<'_>) -> crate::Result<()> {
         let (x, z) = (c[0] - (c[0] - cx).signum() * inset, c[2] - (c[2] - cz).signum() * inset);
         let at = |y: f64| Vec3::new(x, y, z);
         let cord = Local::turned(at(under - drop / 2.0), 0.0, [THIN, THIN, drop]);
-        fit.add(host, cord, oak.clone(), FLAGS);
+        fit.add(host, cord, oak.clone(), FLAGS, DetailLayer::Fitting)?;
         let top = under - drop;
         fit.add(
             host,
             Local::turned(at(top - cap / 2.0), 0.0, [w, w, cap]),
             oak.clone(),
             FLAGS,
-        );
+            DetailLayer::Fitting,
+        )?;
         let body = Local::turned(at(top - cap - h / 2.0), 0.0, [w, w, h]);
-        if let Some(body) = fit.add(host, body, paper.clone(), FLAGS) {
+        if let Some(body) = fit.add(host, body, paper.clone(), FLAGS, DetailLayer::Fitting)? {
             fit.light(body, LANTERN_KIND, "");
         }
         let foot = Local::turned(at(top - cap - h - cap / 2.0), 0.0, [w, w, cap]);
-        fit.add(host, foot, oak.clone(), FLAGS);
+        fit.add(host, foot, oak.clone(), FLAGS, DetailLayer::Fitting)?;
     }
 
     // The tea set on the centre block, and a cushion on each side of it.
@@ -197,20 +199,20 @@ pub fn pavilion(fit: &mut Fit<'_>) -> crate::Result<()> {
     let mid = block.centre();
     let [tl, tt, tw] = TRAY;
     let tray = Local::turned(Vec3::new(mid[0], top + tt / 2.0, mid[2]), 0.0, [tl, tw, tt]);
-    fit.add(block.tag, tray, oak.clone(), FLAGS);
+    fit.add(block.tag, tray, oak.clone(), FLAGS, DetailLayer::Fitting)?;
     let on_tray = top + tt;
     let pot = Local::disc(
         Vec3::new(mid[0] - tl / 4.0, on_tray + POT[1] / 2.0, mid[2]),
         POT[0],
         POT[1],
     );
-    fit.add(block.tag, pot, fit.finish(Mat::Giwa), FLAGS);
+    fit.add(block.tag, pot, fit.finish(Mat::Giwa), FLAGS, DetailLayer::Fitting)?;
     let cup = Local::disc(
         Vec3::new(mid[0] + tl / 4.0, on_tray + CUP[1] / 2.0, mid[2]),
         CUP[0],
         CUP[1],
     );
-    fit.add(block.tag, cup, fit.finish(Mat::Hanji), FLAGS);
+    fit.add(block.tag, cup, fit.finish(Mat::Hanji), FLAGS, DetailLayer::Fitting)?;
     let fabric = fit.finish(Mat::Canopy);
     let [side, tall] = CUSHION.map(|v| v * PS);
     let half = (block.hi[0] - block.lo[0]).max(block.hi[2] - block.lo[2]) / 2.0;
@@ -223,7 +225,8 @@ pub fn pavilion(fit: &mut Fit<'_>) -> crate::Result<()> {
             Local::facing(centre, -out, [side, side, tall]),
             fabric.clone(),
             CUSHION_FLAGS,
-        );
+            DetailLayer::Seat,
+        )?;
     }
     fit.mark("G4 jeongja fittings");
     Ok(())

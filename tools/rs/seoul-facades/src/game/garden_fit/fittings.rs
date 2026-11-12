@@ -18,8 +18,9 @@ use geom::Vec3;
 use geom::frame::{RowAngles, row_rotation};
 use seoul_core::rows::Shape;
 
-use super::{FLAGS, FRONT, Fit, SEAT, SOLID, STEP_KIND, THIN, seat_finish};
+use super::{FLAGS, FRONT, Fit, SEAT, SOLID, STEP_KIND, THIN, no_host, seat_finish};
 use crate::Result;
+use crate::game::layers::DetailLayer;
 use crate::game::park::solids::Local;
 use crate::game::park::{ParkBox, park_boxes};
 use crate::lower::limits::EPS;
@@ -72,13 +73,13 @@ const UP: usize = 1;
 /// The park's fittings.
 pub fn fittings(fit: &mut Fit<'_>) -> Result<()> {
     let boxes = park_boxes(fit.inputs.t);
-    guard_posts(fit, &boxes);
+    guard_posts(fit, &boxes)?;
     seating_wall(fit, &boxes)?;
     fit.mark("G6 guard posts and seating wall");
-    scopes(fit, &boxes);
-    plates(fit, &boxes);
+    scopes(fit, &boxes)?;
+    plates(fit, &boxes)?;
     fit.mark("G7 telescopes and plates");
-    stairs(fit, &boxes);
+    stairs(fit, &boxes)?;
     fit.mark("G8 nosings and step lights");
     Ok(())
 }
@@ -98,7 +99,7 @@ fn other(k: usize) -> usize {
 }
 
 /// G6: the posts on the glass guards.
-fn guard_posts(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
+fn guard_posts(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
     let steel = fit.finish(Mat::Dark);
     for glass in pick(boxes, site::GUARDS, Mat::Bglass) {
         let (k, mid) = (long_axis(glass), glass.centre());
@@ -108,7 +109,7 @@ fn guard_posts(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
             pick(boxes, site::GUARDS, Mat::Dark).find(same),
             pick(boxes, site::GUARDS, Mat::SigRail).find(same),
         ) else {
-            continue;
+            return Err(no_host(glass.tag).into());
         };
         let (foot, head) = (kerb.top(), rail.lo[UP]);
         let step = (glass.hi[k] - glass.lo[k]) / f64::from(GUARD_POSTS);
@@ -121,9 +122,10 @@ fn guard_posts(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
                 [GUARD_POST[1], GUARD_POST[0], head - foot]
             };
             let post = Local::turned(Vec3::new(c[0], c[1], c[2]), 0.0, size);
-            fit.add(glass.tag, post, steel.clone(), FLAGS);
+            fit.add(glass.tag, post, steel.clone(), FLAGS, DetailLayer::Fitting)?;
         }
     }
+    Ok(())
 }
 
 /// The seating wall: where it stands, in the study's frame.
@@ -209,13 +211,15 @@ pub(super) fn bench_seat(fit: &Fit<'_>) -> Result<Option<[f64; 2]>> {
 
 /// G6: the seating wall and its Seats.
 fn seating_wall(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
-    let (Some(wall), Some([pitch, seat_t])) = (SeatingWall::of(boxes), bench_seat(fit)?) else {
+    let Some(wall) = SeatingWall::of(boxes) else {
         return Ok(());
     };
+    // The wall's Seats take the park benches' pitch and thickness: their rows must be there.
+    let [pitch, seat_t] = bench_seat(fit)?.ok_or_else(|| no_host(wall.bed.tag))?;
     let (lo, mut hi) = (wall.lo, wall.hi);
     hi[UP] -= seat_t;
     let stone = fit.finish(Mat::Stone);
-    fit.add(wall.bed.tag, Local::upright(lo, hi), stone, SOLID);
+    fit.add(wall.bed.tag, Local::upright(lo, hi), stone, SOLID, DetailLayer::Fitting)?;
     let len = wall.hi[wall.run] - wall.lo[wall.run];
     let n = (len / pitch).floor().max(1.0);
     let step = len / n;
@@ -233,13 +237,13 @@ fn seating_wall(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
             Vec3::new(fx, fy, fz),
             [step, depth, seat_t],
         );
-        fit.add(wall.bed.tag, seat, invisible.clone(), SEAT);
+        fit.add(wall.bed.tag, seat, invisible.clone(), SEAT, DetailLayer::Seat)?;
     }
     Ok(())
 }
 
 /// G7: the telescopes' detail.
-fn scopes(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
+fn scopes(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
     let (steel, brass) = (fit.finish(Mat::Dark), fit.finish(Mat::Rail));
     let posts: Vec<&ParkBox> = boxes.iter().filter(|b| b.site() == site::SCOPE_POSTS).collect();
     let heads: Vec<&ParkBox> = boxes.iter().filter(|b| b.site() == site::SCOPE_HEADS).collect();
@@ -252,7 +256,8 @@ fn scopes(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
             Local::turned(foot, 0.0, [base, base, base_t]),
             steel.clone(),
             FLAGS,
-        );
+            DetailLayer::Fitting,
+        )?;
         let k = long_axis(head);
         let across = other(k);
         let [along, wide, tall] = SCOPE_YOKE.map(|v| v * PS);
@@ -261,8 +266,9 @@ fn scopes(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
         } else {
             [wide, along, tall]
         };
-        let yoke = Local::turned(Vec3::new(p[0], post.top(), p[2]), 0.0, size);
-        fit.add(post.tag, yoke, brass.clone(), FLAGS);
+        // It stands on the post's top: as wide as the post, its sides would share the post's planes beside it.
+        let yoke = Local::turned(Vec3::new(p[0], post.top() + tall / 2.0, p[2]), 0.0, size);
+        fit.add(post.tag, yoke, brass.clone(), FLAGS, DetailLayer::Fitting)?;
         // The tube along the head, the objective at the end away from the park's axis, the eyepiece at the other.
         let side = (head.hi[across] - head.lo[across]).max(head.hi[UP] - head.lo[UP]);
         let end = |at: f64| {
@@ -289,14 +295,15 @@ fn scopes(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
         ];
         for (part, finish) in parts {
             if let Some(part) = part {
-                fit.add(head.tag, part, finish.clone(), FLAGS);
+                fit.add(head.tag, part, finish.clone(), FLAGS, DetailLayer::Fitting)?;
             }
         }
     }
+    Ok(())
 }
 
 /// G7: the tower plates beside the telescopes.
-fn plates(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
+fn plates(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
     let (steel, brass) = (fit.finish(Mat::Dark), fit.finish(Mat::Rail));
     let posts: Vec<&ParkBox> = boxes.iter().filter(|b| b.site() == site::SCOPE_POSTS).collect();
     let heads: Vec<&ParkBox> = boxes.iter().filter(|b| b.site() == site::SCOPE_HEADS).collect();
@@ -318,7 +325,7 @@ fn plates(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
             0.0,
             [side, side, mid_y - PLATE_T - deck],
         );
-        fit.add(post.tag, stand, steel.clone(), FLAGS);
+        fit.add(post.tag, stand, steel.clone(), FLAGS, DetailLayer::Fitting)?;
         // The panel rises away from the reader at the tilt; its width is across the reader's view.
         let rise = Vec3::Y * tilt.sin() - reader * tilt.cos();
         let u = rise.cross(Vec3::Y).normalise().unwrap_or(Vec3::X);
@@ -328,12 +335,13 @@ fn plates(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
             axes: [u, rise, u.cross(rise)],
             size: [w, h, PLATE_T],
         };
-        fit.add(post.tag, panel, brass.clone(), FLAGS);
+        fit.add(post.tag, panel, brass.clone(), FLAGS, DetailLayer::Fitting)?;
     }
+    Ok(())
 }
 
 /// G8: the stairs' nosings and step lights.
-fn stairs(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
+fn stairs(fit: &mut Fit<'_>, boxes: &[ParkBox]) -> Result<()> {
     let place = *fit.inputs.place;
     let pave = finish(Mat::Pave, place.tower);
     let (brass, lens) = (fit.finish(Mat::SigRail), fit.finish(Mat::Line));
@@ -358,7 +366,7 @@ fn stairs(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
             .filter(|(lo, hi)| within(lo, hi) && lo[UP] >= s.top() - EPS)
             .collect();
         let Some(first) = treads.iter().min_by(|a, b| a.1[UP].total_cmp(&b.1[UP])) else {
-            continue;
+            return Err(no_host(s.tag).into());
         };
         // The treads stand on the block's high half: the run's axis is the one they are short along.
         let k = if first.1[0] - first.0[0] < s.hi[0] - s.lo[0] - EPS {
@@ -381,7 +389,13 @@ fn stairs(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
             (lo[k], hi[k]) = (a.min(b), a.max(b));
             (lo[across], hi[across]) = (s.lo[across] + set, s.hi[across] - set);
             (lo[UP], hi[UP]) = (top + set - NOSING[1], top + set);
-            fit.add(s.tag, Local::upright(lo, hi), brass.clone(), SOLID);
+            fit.add(
+                s.tag,
+                Local::upright(lo, hi),
+                brass.clone(),
+                SOLID,
+                DetailLayer::Fitting,
+            )?;
         }
         // The lit slot in the first riser, shining down the flight's approach.
         let [w, h, d] = STEP_LIGHT;
@@ -395,8 +409,9 @@ fn stairs(fit: &mut Fit<'_>, boxes: &[ParkBox]) {
             Vec3::new(out[0], out[1], out[2]),
             [w, d, h],
         );
-        if let Some(slot) = fit.add(s.tag, slot, lens.clone(), FLAGS) {
+        if let Some(slot) = fit.add(s.tag, slot, lens.clone(), FLAGS, DetailLayer::Fitting)? {
             fit.light(slot, STEP_KIND, FRONT);
         }
     }
+    Ok(())
 }

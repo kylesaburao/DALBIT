@@ -1,8 +1,9 @@
 //! T8: joint bands on SKY GATE's corner masses and leg ends beside the park and the terraces: level strips of
-//! `TowerJoint` across each mass's outer face, one every [`PITCH`] up from [`FROM`] (or the mass's foot) to [`TO`], laid
-//! by [`strips`], the one owner of inset strips. A mass's outer face is the one its light line stands on (the show's
-//! chamfer line, html line 863): a band runs behind the line, proud of the face by the coplanar set only, which is
-//! less than the line stands off it.
+//! `TowerJoint` across each mass's outer face, one every [`PITCH`] up from [`FROM`] (or the mass's foot) to [`TO`],
+//! laid by [`strips`], the one owner of inset strips. A mass's outer face is the one its light line stands on (the show's
+//! chamfer line, html line 863): each band is split either side of the line, every piece more than the show's
+//! clearance (`game::played::SHOW_CLEAR`) from it along the face, and is cut the same way round any other row that
+//! stands in its way ([`strips::cut`]).
 
 use geom::Vec3;
 
@@ -10,9 +11,12 @@ use super::FLAGS;
 use super::names::{Item, MASS, MASS_LINE, joint};
 use super::rows::{AXES, axes, boxes_of, sizes, upright};
 use crate::Result;
-use crate::game::strips::{Axis, Face, Host, Lines, StripSpec, strips};
+use crate::game::layers::DetailLayer;
+use crate::game::played::SHOW_CLEAR;
+use crate::game::strips::{self, Axis, Face, Host, Keep, Lines, StripSpec, cut};
 use crate::game::{DetailInputs, DetailPart};
 use crate::lower::row::PartRow;
+use crate::lower::solid::{Solid, cuboid};
 
 /// The bands' spacing up a mass, studs (the plan's T8: about every 55, about 13 a mass).
 pub const PITCH: f64 = 55.0;
@@ -59,6 +63,29 @@ fn host(mass: &PartRow, lines: &[&PartRow]) -> Option<Host> {
     })
 }
 
+/// What a band on `host` (the mass `mass`'s) keeps clear of ([`strips::cut`]): every fixed row near it of another piece
+/// and another finish than the joints', the coplanar set clear, and the light lines the show plays, further than
+/// [`SHOW_CLEAR`] clear, so a band is split either side of a line and nothing it makes comes near one.
+fn keeps(inputs: &DetailInputs<'_>, mass: &PartRow, host: &Host) -> Vec<Keep> {
+    let set = inputs.coplanar.set;
+    let line_clear = SHOW_CLEAR + set;
+    let box_of = Keep::of_solid(&cuboid(host.centre, host.axes[0], host.axes[1], host.size), line_clear);
+    let Ok(near) = box_of.bounds().and_then(|b| b.expand(line_clear)) else {
+        return Vec::new();
+    };
+    let joint = joint();
+    inputs
+        .fixed
+        .iter()
+        .filter(|r| r.tag != mass.tag && r.finish != joint)
+        .filter_map(|r| {
+            let clear = if MASS_LINE.drew(&r.tag) { line_clear } else { set };
+            let keep = Keep::of_row(r, clear);
+            keep.bounds().is_ok_and(|b| b.intersects(&near)).then_some(keep)
+        })
+        .collect()
+}
+
 /// The joint bands of the inputs' tower; a [`crate::game::strips::StripError`] is the caller's error.
 pub fn bands(inputs: &DetailInputs<'_>) -> Result<Vec<DetailPart>> {
     let lines = boxes_of(inputs, MASS_LINE);
@@ -78,7 +105,11 @@ pub fn bands(inputs: &DetailInputs<'_>) -> Result<Vec<DetailPart>> {
         let Some(host) = host(mass, &lines) else {
             continue;
         };
-        let laid = strips(&host, &spec, inputs.coplanar)?;
+        let around = keeps(inputs, mass, &host);
+        let laid: Vec<Solid> = strips::strips(&host, &spec, inputs.coplanar)?
+            .iter()
+            .flat_map(|strip| cut(strip, spec.run, spec.width, &around, inputs.coplanar.tol))
+            .collect();
         if laid.is_empty() {
             continue;
         }
@@ -87,6 +118,7 @@ pub fn bands(inputs: &DetailInputs<'_>) -> Result<Vec<DetailPart>> {
             solid,
             finish: joint(),
             tag: mass.tag,
+            layer: DetailLayer::JointStrip,
             flags: FLAGS,
             name: None,
         }));

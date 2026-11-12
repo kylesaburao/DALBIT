@@ -1,15 +1,22 @@
 //! What stands in a piece's way on an eave: the rows of other finishes and the stops' reserved volumes near a
 //! [`Lane`], each by its extent in the lane's frame, and the clear stretch across the eave between them
 //! ([`Blockers::free`]). The extents are boxes in the frame, so a turned or round row keeps a little more than it
-//! fills: a piece is never laid where one might stand.
+//! fills: a piece is never laid where one might stand. A piece already made is tested exactly ([`Blockers::clear_of`]):
+//! by its solid's separation from each row's, so a turned row keeps only what it fills.
 
-use geom::Vec3;
+use geom::frame::{Frame, RowAngles};
+use geom::sat::least_overlap;
+use geom::solid::Polyhedron;
+use geom::{Mat3, Vec3};
 use seoul_core::finishes::FinishKey;
 
 use super::eave::Lane;
 use super::rows::{AXES, axes, sizes};
 use crate::game::DetailInputs;
+use crate::keep::peers::shaped;
 use crate::lower::limits::EPS;
+use crate::lower::row::PartRow;
+use crate::lower::solid::Solid;
 
 /// The gap a piece keeps from what stands by it, studs, measured level: along and across the eave and up, from every
 /// row of another finish (a played lip or line among them) and from a stop's volume. On the steepest sweep a piece's
@@ -44,6 +51,9 @@ fn meet(a: [f64; 2], b: [f64; 2]) -> bool {
 pub struct Blockers {
     /// Each blocker's extent in the lane's frame.
     extents: Vec<Extent>,
+    /// Each blocker's solid as the coplanar check reads it (`keep::peers::shaped`), a row's; `None` for a stop's
+    /// volume, which [`Blockers::clear_of`] reads by its extent.
+    solids: Vec<Option<Polyhedron>>,
 }
 
 impl Blockers {
@@ -53,21 +63,27 @@ impl Blockers {
         let reaches = |e: &Extent| (0..AXES).all(|k| meet(e[k], [within[k][0] - CLEAR, within[k][1] + CLEAR]));
         let rows = inputs.fixed.iter().filter(|r| r.finish != *host).map(|r| {
             let (ax, size) = (axes(r), sizes(r));
-            extent((0..CORNERS).map(|i| {
+            let e = extent((0..CORNERS).map(|i| {
                 let corner = (0..AXES).fold(r.centre, |p, k| {
                     let side = if i >> k & 1 == 1 { HALF } else { -HALF };
                     p + ax[k] * (size[k] * side)
                 });
                 lane.local(corner)
-            }))
+            }));
+            (e, Some(r))
         });
-        let stops = inputs
-            .stops
-            .iter()
-            .map(|s| extent(s.poly.iter().flat_map(|p| s.z.map(|z| lane.local(p.at_z(z))))));
-        Self {
-            extents: rows.chain(stops).filter(reaches).collect(),
-        }
+        let stops = inputs.stops.iter().map(|s| {
+            (
+                extent(s.poly.iter().flat_map(|p| s.z.map(|z| lane.local(p.at_z(z))))),
+                None,
+            )
+        });
+        let (extents, solids) = rows
+            .chain(stops)
+            .filter(|(e, _)| reaches(e))
+            .map(|(e, r)| (e, r.and_then(solid_of)))
+            .unzip();
+        Self { extents, solids }
     }
 
     /// The longest stretch of `y` (across the eave) a piece filling `x` (along it) and `z` (up) can take and stay
@@ -96,4 +112,43 @@ impl Blockers {
         keep([from, y[1]]);
         best
     }
+
+    /// Whether `piece`, in `lane`, stays [`CLEAR`] of every blocker: of a row by the solids' exact separation (their
+    /// least overlap over the separating axes is at least [`CLEAR`] apart, so a turned row's box keeps nothing it
+    /// doesn't fill), of a stop's volume by the extents, as [`Blockers::free`] reads them.
+    pub fn clear_of(&self, piece: &Solid, lane: &Lane) -> bool {
+        let Some(poly) = poly_of(piece) else {
+            return false;
+        };
+        let at = extent(poly.vertices().iter().map(|p| lane.local(*p)));
+        let grown = |v: [f64; 2]| [v[0] - CLEAR, v[1] + CLEAR];
+        self.extents.iter().zip(&self.solids).all(|(e, solid)| {
+            if !(0..AXES).all(|k| meet(grown(e[k]), at[k])) {
+                return true;
+            }
+            solid
+                .as_ref()
+                .is_some_and(|s| least_overlap(&poly, s).is_some_and(|o| o.depth <= -CLEAR))
+        })
+    }
+}
+
+/// A row's solid as the coplanar check reads it.
+fn solid_of(row: &&PartRow) -> Option<Polyhedron> {
+    let [yaw, pitch, roll] = row.angles;
+    let frame = Frame::from_row(row.centre, RowAngles { yaw, pitch, roll });
+    shaped(row.shape, frame, [row.size.x, row.size.y, row.size.z])
+        .ok()?
+        .polyhedron()
+        .ok()
+}
+
+/// A piece's solid as the coplanar check reads it.
+fn poly_of(piece: &Solid) -> Option<Polyhedron> {
+    let [u, v, w] = piece.axes;
+    let frame = Frame {
+        position: piece.centre,
+        rotation: Mat3::from_columns(u, v, w),
+    };
+    shaped(piece.shape, frame, piece.size).ok()?.polyhedron().ok()
 }
