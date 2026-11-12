@@ -1,2 +1,4 @@
 {"id":"gust-sky:1","writer":"gust-sky","seq":1,"t":"2026-11-12T15:45:51.534Z","task":"gust-sky:brief64-fitout-plan","kind":"start","owner":"gust-sky","title":"GUST sky floor fit-out: step 1 survey and plan","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":36179}
 {"id":"gust-sky:2","writer":"gust-sky","seq":2,"t":"2026-11-12T16:48:00.621Z","task":"gust-sky:brief64-fitout-plan","kind":"done","result":"pass","sha":"d77d4005e"}
+{"id":"gust-sky:3","writer":"gust-sky","seq":3,"t":"2026-11-12T17:43:16.771Z","task":"gust-sky:brief66-move-plan","kind":"start","owner":"gust-sky","title":"Brief 66 move plan","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-gust-sky","branch":"gust-sky-66-move","host_pid":13181}
+{"id":"gust-sky:4","writer":"gust-sky","seq":4,"t":"2026-11-12T17:43:16.786Z","task":"gust-sky:brief66-move-plan","kind":"done","result":"pass"}
