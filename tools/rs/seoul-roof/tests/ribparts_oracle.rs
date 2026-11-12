@@ -9,13 +9,13 @@
 //!   Deviations past a lattice step and differing counts are printed by component; the caps take
 //!   [`seoul_roof::ribs::pieces::CAP_PASSES`] passes where the Python takes up to `CAP_ROUNDS`, and a pad's way is
 //!   chosen by `PadClear` where the Python also tests coplanar faces.
-//! - The whole lattice built in Rust (`tests/lattice`), with its invariants: no lattice part in a member's solid, the
-//!   hub or a node, every node clear of the members and the hub, and every piece end off a station touching a member
-//!   or another lattice part within `JOINT_TOL` (the hub's ends exempt). Its counts print beside the Python's after the
-//!   resolve pass (the Python's after its fin holes as well; Rust has none, decision 1).
-//! - Each node kind built through its graph inputs gives what the pure functions give.
+//! - Each node kind built through its graph inputs (one tile holding the members' keep-outs) gives what the pure
+//!   functions give.
 //!
-//! SEOUL_ORACLE_RIBPARTS=<dump.json> cargo test -p seoul-roof --test ribparts_oracle -- --nocapture
+//! The whole lattice built in Rust and its invariants are `tests/ribparts_lattice.rs`'s.
+//!
+//! SEOUL_ORACLE_RIBPARTS=<whole sample.json> cargo test -p seoul-roof --test ribparts_oracle -- --nocapture (a whole
+//! sample: `sample_ribparts.py <dump> <out> 1 1`)
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::float_cmp)]
 
 mod lattice;

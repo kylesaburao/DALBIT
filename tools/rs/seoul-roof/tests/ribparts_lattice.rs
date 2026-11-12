@@ -4,13 +4,18 @@
 //!
 //! - no lattice part (rib or cross piece) meets a member's solid, the hub or a node past `JOINT_TOL`, and no node part
 //!   meets a member or the hub;
-//! - every piece end off a station touches a member or another lattice part within `JOINT_TOL` (`rib-end-touch`; the
-//!   hub's ends exempt), the ends grouped by their face's kind and whether they landed on a solid.
+//! - every piece end off a station touching a member or another lattice part within `JOINT_TOL` (`rib-end-touch`; the
+//!   hub's ends exempt): the ends that touch nothing are counted and printed by their face's kind (not asserted: the
+//!   rule's open figure is b5's).
+//!
+//! The laid parts are checked as laid; their rows on the output lattice are counted apart (a pad at contact can pass
+//! `JOINT_TOL` by the lattice's rounding, `geom::cut`'s note).
 //!
 //! Its figures print beside the Python's (`after` its resolve pass, the Rust's comparable figure, and `holed`, after
 //! its fin holes, which Rust doesn't make, decision 1): parts by component, station joints, nodes, cross pieces and
 //! their tries (the first try per lobe that differs), the sampled nodes' depths, and what placing the parts did.
-//! cargo test -p seoul-roof --test ribparts_lattice -- --nocapture
+//! One lobe by default; the whole lattice:
+//! cargo test --release -p seoul-roof --test ribparts_lattice -- --ignored --nocapture
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::float_cmp)]
 
 mod lattice;
@@ -62,7 +67,7 @@ fn laid_solid(p: &seoul_roof::ribs::pieces::LatticePart) -> geom::Solid {
 }
 
 /// What the run found.
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Found {
     parts: BTreeMap<String, usize>,
     stations: usize,
@@ -152,8 +157,22 @@ fn ends_of(f: &mut Found, p: &Pieces<'_>, all: &Registry, tol: f64, reach: f64, 
     }
 }
 
+/// Lobe 2 alone (a third of the lattice; the whole runs about three minutes unoptimised).
 #[test]
+fn a_lobe_holds_the_lattice_rules() {
+    holds(&[2]);
+}
+
+/// The whole lattice, its figures beside the Python's: run it optimised,
+/// `cargo test --release -p seoul-roof --test ribparts_lattice -- --ignored --nocapture`.
+#[test]
+#[ignore = "the three lobes, about three minutes unoptimised"]
 fn the_whole_lattice_holds_its_rules() {
+    holds(&[0, 1, 2]);
+}
+
+/// Builds `lobes` and asserts the rules (module doc); prints the figures, against the Python's for the whole.
+fn holds(lobes: &[usize]) {
     let Some(d) = lattice::dump(true) else { return };
     let i = lattice::inputs(&d, &support::repo());
     let tol = i.joint.tol;
@@ -166,7 +185,7 @@ fn the_whole_lattice_holds_its_rules() {
     let nodes = [class(NODE).unwrap()];
     let mut f = Found::default();
     let python_nodes: Vec<&Value> = arr(&d["nodes"]).iter().filter(|n| !n["top"].is_null()).collect();
-    for k in 0..arr(&d["seats"]).len() {
+    for &k in lobes {
         let lobe = lattice::build_lobe(&i, k);
         let mut lists: Vec<&[KeepOut]> = i.reserved.iter().map(Vec::as_slice).collect();
         lists.extend(lobe.nodes.iter().map(|n| n.keep_outs.as_slice()));
@@ -321,7 +340,11 @@ fn the_whole_lattice_holds_its_rules() {
         }
         f.tries_first_off.extend(first_off);
     }
-    print(&f, &d);
+    if lobes.len() == arr(&d["seats"]).len() {
+        print(&f, &d);
+    } else {
+        println!("lobes {lobes:?}: {f:?}");
+    }
     assert_eq!(
         f.in_member, 0,
         "no lattice part in a member, the hub or a node (decisions 7 and 8)"
