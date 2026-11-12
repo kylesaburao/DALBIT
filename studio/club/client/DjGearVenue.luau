@@ -9,7 +9,8 @@
 --   Gear.id, .config                  -- the venue and its Configuration
 --   Gear.times                        -- the gear animations' times its deck DJ plans with: ECLIPSE's DjGearTimes; any
 --                                     -- other venue's DjPlan.atStand of them (the gear in front of the DJ's stand)
---   Gear.music() -> Instance?         -- its AudioPlayer (VenueMusic.of's reader)
+--   Gear.song                         -- its song (VenueMusic.song's reader, over deps.scope and deps.warn): the house
+--                                     -- AudioPlayer's, or the deck on air while a player DJ holds the venue's music
 --   Gear.source                       -- its shared beat source (ClubBeatPlace.source), nil when it could not be made
 --   Gear.hyped(key) -> boolean        -- the bounce's rule: ECLIPSE DanceTempo.hyped on its event; any other a key of its own
 --                                     -- hard set (VenueSets.hardOf) or its own event (VenueSets.eventOf)
@@ -22,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ClubBeat = require("./ClubBeat")
 local ClubBeatPlace = require("./ClubBeatPlace")
 local ClubCues = require("./ClubCues")
+local ClubMusic = require("./ClubMusic")
 local ClubWarn = require("./ClubWarn")
 local DanceTempo = require("./DanceTempo")
 local DjPlan = require("./DjPlan")
@@ -40,7 +42,7 @@ export type Gear = {
 	id: string,
 	config: Configuration,
 	times: DjPlan.Times,
-	music: () -> Instance?,
+	song: ClubMusic.Song,
 	source: ClubBeat.Source?,
 	hyped: (key: string?) -> boolean,
 	cues: { [string]: { ClubCues.Cue } },
@@ -76,7 +78,7 @@ function DjGearVenue.new(id: string, deps: Deps): Gear
 		id = id,
 		config = config,
 		times = if id == VenueNames.Default then TIMES else DjPlan.atStand(TIMES),
-		music = VenueMusic.of(id, deps.scope),
+		song = VenueMusic.song(id, deps.scope, deps.warn),
 		source = if ok then source else nil,
 		hyped = hypedOf(id, deps),
 		cues = {},

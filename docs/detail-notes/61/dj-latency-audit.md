@@ -243,34 +243,46 @@ sends, and it never reads an Instance.
 - `Local`: one per bound venue session; `MixEngine` holds it (section 2).
 - `Context`: what a merge and a refusal check read beside the published state:
   - `userId`;
-  - `trackOf(key) -> MixBeat.Track?`: the venue's analyses (`MixBound.tracks`), whose beats and duration feed `reanchor`;
+  - `trackOf(key) -> MixJudge.TrackInfo?`: `{ analysis, duration }`, the server's `TrackInfo` shape, from the venue's analyses
+    (`MixBound.tracks`): the beats feed `reanchor`'s loops, the duration a hot cue set's clamp and `MixJudge.levelsAt`;
   - `nextDj: { [deck]: boolean }`: the published `Attr.Flag.NextDj`;
   - `capEndsAt: number?`: the line strip's `CapEndsAt`;
   - `hype: boolean`: the bound venue's `MixVenues` hype.
 
-**API.**
-- `MixLocal.new() -> Local`: nothing outstanding. The first sequence number is 1.
+**API.** A request is a wire table keyed by `MixNames.Field` (`MixLocal.Wire`), as `MixPanelInputRules`' builders make it;
+MixLocal runs `MixState.parseRequest` on it first, so a value is clamped as the server clamps it. A refusal is a
+`MixLocal.Refusal` reason, or `parseRequest`'s.
+- `MixLocal.new() -> Local`: nothing outstanding. The next number is the counter plus 1, and the counter is the highest
+  number given or echoed: `Ack_<userId>` stays on the venue until the player leaves the server, so a fresh Local under an old
+  Ack numbers above it. MixEngine echoes once from the published state before the first press. `reset` never rewinds the
+  counter (g2, 2026-11-12).
 - `MixLocal.press(l, request, published, ctx, now) -> (Request?, refusal?)`, for a discrete press: Load, Play, Pause, Cue,
   CueHold, CueRelease, Sync, NudgeDown, NudgeUp, NudgeRelease, Loop4, Loop8, LoopExit, HotCueSet, HotCueJump, HotCueClear, a
-  fine tempo step (a Tempo request) and Hype.
+  fine tempo step (a Tempo request) and Hype. A fine tempo step is a continuous verb on the server (`MixState.actOf`): it is
+  not counted in the transport limit or the cap, it can be parked, and it replaces an unsent tempo-fader value of its deck.
   - It checks the refusals below against `merge(l, published, ctx, now)`.
   - If the press is allowed, it gives the request the next sequence number (`MixNames.Field.Seq`, new), keeps it, and returns
     the stamped request for the caller to send.
   - If the press is refused, it keeps and returns nothing, and nothing is sent.
   - `at` is the press time the request already carries (`workspace:GetServerTimeNow()` at the press,
     `client/MixPanelInput.luau:165-167`).
-- `MixLocal.set(l, request)`, for a continuous value: Channel (LOW, MID, HIGH, FILTER, fader), Crossfader, or the tempo fader's
+- `MixLocal.set(l, request, published, ctx, now) -> refusal?`, for a continuous value: Channel (LOW, MID, HIGH, FILTER, fader), Crossfader, or the tempo fader's
   Tempo.
   - The control's local value changes at once and is marked unsent. A newer value of the same control replaces it.
-  - The control's key is the server's `pendingKey` (verb, deck, control: `server/MixDecksRequests.luau:278-284`), moved to a
-    shared function so both sides build it the same way.
+  - It refuses what the server would (NEXT DJ, not the owner, a Tempo on an empty deck), and keeps nothing then.
+  - The control's key is `MixNames.controlKey(verb, deck, control)`, the server's limiter and parked key.
 - `MixLocal.stamp(l, key) -> Request?`: the throttled send (`client/MixPanelInput.luau:210-217`). It gives the control's latest
   unsent value the next sequence number and marks it sent. It returns nil when nothing is unsent.
 - `MixLocal.echo(l, ack, parked) -> boolean`: the server's echo (section 1, "Echo"). It drops every settled press and returns
   true when anything was dropped.
 - `MixLocal.merge(l, published, ctx, now) -> MixState`: the published state with every kept press replayed in sequence order,
-  then every unsent value. This is the only state the DJ's client plays, draws and chooses verbs from.
-- `MixLocal.flags(l, published flags, now) -> flags`: the published `LoadAgainUntil` and `SyncRefusedAt` with the local ones
+  then every unsent value. This is the only state the DJ's client plays, draws and chooses verbs from. The replay is
+  idempotent: the server anchors every press it applies at or after its press time, so a kept deck press whose `at` is at or
+  before the published deck's anchor is already in the published state and is not replayed (a jump, a loop or a LOAD replayed
+  at a later anchor would land elsewhere). A continuous value is absolute. The state and the echo may therefore arrive in
+  either order: state before Ack shows the press once; Ack before state shows the published state until the state lands.
+  SYNC's tempo and LOAD's arm-or-load are decided once at the press and kept with it.
+- `MixLocal.flags(l, published) -> flags`: the published `LoadAgainUntil` and `SyncRefusedAt` with the local ones
   over them: LOAD AGAIN armed by a local press, and a SYNC that found no tempo locally.
 - `MixLocal.hypedAt(l) -> number?`: the press time of the last local HYPE (section 1, "HYPE").
 - `MixLocal.pending(l) -> number`: the presses and values kept, sent or not.
@@ -304,13 +316,15 @@ applies, so an accepted press publishes what the client already shows:
 - an empty deck for a transport verb (`server/MixDecksRequests.luau:219-225`);
 - a deck the player doesn't own in the merged state; the crossfader and HYPE go to either owner (`mayDo`, `:137-149`);
 - NEXT DJ on that deck (`ctx.nextDj`, `:304-310`);
-- the cap: a transport verb other than Hype once `now >= ctx.capEndsAt` (`:311-316`). **To be checked:** that `CapEndsAt` is the
-  moment the line sets `capLocked` (`shared/MixLineHolds.luau`). Until that is checked, a cap refusal can arrive only by echo;
+- the cap: a transport verb other than Hype once `now >= ctx.capEndsAt` (`:311-316`). The line sets `capLocked` when
+  `now - turn.startedAt >= MixLineData.capSeconds(line)` (`shared/MixLineHolds.luau:76-80`) on its own tick, so the server locks
+  at or a tick after that moment and the local refusal can only lead it;
 - HYPE where `ctx.hype` is false (`server/MixDecksEnv.luau:162`);
 - the transport limit: `MixConfig.Rate.TransportPerSecond` presses in any rolling second, counted over this client's own press
   times with the server's slot rule (`server/MixDecksRequests.luau:105-112`). Releases of a held CUE or nudge are never
   counted;
-- `MixConfig.Load.GapSeconds` per deck, over this client's own LOAD times.
+- `MixConfig.Load.GapSeconds` per deck, over this client's own LOAD times;
+- a LOAD of a key `ctx.trackOf` doesn't know (the server's `env.track`).
 
 The read-only panel (`MixPanelAccess`) already stops the press before MixLocal (`client/MixPanelInput.luau:332`). A press the
 server still refuses, which the client couldn't see coming, rolls back at its echo: the merge loses it, so the published state
@@ -358,7 +372,8 @@ shows. That is one jump back, the accepted cost.
 - **The press time against the server's window:** an accepted press keeps `at` when it is 0 to `Press.WindowSeconds` old
   (`DeckMath.acceptPress`). When the server uses its receipt time instead (a one-way trip over that window), the echo drops the
   local press, and the engine's sync rule seeks to the published position. That is the only correction the DJ hears, and only
-  at that ping.
+  at that ping. A reconcile goes through `MixAudioRules.sync` unchanged, and a late press always seeks: its error is at least
+  `Press.WindowSeconds` x speed, over `Listener.SeekSeconds`.
 
 **HYPE** (the director's rule, brief 61 item 193.5).
 - On the DJ's client, the press shows at once as the HYPE button's own pressed look, which needs no server. The boards give

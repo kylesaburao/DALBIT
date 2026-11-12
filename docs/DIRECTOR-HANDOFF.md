@@ -23,8 +23,10 @@ b5r-64-doorsturn 8f46de1b6, building Stadium and Below for item 30's test; TestP
   if close; no fan-out.
 - b5 af2b8aa1429b8c658: TestPlace2 Play PASSED (36 leaves at OpenPivot, three joints closed, NEEDLE service lift in the
   moved shaft, no errors); b5r-64-doorsturn afdb39e3d held for the one turn with b6; Below heads fact on main 346eb3026.
-  NOW (critical path, the user: "Rebuild the lift area now", 34.5 a17d32d37): GUST's service-lift group re-placed
-  clear of the third door (Below's corridor fit-out ported to Rust); item 30's turn waits for it and its TestPlace2 Play.
+  GUST's service-lift group re-placed (the user: "Rebuild the lift area now", then "Accept the new spot"): fact on main
+  3ee2c277b; turn branch b5r-64-doorsturn 9da0ba2a0 (joint closure, 36 leaves, both moved lifts, b3's doors runtime 65 B
+  only); folder check from TestPlace2's HEAD prints nothing. Next: b6's final pages -> b5r-64-tp2 -> TestPlace2 build -> the
+  Play I clear with captures of the Below openings (the user: "Show me first") -> the user's look -> the joint turn.
   Idle: Site Stage B waits on b6's facts/towers.json; PR2 (3b28f45c2, ready), P14b and the rest after the reset.
 - Idle: g2 ae09cc290e56c466a (fix round 4 landed 065b6b7d6, ebea90022, 9c6028a15, 22a4d86cf; recapture and board-check
   plus leftovers in mb2.md 55b120f71, after the reset), g4 ac98cf172ce659048 (g4-stale 3ccecb116; E6 blocked: a scripted
@@ -40,8 +42,9 @@ b5r-64-doorsturn 8f46de1b6, building Stadium and Below for item 30's test; TestP
   36.1's density, asks whether to add enclosed rooms or a mezzanine: after the reset), gust-sky (move plan
   223534a98, area file 648ada385), needle-sky (89a8aa097), skygate-sky (7bd31aac6), b7 (03bf66ce0), tower-review.
 
-- gust-sky Opus ac489864a5da2d422 (the user: "Start step 1 now, offline"): brief 66 step 1, the building frame at today's
-  place, offline only; turn 1 waits for the reset and my release; cars stay homed at 151 (answer 12).
+- gust-sky Opus ac489864a5da2d422: brief 66 step 1 READY for turn 1 (gust-sky-66-frame 0542957a5; mock_snapshot SAME on
+  five roots, numerics byte-identical, ECLIPSE proofs SAME; area file 79e222ab8 has the turn 1 checklist, the recipe text
+  I land with it, and step 1b by owner). Stopped until turn 1 is released after the reset.
 
 **After the reset:** new Opus builders of the same names from their area files (b6's Fitout skeleton is on main at
 f5f97bf3e: Fitout kind, ids, five package stubs with no gust_sky, the pieces API with the bench, sign rows), GUST first: gust-sky (turn 1, brief

@@ -191,6 +191,11 @@ checks (the director). A fresh `playtest` subagent (Sonnet) in MOONLIGHT, main p
   (b7's case on SKY GATE). Nothing fails on main; item 30's FAIL had another cause. Fix by construction: a fixed layer per
   row class, offset = layer x set off its plane, computed once, lined up with b7's detail_rows layer table. No re-run loop
   (the director).
+- towers.interface-parity stays unwired: the copied classes are already covered by a crate test (the band emits
+  interface_rows.json's rows), and the law classes (pilasters, caps, neck glass) have no frozen oracle. To wire it,
+  freeze the law classes' rows from towerfix2's pages (f88c36a12) with the extractor and check the band's law rows
+  against them. towers.walks and guards cover the ground, passages and joint only; the park and terraces wait for an
+  Area builder.
 - Review findings 7 and 8: the keep-outs are reserved only inside checks, and the generator reads its own
   SeoulPlanTowers output.
 - Point seoul-facades' keep-out class names (stadium-drum-wall, stadium-rig-clearance, with rings split from envelopes
