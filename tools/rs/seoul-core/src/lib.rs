@@ -19,6 +19,7 @@
 //! - [`finishes`]: the rows' finish keys resolved to their material and transparency through `kit`, each a graph
 //!   source item; a node's declared finishes, the writer's check and the compaction's opaque predicate.
 //! - [`facts`]: the cross-section fact types one section's nodes export and another's read.
+//! - [`peers`]: the peer-page reader: a section's committed pages as [`facts::PagePeers`]' rows and tables.
 //! - [`consts`]: the datum constants, each under its Python name with its line and fingerprint.
 //! - [`pyround`]: Python's `round(x, nd)`, re-exported from its home, `geom::pymath`.
 //! - [`oracle`]: the oracle fixtures' inputs: their fingerprint, the `.inputs` sidecar and the stale check that keeps
@@ -38,6 +39,7 @@ pub mod finishes;
 pub mod frames;
 pub mod node;
 pub mod oracle;
+pub mod peers;
 pub mod rows;
 pub mod sources;
 pub mod tolerance;

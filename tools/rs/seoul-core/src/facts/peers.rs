@@ -1,7 +1,7 @@
-//! The page peers: what the Roof's checks read from the committed pages of sections not yet ported (Stadium, Towers,
-//! Production), through `luaupage::read_tree`. [`PagePeers`] is one section's: its rows as solids with their Meta
-//! names ([`PeerRow`]), and its tables the Roof reads (Towers' `Terraces`, Production's `Rig.Rings`, `Rig.Hangers`,
-//! `Rig.Trusses` and `Fixtures`).
+//! The page peers: what another section's checks read from the committed pages of sections not yet ported (Stadium,
+//! Towers, Production), through the peer-page reader (`crate::peers`). [`PagePeers`] is one section's: its rows as
+//! solids with their Meta names ([`PeerRow`]), and its tables (Towers' `Terraces`, Production's `Rig.Rings`,
+//! `Rig.Hangers`, `Rig.Trusses` and `Fixtures`).
 
 use geom::{Solid, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -17,6 +17,18 @@ pub enum PeerSection {
     Towers,
     /// Production's pages.
     Production,
+}
+
+impl PeerSection {
+    /// The section's name as `seoul_plan.SECTIONS` writes it (its page module is `SeoulPlan<key>`).
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Stadium => "Stadium",
+            Self::Towers => "Towers",
+            Self::Production => "Production",
+        }
+    }
 }
 
 /// A committed row as a solid, with the names the Roof's rules class it by.
@@ -58,17 +70,24 @@ pub struct Terrace {
     pub z: f64,
 }
 
-/// A rig ring (Production's `Rig.Rings`).
+/// A rig ring (Production's `Rig.Rings`, the fields `seoul_production_rig._ring` reads but its Role and Material).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RigRing {
     /// Its Id.
     pub id: String,
-    /// Its inner radius about the root, studs.
+    /// Its plan centre, the root its radii are about.
+    pub centre: Vec2,
+    /// Its inner radius about the centre, studs.
     pub inner_r: f64,
     /// Its outer radius.
     pub outer_r: f64,
+    /// Its bottom.
+    pub z_min: f64,
     /// Its top.
     pub z_max: f64,
+    /// Its band's straight pieces, the sides of a regular polygon on its mid radius (the first corner at
+    /// `consts::production::RING_PHASE`).
+    pub segments: u32,
 }
 
 /// A straight rig member: its axis ends and its section (a hanger's, or a truss's chord, vertical or diagonal).

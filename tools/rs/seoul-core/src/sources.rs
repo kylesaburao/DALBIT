@@ -4,6 +4,7 @@
 //! - a finish key's swatch ([`crate::finishes`]), its encoded `Swatch` as the value: `kit.Palette.<entry>` and
 //!   `kit.<table>.Finish.<entry>` under kit's fingerprint of the path, and `context.Finish.<entry>` (Context.luau's
 //!   finish table, [`context_path`]) under the context module's;
+//! - a section's committed page files, `page.<Section>` ([`page_source`]; the item is `peers::PageTexts::source`'s);
 //! - a datum item, `datum.<NAME>`, as the datum crate makes it ([`datum::Datum::source`]; [`datum_item`] is its id).
 //!   The frames' constants are datum items: `datum.GROUND_Z`, `datum.M_PER_STUD` and `datum.FALL_Z`
 //!   ([`frames_sources`]).
@@ -17,6 +18,7 @@ use kit::Kit;
 
 use crate::archive::Object;
 use crate::error::{Result, SeoulError};
+use crate::facts::PeerSection;
 use crate::frames::Frames;
 
 /// The namespace of an archive object's source id.
@@ -25,6 +27,8 @@ pub const ARCHIVE_SOURCE: &str = "archive";
 pub const KIT_SOURCE: &str = "kit";
 /// The namespace of a context module value's source id (Context.luau, `finishes::CONTEXT_PATH`).
 pub const CONTEXT_SOURCE: &str = "context";
+/// The namespace of a section's committed page files' source id (`page.<Section>`).
+pub const PAGE_SOURCE: &str = "page";
 /// The where of an object source's line that won't parse back.
 const OBJECT_PLACE: &str = "a graph source";
 
@@ -53,6 +57,11 @@ pub fn kit_path(path: &[&str]) -> Result<SourceId> {
 /// `context.Finish.TowerGlass`).
 pub fn context_path(path: &[&str]) -> Result<SourceId> {
     source_id(format!("{CONTEXT_SOURCE}.{}", path.join(".")))
+}
+
+/// The source id of `section`'s committed page files, `page.<Section>` (the section as [`PeerSection::key`] writes it).
+pub fn page_source(section: PeerSection) -> Result<SourceId> {
+    source_id(format!("{PAGE_SOURCE}.{}", section.key()))
 }
 
 /// The source id of the datum item `name` (`TIER`, `DESIGNS.<key>`, `P.<KEY>`), as [`datum::Datum::source`] names it.

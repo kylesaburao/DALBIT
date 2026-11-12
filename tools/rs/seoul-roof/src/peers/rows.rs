@@ -1,29 +1,27 @@
-//! A section's Parts rows as [`PeerRow`]s, in page order (a row's position is its Python row index less 1), every row
-//! kept: the region, seat and housed filters are the checks' (`seoul_roof_checks_peers.peer_solids`).
+//! The Roof's classes of a section's Parts rows (`seoul_roof_checks_peers.peer_solids`' tags), given to
+//! `seoul_core::peers::rows::peer_rows`, which reads the rows (the walk, the Meta and model rows and [`solid_of`]):
 //!
-//! - The solid is [`solid_of`]'s (its home `seoul_core::rows::geometry`): a wedge row a wedge, any other row the
-//!   oriented box of `seoul_rows.corners`.
-//! - The class is the Roof's rules': a Stadium row in the wall's fork family (a model it is in, or a parent of it,
-//!   named with `FAMILY.model_prefix`) [`PEER_FORK_SHOE`] by `FAMILY.top_shoe` or [`PEER_FORK`], any other
-//!   [`PEER_DRUM`]; a Towers row by `seoul_roof_tower_rules.tower_tag`; a Production row by
-//!   `seoul_roof_checks_peers.production_tags` but the exposed ids, which need the rig envelopes (the checks raise a
-//!   [`PEER_RIG`] row to [`PEER_EXPOSED`](crate::names::peers::class::PEER_EXPOSED)). A row with no Meta has empty
-//!   names and its section's default class.
+//! - a Stadium row in the wall's fork family (a model it is in, or a parent of it, named with `FAMILY.model_prefix`)
+//!   [`PEER_FORK_SHOE`] by `FAMILY.top_shoe` or [`PEER_FORK`], any other [`PEER_DRUM`];
+//! - a Towers row by `seoul_roof_tower_rules.tower_tag`;
+//! - a Production row by `seoul_roof_checks_peers.production_tags` but the exposed ids, which need the rig envelopes
+//!   (the checks raise a [`PEER_RIG`] row to [`PEER_EXPOSED`](crate::names::peers::class::PEER_EXPOSED)).
+//!
+//! A row with no Meta has empty names and its section's default class.
 
 use std::collections::BTreeMap;
-use std::fmt;
 
+use seoul_core::ElementRows;
+use seoul_core::SeoulError;
 use seoul_core::consts::RoofDims;
 use seoul_core::consts::forks::FAMILY;
 use seoul_core::consts::seat::SHOE_ROLE;
 use seoul_core::consts::towers::{BEARER_BEAM_ROLE, COMPONENT, COMPONENT_CAP, COMPONENT_PILASTER};
-use seoul_core::decode::decode_section;
 use seoul_core::facts::{PeerRow, PeerSection};
-use seoul_core::rows::{Meta, Model, Ref};
-use seoul_core::{ElementRows, SeoulError};
+use seoul_core::peers::rows::{RowPlace, model_at};
+use seoul_core::rows::Ref;
 
 use crate::error::RoofError;
-use crate::names::ids::peer_key;
 use crate::names::peers::ID_SEP;
 use crate::names::peers::class::{
     PEER_BEARER, PEER_DROPPED, PEER_DRUM, PEER_FORK, PEER_FORK_SHOE, PEER_HANGER, PEER_RIG, PEER_RING, PEER_SHOE,
@@ -36,45 +34,24 @@ pub use seoul_core::rows::geometry::solid_of;
 /// The kit's proud stone's Meta components (`seoul_roof_tower_rules.stone_components`).
 const STONE_COMPONENTS: [&str; 3] = [COMPONENT, COMPONENT_PILASTER, COMPONENT_CAP];
 
-/// A section's rows; `rig` is Production's rig tables (their ids class its rows).
+/// A section's rows with the Roof's classes; `rig` is Production's rig tables (their ids class its rows).
 pub fn peer_rows(table: &luaupage::Map, section: PeerSection, rig: &Rig) -> Result<Vec<PeerRow>, RoofError> {
-    let decoded = decode_section(peer_key(section), table)?;
-    let rows = &decoded.rows;
     let tags = production_tags(rig);
     let mut family: BTreeMap<u32, bool> = BTreeMap::new();
-    let mut out = Vec::with_capacity(rows.parts.len());
-    for (i, part) in rows.parts.iter().enumerate() {
-        let place = RowPlace {
-            section: peer_key(section),
-            row: i + 1,
-        };
-        let meta = meta_of(rows, part.meta, &place)?;
-        let model = match part.model {
-            Ref::Local(m) => Some((m, model_at(rows, m, &place)?)),
-            _ => None,
-        };
-        let (source, component) = meta.map_or(("", ""), |m| (m.source_id.as_str(), m.component.as_str()));
-        let class = match section {
+    let rows = seoul_core::peers::rows::peer_rows(table, section, |r| {
+        Ok::<_, SeoulError>(match section {
             PeerSection::Stadium => {
-                let forked = match (meta, model) {
-                    (Some(_), Some((m, _))) => in_family(rows, m, &mut family, &place)?,
+                let forked = match (r.meta, r.model) {
+                    (Some(_), Some((m, _))) => in_family(r.rows, m, &mut family, &r.place)?,
                     _ => false,
                 };
-                stadium_class(forked, component)
+                stadium_class(forked, r.component)
             }
-            PeerSection::Towers => tower_tag(source, component),
-            PeerSection::Production => tags.get(source).copied().unwrap_or(PEER_RIG),
-        };
-        out.push(PeerRow {
-            section,
-            solid: solid_of(part)?,
-            source_id: source.to_owned(),
-            component: component.to_owned(),
-            model: model.map_or_else(String::new, |(_, m)| m.name.clone()),
-            class: class.to_owned(),
-        });
-    }
-    Ok(out)
+            PeerSection::Towers => tower_tag(r.source, r.component),
+            PeerSection::Production => tags.get(r.source).copied().unwrap_or(PEER_RIG),
+        })
+    })?;
+    Ok(rows)
 }
 
 /// A Towers row's class (`seoul_roof_tower_rules.tower_tag`): a shoe by its house id's role, the kit's stone and the
@@ -138,7 +115,7 @@ fn in_family(
     m: u32,
     memo: &mut BTreeMap<u32, bool>,
     place: &RowPlace<'_>,
-) -> Result<bool, RoofError> {
+) -> Result<bool, SeoulError> {
     if let Some(&known) = memo.get(&m) {
         return Ok(known);
     }
@@ -159,53 +136,8 @@ fn in_family(
         }
     }
     if !found {
-        return Err(row_error(place, &format!("model {m}'s parents loop")));
+        return Err(place.error(&format!("model {m}'s parents loop")));
     }
     memo.insert(m, true);
     Ok(true)
-}
-
-/// Meta row `i` (1-based; 0 is none).
-fn meta_of<'r>(rows: &'r ElementRows, i: u32, place: &RowPlace<'_>) -> Result<Option<&'r Meta>, RoofError> {
-    if i == 0 {
-        return Ok(None);
-    }
-    index(i)
-        .and_then(|k| rows.meta.get(k))
-        .map(Some)
-        .ok_or_else(|| row_error(place, &format!("names no Meta row ({i})")))
-}
-
-/// Models row `i` (1-based).
-fn model_at<'r>(rows: &'r ElementRows, i: u32, place: &RowPlace<'_>) -> Result<&'r Model, RoofError> {
-    index(i)
-        .and_then(|k| rows.models.get(k))
-        .ok_or_else(|| row_error(place, &format!("names no Models row ({i})")))
-}
-
-/// A 1-based row number's position.
-fn index(i: u32) -> Option<usize> {
-    usize::try_from(i).ok()?.checked_sub(1)
-}
-
-/// Where a row is, for its errors.
-#[derive(Clone, Copy, Debug)]
-struct RowPlace<'s> {
-    /// The section's key.
-    section: &'s str,
-    /// The Parts row, from 1.
-    row: usize,
-}
-
-impl fmt::Display for RowPlace<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} Parts row {}", self.section, self.row)
-    }
-}
-
-fn row_error(place: &RowPlace<'_>, reason: &str) -> RoofError {
-    RoofError::Core(SeoulError::Row {
-        place: place.to_string(),
-        reason: reason.to_owned(),
-    })
 }

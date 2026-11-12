@@ -206,9 +206,12 @@ fn the_page_peers_round_trip() {
             }],
             rings: vec![RigRing {
                 id: "rigging.production_annulus.001".to_owned(),
+                centre: v2(4.0),
                 inner_r: 87.5,
                 outer_r: 98.0,
+                z_min: 101.533,
                 z_max: 109.333,
+                segments: 50,
             }],
             hangers: vec![Hanger {
                 bar: bar("rigging.primary_hanger.001"),
