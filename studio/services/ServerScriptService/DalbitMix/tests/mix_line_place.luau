@@ -42,7 +42,7 @@ end
 local DJ, NEXT, GUEST = 1, 2, 5
 local NOW = 1000
 
-local function placement(id: number, side: number): string
+local function placement(id: number, side: MixLineSpot.SideName): string
 	return id .. ":" .. side
 end
 

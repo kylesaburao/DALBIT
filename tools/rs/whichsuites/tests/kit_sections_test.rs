@@ -1,7 +1,9 @@
 //! docs/BUILDER.md "Heavy runs" item 3a on a small fixture tree: a Kit value change in a section nothing in the build
 //! reads runs its readers and prepared_freshness without the wide set or the Seoul suites; a build-read section (read
-//! directly, or computed into one the build reads), an unattributable hunk and a deleted key keep everything. Each test
-//! is named for the failure it catches.
+//! directly, or computed into one the build reads), an unattributable hunk and a deleted key keep everything. A block
+//! the Seoul rows index by a row's value (ROW_KEYED_READS) is build-read only at the keys it names and the names a row
+//! can hold; a block iterated stays whole; a quoted block name on another object in a generator names no block. Each
+//! test is named for the failure it catches.
 //! Run: tools/rs/check.sh (cargo test -p whichsuites --test kit_sections_test)
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -51,6 +53,10 @@ end
 Kit.Shape = {
 \tWidth = BASE,
 }
+Kit.Display = {
+\tLabelFont = \"Gotham\",
+\tLabelFontWeight = \"Bold\",
+}
 
 function Kit.helper(x)
 \treturn x
@@ -66,6 +72,30 @@ const READS_SHAPE: &str = "studio/shape/tests/reads_shape.luau";
 const FRESHNESS: &str = "studio/club/tests/prepared_freshness.py";
 /// A constructor that reads the lamps, which Kit computes from Blue's ClockTime.
 const LAMP: &str = "studio/build/Build/Lamp.luau";
+/// The row-keyed reads' files (ROW_KEYED_READS), a page of row data (ROW_DATA_PREFIX) and a generator.
+const ROWS: &str = "studio/context/SeoulRows.luau";
+const ROWS_READ: &str = "studio/context/SeoulRowsRead.luau";
+const PAGE: &str = "studio/context/SeoulPlanSite.luau";
+const GENERATOR: &str = "studio/context/seoul_signs.py";
+/// SeoulRows' setFont: Kit.Display through a local, at LabelFontWeight and by the row's font.
+const SET_FONT: &str = "local function setFont(kit, label, font)
+\tlocal Disp = kit.Kit.Display
+\tlocal family = ((Disp :: unknown) :: { [string]: unknown })[font]
+\tif type(family) == \"string\" then
+\t\tlabel.FontFace = Font.new(family, Enum.FontWeight:FromName(Disp.LabelFontWeight))
+\telse
+\t\tfail(`font {font}: not a Kit.Display family at {Disp.LabelFontWeight}`)
+\tend
+end
+";
+/// The same file iterating the block.
+const ITERATES: &str = "local function fonts(kit)
+\tlocal Disp = kit.Kit.Display
+\tfor name, value in Disp do
+\t\tprint(name, value)
+\tend
+end
+";
 
 /// The fixture's files in memory, paths unchanged.
 struct Memory(BTreeMap<String, String>);
@@ -142,6 +172,51 @@ fn run(memory: &Memory, change: &KitChange) -> Analysis {
     let paths: Vec<String> = memory.0.keys().cloned().collect();
     let tree = Tree::new(memory, &paths);
     analyze(&tree, &p, &suites(), &[KIT_ENTRY.to_owned()], Some(change))
+}
+
+/// The row-keyed reads, a page whose rows name the font RowFont, and a generator whose docstring mentions Kit.Display.
+fn rows(set_font: &str) -> Vec<(&str, &str)> {
+    vec![
+        (ROWS, set_font),
+        (
+            ROWS_READ,
+            "if type(lookup(kit.Kit.Display, row.font)) ~= \"string\" then\n\tfail(`{row.font}: no Kit.Display font`)\nend\n",
+        ),
+        (
+            PAGE,
+            "return {\n\tStrings = { \"Sign\", \"RowFont\" },\n\tSigns = { { 1, 1, 2 } },\n}\n",
+        ),
+        (
+            GENERATOR,
+            "def sign():\n    \"\"\"BlackStone lettering (Kit.Display's spacing).\"\"\"\n    return \"RowFont\"\n",
+        ),
+    ]
+}
+
+/// Kit with `key` added to Kit.Display, and that change.
+fn add_display_key(p: &Patterns, key: &str) -> (String, KitChange) {
+    let at = line_of(KIT, "LabelFontWeight = ");
+    let new_text = KIT.replacen(
+        "\tLabelFontWeight = ",
+        &format!("\t{key} = \"x\",\n\tLabelFontWeight = "),
+        1,
+    );
+    let change = kitmap::file_change(p, KIT, &new_text, &[(at - 1, 0)], &[(at, 1)]);
+    assert_eq!(
+        change.sections,
+        BTreeSet::from([format!("Display.{key}")]),
+        "{change:?}"
+    );
+    (new_text, change)
+}
+
+/// The rule for `key` added to Kit.Display, the build being `extra`.
+fn rule_for_new_key(key: &str, extra: &[(&str, &str)]) -> Option<KitRule> {
+    let p = Patterns::new().unwrap();
+    let (kit, change) = add_display_key(&p, key);
+    let mut with_kit = extra.to_vec();
+    with_kit.push((KIT_ENTRY, kit.as_str()));
+    run(&files(&with_kit), &change).kit_rule
 }
 
 fn names(picks: &[whichsuites::analyze::Pick]) -> BTreeSet<String> {
@@ -256,5 +331,75 @@ fn a_deleted_key_keeps_every_reader() {
     assert!(
         edited.deleted.is_empty(),
         "a value edited in place reads as a deletion: {edited:?}"
+    );
+}
+
+#[test]
+fn a_display_key_no_row_can_name_is_not_build_read() {
+    assert_eq!(
+        rule_for_new_key("EdgeJump", &rows(SET_FONT)),
+        Some(KitRule::Narrow(vec!["Display.EdgeJump".to_owned()])),
+        "the row-keyed reads, a string's Kit.Display or a docstring's read all of Kit.Display"
+    );
+}
+
+#[test]
+fn a_display_key_a_row_names_is_build_read() {
+    let rule = rule_for_new_key("RowFont", &rows(SET_FONT));
+    assert!(
+        matches!(&rule, Some(KitRule::BuildRead(_, by)) if by.contains("Kit.Display[RowFont]") && by.contains(ROWS)),
+        "a key a row's font names starts resolving: {rule:?}"
+    );
+}
+
+#[test]
+fn the_label_font_weight_the_rows_read_is_build_read() {
+    let p = Patterns::new().unwrap();
+    let change = edit(&p, &["LabelFontWeight = "]);
+    assert_eq!(change.sections, BTreeSet::from(["Display.LabelFontWeight".to_owned()]));
+    let result = run(&files(&rows(SET_FONT)), &change);
+    assert!(
+        matches!(&result.kit_rule, Some(KitRule::BuildRead(_, by)) if by.contains(&format!("Kit.Display.LabelFontWeight in {ROWS}"))),
+        "{:?}",
+        result.kit_rule
+    );
+}
+
+#[test]
+fn a_display_the_build_iterates_stays_whole() {
+    let rule = rule_for_new_key("EdgeJump", &rows(ITERATES));
+    assert!(
+        matches!(&rule, Some(KitRule::BuildRead(_, by)) if by == &format!("Display.EdgeJump: Kit.Display in {ROWS}")),
+        "a row-keyed file iterating the block: {rule:?}"
+    );
+    let mut constructor = rows(SET_FONT);
+    constructor.push((
+        LAMP,
+        "local Kit = ...\nlocal D = Kit.Display\nfor _, v in pairs(D) do print(v) end\n",
+    ));
+    let rule = rule_for_new_key("EdgeJump", &constructor);
+    assert!(
+        matches!(&rule, Some(KitRule::BuildRead(_, by)) if by.ends_with(&format!("Kit.Display in {LAMP}"))),
+        "a constructor iterating the block: {rule:?}"
+    );
+}
+
+#[test]
+fn a_block_name_on_another_object_is_not_a_kit_read() {
+    let other = "NAMES = os.path.join(REPO, \"LiftNames.luau\")\n\ndef _names():\n    part = KIT.fields(KIT.read_text(NAMES))\n    return part[\"Display\"]\n\nPART = dict(BASE=\"Base\", DISPLAY=\"Display\")\n";
+    let mut build = rows(SET_FONT);
+    build.push(("studio/context/seoul_lifts.py", other));
+    assert_eq!(
+        rule_for_new_key("EdgeJump", &build),
+        Some(KitRule::Narrow(vec!["Display.EdgeJump".to_owned()])),
+        "a LiftNames part or a name table's value read as Kit.Display"
+    );
+    let loaded = "def _kit():\n    return parse(kit_text())\n\nkit = _kit()\nfont = kit[\"Display\"]\n";
+    let mut build = rows(SET_FONT);
+    build.push(("studio/context/seoul_lifts.py", loaded));
+    let rule = rule_for_new_key("EdgeJump", &build);
+    assert!(
+        matches!(&rule, Some(KitRule::BuildRead(_, by)) if by.ends_with("Kit.Display in studio/context/seoul_lifts.py")),
+        "a table the file loads from Kit's text, subscripted by a block name: {rule:?}"
     );
 }

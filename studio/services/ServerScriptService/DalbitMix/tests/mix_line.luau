@@ -12,6 +12,7 @@ local MixNames = require("../../../ReplicatedStorage/DalbitMix/MixNames")
 local MixLine = require("../MixLine")
 local MixLineAct = require("../MixLineAct")
 local MixLineArgs = require("../MixLineArgs")
+local MixLinePay = require("../MixLinePay")
 
 local Turns, VoteCfg, LineCfg = MixConfig.Turn, MixConfig.Vote, MixConfig.Line
 local Rating, Deck = MixNames.Rating, MixNames.Deck
@@ -19,6 +20,18 @@ local Action = MixLineNames.Action
 local CHIP, WORD = "ChipId", "ChipWord"
 local RENEW_OK, RENEW_REFUSED = "ok", "refused"
 local OUTCOMES = { Completed = "Completed", Forfeit = "Forfeit", Left = "Left" }
+-- the card's pay comes from the real MixLinePay over the tests' own store and earnings (the multiplier's factors included),
+-- so a change to Kit's values never changes what the card is held to; a player's attributes are the rig's `attrs`
+local STORE = {
+	Multiplier = { Vip = 1.5, DoubleMoon = 2, Both = 3 },
+	VipPass = "Vip",
+	DoublePass = "DoubleMoon",
+	PassOrder = { "Vip", "DoubleMoon" },
+	PassAttributePrefix = "Pass_",
+}
+local EARN = { Shift = 40, Job = 7 } -- any distinct numbers; a JOB's 7 at VIP's 1.5 rounds (10.5 to 11)
+local STAFF = "Staff"
+local VIP_ATTRIBUTE = STORE.PassAttributePrefix .. STORE.VipPass
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
@@ -47,11 +60,13 @@ type Rig = {
 	clock: { now: number },
 	locked: { [number]: boolean },
 	refuseSeat: { [number]: boolean },
+	refuseJob: { [number]: boolean },
 	onAir: { deck: string? },
 	tracks: { [string]: string },
 	near: { [number]: boolean },
 	strip: { last: MixLineView.Strip?, mine: { [number]: MixLineView.Mine } },
 	said: { string },
+	attrs: { [number]: { [string]: unknown } },
 }
 
 local function count(log: { string }, entry: string): number
@@ -69,11 +84,13 @@ local function newRig(renewMode: string?): Rig
 	local clock = { now = 1000 }
 	local locked: { [number]: boolean } = {}
 	local refuseSeat: { [number]: boolean } = {}
+	local refuseJob: { [number]: boolean } = {}
 	local onAir: { deck: string? } = { deck = nil }
 	local tracks: { [string]: string } = {}
 	local near: { [number]: boolean } = {}
 	local strip: { last: MixLineView.Strip?, mine: { [number]: MixLineView.Mine } } = { last = nil, mine = {} }
 	local said: { string } = {}
+	local attrs: { [number]: { [string]: unknown } } = {}
 	local function note(entry: string)
 		table.insert(log, entry)
 	end
@@ -130,7 +147,7 @@ local function newRig(renewMode: string?): Rig
 			end,
 			job = function(id)
 				note("job:" .. id)
-				return true
+				return refuseJob[id] ~= true
 			end,
 			busy = function(id)
 				note("busy:" .. id)
@@ -147,6 +164,15 @@ local function newRig(renewMode: string?): Rig
 				else nil,
 		},
 		outcomes = OUTCOMES,
+		pay = MixLinePay.new({
+			store = STORE,
+			earn = EARN,
+			staffAttribute = STAFF,
+			attribute = function(id, name)
+				local held = attrs[id]
+				return if held ~= nil then held[name] else nil
+			end,
+		}),
 		chipId = CHIP,
 		lineWord = WORD,
 		now = function()
@@ -184,11 +210,13 @@ local function newRig(renewMode: string?): Rig
 		clock = clock,
 		locked = locked,
 		refuseSeat = refuseSeat,
+		refuseJob = refuseJob,
 		onAir = onAir,
 		tracks = tracks,
 		near = near,
 		strip = strip,
 		said = said,
+		attrs = attrs,
 	}
 end
 
@@ -206,6 +234,12 @@ local function stripOf(rig: Rig): MixLineView.Strip
 		error("nothing was published", 2)
 	end
 	return strip
+end
+
+-- the published line state of player `id` (nil while they have no line view): MixNames.LineState.OnDecks for the DJ
+local function stateOf(rig: Rig, id: number): string?
+	local view = rig.strip.mine[id]
+	return if view ~= nil then view.state else nil
 end
 
 local function payload(verb: string, guest: unknown): { [string]: unknown }
@@ -235,8 +269,7 @@ test("a second joiner waits and sees LEAVE DJ LINE and their place", function()
 	rig.line.join(2)
 	eq(rig.line.actionOf(2), Action.Leave, "a waiting player's prompt")
 	eq(rig.strip.mine[2].place, "YOU ARE 1ST", "their place")
-	eq(stripOf(rig).next, "NEXT P2", "the strip's next")
-	eq(stripOf(rig).onDecks, "ON THE DECKS P1", "the strip's DJ")
+	eq(stateOf(rig, 1), MixNames.LineState.OnDecks, "the DJ's published state")
 end)
 
 test("a player without the DJ role is refused with UNLOCK and warned, and is not in the line", function()
@@ -262,7 +295,7 @@ test("a refused seat puts the player back out of the turn and warns", function()
 	seatDj(rig, 1)
 	eq(count(rig.log, "take:1"), 0, "the decks were not given")
 	eq(count(rig.log, "unseat:1:" .. WORD .. ":Left"), 0, "never booked, so never unseated")
-	eq(stripOf(rig).onDecks, nil, "nobody on the decks")
+	eq(stateOf(rig, 1), nil, "nobody on the decks")
 	eq(#rig.said >= 1, true, "a warning")
 end)
 
@@ -365,7 +398,7 @@ test(
 	end
 )
 
-test("a turn left before all songs counted pays no SHIFT and no set", function()
+test("a turn left before all songs counted pays no SHIFT and no set, and its card reads LEFT EARLY", function()
 	local rig = newRig()
 	seatDj(rig, 1)
 	rig.line.onRated(Deck.A, Rating.Clean, { 1 })
@@ -373,8 +406,130 @@ test("a turn left before all songs counted pays no SHIFT and no set", function()
 	rig.line.leaveDecks(1)
 	eq(count(rig.log, "unseat:1:" .. WORD .. ":Left"), 1, "unseated as Left")
 	eq(count(rig.log, "bump:1:" .. MixLineNames.Stat.GreatSets), 0, "no greatSets for a part set")
-	eq(rig.strip.mine[1] == nil or rig.strip.mine[1].setWord == nil, true, "a turn left early shows no set word")
+	local card = rig.strip.mine[1]
+	eq(card ~= nil and card.setWord, MixNames.Words.LeftEarly, "a turn left early shows LEFT EARLY")
+	eq(card.setOutcome, MixLineNames.Outcome.Left, "its outcome")
+	eq(card.setShift, 0, "no SHIFT")
+	eq(card.setJobs, EARN.Job, "the one clean blend's JOB")
+	eq(card.setGrades, nil, "no grades on a turn left early")
+	eq(card.setWordEndsAt, rig.clock.now + MixLineConfig.SetWord.Seconds, "the card's window")
 end)
+
+test("a completed turn's card carries its grades in order, the SHIFT and the JOBS it paid (BC-CARDS-1)", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.setInHall(2, true)
+	rig.line.join(2)
+	rig.line.onRated(Deck.A, Rating.Clean, { 1 })
+	rig.line.onRated(Deck.B, Rating.Smooth, { 1 })
+	rig.line.onRated(Deck.A, Rating.Rough, { 1 })
+	for _ = 1, Turns.Songs do
+		playSong(rig, Deck.A)
+	end
+	rig.line.takeDecks(2)
+	rig.line.onLouder(Deck.B)
+	local card = rig.strip.mine[1]
+	local sep = MixNames.Words.GradeSeparator
+	eq(card.setWord, MixNames.SetWord.SetDone, "the set word")
+	eq(card.setOutcome, MixLineNames.Outcome.Completed, "its outcome")
+	eq(card.setGrades, Rating.Clean .. sep .. Rating.Smooth .. sep .. Rating.Rough, "the grades in the order they came")
+	eq(card.setShift, EARN.Shift, "SHIFT paid")
+	eq(card.setJobs, 2 * EARN.Job, "two JOBs: the clean and the smooth blend")
+	eq(card.barEndsAt, nil, "no bar")
+end)
+
+test("a JOB the shift book refuses shows no pay for it on the card", function()
+	local rig = newRig()
+	rig.refuseJob[1] = true
+	seatDj(rig, 1)
+	rig.line.onRated(Deck.A, Rating.Clean, { 1 })
+	rig.line.leaveDecks(1)
+	eq(rig.strip.mine[1].setJobs, 0, "a refused JOB pays nothing")
+end)
+
+test("a B2B guest without the DJ unlock gets the completed turn's card with no SHIFT and no JOBS paid", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.locked[5] = true
+	rig.line.setInHall(5, true)
+	rig.onAir.deck = Deck.A
+	rig.line.invite(1, 5)
+	rig.line.accept(5)
+	rig.line.setInHall(2, true)
+	rig.line.join(2)
+	rig.line.onRated(Deck.A, Rating.Clean, { 1, 5 })
+	for _ = 1, Turns.Songs do
+		playSong(rig, Deck.A)
+	end
+	rig.line.takeDecks(2)
+	rig.line.onLouder(Deck.B)
+	local host, guest = rig.strip.mine[1], rig.strip.mine[5]
+	eq(guest ~= nil and guest.setOutcome, MixLineNames.Outcome.Completed, "the guest's card")
+	eq(guest.setShift, 0, "no SHIFT for a guest who may not work the role")
+	eq(guest.setJobs, 0, "no JOBs either")
+	eq(host.setShift, EARN.Shift, "the host is paid SHIFT")
+	eq(host.setJobs, EARN.Job, "and the clean blend's JOB")
+end)
+
+test(
+	"the card shows the pay the player got: each JOB and the SHIFT with VIP applied, rounded per grant as the profile credits (item 169)",
+	function()
+		local rig = newRig()
+		rig.attrs[1] = { [VIP_ATTRIBUTE] = true }
+		seatDj(rig, 1)
+		rig.line.setInHall(2, true)
+		rig.line.join(2)
+		rig.line.onRated(Deck.A, Rating.Clean, { 1 })
+		rig.line.onRated(Deck.B, Rating.Smooth, { 1 })
+		for _ = 1, Turns.Songs do
+			playSong(rig, Deck.A)
+		end
+		rig.line.takeDecks(2)
+		rig.line.onLouder(Deck.B)
+		local card = rig.strip.mine[1]
+		eq(card.setShift, 60, "SHIFT 40 at 1.5")
+		eq(card.setJobs, 22, "two JOBs of 7 at 1.5, each rounded to 11 (the sum scaled would be 21)")
+	end
+)
+
+test("a B2B guest who leaves the decks gets no card; the host's card comes at the turn's end (item 169)", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.setInHall(5, true)
+	rig.onAir.deck = Deck.A
+	rig.line.invite(1, 5)
+	rig.line.accept(5)
+	rig.line.onRated(Deck.A, Rating.Clean, { 1, 5 })
+	rig.line.leaveDecks(5)
+	eq(count(rig.log, "unseat:5:" .. WORD .. ":Left"), 1, "the guest is unseated")
+	local guest = rig.strip.mine[5]
+	eq(if guest ~= nil then guest.setWord else nil, nil, "a guest who left has a card")
+	rig.line.leaveDecks(1)
+	eq(rig.strip.mine[1].setWord, MixNames.Words.LeftEarly, "the host's card")
+	guest = rig.strip.mine[5]
+	eq(if guest ~= nil then guest.setWord else nil, nil, "the guest's card came at the turn's end")
+end)
+
+test(
+	"the card reaches a DJ outside the hall at the turn's end, and goes at its end even after they leave the server",
+	function()
+		local rig = newRig()
+		seatDj(rig, 1)
+		rig.line.setInHall(1, false)
+		rig.line.leaveDecks(1)
+		local card = rig.strip.mine[1]
+		eq(card ~= nil and card.setWord, MixNames.Words.LeftEarly, "a DJ outside the hall still gets the card")
+		rig.line.playerLeft(1)
+		eq(
+			rig.strip.mine[1] ~= nil and rig.strip.mine[1].setWord,
+			MixNames.Words.LeftEarly,
+			"the card is kept to its end"
+		)
+		rig.clock.now += MixLineConfig.SetWord.Seconds
+		rig.line.tick()
+		eq(rig.strip.mine[1], nil, "the card ends")
+	end
+)
 
 test("a rough blend makes the set SET DONE: Completed but no bump", function()
 	local rig = newRig()
@@ -423,6 +578,11 @@ test("a passed vote unseats Forfeit, bars the DJ, fades to the house and shows D
 	rig.line.join(1)
 	eq(rig.line.actionOf(1), MixLineNames.Action.Join, "barred: rejoining does nothing")
 	eq(rig.strip.mine[1] == nil or rig.strip.mine[1].state == nil, true, "not in the line")
+	local card = rig.strip.mine[1]
+	eq(card.setWord, MixNames.Words.Skipped, "the skipped DJ's card reads SKIPPED")
+	eq(card.setOutcome, MixLineNames.Outcome.Forfeit, "its outcome")
+	eq(card.setShift, 0, "no SHIFT")
+	eq(card.barEndsAt, rig.clock.now + VoteCfg.BarSeconds, "the bar's end, for DJ LINE BACK IN")
 end)
 
 test("a vote that runs out shows VOTE FAILED and leaves the DJ on", function()
@@ -437,7 +597,7 @@ test("a vote that runs out shows VOTE FAILED and leaves the DJ on", function()
 	rig.clock.now += VoteCfg.Seconds
 	rig.line.tick()
 	eq(stripOf(rig).result, MixNames.Words.VoteFailed, "the result words")
-	eq(stripOf(rig).onDecks, "ON THE DECKS P1", "the DJ stays on")
+	eq(stateOf(rig, 1), MixNames.LineState.OnDecks, "the DJ stays on")
 	eq(count(rig.log, "unseat:1:" .. WORD .. ":Forfeit"), 0, "nobody forfeited")
 end)
 
@@ -502,15 +662,43 @@ test("a B2B host who leaves makes the guest the DJ with both decks", function()
 	rig.line.leaveDecks(1)
 	eq(count(rig.log, "unseat:1:" .. WORD .. ":Left"), 1, "the host is unseated")
 	eq(count(rig.log, "owners:5,5"), 1, "the guest holds both decks")
-	eq(stripOf(rig).onDecks, "ON THE DECKS P5", "the guest is the DJ")
+	eq(stateOf(rig, 5), MixNames.LineState.OnDecks, "the guest is the DJ")
 	eq(count(rig.log, "fade"), 0, "the turn goes on")
+end)
+
+test("a B2B host who leaves the decks gets the turn-end card reading LEFT EARLY at once (item 169.4)", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.setInHall(5, true)
+	rig.line.invite(1, 5)
+	rig.line.accept(5)
+	rig.line.leaveDecks(1)
+	local card = rig.strip.mine[1]
+	eq(card ~= nil and card.setWord, MixNames.Words.LeftEarly, "the host's card reads LEFT EARLY")
+	eq(card.setOutcome, MixLineNames.Outcome.Left, "its outcome")
+	eq(card.setWordEndsAt, rig.clock.now + MixLineConfig.SetWord.Seconds, "the card's window")
+	local guest = rig.strip.mine[5]
+	eq(if guest ~= nil then guest.setWord else nil, nil, "the guest, still on, has no card")
+end)
+
+test("a B2B host who leaves the server gets no card (item 169.4)", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.setInHall(5, true)
+	rig.line.invite(1, 5)
+	rig.line.accept(5)
+	rig.line.playerLeft(1)
+	eq(count(rig.log, "unseat:1:" .. WORD .. ":Left"), 1, "the host is unseated")
+	eq(stateOf(rig, 5), MixNames.LineState.OnDecks, "the guest is the DJ")
+	local host = rig.strip.mine[1]
+	eq(if host ~= nil then host.setWord else nil, nil, "a host who left the server has a card")
 end)
 
 test("a shift that ends outside the line (the stopped callback) ends the turn without a second unseat", function()
 	local rig = newRig()
 	seatDj(rig, 1)
 	rig.line.stopped(1)
-	eq(stripOf(rig).onDecks, nil, "off the decks")
+	eq(stateOf(rig, 1), nil, "off the decks")
 	eq(count(rig.log, "unseat:1:" .. WORD .. ":Left"), 0, "the shift book already ended it")
 	eq(count(rig.log, "fade"), 1, "the house takes the decks")
 end)
@@ -541,7 +729,7 @@ test("a line holder who leaves the server drops at once", function()
 	seatDj(rig, 1)
 	rig.line.join(2)
 	rig.line.playerLeft(2)
-	eq(stripOf(rig).next, nil, "nobody next")
+	eq(stateOf(rig, 2), nil, "out of the line")
 end)
 
 test("a request must be a table naming a line verb; an invite needs a whole positive user id", function()
@@ -571,7 +759,7 @@ test("a console press does what the server's state says: join, then leave, then 
 	MixLineAct.prompt(rig.line, 2)
 	eq(rig.line.actionOf(2), Action.Join, "a waiting player's press left the line")
 	MixLineAct.prompt(rig.line, 1)
-	eq(stripOf(rig).onDecks, "ON THE DECKS P1", "the DJ's press does nothing")
+	eq(stateOf(rig, 1), MixNames.LineState.OnDecks, "the DJ's press does nothing")
 end)
 
 test("a client request runs the verb it names for the sender only", function()

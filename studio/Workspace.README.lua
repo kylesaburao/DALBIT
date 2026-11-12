@@ -6319,9 +6319,22 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               presence-close, since its tabs layout hides the disc while
               open): taking a deck opens it and closes any other panel,
               losing the deck closes it, and its own close (B, or the
-              disc) clears the attribute. MOON
+              disc) clears the attribute. The DJ panel keeps the rail
+              clear (MixPanelFit: the rail's width, EdgeSlot.extent, and
+              the device's safe insets). On a phone (the Tablet board's
+              750 px panel no longer fits beside the rail: 844 x 390 and
+              667 x 375) the open DJ panel takes the width inside the
+              safe insets (the Tablet board's at 844 x 390, BPM and TEMPO
+              in its header) and covers the rail: the LocalPlayer
+              attribute EdgeCover (Kit.Display.EdgeCoverAttribute, set by
+              the DJ panel's client) names Decks, every other disc hides
+              (EdgeSlot.shows) and the panel's own DECKS disc closes it;
+              they come back in their places when it closes. On desktop
+              and tablet the whole rail stays beside the panel (brief 61
+              item 158). MOON
               (section 30) and PHOTO are always present, PHOTO at the top.
-              Offline test: studio/player/tests/edge.luau.
+              Offline tests: studio/player/tests/edge.luau and
+              dj_panel_clear.luau.
 Volume        The Mixer, on each client: every Wire into an AudioEmitter
               or AudioDeviceOutput gets its source's group fader (a local
               AudioFader, one per source) between them, the Wire re-pointed
@@ -6401,6 +6414,12 @@ House prompts HousePrompts (RunContext Client, ReplicatedStorage.DalbitPlayer)
               Prompt makers change nothing. Rules in
               HousePromptRules; offline test
               studio/player/tests/house_prompts.luau.
+Phone capture In Studio only, the LocalPlayer attribute ViewportOverride
+              (Kit.Display.ViewportOverrideAttribute), a Vector3 (width px,
+              height px, touch 1 or 0), makes the HUD lay out for that screen
+              in its top-left corner (ReplicatedStorage.DalbitPlayer.
+              HudViewport, whose header lists what it covers); outside Studio
+              it is never read.
 
 30. THE MOON PANEL (phase 6c1; brief 25 item 2 and Answers 1; brief 36)
 -----------------------------------------------------------------------
@@ -6481,7 +6500,19 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               registers SHOP, STORE, OWNED, ALBUM, STATS and EVENTS, the
               goals' own client GOALS; the track is made anew on each
               registration), the shown tab selected, the profile tabs unavailable until a State
-              arrives. Under an edge line the tab's body scrolls when the
+              arrives. Compact, the track is made anew with
+              CompactTrackPadding (2) inside its CompactTrackLine (1 px)
+              line and between its tabs (50 px tall; MoonLayout.trackSpacing,
+              HudTracks.track's padding, gap and line; BC-MOON-22). The
+              compact frame is the phone boards' CompactChrome (86 px:
+              CompactPadding inside the edge, the 50 px header, one
+              RowGap, no edge line), so a phone's body is 239 px at
+              844 x 390 and 229 at 667 x 375 (brief 61 item 168).
+              While the last input is a gamepad (MoonInput; BC-MOON-16)
+              LB and RB key caps stand either side of the track and the
+              preview's hint reads RS TURN and Y ON ME OR ON SHOW in place
+              of DRAG TO TURN; LB and RB step through the tabs, B steps
+              back or closes, Y toggles the preview's views. Under an edge line the tab's body scrolls when the
               screen cuts it short, its scroll bar (RingWidth, Rest) drawn
               only then. Sections SectionGap apart with a rule
               (HudLines.rule) across; headings Primary, a row's label
@@ -6558,7 +6589,11 @@ OWNED         The items the player may use by slot (owned, the VIP set
               MoonOwnedTab.sizingNow). Compact item tiles are
               CompactCardHeight (84) tall; SHOP and OWNED's grids keep a
               CardGap spacer before each heading after the first (24 px
-              from a section's last cards to the next heading).
+              from a section's last cards to the next heading). The slot
+              index lane fades into the glass over its bottom IndexFade
+              (48 px) while more slots lie under it, the compact slot
+              strip over its ends StripFade (40 px) while more lies past
+              them (MoonFade, MoonParts.fades; BC-MOON-18).
 STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
               MoonStoreTab, MoonStoreRules; Kit.Store): PASSES (VIP, DOUBLE
               MOON, GIFT PASS, PHOTO EXTRAS, BARTENDER, CHEF, DJ in
@@ -6599,6 +6634,21 @@ STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
               LEFT; compact keeps it above the confirm. The pane scrolls
               when a state runs past its lane. ALBUM's cards fill from the
               heading's left edge.
+              The compact item view (BC-MOON-4 and 5; MoonPaneCompact,
+              MoonPaneChrome): the preview is PhonePreviewHeight (124;
+              116 and 108 in the confirms) or, in the Tablet's room
+              (MoonPaneCompact.room), TabletPreviewHeight (300; a STORE
+              tile 220), BACK inside it at its top left and the views'
+              track at its top right; the name, slot, line and price
+              share one row, RowGap under the preview, no edge line; the
+              shared button row splits into equal cells (a lone EQUIP or
+              BUY R$ n fills it). GIFT TO gives the preview way to a mini
+              item row (BACK, a GiftThumb picture, the name, the price,
+              GIFT TO) over the recipients GiftColumns (2) across. On
+              the Tablet the open item's slot (its heading and tiles)
+              stays under it. A spend confirm never scrolls: where its
+              three rows don't fit under the preview, the preview drops
+              away (MoonPaneCompact.fitPreview; brief 61 item 168).
 GOALS         The goals' own client registers it (MoonGoalsTab, MoonGoalsGrid;
               the Tabs board): wide, two column groups ContentGroupGap apart
               with the divider between (FIRST NIGHT, NIGHTS OUT and BRING A
@@ -8786,8 +8836,12 @@ Time clocks   One brass punch clock per floor, built at run time under
 WORK panel    WorkHud, BarHud, HostHud and DecksHud (studio/player/client)
               with WorkState, WorkUi, WorkPills, WorkPrompts, WorkCard: the
               chips by group (Kitchen, Floor, Bars, Club, Front), each OPEN,
-              FULL or LOCKED, the ON SHIFT pill with the role, its rank word and
-              the goal line, the job prompts at stations. The client builds
+              FULL or LOCKED, the ON SHIFT pill (one row: the role, its rank word
+              and CLOCK OUT) with the role's work goal in a pill of its own
+              under the top-centre controls (a message: it moves no control;
+              brief 61 item 155), the job prompts at stations. The top-centre
+              pills and the DJ line's left cards hide while the hall DJ panel
+              is open (TopStackRules.hidden). The client builds
               WorkConfig locally and talks to the server through one State
               remote and one Request remote (WorkRemotes; WorkArgs checks every
               argument, DalbitShared.Limiter rate-limits).
@@ -8836,13 +8890,35 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               MixConfig.B2b.GuestOffsetStuds beside it on their deck's side (A
               left, B right), facing the same way (MixLineSpot.stand,
               MixLineStand; not moved while dead or riding a lift car), so the
-              room sees who is DJing and the on-air stamp runs. When the house
+              room sees who is DJing and the on-air stamp runs. At a handover
+              the outgoing DJ first steps MixConfig.Handover.RearStuds back
+              from DJ_SPOT, away from DJ_FRONT, off the plinth to the booth's
+              rear before the south glass (MixLineSpot.Side.Rear), and an
+              outgoing guest as far back on the side of the deck not on air
+              (RearLeft for A, RearRight for B), then the incoming DJ stands on
+              DJ_SPOT; nobody shares
+              the spot, and the outgoing pair keep the read-only panel until
+              their song ends. A handover called off (IncomingLeft,
+              HandoverCancelled) puts a pair sent to the rear back on DJ_SPOT
+              and the guest's deck side. When the house
               holds the decks after a turn and nobody is on them, called or
               waiting, the hall is released at the held deck's end
               (MixHallRelease): Playlists.release, and the claim is given
               back, so DROP and the house's music rules return until the next
               take claims it again; a take while that release is pending calls
-              it off. The hall's decks are the player DJ's
+              it off.
+              The line's cards (MixLineHud) stand at
+              the left edge under the chat window and its input bar: the
+              waiting place, YOU'RE UP, TAKE THE DECKS with its clock (the take
+              is the booth prompt), and the DJ's turn-end card for 15 s from
+              the turn's end (the set word and grades, or LEFT EARLY or SKIPPED;
+              SHIFT and JOBS as the MOON paid with VIP or DOUBLE MOON applied,
+              MixLinePay, a row with nothing earned left out; REJOIN DJ LINE, or
+              DJ LINE BACK IN while a vote's bar runs; the gamepad's B closes
+              it; no card for a B2B guest who left; a B2B host who leaves the
+              decks gets LEFT EARLY at once, unless they left the server; no
+              hairline on a card with no pay rows). The hall's decks are the
+              player DJ's
               mixer panel (DalbitMix: two decks with PLAY, CUE, LOAD, SYNC, hot
               cues, loops, jog and tempo, a three-band EQ, filter and fader per
               channel, the crossfader, HEADPHONE, HYPE and MORE). Each jog

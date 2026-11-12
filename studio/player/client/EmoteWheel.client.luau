@@ -86,6 +86,7 @@ local EdgeDisc = require("./EdgeDisc")
 local HudText = require("./HudText")
 local HudLook = require("./HudLook")
 local HudLayout = require("./HudLayout")
+local HudViewport = require("./HudViewport")
 local HudNames = require("./HudNames")
 local HudIcons = require("./HudIcons")
 local HudLines = require("./HudLines")
@@ -353,6 +354,7 @@ end
 
 local EDGE, PRESENCE, SELF = look(LOOK.EdgeButtons), look(LOOK.EdgePresence), cfg(N.Attr.EdgeSelf)
 local JUMP: string = look(LOOK.EdgeJumpAttribute) -- the touch jump button's box, which the discs stand over
+local COVER: string = look(LOOK.EdgeCoverAttribute) -- the disc a panel covering the rail keeps (EdgeSlot.shows)
 -- the one edge panel open at a time (EdgeSlot.panel, set below): the EMOTE disc and the key toggle the wheel
 local edge: EdgeSlot.Panel
 -- the EMOTE disc (EdgeDisc: Kit.Emotes.ButtonIcon, its hover label ButtonLabel), lit while the wheel is open, sized in
@@ -387,21 +389,25 @@ local function rescale()
 	if camera == nil then
 		warnOnce("no camera, so the wheel and its disc are scaled for ReferenceHeight")
 	end
-	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else SPACING.ReferenceHeight, SPACING)
+	local s = SettingsRules.scale(HudViewport.height(SPACING.ReferenceHeight), SPACING)
 	wheelScale.Scale = s
 	local jump = EdgeBox.read(player, JUMP, gui.AbsolutePosition)
 	local jumpTop = if jump ~= nil then jump.y else nil
-	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), gui.AbsoluteSize.Y, s, SPACING, jumpTop)
-	edgeDisc.root.Visible = slot ~= nil
+	local slot =
+		EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), HudViewport.area(gui).Y, s, SPACING, jumpTop)
+	edgeDisc.root.Visible = slot ~= nil and EdgeSlot.shows(SELF, player:GetAttribute(COVER))
 	if slot ~= nil then
 		edgeDisc.root.Size = UDim2.fromOffset(slot.size, slot.size)
 		edgeDisc.root.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
 	end
 end
-for _, c in EdgeSlot.watch(player, PRESENCE, rescale, JUMP) do
+for _, c in EdgeSlot.watch(player, PRESENCE, rescale, JUMP, COVER) do
 	keep(c)
 end
 keep(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale))
+for _, c in HudViewport.watch(rescale) do
+	keep(c)
+end
 local startCamera = workspace.CurrentCamera
 if startCamera ~= nil then
 	keep(startCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale))
@@ -412,6 +418,8 @@ end
 local playerGui = player:WaitForChild(ROBLOX.PlayerGui)
 sheetGui.Parent = playerGui
 gui.Parent = playerGui
+HudViewport.confine(sheetGui)
+HudViewport.confine(gui)
 rescale() -- the screen height is known once the gui is parented
 
 -- ---------------------------------------------------------------- playing

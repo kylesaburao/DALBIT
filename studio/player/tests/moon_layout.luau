@@ -302,12 +302,32 @@ test("a tab's sizing now: its `now` wins while it gives one, else the registered
 end)
 
 -- BC-MOON-6 (PhoneStats 246 tall, PhoneEvents 198): a compact panel sizes to a content tab, never past its room
-test("compact: a Content tab's panel is its content and chrome tall, never past the room; Full and Pane the room", function()
-	local Z = MoonLayout.Sizing
-	eq(MoonLayout.compactHeight(Z.Content, 150, 330, V.CompactChrome), 150 + V.CompactChrome, "STATS: its content")
-	eq(MoonLayout.compactHeight(Z.Content, 900, 330, V.CompactChrome), 330, "never past the room")
-	eq(MoonLayout.compactHeight(Z.Full, 150, 330, V.CompactChrome), 330, "SHOP: the room")
-	eq(MoonLayout.compactHeight(Z.Pane, 150, 330, V.CompactChrome), 330, "ALBUM: the room")
+test(
+	"compact: a Content tab's panel is its content and chrome tall, never past the room; Full and Pane the room",
+	function()
+		local Z = MoonLayout.Sizing
+		eq(MoonLayout.compactHeight(Z.Content, 150, 330, V.CompactChrome), 150 + V.CompactChrome, "STATS: its content")
+		eq(MoonLayout.compactHeight(Z.Content, 900, 330, V.CompactChrome), 330, "never past the room")
+		eq(MoonLayout.compactHeight(Z.Full, 150, 330, V.CompactChrome), 330, "SHOP: the room")
+		eq(MoonLayout.compactHeight(Z.Pane, 150, 330, V.CompactChrome), 330, "ALBUM: the room")
+	end
+)
+
+-- BC-MOON-22 (the Phone* boards and Tablet): the compact tab track's padding 2, gap 2 and a 1px line, so the track is
+-- 50 tall; the wide track keeps the house's (TrackPadding, RingWidth; the Tabs board)
+test("the tab track's spacing: compact padding 2, gap 2, a 1px line (50 tall); wide the house's", function()
+	local BOARD_PAD, BOARD_LINE, BOARD_TRACK = 2, 1, 50
+	local c = MoonLayout.trackSpacing(MODE.Compact, V, D)
+	eq(c.padding, BOARD_PAD, "compact padding")
+	eq(c.gap, BOARD_PAD, "compact gap")
+	eq(c.line, BOARD_LINE, "compact line")
+	eq(c.padX, V.CompactTabPaddingX, "compact tab padding")
+	eq(HudLayout.tabsHeight(1, D.TargetHeight, c.gap, c.padding, c.line), BOARD_TRACK, "compact track height")
+	local w = MoonLayout.trackSpacing(MODE.Wide, V, D)
+	eq(w.padding, D.TrackPadding, "wide padding")
+	eq(w.gap, D.TrackPadding, "wide gap")
+	eq(w.line, D.RingWidth, "wide line")
+	eq(w.padX, V.TabPaddingX, "wide tab padding")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

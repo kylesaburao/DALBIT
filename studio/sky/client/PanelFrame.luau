@@ -21,7 +21,8 @@
 -- STAFF) left, the title centred and the close button right.
 --   PanelFrame.new(ui, player, edge) -> Shell
 --     ui: PanelUi's kit; player: the local player; edge: ReplicatedStorage.DalbitPlayer's EdgeSlot, EdgeDisc,
---     HudIcons and EdgeBox (Edge). Measures the back chip's label (yields).
+--     HudIcons, EdgeBox and HudViewport (Edge; HudViewport gives the screen and its touch, Studio's phone override).
+--     Measures the back chip's label (yields).
 --   frame.gui, frame.panel, frame.toggle   the ScreenGui, the panel's Frame and the disc's root (its press)
 --   frame.rail                     the rail column's content frame (PanelRail's parent)
 --   frame.pane                     the pane's content: its header first, then the pages (PanelControls.page)
@@ -37,7 +38,7 @@
 -- phone mode while set, true for the phone's one column and false for the desktop's two; nil (unset) leaves it to
 -- StaffLayout.phone. A playtest sets it from the client's command bar and the panel is placed again at once.
 -- The ScreenGui and its connections (the pane's content size, the GUI's size, EdgeSlot.watch) are added to ui.scope.
--- Types: Shell, Edge, EdgeSlotApi, EdgeDiscApi, HudIconsApi, EdgeBoxApi.
+-- Types: Shell, Edge, EdgeSlotApi, EdgeDiscApi, HudIconsApi, EdgeBoxApi, HudViewportApi.
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelFrame. Mirror of studio/sky/client/PanelFrame.luau in the project
 -- folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -54,8 +55,16 @@ export type EdgeSlotApi = typeof(require(ReplicatedStorage.DalbitPlayer.EdgeSlot
 export type EdgeDiscApi = typeof(require(ReplicatedStorage.DalbitPlayer.EdgeDisc))
 export type HudIconsApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudIcons))
 export type EdgeBoxApi = typeof(require(ReplicatedStorage.DalbitPlayer.EdgeBox))
--- the shared edge modules the frame places and draws its disc with (EdgeBox reads the touch jump button's box)
-export type Edge = { slot: EdgeSlotApi, disc: EdgeDiscApi, icons: HudIconsApi, box: EdgeBoxApi }
+export type HudViewportApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudViewport))
+-- the shared edge modules the frame places and draws its disc with (EdgeBox reads the touch jump button's box), and
+-- the screen it lays out for (HudViewport)
+export type Edge = {
+	slot: EdgeSlotApi,
+	disc: EdgeDiscApi,
+	icons: HudIconsApi,
+	box: EdgeBoxApi,
+	viewport: HudViewportApi,
+}
 -- a disc's handle, as EdgeDisc.new makes it
 type Disc = typeof(require(ReplicatedStorage.DalbitPlayer.EdgeDisc).new(nil, { name = "", icon = "", label = "" }))
 
@@ -179,6 +188,7 @@ end
 -- phone mode: the gui's ForcePhone attribute while it is a boolean, else StaffLayout.phone on the device's input
 local function phoneMode(
 	gui: ScreenGui,
+	touchFirst: boolean,
 	viewport: StaffLayout.Screen,
 	at: StaffLayout.Disc,
 	v: PanelUi.PanelValues,
@@ -188,7 +198,6 @@ local function phoneMode(
 	if type(forced) == "boolean" then
 		return forced
 	end
-	local touchFirst = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	return StaffLayout.phone(touchFirst, viewport, at, v, ringWidth)
 end
 
@@ -203,6 +212,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 	ui.scope:add(gui)
 	local uiScale = Instance.new("UIScale")
 	uiScale.Parent = gui
+	edge.viewport.confine(gui)
 
 	local edgeSlot = edge.slot
 	local staffDisc = disc(ui, gui, edge)
@@ -230,10 +240,10 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 	-- The UIScale by the viewport's height; the disc where EdgeSlot puts it; the panel by StaffLayout.frame from the
 	-- shown columns' content heights. All in the GUI's own units (screen pixels over the scale).
 	local function rescale()
-		local camera: Camera? = workspace.CurrentCamera
-		uiScale.Scale = ui.scale(if camera ~= nil then camera.ViewportSize.Y else nil)
+		local screenOf = edge.viewport
+		uiScale.Scale = ui.scale(screenOf.height(v.ReferenceHeight))
 		local s = uiScale.Scale
-		local px = gui.AbsoluteSize
+		local px = screenOf.area(gui)
 		local screen: StaffLayout.Screen = { w = px.X / s, h = px.Y / s }
 		local shown = edgeSlot.shown(player, k.EdgePresence)
 		local jump = edge.box.read(player, k.EdgeJumpAttribute, gui.AbsolutePosition)
@@ -244,8 +254,10 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 		end
 		local slot = edgeSlot.inUnits(placed, s) -- the GUI's own units, under the UIScale
 		toggle.Position = UDim2.new(1, -slot.inset, HALF, -slot.rise)
+		toggle.Visible = edgeSlot.shows(v.EdgeName, player:GetAttribute(k.EdgeCoverAttribute))
 		local at = { inset = slot.inset, rise = slot.rise, size = slot.size, right = true }
-		local phone = phoneMode(gui, { w = px.X, h = px.Y }, at, v, k.RingWidth)
+		local touchFirst = screenOf.touch(UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
+		local phone = phoneMode(gui, touchFirst, { w = px.X, h = px.Y }, at, v, k.RingWidth)
 		local paneH = paneList.AbsoluteContentSize.Y / s
 		local contentH = if phone
 			then (if isOpen then paneH else railH)
@@ -269,7 +281,10 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 	ui.scope:add(paneList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(rescale))
 	ui.scope:add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale))
 	ui.scope:add(gui:GetAttributeChangedSignal(N.PanelAttr.ForcePhone):Connect(rescale))
-	for _, c in edgeSlot.watch(player, k.EdgePresence, rescale, k.EdgeJumpAttribute) do
+	for _, c in edgeSlot.watch(player, k.EdgePresence, rescale, k.EdgeJumpAttribute, k.EdgeCoverAttribute) do
+		ui.scope:add(c)
+	end
+	for _, c in edge.viewport.watch(rescale) do
 		ui.scope:add(c)
 	end
 

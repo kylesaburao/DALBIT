@@ -32,7 +32,7 @@ arranges one for the look).
 
 ## Moved from b5: the spec (copied from `docs/builders/b5-rust-seoul.md` at main 5613b881c, lines 27-37)
 
-  - **Folders and Models** (the director; a user-reported bug: hovering towers outlines all of `Workspace.DalbitSeoul`, a Model, and lags): the Rust output builds `DalbitSeoul` and its sections as Folders and each element as its own Model, so hover and click outline one element. The package audits every reader that treats `DalbitSeoul` or a section as a Model (SeoulGraft, gates, Snapshot, `GetBoundingBox`, `PrimaryPart` callers) and changes it; every built part is locked except the editable finishes (towerfix2 does this in Python now). The audit: `docs/detail-notes/64/luau-folder-audit.md` (on `b6-64-plan`).
+  - **Folders and Models** (the director; a user-reported bug: hovering towers outlines all of `Workspace.DalbitSeoul`, a Model, and lags): the Rust output builds `DalbitSeoul` and its sections as Folders and each element as its own Model, so hover and click outline one element. The package audits every reader that treats `DalbitSeoul` or a section as a Model (SeoulGraft, gates, Snapshot, `GetBoundingBox`, `PrimaryPart` callers) and changes it; every built part is locked, lights and planting included (brief 64 item 22). The audit: `docs/detail-notes/64/luau-folder-audit.md` (on `b6-64-plan`).
 - **The deploy tooling on the Rust output** (the director, 2026-11-11; user-approved, the process analyst's items 1 and
   2, "Construction architecture" point 5), built once the Roof is under way and before the first Rust deploy:
   - the **Studio deploy driver**: one Luau module that runs, per section from a generated call plan, the fresh tree,
@@ -56,8 +56,8 @@ arranges one for the look).
    - the cores and the lifts.
    Elements are fingerprinted per tower, block, face and tier, built with the cache and checked locally. Only visible
    FAILs block, and there are no fix-up loops.
-3. **Structure:** `DalbitSeoul` and its sections are Folders, and each element is its own Model. Every part is locked
-   except the lights and the planting (the hover-lag fix).
+3. **Structure:** `DalbitSeoul` and its sections are Folders, and each element is its own Model. Every part is locked,
+   lights and planting included (docs/DIRECTOR.md; the user: the editable exception "was arbitrary").
 4. **Materials:** palette 01, Moonlit Seoul (brief 64 item 19): the study's proposed set at 01, signature metals
    included. The plan maps every study material to a Kit entry. A tower-only entry at the 01 value replaces any entry
    shared with another building, and the plan lists each new or changed entry.
@@ -152,6 +152,8 @@ room tones at x0.5 Neon; TowerWater's Reflectance 0.3; SKY GATE's 44 seal with 1
 **Open items**
 - G5 lifts (above), and the lifts' own suites at its landing.
 - Deploy tooling (the spec copied above, "Moved from b5"): the Studio deploy driver and the generated expected diff.
+- Next pass: the lobby halls' fit-out the study doesn't draw (reception, seating, sign, planters), built fresh (brief 64 item 27: today's lobby rows are not re-laid).
+- Next pass: Model.LevelOfDetail for detail elements (dropped from the turn: no Model.LevelOfDetail in the pinned definitions, so no cast; the nonatomic stream stays).
 - Folders and Models (D1, Luau): `SeoulBuild` Folders, the audit's list (`docs/detail-notes/64/luau-folder-audit.md`),
   `SeoulRows` reading the new stream and LOD column.
 - The test-place look (the director arranges the place).

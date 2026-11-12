@@ -36,6 +36,7 @@ export type Event = {
 	carryOn: boolean?, -- the turn ended on a rollover: the same DJ carries on in a new turn
 	rough: boolean?, -- the song counted was a house fill
 	blocked: boolean?,
+	gone: boolean?, -- a HostLeft's host left the server (MixLineRules.playerLeft)
 }
 export type Entry = { id: number, misses: number, calledAt: number?, outSince: number? }
 export type Invite = { guest: number, may: boolean, expiresAt: number }

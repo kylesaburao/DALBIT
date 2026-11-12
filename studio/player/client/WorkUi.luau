@@ -8,7 +8,8 @@
 --   WorkUi.new(T, scope) -> Ui     T WorkConfig.Client by name; every connection and Instance it makes is the scope's
 --   ui.look                        the MoonLook: box, row, rule, label, note, chip, chipState, rightChip, place, clear,
 --                                  list, padTwo, corner
---   ui.gui(name) -> ScreenGui      in the PlayerGui, under the topbar, kept over respawns, at Client.DisplayOrder
+--   ui.gui(name) -> ScreenGui      in the PlayerGui, under the topbar, kept over respawns, at Client.DisplayOrder;
+--                                  HudViewport.confine's (the screen and the scale are HudViewport's)
 --   ui.panel(gui, name, side) -> Panel   side a WorkClientNames.Side: { frame, header, body, setWidth(w), fit() }; the
 --                                  frame starts hidden
 --   ui.chipState(chip, ring, state)  a HudNames state (Lit, Rest, Unavailable) as the chip's look; ui.role(state) the text
@@ -27,6 +28,7 @@ local Scope = require("../DalbitShared/Scope")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
+local HudViewport = require("./HudViewport")
 local PlayerNames = require("./PlayerNames")
 local MoonLook = require("./MoonLook")
 local MoonRules = require("./MoonRules")
@@ -142,6 +144,7 @@ function WorkUi.new(T: WorkView.Values, scope: Scope.Scope): Ui
 		gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		gui.Parent = Players.LocalPlayer:WaitForChild(PlayerNames.Roblox.PlayerGui)
 		scope:add(gui)
+		HudViewport.confine(gui)
 		return gui
 	end
 
@@ -181,7 +184,7 @@ function WorkUi.new(T: WorkView.Values, scope: Scope.Scope): Ui
 		end
 		-- the body as tall as its content, at most what the screen less its margins leaves under the header
 		function panel.fit()
-			local screen = gui.AbsoluteSize
+			local screen = HudViewport.area(gui)
 			local s = hudScale
 			uiScale.Scale = s
 			local margin = T.ScreenMargin * s
@@ -201,8 +204,7 @@ function WorkUi.new(T: WorkView.Values, scope: Scope.Scope): Ui
 	end
 
 	local function rescale()
-		local camera = workspace.CurrentCamera
-		hudScale = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else T.ReferenceHeight, T)
+		hudScale = SettingsRules.scale(HudViewport.height(T.ReferenceHeight), T)
 		for _, p in panels do
 			p.fit()
 		end
@@ -221,6 +223,9 @@ function WorkUi.new(T: WorkView.Values, scope: Scope.Scope): Ui
 		rescale()
 	end
 	scope:add(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera))
+	for _, c in HudViewport.watch(rescale) do
+		scope:add(c)
+	end
 	scope:add(function()
 		if cameraSize ~= nil then
 			cameraSize:Disconnect()

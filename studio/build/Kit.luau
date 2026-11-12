@@ -239,6 +239,14 @@ Kit.Display = {
 	-- touch controls show (measured from PlayerGui.TouchGui's JumpButton, else Roblox's small-screen place by
 	-- Kit.Player's SprintJump values), nil off touch
 	EdgeJumpAttribute = "EdgeJump",
+	-- Studio only, for phone captures in Play: this LocalPlayer attribute, a Vector3 (width px, height px, touch 1 or
+	-- 0), makes the HUD lay out for that screen and confines each HUD GUI's content to it at the top left
+	-- (ReplicatedStorage.DalbitPlayer.HudViewport, whose header is the contract); outside Studio it is never read
+	ViewportOverrideAttribute = "ViewportOverride",
+	-- A panel covering the rail (the hall DJ panel open on a phone, brief 61 item 158): this LocalPlayer attribute, set
+	-- locally by that panel's client, names the one disc that keeps showing (its DECKS disc); every other disc hides
+	-- until it clears (EdgeSlot.shows). nil while nothing covers the rail
+	EdgeCoverAttribute = "EdgeCover",
 }
 -- The inverted look, a display calling for attention (a lift standing open for its passengers): a solid Led field
 -- with black ink, faded between the two looks
@@ -13377,11 +13385,10 @@ do
 	-- the wide panel's frame round its body, reference px: its padding, the header and the edge line's row
 	V.PanelChrome = 2 * D.PanelPadding + V.HeaderHeight + 2 * V.PaneGap
 	-- the compact panel's tighter spacing (the phone and Tablet boards, device px): its padding, the gap before the
-	-- tab track, each tab's side padding, and its frame round its body
+	-- tab track and each tab's side padding (its frame round its body, CompactChrome, follows the compact track's)
 	V.CompactPadding = 3 * U
 	V.CompactHeaderGap = 3 * U
 	V.CompactTabPaddingX = D.RowGap
-	V.CompactChrome = 2 * V.CompactPadding + V.HeaderHeight + 2 * V.PaneGap
 	-- a gamepad's keys while the panel is open (the Focus board): LB and RB step through the tabs, B closes
 	V.TabBackKey = "ButtonL1"
 	V.TabNextKey = "ButtonR1"
@@ -13400,12 +13407,36 @@ do
 	V.NewPillIndexPaddingX = U
 	-- a tab track's option: its words this far in from its round ends (the Tabs board)
 	V.TabPaddingX = 4 * U
+	-- the scroll fades (BC-MOON-18): the slot index lane's at its bottom (Shop, Owned) and the phone slot strip's at its
+	-- ends (PhoneShop, PhoneOwned), each into the glass
+	V.IndexFade = 12 * U
+	V.StripFade = 10 * U
+	-- the compact tab track (BC-MOON-22; the phone and Tablet boards): half a step inside its line and between its tabs,
+	-- a hairline line (the track's height HudLayout.tabsHeight's)
+	V.CompactTrackPadding = U / 2
+	V.CompactTrackLine = Kit.Display.Hairline
+	-- the compact panel's header (the compact track's height) and its frame round its body (brief 61 item 168.1; the
+	-- phone boards' 86 px): CompactPadding inside its RingWidth edge at the top and bottom, the header, one RowGap
+	V.CompactHeaderHeight = Kit.Display.TargetHeight + 2 * (V.CompactTrackPadding + V.CompactTrackLine)
+	V.CompactChrome = 2 * (V.CompactPadding + Kit.Display.RingWidth) + V.CompactHeaderHeight + Kit.Display.RowGap
 	-- STORE's icon tiles: TileColumns across, each TileHeight tall with its TileIcon square at the left
 	V.TileHeight = 16 * U
 	V.TileIcon = 14 * U
 	V.TileColumns = 3
 	-- SHOP's and OWNED's item tiles in the compact panel (the phone and Tablet boards): taller, the icon centred down them
 	V.CompactCardHeight = 21 * U
+	-- the compact item view (BC-MOON-4 and 5; the Phone* item boards and Tablet), device px: the preview by the room the
+	-- panel gives its body (MoonPaneCompact.room), shorter on a phone in the confirms; the item's row (its name, slot
+	-- and line at the left, its price at the right); GIFT TO's mini item row (its thumb) and its recipients, GiftColumns
+	-- across GiftColumnGap apart
+	V.PhonePreviewHeight = 31 * U
+	V.PhoneConfirmPreviewHeight = 29 * U
+	V.PhoneGiftConfirmPreviewHeight = 27 * U
+	V.TabletPreviewHeight = 75 * U
+	V.CompactItemRowHeight = 6 * U
+	V.GiftThumb = Kit.Display.TargetHeight
+	V.GiftColumns = 2
+	V.GiftColumnGap = 6 * U
 end
 -- The item pane, SHOP and OWNED (brief 61 S4; ReplicatedStorage.DalbitPlayer.MoonPane, MoonPaneRules, MoonShopRules,
 -- MoonShopTab and MoonOwnedTab; the boards Shop, Owned, States A to S and the Phone* item boards): the pane's words,
@@ -13417,6 +13448,16 @@ do
 	V.OnShow = "ON SHOW"
 	V.OnTable = "ON TABLE"
 	V.DragToTurn = "DRAG TO TURN"
+	-- while the last input is a gamepad (BC-MOON-16; the Inputs board): the hint's key caps and words in DRAG TO TURN's
+	-- place (RS TURN, then Y and the views joined by ViewsJoin), the caps either side of the tab track (LB, RB), and
+	-- ViewKey (an Enum.KeyCode name) toggling the views
+	V.TurnCap = "RS"
+	V.Turn = "TURN"
+	V.ViewCap = "Y"
+	V.ViewsJoin = " OR "
+	V.TabBackCap = "LB"
+	V.TabNextCap = "RB"
+	V.ViewKey = "ButtonY"
 	-- the EQUIP row's label: a worn item ON ME, a table item AT YOUR TABLE (the Owned board)
 	V.AtYourTable = "AT YOUR TABLE"
 	-- a slot heading's count on the right ("7 ITEMS"), and a played slot's (MOVE, EMOTE: played, never worn)

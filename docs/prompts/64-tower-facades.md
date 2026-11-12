@@ -179,3 +179,12 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     one named switch in the lowering.
 25. **SKY GATE's lift bank names** (the user, 2026-11-11: "Central / Pillar 1 / 2"): `Kit.Lifts.TowerBanks` names the
     core 중앙 승강기 CENTRAL LIFTS, and the legs 1번 기둥 승강기 PILLAR 1 LIFTS and 2번 기둥 승강기 PILLAR 2 LIFTS.
+26. **No look before delivery** (the user, 2026-11-11: "Skip requiring my look and just go straight to delivery"): the
+    Rust towers go to MOONLIGHT through the expected diff, the hold and one moonlight-writer turn, with no test-place
+    look first.
+27. **The drum-side landing pieces are copied** (the user, 2026-11-11: "Copy landing pieces"; they also said "I don't
+    want to migrate over the older tower we're trying to replace"): G2 takes only item 21's drum-side landing pieces
+    (roof seats, fork and tie shoes, SKY GATE's shoe and bearer, the three towers' neck roofs over their passages, NEEDLE's
+    seat patch and fin stub) verbatim from towerfix2's committed SeoulPlanTowers into a committed data file; every other
+    tower row is the study's. The ground-level halls are built fresh, not re-laid from today's rows: the LiftLobby from
+    L5's Rust port of the house lift lobby, plus what the study draws; any other fit-out goes to the next pass.

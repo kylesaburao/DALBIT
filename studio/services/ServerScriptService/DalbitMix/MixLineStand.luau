@@ -1,8 +1,10 @@
 --!strict
--- MixLineStand: stands a player who takes the decks where MixLineSpot.stand puts them (docs/detail-notes/61/dj-workflow.md section 1,
--- brief 61 item 153.4), so the room sees who is DJing and MixLine's on-air stamp (within MixConfig.Afk.StandRadiusStuds of DJ_SPOT)
--- runs. Roblox glue; the placement maths is MixLineSpot's and the move is DalbitLifts' LiftBodies.stand (the root HipHeight and half
--- its height over the floor, still, the place streamed in).
+-- MixLineStand: stands a player where MixLineSpot.stand puts them (docs/detail-notes/61/dj-workflow.md sections 1 and 2, brief 61
+-- items 153.4 and 167): a DJ who takes the decks on DJ_SPOT and a back to back guest at their deck's side, so the room sees who is
+-- DJing and MixLine's on-air stamp (within MixConfig.Afk.StandRadiusStuds of DJ_SPOT) runs; at a handover the outgoing pair at the
+-- booth's rear, and back to DJ_SPOT and the deck side when the handover is called off. Roblox glue; the placement maths is
+-- MixLineSpot's and the move is DalbitLifts' LiftBodies.stand (the root HipHeight and half its height over the floor, still, the
+-- place streamed in).
 --   MixLineStand.new(world, liftAttribute, say) -> (player, stand) -> ()   world: Kit.world (plan x, y, z to a world point);
 --       liftAttribute: Kit.Lifts.PlayerAttribute. The returned call turns the player's character to face stand.face and stands its
 --       feet on stand.at. A seated character is let out of its seat first. Not moved, said once per reason: no character, a
@@ -45,12 +47,12 @@ function MixLineStand.new(
 		if character == nil or humanoid == nil or root == nil or humanoid.Health <= 0 then
 			say(
 				"stand:body",
-				MODULE .. "a player who took the decks has no living character, so they stay where they are"
+				MODULE .. "a player the DJ line moves in the booth has no living character, so they stay where they are"
 			)
 			return
 		end
 		if player:GetAttribute(liftAttribute) ~= nil then
-			say("stand:lift", MODULE .. "a player who took the decks rides a lift car, so they stay in it")
+			say("stand:lift", MODULE .. "a player the DJ line moves in the booth rides a lift car, so they stay in it")
 			return
 		end
 		unseat(humanoid)

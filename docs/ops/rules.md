@@ -303,6 +303,11 @@ or changing the place (CLAUDE.md: the opening, sections 1 to 4 and 17, and the s
 brief is the standing yes within its scope); no magic values in code;
 current-state comments only.
 
+**Never change the machine's global configuration** (the user, 2026-11-11: "DO NOT EVER AFFECT GLOBAL CONFIGURATION. YOU
+DO NOT OWN THIS COMPUTER OR ANY COMPUTER."): no global or user-level settings, shell profiles, `pyenv global`, packages
+installed into a shared interpreter, brew installs, or config files outside the repo and its worktrees. Project needs go
+in the repo (for example its `.python-version`), and anything machine-wide is a request to the user.
+
 ## No invented checks (the user, 2026-11-07)
 
 "Please stop all of these arbitrary checks", on a 90% beam pass share and a 0.54 lit-share floor that no brief asked for. A check, threshold, floor, share or tolerance goes into code, tests or a gate only when it enforces a rule the user answered, or the code-quality gate. Don't invent a number to judge a look or to accept partial failure. If a rule seems to need a number the user never gave, bring it to the director as a question instead of picking one. Don't add in-game work (casting, sampling, preparation) to settle something the data already fixes.
@@ -339,7 +344,10 @@ that don't change between rounds (the Seoul sections before the one being fixed,
 project has severely degenerated into just running tooling code rather than doing anything useful"). No new Python code
 and no Python fixes: towerfix2, already written, is the last Python change. The Python test harness gets no new
 infrastructure. What the Python generators still own changes only by its Rust rewrite. Tooling work is limited to what
-directly shortens delivery of game changes; game work (the Rust towers, the Rust Seoul sections) comes first.
+directly shortens delivery of game changes; game work (the Rust towers, the Rust Seoul sections) comes first. Right after towerfix2's MOONLIGHT turn, the Python Seoul
+test suites (`studio/context/tests/seoul_*`, `seoul_plan_check`, `prepared_freshness`) are deleted and leave every
+landing's selection (the user, 2026-11-11: "Retire and delete"): frozen Python can't change, so they guard nothing. The Rust
+tests and the committed oracle dumps guard the new code; the oracle dump scripts stay as tools.
 
 "Immediately begin Rust tooling adoption, and new tooling is Rust". Every new tool, checker, generator or runner is a
 Rust crate in the workspace `tools/rs/`; existing Python and zsh tools are rewritten whole, one tool at a time, and keep

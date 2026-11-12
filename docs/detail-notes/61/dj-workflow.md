@@ -24,15 +24,15 @@ Scope: the hall booth only (item 60). ECLIPSE keeps today's DECKS. Everything he
 **Role lock.** Checked at join through `WorkAccess.may`, unchanged: 2,500 MOON or the DJ PASS. Staff bypass it, and a saved Dj shift keeps the role. A locked player sees the chip's UNLOCK row.
 
 **Waiting.**
-- You join at the back, and your strip reads YOU ARE 3RD.
+- You join at the back, and your card reads YOU ARE 3RD.
 - The same prompt then reads LEAVE DJ LINE.
 - The line has no cap.
 
-**Called up.** When the DJ ahead puts their last song on air, or leaves, the head of the line gets YOU'RE UP, TAKE THE DECKS. The console prompt then reads TAKE THE DECKS for them alone.
+**Called up.** When the DJ ahead puts their last song on air, or leaves, the head of the line gets the card YOU'RE UP, TAKE THE DECKS with its dim 45 s clock: words only, no button (the HallStrip board). The console prompt then reads TAKE THE DECKS for them alone; the take is that prompt.
 - **The window is 45 s.** The hall's far corner is about 180 studs from the booth, roughly 11 s at walking pace, so that leaves slack.
 - **A miss** sends you to the back once. A second miss drops you.
 - **A refused take.** If the decks refuse your take (the house hands nothing over), the take rolls back: you are off the decks, back at the head of the line and called again with a fresh 45 s window. Your earlier misses stay, so a take refused after one miss leaves you one miss from the drop.
-- **Taking the decks** places you at DJ_SPOT behind the console, facing the decks and the hall (toward DJ_FRONT), so the room sees who is DJing and the on-air stamp (section 4 case 3) runs; it books the shift and opens the panel, closing any other edge panel (MOON, EMOTE, settings, photo and the rest: one edge panel is open at a time). You can close the panel (B, or the DECKS disc in the right rail) and move around; the decks stay yours. Opening another edge panel closes the DJ panel; the DECKS disc opens it again.
+- **Taking the decks** places you at DJ_SPOT behind the console, facing the decks and the hall (toward DJ_FRONT), so the room sees who is DJing and the on-air stamp (section 4 case 3) runs; it books the shift and opens the panel, closing any other edge panel (MOON, EMOTE, settings, photo and the rest: one edge panel is open at a time). You can close the panel (B, or the DECKS disc in the right rail) and move around; the decks stay yours. Opening another edge panel closes the DJ panel; the DECKS disc opens it again. On a phone (844 x 390 and 667 x 375) the open panel takes the width inside the safe insets and covers the right rail, which then shows only the panel's own DECKS disc; the other discs return when it closes. On desktop and tablet the whole rail stays beside the panel (item 158).
 
 **The first turn of a night.** The house track becomes deck A and keeps playing from where it was, at speed 1. You mix out of it with your first track on deck B. That house track isn't one of your songs.
 
@@ -153,12 +153,20 @@ LOOP 4 and LOOP 8 start on the nearest beat to the press and exit seamlessly on 
 - **GOOD SET:** every blend good;
 - **SET DONE:** otherwise.
 
-GOOD SET and GREAT SET both bump `greatSets` through `ProfileApi.bump` ("good sets count toward HEADLINER", item 63; HEADLINER comes at 10). Both also fire the weekly goal's set-rated event (from mb2-mix). The SET DONE row carries one button, REJOIN LINE. Rejoining is never automatic.
+GOOD SET and GREAT SET both bump `greatSets` through `ProfileApi.bump` ("good sets count toward HEADLINER", item 63; HEADLINER comes at 10). Both also fire the weekly goal's set-rated event (from mb2-mix).
+
+**The turn-end card** (the Moments and States boards; brief 61 item 169.1), to the turn's DJ and guest at the turn's end, for 15 s from then (`MixLineConfig.SetWord`), with no clock on it. A B2B guest who leaves the decks before the end gets no card. A B2B host who leaves the decks gets the card at once, reading LEFT EARLY, while still in the game (item 169.4); a player who has left the server gets none.
+- **A completed turn:** the set word, with the turn's grades dim beside it (CLEAN CLEAN SMOOTH); a hairline; SHIFT +N MOON and JOBS +N MOON, the values right-aligned; REJOIN DJ LINE as the full-width primary button.
+- **A turn left early** (left, or a second silence fill): LEFT EARLY with JOBS +N MOON beside it, REJOIN DJ LINE.
+- **Skipped by a vote, or removed by staff:** SKIPPED with JOBS +N MOON beside it; while a vote's bar runs, a disabled DJ LINE BACK IN 14:20 counting down takes REJOIN's place.
+- Each pay is one number, the MOON the player got: SHIFT is `Kit.Profile.Earn.Shift` when a completed turn pays the player SHIFT, and JOBS adds up `Kit.Profile.Earn.Job` for each JOB the shift book paid, each with the player's VIP or DOUBLE MOON multiplier applied and rounded as the profile credits it (`MixLinePay` over `ProfileMultiplier`; STAFF earn no multiplier). Pay with nothing earned is left out: no row, no NONE, no JOBS +0 MOON, so a turn that paid nothing shows its word and the button, with no hairline: the word sits straight above its button.
+- REJOIN DJ LINE shows only to a player out of the line; with a gamepad in use, the gamepad's focus goes to it once the card is on screen, and B closes the card (the focus goes back to the game; the next turn's card shows). While the DJ panel is open the card waits hidden with the other left cards and shows when the panel closes (the panel closes at the turn's end). Rejoining is never automatic.
 
 **Turn end and handover.**
 - **When your last song goes on air with someone in line,** they are called up.
 - **Until they take the decks,** you keep your on-air deck. Your other deck locks once it is inaudible and reads NEXT DJ.
 - **When they take the decks,** the whole mixer passes to them and your panel turns read-only. That rules out sabotage during the hand-over: no pause, no CUE, no kill, no crossfader snatch. They mix out of your last song.
+- **You step back for them** (item 167): before they are stood on DJ_SPOT you move `MixConfig.Handover.RearStuds` behind it, away from DJ_FRONT, off the plinth to the booth's rear in front of the south glass, and a back to back guest of yours steps as far back on the side of the deck not on air then (deck A on your left, deck B on your right), which can be the other side from where they stood. If the handover is called off (they leave the decks, or nobody is left to call), you go back to DJ_SPOT and your guest to their deck's side. Nobody shares the spot, you stay within the on-air stamp's radius, and you keep the read-only panel until your song ends.
 - **When their first song becomes the louder deck,** you are clocked out with the turn's pay.
 - **If your last song runs out before they blend,** the house fills your deck (case 2 in section 4). The fill is nobody's song and isn't rated, and they mix out of it as out of a house track.
 - **With nobody in line,** you carry on and your next song starts a new turn (item 69). Each turn is its own shift.
@@ -188,14 +196,17 @@ GOOD SET and GREAT SET both bump `greatSets` through `ProfileApi.bump` ("good se
 **What they hear.** The mix, through the hall's emitters and the `MusicRooms` fader. It is level-matched to today's hall music and fades into the dining rooms and down the stair exactly as now. Nobody hears PHONES or a preview with its channel down.
 
 **What they see.**
-- A one-row strip at the top edge (`EdgeSlot`), shown while the listener is in the hall and a player is DJing: ON THE DECKS MINA, then NEXT JOON +2, then SKIP DJ when a vote may start.
+- Nothing on screen names the DJ (brief 61 item 155). While a player is DJing, a listener in the hall sees a vote card among the line's cards at the left edge, under the chat (item 149): SKIP DJ when a vote may start. It is the last card with buttons, so its coming and going moves no other card.
+- The cards stand under the chat's box: the union of the chat window (`ChatWindowConfiguration`, the message list) and its input bar (`ChatInputBarConfiguration`), read again when either moves or resizes, when the topbar's inset changes and once shortly after start. With no box (chat disabled, collapsed, or not laid out yet) they stand under the topbar's inset.
+- Each card is the HallStrip board's plate: 52 tall (the 44 px line with 4 px above and below), 20 px in on the left, 4 px after a last button so it nests in the round end, fully round while one line; a card that wraps takes the panel corners. Its lines are set when it first shows, from its widest words, so a clock or a count never re-wraps it (item 154.3). Buttons take their role's look (PRIMARY, SECONDARY, DANGER) with 12 px words.
+- While the DJ's own panel is open, the top-centre pills (ON SHIFT, its work goal, the work line, FIRST NIGHT) and the left cards hide, and they return when it closes (item 155).
 - Nobody else sees a rating (item 67).
 
 **Joining the line.** The console prompt or the WORK chip.
 
 **SKIP DJ (item 71, applied as written).** Inside those rules:
 - **Who votes (my proposal):** the voters are frozen at the vote's start as the players then in the hall, minus the DJ and any guest. The starter's press counts as YES.
-- **The prompt:** each voter's strip reads SKIP DJ? YES NO 0:24, then YES 2 OF 4 NEEDED. Not voting counts as no.
+- **The prompt:** each voter's vote card reads SKIP DJ? YES NO 0:24, then YES 2 OF 4 NEEDED. Not voting counts as no.
 - **Too few voters:** with fewer than 3 eligible voters SKIP DJ isn't offered, since it couldn't pass. Staff can still remove.
 - **The result:** DJ SKIPPED or VOTE FAILED, shown in the hall for 3 s.
 - **What a pass does to the decks:** the same as section 4's case 1 without a guest. The DJ's controls lock at once. The louder deck plays out under the house to its end (item 71's "the playing track finishes"), the other fades out over 4 s, and the next DJ is called up. REMOVE DJ by staff does the same.
@@ -367,7 +378,7 @@ Definitions from that level:
   - `MixAudio` (chains and sync);
   - `MixPanel` (the mixer and inputs);
   - `MixWave` (waveform and meter);
-  - `MixLineHud` (the strip and vote).
+  - `MixLineHud` (the line's cards and the vote).
 
 **Hall presence.** A player is in the hall while their character stands in the hall's music zone, by the rule each client's `MusicRooms` hears the music by: the louder of the two floors, then the first zone on it whose `Room<i>` rects hold the player (the pure `RoomAt` in `ReplicatedStorage.DalbitSound`), else that floor's Rest zone. The hall is the main floor's Rest, so it takes in the lobby, the kitchen, core-side dining and the portal, and not the dining rooms or the east wing.
 - `MixPresence` (server, pure) applies that rule inside the Building's box (the plate, from the dance pit to the deck's top), so a player above or below the Building (the Sky Garden, the street) is out.

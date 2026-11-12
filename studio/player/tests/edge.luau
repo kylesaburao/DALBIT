@@ -882,6 +882,40 @@ test("watch: the jump button's box re-places the discs too", function()
 	truthy(calls == 1, "the jump's box changing calls back")
 end)
 
+test("cover: while a panel covers the rail only the disc it keeps shows; watch re-places on it (item 158)", function()
+	local DECKS: string = Kit.Display.EdgeDecks
+	for _, name in string.split(Kit.Display.EdgeButtons, ",") do
+		truthy(EdgeSlot.shows(name, nil), name .. " shows while nothing covers the rail")
+		truthy(EdgeSlot.shows(name, DECKS) == (name == DECKS), name .. " under the DJ panel's cover")
+		truthy(EdgeSlot.shows(name, true), "a stray value covers nothing")
+	end
+	local player, flush = fakePlayer()
+	local calls = 0
+	local COVER: string = Kit.Display.EdgeCoverAttribute
+	local connections = EdgeSlot.watch(player, PRESENCE, function()
+		calls += 1
+	end, nil, COVER)
+	truthy(#connections == #string.split(PRESENCE, ",") + 1, "a connection per presence attribute and the cover's")
+	player:SetAttribute(COVER, DECKS)
+	flush()
+	truthy(calls == 1, "the cover changing calls back")
+end)
+
+test("extent: the rail's width is its columns of discs and ScreenMargin, its leftmost disc's left edge", function()
+	local order = Kit.Display.EdgeButtons
+	local n = #string.split(order, ",")
+	for _, size in { { 1920, 1080 }, { 1280, 600 }, { 844, 390 }, { 667, 375 } } do
+		local h = size[2] - TOPBAR
+		local s = scale(size[2])
+		local widest = 0
+		for _, name in string.split(order, ",") do
+			local slot = EdgeSlot.place(order, name, {}, h, s, P) :: EdgeSlot.Slot
+			widest = math.max(widest, slot.inset + slot.size)
+		end
+		near(EdgeSlot.extent(n, h, s, P), widest, size[1] .. "x" .. size[2])
+	end
+end)
+
 test("SettingsNames.Attr: every name is a Kit.Settings.Client key, under its own name", function()
 	for key, name in SettingsNames.Attr do
 		truthy(key == name, "Attr." .. key .. " is its own key")

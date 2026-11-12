@@ -14,7 +14,7 @@
 -- drawn (SettingsRules.panel with the panel's edge line, which draws outside its frame; the disc's ring stands inside
 -- the disc's ButtonSize, EdgeDisc), centred on it inside the
 -- screen's margins, and scrolls when the screen is shorter than it, so on a phone every control stays in reach.
--- Everything at the house HUDs' scale (its share of ReferenceHeight by the viewport's height).
+-- Everything at the house HUDs' scale (its share of ReferenceHeight by the viewport's height), on HudViewport's screen.
 -- Values and sizes: ReplicatedStorage.DalbitPlayer.Config.Settings (Kit.Settings.Client, with Kit.Display's spacing
 -- system copied in); the look: ReplicatedStorage.DalbitDisplay (Kit.Display) through HudText, HudLook and the
 -- components; the disc is an EdgeDisc (HudIcons' gear, its hover label Title, which it hides while the panel is open:
@@ -43,6 +43,7 @@ local Names = require("./SettingsNames")
 local SettingsRules = require("./SettingsRules")
 local HudText = require("./HudText")
 local HudLook = require("./HudLook")
+local HudViewport = require("./HudViewport")
 local HudInputs = require("./HudInputs")
 local HudLines = require("./HudLines")
 local EdgeSlot = require("./EdgeSlot")
@@ -96,6 +97,7 @@ gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = false -- the screen under the topbar, as the other edge discs' GUIs
 gui.DisplayOrder = cfg(A.DisplayOrder)
 gui.Parent = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
+HudViewport.confine(gui)
 
 -- the panel, under the gear, at the HUD scale: a glass plate in the Panel plate role, CornerRadius corners
 local panel = Instance.new("Frame")
@@ -262,6 +264,7 @@ end
 -- ---------------------------------------------------------------- open and close
 local EDGE: string, PRESENCE: string, SELF: string = kit(LOOK.EdgeButtons), kit(LOOK.EdgePresence), cfg(A.EdgeSelf)
 local JUMP: string = kit(LOOK.EdgeJumpAttribute) -- the touch jump button's box, which the discs stand over
+local COVER: string = kit(LOOK.EdgeCoverAttribute) -- the disc a panel covering the rail keeps (EdgeSlot.shows)
 local STATE = HudNames.State
 -- the one edge panel open at a time (EdgeSlot.panel, set below): the disc toggles it, another disc's panel closes it
 local edge: EdgeSlot.Panel
@@ -296,9 +299,8 @@ EdgeBox.publish(player, panel, EdgeBox.name(Kit.Display.EdgeBoxAttribute, SELF))
 -- ---------------------------------------------------------------- the layout
 
 local function place()
-	local camera = workspace.CurrentCamera
-	local screen = gui.AbsoluteSize
-	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else P.ReferenceHeight, P)
+	local screen = HudViewport.area(gui)
+	local s = SettingsRules.scale(HudViewport.height(P.ReferenceHeight), P)
 	local jump = EdgeBox.read(player, JUMP, gui.AbsolutePosition)
 	local jumpTop = if jump ~= nil then jump.y else nil
 	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), screen.Y, s, P, jumpTop)
@@ -306,6 +308,7 @@ local function place()
 		warnOnce("the gear has no place: EdgeSelf " .. SELF .. " is not in EdgeButtons")
 		return
 	end
+	disc.root.Visible = EdgeSlot.shows(SELF, player:GetAttribute(COVER))
 	local right, centre, size = screen.X - slot.inset, screen.Y / 2 - slot.rise, slot.size
 	disc.root.Position = UDim2.fromOffset(right, centre)
 	disc.root.Size = UDim2.fromOffset(size, size)
@@ -319,9 +322,10 @@ local function place()
 	list.ScrollBarThickness = if cut then stroke else 0
 end
 -- script-lifetime: the presence attributes and the panel's own GUI live for the whole session
-EdgeSlot.watch(player, PRESENCE, place, JUMP)
+EdgeSlot.watch(player, PRESENCE, place, JUMP, COVER)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(place)
+HudViewport.watch(place) -- script-lifetime: Studio's screen override
 local viewportWatch: RBXScriptConnection? = nil -- the current camera's, replaced with the camera
 local function watchCamera()
 	if viewportWatch ~= nil then

@@ -151,6 +151,7 @@ export type Look = {
 	EdgePresence: string,
 	EdgeOpenAttribute: string,
 	EdgeJumpAttribute: string,
+	EdgeCoverAttribute: string,
 }
 
 -- a category's module: refresh shows its controls from the state in force, rail its state for the rail's row (""

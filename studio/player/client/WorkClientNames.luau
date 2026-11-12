@@ -8,7 +8,7 @@
 --                                MixSlot the empty row under the DECKS plate's sections where the MIX minigame's client builds
 --   WorkClientNames.Panel.<p>    the panels' and cards' Instance names: Work, Job, Mixer, Host, Decks
 --   WorkClientNames.Side.<s>     where a panel stands: Centre (the screen's) or Left (its left edge's middle)
---   WorkClientNames.Pill.<p>     the top centre pills' names: OnShift and Line
+--   WorkClientNames.Pill.<p>     the top centre pills' names: OnShift, Goal and Line
 --   WorkClientNames.Pick.<k>     what a tap on the PASS card picks: Plate or Ticket
 --   WorkClientNames.Tap.<t>      what a tap on a WORK chip does: ClockIn (an OPEN chip off shift, or JOIN DJ LINE) or
 --                                Switch (an OPEN chip on another shift: clock out, then in)
@@ -33,7 +33,7 @@ local WorkClientNames = table.freeze({
 	}),
 	Panel = table.freeze({ Work = "Work", Job = "Job", Mixer = "Mixer", Host = "Host", Decks = "Decks" }),
 	Side = table.freeze({ Centre = "Centre", Left = "Left" }),
-	Pill = table.freeze({ OnShift = "OnShift", Line = "Line" }),
+	Pill = table.freeze({ OnShift = "OnShift", Goal = "Goal", Line = "Line" }),
 	Pick = table.freeze({ Plate = "Plate", Ticket = "Ticket" }),
 	Tap = table.freeze({ ClockIn = "ClockIn", Switch = "Switch" }),
 	Audio = table.freeze({ Filter = "DeckFilter", Echo = "DeckEcho" }),
