@@ -1,7 +1,7 @@
 //! A lattice element's rows (`seoul_roof_ribs.write` for one element, decision 11: per-element lattice models) and its
 //! keep-outs: each part a Parts row with its Meta row (its sourceId, the Roof's group, its component, its model's
-//! name), a new `Lattice<NN>` model every `CHUNK` parts counted within the element; and each part as written reserved
-//! as the element's keep-out class at contact.
+//! name), a new `Lattice<NN>` model (or another stem's, [`LatticeRows::with_stem`]) every `CHUNK` parts counted within
+//! the element; and each part as written reserved as the element's keep-out class at contact.
 
 use geom::{Frame, Vec3};
 use graph::NodeId;
