@@ -1,33 +1,40 @@
 --!strict
--- The MOON panel's STATS tab (README section 30; brief 36 panel 08; brief 61 S6 and item 185, the Tabs board and
--- PhoneStats): State's statRows (MoonRules.stats) as one group per Kit.Profile.StatGroups name, each group's heading
--- over its facts, a fact's label Secondary and its value Primary on the group's right edge (MoonContentView).
+-- The MOON panel's STATS tab (README section 30; brief 36 panel 08; brief 61 S6, items 184 and 185, the Tabs board and
+-- PhoneStats), a Fusion tree of the house components: State's statRows (MoonRules.stats) as one group per
+-- Kit.Profile.StatGroups name, each a heading (HudType.Label on the HEADING tier, RowGap in from the group's edge) over
+-- a HudList of fact rows (MoonContentRules.factRows: a META label and its value on the group's one right edge).
 -- Screen space is MoonTabFit's, from the tab's model, never measured from the drawing: `fit` places the groups in the
--- body's room (side by side while they fit, else wrapped; a compact line fills the panel's width, the spare room in
--- its gaps) and gives the panel its content size (MoonTabs' fit); the drawing stands each group in its placed box with
--- a divider centred in each gap. A group's size is MoonContentRules' on MoonTextWidths' widths at the Label size; a
--- placement other than the one drawn draws the tab again.
+-- body's room (side by side while they fit, else wrapped; a compact line fills the panel's width, the spare room in its
+-- gaps) and gives the panel its content size (MoonTabs' fit); each group stands in its placed box, a divider centred in
+-- each gap, the content the room's lead down. A group's size is MoonContentRules.factWidth and factHeight on
+-- MoonTabFit.measure's widths; a placement other than the one drawn draws the tab again. Each drawing's Fusion scope is
+-- cleaned when its root goes.
 --   MoonStatsTab.new(state) -> Tab   the tab over the panel's state (MoonHudState: its view's statRows)
 --   tab.render(b, draw)              tab box b drawn from draw.state (b already cleared)
 --   tab.fit(room) -> MoonTabFit.Fit?   the content size in that room; nil until a view arrives
--- Kit values: Kit.MoonPanel's ContentGroupGap, LabelHeight, RowGap, LabelValueGap, Unavailable and the room's sizes
--- (MoonTabFit.RoomTokens); Kit.Display's BlockGap.
+-- Kit values: Kit.Display's RowGap, LabelHeight, ButtonHeight and BlockGap; Kit.MoonPanel's ContentGroupGap and
+-- Unavailable and the room's sizes (MoonTabFit.roomTokens).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonStatsTab. Mirror of studio/player/client/MoonStatsTab.luau in
 -- the project folder.
+local Fusion = require("../Packages/Fusion")
+local HudLines = require("./HudLines")
+local HudList = require("./HudList")
+local HudListRules = require("./HudListRules")
 local HudNames = require("./HudNames")
+local HudProps = require("./HudProps")
 local HudText = require("./HudText")
+local HudType = require("./HudType")
 local Kit = require("../DalbitShared/Kit")
 local MoonContentRules = require("./MoonContentRules")
-local MoonContentView = require("./MoonContentView")
 local MoonHudState = require("./MoonHudState")
 local MoonLook = require("./MoonLook")
 local MoonNames = require("./MoonNames")
 local MoonRules = require("./MoonRules")
 local MoonTabFit = require("./MoonTabFit")
 local MoonTabs = require("./MoonTabs")
-local MoonTextWidths = require("./MoonTextWidths")
 
 type Draw = MoonLook.Draw
+type Scope = HudProps.Scope
 export type Tab = { render: MoonTabs.Render, fit: MoonTabs.Fit }
 -- the model in a room: the groups and their placement
 type Model = { groups: { MoonContentRules.Group }, placement: MoonTabFit.Placement }
@@ -35,20 +42,82 @@ type Model = { groups: { MoonContentRules.Group }, placement: MoonTabFit.Placeme
 local MoonStatsTab = {}
 
 local D, V = Kit.Display, Kit.MoonPanel
+local Children = Fusion.Children
 local GAPS: MoonTabFit.Gaps = { across = V.ContentGroupGap, down = D.BlockGap }
-local ROOM: MoonTabFit.RoomTokens = V
+local HEIGHTS: HudListRules.Heights = D
+local ROOM = MoonTabFit.roomTokens(V, D)
+local MEASURE = MoonTabFit.measure(D)
 local STATS = MoonNames.Tab.Stats
-local SIZE: HudNames.TextSizeName = HudNames.TextSizeName.Label -- every STATS text's size (the Title, Body and Value tiers of MoonType)
+local CLEAR = 1 -- a fully clear frame (Roblox's transparency scale)
+local CLASS = table.freeze({ Frame = "Frame", List = "UIListLayout", Padding = "UIPadding" })
+local LEFT_MIDDLE, RIGHT_MIDDLE = Vector2.new(0, 0.5), Vector2.new(1, 0.5)
+
+local function clear(scope: Scope, props: { [any]: any }): Frame
+	props.BackgroundTransparency = CLEAR
+	props.BorderSizePixel = 0
+	return scope:New(CLASS.Frame)(props) :: Frame
+end
+
+-- a group's heading: its words at the left, its state (META, Rest) at the right, RowGap in from the group's edges
+local function heading(scope: Scope, g: MoonContentRules.Group): Frame
+	local words = HudType.Label(scope, { spec = { tier = HudNames.Tier.Heading, text = g.heading } })
+	words.AnchorPoint, words.Position = LEFT_MIDDLE, UDim2.fromScale(0, 0.5)
+	local kids: { Fusion.Child } = {
+		scope:New(CLASS.Padding)({ PaddingLeft = UDim.new(0, D.RowGap), PaddingRight = UDim.new(0, D.RowGap) }),
+		words,
+	}
+	local state = g.state
+	if state ~= nil then
+		local tag = HudType.Label(
+			scope,
+			{ spec = { tier = HudNames.Tier.Meta, strength = HudNames.Strength.Rest, text = state } }
+		)
+		tag.AnchorPoint, tag.Position = RIGHT_MIDDLE, UDim2.fromScale(1, 0.5)
+		table.insert(kids, tag)
+	end
+	return clear(scope, { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, D.LabelHeight), [Children] = kids })
+end
+
+local function group(scope: Scope, g: MoonContentRules.Group, box: MoonTabFit.Box): Frame
+	local rows = MoonContentRules.factRows(g)
+	return clear(scope, {
+		Position = UDim2.fromOffset(box.x, box.y),
+		Size = UDim2.fromOffset(box.width, box.height),
+		[Children] = {
+			scope:New(CLASS.List)({
+				FillDirection = Enum.FillDirection.Vertical,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			heading(scope, g),
+			clear(scope, {
+				LayoutOrder = 2,
+				Size = UDim2.new(1, 0, 0, HudListRules.listHeight(rows, HEIGHTS)),
+				[Children] = {
+					HudList.List(scope, {
+						rows = rows,
+						onPick = function() end, -- fact rows only: none is pressed
+					}),
+				},
+			}),
+		},
+	})
+end
+
+local function dividers(scope: Scope, p: MoonTabFit.Placement): { Fusion.Child }
+	local out: { Fusion.Child } = {}
+	for _, d in p.dividers do
+		local rule = HudLines.rule(nil, { vertical = true, length = d.height })
+		table.insert(scope, rule)
+		rule.AnchorPoint, rule.Position = Vector2.new(0.5, 0), UDim2.fromOffset(d.x, d.y)
+		table.insert(out, rule)
+	end
+	return out
+end
 
 function MoonStatsTab.new(state: MoonHudState.State): Tab
-	local widths = MoonTextWidths.new()
 	local laid: MoonTabFit.Room? = nil -- the room the panel last laid STATS out in
 	local drawn: string? = nil -- the placement last drawn (MoonTabFit.key)
 	local shownDraw: Draw? = nil
-
-	local function measure(text: string): number
-		return widths.width(text, SIZE)
-	end
 
 	local function redraw()
 		local d = shownDraw
@@ -65,8 +134,10 @@ function MoonStatsTab.new(state: MoonHudState.State): Tab
 		local groups = MoonContentRules.groups(MoonRules.stats(view.statRows, V))
 		local sizes: { MoonTabFit.Size } = {}
 		for i, g in groups do
-			sizes[i] =
-				{ width = MoonContentRules.groupWidth(g, measure, V), height = MoonContentRules.groupHeight(g, V) }
+			sizes[i] = {
+				width = MoonContentRules.factWidth(g, MEASURE, D.RowGap),
+				height = MoonContentRules.factHeight(g, HEIGHTS),
+			}
 		end
 		return { groups = groups, placement = MoonTabFit.place(sizes, room, GAPS) }
 	end
@@ -97,14 +168,23 @@ function MoonStatsTab.new(state: MoonHudState.State): Tab
 			return
 		end
 		drawn = MoonTabFit.key(m.placement)
-		local content = MoonContentView.placed(b, draw.look, V, m.placement)
-		for _, g in m.groups do
-			local group = content.group(g.heading, g.state)
-			for _, f in g.facts do
-				group.fact(f.label, f.value)
-			end
+		local scope: Scope = Fusion.scoped(Fusion)
+		local kids: { Fusion.Child } = dividers(scope, m.placement)
+		for i, g in m.groups do
+			table.insert(kids, group(scope, g, m.placement.boxes[i]))
 		end
-		widths.measure(redraw)
+		local root = clear(scope, {
+			Size = UDim2.fromOffset(m.placement.width, m.placement.height),
+			[Children] = kids,
+		})
+		-- the drawing's scope ends with its root (the connection is the scope's, cleaned with it)
+		table.insert(
+			scope,
+			root.Destroying:Connect(function()
+				Fusion.doCleanup(scope)
+			end)
+		)
+		draw.look.place(root, b)
 	end
 
 	return { render = render, fit = fit }

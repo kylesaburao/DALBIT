@@ -2,9 +2,10 @@
 -- The house PaneHeader group (brief 61 items 179 and 184; docs/ui-spec/moonlight-hud/components.md section 4
 -- "PaneHeader"), a Fusion component: a pane's top row, ButtonHeight tall (so BACK and MORE fit) and its parent's width,
 -- its parts in one row RowGap apart (a UIListLayout), in HudPaneHeaderRules.parts' order: a TERTIARY Fit BACK (its words
--- Kit.MoonPanel.Back) when the spec has `back`, the TITLE filling the room left (a UIFlexItem, cut short at the end),
--- then a META tag and one TERTIARY Fit trailing button, both ending on the right content edge the stack and
--- right-aligned values share. SectionGap follows it (the container's to place).
+-- Kit.MoonPanel.Back) when the spec has `back`, the TITLE filling the room left on one line (a UIFlexItem; HudType's
+-- fit: a step down to VALUE before it cuts at its end, item 186.3), then a META tag and one TERTIARY Fit trailing
+-- button, both ending on the right content edge the stack and right-aligned values share. SectionGap follows it (the
+-- container's to place).
 -- API (HudProps.PaneHeaderApi):
 --   HudPaneHeader.PaneHeader(scope, { spec: UsedAs<HudTypes.HeaderSpec> }) -> Frame   it follows the spec state: words
 --       in place, a part made or ended as the spec gains or drops it. A trailing button that isn't Tertiary warns once
@@ -58,12 +59,12 @@ local function title(scope: HudProps.Scope, props: HudProps.HeaderProps): Instan
 			local spec: HudTypes.HeaderSpec = use(props.spec)
 			return { tier = Tier.Title, text = spec.title }
 		end),
+		fit = {},
 	})
 	scope:Hydrate(label)({
 		LayoutOrder = ORDER.Title,
 		AutomaticSize = Enum.AutomaticSize.None,
 		Size = UDim2.fromScale(0, 1),
-		TextTruncate = Enum.TextTruncate.AtEnd,
 		[Children] = { scope:New("UIFlexItem")({ FlexMode = Enum.UIFlexMode.Fill }) },
 	})
 	return label

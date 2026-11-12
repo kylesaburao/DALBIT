@@ -61,6 +61,9 @@
 --                                             than its region still scrolls inside it (board-check R3-1: nothing
 --                                             overhangs the panel). HeaderFit: padX, track (the track region's width,
 --                                             px), scrolls, saving (nil: not shown)
+--   MoonLayout.scrollToShow(canvasX, left, right, viewW) -> canvasX   the least scroll across that brings an item
+--                                             spanning left..right (canvas px) into a view viewW wide: the scrolling
+--                                             tab track keeps its selected tab in view (item 185); never under 0
 --   MoonLayout.figure(n, T) -> words          the balance's figure: grouped ("9,999,999"), or from FigureCompactFrom
 --                                             in millions by FigureCompactFormat ("10.0M")
 --   MoonLayout.toastSlot(screenW, toast, open, topInset, s, D) -> (x, y)   the points toast's top centre in the
@@ -248,6 +251,15 @@ function MoonLayout.tabSize(sizing: Sizing, content: Size, headerW: number, room
 	-- the header's width past HeaderMinWidth is the figure's extra width MoonContentRules.panelWidth allows for
 	local figureExtra = math.max(0, headerW - V.HeaderMinWidth)
 	return math.min(room.width, MoonContentRules.panelWidth(content.width, figureExtra, V)), h
+end
+
+function MoonLayout.scrollToShow(canvasX: number, left: number, right: number, viewW: number): number
+	if left < canvasX then
+		return math.max(0, left)
+	elseif right > canvasX + viewW then
+		return math.max(0, right - viewW)
+	end
+	return canvasX
 end
 
 function MoonLayout.figure(n: number, T: FigureWords): string

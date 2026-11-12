@@ -9,9 +9,9 @@
 -- Screen space is MoonTabFit's, from the tab's model, never measured from the drawing: `fit` places the groups in the
 -- body's room (across while they fit, else wrapped; compact lines fill the width) and gives the panel its content size
 -- (MoonTabs' fit); each group stands in its placed box, a divider centred in each gap, and a group narrower than its
--- words gives way in them (HudList cuts a name short at the end). Text widths are MoonTextWidths' at each part's tier
--- (measured once each, estimated until then, and the tab drawn again with them while GOALS shows); a placement other
--- than the one drawn draws the tab again. The tab is drawn from the latest payload (GoalsStore) and again whenever one
+-- words gives way in them (HudList cuts a name short at the end). Text widths are MoonTabFit.measure's (HudFontMetrics, the
+-- engine's own advances) at each part's tier; a placement other than the one drawn draws the tab again. The content
+-- starts the room's lead down (MoonTabFit.lead: BlockGap under the header, wide). The tab is drawn from the latest payload (GoalsStore) and again whenever one
 -- arrives while it is the tab shown; each drawing's Fusion scope is cleaned when its root goes.
 --   MoonGoalsTab.new(store, request, say) -> Tab   the tab: store the goals' payload; request(action, slot?) sends a
 --                                  request to the goals server; say a SayOnce.Say
@@ -47,7 +47,6 @@ local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
 local MoonTabFit = require("./MoonTabFit")
 local MoonTabs = require("./MoonTabs")
-local MoonTextWidths = require("./MoonTextWidths")
 
 type Draw = MoonLook.Draw
 type Say = (reason: string, message: string) -> ()
@@ -67,7 +66,8 @@ local TIMED = { GoalsNames.Section.Tonight, GoalsNames.Section.Week }
 local GAPS: MoonTabFit.Gaps = { across = V.ContentGroupGap, down = D.BlockGap }
 local HEIGHTS: MoonGoalsGrid.Heights = D
 local TOKENS: MoonGoalsGrid.Tokens = V
-local ROOM: MoonTabFit.RoomTokens = V
+local ROOM = MoonTabFit.roomTokens(V, D)
+local MEASURE = MoonTabFit.measure(D)
 local CLEAR = 1 -- a fully clear frame (Roblox's transparency scale)
 local CLASS = table.freeze({
 	Frame = "Frame",
@@ -78,21 +78,15 @@ local LEFT_MIDDLE, RIGHT_MIDDLE = Vector2.new(0, 0.5), Vector2.new(1, 0.5)
 -- a row's or heading's inset from its group's edges: the list's RowGap padding and the row's ChipPaddingX
 local INSET = V.RowGap + V.ChipPaddingX
 
-local function measurer(widths: MoonTextWidths.Widths): MoonGoalsGrid.Measure
-	return function(text: string, tier: HudNames.Tier): number
-		return widths.width(text, HudType.look(tier).size)
-	end
-end
-
 -- the model in a room: the column groups and their placement
 type Model = { groups: { MoonGoalsGrid.Group }, placement: MoonTabFit.Placement }
 
-local function modelOf(sections: { MoonGoalsGrid.Section }, room: MoonTabFit.Room, widths: MoonTextWidths.Widths): Model
+local function modelOf(sections: { MoonGoalsGrid.Section }, room: MoonTabFit.Room): Model
 	local plan: MoonGoalsGrid.Plan = {
 		words = W,
 		timed = TIMED,
 		amounts = V,
-		measure = measurer(widths),
+		measure = MEASURE,
 		T = TOKENS,
 		H = HEIGHTS,
 	}
@@ -239,7 +233,6 @@ local function dividers(scope: Scope, p: MoonTabFit.Placement): { Fusion.Child }
 end
 
 function MoonGoalsTab.new(store: GoalsStore.Store, request: Request, say: Say): Tab
-	local widths = MoonTextWidths.new()
 	local laid: MoonTabFit.Room? = nil -- the room the panel last laid GOALS out in
 	local drawn: string? = nil -- the placement last drawn (MoonTabFit.key)
 	local shownDraw: Draw? = nil -- the draw GOALS was last drawn with
@@ -257,7 +250,7 @@ function MoonGoalsTab.new(store: GoalsStore.Store, request: Request, say: Say): 
 			return nil
 		end
 		laid = room
-		local m = modelOf(payload.view.sections, room, widths)
+		local m = modelOf(payload.view.sections, room)
 		if drawn ~= nil and drawn ~= MoonTabFit.key(m.placement) then
 			drawn = nil
 			task.defer(redraw)
@@ -279,7 +272,7 @@ function MoonGoalsTab.new(store: GoalsStore.Store, request: Request, say: Say): 
 			then last
 			else MoonTabFit.firstRoom(draw.state.mode, draw.state.panelW, draw.state.bodyH, ROOM)
 		local sections = payload.view.sections
-		local m = modelOf(sections, room, widths)
+		local m = modelOf(sections, room)
 		drawn = MoonTabFit.key(m.placement)
 		local scope: Scope = Fusion.scoped(Fusion)
 		local function onSwap(slot: string)
@@ -304,7 +297,6 @@ function MoonGoalsTab.new(store: GoalsStore.Store, request: Request, say: Say): 
 			end)
 		)
 		draw.look.place(root, b)
-		widths.measure(redraw)
 	end
 
 	return { render = render, fit = fit }

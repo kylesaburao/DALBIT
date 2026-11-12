@@ -47,7 +47,9 @@
 -- Compact, the header's regions are MoonLayout.headerFit's across the panel's width (board-check R3-1): SAVING OFF's
 -- words where they fit, else its warn icon alone; the tabs at CompactTabPaddingX, else CompactTabPaddingXMin (the track
 -- made anew), and a track still wider than its region scrolls across inside it (TrackScroll, the slot strip's fades at its
--- ends), so nothing overhangs the panel's edge.
+-- ends), so nothing overhangs the panel's edge; it scrolls the least that keeps the selected tab in view
+-- (MoonLayout.scrollToShow; item 185). A Content tab's room carries MoonTabFit's lead, so its content stands BlockGap
+-- under the header while wide.
 -- The edge line has PaneGap clear
 -- above and below; the body scrolls only while its box is taller than it, the bar in the padding's lane.
 -- Coordinates. The panel's ScreenGui keeps to the core UI's safe insets (ScreenInsets CoreUISafeInsets, as the other edge
@@ -395,6 +397,7 @@ function MoonPanel.new(
 	local measured = Vector2.zero -- the shown box's size as last laid out, in the panel's px
 	-- a fit tab's room and content size as last laid out (MoonTabs' fit), so a change of its model calls for a layout
 	local fitted: { room: MoonTabFit.Room, size: Vector2 }? = nil
+	local roomTokens = MoonTabFit.roomTokens(V, D)
 	local tween: Tween? = nil
 	local spacedFor: MoonLayout.Mode? = nil -- the mode the padding and gaps were last set for
 	local pad = look.panelPad -- the panel's padding now: PanelPadding wide, CompactPadding compact
@@ -415,6 +418,30 @@ function MoonPanel.new(
 
 	-- the track's tabs as `t` says: the shown one chosen, an unavailable one Disabled with no input, each tab's box
 	-- visible while shown
+	-- a scrolling track scrolled the least that shows its selected tab (MoonLayout.scrollToShow)
+	local function showSelected()
+		local t = drawn
+		local selected = if t ~= nil then t.selected else nil
+		if not scrolling or selected == nil then
+			return
+		end
+		local button: TextButton? = track.buttons[selected]
+		if button == nil then
+			return
+		end
+		local clip = header.clip
+		local left = button.AbsolutePosition.X - track.root.AbsolutePosition.X
+		local x = MoonLayout.scrollToShow(
+			clip.CanvasPosition.X,
+			left,
+			left + button.AbsoluteSize.X,
+			clip.AbsoluteWindowSize.X
+		)
+		if x ~= clip.CanvasPosition.X then
+			clip.CanvasPosition = Vector2.new(x, 0)
+		end
+	end
+
 	local function paintTrack(t: MoonRules.Track)
 		HudTracks.pick(track, t.selected)
 		for i, name in t.names do
@@ -425,6 +452,7 @@ function MoonPanel.new(
 			end
 			tabBoxes[name].Visible = i == t.selected
 		end
+		showSelected()
 	end
 
 	-- the track made anew with `with`, its tabs as last drawn
@@ -530,6 +558,7 @@ function MoonPanel.new(
 			header.clip.Size = if now then UDim2.fromScale(1, 1) else UDim2.new()
 			track.root.Parent = trackParent()
 		end
+		showSelected()
 	end
 
 	-- a text's width as last measured: a track made anew (or SAVING OFF's words hidden) reads 0 until the engine lays it
@@ -667,11 +696,8 @@ function MoonPanel.new(
 			shapeBox(tabBoxes[state.shown], sizing, false, floorW, room.height - V.PanelChrome)
 		end
 		measured = boxSize(state)
-		local bodyRoom = {
-			mode = MODE.Wide,
-			width = room.width - 2 * look.panelPad,
-			height = room.height - V.PanelChrome,
-		}
+		local bodyRoom =
+			MoonTabFit.room(MODE.Wide, room.width - 2 * look.panelPad, room.height - V.PanelChrome, roomTokens)
 		local modelled = fitContent(state, sizing, bodyRoom)
 		local size: Vector2 = if modelled ~= nil then modelled else measured
 		local content = { width = size.X + 2 * look.panelPad, height = size.Y + V.PanelChrome }
@@ -734,7 +760,7 @@ function MoonPanel.new(
 				shapeBox(tabBoxes[state.shown], sizing, true, 0, h - chrome)
 				-- a content tab's compact panel is as tall as its content (BC-MOON-6), never past the room
 				measured = boxSize(state)
-				local bodyRoom = { mode = MODE.Compact, width = w - 2 * V.CompactPadding, height = h - chrome }
+				local bodyRoom = MoonTabFit.room(MODE.Compact, w - 2 * V.CompactPadding, h - chrome, roomTokens)
 				local size = fitContent(state, sizing, bodyRoom)
 				h = MoonLayout.compactHeight(sizing, if size ~= nil then size.Y else measured.Y, h, chrome)
 			end

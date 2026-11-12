@@ -434,6 +434,7 @@ highlighted row.
 export type ListRowSpec = {
 	name: string, detail: string?, keep: string?, state: "Rest" | "Selected" | "Unavailable",
 	count: string?, amount: AmountSpec?, action: ButtonSpec?, tag: string?,  -- an action row
+	value: string?,   -- a fact row
 }
 HudList.List(scope: Scope, props: { rows: UsedAs<{ ListRowSpec }>, onPick: (index: number) -> () }) -> ScrollingFrame
 ```
@@ -445,6 +446,19 @@ A row is `ButtonHeight` tall and as wide as the list. The name is VALUE, left; o
 content edge. States: rest, hover (8 %), pressed (14 %), selected (14 % with the lit Led ring inside its edge and all
 words 100 %, so it reads apart from hover and pressed), focus (Led ring outside) and unavailable (20 %). Rows are `RowGap` apart, in a scroller padded `RowGap` so a focus ring is never clipped. GIFT TO:
 tap a row (selected), then the stack's CANCEL | SEND.
+
+A list holds three kinds of row (`HudListRules.kind`):
+
+- **Pick:** pressed whole, as above.
+- **Action (GOALS):** never pressed itself. Its name, a META count and an Amount, `RowGap` apart and `ChipPaddingX`
+  inside each end. The list's action column (`RowActionWidth`) holds a Row Button or a Tag (DONE) on every row, so
+  every value ends on one right edge.
+- **Fact (STATS):** never pressed and never tinted. A META label (Rest) fills the row and is cut short at the end; its
+  value is on the HEADING tier (Full) at the right edge, `RowGap` after the label. It is `LabelHeight` tall, with no inset
+  of its own because it has no pill.
+
+Every row's name steps down a tier before it is cut (Text's `fit`, item 186.3): GOALS' VALUE names take HEADING where a
+compact panel leaves them too little room.
 
 **Action row** (GOALS, STATS): a row with an `action` or a `tag` is never pressed itself. Its name (VALUE) fills the
 left; then, `RowGap` apart, a META `count` and an `amount`; then the list's own action column, `RowActionWidth` wide,

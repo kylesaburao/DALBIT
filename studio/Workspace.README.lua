@@ -6650,53 +6650,35 @@ STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
               player's InEclipse attribute, a hint: the server checks).
               BUY sends BuyRobux (kind, key, recipient?) through the panel's
               request queue.
-              The pane (BC-MOON round 1; MoonPaneView, MoonPaneExtras): a
-              STORE tile's preview is StorePreviewHeight (220); a pass not
-              held carries BUY R$ n on its price row (no FOR YOU), off sale
-              its price dimmed with NOT ON SALE YET; the VIP pass shows
-              YOURS FOR GOOD over Kit.Store.Passes.Vip.Perks; a pack's price
-              row reads <balance> BECOMES <balance + MOON>, each a MOON
-              amount. Under the VIP
-              pass's preview the VIP set's pick-one track (a pick wears that
-              piece on the preview); under PHOTO EXTRAS' its filters
-              (FilterColumns across) and StoreFiltersNote. A moment's pane
-              lists every moment (name over R$ price, BUY R$ n or FULL /
-              ECLIPSE ONLY at the right), the VIP DAILY CONFETTI row, then
-              NOW and NEXT (moment and buyer in columns); the tile lane has
-              no free row or queue. Robux spends and GET MOON are
-              SpendButtonWidth (160); stepped-back spends are SPEND RING and
-              ROBUX RING (full ring, words in brass or the Robux green);
-              TERTIARY words are full Led at rest. The confirm, SENT, LEFT
-              and GIFT TO stand in a highlight box; GIFT TO's heading is on
-              the TAG tier and NO ONE HERE WITHOUT IT is its own row; a MOON
-              gift's confirm line reads MOON <price> FROM YOUR <balance>.
-              Wide drops the price row in the confirms, GIFT TO, SENT and
-              LEFT; compact keeps it above the confirm. The pane scrolls
-              when a state runs past its lane. ALBUM's cards fill from the
-              heading's left edge.
-              The compact item view (BC-MOON-4 and 5; MoonPaneCompact,
-              MoonPaneChrome): the preview is PhonePreviewHeight (124;
-              116 and 108 in the confirms) or, in the Tablet's room
-              (MoonPaneCompact.room), TabletPreviewHeight (300; a STORE
-              tile 220), BACK inside it at its top left and the views'
-              track at its top right; the name, slot, line and price
-              share one row, RowGap under the preview, no edge line; the
-              item's action rows share one row of at least
-              CompactActionCells (2) equal cells, one part each
-              (MoonPaneChrome.actionRow; board-check R3-3): BUY | GIFT,
-              210 MORE MOON with GET MOON | GIFT NEEDS MOON, BUY R$ n |
-              GIFT NEEDS GIFT PASS with VIEW PASS, and for STAFF short of
-              MOON EQUIP | GET MOON | GIFT NEEDS MOON; buttons alone fill
-              their cell, a label beside a button takes what is left (cut
-              short), and a lone action takes one cell, never the row. A
-              browse preview shortens to the room left so the row stays
-              inside the panel. GIFT TO gives the preview way to a mini
-              item row (BACK, a GiftThumb picture, the name, the price,
-              GIFT TO) over the recipients GiftColumns (2) across. On
-              the Tablet the open item's slot (its heading and tiles)
-              stays under it. A spend confirm never scrolls: where its
-              three rows don't fit under the preview, the preview drops
-              away (MoonPaneCompact.fitPreview; brief 61 item 168).
+              The item pane (brief 61 items 170, 175 to 177, 179 and 184;
+              the item states of the boards Shop, PhoneItem, PhoneShort and
+              Tablet): a Fusion tree (MoonItemPane) of the house components
+              only, HudPane holding HudPaneHeader, the preview slot,
+              HudPriceBlock and HudActionStack, driven by one state object,
+              MoonItemPaneView's view of MoonPaneRules' machine. Wide it is a
+              Tall pane on its own plate, PaneWidth (320) by its one height
+              (484), at the right edge of SHOP's pane lane; compact (phones,
+              the small tablet) a Compact pane in the panel's body, its
+              header over the preview and a StackWidth column (212 tall),
+              with BACK in the header. Every state keeps the one height
+              (MoonItemPaneRules, HudPaneRules.plan). The header: the name
+              (wrapped in its 44, cut past two lines) and the slot word, or
+              the spend's question (BUY <NAME>?, GIFT TO <NAME>? with the
+              @username). The PriceBlock: the price and one META line (NEED,
+              LEFT, YOU HAVE or BECOMES with an amount, or OWNED, WORN,
+              FULL). The stack's two slots: the main action or a Notice on
+              top (BUY, GET MOON, EQUIP, WORN, BUY R$ n, NOT ON SALE YET,
+              BOUGHT, DIDN'T GO THROUGH, SENT TO, <NAME> LEFT), GIFT or its
+              stand-in under it (VIEW PASS, TRY AGAIN, PICK AGAIN, a
+              moment's FREE); confirms are CANCEL | CONFIRM halves with no
+              amount on CONFIRM; staff get EQUIP over BUY | GIFT. GIFT TO
+              lists ListRows in the preview's place (pick one, then SEND);
+              a moment's queue stands there too. On the preview: the views'
+              track at its foot, a gift's GIFT FROM tag (MoonPaneChrome),
+              or STORE's VIP pieces or photo filters (MoonPaneExtras). On
+              the Tablet the open item's slot (its heading and tiles) stays
+              under the pane (MoonPaneCompact.room). ALBUM's cards fill from
+              the heading's left edge.
 GOALS         The goals' own client registers it (MoonGoalsTab, MoonGoalsGrid;
               the Tabs board): wide, two column groups ContentGroupGap apart
               with the divider between (FIRST NIGHT, NIGHTS OUT and BRING A

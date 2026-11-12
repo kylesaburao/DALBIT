@@ -10,8 +10,8 @@
 -- Types:
 --   Scope           a Fusion scope holding Fusion's constructors (Fusion.scoped(Fusion))
 --   UsedAs<T>       a T or a Fusion state object of T
---   TextProps, AmountProps, ButtonProps, ToggleProps, NoticeProps, StackProps, PriceProps, HeaderProps, ListProps,
---   PaneProps, EdgePanelProps, CardProps, SlotPillProps
+--   TextFit, TextProps, AmountProps, ButtonProps, ToggleProps, NoticeProps, StackProps, PriceProps, HeaderProps,
+--   ListProps, PaneProps, EdgePanelProps, CardProps, SlotPillProps
 -- APIs: TypeApi (HudType), AmountApi (HudAmount), ButtonApi (HudButton), ToggleApi (HudToggle), NoticeApi (HudNotice),
 -- ActionStackApi (HudActionStack), PriceBlockApi (HudPriceBlock), PaneHeaderApi (HudPaneHeader), ListApi (HudList),
 -- PaneApi (HudPane), EdgePanelApi (HudEdgePanel), CardApi (HudCard), SlotPillApi (HudSlotPill).
@@ -27,7 +27,10 @@ export type UsedAs<T> = Fusion.UsedAs<T>
 
 -- primitives and controls
 
-export type TextProps = { spec: UsedAs<HudTypes.TextSpec> }
+-- fit: one line that steps down a tier before it cuts (HudTypeRules.fit) in `width` px at ReferenceHeight, or, with
+-- no width, in the width its parent lays it out at
+export type TextFit = { width: UsedAs<number>? }
+export type TextProps = { spec: UsedAs<HudTypes.TextSpec>, fit: TextFit? }
 
 export type AmountProps = { spec: UsedAs<HudTypes.AmountSpec> }
 

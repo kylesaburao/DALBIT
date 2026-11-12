@@ -1,15 +1,18 @@
 --!strict
 -- The house ListRow group (brief 61 items 179 and 184; docs/ui-spec/moonlight-hud/components.md section 4 "ListRow"), a
--- Fusion component: a list of rows, each ButtonHeight tall and the list's width, RowGap apart in a scroller padded RowGap
--- so a focus ring is never clipped (a UIListLayout and UIPadding; its scroll height HudListRules.height). Its maths and
--- looks are HudListRules' (pure, offline tested).
+-- Fusion component: a list of rows, each the list's width and HudListRules.rowHeight tall (ButtonHeight; a fact row
+-- LabelHeight), RowGap apart in a scroller padded RowGap so a focus ring is never clipped (a UIListLayout and UIPadding;
+-- its scroll height HudListRules.listHeight). Its maths and looks are HudListRules' (pure, offline tested). Every row's
+-- name fills the room its row leaves it and steps down a tier before it is cut (HudType.Label's fit; item 186.3).
 --   - A pick row (GIFT TO's players) is pressed whole, with no button inside: the name VALUE at the left, cut short at
 --     the end, and one META detail at the right content edge. States: rest, hover (HighlightTransparency), pressed and
 --     selected (SelectedFillTransparency; selected adds the lit Led ring inside its edge and all its words at full),
 --     focus (the Led ring outside, HudChips.focus) and unavailable (Dim words, no press).
---   - An action row (GOALS, STATS) is never pressed itself: its name, then a META count and an Amount, then the list's
---     action column (RowActionWidth) holding a Row HudButton or a Tag (DONE), so every row's values end on one right
---     edge. A list with any action row keeps the column on every row.
+--   - An action row (GOALS) is never pressed itself: its name, then a META count and an Amount, then the list's action
+--     column (RowActionWidth) holding a Row HudButton or a Tag (DONE), so every row's values end on one right edge. A
+--     list with any action row keeps the column on every row.
+--   - A fact row (STATS) is never pressed: its name a META label (Rest) filling the row, cut short at the end, and its
+--     value on the HEADING tier (Full) at the row's right edge, RowGap after; no inset of its own (it has no pill).
 -- API (HudProps.ListApi):
 --   HudList.List(scope, { rows: UsedAs<{ HudTypes.ListRowSpec }>, onPick }) -> ScrollingFrame   its parent's size; the
 --       rows follow the state in place (a row is drawn anew only when its kind changes, every row when the count
@@ -37,7 +40,7 @@ local Interaction = ButtonRoles.Interaction
 local CLEAR = 1 -- a fully clear frame (Roblox's transparency scale)
 local EVENT = table.freeze({ Activated = "Activated" })
 local PROP = table.freeze({ GuiState = "GuiState" })
-local LAYOUT = table.freeze({ Name = 1, Detail = 2, Count = 2, Amount = 3, Column = 4 })
+local LAYOUT = table.freeze({ Name = 1, Detail = 2, Count = 2, Value = 2, Amount = 3, Column = 4 })
 local Z = table.freeze({ Tint = 1, Content = 2 })
 
 -- the pointer on a pick row (a record, so the state keeps its type)
@@ -86,17 +89,20 @@ local function content(scope: HudProps.Scope, parts: { Fusion.Child }): Frame
 	}) :: Frame
 end
 
--- a text in a row: `pick` its words from the row, at `tier` and the strength `strength` gives
+-- a text in a row: `pick` its words from the row, at `tier` and the strength `strength` gives; `fit`, one line that
+-- steps down a tier before it is cut (HudType.Label's fit)
 local function rowText(
 	scope: HudProps.Scope,
 	row: Fusion.Computed<HudTypes.ListRowSpec>,
 	tier: HudNames.Tier,
 	pick: (HudTypes.ListRowSpec) -> string?,
 	strength: (use: Fusion.Use) -> HudNames.Strength,
-	order: number
+	order: number,
+	fit: HudProps.TextFit?
 ): TextLabel
 	local first = peek(row)
 	local label = HudType.Label(scope, {
+		fit = fit,
 		spec = scope:Computed(function(use): HudTypes.TextSpec
 			local words = pick(use(row))
 			return {
@@ -117,15 +123,19 @@ local function rowText(
 	return label
 end
 
--- the name: it fills the row's room left of the other parts, cut short at the end
+-- the name: it fills the row's room left of the other parts, a tier down where its words don't fit there, then cut short
+-- at the end
 local function nameText(
 	scope: HudProps.Scope,
 	row: Fusion.Computed<HudTypes.ListRowSpec>,
-	strength: (use: Fusion.Use) -> HudNames.Strength
+	strength: (use: Fusion.Use) -> HudNames.Strength,
+	tier: HudNames.Tier?
 ): TextLabel
-	local label = rowText(scope, row, Tier.Value, function(r)
+	local at: HudNames.Tier = if tier ~= nil then tier else Tier.Value
+	-- in the room the row leaves it (its laid-out width): a step down a tier before it is cut (item 186.3)
+	local label = rowText(scope, row, at, function(r)
 		return r.name
-	end, strength, LAYOUT.Name)
+	end, strength, LAYOUT.Name, {})
 	scope:Hydrate(label)({
 		AutomaticSize = Enum.AutomaticSize.None,
 		Size = UDim2.fromScale(0, 1),
@@ -279,6 +289,33 @@ local function actionRow(
 	})
 end
 
+-- a fact row: its name a META label filling the room, its value on the HEADING tier at the right edge; never pressed
+local function factRow(scope: HudProps.Scope, row: Fusion.Computed<HudTypes.ListRowSpec>, i: number): Instance
+	local name = nameText(scope, row, function(_: Fusion.Use): HudNames.Strength
+		return HudNames.Strength.Rest
+	end, Tier.Meta)
+	local value = rowText(scope, row, Tier.Heading, function(r)
+		return r.value
+	end, function(_: Fusion.Use): HudNames.Strength
+		return HudNames.Strength.Full
+	end, LAYOUT.Value)
+	return scope:New("Frame")({
+		BackgroundTransparency = CLEAR,
+		LayoutOrder = i,
+		Size = UDim2.new(1, 0, 0, HudLook.number(N.LabelHeight)),
+		[Children] = {
+			scope:New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, HudLook.number(N.RowGap)),
+			}),
+			name,
+			value,
+		},
+	})
+end
+
 -- one row, drawn for its kind
 local function slot(
 	scope: HudProps.Scope,
@@ -292,15 +329,23 @@ local function slot(
 		return HudListRules.kind(use(row))
 	end)
 	return scope:Computed(function(use, inner: HudProps.Scope): Fusion.Child
-		if use(kind) == HudListRules.Kind.Action then
+		local k = use(kind)
+		if k == HudListRules.Kind.Action then
 			return actionRow(inner, row, i, hasColumn)
+		elseif k == HudListRules.Kind.Fact then
+			return factRow(inner, row, i)
 		end
 		return pickRow(inner, props, row, i)
 	end)
 end
 
 local function List(scope: HudProps.Scope, props: HudProps.ListProps): ScrollingFrame
-	local rowHeight, gap = HudLook.number(N.ButtonHeight), HudLook.number(N.RowGap)
+	local gap = HudLook.number(N.RowGap)
+	local heights: HudListRules.Heights = {
+		ButtonHeight = HudLook.number(N.ButtonHeight),
+		LabelHeight = HudLook.number(N.LabelHeight),
+		RowGap = gap,
+	}
 	local count = scope:Computed(function(use): number
 		return #use(props.rows)
 	end)
@@ -338,7 +383,7 @@ local function List(scope: HudProps.Scope, props: HudProps.ListProps): Scrolling
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		ScrollBarThickness = HudLook.number(N.ScrollBarWidth),
 		CanvasSize = scope:Computed(function(use): UDim2
-			return UDim2.fromOffset(0, HudListRules.height(use(count), rowHeight, gap))
+			return UDim2.fromOffset(0, HudListRules.listHeight(use(props.rows), heights))
 		end),
 		[Children] = kids,
 	}) :: ScrollingFrame
