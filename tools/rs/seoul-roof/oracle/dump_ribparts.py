@@ -24,9 +24,10 @@ What it writes:
 Run (it loads the archive and the seoul modules and lays the whole lattice, a medium run):
     python3 -I tools/rs/seoul-roof/oracle/dump_ribparts.py <repo> <out.json>
 (it adds the user's site-packages, which -I leaves out, for the numpy skygarden_plan.py imports, and writes no
-bytecode). Then SEOUL_ORACLE_RIBPARTS=<out.json> cargo test -p seoul-roof --test ribparts_oracle -- --nocapture
-(without the variable the test reads tests/fixtures/ribparts.json, the sample of this output sample_ribparts.py writes:
-the full dump is several MB). After a new dump, sample it, then record the inputs it was dumped from:
+bytecode). The tests read the shape sample_ribparts.py writes: tests/fixtures/ribparts.json, its committed sample (the
+full dump is about 18 MB), or a whole sample of a dump (sample_ribparts.py <out.json> <whole.json> 1 1) named by
+SEOUL_ORACLE_RIBPARTS=<whole.json> cargo test -p seoul-roof --test ribparts_oracle --test ribparts_lattice -- --nocapture
+After a new dump, sample it into the fixture, then record the inputs it was dumped from:
 SEOUL_ORACLE_RECORD=1 cargo test -p seoul-roof --test ribparts_oracle
 Floats are written by json as repr (round-trip exact).
 """
