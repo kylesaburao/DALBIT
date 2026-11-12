@@ -266,3 +266,6 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
        door would open 5.5 of its 16.7 studs onto BelowHeads.Needle.shaft, y -153.5 to -138.5): "Move the shaft
        instead": the joint stays exactly as drawn and accepted; Below's shaft moves clear of the door, which needs
        Below's Rust port first (Python is frozen). GUST and SKY GATE get the same shaft check.
+       6. **SKY GATE's terrace sides** (item 14's "the low stacked-stone terraces"; the study's lawns cover the stone
+          bodies, so every side reads as lawn): "Face them in stone": a thin coursed-stone facing on each lawn terrace's
+          exposed side, lawn tops and every drawn piece unchanged (b7's G1).
