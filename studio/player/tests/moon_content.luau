@@ -167,6 +167,17 @@ test("GOALS: a row with a button is ChipHeight plus RowGap tall; a row of words 
 	eq(MoonGoalsGrid.rowHeight({ words = "PHOTO" }, V), V.FactHeight, "no action")
 end)
 
+-- board-check R3-6: GOALS stands its two column groups side by side wherever they fit the panel's room, not only in the
+-- wide mode: the native 1115 x 658 screen is compact, its panel about 987 px inside its padding; a phone's (about 547 at
+-- 844 x 390) takes one column (PhoneGoals)
+test("GOALS: two groups side by side where they and ContentGroupGap fit the room, else one", function()
+	local gap = V.ContentGroupGap
+	eq(MoonGoalsGrid.sideBySide({ 420, 440 }, 987, gap), true, "the native compact panel holds two groups")
+	eq(MoonGoalsGrid.sideBySide({ 420, 440 }, 547, gap), false, "a phone's panel takes one column")
+	eq(MoonGoalsGrid.sideBySide({ 420, 440 }, 420 + gap + 440, gap), true, "exactly the room")
+	eq(MoonGoalsGrid.sideBySide({ 420 }, 100, gap), true, "one group always stands")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))
