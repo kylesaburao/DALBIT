@@ -30,7 +30,7 @@
 -- and may carry, each optional (a wrong type refuses its bank):
 --   wall: string     letters and digits: the lift wall it stands on, naming its bank <towerKey>_<wall> (and its
 --                    names, Kit.Lifts.TowerBanks[wall]); rows without one are the tower's own bank, named <towerKey>
---                    (its names TowerBanks.Core). SKY GATE's legs' rows give Leg1 (the -x leg) and Leg2 (the +x leg)
+--                    (its names TowerBanks.Core). SKY GATE's legs' rows give LegA (the -x leg) and LegB (the +x leg)
 --   depth: number    the shaft's depth (> 0), used for the bank in place of the house's; one apart from the house's by
 --                    more than DEPTH_TOL is used with a problem line naming the bank
 --   framed: boolean  its floor's doors have architraves (TowerFloor.framed); absent, false

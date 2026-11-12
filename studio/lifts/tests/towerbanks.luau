@@ -319,14 +319,14 @@ test("bayWidth: present, the cladding's face is the last door's far jamb plus it
 end)
 
 -- ---------------------------------------------------------------- LiftTowerRows: a bank per wall (brief 64 item 21)
--- SKY GATE's three banks: its own (Lobby, Terrace, SkyFloor) and a bank per leg (Kit.Lifts.TowerBanks' Leg1 and Leg2),
+-- SKY GATE's three banks: its own (Lobby, Terrace, SkyFloor) and a bank per leg (Kit.Lifts.TowerBanks' LegA and LegB),
 -- each leg's park stop and three terraces on its own wall, the -x leg's facing +x and the +x leg's facing -x (the tests'
 -- own numbers: the legs' walls LEG_X off the core's, each LegPark at the sky floor's level, LegTerrace k LEG_Z times k
--- over it, the odd ones on Leg1), each row's storey Kit's
+-- over it, the odd ones on LegA), each row's storey Kit's
 local LEG_Z, LEG_X = 100, 50
 local LEGS = {
-	{ wall = "Leg1", inward = 1, park = "LegPark1", keys = { 1, 3, 5 } },
-	{ wall = "Leg2", inward = -1, park = "LegPark2", keys = { 2, 4, 6 } },
+	{ wall = "LegA", inward = 1, park = "LegPark1", keys = { 1, 3, 5 } },
+	{ wall = "LegB", inward = -1, park = "LegPark2", keys = { 2, 4, 6 } },
 }
 -- the plan's SKY GATE rows with its legs' (parks: false leaves out the legs' park stops)
 local function legsPlan(parks: boolean?): (any, TowerFix)
@@ -474,7 +474,7 @@ test(
 test("banks: every bank's plate lists the tower's every stop, lowest first, each over its bank's Kit names", function()
 	local towers = LiftTowerRows.towers(legsPlan(), ROWS_CFG)
 	local names = KIT.Lifts.TowerBanks
-	local bankOf = { Lobby = "Core", Terrace = "Core", SkyFloor = "Core", LegPark1 = "Leg1", LegPark2 = "Leg2" }
+	local bankOf = { Lobby = "Core", Terrace = "Core", SkyFloor = "Core", LegPark1 = "LegA", LegPark2 = "LegB" }
 	for _, leg in LEGS do
 		for _, k in leg.keys do
 			bankOf["LegTerrace" .. k] = leg.wall
@@ -501,7 +501,7 @@ test("banks: every bank's plate lists the tower's every stop, lowest first, each
 	eq(towers[1].directory.stops, nil, "a one-bank tower's plate lists its own floors")
 	local unnamed = legsPlan()
 	for _, r in unnamed.Towers.Lifts.SkyGate do
-		if r.wall == "Leg2" then
+		if r.wall == "LegB" then
 			r.wall = "Leg9"
 		end
 	end
@@ -517,10 +517,10 @@ end)
 test("banks: two walls in a bank, one stop alone, a bad wall or no role refuses that bank alone", function()
 	-- the row changed, its field and value (a number is added), the bank refused, the banks kept, the problem's words
 	local cases: { { any } } = {
-		{ "LegTerrace4", "door1Y", 1, "Leg2", 1, "walls differ" },
+		{ "LegTerrace4", "door1Y", 1, "LegB", 1, "walls differ" },
 		{ "LegTerrace4", "wall", "LegC", "LegC", 2, "one stop alone" },
 		{ "LegTerrace4", "wall", "Leg-B", "Leg-B", 2, "letters and digits" },
-		{ "Foo", "wall", "Leg1", "Leg1", 1, "no role" },
+		{ "Foo", "wall", "LegA", "LegA", 1, "no role" },
 	}
 	for _, case in cases do
 		local plan = legsPlan()

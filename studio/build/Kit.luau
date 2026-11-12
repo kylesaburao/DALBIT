@@ -10090,11 +10090,11 @@ Kit.Lifts.TowerFloors = {
 -- The Seoul towers' lift banks' names, by the lift wall a bank's rows give (LiftTowerRows: a row's wall; Core, the
 -- tower's own bank, for rows that give none): on a tower of several banks, every bank's directory plate lists all of
 -- the tower's stops, each marked with the names of the bank that serves it. SKY GATE's: its core's and a bank per leg
--- (Leg1 on the study's -x leg, Leg2 on its +x leg; brief 64 item 21)
+-- (LegA on the study's -x leg, LegB on its +x leg; brief 64 item 21)
 Kit.Lifts.TowerBanks = {
 	Core = { ko = "중앙 승강기", en = "CENTRAL LIFTS" },
-	Leg1 = { ko = "1번 기둥 승강기", en = "PILLAR 1 LIFTS" },
-	Leg2 = { ko = "2번 기둥 승강기", en = "PILLAR 2 LIFTS" },
+	LegA = { ko = "1번 기둥 승강기", en = "PILLAR 1 LIFTS" },
+	LegB = { ko = "2번 기둥 승강기", en = "PILLAR 2 LIFTS" },
 }
 -- the context plan's names: the DalbitContext folder, its ContextPlan module and ServerStorage, which holds it
 local CONTEXT = table.freeze({ Folder = "DalbitContext", Plan = "ContextPlan", Storage = "ServerStorage" })
