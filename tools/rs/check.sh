@@ -9,7 +9,9 @@
 # `fmt`, `clippy` or `test`), and exits with 0 or the failing step's code. Before any cargo run it refuses a
 # CARGO_TARGET_DIR that is the machine's shared build folder itself (SHARED_KEY's value on WRAPPER's line; a trailing
 # / dropped, TMP_LINK read as TMP_REAL), where one checkout's build runs another checkout's code: one
-# `check.sh: FAIL at target: <why and the allowed route>` line, exit REFUSED_EXIT.
+# `check.sh: FAIL at target: <why and the allowed route>` line, exit REFUSED_EXIT. Then, when CAP is on PATH, it runs
+# the cargo target cap (tools/rs/README.md "mtargets") quietly over the wrappers' shared folder: its lines print before
+# the selection's only when it deleted a target or the total stays over the cap, and it never stops the check.
 # Run: tools/rs/check.sh [--all]
 
 WRAPPER=bin/run_suites  # names the machine's shared build folder on its SHARED_KEY line
@@ -17,6 +19,7 @@ SHARED_KEY=SHARED_TARGET=
 TMP_LINK=/tmp  # macOS's link to TMP_REAL, so a path under either names the same folder
 TMP_REAL=/private/tmp
 REFUSED_EXIT=1
+CAP=mtargets  # the cargo target cap, installed on PATH (tools/rs/README.md "Installed binaries"); skipped when absent
 
 cd "${0:A:h}" || { print -r -- "check.sh: FAIL at cd"; exit 1 }
 
@@ -40,6 +43,7 @@ runs another checkout's code (docs/BUILDER.md: each checkout builds with its own
 CARGO_TARGET_DIR unset for the in-tree target, or use a folder of your own"
   exit $REFUSED_EXIT
 fi
+command -v $CAP > /dev/null && $CAP --quiet --shared $shared
 [[ -n "${CARGO_BUILD_JOBS-}" ]] && export CARGO_BUILD_JOBS
 
 step() {

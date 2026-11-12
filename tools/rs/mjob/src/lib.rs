@@ -10,7 +10,9 @@
 //! - [`git`]: the git calls;
 //! - [`cli`]: the command line;
 //! - [`wait`]: `mwait`, the crate's second binary, the one wait on a run (it reads mjob's job folders and groups
-//!   FAIL lines as the report does, so it lives here).
+//!   FAIL lines as the report does, so it lives here);
+//! - [`targets`]: `mtargets`, the crate's third binary, the cap on the machine's cargo targets (it lives here so the
+//!   workspace's `Cargo.lock`, which every crate's code hash reads, gains no package).
 
 pub mod checks;
 pub mod cli;
@@ -18,5 +20,6 @@ pub mod git;
 pub mod report;
 pub mod runner;
 pub mod stop;
+pub mod targets;
 pub mod wait;
 pub mod workers;

@@ -17,6 +17,8 @@
 # CARGO_TARGET_DIR set to SHARED_TARGET itself (a trailing / dropped, TMP_LINK read as TMP_REAL) is refused before
 # anything else, with one REFUSAL line on stderr and REFUSED_EXIT: a caller holding that value points its own cargo
 # runs at the target every checkout would share. A folder of the caller's own, under SHARED_TARGET or not, is taken.
+# Before the locks, when CAP is on PATH, it runs the cargo target cap (tools/rs/README.md "mtargets") quietly over the
+# shared folder, its lines appended to CAP_LOG there, never on this wrapper's stdout or stderr, which callers parse.
 set -u
 zmodload zsh/system  # zsystem flock
 
@@ -32,6 +34,8 @@ CRATE=suites
 TMP_LINK=/tmp  # macOS's link to TMP_REAL, so a path under either names the same folder
 TMP_REAL=/private/tmp
 REFUSED_EXIT=1
+CAP=mtargets  # the cargo target cap, installed on PATH (tools/rs/README.md "Installed binaries"); skipped when absent
+CAP_LOG=mtargets.log  # in the shared folder: the cap's deletion and summary lines
 REFUSAL="CARGO_TARGET_DIR is the shared folder $SHARED_TARGET, where one checkout's build runs another checkout's code \
 (docs/BUILDER.md: each checkout builds with its own cargo target): leave CARGO_TARGET_DIR unset for this checkout's \
 own target, or use a folder of your own"
@@ -53,6 +57,7 @@ tree=$shared/$TREES_DIR/${top//\//$PATH_MARK}
 own=$tree/$BIN_NAME
 # flock opens a lock file but doesn't create it
 mkdir -p $tree && : >> $shared/$LOCK_NAME && : >> $tree/$TREE_LOCK || exit $?
+if command -v $CAP > /dev/null; then $CAP --quiet --shared $shared >> $shared/$CAP_LOG 2>&1; fi
 zsystem flock -f lock_fd $shared/$LOCK_NAME || exit $?
 for gone in $shared/$TREES_DIR/$PATH_MARK*(N/); do  # a checkout's folder; silent, since one left costs only disk
   [[ -d ${${gone:t}//$PATH_MARK//} ]] || rm -rf -- $gone 2>/dev/null

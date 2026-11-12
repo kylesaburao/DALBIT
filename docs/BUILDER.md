@@ -217,6 +217,8 @@ Each worktree builds and tests Rust with its own cargo target, never another che
 the in-tree `tools/rs/target`, or a folder of its own). Cargo builds a workspace crate as one unit in every checkout
 that shares a target, and treats it as fresh by file times, so a shared target can test another tree's code (b4,
 e9a54e8d0).
+`mtargets` caps every target's total (`tools/rs/README.md` "mtargets"): check.sh and the wrappers run it, and it deletes
+the oldest idle worktrees' targets.
 
 ## The loop
 
