@@ -42,8 +42,8 @@ south-west to SKY GATE.
 
 | Zone | Where (plan x, y) | What it is |
 |---|---|---|
-| Arrival court | 2192 to 2312, -260 to -140 (120 x 120 round the lifts) | The lift shell, a 12-wide clear ring round it, and four corner features: the concierge desk with a console and moon jar (south-east, first seen from the mouth), a city model of the stadium and three towers on a plinth (north-east, the floor's hero object, as the lobby's moon disc is the restaurant's), vitrines with benches (south-west), a bamboo grove with benches (north-west). Four chandeliers and four oak rafts over the corners. |
-| Avenues (E, N, W, S) | 16 wide on the two axes, from the court to the promenade | Clear primary routes, each lined by eight low floor lanterns at its edges and ending at a hanji bay. The west avenue leads to the west face, whose two clear thirds hold the viewing steps over the stadium. |
+| Arrival court | 2192 to 2312, -260 to -140 (120 x 120 round the lifts) | The lift shell, a 12-wide clear ring round it, and four corner features: the concierge desk with a console and moon jar (south-east, first seen from the mouth), a city model of the stadium and three towers on a plinth (north-east, the floor's hero object, as the lobby's moon disc is the restaurant's), vitrines with benches (south-west), a bamboo grove with benches (north-west). Four oak rafts over the corners. |
+| Avenues (E, N, W, S) | 16 wide on the two axes, from the court to the promenade | Clear primary routes, each under a line of four small oak rafts, with a recessed glow strip in the floor along each edge, and ending at a hanji bay. The west avenue leads to the west face, whose two clear thirds hold the viewing steps over the stadium. |
 | Bar lounge (north-west) | x 2059 to 2234, y -182 to -7 | An island bar (54 x 54 with its stools: a ring of four counters, an 8-wide staff aisle inside it entered by a 6-wide gap at the south-east corner, back-bars on a central block; 40 stools outside), 10 lounge clusters, 4 horseshoe booths, 4 standing-table groups. Faces GUST and the stadium. |
 | Tea house (south-west) | x 2059 to 2234, y -393 to -218 | A tea counter with 8 stools, 10 kumiko-screened tea rooms on the outer rows (screens on three sides, the fourth open its full 24 to the aisle: no door), 6 tables for four, 4 bench booths. Faces SKY GATE and the stadium. |
 | Gallery (north-east) | x 2270 to 2445, y -182 to -7 | An art screen (hero), 6 display-wall groups (two free-standing walls in an L each, 12 walls, with scrolls and benches), 9 groups of six vitrine plinths with a bench, 2 library alcoves, 4 lounge clusters. |
@@ -56,7 +56,9 @@ gallery and court; oak pergolas at 24 over the garden's decks and lounge cluster
 slat canopy at 30 along the promenade (apothem 200.5 to 220.5, 6 short of the glass), three per face: 58 long over
 the hanji bay and 46 long over each view bay, the end ones stopping 82 from the face's middle so two faces' canopies
 never meet at a corner; a line of four
-chandeliers down each avenue.
+small rafts (12 x 24) at 24 down each avenue. All the light is hidden in these pieces (README section 9: no
+chandeliers outside UMBRA); the only visible fixtures are the bar's and tea rooms' pendants, ten small brass lamps,
+and in the garden the stone lanterns and uplights the Sky Garden has.
 
 Every seating group floats in the room; nothing is backed against the glass or the shell. The gallery's benches
 face their display walls from 6 away, as a museum's do. Players may stand on
@@ -79,7 +81,7 @@ the lobby mouth:
 **What a footprint holds.** A venue cell's 24 x 24 is the whole group: its seats, tables, rug, and the planters
 (one or two at its corners), the slat screen (along one edge, inside the footprint) and, in four cells, the
 sideboard or service station that the tables in section 4 price separately. Nothing priced in section 4 stands in
-an aisle or a route. Floor lanterns stand in the avenues' outer 2 studs each side, leaving 12 clear. The 52
+an aisle or a route. The 52
 planters: 32 in venue cells (bar 12, tea 12, gallery 8), 16 on the promenade, 4 in the court's bamboo corner.
 
 The drawing script is a throwaway (not committed). At step 2 the footprint table becomes the package's layout data
@@ -100,7 +102,7 @@ stretchers are drawn at 0.135 here.
 | Soffit beams: oak, 2 wide by 3 deep, on the 30 pitch both ways, and a perimeter beam inside the glass head | the lower floor's bulkheads (UMBRA `Ceiling`) | 1 per run; the three lines that cross b6's shell stop at its keep-out | 30 + 8 + 8 end cuts | 46 |
 | Promenade slat canopy at 3,040, one per bay (58 x 20 over a hanji bay, 46 x 20 over a view bay, clear of each other at the corners), with a glow diffuser | `Raft.raft`, `slatCeiling` | 70 | 24 | 1,680 |
 | Garden pergolas: oak posts, beams and slats over the decks and lounge clusters | `Raft.raft` on posts | 40 | 8 | 320 |
-| Glass line: skirting shoe and a head cove per bay between piers; brass base and head lines on each pier's inside face; brass lean rail on posts | `Fitout.cove`, skirting, `Facade.balustradeRun` | 5 + 8 per bay, 4 per pier | 24 bays, 32 piers | 440 |
+| Glass line: skirting shoe and a head trim (no light) per bay between piers; brass base and head lines on each pier's inside face; brass lean rail on posts | `Fitout.cove`, skirting, `Facade.balustradeRun` | 5 + 8 per bay, 4 per pier | 24 bays, 32 piers | 440 |
 | Shell cladding on the three blind faces of b6's shell: walnut slats to the door-head datum, skirting, crown (to agree with b6; its walls stay b6's) | the lift hall's wall slats, `Architecture` trims | 260 | 1 | 260 |
 | Island bar: counters, under-bars, back-bars with bottles | `Fitout.barCounter` 129, `underBar` 82, `backBar` 41 + 60 | 1,046 | 1 | 1,046 |
 | Tea counter | the same three | 312 | 1 | 312 |
@@ -126,12 +128,13 @@ stretchers are drawn at 0.135 here.
 | Viewing steps | `Stair` treads | 30 | 2 | 60 |
 | Slat screens between groups | `Fitout.slatScreen` | 16 | 24 | 384 |
 | Sideboards and service stations | `Fitout.sideboard` 27, station 64 | 91 | 4 | 364 |
-| Chandeliers, pendants, downlights, floor lanterns, garden uplights, recessed floor glow strips at the piers and garden path edges (Neon only, no light, as the lift hall's slots) | `Fitout.chandelier` 16, pendant 11, `downlight` 5, lantern 10, uplight 3, strip 3 | | 20, 12, 184, 32, 24, 112 | 2,100 |
+| Avenue rafts (12 x 24, at 24, glow diffuser) | `Raft.raft` at a third of its size | 40 | 16 | 640 |
+| Bar pendants, downlights, garden uplights, recessed floor glow strips along the avenues' and garden paths' edges (Neon only, no light, as the lift hall's slots) | the stair pendant 11, `Fitout.downlight` 5; uplight and strip have no restaurant constructor and are priced by me at 3 (housing, lens, trim) | | 12, 184, 24, 112 | 1,460 |
 | Rugs and vitrines in the court, moss in the garden | `Fitout.rug`, vitrine | | | 216 |
 | **Total** (signs excluded) | | | | **44,687** |
 
-Per zone: bar lounge about 10,000, tea house 9,100, gallery 8,700, winter garden 8,700, court 1,400, promenade
-3,800, avenues 600, floor and soffit beams 2,250. **Seats:** about 476 (bar 172, tea 88, gallery 48, garden 74,
+Per zone: bar lounge about 10,000, tea house 9,100, gallery 8,700, winter garden 8,700, court 1,300, promenade
+3,800, avenues 1,000, floor and soffit beams 2,250. **Seats:** about 476 (bar 172, tea 88, gallery 48, garden 74,
 court 6, promenade 88), each a Seat row in its piece, one per 4 studs on a bench.
 
 **Signs** (the directory at the mouth, a name at each venue, wayfinding to the view and the lifts, about 24 plates):
@@ -163,23 +166,23 @@ directory plates are built at runtime by `studio/lifts` and stay.
 
 ## 6. Lights
 
-About 290, each on a hidden carrier as README section 9 has it (no bare source; Neon only recessed, as the rafts'
-diffusers). Every light takes an existing `Kit.Light` kind through the row's `kit:<kind>` form, with that kind's
-own shadow setting; no new Kit entry:
+About 240, hidden as README section 9 has it: the light comes from carriers inside rafts, canopies, pergolas,
+cases and recessed downlights; Neon only recessed (the diffusers and floor strips). The visible fixtures are the
+kinds section 9 allows (pendants, a few small brass lamps) and the Sky Garden's garden kinds. Every light takes an
+existing `Kit.Light` kind through the row's `kit:<kind>` form, with that kind's own shadow setting; no new Kit
+entry:
 
 | Lights | Count | `Kit.Light` kind |
 |---|---|---|
-| Rafts, promenade canopies, pergolas | 24 + 24 + 8 | `RaftDown` |
+| Rafts (24), avenue rafts (16), promenade canopies (24), pergolas (8) | 72 | `RaftDown` |
 | Hanji-bay fills | 8 | `Panel` |
 | Bar and tea-room pendants | 12 + 10 | `Lantern` |
-| Chandeliers (court 4, avenues 16) | 20 | `Chandelier` |
 | Back-bar strips | 3 | `BackBar` |
 | Scrolls and the art screen | 26 | `PictureLight` |
 | Vitrine groups and the court's vitrines | 11 | `CaseGlow` |
-| Library and side-table lamps | 22 | `Lamp` |
+| Small brass lamps (library 2, bar lounge side tables 8) | 10 | `Lamp` |
 | Court features (model, jar, bamboo) | 3 | `LiftVaseSpot`, `LiftPlanterSpot` |
-| Garden uplights (all 24 priced), stone lanterns | 24 + 24 | `GardenUplight`, `Seokdeung` |
-| Avenue floor lanterns | 32 | `GardenBollard` |
+| Garden uplights, stone lanterns | 24 + 24 | `GardenUplight`, `Seokdeung` |
 | Downlights that carry a light (one in five of 184; the rest are Neon discs only) | 37 | `HwaWalkDown` |
 
 The restaurant has 459 lights on its two floors (115,200 studs^2).
@@ -213,8 +216,7 @@ keeps its place and size; these are the additions that could be seen against it.
 
 1. **A furnished, warmly lit interior shows through the tier's glass**, by day and at night, where the study shows
    none and b6 recorded "no lit rooms" for this tier. Proposed answer: accept it. The stop is the SKY DECK, the light
-   is the house's one warm colour from hidden carriers, and no Neon faces the glass except the recessed cove strip
-   at its head.
+   is the house's one warm colour from hidden carriers, and no Neon faces outward: the nearest is the promenade canopies' downward diffusers, 6 inside the glass.
 2. **A stone tile floor 0.2 thick covers the stone course's top** inside the glass (floor at 3,010.2, bevelled down
    to the lobby's 3,010 at the mouth). Proposed answer: accept it; it can't be seen from outside below the glass
    line's shoe.
@@ -235,8 +237,8 @@ keeps its place and size; these are the additions that could be seen against it.
 - **Shared pieces** (b6's message to me, 2026-11-12; not yet in its area file): b6 owns `src/game/fitout/pieces` (pure functions returning rows in a local frame, finishes
   passed in) and merges the six builders' lists. My list: stool, chair, floor seat, sofa, armchair, wing chair, low
   table, table for four, standing table, bench (with back rail), long bench, dining bench, horseshoe booth, bar
-  counter, under-bar, back-bar with bottles, rug, planter, bamboo, tree, raft, chandelier, pendant, downlight, floor
-  lantern, uplight, slat screen, kumiko screen, byeongpung, sideboard, service station, wall shelves with books,
+  counter, under-bar, back-bar with bottles, rug, planter, bamboo, tree, raft, pendant, downlight, stone
+  lantern, uplight, floor glow strip, slat screen, kumiko screen, byeongpung, sideboard, service station, wall shelves with books,
   scroll, vitrine plinth, console with moon jar, desk, tile field (with wedge cuts and joints), cove, skirting, lean
   rail, table props (tea setting, glasses). Mine alone: the city model, the art screen, the display wall, the pool,
   the planted bed, the tea deck, the viewing steps, the telescope.
@@ -267,7 +269,11 @@ keeps its place and size; these are the additions that could be seen against it.
 1. The user's word on section 8's departures 1 to 3, and on the budget (49,000, or the 29,000 alternative).
 2. Signs: whether the rows gain SurfaceGui text (b5's seoul-core and the Luau reader) so the floor can have its
    directory and venue names.
-3. The house finishes in section 7 showing in a tower (a look choice).
+3. The house finishes in section 7 showing in a tower (a look choice; brief 64 item 19 gives the towers palette 01).
+   Proposed answer: the interior takes the house's finishes, as b6's lift lobby on this floor already does
+   (`P:BlackStone`, `P:Walnut`, `P:Concrete`), since the user's measure is the restaurant floor; the tower table is
+   used for the planting. The other answer would be `K:SeoulTowers.TowerOak`, `TowerConcrete` and `TowerSteel` in
+   place of `P:Oak`, `P:Concrete` and `P:Stainless`.
 4. b6's shell size, and its yes on the cladding.
 
 ## 12. Judge loop record (brief 64 item 33)
@@ -286,3 +292,8 @@ keeps its place and size; these are the additions that could be seen against it.
   said the same in the programme, the table and the render; the promenade pieces' distances to the glass and piers
   stated as measured; the soffit beams stop at b6's shell; the 136 small fixtures split into 24 uplights and 112
   Neon-only floor strips; the tea rooms are open on one side.
+- **Round 4** (5 points: 1 visible, 4 minor). Fixed: no chandeliers or avenue floor lanterns (README section 9);
+  the avenues are lit from small rafts and the lamps cut to ten; the Neon floor strips moved off the piers and the
+  glass head carries no light; the light fixtures' part figures sourced; a proposed answer for the house finishes
+  against palette 01. Not applicable: the canopy price (the judge took a raft as 24 x 24; `Raft.raft`'s 70 parts
+  are for 35 x 59, larger than either canopy, so 70 each is not low).
