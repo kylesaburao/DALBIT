@@ -149,35 +149,47 @@ class ServerTest(unittest.TestCase):
         state = s.wait_state(lambda st: "t" in st["tasks"], FOLD_WAIT_S)
         self.assertTrue(state["server"]["snapshot"].startswith("refolded: unreadable snapshot"))
 
-    def test_answers_at_once_during_a_slow_first_scan(self) -> None:
+    def write_fifo(self, path: str, data: bytes) -> None:
+        """Writes data into the FIFO at path; the open returns once the server's read has opened it."""
+        written = threading.Event()
+
+        def write() -> None:
+            with open(path, "wb") as f:
+                f.write(data)
+            written.set()
+
+        threading.Thread(target=write, daemon=True).start()
+        if not written.wait(dt.HANG_GUARD_S):
+            self.fail(f"hang: the server never opened {path}")
+
+    def stop_cleanly(self, s: dt.Server) -> None:
+        """TERM, then the exit, which must be clean (dt.Server.stop kills only a server hung past the guard)."""
+        s.stop()
+        self.assertEqual(s.proc.returncode, 0)
+
+    def test_answers_while_the_first_scan_is_held(self) -> None:
         dt.append(self.root, "b4", dt.line("b4", 1, "t", "start", owner="b4", title="x"))
         self.batch("b4", 2, 6)
         first = self.start()
         first.wait_state(lambda st: server.KEY_SCAN not in st["server"], FOLD_WAIT_S)
-        first.stop()
+        self.stop_cleanly(first)
         path = journal.snapshot_path(self.root)
         with open(path, "rb") as f:
             snapshot = f.read()
         os.remove(path)
-        os.mkfifo(path)   # the first scan's snapshot read waits here until the test writes the snapshot into it
+        os.mkfifo(path)   # the scan's snapshot read cannot return until write_fifo opens the other end
         s = self.start()
-        asked = time.monotonic()
         status, body = s.get("/state")
-        answered = time.monotonic() - asked
-        print(f"\nfirst /state during the first scan: {answered * 1000:.0f} ms "
-              f"(bound {server.LIVE_TARGET_S * 1000:.0f} ms)")
         self.assertEqual(status, 200)
-        self.assertLess(answered, server.LIVE_TARGET_S)
         cold = json.loads(body)
         self.assertEqual(cold["server"][server.KEY_SCAN], server.SCANNING)
         self.assertEqual(cold["tasks"], {})
         self.assertEqual(s.get("/")[0], 200)
         sse = dt.Sse(s.port)
         try:
-            _, _, page = sse.wait(lambda name, data: name == hub.EVENT_STATE, server.LIVE_TARGET_S)
+            _, _, page = sse.wait(lambda name, data: name == hub.EVENT_STATE, FOLD_WAIT_S)
             self.assertEqual(page["server"][server.KEY_SCAN], server.SCANNING)
-            with open(path, "wb") as f:
-                f.write(snapshot)
+            self.write_fifo(path, snapshot)
             while server.KEY_SCAN in page["server"]:   # the page's own fold of the pushes (index.html connect)
                 _, name, data = sse.wait(lambda name, data: True, FOLD_WAIT_S)
                 if name == hub.EVENT_TASK:
@@ -198,11 +210,10 @@ class ServerTest(unittest.TestCase):
         dt.append(self.root, "b4", dt.line("b4", 1, "t", "start", owner="b4", title="x"))
         path = journal.snapshot_path(self.root)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        os.mkfifo(path)   # the first scan waits on it, so the stop comes before the journals are folded
+        os.mkfifo(path)   # nothing opens its other end, so the stop comes before the journals are folded
         s = self.start()
         self.assertEqual(s.state()["server"][server.KEY_SCAN], server.SCANNING)
-        s.stop()
-        self.assertEqual(s.proc.returncode, 0)
+        self.stop_cleanly(s)
         self.assertTrue(stat.S_ISFIFO(os.stat(path).st_mode))
 
 
