@@ -59,11 +59,13 @@ or piece stands in one, and every zone is 8 or more from every walk.
 | East axis | 2300.1 to 2527.1 | -208.0 to -192.0 | 16 |
 | Heads walk | 2025.5 to 2062.1 | -192.0 to -138.0 | 37 |
 
-- **b6's registered walk.** `src/game/ground/hall.rs` registers `WALK_CORE` as one straight 12-wide line from the
-  street entrance to the mouth stand, diagonal across the hall; it would cross Z2 and the bays B21 and B22. The
-  plan's route is the avenue and the spine. Asked of b6 (2026-11-12): register NEEDLE's walk as that two-leg
-  route. If b6 keeps the straight line, Z2, B21 and B22 move south of the east axis and the diagonal stays clear.
-  No implementer starts before b6 answers.
+- **b6's registered walks.** `src/game/ground/hall.rs` registers `WALK_CORE` today as one straight 12-wide line
+  from the street entrance to the mouth stand, diagonal across the hall. b6 agreed (2026-11-12) to register each
+  hall's route as waypoints, with the `Fitout` skeleton, and a second route from the stadium door the same way.
+  NEEDLE's waypoints (plan x, y), every leg inside a walk above and 12 or more clear:
+  - street to lift: (2558, -123), (2288.1, -123), (2288.1, -200), the mouth stand (about 2270, -200);
+  - stadium to lift: (1995.1, -200), (2224.1, -200), (2224.1, -170.5), (2282.1, -170.5), (2282.1, -200), the mouth
+    stand. Its first point moves with the stadium door (30.1).
 - The core ring's three rows assume b6's core is no larger than plan x 2236.1 to 2263.8, y -219 to -181 (the
   LiftLobby box plus 4); the ring's outer edge is fixed and its width is what the core leaves (21 or more at that
   size). If 30.3's core is larger, the ring's outer edge moves out by the difference; no zone is within 8 of it.
@@ -144,7 +146,9 @@ Hall-wide:
 - Ceiling: a hung ceiling in the 3 under b6's slab (85 to 88; the slab is not cut): downstand ribs on the pier lines
   (6 each way, 77 apart, the outer bays 82.5), 45 square coffers and the 4 corner bays halved by the chamfers, each
   with 4 reveals, a slat field and 4 recessed downlight rings round one hidden fill light.
-- Floor: joint lines at the house's 8 pitch over b6's slab, and brass inlay fields where the walks cross.
+- Floor: joint lines at the house's 8 pitch over b6's slab, and brass inlay fields where the walks cross; set flush
+  with the floor, with no lip at any door (b6's condition; the six packages treat the hall floors one way, which
+  skygate-lobby is putting to the director).
 - Core cladding on b6's core: stone wainscot, walnut slats to 24, stone panels with reveals from 24 to 85.
 - Hero moon on the core's east face over the lift mouth, on the east axis: seen square from the east axis and the
   spine, and at an angle from the portal.
@@ -381,16 +385,20 @@ What needs the user's word:
    joins an existing element.
 2. **b6, the core, the door and the walk:** the cladding and the moon stand on the core's outer faces and need its
    size from 30.3. The stadium door's plan y and the passage's width come from 30.1; the stadium walk, Z9 and the
-   bays beside it move with it. `WALK_CORE` as in section 2. All three asked of b6 on 2026-11-12; answers pending.
+   bays beside it move with it. b6 (2026-11-12): the drawn core size and the door centred on plan y -200 are fair
+   provisionals, confirmed when 30.3 and 30.1 report; the cladding and moon stand proud of the core's faces in my
+   own elements; the walks are registered as section 2's waypoints.
 3. **b6, the slab:** the floor slab and the 88 slab stay b6's and are not cut. The joint lines and inlays are my
    rows over the floor; the ceiling hangs under the slab's foot. Different-finish faces are never coplanar (item
    28's rule).
 4. **Below's heads:** the stair, its guard, the service lift and its landing strip are kept as built and clear.
 5. **b7:** b7 keeps the glass, the street-level pier chamfers and T1 (`docs/detail-notes/64/b7-detail-plan.md`: the
    portal's frame, threshold and lit head, "built only once b6 and the tower's lobby builder agree the seam"). b7's
-   plan builds no hall interior, so the glass-foot skirting and the ledges are mine. The seam proposed to b7
-   (2026-11-12, answer pending): T1 owns everything within 1 of the cut's faces; my canopy, screens and leaves
-   start 2 inside the glass line. To be agreed in writing with b7 and b6 before any implementer starts.
+   plan builds no hall interior, so the glass-foot skirting, the ledges and the stools are mine. The seam, agreed
+   by b7 (2026-11-12): T1 owns everything within 1 of the cut's faces and outside the glass line; my canopy, screens
+   and leaves start 2 inside the glass line. T1 waits for b6's item 30, so the cut's position is taken from b6's
+   code after item 30. b6 agrees the ceiling, floor lines and skirting; the leaves are an addition for the director
+   (section 6 item 7) and, if built, stay parked open and clear of the 14-wide opening.
 6. **Signs (for the director):** rows can't carry a SurfaceGui or text today (b6). The 14 plates and 4 exit signs
    need a rows change in b5's `seoul-core` and the Luau reader, once for all six builders. Until then the hall has
    no signage; this needs the director's call on who makes that change.
