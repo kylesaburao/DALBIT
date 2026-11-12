@@ -262,15 +262,17 @@ impl PieceOut {
 }
 
 /// Lays a piece's boxes in its frame: each box from its local low corner to its high one, square to the frame, its
-/// sizes along local x, local y and up, so a Seat's look is local y.
-struct Layer<'a> {
+/// sizes along local x, local y and up, so a Seat's look is local y; row `k` takes the source's call plus `k`. The
+/// shared pieces and a package's own pieces lay their boxes with it.
+pub(super) struct Layer<'a> {
     frame: &'a Frame,
     source: PieceTag,
     out: PieceOut,
 }
 
 impl<'a> Layer<'a> {
-    fn new(frame: &'a Frame, source: PieceTag) -> Self {
+    /// An empty piece in `frame`, its rows sourced from `source`.
+    pub(super) fn new(frame: &'a Frame, source: PieceTag) -> Self {
         Self {
             frame,
             source,
@@ -279,7 +281,7 @@ impl<'a> Layer<'a> {
     }
 
     /// Adds the local box from `lo` to `hi` with `finish` and `flags`; returns its row's index.
-    fn add(&mut self, lo: Vec3, hi: Vec3, finish: &FinishKey, flags: RowFlags) -> Result<usize> {
+    pub(super) fn add(&mut self, lo: Vec3, hi: Vec3, finish: &FinishKey, flags: RowFlags) -> Result<usize> {
         let k = self.out.rows.len();
         let tag = PieceTag {
             call: self.source.call.saturating_add(u32::try_from(k).unwrap_or(u32::MAX)),
@@ -295,6 +297,11 @@ impl<'a> Layer<'a> {
             name: None,
         });
         Ok(k)
+    }
+
+    /// The piece laid.
+    pub(super) fn finish(self) -> PieceOut {
+        self.out
     }
 }
 
@@ -377,7 +384,7 @@ pub fn bench(
             )?;
         }
     }
-    Ok(lay.out)
+    Ok(lay.finish())
 }
 
 /// The odd number of slats about `slat` wide, `gap` apart, that fill `depth` (`hallBench`'s rule: as many as fit, one
