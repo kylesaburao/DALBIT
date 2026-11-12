@@ -1,8 +1,236 @@
 //! Stage 2, the lowering (the plan's sections 3 and 5): a total map from study pieces to game rows. Every piece has one
 //! [`MapOutcome`]: lowered to rows, replaced by a named game object, cut by a keep-out, or a listed conflict for the
-//! user. An unmapped piece is an error, never a skip. Wave 2 fills the map; this module holds its outcome types.
+//! user. An unmapped piece is an error, never a skip.
+//!
+//! [`lower`] takes one tower's stage-1 output (its boxes and blobs, and its primitive records [`Prim`]), its
+//! [`Placement`], the finish of each material and the element of each piece, and gives each element's [`PartRow`]s
+//! and the tower's [`MapReport`]:
+//!
+//! - [`boxes`]: a box is one part; coincident boxes one part; a chamfer line that plays with the show is cut into its
+//!   samples' parts ([`lower_sampled`], [`boxes::parts`]);
+//! - [`ring`]: a ring segment is its section cut and extruded (a rectangle one box, a trapezoid a box and a wedge or
+//!   two), and a segment no exact solid fits its profile's route ([`route`]: the eaves plates on their faces, the
+//!   lips, rails, closures and bands one solid);
+//! - [`prism`]: a solid prism its outline cut and extruded, a glass prism one panel per face, a loose quad a panel;
+//! - blobs are replaced ([`GameObject`]): a `tree()` blob by a tree, a park blob by the Sky Garden's plant, a canopy
+//!   by an umbrella; a seal's white grid bars by the seal's strokes ([`seal::stands_in`]), and SKY GATE park's core
+//!   block by the core shell with its lift lobby (`game::park`'s `ParkOut::replaced`), so they ship as no rows.
+//!
+//! The pieces' frame becomes plan space by [`Placement`] (the plan's section 7); the parts' frames are the rows'
+//! (`geom::frame`). [`finish`] gives each material's finish on its tower (the plan's section 12), [`section`] cuts a
+//! convex section into rectangles and right triangles, [`solid`] makes them boxes and wedges, [`limits`] names every
+//! tolerance. Before the parts become rows, [`set_back`] steps back one face of every pair of different finish that
+//! would share a plane.
 
-use crate::names::{game_object, keep_out, named_enum, question};
+pub mod boxes;
+pub mod error;
+pub mod finish;
+pub mod limits;
+pub mod opening;
+pub mod place;
+pub mod prism;
+pub mod report;
+pub mod ring;
+pub mod route;
+pub mod row;
+pub mod section;
+pub mod set_back;
+pub mod solid;
+
+use std::collections::BTreeMap;
+
+pub use error::{LowerError, Result};
+pub use place::Placement;
+pub use report::{Family, FamilyCount, Gap, Lowering, MapReport};
+pub use route::{ProfileKind, RingRoute};
+pub use row::PartRow;
+pub use set_back::{Coplanar, Placed};
+
+use seoul_core::finishes::FinishKey;
+
+use crate::game::ground::check::{is_junction_glow, is_plinth};
+use crate::game::seal;
+use crate::game::show::{ShowRole, play_of_box};
+use crate::names::{Builder, ElementId, Helper, Mat, game_object, keep_out, named_enum, question};
+use crate::study::{PieceTag, Prim, Tower};
+
+/// One tower lowered: each element's rows and the map report.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Lowered {
+    /// Each element's parts, in the study's draw order within it (boxes, then primitives).
+    pub rows: BTreeMap<ElementId, Vec<PartRow>>,
+    /// The map report.
+    pub report: MapReport,
+}
+
+/// The game object that replaces a blob, with its report family: a park blob is the Sky Garden's plant, a canopy an
+/// umbrella, a `tree()` blob (drawn by `tree` or `plantTerrace`) a tree; any other blob is unmapped.
+pub fn blob_object(mat: Mat, tag: &PieceTag) -> Result<(GameObject, Family)> {
+    if tag.builder == Builder::Park {
+        Ok((GameObject::SkyGardenPlant, Family::PlantBlob))
+    } else if mat == Mat::Canopy {
+        Ok((GameObject::Umbrella, Family::UmbrellaBlob))
+    } else if mat == Mat::Green && matches!(tag.helper, Helper::Tree | Helper::PlantTerrace) {
+        Ok((GameObject::Tree, Family::TreeBlob))
+    } else {
+        Err(LowerError::Unmapped {
+            tag: *tag,
+            why: "a blob no game object replaces",
+        })
+    }
+}
+
+/// Lowers one tower: its boxes (coincident ones merged; a seal's white grid and the boxes in `core`, the park's core
+/// block `game::park` replaces, each replaced with no rows), its primitives and its blobs, each to rows in the element
+/// `element_of` gives its tag, each part's finish `finish` of its material, after the set-back at `coplanar`
+/// ([`set_back`]). An unmapped piece, a tag in `core` that is no study box, a part outside the limits or totals that
+/// differ from stage 1's are errors. Every box is one part: [`lower_sampled`] with no chamfer sample and no stop doors.
+pub fn lower(
+    t: &Tower,
+    prims: &[Prim],
+    place: &Placement,
+    finish: &dyn Fn(Mat) -> FinishKey,
+    element_of: &dyn Fn(&PieceTag) -> ElementId,
+    core: &[PieceTag],
+    coplanar: Coplanar,
+) -> Result<Lowered> {
+    lower_sampled(t, prims, place, finish, element_of, core, coplanar, None, &[])
+}
+
+/// [`lower`], with each chamfer line that plays with the show (`game::show::play_of_box`) cut into its samples' parts
+/// at `chamfer_sample` studs a part ([`boxes::parts`]) when it is given: the show's chamfer runs
+/// (`game::show::ShowKit::chamfer_cut`), so a run's parts are the rows written here; the glass cut at the lift-stop
+/// portals and at `doors` ([`opening::openings`]).
+#[allow(clippy::too_many_arguments)]
+pub fn lower_sampled(
+    t: &Tower,
+    prims: &[Prim],
+    place: &Placement,
+    finish: &dyn Fn(Mat) -> FinishKey,
+    element_of: &dyn Fn(&PieceTag) -> ElementId,
+    core: &[PieceTag],
+    coplanar: Coplanar,
+    chamfer_sample: Option<f64>,
+    doors: &[opening::Door],
+) -> Result<Lowered> {
+    let mut placed: Vec<Placed> = Vec::new();
+    let mut report = MapReport::new(place.tower);
+    let rows_out = MapOutcome::Rows;
+
+    let (grid, study): (Vec<_>, Vec<_>) = boxes::study_boxes(t)
+        .into_iter()
+        .partition(|b| seal::stands_in(b.mat, &b.tag));
+    for b in &grid {
+        let outcome = MapOutcome::Replaced(GameObject::Seal);
+        report.add(Family::SealGrid, outcome, 1, 0, Gap::default(), b.tag);
+    }
+    let (shell, study): (Vec<_>, Vec<_>) = study.into_iter().partition(|b| core.contains(&b.tag));
+    if let Some(tag) = core.iter().find(|tag| !shell.iter().any(|b| b.tag == **tag)) {
+        return Err(LowerError::Unmapped {
+            tag: *tag,
+            why: "a replaced core block that is no study box",
+        });
+    }
+    for b in &shell {
+        let outcome = MapOutcome::Replaced(GameObject::CoreShell);
+        report.add(Family::CoreBlock, outcome, 1, 0, Gap::default(), b.tag);
+    }
+    let (kept, merged) = boxes::merge(&study);
+    for b in &kept {
+        let sample = chamfer_sample.filter(|_| play_of_box(b.mat, &b.tag) == Some(ShowRole::Chamfer));
+        let parts = boxes::parts(b, place, sample)?;
+        for part in &parts {
+            placed.push(Placed {
+                element: element_of(&b.tag),
+                solid: *part,
+                finish: finish(b.mat),
+                tag: b.tag,
+            });
+        }
+        let family = if merged.iter().any(|m| m.kept == b.tag) {
+            Family::CoincidentBox
+        } else {
+            Family::Box
+        };
+        let set = merged
+            .iter()
+            .find(|m| m.kept == b.tag)
+            .map_or(1, |m| 1 + m.dropped.len());
+        report.add(family, rows_out, set, parts.len(), Gap::default(), b.tag);
+    }
+    report.merged = merged;
+
+    let mut prim_tris = 0;
+    let openings = opening::openings(t, place, doors, coplanar.set)?;
+    for prim in prims {
+        prim_tris += prim.tri_count();
+        let tag = prim.tag();
+        if is_plinth(prim) {
+            let outcome = MapOutcome::Replaced(GameObject::PlinthBand);
+            report.add(Family::Plinth, outcome, 1, 0, Gap::default(), tag);
+            continue;
+        }
+        let lowering = match prim {
+            Prim::Prism {
+                mat,
+                pb,
+                pt,
+                y0,
+                y1,
+                glass,
+                ..
+            } => {
+                let call = prism::PrismCall {
+                    mat: *mat,
+                    pb,
+                    pt,
+                    y0: *y0,
+                    y1: *y1,
+                    glass: glass.as_ref(),
+                    openings: &openings,
+                    tag,
+                };
+                if is_junction_glow(prim) {
+                    prism::hollow(&call, place)?
+                } else {
+                    prism::prism(&call, place)?
+                }
+            }
+            Prim::RingSegment {
+                mat, corners, lifted, ..
+            } => ring::segment(*mat, corners, *lifted, tag, place)?,
+            Prim::Quad { mat, p, .. } => prism::quad(*mat, p, place),
+        };
+        if lowering.family == Family::ZeroArea {
+            report.zero_area.push(tag);
+        }
+        for (mat, solid) in &lowering.parts {
+            placed.push(Placed {
+                element: element_of(&tag),
+                solid: *solid,
+                finish: finish(*mat),
+                tag,
+            });
+        }
+        report.add(lowering.family, rows_out, 1, lowering.parts.len(), lowering.gap, tag);
+    }
+
+    for (mat, values) in t.blobs.iter() {
+        for v in values {
+            let (object, family) = blob_object(mat, &v.tag)?;
+            report.add(family, MapOutcome::Replaced(object), 1, 0, Gap::default(), v.tag);
+        }
+    }
+
+    set_back::set_back(&mut placed, coplanar)?;
+    let mut rows: BTreeMap<ElementId, Vec<PartRow>> = BTreeMap::new();
+    for p in &placed {
+        let row = PartRow::of(&p.solid, &p.finish, p.tag)?;
+        rows.entry(p.element).or_default().push(row);
+    }
+    report.check_totals(t, prims.len(), prim_tris)?;
+    Ok(Lowered { rows, report })
+}
 
 /// What became of one study piece.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -28,6 +256,10 @@ named_enum! {
         Umbrella => game_object::UMBRELLA,
         /// A seal with the tower's name for the study's white grid.
         Seal => game_object::SEAL,
+        /// SKY GATE park's core shell with today's lift lobby inside, for the study's core block.
+        CoreShell => game_object::CORE_SHELL,
+        /// The ground level's plinth band, for the study's plinth prisms.
+        PlinthBand => game_object::PLINTH_BAND,
     }
 }
 

@@ -1,5 +1,6 @@
 //! The Seoul plan's checked-in tier table (`tables/seoul.tiers`, brief 62) loads: every id valid and listed once, and
-//! the counts per tier match the user's check review after its two tweaks, the corrections and the director's rulings.
+//! the counts per tier match the user's check review after its two tweaks, the corrections and the director's rulings,
+//! and its accepted exceptions are the director's.
 //! The table and this test move to the seoul crate once it exists.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -39,8 +40,14 @@ const ROOF_BLOCKING_TO_WARNING: usize = 1;
 const ROOF_ADDED_BLOCKING: usize = 1;
 const ROOF_WARNING_TO_RETIRED: usize = 2;
 /// The Rust Towers checks (`docs/detail-notes/64/rust-facades.md` section 9), added blocking: clear-stadium-envelope,
-/// study-map, interface-parity, junction-roofed, lift-paths, coplanar, walks and guards.
-const TOWERS_ADDED_BLOCKING: usize = 8;
+/// study-map, interface-parity, junction-roofed, lift-paths, coplanar, walks and guards, and ground-intrusion (the
+/// director's ruling D on brief 64's ground level).
+const TOWERS_ADDED_BLOCKING: usize = 9;
+/// The accepted exceptions: the director's ruling C on brief 64's Towers checks, `towers.clear-stadium-envelope`'s six
+/// lines on today's landing pieces (item 27: NeckGlass and NeckRoof on every tower); and ruling 4 on item 28,
+/// `towers.coplanar`'s three element pairs the one round of source fixes leaves (NEEDLE's collar and detail posts on the
+/// street).
+const EXCEPTIONS: usize = 6 + 3;
 /// The fin holes' and the curb's checks, retired with them (`docs/detail-notes/62/rust-roof.md` decision 1, section
 /// 11): curb-rows and curb-over-roof block to retired; curb-overlap, curb-box-left-out, out-of-fins, fin-holes and
 /// Towers' warn_roof_fins_left_out warn to retired.
@@ -83,7 +90,7 @@ fn counts_per_tier_match_the_review() {
         (blocking, warning, retired),
         (EXPECTED_BLOCKING, EXPECTED_WARNING, EXPECTED_RETIRED)
     );
-    assert_eq!(table.exceptions().count(), 0);
+    assert_eq!(table.exceptions().count(), EXCEPTIONS);
 }
 
 #[test]

@@ -5,9 +5,11 @@
 -- mock models under Workspace holding LiftDoor leaves. First beside Moonlight's banks: Moonlight's cars, floors,
 -- landings, displays, numbers and Config as without towers; each tower bank's cars on its own floors and numbers, its
 -- landings, displays and directory on its floors only, its leaves tagged to its own cars, its Config group and
--- figures; a hall call on a tower floor answered by its own car, which rides to the sky deck by that floor's level; an
--- NPC arrival taking a Moonlight car only. Then, run afresh with no Workspace.Dalbit.Building: Moonlight's lifts warn
--- and stay off, the tower banks start on their own.
+-- figures; a one-bank plate listing its own floors; a hall call on a tower floor answered by its own car, which rides
+-- to the sky deck by that floor's level; an NPC arrival taking a Moonlight car only. Then, run afresh with no
+-- Workspace.Dalbit.Building and NEEDLE's plate given a tower's stops (TowerDirectory.stops, as on a tower of several
+-- banks): Moonlight's lifts warn and stay off, the tower banks start on their own, and the plate lists every stop over
+-- its bank's names.
 -- Run from the repo root:
 --     python3 studio/lifts/tests/towerrun.py
 -- Prints one line per check and errors on the first failure.
@@ -273,6 +275,20 @@ check(marks.L and marks["88"] and not marks.NEEDLE_L and not marks["151"],
 check(nl:FindFirstChild("Directory") ~= nil, "NEEDLE's directory plate (two doors)")
 local dirTitle = textOf(nl:FindFirstChild("Directory"), "Title")
 check(dirTitle == "바늘 NEEDLE", "the plate's title is the tower's: " .. tostring(dirTitle))
+-- a one-bank tower's plate: its own floors' rows, the highest first, each its figure and names and no second line
+local function plateRows(landing)
+	local out = {}
+	for _, d in methods.GetChildren(methods.FindFirstChildWhichIsA(landing:FindFirstChild("Directory"), "SurfaceGui")) do
+		if string.sub(d.Name, 1, 4) == "Row_" then
+			table.insert(out, { name = d.Name, key = textOf(d, "Key"), names = textOf(d, "Name"), line = textOf(d, "Venues") })
+		end
+	end
+	return out
+end
+local nRows = plateRows(nl)
+check(#nRows == 2 and nRows[1].name == "Row_NEEDLE_SKY" and nRows[1].key == "88" and nRows[1].names == "전망대 SKY DECK"
+	and nRows[2].name == "Row_NEEDLE_L" and nRows[2].key == "L" and nRows[1].line == nil and nRows[2].line == nil,
+	"a one-bank plate lists its own floors, the highest first, with no bank line")
 check(#displays(built.Landing_STAGE_B2) == 1 and built.Landing_STAGE_B2:FindFirstChild("Directory") == nil,
 	"STAGE: one display a stop, no directory")
 check(built:FindFirstChild("Landing_NEEDLE_L") ~= nil and #displays(built.Landing_150) == 6,
@@ -332,6 +348,14 @@ RunServiceS.Heartbeat = heartbeat
 table.clear(loaded)
 table.clear(warned)
 table.clear(prompts)
+-- NEEDLE's plate as on a tower of several banks: every stop of the tower, each over the names of its bank (Kit's
+-- Lifts.TowerBanks Core and Leg1; a stop of another bank between its two)
+local CORE, OTHER = L.TowerBanks.Core, L.TowerBanks.Leg1
+local function stop(key, label, ko, en, bank)
+	return { key = key, label = label, ko = ko, en = en, bankKo = bank.ko, bankEn = bank.en }
+end
+L.Towers[1].directory.stops = { stop("NEEDLE_L", "L", "로비", "LOBBY", CORE), stop("NEEDLE_PARK", "40", "공원", "PARK", OTHER),
+	stop("NEEDLE_SKY", "88", "전망대", "SKY DECK", CORE) }
 local Alone = req({ __module = "Lifts" })
 Alone.start()
 step(0.1)
@@ -351,4 +375,10 @@ up.Triggered.fire({ GetAttribute = function() return nil end })
 step(L.Scan)
 local lamp = rs.DalbitLifts[L.HallsName]:GetAttribute(L.hallName("NEEDLE", "NEEDLE_L", 1))
 check(lamp == "Needle1" or lamp == "Needle2", "a NEEDLE hall call answered with no Moonlight: " .. tostring(lamp))
+local mRows = plateRows(workspace.DalbitLifts.Landing_NEEDLE_L)
+check(#mRows == 3 and mRows[1].name == "Row_NEEDLE_SKY" and mRows[2].name == "Row_NEEDLE_PARK"
+	and mRows[3].name == "Row_NEEDLE_L" and mRows[2].key == "40" and mRows[2].names == "공원 PARK"
+	and mRows[2].line == OTHER.ko .. " " .. OTHER.en and mRows[1].line == CORE.ko .. " " .. CORE.en
+	and mRows[3].line == CORE.ko .. " " .. CORE.en,
+	"a several-bank plate lists every stop of the tower, the highest first, each over its bank's names")
 print("towerrun: every check passed")

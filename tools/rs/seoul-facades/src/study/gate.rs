@@ -29,6 +29,8 @@ mod segment;
 mod segs;
 mod terrace;
 
+pub use lift_stop::SITE_PORTAL as LIFT_STOP_PORTAL;
+
 use super::Tower;
 use super::fbox::fbox;
 use super::park::build_park;

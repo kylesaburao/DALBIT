@@ -23,7 +23,7 @@
 --   LiftTowers.panelAt(tower, doors) -> number   its call panel's centre along the wall
 --   LiftTowers.groups(towers) -> { string }; LiftTowers.teleports(towers, group) -> { Teleport }   the staff teleport
 --                                  points of the towers in a group (the sky panel's tower chips)
--- Types: Tower, TowerFloor, TowerDoors, TowerDirectory, Taken, CheckCfg, Teleport.
+-- Types: Tower, TowerFloor, TowerDoors, TowerDirectory, DirectoryStop, Taken, CheckCfg, Teleport.
 -- ModuleScript at ServerScriptService.DalbitLifts.LiftTowers. Mirror of studio/lifts/LiftTowers.luau in the project
 -- folder.
 local LiftGeometry = require("./LiftGeometry")
@@ -67,9 +67,20 @@ export type TowerDoors = {
 	carH: number?,
 	panel: number?,
 }
--- a tower bank's directory plate on each of its landings: its title's names (the tower's) and its span along the
--- landing wall, a0 to a1 (plan y), on what covers the wall, clad deep
-export type TowerDirectory = { ko: string, en: string, a0: number, a1: number, clad: number }
+-- a stop a directory plate lists from another bank of its tower: its floor key, its figure (label), its names (ko,
+-- en) and the names of the bank that serves it (bankKo, bankEn)
+export type DirectoryStop = { key: string, label: string, ko: string, en: string, bankKo: string, bankEn: string }
+-- a tower bank's directory plate on each of its landings: its title's names (the tower's), its span along the
+-- landing wall, a0 to a1 (plan y), on what covers the wall, clad deep, and the stops it lists: stops (a tower of
+-- several banks: every stop of the tower, lowest first, each with its bank's names) or, when nil, its own bank's floors
+export type TowerDirectory = {
+	ko: string,
+	en: string,
+	a0: number,
+	a1: number,
+	clad: number,
+	stops: { DirectoryStop }?,
+}
 -- A tower bank: id (its bank's name: the car states' Bank, the hall lamps' prefix), group (the staff teleport group
 -- its floors' chips list under), cars (names, each unique across every bank, and numbers, the bank's own, in door
 -- order), home (the floor its cars start at), floors (key -> TowerFloor, two or more), doors, directory (or none) and
@@ -136,6 +147,8 @@ local DOOR_FIELDS = table.freeze({
 	height = NUMBER,
 })
 local DIRECTORY_FIELDS = table.freeze({ ko = STRING, en = STRING, a0 = NUMBER, a1 = NUMBER, clad = NUMBER })
+local STOP_FIELDS =
+	table.freeze({ key = STRING, label = STRING, ko = STRING, en = STRING, bankKo = STRING, bankEn = STRING })
 
 -- the names a tower must not take: every name Moonlight's lifts hold is seeded by the caller (LiftTowers.taken)
 function LiftTowers.taken(banks: { string }, cars: { string }, floors: { string }): Taken
@@ -237,9 +250,38 @@ local function floorProblems(t: Tower, taken: Taken, out: { string })
 	end
 end
 
+-- the directory's stops' problems, when it lists them: a list of stops, each its fields, every floor of the bank's own
+-- among them
+local function stopProblems(t: Tower, out: { string })
+	local stops = (t.directory :: TowerDirectory).stops
+	if stops == nil then
+		return
+	end
+	if type(stops) ~= TABLE then
+		table.insert(out, string.format(PROBLEM, t.id .. " directory", "stops is not a list"))
+		return
+	end
+	local listed: { [string]: boolean } = {}
+	for k, stop in stops do
+		local before = #out
+		fieldProblems(stop, STOP_FIELDS, t.id .. " directory stop " .. tostring(k), out)
+		if #out == before then
+			listed[stop.key] = true
+		end
+	end
+	if type(t.floors) ~= TABLE then
+		return -- floorProblems names it
+	end
+	for key in t.floors do
+		if not listed[key] then
+			table.insert(out, string.format(PROBLEM, t.id .. " directory", "stops lacks its own floor " .. key))
+		end
+	end
+end
+
 -- the doors' problems: their fields, a plan-x wall, a door narrower than its shaft, shafts that do not overlap, a cab
 -- with room inside, doors under the cab's ceiling, a call panel clear of the doors (given for one car) and a directory
--- plate clear of every architrave
+-- plate clear of every architrave, with its stops (stopProblems) when it lists them
 local function doorProblems(t: Tower, cfg: CheckCfg, out: { string })
 	local before = #out
 	fieldProblems(t.doors, DOOR_FIELDS, t.id .. " doors", out)
@@ -276,6 +318,7 @@ local function doorProblems(t: Tower, cfg: CheckCfg, out: { string })
 		if #out == start and (dir.a1 <= dir.a0 or overlapsDoor(doors, dir.a0, dir.a1, cfg.FrameW)) then
 			table.insert(out, string.format(PROBLEM, t.id, "the directory plate is empty or stands on a door"))
 		end
+		stopProblems(t, out)
 	end
 end
 

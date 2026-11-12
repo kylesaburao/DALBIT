@@ -2,10 +2,12 @@
 
 use std::fmt;
 
+use crate::game::elements::ElementError;
+use crate::lower::LowerError;
 use crate::names::StudyFn;
 
 /// What went wrong.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum FacadeError {
     /// A study function whose wave-1 package hasn't ported it yet.
     Unported(StudyFn),
@@ -16,7 +18,8 @@ pub enum FacadeError {
         /// The key read.
         key: String,
     },
-    /// An element id that isn't of the form `towers.<tower>.<kind>.<b>.<f>.<t>`: the text read.
+    /// An element id that isn't of the form `towers.<tower>.<kind>.<b>.<f>.<t>`, `towers.<tower>` or
+    /// `towers.<tower>.show.<role>.<n>`: the text read.
     ElementId(String),
     /// A data file cut from the study (`data/`) that doesn't hold what its reader expects.
     Data {
@@ -25,6 +28,10 @@ pub enum FacadeError {
         /// What is wrong with it.
         detail: String,
     },
+    /// A study piece the lowering (stage 2) or a game package couldn't make into rows.
+    Lower(LowerError),
+    /// A piece or slot the element map (L7) couldn't place, or a Models row it couldn't write.
+    Elements(ElementError),
 }
 
 /// The crate's result.
@@ -42,10 +49,36 @@ impl fmt::Display for FacadeError {
                 )
             }
             Self::UnknownKey { table, key } => write!(f, "{table}: no key {key:?}"),
-            Self::ElementId(text) => write!(f, "{text:?} is not an element id (towers.<tower>.<kind>.<b>.<f>.<t>)"),
+            Self::ElementId(text) => write!(
+                f,
+                "{text:?} is not an element id (towers.<tower>.<kind>.<b>.<f>.<t>, towers.<tower> or \
+                 towers.<tower>.show.<role>.<n>)"
+            ),
             Self::Data { file, detail } => write!(f, "data/{file}: {detail}"),
+            Self::Lower(err) => write!(f, "the lowering: {err}"),
+            Self::Elements(err) => write!(f, "the elements: {err}"),
         }
     }
 }
 
-impl std::error::Error for FacadeError {}
+impl std::error::Error for FacadeError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Lower(err) => Some(err),
+            Self::Elements(err) => Some(err),
+            _ => None,
+        }
+    }
+}
+
+impl From<LowerError> for FacadeError {
+    fn from(err: LowerError) -> Self {
+        Self::Lower(err)
+    }
+}
+
+impl From<ElementError> for FacadeError {
+    fn from(err: ElementError) -> Self {
+        Self::Elements(err)
+    }
+}

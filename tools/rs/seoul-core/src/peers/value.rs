@@ -1,6 +1,6 @@
 //! Reading a resolved page table's values by key, each miss or wrong shape a [`SeoulError::Page`] naming the section and
-//! the place: maps, lists (a list, flat numeric rows, or the empty table), numbers, counts (whole numbers), strings and
-//! points (a numeric list `{ x, y, z }` or a map with `x`, `y` and `z`).
+//! the place: maps, lists (a list, flat numeric rows, or the empty table), numbers, counts (whole numbers), booleans,
+//! strings and points (a numeric list `{ x, y, z }` or a map with `x`, `y` and `z`).
 
 use std::borrow::Cow;
 
@@ -89,6 +89,14 @@ impl<'s> At<'s> {
         // Checked whole and in range above.
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         Ok(v as u32)
+    }
+
+    /// `m[key]` as a boolean.
+    pub fn bool_at(&self, m: &Map, key: &str, place: &str) -> Result<bool, SeoulError> {
+        match self.get(m, key, place)? {
+            Value::Bool(b) => Ok(*b),
+            _ => Err(self.error(&format!("{place}.{key}"), "isn't a boolean")),
+        }
     }
 
     /// `m[key]` as a string.

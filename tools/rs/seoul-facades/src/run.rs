@@ -1,0 +1,367 @@
+//! The Towers section's run (brief 64 R1; the plan's sections 3, 10 and 14): stage 1 for every tower, then stage 2
+//! and the game layer per tower, cached per element, to the elements the pages ([`crate::page`]) and the facts
+//! ([`crate::facts`]) are written from.
+//!
+//! - [`stage1`]: the study's one random sequence, the lit-room textures, then each tower from its start seed;
+//! - [`floors`]: the ground level's lobby elements on the floors' model tree; [`lifts`]: the `Lifts` rows;
+//!   [`openings`]: the `LobbyOpenings` rows;
+//! - [`park`]: the park's house values from Kit;
+//! - [`place`]: each tower's placed form (`seoul-towers`) and the study frame's placement from it;
+//! - [`tower`]: stage 2 and the game packages for one tower, by element;
+//! - [`band`]: each tower's interface band (G2), built every run;
+//! - [`checks`]: the Towers checks over every tower's stage 2 built in the run;
+//! - [`entries`]: the per-element entries and each tower's index in the shared cache;
+//! - [`error`]: the run's error, [`RunError`].
+//!
+//! [`run`] takes the repo (Kit, the archive), the finish map and the cache, so a test runs it on a cache of its own.
+
+pub mod band;
+pub mod checks;
+pub mod entries;
+pub mod error;
+pub mod floors;
+pub mod lifts;
+pub mod openings;
+pub mod park;
+pub mod place;
+pub mod stage1;
+pub mod tower;
+
+use std::path::Path;
+use std::sync::Arc;
+
+use cache::{Cache, Fingerprint, FingerprintBuilder};
+use geom::Vec2;
+use geom::lattice::snap;
+use kit::Kit;
+use seoul_core::ElementRows;
+use seoul_core::facts::form::PlacedForm;
+use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::finishes::FinishKey;
+use seoul_towers::context::TowerContext;
+
+pub use error::{Result, RunError};
+
+use crate::CODE_HASH;
+use crate::game::ground::StoreyRule;
+use crate::game::ground::places;
+use crate::game::show::{CHAMFER_SAMPLE_PATHS, ShowRole, chamfer_sample};
+use crate::lower::section::hull;
+use crate::lower::{Coplanar, Placement};
+use crate::names::{ElementId, Mat, StudyTower};
+use crate::page::element::write_element;
+use crate::page::hooks::{Hook, HookValues};
+use crate::study::site::SiteData;
+use crate::study::{Prim, Tower};
+use entries::{
+    CachedElement, IndexEntry, RunFact, TowerIndex, TowerKeyParts, element_fingerprint, index_item, tower_fingerprint,
+};
+use tower::{Stage2, TowerGame, stage2};
+
+/// Kit's tower kit table, which holds the show switches.
+pub const SHOW_TABLE: &str = "SeoulTowerKit";
+/// Each show role's switch in [`SHOW_TABLE`] (1 on, 0 off).
+pub const SHOW_SWITCHES: [(ShowRole, &str); 2] =
+    [(ShowRole::Eave, "SHOW_EAVE_ON"), (ShowRole::Chamfer, "SHOW_CHAMFER_ON")];
+/// `Kit.Lifts.LOWER`: the lower floor's key, its storey (the ground level's storey rule).
+const LOWER_STOREY: [&str; 2] = ["Lifts", "LOWER"];
+/// A switch's value when its role plays.
+const SWITCH_ON: f64 = 1.0;
+/// The fingerprint domain of the Kit values every element's key reads.
+const KIT_DOMAIN: &str = "seoul-facades.run.kit";
+/// The study frame's street height: a prism drawn from here stands on the grade.
+pub const GRADE_Y: f64 = 0.0;
+/// Heights agree to this (studs).
+const GRADE_EPS: f64 = 1e-9;
+
+/// What the run reads besides the cache.
+pub struct RunInputs<'a> {
+    /// The repo's root: Kit, the archive and the pages.
+    pub repo: &'a Path,
+    /// Each material's finish on each tower.
+    pub finish: &'a dyn Fn(Mat, TowerKey) -> FinishKey,
+    /// The finish map's name, which keys every element while the map isn't the crate's own code.
+    pub finish_name: &'a str,
+    /// A tower whose stage 2 runs whatever the cache holds (`--element`'s).
+    pub rebuild: Option<TowerKey>,
+    /// Whether to run the Towers checks ([`checks`]), which build every tower's stage 2 whatever the cache holds.
+    pub checks: bool,
+}
+
+/// One tower's run.
+#[derive(Clone, Debug)]
+pub struct TowerRun {
+    /// The tower.
+    pub tower: TowerKey,
+    /// Its start seed.
+    pub seed: u32,
+    /// Its placed form.
+    pub form: PlacedForm,
+    /// The study frame's placement.
+    pub placement: Placement,
+    /// Its grade footprint: the hull of the outlines the study draws at the street, counter-clockwise in plan.
+    pub footprint: Vec<[f64; 2]>,
+    /// Its index: elements and show runs.
+    pub index: TowerIndex,
+    /// The tower's fingerprint.
+    pub fingerprint: Fingerprint,
+    /// Whether its stage 2 ran (a miss or a rebuild), else every element came from the cache.
+    pub built: bool,
+    /// Its parts, over every element.
+    pub parts: usize,
+}
+
+/// The run's output.
+#[derive(Clone, Debug)]
+pub struct RunOut {
+    /// Every tower's elements' rows, by tower in `TOWERS` order, each tower's in id order.
+    pub elements: Vec<ElementRows>,
+    /// Each tower's run, in `TOWERS` order.
+    pub towers: Vec<TowerRun>,
+    /// `LOBBY_TOP` (studs), the Facade table's lobby top.
+    pub lobby_top: f64,
+    /// `OWN_TOWER_FLOOR` (studs), the Facade table's floor step.
+    pub floor: f64,
+    /// The hooks' Kit values (their colours the rows can't carry).
+    pub hooks: HookValues,
+    /// The Towers checks' outcomes, when [`RunInputs::checks`] asks for them.
+    pub checks: Vec<::checks::Outcome>,
+    /// The tables the pages keep from the committed Towers page (`page::extras::KEPT`).
+    pub kept: Vec<(String, luaupage::Value)>,
+}
+
+/// Runs stage 1, then each tower's elements from the cache or stage 2 (module doc).
+pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
+    let kit = Arc::new(Kit::load(inputs.repo)?);
+    let datum = datum::Datum::from_kit(Arc::clone(&kit))?;
+    let cx = TowerContext::load(inputs.repo)?;
+    let forms = place::forms(&cx)?;
+    let hooks = HookValues::read(&kit)?;
+    let (roles, sample, show_fp) = show_roles(&kit)?;
+    let (park_values, park_fp) = park::values(&kit)?;
+    let (heights, heights_fp) = lifts::LiftHeights::read(&kit)?;
+    let (coplanar, coplanar_fp) = Coplanar::read(&kit)?;
+    let kit_fp = FingerprintBuilder::new(KIT_DOMAIN)
+        .fingerprint(&show_fp)
+        .fingerprint(&park_fp)
+        .fingerprint(&heights_fp)
+        .fingerprint(&coplanar_fp)
+        .finish();
+    let stage1 = stage1::build(&SiteData::load()?)?;
+    let mut out = RunOut {
+        elements: Vec::new(),
+        towers: Vec::new(),
+        lobby_top: cx.lobby_top.value,
+        floor: datum.derived().own_tower_floor,
+        hooks,
+        checks: Vec::new(),
+        kept: crate::page::extras::kept(&inputs.repo.join(checks::PEER_PAGES))?,
+    };
+    let places = places::read(&inputs.repo.join(checks::PEER_PAGES))?;
+    let storey = StoreyRule {
+        m_per_stud: datum::M_PER_STUD,
+        lower_storey: kit
+            .str(&LOWER_STOREY)?
+            .parse()
+            .map_err(|_| RunError::Value("Kit.Lifts.LOWER is not a number".to_owned()))?,
+        altitude_m: datum::ALTITUDE_M,
+    };
+    let mut checked = Vec::new();
+    let band_inputs = band::BandInputs::read(&inputs.repo.join(checks::PEER_PAGES), &kit)?;
+    let mut band_solids = Vec::new();
+    for key in seoul_towers::towers::ALL {
+        let built = stage1
+            .tower(StudyTower::of_tower_key(key))
+            .ok_or_else(|| RunError::Value(format!("stage 1 built no {}", key.key())))?;
+        let form = forms
+            .get(&key)
+            .ok_or_else(|| RunError::Value(format!("no placed form for {}", key.key())))?;
+        let placement = place::placement(key, &form.form);
+        let (band_out, band_fp) = band::band(key, &form.form, &cx, &kit, &band_inputs)?;
+        band_solids.extend(band_out.band.iter().cloned());
+        let tower_places = places
+            .get(&key)
+            .ok_or_else(|| RunError::Value(format!("no ground places for {}", key.key())))?;
+        let tower_kit = FingerprintBuilder::new(KIT_DOMAIN)
+            .fingerprint(&kit_fp)
+            .fingerprint(&band_fp)
+            .str(&format!("{tower_places:?} {storey:?}"))
+            .finish();
+        let container = ElementId::container(key);
+        let fingerprint = tower_fingerprint(
+            &container,
+            &TowerKeyParts {
+                code: CODE_HASH,
+                form: &form.fingerprint,
+                seed: built.seed,
+                kit: &tower_kit,
+                finish: inputs.finish_name,
+            },
+        );
+        let cached = if inputs.checks || inputs.rebuild == Some(key) {
+            None
+        } else {
+            from_cache(cache, &container, &fingerprint, &out.hooks)?
+        };
+        let built_now = cached.is_none();
+        let (index, elements) = match cached {
+            Some(found) => found,
+            None => {
+                let game = stage2(
+                    built,
+                    &Stage2 {
+                        grids: &stage1.grids,
+                        place: &placement,
+                        finish: &|mat| (inputs.finish)(mat, key),
+                        roles: &roles,
+                        chamfer_sample: sample,
+                        park: &park_values,
+                        interface: &band_out.rows,
+                        places: tower_places,
+                        storey: &storey,
+                        heights: &heights,
+                        coplanar,
+                    },
+                )?;
+                if inputs.checks {
+                    checked.push(checks::TowerCheck {
+                        tower: key,
+                        t: &built.t,
+                        place: placement,
+                        rows: game
+                            .elements
+                            .iter()
+                            .map(|(id, e)| (*id, e.rows.iter().map(|r| r.part.clone()).collect()))
+                            .collect(),
+                        report: game.report.clone(),
+                        lifts: game.lifts.clone(),
+                        intrusions: game.intrusions.clone(),
+                    });
+                }
+                to_cache(cache, &fingerprint, game, &out.hooks)?
+            }
+        };
+        let parts = elements.iter().map(|e| e.rows.parts.len()).sum();
+        for e in elements {
+            out.elements.push(e.rows);
+        }
+        out.towers.push(TowerRun {
+            tower: key,
+            seed: built.seed,
+            form: form.form.clone(),
+            footprint: footprint(&built.t, &placement)?,
+            placement,
+            index,
+            fingerprint,
+            built: built_now,
+            parts,
+        });
+    }
+    if inputs.checks {
+        out.checks = checks::outcomes(inputs.repo, &kit, &checked, &band_solids, &out.elements)?;
+    }
+    Ok(out)
+}
+
+/// The show roles Kit switches on, a chamfer line's sample length (`game::show::chamfer_sample`), and the fingerprint
+/// of the switches' and the sample's Kit text.
+fn show_roles(kit: &Kit) -> Result<(Vec<ShowRole>, f64, Fingerprint)> {
+    let mut roles = Vec::new();
+    let mut f = FingerprintBuilder::new(KIT_DOMAIN);
+    for (role, switch) in SHOW_SWITCHES {
+        let path = [SHOW_TABLE, switch];
+        if kit.number(&path)? == SWITCH_ON {
+            roles.push(role);
+        }
+        f = f.fingerprint(&kit.fingerprint(&path)?);
+    }
+    for path in CHAMFER_SAMPLE_PATHS {
+        f = f.fingerprint(&kit.fingerprint(&path)?);
+    }
+    let sample = chamfer_sample(&seoul_towerkit::values::face_kit(kit)?);
+    Ok((roles, sample, f.finish()))
+}
+
+/// A tower's index and every element's entry from the cache, or `None` when any is missing.
+fn from_cache(
+    cache: &Cache,
+    container: &ElementId,
+    fingerprint: &Fingerprint,
+    hooks: &HookValues,
+) -> Result<Option<(TowerIndex, Vec<CachedElement>)>> {
+    let Some(index) = entries::read::<TowerIndex>(cache, &index_item(container), fingerprint)? else {
+        return Ok(None);
+    };
+    let mut elements = Vec::with_capacity(index.elements.len());
+    for entry in &index.elements {
+        let key = element_fingerprint(fingerprint, &entry.id, &hooks.fingerprint_of(&entry.hooks));
+        match entries::read::<CachedElement>(cache, &entry.id.to_string(), &key)? {
+            Some(e) => elements.push(e),
+            None => return Ok(None),
+        }
+    }
+    Ok(Some((index, elements)))
+}
+
+/// Writes a tower's elements (its container first, with no rows of its own) and its index to the cache, and gives
+/// them back as the cache gives them (each element decoded from the bytes written).
+fn to_cache(
+    cache: &Cache,
+    fingerprint: &Fingerprint,
+    mut game: TowerGame,
+    hooks: &HookValues,
+) -> Result<(TowerIndex, Vec<CachedElement>)> {
+    let container = ElementId::container(game.tower);
+    game.elements.entry(container).or_default();
+    let mut index = TowerIndex::default();
+    let mut elements = Vec::with_capacity(game.elements.len());
+    for (id, element) in &game.elements {
+        let written = write_element(id, element, hooks)?;
+        let kinds: Vec<_> = element.hooks.iter().map(Hook::kind).collect();
+        let key = element_fingerprint(fingerprint, id, &hooks.fingerprint_of(&kinds));
+        let entry = CachedElement { rows: written.rows };
+        let bytes = entries::write(cache, &id.to_string(), &key, &entry)?;
+        elements.push(graph::decode(&bytes)?);
+        index.elements.push(IndexEntry { id: *id, hooks: kinds });
+    }
+    index.runs = game
+        .show
+        .runs
+        .iter()
+        .zip(&game.show.arch_domains)
+        .map(|(run, domain)| RunFact {
+            id: run.id.clone(),
+            element: run.element,
+            group: domain.group.to_owned(),
+            topology: domain.topology.as_str().to_owned(),
+            sample_count: domain.sample_count,
+            origin: domain.origin,
+            direction: domain.direction,
+            radius: domain.radius,
+        })
+        .collect();
+    index.lifts = game.lifts;
+    index.openings = game.openings;
+    let bytes = entries::write(cache, &index_item(&container), fingerprint, &index)?;
+    Ok((graph::decode(&bytes)?, elements))
+}
+
+/// The hull, counter-clockwise in plan and on the lattice, of every prism outline the study draws from the street.
+fn footprint(t: &Tower, place: &Placement) -> Result<Vec<[f64; 2]>> {
+    let mut points = Vec::new();
+    for prim in &t.prims {
+        if let Prim::Prism { pb, y0, .. } = prim
+            && (y0 - GRADE_Y).abs() <= GRADE_EPS
+        {
+            for p in pb {
+                let at = place.point([p[0], GRADE_Y, p[1]]);
+                points.push(Vec2::new(at.x, at.y));
+            }
+        }
+    }
+    hull(&points)
+        .into_iter()
+        .map(|p| Ok([snap(p.x)?, snap(p.y)?]))
+        .collect::<std::result::Result<Vec<_>, geom::GeomError>>()
+        .map_err(|e| RunError::Value(format!("a footprint point off the lattice: {e}")))
+}

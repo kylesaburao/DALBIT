@@ -67,7 +67,7 @@ const CANOPY_LINE_D: f64 = 17.3;
 const CANOPY_LINE_S: f64 = 0.6;
 
 /// The html lines of the stop's drawing calls.
-const SITE_PORTAL: u32 = 847;
+pub const SITE_PORTAL: u32 = 847;
 const SITE_SILL: u32 = 848;
 const SITE_LEAF: u32 = 850;
 const SITE_LEAF_LINE: u32 = 851;

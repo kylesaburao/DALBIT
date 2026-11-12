@@ -93,9 +93,10 @@
 -- text dimmer (Directory.Rest). The venues are Kit.Venues', the one source the lobby signs also read.
 -- A tower bank (LiftBuild.tower; LiftTowers' data): its cars as the passenger cars (named and numbered by its data, its
 -- doors' and cab's heights its own), and on each of its floors a landing (Landing_<floor>) with its one call panel, a
--- display and held strip per door and its directory plate (Kit.Lifts.Directory's look, titled with the tower's names,
--- listing its own floors by their figures) when it has one. Every bank's displays, panels and LEDs size their text
--- for that bank's floors and car numbers alone (LiftGeometry.Served).
+-- display and held strip per door and its directory plate (Kit.Lifts.Directory's look, titled with the tower's names)
+-- when it has one: listing its own floors by their figures, or on a tower of several banks every stop of the tower,
+-- each over the names of the bank that serves it (TowerDirectory.stops). Every bank's displays, panels and LEDs size
+-- their text for that bank's floors and car numbers alone (LiftGeometry.Served).
 -- The pieces (faceplates, buttons, displays, held strips, call panels, a car's panel, cab, moving parts and doorways) are
 -- LiftParts', the service car and its landings ServiceBuild's; LiftBuild re-exports measure, slide, rise, light,
 -- service and serviceLanding. Every part, attribute and GUI name is ReplicatedStorage.DalbitLifts.LiftNames'.
@@ -231,28 +232,64 @@ local function placeLabel(t: TextLabel, box: Box): TextLabel
 	return t
 end
 
--- The hall's directory board on floor's landing, on plate (its wall plane face across plan x, facing out, from y0 to
--- y1 along it), titled title, listing floors (its bank's live floor keys, lowest first) of served by their figures
--- and names, floor's row lit, laid out by LiftBuild.directoryLayout. Returns the screen.
+-- a directory board's row: its floor key, its figure, its names and its second line (a floor's venues, or the names
+-- of the bank that serves a stop; nil: none)
+type DirectoryLine = { key: string, figure: string, names: string, line: string? }
+
+-- the board's rows for floors (its bank's live floor keys, lowest first) of served, the highest first: each floor's
+-- figure and names over its venues (Kit.Venues.line)
+local function floorLines(floors: { string }, served: LiftGeometry.Served): { DirectoryLine }
+	local out: { DirectoryLine } = {}
+	for k = #floors, 1, -1 do
+		local key = floors[k]
+		local f = served.floors[key]
+		table.insert(out, {
+			key = key,
+			figure = LiftGui.figureOf(key, f.label),
+			names = LiftGui.names(f.ko, f.en),
+			line = Kit.Venues.line(key),
+		})
+	end
+	return out
+end
+
+-- the board's rows for stops (a tower's every stop, lowest first: TowerDirectory.stops), the highest first: each
+-- stop's figure and names over the names of the bank that serves it
+local function stopLines(stops: { LiftTowers.DirectoryStop }): { DirectoryLine }
+	local out: { DirectoryLine } = {}
+	for k = #stops, 1, -1 do
+		local s = stops[k]
+		table.insert(out, {
+			key = s.key,
+			figure = s.label,
+			names = LiftGui.names(s.ko, s.en),
+			line = LiftGui.names(s.bankKo, s.bankEn),
+		})
+	end
+	return out
+end
+
+-- The hall's directory board on floor's landing (its finished floor at z), on plate (its wall plane face across plan
+-- x, facing out, from y0 to y1 along it), titled title, listing lines (the highest first: floorLines' or stopLines'),
+-- floor's row lit, laid out by LiftBuild.directoryLayout. Returns the screen.
 local function directory(
 	m: Instance,
 	floor: string,
+	z: number,
 	plate: Plate,
-	floors: { string },
-	served: LiftGeometry.Served,
+	lines: { DirectoryLine },
 	title: string
 ): BasePart
 	local dr = L.Directory
 	local face, out, y0, y1 = plate.face, plate.out, plate.y0, plate.y1
 	local e = L.Bezel + dr.inset
-	local keys, venues = {}, {}
-	for k = #floors, 1, -1 do
-		table.insert(keys, floors[k])
-		table.insert(venues, Kit.Venues.line(floors[k]) ~= nil)
+	local venues = {}
+	for _, line in lines do
+		table.insert(venues, line.line ~= nil)
 	end
 	local layout = LiftBuild.directoryLayout((y1 - y0 - 2 * e) * dr.pps, venues)
 	local w, h = y1 - y0, layout.H / dr.pps + 2 * e
-	local zc = served.floors[floor].z + dr.z
+	local zc = z + dr.z
 	local _, front = faceplate(m, PART.Directory .. N.Suffix.Glass, face, out, (y0 + y1) / 2, zc, w, h, dr.t)
 	local screen = Kit.box(
 		m,
@@ -268,9 +305,10 @@ local function directory(
 	)
 	local gui = ledGui(screen, if out > 0 then Enum.NormalId.Right else Enum.NormalId.Left, dr.pps)
 	placeLabel(label(gui, PART.Title, 0, 1, 0, 1, FACE, title), layout.title)
-	for i, key in keys do
+	for i, entry in lines do
+		local key = entry.key
 		local here = key == floor
-		local f, box = served.floors[key], layout.rows[i]
+		local box = layout.rows[i]
 		local row = placeFrame(frame(gui, N.Prefix.Row .. key, 0, 0, 1, 1), box.row)
 		if here then
 			row.BackgroundColor3 = UI.RingLit
@@ -280,15 +318,14 @@ local function directory(
 			bar.BackgroundTransparency = 0
 		end
 		local rest = if here then 0 else dr.Rest
-		local number = placeLabel(label(row, PART.Key, 0, 1, 0, 1, FACE, LiftGui.figureOf(key, f.label)), box.key)
-		-- the names over the venues, or centred in the row where there are none
-		local lines =
-			{ number, placeLabel(label(row, PART.Name, 0, 1, 0, 1, FACE, LiftGui.names(f.ko, f.en)), box.name) }
-		local venuesBox = box.venues
-		if venuesBox ~= nil then
-			table.insert(lines, placeLabel(label(row, PART.Venues, 0, 1, 0, 1, FACE, Kit.Venues.line(key)), venuesBox))
+		local number = placeLabel(label(row, PART.Key, 0, 1, 0, 1, FACE, entry.figure), box.key)
+		-- the names over the second line, or centred in the row where there is none
+		local texts = { number, placeLabel(label(row, PART.Name, 0, 1, 0, 1, FACE, entry.names), box.name) }
+		local venuesBox, second = box.venues, entry.line
+		if venuesBox ~= nil and second ~= nil then
+			table.insert(texts, placeLabel(label(row, PART.Venues, 0, 1, 0, 1, FACE, second), venuesBox))
 		end
-		for _, t in lines do
+		for _, t in texts do
 			t.TextTransparency = rest
 			if t ~= number then
 				t.TextXAlignment = Enum.TextXAlignment.Left
@@ -516,7 +553,7 @@ function LiftBuild.landing(folder: Instance, floor: string, doors: { Door }, flo
 	local a, b = doors[first], doors[first + 1]
 	local gap = D.LIFT_FRAME_W + L.Directory.Margin
 	local plate = { face = a.face + a.inward * Kit.LiftHall.CLAD_D, out = a.inward, y0 = a.a1 + gap, y1 = b.a0 - gap }
-	local board = directory(m, floor, plate, floors, MOONLIGHT, Kit.Venues.Title)
+	local board = directory(m, floor, z, plate, floorLines(floors, MOONLIGHT), Kit.Venues.Title)
 	flush(folder)
 	return { panels = panels, directory = board }
 end
@@ -536,7 +573,9 @@ function LiftBuild.towerLanding(folder: Instance, floor: string, t: TowerBuild):
 	local dir = t.directory
 	if dir ~= nil then
 		local plate = { face = d1.face + d1.inward * dir.clad, out = d1.inward, y0 = dir.a0, y1 = dir.a1 }
-		board = directory(m, floor, plate, t.floors, t.served, LiftGui.names(dir.ko, dir.en))
+		local stops = dir.stops
+		local lines = if stops ~= nil then stopLines(stops) else floorLines(t.floors, t.served)
+		board = directory(m, floor, z, plate, lines, LiftGui.names(dir.ko, dir.en))
 	end
 	flush(folder)
 	return { panel = panel, directory = board }

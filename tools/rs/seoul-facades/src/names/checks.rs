@@ -20,6 +20,8 @@ pub mod check {
     pub const GUARDS: &str = "towers.guards";
     /// No two parts' faces coplanar and overlapping.
     pub const COPLANAR: &str = "towers.coplanar";
+    /// No ground-level row enters a study solid.
+    pub const GROUND_INTRUSION: &str = "towers.ground-intrusion";
     /// The place's part cap (an existing check, run with the new count).
     pub const PLACE_PART_CAP: &str = "core.place_part_cap";
 }
@@ -54,6 +56,10 @@ pub mod game_object {
     pub const UMBRELLA: &str = "Umbrella";
     /// A seal with the tower's name in seal Hangul, for the study's white grid.
     pub const SEAL: &str = "Seal";
+    /// SKY GATE park's core shell with today's `LiftLobby` inside, for the study's core block.
+    pub const CORE_SHELL: &str = "CoreShell";
+    /// The ground level's plinth band (G3, `game::ground`), for the study's plinth prisms.
+    pub const PLINTH_BAND: &str = "PlinthBand";
 }
 
 /// The user's questions on the plan (section 13b), by number.

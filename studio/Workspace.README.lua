@@ -5510,11 +5510,29 @@ Tower banks     Lift banks in other towers and below the street, declared
                 ServerStorage.DalbitContext holds it (SeoulBanks): the
                 three towers' banks from SeoulPlan.Towers.Lifts
                 (LiftTowerRows; L LOBBY, an optional terrace stop (its
-                storey, 테라스 TERRACE) and the sky deck's storey, names
-                in Kit.Lifts.TowerFloors) and the four lifts below the
-                street from SeoulPlan.Below.LiftFields (LiftFields); the
-                staff panel's B1 PIT stop on the pit floor is no lift's
-                (Below.StaffStops, LiftFields.stops). Each bank has floors of
+                storey, 테라스 TERRACE) and the sky deck's storey on
+                every tower, and SKY GATE's legs' stops (brief 64 item
+                21): each leg's door onto the park (LegPark1, LegPark2)
+                and the six leg terraces (LegTerrace1 to LegTerrace6),
+                each figure its storey; names in Kit.Lifts.TowerFloors)
+                and the four lifts below the street from
+                SeoulPlan.Below.LiftFields (LiftFields); the staff
+                panel's B1 PIT stop on the pit floor is no lift's
+                (Below.StaffStops, LiftFields.stops). A tower has a bank
+                per lift wall its rows give: rows with no wall are its
+                own bank, named for the tower; rows giving a wall are
+                the bank <tower>_<wall> (SKY GATE's Leg1 on the study's
+                -x leg, Leg2 on its +x leg, each its park stop and three
+                terraces). A rider changes banks on foot at SKY GATE's
+                park, from the core's sky deck to a leg's park stop. A
+                tower's staff teleport chips are all its banks' stops
+                under its heading, lowest first. On a tower of several
+                banks every bank's directory plate lists all of the
+                tower's stops, lowest first, each over the names of the
+                bank that serves it (Kit.Lifts.TowerBanks, by the wall:
+                Core for the tower's own bank, Leg1, Leg2); a wall with
+                no names there keeps its bank, its plates listing their
+                own floors, with a problem line. Each bank has floors of
                 its own (each its level, lobby path, Korean and English
                 names, the figure its displays, panels and HUD show, its
                 counter number, framed doors or not, and a staff teleport
@@ -5541,7 +5559,8 @@ Tower banks     Lift banks in other towers and below the street, declared
                 and the tower banks run. Each tower names a staff teleport group
                 (Kit.Lifts.TeleportGroup: Towers, Below; LiftTowers.groups
                 and teleports). Offline tests: studio/lifts/tests/
-                towers.luau and towerrun.py.
+                towers.luau, liftfields.luau, towerbanks.luau and
+                towerrun.py.
 6a ticketsHouse NPC parties ride the same cars: Lifts.arrive(floor,
                 n, timeout, from) and Lifts.depart(floor, n, timeout, to)
                 give tickets with spots inside the car, clear of anyone
@@ -7266,7 +7285,10 @@ Plan           studio/context/seoul_plan.py is the source of truth. It reads
                they are current.
 Rows           A section emits geometry through the shared row writer
                (seoul_rows.py, RowWriter via ctx.rows(); schema in
-               docs/detail-notes/seoul/rows.md): Models, Parts (box, wedge,
+               docs/detail-notes/seoul/rows.md): Models (ten cells: name,
+               parent, stream atomic, persistent, default or nonatomic,
+               which only seoul-core writes, pivotAttr and the six pivot
+               cells), Parts (box, wedge,
                cyl, ball; finish "P:" Kit.Palette, "F:" Context.Finish or
                "K:" Kit table, each with an optional tone step), Meta, names,
                tags, attributes, Lights, Attachments, Beams, Gates, Emitters,

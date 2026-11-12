@@ -420,7 +420,7 @@ check(
 check(lit == 0, `every light, beam and emitter is disabled ({lit} enabled)`)
 
 -- ---------------------------------------------------------------- finishes
-local set = if ok then SeoulRowsRead.read(prod, kit) else nil
+local set = if ok then SeoulRowsRead.read(prod, kit, SeoulPlan) else nil
 local keys: { string } = {}
 if set ~= nil then
 	for key in set.swatches do
