@@ -177,7 +177,7 @@ seedStart and compares: counts exact, sampled records within 1e-4, zero-area tri
 |---|---|---|
 | Box (`boxW`, `fbox`) | one Part at the matrix's translation, size = column norms, CFrame from the normalized columns (no shear exists; checked) | 1 |
 | Coincident boxes (NEEDLE's two piers per course vertex, one per face) | one Part; the map report lists the merged pair | 1 per pair |
-| Ring segment, eave profile (giwa, the oak tier eaves) | the trapezoid section as a box plus a wedge, swept along the segment; lifted segments tilt with the lift | 2 |
+| Ring segment, eave profile (giwa, the oak tier eaves) | a flat segment's trapezoid section as a box plus a wedge; a lifted segment (both sloped sides) as a box and two wedges | 2 flat, 3 lifted |
 | Ring segment, lip, rail and band profiles (line, rail, collar oak, NEEDLE's oak spandrel) | one box per segment | 1 |
 | Solid prism of an 8-gon (stone, giwa, soffit, warm, oak, the finial) | a centre box, two side boxes and four corner wedges | 7 |
 | Solid 6-gon (the legs' clipped outline) | box plus two wedges per chamfered end | 5 |
@@ -196,10 +196,13 @@ within 0.01 stud (a coverage test on sampled faces), no part thinner than the st
 
 1. **Lit rooms** (the study's canvas textures). The port runs `litTexture` exactly (its draws precede the towers), and
    each glass face's `uo`, `us`, `vo` map texture cells onto the face: one cell is 28 x `us` studs by one floor. Each lit
-   cell becomes a room: one warm panel Part (its tone from the study's 13 tones) set 1 stud behind the glass, named
-   `Lit` so CityLights switches it by night, and a blind Part (the cell's blind of 2 to 4 of 8 pixels) where drawn. The
-   glass keeps the house transparency so the rooms read through it. Estimated 2.1k to 2.4k lit rooms per tower, about
-   35% with blinds (*estimate* from glass area; the port gives the exact count).
+   cell becomes one warm panel Part the size of the texture's lit rectangle (so the dark gaps between rooms, the floor
+   lines, and a blind's unlit strip show as in the study, with no part of their own), its tone one of the study's 13,
+   set 1 stud behind the glass. A dark backing panel (`P:Hood`, as today's) sits behind each glass face so unlit glass
+   reads dark, not as an empty tower. The rooms show by day as the study draws them (Neon at the day value) and brighten
+   at dusk; CityLights' floor switching does not turn them off by day. *Measured* (b6's helper ran the study's texture
+   over every glass face of the export): 3,205 rooms on GUST, 3,494 on NEEDLE, 3,061 on SKY GATE; an upper bound, since
+   rooms behind stone piers are dropped.
 2. **Trees** (the study's icosahedra). `tree()` calls (GUST 138, NEEDLE 48, SKY GATE 24 on terraces) become trees of
    trunk, two limbs and five canopy Balls at the blob's place and size (8 parts each). The park's 731 blobs are the
    Sky Garden's own plants (pines, maples, bamboo, azaleas, rocks): each becomes the Sky Garden's construction at the
@@ -406,27 +409,37 @@ change). Tests to update: `seoul_core`, `seoul_build5o`, `seoul_graft`, `seoul_f
 
 ## 11. Part counts (call 6)
 
-*Estimate.* The study rows are computed from the study's measured primitive counts with section 5's rules (b6, from
-the helper's node harness tallies `scratchpad/b6/run/out/rows.txt`: ring segments = ring quads / 4, solid prisms by
-outline); the game and ground rows are b6's estimates, replaced by the port's exact counts at wave 2.
+*Measured* except the rows marked estimate. The study rows come from the study's primitive counts with section 5's rules
+(b6's helpers' node harness and export tallies); the lit rooms and the glass backing were measured on the export; the
+comparison with today, class by class, is b6's helper's report `scratchpad/b6/count-compare.md` (session scratchpad;
+its findings are summarized here).
 
-| Rows | GUST | NEEDLE | SKY GATE | Note |
+| Rows | GUST | NEEDLE | SKY GATE | Basis |
 |---|---|---|---|---|
-| Study boxes | 5,772 | 7,942 | 4,094 (tower 3,219, park 875) | exact; NEEDLE's coincident course-vertex piers merge, lowering it slightly |
-| Study rings (segments x parts) | 4,736 | 1,380 | 1,044 | eave 2, lip, rail and band 1 |
-| Study prisms and quads | 262 | 512 | 253 | solid 8-gon 7, glass face 1, fin course 2, flank quad 2, pyramid 8 |
-| **Study floor** | **10,770** | **9,834** | **5,391** | |
+| Study boxes | 5,772 | 7,942 | 4,094 (tower 3,219, park 875) | exact |
+| Study rings (flat eave 2, lifted eave 3, lip, rail, band 1) | 6,132 | 1,700 | 1,308 | exact |
+| Study prisms and quads | 262 | 512 | 253 | exact |
 | Ceiling painting | | | 5,808 | measured greedy rectangles |
-| Lit rooms (rooms plus blinds) | about 3,000 | about 3,000 | about 3,000 | estimate from glass area |
-| Trees and plants (blobs replaced) | about 1,100 | about 400 | about 1,300 (park 1,100, terraces 200) | 8 a tree; park about 1.5 a blob |
-| Ground level (lobby, interface band, entrances, colonnade guards, forecourts) and the sky stop's shell | about 1,900 | about 1,900 | about 1,900 | estimate |
+| Lit rooms | 3,205 | 3,494 | 3,061 | measured; upper bound |
+| Glass backing panels | 172 | 253 | 113 | measured |
+| Trees and plants (blobs replaced) | about 1,100 | about 400 | about 1,300 | estimate |
+| Ground level and the sky stop's shell | about 1,900 | about 1,900 | about 1,900 | estimate (today's equivalent 990, 770, 1,010) |
 | Seals' Hangul strokes | about 100 | about 100 | about 100 | estimate |
-| **Total** | **about 16,900** | **about 15,200** | **about 17,500** | **about 49,600** |
+| **Total** | **about 18,640** | **about 16,300** | **about 17,940** | **about 52,900** |
+
+About 44,100 of the 52,900 are measured; about 8,800 (trees, ground level, seals) are estimates.
 
 Today's Towers section is 85,349 parts (NEEDLE 36,597, GUST 28,306, SKY GATE 20,446; main's pages, which match the
-live count), so the rebuild is about 35,700 parts lighter, taking MOONLIGHT from 404,612 to about 369,000 of the
-500,000 cap (before towerfix2's pending +1,272, which the rebuild replaces). The Sky Garden at floor 181 (DalbitContext)
-is not removed by this build (Q11).
+live count). Why the new towers, though more detailed, are lighter (*measured*): today's facade is cut into short
+pieces. Its lattice is 37,038 rows (43%), bars of median 4 to 16 studs; the study draws about the same lattice bar
+length (347k studs against 411k) as 7,205 bars of median 29. Today's stone is 9,816 blocks of about 40 studs with 5,908
+joints between them; the study's piers run a full tier (median 110). The study has more parts than today in brackets
+(2,430 against 1,896), fins and crowns (1,213 against 334), louvres and loggias (2,271 against 0), and adds the rooms,
+the park and the ceiling. No class of today's has no line here except the rafts (15 parts, kept) and the glass backing
+(now counted); today has no `Person` parts; the 67 terrace goes by item 22.
+
+MOONLIGHT goes from 404,612 to about 372,200 of the 500,000 cap (towerfix2's pending +1,272 is replaced by the
+rebuild). The Sky Garden at floor 181 stays (item 21).
 
 ## 12. Materials (call 4, palette 01)
 
@@ -594,6 +607,7 @@ helpers at once); a wave is the order a module joins the end-to-end run, and fix
 | G2 interface band | `ground/interface.rs` | `fn interface(t: TowerKey, ..) -> ElementRows` (the roof seat, shoes' stone, housed pilasters, joint block, passage) | row parity with today's Python rows of those classes (the committed page at the switch sha) |
 | G3 ground level | `ground/{collar,lobby,entrances,terrace,lifts}.rs` | section 8 | walkability of each lobby, entrance and stop; lift paths resolve |
 | G4 facts | `facts.rs`; Python readers (b2 and the `seoul_plan` owner) | `fn facts(..) -> TowersFacts` written to `facts/towers.json` | the Python readers' tests pass on the file |
+| G5 lift stops | `studio/lifts/LiftTowerRows.luau`, `Kit.Lifts.TowerFloors`, `studio/lifts/tests/liftfields.luau` (the lifts area's file, `docs/builders/README.md`: b6 changes it by item 21, telling that area's owner) | today one bank per tower, floor keys `Lobby`, optional `Terrace`, `SkyFloor`, every row on one plan-x lift wall (a differing wall refuses the bank). SKY GATE's core wall stands in the opening above 1,700, so its six terrace stops (on the legs' inner faces) need a bank per leg: `towers()` takes several banks per tower, each its own wall, and a list of stop keys (`Terrace1` to `Terrace6`, `Park`) with their roles | the liftfields tests for a tower with three banks; the TERRACE key's removal |
 
 ### Wave 4 (checks, run, deploy)
 
