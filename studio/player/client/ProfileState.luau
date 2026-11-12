@@ -10,6 +10,8 @@
 --   ProfileState.owns(id, sold) -> boolean    MoonRules.usable on it: owned, or sold to STAFF
 --   ProfileState.playable(slice) -> boolean   MoonRules.playable on it: a free slice, or a usable shop one
 --   ProfileState.price(n) -> string           a price's words as the SHOP's chips show it ("MOON 300", MoonRules.price)
+--   ProfileState.canBuy() -> boolean          the player's policy lets them buy with Robux (State's canBuy); true until a
+--                                             State says otherwise, as the store's unknown policy buys
 --   ProfileState.changed                      a signal fired after each State
 --   ProfileState.openShop(item?)              asks the MOON panel to open on its SHOP tab (Kit.MoonPanel.ShopTab) at
 --                                             that item; MoonHud answers on shopAsked and opens through its
@@ -72,6 +74,10 @@ end
 
 function ProfileState.price(n: number): string
 	return MoonRules.price(n, V)
+end
+
+function ProfileState.canBuy(): boolean
+	return view == nil or view.canBuy
 end
 
 function ProfileState.openShop(item: string?)
