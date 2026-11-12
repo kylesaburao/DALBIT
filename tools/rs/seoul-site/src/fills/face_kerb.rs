@@ -282,3 +282,42 @@ pub fn node(
     let inputs = Inputs::new(Layer::Fill).nodes(reads)?.nodes(extra)?.sources(consts);
     element_node(ctx, FACE_KERB, key, inputs, move |i| build(i, &towers, t))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn paving() -> Paving {
+        Paving {
+            joint: 0.1,
+            grid: 8.0,
+            band: 1.0,
+            band_every: 2,
+            road_z: -3.0,
+            set: 0.05,
+            tile_t: crate::consts::base::D_TILE_T,
+            frame: D_FRAME,
+            min_piece: crate::consts::geom::MIN_PIECE,
+        }
+    }
+
+    #[test]
+    fn lengths_split_evenly_at_most_a_step() {
+        assert_eq!(lengths(0.0, 10.0, 4.0).len(), 3);
+        assert_eq!(lengths(0.0, 2.0, 4.0), vec![(0.0, 2.0)]);
+    }
+
+    #[test]
+    fn a_kerb_near_the_drum_runs_in_steps_cut_clear_of_it() {
+        let pv = paving();
+        let disc = (Vec2::new(10.0, -3.0), 2.0);
+        let edge = (Vec2::new(0.0, 0.0), Vec2::new(1.0, 0.0));
+        let near = disc_span(disc.0, disc.1, edge.0, edge.1, 0.1, 6.0);
+        let pieces = kerb_pieces(disc, edge, (0.0, 20.0), (0.1, 6.0), near, &pv, 30.0);
+        // whole runs either side of the disc, kerb_step lengths over it
+        assert!(pieces.iter().any(|p| p.0 == 0.0 && p.1 == 8.0));
+        assert!(pieces.iter().any(|p| p.0 == 12.0 && p.1 == 20.0));
+        assert!(pieces.iter().filter(|p| p.0 >= 8.0 && p.1 <= 12.0).count() >= 4);
+        assert!(kerb_pieces(disc, edge, (0.0, 0.5), (0.1, 6.0), near, &pv, 30.0).is_empty());
+    }
+}

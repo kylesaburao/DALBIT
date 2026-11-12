@@ -250,3 +250,49 @@ pub fn node(
     let inputs = Inputs::new(Layer::Fill).nodes(reads)?.nodes(extra)?.sources(consts);
     element_node(ctx, WALK, key, inputs, move |i| build(i, &towers, t))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const EPS: f64 = 1e-12;
+
+    #[test]
+    fn a_squares_edges_turn_left_a_quarter_and_a_notch_turns_right() {
+        let sq = [
+            Vec2::new(0.0, 0.0),
+            Vec2::new(10.0, 0.0),
+            Vec2::new(10.0, 10.0),
+            Vec2::new(0.0, 10.0),
+        ];
+        let e = tower_edges(&sq);
+        assert_eq!(e.len(), 4);
+        assert!((e[0].turn - std::f64::consts::FRAC_PI_2).abs() < EPS);
+        assert_eq!(e[0].n, Vec2::new(0.0, -1.0));
+        assert!((e[0].ln - 10.0).abs() < EPS);
+        let notch = [
+            Vec2::new(0.0, 0.0),
+            Vec2::new(10.0, 0.0),
+            Vec2::new(10.0, 10.0),
+            Vec2::new(5.0, 5.0),
+            Vec2::new(0.0, 10.0),
+        ];
+        assert!(tower_edges(&notch)[2].turn < 0.0);
+    }
+
+    #[test]
+    fn a_right_angle_runs_the_width_and_stays_off_a_reflex_laps() {
+        let (run, lap, over) = corner_reach(12.0, std::f64::consts::FRAC_PI_2, 0.1);
+        assert!((run - 12.1).abs() < EPS && lap == 0.0 && !over);
+        let (run, lap, over) = corner_reach(12.0, std::f64::consts::FRAC_PI_4, 0.1);
+        assert!(run < 12.1 && lap == 0.0 && over);
+        let (run, lap, over) = corner_reach(12.0, -std::f64::consts::FRAC_PI_2, 0.1);
+        assert!(run == 0.0 && (lap - 12.1).abs() < 1e-9 && over);
+    }
+
+    #[test]
+    fn a_local_rect_lies_out_along_the_edges_normal() {
+        let r = local_rect(Vec2::new(0.0, 0.0), Vec2::new(1.0, 0.0), (2.0, 6.0), (1.0, 3.0));
+        assert_eq!((r.centre, r.hu, r.hv, r.yaw), (Vec2::new(4.0, -2.0), 2.0, 1.0, 0.0));
+    }
+}
