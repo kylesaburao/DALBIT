@@ -107,3 +107,13 @@ candidate rule (the 2,141 station joints stay); curb heights in one exact pass; 
 keep the Python decomposition on the exact cell (the three kept deck boards stay); boards lift exactly over pads (no pad
 cap). Tiers: roof.edges-light-line, roof.edges-uplights and roof.edges-uplight-window block; roof.height-probes warns;
 INFO lines become notes, not checks. The flag_lines brass rule is enforced.
+
+## Rust Production and Stadium decisions (2026-11-11 night)
+
+The director's calls on b5's design (`docs/detail-notes/62/rust-production-stadium.md` section 10, branch
+b5r-62-psdesign), all as b5 recommended except Q13: Q1 A (two rig classes); Q2 C with (ii); Q3 B with the head track
+across the opening; Q4 B (b3 and b6 told; checked on b6's Rust towers); Q5 as recommended (b5 names bead and pane sizes
+in Kit, the transparency from brief 65's trial); Q6 A; Q7 B, the end screens stay clear (brief 65 answer 1: "behind the
+louvres"); Q8 budgets reset to the built counts, the place cap holds (about 397,000 of 500,000 with the glass); Q9 to
+Q12 as recommended. **Q13, the crest seams: B**, a joint strip in each tower's own `TowerAccentMetal<T>` with the
+per-tower switch (all three on): each tower's seams take its own joint finish (section above) with no new Finish.
