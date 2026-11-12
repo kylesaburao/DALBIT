@@ -19,7 +19,7 @@ be fully detailed at the level of furniture and construction detail as the moonl
 - **Live:** nothing of mine. MOONLIGHT 397,491 parts; NEEDLE 18,941.
 - **The plan:** `docs/detail-notes/64/fitout/needle-sky/plan.md`, with `footprints.md` (153 footprints) and
   `plan.png`. Programme: arrival court, four avenues, bar lounge, tea house, gallery, winter garden, promenade.
-  Estimate 44,700 parts, budget asked 49,000; about 290 lights; about 476 Seats.
+  Estimate 44,700 parts, budget asked 49,000; about 240 lights; about 476 Seats.
 - **Judge loop** (item 33): see the step report for the rounds and counts.
 - **Waiting on:** the director's release; the user's word on the plan's section 8 departures and the budget; signs
   (rows carry no SurfaceGui today); b6's shell size at this stop and its yes on the shell cladding.
