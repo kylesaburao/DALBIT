@@ -1,13 +1,16 @@
 --!strict
 -- A show venue's mix state for DjGear (VenueStage's contract): DjOnAir and DjMixEnd on the venue's Configuration, set on
 -- the music tick by DjMix over its own cue clock and ClubLifeMusic.swapAt, as ClubLifeMusic's drop tick does for ECLIPSE; the
--- mix's end at the playing's speed (a player DJ's deck on air: VenueDance.onAir; the house's: 1).
+-- mix's end at the playing's speed (a player DJ's deck on air: VenueDance.onAir; the house's: 1). While a player holds the
+-- decks (st.held) a backward move by the same key is no new track (DjOnAirChange) and the mix's end is published once per
+-- track (DjMix.step's handed).
 --
 --   VenueStageMix.start(st): the mix published while the stage runs (its listener's removal on st.stops); with no
 --       Configuration, warned, no mix state, so the headliner's mix never reads a player
 -- No module state.
 local D = require("./ClubLifeDeps")
 local DjMix = require("./DjMix")
+local DjOnAirChange = require("./DjOnAirChange")
 local Music = require("./ClubLifeMusic")
 local Parts = require("./VenueStageParts")
 
@@ -40,8 +43,9 @@ function VenueStageMix.start(st: Parts.Stage)
 	table.insert(
 		st.stops,
 		Parts.subscribe(st.dance.onPlaying)(function(p: Music.Playing)
+			local last, handed = clock.track, st.held
 			local _, change = D.CueClock.step(clock, p.key, p.pos, p.now, p.paused, NO_CUES, client.SeekJump)
-			if DjMix.step(mix, change, p.start, p.paused) then
+			if DjMix.step(mix, DjOnAirChange.of(change, last, p.key, handed), p.start, p.paused, handed) then
 				local _, mixEnd = Music.swapAt(venue, p)
 				DjMix.publishEnd(mix, p.start, mixEnd, p.speed)
 			end
