@@ -971,3 +971,12 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     The user, the same day: "you don't need to specify the different cases of leaving the DJ area, you just need to
     generalize. I'm worried you're trying to make 100 edge cases when there's 1 general solution": each flow is a few
     general states and rules, never a list of edge cases.
+175. **Button sizes are consistent** (the user, 2026-11-11, on the redrawn item pane boards: "There are A LOT of button
+    sizing inconsistences"). On the boards, BUY, GET MOON, EQUIP, WORN and BUY R$ 199 each have their own width, GIFT
+    is narrower than GIFT 450, PRIMARY buttons stand taller than the buttons under them, and the pane's height changes
+    from state to state. The rule, house-wide:
+    - every button in one action stack has the same width (the stack's), whatever its label;
+    - each button role has one fixed height everywhere; role shows by fill, ring and colour (item 112), not by a
+      different size in the same stack;
+    - a pane keeps one height across its states, so switching state never moves the layout.
+    The item pane boards are redrawn to it before the build.
