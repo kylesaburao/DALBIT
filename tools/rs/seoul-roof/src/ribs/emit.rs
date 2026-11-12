@@ -61,17 +61,24 @@ pub struct LatticeRows {
     name: String,
     in_model: usize,
     models: u32,
+    stem: &'static str,
 }
 
 impl LatticeRows {
-    /// A writer for element `id`.
+    /// A writer for element `id`, its models `Lattice<NN>`.
     pub fn new(id: &NodeId) -> Result<Self, RoofError> {
+        Self::with_stem(id, model::LATTICE)
+    }
+
+    /// A writer for element `id`, its models `<stem><NN>` (`Deck<NN>` for a deck run).
+    pub fn with_stem(id: &NodeId, stem: &'static str) -> Result<Self, RoofError> {
         Ok(Self {
             w: ElementWriter::new(ElementId::new(id.as_str())?),
             model: Ref::None,
             name: String::new(),
             in_model: CHUNK,
             models: 0,
+            stem,
         })
     }
 
@@ -87,7 +94,7 @@ impl LatticeRows {
     ) -> Result<u32, RoofError> {
         if self.in_model >= CHUNK {
             self.models += 1;
-            self.name = chunk_model(model::LATTICE, self.models);
+            self.name = chunk_model(self.stem, self.models);
             self.model = self
                 .w
                 .model(&self.name, Ref::None, Stream::Atomic, Vec::new(), Vec::new(), None)?;
