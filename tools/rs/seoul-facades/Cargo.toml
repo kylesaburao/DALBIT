@@ -30,6 +30,8 @@ planar = { path = "../planar" }
 plandiff = { path = "../plandiff" }
 # TowerKey, the towers' one naming outside the oracle.
 seoul-core = { path = "../seoul-core" }
+# The rig envelopes the stone specs read (`nodes::rig_envelopes`), for the run's interface band (G2).
+seoul-production = { path = "../seoul-production" }
 # Each tower's placed form (its centre and bearing), which places the study's frame in plan; the drum's outer line
 # (keep); the stone specs' pilaster values and the drum's seam line (ground::interface).
 seoul-towers = { path = "../seoul-towers" }

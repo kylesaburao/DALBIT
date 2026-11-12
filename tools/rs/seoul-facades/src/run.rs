@@ -6,12 +6,14 @@
 //! - [`park`]: the park's house values from Kit;
 //! - [`place`]: each tower's placed form (`seoul-towers`) and the study frame's placement from it;
 //! - [`tower`]: stage 2 and the game packages for one tower, by element;
+//! - [`band`]: each tower's interface band (G2), built every run;
 //! - [`checks`]: the Towers checks over every tower's stage 2 built in the run;
 //! - [`entries`]: the per-element entries and each tower's index in the shared cache;
 //! - [`error`]: the run's error, [`RunError`].
 //!
 //! [`run`] takes the repo (Kit, the archive), the finish map and the cache, so a test runs it on a cache of its own.
 
+pub mod band;
 pub mod checks;
 pub mod entries;
 pub mod error;
@@ -140,6 +142,8 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         checks: Vec::new(),
     };
     let mut checked = Vec::new();
+    let band_inputs = band::BandInputs::read(inputs.repo, &cx, &kit)?;
+    let mut band_solids = Vec::new();
     for key in seoul_towers::towers::ALL {
         let built = stage1
             .tower(StudyTower::of_tower_key(key))
@@ -148,6 +152,12 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
             .get(&key)
             .ok_or_else(|| RunError::Value(format!("no placed form for {}", key.key())))?;
         let placement = place::placement(key, &form.form);
+        let (band_out, band_fp) = band::band(key, &form.form, &cx, &kit, &band_inputs)?;
+        band_solids.extend(band_out.band.iter().cloned());
+        let tower_kit = FingerprintBuilder::new(KIT_DOMAIN)
+            .fingerprint(&kit_fp)
+            .fingerprint(&band_fp)
+            .finish();
         let container = ElementId::container(key);
         let fingerprint = tower_fingerprint(
             &container,
@@ -155,7 +165,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                 code: CODE_HASH,
                 form: &form.fingerprint,
                 seed: built.seed,
-                kit: &kit_fp,
+                kit: &tower_kit,
                 finish: inputs.finish_name,
             },
         );
@@ -176,6 +186,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         finish: &|mat| (inputs.finish)(mat, key),
                         roles: &roles,
                         park: &park_values,
+                        interface: &band_out.rows,
                     },
                 )?;
                 if inputs.checks {
@@ -212,7 +223,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         });
     }
     if inputs.checks {
-        out.checks = checks::outcomes(inputs.repo, &kit, &checked, &out.elements)?;
+        out.checks = checks::outcomes(inputs.repo, &kit, &checked, &band_solids, &out.elements)?;
     }
     Ok(out)
 }

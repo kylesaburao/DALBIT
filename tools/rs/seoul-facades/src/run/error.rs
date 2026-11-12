@@ -32,6 +32,10 @@ pub enum RunError {
     Keep(crate::keep::KeepError),
     /// The checks' tier table and report.
     Check(::checks::Error),
+    /// The rig envelopes (`seoul-production`).
+    Production(seoul_production::ProductionError),
+    /// The interface band (G2).
+    Interface(crate::ground::interface::InterfaceError),
     /// A file the run reads or writes.
     Io {
         /// The file or folder.
@@ -73,6 +77,8 @@ impl fmt::Display for RunError {
             Self::Json(e) => write!(f, "the facts: {e}"),
             Self::Keep(e) => write!(f, "the checks: {e}"),
             Self::Check(e) => write!(f, "the check report: {e}"),
+            Self::Production(e) => write!(f, "the rig envelopes: {e}"),
+            Self::Interface(e) => write!(f, "the interface band: {e}"),
             Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
             Self::Git(e) => write!(f, "git: {e}"),
             Self::Value(e) => write!(f, "{e}"),
@@ -95,6 +101,8 @@ impl std::error::Error for RunError {
             Self::Json(e) => Some(e),
             Self::Keep(e) => Some(e),
             Self::Check(e) => Some(e),
+            Self::Production(e) => Some(e),
+            Self::Interface(e) => Some(e),
             Self::Io { source, .. } => Some(source),
             Self::Git(_) | Self::Value(_) => None,
         }
@@ -125,6 +133,8 @@ wraps!(
     Json(serde_json::Error),
     Keep(crate::keep::KeepError),
     Check(::checks::Error),
+    Production(seoul_production::ProductionError),
+    Interface(crate::ground::interface::InterfaceError),
 );
 
 impl From<crate::lower::LowerError> for RunError {

@@ -6,10 +6,11 @@
 //! per element ([`super::entries`]) and runs this once for a tower with any element missing.
 //!
 //! The order in an element is the lowering's rows first (the study's draw order), then the lit rooms and backings
-//! (L3, each glass face's in its own side's Rooms element), the planting (L4), the seals' strokes (L6), then L5's: the
-//! park as a place on a tower with a park (its core block replaced by the lift lobby, which the lowering leaves out;
-//! the lobby's `LiftLobby` model rows and zone as [`Hook::LiftLobby`]) and the ceiling painting under SKY GATE's
-//! lintel (each block's tiles as [`Hook::SkyArtTiles`]).
+//! (L3, each glass face's in its own side's Rooms element), the planting (L4), the seals' strokes (L6), the interface
+//! band's rows (G2, in their own elements), then L5's: the park as a place on a tower with a park (its core block
+//! replaced by the lift lobby, which the lowering leaves out; the lobby's `LiftLobby` model rows and zone as
+//! [`Hook::LiftLobby`]) and the ceiling painting under SKY GATE's lintel (each block's tiles as
+//! [`Hook::SkyArtTiles`]).
 
 use std::collections::BTreeMap;
 
@@ -86,6 +87,8 @@ pub struct Stage2<'a> {
     pub roles: &'a [ShowRole],
     /// The park's house values.
     pub park: &'a ParkValues,
+    /// The tower's interface band's rows (G2, `ground::interface`), each class its own element.
+    pub interface: &'a GameOut,
 }
 
 /// Stage 2 and the game layer of `built` (module doc).
@@ -118,6 +121,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
     for block in SealBlock::in_tower(t, &element_of)? {
         out.merge(seal(tower, &block, place)?);
     }
+    out.merge(inputs.interface.clone());
     let mut hooks: BTreeMap<ElementId, Vec<Hook>> = BTreeMap::new();
     let mut stops = Vec::new();
     if let Some(p) = parked {

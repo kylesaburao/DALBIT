@@ -507,6 +507,7 @@ dependencies = [
  "plandiff",
  "pysource",
  "seoul-core",
+ "seoul-production",
  "seoul-towerkit",
  "seoul-towers",
  "serde",

@@ -1,7 +1,8 @@
 //! The interface parity test's inputs: the repo's context and the towers' nodes (`seoul-towers`: each placed form,
 //! joint record and stone spec) run through their own build functions in input order, as `seoul-towers`' own tests run
 //! them (no executor, so no machine lock). Production's rig list node, which the stone specs read, stands in from
-//! Production's committed Python dump ([`RIG_FIXTURE`]): this crate depends on no other section crate.
+//! Production's committed Python dump ([`RIG_FIXTURE`]), the parity oracle's (the run reads `seoul-production`'s
+//! `nodes::rig_envelopes`, `run::band`).
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
 
 use std::collections::BTreeMap;

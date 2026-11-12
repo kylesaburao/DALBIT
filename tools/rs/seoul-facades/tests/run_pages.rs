@@ -1,11 +1,11 @@
 //! R1, the run and the pages: stage 1's seed chain (the lit-room textures, then SKY GATE, GUST and NEEDLE, each from
 //! the seed the one before leaves, equal to its fixture's `seedStart`); a cold run on an empty cache and a warm run
 //! after it write the same page and facts bytes, every tower built cold and none warm; SKY GATE's garden, SkyFloor
-//! lobby (with its LiftLobby Model) and ceiling blocks among the elements; the facts' shape; the pages read back as the
-//! Towers section with its Show, Facade and empty Lifts and Terraces; an unused page is the Python's form and an
-//! earlier page the run doesn't write becomes one; the hooks write a ceiling panel's tags and Model attributes (its
-//! colours as Color3) and a lift stop's LiftLobby rows and LiftHall Interiors row, and every element's Model its
-//! ElementId; the expected diff's route and lists from two Elements tables.
+//! lobby (with its LiftLobby Model) and ceiling blocks, and each tower's interface band, among the elements; the
+//! facts' shape; the pages read back as the Towers section with its Show, Facade and empty Lifts and Terraces; an
+//! unused page is the Python's form and an earlier page the run doesn't write becomes one; the hooks write a ceiling
+//! panel's tags and Model attributes (its colours as Color3) and a lift stop's LiftLobby rows and LiftHall Interiors
+//! row, and every element's Model its ElementId; the expected diff's route and lists from two Elements tables.
 //!
 //! Run: `cargo test -p seoul-facades --test run_pages` (from `tools/rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -29,6 +29,7 @@ use seoul_facades::game::ceiling::rects::BLOCKS;
 use seoul_facades::game::elements::models::LIFT_LOBBY;
 use seoul_facades::game::elements::{Floor, ceiling_panel};
 use seoul_facades::game::{GameRow, RowFlags};
+use seoul_facades::ground::interface::Class;
 use seoul_facades::lower::PartRow;
 use seoul_facades::names::{ATTR_ELEMENT_ID, Builder, ElementId, ElementKind, Helper, Mat, StudyTower};
 use seoul_facades::page::diff::{modules_of, read_modules};
@@ -181,6 +182,14 @@ fn cold_and_warm_runs_write_the_same_bytes() {
         written(ElementId::new(gate, ElementKind::Ceiling, 0, 0, SEAM_LAYER)).is_some(),
         "the seams"
     );
+    // Each tower's interface band (G2) among its elements.
+    for tower in TowerKey::ALL {
+        let band = Class::ALL
+            .iter()
+            .filter(|c| written(c.element(tower)).is_some())
+            .count();
+        assert!(band > 0, "{}'s interface band", tower.key());
+    }
 
     // The facts' shape.
     let json: serde_json::Value = serde_json::from_str(&warm_facts).unwrap();
