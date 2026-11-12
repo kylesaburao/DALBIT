@@ -176,7 +176,13 @@ fn kind_of(mat: Mat, tag: &PieceTag, peers: &BTreeMap<u32, Vec<PlantKind>>) -> R
             },
             (None, _) => Err(unmapped("a park blob of no Sky Garden plant")),
         },
-        GameObject::Seal | GameObject::CoreShell | GameObject::PlinthBand => Err(unmapped("a blob no plant replaces")),
+        GameObject::Seal
+        | GameObject::CoreShell
+        | GameObject::PlinthBand
+        | GameObject::PineTrunk
+        | GameObject::Culm
+        | GameObject::SteppingStone
+        | GameObject::Jeongja => Err(unmapped("a blob no plant replaces")),
     }
 }
 

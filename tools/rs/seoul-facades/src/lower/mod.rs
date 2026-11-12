@@ -13,8 +13,9 @@
 //!   lips, rails, closures and bands one solid);
 //! - [`prism`]: a solid prism its outline cut and extruded, a glass prism one panel per face, a loose quad a panel;
 //! - blobs are replaced ([`GameObject`]): a `tree()` blob by a tree, a park blob by the Sky Garden's plant, a canopy
-//!   by an umbrella; a seal's white grid bars by the seal's strokes ([`seal::stands_in`]), and SKY GATE park's core
-//!   block by the core shell with its lift lobby (`game::park`'s `ParkOut::replaced`), so they ship as no rows.
+//!   by an umbrella; a seal's white grid bars by the seal's strokes ([`seal::stands_in`]), and the park pieces
+//!   `game::park` names (`ParkOut::replaced`: SKY GATE park's core block by the core shell with its lift lobby, and
+//!   the pieces the game builds properly, [`replaced_object`]), so they ship as no rows.
 //!
 //! The pieces' frame becomes plan space by [`Placement`] (the plan's section 7); the parts' frames are the rows'
 //! (`geom::frame`). [`finish`] gives each material's finish on its tower (the plan's section 12), [`section`] cuts a
@@ -52,6 +53,7 @@ use crate::game::ground::check::{is_junction_glow, is_plinth};
 use crate::game::seal;
 use crate::game::show::{ShowRole, play_of_box};
 use crate::names::{Builder, ElementId, Helper, Mat, game_object, keep_out, named_enum, question};
+use crate::study::park::site;
 use crate::study::{PieceTag, Prim, Tower};
 
 /// One tower lowered: each element's rows and the map report.
@@ -80,11 +82,36 @@ pub fn blob_object(mat: Mat, tag: &PieceTag) -> Result<(GameObject, Family)> {
     }
 }
 
-/// Lowers one tower: its boxes (coincident ones merged; a seal's white grid and the boxes in `core`, the park's core
-/// block `game::park` replaces, each replaced with no rows), its primitives and its blobs, each to rows in the element
-/// `element_of` gives its tag, each part's finish `finish` of its material, after the set-back at `coplanar`
-/// ([`set_back`]). An unmapped piece, a tag in `core` that is no study box, a part outside the limits or totals that
-/// differ from stage 1's are errors. Every box is one part: [`lower_sampled`] with no chamfer sample and no stop doors.
+/// The jeongja's pieces the game builds properly (`study::park::site`): its posts, the roof's ceiling, eave, eave
+/// line and pyramid, and the finial.
+pub const JEONGJA_SITES: [u32; 6] = [
+    site::POSTS,
+    site::ROOF_CEILING,
+    site::EAVE,
+    site::EAVE_LINE,
+    site::ROOF,
+    site::FINIAL,
+];
+
+/// The game object that replaces a piece `game::park` names in its `ParkOut::replaced`, with its report family, by
+/// the piece's park site: a pine's trunk, a bamboo culm, a stepping stone, a piece of the jeongja; any other piece is
+/// the core block.
+pub fn replaced_object(tag: &PieceTag) -> (GameObject, Family) {
+    let park = tag.builder == Builder::Park;
+    match tag.site {
+        site::PINE_TRUNKS if park => (GameObject::PineTrunk, Family::PineTrunk),
+        site::CULMS if park => (GameObject::Culm, Family::Culm),
+        site::STONES if park => (GameObject::SteppingStone, Family::SteppingStone),
+        s if park && JEONGJA_SITES.contains(&s) => (GameObject::Jeongja, Family::JeongjaPiece),
+        _ => (GameObject::CoreShell, Family::CoreBlock),
+    }
+}
+
+/// Lowers one tower: its boxes (coincident ones merged; a seal's white grid and the pieces in `core`, the park pieces
+/// `game::park` replaces, each replaced with no rows by [`replaced_object`]), its primitives and its blobs, each to
+/// rows in the element `element_of` gives its tag, each part's finish `finish` of its material, after the set-back at
+/// `coplanar` ([`set_back`]). An unmapped piece, a tag in `core` that is no study box or primitive, a part outside the
+/// limits or totals that differ from stage 1's are errors. Every box is one part: [`lower_sampled`] with no chamfer sample and no stop doors.
 pub fn lower(
     t: &Tower,
     prims: &[Prim],
@@ -125,15 +152,16 @@ pub fn lower_sampled(
         report.add(Family::SealGrid, outcome, 1, 0, Gap::default(), b.tag);
     }
     let (shell, study): (Vec<_>, Vec<_>) = study.into_iter().partition(|b| core.contains(&b.tag));
-    if let Some(tag) = core.iter().find(|tag| !shell.iter().any(|b| b.tag == **tag)) {
+    let known = |tag: &PieceTag| shell.iter().any(|b| b.tag == *tag) || prims.iter().any(|p| p.tag() == *tag);
+    if let Some(tag) = core.iter().find(|tag| !known(tag)) {
         return Err(LowerError::Unmapped {
             tag: *tag,
-            why: "a replaced core block that is no study box",
+            why: "a replaced park piece that is no study box or primitive",
         });
     }
     for b in &shell {
-        let outcome = MapOutcome::Replaced(GameObject::CoreShell);
-        report.add(Family::CoreBlock, outcome, 1, 0, Gap::default(), b.tag);
+        let (object, family) = replaced_object(&b.tag);
+        report.add(family, MapOutcome::Replaced(object), 1, 0, Gap::default(), b.tag);
     }
     let (kept, merged) = boxes::merge(&study);
     for b in &kept {
@@ -165,6 +193,11 @@ pub fn lower_sampled(
     for prim in prims {
         prim_tris += prim.tri_count();
         let tag = prim.tag();
+        if core.contains(&tag) {
+            let (object, family) = replaced_object(&tag);
+            report.add(family, MapOutcome::Replaced(object), 1, 0, Gap::default(), tag);
+            continue;
+        }
         if is_plinth(prim) {
             let outcome = MapOutcome::Replaced(GameObject::PlinthBand);
             report.add(Family::Plinth, outcome, 1, 0, Gap::default(), tag);
@@ -260,6 +293,14 @@ named_enum! {
         CoreShell => game_object::CORE_SHELL,
         /// The ground level's plinth band, for the study's plinth prisms.
         PlinthBand => game_object::PLINTH_BAND,
+        /// A pine's leaning trunk, for the study's upright trunk box.
+        PineTrunk => game_object::PINE_TRUNK,
+        /// A leaning bamboo culm, for the study's upright culm box.
+        Culm => game_object::CULM,
+        /// A shaped stepping stone, for the study's stone box.
+        SteppingStone => game_object::STEPPING_STONE,
+        /// The jeongja's round posts and tiled roof, for the study's posts, roof and finial.
+        Jeongja => game_object::JEONGJA,
     }
 }
 

@@ -59,6 +59,14 @@ named_enum! {
         UmbrellaBlob => "umbrella-blob",
         /// SKY GATE park's core block, replaced by the core shell and its lift lobby (`game::park`).
         CoreBlock => "core-block",
+        /// A park pine's trunk box, replaced by the leaning trunk (`game::planting`).
+        PineTrunk => "pine-trunk",
+        /// A park bamboo culm box, replaced by the leaning culm (`game::planting`).
+        Culm => "culm",
+        /// A park stepping stone box, replaced by the shaped stone (`game::park`).
+        SteppingStone => "stepping-stone",
+        /// A piece of the jeongja's posts, roof or finial, replaced by the built jeongja (`game::park`).
+        JeongjaPiece => "jeongja-piece",
         /// A plinth prism (`collar`, stone from the street to the plinth's top), replaced by the ground level's band.
         Plinth => "plinth",
         /// GUST's junction storey prism, lowered hollow: a panel behind each side face, so its sky stop stands inside.
