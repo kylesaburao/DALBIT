@@ -192,7 +192,8 @@ local env = MixDecksEnv.runtime({
 
 -- the turn cap's longest track: the longest length among the hall zone's playlist tracks the decks can load
 local function longestHallTrack(): number?
-	local longest = MixLineRules.longestTrack(hallKeys or {}, function(key)
+	local keys: { string } = if hallKeys ~= nil then hallKeys else {}
+	local longest = MixLineRules.longestTrack(keys, function(key)
 		local info = env.track(key)
 		return if info ~= nil then info.duration else nil
 	end)
