@@ -54,7 +54,8 @@
 --       -- Npcs switch on the fired cues come from the semantic stream instead (a ClubBeat follower, seek-safe: a join,
 --       -- seek or new track replays nothing): each peak event crossed fires { track, kind = the drop kind, time = its
 --       -- seconds, peak = ClubBeat.isMajor }; the listeners read only drops and the peak flag. The same
---       -- clock's track changes switch the player on air (DjOnAir, the other one at each new track), in every mode;
+--       -- clock's track changes switch the player on air (DjOnAir, the other one at each new track, by DjOnAirChange: while
+--       -- the zone is handed to a player DJ's decks a backward move by the same key is no new track), in every mode;
 --       -- and each start publishes when its mix completes (DjMixEnd: TrackStart plus Gear.MixPhrases phrases,
 --       -- B2B.swapAt, at the track's speed: DjMix.publishEnd), for the clients' DjGear
 --   ClubLifeMusic.onDrop(S, cue)
@@ -69,6 +70,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local D = require("./ClubLifeDeps")
 local DjMix = require("./DjMix")
+local DjOnAirChange = require("./DjOnAirChange")
 local N = require("./ClubLifeNames")
 local State = require("./ClubLifeState")
 local Venue = require("./ClubLifeVenue")
@@ -327,8 +329,9 @@ local function dropTick(S: S, clock: D.Clock, follower: Follower, mix: DjMix.Mix
 	local key = p.key
 	local track = beatTrack(S, NPCS, key)
 	local map = if track ~= nil then NO_CUES else ClubLifeMusic.cuesOf(S, key)
+	local last = clock.track
 	local cues, change = CueClock.step(clock, key, p.pos, p.now, p.paused, map, CL.SeekJump, p.speed)
-	local mixDue = DjMix.step(mix, change, p.start, p.paused)
+	local mixDue = DjMix.step(mix, DjOnAirChange.of(change, last, key, Hold.handed(S)), p.start, p.paused)
 	S.onAir = mix.onAir
 	fireDrops(S, key, cues, track, follower, p)
 	if mixDue then
