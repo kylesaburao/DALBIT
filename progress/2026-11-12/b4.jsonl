@@ -119,3 +119,4 @@
 {"id":"b4:223","writer":"b4","seq":223,"t":"2026-11-12T04:59:02.481Z","task":"b4:clash","kind":"start","owner":"b4","title":"shared broad-phase/contacts/visibility crate","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-clash","branch":"b4-62-clash","host_pid":63585}
 {"id":"b4:224","writer":"b4","seq":224,"t":"2026-11-12T05:11:40.397Z","task":"b4:clash","kind":"done","result":"pass","sha":"e837006d319598d27e94d0d50cdb0fee889a2c30"}
 {"id":"b4:225","writer":"b4","seq":225,"t":"2026-11-12T05:37:00.160Z","task":"b4:tcap","kind":"start","owner":"b4","title":"cargo target cap","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-tcap","branch":"b4-62-tcap","host_pid":92389}
+{"id":"b4:226","writer":"b4","seq":226,"t":"2026-11-12T05:38:46.444Z","task":"b4:onlymiss","kind":"start","owner":"b4","title":"--only unknown name fails","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-onlymiss","branch":"b4-62-onlymiss","host_pid":3137}
