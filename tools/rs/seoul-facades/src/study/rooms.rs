@@ -1,7 +1,9 @@
 //! Ports `litCells` (html lines 1064 to 1076, which `litTexture` at line 1077 calls) and the three `litTexture` calls
 //! (`LIT`, lines 1094 to 1098): the lit-room cell grids, each cell lit or not with its tone and its blind, which draw
-//! from the random sequence before any tower. Its oracle is `tests/fixtures/rooms.json`. The grids' mapping onto the
-//! glass faces is not here.
+//! from the random sequence before any tower. Its oracle is `tests/fixtures/rooms.json`. [`faces`] maps the grids onto
+//! the glass faces.
+
+pub mod faces;
 
 use super::jsmath::js_pow;
 use super::rng::Lcg;
