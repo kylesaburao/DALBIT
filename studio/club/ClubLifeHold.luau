@@ -3,9 +3,8 @@
 -- decks, and the deck on air while it is. Thin glue: read live at each call (DalbitSound's SoundSync and DalbitMix's decks'
 -- state), so it keeps no state; ClubLifeAside holds the rules. State in the venue's ClubLifeState, S first in every call.
 --   ClubLifeHold.handed(S) -> boolean
---       -- the venue has a player DJ entry (VenueDeckSource.entryOf by its id and zone: ECLIPSE's MixVenues entry, built
---       -- disabled, so false until it is on) and ReplicatedStorage.SoundSync's Handed_<zone> (DalbitSound's
---       -- SoundNames.Prefix.Handed) is true
+--       -- the venue has a player DJ entry (VenueDeckSource.entryOf by its id and zone: ECLIPSE's enabled MixVenues
+--       -- entry) and ReplicatedStorage.SoundSync's Handed_<zone> (DalbitSound's SoundNames.Prefix.Handed) is true
 --   ClubLifeHold.source(S) -> Playing?
 --       -- the deck on air (VenueDeckSource.read: its key, place, speed), nil without an entry or a lit deck; each reason
 --       -- warned once per venue (S.warned)

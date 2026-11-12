@@ -2,7 +2,7 @@
 -- MixVenueNames: the names the per-venue player DJ adds (brief 61 items 140 and 146 to 148; docs/detail-notes/61/venue-dj-prep.md
 -- section 2.3). The hall's own names stay where they are (MixNames, MixLineNames, MixAudioRules); MixVenues points its hall entry
 -- at them. Pure Luau, no Roblox API; requires nothing.
---   Id         the venue ids: Hall, Hanmadang, Eclipse (its MixVenues entry is off). Kit.DjLine.MusicAreaAttribute's value is one
+--   Id         the venue ids: Hall, Hanmadang, Eclipse. Kit.DjLine.MusicAreaAttribute's value is one
 --   Word       each venue's screen word
 --   PanelTitle the DECKS panel's title of a venue other than the hall (the hall's is MixNames.Words.PanelTitle)
 --   DjWord     the DJ shift's word a venue other than the hall shows on the player's State as its seat ends (the hall's is its

@@ -1,7 +1,8 @@
 --!strict
 -- Offline test of which venue a client's player DJ parts bind to (DalbitMix/MixBind.luau, brief 61 items 140 and 146 to 148): the
 -- venue whose decks the player owns a deck of, else the venue whose line holds them (LineVenue), else the venue they stand in, else
--- the venue bound now, else the first (the hall). With the hall alone enabled every input binds the hall. Each test names the
+-- the venue bound now, else the first (the hall). With the hall alone enabled every input binds the hall; with all three (the
+-- order mix_venues checks MixVenues.enabled gives, MixBound's), ECLIPSE's room, line and decks bind ECLIPSE. Each test names the
 -- failure it catches. Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitMix/tests/mix_bind.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails.
@@ -28,8 +29,9 @@ local function expect(ok: boolean, what: string)
 	end
 end
 
-local HALL, STADIUM = MixVenueNames.Id.Hall, MixVenueNames.Id.Hanmadang
+local HALL, STADIUM, CLUB = MixVenueNames.Id.Hall, MixVenueNames.Id.Hanmadang, MixVenueNames.Id.Eclipse
 local BOTH: { MixVenueNames.VenueId } = { HALL, STADIUM }
+local ALL: { MixVenueNames.VenueId } = { HALL, STADIUM, CLUB } -- MixVenues' enabled order
 local HALL_ONLY: { MixVenueNames.VenueId } = { HALL }
 local NOBODY: { [string]: boolean } = {}
 
@@ -89,6 +91,18 @@ test("a LineVenue that names no enabled venue reads as none", function()
 	expect(MixBind.choose(BOTH, seen(NOBODY, true, nil, STADIUM)) == STADIUM, "a boolean")
 	expect(MixBind.choose(HALL_ONLY, seen(NOBODY, STADIUM, nil, nil)) == HALL, "HANMADANG's line while it is off")
 end)
+
+test(
+	"ECLIPSE enabled: its room, its line and its decks bind it (catches the club's DJ parts left on another venue)",
+	function()
+		expect(MixBind.choose(ALL, seen(NOBODY, nil, CLUB, nil)) == CLUB, "standing in ECLIPSE's room")
+		expect(MixBind.choose(ALL, seen(NOBODY, nil, CLUB, HALL)) == CLUB, "walked from the hall into ECLIPSE")
+		expect(MixBind.choose(ALL, seen(NOBODY, nil, nil, CLUB)) == CLUB, "out of every venue: still ECLIPSE")
+		expect(MixBind.choose(ALL, seen(NOBODY, CLUB, HALL, HALL)) == CLUB, "queued at ECLIPSE, in the hall")
+		expect(MixBind.choose(ALL, seen({ [CLUB] = true }, CLUB, nil, CLUB)) == CLUB, "on ECLIPSE's decks")
+		expect(MixBind.choose(ALL, seen(NOBODY, nil, STADIUM, CLUB)) == STADIUM, "walked from ECLIPSE into HANMADANG")
+	end
+)
 
 test("no venue enabled binds none", function()
 	expect(MixBind.choose({}, seen(NOBODY, HALL, HALL, HALL)) == nil, "bound with no venue")
