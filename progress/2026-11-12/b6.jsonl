@@ -82,3 +82,5 @@
 {"id":"b6:92","writer":"b6","seq":92,"t":"2026-11-12T02:40:19.082Z","task":"brief64:l7","kind":"done","result":"pass","sha":"e9aad2645"}
 {"id":"b6:93","writer":"b6","seq":93,"t":"2026-11-12T02:41:38.549Z","task":"brief64:l8","kind":"done","result":"pass","sha":"47f1c555c"}
 {"id":"b6:94","writer":"b6","seq":94,"t":"2026-11-12T02:41:55.132Z","task":"brief64:c1","kind":"start","owner":"b6","title":"Brief 64 C1/G1: keep-outs from the peer pages and the Towers checks","expect_s":9000,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":76310}
+{"id":"b6:95","writer":"b6","seq":95,"t":"2026-11-12T02:42:19.665Z","task":"brief64:c1","kind":"step","stage":"implementing","n":1,"total":1}
+{"id":"b6:96","writer":"b6","seq":96,"t":"2026-11-12T02:42:27.362Z","task":"brief64:wave2","kind":"step","stage":"stacking","n":2,"total":6}

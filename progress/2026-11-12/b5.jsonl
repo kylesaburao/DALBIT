@@ -49,3 +49,5 @@
 {"id":"b5:78","writer":"b5","seq":78,"t":"2026-11-12T01:54:26.464Z","task":"b5:brief62-roof-p13","kind":"done","result":"pass","sha":"a67fa066b"}
 {"id":"b5:79","writer":"b5","seq":79,"t":"2026-11-12T02:02:44.343Z","task":"b5:brief62-roof-p14","kind":"start","owner":"b5","title":"Roof P14: rib parts, nodes, cross pieces and the lattice timing","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-p14","branch":"b5r-62-p14","host_pid":20733}
 {"id":"b5:80","writer":"b5","seq":80,"t":"2026-11-12T02:41:04.895Z","task":"b5:brief62-models-cols","kind":"start","owner":"b5","title":"Models rows: nonatomic stream, LevelOfDetail","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-models","branch":"b5r-62-models","host_pid":73713}
+{"id":"b5:81","writer":"b5","seq":81,"t":"2026-11-12T02:42:16.200Z","task":"b5:brief62-roof-p14","kind":"step","stage":"code","n":3,"total":5}
+{"id":"b5:82","writer":"b5","seq":82,"t":"2026-11-12T02:42:16.216Z","task":"b5:brief62-roof-p14","kind":"note","text":"oracle dumped; parts, nodes, cross written; parity: pieces and caps exact, nodes exact; whole-lattice run in release"}
