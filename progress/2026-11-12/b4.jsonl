@@ -28,3 +28,5 @@
 {"id":"b4:132","writer":"b4","seq":132,"t":"2026-11-12T00:31:22.923Z","task":"b4:wrapper-cleanup","kind":"step","stage":"commit","n":2,"total":2}
 {"id":"b4:133","writer":"b4","seq":133,"t":"2026-11-12T00:31:34.313Z","task":"b4:wrapper-cleanup","kind":"done","result":"pass"}
 {"id":"b4:134","writer":"b4","seq":134,"t":"2026-11-12T00:35:00.212Z","task":"b4:no-timing-tests","kind":"step","stage":"all committed; dash 5x running","n":3,"total":4}
+{"id":"b4:135","writer":"b4","seq":135,"t":"2026-11-12T00:37:28.960Z","task":"land:b4-62-bfix","kind":"done","result":"pass","sha":"1097089ff"}
+{"id":"b4:136","writer":"b4","seq":136,"t":"2026-11-12T00:37:28.985Z","task":"land:b4-62-wrap","kind":"start","owner":"b4","title":"wrappers build per checkout (hand route)","log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b4n/land-wrap/run.log","expect_s":2400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":96783}
