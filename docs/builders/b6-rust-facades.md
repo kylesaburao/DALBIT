@@ -25,6 +25,18 @@ arranges one for the look).
 - **Not b6's:** the Python towers generators stay b2's until the Towers switch. Python Roof, Production, Stadium,
   Below and Site keep their owners.
 
+## Moved from b5: the spec (copied from `docs/builders/b5-rust-seoul.md` at main 5613b881c, lines 27-37)
+
+  - **Folders and Models** (the director; a user-reported bug: hovering towers outlines all of `Workspace.DalbitSeoul`, a Model, and lags): the Rust output builds `DalbitSeoul` and its sections as Folders and each element as its own Model, so hover and click outline one element. The package audits every reader that treats `DalbitSeoul` or a section as a Model (SeoulGraft, gates, Snapshot, `GetBoundingBox`, `PrimaryPart` callers) and changes it; every built part is locked except the editable finishes (towerfix2 does this in Python now). The audit: `docs/detail-notes/64/luau-folder-audit.md` (on `b6-64-plan`).
+- **The deploy tooling on the Rust output** (the director, 2026-11-11; user-approved, the process analyst's items 1 and
+  2, "Construction architecture" point 5), built once the Roof is under way and before the first Rust deploy:
+  - the **Studio deploy driver**: one Luau module that runs, per section from a generated call plan, the fresh tree,
+    the sibling build, `SeoulGraft.plan`, apply (or the `SeoulPatch` route), locks, counts, console and the stray
+    check, yielding per chunk; it stops at the first blocking result keeping what is applied ("keep, resolve,
+    resume"), returns one verdict (with the turn-log line) read by one short call, and resumes from that section;
+  - the **generated expected diff**: one command printing the changed elements per section from the live stamps and
+    the graph's manifest fingerprints, which the driver compares with `plan.paths` itself.
+
 ## Fixed calls (the director)
 
 1. **The interim interface:** b6 replaces only the Towers section's pages, the built tower parts. The Python
