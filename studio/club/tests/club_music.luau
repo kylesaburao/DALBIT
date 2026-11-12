@@ -7,7 +7,8 @@
 -- the house and the prepare and reads the source it gives (a deck on air, then the house again as the deck leaves,
 -- mid-session); songGap scales a gap by the speed above 1 only; song (VenueMusic.song's reader) gives the house's track
 -- exactly at speed 1 with no composer, off air and with no deck lit, the deck on air's key, TimePosition, speed and paused
--- while one is, switching mid-session, and follows the house again once the composer's scope is cleaned.
+-- while one is, switching mid-session, and follows the house again once the composer's scope is cleaned; onAirOf gives
+-- the composer made, warns of none, and turns a composer that fails to load into a warning and the house.
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local ClubClientNames = require("../client/ClubClientNames")
 local ClubMusic = require("../client/ClubMusic")
@@ -267,6 +268,30 @@ test("song: the reader holds nothing; its composer's scope cleaned, it follows t
 	same(read(song), { deck, DECK_KEY, 61.25, 1.12, false }, "on air")
 	scope:clean()
 	same(read(song), { player, KEY, 42.5, 1, false }, "cleaned: the house")
+end)
+
+test("onAirOf: the composer made; none warned; a failed load warned and the house followed", function()
+	local said: { string } = {}
+	local function warn(reason: string, detail: string?)
+		table.insert(said, reason .. "|" .. tostring(detail))
+	end
+	local air: Air = { on = true, deck = nil, key = nil, house = nil }
+	local made = composer(air, Scope.new())
+	truthy(ClubMusic.onAirOf(function(): (ClubMusic.OnAir?, string?)
+		return made, nil
+	end, warn, "club") == made and #said == 0, "made: the composer, nothing said")
+	truthy(ClubMusic.onAirOf(function(): (ClubMusic.OnAir?, string?)
+		return nil, "no module"
+	end, warn, "club") == nil, "none")
+	truthy(said[1] == ClubMusic.Words.NoAir .. "|club", "none warned by venue")
+	local broken = ClubMusic.onAirOf(function(): (ClubMusic.OnAir?, string?)
+		error("Requested module experienced an error while loading")
+	end, warn, "stadium")
+	truthy(broken == nil and #said == 2, "a failure: nil, warned")
+	truthy(string.find(said[2], ClubMusic.Words.AirFailed .. "|stadium: ", 1, true) == 1, "warned with the venue")
+	truthy(string.find(said[2], "error while loading", 1, true) ~= nil, "and the error")
+	local player, house = houseAndDeck()
+	same(read(ClubMusic.song(house, broken, houseTrack)), { player, KEY, 42.5, 1, false }, "the house followed")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
