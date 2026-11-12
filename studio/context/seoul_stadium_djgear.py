@@ -188,15 +188,15 @@ def _counter(ctx: Any, w: Any, s: SetGeom, model: int) -> None:
     def meta(component: str) -> int:
         return w.meta(s.set_id, st.GROUP, component, st.MODEL_SET % s.n)
 
-    st._ring(ctx, w, st.Band(s.r0 + EDGE_W, s.r1, s.top0, s.top1, s.a0, s.sweep), st.BRONZE, meta(C_TOP), "", model)
-    st._line(ctx, w, st.Band(s.r0, s.r0 + EDGE_W, s.top0, s.top1, s.a0, s.sweep), st.BRASS, meta(C_EDGE), "", model)
+    st._ring(ctx, w, st.Band(s.r0 + EDGE_W, s.r1, s.top0, s.top1, s.a0, s.sweep), st.BRONZE, meta(C_TOP), st.LOCKED, model)
+    st._line(ctx, w, st.Band(s.r0, s.r0 + EDGE_W, s.top0, s.top1, s.a0, s.sweep), st.BRASS, meta(C_EDGE), st.LOCKED, model)
     cabinet = st.Band(cab, s.r1, deck + CAB_KICK_H, s.top0, s.a0, s.sweep)
-    pieces = st._ring(ctx, w, cabinet, st.BRONZE, meta(C_CABINET), "", model)
+    pieces = st._ring(ctx, w, cabinet, st.BRONZE, meta(C_CABINET), st.LOCKED, model)
     for deg in djsets.stand_degs(ctx, s.deg):
         w.light(pieces[_facet_at(ctx, cabinet, deg) * st.SEGMENT_ROWS], rows.LIGHT_KIT + st.DJ_FRONT, st.FACE_DJ, 0, 0,
                 0, "")
     st._ring(ctx, w, st.Band(cab + CAB_KICK_RECESS, s.r1, deck, deck + CAB_KICK_H, s.a0, s.sweep), st.BRONZE,
-             meta(C_CAB_KICK), "", model)
+             meta(C_CAB_KICK), st.LOCKED, model)
     for part in st._line(ctx, w, st.Band(s.r0 + TASK_SETBACK, cab, s.top0 - TASK_H, s.top0, s.a0, s.sweep), st.GLOW,
                          meta(C_TASK), st.GLOW_FLAGS, model):
         w.name(part, st.TASK_LIGHT % s.n)

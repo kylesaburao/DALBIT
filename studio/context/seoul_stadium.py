@@ -9,8 +9,9 @@ API (seoul_plan's section contract):
   seoul_stadium_drum, seoul_stadium_entrances, seoul_stadium_lobby, seoul_stadium_stage, seoul_stadium_wall and
   seoul_stadium_wall_forks, each
   `build(ctx, w, openings) -> dict` of extra tables, in that order. Returns w.tables() plus every module's extra tables
-  (a key two modules return is an error, except OMITTED, whose lists are joined), every part locked (FLAG_STRUCTURAL)
-  but the stage's fixtures (seoul_stadium_stage.UNLOCKED_MODELS: the DJ sets and their reveals), plus:
+  (a key two modules return is an error, except OMITTED, whose lists are joined), every part locked (FLAG_STRUCTURAL:
+  the stage's, its DJ sets' and their reveals' are written with it; the closing structural_all flags the other
+  modules' parts), plus:
     entrances   the entrances module's records {key, sourceId, kind, x, y, inX, inY, yaw, width} ([] until it exists)
     interfaces  plan studs peers read: washR, washZ0, washZ1 (s3's wash mounts on the concourse roof's inner fascia),
                 drumTop, finR (the fins' outer radius), glazingR (the glazing's outer face), slabBottom, deckTop,
@@ -396,7 +397,7 @@ def section(ctx: Any) -> dict[str, Any]:
         before = w.count()
         _merge(extras, mod.build(ctx, w, openings), name)
         built.append({BUILT_MODULE: name, BUILT_PARTS: w.count() - before})
-    w.structural_all(except_models=_unlocked_models(extras))
+    w.structural_all()
     out: dict[str, Any] = w.tables()
     out[ENTRANCES_KEY] = []
     stage = sibling(STAGE, log=None)
@@ -685,19 +686,12 @@ def _check_metas(d: Decoded) -> list[Check]:
     return [(len(bad) == 0, "every part carries a Meta row (%d without: %s)" % (len(bad), bad[:MAX_LISTED]))]
 
 
-def _unlocked_models(table: dict[str, Any]) -> list[int]:
-    """The Models the structural lock leaves editable, from the stage's record in table (none without the stage)."""
-    stage = sibling(STAGE, log=None)
-    record = table.get(stage.RECORD_KEY) if stage is not None else None
-    return stage.unlocked_models(record) if record is not None else []
-
-
-def _check_locked(tables: dict[str, Any], d: Decoded) -> list[Check]:
-    models, parts, excepted = d[rows.KEY_MODELS], d[rows.KEY_PARTS], _unlocked_models(tables)
-    bad = rows.unlocked_rows(models, parts, except_models=excepted)
-    return [(len(bad) == 0, "structural lock: every part carries the flag but the %d fixture models' (%d of %d rows in "
-             "scope, %d without: %s)" % (len(excepted), len(rows.scope_rows(models, parts, except_models=excepted)),
-                                         len(parts), len(bad), bad[:MAX_LISTED]))]
+def _check_locked(d: Decoded) -> list[Check]:
+    """Every decoded Parts row carries FLAG_STRUCTURAL: no Seoul row is unlocked (an unlocked part outlines its whole
+    model on hover in Studio)."""
+    bad = rows.unlocked_rows(d[rows.KEY_MODELS], d[rows.KEY_PARTS])
+    return [(len(bad) == 0, "structural lock: every part carries the flag (%d rows, %d without: %s)"
+             % (len(d[rows.KEY_PARTS]), len(bad), bad[:MAX_LISTED]))]
 
 
 def _s2_ids(ctx: Any) -> set[str]:
@@ -818,7 +812,7 @@ def _section_checks(ctx: Any, tables: dict[str, Any], complete: bool) -> list[Ch
     walk = importlib.import_module(WALK_MODULE)  # likewise
     heads = importlib.import_module(HEADS_MODULE)  # likewise
     read, d = _decode(tables)
-    return (_check_metas(d) + _check_locked(tables, d) + _check_coverage(ctx, tables, d, complete) + _check_models(d)
+    return (_check_metas(d) + _check_locked(d) + _check_coverage(ctx, tables, d, complete) + _check_models(d)
             + _check_budgets(tables, read) + _check_signs(d) + _check_coplanar(read, d)
             + _check_solids(read, d) + _check_deck_openings(ctx) + _check_exit_columns(ctx)
             + joints.checks(ctx, read, d) + walk.checks(ctx, tables, read, d) + heads.checks(ctx, read, d))
