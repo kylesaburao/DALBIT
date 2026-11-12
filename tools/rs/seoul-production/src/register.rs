@@ -10,7 +10,7 @@ use seoul_core::facts::tower_key::TowerKey;
 use crate::anchors::anchors_node;
 use crate::checks::{check_main_node, check_node};
 use crate::compound_index::compound_index_node;
-use crate::compounds::floor::compound_floor_node;
+use crate::compounds::floor::{CompoundFloorSpec, compound_floor_node};
 use crate::compounds::rows::{CompoundSpec, compound_node};
 use crate::error::ProductionError;
 use crate::fixtures::model::{FixtureSpec, fixture_node, sensor_node};
@@ -53,8 +53,8 @@ pub struct SensorSpec {
 pub struct InterfacePlan {
     /// The archive objects the compound index reads.
     pub compound_sources: Vec<SourceId>,
-    /// The compounds' numbers, in order.
-    pub compounds: Vec<u32>,
+    /// The compounds in order, each with the archive objects its floor reads.
+    pub compounds: Vec<CompoundFloorSpec>,
     /// The archive objects every riser reads (the shafts, the cable routes, the stage).
     pub riser_sources: Vec<SourceId>,
     /// The portal's members (`nodes::members`), for the envelope nodes.
@@ -161,11 +161,12 @@ pub struct CheckPlan {
 /// Adds layer 1's nodes.
 pub fn register_interface(g: &mut Graph, ctx: &NodeCtx, plan: &InterfacePlan) -> Result<(), ProductionError> {
     g.add_node(compound_index_node(ctx, &plan.compound_sources)?)?;
-    for &n in &plan.compounds {
-        g.add_node(compound_floor_node(ctx, n)?)?;
-        g.add_node(riser_node(ctx, n, &plan.riser_sources)?)?;
+    for spec in &plan.compounds {
+        g.add_node(compound_floor_node(ctx, spec)?)?;
+        g.add_node(riser_node(ctx, spec.n, &plan.riser_sources)?)?;
     }
-    g.add_node(risers_node(ctx, &plan.compounds)?)?;
+    let numbers: Vec<u32> = plan.compounds.iter().map(|c| c.n).collect();
+    g.add_node(risers_node(ctx, &numbers)?)?;
     for m in &plan.members {
         g.add_node(envelope_node(m, ctx.code)?)?;
     }
