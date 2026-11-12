@@ -34,7 +34,7 @@ impl Line {
 
 /// A tower's pencil (`_Pencil`): rays from its focus, ray 0 along the spine's line inward, turning `sign` into the
 /// lobe `step` apart, rays `first..=last` seeing the lobe.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Pencil {
     /// The focus.
     pub focus: Vec2,

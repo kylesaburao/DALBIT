@@ -33,6 +33,8 @@ pub struct Spec {
     pub hz: f64,
     /// Its cell.
     pub cell: CellRays,
+    /// How far it lifted along its normal (decision 5; its end tapers and corner fill take it too).
+    pub lift: f64,
 }
 
 /// `_refine(lay, strip, cuts)`: every cut with its piece's cell, pieces bisected (to SAG_MIN_PIECE) while S's sagitta
@@ -158,20 +160,54 @@ pub fn chain(
         joints.push(joint_point(lay.shell, strip.point(pieces[n].0.0)?, c, raise)?);
     }
     joints.push(pe.o + pe.x * pe.half);
-    let mut plates = Vec::with_capacity(pieces.len());
-    for n in 0..pieces.len() {
-        plates.push(chord(lay.shell, joints[n], joints[n + 1], hps[n])?);
-    }
-    folds(lay, &mut joints, &mut plates, &hps)?;
+    let (plates, lifts) = lifted(lay, &joints, &hps)?;
     let mut specs = Vec::with_capacity(pieces.len());
     for (n, w) in cuts.windows(2).enumerate() {
         let (_, at_ends, tapers, cell) = pieces[n];
         let pl = plates[n];
         let frame = (pl, pl.half_across(hps[n]));
-        let end = PieceEnds { at_ends, tapers };
+        let end = PieceEnds {
+            at_ends,
+            tapers,
+            lift: lifts[n],
+        };
         specs.push(piece(lay, out, strip, ends, frame, (w[0].0, w[1].0), end, cell)?);
     }
     Ok(specs)
+}
+
+/// The chain's plates through its joints, folded (`_folds`), each with its lift: laid once, then, when a plate must
+/// lift (`Lay::lift`, decision 5), each joint raised by the larger need of its two plates (over the vertical, each
+/// plate's need along its normal) and the chain laid once more from the raised joints.
+fn lifted(lay: &Lay, joints: &[Vec3], hps: &[f64]) -> Result<(Vec<Plate>, Vec<f64>), RoofError> {
+    let lay_once = |js: &[Vec3]| -> Result<Vec<Plate>, RoofError> {
+        let mut js = js.to_vec();
+        let mut plates = Vec::with_capacity(hps.len());
+        for (n, hp) in hps.iter().enumerate() {
+            plates.push(chord(lay.shell, js[n], js[n + 1], *hp)?);
+        }
+        folds(lay, &mut js, &mut plates, hps)?;
+        Ok(plates)
+    };
+    let plates = lay_once(joints)?;
+    let Some(lifter) = lay.lift else {
+        let none = vec![0.0; plates.len()];
+        return Ok((plates, none));
+    };
+    let mut needs = Vec::with_capacity(plates.len());
+    for (pl, hp) in plates.iter().zip(hps) {
+        needs.push(lifter.need(pl, pl.half_across(*hp))?);
+    }
+    if needs.iter().all(|&l| l <= 0.0) {
+        return Ok((plates, needs));
+    }
+    let up = |n: usize| plates.get(n).map_or(0.0, |pl| needs[n] / pl.y.z);
+    let raised: Vec<Vec3> = joints
+        .iter()
+        .enumerate()
+        .map(|(k, j)| *j + Vec3::new(0.0, 0.0, up(k.wrapping_sub(1)).max(up(k))))
+        .collect();
+    Ok((lay_once(&raised)?, needs))
 }
 
 /// `_half_along(pl, hz, t, u)`: a plate box's half extent along u (the joints gate's halfAlong).

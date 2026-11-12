@@ -156,7 +156,8 @@ pub fn fill(
         }
         out.filled.extend(mine);
         for tri in tris {
-            let frame = end_frame(lay, strip, &pl, (xs, zs), at, (tri[0].x + tri[1].x + tri[2].x) / 3.0)?;
+            let mid_x = (tri[0].x + tri[1].x + tri[2].x) / 3.0;
+            let frame = end_frame(lay, strip, (&pl, spec.lift), (xs, zs), at, mid_x)?;
             let on = tri.map(|c| frame.coords(pl.plan(c)));
             out.parts
                 .extend(right_pair(&frame, on, &strip.tag, lay.rules.wedge_min()));
@@ -166,15 +167,16 @@ pub fn fill(
 }
 
 /// `_frame(lay, strip, pl, end, at, x)`: the frame a corner triangle whose middle is at x lies on: the end plate's own,
-/// or on a tapered end the taper's plate over x.
+/// or on a tapered end the taper's plate over x, lifted with the end plate.
 fn end_frame(
     lay: &Lay,
     strip: &Strip,
-    pl: &Plate,
+    plate_lift: (&Plate, f64),
     end: ([f64; 2], [f64; 2]),
     at: usize,
     x: f64,
 ) -> Result<Plate, RoofError> {
+    let (pl, raised) = plate_lift;
     let (xs0, zs0) = end;
     let k = far(xs0, at);
     let (xs, zs) = ((xs0[1 - k], xs0[k]), (zs0[1 - k], zs0[k]));
@@ -201,7 +203,7 @@ fn end_frame(
         lay.shell,
         pl.plan(Xz::new(lo, zc)),
         pl.plan(Xz::new(hi, zc)),
-        lay.rules.mid(strip.lift),
+        lay.rules.mid(strip.lift) + raised,
         (za - zs.1).abs() / 2.0,
     )
 }

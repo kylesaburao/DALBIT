@@ -2,8 +2,37 @@
 //! reads from Kit.Detail ([`SkinRules`]) and its levels over the boards' line (`high_lift`, `cap_lift`,
 //! `spine_setback`, `tower_set`, `crown_t`, `_mid`).
 
+use graph::{BuildError, BuildInputs, SourceId};
 use seoul_core::consts::RoofDims;
+use seoul_core::consts::kit_refs::{COPLANAR_SET_PATH, JOINT_ASPECT_PATH, JOINT_TOL_PATH};
 use seoul_core::consts::skin::{PIECE_MAX_OF_PITCH, RAISED_LIP};
+use seoul_core::sources::{kit_number_from, kit_path};
+use seoul_core::tolerance::COPLANAR_TOL_PATH;
+
+use crate::error::RoofError;
+
+/// The Kit.Detail values [`SkinRules`] holds.
+pub const KIT_PATHS: [&[&str]; 4] = [
+    &COPLANAR_SET_PATH,
+    &COPLANAR_TOL_PATH,
+    &JOINT_TOL_PATH,
+    &JOINT_ASPECT_PATH,
+];
+
+/// [`KIT_PATHS`] as source items.
+pub fn kit_sources() -> Result<Vec<SourceId>, RoofError> {
+    KIT_PATHS.iter().map(|p| Ok(kit_path(p)?)).collect()
+}
+
+/// The skin's rules from a node's Kit inputs ([`kit_sources`]).
+pub fn rules_from(inputs: &BuildInputs) -> Result<SkinRules, BuildError> {
+    Ok(SkinRules {
+        coplanar_set: kit_number_from(inputs, &COPLANAR_SET_PATH)?,
+        coplanar_tol: kit_number_from(inputs, &COPLANAR_TOL_PATH)?,
+        joint_tol: kit_number_from(inputs, &JOINT_TOL_PATH)?,
+        joint_aspect: kit_number_from(inputs, &JOINT_ASPECT_PATH)?,
+    })
+}
 
 /// `CAP_W` (`seoul_roof_skin.py:106`): the spine caps' width, over the seam where two lobes' courses meet.
 pub const CAP_W: f64 = 3.0;

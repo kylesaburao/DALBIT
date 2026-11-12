@@ -1,33 +1,34 @@
-//! Laying a strip (`seoul_roof_skin._lay`, `_cells`): its plates over every stretch of its centre inside the domain,
-//! each stretch split at the crest seams that cross it (decision 4), the end pieces, the corner fill and the whole
-//! cells with their raised tiles.
+//! Laying a strip (`seoul_roof_skin._lay`): its plates over every stretch of its centre inside the domain, the end
+//! pieces, the corner fill and the whole cells with their raised tiles ([`cells`](crate::skin::cells)). A strip a
+//! crest seam reaches (decision 4) is laid on the domain's sides of each seam's line in turn ([`seam::sides`]), so it
+//! ends at the seam as at any boundary; each side holds its own corners (decision 12).
 
 use std::ops::Range;
 
 use geom::Vec2;
 use poly::locate::segments_meet;
 use seoul_core::consts::RoofDims;
-use seoul_core::consts::skin::RAISED_LIP;
-use seoul_core::facts::shell::ShellData;
 
 use crate::error::RoofError;
-use crate::lattice::lines::raised;
+use crate::skin::cells::cells;
 use crate::skin::chain::{Spec, chain, joints, refine};
 use crate::skin::consts::{MIN_STRETCH, SkinRules};
 use crate::skin::corner::fill;
+use crate::skin::courses::clip;
 use crate::skin::crown::Crown;
-use crate::skin::part::{PartKind, SkinPart, Tag, plate_box};
-use crate::skin::plate::Xz;
-use crate::skin::seam::{Seam, crossing};
+use crate::skin::lift::Lifter;
+use crate::skin::part::{SkinPart, plate_box};
+use crate::skin::seam::{self, Seam, crossing_t};
 use crate::skin::stretch::{Cut, Ends, cuts, end_pieces, stretches};
 use crate::skin::strip::Strip;
 
 /// What laying reads beside the strip: the shell, the rules, the head joints along the strip, whether its whole
-/// cells are picked for raised tiles (courses, not caps), the crown (where no tile goes) and the crest seams.
+/// cells are picked for raised tiles (courses, not caps), the crown (where no tile goes), the crest seams and what
+/// its plates lift over (None: no lift).
 #[derive(Clone, Copy, Debug)]
 pub struct Lay<'a> {
     /// The shell.
-    pub shell: &'a ShellData,
+    pub shell: &'a seoul_core::facts::shell::ShellData,
     /// The rules.
     pub rules: SkinRules,
     /// The head joints along the strip's centre, in t order.
@@ -38,6 +39,8 @@ pub struct Lay<'a> {
     pub crown: &'a Crown,
     /// The crest seams the strip splits at.
     pub seams: &'a [Seam],
+    /// The keep-outs its plates lift over.
+    pub lift: Option<Lifter<'a>>,
 }
 
 /// A head joint's opening at its farther corners and its plan point.
@@ -62,19 +65,15 @@ pub struct Cell {
     pub tiled: bool,
 }
 
-/// Where a strip split at a seam: the seam, its crossings of the two edges, and the parts laid on each side.
+/// Where a strip split at a seam: the seam (its index in [`Lay::seams`]) and the parts laid on each side.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SeamSplit {
-    /// The seam's index in [`Lay::seams`].
+    /// The seam.
     pub seam: usize,
-    /// Where it crosses edge 0 and edge 1.
-    pub at: [Vec2; 2],
-    /// The parts of the stretch before it.
+    /// The parts of the side before it.
     pub before: Range<usize>,
-    /// The parts of the stretch after it.
+    /// The parts of the side after it.
     pub after: Range<usize>,
-    /// The plates meeting there (the last before, the first after).
-    pub plates: [Option<Spec>; 2],
 }
 
 /// What laying writes.
@@ -92,17 +91,122 @@ pub struct LayOut {
     pub filled: Vec<Vec2>,
     /// The seam splits.
     pub splits: Vec<SeamSplit>,
+    /// The most any plate lifted (decision 5).
+    pub lifted: f64,
+}
+
+/// A stretch's full-width part, where both edges are inside: its t range, None when it has none.
+fn full_width(strip: &Strip, ends: &Ends) -> Result<Option<(f64, f64)>, RoofError> {
+    let t0 = strip.t_of(ends[0][0])?.max(strip.t_of(ends[1][0])?).max(strip.t_min);
+    let t1 = strip.t_of(ends[0][1])?.min(strip.t_of(ends[1][1])?);
+    Ok((t1 - t0 >= MIN_STRETCH).then_some((t0, t1)))
+}
+
+/// Edge `k`'s point at t on the centre.
+fn edge_at(strip: &Strip, k: usize, t: f64) -> Result<Vec2, RoofError> {
+    let e = strip.edges[k];
+    Ok(e.at((t - strip.t_of(e.o)?) / e.e.dot(strip.d()?)))
+}
+
+/// The seams that reach the strip inside the domain, in the order the strip's t crosses their lines: those crossing a
+/// stretch's full-width part (its centre or an edge there). A seam that only clips a stretch's end region leaves it
+/// unsplit, so no sliver is laid beyond it.
+fn reaching(lay: &Lay, strip: &Strip, poly: &[Vec2]) -> Result<Vec<(f64, usize)>, RoofError> {
+    if lay.seams.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut runs = Vec::new();
+    for (_, _, ends) in stretches(strip, poly)? {
+        let Some(ends) = ends else { continue };
+        let Some((t0, t1)) = full_width(strip, &ends)? else {
+            continue;
+        };
+        for k in 0..2 {
+            runs.push((edge_at(strip, k, t0)?, edge_at(strip, k, t1)?));
+        }
+        runs.push((strip.point(t0)?, strip.point(t1)?));
+    }
+    let mut out = Vec::new();
+    for (i, s) in lay.seams.iter().enumerate() {
+        let hit = runs.iter().any(|&(a, b)| segments_meet(s.outer, s.inner, a, b));
+        if hit && let Some(t) = crossing_t(strip, s)? {
+            out.push((t, i));
+        }
+    }
+    out.sort_by(|a, b| a.0.total_cmp(&b.0));
+    Ok(out)
+}
+
+/// `_lay(lay, strip, poly)` with the crest seams: the strip laid on the domain's side before each seam it reaches and
+/// on the side after the last, each side's corners its own; on a seamed side a sliver halves only its own stretch.
+pub fn lay_strip(lay: &Lay, out: &mut LayOut, strip: &Strip, poly: &[Vec2]) -> Result<(), RoofError> {
+    let reach = reaching(lay, strip, poly)?;
+    if reach.is_empty() {
+        return lay_plain(lay, out, strip, poly, Halving::Whole);
+    }
+    let filled = out.filled.clone();
+    let mut rest = poly.to_vec();
+    let mut open: Option<usize> = None;
+    for (_, i) in reach {
+        let (before, after) = seam::sides(strip, &lay.seams[i], &rest)?;
+        let first = out.parts.len();
+        out.filled.clone_from(&filled);
+        lay_plain(lay, out, strip, &before, Halving::Stretch)?;
+        if let Some(prev) = open {
+            out.splits[prev].after = first..out.parts.len();
+        }
+        let end = out.parts.len();
+        open = Some(out.splits.len());
+        out.splits.push(SeamSplit {
+            seam: i,
+            before: first..end,
+            after: end..end,
+        });
+        rest = after;
+    }
+    let first = out.parts.len();
+    out.filled.clone_from(&filled);
+    lay_plain(lay, out, strip, &rest, Halving::Stretch)?;
+    if let Some(prev) = open {
+        out.splits[prev].after = first..out.parts.len();
+    }
+    Ok(())
+}
+
+/// How a strip with a sliver stretch (an edge never inside) halves: the whole strip (the Python's rule), or on a
+/// seamed side only the sliver's own stretch, so a seam's slant never halves the rest of the side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Halving {
+    /// The whole strip halves.
+    Whole,
+    /// Only the sliver's stretch halves.
+    Stretch,
 }
 
 /// `_lay(lay, strip, poly)`: one strip's plates over every stretch of its centre inside the polygon; a strip with a
-/// stretch where an edge is never inside is laid as its two halves instead.
-pub fn lay_strip(lay: &Lay, out: &mut LayOut, strip: &Strip, poly: &[Vec2]) -> Result<(), RoofError> {
+/// stretch where an edge is never inside is laid as its two halves instead (`halving` says over what).
+fn lay_plain(lay: &Lay, out: &mut LayOut, strip: &Strip, poly: &[Vec2], halving: Halving) -> Result<(), RoofError> {
     let found = stretches(strip, poly)?;
     if found.iter().any(|s| s.2.is_none())
         && let Some((a, b)) = strip.halves()
     {
-        lay_strip(lay, out, &a, poly)?;
-        return lay_strip(lay, out, &b, poly);
+        if halving == Halving::Whole {
+            lay_plain(lay, out, &a, poly, halving)?;
+            return lay_plain(lay, out, &b, poly, halving);
+        }
+        for n in 0..found.len() {
+            let (c0, c1, ends) = found[n];
+            if let Some(ends) = ends {
+                lay_found(lay, out, strip, poly, (c0, c1, ends))?;
+                continue;
+            }
+            let lo = n.checked_sub(1).map(|m| (found[m].1 + c0) / 2.0);
+            let hi = found.get(n + 1).map(|x| (c1 + x.0) / 2.0);
+            let piece = window(strip, poly, lo, hi)?;
+            lay_plain(lay, out, &a, &piece, halving)?;
+            lay_plain(lay, out, &b, &piece, halving)?;
+        }
+        return Ok(());
     }
     for (c0, c1, ends) in found {
         let Some(ends) = ends else {
@@ -112,80 +216,44 @@ pub fn lay_strip(lay: &Lay, out: &mut LayOut, strip: &Strip, poly: &[Vec2]) -> R
             ));
             continue;
         };
-        let t0 = strip.t_of(ends[0][0])?.max(strip.t_of(ends[1][0])?).max(strip.t_min);
-        let t1 = strip.t_of(ends[0][1])?.min(strip.t_of(ends[1][1])?);
-        if t1 - t0 < MIN_STRETCH {
-            out.dropped
-                .push(format!("{:?}: no full-width stretch at t {c0:.1}", strip.tag.strip));
-            continue;
-        }
-        lay_split(lay, out, strip, poly, ends, (t0, t1))?;
+        lay_found(lay, out, strip, poly, (c0, c1, ends))?;
     }
     Ok(())
 }
 
-/// One stretch split at every seam crossing it, each piece laid as its own stretch with the seam's crossings of the
-/// edges as its ends there (square stop and wedge, decision 12), and the corner fill only at the domain's boundary.
-fn lay_split(
+/// The polygon between the lines square to the strip's centre at t `lo` and `hi` (None: unbounded that way).
+fn window(strip: &Strip, poly: &[Vec2], lo: Option<f64>, hi: Option<f64>) -> Result<Vec<Vec2>, RoofError> {
+    let d = strip.d()?;
+    let mut out = poly.to_vec();
+    if let Some(t) = lo {
+        out = clip(&out, strip.point(t)?, Vec2::new(d.y, -d.x), 0.0);
+    }
+    if let Some(t) = hi {
+        out = clip(&out, strip.point(t)?, Vec2::new(-d.y, d.x), 0.0);
+    }
+    Ok(out)
+}
+
+/// One stretch with both edges inside somewhere: laid over its full-width part, or named as dropped when it has none.
+fn lay_found(
     lay: &Lay,
     out: &mut LayOut,
     strip: &Strip,
     poly: &[Vec2],
-    ends: Ends,
-    ts: (f64, f64),
+    stretch: (f64, f64, Ends),
 ) -> Result<(), RoofError> {
-    let centre = (strip.point(ts.0)?, strip.point(ts.1)?);
-    let mut cross = Vec::new();
-    for (i, s) in lay.seams.iter().enumerate() {
-        let meets = segments_meet(s.outer, s.inner, centre.0, centre.1)
-            || (0..2).any(|k| segments_meet(s.outer, s.inner, ends[k][0], ends[k][1]));
-        if !meets {
-            continue;
-        }
-        if let Some(at) = crossing(strip, s) {
-            cross.push((strip.t_of(at[0])?.min(strip.t_of(at[1])?), i, at));
-        }
-    }
-    cross.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut from = ends.map(|e| e[0]);
-    let mut start = (ts.0, true);
-    for (_, seam, at) in cross {
-        let piece_ends = [[from[0], at[0]], [from[1], at[1]]];
-        let t1 = strip.t_of(at[0])?.min(strip.t_of(at[1])?);
-        let first = out.parts.len();
-        let specs = lay_stretch(lay, out, strip, poly, piece_ends, (start.0, t1), [start.1, false])?;
-        if let Some(prev) = out.splits.last_mut()
-            && !start.1
-        {
-            prev.after = first..out.parts.len();
-            prev.plates[1] = specs.first().copied();
-        }
-        let mid = out.parts.len();
-        out.splits.push(SeamSplit {
-            seam,
-            at,
-            before: first..mid,
-            after: mid..mid,
-            plates: [specs.last().copied(), None],
-        });
-        from = at;
-        start = (strip.t_of(at[0])?.max(strip.t_of(at[1])?), false);
-    }
-    let piece_ends = [[from[0], ends[0][1]], [from[1], ends[1][1]]];
-    let first = out.parts.len();
-    let specs = lay_stretch(lay, out, strip, poly, piece_ends, (start.0, ts.1), [start.1, true])?;
-    if let Some(prev) = out.splits.last_mut()
-        && !start.1
-    {
-        prev.after = first..out.parts.len();
-        prev.plates[1] = specs.first().copied();
-    }
+    let (c0, _, ends) = stretch;
+    let Some(ts) = full_width(strip, &ends)? else {
+        out.dropped
+            .push(format!("{:?}: no full-width stretch at t {c0:.1}", strip.tag.strip));
+        return Ok(());
+    };
+    lay_stretch(lay, out, strip, poly, ends, ts)?;
     Ok(())
 }
 
 /// One stretch's plates (`_lay`'s body): its cuts refined, chained and opened, the boxes written, the corner fill at
-/// each end on the domain's boundary (`bounded`), the cells. The plates are returned.
-#[allow(clippy::too_many_arguments)]
+/// each open end, the cells. The plates are returned.
 fn lay_stretch(
     lay: &Lay,
     out: &mut LayOut,
@@ -193,22 +261,15 @@ fn lay_stretch(
     poly: &[Vec2],
     ends: Ends,
     ts: (f64, f64),
-    bounded: [bool; 2],
 ) -> Result<Vec<Spec>, RoofError> {
     let (t0, t1) = ts;
-    if t1 - t0 < MIN_STRETCH {
-        out.dropped.push(format!(
-            "{:?}: no full-width piece at t {t0:.1} beside a seam",
-            strip.tag.strip
-        ));
-        return Ok(Vec::new());
-    }
     let cut = cuts(t0, t1, lay.joints, lay.rules.piece_max(), end_pieces(strip, t0, t1)?);
     let refined = refine(lay, strip, &cut)?;
     let chained = chain(lay, out, strip, &ends, &refined, t0)?;
     let specs = joints(lay, out, &chained);
     let wmin = lay.rules.wedge_min();
     for sp in &specs {
+        out.lifted = out.lifted.max(sp.lift);
         let t = (RoofDims::SHINGLE_T, 0.0);
         out.parts.extend(plate_box(
             strip.kind,
@@ -220,78 +281,9 @@ fn lay_stretch(
             wmin,
         ));
     }
-    let open = [t0 > strip.t_min && bounded[0], bounded[1]];
-    fill(lay, out, strip, poly, &ends, &specs, open)?;
+    fill(lay, out, strip, poly, &ends, &specs, [t0 > strip.t_min, true])?;
     if strip.whole && lay.pick {
         cells(lay, out, strip, &specs)?;
     }
     Ok(specs)
-}
-
-/// `_cells(lay, strip, specs)`: the strip's whole cells (between head joints on neighbouring rays), each recorded once
-/// and raised on its longest plate when `raised` picks it and no cap lies over it.
-fn cells(lay: &Lay, out: &mut LayOut, strip: &Strip, specs: &[Spec]) -> Result<(), RoofError> {
-    let mut groups: Vec<((i64, i64), Vec<&Spec>)> = Vec::new();
-    for s in specs {
-        let (Some(ja), Some(jb)) = s.cell else { continue };
-        if (ja - jb).abs() != 1 {
-            continue;
-        }
-        match groups.iter_mut().find(|g| g.0 == (ja, jb)) {
-            Some(g) => g.1.push(s),
-            None => groups.push(((ja, jb), vec![s])),
-        }
-    }
-    let course = strip.tag.course.unwrap_or(0);
-    let wmin = lay.rules.wedge_min();
-    for ((ja, jb), group) in groups {
-        let cell = ja.min(jb);
-        let Some(s) = group
-            .iter()
-            .copied()
-            .reduce(|a, b| if b.x1 - b.x0 > a.x1 - a.x0 { b } else { a })
-        else {
-            continue;
-        };
-        let picked = raised(
-            course,
-            cell,
-            i64::from(RoofDims::TILE_A),
-            i64::from(RoofDims::TILE_B),
-            i64::from(RoofDims::TILE_MOD),
-        )
-        .ok_or(RoofError::Fact("the raised tiles' scatter overflows"))?;
-        let lap = if course.rem_euclid(2) == 1 {
-            0.0
-        } else {
-            RoofDims::SHINGLE_LAP
-        };
-        let inset = s.pl.half_across(RAISED_LIP + lap);
-        let (length, half_w) = (s.x1 - s.x0 - 2.0 * RAISED_LIP, s.hz - inset);
-        let centre = s.pl.at(Xz::new((s.x0 + s.x1) / 2.0, 0.0));
-        let tiled = picked
-            && length >= lay.rules.min_plate()
-            && 2.0 * half_w >= lay.rules.min_plate()
-            && lay.crown.clear(centre.plan(), (length / 2.0).hypot(half_w));
-        out.cells.push(Cell {
-            lobe: strip.tag.lobe,
-            r: geom::pymath::dist(centre.plan(), lay.shell.root),
-            picked,
-            tiled,
-        });
-        if tiled {
-            let tag = Tag {
-                cell: Some(cell),
-                ..strip.tag.clone()
-            };
-            let xs = (s.x0 + RAISED_LIP, s.x1 - RAISED_LIP);
-            let t = (
-                RoofDims::RAISED_PROUD,
-                (RoofDims::SHINGLE_T + RoofDims::RAISED_PROUD) / 2.0,
-            );
-            out.parts
-                .extend(plate_box(PartKind::Raised, &s.pl, xs, (-half_w, half_w), t, &tag, wmin));
-        }
-    }
-    Ok(())
 }

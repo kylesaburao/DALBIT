@@ -3,9 +3,10 @@
 
 use geom::solid::{Block, Cylinder, Wedge};
 use geom::{Frame, Solid, Vec3};
+use seoul_core::facts::tower_key::TowerKey;
 
 use crate::error::RoofError;
-use crate::names::rows::component;
+use crate::names::rows::{component, course_id, numbered_id, source};
 use crate::skin::plate::{Plate, Xz};
 
 /// A part's kind (`KINDS`, `seoul_roof_skin.py:101`), its Meta component.
@@ -21,6 +22,8 @@ pub enum PartKind {
     Cap,
     /// The crown cap.
     Crown,
+    /// A crest seam's joint strip, in its tower's accent metal (decor).
+    CrestSeam(TowerKey),
 }
 
 impl PartKind {
@@ -33,13 +36,15 @@ impl PartKind {
             Self::Raised => component::RAISED_TILE,
             Self::Cap => component::SPINE_CAP,
             Self::Crown => component::CROWN_CAP,
+            Self::CrestSeam(_) => component::CREST_SEAM,
         }
     }
 
-    /// Whether it is structural (locked, walkable): all but the raised tiles (`STRUCTURAL_KINDS`).
+    /// Whether it is structural (locked, walkable): all but the raised tiles (`STRUCTURAL_KINDS`) and
+    /// the crest seams' strips (trim; SKY GATE's accent is brass, never structural).
     #[must_use]
     pub const fn structural(self) -> bool {
-        !matches!(self, Self::Raised)
+        !matches!(self, Self::Raised | Self::CrestSeam(_))
     }
 }
 
@@ -55,7 +60,7 @@ pub enum Shape {
 }
 
 /// The strip a part belongs to (its Meta's source id).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum StripId {
     /// `house.roof.skin_course.<n:04>`.
     Course(u32),
@@ -64,6 +69,21 @@ pub enum StripId {
     /// `house.roof.crown_cap.001`.
     Crown,
 }
+
+impl StripId {
+    /// Its sourceId.
+    #[must_use]
+    pub fn source_id(self) -> String {
+        match self {
+            Self::Course(n) => course_id(n),
+            Self::Cap(n) => numbered_id(source::SPINE_CAP, n),
+            Self::Crown => numbered_id(source::CROWN_CAP, CROWN_NUMBER),
+        }
+    }
+}
+
+/// The crown cap's number in its sourceId (`SOURCE_CROWN`, `seoul_roof_skin.py:100`).
+const CROWN_NUMBER: u32 = 1;
 
 /// A part's tag: its strip, lobe, course and cell (None where it has none).
 #[derive(Clone, Debug, PartialEq, Eq)]

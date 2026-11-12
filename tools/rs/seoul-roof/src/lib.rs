@@ -12,6 +12,7 @@
 //! - [`joint`]: the joints gate's corner measure and the closers that hold a turn under it (no node; the edges, ribs
 //!   and deck read it).
 //! - [`rise`]: how far a keep-out stands over a piece's underside (no node; the skin and the deck lift by it).
+//! - [`tower_offset`]: a lobe's outline with its tower edges set back (no node; the skin's domain and the deck's cover).
 //! - [`register`]: one `register_*` per layer.
 
 pub mod checks;
@@ -32,6 +33,7 @@ pub mod ribs;
 pub mod rise;
 pub mod skin;
 pub mod spines;
+pub mod tower_offset;
 
 pub use element::ElementOut;
 pub use error::RoofError;

@@ -177,8 +177,9 @@ pub fn register_fill(g: &mut Graph, ctx: &NodeCtx, plan: &FillPlan) -> Result<()
     for spec in &plan.skin_high {
         g.add_node(high_node(ctx, spec)?)?;
     }
-    for &t in &plan.towers {
-        g.add_node(cap_node(ctx, t)?)?;
+    for (i, &t) in plan.towers.iter().enumerate() {
+        let i = u32::try_from(i).map_err(|_| RoofError::Fact("too many towers"))?;
+        g.add_node(cap_node(ctx, t, i)?)?;
     }
     g.add_node(crown_node(ctx, &plan.towers)?)?;
     for spec in &plan.deck_runs {

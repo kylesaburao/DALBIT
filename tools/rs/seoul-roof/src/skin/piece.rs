@@ -13,13 +13,15 @@ use crate::skin::plate::{Plate, Xz, plate};
 use crate::skin::stretch::Ends;
 use crate::skin::strip::Strip;
 
-/// Which of a piece's ends lie at the strip's ends, and which of those taper.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Which of a piece's ends lie at the strip's ends, which of those taper, and its plate's lift.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PieceEnds {
     /// At the strip's start and end.
     pub at_ends: [bool; 2],
     /// Tapering there.
     pub tapers: [bool; 2],
+    /// The plate's lift along its normal (its tapers' plates take it too).
+    pub lift: f64,
 }
 
 /// `_end_xs(pl, ends, zs, at)`: each edge's end (0 its entry, 1 its exit) as the plate's x at that edge's z.
@@ -59,7 +61,7 @@ pub fn piece(
         let k = far(xs, e);
         *xe = xs[1 - k];
         if at.tapers[e] {
-            taper(lay, out, strip, &pl, (xs[1 - k], xs[k]), (zs[1 - k], zs[k]))?;
+            taper(lay, out, strip, (&pl, at.lift), (xs[1 - k], xs[k]), (zs[1 - k], zs[k]))?;
             continue;
         }
         let w = wedge(
@@ -79,6 +81,7 @@ pub fn piece(
         x1: x[1],
         hz,
         cell,
+        lift: at.lift,
     })
 }
 
@@ -90,14 +93,15 @@ pub fn taper(
     lay: &Lay,
     out: &mut LayOut,
     strip: &Strip,
-    pl: &Plate,
+    plate_lift: (&Plate, f64),
     xs: (f64, f64),
     zs: (f64, f64),
 ) -> Result<(), RoofError> {
+    let (pl, raised) = plate_lift;
     // A plate count: the triangle's length over END_MAX_OF_PITCH rib pitches, a handful.
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let n = ((xs.1 - xs.0).abs() / lay.rules.end_max()).ceil() as u32;
-    let lift = lay.rules.mid(strip.lift);
+    let lift = lay.rules.mid(strip.lift) + raised;
     let gap = lay.rules.joint_gap().copysign(xs.1 - xs.0);
     let (t, wmin) = (RoofDims::SHINGLE_T, lay.rules.wedge_min());
     let nf = f64::from(n);
