@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-
-After a new dump, copy (or sample) it into tests/fixtures/form_joints.json, then record the inputs it was dumped from:
-SEOUL_ORACLE_RECORD=1 cargo test -p seoul-towers --test oracle
-(rewrites tests/fixtures/form_joints.inputs; until then the test prints STALE ORACLE form_joints and skips whenever
-the repo inputs it names have moved since the last record).
 """The oracle for seoul-towers' form and joint nodes and seoul-stadium's joints.all (brief 62 order item 3; the port
 spec's sections 3a A1 and 3b): the Python's values, dumped as JSON with floats as repr (round-trip exact).
 
@@ -15,6 +10,11 @@ Everything runs inside seoul_face_cuts.placing(ctx), as Roof's reads do (the exp
 The forms come from each tower module's own placement and form functions (no base_spec, which reads Production);
 the joints from seoul_towers_joint.joint and seoul_stadium.joints_at, which build each tower's spec. Intermediates
 (the joint line, each pad, the values read from Kit and context_plan) localise a mismatch.
+
+After a new dump, copy (or sample) it into tests/fixtures/form_joints.json, then record the inputs it was dumped from:
+SEOUL_ORACLE_RECORD=1 cargo test -p seoul-towers --test oracle
+(rewrites tests/fixtures/form_joints.inputs; until then the test prints STALE ORACLE form_joints and skips whenever
+the repo inputs it names have moved since the last record).
 """
 import json
 import os
