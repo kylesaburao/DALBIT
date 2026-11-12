@@ -15,7 +15,7 @@ answers in brief 64 item 31.3 are settled and bind it.
   fixtures (the lip rings of every band, the collar and GUST's junction roof, and the chamfer lines, in
   `towers.<Tower>.show.*` elements): nothing joins those elements, covers a lit lip or changes ring sampling.
 - **Materials:** Parts, wedges, balls and cylinders; built-in materials; existing Kit entries only
-  (`Kit.SeoulTowers.TowerJoint`, `TowerCanopy`, `TowerSteel`, the tower finishes, and the light kinds `GardenStep` and
+  (`Kit.SeoulTowers.TowerJoint`, `TowerCanopy`, `TowerSteel`, `TowerLine`, the backing's `P:Hood`, the tower finishes, and the light kinds `GardenStep` and
   `GardenLantern`). No palette or Lighting change.
 - **Today** (measured in MOONLIGHT, 2026-11-12): Towers 73,214 parts (GUST 32,499, NEEDLE 18,941, SKY GATE 21,774);
   the place 397,491 of the 750,000 cap (item 33).
@@ -37,11 +37,13 @@ answers in brief 64 item 31.3 are settled and bind it.
   lowering reports a replaced piece as `MapOutcome::Replaced(GameObject::<what>)` with no rows (`src/lower/mod.rs`),
   and the replacing module writes its rows into the element `element_of(&PieceTag)` gives for that piece, as
   `game::planting::planting` does for the blobs. b7 adds a `GameObject` variant per class (pine trunk, culm, stepping
-  stone, jeongja; later collar pier and plinth), passes the replaced tags the way `ParkOut::replaced` does
+  stone, jeongja; later collar pier), passes the replaced tags the way `ParkOut::replaced` does
   (`src/game/park.rs`), and makes the rows in `game/park` and `game/planting`. The element keeps its id, kind,
   streaming mode and collision, and the study-map check sees "replaced".
   The skeleton's package headers ("never collides, never replaces") are updated when these land.
-- **b6's agreement** (its messages to b7, 2026-11-12): the registration files, `planting/shapes.rs`, `game/park/`
+- **b6's agreement** (its messages to b7, 2026-11-12): the registration files, the substitution's lines in
+  `src/lower/mod.rs`, `src/lower/report.rs` and `src/names/checks.rs` (on `b7-64-garden` at 9ca2abe6c), one
+  `FacadeError::Strip` arm in `src/error.rs` (aae460be0), `planting/shapes.rs`, `game/park/`
   except `park/lobby*`, `rooms.rs` (`ROOM_SET` is read nowhere else), and substitutions living in `game/`, never in
   `study/`. b7's skeleton lands first; b6's own `Fitout` kind rebases onto it (b6: whoever lands second rebases).
   b5's classifier needs no change: `seoul_core::peers::towers::tower_tag` classifies by source role and component,
@@ -53,8 +55,11 @@ answers in brief 64 item 31.3 are settled and bind it.
   the park walk tests, the planting margin test). Only visible FAILs block. No fix-up loops.
 - **The expected diff** compares each element's output hash (b6). It will hold: the new elements; every `rooms`
   element (the depth move); the park, terrace and tier elements whose plants, stones or jeongja change; the collar
-  elements holding the 82 piers and the plinth (T5). Every other
+  elements holding the 82 piers and the plinth's element (T5). Every other
   element keeps its hash, and a test asserts it.
+- **Element size:** a `Glazing` element is keyed like the `rooms` element it sits with (block, face, tier); a
+  `GardenFit` element is one park zone, one terrace or one planted step; a `Trim` element is one band, face or
+  terrace. None spans a tower.
 - **Streaming:** the towers stand about 850 to 900 studs apart and the streaming radii are Roblox defaults
   (`docs/ops/release-check.md` "Settings"). All additions are Atomic, like the `detail` and `rooms` elements they sit
   with, so they load where a player is near and cost only the part cap elsewhere. `Model.LevelOfDetail` stays unused
@@ -75,7 +80,7 @@ Glass, so every added piece behind or in front of tower glass is opaque.
 | W4 | Loggias: opaque balustrade infill under the drawn rail, a door frame at the back where there is no hanji, a slab-edge fascia (about 6 per balcony; about 230, 170 and 120 balconies) | 1,380 | 1,020 | 720 |
 | W5 | Louvre stiles, 5 per louvre face (40, 64 and 48 faces) | 200 | 320 | 240 |
 | W6 | GUST: a sill at each tier's foot in each blade range, in the recess (2 x 76) | 152 | | |
-| W7 | NEEDLE: a closer over the 3-stud step at each course joint where the glass ring is uncapped. 152 is the most (8 faces x 19 joints); the package computes, per joint and face, whether the lowered rows leave the step uncovered, and builds a closer only there (the review's sample of the east face in the committed pages found 8 of 16 joints open). 152 is an upper bound in the sums; the generator's count replaces it | | 152 | |
+| W7 | NEEDLE: a closer over the 3-stud step at each course joint where the glass ring is uncapped. 152 is the most (8 faces x 19 joints; the review's sample saw the 16 of the east face's 19 where the glass steps); the package computes, per joint and face, whether the lowered rows leave the step uncovered, and builds a closer only there (the review's sample of the east face in the committed pages found 8 of 16 joints open). 152 is an upper bound in the sums; the generator's count replaces it | | 152 | |
 | W8 | SKY GATE: transoms in its own open frames, on the tteulsal module (about 55 open frames, 2 to 3 each). None on the opening's inner faces, which are glass and verticals, not frames | | | 150 |
 | | **Sum (estimates)** | **3,772** | **3,742** | **3,060** |
 
@@ -142,19 +147,19 @@ boxes up to 870 long; the street entrance is an unframed 14 x 12 cut.
 | Item | What | Where | Parts |
 |---|---|---|---|
 | T1 | Entrance portal frame, threshold and a head with a `TowerLine` strip (8 per entrance, 24 in all), as `trim` rows round the cut that `src/game/ground/band.rs` makes (b6's file, read only; b6 owns the cut). Built only once b6 and the tower's lobby builder agree the seam in writing | each street entrance | 24 |
-| T2 | Pier base course (on the plinth's top, round the chamfered pier's front box), impost and 2 face joints on the front box | the 82 collar piers | 328 |
+| T2 | Per pier, 6 parts: a base course of 3 blocks on the plinth's top (front and two sides of the pier, the chamfered corners left open), an impost and 2 face joints on the front box | the 82 collar piers | 492 |
 | T3 | Vertical joints on the plinth's face at a 25 pitch, between the pier feet (4,313 studs of plinth), on the plinth segments' lower boxes. No coping: T5's chamfer is the plinth's top edge | the plinth band, 0 to 12 | 173 |
 | T4 | Rafter ends under each collar eave, one per 6 studs of the eave's flat runs (about 1,440 studs of flat run per tower, so 240 each: one placeholder figure for all three until the generator counts them) | all three collars | 720 |
-| T5 | Chamfered edges on the collar's 82 piers and the plinth (item 31.3.2, "Chamfer them"), as a game substitution in `trim`: each pier's box becomes a back box, a narrower front box and two wedges on its two outer vertical edges (4 parts, 3 more than today); each plinth segment a lower box and a wedge run along its top outer edge (2 more, about 30 segments per tower). The plinth's chamfer runs only between pier feet and stops square at each pier, whose own chamfer and T2 base course start on the plinth's top. The replacement rows go into the same collar elements, Persistent and colliding as the piers are today, not into a `trim` element. The chamfer is 2 studs, b7's value | collar | 426 |
+| T5 | Chamfered edges on the collar's 82 piers and the plinth (item 31.3.2, "Chamfer them"), as a game substitution in `trim`: each pier's box becomes a back box, a narrower front box and two wedges on its two outer vertical edges (4 parts, 3 more than today); the plinth's strips and corner kites, which `src/game/ground/band.rs` builds in the plinth's own element, each become a lower piece and a wedge run along the top outer edge (about 2 more per piece, about 30 pieces per tower; the count and who changes those rows are settled with b6 after item 30). The plinth's chamfer runs only between pier feet and stops square at each pier, whose own chamfer and T2 base course start on the plinth's top. The piers' replacement rows go into the piers' own collar elements and the plinth's into the plinth's element, Persistent and colliding as today, not into a `trim` element. The chamfer is 2 studs, b7's value | collar | 426 |
 | T6 | Rafter ends under GUST's junction roof eave | GUST 2,092 | 190 |
-| T7 | Tile ridge rolls on the giwa top of each tower's band nearest a reachable floor, one per 8 studs of its outline (about 1,600 studs round each, a placeholder: 200 each). The other bands are beyond the streaming radius of every reachable place | GUST's band at 1,970, under MOONLIGHT's junction; SKY GATE's band under the park (its segment 1 band, 30 below 1,700) | 400 |
+| T7 | Tile ridge rolls on the giwa top of the band nearest a reachable floor on GUST and SKY GATE (none on NEEDLE, item 15), one per 8 studs of its outline (about 1,600 studs round each, a placeholder: 200 each). The other bands are beyond the streaming radius of every reachable place | GUST's band at 1,970, under MOONLIGHT's junction; SKY GATE's band under the park (its segment 1 band, 30 below 1,700) | 400 |
 | T8 | Joint bands on the corner masses and leg ends facing the park and terraces, 1,690 to 2,400 | SKY GATE | 100 |
-| T9 | Terrace soffit ribs | SKY GATE's six terraces | 30 |
+| T9 | Five new cross ribs under each terrace soffit, running along the terrace's length between the four brackets the study draws | SKY GATE's six terraces | 30 |
 | T10 | Lintel underside edge trim | SKY GATE 2,560 | 16 |
-| | **Sum (estimates)** | | **2,407** |
+| | **Sum (estimates)** | | **2,571** |
 
-- Per tower: the collar items T1 to T5 come to 552, 569 and 550 (T1 8 each; T2 108, 112, 108; T3 55, 65, 53; T4 240
-  each; T5 141, 144, 141). With T6 to T10: GUST 942, NEEDLE 569, SKY GATE 896.
+- Per tower: the collar items T1 to T5 come to 606, 625 and 604 (T1 8 each; T2 162, 168, 162; T3 55, 65, 53; T4 240
+  each; T5 141, 144, 141). With T6 to T10: GUST 996, NEEDLE 625, SKY GATE 950.
 - **Finishes:** joints are `TowerJoint`; every other trim piece takes the finish of the piece it sits on (oak
   rafter ends under oak eaves, giwa rolls on giwa, concrete on concrete).
 - **The plinth is b6's code:** `src/game/ground/band.rs` builds it as strips and corner kites, not as lowered study
@@ -163,7 +168,8 @@ boxes up to 870 long; the street entrance is an unframed 14 x 12 cut.
 - **Sequencing:** T1 to T5 touch the collar and the ground band, which b6's item 30 may change; they start after b6
   sends its item 30 file list. T6 to T10 start now.
 - **Not built:** hall glass mullions (a grid, item 31.3.3); hall ceiling beams and all hall interiors (item 32);
-  NEEDLE fin and crown trim (beyond the streaming radius of every reachable place but its own sky floor); split boxes,
+  any trim on NEEDLE above its collar (item 15 keeps NEEDLE
+  calm, with fewer elements, so its fins, pagoda bands and crown stay as drawn); split boxes,
   finer eave upturns, a changed finial.
 - T4, T6 and T7 sit under or on the eaves beside lit lips: they stay out of the show elements and leave each lip's
   lit faces uncovered.
@@ -193,12 +199,12 @@ section 6 at delivery.
 |---|---|---|---|---|
 | Windows | 3,772 | 3,742 | 3,060 | 10,574 |
 | Gardens | 1,090 | 240 | 3,679 | 5,009 |
-| Trim | 942 | 569 | 896 | 2,407 |
-| **Sum** | **5,804** | **4,551** | **7,635** | **17,990** |
+| Trim | 996 | 625 | 950 | 2,571 |
+| **Sum** | **5,858** | **4,607** | **7,689** | **18,154** |
 
 All rows are estimates (a unit cost times a count read from the crate, the committed pages or the place). The
 generator's measured counts replace them before the MOONLIGHT turn; a measured total more than a tenth over the user's
-about 17,900 goes to the director first. The place goes to about 415,500 of 750,000.
+about 17,900 goes to the director first. The place goes to about 415,600 of 750,000.
 
 ## 8. Order and checks
 
@@ -213,3 +219,9 @@ about 17,900 goes to the director first. The place goes to about 415,500 of 750,
    built.
 
 Handoff workflow: not offered here; the builder's area file `docs/builders/b7-tower-detail.md` carries the state.
+
+## 9. The judge loop (item 33)
+
+Five rounds, each a new Sonnet judge reading the plan, the brief, the study and the sources: round 1 found 4 visible
+and 6 minor issues; round 2, 3 and 5; round 3, 4 and 10; round 4, 4 and 9; round 5, 3 and 5. No round found a
+blocker. Every issue was fixed in this file. Round 5 was the last allowed, so its fixes were not judged again.
