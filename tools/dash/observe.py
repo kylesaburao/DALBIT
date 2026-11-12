@@ -14,7 +14,8 @@
   is on main (or on given refs), cached by the commit and the refs' heads; whether a branch's reflog shows a commit of
   its own since a time (OWN_WORK), cached by the reflog file's size and time; main's latest commits, cached by its head;
 - places: `tools/director/places.sh status`, run by the server at most every PLACES_S.
-Each failure becomes an error line in the part it belongs to; none stops a pass.
+Each failure becomes an error line in the part it belongs to; none stops a pass. PS_OUTPUT_ENV and TOP_OUTPUT_ENV name
+files read in place of the two ps calls' output, so a test's server sees a fixed process listing, never the machine's.
 """
 from __future__ import annotations
 
@@ -34,6 +35,8 @@ import machine_lock  # noqa: E402
 PS_COMMAND = ("ps", "-axo", "pid=,ppid=,etime=,command=")
 TOP_COMMAND = ("ps", "-axo", "pid=,ppid=,pcpu=,args=")
 PS_TIMEOUT_S = 5.0
+PS_OUTPUT_ENV = "DASH_PS_OUTPUT"     # a file read in place of PS_COMMAND's output (tests)
+TOP_OUTPUT_ENV = "DASH_TOP_OUTPUT"   # a file read in place of TOP_COMMAND's output (tests)
 LSOF_COMMAND = ("lsof", "-b", "-w", "-a", "-d", "cwd", "-Fn", "-p")
 LSOF_TIMEOUT_S = 5.0
 LSOF_PID = "p"
@@ -82,10 +85,19 @@ def elapsed_s(text: str) -> int | None:
     return seconds + int(days or 0) * DAY_S
 
 
+def ps_output(command: tuple, fixture_env: str) -> str:
+    """The output of the ps call command, or the text of the file fixture_env names when it is set."""
+    fixture = os.environ.get(fixture_env)
+    if fixture:
+        with open(fixture) as f:
+            return f.read()
+    return subprocess.run(command, capture_output=True, text=True, timeout=PS_TIMEOUT_S, check=True).stdout
+
+
 def processes() -> dict:
     """pid -> (ppid, command, started unix seconds or None) for every process."""
     now = time.time()
-    out = subprocess.run(PS_COMMAND, capture_output=True, text=True, timeout=PS_TIMEOUT_S, check=True).stdout
+    out = ps_output(PS_COMMAND, PS_OUTPUT_ENV)
     procs = {}
     for text in out.splitlines():
         parts = text.split(None, 3)
@@ -111,8 +123,7 @@ def parse_top(out: str) -> list:
 
 
 def top_rows() -> list:
-    out = subprocess.run(TOP_COMMAND, capture_output=True, text=True, timeout=PS_TIMEOUT_S, check=True).stdout
-    return parse_top(out)
+    return parse_top(ps_output(TOP_COMMAND, TOP_OUTPUT_ENV))
 
 
 def parse_lsof(out: str) -> dict:

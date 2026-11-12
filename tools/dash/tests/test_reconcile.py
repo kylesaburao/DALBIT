@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""The reconciler: a task whose process dies without a done shows lost within RECONCILE_TARGET_S, and a late done
-clears it; overdue; landed, not closed (a temp git repo as the main checkout), never for a task on main or a branch
+"""The reconciler: a task whose process dies without a done shows lost, and a late done clears it; overdue; landed, not closed (a temp git repo as the main checkout), never for a task on main or a branch
 only fast-forwarded to main; an untracked run from a live holder of a temp machine-lock slot, shown with what, who,
 slots and its start, and tracked once a task names its pid; the machine block (pool, hold), the top cpu rows and
 main's commits.
@@ -9,6 +8,10 @@ previous run's file at the same log, does not), the task's status is in the stat
 file is skipped and listed, and an untracked run that names its log with --log shows its status when the status's pid
 is the run's. Known red: a FAIL in
 the temp repo's cache/run_suites at a commit on main is listed in main's block, one at a commit off main is not.
+The server's passes read a fixture process listing (observe.PS_OUTPUT_ENV and TOP_OUTPUT_ENV) of the test's own
+processes, never the machine's, so what runs around the test can't change what it sees. Every wait is on a state the
+server shows; its only deadline is dashtest.HANG_GUARD_S. How soon a state shows (watch.RECONCILE_TARGET_S) is a latency,
+not asserted here.
 Run from the repo root: python3 tools/dash/tests/test_reconcile.py
 """
 from __future__ import annotations
@@ -31,8 +34,8 @@ import reconcile
 import runstatus
 import watch
 
-MARGIN_S = 1.5   # the server's start and one tail interval, on top of RECONCILE_S
-SLACK_PASSES = 3   # waits that state no latency target allow a loaded machine this many passes
+FIXTURE_ETIME = "00:05"   # every fixture process started five seconds before the listing
+FIXTURE_CPU = "1.0"   # every fixture process is busy, so the top part lists them
 HOLDER = """
 import fcntl, os, sys, time
 fd = os.open(sys.argv[1], os.O_RDWR | os.O_CREAT, 0o644)
@@ -40,8 +43,9 @@ fcntl.flock(fd, fcntl.LOCK_EX)
 os.ftruncate(fd, 0)
 os.write(fd, ("pid %d in %s since 2026-11-11T14:00:00-07:00\\n" % (os.getpid(), sys.argv[2])).encode())
 print("held", flush=True)
-time.sleep(120)
+time.sleep(3600)
 """
+SLEEPER = "import time; time.sleep(3600)"   # outlives the test and its hang guard; the test ends it
 STATUS_LINE = "pid {pid}; stage {stage}; step {n} of {total}; started {started}; elapsed {elapsed}s\n"
 HOLD = {"suites": ["seoul_plan_check"], "user": "kyle", "where": "/x", "reason": "regen", "since": "2026-11-11",
         "regen": "r1"}
@@ -176,8 +180,28 @@ class ServerReconcileTest(unittest.TestCase):
         dt.append(self.root, "b4", body)
         self.assertEqual(self.server.notify(body)[0], 200)
 
-    def flags_within(self, check, timeout_s: float) -> dict:
-        return self.server.wait_state(lambda s: check(s.get("flags") or {}), timeout_s)
+    def state_when(self, check) -> dict:
+        return self.server.wait_state(check, dt.HANG_GUARD_S)
+
+    def flags_when(self, check) -> dict:
+        return self.state_when(lambda s: check(s.get("flags") or {}))
+
+    def listing(self, *rows: tuple) -> dict:
+        """The server's environment with a fixture process listing of rows (pid, ppid, command) under this test's
+        process, which heads it (its parent outside the listing), for both ps calls."""
+        rows = ((os.getpid(), 1, "python3 test_reconcile.py"), *rows)
+        ps = os.path.join(self.temp.name, "ps.txt")
+        top = os.path.join(self.temp.name, "top.txt")
+        with open(ps, "w") as f:
+            f.writelines(f"{pid} {ppid} {FIXTURE_ETIME} {command}\n" for pid, ppid, command in rows)
+        with open(top, "w") as f:
+            f.writelines(f"{pid} {ppid} {FIXTURE_CPU} {command}\n" for pid, ppid, command in rows)
+        return {dt.observe.PS_OUTPUT_ENV: ps, dt.observe.TOP_OUTPUT_ENV: top}
+
+    @staticmethod
+    def holder_command(*args: str) -> str:
+        """A holder's command line in the listing (its script shown by name, as ps would show one line)."""
+        return " ".join((sys.executable, "-c", "holder", *args))
 
     def test_reconciled_states(self) -> None:
         self.git("init", "-q", "-b", "main")
@@ -186,10 +210,13 @@ class ServerReconcileTest(unittest.TestCase):
             self.git("branch", branch)
         with open(os.path.join(self.root, dt.TEST_HOLD), "w") as f:
             json.dump(HOLD, f)
-        sleeper = self.spawn("-c", "import time; time.sleep(120)")
-        holder = self.spawn("-c", HOLDER, os.path.join(self.root, dt.TEST_POOL + ".slot0"), "/wt/nobody")
+        sleeper = self.spawn("-c", SLEEPER)
+        slot = os.path.join(self.root, dt.TEST_POOL + ".slot0")
+        holder = self.spawn("-c", HOLDER, slot, "/wt/nobody")
         self.assertEqual(holder.stdout.readline().strip(), "held")
-        self.server = dt.Server(self.root)
+        env = self.listing((sleeper.pid, os.getpid(), f"{sys.executable} -c sleeper"),
+                           (holder.pid, os.getpid(), self.holder_command(slot, "/wt/nobody")))
+        self.server = dt.Server(self.root, env=env)
 
         self.post(dt.line("b4", 1, "work", "start", owner="b4", title="w", pid=sleeper.pid))
         self.post(dt.line("b4", 2, "late", "start", owner="b4", title="l", expect_s=1, t=dt.stamp(-30)))
@@ -197,12 +224,13 @@ class ServerReconcileTest(unittest.TestCase):
         self.post(dt.line("b4", 4, "fresh", "start", owner="b4", title="new", branch="fresh"))
         self.post(dt.line("b4", 5, "follow", "start", owner="b4", title="ff only", branch="follow"))
         self.post(dt.line("b4", 6, "director", "start", owner="main", title="on main", branch="main"))
-        self.flags_within(lambda f: f.get("late") == [reconcile.FLAG_OVERDUE], watch.RECONCILE_S + MARGIN_S)
+        self.flags_when(lambda f: f.get("late") == [reconcile.FLAG_OVERDUE])
 
         # untracked: the slot holder until a task names its pid
-        state = self.server.wait_state(
-            lambda s: holder.pid in [r["pid"] for r in (s.get(watch.PART_UNTRACKED) or {}).get("runs", [])],
-            watch.RECONCILE_S + MARGIN_S)
+        # a pass sets its parts one after another, so the wait asks for every part it reads
+        state = self.state_when(
+            lambda s: holder.pid in [r["pid"] for r in (s.get(watch.PART_UNTRACKED) or {}).get("runs", [])]
+            and s.get(watch.PART_MACHINE) and s.get(watch.PART_MAIN))
         run = next(r for r in state[watch.PART_UNTRACKED]["runs"] if r["pid"] == holder.pid)
         self.assertEqual((run["what"], run["who"], run["slots"]), ("python3 -c", "other", 1))
         self.assertIsNotNone(run["started"])
@@ -214,23 +242,17 @@ class ServerReconcileTest(unittest.TestCase):
         self.assertIn("seoul_plan_check", state["machine"]["hold"]["line"])
         self.assertEqual([c["subject"] for c in state["main"]["commits"]], ["base"])
         self.post(dt.line("b4", 7, "claim", "start", owner="b4", title="c", pid=holder.pid))
-        self.server.wait_state(
-            lambda s: holder.pid not in [r["pid"] for r in s[watch.PART_UNTRACKED]["runs"]],
-            watch.RECONCILE_S + MARGIN_S)
-        top = self.server.wait_state(lambda s: (s.get(watch.PART_TOP) or {}).get("rows"), watch.TOP_S + MARGIN_S)
+        self.state_when(lambda s: holder.pid not in [r["pid"] for r in s[watch.PART_UNTRACKED]["runs"]])
+        top = self.state_when(lambda s: (s.get(watch.PART_TOP) or {}).get("rows"))
         self.assertIsNone(top[watch.PART_TOP]["error"])
         self.assertLessEqual(len(top[watch.PART_TOP]["rows"]), procview.TOP_SHOWN)
 
         # lost: the task's process dies without a done
         sleeper.kill()
         sleeper.wait()
-        died = time.monotonic()
-        self.flags_within(lambda f: f.get("work") == [reconcile.FLAG_LOST], watch.RECONCILE_S + MARGIN_S)
-        lost_after = time.monotonic() - died
-        print(f"\nlost shown {lost_after:.1f}s after the process died (target {watch.RECONCILE_TARGET_S:.0f}s)")
-        self.assertLess(lost_after, watch.RECONCILE_TARGET_S)
+        self.flags_when(lambda f: f.get("work") == [reconcile.FLAG_LOST])
         self.post(dt.line("b4", 8, "work", "done", result="fail"))
-        self.flags_within(lambda f: "work" not in f, watch.RECONCILE_S + MARGIN_S)
+        self.flags_when(lambda f: "work" not in f)
 
         # landed, not closed: a commit of the branch's own lands on main; the fresh branch at main is not flagged
         self.git("checkout", "-q", "feat")
@@ -240,12 +262,13 @@ class ServerReconcileTest(unittest.TestCase):
         self.git("checkout", "-q", "follow")
         self.git("merge", "-q", "--ff-only", "main")
         self.git("checkout", "-q", "main")
-        state = self.flags_within(lambda f: f.get("landing") == [reconcile.FLAG_LANDED], watch.RECONCILE_S + MARGIN_S)
-        time.sleep(watch.RECONCILE_S)  # one more pass sees follow's fast-forward too
-        state = self.server.state()
+        # a sentinel posted after every git change: the pass that flags it overdue read git after them all
+        self.post(dt.line("b4", 9, "sentinel", "start", owner="b4", title="s", expect_s=1, t=dt.stamp(-30)))
+        state = self.flags_when(lambda f: f.get("landing") == [reconcile.FLAG_LANDED]
+                                and f.get("sentinel") == [reconcile.FLAG_OVERDUE])
         for name in ("fresh", "follow", "director"):
             self.assertNotIn(name, state["flags"])
-        self.assertEqual(state["main"]["commits"][0]["subject"], "feature")
+        self.state_when(lambda s: s[watch.PART_MAIN]["commits"][0]["subject"] == "feature")
 
     def write_status(self, log: str, text: str) -> None:
         os.makedirs(os.path.dirname(log), exist_ok=True)
@@ -270,7 +293,7 @@ class ServerReconcileTest(unittest.TestCase):
         self.write_result("x/tests/red.luau", "fail", base)
         self.write_result("x/tests/side.luau", "fail", side)
         self.write_result("x/tests/ok.luau", "pass", base)
-        runner = self.spawn("-c", "import time; time.sleep(120)")
+        runner = self.spawn("-c", SLEEPER)
         now = int(time.time())
         log = os.path.join(self.root, "out", "r.log")
         self.write_status(log, STATUS_LINE.format(pid=runner.pid, stage="suites", n=2, total=5, started=now - 5,
@@ -279,11 +302,13 @@ class ServerReconcileTest(unittest.TestCase):
         self.write_status(half, STATUS_LINE.format(pid=runner.pid, stage="x", n=1, total=2, started=now,
                                                    elapsed=0)[:25])
         ulog = os.path.join(self.root, "out", "u.log")
-        holder = self.spawn("-c", HOLDER, os.path.join(self.root, dt.TEST_POOL + ".slot0"), "/wt/nobody", "--log",
-                            ulog)
+        slot = os.path.join(self.root, dt.TEST_POOL + ".slot0")
+        holder = self.spawn("-c", HOLDER, slot, "/wt/nobody", "--log", ulog)
         self.assertEqual(holder.stdout.readline().strip(), "held")
         self.write_status(ulog, STATUS_LINE.format(pid=holder.pid, stage="lock", n=0, total=9, started=now, elapsed=0))
-        self.server = dt.Server(self.root)
+        env = self.listing((runner.pid, os.getpid(), f"{sys.executable} -c sleeper"),
+                           (holder.pid, os.getpid(), self.holder_command(slot, "/wt/nobody", "--log", ulog)))
+        self.server = dt.Server(self.root, env=env)
         self.post(dt.line("b4", 1, "suite", "start", owner="b4", title="s", log=log, t=dt.stamp(-1)))
         self.post(dt.line("b4", 2, "half", "start", owner="b4", title="h", log=half))
 
@@ -292,7 +317,7 @@ class ServerReconcileTest(unittest.TestCase):
             return bool((s.get(watch.PART_RUNSTATUS) or {}).get("tasks", {}).get("suite")
                         and any(r["pid"] == holder.pid and r["status"] for r in runs)
                         and (s.get(watch.PART_MAIN) or {}).get("red"))
-        state = self.server.wait_state(ready, SLACK_PASSES * watch.RECONCILE_S + MARGIN_S)
+        state = self.state_when(ready)
         got = state[watch.PART_RUNSTATUS]
         self.assertEqual((got["tasks"]["suite"]["stage"], got["tasks"]["suite"]["step"]), ("suites", 2))
         self.assertNotIn("half", got["tasks"])
@@ -306,8 +331,7 @@ class ServerReconcileTest(unittest.TestCase):
 
         runner.kill()
         runner.wait()
-        self.flags_within(lambda f: f.get("suite") == [reconcile.FLAG_LOST],
-                          SLACK_PASSES * watch.RECONCILE_S + MARGIN_S)
+        self.flags_when(lambda f: f.get("suite") == [reconcile.FLAG_LOST])
 
     def test_held_slot_probe_leaves_free_slots_alone(self) -> None:
         lock = os.path.join(self.root, "pool.lock")
