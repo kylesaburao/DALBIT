@@ -147,8 +147,9 @@ docs/reviews/64-towers-review.md and an offline survey of the pages.
      `b6-64-item30-lifts`, and lobbies in the tower frame, sky-stop shells and ground cores to 88 on branch
      `b6-64-item30` (warm worktree k-bbq-roblox-b6-turn).
    - The two land together at the turn.
-4. **Checks (review finding 6):** check rows for the joint floor, the ground round each tower and a route from each exit
-   to its hall, with towers.walks, guards and interface-parity run.
+4. **Checks (review finding 6):** check rows for the joint floor, the ground round each tower, a route from each exit
+   to its hall and a route from each street entrance into its hall (the portals were glazed shut: collar-0-3-0's glass
+   uncut, fixed in 30.3), with towers.walks, guards and interface-parity run.
 5. **Fit-out builders (item 32) and b7 (item 31):** b6 lands one `Fitout` kind skeleton with a stub per package. b7's
    kinds glazing, garden_fit and trim are agreed. src/error.rs stays b6's.
 
