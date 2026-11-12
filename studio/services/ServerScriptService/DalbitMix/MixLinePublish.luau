@@ -31,6 +31,7 @@ local function writeStrip(config: Instance, strip: MixLineView.Strip)
 	write(config, Strip.Result, strip.result)
 	write(config, Strip.ResultEndsAt, strip.resultEndsAt)
 	write(config, Strip.Played, strip.played)
+	write(config, Strip.CapEndsAt, strip.capEndsAt)
 end
 
 local function writeMine(player: Instance, mine: MixLineView.Mine?)
