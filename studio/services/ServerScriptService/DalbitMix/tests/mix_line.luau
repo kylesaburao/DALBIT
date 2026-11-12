@@ -19,6 +19,8 @@ local Action = MixLineNames.Action
 local CHIP, WORD = "ChipId", "ChipWord"
 local RENEW_OK, RENEW_REFUSED = "ok", "refused"
 local OUTCOMES = { Completed = "Completed", Forfeit = "Forfeit", Left = "Left" }
+-- the stub shift book's MOON for a SHIFT and a JOB: any distinct numbers, so the card's pay is seen to come from deps.pay
+local PAY = { shift = 40, job = 7 }
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
@@ -47,6 +49,7 @@ type Rig = {
 	clock: { now: number },
 	locked: { [number]: boolean },
 	refuseSeat: { [number]: boolean },
+	refuseJob: { [number]: boolean },
 	onAir: { deck: string? },
 	tracks: { [string]: string },
 	near: { [number]: boolean },
@@ -69,6 +72,7 @@ local function newRig(renewMode: string?): Rig
 	local clock = { now = 1000 }
 	local locked: { [number]: boolean } = {}
 	local refuseSeat: { [number]: boolean } = {}
+	local refuseJob: { [number]: boolean } = {}
 	local onAir: { deck: string? } = { deck = nil }
 	local tracks: { [string]: string } = {}
 	local near: { [number]: boolean } = {}
@@ -130,7 +134,7 @@ local function newRig(renewMode: string?): Rig
 			end,
 			job = function(id)
 				note("job:" .. id)
-				return true
+				return refuseJob[id] ~= true
 			end,
 			busy = function(id)
 				note("busy:" .. id)
@@ -147,6 +151,7 @@ local function newRig(renewMode: string?): Rig
 				else nil,
 		},
 		outcomes = OUTCOMES,
+		pay = PAY,
 		chipId = CHIP,
 		lineWord = WORD,
 		now = function()
@@ -184,6 +189,7 @@ local function newRig(renewMode: string?): Rig
 		clock = clock,
 		locked = locked,
 		refuseSeat = refuseSeat,
+		refuseJob = refuseJob,
 		onAir = onAir,
 		tracks = tracks,
 		near = near,
@@ -370,7 +376,7 @@ test(
 	end
 )
 
-test("a turn left before all songs counted pays no SHIFT and no set", function()
+test("a turn left before all songs counted pays no SHIFT and no set, and its card reads LEFT EARLY", function()
 	local rig = newRig()
 	seatDj(rig, 1)
 	rig.line.onRated(Deck.A, Rating.Clean, { 1 })
@@ -378,7 +384,45 @@ test("a turn left before all songs counted pays no SHIFT and no set", function()
 	rig.line.leaveDecks(1)
 	eq(count(rig.log, "unseat:1:" .. WORD .. ":Left"), 1, "unseated as Left")
 	eq(count(rig.log, "bump:1:" .. MixLineNames.Stat.GreatSets), 0, "no greatSets for a part set")
-	eq(rig.strip.mine[1] == nil or rig.strip.mine[1].setWord == nil, true, "a turn left early shows no set word")
+	local card = rig.strip.mine[1]
+	eq(card ~= nil and card.setWord, MixNames.Words.LeftEarly, "a turn left early shows LEFT EARLY")
+	eq(card.setOutcome, MixLineNames.Outcome.Left, "its outcome")
+	eq(card.setShift, 0, "no SHIFT")
+	eq(card.setJobs, PAY.job, "the one clean blend's JOB")
+	eq(card.setGrades, nil, "no grades on a turn left early")
+	eq(card.setWordEndsAt, rig.clock.now + MixLineConfig.SetWord.Seconds, "the card's window")
+end)
+
+test("a completed turn's card carries its grades in order, the SHIFT and the JOBS it paid (BC-CARDS-1)", function()
+	local rig = newRig()
+	seatDj(rig, 1)
+	rig.line.setInHall(2, true)
+	rig.line.join(2)
+	rig.line.onRated(Deck.A, Rating.Clean, { 1 })
+	rig.line.onRated(Deck.B, Rating.Smooth, { 1 })
+	rig.line.onRated(Deck.A, Rating.Rough, { 1 })
+	for _ = 1, Turns.Songs do
+		playSong(rig, Deck.A)
+	end
+	rig.line.takeDecks(2)
+	rig.line.onLouder(Deck.B)
+	local card = rig.strip.mine[1]
+	local sep = MixNames.Words.GradeSeparator
+	eq(card.setWord, MixNames.SetWord.SetDone, "the set word")
+	eq(card.setOutcome, MixLineNames.Outcome.Completed, "its outcome")
+	eq(card.setGrades, Rating.Clean .. sep .. Rating.Smooth .. sep .. Rating.Rough, "the grades in the order they came")
+	eq(card.setShift, PAY.shift, "SHIFT paid")
+	eq(card.setJobs, 2 * PAY.job, "two JOBs: the clean and the smooth blend")
+	eq(card.barEndsAt, nil, "no bar")
+end)
+
+test("a JOB the shift book refuses shows no pay for it on the card", function()
+	local rig = newRig()
+	rig.refuseJob[1] = true
+	seatDj(rig, 1)
+	rig.line.onRated(Deck.A, Rating.Clean, { 1 })
+	rig.line.leaveDecks(1)
+	eq(rig.strip.mine[1].setJobs, 0, "a refused JOB pays nothing")
 end)
 
 test("a rough blend makes the set SET DONE: Completed but no bump", function()
@@ -428,6 +472,11 @@ test("a passed vote unseats Forfeit, bars the DJ, fades to the house and shows D
 	rig.line.join(1)
 	eq(rig.line.actionOf(1), MixLineNames.Action.Join, "barred: rejoining does nothing")
 	eq(rig.strip.mine[1] == nil or rig.strip.mine[1].state == nil, true, "not in the line")
+	local card = rig.strip.mine[1]
+	eq(card.setWord, MixNames.Words.Skipped, "the skipped DJ's card reads SKIPPED")
+	eq(card.setOutcome, MixLineNames.Outcome.Forfeit, "its outcome")
+	eq(card.setShift, 0, "no SHIFT")
+	eq(card.barEndsAt, rig.clock.now + VoteCfg.BarSeconds, "the bar's end, for DJ LINE BACK IN")
 end)
 
 test("a vote that runs out shows VOTE FAILED and leaves the DJ on", function()

@@ -261,6 +261,7 @@ line = MixLine.new({
 	decks = decks,
 	hooks = hooks,
 	outcomes = DeckHooks.Outcome,
+	pay = { shift = Kit.Profile.Earn.Shift, job = Kit.Profile.Earn.Job },
 	chipId = lineChip.id,
 	lineWord = lineChip.word,
 	now = function()
