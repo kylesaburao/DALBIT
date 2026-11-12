@@ -32,7 +32,8 @@ fn wrappers(path: &str) -> Option<String> {
 
 fn pick(paths: &[&str]) -> Selection {
     let paths: Vec<String> = paths.iter().map(|path| (*path).to_owned()).collect();
-    select(&workspace(), &paths, wrappers)
+    // No base text: a manifest or lock change can't be shown to only add crates (tests/additive.rs reads them).
+    select(&workspace(), &paths, wrappers, |_| None)
 }
 
 fn set(names: &[&str]) -> BTreeSet<String> {
@@ -126,18 +127,19 @@ fn workspace_wide_files_test_everything() {
     assert_eq!(
         selection,
         Selection::Everything {
-            reason: "Cargo.lock changed".to_owned()
+            reason: "Cargo.lock changed: its base or working tree text can't be read".to_owned()
         }
     );
-    assert_eq!(selection.line(), "testing everything (Cargo.lock changed)");
+    assert_eq!(
+        selection.line(),
+        "testing everything (Cargo.lock changed: its base or working tree text can't be read)"
+    );
     assert_eq!(selection.test_args(), ["--workspace"]);
     for file in EVERYTHING_FILES {
-        assert_eq!(
-            pick(&[file]),
-            Selection::Everything {
-                reason: format!("{file} changed")
-            }
-        );
+        let Selection::Everything { reason } = pick(&[file]) else {
+            panic!("{file} didn't test everything")
+        };
+        assert!(reason.starts_with(&format!("{file} changed")), "{reason}");
     }
     assert_eq!(
         pick(&["check.sh", "Cargo.toml", "check.sh"]),

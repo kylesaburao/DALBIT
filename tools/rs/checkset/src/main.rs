@@ -8,7 +8,9 @@
 //! none when no crate changed, `--workspace` for everything, else `-p` and a crate's name per crate. The changed paths
 //! are the workspace's in `git diff --name-only --no-renames <base>...HEAD`, its uncommitted changes against HEAD and
 //! its untracked files (gitignored ones left out). The base is `CHECK_BASE` when set, else the merge-base of HEAD and
-//! origin/main; with no merge-base it tests everything. `--all` tests everything. A stop is one
+//! origin/main; with no merge-base it tests everything. When the workspace's `Cargo.toml` or `Cargo.lock` changed, their
+//! base text is read with `git show` at the merge-base of the base and HEAD (the point the change is diffed from) and
+//! their new text from the working tree. `--all` tests everything. A stop is one
 //! `checkset: error: <reason>` line on stderr, exit 1, or 2 for a bad command line.
 
 use std::env;
@@ -17,6 +19,7 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::process::{self, Command};
 
+use checkset::additive::Versions;
 use checkset::error::Error;
 use checkset::metadata::{self, Workspace};
 use checkset::select::{ALL_REASON, Selection, select};
@@ -39,6 +42,10 @@ const DIFF_ARGS: [&str; 4] = ["diff", "--name-only", "--no-renames", "--relative
 const UNTRACKED_ARGS: [&str; 3] = ["ls-files", "--others", "--exclude-standard"];
 /// git's subcommand for the merge-base.
 const MERGE_BASE: &str = "merge-base";
+/// git's subcommand for a file's text at a commit.
+const SHOW: &str = "show";
+/// Makes a `git show` path relative to the current folder (`<rev>:./<path>`).
+const HERE: &str = "./";
 /// The commit the uncommitted changes are diffed against.
 const HEAD: &str = "HEAD";
 /// The prefix of the reason when there is no merge-base.
@@ -86,9 +93,20 @@ fn run(args: &[String]) -> Result<Selection, Error> {
     };
     let changed = changed(&workspace, &base)?;
     let root = Path::new(&workspace.root);
-    Ok(select(&workspace, &changed, |path| {
-        fs::read_to_string(root.join(path)).ok()
-    }))
+    Ok(select(
+        &workspace,
+        &changed,
+        |path| fs::read_to_string(root.join(path)).ok(),
+        |path| versions(&workspace, &base, path),
+    ))
+}
+
+/// A workspace file's text at the merge-base of `base` and HEAD, and in the working tree; None when either is missing.
+fn versions(workspace: &Workspace, base: &str, path: &str) -> Option<Versions> {
+    let fork = output(git(workspace).args([MERGE_BASE, base, HEAD])).ok()?;
+    let old = output(git(workspace).arg(SHOW).arg(format!("{}:{HERE}{path}", fork.trim()))).ok()?;
+    let new = fs::read_to_string(Path::new(&workspace.root).join(path)).ok()?;
+    Some(Versions { old, new })
 }
 
 /// `CHECK_BASE`, else HEAD's merge-base with origin/main, or None when there is none.

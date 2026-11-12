@@ -28,6 +28,11 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
   - `check.sh: testing everything (<reason>)` runs `cargo test --workspace`: with `--all`, when there is no
     merge-base, or when a workspace-wide file changed (`Cargo.lock`, `rust-toolchain.toml`, the workspace's
     `Cargo.toml`, `rustfmt.toml`, `clippy.toml` or `check.sh`).
+  - **Added crates** are the exception: when the workspace's `Cargo.toml` and `Cargo.lock` change only by added
+    `members` entries and added `[[package]]` tables (read structurally, base at the merge-base against the working
+    tree), the added crates count as changed. Any other change to them (a version, source, checksum or dependency
+    list of an existing package, a removed member, a profile, a workspace dependency, lints) or a file the strict
+    reader can't parse tests everything, with the reason after the file names.
   - `check.sh: testing nothing (no crate changed)` runs no test: a change only to this README, a wrapper naming no
     crate or files outside the workspace.
 
