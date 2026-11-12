@@ -13,6 +13,19 @@
 --                               face and ring (a role with no face or ring keeps none)
 --   ButtonRoles.filled(tokens) -> boolean     whether a role's face is solid (Primary, SpendMain, RobuxMain): a view's
 --                               main action
+-- The house Button (brief 61 item 179; docs/ui-spec/moonlight-hud/components.md section 3): six roles, one height, four
+-- widths.
+--   ButtonRoles.Roles           the six roles a Button takes (HudNames.Role), in components.md's order
+--   ButtonRoles.look(role, main?) -> HudNames.ButtonRole   the look a role draws: Spend and Robux with `main` are filled
+--                               (SpendMain, RobuxMain), without it their full ring with words in its colour (SpendRing,
+--                               RobuxRing, item 179.3); every other role is its own look (Primary is always filled)
+--   ButtonRoles.looks(buttons) -> { HudNames.ButtonRole }   the looks of a view's buttons ({ role, main? } each), for
+--                               oneFilled
+--   ButtonRoles.width(width, sizes, wordsPx) -> px   a Button's width (HudNames.Width): Stack the StackWidth, Half the
+--                               stack less RowGap, halved, Row the RowActionWidth, Fit its words' px plus ChipPaddingX
+--                               each side and never under ButtonHeight (wordsPx is read for Fit only)
+--   ButtonRoles.faceHeight(sizes, compact?) -> px   a Button's face: ButtonHeight, or ButtonCompactHeight when compact
+--                               (inside a SlotPill only, item 179.1); its hit box is ButtonHeight either way
 --   ButtonRoles.oneFilled(roles, tokensOf) -> boolean   whether the buttons of a view (their roles, tokensOf reading a
 --                               role's tokens) hold at most one filled button (note n1: never two)
 --   ButtonRoles.focusFill(tokens, tint) -> transparency   the gamepad focus ring's fill: `tint` (Kit.Display's
@@ -53,6 +66,20 @@ export type Paint = {
 	ringTransparency: number,
 }
 
+-- a Button's sizes, px at ReferenceHeight (Kit.Display's ButtonHeight, ButtonCompactHeight, StackWidth, RowGap,
+-- RowActionWidth and ChipPaddingX)
+export type Sizes = {
+	buttonHeight: number,
+	compactHeight: number,
+	stackWidth: number,
+	rowGap: number,
+	rowActionWidth: number,
+	chipPaddingX: number,
+}
+
+-- a button of a view, as oneFilled counts it
+export type Choice = { role: HudNames.Role, main: boolean? }
+
 local Token = table.freeze({
 	Fill = "Fill",
 	FillTransparency = "FillTransparency",
@@ -83,6 +110,60 @@ local LIST: { HudNames.ButtonRole } = {
 	Role.RobuxRing,
 }
 ButtonRoles.List = table.freeze(LIST)
+
+local House = HudNames.Role
+local ROLES: { HudNames.Role } =
+	{ House.Primary, House.Secondary, House.Tertiary, House.Spend, House.Robux, House.Danger }
+ButtonRoles.Roles = table.freeze(ROLES)
+
+-- each role's look, and the look of the roles `main` fills
+local LOOK: { [HudNames.Role]: HudNames.ButtonRole } = table.freeze({
+	[House.Primary] = Role.Primary,
+	[House.Secondary] = Role.Secondary,
+	[House.Tertiary] = Role.Tertiary,
+	[House.Spend] = Role.SpendRing,
+	[House.Robux] = Role.RobuxRing,
+	[House.Danger] = Role.Danger,
+})
+local MAIN_LOOK: { [HudNames.Role]: HudNames.ButtonRole } = table.freeze({
+	[House.Spend] = Role.SpendMain,
+	[House.Robux] = Role.RobuxMain,
+})
+
+function ButtonRoles.look(role: HudNames.Role, main: boolean?): HudNames.ButtonRole
+	if main == true then
+		local filled: HudNames.ButtonRole? = MAIN_LOOK[role]
+		if filled ~= nil then
+			return filled
+		end
+	end
+	return LOOK[role]
+end
+
+function ButtonRoles.looks(buttons: { Choice }): { HudNames.ButtonRole }
+	local out: { HudNames.ButtonRole } = {}
+	for _, b: Choice in buttons do
+		table.insert(out, ButtonRoles.look(b.role, b.main))
+	end
+	return out
+end
+
+local Width = HudNames.Width
+
+function ButtonRoles.width(width: HudNames.Width, sizes: Sizes, wordsPx: number): number
+	if width == Width.Stack then
+		return sizes.stackWidth
+	elseif width == Width.Half then
+		return (sizes.stackWidth - sizes.rowGap) / 2
+	elseif width == Width.Row then
+		return sizes.rowActionWidth
+	end
+	return math.max(wordsPx + 2 * sizes.chipPaddingX, sizes.buttonHeight)
+end
+
+function ButtonRoles.faceHeight(sizes: Sizes, compact: boolean?): number
+	return if compact == true then sizes.compactHeight else sizes.buttonHeight
+end
 
 function ButtonRoles.attr(role: HudNames.ButtonRole, token: string): string
 	return PREFIX .. role .. token

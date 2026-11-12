@@ -13,6 +13,8 @@
 --   HudLook.stroke(gui, colour, transparency, width) -> UIStroke round gui's border (never round its text)
 --   HudLook.role(role) -> ButtonRoles.Tokens: a button role's tokens (HudNames.ButtonRole; Kit.Display's
 --                              Button<Role><Token>, named by ButtonRoles.attr)
+--   HudLook.tier(tier) -> HudTypes.TierLook: a text tier's (HudNames.Tier) text size name and text role at full strength
+--                              (Kit.Display's Tier<Name>Size and Tier<Name>Role)
 --   HudLook.iconPx(size) -> px: an icon size (HudNames.IconSize: S IconSmall, M IconMedium, Default IconRegular,
 --                              L IconLarge) or a px number as it is
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudLook. Mirror of studio/player/client/HudLook.luau in the project
@@ -21,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ButtonRoles = require("./ButtonRoles")
 local HudNames = require("./HudNames")
+local HudTypes = require("./HudTypes")
 local PlayerNames = require("./PlayerNames")
 
 -- the shared PlaceNames' type from its static path; the runtime require below waits for it by name
@@ -141,6 +144,22 @@ HudLook.Name = table.freeze({
 	BreathePeriod = "BreathePeriod",
 	PulsePeriod = "PulsePeriod",
 	PendingPulsePeriod = "PendingPulsePeriod",
+	-- the component hierarchy (brief 61 item 179; components.md sections 1 and 8): one Button height and its compact
+	-- face, the stack and pane widths, the Bar's height, the spacing ladder's ends, the panel scale floor, the motion
+	ButtonHeight = "ButtonHeight",
+	ButtonCompactHeight = "ButtonCompactHeight",
+	StackWidth = "StackWidth",
+	PaneWidth = "PaneWidth",
+	SlotBarHeight = "SlotBarHeight",
+	TightGap = "TightGap",
+	BlockGap = "BlockGap",
+	PanelMinScale = "PanelMinScale",
+	PendingDelay = "PendingDelay",
+	ConfirmGuard = "ConfirmGuard",
+	TextTiers = "TextTiers",
+	LabelTextSize = "LabelTextSize",
+	MessageTextSize = "MessageTextSize",
+	ControlTextSize = "ControlTextSize",
 })
 
 -- an attribute's value, or an error naming it when Kit.Display lacks it or holds another type
@@ -188,6 +207,37 @@ function HudLook.role(role: HudNames.ButtonRole): ButtonRoles.Tokens
 		focus = HudLook.color(at(T.Focus)),
 		height = HudLook.number(at(T.Height)),
 	}
+end
+
+-- a text tier's attributes: Tier<Name>Size (a text size name) and Tier<Name>Role (a text role)
+local TIER = table.freeze({ Prefix = "Tier", Size = "Size", Role = "Role" })
+
+-- each text size name and text role by its string, so a Kit.Display value is checked against HudNames
+local SizeName, TextRole = HudNames.TextSizeName, HudNames.TextRole
+local SIZE_LIST: { HudNames.TextSizeName } =
+	{ SizeName.Chip, SizeName.Label, SizeName.Title, SizeName.Message, SizeName.Control }
+local ROLE_LIST: { HudNames.TextRole } =
+	{ TextRole.Primary, TextRole.Secondary, TextRole.Disabled, TextRole.Inverted, TextRole.Brass, TextRole.Robux }
+local SIZE_NAMES: { [string]: HudNames.TextSizeName } = {}
+for _, name: HudNames.TextSizeName in SIZE_LIST do
+	SIZE_NAMES[name] = name
+end
+local TEXT_ROLES: { [string]: HudNames.TextRole } = {}
+for _, name: HudNames.TextRole in ROLE_LIST do
+	TEXT_ROLES[name] = name
+end
+table.freeze(SIZE_NAMES)
+table.freeze(TEXT_ROLES)
+
+function HudLook.tier(tier: HudNames.Tier): HudTypes.TierLook
+	local name = TIER.Prefix .. tier
+	local sizeValue, roleValue = HudLook.text(name .. TIER.Size), HudLook.text(name .. TIER.Role)
+	local size: HudNames.TextSizeName?, role: HudNames.TextRole? = SIZE_NAMES[sizeValue], TEXT_ROLES[roleValue]
+	if size ~= nil and role ~= nil then
+		local look: HudTypes.TierLook = { size = size, role = role }
+		return look
+	end
+	error("HudLook: Kit.Display's tier " .. tier .. " has no text size " .. sizeValue .. " or role " .. roleValue)
 end
 
 -- a fully round corner: half the shorter side (UDim's scale is a share of it)
