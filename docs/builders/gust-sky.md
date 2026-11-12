@@ -20,7 +20,7 @@ fully detailed at the level of furniture and construction detail as the moonligh
 - **Live:** nothing of mine. MOONLIGHT 397,491 parts; the storey holds the 37-part lift lobby and 2 Lights.
 - **Plan:** see the plan's section 6 for the parts, Lights and share asked for, and section 2 for the departures (D0
   the junction keep-out, D1 doorways to the ring, D2 one level, D3 signs, D4 lamps), each waiting on the user's word.
-- **Waiting on:** the director's release of the build; the user's answers to D0 to D4; b6's skeleton, the lobby
+- **Waiting on:** the director's release of the build; the user's answers to D0 to D4 (D1 after b6 confirms its trees' headroom); b6's skeleton, the lobby
   mouth's side and the shell's size after item 30.3, and whether the ring's edge guard runs the whole perimeter.
 - **Agreed with b6 (by message):** the `Fitout` kind and one element per zone; rows carry box, wedge, cylinder and
   ball parts, collide, seat and shadow flags and Lights; no SurfaceGui rows today; existing Kit finishes only; if D1
