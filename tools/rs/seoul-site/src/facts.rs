@@ -276,6 +276,50 @@ pub struct Lost {
     pub why: String,
 }
 
+/// One kerb strip `site.frames.main` laid round an owner (`Out.frames`): what the checks read.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct KerbFrame {
+    /// The owner it frames (`s5 ramp`, `s5 <opening>`, a head's name).
+    pub owner: String,
+    /// The side (0 west, 1 south, 2 east, 3 north).
+    pub side: u8,
+    /// The strip, `(cx, cy, hu, hv, yaw)` as the Python's rect tuple.
+    pub rect: [f64; 5],
+}
+
+/// A top's kind (`Out.surfaces`' tags, `names::rows::finish::SURF_*`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Surface {
+    /// Flush with the paving (`SURF_PAVE`).
+    Pave,
+    /// An overlay's top (`SURF_OVER`).
+    Over,
+    /// The lawn's top (`SURF_LAWN`).
+    Lawn,
+}
+
+impl Surface {
+    /// Its Python name.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        use crate::names::rows::finish::{SURF_LAWN, SURF_OVER, SURF_PAVE};
+        match self {
+            Self::Pave => SURF_PAVE,
+            Self::Over => SURF_OVER,
+            Self::Lawn => SURF_LAWN,
+        }
+    }
+}
+
+/// A walkable or planted top a fill laid (`Out.surfaces`): what the checks and the pieces read.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Top {
+    /// The part's plan rect, `(cx, cy, hu, hv, yaw)` as the Python's rect tuple.
+    pub rect: [f64; 5],
+    /// Its kind.
+    pub surface: Surface,
+}
+
 /// What a fill or piece node exports besides its rows and keep-outs.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct FillFacts {
@@ -287,4 +331,11 @@ pub struct FillFacts {
     pub lost: Vec<Lost>,
     /// The yard link's x where the service heads' paths meet it (`s.yard_link_x`; set by `site.footpath.yard` only).
     pub yard_link_x: Option<f64>,
+    /// The kerb strips round the ramp, Below's openings and the heads (set by `site.frames.main` only).
+    pub frames: Vec<KerbFrame>,
+    /// Its walkable and planted tops, in lay order (`Out.surfaces`).
+    pub tops: Vec<Top>,
+    /// The plan rects of its solid pieces that close the site from below (`Out.bases`: beds, the lawn, solid
+    /// overlays), `(cx, cy, hu, hv, yaw)`, in lay order.
+    pub bases: Vec<[f64; 5]>,
 }

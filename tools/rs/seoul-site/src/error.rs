@@ -39,6 +39,8 @@ pub enum SiteError {
     Graph(graph::GraphError),
     /// The code hash didn't parse.
     Cache(cache::CacheError),
+    /// A plan polygon was degenerate.
+    Poly(poly::PolyError),
 }
 
 impl fmt::Display for SiteError {
@@ -55,6 +57,7 @@ impl fmt::Display for SiteError {
             Self::KeepOut(e) => write!(f, "keep-out: {e}"),
             Self::Graph(e) => write!(f, "graph: {e}"),
             Self::Cache(e) => write!(f, "cache: {e}"),
+            Self::Poly(e) => write!(f, "poly: {e}"),
         }
     }
 }
@@ -88,6 +91,12 @@ impl From<graph::GraphError> for SiteError {
 impl From<cache::CacheError> for SiteError {
     fn from(e: cache::CacheError) -> Self {
         Self::Cache(e)
+    }
+}
+
+impl From<poly::PolyError> for SiteError {
+    fn from(e: poly::PolyError) -> Self {
+        Self::Poly(e)
     }
 }
 
