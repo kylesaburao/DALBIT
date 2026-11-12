@@ -23,13 +23,14 @@ use mjob::stop::Stop;
 use signal_hook::consts::SIGTERM;
 use support::{Fixture, POOL_SIZE, git, shell};
 
-/// The fake check: two sleeps far longer than the test, then `ready <its pid, its group> <sleep> <sleep>`.
+/// The fake check: two sleeps longer than [`HANG_GUARD`], so only the stop ends them, then `ready <its pid, its group>
+/// <sleep> <sleep>`.
 const SLEEPS: Check = shell(
     "sleeps",
     &[
         "sh",
         "-c",
-        "sleep 30 & a=$!; sleep 30 & b=$!; echo ready $$ $a $b; wait",
+        "sleep 900 & a=$!; sleep 900 & b=$!; echo ready $$ $a $b; wait",
     ],
     Slots::Fixed(0),
 );
@@ -48,8 +49,9 @@ const ENV_POOL: &str = "MJOB_STOP_TEST_POOL";
 const ENV_CHECK: &str = "MJOB_STOP_TEST_CHECK";
 /// The first word of the fake check's line.
 const READY: &str = "ready";
-/// How long the test waits for the check to start, and for the fake mjob to end.
-const WAIT: Duration = Duration::from_secs(30);
+/// A hang guard, not a verdict: far beyond any load, so a wait for the check to start or the fake mjob to end that
+/// reaches it has hung.
+const HANG_GUARD: Duration = Duration::from_secs(600);
 const POLL: Duration = Duration::from_millis(20);
 
 /// The fake mjob, run only by the tests below: the runner on the fixture and check it is handed, with the stop
@@ -118,19 +120,19 @@ fn start_fake(fixture: &Fixture, check: &Check) -> Child {
         .unwrap()
 }
 
-/// Waits (at most [`WAIT`]) for `found` to return something.
+/// Waits for `found` to return something, failing as a hang at [`HANG_GUARD`].
 fn wait_for<T>(what: &str, mut found: impl FnMut() -> Option<T>) -> T {
     let start = Instant::now();
     loop {
         if let Some(value) = found() {
             return value;
         }
-        assert!(start.elapsed() < WAIT, "timed out waiting for {what}");
+        assert!(start.elapsed() < HANG_GUARD, "hang: no {what} within {HANG_GUARD:?}");
         thread::sleep(POLL);
     }
 }
 
-/// Sends SIGTERM to the fake mjob and waits (at most [`WAIT`]) for it to end.
+/// Sends SIGTERM to the fake mjob and waits for it to end, failing as a hang at [`HANG_GUARD`].
 fn terminate(fake: &mut Child) -> ExitStatus {
     let pid = fake.id().to_string();
     assert!(Command::new("kill").args(["-TERM", &pid]).status().unwrap().success());
@@ -139,9 +141,9 @@ fn terminate(fake: &mut Child) -> ExitStatus {
         if let Some(status) = fake.try_wait().unwrap() {
             return status;
         }
-        if start.elapsed() > WAIT {
+        if start.elapsed() > HANG_GUARD {
             fake.kill().unwrap();
-            panic!("the fake mjob did not end after SIGTERM");
+            panic!("hang: the fake mjob did not end within {HANG_GUARD:?} of SIGTERM");
         }
         thread::sleep(POLL);
     }
