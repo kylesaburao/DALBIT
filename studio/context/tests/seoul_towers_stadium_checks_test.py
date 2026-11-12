@@ -116,9 +116,9 @@ def check_seat_classes():
 
 
 def check_drum_passage():
-    """Catches the drum passage (the lobby's joint roof and glazing, brief 64 item 21: it stays on the drum side) failing
-    the volume line in the drum under the drum's top, or let off over it; another lobby role in the drum let off; the
-    passage let off the rig line."""
+    """Catches the drum passage (the lobby's joint roof and glazing, brief 64 item 21: it stays on the drum side)
+    failing the volume line in the drum under the drum's top, or let off over it; another lobby role in the drum let
+    off; the passage let off the rig line."""
     under = DRUM_TOP - SIZE
     passage = ["house.skyscrapers.%s.001" % role for role in SC.DRUM_PASSAGE_ROLES]
     in_drum = run([row(0.0, 0.0, under, source=src) for src in passage])[0][0]
