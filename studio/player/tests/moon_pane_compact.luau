@@ -190,49 +190,39 @@ test("compact GIFT TO (PhoneGift): the mini item row, the recipients only", func
 	eq(compactView(gat()).mini, false, "browse keeps its preview")
 end)
 
--- the phone's body room against the view's stack (the preview, the item's row, the rows), RowGap apart; the confirm
--- stands in the highlight box (RowGap inside its top and bottom). Browse fits the phone boards' screen; the rest is
--- printed for the builder (the pane scrolls past its lane, R2-1)
-test("the phone fit: browse fits 844 x 390", function()
-	local gap = D.RowGap
-	local box = function(rows: { number }): number
-		return MoonPaneCompact.stack(rows, gap) + 2 * gap
-	end
-	local question, user = D.LabelHeight, D.ChipTextSize + D.LabelHeight
-	local stacks: { { name: string, preview: number, rows: { number } } } = {
-		{ name = "browse", preview = T.PhonePreviewHeight, rows = { D.MainButtonHeight } },
-		{
-			name = "confirm",
-			preview = T.PhoneConfirmPreviewHeight,
-			rows = { box({ question, D.LabelHeight, D.MainButtonHeight }) },
-		},
-		{
-			name = "gift confirm",
-			preview = T.PhoneGiftConfirmPreviewHeight,
-			rows = { box({ user, D.LabelHeight, D.MainButtonHeight }) },
-		},
-	}
+-- brief 61 item 168.1: the compact chrome is the board's 86 px (the 50 px header, one 8 px gap), so the phone bodies
+-- are 239 (844 x 390) and 229 (667 x 375)
+test("the compact chrome: 86 px, bodies 239 and 229", function()
+	eq(T.CompactChrome, 86, "CompactChrome")
+	eq(T.CompactHeaderHeight, 50, "CompactHeaderHeight: the compact tab track's")
+	eq(bodyOf(390, PHONE), 239, "844 x 390")
+	eq(bodyOf(375, SMALL), 229, "667 x 375")
+end)
+
+-- brief 61 item 168.2: a spend confirm never scrolls; where the three-row confirm doesn't fit the phone body it drops
+-- the item preview, never a row. Browse keeps its 124 px preview and fits. The table is printed for the builder
+test("the phone fit: browse fits with its preview; a confirm fits, its preview dropped where it must", function()
+	local gat2 = gat()
 	local screens = { { name = "844x390", room = bodyOf(390, PHONE) }, { name = "667x375", room = bodyOf(375, SMALL) } }
-	for _, s in stacks do
-		local heights = { s.preview, T.CompactItemRowHeight }
-		for _, r in s.rows do
-			table.insert(heights, r)
-		end
-		local need = MoonPaneCompact.stack(heights, gap)
+	local cases: { { name: string, phase: MoonPaneRules.Phase?, spend: boolean } } = {
+		{ name = "browse", phase = nil, spend = false },
+		{ name = "confirm", phase = PHASE.Confirm, spend = true },
+		{ name = "gift confirm", phase = PHASE.GiftConfirm, spend = true },
+	}
+	for _, c in cases do
+		local v = compactView(gat2, c.phase)
+		local below = MoonPaneCompact.bodyHeight(v, T, D)
 		for _, screen in screens do
+			local want = MoonPaneCompact.previewHeight(KIND.Item, v.phase, ROOM.Phone, T)
+			local h = MoonPaneCompact.fitPreview(want, below, screen.room, v.phase, D.RowGap)
+			local need = below + (if h > 0 then h + D.RowGap else 0)
 			print(
-				string.format(
-					"  FIT %-12s %s: needs %d of %d (%+d)",
-					s.name,
-					screen.name,
-					need,
-					screen.room,
-					screen.room - need
-				)
+				string.format("  FIT %-12s %s: preview %d, needs %d of %d", c.name, screen.name, h, need, screen.room)
 			)
-		end
-		if s.name == "browse" then
-			eq(need <= screens[1].room, true, "browse fits 844 x 390")
+			eq(need <= screen.room, true, c.name .. " fits " .. screen.name)
+			if not c.spend then
+				eq(h, BOARD.phone, c.name .. " keeps its preview at " .. screen.name)
+			end
 		end
 	end
 end)

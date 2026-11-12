@@ -13272,11 +13272,10 @@ do
 	-- the wide panel's frame round its body, reference px: its padding, the header and the edge line's row
 	V.PanelChrome = 2 * D.PanelPadding + V.HeaderHeight + 2 * V.PaneGap
 	-- the compact panel's tighter spacing (the phone and Tablet boards, device px): its padding, the gap before the
-	-- tab track, each tab's side padding, and its frame round its body
+	-- tab track and each tab's side padding (its frame round its body, CompactChrome, follows the compact track's)
 	V.CompactPadding = 3 * U
 	V.CompactHeaderGap = 3 * U
 	V.CompactTabPaddingX = D.RowGap
-	V.CompactChrome = 2 * V.CompactPadding + V.HeaderHeight + 2 * V.PaneGap
 	-- a gamepad's keys while the panel is open (the Focus board): LB and RB step through the tabs, B closes
 	V.TabBackKey = "ButtonL1"
 	V.TabNextKey = "ButtonR1"
@@ -13303,6 +13302,10 @@ do
 	-- a hairline line (the track's height HudLayout.tabsHeight's)
 	V.CompactTrackPadding = U / 2
 	V.CompactTrackLine = Kit.Display.Hairline
+	-- the compact panel's header (the compact track's height) and its frame round its body (brief 61 item 168.1; the
+	-- phone boards' 86 px): CompactPadding inside its RingWidth edge at the top and bottom, the header, one RowGap
+	V.CompactHeaderHeight = Kit.Display.TargetHeight + 2 * (V.CompactTrackPadding + V.CompactTrackLine)
+	V.CompactChrome = 2 * (V.CompactPadding + Kit.Display.RingWidth) + V.CompactHeaderHeight + Kit.Display.RowGap
 	-- STORE's icon tiles: TileColumns across, each TileHeight tall with its TileIcon square at the left
 	V.TileHeight = 16 * U
 	V.TileIcon = 14 * U
