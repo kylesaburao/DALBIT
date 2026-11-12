@@ -79,23 +79,19 @@ pub struct GameOut {
 
 impl GameOut {
     /// Adds `other`'s rows and lights after this one's, element by element. A light's row index is moved by the rows
-    /// already in its element.
+    /// already in its element, whether or not `other` has rows there.
     pub fn merge(&mut self, other: GameOut) {
-        for (id, rows) in other.rows {
+        let GameOut { rows, lights } = other;
+        for (id, lights) in lights {
             let before = self.rows.get(&id).map_or(0, Vec::len);
-            self.rows.entry(id).or_default().extend(rows);
-            if let Some(lights) = other.lights.get(&id) {
-                let moved = lights.iter().cloned().map(|mut light| {
-                    light.part += before;
-                    light
-                });
-                self.lights.entry(id).or_default().extend(moved);
-            }
+            let moved = lights.into_iter().map(|mut light| {
+                light.part += before;
+                light
+            });
+            self.lights.entry(id).or_default().extend(moved);
         }
-        for (id, lights) in other.lights {
-            if !self.rows.contains_key(&id) {
-                self.lights.entry(id).or_default().extend(lights);
-            }
+        for (id, rows) in rows {
+            self.rows.entry(id).or_default().extend(rows);
         }
     }
 }
