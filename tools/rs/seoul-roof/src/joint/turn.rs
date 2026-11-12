@@ -5,7 +5,7 @@
 //! `(hw2 - cos hw1) / sin` for piece 1, `(hw1 - cos hw2) / sin` for piece 2. Their sum is the symmetric mitre's, and
 //! each end's furthest corner then lies on the other's end plane, so the two touch and never overlap. Where either
 //! draw-back would cut its piece back past [`BACK_SHARE`] of its length (a turn barely past the snap), both stand back
-//! the symmetric mitre's (their mean). The curb's square-cornered runs read the same draw-backs (design row B10).
+//! the symmetric mitre's (their mean).
 
 use geom::Vec3;
 

@@ -3,7 +3,7 @@
 //! is a typed `Unported` until its package fills it, and the outputs and names hold their invariants.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use graph::{BuildError, BuildInputs, Fingerprint, Graph, InputId, NodeId, SourceId};
 use keepout::{Clearance, KeepOutClass};
@@ -14,10 +14,10 @@ use seoul_core::facts::PeerSection;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::sources::{archive_object, kit_path};
 use seoul_roof::deck::run::RunSpec;
+use seoul_roof::names::KEEP_OUT;
 use seoul_roof::names::ids;
 use seoul_roof::names::kinds::{KINDS, Layer, PEERS, kind_of};
 use seoul_roof::names::rows::family::{FIRST, SECOND};
-use seoul_roof::names::{CURB_WIDTH, KEEP_OUT, curb_width};
 use seoul_roof::register::*;
 use seoul_roof::ribs::RibKey;
 use seoul_roof::ribs::cross::CrossSpec;
@@ -57,7 +57,6 @@ fn plans() -> (InterfacePlan, PrimaryPlan, EnvelopesPlan, FillPlan) {
         arrival: [t[2], t[0]],
         chords: vec![archive_object("rigging.radial_truss_chord.001").unwrap()],
         consts: consts(),
-        fin_tiles: BTreeMap::new(),
     };
     let mut fill = FillPlan {
         towers: t.clone(),
@@ -121,14 +120,6 @@ fn plans() -> (InterfacePlan, PrimaryPlan, EnvelopesPlan, FillPlan) {
             });
         }
     }
-    let rib_id = ids::roof("rib", &ids::rib_key(0, FIRST, 0)).unwrap();
-    fill.curbs = t
-        .iter()
-        .map(|tower| CurbSpec {
-            tower: *tower,
-            fills: vec![rib_id.clone()],
-        })
-        .collect();
     (interface, primary, EnvelopesPlan { towers: t }, fill)
 }
 
@@ -280,14 +271,4 @@ fn the_keep_out_table_has_one_row_per_class() {
     }
     let mut kinds = BTreeSet::new();
     assert!(KINDS.iter().all(|k| kinds.insert(k.name)), "a kind twice");
-}
-
-#[test]
-fn the_curb_widths_are_keyed_by_tower_and_fin() {
-    let mut keys = BTreeSet::new();
-    for c in &CURB_WIDTH {
-        assert!(keys.insert((c.tower, c.fin)));
-        assert_eq!(curb_width(c.tower, c.fin), Some(c.width));
-    }
-    assert_eq!(curb_width(TowerKey::Needle, 1), None);
 }
