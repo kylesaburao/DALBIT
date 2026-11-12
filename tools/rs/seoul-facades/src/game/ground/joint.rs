@@ -280,8 +280,10 @@ fn park(ctx: &Ctx<'_>, s: &CollarSeat, u: f64, leaf_l: f64, heads: &[Vec<Vec2>])
 /// the street's primary route ends ([`WALK_CORE`]'s last leg).
 pub const WALK_EXIT: &str = "a Stadium exit through its tower door to the lift hall's mouth (the primary route)";
 
-/// The passage floor's samples ([`PASSAGE_STEP`] apart): across the passage between its jambs, from the seat's floor's
-/// edge behind the bay glass to a step inside the drum seam, less those under Below's heads or the seat's stone.
+/// The passage floor's samples ([`PASSAGE_STEP`] apart) over its clear width: between the seat's masses from the seat's
+/// floor's edge behind the bay glass to the seat's face, then between the jambs' inner faces (the passage's sides,
+/// which slant with the joint block's) to a step inside the drum seam; less those under Below's heads or the seat's
+/// stone.
 fn passage_samples(ctx: &Ctx<'_>, acc: &mut Acc, s: &CollarSeat, stone: &[(Vec<Vec2>, [f64; 2])], heads: &[Vec<Vec2>]) {
     let f = &ctx.edges[ctx.bay.i];
     let [pl, pr] = s.passage;
@@ -295,12 +297,27 @@ fn passage_samples(ctx: &Ctx<'_>, acc: &mut Acc, s: &CollarSeat, stone: &[(Vec<V
             sides.iter().all(|v| *v >= 0.0) || sides.iter().all(|v| *v <= 0.0)
         }
     };
+    // A side's u at d past the seat's face: along the jamb's inner face.
+    let side = |k: usize, d: f64| {
+        s.inner.get(k).map_or([pl, pr][k], |[a, b]| {
+            if (b[1] - a[1]).abs() <= EPS {
+                a[0]
+            } else {
+                a[0] + (b[0] - a[0]) * (d - a[1]) / (b[1] - a[1])
+            }
+        })
+    };
+    let clear = |u: f64, d: f64| d <= s.face || (side(0, d) <= u && u <= side(1, d));
     let mut u = pl + PASSAGE_STEP / HALF;
     while u < pr {
         let du = u - s.root[0];
         let seam = s.root[1] - (s.seam * s.seam - du * du).max(0.0).sqrt() - SEAM_STEP;
         let mut d = d_b + PASSAGE_STEP / HALF;
         while d < seam {
+            if !clear(u, d) {
+                d += PASSAGE_STEP;
+                continue;
+            }
             let p = plan2(ctx.place, fpt(f, u, d));
             let covered =
                 heads.iter().any(|h| inside(h, p)) || stone.iter().any(|(poly, z)| z[0] <= EPS && inside(poly, p));

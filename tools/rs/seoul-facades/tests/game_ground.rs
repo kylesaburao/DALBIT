@@ -101,6 +101,10 @@ fn built(tower: TowerKey) -> Built {
     let portal = page_portal(&repo().join(CONTEXT)).unwrap();
     data.seat_fit = seat_fit(&portal, &data).unwrap().0;
     data.seat_fit.heads = seoul_facades::run::fit::heads(places());
+    let cx = seoul_towers::context::TowerContext::load(&repo()).unwrap();
+    let forms = seoul_facades::run::place::forms(&cx).unwrap();
+    let joints = seoul_facades::run::fit::joints(&cx, &forms).unwrap();
+    (data.seat_fit.openings, data.seat_fit.drum) = seoul_facades::run::fit::drum(&cx, &joints);
     let bay = match study {
         StudyTower::Gust => build_gust(&mut t, &mut rng, &data).unwrap(),
         StudyTower::Needle => build_needle(&mut t, &mut rng, &data).unwrap().0,
@@ -1402,35 +1406,6 @@ fn the_street_lobbys_shafts_stand_on_their_pit() {
     }
 }
 
-#[test]
-fn zz_probe_row() {
-    let (b, g) = &towers()[&TowerKey::SkyGate];
-    for (id, rows) in &g.out.rows {
-        for r in rows {
-            if r.part.tag.site == 1149 && r.part.tag.call == 106 {
-                println!(
-                    "{id} {:?} c={:?} s={:?} a={:?} shape={:?}",
-                    r.part.tag.call, r.part.centre, r.part.size, r.part.angles, r.part.shape
-                );
-            }
-        }
-    }
-    let s = b.t.collar_seat.as_ref().unwrap();
-    println!(
-        "seat passage {:?} jamb {} face {} glass {}",
-        s.passage, s.jamb, s.face, s.glass
-    );
-    for (mat, vals) in b.t.boxes.iter() {
-        for v in vals {
-            if v.tag.site == 1152 && v.tag.call == 157 {
-                for c in seoul_facades::lower::boxes::corners(&v.piece) {
-                    println!("{mat:?} corner {:?}", b.place.point(c));
-                }
-            }
-        }
-    }
-}
-
 /// The plan area two convex outlines share (each clipped by the other's sides).
 fn shared_area(a: &[Vec2], b: &[Vec2]) -> f64 {
     let area2 = |p: &[Vec2]| (0..p.len()).map(|i| p[i].cross(p[(i + 1) % p.len()])).sum::<f64>();
@@ -1534,6 +1509,38 @@ fn no_seat_piece_or_door_meets_belows_heads() {
         );
         if tower == TowerKey::SkyGate {
             assert!(clashes.is_empty(), "{tower:?}: {clashes:?}");
+        }
+    }
+}
+
+/// The passage's floor samples (`towers.joint-floor`'s region) lie in its walkable width: none on a jamb or behind one
+/// from the passage's middle (the doors' centres on the bay glass), and some on each side of the middle.
+#[test]
+fn the_passage_samples_lie_between_the_jambs() {
+    /// The step a sight line from a sample to the passage's middle is walked in.
+    const SIGHT_STEP: f64 = 0.05;
+    for tower in TowerKey::ALL {
+        let (b, g) = &towers()[&tower];
+        let s = b.t.collar_seat.as_ref().unwrap();
+        let n = s.doors_plan.len() as f64;
+        let middle = s
+            .doors_plan
+            .iter()
+            .fold(Vec2::ZERO, |a, p| a + Vec2::new(p[0], p[1]) * (1.0 / n));
+        let jambs: Vec<Vec<Vec2>> = s
+            .jambs
+            .iter()
+            .map(|j| crate_hull(j.iter().map(|p| Vec2::new(p[0], p[1])).collect()))
+            .collect();
+        assert!(!g.passage.is_empty(), "{tower:?}: no passage samples");
+        for p in &g.passage {
+            let steps = ((*p - middle).length() / SIGHT_STEP).ceil() as u32;
+            for k in 0..=steps {
+                let q = p.lerp(middle, f64::from(k) / f64::from(steps.max(1)));
+                for j in &jambs {
+                    assert!(!inside_hull(j, q), "{tower:?}: the sample {p:?} is on or behind a jamb");
+                }
+            }
         }
     }
 }

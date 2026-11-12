@@ -9,13 +9,13 @@ use cache::{Fingerprint, FingerprintBuilder};
 use kit::Kit;
 use seoul_core::facts::PeerSection;
 use seoul_core::facts::form::PlacedForm;
+use seoul_core::facts::joint::JointRecord;
 use seoul_core::facts::peers::RigPortal;
 use seoul_core::facts::rig::RigEnvelope;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::peers::{At, PageTree, tables};
 use seoul_production::envelope::portal_envelopes;
 use seoul_towers::context::TowerContext;
-use seoul_towers::joint::joint;
 use seoul_towers::spec::stone_spec;
 
 use crate::ground::interface::{Inputs, InterfaceKit, InterfaceOut, interface};
@@ -55,15 +55,14 @@ pub fn page_portal(pages: &std::path::Path) -> Result<RigPortal> {
     Ok(tables::portal(At::new(section.key()), &tree.table)?)
 }
 
-/// `tower`'s band and the fingerprint of its rows.
+/// `tower`'s band, from its placed form and joint record `record`, and the fingerprint of its rows.
 pub fn band(
     tower: TowerKey,
-    form: &PlacedForm,
+    (form, record): (&PlacedForm, &JointRecord),
     cx: &TowerContext,
     kit: &Kit,
     inputs: &BandInputs,
 ) -> Result<(InterfaceOut, Fingerprint)> {
-    let record = joint(&cx.frame, tower, form, cx.lobby_top.value)?;
     let spec = stone_spec(tower, form, &inputs.rig, kit)?;
     let values = cx
         .spec_values
@@ -74,7 +73,7 @@ pub fn band(
         &Inputs {
             frames: &cx.frame,
             form,
-            joint: &record,
+            joint: record,
             spec: &spec,
             values: &values.value,
             kit: inputs.kit,

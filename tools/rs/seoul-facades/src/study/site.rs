@@ -140,6 +140,13 @@ pub struct SeatFit {
     /// by the tower's key: the seat keeps out of them a set clear, its floor's edge stops a set short of them, and the
     /// service shafts stand in for the study's `STADIUM.shafts`, cased to the seat's coping.
     pub heads: BTreeMap<String, Heads>,
+    /// Each tower's joint opening in the drum (its two edges on the seam, plan, counter-clockwise about the drum's
+    /// centre; the tower's joint record's `opening.edges`), by the tower's key, and the drum's outer line
+    /// ([`SeatFit::drum`]): beyond the opening's end rays the drum's wall stands to that line, so each passage jamb
+    /// stops a set short of the end ray inside it.
+    pub openings: BTreeMap<String, [Pt; 2]>,
+    /// The drum's outer line (plan, counter-clockwise; `seoul_towers::drum_line::outer_line`).
+    pub drum: Vec<Pt>,
 }
 
 /// One tower's Below heads for the seat's fit (plan outlines).

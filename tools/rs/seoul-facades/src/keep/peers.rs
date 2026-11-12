@@ -1,5 +1,5 @@
 //! The peer sections' committed pages as the keep-outs read them ([`PeerPages`]): the Roof's rows as solids, the
-//! Stadium's drum top, Production's rig rings and show fixtures, each read through `luaupage::read_tree` from the
+//! Stadium's drum top and each joint's head ([`joint_heads`]), Production's rig rings and show fixtures, each read through `luaupage::read_tree` from the
 //! section module (`SeoulPlan<Section>.luau`) and the pages it requires.
 //!
 //! TODO(peers2): a local mirror of `seoul-roof`'s peer reader (`peers::source::PageTree::read`, `peers::rows::solid_of`,
@@ -9,6 +9,7 @@
 //! `Segments`), and [`RING_PHASE`] the production constant, until `seoul_core` carries them. Every mirror the
 //! keep-outs use is in this module, so the swap is one change here.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use geom::solid::{Block, Wedge};
@@ -18,8 +19,9 @@ use luaupage::{Map, Value, read_tree};
 use seoul_core::assemble::section_module;
 use seoul_core::decode::decode_section;
 use seoul_core::facts::Fixture;
+use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::rows::geometry::frame;
-use seoul_core::rows::{Part, Shape};
+use seoul_core::rows::{Part, Ref, Shape};
 
 use crate::keep::error::{KeepError, Result};
 
@@ -65,6 +67,11 @@ pub mod key {
     pub const POSITION: &str = "Position";
     /// A fixture's size.
     pub const SIZE: &str = "Size";
+    /// A tower's joint block's Model's name: this prefix, the tower's key, then [`JOINT_BLOCK_FIRST`]
+    /// (`seoul_stadium_joint_block`'s block, numbered by `seoul_towerkit_sink`).
+    pub const JOINT_BLOCK: &str = "JointBlock";
+    /// The first block's suffix.
+    pub const JOINT_BLOCK_FIRST: &str = "_1";
     /// A point's coordinates by name.
     pub const XYZ: [&str; 3] = ["x", "y", "z"];
 }
@@ -100,6 +107,8 @@ pub struct PeerPages {
     pub rings: Vec<Ring>,
     /// Production's fixtures.
     pub fixtures: Vec<Fixture>,
+    /// Each tower's joint head ([`joint_heads`]).
+    pub joint_heads: BTreeMap<TowerKey, f64>,
 }
 
 impl PeerPages {
@@ -110,6 +119,7 @@ impl PeerPages {
         let production = section(folder, PRODUCTION)?;
         let decoded = decode_section(ROOF, &roof)?;
         let roof = decoded.rows.parts.iter().map(solid_of).collect::<Result<Vec<_>>>()?;
+        let joint_heads = joint_heads(&decode_section(STADIUM, &stadium)?.rows)?;
         let at = At(STADIUM);
         let interfaces = at.map(at.get(&stadium, key::INTERFACES, "")?, key::INTERFACES)?;
         let drum_top = at.number(at.get(interfaces, key::DRUM_TOP, key::INTERFACES)?, key::DRUM_TOP)?;
@@ -136,8 +146,39 @@ impl PeerPages {
             drum_top,
             rings,
             fixtures,
+            joint_heads,
         })
     }
+}
+
+/// Each tower's joint head, from the Stadium's rows `rows`: the foot of its joint block (the parts of its Model
+/// `JointBlock<Tower>_1`), the passage's lintel over the drum's opening (`seoul_stadium_joint_block.block_z`: the
+/// opening's head, `JOINT_HEAD`, and its frame, `OPENING_FRAME`, which stands in the glazing line, so the glazed
+/// closure's face is the stadium's wall up to the lintel). An error naming the Model when a tower's is missing or holds
+/// no part.
+///
+/// TODO(b5): read `seoul_core::consts::stadium`'s joint head and frame when `seoul-core` carries them.
+pub fn joint_heads(rows: &seoul_core::ElementRows) -> Result<BTreeMap<TowerKey, f64>> {
+    let at = At(STADIUM);
+    let mut out = BTreeMap::new();
+    for tower in TowerKey::ALL {
+        let name = format!("{}{}{}", key::JOINT_BLOCK, tower.key(), key::JOINT_BLOCK_FIRST);
+        let model = rows
+            .models
+            .iter()
+            .position(|m| m.name == name)
+            .and_then(|i| u32::try_from(i + 1).ok())
+            .ok_or_else(|| at.error(&name, "no such Model"))?;
+        let mut foot = f64::INFINITY;
+        for p in rows.parts.iter().filter(|p| p.model == Ref::Local(model)) {
+            foot = foot.min(solid_of(p)?.aabb()?.min().z);
+        }
+        if !foot.is_finite() {
+            return Err(at.error(&name, "holds no part"));
+        }
+        out.insert(tower, foot);
+    }
+    Ok(out)
 }
 
 /// A section's table, its requires and paging joins resolved.

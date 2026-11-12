@@ -29,7 +29,6 @@ use crate::game::glazing::glazing;
 use crate::game::ground::check::walks;
 use crate::game::ground::places::Places;
 use crate::game::ground::{Ground, Inputs as GroundInputs, StoreyRule, StudyChange, layout};
-use crate::game::ground::{WALK_CORE, WALK_EXIT};
 use crate::game::park::lobby::names::name::ZONE;
 use crate::game::park::{ParkOut, ParkValues, lobby_element, park, park_boxes};
 use crate::game::planting::planting_against;
@@ -134,8 +133,9 @@ pub struct Stage2<'a> {
 }
 
 /// The junction seat's and the hall's check data: the passage floor's samples, the named rows of `out` (the ground
-/// level's rows, as it names them), and, when [`Stage2::routes`] asks, the primary walks (each Stadium exit's and the street's) flooded over the
-/// ground level with the interface band's rows among its obstacles.
+/// level's rows, as it names them), each ground stop's shafts, and, when [`Stage2::routes`] asks, every ground-level
+/// walk flooded over the ground level with the interface band's rows among its obstacles (one flood per start and
+/// width, as the walk check's own test floods them), with the unguarded edges the floods met.
 fn joint_data(ground: &Ground, inputs: &Stage2<'_>, out: &GameOut) -> Result<JointData> {
     let named = out
         .rows
@@ -146,24 +146,47 @@ fn joint_data(ground: &Ground, inputs: &Stage2<'_>, out: &GameOut) -> Result<Joi
         })
         .collect();
     let mut routes = Vec::new();
+    let mut unguarded = Vec::new();
     if inputs.routes {
         let mut g = ground.clone();
         g.out.merge(inputs.interface.clone());
-        for w in g.walks.iter().filter(|w| w.name == WALK_EXIT || w.name == WALK_CORE) {
-            let r = walks(&g, w.from, w.width, &[w.to]);
-            routes.push(Route {
-                name: w.name,
-                from: w.from,
-                to: w.to,
-                width: w.width,
-                reached: r.reached.first().copied().unwrap_or(false),
-            });
+        // One flood per start and width, to each of the walks' ends from there.
+        let mut done = vec![false; g.walks.len()];
+        for i in 0..g.walks.len() {
+            if done[i] {
+                continue;
+            }
+            let (from, width) = (g.walks[i].from, g.walks[i].width);
+            let set: Vec<usize> = (i..g.walks.len())
+                .filter(|&k| g.walks[k].from == from && g.walks[k].width == width)
+                .collect();
+            let ends: Vec<_> = set.iter().map(|&k| g.walks[k].to).collect();
+            let r = walks(&g, from, width, &ends);
+            for (n, &k) in set.iter().enumerate() {
+                let w = &g.walks[k];
+                routes.push(Route {
+                    name: w.name,
+                    from: w.from,
+                    to: w.to,
+                    width: w.width,
+                    reached: r.reached.get(n).copied().unwrap_or(false),
+                });
+                done[k] = true;
+            }
+            unguarded.extend(r.unguarded);
         }
     }
     Ok(JointData {
         passage: ground.passage.clone(),
         routes,
+        unguarded,
         named,
+        shafts: ground
+            .lifts
+            .iter()
+            .map(|l| (l.floor.to_owned(), l.shafts.clone()))
+            .collect(),
+        car_slab: inputs.park.lobby.car_slab,
     })
 }
 

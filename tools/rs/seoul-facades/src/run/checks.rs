@@ -14,8 +14,9 @@
 //!
 //! - `towers.ground-intrusion`: the ground level's rows that enter a study solid (G3's intrusion test), one line per
 //!   ground element and study element.
-//! - `towers.joint-floor`, `towers.route-exit-hall`, `towers.route-street-hall`, `towers.service-doors` and
-//!   `towers.shaft-floors`: the junction seat's and the hall's ([`crate::checks::joint`]), per tower.
+//! - `towers.joint-floor`, `towers.route-exit-hall`, `towers.route-street-hall`, `towers.service-doors`,
+//!   `towers.shaft-floors`, and `towers.walks` and `towers.guards` over the ground level: the junction seat's and the
+//!   hall's ([`crate::checks::joint`]), per tower.
 //!
 //! The checks no run input feeds are listed in [`NOT_RUN`], each with what it lacks.
 
@@ -27,6 +28,7 @@ use geom::{Solid, Vec2};
 use kit::Kit;
 use seoul_core::ElementRows;
 use seoul_core::consts::RoofDims;
+use seoul_core::facts::joint::JointRecord;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::FinishKey;
 use seoul_core::frames::Frames;
@@ -62,71 +64,58 @@ const HALF: f64 = 2.0;
 pub const PEER_PAGES: &str = "studio/context";
 
 /// The blocking checks this run doesn't feed, each with what it lacks.
-pub const NOT_RUN: [(&str, &str); 3] = [
-    (
-        check::WALKS,
-        "no walk Area (checks::grid::Area) is built from the run's rows",
-    ),
-    (
-        check::GUARDS,
-        "no walk Area (checks::grid::Area) is built from the run's rows",
-    ),
-    (
-        check::INTERFACE_PARITY,
-        "no check function: G2's tests/interface_parity.rs holds it",
-    ),
-];
-
-/// The inputs `towers.clear-stadium-envelope` runs without or stands in for.
-pub const PARTIAL: [(&str, &str); 1] = [(
-    check::CLEAR_STADIUM_ENVELOPE,
-    "no rig envelope or housed range is a keep-out input (the rings and fixtures are), and the roof seat's band top is \
-     the highest roof seat row's top, not the roof's seat deck line (seoul_roof_geom.Seat.deck_z)",
+pub const NOT_RUN: [(&str, &str); 1] = [(
+    check::INTERFACE_PARITY,
+    "no check function: G2's tests/interface_parity.rs holds it",
 )];
 
-/// The joint spans (b6's ruling on brief 64 item 30.1): each tower's joint block (the spec's `STADIUM.joints`, b5's
-/// joint blocks) bounds the span's bearings about the drum's centre (`STADIUM.root`) where its two sides cross the drum
-/// seam (the glazed closure's outer face, `STADIUM.closure`), each side running from a drum-side corner to the tower
-/// corner beside it; its wall from the street to the span's head (`STADIUM.jointHead`, b5's `JOINT_HEAD`) is that
-/// face, as the spec's own stadium draws it.
-pub fn joint_spans(data: &SiteData) -> Result<Vec<JointSpan>> {
+/// The inputs `towers.walks` and `towers.guards` run without: the park's own walks and the terraces past the leg
+/// stops' thresholds, whose `checks::grid::Area` has no builder yet.
+const GROUND_ONLY: &str = "run over the ground level's walks (the street, the joint's passages and tower doors, the \
+     stops' lifts, the leg stops out to their terrace or the park's walk); not run over the park's own walks or the \
+     terraces past the leg stops' thresholds, whose walk Area (checks::grid::Area) has no builder yet";
+
+/// The checks run in part, each with what it runs without or stands in for.
+pub const PARTIAL: [(&str, &str); 3] = [
+    (
+        check::CLEAR_STADIUM_ENVELOPE,
+        "no rig envelope or housed range is a keep-out input (the rings and fixtures are), and the roof seat's band \
+         top is the highest roof seat row's top, not the roof's seat deck line (seoul_roof_geom.Seat.deck_z)",
+    ),
+    (check::WALKS, GROUND_ONLY),
+    (check::GUARDS, GROUND_ONLY),
+];
+
+/// The joint spans (b6's ruling on brief 64 item 30.1): each tower's joint opening (its joint record's
+/// `opening.edges`, the end rays' crossings of the seam, as `seoul-towers` places the drum's opening for the tower's
+/// placed form) bounds the span's bearings about the drum's centre (`STADIUM.root`); its wall from the street to the
+/// span's head (`heads`, the Stadium page's joint block's foot, [`crate::keep::peers::joint_heads`]) is the glazed
+/// closure's outer face (`STADIUM.closure`), as the spec's own stadium draws it. An error when a tower has no head.
+pub fn joint_spans(
+    data: &SiteData,
+    joints: &BTreeMap<TowerKey, JointRecord>,
+    heads: &BTreeMap<TowerKey, f64>,
+) -> Result<Vec<JointSpan>> {
     let g = &data.stadium;
     let root = Vec2::new(g.root[0], g.root[1]);
     let seam = g.closure.r + g.closure.t / HALF;
-    let mut out = Vec::new();
-    for corners in g.joints.values() {
-        let pts: Vec<Vec2> = corners.iter().map(|c| Vec2::new(c[0], c[1])).collect();
-        let n = pts.len();
-        let dist = |p: Vec2| (p - root).length();
-        let mut order: Vec<usize> = (0..n).collect();
-        order.sort_by(|a, b| dist(pts[*a]).total_cmp(&dist(pts[*b])));
-        // Each drum-side corner's side: toward its farther neighbour, crossed with the seam.
-        let crossing = |i: usize| {
-            let (prev, next) = (pts[(i + n - 1) % n], pts[(i + 1) % n]);
-            let far = if dist(prev) > dist(next) { prev } else { next };
-            let (c, e) = (pts[i], far - pts[i]);
-            let (o, aa) = (c - root, e.dot(e));
-            let bb = 2.0 * o.dot(e);
-            let cc = o.dot(o) - seam * seam;
-            let t = (-bb + (bb * bb - 4.0 * aa * cc).max(0.0).sqrt()) / (2.0 * aa);
-            let p = c + e * t;
-            (p.y - root.y).atan2(p.x - root.x)
-        };
-        let [a, b] = [order.first(), order.get(1)].map(|i| i.map(|i| crossing(*i)));
-        let (Some(a), Some(b)) = (a, b) else {
-            return Err(RunError::Value("a joint block with under two corners".to_owned()));
-        };
-        let ccw = (b - a).rem_euclid(std::f64::consts::TAU) < std::f64::consts::PI;
-        let (from, to) = if ccw { (a, b) } else { (b, a) };
-        out.push(JointSpan {
-            root,
-            from,
-            to,
-            seam,
-            head: g.joint_head,
-        });
-    }
-    Ok(out)
+    let bearing = |p: Vec2| (p.y - root.y).atan2(p.x - root.x);
+    joints
+        .iter()
+        .map(|(tower, record)| {
+            let head = heads
+                .get(tower)
+                .ok_or_else(|| RunError::Value(format!("no joint head for {}", tower.key())))?;
+            let [a, b] = record.opening.edges;
+            Ok(JointSpan {
+                root,
+                from: bearing(a),
+                to: bearing(b),
+                seam,
+                head: *head,
+            })
+        })
+        .collect()
 }
 
 /// The interface band's classes b3's exemption names as the roof seat (`seoul_towers_stadium_checks.ROOF_SEAT_CLASSES`:
@@ -143,6 +132,8 @@ pub struct TowerCheck<'a> {
     pub place: Placement,
     /// Each element's parts.
     pub rows: Vec<(ElementId, Vec<PartRow>)>,
+    /// Whether each of those parts collides, in the same order.
+    pub collides: Vec<(ElementId, Vec<bool>)>,
     /// The lowering's map report.
     pub report: MapReport,
     /// Its lift stops' `Lifts` rows.
@@ -153,10 +144,12 @@ pub struct TowerCheck<'a> {
     pub joint: JointData,
 }
 
-/// Every outcome of the checks the run feeds (module doc), over `towers` and the written `elements`.
+/// Every outcome of the checks the run feeds (module doc), over `towers` (their joint records `joints`) and the written
+/// `elements`.
 pub fn outcomes(
     repo: &Path,
     kit: &Kit,
+    joints: &BTreeMap<TowerKey, JointRecord>,
     towers: &[TowerCheck<'_>],
     band: &[Solid],
     elements: &[ElementRows],
@@ -168,17 +161,25 @@ pub fn outcomes(
         .collect();
     let rows: &Rows<'_> = &owned;
     let mut out = Vec::new();
+    let looks = Looks::load(repo, kit)?;
     for t in towers {
         out.push(study_map(t.t, &t.t.prims, &t.report)?);
-        let mine: Vec<&PartRow> = t.rows.iter().flat_map(|(_, rows)| rows.iter()).collect();
+        let mut mine = Vec::new();
+        for ((_, rows), (_, collides)) in t.rows.iter().zip(&t.collides) {
+            for (row, collides) in rows.iter().zip(collides) {
+                let floor = joint::is_floor(*collides, &looks.look(&row.finish)?);
+                mine.push(joint::Floor { row, floor });
+            }
+        }
         out.push(joint::joint_floor(t.tower, &t.joint, &mine)?);
         out.push(joint::routes(t.tower, &t.joint, check::ROUTE_EXIT_HALL, WALK_EXIT)?);
         out.push(joint::routes(t.tower, &t.joint, check::ROUTE_STREET_HALL, WALK_CORE)?);
         let heads = heads_element(t.tower);
         out.push(joint::service_doors(&t.joint, &heads)?);
-        out.push(joint::shaft_floors(t.tower, &t.joint, &t.lifts)?);
+        out.push(joint::shaft_floors(t.tower, &t.joint, &t.lifts, &mine)?);
+        out.push(joint::ground_walks(t.tower, &t.joint)?);
+        out.push(joint::ground_guards(t.tower, &t.joint)?);
     }
-    let looks = Looks::load(repo, kit)?;
     let look = |key: &FinishKey| looks.look(key);
     out.extend(coplanar(rows, values.coplanar_tol, &look, COUNT_TEXTURED_SAME_FINISH)?);
     let junction = junction(towers)?;
@@ -187,7 +188,7 @@ pub fn outcomes(
     }
     let peers = PeerPages::read(&repo.join(PEER_PAGES))?;
     let drum = outer_line(&Frames::load(repo)?);
-    let spans = joint_spans(&SiteData::load()?)?;
+    let spans = joint_spans(&SiteData::load()?, joints, &peers.joint_heads)?;
     let keep = reserve(
         &peers,
         &Inputs {

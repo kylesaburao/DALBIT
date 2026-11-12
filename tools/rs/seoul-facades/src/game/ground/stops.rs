@@ -104,6 +104,8 @@ pub struct LiftRow {
     pub path: String,
     /// The stop.
     pub stop: LiftStop,
+    /// Each car's shaft's plan outline (from the shafts' back to the lift wall's back, across the car), turned.
+    pub shafts: Vec<Vec<Vec2>>,
 }
 
 /// A stop's names: its floor key, bank wall, model and storey.
@@ -155,6 +157,22 @@ impl Laid {
             self.at(l.um, l.v1),
             self.at(l.uf, l.v1),
         ]
+    }
+
+    /// Each car's shaft's plan outline: from the shafts' back to the lift wall's back, across the shaft.
+    pub fn shafts(&self) -> Vec<Vec<Vec2>> {
+        let l = &self.lay;
+        l.shafts
+            .iter()
+            .map(|v| {
+                vec![
+                    self.at(l.u_shaft, v[0]),
+                    self.at(l.u_back, v[0]),
+                    self.at(l.u_back, v[1]),
+                    self.at(l.u_shaft, v[1]),
+                ]
+            })
+            .collect()
     }
 
     /// The middle of the hall's mouth.
@@ -314,6 +332,7 @@ pub(crate) fn row(ctx: &Ctx, stop: Stop<'_>, laid: &Laid) -> LiftRow {
         storey: stop.storey,
         path: path(ctx.tower, stop.model),
         stop: laid.stop.clone(),
+        shafts: laid.shafts(),
     }
 }
 

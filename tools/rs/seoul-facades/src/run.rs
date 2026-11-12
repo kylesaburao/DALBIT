@@ -159,6 +159,8 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
     let places = places::read_run(inputs.repo, &pages)?;
     let (mut seat_fit, fit_lines) = fit::seat_fit(&band::page_portal(&pages)?, &site)?;
     seat_fit.heads = fit::heads(&places);
+    let joints = fit::joints(&cx, &forms)?;
+    (seat_fit.openings, seat_fit.drum) = fit::drum(&cx, &joints);
     site.seat_fit = seat_fit;
     let stage1 = stage1::build(&site)?;
     let mut out = RunOut {
@@ -189,7 +191,10 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
             .get(&key)
             .ok_or_else(|| RunError::Value(format!("no placed form for {}", key.key())))?;
         let placement = place::placement(key, &form.form);
-        let (band_out, band_fp) = band::band(key, &form.form, &cx, &kit, &band_inputs)?;
+        let record = joints
+            .get(&key)
+            .ok_or_else(|| RunError::Value(format!("no joint record for {}", key.key())))?;
+        let (band_out, band_fp) = band::band(key, (&form.form, record), &cx, &kit, &band_inputs)?;
         band_solids.extend(band_out.band.iter().cloned());
         let tower_places = places
             .get(&key)
@@ -251,6 +256,11 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                             .iter()
                             .map(|(id, e)| (*id, e.rows.iter().map(|r| r.part.clone()).collect()))
                             .collect(),
+                        collides: game
+                            .elements
+                            .iter()
+                            .map(|(id, e)| (*id, e.rows.iter().map(|r| r.flags.collide).collect()))
+                            .collect(),
                         report: game.report.clone(),
                         lifts: game.lifts.clone(),
                         intrusions: game.intrusions.clone(),
@@ -278,7 +288,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         });
     }
     if inputs.checks {
-        out.checks = checks::outcomes(inputs.repo, &kit, &checked, &band_solids, &out.elements)?;
+        out.checks = checks::outcomes(inputs.repo, &kit, &joints, &checked, &band_solids, &out.elements)?;
     }
     Ok(out)
 }

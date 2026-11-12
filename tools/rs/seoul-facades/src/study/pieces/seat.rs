@@ -8,7 +8,8 @@
 //! - [`face`]: the face frame (u along the drum face, d out) and the helpers (`ud`, `sp`, `wind`, `onSeam`, `boxUD`,
 //!   `cut`, `clip`, `hull`);
 //! - [`shaft`]: Below's shafts crossing the bay: the floor fanned over each one's corner and its stone casing;
-//! - [`casing`]: the column casings and the outer doors' jambs.
+//! - [`casing`]: the column casings and the outer doors' jambs;
+//! - [`jamb`]: the passage's jambs fitted to the drum's real face.
 //!
 //! The seat records what the game reads ([`CollarSeat`], the study's `T.collarSeat`). The game's fit
 //! ([`crate::study::site::SeatFit`]) stops each column's keep-out and casing at its real top; with none, the study is
@@ -16,6 +17,7 @@
 
 mod casing;
 pub mod face;
+mod jamb;
 mod shaft;
 
 use std::collections::BTreeMap;
@@ -85,9 +87,12 @@ pub struct Casing {
 /// The junction seat, passage and doors (`T.collarSeat`), in studs on the drum face (u along it, d out from it).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CollarSeat {
-    /// The passage's two jambs' outlines on the plan, each from the street to the span's head (the port's own
-    /// record, besides the study's fields).
+    /// The passage's two jambs' outlines on the plan, each from the street to the span's head, as the game's fit keeps
+    /// it clear of the drum's wall ([`jamb`]; the port's own record, besides the study's fields).
     pub jambs: Vec<Vec<Pt>>,
+    /// Each of the two jambs' inner faces, the passage's sides: face points from the seat's face to the drum seam (the
+    /// port's own record).
+    pub inner: Vec<[Pt; 2]>,
     /// The seat's face depth (`face`).
     pub face: f64,
     /// The passage between its jambs at the face (`passage`).
@@ -304,11 +309,15 @@ fn draw(
         seat.put(t, Mat::Line, [u, u + edge_w, PLINTH, SLAB, d_f, d_f + edge_d], &keeps)?;
     }
     let mut jambs = Vec::new();
+    let mut inner = Vec::new();
     for w in [[c0, o0, e0, i0], [c1, o1, e1, i1]] {
         let p = [on_seam(r, s, w[0], w[1]), w[1], w[3], on_seam(r, s, w[2], w[3])];
-        seat.prism(t, rng, &p, 0.0, ph)?;
+        inner.push([p[2], p[3]]);
+        let fitted = jamb::fitted(&seat, data, key.as_str(), &p);
+        seat.prism(t, rng, &fitted, 0.0, ph)?;
         jambs.push(
-            p.iter()
+            fitted
+                .iter()
                 .map(|q| {
                     let st = seat.face.sp(*q);
                     seat.face.env.plan(st[0], st[1])
@@ -368,6 +377,7 @@ fn draw(
         .collect();
     Ok(CollarSeat {
         jambs,
+        inner,
         face: d_f,
         passage: [pl, pr],
         jamb: wj,
