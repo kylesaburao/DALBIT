@@ -108,8 +108,9 @@ plinth's pier bays are closed alcoves, no colonnade walk; GUST's junction warm p
 their worktrees `k-bbq-roblox-b6-*` can go at the close-out). `b6-64-d1a` 346ae3d7c is parked WIP (Folders and Models).
 
 **Next session, first: brief 64 item 30** (the user's findings in MOONLIGHT after the turn; read the item in full):
-1. Stadium to towers: the buildings join as built and the stadium stays a closed enclosure with a door to each tower
-   (revises item 21's cut); the copied roof-seat blocks sit loose on the drum wall's top.
+1. Stadium to towers: item 21 not delivered (it asked for a sensible architectural transition with designed
+   terminations, not a naive cut; the turn shipped a void). The towers and the stadium join with no void, and the
+   closed stadium has a door per tower; the copied roof-seat blocks sit loose on the drum wall's top.
 2. Gaps in the ground around the new towers.
 3. The Sky Garden lift box stands rotated against its building.
 
