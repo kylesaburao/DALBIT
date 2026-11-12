@@ -200,3 +200,5 @@
 {"id":"g2:246","writer":"g2","seq":246,"t":"2026-11-12T05:55:36.010Z","task":"g2:containers","kind":"done","result":"pass","sha":"c552b98ad"}
 {"id":"g2:247","writer":"g2","seq":247,"t":"2026-11-12T05:55:53.573Z","task":"g2:railhide","kind":"done","result":"pass","sha":"22be8f75a"}
 {"id":"g2:248","writer":"g2","seq":248,"t":"2026-11-12T05:56:13.598Z","task":"g2:fontmetrics","kind":"done","result":"pass","sha":"3aa878aba"}
+{"id":"g2:249","writer":"g2","seq":249,"t":"2026-11-12T05:58:53.935Z","task":"g2:goalstabs","kind":"done","result":"pass","sha":"4642dae25"}
+{"id":"g2:250","writer":"g2","seq":250,"t":"2026-11-12T05:59:12.111Z","task":"g2:hudicons","kind":"start","owner":"g2","title":"hudicons: Rust rewrite of tools/hud/icon_shapes.py, cross and info glyphs","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/hudicons","branch":"g2-hudicons","host_pid":59423}
