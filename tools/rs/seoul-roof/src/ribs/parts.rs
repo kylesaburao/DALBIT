@@ -16,7 +16,7 @@ use crate::ribs::frames::ribframes_id;
 pub struct RibSpec {
     /// The rib.
     pub rib: RibKey,
-    /// The keep-out tiles its region touches (`structure`, `hub`, `fin`, `node`).
+    /// The keep-out tiles its region touches (`structure`, `hub`, `node`).
     pub tiles: Vec<NodeId>,
     /// Lower-index ribs of its family it touches.
     pub touching: Vec<u32>,
@@ -29,7 +29,7 @@ pub fn rib_id(rib: RibKey) -> Result<NodeId, RoofError> {
     ids::roof(RIB, &ids::rib_key(rib.lobe, rib.family, rib.index))
 }
 
-/// A rib's rows and `lattice` keep-outs (facts: its tops, over-S envelope and `FinCut`).
+/// A rib's rows and `lattice` keep-outs (facts: its tops and over-S envelope).
 pub fn build_rib(_inputs: &BuildInputs, _spec: &RibSpec) -> BuildResult<()> {
     unported(RIB)
 }

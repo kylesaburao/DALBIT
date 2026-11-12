@@ -3,8 +3,6 @@
 //! and checks the keys and reads it found in the outputs of the layers before. A node's input from an earlier layer
 //! is a source item of the same id text (`names::ids::link`), which the binary adds with the producer's output hash.
 
-use std::collections::BTreeMap;
-
 use graph::{Graph, NodeId, SourceId};
 use seoul_core::facts::PeerSection;
 use seoul_core::facts::tower_key::TowerKey;
@@ -23,7 +21,7 @@ use crate::ribs::parts::{RibSpec, rib_node};
 use crate::skin::caps::{cap_node, crown_node};
 use crate::skin::domain::domain_node;
 use crate::skin::lay::{BaySpec, high_node, low_node};
-use crate::{checks, curb, edges, envelopes, facts, lattice, peers, primaries, spines};
+use crate::{checks, edges, envelopes, facts, lattice, peers, primaries, spines};
 
 /// Layer 1: the page peers.
 #[derive(Clone, Debug, Default)]
@@ -45,8 +43,6 @@ pub struct PrimaryPlan {
     pub chords: Vec<SourceId>,
     /// The source items the primaries read (Kit fields, `context_plan` constants).
     pub consts: Vec<SourceId>,
-    /// Per tower, the keep-out tiles holding its fin.
-    pub fin_tiles: BTreeMap<TowerKey, Vec<NodeId>>,
 }
 
 /// The envelopes layer.
@@ -54,15 +50,6 @@ pub struct PrimaryPlan {
 pub struct EnvelopesPlan {
     /// The towers' keys in seat order.
     pub towers: Vec<TowerKey>,
-}
-
-/// A curb node's reads.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CurbSpec {
-    /// The tower.
-    pub tower: TowerKey,
-    /// The fills near it whose `FinCut` it reads.
-    pub fills: Vec<NodeId>,
 }
 
 /// Layer 3: the fills, keyed from the earlier layers' outputs.
@@ -88,8 +75,6 @@ pub struct FillPlan {
     pub skin_high: Vec<BaySpec>,
     /// The deck runs.
     pub deck_runs: Vec<RunSpec>,
-    /// The curbs.
-    pub curbs: Vec<CurbSpec>,
 }
 
 /// One element's check.
@@ -140,15 +125,13 @@ pub fn register_primary(g: &mut Graph, ctx: &NodeCtx, plan: &PrimaryPlan) -> Res
     g.add_node(primaries::band_node(ctx, &plan.consts)?)?;
     for &t in towers {
         g.add_node(primaries::tower_node(ctx, t)?)?;
-        g.add_node(primaries::fin_node(ctx, t)?)?;
         g.add_node(primaries::slot_node(ctx, t)?)?;
         g.add_node(primaries::keepoff_node(ctx, t)?)?;
         g.add_node(primaries::seat_node(ctx, t, &plan.consts)?)?;
         g.add_node(spines::spine_curve_node(ctx, t)?)?;
         g.add_node(spines::spine_node(ctx, t)?)?;
-        let tiles = plan.fin_tiles.get(&t).map_or(&[][..], Vec::as_slice);
-        g.add_node(edges::tower_edge_node(ctx, t, tiles)?)?;
-        g.add_node(edges::spine_lights_node(ctx, t, tiles)?)?;
+        g.add_node(edges::tower_edge_node(ctx, t)?)?;
+        g.add_node(edges::spine_lights_node(ctx, t)?)?;
     }
     g.add_node(primaries::shell_node(ctx, towers, &plan.consts)?)?;
     g.add_node(spines::spine_crown_node(ctx, towers)?)?;
@@ -200,9 +183,6 @@ pub fn register_fill(g: &mut Graph, ctx: &NodeCtx, plan: &FillPlan) -> Result<()
     g.add_node(crown_node(ctx, &plan.towers)?)?;
     for spec in &plan.deck_runs {
         g.add_node(run_node(ctx, spec)?)?;
-    }
-    for spec in &plan.curbs {
-        g.add_node(curb::node(ctx, spec.tower, &spec.fills, &plan.consts)?)?;
     }
     Ok(())
 }

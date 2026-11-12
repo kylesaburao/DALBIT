@@ -18,7 +18,7 @@ use seoul_core::facts::tower_key::TowerKey;
 pub struct RibFrameSpec {
     /// The rib.
     pub rib: RibKey,
-    /// The keep-out tiles its region touches (`structure`, `hub`, `fin`).
+    /// The keep-out tiles its region touches (`structure`, `hub`).
     pub tiles: Vec<NodeId>,
     /// For a SECOND rib, the lobe's FIRST rib indices whose frames it crosses.
     pub first: Vec<u32>,

@@ -41,6 +41,11 @@ const ROOF_WARNING_TO_RETIRED: usize = 2;
 /// The Rust Towers checks (`docs/detail-notes/64/rust-facades.md` section 9), added blocking: clear-stadium-envelope,
 /// study-map, interface-parity, junction-roofed, lift-paths, coplanar, walks and guards.
 const TOWERS_ADDED_BLOCKING: usize = 8;
+/// The fin holes' and the curb's checks, retired with them (`docs/detail-notes/62/rust-roof.md` decision 1, section
+/// 11): curb-rows and curb-over-roof block to retired; curb-overlap, curb-box-left-out, out-of-fins, fin-holes and
+/// Towers' warn_roof_fins_left_out warn to retired.
+const FINS_BLOCKING_TO_RETIRED: usize = 2;
+const FINS_WARNING_TO_RETIRED: usize = 5;
 
 const EXPECTED_BLOCKING: usize = REVIEW_BLOCKING + RETIRE_TO_BLOCKING + WARNING_TO_BLOCKING - BLOCKING_TO_WARNING
     + ADDED_BLOCKING
@@ -48,17 +53,21 @@ const EXPECTED_BLOCKING: usize = REVIEW_BLOCKING + RETIRE_TO_BLOCKING + WARNING_
     + RULING_WARNING_TO_BLOCKING
     - ROOF_BLOCKING_TO_WARNING
     + ROOF_ADDED_BLOCKING
-    + TOWERS_ADDED_BLOCKING;
+    + TOWERS_ADDED_BLOCKING
+    - FINS_BLOCKING_TO_RETIRED;
 const EXPECTED_WARNING: usize = REVIEW_WARNING + BLOCKING_TO_WARNING + RETIRE_TO_WARNING
     - WARNING_TO_BLOCKING
     - RULING_WARNING_TO_BLOCKING
     - RULING_WARNING_TO_RETIRED
     + ROOF_BLOCKING_TO_WARNING
-    - ROOF_WARNING_TO_RETIRED;
+    - ROOF_WARNING_TO_RETIRED
+    - FINS_WARNING_TO_RETIRED;
 const EXPECTED_RETIRED: usize =
     REVIEW_RETIRED - RETIRE_TO_BLOCKING - RETIRE_TO_WARNING - MERGED - RULING_RETIRE_TO_BLOCKING
         + RULING_WARNING_TO_RETIRED
-        + ROOF_WARNING_TO_RETIRED;
+        + ROOF_WARNING_TO_RETIRED
+        + FINS_BLOCKING_TO_RETIRED
+        + FINS_WARNING_TO_RETIRED;
 
 fn table() -> TierTable {
     TierTable::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join(TABLE)).unwrap()

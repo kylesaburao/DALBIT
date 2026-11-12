@@ -69,23 +69,20 @@ pub fn arrival_node(ctx: &NodeCtx, ab: [TowerKey; 2], consts: &[SourceId]) -> Re
     })
 }
 
-/// `roof.tower_edge.<T>`: the shell, the end frames, the tower's spine curve, then the keep-out tiles holding its fin.
-pub fn tower_edge_node(ctx: &NodeCtx, t: TowerKey, fin_tiles: &[NodeId]) -> Result<Node, RoofError> {
+/// `roof.tower_edge.<T>`: the shell, the end frames and the tower's spine curve.
+pub fn tower_edge_node(ctx: &NodeCtx, t: TowerKey) -> Result<Node, RoofError> {
     let inputs = Inputs::new(Layer::Primary)
         .node(&shell_id()?)?
         .node(&end_frames_id()?)?
-        .node(&tower_kind_id(SPINE_CURVE, t)?)?
-        .nodes(fin_tiles)?;
+        .node(&tower_kind_id(SPINE_CURVE, t)?)?;
     element_node(ctx, TOWER_EDGE, ids::tower_key(t), inputs, move |i| {
         build_tower_edge(i, t)
     })
 }
 
-/// `roof.spine_lights.<T>`: the tower's spine curve, then the keep-out tiles holding its fin.
-pub fn spine_lights_node(ctx: &NodeCtx, t: TowerKey, fin_tiles: &[NodeId]) -> Result<Node, RoofError> {
-    let inputs = Inputs::new(Layer::Primary)
-        .node(&tower_kind_id(SPINE_CURVE, t)?)?
-        .nodes(fin_tiles)?;
+/// `roof.spine_lights.<T>`: the tower's spine curve.
+pub fn spine_lights_node(ctx: &NodeCtx, t: TowerKey) -> Result<Node, RoofError> {
+    let inputs = Inputs::new(Layer::Primary).node(&tower_kind_id(SPINE_CURVE, t)?)?;
     element_node(ctx, SPINE_LIGHTS, ids::tower_key(t), inputs, move |i| {
         build_spine_lights(i, t)
     })
