@@ -7,6 +7,8 @@
 --   LineSteps.current(s)                     the current step (nil after the last) and since when
 --   LineSteps.hold(s, step, at)              a hold began on the current step; false (ignored) when step is not the
 --                                            current one or is not a held step
+--   LineSteps.unhold(s)                      forgets the hold start: the server ended the hold without grading it
+--                                            (LineHooks.holdEnded), so a later press is graded as with no hold begun
 --   LineSteps.press(s, step, at, lead?)      the step's press; false when step is not current. By the step's kind
 --                                            (LineConfig.Kinds):
 --                                              Hold  held = at - hold start. No hold start recorded: accepted as PLAIN
@@ -69,6 +71,10 @@ function LineSteps.hold(s: State, step: string, at: number): boolean
 	end
 	s.holdStart = at
 	return true
+end
+
+function LineSteps.unhold(s: State)
+	s.holdStart = nil
 end
 
 -- (accepted, mark): mark is nil for an untimed step; accepted is false when the press cancels
