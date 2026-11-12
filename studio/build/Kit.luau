@@ -447,7 +447,7 @@ Kit.DisplayGrid = {
 	"LabelHeight", "SliderHitHeight", "KnobSize", "CornerRadius", "GlyphWeight", "TabHeight", "TrackPadding",
 	"OptionHeight", "RowActionWidth", "PillSmallHeight", "KeyCapSize", "TagHeight", "SwitchWidth", "SwitchHeight",
 	"StripHeight", "RailHeight", "TrackRadius", "TagPaddingX", "KeyPaddingX", "PillLargePaddingX", "StripPaddingX",
-	"PillToastHeight",
+	"PillToastHeight", "ButtonHeight", "StackWidth", "PaneWidth", "SlotBarHeight", "TightGap", "BlockGap",
 }
 -- copies the spacing system into a client's Kit block `t`; returns t
 function Kit.displaySpacing(t)
@@ -501,77 +501,110 @@ do
 	D.PlateSolid = Kit.Palette.PlateBlack[2]
 	D.PlateRoles = "Panel,Solid"
 end
+-- The house component hierarchy's tokens (brief 61 item 179; docs/ui-spec/moonlight-hud/components.md sections 1 and
+-- 8; HudLook names them, ButtonRoles and the Hud* components read them).
+-- Heights and widths, px at ReferenceHeight: ButtonHeight is every Button's of every role (item 177.1) and every Pill's,
+-- ListRow's, Notice's and SlotPill's; ButtonCompactHeight is a compact Button's face, inside a SlotPill only (item
+-- 179.1), its hit box still ButtonHeight; StackWidth is every ActionStack's (item 175), a pair's Half the stack less
+-- RowGap, halved; PaneWidth a stack-holding Pane's, its content the stack's width; SlotBarHeight the hall strip Bar's.
+-- The spacing ladder, each step double the one before: TightGap (coin and number, a name and its meta line), RowGap,
+-- SectionGap, BlockGap (a container's blocks, item 177.4).
+-- PanelMinScale: a panel and everything in it lays out at no less than this UIScale on any input, so its text and
+-- targets never drop under their reference size.
+-- Motion, seconds: PendingDelay, the wait before a pending state shows; ConfirmGuard, how long a CONFIRM ignores input
+-- after it appears.
+-- The text tiers (components.md 1.2), in rank order: TextTiers names them; Tier<Name>Size is each one's text size
+-- name (HudText's, Kit.Display's <Size>TextSize) and Tier<Name>Role its text role at full strength. Action's role is
+-- the default button role's rest words; a Button sets its own role's.
+do
+	local D = Kit.Display
+	local U = D.Unit
+	D.ButtonHeight = D.TargetHeight
+	D.ButtonCompactHeight = D.PillSmallHeight
+	D.StackWidth = 70 * U
+	D.PaneWidth = D.StackWidth + 2 * D.PanelPadding
+	D.SlotBarHeight = D.ButtonHeight + 2 * D.TrackPadding
+	D.BlockGap = 8 * U
+	D.PanelMinScale = 1
+	D.PendingDelay = 0.3
+	D.ConfirmGuard = 0.4
+	D.TextTiers = "Figure,Title,Value,Action,Heading,Meta,Control"
+	D.TierFigureSize, D.TierFigureRole = "Title", "Primary"
+	D.TierTitleSize, D.TierTitleRole = "Message", "Primary"
+	D.TierValueSize, D.TierValueRole = "Chip", "Primary"
+	D.TierActionSize, D.TierActionRole = "Label", "Secondary"
+	D.TierHeadingSize, D.TierHeadingRole = "Label", "Primary"
+	D.TierMetaSize, D.TierMetaRole = "Label", "Secondary"
+	D.TierControlSize, D.TierControlRole = "Control", "Primary"
+end
 -- The button roles (brief 61 item 112, the user: "Buttons of different semantic meaning should have different colors,
 -- sizing, focus, etc"): every HUD button takes one (HudNames.ButtonRole; HudChips.chip's `role`), as Button<Role><Token>
 -- (studio/player/client/ButtonRoles.luau names them): Fill and FillTransparency (the face), TextRest and TextLit (the
 -- text roles of its words at rest and lit), Ring, RingTransparency and RingLitTransparency (its ring, at rest and lit),
--- Focus (the gamepad focus ring's colour) and Height (px, on the grid). An unavailable button of any role is the glass
--- with the Disabled ring and text. Primary: the view's one main action, a solid Led face with dark ink, taller than
--- the base target; Secondary: the Led ring, the house's button and the default; Tertiary: minor or navigation, words
+-- Focus (the gamepad focus ring's colour) and Height (px: ButtonHeight for every role, item 177.1). An unavailable
+-- button of any role is the glass with the Disabled ring and text. Primary: the view's one main action, a solid Led
+-- face with dark ink; Secondary: the Led ring, the house's button and the default; Tertiary: minor or navigation, words
 -- only, still a full touch target; Spend: anything that spends MOON, a ring in the house's brass; Robux: anything that
 -- spends Robux (passes, products, MOON packs, moments; brief 61 item 126), Spend's look in the Robux green, its R$
 -- price on the button; Danger: risky or irreversible, its ring in the HUD's danger red (brief 61 item 128), its words
 -- Led as Secondary's (item 132).
 do
 	local D = Kit.Display
-	local U = D.Unit
 	local brass, red, robux = Kit.Palette.Brass[2], Kit.Palette.DangerRed[2], Kit.Palette.RobuxGreen[2]
 	D.ButtonPrimaryFill, D.ButtonPrimaryFillTransparency = D.Led, 0
 	D.ButtonPrimaryTextRest, D.ButtonPrimaryTextLit = "Inverted", "Inverted"
 	D.ButtonPrimaryRing, D.ButtonPrimaryRingTransparency = D.Led, 0
 	D.ButtonPrimaryRingLitTransparency = D.RingLitTransparency
 	D.ButtonPrimaryFocus = D.Led
-	D.ButtonPrimaryHeight = D.MainButtonHeight -- a view's main action: the house's 52 px main button
+	D.ButtonPrimaryHeight = D.ButtonHeight
 	D.ButtonSecondaryFill, D.ButtonSecondaryFillTransparency = D.Button, D.ButtonTransparency
 	D.ButtonSecondaryTextRest, D.ButtonSecondaryTextLit = "Secondary", "Primary"
 	D.ButtonSecondaryRing, D.ButtonSecondaryRingTransparency = D.RingRest, D.RingRestTransparency
 	D.ButtonSecondaryRingLitTransparency = D.RingLitTransparency
 	D.ButtonSecondaryFocus = D.Led
-	D.ButtonSecondaryHeight = D.ChipHeight
+	D.ButtonSecondaryHeight = D.ButtonHeight
 	D.ButtonTertiaryFill, D.ButtonTertiaryFillTransparency = D.Button, 1 -- no face: words only
 	-- full Led words at rest (brief 61 item 160): with no face or ring, the words alone carry the button
 	D.ButtonTertiaryTextRest, D.ButtonTertiaryTextLit = "Primary", "Primary"
 	D.ButtonTertiaryRing, D.ButtonTertiaryRingTransparency = D.Ring, 1 -- no ring in any state
 	D.ButtonTertiaryRingLitTransparency = 1
 	D.ButtonTertiaryFocus = D.Led
-	D.ButtonTertiaryHeight = 11 * U -- the 44 px touch target the role keeps without a face
+	D.ButtonTertiaryHeight = D.ButtonHeight
 	D.ButtonSpendFill, D.ButtonSpendFillTransparency = D.Button, D.ButtonTransparency
 	D.ButtonSpendTextRest, D.ButtonSpendTextLit = "Secondary", "Primary"
 	D.ButtonSpendRing = brass
 	D.ButtonSpendRingTransparency = 0.3 -- brass at 70%: plainly brass on the glass, short of lit
 	D.ButtonSpendRingLitTransparency = D.RingLitTransparency
 	D.ButtonSpendFocus = brass
-	D.ButtonSpendHeight = D.ChipHeight
+	D.ButtonSpendHeight = D.ButtonHeight
 	D.ButtonRobuxFill, D.ButtonRobuxFillTransparency = D.Button, D.ButtonTransparency
 	D.ButtonRobuxTextRest, D.ButtonRobuxTextLit = "Secondary", "Primary"
 	D.ButtonRobuxRing = robux
 	D.ButtonRobuxRingTransparency = D.ButtonSpendRingTransparency -- as Spend's brass: plainly green, short of lit
 	D.ButtonRobuxRingLitTransparency = D.RingLitTransparency
 	D.ButtonRobuxFocus = robux
-	D.ButtonRobuxHeight = D.ChipHeight
+	D.ButtonRobuxHeight = D.ButtonHeight
 	D.ButtonDangerFill, D.ButtonDangerFillTransparency = D.Button, D.ButtonTransparency
 	D.ButtonDangerTextRest, D.ButtonDangerTextLit = D.ButtonSecondaryTextRest, D.ButtonSecondaryTextLit
 	D.ButtonDangerRing = red
 	D.ButtonDangerRingTransparency = 0 -- full: the measured contrast (item 128) holds only at full strength
 	D.ButtonDangerRingLitTransparency = D.RingLitTransparency
 	D.ButtonDangerFocus = red
-	D.ButtonDangerHeight = D.ChipHeight
-	-- the MOON boards' control sizes (brief 61 items 112 and 134): a view's main action is MainButtonHeight tall, every
-	-- other target (a ring button, a tab, a track option) TargetHeight, the house's 44 px touch target
+	D.ButtonDangerHeight = D.ButtonHeight
 	-- SpendMain and RobuxMain: Spend and Robux as the view's main action (note n1), filled in their colour with dark
-	-- ink, MainButtonHeight tall; Spend and Robux are their ring looks, when the action steps back beside another
+	-- ink; Spend and Robux are their ring looks, when the action steps back beside another
 	D.ButtonSpendMainFill, D.ButtonSpendMainFillTransparency = brass, 0
 	D.ButtonSpendMainTextRest, D.ButtonSpendMainTextLit = D.ButtonPrimaryTextRest, D.ButtonPrimaryTextLit
 	D.ButtonSpendMainRing, D.ButtonSpendMainRingTransparency = brass, 0
 	D.ButtonSpendMainRingLitTransparency = D.RingLitTransparency
 	D.ButtonSpendMainFocus = brass
-	D.ButtonSpendMainHeight = D.MainButtonHeight
+	D.ButtonSpendMainHeight = D.ButtonHeight
 	D.ButtonRobuxMainFill, D.ButtonRobuxMainFillTransparency = robux, 0
 	D.ButtonRobuxMainTextRest, D.ButtonRobuxMainTextLit = D.ButtonPrimaryTextRest, D.ButtonPrimaryTextLit
 	D.ButtonRobuxMainRing, D.ButtonRobuxMainRingTransparency = robux, 0
 	D.ButtonRobuxMainRingLitTransparency = D.RingLitTransparency
 	D.ButtonRobuxMainFocus = robux
-	D.ButtonRobuxMainHeight = D.MainButtonHeight
+	D.ButtonRobuxMainHeight = D.ButtonHeight
 	-- SpendRing and RobuxRing: the MOON panel's ring spends (the States board's roles row, BC-MOON-9a): Spend and Robux
 	-- with the ring at full and the words in its colour (the Brass and Robux text roles)
 	D.ButtonSpendRingFill, D.ButtonSpendRingFillTransparency = D.Button, D.ButtonTransparency
@@ -579,13 +612,13 @@ do
 	D.ButtonSpendRingRing, D.ButtonSpendRingRingTransparency = brass, 0
 	D.ButtonSpendRingRingLitTransparency = D.RingLitTransparency
 	D.ButtonSpendRingFocus = brass
-	D.ButtonSpendRingHeight = D.ChipHeight
+	D.ButtonSpendRingHeight = D.ButtonHeight
 	D.ButtonRobuxRingFill, D.ButtonRobuxRingFillTransparency = D.Button, D.ButtonTransparency
 	D.ButtonRobuxRingTextRest, D.ButtonRobuxRingTextLit = "Robux", "Robux"
 	D.ButtonRobuxRingRing, D.ButtonRobuxRingRingTransparency = robux, 0
 	D.ButtonRobuxRingRingLitTransparency = D.RingLitTransparency
 	D.ButtonRobuxRingFocus = robux
-	D.ButtonRobuxRingHeight = D.ChipHeight
+	D.ButtonRobuxRingHeight = D.ButtonHeight
 	D.ButtonRoles = "Primary,Secondary,Tertiary,Spend,Robux,Danger,SpendMain,RobuxMain,SpendRing,RobuxRing"
 	-- the gamepad focus ring (a button's SelectionImageObject): RingWidth wide in its role's Focus colour, this many
 	-- px outside the button's edge, so a RingWidth of clear shows between it and the button's own ring
@@ -13293,8 +13326,8 @@ do
 	-- guard, the wait before BUYING shows, one turn of a preview
 	V.ResizeSeconds = 0.16
 	V.CrossFadeSeconds = 0.12
-	V.ConfirmGuardSeconds = 0.4
-	V.PendingDelaySeconds = 0.3
+	V.ConfirmGuardSeconds = D.ConfirmGuard
+	V.PendingDelaySeconds = D.PendingDelay
 	V.PreviewTurnSeconds = 12
 	-- the live previews updated per frame (the pane and the hovered or focused card; compact: the pane alone), and the
 	-- grid rows built past those in view
