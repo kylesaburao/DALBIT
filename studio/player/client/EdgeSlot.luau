@@ -4,8 +4,8 @@
 -- EmoteWheel; the MOON disc, MoonHud; the photo disc, PhotoCamera; the DECKS disc, MixPanel through MixPanelEdge; the
 -- away copy, DalbitFood's AwayTimer; the DJ LINE disc, DjLine) and driven by the offline tests (studio/player/tests/edge.luau).
 -- Which discs are present is the module's too: Kit.Display.EdgePresence names the discs that come and go and the
--- LocalPlayer attribute true while each is shown (STAFF for staff); every other disc in EdgeButtons (DANCE among them)
--- is always present. A client calls EdgeSlot.watch once (re-placing on every presence change) and EdgeSlot.place with
+-- LocalPlayer attribute set while each is shown (EdgeSlot.present: any value but nil and false, so true for STAFF, the venue's
+-- id for DJ LINE); every other disc in EdgeButtons (DANCE among them) is always present. A client calls EdgeSlot.watch once (re-placing on every presence change) and EdgeSlot.place with
 -- EdgeSlot.shown on every rescale. One edge disc's panel is open at a time (photo mode counts as one): the LocalPlayer
 -- attribute Kit.Display.EdgeOpenAttribute (set locally, never by the server) names the disc whose panel is open, and
 -- each disc's client holds an EdgeSlot.panel that opens, closes and toggles its own and follows that attribute, so
@@ -76,12 +76,17 @@ function EdgeSlot.presence(spec: string): { [string]: string }
 	return map
 end
 
+-- Whether a presence attribute's value shows its disc: set to anything but false
+function EdgeSlot.present(value: unknown): boolean
+	return value ~= nil and value ~= false
+end
+
 -- Which of the discs that come and go `player` shows now (by Kit.Display.EdgePresence `spec`): disc -> its attribute
--- is true. Every disc not named there is always present.
+-- is present (EdgeSlot.present). Every disc not named there is always present.
 function EdgeSlot.shown(player: any, spec: string): { [string]: boolean }
 	local shown = {}
 	for disc, attribute in EdgeSlot.presence(spec) do
-		shown[disc] = player:GetAttribute(attribute) == true
+		shown[disc] = EdgeSlot.present(player:GetAttribute(attribute))
 	end
 	return shown
 end
@@ -160,7 +165,7 @@ function EdgeSlot.panel(player: any, attribute: string, spec: string?, name: str
 	local shownBy = if spec ~= nil then EdgeSlot.presence(spec)[name] else nil
 	if shownBy ~= nil then
 		local connection = player:GetAttributeChangedSignal(shownBy):Connect(function()
-			if player:GetAttribute(shownBy) ~= true then
+			if not EdgeSlot.present(player:GetAttribute(shownBy)) then
 				panel.close()
 			end
 		end)
