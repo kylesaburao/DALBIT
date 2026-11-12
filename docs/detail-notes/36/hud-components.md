@@ -48,7 +48,7 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
   `role` (a HudText role; default Primary) or `color` + `transparency`. A square Frame of that size, the glyph's
   strokes (1.6 on the 24 grid, scaled; round caps) as child Frames.
 - `HudIcons.tint(icon, role, tween?)` or `HudIcons.tint(icon, color, transparency, tween?)`.
-- Shapes are data in `HudIconShapes` (generated from the spec by `tools/hud/icon_shapes.py`, never hand-edited).
+- Shapes are data in `HudIconShapes` (generated from the spec by `tools/rs/bin/hudicons`, never hand-edited).
 
 ### HudChips: chips, actions, cancel, pills, tags, key caps
 - `HudChips.chip(parent, opts) -> Chip`: opts `text?`, `icon?` (HudIcons name, `IconSize.S`), `kind` (ChipKind,

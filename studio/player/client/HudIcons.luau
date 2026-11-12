@@ -18,7 +18,7 @@
 --     in place of role). An unknown glyph, size or role, or a color without a transparency (or the reverse), is an error.
 --   HudIcons.tint(icon, look, transparencyOrTween?, tween?): a new look on an icon HudIcons.new made, faded over a
 --     TweenInfo when given: tint(icon, role, tween?) or tint(icon, color, transparency, tween?).
--- Shapes are data only (HudIconShapes, never hand-edited: tools/hud/icon_shapes.py regenerates it from the spec).
+-- Shapes are data only (HudIconShapes, never hand-edited: tools/rs/bin/hudicons regenerates it from the spec).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudIcons. Mirror of studio/player/client/HudIcons.luau in the project
 -- folder.
 local TweenService = game:GetService("TweenService")

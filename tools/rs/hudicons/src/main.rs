@@ -99,8 +99,7 @@ fn run(check: bool, show_stats: bool) -> Result<(), String> {
         };
         if committed != generated.text {
             return Err(format!(
-                "FAIL {SELF} --check: {OUT} differs from a fresh generation; run {}",
-                hudicons::RUN
+                "FAIL {SELF} --check: {OUT} differs from a fresh generation; run {SELF}"
             ));
         }
         println!("PASS {SELF} --check: {OUT} matches the spec");
