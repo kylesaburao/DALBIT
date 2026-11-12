@@ -16,7 +16,9 @@
 --   ClubLifeMusic.playing(S) -> Playing?
 --       -- the venue's player (ClubLifeMusic.player) and where its track is: key, pos (seconds into it: Transport.at, GetServerTimeNow() -
 --       -- TrackStart, or PausedAt while paused), now (the server time), paused, length (0 until loaded), start
---       -- (TrackStart) and nextStart (NextStart); nil without a track
+--       -- (TrackStart) and nextStart (NextStart); nil without a track. While the zone is handed to a player DJ's decks
+--       -- (ClubLifeHold.handed) it is the deck on air instead (ClubLifeHold.source: its speed with it, no nextStart; nil
+--       -- while none is lit, with no fallback to the zone player, as VenueDance's hold)
 --   ClubLifeMusic.cuesOf(S, key) -> { Cue }     -- a track's cues (its published map, <CueMapAttribute><key> on
 --                                            -- ReplicatedStorage.ClubLife: its hand map, else its analysis's cues;
 --                                            -- parsed once per key; an unknown or empty map has none)
@@ -46,18 +48,20 @@
 --   ClubLifeMusic.dropLoop(S)
 --       -- the drop signal (Kit.ClubLife.DropSignal), till the ClubLife Script goes: each Tick the cue clock (CueClock)
 --       -- takes the playing track's cues whose time this tick passed, and the signal fires once for each, in time
---       -- order, with { track = its Kit.Sound.Assets key, kind = "drop" | "break" | "build" | "burst", time = its
+--       -- order (the clock reading the track's speed, ClubLifeMusic.playing's), with { track = its Kit.Sound.Assets key,
+--       -- kind = "drop" | "break" | "build" | "burst", time = its
 --       -- seconds, peak = a drop's peak flag, false for the rest }. A track with an empty map fires nothing. With the
 --       -- Npcs switch on the fired cues come from the semantic stream instead (a ClubBeat follower, seek-safe: a join,
 --       -- seek or new track replays nothing): each peak event crossed fires { track, kind = the drop kind, time = its
 --       -- seconds, peak = ClubBeat.isMajor }; the listeners read only drops and the peak flag. The same
 --       -- clock's track changes switch the player on air (DjOnAir, the other one at each new track), in every mode;
 --       -- and each start publishes when its mix completes (DjMixEnd: TrackStart plus Gear.MixPhrases phrases,
---       -- B2B.swapAt), for the clients' DjGear
+--       -- B2B.swapAt, at the track's speed: DjMix.publishEnd), for the clients' DjGear
 --   ClubLifeMusic.onDrop(S, cue)
 --       -- the drop signal's listener: a hype DJ plays its drop move on each drop, from the drop's beat plus its own
 --       -- lag (ClubDance.lag, as a moment's dancers): still to come, it waits for it; passed, it starts that far into
---       -- the move, and says its hype line as the move plays (ClubLifeSpeech.hype)
+--       -- the move, and says its hype line as the move plays (ClubLifeSpeech.hype), but while the zone is handed to a
+--       -- player DJ (ClubLifeHold.handed: the DJs animate only, item 190.1)
 --   ClubLifeMusic.PLAYERS                    -- the two players (Kit.ClubLife.Client.DjPlayers): [1] the south's, A;
 --                                            -- [2] the north's, B
 -- Mirror of studio/club/ClubLifeMusic.luau in the project folder.
@@ -70,6 +74,7 @@ local State = require("./ClubLifeState")
 local Venue = require("./ClubLifeVenue")
 local Rules = require("./ClubLifeRules")
 local Speech = require("./ClubLifeSpeech")
+local Hold = require("./ClubLifeHold")
 
 local Kit, CueClock, B2B, ClubCues, Transport, ClubDance, DanceTempo, ClubBeat =
 	D.Kit, D.CueClock, D.B2B, D.ClubCues, D.Transport, D.ClubDance, D.DanceTempo, D.ClubBeat
@@ -141,6 +146,9 @@ function ClubLifeMusic.player(S: S): Instance?
 end
 
 function ClubLifeMusic.playing(S: S): Playing?
+	if Hold.handed(S) then
+		return Hold.source(S)
+	end
 	local p = ClubLifeMusic.player(S)
 	if p == nil then
 		return nil
@@ -319,13 +327,13 @@ local function dropTick(S: S, clock: D.Clock, follower: Follower, mix: DjMix.Mix
 	local key = p.key
 	local track = beatTrack(S, NPCS, key)
 	local map = if track ~= nil then NO_CUES else ClubLifeMusic.cuesOf(S, key)
-	local cues, change = CueClock.step(clock, key, p.pos, p.now, p.paused, map, CL.SeekJump)
+	local cues, change = CueClock.step(clock, key, p.pos, p.now, p.paused, map, CL.SeekJump, p.speed)
 	local mixDue = DjMix.step(mix, change, p.start, p.paused)
 	S.onAir = mix.onAir
 	fireDrops(S, key, cues, track, follower, p)
 	if mixDue then
 		local _, mixEnd = ClubLifeMusic.swapAt(S, p)
-		DjMix.publishEnd(mix, p.start, mixEnd)
+		DjMix.publishEnd(mix, p.start, mixEnd, p.speed)
 	end
 end
 
@@ -355,7 +363,9 @@ local function playDrop(S: S, d: State.Npc, into: number?)
 		if into ~= nil then
 			d.dropTrack.TimePosition = into * rate
 		end
-		Speech.hype(S, d)
+		if not Hold.handed(S) then
+			Speech.hype(S, d)
+		end
 	end
 end
 

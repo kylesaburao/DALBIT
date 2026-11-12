@@ -120,6 +120,37 @@ test("an empty map fires nothing", function()
 	end
 end)
 
+-- a deck off its own tempo (a player DJ's: song seconds per server second); the tests' own, above any reach a seek jump
+-- would forgive over the long tick below
+local FAST = 1.25
+
+test("at a deck's speed a long tick is no seek: every cue it passed fires", function()
+	local c = CueClock.new()
+	CueClock.step(c, "A", 0.1, 100, false, MAP, JUMP, FAST)
+	-- 4 s of clock at FAST is 5 s of song: 1 s past where speed 1 puts it, twice the seek jump
+	local cues, change = CueClock.step(c, "A", 0.1 + 4 * FAST, 104, false, MAP, JUMP, FAST)
+	eq(change, nil, "no change")
+	eq(got(cues), "2 drop,4 break", "the long tick at speed")
+end)
+
+test("without the speed the same drift reads as a seek and skips (what speed nil assumes: 1)", function()
+	local c = CueClock.new()
+	CueClock.step(c, "A", 0.1, 100, false, MAP, JUMP)
+	eq(got((CueClock.step(c, "A", 0.1 + 4 * FAST, 104, false, MAP, JUMP))), "", "skipped as a seek")
+	local same = CueClock.new()
+	CueClock.step(same, "A", 0.1, 100, false, MAP, JUMP, 1)
+	eq(got((CueClock.step(same, "A", 0.1 + 4 * FAST, 104, false, MAP, JUMP, 1))), "", "speed 1 is speed nil")
+end)
+
+test("at a deck's speed a real seek still skips, and the pause still holds", function()
+	local c = CueClock.new()
+	CueClock.step(c, "A", 0.1, 100, false, MAP, JUMP, FAST)
+	eq(got((CueClock.step(c, "A", 7, 100.2, false, MAP, JUMP, FAST))), "", "a seek forward at speed")
+	eq(got((CueClock.step(c, "A", 7.2, 100.36, false, MAP, JUMP, FAST))), "", "on from the seek, no cue in the window")
+	eq(got((CueClock.step(c, "A", 7.2, 130, true, MAP, JUMP, FAST))), "", "paused at speed")
+	eq(got((CueClock.step(c, "A", 10.0, 132.24, false, MAP, JUMP, FAST))), "10 burst", "resumed at speed")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error(#failed .. " cue clock test(s) failed: " .. table.concat(failed, "; "))

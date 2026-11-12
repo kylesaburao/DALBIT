@@ -4,12 +4,16 @@
 -- venue's ClubLifeState, S first in every call.
 --
 --   ClubLifeDeck.step(S) -> boolean
---       -- each Tick, from the B2B's controller: publishes whether the deck may be taken (not in the event, not while a
---       -- guest set holds the booth, and Hina in it), takes it back from a player when it may not be (the shift server sees
---       -- the holder gone and clocks the player out), and steps Hina aside while a player holds it: she walks off the deck
---       -- by the back line to the waiting spot by the free player and hypes there (the DjHype role), and walks back, primary
---       -- again, once it is let go. Returns whether the rotation pauses: a player holds the deck, or Hina is still on her
---       -- way back to it. The rotation resumes from now, with nothing owed for the time held
+--       -- each Tick, from the B2B's controller (and at once on a change of the line's hand, ClubLifeHold.start), by
+--       -- ClubLifeAside.rule over the two holds (the line's, ClubLifeHold.handed; the EclipseDj chip's, ClubDeck's held()):
+--       -- publishes whether the chip may be taken (not in the event, not while a guest set holds the booth, and Hina in
+--       -- it), takes the chip back from a player when it may not be (the shift server sees the holder gone and clocks the
+--       -- player out; a line player's turn is never ended here: the event's guest DJs wait at B2B.Wait), and steps Hina
+--       -- aside while a player holds the decks: she walks off the deck by the back line to where she stands aside
+--       -- (ClubLifeAside.standAt: her spot beside the booth under the line's hold, marked aside so her DjSlot reads
+--       -- DjWalking; the waiting spot by the free player under the chip) and hypes there (the DjHype role), and walks back,
+--       -- primary again, once it is let go. Returns whether the rotation pauses: a player holds the decks, or Hina is still
+--       -- on her way back to the deck. The rotation resumes from now, with nothing owed for the time held
 -- Mirror of studio/club/ClubLifeDeck.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -21,6 +25,8 @@ local Booth = require("./ClubLifeBooth")
 local Music = require("./ClubLifeMusic")
 local Dj = require("./ClubLifeDj")
 local ClubDeck = require("./ClubDeck")
+local Aside = require("./ClubLifeAside")
+local Hold = require("./ClubLifeHold")
 
 type DeckNames = typeof(require(ReplicatedStorage.DalbitClub.ClubDeckNames))
 
@@ -35,43 +41,32 @@ type S = State.State
 
 local ClubLifeDeck = {}
 
--- the points of a walk between the deck and a waiting spot by the back line (B2B's sidestep route), from the deck to
--- the spot or the reverse
+-- the points of a walk between the deck and where Hina stands aside by the back line (B2B's sidestep route,
+-- ClubLifeAside.route), from the deck to the spot or the reverse
 local function route(S: S, spot: { number }, toSpot: boolean): { Vector3 }
-	local deck = B.Deck
-	local pts = {
-		S.geo.djSpot(deck),
-		S.geo.djSpot({ B.Back, deck[2] }),
-		S.geo.djSpot({ B.Back, spot[2] }),
-		S.geo.djSpot(spot),
-	}
-	if not toSpot then
-		local reversed: { Vector3 } = {}
-		for i = #pts, 1, -1 do
-			table.insert(reversed, pts[i])
-		end
-		return reversed
+	local pts: { Vector3 } = {}
+	for _, p in Aside.route(B, spot, toSpot) do
+		table.insert(pts, S.geo.djSpot(p))
 	end
 	return pts
 end
 
--- Hina off the deck to the free waiting spot, hyping there
-local function stepAside(S: S, hina: State.Npc)
+-- Hina off the deck to where she stands aside by the free player (line: the line's hold), hyping there
+local function stepAside(S: S, hina: State.Npc, line: boolean)
 	local side = Booth.freeSide(S)
-	local spot = B.Wait[side]
 	Dj.setRole(hina, HYPE)
 	hina.slot = side
-	Dj.djWalk(S, hina, route(S, spot, true), S.geo.boothFacing)
+	hina.aside = if line then true else nil
+	Dj.djWalk(S, hina, route(S, Aside.standAt(B, side, line), true), S.geo.boothFacing)
 	S.deckAside = true
 	S.deckWalking = false
 end
 
 -- Hina back to the deck from the spot she stands at, primary again
 local function stepBack(S: S, hina: State.Npc)
-	local spot = B.Wait[hina.slot]
-	if spot == nil then
-		spot = B.Wait[Booth.freeSide(S)]
-	end
+	local side = if B.Wait[hina.slot] ~= nil then hina.slot else Booth.freeSide(S)
+	local spot = Aside.standAt(B, side, hina.aside == true)
+	hina.aside = nil
 	hina.slot = DECK
 	Dj.djWalk(S, hina, route(S, spot, false), S.geo.boothFacing)
 	Dj.setRole(hina, PRIMARY)
@@ -93,7 +88,7 @@ local function dropOnHype(S: S, deck: ClubDeck.Deck)
 	end
 end
 
-local function reconcile(S: S, held: boolean)
+local function reconcile(S: S, held: boolean, line: boolean)
 	if held == S.deckAside or S.deckWalking then
 		return
 	end
@@ -102,7 +97,11 @@ local function reconcile(S: S, held: boolean)
 		return
 	end
 	S.deckWalking = true
-	task.spawn(if held then stepAside else stepBack, S, hina)
+	if held then
+		task.spawn(stepAside, S, hina, line)
+	else
+		task.spawn(stepBack, S, hina)
+	end
 end
 
 -- the venue's deck seam, made on first use over the club's Configuration
@@ -127,9 +126,15 @@ end
 
 function ClubLifeDeck.step(S: S): boolean
 	local deck = deckOf(S)
-	local open = not S.eventOn and not Booth.guestOn(S) and S.djs[S.primary] ~= nil
-	deck.setOpen(open)
-	if not open and deck.held() then
+	local rule = Aside.rule({
+		handed = Hold.handed(S),
+		chip = deck.held(),
+		eventOn = S.eventOn,
+		guestOn = Booth.guestOn(S),
+		hina = S.djs[S.primary] ~= nil,
+	})
+	deck.setOpen(rule.open)
+	if rule.clear then
 		deck.clear()
 		if Rules.firstTime(S.warned, N.Warn.DeckTaken) then
 			warn(
@@ -138,9 +143,8 @@ function ClubLifeDeck.step(S: S): boolean
 		end
 	end
 	dropOnHype(S, deck)
-	local held = deck.held()
-	reconcile(S, held)
-	return held or S.deckAside or S.deckWalking
+	reconcile(S, rule.aside, rule.line)
+	return rule.aside or S.deckAside or S.deckWalking
 end
 
 return table.freeze(ClubLifeDeck)
