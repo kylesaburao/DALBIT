@@ -392,6 +392,33 @@ test("kept: a card never gets shorter while the stack is up, whatever its words 
 	expect(LeftStackRules.kept(look, kept) == kept, "a one-line card keeps the height the card had")
 end)
 
+test(
+	"chat box: the union of the chat window (the message list) and its input bar; nil when either has no size, the window is disabled or chat is inactive",
+	function()
+		local window: LeftStackRules.Box = { x = 16, y = 8, w = 400, h = 200 }
+		local bar: LeftStackRules.Box = { x = 16, y = 214, w = 420, h = 40 }
+		local box = LeftStackRules.chatBox(window, bar, true, true)
+		expect(box ~= nil, "no box for a shown chat")
+		local b = box :: LeftStackRules.Box
+		expect(b.x == 16 and b.y == 8 and b.w == 420 and b.h == 246, "the union with the bar below the window")
+		local first = LeftStackRules.firstTop(box, L, 1)
+		expect(first >= bar.y + bar.h + L.RowGap, "the cards clear the input bar, not only the message list")
+		expect(
+			LeftStackRules.chatBox(window, { x = 16, y = 214, w = 0, h = 40 }, true, true) == nil,
+			"a bar with no size"
+		)
+		expect(
+			LeftStackRules.chatBox({ x = 16, y = 8, w = 400, h = 0 }, bar, true, true) == nil,
+			"a window with no size"
+		)
+		expect(LeftStackRules.chatBox(nil, bar, true, true) == nil, "no window configuration")
+		expect(LeftStackRules.chatBox(window, nil, true, true) == nil, "no input bar configuration")
+		expect(LeftStackRules.chatBox(window, bar, false, true) == nil, "a disabled chat window")
+		expect(LeftStackRules.chatBox(window, bar, true, false) == nil, "chat inactive (GetCore ChatActive false)")
+		expect(LeftStackRules.chatBox(window, bar, true, nil) ~= nil, "an unread ChatActive keeps the chat's box")
+	end
+)
+
 test("yield: the cards step aside while an open panel's box overlaps theirs, not for one beside them", function()
 	local cards: LeftStackRules.Box = { x = 16, y = 200, w = 300, h = 120 }
 	expect(LeftStackRules.yields({ x = 16, y = 300, w = 900, h = 200 }, cards), "an overlapping panel")
