@@ -71,3 +71,4 @@
 {"id":"b4:175","writer":"b4","seq":175,"t":"2026-11-12T03:04:47.994Z","task":"land:b4-62-procnarrow","kind":"done","result":"pass","sha":"b93804696"}
 {"id":"b4:176","writer":"b4","seq":176,"t":"2026-11-12T03:05:23.168Z","task":"brief62:gatekey-parity","kind":"start","owner":"b4","title":"gate-key five-sha parity (scratch clone)","log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b4r/gatekey-parity.log","expect_s":5400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":1220}
 {"id":"b4:177","writer":"b4","seq":177,"t":"2026-11-12T03:05:37.675Z","task":"b4:kit-calls","kind":"done","result":"pass"}
+{"id":"b4:178","writer":"b4","seq":178,"t":"2026-11-12T03:05:54.130Z","task":"b4:wire-rebase","kind":"start","owner":"b4","title":"rebase b4-63-wire","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-wire","branch":"b4-63-wire","host_pid":5760}

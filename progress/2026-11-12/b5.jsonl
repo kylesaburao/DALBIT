@@ -65,3 +65,4 @@
 {"id":"b5:94","writer":"b5","seq":94,"t":"2026-11-12T03:03:26.116Z","task":"land:b5-roof-train","kind":"step","stage":"p9","n":3,"total":9}
 {"id":"b5:95","writer":"b5","seq":95,"t":"2026-11-12T03:04:39.876Z","task":"land:b5-roof-train","kind":"step","stage":"p10","n":4,"total":9}
 {"id":"b5:96","writer":"b5","seq":96,"t":"2026-11-12T03:05:11.578Z","task":"b5:brief62-roof-p14","kind":"done","result":"pass","sha":"f5ef544f6"}
+{"id":"b5:97","writer":"b5","seq":97,"t":"2026-11-12T03:05:50.448Z","task":"land:b5-roof-train","kind":"step","stage":"p11","n":5,"total":9}
