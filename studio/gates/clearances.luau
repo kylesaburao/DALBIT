@@ -5,7 +5,9 @@
 -- (stools, cushions) and the swing leaves, measured as built parked open (the ECLIPSE flush
 -- door, UMBRA's bookcases), are solid. Probes and the plan values they are compared with are
 -- derived from Plan (and, for build-detail sizes such as a door leaf's thickness, from
--- Kit.Detail). Each line: label, built, plan, the parts hit.
+-- Kit.Detail). Each line: label, built, plan, the parts hit. Probes are plate points and plan axes, set in the world
+-- through the building frame (Kit.Building, converted by BuildingFrame), so the gate follows the Building wherever it
+-- stands.
 -- Root parameter: to gate another build (e.g. a sibling rebuild), set _G.gateRoot to its
 -- folder before running; it is cleared on use, so a later run measures the default again.
 -- The first output line names the root measured.
@@ -13,16 +15,23 @@ local root = _G.gateRoot or workspace.Dalbit.Building
 _G.gateRoot = nil
 local Plan = require(game.ServerStorage.DalbitBuild.Plan:Clone())
 -- Kit requires its sibling Plan, so copy the whole kit folder (fresh, like Plan above)
-local D = require(game.ServerStorage.DalbitBuild:Clone().Kit).Detail
+local kit = game.ServerStorage.DalbitBuild:Clone()
+local Kit = require(kit.Kit)
+local BuildingFrame = require(kit.BuildingFrame)
+local D, frame = Kit.Detail, Kit.Building
 local REACH = 2 * Plan.PLATE -- ray length: longer than any span in the plate
 local params = RaycastParams.new()
 params.FilterDescendantsInstances = { root }
 params.FilterType = Enum.RaycastFilterType.Include
 params.RespectCanCollide = true
 local function W(x, y, z)
-	return Vector3.new(x, z, -y)
+	return BuildingFrame.toWorld(frame, x, y, z)
 end
-local dirs = { x = Vector3.new(1, 0, 0), y = Vector3.new(0, 0, -1), z = Vector3.new(0, 1, 0) }
+local dirs = {
+	x = BuildingFrame.toWorldVector(frame, 1, 0, 0),
+	y = BuildingFrame.toWorldVector(frame, 0, 1, 0),
+	z = BuildingFrame.toWorldVector(frame, 0, 0, 1),
+}
 local function hit(o, d)
 	local r = workspace:Raycast(o, d * REACH, params)
 	return r and (r.Position - o).Magnitude or math.huge, r and r.Instance.Name or "-"
@@ -57,56 +66,126 @@ local zM, zL = P.Z_MAIN + P.AVATAR_H / 2, P.Z_LOWER + P.AVATAR_H / 2 -- probe he
 local crossW, crossE = P.CROSS[1] - P.CROSS_SPAN / 2, P.CROSS[1] + P.CROSS_SPAN / 2
 local core, void, vest, dance, vip = P.CORE, P.VOID, P.VESTIBULE, P.DANCE, P.VIP_LEDGE
 local w, e = P.FLIGHT_W[1], P.FLIGHT_W[2]
-local mid = function(a, b) return (a + b) / 2 end
+local mid = function(a, b)
+	return (a + b) / 2
+end
 
 gap("core <-> centre column", mid(core[3], crossW), P.CROSS[2], zM, "x", crossW - core[3])
-gap("core south face <-> void balustrade", mid(P.CORE_DOOR[2], core[3]), mid(core[2], void[4]), zM, "y",
-	core[2] - void[4])
-gap("kitchen wall <-> core", mid(P.KITCHEN[3], core[1]), mid(P.KITCHEN[2], P.KITCHEN_DOOR[1]), zM, "x",
-	core[1] - P.KITCHEN[3])
+gap(
+	"core south face <-> void balustrade",
+	mid(P.CORE_DOOR[2], core[3]),
+	mid(core[2], void[4]),
+	zM,
+	"y",
+	core[2] - void[4]
+)
+gap(
+	"kitchen wall <-> core",
+	mid(P.KITCHEN[3], core[1]),
+	mid(P.KITCHEN[2], P.KITCHEN_DOOR[1]),
+	zM,
+	"x",
+	core[1] - P.KITCHEN[3]
+)
 gap("centre column <-> portal glass", mid(crossE, P.INT_X), P.CROSS[2], zM, "x", P.INT_X - crossE)
-gap("club inner door <-> pit rail", mid(vest[3], dance[1]), mid(vest[2], P.CLUB_DOOR[1]), zL, "x",
-	dance[1] - vest[3])
-gap("VIP rail <-> pit rail", mid(dance[1], P.VIP_GAP[1]), mid(P.VIP_RAIL_Y, dance[2]), zL, "y",
-	dance[2] - P.VIP_RAIL_Y - P.VIP_RAIL_T)
+gap("club inner door <-> pit rail", mid(vest[3], dance[1]), mid(vest[2], P.CLUB_DOOR[1]), zL, "x", dance[1] - vest[3])
+gap(
+	"VIP rail <-> pit rail",
+	mid(dance[1], P.VIP_GAP[1]),
+	mid(P.VIP_RAIL_Y, dance[2]),
+	zL,
+	"y",
+	dance[2] - P.VIP_RAIL_Y - P.VIP_RAIL_T
+)
 gap("core door (main)", P.AXIS_X, core[2] + P.CORE_WALL / 2, zM, "x", P.CORE_DOOR[2] - P.CORE_DOOR[1])
 gap("core door (lower)", P.AXIS_X, core[2] + P.CORE_WALL / 2, zL, "x", P.CORE_DOOR[2] - P.CORE_DOOR[1])
-gap("glass bar door", mid(P.BAR_DOOR[1], P.BAR_DOOR[2]), P.BAR_GLASS[4] - P.BAR_GLASS_T / 2, zL, "x",
-	P.BAR_DOOR[2] - P.BAR_DOOR[1])
-gap("portal sliding opening", P.INT_X, mid(P.PORTAL_DOOR[1], P.PORTAL_DOOR[2]), zM, "y",
-	P.PORTAL_DOOR[2] - P.PORTAL_DOOR[1])
-gap("east wing sliding opening", P.PORTAL_X1, mid(P.WING_DOOR[1], P.WING_DOOR[2]), zM, "y",
-	P.WING_DOOR[2] - P.WING_DOOR[1])
+gap(
+	"glass bar door",
+	mid(P.BAR_DOOR[1], P.BAR_DOOR[2]),
+	P.BAR_GLASS[4] - P.BAR_GLASS_T / 2,
+	zL,
+	"x",
+	P.BAR_DOOR[2] - P.BAR_DOOR[1]
+)
+gap(
+	"portal sliding opening",
+	P.INT_X,
+	mid(P.PORTAL_DOOR[1], P.PORTAL_DOOR[2]),
+	zM,
+	"y",
+	P.PORTAL_DOOR[2] - P.PORTAL_DOOR[1]
+)
+gap(
+	"east wing sliding opening",
+	P.PORTAL_X1,
+	mid(P.WING_DOOR[1], P.WING_DOOR[2]),
+	zM,
+	"y",
+	P.WING_DOOR[2] - P.WING_DOOR[1]
+)
 gap("ECLIPSE flush door", P.INT_X + P.INT_WALL / 2, P.CLUB_AXIS_Y, zL, "y", P.CLUB_DOOR[2] - P.CLUB_DOOR[1])
 gap("ECLIPSE inner door", vest[3] - P.VESTIBULE_WALL / 2, P.CLUB_AXIS_Y, zL, "y", P.CLUB_DOOR[2] - P.CLUB_DOOR[1])
-gap("kitchen door", P.KITCHEN[3] - P.ROOM_WALL / 2, mid(P.KITCHEN_DOOR[1], P.KITCHEN_DOOR[2]), zM, "y",
-	P.KITCHEN_DOOR[2] - P.KITCHEN_DOOR[1])
-gap("UMBRA hidden door (bar lounge)", P.INT_X + P.INT_WALL / 2, mid(P.UMBRA_DOOR[1], P.UMBRA_DOOR[2]), zL, "y",
-	P.UMBRA_DOOR[2] - P.UMBRA_DOOR[1])
-gap("UMBRA hidden door (ECLIPSE)", mid(P.SPEAK_DOOR[1], P.SPEAK_DOOR[2]), P.PARTITION_Y + P.PARTITION_T / 2, zL,
-	"x", P.SPEAK_DOOR[2] - P.SPEAK_DOOR[1])
+gap(
+	"kitchen door",
+	P.KITCHEN[3] - P.ROOM_WALL / 2,
+	mid(P.KITCHEN_DOOR[1], P.KITCHEN_DOOR[2]),
+	zM,
+	"y",
+	P.KITCHEN_DOOR[2] - P.KITCHEN_DOOR[1]
+)
+gap(
+	"UMBRA hidden door (bar lounge)",
+	P.INT_X + P.INT_WALL / 2,
+	mid(P.UMBRA_DOOR[1], P.UMBRA_DOOR[2]),
+	zL,
+	"y",
+	P.UMBRA_DOOR[2] - P.UMBRA_DOOR[1]
+)
+gap(
+	"UMBRA hidden door (ECLIPSE)",
+	mid(P.SPEAK_DOOR[1], P.SPEAK_DOOR[2]),
+	P.PARTITION_Y + P.PARTITION_T / 2,
+	zL,
+	"x",
+	P.SPEAK_DOOR[2] - P.SPEAK_DOOR[1]
+)
 -- (the private rooms' screen openings: the walk-in gaps, one line per room, in phase 4 below)
 local nr = P.NORTH_ROOMS[2]
-gap("north room 2 inside width", nr[3], P.NORTH_ROOM_Y + P.TABLE_DEPTH_SMALL, zL, "x",
-	nr[2] - nr[1] - 2 * P.ROOM_WALL)
+gap("north room 2 inside width", nr[3], P.NORTH_ROOM_Y + P.TABLE_DEPTH_SMALL, zL, "x", nr[2] - nr[1] - 2 * P.ROOM_WALL)
 local yMidFlight = mid(P.LANDING_Y, void[4])
 local zWest = P.Z_LANDING + (yMidFlight - P.LANDING_Y) / P.STAIR_TREAD * P.STAIR_RISER + P.AVATAR_H / 2
 local zEast = P.Z_LANDING - (yMidFlight - P.LANDING_Y) / P.STAIR_TREAD * P.STAIR_RISER + P.AVATAR_H / 2
 gap("west flight clear width", mid(w[1], w[2]), yMidFlight, zWest, "x", w[2] - w[1])
 gap("east flight clear width", mid(e[1], e[2]), yMidFlight, zEast, "x", e[2] - e[1])
-gap("landing depth between the flights", P.AXIS_X, mid(void[2], P.LANDING_Y), P.Z_LANDING + P.AVATAR_H / 2, "y",
-	P.LANDING_N - void[2])
+gap(
+	"landing depth between the flights",
+	P.AXIS_X,
+	mid(void[2], P.LANDING_Y),
+	P.Z_LANDING + P.AVATAR_H / 2,
+	"y",
+	P.LANDING_N - void[2]
+)
 gap("lift lobby width (main)", P.AXIS_X, P.LOBBY_SPAWN[2], zM, "x", P.LOBBY[3] - P.LOBBY[1])
 gap("lift lobby width (lower)", P.AXIS_X, P.LOBBY_SPAWN[2], zL, "x", P.LOBBY[3] - P.LOBBY[1])
 local eps = P.STAIR_RISER / 10 -- start just above the floor
-above("headroom under the landing", mid(w[1], w[2]), mid(void[2], P.LANDING_Y), P.Z_LOWER + eps,
-	P.Z_LANDING - P.LANDING_SLAB)
+above(
+	"headroom under the landing",
+	mid(w[1], w[2]),
+	mid(void[2], P.LANDING_Y),
+	P.Z_LOWER + eps,
+	P.Z_LANDING - P.LANDING_SLAB
+)
 above("headroom under the west flight, mid-run", mid(w[1], w[2]), yMidFlight, P.Z_LOWER + eps, "> 9")
 above("lift lobby ceiling (main)", P.AXIS_X, P.LOBBY_SPAWN[2], P.Z_MAIN + eps, P.Z_MAIN + P.LOBBY_H)
 above("lift lobby ceiling (lower)", P.AXIS_X, P.LOBBY_SPAWN[2], P.Z_LOWER + eps, P.Z_LOWER + P.LOBBY_H)
 above("lower ceiling", P.CROSS[1], P.CROSS[2] + P.CROSS_SPAN, P.Z_LOWER + eps, P.Z_LOWER_CEIL)
-above("door head (glass bar)", mid(P.BAR_DOOR[1], P.BAR_DOOR[2]), P.BAR_GLASS[4] - P.BAR_GLASS_T / 2,
-	P.Z_LOWER + eps, P.Z_LOWER + P.DOOR_H)
+above(
+	"door head (glass bar)",
+	mid(P.BAR_DOOR[1], P.BAR_DOOR[2]),
+	P.BAR_GLASS[4] - P.BAR_GLASS_T / 2,
+	P.Z_LOWER + eps,
+	P.Z_LOWER + P.DOOR_H
+)
 above("door head (ECLIPSE flush)", P.INT_X + P.INT_WALL / 2, P.CLUB_AXIS_Y, P.Z_LOWER + eps, P.Z_LOWER + P.DOOR_H)
 floor("pit step", dance[1] + P.DANCE_STEP / 2, mid(dance[2], dance[4]), zL, -P.PIT_DEPTH / 2)
 floor("pit floor", mid(dance[1], dance[3]), mid(dance[2], dance[4]), zL, -P.PIT_DEPTH)
@@ -301,26 +380,55 @@ do
 	local kx, iy = mid(k[1], k[3]), mid(isl[2], isl[4])
 	-- aisles between work-top edges, just under the work tops (a ray at zM would hit the
 	-- doors set back under them)
-	gap("kitchen west aisle: work tops", mid(P.KITCHEN_WEST[3], isl[1]), iy, zWork, "x",
-		num(isl[1] - P.KITCHEN_WEST[3]))
+	gap(
+		"kitchen west aisle: work tops",
+		mid(P.KITCHEN_WEST[3], isl[1]),
+		iy,
+		zWork,
+		"x",
+		num(isl[1] - P.KITCHEN_WEST[3])
+	)
 	gap("kitchen east aisle: island top <-> wall", mid(isl[3], xIn), iy, zWork, "x", num(xIn - isl[3]))
 	-- butcher display's back (its case is open at the back above the body, so the ray runs at
 	-- half the body's height) <-> island's south face
-	gap("kitchen butcher body <-> island", kx, mid(P.BUTCHER[4], isl[2]), P.Z_MAIN + D.BUTCHER_BODY_H / 2, "y",
-		num(isl[2] - P.BUTCHER[4]))
-	gap("kitchen island <-> pass: work tops", kx, mid(isl[4], P.KITCHEN_PASS[2]), zWork, "y",
-		num(P.KITCHEN_PASS[2] - isl[4]))
+	gap(
+		"kitchen butcher body <-> island",
+		kx,
+		mid(P.BUTCHER[4], isl[2]),
+		P.Z_MAIN + D.BUTCHER_BODY_H / 2,
+		"y",
+		num(isl[2] - P.BUTCHER[4])
+	)
+	gap(
+		"kitchen island <-> pass: work tops",
+		kx,
+		mid(isl[4], P.KITCHEN_PASS[2]),
+		zWork,
+		"y",
+		num(P.KITCHEN_PASS[2] - isl[4])
+	)
 	-- east aisle north of the island: the island top's east edge (ray just inside its north
 	-- end) <-> the door leaf parked flat on the wall's inside face north of the door (ray at
 	-- zM just north of the door); plan: the east aisle less the leaf (accepted at 6.8)
 	local leaf = xIn - D.LEAF_T
 	local x = mid(isl[3], leaf)
-	span("kitchen east aisle: island <-> parked leaf", { x, isl[4] - eps, zWork },
-		{ x, P.KITCHEN_DOOR[2] + eps, zM }, "x", num(leaf - isl[3]))
+	span(
+		"kitchen east aisle: island <-> parked leaf",
+		{ x, isl[4] - eps, zWork },
+		{ x, P.KITCHEN_DOOR[2] + eps, zM },
+		"x",
+		num(leaf - isl[3])
+	)
 	-- column A2's north face <-> the butcher display's glass front, on the column's centreline
 	local a2x, a2y = P.RING[1], P.RING[2]
-	gap("column A2 <-> butcher display", a2x, mid(a2y + P.COL_R, P.BUTCHER[2]), zM, "y",
-		num(P.BUTCHER[2] - a2y - P.COL_R))
+	gap(
+		"column A2 <-> butcher display",
+		a2x,
+		mid(a2y + P.COL_R, P.BUTCHER[2]),
+		zM,
+		"y",
+		num(P.BUTCHER[2] - a2y - P.COL_R)
+	)
 	-- (the kitchen door opening is the "kitchen door" line above)
 end
 
@@ -337,7 +445,11 @@ do
 	local function sixIn(list, y, near) -- the 6-seat table of `list` at y (the one nearest plan x `near`)
 		local best
 		for _, t in list do
-			if t[3] == 6 and (not y or t[2] == y) and (not best or math.abs(t[1] - near) < math.abs(best[1] - near)) then
+			if
+				t[3] == 6
+				and (not y or t[2] == y)
+				and (not best or math.abs(t[1] - near) < math.abs(best[1] - near))
+			then
 				best = t
 			end
 		end
@@ -348,15 +460,25 @@ do
 	-- row 1's north chairs <-> row 2's south chairs (staggered: each ray on its own chair's stile line)
 	local yN, yS = r1[2] + reach(r1), r2[2] - reach(r2)
 	local y = mid(yN, yS)
-	span("north dining: row 1 <-> row 2 chairs", { r1[1] + firstPlace(r1) + stile, y, zChair },
-		{ r2[1] + firstPlace(r2) + stile, y, zChair }, "y", num(yS - yN))
+	span(
+		"north dining: row 1 <-> row 2 chairs",
+		{ r1[1] + firstPlace(r1) + stile, y, zChair },
+		{ r2[1] + firstPlace(r2) + stile, y, zChair },
+		"y",
+		num(yS - yN)
+	)
 	-- row 2's north chairs <-> the first banquette table's south chairs (row 2's table nearest it)
 	local bq = P.DINING_NORTH_BANQUETTE[1]
 	local r2b = sixIn(P.DINING_NORTH, ys[2], bq[1])
 	yN, yS = r2b[2] + reach(r2b), bq[2] - reach(bq)
 	y = mid(yN, yS)
-	span("north dining: row 2 <-> banquette chairs", { r2b[1] + firstPlace(r2b) + stile, y, zChair },
-		{ bq[1] + firstPlace(bq) + stile, y, zChair }, "y", num(yS - yN))
+	span(
+		"north dining: row 2 <-> banquette chairs",
+		{ r2b[1] + firstPlace(r2b) + stile, y, zChair },
+		{ bq[1] + firstPlace(bq) + stile, y, zChair },
+		"y",
+		num(yS - yN)
+	)
 	-- each glass bench's seat front <-> its first table's edge: the table top's edge (just under its top) and the seat
 	-- cushion's front (through it); plan BANQUETTE_GAP. The north banquette's and the wing's first tables, the first
 	-- booth's high side
@@ -392,8 +514,14 @@ do
 		local d = TOWARD[b[5]]
 		local alongX = b[4] ~= 1
 		local a = (alongX and b[1] or b[2]) + (alongX and d[1] or d[2]) * (len / 2 - eps)
-		gap(string.format("booth (%g, %g) mouth: bench fronts", b[1], b[2]), alongX and a or b[1], alongX and b[2] or a,
-			zSeat, alongX and "y" or "x", num(dep + 2 * P.BANQUETTE_GAP))
+		gap(
+			string.format("booth (%g, %g) mouth: bench fronts", b[1], b[2]),
+			alongX and a or b[1],
+			alongX and b[2] or a,
+			zSeat,
+			alongX and "y" or "x",
+			num(dep + 2 * P.BANQUETTE_GAP)
+		)
 		local s = alongX and d[1] or d[2]
 		local mouth = (alongX and b[1] or b[2]) + s * len / 2
 		local line = alongX and b[2] or b[1]
@@ -411,8 +539,14 @@ do
 		end
 		if near and near.g <= P.CLEAR_PRIMARY then
 			local m = mid(mouth, near.e)
-			gap(string.format("booth (%g, %g) mouth <-> table end", b[1], b[2]), alongX and m or line, alongX and line or m,
-				zTable, alongX and "x" or "y", num(near.g))
+			gap(
+				string.format("booth (%g, %g) mouth <-> table end", b[1], b[2]),
+				alongX and m or line,
+				alongX and line or m,
+				zTable,
+				alongX and "x" or "y",
+				num(near.g)
+			)
 		end
 	end
 	-- the floor-seating platform (one riser high; its edges are its nosing's): the core route west of it to the wine
@@ -436,7 +570,13 @@ do
 		if nb then
 			local bx = mid(math.max(nb[1], pl[1]), math.min(nb[3], pl[3]))
 			y = mid(pl[4], nb[2])
-			span("platform <-> booth on the portal glass", { bx, y, zNosing }, { bx, y, zChair }, "y", num(nb[2] - pl[4]))
+			span(
+				"platform <-> booth on the portal glass",
+				{ bx, y, zNosing },
+				{ bx, y, zChair },
+				"y",
+				num(nb[2] - pl[4])
+			)
 		end
 	end
 end
@@ -547,14 +687,26 @@ do
 				end
 				if sy then
 					local x = mid(tr[3], sx)
-					span("wing: 2-top end <-> ledge stools", { x, sy, zTable }, { x, sy, zStoolM }, "x", num(sx - tr[3]))
+					span(
+						"wing: 2-top end <-> ledge stools",
+						{ x, sy, zTable },
+						{ x, sy, zStoolM },
+						"x",
+						num(sx - tr[3])
+					)
 				end
 			end
 		end
 		if two2 then
 			local y0, y1 = two[2] + reach(two), two2[2] - reach(two2)
-			gap("wing: 2-tops' chairs across the aisle", two[1] + firstPlace(two) + stile, mid(y0, y1), zChair, "y",
-				num(y1 - y0))
+			gap(
+				"wing: 2-tops' chairs across the aisle",
+				two[1] + firstPlace(two) + stile,
+				mid(y0, y1),
+				zChair,
+				"y",
+				num(y1 - y0)
+			)
 		end
 	end
 	-- each station's clearance on the side the plan measures: the north station's front <-> the row-1 chair in front
@@ -570,8 +722,16 @@ do
 			for _, t in P.DINING_NORTH do
 				for k = 0, t[3] / 2 - 1 do
 					local line = t[1] + firstPlace(t) + k * P.SEAT_PITCH + stile
-					if line > s[1] and line < s[3] and t[2] > s[4] and (not best or t[2] < best.t[2]
-						or (t[2] == best.t[2] and math.abs(line - sx) < math.abs(best.line - sx))) then
+					if
+						line > s[1]
+						and line < s[3]
+						and t[2] > s[4]
+						and (
+							not best
+							or t[2] < best.t[2]
+							or (t[2] == best.t[2] and math.abs(line - sx) < math.abs(best.line - sx))
+						)
+					then
 						best = { t = t, line = line }
 					end
 				end
@@ -579,8 +739,13 @@ do
 			if best then
 				local yb = best.t[2] - reach(best.t)
 				local y = mid(s[4], yb)
-				span(label .. " front <-> row 1 chairs", { best.line, y, zWork }, { best.line, y, zChair }, "y",
-					num(yb - s[4]))
+				span(
+					label .. " front <-> row 1 chairs",
+					{ best.line, y, zWork },
+					{ best.line, y, zChair },
+					"y",
+					num(yb - s[4])
+				)
 			end
 		else
 			-- along the station's run (its y), the nearest booth, bench or platform past either end, in its width
@@ -636,12 +801,24 @@ do
 	-- the first terrace grill's west chairs' backs <-> the x 144 glass; plan to the glass
 	-- centreline (the walk check's glass solid is wider: a literal in render_plan.py), so the
 	-- built value reads less by half the glass (GLASS_T / 2)
-	gap("terrace chairs <-> portal glass (centreline)", mid(P.INT_X, gx - chairs), gy, zChair, "x",
-		num(gx - chairs - P.INT_X))
+	gap(
+		"terrace chairs <-> portal glass (centreline)",
+		mid(P.INT_X, gx - chairs),
+		gy,
+		zChair,
+		"x",
+		num(gx - chairs - P.INT_X)
+	)
 	-- its east chairs' backs <-> the lawn's west kerb, under the kerb's LAWN_RISE top
 	local lawn = P.LAWN_RECT[1]
-	gap("terrace chairs <-> lawn kerb", mid(gx + chairs, lawn), gy, P.Z_MAIN + P.LAWN_RISE / 2, "x",
-		num(lawn - gx - chairs))
+	gap(
+		"terrace chairs <-> lawn kerb",
+		mid(gx + chairs, lawn),
+		gy,
+		P.Z_MAIN + P.LAWN_RISE / 2,
+		"x",
+		num(lawn - gx - chairs)
+	)
 	-- the first cabana's east corner post (the one facing a planter bay) <-> that planter,
 	-- above the lawn kerb and under the planter rim (the drapes are decor)
 	local half, cy = P.CABANA / 2, P.CABANA_Y[1]
@@ -668,29 +845,54 @@ do
 	-- raft over the aisle north of that row, on the table's axis: its slats and glow diffuser are decor, so
 	-- the first collidable surface is the top panel's underside (the visible underside, the
 	-- slats', is Z_RAFT: 24 above the floor)
-	above("raft over the north aisle (top panel)", n1[1], n1[2] + reach(n1) + P.CLEAR_AISLE / 2, zF,
-		num(P.Z_RAFT + P.RAFT_T - D.TOP_PANEL_T))
+	above(
+		"raft over the north aisle (top panel)",
+		n1[1],
+		n1[2] + reach(n1) + P.CLEAR_AISLE / 2,
+		zF,
+		num(P.Z_RAFT + P.RAFT_T - D.TOP_PANEL_T)
+	)
 	-- hood over that table, from just above its top, in the hood wall (off
 	-- centre by HOOD_R - HOOD_WALL / 2, clear of the cavity): its brass ring (HOOD_RING_T at
 	-- the bottom edge, HOOD_Z[1] above the floor) is decor, so the collidable body starts
 	-- HOOD_RING_T higher
-	above("hood underside (body above its ring)", n1[1] + P.HOOD_R - D.HOOD_WALL / 2, n1[2], zOnTable,
-		num(P.Z_MAIN + P.HOOD_Z[1] + P.HOOD_RING_T))
+	above(
+		"hood underside (body above its ring)",
+		n1[1] + P.HOOD_R - D.HOOD_WALL / 2,
+		n1[2],
+		zOnTable,
+		num(P.Z_MAIN + P.HOOD_Z[1] + P.HOOD_RING_T)
+	)
 	-- terrace vent over the first terrace grill, up its centre from just above the top: its
 	-- brass underside strip (VENT_BRASS at VENT_Z) is decor, so the vent body starts higher
-	above("terrace vent underside (body above brass)", P.TERRACE_X, P.TERRACE_Y[1], zOnTable,
-		num(P.Z_MAIN + P.VENT_Z + D.VENT_BRASS))
+	above(
+		"terrace vent underside (body above brass)",
+		P.TERRACE_X,
+		P.TERRACE_Y[1],
+		zOnTable,
+		num(P.Z_MAIN + P.VENT_Z + D.VENT_BRASS)
+	)
 	-- a kitchen work top: down onto the pass from head height
-	floor("kitchen work top (pass)", mid(P.KITCHEN[1], P.KITCHEN[3]), mid(P.KITCHEN_PASS[2], P.KITCHEN_PASS[4]),
-		P.Z_MAIN + P.AVATAR_H, num(P.Z_MAIN + P.COUNTER_Z))
+	floor(
+		"kitchen work top (pass)",
+		mid(P.KITCHEN[1], P.KITCHEN[3]),
+		mid(P.KITCHEN_PASS[2], P.KITCHEN_PASS[4]),
+		P.Z_MAIN + P.AVATAR_H,
+		num(P.Z_MAIN + P.COUNTER_Z)
+	)
 	-- west channel's water between its first two cubes, from zM
 	local chx, chy = mid(P.CHANNELS[1][1], P.CHANNELS[1][3]), mid(P.CHANNEL_CUBE_Y[1], P.CHANNEL_CUBE_Y[2])
 	floor("water surface (west channel)", chx, chy, zM, num(P.Z_MAIN - P.CHANNEL_DROP))
 	-- the slab under it: a ray down from inside the basin under the water (a ray ignores the
 	-- part it starts in) must land on the slab recessed to the basin's bottom; a result at or
 	-- below Z_LOWER_CEIL means the slab is missing under the channel
-	floor("slab under the west channel's basin", chx, chy, P.Z_MAIN - P.CHANNEL_DROP - D.WATER_T - eps,
-		num(P.Z_MAIN - P.CHANNEL_DROP - D.BASIN_D))
+	floor(
+		"slab under the west channel's basin",
+		chx,
+		chy,
+		P.Z_MAIN - P.CHANNEL_DROP - D.WATER_T - eps,
+		num(P.Z_MAIN - P.CHANNEL_DROP - D.BASIN_D)
+	)
 end
 
 -- Lower floor fit-out (phase 4). As in phase 3, each probe sits at the height of the surface
@@ -735,26 +937,49 @@ do
 	gap("glass bar west end <-> side glass", mid(bg[1], bc[1]), yc, zLWork, "x", num(bc[1] - bg[1]))
 	gap("glass bar east end <-> side glass", mid(bc[3], bg[3]), yc, zLWork, "x", num(bg[3] - bc[3]))
 	-- behind the counter: the back-bar cabinet's front <-> the counter's back
-	gap("glass bar aisle: back-bar <-> counter", mid(bc[1], bc[3]), mid(P.BACK_BAR[4], bc[2]), zLWork, "y",
-		num((P.BAR_FRONT - P.BAR_DEPTH) - (P.LOWER_WALL[2] + P.BACK_BAR_D)))
+	gap(
+		"glass bar aisle: back-bar <-> counter",
+		mid(bc[1], bc[3]),
+		mid(P.BACK_BAR[4], bc[2]),
+		zLWork,
+		"y",
+		num((P.BAR_FRONT - P.BAR_DEPTH) - (P.LOWER_WALL[2] + P.BACK_BAR_D))
+	)
 	-- door line <-> the stools' north edges: the first stool's seat (it stands in the door, where
 	-- there is no glass) and the north glass west of the door (clear of its mullions; the parked
 	-- door panels stand east of the door)
 	local yS = P.BAR_FRONT + P.BAR_STOOL_SET + P.STOOL_HALF
 	local y = mid(yS, bg[4])
-	span("glass bar door line <-> stools", { P.BAR_STOOLS[1], y, zStool }, { mid(bg[1], P.BAR_DOOR[1]), y, zStool },
-		"y", num(bg[4] - yS))
+	span(
+		"glass bar door line <-> stools",
+		{ P.BAR_STOOLS[1], y, zStool },
+		{ mid(bg[1], P.BAR_DOOR[1]), y, zStool },
+		"y",
+		num(bg[4] - yS)
+	)
 end
 
 -- UMBRA bar and ECLIPSE service bar: the aisle behind each counter, between its back and the
 -- back-bar cabinet's front
 do
 	local ub, uk = P.UMBRA_BAR, P.UMBRA_BACK
-	gap("UMBRA bar aisle: counter <-> back-bar", mid(ub[1], ub[3]), mid(ub[4], uk[2]), zLWork, "y",
-		num((P.PARTITION_Y - P.BACK_BAR_D) - (P.UMBRA_FRONT + P.BAR_DEPTH)))
+	gap(
+		"UMBRA bar aisle: counter <-> back-bar",
+		mid(ub[1], ub[3]),
+		mid(ub[4], uk[2]),
+		zLWork,
+		"y",
+		num((P.PARTITION_Y - P.BACK_BAR_D) - (P.UMBRA_FRONT + P.BAR_DEPTH))
+	)
 	local sb, sk = P.SERVICE_BAR, P.SERVICE_BACK
-	gap("service bar aisle: back-bar <-> counter", mid(sk[3], sb[1]), mid(sb[2], sb[4]), zLWork, "x",
-		num((P.SERVICE_FRONT - P.BAR_DEPTH) - (P.INT_X + P.INT_WALL + P.BACK_BAR_D)))
+	gap(
+		"service bar aisle: back-bar <-> counter",
+		mid(sk[3], sb[1]),
+		mid(sb[2], sb[4]),
+		zLWork,
+		"x",
+		num((P.SERVICE_FRONT - P.BAR_DEPTH) - (P.INT_X + P.INT_WALL + P.BACK_BAR_D))
+	)
 end
 
 -- Communal counter: its two CLEAR_PRIMARY lanes, through a stool's seat, on the stool nearest
@@ -764,16 +989,20 @@ do
 	local c = P.COMMUNAL
 	local set = P.COMMUNAL_STOOL_SET + P.STOOL_HALF -- counter edge to a stool row's outer edge
 	local x = nearest(P.COMMUNAL_STOOLS, P.NORTH_ROOMS[2][2])
-	assert(not within(x, P.SVC_DOOR_LOWER[1], P.SVC_DOOR_LOWER[2])
-		and not within(x, P.FIRE_DOOR_LOWER[1], P.FIRE_DOOR_LOWER[2]), "communal probe stool faces a core door")
+	assert(
+		not within(x, P.SVC_DOOR_LOWER[1], P.SVC_DOOR_LOWER[2])
+			and not within(x, P.FIRE_DOOR_LOWER[1], P.FIRE_DOOR_LOWER[2]),
+		"communal probe stool faces a core door"
+	)
 	for _, r in P.NORTH_ROOMS do
-		assert(not within(x, r[1] + P.ROOM_OPEN_INSET, r[2] - P.ROOM_OPEN_INSET),
-			"communal probe stool faces a room's screen opening")
+		assert(
+			not within(x, r[1] + P.ROOM_OPEN_INSET, r[2] - P.ROOM_OPEN_INSET),
+			"communal probe stool faces a room's screen opening"
+		)
 	end
 	local yS, yN = c[2] - set, c[4] + set
 	gap("communal south lane: core <-> stools", x, mid(core[4], yS), zLow, "y", num(yS - core[4]))
-	gap("communal north lane: stools <-> room fronts", x, mid(yN, P.NORTH_ROOM_Y), zLow, "y",
-		num(P.NORTH_ROOM_Y - yN))
+	gap("communal north lane: stools <-> room fronts", x, mid(yN, P.NORTH_ROOM_Y), zLow, "y", num(P.NORTH_ROOM_Y - yN))
 end
 
 -- Private rooms: each walk-in gap, in the front wall's centre plane; the rays end on the fixed
@@ -782,13 +1011,25 @@ end
 do
 	local rw = P.ROOM_WALL
 	for i, g in P.NORTH_SCREEN_DOORS do
-		gap(string.format("north room %d screen door", i), mid(g[1], g[2]), P.NORTH_ROOM_Y + rw / 2, zL, "x",
-			P.SCREEN_DOOR)
+		gap(
+			string.format("north room %d screen door", i),
+			mid(g[1], g[2]),
+			P.NORTH_ROOM_Y + rw / 2,
+			zL,
+			"x",
+			P.SCREEN_DOOR
+		)
 	end
 	for i, g in P.WEST_SCREEN_DOORS do
 		if i ~= P.WEST_RESTROOM_ROOM + 1 then -- the restroom room has no screen front (Plan's index is 0-based)
-			gap(string.format("west room %d screen door", i), P.WEST_ROOM_X - rw / 2, mid(g[1], g[2]), zL, "y",
-				P.SCREEN_DOOR)
+			gap(
+				string.format("west room %d screen door", i),
+				P.WEST_ROOM_X - rw / 2,
+				mid(g[1], g[2]),
+				zL,
+				"y",
+				P.SCREEN_DOOR
+			)
 		end
 	end
 end
@@ -816,8 +1057,14 @@ do
 		if j then
 			local q = G[j]
 			local y0, y1 = g[2] + reach(i, 90), q[2] - reach(j, 270)
-			gap(string.format("bar lounge aisle: booths %d <-> %d north-south", i, j), g[1], mid(y0, y1), zLow, "y",
-				num(y1 - y0))
+			gap(
+				string.format("bar lounge aisle: booths %d <-> %d north-south", i, j),
+				g[1],
+				mid(y0, y1),
+				zLow,
+				"y",
+				num(y1 - y0)
+			)
 			neighbours += 1
 		end
 	end
@@ -842,24 +1089,39 @@ do
 	-- ray runs inside the floor finish (a ray ignores the part it starts in) to the rim riser's
 	-- face; the east ray runs under the plinth's top
 	local x = mid(dance[3], dj[1])
-	span("ECLIPSE pit rim <-> DJ plinth", { x, P.CLUB_AXIS_Y, P.Z_LOWER - D.FINISH_T / 2 },
-		{ x, P.CLUB_AXIS_Y, P.Z_LOWER + P.DJ_PLINTH / 2 }, "x", num(dj[1] - dance[3]))
+	span(
+		"ECLIPSE pit rim <-> DJ plinth",
+		{ x, P.CLUB_AXIS_Y, P.Z_LOWER - D.FINISH_T / 2 },
+		{ x, P.CLUB_AXIS_Y, P.Z_LOWER + P.DJ_PLINTH / 2 },
+		"x",
+		num(dj[1] - dance[3])
+	)
 	-- the east VIP booth's east arm (its back) <-> the east rail, which runs outside the ledge's
 	-- edge; plan 0 (no slot). The rail's glass stands on the rail strip's centreline, so the built
 	-- value reads more by VIP_RAIL_T / 2 - GLASS_T / 2
 	local bx = P.VIP_BOOTH_X[#P.VIP_BOOTH_X] + P.BOOTH
-	gap("VIP booth east arm <-> ledge edge (rail)", mid(vip[3], vip[3] + P.VIP_RAIL_T / 2),
-		P.VIP_BOOTH_Y + P.BOOTH / 2, zL, "x", num(vip[3] - bx))
+	gap(
+		"VIP booth east arm <-> ledge edge (rail)",
+		mid(vip[3], vip[3] + P.VIP_RAIL_T / 2),
+		P.VIP_BOOTH_Y + P.BOOTH / 2,
+		zL,
+		"x",
+		num(vip[3] - bx)
+	)
 	-- service-bar stools' east edge <-> the pit's west rim rail, through the first stool's seat;
 	-- plan to the rim; the rail stands SHOE_D / 2 inside it, so the built value reads more by
 	-- SHOE_D / 2 - GLASS_T / 2
 	local sx = P.SERVICE_FRONT + P.BAR_STOOL_SET + P.STOOL_HALF
-	gap("ECLIPSE service stools <-> pit rail", mid(sx, dance[1]), P.SERVICE_STOOLS[1], zStool, "x",
-		num(dance[1] - sx))
+	gap("ECLIPSE service stools <-> pit rail", mid(sx, dance[1]), P.SERVICE_STOOLS[1], zStool, "x", num(dance[1] - sx))
 	-- the flush door's clear width with its leaf parked: its south jamb (in the wall) <-> the
 	-- parked leaf's end at the hinge (on the HWA side)
-	span("ECLIPSE flush door: jamb <-> parked leaf", { P.INT_X + P.INT_WALL / 2, P.CLUB_AXIS_Y, zL },
-		{ P.INT_X - D.LEAF_T / 2, P.CLUB_AXIS_Y, zL }, "y", P.CLUB_DOOR[2] - P.CLUB_DOOR[1])
+	span(
+		"ECLIPSE flush door: jamb <-> parked leaf",
+		{ P.INT_X + P.INT_WALL / 2, P.CLUB_AXIS_Y, zL },
+		{ P.INT_X - D.LEAF_T / 2, P.CLUB_AXIS_Y, zL },
+		"y",
+		P.CLUB_DOOR[2] - P.CLUB_DOOR[1]
+	)
 end
 
 -- UMBRA
@@ -869,17 +1131,32 @@ do
 	-- parked leaf's end at the hinge (inside UMBRA, over its plan footprint; built INT_WALL or
 	-- PARTITION_T less LEAF_T deep, so the ray runs through the footprint's middle)
 	local uy, ux = mid(ud[1], ud[2]), mid(ul[1], ul[3])
-	span("UMBRA bookcase (bar lounge): jamb <-> leaf", { P.INT_X + P.INT_WALL / 2, uy, zL }, { ux, uy, zL }, "y",
-		ud[2] - ud[1])
+	span(
+		"UMBRA bookcase (bar lounge): jamb <-> leaf",
+		{ P.INT_X + P.INT_WALL / 2, uy, zL },
+		{ ux, uy, zL },
+		"y",
+		ud[2] - ud[1]
+	)
 	local sx = mid(sd[1], sd[2])
-	span("UMBRA bookcase (ECLIPSE): jamb <-> leaf", { sx, P.PARTITION_Y + P.PARTITION_T / 2, zL },
-		{ sx, mid(sl[2], sl[4]), zL }, "x", sd[2] - sd[1])
+	span(
+		"UMBRA bookcase (ECLIPSE): jamb <-> leaf",
+		{ sx, P.PARTITION_Y + P.PARTITION_T / 2, zL },
+		{ sx, mid(sl[2], sl[4]), zL },
+		"x",
+		sd[2] - sd[1]
+	)
 	-- the inside target's lane: the piano case's north edge (ray from the target point; the piano
 	-- stands between the target and the tinted facade) <-> the parked bar-lounge leaf's south end
 	-- (ray on the leaf's line); the second ray alone is the target's margin to the leaf
 	local t = targetPoint("UMBRA hidden door (inside)")
-	span("UMBRA inside target: piano <-> leaf", { t[1], t[2], zL }, { ux, t[2], zL }, "y",
-		num(ul[2] - (P.UMBRA_PIANO[2] + P.UMBRA_PIANO_L / 2)))
+	span(
+		"UMBRA inside target: piano <-> leaf",
+		{ t[1], t[2], zL },
+		{ ux, t[2], zL },
+		"y",
+		num(ul[2] - (P.UMBRA_PIANO[2] + P.UMBRA_PIANO_L / 2))
+	)
 	-- the clusters' seat footprints as the plan registers them: each seat's box, 2 x CLUB_CHAIR_HALF
 	-- deep radially and n times that along the tangent, turned by angle + yaw + twist, bounded
 	local seats = {}
@@ -936,11 +1213,21 @@ do
 	-- a chandelier over a cluster: up from just above the first cluster's table top, under its inner
 	-- ring's first drop (on plan +x of its centre, the lowest)
 	local c1 = P.UMBRA_CHANDELIERS[1]
-	above("UMBRA chandelier bottom over a cluster", c1[1] + D.CHANDELIER_INNER_R, c1[2],
-		P.Z_LOWER + P.LOUNGE_TABLE_H + eps, num(P.Z_LOWER + D.CHANDELIER_Z))
+	above(
+		"UMBRA chandelier bottom over a cluster",
+		c1[1] + D.CHANDELIER_INNER_R,
+		c1[2],
+		P.Z_LOWER + P.LOUNGE_TABLE_H + eps,
+		num(P.Z_LOWER + D.CHANDELIER_Z)
+	)
 	-- the bulkhead over the spine, between the bar-lounge leaf and the partition's bulkhead band
-	above("UMBRA bulkhead underside", sp[1] + D.UMBRA_SOFFIT_W / 2,
-		mid(ul[4], P.PARTITION_Y - D.UMBRA_SOFFIT_W), zL, num(P.Z_LOWER_CEIL - D.UMBRA_SOFFIT_DROP))
+	above(
+		"UMBRA bulkhead underside",
+		sp[1] + D.UMBRA_SOFFIT_W / 2,
+		mid(ul[4], P.PARTITION_Y - D.UMBRA_SOFFIT_W),
+		zL,
+		num(P.Z_LOWER_CEIL - D.UMBRA_SOFFIT_DROP)
+	)
 end
 
 -- Lower floor heights (absolute plan z)
@@ -948,23 +1235,42 @@ do
 	local bc, c = P.BAR_COUNTER, P.COMMUNAL
 	local zHead = P.Z_LOWER + P.AVATAR_H
 	floor("glass bar counter top", mid(bc[1], bc[3]), mid(bc[2], bc[4]), zHead, num(P.Z_LOWER + P.COUNTER_Z))
-	floor("glass bar stool seat", P.BAR_STOOLS[1], P.BAR_FRONT + P.BAR_STOOL_SET, zHead,
-		num(P.Z_LOWER + P.BAR_SEAT_Z))
+	floor("glass bar stool seat", P.BAR_STOOLS[1], P.BAR_FRONT + P.BAR_STOOL_SET, zHead, num(P.Z_LOWER + P.BAR_SEAT_Z))
 	-- the communal top between its south edge and the trench, clear of the trench's rim and slots
-	floor("communal counter top", mid(c[1], c[3]), mid(c[2], mid(c[2], c[4]) - P.TRENCH_W / 2), zHead,
-		num(P.Z_LOWER + P.TABLE_TOP_Z + P.TABLE_TOP_T))
+	floor(
+		"communal counter top",
+		mid(c[1], c[3]),
+		mid(c[2], mid(c[2], c[4]) - P.TRENCH_W / 2),
+		zHead,
+		num(P.Z_LOWER + P.TABLE_TOP_Z + P.TABLE_TOP_T)
+	)
 	-- north room 1's hood as built (raised; the seating response drops it in Play only), from just
 	-- above the table's top in the hood wall, as on the main floor: its brass ring is decor, so the
 	-- collidable body starts HOOD_RING_T above HOOD_Z[1]
 	local r = P.NORTH_ROOMS[1]
-	above("room hood underside (body above ring)", r[3] + P.HOOD_R_SMALL - D.HOOD_WALL / 2,
-		P.NORTH_ROOM_TABLE_Y, zLOnTable, num(P.Z_LOWER + P.HOOD_Z[1] + P.HOOD_RING_T))
+	above(
+		"room hood underside (body above ring)",
+		r[3] + P.HOOD_R_SMALL - D.HOOD_WALL / 2,
+		P.NORTH_ROOM_TABLE_Y,
+		zLOnTable,
+		num(P.Z_LOWER + P.HOOD_Z[1] + P.HOOD_RING_T)
+	)
 	-- up from the pit floor at its centre, on the club axis: inside the halo's inner ring and the
 	-- corona, under neither, so the ray reads the ceiling
-	above("ceiling over the pit (centre)", mid(dance[1], dance[3]),
-		P.CLUB_AXIS_Y, P.Z_LOWER - P.PIT_DEPTH + eps, num(P.Z_LOWER_CEIL))
+	above(
+		"ceiling over the pit (centre)",
+		mid(dance[1], dance[3]),
+		P.CLUB_AXIS_Y,
+		P.Z_LOWER - P.PIT_DEPTH + eps,
+		num(P.Z_LOWER_CEIL)
+	)
 	-- the first VIP booth's back-arm cushion, mid-depth in front of the back
-	floor("VIP booth seat (back arm)", P.VIP_BOOTH_X[1] + P.BOOTH / 2, P.VIP_BOOTH_Y + (D.BACK_T + P.BOOTH_ARM) / 2,
-		P.Z_LOWER + P.VIP_RISE + P.AVATAR_H, num(P.Z_LOWER + P.VIP_RISE + P.SEAT_Z))
+	floor(
+		"VIP booth seat (back arm)",
+		P.VIP_BOOTH_X[1] + P.BOOTH / 2,
+		P.VIP_BOOTH_Y + (D.BACK_T + P.BOOTH_ARM) / 2,
+		P.Z_LOWER + P.VIP_RISE + P.AVATAR_H,
+		num(P.Z_LOWER + P.VIP_RISE + P.SEAT_Z)
+	)
 end
 return table.concat(out, "\n")
