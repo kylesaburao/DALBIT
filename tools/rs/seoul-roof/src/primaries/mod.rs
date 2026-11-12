@@ -46,7 +46,6 @@ use crate::names::ids::{self, MAIN};
 use crate::names::kinds::{BAND, KEEPOFF, Layer, SEAT, SHELL, SLOT, TOWER, TRUSSES};
 use crate::node::{BuildResult, Inputs, NodeCtx, element_node};
 use crate::primaries::error::PrimaryError;
-use crate::primaries::keepoff::KeepOffs;
 use crate::primaries::slot::SlotLines;
 
 /// Where a chord read as a source is said to come from when its line doesn't parse.
@@ -66,6 +65,10 @@ pub fn band_id() -> Result<NodeId, RoofError> {
 pub fn tower_kind_id(kind: &str, t: TowerKey) -> Result<NodeId, RoofError> {
     ids::roof(kind, ids::tower_key(t))
 }
+
+/// `roof.keepoff.<T>`'s facts: none, its output is its keep-outs (`ElementOut<KeepOffFacts>`, which the spine curve
+/// reads).
+pub type KeepOffFacts = ();
 
 /// `roof.shell.main`.
 pub fn shell_id() -> Result<NodeId, RoofError> {
@@ -159,13 +162,14 @@ pub fn build_slot(i: &BuildInputs, t: TowerKey) -> BuildResult<SlotLines> {
     out(SLOT, t.key(), keep, lines)
 }
 
-/// A tower's member keep-offs ([`keepoff`]): the `beam-gap` and `fixture` keep-outs.
-pub fn build_keepoff(i: &BuildInputs, t: TowerKey) -> BuildResult<KeepOffs> {
+/// A tower's member keep-outs ([`keepoff`]): `beam-gap` over the seat's band members and `fixture` over all the
+/// tower's exposed members; no facts ([`KeepOffFacts`]).
+pub fn build_keepoff(i: &BuildInputs, t: TowerKey) -> BuildResult<KeepOffFacts> {
     let tower: RoofTower = facts(i, &tower_kind_id(TOWER, t)?)?;
     let lines: SlotLines = facts(i, &tower_kind_id(SLOT, t)?)?;
     let offs = keepoff::keep_offs(&tower.members, lines.band, &lines.outlines);
     let keep = keepoff::keep_outs(&tower_kind_id(KEEPOFF, t)?, &tower.members, &offs, lines.band)?;
-    out(KEEPOFF, t.key(), keep, offs)
+    out(KEEPOFF, t.key(), keep, ())
 }
 
 /// A tower's seat ([`seat::seat`]).
@@ -173,7 +177,7 @@ pub fn build_seat(i: &BuildInputs, t: TowerKey) -> BuildResult<Seat> {
     let tower: RoofTower = facts(i, &tower_kind_id(TOWER, t)?)?;
     let frame = seat_frame(i, &tower)?;
     let lines: SlotLines = facts(i, &tower_kind_id(SLOT, t)?)?;
-    let offs: KeepOffs = facts(i, &tower_kind_id(KEEPOFF, t)?)?;
+    let offs = keepoff::keep_offs(&tower.members, lines.band, &lines.outlines);
     let spec: TowerStoneSpec = read(i, &ids::stone_spec(t)?)?;
     let outline_at = |z: f64| seat::seat_line(&spec, root(), z);
     let s = seat::seat(&tower, &frame, root(), &outline_at, &lines, &offs).map_err(failed)?;
@@ -249,13 +253,13 @@ pub fn keepoff_node(ctx: &NodeCtx, t: TowerKey) -> Result<Node, RoofError> {
     element_node(ctx, KEEPOFF, ids::tower_key(t), inputs, move |i| build_keepoff(i, t))
 }
 
-/// `roof.seat.<T>`: the tower, the trusses, the tower's slot and keep-offs, its stone spec, then the frames.
+/// `roof.seat.<T>`: the tower, the trusses, the tower's slot (its keep-off polygons are the same pure function of
+/// the tower and slot as the keep-off node's, [`keepoff::keep_offs`]), its stone spec, then the frames.
 pub fn seat_node(ctx: &NodeCtx, t: TowerKey) -> Result<Node, RoofError> {
     let inputs = Inputs::new(Layer::Primary)
         .node(&tower_kind_id(TOWER, t)?)?
         .node(&trusses_id()?)?
         .node(&tower_kind_id(SLOT, t)?)?
-        .node(&tower_kind_id(KEEPOFF, t)?)?
         .node(&ids::stone_spec(t)?)?
         .sources(&frame_sources()?);
     element_node(ctx, SEAT, ids::tower_key(t), inputs, move |i| build_seat(i, t))
