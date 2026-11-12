@@ -52,3 +52,4 @@
 {"id":"b6:62","writer":"b6","seq":62,"t":"2026-11-12T01:57:23.516Z","task":"brief64:f8","kind":"done","result":"pass","sha":"14b46b72f"}
 {"id":"b6:63","writer":"b6","seq":63,"t":"2026-11-12T02:00:02.173Z","task":"brief64:wave1","kind":"step","stage":"stacking","n":6,"total":9}
 {"id":"b6:64","writer":"b6","seq":64,"t":"2026-11-12T02:00:42.972Z","task":"brief64:wave1","kind":"step","stage":"stacking","n":7,"total":9}
+{"id":"b6:65","writer":"b6","seq":65,"t":"2026-11-12T02:01:53.027Z","task":"brief64:wave1","kind":"step","stage":"stacking","n":8,"total":9}
