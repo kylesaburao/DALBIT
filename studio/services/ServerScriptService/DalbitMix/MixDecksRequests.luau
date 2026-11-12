@@ -13,9 +13,10 @@
 -- (MixNames.controlKey), so two controls moved at once both apply; a value over its control's limit is parked and applied on
 -- the next tick, the latest per control.
 -- The echo (docs/detail-notes/61/dj-latency-audit.md "Local-first contract", section 1 "Echo"): a request with a Seq
--- (MixNames.Field.Seq) sets the sender's ack to it at every exit, accepted, refused, parked or refused by its shape when its
--- Seq reads (MixState.seqOf), and is flushed with the state it changed (MixDecksCore.flush publishes the ack and the parked
--- Seq). A request with no Seq is not echoed. The drain never moves an ack; it applies a parked value and flushes, which clears
+-- (MixNames.Field.Seq) from a player who owns a deck sets their ack to it at every exit, accepted, refused, parked or refused
+-- by its shape when its Seq reads (MixState.seqOf), and is flushed with the state it changed (MixDecksCore.flush publishes the
+-- ack and the parked Seq). A request with no Seq, or from a player who owns neither deck, is not echoed: a stranger's requests
+-- write no attribute. The drain never moves an ack; it applies a parked value and flushes, which clears
 -- its Seq from the parked one.
 --   Requests.gaps()                       -- the limiter's gaps: Rate.TransportWindowSeconds per transport slot, 1 / Rate.ControlPerSecond per continuous
 --                                            control (act Requests.controlAct), Load.GapSeconds per deck (act Requests.loadAct(deck))
@@ -131,6 +132,16 @@ local function allowed<P>(core: Core<P>, player: P, act: string, flat: Flat, now
 	return allowPress(core, player, now)
 end
 
+-- whether the player owns either deck
+local function ownsADeck<P>(core: Core<P>, userId: number): boolean
+	for _, id in Deck.Ids do
+		if core.state.decks[id].owner == userId then
+			return true
+		end
+	end
+	return false
+end
+
 -- whether the sender may do this: a deck's own verbs are its owner's, the shared ones (crossfader, HYPE) any owner's
 local function mayDo<P>(core: Core<P>, userId: number, flat: Flat): boolean
 	local deckId = flat.deck
@@ -138,12 +149,7 @@ local function mayDo<P>(core: Core<P>, userId: number, flat: Flat): boolean
 		local deck = core.state.decks[deckId]
 		return deck ~= nil and deck.owner == userId
 	end
-	for _, id in Deck.Ids do
-		if core.state.decks[id].owner == userId then
-			return true
-		end
-	end
-	return false
+	return ownsADeck(core, userId)
 end
 
 local function performChannel<P>(core: Core<P>, flat: Flat): boolean
@@ -339,9 +345,10 @@ local function run<P>(core: Core<P>, player: P, userId: number, request: MixStat
 end
 
 function Requests.handle<P>(core: Core<P>, accepted: (P) -> (), player: P, raw: unknown)
-	local seq = MixState.seqOf(raw)
-	local request, reason = MixState.parseRequest(raw)
 	local userId = core.env.idOf(player)
+	-- only a deck's owner is echoed, so a stranger's requests write nothing
+	local seq = if ownsADeck(core, userId) then MixState.seqOf(raw) else nil
+	local request, reason = MixState.parseRequest(raw)
 	if request == nil then
 		core.say("parse:" .. tostring(reason), MODULE .. "a request was refused: " .. tostring(reason))
 		if seq ~= nil then
@@ -354,11 +361,10 @@ function Requests.handle<P>(core: Core<P>, accepted: (P) -> (), player: P, raw: 
 	if outcome == Outcome.Ignored then
 		return
 	end
-	local flat = request :: Flat
-	if flat.seq ~= nil then
-		core.acks[userId] = flat.seq
+	if seq ~= nil then
+		core.acks[userId] = seq
 	end
-	if outcome == Outcome.Applied or flat.seq ~= nil then
+	if outcome == Outcome.Applied or seq ~= nil then
 		Core.flush(core)
 	end
 	if outcome == Outcome.Applied then
