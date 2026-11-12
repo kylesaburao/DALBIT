@@ -411,6 +411,22 @@ test("the phase text names the deck, the sign and whole ms, and never shows -0",
 	expect(MixWaveRules.phaseText("A", -0.2) == "A +0 MS", MixWaveRules.phaseText("A", -0.2))
 end)
 
+-- BC-DJ-6: the lane's marks as shares of the strip (song seconds over the track's length): the cue point, the loop's span
+-- and each set hot cue, numbered; a mark outside the track is not drawn
+test("lane marks: the cue, the loop span and the hot cues as shares of the track, none outside it", function()
+	local marks =
+		MixWaveRules.laneMarks({ cue = 50, hotCues = { [1] = 20, [3] = 150 }, loop = { start = 100, length = 4 } }, 200)
+	expect(marks.cue ~= nil and near(marks.cue, 0.25), "the cue is not a quarter in")
+	local loop = marks.loop
+	expect(loop ~= nil and near(loop.x, 0.5) and near(loop.w, 0.02), "the loop span is not 100 to 104 of 200")
+	expect(#marks.hots == 2, `{#marks.hots} hot cues, not 2`)
+	expect(marks.hots[1].index == 1 and near(marks.hots[1].x, 0.1), "hot cue 1 is not at 0.1")
+	expect(marks.hots[2].index == 3 and near(marks.hots[2].x, 0.75), "hot cue 3 is not at 0.75 (pads in order)")
+	local none = MixWaveRules.laneMarks({ cue = 0, hotCues = { [2] = 300 }, loop = nil }, 200)
+	expect(none.cue ~= nil and near(none.cue, 0) and none.loop == nil and #none.hots == 0, "outside marks drawn")
+	expect(MixWaveRules.laneMarks({ cue = 5, hotCues = {}, loop = nil }, 0).cue == nil, "a track with no length marks")
+end)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
