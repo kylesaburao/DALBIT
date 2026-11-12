@@ -10,11 +10,12 @@
 -- What each event does to the decks and the shift book (docs/detail-notes/61/dj-workflow.md sections 1 and 4):
 --   TookDecks      seat the player (the first DJ retires the NPC DJ, an incoming DJ books beside it; a refused seat rolls them back),
 --                  give the decks over (refused: unseated and called again at the head of the line, MixLineRules.untake), lock the
---                  outgoing DJ's controls on a handover
+--                  outgoing DJ's controls on a handover, and stand the player at DJ_SPOT (deps.place, MixLineSpot.Side.Spot)
 --   HandoverBegan  the outgoing DJ's (and guest's) idle deck locks; at the turn cap their transport and loop-in lock too
 --   HandoverCancelled   the turn's DJ (and guest) get the decks back with those locks lifted
 --   GuestJoined    seat the guest beside the host; the guest takes the deck the held-deck rule does not pick (decks:airDeck: the
---                  louder deck; with none, A when it plays, else B)
+--                  louder deck; with none, A when it plays, else B) and stands beside DJ_SPOT on that deck's side (deps.place:
+--                  deck A Left, deck B Right)
 --   GuestLeft      the guest is unseated as Left and both decks go back to the host (an incoming DJ holding them keeps them); during
 --                  a handover the host's idle-deck lock (and at the cap the cap lock) stays on
 --   HostLeft       the host is unseated; the guest holds both decks (an incoming DJ holding them keeps them), locked as GuestLeft
@@ -33,6 +34,7 @@ local MixJudge = require("../../ReplicatedStorage/DalbitMix/MixJudge")
 local MixLineConfig = require("../../ReplicatedStorage/DalbitMix/MixLineConfig")
 local MixLineNames = require("../../ReplicatedStorage/DalbitMix/MixLineNames")
 local MixLineRules = require("../../ReplicatedStorage/DalbitMix/MixLineRules")
+local MixLineSpot = require("../../ReplicatedStorage/DalbitMix/MixLineSpot")
 local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
 local MixLineTypes = require("./MixLineTypes")
 
@@ -42,6 +44,9 @@ type Event = MixLineRules.Event
 local Kind, Outcome, Reason = MixLineRules.Kind, MixLineRules.Outcome, MixLineRules.Reason
 local Rating, SetWord, Words = MixNames.Rating, MixNames.SetWord, MixNames.Words
 local Songs = MixConfig.Turn.Songs
+local Side = MixLineSpot.Side
+-- a back to back guest stands on their deck's side of the DJ: deck A on the DJ's left, deck B on the right
+local GUEST_SIDE = table.freeze({ [MixNames.Deck.A] = Side.Left, [MixNames.Deck.B] = Side.Right })
 local MODULE = "DalbitMix.MixLineApply: "
 
 local MixLineApply = {}
@@ -118,6 +123,14 @@ local function untake(ctx: Ctx, id: number, now: number, more: { Event })
 	end
 end
 
+-- stands a player who took the decks or joined back to back (deps.place; absent in offline rigs)
+local function place(ctx: Ctx, id: number, side: number)
+	local stand = ctx.deps.place
+	if stand ~= nil then
+		stand(id, side)
+	end
+end
+
 local function onTookDecks(ctx: Ctx, event: Event, now: number, more: { Event })
 	local id = event.id :: number
 	local outgoing = event.other
@@ -133,6 +146,7 @@ local function onTookDecks(ctx: Ctx, event: Event, now: number, more: { Event })
 		ctx.deps.decks:lockHandover(outgoing)
 	end
 	ctx.houseHeld = false
+	place(ctx, id, Side.Spot)
 end
 
 -- the host and a guest hold the decks: the host keeps the deck the held-deck rule picks (decks:airDeck) and the guest takes
@@ -154,7 +168,9 @@ local function onGuestJoined(ctx: Ctx, event: Event, now: number, more: { Event 
 		return
 	end
 	ctx.earns[guest] = event.may == true and ctx.earns[guest] == true
+	local guestDeck = if ctx.deps.decks:airDeck() == MixNames.Deck.A then MixNames.Deck.B else MixNames.Deck.A
 	ownPair(ctx, host, guest)
+	place(ctx, guest, GUEST_SIDE[guestDeck])
 end
 
 -- the outgoing DJ's (and guest's) idle deck locks for the handover, and at the turn cap their transport and loop-in too

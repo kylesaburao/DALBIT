@@ -3,8 +3,9 @@
 -- MixDecks (the decks and the mixer) and MixLine (the line, the turns, B2B, the vote), claims the hall's DJ chip and binds
 -- DalbitWork's DeckHooks (line: a press of the WORK chip's JOIN DJ LINE, remove: the staff tools' REMOVE DJ, stopped: a shift that
 -- ended outside the line), makes the console prompt and the line's remote, publishes the strip and each player's view, and ticks the
--- clocks and the hall's presence. The logic is MixLine's (MixLineRules under it; MixLineSpot places the console prompt; MixPresence
--- the music zone a point is in); the glue modules are MixLinePrompt, MixLinePublish and MixLineProbe.
+-- clocks and the hall's presence. The logic is MixLine's (MixLineRules under it; MixLineSpot places the console prompt and where a
+-- player who takes the decks stands; MixPresence the music zone a point is in); the glue modules are MixLinePrompt, MixLinePublish,
+-- MixLineProbe and MixLineStand (which stands the DJ at DJ_SPOT and a back to back guest MixConfig.B2b.GuestOffsetStuds beside it).
 -- MixDecks claims the hall itself (its Env's claimHall) and takes its requests on MixNames.Remote.Request; the line's verbs
 -- (MixNames.Verb's JoinLine, LeaveLine, TakeDecks, Leave, Invite, Accept, Decline, VoteStart, VoteYes, VoteNo) arrive on that same
 -- RemoteEvent, which MixDecks ignores them on, and run here one per MixLineArgs' gap per player.
@@ -51,6 +52,7 @@ local MixLineDecks = require("./MixLineDecks")
 local MixLineProbe = require("./MixLineProbe")
 local MixLinePrompt = require("./MixLinePrompt")
 local MixLinePublish = require("./MixLinePublish")
+local MixLineStand = require("./MixLineStand")
 local MixPresence = require("./MixPresence")
 
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
@@ -114,6 +116,15 @@ local function nameOf(id: number): string
 end
 
 local spot = Kit.world(Plan.DJ_SPOT[1], Plan.DJ_SPOT[2], Plan.Z_MAIN)
+
+-- a player who takes the decks stands at DJ_SPOT facing the decks, a back to back guest beside it (MixLineSpot.stand, MixLineStand)
+local standAt = MixLineStand.new(Kit.world, Kit.Lifts.PlayerAttribute, say)
+local function place(id: number, side: number)
+	local player = playerOf(id)
+	if player ~= nil then
+		standAt(player, MixLineSpot.stand(Plan, side, MixConfig.B2b.GuestOffsetStuds))
+	end
+end
 
 local function distanceToSpot(id: number): number?
 	local player = playerOf(id)
@@ -270,6 +281,7 @@ line = MixLine.new({
 		crowdBus:Fire(rating)
 	end,
 	distanceToSpot = distanceToSpot,
+	place = place,
 	publish = publish,
 	say = say,
 	longestTrackSeconds = longestHallTrack(),
