@@ -35,10 +35,11 @@
 -- else EdgeSlot.jumpRule's, nil off touch), read with EdgeBox.read against the GUI's AbsolutePosition. A client watches
 -- that attribute with EdgeSlot.watch's `jump`. Each passes too the device's safe inset at its GUI's right
 -- (HudViewport.safeRight of that GUI, which keeps to the safe insets).
--- A panel that covers the rail (the hall DJ panel open on a phone, brief 61 item 158) keeps one disc there: the LocalPlayer
--- attribute Kit.Display.EdgeCoverAttribute (set locally by that panel's client, nil while nothing covers the rail) names the
--- disc that keeps showing, and every other disc hides until it clears (EdgeSlot.shows, watched with EdgeSlot.watch's
--- `cover`). The discs keep their places meanwhile, so they come back where they were.
+-- A panel that covers the rail (on a phone, the hall DJ panel, the DJ LINE panel and the MOON panel while open; brief 61
+-- items 158, 165.4 and 186.1) keeps one disc there: the LocalPlayer attribute Kit.Display.EdgeCoverAttribute (set locally
+-- by that panel's client, nil while nothing covers the rail) names the disc that keeps showing, and every other disc hides
+-- until it clears (EdgeSlot.shows, watched with EdgeSlot.watch's `cover`). The hidden discs keep their places meanwhile,
+-- so they come back where they were; the MOON panel's own disc stands alone in the edge column (EdgeSlot.standing).
 --   EdgeSlot.shows(name, keep) -> boolean   disc `name` shows: nothing covers the rail (`keep`, the attribute's value, not
 --                                           a string) or it is the disc kept
 --   EdgeSlot.clear(name, keep, open, panel) -> boolean   a control off the rail that an edge panel can reach (the touch RUN
@@ -54,6 +55,13 @@
 --                                           disc) otherwise
 --   EdgeSlot.alone(order, keep) -> { [string]: boolean }   the presence that stands `keep` alone: every other disc of
 --                                           `order` (EdgeButtons, comma-separated) absent, for EdgeSlot.place and index
+--   EdgeSlot.standing(order, name, shown, keep) -> { [string]: boolean }   the presence disc `name` stands among:
+--                                           EdgeSlot.alone(order, name) while the rail's cover (`keep`, the
+--                                           EdgeCoverAttribute's value) is its own, else `shown` (EdgeSlot.shown)
+--   EdgeSlot.cover(player, attribute, name, on)   a panel's cover on the rail (`attribute`, Kit.Display.EdgeCoverAttribute):
+--                                           `name`, its own disc, while `on` (the panel open on a phone); off, cleared
+--                                           only while it holds `name`, so another panel's cover stays. It writes only
+--                                           on a change. The MOON panel's client publishes its cover by it
 --   EdgeSlot.extent(n, screenH, s, p, jumpTop, safeRight) -> number   the rail's width from its GUI's right edge,
 --                                           screen px: its columns of `n` present discs (EdgeSlot.grid) and the edge
 --                                           column's place (EdgeSlot.place's)
@@ -340,6 +348,24 @@ function EdgeSlot.alone(order: string, keep: string): { [string]: boolean }
 		shown[disc] = disc == keep
 	end
 	return shown
+end
+
+function EdgeSlot.standing(
+	order: string,
+	name: string,
+	shown: { [string]: boolean },
+	keep: unknown
+): { [string]: boolean }
+	return if keep == name then EdgeSlot.alone(order, name) else shown
+end
+
+function EdgeSlot.cover(player: any, attribute: string, name: string, on: boolean)
+	local current = player:GetAttribute(attribute)
+	if on and current ~= name then
+		player:SetAttribute(attribute, name)
+	elseif not on and current == name then
+		player:SetAttribute(attribute, nil)
+	end
 end
 
 function EdgeSlot.clear(name: string, keep: unknown, open: unknown, panel: string): boolean
