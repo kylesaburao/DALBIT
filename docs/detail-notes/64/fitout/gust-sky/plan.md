@@ -1,5 +1,8 @@
 # gust-sky: GUST's SkyFloor fit-out plan (brief 64 items 32 and 33, step 1)
 
+**Withdrawn** (brief 64 item 35, the user, 2026-11-12): GUST's junction storey is MOONLIGHT's new home; see
+`docs/detail-notes/66/move-plan.md`. Kept as a record only.
+
 Plan only; no code. Render: [`skyfloor-plan.svg`](skyfloor-plan.svg) (one floor, so one render). Sources: the crate at
 main cef14d3b7, the accepted study `docs/detail-notes/64/facade-3d.html` (html line numbers as at main b6a96f5a4), MOONLIGHT read-only (a `studio-reader`
 helper), an offline count of `Build.building` on the repo's mock (a helper; 54,914 parts, 459 Lights), and b6's seam
