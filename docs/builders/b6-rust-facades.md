@@ -207,6 +207,10 @@ checks (the director). A fresh `playtest` subagent (Sonnet) in MOONLIGHT, main p
   freeze the law classes' rows from towerfix2's pages (f88c36a12) with the extractor and check the band's law rows
   against them. towers.walks and guards cover the ground, passages and joint only; the park and terraces wait for an
   Area builder.
+- Facts: gradeParts must cover the hall outline (NEEDLE's drum-side west edge is 0.5 short, 1977.57 against 1977.067; b5's
+  Site takes the union meanwhile). Add a test that the hall lies inside the union of gradeParts on all towers, and send b5 the sha.
+- Section stamps: the Rust page writers don't bump Root.version, so the plan-version stamp didn't move at item 30; the
+  turn record holds a8927c925 as the live build (the director, for b4 and build.md).
 - Item 30's open ends: the joint head as a seoul-core constant (b5; TODO in keep/peers.rs, read from the Stadium page's
   JointBlock today); one frame, one source (the lobbies' lattice-snapped turn against the tower's exact yaw); shaft-floors
   samples every SHAFT_STEP, so a gap under 2 between samples passes.
