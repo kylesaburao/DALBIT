@@ -541,5 +541,6 @@ panel.gui.Destroying:Once(function()
 	glass.destroy()
 	input.destroy()
 	TopStack.hide(false)
+	EdgeSlot.cover(player, D.EdgeCoverAttribute, V.EdgeSelf, false) -- the rail back, should the HUD go while open
 	panel.probe:Destroy()
 end)
