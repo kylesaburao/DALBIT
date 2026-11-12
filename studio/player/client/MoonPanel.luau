@@ -37,7 +37,8 @@
 -- The panel is one glass plate (the Panel plate role, CornerRadius) with PanelPadding (compact: CompactPadding) at its
 -- top and bottom and inside the header's, the edge line's and the body's sides; compact, the header's gaps, the tab
 -- track's padding, gaps and line and the tabs' padding tighten as the phone and Tablet boards draw them
--- (MoonLayout.trackSpacing; the track is made anew for the mode). The header is HeaderHeight tall: MOON (Title tier) and the figure
+-- (MoonLayout.trackSpacing; the track is made anew for the mode). The header is HeaderHeight tall (compact
+-- CompactHeaderHeight, with one RowGap and no edge line under it): MOON (Title tier) and the figure
 -- (Figure tier) SectionGap apart on one baseline (the Title words lifted by MoonRules.baselineLift), then HeaderGap, then
 -- the tab track (MoonLook.track at TargetHeight); SAVING OFF stands at its right end. The edge line has PaneGap clear
 -- above and below; the body scrolls only while its box is taller than it, the bar in the padding's lane.
@@ -251,14 +252,14 @@ local function makeFrame(V: any, look: Look, gui: ScreenGui): (Frame, UIScale)
 end
 
 -- the edge line under the header, PaneGap clear above and below
-local function makeRule(V: any, look: Look, frame: Frame): Frame
+local function makeRule(V: any, look: Look, frame: Frame): (Frame, Frame)
 	local row = look.row(frame, 2 * V.PaneGap)
 	look.padTwo(row, look.panelPad, true)
 	local line = HudLines.rule(nil)
 	line.AnchorPoint = Vector2.new(0, 0.5)
 	line.Position = UDim2.fromScale(0, 0.5)
 	line.Parent = row
-	return row
+	return row, line
 end
 
 local function makeBody(
@@ -335,7 +336,7 @@ function MoonPanel.new(
 	local header = makeHeader(V, look, frame)
 	local trackMode: MoonLayout.Mode = MODE.Wide -- the mode the track was made for
 	local track = makeTrack(V, look, header.tabRow, tabs, MoonLayout.trackSpacing(trackMode, V, D), onTab)
-	local rule = makeRule(V, look, frame)
+	local rule, ruleLine = makeRule(V, look, frame)
 	local body, bodyLayout, tabBoxes = makeBody(D, look, frame, order)
 	local resize = TweenInfo.new(V.ResizeSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	local target: Vector2? = nil -- the panel's size as last laid out (its own px)
@@ -368,9 +369,10 @@ function MoonPanel.new(
 		p.tabs = track
 	end
 
-	-- the padding and gaps for the mode (the phone and Tablet boards' tighter header: CompactPadding round the panel
-	-- and inside its rows' sides, CompactHeaderGap before the track, RowGap between MOON and the figure, the track made
-	-- anew with the mode's spacing), set again only when the mode changes; the caller draws the header after a change
+	-- the padding and gaps for the mode (the phone and Tablet boards' tighter frame, CompactChrome: CompactPadding
+	-- inside the RingWidth edge at the top and bottom and inside its rows' sides, the header CompactHeaderHeight, one
+	-- RowGap and no edge line under it, CompactHeaderGap before the track, RowGap between MOON and the figure, the track
+	-- made anew with the mode's spacing), set again only when the mode changes; the caller draws the header after
 	local function space(mode: MoonLayout.Mode)
 		if spacedFor == mode then
 			return
@@ -381,8 +383,12 @@ function MoonPanel.new(
 		local px = UDim.new(0, pad)
 		local edge = frame:FindFirstChildOfClass(CLASS.UIPadding) :: UIPadding?
 		if edge ~= nil then
-			edge.PaddingTop, edge.PaddingBottom = px, px
+			local ends = UDim.new(0, if compact then pad + D.RingWidth else pad)
+			edge.PaddingTop, edge.PaddingBottom = ends, ends
 		end
+		header.root.Size = UDim2.new(1, 0, 0, if compact then V.CompactHeaderHeight else V.HeaderHeight)
+		rule.Size = UDim2.new(1, 0, 0, if compact then look.rowGap else 2 * V.PaneGap)
+		ruleLine.Visible = not compact
 		local rows: { GuiObject } = { header.root, rule, body }
 		for _, row in rows do
 			local inner = row:FindFirstChildOfClass(CLASS.UIPadding) :: UIPadding?

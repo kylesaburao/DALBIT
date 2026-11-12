@@ -518,12 +518,15 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 	end
 
 	-- compact: the preview's height for the phase and room (MoonPaneCompact), hidden while GIFT TO's mini row stands in
+	-- and, on a spend confirm that would scroll, dropped so the confirm's rows stay in view (brief 61 item 168.2)
 	local function sizePreview(d: Drawn, shown: MoonPaneRules.PaneItem, v: MoonPaneRules.View)
 		local frame = d.previewFrame
 		if frame == nil or not isCompact() then
 			return
 		end
-		local h = MoonPaneCompact.previewHeight(shown.kind, v.phase, room(), V)
+		local wanted = MoonPaneCompact.previewHeight(shown.kind, v.phase, room(), V)
+		local bodyH = draw.state.bodyH
+		local h = MoonPaneCompact.fitPreview(wanted, MoonPaneCompact.bodyHeight(v, V, D), bodyH, v.phase, D.RowGap)
 		frame.Size = UDim2.new(1, 0, 0, h)
 		frame.Visible = h > 0
 		if d.handle ~= nil then

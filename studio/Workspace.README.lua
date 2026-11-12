@@ -6471,7 +6471,11 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               arrives. Compact, the track is made anew with
               CompactTrackPadding (2) inside its CompactTrackLine (1 px)
               line and between its tabs (50 px tall; MoonLayout.trackSpacing,
-              HudTracks.track's padding, gap and line; BC-MOON-22).
+              HudTracks.track's padding, gap and line; BC-MOON-22). The
+              compact frame is the phone boards' CompactChrome (86 px:
+              CompactPadding inside the edge, the 50 px header, one
+              RowGap, no edge line), so a phone's body is 239 px at
+              844 x 390 and 229 at 667 x 375 (brief 61 item 168).
               While the last input is a gamepad (MoonInput; BC-MOON-16)
               LB and RB key caps stand either side of the track and the
               preview's hint reads RS TURN and Y ON ME OR ON SHOW in place
@@ -6610,7 +6614,9 @@ STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
               item row (BACK, a GiftThumb picture, the name, the price,
               GIFT TO) over the recipients GiftColumns (2) across. On
               the Tablet the open item's slot (its heading and tiles)
-              stays under it.
+              stays under it. A spend confirm never scrolls: where its
+              three rows don't fit under the preview, the preview drops
+              away (MoonPaneCompact.fitPreview; brief 61 item 168).
 GOALS         The goals' own client registers it (MoonGoalsTab, MoonGoalsGrid;
               the Tabs board): wide, two column groups ContentGroupGap apart
               with the divider between (FIRST NIGHT, NIGHTS OUT and BRING A
