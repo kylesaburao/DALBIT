@@ -200,6 +200,7 @@ type Drawn = {
 	viewAt: number,
 	setPad: (on: boolean) -> (),
 	back: GuiObject?,
+	miniBack: GuiObject?,
 	thumb: MoonPreview.Handle?,
 }
 
@@ -345,9 +346,12 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 		return f
 	end
 
-	-- compact: the item's row (MoonPaneChrome.itemRow), a pass's BUY R$ n alone in its cell row under it
+	-- compact: the item's row (MoonPaneChrome.itemRow), a pass's perks under it, its BUY R$ n alone in a cell row
 	local function compactHeader(body: Frame, shown: MoonPaneRules.PaneItem, v: MoonPaneRules.View)
 		MoonPaneChrome.itemRow(look, draw, body, shown, v.price)
+		for _, perk in (if shown.perks ~= nil then shown.perks else {}) :: { string } do
+			look.place(look.text(nil, TIER.Body, perk), body)
+		end
 		local price = v.price
 		local buy = if price ~= nil then price.button else nil
 		if buy ~= nil then
@@ -431,7 +435,8 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 	local function mini(d: Drawn, body: Frame, shown: MoonPaneRules.PaneItem, list: MoonPaneRules.List)
 		local back = if showOpts ~= nil and showOpts.back ~= nil then pane.stepBack else nil
 		local words = if shown.price ~= nil or shown.priceText ~= nil then MoonPaneView.priceWords(shown, V) else nil
-		local thumb = MoonPaneChrome.mini(look, draw, body, shown, words, list, back)
+		local thumb, miniBack = MoonPaneChrome.mini(look, draw, body, shown, words, list, back)
+		d.miniBack = miniBack
 		local spec, p = shown.preview, pane.preview(d.root)
 		if spec ~= nil and p ~= nil then
 			d.thumb = p.mount(thumb, spec, MoonPreviewRules.Role.Card)
@@ -448,6 +453,7 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 			d.thumb.destroy()
 			d.thumb = nil
 		end
+		d.miniBack = nil
 		local body = clearFrame(GUI.Body)
 		body.Size = UDim2.fromScale(1, 0)
 		body.AutomaticSize = Enum.AutomaticSize.Y
@@ -679,7 +685,8 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 	function pane.toggleView(): boolean
 		local d = drawn
 		local track = if d ~= nil then d.track else nil
-		if d == nil or track == nil or d.root.Parent == nil or #d.views < 2 then
+		local frame = if d ~= nil then d.previewFrame else nil
+		if d == nil or track == nil or d.root.Parent == nil or #d.views < 2 or frame == nil or not frame.Visible then
 			return false
 		end
 		d.viewAt = d.viewAt % #d.views + 1
@@ -691,7 +698,11 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 	end
 
 	function pane.backButton(): GuiObject?
-		return if drawn ~= nil then drawn.back else nil
+		local d = drawn
+		if d == nil then
+			return nil
+		end
+		return if d.miniBack ~= nil then d.miniBack else d.back
 	end
 
 	function pane.stepBack()
