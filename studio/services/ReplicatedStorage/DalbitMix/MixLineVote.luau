@@ -1,7 +1,7 @@
 --!strict
--- MixLineVote: the SKIP DJ vote and its bars. Pure Luau, no Roblox API; requires MixConfig, MixNames, MixLineNames, MixLineData
--- MixLineTurn and MixLineSeat. Voters are frozen at the start as the players in the hall minus the DJ and guest; the starter's press is YES;
--- it passes when more than the majority share vote YES, with at least MinYes, within the vote's seconds; one vote per turn; a
+-- MixLineVote: the SKIP DJ vote and its bars. Pure Luau, no Roblox API; requires MixConfig, MixNames, MixLineNames, MixLineData,
+-- MixLineQueue and MixLineSeat. Voters are frozen at the start as the players in the hall minus the DJ and guest; the starter's
+-- press is YES; it passes when more than the majority share vote YES, with at least MinYes, within the vote's seconds; one vote per turn; a
 -- running vote finishes; a pass bars the DJ and the guest and drops them from the line.
 --   canStartVote(line, now) -- (true, nil), or (false, Refusal reason): the HUD offers SKIP DJ on true
 --   start(line, id, now, events), cast(line, id, approve, now, events), check(line, now, events) (pass at once, fail at the deadline)
@@ -14,7 +14,6 @@ local MixLineData = require("./MixLineData")
 local MixLineNames = require("./MixLineNames")
 local MixLineQueue = require("./MixLineQueue")
 local MixLineSeat = require("./MixLineSeat")
-local MixLineTurn = require("./MixLineTurn")
 local MixNames = require("./MixNames")
 
 type Line = MixLineData.Line
