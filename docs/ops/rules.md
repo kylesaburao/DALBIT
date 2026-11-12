@@ -303,6 +303,11 @@ or changing the place (CLAUDE.md: the opening, sections 1 to 4 and 17, and the s
 brief is the standing yes within its scope); no magic values in code;
 current-state comments only.
 
+**Never change the machine's global configuration** (the user, 2026-11-11: "DO NOT EVER AFFECT GLOBAL CONFIGURATION. YOU
+DO NOT OWN THIS COMPUTER OR ANY COMPUTER."): no global or user-level settings, shell profiles, `pyenv global`, packages
+installed into a shared interpreter, brew installs, or config files outside the repo and its worktrees. Project needs go
+in the repo (for example its `.python-version`), and anything machine-wide is a request to the user.
+
 ## No invented checks (the user, 2026-11-07)
 
 "Please stop all of these arbitrary checks", on a 90% beam pass share and a 0.54 lit-share floor that no brief asked for. A check, threshold, floor, share or tolerance goes into code, tests or a gate only when it enforces a rule the user answered, or the code-quality gate. Don't invent a number to judge a look or to accept partial failure. If a rule seems to need a number the user never gave, bring it to the director as a question instead of picking one. Don't add in-game work (casting, sampling, preparation) to settle something the data already fixes.
