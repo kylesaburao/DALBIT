@@ -45,6 +45,10 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
     a SealRed ring, each with its own focus ring; one PRIMARY per view; every button in one stack shares the stack's width whatever
     its label, each role has one fixed height, and a pane keeps one height across its states (the user, 2026-11-11:
     "There are A LOT of button sizing inconsistences");
+  - one reused component hierarchy (the user, 2026-11-11: "There HAS to be a clear component hiearchy that is reused
+    rather than a random lazy list"): every board draws instances from `docs/ui-spec/moonlight-hud/Components.dc.html`
+    (tokens, primitives, controls, groups, containers) and never its own variant; a new need adds a component there
+    first (brief 61 item 176);
   - consistency with the other house panels (the same words, controls and patterns for the same jobs);
   - readable contrast (4.5:1 for text on its real background), and nothing conveyed by colour alone;
   - scannability: short labels and numbers, and no wall of text; no explanatory or consequence hint lines in game

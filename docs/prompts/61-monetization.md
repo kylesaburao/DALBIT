@@ -980,3 +980,16 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
       different size in the same stack;
     - a pane keeps one height across its states, so switching state never moves the layout.
     The item pane boards are redrawn to it before the build.
+176. **One reused component hierarchy** (the user, 2026-11-11: "There HAS to be a clear component hiearchy that is
+    reused rather than a random lazy list"). The house UI is built from one small hierarchy, the same in the boards and
+    in the code:
+    - tokens (Kit.Display: colours, type tiers, Unit spacing, radii, role heights);
+    - primitives: text on its tier, icon, Amount (item 171's coin and number);
+    - controls: Button in its roles (item 112) at fixed sizes (item 175), Toggle, Pill, Disc;
+    - groups: ActionStack (one width), PriceBlock, PaneHeader, Notice;
+    - containers: Pane, EdgePanel, Card, the emergency Pill (item 173);
+    - screens, which only compose these.
+    A components board (`docs/ui-spec/moonlight-hud/Components.dc.html`) draws each component once with its sizes and
+    states; every screen board draws instances of it, never its own variant. The code has one client module per
+    component with a typed API, and screens only compose them (`docs/ops/rules.md` "Code quality"). A screen that needs
+    something new adds a component or a variant to the hierarchy first.
