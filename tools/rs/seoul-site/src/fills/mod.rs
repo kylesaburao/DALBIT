@@ -6,8 +6,12 @@
 //! - [`forecourt`], [`exit`], [`walk`], [`face_kerb`], [`footpath`] (S5).
 //! - [`yard`], [`service_head`], [`frames`], [`approach`] (S6).
 //! - [`lawn`] (S4).
+//! - [`cut`]: `tower_cut`, the plaza's and the exits' cut against the towers (S4).
+//! - [`out`]: the part writer every fill writes through ([`out::Out`]) (S5).
+//! - [`path`]: the shared path and pad builders, with [`path::Paving`] (S5).
 
 pub mod approach;
+pub mod cut;
 pub mod entry;
 pub mod exit;
 pub mod face_kerb;
@@ -15,6 +19,8 @@ pub mod footpath;
 pub mod forecourt;
 pub mod frames;
 pub mod lawn;
+pub mod out;
+pub mod path;
 pub mod plaza;
 pub mod service_head;
 pub mod walk;

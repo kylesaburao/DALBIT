@@ -48,3 +48,6 @@ pub const CHAIN_PARALLEL_EPS: f64 = 1e-6;
 /// of interior angle `a`, so 100 allows corners down to about 1.15 degrees. The Python offsets have no limit; past this
 /// the corner would be a spike, and the offset is an error instead.
 pub const MITRE_LIMIT: f64 = 100.0;
+/// [`crate::spans::frange`] takes a value this far past its end (`frange`'s literal in
+/// `studio/context/seoul_landscape_geom.py`).
+pub const FRANGE_EPS: f64 = 1e-9;

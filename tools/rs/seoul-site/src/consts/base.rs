@@ -221,3 +221,17 @@ pub const D_NUMBERS: [PyNumber; 51] = [
     py("rail_step", 157, D_RAIL_STEP),
     py("kerb_step", 158, D_KERB_STEP),
 ];
+
+/// The Kit and Plan values `seoul_landscape_base.py` reads (`:59-61`), by their homes' paths (never copied): a node
+/// declares them as kit sources and reads them at run time.
+pub mod kit_reads {
+    use seoul_core::consts::kit_refs::DETAIL;
+
+    /// `SET = kit_detail("COPLANAR_SET")` (`seoul_landscape_base.py:59`): an overlay's step over what it covers
+    /// (`L(n)`).
+    pub const COPLANAR_SET_PATH: [&str; 2] = seoul_core::consts::kit_refs::COPLANAR_SET_PATH;
+    /// `BRASS_W = kit_detail("BRASS_LINE")` (`seoul_landscape_base.py:60`): a brass line's width in the paving.
+    pub const BRASS_LINE_PATH: [&str; 2] = [DETAIL, "BRASS_LINE"];
+    /// `DOOR_H = plan_scalar("DOOR_H")` (`seoul_landscape_base.py:61`): the Plan scalar's name.
+    pub const DOOR_H: &str = "DOOR_H";
+}

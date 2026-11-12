@@ -15,15 +15,18 @@
 //!   triangles.
 //! - [`rect`] and [`fit`]: turned rects cut against convex polygons (`clip`, `carve`, `cut_round`, `clip_fit`,
 //!   `fit_all`).
-//! - [`boxes`] and [`spans`]: axis-aligned box algebra (subtract, union, outline) and interval cuts.
+//! - [`boxes`] and [`spans`]: axis-aligned box algebra (subtract, union, outline), interval cuts and `frange`.
+//! - [`disc`] and [`band`]: a strip along a line against a disc; a polygon against a band or an upright line.
 //! - [`eps`]: the named tolerances with their Python sources.
 //!
 //! The planar operations on solids (`cut_panel`, the coplanar-face test) are in the `planar` crate, on this one and
 //! geom, so geom doesn't depend on it.
 
+pub mod band;
 pub mod boxes;
 pub mod convex;
 pub mod difference;
+pub mod disc;
 pub mod eps;
 pub mod error;
 pub mod fit;
