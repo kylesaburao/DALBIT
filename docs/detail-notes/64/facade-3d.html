@@ -169,7 +169,25 @@ var STADIUM = {
     gust: [[1599, 1616, 53, 69, 122.5, 128.5], [1511, 1530, 1, 20, 122.5, 128.5]]
   },
   spines: { gust: [1561.2, 40.5, 89.0, 105.4], gate: [1571.5, -422.6, 98.1, 114.3], needle: [1976.5, -200, 89.0, 105.4] },
-  tieBand: [74, 80]
+  tieBand: [74, 80],
+  // the junction seat (collarSeat) and its context: the rig's fixture clearance (seoul_roof_dims FIXTURE_CLEAR), Below's gallery lid's
+  // top under the passage, the joint span's head (b5's JOINT_HEAD, the neck roof's underside), b5's glazed closure across each span
+  // (centre radius and thickness: its outer face is the drum seam), the span's clear width between its oak end posts, and its three
+  // doored openings (clear width, frame, door head and transom), one on the joint's axis and one at each exit, against the end posts
+  fixtureClear: 10, lidTop: -2.5, jointHead: 26.67,
+  closure: { r: 248.67, t: 1.4 }, spanClear: 144.343, doors: { w: 16.667, frame: 1, transom: 12 },
+  // today's pieces in the bay's recess the seat clears (tools/rs/seoul-facades/data/interface_rows.json): plan centre x, y, size along
+  // and across the yaw, yaw in degrees, bottom, top. The roof's seat stones (NEEDLE's seat patch under the spine's end plate, GUST's
+  // roof seat) bear on the seat; SKY GATE's tie shoes stand in its rig column's clearance; NEEDLE's fin stub (its wedges' bounding box)
+  // sinks into the seat's face
+  seats: {
+    needle: [[1984.957, -200, 25, 12.9, -90, 89.028, 105.456]],
+    gust: [[1561.451, 49.215, 14, 12.9, 29.072, 88.058, 106.426]]
+  },
+  keeps: {
+    needle: [[1978.507, -200, 11.88, 120, 0, 67, 81.06]],
+    gate: [[1531.651, -432.678, 1.5, 12.9, 150.963, 67.483, 73.373], [1524.876, -428.916, 14, 12.9, 150.963, 67, 68.5]]
+  }
 };
 function roofIn(px, py) {
   var o = STADIUM.outline, n = o.length, c = false;
@@ -503,6 +521,99 @@ function collarStop(T, f, bay, rec) {                            // the drum fac
   fbox(T, 'giwa', f, um2, 129, -rec - 2.05, W2, 2.6, 7.9);
   fbox(T, 'line', f, um2, 112, -rec + RP + 0.1, W2, 1.2, 0.5);
 }
+// the junction seat (brief 64 item 30.1): between the jamb piers the bay closes in front of its glass from the street to the head band,
+// a stone seat round today's joint block, the roof's seat stones (a bearing face under each) and the rig columns (a niche at the
+// fixture clearance round each). The passage runs through it from b5's closure (the drum seam) on a floor at 0, between jambs under the
+// joint span's head, to a framed glass door in the bay's glass straight behind each of the closure's three doors. Each build draws it
+// last, after the seal, so every earlier piece keeps its place in the export
+function collarSeat(T, poly, key, rec) {
+  var G = STADIUM, bay = T.collarBay, f = edges(poly)[bay.i], E = siteEnv(key), RP = 1.5, FIX = G.fixtureClear, PH = G.jointHead;
+  var SLAB = 88, HEAD = 110, PLINTH = 12, COPE = 1.3;            // the collar's order: plinth course to 12, slab course 88 to 110 under the head band, a giwa coping
+  function ud(p) { var l = E.local(p); return [(l[0] - f.a[0]) * f.e[0] + (l[1] - f.a[1]) * f.e[1], (l[0] - f.a[0]) * f.n[0] + (l[1] - f.a[1]) * f.n[1]]; }
+  function sp(q) { return fpt(f, q[0], q[1]); }                 // a face point (u, d) on the study's plan
+  function lerp(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+  function area(P) { var a = 0; for (var i = 0; i < P.length; i++) { var q = P[(i + 1) % P.length]; a += P[i][0] * q[1] - q[0] * P[i][1]; } return a; }
+  var WA = area(poly);
+  function wind(P) { return area(P) * WA > 0 ? P : [P[0]].concat(P.slice(1).reverse()); }   // the collar's winding, vertex 0 kept first
+  var R = ud(G.root), S = G.closure.r + G.closure.t / 2;          // S: the drum seam, the closure's outer face
+  function onSeam(a, b) {                                         // where the line a-b leaves the seam's circle
+    var dx = b[0] - a[0], dy = b[1] - a[1], ox = a[0] - R[0], oy = a[1] - R[1], A = dx * dx + dy * dy, B = 2 * (ox * dx + oy * dy), C = ox * ox + oy * oy - S * S;
+    return lerp(a, b, (-B + Math.sqrt(B * B - 4 * A * C)) / (2 * A));
+  }
+  // the joint block's corners on the face: two on the tower face (T0, T1), two at the drum (C0, C1); its sides are the passage's
+  var J = G.joints[key].map(ud).sort(function (a, b) { return a[1] - b[1]; });
+  var lo = function (a, b) { return a[0] < b[0] ? a : b; }, hi = function (a, b) { return a[0] < b[0] ? b : a; };
+  var T0 = lo(J[0], J[1]), T1 = hi(J[0], J[1]), C0 = lo(J[2], J[3]), C1 = hi(J[2], J[3]);
+  var dF = Math.min(0, T0[1], T1[1]);                             // the seat's face: the joint block's tower face, never proud of the face line
+  var O0 = lerp(C0, T0, (dF - C0[1]) / (T0[1] - C0[1])), O1 = lerp(C1, T1, (dF - C1[1]) / (T1[1] - C1[1]));
+  var cw = Math.hypot(C1[0] - C0[0], C1[1] - C0[1]), WJ = (cw - G.spanClear) / 2;   // a jamb: the end post's width, so the passage is the span's width
+  var E0 = lerp(C0, C1, WJ / cw), E1 = lerp(C1, C0, WJ / cw), pL = O0[0] + WJ, pR = O1[0] - WJ, I0 = [pL, dF], I1 = [pR, dF];
+  function boxUD(cx, cy, sx, sy, yaw) {                           // a plan box's extent on the face
+    var c = Math.cos(yaw * D2R), s = Math.sin(yaw * D2R), b = [Infinity, -Infinity, Infinity, -Infinity];
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (k) {
+      var q = ud([cx + k[0] * sx / 2 * c - k[1] * sy / 2 * s, cy + k[0] * sx / 2 * s + k[1] * sy / 2 * c]);
+      b = [Math.min(b[0], q[0]), Math.max(b[1], q[0]), Math.min(b[2], q[1]), Math.max(b[3], q[1])];
+    });
+    return b;
+  }
+  var K = [];                                                     // keep-outs as face boxes [u0, u1, y0, y1, d0, d1]
+  G.columns[key].forEach(function (c) {                           // the rig columns, each with its fixture clearance, below the street to over its top
+    var b = boxUD((c[0] + c[1]) / 2, (c[2] + c[3]) / 2, c[1] - c[0], c[3] - c[2], 0);
+    K.push([b[0] - FIX, b[1] + FIX, -Infinity, c[4] + FIX, b[2] - FIX, b[3] + FIX]);
+  });
+  (G.seats[key] || []).concat(G.keeps[key] || []).forEach(function (s) { var b = boxUD(s[0], s[1], s[2], s[3], s[4]); K.push([b[0], b[1], s[5], s[6], b[2], b[3]]); });
+  function cut(bx) {                                              // a face box less every keep-out, as face boxes
+    var out = [bx];
+    K.forEach(function (k) {
+      var next = [];
+      out.forEach(function (b) {
+        if (k[0] >= b[1] || k[1] <= b[0] || k[2] >= b[3] || k[3] <= b[2] || k[4] >= b[5] || k[5] <= b[4]) { next.push(b); return; }
+        var r = b.slice();
+        for (var a = 0; a < 6; a += 2) {                          // peel the slabs either side of the keep-out, axis by axis
+          if (k[a] > r[a]) { var p = r.slice(); p[a + 1] = k[a]; next.push(p); r[a] = k[a]; }
+          if (k[a + 1] < r[a + 1]) { var q = r.slice(); q[a] = k[a + 1]; next.push(q); r[a + 1] = k[a + 1]; }
+        }
+      });
+      out = next;
+    });
+    return out.filter(function (b) { return b[1] - b[0] > 0.05 && b[3] - b[2] > 0.05 && b[5] - b[4] > 0.05; });
+  }
+  function put(mat, bx) { cut(bx).forEach(function (b) { fbox(T, mat, f, (b[0] + b[1]) / 2, (b[2] + b[3]) / 2, (b[4] + b[5]) / 2, b[1] - b[0], b[3] - b[2], b[5] - b[4]); }); }
+  put('stone', [bay.r0, pL, 0, HEAD, -rec, dF]);                // the seat: a jamb mass either side of the passage, the lintel over it
+  put('stone', [pR, bay.r1, 0, HEAD, -rec, dF]);
+  put('stone', [pL, pR, PH, HEAD, -rec, dF]);
+  put('stone', [bay.r0, O0[0], 0, PLINTH, dF, dF + RP]);        // the order in relief: the plinth course beside the joint block,
+  put('stone', [O1[0], bay.r1, 0, PLINTH, dF, dF + RP]);
+  put('line', [bay.r0, bay.r1, SLAB - 0.6, SLAB + 0.6, dF, dF + 0.15]);   // a light line under the slab course, its giwa coping to the head band
+  put('giwa', [bay.r0, bay.r1, HEAD, HEAD + COPE, -rec + RP, dF + 0.5]);
+  vline(T, f, O0[0] - 1.5, PLINTH, SLAB, dF + 0.6); vline(T, f, O1[0] + 1.5, PLINTH, SLAB, dF + 0.6);   // and down the joint's two edges
+  [[C0, O0, E0, I0], [C1, O1, E1, I1]].forEach(function (w) {     // the passage's jambs under the span's head, drum seam to the seat
+    var P = wind([onSeam(w[0], w[1]), w[1], w[3], onSeam(w[2], w[3])].map(sp));
+    T.prism('stone', P, P, 0, PH);
+  });
+  var Cs0 = onSeam(C0, O0), Cs1 = onSeam(C1, O1), A0 = Math.atan2(Cs0[1] - R[1], Cs0[0] - R[0]), A1 = Math.atan2(Cs1[1] - R[1], Cs1[0] - R[0]);
+  var neck = [[(O0[0] + O1[0]) / 2, dF], O0, Cs0], i;             // the floor at 0, on Below's lid: seam to seat, then into the hall
+  for (i = 1; i < 12; i++) neck.push([R[0] + S * Math.cos(A0 + (A1 - A0) * i / 12), R[1] + S * Math.sin(A0 + (A1 - A0) * i / 12)]);
+  neck.push(Cs1, O1);
+  neck = wind(neck.map(sp));
+  T.prism('stone', neck, neck, G.lidTop, 0);
+  fbox(T, 'stone', f, (pL + pR) / 2, G.lidTop / 2, (dF - rec - 0.5) / 2, pR - pL, -G.lidTop, dF + rec + 0.5);
+  var mid = lerp(C0, C1, 0.5), ax = [mid[0] - R[0], mid[1] - R[1]], al = Math.hypot(ax[0], ax[1]), DW = G.doors.w, FR = G.doors.frame, TR = G.doors.transom;
+  ax = [ax[0] / al, ax[1] / al];
+  var s1 = G.spanClear / 2 - FR - DW / 2, doors = [];
+  [-s1, 0, s1].forEach(function (s) {                             // a door straight behind each of the closure's: the run is square to the face
+    var uc = R[0] + ax[0] * Math.sqrt(G.closure.r * G.closure.r - s * s) - ax[1] * s, dz = -rec + FR / 2, k;
+    doors.push(uc);
+    for (k = -1; k <= 1; k += 2) fbox(T, 'sig_bronze', f, uc + k * (DW + FR) / 2, PH / 2, dz, FR, PH, FR);   // the portal's posts, head and transom
+    fbox(T, 'sig_bronze', f, uc, PH - FR / 2, dz, DW, FR, FR);
+    fbox(T, 'sig_bronze', f, uc, TR + FR / 2, dz, DW, FR, FR);
+    for (k = -1; k <= 1; k += 2) {                                // two glass leaves and their pulls
+      fbox(T, 'glassBox', f, uc + k * DW / 4, TR / 2, -rec + 0.4, DW / 2 - 0.2, TR, 0.4);
+      fbox(T, 'rail', f, uc + k * 1.2, TR / 2, -rec + 0.9, 0.4, 5, 0.4);
+    }
+  });
+  T.collarSeat = { face: dF, passage: [pL, pR], jamb: WJ, seam: S, glass: -rec, doors: doors, root: R };
+}
 function seal(T, f, u, y, d, s) {
   fbox(T, 'sig_bronze', f, u, y, d, s * 1.1, s * 1.1, 2);          // the seal's frame: the tower's signature metal
   fbox(T, 'seal', f, u, y, d + 1.2, s, s, 1.4);
@@ -633,6 +744,7 @@ function buildGust(T) {
   collar(T, B[0].poly, 'gust', B[0].rec);
   var sf = edges(B[3].poly).filter(function (f) { return f.tag === 'm'; }).sort(function (a, c) { return c.n[1] - a.n[1]; })[0];
   seal(T, sf, sf.L / 2, 2850, 2, 80);
+  collarSeat(T, B[0].poly, 'gust', B[0].rec);
 }
 
 /* ---------- NEEDLE: stone piers the full height, feathering at each pagoda tier ---------- */
@@ -791,6 +903,7 @@ function buildNeedle(T) {
   T.prism('sig_abronze', o1, o1, 3290, 3333);
   T.prism('sig_abronze', o2, o2, 3305, 3314);
   collar(T, basePoly, 'needle', REC[0]);
+  collarSeat(T, basePoly, 'needle', REC[0]);
 }
 
 /* ---------- SKY GATE: deep frames 4 bays by 10 floors, every other one a tteulsal screen ---------- */
@@ -920,6 +1033,7 @@ function buildGate(T) {
   collar(T, A, 'gate', segs[0].rec);
   var lf = edges(segs[3].poly).filter(function (f) { return f.tag === 'm'; }).sort(function (a, c) { return c.n[1] - a.n[1]; })[0];
   seal(T, lf, lf.L / 2, 2400, 2, 44);
+  collarSeat(T, A, 'gate', segs[0].rec);
 }
 
 /* generated from studio/context/SkyGardenPlan.luau and SkyCeilingPlan.luau */
@@ -1186,9 +1300,9 @@ function applyPalette(i) {
 var NOCAST = { bglass: 1, water: 1, line: 1, glass: 1, glass0: 1, glass1: 1, glass2: 1, glassBox: 1, ggreen: 1, hanji: 1, seal: 1, white: 1, warm: 1 };
 
 var scene = new THREE.Scene();
-var camera = new THREE.PerspectiveCamera(35, 1, 20, 60000);
-var controls = new THREE.OrbitControls(camera, canvas);
-controls.enableDamping = false; controls.maxPolarAngle = Math.PI * 0.62; controls.minDistance = 120; controls.maxDistance = 16000;
+var NEAR = 20, camera = new THREE.PerspectiveCamera(35, 1, NEAR, 60000);
+var MIN_DIST = 120, controls = new THREE.OrbitControls(camera, canvas);
+controls.enableDamping = false; controls.maxPolarAngle = Math.PI * 0.62; controls.minDistance = MIN_DIST; controls.maxDistance = 16000;
 
 // sky: a gradient dome, also the reflection the dark glass picks up
 var skyGeo = new THREE.SphereGeometry(1, 32, 24);
@@ -1305,7 +1419,55 @@ function wpt(p) { return [p[0] - STADIUM.root[0], -(p[1] - STADIUM.root[1])]; }
 function buildContext(T) {
   var G = STADIUM, i, j, n = G.outline.length, K = 8, top = T.tb('ctxRoof'), drum = [];
   for (i = 0; i < 96; i++) drum.push([G.drumR * Math.cos(-i * Math.PI / 48), G.drumR * Math.sin(-i * Math.PI / 48)]);
-  T.prism('ctx', drum, drum, 0, G.drumTop);
+  // each tower's joint span: b5's glazed closure between oak end posts, three doored openings in it (context marks), the drum set back
+  // behind it to the closure's inner face from the slab to the span's head
+  var CL = G.closure, rIn = CL.r - CL.t / 2, rOut = CL.r + CL.t / 2, DR = G.doors, spans = [];
+  function nd(x) { return Math.atan2(Math.sin(x), Math.cos(x)); }
+  function at(an, r) { return [r * Math.cos(an), r * Math.sin(an)]; }
+  function arcBand(mat, a0, a1, r0, r1, y0, y1, solid) {        // a band of the drum's ring between two bearings and two radii: solid in
+    var m = Math.max(1, Math.ceil(Math.abs(nd(a1 - a0)) / (Math.PI / 96))), k, P;   // convex segments, else one open sheet
+    function wd(P) { var ar = 0; for (var q = 0; q < P.length; q++) { var nq = P[(q + 1) % P.length]; ar += P[q][0] * nq[1] - nq[0] * P[q][1]; } return ar > 0 ? P.reverse() : P; }
+    if (solid) {
+      for (k = 0; k < m; k++) {
+        var c0 = a0 + nd(a1 - a0) * k / m, c1 = a0 + nd(a1 - a0) * (k + 1) / m;
+        P = wd([at(c0, r1), at(c1, r1), at(c1, r0), at(c0, r0)]); T.prism(mat, P, P, y0, y1);
+      }
+      return;
+    }
+    P = [];
+    for (k = 0; k <= m; k++) P.push(at(a0 + nd(a1 - a0) * k / m, r1));
+    for (k = m; k >= 0; k--) P.push(at(a0 + nd(a1 - a0) * k / m, r0));
+    P = wd(P); T.prism(mat, P, P, y0, y1, { caps: false });
+  }
+  Object.keys(SITES).forEach(function (key) {
+    var c = G.joints[key].map(wpt).sort(function (a, b) { return Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]); });
+    var b0 = Math.atan2(c[0][1], c[0][0]), b1 = Math.atan2(c[1][1], c[1][0]), ax = Math.atan2(c[0][1] + c[1][1], c[0][0] + c[1][0]);
+    spans.push({ ax: ax, hw: Math.abs(nd(b1 - b0)) / 2 });
+  });
+  function rAt(an) { for (var k = 0; k < spans.length; k++) if (Math.abs(nd(an - spans[k].ax)) < spans[k].hw) return rIn; return G.drumR; }
+  var low = [], angs = drum.map(function (p, k) { return -k * Math.PI / 48; }), e = 1e-6;
+  spans.forEach(function (sn) { [sn.ax - sn.hw, sn.ax + sn.hw].forEach(function (an) { while (an > 0) an -= 2 * Math.PI; while (an <= -2 * Math.PI) an += 2 * Math.PI; angs.push(an); }); });
+  angs.sort(function (a, b) { return b - a; }).forEach(function (an) {
+    var r0 = rAt(an + e), r1 = rAt(an - e);
+    if (r0 !== r1) low.push(at(an, r0), at(an, r1)); else low.push(at(an, rAt(an)));
+  });
+  T.prism('ctx', low, low, 0, G.jointHead, { caps: false });
+  T.prism('ctx', drum, drum, G.jointHead, G.drumTop);
+  spans.forEach(function (sn) {
+    function bs(s) { return sn.ax + Math.asin(s / CL.r); }       // the bearing of a chord offset s off the span's axis
+    var h = G.spanClear / 2, s1 = h - DR.frame - DR.w / 2;
+    arcBand('bglass', bs(-h), bs(h), rIn, rOut, 0, G.jointHead, false);                      // the closure's glazing
+    arcBand('ctx', bs(-h), bs(h), rIn, rOut, G.jointHead - DR.frame, G.jointHead, true);     // its head bar
+    arcBand('oak', sn.ax - sn.hw, bs(-h), rIn, rOut, 0, G.jointHead, true);                  // the oak end posts
+    arcBand('oak', bs(h), sn.ax + sn.hw, rIn, rOut, 0, G.jointHead, true);
+    [-s1, 0, s1].forEach(function (s) {                                                      // the doored openings: frames, transom, leaves
+      var w = DR.w / 2, fr = DR.frame;
+      arcBand('ctx', bs(s - w - fr), bs(s - w), rIn, rOut, 0, G.jointHead, true);
+      arcBand('ctx', bs(s + w), bs(s + w + fr), rIn, rOut, 0, G.jointHead, true);
+      arcBand('ctx', bs(s - w), bs(s + w), rIn, rOut, DR.transom, DR.transom + fr, true);
+      arcBand('ctxDark', bs(s - w), bs(s + w), rIn, rIn + 0.3, 0, DR.transom, true);
+    });
+  });
   function rp(i, k, dy) {                                        // the roof's envelope: rings shrunk toward the root, top skin and underside
     var o = G.outline[i % n], t = 1 - k / K, px = G.root[0] + (o[0] - G.root[0]) * t, py = G.root[1] + (o[1] - G.root[1]) * t, w = wpt([px, py]);
     return [w[0], roofS(px, py) + dy, w[1]];
@@ -1320,11 +1482,17 @@ function buildContext(T) {
   Object.keys(SITES).forEach(function (key) {
     var E = siteEnv(key), jp = G.joints[key].map(wpt), bay = TOWERS[key].T.collarBay, f = edges(TOWERS[key].poly0)[bay.i];
     function lp(u, d) { var q = fpt(f, u, d); return wpt(E.plan(q[0], q[1])); }
-    T.prism('ctxDark', jp, jp, 0, G.passageTop);                                    // the passage, then the joint block over it
+    T.prism('ctx', jp, jp, G.jointHead, G.passageTop);                                // over the open passage: its neck roof, then the joint block
     T.prism('ctx', jp, jp, G.passageTop, G.jointTop);
-    var um = f.L / 2, sh = G.seatHalf, seat = [lp(um - sh, -17), lp(um - sh, 2), lp(um + sh, 2), lp(um + sh, -17)];
-    T.prism('ctxDark', seat, seat, 0, G.passageTop);                                  // the passage and the joint block carry back to the bay's glass,
-    T.prism('ctx', seat, seat, G.passageTop, G.deck + G.skin);                        // and the roof's seat stone stands on them, to the deck line
+    (G.seats[key] || []).concat(G.keeps[key] || []).forEach(function (s, k) {        // the roof's seat stones on the tower's seat; the pieces it clears
+      var c = Math.cos(s[4] * D2R), sn = Math.sin(s[4] * D2R), P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (q) {
+        return wpt([s[0] + q[0] * s[2] / 2 * c - q[1] * s[3] / 2 * sn, s[1] + q[0] * s[2] / 2 * sn + q[1] * s[3] / 2 * c]);
+      });
+      var ar = 0; for (var q = 0; q < 4; q++) { var nq = P[(q + 1) % 4]; ar += P[q][0] * nq[1] - nq[0] * P[q][1]; }
+      if (ar > 0) P.reverse();
+      T.prism(k < (G.seats[key] || []).length ? 'ctx' : 'ctxDark', P, P, s[5], s[6]);
+    });
+    var um = f.L / 2, sh = G.seatHalf;
     var tie = [lp(um - sh, 2), lp(um - sh, 3), lp(um + sh, 3), lp(um + sh, 2)];
     T.prism('ctxDark', tie, tie, G.tieBand[0], G.tieBand[1]);                         // the fork and tie shoes' band
     [-sh, 0, sh].forEach(function (du) {                                             // the roof's shoes: the two edge springs and the spine
@@ -1364,12 +1532,23 @@ var STAD_CLOSE = {                                              // seen from ove
   'stadium-needle': ['needle', [0, 170, 275], [0, 860, 700], 560],
   'stadium-gate': ['gate', [0, 110, 197.5], [0, 760, 620], 520]
 };
+var STAD_STEPS = ['stadium'];                                    // CLOSE's steps in the stadium view: each termination, then its joint
+['gust', 'needle', 'gate'].forEach(function (key) {             // from over the drum's top under the roof's edge, then inside the passage
+  var t = TOWERS[key], cs = t.T.collarSeat, f = edges(t.poly0)[t.T.collarBay.i], R = cs.root, u = cs.doors[1], ui = u + 45;
+  function sp(u, y, d) { var q = fpt(f, u, d); return [q[0], y, q[1]]; }
+  function ringD(u, r) { return R[1] - Math.sqrt(r * r - (u - R[0]) * (u - R[0])); }   // where a circle round the drum's centre crosses u
+  STAD_CLOSE['stadium-' + key + '-joint'] = [key, sp(u, 80, cs.face - 9), sp(u + 70, 84, cs.face + 100), 260, 5];
+  STAD_CLOSE['stadium-' + key + '-door'] = [key, sp(u - 20, 11, cs.glass), sp(ui, 18, ringD(ui, cs.seam) - 4), 200, 2];
+  STAD_STEPS.push('stadium-' + key, 'stadium-' + key + '-joint', 'stadium-' + key + '-door');
+});
 function sitePoint(key, p) {                                     // a study-frame point in the stadium group's frame
   var w = wpt(siteEnv(key).plan(p[0], p[2])); return new THREE.Vector3(w[0], p[1], w[1]);
 }
 function frame() {
   var t = TOWERS[state.v], target = new THREE.Vector3(), dir = new THREE.Vector3(), h, w, R;
-  var inStad = state.v.indexOf('stadium') === 0 || !!state.cam;
+  var inStad = state.v.indexOf('stadium') === 0 || !!state.cam, near = (STAD_CLOSE[state.v] || [])[4] || NEAR;
+  if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }   // the passage views stand close to their walls
+  controls.minDistance = Math.min(MIN_DIST, near * 10);
   stadGroup.visible = inStad && !(state.cam && state.cam[0] !== 'stadium'); rowGroup.visible = !stadGroup.visible;
   if (roofMesh) roofMesh.visible = state.roof !== false;
   if (state.cam) {                                               // a free camera, for captures: #cam=stadium|row;x,y,z;x,y,z, with ;noroof to lift the roof off
@@ -1427,8 +1606,7 @@ Array.prototype.forEach.call(document.querySelectorAll('#bar button[data-v]'), f
 });
 document.getElementById('b-close').addEventListener('click', function () {
   if (state.v.indexOf('stadium') === 0) {                         // in the stadium view CLOSE steps round the three terminations
-    var ks = ['stadium', 'stadium-gust', 'stadium-needle', 'stadium-gate'];
-    go(ks[(ks.indexOf(state.v) + 1) % ks.length], false);
+    go(STAD_STEPS[(STAD_STEPS.indexOf(state.v) + 1) % STAD_STEPS.length], false);
     document.getElementById('b-stadium').setAttribute('aria-pressed', 'true');
     document.getElementById('b-close').setAttribute('aria-pressed', state.v === 'stadium' ? 'false' : 'true');
     return;
@@ -1494,6 +1672,7 @@ function towerJSON(key, T) {
     buildOrder: order, orderIndex: order.indexOf(key), seedStart: T.seed0, seedEnd: T.seed1,
     site: { centre: SITES[key].c, yawDegrees: SITES[key].yaw, note: 'the tower at its real site: plan = centre + (x cos t + z sin t, x sin t - z cos t), t the turn about +y; the Roblox world is (plan x, height, -plan y). The build reads the stadium envelope through it' },
     collarBay: (function (b) { return { edge: b.i, bays: b.n, envelope: [b.h0, b.h1], returns: [b.ur0, b.ur1], junction: [b.r0, b.r1], piers: [b.j0, b.ja, b.jb, b.j1], note: 'the collar\'s stop at the stadium, in studs along block 0\'s drum-side edge: the stretch the envelope enters, the two returns, and the junction bay set back to the glass line' }; })(T.collarBay),
+    collarSeat: (function (s) { return { face: s.face, passage: s.passage, jamb: s.jamb, seam: s.seam, glass: s.glass, doors: s.doors, note: 'the junction seat, passage and doors (brief 64 item 30.1), drawn last in this build, in studs on the same edge: the seat\'s face depth, the passage between its jambs at the face, a jamb\'s width, the drum seam\'s radius (b5\'s closure\'s outer face), the bay glass\'s depth and the three doors\' centres' }; })(T.collarSeat),
     finFoot: T.finFoot || null,
     seedNote: 'the seed is global: the three lit-room textures draw from it first, then the towers build in buildOrder (generic draws nothing). Setting seed = seedStart and running this tower\'s build alone reproduces this file',
     rounding: 'every float is rounded to 4 decimals',
