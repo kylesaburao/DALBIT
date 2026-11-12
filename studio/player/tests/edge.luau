@@ -88,10 +88,21 @@ local LISTED: string = Kit.Display.EdgeButtons
 local AWAY: string = Kit.Food.Place.EdgeName
 local DECKS: string = Kit.Display.EdgeDecks
 local DJLINE: string = Kit.DjLine.EdgeName
--- the six discs always on offer: the list less the DECKS disc (only while the player owns a hall deck), the DJ LINE disc
--- (only while in a music area off the decks) and the away copy
+-- the list less one disc
+local function without(list: string, name: string): string
+	local kept = {}
+	for _, disc in string.split(list, ",") do
+		if disc ~= name then
+			table.insert(kept, disc)
+		end
+	end
+	return table.concat(kept, ",")
+end
+-- the list less the DJ LINE disc (over STAFF, only while in a music area off the decks)
+local HOUSE: string = without(LISTED, DJLINE)
+-- the six discs always on offer: that list less the DECKS disc (only while the player owns a hall deck) and the away copy
 -- (only while a player is away), each with its own test below
-local EDGE: string = string.sub(LISTED, 1, #LISTED - #DECKS - #AWAY - #DJLINE - 3)
+local EDGE: string = string.sub(HOUSE, 1, #HOUSE - #DECKS - #AWAY - 2)
 local PRESENCE: string = Kit.Display.EdgePresence
 local STAFF: string = Kit.Atmosphere.Panel.EdgeName
 local DANCE: string = Kit.ClubLife.Client.EdgeName
@@ -238,13 +249,11 @@ local function check(
 end
 
 test(
-	"the list: SETTINGS, STAFF, DANCE, EMOTE, MOON, PHOTO, DECKS, the away copy, DJ LINE, each named by its Kit block",
+	"the list: SETTINGS, STAFF, DJ LINE, DANCE, EMOTE, MOON, PHOTO, DECKS, the away copy, each named by its Kit block",
 	function()
 		truthy(EDGE == "Settings,Staff,Dance,Emote,Moon,Photo", "EdgeButtons is " .. LISTED)
-		truthy(
-			LISTED == EDGE .. "," .. DECKS .. "," .. AWAY .. "," .. DJLINE,
-			"DECKS, the away copy, DJ LINE: " .. LISTED
-		)
+		truthy(HOUSE == EDGE .. "," .. DECKS .. "," .. AWAY, "DECKS over PHOTO, the away copy last: " .. LISTED)
+		truthy(string.split(LISTED, ",")[3] == DJLINE, "DJ LINE just above the gear and STAFF: " .. LISTED)
 		local order = string.split(EDGE, ",")
 		truthy(order[1] == Kit.Settings.Client.EdgeSelf, "the gear first")
 		truthy(order[2] == STAFF, "STAFF right on top of the gear")

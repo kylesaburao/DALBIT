@@ -93,7 +93,7 @@ export type Ctx = {
 	sets: { [number]: MixLineView.SetCard }, -- a finished turn's card by player, until its endsAt
 	results: { [number]: MixLineView.Result }, -- a player's own last turn's Outcome name, until its endsAt
 	kept: { [number]: number }, -- the server time until which a player the line told of a miss or a drop stays in the view
-	marks: { [number]: number }, -- the server time the player's DJ LINE disc was last marked, kept while they are in the server
+	marks: { [number]: MixLinePanel.PublishedMark }, -- the player's DJ LINE disc mark, kept while they are in the server
 }
 
 return {}

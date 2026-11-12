@@ -21,10 +21,10 @@
 --   onFilled(deckId)          MixDecks' callback: the house filled silence; a ROUGH song of the turn
 --   onRequest(id)             MixDecks' callback: an accepted control; the DJ's idle clock restarts
 --   publish adds the turn's played track keys (the tracks that were on air, Strip.played) to the strip, and hands the DJ LINE
---                             panel's part (MixLinePanel.Published: who's next, each viewed player's bar and turn result, every
---                             player's disc mark) beside them; a player told of a miss or a drop, or with a turn result still
---                             showing, stays in the view while it shows, so a line holder dropped out of the hall still gets
---                             LEFT THE DJ LINE
+--                             panel's part (MixLinePanel.Published: who's next and SKIP DJ's state, each viewed player's
+--                             place, ballot, role lock (deps.hooks.may), bar and turn result, every player's disc mark)
+--                             beside them; a player told of a miss or a drop, or with a turn result still showing, stays in
+--                             the view while it shows, so a line holder dropped out of the hall still gets LEFT THE DJ LINE
 --   actionOf(id)              the MixLineNames.Action the console prompt does for this player now
 --   stateOf(id)               the player's MixNames.LineState name, nil for a stranger (the DJ LINE disc's presence,
 --                             MixLineDisc.shown)
@@ -149,13 +149,14 @@ local function notePlayed(ctx: Ctx)
 	end
 end
 
--- the DJ LINE panel's part of the view: who's next, each viewed player's bar and turn result, and every player's disc mark
+-- the DJ LINE panel's part of the view: who's next and SKIP DJ's state, each viewed player's place, ballot, role lock, bar and
+-- turn result, and every player's disc mark
 local function panelOf(ctx: Ctx, mine: { [number]: MixLineView.Mine }, now: number): MixLinePanel.Published
 	local extras: { [number]: MixLinePanel.Extra } = {}
 	for id in mine do
-		extras[id] = MixLinePanel.extra(ctx.line, id, now, ctx.results[id])
+		extras[id] = MixLinePanel.extra(ctx.line, id, now, ctx.results[id], ctx.deps.hooks.may(id))
 	end
-	return { hall = MixLinePanel.hall(ctx.line, ctx.deps.nameOf), mine = extras, marks = table.clone(ctx.marks) }
+	return { hall = MixLinePanel.hall(ctx.line, ctx.deps.nameOf, now), mine = extras, marks = table.clone(ctx.marks) }
 end
 
 local function publish(ctx: Ctx, now: number)

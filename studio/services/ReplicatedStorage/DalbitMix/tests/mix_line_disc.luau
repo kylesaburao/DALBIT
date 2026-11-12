@@ -52,10 +52,19 @@ end
 
 local function marked(line: MixLineRules.Line, events: { MixLineRules.Event }): { [number]: boolean }
 	local set: { [number]: boolean } = {}
-	for _, id in MixLineDisc.marks(line, events) do
-		set[id] = true
+	for _, mark in MixLineDisc.marks(line, events) do
+		set[mark.id] = true
 	end
 	return set
+end
+
+local function markOf(line: MixLineRules.Line, events: { MixLineRules.Event }, id: number): MixLineDisc.Mark?
+	for _, mark in MixLineDisc.marks(line, events) do
+		if mark.id == id then
+			return mark
+		end
+	end
+	return nil
 end
 
 local function blankMine(state: string?): MixLineView.Mine
@@ -164,27 +173,65 @@ test("joining or leaving the line by one's own press marks nobody (the player sa
 	expect(#MixLineDisc.marks(line, left) == 0, "a leave marked")
 end)
 
+local NOW = 1000
+
 test("the pending ring: a mark newer than the last time the panel was seen, while the panel is shut", function()
-	expect(not MixLineDisc.pending(nil, nil, false), "no mark yet")
-	expect(MixLineDisc.pending(10, nil, false), "a mark never seen")
-	expect(MixLineDisc.pending(10, 5, false), "a mark after the panel was last seen")
-	expect(not MixLineDisc.pending(10, 10, false), "a mark seen at its own time")
-	expect(not MixLineDisc.pending(10, 12, false), "a mark seen since")
-	expect(not MixLineDisc.pending(10, 5, true), "an open panel shows the mark's news, so no ring")
+	expect(not MixLineDisc.pending(nil, nil, nil, false, NOW), "no mark yet")
+	expect(MixLineDisc.pending(10, nil, nil, false, NOW), "a mark never seen")
+	expect(MixLineDisc.pending(10, nil, 5, false, NOW), "a mark after the panel was last seen")
+	expect(not MixLineDisc.pending(10, nil, 10, false, NOW), "a mark seen at its own time")
+	expect(not MixLineDisc.pending(10, nil, 12, false, NOW), "a mark seen since")
+	expect(not MixLineDisc.pending(10, nil, 5, true, NOW), "an open panel shows the mark's news, so no ring")
 end)
 
 test("opening clears the ring and an event while open stays clear: seenAt on open and on close", function()
 	local seenAt: number? = nil
 	local markAt = 100
-	expect(MixLineDisc.pending(markAt, seenAt, false), "the vote's start rings")
+	expect(MixLineDisc.pending(markAt, nil, seenAt, false, NOW), "the vote's start rings")
 	seenAt = MixLineDisc.seen(seenAt, 105)
-	expect(not MixLineDisc.pending(markAt, seenAt, true), "open")
+	expect(not MixLineDisc.pending(markAt, nil, seenAt, true, NOW), "open")
 	markAt = 110 -- the vote's result while the panel is open
-	expect(not MixLineDisc.pending(markAt, seenAt, true), "a mark while open")
+	expect(not MixLineDisc.pending(markAt, nil, seenAt, true, NOW), "a mark while open")
 	seenAt = MixLineDisc.seen(seenAt, 112) -- closing
-	expect(not MixLineDisc.pending(markAt, seenAt, false), "a mark seen while open rings after the close")
-	expect(MixLineDisc.pending(120, seenAt, false), "a later mark rings again")
+	expect(not MixLineDisc.pending(markAt, nil, seenAt, false, NOW), "a mark seen while open rings after the close")
+	expect(MixLineDisc.pending(120, nil, seenAt, false, NOW), "a later mark rings again")
 	expect(MixLineDisc.seen(130, 125) == 130, "seenAt never moves back")
+end)
+
+test("news that lapses unseen clears its ring (an invite or a call that ran out); news until seen stays", function()
+	local line = hallWith({ 1, 2, 3 })
+	seated(line, 1, 0)
+	local invite = markOf(line, MixLineRules.invite(line, 1, 2, 1, true), 2)
+	expect(invite ~= nil and invite.endsAt == 1 + MixConfig.B2b.InviteSeconds, "the invite's mark lapses with it")
+	local endsAt = (invite :: MixLineDisc.Mark).endsAt
+	expect(MixLineDisc.pending(1, endsAt, nil, false, 2), "an unseen invite rings")
+	expect(not MixLineDisc.pending(1, endsAt, nil, false, endsAt :: number), "a lapsed invite still rings")
+	local called = markOf(MixLineRules.new(), MixLineRules.join(hallWith({ 4 }), 4, 0), 4)
+	expect(called ~= nil and called.endsAt == LineCfg.CallUpSeconds, "the call-up's mark lapses with the call")
+	local turnEnd: MixLineRules.Event = { kind = Kind.TurnEnd, id = 1, outcome = Outcome.Forfeit }
+	local result = markOf(line, { turnEnd }, 1)
+	expect(result ~= nil and result.endsAt == nil, "a turn's end holds until seen")
+	expect(MixLineDisc.pending(5, nil, nil, false, 1e9), "news until seen lapsed")
+	-- a call-up and a miss in one batch: the miss holds until seen
+	local both: { MixLineRules.Event } = {
+		{ kind = Kind.CallUp, id = 3, expiresAt = 50 },
+		{ kind = Kind.Missed, id = 3 },
+	}
+	local mark = markOf(line, both, 3)
+	expect(mark ~= nil and mark.endsAt == nil, "the longer mark did not win")
+end)
+
+test("the call-up's card stays on top of an open edge panel; the turn-end card yields", function()
+	expect(MixLineDisc.onTop(Card.CallUp), "the call-up yields")
+	expect(not MixLineDisc.onTop(Card.TurnEnd), "the turn-end card stays on top")
+end)
+
+test("on a phone, the DJ LINE panel open hides the other discs, jump and RUN; nothing else does", function()
+	local name = "DjLine"
+	expect(MixLineDisc.phoneHides(true, name, name), "the open DJ LINE panel on a phone")
+	expect(not MixLineDisc.phoneHides(false, name, name), "on desktop and tablet the rail stays")
+	expect(not MixLineDisc.phoneHides(true, nil, name), "no panel open")
+	expect(not MixLineDisc.phoneHides(true, "Moon", name), "another panel open")
 end)
 
 test(

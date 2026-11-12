@@ -4,8 +4,8 @@
 -- Requires the rules, the judge (setWord), MixLineView (the SetCard type) and MixLineTypes. State lives in the Ctx MixLine passes in.
 --   MixLineApply.run(ctx, events, now)      applies the events in order, then each follow-up they cause (a refused seat rolls the
 --       player back out of the turn; a take the decks refuse unseats them and calls them again at the head of the line), then settles
---       the house hold: once MixHallRelease.due, the hall is released at the held deck's end (decks:release), then stamps `now` as
---       the DJ LINE disc's mark of each player the events mark (MixLineDisc.marks)
+--       the house hold: once MixHallRelease.due, the hall is released at the held deck's end (decks:release), then stamps `now`
+--       (and when its news lapses) as the DJ LINE disc's mark of each player the events mark (MixLineDisc.marks)
 --   MixLineApply.rated(ctx, deckId, rating, owners)   a rated blend: it joins the turn's ratings, pays a JOB to each owner
 --       who may (the line is the only payer: at most Turn.Songs a turn) and tells the crowd on CLEAN or SMOOTH
 -- What each event does to the decks and the shift book (docs/detail-notes/61/dj-workflow.md sections 1 and 4):
@@ -488,8 +488,8 @@ function MixLineApply.run(ctx: Ctx, events: { Event }, now: number)
 		at += 1
 	end
 	settle(ctx, now)
-	for _, id in MixLineDisc.marks(ctx.line, pending) do
-		ctx.marks[id] = now
+	for _, mark in MixLineDisc.marks(ctx.line, pending) do
+		ctx.marks[mark.id] = { at = now, endsAt = mark.endsAt }
 	end
 end
 
