@@ -14,3 +14,5 @@
 {"id":"b5:43","writer":"b5","seq":43,"t":"2026-11-12T00:22:14.991Z","task":"b5:brief62-core-move","kind":"start","owner":"b5","title":"Element types into seoul-core for seoul-facades","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-seoul","branch":"b5r-62-seoul-land","host_pid":36895}
 {"id":"b5:44","writer":"b5","seq":44,"t":"2026-11-12T00:22:39.832Z","task":"b5:brief62-core-move","kind":"step","stage":"move","n":1,"total":3}
 {"id":"b5:45","writer":"b5","seq":45,"t":"2026-11-12T00:24:56.195Z","task":"b5:brief62-roof-retire","kind":"done","result":"pass","sha":"0c6365c9f"}
+{"id":"b5:46","writer":"b5","seq":46,"t":"2026-11-12T00:26:06.058Z","task":"b5:brief62-core-move","kind":"step","stage":"check","n":2,"total":3}
+{"id":"b5:47","writer":"b5","seq":47,"t":"2026-11-12T00:26:06.315Z","task":"b5:brief62-roof-p12","kind":"step","stage":"check","n":4,"total":5}
