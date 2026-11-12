@@ -2433,7 +2433,7 @@ copy there. A resume sets TrackStart that far before now and clears
 PausedAt, so every copy plays on in step, and the next track loads on time
 from the new start. A skip or pick starts its track, paused or not, one
 reach (Kit.Sound.Sync.PressLead, 0.6 s) after it has loaded, so the
-ECLIPSE DJ's PLAY press lands on its first frame. Each playlist player
+press lands on its first frame. Each playlist player
 carries NextStart, the server time the next track starts, as soon as it is
 known: its natural end (TrackStart plus the length) at every start; for a
 skip or pick, one reach after the load (cleared while it loads); one reach
@@ -8933,7 +8933,7 @@ WORK panel    WorkHud, BarHud, HostHud and DecksHud (studio/player/client)
               remote and one Request remote (WorkRemotes; WorkArgs checks every
               argument, DalbitShared.Limiter rate-limits).
 Roles         Kitchen: COOK, PASS. Floor: SERVER, LOWER SERVER, RUNNER. Bars:
-              GLASS BAR, UMBRA BAR, CART. Club: ECLIPSE BAR, HALL DJ, ECLIPSE DJ.
+              GLASS BAR, UMBRA BAR, CART. Club: ECLIPSE BAR, HALL DJ (the DJ line).
               Front: HOST, VIP HOST, SECURITY, COAT CHECK. Clocking in takes the
               chip's NPC off the floor (StaffBus.clockIn through LifeClock; the
               house retires one and may refuse) and dresses the player in the
@@ -9060,25 +9060,33 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               notch turning once per JogTurnSeconds of play. A deck another
               player holds (a B2B partner's) shows the jog unavailable; on
               a pad each half is a focus stop with its own half ring, and
-              A holds that half's nudge. The ECLIPSE
-              DJ chip's controls (Decks; DecksHud): NEXT, SKIP, the
-              pads FILTER, ECHO and RISER, HYPE and CROSSFADE (the overlap of one
-              track's end and the next's start, Decks.Fade 4 to 16 s, default 8;
-              Playlists.fade, the client's MusicFade lays a ghost of the old
-              track under the new, equal power; skip and pause cut hard). The
-              ECLIPSE DJ chip is a seat chip (DeckClub, club ClubDeck and
-              ClubLifeDeck): Hina walks to the free B.Wait spot and the booth's
-              rotation pauses while the player holds the deck; CROSSFADE is off
-              (the saved shows follow one track at a time). The deck is open
-              only when no event and no guest set run and Hina is in the booth;
-              when an event or a guest B2B set starts the club takes the deck
-              back and clocks the player out with a line. The chip shows FULL
-              in B2B. HYPE plays the licensed crowd cheer (Kit.Sound.Assets.
-              HypeCheer, asset 9120974708) at both decks; in ECLIPSE it also
-              fires the dancers' drop moment and ClubShake's camera shake
-              (the HYPE listener on DeckHypeAt; reduce motion and the slider are
-              ClubShake's). A DJ DROP (a RISER landing within DropBeats of a
-              phrase start) pays as a job. DeckHooks (DalbitWork) is the one seam
+              A holds that half's nudge. The DJ line is the only way to DJ:
+              its three venues (DalbitMix MixVenues: the hall, HANMADANG and
+              ECLIPSE) seat their DJs through the HALL DJ chip, ECLIPSE's and
+              HANMADANG's booked apart beside the chip's NPC DJ. At ECLIPSE the
+              JOIN prompt stands on the lower floor in front of the console;
+              a called DJ is moved onto the booth at B2B's Deck and back to the
+              JOIN point when the seat ends (MixVenues.clubBooth), and the
+              line counts a player in ECLIPSE while they stand in its music
+              room (Kit.clubBox). While the line holds the club's zone
+              (SoundSync Handed_Eclipse) Hina walks by the back line to her
+              spot behind the free side's waiting spot and animates only,
+              and the booth's rotation pauses (ClubLifeHold, ClubLifeDeck over
+              ClubLifeAside.hold); the show, rig and dancers follow the deck
+              on air (MixOnAir), and good blends draw the dancers' cheer on
+              the Crowd bus, with no HYPE and no cheer sound. An event night
+              or a guest set pauses the line (LINE PAUSED, still joinable):
+              the player on the decks finishes the turn and the guest DJs wait
+              at the booth's two waiting spots until Hina is back on the deck
+              after the release. Decks (DalbitWork; DecksHud) still carries the
+              DECKS verbs NEXT, SKIP, the pads FILTER, ECHO and RISER (a RISER
+              landing within DropBeats of a phrase start pays a DJ DROP job)
+              and CROSSFADE (Decks.Fade 4 to 16 s, default 8; Playlists.fade and
+              the client's MusicFade), but no chip reaches them: the line
+              chip's deck is the mixer's for every seat. HYPE (a CLEAN at the
+              hall's decks, DeckHooks.hype) plays the licensed crowd cheer
+              (Kit.Sound.Assets.HypeCheer, asset 9120974708) through the hall's
+              zone (DecksCheer). DeckHooks (DalbitWork) is the one seam
               other systems bind (played on a track change, padFired, stopped when a DJ stops, hype);
               the MIX minigame (DalbitMix MixSession) binds it, and DecksHud
               leaves a MixSlot under the plate for its client: zero height, growing to its content, its section hidden while empty, the plate refitting as it resizes.
