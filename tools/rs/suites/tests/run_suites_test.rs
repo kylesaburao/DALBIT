@@ -18,6 +18,7 @@ use suites::printer::Printer;
 use suites::procs::Processes;
 use suites::runner::{NoHooks, Run};
 use suites::select::Suite;
+use suites::summary::{masked_line, plan_line};
 
 const BIN: &str = env!("CARGO_BIN_EXE_run_suites");
 
@@ -90,6 +91,14 @@ fn stdout(out: &Output) -> String {
     suites::parity::mask(&String::from_utf8_lossy(&out.stdout))
 }
 
+/// A run's stdout after its first line, which must be the masked first line of `count` suites.
+fn ran(out: &Output, count: usize) -> String {
+    let text = stdout(out);
+    let (first, rest) = text.split_once('\n').unwrap();
+    assert_eq!(first, masked_line(count), "{text}");
+    rest.to_owned()
+}
+
 #[test]
 fn lists_and_runs_suites() {
     let dir = repo("run");
@@ -99,14 +108,41 @@ fn lists_and_runs_suites() {
         "x/tests/a_pass.sh: sh studio/x/tests/a_pass.sh\nx/tests/b_fail.sh: sh studio/x/tests/b_fail.sh\n"
     );
     let out = run(&dir, &["--only", "a_pass"], &[]);
-    assert_eq!(stdout(&out), "PASS x/tests/a_pass.sh (ok 2)\nDONE 1 passed, 0 failed\n");
+    assert_eq!(ran(&out, 1), "PASS x/tests/a_pass.sh (ok 2)\nDONE 1 passed, 0 failed\n");
     assert_eq!(out.status.code(), Some(0));
     let out = run(&dir, &["--only", "b_fail"], &[]);
     assert_eq!(
-        stdout(&out),
+        ran(&out, 1),
         "FAIL x/tests/b_fail.sh (exit 2)\n     FAIL it\nDONE 0 passed, 1 failed\n"
     );
     assert_eq!(out.status.code(), Some(1));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Catches: `--plan` running a suite or printing more than the first line, a first line that misses a never-measured
+/// suite, or one that doesn't come first.
+#[test]
+fn plan_prints_the_first_line_alone() {
+    let dir = repo("plan");
+    let out = run(&dir, &["--plan"], &[]);
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        format!("{}\n", plan_line(&[None, None]))
+    );
+    assert_eq!(out.status.code(), Some(0));
+    let out = run(&dir, &["--only", "a_pass"], &[]);
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout).lines().next(),
+        Some(plan_line(&[None]).as_str())
+    );
+    let out = run(&dir, &["--plan"], &[]);
+    let measured = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert_ne!(
+        measured,
+        format!("{}\n", plan_line(&[None, None])),
+        "a_pass ran and was measured"
+    );
+    assert_eq!(stdout(&out), format!("{}\n", masked_line(2)));
     fs::remove_dir_all(&dir).unwrap();
 }
 

@@ -17,7 +17,7 @@ pub const USAGE: &str = "usage: run_suites [-h] [--only NAME] [--skip NAME] [--l
 /// (studio/gates/run_suites.py:473-477).
 pub const HELP_BODY: &str = "\nRun every offline suite (see the module docstring).\n\noptional arguments:\n  -h, --help        show this help message and exit\n  --only NAME       run only suites matching NAME\n  --skip NAME       skip suites matching NAME\n  --list            print the suites' names and commands\n  --self-test-lock  check the machine pool of thread slots and exit\n";
 /// The help lines of the options this tool adds.
-pub const EXTRA_HELP: &str = "\nrun_suites (Rust) options, not in the usage line:\n  --cache           accepted with no effect: the shared per-suite result cache is on unless --no-cache\n  --no-cache        neither reuse nor store results\n  --log PATH        the run's log: progress to PATH.status, per-suite times to PATH.times\n  --known-red       a FAIL whose fingerprint matches a FAIL cached at a commit on main prints KNOWN RED\n";
+pub const EXTRA_HELP: &str = "\nrun_suites (Rust) options, not in the usage line:\n  --cache           accepted with no effect: the shared per-suite result cache is on unless --no-cache\n  --no-cache        neither reuse nor store results\n  --log PATH        the run's log: progress to PATH.status, per-suite times to PATH.times\n  --known-red       a FAIL whose fingerprint matches a FAIL cached at a commit on main prints KNOWN RED\n  --plan            print the run's first line (its suites and their last measured seconds) and exit\n";
 /// argparse's error line.
 const ERROR_LINE: &str = "{prog}: error: {message}\n";
 /// The exit code of a bad command line (argparse's).
@@ -54,13 +54,14 @@ enum Opt {
     NoCache,
     Log,
     KnownRed,
+    Plan,
 }
 
 /// An option's strings, whether it takes a value, and the option.
 type OptionSpec = (&'static [&'static str], bool, Opt);
 
 /// Each option's spec.
-const OPTIONS: [OptionSpec; 9] = [
+const OPTIONS: [OptionSpec; 10] = [
     (&["-h", "--help"], false, Opt::Help),
     (&["--only"], true, Opt::Only),
     (&["--skip"], true, Opt::Skip),
@@ -70,9 +71,10 @@ const OPTIONS: [OptionSpec; 9] = [
     (&["--no-cache"], false, Opt::NoCache),
     (&["--log"], true, Opt::Log),
     (&["--known-red"], false, Opt::KnownRed),
+    (&["--plan"], false, Opt::Plan),
 ];
 /// The options this tool adds to the Python's.
-pub const EXTRA_OPTIONS: [&str; 4] = ["--cache", "--no-cache", "--log", "--known-red"];
+pub const EXTRA_OPTIONS: [&str; 5] = ["--cache", "--no-cache", "--log", "--known-red", "--plan"];
 
 /// A parsed command line.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -91,6 +93,8 @@ pub struct Args {
     pub log: Option<PathBuf>,
     /// `--known-red`.
     pub known_red: bool,
+    /// `--plan`.
+    pub plan: bool,
 }
 
 /// What the command line asks for.
@@ -240,6 +244,7 @@ fn apply(args: &mut Args, opt: Opt, value: Option<String>) -> bool {
         (Opt::SelfTestLock, _) => args.self_test_lock = true,
         (Opt::NoCache, _) => args.no_cache = true,
         (Opt::KnownRed, _) => args.known_red = true,
+        (Opt::Plan, _) => args.plan = true,
         (Opt::Only | Opt::Skip | Opt::Log, None) => {}
     }
     false
@@ -312,5 +317,16 @@ mod tests {
             panic!()
         };
         assert!(args.no_cache);
+    }
+
+    /// Catches: `--plan` not parsed, or matched by a prefix the Python's parser would have rejected.
+    #[test]
+    fn plan_matches_only_in_full() {
+        let Parsed::Run(args) = run(&["--plan"]) else { panic!() };
+        assert!(args.plan);
+        assert_eq!(
+            err_line(run(&["--pl"])),
+            "run_suites: error: unrecognized arguments: --pl"
+        );
     }
 }

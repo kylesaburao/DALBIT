@@ -598,7 +598,11 @@ What differed from the Python at the switch:
 - The hold is the whichsuites crate's port of hold.py (its CPython JSON errors included); a hold file that isn't
   UTF-8 stops the run with an error line, where the Python's `read_hold` raises.
 
-Beyond the Python (none of it changes a line on stdout but `KNOWN RED`):
+Beyond the Python (none of it changes a line on stdout but the first line and `KNOWN RED`):
+- **The first line** (`summary`): before any suite runs, one line (`summary::PLAN_LINE`) with the count of suites
+  selected, the sum of their last measured seconds (the times below, in whole seconds) and how many were never
+  measured. It only informs: no count or time stops a run. `--list` and a hold's refusal print none. `--plan` prints
+  it alone and exits 0, running nothing and reading no hold.
 - **Batched slot takes** (`batch`): a suite whose last measured run took at most `LIGHT_MAX_SECONDS` is light, and
   consecutive light suites share one slot while their seconds add up to at most `BATCH_BUDGET_SECONDS`; a suite never
   measured counts as light (`UNMEASURED_LUAU_SECONDS`) when its command is a plain `luau <test>`, else heavy. Each
@@ -629,8 +633,8 @@ Beyond the Python (none of it changes a line on stdout but `KNOWN RED`):
 
 `run_suites_parity` (never under `check.sh`; it runs real suites): `replay <run_suites binary> <scratch> <args file>
 <sha>...` runs a cached and a fresh run at each commit in a worktree of its own and checks they print alike (after
-masking the pool's waiting and taken lines, the self-test's pids, times and temp folder, and luau_bundle's temp folder)
-and that a key met at an earlier commit gives the same lines, starting cold (run it from a fresh `git clone
+masking the pool's waiting and taken lines, the first line's measured values, the self-test's pids, times and temp
+folder, and luau_bundle's temp folder) and that a key met at an earlier commit gives the same lines, starting cold (run it from a fresh `git clone
 --no-checkout`, whose `cache/` is its own; a hit at the first commit fails it); `uncacheable` lists the suites the
 cache never reuses, with the walk's seconds on stderr. Its byte-parity cases against the Python went with the Python.
 
