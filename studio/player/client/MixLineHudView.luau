@@ -17,7 +17,7 @@
 -- when one shows on the screen (not tucked away under the open DJ panel) with a gamepad in use, the gamepad's focus goes to
 -- its REJOIN DJ LINE (MixLineView.takesFocus), once a card, and while it shows the gamepad's B closes it (the Metrics board:
 -- "B closes it"; deps.close, the caller leaves it out from then on) and gives the focus back to the game; B is bound only
--- while a card shows, under the open panels' B (one step under theirs), so it never backs out of anything else. Each row
+-- while a card shows, under the open panels' B, so it never backs out of anything else. Each row
 -- keeps the tallest height it has drawn while the stack has stayed up (LeftStackRules.kept, by row id), its lines from its top, so a row's words never shorten a card and move the
 -- cards under it. The vote card is the model's last card with buttons and the Notice row (a passing message) its last row,
 -- so neither moves a card above it. A row is rebuilt only when its shape (its parts' kinds, verbs and roles, a card's lines
@@ -90,8 +90,8 @@ local NAME = table.freeze({
 	Part = "Part",
 	CloseAction = "MixLineCardClose", -- the ContextActionService action of the card's B
 })
--- the card's close: the gamepad's B (B always backs out), one step under the open panels' (MoonInput's and MixPanelInput's
--- High + 1), so an open panel's B is never taken
+-- the card's close: the gamepad's B (B always backs out), at High: under the open panels' B (MoonInput's and
+-- MixPanelInput's bind above High), so an open panel's B is never taken
 local CLOSE_KEY = Enum.KeyCode.ButtonB
 local CLOSE_PRIORITY = Enum.ContextActionPriority.High.Value
 local SHAPE_SEPARATOR = ","
