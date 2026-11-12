@@ -6,7 +6,8 @@
 //! [`Placement`], the finish of each material and the element of each piece, and gives each element's [`PartRow`]s
 //! and the tower's [`MapReport`]:
 //!
-//! - [`boxes`]: a box is one part; coincident boxes one part;
+//! - [`boxes`]: a box is one part; coincident boxes one part; a chamfer line that plays with the show is cut into its
+//!   samples' parts ([`lower_sampled`], [`boxes::parts`]);
 //! - [`ring`]: a ring segment is its section cut and extruded (a rectangle one box, a trapezoid a box and a wedge or
 //!   two), and a segment no exact solid fits its profile's route ([`route`]: the eaves plates on their faces, the
 //!   lips, rails, closures and bands one solid);
@@ -45,6 +46,7 @@ use seoul_core::finishes::FinishKey;
 
 use crate::game::ground::check::{is_junction_glow, is_plinth};
 use crate::game::seal;
+use crate::game::show::{ShowRole, play_of_box};
 use crate::names::{Builder, ElementId, Helper, Mat, game_object, keep_out, named_enum, question};
 use crate::study::{PieceTag, Prim, Tower};
 
@@ -77,7 +79,8 @@ pub fn blob_object(mat: Mat, tag: &PieceTag) -> Result<(GameObject, Family)> {
 /// Lowers one tower: its boxes (coincident ones merged; a seal's white grid and the boxes in `core`, the park's core
 /// block `game::park` replaces, each replaced with no rows), its primitives and its blobs, each to rows in the element
 /// `element_of` gives its tag, each part's finish `finish` of its material. An unmapped piece, a tag in `core` that is
-/// no study box, a part outside the limits or totals that differ from stage 1's are errors.
+/// no study box, a part outside the limits or totals that differ from stage 1's are errors. Every box is one part:
+/// [`lower_sampled`] with no chamfer sample.
 pub fn lower(
     t: &Tower,
     prims: &[Prim],
@@ -85,6 +88,21 @@ pub fn lower(
     finish: &dyn Fn(Mat) -> FinishKey,
     element_of: &dyn Fn(&PieceTag) -> ElementId,
     core: &[PieceTag],
+) -> Result<Lowered> {
+    lower_sampled(t, prims, place, finish, element_of, core, None)
+}
+
+/// [`lower`], with each chamfer line that plays with the show (`game::show::play_of_box`) cut into its samples' parts
+/// at `chamfer_sample` studs a part ([`boxes::parts`]) when it is given: the show's chamfer runs
+/// (`game::show::ShowKit::chamfer_cut`), so a run's parts are the rows written here.
+pub fn lower_sampled(
+    t: &Tower,
+    prims: &[Prim],
+    place: &Placement,
+    finish: &dyn Fn(Mat) -> FinishKey,
+    element_of: &dyn Fn(&PieceTag) -> ElementId,
+    core: &[PieceTag],
+    chamfer_sample: Option<f64>,
 ) -> Result<Lowered> {
     let mut rows: BTreeMap<ElementId, Vec<PartRow>> = BTreeMap::new();
     let mut report = MapReport::new(place.tower);
@@ -110,8 +128,12 @@ pub fn lower(
     }
     let (kept, merged) = boxes::merge(&study);
     for b in &kept {
-        let row = PartRow::of(&boxes::solid(b, place)?, &finish(b.mat), b.tag)?;
-        rows.entry(element_of(&b.tag)).or_default().push(row);
+        let sample = chamfer_sample.filter(|_| play_of_box(b.mat, &b.tag) == Some(ShowRole::Chamfer));
+        let parts = boxes::parts(b, place, sample)?;
+        let element = rows.entry(element_of(&b.tag)).or_default();
+        for part in &parts {
+            element.push(PartRow::of(part, &finish(b.mat), b.tag)?);
+        }
         let family = if merged.iter().any(|m| m.kept == b.tag) {
             Family::CoincidentBox
         } else {
@@ -121,7 +143,7 @@ pub fn lower(
             .iter()
             .find(|m| m.kept == b.tag)
             .map_or(1, |m| 1 + m.dropped.len());
-        report.add(family, rows_out, set, 1, Gap::default(), b.tag);
+        report.add(family, rows_out, set, parts.len(), Gap::default(), b.tag);
     }
     report.merged = merged;
 

@@ -12,13 +12,17 @@
 //! - **chamfer lines** ([`ShowRole::Chamfer`], topology path): the light lines up the chamfers, one run per line at one
 //!   plan position (the boxes of one site there): a GUST line through its block's tiers, a NEEDLE line on one course,
 //!   a SKY GATE line on one segment, or on two where a leg keeps the chamfer of the segment below; its strips the
-//!   boxes bottom up.
+//!   boxes bottom up, each box cut by length (towerfix2's `chamfer_nodes`): a box longer than [`chamfer_sample`]
+//!   (`CHAMFER_SAMPLE`, the band eave's curve segment, as an eave line has one sample a segment) is
+//!   `ceil(length / CHAMFER_SAMPLE)` equal strips bottom up ([`crate::lower::boxes::parts`]).
 //!
 //! A run's parts are the lowered line pieces themselves, made by the lowering's own functions
-//! ([`crate::lower::boxes::solid`] after [`crate::lower::boxes::merge`], and [`crate::lower::ring::segment`]), so they
-//! are the parts `lower` writes for those tags: the show adds no part. Each strip (one study piece) is one sample:
-//! every part the strip lowers to carries its sample (ShowSample) and its run's id (ShowDomain). The other `line`
-//! pieces stay steady: plain rows in no run.
+//! ([`crate::lower::boxes::parts`] after [`crate::lower::boxes::merge`], and [`crate::lower::ring::segment`]), so they
+//! are the parts `lower` writes for those tags: the show adds no part. Each strip (an eave segment, or one part of a
+//! cut chamfer box) is one sample: every part the strip lowers to carries its sample (ShowSample) and its run's id
+//! (ShowDomain). [`show_sampled`] cuts the chamfer boxes at the [`ShowKit`]'s sample, and `lower_sampled` cuts them the
+//! same at [`ShowKit::chamfer_cut`]; [`show`] cuts none, as `lower` doesn't. The other `line` pieces stay steady: plain
+//! rows in no run, a steady box one part.
 //!
 //! Each run is its own element, `towers.<Tower>.show.<role>.<n>` ([`ShowRun::element`], `n` its run id's number), with
 //! its own Model, as today's pages give each run one: the element map moves the played pieces from their facade
@@ -33,6 +37,9 @@
 mod order;
 pub mod play;
 mod runs;
+
+use seoul_core::facts::stone::FaceKit;
+use seoul_towerkit::values::{BAND_LIFT_RUN, EAVE_SEGS, KIT_TABLE};
 
 use crate::Result;
 use crate::lower::Placement;
@@ -59,6 +66,32 @@ pub const DOMAIN_DIRECTION: u32 = 1;
 pub const TOWER_RADIUS: f64 = 1.0;
 /// The fewest strips a ring run takes (`seoul_towerkit_show.py`'s `RING_MIN`: a ring of three nodes).
 pub const RING_MIN: usize = 3;
+/// The Kit values [`chamfer_sample`] reads, `Kit.SeoulTowerKit.BAND_LIFT_RUN` and `EAVE_SEGS`, whose fingerprints key
+/// what the chamfer runs cut.
+pub const CHAMFER_SAMPLE_PATHS: [[&str; 2]; 2] = [[KIT_TABLE, BAND_LIFT_RUN], [KIT_TABLE, EAVE_SEGS]];
+
+/// `seoul_towerkit_show.py`'s `CHAMFER_SAMPLE`: a chamfer line's longest strip in studs, the band eave's curve segment
+/// (`BAND_LIFT_RUN / EAVE_SEGS`).
+pub fn chamfer_sample(kit: &FaceKit) -> f64 {
+    kit.band_lift_run / f64::from(kit.eave_segs)
+}
+
+/// The show's Kit values: the roles switched on and the chamfer lines' sample length.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ShowKit<'a> {
+    /// The roles Kit switches on (`SHOW_EAVE_ON`, `SHOW_CHAMFER_ON`).
+    pub roles: &'a [ShowRole],
+    /// [`chamfer_sample`], studs.
+    pub chamfer_sample: f64,
+}
+
+impl ShowKit<'_> {
+    /// The length the lowering cuts the chamfer lines at (`lower_sampled`'s `chamfer_sample`): the sample while the
+    /// chamfer role plays, else none (a steady line is one part).
+    pub fn chamfer_cut(&self) -> Option<f64> {
+        self.roles.contains(&ShowRole::Chamfer).then_some(self.chamfer_sample)
+    }
+}
 
 named_enum! {
     /// A run's domain topology (`seoul_show_runs.py`'s `TOPOLOGIES`).
@@ -109,6 +142,8 @@ pub struct ShowRun {
     pub topology: Topology,
     /// Its strips: the samples are 1 to this.
     pub sample_count: u32,
+    /// Whether its strips close on themselves (a whole ring); a chamfer line and a ring an open run breaks don't.
+    pub closed: bool,
     /// The parts, strip by strip.
     pub parts: Vec<ShowPart>,
 }
@@ -162,10 +197,28 @@ pub struct ShowOut {
     pub arch_domains: Vec<ArchDomain>,
 }
 
-/// The tower's show runs from its boxes (`t`) and primitive records (`prims`), placed by `place`. `roles` are the roles
-/// Kit switches on (`SHOW_EAVE_ON`, `SHOW_CHAMFER_ON`): a role that is off makes no run, and its lines stay steady.
-/// Errors are the lowering's, and a ring of fewer than [`RING_MIN`] strips.
+/// The tower's show runs from its boxes (`t`) and primitive records (`prims`), placed by `place`, each chamfer box one
+/// strip (as `lower` writes it). `roles` are the roles Kit switches on (`SHOW_EAVE_ON`, `SHOW_CHAMFER_ON`): a role
+/// that is off makes no run, and its lines stay steady. Errors are the lowering's, and a ring of fewer than
+/// [`RING_MIN`] strips.
 pub fn show(t: &Tower, prims: &[Prim], place: &Placement, roles: &[ShowRole]) -> Result<ShowOut> {
+    runs_of(t, prims, place, roles, None)
+}
+
+/// [`show`] with the chamfer boxes cut by length at `kit`'s sample (the module doc), as `lower_sampled` writes them at
+/// [`ShowKit::chamfer_cut`].
+pub fn show_sampled(t: &Tower, prims: &[Prim], place: &Placement, kit: &ShowKit<'_>) -> Result<ShowOut> {
+    runs_of(t, prims, place, kit.roles, kit.chamfer_cut())
+}
+
+/// The runs of `roles`, the chamfer boxes cut at `chamfer_cut` when given.
+fn runs_of(
+    t: &Tower,
+    prims: &[Prim],
+    place: &Placement,
+    roles: &[ShowRole],
+    chamfer_cut: Option<f64>,
+) -> Result<ShowOut> {
     let tower = place.tower.key();
     let mut out = ShowOut {
         runs: Vec::new(),
@@ -178,7 +231,7 @@ pub fn show(t: &Tower, prims: &[Prim], place: &Placement, roles: &[ShowRole]) ->
     for role in ShowRole::ALL.iter().copied().filter(|r| roles.contains(r)) {
         let lines = match role {
             ShowRole::Eave => runs::eave_lines(prims, place)?,
-            ShowRole::Chamfer => runs::chamfer_lines(t, place)?,
+            ShowRole::Chamfer => runs::chamfer_lines(t, place, chamfer_cut)?,
         };
         for (n, line) in order::numbered(lines, place).into_iter().enumerate() {
             let number = NUMBER_MIN.saturating_add(runs::count(n));

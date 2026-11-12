@@ -7,7 +7,8 @@
 //! - [`extras`]: the section's tables besides the rows (Show, Lifts, Terraces, Facade, FacadeCount);
 //! - [`files`]: the modules as files, an unused page as an empty table, and the check against what is on disk;
 //! - [`diff`]: `--diff`'s per-tower report against the committed pages at a ref;
-//! - [`expected`]: `--diff`'s expected diff for the deploy driver, from the two Elements tables.
+//! - [`expected`]: `--diff`'s expected diff for the deploy driver, from the two Elements tables;
+//! - [`show_plan`]: the clients' plan's `Towers` table (`SeoulShowPlan.luau`'s ArchDomains), spliced into that file.
 //!
 //! [`pages`] assembles the section (`seoul_core`'s [`Assembly`]: elements in id order, the row lists paged under the
 //! module cap at element boundaries, the Elements table) with the extras after its rows. The row lists the Towers
@@ -20,6 +21,7 @@ pub mod expected;
 pub mod extras;
 pub mod files;
 pub mod hooks;
+pub mod show_plan;
 
 use luaupage::ModuleText;
 use seoul_core::assemble::{Assembly, ElementEntry};

@@ -7,8 +7,9 @@
 //!   the next one's start the ring is broken (an open run the study skips): it starts after the break; a whole ring
 //!   starts at the segment whose start bears least from the study's +x.
 //! - A chamfer line is the played boxes of one site at one plan position (the same `fbox` on the same face, tier after
-//!   tier: their positions are the same numbers), bottom up. Boxes are merged first as the lowering merges them, so a
-//!   strip is a part the lowering writes.
+//!   tier: their positions are the same numbers), bottom up. Boxes are merged first as the lowering merges them, and
+//!   each is cut as the lowering cuts it ([`boxes::parts`], by length at the run's sample when it has one), so a strip
+//!   is a part the lowering writes: one box's strips are its parts in the lowering's order, bottom up.
 
 use std::collections::BTreeMap;
 
@@ -33,11 +34,14 @@ const TZ: usize = 14;
 /// A half.
 const HALF: f64 = 0.5;
 
-/// One strip: one study piece's lowered parts, and where the line runs through it (plan; its start and end).
+/// One strip: lowered parts of one study piece (all of an eave segment's, one of a cut chamfer box's), and where the
+/// line runs through it (plan; its start and end).
 #[derive(Clone, Debug)]
 pub(super) struct Strip {
     /// The piece.
     pub tag: PieceTag,
+    /// The index of its first part among the piece's lowered parts.
+    pub first: usize,
     /// Its parts, in the lowering's order.
     pub parts: Vec<Solid>,
     /// Where the line enters it.
@@ -59,12 +63,13 @@ impl Line {
     /// The run of `role` with id `id` in `element`: each strip a sample, from 1.
     pub fn into_run(self, role: ShowRole, id: String, element: ElementId) -> ShowRun {
         let sample_count = count(self.strips.len());
+        let closed = self.closed;
         let mut parts = Vec::new();
         for (k, strip) in self.strips.into_iter().enumerate() {
             let sample = count(k).saturating_add(1);
-            parts.extend(strip.parts.into_iter().enumerate().map(|(part, solid)| ShowPart {
+            parts.extend(strip.parts.into_iter().enumerate().map(|(i, solid)| ShowPart {
                 tag: strip.tag,
-                part,
+                part: strip.first + i,
                 domain: id.clone(),
                 sample,
                 solid,
@@ -76,6 +81,7 @@ impl Line {
             role,
             topology: role.topology(),
             sample_count,
+            closed,
             parts,
         }
     }
@@ -130,6 +136,7 @@ fn segment_strip(mat: Mat, tag: PieceTag, corners: &[[f64; 3]; 8], lifted: bool,
     let lowered = ring::segment(mat, corners, lifted, tag, place)?;
     Ok(Strip {
         tag,
+        first: 0,
         parts: lowered.parts.into_iter().map(|(_, solid)| solid).collect(),
         start: mean(r0),
         end: mean(r1),
@@ -171,8 +178,9 @@ fn eave_line(mut strips: Vec<Strip>, place: &Placement) -> Result<Line> {
     })
 }
 
-/// The chamfer lines: the played boxes (after the lowering's merge) by site and plan position, bottom up.
-pub(super) fn chamfer_lines(t: &Tower, place: &Placement) -> Result<Vec<Line>> {
+/// The chamfer lines: the played boxes (after the lowering's merge) by site and plan position, bottom up, each cut at
+/// `sample` when given.
+pub(super) fn chamfer_lines(t: &Tower, place: &Placement, sample: Option<f64>) -> Result<Vec<Line>> {
     let lines: Vec<StudyBox> = boxes::study_boxes(t)
         .into_iter()
         .filter(|b| b.mat == Mat::Line)
@@ -196,26 +204,32 @@ pub(super) fn chamfer_lines(t: &Tower, place: &Placement) -> Result<Vec<Line>> {
     let mut out = Vec::new();
     for (_, mut stack) in by_line {
         stack.sort_by(|a, b| a.m[TY].total_cmp(&b.m[TY]).then(a.tag.cmp(&b.tag)));
-        let strips = stack.iter().map(|b| box_strip(b, place)).collect::<Result<Vec<_>>>()?;
+        let mut strips = Vec::new();
+        for b in &stack {
+            strips.extend(box_strips(b, place, sample)?);
+        }
         out.push(Line { strips, closed: false });
     }
     Ok(out)
 }
 
-/// A box's strip: its part, the line running up its most upright axis from its bottom face's centre to its top's.
-fn box_strip(b: &StudyBox, place: &Placement) -> Result<Strip> {
-    let solid = boxes::solid(b, place)?;
-    let (axis, size) = solid
-        .axes
-        .iter()
-        .zip(solid.size)
-        .max_by(|(a, _), (b, _)| a.z.abs().total_cmp(&b.z.abs()))
-        .map_or((Vec3::Z, 0.0), |(a, s)| (*a, s));
-    let up = if axis.z < 0.0 { -axis } else { axis };
-    Ok(Strip {
-        tag: b.tag,
-        parts: vec![solid],
-        start: solid.centre - up * (size * HALF),
-        end: solid.centre + up * (size * HALF),
-    })
+/// A box's strips: each of its parts ([`boxes::parts`]) one strip, bottom up, the line running up the part's upright
+/// axis from its bottom face's centre to its top's.
+fn box_strips(b: &StudyBox, place: &Placement, sample: Option<f64>) -> Result<Vec<Strip>> {
+    let parts = boxes::parts(b, place, sample)?;
+    Ok(parts
+        .into_iter()
+        .enumerate()
+        .map(|(first, solid)| {
+            let (k, up) = boxes::upright(&solid);
+            let half = up * (solid.size[k] * HALF);
+            Strip {
+                tag: b.tag,
+                first,
+                parts: vec![solid],
+                start: solid.centre - half,
+                end: solid.centre + half,
+            }
+        })
+        .collect())
 }

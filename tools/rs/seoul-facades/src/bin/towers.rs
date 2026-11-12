@@ -9,7 +9,8 @@
 //! there and the shared cache (`cache/towers/` at the main checkout's root).
 //!
 //! - `--check` makes the pages (`studio/context/SeoulPlanTowers*.luau`, an earlier page this run doesn't need as an
-//!   empty table) and the facts (`tools/rs/seoul-facades/facts/towers.json`), compares each with the file on disk and
+//!   empty table), the facts (`tools/rs/seoul-facades/facts/towers.json`) and the clients' plan with the run's
+//!   `Towers` table (`page::show_plan`, every other byte of the file kept), compares each with the file on disk and
 //!   exits 1 when any differs; it runs the Towers checks on every tower's stage 2 built afresh (`run::checks`), prints
 //!   every check line (`PASS`, `FAIL`, `WARN`, `EXCEPTED`), each check it doesn't run (`NOT RUN`) or runs in part
 //!   (`PARTIAL`) and the summary, and exits 4 on a blocking `FAIL`;
@@ -133,6 +134,7 @@ fn go(args: &Args) -> Result<u8, RunError> {
         path: root.join(FACTS_PATH),
         text: to_json(&facts(&out)?)?,
     });
+    files.push(seoul_facades::page::show_plan::file(&root, &out)?);
     let code = if args.write {
         for path in write(&files)? {
             println!("towers: wrote {}", shown(&root, &path));

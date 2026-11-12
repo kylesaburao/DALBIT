@@ -1,6 +1,11 @@
 //! Boxes (`boxW`, `fbox`): a unit cube under a three.js matrix becomes one part at the matrix's translation, its sizes
 //! the column norms, its frame the normalized columns (a sheared matrix is an error). Boxes of one material whose
 //! matrices agree within [`COINCIDENT`] are one part (NEEDLE's two piers per course vertex, one drawn from each face).
+//! A box cut into samples ([`parts`], a chamfer line that plays with the show) is that part cut across its upright axis
+//! into equal parts no longer than the sample, bottom up (`seoul_towerkit_show.py`'s `chamfer_nodes`): the parts abut
+//! on the cuts, end face to end face, so no two share a face plane facing one way over any area.
+
+use geom::Vec3;
 
 use crate::lower::error::{LowerError, Result};
 use crate::lower::limits::{COINCIDENT, SHEAR};
@@ -13,6 +18,11 @@ use crate::study::{PieceTag, Tower};
 const TRANSLATION: usize = 12;
 /// The elements of one column.
 const COLUMN: usize = 4;
+/// A length in samples is rounded up past this float noise only (`seoul_towerkit_show.py`'s `SAMPLE_EPS`), so a line
+/// of exactly two samples' length is two.
+pub const SAMPLE_EPS: f64 = 1e-9;
+/// A half.
+const HALF: f64 = 0.5;
 
 /// One study box with its material and source.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -123,4 +133,52 @@ pub fn solid(b: &StudyBox, place: &Placement) -> Result<Solid> {
     let v = -uz;
     let u = if ux.cross(v).dot(uy) < 0.0 { -ux } else { ux };
     Ok(cuboid(centre, u, v, [cx.length(), cz.length(), cy.length()]))
+}
+
+/// The parts a line `length` long is cut into at `sample` per part: `ceil(length / sample)`, past [`SAMPLE_EPS`], and at
+/// least one.
+pub fn samples(length: f64, sample: f64) -> usize {
+    let n = (length / sample - SAMPLE_EPS).ceil();
+    // A finite positive count; the cast saturates, and a line has far fewer samples than usize holds.
+    if n.is_finite() && n > 1.0 { n as usize } else { 1 }
+}
+
+/// The part's upright axis: the index of its axis nearest the vertical, and that axis turned to point up.
+pub fn upright(s: &Solid) -> (usize, Vec3) {
+    let k = (0..s.axes.len())
+        .max_by(|&a, &b| s.axes[a].z.abs().total_cmp(&s.axes[b].z.abs()))
+        .unwrap_or(0);
+    let axis = s.axes[k];
+    (k, if axis.z < 0.0 { -axis } else { axis })
+}
+
+/// The box's parts: its part ([`solid`]), or with `sample` that part cut across its upright axis ([`upright`]) into
+/// [`samples`] equal parts, bottom up (the module doc). A `sample` that isn't a positive length is an error.
+pub fn parts(b: &StudyBox, place: &Placement, sample: Option<f64>) -> Result<Vec<Solid>> {
+    let whole = solid(b, place)?;
+    let Some(sample) = sample else {
+        return Ok(vec![whole]);
+    };
+    if !(sample.is_finite() && sample > 0.0) {
+        return Err(LowerError::Degenerate {
+            tag: b.tag,
+            what: "a show sample length",
+        });
+    }
+    let (k, up) = upright(&whole);
+    let length = whole.size[k];
+    let n = samples(length, sample);
+    if n == 1 {
+        return Ok(vec![whole]);
+    }
+    let step = length / n as f64;
+    let mut size = whole.size;
+    size[k] = step;
+    Ok((0..n)
+        .map(|i| Solid {
+            centre: whole.centre + up * ((i as f64 + HALF) * step - length * HALF),
+            size,
+            ..whole
+        })
+        .collect())
 }

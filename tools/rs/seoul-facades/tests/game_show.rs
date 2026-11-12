@@ -6,43 +6,51 @@
 //! parts the lowering's own; no two parts of a run sharing a face plane over an area; the rings counter-clockwise in
 //! plan under two turns (one a mirror of the other's sense), the broken ring starting after its break; the domains' and
 //! the Show table's shape as the club reads them, each run its own element; a role switched off making no run; the
-//! element map moving each played piece, and only those, to its run's element. By hand (ignored), on the three built
-//! towers: the runs per role, the face-plane check, and the lowering through the element map putting each run's parts
-//! in its element.
+//! element map moving each played piece, and only those, to its run's element. Sampled by length at Kit's
+//! `CHAMFER_SAMPLE` (`BAND_LIFT_RUN / EAVE_SEGS`): a chamfer box cut into `ceil(length / CHAMFER_SAMPLE)` equal parts
+//! bottom up, abutting, within the box (under one sample, exactly two, between two and three, a tier); the runs, their
+//! ids and the eave runs unchanged; each chamfer run's samples the sum of its boxes' cuts, one part each, each part
+//! within its box; no face plane shared over an area; the sampled lowering writing each run part as its piece's row,
+//! and a chamfer role switched off cutting nothing. By hand (ignored), on the three towers as the run builds and
+//! places them: the runs per role, the samples and parts before and after the cut, the face-plane check, and the
+//! sampled lowering through the element map putting each run's parts in its element; and the run inventory for the
+//! movement data, written to the path in `SHOW_RUNS_OUT`.
 //!
 //! Run: `cargo test -p seoul-facades --test game_show` (from `tools/rs`); the towers by hand:
-//! `cargo test -p seoul-facades --test game_show -- --ignored --nocapture`.
+//! `cargo test -p seoul-facades --test game_show -- --ignored --nocapture count_the_towers_runs`; the inventory:
+//! `SHOW_RUNS_OUT=<file> cargo test -p seoul-facades --test game_show -- --ignored write_the_run_inventory`.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod support;
-
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 
 use geom::Vec3;
+use kit::Kit;
+use luaupage::{Value, parse_page};
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::rows::Shape;
 use seoul_facades::FacadeError;
 use seoul_facades::game::elements::{ElementError, ElementMap};
 use seoul_facades::game::show::{
-    DOMAIN_DIRECTION, DOMAIN_ORIGIN, HOUSE, ID_SEP, NUMBER_DIGITS, ShowOut, ShowRole, ShowRun, TOWER_RADIUS, Topology,
-    show,
+    DOMAIN_DIRECTION, DOMAIN_ORIGIN, HOUSE, ID_SEP, NUMBER_DIGITS, ShowKit, ShowOut, ShowRole, ShowRun, TOWER_RADIUS,
+    Topology, chamfer_sample, show, show_sampled,
 };
-use seoul_facades::lower::boxes::{StudyBox, solid};
+use seoul_facades::lower::boxes::{StudyBox, parts as box_parts, samples, solid, study_boxes, upright};
 use seoul_facades::lower::finish::finish;
 use seoul_facades::lower::limits::SECTION_CORNERS;
 use seoul_facades::lower::ring::segment;
 use seoul_facades::lower::solid::Solid;
-use seoul_facades::lower::{Placement, lower};
+use seoul_facades::lower::{Placement, lower_sampled};
 use seoul_facades::names::{Builder, ElementId, Helper, Mat, StudyTower};
-use seoul_facades::study::gate::build_gate;
-use seoul_facades::study::gust::build_gust;
-use seoul_facades::study::needle::build_needle;
-use seoul_facades::study::rng::Lcg;
+use seoul_facades::page::show_plan::SHOW_PLAN_PATH;
+use seoul_facades::run::place::{forms, placement};
+use seoul_facades::run::stage1;
 use seoul_facades::study::rooms::faces::GlassTex;
 use seoul_facades::study::site::SiteData;
 use seoul_facades::study::{GlassFaces, GlassSide, PieceTag, Prim, Tagged, Tower};
-use support::{meta, parity, read_json, tower_fixture};
+use seoul_towerkit::values::face_kit;
+use seoul_towers::context::TowerContext;
 
 /// Two faces facing one way agree to this (`studio/context/tests/seoul_towerkit_show_test.py`'s `TOL`, studs).
 const TOL: f64 = 1e-6;
@@ -820,26 +828,6 @@ fn the_element_map_moves_each_played_piece_to_its_run() {
     ));
 }
 
-/// The tower built from its fixture's seed.
-fn built(tower: StudyTower) -> Tower {
-    let fx = read_json(&tower_fixture(tower.as_str()));
-    let mut rng = Lcg(parity::seed(&fx, meta::SEED_START));
-    let mut t = Tower::new();
-    let data = SiteData::load().unwrap();
-    match tower {
-        StudyTower::Gust => {
-            build_gust(&mut t, &mut rng, &data).unwrap();
-        }
-        StudyTower::Needle => {
-            build_needle(&mut t, &mut rng, &data).unwrap();
-        }
-        StudyTower::Gate => {
-            build_gate(&mut t, &mut rng, &data).unwrap();
-        }
-    }
-    t
-}
-
 /// The largest area two parts of one run share on one face plane (the face-plane check's measure).
 fn worst_shared(r: &ShowRun) -> f64 {
     let fs: Vec<Vec<(Vec3, Vec<Vec3>)>> = r.parts.iter().map(|part| faces(&part.solid)).collect();
@@ -858,17 +846,285 @@ fn worst_shared(r: &ShowRun) -> f64 {
     worst
 }
 
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+/// Kit's `CHAMFER_SAMPLE` (`BAND_LIFT_RUN / EAVE_SEGS`).
+fn kit_sample() -> f64 {
+    chamfer_sample(&face_kit(&Kit::load(&repo()).unwrap()).unwrap())
+}
+
+/// The study boxes by tag.
+fn boxes_of(t: &Tower) -> BTreeMap<PieceTag, StudyBox> {
+    study_boxes(t).into_iter().map(|b| (b.tag, b)).collect()
+}
+
+/// Whether `part` lies within `whole` (every corner inside its box, to [`TOL`]).
+fn within(part: &Solid, whole: &Solid) -> bool {
+    let [u, v, w] = part.axes;
+    let h = part.size.map(|x| x / 2.0);
+    let signs = [-1.0, 1.0];
+    signs.iter().all(|a| {
+        signs.iter().all(|b| {
+            signs.iter().all(|c| {
+                let p = part.centre + u * (a * h[0]) + v * (b * h[1]) + w * (c * h[2]) - whole.centre;
+                (0..3).all(|k| p.dot(whole.axes[k]).abs() <= whole.size[k] / 2.0 + TOL)
+            })
+        })
+    })
+}
+
+/// Checks a sampled show against the uncut one on tower `t`: the same runs and eave runs, and each chamfer run's
+/// samples by length (the module doc). Returns the samples and parts the cut adds.
+fn check_sampled(t: &Tower, plain: &ShowOut, cut: &ShowOut, place: &Placement, sample: f64) -> (u32, usize) {
+    let boxes = boxes_of(t);
+    let ids = |o: &ShowOut| {
+        o.runs
+            .iter()
+            .map(|r| (r.id.clone(), r.role, r.element))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ids(plain), ids(cut), "the runs, their ids and order unchanged");
+    assert_eq!(plain.arch_domains.len(), cut.arch_domains.len());
+    let (mut samples_added, mut parts_added) = (0, 0);
+    for (a, r) in plain.runs.iter().zip(&cut.runs) {
+        if r.role == ShowRole::Eave {
+            assert_eq!(a, r, "{}: an eave run unchanged", r.id);
+            continue;
+        }
+        assert!(!r.closed && r.topology == Topology::Path, "{}: an open path", r.id);
+        let mut tags: Vec<PieceTag> = Vec::new();
+        for p in &r.parts {
+            if tags.last() != Some(&p.tag) {
+                tags.push(p.tag);
+            }
+        }
+        let want: usize = tags
+            .iter()
+            .map(|tag| {
+                let whole = solid(&boxes[tag], place).unwrap();
+                samples(whole.size[upright(&whole).0], sample)
+            })
+            .sum();
+        assert_eq!(r.sample_count as usize, want, "{}: the sum of its boxes' cuts", r.id);
+        assert_eq!(r.parts.len(), want, "{}: one part a sample", r.id);
+        let numbers: Vec<u32> = r.parts.iter().map(|p| p.sample).collect();
+        assert_eq!(
+            numbers,
+            (1..=r.sample_count).collect::<Vec<_>>(),
+            "{}: samples 1..count",
+            r.id
+        );
+        for p in &r.parts {
+            let b = &boxes[&p.tag];
+            let lowered = box_parts(b, place, Some(sample)).unwrap();
+            assert_eq!(
+                p.solid, lowered[p.part],
+                "{}: {:?}/{} is the lowering's",
+                r.id, p.tag, p.part
+            );
+            assert!(
+                within(&p.solid, &solid(b, place).unwrap()),
+                "{}: a sample within its box",
+                r.id
+            );
+        }
+        let z: Vec<f64> = r.parts.iter().map(|p| p.solid.centre.z).collect();
+        assert!(z.windows(2).all(|w| w[0] < w[1]), "{}: samples bottom up", r.id);
+        samples_added += r.sample_count - a.sample_count;
+        parts_added += r.parts.len() - a.parts.len();
+    }
+    (samples_added, parts_added)
+}
+
+#[test]
+fn a_chamfer_box_is_cut_into_equal_parts_by_length() {
+    let s = kit_sample();
+    let poly = chamfer_rect(W, D, SHARE);
+    let p = placements()[0];
+    let tag = Cursor::default().tag(Builder::Gust, Helper::Vline, CHAMFER_LINE, 1);
+    let tier = TIERS[0][1] - TIERS[0][0];
+    // Under one sample, exactly two, between two and three, and a tier.
+    for (length, n) in [
+        (s / 2.0, 1),
+        (2.0 * s, 2),
+        (2.0 * s + s / 2.0, 3),
+        (tier, (tier / s).ceil() as usize),
+    ] {
+        let b = StudyBox {
+            mat: Mat::Line,
+            m: vline(&poly, 1, LINE_INSET, TIERS[0][0], TIERS[0][0] + length),
+            tag,
+        };
+        let whole = solid(&b, &p).unwrap();
+        assert_eq!(
+            box_parts(&b, &p, None).unwrap(),
+            vec![whole],
+            "no sample: the box whole"
+        );
+        let got = box_parts(&b, &p, Some(s)).unwrap();
+        assert_eq!(got.len(), n, "a {length} stud line in {n} parts");
+        let (k, up) = upright(&whole);
+        let ends = |x: &Solid| (x.centre - up * (x.size[k] / 2.0), x.centre + up * (x.size[k] / 2.0));
+        assert!(
+            (ends(&got[0]).0 - ends(&whole).0).length() < TOL,
+            "from the box's bottom"
+        );
+        assert!((ends(&got[n - 1]).1 - ends(&whole).1).length() < TOL, "to its top");
+        for (i, part) in got.iter().enumerate() {
+            assert_eq!((part.shape, part.axes), (whole.shape, whole.axes));
+            for j in 0..3 {
+                let want = if j == k { length / n as f64 } else { whole.size[j] };
+                assert!((part.size[j] - want).abs() < TOL, "part {i}'s size {j}");
+            }
+            assert!(within(part, &whole));
+            if i + 1 < n {
+                assert!(
+                    (ends(part).1 - ends(&got[i + 1]).0).length() < TOL,
+                    "parts abut, bottom up"
+                );
+            }
+        }
+    }
+    let b = StudyBox {
+        mat: Mat::Line,
+        m: vline(&poly, 1, LINE_INSET, TIERS[0][0], TIERS[0][1]),
+        tag,
+    };
+    for bad in [0.0, -s, f64::NAN] {
+        assert!(box_parts(&b, &p, Some(bad)).is_err(), "a sample of {bad} refused");
+    }
+}
+
+#[test]
+fn sampled_chamfer_runs_sample_by_length_and_keep_their_runs() {
+    let s = kit_sample();
+    let d = draw();
+    let kit = ShowKit {
+        roles: ShowRole::ALL,
+        chamfer_sample: s,
+    };
+    for p in placements() {
+        let plain = run_both(&d, &p);
+        let cut = show_sampled(&d.tower, &d.prims, &p, &kit).unwrap();
+        let (samples_added, _) = check_sampled(&d.tower, &plain, &cut, &p, s);
+        assert!(samples_added > 0, "the tiers are longer than a sample");
+        for r in &cut.runs {
+            let a = worst_shared(r);
+            assert!(
+                a <= AREA_TOL,
+                "{}: two parts share {a} square studs of one face plane",
+                r.id
+            );
+        }
+        for (r, dom) in cut.runs.iter().zip(&cut.arch_domains) {
+            assert_eq!(dom.sample_count, r.sample_count);
+        }
+    }
+}
+
+#[test]
+fn the_sampled_lowering_writes_each_run_part_as_its_row() {
+    let s = kit_sample();
+    let mut d = draw();
+    let poly = chamfer_rect(W, D, SHARE);
+    let side = GlassSide {
+        tex: GlassTex::Glass0,
+        uo: 0.0,
+        us: 1.0,
+        vo: 0.0,
+        run: 0.0,
+    };
+    d.prims.push(Prim::Prism {
+        mat: Mat::Glass,
+        tag: Cursor::default().tag(Builder::Gust, Helper::GlassSlices, GLASS_SLICE, 1),
+        pb: poly.clone(),
+        pt: poly.clone(),
+        y0: TIERS[0][0],
+        y1: TIERS[2][1],
+        caps: false,
+        glass: Some(GlassFaces {
+            sides: vec![side; poly.len()],
+        }),
+    });
+    // The lowering of the boxes alone (the chamfer lines'): the study's count is its boxes, and no primitive.
+    d.tower.count = d.tower.boxes.total();
+    let p = placements()[0];
+    for roles in [ShowRole::ALL, &[ShowRole::Eave][..]] {
+        let kit = ShowKit {
+            roles,
+            chamfer_sample: s,
+        };
+        let out = show_sampled(&d.tower, &d.prims, &p, &kit).unwrap();
+        let mut map = ElementMap::of(p.tower, &d.tower, &d.prims).unwrap();
+        map.assign_runs(&out).unwrap();
+        let lowered = lower_sampled(
+            &d.tower,
+            &[],
+            &p,
+            &|mat: Mat| finish(mat, p.tower),
+            &|tag: &PieceTag| map.element_of(tag),
+            &[],
+            kit.chamfer_cut(),
+        )
+        .unwrap();
+        for r in out.runs.iter().filter(|r| r.role == ShowRole::Chamfer) {
+            let rows = &lowered.rows[&r.element];
+            assert_eq!(rows.len(), r.parts.len(), "{}: its parts are its element's rows", r.id);
+            for part in &r.parts {
+                let row = rows.iter().filter(|x| x.tag == part.tag).nth(part.part).unwrap();
+                assert!(
+                    (row.centre - part.solid.centre).length() < TOL,
+                    "{}: {:?}/{}",
+                    r.id,
+                    part.tag,
+                    part.part
+                );
+            }
+        }
+        let chamfer_rows: usize = lowered
+            .rows
+            .values()
+            .flatten()
+            .filter(|x| d.played.get(&x.tag) == Some(&ShowRole::Chamfer))
+            .count();
+        let chamfer_boxes = d.played.values().filter(|r| **r == ShowRole::Chamfer).count();
+        if kit.chamfer_cut().is_none() {
+            assert_eq!(chamfer_rows, chamfer_boxes, "a chamfer role switched off cuts nothing");
+        } else {
+            assert!(chamfer_rows > chamfer_boxes, "the played chamfer boxes cut");
+        }
+    }
+}
+
+/// The three towers as the run builds and places them: each tower's study, primitives and placement.
+fn run_towers() -> Vec<(StudyTower, Tower, Placement)> {
+    let built = stage1::build(&SiteData::load().unwrap()).unwrap();
+    let cx = TowerContext::load(&repo()).unwrap();
+    let forms = forms(&cx).unwrap();
+    [StudyTower::Needle, StudyTower::Gust, StudyTower::Gate]
+        .into_iter()
+        .map(|tower| {
+            let key = tower.tower_key();
+            let t = built.tower(tower).unwrap().t.clone();
+            (tower, t, placement(key, &forms[&key].form))
+        })
+        .collect()
+}
+
 #[test]
 #[ignore = "builds and lowers the three towers: run by hand for the counts"]
 fn count_the_towers_runs() {
-    for tower in [StudyTower::Gust, StudyTower::Needle, StudyTower::Gate] {
-        let t = built(tower);
-        let p = Placement {
-            tower: tower.tower_key(),
-            centre: [0.0, 0.0],
-            yaw_deg: 0.0,
-        };
-        let out = show(&t, &t.prims, &p, ShowRole::ALL).unwrap();
+    let s = kit_sample();
+    let kit = ShowKit {
+        roles: ShowRole::ALL,
+        chamfer_sample: s,
+    };
+    for (tower, t, p) in run_towers() {
+        let plain = show(&t, &t.prims, &p, ShowRole::ALL).unwrap();
+        let out = show_sampled(&t, &t.prims, &p, &kit).unwrap();
+        let (_, parts_added) = check_sampled(&t, &plain, &out, &p, s);
         let mut per_role: BTreeMap<ShowRole, usize> = BTreeMap::new();
         for r in &out.runs {
             *per_role.entry(r.role).or_default() += 1;
@@ -881,13 +1137,14 @@ fn count_the_towers_runs() {
         }
         let mut map = ElementMap::of(p.tower, &t, &t.prims).unwrap();
         map.assign_runs(&out).unwrap();
-        let lowered = lower(
+        let lowered = lower_sampled(
             &t,
             &t.prims,
             &p,
             &|mat: Mat| finish(mat, p.tower),
             &|tag: &PieceTag| map.element_of(tag),
             &[],
+            kit.chamfer_cut(),
         )
         .unwrap();
         for r in &out.runs {
@@ -899,12 +1156,125 @@ fn count_the_towers_runs() {
                 r.id
             );
         }
+        let samples_of = |o: &ShowOut, role: ShowRole| -> u32 {
+            o.runs.iter().filter(|r| r.role == role).map(|r| r.sample_count).sum()
+        };
         let parts: usize = out.runs.iter().map(|r| r.parts.len()).sum();
         println!(
-            "{}: {} eave runs, {} chamfer runs; {parts} run parts; no two parts of a run share a face plane",
+            "{}: {} eave runs, {} chamfer runs; eave samples {}; chamfer samples {} uncut, {} sampled at {s} studs; \
+             {parts} run parts (+{parts_added}); no two parts of a run share a face plane",
             tower.display_name(),
             per_role.get(&ShowRole::Eave).copied().unwrap_or(0),
             per_role.get(&ShowRole::Chamfer).copied().unwrap_or(0),
+            samples_of(&out, ShowRole::Eave),
+            samples_of(&plain, ShowRole::Chamfer),
+            samples_of(&out, ShowRole::Chamfer),
         );
     }
+}
+
+/// A sample's length along its run: its parts' extent along the longest axis of its largest part.
+fn run_length(solids: &[&Solid]) -> f64 {
+    let volume = |x: &Solid| x.size.iter().product::<f64>();
+    let Some(big) = solids.iter().max_by(|a, b| volume(a).total_cmp(&volume(b))) else {
+        return 0.0;
+    };
+    let k = (0..3).max_by(|&a, &b| big.size[a].total_cmp(&big.size[b])).unwrap();
+    let dir = big.axes[k];
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    for x in solids {
+        let [u, v, w] = x.axes;
+        let h = x.size.map(|e| e / 2.0);
+        for a in [-1.0, 1.0] {
+            for b in [-1.0, 1.0] {
+                for c in [-1.0, 1.0] {
+                    let t = (x.centre + u * (a * h[0]) + v * (b * h[1]) + w * (c * h[2])).dot(dir);
+                    lo = lo.min(t);
+                    hi = hi.max(t);
+                }
+            }
+        }
+    }
+    hi - lo
+}
+
+/// The page's `Root.z` (the street's world height) from the committed clients' plan.
+fn root_z() -> f64 {
+    let text = std::fs::read_to_string(repo().join(SHOW_PLAN_PATH)).unwrap();
+    let page = parse_page(&text).unwrap();
+    let plan = page.typed.first().unwrap().value.as_map().unwrap();
+    match plan.get("Root").and_then(Value::as_map).and_then(|r| r.get("z")) {
+        Some(Value::Number(n)) => n.value(),
+        v => panic!("Root.z is {v:?}"),
+    }
+}
+
+#[test]
+#[ignore = "builds the three towers' runs and writes the run inventory to SHOW_RUNS_OUT"]
+fn write_the_run_inventory() {
+    let out_path = std::env::var("SHOW_RUNS_OUT").expect("SHOW_RUNS_OUT names the inventory's file");
+    let s = kit_sample();
+    let kit_file = Kit::load(&repo()).unwrap();
+    // Kit.world(x, y, z) is (x, Kit.Y0 + z, -y); the rows' z is above the street, at plan.Root.z (SeoulRowsRead).
+    let y0 = kit_file.number(&["Y0"]).unwrap();
+    let street = root_z();
+    let kit = ShowKit {
+        roles: ShowRole::ALL,
+        chamfer_sample: s,
+    };
+    let mut runs = Vec::new();
+    for (tower, t, p) in run_towers() {
+        let out = show_sampled(&t, &t.prims, &p, &kit).unwrap();
+        for (r, dom) in out.runs.iter().zip(&out.arch_domains) {
+            let mut samples: BTreeMap<u32, Vec<&Solid>> = BTreeMap::new();
+            for part in &r.parts {
+                samples.entry(part.sample).or_default().push(&part.solid);
+            }
+            let samples: Vec<serde_json::Value> = samples
+                .into_iter()
+                .map(|(n, solids)| {
+                    let c = solids.iter().fold(Vec3::ZERO, |acc, x| acc + x.centre) * (1.0 / solids.len() as f64);
+                    let length = run_length(&solids);
+                    serde_json::json!({
+                        "sample": n,
+                        "centrePlan": [c.x, c.y, c.z],
+                        "centreWorld": [c.x, y0 + street + c.z, -c.y],
+                        "length": length,
+                        "parts": solids.len(),
+                    })
+                })
+                .collect();
+            runs.push(serde_json::json!({
+                "tower": p.tower.key(),
+                "studyTower": tower.as_str(),
+                "role": if r.role == ShowRole::Eave { "eave" } else { "chamfer" },
+                "id": r.id,
+                "topology": r.topology.as_str(),
+                "domain": if r.closed { "closed" } else { "open" },
+                "sampleCount": r.sample_count,
+                "samples": samples,
+                "archDomain": {
+                    "id": dom.id,
+                    "group": dom.group,
+                    "topology": dom.topology.as_str(),
+                    "sampleCount": dom.sample_count,
+                    "origin": dom.origin,
+                    "direction": dom.direction,
+                    "radius": dom.radius,
+                },
+            }));
+        }
+    }
+    let doc = serde_json::json!({
+        "chamferSample": s,
+        "world": "Kit.world(x, y, Root.z + z) = (x, Kit.Y0 + Root.z + z, -y)",
+        "y0": y0,
+        "rootZ": street,
+        "runs": runs,
+    });
+    std::fs::write(&out_path, serde_json::to_string_pretty(&doc).unwrap() + "\n").unwrap();
+    println!(
+        "wrote {} runs to {out_path}",
+        doc["runs"].as_array().map_or(0, Vec::len)
+    );
 }
