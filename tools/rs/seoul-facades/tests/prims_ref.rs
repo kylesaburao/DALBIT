@@ -1,212 +1,32 @@
-//! The primitives, shared pieces and site functions against the study's own code run under node
-//! (`oracle/prims_ref.js`, which writes `tests/fixtures/prims_ref.json`): each case draws into a new tower from one
-//! random sequence, and the test compares its pieces in draw order (kind, key, helper, call index and numbers), the
-//! tower's count and key order, and the seed after it. Numbers are held to [`TOL`]; draws, counts, tags and the site's
-//! yes/no answers are exact.
+//! The primitives and shared pieces against the study's own code run under node (`oracle/prims_ref.js`, which writes
+//! `tests/fixtures/prims_ref.json`, read through `prims`): each case draws into a new tower from one random sequence,
+//! and the test compares its pieces in draw order (kind, key, helper, call index and numbers), the tower's count and
+//! key order, and the seed after it; and the profiles. Numbers are held to `TOL`; draws, counts and tags are exact.
+//! The site functions are `prims_site`'s.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod prims;
 mod support;
 
 use std::collections::BTreeMap;
-use std::path::Path;
 
-use seoul_facades::SPEC_SHA256;
+use prims::{Case, all_close, fixture};
 use seoul_facades::names::{Builder, Helper, Mat, StudyTower};
 use seoul_facades::study::fbox::fbox;
 use seoul_facades::study::pieces;
-use seoul_facades::study::poly::{Edge, EdgeTag, Poly, edges};
+use seoul_facades::study::poly::{Edge, Poly, edges};
 use seoul_facades::study::prism::PrismOpt;
 use seoul_facades::study::quad::quad;
 use seoul_facades::study::ring::Profile;
 use seoul_facades::study::rng::Lcg;
-use seoul_facades::study::site::{SiteData, clip_hp, env_hits, env_top, roof_in, roof_s, site_env, stadium_bay};
+use seoul_facades::study::site::{SiteData, stadium_bay};
 use seoul_facades::study::{StudyPiece, Tower};
-use serde::Deserialize;
 use serde_json::Value;
-use support::TOL;
 
-/// The fixture.
-const FIXTURE: &str = "prims_ref.json";
 /// The builder and site the cases draw under (the study's driver isn't a builder; the helper and call are compared).
 const BUILDER: Builder = Builder::Gust;
 /// The site the cases draw under.
 const SITE: u32 = 1;
-
-/// Whether `got` is within the parity bound ([`TOL`]) of `want`.
-fn close(got: f64, want: f64) -> bool {
-    (got - want).abs() <= TOL
-}
-
-/// A number the fixture writes as null when infinite: `sign` says which infinity.
-fn inf_or(v: Option<f64>, sign: f64) -> f64 {
-    v.unwrap_or(sign * f64::INFINITY)
-}
-
-fn close_inf(got: f64, want: f64) -> bool {
-    if want.is_infinite() {
-        got == want
-    } else {
-        close(got, want)
-    }
-}
-
-fn all_close(got: &[f64], want: &[f64]) -> bool {
-    got.len() == want.len() && got.iter().zip(want).all(|(g, w)| close(*g, *w))
-}
-
-#[derive(Deserialize)]
-struct PolyJs {
-    pts: Vec<[f64; 2]>,
-    tags: Vec<String>,
-}
-
-fn tag_of(letter: &str) -> EdgeTag {
-    [
-        EdgeTag::Main,
-        EdgeTag::Chamfer,
-        EdgeTag::Inner,
-        EdgeTag::Return,
-        EdgeTag::Open,
-    ]
-    .into_iter()
-    .find(|t| t.letter().to_string() == letter)
-    .unwrap_or_else(|| panic!("tag {letter}"))
-}
-
-impl PolyJs {
-    fn poly(&self) -> Poly {
-        Poly {
-            pts: self.pts.clone(),
-            tags: self.tags.iter().map(|t| tag_of(t)).collect(),
-        }
-    }
-}
-
-#[derive(Deserialize)]
-struct OptJs {
-    uv: Option<f64>,
-    caps: Option<bool>,
-}
-
-#[derive(Deserialize)]
-struct PieceJs {
-    k: String,
-    mat: String,
-    h: String,
-    m: Option<Vec<f64>>,
-    v: Option<Vec<f64>>,
-    p: Option<Vec<f64>>,
-    n: Option<Vec<f64>>,
-    uv: Option<Vec<f64>>,
-}
-
-#[derive(Deserialize)]
-struct KeysJs {
-    boxes: Vec<String>,
-    tris: Vec<String>,
-    blobs: Vec<String>,
-}
-
-#[derive(Deserialize)]
-struct Case {
-    #[serde(rename = "fn")]
-    func: String,
-    mat: Option<String>,
-    edge: Option<usize>,
-    #[serde(default)]
-    a: Vec<f64>,
-    q: Option<[[f64; 3]; 4]>,
-    uvs: Option<[[f64; 2]; 4]>,
-    pb: Option<String>,
-    pt: Option<String>,
-    poly: Option<String>,
-    above: Option<String>,
-    opt: Option<OptJs>,
-    prof: Option<Vec<Value>>,
-    ys: Option<Vec<f64>>,
-    key: Option<String>,
-    pieces: Vec<PieceJs>,
-    seed: u32,
-    count: usize,
-    keys: KeysJs,
-}
-
-#[derive(Deserialize)]
-struct ProfCase {
-    prof: Vec<Value>,
-    at: Vec<(f64, [[f64; 2]; 4])>,
-}
-
-#[derive(Deserialize)]
-struct ClipCase {
-    h: [f64; 4],
-    out: PolyJs,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct EnvCase {
-    p: [f64; 2],
-    roof_in: bool,
-    roof_s: f64,
-    env_top: Option<f64>,
-    hits: [bool; 3],
-}
-
-#[derive(Deserialize)]
-struct SitePt {
-    q: [f64; 2],
-    plan: [f64; 2],
-    local: [f64; 2],
-    top: Option<f64>,
-    hits: bool,
-}
-
-#[derive(Deserialize)]
-struct SiteCase {
-    key: String,
-    pts: Vec<SitePt>,
-}
-
-#[derive(Deserialize)]
-struct BayCase {
-    key: String,
-    i: usize,
-    n: f64,
-    j0: f64,
-    j1: f64,
-    ja: f64,
-    jb: f64,
-    h0: Option<f64>,
-    h1: Option<f64>,
-    ur0: f64,
-    ur1: f64,
-    r0: f64,
-    r1: f64,
-    ring: PolyJs,
-    o: PolyJs,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Fixture {
-    spec_sha256: String,
-    seed_start: u32,
-    polys: BTreeMap<String, PolyJs>,
-    profiles: Vec<ProfCase>,
-    clips: Vec<ClipCase>,
-    env: Vec<EnvCase>,
-    sites: Vec<SiteCase>,
-    bays: Vec<BayCase>,
-    cases: Vec<Case>,
-}
-
-fn fixture() -> Fixture {
-    let path = Path::new(support::FIXTURES).join(FIXTURE);
-    let fx: Fixture = serde_json::from_value(support::read_json(&path)).unwrap();
-    assert_eq!(fx.spec_sha256, SPEC_SHA256);
-    fx
-}
 
 /// The `[kind, a, b, ...]` profile the fixture names.
 fn profile(spec: &[Value]) -> Profile {
@@ -366,90 +186,5 @@ fn profiles_are_the_studys() {
             let got = prof(*lift);
             assert!(all_close(&got.concat(), &want.concat()), "{:?} at {lift}", case.prof);
         }
-    }
-}
-
-#[test]
-fn clip_hp_is_the_studys() {
-    let fx = fixture();
-    let cham = fx.polys["cham"].poly();
-    for case in &fx.clips {
-        let [px, pz, nx, nz] = case.h;
-        let got = clip_hp(&cham, px, pz, nx, nz);
-        assert!(got.tags.is_empty(), "{:?}: no tags", case.h);
-        assert!(all_close(&got.pts.concat(), &case.out.pts.concat()), "{:?}", case.h);
-    }
-}
-
-#[test]
-fn the_envelope_is_the_studys() {
-    let fx = fixture();
-    let d = &SiteData::load().unwrap();
-    assert!(!fx.env.is_empty());
-    for e in &fx.env {
-        let [x, y] = e.p;
-        assert_eq!(roof_in(d, x, y), e.roof_in, "roofIn {:?}", e.p);
-        assert!(close(roof_s(d, x, y).unwrap(), e.roof_s), "roofS {:?}", e.p);
-        let top = env_top(d, x, y).unwrap();
-        assert!(close_inf(top, inf_or(e.env_top, -1.0)), "envTop {:?}: {top}", e.p);
-        for ((y0, y1), want) in [(0.0, 146.0), (100.0, 200.0), (60.0, 70.0)].into_iter().zip(e.hits) {
-            assert_eq!(env_hits(d, x, y, y0, y1).unwrap(), want, "envHits {:?} {y0}..{y1}", e.p);
-        }
-    }
-    for s in &fx.sites {
-        let env = site_env(d, StudyTower::parse(&s.key).unwrap()).unwrap();
-        for p in &s.pts {
-            let [x, z] = p.q;
-            assert!(all_close(&env.plan(x, z), &p.plan), "{} plan {:?}", s.key, p.q);
-            assert!(
-                all_close(&env.local(env.plan(x, z)), &p.local),
-                "{} local {:?}",
-                s.key,
-                p.q
-            );
-            assert!(
-                close_inf(env.top(x, z).unwrap(), inf_or(p.top, -1.0)),
-                "{} top {:?}",
-                s.key,
-                p.q
-            );
-            assert_eq!(env.hits(x, z, 0.0, 146.0).unwrap(), p.hits, "{} hits {:?}", s.key, p.q);
-        }
-    }
-}
-
-#[test]
-fn each_towers_stadium_bay_is_the_studys() {
-    let fx = fixture();
-    let data = SiteData::load().unwrap();
-    assert_eq!(fx.bays.len(), StudyTower::ALL.len());
-    for b in &fx.bays {
-        let key = StudyTower::parse(&b.key).unwrap();
-        let got = stadium_bay(&data, key, &fx.polys[&b.key].poly()).unwrap();
-        let k = &b.key;
-        assert_eq!(got.i, b.i, "{k}: face");
-        assert_eq!(
-            [got.n, got.j0, got.j1, got.ja, got.jb],
-            [b.n, b.j0, b.j1, b.ja, b.jb],
-            "{k}: piers"
-        );
-        assert!(
-            close_inf(got.h0, inf_or(b.h0, 1.0)) && close_inf(got.h1, inf_or(b.h1, -1.0)),
-            "{k}: stretch"
-        );
-        assert!(
-            all_close(&[got.ur0, got.ur1, got.r0, got.r1], &[b.ur0, b.ur1, b.r0, b.r1]),
-            "{k}: returns and bay"
-        );
-        assert_eq!(
-            got.ring,
-            Poly {
-                pts: got.ring.pts.clone(),
-                tags: b.ring.poly().tags
-            },
-            "{k}: ring tags"
-        );
-        assert!(all_close(&got.ring.pts.concat(), &b.ring.pts.concat()), "{k}: ring");
-        assert!(all_close(&got.o.pts.concat(), &b.o.pts.concat()), "{k}: outline");
     }
 }
