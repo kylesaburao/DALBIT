@@ -260,19 +260,18 @@ Kit.Display.HudFontWeight = "Medium"
 -- HudFont's line foot under its baseline, a share of TextSize (Montserrat hhea: descent 251 of 1219, ascent + descent;
 -- about 0.206): a text bottom-aligned in a box has its baseline this share of its size over the box's foot
 Kit.Display.HudFontDescent = 251 / 1219
--- HudFont's capital height, a share of TextSize (Montserrat OS/2 sCapHeight 700 of 1219, ascent + descent; about
--- 0.574): a MOON amount's coin is this tall, standing on the baseline
-Kit.Display.HudFontCapHeight = 700 / 1219
+-- HudFont's capital height over its em (Montserrat OS/2 sCapHeight 700 of unitsPerEm 1000; docs/ui-spec/moonlight-hud/
+-- components.md section 8): a MOON amount's coin is this share of its text size tall, standing on the baseline
+Kit.Display.HudFontCapHeight = 700 / 1000
 -- HudFont's space advance, a share of TextSize (Montserrat hmtx: 269 of 1219): the gap a word break leaves beside a
 -- MOON amount's coin
 Kit.Display.HudFontSpace = 269 / 1219
--- A MOON amount (brief 61 item 171; Amount): the coin with a crescent before its number, in the amount's own
--- colour. AmountIcon is the user's upload MoonCoin ("rbxassetid://<id>"); empty until its id arrives, every amount
--- shows its words with MOON written out. AmountName is the coin's accessible name (its Name); AmountIconGap the gap
--- between the coin and its number, a share of TextSize: half a space.
-Kit.Display.AmountIcon = ""
+-- A MOON amount (brief 61 item 171; Amount; components.md section 2 "Amount"): the coin with a crescent before its
+-- number, in the amount's own colour. MoonCoinImage is the user's upload MoonCoin ("rbxassetid://<id>"); empty until
+-- its id arrives, every amount shows its words with MOON written out. AmountName is the coin's accessible name (its
+-- Name). The coin's smallest height (CoinMin) and its gap to the number (TightGap) are in the spacing system below.
+Kit.Display.MoonCoinImage = ""
 Kit.Display.AmountName = "MOON"
-Kit.Display.AmountIconGap = Kit.Display.HudFontSpace / 2
 -- Measuring a screen text's width (HudText.width: TextService:GetTextBoundsAsync, which yields and can fail): tried
 -- this many times, then estimated as its characters times its text size times TextAdvanceEstimate, a share above
 -- HudFont's mean capital advance (about 0.62 of the size, studio/player/tests/text_width.luau's measured runs), so an
@@ -427,6 +426,8 @@ do
 	                          -- title's
 	D.ControlTextSize = 24    -- a control that must read over a busy scene with the HUDs hidden (photo mode's overlay):
 	                          -- the size the user approved there, still under a title's
+	D.TightGap = U            -- the ladder's first step: a MOON amount's coin to its number (components.md section 8)
+	D.CoinMin = 10            -- a MOON amount's coin is never shorter (px; components.md section 8)
 end
 -- The spacing system's names (a list, so not in Kit.Display, which stays flat): the Kit blocks a client reads
 -- instead of ReplicatedStorage.DalbitDisplay (the dance HUD's, the sky panel's, the settings', the emote wheel's) copy
@@ -13423,7 +13424,7 @@ do
 	V.PickAgain = "PICK AGAIN"
 	V.NothingSpent = "NOTHING WAS SPENT"
 	-- short of MOON (B), a premium gift without the GIFT PASS (H1), nobody to gift to (H2), not on sale (E)
-	V.MoreMoonFormat = "%s MORE MOON"
+	V.ShortFormat = "SHORT %s" -- the shortfall, a MOON amount (worded with AmountAfterFormat while there is no coin)
 	V.GetMoon = "GET MOON"
 	V.NeedsMoon = "NEEDS MOON"
 	V.GiftNeedsMoon = "GIFT NEEDS MOON"
@@ -13481,6 +13482,9 @@ do
 	V.StoreMoment = "MOMENT"
 	-- a pack's tile mark: its bonus MOON (StoreBonus_<pack key>), the part of its Moon over the base its Line names
 	V.StoreBonusFormat = "+%s" -- a MOON amount: its words without the coin
+	-- a pack's line on its tile and in the pane: its base MOON (worded with AmountAfterFormat) and its bonus
+	-- (StoreBonusFormat), each a MOON amount, reading as Kit.Store's Line without the coin; a pack with no bonus its MOON
+	V.PackLineFormat = "%s %s BONUS"
 	-- a pack's price row at its right: the balance, then the balance with the pack's MOON (States O)
 	V.BecomesFormat = "%s BECOMES %s"
 	V.StoreBonus_Moon1650 = 150

@@ -6440,9 +6440,11 @@ Amounts       Every MOON amount on every screen (brief 61 item 171: the
               and after) shows the coin, a round coin with a crescent, before
               its figure ([coin] 1,240, +[coin] 20), at the text's capital
               height on its baseline (Kit.Display.HudFontCapHeight), in the
-              text's own colour; names and actions keep the word (the MOON
-              panel, GET MOON, NEEDS MOON, 210 MORE MOON, pack names). The
-              coin is the user's upload MoonCoin: Kit.Display.AmountIcon takes
+              text's own colour; the shortfall reads SHORT [coin] 210 and a
+              pack's line [coin] 1,500 +[coin] 150 BONUS; names and actions
+              keep the word (the MOON panel, GET MOON, NEEDS MOON, pack names).
+              A MOON toast shows no glyph of its own: the coin is its icon. The
+              coin is the user's upload MoonCoin: Kit.Display.MoonCoinImage takes
               its id, and until it is set every amount reads as before, with
               MOON written out. One component draws them all:
               ReplicatedStorage.DalbitPlayer.AmountRules (pure: an amount is
@@ -6764,10 +6766,12 @@ Schedule      This server's own night count, the server's: SkySync's
               state.
 Toast         Each Toast ("+20 MOON MEAL", "GIFT FROM <NAME>", the name in
               its own case; a grant's or debit's MOON drawn as an amount,
-              +[coin] 20 MEAL, MoonToastRules.amountWords) shows as a HudChips pill at PillSize Toast
-              (PillToastHeight, 36 px, no ring: never a button) with its glyph (MoonToastRules, from Kit.Profile's
-              formats: a MOON grant or debit the crescent, a gift the gift
-              glyph, other words such as the food loop's notices none),
+              +[coin] 20 MEAL, MoonToastRules.amountWords) shows as a
+              HudChips pill at PillSize Toast (PillToastHeight, 36 px, no
+              ring: never a button) with its glyph (MoonToastRules, from
+              Kit.Profile's formats: a gift the gift glyph; a MOON grant or
+              debit none, its coin the only icon; other words such as the
+              food loop's notices none),
               ScreenMargin under the top bar,
               centred on the screen or, while the MOON panel is open, in
               the strip left of it, fading in and out

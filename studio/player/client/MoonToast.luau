@@ -1,14 +1,14 @@
 --!strict
 -- The points toast (README section 30; brief 36 panel 16): each Toast (the profile server's words, "+20 MOON MEAL", in
 -- their own case: Kit's capitals, a player's name as typed) shows as a pill with its glyph (MoonToastRules: a MOON
--- change the crescent, a gift the gift glyph, other words none; a grant's or debit's MOON as a MOON amount, Amount's
--- coin and figure: MoonToastRules.amountWords), ScreenMargin under the top bar centred on the screen
+-- change none, its MOON a MOON amount with Amount's coin as the only icon (MoonToastRules.amountWords); a gift the
+-- gift glyph; other words none), ScreenMargin under the top bar centred on the screen
 -- or, while the MOON panel is open, centred in the topbar strip above it (MoonLayout.toastSlot), fading in and out over
 -- ToastFade and
 -- shown ToastSeconds; one at a time in order, and none while the staff's banner holds the top of the screen
 -- (MoonRules.push, by SkySync's banner attribute, Kit.MoonPanel.BannerAttribute). Words that aren't text are dropped
 -- with a warning, once per type.
--- The pill is the shared HudChips.pill at PillSize Toast (no ring), its glyph HudIcons' crescent or gift. It sizes itself to its
+-- The pill is the shared HudChips.pill at PillSize Toast (no ring), its glyph HudIcons' gift (a gift alone). It sizes itself to its
 -- words (AutomaticSize X); the toast wraps it in a CanvasGroup as wide as it, inset by the ring's width, so it fades
 -- whole without clipping the ring, and places itself anew whenever that width settles.
 -- A notice (FlashNotice) comes in two forms and shows the one FlashNoticeRules.pick takes for its row
@@ -82,7 +82,6 @@ type Shown = {
 
 -- MoonToastRules' glyphs as the drawn icon set's names
 local ICON_NAME: { [string]: string } = table.freeze({
-	[MoonToastRules.Icon.Moon] = HudIcons.Name.moon,
 	[MoonToastRules.Icon.Gift] = HudIcons.Name.gift,
 })
 

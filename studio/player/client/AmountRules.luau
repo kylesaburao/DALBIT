@@ -1,6 +1,6 @@
 --!strict
 -- A MOON amount's words and layout (brief 61 item 171; README section 30): every amount of the currency shows the coin
--- with a crescent before its number ([coin] 200, +[coin] 20) once Kit.Display.AmountIcon holds the upload's id, and
+-- with a crescent before its number ([coin] 200, +[coin] 20) once Kit.Display.MoonCoinImage holds the upload's id, and
 -- its words with MOON written out until then ("MOON 200", "+20 MOON"), exactly as each screen words it. Pure Luau, no
 -- Roblox API: Amount draws from it and the offline test (studio/player/tests/amount.luau) drives it.
 -- An amount travels inside a screen's words as one marked run that carries both of its forms, so the rules that word a
@@ -16,9 +16,9 @@
 --       either end, a Space piece for each run of spaces between words, and each amount as its sign (Word), the coin
 --       (Icon), an IconGap and its figure (Word)
 --   AmountRules.metrics(px, D) -> Metrics  at text size px (Kit.Display's HudFontCapHeight, HudFontDescent,
---       HudFontSpace and AmountIconGap, read by name): icon (the coin's side, the capital height, whole px), top (its
---       top under the top of a line px tall, so its foot stands on the baseline), space (a space's px) and gap (the
---       coin to its figure)
+--       HudFontSpace, TightGap and CoinMin, read by name): icon (the coin's side, the capital height in whole px and
+--       never under CoinMin), top (its top under the top of a line px tall, so its foot stands on the baseline), space
+--       (a space's px) and gap (TightGap: the coin to its figure)
 --   AmountRules.layout(text, iconShown, measure, m) -> Layout   the one claim of an amount's screen space: each
 --       item's left x and width, and the whole run's width and height (m's line). iconShown false (no id yet) or text
 --       without an amount: one Word item of plain(text). measure(words) is a Word piece's px width at m's size.
@@ -53,7 +53,8 @@ export type Display = {
 	HudFontCapHeight: number,
 	HudFontDescent: number,
 	HudFontSpace: number,
-	AmountIconGap: number,
+	TightGap: number,
+	CoinMin: number,
 }
 
 function AmountRules.amount(number: string, words: string, sign: string?): string
@@ -106,13 +107,13 @@ function AmountRules.pieces(text: string): { Piece }
 end
 
 function AmountRules.metrics(px: number, D: Display): Metrics
-	local icon = math.max(1, math.round(D.HudFontCapHeight * px))
+	local icon = math.max(D.CoinMin, math.round(D.HudFontCapHeight * px))
 	return {
 		px = px,
 		icon = icon,
 		top = math.round((1 - D.HudFontDescent) * px) - icon,
 		space = D.HudFontSpace * px,
-		gap = D.AmountIconGap * px,
+		gap = D.TightGap,
 	}
 end
 

@@ -2,11 +2,12 @@
 -- The toast's icon (brief 36 panel 16, docs/ui-spec/moonlight-hud/docs/panels/16-banner-and-toast.md): which words
 -- the profile server's Toast RemoteEvent sends take which glyph in their pill. The client gets only the formatted
 -- words, so the kind is read back from Kit.Profile's formats: a MOON grant (PointsToast, "+20 MOON MEAL") and a rule's
--- debit (DebitToast, a SPILL's) take the crescent, a gift (GiftToast, "GIFT FROM MINJI") the gift glyph; any other
+-- debit (DebitToast, a SPILL's) take no glyph (their MOON's coin is the only icon, amountWords), a gift (GiftToast,
+-- "GIFT FROM MINJI") the gift glyph; any other
 -- words (the food loop's notices, FoodNotice's Kit.Food.Menu.Notice) match no format and show without an icon.
 -- Pure Luau: no Roblox API, values passed in (studio/player/tests/moon_toast.luau).
 --   MoonToastRules.Kind.<k>        -- Points, Debit, Gift: the formats a toast's words are read against
---   MoonToastRules.Icon.<i>        -- Moon, Gift: the glyph a kind takes (MoonToast maps it to the drawn icon set)
+--   MoonToastRules.Icon.<i>        -- Gift: the glyph a kind takes (MoonToast maps it to the drawn icon set)
 --   MoonToastRules.patterns(F) -> Patterns
 --                                  -- F's PointsToast, DebitToast and GiftToast (Kit.Profile's) as whole-words string
 --                                  -- patterns: a %d is one or more digits, a %s any words, everything else as written
@@ -29,7 +30,6 @@ MoonToastRules.Kind = table.freeze({
 })
 
 MoonToastRules.Icon = table.freeze({
-	Moon = "Moon",
 	Gift = "Gift",
 })
 
@@ -39,10 +39,8 @@ export type Patterns = { { kind: string, pattern: string } }
 local KIND = MoonToastRules.Kind
 local ICON = MoonToastRules.Icon
 
--- the icon each kind takes: every MOON change the crescent, a gift the gift glyph
+-- the icon each kind takes: a gift the gift glyph (a MOON change none: its coin is the only icon)
 local ICON_OF: { [string]: string } = table.freeze({
-	[KIND.Points] = ICON.Moon,
-	[KIND.Debit] = ICON.Moon,
 	[KIND.Gift] = ICON.Gift,
 })
 

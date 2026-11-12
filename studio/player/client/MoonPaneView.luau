@@ -107,11 +107,15 @@ local function balance(n: number, T: MoonRules.Words): string
 	return AmountRules.amount(figure, figure)
 end
 
+-- a MOON amount worded with AmountAfterFormat ("1,240 MOON")
+local function afterAmount(n: number, T: MoonRules.Words): string
+	local figure = number(n, T)
+	return AmountRules.amount(figure, string.format(T.AmountAfterFormat, figure))
+end
+
 -- a confirm's before and after (LeavesFormat): two MOON amounts, the first worded with AmountAfterFormat
 local function leaves(before: number, after: number, T: MoonRules.Words): string
-	local figure = number(before, T)
-	local first = AmountRules.amount(figure, string.format(T.AmountAfterFormat, figure))
-	return string.format(T.LeavesFormat, first, balance(after, T))
+	return string.format(T.LeavesFormat, afterAmount(before, T), balance(after, T))
 end
 
 local function priceWords(item: MoonPaneRules.PaneItem, T: MoonRules.Words): string
@@ -191,7 +195,7 @@ local function forYou(
 	elseif not affordable(item, ctx) then
 		local short = (item.price :: number) - ctx.balance
 		return row(
-			string.format(T.MoreMoonFormat, number(short, T)),
+			string.format(T.ShortFormat, afterAmount(short, T)),
 			{ button(Act.GetMoon, T.GetMoon, if main then ROLE.SpendMain else ROLE.SpendRing) }
 		)
 	end

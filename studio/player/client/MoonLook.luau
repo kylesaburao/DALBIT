@@ -307,9 +307,10 @@ local function words(look: Look, D: any)
 		room: number?,
 		keep: string?
 	): TextLabel
-		local t = HudText.new("TextLabel", f, { text = text, size = "Label", role = role, keep = keep })
+		local t = HudText.new("TextLabel", f, { size = "Label", role = role, keep = keep })
 		t.Size = UDim2.new(1, -(room or 0), 1, 0)
 		t.TextXAlignment = side
+		Amount.into(t, text, { size = HudNames.TextSizeName.Label, role = role :: HudNames.TextRole }) -- a MOON amount in it
 		return t
 	end
 	-- a heading or a fact: its words at the left in `role`, its value (Primary) at the right
