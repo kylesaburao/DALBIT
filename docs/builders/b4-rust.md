@@ -8,17 +8,29 @@ the measurements are in `b4-rust-history.md`; the earlier b4's club record is `b
 ## Session record (2026-11-12, the fourth b4; the director's session k-bbq-roblox)
 - Landed this session (land.sh, each check.sh and gate passing): clash d48016df5 (Cargo.lock gains clash), sdef
   17d512c80 (run_suites caches by default, `--no-cache`, `--plan`), land.sh's docs-only path 219c6715d (a range of only
-  docs/ .md files rebases and pushes with no hold read, gate or suites; step 2 stays; BUILDER.md "Heavy runs" item 2 is
+  docs/ .md, .svg, .png files rebases and pushes with no hold read, gate or suites; step 2 stays; BUILDER.md "Heavy runs" item 2 is
   a pointer), caps d4a55fd85 (mhold: pool slots for check.sh and the wrapper builds, the landing queue, the DONE line's
-  `, H cached, R run`), capsland (below). The `--check-new` gate diff is on main (b9824b34e). The director lets b4 land land.sh changes
-  itself with land.sh, one at a time, with a two-line summary after each.
+  `, H cached, R run`), and those below. The `--check-new` gate diff is on main (b9824b34e). The director lets b4 land
+  land.sh changes itself with land.sh, one at a time, with a two-line summary after each.
 - capsland 0da6bfeec: land.sh takes the machine's landing lock (`mhold land` coprocess) between the plan and the
-  gate (a docs-only range takes none) and runs run_suites with `--known-red --log`; 58 suites passed. Nothing in flight.
-- Next pass (the director, from the caps review): (1) bin/mhold lacks the shared-CARGO_TARGET_DIR refusal and the
-  mtargets cap; (2) bin/hudicons builds with no pool slots though the README's mhold row says the bin/ wrappers' builds
-  take them; (3) the DONE counts show on every default run, and `suites/src/parity/replay.rs` still calls `--cache`
-  "a cached run".
-- Then, on the director's word only: the gate-slot user diff, client, pyfreeze, the deploy driver (below).
+  gate (a docs-only range takes none) and runs run_suites with `--known-red --log`.
+- mholdguard 1fd37687d: bin/mhold refuses CARGO_TARGET_DIR at the shared folder and runs the mtargets cap from its own
+  checkout (tests in `mhold/tests/wrapper_test.rs`). docsimg 4a5f244cf: the docs-only path also takes docs/ .svg and
+  .png (case-sensitive); other docs/ files stay on the full path.
+- **Gate slot, held for the user:** Part A `b4-62-gateslot` (worktree `-b4-gateslot`, ends 57c39c275, the stopped
+  landing's baseline commit on db232f650): reserved gate pool, mgate, try_take_many, HeldSlots, land.sh running the
+  gate through mgate after the landing lock. Measured: with mgate and no Part B the gate's result and time are
+  unchanged. It lands only after the user applies the hook diff `scratchpad/gatekey/hooks-wrappers.diff` (shell_parse
+  WRAPPERS gains mgate, and `mhold slots ... --` unwraps; guard_test 203 pass, its 6 new deny cases fail without it).
+  Part B, the gate user diff `scratchpad/gatekey/gateslot-gate.diff` (9 gate files: under mgate the gate takes its
+  reserved slot plus at most its cache-missed batches' worth of free slots, 4 batches per slot, never waiting), is
+  refreshed and re-checked against Part A's landed sha before it goes to the user. mgate is installed on PATH only
+  after both, on the director's word. `scratchpad` here is
+  `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/1055c968-e50e-4d66-9111-8524fb7efcf6/scratchpad`.
+- Deploy driver: not needed for b6's item 30 (b6); held until D1a resumes or a turn spans several sections.
+- Next pass: bin/hudicons builds with no pool slots though the README's mhold row says the bin/ wrappers' builds take
+  them; `suites/src/parity/replay.rs` still calls `--cache` "a cached run". The shared wrapper refusal helper stays an
+  idea (the director). Held on the director's word: client, pyfreeze.
 - Worktrees: `-b4-docland` (docs branches) and the held ones below; the landed ones are removed.
 
 ## Live state (2026-11-11 late night, the third b4)
