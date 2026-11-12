@@ -6,19 +6,21 @@
 -- (tests/mix_line_venue.luau) drives it. Mix.server's closedFeeds entry for ECLIPSE is its one caller. Owns no module state.
 --   MixClubFeed.closed(get, names) -> boolean
 --       get: the folder's attribute reader, nil while the folder is missing (ClubLife is not running: open); names: the two
---       attributes' names. True when either attribute is true; a missing attribute is off. Nothing else is read, so Hina missing
---       from the booth closes nothing
+--       attributes' names, guest nil when DalbitClub's GuestSetFlag was not found (a guest set then never closes the line). True
+--       when either attribute is true; a missing attribute is off. Nothing else is read, so Hina missing from the booth closes
+--       nothing
 -- Types: Get, Names.
 local MixClubFeed = {}
 
 export type Get = (name: string) -> unknown
-export type Names = { event: string, guest: string }
+export type Names = { event: string, guest: string? }
 
 function MixClubFeed.closed(get: Get?, names: Names): boolean
 	if get == nil then
 		return false
 	end
-	return get(names.event) == true or get(names.guest) == true
+	local guest = names.guest
+	return get(names.event) == true or (guest ~= nil and get(guest) == true)
 end
 
 return table.freeze(MixClubFeed)
