@@ -22,6 +22,8 @@ sources, which the sampler checks against each other:
     inputs and writes `kernel_{rng,math,mat4,poly}.json` (the first draws, `Math.round`, `Math.hypot` and `Math.pow`
     cases, `Matrix4` compositions as `boxW` and `fbox` make them, and every plan polygon, offset, clip and stack),
     which the `kernel_*` tests read.
+  - `prims_ref.js`: runs the study's sink, primitives, shared pieces and site functions (html lines 74 to 521) on fixed
+    inputs over `data/site.json`'s sites and stadium, and writes `prims_ref.json`, which the `prims_ref` test reads.
 
 ## Rerun
 
@@ -32,7 +34,8 @@ Never from inside the repo and never with network; node is `/Users/kyle/.nvm/ver
 2. From `<scratch>`: `node <crate>/oracle/harness.js <scratch>/facade-3d.html <scratch>/out` (both arguments required;
    it prints the seeds, counts and the rooms' tallies). `node <crate>/oracle/geom.js <scratch>/facade-3d.html` prints
    the massing. `node <crate>/oracle/kernel_ref.js <scratch>/facade-3d.html <scratch>/kernel` writes the kernel's
-   fixtures; copy `<scratch>/kernel/kernel_*.json` to `tests/fixtures/`.
+   fixtures; copy `<scratch>/kernel/kernel_*.json` to `tests/fixtures/`. `node <crate>/oracle/prims_ref.js
+   <scratch>/facade-3d.html <scratch>/prims` writes `prims_ref.json`; copy it to `tests/fixtures/`.
 3. The exports: `<scratch>/export/{gate,gust,needle,lit}.json` from the spec's `#export` view.
 4. From `tools/rs`:
    - `SEOUL_FACADES_EXPORT=<scratch>/export SEOUL_FACADES_HARNESS=<scratch>/out cargo test -p seoul-facades --
