@@ -862,7 +862,10 @@ test("jog: the full panel's jog is Kit.Display.JogSize at scale 1, as on the Mai
 				local jog = result.elements[MixPanelNames.deck(id, DeckPart.Jog)]
 				expect(jog ~= nil, `{case.name}: deck {id} has no jog`)
 				local size = jog.rect.w / result.scale
-				expect(math.abs(size - DISPLAY.JogSize) < EPS, `{case.name}: jog {id} is {size} px, not {DISPLAY.JogSize}`)
+				expect(
+					math.abs(size - DISPLAY.JogSize) < EPS,
+					`{case.name}: jog {id} is {size} px, not {DISPLAY.JogSize}`
+				)
 				expect(math.abs(jog.rect.w - jog.rect.h) < EPS, `{case.name}: jog {id} is not round`)
 			end
 		end

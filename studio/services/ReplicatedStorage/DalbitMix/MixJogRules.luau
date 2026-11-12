@@ -15,7 +15,8 @@
 --   MixJogRules.Side, MixJogRules.Text    the two halves (Minus, Plus) and their labels
 --   MixJogRules.tickAngles(look) -> { number }        the band's tick angles, degrees clockwise from the top
 --   MixJogRules.turnAngle(seconds, look) -> number    a song time's angle on the jog, 0..360
---   MixJogRules.geometry(size, scale, look) -> Geometry  every mark's box in a size px jog at panel scale `scale`
+--   MixJogRules.geometry(size, scale, look, lineHeight) -> Geometry  every mark's box in a size px jog at panel scale
+--                                         `scale`; lineHeight is Kit.Display.LineHeight (a text row's height per px of size)
 --   MixJogRules.turned(mark, size, degrees) -> Mark   a mark turned clockwise about the jog's centre
 --   MixJogRules.face(input, look) -> Face             what the jog shows for one deck
 --   MixJogRules.entrySide(dx) -> Side, step(side, dx) -> Side?, nudge(side) -> number   the pad's half focus stops: dx
@@ -88,7 +89,6 @@ export type Look = {
 	RingWidth: number,
 	LabelTextSize: number,
 	ChipTextSize: number,
-	LineHeight: number,
 	IconMedium: number,
 }
 
@@ -171,9 +171,16 @@ local function box(x: number, y: number, w: number, h: number): Mark
 end
 
 -- the centre display's rows: the letter over the time, centred together, or the time alone
-local function centreRows(c: number, scale: number, look: Look, withLetter: boolean, width: number): (Mark?, Mark)
-	local letterH = look.LabelTextSize * look.LineHeight * scale
-	local timeH = look.ChipTextSize * look.LineHeight * scale
+local function centreRows(
+	c: number,
+	scale: number,
+	look: Look,
+	lineHeight: number,
+	withLetter: boolean,
+	width: number
+): (Mark?, Mark)
+	local letterH = look.LabelTextSize * lineHeight * scale
+	local timeH = look.ChipTextSize * lineHeight * scale
 	if not withLetter then
 		return nil, box(c, c, width, timeH)
 	end
@@ -182,7 +189,7 @@ local function centreRows(c: number, scale: number, look: Look, withLetter: bool
 	return box(c, top + letterH * HALF, width, letterH), box(c, top + letterH + gap + timeH * HALF, width, timeH)
 end
 
-function MixJogRules.geometry(size: number, scale: number, look: Look): Geometry
+function MixJogRules.geometry(size: number, scale: number, look: Look, lineHeight: number): Geometry
 	local c = size * HALF
 	local grow = size / look.JogSize -- the band and the centre scale with the jog
 	local outer = c - look.JogBandInset * grow
@@ -197,8 +204,8 @@ function MixJogRules.geometry(size: number, scale: number, look: Look): Geometry
 	local lineH = c - rim - lineFrom
 	local labelR = (inner + rim) * HALF
 	local a = math.rad(look.JogLabelAngle)
-	local labelBox = look.LabelTextSize * look.LineHeight * scale
-	local letter, time = centreRows(c, scale, look, size / scale >= look.JogLetterMinSize, rim * 2)
+	local labelBox = look.LabelTextSize * lineHeight * scale
+	local letter, time = centreRows(c, scale, look, lineHeight, size / scale >= look.JogLetterMinSize, rim * 2)
 	local cueH = look.JogCueNotchLength * scale
 	local posH = look.JogPositionNotchLength * scale
 	return {

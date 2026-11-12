@@ -25,7 +25,7 @@ local MixState = require("../DalbitMix/MixState")
 local Scope = require("../DalbitShared/Scope")
 
 local Name, JogName = HudLook.Name, MixJogRules.Name
-local Side, Text = MixJogRules.Side, MixJogRules.Text
+local Side, Label = MixJogRules.Side, MixJogRules.Text
 local CLEAR, OPAQUE, HALF = 1, 0, 0.5
 -- the draw order inside the jog: the band's ticks and lines, the labels and the centre, its words, the notches on top
 local LAYER = table.freeze({ Band = 1, Centre = 2, Words = 3, Notch = 4 })
@@ -66,7 +66,6 @@ function MixPanelJog.look(): MixJogRules.Look
 		RingWidth = n(Name.RingWidth),
 		LabelTextSize = n(JogName.LabelTextSize),
 		ChipTextSize = n(Name.ChipTextSize),
-		LineHeight = n(JogName.LineHeight),
 		IconMedium = n(Name.IconMedium),
 	}
 end
@@ -131,6 +130,7 @@ end
 
 local function newJog(scope: Scope.Scope, isShown: () -> boolean): Jog
 	local look = MixPanelJog.look()
+	local lineHeight = HudLook.number(JogName.LineHeight)
 	local frame = Instance.new("Frame")
 	frame.BackgroundColor3 = HudLook.color(Name.Led)
 	frame.BackgroundTransparency = look.JogFillTransparency
@@ -144,8 +144,8 @@ local function newJog(scope: Scope.Scope, isShown: () -> boolean): Jog
 	end
 	local lineTransparency = HudLook.number(JogName.JogLineTransparency)
 	local lines = { mark(frame, LAYER.Band, lineTransparency), mark(frame, LAYER.Band, lineTransparency) }
-	local minus = word(frame, Text.Minus, HudText.Size.Label, HudText.Role.Secondary, LAYER.Centre)
-	local plus = word(frame, Text.Plus, HudText.Size.Label, HudText.Role.Secondary, LAYER.Centre)
+	local minus = word(frame, Label.Minus, HudText.Size.Label, HudText.Role.Secondary, LAYER.Centre)
+	local plus = word(frame, Label.Plus, HudText.Size.Label, HudText.Role.Secondary, LAYER.Centre)
 	local centre = mark(frame, LAYER.Centre, OPAQUE)
 	centre.BackgroundColor3 = HudLook.color(JogName.JogCentre)
 	HudLook.corner(centre)
@@ -159,6 +159,7 @@ local function newJog(scope: Scope.Scope, isShown: () -> boolean): Jog
 	HudLook.corner(posNotch, HudLook.number(JogName.JogPositionNotchRadius))
 	local focusClip, focusCircle = halfRing(frame)
 	local focusGap = HudLook.number(JogName.JogFocusGap)
+	local ringWidth = HudLook.number(Name.RingWidth)
 
 	local crescent: Frame? = nil
 	local crescentPx = 0
@@ -177,7 +178,9 @@ local function newJog(scope: Scope.Scope, isShown: () -> boolean): Jog
 		focusClip.Size = UDim2.fromOffset(outer * HALF, outer)
 		local left = focusSide == Side.Minus
 		focusClip.Position = UDim2.fromOffset(if left then -focusGap else g.size * HALF, -focusGap)
-		focusCircle.Size = UDim2.fromOffset(outer, outer)
+		-- the stroke lies outside the circle's box, so the box is a ring's width in from the clip on every side
+		local across = outer - 2 * ringWidth
+		focusCircle.Size = UDim2.fromOffset(across, across)
 		focusCircle.Position = UDim2.fromOffset(if left then outer * HALF else 0, outer * HALF)
 	end
 
@@ -211,7 +214,7 @@ local function newJog(scope: Scope.Scope, isShown: () -> boolean): Jog
 	end
 
 	local function layout(size: number, scale: number)
-		local g = MixJogRules.geometry(size, scale, look)
+		local g = MixJogRules.geometry(size, scale, look, lineHeight)
 		geometry = g
 		for i, tick in ticks do
 			place(tick, g.ticks[i])
