@@ -85,7 +85,7 @@ Section crates never depend on each other (`rust-roof.md` section 3); they read 
 - From `seoul-towers`: `joint_line`, `joint_line_apothem`, `pier_r`, and the `drum_line` helpers (`ray_hits`, `clearance`,
   `offset`, `angle_of`, `archive_dir`, `outer_line`) as frame-taking functions (`consts::wall`, `consts::drum`).
 - From `seoul-roof` (branch p10): `JOINT_REVEAL`, `CORE_INSET`, `LIGHT_PITCH`, `LINE_LIGHT_KIND/FACE`, `NO_COLOUR`
-  (`seoul_roof_edges.py:92-125`); `PIECE_MAX_OF_PITCH`, `RAISED_LIP` (`seoul_roof_skin.py:114,124`).
+  (`seoul_roof_edges.py:92-125`); `PIECE_MAX_OF_PITCH`, `RAISED_LIP` (`seoul_roof_skin.py:110,120`).
 - `wall_dims` rest (`seoul_stadium_wall_dims.py:52-164`: PIER_W/D, PIER_SHOE_MARGIN, PIER_MIN_RISE, LOUVRE_*, beam
   sizes, BRANCH_*, SHOE_HALF_ALONG, BASE_HALF_ALONG, `base_r`, `louvre_r`, `ring_beam_r/z`, `joint_beam_r`).
 - The show-run names (`seoul_show_runs.py:104-150,193`: roles, WALL_LINE_RUNS, STADIUM_RUN_ID, `stadium_domain`), the
@@ -114,10 +114,10 @@ across sections live in `seoul-core`'s table; the rest in each crate's `names`.
 | `ring-band` (core) | `stadium.joint_band.<T>` | collar band strips, z 27 to 30 | COPLANAR_SET | Towers stone (Q11) |
 | `fork` (core) | fork foot, shoe, branches, node, tie, glass | as built | JOINT_TOL contact | Towers elements (`stadium.forks_vs_towers`), later glass cells |
 | `mouth-trim` (core) | `roof.mouth.<AB>` (RF) | line, line fills, housings (additive: the same solids stay `structure` for the Roof's fills) | LINE_REVEAL 0.02 (`forks.py:170`) | fork shoes, top knuckles, glass |
-| `line-front` (core) | `roof.mouth.<AB>` (RF) | each Soffit-lit strip's bottom face | FRONT_DEPTH 20 (`forks.py:166`), swept down | fork top rows, glass (Q5 d) |
+| `line-front` (core) | `roof.mouth.<AB>` (RF) | each Soffit-lit strip's bottom face | FRONT_DEPTH 20 (`forks.py:176`), swept down | fork top rows, glass (Q5 d) |
 | `bearer` (core, b6's) | Towers' SKY GATE tip bearer and knee brace, on uncut stone (S6) | as built | COPLANAR_SET | fork branches (give gaps), glass |
 | `compound-floor` | `production.compound_floor.<n>` | cabinets with CAB_BASE's reveal, base plates, tray foot, fence feet | contact | risers, well guards |
-| `ring-mount` | `production.fixture.<key>` (ring-hung) | part boxes | LIT_CLEAR 0.2 (`rig.py:190`) | `ring_lines.<ring>` |
+| `ring-mount` | `production.fixture.<key>` (ring-hung) | part boxes | LIT_CLEAR 0.2 (`rig.py:193`) | `ring_lines.<ring>` |
 | `pa-carrier` | `production.pa.<n>` | carrier box | STRIP_BREAK_CLEAR 0.2 (`strips.py:59`) | `strips.<run>` |
 | `opening` | `stadium.openings.main` | risers, wells, arrival, deck pieces, lobby and seam cuts | contact | floor, drum, inner wall |
 | `opening-span` | `stadium.spans.main` | strip or joint wedge to the span head | contact | every wall, drum and entrance element (`stadium.opening_span_head`) |
@@ -146,13 +146,13 @@ in the order listed.
 | 1 | `production.compound_index.main`, `.compound_floor.<n>`, `.riser.<n>`, `.risers.all` | archive, COMPOUND_SHIFT_Y | CompoundIndex; `compound-floor`; RiserBox | 1+8+8+1 |
 | 1 | `production.rig_envelope.<id>`, `.rig_envelopes.all`, `.portal.<id>` | archive portal, trusses, band, DRUM_TOP | lowered envelopes (`stadium-rig-clearance`); Footings/Columns/Beams rows | 13+1+13 |
 | 1 | `production.ring.<id>`, `.cross.main`, `.pa.<n>` | archive rings and PA, Kit Ripple.Travel | rows; `stadium-rig-ring`, `pa-carrier`; RigRing, PaHang | 5+1+10 |
-| 1 | `stadium.joints.all` (exists), `.spans.main`, `.screens.main`, `.wall_grid.main`, `.drum_plan.main`, `.openings.main`, `.omitted.main`, `.entrance_specs.main` | dims, joints, risers.all, Below `Heads` and Towers `Lobby` (peers), archive | Span, Arch, Region; Screen (`joint-lane`); PierTable (`wall-pier` strips); DrumPlan; Openings (`opening`, `opening-span`); omitted; Specs, stacks, the `entrances` table | 8 |
+| 1 | `stadium.joints.all` (exists), `.spans.main`, `.screens.main`, `.wall_grid.main`, `.omitted.main`, `.drum_plan.main`, `.openings.main`, `.entrance_specs.main` | dims, joints, risers.all, Below `Heads` and Towers `Lobby` (peers), archive | Span, Arch, Region; Screen (`joint-lane`); PierTable (`wall-pier` strips); DrumPlan; Openings (`opening`, `opening-span`); omitted; Specs, stacks, the `entrances` table | 8 |
 | Roof 2 | (`rust-roof.md` section 5) `roof.shell.main`, `roof.spine_curve.<T>`, `roof.mouth.<AB>` with RF's ends and trim | | MouthPlan ext, MouthTrim (`mouth-trim`, `line-front`) | |
 | 2 | `stadium.drum_wall.main` | drum line, shell | `stadium-drum-wall` | 1 |
 | 2 | `stadium.fork_beam.<AB>`, `.fork_bearings.all` | MouthPlan ext, pier bearings | Beam; ForkBearings | 3+1 |
 | 2 | `stadium.joint.<T>`, `.joint_band.<T>` | stone_spec, form (towerface), joints, grid fronts, arch face | rows `JointBlock<key>_<n>`, BandStrip facts; `joint-block`, `ring-band`; JointQuad -> Towers | 3+3 |
 | 2 | `stadium.wall_ring.k<k>`, `.wall_pier.<n:03>`, `.wall_joint_beam.<n>`, `.wall_arch.k<k>`, `.wall_fork_saddle.<n:03>` | grid, bearings, arch, towerface, rig envelopes | rows; `wall-ring-cap`, `wall-pier`, `wall-structure`; RING_LINE, ARCH_LINE, BAND wrap strip facts | 120+55+3+~30+2 |
-| 2 | `stadium.well_head.<n>`, `.riser_trim.<n>`, `.dj_sets.main`, `.stage.main`, `.interfaces.main` | openings, archive, Kit | rows; `well-head`, `well-lane`, `deck-opening`, `stair-guard`; DjSets, StageFacts, Interfaces | 4+8+1+1+1 |
+| 2 | `stadium.well_head.<n>`, `.riser_trim.<n>`, `.stage.main`, `.dj_sets.main`, `.interfaces.main` | openings, archive, Kit | rows; `well-head`, `well-lane`, `deck-opening`, `stair-guard`; DjSets, StageFacts, Interfaces | 4+8+1+1+1 |
 | 2 | `production.hangers.main` | spine curves, rings | Rig.Hangers with Saddles rows | 1 |
 | 3 | `production.spots.main`, `.detail.main`, `.monitors.main`, `.sound.main`, `.laser_sets.main`, `.fixture_rows.main` | interfaces, entrances, openings (wells), compounds, rings, PA | Spots, Detail, Monitors, SoundPoints, LaserSets, Fixtures (BindingKeys), LedRuns, Production ArchDomains | 6 |
 | 3 | `production.fixture.<BindingKey>`, `.sensor.<id>` | fixture row, mount surface | `Rig/<group>/<BindingKey>` rows; `ring-mount`, `stadium-rig-clearance` | 344+36 |
