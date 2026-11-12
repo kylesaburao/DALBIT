@@ -1137,3 +1137,10 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
      4. **On and off the booth:** "Moved there, as HANMADANG": a JOIN point on the club floor, moved onto the booth when
         called up and back to the JOIN point after the turn.
      5. **The cheer from good blends** (item 146.4): "Dancers only": the dancers react; no HypeCheer sound.
+191. **MOON board calls from moon-judge3's look** (the director, 2026-11-12, from g2's proposals):
+     1. FIGURE letter-spacing is the components' 0.04 like every style: the user's 189.3 says "the components'
+        letter-spacing"; the boards' 0.01 is redrawn.
+     2. The phone rail follows item 186.1 (the other discs hide while a panel is open, ButtonGap 16); the boards' rail is
+        redrawn later.
+     3. The Track pills keep their 4 px (desktop) and 2 px (phone) spacing: one segmented control, not separate targets.
+     4. Player names keep their case everywhere (the `keep` flag), the confirm header included.
