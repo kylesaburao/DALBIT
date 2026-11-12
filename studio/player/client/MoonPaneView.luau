@@ -6,6 +6,7 @@
 --       (label, status, buttons with their words, roles and widths), the GIFT TO list and the focus target. compact
 --       (phone and tablet): FOR YOU and FOR SOMEONE HERE's buttons share one row with no labels, the phone boards' way.
 --       A moment shows no price row and, browsing, no rows: its pane lists every moment (States L, MoonPaneExtras)
+--       boxed: the rows stand in the highlight box (the confirm, SENT and LEFT; States A, G, R and S)
 --   MoonPaneView.letter(m, item, ctx) -> string   the States board's letter for this state ("A", "H1", "Browse")
 -- T is Kit.MoonPanel's words (MoonRules.Words). The machine, its phases and the types are MoonPaneRules'.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonPaneView. Mirror of studio/player/client/MoonPaneView.luau in the
@@ -22,6 +23,14 @@ local isMoon, affordable = MoonPaneRules.isMoon, MoonPaneRules.affordable
 local NO_ANSWER, REASON_KEY = MoonPaneRules.NoAnswer, MoonPaneRules.ReasonKey
 
 local MoonPaneView = {}
+
+-- the phases whose rows stand in the highlight box (States A, G, R and S)
+local BOXED: { [MoonPaneRules.Phase]: boolean } = table.freeze({
+	[Phase.Confirm] = true,
+	[Phase.GiftConfirm] = true,
+	[Phase.Sent] = true,
+	[Phase.Left] = true,
+})
 
 local function button(
 	act: MoonPaneRules.Act,
@@ -384,6 +393,7 @@ function MoonPaneView.view(
 		phase = phase,
 		price = if noPrice then nil else priceRow(m, item, ctx, T),
 		rows = if compact then compactRows(rows) else rows,
+		boxed = BOXED[phase] == true,
 		list = list,
 		focus = focusOf(m, rows, list),
 	}

@@ -727,6 +727,29 @@ test("steps per task (note n1): buy 5, gift 6 taps from a closed panel", functio
 	eq(OPEN_TO_CARD + presses, 6, "gift")
 end)
 
+-- BC-MOON-2 (States A, F, G, H2, R, S; PhoneConfirm, PhoneGiftConfirm): the confirm, SENT and LEFT stand in the
+-- highlight box (the GIFT TO list always does); the browse rows never
+test("the highlight box: A, G, R and S hold their rows in it; browse, P and Q don't", function()
+	local item = gat()
+	local boxed: { [string]: boolean } = {
+		[PHASE.Confirm] = true,
+		[PHASE.GiftConfirm] = true,
+		[PHASE.Sent] = true,
+		[PHASE.Left] = true,
+		[PHASE.Browse] = false,
+		[PHASE.Pending] = false,
+		[PHASE.Failed] = false,
+		[PHASE.GiftList] = false,
+	}
+	for phase, want in boxed do
+		local m = machine(item)
+		MoonPaneRules.force(m, phase :: MoonPaneRules.Phase, ctx(0), MINJI)
+		for _, compact in { false, true } do
+			eq(view(m, item, ctx(0), compact).boxed, want, phase .. (if compact then " compact" else " wide"))
+		end
+	end
+end)
+
 test("a Studio fixture's forced state, and BuyAnswerSeconds past the request gap", function()
 	local item = gat()
 	local m = machine(item)
