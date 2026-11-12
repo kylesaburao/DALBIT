@@ -75,6 +75,19 @@ pub struct EndLanded {
     pub landed: bool,
     /// Its cut less the frames' cut of the same piece.
     pub moved: Option<f64>,
+    /// What placing did to its fill, when it has one.
+    pub fill: Option<Fate>,
+}
+
+/// What placing a part against the keep-outs did to it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Fate {
+    /// Laid whole.
+    Whole,
+    /// Laid shorter.
+    Cut,
+    /// Not laid.
+    Out,
 }
 
 /// What laying a rib counted.
@@ -254,10 +267,14 @@ fn lay_run_parts<S: KeepOutSource + ?Sized>(
         })
     };
     let near: &NearFn<'_> = &near;
+    let standing = pieces.iter().flatten().count();
     let stops = cut_ends(c, &mut pieces, &faces, near)?;
     if let Some(e) = failed.into_inner() {
         return Err(e);
     }
+    let dropped = standing - pieces.iter().flatten().count();
+    out.counts.laid.short += u32::try_from(dropped).unwrap_or(u32::MAX);
+    let first_end = out.ends.len();
     for (es, high) in &stops {
         let i = usize::from(*high);
         let frames_cut = run.stops[i].filter(|f| f.piece == es.piece).map(|f| es.cut - f.cut);
@@ -268,6 +285,7 @@ fn lay_run_parts<S: KeepOutSource + ?Sized>(
                 kind: face.kind,
                 landed: es.landed,
                 moved: frames_cut,
+                fill: None,
             });
         }
     }
@@ -285,10 +303,21 @@ fn lay_run_parts<S: KeepOutSource + ?Sized>(
         let e = (along(k0, lo), along(k1, hi));
         out.extent = Some(out.extent.map_or(e, |(a, b)| (a.min(e.0), b.max(e.1))));
     }
+    let mut fates = Vec::with_capacity(laid.parts.len());
     for part in &laid.parts {
         let placed = match reserve.place(part, &mut out.counts.placed)? {
-            Placed::Whole(p) | Placed::Cut(p) => p,
-            Placed::Out => continue,
+            Placed::Whole(p) => {
+                fates.push(Fate::Whole);
+                p
+            }
+            Placed::Cut(p) => {
+                fates.push(Fate::Cut);
+                p
+            }
+            Placed::Out => {
+                fates.push(Fate::Out);
+                continue;
+            }
         };
         if let Some((k, _)) = placed.piece {
             out.pieces.push(BuiltPiece {
@@ -300,6 +329,14 @@ fn lay_run_parts<S: KeepOutSource + ?Sized>(
             });
         }
         out.parts.push(placed);
+    }
+    let pieces_laid = laid.parts.iter().filter(|p| p.piece.is_some()).count();
+    let mut fill = pieces_laid;
+    for (end, (es, _)) in out.ends[first_end..].iter_mut().zip(&stops) {
+        if es.stop.fill > c.rules.coplanar_set {
+            end.fill = fates.get(fill).copied();
+            fill += 1;
+        }
     }
     Ok(())
 }
