@@ -4,6 +4,7 @@
 use geom::Milli;
 use serde::{Deserialize, Serialize};
 
+use crate::rows::detail::LevelOfDetail;
 use crate::rows::value::{AttrValue, Finish, Flags, Ref, Shape, Stream, milli_array};
 
 /// The angle columns' positions in [`Part::angles`].
@@ -81,7 +82,7 @@ pub struct Pivot {
     pub place: [Milli; 6],
 }
 
-/// One Models row {name, parent, stream, attrs, tags, pivotAttr, pivot}.
+/// One Models row {name, parent, stream, attrs, tags, pivotAttr, pivot, levelOfDetail}.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Model {
     /// The name.
@@ -96,4 +97,6 @@ pub struct Model {
     pub tags: Vec<String>,
     /// The pivot, when it has one.
     pub pivot: Option<Pivot>,
+    /// The level of detail, when it sets one; `None` leaves Roblox's default.
+    pub level_of_detail: Option<LevelOfDetail>,
 }
