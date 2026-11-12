@@ -10,12 +10,14 @@
 --       rewards and the action column (never under GoalsActionMin), GoalsColumnGap apart, as wide as each column's
 --       widest text (`measure` gives a text's width); the group is never narrower than its widest heading with its bonus
 --       GoalsHeadingGap after it
+--   MoonGoalsGrid.rowHeight(line, H) -> number   a row's height: a row with a button (line.chip: SWAP, INVITE) its
+--       ChipHeight plus RowGap, so the buttons clear each other and the heading (board-check R2-3); else FactHeight
 -- Types: Line (a row's texts: words, count, reward, action; nil: an empty cell), Heading (words, bonus?), Columns
 -- (words, count, reward, action, width: px; x: each column's left edge), Tokens (Kit.MoonPanel's GOALS grid values).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonGoalsGrid. Mirror of studio/player/client/MoonGoalsGrid.luau in
 -- the project folder.
 
-export type Line = { words: string, count: string?, reward: string?, action: string? }
+export type Line = { words: string, count: string?, reward: string?, action: string?, chip: boolean? }
 export type Heading = { words: string, bonus: string? }
 export type Columns = {
 	words: number,
@@ -26,6 +28,8 @@ export type Columns = {
 	x: { words: number, count: number, reward: number, action: number },
 }
 export type Tokens = { GoalsColumnGap: number, GoalsActionMin: number, GoalsHeadingGap: number }
+-- Kit.MoonPanel's row heights (FactHeight, and the spacing system's ChipHeight and RowGap)
+export type Heights = { FactHeight: number, ChipHeight: number, RowGap: number }
 
 local MoonGoalsGrid = {}
 
@@ -103,6 +107,10 @@ function MoonGoalsGrid.columns(
 			action = words + count + reward + 3 * gap,
 		},
 	}
+end
+
+function MoonGoalsGrid.rowHeight(line: Line, H: Heights): number
+	return if line.chip == true then H.ChipHeight + H.RowGap else H.FactHeight
 end
 
 return table.freeze(MoonGoalsGrid)
