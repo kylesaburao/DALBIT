@@ -42,9 +42,10 @@ test("pill: centred with no panel, left of an open panel, never past the margin"
 end)
 
 local words = GoalsConfig.Words
-test("row text: the count, then the MOON, from GoalsConfig", function()
-	local v = GoalsRowText.value(words, { have = 4, need = 8, points = 20 })
-	expect(v == "4 / 8" .. words.ValueJoin .. "+20 MOON", v)
+test("row text: the count and the MOON as separate elements (BC-MOON-3)", function()
+	local row = { have = 4, need = 8, points = 20 }
+	expect(GoalsRowText.count(words, row) == "4 / 8", "count")
+	expect(GoalsRowText.points(words, row) == "+20 MOON", "points")
 end)
 test("row text: a bonus only for a section with one", function()
 	local sectionId = next(words.Bonus :: { [string]: string }) :: string

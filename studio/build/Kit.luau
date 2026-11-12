@@ -13206,6 +13206,11 @@ do
 	-- far apart
 	V.LabelValueGap = 6 * U
 	V.ContentGroupGap = 12 * U
+	-- GOALS' grid (BC-MOON-3; MoonGoalsGrid): its columns this far apart, the action column never narrower than a row's
+	-- action, and a heading's bonus at least this far after its words
+	V.GoalsColumnGap = 4 * U
+	V.GoalsActionMin = D.RowActionWidth
+	V.GoalsHeadingGap = 6 * U
 	-- motion, seconds (note n1 "Motion"): the panel's resize between tabs, the body's cross-fade, CONFIRM's input
 	-- guard, the wait before BUYING shows, one turn of a preview
 	V.ResizeSeconds = 0.16
