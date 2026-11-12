@@ -13,13 +13,14 @@
 --     deps.now()            the server time (workspace:GetServerTimeNow)
 --     Mount.levels()        each deck's level (the judge's) at the last state read, by deck id
 --     Mount.destroy()       stops drawing and removes what mount made (the slot Frames stay, the cells are cleared)
--- Cost: mount makes every Frame once (the bars, the marks, the overview, the phase bars), none per frame. A RenderStepped
+-- Cost: mount makes every Frame once (the bars, the marks, the overview, the phase cells), none per frame. A RenderStepped
 -- connection, bound to the mount, moves each strip by its Position from the cached deck state and draws a bar only when its
 -- bin enters the window (about four a second) and shows or hides a beat tick only when its beat enters or leaves
--- (MixWaveRules.markChanges); no Visible is written unless it changes. The deck state, the meters, the overview's dimming and the phase meter are read
--- at MixConfig.Wave.StateHz. The phase meter reads the same state and MixBeat as the judge (MixWaveRules.phaseOffset).
--- The phase meter's reference bar is the deck on air (the louder); the moving bar and the readout are the other deck's beat
--- against it, positive when it is late.
+-- (MixWaveRules.markChanges); no Visible is written unless it changes. It also lights each phase meter row's cell
+-- (MixWaveRules.phaseCell: the 16th of its bar each playing deck is in, deck A's row over deck B's), writing only when a
+-- row's cell moves. The deck state, the meters, the overview's dimming and the phase readout are read at
+-- MixConfig.Wave.StateHz. The readout reads the same state and MixBeat as the judge (MixWaveRules.phaseOffset): the
+-- deck not on air (the quieter) against the one on air, positive when it is late.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixWave. Mirror of studio/player/client/MixWave.luau in the project folder.
 local RunService = game:GetService("RunService")
 
@@ -30,6 +31,7 @@ local MixBeat = require("../DalbitMix/MixBeat")
 local MixConfig = require("../DalbitMix/MixConfig")
 local MixJudge = require("../DalbitMix/MixJudge")
 local MixNames = require("../DalbitMix/MixNames")
+local MixPanelConfig = require("../DalbitMix/MixPanelConfig")
 local MixState = require("../DalbitMix/MixState")
 local MixWaveMarks = require("./MixWaveMarks")
 local MixWaveRules = require("../DalbitMix/MixWaveRules")
@@ -45,6 +47,13 @@ local FULL = 1 -- a mark the lane's whole height
 local BAND_LAYER = table.freeze({ Low = 1, Mid = 2, High = 3, Marks = 4 })
 local BAR_POOL = Wave.WindowBars + 2
 local PHRASE_UNIT = MixConfig.Judge.Phrase.Units[1]
+local PHASE_CELLS = MixPanelConfig.Count.PhaseCells
+-- a phase cell's strength: deck A's lit cell full, deck B's at the Secondary words' strength, unlit at the Disabled one
+local PHASE_INK = table.freeze({
+	A = OPAQUE,
+	B = HudLook.number(HudLook.Name.TextSecondaryTransparency),
+	Off = HudLook.number(HudLook.Name.TextDisabledTransparency),
+})
 
 export type DeckSlots = { waveform: Frame?, overview: Frame?, cells: { Frame } }
 export type Slots = { decks: { [string]: DeckSlots }, phaseMeter: Frame?, phaseReadout: TextLabel? }
@@ -89,7 +98,8 @@ type Context = {
 	deps: Deps,
 	views: { View },
 	colors: MixWaveRules.Colors,
-	phaseBars: { reference: Frame, moving: Frame }?,
+	phaseRows: { { Frame } }?, -- the phase meter's rows of cells, deck A's then deck B's
+	phaseLit: { number }, -- each row's lit cell, 0 for none
 	warned: { [string]: boolean },
 	created: { Instance },
 	levels: { [string]: number }, -- each deck's level at the last state read (the judge's, so the panel's air tags agree with the server)
@@ -419,17 +429,52 @@ local function updateOverview(view: View, pos: number)
 	view.played = played
 end
 
+-- The phase meter: a row of PhaseCells cells for each deck, A over B, PhaseGapPixels apart, all at the unlit strength.
 local function buildPhase(ctx: Context, meter: Frame)
-	local colour = ctx.deps.led
-	local function bar(alpha: number): Frame
-		local frame = newFrame(meter, colour, alpha)
-		frame.AnchorPoint = Vector2.new(HALF, 0)
-		frame.Size = UDim2.new(0, Look.BarPixels, 1, 0)
-		frame.Visible = false
-		table.insert(ctx.created, frame)
-		return frame
+	local count, gap = PHASE_CELLS, Look.PhaseGapPixels
+	local rows: { { Frame } } = {}
+	for row = 1, #Deck.Ids do
+		local cells: { Frame } = {}
+		for i = 1, count do
+			local cell = newFrame(meter, ctx.deps.led, PHASE_INK.Off)
+			cell.Position = UDim2.new((i - 1) / count, (i - 1) * gap / count, (row - 1) / 2, (row - 1) * gap / 2)
+			cell.Size = UDim2.new(1 / count, -(count - 1) * gap / count, 1 / 2, -gap / 2)
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0, Look.PhaseCellRadius)
+			corner.Parent = cell
+			table.insert(ctx.created, cell)
+			cells[i] = cell
+		end
+		rows[row] = cells
 	end
-	ctx.phaseBars = { reference = bar(Look.ReferenceTransparency), moving = bar(OPAQUE) }
+	ctx.phaseRows = rows
+end
+
+-- Each row lights the cell of its bar its deck's playhead is in (MixWaveRules.phaseCell), none while the deck is not
+-- playing; a cell is written only when its row's lit cell moves, so nothing is allocated per frame.
+local function updatePhaseCells(ctx: Context, now: number)
+	local rows = ctx.phaseRows
+	if rows == nil then
+		return
+	end
+	for row, view in ctx.views do
+		local track, deck = view.track, view.deck
+		local cell = 0
+		if track ~= nil and deck ~= nil and deck.playing and not deck.preview then
+			cell = MixWaveRules.phaseCell(track, DeckMath.position(deck, now, view.duration), PHASE_CELLS)
+		end
+		local before = ctx.phaseLit[row]
+		if cell ~= before then
+			local cells = rows[row]
+			if before > 0 then
+				cells[before].BackgroundTransparency = PHASE_INK.Off
+			end
+			if cell > 0 then
+				cells[cell].BackgroundTransparency = if row == 1 then PHASE_INK.A else PHASE_INK.B
+			end
+			ctx.phaseLit[row] = cell
+		end
+	end
 end
 
 -- The deck's side of the phase pair: its track, position and effective tempo (the judge's input).
@@ -446,16 +491,7 @@ local function sideOf(view: View, now: number): MixWaveRules.Side?
 end
 
 local function showPhase(ctx: Context, offset: MixWaveRules.PhaseOffset?, incomingId: string)
-	local bars, readout = ctx.phaseBars, ctx.slots.phaseReadout
-	if bars ~= nil then
-		setVisible(bars.reference, offset ~= nil)
-		setVisible(bars.moving, offset ~= nil)
-		if offset ~= nil then
-			local reference, moving = MixWaveRules.phaseBars(offset.beats)
-			bars.reference.Position = UDim2.fromScale(reference, 0)
-			bars.moving.Position = UDim2.fromScale(moving, 0)
-		end
-	end
+	local readout = ctx.slots.phaseReadout
 	if readout ~= nil then
 		HudText.text(readout, if offset ~= nil then MixWaveRules.phaseText(incomingId, offset.ms) else "")
 	end
@@ -525,7 +561,8 @@ function MixWave.mount(slots: Slots, deps: Deps): Mount
 		deps = deps,
 		views = {},
 		colors = colors,
-		phaseBars = nil,
+		phaseRows = nil,
+		phaseLit = { 0, 0 },
 		warned = {},
 		created = {},
 		levels = {},
@@ -556,6 +593,7 @@ function MixWave.mount(slots: Slots, deps: Deps): Mount
 		for _, view in ctx.views do
 			updateStrip(ctx, view, now)
 		end
+		updatePhaseCells(ctx, now)
 	end)
 	local function destroy()
 		connection:Disconnect()

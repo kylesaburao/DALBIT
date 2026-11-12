@@ -3,7 +3,7 @@
 -- MixConfig, MixNames, MixPanelClientConfig, MixPanelInputRules and MixPanelNames. MixPanelView (the client glue) applies
 -- what these return. The boards: docs/detail-notes/61/dj-ui/ (Main, Tablet, PhoneCompact).
 --   surface(name, kind) -> Surface    what an element's own frame is drawn as: Panel (the panel's glass), Solid (an overlay's
---                                     plate), Well (a waveform lane, the phase meter or the tab track: a faint track),
+--                                     plate), Well (a waveform lane or the tab track: a faint track),
 --                                     None (a Region, never drawn) or Clear (the rest draw their own parts)
 --   corner(name, kind, radii, scale) -> number?  an element's corner radius in screen px, nil for fully round: the panel
 --                                     and the MORE menu Kit.Display.CornerRadius, the tab track TrackRadius, the LOAD list
@@ -46,7 +46,7 @@ export type KnobParts = { dial: Rect, label: Rect, beside: boolean }
 local Surface = table.freeze({ Panel = "Panel", Solid = "Solid", Well = "Well", Clear = "Clear", None = "None" })
 
 -- Element names by what they are, made once from the deck ids.
-local lanes: { [string]: boolean } = { [Element.PhaseMeter] = true }
+local lanes: { [string]: boolean } = {}
 local lists: { [string]: boolean } = { [Element.GuestPicker] = true }
 local padShaped: { [string]: boolean } = {}
 local tempoFaders: { [string]: boolean } = {} -- the hot cue pads, LOOP 4 and LOOP 8: Look.PadRadius corners

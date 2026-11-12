@@ -394,17 +394,6 @@ test(
 	end
 )
 
-test("the phase bars close when locked and clamp inside the meter when far out", function()
-	local ref, moving = MixWaveRules.phaseBars(0)
-	expect(ref == moving, "locked bars do not overlap")
-	local _, far = MixWaveRules.phaseBars(0.5)
-	expect(far == 1, "half a beat late is not the meter's edge")
-	_, far = MixWaveRules.phaseBars(7)
-	expect(far == 1, "an out of range gap left the meter")
-	_, far = MixWaveRules.phaseBars(-7)
-	expect(far == 0, "an out of range early gap left the meter")
-end)
-
 test("the phase text names the deck, the sign and whole ms, and never shows -0", function()
 	expect(MixWaveRules.phaseText("B", 12.4) == "B +12 MS", MixWaveRules.phaseText("B", 12.4))
 	expect(MixWaveRules.phaseText("A", -7.6) == "A -8 MS", MixWaveRules.phaseText("A", -7.6))
@@ -426,6 +415,26 @@ test("lane marks: the cue, the loop span and the hot cues as shares of the track
 	expect(none.cue ~= nil and near(none.cue, 0) and none.loop == nil and #none.hots == 0, "outside marks drawn")
 	expect(MixWaveRules.laneMarks({ cue = 5, hotCues = {}, loop = nil }, 0).cue == nil, "a track with no length marks")
 end)
+
+-- BC-DJ-7: the phase meter's rows light the 16th of the bar each deck's playhead is in, so two decks in phase light the same
+-- cell (the Main board's one cell a row)
+test(
+	"phase cells: the 16th of the bar the playhead is in, 1 at the downbeat, the same for two decks in phase",
+	function()
+		local cells = MixPanelConfig.Count.PhaseCells
+		local track = trackOf(0.5, 0.3, 0.3, 0.3)
+		local bar = MixConfig.Takeback.BeatsPerBar * SPACING
+		expect(MixWaveRules.phaseCell(track, 0, cells) == 1, "the downbeat is not cell 1")
+		expect(MixWaveRules.phaseCell(track, bar / 2, cells) == cells / 2 + 1, "mid-bar is not the middle cell")
+		expect(MixWaveRules.phaseCell(track, bar - 0.001, cells) == cells, "the bar's end is not the last cell")
+		expect(
+			MixWaveRules.phaseCell(track, 3 * bar + 0.2, cells) == MixWaveRules.phaseCell(track, 0.2, cells),
+			"a later bar"
+		)
+		local late = trackOf(0.5, 0.3, 0.3, 0.3, 0.1)
+		expect(MixWaveRules.phaseCell(late, 1.1, cells) == MixWaveRules.phaseCell(track, 1.0, cells), "in phase, apart")
+	end
+)
 
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then

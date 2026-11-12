@@ -9,7 +9,7 @@
 --   List      Width, Rows (the LOAD list and the guest picker)
 --   Chat      Width, Top (the hall chat window, top left under the topbar)
 --   Units     Overview, Meter, Phase, Lane, LaneTag, KeyRow (multiples of Kit.Display.Unit)
---   Count     MeterCells, KnobColumns
+--   Count     MeterCells, KnobColumns, PhaseCells
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelConfig. Tested by tests/mix_panel_layout.luau.
 return table.freeze({
 	Full = table.freeze({
@@ -50,5 +50,6 @@ return table.freeze({
 	Count = table.freeze({
 		MeterCells = 15, -- a channel's level meter has this many cells (the user's boards)
 		KnobColumns = 2, -- a strip's knob grid: two columns of two (HIGH MID, LOW FILTER)
+		PhaseCells = 16, -- a phase meter row's cells: a bar's 16ths (the Main board)
 	}),
 })

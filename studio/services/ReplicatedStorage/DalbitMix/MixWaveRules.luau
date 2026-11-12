@@ -32,7 +32,9 @@
 --                                            deck's beats (-0.5..0.5) and in ms, positive when late; the half or double tempo
 --                                            pairing the judge's cut uses (the Sync.Multipliers nearest the tempos), so the
 --                                            meter and the judge read the same gap
---   phaseBars(beats)                      -- (reference, moving): the two phase meter bars' centres across the meter, 0..1
+--   phaseCell(track, songTime, cells)     -- the phase meter cell (1..cells) a deck's row lights: the share of its bar
+--                                            (MixConfig.Takeback.BeatsPerBar beats on the phrase grid) the time is in, so two
+--                                            decks in phase light the same cell (the Main board's 16 cells a row)
 --   phaseText(deckId, ms)                 -- "B +12 MS": the deck, its sign and the whole ms
 --   laneMarks(deck, duration)             -- LaneMarks: the cue point, the loop's span (x, w) and each set hot cue (index, x), in
 --                                            pad order, as shares of the track (the strip's width); nil or left out when
@@ -72,8 +74,8 @@ local Look = table.freeze({
 	HotTagShare = 0.5, -- a hot cue's number tag: the Main board's 16 px of its 32 px lane, square
 	LoopFillTransparency = 0.92, -- the loop region's Led fill at 8% (the Main board), between its two lit edges
 	PlayedTransparency = 0.65, -- the overview's played part
-	ReferenceTransparency = 0.5, -- the phase meter's fixed bar (the moving bar is lit)
-	BarPixels = 3, -- the phase meter bars' width in px
+	PhaseGapPixels = 3, -- px between the phase meter's cells and between its two rows (the Main board)
+	PhaseCellRadius = 2, -- px of a phase meter cell's corners (the Main board)
 	MaxMarks = 64, -- beat ticks drawn at once: 16 s holds 54 beats at 200 BPM
 	MaxPhraseMarks = 4,
 })
@@ -242,9 +244,10 @@ function MixWaveRules.phaseOffset(incoming: Side, other: Side): PhaseOffset
 	return { beats = beats, ms = beats * beatSeconds * MS }
 end
 
-function MixWaveRules.phaseBars(beats: number): (number, number)
-	local centre = 0.5
-	return centre, math.clamp(centre + beats, 0, 1)
+function MixWaveRules.phaseCell(track: MixBeat.Track, songTime: number, cells: number): number
+	local beats = MixConfig.Takeback.BeatsPerBar
+	local share = MixBeat.phrasePosition(track, songTime, beats) / beats
+	return math.clamp(math.floor(share * cells) + 1, 1, cells)
 end
 
 function MixWaveRules.phaseText(deckId: string, ms: number): string
