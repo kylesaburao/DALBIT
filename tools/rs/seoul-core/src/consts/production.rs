@@ -5,13 +5,13 @@ use crate::consts::source::{PyDatum, PyValue};
 /// Production's rig module.
 pub const PRODUCTION_RIG_PY: &str = "studio/context/seoul_production_rig.py";
 
-/// Collecting beams' flange plates' reach past each side face (`seoul_production_rig.py:193`).
+/// Collecting beams' flange plates' reach past each side face (`seoul_production_rig.py:196`).
 pub const FLANGE_OUT: f64 = 0.6;
-/// Their thickness (`seoul_production_rig.py:194`).
+/// Their thickness (`seoul_production_rig.py:197`).
 pub const FLANGE_T: f64 = 0.5;
-/// A ring's first polygon corner's plan angle about the ring's centre, degrees (`seoul_production_rig.py:203`).
+/// A ring's first polygon corner's plan angle about the ring's centre, degrees (`seoul_production_rig.py:206`).
 pub const RING_PHASE: f64 = 0.0;
-/// The radial trusses' envelope role (`seoul_production_rig.py:552`).
+/// The radial trusses' envelope role (`seoul_production_rig.py:557`).
 pub const ENVELOPE_TRUSS: &str = "radial_truss";
 
 const fn at(name: &'static str, line: usize, value: PyValue) -> PyDatum {
@@ -26,8 +26,8 @@ const fn at(name: &'static str, line: usize, value: PyValue) -> PyDatum {
 
 /// Every datum above with its Python line.
 pub const DATUMS: &[PyDatum] = &[
-    at("FLANGE_OUT", 193, PyValue::Float(FLANGE_OUT)),
-    at("FLANGE_T", 194, PyValue::Float(FLANGE_T)),
-    at("RING_PHASE", 203, PyValue::Float(RING_PHASE)),
-    at("ENVELOPE_TRUSS", 552, PyValue::Str(ENVELOPE_TRUSS)),
+    at("FLANGE_OUT", 196, PyValue::Float(FLANGE_OUT)),
+    at("FLANGE_T", 197, PyValue::Float(FLANGE_T)),
+    at("RING_PHASE", 206, PyValue::Float(RING_PHASE)),
+    at("ENVELOPE_TRUSS", 557, PyValue::Str(ENVELOPE_TRUSS)),
 ];

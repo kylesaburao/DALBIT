@@ -1,7 +1,7 @@
-//! The Roof's primaries (layer 2, package P8): the trusses and band, each tower as the Roof reads it, the keep-outs
-//! at the towers (`slot`, `beam-gap`, `fixture`), each seat and the shell's data. Each node declares the source items
-//! it reads: the archive's chords, the frames' datum items (`seoul_core::sources::frames_inputs`) and, for the shell,
-//! the seat's SHOE_DEPTH (`datum.TIER` and `kit.Detail.GLASS_T`); the datum constants are code.
+//! The Roof's primaries (package P8): the trusses and band (layer 1, which Production's rig envelopes read), and in
+//! layer 2 each tower as the Roof reads it, the keep-outs at the towers (`slot`, `beam-gap`, `fixture`), each seat and
+//! the shell's data. Each node declares the source items it reads: the archive's chords, the frames' datum items
+//! (`seoul_core::sources::frames_inputs`) and, for the shell, the seat's SHOE_DEPTH (`datum.TIER` and `kit.Detail.GLASS_T`); the datum constants are code.
 //!
 //! The rules, one module each: [`trusses`], [`band`] (and the seats' heights), [`tower`], [`slot`], [`keepoff`],
 //! [`seat`] (with [`edge`], the tower edge chain), [`shell`]; their geometry: [`offset`] (a polygon offset with its
@@ -81,9 +81,14 @@ pub fn root() -> Vec2 {
     Vec2::new(ROOT_XY.0, ROOT_XY.1)
 }
 
+/// Node `id`'s output, read from a node of `layer`.
+fn read_in<T: DeserializeOwned>(layer: Layer, i: &BuildInputs, id: &NodeId) -> Result<T, BuildError> {
+    i.get(&ids::link(layer, id)?)
+}
+
 /// Node `id`'s output, read from a primary.
 fn read<T: DeserializeOwned>(i: &BuildInputs, id: &NodeId) -> Result<T, BuildError> {
-    i.get(&ids::link(Layer::Primary, id)?)
+    read_in(Layer::Primary, i, id)
 }
 
 /// A Roof node's facts, read from a primary.
@@ -129,7 +134,7 @@ pub fn build_trusses(i: &BuildInputs, chords: &[SourceId]) -> BuildResult<Vec<Tr
 
 /// The band's build: the band and the heights ([`band::band`]).
 pub fn build_band(i: &BuildInputs) -> BuildResult<(RoofBand, RoofHeights)> {
-    let ts: Vec<Truss> = facts(i, &trusses_id()?)?;
+    let ts: Vec<Truss> = read_in::<ElementOut<Vec<Truss>>>(Layer::Interface, i, &trusses_id()?)?.facts;
     let f = frames_from(i)?;
     out(BAND, MAIN, Vec::new(), band::band(&f, &ts).map_err(failed)?)
 }
@@ -212,14 +217,14 @@ pub fn trusses_node(ctx: &NodeCtx, chords: &[SourceId]) -> Result<Node, RoofErro
     if let Some(bad) = chords.iter().find(|s| !s.as_str().starts_with(ARCHIVE_SOURCE)) {
         return Err(RoofError::Name(format!("{bad} isn't an archive object")));
     }
-    let inputs = Inputs::new(Layer::Primary).sources(chords).sources(&frame_sources()?);
+    let inputs = Inputs::new(Layer::Interface).sources(chords).sources(&frame_sources()?);
     let chords = chords.to_vec();
     element_node(ctx, TRUSSES, MAIN, inputs, move |i| build_trusses(i, &chords))
 }
 
 /// `roof.band.main`: the trusses, then the frames.
 pub fn band_node(ctx: &NodeCtx) -> Result<Node, RoofError> {
-    let inputs = Inputs::new(Layer::Primary)
+    let inputs = Inputs::new(Layer::Interface)
         .node(&trusses_id()?)?
         .sources(&frame_sources()?);
     element_node(ctx, BAND, MAIN, inputs, build_band)

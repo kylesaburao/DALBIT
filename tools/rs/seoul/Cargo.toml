@@ -12,6 +12,11 @@ path = "src/main.rs"
 [dependencies]
 seoul-roof = { path = "../seoul-roof" }
 
+[dev-dependencies]
+# The layer agreement test reads Production's and Stadium's kind tables (neither crate depends on the other).
+seoul-production = { path = "../seoul-production" }
+seoul-stadium = { path = "../seoul-stadium" }
+
 [build-dependencies]
 cache = { path = "../cache" }
 

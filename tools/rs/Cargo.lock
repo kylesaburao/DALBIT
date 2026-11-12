@@ -496,7 +496,9 @@ name = "seoul"
 version = "0.1.0"
 dependencies = [
  "cache",
+ "seoul-production",
  "seoul-roof",
+ "seoul-stadium",
 ]
 
 [[package]]
