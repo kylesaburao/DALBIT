@@ -5,8 +5,10 @@
 //! - the prune loop stops as soon as the total is not over the cap, and a failed deletion frees nothing;
 //! - a whole run on a temp repo with linked worktrees and a wrappers' shared folder, the cap injected: the caller's own
 //!   targets and the main checkout's stay, a busy one stays, the others go oldest first, each with its line, and the
-//!   summary line; under the cap nothing goes;
-//! - the line formats and the process-text matching.
+//!   summary line; under the cap nothing goes; a recently changed tracked file keeps its worktree's old targets; a
+//!   process list that can't be read keeps every target;
+//! - the line formats and the process-text matching, and the real `ps` and `lsof` probe (read-only) reads processes
+//!   with working folders.
 //!
 //! Run: cargo test -p mjob --test targets
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -351,4 +353,50 @@ fn processes_match_whole_path_names() {
         find::parse_worktrees("worktree /a\nHEAD x\n\nworktree /b\n"),
         [PathBuf::from("/a"), PathBuf::from("/b")]
     );
+}
+
+#[test]
+fn a_recent_tracked_file_keeps_old_targets() {
+    let now = SystemTime::now();
+    let (root, shared) = fixture("tracked", now);
+    let readme = root.join("b").join("README");
+    File::options()
+        .write(true)
+        .open(&readme)
+        .unwrap()
+        .set_modified(now - HOUR)
+        .unwrap();
+    let out = run(&config(&root, &shared, 0, now), Vec::new());
+    let c = root.join("c").join(IN_TREE_TARGET);
+    let b = root.join("b").join(IN_TREE_TARGET);
+    assert!(!c.exists(), "{out}");
+    assert!(
+        b.exists(),
+        "b's tracked file changed an hour ago, so its target isn't idle: {out}"
+    );
+    assert_eq!(out.matches("deleted").count(), 1, "b's wrapper target stays too: {out}");
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn unreadable_processes_keep_every_target() {
+    let now = SystemTime::now();
+    let (root, shared) = fixture("blind", now);
+    let mut out = Vec::new();
+    targets::run(&config(&root, &shared, 0, now), &|| None, &mut out).unwrap();
+    let out = String::from_utf8(out).unwrap();
+    assert!(
+        out.starts_with("mtargets: ps or lsof couldn't be read; every target kept\n"),
+        "{out}"
+    );
+    assert!(!out.contains("deleted"), "{out}");
+    assert!(root.join("c").join(IN_TREE_TARGET).exists());
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn the_real_probe_reads_processes() {
+    let procs = busy::probe().expect("ps and lsof are readable");
+    assert!(!procs.is_empty());
+    assert!(procs.iter().any(|p| p.cwd.is_some()), "lsof gave no working folder");
 }
