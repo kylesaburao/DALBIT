@@ -7,6 +7,7 @@
 --   addHype(ctx, right, y, band) / addMore(ctx, right, y, band) -> width     the chip right-aligned at right, centred in band
 --   addAir(ctx, id, right, y, band, parent) -> width     addTrackAndNotice(ctx, id, rect, parent, tone?, noticeRight)
 --   addReading(ctx, names, keys, x, y, band, parent) -> right   a label (Secondary) and its value (ChipTextSize)
+--   readingWidth(m, keys) -> width                       the width addReading takes for those words
 --   addDeckReadings(ctx, id, x, y, band, parent) -> right, deckReadingsWidth(m)   a deck's BPM and TEMPO readings
 --   addPhaseReadout(ctx, right, y, band) -> width        the phase readout, a Value right-aligned to right
 --   addLaneStack(ctx, x, y, w, laneH, phase) -> height   lanes A and B, tagged, with the phase meter between them or not
@@ -66,6 +67,11 @@ end
 
 -- A reading: its label (Secondary) then its value (ChipTextSize), RowGap apart, each a word centred in the band from y.
 -- keys are the Text keys of the two words, names the element names; returns the value's right edge.
+-- A reading's width: its label, RowGap, then its value (keys as addReading's).
+local function readingWidth(m: Metrics, keys: { label: string, value: string }): number
+	return textWidth(m, Text[keys.label]) + m.gap + textWidth(m, Text[keys.value], m.valueSize)
+end
+
 local function addReading(
 	ctx: Ctx,
 	names: { label: string, value: string },
@@ -385,6 +391,7 @@ return table.freeze({
 	addMore = addMore,
 	addAir = addAir,
 	addReading = addReading,
+	readingWidth = readingWidth,
 	addDeckReadings = addDeckReadings,
 	deckReadingsWidth = deckReadingsWidth,
 	addPhaseReadout = addPhaseReadout,

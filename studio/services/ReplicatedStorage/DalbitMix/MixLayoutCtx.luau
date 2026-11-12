@@ -11,7 +11,8 @@
 --                                               header button's (its word, the chip's side padding, never under a target)
 --   toneSize(m, tone)                           a text's px for its MixPanelNames.Tone (a Value ChipTextSize)
 --   deckName(id, part), channelName(id, part)   MixPanelNames' element names
--- Types: Rect, Rgb, Display, Input, Entry, Colors, Result (MixPanelLayout's public ones), Metrics, Ctx, Extra, Profile.
+-- Types: Rect, Rgb, Display, Input, Title, Entry, Colors, Result (MixPanelLayout's public ones), Metrics, Ctx, Extra,
+-- Profile.
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutCtx. Tested through tests/mix_panel_layout.luau.
 local MixConfig = require("./MixConfig")
 local MixPanelFit = require("./MixPanelFit")
@@ -53,7 +54,11 @@ export type Input = {
 	topbar: number?, -- the device's topbar band, px from the screen's top (HudViewport.topbar)
 	hud: number?, -- the HUD scale (SettingsRules.scale): MixPanelFit's Kit sizes scale by it, nil for 1
 	padHints: boolean?, -- a gamepad's key hint row is kept clear over the full panel, as a keyboard's is (BC-DJ-19)
+	title: Title?, -- the header's title as shown (the bound venue's panel title); nil: the hall's Text[Element.Title]
 }
+-- the header's title: its words and their width at ChipTextSize, px at scale 1, measured by the caller (HudTypeRules.box
+-- over HudFontMetrics, the HUD face's measured advances); the full header's title row grows to it (MixLayoutFull)
+export type Title = { words: string, width: number }
 export type Entry = {
 	rect: Rect,
 	kind: string,
@@ -93,8 +98,14 @@ export type Metrics = {
 	advance: number,
 	fine: boolean,
 }
-export type Ctx =
-	{ m: Metrics, entries: { [string]: Entry }, order: { string }, listDeck: string?, pickerOpen: boolean }
+export type Ctx = {
+	m: Metrics,
+	entries: { [string]: Entry },
+	order: { string },
+	listDeck: string?,
+	pickerOpen: boolean,
+	title: Title?, -- the input's title, for the full header
+}
 export type Extra = {
 	parent: string?,
 	text: string?,

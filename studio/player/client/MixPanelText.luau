@@ -14,6 +14,9 @@
 --       as shown: `words` in the case they show in, `width` the row's rect width in screen px, `scale` the panel's
 --       (MixPanelLayout's result.scale), pxOf(tier) a tier's text size at scale 1; widths HudFontMetrics' at the scale
 --       (HudTypeRules.atScale)
+--   text.width(tone?, words, pxOf) -> number   the row width at scale 1 in which `words` (as shown) show whole on the
+--       row's tier at every panel scale of 1 or more: their box (HudTypeRules.box) grown by the most a text size rounded
+--       up to a whole px adds (one px of text size) and one px more, so a layout that sizes a row to it never cuts them
 -- Types: Tones, PxOf, Text. ModuleScript at ReplicatedStorage.DalbitPlayer.MixPanelText. Mirror of
 -- studio/player/client/MixPanelText.luau in the project folder.
 local HudFontMetrics = require("./HudFontMetrics")
@@ -27,6 +30,7 @@ export type PxOf = (tier: HudNames.Tier) -> number
 export type Text = {
 	tier: (tone: string?) -> HudNames.Tier,
 	fit: (tone: string?, words: string, width: number, scale: number, pxOf: PxOf) -> (HudNames.Tier, string),
+	width: (tone: string?, words: string, pxOf: PxOf) -> number,
 }
 
 local MixPanelText = {}
@@ -43,7 +47,13 @@ function MixPanelText.new(tones: Tones): Text
 	local function fit(tone: string?, words: string, width: number, scale: number, pxOf: PxOf): (HudNames.Tier, string)
 		return HudTypeRules.fit(tier(tone), words, width, HudTypeRules.atScale(HudFontMetrics.width, scale), pxOf)
 	end
-	return table.freeze({ tier = tier, fit = fit })
+	-- at scale s >= 1 the words take ceil(w * ceil(px * s) / px) + 1 <= w * s + w / px + 2 px; this row, scaled by s,
+	-- is at least (w + 1) * (1 + 1 / px) * s + s, which is more
+	local function width(tone: string?, words: string, pxOf: PxOf): number
+		local px = pxOf(tier(tone))
+		return HudTypeRules.box(words, px, HudFontMetrics.width) * (px + 1) / px + 1
+	end
+	return table.freeze({ tier = tier, fit = fit, width = width })
 end
 
 return table.freeze(MixPanelText)

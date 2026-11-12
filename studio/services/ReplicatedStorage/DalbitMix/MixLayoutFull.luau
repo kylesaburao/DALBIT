@@ -5,7 +5,10 @@
 -- over its deck's column and waveform lane. Pure numbers, no Roblox API; requires MixLayoutCtx, MixLayoutOverlays,
 -- MixLayoutParts, MixNames, MixPanelConfig and MixPanelNames.
 --   buildFull(ctx) -> height   the panel from the origin at scale 1, MixPanelConfig.Full.Width by Full.Height (taller only
---                              if its columns need it); sets the panel's height
+--                              if its columns need it); sets the panel's height. The header's title row is the Main
+--                              board's slot (Text[Element.Title] at its estimate), grown to ctx.title's measured width
+--                              up to the room the header's other words leave (SONG, TURN CAP, HYPE and MORE, a section
+--                              gap apart); past that the view cuts its words (MixPanelText)
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutFull. Tested through tests/mix_panel_layout.luau.
 local MixLayoutCtx = require("./MixLayoutCtx")
 local MixLayoutOverlays = require("./MixLayoutOverlays")
@@ -28,6 +31,7 @@ local addTaggedCrossfader, addTempoColumn, addTransport =
 	MixLayoutParts.addTaggedCrossfader, MixLayoutParts.addTempoColumn, MixLayoutParts.addTransport
 local addHotPads, addJog = MixLayoutParts.addHotPads, MixLayoutParts.addJog
 local addReading, addDeckReadings = MixLayoutParts.addReading, MixLayoutParts.addDeckReadings
+local readingWidth = MixLayoutParts.readingWidth
 local addLaneStack = MixLayoutParts.addLaneStack
 local addList = MixLayoutOverlays.addList
 local FULL_TRANSPORT_ROWS = 3 -- the full panel's transport pads: two columns of three
@@ -135,9 +139,17 @@ end
 local function addFullHeader(ctx: Ctx, x: number, y: number, w: number)
 	local m = ctx.m
 	local moreW = addMore(ctx, x + w, y, m.knob)
-	addHype(ctx, x + w - moreW - m.gap, y, m.knob)
-	local titleW = textWidth(m, Text[Element.Title], m.valueSize)
-	putWord(ctx, Element.Title, x, y, m.knob, titleW, { text = Text[Element.Title], tone = Tone.Value })
+	local hypeW = addHype(ctx, x + w - moreW - m.gap, y, m.knob)
+	local title = ctx.title
+	local words = if title ~= nil then title.words else Text[Element.Title]
+	-- the board's slot, grown to the title's measured width up to the room the header's other words leave
+	local slot = textWidth(m, Text[Element.Title], m.valueSize)
+	local readings = readingWidth(m, { label = Element.SongLabel, value = Element.Song })
+		+ m.section
+		+ readingWidth(m, { label = Element.CapLabel, value = Element.Cap })
+	local room = w - moreW - m.gap - hypeW - 3 * m.section - readings
+	local titleW = math.max(slot, math.min(if title ~= nil then title.width else slot, room))
+	putWord(ctx, Element.Title, x, y, m.knob, titleW, { text = words, tone = Tone.Value })
 	local songRight = addReading(
 		ctx,
 		{ label = Element.SongLabel, value = Element.Song },
