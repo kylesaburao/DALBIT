@@ -32,7 +32,8 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
   just blindly restart tests again and again and again"). No test asserts wall-clock time or waits a fixed deadline on
   another process or thread: it waits on an event (a lock, a pipe, a file the other side writes) or uses an injected
   clock. A deadline only guards a hang, far beyond any load; a specified latency is measured and reported, never asserted. A test that fails nondeterministically is fixed at its
-  cause by its owner before the next run, never rerun for a pass.
+  cause by its owner before the next run, never rerun for a pass. A suite the runner stopped at its timeout is "not run" in
+  every report, never a pass (b3, 2026-11-11: a timed-out roof_test was reported as passing and hid two reds).
 - **Never write into the main checkout**: builders, implementers and helpers write only in their own worktree or the scratchpad. The main checkout belongs to the director's serve and auto-pull.
 - **No forced discards**: remove a worktree with plain `git worktree remove` (git refuses while it holds changes; commit and push or report them first). `git checkout -- .`, `git reset --hard` and `git clean` run only on a worktree whose every change is generated output you are about to regenerate, and the report says so.
 - **No `git stash` in worktrees**: the stash list is shared by every worktree of the repo, so a pop can apply someone else's work. Commit work in progress to the branch instead.
