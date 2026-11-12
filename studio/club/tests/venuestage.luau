@@ -33,6 +33,7 @@ local ClubLifeRules = require("../ClubLifeRules")
 local ClubCues = require("../client/ClubCues")
 local CueClock = require("../CueClock")
 local DjMix = require("../DjMix")
+local DjOnAirChange = require("../DjOnAirChange")
 local ClubLifeVenue = require("../ClubLifeVenue")
 local ClubNames = require("../client/ClubNames")
 local ClubSpots = require("../../npc/ClubSpots")
@@ -803,6 +804,7 @@ local function start(opts: any?): any
 			end,
 		},
 		["./DjMix"] = DjMix,
+		["./DjOnAirChange"] = DjOnAirChange,
 		["./DjRoster"] = DjRoster,
 		["./DjSwapRoute"] = DjSwapRoute,
 		["./DjSwaps"] = DjSwaps,
@@ -2022,6 +2024,35 @@ test("a hold's music on air: the drops follow the source's track, nothing while 
 	h.tick()
 	eq(h.cues[#h.cues].track, h.key(), "the zone player's track again")
 end)
+
+test(
+	"a hold's deck jumping back keeps the player on air and the mix's end (catches a hot cue read as a new track)",
+	function()
+		local h = start()
+		h.pump()
+		h.tick()
+		local on, mixEnd = CL.Client.DjOnAir, CL.Client.DjMixEnd
+		local air: any = onAir(60)
+		h.handle.hold(true, function(): any
+			return air
+		end, HOLD_SPOT)
+		h.landAll()
+		h.mixSeconds = 32
+		h.tick()
+		local player, ended = h.configAttrs[on], h.configAttrs[mixEnd]
+		eq(ended, -60 + 32, "the deck's mix's end, its start plus swapAt's seconds")
+		air = onAir(12) -- a hot cue, a CUE return or a loop wrap: the same track, back past the seek jump
+		h.tick()
+		eq(h.configAttrs[on], player, "the same player on air")
+		eq(h.configAttrs[mixEnd], ended, "the mix's end kept")
+		air = table.clone(onAir(0))
+		air.key = DECK_KEY .. "Next"
+		h.tick()
+		check(h.configAttrs[on] ~= player, "a new track on the deck swaps the player")
+		eq(h.configAttrs[mixEnd], 32, "and publishes its own mix's end")
+		eq(#h.warnings, 0, "no warning: " .. table.concat(h.warnings, "; "))
+	end
+)
 
 test("a hold naming no music on air is warned once, and the beat stays the zone player's", function()
 	local h = start()
