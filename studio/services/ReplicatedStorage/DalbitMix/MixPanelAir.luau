@@ -7,6 +7,8 @@
 -- docs/detail-notes/61/dj-workflow.md "The panel", the States board.
 --   MixPanelAir.word(input) -> string      Input = { deck, rated?, nextDj, load? (MixNames.LoadStatus), levels (by deck id),
 --                                          louder? (the server's held louder deck, nil with none) }
+--   MixPanelAir.onAir(input) -> boolean    the deck is on air: audible and the server's held louder deck (the ON AIR word
+--                                          and the jog's lit ring, whatever word a rating or NEXT DJ puts over it)
 --   MixPanelAir.notice(load, loadAgain) -> string?
 -- Types: Input. Tested by tests/mix_panel_air.luau.
 local MixJudge = require("./MixJudge")
@@ -25,6 +27,11 @@ export type Input = {
 
 local MixPanelAir = {}
 
+function MixPanelAir.onAir(input: Input): boolean
+	local level = input.levels[input.deck]
+	return level ~= nil and MixJudge.isAudible(level) and input.louder == input.deck
+end
+
 function MixPanelAir.word(input: Input): string
 	if input.rated ~= nil then
 		return input.rated
@@ -35,12 +42,12 @@ function MixPanelAir.word(input: Input): string
 	if input.load == LoadStatus.Loading then
 		return Words.Loading
 	end
+	if MixPanelAir.onAir(input) then
+		return Words.OnAir
+	end
 	local level = input.levels[input.deck]
 	if level == nil or not MixJudge.isAudible(level) then
 		return ""
-	end
-	if input.louder == input.deck then
-		return Words.OnAir
 	end
 	return Words.InMix
 end

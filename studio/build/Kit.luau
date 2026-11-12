@@ -548,6 +548,36 @@ do
 	-- px outside the button's edge, so a RingWidth of clear shows between it and the button's own ring
 	D.ButtonFocusGap = 2 * D.RingWidth
 end
+-- The hall DJ panel's jog (brief 61 item 156; the Main and States boards in docs/detail-notes/61/dj-ui/, drawn by
+-- ReplicatedStorage.DalbitPlayer.MixPanelJog over DalbitMix.MixJogRules, whose header says what each mark is). The band
+-- and the centre are px at JogSize and scale with the jog; the notches, the gaps and the label angle are px (or degrees)
+-- at ReferenceHeight and scale with the panel. Its ring is a ring role's (Lit on air, Rest, Disabled on a partner's deck).
+do
+	local D = Kit.Display
+	D.JogSize = 142 -- px of the Main board's jog: the full panel's at scale 1
+	D.JogTickDegrees = 6 -- a tick round the band every this many degrees (the board's 60 ticks)
+	D.JogTurnSeconds = 1.8 -- the position notch's turn: once round per this much play time (a CDJ's 33 1/3 rpm platter)
+	D.JogTickTransparency = 0.8 -- a tick at 20%: a texture on the band, under the ring
+	D.JogTickDisabledTransparency = 0.9 -- an unavailable jog's ticks at 10%
+	D.JogFillTransparency = D.TrackFillTransparency -- the band's fill at rest: a well, as a track's
+	D.JogHeldFillTransparency = 0.84 -- the fill while a nudge is held, at 16%: plainly pressed
+	D.JogLineTransparency = D.RuleTransparency -- the centre lines top and bottom: an inner rule
+	D.JogCentre = D.PlateSolid -- the centre display's near-black, under the deck letter and the time
+	D.JogCentreEdgeTransparency = D.FieldRingTransparency -- the centre's hairline rim at 30%
+	D.JogCentreSize = 72 -- px of the centre display at JogSize
+	D.JogBandInset = 6 -- px from the jog's edge to the ticked band's outside, at JogSize
+	D.JogBandWidth = 4 -- px of the band, at JogSize
+	D.JogLabelAngle = 45 -- degrees below level of the - and + labels, midway between the centre and the band
+	D.JogCentreGap = 2 -- px between the deck letter and the time
+	D.JogLetterMinSize = 120 -- px (scale 1): a smaller jog shows the time alone (the Tablet's 100, the phone's 86)
+	D.JogCueNotchWidth = 2 -- px of the cue notch, standing JogCueNotchOut px out of the centre's rim
+	D.JogCueNotchLength = 7
+	D.JogCueNotchOut = 1
+	D.JogPositionNotchWidth = 6 -- px of the position notch, from the centre's rim inward
+	D.JogPositionNotchLength = 4
+	D.JogPositionNotchRadius = 1 -- px of its corners
+	D.JogFocusGap = 6 -- px from the jog's edge to a pad's half focus ring (the States board's PAD FOCUS)
+end
 
 -- Light fixtures, one entry per type: the light's class and its properties (brightness,
 -- range in studs, angle in degrees). Kit.light builds one, named by its type, in

@@ -854,6 +854,22 @@ test("title: the library credit in the last brackets goes, a mix's name stays", 
 	expect(MixPanelNames.Text.EmptyReadout ~= "", "an empty deck's readout has no value word")
 end)
 
+test("jog: the full panel's jog is Kit.Display.JogSize at scale 1, as on the Main board", function()
+	for _, case in CASES do
+		local result = layout(case.w, case.h, case.kind)
+		if result.mode == Mode.Full then
+			for _, id in Deck.Ids do
+				local jog = result.elements[MixPanelNames.deck(id, DeckPart.Jog)]
+				expect(jog ~= nil, `{case.name}: deck {id} has no jog`)
+				local size = jog.rect.w / result.scale
+				expect(math.abs(size - DISPLAY.JogSize) < EPS, `{case.name}: jog {id} is {size} px, not {DISPLAY.JogSize}`)
+				expect(math.abs(jog.rect.w - jog.rect.h) < EPS, `{case.name}: jog {id} is not round`)
+			end
+		end
+	end
+	-- failure caught: the full panel's jog drawn smaller than the board's (item 156's board check: 136 for 142)
+end)
+
 print(`{passed} passed, {#failed} failed`)
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
