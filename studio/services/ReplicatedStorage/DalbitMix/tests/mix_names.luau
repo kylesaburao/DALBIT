@@ -228,7 +228,7 @@ test(
 	function()
 		local Attr = MixNames.Attr
 		expect(MixNames.Field.Seq ~= nil and MixNames.Reject.Seq ~= nil)
-		expect(Attr.ack(11) ~= Attr.ack(22) and Attr.parked(11) ~= Attr.parked(22) and Attr.ack(11) ~= Attr.parked(11))
+		expect(Attr.ack(11) ~= Attr.ack(22) and Attr.ack(11) ~= Attr.Rev)
 		expect(Attr.ack(11) ~= Attr.key(MixNames.Deck.A, Attr.Deck.Track))
 		expect(MixNames.Encoding.NoSeq < 1, "NoSeq must lie below every Seq, which starts at 1")
 		local V, A, C = MixNames.Verb, MixNames.Deck.A, MixNames.Control
@@ -245,6 +245,27 @@ test(
 			seen[key] = true
 		end
 		expect(MixNames.controlKey(V.Channel, A, C.Low) == MixNames.controlKey(V.Channel, A, C.Low))
+	end
+)
+
+test(
+	"an echo reads back exactly as written, and anything else reads as none (a misread echo settles the wrong presses)",
+	function()
+		local Echo = MixNames.Echo
+		for _, echo in
+			{ { seq = 1, rev = 1, parked = MixNames.Encoding.NoSeq }, { seq = 123456789, rev = 98765432, parked = 7 } }
+		do
+			local back = Echo.decode(Echo.encode(echo))
+			expect(
+				back ~= nil and back.seq == echo.seq and back.rev == echo.rev and back.parked == echo.parked,
+				"round trip"
+			)
+		end
+		expect(Echo.decode(nil) == nil, "read a missing echo")
+		local bads: { unknown } = { 5, "", "1/2", "1/2/3/4", "a/2/3", "-1/2/3", "1.5/2/3", true }
+		for _, bad in bads do
+			expect(Echo.decode(bad) == nil, "read a non-echo " .. tostring(bad))
+		end
 	end
 )
 

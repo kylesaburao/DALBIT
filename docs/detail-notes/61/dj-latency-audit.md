@@ -273,8 +273,8 @@ MixLocal runs `MixState.parseRequest` on it first, so a value is clamped as the 
   - The control's key is `MixNames.controlKey(verb, deck, control)`, the server's limiter and parked key.
 - `MixLocal.stamp(l, key) -> Request?`: the throttled send (`client/MixPanelInput.luau:210-217`). It gives the control's latest
   unsent value the next sequence number and marks it sent. It returns nil when nothing is unsent.
-- `MixLocal.echo(l, ack, parked) -> boolean`: the server's echo (section 1, "Echo"). It drops every settled press and returns
-  true when anything was dropped.
+- `MixLocal.echo(l, echo, rev) -> boolean`: the server's echo (`MixNames.Echo`) beside the published state's revision (section
+  1, "Echo"). It drops every settled press and returns true when anything was dropped.
 - `MixLocal.merge(l, published, ctx, now) -> MixState`: the published state with every kept press replayed in sequence order,
   then every unsent value. This is the only state the DJ's client plays, draws and chooses verbs from. The replay is
   idempotent: each deck press keeps the instant it landed locally, `max(at, the merged deck's anchor)`, which is the anchor the
@@ -282,7 +282,8 @@ MixLocal runs `MixState.parseRequest` on it first, so a value is clamped as the 
   the press and it is not replayed (a jump, a loop or a LOAD replayed at a later anchor would land elsewhere); one anchored at
   that instant replays it there, which changes nothing it holds (a press inside the take's hand lead, where the deck is
   anchored ahead of the press). A continuous value is absolute. The state and the echo may therefore arrive in
-  either order: state before Ack shows the press once; Ack before state shows the published state until the state lands.
+  either order: state before the echo shows the press once; an echo before its state keeps the press until the state lands
+  (section 1, "Echo").
   SYNC's tempo and LOAD's arm-or-load are decided once at the press and kept with it.
 - `MixLocal.flags(l, published) -> flags`: the published `LoadAgainUntil` and `SyncRefusedAt` with the local ones
   over them: LOAD AGAIN armed by a local press, and a SYNC that found no tempo locally.
@@ -336,41 +337,52 @@ shows. That is one jump back, the accepted cost.
 - **On the wire:** every MixDecks verb carries `seq`, `MixNames.Field.Seq` (new): a whole number from 1, one counter per client
   session. `MixState.Shape` and `buildRequest` (`shared/MixState.luau:80-129`, `:361-397`) add it to every MixDecks verb's
   shape. `MixLineArgs.parse` ignores it; the line's verbs carry none.
-- **What the server writes:** two attributes per player on the venue's state Configuration, in the same `Core.flush` as the
-  state change (`server/MixDecksCore.luau:75-95`):
-  - `Ack_<userId>` (`MixNames.Attr.ack(userId)`, new): the highest sequence number the server has processed from that player,
-    whether accepted, refused or parked;
-  - `Parked_<userId>` (`MixNames.Attr.parked(userId)`, new): the lowest sequence number among that player's continuous values
-    parked for the drain (`server/MixDecksRequests.luau:325-328`), or `MixNames.Encoding.NoSeq` (new) with none parked.
-    Requests arrive in order on one RemoteEvent, so the processed numbers only rise.
+- **What the server writes:** on the venue's state Configuration, in each `Core.flush` (`server/MixDecksCore.luau`):
+  - `Rev` (`MixNames.Attr.Rev`): the state's revision, a whole number the flush raises whenever a state or flag key changes,
+    never lowered;
+  - `Ack_<userId>` (`MixNames.Attr.ack(userId)`): one string attribute per player, `MixNames.Echo` (`seq/rev/parked`, encoded
+    and decoded there), so its parts can't replicate apart. `seq` is the highest sequence number the server has processed from
+    that player, whether accepted, refused or parked; `rev` is `Rev` once it was processed, so the press is in every published
+    state at or past it; `parked` is the lowest sequence number among that player's continuous values parked for the drain
+    (`server/MixDecksRequests.luau`), or `MixNames.Encoding.NoSeq` with none parked. Requests arrive in order on one
+    RemoteEvent, so the processed numbers only rise.
+  - **Order:** the state and flag keys go in one `Env.publish`, then `Rev` and the echoes in a second, after every key `Rev`
+    covers. A refusal changes no state, so its echo carries the `Rev` already published.
 - **Every exit of `Requests.run` echoes** (`server/MixDecksRequests.luau:286-340`):
   - a release from a non-owner (`:294-296`), the read-only lock (`:297-303`), NEXT DJ (`:304-310`), the cap (`:311-317`), not
     the owner (`:318-324`), the transport limit (`:325-334`) and `perform` returning false (`:336`) each set `Ack` and flush;
-  - a parked continuous value sets `Ack` and records its number in `Parked`. A newer value of the same control replaces the
-    parked number;
-  - `drain` (`:351-357`) applies a parked value, clears its number from `Parked` and flushes.
+  - a parked continuous value sets `Ack` and records its number in the echo's `parked`. A newer value of the same control
+    replaces the parked number;
+  - `drain` (`:351-357`) applies a parked value, clears its number from `parked` and flushes.
   - `Requests.handle` reads `seq` before the shape check (`:342-349`), so a request refused by `parseRequest` is echoed too when
     its `seq` reads.
 - **What never reaches `run`:** a request with no venue (`server/Mix.server.luau:326-328`) or with no decks handler
   (`:330-333`). Both happen only when the player owns no deck in a built venue, and then the client's reset (below) has already
   dropped its presses.
-- **The client's drop rule** (`MixLocal.echo`):
-  - a press numbered at or below `Ack` is dropped;
-  - except a continuous value numbered at or above a set `Parked`, which stays until `Parked` passes it. Continuous values are
+- **The client's drop rule** (`MixLocal.echo`; the director's rule, 2026-11-12: an echo that arrives before its state keeps the
+  local press until a published state carrying it, or a later one, is seen):
+  - nothing is dropped while the published `Rev` is behind the echo's `rev`; every pass of the engine echoes again, so the
+    presses settle on the pass where that state lands. The counter still rises to the echo's `seq`;
+  - then a press numbered at or below the echo's `seq` is dropped;
+  - except a continuous value numbered at or above a set `parked`, which stays until `parked` passes it. Continuous values are
     absolute, so replaying one over a state that already holds it changes nothing;
   - an unsent value is never dropped by an echo;
-  - transport presses are never parked, so `Ack` settles them exactly.
+  - a refused press's echo carries the `Rev` the client has seen (or one already in flight), so it drops, and rolls back, as
+    soon as that state is there;
+  - transport presses are never parked, so the echo's `seq` settles them exactly.
 - **Reset** (`MixLocal.reset`, by MixEngine): on a change of venue (the session's end, `client/MixEngine.luau:372-392`) and
   when the published state shows the player owns neither deck. There is no timer.
-- **Leaving:** `decks:forget` (`server/MixDecks.luau:344-346`) removes both attributes. `Core.flush` only publishes keys that
+- **Leaving:** `decks:forget` (`server/MixDecks.luau`) removes the player's `Ack_`. `Core.flush` only publishes keys that
   are present, so MixDecksCore drops them from `sent`, and the Env clears them with `Env.unpublish(keys)` (new;
   `SetAttribute(key, nil)` at runtime, recorded by the test fake).
 - **Arrival order:**
-  - the server writes the echo and the state change it acknowledges in one flush, in one frame;
+  - the server writes the state change and then the echo that acknowledges it in one flush, in one frame;
   - the client reads a burst of attribute changes in one deferred pass, in this order: decode, `echo`, `merge`, then the change
     signal. `MixEngine.apply` (`client/MixEngine.luau:344`) runs once per burst, deferred as the panel's decode already is
     (`client/MixPanel.client.luau:792-797`);
-  - **to be checked in the two-client Play:** that one server frame's attribute changes arrive in one client frame.
+  - **to be checked in the two-client Play (the residual):** the echo can't run ahead of its state, but `Rev` is still one
+    attribute among the state's keys: the guard holds only while `Rev` doesn't replicate ahead of another key of its own flush,
+    which the write order (`Rev` after them) is there to keep. An assumption, not a fact, until the Play shows it.
 - **The press time against the server's window:** an accepted press keeps `at` when it is 0 to `Press.WindowSeconds` old
   (`DeckMath.acceptPress`). When the server uses its receipt time instead (a one-way trip over that window), the echo drops the
   local press, and the engine's sync rule seeks to the published position. That is the only correction the DJ hears, and only
@@ -477,7 +489,7 @@ The area files say otherwise in places, and they need updating:
 |---|---|---|---|
 | `shared/MixLocal.luau` (new) and `shared/tests/mix_local.luau` (new) | the local layer and its tests | g2 | g2 |
 | `shared/MixState.luau`, `shared/tests/mix_state.luau` | `seq` on every MixDecks verb; read first for the echo | g2 | g2 |
-| `shared/MixNames.luau`, `shared/tests/mix_names.luau` | `Field.Seq`, `Attr.ack`, `Attr.parked`, `Encoding.NoSeq`, the shared control key | g2 | g2 |
+| `shared/MixNames.luau`, `shared/tests/mix_names.luau` | `Field.Seq`, `Attr.ack`, `Attr.Rev`, `Echo`, `Encoding.NoSeq`, the shared control key | g2 | g2 |
 | `shared/MixConfig.luau` | `Press.LocalHoldSeconds` removed | g2 | g2 |
 | `shared/MixPanelInputRules.luau`, `shared/tests/mix_panel_input.luau` | Hold removed | g2 | g2 |
 | `shared/DeckMath.luau`, `shared/tests/deck_math.luau` | `syncTempo` | g2 | g2 |
@@ -539,7 +551,9 @@ published change after the press.
 - **The echo:**
   - an echo at or past a press drops it and the merge is the published state;
   - an echo below a later press keeps that press;
-  - a refused press (the echo with no state change) rolls back to the published state;
+  - an echo ahead of its state (its `rev` past the published `Rev`) keeps PLAY, a loop and a jump until the state at that
+    `rev` lands, then the merge is that state;
+  - a refused press (the echo at the `Rev` already seen, no state change) rolls back to the published state at once;
   - a continuous value at or above `Parked` survives an echo past it, and goes when `Parked` passes;
   - an unsent value survives any echo;
   - `reset` drops everything;
@@ -555,12 +569,13 @@ published change after the press.
 - **`mix_state.luau`:** `seq` required on every MixDecks verb (a whole number from 1); the line's verbs carry none; a refused
   shape still yields its `seq` for the echo.
 - **`mix_decks.luau` (server):**
-  - an accepted press publishes the state and `Ack_<userId>` in one `publish` call;
-  - each refusal exit in `run` (`:294-336`) and a parse refusal with a readable `seq` publishes `Ack` alone;
-  - a parked continuous value sets `Parked`, and the drain clears it;
+  - an accepted press publishes the state, then the raised `Rev` and the echo at it;
+  - each refusal exit in `run` (`:294-336`) and a parse refusal with a readable `seq` publishes the echo alone, at the `Rev`
+    already published;
+  - a parked continuous value sets the echo's `parked`, and the drain clears it;
   - two controls in one frame both apply at once, with no drain (the per-control limit);
   - an accepted press calls `sampled` before the next tick;
-  - `forget` unpublishes both attributes.
+  - `forget` unpublishes the echo.
 - **`mix_show_deck_feed.luau` and `mix_show_deck.luau`:**
   - a feed seeded from a published switch keeps it, Showing or Pending, exactly as the server's would;
   - a PAUSE of the lit deck in the merged state switches at once (Lost);

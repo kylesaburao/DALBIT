@@ -3,7 +3,7 @@
 -- server publishes (DalbitMix/MixDecks.luau and MixDecksRequests over a fake Env): each press or value goes through
 -- MixLocal.press or set and stamp, then the stamped request through the server's own request path, and the state the server
 -- publishes equals the local merge at the press, for every deck verb, the channel controls and the crossfader. The server's
--- echo (Attr.ack, Attr.parked) then settles the press and the merge is the published state. A press older than
+-- echo (Attr.ack, MixNames.Echo, at the published Attr.Rev) then settles the press and the merge is the published state. A press older than
 -- Press.WindowSeconds at the server takes the receipt time instead; its echo hands the deck back to the published state. Every
 -- number is read from MixConfig. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitMix/tests/mix_local_reconcile.luau
@@ -169,9 +169,9 @@ local function differs(a: MixState.MixState, b: MixState.MixState): string?
 	return nil
 end
 local function echo(r: Rig): boolean
-	local ack, parked = r.attrs[Attr.ack(DJ.UserId)], r.attrs[Attr.parked(DJ.UserId)]
-	expect(type(ack) == "number" and type(parked) == "number", "the server published no echo")
-	return MixLocal.echo(r.l, ack :: number, parked :: number)
+	local echoed, rev = MixNames.Echo.decode(r.attrs[Attr.ack(DJ.UserId)]), r.attrs[Attr.Rev]
+	expect(echoed ~= nil and type(rev) == "number", "the server published no echo or revision")
+	return MixLocal.echo(r.l, echoed :: MixNames.Echo, rev :: number)
 end
 
 -- the control key of a continuous value's request
@@ -293,7 +293,8 @@ test(
 		)
 		echo(r)
 		expect(differs(MixLocal.merge(r.l, served, r.ctx, r.clock.now), served) == nil, "the echo did not hand back")
-		expect(r.attrs[Attr.parked(DJ.UserId)] == Encoding.NoSeq, "a press was parked")
+		local echoed = MixNames.Echo.decode(r.attrs[Attr.ack(DJ.UserId)])
+		expect(echoed ~= nil and echoed.parked == Encoding.NoSeq, "a press was parked")
 	end
 )
 

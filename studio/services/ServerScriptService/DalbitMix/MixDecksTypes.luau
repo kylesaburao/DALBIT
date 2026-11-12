@@ -83,7 +83,8 @@ export type Core<P> = {
 	people: { [number]: P },
 	locked: { [number]: boolean }, -- players locked ReadOnly (MixNames.Lock): every request refused
 	pending: { [string]: Pending<P> }, -- by MixNames.controlKey
-	acks: { [number]: number }, -- per player: the Seq of the latest request handled (published as MixNames.Attr.ack)
+	acks: { [number]: number }, -- per player: the Seq of the latest request handled (published in MixNames.Attr.ack's echo)
+	rev: number, -- the state's revision (MixNames.Attr.Rev): raised by each flush that changes a state or flag key, never lowered
 	judge: MixJudge.Judge,
 	louderNext: MixNames.DeckId?, -- the louder deck the levels read now, while it differs from state.louder (nil: none audible)
 	louderSince: number?, -- since when the levels have read louderNext; nil while they read state.louder
