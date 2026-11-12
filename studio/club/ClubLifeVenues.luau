@@ -59,6 +59,7 @@ local function stateOf(entry: Venue.Entry, seatZone: { string }): (S?, string?)
 	local geo = Geo.new({
 		Kit = Kit,
 		Plan = D.Plan,
+		BuildingFrame = D.BuildingFrame,
 		ClubSpots = ClubSpots,
 		HouseRules = D.HouseRules,
 		keys = venue.keys,

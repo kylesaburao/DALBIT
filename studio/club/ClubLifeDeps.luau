@@ -31,6 +31,8 @@
 --                                                    -- crowd level attributes)
 --   ClubLifeDeps.Transport                           -- ReplicatedStorage.DalbitSound.Transport
 --   ClubLifeDeps.BuildNames                          -- ServerStorage.DalbitBuild.BuildNames (a swing door's attributes)
+--   ClubLifeDeps.BuildingFrame                       -- ServerStorage.DalbitBuild.BuildingFrame (the Building's frame's
+--                                                    -- conversions, over Kit.Building)
 --   ClubLifeDeps.NpcBody, .NpcWalk, .Claims, .HouseRules, .ClubSpots, .SeatGroups, .Clubbers
 --                                                    -- ServerScriptService.DalbitNpcs'
 --   ClubLifeDeps.LifeState                           -- ServerScriptService.DalbitNpcs.LifeState, read only: the doors
@@ -65,6 +67,7 @@ local M = Names.Module
 type Kit = typeof(require(ServerStorage.DalbitBuild.Kit))
 type Plan = typeof(require(ServerStorage.DalbitBuild.Plan))
 type BuildNames = typeof(require(ServerStorage.DalbitBuild.BuildNames))
+type BuildingFrame = typeof(require(ServerStorage.DalbitBuild.BuildingFrame))
 type ClubNames = typeof(require(ReplicatedStorage.DalbitClub.ClubNames))
 type ClubCues = typeof(require(ReplicatedStorage.DalbitClub.ClubCues))
 type CueMaps = typeof(require(ReplicatedStorage.DalbitClub.CueMaps))
@@ -95,6 +98,7 @@ local DalbitBuild = ServerStorage:WaitForChild(M.DalbitBuild)
 local Kit = require(DalbitBuild:WaitForChild(M.Kit)) :: Kit
 local Plan = require(DalbitBuild:WaitForChild(M.Plan)) :: Plan
 local BuildNames = require(DalbitBuild:WaitForChild(M.BuildNames)) :: BuildNames
+local BuildingFrame = require(DalbitBuild:WaitForChild(M.BuildingFrame)) :: BuildingFrame
 local ClubLooks = require("./ClubLooks")
 local EventLooks = require("./EventLooks")
 local B2B = require("./B2B")
@@ -251,6 +255,7 @@ return table.freeze({
 	Kit = Kit,
 	Plan = Plan,
 	BuildNames = BuildNames,
+	BuildingFrame = BuildingFrame,
 	ClubLooks = ClubLooks,
 	EventLooks = EventLooks,
 	B2B = B2B,

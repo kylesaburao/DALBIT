@@ -50,6 +50,7 @@ local HazeSwell = require("../client/HazeSwell")
 local RoomBus = require("../client/RoomBus")
 local RigFamilies = require("../client/RigFamilies")
 local BuildNames = require("../../build/BuildNames")
+local BuildingFrame = require("../../build/BuildingFrame")
 local PlaceNames = require("../../build/PlaceNames")
 local VenueNames = require("../client/VenueNames")
 local PreparedTracks = require("../client/PreparedTracks")
@@ -546,6 +547,8 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		-- the build's names (ClubRig reads the rig's parts and attributes by BuildNames.Rig)
 		local shared = new("Folder", "DalbitShared", rs)
 		data[new("ModuleScript", "BuildNames", shared)].module = BuildNames
+		-- the building frame (RigClub's and ClubRigFixtures' plan angles: world directions in the plate's terms)
+		data[new("ModuleScript", "BuildingFrame", shared)].module = BuildingFrame
 		-- the place's names (RaveRig finds a venue's Plan module in the shared folder PlaceNames.Shared names)
 		data[new("ModuleScript", "PlaceNames", shared)].module = PlaceNames
 		-- Kit and Plan (RaveRig reads Kit.ClubLife.Show.Heads and .Families; with opts.kit, that Kit in place of the repo's
