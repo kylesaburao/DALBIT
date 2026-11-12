@@ -419,6 +419,8 @@ local function estimate(text: string, px: number): number
 	return HudLayout.estimateWidth(text, px, D.TextAdvanceEstimate)
 end
 
+-- item 188.1: SAVING OFF has its own slot and the track's region is exactly the room it leaves, so a drawn track wider
+-- than its estimate scrolls in its clip rather than reaching SAVING OFF
 test("R3-1: the compact header (words, track, SAVING OFF) stays inside the panel across the size matrix", function()
 	local spacing = MoonLayout.trackSpacing(MODE.Compact, V, D)
 	local texts: { number } = {}
@@ -452,7 +454,10 @@ test("R3-1: the compact header (words, track, SAVING OFF) stays inside the panel
 				+ V.CompactHeaderGap
 				+ fit.track
 				+ (if savingW > 0 then V.CompactHeaderGap + savingW else 0)
-			assert(used <= room, string.format("%s: the header takes %.1f of %.1f px", what, used, room))
+			assert(
+				math.abs(used - room) < 1e-6,
+				string.format("%s: the header takes %.1f of %.1f px, not the whole room", what, used, room)
+			)
 			local natural = MoonLayout.trackWidth(texts, D.TargetHeight, spacing, fit.padX)
 			assert(
 				fit.scrolls or natural <= fit.track,

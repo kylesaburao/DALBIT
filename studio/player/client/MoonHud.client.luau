@@ -142,6 +142,7 @@ local TAB = MoonNames.Tab
 -- the properties and classes this script watches and checks
 local PROPS = table.freeze({
 	AbsoluteSize = "AbsoluteSize",
+	Visible = "Visible",
 	AbsoluteContentSize = "AbsoluteContentSize",
 	ViewportSize = "ViewportSize",
 	CurrentCamera = "CurrentCamera",
@@ -302,8 +303,10 @@ end
 for _, c in EdgeSlot.watch(player, D.EdgePresence, placeAll, D.EdgeJumpAttribute, D.EdgeCoverAttribute) do
 	table.insert(connections, c)
 end
+-- a watched instance's size, or its showing (SAVING OFF's slot coming or going), calls for a new layout
 for _, gui in panel.watched do
 	table.insert(connections, gui:GetPropertyChangedSignal(PROPS.AbsoluteSize):Connect(placeAll))
+	table.insert(connections, gui:GetPropertyChangedSignal(PROPS.Visible):Connect(placeAll))
 end
 -- a shown box's rows changing its size, as far as its sizing reads it
 for _, box in panel.tabBoxes do
