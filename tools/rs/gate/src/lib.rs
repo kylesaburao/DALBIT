@@ -1,14 +1,17 @@
 //! The code-quality gate (docs/ops/rules.md "Code quality"; docs/ops/gates.md "Code quality"): a per-file ratchet over
-//! every Luau file Rojo serves, run as `tools/rs/bin/code_quality`. It is `studio/gates/tests/code_quality_test.py`
-//! ported whole, with the two speed changes the user approved (gates.md "The fast gate"): incremental, cached
-//! analysis, and one pass per landing. Its checks, counts, thresholds, file list, ratchet, baseline file and format,
+//! every Luau file Rojo serves but the vendored Fusion, run as `tools/rs/bin/code_quality`. It is
+//! `studio/gates/tests/code_quality_test.py` ported whole, with the two speed changes the user approved (gates.md "The
+//! fast gate"): incremental, cached analysis, and one pass per landing. Its checks, counts, thresholds, file list
+//! (less the vendor folder the user left out, [`scope::EXCLUDED_PREFIXES`]), ratchet, baseline file and format,
 //! messages, exit codes and modes are the Python's, byte for byte (`tests/selftest.expected` is the Python's
 //! `--self-test` output); this header is their contract.
 //!
 //! # The checks
 //!
 //! Scope ([`scope`]): every `.luau` file under `studio/` that git tracks, except a path with a `tests` directory
-//! segment (Rojo ignores those). The baseline, [`baseline::BASELINE`], records per file ([`record`]):
+//! segment (Rojo ignores those) and a path under a folder of [`scope::EXCLUDED_PREFIXES`] (the vendored Fusion UI
+//! framework, never edited by us: brief 61 item 184). The baseline, [`baseline::BASELINE`], records per file
+//! ([`record`]):
 //! - `strict`: the file starts with `--!strict` on its first line (a BOM or a blank line before it doesn't count);
 //! - `literals`: literal-string name accesses: `GetAttribute`, `SetAttribute`, `GetAttributeChangedSignal`,
 //!   `WaitForChild`, `FindFirstChild`, `FindFirstChildOfClass` and the CollectionService tag calls (`GetTagged`,
