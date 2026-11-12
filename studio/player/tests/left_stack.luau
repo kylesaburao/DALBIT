@@ -1,6 +1,6 @@
 --!strict
 -- Offline layout test of the left-edge cards (studio/player/client/LeftStackRules.luau, brief 61 item 149) on Kit's own
--- Kit.Display: the hall DJ line's strip and turn cards stand at the left edge under the chat window, clear of it and of the
+-- Kit.Display: the hall DJ line's cards stand at the left edge under the chat window, clear of it and of the
 -- topbar, and never reach the screen's centre column, at every size of the screen-size matrix (docs/ops/ui-loop.md stage 2
 -- metric 1, and the 1000 x 585 and 1510 x 855 windows) with worst-case words (20-character names, docs/ops/ui-loop.md metric
 -- 2). The cards are MixLineView.model's rows; a part's width is HudLayout.estimateWidth at Kit.Display.TextAdvanceEstimate (a
@@ -75,12 +75,10 @@ local function longestWord(): string
 	return longest
 end
 
--- the worst-case cards with 20-character names: every row the model gives at once, and with `alternates` also the vote's
--- strip and the call-up's line, which take the strip's and the line's places
+-- the worst-case cards with 20-character names: every row the model gives at once, and with `alternates` also the voter's
+-- vote card and the call-up's line, which take the vote card's and the line's places
 local function worstRows(alternates: boolean?): { MixLineView.Row }
 	local strip: MixLineView.Strip = {
-		onDecks = string.format(Words.OnTheDecks, NAME),
-		next = string.format(Words.NextInLine, NAME, 99),
 		canSkip = true,
 		voteText = nil,
 		voteEndsAt = nil,
@@ -104,13 +102,13 @@ local function worstRows(alternates: boolean?): { MixLineView.Row }
 	if alternates ~= true then
 		return rows
 	end
-	-- the vote's row and the call-up's, which replace the strip's and the line's
+	-- the voter's vote card and the call-up's line, which replace the SKIP DJ card and the waiting line
 	local voteStrip = table.clone(strip)
 	voteStrip.voteText, voteStrip.voteEndsAt = string.format(Words.VoteTally, 99, 99), LATER
 	local voter = table.clone(mine)
 	voter.canVote = true
 	for _, row in MixLineView.model(voteStrip, voter, NOW, true).rows do
-		if row.id == MixLineView.RowId.Strip then
+		if row.id == MixLineView.RowId.Vote then
 			table.insert(rows, row)
 		end
 	end
@@ -262,16 +260,16 @@ test("kept: a card never gets shorter while the stack is up, whatever its words 
 	expect(LeftStackRules.kept(look, nil) == look, "nothing kept yet: the height the parts need")
 	expect(LeftStackRules.kept(look, look + 52) == look + 52, "a taller kept height stays")
 	expect(LeftStackRules.kept(look + 52, look) == look + 52, "a card that grows keeps its new height")
-	-- the strip at the 667 x 375 room: ON THE DECKS with 20-character names (wraps), a clock ticking at a line's edge, a vote,
-	-- a result and the kept place (a Spacer: the one-line look); its kept height never falls, so no card under it rises
+	-- a card at the 667 x 375 room: B2B WITH a 20-character name (wraps), a clock ticking at a line's edge, a vote and a
+	-- result (the one-line look); its kept height never falls, so no card under it rises
 	local s = scaleOf(375)
 	local room = LeftStackRules.room(667, L, s) / s
 	local inner = room - 2 * R.StripPaddingX
 	local name = string.rep("W", 20)
-	local onDecks =
-		{ HudLayout.estimateWidth(string.format(Words.OnTheDecks, name), D.ChipTextSize, D.TextAdvanceEstimate) }
+	local invite =
+		{ HudLayout.estimateWidth(string.format(Words.B2bWith, name), D.ChipTextSize, D.TextAdvanceEstimate) }
 	local steps: { { number } } = {
-		onDecks,
+		invite,
 		{ inner - 30, R.SectionGap },
 		{ inner - 30, 0 },
 		{ 60, 40, 30, 30 },
@@ -280,10 +278,10 @@ test("kept: a card never gets shorter while the stack is up, whatever its words 
 	local kept: number? = nil
 	for i, parts in steps do
 		local h = LeftStackRules.kept(LeftStackRules.row(parts, room, R).h, kept)
-		expect(kept == nil or h >= kept, "step " .. i .. " shortened the strip")
+		expect(kept == nil or h >= kept, "step " .. i .. " shortened the card")
 		kept = h
 	end
-	expect(LeftStackRules.kept(look, kept) == kept, "the kept place is as tall as the strip was")
+	expect(LeftStackRules.kept(look, kept) == kept, "a one-line card keeps the height the card had")
 end)
 
 test("yield: the cards step aside while an open panel's box overlaps theirs, not for one beside them", function()
@@ -299,7 +297,8 @@ test("top: the status pills keep the Top column; the DJ cards are the Left colum
 	expect(columns[TopStackRules.Slot.Dj] == TopStackRules.Column.Left, "the DJ cards are not on the left")
 end)
 
--- the shortest player name (in wide capitals) whose ON THE DECKS strip, with NEXT and SKIP DJ, wraps on a w x h screen
+-- the shortest player name (in wide capitals) whose B2B invite card, with ACCEPT, DECLINE and its clock, wraps on a w x h
+-- screen
 local function wrapsAt(w: number, h: number): number
 	local s = scaleOf(h)
 	local room = LeftStackRules.room(w, L, s) / s
@@ -307,16 +306,19 @@ local function wrapsAt(w: number, h: number): number
 		local name = string.rep("W", n)
 		local rows = MixLineView.model(
 			{
-				onDecks = string.format(Words.OnTheDecks, name),
-				next = string.format(Words.NextInLine, name, 9),
-				canSkip = true,
+				canSkip = false,
 				voteText = nil,
 				voteEndsAt = nil,
 				result = nil,
 				resultEndsAt = nil,
 				played = nil,
 			},
-			MixLineView.mineOf(function(): unknown
+			MixLineView.mineOf(function(attribute: string): unknown
+				if attribute == MixLineNames.Mine.Invite then
+					return name
+				elseif attribute == MixLineNames.Mine.InviteEndsAt then
+					return LATER
+				end
 				return nil
 			end),
 			NOW,
@@ -330,7 +332,7 @@ local function wrapsAt(w: number, h: number): number
 end
 
 -- the numbers each matrix size gives, for the report: scale, the room (screen px), the centre column, the lines of each card
--- shown at once (strip, line, invite, set, notice) and their stack's height (screen px)
+-- shown at once (line, invite, set, vote, notice) and their stack's height (screen px)
 for _, size in MATRIX do
 	local s = scaleOf(size[2])
 	local left, right = LeftStackRules.centreColumn(size[1], L, s)
@@ -343,7 +345,7 @@ for _, size in MATRIX do
 	end
 	print(
 		string.format(
-			"INFO %dx%d s %.3f x %.1f room %.1f centre %.1f..%.1f lines %s stack %.1f of %d px strip wraps at %s",
+			"INFO %dx%d s %.3f x %.1f room %.1f centre %.1f..%.1f lines %s stack %.1f of %d px invite wraps at %s",
 			size[1],
 			size[2],
 			s,

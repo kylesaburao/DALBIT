@@ -1,0 +1,317 @@
+--!strict
+-- Offline layout test: nothing of the HUD draws over the open hall DJ panel (brief 61 item 155), on Kit's own Kit.Display, at
+-- every size of the screen-size matrix (docs/ops/ui-loop.md metric 1, with the 1510 x 855 and 1000 x 585 MacBook windows and
+-- the 844 x 390 phone) with a mouse and with touch. The panel's rect is MixPanelLayout's (every tab in the tabs mode). The
+-- HUD's rects: the top-centre stack (the ON SHIFT pill, the work goal and work line, the FIRST NIGHT pill: TopStackRules,
+-- each pill at least as wide as it is tall, as a fully round pill is), the left cards (the DJ line's worst-case cards placed
+-- by LeftStackRules under the chat window the panel keeps, MixPanelLayout's Chat region), and the right-edge discs
+-- (EdgeSlot, every disc that comes and goes present; the DECKS disc only while the panel draws none of its own). A stack
+-- hidden while the panel is open (TopStackRules.hidden with the open panel the DECKS disc's) or a card stack that steps
+-- aside (LeftStackRules.yields) has no rect. The HUD's GUIs stand under the topbar's inset (Kit.MoonPanel.TopbarReference,
+-- the boards' topbar), the panel's GUI over the whole screen. The tools' hotbar is not checked here: its hide under the DJ
+-- panel is inline in Hotbar.client (no pure rule a test can drive). Each test names the failure it catches. Run from the
+-- repo root:
+--     python3 studio/gates/luau_bundle.py studio/player/tests/dj_panel_clear.luau kit studio/npc/tests/kit.luau
+-- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau). It prints one line per test and the totals;
+-- it exits with an error when a test fails.
+local Kit = require("./kit_arg").load(...)
+local EdgeSlot = require("../client/EdgeSlot")
+local HudLayout = require("../client/HudLayout")
+local LeftStackRules = require("../client/LeftStackRules")
+local MixLineNames = require("../../services/ReplicatedStorage/DalbitMix/MixLineNames")
+local MixLineView = require("../../services/ReplicatedStorage/DalbitMix/MixLineView")
+local MixNames = require("../../services/ReplicatedStorage/DalbitMix/MixNames")
+local MixPanelLayout = require("../../services/ReplicatedStorage/DalbitMix/MixPanelLayout")
+local MixPanelNames = require("../../services/ReplicatedStorage/DalbitMix/MixPanelNames")
+local SettingsRules = require("../client/SettingsRules")
+local TopStackRules = require("../client/TopStackRules")
+
+local passed, failed = 0, 0
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn :: () -> any)
+	if ok then
+		passed += 1
+		print("PASS " .. name)
+	else
+		failed += 1
+		print("FAIL " .. name .. ": " .. tostring(err))
+	end
+end
+
+type Rect = { x: number, y: number, w: number, h: number }
+type Hud = { name: string, rect: Rect }
+
+local D = Kit.Display
+local Element, Tab, Mode, InputKind =
+	MixPanelNames.Element, MixPanelNames.Tab, MixPanelNames.Mode, MixPanelNames.InputKind
+local Words, LineState, PartKind = MixNames.Words, MixNames.LineState, MixLineView.PartKind
+local INSET = Kit.MoonPanel.TopbarReference
+local L: LeftStackRules.Spacing =
+	{ ScreenMargin = D.ScreenMargin, RowGap = D.RowGap, ButtonSize = D.ButtonSize, ButtonGap = D.ButtonGap }
+local R: LeftStackRules.RowSpacing =
+	{ StripPaddingX = D.StripPaddingX, SectionGap = D.SectionGap, RowGap = D.RowGap, ChipHeight = D.ChipHeight }
+local T: TopStackRules.Spacing = { ScreenMargin = D.ScreenMargin, ChipHeight = D.ChipHeight, RowGap = D.RowGap }
+local EDGE: EdgeSlot.Spacing =
+	{ ScreenMargin = D.ScreenMargin, ButtonSize = D.ButtonSize, ButtonGap = D.ButtonGap, RowGap = D.RowGap }
+
+-- the screen-size matrix (docs/ops/ui-loop.md), viewport px
+local MATRIX: { { number } } = {
+	{ 1920, 1080 },
+	{ 1510, 855 },
+	{ 1366, 768 },
+	{ 1280, 600 },
+	{ 1024, 768 },
+	{ 1000, 585 },
+	{ 844, 390 },
+	{ 667, 375 },
+}
+local KINDS = { InputKind.Mouse, InputKind.Touch }
+local TABS = { Tab.DeckA, Tab.Mixer, Tab.DeckB }
+local NAME = string.rep("W", 20) -- a 20-character player name, wide capitals (ui-loop metric 2)
+local NOW = 1000
+local LATER = NOW + 30
+
+local function scaleOf(h: number): number
+	return SettingsRules.scale(h, {
+		ReferenceHeight = D.ReferenceHeight,
+		MinScale = D.MinScale,
+		MaxScale = D.MaxScale,
+		ScreenMargin = D.ScreenMargin,
+		ButtonGap = D.ButtonGap,
+	})
+end
+
+local function meets(a: Rect, b: Rect): boolean
+	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
+end
+
+-- a GUI box under the topbar's inset as screen px
+local function onScreen(box: Rect): Rect
+	return { x = box.x, y = box.y + INSET, w = box.w, h = box.h }
+end
+
+-- ---------------------------------------------------------------- the top-centre stack
+
+-- a pill's height before the HUD scale: one ChipHeight row inside a RowGap inset and a RingWidth edge
+local PILL_H = D.ChipHeight + 2 * (D.RowGap + D.RingWidth)
+
+local function topStack(w: number, s: number, hidden: boolean): { Hud }
+	if hidden then
+		return {}
+	end
+	local rows: { [string]: TopStackRules.Row } = {}
+	for _, slot in TopStackRules.Order do
+		if TopStackRules.ColumnOf[slot] == TopStackRules.Column.Top then
+			rows[slot] = { visible = true, height = PILL_H * s }
+		end
+	end
+	local tops =
+		TopStackRules.tops(rows, { [TopStackRules.Column.Top] = TopStackRules.firstTop(T, s) }, TopStackRules.gap(T, s))
+	local out: { Hud } = {}
+	for slot, top in tops do
+		local h = rows[slot].height
+		table.insert(out, { name = "top " .. slot, rect = onScreen({ x = (w - h) / 2, y = top, w = h, h = h }) })
+	end
+	return out
+end
+
+-- ---------------------------------------------------------------- the left cards
+
+-- every card the line shows at once, worst-case words, with the vote's row for a voter
+local function worstRows(): { MixLineView.Row }
+	local strip: MixLineView.Strip = {
+		canSkip = true,
+		voteText = nil,
+		voteEndsAt = nil,
+		result = nil,
+		resultEndsAt = nil,
+		played = nil,
+	}
+	local mine: MixLineView.Mine = {
+		state = LineState.Waiting,
+		place = string.format(Words.YourPlace, "99TH"),
+		action = MixLineNames.Action.Leave,
+		calledEndsAt = nil,
+		canVote = false,
+		invite = NAME,
+		inviteEndsAt = LATER,
+		notice = Words.LeaveLine,
+		setWord = Words.GreatSet,
+		setWordEndsAt = LATER,
+	}
+	return MixLineView.model(strip, mine, NOW, true).rows
+end
+
+local function widths(row: MixLineView.Row): { number }
+	local out: { number } = {}
+	for _, part in row.parts do
+		local w = HudLayout.estimateWidth(part.text, D.ChipTextSize, D.TextAdvanceEstimate)
+		if part.kind == PartKind.Button then
+			w += 2 * D.ChipPaddingX
+		end
+		table.insert(out, w)
+	end
+	return out
+end
+
+local function leftCards(w: number, s: number, panel: MixPanelLayout.Result, hidden: boolean): { Hud }
+	if hidden then
+		return {}
+	end
+	local chatEntry = panel.elements[Element.Chat]
+	local chat: LeftStackRules.Box? = nil
+	if chatEntry ~= nil then
+		local c = chatEntry.rect
+		chat = { x = c.x, y = c.y - INSET, w = c.w, h = c.h }
+	end
+	local x, y = LeftStackRules.x(L, s), LeftStackRules.firstTop(chat, L, s)
+	local room = LeftStackRules.room(w, L, s) / s
+	local boxes: { Rect } = {}
+	local all: Rect? = nil
+	for _, row in worstRows() do
+		local box = LeftStackRules.row(widths(row), room, R)
+		local placed = { x = x, y = y, w = box.w * s, h = box.h * s }
+		table.insert(boxes, placed)
+		all = if all == nil
+			then placed
+			else {
+				x = all.x,
+				y = all.y,
+				w = math.max(all.w, placed.w),
+				h = placed.y + placed.h - all.y,
+			}
+		y += (box.h + D.RowGap) * s
+	end
+	local p = panel.panel
+	if all == nil or LeftStackRules.yields({ x = p.x, y = p.y - INSET, w = p.w, h = p.h }, all) then
+		return {}
+	end
+	local out: { Hud } = {}
+	for i, box in boxes do
+		table.insert(out, { name = "left card " .. i, rect = onScreen(box) })
+	end
+	return out
+end
+
+-- ---------------------------------------------------------------- the right-edge discs
+
+local function discs(h: number, s: number, panel: MixPanelLayout.Result): { Hud }
+	local shown: { [string]: boolean } = {}
+	for disc in EdgeSlot.presence(D.EdgePresence) do
+		shown[disc] = true
+	end
+	shown[D.EdgeDecks] = panel.elements[Element.DecksDisc] == nil
+	local guiH = h - INSET
+	local w = 0 -- the slots are placed from the right edge; the caller shifts them
+	local out: { Hud } = {}
+	for _, name in string.split(D.EdgeButtons, ",") do
+		if shown[name] ~= false then
+			local slot = EdgeSlot.place(D.EdgeButtons, name, shown, guiH, s, EDGE)
+			if slot ~= nil then
+				table.insert(out, {
+					name = "disc " .. name,
+					rect = onScreen({
+						x = w - slot.inset - slot.size,
+						y = guiH / 2 - slot.rise - slot.size / 2,
+						w = slot.size,
+						h = slot.size,
+					}),
+				})
+			end
+		end
+	end
+	return out
+end
+
+-- ---------------------------------------------------------------- the cases
+
+type Case = { label: string, w: number, h: number, panel: MixPanelLayout.Result }
+
+local function eachCase(fn: (case: Case) -> ())
+	for _, size in MATRIX do
+		local w, h = size[1], size[2]
+		for _, kind in KINDS do
+			for _, tab in TABS do
+				local result = MixPanelLayout.compute({
+					viewport = { w = w, h = h },
+					kind = kind,
+					display = D,
+					open = true,
+					tab = tab,
+					moreOpen = false,
+				})
+				fn({ label = string.format("%dx%d %s %s", w, h, kind, tab), w = w, h = h, panel = result })
+				if result.mode ~= Mode.Tabs then
+					break
+				end
+			end
+		end
+	end
+end
+
+-- the HUD's rects of each group on a case's screen, with the DJ panel open
+type Group = { name: string, huds: (case: Case, s: number, hidden: boolean) -> { Hud } }
+local GROUPS: { Group } = {
+	{
+		name = "the top-centre stack",
+		huds = function(case, s, hidden)
+			return topStack(case.w, s, hidden)
+		end,
+	},
+	{
+		name = "the left cards",
+		huds = function(case, s, hidden)
+			return leftCards(case.w, s, case.panel, hidden)
+		end,
+	},
+	{
+		name = "the right-edge discs",
+		huds = function(case, s)
+			local out: { Hud } = {}
+			for _, hud in discs(case.h, s, case.panel) do
+				local r = hud.rect
+				table.insert(out, { name = hud.name, rect = { x = case.w + r.x, y = r.y, w = r.w, h = r.h } })
+			end
+			return out
+		end,
+	},
+}
+
+for _, group in GROUPS do
+	test("clear: no element of " .. group.name .. " meets the open DJ panel at any matrix size", function()
+		local hits: { string } = {}
+		eachCase(function(case)
+			local p = case.panel.panel
+			local hidden = TopStackRules.hidden(false, D.EdgeDecks, D.EdgeDecks)
+			for _, hud in group.huds(case, scaleOf(case.h), hidden) do
+				if meets(hud.rect, p) then
+					local r = hud.rect
+					table.insert(
+						hits,
+						string.format(
+							"%s: %s (%.0f,%.0f %.0fx%.0f) meets the panel (%.0f,%.0f %.0fx%.0f)",
+							case.label,
+							hud.name,
+							r.x,
+							r.y,
+							r.w,
+							r.h,
+							p.x,
+							p.y,
+							p.w,
+							p.h
+						)
+					)
+				end
+			end
+		end)
+		if #hits > 0 then
+			error(#hits .. " overlaps:\n  " .. table.concat(hits, "\n  "))
+		end
+	end)
+end
+
+print(string.format("%d passed, %d failed", passed, failed))
+if failed > 0 then
+	error("dj_panel_clear: " .. failed .. " failed")
+end

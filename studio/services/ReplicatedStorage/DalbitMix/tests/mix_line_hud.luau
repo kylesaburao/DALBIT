@@ -74,11 +74,11 @@ local function buttonOf(row: MixLineView.Row?, verb: string): MixLineView.Part?
 end
 
 local STRANGER = mine({})
-local DECKS = strip({ [S.OnDecks] = "ON THE DECKS MINA", [S.Next] = "NEXT JOON +2", [S.CanSkip] = true })
+local DECKS = strip({ [S.CanSkip] = true }) -- a player DJs and a skip vote may start
 
 test("attributes of the wrong type are absent, so a stray attribute cannot put a number in a label", function()
-	local s = strip({ [S.OnDecks] = 5, [S.CanSkip] = "yes", [S.VoteEndsAt] = "soon" })
-	expect(s.onDecks == nil and s.canSkip == false and s.voteEndsAt == nil, "a wrong-typed value was read")
+	local s = strip({ [S.VoteText] = 5, [S.CanSkip] = "yes", [S.VoteEndsAt] = "soon" })
+	expect(s.voteText == nil and s.canSkip == false and s.voteEndsAt == nil, "a wrong-typed value was read")
 end)
 
 test("a stranger's prompt reads Join, an empty action word None, a known word its action", function()
@@ -95,9 +95,9 @@ test("the clock rounds up and splits minutes, so 0:24 shows for 23.2 s left and 
 	expect(MixLineView.clock(-3) == "0:00", "a past time must read 0:00")
 end)
 
-test("the hall strip shows who is on, who is next and SKIP DJ (a danger button that starts a vote)", function()
-	local row = rowOf(MixLineView.model(DECKS, STRANGER, NOW, true), RowId.Strip)
-	expect(same(words(row), { "ON THE DECKS MINA", "NEXT JOON +2", Words.SkipDj }), "strip words wrong")
+test("a listener's vote card is SKIP DJ alone (a danger button that starts a vote): no row names the DJ", function()
+	local row = rowOf(MixLineView.model(DECKS, STRANGER, NOW, true), RowId.Vote)
+	expect(same(words(row), { Words.SkipDj }), "vote card words wrong: " .. table.concat(words(row), "|"))
 	local skip = buttonOf(row, Verb.VoteStart)
 	expect(
 		skip ~= nil and skip.role == PartRole.Danger and skip.kind == PartKind.Button,
@@ -106,27 +106,23 @@ test("the hall strip shows who is on, who is next and SKIP DJ (a danger button t
 end)
 
 test("no SKIP DJ when a vote may not start, and none for the DJ or guest who would be voted on", function()
-	local closed = strip({ [S.OnDecks] = "ON THE DECKS MINA", [S.CanSkip] = false })
-	expect(
-		buttonOf(rowOf(MixLineView.model(closed, STRANGER, NOW, true), RowId.Strip), Verb.VoteStart) == nil,
-		"SKIP DJ shown while closed"
-	)
+	local closed = strip({ [S.CanSkip] = false })
+	expect(rowOf(MixLineView.model(closed, STRANGER, NOW, true), RowId.Vote) == nil, "a vote card shown while closed")
 	local players: { string } = { LineState.OnDecks, LineState.Guest }
 	for _, state in players do
-		local row = rowOf(MixLineView.model(DECKS, mine({ [M.State] = state }), NOW, true), RowId.Strip)
-		expect(buttonOf(row, Verb.VoteStart) == nil, state .. " must not see SKIP DJ")
+		local row = rowOf(MixLineView.model(DECKS, mine({ [M.State] = state }), NOW, true), RowId.Vote)
+		expect(row == nil, state .. " must not see SKIP DJ")
 	end
 end)
 
-test("the strip is only for listeners in the hall and only while a player DJs", function()
-	expect(rowOf(MixLineView.model(DECKS, STRANGER, NOW, false), RowId.Strip) == nil, "strip shown outside the hall")
-	expect(rowOf(MixLineView.model(strip({}), STRANGER, NOW, true), RowId.Strip) == nil, "strip shown with nobody on")
+test("the vote card is only for listeners in the hall and only while it has something to say", function()
+	expect(rowOf(MixLineView.model(DECKS, STRANGER, NOW, false), RowId.Vote) == nil, "vote card shown outside the hall")
+	expect(rowOf(MixLineView.model(strip({}), STRANGER, NOW, true), RowId.Vote) == nil, "vote card shown with nothing")
 end)
 
 test("a voter sees SKIP DJ? YES NO and the clock; after voting the tally replaces the buttons", function()
-	local vote =
-		strip({ [S.OnDecks] = "ON THE DECKS MINA", [S.VoteText] = "YES 1 OF 3 NEEDED", [S.VoteEndsAt] = NOW + 23.2 })
-	local before = rowOf(MixLineView.model(vote, mine({ [M.CanVote] = true }), NOW, true), RowId.Strip)
+	local vote = strip({ [S.VoteText] = "YES 1 OF 3 NEEDED", [S.VoteEndsAt] = NOW + 23.2 })
+	local before = rowOf(MixLineView.model(vote, mine({ [M.CanVote] = true }), NOW, true), RowId.Vote)
 	expect(
 		same(words(before), { Words.SkipDj .. "?", Words.Yes, Words.No, "0:24" }),
 		"voter row wrong: " .. table.concat(words(before), "|")
@@ -134,22 +130,23 @@ test("a voter sees SKIP DJ? YES NO and the clock; after voting the tally replace
 	local yes, no = buttonOf(before, Verb.VoteYes), buttonOf(before, Verb.VoteNo)
 	expect(yes ~= nil and yes.role == PartRole.Danger, "YES must be danger")
 	expect(no ~= nil and no.role == PartRole.Secondary, "NO must be secondary")
-	local after = rowOf(MixLineView.model(vote, mine({ [M.CanVote] = false }), NOW, true), RowId.Strip)
+	local after = rowOf(MixLineView.model(vote, mine({ [M.CanVote] = false }), NOW, true), RowId.Vote)
 	expect(
 		same(words(after), { "YES 1 OF 3 NEEDED", "0:24" }) and buttonOf(after, Verb.VoteYes) == nil,
 		"a spent voter must see the tally only"
 	)
 end)
 
-test("a result shows for its window and then the strip returns to who is on", function()
-	local result =
-		strip({ [S.OnDecks] = "ON THE DECKS MINA", [S.Result] = Words.DjSkipped, [S.ResultEndsAt] = NOW + 3 })
+test("a result shows for its window and then the vote card returns to SKIP DJ, or goes", function()
+	local result = strip({ [S.CanSkip] = true, [S.Result] = Words.VoteFailed, [S.ResultEndsAt] = NOW + 3 })
 	expect(
-		same(words(rowOf(MixLineView.model(result, STRANGER, NOW, true), RowId.Strip)), { Words.DjSkipped }),
+		same(words(rowOf(MixLineView.model(result, STRANGER, NOW, true), RowId.Vote)), { Words.VoteFailed }),
 		"result not shown"
 	)
 	local late = MixLineView.model(result, STRANGER, NOW + 3, true)
-	expect(same(words(rowOf(late, RowId.Strip)), { "ON THE DECKS MINA" }), "an ended result must go")
+	expect(same(words(rowOf(late, RowId.Vote)), { Words.SkipDj }), "an ended result must go")
+	local skipped = strip({ [S.Result] = Words.DjSkipped, [S.ResultEndsAt] = NOW + 3 })
+	expect(rowOf(MixLineView.model(skipped, STRANGER, NOW + 3, true), RowId.Vote) == nil, "an ended skip left a card")
 end)
 
 test("a waiting player sees YOU ARE 3RD and LEAVE DJ LINE sending LeaveLine", function()
@@ -226,13 +223,12 @@ test("refreshAt is the next clock second, so the HUD redraws once a second and n
 		"next change must be the 9.4 to 9 boundary at +0.4 s, got " .. tostring(at)
 	)
 	expect(MixLineView.model(DECKS, STRANGER, NOW, true).refreshAt == nil, "a strip with no clock has no timed change")
-	local result = strip({ [S.OnDecks] = "X", [S.Result] = Words.VoteFailed, [S.ResultEndsAt] = NOW + 3 })
+	local result = strip({ [S.Result] = Words.VoteFailed, [S.ResultEndsAt] = NOW + 3 })
 	expect(MixLineView.model(result, STRANGER, NOW, true).refreshAt == NOW + 3, "a result must refresh at its end")
 end)
 
 test("every word the HUD draws is upper case and free of the middle dot", function()
-	local vote =
-		strip({ [S.OnDecks] = "ON THE DECKS MINA", [S.VoteText] = "YES 1 OF 3 NEEDED", [S.VoteEndsAt] = NOW + 20 })
+	local vote = strip({ [S.VoteText] = "YES 1 OF 3 NEEDED", [S.VoteEndsAt] = NOW + 20 })
 	local m = mine({
 		[M.CanVote] = true,
 		[M.State] = LineState.Waiting,
@@ -258,56 +254,56 @@ local function places(model: MixLineView.Model): { [string]: number }
 end
 
 test(
-	"the strip row keeps its place, drawn empty, while the stack shows any card, so a skip or the decks emptying moves no card",
+	"the vote card is the last card with buttons and the notice the last row, so a vote's coming and going moves no other card",
 	function()
 		local ends = NOW + MixConfig.Line.CallUpSeconds
 		local m = mine({
 			[M.State] = LineState.Waiting,
 			[M.Place] = "YOU ARE 3RD",
+			[M.Invite] = "MINA",
+			[M.InviteEndsAt] = ends,
 			[M.SetWord] = Words.SetDone,
 			[M.SetWordEndsAt] = ends,
+			[M.Notice] = Words.Unlock,
 		})
-		local before = places(MixLineView.model(DECKS, m, NOW, true))
-		local skipped = strip({ [S.Result] = Words.DjSkipped, [S.ResultEndsAt] = NOW + 3 })
+		local before = places(MixLineView.model(strip({}), m, NOW, true))
 		local cases: { [string]: MixLineView.Model } = {
-			["a skip result"] = MixLineView.model(skipped, m, NOW, true),
-			["the skip result's end with nobody on"] = MixLineView.model(skipped, m, NOW + 3, true),
-			["the decks emptying"] = MixLineView.model(strip({}), m, NOW, true),
+			["SKIP DJ"] = MixLineView.model(DECKS, m, NOW, true),
+			["a vote"] = MixLineView.model(
+				strip({ [S.VoteText] = "YES 1 OF 3 NEEDED", [S.VoteEndsAt] = NOW + 9 }),
+				m,
+				NOW,
+				true
+			),
+			["a skip result"] = MixLineView.model(
+				strip({ [S.Result] = Words.DjSkipped, [S.ResultEndsAt] = NOW + 3 }),
+				m,
+				NOW,
+				true
+			),
 		}
 		for what, model in cases do
 			local after = places(model)
-			for _, id in { RowId.Strip, RowId.Line, RowId.Set } do
+			expect(after[RowId.Vote] ~= nil, "no vote card on " .. what)
+			for _, id in { RowId.Line, RowId.Invite, RowId.Set } do
 				expect(after[id] == before[id], id .. " moved on " .. what)
 			end
+			expect(
+				after[RowId.Vote] == #model.rows - 1 and after[RowId.Notice] == #model.rows,
+				"order wrong on " .. what
+			)
 		end
-		local empty = rowOf(MixLineView.model(strip({}), m, NOW, true), RowId.Strip)
-		expect(
-			empty ~= nil and #empty.parts == 1 and empty.parts[1].kind == PartKind.Spacer and empty.parts[1].text == "",
-			"the reserved strip must be one Spacer part, so it keeps a row's height with no words"
-		)
 	end
 )
 
-test("the kept strip draws nothing (no fill, no stroke) and stands as tall as a filled strip", function()
-	local sizes: MixLineView.Sizes = { ChipHeight = 10, RowGap = 3 } -- the tests' own sizes, not Kit's: only the comparison matters
+test("every row has words: no row only keeps a place", function()
 	local m = mine({ [M.State] = LineState.Waiting, [M.Place] = "YOU ARE 3RD" })
-	local kept = rowOf(MixLineView.model(strip({}), m, NOW, true), RowId.Strip)
-	local filled = rowOf(MixLineView.model(DECKS, m, NOW, true), RowId.Strip)
-	expect(kept ~= nil and filled ~= nil, "both strips drawn")
-	local keptLook = MixLineView.rowLook(kept :: MixLineView.Row, sizes)
-	local filledLook = MixLineView.rowLook(filled :: MixLineView.Row, sizes)
-	expect(
-		not keptLook.plate and keptLook.transparency == 1,
-		"the kept strip must have no fill (BackgroundTransparency 1)"
-	)
-	expect(not keptLook.stroke, "the kept strip must have no stroke")
-	expect(keptLook.height == filledLook.height, "the kept strip must be as tall as a filled strip")
-	expect(
-		filledLook.plate and filledLook.stroke and filledLook.transparency == nil,
-		"a filled strip keeps its glass plate"
-	)
-	for _, part in (kept :: MixLineView.Row).parts do
-		expect(part.text == "", "the kept strip must draw no words")
+	for _, model in { MixLineView.model(strip({}), m, NOW, true), MixLineView.model(DECKS, m, NOW, true) } do
+		for _, row in model.rows do
+			for _, part in row.parts do
+				expect(part.text ~= "", row.id .. " has a part with no words")
+			end
+		end
 	end
 end)
 

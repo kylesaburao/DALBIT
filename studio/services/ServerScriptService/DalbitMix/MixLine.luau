@@ -132,7 +132,7 @@ local function publish(ctx: Ctx, now: number)
 		end
 		mine[id] = view
 	end
-	local strip = MixLineView.strip(ctx.line, now, deps.nameOf, ctx.result)
+	local strip = MixLineView.strip(ctx.line, now, ctx.result)
 	if #ctx.played > 0 then
 		strip.played = table.concat(ctx.played, MixLineNames.Encoding.PlayedSeparator)
 	end

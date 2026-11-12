@@ -24,7 +24,7 @@ Scope: the hall booth only (item 60). ECLIPSE keeps today's DECKS. Everything he
 **Role lock.** Checked at join through `WorkAccess.may`, unchanged: 2,500 MOON or the DJ PASS. Staff bypass it, and a saved Dj shift keeps the role. A locked player sees the chip's UNLOCK row.
 
 **Waiting.**
-- You join at the back, and your strip reads YOU ARE 3RD.
+- You join at the back, and your card reads YOU ARE 3RD.
 - The same prompt then reads LEAVE DJ LINE.
 - The line has no cap.
 
@@ -188,14 +188,15 @@ GOOD SET and GREAT SET both bump `greatSets` through `ProfileApi.bump` ("good se
 **What they hear.** The mix, through the hall's emitters and the `MusicRooms` fader. It is level-matched to today's hall music and fades into the dining rooms and down the stair exactly as now. Nobody hears PHONES or a preview with its channel down.
 
 **What they see.**
-- A one-row strip at the top edge (`EdgeSlot`), shown while the listener is in the hall and a player is DJing: ON THE DECKS MINA, then NEXT JOON +2, then SKIP DJ when a vote may start.
+- Nothing on screen names the DJ (brief 61 item 155). While a player is DJing, a listener in the hall sees a vote card among the line's cards at the left edge, under the chat window (item 149): SKIP DJ when a vote may start. It is the last card with buttons, so its coming and going moves no other card.
+- While the DJ's own panel is open, the top-centre pills (ON SHIFT, its work goal, the work line, FIRST NIGHT) and the left cards hide, and they return when it closes (item 155).
 - Nobody else sees a rating (item 67).
 
 **Joining the line.** The console prompt or the WORK chip.
 
 **SKIP DJ (item 71, applied as written).** Inside those rules:
 - **Who votes (my proposal):** the voters are frozen at the vote's start as the players then in the hall, minus the DJ and any guest. The starter's press counts as YES.
-- **The prompt:** each voter's strip reads SKIP DJ? YES NO 0:24, then YES 2 OF 4 NEEDED. Not voting counts as no.
+- **The prompt:** each voter's vote card reads SKIP DJ? YES NO 0:24, then YES 2 OF 4 NEEDED. Not voting counts as no.
 - **Too few voters:** with fewer than 3 eligible voters SKIP DJ isn't offered, since it couldn't pass. Staff can still remove.
 - **The result:** DJ SKIPPED or VOTE FAILED, shown in the hall for 3 s.
 - **What a pass does to the decks:** the same as section 4's case 1 without a guest. The DJ's controls lock at once. The louder deck plays out under the house to its end (item 71's "the playing track finishes"), the other fades out over 4 s, and the next DJ is called up. REMOVE DJ by staff does the same.
@@ -367,7 +368,7 @@ Definitions from that level:
   - `MixAudio` (chains and sync);
   - `MixPanel` (the mixer and inputs);
   - `MixWave` (waveform and meter);
-  - `MixLineHud` (the strip and vote).
+  - `MixLineHud` (the line's cards and the vote).
 
 **Hall presence.** A player is in the hall while their character stands in the hall's music zone, by the rule each client's `MusicRooms` hears the music by: the louder of the two floors, then the first zone on it whose `Room<i>` rects hold the player (the pure `RoomAt` in `ReplicatedStorage.DalbitSound`), else that floor's Rest zone. The hall is the main floor's Rest, so it takes in the lobby, the kitchen, core-side dining and the portal, and not the dining rooms or the east wing.
 - `MixPresence` (server, pure) applies that rule inside the Building's box (the plate, from the dance pit to the deck's top), so a player above or below the Building (the Sky Garden, the street) is out.

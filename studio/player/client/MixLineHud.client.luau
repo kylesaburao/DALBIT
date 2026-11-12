@@ -2,14 +2,15 @@
 -- The hall player DJ line's HUD, on each client (docs/detail-notes/61/dj-workflow.md sections 1 and 2; brief 61 items 93, 128 and
 -- 132). It reads what the server publishes (the HallMixLine Configuration's MixLineNames.Strip attributes and the local Player's
 -- MixLineNames.Mine attributes), has MixLineView turn them into rows, and has MixLineHudView draw them at the screen's left edge
--- under the chat window (brief 61 item 149): ON THE DECKS and NEXT with SKIP DJ and the vote's YES and NO, and the player's own
--- YOU ARE 3RD with LEAVE DJ LINE, YOU'RE UP with TAKE THE DECKS, and a B2B invite's ACCEPT and DECLINE. A press sends its line verb to the MixNames.Remote.Request remote as the one-field
+-- under the chat window (brief 61 item 149): the player's own YOU ARE 3RD with LEAVE DJ LINE, YOU'RE UP with TAKE THE DECKS,
+-- a B2B invite's ACCEPT and DECLINE, a finished set's word, and the vote card's SKIP DJ and the vote's YES and NO; nothing
+-- names the player on the decks. A press sends its line verb to the MixNames.Remote.Request remote as the one-field
 -- request MixState.Shape gives it; the server checks it. It also copies the player's own Action word onto the console's one
 -- ProximityPrompt (found under Workspace by MixLineNames.Console), so each player's prompt reads their own words, and turns the
 -- prompt off for a player on the decks.
 -- It redraws when an attribute changes (coalesced to once a frame) and once on each second boundary of a clock on screen (the
 -- model's refreshAt); nothing runs per frame. The DANGER ring's colour is MixDanger's (shared with the DJ panel); without it the
--- danger buttons keep the LED ring. Hall presence is not published to clients yet, so the strip shows wherever a
+-- danger buttons keep the LED ring. Hall presence is not published to clients yet, so the vote card shows wherever a
 -- player DJs, with one warning. Every connection and instance is the script's scope's.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.MixLineHud. Mirror of
 -- studio/player/client/MixLineHud.client.luau in the project folder.
@@ -149,7 +150,7 @@ local function watch(target: Instance, names: { [string]: string })
 	end
 end
 
-warnOnce("presence", "the hall's presence is not published to clients, so the strip shows wherever a player DJs")
+warnOnce("presence", "the hall's presence is not published to clients, so the vote card shows wherever a player DJs")
 watch(player, MixLineNames.Mine)
 LineWhenChild(ReplicatedStorage, MixLineNames.State.Name, scope, function(found)
 	config = found

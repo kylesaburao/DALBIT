@@ -20,8 +20,6 @@ local function write(target: Instance, name: string, value: string | number | bo
 end
 
 local function writeStrip(config: Instance, strip: MixLineView.Strip)
-	write(config, Strip.OnDecks, strip.onDecks)
-	write(config, Strip.Next, strip.next)
 	write(config, Strip.CanSkip, strip.canSkip)
 	write(config, Strip.VoteText, strip.voteText)
 	write(config, Strip.VoteEndsAt, strip.voteEndsAt)

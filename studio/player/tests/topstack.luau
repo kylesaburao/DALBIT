@@ -66,12 +66,9 @@ end
 local CONTROLS, MESSAGES = slotsOf(KIND.Control), slotsOf(KIND.Message)
 
 test(
-	"slots: Order lists Shift, WorkLine, Goals, Dj and every Slot name once (a missing slot is never placed)",
+	"slots: Order lists Shift, WorkGoal, WorkLine, Goals, Dj and every Slot name once (a missing slot is never placed)",
 	function()
-		expect(
-			#ORDER == 4 and ORDER[1] == "Shift" and ORDER[2] == "WorkLine" and ORDER[3] == "Goals" and ORDER[4] == "Dj",
-			"order"
-		)
+		expect(table.concat(ORDER, ",") == "Shift,WorkGoal,WorkLine,Goals,Dj", "order")
 		local slots: { [string]: string } = TopStackRules.Slot
 		for _, name in slots do
 			expect(table.find(ORDER, name) ~= nil, name .. " is not in Order")
@@ -83,7 +80,10 @@ test(
 	"columns: the status pills stand in the Top column, the DJ line's cards in the Left (brief 61 item 149)",
 	function()
 		expect(
-			COLUMNS.Shift == COLUMN.Top and COLUMNS.WorkLine == COLUMN.Top and COLUMNS.Goals == COLUMN.Top,
+			COLUMNS.Shift == COLUMN.Top
+				and COLUMNS.WorkGoal == COLUMN.Top
+				and COLUMNS.WorkLine == COLUMN.Top
+				and COLUMNS.Goals == COLUMN.Top,
 			"top pills"
 		)
 		expect(COLUMNS.Dj == COLUMN.Left, "the DJ cards are not in the Left column")
@@ -110,11 +110,11 @@ test("columns: a row of one column never moves a row of the other, whatever show
 	end)
 end)
 
-test("kinds: every slot is a Control or a Message; the work line is the one Message", function()
+test("kinds: every slot is a Control or a Message; the shift's work goal and the work line are the Messages", function()
 	for _, slot in ORDER do
 		expect(KINDS[slot] == KIND.Control or KINDS[slot] == KIND.Message, slot .. " has no kind")
 	end
-	expect(#MESSAGES == 1 and MESSAGES[1] == "WorkLine", "messages")
+	expect(table.concat(MESSAGES, ",") == "WorkGoal,WorkLine", "messages")
 	expect(#CONTROLS + #MESSAGES == #ORDER, "a kind outside Order")
 end)
 
@@ -218,44 +218,51 @@ test("absent: a slot nobody claimed takes no space", function()
 	expect(tops.Shift == nil and tops.WorkLine == nil and tops.Goals == FIRST and tops.Dj == nil, "absent slots")
 end)
 
-test("reserved: the ON SHIFT pill's goal row stays shown, its words empty without a goal", function()
-	local none = TopStackRules.reserved(nil)
-	expect(none.shown and none.text == "", "no goal: the row is shown and empty")
-	local some = TopStackRules.reserved("SERVE 3 TABLES 1 OF 3")
-	expect(some.shown and some.text == "SERVE 3 TABLES 1 OF 3", "a goal: the row shows its words")
-end)
-
 test(
-	"reserved: a goal appearing, completing or clearing leaves the Shift row's height and every control's top",
+	"goal: the work goal appearing, completing or clearing under a one-row ON SHIFT pill moves no control (item 155)",
 	function()
-		local P: TopStackRules.PillSpacing = { ChipHeight = T.ChipHeight, RowGap = T.RowGap, RingWidth = 2 }
-		local role = TopStackRules.reserved("ON SHIFT")
+		local pill = T.ChipHeight + 2 * T.RowGap -- one ChipHeight row inside its RowGap inset: the pill's height never changes
 		-- none, appearing, completing, cleared (a nil hole ends ipairs, so the steps are counted)
 		local goals: { string? } = { nil, "SERVE 3 TABLES 0 OF 3", "SERVE 3 TABLES 3 OF 3", nil }
 		local steps = 4
 		local first: { [string]: number }? = nil
-		local firstHeight: number? = nil
 		for step = 1, steps do
-			local goal = goals[step]
-			local height = TopStackRules.stackedHeight(P, { role, TopStackRules.reserved(goal) })
 			local tops = TopStackRules.tops({
-				Shift = { visible = true, height = height },
+				Shift = { visible = true, height = pill },
+				WorkGoal = { visible = goals[step] ~= nil, height = pill },
+				WorkLine = { visible = true, height = pill },
 				Goals = { visible = true, height = 56 },
 				Dj = { visible = true, height = 90 },
 			}, FIRSTS, GAP)
 			if first == nil then
-				first, firstHeight = tops, height
+				first = tops
 			else
-				expect(height == firstHeight, "the Shift row's height changed with its goal")
 				for _, control in CONTROLS do
 					expect(tops[control] == first[control], control .. " moved when the goal changed")
 				end
 			end
+			if goals[step] ~= nil then
+				expect(tops.WorkGoal == tops.Goals + 56 + GAP, "the goal is not the first message under the controls")
+				expect(tops.WorkLine == tops.WorkGoal + pill + GAP, "the work line is not under the goal")
+			end
 		end
-		local rows = P.ChipHeight * 2 + P.RowGap
+	end
+)
+
+test(
+	"hidden: the stacks hide while a client holds them or the hall DJ panel is open, and only then (item 155)",
+	function()
+		local DECKS, MOON = "Decks", "Moon" -- the edge panels' names, the tests' own: only their difference matters
+		expect(TopStackRules.hidden(false, DECKS, DECKS), "the DJ panel open")
+		expect(TopStackRules.hidden(true, nil, DECKS), "held, no panel")
+		expect(TopStackRules.hidden(true, DECKS, DECKS), "held and the DJ panel open")
+		expect(not TopStackRules.hidden(false, nil, DECKS), "nothing open")
+		expect(not TopStackRules.hidden(false, MOON, DECKS), "another panel open and not held")
+		expect(not TopStackRules.hidden(false, 5, DECKS), "a stray value is no panel")
+		-- the MOON panel's close (held false) while the DJ panel opens keeps them hidden, whichever comes first
 		expect(
-			firstHeight == rows + 2 * (P.RowGap + P.RingWidth),
-			"two ChipHeight rows, RowGap apart, inside the insets"
+			TopStackRules.hidden(false, DECKS, DECKS) and TopStackRules.hidden(true, DECKS, DECKS),
+			"the two causes apart"
 		)
 	end
 )

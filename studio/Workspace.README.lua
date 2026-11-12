@@ -8801,8 +8801,12 @@ Time clocks   One brass punch clock per floor, built at run time under
 WORK panel    WorkHud, BarHud, HostHud and DecksHud (studio/player/client)
               with WorkState, WorkUi, WorkPills, WorkPrompts, WorkCard: the
               chips by group (Kitchen, Floor, Bars, Club, Front), each OPEN,
-              FULL or LOCKED, the ON SHIFT pill with the role, its rank word and
-              the goal line, the job prompts at stations. The client builds
+              FULL or LOCKED, the ON SHIFT pill (one row: the role, its rank word
+              and CLOCK OUT) with the role's work goal in a pill of its own
+              under the top-centre controls (a message: it moves no control;
+              brief 61 item 155), the job prompts at stations. The top-centre
+              pills and the DJ line's left cards hide while the hall DJ panel
+              is open (TopStackRules.hidden). The client builds
               WorkConfig locally and talks to the server through one State
               remote and one Request remote (WorkRemotes; WorkArgs checks every
               argument, DalbitShared.Limiter rate-limits).

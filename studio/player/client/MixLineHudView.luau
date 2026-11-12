@@ -2,20 +2,20 @@
 -- MixLineHudView: the DJ line's rows on the screen, one ScreenGui in the player's PlayerGui
 -- (docs/detail-notes/61/dj-workflow.md sections 1 and 2; the HallStrip and Moments boards; brief 61 item 149). One vertical
 -- stack at the screen's left edge under the hall chat window, in TopStack's Dj slot (the Left column: TopStack sets its top
--- under the chat, LeftStackRules.x its left edge), holding the rows MixLineView.model gives, left-aligned, each drawn as
--- MixLineView.rowLook says: a row with words a glass plate with its parts laid in lines by LeftStackRules.row (one line
+-- under the chat, LeftStackRules.x its left edge), holding the rows MixLineView.model gives, left-aligned, each a glass plate
+-- with its parts laid in lines by LeftStackRules.row (one line
 -- while they fit the room LeftStackRules.room leaves short of the screen's centre column, else as many as they need, each
 -- ChipHeight with RowGap between and around them), StripPaddingX in from the plate's ends and SectionGap between parts (all
 -- Kit.Display through HudLook). A text part is a HudText label, Secondary when dim; a button is a HudChips chip in the Lit
--- ring (the LED), a PRIMARY one also filled, a DANGER one in the danger ring with its words still Led. A row of Spacer parts
--- (the strip's kept place) is a clear frame with nothing drawn (no fill, stroke or words). Each row keeps the tallest height it
--- has drawn while the stack has stayed up (LeftStackRules.kept, by row id; the strip's kept place takes the strip's), its
--- lines from its top, so a skip, the decks emptying or a clock's digits never shorten a card and move the cards under it. The Notice row (a
--- passing message) is the model's last, so it never moves a card with buttons. A row is rebuilt only when its shape (its
+-- ring (the LED), a PRIMARY one also filled, a DANGER one in the danger ring with its words still Led. Each row keeps the
+-- tallest height it has drawn while the stack has stayed up (LeftStackRules.kept, by row id), its lines from its top, so a
+-- clock's digits or a vote's words never shorten a card and move the cards under it. The vote card is the model's last card
+-- with buttons and the Notice row (a passing message) its last row, so neither moves a card above it. A row is rebuilt only when its shape (its
 -- parts' kinds and verbs) changes; otherwise only the words change and its lines are laid again, so a clock ticking never
 -- replaces a button under a press. The stack scales with the HUD (SettingsRules.scale) and hides while it has no rows; it
 -- steps aside (hidden) while an open edge panel's published box (EdgeBox) overlaps it (LeftStackRules.yields), as the MOON
--- panel and the hall DJ panel do over the left of the screen, and comes back when the panel closes or moves off it. Its
+-- panel does over the left of the screen, and comes back when the panel closes or moves off it; while the hall DJ panel is
+-- open TopStack hides it whatever the boxes (TopStackRules.hidden). Its
 -- instances and connections are the scope's.
 --
 --   MixLineHudView.new(playerGui, deps, scope) -> View
@@ -44,7 +44,7 @@ export type View = { render: (model: MixLineView.Model) -> () }
 
 type Handle = { label: TextLabel?, chip: HudChips.Chip? }
 -- a drawn row: its frame, its shape, a handle per part, the parts' instances in order and the connections that lay it out
--- again when a part's size changes (none for a spacer)
+-- again when a part's size changes
 type Built = {
 	frame: Frame,
 	shape: string,
@@ -70,11 +70,6 @@ local function shapeOf(row: MixLineView.Row): string
 	return table.concat(keys, SHAPE_SEPARATOR)
 end
 
--- a row Kit.Display's sizes stand for in MixLineView.rowLook
-local function sizes(): MixLineView.Sizes
-	return { ChipHeight = HudLook.number(N.ChipHeight), RowGap = HudLook.number(N.RowGap) }
-end
-
 local function leftSpacing(): LeftStackRules.Spacing
 	return {
 		ScreenMargin = HudLook.number(N.ScreenMargin),
@@ -91,20 +86,6 @@ local function rowSpacing(): LeftStackRules.RowSpacing
 		RowGap = HudLook.number(N.RowGap),
 		ChipHeight = HudLook.number(N.ChipHeight),
 	}
-end
-
--- a row that only keeps its height: a clear frame, no plate, stroke or parts
-local function newSpacer(stack: Frame, order: number, look: MixLineView.RowLook, height: number): Frame
-	local frame = Instance.new("Frame")
-	frame.Name = NAME.Row
-	local clear = look.transparency
-	assert(clear ~= nil, "MixLineHudView: a spacer row's look names its transparency")
-	frame.BackgroundTransparency = clear
-	frame.BorderSizePixel = 0
-	frame.Size = UDim2.fromOffset(0, height)
-	frame.LayoutOrder = order
-	frame.Parent = stack
-	return frame
 end
 
 -- a plate row; its size and its parts' places are LeftStackRules.row's (layOut)
@@ -181,16 +162,8 @@ local function layOut(built: Built, room: number, s: number, keptHeight: number?
 	return h
 end
 
-local function build(stack: Frame, row: MixLineView.Row, order: number, deps: Deps, keptHeight: number?): Built
-	local look = MixLineView.rowLook(row, sizes())
+local function build(stack: Frame, row: MixLineView.Row, order: number, deps: Deps): Built
 	local handles: { Handle } = {}
-	if not look.plate then
-		for _ in row.parts do
-			table.insert(handles, { label = nil, chip = nil })
-		end
-		local frame = newSpacer(stack, order, look, LeftStackRules.kept(look.height, keptHeight))
-		return { frame = frame, shape = shapeOf(row), handles = handles, parts = {}, connections = {} }
-	end
 	local frame = newRow(stack, order)
 	local parts: { GuiObject } = {}
 	for i, part in row.parts do
@@ -298,9 +271,7 @@ function MixLineHudView.new(playerGui: Instance, deps: Deps, scope: Scope.Scope)
 		return if s > 0 then LeftStackRules.room(HudViewport.area(gui).X, L, s) / s else 0
 	end
 	local function layRow(id: string, b: Built)
-		if #b.parts > 0 then
-			heights[id] = layOut(b, room(), scale.Scale, heights[id])
-		end
+		heights[id] = layOut(b, room(), scale.Scale, heights[id])
 	end
 	local function layAll()
 		for id, b in built do
@@ -347,7 +318,7 @@ function MixLineHudView.new(playerGui: Instance, deps: Deps, scope: Scope.Scope)
 
 	-- a new row laid out now and again whenever one of its parts changes size (its words, a measured width)
 	local function add(row: MixLineView.Row, order: number): Built
-		local b = build(stack, row, order, deps, heights[row.id])
+		local b = build(stack, row, order, deps)
 		for _, part in b.parts do
 			table.insert(
 				b.connections,

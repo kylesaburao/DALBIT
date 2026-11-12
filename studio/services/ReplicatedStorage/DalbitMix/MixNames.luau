@@ -271,9 +271,7 @@ local Words = table.freeze({
 	GoodSet = "GOOD SET",
 	SetDone = "SET DONE",
 	RejoinLine = "REJOIN LINE",
-	-- the hall's strip and the vote
-	OnTheDecks = "ON THE DECKS %s",
-	NextInLine = "NEXT %s +%d",
+	-- the vote
 	SkipDj = "SKIP DJ",
 	SkipVote = "SKIP DJ? YES NO",
 	Clock = "%d:%02d",

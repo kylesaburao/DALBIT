@@ -1,9 +1,10 @@
 --!strict
 -- MixLineView: what the line shows, as plain data from a Line (docs/detail-notes/61/dj-workflow.md sections 1 and 2): the hall's
--- strip (ON THE DECKS MINA, NEXT JOON +2, SKIP DJ, the vote's tally, the result) and each player's own view (their place, what
--- the console prompt does for them, their call-up, the vote they may cast, the B2B invite they hold). Pure Luau, no Roblox API;
+-- strip (whether a skip vote may start, the vote's tally, its result, the turn's played tracks; it names no player) and each
+-- player's own view (their place, what the console prompt does for them, their call-up, the vote they may cast, the B2B invite
+-- they hold). Pure Luau, no Roblox API;
 -- requires MixConfig, MixLineNames, MixLineRules and MixNames. Time and names are passed in; nothing is kept.
---   MixLineView.strip(line, now, nameOf, result) -> Strip
+--   MixLineView.strip(line, now, result) -> Strip
 --   MixLineView.mine(line, id, now, nameOf) -> Mine
 --   MixLineView.actionOf(line, id) -> a MixLineNames.Action name: Join for a stranger, Leave for a waiting player, Take for a
 --       called-up one, None for anyone on the decks
@@ -15,16 +16,15 @@
 --       reads as Join (a stranger), an empty one as None
 --   MixLineView.playedKeys(played) -> { string }   the track keys of a Strip's played text, in order
 --   MixLineView.clock(secondsLeft) -> "0:24"   whole seconds, rounded up
---   MixLineView.model(strip, mine, now, inHall) -> Model   the rows to draw: Strip (the hall's one row while a player DJs or a result
---       shows, only while inHall; while inHall and any other row shows it keeps its place as one Spacer part, so a skip or the
---       decks emptying moves no card), Line (the waiting place with LEAVE DJ LINE, or the call-up with TAKE THE DECKS), Invite (B2B WITH
---       <NAME> with ACCEPT and DECLINE), Set (the finished turn's GREAT SET, GOOD SET or SET DONE, with REJOIN LINE for a player not in the line), Notice (a refusal's words). Each part is Text (dim or not) or Button (a MixNames.Verb the
---       press sends, a PartRole) or Spacer (no words: the row only keeps its height). refreshAt is the server time the words next
---       change (a clock's next second or an expiry), nil when they never do on their own.
---   MixLineView.rowLook(row, sizes) -> RowLook   how a row is drawn, from Kit.Display's sizes passed in (ChipHeight, RowGap): a row
---       with words is a glass plate (plate, its own fill, stroke); a row of Spacer parts draws nothing (no plate, background
---       transparency 1, no stroke); every row is `height` tall, its parts' line (ChipHeight) with RowGap above and below.
--- Types: Strip, Mine, Result, Part, Row, Model, Sizes, RowLook. Names: RowId, PartKind, PartRole.
+--   MixLineView.model(strip, mine, now, inHall) -> Model   the rows to draw in order, only those with something to say: Line
+--       (the waiting place with LEAVE DJ LINE, or the call-up with TAKE THE DECKS), Invite (B2B WITH <NAME> with ACCEPT and
+--       DECLINE), Set (the finished turn's GREAT SET, GOOD SET or SET DONE, with REJOIN LINE for a player not in the line), Vote
+--       (only while inHall: SKIP DJ for a listener while a vote may start, the vote's SKIP DJ? YES NO for a voter or its tally,
+--       then its result; the last card with buttons, so its coming and going moves no other), Notice (a refusal's words, a
+--       passing message, last). Nothing names the player on the decks. Each part is Text (dim or not) or Button (a
+--       MixNames.Verb the press sends, a PartRole). refreshAt is the server time the words next change (a clock's next second or
+--       an expiry), nil when they never do on their own.
+-- Types: Strip, Mine, Result, Part, Row, Model. Names: RowId, PartKind, PartRole.
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineView. Tested through the server's tests/mix_line.luau and tests/mix_line_hud.luau.
 local MixConfig = require("./MixConfig")
 local MixLineNames = require("./MixLineNames")
@@ -33,8 +33,6 @@ local MixNames = require("./MixNames")
 
 export type Result = { word: string, endsAt: number }
 export type Strip = {
-	onDecks: string?, -- ON THE DECKS MINA
-	next: string?, -- NEXT JOON +2
 	canSkip: boolean, -- a vote may start now (SKIP DJ)
 	voteText: string?, -- YES 2 OF 4 NEEDED, while a vote runs
 	voteEndsAt: number?,
@@ -57,9 +55,6 @@ export type Mine = {
 export type Part = { kind: string, text: string, dim: boolean, verb: string?, role: string? }
 export type Row = { id: string, parts: { Part } }
 export type Model = { rows: { Row }, refreshAt: number? }
-export type Sizes = { ChipHeight: number, RowGap: number }
--- plate: the glass plate draws (its fill and edge); transparency: the row's BackgroundTransparency, nil for the plate's own
-export type RowLook = { plate: boolean, transparency: number?, stroke: boolean, height: number }
 type Line = MixLineRules.Line
 
 local Action, Words, LineState = MixLineNames.Action, MixNames.Words, MixNames.LineState
@@ -70,12 +65,11 @@ local WORDS: { [string]: string } = table.freeze({
 	[Action.None] = "",
 })
 
-local RowId = table.freeze({ Strip = "Strip", Line = "Line", Invite = "Invite", Notice = "Notice", Set = "Set" })
-local PartKind = table.freeze({ Text = "Text", Button = "Button", Spacer = "Spacer" })
+local RowId = table.freeze({ Vote = "Vote", Line = "Line", Invite = "Invite", Notice = "Notice", Set = "Set" })
+local PartKind = table.freeze({ Text = "Text", Button = "Button" })
 local PartRole = table.freeze({ Primary = "Primary", Secondary = "Secondary", Danger = "Danger" })
 local Format = table.freeze({ Question = "%s?" })
 local SECONDS_PER_MINUTE = 60
-local CLEAR = 1 -- a BackgroundTransparency that draws nothing
 
 local MixLineView = {}
 MixLineView.RowId = RowId
@@ -98,33 +92,10 @@ function MixLineView.actionWord(action: string): string
 	return WORDS[action] or ""
 end
 
-local function nextText(line: Line, nameOf: (number) -> string): string?
-	local first: number? = nil
-	local extra = 0
-	for _, id in line.queue do
-		if id ~= MixLineRules.djOf(line) and id ~= MixLineRules.guestOf(line) then
-			if first == nil then
-				first = id
-			else
-				extra += 1
-			end
-		end
-	end
-	if first == nil then
-		return nil
-	elseif extra == 0 then
-		return string.format(MixLineNames.Words.NextOne, nameOf(first))
-	end
-	return string.format(Words.NextInLine, nameOf(first), extra)
-end
-
-function MixLineView.strip(line: Line, now: number, nameOf: (number) -> string, result: Result?): Strip
-	local dj = MixLineRules.djOf(line)
+function MixLineView.strip(line: Line, now: number, result: Result?): Strip
 	local tally = MixLineRules.tally(line)
 	local canSkip = MixLineRules.canStartVote(line, now)
 	local strip: Strip = {
-		onDecks = if dj ~= nil then string.format(Words.OnTheDecks, nameOf(dj)) else nil,
-		next = nextText(line, nameOf),
 		canSkip = canSkip,
 		voteText = MixLineRules.tallyText(line),
 		voteEndsAt = if tally ~= nil then tally.endsAt else nil,
@@ -172,10 +143,6 @@ local function button(words: string, verb: string, role: string): Part
 	return { kind = PartKind.Button, text = words, dim = false, verb = verb, role = role }
 end
 
-local function spacer(): Part
-	return { kind = PartKind.Spacer, text = "", dim = false, verb = nil, role = nil }
-end
-
 local function str(get: (string) -> unknown, name: string): string?
 	local value = get(name)
 	return if type(value) == "string" then value else nil
@@ -193,8 +160,6 @@ end
 function MixLineView.stripOf(get: (string) -> unknown): Strip
 	local S = MixLineNames.Strip
 	return {
-		onDecks = str(get, S.OnDecks),
-		next = str(get, S.Next),
 		canSkip = flag(get, S.CanSkip),
 		voteText = str(get, S.VoteText),
 		voteEndsAt = num(get, S.VoteEndsAt),
@@ -298,7 +263,8 @@ local function voteRow(tally: string, endsAt: number?, mine: Mine, now: number):
 	return d
 end
 
-local function stripRow(strip: Strip, mine: Mine, now: number): Draft?
+-- the vote card: its result while it shows, the running vote, or SKIP DJ for a listener while a vote may start
+local function voteCard(strip: Strip, mine: Mine, now: number): Draft?
 	local d = draft()
 	local resultEnds = strip.resultEndsAt
 	if strip.result ~= nil and resultEnds ~= nil and now < resultEnds then
@@ -306,14 +272,8 @@ local function stripRow(strip: Strip, mine: Mine, now: number): Draft?
 		table.insert(d.changes, resultEnds)
 	elseif strip.voteText ~= nil and running(strip.voteEndsAt, now) then
 		return voteRow(strip.voteText, strip.voteEndsAt, mine, now)
-	elseif strip.onDecks ~= nil then
-		add(d, text(strip.onDecks, false))
-		if strip.next ~= nil then
-			add(d, text(strip.next, true))
-		end
-		if strip.canSkip and not onTheDecks(mine) then
-			add(d, button(Words.SkipDj, MixNames.Verb.VoteStart, PartRole.Danger))
-		end
+	elseif strip.canSkip and not onTheDecks(mine) then
+		add(d, button(Words.SkipDj, MixNames.Verb.VoteStart, PartRole.Danger))
 	else
 		return nil
 	end
@@ -362,34 +322,17 @@ local function setRow(mine: Mine, now: number): Draft?
 	return d
 end
 
--- the strip's kept place while any card shows: one Spacer part, so it keeps a row's height, draws nothing, and a skip result or the
--- decks emptying never moves the cards under it
-local function keptStrip(): Draft
-	local d = draft()
-	add(d, spacer())
-	return d
-end
-
 function MixLineView.model(strip: Strip, mine: Mine, now: number, inHall: boolean): Model
 	local cards: { { id: string, draft: Draft? } } = {
 		{ id = RowId.Line, draft = lineRow(mine, now) },
 		{ id = RowId.Invite, draft = inviteRow(mine, now) },
 		{ id = RowId.Set, draft = setRow(mine, now) },
+		{ id = RowId.Vote, draft = if inHall then voteCard(strip, mine, now) else nil },
 		{
 			id = RowId.Notice,
 			draft = if mine.notice ~= nil then { parts = { text(mine.notice, false) }, changes = {} } else nil,
 		},
 	}
-	local stripDraft = if inHall then stripRow(strip, mine, now) else nil
-	if inHall and stripDraft == nil then
-		for _, card in cards do
-			if card.draft ~= nil then
-				stripDraft = keptStrip()
-				break
-			end
-		end
-	end
-	table.insert(cards, 1, { id = RowId.Strip, draft = stripDraft })
 	local model: Model = { rows = {}, refreshAt = nil }
 	for _, entry in cards do
 		local d = entry.draft
@@ -403,16 +346,6 @@ function MixLineView.model(strip: Strip, mine: Mine, now: number, inHall: boolea
 		end
 	end
 	return model
-end
-
-function MixLineView.rowLook(row: Row, sizes: Sizes): RowLook
-	local height = sizes.ChipHeight + 2 * sizes.RowGap
-	for _, part in row.parts do
-		if part.kind ~= PartKind.Spacer then
-			return { plate = true, transparency = nil, stroke = true, height = height }
-		end
-	end
-	return { plate = false, transparency = CLEAR, stroke = false, height = height }
 end
 
 return table.freeze(MixLineView)

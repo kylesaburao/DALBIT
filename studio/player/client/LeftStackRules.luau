@@ -1,5 +1,5 @@
 --!strict
--- LeftStackRules: where the HUD's left-edge cards stand (the hall DJ line's strip and turn cards, brief 61 item 149): under the
+-- LeftStackRules: where the HUD's left-edge cards stand (the hall DJ line's cards, brief 61 item 149): under the
 -- hall chat window at the screen's left edge, stacking downward, never into the screen's centre column. Pure Luau on numbers,
 -- no Roblox API: the values are passed in (Kit.Display's spacing through HudLook, the chat window's box read at run time from
 -- TextChatService's ChatWindowConfiguration by TopStack, an open edge panel's box from EdgeBox). Every box and length is in a
@@ -20,8 +20,8 @@
 --                                  SectionGap apart; a part wider than a line has a line to itself
 --   LeftStackRules.kept(height, keptHeight) -> number   a card's drawn height: the taller of the height its parts need now
 --                                  and the height it has kept while the stack stays up (nil: none yet), so no card gets
---                                  shorter under a press (a clock's digits flipping a line, the strip turning from ON THE
---                                  DECKS to a vote, a result or its kept place) and the cards under it never rise (item 145)
+--                                  shorter under a press (a clock's digits flipping a line, the vote card turning from SKIP
+--                                  DJ to a vote or its result) and the cards under it never rise (item 145)
 --   LeftStackRules.yields(panel, cards) -> boolean   the cards step aside (hide) while an open edge panel's box overlaps
 --                                  theirs; nil panel: never
 export type Spacing = { ScreenMargin: number, RowGap: number, ButtonSize: number, ButtonGap: number }
