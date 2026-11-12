@@ -15,7 +15,9 @@ use seoul_site::checks::{CHECKS, Form};
 use seoul_site::names::KEEP_OUT;
 use seoul_site::names::ids;
 use seoul_site::names::keepout as site_keepout;
-use seoul_site::names::kinds::{FILL_ORDER, FOOTPRINT, KINDS, Layer, kind_of};
+use seoul_site::names::kinds::{
+    ARCHIVE, DISTRICT, DISTRICT_BLOCK, FILL_ORDER, FOOTPRINT, KINDS, Layer, OPENINGS, kind_of,
+};
 use seoul_site::register::*;
 use seoul_site::{NodeCtx, fills, primaries};
 
@@ -26,7 +28,7 @@ const SITE_PREFIX: &str = "site.";
 /// The exits' serials.
 const EXITS: std::ops::RangeInclusive<u32> = 1..=12;
 /// The kinds whose packages have filled their builds.
-const PORTED: [&str; 1] = [FOOTPRINT];
+const PORTED: [&str; 5] = [DISTRICT, DISTRICT_BLOCK, OPENINGS, ARCHIVE, FOOTPRINT];
 
 fn consts() -> Vec<SourceId> {
     vec![kit_path(&["Detail", "COPLANAR_SET"]).unwrap()]
