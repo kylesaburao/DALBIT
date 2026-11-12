@@ -188,7 +188,8 @@ director and commits. One writer at a time to the place, `render_plan.py`,
 the README and the Build modules; read-only subagents may run in parallel.
 Parallel implementers branch from a landed skeleton that already holds the shared types, ids, constants' one home and
 numeric helpers; one that needs a new shared helper asks you instead of writing its own (b5, 2026-11-11: five branches
-made three copies of each).
+made three copies of each). Implementers have no SendMessage, so a brief never tells one to message a sibling or peer:
+it reports to you, and you relay what changes a sibling's work (b5, 2026-11-11).
 
 ## The loop
 
