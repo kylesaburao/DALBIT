@@ -1,8 +1,8 @@
 //! CPython 3.9's `random.Random`, reproduced exactly, so a Rust plan generator draws the same seeded values as the
 //! Python one it replaces and seeded parts don't move (brief 62, the director's answer 2).
 //!
-//! The reference is the interpreter the tools run under, `/usr/bin/python3` (CommandLineTools Python 3.9): its
-//! `Lib/random.py` and `Modules/_randommodule.c`. [`Random`] carries:
+//! The reference is CPython 3.9's `Lib/random.py` and `Modules/_randommodule.c`; the parity tests hold its draws
+//! as a committed snapshot (`tests/fixtures/programs.tsv`). [`Random`] carries:
 //! - seeding from an int ([`Random::new`], [`Random::seed`]): MT19937's `init_by_array` over the 32-bit words of
 //!   `abs(seed)`, least significant first (seed 0 gives the key `[0]`);
 //! - seeding from a str ([`Random::new_str`], [`Random::seed_str`]), 3.9's default version 2: the int

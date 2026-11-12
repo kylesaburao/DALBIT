@@ -85,6 +85,23 @@ its own scope.
     local registers, is split before more is added (as 6b3-L does for Life.server);
   - no `_G` or `shared`, and no hidden module-level mutable state. Shared state lives in one explicit
     module that names its owner.
+- **States and screen space are explicit, so Play confirms and never discovers** (the user, 2026-11-11: "This
+  constant iteration requiring play test to find issues is unacceptable. The code should've been following coding
+  guidelines with modular interfaces and public APIs. A junior developer could easily handle this state transitions
+  and interactions"):
+  - every player flow (taking and leaving the decks, handovers, the DJ line, shifts, purchases, cards and prompts)
+    is one pure state machine module with typed states and events, a transition table and a typed public API; the
+    runtime glue only feeds it events and applies its outputs;
+  - generalise, never enumerate (the user, 2026-11-11: "you don't need to specify the different cases of leaving the
+    DJ area, you just need to generalize. I'm worried you're trying to make 100 edge cases when there's 1 general
+    solution"): a flow has the few states it really needs, and one general rule handles a whole class of situations
+    (one "leaves the music area" event however the player left; one "place the player" step that first frees the
+    character from whatever holds it, a seat or anything else). Its test covers each state and event once, never a
+    list of special cases;
+  - screen space has one owner: every HUD element claims a named region through one shared layout module, which
+    resolves overlaps and hiding (panels, the rail, the hotbar, chat, jump and the thumbstick) for every device size;
+    no element positions itself, and the offline test proves no two visible elements overlap across the size matrix;
+  - a bug found in Play means a rule was too narrow: the fix generalises the rule, and its test, rather than adding a special case.
 - **Explicit nil checks.** Write `x ~= nil` for any value that can be a table, `false` or `0`; never test
   such a value by truthiness. Never use `a and b or c` where `b` can be falsy. (Builder4's celebrity bug:
   a lobby list is a table, so it's always truthy.)
