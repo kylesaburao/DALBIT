@@ -1,8 +1,10 @@
 //! The Room record the lobby shell builds from (contract "Layout records", the Below section's `Rooms` table): its
-//! sides, doors and omitted sides, as `seoul_below_kit.room_shell` reads them, and the lobby beside its passage
-//! ([`Room::beside`]).
+//! sides, doors and omitted sides, as `seoul_below_kit.room_shell` reads them, and a re-placed lift's lobby from the
+//! rule's fit ([`Room::fitted`], [`Room::beside`] for the lobby beside its passage).
 
 use serde::{Deserialize, Serialize};
+
+use crate::place::LiftFit;
 
 /// A Room record's side (`SIDES`): the walls at u = -w/2, u = +w/2, v = -d/2 and v = +d/2.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -100,6 +102,35 @@ impl Room {
             }],
             omit: vec![near, side],
             ..self.clone()
+        }
+    }
+
+    /// The lobby `lift_fit` gives (`_build_lift`'s `room` and its door), at this record's floor and height: `fit`'s
+    /// rect with its shaft side omitted and one door `width` wide where the passage leaves, [`Room::beside`] for a
+    /// passage beside the lobby, else at the passage's s in its side.
+    #[must_use]
+    pub fn fitted(&self, fit: &LiftFit, width: f64) -> Self {
+        let (l, p) = (&fit.lobby, &fit.passage);
+        let rect = Self {
+            cx: l.c.x.to_f64(),
+            cy: l.c.y.to_f64(),
+            yaw: l.yaw.to_f64(),
+            w: l.w.to_f64(),
+            d: l.d.to_f64(),
+            ..self.clone()
+        };
+        if p.beside {
+            return rect.beside(l.near, p.side, width);
+        }
+        Self {
+            doors: vec![RoomDoor {
+                side: p.side,
+                s: p.s.to_f64(),
+                width,
+                kind: String::new(),
+            }],
+            omit: vec![l.near],
+            ..rect
         }
     }
 }

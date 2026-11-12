@@ -1,11 +1,13 @@
-//! The lobby beside its passage (GUST's service lift C, `Room::beside`) through the room shell's port.
+//! A re-placed lift's lobby (`Room::fitted`, `Room::beside`) through the room shell's port, on GUST's service lift C.
 //!
-//! - The oracle: the committed lobby C (the Python's rows) rebuilt from its Room record, the shaft's side kept, is the
-//!   committed rows exactly: every part, Meta tuple and per-part row, cell for cell.
-//! - `Room::beside` gives the committed record back from its own rect, landing side and passage side.
-//! - With the passage on the lobby's other u side and the lobby moved by GUST's provisional offset, the shell is the
-//!   committed lobby's parts in the same order and the same per-part rows: the slabs, walls and skirting (which follow
-//!   the omitted side) mirrored across the lobby's axis, everything else (tiles, lining, ceiling, zone) translated.
+//! - The oracle: the committed lobby C (the Python's rows), rebuilt from its Room record with the shaft's side kept,
+//!   is exactly the committed rows: every part, Meta tuple and per-part row, cell for cell.
+//! - `Room::fitted` gives each committed record back from its own fit: lobby C's (beside its passage) and lobby A's
+//!   (its passage leaving a side at its s).
+//! - With the passage on the lobby's other u side and the lobby moved by GUST's provisional offset, the shell has the
+//!   committed lobby's parts in the same order and the same per-part rows. The slabs, walls and skirting (which follow
+//!   the omitted side) are mirrored across the lobby's axis, and everything else (tiles, lining, ceiling, zone) is
+//!   translated.
 //!
 //! Run: `cargo test -p seoul-below --test beside`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -14,25 +16,22 @@ use std::path::{Path, PathBuf};
 
 use geom::Milli;
 use kit::Kit;
-use luaupage::{Map, Value};
-use seoul_below::block::{Block, LIFT_ROLE, page_id, port_form, seeds_of};
+use seoul_below::block::{port_form, seeds, select};
 use seoul_below::house::House;
-use seoul_below::names::part;
-use seoul_below::node::{PAGES_DIR, node_id};
+use seoul_below::names::{Lift, part};
+use seoul_below::node::{PAGES_DIR, node_id, rebuild_lobby};
 use seoul_below::pages::Pages;
-use seoul_below::shell::frame::Sink;
-use seoul_below::shell::room::{Room, RoomDoor, ShellModels, Side, room_shell};
+use seoul_below::place::{At, LiftFit, Lobby, Passage};
+use seoul_below::shell::room::{Room, Side};
+use seoul_below::tables::lobby_room;
 use seoul_core::ElementRows;
-use seoul_core::rows::{ElementWriter, Ref};
 
-/// Lift C's top model.
-const LIFT: &str = "ServiceLiftC";
-/// Its B1 landing model, the lobby's placement.
-const SERVICE: &str = "ServiceLiftC_SERVICE";
-/// The lobby's Room record.
-const LOBBY: &str = "Service lift lobby C";
-/// The lobby's landing side (the shaft's), which the shell keeps.
-const NEAR: Side = Side::VPlus;
+/// GUST's lift's letter.
+const GUST_LIFT: &str = "C";
+/// GUST's tower key, the node's.
+const GUST: &str = "Gust";
+/// NEEDLE's lift's letter.
+const NEEDLE_LIFT: &str = "A";
 /// GUST's provisional move of the shaft centre (the plan's R2 place), in thousandths.
 const MOVE: (i64, i64) = (-38_000, 25_332);
 /// A half turn in thousandths of a degree: a box turned by it is the same box.
@@ -44,140 +43,121 @@ fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
-/// The 1-based index of the one model named `name` under `parent`.
-fn model(rows: &ElementRows, name: &str, parent: &Ref) -> u32 {
-    let hits: Vec<usize> = (0..rows.models.len())
-        .filter(|&i| rows.models[i].name == name && rows.models[i].parent == *parent)
-        .collect();
-    assert_eq!(hits.len(), 1, "{name}");
-    u32::try_from(hits[0] + 1).unwrap()
+/// A value on the lattice.
+fn lat(v: f64) -> Milli {
+    Milli::from_f64(v).unwrap()
 }
 
-/// A section number.
-fn num(m: &Map, key: &str) -> f64 {
-    match m.get(key) {
-        Some(Value::Number(n)) => n.value(),
-        other => panic!("{key}: {other:?}"),
-    }
+/// A committed lobby: its Room record, and its rows in the port's form with its seeds and models.
+struct Committed {
+    room: Room,
+    form: ElementRows,
+    seeds: std::collections::BTreeMap<&'static str, u32>,
+    models: (u32, Vec<u32>),
 }
 
-/// A side by its record name.
-fn side(v: &Value) -> Side {
-    match v {
-        Value::Str(s) => Side::parse(s).unwrap(),
-        other => panic!("a side {other:?}"),
-    }
-}
-
-/// The committed lobby C: its Room record and its rows in the port's form, with its model.
-fn committed() -> (Room, ElementRows, u32) {
+/// Lift `letter`'s committed lobby.
+fn committed(letter: &str) -> Committed {
+    let lift = Lift::new(letter);
     let mut pages = Pages::read(&repo().join(PAGES_DIR)).unwrap();
     let rows = pages.decode().unwrap().rows;
-    let top = model(&rows, LIFT, &Ref::None);
-    let room_model = model(&rows, SERVICE, &Ref::Local(top));
-    assert!(
-        rows.models.iter().all(|m| m.parent != Ref::Local(room_model)),
-        "lobby C has no leaves"
-    );
-    let lobby: Vec<usize> = (0..rows.parts.len())
-        .filter(|&i| rows.parts[i].model == Ref::Local(room_model))
-        .filter(|&i| rows.meta[rows.parts[i].meta as usize - 1].source_id.split('.').nth(2) != Some(LIFT_ROLE))
-        .collect();
-    let block = Block {
-        first: lobby[0],
-        lobby,
-        lift: Vec::new(),
-        room_model,
-        leaf_models: Vec::new(),
-    };
-    let form = port_form(&rows, &block, node_id().unwrap()).unwrap();
-    let Some(Value::List(rooms)) = pages.section_mut().unwrap().get("Rooms").cloned() else {
-        panic!("no Rooms")
-    };
-    let r = rooms
-        .iter()
-        .filter_map(Value::as_map)
-        .find(|m| matches!(m.get("name"), Some(Value::Str(s)) if s == LOBBY))
-        .unwrap();
-    let Some(Value::List(doors)) = r.get("doors") else {
-        panic!("no doors")
-    };
-    let Some(Value::List(omit)) = r.get("omit") else {
-        panic!("no omit")
-    };
-    let room = Room {
-        cx: num(r, "cx"),
-        cy: num(r, "cy"),
-        yaw: num(r, "yaw"),
-        w: num(r, "w"),
-        d: num(r, "d"),
-        z: num(r, "z"),
-        h: num(r, "h"),
-        doors: doors
-            .iter()
-            .filter_map(Value::as_map)
-            .map(|d| RoomDoor {
-                side: side(d.get("side").unwrap()),
-                s: num(d, "s"),
-                width: num(d, "width"),
-                kind: String::new(),
-            })
-            .collect(),
-        omit: omit.iter().map(side).collect(),
-    };
-    (room, form, room_model)
+    let block = select(&rows, &lift).unwrap();
+    Committed {
+        room: lobby_room(pages.section_mut().unwrap(), &lift).unwrap(),
+        form: port_form(&rows, &block, node_id(GUST).unwrap()).unwrap(),
+        seeds: seeds(&rows, &block).unwrap(),
+        models: (block.room_model, block.leaf_models),
+    }
 }
 
-/// The shell of `room` through the port, numbered from `seeds_from`'s house ids, on the page's model `room_model`.
-fn shell(room: &Room, seeds_from: &ElementRows, room_model: u32) -> ElementRows {
+/// The record's own fit: its rect, its first omitted side as the shaft's, and its door as the passage's.
+fn fit_of(room: &Room, beside: bool) -> LiftFit {
+    let door = &room.doors[0];
+    LiftFit {
+        lobby: Lobby {
+            c: At {
+                x: lat(room.cx),
+                y: lat(room.cy),
+            },
+            yaw: lat(room.yaw),
+            w: lat(room.w),
+            d: lat(room.d),
+            near: room.omit[0],
+            far: if room.omit[0] == Side::VPlus {
+                Side::VMinus
+            } else {
+                Side::VPlus
+            },
+        },
+        passage: Passage {
+            side: door.side,
+            s: lat(door.s),
+            start: At {
+                x: Milli(0),
+                y: Milli(0),
+            },
+            end: At {
+                x: Milli(0),
+                y: Milli(0),
+            },
+            length: Milli(0),
+            rate: 1.0,
+            beside,
+        },
+    }
+}
+
+/// Lobby C's shell of `room` through the node's port.
+fn shell(c: &Committed, room: &Room) -> ElementRows {
     let house = House::read(&Kit::load(&repo()).unwrap()).unwrap();
-    let mut sink = Sink::new(
-        ElementWriter::new(node_id().unwrap()),
-        seeds_of(&seeds_from.meta).unwrap(),
-    );
-    let model = Ref::Foreign(page_id().unwrap(), room_model);
-    let models = ShellModels {
-        room: &model,
-        placement: SERVICE,
-        leaves: &[],
-    };
-    room_shell(&mut sink, &house, room, &models, &[NEAR]).unwrap();
-    sink.w.finish()
+    rebuild_lobby(
+        c.seeds.clone(),
+        (c.models.0, &c.models.1),
+        &house,
+        room,
+        room.omit[0],
+        (&Lift::new(GUST_LIFT), GUST),
+    )
+    .unwrap()
 }
 
 #[test]
 fn the_shell_rebuilds_the_committed_beside_lobby_exactly() {
-    let (room, form, room_model) = committed();
-    let port = shell(&room, &form, room_model);
-    assert_eq!(port.parts.len(), form.parts.len());
-    for (i, (p, q)) in port.parts.iter().zip(&form.parts).enumerate() {
+    let c = committed(GUST_LIFT);
+    assert!(c.models.1.is_empty(), "lobby C has no leaves");
+    let port = shell(&c, &c.room);
+    assert_eq!(port.parts.len(), c.form.parts.len());
+    for (i, (p, q)) in port.parts.iter().zip(&c.form.parts).enumerate() {
         assert_eq!(p, q, "part {}", i + 1);
     }
-    assert_eq!(port.meta, form.meta);
-    assert_eq!(port.models, form.models);
-    assert_eq!(port.rows, form.rows);
+    assert_eq!(port.meta, c.form.meta);
+    assert_eq!(port.models, c.form.models);
+    assert_eq!(port.rows, c.form.rows);
 }
 
 #[test]
-fn beside_gives_the_committed_record() {
-    let (room, _, _) = committed();
-    let [door] = room.doors.as_slice() else {
-        panic!("lobby C has one door")
-    };
-    assert_eq!(room.beside(NEAR, door.side, door.width), room);
+fn fitted_gives_the_committed_records() {
+    for (letter, beside) in [(GUST_LIFT, true), (NEEDLE_LIFT, false)] {
+        let room = committed(letter).room;
+        let width = room.doors[0].width;
+        assert_eq!(room.fitted(&fit_of(&room, beside), width), room, "lobby {letter}");
+    }
 }
 
 #[test]
 fn the_passage_on_the_other_side_mirrors_the_lobby() {
-    let (room, form, room_model) = committed();
-    let at = room.omit.iter().copied().find(|s| *s != NEAR).unwrap();
-    let other = if at == Side::UMinus { Side::UPlus } else { Side::UMinus };
-    let mut moved = room.beside(NEAR, other, room.doors[0].width);
-    moved.cx = Milli(Milli::from_f64(room.cx).unwrap().0 + MOVE.0).to_f64();
-    moved.cy = Milli(Milli::from_f64(room.cy).unwrap().0 + MOVE.1).to_f64();
-    let a = shell(&room, &form, room_model);
-    let b = shell(&moved, &form, room_model);
-    let sum_y = Milli::from_f64(room.cy).unwrap().0 + Milli::from_f64(moved.cy).unwrap().0;
+    let c = committed(GUST_LIFT);
+    let mut fit = fit_of(&c.room, true);
+    fit.passage.side = if fit.passage.side == Side::UMinus {
+        Side::UPlus
+    } else {
+        Side::UMinus
+    };
+    fit.lobby.c.x.0 += MOVE.0;
+    fit.lobby.c.y.0 += MOVE.1;
+    let moved = c.room.fitted(&fit, c.room.doors[0].width);
+    let (a, b) = (shell(&c, &c.room), shell(&c, &moved));
+    let sum_y = lat(c.room.cy).0 + lat(moved.cy).0;
     assert_eq!(a.parts.len(), b.parts.len());
     let mut mirrored = 0;
     for (i, (p, q)) in a.parts.iter().zip(&b.parts).enumerate() {
