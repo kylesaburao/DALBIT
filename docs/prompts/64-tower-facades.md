@@ -249,3 +249,12 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     round reads the plan, the brief and the sources independently and lists issues; the builder fixes them; up to 5
     rounds, or until a judge finds none. Then the plan goes to the director; departures from the accepted study still
     need the user's word.
+34. **Item 30.1's joint drawing, the user's answers** (2026-11-12; b6-64-item30-study d238f8303,
+    `docs/detail-notes/64/facade-3d.html`, STADIUM view's CLOSE steps):
+    1. **The rig columns:** "Encase them in stone": the junction seat houses all six portal columns (brief 60's housed
+       rule; b5: no rig member, fixture, aim or show byte moves), provided the movement-data procedure's obstruction and
+       beam-clearance check passes on the new stone.
+    2. **The joint doors:** "Move outer doors clear": three doors per tower, the outer two slid clear of the columns, the
+       stadium's screen following. (Asked again below: the door centres are the Stadium's `entrances` records, show data.)
+    3. **The joint as drawn:** "Accept": the stone seat, the passage, three framed glass doors per tower, the stadium's
+       glazed screen, and the stone casing round GUST's service shaft.
