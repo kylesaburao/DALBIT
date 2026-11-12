@@ -13,8 +13,9 @@
 #   3. the gate, then the suites: tools/rs/bin/which_suites's list for the range and the hold's verdict (seconds);
 #      then the code-quality gate, once, run as its own downward `--rebaseline` (docs/BUILDER.md "Heavy runs" item 2)
 #      through GATE_SLOT, which holds one of the gate's reserved slots beside the machine pool while the gate runs on
-#      it as its inherited slot, so the gate never queues behind suites that hold every machine slot (without
-#      GATE_SLOT on PATH it runs on machine slots and the gate line says so), and a gate failure stops the landing
+#      it as its inherited slot: its sourcemap and one analyze worker never queue behind suites that hold every
+#      machine slot, and a gate with two or more cache-missed analyze batches still takes machine slots for the rest
+#      (without GATE_SLOT on PATH it runs on machine slots and the gate line says so). A gate failure stops the landing
 #      before minutes of suites: it fails where the plain gate fails, but records
 #      a new file at 0 where the plain gate fails it as not in the baseline, fails on a new file with any non-zero
 #      count, and lowers each count that went down; a failure writes nothing. When it passes and the baseline it wrote

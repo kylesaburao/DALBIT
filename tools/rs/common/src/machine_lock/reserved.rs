@@ -1,9 +1,10 @@
 //! The gate's reserved slots: a small pool of its own beside the machine pool's files, outside the machine pool's
-//! count, so a landing's code-quality gate never queues behind suites that hold every machine slot. It is a plain
+//! count, so a landing's code-quality gate has one slot that never queues behind suites holding every machine slot
+//! (its sourcemap and one analyze worker run on it; further workers take machine slots). It is a plain
 //! [`Pool`] at [`reserved_path`] with [`GATE_RESERVED_SLOTS`] slots: its queue file makes gates wait in turn among
 //! themselves, its holder details and waiting line are the machine pool's, and the OS frees a killed holder's slot.
 //!
-//! A holder (`mgate`, `tools/rs/README.md` "mjob") takes one reserved slot and runs the gate with
+//! A holder (`mgate`, `tools/rs/README.md` "mgate") takes one reserved slot and runs the gate with
 //! [`super::LOCK_HELD_ENV`] set ([`super::held_env`]), so the gate's first slot is the reserved one.
 
 use std::io;

@@ -226,15 +226,17 @@ Extra arguments are appended to the command (each after `--only`, for `suites`).
 slots and runs the command with `MOONLIGHT_LOCK_HELD` set to its pid, so the command's first slot is the reserved one;
 it exits with the command's code (128 plus the signal that killed it), `USAGE_EXIT` (2) with no command, and
 `STEP_FAILED_EXIT` (125) with one `mgate: error:` line when the slot can't be taken or the command can't start.
-`tools/land.sh` runs its code-quality gate through it, so the gate's slot never waits behind suites that hold every
-machine slot (without mgate on PATH, land.sh runs the gate on machine slots and its gate line says so).
+`tools/land.sh` runs its code-quality gate through it, so the gate's first slot never waits behind suites that hold
+every machine slot (without mgate on PATH, land.sh runs the gate on machine slots and its gate line says so).
 
 The reserved slots (`common::machine_lock::reserved_pool`) are a pool of their own beside the machine pool's files,
 outside its count: `machine_lock::reserved_path` is the machine pool's path + `RESERVED_SUFFIX` (`.reserved`), with
 its own gate and slot files after it, and `GATE_RESERVED_SLOTS` slots. Gates wait in turn on its queue file, printing
 the pool's waiting line once. The command runs in mgate's process group, so land.sh's stop ends both and the OS frees
 the slot. The gate inherits one slot (`machine_lock::inherited_slots`): its sourcemap and one analyze worker run on
-it, and with two or more cache-missed analyze batches its other workers still take machine slots.
+it, and with two or more cache-missed analyze batches its other workers still take machine slots, holding the
+reserved slot while they wait. A reserved pool's waiting line has `LOCK_WAITING`'s form, so `lock_line` reads it as
+the machine lock (`Lock::Machine`); only the line's path names the reserved pool.
 
 ### mwait
 
