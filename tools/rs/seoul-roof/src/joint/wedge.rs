@@ -16,6 +16,7 @@
 //! the gate will find them ([`written`] puts the row on the output lattice).
 
 use geom::Vec3;
+use serde::{Deserialize, Serialize};
 
 use crate::joint::bar::Bar;
 use crate::joint::corner::{caps, snaps};
@@ -24,7 +25,7 @@ use crate::joint::{JointRules, Result, Section, at, py_max};
 
 /// A rib's frame at a station (the layout's `Frame`): its top centre at `s = 0`, its run, up and across, and the
 /// chord's length to the next station.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RunFrame {
     /// The top centre at `s = 0` (a station's point on S).
     pub o: Vec3,

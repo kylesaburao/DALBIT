@@ -3,7 +3,8 @@
 writer, with a faked deck opening (a 3.6 m square stair opening at (-2.6, -1.0), its step-off the middle of its archive-west side), then again with the
 deck of a fake seoul_below.stadium_heads record (seoul_stadium_test.fake_heads: s5's values today, the spiral's opening a U of six rectangles round the core, its
 step-off on one piece's edge, the U's straight edge running on past it): each time the module's own checks all pass; the
-rebuild matches; no two parts interpenetrate; the deck covers the 60-gon less the openings' trimmed union exactly and
+rebuild matches; every part the writer holds (Stage, the DJ sets and their reveals) is written locked, with no
+closing pass; no two parts interpenetrate; the deck covers the 60-gon less the openings' trimmed union exactly and
 the trims fill the band; the guard stands beside every guarded stretch of the stair opening's outline and beside none
 of the step-off side, and tops at the parapet's height. Every set's task strip is named; each set's laptop lids lean
 away from the DJs with their screens toward them, the desk gear stays clear of the DJs' stand ring and of a jet on the
@@ -28,6 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, os.path.dirname(HERE))
 import seoul_plan  # noqa: E402
+import seoul_rows as rows  # noqa: E402
 import seoul_stadium as facade  # noqa: E402
 import seoul_stadium_checks as sc  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
@@ -276,6 +278,10 @@ def run(ctx: Any, ops: dict[str, Any], label: str) -> dict[str, Any]:
         print(("PASS " if ok else "FAIL ") + label + ": " + msg)
         if not ok:
             failures.append(msg)
+    d = w.decoded()
+    unlocked = rows.unlocked_rows(d[rows.KEY_MODELS], d[rows.KEY_PARTS])
+    check(len(unlocked) == 0, "%s: every Stage, Set and Reveal part is written locked (%d of %d rows without the flag: "
+          "%s)" % (label, len(unlocked), w.count(), unlocked[:stage.MAX_LISTED]))
     r = stage.rebuild(ctx, record)
     check(len(r.parts) == w.count(), "%s: the rebuild matches the build (%d and %d parts)" % (label, len(r.parts),
                                                                                             w.count()))

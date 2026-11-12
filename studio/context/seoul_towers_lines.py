@@ -119,7 +119,7 @@ OUTLINE, FRAME_EDGE, CURVE_LINE = "outline", "frame_edge", "curve_line"   # the 
 CROWN_ROLES = (OUTLINE, FRAME_EDGE, CURVE_LINE)
 PLATE = "node_plate"                      # a crossing's plate: its Meta component (its run's role is the model's)
 NEEDLE, GUST, SKY_GATE = FR.NEEDLE, FR.GUST, FR.SKY_GATE
-WHITE, LIT = FR.WHITE, FR.LIT             # answer 54's Tower white; decor, no shadow
+WHITE, LIT = FR.WHITE, FR.LIT             # answer 54's Tower white; decor, no shadow, locked
 TOPOLOGY_PATH, TOPOLOGY_RING = FR.TOPOLOGY_PATH, FR.TOPOLOGY_RING
 # every run of the Towers section per tower, by role (this module's and the crown step's, CROWN_ROLES): answer 82's
 # two bands each way; answer 86's four corners and one diagonal per broad face; answer 81's outline round GUST's

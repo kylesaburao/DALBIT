@@ -148,15 +148,15 @@ roof.deck-interpen warning  # Deck part into another, lattice or member. Protect
 roof.deck-volumes warning  # Meetings and coplanar overlaps at misfit boards and lattice parts over S (WARN notes). Protects: boards at creases touching ribs
 roof.skin-coplanar blocking  # Coplanar overlaps among skin parts. Protects: z-fighting on shingles
 roof.skin-interpen warning  # Skin part into another skin part. Protects: shingle poking through a shingle
-roof.curb-overlap warning  # No curb box into another. Protects: curb boxes poking through each other
-roof.curb-over-roof blocking  # Every curb box bottom stays over the roof's top. Protects: z-fighting where the curb meets the roof
+roof.curb-overlap retired  # No curb box into another. Guards: curb boxes poking through each other. Retired: cannot fire (the roof has no curb: it closes over the bowl with no fin holes)
+roof.curb-over-roof retired  # Every curb box bottom stays over the roof's top. Guards: z-fighting where the curb meets the roof. Retired: cannot fire (the roof has no curb: it closes over the bowl with no fin holes)
 roof.edges-coplanar blocking  # Coplanar face overlaps among edge parts. Protects: z-fighting on edge beams
 roof.edges-interpen warning  # Edge parts and skin plates interpenetrate. Protects: skin plate poking into edge top at SkyGate step
 roof.clear-towers-seats warning  # Roof rows touching Towers rows at the seats overlap no deeper. Protects: skin poking into the tower at a seat
 roof.clear-kit-stone warning  # Roof against the kit's fin, pilaster, cap stone (touching allowed). Protects: roof poking into fin stone
 roof.clear-hangers warning  # Roof against the primary hangers (touching allowed). Protects: roof poking through hangers
 roof.wall-shoes-beams warning  # Roof mouth beams against wall top shoes (touching allowed). Protects: beam poking into shoes
-roof.out-of-fins warning  # Roof rows inside a tower's fins. Protects: roof poking into a fin
+roof.out-of-fins retired  # Roof rows inside a tower's fins. Guards: roof poking into a fin. Retired: cannot fire (the roof has no fin holes: it closes over the bowl and no fin keep-out cuts a roof part)
 roof.coplanar-global blocking  # Coplanar faces among all roof box and wedge rows. Protects: z-fighting anywhere on the roof
 roof.interpen-global warning  # Interpenetration among all roof box and wedge rows. Protects: parts poking through each other
 stadium.floor_openings_apart retired  # The 48 floor openings do not overlap each other. Retired: cut-list self-consistency, no player-visible effect
@@ -247,7 +247,7 @@ district.street_plaza_pieces warning  # Street pieces on the plaza clear its ben
 district.roadways_clear blocking  # No lot, building, sidewalk, edge strip or site walk overlaps any street's roadway. Protects: Buildings or sidewalks overlapping a road: visible z-fight and clipping
 
 # coverage
-roof.fin-holes warning  # Parts left out round kit tower fins (ribs, deck, skin; edge uplights too). Protects: intended hole around fin crowns; hole in roof there
+roof.fin-holes retired  # Parts left out round kit tower fins (ribs, deck, skin; edge uplights too). Guards: intended hole around fin crowns; hole in roof there. Retired: cannot fire (the roof has no fin holes: it closes over the bowl and no fin keep-out cuts a roof part)
 roof.rib-fill-edge retired  # A rib fill that cannot clear an edge row. Guards: fill left overlapping an edge. Retired: cannot fire (the edges are structure keep-outs placed before the ribs)
 roof.rib-cross-bearing warning  # A lobe with no crossing to take a bearing for a diamond cross piece. Protects: missing cross piece
 roof.spine-web-short warning  # A bay too short for its web diagonal; none written. Protects: missing diagonal on a spine
@@ -256,7 +256,7 @@ roof.deck-cover-misfit warning  # Cover points open near misfit boards or on a s
 roof.deck-board-lost warning  # A lift or clip empties a board (lift or fills leave nothing). Protects: missing deck board
 roof.skin-closes-outline blocking  # The skin closes: every interior cell edge is shared by two cells or by a cell and a keep-out, and the caps and crown lie over the spine seams. Protects: hole in the roof skin
 roof.skin-strips blocking  # Every strip stretch is laid. Protects: missing shingle runs
-roof.curb-box-left-out warning  # A curb box that leaves the roof whole, meets another fin's curb or has no fin, or a corner left open (WARN notes). Protects: missing curb box beside a fin
+roof.curb-box-left-out retired  # A curb box that leaves the roof whole, meets another fin's curb or has no fin, or a corner left open (WARN notes). Guards: missing curb box beside a fin. Retired: cannot fire (the roof has no curb: it closes over the bowl with no fin holes)
 roof.edges-tile-band warning  # Tower-edge parts tile the edge's band area. Protects: gap or overlap in the tower edge strip
 stadium.floor_slab_area blocking  # Slab plan area equals the rings' area less the openings, counting strips under STRIP_MIN left open. Protects: Holes or double cover in the floor skin
 stadium.archive_arc_no_cut warning  # No surviving archive arc is cut by an opening, each a full bay. Protects: A half-bay stub of fascia or arc at an opening
@@ -286,7 +286,7 @@ towers.recess-window-bands warning  # Non-kit: the recess window is on the facad
 towers.raft_volume warning  # Raft pieces' summed volume equals the raft's volume less its openings (no hole, no double piece). Protects: A hole or double slab in the raft
 towers.roof_seat_slot_glass warning  # Lit slot glass under every roof edge sample on the glass; a kit tower has none, so an INFO line. Protects: A gap in the lit slot under the roof edge (design towers only)
 towers.roof_seat_slot_reach warning  # Every lit slot point stays within SLOT_W + glass depth + SLOT_ON_TOL of the roof edge (no slot where the edge does not run). Protects: Lit slot left hanging where the roof edge ends
-towers.warn_roof_fins_left_out warning  # WARN seoul_roof_ribs, seoul_roof_deck, seoul_roof_skin: parts left out round Gust, Needle and SkyGate's kit-tower fins (the roof's hole). Protects: Intentional hole in the roof round each fin
+towers.warn_roof_fins_left_out retired  # WARN seoul_roof_ribs, seoul_roof_deck, seoul_roof_skin: parts left out round Gust, Needle and SkyGate's kit-tower fins (the roof's hole). Guards: Intentional hole in the roof round each fin. Retired: cannot fire (the roof has no fin holes: it closes over the bowl and no fin keep-out cuts a roof part)
 production.ring-hung-from-every-spine warning  # Every ring is hung from every spine (hanger count per ring equals spine count). Protects: A ring missing hangers at a spine
 production.led-strip-run-count retired  # One LED strip run per ring per sector. Retired: count bookkeeping
 production.tower-white-columns warning  # Each megacolumn has the expected 4 Tower white strips. Protects: A missing trim strip on a column
@@ -553,7 +553,7 @@ roof.deck-counts retired  # Deck counts line plus misfit list (WARN note). Retir
 roof.skin-tile-count retired  # Raised tiles match one in 7 whole cells. Retired: statistic
 roof.skin-tile-spread warning  # Raised-tile share per band stays near one in 7. Protects: visible clumping of tiles
 roof.skin-parts retired  # Skin part counts (INFO). Retired: informational
-roof.curb-rows blocking  # Curb rows hold the layout's boxes in order. Protects: shipped curb rows that differ from the module's layout (row consistency)
+roof.curb-rows retired  # Curb rows hold the layout's boxes in order. Guards: shipped curb rows that differ from the module's layout (row consistency). Retired: cannot fire (the roof has no curb: it closes over the bowl with no fin holes)
 roof.curb-widths retired  # Curb box counts and widths (INFO). Retired: informational
 roof.edges-section blocking  # Edges section holds the module's models and parts. Protects: a shipped Edges section that differs from the module's models and parts (row consistency)
 roof.edges-light-line blocking  # Soffit lights on each mouth: count equals plan, gaps within one step. Protects: uneven light spacing

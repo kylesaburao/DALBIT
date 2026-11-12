@@ -6,7 +6,9 @@ facade the kit's, seoul_towers.facade_view), a clear band across a loft's ring c
 recount follows it, the counts are the same on a second run, the
 section's rounding and chunk cap are the core's, and a design tower (iteration 2) gets no gallery, frame, Lobby Lifts row or lobby opening
 from the towers' modules (seoul_towers.archive_towers), and a sky floor and SkyFloor Lifts row only where the sky module
-builds its kind (seoul_towers_sky.sky_towers). Run from the repo root:
+builds its kind (seoul_towers_sky.sky_towers), and every row the section writes is locked (seoul_towers_locks:
+everything in DalbitSeoul is, lights and planting included; catches a writer whose parts reach the rows without
+FLAG_STRUCTURAL, which would let Studio's hover select all of DalbitSeoul). Run from the repo root:
     python3 studio/context/tests/seoul_towers_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -113,6 +115,19 @@ def skipped_case(ctx, tables):
             f"{held} {held_lobby} {held_sky}")
 
 
+def locked_case(tables):
+    """Every Parts row of the section's tables carries FLAG_STRUCTURAL (the module docstring), with the rows, locked
+    and unlocked counted and the unlocked ones by finish."""
+    rows = PLAN["ROWS"]
+    flags = rows["FIELDS"][rows["KEY_PARTS"]].index("flags")
+    finish = rows["FIELDS"][rows["KEY_PARTS"]].index("finish")
+    parts = rows["RowReader"](tables).decoded()[rows["KEY_PARTS"]]
+    loose = [p[finish] for p in parts if rows["FLAG_STRUCTURAL"] not in p[flags]]
+    by = {f: loose.count(f) for f in sorted(set(loose))}
+    return (len(parts) > 0 and len(loose) == 0,
+            f"every row locked: {len(parts)} rows, {len(parts) - len(loose)} locked, {len(loose)} unlocked {by}")
+
+
 def main():
     results = []
     ctx = make_ctx()
@@ -137,6 +152,7 @@ def main():
     results.append((got == want and want != plain,
                     f"{record['key']} with a clear band {band}: recount {got}, facade_count {want} (unbanded {plain})"))
     results.append(skipped_case(ctx, tables))
+    results.append(locked_case(tables))
     again = TOWERS["section"](make_ctx())
     parts = len(tables.get("Parts", []))
     results.append((parts > 0 and again["FacadeCount"] == tables["FacadeCount"] and len(again["Parts"]) == parts,

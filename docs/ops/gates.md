@@ -311,8 +311,13 @@ every context tower and `OwnTower`. `Locked` stops the Studio editor
 selecting or dragging a part in the viewport; scripts are unaffected (the
 swing doors, the strips and the taxis move by CFrame). Anything that opens or
 moves, gives light or sound, or is furniture, fittings or props stays
-editable. Lock cases are the builder's call by this rule ("Please stop also
-asking for roblox part lock, that's trivial"), recorded in DECISIONS.
+editable; "opens or moves" means the moving or lit part itself, not its fixed
+mount. Everything under `Workspace.DalbitSeoul` is locked, lights included,
+because it's generated: a hand edit is lost at the next regeneration, and an
+unlocked part outlines the whole model on hover. Lights outside DalbitSeoul
+keep the normal rule. Lock cases are the builder's
+call by this rule ("Please stop also asking for roblox part lock, that's trivial"),
+recorded in DECISIONS.
 
 - **One rule, in the Kit.** `Kit.structural(target)` marks target and every
   BasePart under it with the attribute named `Kit.STRUCTURAL`, sets

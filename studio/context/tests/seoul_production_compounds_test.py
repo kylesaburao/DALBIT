@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 """Offline checks of studio/context/seoul_production_compounds.py on one hand-written mock compound (the contract's
 Compounds shapes, docs/detail-notes/seoul/production.md, turned by MOCK_YAW): one member part per archive member with
-its id, every part inside its compound's model and every model within the chunk limit, the gate row, rung pitch,
-structural flags on structure only, finishes from the Finish table only, the riser well left open, and ladder_rows on
-its own. The climb, on the mock and on each real compound: the climbing line's box (the ladder's width by
-CLIMB_ROOM inward from its inner face, from the plinth top to the cap's top) meets no collidable part but the ladder's
-own, the rungs stand at the archive's pitch up to the cap's top, and the stiles stand LADDER_HANDHOLD above it. The
-riser well (answers 108, 111): the access side (the riser box's -u wall) faces the pad's centre and stays clear,
-every other side is closed (fence, plinth edge, the propped hatch, or a guard and the cabinets beside it), and the guard
-stands the house guard height with nothing across below its top rail, clear of the fence, the gate, the cabinets and
-the climbing line; no kick lip; every guard part's outer face on its run's plane at the guard's depth outside the edge,
-its posts and bars covering each run with no gap; the hatch plate's bottom at the plinth top, nothing below it or
-proud of its outer face; nothing but the propped hatch and the fence line's reach stands in the well's opening, up to a
-standing avatar over the plinth. On each real compound: the open side's clear width is the well's, the hatch plate
-stands on the +u side as long as it less HATCH_GAP each end, and each other side is closed by the guard's bars and the
-cabinets from the hatch's outer face to the open side with no gap over the bar spacing. Parts are read through RowWriter.part and corners, the Meta, Models and Gates rows as
-the writer was given them (tables()' encoding is the builder's). Prints each failure and one DONE line; exits nonzero
-on a failure. Run from the repo root:
+its id, every part inside its compound's model and every model within the chunk limit, the gate row, rung pitch, every
+part locked (the structural flag, the gate and hatch too), finishes from the Finish table only, the riser well left
+open, and ladder_rows on its own. The climb, on the mock and on each real compound: the climbing line's box (the
+ladder's width by CLIMB_ROOM inward from its inner face, from the plinth top to the cap's top) meets no collidable part
+but the ladder's own, the rungs stand at the archive's pitch up to the cap's top, and the stiles stand LADDER_HANDHOLD
+above it. The riser well (answers 108, 111): the access side (the riser box's -u wall) faces the pad's centre and stays
+clear, every other side is closed (fence, plinth edge, the propped hatch, or a guard and the cabinets beside it), and
+the guard stands the house guard height with nothing across below its top rail, clear of the fence, the gate, the
+cabinets and the climbing line; no kick lip; every guard part's outer face on its run's plane at the guard's depth
+outside the edge, its posts and bars covering each run with no gap; the hatch plate's bottom at the plinth top, nothing
+below it or proud of its outer face; nothing but the propped hatch and the fence line's reach stands in the well's
+opening, up to a standing avatar over the plinth. On each real compound: the open side's clear width is the well's, the
+hatch plate stands on the +u side as long as it less HATCH_GAP each end, and each other side is closed by the guard's
+bars and the cabinets from the hatch's outer face to the open side with no gap over the bar spacing. Parts are read
+through RowWriter.part and corners, the Meta, Models and Gates rows as the writer was given them (tables()' encoding is
+the builder's). Prints each failure and one DONE line; exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_production_compounds_test.py
 """
 import math
@@ -333,21 +333,16 @@ def raises(fn):
 
 
 def test_structural(t):
+    """Every compound part is locked: the compounds hold no light (seoul_production_locks). Catches a part written
+    without the structural flag, the gate's swinging leaf and the hatch included (Locked stops only Studio's viewport
+    selection; the gate still swings)."""
     parts = t[sr.KEY_PARTS]
-    wrong = [meta_of(t, r)[ME["component"]] for r in parts
-             if (sr.FLAG_STRUCTURAL in r[P["flags"]]) != (meta_of(t, r)[ME["component"]] in spc.STRUCTURAL_COMPONENTS)]
-    check("structural flag exactly on the structural components", len(wrong) == 0, repr(sorted(set(wrong))))
-    check("no decor part is structural",
-          all(not (sr.FLAG_DECOR in r[P["flags"]] and sr.FLAG_STRUCTURAL in r[P["flags"]]) for r in parts))
+    wrong = [meta_of(t, r)[ME["component"]] for r in parts if sr.FLAG_STRUCTURAL not in r[P["flags"]]]
+    check("every part carries the structural flag", len(wrong) == 0, repr(sorted(set(wrong))))
     leaf = t[sr.KEY_GATES][0][G["model"]]
-    loose_roles = ("compound_gate", "riser_hatch", "distribution_cabinet", "haze_cabinet", "network_cabinet",
-                   "vertical_cable_tray", "array_suspension")
-    loose = [r for r in parts if r[P["model"]] == leaf or meta_of(t, r)[ME["component"]].split(".")[0] in loose_roles]
-    check("gate, hatch, cabinets, tray and suspension stay unlocked",
-          len(loose) > 0 and all(sr.FLAG_STRUCTURAL not in r[P["flags"]] for r in loose))
-    frame = [r for r in parts if meta_of(t, r)[ME["component"]] in
-             ("fence_panel.post", "pylon_column", "pylon_horizontal", "pylon_diagonal", "pylon_cap")]
-    check("posts and the pylon frame are structural", all(sr.FLAG_STRUCTURAL in r[P["flags"]] for r in frame))
+    moving = [r for r in parts if r[P["model"]] == leaf or meta_of(t, r)[ME["component"]].startswith("riser_hatch")]
+    check("the gate's leaf and the hatch are locked too",
+          len(moving) > 0 and all(sr.FLAG_STRUCTURAL in r[P["flags"]] for r in moving))
 
 
 def test_finishes(t):
@@ -584,10 +579,9 @@ def test_well_guard(c, t, label):
     check("%s: the hatch clear of the fence, the gate and the cabinets" % label, len(hit) == 0,
           repr(sorted(set(hit))))
     posts = [q for q in guard if comp(q) == "riser_guard.post"]
-    check("%s: the riser guard's posts structural, its rails and bars not" % label,
-          len(posts) > 0 and all(sr.FLAG_STRUCTURAL in q[P["flags"]] for q in posts)
-          and all(sr.FLAG_STRUCTURAL not in q[P["flags"]] and sr.FLAG_DECOR not in q[P["flags"]]
-                  for q in guard if q not in posts))
+    check("%s: the riser guard's posts, rails and bars locked, its rails and bars collide" % label,
+          len(posts) > 0 and all(sr.FLAG_STRUCTURAL in q[P["flags"]] for q in guard)
+          and all(sr.FLAG_DECOR not in q[P["flags"]] for q in guard if q not in posts))
     ptop = pl["C"][2] + pl["S"][2] / 2
     house_h = spc.context_plan.P["BALUSTRADE_H"]
     tops = [max(q[2] for q in sr.corners(x)) for x in rails]

@@ -71,8 +71,16 @@ def check_owners():
     return all(a == b for a, b in pairs) and positive, "shared sizes from their owners; every Kit size positive"
 
 
+def check_locks():
+    """Catches a piece left editable (docs/ops/gates.md "Structural lock": everything in DalbitSeoul is locked, lights
+    and planting included): every piece requires its PIECE_FLAGS, each carrying FLAG_STRUCTURAL."""
+    off = [p for p in V.PIECES if V.required_flags(p) != V.PIECE_FLAGS[p]
+           or SR.FLAG_STRUCTURAL not in V.required_flags(p)]
+    return not off and set(V.PIECE_FLAGS) == set(V.PIECES), "every piece requires its lock (off: %s)" % off
+
+
 def main():
-    results = [check_sizes(), check_kit_block(), check_finishes(), check_names(), check_owners()]
+    results = [check_sizes(), check_kit_block(), check_finishes(), check_names(), check_owners(), check_locks()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1

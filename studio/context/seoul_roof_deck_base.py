@@ -14,7 +14,6 @@ from __future__ import annotations
 import math
 from typing import Any, NamedTuple, Optional, Sequence
 
-import seoul_roof_fin_holes as fin_holes
 import seoul_roof_geom as geom
 import seoul_roof_ribs as ribs
 import seoul_roof_ribs_layout as rlay
@@ -38,7 +37,6 @@ LOCKED = rows.FLAG_STRUCTURAL
 N_RUNS, N_BOARDS, N_BOXES, N_WEDGES = "runs", "boards", "boxes", "wedges"
 N_SPLIT, N_MISFIT, N_DROPPED = "boards split for S's curve", "misfits", "slices under COPLANAR_SET left out"
 N_EMPTY = "boards with no cover in their window"
-N_FIN = "parts left out round a kit tower's fin"
 
 # --- sizes (each derived from dims or Kit; the shares are the design's proportions) ---------------------------------
 DECK_SAG_SHARE = 0.5      # S strays at most this share of dims.DECK_T from a board's plane; the board is the rest thick,
@@ -188,4 +186,3 @@ class Deck(NamedTuple):
     boards: list[Board]
     counts: dict[str, int]
     cover: list[Poly]
-    fin_cut: tuple[fin_holes.Dropped, ...] = ()   # the parts a fin's hole left out (seoul_roof_fin_holes)

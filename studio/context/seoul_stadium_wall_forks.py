@@ -152,7 +152,7 @@ FACE_CUTS_MEMO = "wall_forks_face_cuts"                  # seoul_face_cuts.expor
 OAK = rows.FINISH_PALETTE + rdims.OAK
 BRONZE = rows.FINISH_PALETTE + rdims.BRONZE
 BRASS = rows.FINISH_PALETTE + rdims.BRASS
-WHITE, LIT = frame_values.WHITE, frame_values.LIT        # the towers' show lines' Tower white, decor, no shadow
+WHITE, LIT = frame_values.WHITE, frame_values.LIT        # the towers' show lines' Tower white, decor, no shadow, locked
 LOCKED, DECOR = rows.FLAG_STRUCTURAL, rows.FLAG_DECOR
 UPLIGHT_KIND = rows.LIGHT_KIT + rdims.UPLIGHT_KIND       # the roof's uplights' kind (answer 126)
 

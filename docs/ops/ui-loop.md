@@ -41,8 +41,14 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
     unavailable and error states drawn;
   - error prevention: a confirm before spending or anything irreversible, and disabled states that say why;
   - button roles (brief 61 item 112; the user: "Buttons of different semantic meaning should have different colors,
-    sizing, focus, etc"): PRIMARY solid Led and taller, SECONDARY Led ring, TERTIARY text only, SPEND in Brass, DANGER
-    a SealRed ring, each with its own focus ring; one PRIMARY per view;
+    sizing, focus, etc"): PRIMARY solid Led (one 44 px height for every role, brief 61 item 177), SECONDARY Led ring, TERTIARY text only, SPEND in Brass, DANGER
+    a SealRed ring, each with its own focus ring; one PRIMARY per view; every button in one stack shares the stack's width whatever
+    its label, each role has one fixed height, and a pane keeps one height across its states (the user, 2026-11-11:
+    "There are A LOT of button sizing inconsistences");
+  - one reused component hierarchy (the user, 2026-11-11: "There HAS to be a clear component hiearchy that is reused
+    rather than a random lazy list"): every board draws instances from `docs/ui-spec/moonlight-hud/Components.dc.html`
+    (tokens, primitives, controls, groups, containers) and never its own variant; a new need adds a component there
+    first (brief 61 item 176);
   - consistency with the other house panels (the same words, controls and patterns for the same jobs);
   - readable contrast (4.5:1 for text on its real background), and nothing conveyed by colour alone;
   - scannability: short labels and numbers, and no wall of text; no explanatory or consequence hint lines in game
@@ -82,6 +88,9 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
       fewer.
   12. Density (nice): about half a typical list in view, or a sort or filter. Also nice: sound and haptic feedback per
       action, and remembering the last tab, slot and scroll place between opens.
+- Hierarchy and spacing are blocking (the user, 2026-11-11: "everything is literally crammed together and there is no
+  visual hiearchy. ALL UI must follow UI design principles for user interfaces"): a board that is crammed or has no
+  clear visual hierarchy fails, whatever its other grades.
 - Exit: overall A- with nothing blocking, or 4 rounds. The judge stays in the loop until then; neither hands back early.
 - The director publishes the canvas as a private Artifact and asks the user only what the loop left for them (layout
   choices, palette questions). Answers go into the brief before stage 3.

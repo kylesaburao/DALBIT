@@ -77,6 +77,10 @@ A chamfer face: solid stone RECESS deep, and the chamfer line up its centre as s
 each point on the chamfer's stone face, with the face's outward normal), for show_line with
 seoul_towerkit_values.SHOW_CHAMFER, which builds the strip ACCENT_LINE_T proud. The skin builds no line part.
 
+Locks (docs/ops/gates.md "Structural lock"): the stone, glass, reveals, joints and steps are structure (SOLID); the
+lattice, the screen frames and the dark backs are facade trim, no collision and locked (TRIM: decor and structural);
+the glow panels lock too (LIT: no collision, no shadow, locked), as all of DalbitSeoul does.
+
 API
     RECESS: a slot's depth behind the pier face. SILL_H: a slot's stone head and sill, up the face. REVEAL_W: a
         pier's reveal plate, across the face.
@@ -151,9 +155,9 @@ COMPONENT_REVEAL = "slot_reveal"
 COMPONENT_JOINT = "slot_joint"
 COMPONENT_STEP = "slot_step"
 
-SOLID = SR.FLAG_STRUCTURAL
-TRIM = SR.FLAG_DECOR
-LIT = SR.FLAG_DECOR + SR.FLAG_NO_SHADOW
+SOLID = SR.FLAG_STRUCTURAL                        # stone and glass: structure, locked
+TRIM = V.FACADE_TRIM                              # lattice, screen frames and backs: facade, no collision, locked
+LIT = SR.FLAG_DECOR + SR.FLAG_NO_SHADOW + SOLID   # the glow panels: no collision, no shadow, locked
 
 
 @dataclass(frozen=True)

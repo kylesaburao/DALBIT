@@ -19,7 +19,9 @@ s5 gives none (absent or both 0), and centred with a WARN naming the span where 
 the opening's side. The boulevard's links keep a walk off a tower over their run (link_line); the ground's run east
 of the plate's edge under a tower standing past it (district_plan.g_plate_east) and the Site's grounds over it; and
 s5's north-east service stair at its preferred head corner where it fits (at NE_SERVICE_AT, its passage in three
-legs round Stair L1-L2 A's reservation), else where the search places it.
+legs round Stair L1-L2 A's reservation), else where the search places it. The locks (seoul_landscape_base's
+FAMILY_FLAGS): Out refuses a part without its family's flags, and every row the real section writes is locked, lights
+included.
 Run from the repo root: python3 studio/context/tests/seoul_site_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -332,10 +334,11 @@ def test_landmarks():
 
 def test_promenade():
     """The north promenade runs to over the east tower's centre: Site.east_x is the east tower's area centroid x and
-    the run's east end lies a path's half width and a pad past it."""
+    the run's east end lies a path's half width and a pad past it. Returns the real section's tables (test_locks reads
+    them)."""
     objects, constants, _ = SP["load_archive"]()
     ctx = SP["Ctx"](objects, constants)
-    mod, _, _, (_, site, _) = SITE["landscape"](ctx)
+    mod, _, _, (tables, site, _) = SITE["landscape"](ctx)
     east = SP["side_tower"](ctx, SP["SIDE_EAST"])
     polys = [f[SP["FP_POINTS"]] for f in ctx.footprints()
              if f[SP["FP_NAME"]] == SP["TOWER_NAMES"][east] and f[SP["FP_PART"]] == SP["PART_TOWER"]]
@@ -345,6 +348,54 @@ def test_promenade():
     end = want + mod["D"]["path"] / 2 + mod["D"]["pad"]
     check(abs(site.north_run[1] - end) < EPS, f"the promenade's run ends at {site.north_run[1]}, over the east "
           f"tower's centre a path's half width and a pad on ({end})")
+    return tables
+
+
+UNKNOWN_FAMILY = "NotAFamily"    # a family Fam doesn't name
+UNIT = (0.0, 0.0, 0.5, 0.5, 0.0)  # a unit rect (cx, cy, half u, half v, yaw) for Out.box
+
+
+def refused(write):
+    try:
+        write()
+    except ValueError:
+        return True
+    return False
+
+
+def test_locks(tables):
+    """Catches a part written without its family's required flags (seoul_landscape_base.FAMILY_FLAGS, docs/ops/gates.md
+    "Structural lock": everything in DalbitSeoul is locked, lights included): Out refuses an unlocked part in every
+    family, a decor-only one, one in a family Fam doesn't name, an unlocked door leaf, an unlocked lawn part (planting)
+    and an unlocked light (a Glow part, decor and no shadow only), writing none of them, and writes a locked part, a
+    locked leaf and a locked light. On the real section's tables: every row is locked."""
+    rows = base.ROWS
+    o = base.Out(types.SimpleNamespace(rows=rows["RowWriter"]))
+    gate = o.w.model("Test" + base.Fam.DOOR)
+    fams = [f for f in base.FAMILIES if refused(lambda f=f: o.box(UNIT, 0, 1, base.F_SLAB, f, 0, flags=""))]
+    check(sorted(fams) == sorted(base.FAMILIES) and set(base.FAMILY_FLAGS) == set(base.FAMILIES),
+          f"every family refuses an unlocked part ({len(fams)} of {len(base.FAMILIES)}) and has its flags")
+    check(refused(lambda: o.box(UNIT, 0, 1, base.F_SLAB, base.Fam.YARD, 0, flags=base.FLAG_D)),
+          "a decor-only part is refused")
+    check(refused(lambda: o.box(UNIT, 0, 1, base.F_SLAB, UNKNOWN_FAMILY, 0)), "a part of an unknown family is refused")
+    check(refused(lambda: o.leaf(gate, 0, 0, 0, 1, 1, 1, base.F_BRONZE, 0, flags="")),
+          "an unlocked door leaf is refused")
+    check(refused(lambda: o.box(UNIT, 0, 1, base.F_LAWN, base.Fam.LAWN, 0, flags="")),
+          "an unlocked lawn part is refused (planting locks)")
+    check(refused(lambda: o.box(UNIT, 0, 1, base.F_GLOW, base.Fam.SERVICE, 0, flags=base.FLAG_D + base.FLAG_N)),
+          "an unlocked light is refused (lights lock)")
+    check(o.w.count() == 0, f"a refused part is never written ({o.w.count()} written)")
+    o.box(UNIT, 0, 1, base.F_SLAB, base.Fam.PLAZA_SLABS, 0)
+    o.leaf(gate, 0, 0, 0, 1, 1, 1, base.F_BRONZE, 0)
+    o.box(UNIT, 0, 1, base.F_GLOW, base.Fam.SERVICE, 0, flags=base.FLAG_D + base.FLAG_N + base.FLAG_S)
+    check(o.w.count() == 3, "a locked part, a locked leaf and a locked light are written")
+    decoded = rows["reader"](tables).decoded()
+    parts = decoded[rows["KEY_PARTS"]]
+    finish = rows["FIELDS"][rows["KEY_PARTS"]].index("finish")
+    unlocked = rows["unlocked_rows"](decoded[rows["KEY_MODELS"]], parts)
+    stray = [(i, parts[i - 1][finish]) for i in unlocked]
+    check(len(parts) > 0 and not stray, f"the real section's {len(parts)} rows: {len(parts) - len(unlocked)} locked, "
+          f"{len(unlocked)} unlocked (the first: {stray[:3]})")
 
 
 def test_yard_link():
@@ -722,7 +773,7 @@ def test_ne_stair():
 def main():
     test_centroid()
     test_landmarks()
-    test_promenade()
+    test_locks(test_promenade())
     test_concave()
     test_protocol()
     test_reflex_corner()

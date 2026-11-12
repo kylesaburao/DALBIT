@@ -1392,7 +1392,7 @@ end
 -- Lighting service itself, or Lighting's child of that class) under its property names; every key has the same
 -- groups and properties. Golden is today's frozen look (README section 9) exactly. Held at every hour, so not here:
 -- Ambient (the interiors' and the lower floor's tuning, LS2 and LS14; inside an interior zone SkyCycle scales it
--- with OutdoorAmbient, Interiors below), Bloom, ColorCorrection's Contrast, Saturation and Tint, ShadowSoftness, EnvironmentSpecularScale, the moon's angular size, LightingStyle and
+-- with OutdoorAmbient, Interiors below), Bloom, ColorCorrection's Contrast, Saturation and Tint, ShadowSoftness, EnvironmentSpecularScale (an interior entry's Scale may scale it, Interiors below), the moon's angular size, LightingStyle and
 -- GeographicLatitude.
 -- The light itself (the Lighting test at latitude 37.5, DECISIONS 5d-21 to 5d-24): the sun sets at ClockTime 18.00,
 -- bearing 256 degrees, and its direct light is gone by 17.95; there is no directional light from about 18.0 to
@@ -1813,12 +1813,19 @@ end
 -- the day's look: SkyCycle multiplies both by its entry's AmbientScale and adds its Exposure to
 -- ExposureCompensation, so the cycle still shapes the result at every hour, and rain and cues still work. A zone is
 -- a hidden part tagged Tag (Kit.interior) naming its entry in its Attribute; the test point is the camera, inside
--- the part's oriented box. Where zones overlap, the darkest entry (the lowest AmbientScale) holds. Going in or out,
--- or from one entry to another, eases over EaseS. Published on SkySync as the Interiors Configuration.
+-- the part's oriented box. An entry whose Shape names one of Shapes is held instead wherever that shape holds the
+-- camera. An entry may also carry Scale: per group (Lighting or its child of that class, as the Keys group them),
+-- per property, the factor on the look's value at full weight (a property it leaves out keeps a factor of 1); the
+-- factors ease with the ambient. Where zones overlap, the darkest entry (the lowest AmbientScale) holds. Going in or
+-- out, or from one entry to another, eases over EaseS. Published on SkySync as the Interiors Configuration.
 Kit.Atmosphere.Interiors = {
 	Tag = "DalbitInterior", -- the CollectionService tag on every zone part
 	Attribute = "Interior", -- a zone part's attribute: the name of its entry in Entries
 	EaseS = 1,              -- seconds a change of zone takes: an eye adjusting through a doorway, not a cut
+	-- the zones that are no tagged part (SkyCycle tests each through ReplicatedStorage.DalbitSky.DryZoneLive):
+	-- Bowl, the Hanmadang stadium's bowl, under the Seoul roof (SeoulShowPlan.Roof.DryZone's polygons, from its ZMin
+	-- to its ZTop) and inside the drum's glazing (SeoulShowPlan.Production.Anchors.Stands.OuterR about FloorCentre)
+	Shapes = { Bowl = "Bowl" },
 	Entries = {
 		-- the lift halls (Core.floor) and the lift cabs (LiftBuild): their spots' pools and shadows carry the light. A
 		-- quarter of the ambient (the walnut walls and ceiling take more of it than dark stone) leaves the floor
@@ -1827,8 +1834,24 @@ Kit.Atmosphere.Interiors = {
 		-- halls' entry: it opens onto them, so a rider sees the hall as a guest in it does, and its own LiftCar light
 		-- (Kit.Display.Led, 1.5) keeps it bright inside
 		LiftHall = { AmbientScale = 0.25, Exposure = 0 },
+		-- Hanmadang (brief 65, the user: "an enclosed dark stadium fit for a rave"; answer 2, "Yes, a stadium
+		-- zone"): dark and clear of haze inside by day and night, so the rig's light carries the room. First values,
+		-- to tune in a test place. AmbientScale and Exposure work as LiftHall's (the street's exposure is the
+		-- lower floor's, Client.LowerExposure). Scale: the Atmosphere's Density (the haze drawn by distance through walls,
+		-- the pale veil across the bowl) and Haze (its milkiness); Lighting's EnvironmentDiffuseScale and
+		-- EnvironmentSpecularScale (the sky's light and its reflection on the bowl's metal, which no roof stops).
+		-- Its Shape is set below, from Shapes
+		Stadium = {
+			AmbientScale = 0.12,
+			Exposure = -0.2,
+			Scale = {
+				Atmosphere = { Density = 0.1, Haze = 0 },
+				Lighting = { EnvironmentDiffuseScale = 0.25, EnvironmentSpecularScale = 0.25 },
+			},
+		},
 	},
 }
+Kit.Atmosphere.Interiors.Entries.Stadium.Shape = Kit.Atmosphere.Interiors.Shapes.Bowl
 -- each entry's own key as its `name`, so callers pass the entry table and never type the string
 for name, entry in Kit.Atmosphere.Interiors.Entries do
 	entry.name = name

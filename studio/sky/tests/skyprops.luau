@@ -58,6 +58,14 @@ test("the interior's ambients have accessors though no key sets Ambient", functi
 	eq(SkyProps.missing({ Lighting = { Ambient = 1, OutdoorAmbient = 1 } }), nil, "ambients")
 end)
 
+test("an interior's Scale reaches the sky's reflection though no key sets it", function()
+	local scale = {
+		Lighting = { EnvironmentDiffuseScale = 1, EnvironmentSpecularScale = 1 },
+		Atmosphere = { Density = 1, Haze = 1 },
+	}
+	eq(SkyProps.missing(scale), nil, "the interior's scaled properties")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("skyprops: " .. table.concat(failed, ", "))

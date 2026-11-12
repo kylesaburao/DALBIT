@@ -224,7 +224,7 @@ def gallery_cove(rows, frame, side, face, a, b, g, meta):
     lip = off(COVE_D - COVE_T, COVE_D, z_ledge + COVE_T, g["ceiling"] - COVE_DROP / 2, FIN_CONCRETE,
               SR.FLAG_STRUCTURAL)
     glow = off(COVE_D - COVE_T - GLOW_W, COVE_D - COVE_T, z_ledge + COVE_T, z_ledge + COVE_T + DIFFUSER_T, FIN_GLOW,
-               SR.FLAG_DECOR + SR.FLAG_NO_SHADOW)
+               SR.FLAG_DECOR + SR.FLAG_NO_SHADOW + SR.FLAG_STRUCTURAL)
     for part, name in zip((ledge, lip, glow), COVE_NAMES):
         rows.name(part, name)
     rows.light(glow, LIGHT_COVE, "", 0, 0, 0, "", shadows=True)
@@ -316,7 +316,7 @@ def gallery_brass(rows, frame, side, a, b, g, meta):
     edge = side * g["half"]
     z = (g["ceiling"] + g["roof_top"]) / 2
     frame.box(rows, a, b, edge - BRASS_LINE_D / 2, edge + BRASS_LINE_D / 2, z - BRASS_LINE / 2, z + BRASS_LINE / 2,
-              finish=FIN_BRASS, meta=meta, flags=SR.FLAG_DECOR, model=g["model"])
+              finish=FIN_BRASS, meta=meta, flags=SR.FLAG_DECOR + SR.FLAG_STRUCTURAL, model=g["model"])
 
 
 def check_galleries(ctx, tables, records):

@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # the site's sibling modules
 from seoul_landscape_base import (  # noqa: E402
-    BAND, BAND_EVERY, BOLLARD, BRASS_W, D, FACE_LEFT, FACE_RIGHT, FLAG_N, FLAG_S, F_BAND, F_BED, F_BRASS, F_DARK,
+    BAND, BAND_EVERY, BOLLARD, BRASS_W, D, FACE_LEFT, Fam, FACE_RIGHT, FLAG_N, FLAG_S, F_BAND, F_BED, F_BRASS, F_DARK,
     F_SLAB, GRID, JOINT, L, L_AXIS, L_BORDER, L_INLAY, L_LETTER, ROAD_Z, SET, SIGN_FONT, SP, SURF_OVER, SURF_PAVE,
     house_meta,
 )
@@ -41,20 +41,20 @@ def entry(s, o):
         yb = ys[j + 1] - (line_w(ys[j + 1], s.cy) / 2 if j + 1 < len(ys) - 1 else JOINT / 2)
         xe = east(ya, yb)
         o.box(((x0 + xe) / 2, (ya + yb) / 2, (xe - x0) / 2, (yb - ya) / 2, 0), ROAD_Z, -tt - SET * (j % 2), F_BED,
-              "Entry", meta, base=True)
+              Fam.ENTRY, meta, base=True)
         for i in range(len(xs)):
             xa = xs[i] + (line_w(xs[i], x0) / 2 if i > 0 else 0)
             xb = min(xs[i + 1] - line_w(xs[i + 1], x0) / 2 if i + 1 < len(xs) else xe, xe)
             if xb - xa >= D["min_piece"]:
-                o.box(((xa + xb) / 2, (ya + yb) / 2, (xb - xa) / 2, (yb - ya) / 2, 0), -tt, 0, F_SLAB, "Entry", meta,
+                o.box(((xa + xb) / 2, (ya + yb) / 2, (xb - xa) / 2, (yb - ya) / 2, 0), -tt, 0, F_SLAB, Fam.ENTRY, meta,
                       surface=SURF_PAVE)
             if i > 0 and line_w(xs[i], x0) == BAND and xs[i] + BAND / 2 < xe:
-                o.box((xs[i], (ya + yb) / 2, BAND / 2, (yb - ya) / 2, 0), -tt, 0, F_BAND, "Entry", meta,
+                o.box((xs[i], (ya + yb) / 2, BAND / 2, (yb - ya) / 2, 0), -tt, 0, F_BAND, Fam.ENTRY, meta,
                       surface=SURF_PAVE)
     for j in range(1, len(ys) - 1):
         if line_w(ys[j], s.cy) == BAND:
             xe = east(ys[j] - BAND / 2, ys[j] + BAND / 2)
-            o.box(((x0 + xe) / 2, ys[j], (xe - x0) / 2, BAND / 2, 0), -tt, 0, F_BAND, "Entry", meta,
+            o.box(((x0 + xe) / 2, ys[j], (xe - x0) / 2, BAND / 2, 0), -tt, 0, F_BAND, Fam.ENTRY, meta,
                   surface=SURF_PAVE)
     entry_borders(s, o)
     inlay = wordmark(s, o, x0)
@@ -76,7 +76,7 @@ def entry_borders(s, o):
         xw = s.cx - math.sqrt((D["plaza_r"] + D["lawn_ring"]) ** 2 - near * near)
         xe = s.cx - math.sqrt((s.drum + JOINT) ** 2 - near * near)
         o.box(((xw + xe) / 2, (ya + yb) / 2, (xe - xw) / 2, (yb - ya) / 2, 0), -D["tile_t"], L(L_BORDER), F_DARK,
-              "Entry", meta, surface=SURF_OVER, base=True)
+              Fam.ENTRY, meta, surface=SURF_OVER, base=True)
 
 
 def axis_line(s, o, x0, x1, inlay):
@@ -84,7 +84,7 @@ def axis_line(s, o, x0, x1, inlay):
     meta = house_meta(o, "entry_axis", "entry")
     for a, b in ((x0, inlay[0] - JOINT), (inlay[1] + JOINT, x1)):
         if b - a > D["min_piece"]:
-            o.box(((a + b) / 2, s.cy, (b - a) / 2, BRASS_W / 2, 0), 0, L(L_AXIS), F_BRASS, "Entry", meta,
+            o.box(((a + b) / 2, s.cy, (b - a) / 2, BRASS_W / 2, 0), 0, L(L_AXIS), F_BRASS, Fam.ENTRY, meta,
                   flags=FLAG_S + FLAG_N)
 
 
@@ -136,7 +136,7 @@ def wordmark(s, o, x0):
     plate_d = sum(gh * u for _, _, _, gh in WORDMARK) + 3 * pad
     xp0 = x0 + GRID / 2
     xp1 = xp0 + plate_d
-    o.box(((xp0 + xp1) / 2, s.cy, plate_d / 2, plate_w / 2, 0), 0, L(L_INLAY), F_DARK, "Entry", meta,
+    o.box(((xp0 + xp1) / 2, s.cy, plate_d / 2, plate_w / 2, 0), 0, L(L_INLAY), F_DARK, Fam.ENTRY, meta,
           surface=SURF_OVER)
     top = xp1 - pad
     for (text, font, gw, gh), w in zip(WORDMARK, widths):
@@ -148,7 +148,7 @@ def wordmark(s, o, x0):
                 ln = math.hypot(pb[0] - pa[0], pb[1] - pa[1]) + st
                 yaw = math.degrees(math.atan2(pb[1] - pa[1], pb[0] - pa[0]))
                 o.box(((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, ln / 2, st / 2, yaw), L(L_INLAY), L(L_LETTER),
-                      F_BRASS, "Entry", meta, flags=FLAG_S + FLAG_N)
+                      F_BRASS, Fam.ENTRY, meta, flags=FLAG_S + FLAG_N)
             left -= (gw + GLYPH_GAP) * u
         top -= gh * u + pad
     return xp0, xp1
@@ -170,9 +170,9 @@ def totem(s, o, x0):
     meta = house_meta(o, "entry_totem", "entry")
     w, dpt, h, base, cap = D["totem"]
     cx, cy = x0 + GRID + dpt / 2 + base, s.d["boulevard"][0] + s.walk_w / 2
-    o.box((cx, cy, dpt / 2 + base, w / 2 + base, 0), 0, base, F_DARK, "Entry", meta)
-    o.box((cx, cy, dpt / 2, w / 2, 0), base, h - cap, F_DARK, "Entry", meta)
-    o.box((cx, cy, dpt / 2, w / 2, 0), h - cap, h, F_BRASS, "Entry", meta)
+    o.box((cx, cy, dpt / 2 + base, w / 2 + base, 0), 0, base, F_DARK, Fam.ENTRY, meta)
+    o.box((cx, cy, dpt / 2, w / 2, 0), base, h - cap, F_DARK, Fam.ENTRY, meta)
+    o.box((cx, cy, dpt / 2, w / 2, 0), h - cap, h, F_BRASS, Fam.ENTRY, meta)
     marks = SP["landmarks"](s.ctx)
     sh, gap, t = D["sign_h"], D["sign_gap"], D["sign_t"]
     for side, face, view in ((-1, FACE_LEFT, 0), (1, FACE_RIGHT, 180)):
@@ -184,7 +184,7 @@ def totem(s, o, x0):
         lines = [TOTEM_LINES[0]] + sorted(TOTEM_LINES[1:], key=left_first)
         for kr, en, _ in lines:
             for text in (kr, en):
-                plate = o.box((cx + side * (dpt / 2 + t / 2), cy, t / 2, w / 2 - gap, 0), z - sh, z, F_DARK, "Entry",
+                plate = o.box((cx + side * (dpt / 2 + t / 2), cy, t / 2, w / 2 - gap, 0), z - sh, z, F_DARK, Fam.ENTRY,
                               meta)
                 o.w.sign(plate, face, text, SIGN_FONT, F_BRASS)
                 z -= sh + gap

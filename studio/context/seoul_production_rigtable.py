@@ -6,16 +6,25 @@ seoul_production.py (its _rig, rig_envelopes and spine_lines call this file's), 
 shared roles, shapes and helpers.
 
 API
-    rig(ctx) -> dict          the Rig table: Footings, Columns (each with its built top Top), Beams (less
-                              DROPPED_BEAMS), Trusses (trimmed to their seats; none while the roof's spine curves carry
-                              the rings), Hangers (the ring hangers), Rings (the archive's three, thickened, then the
-                              house rings: seoul_production_rings), CrossMembers (trimmed to the rings' faces), Pa
+    rig(ctx) -> dict          the Rig table: Footings, Columns (each with its built top Top, lowered: portal_top,
+                              and Cap, False on RETURN_COLUMN alone),
+                              Beams (less DROPPED_BEAMS, lowered: portal_top), Trusses (trimmed to their seats; none
+                              while the roof's spine curves carry the rings), Hangers (the ring hangers), Rings (the
+                              archive's three, thickened, then the house rings: seoul_production_rings), CrossMembers
+                              (trimmed to the rings' faces), Pa
     spines(ctx) -> (sources, [spine], [truss])   the seats' distinct sources (seoul_production_spines.SEAT_*,
                               comma-joined), each truss's spine and the trusses as built
     spine_lines(ctx) -> [spine]   the spines alone (for the roof to clad and the checks)
     envelopes(ctx) -> [box]   rig_envelopes' boxes, EXPOSED_KEY on the exposed members'; no truss's while the roof
                               exposes its spine curves (has_curves: the roof isn't called)
-    DROPPED_BEAMS, TOWER_NEEDLE, TOWER_SKY_GATE, EXPOSED, EXPOSED_KEY, HANGER_ID   the decisions' names
+    portal_top(ctx) -> (rig_top, return_top)   the portal's lowered tops (the user, "Lower the rig columns", brief 60):
+                              rig_top the roof's lowest underside less its FIXTURE_CLEAR (seoul_roof_dims.rig_top),
+                              which every column's cap plate and every collecting beam's top flange stays at or under;
+                              return_top the deck line of RETURN_COLUMN's truss plus the roof's skin_up (the return's
+                              skin top, seoul_roof_dims.deck_z), that column's built top, with no cap plate on it
+                              (the roof's return and its shoe close over it). Shell-free: from
+                              the drum's top and the archive's truss chords through seoul_roof_dims alone
+    DROPPED_BEAMS, TOWER_NEEDLE, TOWER_SKY_GATE, EXPOSED, EXPOSED_KEY, HANGER_ID, RETURN_COLUMN   the decisions' names
 
 A spine's points are rounded as the table's (seoul_production.PRECISION). The roof's functions this reads
 (seoul_production_spines.ROOF) and the towers' lofts (seoul_production_spines.LOFT) must not call spine_lines,
@@ -31,6 +40,8 @@ SP = runpy.run_path(str(HERE / "seoul_production.py"), run_name="notmain")
 RIG = runpy.run_path(str(HERE / "seoul_production_rig.py"), run_name="notmain")
 SPN = runpy.run_path(str(HERE / "seoul_production_spines.py"), run_name="notmain")
 RINGS = runpy.run_path(str(HERE / "seoul_production_rings.py"), run_name="notmain")  # sections and house rings
+ROOF_DIMS = runpy.run_path(str(HERE / "seoul_roof_dims.py"), run_name="notmain")   # the shell-free deck line
+STADIUM_DIMS = runpy.run_path(str(HERE / "seoul_stadium_dims.py"), run_name="notmain")   # the drum's top
 Role, RING_ROLES, PRECISION = SP["Role"], SP["RING_ROLES"], SP["PRECISION"]
 _beam, _box, _one, _r, _v = SP["_beam"], SP["_box"], SP["_one"], SP["_r"], SP["_v"]
 _azimuth, _mid, _angle_gap, _sag_limit, _pa_hangs = (SP[k] for k in ("_azimuth", "_mid", "_angle_gap", "_sag_limit",
@@ -43,12 +54,18 @@ DROPPED_BEAMS = frozenset(RIG_ID % (Role.COLLECTOR, n) for n in (1, 3))
 # s4's tower keys (seoul_towers_values.TOWERS' first column; the plan test holds them to it).
 TOWER_NEEDLE = "Needle"
 TOWER_SKY_GATE = "SkyGate"
-# The members that stand exposed in front of a tower's glass, which steps behind them: SKY GATE's column 003 and its
-# collecting beam (answers 117, 137). NEEDLE's two columns (megacolumns 001 and 002) are housed in stone, in its
-# collar from the street to 67 and in its drum-side fin above, and SKY GATE's column 004 in its collar and a stone
-# pilaster above (brief 60), so none stands exposed. Each id -> that tower's key.
+# The members that stand exposed in front of a tower's face, in no stone: SKY GATE's column 003 and its collecting beam
+# (answers 117, 137), the beam under the roof (portal_top). NEEDLE's two columns (megacolumns 001 and 002) are housed
+# in stone, in its collar from the street to the drum's top and in its drum-side fin's stub above, GUST's 005 and 006
+# in its collar and stone pilasters, and SKY GATE's column 004 in its collar and a stone pilaster above (brief 60), so
+# none stands exposed. Each id -> that tower's key.
 EXPOSED = {RIG_ID % (Role.MEGACOLUMN, 3): TOWER_SKY_GATE, RIG_ID % (Role.COLLECTOR, 2): TOWER_SKY_GATE}
 EXPOSED_KEY = "Exposed"   # rig_envelopes' field on an exposed member's envelopes
+# The column SKY GATE's roof return lands on (answer 142: its shoe on the column's face): it stands outside the roof's
+# plan, so its shaft rises to the return's skin top (portal_top's return_top) with no cap plate (the director's call:
+# a cap there meets the shoe and the skin), carrying the shoe and showing nothing above the roof; every other column and
+# every collecting beam stops at portal_top's rig_top, under the roof.
+RETURN_COLUMN = RIG_ID % (Role.MEGACOLUMN, 3)
 # The ring hangers beyond the archive's three primary hangers (answer 139: every ring hangs from the spines), "house.
 # <archive group>.<role>.<nnn>", s1's form.
 HANGER_ID = "house.rigging.ring_hanger.%03d"
@@ -170,12 +187,70 @@ def _all_of(ctx, role, kind):
     return [kind(ctx, o) for o in sorted(ctx.role(role), key=lambda o: o["id"])]
 
 
+def _chord(ctx, obj):
+    """An archive chord as ctx.beam gives it, unrounded (seoul_roof_dims.Chord, as seoul_roof reads it)."""
+    b = ctx.beam(obj)
+    return (b["A"], b["B"], b["W"], b["H"]) if isinstance(b, dict) else tuple(b)
+
+
+def _truss_bands(ctx):
+    """Each radial truss's (centre z, depth) over its archive chords (seoul_roof_dims.truss_band), as _trusses groups
+    them."""
+    raw = {o["id"]: _chord(ctx, o) for o in ctx.role(Role.CHORD)}
+    return [(t, ROOF_DIMS["truss_band"]([raw[c["Id"]] for c in t["Chords"]])) for t in _trusses(ctx)]
+
+
+def _floor(v):
+    """v rounded down to PRECISION: a lowered top never rounds up past its limit."""
+    scale = 10 ** PRECISION
+    return math.floor(v * scale) / scale
+
+
+def portal_top(ctx):
+    """(rig_top, return_top): the module docstring's."""
+    top = ctx.z(STADIUM_DIMS["DRUM_TOP"])
+    bands = _truss_bands(ctx)
+    column = next(o for o in ctx.role(Role.MEGACOLUMN) if o["id"] == RETURN_COLUMN)
+    c = _box(ctx, column)["C"]
+    _, (z, h) = min(bands, key=lambda tb: min(math.dist(c[:2], p[:2]) for m in tb[0]["Chords"]
+                                              for p in (m["A"], m["B"])))
+    return ROOF_DIMS["rig_top"](top, [b for _, b in bands]), ROOF_DIMS["deck_z"](top, z, h) + ROOF_DIMS["skin_up"]()
+
+
+def _lowered_column(c, built):
+    """A column box cut to the built top (its cap plate on it), when the archive's shaft stands higher; its height and
+    centre rounded down (_floor), so its top never passes built."""
+    bottom, shaft_top = c["C"][2] - c["S"][2] / 2, c["C"][2] + c["S"][2] / 2
+    if shaft_top <= built:
+        return c
+    height = _floor(built - bottom)
+    return dict(c, C=(c["C"][0], c["C"][1], _floor(bottom + height / 2)), S=(c["S"][0], c["S"][1], height))
+
+
+def _lowered_beam(b, built):
+    """A collecting beam moved down so its top flange's top (seoul_production_rig.column_top's) is at most built, the
+    columns' built top it frames into."""
+    flange = max(b["A"][2], b["B"][2]) + b["H"] / 2 + RIG["FLANGE_T"] / 2
+    if flange <= built:
+        return b
+    dz = built - flange
+    return dict(b, A=(b["A"][0], b["A"][1], _floor(b["A"][2] + dz)), B=(b["B"][0], b["B"][1], _floor(b["B"][2] + dz)))
+
+
 def _portal(ctx):
-    """The Rig table's Footings, Columns (each with its built Top) and Beams."""
-    beams = _beams(ctx)
+    """The Rig table's Footings, Columns (each with its built Top) and Beams, lowered (portal_top): every column's and
+    beam's built top portal_top's rig_top less the cap plate (seoul_production_rig.CAP_T), RETURN_COLUMN's its
+    return_top with no cap plate (Cap False); the beams' tops flush with the columns' built top."""
+    rig_top, return_top = portal_top(ctx)
+    built = _floor(rig_top - RIG["CAP_T"])
+    beams = [_lowered_beam(b, built) for b in _beams(ctx)]
     ends = [(b["Id"], b["A"], b["B"], b["W"], b["H"]) for b in beams]
-    columns = [dict(c, Top=_r(RIG["column_top"]((c["Id"], c["C"], c["S"], c["Yaw"]), ends)))
-               for c in _all_of(ctx, Role.MEGACOLUMN, _box)]
+    columns = []
+    for c in _all_of(ctx, Role.MEGACOLUMN, _box):
+        cap = c["Id"] != RETURN_COLUMN
+        c = _lowered_column(c, built if cap else _floor(return_top))
+        columns.append(dict(c, **{RIG["COLUMN_TOP"]: _r(RIG["column_top"]((c["Id"], c["C"], c["S"], c["Yaw"]), ends)),
+                                  RIG["COLUMN_CAP"]: cap}))
     return dict(Footings=_all_of(ctx, Role.FOOTING, _box), Columns=columns, Beams=beams)
 
 

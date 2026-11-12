@@ -21,7 +21,8 @@ API
     workshop_layout(inside, zones, off) -> dict   the workshop's pieces (pure; its fit frame)
     fit_frame(room) -> (yaw_add, long, short); door_points(room) -> [door]; door_zones(room, yaw_add) -> [rect]
     Space(w, kit, hs, name, ids): a space's model chunks and piece Metas (.piece(role) -> Meta, .model)
-    Fit(space, frame): parts in a frame (box, rect, wedge, cyl, vcyl, sign), each carrying its piece's Meta
+    Fit(space, frame): parts in a frame (box, rect, wedge, cyl, vcyl, sign), each carrying its piece's Meta; flags
+        SOLID (the default) or DECOR, both locked (seoul_below_locks' sets, as a lit part's LIT or LIT_DECOR)
     local_xy(rec, x, y), plan_xy(rec, u, v), rect_hits(a, b), warn(msg, who)
     STORE_KINDS, SPARES_KIND, WORKSHOP_KIND, ROLES, ROLES_SET, SIGNS, AISLE
 
@@ -38,6 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import seoul_below_kit as KIT  # noqa: E402 (the racking's sizes are the kit's; build() is handed the same module)
 from seoul_below_corridor_base import SERVICES_DEPTH  # noqa: E402 (the plate band's top under the ceiling)
 from seoul_below_signs import corridor_plated, room_sign  # noqa: E402 (a store kind's own plate words, else STORE)
+from seoul_below_locks import DECOR_LOCKED, LOCKED  # noqa: E402 (Fit's flag sets)
 
 _KH = KIT.house()
 
@@ -48,6 +50,8 @@ STORE_KINDS = frozenset(("store_equipment", "store_cable", "spares_cage", "deep_
 SPARES_KIND = "spares_cage"
 WORKSHOP_KIND = "workshop"
 STORE_LIGHT = "HwaDown"  # a Kit.Light kind (contract: existing kinds only)
+# Fit's flags (seoul_below_locks): every part locked, lights included. SOLID is Fit's default.
+SOLID, DECOR = LOCKED, DECOR_LOCKED
 
 # Finishes the kit's FIN roles don't name (checked against the kit's basement Palette list).
 OWN_FIN = dict(screen="P:SmokedBronze")
@@ -280,24 +284,24 @@ class Fit:
     def at(self, f):
         return Fit(self.sp, f)
 
-    def box(self, m, u, v, z0, su, sv, sz, fin, flags="", yaw=0.0, pitch=0.0):
+    def box(self, m, u, v, z0, su, sv, sz, fin, flags=SOLID, yaw=0.0, pitch=0.0):
         return self.f.box(self.sp.w, u, v, z0, su, sv, sz, finish=fin, model=self.sp.model, flags=flags, meta=m,
                           yaw=yaw, pitch=pitch)
 
-    def rect(self, m, r, z0, sz, fin, flags=""):
+    def rect(self, m, r, z0, sz, fin, flags=SOLID):
         """A box over a (u0, v0, u1, v1) rect."""
         return self.box(m, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, z0, r[2] - r[0], r[3] - r[1], sz, fin, flags)
 
-    def wedge(self, m, u, v, z0, su, sv, sz, fin, flags="", yaw=0.0):
+    def wedge(self, m, u, v, z0, su, sv, sz, fin, flags=SOLID, yaw=0.0):
         return self.f.wedge(self.sp.w, u, v, z0, su, sv, sz, finish=fin, model=self.sp.model, flags=flags, meta=m,
                             yaw=yaw)
 
-    def cyl(self, m, u, v, z0, length, dia, fin, flags="", yaw=0.0):
+    def cyl(self, m, u, v, z0, length, dia, fin, flags=SOLID, yaw=0.0):
         """A lying cylinder along the frame's yaw (u at 0), resting at z0."""
         return self.f.cyl(self.sp.w, u, v, z0, length, dia, dia, finish=fin, model=self.sp.model, flags=flags,
                           meta=m, yaw=yaw)
 
-    def vcyl(self, m, u, v, z0, z1, dia, fin, flags=""):
+    def vcyl(self, m, u, v, z0, z1, dia, fin, flags=SOLID):
         return self.f.vcyl(self.sp.w, u, v, z0, z1, dia, finish=fin, model=self.sp.model, flags=flags, meta=m)
 
     def sign(self, m, u, v, z, face_yaw, text, off=None):
@@ -433,7 +437,7 @@ def _case(fit, m, u, v, z0, zmax):
     for i in range(stack):
         zb = z0 + i * c["h"]
         fit.box(m, u, v, zb, c["d"], c["l"], c["h"], fit.fin["black"])
-        fit.box(m, u, v, zb + c["h"] * c["band_at"], c["d"] + p, c["l"] + p, c["band"], fit.fin["steel"], "d")
+        fit.box(m, u, v, zb + c["h"] * c["band_at"], c["d"] + p, c["l"] + p, c["band"], fit.fin["steel"], DECOR)
 
 
 def _truss(fit, m, u, v, z0, zmax):
@@ -452,7 +456,7 @@ def _truss(fit, m, u, v, z0, zmax):
     for du in (-1, 1):
         for i in range(n):
             fit.box(m, u + du * off, v - inner / 2 + seg * (i + 0.5), z0 + t["w"] / 2 - t["lace"] / 2,
-                    math.hypot(seg, gap), t["lace"], t["lace"], fit.fin["steel"], "d", yaw=90,
+                    math.hypot(seg, gap), t["lace"], t["lace"], fit.fin["steel"], DECOR, yaw=90,
                     pitch=ang if i % 2 == 0 else -ang)
 
 
@@ -470,7 +474,7 @@ def _crate(fit, m, u, v, z0, zmax):
     fit.box(m, u, v, z0, c["d"], c["l"], c["h"], fit.fin["oak"])
     for at in c["battens"]:
         fit.box(m, u, v, z0 + c["h"] * at - c["batten"] / 2, c["d"] + p, c["l"] + p, c["batten"], fit.fin["wood"],
-                "d")
+                DECOR)
 
 
 def _haze(fit, m, u, v, z0, zmax):
@@ -584,18 +588,18 @@ def _bench(fit, r, face, vice):
     fit.rect(m, r, top, b["top_t"], k["oak"])
     mp = fit.sp.piece(ROLES["pegboard"])
     pz = b["h"] + PEG["gap"]
-    fit.rect(mp, (u0 + PEG["inset"], face - PEG["t"], u1 - PEG["inset"], face), pz, PEG["h"], k["hood"], "d")
+    fit.rect(mp, (u0 + PEG["inset"], face - PEG["t"], u1 - PEG["inset"], face), pz, PEG["h"], k["hood"], DECOR)
     tv = face - PEG["t"] - PEG["tool_proud"] - PEG["tool_t"] / 2
     mt = fit.sp.piece(ROLES["tool"])
     tools = (("wrench", k["steel"]), ("hammer", k["wood"]), ("saw", k["steel"]))
     for i, (name, fin) in enumerate(tools):
         wdt, ht = TOOLS[name]
         tu = u0 + (u1 - u0) * (i + 1) / (len(tools) + 1)
-        fit.box(mt, tu, tv, pz + (PEG["h"] - ht) / 2, wdt, PEG["tool_t"], ht, fin, "d")
+        fit.box(mt, tu, tv, pz + (PEG["h"] - ht) / 2, wdt, PEG["tool_t"], ht, fin, DECOR)
     bl, bd, bh = TOOLS["toolbox"]
-    fit.box(mt, u1 - bl / 2 - b["leg"], (v0 + v1) / 2, b["h"], bl, bd, bh, k["hood"], "d")
+    fit.box(mt, u1 - bl / 2 - b["leg"], (v0 + v1) / 2, b["h"], bl, bd, bh, k["hood"], DECOR)
     dl, dd, dh = TOOLS["drill"]
-    fit.box(mt, (u0 + u1) / 2, (v0 + v1) / 2, b["h"], dl, dd, dh, k["black"], "d")
+    fit.box(mt, (u0 + u1) / 2, (v0 + v1) / 2, b["h"], dl, dd, dh, k["black"], DECOR)
     if vice:
         mv = fit.sp.piece(ROLES["vice"])
         vu, vv = u0 + VICE["inset"] + VICE["l"] / 2, v0 + VICE["d"] / 2
@@ -636,7 +640,7 @@ def _cabinet(fit, r):
     for s in (-1, 1):
         fit.box(m, (r[0] + r[2]) / 2 + s * CABINET["handle"] * 2, r[3] + CABINET["handle"] / 2,
                 (CABINET["h"] - CABINET["handle_l"]) / 2, CABINET["handle"] / 2, CABINET["handle"],
-                CABINET["handle_l"], k["steel"], "d")
+                CABINET["handle_l"], k["steel"], DECOR)
 
 
 def _drill(fit, r):

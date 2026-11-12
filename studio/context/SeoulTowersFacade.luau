@@ -563,6 +563,7 @@ end
 
 -- ---------------------------------------------------------------------------------------------------- the rows
 type Kind = { family: string, component: string, shape: string, flags: string }
+-- every kind locked, the lit panels and people too: everything in DalbitSeoul is (docs/ops/gates.md "Structural lock")
 local KIND = table.freeze({
 	Glass = {
 		family = NAMES.Shaft,
@@ -593,13 +594,13 @@ local KIND = table.freeze({
 		family = NAMES.Detail,
 		component = NAMES.Component.Lit,
 		shape = R.Shape.Box,
-		flags = R.Flag.Decor .. R.Flag.NoShadow,
+		flags = R.Flag.Decor .. R.Flag.NoShadow .. R.Flag.Structural,
 	},
 	Person = {
 		family = NAMES.Detail,
 		component = NAMES.Component.Person,
 		shape = R.Shape.Box,
-		flags = R.Flag.Decor .. R.Flag.NoShadow,
+		flags = R.Flag.Decor .. R.Flag.NoShadow .. R.Flag.Structural,
 	},
 })
 

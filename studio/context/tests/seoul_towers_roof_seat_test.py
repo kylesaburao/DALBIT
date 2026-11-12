@@ -21,7 +21,7 @@ face's normal doesn't seat and a shoe past the face's end doesn't seat wholly; a
 (reach_proud on a square: a grazing spring's shoe deepened until its nearer back corner is SET past the face, one
 already in or one whose run misses left as it is; with GUST's edge_l spring GRAZE_DEG off tangent, GRAZE_OUT past where
 its shoe would reach, Grazed, its shoe seats only when the roof names its edge roles, the other shoes unchanged). Back
-on the kit: the envelope check's exempt rows the kit's fin and pilaster stone's only, nothing built for an archive
+on the kit: the envelope check's exempt rows NEEDLE's fin's only (a pilaster measured), nothing built for an archive
 tower; without the roof, add builds nothing and prints one NOTE line, and the section's Facade carries no windows. Run
 from the repo root:
     python3 studio/context/tests/seoul_towers_roof_seat_test.py
@@ -50,6 +50,7 @@ import seoul_towers_roof_seat as RS  # noqa: E402
 import seoul_towers_roof_seat_checks as RSC  # noqa: E402
 import seoul_towers_roof_brace as RB  # noqa: E402
 import seoul_roof_dims as RD  # noqa: E402
+import seoul_towerkit_fin as KFIN  # noqa: E402
 
 BAND = (100.0, 140.0)    # the roof's band round its springs at about z 120 (answer 123), as b1 reads it
 FAILS = []
@@ -61,6 +62,8 @@ ARCHIVE = {k: TL.ARCHIVE for k in TL.SOURCE}
 # The stub roof (b1's seoul_roof isn't written yet): its roles, springs, sections, edge and envelopes.
 ROLE_SPINE, ROLE_EDGE_L, ROLE_EDGE_R = "spine", "edge_l", "edge_r"
 STUB_Z = 120.0                                    # answer 123: the spines spring at about 120
+SEAT_SPRING = ("SkyGate", ROLE_SPINE)             # the stub spring at the real roof's spring height (roof_springs):
+                                                  # SKY GATE's spine, whose shoe meets the recess's lit panels at STUB_Z
 STUB_SECTION = {ROLE_SPINE: (3.0, 5.0), ROLE_EDGE_L: (2.0, 4.0), ROLE_EDGE_R: (2.0, 4.0)}   # (w, h), studs
 STUB_RISE = 2.0                                   # the stub edge's rise at the bearing (a sloped slot)
 STUB_STEP = 2.0                                   # degrees between the stub edge's points
@@ -68,7 +71,6 @@ STUB_REACH = 40.0                                 # each stub envelope's length 
 STUB_IN = 0.9                                     # the edge springs stand this share of the opening's half angle out
 STUB_OUT = 3.5                                    # Proud: the edge springs this far out from the outline along dir
 RAY_EPS = 1e-12                                   # a ray this near parallel to a segment misses it
-BEAM_002 = "rigging.portal_collecting_beam.002"   # s3's id of SKY GATE's exposed beam (answer 142)
 COLUMN_003 = "rigging.portal_column.003"          # s3's id of the portal column SKY GATE's return lands on
 SKEW_DEG = 33.0                                   # degrees: a spring this far off the face's normal must not seat
 SQUARE_EPS = 1e-9                                 # two plan normals this near square (dot) are square
@@ -191,12 +193,19 @@ def ray_cross(o, deg, a, b):
 
 class Stub:
     """A stand-in for b1's seoul_roof on the design towers: every spring and edge point on face_band's (stepped)
-    outline, or on an exposed rig member's face where the ray from the root meets that first (answer 142: SKY GATE's
-    spine on beam 002, its point SHOE_DEPTH out from the face)."""
+    outline, or on an exposed rig member's face where the ray from the root meets that first at the spring's height
+    (answer 142: its point SHOE_DEPTH out from the face)."""
 
     def __init__(self, ctx):
         self.towers = {t["key"]: t for t in ST.tower_records(ctx, sources=DESIGN)}
         self.bands = {key: RS.face_band(ctx, key, *BAND) for key in RS.TOWER_KEYS}
+        real = RS.load_roof()
+        self.seat_z = {} if real is None else {(sp[RS.SP_TOWER], sp[RS.SP_ROLE]): sp[RS.SP_POINT][2]
+                                               for sp in real.roof_springs(ctx)}
+
+    def _z(self, key, role):
+        """A spring's height: the real roof's for SEAT_SPRING (when the roof exists), else STUB_Z."""
+        return self.seat_z.get((key, role), STUB_Z) if (key, role) == SEAT_SPRING else STUB_Z
 
     def _frame(self, ctx, key):
         j = ST.joint(ctx, RS.NAME_EN[key])
@@ -223,14 +232,15 @@ class Stub:
         for key in RS.TOWER_KEYS:
             bearing, half = self._frame(ctx, key)
             for role, off in ((ROLE_EDGE_L, -half), (ROLE_SPINE, 0.0), (ROLE_EDGE_R, half)):
-                p, nrm, face = self._hit(ctx, key, bearing + off, STUB_Z)
+                z = self._z(key, role)
+                p, nrm, face = self._hit(ctx, key, bearing + off, z)
                 if face is not None:
                     p = (p[0] + nrm[0] * RS.SHOE_DEPTH, p[1] + nrm[1] * RS.SHOE_DEPTH)
                     d = nrm
                 else:
                     r = math.radians(bearing + off)
                     d = (-math.cos(r), -math.sin(r))
-                out.append({RS.SP_TOWER: key, RS.SP_ROLE: role, RS.SP_POINT: (p[0], p[1], STUB_Z), RS.SP_DIR: d,
+                out.append({RS.SP_TOWER: key, RS.SP_ROLE: role, RS.SP_POINT: (p[0], p[1], z), RS.SP_DIR: d,
                             RS.SP_SECTION: STUB_SECTION[role]})
         return out
 
@@ -322,12 +332,14 @@ def arrival_face(ctx, stub):
 
 def landing_spring(spring, face, skew_deg=0.0, at=0.5):
     """The spring moved onto the face: its point SHOE_DEPTH out from the face's point at fraction at between its ends,
-    its dir the face's outward normal turned skew_deg."""
+    its dir the face's outward normal turned skew_deg, at the highest its shoe (the section plus SHOE_MARGIN above)
+    stands within the face's heights: the column's top is the return's skin top (s3's portal_top)."""
     a, b, n = face[RS.MF_A], face[RS.MF_B], face[RS.MF_OUT]
+    z = face[RS.MF_Z1] - (spring[RS.SP_SECTION][1] / 2 + RS.SHOE_MARGIN)
     q = (a[0] + (b[0] - a[0]) * at, a[1] + (b[1] - a[1]) * at)
     r = math.radians(skew_deg)
     d = (n[0] * math.cos(r) - n[1] * math.sin(r), n[0] * math.sin(r) + n[1] * math.cos(r))
-    return dict(spring, **{RS.SP_POINT: (q[0] + n[0] * RS.SHOE_DEPTH, q[1] + n[1] * RS.SHOE_DEPTH, STUB_Z),
+    return dict(spring, **{RS.SP_POINT: (q[0] + n[0] * RS.SHOE_DEPTH, q[1] + n[1] * RS.SHOE_DEPTH, z),
                            RS.SP_DIR: d})
 
 
@@ -422,16 +434,17 @@ def check_reach():
 
 
 def check_stone_through():
-    """The envelope check's exempt rows are those whose Meta component is the kit's fin or pilaster stone."""
+    """The envelope check's exempt rows are NEEDLE's fin's (the kit's fin component), not the kit's pilasters or
+    another component's: catches a pilaster let off the roof envelopes."""
     class Stub:
-        metas = [("a", "g", c, "p") for c in sorted(RSC.STONE_THROUGH)] + [("b", "g", "other", "p")]
+        metas = [("a", "g", KFIN.COMPONENT, "p"), ("b", "g", KFIN.COMPONENT_PILASTER, "p"), ("c", "g", "other", "p")]
         parts = [1, 2, 3, 0, 1]
 
         def col(self, i, name):
             return self.parts[i - 1]
 
     got = RSC._rows_of(Stub(), RSC.STONE_THROUGH)
-    report(got == {1, 2, 5}, f"the envelope check exempts the kit's fin and pilaster rows only ({sorted(got)})")
+    report(got == {1, 5}, f"the envelope check exempts the fin's rows only, not the pilasters' ({sorted(got)})")
 
 
 def check_grazed(ctx, stub):
@@ -599,7 +612,7 @@ def check_shoes(ctx, stub):
                                         sp[RS.SP_SECTION][1] + 2 * RS.SHOE_MARGIN) and s[RS.ENV_ROLE] == RS.SHOE_ROLE
                 for s, sp in pairs)
     kit = sorted(k for k, t in stub.towers.items() if ST.is_kit(t))
-    report(len(springs) == 3 * len(RS.TOWER_KEYS) and [sp for _, sp in pairs] == want and want
+    report(len(springs) == 3 * len(RS.TOWER_KEYS) and [sp for _, sp in pairs] == want and (want or kit)
            and ids == want_ids and sized,
            f"shoes: {len(shoes)} for {len(springs)} springs (none on the stone of kit towers {kit}, "
            f"STONE_SHOE_DEPTH {RS.STONE_SHOE_DEPTH}), ids {ids[:1]}..{ids[-1:]}, each the section plus "
@@ -630,7 +643,7 @@ def check_seat(ctx, stub):
     shod = [t["key"] for t in towers if any(sp[RS.SP_TOWER] == t["key"] for _, sp in RS.shoe_pairs(ctx, stub))]
     bare = all(p[RS.P_FILLS] == [] and p[RS.P_RECESS] is None and p[RS.P_PLAN] is None for p in plans
                if ST.is_kit(p[RS.P_TOWER]))
-    report([p[RS.P_TOWER]["key"] for p in plans] == shod and shod and held and bare and sorted(windows) == own
+    report([p[RS.P_TOWER]["key"] for p in plans] == shod and (shod or kit) and held and bare and sorted(windows) == own
            and not set(own) & set(kit),
            f"seat plans: one per design tower with shoes {shod}, every own hole's facet in its window "
            f"({[[f[RS.P_WINDOW] for f in p[RS.P_FILLS]] for p in plans]}); kit towers {kit} with no facade fill, "
@@ -651,8 +664,8 @@ def check_seat(ctx, stub):
     shoe = RS.shoe_box(spine["SkyGate"])
     seat = RSC.seat_of(shoe, faces)
     on = None if seat is None else seat[RS.MF_ID]
-    report(on == BEAM_002, f"SkyGate: the spine's shoe seats on {on} (answer 142: on exposed beam 002's drum-facing "
-                           f"face)")
+    report(on is None, f"SkyGate: the spine's shoe seats on no rig member ({on}): exposed beam 002 stands under the "
+                       f"roof (s3's portal_top), so the spine reaches its seat on the tower")
     p = next((q for q in plans if q[RS.P_FILLS]), None)
     if p is None:
         report(bool(kit), f"{INFO} rule_hits: no seat window on kit towers {kit} (the run off the kit probes it)")
@@ -680,7 +693,7 @@ def check_archive_and_absent(ctx, stub):
     with contextlib.redirect_stdout(out):
         got = RS.add(ctx, rows, towers, roof=stub)
     shod = sorted({sp[RS.SP_TOWER] for _, sp in RS.shoe_pairs(ctx, stub)})   # a kit tower's stone takes no shoe
-    report(got == {} and rows.count() == 0 and shod and out.getvalue().count("NOTE") == len(shod),
+    report(got == {} and rows.count() == 0 and out.getvalue().count("NOTE") == len(shod),
            f"add builds nothing for an archive tower, with a NOTE for each the roof shoes {shod}")
     if RS.load_roof() is not None:
         report(True, f"{INFO} seoul_roof exists: the absent-roof path isn't run")

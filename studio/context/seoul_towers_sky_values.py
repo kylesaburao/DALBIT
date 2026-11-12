@@ -95,5 +95,5 @@ KEY_CLEAR, KEY_LIFTS, KEY_FLOORS = ST.CLEAR_BANDS, LY.KEY_LIFTS, "SkyFloors"
 GROUP = TR.GROUP
 ROLE = dict(shell="sky_shell", glazing="sky_glazing", core="sky_core", guard="sky_guard", cove="sky_cove",
             pod="sky_pod")
-S, D, DN, SEAT = SR.FLAG_STRUCTURAL, SR.FLAG_DECOR, SR.FLAG_DECOR + SR.FLAG_NO_SHADOW, SR.FLAG_SEAT
+S, D, DN, SEAT = LY.S, LY.D, LY.DN, LY.SEAT   # the layout's part flags, every set locked
 EPS = 1e-6

@@ -18,6 +18,7 @@ What one set is (BRACKET_SET_PARTS parts)
   the arm below (BRACKET_STEP deep, back to the plate at most) and bearing the arm above; as wide as the mean of the two
   arms', so it crosses the arm below and stands inside the arm above, sharing no side plane with either.
 - The set is as wide as its pier's face at most (the rhythm's PIER_W where the pier is wider).
+Every part is structure, locked (FLAGS: seoul_rows.FLAG_STRUCTURAL).
 
 The arms need room: (BRACKET_TIERS - 1) * BRACKET_STEP + EDGE_BRONZE_D < BAND_PROUD, so the bottom arm reaches out of
 its plate, and the bottom arm keeps a width; otherwise layout raises ValueError naming the values.
@@ -44,6 +45,7 @@ from typing import Iterable, Protocol, Tuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import seoul_rows as SR  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_rhythm as R  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
@@ -57,6 +59,7 @@ COMPONENT_SORO = "bracket_soro"
 PIER_W = R.PIER_W
 PLATE_T = V.EDGE_BRONZE_D       # the bearing plate: the kit's bronze trim depth
 SET = TV.SET                    # Kit.Detail.COPLANAR_SET: lapped faces this far into each other
+FLAGS = SR.FLAG_STRUCTURAL      # bronze is structure, locked
 SORO_SHARE = 0.5                # a so-ro is half an arm's height: a block, not a beam
 BRACKET_SET_PARTS = 1 + V.BRACKET_TIERS + (V.BRACKET_TIERS - 1)
 TOL = 1e-9
@@ -123,7 +126,7 @@ def _write(sink: SK.Sink, at: F.Point3, n: F.Point2, top_z: float, b: Box, finis
     y = at[1] + along[1] * tc + n[1] * dc
     yaw = math.degrees(math.atan2(along[1], along[0]))
     return sink.box(PIECE, x, y, zc, b.t[1] - b.t[0], b.d[1] - b.d[0], b.z[1] - b.z[0], yaw, finish=finish,
-                    meta=meta)
+                    meta=meta, flags=FLAGS)
 
 
 def bracket(sink: SK.Sink, at: F.Point3, normal: F.Point2, top_z: float, *, width: float = PIER_W) -> list[int]:

@@ -5,8 +5,9 @@ Rojo (.py). It imports no other plant module (the door signs' words are seoul_be
 and seoul_below_plant import it.
 
 API
-    KINDS, KIND_LEVEL, LAYOUT_ROOMS, LEVEL, L1, ROLE_PREFIX, FIT_SUFFIX, DOOR_ROT, DECOR; the clearances (AISLE,
-    WALKWAY_LARGE, LARGE_ROOM_W, WALL_CLEAR, FIT_MODEL_CAP, RUN_DROP, EQUIP_CLEAR, COLLAR_T, COLLAR_LIP, TRENCH_W) and
+    KINDS, KIND_LEVEL, LAYOUT_ROOMS, LEVEL, L1, ROLE_PREFIX, FIT_SUFFIX, DOOR_ROT, the flags (SOLID, DECOR, GLAZING,
+    LIT); the clearances (AISLE, WALKWAY_LARGE, LARGE_ROOM_W, WALL_CLEAR, FIT_MODEL_CAP, RUN_DROP, EQUIP_CLEAR,
+    COLLAR_T, COLLAR_LIP, TRENCH_W) and
     the shared detail (PROUD, SEAM, HANDLE, FACE_SET, LED, LED_T, PIPE_R, HEADER_R, VALVE, WHEEL, GAUGE, STEM, EPS,
     HANDLE_IN)
     Fit(w, kit, room, model, ids, depth)   one room's fit in its door frame (seoul_below_plant's header, "Layout"):
@@ -23,7 +24,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-from seoul_rows import FLAG_DECOR, FLAG_NO_SHADOW  # noqa: E402
+from seoul_rows import FLAG_NO_SHADOW  # noqa: E402
+from seoul_below_locks import LIT, LOCKED, TRIM_LOCKED  # noqa: E402 (the flag sets)
 from seoul_below_signs import room_sign  # noqa: E402 (the door signs' words)
 
 # ---------------------------------------------------------------------------------------------------- names
@@ -31,7 +33,10 @@ LAYOUT_ROOMS = "Rooms"  # the layout's list of Room records (the contract's step
 LEVEL = "L2"  # why= the plant level (answer 43)
 FIT_SUFFIX = "Fit"  # why= a room's fit models are named <room><FIT_SUFFIX><n>
 ROLE_PREFIX = "plant."  # why= house ids: house.basement.plant.<kind>.<nnn>
-DECOR = FLAG_DECOR + FLAG_NO_SHADOW  # why= small surface details: no collision, no shadow
+# the flags (seoul_below_locks): every part locked, the LEDs too (LIT); SOLID is Fit's default
+SOLID = LOCKED
+DECOR = TRIM_LOCKED  # why= small surface details: no collision, no shadow
+GLAZING = FLAG_NO_SHADOW + LOCKED  # why= the aisle containment's roof glass: solid, no shadow
 
 DOOR_ROT = {"u-": 0.0, "u+": 180.0, "v-": 90.0, "v+": -90.0}  # why= the turn from the room frame so a runs in from it
 
@@ -199,16 +204,16 @@ class Fit:
         p.service, p.normal = ((a0, b0), (a1, b1)), (na, nb)
 
     # Parts, in the door frame (heights above the finished floor)
-    def box(self, p, a, b, z0, sa, sb, sz, fin, flags="", yaw=0.0):
+    def box(self, p, a, b, z0, sa, sb, sz, fin, flags=SOLID, yaw=0.0):
         return self.f.box(self.w, a, b, z0, sa, sb, sz, finish=self.FIN[fin], model=self.model, flags=flags,
                           meta=p.meta, yaw=yaw)
 
-    def hcyl(self, p, a, b, zc, length, dia, fin, flags="", yaw=0.0):
+    def hcyl(self, p, a, b, zc, length, dia, fin, flags=SOLID, yaw=0.0):
         """A horizontal cylinder centred (a, b, zc), its axis along a turned by yaw."""
         return self.f.cyl(self.w, a, b, zc - dia / 2, length, dia, dia, finish=self.FIN[fin], model=self.model,
                           flags=flags, meta=p.meta, yaw=yaw)
 
-    def vcyl(self, p, a, b, z0, z1, dia, fin, flags=""):
+    def vcyl(self, p, a, b, z0, z1, dia, fin, flags=SOLID):
         return self.f.vcyl(self.w, a, b, z0, z1, dia, finish=self.FIN[fin], model=self.model, flags=flags,
                            meta=p.meta)
 
@@ -254,7 +259,7 @@ class Fit:
         d = stem + GAUGE[1] / 2
         self.hcyl(p, a + ca * d, b + sb * d, zc, GAUGE[1], GAUGE[0], "hood", DECOR, face_yaw)
         d = stem + GAUGE[1] + LED_T / 2
-        self.hcyl(p, a + ca * d, b + sb * d, zc, LED_T, GAUGE[0] - 2 * LED_T, "led", DECOR, face_yaw)
+        self.hcyl(p, a + ca * d, b + sb * d, zc, LED_T, GAUGE[0] - 2 * LED_T, "led", LIT, face_yaw)
 
     # Fronts (switchgear, panels): a door proud of a body's face, a handle; LEDs in a bezel
     def front_door(self, p, a, bay, z0, width, height, inset=0.0):
@@ -270,7 +275,7 @@ class Fit:
         self.box(p, a, bay.b(inset - LED_T / 2), zc - LED, span, LED_T, 2 * LED, "black", DECOR)
         for i in range(n):
             ai = a - span / 2 + pitch * (i + 0.5)
-            self.box(p, ai, bay.b(inset - LED_T - LED_T / 2), zc - LED / 2, LED, LED_T, LED, "led", DECOR)
+            self.box(p, ai, bay.b(inset - LED_T - LED_T / 2), zc - LED / 2, LED, LED_T, LED, "led", LIT)
 
 
 def fill(fit, bay, make, length, limit):

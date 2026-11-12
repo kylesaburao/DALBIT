@@ -32,7 +32,7 @@ API
   checks (seoul_stadium_djgear.checks); the openings inside dims.OPENINGS_INSIDE_R, cut and none overlapping another;
   the DJs' lanes clear of the stair's guard (seoul_stadium_djsets.checks); parts per model at most MODEL_PART_CAP; no
   coplanar overlap and no overlapping volume among its parts (seoul_stadium_checks.coplanar and solids).
-- unlocked_models(record), parapet_top(ctx) (the parapet's top, archive metres), Recorder, rebuild(ctx, record) and
+- parapet_top(ctx) (the parapet's top, archive metres), Recorder, rebuild(ctx, record) and
   model_counts(recorder): for the facade, the djgear module and the offline test.
 
 Units: sizes here are archive metres (named below with their reason or archive id) and archive degrees (CCW from
@@ -76,7 +76,6 @@ ATTR_FACING_YAW = "FacingYaw"
 RECORD_KEY = "StageRecord"
 REC_MODELS, REC_SETS, REC_OPENINGS = "models", "sets", "openings"
 REC_STAIR, REC_STEP_OFF, REC_STEP_OFF_YAW = "stair", "stepOff", "stepOffYaw"
-UNLOCKED_MODELS = (MODEL_SET, MODEL_REVEAL)   # fixtures: the only Stadium models the structural lock leaves editable
 OPENINGS_KEY = facade.OPEN_DECK
 
 # components (Meta's ComponentType)
@@ -97,10 +96,10 @@ DECK = rows.FINISH_PALETTE + "PolishedBlack"
 GLASS = rows.FINISH_PALETTE + "Glass"
 GLOW = rows.FINISH_PALETTE + "Glow"
 JOINT_FINISH = rows.FINISH_PALETTE + "Hood"      # a matte black line in the stone
-LOCKED = rows.FLAG_STRUCTURAL
-DECOR = rows.FLAG_DECOR
-GLASS_FLAGS = rows.FLAG_NO_SHADOW
-GLOW_FLAGS = rows.FLAG_DECOR + rows.FLAG_NO_SHADOW
+LOCKED = rows.FLAG_STRUCTURAL                    # every Stage, Set and Reveal part is written with it
+DECOR = rows.FLAG_DECOR + LOCKED
+GLASS_FLAGS = rows.FLAG_NO_SHADOW + LOCKED
+GLOW_FLAGS = rows.FLAG_DECOR + rows.FLAG_NO_SHADOW + LOCKED
 
 # --- the stage's grid -----------------------------------------------------------------------------------------------
 STAGE_PHASE_DEG = 0.0     # a facet vertex at archive 0 degrees: each set's centre (dims.DJ_SETS) is a vertex
@@ -511,11 +510,11 @@ def _guard(ctx: Any, w: Any, model: int, runs: list[GuardRun]) -> None:
     deck = dims.STAGE_TOP
     top = deck + _guard_h(ctx)
     _guard_course(ctx, w, runs, ctx.studs(SHOE_D), deck, deck + SHOE_H, STONE,
-                  w.meta(GUARD_ID, GROUP, C_SHOE, MODEL_STAGE), "", model)
+                  w.meta(GUARD_ID, GROUP, C_SHOE, MODEL_STAGE), LOCKED, model)
     _guard_course(ctx, w, runs, ctx.studs(GLASS_T), deck + SHOE_H, top - RAIL_H, GLASS,
                   w.meta(GUARD_ID, GROUP, C_GLASS, MODEL_STAGE), GLASS_FLAGS, model)
     _guard_course(ctx, w, runs, ctx.studs(RAIL_W), top - RAIL_H, top, BRASS,
-                  w.meta(GUARD_ID, GROUP, C_RAIL, MODEL_STAGE), "", model)
+                  w.meta(GUARD_ID, GROUP, C_RAIL, MODEL_STAGE), LOCKED, model)
 
 
 def _deck_openings(openings: dict[str, Any]) -> list[list[Point]]:
@@ -538,13 +537,6 @@ def _step_point(openings: dict[str, Any]) -> Point:
     return (steps[0].x, steps[0].y)
 
 
-
-
-def unlocked_models(record: dict[str, Any]) -> list[int]:
-    """The Models indices of every set's UNLOCKED_MODELS, from build's record."""
-    import seoul_stadium_djgear as gear  # the sets; it imports this module for the ring helpers
-
-    return [record[REC_MODELS][name % s[gear.REC_SET]] for s in record[REC_SETS] for name in UNLOCKED_MODELS]
 
 
 def parapet_top(ctx: Any) -> float:

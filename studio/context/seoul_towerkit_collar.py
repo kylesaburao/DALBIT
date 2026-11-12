@@ -6,6 +6,7 @@ piers. Writes through a seoul_towerkit_sink.Sink (piece PIECE_COLLAR); its stone
 seoul_towerkit_prism solids, cut by the openings and deck holes. Finishes by role (seoul_towerkit_values): PLINTH for
 its stone (piers, jambs, the eave), STONE for its deck, SOFFIT for the eave's underside, the tower's accent metal for
 the eave's lip, GLASS, and BRONZE for the X, a hole's surround and a deck hole's ring (the towers carry no wood).
+Every part is structure, locked (FLAGS: seoul_rows.FLAG_STRUCTURAL).
 
 Settled by the director: the collar's top is the drum's top (seoul_stadium_dims.DRUM_TOP via ctx.studs, passed in as
 z1), and the collar meets the drum (seoul_towerkit_form.place).
@@ -88,6 +89,7 @@ from typing import NamedTuple, Optional, Protocol, Sequence, Tuple, Union
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import seoul_rows as SR  # noqa: E402
 import seoul_stadium_dims as SD  # noqa: E402
 import seoul_stadium_wall_dims as WD  # noqa: E402
 import seoul_towerkit_band as B  # noqa: E402
@@ -113,6 +115,7 @@ COMPONENT_RING = "collar_ring"
 COMPONENTS = (COMPONENT_PIER, COMPONENT_GLASS, COMPONENT_X, COMPONENT_DECK, COMPONENT_EAVE, COMPONENT_EDGE,
               COMPONENT_SURROUND, COMPONENT_RING)
 
+FLAGS = SR.FLAG_STRUCTURAL                # stone, glass, bronze and deck are structure, locked
 PROUD = V.COLLAR_PROUD
 HEAD_H = V.BAND_H                         # the head (the deck and the eave) is a band deep
 PIER_W = WD.PIER_W                        # the drum's pier width
@@ -528,7 +531,8 @@ def _box(sink: SK.Sink, e: _Edge, s: Span, d: Span, z: Span, *, finish: str, met
     """A box over s, d and z in the edge's frame."""
     c = e.at((s[0] + s[1]) / 2, (d[0] + d[1]) / 2, (z[0] + z[1]) / 2)
     yaw = math.degrees(math.atan2(e.u[1], e.u[0]))
-    return sink.box(PIECE, c[0], c[1], c[2], s[1] - s[0], d[1] - d[0], z[1] - z[0], yaw, finish=finish, meta=meta)
+    return sink.box(PIECE, c[0], c[1], c[2], s[1] - s[0], d[1] - d[0], z[1] - z[0], yaw, finish=finish, meta=meta,
+                    flags=FLAGS)
 
 
 def _bay(sink: SK.Sink, e: _Edge, span: Span, regions: list[Span], z: Span, clear: bool,
@@ -544,7 +548,7 @@ def _bay(sink: SK.Sink, e: _Edge, span: Span, regions: list[Span], z: Span, clea
         for k, (sa, sb) in enumerate((span, (span[1], span[0]))):
             d = X_FRONT + X_D / 2 + k * SET
             out.append(sink.member(PIECE, e.at(sa, d, z[0]), e.at(sb, d, z[1]), X_W, X_D, finish=V.BRONZE,
-                                   meta=meta[COMPONENT_X], up=up, extend=trim))
+                                   meta=meta[COMPONENT_X], up=up, extend=trim, flags=FLAGS))
     return glass, out
 
 
@@ -694,7 +698,7 @@ def _deck_ring(sink: SK.Sink, hole: F.Outline, z1: float, meta: int) -> list[int
         off = (nrm[0] * RING_W / 2, nrm[1] * RING_W / 2)
         p0 = (a[0] + off[0] - u[0] * ext0, a[1] + off[1] - u[1] * ext0, zc)
         p1 = (b[0] + off[0] + u[0] * ext1, b[1] + off[1] + u[1] * ext1, zc)
-        out.append(sink.member(PIECE, p0, p1, RING_W, tall, finish=V.BRONZE, meta=meta, up=UP))
+        out.append(sink.member(PIECE, p0, p1, RING_W, tall, finish=V.BRONZE, meta=meta, up=UP, flags=FLAGS))
     return out
 
 
@@ -770,7 +774,7 @@ def _eave(sink: SK.Sink, outer: F.Outline, edges: list[_Edge], opens: list[_Open
         for k, seg in enumerate(run):
             ends = () if closed else tuple(e for e, last in ((0, k == 0), (1, k == len(run) - 1)) if last)
             parts += E.stone(sink, PIECE, seg, skin=SKIN, finish=V.PLINTH, underside=V.SOFFIT,
-                             meta=meta[COMPONENT_EAVE], component=COMPONENT_EAVE, breaks=ends)
+                             meta=meta[COMPONENT_EAVE], component=COMPONENT_EAVE, breaks=ends, flags=FLAGS)
         parts += B.edge(sink, PIECE, run, finish=accent, meta=meta[COMPONENT_EDGE], closed=closed)
         lines.append(_eave_line(run, closed))
     return parts, lines
@@ -805,7 +809,7 @@ def collar(sink: SK.Sink, outline: F.Outline, z0: float, z1: float, *, accent: s
     for o in opens:
         solids += _door(o, z0, head, meta[COMPONENT_PIER])
     for sd in solids:
-        parts += PR.write(sink, PIECE, sd)
+        parts += PR.write(sink, PIECE, sd, flags=FLAGS)
     for h in deck_holes:
         parts += _deck_ring(sink, PR.ccw(h), z1, meta[COMPONENT_RING])
     eave, lines = _eave(sink, outer, edges, opens, z1, accent, meta)

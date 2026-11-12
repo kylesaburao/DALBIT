@@ -816,6 +816,51 @@ test(
 )
 
 test(
+	"after a take, no request of the outgoing pair acts: every control, HYPE and the crossfader are refused for the locked DJ and their deckless guest (brief 61 item 153.3: no sabotage while the incoming DJ mixes)",
+	function()
+		local h = started()
+		h.decks:setOwners(DJ, GUEST)
+		advance(h, 1)
+		h.decks:lockHandover(DJ)
+		h.decks:take(STRANGER)
+		local before = h.attrs[Attr.Shared.Crossfader]
+		local accepted, hyped = #h.accepted, #h.hypes
+		for _, who in { DJ, GUEST } do
+			for _, deck in Deck.Ids do
+				advance(h, 1)
+				local verbs: { string } = { Verb.Pause, Verb.Cue, Verb.Loop4, Verb.Sync, Verb.NudgeUp }
+				for _, verb in verbs do
+					press(h, who, verb, deck)
+				end
+				load(h, who, deck, "t2")
+				send(h, who, { [Field.Verb] = Verb.HotCueSet, [Field.Deck] = deck, [Field.Pad] = 1 })
+				send(h, who, { [Field.Verb] = Verb.Tempo, [Field.Deck] = deck, [Field.Value] = 0.05 })
+				send(h, who, {
+					[Field.Verb] = Verb.Channel,
+					[Field.Deck] = deck,
+					[Field.Control] = Control.Fader,
+					[Field.Value] = 0,
+				})
+			end
+			send(h, who, { [Field.Verb] = Verb.Crossfader, [Field.Value] = 1 })
+			press(h, who, Verb.Hype, "")
+		end
+		h.tick()
+		expect(
+			#h.accepted == accepted,
+			"an outgoing request was accepted: " .. table.concat(h.accepted, ",", accepted + 1)
+		)
+		expect(#h.hypes == hyped, "the outgoing pair raised a HYPE")
+		expect(h.attrs[Attr.Shared.Crossfader] == before, "the outgoing pair moved the crossfader")
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == true, "the outgoing pair paused the on-air deck")
+		expect(attr(h, Deck.B, Attr.Deck.Track) ~= "t2", "the outgoing pair loaded a deck")
+		advance(h, 1)
+		press(h, STRANGER, Verb.Hype, "")
+		expect(#h.hypes == hyped + 1, "the incoming DJ's HYPE was refused, so the test proves nothing")
+	end
+)
+
+test(
 	"a house fill starts where its track's level holds at or above Silence.Audible, so its quiet intro is not a second silence (a second fill ends the turn)",
 	function()
 		local h = started()

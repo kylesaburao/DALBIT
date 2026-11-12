@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Offline checks of studio/context/seoul_production_fixtures.py on a mock of the Production tables (one fixture of
-each family, a pylon head beside the ring head, a platform row, a sensor and a monitor, and a mount surface for each):
-the Rig model (no show names: the Luau side applies them), the group models, each fixture model's name and attributes,
-the heads' Pan and Tilt pivots, every light, beam and emitter dark, the beams' Kit transparencies, the lasers' beams
-never under LaserMinZ (by seoul_rows' own transform), the haze emitter, the non-show tags, every part's Meta and the
-per-model part cap, every fixture's mount part touching its mount (a hung unit at its full size, its clamp or arms
-taking up the room past hang_reach), a new set's bar unit standing on its post's top (MOUNT_TOP: its flange exactly
-on the top at today's projector's standing_rise, its stem meeting the flange and the housing, the housing where
-bar_plan puts it, one Lens holding its beams in the centre of a row of Kit's LASER_UNIT_LENSES lenses LASER_UNIT_PITCH
-apart, the row-mates holding no attachment, a stage set's lens under LaserMinZ built only when the set is in
-StageSets), and the rows it refuses. Prints FAIL per failed check and one
-DONE line with the parts per family; exits nonzero on a failure. Run from the repo root:
+"""Offline checks of studio/context/seoul_production_fixtures.py on a mock of the Production tables (one fixture of each
+family, a pylon head beside the ring head, a platform row, a sensor and a monitor, and a mount surface for each): the
+Rig model (no show names: the Luau side applies them), the group models, each fixture model's name and attributes, the
+heads' Pan and Tilt pivots, every light, beam and emitter dark, the beams' Kit transparencies, the lasers' beams never
+under LaserMinZ (by seoul_rows' own transform), the haze emitter, the non-show tags, every part's Meta, every part
+locked, lights included (built through the section's seoul_production_locks.Writer, which refuses a part without its
+lock flags) and the per-model part cap, every fixture's mount part touching its mount (a hung unit at its full size, its
+clamp or arms taking up the room past hang_reach), a new set's bar unit standing on its post's top (MOUNT_TOP: its
+flange exactly on the top at today's projector's standing_rise, its stem meeting the flange and the housing, the housing
+where bar_plan puts it, one Lens holding its beams in the centre of a row of Kit's LASER_UNIT_LENSES lenses
+LASER_UNIT_PITCH apart, the row-mates holding no attachment, a stage set's lens under LaserMinZ built only when the set
+is in StageSets), and the rows it refuses. Prints FAIL per failed check and one DONE line with the parts per family;
+exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_production_fixtures_test.py
 """
 import copy
@@ -22,6 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import seoul_rows as sr  # noqa: E402
 import seoul_production_fixtures as spf  # noqa: E402
+import seoul_production_locks as locks  # noqa: E402
 
 TOL = 1e-6
 LASER_MIN_Z = 30
@@ -115,7 +117,7 @@ def col(key, name):
 
 
 def build(tables):
-    rs = sr.Rows()
+    rs = locks.Writer(sr.Rows(), locks.PIECE_FIXTURES)   # the section's writer: it refuses an unlocked part
     out = spf.rows(rs, tables)
     return rs, out, rs.decoded()
 
@@ -343,7 +345,10 @@ def test_parts(rs, t, tables):
     finishes = set(FINISH.values())
     check("every part's finish comes from the Finish table",
           all(r[col(sr.KEY_PARTS, "finish")] in finishes for r in t[sr.KEY_PARTS]))
-    check("no part is locked", all(sr.FLAG_STRUCTURAL not in r[col(sr.KEY_PARTS, "flags")] for r in t[sr.KEY_PARTS]))
+    # catches a part left editable (a housing, yoke, clamp or bolt, or a light: a lens, a display, the haze outlet)
+    wrong = locks.misflagged(t)
+    check("every part locked, the lights (the lens finish's parts and the haze outlet) included", wrong == [],
+          repr(wrong[:5]))
     check("every part names its Meta", all(r[col(sr.KEY_PARTS, "meta")] > 0 for r in t[sr.KEY_PARTS]))
     check("every model within the part cap",
           all(rs.parts_in(m) <= spf.MODEL_PART_CAP for m in range(len(t[sr.KEY_MODELS]) + 1)))

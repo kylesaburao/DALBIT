@@ -7,19 +7,23 @@ publish.workspace = true
 
 [dependencies]
 cache = { path = "../cache" }
+datum = { path = "../datum" }
 geom = { path = "../geom", features = ["serde"] }
 graph = { path = "../graph" }
 keepout = { path = "../keepout" }
 luaupage = { path = "../luaupage" }
+poly = { path = "../poly" }
 seoul-core = { path = "../seoul-core" }
+seoul-roofshell = { path = "../seoul-roofshell" }
+seoul-towerkit = { path = "../seoul-towerkit" }
 serde.workspace = true
 
 [dev-dependencies]
-# The joint tests read Kit.Detail's values (kit), the oracle dump (serde_json) and, in the drift test, the Python's
-# text (pysource).
+# The joint tests read Kit.Detail's values (kit), the oracle dumps (serde_json, parsing each float's repr exactly)
+# and, in the drift tests, the Python's text (pysource).
 kit = { path = "../kit" }
 pysource = { path = "../pysource" }
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 
 [build-dependencies]
 cache = { path = "../cache" }

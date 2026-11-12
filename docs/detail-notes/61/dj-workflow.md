@@ -21,7 +21,7 @@ Scope: the hall booth only (item 60). ECLIPSE keeps today's DECKS. Everything he
 - The WORK panel's HALL DJ chip turns into a JOIN DJ LINE button that works from anywhere.
 - Reason: the line is the queue, and a separate clock-in step would only gate it. The alternative (clock in, then join the line) adds a step and nothing else.
 
-**Role lock.** Checked at join through `WorkAccess.may`, unchanged: 2,500 MOON or the DJ PASS. Staff bypass it, and a saved Dj shift keeps the role. A locked player sees the chip's UNLOCK row.
+**Role lock.** Checked at join through `WorkAccess.may`, unchanged: 2,500 MOON or the DJ PASS. Staff bypass it, and a saved Dj shift keeps the role. A locked player sees the chip's UNLOCK row: UNLOCK with its MOON price asks first (UNLOCK THE DJ ROLE?, PRICE, CONFIRM with the price, CANCEL); short of the price the row shows BALANCE and the MOON chip reads NEED n MORE, unavailable; the DJ PASS chip shows its Robux price and is left out where Robux purchases are off by policy. While a skip's bar runs, the WORK chip reads BACK IN with its clock.
 
 **Waiting.**
 - You join at the back, and your card reads YOU ARE 3RD.
@@ -32,7 +32,7 @@ Scope: the hall booth only (item 60). ECLIPSE keeps today's DECKS. Everything he
 - **The window is 45 s.** The hall's far corner is about 180 studs from the booth, roughly 11 s at walking pace, so that leaves slack.
 - **A miss** sends you to the back once. A second miss drops you.
 - **A refused take.** If the decks refuse your take (the house hands nothing over), the take rolls back: you are off the decks, back at the head of the line and called again with a fresh 45 s window. Your earlier misses stay, so a take refused after one miss leaves you one miss from the drop.
-- **Taking the decks** places you at DJ_SPOT behind the console, facing the decks and the hall (toward DJ_FRONT), so the room sees who is DJing and the on-air stamp (section 4 case 3) runs; it books the shift and opens the panel, closing any other edge panel (MOON, EMOTE, settings, photo and the rest: one edge panel is open at a time). You can close the panel (B, or the DECKS disc in the right rail) and move around; the decks stay yours. Opening another edge panel closes the DJ panel; the DECKS disc opens it again. On a phone (844 x 390 and 667 x 375) the open panel takes the width inside the safe insets and covers the right rail, which then shows only the panel's own DECKS disc; the other discs return when it closes. On desktop and tablet the whole rail stays beside the panel (item 158).
+- **Taking the decks** places you at DJ_SPOT behind the console, facing the decks and the hall (toward DJ_FRONT), so the room sees who is DJing and the on-air stamp (section 4 case 3) runs; it books the shift and opens the panel, closing any other edge panel (MOON, EMOTE, settings, photo and the rest: one edge panel is open at a time). You can close the panel (B, or the DECKS disc in the right rail) and move around; the decks stay yours. Opening another edge panel closes the DJ panel; the DECKS disc opens it again. On a phone (844 x 390 and 667 x 375) the open panel takes the width inside the safe insets and covers the right rail, which then shows only the panel's own DECKS disc; the other discs return when it closes. The touch RUN disc hides while the panel is open, on every screen. On desktop and tablet the whole rail stays beside the panel (item 158).
 
 **The first turn of a night.** The house track becomes deck A and keeps playing from where it was, at speed 1. You mix out of it with your first track on deck B. That house track isn't one of your songs.
 
@@ -67,6 +67,7 @@ Scope: the hall booth only (item 60). ECLIPSE keeps today's DECKS. Everything he
 - **Keys this deliberately overrides:** the star visits' F, V and G, the host desk's F and the champagne POUR's C, all only while the panel is open.
 - **Keys it avoids:** WASD, the space bar, E (the default prompt key), / (chat) and the number keys (the backpack).
 - **Where the keys are named:** one table in `MixConfig`.
+- **The key hint row:** over the full panel, a row of caps and action words only, drawn from that table (`MixKeyHints`): with a keyboard Z CUE A, X PLAY A, C V NUDGE A, F G CROSSFADER, N M NUDGE B, comma CUE B, period PLAY B, CTRL FINE; with a gamepad D-PAD MOVE, A PRESS, RS ADJUST, LT RT CROSSFADER, X CUE, Y PLAY, LB FINE, B CLOSE.
 - **Deck A:** Z CUE, X PLAY, C NUDGE −, V NUDGE +.
 - **Deck B:** N NUDGE −, M NUDGE +, comma CUE, period PLAY.
 - **Crossfader:** F left, G right. A tap moves it 1/16 of its travel. Holding moves it the full travel in 0.8 s.
@@ -165,7 +166,7 @@ GOOD SET and GREAT SET both bump `greatSets` through `ProfileApi.bump` ("good se
 **Turn end and handover.**
 - **When your last song goes on air with someone in line,** they are called up.
 - **Until they take the decks,** you keep your on-air deck. Your other deck locks once it is inaudible and reads NEXT DJ.
-- **When they take the decks,** the whole mixer passes to them and your panel turns read-only. That rules out sabotage during the hand-over: no pause, no CUE, no kill, no crossfader snatch. They mix out of your last song.
+- **When they take the decks,** the whole mixer passes to them and your panel turns read-only. That rules out sabotage during the hand-over: no pause, no CUE, no kill, no crossfader snatch. They mix out of your last song. The read-only panel's header reads <NAME> HAS THE DECKS and every control shows unavailable; MORE and its LEAVE DECKS, the tabs and the DECKS disc still work. It closes when the line clocks you out (their first song on air), and the turn-end card shows then. The server refuses every request from you and from a back to back guest of yours from the take on.
 - **You step back for them** (item 167): before they are stood on DJ_SPOT you move `MixConfig.Handover.RearStuds` behind it, away from DJ_FRONT, off the plinth to the booth's rear in front of the south glass, and a back to back guest of yours steps as far back on the side of the deck not on air then (deck A on your left, deck B on your right), which can be the other side from where they stood. If the handover is called off (they leave the decks, or nobody is left to call), you go back to DJ_SPOT and your guest to their deck's side. Nobody shares the spot, you stay within the on-air stamp's radius, and you keep the read-only panel until your song ends.
 - **When their first song becomes the louder deck,** you are clocked out with the turn's pay.
 - **If your last song runs out before they blend,** the house fills your deck (case 2 in section 4). The fill is nobody's song and isn't rated, and they mix out of it as out of a house track.
@@ -183,13 +184,13 @@ GOOD SET and GREAT SET both bump `greatSets` through `ProfileApi.bump` ("good se
 - **The decks:** the host keeps the deck on air and the guest takes the other. The deck on air is the louder one; when no deck is louder at the accept, it is deck A while A plays, else deck B (the same rule as the house's held deck, section 4 case 1).
 - **The invite:** INVITE B2B lists players in the hall who may take the shift (open question 3). One invite is pending at a time, and it expires after 20 s.
 - **Accepting:** the guest sees B2B WITH <NAME>, ACCEPT, DECLINE. On accepting they stand beside you, `MixConfig.B2b.GuestOffsetStuds` from DJ_SPOT on their deck's side (deck A on your left, deck B on your right) and facing the way you do, on the same shift booking.
-- **Controls:** each of you runs one deck and its channel strip, and the crossfader is shared, last move wins. Whoever's deck is free loads the next track, so control alternates with each blend.
+- **Controls:** each of you runs one deck and its channel strip, and the crossfader is shared, last move wins. On each panel the partner's deck and channel strip show unavailable, named DECK B <NAME> (or A), their meter still live. Whoever's deck is free loads the next track, so control alternates with each blend.
 - **Counting and pay:** songs count for the pair's turn. A good blend pays the JOB to both.
 - **Handover and cap locks** cover both of you: during a handover each of you has the idle deck lock (NEXT DJ), and at the turn cap both of your transports and loop-ins lock. If one of you leaves during the handover, the one who stays holds both decks and keeps those locks.
 - **Leaving:** a guest who leaves gives their deck back to the host. A host who leaves makes the guest the DJ for the rest of the turn.
 - **The line:** a guest keeps their own place in it.
 
-**Leaving.** LEAVE DECKS ends the turn now. The on-air deck plays out under the house and the next DJ is called up. A turn left early pays no SHIFT; the JOBs it earned stay.
+**Leaving.** LEAVE DECKS asks first: LEAVE THE DECKS? with LEAVE (Danger) and STAY (the one Primary, focused first on a pad; B is STAY). LEAVE ends the turn now. The on-air deck plays out under the house and the next DJ is called up. A turn left early pays no SHIFT; the JOBs it earned stay.
 
 ## 2. Everyone else in the hall
 
