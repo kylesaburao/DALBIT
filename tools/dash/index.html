@@ -7,7 +7,8 @@
      is cut with an ellipsis and carries its full text as a tooltip, and only a table's own box scrolls sideways,
      never the page. All tasks are one table, a header row per group and lane, so columns line up across lanes.
      A task's stage, n/N, elapsed and age come from its run's status file (state.runstatus) when its check-ins name no
-     stage or the status was written after the last one; an untracked run shows its own status. -->
+     stage or the status was written after the last one; an untracked run shows its own status. The status line
+     shows the server's scan word (state.server.scan) while its first scan runs. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -406,7 +407,9 @@ function renderSpeed() {
 function renderStatus() {
   const box = document.getElementById("status");
   const link = offlineSince ? el("span", `offline since ${clock(offlineSince)}`, "bad") : el("span", "live");
-  box.replaceChildren(el("span", "moonlight"), link, el("span", `updated ${clock(updated)}`, "muted"));
+  const scan = state && state.server ? state.server.scan : null;   // present while the server's first scan runs
+  box.replaceChildren(el("span", "moonlight"), link, ...(scan ? [el("span", scan, "warn")] : []),
+                      el("span", `updated ${clock(updated)}`, "muted"));
 }
 
 function render() {

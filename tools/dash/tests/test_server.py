@@ -3,7 +3,10 @@
 the journal holds its line, so the tail can't apply it first), by mcheck's order of journal write then notify (answered
 "applied" or "seen", whichever of notify and tail came first) and by the tail alone, the snapshot is atomic, and a
 damaged snapshot means a full refold. Every wait is on a state or a pushed message; its only deadline is the hang
-guard. How soon a change reaches the page (server.LIVE_TARGET_S) is a latency, not asserted here.
+guard. How soon a change reaches the page (server.LIVE_TARGET_S) is a latency, not asserted here. While the first scan
+is held on a FIFO snapshot the server answers /state, the page and SSE with server.scan SCANNING (it would not answer
+while the scan held it), then pushes the full state, the same as a fresh fold's, with the server block's keys of a
+server that has finished its scan (missing pushes leave the page's state short).
 Run from the repo root: python3 tools/dash/tests/test_server.py
 """
 from __future__ import annotations
@@ -23,6 +26,8 @@ import server
 FOLD_WAIT_S = dt.HANG_GUARD_S
 NOTIFY_APPLIED = "applied\n"   # POST /notify's answers (server.Handler.do_POST): a new id, and an id already applied
 NOTIFY_SEEN = "seen\n"
+# the server block once the first scan has ended (server.App's server info, with hub.Hub's notify_rejected)
+SCANNED_SERVER_KEYS = ["notify_rejected", "root", server.KEY_SNAPSHOT, "started"]
 
 
 def folded_part(state: dict) -> dict:
@@ -141,6 +146,51 @@ class ServerTest(unittest.TestCase):
         s = self.start()
         state = s.wait_state(lambda st: "t" in st["tasks"], FOLD_WAIT_S)
         self.assertTrue(state["server"]["snapshot"].startswith("refolded: unreadable snapshot"))
+
+    def test_answers_at_once_during_a_slow_first_scan(self) -> None:
+        dt.append(self.root, "b4", dt.line("b4", 1, "t", "start", owner="b4", title="x"))
+        self.batch("b4", 2, 6)
+        first = self.start()
+        first.wait_state(lambda st: server.KEY_SCAN not in st["server"], FOLD_WAIT_S)
+        first.stop()
+        path = journal.snapshot_path(self.root)
+        with open(path, "rb") as f:
+            snapshot = f.read()
+        os.remove(path)
+        os.mkfifo(path)   # the first scan's snapshot read waits here until the test writes the snapshot into it
+        s = self.start()
+        asked = time.monotonic()
+        status, body = s.get("/state")
+        answered = time.monotonic() - asked
+        print(f"\nfirst /state during the first scan: {answered * 1000:.0f} ms "
+              f"(bound {server.LIVE_TARGET_S * 1000:.0f} ms)")
+        self.assertEqual(status, 200)
+        self.assertLess(answered, server.LIVE_TARGET_S)
+        cold = json.loads(body)
+        self.assertEqual(cold["server"][server.KEY_SCAN], server.SCANNING)
+        self.assertEqual(cold["tasks"], {})
+        self.assertEqual(s.get("/")[0], 200)
+        sse = dt.Sse(s.port)
+        try:
+            _, _, page = sse.wait(lambda name, data: name == hub.EVENT_STATE, server.LIVE_TARGET_S)
+            self.assertEqual(page["server"][server.KEY_SCAN], server.SCANNING)
+            with open(path, "wb") as f:
+                f.write(snapshot)
+            while server.KEY_SCAN in page["server"]:   # the page's own fold of the pushes (index.html connect)
+                _, name, data = sse.wait(lambda name, data: True, FOLD_WAIT_S)
+                if name == hub.EVENT_TASK:
+                    page["tasks"][data["task"]] = data["value"]
+                elif name == hub.EVENT_PART:
+                    page[data["key"]] = data["value"]
+        finally:
+            sse.close()
+        state = s.state()
+        reference = dt.once(self.root)
+        self.assertEqual(folded_part(page), reference)
+        self.assertEqual(folded_part(state), reference)
+        self.assertEqual(state["server"], page["server"])
+        self.assertEqual(state["server"][server.KEY_SNAPSHOT], server.SNAPSHOT_LOADED)
+        self.assertEqual(sorted(state["server"]), SCANNED_SERVER_KEYS)
 
 
 class SnapshotTest(unittest.TestCase):
