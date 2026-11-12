@@ -220,6 +220,7 @@ local extras: MixPanelView.Extras = {
 local relayout: () -> ()
 local view: MixPanelView.View
 local available: (name: string) -> boolean
+local refreshAccess: () -> ()
 local lastResult: MixPanelLayout.Result?
 local function inputKind(): string
 	local last = UserInputService:GetLastInputType()
@@ -239,28 +240,45 @@ local confirm = MixLeaveConfirmView.new(gui, scope, function(button)
 	elseif button.verb ~= nil then
 		warnOnce(`{Remote.Request} is not there yet; LEAVE was dropped`)
 	end
-	view.setAccess(available)
+	refreshAccess()
 end)
 local function openConfirm()
 	local result = lastResult
 	if result == nil or not result.open then
 		return
 	end
+	listDeck, pickerOpen = nil, false -- a list's rows send on their own path, so none stays open under the confirm
 	confirm.open(result.panel, result.scale, inputKind() == InputKind.Gamepad)
-	view.setAccess(available)
+	refreshAccess()
 end
 local keyRow = MixKeyRow.new(gui, scope)
+-- the access the panel follows, one snapshot (the mode, the decks the player owns, the confirm up) taken again on each change
+-- of the state, the line's state or the confirm; the view is repainted only when it changes
+local access: MixPanelAccess.Access = { mode = MixPanelAccess.Mode.Closed, mine = {} }
+local asking = false
+local accessKey = ""
 -- the panel's own controls the player may use now: none while the confirm asks, else MixPanelAccess.available
 available = function(name: string): boolean
-	if confirm.isOpen() then
-		return false
-	end
+	return not asking and MixPanelAccess.available(name, access)
+end
+refreshAccess = function()
 	local mine: { [string]: boolean } = {}
 	local current = state
+	local key = accessMode() .. tostring(confirm.isOpen())
 	for _, id in Deck.Ids do
 		mine[id] = current ~= nil and current.decks[id].owner == player.UserId
+		key ..= tostring(mine[id])
 	end
-	return MixPanelAccess.available(name, { mode = accessMode(), mine = mine })
+	if key == accessKey then
+		return
+	end
+	accessKey = key
+	access = { mode = accessMode(), mine = mine }
+	asking = confirm.isOpen()
+	if access.mode == MixPanelAccess.Mode.ReadOnly then
+		listDeck, pickerOpen = nil, false -- a read-only panel's lists close (their rows send on their own path)
+	end
+	view.setAccess(available)
 end
 -- the panel's open state among the edge panels; each change re-lays it out before the attribute names it (EdgeBox)
 local edge = MixPanelEdge.new(player, D.EdgeOpenAttribute, D.EdgeDecks, function()
@@ -611,6 +629,7 @@ relayout = function()
 	if not open then
 		listDeck, pickerOpen, moreOpen = nil, false, false
 		confirm.close()
+		refreshAccess()
 	end
 	local kind = inputKind()
 	lastKind = kind
@@ -640,7 +659,6 @@ relayout = function()
 		GuiService.SelectedObject = nil -- a closed list's row is not left selected
 	end
 	view.layout(result)
-	view.setAccess(available)
 	input.setLayout(result)
 	input.setOpen(open)
 	local keys = result.elements[Element.KeyRow]
@@ -682,7 +700,7 @@ local function decode(config: Instance)
 	readFlags(config)
 	local has = hasPanel()
 	edge.owned(has) -- taking a deck opens the panel and losing it (past a taken handover) closes it, each re-laying it out
-	view.setAccess(available)
+	refreshAccess()
 	if has ~= had or edge.isOpen() ~= open then
 		relayout()
 	end
@@ -691,7 +709,7 @@ end
 -- the line's state for the player: a taken handover keeps the panel, read-only, until the line clocks them out
 scope:add(player:GetAttributeChangedSignal(MixLineNames.Mine.State):Connect(function()
 	edge.owned(hasPanel())
-	view.setAccess(available)
+	refreshAccess()
 	relayout()
 end))
 
