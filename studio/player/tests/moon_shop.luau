@@ -250,7 +250,7 @@ test("the pane's lines are no longer than the States board's longest, which it d
 	end
 end)
 
--- BC-MOON-8: the compact grid under the slot strip keeps the strip's height and RowGap, so its last row scrolls into view
+-- BC-MOON-8: the compact grid under the slot strip gives up the strip's height and RowGap, so its last row shows
 test("compact: the slot strip's height, and the grid under it short by the strip and RowGap", function()
 	local h, taken = MoonShopRules.strip(D)
 	eq(h, D.TargetHeight + 2 * (D.TrackPadding + D.RingWidth), "a track's options in its padding and line")

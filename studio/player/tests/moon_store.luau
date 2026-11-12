@@ -317,11 +317,11 @@ test("extras: a moment's pane lists every moment, the free row and the queue; th
 	eq(assert(e.free).ready, false, "the free row")
 	eq(assert(e.queue)[1].buyer, "HARU", "the queue")
 	local open = sections({}, true)
-	local onSale = assert(MoonStoreRules.extras(open.moments[1], open, EXTRAS, T).moments)
+	local onSale = assert(MoonStoreRules.extras(open.moments[1], open, EXTRAS, T).moments, "the rows")
 	eq(onSale[1].status, nil, "on sale: BUY at the right edge")
 	eq(onSale[1].sale, true, "BUY")
 	local away = sections({}, false)
-	local outside = assert(MoonStoreRules.extras(away.moments[2], away, EXTRAS, T).moments)
+	local outside = assert(MoonStoreRules.extras(away.moments[2], away, EXTRAS, T).moments, "the rows")
 	eq(outside[2].status, "ECL", "ECLIPSE ONLY outside ECLIPSE")
 	local photoPass = table.clone(s.passes[2])
 	photoPass.key = EXTRAS.photoPass
@@ -390,13 +390,8 @@ test("a pass in the pane: the price row carries BUY R$ n; off sale NOT ON SALE Y
 	eq(#perks, #Kit.Store.Passes.Vip.Perks, "every perk")
 	eq(perks[3], "1.5X MOON FROM PLAY", "the multiplier from Kit.Store.Multiplier")
 	vipTile.sale, vipTile.dim = false, true
-	local off = MoonPaneView.view(
-		MoonPaneRules.new(NAMES, M),
-		MoonStoreRules.paneItem(vipTile, M, nil, nil),
-		ctx,
-		M,
-		false
-	)
+	local off =
+		MoonPaneView.view(MoonPaneRules.new(NAMES, M), MoonStoreRules.paneItem(vipTile, M, nil, nil), ctx, M, false)
 	local price = assert(off.price, "a price row")
 	eq(price.dim, true, "dimmed")
 	eq(price.right, M.NotOnSale, "NOT ON SALE YET at the right")
