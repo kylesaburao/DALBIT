@@ -292,7 +292,7 @@ end
 -- a tab's declared compact columns, as its tab places them
 local function columnsOf(tab: Tab): { { number } }?
 	if tab == TAB.Goals then
-		return nil
+		return MoonGoalsGrid.Compact
 	end
 	local ids: { string } = {}
 	for i, g in factGroups(tab) do
@@ -471,10 +471,13 @@ test("compact: each tab stands in its board's columns (PhoneStats, PhoneEvents, 
 			return
 		end
 		if tab == TAB.Goals then
-			eq(#p.columns, 1, where(tab, c) .. ": one column")
-			for i, b in p.boxes do
-				eq(b.width, c.room.width, string.format("%s: group %d the full width", where(tab, c), i))
+			if c.screen.phone then
+				eq(#p.columns, 1, where(tab, c) .. ": one column on a phone (item 191.6)")
+				for i, b in p.boxes do
+					eq(b.width, c.room.width, string.format("%s: group %d the full width", where(tab, c), i))
+				end
 			end
+			print(string.format("      %s: %d column(s)", where(tab, c), #p.columns))
 			return
 		end
 		if #p.columns == 1 then
@@ -513,6 +516,11 @@ test(
 		local title, gap = HudListRules.titleHeight(D), D.RowGap
 		eq(MoonGoalsGrid.sectionHeight(tonight, D), title + gap + 3 * D.ButtonHeight + 2 * gap, "TONIGHT, flush")
 		eq(MoonGoalsGrid.sectionGap(D), D.BlockGap, "sections BlockGap apart")
+		eq(
+			MoonGoalsGrid.groupHeight({ tonight }, D),
+			MoonGoalsGrid.sectionHeight(tonight, D) + HudListRules.outset(D),
+			"room under the last list for its focus ring"
+		)
 	end
 )
 

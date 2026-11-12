@@ -9,8 +9,9 @@
 -- columns (MoonGoalsGrid's Group.columns), sections MoonGoalsGrid.sectionGap apart. Inside a group everything is Roblox
 -- layout objects on Kit's sizes.
 -- Screen space is MoonTabFit's, from the tab's model, never measured from the drawing: `fit` places the groups in the
--- body's room: wide, side by side as the board's equal columns (1168 px, BlockGap apart), compact one column (PhoneGoals,
--- item 191.6), each group the column's width. It gives the panel its content size (MoonTabs' fit); a group narrower
+-- body's room: wide, side by side as the board's equal columns (1168 px, BlockGap apart); compact, MoonGoalsGrid.Compact's
+-- two columns where both groups fit their share, else one column (PhoneGoals, every phone: item 191.6), each group the
+-- column's width. It gives the panel its content size (MoonTabs' fit); a group narrower
 -- than its words gives way in them (HudList steps a name down a tier, then cuts whole words). Text widths are
 -- MoonTabFit.measure's (HudFontMetrics, the engine's own advances) at each part's tier, an amount's HudAmountRules.width
 -- (as Amount draws it); a placement other than the one drawn draws the tab again. The tab is drawn from the latest
@@ -103,7 +104,7 @@ local function modelOf(sections: { MoonGoalsGrid.Section }, room: MoonTabFit.Roo
 	for i, g in groups do
 		sizes[i] = { width = g.width, height = g.height }
 	end
-	return { groups = groups, placement = MoonTabFit.place(sizes, room, D.BlockGap) }
+	return { groups = groups, placement = MoonTabFit.place(sizes, room, D.BlockGap, MoonGoalsGrid.Compact) }
 end
 
 local function clear(scope: Scope, props: { [any]: any }): Frame
