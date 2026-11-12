@@ -1,8 +1,8 @@
 --!strict
 -- Offline tests for the house Notice's glyphs (brief 61 item 179; components.md section 4 "Notice"): the pure module
 -- studio/player/client/HudNoticeRules.luau, which HudNotice draws from. It fails when a Notice kind has no glyph, when
--- its glyph isn't one HudIcons draws (HudIconShapes), when two kinds share a glyph, or when an unknown kind passes
--- silently. Run from the repo root:
+-- its glyph isn't one HudIcons draws (HudIconShapes) or isn't the drawing's, when two kinds share a glyph, or when an
+-- unknown kind passes silently. Run from the repo root:
 --     luau studio/player/tests/hud_notice.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local HudIconShapes = require("../client/HudIconShapes")
@@ -38,6 +38,12 @@ test("glyph: each kind a drawn glyph of its own", function()
 		eq(seen[glyph], nil, kind .. " shares its glyph")
 		seen[glyph] = kind
 	end
+end)
+
+test("glyph: the drawing's icons (components.md section 4)", function()
+	eq(HudNoticeRules.glyph(Kind.Done), HudIconShapes.Name.check, "Done")
+	eq(HudNoticeRules.glyph(Kind.Failed), HudIconShapes.Name.cross, "Failed")
+	eq(HudNoticeRules.glyph(Kind.Info), HudIconShapes.Name.info, "Info")
 end)
 
 test("glyph: an unknown kind raises", function()

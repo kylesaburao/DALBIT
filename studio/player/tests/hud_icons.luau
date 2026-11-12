@@ -20,7 +20,7 @@ local function test(name: string, fn: () -> ())
 	end
 end
 
--- the contract's 41 glyph names, written out here as the independent list the generated data is checked against
+-- the contract's 43 glyph names, written out here as the independent list the generated data is checked against
 local CONTRACT = {
 	"gear",
 	"badge",
@@ -63,6 +63,8 @@ local CONTRACT = {
 	"warn",
 	"eye",
 	"queue", -- the DJ LINE disc (brief 61 item 159; the DjLine board): three heads in a row
+	"cross", -- a Failed Notice (components.md section 4 "Notice")
+	"info", -- an Info Notice: the circled i
 }
 -- the test's own margin past the grid's edge: a stroke reaches half its width beyond its centre line
 local EDGE = 1
@@ -85,8 +87,8 @@ local function onGrid(v: number, what: string)
 	end
 end
 
-test("the contract's 41 glyphs are named and have shapes, and no others", function()
-	assert(#CONTRACT == 41, "the contract lists 41")
+test("the contract's 43 glyphs are named and have shapes, and no others", function()
+	assert(#CONTRACT == 43, "the contract lists 43")
 	for _, name in CONTRACT do
 		assert(HudIconShapes.Name[name] == name, "Name." .. name)
 		assert(HudIconShapes.Glyphs[name] ~= nil, "Glyphs." .. name)
