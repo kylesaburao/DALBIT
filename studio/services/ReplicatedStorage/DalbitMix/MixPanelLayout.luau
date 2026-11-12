@@ -66,7 +66,7 @@ local function computeFull(input: Input): Result
 		addMoreMenu(ctx)
 	end
 	local origin = {
-		x = d.ScreenMargin,
+		x = MixPanelConfig.Full.Left,
 		y = view.h - MixPanelFit.bottom(d, input.safe) - height * scale,
 	}
 	local result = finish(ctx, input, Mode.Full, scale, origin)

@@ -4,7 +4,7 @@
 -- no Roblox API, requires nothing. Spacing, text sizes and the 44 px target come from Kit.Display and MixConfig.Input; the
 -- hot cue count and the waveform colours are MixConfig's (HotCue.Count, Wave.Colors). This file holds what the panel itself
 -- decides, in px at scale 1.
---   Full      Width, Pad, MixerWidth, TransportCell
+--   Full      Width, Height, Left, Pad, MixerWidth, TransportCell
 --   Tabs      Width, Height, MinHeight, Pad, Tablet and Compact (the cluster's sizes at 750 wide and under it), PlayWidth, MinWidth
 --   List      Width, Rows (the LOAD list and the guest picker)
 --   Chat      Width, Top (the hall chat window, top left under the topbar)
@@ -14,6 +14,8 @@
 return table.freeze({
 	Full = table.freeze({
 		Width = 1152, -- the final Main board's panel width (item 117)
+		Height = 484, -- the Main board's panel height at scale 1; the decks and the mixer take what their rows leave
+		Left = 24, -- the Main board's panel left (and the Metrics board's (W - 48) / 1152 cap: 24 each side)
 		Pad = 16, -- the board's side and bottom padding inside the panel
 		MixerWidth = 368, -- the mixer column between the decks: two 110 px knob grids, faders and meters with room between
 		-- a transport pad's width: two columns of three beside the jog, narrow enough that the jog is Kit.Display.JogSize

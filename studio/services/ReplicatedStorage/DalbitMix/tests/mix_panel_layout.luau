@@ -133,8 +133,13 @@ test("mode: tabs exactly under the derived width and the height floor, whatever 
 	local width = MixPanelLayout.fullMinWidth(DISPLAY)
 	local height = MixConfig.Input.TabsBelowHeight
 	expect(
-		width == MixPanelConfig.Full.Width + 2 * DISPLAY.ScreenMargin + DISPLAY.ButtonSize + DISPLAY.ButtonGap,
-		"the width is the panel, both margins, the disc and its gap, all read from Kit.Display"
+		width
+			== MixPanelConfig.Full.Width
+				+ MixPanelConfig.Full.Left
+				+ DISPLAY.ScreenMargin
+				+ DISPLAY.ButtonSize
+				+ DISPLAY.ButtonGap,
+		"the width is the panel, its left, the disc's margin, the disc and its gap"
 	)
 	for _, kind in { InputKind.Mouse, InputKind.Touch, InputKind.Gamepad } do
 		expect(layout(width - 1, 900, kind).mode == Mode.Tabs, "one px under the derived width is not tabs")
@@ -425,6 +430,33 @@ test(
 			layout(1024, 768, InputKind.Mouse, Tab.Mixer).elements[Element.MixerRuleLeft] == nil,
 			"the tabs have rules"
 		)
+	end
+)
+
+-- BC-DJ-22: the Main board's panel at 1280 x 720 is 1152 x 484 from x 24; the tabs' CUE spans two pads under LOAD and
+-- LOOP 4, SYNC under LOOP 8 (the Tablet and PhoneCompact boards)
+test(
+	"geometry: the Main board's 24 px left and 484 px height; the tabs' CUE two pads wide, SYNC under LOOP 8",
+	function()
+		local full = layout(1280, 720, InputKind.Mouse)
+		expect(full.scale == 1, "1280 x 720 is not scale 1")
+		expect(math.abs(full.panel.x - MixPanelConfig.Full.Left) < EPS, `the panel's left is {full.panel.x}`)
+		expect(math.abs(full.panel.h - MixPanelConfig.Full.Height) < EPS, `the panel is {full.panel.h} tall`)
+		for _, r in { layout(1024, 768, InputKind.Mouse), layout(667, 375, InputKind.Touch) } do
+			local function at(part: string): MixPanelLayout.Rect
+				return r.elements[MixPanelNames.deck(Deck.A, part)].rect
+			end
+			local load, loop4, loop8, cue, sync =
+				at(DeckPart.Load), at(DeckPart.Loop4), at(DeckPart.Loop8), at(DeckPart.Cue), at(DeckPart.Sync)
+			expect(
+				math.abs(cue.x - load.x) < EPS and math.abs(cue.x + cue.w - (loop4.x + loop4.w)) < EPS,
+				`{r.mode}: CUE's span`
+			)
+			expect(
+				math.abs(sync.x - loop8.x) < EPS and math.abs(sync.w - loop8.w) < EPS,
+				`{r.mode}: SYNC is not under LOOP 8`
+			)
+		end
 	end
 )
 

@@ -9,7 +9,7 @@
 --             screen's top inset: Roblox's topbar band, which the phone boards draw 44 tall), nil for none
 --   MixPanelFit.clear(display, rail) -> number          the px the panel keeps clear at the right: the rail and ButtonGap
 --   MixPanelFit.fullMinWidth(display, rail) -> number   the narrowest screen the full panel fits at scale 1: the panel,
---                                                       ScreenMargin at the left and the clear right
+--                                                       MixPanelConfig.Full.Left at the left and the clear right
 --   MixPanelFit.phone(width, display, rail) -> boolean  a phone: the Tablet board's panel (MixPanelConfig.Tabs.Width) no
 --                                                       longer fits between ScreenMargin and the rail. While the panel is
 --                                                       open on a phone the rail shows only the DECKS disc (the panel's
@@ -38,7 +38,7 @@ function MixPanelFit.clear(display: Spacing, rail: number?): number
 end
 
 function MixPanelFit.fullMinWidth(display: Spacing, rail: number?): number
-	return MixPanelConfig.Full.Width + display.ScreenMargin + MixPanelFit.clear(display, rail)
+	return MixPanelConfig.Full.Width + MixPanelConfig.Full.Left + MixPanelFit.clear(display, rail)
 end
 
 function MixPanelFit.phone(width: number, display: Spacing, rail: number?): boolean

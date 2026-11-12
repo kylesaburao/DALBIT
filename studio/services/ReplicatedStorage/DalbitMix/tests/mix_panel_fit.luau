@@ -42,8 +42,9 @@ test("clear: one edge disc at scale 1 by default, else the rail given, each with
 	expect(MixPanelFit.clear(D, nil) == D.ScreenMargin + D.ButtonSize + D.ButtonGap, "the default disc column")
 	expect(MixPanelFit.clear(D, 200) == 200 + D.ButtonGap, "a given rail")
 	expect(
-		MixPanelFit.fullMinWidth(D, nil) == MixPanelConfig.Full.Width + 2 * D.ScreenMargin + D.ButtonSize + D.ButtonGap,
-		"the full panel's narrowest screen: the panel, both margins, the disc and its gap"
+		MixPanelFit.fullMinWidth(D, nil)
+			== MixPanelConfig.Full.Width + MixPanelConfig.Full.Left + D.ScreenMargin + D.ButtonSize + D.ButtonGap,
+		"the full panel's narrowest screen: the panel, its left (the Main board's), the disc's margin, the disc, its gap"
 	)
 	expect(MixPanelFit.fullMinWidth(D, railOf(2)) > MixPanelFit.fullMinWidth(D, nil), "a wider rail needs more width")
 end)

@@ -8,7 +8,8 @@
 --   Names.deck(id, part), Names.channel(id, part)   an element's name for one deck or channel
 --   Names.displayTitle(name)   a library track's name without its trailing parenthesised library and artist credit
 --   Text        the longest words each element holds (upper case, no middle dot), what the layout sizes against
---   TransportFull, TransportTabs   a deck's transport pads by column (full, six) or by row (tabs, five); KnobOrder the knobs' order
+--   TransportFull, TransportTabs   a deck's transport pads by column (full, six) or by row (tabs, five); TransportTabsSpan the
+--               cells a tabs pad spans (CUE two); KnobOrder the knobs' order
 --   Tone, Align a text's tier (Value or Label) and its alignment in its rect
 --   Role        what a button means to the house colours (Plain, Danger, Tertiary, Strong, Pad, Tab, TabSelected);
 --               MixPanelInk maps a role to its look
@@ -227,6 +228,9 @@ local TransportTabs: { { string } } = table.freeze({
 	table.freeze({ DeckPart.Cue, DeckPart.Sync }),
 })
 
+-- a transport pad that spans more than one of the tabs' cells: CUE under LOAD and LOOP 4 (the Tablet board)
+local TransportTabsSpan: { [string]: number } = table.freeze({ [DeckPart.Cue] = 2 })
+
 local KnobOrder: { string } = table.freeze({ ChannelPart.High, ChannelPart.Mid, ChannelPart.Low, ChannelPart.Filter })
 
 local function freezeRows(rows: { { string } }): { { string } }
@@ -370,6 +374,7 @@ return table.freeze({
 	Align = Align,
 	TransportFull = TransportFull,
 	TransportTabs = TransportTabs,
+	TransportTabsSpan = TransportTabsSpan,
 	Role = Role,
 	KnobOrder = KnobOrder,
 	focusColumns = focusColumns,
