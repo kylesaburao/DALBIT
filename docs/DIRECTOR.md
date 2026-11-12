@@ -40,6 +40,11 @@ context, or one resumed after compaction. To take it on, read this file and
   new keys plus three removed DjGear fields no file read): when a branch's Kit diff only adds keys, or removes keys that a
   repo grep shows no reader of, the director lands it on the direct and closure suites alone. The narrower test selection
   (brief 62) makes this automatic.
+- **Watch landing cost** (the user, 2026-11-11: "why is this UI working taking so long? it's literally just HUD UI
+  work"; `docs/reviews/61-hud-landing-fault.md`): read each landing report's suite count and wall time. A client-only
+  change that runs Seoul or club show-data suites, or any landing over 10 minutes, is a fault: act on it that turn
+  (stop the run, land per BUILDER 3a, send the `kit:` line to the tooling owner), and have the builder combine its
+  stacked branches (BUILDER 3b).
 - **Several directors** (the user, 2026-11-09: "A lot of time is being spent for not a lot of progress. Determine what process ceremony can be dropped and focus on delivery"). When one session manages several directors and owns Rojo, it coordinates only what can break the shared place: show-data or SeoulPlan regenerations, ranges that delete and add files, `default.project.json` changes, MOONLIGHT turns and test-place checkout moves. It runs the Source-size check in `ops/rojo.md` "Rojo quirks" after each. Directors merge docs-only commits, and code that deletes no files and regenerates nothing, straight to main without asking. No MOONLIGHT holds, no relaying reviews between directors (they message each other), Plays batched, and no step-end status messages. A new gate is added only when something has actually broken. When `tools/land.sh` stops a branch with "needs the director" and the managing director clears the range (for example a generated page whose generator check passes and that no Build or context constructor reads), that director lands it from a scratch worktree with `tools/land.sh --director <branch>`, which records the cleared reasons and runs the suites and the gate as usual; other directors and builders never pass the flag.
 
 - **Speed first: changes reach MOONLIGHT as soon as possible** (the user, 2026-11-06: "In general I want changes in moonlight in ASAP"; interview answers, all the rec):
