@@ -227,6 +227,25 @@ test("the hand-back keeps an agreeing pick (catches the lights swapping B, A, B 
 	expect(MixOnAirLocal.lit(view, A, later, later) == A, "then the published A")
 end)
 
+test(
+	"the hand-back on an agreeing pick the server landed first takes its time (catches the DJ behind the listeners)",
+	function()
+		local pressed = base()
+		pressed.channels[A].low, pressed.channels[B].fader = KILL, 1
+		local view, fake, _ = predict(pressed, 2)
+		local localAt = view.showAt :: number
+		-- the server's hold ended a beat sooner: the same deck, a beat earlier
+		local serverAt = localAt - SPACING
+		local now = serverAt + DT / 2
+		expect(MixOnAirLocal.lit(view, A, 0, now) == A, "A still lit here before the echo, the local switch to come")
+		fake.pending = 0
+		MixOnAirLocal.update(view, published(B, serverAt, pressed), now, nil)
+		expect(MixOnAirLocal.lit(view, B, serverAt, now) == B, "B lit at once, as the listeners already are")
+		expect(MixOnAirLocal.lit(view, B, serverAt, serverAt - DT) == A, "A before the server's switch")
+		expect(MixOnAirLocal.lit(view, B, serverAt, localAt) == B, "B at the local switch too")
+	end
+)
+
 test("the hand-back on a disagreement lands the server's pick at its ShowAt (catches the DJ's pick kept)", function()
 	local fake, engine = fakeEngine()
 	local view = MixOnAirLocal.new(engine, CONTAINER)

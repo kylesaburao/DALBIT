@@ -11,7 +11,9 @@
 --     venue and has presses the server hasn't echoed, the lit deck and the keys are predicted from the engine's merged state
 --     (MixOnAirLocal's rule, sampled on the engine's change for the venue's container and as the source is read), and a LOAD
 --     pressed here is handed to prepare at the press. Listeners and the server's own readers (the stage hold, the dancers)
---     follow the published values only, so the DJ's lights can differ from the listeners' by up to the server's echo;
+--     follow the published values only, so the DJ's lights can differ from the listeners' by up to the server's echo. Each
+--     MixOnAir instance on a client (one per rig) runs its own prediction; they agree because each reads the same
+--     engine's state for the venue;
 --   - otherwise the house source it was given;
 --   - while handed on a client that has no deck audio for the venue (MixBound bound it elsewhere, or its chain isn't built
 --     yet), the house source, warned once.
