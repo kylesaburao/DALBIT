@@ -43,6 +43,9 @@
 --   HudChips.dress(root, ring, role, state, tween?) -> text role: a button drawn outside HudChips.chip (a MoonLook
 --     chip) painted in a role and state: its face and ring (ButtonRoles.paint) and its gamepad focus ring; it returns
 --     the text role its words take, for the caller's HudText.role.
+--   HudChips.ring(parent) -> UIStroke: a button's RingWidth ring in the Rest ring role, drawn inside parent's edge
+--     (ButtonRoles.RingInside: the drawn face is its box, so stacked faces stand RowGap apart), for HudChips.dress or
+--     HudChips.state to paint; every chip, HudButton and hand-drawn button face takes its ring here.
 --   HudChips.focus(root, role?, inside?, radius?): any button's gamepad focus ring in a role (default Secondary: the Led
 --     ring), as a chip's: a selection track's option, a MOON card; `inside` draws its line just inside root's edge
 --     instead (an option in a list that scrolls flush to its lane, where a ring outside would be clipped); `radius`
@@ -328,6 +331,14 @@ function HudChips.state(chip: Chip, state: HudNames.State, tween: TweenInfo?)
 	paintFace(chip.root, colour, alpha, tween)
 end
 
+function HudChips.ring(parent: Instance): UIStroke
+	local ring = HudText.ring(parent, HudText.RingRole.Rest)
+	if ButtonRoles.RingInside then
+		ring.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+	end
+	return ring
+end
+
 function HudChips.dress(
 	root: GuiObject,
 	ring: UIStroke,
@@ -478,7 +489,7 @@ function HudChips.chip(parent: Instance?, opts: ChipOptions): Chip
 		label = words,
 		icon = icon,
 		key = key,
-		ring = HudText.ring(root, HudText.RingRole.Rest),
+		ring = HudChips.ring(root),
 		kind = kind,
 		state = State.Rest,
 		accent = opts.accent,

@@ -3,12 +3,14 @@
 -- module studio/player/client/ButtonRoles.luau, which HudButton draws from, on Kit.Display's tokens. It fails when a
 -- role or width leaves the one ButtonHeight, when a width stops being StackWidth, its Half, RowActionWidth or a Fit of its
 -- content (never under ButtonHeight), when the compact face isn't ButtonCompactHeight (its hit box still ButtonHeight),
--- when a state presses, paints or pulses wrongly, when pending shows on the wrong line or colour, when hover and press
+-- when the ring leaves the face's edge (a drawn face over ButtonHeight, stacked faces under TargetSpacing apart), when a
+-- state presses, paints or pulses wrongly, when pending shows on the wrong line or colour, when hover and press
 -- tint the wrong face or lift the wrong ring, or when `main` fills a role it shouldn't. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/hud_button.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
 -- per test and ends with the totals; it exits with an error when a test fails.
 local ButtonRoles = require("../client/ButtonRoles")
+local HudActionStackRules = require("../client/HudActionStackRules")
 local HudNames = require("../client/HudNames")
 local KitArg = require("./kit_arg")
 
@@ -78,6 +80,18 @@ test("every role, filled or not, is ButtonHeight tall; compact is a ButtonCompac
 	eq(ButtonRoles.faceHeight(SIZES), D.ButtonHeight, "a face")
 	eq(ButtonRoles.faceHeight(SIZES, true), D.ButtonCompactHeight, "a compact face (item 179.1)")
 	eq(D.ButtonCompactHeight < D.ButtonHeight, true, "the compact face sits inside the hit box")
+end)
+
+test("the ring inside the edge: every face draws ButtonHeight, stacked faces TargetSpacing apart", function()
+	eq(ButtonRoles.RingInside, true, "the ring inside the face's edge (components.md section 3)")
+	local drawn = ButtonRoles.drawnHeight(SIZES, D.RingWidth)
+	eq(drawn, D.ButtonHeight, "a drawn face, ring included")
+	eq(ButtonRoles.drawnHeight(SIZES, D.RingWidth, true), D.ButtonCompactHeight, "a drawn compact face")
+	local slots = 2
+	local stack = HudActionStackRules.height(slots, D.ButtonHeight, D.RowGap)
+	local pitch = (stack - D.ButtonHeight) / (slots - 1)
+	eq(pitch - drawn, D.TargetSpacing, "the gap between two stacked faces")
+	eq(D.ButtonHeight, D.TargetHeight, "a face is the house target")
 end)
 
 test("the widths: Stack, Half, Row fixed; Fit its content plus padding, at least ButtonHeight", function()
