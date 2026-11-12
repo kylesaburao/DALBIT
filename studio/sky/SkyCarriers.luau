@@ -23,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local N = require(ReplicatedStorage.DalbitSky.SkyNames)
+local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame)
 
 -- the modules passed in, typed from their fixed places (types only; Sky requires them)
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
@@ -210,7 +211,7 @@ local function assertStreaksClear(Kit: KitApi, Plan: PlanApi, out: { Carrier }, 
 	local PLATE = Plan.PLATE
 	local bottomY = Kit.world(0, 0, Plan.Z_DECK_BOT).Y
 	local function outside(p: Vector3): { number }
-		local x, y = p.X, -p.Z -- plan x, y (Kit.world)
+		local x, y = BuildingFrame.toPlate(Kit.Building, p) -- plan x, y (the building frame)
 		return { -x, x - PLATE, -y, y - PLATE }
 	end
 	for _, c in out do

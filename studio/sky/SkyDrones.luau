@@ -4,8 +4,9 @@
 -- itself is moved on each client (ReplicatedStorage.DalbitSky.Drones) from the server's clock.
 --   SkyDrones.start(Kit, sync, period, dusk, dawn) -> Drones   (before SkySync is parented)
 --     Makes SkySync's Drones Configuration: Cool (Kit.Display.Led, the lift displays' cool-white LED), Warm
---     (Kit.LightColorEmber, the grill embers' warm gold), and Origin, PlanX, PlanY and PlanZ (Kit.world's plan origin
---     and one stud along each plan axis, so a client turns DroneShow's plan points into world points).
+--     (Kit.LightColorEmber, the grill embers' warm gold), and Origin, PlanX, PlanY and PlanZ (the plate's origin and
+--     one stud along each plate axis through the building frame, Kit.Building, so a client turns DroneShow's plan
+--     points into world points and the show moves and turns with the house).
 --     drones.tick(night, at, now): an event night's own show (DroneShow.due: the night's middle, by the count's place
 --       `at` in the cycle), once per night; none while a show is live (that night counts as shown).
 --     drones.begin(now): a show from now (the staff's DRONES START and /drones); nothing while one is live.
@@ -23,6 +24,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local N = require(ReplicatedStorage.DalbitSky.SkyNames)
 local DroneConfig = require(ReplicatedStorage.DalbitSky.DroneConfig)
 local DroneShow = require(ReplicatedStorage.DalbitSky.DroneShow)
+local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame)
 local ATTR = N.Attr
 
 -- Kit as passed in, typed from its fixed place (a type only; Sky requires it)
@@ -38,15 +40,15 @@ export type Drones = {
 local SkyDrones = {}
 
 function SkyDrones.start(Kit: KitApi, sync: Instance, period: number, dusk: number, dawn: number): Drones
-	local origin: Vector3 = Kit.world(0, 0, 0)
+	local frame = Kit.Building
 	local values = Instance.new("Configuration")
 	values.Name = N.Inst.Drones
 	values:SetAttribute(ATTR.Cool, Kit.Display.Led)
 	values:SetAttribute(ATTR.Warm, Kit.LightColorEmber)
-	values:SetAttribute(ATTR.Origin, origin)
-	values:SetAttribute(ATTR.PlanX, Kit.world(1, 0, 0) - origin)
-	values:SetAttribute(ATTR.PlanY, Kit.world(0, 1, 0) - origin)
-	values:SetAttribute(ATTR.PlanZ, Kit.world(0, 0, 1) - origin)
+	values:SetAttribute(ATTR.Origin, BuildingFrame.toWorld(frame, 0, 0, 0))
+	values:SetAttribute(ATTR.PlanX, BuildingFrame.toWorldVector(frame, 1, 0, 0))
+	values:SetAttribute(ATTR.PlanY, BuildingFrame.toWorldVector(frame, 0, 1, 0))
+	values:SetAttribute(ATTR.PlanZ, BuildingFrame.toWorldVector(frame, 0, 0, 1))
 	values.Parent = sync
 
 	local length = DroneShow.timeline(DroneConfig).length
