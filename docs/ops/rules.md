@@ -344,7 +344,10 @@ that don't change between rounds (the Seoul sections before the one being fixed,
 project has severely degenerated into just running tooling code rather than doing anything useful"). No new Python code
 and no Python fixes: towerfix2, already written, is the last Python change. The Python test harness gets no new
 infrastructure. What the Python generators still own changes only by its Rust rewrite. Tooling work is limited to what
-directly shortens delivery of game changes; game work (the Rust towers, the Rust Seoul sections) comes first.
+directly shortens delivery of game changes; game work (the Rust towers, the Rust Seoul sections) comes first. Right after towerfix2's MOONLIGHT turn, the Python Seoul
+test suites (`studio/context/tests/seoul_*`, `seoul_plan_check`, `prepared_freshness`) are deleted and leave every
+landing's selection (the user, 2026-11-11: "Retire and delete"): frozen Python can't change, so they guard nothing. The Rust
+tests and the committed oracle dumps guard the new code; the oracle dump scripts stay as tools.
 
 "Immediately begin Rust tooling adoption, and new tooling is Rust". Every new tool, checker, generator or runner is a
 Rust crate in the workspace `tools/rs/`; existing Python and zsh tools are rewritten whole, one tool at a time, and keep
