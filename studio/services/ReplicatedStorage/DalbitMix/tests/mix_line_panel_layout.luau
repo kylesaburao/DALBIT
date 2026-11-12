@@ -1,9 +1,11 @@
 --!strict
 -- Offline layout test of the DJ LINE panel (DalbitMix/MixLinePanelLayout.luau, brief 61 items 159 and 165)
 -- on Kit's own Kit.Display and Kit.DjLine.Look, against the boards' own figures (docs/detail-notes/61/dj-ui/DjLine.dc.html and
--- PhoneDjLine.dc.html): every state's height at scale 1 (states D.1 to D.21, the board's "Height n px"), the worst-case
--- widths (G: a 20-character name fits 80 Units; 20 x W grows the panel to 106 Units on desktop and moves under its label on a
--- phone, the tallest phone state 301 px) and the panel's place
+-- PhoneDjLine.dc.html) on the components' sizes (g2's ruling, brief 61 fix round 4: where the DjLine boards deviate from
+-- Components, the build follows Components: a PaneWidth plate with its edge line outside, its content StackWidth, so the
+-- drawn box is 2 RingWidth wider than the board's 320): every state at the board's one height, 293 px with the edge line
+-- (states C.1 to C.21; item 177.2), the worst case (E: a 20-character name fits beside NEXT; 20 x W takes the whole row at
+-- LabelTextSize, NEXT gone, the size unchanged) and the panel's place
 -- at every size of the board's screen-size matrix (x from and to and its top, with 6 and 8 discs on the rail; the phones'
 -- safe insets); at the tablet (1024 x 768, touch) the rail is EdgeSlot's, which stands its column ScreenMargin over the
 -- jump button where the board's generator took two columns, so there the test holds the board's rule, not its figures: the
@@ -52,19 +54,26 @@ local WIDE_NAME = string.rep("W", 20)
 -- the board's own measured widths (its render, Montserrat 500): where an estimate would not say what the board says
 local MEASURED: { [string]: number } = { [Words.NextLabel] = 34, [WIDE_NAME] = 327 }
 local UNLOCK: MixLinePanel.Unlock = {
-	price = "2,500 MOON",
-	pass = "R$ 299",
-	passName = "DJ PASS",
-	balanceLabel = "MOON",
-	now = "3,120",
-	after = "620",
+	moon = Kit.Profile.RoleLocks.Dj.Moon,
+	robux = Kit.Store.Passes.Dj.Robux,
+	passName = Kit.Store.Passes.Dj.Name,
+	now = 3120,
+	after = 3120 - Kit.Profile.RoleLocks.Dj.Moon,
 	short = false,
 }
+-- the board's one height with the edge line, px at scale 1 (DjLine.dc.html: "one height (293 px)")
+local BOARD_HEIGHT = 293
 
-local function measure(text: string, size: number): number
+local function words(text: string, size: number): number
 	local known = MEASURED[text]
 	return if known ~= nil then known else HudLayout.estimateWidth(text, size, D.TextAdvanceEstimate)
 end
+local measure: MixLinePanelLayout.Measure = {
+	text = words,
+	amount = function(moon: number, size: number): number
+		return words(tostring(moon), size) + size -- the figure and a coin about a text size wide
+	end,
+}
 
 local function near(a: number, b: number, what: string)
 	expect(math.abs(a - b) <= TOLERANCE, string.format("%s: %.2f, not %.2f", what, a, b))
@@ -141,133 +150,141 @@ local function rowsOf(c: State): { MixLinePanel.Row }
 end
 
 local W, L = LineState.Waiting, Action.Leave
--- the board's states (D.1 to D.21) and their heights, px at scale 1 with the edge line
-local STATES: { { name: string, height: number, c: State } } = {
-	{ name = "1 empty, decks free", height = 128, c = {} },
-	{ name = "2 a DJ, line empty", height = 189, c = { onDecks = true, canSkip = true } },
-	{ name = "3 not in line", height = 225, c = { onDecks = true, canSkip = true, nextName = "JOON", nextMore = 3 } },
+-- the board's states (C.1 to C.21)
+local STATES: { { name: string, c: State } } = {
+	{ name = "1 empty, decks free", c = {} },
+	{ name = "2 a DJ, line empty", c = { onDecks = true, canSkip = true } },
+	{ name = "3 not in line", c = { onDecks = true, canSkip = true, nextName = "JOON", nextMore = 3 } },
 	{
 		name = "4 in the line",
-		height = 245,
 		c = { state = W, action = L, place = 3, onDecks = true, canSkip = true, nextName = "JOON", nextMore = 3 },
 	},
 	{
 		name = "5 LEAVE confirm",
-		height = 253,
 		c = { state = W, action = L, place = 3, onDecks = true, canSkip = true, nextName = "JOON", ask = Ask.Leave },
 	},
 	{
 		name = "7 vote, not voted",
-		height = 277,
 		c = { state = W, action = L, place = 3, onDecks = true, nextName = "JOON", vote = true, canVote = true },
 	},
 	{
 		name = "8 vote, voted",
-		height = 277,
 		c = { state = W, action = L, place = 3, onDecks = true, nextName = "JOON", vote = true, voted = true },
 	},
 	{
 		name = "9 SKIP confirm",
-		height = 257,
 		c = { onDecks = true, canSkip = true, nextName = "JOON", ask = Ask.Skip },
 	},
-	{ name = "10 a result", height = 205, c = { onDecks = true, nextName = "JOON", result = Words.DjSkipped } },
-	{ name = "11 called up", height = 168, c = { state = LineState.CalledUp, action = Action.Take, called = true } },
-	{ name = "14 SKIP DJ IN", height = 225, c = { onDecks = true, nextName = "JOON", skipEarly = true } },
+	{ name = "10 a result", c = { onDecks = true, nextName = "JOON", result = Words.DjSkipped } },
+	{ name = "11 called up", c = { state = LineState.CalledUp, action = Action.Take, called = true } },
+	{ name = "14 SKIP DJ IN", c = { onDecks = true, nextName = "JOON", skipEarly = true } },
 	{
 		name = "17 locked",
-		height = 269,
 		c = { onDecks = true, canSkip = true, nextName = "JOON", locked = true },
 	},
 	{
 		name = "18 UNLOCK confirm",
-		height = 244,
 		c = { onDecks = true, canSkip = true, nextName = "JOON", locked = true, ask = Ask.Unlock },
 	},
-	{ name = "19 barred", height = 225, c = { onDecks = true, canSkip = true, nextName = "JOON", barred = true } },
+	{ name = "19 barred", c = { onDecks = true, canSkip = true, nextName = "JOON", barred = true } },
 	{
 		name = "20 B2B invite",
-		height = 277,
 		c = { state = W, action = L, place = 3, onDecks = true, canSkip = true, nextName = "JOON", invite = true },
 	},
-	{ name = "21 loading", height = 164, c = { loading = true } },
+	{ name = "21 loading", c = { loading = true } },
 }
 
-test("every state's height at scale 1 is the board's (D.1 to D.21), 80 Units wide", function()
+test("every state keeps the board's one height (293 with the edge line) and PaneWidth, its rows inside", function()
+	local fixed = MixLinePanelLayout.height(D, LOOK)
+	near(MixLinePanelLayout.box({ w = D.PaneWidth, h = fixed, parts = {} }, D).h, BOARD_HEIGHT, "the one height")
 	local wrong: { string } = {}
 	for _, s in STATES do
-		local panel = MixLinePanelLayout.panel(rowsOf(s.c), D, LOOK, false, measure)
-		if math.abs(panel.h - s.height) > TOLERANCE or panel.w ~= LOOK.PanelWidth then
-			table.insert(
-				wrong,
-				string.format("%s: %g x %g, not %g x %g", s.name, panel.w, panel.h, LOOK.PanelWidth, s.height)
-			)
+		local panel = MixLinePanelLayout.panel(rowsOf(s.c), D, LOOK, measure)
+		local bottom = 0
+		for _, part in panel.parts do
+			bottom = math.max(bottom, part.rect.y + part.rect.h)
+		end
+		if panel.h ~= fixed or panel.w ~= D.PaneWidth or bottom > fixed - D.PanelPadding + TOLERANCE then
+			table.insert(wrong, string.format("%s: %g x %g, rows to %g", s.name, panel.w, panel.h, bottom))
 		end
 	end
 	expect(#wrong == 0, table.concat(wrong, "; "))
 end)
 
-test(
-	"parts: the heading at the left, the tag at the right, SKIP DJ under a Hairline rule, YES and NO in halves",
-	function()
-		local rows =
-			rowsOf({ state = W, action = L, place = 3, onDecks = true, nextName = "JOON", vote = true, canVote = true })
-		local panel = MixLinePanelLayout.panel(rows, D, LOOK, false, measure)
-		local Kind = MixLinePanelLayout.Kind
-		local edge = D.RingWidth + D.PanelPadding
-		local rule, buttons, heading = nil, {}, nil
-		for _, part in panel.parts do
-			if part.kind == Kind.Rule then
-				rule = part
-			elseif part.kind == Kind.Button then
-				table.insert(buttons, part)
-			elseif part.kind == Kind.Heading then
-				heading = part
-			end
+test("parts: the heading, the tag, the rule, LEAVE DJ LINE a one-slot stack, YES and NO one Pair slot", function()
+	local rows =
+		rowsOf({ state = W, action = L, place = 3, onDecks = true, nextName = "JOON", vote = true, canVote = true })
+	local panel = MixLinePanelLayout.panel(rows, D, LOOK, measure)
+	local Kind = MixLinePanelLayout.Kind
+	local pad, inner = D.PanelPadding, D.PaneWidth - 2 * D.PanelPadding
+	expect(inner == D.StackWidth, "the content is not the ActionStack's StackWidth")
+	local rule, stacks, heading = nil, {}, nil
+	for _, part in panel.parts do
+		if part.kind == Kind.Rule then
+			rule = part
+		elseif part.kind == Kind.Stack then
+			table.insert(stacks, part)
+		elseif part.kind == Kind.Heading then
+			heading = part
 		end
-		expect(heading ~= nil and heading.rect.x == edge and heading.rect.y == edge, "the heading's place")
-		expect(rule ~= nil and rule.rect.h == D.Hairline and rule.rect.w == panel.w - 2 * edge, "the rule")
-		local yes, no = buttons[2], buttons[3]
-		expect(#buttons == 3 and yes.rect.y == no.rect.y and yes.rect.w == no.rect.w, "YES and NO are not halves")
-		near(no.rect.x - (yes.rect.x + yes.rect.w), D.RowGap, "the gap between the halves")
-		near(no.rect.y + no.rect.h, panel.h - edge, "the last row's bottom")
-		local leave = buttons[1]
-		expect(leave.rect.h == D.TargetHeight, "LEAVE DJ LINE (SECONDARY) is not TargetHeight tall")
-		expect(
-			(rule :: MixLinePanelLayout.Part).rect.y > leave.rect.y + leave.rect.h,
-			"the rule is not under the line group"
-		)
 	end
-)
-
-test("G: a 20-character name and 99+ IN LINE fit 80 Units; 20 x W grows the panel to 106 Units on desktop", function()
-	local real = rowsOf({ onDecks = true, canSkip = true, nextName = "WOOJIN_MOONWALKER_99", nextMore = 120 })
-	local fits = MixLinePanelLayout.panel(real, D, LOOK, false, measure)
-	expect(fits.w == LOOK.PanelWidth, "a 20-character name grows the panel to " .. fits.w)
-	local wide = rowsOf({ onDecks = true, canSkip = true, nextName = WIDE_NAME, nextMore = 22 })
-	local grown = MixLinePanelLayout.panel(wide, D, LOOK, false, measure)
-	expect(grown.w == 106 * D.Unit, "20 x W: " .. grown.w .. " px, not the board's 106 Units")
+	expect(heading ~= nil and heading.rect.x == pad and heading.rect.y == pad, "the heading's place")
+	expect(heading ~= nil and heading.size == D.MessageTextSize, "the heading is not TITLE (MessageTextSize)")
+	expect(rule ~= nil and rule.rect.h == D.Hairline and rule.rect.w == inner, "the rule")
+	expect(#stacks == 2, "two stacks: the line action and the vote's pair")
+	local leave, vote = stacks[1], stacks[2]
+	expect(leave.slots == 1 and leave.rect.h == D.ButtonHeight, "LEAVE DJ LINE is not one ButtonHeight slot")
+	expect(vote.slots == 1 and rows[vote.row :: number].form == MixLinePanel.Form.Halves, "YES and NO are not a pair")
+	near(vote.rect.y + vote.rect.h, panel.h - pad, "the tallest state's last row ends at the padding")
+	local r = rule :: MixLinePanelLayout.Part
+	near(r.rect.y - (leave.rect.y + leave.rect.h), D.SectionGap - D.TightGap, "the gap above the rule")
 end)
 
-test(
-	"G and P9: on a phone the panel stays 80 Units, the name moves under its label; the tallest state is 301 px",
-	function()
-		local c: State =
-			{ state = W, action = L, place = 23, onDecks = true, nextName = WIDE_NAME, vote = true, canVote = true }
-		local panel = MixLinePanelLayout.panel(rowsOf(c), D, LOOK, true, measure)
-		expect(panel.w == LOOK.PanelWidth, "the phone's panel grew to " .. panel.w)
-		near(panel.h, 301, "the tallest phone state")
-		local inner = panel.w - 2 * (D.RingWidth + D.PanelPadding)
-		for _, part in panel.parts do
-			expect(part.rect.w <= inner + TOLERANCE, "a part wider than the row")
+test("the halves: keep left, commit right (STAY | LEAVE, CANCEL | VOTE YES, CANCEL | CONFIRM)", function()
+	local function pairOf(c: State): { string }
+		for _, row in rowsOf(c) do
+			if row.form == MixLinePanel.Form.Halves then
+				return { row.parts[1].text, row.parts[2].text }
+			end
 		end
+		return {}
 	end
-)
+	local leave = pairOf({ state = W, action = L, place = 3, onDecks = true, nextName = "JOON", ask = Ask.Leave })
+	expect(leave[1] == Words.Stay and leave[2] == Words.LeaveConfirm, "LEAVE's confirm")
+	local skip = pairOf({ onDecks = true, canSkip = true, nextName = "JOON", ask = Ask.Skip })
+	expect(skip[1] == Words.Cancel and skip[2] == Words.VoteYes, "the skip's confirm")
+	local unlock = pairOf({ onDecks = true, canSkip = true, nextName = "JOON", locked = true, ask = Ask.Unlock })
+	expect(unlock[1] == Words.Cancel and unlock[2] == Words.Confirm, "the unlock's confirm")
+end)
+
+test("E: a 20-character name fits beside NEXT; 20 x W takes the whole row at LabelTextSize, NEXT gone", function()
+	local function nextParts(name: string): ({ MixLinePanelLayout.Part }, MixLinePanelLayout.Panel)
+		local rows = rowsOf({ onDecks = true, canSkip = true, nextName = name, nextMore = 22 })
+		local panel = MixLinePanelLayout.panel(rows, D, LOOK, measure)
+		local out: { MixLinePanelLayout.Part } = {}
+		for _, part in panel.parts do
+			local row = part.row
+			if row ~= nil and rows[row].id == MixLinePanel.RowId.Next then
+				table.insert(out, part)
+			end
+		end
+		return out, panel
+	end
+	local real = nextParts("WOOJIN_MOONWALKER_99")
+	expect(#real == 2, "a 20-character name pushed NEXT out")
+	local wide, panel = nextParts(WIDE_NAME)
+	expect(#wide == 1 and wide[1].part == 2, "20 x W: NEXT should go and the name stay")
+	local inner = D.PaneWidth - 2 * D.PanelPadding
+	expect(wide[1].size == D.LabelTextSize and wide[1].rect.w <= inner, "20 x W: at LabelTextSize within the row")
+	near(wide[1].rect.x + wide[1].rect.w, D.PanelPadding + inner, "20 x W: right-aligned")
+	expect(panel.w == D.PaneWidth and panel.h == MixLinePanelLayout.height(D, LOOK), "the size changed")
+end)
 
 -- ---------------------------------------------------------------- the place on the screen
 
 -- a screen of the board's matrix: its size, topbar, safe insets, touch, the expected panel x from and to and top for 6 and 8
--- discs on the rail
+-- discs on the rail: the board's right edge and top, its left 2 RingWidth further left at the panel's scale (the edge line
+-- outside the PaneWidth plate)
 type Screen = {
 	w: number,
 	h: number,
@@ -290,8 +307,8 @@ local MATRIX: { Screen } = {
 		bottom = 0,
 		touch = false,
 		phone = false,
-		six = { 1337.6, 1785.6, 669.8 },
-		eight = { 1337.6, 1785.6, 669.8 },
+		six = { 1332.0, 1785.6, 647.4 },
+		eight = { 1332.0, 1785.6, 647.4 },
 	},
 	{
 		w = 1440,
@@ -301,8 +318,8 @@ local MATRIX: { Screen } = {
 		bottom = 0,
 		touch = false,
 		phone = false,
-		six = { 920, 1320, 533.8 },
-		eight = { 920, 1320, 533.8 },
+		six = { 915.0, 1320, 513.8 },
+		eight = { 915.0, 1320, 513.8 },
 	},
 	{
 		w = 1366,
@@ -312,8 +329,8 @@ local MATRIX: { Screen } = {
 		bottom = 0,
 		touch = false,
 		phone = false,
-		six = { 922.3, 1263.6, 455.5 },
-		eight = { 922.3, 1263.6, 455.5 },
+		six = { 918.0, 1263.6, 438.4 },
+		eight = { 918.0, 1263.6, 438.4 },
 	},
 	{
 		w = 1280,
@@ -323,8 +340,8 @@ local MATRIX: { Screen } = {
 		bottom = 0,
 		touch = false,
 		phone = false,
-		six = { 864, 1184, 427 },
-		eight = { 864, 1184, 427 },
+		six = { 860, 1184, 411 },
+		eight = { 860, 1184, 411 },
 	},
 	{
 		w = 1280,
@@ -334,8 +351,8 @@ local MATRIX: { Screen } = {
 		bottom = 0,
 		touch = false,
 		phone = false,
-		six = { 880, 1200, 309.7 },
-		eight = { 813.3, 1133.3, 309.7 },
+		six = { 876, 1200, 293.7 },
+		eight = { 809.3, 1133.3, 293.7 },
 	},
 	{
 		w = 844,
@@ -347,8 +364,8 @@ local MATRIX: { Screen } = {
 		phone = true,
 		-- the disc flush to the notch's inset (brief 61 item 186, the MOON phone boards' rail), ScreenMargin x s right of
 		-- the PhoneDjLine board's
-		six = { 421.0, 741.0, 80.8 },
-		eight = { 421.0, 741.0, 80.8 },
+		six = { 417.0, 741.0, 64.8 },
+		eight = { 417.0, 741.0, 64.8 },
 	},
 	{
 		w = 667,
@@ -358,8 +375,8 @@ local MATRIX: { Screen } = {
 		bottom = 0,
 		touch = true,
 		phone = true,
-		six = { 279.8, 599.8, 86.8 },
-		eight = { 279.8, 599.8, 86.8 },
+		six = { 275.8, 599.8, 70.8 },
+		eight = { 275.8, 599.8, 70.8 },
 	},
 }
 local EDGE: EdgeSlot.Spacing = {
@@ -392,7 +409,7 @@ local function hudScale(h: number): number
 	return math.clamp(h / D.ReferenceHeight, D.MinScale, D.MaxScale)
 end
 
--- the panel's rect on a screen for a disc set, at the tallest state (277 px at scale 1), by the client's own two steps
+-- the panel's drawn box on a screen for a disc set, at its one height, by the client's own two steps
 -- (DjLineScreen.rail, then MixLinePanelLayout.place), in screen px; and the disc's top and the touch controls
 local function placed(sc: Screen, names: { string }): (MixLinePanelLayout.Rect, number, { MixLinePanelLayout.Rect })
 	local s = hudScale(sc.h)
@@ -427,7 +444,7 @@ local function placed(sc: Screen, names: { string }): (MixLinePanelLayout.Rect, 
 	local r = MixLinePanelLayout.place({
 		viewH = guiH,
 		hud = s,
-		panel = { w = LOOK.PanelWidth * p, h = 277 * p },
+		panel = { w = (D.PaneWidth + 2 * D.RingWidth) * p, h = BOARD_HEIGHT * p },
 		right = rail.right,
 		discTop = rail.discTop,
 		topbar = 0,
