@@ -35,7 +35,8 @@
 --               event that marks the player's DJ LINE disc pending, and when that news lapses, nil while it holds until seen:
 --               MixLineDisc.marks)
 --   Action   -- what the console prompt does for a player: Join, Leave, Take (None for a player on the decks)
---   Bus      -- the BindableEvents under ServerStorage.<Folder>: SetRated (player, set word, zone) and Crowd (rating word)
+--   Bus      -- the BindableEvents under ServerStorage.<Folder>: SetRated (player, set word, zone) and Crowd (rating word,
+--               zone: the venue's zone, fired for every venue)
 --   Console  -- the runtime prompt's instance names under Workspace: Folder, Part, Prompt
 --   Path     -- the instance names the server wiring reaches by name: Mix (ReplicatedStorage's folder of this system), Sound and
 --               Playlists (the music's server)

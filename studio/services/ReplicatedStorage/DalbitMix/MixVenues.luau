@@ -11,6 +11,11 @@
 --       Kit.ShowVenues.hanmadang) and ClubLife (the club's zone, Kit.ClubLife.SoundZone, and its booth, Kit.ClubLife.B2B)
 --   MixVenues.find(entries, id) -> Entry?     the entry of that id
 --   MixVenues.enabled(entries) -> { Entry }   the enabled entries, in order
+--   MixVenues.closedPoll(entry, setClosed) -> () -> ()   the poll of the entry's closed feed (Entry.closed, nil: open always):
+--       each call reads the feed once and calls setClosed(closed) only when the answer changed from the last one (the line
+--       starts open, so a feed true at the first poll pauses it); the poll's last answer is its own, one per poll
+--   MixVenues.crowd(entry, fire) -> (rating) -> ()   the venue's crowd seam: fire(rating, entry.zone), for every venue (a crowd
+--       listener reacts only to its own zone)
 --   MixVenues.hallBooth(plan, gap) -> Booth   the hall's booth: Plan.DJ_SPOT, DJ_FRONT and Z_MAIN as the stand (MixLineSpot.stand),
 --       the JOIN prompt MixLineSpot.prompt(plan, gap) (gap: MixLineConfig.Prompt.FrontGap); no side (a guest stands
 --       MixConfig.B2b.GuestOffsetStuds aside) and no exit (nobody is carried when a seat ends)
@@ -91,6 +96,9 @@ export type Entry = {
 	djWord: string?, -- the shift's word shown as a seat ends (MixVenueNames.DjWord); nil: the chip's own word
 	panelTitle: string, -- the DECKS panel's title (the hall's MixNames.Words.PanelTitle, else MixVenueNames.PanelTitle's)
 	hype: boolean, -- a CLEAN on its decks HYPEs (DeckHooks.hype, the line chip's deck zone's); false: a CLEAN shakes no camera
+	-- whether the venue is closed now (its event night, which pauses its DJ line: MixLineRules.setClosed); nil in every entry
+	-- build makes, so a client's copy never has one: the server fills it on its own copy (Mix.server); nil: open always
+	closed: (() -> boolean)?,
 }
 type ShowVenue = { Id: string, Zone: string, Plan: string }
 type ClubLife = { SoundZone: string, B2B: ClubB2b }
@@ -200,6 +208,7 @@ function MixVenues.build(kit: KitView): { Entry }
 		djWord = nil,
 		panelTitle = MixNames.Words.PanelTitle,
 		hype = true,
+		closed = nil,
 	}
 	local hanmadang: Entry = {
 		id = Id.Hanmadang,
@@ -225,6 +234,7 @@ function MixVenues.build(kit: KitView): { Entry }
 		djWord = MixVenueNames.DjWord.Hanmadang,
 		panelTitle = MixVenueNames.PanelTitle.Hanmadang,
 		hype = false,
+		closed = nil,
 	}
 	local eclipse: Entry = {
 		id = Id.Eclipse,
@@ -250,6 +260,7 @@ function MixVenues.build(kit: KitView): { Entry }
 		djWord = MixVenueNames.DjWord.Eclipse,
 		panelTitle = MixVenueNames.PanelTitle.Eclipse,
 		hype = false,
+		closed = nil,
 	}
 	return { hall, hanmadang, eclipse }
 end
@@ -271,6 +282,25 @@ function MixVenues.enabled(entries: { Entry }): { Entry }
 		end
 	end
 	return out
+end
+
+function MixVenues.closedPoll(entry: Entry, setClosed: (closed: boolean) -> ()): () -> ()
+	local was = false
+	return function()
+		local feed = entry.closed
+		local closed = feed ~= nil and feed()
+		if closed ~= was then
+			was = closed
+			setClosed(closed)
+		end
+	end
+end
+
+function MixVenues.crowd(entry: Entry, fire: (rating: string, zone: string) -> ()): (rating: string) -> ()
+	local zone = entry.zone
+	return function(rating: string)
+		fire(rating, zone)
+	end
 end
 
 return table.freeze(MixVenues)

@@ -20,6 +20,8 @@
 --                             and opens a seat in one act keeps its player on the booth
 --   seatOf(id)                the player's seat record (MixLineRules.Seat: phase, slot, earns), a copy
 --   setInHall(id, inHall)     the one in or out of the music area event (Mix.server feeds it when the player's venue changes)
+--   setClosed(closed)         the venue's pause (MixLineRules.setClosed: its rules are there), settled and published as an act;
+--                             MixVenue feeds it when the venue's closed feed changes
 --   tick()                    the clocks (the 30 s on air, the call-up, the vote, the invite, the area absence), the AFK stamp
 --                             (each tick a deck is on air and an owner stands within MixConfig.Afk.StandRadiusStuds of DJ_SPOT,
 --                             deps.hooks.busy), then publishes
@@ -64,6 +66,7 @@ export type MixLine = {
 	seatEnded: (id: number, why: MixLineRules.SeatEnd) -> (),
 	seatOf: (id: number) -> MixLineRules.Seat,
 	setInHall: (id: number, inHall: boolean) -> (),
+	setClosed: (closed: boolean) -> (),
 	stateOf: (id: number) -> string?,
 	tick: () -> (),
 	onRated: (deckId: string, rating: string, owners: { number }) -> (),
@@ -320,6 +323,13 @@ function MixLine.new(deps: Deps): MixLine
 		end,
 		setInHall = function(id, inHall)
 			MixLineRules.setInHall(line, id, inHall, deps.now())
+		end,
+		setClosed = function(closed)
+			act(function(now)
+				local events: { Event } = {}
+				MixLineRules.setClosed(line, closed, now, events)
+				return events
+			end)
 		end,
 		tick = function()
 			act(function(now)
