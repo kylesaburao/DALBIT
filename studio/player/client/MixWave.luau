@@ -75,8 +75,8 @@ type View = {
 	segments: Segments,
 	ticks: { Frame },
 	phrases: { Frame },
-	overviewBars: { Frame },
-	overviewHead: Frame?,
+	overviewLayers: Segments, -- the overview's bars, LOW under MID under HIGH (MixWaveRules.overview)
+	overviewMarks: MixWaveMarks.Over?, -- the cue line and hot cue dots over the overview
 	key: string,
 	track: MixBeat.Track?,
 	duration: number,
@@ -191,21 +191,30 @@ local function buildStrip(ctx: Context, view: View, lane: Frame)
 	table.insert(ctx.created, head)
 end
 
+-- The overview: OverviewBars bars of three band layers each, centred on the lane, LOW under MID under HIGH (the boards'
+-- 3-band overview), with the cue and hot cue marks over them (MixWaveMarks).
 local function buildOverview(ctx: Context, view: View, lane: Frame)
 	local count = Wave.OverviewBars
-	for i = 1, count do
-		local bar = newFrame(lane, ctx.deps.led, OPAQUE)
-		bar.AnchorPoint = Vector2.new(0, HALF)
-		bar.Position = UDim2.fromScale((i - 1) / count, HALF)
-		bar.Visible = false
-		view.overviewBars[i] = bar
-		table.insert(ctx.created, bar)
+	local colors = ctx.colors
+	local function layer(colour: Color3, z: number): { Frame }
+		local bars = {}
+		for i = 1, count do
+			local bar = newFrame(lane, colour, OPAQUE)
+			bar.AnchorPoint = Vector2.new(0, HALF)
+			bar.Position = UDim2.fromScale((i - 1) / count, HALF)
+			bar.ZIndex = z
+			bar.Visible = false
+			bars[i] = bar
+			table.insert(ctx.created, bar)
+		end
+		return bars
 	end
-	local head = newFrame(lane, ctx.deps.led, OPAQUE)
-	head.Size = UDim2.new(0, Look.TickPixels, 1, 0)
-	head.Visible = false
-	view.overviewHead = head
-	table.insert(ctx.created, head)
+	view.overviewLayers = {
+		low = layer(rgbColor(colors.Low), BAND_LAYER.Low),
+		mid = layer(rgbColor(colors.Mid), BAND_LAYER.Mid),
+		high = layer(rgbColor(colors.High), BAND_LAYER.High),
+	}
+	view.overviewMarks = MixWaveMarks.newOverview(lane, ctx.created, BAND_LAYER.Marks)
 end
 
 local function newView(ctx: Context, id: string, slots: DeckSlots): View
@@ -217,8 +226,8 @@ local function newView(ctx: Context, id: string, slots: DeckSlots): View
 		segments = { low = {}, mid = {}, high = {} },
 		ticks = {},
 		phrases = {},
-		overviewBars = {},
-		overviewHead = nil,
+		overviewLayers = { low = {}, mid = {}, high = {} },
+		overviewMarks = nil,
 		key = Encoding.NoTrack,
 		track = nil,
 		duration = 0,
@@ -350,24 +359,30 @@ local function clearView(view: View)
 	view.track, view.duration, view.profile, view.phraseStarts = nil, 0, emptyProfile(), {}
 	view.lo, view.hi, view.offset, view.played = nil, nil, nil, 0
 	view.tickFirst, view.tickLast, view.phraseFirst, view.phraseLast = 1, 0, 1, 0
-	for _, group in
-		{ view.segments.low, view.segments.mid, view.segments.high, view.ticks, view.phrases, view.overviewBars }
-	do
+	for _, group in { view.segments.low, view.segments.mid, view.segments.high, view.ticks, view.phrases } do
 		hideAll(group)
 	end
-	if view.overviewHead ~= nil then
-		setVisible(view.overviewHead, false)
+	local over = view.overviewLayers
+	for _, group in { over.low, over.mid, over.high } do
+		hideAll(group)
 	end
 end
 
-local function drawOverview(ctx: Context, view: View)
-	local overview = MixWaveRules.overview(view.profile, Wave.OverviewBars, ctx.colors)
-	local width = 1 / Wave.OverviewBars
-	for i, bar in view.overviewBars do
-		bar.Size = UDim2.fromScale(width * Look.BarFill, overview.height[i])
-		bar.BackgroundColor3 = Color3.fromRGB(overview.r[i], overview.g[i], overview.b[i])
-		bar.BackgroundTransparency = OPAQUE
-		setVisible(bar, true)
+local function drawOverview(view: View)
+	local overview = MixWaveRules.overview(view.profile, Wave.OverviewBars)
+	local width = (1 / Wave.OverviewBars) * Look.BarFill
+	local over = view.overviewLayers
+	for i, low in over.low do
+		local mid, high = over.mid[i], over.high[i]
+		low.Size = UDim2.fromScale(width, overview.height[i])
+		mid.Size = UDim2.fromScale(width, overview.mid[i])
+		high.Size = UDim2.fromScale(width, overview.high[i])
+		for _, bar in { low, mid, high } do
+			bar.BackgroundTransparency = OPAQUE
+		end
+		setVisible(low, overview.height[i] > 0)
+		setVisible(mid, overview.mid[i] > 0)
+		setVisible(high, overview.high[i] > 0)
 	end
 end
 
@@ -395,7 +410,7 @@ local function loadTrack(ctx: Context, view: View, key: string)
 	end
 	view.profile = MixWaveRules.profile(track, analysis.duration)
 	view.phraseStarts = MixBeat.phraseStarts(track, PHRASE_UNIT)
-	drawOverview(ctx, view)
+	drawOverview(view)
 end
 
 local function updateCells(ctx: Context, view: View, level: number)
@@ -411,20 +426,22 @@ local function updateCells(ctx: Context, view: View, level: number)
 	end
 end
 
+-- The overview's played part is dimmed (the boards draw no playhead over it: the dimming is where the deck is).
 local function updateOverview(view: View, pos: number)
-	local head = view.overviewHead
-	if head == nil or view.track == nil then
+	local over = view.overviewLayers
+	if #over.low == 0 or view.track == nil then
 		return
 	end
 	local played = MixWaveRules.playedBars(pos, view.duration, Wave.OverviewBars)
-	head.Position = UDim2.fromScale(math.clamp(pos / view.duration, 0, 1), 0)
-	setVisible(head, true)
 	if played == view.played then
 		return
 	end
 	local from, to = math.min(played, view.played) + 1, math.max(played, view.played)
 	for i = from, to do
-		view.overviewBars[i].BackgroundTransparency = if i <= played then Look.PlayedTransparency else OPAQUE
+		local alpha = if i <= played then Look.PlayedTransparency else OPAQUE
+		over.low[i].BackgroundTransparency = alpha
+		over.mid[i].BackgroundTransparency = alpha
+		over.high[i].BackgroundTransparency = alpha
 	end
 	view.played = played
 end
@@ -533,8 +550,12 @@ local function readState(ctx: Context)
 		if deck.track ~= view.key then
 			loadTrack(ctx, view, deck.track)
 		end
+		local length = if view.track ~= nil then view.duration else 0
 		if view.marks ~= nil then
-			MixWaveMarks.update(view.marks, deck, if view.track ~= nil then view.duration else 0)
+			MixWaveMarks.update(view.marks, deck, length)
+		end
+		if view.overviewMarks ~= nil then
+			MixWaveMarks.updateOverview(view.overviewMarks, deck, length)
 		end
 		local track = view.track
 		local pos = DeckMath.position(deck, now, view.duration)

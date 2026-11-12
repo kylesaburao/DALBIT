@@ -7,6 +7,9 @@
 -- MixWaveRules.Look's, every text HudText's.
 --   MixWaveMarks.new(strip, created, layer) -> Marks   makes every mark once on the strip at ZIndex layer (each Frame
 --                                               also goes in created, which MixWave destroys)
+--   MixWaveMarks.newOverview(lane, created, layer) -> Over, MixWaveMarks.updateOverview(over, deck, duration)   the same
+--                                               marks over the deck's overview (BC-DJ-20; the Main board): the cue a CuePixels
+--                                               line its height, each set hot cue a DotPixels square at its top
 --   MixWaveMarks.update(marks, deck, duration)  moves and shows the marks for the deck's cue, loop and hot cues (nothing is
 --                                               written while they hold); deck nil or duration 0 hides them
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixWaveMarks. Mirror of studio/player/client/MixWaveMarks.luau.
@@ -19,6 +22,7 @@ local Name, Look = HudLook.Name, MixWaveRules.Look
 local OPAQUE, HALF = 0, 0.5
 local SQUARE = 1 -- a hot cue tag's aspect
 
+export type Over = { cue: Frame, dots: { Frame }, key: string? }
 export type Marks = { loop: Frame, cue: Frame, hots: { Frame }, tags: { Frame }, numbers: { TextLabel }, key: string? }
 type Make = { strip: Frame, created: { Instance }, layer: number }
 
@@ -136,6 +140,53 @@ function MixWaveMarks.update(marks: Marks, deck: MixWaveRules.MarkDeck?, duratio
 		line.Position = UDim2.fromScale(hot.x, 0)
 		tag.Position = UDim2.new(hot.x, Look.CuePixels, 0, 0)
 		line.Visible, tag.Visible = true, true
+	end
+end
+
+function MixWaveMarks.newOverview(lane: Frame, created: { Instance }, layer: number): Over
+	local make: Make = { strip = lane, created = created, layer = layer }
+	local cue = mark(make, lane, OPAQUE)
+	cue.AnchorPoint = Vector2.new(HALF, 0)
+	cue.Size = UDim2.new(0, Look.CuePixels, 1, 0)
+	local over: Over = { cue = cue, dots = {}, key = nil }
+	for index = 1, MixConfig.HotCue.Count do
+		local dot = mark(make, lane, OPAQUE)
+		dot.AnchorPoint = Vector2.new(HALF, 0)
+		dot.Size = UDim2.fromOffset(Look.DotPixels, Look.DotPixels)
+		over.dots[index] = dot
+	end
+	return over
+end
+
+function MixWaveMarks.updateOverview(over: Over, deck: MixWaveRules.MarkDeck?, duration: number)
+	if deck == nil or duration <= 0 then
+		if over.key ~= nil then
+			over.key = nil
+			over.cue.Visible = false
+			for _, dot in over.dots do
+				dot.Visible = false
+			end
+		end
+		return
+	end
+	local m = MixWaveRules.laneMarks(deck, duration)
+	local key = keyOf(m)
+	if key == over.key then
+		return
+	end
+	over.key = key
+	local cue = m.cue
+	over.cue.Visible = cue ~= nil
+	if cue ~= nil then
+		over.cue.Position = UDim2.fromScale(cue, 0)
+	end
+	for _, dot in over.dots do
+		dot.Visible = false
+	end
+	for _, hot in m.hots do
+		local dot = over.dots[hot.index]
+		dot.Position = UDim2.fromScale(hot.x, 0)
+		dot.Visible = true
 	end
 end
 
