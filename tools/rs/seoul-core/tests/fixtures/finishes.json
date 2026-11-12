@@ -1,0 +1,272 @@
+{
+ "F:CarGraphite": {
+  "material": "SmoothPlastic",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "F:SlabEdge": {
+  "material": "Concrete",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "F:TaxiBody": {
+  "material": "SmoothPlastic",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "F:TowerGlass": {
+  "material": "Glass",
+  "opaque": false,
+  "transparency": "0.0"
+ },
+ "K:SeoulStadium.FloorBand": {
+  "material": "SmoothPlastic",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "K:SeoulTowers.LiftDoor": {
+  "material": "Metal",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "K:SeoulTowers.TowerAccent": {
+  "material": "Neon",
+  "opaque": false,
+  "transparency": "0.0"
+ },
+ "K:SeoulTowers.TowerAccentMetalGust": {
+  "material": "Metal",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "K:SeoulTowers.TowerAccentMetalNeedle": {
+  "material": "Metal",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "K:SeoulTowers.TowerAccentMetalSkyGate": {
+  "material": "Metal",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "K:SeoulTowers.TowerBand": {
+  "material": "Metal",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "K:SeoulTowers.TowerBronze": {
+  "material": "Metal",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "K:SeoulTowers.TowerFin": {
+  "material": "Limestone",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "K:SeoulTowers.TowerGlass": {
+  "material": "Glass",
+  "opaque": false,
+  "transparency": "0.75"
+ },
+ "K:SeoulTowers.TowerGlow": {
+  "material": "Neon",
+  "opaque": false,
+  "transparency": "0.0"
+ },
+ "K:SeoulTowers.TowerJoint": {
+  "material": "SmoothPlastic",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "K:SeoulTowers.TowerPlinth": {
+  "material": "Marble",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "K:SeoulTowers.TowerSeal": {
+  "material": "Neon",
+  "opaque": false,
+  "transparency": "0.0"
+ },
+ "K:SeoulTowers.TowerSealStroke": {
+  "material": "Neon",
+  "opaque": false,
+  "transparency": "0.0"
+ },
+ "K:SeoulTowers.TowerSoffit": {
+  "material": "Concrete",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "K:SeoulTowers.TowerStone": {
+  "material": "Granite",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "K:SeoulTowers.TowerWhite": {
+  "material": "Neon",
+  "opaque": false,
+  "transparency": "0.0"
+ },
+ "P:Bark": {
+  "material": "Wood",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:Black": {
+  "material": "SmoothPlastic",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:BlackStone": {
+  "material": "Slate",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:Brass": {
+  "material": "Metal",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:Ceramic": {
+  "material": "SmoothPlastic",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:Charcoal": {
+  "material": "Concrete",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:Charcoal@-5": {
+  "material": "Concrete",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:Charcoal@5": {
+  "material": "Concrete",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:CharcoalWool": {
+  "material": "Fabric",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:CognacLeather": {
+  "material": "Leather",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:Concrete": {
+  "material": "Concrete",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:Concrete@-5": {
+  "material": "Concrete",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:Concrete@5": {
+  "material": "Concrete",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:ExitGreen": {
+  "material": "Neon",
+  "opaque": false,
+  "transparency": "0.0"
+ },
+ "P:Fin": {
+  "material": "Metal",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:Foliage": {
+  "material": "LeafyGrass",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:Glass": {
+  "material": "Glass",
+  "opaque": false,
+  "transparency": "0.75"
+ },
+ "P:Glow": {
+  "material": "Neon",
+  "opaque": false,
+  "transparency": "0.0"
+ },
+ "P:Grate": {
+  "material": "Metal",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:Hood": {
+  "material": "SmoothPlastic",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:Invisible": {
+  "material": "SmoothPlastic",
+  "opaque": false,
+  "transparency": "1.0"
+ },
+ "P:Lawn": {
+  "material": "Grass",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:LedWhite": {
+  "material": "Neon",
+  "opaque": false,
+  "transparency": "0.0"
+ },
+ "P:Oak": {
+  "material": "Wood",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:OatmealLinen": {
+  "material": "Fabric",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:Paving": {
+  "material": "Limestone",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:PolishedBlack": {
+  "material": "Marble",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:SmokedBronze": {
+  "material": "Glass",
+  "opaque": false,
+  "transparency": "0.5"
+ },
+ "P:Stainless": {
+  "material": "Metal",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:Stone": {
+  "material": "Limestone",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:Walnut": {
+  "material": "Wood",
+  "opaque": true,
+  "transparency": "0.0"
+ },
+ "P:Water": {
+  "material": "Glass",
+  "opaque": false,
+  "transparency": "0.0"
+ }
+}

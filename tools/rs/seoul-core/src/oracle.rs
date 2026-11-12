@@ -10,6 +10,7 @@
 //! `tests/fixtures`, then run the test with [`RECORD_VAR`] set (`SEOUL_ORACLE_RECORD=1 cargo test -p <crate> --test
 //! <test>`), which rewrites the sidecar from the live inputs before comparing.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -21,6 +22,7 @@ use kit::Kit;
 
 use crate::archive::Archive;
 use crate::error::{Result, SeoulError};
+use crate::finishes::{FinishKey, Finishes};
 use crate::sources::{archive_object, kit_path};
 
 /// The environment variable that rewrites a fixture's sidecar from the live inputs.
@@ -96,6 +98,23 @@ pub fn inputs_fingerprint(repo: &Path, inputs: &[OracleInput]) -> Result<Fingerp
             }
         };
         builder = builder.str(&label).fingerprint(&fingerprint);
+    }
+    Ok(builder.finish())
+}
+
+/// The fingerprint of finish keys' swatch sources, as [`inputs_fingerprint`] makes one: each key once (tones
+/// removed), in key order, labelled by its source id under [`Finishes::fingerprint`]. For an oracle over a fixture's
+/// own keys, passed to [`check`].
+pub fn finishes_fingerprint<'a>(
+    finishes: &Finishes,
+    keys: impl IntoIterator<Item = &'a FinishKey>,
+) -> Result<Fingerprint> {
+    let bases: BTreeSet<FinishKey> = keys.into_iter().map(FinishKey::base).collect();
+    let mut builder = FingerprintBuilder::new(ORACLE_DOMAIN).u64(bases.len() as u64);
+    for key in &bases {
+        builder = builder
+            .str(key.source_id()?.as_str())
+            .fingerprint(&finishes.fingerprint(key)?);
     }
     Ok(builder.finish())
 }
