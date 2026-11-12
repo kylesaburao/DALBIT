@@ -40,7 +40,7 @@ pub struct RunFrame {
 }
 
 /// A piece of a rib: its frame and its extent along the frame's run.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Piece {
     /// The frame.
     pub f: RunFrame,

@@ -76,6 +76,7 @@ fn chain_faces(root: Vec2, chain: &[Vec2], depth: f64, of: BoundRef) -> Result<V
             key: of.key,
             more: Vec::new(),
             solids: Vec::new(),
+            sides: Vec::new(),
         };
         out.push((a, b, face));
     }
@@ -184,6 +185,7 @@ impl Members {
             key: i,
             more: Vec::new(),
             solids: vec![box_solid(b)],
+            sides: Vec::new(),
         })
     }
 
