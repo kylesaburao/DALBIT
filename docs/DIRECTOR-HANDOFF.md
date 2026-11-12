@@ -26,7 +26,8 @@ expected, gates PASS; place 398,551; tower Play in MOONLIGHT 9/9 PASS). Item 193
   empty trial diff, swap, gates) -> a smoke Play I clear. It holds MOONLIGHT from the writer's start.
 - g4 ac98cf172ce659048: idle; E6 (TestPlace3, Studio-only seam, measures item 193) waits for my go after the reset;
   its mb4.md entry for H, P and E6 lands at its next step.
-- b5 af2b8aa1429b8c658: Site Stage B offline: integrating S7 (Rust footprints, apron), S9 (courts, walks) and S10 (east ground);
+- b5 af2b8aa1429b8c658: idle. Site Stage B integrated and green on b5r-64-site-s7 90226fd37 (page 7,338 parts, 0 blocking,
+  UNEXPLAINED 0, 0 Site parts in halls); area file on b5-area-1112b b02cf46fc;
   land, TestPlace2 look (show user NEEDLE court 158.4 long, Concrete east ground) and MOONLIGHT turn after the reset and gust-sky.
 - Idle: b6 ab5ce2de653d4d6f3 (next-pass list in its area file), g2 ae09cc290e56c466a, b4 afb40a92f627a59af; b7's merged
   branch b7-64-detail 01ce094a7 waits for the new Opus b7 (now unblocked by item 30); fit-out designs done (area files).
