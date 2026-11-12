@@ -12,6 +12,8 @@
 --   - a wide line that isn't the board's equal columns BlockGap apart, or a group narrower than its content (and the
 --     fallback, content and an equal share of the spare, where a group is wider than its share);
 --   - a compact tab off its board's columns (PhoneStats, PhoneEvents; GOALS one column, item 191.6);
+--   - a compact tab's content not SectionGap clear of the body's right (the phone boards' padding-right between the
+--     scrolling content and the scroll bar or panel edge), at 844 x 390 and 667 x 375 and every compact screen;
 --   - a GOALS row that loses its count or reward, off the one pitch (every row ButtonHeight, RowGap apart), or a real
 --     goal name that cuts at 844 x 390, 667 x 375 or 640 x 360 (it steps down and fits, HudTypeRules.fit);
 --   - the board's worst-case GOALS (TONIGHT's three, THIS WEEK's five) scrolling a wide panel;
@@ -284,9 +286,11 @@ local function sizesOf(tab: Tab): ({ MoonTabFit.Size }, { MoonGoalsGrid.Group }?
 	return sizes, groups
 end
 
--- a tab's room in a case: STATS and EVENTS a data tab's (MoonTabFit.dataRoom), GOALS the panel's
+-- a tab's room in a case, as its tab places it: STATS and EVENTS a data tab's (MoonTabFit.dataRoom), GOALS the panel's,
+-- each SectionGap clear of the body's right while compact (MoonTabFit.clearRoom)
 local function roomOf(tab: Tab, c: Case): MoonTabFit.Room
-	return if tab == TAB.Goals then c.room else MoonTabFit.dataRoom(c.room, ROOM)
+	local room = if tab == TAB.Goals then c.room else MoonTabFit.dataRoom(c.room, ROOM)
+	return MoonTabFit.clearRoom(room, D.SectionGap)
 end
 
 -- a tab's declared compact columns, as its tab places them
@@ -474,7 +478,11 @@ test("compact: each tab stands in its board's columns (PhoneStats, PhoneEvents, 
 			if c.screen.phone then
 				eq(#p.columns, 1, where(tab, c) .. ": one column on a phone (item 191.6)")
 				for i, b in p.boxes do
-					eq(b.width, c.room.width, string.format("%s: group %d the full width", where(tab, c), i))
+					eq(
+						b.width,
+						c.room.width - D.SectionGap,
+						string.format("%s: group %d the full width less the clear", where(tab, c), i)
+					)
 				end
 			end
 			print(string.format("      %s: %d column(s)", where(tab, c), #p.columns))
@@ -493,6 +501,38 @@ test("compact: each tab stands in its board's columns (PhoneStats, PhoneEvents, 
 	end)
 	assert(held > 0, "no compact screen holds a board's two columns")
 	eq(#MoonTabFit.columnsOf({ "A", "B" }, { { "B" } }), 1, "an unnamed id joins the last column")
+end)
+
+-- the phone boards (PhoneStats, PhoneEvents, PhoneGoals) pad the scrolling body's content SectionGap on its right, clear
+-- of the scroll bar and the panel's edge; measured against the body's own room, never the tab's cleared one
+test("compact: STATS, EVENTS and GOALS end SectionGap clear of the body's right (844 x 390, 667 x 375)", function()
+	local seen: { [string]: boolean } = {}
+	eachCase(function(tab, c, p)
+		if c.mode ~= MODE.Compact then
+			eq(MoonTabFit.clearRoom(c.room, D.SectionGap).width, c.room.width, where(tab, c) .. ": wide keeps its room")
+			return
+		end
+		local edge = c.room.width - D.SectionGap
+		local right = 0
+		for i, b in p.boxes do
+			right = math.max(right, b.x + b.width)
+			assert(
+				b.x + b.width <= edge + PX_TOL,
+				string.format("%s: group %d ends at %.1f, past %.1f", where(tab, c), i, b.x + b.width, edge)
+			)
+		end
+		assert(
+			math.abs(right - edge) <= PX_TOL,
+			string.format("%s: content ends at %.1f for %.1f", where(tab, c), right, edge)
+		)
+		eq(p.width, edge, where(tab, c) .. ": the content's width")
+		seen[string.format("%s %dx%d", tab, c.screen.w, c.screen.h)] = true
+	end)
+	for _, tab in TABS do
+		for _, size in { "844x390", "667x375" } do
+			assert(seen[tab .. " " .. size], tab .. " at " .. size .. " not checked")
+		end
+	end
 end)
 
 test(

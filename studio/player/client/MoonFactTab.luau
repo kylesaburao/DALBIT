@@ -6,10 +6,10 @@
 -- HudChips.tag), MoonContentRules.titleGap, then a flush HudList of fact rows (MoonContentRules.factRows), with no
 -- inset of its own.
 -- Screen space is MoonTabFit's, from the tab's model, never measured from the drawing: `fit` places the groups in the
--- data tab's room (MoonTabFit.dataRoom: wide, the panel's floor; compact, the tab's declared columns, `compact`) and
--- gives the panel its content size (MoonTabs' fit); each group stands in its placed box. A placement other than the one
--- drawn draws the tab again; `update` sets the drawn rows and states in place while the placement holds. Each
--- drawing's Fusion scope is cleaned when its root goes.
+-- data tab's room (MoonTabFit.dataRoom: wide, the panel's floor; compact, the tab's declared columns, `compact`,
+-- SectionGap clear of the body's right, MoonTabFit.clearRoom) and gives the panel its content size (MoonTabs' fit); each
+-- group stands in its placed box. A placement other than the one drawn draws the tab again; `update` sets the drawn
+-- rows and states in place while the placement holds. Each drawing's Fusion scope is cleaned when its root goes.
 --   MoonFactTab.new(spec) -> Tab   spec: { name (the tab's MoonNames.Tab), groups () -> { Group }? (nil: no source yet,
 --       the tab notes Kit.MoonPanel.Unavailable), compact { { string } }? (the phone board's columns of group ids) }
 --   tab.render(b, draw)   tab box b (emptied first) drawn from the groups now
@@ -169,7 +169,12 @@ function MoonFactTab.new(spec: Spec): Tab
 		local columns = if compact ~= nil then MoonTabFit.columnsOf(ids, compact) else nil
 		return {
 			groups = groups,
-			placement = MoonTabFit.place(sizes, MoonTabFit.dataRoom(room, ROOM), D.BlockGap, columns),
+			placement = MoonTabFit.place(
+				sizes,
+				MoonTabFit.clearRoom(MoonTabFit.dataRoom(room, ROOM), D.SectionGap),
+				D.BlockGap,
+				columns
+			),
 		}
 	end
 
