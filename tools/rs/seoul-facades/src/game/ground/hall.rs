@@ -117,11 +117,10 @@ fn heads(ctx: &Ctx, acc: &mut Acc, h: &Places, floor_t: f64) -> Result<()> {
                 acc.push(id, geo::row(&s, &stone, tag)?, SOLID, None);
             }
         }
-        if door {
-            if let Some(s) = wall(h.door[0], h.door[1], h.wall_t, [ctx.lobby.lift_door_h, SLAB_FOOT]) {
-                let tag = acc.tag(Helper::Collar, site);
-                acc.push(id, geo::row(&s, &stone, tag)?, SOLID, None);
-            }
+        let head = || wall(h.door[0], h.door[1], h.wall_t, [ctx.lobby.lift_door_h, SLAB_FOOT]);
+        if let Some(s) = head().filter(|_| door) {
+            let tag = acc.tag(Helper::Collar, site);
+            acc.push(id, geo::row(&s, &stone, tag)?, SOLID, None);
         }
     }
     acc.g.ways.push(stair);
