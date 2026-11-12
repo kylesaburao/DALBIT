@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-
-After a new dump, copy (or sample) it into tests/fixtures/seat_datum.json, then record the inputs it was dumped from:
-SEOUL_ORACLE_RECORD=1 cargo test -p seoul-core --test datum
-(rewrites tests/fixtures/seat_datum.inputs; until then the test prints STALE ORACLE seat_datum and skips whenever the
-repo inputs it names have moved since the last record).
 """The seat constants' and stadium dims' oracle (brief 62 order item 3; the Roof-first interface spec, section 3d):
 the values as the Python modules hold them after import (seoul_towers_roof_seat's and seoul_roof_dims' heavy imports,
 no build), dumped as JSON with every float as its repr (round-trip exact).
@@ -11,6 +6,11 @@ no build), dumped as JSON with every float as its repr (round-trip exact).
 Run:  python3 -I tools/rs/seoul-core/oracle/dump_seat_datum.py <repo> <out.json>
 Then: SEOUL_ORACLE_SEAT_DATUM=<out.json> cargo test -p seoul-core --test datum
 (without the variable the test reads the committed copy, tests/fixtures/seat_datum.json)
+
+After a new dump, copy (or sample) it into tests/fixtures/seat_datum.json, then record the inputs it was dumped from:
+SEOUL_ORACLE_RECORD=1 cargo test -p seoul-core --test datum
+(rewrites tests/fixtures/seat_datum.inputs; until then the test prints STALE ORACLE seat_datum and skips whenever the
+repo inputs it names have moved since the last record).
 """
 import json
 import os
