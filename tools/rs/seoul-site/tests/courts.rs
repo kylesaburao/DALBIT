@@ -114,13 +114,56 @@ fn each_court_stands_clear_joined_to_its_walk_and_furnished() {
     keep.extend(v.blocks.iter().map(Vec::as_slice));
     for (fi, &t) in v.towers.iter().enumerate() {
         let mut o = out(ENTRANCE_COURT, ids::tower_key(t));
-        let (c, lost) = court(&mut o, v, &s.pv, f.tower(t).unwrap(), &s.walks[fi].0).unwrap();
+        let laid = court(&mut o, v, &s.pv, f.tower(t).unwrap(), &s.walks[fi].0).unwrap();
+        let (c, lost) = (&laid.court, &laid.lost);
         let strips: Vec<Vec<Vec2>> = s.walks[fi].0.iter().map(strip).collect();
-        let pieces: Vec<PieceRow> = o
+        let done = o
             .finish(Default::default(), &site_view_swatches(), &v.facts.district)
-            .unwrap()
+            .unwrap();
+        let (pieces, parts): (Vec<PieceRow>, usize) = (done.facts.pieces, done.rows.parts.len());
+        let own_tops: Vec<Vec<Vec2>> = done
             .facts
-            .pieces;
+            .tops
+            .iter()
+            .map(|t| {
+                let [cx, cy, hu, hv, yaw] = t.rect;
+                Rect::new(Vec2::new(cx, cy), hu, hv, yaw).corners().to_vec()
+            })
+            .collect();
+        // Every top the court lays (its parts' tiles and the walk's edge's pieces) a joint off the walk and every
+        // outline.
+        for r in &own_tops {
+            for k in keep.iter().copied().chain(strips.iter().map(Vec::as_slice)) {
+                assert!(
+                    dist_poly_poly(r, k) >= j - EPS,
+                    "{}: a top {r:?} within a joint of {k:?}",
+                    t.key()
+                );
+            }
+        }
+        let tops: Vec<Vec<Vec2>> = own_tops.into_iter().chain(s.walks[fi].1.iter().cloned()).collect();
+        // Paved from the plinth to the court's end: every sample across the span within the least piece of a court or
+        // walk top (the fit round the walk's edge halves no piece below it, so a nook where two walk strips meet at an
+        // angle keeps a gap under it).
+        let mut worst = (0.0_f64, Vec2::ZERO);
+        let end = c.parts.last().unwrap().t1;
+        for tt in frange(c.face, end, WALK_SAMPLE) {
+            for ss in frange(c.span.0, c.span.1, WALK_SAMPLE) {
+                let q = c.axis.world(ss, tt);
+                let d = tops.iter().map(|r| dist_pt_poly(q, r)).fold(f64::INFINITY, f64::min);
+                if d > worst.0 {
+                    worst = (d, q);
+                }
+            }
+        }
+        println!(
+            "{}: {parts} parts ({} on the walk's edge), the farthest sample {:.3} off paving at {:?}",
+            t.key(),
+            laid.edge,
+            worst.0,
+            worst.1
+        );
+        assert!(worst.0 <= s.pv.min_piece, "{}: unpaved at {:?}", t.key(), worst.1);
         let lens: Vec<f64> = c.parts.iter().map(|p| p.t1 - p.t0).collect();
         let total = c.parts.last().unwrap().t1 - c.face;
         println!(

@@ -6,13 +6,15 @@
 //!   short of an outline standing in the door's aisle. Where the walk stands off the plinth (the hull reaching past it,
 //!   NEEDLE's fin feet), a second part runs from the plinth's face to a joint short of the walk. Neither part lies over
 //!   the walk, an owner or a block.
-//! - **Paving.** Each part is a primary path along the axis ([`path`]), flush, cut round the site's blocks.
+//! - **Paving.** Each part is a primary path along the axis ([`path`]), flush, cut round the site's blocks; where the
+//!   walk crosses the court at a slant, the band it crosses is paved to its edge ([`edge`]).
 //! - **Pieces.** Benches and planters off the door's aisle ([`furnish`]).
 //!
 //! Inputs: the primaries (`fills::primaries`), the tower's walk (`site.walk.<T>`, whose paths are its strips), `consts`
 //! (Kit's `COPLANAR_SET` among them), then the Towers' facts (`facts.towers`: the street door and the tower's centre).
 
 pub mod axis;
+pub mod edge;
 pub mod furnish;
 
 use geom::Vec2;
@@ -26,7 +28,7 @@ use seoul_core::finishes::FinishSet;
 use seoul_core::sources::kit_number_from;
 
 use crate::error::SiteError;
-use crate::facts::{FillFacts, PathLine};
+use crate::facts::{FillFacts, Lost, PathLine};
 use crate::fills::out::{Out, finish_keys};
 use crate::fills::path::{PathSpec, Paving, class, path};
 use crate::fills::walk::{self, towers_of};
@@ -37,6 +39,7 @@ use crate::node::{BuildResult, Inputs, NodeCtx, element_node};
 use crate::pieces::ground::keep_of;
 use crate::primaries::view::SiteView;
 use axis::{Against, Court, layout};
+use edge::walk_edge;
 use furnish::{Furnish, furnish};
 
 /// A court's path name: this, `_` and its tower's key (`court_needle`); the part between the plinth and the walk adds
@@ -44,6 +47,8 @@ use furnish::{Furnish, furnish};
 pub const NAME: &str = "court";
 /// The part between the plinth and the walk: its path name's tail.
 pub const INNER: &str = "_inner";
+/// The paving where the walk crosses the court at a slant ([`edge`]): its Meta placement's tail.
+pub const EDGE: &str = "_edge";
 
 /// The finishes a court lays (`fills::path`'s).
 pub const FINISHES: [&str; 4] = crate::fills::path::FINISHES;
@@ -77,15 +82,25 @@ pub fn street_door(facts: &TowerFacts) -> Result<&Door, SiteError> {
         .ok_or_else(|| SiteError::Name(format!("{} has no street door", facts.tower.key())))
 }
 
-/// Tower `t`'s court into `o`, against the view's owners and blocks and its walk's `paths`: its layout and the pieces
-/// it couldn't place.
+/// A court as laid: its layout, the pieces paving its walk's edge, and the pieces it couldn't place.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Laid {
+    /// The layout.
+    pub court: Court,
+    /// The pieces paving the band the walk crosses ([`edge`]).
+    pub edge: usize,
+    /// The benches and planters it couldn't place.
+    pub lost: Vec<Lost>,
+}
+
+/// Tower `t`'s court into `o`, against the view's owners and blocks and its walk's `paths`.
 pub fn court(
     o: &mut Out,
     view: &SiteView,
     pv: &Paving,
     facts: &TowerFacts,
     walk_paths: &[PathLine],
-) -> Result<(Court, Vec<crate::facts::Lost>), SiteError> {
+) -> Result<Laid, SiteError> {
     let t = facts.tower;
     let fi = view
         .towers
@@ -114,6 +129,7 @@ pub fn court(
         let spec = PathSpec::new(&n, ab.0, ab.1, c.span.1 - c.span.0, class::PRIMARY);
         path(o, pv, &blocks, &spec)?;
     }
+    let edge = walk_edge(o, pv, &c, &strips, &format!("{base}{EDGE}"))?;
     let lost = furnish(
         o,
         &c,
@@ -125,7 +141,7 @@ pub fn court(
             tower: fi,
         },
     )?;
-    Ok((c, lost))
+    Ok(Laid { court: c, edge, lost })
 }
 
 /// The build of tower `t`'s court: `walk_id` is its walk's node.
@@ -135,9 +151,9 @@ pub fn build(i: &BuildInputs, towers: &[TowerKey], t: TowerKey, walk_id: &NodeId
     let all = towers_facts::from_inputs(i)?;
     let walk: crate::ElementOut<FillFacts> = i.get(&ids::link(Layer::Fill, walk_id)?)?;
     let mut o = Out::new(ElementId::of(ids::SECTION, ENTRANCE_COURT, ids::tower_key(t)).map_err(SiteError::from)?);
-    let (_, lost) = court(&mut o, &view, &pv, all.tower(t)?, &walk.facts.paths)?;
+    let laid = court(&mut o, &view, &pv, all.tower(t)?, &walk.facts.paths)?;
     let facts = FillFacts {
-        lost,
+        lost: laid.lost,
         ..FillFacts::default()
     };
     let swatches = FinishSet::from_inputs(i, &finish_keys(&FINISHES)?)?;
