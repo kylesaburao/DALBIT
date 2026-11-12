@@ -45,10 +45,10 @@ south-west to SKY GATE.
 | Arrival court | 2192 to 2312, -260 to -140 (120 x 120 round the lifts) | The lift shell, a 12-wide clear ring round it, and four corner features: the concierge desk with a console and moon jar (south-east, first seen from the mouth), a city model of the stadium and three towers on a plinth (north-east, the floor's hero object, as the lobby's moon disc is the restaurant's), vitrines with benches (south-west), a bamboo grove with benches (north-west). Four chandeliers and four oak rafts over the corners. |
 | Avenues (E, N, W, S) | 16 wide on the two axes, from the court to the promenade | Clear primary routes, each lined by eight low floor lanterns at its edges and ending at a hanji bay. The west avenue leads to the west face, whose two clear thirds hold the viewing steps over the stadium. |
 | Bar lounge (north-west) | x 2059 to 2234, y -182 to -7 | An island bar (54 x 54 with its stools: a ring of four counters, an 8-wide staff aisle inside it entered by a 6-wide gap at the south-east corner, back-bars on a central block; 40 stools outside), 10 lounge clusters, 4 horseshoe booths, 4 standing-table groups. Faces GUST and the stadium. |
-| Tea house (south-west) | x 2059 to 2234, y -393 to -218 | A tea counter with 8 stools, 10 kumiko-screened tea rooms on the outer rows, 6 tables for four, 4 bench booths. Faces SKY GATE and the stadium. |
-| Gallery (north-east) | x 2270 to 2445, y -182 to -7 | An art screen (hero), 6 free-standing display walls with scrolls and benches, 9 groups of four vitrine plinths, 2 library alcoves, 4 lounge clusters. |
+| Tea house (south-west) | x 2059 to 2234, y -393 to -218 | A tea counter with 8 stools, 10 kumiko-screened tea rooms on the outer rows (screens on three sides, the fourth open its full 24 to the aisle: no door), 6 tables for four, 4 bench booths. Faces SKY GATE and the stadium. |
+| Gallery (north-east) | x 2270 to 2445, y -182 to -7 | An art screen (hero), 6 display-wall groups (two free-standing walls in an L each, 12 walls, with scrolls and benches), 9 groups of six vitrine plinths with a bench, 2 library alcoves, 4 lounge clusters. |
 | Winter garden (south-east) | x 2270 to 2445, y -393 to -218 | A reflecting pool with stepping stones, 10 planted beds (trees, bamboo, stone, a lantern, a bench), 2 oak tea decks, 6 lounge clusters. |
-| Promenade | everything outside apothem 197 (29.5 deep inside the glass), all eight faces | A 12-wide clear circuit (apothem 197 to 211, 14 wide), and between it and the glass, 8 off the glass: at each hanji bay (the face's middle third) a long bench between two bamboo planters, lit by the screen's glow; at each clear third two viewing benches and a telescope; on the west face two oak viewing steps (two 1-stud risers) instead of benches. A brass lean rail along the glass between piers. |
+| Promenade | everything outside apothem 197 (29.5 deep inside the glass), all eight faces | A 12-wide clear circuit (apothem 197 to 211, 14 wide), and between it and the glass, 6 to 8 off the glass: at each hanji bay (the face's middle third) a long bench between two bamboo planters, lit by the screen's glow; at each clear third two viewing benches and a telescope; on the west face two oak viewing steps (two 1-stud risers) instead of benches. A brass lean rail along the glass between piers. |
 
 **Overhead** (the tier is 56 clear, the main floor 48): the soffit carries a grid of oak beams on the venues' 30
 pitch with a perimeter beam, so no bare soffit shows; under it, oak-slat rafts at 24 over the bar, tea house,
@@ -74,7 +74,7 @@ the lobby mouth:
 | 12-wide primary routes: the mouth, the court ring, each avenue at three points, the promenade at three points per face (40 targets) | 40 of 40 reached |
 | Every piece reached by a 6-wide aisle | 153 of 153 |
 | Least gap between two groups | 6.00 (needs 6) |
-| Least distance from a piece to the glass | 6.00 (needs 6: the piers stand 0.5 inside the glass and only at it, so a piece 6 from the glass is at least 5.5 from a pier face; the promenade pieces are set between piers, the nearest 10 along the face from a pier) |
+| Least distance from a piece to the glass | 6.00 (needs 6: the piers stand 0.5 inside the glass and only at it, so a piece 6 from the glass is at least 5.5 from a pier face; the promenade pieces are set between piers, the nearest 6 along the face from a pier's edge and 8.2 clear of any pier) |
 
 **What a footprint holds.** A venue cell's 24 x 24 is the whole group: its seats, tables, rug, and the planters
 (one or two at its corners), the slat screen (along one edge, inside the footprint) and, in four cells, the
@@ -97,7 +97,7 @@ stretchers are drawn at 0.135 here.
 |---|---|---|---|---|
 | Floor: stone tiles 16 x 16 (court, avenues, promenade), 8 x 8 (venues), joints between, wedge half-tiles at the diagonal faces, brass border strips between fields, a 1-deep bevelled threshold at the mouth (floor top 3,010.2 ramps to the lobby's 3,010: no lip) | `Surfaces.tileField` (main 8 x 8, HWA 16 x 16), thresholds | 1 per tile | about 234 + 1,641 tiles, 200 cuts, 120 strips | 2,200 |
 | Ceiling: oak-slat rafts hung at 3,034 (24 over the floor, as the main floor's) from the soffit, each with a glow diffuser | `Raft.raft` | 70 | 24 (6 bar, 6 tea, 8 gallery, 4 court) | 1,680 |
-| Soffit beams: oak, 2 wide by 3 deep, on the 30 pitch both ways, and a perimeter beam inside the glass head | the lower floor's bulkheads (UMBRA `Ceiling`) | 1 per run | 30 + 8 + 8 end cuts | 46 |
+| Soffit beams: oak, 2 wide by 3 deep, on the 30 pitch both ways, and a perimeter beam inside the glass head | the lower floor's bulkheads (UMBRA `Ceiling`) | 1 per run; the three lines that cross b6's shell stop at its keep-out | 30 + 8 + 8 end cuts | 46 |
 | Promenade slat canopy at 3,040, one per bay (58 x 20 over a hanji bay, 46 x 20 over a view bay, clear of each other at the corners), with a glow diffuser | `Raft.raft`, `slatCeiling` | 70 | 24 | 1,680 |
 | Garden pergolas: oak posts, beams and slats over the decks and lounge clusters | `Raft.raft` on posts | 40 | 8 | 320 |
 | Glass line: skirting shoe and a head cove per bay between piers; brass base and head lines on each pier's inside face; brass lean rail on posts | `Fitout.cove`, skirting, `Facade.balustradeRun` | 5 + 8 per bay, 4 per pier | 24 bays, 32 piers | 440 |
@@ -126,7 +126,7 @@ stretchers are drawn at 0.135 here.
 | Viewing steps | `Stair` treads | 30 | 2 | 60 |
 | Slat screens between groups | `Fitout.slatScreen` | 16 | 24 | 384 |
 | Sideboards and service stations | `Fitout.sideboard` 27, station 64 | 91 | 4 | 364 |
-| Chandeliers, pendants, downlights, floor lanterns, garden uplights | `Fitout.chandelier` 16, pendant 11, `downlight` 5, lantern 10, uplight 3 | | 20, 12, 184, 32, 136 | 2,100 |
+| Chandeliers, pendants, downlights, floor lanterns, garden uplights, recessed floor glow strips at the piers and garden path edges (Neon only, no light, as the lift hall's slots) | `Fitout.chandelier` 16, pendant 11, `downlight` 5, lantern 10, uplight 3, strip 3 | | 20, 12, 184, 32, 24, 112 | 2,100 |
 | Rugs and vitrines in the court, moss in the garden | `Fitout.rug`, vitrine | | | 216 |
 | **Total** (signs excluded) | | | | **44,687** |
 
@@ -178,7 +178,7 @@ own shadow setting; no new Kit entry:
 | Vitrine groups and the court's vitrines | 11 | `CaseGlow` |
 | Library and side-table lamps | 22 | `Lamp` |
 | Court features (model, jar, bamboo) | 3 | `LiftVaseSpot`, `LiftPlanterSpot` |
-| Garden uplights, stone lanterns | 24 + 24 | `GardenUplight`, `Seokdeung` |
+| Garden uplights (all 24 priced), stone lanterns | 24 + 24 | `GardenUplight`, `Seokdeung` |
 | Avenue floor lanterns | 32 | `GardenBollard` |
 | Downlights that carry a light (one in five of 184; the rest are Neon discs only) | 37 | `HwaWalkDown` |
 
@@ -250,7 +250,7 @@ keeps its place and size; these are the additions that could be seen against it.
 ## 10. Files I'd add (step 2, after release)
 
 - `tools/rs/seoul-facades/src/game/fitout/needle_sky.rs` and `needle_sky/`: `layout.rs` (the footprint table as
-  data, with the keep-outs reserved first: b6's shell, the mouth, the routes, the piers' 6), `floor.rs`, `court.rs`,
+  data, with the keep-outs reserved first: b6's shell from floor to soffit (the soffit beams stop at it), the mouth, the routes, the piers' 6), `floor.rs`, `court.rs`,
   `bar.rs`, `tea.rs`, `gallery.rs`, `garden.rs`, `promenade.rs`, `own.rs` (my own pieces).
 - `tools/rs/seoul-facades/tests/fitout_needle_sky.rs`: the four layout checks of section 3, every row at or above
   MIN_THICKNESS, every finish key resolving, the Seat count, the part count within the released budget.
@@ -282,3 +282,7 @@ keeps its place and size; these are the additions that could be seen against it.
   from the clear thirds' steps; the promenade canopies sized to clear each other at the corners; one definition of
   the promenade; the routes' share recomputed (38%); the gallery benches stand 6 off their walls; the render gains
   the overhead pieces, chandeliers, lanterns, lean rail and the island bar's inside; which tree goes where.
+- **Round 3** (6 points, all minor). Fixed: six plinths per vitrine group and two walls per display-wall group
+  said the same in the programme, the table and the render; the promenade pieces' distances to the glass and piers
+  stated as measured; the soffit beams stop at b6's shell; the 136 small fixtures split into 24 uplights and 112
+  Neon-only floor strips; the tea rooms are open on one side.

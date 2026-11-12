@@ -49,27 +49,27 @@ The layout behind `plan.png` and `plan.md` section 4. Local frame: u east, v nor
 | tea.c61 | Tea | kumiko tea room (low table, 4 seats, screens) | 2072.1 | -230.0 | 24 | 24 | 0 |
 | tea.c62 | Tea | kumiko tea room (low table, 4 seats, screens) | 2072.1 | -260.0 | 24 | 24 | 0 |
 | gallery.c13 | Gallery | library alcove (shelves, wing chairs) | 2282.1 | -110.0 | 24 | 24 | 0 |
-| gallery.c14 | Gallery | four vitrine plinths | 2282.1 | -80.0 | 24 | 24 | 0 |
+| gallery.c14 | Gallery | six vitrine plinths, bench | 2282.1 | -80.0 | 24 | 24 | 0 |
 | gallery.c15 | Gallery | lounge cluster (2 sofas, 2 armchairs, table, rug) | 2282.1 | -50.0 | 24 | 24 | 0 |
-| gallery.c16 | Gallery | display wall with scrolls, benches | 2282.1 | -20.0 | 24 | 24 | 0 |
-| gallery.c23 | Gallery | four vitrine plinths | 2312.1 | -110.0 | 24 | 24 | 0 |
+| gallery.c16 | Gallery | two display walls with scrolls, benches | 2282.1 | -20.0 | 24 | 24 | 0 |
+| gallery.c23 | Gallery | six vitrine plinths, bench | 2312.1 | -110.0 | 24 | 24 | 0 |
 | gallery.c24 | Gallery | lounge cluster (2 sofas, 2 armchairs, table, rug) | 2312.1 | -80.0 | 24 | 24 | 0 |
-| gallery.c25 | Gallery | display wall with scrolls, benches | 2312.1 | -50.0 | 24 | 24 | 0 |
-| gallery.c26 | Gallery | four vitrine plinths | 2312.1 | -20.0 | 24 | 24 | 0 |
+| gallery.c25 | Gallery | two display walls with scrolls, benches | 2312.1 | -50.0 | 24 | 24 | 0 |
+| gallery.c26 | Gallery | six vitrine plinths, bench | 2312.1 | -20.0 | 24 | 24 | 0 |
 | gallery.c31 | Gallery | library alcove (shelves, wing chairs) | 2342.1 | -170.0 | 24 | 24 | 0 |
-| gallery.c32 | Gallery | four vitrine plinths | 2342.1 | -140.0 | 24 | 24 | 0 |
+| gallery.c32 | Gallery | six vitrine plinths, bench | 2342.1 | -140.0 | 24 | 24 | 0 |
 | gallery.c33 | Gallery | art screen (hero) | 2342.1 | -110.0 | 24 | 24 | 0 |
-| gallery.c34 | Gallery | display wall with scrolls, benches | 2342.1 | -80.0 | 24 | 24 | 0 |
-| gallery.c35 | Gallery | four vitrine plinths | 2342.1 | -50.0 | 24 | 24 | 0 |
-| gallery.c41 | Gallery | four vitrine plinths | 2372.1 | -170.0 | 24 | 24 | 0 |
+| gallery.c34 | Gallery | two display walls with scrolls, benches | 2342.1 | -80.0 | 24 | 24 | 0 |
+| gallery.c35 | Gallery | six vitrine plinths, bench | 2342.1 | -50.0 | 24 | 24 | 0 |
+| gallery.c41 | Gallery | six vitrine plinths, bench | 2372.1 | -170.0 | 24 | 24 | 0 |
 | gallery.c42 | Gallery | lounge cluster (2 sofas, 2 armchairs, table, rug) | 2372.1 | -140.0 | 24 | 24 | 0 |
-| gallery.c43 | Gallery | display wall with scrolls, benches | 2372.1 | -110.0 | 24 | 24 | 0 |
-| gallery.c44 | Gallery | four vitrine plinths | 2372.1 | -80.0 | 24 | 24 | 0 |
+| gallery.c43 | Gallery | two display walls with scrolls, benches | 2372.1 | -110.0 | 24 | 24 | 0 |
+| gallery.c44 | Gallery | six vitrine plinths, bench | 2372.1 | -80.0 | 24 | 24 | 0 |
 | gallery.c51 | Gallery | lounge cluster (2 sofas, 2 armchairs, table, rug) | 2402.1 | -170.0 | 24 | 24 | 0 |
-| gallery.c52 | Gallery | display wall with scrolls, benches | 2402.1 | -140.0 | 24 | 24 | 0 |
-| gallery.c53 | Gallery | four vitrine plinths | 2402.1 | -110.0 | 24 | 24 | 0 |
-| gallery.c61 | Gallery | display wall with scrolls, benches | 2432.1 | -170.0 | 24 | 24 | 0 |
-| gallery.c62 | Gallery | four vitrine plinths | 2432.1 | -140.0 | 24 | 24 | 0 |
+| gallery.c52 | Gallery | two display walls with scrolls, benches | 2402.1 | -140.0 | 24 | 24 | 0 |
+| gallery.c53 | Gallery | six vitrine plinths, bench | 2402.1 | -110.0 | 24 | 24 | 0 |
+| gallery.c61 | Gallery | two display walls with scrolls, benches | 2432.1 | -170.0 | 24 | 24 | 0 |
+| gallery.c62 | Gallery | six vitrine plinths, bench | 2432.1 | -140.0 | 24 | 24 | 0 |
 | garden.pool | Garden | reflecting pool (coping, stepping stones, lanterns) | 2357.1 | -305.0 | 54 | 54 | 0 |
 | garden.c13 | Garden | lounge cluster (2 sofas, 2 armchairs, table, rug) | 2282.1 | -290.0 | 24 | 24 | 0 |
 | garden.c14 | Garden | planted bed (trees, bamboo, stone, lantern, bench) | 2282.1 | -320.0 | 24 | 24 | 0 |
