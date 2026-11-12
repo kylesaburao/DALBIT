@@ -59,3 +59,9 @@
 Opus (`.claude/agents/builder.md` "Fable designs, Opus builds"). The facade's near-view detail is designed by b7, who
 owns the towers' detail pass, and built on Opus. gust-lobby's ground hall makes room for the house's elevator hall and
 the player spawn.
+
+**The user's answers, 2026-11-12 (later):**
+11. **Start:** "Start step 1 now, offline": an Opus gust-sky starts step 1 (the building frame at today's place)
+    during the usage cut, code and offline tests only; turn 1 waits for the reset and the director's release.
+12. **The cars' home floor:** "Keep home at 151": the six lifts' idle cars stay homed at 151, not G (overrides the
+    plan's section 8 lifts row on this point).
