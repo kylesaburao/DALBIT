@@ -12,7 +12,9 @@
 --              guest picker beside the MORE menu); both optional; rail and safe (MixPanelFit's: the right-edge rail's width
 --              and the device's safe insets), optional; topbar (the device's topbar band in px, HudViewport.topbar: the
 --              tabs panel starts under the larger of it and MixPanelConfig.Tabs.Top), optional; hud (the HUD scale,
---              SettingsRules.scale: MixPanelFit's gap to the rail scales by it, brief 61 item 183.1), optional; padHints (a gamepad's key hint row is kept clear as a keyboard's), optional
+--              SettingsRules.scale: MixPanelFit's gap to the rail scales by it, brief 61 item 183.1), optional; padHints (a gamepad's key hint row is kept clear as a keyboard's), optional;
+--              title (the header's title as shown, the bound venue's panel title, with its measured width: the full
+--              header's title row grows to it, MixLayoutFull), optional: the hall's Text[Element.Title] without it
 --     result   mode (Mode: full, tabs), scale, panel (the panel's rect in viewport px), elements (name to Entry: rect in
 --              viewport px, kind, role (MixPanelNames.Role), interactive, parent, text and textSize in px, tone (Value or
 --              Label: its size and role) and align, cells for a meter), order (names, parents first), colors (the DJ
@@ -54,6 +56,7 @@ export type Rect = MixLayoutCtx.Rect
 export type Rgb = MixLayoutCtx.Rgb
 export type Display = MixLayoutCtx.Display
 export type Input = MixLayoutCtx.Input
+export type Title = MixLayoutCtx.Title
 export type Entry = MixLayoutCtx.Entry
 export type Colors = MixLayoutCtx.Colors
 export type Result = MixLayoutCtx.Result
@@ -62,6 +65,7 @@ local function computeFull(input: Input): Result
 	local d, view = input.display, input.viewport
 	local ctx = newCtx(d, input.kind == InputKind.Touch, input.listDeck)
 	ctx.pickerOpen = input.pickerOpen == true
+	ctx.title = input.title
 	local height = buildFull(ctx)
 	local full = MixPanelConfig.Full
 	local scale = math.clamp(view.h / d.ReferenceHeight, 1, d.MaxScale)

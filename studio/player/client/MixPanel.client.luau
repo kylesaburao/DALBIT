@@ -47,6 +47,7 @@ local EdgeDisc = require("./EdgeDisc")
 local EdgeSlot = require("./EdgeSlot")
 local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
+local HudText = require("./HudText")
 local HudViewport = require("./HudViewport")
 local Kit = require("../DalbitShared/Kit")
 local MixConfig = require("../DalbitMix/MixConfig")
@@ -218,6 +219,16 @@ end
 
 -- the bound venue's panel title (MixVenues' panelTitle: the hall's MixNames.Words.PanelTitle until a venue binds)
 local panelTitle = MixNames.Words.PanelTitle
+
+-- the header's title as shown: <NAME> HAS THE DECKS once a handover is taken (MixPanelAccess.title), else panelTitle
+local function headerTitle(): string
+	local holder = holderOf(Deck.A)
+	if holder == "" then
+		holder = holderOf(Deck.B)
+	end
+	local readOnly = MixPanelAccess.title(accessMode(), holder)
+	return if readOnly ~= nil then readOnly else panelTitle
+end
 
 local extras: MixPanelView.Extras = {
 	tracks = tracks,
@@ -630,12 +641,7 @@ local function tick()
 		extras.loads[id] = if type(status) == "string" then status else nil
 	end
 	local mode = accessMode()
-	local holder = holderOf(Deck.A)
-	if holder == "" then
-		holder = holderOf(Deck.B)
-	end
-	local readOnly = MixPanelAccess.title(mode, holder)
-	extras.title = if readOnly ~= nil then readOnly else panelTitle
+	extras.title = headerTitle()
 	-- a deck another player owns names them while the panel is the player's own (a back to back partner's)
 	local deckWords: { [string]: string } = {}
 	extras.deckWords = deckWords
@@ -661,7 +667,8 @@ relayout = function()
 	lastKind = kind
 	local display = MixPanelView.display()
 	local rail, safe, hud = railFit()
-	local result = MixPanelLayout.compute({
+	local words = HudText.upper(headerTitle())
+	local layoutInput: MixPanelLayout.Input = {
 		viewport = { w = math.max(size.X, 1), h = math.max(size.Y, 1) },
 		kind = kind,
 		display = display,
@@ -675,7 +682,10 @@ relayout = function()
 		topbar = HudViewport.topbar(),
 		hud = hud,
 		padHints = true, -- MixKeyRow draws the gamepad's row too
-	})
+		-- the header's title row grows to the title shown (the layout's Title tone, a Value)
+		title = { words = words, width = MixPanelView.rowWidth(MixPanelNames.Tone.Value, words) },
+	}
+	local result = MixPanelLayout.compute(layoutInput)
 	-- on a phone the open panel covers the rail, which keeps only the DECKS disc (the panel's own, in its header)
 	-- it clears only its own cover: another panel's (the DJ LINE panel's on a phone) stays
 	local cover = if open and MixPanelFit.phone(size.X, display, rail, hud) then D.EdgeDecks else nil
