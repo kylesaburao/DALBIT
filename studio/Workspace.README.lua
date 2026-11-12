@@ -6533,6 +6533,18 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               CompactPadding inside the edge, the 50 px header, one
               RowGap, no edge line), so a phone's body is 239 px at
               844 x 390 and 229 at 667 x 375 (brief 61 item 168).
+              Compact, the header's regions are MoonLayout.headerFit's
+              across the panel (board-check R3-1): SAVING OFF's words
+              where they fit, else its warn icon alone; the tabs at
+              CompactTabPaddingX (8), else CompactTabPaddingXMin (4); a
+              track still wider than its region scrolls across inside
+              it (TrackScroll, StripFade at its ends), so nothing
+              overhangs the panel's edge. In Studio the LocalPlayer
+              attribute MoonBalanceFixture (Kit.MoonPanel's
+              BalanceFixtureAttribute, a whole MOON count) is the
+              balance the panel shows, for captures (ProfileState,
+              MoonRules.fixtureBalance; never read outside Studio, no
+              DataStore write; brief 61 item 172).
               While the last input is a gamepad (MoonInput; BC-MOON-16)
               LB and RB key caps stand either side of the track and the
               preview's hint reads RS TURN and Y ON ME OR ON SHOW in place
@@ -6618,7 +6630,9 @@ OWNED         The items the player may use by slot (owned, the VIP set
               index lane fades into the glass over its bottom IndexFade
               (48 px) while more slots lie under it, the compact slot
               strip over its ends StripFade (40 px) while more lies past
-              them (MoonFade, MoonParts.fades; BC-MOON-18).
+              them (MoonFade, MoonParts.fades; BC-MOON-18). A compact
+              tile's name truncates RowGap before its NEW pill
+              (MoonParts.tileNameRoom; board-check R3-2).
 STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
               MoonStoreTab, MoonStoreRules; Kit.Store): PASSES (VIP, DOUBLE
               MOON, GIFT PASS, PHOTO EXTRAS, BARTENDER, CHEF, DJ in
@@ -6667,8 +6681,16 @@ STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
               tile 220), BACK inside it at its top left and the views'
               track at its top right; the name, slot, line and price
               share one row, RowGap under the preview, no edge line; the
-              shared button row splits into equal cells (a lone EQUIP or
-              BUY R$ n fills it). GIFT TO gives the preview way to a mini
+              item's action rows share one row of at least
+              CompactActionCells (2) equal cells, one part each
+              (MoonPaneChrome.actionRow; board-check R3-3): BUY | GIFT,
+              210 MORE MOON with GET MOON | GIFT NEEDS MOON, BUY R$ n |
+              GIFT NEEDS GIFT PASS with VIEW PASS, and for STAFF short of
+              MOON EQUIP | GET MOON | GIFT NEEDS MOON; buttons alone fill
+              their cell, a label beside a button takes what is left (cut
+              short), and a lone action takes one cell, never the row. A
+              browse preview shortens to the room left so the row stays
+              inside the panel. GIFT TO gives the preview way to a mini
               item row (BACK, a GiftThumb picture, the name, the price,
               GIFT TO) over the recipients GiftColumns (2) across. On
               the Tablet the open item's slot (its heading and tiles)
@@ -6685,7 +6707,13 @@ GOALS         The goals' own client registers it (MoonGoalsTab, MoonGoalsGrid;
               with DONE on the TAG tier or SWAP / INVITE as a SECONDARY; a
               row with a button is ChipHeight plus RowGap tall. A compact
               panel sizes to a content tab (STATS, EVENTS, GOALS; never past
-              its room: MoonLayout.compactHeight).
+              its room: MoonLayout.compactHeight); a groups row's list
+              stretches its dividers, which size nothing by Scale
+              (board-check R3-6). While the compact panel is open on a
+              phone the touch RUN disc hides where its box meets it
+              (EdgeBox.clearOf), and the hotbar hides where no room is
+              left beside it (HotbarRules.visible's covered; board-check
+              R3-7); the rail's discs stay beside it.
 Worn items    Decision 25, 6a-14. An equipped PIN, NECK, HEAD, FACE, POCKET
 and flair     or HAND item is built from Parts (built-in materials; its
               uploaded meshes instead once an item's ids are set, section 34) and

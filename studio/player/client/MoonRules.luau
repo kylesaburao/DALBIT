@@ -10,6 +10,10 @@
 --                                          -- MoonRules.number gives it, drawn at TitleTextSize) or unavailable
 --                                          -- (Unavailable in its place without a view), warn (State isn't saving:
 --                                          -- the warn icon) and savingOff (SavingOff, its words beside the icon) }
+--   MoonRules.fixtureBalance(real, fixture, isStudio) -- the balance the panel shows: Studio's MOON balance fixture
+--                                          -- (Kit.MoonPanel.BalanceFixtureAttribute's value, a whole MOON count 0 or
+--                                          -- more) in Studio, else `real` (the State's); never read outside Studio
+--                                          -- (brief 61 item 172.1)
 --   MoonRules.state(raw)                   -- the one decoding of State's JSON (after JSONDecode; the profile server's
 --                                          -- shape: balance, owned [{ id, from? }], equipped [{ slot, id }], album
 --                                          -- [{ star, at }], statRows [{ group, name, value }], saving, welcome,
@@ -242,6 +246,13 @@ local function readMoments(raw: any, into: Moments)
 			table.insert(into.next, { kind = r.kind, name = r.name })
 		end
 	end
+end
+
+function MoonRules.fixtureBalance(real: number, fixture: unknown, isStudio: boolean): number
+	if isStudio and type(fixture) == "number" and fixture >= 0 and fixture == math.floor(fixture) then
+		return fixture
+	end
+	return real
 end
 
 function MoonRules.state(raw: any): View?

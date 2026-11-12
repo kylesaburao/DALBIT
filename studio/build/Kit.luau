@@ -13358,6 +13358,11 @@ do
 	V.RowsAhead = 1
 	-- the header's word while the profile can't save
 	V.SavingOff = "SAVING OFF"
+	-- Studio only, for captures in Play (brief 61 item 172.1): this LocalPlayer attribute, a whole MOON count, is the
+	-- balance the panel shows (ReplicatedStorage.DalbitPlayer.ProfileState; MoonRules.fixtureBalance), so the
+	-- affordable, confirm and GIFT TO states draw; outside Studio it is never read, and the server's balance and every
+	-- purchase stay the profile server's (it still refuses a buy the real balance can't pay)
+	V.BalanceFixtureAttribute = "MoonBalanceFixture"
 	-- the day glass's outdoor places are profile areas
 	for _, area in string.split(D.GlassDayAreas, ",") do
 		assert(table.find(Kit.Profile.VisitAreas, area), "Kit.Display.GlassDayAreas: no profile area " .. area)

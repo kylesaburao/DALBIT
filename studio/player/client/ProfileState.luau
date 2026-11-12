@@ -6,7 +6,10 @@
 -- UNLOCK's confirm). The profile's other
 -- parts (Config's catalogue and star roster, Toast, Request) are the MOON panel's alone, and MoonHud reads them itself.
 -- Nothing here waits on the profile server: until a State arrives view() is nil, so every shop item reads as not usable
--- and the free dances and emotes play as ever.
+-- and the free dances and emotes play as ever. In Studio alone, the LocalPlayer attribute
+-- Kit.MoonPanel.BalanceFixtureAttribute (a whole MOON count) stands for the view's balance (MoonRules.fixtureBalance;
+-- brief 61 item 172.1), applied to each State and again whenever it changes; it writes nothing and the server's balance
+-- is untouched. Outside Studio the attribute is never read.
 --   ProfileState.view() -> MoonRules.View?    the latest State, decoded; nil until one arrives
 --   ProfileState.owns(id, sold) -> boolean    MoonRules.usable on it: owned, or sold to STAFF
 --   ProfileState.playable(slice) -> boolean   MoonRules.playable on it: a free slice, or a usable shop one
@@ -27,7 +30,9 @@
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.ProfileState. Mirror of studio/player/client/ProfileState.luau in the
 -- project folder.
 local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local WARN = "DalbitPlayer.ProfileState: " -- this module's warnings start with its name
 
@@ -54,7 +59,24 @@ end
 
 local ProfileState = {}
 
-local view: MoonRules.View? = nil -- the latest State, once one arrives
+local view: MoonRules.View? = nil -- the latest State as the panel shows it, once one arrives
+local decoded: MoonRules.View? = nil -- the latest State as the server sent it
+local IS_STUDIO = RunService:IsStudio()
+local FIXTURE: string = V.BalanceFixtureAttribute -- Studio's balance fixture, the LocalPlayer's attribute
+
+-- the view with Studio's balance fixture in its balance (MoonRules.fixtureBalance; outside Studio, `v` itself)
+local function shown(v: MoonRules.View): MoonRules.View
+	if not IS_STUDIO then
+		return v
+	end
+	local balance = MoonRules.fixtureBalance(v.balance, Players.LocalPlayer:GetAttribute(FIXTURE), IS_STUDIO)
+	if balance == v.balance then
+		return v
+	end
+	local fixed = table.clone(v)
+	fixed.balance = balance
+	return fixed
+end
 local changedEvent = Instance.new("BindableEvent")
 local shopEvent = Instance.new("BindableEvent")
 local requestEvent = Instance.new("BindableEvent")
@@ -106,8 +128,20 @@ local function onState(json: any)
 		warnOnce("not a State MoonRules reads")
 		return
 	end
-	view = v
+	decoded = v
+	view = shown(v)
 	changedEvent:Fire()
+end
+
+-- Studio's balance fixture changing: the latest State shown again with it (never connected outside Studio)
+if IS_STUDIO then
+	Players.LocalPlayer:GetAttributeChangedSignal(FIXTURE):Connect(function()
+		local v = decoded
+		if v ~= nil then
+			view = shown(v)
+			changedEvent:Fire()
+		end
+	end)
 end
 
 -- The profile server's folder, once: its State remote's connection ends with the remote, and the folder's ChildAdded
