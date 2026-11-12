@@ -6435,6 +6435,23 @@ Scripts       ServerScriptService.DalbitPlayer: Moon publishes
               (the EVENTS tab's words). Offline tests:
               studio/player/tests/moon.luau, moon_album.luau,
               moon_toast.luau and events.luau.
+Amounts       Every MOON amount on every screen (brief 61 item 171: the
+              balance, prices, rewards, pay, toasts, confirms and the before
+              and after) shows the coin, a round coin with a crescent, before
+              its figure ([coin] 1,240, +[coin] 20), at the text's capital
+              height on its baseline (Kit.Display.HudFontCapHeight), in the
+              text's own colour; names and actions keep the word (the MOON
+              panel, GET MOON, NEEDS MOON, 210 MORE MOON, pack names). The
+              coin is the user's upload MoonCoin: Kit.Display.AmountIcon takes
+              its id, and until it is set every amount reads as before, with
+              MOON written out. One component draws them all:
+              ReplicatedStorage.DalbitPlayer.AmountRules (pure: an amount is
+              a marked run inside a screen's words carrying both forms,
+              AmountRules.amount; its layout claims the run's width at every
+              text tier) and Amount (the thin view: a run, or Amount.into on
+              a text HudText made). No screen builds an amount by hand
+              (studio/player/tests/amount_scan.sh); offline test
+              studio/player/tests/amount.luau.
 Profile       The profile server's ReplicatedStorage.DalbitProfile: Config
               (the catalogue and the star roster as JSON), State (the
               player's view as JSON: balance, owned with gift ribbons,
@@ -6606,7 +6623,8 @@ STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
               held carries BUY R$ n on its price row (no FOR YOU), off sale
               its price dimmed with NOT ON SALE YET; the VIP pass shows
               YOURS FOR GOOD over Kit.Store.Passes.Vip.Perks; a pack's price
-              row reads <balance> BECOMES <balance + MOON>. Under the VIP
+              row reads <balance> BECOMES <balance + MOON>, each a MOON
+              amount. Under the VIP
               pass's preview the VIP set's pick-one track (a pick wears that
               piece on the preview); under PHOTO EXTRAS' its filters
               (FilterColumns across) and StoreFiltersNote. A moment's pane
@@ -6643,7 +6661,8 @@ GOALS         The goals' own client registers it (MoonGoalsTab, MoonGoalsGrid;
               the Tabs board): wide, two column groups ContentGroupGap apart
               with the divider between (FIRST NIGHT, NIGHTS OUT and BRING A
               FRIEND; TONIGHT and THIS WEEK); compact, one. Each group is a
-              grid: the goal's words, its count and +N MOON right-aligned
+              grid: the goal's words, its count and its MOON (+[coin] N, an
+              amount) right-aligned
               in their own columns, and the action column (GoalsActionMin)
               with DONE on the TAG tier or SWAP / INVITE as a SECONDARY; a
               row with a button is ChipHeight plus RowGap tall. A compact
@@ -6744,7 +6763,8 @@ Schedule      This server's own night count, the server's: SkySync's
               it on, as it does the event nights. The tab adds no server
               state.
 Toast         Each Toast ("+20 MOON MEAL", "GIFT FROM <NAME>", the name in
-              its own case) shows as a HudChips pill at PillSize Toast
+              its own case; a grant's or debit's MOON drawn as an amount,
+              +[coin] 20 MEAL, MoonToastRules.amountWords) shows as a HudChips pill at PillSize Toast
               (PillToastHeight, 36 px, no ring: never a button) with its glyph (MoonToastRules, from Kit.Profile's
               formats: a MOON grant or debit the crescent, a gift the gift
               glyph, other words such as the food loop's notices none),
@@ -8918,6 +8938,7 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               is the booth prompt), and the DJ's turn-end card for 15 s from
               the turn's end (the set word and grades, or LEFT EARLY or SKIPPED;
               SHIFT and JOBS as the MOON paid with VIP or DOUBLE MOON applied,
+              each a MOON amount (+[coin] N; MixLineView carries the numbers),
               MixLinePay, a row with nothing earned left out; REJOIN DJ LINE, or
               DJ LINE BACK IN while a vote's bar runs; the gamepad's B closes
               it; no card for a B2B guest who left; a B2B host who leaves the
@@ -8981,7 +9002,8 @@ Role locks    Host, server, runner, coat check, security and VIP host are free;
               COOK and PASS 1,500, the DJ chips 2,500, or the BARTENDER, CHEF or
               DJ PASS (Kit.Profile.RoleLocks, ProfileLocks, WorkLocks; the
               UnlockRole action spends the MOON, never charging twice). No trial.
-              A locked chip shows LOCKED with UNLOCK, its price and its pass.
+              A locked chip shows LOCKED with UNLOCK, its price (a MOON
+              amount: the coin and the figure) and its pass.
               A profile with a saved shift in a role keeps it; STAFF use every
               role. WorkAccess.may is the only gate to a shift.
 Idle          A player with no job done and no move past WorkConfig.IdleMove
