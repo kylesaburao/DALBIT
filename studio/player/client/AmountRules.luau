@@ -4,7 +4,7 @@
 -- its words with MOON written out until then ("MOON 200", "+20 MOON"), exactly as each screen words it. Pure Luau, no
 -- Roblox API: Amount draws from it and the offline test (studio/player/tests/amount.luau) drives it.
 -- An amount travels inside a screen's words as one marked run that carries both of its forms, so the rules that word a
--- screen (MoonRules, MoonPaneView, GoalsRowText, the toast) stay plain strings and only Amount reads the marks:
+-- screen (MoonRules, GoalsRowText, the toast) stay plain strings and only Amount reads the marks:
 --   AmountRules.amount(number, words, sign?) -> string   the marked amount: `number` its figure as shown ("1,240"),
 --       `words` the whole amount as the screen words it without the coin ("MOON 1,240", "+20 MOON", or the figure
 --       alone where the screen writes no MOON), `sign` the figure's sign shown before the coin (AmountRules.Sign: Plus

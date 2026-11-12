@@ -14,10 +14,20 @@
 --   MoonContentRules.groupWidth(group, measure, V) -> number   columnWidth over the group's own words, `measure` giving
 --       each text's width
 --   MoonContentRules.contentWidth(groupWs, V) -> number   the groups' widths and ContentGroupGap between them
+--   MoonContentRules.factRows(group) -> { HudTypes.ListRowSpec }   a group's facts as HudList fact rows (STATS)
+--   MoonContentRules.factWidth(group, measure, gap) -> number   a group drawn as a heading over a HudList of fact rows:
+--       the list's `gap` (RowGap) padding each side, then its widest of the heading (with its state `gap` after) and a
+--       row's label, `gap`, value; `measure(text, tier)` a text's width on its tier (labels META, values and the heading
+--       HEADING)
+--   MoonContentRules.factHeight(group, H) -> number   that group's height: the heading (LabelHeight) over the list
+--       (HudListRules.listHeight)
 --   MoonContentRules.panelWidth(contentW, figureExtra, V) -> number   a content tab's panel width: the content's, never
 --       under HeaderMinWidth plus the figure's extra width (MoonLayout.tabSize's "Content" rule)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonContentRules. Mirror of
 -- studio/player/client/MoonContentRules.luau in the project folder.
+local HudListRules = require("./HudListRules")
+local HudNames = require("./HudNames")
+local HudTypes = require("./HudTypes")
 local MoonRules = require("./MoonRules")
 
 export type Fact = { label: string, value: string }
@@ -94,6 +104,35 @@ function MoonContentRules.contentWidth(groupWs: { number }, V: Tokens): number
 		sum += w
 	end
 	return sum + math.max(#groupWs - 1, 0) * V.ContentGroupGap
+end
+
+function MoonContentRules.factRows(group: Group): { HudTypes.ListRowSpec }
+	local out: { HudTypes.ListRowSpec } = {}
+	for _, fact in group.facts do
+		table.insert(out, { name = fact.label, value = fact.value, state = HudNames.PickState.Rest })
+	end
+	return out
+end
+
+function MoonContentRules.factWidth(
+	group: Group,
+	measure: (text: string, tier: HudNames.Tier) -> number,
+	gap: number
+): number
+	local Tier = HudNames.Tier
+	local w = measure(group.heading, Tier.Heading)
+	local state = group.state
+	if state ~= nil then
+		w += gap + measure(state, Tier.Meta)
+	end
+	for _, fact in group.facts do
+		w = math.max(w, measure(fact.label, Tier.Meta) + gap + measure(fact.value, Tier.Heading))
+	end
+	return math.ceil(w + 2 * gap)
+end
+
+function MoonContentRules.factHeight(group: Group, H: HudListRules.Heights): number
+	return H.LabelHeight + HudListRules.listHeight(MoonContentRules.factRows(group), H)
 end
 
 function MoonContentRules.panelWidth(contentW: number, figureExtra: number, V: Tokens): number

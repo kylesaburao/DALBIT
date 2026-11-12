@@ -8,11 +8,16 @@
 --   HudType.Label(scope, { spec: UsedAs<HudTypes.TextSpec> }) -> TextLabel   one line on spec.tier at spec.strength
 --       (default Full), its words in capitals unless spec.keep (a HudText.Keep reason, fixed at the first spec), aligned
 --       spec.align (default Left); clear, as wide and tall as its words (AutomaticSize XY). A spec of another tier
---       rescales it (HudText.scale, the ratio of the tier's px to the made size's). Cleaned with scope.
+--       rescales it (HudText.scale, the ratio of the tier's px to the made size's). With `fit` (item 186.3) it is one
+--       line in a width (fit.width, px at ReferenceHeight, or with none the width its parent lays it out at, read from
+--       its AbsoluteSize under its ancestors' UIScales): its words take the spec's tier where they fit there (their
+--       width HudFontMetrics', as shown), else the next tier down (HudTypeRules.fit), and past that are cut at their
+--       end; its size is then its parent's to set (no AutomaticSize). Cleaned with scope.
 --   HudType.look(tier, strength?) -> HudTypes.TierLook   a tier's text size name and text role at a strength
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudType. Mirror of studio/player/client/HudType.luau in the project
 -- folder.
 local Fusion = require("../Packages/Fusion")
+local HudFontMetrics = require("./HudFontMetrics")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
 local HudProps = require("./HudProps")
@@ -24,6 +29,8 @@ local peek = Fusion.peek
 
 -- a text size's px: Kit.Display's <Size>TextSize
 local SIZE_SUFFIX = "TextSize"
+-- the class and property a fitted label reads its laid-out width from
+local NAME = table.freeze({ Scale = "UIScale", AbsoluteSize = "AbsoluteSize" })
 
 local ALIGN: { [HudNames.Align]: Enum.TextXAlignment } = table.freeze({
 	[HudNames.Align.Left] = Enum.TextXAlignment.Left,
@@ -38,16 +45,73 @@ local function px(size: HudNames.TextSizeName): number
 	return HudLook.number(size .. SIZE_SUFFIX)
 end
 
+local function tierPx(tier: HudNames.Tier): number
+	return px(HudLook.tier(tier).size)
+end
+
+-- the product of the UIScales over `inst`: its AbsoluteSize over this is its size at ReferenceHeight
+local function scaleOver(inst: Instance): number
+	local s = 1
+	local at = inst.Parent
+	while at ~= nil do
+		local ui = at:FindFirstChildOfClass(NAME.Scale)
+		if ui ~= nil and ui:IsA(NAME.Scale) then
+			-- a class name read from a table types the child as Instance; IsA has checked it is a UIScale
+			s *= (ui :: UIScale).Scale
+		end
+		at = at.Parent
+	end
+	return s
+end
+
+-- the width a fitted label's words have: fit.width, else its laid-out width, kept in a state as it changes
+local function roomOf(scope: HudProps.Scope, label: TextLabel, fit: HudProps.TextFit): HudProps.UsedAs<number>
+	local given = fit.width
+	if given ~= nil then
+		return given
+	end
+	local own = scope:Value(math.huge)
+	local function measure()
+		local x = label.AbsoluteSize.X
+		own:set(if x > 0 then x / scaleOver(label) else math.huge)
+	end
+	table.insert(scope, label:GetPropertyChangedSignal(NAME.AbsoluteSize):Connect(measure))
+	measure()
+	return own
+end
+
+-- the tier a spec shows at: its own, or with `fit` HudTypeRules.fit's for its words as shown in `width`
+local function shownTier(spec: HudTypes.TextSpec, width: number?): HudNames.Tier
+	if width == nil then
+		return spec.tier
+	end
+	local words = if spec.keep ~= nil then spec.text else string.upper(spec.text)
+	return HudTypeRules.fit(spec.tier, words, width, HudFontMetrics.width, tierPx)
+end
+
 local function Label(scope: HudProps.Scope, props: HudProps.TextProps): TextLabel
 	local first: HudTypes.TextSpec = peek(props.spec)
 	local made = look(first.tier, first.strength)
 	local opts: HudText.Options = { text = first.text, size = made.size, role = made.role, keep = first.keep }
 	local label: TextLabel = HudText.new("TextLabel", nil, opts)
-	label.AutomaticSize = Enum.AutomaticSize.XY
 	table.insert(scope, label)
-	scope:Observer(props.spec):onBind(function()
-		local spec: HudTypes.TextSpec = peek(props.spec)
-		local l = look(spec.tier, spec.strength)
+	local fit = props.fit
+	local room: HudProps.UsedAs<number>? = nil
+	if fit ~= nil then
+		label.AutomaticSize = Enum.AutomaticSize.None
+		label.TextTruncate = Enum.TextTruncate.AtEnd
+		room = roomOf(scope, label, fit)
+	else
+		label.AutomaticSize = Enum.AutomaticSize.XY
+	end
+	local state = scope:Computed(function(use): { spec: HudTypes.TextSpec, tier: HudNames.Tier }
+		local spec: HudTypes.TextSpec = use(props.spec)
+		return { spec = spec, tier = shownTier(spec, if room ~= nil then use(room) else nil) }
+	end)
+	scope:Observer(state):onBind(function()
+		local now = peek(state)
+		local spec = now.spec
+		local l = look(now.tier, spec.strength)
 		HudText.scale(label, px(l.size) / px(made.size))
 		HudText.role(label, l.role)
 		HudText.text(label, spec.text)

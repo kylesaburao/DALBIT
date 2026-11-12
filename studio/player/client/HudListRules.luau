@@ -3,9 +3,11 @@
 -- kind, its look in a state and under the pointer, which presses pick, and the list's height and action column. Pure
 -- Luau, no Roblox API: HudList draws from it (with HudLayout's list maths) and the offline test
 -- (studio/player/tests/hud_list.luau) drives it on Kit.Display's tints and sizes.
---   HudListRules.Kind.<k>       a row's kind: Pick (pressed whole, no button inside) or Action (its own button or tag in
---                               the list's action column, the row itself never pressed)
---   HudListRules.kind(row) -> Kind   Action when the row has an action or a tag, else Pick
+--   HudListRules.Kind.<k>       a row's kind: Pick (pressed whole, no button inside), Action (its own button or tag in
+--                               the list's action column, the row itself never pressed) or Fact (a label and its value,
+--                               never pressed: STATS)
+--   HudListRules.kind(row) -> Kind   Action when the row has an action or a tag, else Fact when it has a value, else
+--                               Pick
 --   HudListRules.hasColumn(rows) -> boolean   whether the list keeps an action column (RowActionWidth): any action
 --                               row, so every row's values end on that column's one right edge
 --   HudListRules.look(state, interaction, tints) -> RowLook   a pick row's paint: tint (the Led tint's transparency:
@@ -18,6 +20,9 @@
 --                               press, and not the row already selected (HudLayout.listPress, no re-press)
 --   HudListRules.height(count, rowHeight, gap) -> px   the rows' scroll height: count rows rowHeight tall, gap apart,
 --                               padded gap all round so a focus ring is never clipped (HudLayout.listHeight)
+--   HudListRules.rowHeight(row, H) -> px   a row's height: a Fact row H.LabelHeight, every other ButtonHeight
+--   HudListRules.listHeight(rows, H) -> px   a list's scroll height: its rows at their heights, RowGap apart, padded
+--                               RowGap all round (height's rule for rows of mixed kinds)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudListRules. Mirror of studio/player/client/HudListRules.luau in the
 -- project folder.
 local ButtonRoles = require("./ButtonRoles")
@@ -25,9 +30,12 @@ local HudLayout = require("./HudLayout")
 local HudNames = require("./HudNames")
 local HudTypes = require("./HudTypes")
 
-export type Kind = "Pick" | "Action"
-local Kind: { Pick: "Pick", Action: "Action" } =
-	table.freeze({ Pick = "Pick" :: "Pick", Action = "Action" :: "Action" })
+export type Kind = "Pick" | "Action" | "Fact"
+local Kind: { Pick: "Pick", Action: "Action", Fact: "Fact" } =
+	table.freeze({ Pick = "Pick" :: "Pick", Action = "Action" :: "Action", Fact = "Fact" :: "Fact" })
+
+-- Kit.Display's row heights and gap a list's height reads
+export type Heights = { ButtonHeight: number, LabelHeight: number, RowGap: number }
 
 -- Kit.Display's tints: HighlightTransparency (hover) and SelectedFillTransparency (press, selected)
 export type Tints = { hover: number, press: number }
@@ -49,7 +57,10 @@ local HudListRules = {}
 HudListRules.Kind = Kind
 
 function HudListRules.kind(row: HudTypes.ListRowSpec): Kind
-	return if row.action ~= nil or row.tag ~= nil then Kind.Action else Kind.Pick
+	if row.action ~= nil or row.tag ~= nil then
+		return Kind.Action
+	end
+	return if row.value ~= nil then Kind.Fact else Kind.Pick
 end
 
 function HudListRules.hasColumn(rows: { HudTypes.ListRowSpec }): boolean
@@ -93,6 +104,18 @@ end
 
 function HudListRules.height(count: number, rowHeight: number, gap: number): number
 	return HudLayout.listHeight(count, rowHeight, gap, gap, NO_BORDER)
+end
+
+function HudListRules.rowHeight(row: HudTypes.ListRowSpec, H: Heights): number
+	return if HudListRules.kind(row) == Kind.Fact then H.LabelHeight else H.ButtonHeight
+end
+
+function HudListRules.listHeight(rows: { HudTypes.ListRowSpec }, H: Heights): number
+	local h = (#rows + 1) * H.RowGap
+	for _, row in rows do
+		h += HudListRules.rowHeight(row, H)
+	end
+	return h
 end
 
 return table.freeze(HudListRules)

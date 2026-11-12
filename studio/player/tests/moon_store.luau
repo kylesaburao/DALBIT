@@ -3,7 +3,7 @@
 -- studio/player/client/MoonStoreRules.luau and the Robux parts of studio/player/client/MoonRules.luau (State's passes,
 -- canGift and moments; SHOP's premium cards and OWNED's VIP set are studio/player/tests/moon_shop.luau's). The
 -- rules run on their own words and a fake store (the shape of Kit.Store), so the expectations don't move when Kit's are
--- tuned; the worst-case widths and a pack's gift through the pane run on Kit's. Run from the repo root:
+-- tuned; the worst-case widths and the STORE tiles' panes (MoonItemPaneView) run on Kit's. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/moon_store.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
 -- per test and ends with the totals; it exits with an error when a test fails.
@@ -13,7 +13,7 @@ local HudNames = require("../client/HudNames")
 local KitArg = require("./kit_arg")
 local MoonLayout = require("../client/MoonLayout")
 local MoonPaneRules = require("../client/MoonPaneRules")
-local MoonPaneView = require("../client/MoonPaneView")
+local MoonItemPaneView = require("../client/MoonItemPaneView")
 local MoonParts = require("../client/MoonParts")
 local MoonRules = require("../client/MoonRules")
 local MoonStoreRules = require("../client/MoonStoreRules")
@@ -332,14 +332,34 @@ test("extras: a moment's pane lists every moment, the free row and the queue; th
 	eq(MoonStoreRules.extras(s.packs[1], s, EXTRAS, T).moments, nil, "no moments on a pack")
 end)
 
-test("a moment in the pane: no price row and no FOR YOU row of its own (its row in the list carries both)", function()
+-- a STORE tile's pane (the Shop board's item states L, M and O): its stack's buttons as "WORDS role[ main][ state]"
+local function said(v: MoonItemPaneView.View): { string }
+	local out: { string } = {}
+	for _, b in MoonItemPaneView.buttons(v) do
+		local price = b.price
+		local words = if price ~= nil
+			then string.format(Kit.MoonPanel.RobuxActionFormat, b.text, MoonRules.robux(price.value, Kit.MoonPanel))
+			else b.text
+		local s = words .. " " .. b.role .. (if b.main then " main" else "")
+		table.insert(out, if b.state == HudNames.ButtonState.Rest then s else s .. " " .. b.state)
+	end
+	return out
+end
+
+test("a moment in the pane (L): its queue in the preview's place, BUY R$ n its one action", function()
 	local s = sections({}, true)
 	local item = MoonStoreRules.paneItem(s.moments[1], T, nil, MoonStoreRules.extras(s.moments[1], s, EXTRAS, T))
 	local m = MoonPaneRules.new(NAMES, Kit.MoonPanel)
 	local ctx: MoonPaneRules.Ctx = { now = 0, balance = 0, staff = false, others = {} }
-	local v = MoonPaneView.view(m, item, ctx, Kit.MoonPanel, false)
-	eq(v.price, nil, "no price row")
-	eq(#v.rows, 0, "no rows")
+	local v = MoonItemPaneView.view(m, item, ctx, Kit.MoonPanel)
+	eq(v.body.kind, MoonItemPaneView.BodyKind.Queue, "the queue in the preview's place")
+	eq(#assert(v.body.rows, "the queue's rows"), #s.queue, "every waiting moment")
+	local K = Kit.MoonPanel
+	eq(
+		said(v)[1],
+		string.format(K.RobuxActionFormat, K.Buy, MoonRules.robux(item.price :: number, K)) .. " Robux main",
+		"BUY"
+	)
 end)
 
 local M = Kit.MoonPanel
@@ -352,73 +372,65 @@ local function kitPack(canGift: boolean): MoonPaneRules.PaneItem
 	return MoonStoreRules.paneItem(t, M, nil, nil)
 end
 
-test("a pack in the pane: BUY R$ n on the ROBUX main role, opening Roblox's prompt", function()
-	local item = kitPack(false)
-	local m = MoonPaneRules.new(NAMES, M)
-	local ctx: MoonPaneRules.Ctx = { now = 0, balance = 0, staff = false, others = {} }
-	local v = MoonPaneView.view(m, item, ctx, M, false)
-	local buy = v.rows[1].buttons[1]
-	eq(buy.words, string.format(M.RobuxActionFormat, M.Buy, MoonRules.robux(item.price :: number, M)), "BUY R$ n")
-	eq(buy.role, HudNames.ButtonRole.RobuxMain, "the ROBUX main role")
-	eq(#v.rows, 1, "no GIFT row without canGift")
-	local e = assert(MoonPaneRules.press(m, MoonPaneRules.Act.Buy, item, ctx), "BUY asks")
-	eq(e.action, Kit.Profile.Actions.BuyRobux, "BuyRobux")
-	eq(e.a, Kit.Store.Kinds.Pack, "kind Pack")
-	eq(e.b, item.key, "the pack's key")
-	eq(m.phase, MoonPaneRules.Phase.Waiting, "Roblox's prompt is the confirm")
-end)
-
--- BC-MOON-10 (States M, Store, StoreToday): a pass's price and BUY R$ n share one row with no FOR YOU; off sale the
--- price dims with NOT ON SALE YET at the right; the VIP pass lists its perks under YOURS FOR GOOD; STORE's preview 220
-local BOARD_STORE_PREVIEW = 220
-test("a pass in the pane: the price row carries BUY R$ n; off sale NOT ON SALE YET; the VIP's perks", function()
-	local s = MoonStoreRules.sections(view({}), Kit.Store, M, MoonStoreRules.orderOf(Kit.Store), false)
-	local vipTile = assert(MoonStoreRules.find(s, Kit.Store.VipPass), "the VIP pass")
-	vipTile.sale = true -- as with its product id
-	local vip = MoonStoreRules.paneItem(vipTile, M, nil, nil)
-	local ctx: MoonPaneRules.Ctx = { now = 0, balance = 0, staff = false, others = {} }
-	for _, compact in { false, true } do
-		local v = MoonPaneView.view(MoonPaneRules.new(NAMES, M), vip, ctx, M, compact)
-		local price = assert(v.price, "a price row")
-		local buy = assert(price.button, "BUY on the price row")
-		eq(buy.words, string.format(M.RobuxActionFormat, M.Buy, MoonRules.robux(499, M)), "BUY R$ 499")
-		eq(buy.role, HudNames.ButtonRole.RobuxMain, "the ROBUX main role")
-		eq(#v.rows, 0, "no FOR YOU row")
-		eq(assert(v.focus).act, MoonPaneRules.Act.Buy, "focus on BUY")
+test(
+	"a pack in the pane (O): BUY R$ n on the ROBUX main role, opening Roblox's prompt; BECOMES the balance with it",
+	function()
+		local item = kitPack(false)
+		local m = MoonPaneRules.new(NAMES, M)
+		local ctx: MoonPaneRules.Ctx = { now = 0, balance = 1240, staff = false, others = {} }
+		local v = MoonItemPaneView.view(m, item, ctx, M)
+		local buyWords = string.format(M.RobuxActionFormat, M.Buy, MoonRules.robux(item.price :: number, M))
+		eq(table.concat(said(v), " / "), buyWords .. " Robux main", "BUY R$ n alone without canGift")
+		local meta = assert(assert(v.price, "a PriceBlock").meta, "its META line")
+		eq(meta.kind, MoonItemPaneView.MetaKind.Becomes, "BECOMES")
+		eq(
+			assert(meta.amount, "an amount").value,
+			1240 + Kit.Store.Packs[Kit.Store.PackOrder[1]].Moon,
+			"the balance with it"
+		)
+		local e = assert(MoonPaneRules.press(m, MoonPaneRules.Act.Buy, item, ctx), "BUY asks")
+		eq(e.action, Kit.Profile.Actions.BuyRobux, "BuyRobux")
+		eq(e.a, Kit.Store.Kinds.Pack, "kind Pack")
+		eq(e.b, item.key, "the pack's key")
+		eq(m.phase, MoonPaneRules.Phase.Waiting, "Roblox's prompt is the confirm")
+		eq(
+			said(MoonItemPaneView.view(m, item, ctx, M))[1],
+			buyWords .. " Robux main Pending",
+			"BUY pends on the prompt"
+		)
 	end
-	eq(vip.line, M.StoreTagPasses, "YOURS FOR GOOD")
-	local perks = assert(vip.perks, "the perks")
-	eq(#perks, #Kit.Store.Passes.Vip.Perks, "every perk")
-	eq(perks[3], "1.5X MOON FROM PLAY", "the multiplier from Kit.Store.Multiplier")
-	vipTile.sale, vipTile.dim = false, true
-	local off =
-		MoonPaneView.view(MoonPaneRules.new(NAMES, M), MoonStoreRules.paneItem(vipTile, M, nil, nil), ctx, M, false)
-	local price = assert(off.price, "a price row")
-	eq(price.dim, true, "dimmed")
-	eq(price.right, M.NotOnSale, "NOT ON SALE YET at the right")
-	eq(price.button, nil, "no BUY")
-	eq(#off.rows, 0, "no FOR YOU row")
-	eq(MoonPaneView.previewHeight(vip, M), BOARD_STORE_PREVIEW, "STORE's preview")
-	eq(MoonPaneView.previewHeight(kitPack(false), M), BOARD_STORE_PREVIEW, "a pack's too")
-end)
+)
 
--- BC-MOON-13 (States O): a pack's price row reads what the balance becomes at its right
-test("a pack in the pane: the price row's right reads 1,240 BECOMES 2,890", function()
-	local item = kitPack(false)
-	local m = MoonPaneRules.new(NAMES, M)
-	local ctx: MoonPaneRules.Ctx = { now = 0, balance = 1240, staff = false, others = {} }
-	local adds = Kit.Store.Packs[Kit.Store.PackOrder[1]].Moon
-	local want = string.format(M.BecomesFormat, "1,240", MoonRules.number(1240 + adds, M.Thousands))
-	eq(
-		AmountRules.plain((assert(assert(MoonPaneView.view(m, item, ctx, M, false).price).right, "a right"))),
-		want,
-		"BECOMES"
-	)
-	MoonPaneRules.press(m, MoonPaneRules.Act.Buy, item, ctx)
-	eq(assert(MoonPaneView.view(m, item, ctx, M, false).price).right, M.RobloxConfirms, "Roblox's prompt open")
-end)
+test(
+	"a pass in the pane: BUY R$ n the main action; off sale the price dims with NOT ON SALE YET; the VIP's perks",
+	function()
+		local s = MoonStoreRules.sections(view({}), Kit.Store, M, MoonStoreRules.orderOf(Kit.Store), false)
+		local vipTile = assert(MoonStoreRules.find(s, Kit.Store.VipPass), "the VIP pass")
+		vipTile.sale = true -- as with its product id
+		local vip = MoonStoreRules.paneItem(vipTile, M, nil, nil)
+		local ctx: MoonPaneRules.Ctx = { now = 0, balance = 0, staff = false, others = {} }
+		local v = MoonItemPaneView.view(MoonPaneRules.new(NAMES, M), vip, ctx, M)
+		eq(
+			said(v)[1],
+			string.format(M.RobuxActionFormat, M.Buy, MoonRules.robux(499, M)) .. " Robux main",
+			"BUY R$ 499"
+		)
+		eq(assert(v.focus).act, MoonPaneRules.Act.Buy, "focus on BUY")
+		eq(vip.line, M.StoreTagPasses, "YOURS FOR GOOD")
+		local perks = assert(vip.perks, "the perks")
+		eq(#perks, #Kit.Store.Passes.Vip.Perks, "every perk")
+		eq(perks[3], "1.5X MOON FROM PLAY", "the multiplier from Kit.Store.Multiplier")
+		vipTile.sale, vipTile.dim = false, true
+		local off =
+			MoonItemPaneView.view(MoonPaneRules.new(NAMES, M), MoonStoreRules.paneItem(vipTile, M, nil, nil), ctx, M)
+		local offPrice = assert(assert(off.price, "a PriceBlock").price, "a price")
+		eq(offPrice.strength, HudNames.Strength.Dim, "dimmed")
+		local top = off.stack[1]
+		eq(assert(top.notice, "a Notice").text, M.NotOnSale, "NOT ON SALE YET in the top slot")
+	end
+)
 
-test("a pack's gift: GIFT TO, SEND, then CONFIRM R$ n, then Roblox's prompt for the recipient", function()
+test("a pack's gift: GIFT TO, a row, SEND, then CONFIRM, then Roblox's prompt for the recipient", function()
 	local item = kitPack(true)
 	local m = MoonPaneRules.new(NAMES, M)
 	local who: MoonPaneRules.Recipient = { id = 7, name = "MINJI", user = "minji_k" }
@@ -434,16 +446,11 @@ test("a pack's gift: GIFT TO, SEND, then CONFIRM R$ n, then Roblox's prompt for 
 		item,
 		ctx(1)
 	)
-	MoonPaneRules.press(m, MoonPaneRules.Act.Send, item, ctx(2), 7)
+	MoonPaneRules.choose(m, 7)
+	MoonPaneRules.press(m, MoonPaneRules.Act.Send, item, ctx(2))
 	eq(m.phase, MoonPaneRules.Phase.GiftConfirm, "CONFIRM first")
-	local v = MoonPaneView.view(m, item, ctx(2), M, false)
-	local yes = v.rows[#v.rows].buttons[2]
-	eq(
-		yes.words,
-		string.format(M.SpendActionFormat, M.Confirm, MoonRules.robux(item.price :: number, M)),
-		"CONFIRM R$ n"
-	)
-	eq(yes.role, HudNames.ButtonRole.RobuxMain, "a Robux spend")
+	local v = MoonItemPaneView.view(m, item, ctx(2), M)
+	eq(table.concat(said(v), " / "), M.Cancel .. " Secondary / " .. M.Confirm .. " Robux main", "CANCEL | CONFIRM")
 	local e = assert(MoonPaneRules.press(m, MoonPaneRules.Act.Confirm, item, ctx(2 + M.ConfirmGuardSeconds)))
 	eq(e.action, Kit.Profile.Actions.BuyRobux, "then Roblox's prompt")
 	eq(e.c, 7, "for the recipient")

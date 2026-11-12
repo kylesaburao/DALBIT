@@ -12,6 +12,9 @@
 --   MoonPaneRules.press(m, act, item, ctx, target?) -> Effect?   a press on the pane's button `act` (Act): the phase
 --       moves and the request or STORE hand-off to make is returned (nil: none). CONFIRM is ignored until
 --       ConfirmGuardSeconds after it appeared; a press the phase has no button for is ignored
+--   MoonPaneRules.choose(m, userId) -> boolean  a GIFT TO row picked (components.md section 4 "ListRow"): the list's
+--       chosen recipient, which SEND then confirms; true when the pick changed; false outside GIFT TO or for a player
+--       not on the list
 --   MoonPaneRules.back(m, now) -> boolean       B in the pane (the Focus board: B is CANCEL): a confirm steps back as
 --       CANCEL does (A to Browse, G to GIFT TO), an open GIFT TO closes as GIFT does; false when the phase has no step
 --       back, so B closes the panel
@@ -26,17 +29,15 @@
 --   MoonPaneRules.force(m, phase, ctx, recipient?, reason?)   a Studio fixture's forced state (plan section 8)
 --   MoonPaneRules.isMoon(item), MoonPaneRules.affordable(item, ctx) -> boolean   a MOON item; the player can pay for it
 --   MoonPaneRules.line(look, kind, T) -> string?   the pane's line: the catalogue's look, or the kind's own words
--- What each state shows (the View, Row and Button below) is MoonPaneView's.
+-- What each state shows is MoonItemPaneView's.
 -- No answer: the Result remote answers every Buy, Gift, BuyRobux and GiftTargets the server applies or refuses, so the
 -- clock covers only a request dropped unanswered (MoonPane's header names the three ways).
 -- Types: Phase, Act, Kind, Currency, Store, PaneItem, Recipient, Ctx, Names, Timing, Machine (State), Answer, Effect,
--- Button, Row, View, Pane (MoonPane's handle, typed here so MoonLook's Draw can name it without a require cycle).
+-- ShowOptions, Pane (MoonPane's handle, typed here so MoonLook's Draw can name it without a require cycle).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonPaneRules. Mirror of studio/player/client/MoonPaneRules.luau in
 -- the project folder.
-local HudNames = require("./HudNames")
 local MoonPreviewRules = require("./MoonPreviewRules")
 local MoonRules = require("./MoonRules")
-local MoonType = require("./MoonType")
 
 export type Phase =
 	"Browse"
@@ -60,6 +61,7 @@ export type Act =
 	| "Equip"
 	| "GetMoon"
 	| "ViewPass"
+	| "Free"
 export type Kind = "Item" | "Pass" | "Pack" | "Moment"
 export type Currency = "Moon" | "Robux"
 export type Store = "Packs" | "GiftPass"
@@ -100,6 +102,7 @@ local Act: {
 	Equip: Act,
 	GetMoon: Act,
 	ViewPass: Act,
+	Free: Act,
 } =
 	table.freeze({
 		Buy = "Buy" :: Act,
@@ -112,6 +115,7 @@ local Act: {
 		Equip = "Equip" :: Act,
 		GetMoon = "GetMoon" :: Act,
 		ViewPass = "ViewPass" :: Act,
+		Free = "Free" :: Act, -- the VIP's daily confetti (FreeMoment): the pane's glue sends it, the machine keeps its phase
 	})
 local Kind: { Item: Kind, Pass: Kind, Pack: Kind, Moment: Kind } = table.freeze({
 	Item = "Item" :: Kind,
@@ -127,8 +131,6 @@ local EffectKind: { Request: EffectKind, Store: EffectKind } =
 	table.freeze({ Request = "Request" :: EffectKind, Store = "Store" :: EffectKind })
 -- a failed answer's reason the pane names itself: the server never answered
 local NO_ANSWER = "NoAnswer"
--- the Kit.MoonPanel key prefix of a failed answer's line (Reason_<reason>)
-local REASON_KEY = "Reason_"
 -- the kinds of preview whose pane line is Kit.MoonPanel's KindLine_<kind>, not the catalogue's look
 local KIND_LINE_KEY = "KindLine_"
 
@@ -190,6 +192,7 @@ export type Machine = {
 	askDeadline: number?,
 	targets: { Recipient }?, -- the GIFT TO list (nil while asking)
 	fallback: boolean, -- the list is every other player here: GiftTargets never answered
+	chosen: number?, -- the GIFT TO row picked (its UserId), which SEND confirms
 	recipient: Recipient?, -- the gift's recipient (G, its Pending or Waiting, R, S)
 	reason: string?, -- Failed's reason (a ProfileResult.Reason or NoAnswer)
 	before: number?, -- the balance at the spend's CONFIRM (R's LEAVES line)
@@ -214,52 +217,8 @@ export type Effect = {
 	c: number?,
 	target: Store?,
 }
--- a button: its act, words, role (HudNames.ButtonRole), lit (a Secondary's full ring: GIFT open, WORN), confirm (its
--- width is ConfirmWidth, else MainButtonWidth or its words' own when wider) and target (SEND's user id)
-export type Button = {
-	act: Act,
-	words: string,
-	role: HudNames.ButtonRole,
-	lit: boolean,
-	confirm: boolean,
-	target: number?,
-}
--- a row: its words at the left on `tier` (default Item at Rest), a player's @username after them, a status word at the
--- right (Tag) or its buttons there. Compact (the Phone* boards), the item's action rows share one row (cells): each
--- one of its `parts`, a cell of at least Kit.MoonPanel.CompactActionCells equal cells (MoonPaneCompact.cellCount), a
--- plain row (FOR YOU, FOR SOMEONE HERE, FOR STAFF) without its label, a row with compact words showing them alone as its
--- status (GIFT NEEDS MOON in place of FOR SOMEONE HERE and NEEDS MOON), any other with its label; `buttons` is every
--- part's buttons
-export type Row = {
-	label: string?,
-	compact: string?,
-	tier: MoonType.Tier,
-	strength: MoonType.Strength,
-	user: string?,
-	status: string?,
-	buttons: { Button },
-	plain: boolean,
-	cells: boolean?,
-	parts: { Row }?,
-}
--- the price row: the price (dim: not on sale), and at its right words or a button (a pass's BUY R$ n)
-export type PriceRow = { words: string, dim: boolean, right: string?, button: Button? }
--- GIFT TO: its heading, its rows, and WAITING at the heading's right while the list is asked for (empty)
-export type List = { heading: string, rows: { Row }, empty: string? }
-export type Focus = { act: Act, target: number? }
--- boxed: the rows stand in the highlight box (the confirm, SENT, LEFT; the GIFT TO list always does); mini: compact
--- GIFT TO, its mini item row in place of the preview and the name's row (PhoneGift)
-export type View = {
-	phase: Phase,
-	price: PriceRow?,
-	rows: { Row },
-	boxed: boolean,
-	list: List?,
-	focus: Focus?,
-	mini: boolean,
-}
--- how a pane is shown: back, the compact view's BACK (in the preview, or in GIFT TO's mini item row) when nothing in the
--- pane steps back first; fit, the pane as tall as its rows (the Tablet's open item, the slot's rows under it)
+-- how a pane is shown: back, what the compact pane's BACK does when nothing in the pane steps back first; fit, the
+-- Tablet's open item (the pane is its one fixed height either way)
 export type ShowOptions = { back: (() -> ())?, fit: boolean? }
 -- the pane as MoonPane makes it (plan section 5.5)
 export type Pane = {
@@ -278,7 +237,6 @@ MoonPaneRules.Currency = Currency
 MoonPaneRules.Store = StoreTarget
 MoonPaneRules.EffectKind = EffectKind
 MoonPaneRules.NoAnswer = NO_ANSWER
-MoonPaneRules.ReasonKey = REASON_KEY
 
 -- ---------------------------------------------------------------- the machine
 
@@ -300,6 +258,7 @@ function MoonPaneRules.new(names: Names, V: Timing): Machine
 		askDeadline = nil,
 		targets = nil,
 		fallback = false,
+		chosen = nil,
 		recipient = nil,
 		reason = nil,
 		before = nil,
@@ -310,6 +269,7 @@ function MoonPaneRules.reset(m: Machine, key: string?)
 	m.phase, m.key, m.since, m.guardUntil = Phase.Browse, key, 0, 0
 	m.action, m.deadline, m.asking, m.askDeadline = nil, nil, false, nil
 	m.targets, m.fallback, m.recipient, m.reason, m.before = nil, false, nil, nil, nil
+	m.chosen = nil
 end
 
 local function isMoon(item: PaneItem): boolean
@@ -336,7 +296,7 @@ end
 -- GIFT TO opened: the list asked for (GiftTargets), empty until it answers
 local function openList(m: Machine, item: PaneItem, ctx: Ctx): Effect
 	enter(m, Phase.GiftList, ctx.now)
-	m.targets, m.fallback, m.recipient, m.asking = nil, false, nil, true
+	m.targets, m.fallback, m.recipient, m.asking, m.chosen = nil, false, nil, true, nil
 	m.askDeadline = ctx.now + m.V.BuyAnswerSeconds
 	local kind = if isMoon(item) then nil else storeKind(m, item)
 	return { kind = EffectKind.Request, action = m.names.giftTargets, a = item.key, b = kind }
@@ -438,10 +398,10 @@ local function pressIn(m: Machine, act: Act, item: PaneItem, ctx: Ctx, target: n
 	elseif act == Act.Gift and (phase == Phase.Browse or phase == Phase.Bought or phase == Phase.Sent) then
 		return if item.giftable then openList(m, item, ctx) else nil
 	elseif act == Act.Send and phase == Phase.GiftList then
-		return pick(m, target, ctx)
+		return pick(m, if target ~= nil then target else m.chosen, ctx)
 	elseif act == Act.Confirm and (phase == Phase.Confirm or phase == Phase.GiftConfirm) then
 		return confirm(m, item, ctx)
-	elseif act == Act.Cancel and (phase == Phase.Confirm or phase == Phase.GiftConfirm) then
+	elseif act == Act.Cancel and (phase == Phase.Confirm or phase == Phase.GiftConfirm or phase == Phase.GiftList) then
 		stepBack(m, ctx.now)
 	elseif act == Act.PickAgain and phase == Phase.Left then
 		return openList(m, item, ctx)
@@ -453,6 +413,20 @@ local function pressIn(m: Machine, act: Act, item: PaneItem, ctx: Ctx, target: n
 		return buy(m, item, ctx)
 	end
 	return nil
+end
+
+function MoonPaneRules.choose(m: Machine, userId: number): boolean
+	if m.phase ~= Phase.GiftList or m.targets == nil then
+		return false
+	end
+	for _, r in m.targets do
+		if r.id == userId then
+			local changed = m.chosen ~= userId
+			m.chosen = userId
+			return changed
+		end
+	end
+	return false
 end
 
 function MoonPaneRules.back(m: Machine, now: number): boolean
@@ -588,6 +562,9 @@ function MoonPaneRules.left(m: Machine, userId: number): boolean
 	end
 	local changed = #kept ~= #m.targets
 	m.targets = kept
+	if m.chosen == userId then
+		m.chosen = nil
+	end
 	return changed and m.phase == Phase.GiftList
 end
 

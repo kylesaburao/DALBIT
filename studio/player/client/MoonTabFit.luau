@@ -15,19 +15,30 @@
 --   MoonTabFit.place(sizes, room, gaps) -> Placement   each group's box and each divider's box, and the content's size
 --   MoonTabFit.key(placement) -> string   a placement's identity: its boxes to the px, so a tab knows when the
 --       placement it drew is no longer the panel's
+--   MoonTabFit.measure(D) -> (text, tier) -> px   a text's one-row width on a tier, as the tabs' models read it: its
+--       capitals in HudFontMetrics' rows (the engine's own advances, read from TextService) at the tier's text size
+--       (Kit.Display.Tier<Name>Size, a <Size>TextSize name)
+--   MoonTabFit.roomTokens(V, D) -> RoomTokens   the sizes a room reads: Kit.MoonPanel's (V) chrome and Kit.Display's
+--       (D) BlockGap
+--   MoonTabFit.lead(mode, T) -> px   the room above the first line, so the header and the content stand BlockGap apart
+--       (the spacing ladder's gap between blocks; item 177.4): wide, BlockGap less the edge line's PaneGap above and
+--       below it; compact, none (the phone boards' header sits RowGap over its content)
+--   MoonTabFit.room(mode, width, height, T) -> Room   a body's room: its width and height and the mode's lead
 --   MoonTabFit.firstRoom(mode, panelW, bodyH, T) -> Room   the body's room before the panel has laid a tab out in this
 --       mode: wide, the widest panel's (PanelWidthMax) inside PanelPadding by PanelHeightFull less PanelChrome; compact,
 --       the panel's width (panelW) inside CompactPadding by its body (bodyH). The tab is drawn again once laid out
 --   MoonTabFit.content(placement, room) -> Fit   the content size the panel takes: the placement's, never past the
 --       room's height (the body scrolls the rest: `scrolls`)
--- Types: Room (the body's mode and room: width and height, px), Size, Box (x, y, width,
+-- Types: Room (the body's mode and room: width and height, px; the lead above the first line), Size, Box (x, y, width,
 -- height from the content's top left), Gaps (across: between groups on a line, ContentGroupGap; down: between lines,
 -- BlockGap), Placement (lines, boxes by group index, dividers, width, height), Fit (width, height, scrolls).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonTabFit. Mirror of studio/player/client/MoonTabFit.luau in the
 -- project folder.
+local HudFontMetrics = require("./HudFontMetrics")
+local HudNames = require("./HudNames")
 local MoonLayout = require("./MoonLayout")
 
-export type Room = { mode: MoonLayout.Mode, width: number, height: number }
+export type Room = { mode: MoonLayout.Mode, width: number, height: number, lead: number }
 export type Size = { width: number, height: number }
 export type Box = { x: number, y: number, width: number, height: number }
 export type Gaps = { across: number, down: number }
@@ -39,8 +50,10 @@ export type Placement = {
 	height: number,
 }
 export type Fit = { width: number, height: number, scrolls: boolean }
--- Kit.MoonPanel's and Kit.Display's sizes firstRoom reads
+-- Kit.MoonPanel's and Kit.Display's sizes a room reads (the panel's chrome and the ladder's BlockGap)
 export type RoomTokens = {
+	BlockGap: number,
+	PaneGap: number,
 	PanelWidthMax: number,
 	PanelPadding: number,
 	PanelHeightFull: number,
@@ -119,7 +132,7 @@ function MoonTabFit.place(sizes: { Size }, room: Room, gaps: Gaps): Placement
 		width = 0,
 		height = 0,
 	}
-	local y = 0
+	local y = room.lead
 	for k, line in placement.lines do
 		if k > 1 then
 			y += gaps.down
@@ -142,11 +155,51 @@ function MoonTabFit.key(placement: Placement): string
 	return table.concat(parts, BOX_JOIN)
 end
 
+-- a tier's text size, by name: Kit.Display.Tier<Name>Size, then <Size>TextSize
+local TIER_SIZE, TEXT_SIZE = "Tier%sSize", "%sTextSize"
+
+function MoonTabFit.measure(D: { [string]: any }): (text: string, tier: HudNames.Tier) -> number
+	return function(text: string, tier: HudNames.Tier): number
+		local px: number = D[string.format(TEXT_SIZE, D[string.format(TIER_SIZE, tier)])]
+		return HudFontMetrics.width(string.upper(text), px)
+	end
+end
+
+function MoonTabFit.roomTokens(
+	V: {
+		PaneGap: number,
+		PanelWidthMax: number,
+		PanelPadding: number,
+		PanelHeightFull: number,
+		PanelChrome: number,
+		CompactPadding: number,
+	},
+	D: { BlockGap: number }
+): RoomTokens
+	return table.freeze({
+		BlockGap = D.BlockGap,
+		PaneGap = V.PaneGap,
+		PanelWidthMax = V.PanelWidthMax,
+		PanelPadding = V.PanelPadding,
+		PanelHeightFull = V.PanelHeightFull,
+		PanelChrome = V.PanelChrome,
+		CompactPadding = V.CompactPadding,
+	})
+end
+
+function MoonTabFit.lead(mode: MoonLayout.Mode, T: RoomTokens): number
+	return if mode == COMPACT then 0 else math.max(0, T.BlockGap - 2 * T.PaneGap)
+end
+
+function MoonTabFit.room(mode: MoonLayout.Mode, width: number, height: number, T: RoomTokens): Room
+	return { mode = mode, width = width, height = height, lead = MoonTabFit.lead(mode, T) }
+end
+
 function MoonTabFit.firstRoom(mode: MoonLayout.Mode, panelW: number, bodyH: number, T: RoomTokens): Room
 	if mode == COMPACT then
-		return { mode = mode, width = panelW - 2 * T.CompactPadding, height = bodyH }
+		return MoonTabFit.room(mode, panelW - 2 * T.CompactPadding, bodyH, T)
 	end
-	return { mode = mode, width = T.PanelWidthMax - 2 * T.PanelPadding, height = T.PanelHeightFull - T.PanelChrome }
+	return MoonTabFit.room(mode, T.PanelWidthMax - 2 * T.PanelPadding, T.PanelHeightFull - T.PanelChrome, T)
 end
 
 function MoonTabFit.content(placement: Placement, room: Room): Fit

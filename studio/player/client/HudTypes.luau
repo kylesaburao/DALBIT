@@ -20,9 +20,9 @@
 --                   line
 --   HeaderSpec      a PaneHeader: its TITLE, a TERTIARY BACK, a META tag, one TERTIARY trailing button
 --   NoticeSpec      a Notice: its kind, HEADING words and a META detail
---   ListRowSpec     one ListRow: a pick row (its name and META detail, pressed whole) or an action row (its name, a
---                   META count, an Amount and, in the list's action column, a Row button or a Tag); ListSpec the list
---                   and its pick
+--   ListRowSpec     one ListRow: a pick row (its name and META detail, pressed whole), an action row (its name, a
+--                   META count, an Amount and, in the list's action column, a Row button or a Tag) or a fact row (a
+--                   META label and its value, never pressed); ListSpec the list and its pick
 --   Plate           a plate role (HudText.PlateRole): Panel or Solid
 --   PaneSpec        a Pane: its layout, fixed height, plate and whether it is nested (an EdgePanel's body: no plate
 --                   or padding of its own); PaneSlots the frames a Pane hands its groups; PaneParts one state's group
@@ -107,6 +107,8 @@ export type ListRowSpec = {
 	amount: AmountSpec?, -- an Amount after the count
 	action: ButtonSpec?, -- a Row button in the list's action column
 	tag: string?, -- a Tag in the action column (DONE) where there is no action
+	-- a fact row (STATS): the name a META label, its value on the right edge, never pressed
+	value: string?,
 }
 
 export type ListSpec = { rows: { ListRowSpec }, onPick: (index: number) -> () }
