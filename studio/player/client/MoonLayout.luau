@@ -45,6 +45,10 @@
 --                                             never past the room (`room`: the panel's width and full height;
 --                                             `content`: the tab's measured size). A content tab's columns are
 --                                             MoonContentRules'
+--   MoonLayout.trackSpacing(mode, V, D) -> TrackSpacing   the tab track's spacing for the mode: compact (the phone and
+--                                             Tablet boards, BC-MOON-22) CompactTrackPadding inside its line and
+--                                             between its tabs, a CompactTrackLine line and CompactTabPaddingX inside
+--                                             each tab; wide the house's (TrackPadding, RingWidth) and TabPaddingX
 --   MoonLayout.figure(n, T) -> words          the balance's figure: grouped ("9,999,999"), or from FigureCompactFrom
 --                                             in millions by FigureCompactFormat ("10.0M")
 --   MoonLayout.toastSlot(screenW, toast, open, topInset, s, D) -> (x, y)   the points toast's top centre in the
@@ -84,6 +88,17 @@ export type Panel = {
 	LabelValueGap: number,
 	ContentGroupGap: number,
 }
+
+-- the tab track's spacing (HudTracks.track's padding, gap and line; MoonLook.track's padX)
+export type TrackSpacing = { padding: number, gap: number, line: number, padX: number }
+-- Kit.MoonPanel and Kit.Display, as far as the tab track's spacing reads them
+export type TrackPanel = {
+	CompactTrackPadding: number,
+	CompactTrackLine: number,
+	CompactTabPaddingX: number,
+	TabPaddingX: number,
+}
+export type TrackDisplay = { TrackPadding: number, RingWidth: number }
 
 export type Mode = "Wide" | "Compact"
 export type Columns = { index: number, grid: number, pane: number }
@@ -225,6 +240,14 @@ function MoonLayout.toastSlot(
 	local half = toast.width / 2
 	return math.clamp(screenW / 2, margin + half, math.max(margin + half, screenW - margin - half)),
 		(topInset - toast.height) / 2 - topInset
+end
+
+function MoonLayout.trackSpacing(mode: Mode, V: TrackPanel, D: TrackDisplay): TrackSpacing
+	if mode == MODE.Compact then
+		local pad = V.CompactTrackPadding
+		return { padding = pad, gap = pad, line = V.CompactTrackLine, padX = V.CompactTabPaddingX }
+	end
+	return { padding = D.TrackPadding, gap = D.TrackPadding, line = D.RingWidth, padX = V.TabPaddingX }
 end
 
 function MoonLayout.compactHeight(sizing: Sizing, contentH: number, roomH: number, chrome: number): number

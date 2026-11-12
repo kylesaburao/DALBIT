@@ -22,7 +22,9 @@
 --     one), each option as wide as its words (`padX` px inside each side, default ChipPaddingX) and `height` px tall
 --     (the MOON panel's TargetHeight), never narrower than it is tall, fully round, Label-size words in the Secondary
 --     role; the chosen one the Led tint at SelectedFillTransparency with Primary words. Across (the default): the
---     options TrackPadding apart in the track's fill and TrackBorder line (as the tabs), as wide as its options.
+--     options TrackPadding apart in the track's fill and TrackBorder line (as the tabs), as wide as its options;
+--     `padding` (inside the line), `gap` (between options) and `line` (its width) px in place of TrackPadding,
+--     TrackPadding and RingWidth (the MOON panel's compact tab track).
 --     `vertical`: the options one under another, each its parent's width (root.Size X is yours), no fill or line, each
 --     word at the left and, for a label in `pills`, a pill (HudChips.tag with `pill`'s words, `pillPadX` px inside its
 --     ends) RowGap in from the option's right. Each option takes the Led focus ring (HudChips.focus): outside an option
@@ -95,6 +97,9 @@ export type TrackOptions = {
 	pill: string?,
 	pillPadX: number?,
 	pills: { [string]: boolean }?,
+	padding: number?,
+	gap: number?,
+	line: number?,
 	onSelect: ((index: number, label: string) -> ())?,
 }
 
@@ -152,8 +157,9 @@ local WATCHED: { string } = table.freeze({ "CanvasPosition", "AbsoluteCanvasSize
 -- the format of an option's two-digit number
 local NUMBER_FORMAT = "%02d"
 
--- a frame filled with Led at the track's strength, its TrackBorder line inside its edge (the spec's border-box)
-local function track(frame: Frame)
+-- a frame filled with Led at the track's strength, its TrackBorder line (`width` px, default RingWidth) inside its edge
+-- (the spec's border-box)
+local function track(frame: Frame, width: number?)
 	frame.BackgroundColor3 = HudLook.color(N.Led)
 	frame.BackgroundTransparency = HudLook.number(N.TrackFillTransparency)
 	frame.BorderSizePixel = 0
@@ -161,7 +167,7 @@ local function track(frame: Frame)
 		frame,
 		HudLook.color(N.Led),
 		HudLook.number(N.TrackBorderTransparency),
-		HudLook.number(N.RingWidth)
+		if width ~= nil then width else HudLook.number(N.RingWidth)
 	)
 	line.BorderStrokePosition = Enum.BorderStrokePosition.Inner
 end
@@ -426,8 +432,9 @@ local function optionButton(picks: Track, label: string, index: number, height: 
 	return button
 end
 
--- the track's frame: across, the fill and line round its options in a row; vertical, a clear column
-local function trackFrame(vertical: boolean, height: number): Frame
+-- the track's frame: across, the fill and line round its options in a row (opts' padding, gap and line, each default
+-- the house's); vertical, a clear column
+local function trackFrame(opts: TrackOptions, vertical: boolean): Frame
 	local root = Instance.new("Frame")
 	root.BorderSizePixel = 0
 	local list = Instance.new("UIListLayout")
@@ -437,12 +444,15 @@ local function trackFrame(vertical: boolean, height: number): Frame
 		root.Size = UDim2.fromScale(1, 0)
 		root.AutomaticSize = Enum.AutomaticSize.Y
 	else
-		local border, padding = HudLook.number(N.RingWidth), HudLook.number(N.TrackPadding)
+		local house = HudLook.number(N.TrackPadding)
+		local border = if opts.line ~= nil then opts.line else HudLook.number(N.RingWidth)
+		local padding = if opts.padding ~= nil then opts.padding else house
+		local gap = if opts.gap ~= nil then opts.gap else house
 		list.FillDirection = Enum.FillDirection.Horizontal
-		list.Padding = UDim.new(0, padding)
-		root.Size = UDim2.fromOffset(0, HudLayout.tabsHeight(1, height, padding, padding, border))
+		list.Padding = UDim.new(0, gap)
+		root.Size = UDim2.fromOffset(0, HudLayout.tabsHeight(1, opts.height, gap, padding, border))
 		root.AutomaticSize = Enum.AutomaticSize.X
-		track(root)
+		track(root, border)
 		HudLook.corner(root)
 		pad(root, border + padding)
 	end
@@ -454,7 +464,7 @@ function HudTracks.track(parent: Instance?, opts: TrackOptions): Track
 	local vertical = opts.vertical == true
 	local padX = if opts.padX ~= nil then opts.padX else HudLook.number(N.ChipPaddingX)
 	local t: Track = {
-		root = trackFrame(vertical, opts.height),
+		root = trackFrame(opts, vertical),
 		labels = table.clone(opts.labels),
 		buttons = {},
 		texts = {},

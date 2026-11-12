@@ -6468,7 +6468,10 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               registers SHOP, STORE, OWNED, ALBUM, STATS and EVENTS, the
               goals' own client GOALS; the track is made anew on each
               registration), the shown tab selected, the profile tabs unavailable until a State
-              arrives. Under an edge line the tab's body scrolls when the
+              arrives. Compact, the track is made anew with
+              CompactTrackPadding (2) inside its CompactTrackLine (1 px)
+              line and between its tabs (50 px tall; MoonLayout.trackSpacing,
+              HudTracks.track's padding, gap and line; BC-MOON-22). Under an edge line the tab's body scrolls when the
               screen cuts it short, its scroll bar (RingWidth, Rest) drawn
               only then. Sections SectionGap apart with a rule
               (HudLines.rule) across; headings Primary, a row's label

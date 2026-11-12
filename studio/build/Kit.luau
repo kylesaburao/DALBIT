@@ -13295,6 +13295,10 @@ do
 	V.NewPillIndexPaddingX = U
 	-- a tab track's option: its words this far in from its round ends (the Tabs board)
 	V.TabPaddingX = 4 * U
+	-- the compact tab track (BC-MOON-22; the phone and Tablet boards): half a step inside its line and between its tabs,
+	-- a hairline line (the track's height HudLayout.tabsHeight's)
+	V.CompactTrackPadding = U / 2
+	V.CompactTrackLine = Kit.Display.Hairline
 	-- STORE's icon tiles: TileColumns across, each TileHeight tall with its TileIcon square at the left
 	V.TileHeight = 16 * U
 	V.TileIcon = 14 * U
