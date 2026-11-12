@@ -285,7 +285,7 @@ function MoonGoalsTab.new(store: GoalsStore.Store, request: Request, say: Say): 
 		local last = laid
 		local room: MoonTabFit.Room = if last ~= nil and last.mode == draw.mode
 			then last
-			else MoonTabFit.firstRoom(draw.state.mode, draw.state.panelW, draw.state.bodyH, ROOM)
+			else MoonTabFit.firstRoom(draw.state.mode, draw.state.panelW, draw.state.bodyH, ROOM, draw.state.phone)
 		local sections = payload.view.sections
 		local m = modelOf(sections, room)
 		drawn = MoonTabFit.key(m.placement)

@@ -6,8 +6,8 @@
 -- HudChips.tag), MoonContentRules.titleGap, then a flush HudList of fact rows (MoonContentRules.factRows), with no
 -- inset of its own.
 -- Screen space is MoonTabFit's, from the tab's model, never measured from the drawing: `fit` places the groups in the
--- data tab's room (MoonTabFit.dataRoom: wide, the panel's floor; compact, the tab's declared columns, `compact`,
--- SectionGap clear of the body's right, MoonTabFit.clearRoom) and gives the panel its content size (MoonTabs' fit); each
+-- data tab's room (MoonTabFit.dataRoom: wide, the panel's floor; compact, SectionGap clear of the body's right,
+-- MoonTabFit.clearRoom: on a phone room the tab's declared columns, `compact`, else the Tabs board's lines) and gives the panel its content size (MoonTabs' fit); each
 -- group stands in its placed box. A placement other than the one drawn draws the tab again; `update` sets the drawn
 -- rows and states in place while the placement holds. Each drawing's Fusion scope is cleaned when its root goes.
 --   MoonFactTab.new(spec) -> Tab   spec: { name (the tab's MoonNames.Tab), groups () -> { Group }? (nil: no source yet,
@@ -165,8 +165,9 @@ function MoonFactTab.new(spec: Spec): Tab
 			}
 			ids[i] = if g.id ~= nil then g.id else g.heading
 		end
+		-- the phone boards' columns on a phone only (the house phone rule); elsewhere the Tabs board's arrangement
 		local compact = spec.compact
-		local columns = if compact ~= nil then MoonTabFit.columnsOf(ids, compact) else nil
+		local columns = if compact ~= nil and room.phone == true then MoonTabFit.columnsOf(ids, compact) else nil
 		return {
 			groups = groups,
 			placement = MoonTabFit.place(
@@ -199,7 +200,7 @@ function MoonFactTab.new(spec: Spec): Tab
 		local last = laid
 		local room: MoonTabFit.Room = if last ~= nil and last.mode == draw.mode
 			then last
-			else MoonTabFit.firstRoom(draw.state.mode, draw.state.panelW, draw.state.bodyH, ROOM)
+			else MoonTabFit.firstRoom(draw.state.mode, draw.state.panelW, draw.state.bodyH, ROOM, draw.state.phone)
 		local m = model(room)
 		if m == nil then
 			draw.look.note(b, HudText.Role.Disabled, V.Unavailable)

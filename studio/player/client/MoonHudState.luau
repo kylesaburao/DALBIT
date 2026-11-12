@@ -40,6 +40,7 @@ export type State = {
 	panelW: number, -- the panel's width: reference px (wide, under p) or device px (compact)
 	hudScale: number, -- the HUD scale s
 	mode: MoonLayout.Mode, -- wide or compact (MoonLayout.mode)
+	phone: boolean, -- whether the screen is a phone (EdgeSlot.phone at Kit.Display.PhoneShortSide)
 	p: number, -- the panel's scale: its UIScale (wide), 1 (compact)
 	bodyH: number, -- the body's height under the header, in the panel's px: a Full tab's box is at least this tall
 	lanes: MoonLayout.Columns, -- SHOP's index, grid and pane lanes at panelW (MoonLayout.columns)
@@ -63,6 +64,7 @@ function MoonHudState.new(panelW: number): State
 		panelW = panelW,
 		hudScale = 1,
 		mode = MoonLayout.Mode.Wide,
+		phone = false,
 		p = 1,
 		bodyH = 0,
 		lanes = { index = 0, grid = 0, pane = 0 },

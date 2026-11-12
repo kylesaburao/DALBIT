@@ -265,7 +265,13 @@ local function caseOf(sc: ScreenMatrix.Screen): Case
 	return {
 		screen = sc,
 		mode = MODE.Compact,
-		room = MoonTabFit.room(MODE.Compact, rect.width - 2 * V.CompactPadding, rect.height - V.CompactChrome),
+		room = MoonTabFit.room(
+			MODE.Compact,
+			rect.width - 2 * V.CompactPadding,
+			rect.height - V.CompactChrome,
+			nil,
+			EdgeSlot.phone(sc.w, sc.h, D.PhoneShortSide)
+		),
 		pad = V.CompactPadding,
 		chrome = V.CompactChrome,
 		panelRoomW = rect.width,
@@ -302,10 +308,13 @@ local function roomOf(tab: Tab, c: Case): MoonTabFit.Room
 	return MoonTabFit.clearRoom(room, D.SectionGap)
 end
 
--- a tab's declared compact columns, as its tab places them
-local function columnsOf(tab: Tab): { { number } }?
+-- a tab's declared compact columns, as its tab places them: GOALS' always, STATS' and EVENTS' on a phone room only
+local function columnsOf(tab: Tab, room: MoonTabFit.Room): { { number } }?
 	if tab == TAB.Goals then
 		return MoonGoalsGrid.Compact
+	end
+	if room.phone ~= true then
+		return nil
 	end
 	local ids: { string } = {}
 	for i, g in factGroups(tab) do
@@ -316,7 +325,7 @@ local function columnsOf(tab: Tab): { { number } }?
 end
 
 local function placeOf(tab: Tab, c: Case): MoonTabFit.Placement
-	return MoonTabFit.place((sizesOf(tab)), roomOf(tab, c), GAP, columnsOf(tab))
+	return MoonTabFit.place((sizesOf(tab)), roomOf(tab, c), GAP, columnsOf(tab, c.room))
 end
 
 -- the matrix and the native 1115 x 658 window the desktop GOALS capture was taken at (compact)
@@ -469,48 +478,70 @@ test("wide: a group wider than its share takes its width and an equal share of t
 	eq(even.boxes[1].width, even.boxes[2].width, "equal columns while every group fits its share")
 end)
 
-test("compact: each tab stands in its board's columns (PhoneStats, PhoneEvents, PhoneGoals' one column)", function()
-	local SG, EG = MoonNames.StatGroup, MoonNames.EventGroup
-	local function ids(tab: Tab, column: { number }): string
-		local out: { string } = {}
-		for _, i in column do
-			table.insert(out, factGroups(tab)[i].id :: string)
-		end
-		return table.concat(out, ",")
-	end
-	local held = 0
-	eachCase(function(tab, c, p)
-		if c.mode ~= MODE.Compact then
-			return
-		end
-		if tab == TAB.Goals then
-			if c.screen.phone then
-				eq(#p.columns, 1, where(tab, c) .. ": one column on a phone (item 191.6)")
-				for i, b in p.boxes do
-					eq(
-						b.width,
-						c.room.width - D.SectionGap,
-						string.format("%s: group %d the full width less the clear", where(tab, c), i)
-					)
-				end
+test(
+	"compact: on a phone each tab stands in its board's columns; elsewhere STATS and EVENTS take the Tabs lines",
+	function()
+		local SG, EG = MoonNames.StatGroup, MoonNames.EventGroup
+		local function ids(tab: Tab, column: { number }): string
+			local out: { string } = {}
+			for _, i in column do
+				table.insert(out, factGroups(tab)[i].id :: string)
 			end
-			print(string.format("      %s: %d column(s)", where(tab, c), #p.columns))
-			return
+			return table.concat(out, ",")
 		end
-		if #p.columns == 1 then
-			print("      " .. where(tab, c) .. ": one column (a group wider than its board column's share)")
-			return
-		end
-		held += 1
-		eq(#p.columns, 2, where(tab, c) .. ": the board's two columns")
-		local first = if tab == TAB.Stats then SG.Table .. "," .. SG.Night else EG.Event .. "," .. EG.Schedule
-		local second = if tab == TAB.Stats then SG.Work else EG.Server
-		eq(ids(tab, p.columns[1]), first, where(tab, c) .. ": the first column")
-		eq(ids(tab, p.columns[2]), second, where(tab, c) .. ": the second column")
-	end)
-	assert(held > 0, "no compact screen holds a board's two columns")
-	eq(#MoonTabFit.columnsOf({ "A", "B" }, { { "B" } }), 1, "an unnamed id joins the last column")
-end)
+		local held = 0
+		eachCase(function(tab, c, p)
+			if c.mode ~= MODE.Compact then
+				return
+			end
+			if tab == TAB.Goals then
+				if c.screen.phone then
+					eq(#p.columns, 1, where(tab, c) .. ": one column on a phone (item 191.6)")
+					for i, b in p.boxes do
+						eq(
+							b.width,
+							c.room.width - D.SectionGap,
+							string.format("%s: group %d the full width less the clear", where(tab, c), i)
+						)
+					end
+				end
+				print(string.format("      %s: %d column(s)", where(tab, c), #p.columns))
+				return
+			end
+			if c.room.phone ~= true then
+				-- a desktop or tablet compact panel: the Tabs board's lines, never the phone table stretched
+				eq(#p.columns, 0, where(tab, c) .. ": no phone columns off a phone")
+				local room = roomOf(tab, c)
+				local order = 0
+				for _, line in p.lines do
+					local last = p.boxes[line[#line]]
+					assert(
+						math.abs(last.x + last.width - room.width) <= PX_TOL,
+						where(tab, c) .. ": a line short of its room"
+					)
+					for _, i in line do
+						order += 1
+						eq(i, order, where(tab, c) .. ": the groups in order")
+					end
+				end
+				print(string.format("      %s: %d line(s), %d across first", where(tab, c), #p.lines, #p.lines[1]))
+				return
+			end
+			if #p.columns == 1 then
+				print("      " .. where(tab, c) .. ": one column (a group wider than its board column's share)")
+				return
+			end
+			held += 1
+			eq(#p.columns, 2, where(tab, c) .. ": the board's two columns")
+			local first = if tab == TAB.Stats then SG.Table .. "," .. SG.Night else EG.Event .. "," .. EG.Schedule
+			local second = if tab == TAB.Stats then SG.Work else EG.Server
+			eq(ids(tab, p.columns[1]), first, where(tab, c) .. ": the first column")
+			eq(ids(tab, p.columns[2]), second, where(tab, c) .. ": the second column")
+		end)
+		assert(held > 0, "no compact screen holds a board's two columns")
+		eq(#MoonTabFit.columnsOf({ "A", "B" }, { { "B" } }), 1, "an unnamed id joins the last column")
+	end
+)
 
 -- the phone boards (PhoneStats, PhoneEvents, PhoneGoals) pad the scrolling body's content SectionGap on its right, clear
 -- of the scroll bar and the panel's edge; measured against the body's own room, never the tab's cleared one
@@ -534,7 +565,7 @@ test("compact: STATS, EVENTS and GOALS end SectionGap clear of the body's right 
 			math.abs(right - edge) <= PX_TOL,
 			string.format("%s: content ends at %.1f for %.1f", where(tab, c), right, edge)
 		)
-		eq(p.width, edge, where(tab, c) .. ": the content's width")
+		assert(math.abs(p.width - edge) <= PX_TOL, where(tab, c) .. ": the content's width")
 		seen[string.format("%s %dx%d", tab, c.screen.w, c.screen.h)] = true
 	end)
 	for _, tab in TABS do
