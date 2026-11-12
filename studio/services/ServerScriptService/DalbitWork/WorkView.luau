@@ -4,11 +4,10 @@
 --
 -- State's JSON: { open, chips = [{ id, state, lock? (the lock key when the player's roles don't open it) }], locks = [{ key,
 -- moon, robux, pass }] (the UNLOCK rows), shift = { chip, since (server time), rank? (the rank word) } or nil, line (a passing line: Idle, NoGuest, an
--- Assign failure, FULL for a refused clock-in) or nil, job = Jobs.view or nil, host = WorkHost's view or nil, deck =
--- Decks.view or nil (with its own line: a refused press's word) }. Assembled by ReplicatedStorage.DalbitWork.WorkViewRules. A State is sent when its JSON differs from the one last sent (a build or encode that throws sends nothing and warns once per error); a Ready request (or a new character)
+-- Assign failure, FULL for a refused clock-in) or nil, job = Jobs.view or nil, host = WorkHost's view or nil }. Assembled by ReplicatedStorage.DalbitWork.WorkViewRules. A State is sent when its JSON differs from the one last sent (a build or encode that throws sends nothing and warns once per error); a Ready request (or a new character)
 -- clears what was last sent, so it goes again whole.
 --
---   WorkView.new(ctx) -> View   ctx: { state, jobs, decks, host, access (WorkAccess), event (the State RemoteEvent), say }
+--   WorkView.new(ctx) -> View   ctx: { state, jobs, host, access (WorkAccess), event (the State RemoteEvent), say }
 --   view.push(player)           the player's State, if it changed
 --   view.pushAll()              every player's
 -- Types: Ctx, View.
@@ -19,7 +18,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
 local WorkRules = require(ReplicatedStorage.DalbitWork.WorkRules)
 local WorkViewRules = require(ReplicatedStorage.DalbitWork.WorkViewRules)
-local Decks = require("./Decks")
 local Jobs = require("./Jobs")
 local WorkAccess = require("./WorkAccess")
 local WorkHost = require("./WorkHost")
@@ -28,7 +26,6 @@ local WorkState = require("./WorkState")
 export type Ctx = {
 	state: WorkState.State,
 	jobs: Jobs.Jobs,
-	decks: Decks.Decks,
 	host: WorkHost.Host,
 	access: WorkAccess.Access,
 	event: RemoteEvent,
@@ -46,10 +43,6 @@ function WorkView.new(ctx: Ctx): View
 	local function build(player: Player): StateView
 		local seat = WorkState.seatOf(state, player)
 		local shift = state.book.shifts[player]
-		local deck = nil
-		if shift ~= nil and state.chipById[shift.chip].deck ~= nil then
-			deck = ctx.decks.view(player)
-		end
 		local read = ctx.access.read(player)
 		local locked, rows = ctx.access.locks(read, state.chips)
 		return WorkViewRules.build({
@@ -62,7 +55,6 @@ function WorkView.new(ctx: Ctx): View
 			rank = if shift ~= nil then ctx.access.rankWord(read, shift.role) else nil,
 			job = if shift ~= nil then ctx.jobs.view(player) else nil,
 			host = ctx.host.view(player),
-			deck = deck,
 		})
 	end
 

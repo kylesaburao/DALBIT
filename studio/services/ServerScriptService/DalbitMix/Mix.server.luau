@@ -5,8 +5,7 @@
 --   the line chip: the WORK config's chip with `line` (the hall's DJ chip, HallDj), the one DJ role every venue's line seats
 --     through;
 --   the line chip's deck's claim (DeckHooks.claimHall), counted over the venues (MixVenueShare.counted): held while any venue's
---     decks are taken, given back when the last lets go, so a DJ seated on the chip from any venue gets no DECKS panel of the
---     chip's own zone;
+--     decks are taken, given back when the last lets go;
 --   the limiter (one MixLineArgs gap per player) and the bus;
 --   the request and rated RemoteEvents (MixDecksEnv.remotes, the names the hall's entry gives: MixNames.Remote): one router hands
 --     each request to the venue MixVenueLine.venueOf picks (the venue whose line holds the player, else the one they stand in,

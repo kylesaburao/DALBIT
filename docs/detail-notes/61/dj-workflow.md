@@ -253,7 +253,7 @@ Position at time t is `pos + (t − anchor) × speed`, wrapped inside a loop. Ev
 
 This is unverified until a two-client Play run. Seek accuracy and `TimePosition` readback are the risk. The rating never depends on it: the judge and the phase meter both read the state, never client audio.
 
-**The audio chain, per client.** Built locally from the state, as `MusicFade` and `DecksFx` already build local players on the zone's wiring:
+**The audio chain, per client.** Built locally from the state, as `MusicFade` already builds local players on the zone's wiring:
 - **Per deck:** deck AudioPlayer → AudioPitchShifter → AudioEqualizer → low-pass AudioFilter → high-pass AudioFilter → channel AudioFader → crossfader AudioFader → the targets the hall zone's player is wired to, so the `MusicRooms` levels still apply.
 - **PHONES:** a local branch from the equalizer's input to an AudioDeviceOutput, on the DJ's client only.
 
@@ -372,7 +372,7 @@ Definitions from that level:
 
 **Forfeit** is a new ClockOut argument that `ProfileShift` answers with `Why.Forfeit`.
 
-**Retired from the hall chip:** NEXT, SKIP, the pads, CROSSFADE and the hall DROP job in `FrontJobs`. Decks keeps the ECLIPSE chip and owns `Hype_<zone>`.
+**Retired:** the ECLIPSE chip, NEXT, SKIP, the pads, CROSSFADE, the DECKS panel and the DROP job in `FrontJobs`. Decks owns `Hype_<zone>` for the line chip's HYPE.
 
 **DalbitMix:**
 - **ReplicatedStorage, pure, each with offline tests:**
@@ -418,7 +418,7 @@ Definitions from that level:
   - `MixSession`;
   - `MixClub`;
   - `MixHud*`;
-  - the hall's use of the DecksHud `MixSlot`, which stays for ECLIPSE later.
+  - the DecksHud `MixSlot`.
 
 ## 6. Open questions for the user
 

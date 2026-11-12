@@ -1,11 +1,10 @@
--- Offline tests for the front roles' jobs (FrontRules, FrontConfig, JobRules.djPays and dropLanded) (brief 61 item 44). Run from
+-- Offline tests for the front roles' jobs (FrontRules and FrontConfig) (brief 61 item 44). Run from
 -- the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitWork/tests/front.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Each test says the
 -- failure it catches.
 local FrontConfig = require("../FrontConfig")
 local FrontRules = require("../FrontRules")
-local JobRules = require("../JobRules")
 local WorkNames = require("../WorkNames")
 
 local passed, failed = 0, {}
@@ -178,35 +177,17 @@ test("only a chip with a front prompt needs a post stand: a DJ chip's DECKS warn
 	eq(FrontRules.fronts({ [Offer.PourTower] = false }), false, "a verb set false is not the chip's")
 end)
 
-test("only a NEXT that played pays the DJ: a SKIP paying would pay a track the DJ never queued", function()
-	local C = WorkNames.DeckChange
-	eq(JobRules.djPays(C.Next), true)
-	eq(JobRules.djPays(C.Skip), false)
-	eq(JobRules.djPays(C.Natural), false)
-	eq(JobRules.djPays(C.Staff), false)
-end)
-
-test("a RISER drops when its end is within tolerance of a phrase start", function()
-	local phrases = { 0, 30, 60 }
-	eq(JobRules.dropLanded(phrases, 26, 4, 0.5), true, "ends on 30")
-	eq(JobRules.dropLanded(phrases, 26.4, 4, 0.5), true, "inside the tolerance")
-	eq(JobRules.dropLanded(phrases, 20, 4, 0.5), false, "ends mid-phrase")
-	eq(JobRules.dropLanded({}, 26, 4, 0.5), false, "a track with no phrases never drops")
-end)
-
 test("the front config names every front verb with a word and keeps the gaps the brief states", function()
 	local kit = { Palette = { Brass = 1, Hood = 3 } }
 	local f = FrontConfig.build(kit, { AVATAR_H = 5.5 })
 	eq(f.Gap[FrontConfig.Gate.Coat], 60)
 	eq(f.Gap[FrontConfig.Gate.Wave], 60)
-	eq(f.Gap[FrontConfig.Gate.Drop], 120)
 	eq(f.AutoSeconds, 20)
 	eq(f.BarOneIn, 20)
 	for _, name in { Offer.TakeCoat, Offer.ReturnCoat, Offer.WaveIn, Offer.Welcome } do
 		eq(type(f.Words[name]), "string", name)
 	end
 	eq(f.Words[WorkNames.Verb.GiveCoat], "GIVE COAT")
-	eq(f.Words[WorkNames.Verb.Drop], "DROP")
 end)
 
 test(

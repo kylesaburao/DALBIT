@@ -1,14 +1,14 @@
 --!strict
 -- WorkRequests: the Request remote's server side (docs/ops/rules.md "Remotes trust nothing"). Every request is checked
 -- (WorkArgs: the verb, each argument's type and bounds), rate limited per player and act (DalbitShared.Limiter: a repeat inside
--- Client.ServerGap (a share of the client's send gap) is dropped, a Do per its offer verb, a Deck per its verb and a Pad per its pad), then handled. What it
+-- Client.ServerGap (a share of the client's send gap) is dropped, a Do per its offer verb), then handled. What it
 -- trusts of the client is nothing: a chip is booked by WorkRules, a press is checked against the player's own offers and
 -- their reach by Jobs, a host pick by the host desk. No WORK action can block, eject or touch another player. A dropped
 -- request is warned once per verb. ModuleScript at ServerScriptService.DalbitWork.WorkRequests.
 --
 -- Verbs (WorkNames.Request): ClockIn (chip id), ClockOut, Close (panel: nil closes all three), Ready (the client is
 -- listening: its State is sent again whole), Do (offer verb, offer id), Hold (offer verb, offer id: a held step's hold-begin), Match (plate id, ticket id), Call (ticket id, or nil to ring only),
--- Mix (taps, method), Assign (request id, grill key: the player host's pick; a failure's line), Deck (deck verb, value).
+-- Mix (taps, method), Assign (request id, grill key: the player host's pick; a failure's line).
 -- A new character has its State sent again whole, as a Ready does.
 -- A player who leaves the server is clocked out and forgotten, except a DJ line seat (DeckHooks.active with the hall claimed):
 -- the line ends that seat itself (DalbitMix's own PlayerRemoving, MixLine.seatEnded), so the turn's outcome decides its pay
@@ -26,7 +26,6 @@ local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 local WorkArgs = require(ReplicatedStorage.DalbitWork.WorkArgs)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local DeckHooks = require("./DeckHooks")
-local Decks = require("./Decks")
 local Jobs = require("./Jobs")
 local WorkHost = require("./WorkHost")
 local WorkShifts = require("./WorkShifts")
@@ -38,7 +37,6 @@ export type Ctx = {
 	request: RemoteEvent,
 	shifts: WorkShifts.Shifts,
 	jobs: Jobs.Jobs,
-	decks: Decks.Decks,
 	host: WorkHost.Host,
 	view: WorkView.View,
 	done: (player: Player, verb: string) -> (),
@@ -57,8 +55,6 @@ function WorkRequests.new(ctx: Ctx)
 		request = WorkNames.Request,
 		panel = WorkNames.Panel,
 		offer = WorkNames.Offer,
-		deckVerb = WorkNames.DeckVerb,
-		pads = W.Decks.Pads,
 		maxTaps = W.Bar.MaxTaps,
 		maxText = W.Client.MaxText :: number,
 		separator = ACT_SEPARATOR,
@@ -94,32 +90,6 @@ function WorkRequests.new(ctx: Ctx)
 		end
 	end
 
-	local function deck(player: Player, verb: unknown, value: unknown)
-		local shift = state.book.shifts[player]
-		if shift == nil or state.chipById[shift.chip].deck == nil or type(verb) ~= "string" then
-			ctx.say(
-				"deckoff:" .. player.Name,
-				"DalbitWork.WorkRequests: a Deck request from " .. player.Name .. " off the decks dropped"
-			)
-			return
-		end
-		local ok, reason = ctx.decks.request(player, verb, value)
-		if not ok then
-			local word = if reason ~= nil then W.Decks.RefusalWords[reason] else nil
-			if word == nil then
-				ctx.say(
-					"deckword:" .. tostring(reason),
-					"DalbitWork.WorkRequests: no word for a DECKS refusal " .. tostring(reason)
-				)
-			end
-			WorkState.sayDeck(state, player, word)
-			ctx.say(
-				"deck:" .. tostring(reason),
-				"DalbitWork: a DECKS " .. verb .. " from " .. player.Name .. " refused: " .. tostring(reason)
-			)
-		end
-	end
-
 	local function handle(player: Player, verb: string, a: unknown, b: unknown)
 		if verb == Request.ClockIn then
 			ctx.shifts.clockIn(player, a :: string)
@@ -131,8 +101,6 @@ function WorkRequests.new(ctx: Ctx)
 			WorkState.seatOf(state, player).sent = nil -- the client is listening now: its State goes again whole
 		elseif verb == Request.Assign then
 			assign(player, a, b)
-		elseif verb == Request.Deck then
-			deck(player, a, b)
 		elseif state.book.shifts[player] ~= nil then
 			ctx.jobs.request(player, verb, a, b) -- Do, Match, Call, Mix
 		end
