@@ -851,6 +851,8 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     4. Other players' lightsticks pulse only while the viewer is inside the gate.
     5. The UNBROKEN and HOLO LIGHTSTICK Catalogue text names the hall as well as ECLIPSE; it lands with
        studio/build at its owner's next MOONLIGHT turn.
+    6. In a deck blend each deck's beats pulse at that deck's mix weight (about half glow each at an even mix), so a
+       quiet deck's off-grid beats never flash at full glow (the director's call, from g2's landing d642509b6).
 163. **Hall presence and the DJ LINE boards** (2026-11-11, from g2's item 153.1 build):
     1. The director's call: "in the hall" is the main floor's MusicRooms Rest zone (the lobby, kitchen, core-side
        dining and portal; not the dining rooms or the east wing), where the hall music plays. A player with no
