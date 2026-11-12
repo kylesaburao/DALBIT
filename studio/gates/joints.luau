@@ -32,13 +32,20 @@
 -- Exceptions: EXEMPT below (each one also a row in DECISIONS). Roots parameter: to gate other builds
 -- (e.g. sibling rebuilds), set _G.gateRoots to a list of their folders before running; it is cleared
 -- on use, so a later run gates the default again.
+-- A joint's plan point is the world point taken back through the building frame (Kit.Building, converted by
+-- BuildingFrame): the Building's plan terms. For a root off the Building (a lift folder, a context shop) it is the
+-- same point in the Building's plan terms, which are the site's while the frame is the identity.
 local MAX_LISTED = 20 -- offenders named per root: enough to find the constructor at fault; the counts cover the rest
 local roots = _G.gateRoots or { workspace.Dalbit.Building }
 _G.gateRoots = nil
 -- Kit requires its sibling Plan, so copy the whole kit folder (a fresh require, as clearances.luau)
-local Kit = require(game.ServerStorage.DalbitBuild:Clone().Kit)
-assert(Kit.Joint and Kit.Joint.member,
-	"DalbitBuild.Kit has no Joint.member: push the Kit with the joint helper and its scope first")
+local kit = game.ServerStorage.DalbitBuild:Clone()
+local Kit = require(kit.Kit)
+local BuildingFrame = require(kit.BuildingFrame)
+assert(
+	Kit.Joint and Kit.Joint.member,
+	"DalbitBuild.Kit has no Joint.member: push the Kit with the joint helper and its scope first"
+)
 local tol = Kit.Detail.JOINT_TOL
 
 -- Accepted exceptions: { Lua pattern on the part's full name, reason (with its DECISIONS row), joints = true when
@@ -77,8 +84,11 @@ local EXEMPT = {
 	-- the moon's mosaic (Build/Moon's MoonTile in its MoonDisc): rectangles of one tone meet as a picture's cells do
 	-- (a row's run ending where the next row's starts, a run beside a stack), all faces in one plane; moon_test.luau
 	-- checks they cover the jar without gap or overlap. Their faces stay in the coplanar check
-	{ "%.MoonDisc%.MoonTile$", "the moon's mosaic: a picture's cells, not runs (brief 15 items 32 and 33)",
-		joints = true },
+	{
+		"%.MoonDisc%.MoonTile$",
+		"the moon's mosaic: a picture's cells, not runs (brief 15 items 32 and 33)",
+		joints = true,
+	},
 }
 
 -- Accepted joints: { pattern a, pattern b (either order), reason with its DECISIONS row }: an offender whose two
@@ -86,62 +96,135 @@ local EXEMPT = {
 -- general rule tells it apart; each pattern ends on the part's own name, and names the run's model where the part's
 -- name alone is too wide.
 local ACCEPT = {
-	{ "%.Corona%.Glow$", "%.Corona%.Glow$",
-		"ECLIPSE corona: chords of its oval, neighbours lapping at the sag angle (DECISIONS 5j-27)" },
-	{ "_Trim%.PanelRail$", "_Trim%.PanelRail$",
-		"HWA panelling: two fields' frames either side of a field too narrow for a slat, left bare (DECISIONS 5j-28)" },
-	{ "%.Mullion_%d+$", "%.ShadePocket$",
-		"shade pocket: butts the north head; it touches the corner post only along an edge (DECISIONS 5j-29)" },
-	{ "Envelope%.Glass%a+%.Glass$", "Portal%.Glass%a+%.Glass$",
-		"facade glass from the finished floor against glass down to the slab: the 0.1 is in the floor (DECISIONS 5j-30)" },
-	{ "Envelope%.Glass%a+%.Glass$", "GlassBar%.Glass%a+%.Glass$",
-		"facade glass from the finished floor against glass down to the slab: the 0.1 is in the floor (DECISIONS 5j-30)" },
-	{ "AgingCabinet%.VitrineGlass$", "SojuFridge%.VitrineGlass$",
-		"two lit cases side by side a piece gap apart on the core's south face: two pieces, not one glass run (DECISIONS b21-8)" },
-	{ "Booth_%d+%.CapRail$", "Booth_%d+%.CapRail$",
-		"booths side by side: each back's cap rail overhangs CAP_OVER over the shared line (DECISIONS 5j-31)" },
-	{ "Duct%.DuctSide$", "Duct%.DuctEnd$",
-		"duct box: the end panel stands on the underside panel, the side runs past it (DECISIONS 5j-32)" },
-	{ "LoungeNosings%.Nosing$", "GlassLines%.Line$",
-		"the lounge step's nosing and the glass line's strip 0.3 above it: two elements (DECISIONS 5j-33)" },
+	{
+		"%.Corona%.Glow$",
+		"%.Corona%.Glow$",
+		"ECLIPSE corona: chords of its oval, neighbours lapping at the sag angle (DECISIONS 5j-27)",
+	},
+	{
+		"_Trim%.PanelRail$",
+		"_Trim%.PanelRail$",
+		"HWA panelling: two fields' frames either side of a field too narrow for a slat, left bare (DECISIONS 5j-28)",
+	},
+	{
+		"%.Mullion_%d+$",
+		"%.ShadePocket$",
+		"shade pocket: butts the north head; it touches the corner post only along an edge (DECISIONS 5j-29)",
+	},
+	{
+		"Envelope%.Glass%a+%.Glass$",
+		"Portal%.Glass%a+%.Glass$",
+		"facade glass from the finished floor against glass down to the slab: the 0.1 is in the floor (DECISIONS 5j-30)",
+	},
+	{
+		"Envelope%.Glass%a+%.Glass$",
+		"GlassBar%.Glass%a+%.Glass$",
+		"facade glass from the finished floor against glass down to the slab: the 0.1 is in the floor (DECISIONS 5j-30)",
+	},
+	{
+		"AgingCabinet%.VitrineGlass$",
+		"SojuFridge%.VitrineGlass$",
+		"two lit cases side by side a piece gap apart on the core's south face: two pieces, not one glass run (DECISIONS b21-8)",
+	},
+	{
+		"Booth_%d+%.CapRail$",
+		"Booth_%d+%.CapRail$",
+		"booths side by side: each back's cap rail overhangs CAP_OVER over the shared line (DECISIONS 5j-31)",
+	},
+	{
+		"Duct%.DuctSide$",
+		"Duct%.DuctEnd$",
+		"duct box: the end panel stands on the underside panel, the side runs past it (DECISIONS 5j-32)",
+	},
+	{
+		"LoungeNosings%.Nosing$",
+		"GlassLines%.Line$",
+		"the lounge step's nosing and the glass line's strip 0.3 above it: two elements (DECISIONS 5j-33)",
+	},
 	{ "Ceiling%.Coffer$", "Ceiling%.Coffer$", "UMBRA's coffer grid at its two spots (5j-14 O5) (DECISIONS 5j-34)" },
-	{ "Ceiling%.CofferReveal$", "Ceiling%.CofferReveal$",
-		"UMBRA's coffer grid at its two spots (5j-14 O5) (DECISIONS 5j-34)" },
-	{ "%.WindowHead$", "%.WindowHead$",
-		"shophouse punched windows: per-window heads in line over a pier (DECISIONS 5j-50)" },
-	{ "%.PanelGlow$", "%.PanelGlow$",
-		"UMBRA banquette: two backlit panels either side of its sections' gap (DECISIONS 5j-35)" },
+	{
+		"Ceiling%.CofferReveal$",
+		"Ceiling%.CofferReveal$",
+		"UMBRA's coffer grid at its two spots (5j-14 O5) (DECISIONS 5j-34)",
+	},
+	{
+		"%.WindowHead$",
+		"%.WindowHead$",
+		"shophouse punched windows: per-window heads in line over a pier (DECISIONS 5j-50)",
+	},
+	{
+		"%.PanelGlow$",
+		"%.PanelGlow$",
+		"UMBRA banquette: two backlit panels either side of its sections' gap (DECISIONS 5j-35)",
+	},
 }
 -- Accepted coplanar overlaps, as ACCEPT (each with its DECISIONS row).
 local ACCEPT_COPLANAR = {
 	-- glazing members sharing their line's faces: moving them moves the footprints 5j's proof pins
-	{ "Envelope%.Glass%a+%.Mullion[_%d%.]*$", "Envelope%.Glass%a+%.Sill$",
-		"facade mullion through its sill (DECISIONS 5j-44)" },
-	{ "Envelope%.Glass%a+%.Mullion[_%d%.]*$", "Envelope%.Glass%a+%.Head$",
-		"facade mullion through its head (DECISIONS 5j-44)" },
-	{ "Envelope%.GlassLower%a+%.Glass$", "Envelope%.GlassLower%a+%.Head$",
-		"lower facade glass up into its head (DECISIONS 5j-44)" },
-	{ "Envelope%.GlassLower%a+%.Glass$", "Envelope%.GlassLower%a+%.Mullion[_%d%.]*$", down = true,
-		"lower facade glass and its mullions' undersides, over the slot above the deck (DECISIONS j0-2)" },
-	{ "Envelope%.GlassLower%a+%.Glass$", "Envelope%.GlassLower%a+%.Sill$", down = true,
-		"lower facade glass and its sill's undersides, over the slot above the deck (DECISIONS j0-2)" },
-	{ "GlassBar%.Glass%a+%.Glass$", "GlassBar%.Glass%a+%.MullionEnd$",
-		"glass bar glass into its end mullion (DECISIONS 5j-44)" },
-	{ "VoidBalustrade%.Glass$", "VoidBalustrade%.Shoe$",
-		"void balustrade glass ending with its shoe (DECISIONS 5j-44)" },
+	{
+		"Envelope%.Glass%a+%.Mullion[_%d%.]*$",
+		"Envelope%.Glass%a+%.Sill$",
+		"facade mullion through its sill (DECISIONS 5j-44)",
+	},
+	{
+		"Envelope%.Glass%a+%.Mullion[_%d%.]*$",
+		"Envelope%.Glass%a+%.Head$",
+		"facade mullion through its head (DECISIONS 5j-44)",
+	},
+	{
+		"Envelope%.GlassLower%a+%.Glass$",
+		"Envelope%.GlassLower%a+%.Head$",
+		"lower facade glass up into its head (DECISIONS 5j-44)",
+	},
+	{
+		"Envelope%.GlassLower%a+%.Glass$",
+		"Envelope%.GlassLower%a+%.Mullion[_%d%.]*$",
+		down = true,
+		"lower facade glass and its mullions' undersides, over the slot above the deck (DECISIONS j0-2)",
+	},
+	{
+		"Envelope%.GlassLower%a+%.Glass$",
+		"Envelope%.GlassLower%a+%.Sill$",
+		down = true,
+		"lower facade glass and its sill's undersides, over the slot above the deck (DECISIONS j0-2)",
+	},
+	{
+		"GlassBar%.Glass%a+%.Glass$",
+		"GlassBar%.Glass%a+%.MullionEnd$",
+		"glass bar glass into its end mullion (DECISIONS 5j-44)",
+	},
+	{
+		"VoidBalustrade%.Glass$",
+		"VoidBalustrade%.Shoe$",
+		"void balustrade glass ending with its shoe (DECISIONS 5j-44)",
+	},
 	{ "RimRail%.Glass$", "RimRail%.Shoe$", "dance pit rim rail's glass ending with its shoe (DECISIONS 5j-44)" },
-	{ "VipLedge%.Rail%.Glass$", "VipLedge%.Rail%.Shoe$", "VIP ledge rail's glass ending with its shoe (DECISIONS 5j-44)" },
+	{
+		"VipLedge%.Rail%.Glass$",
+		"VipLedge%.Rail%.Shoe$",
+		"VIP ledge rail's glass ending with its shoe (DECISIONS 5j-44)",
+	},
 	-- undersides resting on the floor: down-facing at the floor, never seen
 	{ "%.Toe$", "%.Rug%.RugTip$", "seat toe and rug tip on the floor (DECISIONS 5j-45)" },
 	{ "%.Sabot$", "%.Rug%.RugField$", "sabot and rug on the floor (DECISIONS 5j-45)" },
 	{ "%.LampBase$", "%.Rug%.Rug%a+$", "lamp base and rug on the floor (DECISIONS 5j-45)" },
-	{ "%.ByeongFrame$", "%.ByeongFrame$", down = true,
-		"folding screen's bottom rails at a fold, on the floor over a tile or board joint (DECISIONS j0-3)" },
+	{
+		"%.ByeongFrame$",
+		"%.ByeongFrame$",
+		down = true,
+		"folding screen's bottom rails at a fold, on the floor over a tile or board joint (DECISIONS j0-3)",
+	},
 	-- room wall junctions built from the plan (render_plan.py's walls)
-	{ "PrivateRooms%.WestRoom%d_Front$", "PrivateRooms%.WestRoom%d_[NS]$",
-		"west room front over its side wall's end (DECISIONS 5j-46)" },
-	{ "Ceilings%.CeilingHwa$", "Walls%.Perimeter%a+_Hwa$",
-		"HWA ceiling's edge on the perimeter wall's face (DECISIONS 5j-46)" },
+	{
+		"PrivateRooms%.WestRoom%d_Front$",
+		"PrivateRooms%.WestRoom%d_[NS]$",
+		"west room front over its side wall's end (DECISIONS 5j-46)",
+	},
+	{
+		"Ceilings%.CeilingHwa$",
+		"Walls%.Perimeter%a+_Hwa$",
+		"HWA ceiling's edge on the perimeter wall's face (DECISIONS 5j-46)",
+	},
 	-- furniture details, each a design overlap of one piece (DECISIONS 5j-47)
 	{ "%.Foliage$", "%.Foliage$", "a tree's seeded foliage clumps (DECISIONS 5j-47)" },
 	{ "%.%a+Leaves$", "%.%a+Leaves$", "a tree's seeded leaf clumps (maples, bamboo) (DECISIONS 5j-49)" },
@@ -151,16 +234,28 @@ local ACCEPT_COPLANAR = {
 	{ "Booth_%d+%.Welt$", "Booth_%d+%.Welt$", "booth seat welts meeting at the corner seat (DECISIONS 5j-47)" },
 	{ "Sofa_%d+%.Welt$", "Sofa_%d+%.BackFrame$", "neighbouring sofas' welt and back frame (DECISIONS 5j-47)" },
 	{ "Sofa_%d+%.Welt$", "Sofa_%d+%.Arm$", "neighbouring sofas' welt and arm (DECISIONS 5j-47)" },
-	{ "Chair_%u%d+%.BackWelt$", "Booster_%u%d+%.Tenon$",
-		"a booster's tenon against its chair's back welt (DECISIONS 5j-47)" },
-	{ "Chair_%u%d+%.BackRail$", "Booster_%u%d+%.BoosterBoard$",
-		"a booster's board on its chair's back rail (DECISIONS 5j-47)" },
+	{
+		"Chair_%u%d+%.BackWelt$",
+		"Booster_%u%d+%.Tenon$",
+		"a booster's tenon against its chair's back welt (DECISIONS 5j-47)",
+	},
+	{
+		"Chair_%u%d+%.BackRail$",
+		"Booster_%u%d+%.BoosterBoard$",
+		"a booster's board on its chair's back rail (DECISIONS 5j-47)",
+	},
 	{ "%.SpeedRail$", "%.SpeedRailLip$", "speed rail and its lip (DECISIONS 5j-47)" },
 	{ "Monitor_%d+%.Cabinet$", "Monitor_%d+%.Foot$", "stage monitor's foot (DECISIONS 5j-47)" },
-	{ "VipRailStrips%.RailStrip$", "AcousticPanels%.AcousticPanel$",
-		"VIP rail strip's end at an acoustic panel (DECISIONS 5j-47)" },
-	{ "ChampagneWall%.WallDivider$", "ChampagneWall%.WallGlow$",
-		"champagne wall glow's end on a divider (DECISIONS 5j-47)" },
+	{
+		"VipRailStrips%.RailStrip$",
+		"AcousticPanels%.AcousticPanel$",
+		"VIP rail strip's end at an acoustic panel (DECISIONS 5j-47)",
+	},
+	{
+		"ChampagneWall%.WallDivider$",
+		"ChampagneWall%.WallGlow$",
+		"champagne wall glow's end on a divider (DECISIONS 5j-47)",
+	},
 	{ "%.Top$", "Props%.TableTop_%d+%.Card$", "a menu card (prop) on a table (DECISIONS 5j-47)" },
 	{ "Platform%.PlatformNosing$", "Platform%.PlatformRiser$", "platform nosing over its riser (DECISIONS 5j-47)" },
 	{ "%.LampCollar$", "%.LampStem$", "lamp collar at its stem's top (DECISIONS 5j-47)" },
@@ -237,9 +332,12 @@ for _, root in roots do
 			end
 		end
 	end
-	local res = Kit.Joint.audit(records, { up = { 0, 1, 0 }, skip = function(r)
-		return not Kit.Joint.member(r) or exempt(r, true)
-	end })
+	local res = Kit.Joint.audit(records, {
+		up = { 0, 1, 0 },
+		skip = function(r)
+			return not Kit.Joint.member(r) or exempt(r, true)
+		end,
+	})
 	-- accepted pairs out of the offenders, counted by entry
 	local kept, byEntry = {}, {}
 	for _, o in res.offenders do
@@ -254,8 +352,17 @@ for _, root in roots do
 	local j = res.joints
 	table.insert(out, "root " .. root:GetFullName())
 	table.insert(out, string.format("parts %d  members %d  families %d", res.records, res.members, res.families))
-	table.insert(out, string.format("joints: corner %d  tee %d  end %d  lap %d  (gaps filled by another part %d)",
-		j.corner, j.tee, j["end"], j.lap, res.met))
+	table.insert(
+		out,
+		string.format(
+			"joints: corner %d  tee %d  end %d  lap %d  (gaps filled by another part %d)",
+			j.corner,
+			j.tee,
+			j["end"],
+			j.lap,
+			res.met
+		)
+	)
 	local byKind, byZone, zones = { corner = 0, tee = 0, ["end"] = 0, lap = 0 }, {}, {}
 	local prefix = root:GetFullName() .. "."
 	for _, o in res.offenders do
@@ -269,8 +376,17 @@ for _, root in roots do
 		end
 		byZone[zone] += 1
 	end
-	table.insert(out, string.format("offenders %d: corner %d  tee %d  end %d  lap %d", #res.offenders, byKind.corner,
-		byKind.tee, byKind["end"], byKind.lap))
+	table.insert(
+		out,
+		string.format(
+			"offenders %d: corner %d  tee %d  end %d  lap %d",
+			#res.offenders,
+			byKind.corner,
+			byKind.tee,
+			byKind["end"],
+			byKind.lap
+		)
+	)
 	table.sort(zones)
 	for _, z in zones do
 		table.insert(out, string.format("  zone %-32s %d", z, byZone[z]))
@@ -286,10 +402,22 @@ for _, root in roots do
 	end)
 	for i = 1, math.min(MAX_LISTED, #res.offenders) do
 		local o = res.offenders[i]
-		-- world -> plan (Kit.world inverted)
-		local x, y, z = o.at[1], -o.at[3], o.at[2] - Kit.Y0
-		table.insert(out, string.format("  %-6s gap %.3f plane %.3f height %.3f at (%.2f, %.2f, %.2f) %s | %s", o.kind,
-			o.gap, o.plane, o.height, x, y, z, o.a, o.b))
+		local x, y, z = BuildingFrame.worldToPlate(Kit.Building, o.at[1], o.at[2], o.at[3])
+		table.insert(
+			out,
+			string.format(
+				"  %-6s gap %.3f plane %.3f height %.3f at (%.2f, %.2f, %.2f) %s | %s",
+				o.kind,
+				o.gap,
+				o.plane,
+				o.height,
+				x,
+				y,
+				z,
+				o.a,
+				o.b
+			)
+		)
 	end
 	if #res.offenders > MAX_LISTED then
 		table.insert(out, string.format("  ... and %d more", #res.offenders - MAX_LISTED))
@@ -337,7 +465,7 @@ for _, root in roots do
 	end)
 	for i = 1, math.min(MAX_LISTED, #cpOpen) do
 		local o = cpOpen[i]
-		local x, y, z = o.at[1], -o.at[3], o.at[2] - Kit.Y0
+		local x, y, z = BuildingFrame.worldToPlate(Kit.Building, o.at[1], o.at[2], o.at[3])
 		table.insert(out, string.format("  area %.3f at (%.2f, %.2f, %.2f) %s | %s", o.area, x, y, z, o.a, o.b))
 	end
 	table.insert(out, string.format("  accepted %4d  one finish, untextured (DECISIONS 5j-42)", untextured))
@@ -347,8 +475,10 @@ for _, root in roots do
 		end
 	end
 	table.insert(out, string.format("tolerance %.3f (Kit.Detail.COPLANAR_TOL)", Kit.Detail.COPLANAR_TOL))
-	table.insert(out, "joints " .. (#res.offenders == 0 and "PASS" or "FAIL") .. "  coplanar "
-		.. (nOpen == 0 and "PASS" or "FAIL"))
+	table.insert(
+		out,
+		"joints " .. (#res.offenders == 0 and "PASS" or "FAIL") .. "  coplanar " .. (nOpen == 0 and "PASS" or "FAIL")
+	)
 	table.insert(out, (#res.offenders == 0 and nOpen == 0) and "PASS" or "FAIL")
 end
 return table.concat(out, "\n")
