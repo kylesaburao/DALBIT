@@ -80,7 +80,8 @@
 //! purpose is comparing the two analyze paths) and still uses the lint entries.
 //!
 //! "Changed" means a file's key differs from every entry's: the run analyzes exactly the targets whose analyze key
-//! misses and lints exactly the files whose lint key misses. A target's key covers its whole require closure, so a
+//! misses (and every target that has none: "The analyze key" says when) and lints exactly the files whose lint key
+//! misses. A target's key covers its whole require closure, so a
 //! changed file's reverse dependents miss with it: no separate change detector is needed.
 //!
 //! # The analyze key, and why it is enough
@@ -91,12 +92,45 @@
 //!    timeout, the payload format and the entry format.
 //! 2. **luau-lsp's version** (`luau-lsp --version`): the checker itself.
 //! 3. **The definitions file** (`tools/luau/globalTypes.None.d.luau`, its bytes): the Roblox types.
-//! 4. **The sourcemap's bytes**, Rojo's one-shot `rojo sourcemap default.project.json` of this run: luau-lsp types
-//!    `script`, `game` and every instance path from it, and resolves instance requires through it, so any change to
-//!    the instance tree (a file added, removed or renamed, a project file edited) can move any file's count. It is
-//!    hashed whole into every analyze key, which is sound by construction; such a run re-analyzes every target.
-//! 5. **The Luau config files** (`.luaurc`, `.config.luau`) in every folder above any file of the graph, each as
-//!    its bytes or as absent: they set modes, lints and require aliases.
+//! 4. **The target's view of the sourcemap** (`deps::view`), from Rojo's one-shot `rojo sourcemap
+//!    default.project.json` of this run. luau-lsp gives each service's class and `Player`'s containers their
+//!    instances' children as typed properties, can type `script` and the paths from it (under the gate's command
+//!    `script`, `game` and `workspace` are `any`; the argument holds either way) and resolves instance requires
+//!    through it, but an instance reaches a target's count only by its name or its file
+//!    (read from luau-lsp 1.70.1's `RobloxSourcemap.cpp`, `RobloxFileResolver.cpp` and `RobloxSourceNode.cpp`, and
+//!    its Luau's old solver, which the gate's command runs: `LuauSolverV2` is on Luau's experimental list, which the
+//!    CLI's enable-all leaves off):
+//!    - an instance's type is a lazy extern class whose children are properties under their names, found only by a
+//!      lookup of that name: an index, a constant string to `FindFirstChild`, `WaitForChild`, `FindFirstAncestor` or
+//!      `GetService`, a string require's path part, or a free table's property, all written in a file of the closure;
+//!      an extern class meets a sealed table only whole (one mismatch) and another class by name, and no substitution
+//!      or clone the old solver runs walks a class's properties, so a child nothing names moves no count;
+//!    - a module's `script` is the instance that lists its file, and a require resolves by instance names to the
+//!      file of the instance it reaches;
+//!    - each service's class (the root's children, by class) and `Player`'s containers get their instance's children
+//!      whatever the service's name.
+//!
+//!    So the view keeps the root and its children; every instance named in a closure file (`deps::names`: every
+//!    name-like run of its text, and every constant string with its path parts), in the definitions file, or with
+//!    Luau's metamethod prefix; every instance that lists a closure file; and every ancestor of a kept instance. Each
+//!    kept instance enters with its depth and every field but its children, in the sourcemap's order (a later
+//!    child's property replaces an earlier one's, and a lookup takes the first). A file added, moved or removed
+//!    elsewhere in the tree leaves every key whose view doesn't hold it, so worktrees that differ only there share
+//!    entries. The view is the whole sourcemap's bytes, which is sound by construction, for a luau-lsp other than the
+//!    one the argument was read from (`deps::view::LUAU_LSP_READ`) and for a sourcemap luau-lsp wouldn't load.
+//!
+//!    All of this needs each instance path to name one instance. luau-lsp joins the names with `/` into a plain
+//!    string (`game/A/B`), maps it to the last instance that joins to it, and reads that instance's file under the
+//!    string's module name. So two siblings with one name (`X.luau` beside `X.server.luau`, `Mod.luau` beside `Mod/`),
+//!    or a name holding a `/` (`Pkg/Bolt` beside the folder `Pkg`), let a file that neither the view nor the closure
+//!    holds stand in for a module. While any joined path is shared or holds such a name, no target has a key: every
+//!    file is analyzed and no record is kept (a `NOTE cache` line names the path).
+//! 5. **The Luau config files** (`.luaurc`, `.config.luau`, and `.robloxrc` where the folder's `.luaurc` is absent,
+//!    the only case luau-lsp reads it) in every folder above any file of the target's closure, each as its bytes or
+//!    as absent: they set modes, lints and require aliases. luau-lsp reads them for each module
+//!    it loads, from the folder of the module's file (its sourcemap path, which Rojo writes resolved through links)
+//!    up to the filesystem root (1.70.1's `WorkspaceFileResolver::getConfig`), and every loaded file is in the
+//!    closure; a folder added elsewhere leaves the key.
 //! 6. **The target's repo-relative path.** Its absolute path (the worktree's location) is left out, so every worktree
 //!    shares entries: luau-lsp prints the absolute path and the gate charges lines by that same prefix, so where the
 //!    checkout sits changes no count; everything luau-lsp reads is named relative to the repo here (the sourcemap's
@@ -116,8 +150,10 @@
 //! bare `script`, and to every candidate path of a string require (from both folders, as a file and as a folder's
 //! init, present or absent, so a file appearing there changes the key). Where it can't be sure (a local declared
 //! second in a list, an escape it can't read, `.Parent`) it adds every module named anywhere in the file, which
-//! holds the target by the same argument; an alias other than `@self` adds every sourcemap file. Edges only ever
-//! over-include: an extra edge costs a re-analysis, never a stale count.
+//! holds the target by the same argument. Edges only ever over-include: an extra edge costs a re-analysis, never a
+//! stale count. An alias other than `@self` can name a folder outside the sourcemap (a `.luaurc` alias resolves on the
+//! filesystem), whose files no closure holds, so a target whose closure requires through one has no key: it is
+//! analyzed every run and its record isn't kept (one `NOTE cache` line counts such targets).
 //!
 //! # The lint key, and why it is enough
 //!

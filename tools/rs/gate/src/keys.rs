@@ -10,19 +10,25 @@ use crate::analyze::{Target, relpath};
 use crate::deps::graph::Content;
 
 /// The domain of an analyze key's global part.
-const ANALYZE_GLOBAL: &str = "gate.analyze.global.v1";
+const ANALYZE_GLOBAL: &str = "gate.analyze.global.v2";
 /// The domain of an analyze key.
-const ANALYZE_KEY: &str = "gate.analyze.v1";
+const ANALYZE_KEY: &str = "gate.analyze.v2";
 /// The domain of the lint key's global part.
 const LINT_GLOBAL: &str = "gate.lint.global.v1";
 /// The domain of a lint key.
 const LINT_KEY: &str = "gate.lint.v1";
 /// The domain of the Luau config files' fingerprint.
-const LUAU_CONFIG: &str = "gate.luau-config.v1";
+const LUAU_CONFIG: &str = "gate.luau-config.v2";
 /// The domain of an item name's hash.
 const ITEM: &str = "gate.item.v1";
+/// The Luau config file luau-lsp reads in a file's folder and every folder above it, unless a folder's
+/// [`ROBLOXRC`] stands in for it.
+pub const LUAURC: &str = ".luaurc";
 /// The Luau config files luau-lsp reads from a file's folder and every folder above it.
-pub const LUAU_CONFIGS: [&str; 2] = [".luaurc", ".config.luau"];
+pub const LUAU_CONFIGS: [&str; 2] = [LUAURC, ".config.luau"];
+/// The older config file luau-lsp 1.70.1 reads in a folder only where that folder's [`LUAURC`] can't be read
+/// (`WorkspaceFileResolver::readConfigRec`).
+pub const ROBLOXRC: &str = ".robloxrc";
 /// The files at the repo root that configure selene (its config, the standard library it names and that library's
 /// base, each in either form) and StyLua (its config and its ignore file).
 pub const LINT_CONFIGS: [&str; 7] = [
@@ -62,8 +68,9 @@ fn add_content(builder: FingerprintBuilder, content: Content) -> FingerprintBuil
     }
 }
 
-/// The Luau config files (each [`LUAU_CONFIGS`] name, present or not) in every folder above any of `paths`, each
-/// folder named by its path from `repo` (so every worktree of the repo keys alike).
+/// The Luau config files (each [`LUAU_CONFIGS`] name, present or not, and [`ROBLOXRC`] where the folder's
+/// [`LUAURC`] is absent) in every folder above any of `paths`, each folder named by its path from `repo` (so every
+/// worktree of the repo keys alike).
 pub fn luau_configs<'a>(repo: &Path, paths: impl Iterator<Item = &'a Path>) -> Fingerprint {
     let dirs: BTreeSet<&Path> = paths.flat_map(|p| p.ancestors().skip(1)).collect();
     let mut builder = FingerprintBuilder::new(LUAU_CONFIG).u64(dirs.len() as u64);
@@ -72,29 +79,30 @@ pub fn luau_configs<'a>(repo: &Path, paths: impl Iterator<Item = &'a Path>) -> F
         for name in LUAU_CONFIGS {
             builder = add_content(builder.str(name), content(&dir.join(name)));
         }
+        if content(&dir.join(LUAURC)) == Content::Absent {
+            builder = add_content(builder.str(ROBLOXRC), content(&dir.join(ROBLOXRC)));
+        }
     }
     builder.finish()
 }
 
-/// What every analyze key shares: the gate's code, luau-lsp's version, the definitions file, the sourcemap's bytes
-/// and the Luau config files.
-pub fn analyze_global(
-    code: &Fingerprint,
-    version: &str,
-    defs: Content,
-    sourcemap: &[u8],
-    configs: &Fingerprint,
-) -> Fingerprint {
+/// What every analyze key shares: the gate's code, luau-lsp's version and the definitions file.
+pub fn analyze_global(code: &Fingerprint, version: &str, defs: Content) -> Fingerprint {
     let builder = FingerprintBuilder::new(ANALYZE_GLOBAL).fingerprint(code).str(version);
-    add_content(builder, defs)
-        .bytes(sourcemap)
-        .fingerprint(configs)
-        .finish()
+    add_content(builder, defs).finish()
 }
 
-/// A target's analyze key: the global part, the target's repo-relative path, and every file of its closure with its
-/// content. The worktree's own location is left out: a count doesn't depend on it, so worktrees share entries.
-pub fn analyze_key(global: &Fingerprint, target: &Target, closure: &[(&str, Content)]) -> Fingerprint {
+/// A target's analyze key: the global part, the target's repo-relative path, every file of its closure with its
+/// content, the Luau config files above its closure ([`luau_configs`]) and the view of the sourcemap its analysis can
+/// read (`deps::view`). The worktree's own location is left out: a count doesn't depend on it, so worktrees share
+/// entries.
+pub fn analyze_key(
+    global: &Fingerprint,
+    target: &Target,
+    closure: &[(&str, Content)],
+    configs: &Fingerprint,
+    view: &Fingerprint,
+) -> Fingerprint {
     let mut builder = FingerprintBuilder::new(ANALYZE_KEY)
         .fingerprint(global)
         .str(&target.path)
@@ -102,7 +110,7 @@ pub fn analyze_key(global: &Fingerprint, target: &Target, closure: &[(&str, Cont
     for (display, content) in closure {
         builder = add_content(builder.str(display), *content);
     }
-    builder.finish()
+    builder.fingerprint(configs).fingerprint(view).finish()
 }
 
 /// What every lint key shares: the gate's code, selene's and StyLua's versions and their config files.
@@ -128,4 +136,48 @@ pub fn item(kind: &str, path: &str) -> String {
         "{kind}-{}",
         FingerprintBuilder::new(ITEM).str(kind).str(path).finish().to_hex()
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::temp::TempDir;
+
+    #[test]
+    fn configs_cover_only_the_folders_above_the_paths() {
+        let dir = TempDir::new().unwrap();
+        let repo = dir.path();
+        let file = repo.join("a/b/File.luau");
+        let configs = || luau_configs(repo, [file.as_path()].into_iter());
+        let before = configs();
+        fs::create_dir_all(repo.join("c")).unwrap();
+        fs::write(repo.join("c").join(LUAURC), "{}").unwrap();
+        assert_eq!(before, configs(), "a config in a folder above no path");
+        fs::create_dir_all(repo.join("a")).unwrap();
+        fs::write(repo.join("a").join(LUAURC), "{}").unwrap();
+        assert_ne!(before, configs(), "a config in a folder above the path");
+    }
+
+    #[test]
+    fn a_robloxrc_counts_only_where_luau_lsp_reads_it() {
+        let dir = TempDir::new().unwrap();
+        let repo = dir.path();
+        let file = repo.join("a/b/File.luau");
+        fs::create_dir_all(repo.join("a/b")).unwrap();
+        fs::create_dir_all(repo.join("c")).unwrap();
+        let configs = || luau_configs(repo, [file.as_path()].into_iter());
+        let before = configs();
+        fs::write(repo.join("c").join(ROBLOXRC), "{}").unwrap();
+        assert_eq!(before, configs(), "a .robloxrc in a folder above no path");
+        fs::write(repo.join("a/b").join(ROBLOXRC), "{}").unwrap();
+        let with_robloxrc = configs();
+        assert_ne!(
+            before, with_robloxrc,
+            "a .robloxrc above the path, with no .luaurc beside it"
+        );
+        fs::write(repo.join("a/b").join(LUAURC), "{}").unwrap();
+        let shadowed = configs();
+        fs::write(repo.join("a/b").join(ROBLOXRC), "{\"x\": 1}").unwrap();
+        assert_eq!(shadowed, configs(), "a .robloxrc beside a .luaurc is never read");
+    }
 }
