@@ -25,8 +25,9 @@
 --   HudText.width(text, size, keep?, face?): the px width of `text` as shown at a size name (in capitals, or in its own
 --     case with a Keep reason) in a Face (default Hud), for sizing a chip or a display's row. It yields (TextService's
 --     measure, in a pcall tried Kit.Display.MeasureTries times) and never raises for a failed measure: past the tries
---     it warns once per text and returns HudLayout.estimateWidth at Kit.Display.TextAdvanceEstimate. A size or face
---     that isn't one of the names is a caller's error and raises.
+--     it warns once per text and returns its estimate, in the Hud face the HUD face's measured advances
+--     (HudFontMetrics.width), in the World face HudLayout.estimateWidth at Kit.Display.TextAdvanceEstimate (the table
+--     is HudFont's alone). A size or face that isn't one of the names is a caller's error and raises.
 --   HudText.upper(text): the capitals a text is shown in.
 --   HudText.ring(parent, role) -> a UIStroke round parent's border, RingWidth wide, in a ring role (Rest, Lit, Strong,
 --     Disabled: Kit.Display's Ring<Role> colour and Ring<Role>Transparency).
@@ -49,6 +50,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
+local HudFontMetrics = require("./HudFontMetrics")
 local HudLayout = require("./HudLayout")
 local HudLook = require("./HudLook")
 local PlayerNames = require("./PlayerNames")
@@ -369,7 +371,8 @@ end
 local estimated: { [string]: boolean } = {}
 
 function HudText.width(text: string, size: string, keep: string?, face: Face?): number
-	local font: Font? = FACES[if face ~= nil then face else HudText.Face.Hud]
+	local faceName: Face = if face ~= nil then face else HudText.Face.Hud
+	local font: Font? = FACES[faceName]
 	assert(font ~= nil, "HudText.width: face needs one of HudText.Face's names")
 	local px = sizeOf(size)
 	local shown = if keep ~= nil then text else HudText.upper(text)
@@ -391,6 +394,9 @@ function HudText.width(text: string, size: string, keep: string?, face: Face?): 
 		warn(
 			"HudText.width: " .. shown .. " could not be measured (" .. tostring(why) .. "), so its width is estimated"
 		)
+	end
+	if faceName == HudText.Face.Hud then
+		return HudFontMetrics.width(shown, px)
 	end
 	return HudLayout.estimateWidth(shown, px, HudLook.number(HudLook.Name.TextAdvanceEstimate))
 end
