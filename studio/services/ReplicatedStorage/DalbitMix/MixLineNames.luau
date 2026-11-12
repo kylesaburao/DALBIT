@@ -4,7 +4,7 @@
 --   Kind     -- event kinds: Joined, LeftLine, CallUp, Missed, Dropped, TookDecks, HandoverBegan, HandoverCancelled, TurnEnd,
 --               SongCounted, InviteSent, InviteExpired, InviteDeclined, GuestJoined, GuestLeft, HostLeft, IncomingLeft, VoteStarted,
 --               VoteBallot, VotePassed, VoteFailed, Barred, Refused, LineClosed and LineOpened (the line paused and resumed:
---               MixLineRules.setClosed)
+--               MixLineRules.setClosed; LineClosed's id is the player whose call the pause withdrew, nil with none)
 --   Outcome  -- a turn's end: Completed (all songs counted, or handed over at the cap, or left after all songs), Forfeit (voted off or
 --               removed), Left (left or disconnected before all songs counted), Short (a second silence fill ended it before all
 --               songs counted; not Forfeit, so the server decides its pay)

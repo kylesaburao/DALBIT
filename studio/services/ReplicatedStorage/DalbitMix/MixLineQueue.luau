@@ -9,7 +9,7 @@
 --   handing over), expireCalls(line, now, events) (a miss goes to the back once, a second drops), drop(line, id, reason, events)
 --   setClosed(line, closed, now, events) -- pauses (closed true) or resumes the line; a change emits LineClosed or LineOpened
 --       (at = now), setting what it already is emits nothing. Pausing withdraws an outstanding call: the player called stays
---       where they are in the line with their misses, waiting. While paused the line treats itself as empty for calling: nobody
+--       where they are in the line with their misses, waiting, and LineClosed names them (id; nil with no call out). While paused the line treats itself as empty for calling: nobody
 --       is called (callNext) and hasCallable is false, so no handover begins and one left with nobody called is cancelled
 --       (MixLineTurn.advance). JOIN and LEAVE work and the order is kept. MixLineRules.setClosed states the whole rule.
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineQueue. Tested through tests/mix_line_rules.luau.
@@ -79,10 +79,14 @@ function MixLineQueue.setClosed(line: Line, closed: boolean, now: number, events
 	end
 	if closed then
 		line.closed = true
-		for _, entry in line.entries do
-			entry.calledAt = nil
+		local withdrawn: number? = nil
+		for id, entry in line.entries do
+			if entry.calledAt ~= nil then
+				entry.calledAt = nil
+				withdrawn = id
+			end
 		end
-		emit(events, { kind = Kind.LineClosed, at = now })
+		emit(events, { kind = Kind.LineClosed, id = withdrawn, at = now })
 	else
 		line.closed = nil
 		emit(events, { kind = Kind.LineOpened, at = now })
