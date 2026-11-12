@@ -33,6 +33,7 @@ LiftNames.Module = table.freeze({
 	Rumble = "Rumble",
 	Build = "DalbitBuild",
 	Kit = "Kit",
+	BuildingFrame = "BuildingFrame",
 	-- the context folder in ServerStorage and its Seoul plan, which the server reads for the Seoul banks (SeoulBanks)
 	Context = "DalbitContext",
 	SeoulPlan = "SeoulPlan",

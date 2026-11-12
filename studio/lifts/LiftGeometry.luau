@@ -472,6 +472,12 @@ function LiftGeometry.void(
 	return false
 end
 
+-- whether floor `floor` is one of the Building's (cfg.LOWER, cfg.MAIN: Kit.Lifts' keys), whose places are in the
+-- building frame's plan terms; every other floor (the street's, the Sky Garden's, the tower banks') is on the site's
+function LiftGeometry.onBuilding(cfg: { LOWER: string, MAIN: string }, floor: string): boolean
+	return floor == cfg.LOWER or floor == cfg.MAIN
+end
+
 -- the key of the floor nearest level z (levels: floor key -> its level), the lower on a tie
 function LiftGeometry.nearest(levels: { [string]: number }, z: number): string?
 	local best: string?, bestD = nil, math.huge

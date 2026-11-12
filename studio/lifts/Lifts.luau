@@ -210,6 +210,7 @@ Lifts.aboard = LiftGeometry.aboard
 Lifts.inShaft = LiftGeometry.inShaft
 Lifts.void = LiftGeometry.void
 Lifts.nearest = LiftGeometry.nearest
+Lifts.onBuilding = LiftGeometry.onBuilding
 Lifts.serviceDoors = LiftGeometry.serviceDoors
 Lifts.serviceShaft = LiftGeometry.serviceShaft
 Lifts.banks = LiftGeometry.banks
@@ -323,7 +324,7 @@ end
 
 -- everyone aboard car: model -> root (LiftBodies.aboardIn, at the car's floor)
 local function aboardIn(car: Car): { [Model]: BasePart }
-	return aboardInCab(car.cab, car.shaft, car.bank.levels[car.at], car.bank.frame)
+	return aboardInCab(car.cab, car.shaft, car.at, car.bank.levels[car.at], car.bank.frame)
 end
 
 local function stateOf(car: Car): State
@@ -658,9 +659,9 @@ local function callButtons(bank: Bank)
 	end
 end
 
--- the void net for a player in no Cab: a root in a shaft's void (Lifts.void, at its bank's floors) is set back in the
--- cab that carried it while that car stands at the floor it carried them to, else in front of the shaft's door on the
--- nearest of its bank's floors
+-- the void net for a player in no Cab: a root in a shaft's void (Lifts.void, at its bank's floors, each floor's in
+-- its own plan terms in its bank's frame: LiftBodies.localXY and planZ) is set back in the cab that carried it while
+-- that car stands at the floor it carried them to, else in front of the shaft's door on the nearest of its bank's floors
 local function rescue(player: Player)
 	local model = player.Character
 	local _, root = rootOf(model)
@@ -668,21 +669,23 @@ local function rescue(player: Player)
 		carried[player] = nil
 		return
 	end
-	local z = planZ(root.Position)
 	for _, car in cars do
-		local levels, p = car.bank.levels, localXY(root.Position, car.bank.frame)
-		if Lifts.void(car.shaft, p, z, levels[car.at], L.AboardReach, levels, L.VoidDepth) then
-			local rec = carried[player]
-			if rec ~= nil and rec.car.at == rec.floor then
-				local cf = rec.car.cab.CFrame * rec.offset
-				model:PivotTo(cf * root.CFrame:ToObjectSpace(model:GetPivot()))
-				root.AssemblyLinearVelocity = Vector3.zero
-			else
-				carried[player] = nil
-				local floor = Lifts.nearest(levels, z) :: string
-				stand(model, root, exitsAt(car, floor, 1)[1])
+		local levels = car.bank.levels
+		for key, level in levels do
+			local p, z = localXY(root.Position, car.bank.frame, key), planZ(root.Position, key)
+			if Lifts.void(car.shaft, p, z, levels[car.at], L.AboardReach, { [key] = level }, L.VoidDepth) then
+				local rec = carried[player]
+				if rec ~= nil and rec.car.at == rec.floor then
+					local cf = rec.car.cab.CFrame * rec.offset
+					model:PivotTo(cf * root.CFrame:ToObjectSpace(model:GetPivot()))
+					root.AssemblyLinearVelocity = Vector3.zero
+				else
+					carried[player] = nil
+					local floor = Lifts.nearest(levels, z) :: string
+					stand(model, root, exitsAt(car, floor, 1)[1])
+				end
+				return
 			end
-			return
 		end
 	end
 	carried[player] = nil -- out of every cab and every shaft: stepped out
@@ -771,7 +774,7 @@ end
 local function spots(car: Car, floor: string, n: number, out: boolean): ({ CFrame }, { Point })
 	local taken: { Point } = {}
 	for _, root in rootsIn(car.cab.CFrame, car.cab.Size) do
-		table.insert(taken, localXY(root.Position, car.bank.frame))
+		table.insert(taken, localXY(root.Position, car.bank.frame, floor))
 	end
 	for rec in tickets do
 		local given = rec.spots

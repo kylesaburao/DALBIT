@@ -4,15 +4,20 @@
 -- step that places a player anywhere (place: freed first from whatever holds it, then stood). The runtime (Lifts) asks
 -- the queries (Lifts.start excludes the lifts' own parts); any server system places through place (the DJ line's
 -- MixLineStand, the updraft's set-down, the paired dance's joiner).
---   LiftBodies.planXY(v), LiftBodies.planZ(v)   -- a world point's plan x and y, and its plan z (Kit.world's inverse)
---   LiftBodies.localXY(v, frame)                -- a world point's plan x and y in a bank's frame (LiftFrame.toLocal)
+--   LiftBodies.planXY(v, floor), planZ(v, floor) -- a world point's plan x and y, and its plan z, on Kit.Lifts floor
+--                                                -- `floor`: the Building's floors (LiftGeometry.onBuilding) through the
+--                                                -- building frame (Kit.Building), every other floor by Kit.world's
+--                                                -- inverse (the site)
+--   LiftBodies.localXY(v, frame, floor)          -- a world point's plan x and y on floor `floor` (planXY) in a bank's
+--                                                -- frame (LiftFrame.toLocal)
 --   LiftBodies.exclude(instances)                -- the box queries leave out these and their descendants
 --   LiftBodies.rootsIn(cf, size)                 -- the root parts of characters in the box: model -> root
 --   LiftBodies.bodiesIn(cf, size)                -- the characters any of whose parts are in the box: model -> root
 --   LiftBodies.inside(part, p)                   -- whether world point p is inside part's box
 --   LiftBodies.rootOf(model?)                    -- a character's Humanoid and root part (either nil)
---   LiftBodies.aboardIn(cab, shaft, carZ, frame) -- everyone aboard a car (its Cab, its footprint in its bank's frame,
---                                                -- its floor's level, that frame)
+--   LiftBodies.aboardIn(cab, shaft, floor, carZ, frame)
+--                                                -- everyone aboard a car (its Cab, its footprint in its bank's frame,
+--                                                -- the floor it stands at, that floor's level, that frame)
 --   LiftBodies.stand(model, root, cf)            -- a character stood at cf on a floor, still, the place streamed in (a
 --                                                -- failed streaming request warned once per message)
 --   LiftBodies.place(who, cf, keep?)             -- the one step that moves a player or character anywhere: freed first
@@ -45,25 +50,37 @@ local LiftGeometry = require("./LiftGeometry")
 local LiftHolds = require("./LiftHolds")
 -- Kit's type from its static path; the runtime require waits for it by name
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
-local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: KitApi
+type BuildingFrameApi = typeof(require(ServerStorage.DalbitBuild.BuildingFrame))
+local build = ServerStorage:WaitForChild(N.Module.Build)
+local Kit = require(build:WaitForChild(N.Module.Kit)) :: KitApi
+local BuildingFrame = require(build:WaitForChild(N.Module.BuildingFrame)) :: BuildingFrameApi
 
 local L = Kit.Lifts
 
 local LiftBodies = {}
 
--- plan x and y of a world point (Kit.world's inverse on the ground plane)
+-- plan x, y and z of a world point on floor `floor`: a Building floor's through the building frame, any other floor's
+-- by Kit.world's inverse (the site)
 local ORIGIN: Vector3 = Kit.world(0, 0, 0)
 local EAST: Vector3, NORTH: Vector3 = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN
-function LiftBodies.planXY(v: Vector3): LiftGeometry.Point
-	local d = v - ORIGIN
-	return { d:Dot(EAST), d:Dot(NORTH) }
-end
-function LiftBodies.localXY(v: Vector3, frame: LiftFrame.Frame): LiftGeometry.Point
-	return LiftFrame.toLocal(frame, LiftBodies.planXY(v))
-end
 local UP: Vector3 = Kit.world(0, 0, 1) - ORIGIN
-function LiftBodies.planZ(v: Vector3): number
-	return (v - ORIGIN):Dot(UP)
+local function planOf(v: Vector3, floor: string): (number, number, number)
+	if LiftGeometry.onBuilding(L, floor) then
+		return BuildingFrame.toPlate(Kit.Building, v)
+	end
+	local d = v - ORIGIN
+	return d:Dot(EAST), d:Dot(NORTH), d:Dot(UP)
+end
+function LiftBodies.planXY(v: Vector3, floor: string): LiftGeometry.Point
+	local x, y = planOf(v, floor)
+	return { x, y }
+end
+function LiftBodies.planZ(v: Vector3, floor: string): number
+	local _, _, z = planOf(v, floor)
+	return z
+end
+function LiftBodies.localXY(v: Vector3, frame: LiftFrame.Frame, floor: string): LiftGeometry.Point
+	return LiftFrame.toLocal(frame, LiftBodies.planXY(v, floor))
 end
 
 local overlap = OverlapParams.new()
@@ -120,11 +137,12 @@ function LiftBodies.bodiesIn(cf: CFrame, size: Vector3): { [Model]: BasePart }
 end
 
 -- everyone aboard the car whose Cab is cab, shaft its footprint (Lifts.shaft's or Lifts.serviceShaft's, in its bank's
--- frame's local plan numbers), its floor at level carZ: model -> root. A player by Lifts.aboard (any part of them in the Cab, or their root over its floor within
--- AboardReach: mid-jump); an NPC by its root in the Cab
+-- frame's local plan numbers), standing at floor `floor`, level carZ: model -> root. A player by Lifts.aboard (any part
+-- of them in the Cab, or their root over its floor within AboardReach: mid-jump); an NPC by its root in the Cab
 function LiftBodies.aboardIn(
 	cab: BasePart,
 	shaft: LiftGeometry.Cab,
+	floor: string,
 	carZ: number,
 	frame: LiftFrame.Frame
 ): { [Model]: BasePart }
@@ -144,8 +162,8 @@ function LiftBodies.aboardIn(
 			and LiftGeometry.aboard(
 				shaft,
 				(touching[model] :: BasePart?) ~= nil,
-				LiftBodies.localXY(root.Position, frame),
-				LiftBodies.planZ(root.Position) - carZ,
+				LiftBodies.localXY(root.Position, frame, floor),
+				LiftBodies.planZ(root.Position, floor) - carZ,
 				L.AboardReach
 			)
 		then
