@@ -82,8 +82,10 @@ Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take 
   F1 kernel 1e2b972bb (`b6-64-f1`; needs `EdgeTag::Return`/`Open` ('r', 'x') for F2, and its `kernel_ref.js` moved to the
   new spec); F2 primitives, pieces, `site.rs` f79746905; F7 park and ceiling ac80983e2; F4 GUST 0b289da52; F5 NEEDLE
   dc96940fd; F6 SKY GATE cb7a04568. Builders take `(t, rng, data: &SiteData)`; F6 still needs `data` added.
-- **Next (the director's order):** once wave 0 lands, one integration implementer stacks w0b, F1, F2, F7, F4, F5, F6 in
-  that order onto `b6-64-wave1` from landed main, building and running each package's parity per step in its own target
+- **w0b done:** 8d63a1849 (new spec sha256 9f20ee01...a491c4; counts gate 4,236/6,804/761, gust 5,780/26,908/138,
+  needle 7,970/10,084/48; seeds and draws unchanged).
+- **Integration running** (the director's order): one implementer stacks w0b, F1, F2, F7, F4, F5, F6 in
+  that order onto `b6-64-wave1` (`../k-bbq-roblox-b6-wave1`, from 349314b4a; rebase onto landed main when wave 0 lands), building and running each package's parity per step in its own target
   (a conflict or a parity failure stops it); then a shared commit adds the primitive records (`Prim`,
   `Tower.prims`: `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w1-contract.md` "Primitive records"); then one `land.sh` on `b6-64-wave1`.
 - **Wave 2 started:** L1 the lowering (`b6-64-l1`, from the skeleton) and F8 the rooms on the glass faces (`b6-64-f8`,
@@ -92,5 +94,5 @@ Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take 
   cargo target, no check.sh outside land.sh, tags, parity at 1e-4).
 - **Peers:** b5's finish keys (`seoul_core::finishes`) landing on `b5r-62-finishes`; P3 `stone_spec` 8e16328cd lands
   after wave 1 (G2 reads it); b3 sends NEEDLE's spine z and runs the show lines' movement-data procedure on b6's sha;
-  b4 has the hook false positive ("rs/gate" substring).
+  the hook's "rs/gate" false positive is fixed on main 1d5368bed.
 - **NEEDLE matched its export in full** (old spec, on an overlay of F1 and F2); GUST reaches seedEnd; park pieces equal.
