@@ -7,40 +7,7 @@ use keepout::KeepOutClass;
 use crate::error::RoofError;
 use crate::names::kinds;
 
-/// Where a clearance's value lives.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ClearanceSource {
-    /// A datum constant (`seoul_core::consts`, or the owning section's constants), by the Python file and name it
-    /// ports.
-    Datum {
-        /// The file.
-        file: &'static str,
-        /// The name.
-        name: &'static str,
-    },
-    /// A Kit value by path.
-    Kit(&'static [&'static str]),
-    /// No clearance: contact counts within Kit.Detail's `JOINT_TOL`.
-    Contact,
-}
-
-/// The clearance name of a [`ClearanceSource::Contact`] keep-out.
-pub const CONTACT: &str = "CONTACT";
-
-/// One keep-out class.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct KeepOutRow {
-    /// The class name (a `keepout::KeepOutClass`).
-    pub class: &'static str,
-    /// The node kinds that reserve it.
-    pub reserved_by: &'static [&'static str],
-    /// The clearance's constant name, as the keep-out carries it.
-    pub clearance: &'static str,
-    /// Where its value lives.
-    pub source: ClearanceSource,
-    /// The consumers (node kinds) that must clear it.
-    pub must_clear: &'static [&'static str],
-}
+pub use seoul_core::keepouts::{CONTACT, ClearanceSource, KeepOutRow};
 
 // The class names.
 
