@@ -183,7 +183,7 @@ fn each_court_stands_clear_joined_to_its_walk_and_furnished() {
         let outer = c.parts.last().unwrap();
         assert!(!outer.walk_at_t1 && (outer.t1 - outer.t0) <= COURT_D + EPS);
         for p in &c.parts {
-            let r = part_rect(&c, p.t0, p.t1);
+            let r = part_rect(c, p.t0, p.t1);
             // Clear of every owner, block and walk strip, and of the drum, by a joint.
             for k in &keep {
                 assert!(
