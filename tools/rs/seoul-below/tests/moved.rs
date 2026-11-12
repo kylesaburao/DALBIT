@@ -1,10 +1,13 @@
-//! The node on the committed Below pages, which hold its output: a run gives the same pages and fact (dx 0), the
-//! shaft and landing keep `CLEAR_PRIMARY` behind the north door's glass and the lobby its least depth, the tables the
-//! lift runtime reads agree with the rows, and a splice keeps every row outside the lift's block, its indices
-//! shifted. Run: `cargo test -p seoul-below --test moved`.
+//! The node's output, whether the committed Below pages already hold it or not: the node runs once on the committed
+//! pages, its pages are written under a scratch repo beside the Kit files it read, and every test reads that output. A
+//! run on its own output is the identity (dx 0, the same pages and fact), and the committed fact is the output's; the
+//! shaft and landing keep `CLEAR_PRIMARY` behind the north door's glass and the lobby its least depth; the tables the
+//! lift runtime reads agree with the rows; and a splice keeps every row outside the lift's block, its indices shifted.
+//! Run: `cargo test -p seoul-below --test moved`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use geom::Milli;
 use kit::Kit;
@@ -14,19 +17,60 @@ use seoul_below::doors::needle_doors;
 use seoul_below::fact::PATH as FACT_PATH;
 use seoul_below::house::House;
 use seoul_below::names::lift;
-use seoul_below::node::{PAGES_DIR, rebuild, run, shortened};
+use seoul_below::node::{Outcome, PAGES_DIR, rebuild, run, shortened};
 use seoul_below::pages::Pages;
 use seoul_below::rule::{Band, LOBBY, Rect, check};
 use seoul_below::tables::{head_points, lobby_room};
 use seoul_core::rows::schema::{Col, Target};
 use seoul_core::rows::{Cell, Ref};
 
+/// The scratch repo's folder under cargo's test scratch space.
+const SCRATCH: &str = "seoul-below-moved";
+
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
+/// The node's run on the committed pages, and the scratch repo that holds its pages beside a copy of each Kit file.
+struct Output {
+    out: Outcome,
+    root: PathBuf,
+}
+
+/// The node's output (struct doc), made once for every test.
+fn output() -> &'static Output {
+    static OUTPUT: OnceLock<Output> = OnceLock::new();
+    OUTPUT.get_or_init(|| {
+        let out = run(&repo(), &needle_doors()).unwrap();
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(SCRATCH);
+        if root.exists() {
+            std::fs::remove_dir_all(&root).unwrap();
+        }
+        for file in Kit::load(&repo()).unwrap().files() {
+            let to = root.join(file);
+            std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+            std::fs::copy(repo().join(file), to).unwrap();
+        }
+        let pages = root.join(PAGES_DIR);
+        std::fs::create_dir_all(&pages).unwrap();
+        for (path, text) in &out.texts {
+            std::fs::write(pages.join(path.file_name().unwrap()), text).unwrap();
+        }
+        Output { out, root }
+    })
+}
+
+/// The output's pages.
 fn pages() -> Pages {
-    Pages::read(&repo().join(PAGES_DIR)).unwrap()
+    Pages::read(&output().root.join(PAGES_DIR)).unwrap()
+}
+
+/// Each page's file name and text.
+fn named(texts: &[(PathBuf, String)]) -> Vec<(&std::ffi::OsStr, &str)> {
+    texts
+        .iter()
+        .map(|(p, t)| (p.file_name().unwrap(), t.as_str()))
+        .collect()
 }
 
 /// A record of a list by a string field.
@@ -51,18 +95,18 @@ fn num(m: &Map, key: &str) -> f64 {
 
 #[test]
 fn a_run_on_its_own_output_is_the_identity() {
-    let out = run(&repo(), &needle_doors()).unwrap();
-    assert_eq!(out.report.dx, Milli(0));
-    for (path, text) in &out.texts {
-        assert!(
-            std::fs::read_to_string(path).unwrap() == *text,
-            "{} differs",
-            path.display()
-        );
-    }
+    let first = output();
+    let again = run(&first.root, &needle_doors()).unwrap();
+    assert_eq!(again.report.dx, Milli(0));
+    assert_eq!(named(&again.texts), named(&first.out.texts));
+    assert_eq!(again.fact, first.out.fact);
     let fact = Path::new(env!("CARGO_MANIFEST_DIR")).join(FACT_PATH);
-    assert_eq!(std::fs::read_to_string(fact).unwrap(), out.fact.text().unwrap());
-    assert_eq!(out.fact.towers.len(), 3);
+    assert_eq!(
+        std::fs::read_to_string(fact).unwrap(),
+        first.out.fact.text().unwrap(),
+        "the committed fact is the node's"
+    );
+    assert_eq!(first.out.fact.towers.len(), 3);
 }
 
 #[test]
