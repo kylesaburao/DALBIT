@@ -21,6 +21,14 @@
 -- MORE's INVITE B2B the guest picker (MixPanelLists, laid out by MixPanelLayout); the played marks are the line strip's Played. While
 -- the panel is open the hall's chat window is resized to the layout's chat rect (MixPanelChat). The deck name rows' air tags and
 -- notices come from MixPanelAir, the load status from MixEngine.loadAttribute and the levels from MixWave.
+-- Access (MixPanelAccess; brief 61 items 153.3 and 157 BC-DJ-18): the panel shows while the player owns a deck, and stays,
+-- read-only, once their handover is taken (the LocalPlayer attribute MixLineNames.Mine.State is HandingOver) until the line
+-- clocks them out: then the header reads <NAME> HAS THE DECKS and only the way out acts. A deck a back to back partner owns
+-- reads DECK B <NAME> with its controls unavailable, its meter live. The view paints and the input obeys the same
+-- MixPanelAccess.available. LEAVE DECKS asks first (MixLeaveConfirmView, MixLeaveConfirm's words; BC-DJ-2): while it shows,
+-- no panel control acts, a pad's A and D-pad drive its buttons (STAY selected first) and B is STAY. The key hint row
+-- (MixKeyRow, MixKeyHints' tokens; BC-DJ-19) fills the layout's KeyRow rect: the keyboard row with a mouse, the gamepad row
+-- with a pad (padHints).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.MixPanel. Mirror of studio/player/client/MixPanel.client.luau.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -40,6 +48,10 @@ local MixEngine = require("./MixEngine")
 local MixNames = require("../DalbitMix/MixNames")
 local MixLineNames = require("../DalbitMix/MixLineNames")
 local MixLineView = require("../DalbitMix/MixLineView")
+local MixKeyHints = require("../DalbitMix/MixKeyHints")
+local MixKeyRow = require("./MixKeyRow")
+local MixLeaveConfirmView = require("./MixLeaveConfirmView")
+local MixPanelAccess = require("../DalbitMix/MixPanelAccess")
 local MixPanelChat = require("./MixPanelChat")
 local MixPanelInput = require("./MixPanelInput")
 local MixPanelEdge = require("./MixPanelEdge")
@@ -113,7 +125,6 @@ local ticking = false
 local mountKey = ""
 local mount: WaveMount? = nil
 local holds = MixPanelInputRules.newHold()
-local lastResult: MixPanelLayout.Result? = nil
 local lastKind: string? = nil -- the input kind the panel was last laid out for
 local discShown = false -- the DECKS edge disc shows (its presence attribute is true)
 
@@ -157,6 +168,28 @@ local function ownsDeck(): boolean
 	return false
 end
 
+-- the panel's access mode: Owner, ReadOnly after a taken handover, else Closed (MixPanelAccess.mode)
+local function accessMode(): MixPanelAccess.ModeName
+	local lineState = player:GetAttribute(MixLineNames.Mine.State)
+	return MixPanelAccess.mode(ownsDeck(), if type(lineState) == "string" then lineState else nil)
+end
+
+-- the panel shows: a deck owned, or read-only after a taken handover
+local function hasPanel(): boolean
+	return accessMode() ~= MixPanelAccess.Mode.Closed
+end
+
+-- the name of the player who owns a deck, when it is someone else ("" for nobody or the local player)
+local function holderOf(id: string): string
+	local current = state
+	local owner = if current ~= nil then current.decks[id].owner else 0
+	if owner == 0 or owner == player.UserId then
+		return ""
+	end
+	local other = Players:GetPlayerByUserId(owner)
+	return if other ~= nil then other.DisplayName else ""
+end
+
 local function readFlags(config: Instance)
 	for _, id in Deck.Ids do
 		local until_ = config:GetAttribute(Attr.key(id, Attr.Flag.LoadAgainUntil))
@@ -185,6 +218,68 @@ local extras: MixPanelView.Extras = {
 }
 
 local relayout: () -> ()
+local view: MixPanelView.View
+local available: (name: string) -> boolean
+local refreshAccess: () -> ()
+local lastResult: MixPanelLayout.Result?
+local function inputKind(): string
+	local last = UserInputService:GetLastInputType()
+	if HudViewport.touch(last == Enum.UserInputType.Touch) then
+		return InputKind.Touch
+	end
+	if string.find(last.Name, Enum.UserInputType.Gamepad1.Name, 1, true) == 1 then
+		return InputKind.Gamepad
+	end
+	return InputKind.Mouse
+end
+-- LEAVE DECKS asks first: LEAVE sends the line's Leave, STAY (and B) only closes it
+local confirm = MixLeaveConfirmView.new(gui, scope, function(button)
+	local remote = requestRemote
+	if button.verb ~= nil and remote ~= nil then
+		remote:FireServer(MixPanelInputRules.plain(button.verb))
+	elseif button.verb ~= nil then
+		warnOnce(`{Remote.Request} is not there yet; LEAVE was dropped`)
+	end
+	refreshAccess()
+end)
+local function openConfirm()
+	local result = lastResult
+	if result == nil or not result.open then
+		return
+	end
+	listDeck, pickerOpen = nil, false -- a list's rows send on their own path, so none stays open under the confirm
+	confirm.open(result.panel, result.scale, inputKind() == InputKind.Gamepad)
+	refreshAccess()
+end
+local keyRow = MixKeyRow.new(gui, scope)
+-- the access the panel follows, one snapshot (the mode, the decks the player owns, the confirm up) taken again on each change
+-- of the state, the line's state or the confirm; the view is repainted only when it changes
+local access: MixPanelAccess.Access = { mode = MixPanelAccess.Mode.Closed, mine = {} }
+local asking = false
+local accessKey = ""
+-- the panel's own controls the player may use now: none while the confirm asks, else MixPanelAccess.available
+available = function(name: string): boolean
+	return not asking and MixPanelAccess.available(name, access)
+end
+refreshAccess = function()
+	local mine: { [string]: boolean } = {}
+	local current = state
+	local key = accessMode() .. tostring(confirm.isOpen())
+	for _, id in Deck.Ids do
+		mine[id] = current ~= nil and current.decks[id].owner == player.UserId
+		key ..= tostring(mine[id])
+	end
+	if key == accessKey then
+		return
+	end
+	accessKey = key
+	access = { mode = accessMode(), mine = mine }
+	asking = confirm.isOpen()
+	if access.mode == MixPanelAccess.Mode.ReadOnly then
+		listDeck, pickerOpen = nil, false -- a read-only panel's lists close (their rows send on their own path)
+	end
+	view.setAccess(available)
+end
 -- the panel's open state among the edge panels; each change re-lays it out before the attribute names it (EdgeBox)
 local edge = MixPanelEdge.new(player, D.EdgeOpenAttribute, D.EdgeDecks, function()
 	relayout()
@@ -194,7 +289,10 @@ for _, connection in edge.connections do
 end
 local panelHooks: MixPanelInput.PanelHooks = {
 	close = function()
-		if listDeck ~= nil then
+		if confirm.isOpen() then
+			confirm.back()
+			return
+		elseif listDeck ~= nil then
 			listDeck = nil
 		elseif pickerOpen then
 			pickerOpen = false
@@ -219,7 +317,7 @@ local panelHooks: MixPanelInput.PanelHooks = {
 		relayout()
 	end,
 	listOpen = function(): boolean
-		return listDeck ~= nil or pickerOpen
+		return listDeck ~= nil or pickerOpen or confirm.isOpen()
 	end,
 	toggleInvite = function()
 		pickerOpen = not pickerOpen
@@ -233,17 +331,13 @@ local panelHooks: MixPanelInput.PanelHooks = {
 		relayout()
 	end,
 	leave = function()
-		local remote = requestRemote
-		if remote ~= nil then
-			remote:FireServer(MixPanelInputRules.plain(MixNames.Verb.Leave))
-		end
+		openConfirm()
 	end,
 	isOpen = function(): boolean
 		return open
 	end,
 }
 
-local view: MixPanelView.View
 local input: MixPanelInput.Input
 local function send(request: MixPanelInputRules.Request)
 	local remote = requestRemote
@@ -276,6 +370,9 @@ input = MixPanelInput.new({
 	end,
 	setHeadphone = function(id: string, on: boolean, level: number)
 		MixEngine.setHeadphone(id, on, level)
+	end,
+	available = function(name: string): boolean
+		return available(name)
 	end,
 	panel = panelHooks,
 })
@@ -360,17 +457,6 @@ do
 	scope:add(connection)
 end
 scope:add(discGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeDisc))
-
-local function inputKind(): string
-	local last = UserInputService:GetLastInputType()
-	if HudViewport.touch(last == Enum.UserInputType.Touch) then
-		return InputKind.Touch
-	end
-	if string.find(last.Name, Enum.UserInputType.Gamepad1.Name, 1, true) == 1 then
-		return InputKind.Gamepad
-	end
-	return InputKind.Mouse
-end
 
 local chat = MixPanelChat.new(scope)
 local lists: MixPanelLists.Lists
@@ -519,6 +605,19 @@ local function tick()
 		local status = player:GetAttribute(MixEngine.loadAttribute(id))
 		extras.loads[id] = if type(status) == "string" then status else nil
 	end
+	local mode = accessMode()
+	local holder = holderOf(Deck.A)
+	if holder == "" then
+		holder = holderOf(Deck.B)
+	end
+	local readOnly = MixPanelAccess.title(mode, holder)
+	extras.title = if readOnly ~= nil then readOnly else MixNames.Words.PanelTitle
+	-- a deck another player owns names them while the panel is the player's own (a back to back partner's)
+	local deckWords: { [string]: string } = {}
+	extras.deckWords = deckWords
+	for _, id in Deck.Ids do
+		deckWords[id] = MixPanelAccess.deckWord(id, if mode == MixPanelAccess.Mode.Owner then holderOf(id) else nil)
+	end
 	view.render(state, workspace:GetServerTimeNow(), extras)
 	renderLists()
 	task.delay(1 / MixConfig.Wave.StateHz, tick)
@@ -526,9 +625,11 @@ end
 
 relayout = function()
 	local size = HudViewport.area(gui)
-	open = ownsDeck() and edge.isOpen() and size.X > 0 and size.Y > 0
+	open = hasPanel() and edge.isOpen() and size.X > 0 and size.Y > 0
 	if not open then
 		listDeck, pickerOpen, moreOpen = nil, false, false
+		confirm.close()
+		refreshAccess()
 	end
 	local kind = inputKind()
 	lastKind = kind
@@ -545,6 +646,7 @@ relayout = function()
 		pickerOpen = pickerOpen,
 		rail = rail,
 		safe = safe,
+		padHints = true, -- MixKeyRow draws the gamepad's row too
 	})
 	-- on a phone the open panel covers the rail, which keeps only the DECKS disc (the panel's own, in its header)
 	local cover = if open and MixPanelFit.phone(size.X, display, rail) then D.EdgeDecks else nil
@@ -559,6 +661,12 @@ relayout = function()
 	view.layout(result)
 	input.setLayout(result)
 	input.setOpen(open)
+	local keys = result.elements[Element.KeyRow]
+	local tokens = if kind == InputKind.Gamepad then MixKeyHints.gamepad() else MixKeyHints.keyboard()
+	keyRow.show(if open and keys ~= nil then keys.rect else nil, tokens, 1) -- the key row is laid out in screen px
+	if confirm.isOpen() then
+		openConfirm() -- placed again over the panel where it now stands
+	end
 	local chatEntry = result.elements[Element.Chat]
 	chat.place(if open and chatEntry ~= nil then chatEntry.rect else nil, size)
 	local tabsDisc = result.elements[Element.DecksDisc] ~= nil
@@ -572,7 +680,7 @@ relayout = function()
 		end
 	end
 	-- last, as the presence attribute's change re-places every edge disc
-	local shown = ownsDeck() and not tabsDisc
+	local shown = hasPanel() and not tabsDisc
 	if shown ~= discShown then
 		discShown = shown
 		placeDisc()
@@ -587,15 +695,23 @@ local function decode(config: Instance)
 		warnOnce(`the state could not be read: {reason}`)
 		return
 	end
-	local wasOwner = ownsDeck()
+	local had = hasPanel()
 	state = decoded
 	readFlags(config)
-	local owns = ownsDeck()
-	edge.owned(owns) -- taking a deck opens the panel and losing it closes it, each re-laying it out
-	if owns ~= wasOwner or edge.isOpen() ~= open then
+	local has = hasPanel()
+	edge.owned(has) -- taking a deck opens the panel and losing it (past a taken handover) closes it, each re-laying it out
+	refreshAccess()
+	if has ~= had or edge.isOpen() ~= open then
 		relayout()
 	end
 end
+
+-- the line's state for the player: a taken handover keeps the panel, read-only, until the line clocks them out
+scope:add(player:GetAttributeChangedSignal(MixLineNames.Mine.State):Connect(function()
+	edge.owned(hasPanel())
+	refreshAccess()
+	relayout()
+end))
 
 whenChild(ReplicatedStorage, MixNames.State.Name, scope, function(config: Instance)
 	decode(config)

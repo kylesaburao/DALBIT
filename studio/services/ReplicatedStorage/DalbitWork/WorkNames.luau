@@ -128,6 +128,7 @@ local WorkNames = table.freeze({
 		Player = "Player_",
 		Class = "Class_",
 		Look = "Look_",
+		Lock = "Lock_",
 	}),
 })
 

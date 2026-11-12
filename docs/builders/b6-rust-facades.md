@@ -153,6 +153,7 @@ room tones at x0.5 Neon; TowerWater's Reflectance 0.3; SKY GATE's 44 seal with 1
 - G5 lifts (above), and the lifts' own suites at its landing.
 - Deploy tooling (the spec copied above, "Moved from b5"): the Studio deploy driver and the generated expected diff.
 - Next pass: the lobby halls' fit-out the study doesn't draw (reception, seating, sign, planters), built fresh (brief 64 item 27: today's lobby rows are not re-laid).
+- Next pass: run towers.walks, towers.guards and towers.interface-parity in `towers --check` (not run at the turn; the turn's Play walks the halls and rides each tower's lifts).
 - Next pass: Model.LevelOfDetail for detail elements (dropped from the turn: no Model.LevelOfDetail in the pinned definitions, so no cast; the nonatomic stream stays).
 - Folders and Models (D1, Luau): `SeoulBuild` Folders, the audit's list (`docs/detail-notes/64/luau-folder-audit.md`),
   `SeoulRows` reading the new stream and LOD column.

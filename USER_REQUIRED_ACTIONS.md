@@ -53,6 +53,10 @@ Brief 61 (monetization), everything at once (the user: one request when every ba
    group, names exactly as in each folder's `upload_list.md`; images need their Image ids, not Decal ids. Fill the id
    column of each `upload_list.md` (or `.tsv`); files under "Already uploaded" are in an earlier folder, upload once.
 
+5. **MOON coin icon** (brief 61 item 171): upload `/Users/kyle/Documents/MOONLIGHT/uploads/MoonCoin/MoonCoin.png` as an image
+   named MoonCoin and send its id. It is white with the shape in its alpha, so some viewers show it as a white square.
+   Until the id is set, amounts keep the word MOON.
+
 ## Coming (not ready yet)
 
 - Brief 61 icons for every pass and product: once a test place is open for the renders.

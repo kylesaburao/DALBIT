@@ -27,8 +27,6 @@ pub const TRUSSES: &str = "trusses";
 pub const BAND: &str = "band";
 /// `roof.tower.<T>`.
 pub const TOWER: &str = "tower";
-/// `roof.fin.<T>`.
-pub const FIN: &str = "fin";
 /// `roof.slot.<T>`.
 pub const SLOT: &str = "slot";
 /// `roof.keepoff.<T>`.
@@ -83,8 +81,6 @@ pub const SKIN_CROWN: &str = "skin_crown";
 pub const DECK_COVER: &str = "deck_cover";
 /// `roof.deck_run.l<k>.p<pass>.b<bay:03>`.
 pub const DECK_RUN: &str = "deck_run";
-/// `roof.curb.<T>`.
-pub const CURB: &str = "curb";
 /// `roof.contacts.<n>`.
 pub const CONTACTS: &str = "contacts";
 /// `roof.check.<id>.<element>` and `roof.check.<id>.main`.
@@ -108,12 +104,11 @@ const fn kind(name: &'static str, layer: Layer, key: &'static str) -> Kind {
 }
 
 /// Every Roof kind, in section 5's order.
-pub const KINDS: [Kind; 36] = [
+pub const KINDS: [Kind; 34] = [
     kind(PEERS, Layer::Interface, "<Section>"),
     kind(TRUSSES, Layer::Primary, "main"),
     kind(BAND, Layer::Primary, "main"),
     kind(TOWER, Layer::Primary, "<T>"),
-    kind(FIN, Layer::Primary, "<T>"),
     kind(SLOT, Layer::Primary, "<T>"),
     kind(KEEPOFF, Layer::Primary, "<T>"),
     kind(SEAT, Layer::Primary, "<T>"),
@@ -141,7 +136,6 @@ pub const KINDS: [Kind; 36] = [
     kind(SKIN_CROWN, Layer::Fill, "main"),
     kind(DECK_COVER, Layer::Fill, "l<k>"),
     kind(DECK_RUN, Layer::Fill, "l<k>.p<pass>.b<bay:03>"),
-    kind(CURB, Layer::Fill, "<T>"),
     kind(CONTACTS, Layer::Check, "<n>"),
     kind(CHECK, Layer::Check, "<id>.<element> | <id>.main"),
     kind(FORKS, Layer::Check, "main"),

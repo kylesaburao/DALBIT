@@ -19,7 +19,9 @@
 -- (that measured one, else the rule's) is the LocalPlayer attribute Kit.Display.EdgeJumpAttribute, a Rect in absolute
 -- GUI px, which the right-edge discs stand over (EdgeSlot); nil off touch. A tap turns sprint on or off as a held Shift
 -- does, by the same start and stop and the same seated rule; a respawn turns it off. Hidden on keyboards, mice and
--- gamepads; hiding it turns its sprint off. Photo mode (Kit.PhotoMode.Attribute) turning off puts it back as the last
+-- gamepads, and while a panel covers the rail (Kit.Display.EdgeCoverAttribute) or the hall DJ panel is open (Kit.Display.EdgeOpenAttribute
+-- names Kit.Display.EdgeDecks), so nothing overlaps it (EdgeSlot.clear; brief 61 items 155.2 and 158); hiding it turns its sprint
+-- off. Photo mode (Kit.PhotoMode.Attribute) turning off puts it back as the last
 -- input says. The screen and its touch are HudViewport's (Studio's phone override).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Sprint. Mirror of
 -- studio/player/client/Sprint.client.luau in the project folder.
@@ -150,6 +152,9 @@ local HudViewport = require("./HudViewport")
 local SettingsRules = require("./SettingsRules")
 local EdgeSlot = require("./EdgeSlot")
 local JUMP: string = Kit.Display.EdgeJumpAttribute -- the LocalPlayer's: the jump button's box while touch shows
+local COVER: string = Kit.Display.EdgeCoverAttribute -- the LocalPlayer's: the disc a panel covering the rail keeps
+local OPEN: string = Kit.Display.EdgeOpenAttribute -- the LocalPlayer's: the edge panel open
+local DECKS: string = Kit.Display.EdgeDecks -- the hall DJ panel's name among the edge panels
 -- Roblox's small-screen jump button, where there is none to measure (Kit.Player's, published on the Config)
 local JUMP_RULE: EdgeSlot.JumpRule = {
 	SprintJumpSize = cfg(ATTR.SprintJumpSize),
@@ -225,21 +230,23 @@ local function place()
 	disc.root.Position = UDim2.fromOffset(right - size * cfg(ATTR.SprintDiscGap), middle)
 end
 
--- shown on a touch screen while the last input is a touch; hiding it turns its sprint off, so no sprint stays on
+-- shown on a touch screen while the last input is a touch and EdgeSlot.clear allows; hiding it turns its sprint off, so no sprint stays on
 -- without its disc to turn it off
 local function visible()
 	local touching = HudViewport.touch(
 		UserInputService.TouchEnabled and UserInputService:GetLastInputType() == Enum.UserInputType.Touch
 	)
+	local shown = touching
+		and EdgeSlot.clear(NAMES.Gui.Disc, player:GetAttribute(COVER), player:GetAttribute(OPEN), DECKS)
 	if touching then
-		place()
+		place() -- the jump button's box stays published while the disc hides: the rail stands over the jump button
 	else
 		player:SetAttribute(JUMP, nil) -- off touch: the edge discs stand on the screen's middle again
-		if releaseTouch ~= nil then
-			releaseTouch()
-		end
 	end
-	gui.Enabled = touching
+	if not shown and releaseTouch ~= nil then
+		releaseTouch()
+	end
+	gui.Enabled = shown
 end
 local playerGui = player:WaitForChild(ROBLOX.PlayerGui)
 gui.Parent = playerGui
@@ -252,6 +259,8 @@ table.insert(scriptConnections, gui:GetPropertyChangedSignal("AbsoluteSize"):Con
 -- photo mode turns every HUD off and back on as it found them: when it ends, the disc is put back as the last input
 -- says (it may have changed meanwhile)
 table.insert(scriptConnections, player:GetAttributeChangedSignal(PHOTO):Connect(visible))
+table.insert(scriptConnections, player:GetAttributeChangedSignal(COVER):Connect(visible))
+table.insert(scriptConnections, player:GetAttributeChangedSignal(OPEN):Connect(visible))
 table.insert(
 	scriptConnections,
 	playerGui.DescendantAdded:Connect(function(inst)
