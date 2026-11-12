@@ -6,7 +6,8 @@
 --   track, MoonLook.track, NEW on a slot with a new item), the grid (MoonScroller: each slot's heading, its word on the
 --   TITLE tier with its count TAG at the right, then its cards two across, MoonCard with the item's preview in its
 --   picture, moving while hovered) and the pane (MoonPane). A tap on a card picks it (its ring lit) and shows it in the
---   pane; a slot in the index scrolls the grid to its heading.
+--   pane; a slot in the index scrolls the grid to its heading. The index lane fades into the glass at its bottom while
+--   more slots lie under it, and the compact slot strip at its ends (MoonFade).
 --   Compact (phone and tablet): the slot words in a horizontal track over the grid of tiles (MoonCard.tile, two across);
 --   a tap opens the item full width, its preview on top with BACK (TERTIARY) inside it (the pane); BACK returns to the
 --   grid. In the Tablet's room (MoonPaneCompact.room) the open item's slot stays under it: its heading and its tiles.
@@ -33,6 +34,7 @@ local SayOnce = require("../DalbitShared/SayOnce")
 
 local HudText = require("./HudText")
 local MoonCard = require("./MoonCard")
+local MoonFade = require("./MoonFade")
 local MoonHudState = require("./MoonHudState")
 local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
@@ -262,10 +264,23 @@ local function showSlot(l: Lanes, index: number)
 	MoonScroll.toRow(l.grid :: MoonScroller.Scroller, l.gridHeights, l.draw.V.CardGap, row)
 end
 
--- the slot words as a selection track: vertical in the index lane, across over the compact grid
-local function slotTrack(l: Lanes, parent: Frame, selected: number?, vertical: boolean): MoonScroller.Scroller?
+-- the slot words as a selection track: vertical in the index lane with the glass fade at its bottom, across over the
+-- compact grid with the fades at its ends (MoonFade, BC-MOON-18; their connections held for tab box b)
+local function slotTrack(
+	l: Lanes,
+	b: Frame,
+	parent: Frame,
+	selected: number?,
+	vertical: boolean
+): MoonScroller.Scroller?
 	local labels, pills = MoonShopRules.index(l.list)
 	local draw = l.draw
+	local V, D = draw.V, draw.D
+	local function hold(connections: { RBXScriptConnection })
+		for _, c in connections do
+			draw.look.connect(b, c)
+		end
+	end
 	local function build(into: Instance)
 		draw.look.track(into, labels, {
 			vertical = vertical,
@@ -277,6 +292,8 @@ local function slotTrack(l: Lanes, parent: Frame, selected: number?, vertical: b
 		})
 	end
 	if not vertical then
+		local holder = clearFrame()
+		holder.Size = UDim2.new(1, 0, 0, (MoonShopRules.strip(D)))
 		local strip = Instance.new("ScrollingFrame")
 		strip.BackgroundTransparency = CLEAR
 		strip.BorderSizePixel = 0
@@ -284,13 +301,17 @@ local function slotTrack(l: Lanes, parent: Frame, selected: number?, vertical: b
 		strip.ScrollingDirection = Enum.ScrollingDirection.X
 		strip.AutomaticCanvasSize = Enum.AutomaticSize.X
 		strip.CanvasSize = UDim2.new()
-		strip.Size = UDim2.new(1, 0, 0, (MoonShopRules.strip(draw.D)))
-		draw.look.place(strip, parent)
+		strip.Size = UDim2.fromScale(1, 1)
+		strip.Parent = holder
+		draw.look.place(holder, parent)
 		build(strip)
+		hold(MoonFade.ends(holder, strip, V.StripFade, D.TrackPadding, D))
 		return nil
 	end
-	local height = #labels * draw.D.TargetHeight
-	return MoonScroller.new(parent, { rows = { { height = height, build = build } }, V = draw.V, flush = true })
+	local height = #labels * D.TargetHeight
+	local scroller = MoonScroller.new(parent, { rows = { { height = height, build = build } }, V = V, flush = true })
+	hold(MoonFade.bottom(parent, scroller.frame, V.IndexFade, V.ScrollLane, D))
+	return scroller
 end
 
 -- the first scroll: a shop request's row (the request then ends), else the shown slot's heading
@@ -341,7 +362,7 @@ local function wide(l: Lanes, b: Frame, root: Frame, slot: number?)
 	local indexLane, gridLane, paneLane = lane(root, cols.index), lane(root, cols.grid), lane(root, cols.pane)
 	indexLane.LayoutOrder, gridLane.LayoutOrder, paneLane.LayoutOrder = 1, 2, 3
 	l.paneLane = paneLane
-	local index = slotTrack(l, indexLane, slot, true)
+	local index = slotTrack(l, b, indexLane, slot, true)
 	local g = grid(l, gridLane, false)
 	onClear(b, l.draw, l.pane, if index ~= nil then { index, g } else { g })
 	-- the request's row before the pick, which ends the request (MoonHudState.pickItem)
@@ -399,7 +420,7 @@ local function compactView(l: Lanes, b: Frame, root: Frame, slot: number?)
 		end
 		return
 	end
-	slotTrack(l, root, slot, false)
+	slotTrack(l, b, root, slot, false)
 	local gridLane = clearFrame()
 	local _, taken = MoonShopRules.strip(draw.D)
 	gridLane.Size = UDim2.new(1, 0, 1, -taken) -- under the strip, so the last row scrolls into view

@@ -6553,7 +6553,11 @@ OWNED         The items the player may use by slot (owned, the VIP set
               MoonOwnedTab.sizingNow). Compact item tiles are
               CompactCardHeight (84) tall; SHOP and OWNED's grids keep a
               CardGap spacer before each heading after the first (24 px
-              from a section's last cards to the next heading).
+              from a section's last cards to the next heading). The slot
+              index lane fades into the glass over its bottom IndexFade
+              (48 px) while more slots lie under it, the compact slot
+              strip over its ends StripFade (40 px) while more lies past
+              them (MoonFade, MoonParts.fades; BC-MOON-18).
 STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
               MoonStoreTab, MoonStoreRules; Kit.Store): PASSES (VIP, DOUBLE
               MOON, GIFT PASS, PHOTO EXTRAS, BARTENDER, CHEF, DJ in

@@ -36,6 +36,9 @@
 --   MoonParts.follow(top, height, scroll, window, canvas, pad) -> scroll   the least scroll that shows a child `top` to
 --                             `top + height` with `pad` to spare above and below (its focus ring), within 0..canvas -
 --                             window; a child taller than the window shows its top
+--   MoonParts.fades(position, canvas, window) -> (start, finish)   a scroller's fades (BC-MOON-18): the start one while
+--                             it is scrolled past its start, the end one while more of the canvas lies past the window,
+--                             each within half a px
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonParts. Mirror of studio/player/client/MoonParts.luau in the
 -- project folder.
 
@@ -183,6 +186,13 @@ function MoonParts.inView(
 		return 1, 0
 	end
 	return math.max(1, first - ahead), math.min(#tops, last + ahead)
+end
+
+-- how far past an edge the canvas must reach before its fade shows: under half a px is a rounding of the layout
+local FADE_SLACK = 0.5
+
+function MoonParts.fades(position: number, canvas: number, window: number): (boolean, boolean)
+	return position > FADE_SLACK, position + window < canvas - FADE_SLACK
 end
 
 function MoonParts.follow(
