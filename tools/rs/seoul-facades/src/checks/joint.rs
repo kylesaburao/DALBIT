@@ -1,7 +1,8 @@
 //! The junction seat's and the hall's checks (brief 64 items 30.1 and 34, review finding 6):
 //!
 //! - `towers.joint-floor`: every sample the ground level takes over the passage's floor, from the drum seam to the
-//!   hall's floor ([`JointData::passage`]), stands on a part's top at the street;
+//!   hall's floor ([`JointData::passage`]), stands on a part's top at the street (within a walker's riser under it, as
+//!   the walks read a floor: a top stepped back by the coplanar set-back is the same floor);
 //! - `towers.route-exit-hall` and `towers.route-street-hall`: the ground level's primary walks (from each Stadium exit
 //!   through its tower door, and from the street through the entrance's cut, to the lift hall's mouth) flood through,
 //!   at their width, over the ground level's floors among its rows, its study walls and the interface band's rows
@@ -14,6 +15,7 @@ use ::checks::Outcome;
 use geom::{Vec2, Vec3};
 
 use crate::checks::{check_id, element, tower_element};
+use crate::game::ground::check::RISER;
 use crate::game::park::lobby::names::name;
 use crate::keep::Result;
 use crate::lower::PartRow;
@@ -86,7 +88,7 @@ pub fn joint_floor(tower: TowerKey, data: &JointData, rows: &[&PartRow]) -> Resu
     let floors: Vec<Vec<Vec2>> = rows
         .iter()
         .map(|r| top_face(r))
-        .filter(|(face, top)| face.len() >= 3 && top.abs() <= LEVEL)
+        .filter(|(face, top)| face.len() >= 3 && *top <= LEVEL && *top >= -RISER)
         .map(|(face, _)| face)
         .collect();
     let holes: Vec<Vec2> = data

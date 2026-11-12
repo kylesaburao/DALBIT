@@ -131,8 +131,8 @@ pub struct Stage2<'a> {
     pub routes: bool,
 }
 
-/// The junction seat's and the hall's check data: the passage floor's samples, the named rows of `out` (the tower's
-/// rows), and, when [`Stage2::routes`] asks, the primary walks (each Stadium exit's and the street's) flooded over the
+/// The junction seat's and the hall's check data: the passage floor's samples, the named rows of `out` (the ground
+/// level's rows, as it names them), and, when [`Stage2::routes`] asks, the primary walks (each Stadium exit's and the street's) flooded over the
 /// ground level with the interface band's rows among its obstacles.
 fn joint_data(ground: &Ground, inputs: &Stage2<'_>, out: &GameOut) -> Result<JointData> {
     let named = out
@@ -256,7 +256,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
     let intrusions = intrusions(&ground, &went, &|tag| map.element_of(tag))?;
     let openings = openings::of_changes(&ground.changes);
     let doors = openings::doors_of_changes(&ground.changes)?;
-    let joint = joint_data(&ground, inputs, &out)?;
+    let joint = joint_data(&ground, inputs, &ground.out)?;
     let mut lifts = Vec::new();
     for r in &ground.lifts {
         let names = StopNames {

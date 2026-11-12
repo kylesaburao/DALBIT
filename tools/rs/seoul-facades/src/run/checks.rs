@@ -84,19 +84,35 @@ pub const PARTIAL: [(&str, &str); 1] = [(
      the highest roof seat row's top, not the roof's seat deck line (seoul_roof_geom.Seat.deck_z)",
 )];
 
-/// The joint spans (b6's ruling on brief 64 item 30.1): each tower's joint block's two drum-side corners (the spec's
-/// `STADIUM.joints`, b5's joint blocks) bound the span's bearings about the drum's centre (`STADIUM.root`); its wall
-/// from the street to the span's head (`STADIUM.jointHead`, b5's `JOINT_HEAD`) is the glazed closure's outer face
-/// (`STADIUM.closure`, the drum seam), as the spec's own stadium draws it.
+/// The joint spans (b6's ruling on brief 64 item 30.1): each tower's joint block (the spec's `STADIUM.joints`, b5's
+/// joint blocks) bounds the span's bearings about the drum's centre (`STADIUM.root`) where its two sides cross the drum
+/// seam (the glazed closure's outer face, `STADIUM.closure`), each side running from a drum-side corner to the tower
+/// corner beside it; its wall from the street to the span's head (`STADIUM.jointHead`, b5's `JOINT_HEAD`) is that
+/// face, as the spec's own stadium draws it.
 pub fn joint_spans(data: &SiteData) -> Result<Vec<JointSpan>> {
     let g = &data.stadium;
     let root = Vec2::new(g.root[0], g.root[1]);
     let seam = g.closure.r + g.closure.t / HALF;
     let mut out = Vec::new();
     for corners in g.joints.values() {
-        let mut near: Vec<Vec2> = corners.iter().map(|c| Vec2::new(c[0], c[1])).collect();
-        near.sort_by(|a, b| (*a - root).length().total_cmp(&(*b - root).length()));
-        let [a, b] = [near.first(), near.get(1)].map(|p| p.map(|p| (p.y - root.y).atan2(p.x - root.x)));
+        let pts: Vec<Vec2> = corners.iter().map(|c| Vec2::new(c[0], c[1])).collect();
+        let n = pts.len();
+        let dist = |p: Vec2| (p - root).length();
+        let mut order: Vec<usize> = (0..n).collect();
+        order.sort_by(|a, b| dist(pts[*a]).total_cmp(&dist(pts[*b])));
+        // Each drum-side corner's side: toward its farther neighbour, crossed with the seam.
+        let crossing = |i: usize| {
+            let (prev, next) = (pts[(i + n - 1) % n], pts[(i + 1) % n]);
+            let far = if dist(prev) > dist(next) { prev } else { next };
+            let (c, e) = (pts[i], far - pts[i]);
+            let (o, aa) = (c - root, e.dot(e));
+            let bb = 2.0 * o.dot(e);
+            let cc = o.dot(o) - seam * seam;
+            let t = (-bb + (bb * bb - 4.0 * aa * cc).max(0.0).sqrt()) / (2.0 * aa);
+            let p = c + e * t;
+            (p.y - root.y).atan2(p.x - root.x)
+        };
+        let [a, b] = [order.first(), order.get(1)].map(|i| i.map(|i| crossing(*i)));
         let (Some(a), Some(b)) = (a, b) else {
             return Err(RunError::Value("a joint block with under two corners".to_owned()));
         };
