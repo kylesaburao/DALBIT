@@ -2,8 +2,10 @@
 //! index into one Strings list interned in the Python's order (each model's name, stream and pivotAttr, its
 //! levelOfDetail when it sets one, then its attrs' names and string values, then its tags; then Parts, Meta and the
 //! per-part keys in `KEYS` order, each row's string cells left to right), each boolean 0 or 1, each reference its
-//! global index. A Models row ends with the levelOfDetail cell only when its model sets one, so a model without one
-//! is the Python's row.
+//! global index. A Models row ends with the levelOfDetail cell only when its model sets one or a world pivot (the
+//! cell `NO_STRING` when it sets no level), then the world pivot's six cells when it sets one, so a model with
+//! neither is the Python's row. An attribute is its kind cell and its value cells: one for a number, string or
+//! boolean (the Python's kinds), six for a CFrame, three for a Color3.
 
 use geom::Milli;
 use luaupage::{ElementSpan, Number, Row as PageRow, StringPool};
@@ -12,8 +14,8 @@ use crate::assemble::number::Numbering;
 use crate::element::ElementRows;
 use crate::error::Result;
 use crate::rows::names::{
-    ATTR_KIND_BOOLEAN, ATTR_KIND_NUMBER, ATTR_KIND_STRING, BOOL_FALSE, BOOL_TRUE, ENCODED_KEYS, KEY_META,
-    KEY_MODEL_ATTRS, KEY_MODEL_TAGS, KEY_MODELS, KEY_PARTS, PIVOT_LEN,
+    BOOL_FALSE, BOOL_TRUE, ENCODED_KEYS, KEY_META, KEY_MODEL_ATTRS, KEY_MODEL_TAGS, KEY_MODELS, KEY_PARTS, NO_STRING,
+    PIVOT_LEN,
 };
 use crate::rows::{AttrValue, Cell, Col, RowKey, Target};
 
@@ -70,13 +72,21 @@ fn lat(m: Milli) -> Number {
     Number::Lattice(m)
 }
 
-/// An attribute value's (kind, value) cells.
-fn attr_cells(strings: &mut StringPool, v: &AttrValue) -> Result<[Number; 2]> {
-    Ok(match v {
-        AttrValue::Bool(b) => [int(ATTR_KIND_BOOLEAN)?, int(if *b { BOOL_TRUE } else { BOOL_FALSE })?],
-        AttrValue::Str(s) => [int(ATTR_KIND_STRING)?, strings.cell(s)?],
-        AttrValue::Number(m) => [int(ATTR_KIND_NUMBER)?, lat(*m)],
-    })
+/// An attribute value's cells: its kind, then its value (one cell; a CFrame's six, a Color3's three).
+fn attr_cells(strings: &mut StringPool, v: &AttrValue) -> Result<Vec<Number>> {
+    let mut out = vec![int(v.kind())?];
+    match v {
+        AttrValue::Bool(b) => out.push(int(if *b { BOOL_TRUE } else { BOOL_FALSE })?),
+        AttrValue::Str(s) => out.push(strings.cell(s)?),
+        AttrValue::Number(m) => out.push(lat(*m)),
+        AttrValue::CFrame(f) => out.extend(f.0.iter().map(|m| lat(*m))),
+        AttrValue::Color3(rgb) => {
+            for c in rgb {
+                out.push(int(*c)?);
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// Encodes numbered elements (module doc).
@@ -110,8 +120,16 @@ pub fn encode(elements: &[ElementRows], n: &Numbering) -> Result<Encoded> {
                     row.extend(std::iter::repeat_n(lat(Milli(0)), PIVOT_LEN));
                 }
             }
-            if let Some(level) = m.level_of_detail {
-                row.push(strings.cell(level.name())?);
+            match (m.level_of_detail, &m.world_pivot) {
+                (level, Some(pivot)) => {
+                    row.push(match level {
+                        Some(l) => strings.cell(l.name())?,
+                        None => int(NO_STRING)?,
+                    });
+                    row.extend(pivot.0.iter().map(|v| lat(*v)));
+                }
+                (Some(level), None) => row.push(strings.cell(level.name())?),
+                (None, None) => {}
             }
             models.rows.push(row);
             for (k, v) in &m.attrs {

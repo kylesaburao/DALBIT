@@ -181,6 +181,20 @@ pub const ATTR_KIND_NUMBER: i64 = 1;
 pub const ATTR_KIND_STRING: i64 = 2;
 /// `ATTR_KIND_BOOLEAN`: its value is 0 or 1.
 pub const ATTR_KIND_BOOLEAN: i64 = 3;
+/// A CFrame: its value is [`PIVOT_LEN`] cells {x, y, z, yaw, pitch, roll}. Rust only (the Python pages never write it).
+pub const ATTR_KIND_CFRAME: i64 = 4;
+/// A Color3: its value is [`COLOR3_LEN`] cells {r, g, b}, each a whole number from 0 to 255. Rust only.
+pub const ATTR_KIND_COLOR3: i64 = 5;
+/// A Color3 value's cells.
+pub const COLOR3_LEN: usize = 3;
+/// The value cells of the one-cell kinds (number, string and boolean).
+pub const ATTR_SCALAR_LEN: usize = 1;
+
+/// The Models columns after [`MODEL_COLUMN_LEVEL_OF_DETAIL`], optional: a row holds them only when its model sets a
+/// world pivot (Roblox's `Model.WorldPivot`, the CFrame {x, y, z, yaw, pitch, roll}), and such a row holds the
+/// levelOfDetail cell too, [`NO_STRING`] when the model sets no level of detail. Rust only (the Python pages never
+/// write them).
+pub const MODEL_COLUMNS_WORLD_PIVOT: [&str; PIVOT_LEN] = ["wx", "wy", "wz", "wyaw", "wpitch", "wroll"];
 
 /// `ATTR_SHOW_DOMAIN`: mirrors SeoulNames.Attr.ShowDomain (a lit strip's show domain).
 pub const ATTR_SHOW_DOMAIN: &str = "ShowDomain";
