@@ -1,8 +1,8 @@
-"""Main's known red suites, read-only from the Rust run_suites' result cache (tools/rs/suites/src/record.rs and
+"""Main's known red suites, read-only from the Rust run_suites' FAIL store (tools/rs/suites/src/record/fails.rs and
 hooks.rs, in the cache crate's entry files, tools/rs/cache/src):
-`<main checkout>/cache/run_suites/<item>.<fingerprint hex>.bin`, one entry per item (a put deletes the item's other
-entries), where the item is `<suite name>#<command hash>` %-escaped, and the file is ENTRY_MAGIC, the payload's
-length (u64, little-endian) and its sha256, then the payload:
+`<main checkout>/cache/run_suites_fails/<item>.<fingerprint hex>.bin`, one entry per suite and key, where the item is
+`<suite name>#<command hash>#<key hash>` %-escaped (each hash SHORT_HEX_LEN hex digits) and the fingerprint is the
+key, and the file is ENTRY_MAGIC, the payload's length (u64, little-endian) and its sha256, then the payload:
 
     run_suites result 1
     outcome fail
@@ -11,14 +11,15 @@ length (u64, little-endian) and its sha256, then the payload:
     lines <n>
     <n lines>
 
-latest(entries)  suite name -> {sha, outcome, at} from each suite's newest entry by mtime (two items share a name when
-    the suite's command changed), given [(file name, mtime, bytes)]; entries that don't decode are counted, never read.
-red(latest, on_main)  [{name, sha, at}] by name: the suites whose newest record is a FAIL with a sha on_main accepts.
-Reader(folder).scan()  the folder's latest() and skipped file names, rescanned only when the folder's mtime changes; it
-    never writes. A missing folder is no records.
+records(entries)  [{name, sha, outcome, at}], one per entry, given [(file name, mtime, bytes)], and the skipped file
+    names: entries that don't decode are counted, never read.
+red(records, on_main)  [{name, sha, at}] by name: each suite's newest FAIL (by mtime) with a sha on_main accepts.
+Reader(folder).scan()  the folder's records() and skipped file names, rescanned only when the folder's mtime changes;
+    it never writes. A missing folder is no records.
 
-The list is what the cache can answer: a suite whose newest record is a pass, has no sha, or ran at a commit off main
-has no record left at a commit on main (the put deleted it), so it is not listed, whatever main's state. The constants
+run_suites writes a FAIL here at every key and never lets a FAIL off main replace one on main, so a branch's run at
+another key leaves main's FAIL listed; the store's bound keeps each suite's newest FAILs on main (ON_MAIN_KEEP in
+fails.rs). A FAIL stays listed until the bound drops it: a suite main has since fixed shows until then. The constants
 are the Rust ones (tests/test_knownred.py compares them with the sources).
 """
 from __future__ import annotations
@@ -28,13 +29,15 @@ import os
 import re
 
 CACHE_DIR = "cache"
-RESULTS_TOOL = "run_suites"
+FAILS_TOOL = "run_suites_fails"
 ENTRY_MAGIC = b"MLCACHE1"
 LENGTH_BYTES = 8
 FINGERPRINT_BYTES = 32
 HEADER_BYTES = len(ENTRY_MAGIC) + LENGTH_BYTES + FINGERPRINT_BYTES
 ENTRY_SUFFIX = ".bin"
 FINGERPRINT_HEX_LEN = 2 * FINGERPRINT_BYTES
+SHORT_HEX_LEN = 12
+SHORT_HEX = re.compile(r"[0-9a-f]{%d}\Z" % SHORT_HEX_LEN)
 ENTRY_NAME = re.compile(r"^(?P<item>.+)\.[0-9a-f]{%d}%s\Z" % (FINGERPRINT_HEX_LEN, re.escape(ENTRY_SUFFIX)))
 ESCAPE = "%"
 ESCAPED = re.compile(r"%([0-9a-f]{2})")
@@ -91,7 +94,8 @@ def record(body: bytes) -> dict | None:
 
 
 def suite_name(file_name: str) -> str | None:
-    """The suite an entry file is for: its item %-unescaped, cut at its last ITEM_JOIN; None for another file."""
+    """The suite an entry file is for: its item %-unescaped, cut before its command and key hashes (each after an
+    ITEM_JOIN); None for another file."""
     found = ENTRY_NAME.match(file_name)
     if found is None:
         return None
@@ -102,13 +106,16 @@ def suite_name(file_name: str) -> str | None:
         item = ESCAPED.sub(lambda m: chr(int(m.group(1), 16)), encoded).encode("latin-1").decode("utf-8")
     except (UnicodeEncodeError, UnicodeDecodeError):
         return None
-    name, sep, _ = item.rpartition(ITEM_JOIN)
-    return name if sep and name else None
+    rest, sep, key = item.rpartition(ITEM_JOIN)
+    name, sep2, command = rest.rpartition(ITEM_JOIN)
+    if not (sep and sep2 and name and SHORT_HEX.match(key) and SHORT_HEX.match(command)):
+        return None
+    return name
 
 
-def latest(entries: list) -> tuple:
-    """(suite name -> {sha, outcome, at}, the skipped file names) from [(file name, mtime, bytes)]."""
-    out: dict = {}
+def records(entries: list) -> tuple:
+    """([{name, sha, outcome, at}], the skipped file names) from [(file name, mtime, bytes)]."""
+    out = []
     skipped = []
     for file_name, mtime, data in entries:
         name = suite_name(file_name)
@@ -117,31 +124,35 @@ def latest(entries: list) -> tuple:
         if found is None:
             skipped.append(file_name)
             continue
-        if name not in out or mtime > out[name]["at"]:
-            out[name] = dict(found, at=mtime)
+        out.append(dict(found, name=name, at=mtime))
     return out, sorted(skipped)
 
 
-def red(records: dict, on_main) -> list:
-    return [{"name": name, "sha": r["sha"], "at": r["at"]} for name, r in sorted(records.items())
-            if r["outcome"] == OUTCOME_FAIL and r["sha"] and on_main(r["sha"])]
+def red(found: list, on_main) -> list:
+    newest: dict = {}
+    for r in found:
+        if r["outcome"] != OUTCOME_FAIL or not r["sha"] or not on_main(r["sha"]):
+            continue
+        if r["name"] not in newest or r["at"] > newest[r["name"]]["at"]:
+            newest[r["name"]] = r
+    return [{"name": name, "sha": r["sha"], "at": r["at"]} for name, r in sorted(newest.items())]
 
 
-def results_dir(main_root: str) -> str:
-    return os.path.join(main_root, CACHE_DIR, RESULTS_TOOL)
+def fails_dir(main_root: str) -> str:
+    return os.path.join(main_root, CACHE_DIR, FAILS_TOOL)
 
 
 class Reader:
     def __init__(self, folder: str) -> None:
         self.folder = folder
-        self._seen: tuple = (None, ({}, []))
+        self._seen: tuple = (None, ([], []))
 
     def scan(self) -> tuple:
-        """(latest records, skipped file names)."""
+        """(records, skipped file names)."""
         try:
             stamp = os.stat(self.folder).st_mtime_ns
         except FileNotFoundError:
-            return {}, []
+            return [], []
         if self._seen[0] == stamp:
             return self._seen[1]
         entries, unreadable = [], []
@@ -155,6 +166,6 @@ class Reader:
                 continue   # replaced since the listing
             except OSError:
                 unreadable.append(entry.name)
-        records, skipped = latest(entries)
-        self._seen = (stamp, (records, sorted(skipped + unreadable)))
+        found, skipped = records(entries)
+        self._seen = (stamp, (found, sorted(skipped + unreadable)))
         return self._seen[1]

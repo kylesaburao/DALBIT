@@ -8,7 +8,7 @@ Run statuses: a task whose run's status file names a dead pid with no done shows
 previous run's file at the same log, does not), the task's status is in the state for the page, a half-written status
 file is skipped and listed, and an untracked run that names its log with --log shows its status when the status's pid
 is the run's. Known red: a FAIL in
-the temp repo's cache/run_suites at a commit on main is listed in main's block, one at a commit off main is not.
+the temp repo's cache/run_suites_fails at a commit on main is listed in main's block, one at a commit off main is not.
 Run from the repo root: python3 tools/dash/tests/test_reconcile.py
 """
 from __future__ import annotations
@@ -253,12 +253,12 @@ class ServerReconcileTest(unittest.TestCase):
             f.write(text)
 
     def write_result(self, suite: str, outcome: str, sha: str) -> None:
-        folder = knownred.results_dir(self.root)
+        folder = knownred.fails_dir(self.root)
         os.makedirs(folder, exist_ok=True)
         body = f"{knownred.RECORD_HEADER}\noutcome {outcome}\nsha {sha}\nseconds 1.5\nlines 0\n".encode()
         data = (knownred.ENTRY_MAGIC + len(body).to_bytes(knownred.LENGTH_BYTES, "little")
                 + hashlib.sha256(body).digest() + body)
-        encoded = "".join(c if c in knownred.ITEM_CHARS else "%%%02x" % ord(c) for c in suite + "#000000000000")
+        encoded = "".join(c if c in knownred.ITEM_CHARS else "%%%02x" % ord(c) for c in suite + "#000000000000#000000000000")
         with open(os.path.join(folder, f"{encoded}.{'0' * knownred.FINGERPRINT_HEX_LEN}.bin"), "wb") as f:
             f.write(data)
 

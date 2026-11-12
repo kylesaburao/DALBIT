@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Main's known red suites from run_suites' result cache. Each test names the failure it catches:
-- the format constants equal the Rust ones (record.rs, hooks.rs, the cache crate's entry, name and store), so a
-  format change there fails here rather than being misread on the page;
+"""Main's known red suites from run_suites' FAIL store. Each test names the failure it catches:
+- the format constants equal the Rust ones (record.rs, fails.rs, hooks.rs, the cache crate's entry, name, store and
+  fingerprint), so a format change there fails here rather than being misread on the page;
 - an entry built as the cache crate builds it decodes to its suite, outcome and sha; a wrong magic, length or digest,
-  a truncated file, a payload that is not a result, or a file name that is not an entry is skipped, never read;
-- each suite's newest entry decides (two items of one name), and only a FAIL with a sha on main is red: a pass, a FAIL
-  with no sha and a FAIL off main are not;
+  a truncated file, a payload that is not a result, or a file name that is not a FAIL store entry (a result store
+  name with one hash included) is skipped, never read;
+- each suite's newest FAIL on main is listed, whatever newer entries it has at other keys: a newer FAIL off main
+  (a branch's run) doesn't hide it, and a pass, a FAIL with no sha and a FAIL off main are not red;
 - a scan leaves the cache folder byte for byte as it was (the dashboard never writes cache/), and rescans once the
   folder changes;
-- entries the Rust run_suites wrote in the main checkout's cache/run_suites decode (it reads that live folder; a
+- entries the Rust run_suites wrote in the main checkout's cache/run_suites_fails decode (it reads that live folder; a
   single bad file there is reported, not failed; skipped when it has none).
 Run from the repo root: python3 tools/dash/tests/test_knownred.py
 """
@@ -27,11 +28,12 @@ import knownred as kr
 
 RS = os.path.join(os.path.dirname(dt.DASH), "rs")
 SOURCES = [os.path.join(RS, "suites", "src", "record.rs"), os.path.join(RS, "suites", "src", "hooks.rs"),
+           os.path.join(RS, "suites", "src", "record", "fails.rs"),
            os.path.join(RS, "suites", "src", "outcome.rs"),
            os.path.join(RS, "cache", "src", "entry.rs"), os.path.join(RS, "cache", "src", "name.rs"),
            os.path.join(RS, "cache", "src", "store.rs"), os.path.join(RS, "cache", "src", "fingerprint.rs")]
 STR_CONST = re.compile(r'(?:pub )?const (\w+): &str = "((?:[^"\\]|\\.)*)";')
-MIRRORED = {"RESULTS_TOOL": "RESULTS_TOOL", "RECORD_HEADER": "RECORD_HEADER", "FIELD_OUTCOME": "FIELD_OUTCOME",
+MIRRORED = {"FAILS_TOOL": "FAILS_TOOL", "RECORD_HEADER": "RECORD_HEADER", "FIELD_OUTCOME": "FIELD_OUTCOME",
             "FIELD_SHA": "FIELD_SHA", "FIELD_SECONDS": "FIELD_SECONDS", "FIELD_LINES": "FIELD_LINES",
             "NO_SHA": "NO_SHA", "ITEM_JOIN": "ITEM_JOIN", "ENTRY_SUFFIX": "ENTRY_SUFFIX", "ITEM_CHARS": "ITEM_CHARS",
             "CACHE_DIR": "CACHE_DIR"}
@@ -59,8 +61,8 @@ def result(outcome: str, sha: str | None, lines: tuple = ("FAIL a (exit 1)",)) -
     return ("\n".join(body) + "\n").encode()
 
 
-def name(suite: str, command_hash: str = "267d9b71e567") -> str:
-    encoded = "".join(c if c in kr.ITEM_CHARS else "%%%02x" % ord(c) for c in f"{suite}#{command_hash}")
+def name(suite: str, command_hash: str = "267d9b71e567", key_hash: str = "0123456789ab") -> str:
+    encoded = "".join(c if c in kr.ITEM_CHARS else "%%%02x" % ord(c) for c in f"{suite}#{command_hash}#{key_hash}")
     return f"{encoded}.{FP}{kr.ENTRY_SUFFIX}"
 
 
@@ -74,6 +76,7 @@ class FormatTest(unittest.TestCase):
         self.assertEqual(kr.ENTRY_MAGIC, b"MLCACHE1")
         self.assertIn(f"const LENGTH_BYTES: usize = {kr.LENGTH_BYTES};", text)
         self.assertIn(f"pub const FINGERPRINT_BYTES: usize = {kr.FINGERPRINT_BYTES};", text)
+        self.assertIn(f"pub const SHORT_HEX_LEN: usize = {kr.SHORT_HEX_LEN};", text)
         self.assertIn("const ESCAPE: char = '%';", text)
         self.assertIn('pub const MAIN_REF: &str = "main";', text)
         self.assertEqual(re.findall(r'Self::\w+ => "(\w+)",', text), list(kr.OUTCOMES))
@@ -94,32 +97,38 @@ class FormatTest(unittest.TestCase):
     def test_names(self) -> None:
         self.assertEqual(kr.suite_name(name("club/tests/b2b.luau")), "club/tests/b2b.luau")
         self.assertEqual(kr.suite_name(name("a#b")), "a#b")
-        for bad in (name("x") + ".tmp", "x.bin", f"x%2.{FP}.bin", f"X%23y.{FP}.bin", f"%23y.{FP}.bin"):
+        self.assertEqual(kr.suite_name(name("a#b", key_hash="ffffffffffff")), "a#b")
+        result_store = name("x")[:-len(f"%23{'0123456789ab'}.{FP}.bin")] + f".{FP}.bin"
+        for bad in (name("x") + ".tmp", "x.bin", f"x%2.{FP}.bin", f"X%23y.{FP}.bin", f"%23y.{FP}.bin", result_store,
+                    name("x", key_hash="0123"), name("x", command_hash="ABCDEF012345")):
             self.assertIsNone(kr.suite_name(bad), bad)
 
 
 class RedTest(unittest.TestCase):
-    def test_latest_and_red(self) -> None:
+    def test_records_and_red(self) -> None:
+        sha_older = "3" * 40
+        off_main = "2" * 40
         entries = [
-            (name("a"), 10.0, entry(result("fail", SHA_MAIN))),
+            (name("a"), 10.0, entry(result("fail", sha_older))),
+            (name("a", key_hash="00000000000a"), 20.0, entry(result("fail", SHA_MAIN))),    # main's newer key
             (name("b"), 10.0, entry(result("fail", SHA_MAIN))),
-            (name("b", "000000000000"), 20.0, entry(result("pass", SHA_MAIN))),   # b's command changed; it passes
-            (name("c"), 10.0, entry(result("fail", "2" * 40))),                      # off main
-            (name("d"), 10.0, entry(result("fail", None))),                          # files not as a commit has them
+            (name("b", key_hash="00000000000b"), 30.0, entry(result("fail", off_main))),    # a branch's run
+            (name("c"), 10.0, entry(result("fail", off_main))),
+            (name("d"), 10.0, entry(result("fail", None))),                                # files not as a commit has
             (name("e"), 10.0, entry(result("pass", SHA_MAIN))),
-            (name("f"), 10.0, entry(result("fail", SHA_MAIN))[:-1]),                  # half written
+            (name("f"), 10.0, entry(result("fail", SHA_MAIN))[:-1]),                       # half written
         ]
-        records, skipped = kr.latest(entries)
+        records, skipped = kr.records(entries)
         self.assertEqual(skipped, [name("f")])
-        self.assertEqual(sorted(records), ["a", "b", "c", "d", "e"])
-        got = kr.red(records, lambda sha: sha == SHA_MAIN)
-        self.assertEqual(got, [{"name": "a", "sha": SHA_MAIN, "at": 10.0}])
+        self.assertEqual(sorted(r["name"] for r in records), ["a", "a", "b", "b", "c", "d", "e"])
+        got = kr.red(records, lambda sha: sha in (SHA_MAIN, sha_older))
+        self.assertEqual(got, [{"name": "a", "sha": SHA_MAIN, "at": 20.0}, {"name": "b", "sha": SHA_MAIN, "at": 10.0}])
 
     def test_scan_never_writes(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
-            folder = kr.results_dir(temp)
+            folder = kr.fails_dir(temp)
             reader = kr.Reader(folder)
-            self.assertEqual(reader.scan(), ({}, []))
+            self.assertEqual(reader.scan(), ([], []))
             self.assertFalse(os.path.exists(os.path.join(temp, kr.CACHE_DIR)))
             os.makedirs(folder)
             files = {name("a"): entry(result("fail", SHA_MAIN)), name("a") + ".1.tmp": b"partial",
@@ -137,7 +146,7 @@ class RedTest(unittest.TestCase):
 
             before = (snapshot(), os.stat(folder).st_mtime_ns)
             records, skipped = reader.scan()
-            self.assertEqual((sorted(records), skipped), (["a"], [name("z")]))
+            self.assertEqual(([r["name"] for r in records], skipped), (["a"], [name("z")]))
             self.assertEqual((snapshot(), os.stat(folder).st_mtime_ns), before)
             os.remove(os.path.join(folder, name("z")))
             self.assertEqual(reader.scan()[1], [])
@@ -147,7 +156,7 @@ class RealCacheTest(unittest.TestCase):
     def test_main_checkout_entries_decode(self) -> None:
         common = subprocess.run(["git", "-C", dt.DASH, "rev-parse", "--path-format=absolute", "--git-common-dir"],
                                 capture_output=True, text=True, check=True).stdout.strip()
-        folder = kr.results_dir(os.path.dirname(common))
+        folder = kr.fails_dir(os.path.dirname(common))
         if not os.path.isdir(folder):
             self.skipTest(f"no {folder}")
         records, skipped = kr.Reader(folder).scan()

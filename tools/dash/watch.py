@@ -117,7 +117,7 @@ class Watch:
             return {"ref": None, "commits": [], "error": git_error, "red": [], "red_skipped": [], "red_error": None}
         main = dict(self.git.main_commits(), red=[], red_skipped=[], red_error=None)
         if self.red is None:
-            self.red = knownred.Reader(knownred.results_dir(os.path.dirname(self.git.common_dir)))
+            self.red = knownred.Reader(knownred.fails_dir(os.path.dirname(self.git.common_dir)))
         try:
             records, main["red_skipped"] = self.red.scan()
             main["red"] = knownred.red(records, lambda sha: self.git.on_main(sha, KNOWN_RED_REFS))
