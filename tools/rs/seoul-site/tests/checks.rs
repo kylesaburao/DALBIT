@@ -330,3 +330,41 @@ fn the_check_nodes_give_the_graph_free_outcomes() {
     }
     assert_eq!(got, outcomes());
 }
+
+#[test]
+fn the_page_precision_bounds_hold_only_their_rounding() {
+    let r = real();
+    let walk = r
+        .placed
+        .iter()
+        .find(|(id, _)| id.kind() == "walk" && id.key() == TowerKey::Gust.key())
+        .unwrap();
+    assert!(!fails("no_overlap_owners", &walk.0, &r.view, &r.placed));
+    // Gust's footprint moved a few lattice steps toward its walk: the flush parts now overlap it past the bound.
+    let k = r.view.towers.iter().position(|t| *t == TowerKey::Gust).unwrap();
+    let v = moved(|v| {
+        let part = &v.foundation_parts[k][0];
+        let c = seoul_site::primaries::view::poly_center(part);
+        let w = walk.1.rows.parts[26].centre_f64();
+        let d = geom::Vec2::new(w[0] - c.x, w[1] - c.y);
+        let step = d * (0.02 / d.length());
+        for p in &mut v.foundation_parts[k] {
+            p.iter_mut().for_each(|q| *q += step);
+        }
+    });
+    assert!(fails("no_overlap_owners", &walk.0, &v, &r.placed));
+    // The site walk on the TruckRamp's edge moved one DistrictPlan step into it.
+    let plate = seoul_site::primaries::plate::id().unwrap();
+    let v = moved(|v| {
+        let ramp = v.ramp;
+        let w = v
+            .facts
+            .district
+            .site_walks
+            .iter_mut()
+            .find(|w| (w[3] - ramp[1]).abs() < 0.01 && w[0] < ramp[2] && w[2] > ramp[0])
+            .unwrap();
+        w[3] += 0.01;
+    });
+    assert!(fails("plate_cuts_roads", &plate, &v, &r.placed));
+}
