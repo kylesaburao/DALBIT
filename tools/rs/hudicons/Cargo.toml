@@ -1,0 +1,15 @@
+[package]
+name = "hudicons"
+version = "0.1.0"
+description = "Generates studio/player/client/HudIconShapes.luau, the HUD icons as GUI shapes, from the HUD spec's ICONS."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+# CPython's math.radians (geom::pymath).
+geom = { path = "../geom" }
+# The path, number and viewBox patterns, as the spec's SVG text is read.
+regex = { workspace = true }
+
+[lints]
+workspace = true
