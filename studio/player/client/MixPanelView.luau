@@ -4,21 +4,21 @@
 -- MixPanelLayout and MixPanelInputRules, every look value Kit.Display's through HudLook and every text HudText's.
 --   MixPanelView.display() -> Display          the layout's Kit.Display values (HudLook)
 --   MixPanelView.rowWidth(tone?, words) -> number   the width at scale 1 a text row of that tone needs for `words` (as
---                                               shown) to show whole at any panel scale (MixPanelMake.Text.width at
+--                                               shown) to show whole at any panel scale (MixPanelMake.RowText.width at
 --                                               Kit.Display's tier sizes): the layout's measure for the header's title
 --   MixPanelView.new(parent, scope, onCreate) -> View
 --     view.layout(result)         places every element by its rect and role: frames are made once per element name, kept
 --                                 (hidden when the layout drops them) and moved on each call; text sizes and corners follow
 --                                 result.scale (MixPanelPieces: the panel's corners Kit.Display.CornerRadius, buttons round);
---                                 a Region is never drawn; each text row's words fit its rect (MixPanelMake.Text: a tier down,
---                                 then cut to whole words before "...", never wrapped or engine-truncated, the row's role
---                                 kept). Idempotent: a piece render() hid stays hidden, cells keep their state
+--                                 a Region is never drawn; each text row's words fit its rect (MixPanelMake.RowText: a
+--                                 tier down, then cut to whole words before "...", never wrapped or engine-truncated, the
+--                                 row's role kept). Idempotent: a piece render() hid stays hidden, cells keep their state
 --     view.build(result)          view.layout of an open result with the panel kept hidden: every piece made and placed
 --                                 before the panel first opens, so the Panel frame has its real size when it first shows
 --     view.render(state, now, extras)  puts the decoded state and the flags on the frames: knob and fader values (the DJ's
 --                                 own held values first), hot cue pads lit, the PLAY and PHONES lit states, the deck name
---                                 rows (BPM, TEMPO, time, track title, air tag; each row's words fitted as in layout), LOAD AGAIN TO REPLACE while the flag's time
---                                 is ahead, the SYNC flash, the header's SONG and TURN CAP (hidden without a cap), the rating word, each jog (MixPanelJog: its ring lit on air,
+--                                 rows (BPM, TEMPO, time, track title, air tag; each row's words fitted as in layout),
+--                                 LOAD AGAIN TO REPLACE while the flag's time is ahead, the SYNC flash, the header's SONG and TURN CAP (hidden without a cap), the rating word, each jog (MixPanelJog: its ring lit on air,
 --                                 MixPanelAir.onAir; unavailable on a deck another player holds). extras: Extras
 --     view.frames[name]           the GuiObject of an element; onCreate(name, frame, entry) is called once as each is made
 --     view.value(name)            the value shown on a knob or fader (0..1); before the state gives one, its default
@@ -153,7 +153,7 @@ type PadInfo = { index: number, cue: number?, playing: boolean }
 -- what a text row last showed: its words as given, its rect's width and the panel's scale (a row fits again on a change)
 type RowFit = { words: string, width: number, scale: number }
 
-local ROW_TEXT = MixPanelMake.Text
+local ROW_TEXT = MixPanelMake.RowText
 
 -- a text tier's px at scale 1: Kit.Display's Tier<Name>Size, a text size name, and its <size>TextSize
 local function tierPx(tier: HudNames.Tier): number
@@ -327,7 +327,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end,
 	}
 
-	-- A text row's words fitted to its rect at the panel's scale (MixPanelMake.Text over HudTypeRules.fit): its tone's
+	-- A text row's words fitted to its rect at the panel's scale (MixPanelMake.RowText over HudTypeRules.fit): its tone's
 	-- tier where they fit, else one tier down, then cut to whole words before the ellipsis, so they never overrun the row
 	-- and the engine never truncates them. Its text size follows the tier shown; its role stays render's (the flash, the
 	-- air tag). Fitted again only when its words, its width or the scale change.
