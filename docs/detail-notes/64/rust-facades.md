@@ -1,4 +1,4 @@
-# The Rust tower facades: plan (brief 64 items 17 to 20)
+# The Rust tower facades: plan (brief 64 items 17 to 24)
 
 b6's plan for `tools/rs/seoul-facades`, the Rust generator of the Towers section's built parts (GUST, NEEDLE, SKY GATE).
 It is a planning document: it authorizes no change by itself. The director reviews it, brings section 13's questions to
@@ -6,8 +6,10 @@ the user, and only then does b6 brief implementers, one package at a time (secti
 assessed unnecessary (each package is briefed fresh by b6 from this file, and b6's area file
 `docs/builders/b6-rust-facades.md` is the continuation record).
 
-Baseline: main 5edb17df0. The spec is `docs/detail-notes/64/facade-3d.html` at 34a610342 (sha1 29dd97e9f0803e90fa981eb66f22431ca1fe9c0c, 1,179 lines;
-geometry unchanged since 123ff96ff). Line numbers below are to that version; function names are the durable reference.
+Baseline: main 5edb17df0. The spec is the revised study `docs/detail-notes/64/facade-3d.html` at eeda0bd9d (sha256
+9f20ee01b690bd9960dbb43ab03876ed846f279a8a53bf15f8f33836a5a491c4; brief 64 item 23), with item 24's ring route. Where
+this plan's text and items 21 to 24 differ, the items govern. Line numbers below are to the earlier 34a610342; function
+names are the durable reference.
 
 ## 0. Sources and authority
 
@@ -91,8 +93,9 @@ given); the rest are read from the files named.
 
 - **Massing as drawn** (section 2 of the helper's survey, condensed):
   - GUST: chamfer 0.15, blocks 560x430 (0-680, turn 0), 530x410 (680-1340, 30), 495x385 (1340-2000, 60), 445x340
-    (2045-3000, 90); bands at 650, 1310, 1970, 2970; plant floors under each band; junction storey 2001-2045 on block 3's
-    outline inset 30, roofed by a giwa slab over all of block 3's outline 2045-2053 (item 12); seal 80 at 2850.
+    (2092-3000, 90); bands at 650, 1310, 1970, 2970; plant floors under each band; junction storey 2,000-2,092 (one
+    constant, MOONLIGHT's two floors) on block 2's outline inset 30, roofed by a giwa slab over block 2's outline (items
+    12, 21 and 23); seal 80 at 2850.
   - NEEDLE: 20 courses of 150, continuous, side `550 - 120 y0/3000` and chamfer share `0.15 + 0.1429 y0/3000` at each
     course's foot (550 to 436); pagoda bands inside courses 4, 9, 14 at 720, 1470, 2220 (60 proud); fins 120 thick,
     projecting `140 (1 - y/top)`, tops 2600 (+z), 2200 (+x), 1800 (-z), 1400 (-x); crown octagons 470 (3000-3100), 400
@@ -299,13 +302,12 @@ The design, per element:
    stadium's envelope (section 9), and today's interface geometry stays, ported with row parity: the passage 0 to 27.67
    with its neck roof and glass end walls, the joint block 27.67 to 67, the roof's seat stone, bearer and shoe faces,
    the fork and tie shoes' stone (74 to 80), GUST's pilasters for rig columns 005 and 006 and SKY GATE's for 004 (their
-   height follows the rig once its columns are lowered: b3's towerfix2 work). NEEDLE's roof spine lands at 136.6 to 152.8
-   on its drum-side fin's toe (main's pages; brief 60 says about 97, an open discrepancy for b3), above the study's
-   collar, so NEEDLE's drum face keeps a seat stone patch there in place of the study's course-0 facade over the plate's
-   width.
+   height follows the rig once its columns are lowered: b3's towerfix2 work). NEEDLE's roof spine end plate lands on the shaft
+   face at plan (1978.487, -200), z 89.058 to 105.425 (centre 97.24; b3, the post-trim build), so NEEDLE's drum face
+   keeps a seat stone patch there in place of the study's facade over the plate's width.
 5. **The terrace stop:** the study has no ledge at 67 and the collar's top is a sloped eave, so the terrace ledge and
    its stair go. The colonnade (3) is the new walk round each tower; the TERRACE lift stop goes (section 13, Q4).
-6. **Sky stops** (the `SkyFloor` key, its path unchanged): GUST at the junction storey 2001 (MOONLIGHT's transfer point,
+6. **Sky stops** (the `SkyFloor` key, its path unchanged): GUST at the junction storey 2,000 (MOONLIGHT's transfer point,
    storey 150 by the 4 m rule), NEEDLE in the crown's first glass tier (floor 3010, inside the 470 octagon's glass
    3010 to 3066, storey 226), SKY GATE in the park at 1701 (the moved Sky Garden's lift lobby on its core, storey 128).
    Each is a shell with its LiftLobby (brief 60 item 17's interiors brief furnishes them). SKY GATE's terraces: Q5.
@@ -421,14 +423,15 @@ from L3 on the revised spec; the comparison with today, class by class, was b6's
 | Study prisms and quads | 262 | 512 | 253 | exact |
 | Ceiling painting | | | 5,808 | measured greedy rectangles |
 | Lit rooms and glass backings | 3,144 | 3,466 | 3,031 | measured (L3; NEEDLE's sky-stop tier now has none) |
-| Trees and plants (blobs replaced) | about 1,100 | about 400 | about 1,300 | estimate (L4 measures) |
+| Trees and plants (blobs replaced) | 1,104 | 384 | 2,732 | measured (L4) |
 | Ground level and the sky stop's shell | about 1,900 | about 1,900 | about 1,900 | estimate (today's equivalent 990, 770, 1,010) |
 | Seals' Hangul strokes | about 100 | about 100 | about 100 | estimate (L6 measures) |
-| **Total** | **about 33,550** | **about 20,170** | **about 21,110** | **about 74,800** |
+| **Total** | **about 33,550** | **about 20,150** | **about 22,540** | **about 76,200** |
 
-Brief 64 item 24 records the user's choice at about 75,300; the rows above, with the measured rooms, come to about
-74,800. Today's Towers section is 85,349 parts (NEEDLE 36,597, GUST 28,306, SKY GATE 20,446), so MOONLIGHT goes from
-404,612 to about 394,100 of the 500,000 cap. Why the new towers, though more detailed, stay lighter: today's facade is
+Brief 64 item 24 records the user's choice at about 75,300; the rows above, with the measured rooms and planting (SKY
+GATE's park planting measured 2,732, the director tells the user), come to about 76,200. Today's Towers section is
+85,349 parts (NEEDLE 36,597, GUST 28,306, SKY GATE 20,446), so MOONLIGHT goes from 404,612 to about 395,500 of the
+500,000 cap. Why the new towers, though more detailed, stay lighter: today's facade is
 cut into short pieces (its lattice is 37,038 rows of 4 to 16 stud bars; the study draws about the same bar length as
 7,205 bars of median 29). The Sky Garden at floor 181 stays (item 21).
 
@@ -475,9 +478,8 @@ with the Python Towers' retirement.
 
 ### 13a. What changes in the place to match the study (no question: the study wins)
 
-- **GUST:** block 2 tops at 2,000 (today 1,988); the junction storey is 2001 to 2045 on block 2's outline inset 30, under
-  a giwa roof over all of block 2's outline 2045 to 2053 (today 1,988 to 2,080 flush with block 3); block 3 runs 2,045
-  to 3,000; bands at 650, 1,310, 1,970, 2,970 with plant floors under them; the turn sense (section 7); the seal at
+- **GUST:** block 2 tops at 2,000 (today 1,988); the junction storey is 2,000 to 2,092 on block 2's outline inset 30, under
+  a giwa roof slab over block 2's outline (today 1,988 to 2,080 flush with block 3); block 3 runs 2,092 to 3,000; bands at 650, 1,310, 1,970, 2,970 with plant floors under them; the turn sense (section 7); the seal at
   2,850 (today 2,925).
 - **NEEDLE:** 20 continuous courses of 150 sized at each foot (550 to 436; today 15 of 144 and 5 of 150, mid-course sizes,
   with gaps at 720 to 750, 1,470 to 1,500 and 2,220 to 2,250); the pagoda bands sit inside courses 4, 9 and 14; four zones
@@ -510,8 +512,8 @@ refitted in the revised study; Q9 greedy rectangles, lit at night; Q11 floor 181
    collar's 25-stud band (tops 122.5 and 126.5, under the eave's 130). Nothing starting above 200.8 reaches the stadium,
    so the pagoda eaves and everything higher are clear.
 3. **The drum-side interface.** The Python Roof, Stadium and Production land on today's tower faces between 67 and 153
-   (the roof's seats and shoes, the fork and tie shoes at 74 to 80, the housed rig columns, NEEDLE's spine on its fin toe
-   at 136.6 to 152.8), where the study has its collar and course-0 facade. *Recommended: keep today's interface geometry
+   (the roof's seats and shoes, the fork and tie shoes at 74 to 80, the housed rig columns, NEEDLE's spine end plate on the shaft face
+   at 89.058 to 105.425), where the study has its collar and course-0 facade. *Recommended: keep today's interface geometry
    in the drum sector (section 8 item 4), so those sections don't regenerate now.* The alternative is the owners
    (b2, b3) re-landing the Roof, Stadium and Production on the study's collar, a regeneration of all three.
 4. **The TERRACE stop.** The study has no ledge at 67 and its collar's top is a sloped eave. *Recommended: the terrace
@@ -524,12 +526,12 @@ refitted in the revised study; Q9 greedy rectangles, lit at night; Q11 floor 181
    road change.* The alternative is a drop-off loop on Hanmadang-gil, a traffic change (b2's district).
 7. **"Below and the train".** No train or station exists. *Recommended: read it as Below's links (the lobby stair and
    service lift into the new hall), with nothing more to build.*
-8. **GUST's junction height.** The study draws the junction storey 2001 to 2045 (44 studs); brief 60's "Full 92" made it
-   MOONLIGHT's two floors (1,988 to 2,080). *Recommended: as drawn (the user accepted it with its roof, item 12); a future
-   move of MOONLIGHT into GUST (brief 60 item 18) re-cuts it then.*
+8. **GUST's junction height** (answered, "Full 92", items 21 and 23): the junction storey runs 2,000 to 2,092, MOONLIGHT's
+   two floors, under a roof slab over block 2's outline; block 3 runs 2,092 to 3,000, and the revised study refits the
+   tier stack.
 9. **The ceiling painting's form.** *Recommended: the study's tiles as greedy rectangles at 1.3 studs (about 5,800
    parts), lit by night under the moved exception.*
-10. **The part count** (call 6): about 49,600 for the three towers against 85,349 today (section 11).
+10. **The part count** (call 6): about 76,200 for the three towers against 85,349 today (section 11).
 11. **The Sky Garden at floor 181.** Item 14 moves it, with its runtime in a follow-on brief. *Recommended: floor 181's
     garden and ceiling stay until that brief; this build adds SKY GATE's.* This is a placeholder for the director to
     number.
@@ -543,8 +545,8 @@ refitted in the revised study; Q9 greedy rectangles, lit at night; Q11 floor 181
 - **Ownership:** `seoul-facades` against b5's claim on all `seoul-*` crates; who changes `seoul_plan.py` and its check
   (section 10); who runs the movement-data procedure for the show lines (section 6 item 8).
 - **The Fable agent:** the three lit-room grids added to `#export` (section 5).
-- **b3:** NEEDLE's spine end plate at 136.6 to 152.8 against brief 60's about 97; the rig columns' lowering lands in
-  towerfix2 and sets the pilasters' heights.
+- **b3:** the rig columns' lowering lands in towerfix2 and sets the pilasters' heights (NEEDLE's spine end plate is
+  settled: section 8 item 4).
 - **b2:** footprints read from `facts/towers.json`, Site's regeneration and the NE stair's pin (section 8 item 9).
 
 ## 14. Work packages
