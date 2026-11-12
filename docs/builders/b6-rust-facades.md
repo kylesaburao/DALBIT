@@ -111,12 +111,11 @@ Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take 
   per segment; `lifted` = a corner lift above 0 at either row.
 - **F8 done:** 14b46b72f (`b6-64-f8`): `face_rooms` matches the study on 552 rooms; counts 3,174 / 3,481 / 3,023 (any
   lit pixel shown); stacked after F2.
-- **Wave 2 running:** L1 the lowering (`b6-64-l1` f1048cfef; c3e4686a1 face plates; now implementing the hybrid route:
-  eaves as face plates, lips, rails and closures one solid each, ring parts 31,572, worst miss 0.1, the route in one
-  named switch; the choice goes to the user at the count review: section 11 becomes about 75,300 for three towers); L2 done on `b6-64-l2`: additions 0ac73f200
+- **Wave 2:** L1 the lowering done (`b6-64-l1` e6d81bdc5: the user's hybrid ring route, item 24, in `lower/route.rs`;
+  rings 21,268 / 5,820 / 4,484, worst miss 0.096); L2 done on `b6-64-l2`: additions 0ac73f200
   plus its comment-only follow-up 66d42774e (they stack), and the held commit 13df8728f (the 5 changed entries, for the
   MOONLIGHT turn only); rooms stored at the study tone x 0.5 (Neon at the house's low value, not yet seen in Play); the game surface `b6-64-game0`
-  d3ed292f1 (`src/game/mod.rs`: GameRow, RowFlags, GameLight, GameOut), and on it L3 rooms and backings (4159f8f38: rooms 2,960 / 3,282 / 2,843, backings 184 / 184 / 188; F8's GUST
+  d3ed292f1 (`src/game/mod.rs`: GameRow, RowFlags, GameLight, GameOut), and on it L3 rooms and backings (584718b36: rooms 2,960 / 3,231 / 2,843, backings 184 / 176 / 188, NEEDLE's sky-stop tier clear; F8's GUST
   count used a pre-revision export), L4 planting,
   L5 park and ceiling, L6 seals, L7 elements, flags and streaming (`b6-64-l3`..`l7`). L8 show lines (`b6-64-l8`, hands its run inventory to b3)
   and G5, the lift banks per leg with more stops (`b6-64-g5`, Luau in `studio/lifts`, from main; lands on its own). Game contract: `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w2-contract.md`.
@@ -129,3 +128,6 @@ Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take 
 - **The Play look's checklist** (before the turn, in the director's test place): the room tones at x0.5 Neon and
   TowerWater's Reflectance 0.3 against the study's same views (the director's house conventions, changed there only if
   they don't read like the study).
+- **For the wave-2 integration:** swap L1's local mirrors (`Prim`, `GlassFaces`, `FinishKey`) for the stack's and
+  `seoul_core::finishes`; add a `FacadeError` variant wrapping `LowerError`; make `study::needle::sites` public so
+  L3's `clear.rs` uses `sites::CROWN_GLASS`.
