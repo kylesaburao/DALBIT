@@ -24,6 +24,8 @@ use crate::facts::{ArchiveFacts, District, DistrictBlock, Face, Footprint, Head,
 use crate::names::ids::{self, HEADS, OPENINGS, OpeningName, RAMP};
 use crate::names::kinds::Layer;
 use crate::primaries::frame::doors::FACE_DEFAULT;
+use crate::primaries::frame::north::{self, Sides};
+use crate::primaries::frame::roads;
 use crate::{ElementOut, SiteError, inputs, primaries};
 
 /// A plan rect's corners, CCW from (x0, y0) (`box_poly`).
@@ -234,6 +236,10 @@ pub struct SiteView {
     pub block_boxes: Vec<PlanRect>,
     /// The boulevard's band to the root's x, from a part's length west of the bounds (`entry_band`).
     pub entry_band: Vec<Vec2>,
+    /// The towers by side (`north_name`, `east_name`; `seoul_plan.side_tower` by each footprint's centroid).
+    pub sides: Sides,
+    /// The east tower's centroid x (`Site.east_x`).
+    pub east_x: f64,
 }
 
 fn decode<T: DeserializeOwned>(i: &BuildInputs, reader: Layer, id: &NodeId) -> Result<T, BuildError> {
@@ -330,11 +336,17 @@ impl SiteView {
         let small_blocks: Vec<Vec<Vec2>> = small.iter().map(|b| rect_poly(&grow_rect(b, joint))).collect();
         let blocks = long_blocks.iter().chain(&small_blocks).cloned().collect();
         let block_boxes = std::iter::once(ramp).chain(small).collect();
-        let bv = &facts.district.boulevard;
-        let half = bv.half + bv.sw[0];
-        let y = facts.block.boulevard_y;
+        let [b0, b1] = roads::boulevard_band(&facts.district, &facts.block);
         let root = facts.archive.root;
-        let entry_band = rect_poly(&[f.bounds[0] - facts.district.max_part, y - half, root.x, y + half]);
+        let entry_band = rect_poly(&[f.bounds[0] - facts.district.max_part, b0, root.x, b1]);
+        let sides = north::sides(&facts.footprints, root)?;
+        let east_x = facts
+            .footprints
+            .iter()
+            .find(|p| p.tower == sides.east)
+            .ok_or_else(|| SiteError::Name(format!("no footprint of {}", sides.east.key())))?
+            .centroid()?
+            .x;
         let foundations: Vec<Vec<Vec2>> = facts.footprints.iter().map(|p| p.points.clone()).collect();
         let foundation_parts: Vec<Vec<Vec<Vec2>>> = facts.footprints.iter().map(|p| p.parts.clone()).collect();
         Ok(Self {
@@ -357,6 +369,8 @@ impl SiteView {
             blocks,
             block_boxes,
             entry_band,
+            sides,
+            east_x,
             facts,
         })
     }

@@ -5,6 +5,8 @@
 //! landings, and each head's eaves and door (`fit_head`'s candidate order); reserves `district` grown by `JOINT`.
 
 pub mod doors;
+pub mod north;
+pub mod roads;
 
 use graph::{BuildInputs, Node, NodeId};
 
