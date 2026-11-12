@@ -20,10 +20,12 @@
 --                                            `gui` (and each one added) sits in one Frame (ROOT_NAME) at the GUI's top
 --                                            left, the size of HudViewport.area(gui) (under a UIScale on the GUI,
 --                                            divided by its Scale) and clipped while the override is set, so right- and
---                                            bottom-anchored parts land at the override's edges; cleared, the Frame
---                                            stays, as large as the GUI and unclipped (a HUD may hold its children's
---                                            parent, as TopStack.hide does). Its connections end with the GUI. Nothing
---                                            outside Studio.
+--                                            bottom-anchored parts land at the override's edges. Cleared, the Frame
+--                                            stays, as large as the GUI, unclipped, clear (no fill, no border) and not
+--                                            Active, so the GUI draws and takes input as it did without it; it stays
+--                                            because a HUD may hold a child's parent (TopStack.hide keeps a row's home),
+--                                            which moving the children back would strand. Its connections end with the
+--                                            GUI. Nothing outside Studio.
 -- Routed through it: MixPanel (the panel's and the DECKS disc's GUIs), MoonPanel (its GUI and its probe), Settings,
 -- ReplicatedStorage.DalbitFood.Hotbar and AwayTimer (the AWAY disc), TopStack's scale, EmoteWheel (both GUIs),
 -- PhotoCamera, Sprint, ReplicatedStorage.DalbitClub.DanceHudView and DanceHud, ReplicatedStorage.DalbitSky.PanelFrame
@@ -173,6 +175,7 @@ function HudViewport.confine(gui: ScreenGui)
 			made.Name = ROOT_NAME
 			made.BackgroundTransparency = 1
 			made.BorderSizePixel = 0
+			made.Active = false -- it takes no input: a press reaches what it holds, or what is behind
 			made.Parent = gui
 			root = made
 			for _, child in gui:GetChildren() do
