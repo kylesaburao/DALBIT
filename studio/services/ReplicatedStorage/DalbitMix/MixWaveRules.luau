@@ -34,7 +34,10 @@
 --                                            meter and the judge read the same gap
 --   phaseBars(beats)                      -- (reference, moving): the two phase meter bars' centres across the meter, 0..1
 --   phaseText(deckId, ms)                 -- "B +12 MS": the deck, its sign and the whole ms
--- Types: Profile, Overview, Colors, Side, PhaseOffset. Tested by tests/mix_wave_rules.luau.
+--   laneMarks(deck, duration)             -- LaneMarks: the cue point, the loop's span (x, w) and each set hot cue (index, x), in
+--                                            pad order, as shares of the track (the strip's width); nil or left out when
+--                                            outside it (the Main board's lane marks, BC-DJ-6)
+-- Types: Profile, Overview, Colors, Side, PhaseOffset, MarkDeck, LaneMarks. Tested by tests/mix_wave_rules.luau.
 local MixBeat = require("./MixBeat")
 local MixConfig = require("./MixConfig")
 local MixJudge = require("./MixJudge")
@@ -52,6 +55,8 @@ export type Profile = {
 export type Overview = { height: { number }, r: { number }, g: { number }, b: { number } }
 export type Side = { track: MixBeat.Track, pos: number, bpm: number }
 export type PhaseOffset = { beats: number, ms: number }
+export type MarkDeck = { cue: number, hotCues: { [number]: number }, loop: { start: number, length: number }? }
+export type LaneMarks = { cue: number?, loop: { x: number, w: number }?, hots: { { index: number, x: number } } }
 
 local MS = 1000
 local Wave = MixConfig.Wave
@@ -59,9 +64,13 @@ local Wave = MixConfig.Wave
 -- The panel's own drawing numbers; they follow the boards (docs/detail-notes/61/dj-ui/Main and Metrics).
 local Look = table.freeze({
 	BarFill = 0.8, -- the share of a bin's width a bar fills, the rest the gap between bars
-	TickPixels = 1, -- a beat tick's width in px
+	TickPixels = 1, -- a beat tick's width in px (and a loop edge's)
+	TickShare = 0.25, -- a beat tick's length from the lane's top: the Main board's 8 px of its 32 px lane
 	PhrasePixels = 3, -- a phrase mark's width in px
-	TickTransparency = 0.75,
+	CuePixels = 2, -- the cue point's and a hot cue line's width in px (the Main board)
+	CueShare = 0.3125, -- the cue point's height from the lane's foot: the Main board's 10 px of its 32 px lane
+	HotTagShare = 0.5, -- a hot cue's number tag: the Main board's 16 px of its 32 px lane, square
+	LoopFillTransparency = 0.92, -- the loop region's Led fill at 8% (the Main board), between its two lit edges
 	PlayedTransparency = 0.65, -- the overview's played part
 	ReferenceTransparency = 0.5, -- the phase meter's fixed bar (the moving bar is lit)
 	BarPixels = 3, -- the phase meter bars' width in px
@@ -242,6 +251,32 @@ function MixWaveRules.phaseText(deckId: string, ms: number): string
 	local whole = math.floor(math.abs(ms) + 0.5)
 	local sign = if ms < 0 and whole > 0 then Words.Minus else Words.Plus
 	return `{deckId} {sign}{whole} {Words.Ms}`
+end
+
+local function share(seconds: number, duration: number): number?
+	if duration <= 0 or seconds < 0 or seconds > duration then
+		return nil
+	end
+	return seconds / duration
+end
+
+function MixWaveRules.laneMarks(deck: MarkDeck, duration: number): LaneMarks
+	local marks: LaneMarks = { cue = share(deck.cue, duration), loop = nil, hots = {} }
+	local loop = deck.loop
+	if loop ~= nil then
+		local x = share(loop.start, duration)
+		if x ~= nil then
+			marks.loop = { x = x, w = math.min(loop.length, duration - loop.start) / duration }
+		end
+	end
+	for index = 1, MixConfig.HotCue.Count do
+		local at = deck.hotCues[index]
+		local x = if at ~= nil then share(at, duration) else nil
+		if x ~= nil then
+			table.insert(marks.hots, { index = index, x = x })
+		end
+	end
+	return marks
 end
 
 return table.freeze(MixWaveRules)

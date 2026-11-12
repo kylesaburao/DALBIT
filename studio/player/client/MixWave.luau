@@ -1,7 +1,8 @@
 --!strict
 -- MixWave: draws the hall player DJ panel's waveforms, overviews, level meters and phase meter into Frames the panel view
 -- places from MixPanelLayout (brief 61 items 116 and 117, docs/detail-notes/61/dj-workflow.md "The waveform"). Roblox glue over
--- MixWaveRules; it reads the decoded HallMix state and the hall's track analyses and sends nothing.
+-- MixWaveRules (and MixWaveMarks for the lane's cue, loop and hot cue marks); it reads the decoded HallMix state and the
+-- hall's track analyses and sends nothing.
 --   MixWave.mount(slots, deps): Mount
 --     slots.decks[deckId]   { waveform: Frame?, overview: Frame?, cells: { Frame } } (cells bottom up: the meter's 15 cells)
 --     slots.phaseMeter      Frame?: the phase meter; slots.phaseReadout TextLabel?: the offset's words (MixWaveRules.phaseText)
@@ -23,12 +24,14 @@
 local RunService = game:GetService("RunService")
 
 local DeckMath = require("../DalbitMix/DeckMath")
+local HudLook = require("./HudLook")
 local HudText = require("./HudText")
 local MixBeat = require("../DalbitMix/MixBeat")
 local MixConfig = require("../DalbitMix/MixConfig")
 local MixJudge = require("../DalbitMix/MixJudge")
 local MixNames = require("../DalbitMix/MixNames")
 local MixState = require("../DalbitMix/MixState")
+local MixWaveMarks = require("./MixWaveMarks")
 local MixWaveRules = require("../DalbitMix/MixWaveRules")
 local ShowTypes = require("../DalbitClub/Show/ShowTypes")
 
@@ -37,6 +40,7 @@ local Wave, Look = MixConfig.Wave, MixWaveRules.Look
 local MODULE = "MixWave"
 local OPAQUE, CLEAR = 0, 1
 local HALF = 0.5 -- a centred anchor or position
+local FULL = 1 -- a mark the lane's whole height
 -- the draw order in a lane: a bar's bands, LOW at the back, then the beat ticks, phrase marks and playhead over them
 local BAND_LAYER = table.freeze({ Low = 1, Mid = 2, High = 3, Marks = 4 })
 local BAR_POOL = Wave.WindowBars + 2
@@ -58,6 +62,7 @@ type View = {
 	id: string,
 	slots: DeckSlots,
 	strip: Frame?,
+	marks: MixWaveMarks.Marks?, -- the cue, loop and hot cue marks on the strip
 	segments: Segments,
 	ticks: { Frame },
 	phrases: { Frame },
@@ -117,13 +122,20 @@ local function emptyProfile(): MixWaveRules.Profile
 	return { count = 0, peak = 0, rms = {}, low = {}, mid = {}, high = {} }
 end
 
--- A pool of thin full height lines, hidden until used.
-local function lineBars(parent: Instance, count: number, pixels: number, colour: Color3, alpha: number): { Frame }
+-- A pool of thin lines from the lane's top, `share` of its height, hidden until used.
+local function lineBars(
+	parent: Instance,
+	count: number,
+	pixels: number,
+	colour: Color3,
+	alpha: number,
+	share: number
+): { Frame }
 	local pool = {}
 	for i = 1, count do
 		local line = newFrame(parent, colour, alpha)
 		line.AnchorPoint = Vector2.new(HALF, 0)
-		line.Size = UDim2.new(0, pixels, 1, 0)
+		line.Size = UDim2.new(0, pixels, share, 0)
 		line.ZIndex = BAND_LAYER.Marks
 		line.Visible = false
 		pool[i] = line
@@ -156,8 +168,11 @@ local function buildStrip(ctx: Context, view: View, lane: Frame)
 		mid = segmentPool(strip, rgbColor(colors.Mid), BAND_LAYER.Mid),
 		high = segmentPool(strip, rgbColor(colors.High), BAND_LAYER.High),
 	}
-	view.ticks = lineBars(strip, Look.MaxMarks, Look.TickPixels, ctx.deps.led, Look.TickTransparency)
-	view.phrases = lineBars(strip, Look.MaxPhraseMarks, Look.PhrasePixels, ctx.deps.led, OPAQUE)
+	-- the beat ticks short from the top at the Secondary words' strength, the phrase marks lit the lane's height (Main board)
+	local tickAlpha = HudLook.number(HudLook.Name.TextSecondaryTransparency)
+	view.ticks = lineBars(strip, Look.MaxMarks, Look.TickPixels, ctx.deps.led, tickAlpha, Look.TickShare)
+	view.phrases = lineBars(strip, Look.MaxPhraseMarks, Look.PhrasePixels, ctx.deps.led, OPAQUE, FULL)
+	view.marks = MixWaveMarks.new(strip, ctx.created, BAND_LAYER.Marks)
 	local head = newFrame(lane, ctx.deps.led, OPAQUE)
 	head.AnchorPoint = Vector2.new(HALF, 0)
 	head.Position = UDim2.fromScale(Wave.PlayheadShare, 0)
@@ -188,6 +203,7 @@ local function newView(ctx: Context, id: string, slots: DeckSlots): View
 		id = id,
 		slots = slots,
 		strip = nil,
+		marks = nil,
 		segments = { low = {}, mid = {}, high = {} },
 		ticks = {},
 		phrases = {},
@@ -480,6 +496,9 @@ local function readState(ctx: Context)
 		view.deck = deck
 		if deck.track ~= view.key then
 			loadTrack(ctx, view, deck.track)
+		end
+		if view.marks ~= nil then
+			MixWaveMarks.update(view.marks, deck, if view.track ~= nil then view.duration else 0)
 		end
 		local track = view.track
 		local pos = DeckMath.position(deck, now, view.duration)
