@@ -220,7 +220,10 @@ Kit.Display = {
 	-- bottom of the column), STAFF (staff only, right on top of the gear), DANCE, the emote wheel, the MOON panel
 	-- (Kit.MoonPanel; EVENTS is its tab), the photo mode. They stack upward in ButtonSize + ButtonGap steps (the spacing system's), the column
 	-- centred on the right edge's vertical middle; a disc the player lacks or that is hidden takes no place (EdgePresence,
-	-- set below with the discs' own Kit blocks), so the rest close up and the column centres again. On a screen too
+	-- set below with the discs' own Kit blocks), so the rest close up and the column centres again. The edge column's
+	-- right edge stands flush to the device's safe inset at the right where that is wider than ScreenMargin at the HUD
+	-- scale, else ScreenMargin in from the screen's edge (EdgeSlot.margin; the phone boards' discs, flush to the notch's
+	-- inset). On a screen too
 	-- short for them inside ScreenMargin the gap tightens to RowGap where that keeps TargetSpacing at the HUD scale, and
 	-- otherwise, or on one shorter still, the rest continue in a second column further in, from its top down, centred
 	-- too; on a touch screen the column stands ScreenMargin over the jump button (EdgeJumpAttribute).

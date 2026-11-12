@@ -32,6 +32,9 @@ local R = HudRegions.Region
 local SPACING: HudRegions.Spacing =
 	{ ScreenMargin = D.ScreenMargin, ButtonGap = D.ButtonGap, RowGap = D.RowGap, TargetSpacing = D.TargetSpacing }
 local DISC_NAMES = string.split(D.EdgeButtons, ",")
+-- the phone boards' disc: 44 px, ButtonSize at the phones' HUD scale rounded to the board's whole px; and the boards'
+-- widths hold to the whole px, so within half of one
+local BOARD_DISC, BOARD_TOL = 44, 0.5
 local TOOLS = #HOTBAR.Keys
 
 local passed, failed = 0, 0
@@ -168,7 +171,7 @@ local function railExtent(screen: Screen, panel: string): number
 	local kept = keptDisc(screen, panel)
 	local shown = if kept ~= nil then EdgeSlot.alone(D.EdgeButtons, kept) else presentWith(panel)
 	local _, count = EdgeSlot.index(D.EdgeButtons, DISC_NAMES[1], shown)
-	return EdgeSlot.extent(count, guiH, screen.scale, D, jumpTop)
+	return EdgeSlot.extent(count, guiH, screen.scale, D, jumpTop, screen.safe.right)
 end
 
 -- disc `name`'s box among the discs `shown`, screen px, by EdgeSlot.place (its owner, which stands the rail over the jump
@@ -178,7 +181,7 @@ local function discBox(screen: Screen, name: string, shown: { [string]: boolean 
 	if shown[name] == false then
 		return nil
 	end
-	local slot = EdgeSlot.place(D.EdgeButtons, name, shown, guiH, screen.scale, D, jumpTop)
+	local slot = EdgeSlot.place(D.EdgeButtons, name, shown, guiH, screen.scale, D, jumpTop, screen.safe.right)
 	if slot == nil then
 		return nil
 	end
@@ -279,7 +282,7 @@ local function moonBox(screen: Screen): Rect
 	local kept = keptDisc(screen, PANEL.Moon)
 	local shown = if kept ~= nil then EdgeSlot.alone(D.EdgeButtons, kept) else presentWith(PANEL.Moon)
 	local _, count = EdgeSlot.index(D.EdgeButtons, DISC_NAMES[1], shown)
-	local column = MoonLayout.discColumn(areaW, areaH, screen.scale, count, V, jumpTop)
+	local column = MoonLayout.discColumn(areaW, areaH, screen.scale, count, V, jumpTop, safe.right, screen.phone)
 	column = { left = column.left + safe.left, gap = column.gap }
 	local r = MoonLayout.compact(screen.h, insets, column, V)
 	return { x = r.x, y = r.y, w = r.width, h = r.height }
@@ -573,6 +576,9 @@ test("phones: the MOON panel beside its lone disc takes the boards' width (item 
 		local screen = find(case.name)
 		local box = moonBox(screen)
 		print(string.format("      %s: the MOON panel %.1f px wide, the board %d", case.name, box.w, case.width))
+		-- reaches the board's width, within the board's rounding of the disc (44 px for ButtonSize x s; item 186)
+		local rounding = D.ButtonSize * screen.scale - BOARD_DISC
+		expect(box.w + rounding >= case.width - BOARD_TOL, `{case.name}: the MOON panel short of the board's width`)
 		for _, panel in { PANEL.Moon, PANEL.Settings } do
 			local out = HudRegions.solve(screen, claimsOf(screen, panel, false), SPACING)
 			local disc = out[discClaimName(OWN_DISC[panel])]

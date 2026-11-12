@@ -209,6 +209,7 @@ local function rail(phone: boolean): DjLineScreen.Rail
 		s = hudScale(),
 		spacing = SPACING,
 		jump = if touch() then EdgeBox.read(player, D.EdgeJumpAttribute, gui.AbsolutePosition) else nil,
+		safeRight = HudViewport.safeRight(gui),
 		phone = phone,
 		runGap = Kit.Player.SprintDiscGap,
 	})

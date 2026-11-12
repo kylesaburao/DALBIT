@@ -303,7 +303,8 @@ local function place()
 	local s = SettingsRules.scale(HudViewport.height(P.ReferenceHeight), P)
 	local jump = EdgeBox.read(player, JUMP, gui.AbsolutePosition)
 	local jumpTop = if jump ~= nil then jump.y else nil
-	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), screen.Y, s, P, jumpTop)
+	local shown = EdgeSlot.shown(player, PRESENCE)
+	local slot = EdgeSlot.place(EDGE, SELF, shown, screen.Y, s, P, jumpTop, HudViewport.safeRight(gui))
 	if slot == nil then
 		warnOnce("the gear has no place: EdgeSelf " .. SELF .. " is not in EdgeButtons")
 		return

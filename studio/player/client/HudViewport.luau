@@ -11,6 +11,10 @@
 --                                            caller's own reading of UserInputService)
 --   HudViewport.area(gui) -> Vector2          a GUI's area: its AbsoluteSize, under the override the override less the
 --                                            GUI's own insets (HudViewportRules.area)
+--   HudViewport.safeRight(gui) -> number     the device's safe inset at a GUI's right in px: the real screen's width
+--                                            past the GUI's right edge (0 for a GUI that spans the screen, or before
+--                                            there is a camera); the override keeps the GUI's own insets, so it is the
+--                                            real one (EdgeSlot.place and extent take it)
 --   HudViewport.topbar() -> number            the depth of Roblox's topbar band from the screen's top in px (GuiService's
 --                                            TopbarInset; the core UI is not confined, so the override keeps the real one)
 --   HudViewport.watchTopbar(callback) -> RBXScriptConnection   callback() when the topbar band changes; the caller keeps it
@@ -108,6 +112,14 @@ function HudViewport.area(gui: GuiBase2d): Vector2
 	end
 	local w, h = HudViewportRules.area(size.X, size.Y, base, HudViewportRules.screen(base, override(), IS_STUDIO))
 	return Vector2.new(w, h)
+end
+
+function HudViewport.safeRight(gui: GuiBase2d): number
+	local base = real(false)
+	if base == nil then
+		return 0
+	end
+	return math.max(0, base.width - gui.AbsolutePosition.X - gui.AbsoluteSize.X)
 end
 
 function HudViewport.topbar(): number

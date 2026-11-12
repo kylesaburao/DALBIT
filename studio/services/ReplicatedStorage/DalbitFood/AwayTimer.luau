@@ -99,7 +99,8 @@ function AwayTimer.new(deps: Deps): Timer
 		local jump = EdgeBox.read(player, D.EdgeJumpAttribute, gui.AbsolutePosition)
 		local jumpTop = if jump ~= nil then jump.y else nil
 		local shown = EdgeSlot.shown(player, D.EdgePresence)
-		local slot = EdgeSlot.place(D.EdgeButtons, P.EdgeName, shown, HudViewport.area(gui).Y, s, D, jumpTop)
+		local guiH, safeRight = HudViewport.area(gui).Y, HudViewport.safeRight(gui)
+		local slot = EdgeSlot.place(D.EdgeButtons, P.EdgeName, shown, guiH, s, D, jumpTop, safeRight)
 		if slot then
 			cell.Position = UDim2.new(1, -slot.inset, CENTRE, -slot.rise)
 		end
