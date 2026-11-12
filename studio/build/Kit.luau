@@ -13072,8 +13072,9 @@ Kit.SwingDoors = {
 	ActionText = "OPEN",
 	ScriptName = "DoorSwing", -- the template's name (studio/build/Build/DoorSwing.server.luau), its clone's in each door
 }
--- The stadium's dark-glass sliding doors at the Arrival and the doored exits (brief 65 answer 1; the leaves are the Rust
--- Stadium's, SeoulNames.StadiumDoors): shut by default, open while a player or a crowd NPC is near
+-- The stadium's dark-glass sliding doors at the Arrival, the doored exits and the three tower joints (GalleryA, B and C
+-- with Exits 03/04, 07/08 and 11/12) (brief 65 answer 1; the leaves are the Rust Stadium's, SeoulNames.StadiumDoors):
+-- shut by default, open while a player or a crowd NPC is near
 -- (ReplicatedStorage.DalbitClub.StadiumDoorRules). The server steps each entrance's door and publishes its motion
 -- (ServerScriptService.DalbitClub.StadiumDoorState); each client slides the leaves (StadiumDoorClient). No Build or
 -- context constructor reads it.
