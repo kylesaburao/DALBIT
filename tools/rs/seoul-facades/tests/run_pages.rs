@@ -4,10 +4,10 @@
 //! lobby (with its LiftLobby Model) and ceiling blocks, and each tower's interface band, among the elements; the
 //! facts' shape; the pages read back as the Towers section with its Show, every tower's Lobby and SkyFloor in Lifts,
 //! the kept LobbyOpenings, Terraces and BelowHeads (the ground level's places read back from them), and Facade; an
-//! unused page is the Python's form and an earlier page the run doesn't write becomes one; the hooks write a ceiling
-//! panel's tags and Model attributes (its colours as Color3), a lift stop's LiftLobby rows and LiftHall Interiors
-//! row and the street lobby's Heads rows, and every element's Model its ElementId; the expected diff's route and
-//! lists from two Elements tables.
+//! unused page (a name one past the section's committed pages) is the Python's form and an earlier page the run
+//! doesn't write becomes one; the hooks write a ceiling panel's tags and Model attributes (its colours as Color3), a
+//! lift stop's LiftLobby rows and LiftHall Interiors row and the street lobby's Heads rows, and every element's Model
+//! its ElementId; the expected diff's route and lists from two Elements tables.
 //!
 //! Run: `cargo test -p seoul-facades --test run_pages` (from `tools/rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -22,6 +22,7 @@ use cache::Cache;
 use geom::Vec3;
 use kit::Kit;
 use luaupage::Value;
+use seoul_core::assemble::headers::{MODULE_EXT, section_module};
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::FinishKey;
 use seoul_core::rows::{AttrValue, Ref, RowKey, Shape};
@@ -41,7 +42,7 @@ use seoul_facades::page::expected::{ROUTE_GRAFT, ROUTE_SWAP, expected, to_json a
 use seoul_facades::page::extras::{
     KEY_BELOW_HEADS, KEY_FACADE, KEY_FACADE_COUNT, KEY_LIFTS, KEY_LOBBY_OPENINGS, KEY_SHOW, KEY_TERRACES,
 };
-use seoul_facades::page::files::{Compare, FileText, check, section_files, unused_text, write};
+use seoul_facades::page::files::{Compare, FileText, check, is_section_file, section_files, unused_text, write};
 use seoul_facades::page::hooks::{Hook, HookValues, LIFT_HALL};
 use seoul_facades::page::pages;
 use seoul_facades::run::entries::TOOL;
@@ -58,8 +59,15 @@ const REPO: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../..");
 const TMP: &str = env!("CARGO_TARGET_TMPDIR");
 /// One finish for every material in these tests (the finish map is L2's).
 const ANY_FINISH: &str = "P:Hood";
-/// A committed unused page and its section (the Python's unused-module form).
-const UNUSED_PAGE: (&str, &str) = ("Roof", "SeoulPlanRoof9");
+/// The Python's unused-module form: the section, the module name and the text of `SeoulPlanRoof9.luau` as the frozen
+/// Python wrote it before towerfix2 made that page real (`tests/fixtures/python_unused_page.txt`).
+const PYTHON_UNUSED: (&str, &str, &str) = (
+    "Roof",
+    "SeoulPlanRoof9",
+    include_str!("fixtures/python_unused_page.txt"),
+);
+/// The committed pages' folder.
+const PAGES: &str = "studio/context";
 /// Kit.SkyArt's Color3 entries (brief 64 R1: the colours its ceiling hook writes).
 const SKY_ART_COLOURS: usize = 12;
 /// The facts' keys of a tower.
@@ -286,11 +294,28 @@ fn cold_and_warm_runs_write_the_same_bytes() {
     }
 }
 
+/// A page name of section `key` that no committed page has: one past its highest committed page number.
+fn unused_name(key: &str) -> String {
+    let stem = section_module(key);
+    let last = fs::read_dir(repo().join(PAGES))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|f| is_section_file(key, f))
+        .filter_map(|f| f[stem.len()..f.len() - MODULE_EXT.len()].parse::<u32>().ok())
+        .max()
+        .unwrap_or(0);
+    format!("{stem}{}", last + 1)
+}
+
 #[test]
 fn an_unused_page_is_the_pythons_form() {
-    let (key, name) = UNUSED_PAGE;
-    let committed = fs::read_to_string(repo().join("studio/context").join(format!("{name}.luau"))).unwrap();
-    assert_eq!(unused_text(key, name).unwrap(), committed);
+    let (key, oracle_name, oracle) = PYTHON_UNUSED;
+    let name = unused_name(key);
+    assert!(
+        !repo().join(PAGES).join(format!("{name}{MODULE_EXT}")).exists(),
+        "{name} is committed"
+    );
+    assert_eq!(unused_text(key, &name).unwrap(), oracle.replace(oracle_name, &name));
 }
 
 #[test]
