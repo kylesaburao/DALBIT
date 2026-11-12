@@ -17,9 +17,11 @@
 --         is the box and stacked faces stand RowGap apart), fully round, ButtonHeight tall, or ButtonCompactHeight when
 --         `compact` (inside a SlotPill only, item 179.1), centred in the hit box;
 --       - the words: the Action tier's size (Kit.Display.TierActionSize, item 179.3) in the role's text role for the
---         state, centred, or after the icon (IconSize S) when there is one, one line cut short at the end; a Robux
---         `price` (a Robux AmountSpec on any role, HudAmountRules' words) follows them by
---         Kit.MoonPanel.RobuxActionFormat (BUY R$ 199, GIFT R$ 199);
+--         state, centred, or after the icon (IconSize S) when there is one, one line cut short at the end; a `price`
+--         (an AmountSpec on any role, HudAmountRules' words) follows them: Robux as words by
+--         Kit.MoonPanel.RobuxActionFormat (BUY R$ 199, GIFT R$ 199), MOON as the Amount run (the coin, then the figure,
+--         Amount.into at the words' size and role) by Kit.MoonPanel.SpendActionFormat (UNLOCK, the coin, 2,500), the words
+--         HudAmountRules.action's;
 --         a `key` cap (HudChips.key) after them;
 --       - hover and press (the root's GuiState): HighlightTransparency and SelectedFillTransparency tints over the face,
 --         InvertInk over a filled face, Led otherwise; a hover lifts a weaker ring to HoverRingTransparency;
@@ -28,13 +30,14 @@
 --         stays apart, steady with the player's reduce motion on); a new state ends a pending wait or pulse, a spec
 --         change that keeps the state leaves it running.
 -- A Fit width is laid out at once at the house estimate (HudLayout.estimateWidth at TextAdvanceEstimate), then again
--- once HudText.width has measured the words. A spec's fault (main on a role it doesn't fill, a price not in Robux) warns
--- once while it lasts. A view holds at most one filled button: ButtonRoles.looks and
+-- once HudText.width has measured the words (a MOON price measured as its words, MOON written out, never narrower than
+-- the run). A spec's fault (main on a role it doesn't fill) warns once while it lasts. A view holds at most one filled button: ButtonRoles.looks and
 -- ButtonRoles.oneFilled check a view's specs. Everything the button holds is cleaned with scope.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudButton. Mirror of studio/player/client/HudButton.luau in the
 -- project folder.
 local Players = game:GetService("Players")
 
+local Amount = require("./Amount")
 local AmountRules = require("./AmountRules")
 local ButtonRoles = require("./ButtonRoles")
 local Fusion = require("../Packages/Fusion")
@@ -94,8 +97,7 @@ local INTERACTION: { [Enum.GuiState]: ButtonRoles.Interaction } = {
 	[Enum.GuiState.Press] = Interaction.Press,
 }
 
-local WORDS: HudAmountRules.Words = Kit.MoonPanel
-local ACTION_FORMAT: string = Kit.MoonPanel.RobuxActionFormat
+local WORDS: HudAmountRules.ActionWords = Kit.MoonPanel
 
 local function sizes(): ButtonRoles.Sizes
 	return {
@@ -126,15 +128,9 @@ local function actionSize(): HudNames.TextSizeName
 	return HudType.look(HudNames.Tier.Action).size
 end
 
--- the words a spec shows: its text, then a price's words (RobuxActionFormat), or either alone
+-- the words a spec shows: its text, then its price (HudAmountRules.action: a MOON price marked, for Amount.into)
 local function wordsOf(spec: HudTypes.ButtonSpec): string
-	local text = if spec.text ~= nil then spec.text else ""
-	local price = spec.price
-	if price == nil then
-		return text
-	end
-	local priced = AmountRules.plain(HudAmountRules.words(price, WORDS))
-	return if text == "" then priced else string.format(ACTION_FORMAT, text, priced)
+	return HudAmountRules.action(if spec.text ~= nil then spec.text else "", spec.price, WORDS)
 end
 
 -- the face's paint, the words' role and the tint for the button's look, state and pointer
@@ -180,10 +176,10 @@ end
 local function draw(button: Button)
 	button.drawn += 1
 	local mine = button.drawn
-	local words = button.shown
-	HudText.text(button.words, words)
-	button.words.Visible = words ~= ""
 	local size = actionSize()
+	Amount.into(button.words, button.shown, HudType.look(HudNames.Tier.Action))
+	local words = AmountRules.plain(button.shown)
+	button.words.Visible = words ~= ""
 	local px = HudLook.number(size .. SIZE_SUFFIX)
 	fit(button, HudLayout.estimateWidth(HudText.upper(words), px, HudLook.number(N.TextAdvanceEstimate)))
 	if button.width ~= HudNames.Width.Fit or words == "" then
@@ -240,10 +236,6 @@ end
 local function fault(spec: HudTypes.ButtonSpec): string?
 	if spec.main == true and spec.role ~= HudNames.Role.Primary and not ButtonRoles.takesMain(spec.role) then
 		return "main fills Spend and Robux only; a " .. spec.role .. " button keeps its own look"
-	end
-	local price = spec.price
-	if price ~= nil and price.currency ~= HudNames.Currency.Robux then
-		return "a button's price is a Robux price; this one shows its MOON price as words"
 	end
 	return nil
 end
