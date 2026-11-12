@@ -8878,10 +8878,13 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               The line's cards (MixLineHud) stand at
               the left edge under the chat window and its input bar: the
               waiting place, YOU'RE UP, TAKE THE DECKS with its clock (the take
-              is the booth prompt), and the DJ's turn-end card (the set word and
-              grades, or LEFT EARLY or SKIPPED; SHIFT and JOBS pay; REJOIN DJ
-              LINE, or DJ LINE BACK IN while a vote's bar runs).
-              The hall's decks are the player DJ's
+              is the booth prompt), and the DJ's turn-end card for 15 s from
+              the turn's end (the set word and grades, or LEFT EARLY or SKIPPED;
+              SHIFT and JOBS as the MOON paid with VIP or DOUBLE MOON applied,
+              MixLinePay, a row with nothing earned left out; REJOIN DJ LINE, or
+              DJ LINE BACK IN while a vote's bar runs; the gamepad's B closes
+              it; no card for a B2B guest who left). The hall's decks are the
+              player DJ's
               mixer panel (DalbitMix: two decks with PLAY, CUE, LOAD, SYNC, hot
               cues, loops, jog and tempo, a three-band EQ, filter and fader per
               channel, the crossfader, HEADPHONE, HYPE and MORE). Each jog

@@ -155,12 +155,12 @@ LOOP 4 and LOOP 8 start on the nearest beat to the press and exit seamlessly on 
 
 GOOD SET and GREAT SET both bump `greatSets` through `ProfileApi.bump` ("good sets count toward HEADLINER", item 63; HEADLINER comes at 10). Both also fire the weekly goal's set-rated event (from mb2-mix).
 
-**The turn-end card** (the Moments and States boards), to the turn's DJ and guest, for 15 s (`MixLineConfig.SetWord`), with no clock on it:
-- **A completed turn:** the set word, with the turn's grades dim beside it (CLEAN CLEAN SMOOTH); a hairline; SHIFT +50 MOON and JOBS +15 MOON, the values right-aligned; REJOIN DJ LINE as the full-width primary button.
-- **A turn left early** (left, or a second silence fill): LEFT EARLY with JOBS +N MOON beside it, SHIFT NONE, REJOIN DJ LINE.
-- **Skipped by a vote, or removed by staff:** SKIPPED with JOBS +N MOON beside it, SHIFT NONE; while a vote's bar runs, a disabled DJ LINE BACK IN 14:20 counting down takes REJOIN's place.
-- SHIFT shows `Kit.Profile.Earn.Shift` when a completed turn pays the player SHIFT, else NONE; JOBS is the JOBs the shift book paid times `Kit.Profile.Earn.Job`. Both are the base pay, before the play multiplier.
-- REJOIN DJ LINE shows only to a player out of the line; with a gamepad in use, the gamepad's focus goes to it once the card is on screen. While the DJ panel is open the card waits hidden with the other left cards and shows when the panel closes (the panel closes at the turn's end). Rejoining is never automatic.
+**The turn-end card** (the Moments and States boards; brief 61 item 169.1), to the turn's DJ and guest at the turn's end, for 15 s from then (`MixLineConfig.SetWord`), with no clock on it. A B2B guest who leaves the decks before the end gets no card.
+- **A completed turn:** the set word, with the turn's grades dim beside it (CLEAN CLEAN SMOOTH); a hairline; SHIFT +N MOON and JOBS +N MOON, the values right-aligned; REJOIN DJ LINE as the full-width primary button.
+- **A turn left early** (left, or a second silence fill): LEFT EARLY with JOBS +N MOON beside it, REJOIN DJ LINE.
+- **Skipped by a vote, or removed by staff:** SKIPPED with JOBS +N MOON beside it; while a vote's bar runs, a disabled DJ LINE BACK IN 14:20 counting down takes REJOIN's place.
+- Each pay is one number, the MOON the player got: SHIFT is `Kit.Profile.Earn.Shift` when a completed turn pays the player SHIFT, and JOBS adds up `Kit.Profile.Earn.Job` for each JOB the shift book paid, each with the player's VIP or DOUBLE MOON multiplier applied and rounded as the profile credits it (`MixLinePay` over `ProfileMultiplier`; STAFF earn no multiplier). Pay with nothing earned is left out: no row, no NONE, no JOBS +0 MOON, so a turn that paid nothing shows its word and the button.
+- REJOIN DJ LINE shows only to a player out of the line; with a gamepad in use, the gamepad's focus goes to it once the card is on screen, and B closes the card (the focus goes back to the game; the next turn's card shows). While the DJ panel is open the card waits hidden with the other left cards and shows when the panel closes (the panel closes at the turn's end). Rejoining is never automatic.
 
 **Turn end and handover.**
 - **When your last song goes on air with someone in line,** they are called up.
