@@ -760,12 +760,10 @@ local function plainClose(rig: Rig, id: number)
 	end
 end
 
--- Work's PlayerRemoving as WorkRequests runs it: a line seat (DeckHooks.active) is left to the line, and what runs once every
--- PlayerRemoving handler has (task.defer) closes a seat the line left open; anything else is the plain clock-out at once
+-- Work's PlayerRemoving as WorkRequests runs it (a model: WorkRequests is Roblox glue): a line seat (DeckHooks.active) is left
+-- to the line, and what runs once every PlayerRemoving handler has (task.defer) closes a seat the line left open; with no line
+-- seat the plain clock-out at once has nothing of the line's to close
 local function workLeaves(rig: Rig, id: number): () -> ()
-	if rig.book[id] ~= true then
-		plainClose(rig, id)
-	end
 	return function()
 		plainClose(rig, id)
 	end
@@ -814,6 +812,7 @@ test(
 		eq(count(rig.log, "seat:1:" .. CHIP .. ":false"), 1, "and opened again")
 		eq(stateOf(rig, 1), MixNames.LineState.OnDecks, "the DJ carries on")
 		eq(rig.line.seatOf(1).phase, MixLineRules.SeatPhase.Seated, "seated in the new turn")
+		eq(rig.line.seatOf(1).slot, MixLineSpot.Side.Spot, "the seat again still stands at DJ_SPOT")
 	end
 )
 

@@ -584,6 +584,23 @@ test("each seat phase against each way a seat ends: one rule, the why only says 
 	end
 end)
 
+test(
+	"a closed shift with no seat of the line's (the one a seat clocks the player out of) leaves the turn as it is",
+	function()
+		local line = hallWith({ 1 })
+		seated(line, 1, 0)
+		for _, why in SEAT_ENDS do
+			if CLOSED[why] == true then
+				local events = MixLineRules.seatEnded(line, 1, why, 1)
+				expect(
+					#events == 0 and MixLineRules.djOf(line) == 1,
+					why .. ": another shift's close ended the new turn"
+				)
+			end
+		end
+	end
+)
+
 test("the two leave orders give one outcome: the book's stopped inside the line's close changes nothing", function()
 	-- a 3-song DJ with a player waiting leaves the server; the line closes the shift (Ending), and inside that close the shift
 	-- book's stopped callback arrives as ShiftEnded. Without the Ending phase that second end would end the turn again.

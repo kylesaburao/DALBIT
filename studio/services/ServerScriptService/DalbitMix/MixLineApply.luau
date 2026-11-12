@@ -329,9 +329,15 @@ local function payGoodSet(ctx: Ctx, id: number, word: string)
 	ctx.deps.setRated(id, word)
 end
 
-local function reseat(ctx: Ctx, id: number, earned: boolean, now: number, more: { Event })
-	if not seatIn(ctx, id, false, earned) then
+-- a rollover's player seated again with what their closed seat had: its earning and where they stand
+local function reseat(ctx: Ctx, id: number, was: MixLineRules.Seat, now: number, more: { Event })
+	if not seatIn(ctx, id, false, was.earns) then
 		rollBack(ctx, id, now, more)
+		return
+	end
+	local slot: MixLineSpot.SideName? = was.slot
+	if slot ~= nil then
+		MixLineRules.placed(ctx.line, id, slot)
 	end
 end
 
@@ -353,10 +359,10 @@ end
 local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 	local members = turnPair(event)
 	local word = if event.outcome == Outcome.Completed then MixJudge.setWord(ctx.ratings) else nil
-	local earned: { [number]: boolean } = {}
+	local was: { [number]: MixLineRules.Seat } = {}
 	local renewed: { [number]: boolean } = {}
 	for _, id in members do
-		earned[id] = earns(ctx, id)
+		was[id] = MixLineRules.seatOf(ctx.line, id)
 		if event.outcome ~= nil then
 			ctx.results[id] = { word = event.outcome, endsAt = now + MixLineConfig.SetWord.Seconds }
 		end
@@ -364,7 +370,7 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 		if word == SetWord.GreatSet or word == SetWord.GoodSet then
 			payGoodSet(ctx, id, word)
 		end
-		local seated = MixLineRules.seatOf(ctx.line, id).phase == MixLineRules.SeatPhase.Seated
+		local seated = was[id].phase == MixLineRules.SeatPhase.Seated
 		if event.carryOn == true and event.outcome == Outcome.Completed and seated then
 			renewed[id] = renewShift(ctx, id)
 		end
@@ -376,7 +382,7 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 	if event.carryOn == true then
 		for _, id in members do
 			if renewed[id] ~= true then
-				reseat(ctx, id, earned[id], now, more)
+				reseat(ctx, id, was[id], now, more)
 			end
 		end
 		return
