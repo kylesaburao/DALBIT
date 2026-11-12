@@ -54,7 +54,7 @@ call from a fresh clone, and compare the whole folder with an unparented
 local c = game.ServerStorage.DalbitBuild:Clone()
 local Build, S = require(c.Build), require(c.Snapshot)
 local f = Build.system(workspace.Dalbit.Building, "Stair")  -- after destroying the old system folder
-return S.rows(workspace.Dalbit.Building, false)
+return S.rows(workspace.Dalbit.Building, false, require(c.Kit).Building)
 ```
 
 **Rebuild the slice** in the place (it changes the place; the standing yes
@@ -80,9 +80,9 @@ Building, then swap:
    `Build.system` for every entry of `Build.SYSTEMS`, then `Build.zone` for
    every `Build.ZONES` entry, then `Build.sizzle(root)` once, then
    `Build.props` for every `Build.PROPS` entry, one call each group with a
-   `task.wait()` per step, then `Build.motion(root)` once (the order of
-   `Build.building`), then compare
-   `S.diff(workspace.Dalbit.Building, workspace.Dalbit.Building_Kit, false)`:
+   `task.wait()` per step, then `Build.motion(root)` once, then
+   `Build.onFrame(root)` once (the order of `Build.building`), then compare
+   `S.diff(workspace.Dalbit.Building, workspace.Dalbit.Building_Kit, false, nil, require(c.Kit).Building)`:
    only the phase's intended changes may show. Stop at an unanchored part or
    a change outside `Workspace.Dalbit`.
 3. Before any gate, move the old `Building` to ServerStorage as a backup
@@ -329,7 +329,7 @@ The context (README §13, §16, §20) has its own kit, mirrored byte for byte in
 | `TaxiMotion` | `TaxiMotion.client.luau` | Script template (RunContext Client, disabled); `Context.taxis` clones it, enabled, into the Taxis model. |
 
 **Build the context in place.** Merge the changed modules into main (Rojo
-syncs them). Take `S.rows(workspace.Dalbit.Building, false)` before and
+syncs them). Take `S.rows(workspace.Dalbit.Building, false, require(game.ServerStorage.DalbitBuild:Clone().Kit).Building)` before and
 after: the context build must leave it unchanged. `require` caches a module
 per instance for the Edit session, so build from a fresh tree: clones of
 `DalbitBuild` and `DalbitContext` in one Folder, held in `_G` (it persists
