@@ -296,6 +296,23 @@ local Words = table.freeze({
 	B2bWith = "B2B WITH %s",
 	Accept = "ACCEPT",
 	Decline = "DECLINE",
+	-- LEAVE DECKS asks first (the States board, brief 61 item 157 BC-DJ-2): its question, the line under it, its buttons
+	LeaveQuestion = "LEAVE THE DECKS?",
+	LeaveCost = "NO SHIFT PAY. JOBS STAY.",
+	Leave = "LEAVE",
+	Stay = "STAY",
+	-- the read-only panel after a handover is taken (item 153.3), and a deck another player holds: DECK B JOON
+	HasDecks = "%s HAS THE DECKS",
+	DeckOf = "%s %s",
+	-- the key hint rows (the Main and States boards, BC-DJ-19): a deck's action with its letter (CUE A), the words after
+	-- the caps
+	KeyAction = "%s %s",
+	Nudge = "NUDGE",
+	Fine = "FINE",
+	Move = "MOVE",
+	Press = "PRESS",
+	Adjust = "ADJUST",
+	Close = "CLOSE",
 })
 
 local MixNames = table.freeze({
