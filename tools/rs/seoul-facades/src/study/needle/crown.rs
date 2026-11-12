@@ -16,7 +16,7 @@ use crate::study::pieces::{aja_cell, band, bracket, collar};
 use crate::study::poly::{Edge, Offset, Poly, chamfer_rect, edges, fpt, offset};
 use crate::study::prism::PrismOpt;
 use crate::study::rng::Lcg;
-use crate::study::site::SiteData;
+use crate::study::site::{SiteData, StadiumBay};
 
 /// The crown's tiers, each `[side, foot, top]` (html line 770).
 const TIERS: [[f64; 3]; 3] = [
@@ -97,8 +97,9 @@ const FINIAL_Y: [f64; 2] = [3290.0, 3333.0];
 /// The finial ring's foot and top (html line 792).
 const FINIAL_RING_Y: [f64; 2] = [3305.0, 3314.0];
 
-/// The crown, the finial and the base collar round `base` on the site `data` (html lines 770 to 793).
-pub fn draw_top(t: &mut Tower, rng: &mut Lcg, data: &SiteData, base: &Poly) -> Result<()> {
+/// The crown, the finial and the base collar round `base` on the site `data` (html lines 770 to 793); returns the
+/// collar's bay (`T.collarBay`).
+pub fn draw_top(t: &mut Tower, rng: &mut Lcg, data: &SiteData, base: &Poly) -> Result<StadiumBay> {
     for tier in TIERS {
         draw_tier(t, rng, tier)?;
     }
@@ -117,8 +118,7 @@ pub fn draw_top(t: &mut Tower, rng: &mut Lcg, data: &SiteData, base: &Poly) -> R
         SOLID,
     )?;
     t.cursor.set_site(sites::COLLAR);
-    collar(t, rng, data, base, StudyTower::Needle, RECESS[0])?;
-    Ok(())
+    collar(t, rng, data, base, StudyTower::Needle, RECESS[0])
 }
 
 /// One crown tier `[side, y0, y1]` (html lines 771 to 788).

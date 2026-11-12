@@ -2,8 +2,8 @@
 //! with the park, draws exactly the node harness's count per site and material (`groups.json` of `oracle/harness.js`),
 //! and its pieces are SKY GATE's fixture's park records: under each material the park's pieces sit in one run of the
 //! tower's records (`buildGate` calls `buildPark` once), and there is exactly one place for that run where every sampled
-//! record tagged with the park equals its piece within the fixture's bound, with the same site, and no record tagged
-//! otherwise falls inside it.
+//! record tagged with the park equals its piece within the parity bound `TOL`, with the same site, and no record
+//! tagged otherwise falls inside it.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod support;
@@ -15,10 +15,8 @@ use seoul_facades::study::Tower;
 use seoul_facades::study::park::{build_park, site};
 use seoul_facades::study::rng::Lcg;
 use serde_json::Value;
-use support::{field, read_json, tower_fixture};
+use support::{TOL, field, read_json, tower_fixture};
 
-/// Half a step of the export's 4 decimals (`r4`), with floating-point slack: the fixture's bound on a float.
-const EXPORT_HALF: f64 = 0.5e-4 + 1e-9;
 /// Any seed: the park draws nothing.
 const SEED: u32 = 1;
 /// A triangle's corners and normals in the export: three floats per corner.
@@ -154,7 +152,7 @@ fn sample_floats(group: Group, sample: &Value) -> Vec<f64> {
 }
 
 fn equal(a: &[f64], b: &[f64]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() <= EXPORT_HALF)
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() <= TOL)
 }
 
 #[test]

@@ -24,7 +24,7 @@ mod sites;
 use super::Tower;
 use super::poly::chamfer_rect;
 use super::rng::Lcg;
-use super::site::{SiteData, SiteEnv, stadium_bay};
+use super::site::{SiteData, SiteEnv, StadiumBay, stadium_bay};
 use crate::Result;
 use crate::names::{Builder, StudyTower};
 
@@ -56,9 +56,9 @@ struct State<'a> {
 }
 
 /// `buildNeedle(T)`: NEEDLE drawn into `t`, drawing from `rng` (NEEDLE's start seed), on its site and the stadium's
-/// envelope from `data` (the study's `SITES` and `STADIUM`). Returns the fin's foot (`T.finFoot`), which the study sets
-/// on the drum side's second course.
-pub fn build_needle(t: &mut Tower, rng: &mut Lcg, data: &SiteData) -> Result<Option<FinFoot>> {
+/// envelope from `data` (the study's `SITES` and `STADIUM`). Returns the collar's bay (`T.collarBay`) and the fin's
+/// foot (`T.finFoot`), which the study sets on the drum side's second course.
+pub fn build_needle(t: &mut Tower, rng: &mut Lcg, data: &SiteData) -> Result<(StadiumBay, Option<FinFoot>)> {
     t.cursor.set_builder(Builder::Needle);
     let base = chamfer_rect(BASE_SIDE, BASE_SIDE, BASE_SHARE, shaft::NO_TURN);
     let mut st = State {
@@ -70,6 +70,6 @@ pub fn build_needle(t: &mut Tower, rng: &mut Lcg, data: &SiteData) -> Result<Opt
     for k in 0..shaft::COURSES {
         course::draw_course(t, rng, &mut st, k)?;
     }
-    crown::draw_top(t, rng, data, &base)?;
-    Ok(st.foot)
+    let bay = crown::draw_top(t, rng, data, &base)?;
+    Ok((bay, st.foot))
 }

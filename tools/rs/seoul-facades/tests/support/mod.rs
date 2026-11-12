@@ -1,6 +1,6 @@
 //! Shared by the integration tests: the fixture and data paths, their formats' names, JSON reading, the ceiling's
 //! run-length decoder, the spec's sha256, and the bound and helper the ports' parity tests compare a built piece to a
-//! fixture's sample with ([`TOL`], [`assert_sample`]).
+//! fixture's sample with ([`TOL`], [`assert_sample`]); [`parity`] holds a built tower to its fixture.
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
 
 use std::path::{Path, PathBuf};
@@ -29,6 +29,8 @@ pub const SPEC_FILE: &str = "spec.sha256";
 pub const ROOMS_FILE: &str = "rooms.json";
 /// A fixture's or an export's file extension.
 pub const JSON_EXT: &str = "json";
+
+pub mod parity;
 
 /// A sampled record's fields in a tower fixture.
 pub mod field {
