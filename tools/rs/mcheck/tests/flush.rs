@@ -11,7 +11,7 @@ mod support;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Child, Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -22,14 +22,16 @@ use mcheck::flush::due::{self, FLUSH_INTERVAL, FLUSH_INTERVAL_ENV};
 use mcheck::flush::{FLUSH_LOCK_ENV, PENDING_SUFFIX, STAMP_SUFFIX, copy, lock, tree};
 use support::{command, git, journal, repo, test_dir};
 
-/// How long a test waits for a detached flush to finish.
-const FLUSH_WAIT: Duration = Duration::from_secs(20);
-/// How often it looks.
+/// A hang guard, not a verdict: far beyond any load, so a wait that reaches it is reported as a hang.
+const HANG_GUARD: Duration = Duration::from_secs(600);
+/// How often a wait looks for its event.
 const FLUSH_POLL: Duration = Duration::from_millis(50);
 /// A call's wall time with the server down stays under this, whatever the flush it starts takes.
 const CALL_MAX: Duration = Duration::from_millis(800);
 /// The shortened flush interval of the waiting tests.
 const SHORT_INTERVAL: Duration = Duration::from_millis(1500);
+/// The shortest flush interval (a zero one means the default), so a waiter goes straight on to the flush lock.
+const NO_WAIT_INTERVAL: Duration = Duration::from_millis(1);
 
 struct Setup {
     dir: PathBuf,
@@ -112,11 +114,17 @@ impl Setup {
     }
 
     fn wait_for_commits(&self, count: usize) {
-        let began = Instant::now();
-        while self.commits() < count {
-            assert!(began.elapsed() < FLUSH_WAIT, "no flush reached {count} commits");
-            thread::sleep(FLUSH_POLL);
-        }
+        wait_until(&format!("a flush reaching {count} commits"), || self.commits() >= count);
+    }
+}
+
+/// Waits for `ready`, looking every [`FLUSH_POLL`]; reaching [`HANG_GUARD`] fails the test as a hang in waiting for
+/// `what`.
+fn wait_until(what: &str, mut ready: impl FnMut() -> bool) {
+    let began = Instant::now();
+    while !ready() {
+        assert!(began.elapsed() < HANG_GUARD, "hang: no {what} within {HANG_GUARD:?}");
+        thread::sleep(FLUSH_POLL);
     }
 }
 
@@ -327,11 +335,12 @@ fn with_the_server_down_calls_inside_the_interval_are_flushed_at_its_end_by_one_
 }
 
 /// Catches: a second `--when-due` that waits on a lock instead of exiting at once (silently, exit 0) while a waiter
-/// holds the pending lock; a first waiter that lets go of the pending lock before it holds the flush lock; and a waiter
-/// that doesn't flush, once, the event written while it waited. Synchronised on the locks, not on time, so machine load
-/// can't change the path taken: the test holds the flush lock, so the first waiter can't flush at once whatever the
-/// interval and must take the pending lock, and the second must exit while both locks are still held (a second that
-/// waited on either would never exit before the test lets go).
+/// holds the pending lock; a waiter that lets go of the pending lock before it holds the flush lock; and a waiter that
+/// doesn't flush, once, the event written while it waited. Synchronised on the locks and exit statuses, never on time
+/// or on a probe of the pending lock (a probe takes it for a moment, which would turn a waiter away): the test holds
+/// the flush lock, so neither of two `--when-due` runs can flush at once, whichever takes the pending lock first is the
+/// waiter, and the other must exit while both locks are still held (one that waited on either would never exit before
+/// the test lets go, and the wait would end at the hang guard).
 #[test]
 fn a_second_when_due_exits_at_once_while_one_waits() {
     let s = Setup::new("flush-one-waiter");
@@ -339,38 +348,34 @@ fn a_second_when_due_exits_at_once_while_one_waits() {
     s.flush(&[]);
     let flush_lock = lock::open(&s.lock).unwrap();
     lock::take(&flush_lock).unwrap();
-    let waiter = s
-        .mcheck(&["flush", "--when-due"], SHORT_INTERVAL)
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let began = Instant::now();
-    while !lock::held(&s.pending()) {
-        assert!(
-            began.elapsed() < FLUSH_WAIT,
-            "the first waiter never took the pending lock"
-        );
-        thread::sleep(FLUSH_POLL);
-    }
-    let mut second = s
-        .mcheck(&["flush", "--when-due"], SHORT_INTERVAL)
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let began = Instant::now();
-    while second.try_wait().unwrap().is_none() {
-        assert!(began.elapsed() < FLUSH_WAIT, "the second waiter waited on a lock");
-        thread::sleep(FLUSH_POLL);
-    }
-    let second = second.wait_with_output().unwrap();
-    assert_eq!(second.status.code(), Some(WRITTEN_EXIT));
+    let mut runs: Vec<Child> = (0..2)
+        .map(|_| {
+            s.mcheck(&["flush", "--when-due"], NO_WAIT_INTERVAL)
+                .stdout(Stdio::piped())
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+    let mut exited = None;
+    wait_until("--when-due exiting while the test holds the flush lock", || {
+        exited = runs.iter_mut().position(|run| run.try_wait().unwrap().is_some());
+        exited.is_some()
+    });
+    let second = runs.remove(exited.unwrap()).wait_with_output().unwrap();
+    let mut waiter = runs.remove(0);
+    assert_eq!(second.status.code(), Some(WRITTEN_EXIT), "{second:?}");
     assert_eq!(stdout(&second), "");
     assert!(
+        waiter.try_wait().unwrap().is_none(),
+        "the waiter ended while the flush lock was held"
+    );
+    assert!(
         lock::held(&s.pending()),
-        "the first waiter let go of the pending lock early"
+        "the waiter let go of the pending lock before it held the flush lock"
     );
     append(&s.root, "a", &[line("a", 2, "2026-11-11T11:00:00.000Z")]);
     drop(flush_lock);
+    wait_until("the waiter's flush ending", || waiter.try_wait().unwrap().is_some());
     let first = waiter.wait_with_output().unwrap();
     assert!(stdout(&first).contains("\"progress: 1 events, a\""), "{first:?}");
     assert_eq!(s.commits(), 2);
