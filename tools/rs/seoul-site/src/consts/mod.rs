@@ -2,13 +2,13 @@
 //! `tests/consts.rs`, reads the Python's text in tests only; the tool never reads a `.py` file). The skeleton holds the
 //! values the packages share; each package ports the rest of its own file's values into its module.
 //!
-//! - [`site`]: `seoul_site.py`.
-//! - [`landscape`]: `seoul_landscape.py`.
-//! - [`base`]: `seoul_landscape_base.py` (the design values `D`, the overlay layers).
-//! - [`entry`]: `seoul_landscape_entry.py`.
-//! - [`geom`]: `seoul_landscape_geom.py`.
-//! - [`checks`]: `seoul_landscape_checks.py`.
-//! - [`district`]: the `district_plan.py` values the Site reads that no page holds.
+//! - [`site`], `seoul_site.py`.
+//! - [`landscape`], `seoul_landscape.py`.
+//! - [`base`], `seoul_landscape_base.py` (the design values `D`, the overlay layers).
+//! - [`entry`], `seoul_landscape_entry.py`.
+//! - [`geom`], `seoul_landscape_geom.py`.
+//! - [`checks`], `seoul_landscape_checks.py`.
+//! - [`district`], the `district_plan.py` values the Site reads that no page holds.
 
 pub mod base;
 pub mod checks;
