@@ -7,6 +7,7 @@
 --     python3 studio/gates/luau_bundle.py studio/player/tests/moon_content.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
 -- per test and ends with the totals; it exits with an error when a test fails.
+local GoalsConfig = require("../../services/ReplicatedStorage/DalbitGoals/GoalsConfig")
 local KitArg = require("./kit_arg")
 local MoonContentRules = require("../client/MoonContentRules")
 local AmountRules = require("../client/AmountRules")
@@ -127,21 +128,18 @@ test("width: groups add up with ContentGroupGap between them, and the panel is n
 end)
 
 -- BC-MOON-3 (the Tabs board's GOALS): two column groups; each row HudList's action row (components.md "ListRow")
-test("GOALS: wide, the timed sections in the second group; compact, in the first", function()
+test("GOALS: the timed sections in the first group (the Tabs board and PhoneGoals), the rest in the second", function()
 	local ids = { "FirstNight", "Tonight", "Week", "NightsOut" }
 	local timed = { "Tonight", "Week" }
-	local wide = MoonGoalsGrid.split(ids, true, timed)
-	eq(#wide, 2, "two groups")
-	eq(table.concat(wide[1], ","), "1,4", "FIRST NIGHT and NIGHTS OUT")
-	eq(table.concat(wide[2], ","), "2,3", "TONIGHT and THIS WEEK")
-	eq(#MoonGoalsGrid.split({ "Tonight", "Week" }, true, timed), 1, "no empty group")
-	local compact = MoonGoalsGrid.split(ids, false, timed)
-	eq(table.concat(compact[1], ","), "2,3", "compact: TONIGHT and THIS WEEK first (PhoneGoals)")
-	eq(table.concat(compact[2], ","), "1,4", "compact: then FIRST NIGHT and NIGHTS OUT")
+	local groups = MoonGoalsGrid.split(ids, timed)
+	eq(#groups, 2, "two groups")
+	eq(table.concat(groups[1], ","), "2,3", "TONIGHT and THIS WEEK first")
+	eq(table.concat(groups[2], ","), "1,4", "then FIRST NIGHT and NIGHTS OUT")
+	eq(#MoonGoalsGrid.split({ "Tonight", "Week" }, timed), 1, "no empty group")
 end)
 
 test(
-	"GOALS: a row is HudList's action row: insets, its parts RowGap apart, the action column; a heading its insets",
+	"GOALS: a row is HudList's action row on its group's columns, SectionGap apart; a title reserves the action column",
 	function()
 		local function tenEach(text: string): number
 			return 10 * #text
@@ -152,16 +150,29 @@ test(
 			name = "EAT 2 MEALS",
 			state = HudNames.PickState.Rest,
 			count = "2 / 2",
-			amount = { currency = HudNames.Currency.Moon, value = 20, tier = HudNames.Tier.Value, sign = true },
+			amount = { currency = HudNames.Currency.Moon, value = 20, tier = HudNames.Tier.Meta, sign = true },
 		}
 		local amountW = 10 * #AmountRules.plain(HudAmountRules.words(row.amount, V))
-		local w, fixed = MoonGoalsGrid.rowWidth(row, V, tenEach, T)
-		eq(fixed, inset + T.RowGap + 50 + T.RowGap + amountW + T.RowGap + T.RowActionWidth, "fixed parts")
+		local plan: MoonGoalsGrid.Plan = {
+			words = GoalsConfig.Words,
+			timed = {},
+			amounts = V,
+			measure = tenEach,
+			T = T,
+			H = Kit.Display,
+		}
+		local columns = MoonGoalsGrid.columns({ row }, plan)
+		eq(columns.count, 50, "the count's column: its widest")
+		eq(columns.amount, amountW, "the reward's column: its widest")
+		eq(columns.action, T.RowActionWidth, "an action list reserves its action column, button or not")
+		local w, fixed = MoonGoalsGrid.rowWidth(row, columns, tenEach, T)
+		local gap = T.SectionGap
+		eq(fixed, inset + gap + 50 + gap + amountW + gap + T.RowActionWidth, "fixed parts")
 		eq(w, fixed + 110, "with its words")
 		eq(
-			MoonGoalsGrid.headingWidth({ words = "TONIGHT", bonus = "ALL THREE" }, tenEach, T),
-			inset + 70 + T.GoalsHeadingGap + 90,
-			"a heading and its bonus"
+			MoonGoalsGrid.headingWidth({ words = "TONIGHT", bonus = "ALL THREE" }, columns, tenEach, T),
+			inset + 70 + gap + 90 + gap + T.RowActionWidth,
+			"a title and its bonus, ending at the action column"
 		)
 	end
 )

@@ -15,12 +15,14 @@
 --       each text's width
 --   MoonContentRules.contentWidth(groupWs, V) -> number   the groups' widths and ContentGroupGap between them
 --   MoonContentRules.factRows(group) -> { HudTypes.ListRowSpec }   a group's facts as HudList fact rows (STATS)
---   MoonContentRules.factWidth(group, measure, gap) -> number   a group drawn as a heading over a HudList of fact rows:
---       the list's `gap` (RowGap) padding each side, then its widest of the heading (with its state `gap` after) and a
---       row's label, `gap`, value; `measure(text, tier)` a text's width on its tier (labels META, values and the heading
---       HEADING)
---   MoonContentRules.factHeight(group, H) -> number   that group's height: the heading (LabelHeight) over the list
---       (HudListRules.listHeight)
+--   MoonContentRules.factWidth(group, measure, gap) -> number   a group drawn as a title over a HudList of fact rows: the
+--       list's `gap` (RowGap) padding each side, then its widest of the title (with its state `gap` after) and a row's
+--       label, `gap`, number; `measure(text, tier)` a text's width on its tier (HudListRules.Tier: the title Title, its
+--       state and the labels META, the numbers FactValue)
+--   MoonContentRules.titleGap(H) -> number   the spacer under a group's title: SectionGap from the title to its first
+--       row, less the list's RowGap padding (the Tabs board)
+--   MoonContentRules.factHeight(group, H) -> number   that group's height: its title row (HudListRules.titleHeight),
+--       titleGap, then the list (HudListRules.listHeight)
 --   MoonContentRules.panelWidth(contentW, figureExtra, V) -> number   a content tab's panel width: the content's, never
 --       under HeaderMinWidth plus the figure's extra width (MoonLayout.tabSize's "Content" rule)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonContentRules. Mirror of
@@ -34,6 +36,14 @@ export type Fact = { label: string, value: string }
 export type Group = { heading: string, state: string?, facts: { Fact } }
 export type Spacing = { LabelHeight: number, RowGap: number }
 export type Tokens = { LabelValueGap: number, ContentGroupGap: number, HeaderMinWidth: number }
+-- Kit.Display's heights and gaps a fact group's height reads
+export type Heights = {
+	ButtonHeight: number,
+	ValueRowHeight: number,
+	ListLineHeight: number,
+	RowGap: number,
+	SectionGap: number,
+}
 
 local MoonContentRules = {}
 
@@ -119,20 +129,26 @@ function MoonContentRules.factWidth(
 	measure: (text: string, tier: HudNames.Tier) -> number,
 	gap: number
 ): number
-	local Tier = HudNames.Tier
-	local w = measure(group.heading, Tier.Heading)
+	local Tier = HudListRules.Tier
+	local w = measure(group.heading, Tier.Title)
 	local state = group.state
 	if state ~= nil then
-		w += gap + measure(state, Tier.Meta)
+		w += gap + measure(state, Tier.Count)
 	end
 	for _, fact in group.facts do
-		w = math.max(w, measure(fact.label, Tier.Meta) + gap + measure(fact.value, Tier.Heading))
+		w = math.max(w, measure(fact.label, Tier.FactName) + gap + measure(fact.value, Tier.FactValue))
 	end
 	return math.ceil(w + 2 * gap)
 end
 
-function MoonContentRules.factHeight(group: Group, H: HudListRules.Heights): number
-	return H.LabelHeight + HudListRules.listHeight(MoonContentRules.factRows(group), H)
+function MoonContentRules.titleGap(H: Heights): number
+	return H.SectionGap - H.RowGap
+end
+
+function MoonContentRules.factHeight(group: Group, H: Heights): number
+	return HudListRules.titleHeight(H)
+		+ MoonContentRules.titleGap(H)
+		+ HudListRules.listHeight(MoonContentRules.factRows(group), H)
 end
 
 function MoonContentRules.panelWidth(contentW: number, figureExtra: number, V: Tokens): number
