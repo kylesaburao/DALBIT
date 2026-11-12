@@ -15,7 +15,7 @@
 --   MoonShopTab, MoonStoreTab, MoonOwnedTab, MoonAlbumTab, MoonStatsTab, MoonEventsTab
 --                 the tabs (Kit.MoonPanel.Tabs; MoonNames.Tab), each registered with MoonTabs (the registry any client
 --                 module adds a tab through: GOALS is the goals' own) with its sizing: SHOP, STORE and OWNED Full,
---                 ALBUM Pane, STATS (sized from its model, MoonStatsTab's fit) and EVENTS Content. The panel's track shows the registered tabs in Kit's order and
+--                 ALBUM Pane, STATS and EVENTS (each sized from its model, its fact tab's fit) Content. The panel's track shows the registered tabs in Kit's order and
 --                 is made anew when a registration comes
 --   MoonStoreRules the STORE tab's rows
 --   MoonRing      the disc's look (EdgeDisc lit and motion); MoonToast the points toast; MoonScroll a shop request's scroll; MoonRequests the
@@ -28,7 +28,7 @@
 -- is open at a time (EdgeSlot.panel, by Kit.Display.EdgeOpenAttribute). A tap on the tab track, or a gamepad's LB or
 -- RB, shows its tab (the profile tabs unavailable until a State arrives; EVENTS always); B steps back in the shown tab
 -- (draw.back: a confirm cancelled, GIFT TO closed, a compact item back to its grid) and else closes the panel. The
--- profile tabs are drawn anew from the state on each change (render); the EVENTS tab updates in place. ALBUM is one
+-- profile tabs are drawn anew from the state on each change (render); EVENTS too, and in place between (its refresh). ALBUM is one
 -- MoonAlbumTab for the panel's life, hidden (its
 -- living cards still and out of view) whenever the panel closes or another tab shows, destroyed with the HUD's GUI. A
 -- tap on a dimmed dance or emote (ProfileState.openShop, from the DANCE panel or the emote wheel) opens the panel on
@@ -153,8 +153,8 @@ local REMOTE_EVENT = "RemoteEvent"
 local connections: { RBXScriptConnection } = {}
 
 -- ---------------------------------------------------------------- the parts
--- the tabs drawn from the state alone register before the panel is made; ALBUM and EVENTS, which keep instances of
--- their own, register below
+-- the tabs drawn from the state alone register before the panel is made; ALBUM and EVENTS, which keep instances and
+-- sources of their own, register below
 local SIZING = MoonLayout.Sizing
 MoonTabs.register(TAB.Shop, MoonShopTab.render, { sizing = SIZING.Full })
 MoonTabs.register(TAB.Store, MoonStoreTab.render, { sizing = SIZING.Full })
@@ -192,12 +192,10 @@ panel = MoonPanel.new(V, D, look, TABS, MoonTabs.names(TABS), function(name: str
 end)
 local requests = MoonRequests.new(V.RequestGap)
 local venueEvents = MoonVenueEvents.new(Kit.ShowCrowd)
-local eventsTab = MoonEventsTab.new(panel.tabBoxes[ALWAYS], look, E, sync, rainLevel, venueEvents, V)
+local eventsTab = MoonEventsTab.new(E, sync, rainLevel, venueEvents)
 local album = MoonAlbumTab.new(look, player)
 MoonTabs.register(TAB.Album, album.render, { sizing = SIZING.Pane })
-MoonTabs.register(TAB.Events, function()
-	eventsTab.refresh()
-end, { sizing = SIZING.Content })
+MoonTabs.register(TAB.Events, eventsTab.render, { sizing = SIZING.Content, fit = eventsTab.fit })
 local ring = MoonRing.new(panel.disc, state, V, sync, venueEvents)
 local scroll = MoonScroll.new(state, panel.body, panel.tabBoxes, V.ScrollSettleFrames)
 local toast = MoonToast.new(panel.gui, look, state, V, sync)
@@ -230,7 +228,7 @@ local flashNotice = FlashNotice.new({
 -- ---------------------------------------------------------------- the shown tab
 local REDUCE_MOTION: string = Kit.House.ReduceMotion -- the player's attribute: true holds the panel's motion still
 
--- the header and the shown tab drawn anew from the state (the EVENTS tab updates in place)
+-- the header and the shown tab drawn anew from the state (EVENTS, which stands without the profile, from its sources)
 function render()
 	panel.drawHeader(state, ALWAYS)
 	local shown = state.shown

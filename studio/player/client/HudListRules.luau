@@ -17,6 +17,8 @@
 --                               Rest) and presses (not Unavailable)
 --   HudListRules.nameStrength(row) -> Strength   an action row's name: Rest on a row whose action column holds words
 --                               (a settled goal's DONE), else Full
+--   HudListRules.factStrength(row) -> Strength   a fact row's label: Full on a Selected row (the current one: tonight's
+--                               night), else Rest
 --   HudListRules.selected(rows) -> index?   the first Selected row
 --   HudListRules.picks(rows, index) -> boolean   whether a press on row `index` reaches onPick: a Pick row that takes a
 --                               press, and not the row already selected (HudLayout.listPress, no re-press)
@@ -32,19 +34,23 @@
 --   HudListRules.gap(H) -> px   the gap between a list's rows, every kind: RowGap (an action list's buttons stand
 --                               TargetSpacing apart; a fact list's pitch is ValueRowHeight and RowGap)
 --   HudListRules.titleHeight(H) -> px   a list's section title row: H.ListLineHeight (TITLE words)
---   HudListRules.listHeight(rows, H) -> px   a list's scroll height: its rows at their heights, gap apart, padded RowGap
---                               all round (height's rule for rows of mixed kinds)
+--   HudListRules.flush(rows) -> boolean   whether the list stands flush with its parent's edges: no pick row (action and
+--                               fact rows have no pill, so no inset, as the boards draw them); its scroller reaches
+--                               outset past the parent on every side, so a focus ring is still never clipped
+--   HudListRules.outset(H) -> px   how far a flush list's scroller reaches past its parent: its RowGap padding
+--   HudListRules.listHeight(rows, H) -> px   the height a list takes in its parent: its rows at their heights, gap apart,
+--                               and (not flush) its RowGap padding above and below
+--   HudListRules.canvasHeight(rows, H) -> px   its scroller's canvas: the rows, gap apart, padded RowGap all round
 --   HudListRules.columnGap(W) -> px   the gap between an action row's columns (its name, count, reward and action):
 --                               H.SectionGap (item 189.6)
 --   HudListRules.columns(rows, measure, W) -> HudTypes.ListColumns   an action list's columns: the count's and the
---                               reward's each as wide as the list's widest (`measure` gives a count's and an amount's
---                               px), the action column RowActionWidth on a list with any action row (always reserved),
---                               else 0
+--                               reward's each as wide as the list's widest (`measure` gives a count's px and an
+--                               amount's drawn width, HudAmountRules.width: the coin form while the coin is set), the
+--                               action column RowActionWidth on a list with any action row (always reserved), else 0
 --   HudListRules.merge(a, b) -> HudTypes.ListColumns   the wider of two lists' columns, so lists stacked in one column
 --                               (a GOALS group's sections) end their values on the same edges
---   HudListRules.fixedWidth(columns, W) -> px   an action row's width less its name: the list's RowGap padding and the
---                               row's ChipPaddingX each side, and each column present (width over 0) columnGap after
---                               the part before it
+--   HudListRules.fixedWidth(columns, W) -> px   a flush action row's width less its name: each column present (width
+--                               over 0) columnGap after the part before it
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudListRules. Mirror of studio/player/client/HudListRules.luau in the
 -- project folder.
 local ButtonRoles = require("./ButtonRoles")
@@ -59,7 +65,7 @@ local Kind: { Pick: "Pick", Action: "Action", Fact: "Fact" } =
 -- Kit.Display's row heights and gap a list's height reads
 export type Heights = { ButtonHeight: number, ValueRowHeight: number, ListLineHeight: number, RowGap: number }
 -- Kit.Display's widths and gaps an action row's columns read
-export type Widths = { RowGap: number, ChipPaddingX: number, RowActionWidth: number, SectionGap: number }
+export type Widths = { RowActionWidth: number, SectionGap: number }
 -- a count's and an amount's px at their tiers (HudFontMetrics' widths: the view's, or the model's offline)
 export type Measure = { count: (text: string) -> number, amount: (spec: HudTypes.AmountSpec) -> number }
 
@@ -125,6 +131,10 @@ function HudListRules.nameStrength(row: HudTypes.ListRowSpec): HudNames.Strength
 	return if row.action == nil and row.tag ~= nil then Strength.Rest else Strength.Full
 end
 
+function HudListRules.factStrength(row: HudTypes.ListRowSpec): HudNames.Strength
+	return if row.state == PickState.Selected then Strength.Full else Strength.Rest
+end
+
 function HudListRules.selected(rows: { HudTypes.ListRowSpec }): number?
 	for i, row in rows do
 		if row.state == PickState.Selected then
@@ -158,12 +168,34 @@ function HudListRules.titleHeight(H: Heights): number
 	return H.ListLineHeight
 end
 
-function HudListRules.listHeight(rows: { HudTypes.ListRowSpec }, H: Heights): number
-	local h = 2 * H.RowGap + math.max(0, #rows - 1) * HudListRules.gap(H)
+function HudListRules.flush(rows: { HudTypes.ListRowSpec }): boolean
+	for _, row in rows do
+		if HudListRules.kind(row) == Kind.Pick then
+			return false
+		end
+	end
+	return true
+end
+
+function HudListRules.outset(H: Heights): number
+	return H.RowGap
+end
+
+-- the rows at their heights, gap apart
+local function rowsHeight(rows: { HudTypes.ListRowSpec }, H: Heights): number
+	local h = math.max(0, #rows - 1) * HudListRules.gap(H)
 	for _, row in rows do
 		h += HudListRules.rowHeight(row, H)
 	end
 	return h
+end
+
+function HudListRules.listHeight(rows: { HudTypes.ListRowSpec }, H: Heights): number
+	return rowsHeight(rows, H) + (if HudListRules.flush(rows) then 0 else 2 * H.RowGap)
+end
+
+function HudListRules.canvasHeight(rows: { HudTypes.ListRowSpec }, H: Heights): number
+	return rowsHeight(rows, H) + 2 * H.RowGap
 end
 
 function HudListRules.columnGap(W: Widths): number
@@ -194,7 +226,7 @@ function HudListRules.merge(a: HudTypes.ListColumns, b: HudTypes.ListColumns): H
 end
 
 function HudListRules.fixedWidth(columns: HudTypes.ListColumns, W: Widths): number
-	local w = 2 * (W.RowGap + W.ChipPaddingX)
+	local w = 0
 	for _, part in { columns.count, columns.amount, columns.action } do
 		if part > 0 then
 			w += HudListRules.columnGap(W) + part

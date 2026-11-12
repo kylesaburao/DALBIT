@@ -18,6 +18,9 @@
 --                          -- and RB), MoonClose (B), MoonView (Y)
 --   MoonNames.Tab.<t>      -- the panel's tabs (Kit.Profile.Client.Tabs, whose order Kit.MoonPanel.Tabs carries):
 --                          -- MoonHud's renderer for each
+--   MoonNames.StatGroup.<g> -- STATS' groups (Kit.Profile.StatGroups' names): Table, Work, Night, the ids its declared
+--                          -- compact columns name
+--   MoonNames.EventGroup.<g> -- EVENTS' groups: Event, Schedule, Server, the ids its declared compact columns name
 --   MoonNames.Module.<m>   -- the modules beside MoonHud it requires (its own and the shared ones), each waited for
 --                          -- before any is required (PlayerNames.Module)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonNames. Mirror of studio/player/client/MoonNames.luau in the
@@ -72,6 +75,10 @@ MoonNames.Tab = table.freeze({
 	Events = "Events",
 })
 
+MoonNames.StatGroup = table.freeze({ Table = "Table", Work = "Work", Night = "Night" })
+
+MoonNames.EventGroup = table.freeze({ Event = "Event", Schedule = "Schedule", Server = "Server" })
+
 MoonNames.Module = table.freeze({
 	EdgeSlot = MODULE.EdgeSlot,
 	EventsRules = MODULE.EventsRules,
@@ -101,7 +108,6 @@ MoonNames.Module = table.freeze({
 	MoonAlbumFace = MODULE.MoonAlbumFace,
 	MoonAlbumParts = MODULE.MoonAlbumParts,
 	MoonStatsTab = MODULE.MoonStatsTab,
-	MoonStatsRows = MODULE.MoonStatsRows,
 	MoonEventsTab = MODULE.MoonEventsTab,
 	FlashNotice = MODULE.FlashNotice,
 	FlashNoticeRules = MODULE.FlashNoticeRules,
@@ -132,7 +138,7 @@ MoonNames.Module = table.freeze({
 	MoonPane = MODULE.MoonPane,
 	MoonShopRules = MODULE.MoonShopRules,
 	MoonContentRules = MODULE.MoonContentRules,
-	MoonContentView = MODULE.MoonContentView,
+	MoonFactTab = MODULE.MoonFactTab,
 	MoonAlbumPane = MODULE.MoonAlbumPane,
 	MoonPreviewRules = MODULE.MoonPreviewRules,
 	MoonPreview = MODULE.MoonPreview,
