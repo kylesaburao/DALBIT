@@ -165,9 +165,8 @@ tools/rs crate), origin/gd-redraws-autostash (the boards' stash), origin/g2-spik
 In flight:
 - The capture run on 437c09ff6 in TestPlace (brief in the session scratchpad g2notes/capture4-brief.md): the DJ panel's
   first open and titles, SAVING OFF and the preview, GOALS/STATS/EVENTS at desktop, 844 x 390 and 667 x 375, and g4's
-  seven LINE PAUSED states (client: HallMixLine attribute Closed and the Player's MixLineClosed). Held: TestPlace's
-  Source-size check showed both Kit copies 743 bytes larger than disk (Kit not synced); waiting on the director.
-  board-check judges the captures after.
+  seven LINE PAUSED states (client: HallMixLine attribute Closed and the Player's MixLineClosed). board-check judges
+  the captures after. (TestPlace's Kit was unsynced; the director's probe-file remedy fixed it.)
 
 Agreed with g4 (brief 61 items 190, 192.2): E1 ECLIPSE names (landed; DjWord.Eclipse may repeat the EclipseDj chip's
 word only while ECLIPSE is disabled); E2 the line pauses on event nights (in-between cases tested, a spent turn ends
@@ -196,6 +195,9 @@ Queue, in order:
 - Screens onto the components: DJ LINE (where its boards deviate from Components), the emergency and shift pills (items
   173, 178, 179, 183.5), then the DJ panel.
 - The board renderer as a tools/rs crate (the director: not this session).
+- TestPlace cleanup (later): 48 duplicate scripts under ReplicatedStorage.DalbitClub.PreparedNumerics (two copies each,
+  some Hanmadang* at different sizes) and 223 unmapped scripts in ServerStorage.Building_PreB3, _PreHaze and
+  _PreMoonBezel and ServerScriptService.DalbitClub.SeoulLookData (the Source-size check on 437c09ff6).
 - Owed Play checks: two-player handover rear and B2B sides; HudViewport.safeRight on a real notch phone.
 - Lows: dead Kit.MoonPanel words from the old item view (NeedsMoon, GiftNeedsMoon, GiftNeedsPass, RobloxConfirms,
   AlsoInOwned, Buying, NothingSpent, NoOneWithout, DragToTurn, TurnCap, ViewCap, ViewsJoin, StoreFreeLine,
