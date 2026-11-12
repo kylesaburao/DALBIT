@@ -12,6 +12,7 @@ geom = { path = "../geom", features = ["serde"] }
 graph = { path = "../graph" }
 kit = { path = "../kit" }
 seoul-core = { path = "../seoul-core" }
+seoul-towerkit = { path = "../seoul-towerkit" }
 serde.workspace = true
 
 [build-dependencies]
