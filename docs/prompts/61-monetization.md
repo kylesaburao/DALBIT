@@ -842,3 +842,11 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     3. Item 154.4's "strip's count" fold is dropped: the strip is gone, and item 159 folds the line cards.
     4. Item 155 overrides the Main, Metrics and HallStrip boards on the HUD ON THE DECKS strip: the boards' strip
        is not built. The in-world booth display in cdj-booth.md is not the HUD strip and stays as designed.
+162. **Hall lightstick follow-ups** (the director's calls, 2026-11-11, from g2's BC-LIGHTS landing 116bfbcaf):
+    1. The house track's rms is scaled by the MusicRooms room level too, so lightsticks don't pulse where the DJ
+       fader is 0 (south dining inside the hall gate).
+    2. With no lead or a gate level of 0, the attribute is removed and lightsticks sit as built; no dimming.
+    3. The hall pulse is normalised so a lightstick reaches full glow under the house track, as in ECLIPSE.
+    4. Other players' lightsticks pulse only while the viewer is inside the gate.
+    5. The UNBROKEN and HOLO LIGHTSTICK Catalogue text names the hall as well as ECLIPSE; it lands with
+       studio/build at its owner's next MOONLIGHT turn.
