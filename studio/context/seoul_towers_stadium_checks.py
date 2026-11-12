@@ -21,6 +21,11 @@ The check, one line per part (CHECK_NAME heads each; a FAIL blocks):
   and a housed member (its HOUSED ranges) is measured against its own tower's rows only outside those ranges; a beam
   framing into a housed column (framed_columns) is measured against that column's housing (its tower's rows within the
   clearance of the column) not at all.
+The drum passage (DRUM_PASSAGE_ROLES: the lobby's joint roof and glazing, seoul_towers_layout.ROLE's neck and
+neck_glass, by their house id's role) is the passage that joins a tower to the drum and stays on the drum side (brief 64
+item 21: the landing pieces, "the passage and joint block", stay on the drum side): it is left out of the volume line
+only, while its row stands wholly under the drum's top (Stadium.drum_top), and measured in the rings and rig lines as
+any row.
 Exempt everywhere, by name: the roof seat's classes (ROOF_SEAT_CLASSES): the bearer (seoul_towers_roof_brace's
 BEARER_ROLE and BEARER_BEAM_ROLE), the shoes (seoul_towers_roof_seat.SHOE_ROLE) and the collar's eaves and edges
 (seoul_towerkit_collar's COMPONENT_EAVE and COMPONENT_EDGE), each only while its row stands wholly in the roof seat's
@@ -33,6 +38,7 @@ API
     Rig(rings, envelopes, fixtures): the rig as the check reads it: rings ([Solid], one per facet), envelopes
         ([(Solid, need, exempt)]: exempt(i) -> bool for a Parts index whose row is left out against it) and fixtures
         ([(centre, reach)]).
+    DRUM_PASSAGE_ROLES: the drum passage's house roles; drum_passage(source) -> bool: a row of the drum passage.
     seat_class(source, component) -> bool; samples(points) -> [point]; ring_solids(ring, phase) -> [Solid];
     in_stadium(st, p) -> bool: plan point p inside the drum's outer line or the roof's plan (a rig envelope measured).
     check(view, st, rig, band, tol) -> [(passed, message)]: the three lines on a seoul_towers_layout.View of the
@@ -57,6 +63,7 @@ import seoul_towerkit_collar as KCO  # noqa: E402
 import seoul_towers_roof_brace as BRACE  # noqa: E402
 import seoul_towers_roof_seat as SEAT  # noqa: E402
 import seoul_towers_stadium as STAD  # noqa: E402
+import seoul_towers_layout as LY  # noqa: E402
 import seoul_towers_values as TV  # noqa: E402
 
 CHECK_NAME = "towers.clear-stadium-envelope"
@@ -64,6 +71,8 @@ ROOF_SEAT_ROLES = (BRACE.BEARER_ROLE, SEAT.SHOE_ROLE)
 ROOF_SEAT_COMPONENTS = (BRACE.BEARER_ROLE, BRACE.BEARER_BEAM_ROLE, SEAT.SHOE_ROLE, KCO.COMPONENT_EAVE,
                         KCO.COMPONENT_EDGE)
 ROOF_SEAT_CLASSES = (ROOF_SEAT_ROLES, ROOF_SEAT_COMPONENTS)
+# the lobby's joint roof and glazing: the drum passage, which stays on the drum side (brief 64 item 21)
+DRUM_PASSAGE_ROLES = (LY.ROLE["neck"], LY.ROLE["neck_glass"])
 ID_SEP = "."             # a house id's separator: house.skyscrapers.<role>.<nnn>
 LIST_MAX = 8             # offenders a line names at most
 NO_META = "(no meta)"    # a row without a Meta row, as a line names it
@@ -80,6 +89,11 @@ class Rig(NamedTuple):
 def seat_class(source: str, component: str) -> bool:
     parts = source.split(ID_SEP)
     return (len(parts) > 1 and parts[-2] in ROOF_SEAT_ROLES) or component in ROOF_SEAT_COMPONENTS
+
+
+def drum_passage(source: str) -> bool:
+    parts = source.split(ID_SEP)
+    return len(parts) > 1 and parts[-2] in DRUM_PASSAGE_ROLES
 
 
 def _faces(points: Sequence[Sequence[float]]) -> list[list[Sequence[float]]]:
@@ -145,7 +159,7 @@ def check(view: Any, st: STAD.Stadium, rig: Rig, band: float, tol: float) -> lis
     inside: list[tuple[int, float]] = []
     rings: list[tuple[int, float]] = []
     near: list[tuple[int, float]] = []
-    exempt = 0
+    exempt = passage = 0
     for i in range(1, len(view.parts) + 1):
         lo = view.aabb(i)
         if lo[3] < x0 - pad or lo[0] > x1 + pad or lo[4] < y0 - pad or lo[1] > y1 + pad or lo[2] > st.ztop + pad:
@@ -154,9 +168,12 @@ def check(view: Any, st: STAD.Stadium, rig: Rig, band: float, tol: float) -> lis
             exempt += 1
             continue
         s = SOL.solid_of(view.parts[i - 1], OWNER, i)
-        depth = max(STAD.depth_in(st, p) for p in samples(s.points))
-        if depth > tol:
-            inside.append((i, -depth))
+        if lo[5] <= st.drum_top and drum_passage(_source(view, i)[0]):
+            passage += 1   # stays on the drum side (brief 64 item 21): the volume line leaves it out
+        else:
+            depth = max(STAD.depth_in(st, p) for p in samples(s.points))
+            if depth > tol:
+                inside.append((i, -depth))
         gaps = [SOL.convex_distance(s, r) for r in rig.rings if SOL.box_gap(s.box, r.box) < RD.RING_CLEAR]
         if gaps and min(gaps) < RD.RING_CLEAR:
             rings.append((i, min(gaps)))
@@ -170,7 +187,9 @@ def check(view: Any, st: STAD.Stadium, rig: Rig, band: float, tol: float) -> lis
     head = "%s: " % CHECK_NAME
     return [(len(inside) == 0, head + "no Towers row more than SET %g into the stadium (the drum to the roof's "
                                       "top skin, the roof's slab); %d reach in %s; %d roof seat rows exempt (in "
-                                      "its band to z %.3f)" % (tol, len(inside), _ids(view, inside), exempt, band)),
+                                      "its band to z %.3f); %d drum passage rows left out (under the drum's top z "
+                                      "%.3f: brief 64 item 21)" % (tol, len(inside), _ids(view, inside), exempt, band,
+                                                                    passage, st.drum_top)),
             (len(rings) == 0, head + "every Towers row at least RING_CLEAR %g from the rig's %d ring facets; %d nearer "
                                      "%s" % (RD.RING_CLEAR, len(rig.rings), len(rings), _ids(view, rings))),
             (len(near) == 0, head + "every Towers row clear of the rig's %d envelopes (FIXTURE_CLEAR %g, BEAM_GAP %g "
@@ -255,7 +274,6 @@ def _rig(ctx: Any, st: STAD.Stadium, towers: Sequence[dict[str, Any]], view: Any
 
 def lines(ctx: Any, tables: dict[str, Any], towers: Sequence[dict[str, Any]]) -> list[tuple[bool, str]]:
     import seoul_roof as roof   # lazily: the roof reads the towers' specs
-    import seoul_towers_layout as LY
 
     view = LY.View(tables)
     band = max(s.deck_z for s in roof.inputs(ctx).shell.seats)

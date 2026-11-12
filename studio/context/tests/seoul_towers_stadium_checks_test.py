@@ -115,6 +115,22 @@ def check_seat_classes():
         % (in_band[0][0], not above))
 
 
+def check_drum_passage():
+    """Catches the drum passage (the lobby's joint roof and glazing, brief 64 item 21: it stays on the drum side) failing
+    the volume line in the drum under the drum's top, or let off over it; another lobby role in the drum let off; the
+    passage let off the rig line."""
+    under = DRUM_TOP - SIZE
+    passage = ["house.skyscrapers.%s.001" % role for role in SC.DRUM_PASSAGE_ROLES]
+    in_drum = run([row(0.0, 0.0, under, source=src) for src in passage])[0][0]
+    over = run([row(0.0, 0.0, DRUM_TOP + SIZE, source=passage[0])])[0][0]
+    other = run([row(0.0, 0.0, under, source="house.skyscrapers.%s.001" % LY.ROLE["floor"])])[0][0]
+    x, y, z, sx, _, _ = ENVELOPE
+    rig_line = run([row(x - sx / 2 - SIZE / 2 - RD.FIXTURE_CLEAR / 2, y, z, source=passage[0])])[2][0]
+    return in_drum and not over and not other and not rig_line, (
+        "the drum passage in the drum under its top passes %s, over its top fails %s; a lobby floor there fails %s; "
+        "the passage half FIXTURE_CLEAR off the envelope fails %s" % (in_drum, not over, not other, not rig_line))
+
+
 def check_in_stadium():
     """Catches a rig envelope outside the stadium (beyond the drum's outer line and the roof's plan) measured, or one
     under the roof's plan outside the drum left out."""
@@ -124,7 +140,8 @@ def check_in_stadium():
 
 
 def main():
-    results = [check_clear(), check_volume(), check_ring(), check_rig(), check_seat_classes(), check_in_stadium()]
+    results = [check_clear(), check_volume(), check_ring(), check_rig(), check_seat_classes(), check_drum_passage(),
+               check_in_stadium()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1
