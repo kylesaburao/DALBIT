@@ -104,3 +104,4 @@
 {"id":"b4:208","writer":"b4","seq":208,"t":"2026-11-12T03:50:05.654Z","task":"b4:cols","kind":"start","owner":"b4","title":"Columns false link","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":21400}
 {"id":"b4:209","writer":"b4","seq":209,"t":"2026-11-12T03:51:51.788Z","task":"b4:sdef","kind":"done","result":"pass","sha":"d2d5a823358868f1aa5d5ac858aca9153a587eba"}
 {"id":"b4:210","writer":"b4","seq":210,"t":"2026-11-12T03:52:45.440Z","task":"land:b4-62-tgt","kind":"done","result":"fail"}
+{"id":"b4:211","writer":"b4","seq":211,"t":"2026-11-12T03:53:53.899Z","task":"b4:caps","kind":"note","text":"paused by b4 at 4b7e62971; left: check.sh run end to end, land_rebaseline_test against origin/main's land.sh, workspace tests under the hold"}
