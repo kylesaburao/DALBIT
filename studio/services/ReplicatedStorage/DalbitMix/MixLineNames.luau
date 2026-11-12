@@ -20,7 +20,7 @@
 --   Bus      -- the BindableEvents under ServerStorage.<Folder>: SetRated (player, set word, zone) and Crowd (rating word)
 --   Console  -- the runtime prompt's instance names under Workspace: Folder, Part, Prompt
 --   Path     -- the instance names the server wiring reaches by name: Mix (ReplicatedStorage's folder of this system), Sound and
---               Playlists (the music's server), Room (ReplicatedStorage.DalbitSound's hall presence module)
+--               Playlists (the music's server)
 --   Stat     -- the profile counter a good set bumps: GreatSets
 --   Words    -- the strip's own formats (NextOne), beside MixNames.Words
 --   Role     -- the roster role the DJ line asks DeckHooks.may about: Dj (WorkNames.Role.Dj)
@@ -127,7 +127,6 @@ local Path = table.freeze({
 	Mix = "DalbitMix",
 	Sound = "DalbitSound",
 	Playlists = "Playlists",
-	Room = "RoomAt",
 })
 local Stat = table.freeze({ GreatSets = "greatSets" })
 local Words = table.freeze({ NextOne = "NEXT %s" })

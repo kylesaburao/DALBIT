@@ -361,14 +361,20 @@ Definitions from that level:
 - **Server:**
   - `Mix.server` (wiring);
   - `MixDecks` (authoritative state, requests, `HallMix`, hand and release, stepping the judge, JOB and bump through the seams, HYPE);
-  - `MixLine` (the line, call-up, turns, B2B, the vote, staff remove, and hall presence).
+  - `MixLine` (the line, call-up, turns, B2B, the vote, staff remove, and hall presence), with `MixPresence` and `MixLineProbe.presence` for where each player is.
 - **Client:**
   - `MixAudio` (chains and sync);
   - `MixPanel` (the mixer and inputs);
   - `MixWave` (waveform and meter);
   - `MixLineHud` (the strip and vote).
 
-**Hall presence.** It comes from a new pure `RoomAt` in `ReplicatedStorage.DalbitSound`, which reads the `Room<i>` rects that `MusicRooms` reads. MixLine uses it now. `MusicRooms` (studio/build) moves onto it at its owner's next Build turn, under the merge rule.
+**Hall presence.** A player is in the hall while their character stands in the hall's music zone, by the rule each client's `MusicRooms` hears the music by: the louder of the two floors, then the first zone on it whose `Room<i>` rects hold the player (the pure `RoomAt` in `ReplicatedStorage.DalbitSound`), else that floor's Rest zone. The hall is the main floor's Rest, so it takes in the lobby, the kitchen, core-side dining and the portal, and not the dining rooms or the east wing.
+- `MixPresence` (server, pure) applies that rule inside the Building's box (the plate, from the dance pit to the deck's top), so a player above or below the Building (the Sky Garden, the street) is out.
+- `MixLineProbe.presence` reads the Building's `MusicRooms` once and answers per venue zone, so ECLIPSE and HANMADANG plug in their own zone or test (item 148.4). Without `MusicRooms`, or for a zone it doesn't carry, every player counts as in, with one warning.
+- Every tick `Mix.server` feeds it to `MixLine` (the 60 s drop, the SKIP DJ voters and the B2B guests) and publishes it as the Player attribute `Kit.DjLine.MusicAreaAttribute`: true while in a music area with a DJ line, nil elsewhere. The DJ LINE disc (item 159) shows by it.
+- A player with no character is out.
+
+`MusicRooms` (studio/build) moves onto `RoomAt` at its owner's next Build turn, under the merge rule.
 
 **studio/sound:**
 - `Playlists.hand` and `release`, and `Handed_<zone>`;

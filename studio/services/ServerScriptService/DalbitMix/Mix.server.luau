@@ -3,16 +3,21 @@
 -- MixDecks (the decks and the mixer) and MixLine (the line, the turns, B2B, the vote), claims the hall's DJ chip and binds
 -- DalbitWork's DeckHooks (line: a press of the WORK chip's JOIN DJ LINE, remove: the staff tools' REMOVE DJ, stopped: a shift that
 -- ended outside the line), makes the console prompt and the line's remote, publishes the strip and each player's view, and ticks the
--- clocks and the hall's presence. The logic is MixLine's (MixLineRules under it; MixLineSpot places the console prompt); the glue
--- modules are MixLinePrompt, MixLinePublish and MixLineProbe.
+-- clocks and the hall's presence. The logic is MixLine's (MixLineRules under it; MixLineSpot places the console prompt; MixPresence
+-- the music zone a point is in); the glue modules are MixLinePrompt, MixLinePublish and MixLineProbe.
 -- MixDecks claims the hall itself (its Env's claimHall) and takes its requests on MixNames.Remote.Request; the line's verbs
 -- (MixNames.Verb's JoinLine, LeaveLine, TakeDecks, Leave, Invite, Accept, Decline, VoteStart, VoteYes, VoteNo) arrive on that same
 -- RemoteEvent, which MixDecks ignores them on, and run here one per MixLineArgs' gap per player.
 -- The line's turn cap reads the longest length among the hall zone's Kit.Sound.Playlists tracks, through the decks' track reader
 -- (HallTrackData); with none analysed it warns once and MixConfig.Turn.CapFallbackTrackSeconds stands in.
+-- Presence: each tick, whether each player's character is in the hall's music zone (MixLineProbe.presence over the Building's
+-- MusicRooms with DalbitSound's RoomAt, inside the Building's box from Plan) feeds the line (setInHall: the 60 s drop, the SKIP DJ
+-- voters, the B2B guests) and the Player attribute Kit.DjLine.MusicAreaAttribute (true while in a music area with a DJ line, nil
+-- elsewhere; cleared when the script goes).
 -- Needs of other systems, each warned once and degraded: DalbitSound's Playlists with hand and release (without them MixDecks
--- cannot take the hall), DalbitSound's RoomAt (without it every player in the server counts as in the hall).
--- Publishes: ReplicatedStorage.HallMixLine (MixLineNames.Strip's attributes), the Player attributes MixLineNames.Mine names, and under ServerStorage.DalbitMix the BindableEvents MixLineNames.Bus names: SetRated (player,
+-- cannot take the hall), the Building's MusicRooms (without it every player in the server counts as in the hall).
+-- Publishes: ReplicatedStorage.HallMixLine (MixLineNames.Strip's attributes), the Player attributes MixLineNames.Mine names and
+-- Kit.DjLine.MusicAreaAttribute, and under ServerStorage.DalbitMix the BindableEvents MixLineNames.Bus names: SetRated (player,
 -- set word, zone: a GOOD or GREAT SET, the Goals bus) and Crowd (rating word: NPC guests near the booth raise a glass).
 -- Connections: every one is held in `scope`, cleaned when the script is destroyed.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitMix.Mix. Mirror of
@@ -22,6 +27,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
+local BuildNames = require(ReplicatedStorage.DalbitShared.BuildNames)
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 local PlaceNames = require(ReplicatedStorage.DalbitShared.PlaceNames)
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
@@ -35,6 +41,7 @@ local MixLineNames = require(ReplicatedStorage.DalbitMix.MixLineNames)
 local MixLineRules = require(ReplicatedStorage.DalbitMix.MixLineRules)
 local MixLineSpot = require(ReplicatedStorage.DalbitMix.MixLineSpot)
 local MixNames = require(ReplicatedStorage.DalbitMix.MixNames)
+local RoomAt = require(ReplicatedStorage.DalbitSound.RoomAt)
 local MixDecks = require("./MixDecks")
 local MixDecksEnv = require("./MixDecksEnv")
 local MixLine = require("./MixLine")
@@ -44,6 +51,7 @@ local MixLineDecks = require("./MixLineDecks")
 local MixLineProbe = require("./MixLineProbe")
 local MixLinePrompt = require("./MixLinePrompt")
 local MixLinePublish = require("./MixLinePublish")
+local MixPresence = require("./MixPresence")
 
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
 type PlanT = typeof(require(ServerStorage.DalbitBuild.Plan))
@@ -329,7 +337,21 @@ scope:add(DeckHooks.bind({
 }))
 
 -- ---------------------------------------------------------------- the clocks and the hall
-local inHall = MixLineProbe.presence(ReplicatedStorage, say)
+local inZone = MixLineProbe.presence(workspace, say, {
+	inside = RoomAt.inside,
+	box = MixPresence.building(Kit.world, Plan),
+	path = { PlaceNames.Root, PlaceNames.Building, BuildNames.Sound.Folder, BuildNames.Templates.MusicRooms },
+	names = BuildNames.MusicRooms,
+})
+local areaAttribute = Kit.DjLine.MusicAreaAttribute
+
+-- the player's music-area attribute: true while in, nil (cleared) while out
+local function showArea(player: Player, inArea: boolean)
+	local value = if inArea then true else nil
+	if player:GetAttribute(areaAttribute) ~= value then
+		player:SetAttribute(areaAttribute, value)
+	end
+end
 scope:add(Players.PlayerRemoving:Connect(function(player: Player)
 	mixLine.playerLeft(player.UserId)
 	realDecks:forget(player)
@@ -338,7 +360,9 @@ end))
 local ticking = task.spawn(function()
 	while true do
 		for _, player in Players:GetPlayers() do
-			mixLine.setInHall(player.UserId, inHall(player))
+			local inHall = inZone(player, zone)
+			mixLine.setInHall(player.UserId, inHall)
+			showArea(player, inHall)
 		end
 		mixLine.tick()
 		task.wait(MixLineConfig.Tick.Seconds)
@@ -346,6 +370,9 @@ local ticking = task.spawn(function()
 end)
 scope:add(function()
 	task.cancel(ticking)
+	for _, player in Players:GetPlayers() do
+		showArea(player, false)
+	end
 end)
 scope:add(script.Destroying:Connect(function()
 	scope:clean()
