@@ -41,7 +41,7 @@ deck's speed; dancers keep time with the deck's tempo. The club edits are listed
   g2's out-of-area step feeds into seatEnded).
 - The HANMADANG switch-on (g4-land, squashed from g4-wire): MixShowDeck and MixShowDeckFeed, DeckPlaying, MixVenueShare
   (the counted claim), MixBind and MixBound (client binding by LineVenue, then the music area), MixOnAir and MixOnAirRules,
-  MixShowStands, the stadium hold and club seams; landing sha in the director report.
+  MixShowStands, the stadium hold and club seams; landed at 6248c01d4 (65 suites, gate ALL PASS).
 
 **Open items:**
 - The one two-client Play run at HANMADANG (ask the director first): a call-up and carry, a blend by each method with the
