@@ -100,7 +100,7 @@ pub struct TowerRun {
     pub form: PlacedForm,
     /// The study frame's placement.
     pub placement: Placement,
-    /// Its grade footprint: the hull of the outlines the study draws at the street, counter-clockwise in plan.
+    /// Its grade footprint ([`footprint`]): the hull of every piece the study stands at grade, counter-clockwise in plan.
     pub footprint: Vec<[f64; 2]>,
     /// Its index: elements and show runs.
     pub index: TowerIndex,
@@ -350,17 +350,33 @@ fn to_cache(
     Ok((graph::decode(&bytes)?, elements))
 }
 
-/// The hull, counter-clockwise in plan and on the lattice, of every prism outline the study draws from the street.
-fn footprint(t: &Tower, place: &Placement) -> Result<Vec<[f64; 2]>> {
+/// The hull, counter-clockwise in plan and on the lattice, of every piece the study stands at grade: each prism's outline
+/// drawn from the street, and the corners of every other piece (a box, a ring segment, a quad) reaching down to the
+/// street (NEEDLE's fins' strips, html lines 739 to 745, which run to the street proud of the fins' prisms).
+pub fn footprint(t: &Tower, place: &Placement) -> Result<Vec<[f64; 2]>> {
     let mut points = Vec::new();
-    for prim in &t.prims {
-        if let Prim::Prism { pb, y0, .. } = prim
-            && (y0 - GRADE_Y).abs() <= GRADE_EPS
-        {
-            for p in pb {
-                let at = place.point([p[0], GRADE_Y, p[1]]);
+    let mut add = |pts: &[[f64; 3]]| {
+        if pts.iter().any(|p| p[1] <= GRADE_Y + GRADE_EPS) {
+            for p in pts {
+                let at = place.point(*p);
                 points.push(Vec2::new(at.x, at.y));
             }
+        }
+    };
+    for prim in &t.prims {
+        match prim {
+            Prim::Prism { pb, y0, .. } => {
+                if (y0 - GRADE_Y).abs() <= GRADE_EPS {
+                    add(&pb.iter().map(|p| [p[0], GRADE_Y, p[1]]).collect::<Vec<_>>());
+                }
+            }
+            Prim::RingSegment { corners, .. } => add(corners),
+            Prim::Quad { p, .. } => add(p),
+        }
+    }
+    for (_, values) in t.boxes.iter() {
+        for b in values {
+            add(&crate::lower::boxes::corners(&b.piece));
         }
     }
     hull(&points)

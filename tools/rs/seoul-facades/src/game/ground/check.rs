@@ -28,8 +28,6 @@ use crate::study::{PieceTag, Prim, Tower};
 const JUNCTION_FOOT: f64 = 2001.0;
 const JUNCTION_HEAD: f64 = 2092.0;
 
-/// A unit cube's half side (the study's boxes are unit cubes under their matrix).
-const UNIT_HALF: f64 = 0.5;
 /// Half: a middle.
 const HALF: f64 = 2.0;
 
@@ -139,20 +137,10 @@ pub(crate) fn study_solids(t: &Tower, place: &Placement, doors: &[Door], set: f6
     let mut out = Vec::new();
     for (_, values) in t.boxes.iter() {
         for b in values {
-            let m = b.piece;
-            let mut pts = Vec::new();
-            for sx in [-UNIT_HALF, UNIT_HALF] {
-                for sy in [-UNIT_HALF, UNIT_HALF] {
-                    for sz in [-UNIT_HALF, UNIT_HALF] {
-                        let p = [
-                            m[0] * sx + m[4] * sy + m[8] * sz + m[12],
-                            m[1] * sx + m[5] * sy + m[9] * sz + m[13],
-                            m[2] * sx + m[6] * sy + m[10] * sz + m[14],
-                        ];
-                        pts.push(place.point(p));
-                    }
-                }
-            }
+            let pts = crate::lower::boxes::corners(&b.piece)
+                .iter()
+                .map(|p| place.point(*p))
+                .collect();
             out.push(StudySolid::new(b.tag, pts));
         }
     }

@@ -43,7 +43,9 @@ pub struct TowerFacts {
     pub centre: [f64; 2],
     /// The study frame's turn about Roblox Y, degrees.
     pub yaw_deg: f64,
-    /// The grade footprint: plan points, counter-clockwise.
+    /// The grade footprint, the outline Site cuts to: the hull of every piece the study stands at grade (the plinth on
+    /// the collar's outline, block 0's offset 25, NEEDLE's fins' strips), plan points counter-clockwise
+    /// (`run::footprint`).
     pub footprint: Vec<[f64; 2]>,
     /// The terraces.
     pub terraces: Vec<TerraceFact>,

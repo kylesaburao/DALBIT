@@ -1137,3 +1137,62 @@ fn each_street_portal_is_open_through_the_halls_glass() {
         assert!(quads.contains(changed.iter().next().unwrap()), "{tower:?}");
     }
 }
+
+/// Each tower's grade footprint (the facts' `footprint`, `run::footprint`) holds its plinth on the collar's outline
+/// (block 0's offset 25) and, on NEEDLE, its main fins' strips (html lines 739 to 745) where they reach the street proud
+/// of the fins' prisms, outside the prisms' outlines alone.
+#[test]
+fn the_grade_footprint_holds_the_plinth_and_needles_fin_strips() {
+    use seoul_facades::study::needle::sites::FIN;
+    for tower in TowerKey::ALL {
+        let b = &towers()[&tower].0;
+        let fp: Vec<Vec2> = seoul_facades::run::footprint(&b.t, &b.place)
+            .unwrap()
+            .into_iter()
+            .map(|p| Vec2::new(p[0], p[1]))
+            .collect();
+        let plan = |p: [f64; 3]| b.place.point(p).plan();
+        let inside = |q: Vec2| {
+            (0..fp.len()).all(|i| {
+                let (a, c) = (fp[i], fp[(i + 1) % fp.len()]);
+                (c - a).cross(q - a) / (c - a).length() >= -HALF_STEP
+            })
+        };
+        for p in &b.bay.o.pts {
+            assert!(
+                inside(plan([p[0], 0.0, p[1]])),
+                "{tower:?}: the collar's outline at {p:?}"
+            );
+        }
+        if tower != TowerKey::Needle {
+            continue;
+        }
+        let prisms = crate_hull(
+            b.t.prims
+                .iter()
+                .filter_map(|p| match p {
+                    Prim::Prism { pb, y0, .. } if *y0 == 0.0 => Some(pb.iter().map(|q| plan([q[0], 0.0, q[1]]))),
+                    _ => None,
+                })
+                .flatten()
+                .collect(),
+        );
+        let mut proud = 0;
+        for (_, values) in b.t.boxes.iter() {
+            for v in values.iter().filter(|v| FIN.strips.contains(&v.tag.site)) {
+                let corners = seoul_facades::lower::boxes::corners(&v.piece);
+                if corners.iter().all(|c| c[1] > 0.0) {
+                    continue;
+                }
+                for c in corners {
+                    assert!(
+                        inside(plan(c)),
+                        "NEEDLE: a fin strip's corner at {c:?} outside the footprint"
+                    );
+                    proud += usize::from(!inside_hull(&prisms, plan(c)));
+                }
+            }
+        }
+        assert!(proud > 0, "NEEDLE: no fin strip reaches past the prisms' outlines");
+    }
+}
