@@ -18,11 +18,14 @@
 //! `COPLANAR_SET` off the face it seats on). Rows the band builds from the laws (the pilasters, their caps and the
 //! neck's glass) are never copied.
 //!
-//! **The test** (`the_copied_rows_are_the_landing_pieces`): every copied row is of a copied class and lies in its
-//! tower's drum sector (its centre inside the angle the tower's collar spans from the drum's root, and nearer the root
-//! than the tower's centre); while the committed pages are the ones recorded, the extractor's selection on them equals
-//! the file row for row (so no other row is in it); and the band emits exactly the file's rows, values and flags as the
-//! page has them.
+//! A landed row reaching more than `LANDING_SLACK` past its landers' band is trimmed to the band (the module doc of
+//! `ground::interface::copied`).
+//!
+//! **The test** (`the_copied_rows_are_the_landing_pieces`): every copied row is of a copied class, a landed row stays
+//! within `LANDING_SLACK` of its landing band, and every row lies in its tower's drum sector (its centre inside the
+//! angle the tower's collar spans from the drum's root, and nearer the root than the tower's centre); while the
+//! committed pages are the ones recorded, the extractor's selection on them equals the file row for row (so no other
+//! row is in it); and the band emits exactly the file's rows, values and flags.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod interface_support;
@@ -32,16 +35,21 @@ use std::path::{Path, PathBuf};
 
 use geom::gjk::distance;
 use geom::solid::Prism;
+use geom::{Milli, Vec3};
 use geom::{Solid, Vec2};
 use kit::Kit;
 use seoul_core::consts::kit_refs::{COPLANAR_SET_PATH, JOINT_TOL_PATH};
 use seoul_core::decode::read_section;
 use seoul_core::element::ElementRows;
 use seoul_core::facts::tower_key::TowerKey;
-use seoul_core::rows::Part;
-use seoul_core::rows::geometry::solid_of;
+use seoul_core::rows::geometry::{corners, frame, solid_of};
+use seoul_core::rows::{Part, Shape};
+use seoul_facades::ground::interface::copied::LANDING_SLACK;
 use seoul_facades::ground::interface::copied::{CopiedRow, CopiedRows, DATA_FILE, PageSha, copied};
 use seoul_facades::ground::interface::{COPIED, Class, Inputs, InterfaceKit, NECK_GLASS, interface};
+use seoul_facades::lower::limits::EPS;
+use seoul_facades::lower::section::{cut, hull};
+use seoul_facades::lower::solid::{Plane, extrude};
 use seoul_towers::drum_line::{angle_of, wrap};
 use seoul_towers::towers::ALL;
 use sha2::{Digest, Sha256};
@@ -122,11 +130,21 @@ fn meta(rows: &ElementRows, p: &Part) -> (String, String, String) {
         .unwrap_or_default()
 }
 
-/// A row's solid and its bounding ball (centre, radius) for a quick reject.
+/// A row's solid, its bounding ball (centre, radius) for a quick reject, and its z extent.
 struct Shaped {
     solid: Solid,
     centre: [f64; 3],
     radius: f64,
+    z: [f64; 2],
+}
+
+/// A part's z extent, from its corners.
+fn z_extent(p: &Part) -> [f64; 2] {
+    corners(p)
+        .iter()
+        .fold([f64::INFINITY, f64::NEG_INFINITY], |[lo, hi], c| {
+            [lo.min(c.z), hi.max(c.z)]
+        })
 }
 
 fn shaped(p: &Part) -> Shaped {
@@ -135,12 +153,47 @@ fn shaped(p: &Part) -> Shaped {
         solid: solid_of(p).unwrap(),
         centre: p.centre_f64(),
         radius: s.iter().map(|v| v * v).sum::<f64>().sqrt() / 2.0,
+        z: z_extent(p),
     }
 }
 
 fn within(a: &Shaped, b: &Shaped, reach: f64) -> bool {
     let d = (0..3).map(|k| (a.centre[k] - b.centre[k]).powi(2)).sum::<f64>().sqrt();
     d <= a.radius + b.radius + reach && distance(&a.solid, &b.solid).unwrap() <= reach
+}
+
+/// The union of two bands (`None` the empty band).
+fn union(a: Option<[f64; 2]>, b: [f64; 2]) -> Option<[f64; 2]> {
+    Some(a.map_or(b, |a| [a[0].min(b[0]), a[1].max(b[1])]))
+}
+
+/// The landers, each with its kind's class.
+struct Landers {
+    tie: Vec<Shaped>,
+    roof: Vec<Shaped>,
+    plate: Shaped,
+}
+
+impl Landers {
+    /// The band of every lander touching `s` (each lander's z extent widened by `reach`), and the class of the first
+    /// kind that touches it (seat patch, tie shoe, roof seat).
+    fn touching(&self, s: &Shaped, needle: bool, reach: f64) -> (Option<[f64; 2]>, Option<Class>) {
+        let mut band = None;
+        let mut class = None;
+        let plate = needle.then_some(&self.plate);
+        let kinds = [
+            (Class::SeatPatch, plate.into_iter().collect::<Vec<_>>()),
+            (Class::TieShoe, self.tie.iter().collect()),
+            (Class::RoofSeat, self.roof.iter().collect()),
+        ];
+        for (kind, landers) in kinds {
+            for l in landers.into_iter().filter(|l| within(s, l, reach)) {
+                band = union(band, [l.z[0] - reach, l.z[1] + reach]);
+                class = class.or(Some(kind));
+            }
+        }
+        (band, class)
+    }
 }
 
 /// The extractor's selection on the committed pages (module doc); `tol` is `Kit.Detail.JOINT_TOL`.
@@ -155,8 +208,6 @@ fn select(folder: &Path, reach: f64, tol: f64) -> Vec<CopiedRow> {
             .map(shaped)
             .collect()
     };
-    let roof_landers = landers(&roof.rows, &ROOF_LANDERS);
-    let tie_landers = landers(&stadium.rows, &TIE_LANDERS);
     let (x, y) = SEAT_PLATE_AT;
     let half = reach / 2.0;
     let square = [
@@ -165,27 +216,35 @@ fn select(folder: &Path, reach: f64, tol: f64) -> Vec<CopiedRow> {
         Vec2::new(x + half, y + half),
         Vec2::new(x - half, y + half),
     ];
-    let plate = Shaped {
-        solid: Solid::Prism(Prism::new(&square, SEAT_PLATE_Z.0, SEAT_PLATE_Z.1).unwrap()),
-        centre: [x, y, (SEAT_PLATE_Z.0 + SEAT_PLATE_Z.1) / 2.0],
-        radius: (SEAT_PLATE_Z.1 - SEAT_PLATE_Z.0) / 2.0 + reach,
+    let all = Landers {
+        tie: landers(&stadium.rows, &TIE_LANDERS),
+        roof: landers(&roof.rows, &ROOF_LANDERS),
+        plate: Shaped {
+            solid: Solid::Prism(Prism::new(&square, SEAT_PLATE_Z.0, SEAT_PLATE_Z.1).unwrap()),
+            centre: [x, y, (SEAT_PLATE_Z.0 + SEAT_PLATE_Z.1) / 2.0],
+            radius: (SEAT_PLATE_Z.1 - SEAT_PLATE_Z.0) / 2.0 + reach,
+            z: [SEAT_PLATE_Z.0, SEAT_PLATE_Z.1],
+        },
     };
     let rows = &towers.rows;
     let law = law_rows(rows, tol);
-    let tied_fins: Vec<String> = rows
-        .parts
-        .iter()
-        .filter(|p| meta(rows, p).0 == FIN_COMPONENT)
-        .filter(|p| {
-            let s = shaped(p);
-            tie_landers.iter().any(|l| within(&s, l, reach))
-        })
-        .map(|p| meta(rows, p).1)
-        .collect();
+    let tower_of = |p: &Part| TowerKey::from_key(meta(rows, p).2.split(PLACEMENT_SEP).next().unwrap_or_default());
+    // Each fin a tie plate lands on, with the band of every lander touching any of its rows.
+    let mut fins: BTreeMap<String, (bool, Option<[f64; 2]>)> = BTreeMap::new();
+    for p in rows.parts.iter().filter(|p| meta(rows, p).0 == FIN_COMPONENT) {
+        let s = shaped(p);
+        let (band, _) = all.touching(&s, tower_of(p) == Some(TowerKey::Needle), reach);
+        let tied = all.tie.iter().any(|l| within(&s, l, reach));
+        let fin = fins.entry(meta(rows, p).1).or_insert((false, None));
+        fin.0 |= tied;
+        if let Some(b) = band {
+            fin.1 = union(fin.1, b);
+        }
+    }
     let mut out = Vec::new();
     for (i, p) in rows.parts.iter().enumerate() {
-        let (component, source, placement) = meta(rows, p);
-        let Some(t) = TowerKey::from_key(placement.split(PLACEMENT_SEP).next().unwrap_or_default()) else {
+        let (component, source, _) = meta(rows, p);
+        let Some(t) = tower_of(p) else {
             continue;
         };
         if law.contains(&i) {
@@ -194,34 +253,101 @@ fn select(folder: &Path, reach: f64, tol: f64) -> Vec<CopiedRow> {
         let by_component = Class::from_key(&component)
             .filter(|c| COPIED.contains(c))
             .filter(|c| *c != Class::NeckRoof || NECK_ROOF_TOWERS.contains(&t));
-        let class = by_component.or_else(|| {
-            if component == FIN_COMPONENT && tied_fins.contains(&source) {
-                return Some(Class::FinStub);
-            }
-            let s = shaped(p);
-            if t == TowerKey::Needle && within(&s, &plate, reach) {
-                Some(Class::SeatPatch)
-            } else if tie_landers.iter().any(|l| within(&s, l, reach)) {
-                Some(Class::TieShoe)
-            } else if roof_landers.iter().any(|l| within(&s, l, reach)) {
-                Some(Class::RoofSeat)
-            } else {
-                None
-            }
-        });
-        if let Some(class) = class {
-            out.push(CopiedRow {
-                tower: t.key().to_owned(),
-                class: class.as_str().to_owned(),
-                source,
-                component,
-                shape: p.shape.name().to_owned(),
-                centre: p.centre_f64(),
-                size: p.size_f64(),
-                angles: p.angles_f64(),
-                finish: p.finish.as_str().to_owned(),
-                flags: p.flags.as_str().to_owned(),
-            });
+        let (class, band) = match by_component {
+            Some(c) => (c, None),
+            None => match fins
+                .get(&source)
+                .filter(|(tied, _)| component == FIN_COMPONENT && *tied)
+            {
+                Some((_, band)) => (Class::FinStub, *band),
+                None => match all.touching(&shaped(p), t == TowerKey::Needle, reach) {
+                    (band, Some(c)) => (c, band),
+                    (_, None) => continue,
+                },
+            },
+        };
+        let row = CopiedRow {
+            tower: t.key().to_owned(),
+            class: class.as_str().to_owned(),
+            source,
+            component,
+            shape: p.shape.name().to_owned(),
+            centre: p.centre_f64(),
+            size: p.size_f64(),
+            angles: p.angles_f64(),
+            finish: p.finish.as_str().to_owned(),
+            flags: p.flags.as_str().to_owned(),
+            band,
+            cut_from: None,
+        };
+        let z = z_extent(p);
+        match band {
+            Some(b) if z[0] < b[0] - LANDING_SLACK || z[1] > b[1] + LANDING_SLACK => out.extend(trim(p, &row, b, tol)),
+            _ => out.push(row),
+        }
+    }
+    out
+}
+
+/// `row` (the page row `p`) trimmed to the band `b` (the module doc of `ground::interface::copied`): its section square
+/// to a horizontal axis of its own (a wedge's run, a box's first level axis) clipped to the band's heights, cut into
+/// rectangles and right triangles (missing it by at most `tol`, `Kit.Detail.JOINT_TOL`) and run along that axis, each
+/// piece a row of `row`'s values.
+fn trim(p: &Part, row: &CopiedRow, b: [f64; 2], tol: f64) -> Vec<CopiedRow> {
+    let f = frame(p);
+    let axes = f.axes();
+    let size = p.size_f64();
+    let k = (0..3)
+        .find(|&k| axes[k].z.abs() <= EPS && (p.shape != Shape::Wedge || k == 0))
+        .unwrap_or_else(|| panic!("{}: no level axis to run its section along", row.source));
+    let n = axes[k];
+    let plane = Plane {
+        origin: f.position,
+        e1: Vec3::Z.cross(n),
+        e2: Vec3::Z,
+        normal: n,
+    };
+    let section = hull(&corners(p).iter().map(|c| plane.local(*c)).collect::<Vec<_>>());
+    let (lo, hi) = (b[0] - f.position.z, b[1] - f.position.z);
+    let clipped = clip_y(&clip_y(&section, lo, true), hi, false);
+    let cut = cut(&clipped);
+    assert!(
+        cut.gap <= tol,
+        "{}: its trimmed section cuts with a gap {}",
+        row.source,
+        cut.gap
+    );
+    let z = z_extent(p);
+    extrude(&plane, &cut, [-size[k] / 2.0, size[k] / 2.0])
+        .into_iter()
+        .map(|s| CopiedRow {
+            shape: s.shape.name().to_owned(),
+            centre: s.centre.to_array().map(round_milli),
+            size: s.size.map(round_milli),
+            angles: s.angles().map(round_milli),
+            cut_from: Some(z),
+            ..row.clone()
+        })
+        .collect()
+}
+
+/// A value on the page's lattice (thousandths, as the pages write them).
+fn round_milli(v: f64) -> f64 {
+    Milli::from_f64(v).unwrap().to_f64()
+}
+
+/// The part of the convex polygon `poly` (section coordinates) at or above `y` (`keep_above`), or at or below it.
+fn clip_y(poly: &[Vec2], y: f64, keep_above: bool) -> Vec<Vec2> {
+    let inside = |p: Vec2| if keep_above { p.y >= y } else { p.y <= y };
+    let mut out = Vec::new();
+    for i in 0..poly.len() {
+        let (a, c) = (poly[i], poly[(i + 1) % poly.len()]);
+        if inside(a) {
+            out.push(a);
+        }
+        if inside(a) != inside(c) {
+            let t = (y - a.y) / (c.y - a.y);
+            out.push(Vec2::new(a.x + (c.x - a.x) * t, y));
         }
     }
     out
@@ -319,6 +445,15 @@ fn the_copied_rows_are_the_landing_pieces() {
         let (lo, hi) = offsets
             .iter()
             .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), o| (a.min(*o), b.max(*o)));
+        let landed = [Class::FinStub, Class::SeatPatch, Class::TieShoe, Class::RoofSeat].contains(&class);
+        assert_eq!(r.band.is_some(), landed, "{r:?}: a landing band only on a landed class");
+        if let Some(b) = r.band {
+            let z = z_extent(&r.part().unwrap());
+            assert!(
+                z[0] >= b[0] - LANDING_SLACK && z[1] <= b[1] + LANDING_SLACK,
+                "{r:?}: reaches {z:?}, past its landing band {b:?} by more than LANDING_SLACK"
+            );
+        }
         let at = Vec2::new(r.centre[0], r.centre[1]);
         let off = wrap(angle_of(frames, at) - axis);
         assert!(
