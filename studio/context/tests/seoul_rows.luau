@@ -1,16 +1,18 @@
 --!strict
--- Offline test of the Seoul 2100 part rows' builder (brief 42): SeoulRows and SeoulRowsRead on seoul_mock with the
--- real Kit, building a hand-made encoded table set (docs/detail-notes/seoul/rows.md "Encoding": all-number rows, a
--- Strings list) with a row of every key. It checks the instance classes and sizes; the yawed, pitched, rolled and
--- upright parts' CFrames against an independent mirror of seoul_rows.py's composition (roll about X, then pitch about
--- Z, then yaw about Y); the wedge's class; Meta's attributes, tags and attributes on parts and models; the model
+-- Offline test of the Seoul 2100 part rows' builder (brief 42): SeoulRows and SeoulRowsRead on seoul_mock with the real
+-- Kit, building a hand-made encoded table set (docs/detail-notes/seoul/rows.md "Encoding": all-number rows, a Strings
+-- list) with a row of every key. It checks the instance classes and sizes; the yawed, pitched, rolled and upright
+-- parts' CFrames against an independent mirror of seoul_rows.py's composition (roll about X, then pitch about Z, then
+-- yaw about Y); the wedge's class; Meta's attributes, tags and attributes of every AttrKind on parts and models (a
+-- CFrame attribute's position and axes by the same composition, a Color3's components on fromRGB's scale); the model
 -- pivot; the structural lock only on "s"; P:, F:, K: and toned finishes; lights, attachments, beams, the gate (through
 -- a stand-in Walls), the haze, both sign styles, the interior and the tablet place and seat; the parenting; the yields
 -- (one per Root.chunk writes, counted across models, against a small chunk); that Parts rows with a non-positive size
 -- still build, that size at SeoulRowsRead.PartSize.Least, with one warning naming SeoulRows, the count and the first
 -- row; that a nonatomic model streams Nonatomic; and that bad rows (an index, a shape, a finish, a tone, a Strings
--- index, a boolean, a face, a beam's attachment or transparency, a gate's width of 0, a gate with no Walls) error naming
--- SeoulRows and the row, building nothing.
+-- index, a boolean, a face, a beam's attachment or transparency, a gate's width of 0, a gate with no Walls, an unknown
+-- attribute kind, an attribute row shorter or longer than its kind's width, a Color3 cell past Rgb.Most or not whole)
+-- error naming SeoulRows and the row, building nothing.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_rows.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau
 -- Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
@@ -103,6 +105,16 @@ local function row(key: string, fields: { [string]: number }): { number }
 	return out
 end
 
+-- an attribute row of key (ModelAttrs or PartAttrs) from its fields by name, its value cells from the value column on
+local function attr(key: string, fields: { [string]: number }, cells: { number }): { number }
+	local out = row(key, fields)
+	local at = C[key].value
+	for i, v in cells do
+		out[at + i - 1] = v
+	end
+	return out
+end
+
 local function part(shape: string, fields: { [string]: number }, finish: string, flags: string): { number }
 	fields.shape, fields.finish = s(shape), s(finish)
 	fields.flags = if flags == "" then R.NoString else s(flags)
@@ -114,6 +126,10 @@ local STONE = F.Palette .. "Stone"
 local LED = F.Palette .. "LedWhite"
 local CERAMIC = F.Palette .. "Ceramic"
 local TONE = 5
+-- the CFrame and Color3 attributes' names and values: a pivot {x, y, z, yaw, pitch, roll} and {r, g, b}
+local SPOT, GLOW = "Spot", "Glow"
+local SPOT_AT: { number } = { 3, 4, 5, 30, 20, 10 }
+local GLOW_RGB: { number } = { 255, 128, 0 }
 -- a table set: row lists, Strings and a section-level key
 type Set = { [string]: { { number } } | { string } | number }
 local function base(): Set
@@ -134,6 +150,8 @@ local function base(): Set
 		row(K.ModelAttrs, { model = 1, name = s("Level"), kind = A.Number, value = 2 }),
 		row(K.ModelAttrs, { model = 1, name = s("Open"), kind = A.Boolean, value = B.True }),
 		row(K.ModelAttrs, { model = 1, name = s("Kind"), kind = A.String, value = s("deck") }),
+		attr(K.ModelAttrs, { model = 1, name = s(SPOT), kind = A.CFrame }, SPOT_AT),
+		attr(K.ModelAttrs, { model = 1, name = s(GLOW), kind = A.Color3 }, GLOW_RGB),
 	}
 	t[K.ModelTags] = { row(K.ModelTags, { model = 1, tag = s("SeoulDeck") }) }
 	t[K.Meta] = {
@@ -168,6 +186,8 @@ local function base(): Set
 		row(K.PartAttrs, { part = 1, name = s("Load"), kind = A.Number, value = 5 }),
 		row(K.PartAttrs, { part = 1, name = s("Label"), kind = A.String, value = s("deck") }),
 		row(K.PartAttrs, { part = 1, name = s("Lit"), kind = A.Boolean, value = B.False }),
+		attr(K.PartAttrs, { part = 1, name = s(SPOT), kind = A.CFrame }, SPOT_AT),
+		attr(K.PartAttrs, { part = 1, name = s(GLOW), kind = A.Color3 }, GLOW_RGB),
 	}
 	t[K.Lights] = {
 		row(K.Lights, {
@@ -370,6 +390,19 @@ check(
 	slab:GetAttribute("Load") == 5 and slab:GetAttribute("Label") == "deck" and slab:GetAttribute("Lit") == false,
 	"PartAttrs by kind"
 )
+-- a CFrame attribute: the pivot's composition at Root.z; a Color3: {r, g, b} on fromRGB's scale
+local function spotMatches(cf): boolean
+	local p = SPOT_AT
+	return cf ~= nil and vnear(cf.Position, p[1], Z + p[3], -p[2]) and axesMatch(cf, p[4], p[5], p[6])
+end
+local function glowMatches(c): boolean
+	local g, most = GLOW_RGB, R.Rgb.Most
+	return c ~= nil and near(c.R, g[1] / most) and near(c.G, g[2] / most) and near(c.B, g[3] / most)
+end
+check(spotMatches(slab:GetAttribute(SPOT)), "a part's CFrame attribute composes as a pivot, at Root.z")
+check(glowMatches(slab:GetAttribute(GLOW)), "a part's Color3 attribute is Color3.fromRGB(r, g, b)")
+check(spotMatches(deck:GetAttribute(SPOT)), "a model's CFrame attribute composes as a pivot, at Root.z")
+check(glowMatches(deck:GetAttribute(GLOW)), "a model's Color3 attribute is Color3.fromRGB(r, g, b)")
 check(deck:HasTag("SeoulDeck"), "ModelTags")
 check(
 	deck:GetAttribute("Level") == 2 and deck:GetAttribute("Open") == true and deck:GetAttribute("Kind") == "deck",
@@ -549,17 +582,28 @@ do
 end
 
 -- ---------------------------------------------------------------- bad rows
--- a base set with one cell changed (key's first row, column col), or none
-local function fails(what: string, key: string?, col: number?, value: number?)
+-- a base set changed by edit
+local function failsAfter(what: string, edit: (Set) -> ())
 	local t = base()
-	if key ~= nil and col ~= nil and value ~= nil then
-		local rows = t[key] :: { { number } }
-		rows[1][col] = value
-	end
+	edit(t)
 	local target = Mock.new("Model")
 	local ok, err = pcall(SeoulRows.build, target, t, SeoulPlan, kit)
 	local named = not ok and string.find(tostring(err), "SeoulRows", 1, true) ~= nil
 	check(named and #target:GetChildren() == 0, `{what} errors naming SeoulRows, building nothing: {tostring(err)}`)
+end
+-- a base set with one cell changed (key's first row, column col), or none
+local function fails(what: string, key: string?, col: number?, value: number?)
+	failsAfter(what, function(t: Set)
+		if key ~= nil and col ~= nil and value ~= nil then
+			local rows = t[key] :: { { number } }
+			rows[1][col] = value
+		end
+	end)
+end
+-- the last row of key (the base set's Color3 attribute in ModelAttrs and PartAttrs)
+local function lastRow(t: Set, key: string): { number }
+	local rows = t[key] :: { { number } }
+	return rows[#rows]
 end
 local PC = C.Parts
 fails("a Parts meta index past Meta", K.Parts, PC.meta, 5)
@@ -572,6 +616,20 @@ fails("a face that isn't an Enum.NormalId", K.Signs, C.Signs.face, s("front"))
 fails("a beam attachment on another part", K.Beams, C.Beams.att0, 2)
 fails("a beam transparency past 1", K.Beams, C.Beams.transparency, 2)
 fails("a gate width of 0", K.Gates, C.Gates.width, 0)
+fails("an attribute kind that isn't an AttrKind", K.PartAttrs, C.PartAttrs.kind, A.Color3 + 1)
+fails("a CFrame kind on a one-cell attribute row (a short row)", K.ModelAttrs, C.ModelAttrs.kind, A.CFrame)
+failsAfter("a number attribute row with an extra cell", function(t: Set)
+	table.insert((t[K.PartAttrs] :: { { number } })[1], 0)
+end)
+failsAfter("a Color3 attribute row a cell short", function(t: Set)
+	table.remove(lastRow(t, K.PartAttrs))
+end)
+failsAfter("a Color3 cell past Rgb.Most", function(t: Set)
+	lastRow(t, K.ModelAttrs)[C.ModelAttrs.value] = R.Rgb.Most + 1
+end)
+failsAfter("a Color3 cell that isn't whole", function(t: Set)
+	lastRow(t, K.PartAttrs)[C.PartAttrs.value + 1] = 0.5
+end)
 local walls = kit.Walls
 kit.Walls = nil
 fails("a gate with no Walls", nil, nil, nil)

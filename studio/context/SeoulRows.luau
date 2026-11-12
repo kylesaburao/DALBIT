@@ -10,22 +10,23 @@
 -- First SeoulRowsRead.read checks every row (its header lists each error), so a bad set errors whole, naming
 -- SeoulRows, the key and the row, before anything is built; nothing is skipped. Then, in order:
 --   Models: a Model each, ModelStreamingMode from its stream (Atomic, Persistent, Default, Nonatomic), its attrs as
---     attributes, its tags (Instance:AddTag), and pivotAttr (when not "") set to the CFrame of pivot {x, y, z, yaw,
---     pitch, roll} by the parts' composition. A model with parent 0 stays outside the DataModel until the end; a nested one goes into
---     its parent model at once (a parent is always an earlier row).
+--     attributes (each the value SeoulRowsRead decoded: a number, string, boolean, CFrame or Color3), its tags
+--     (Instance:AddTag), and pivotAttr (when not "") set to the CFrame of pivot {x, y, z, yaw, pitch, roll} by the
+--     parts' composition (SeoulRowsRead.frame). A model with parent 0 stays outside the DataModel until the end; a
+--     nested one goes into its parent model at once (a parent is always an earlier row).
 --   Parts, in row order, into their model (0: sectionModel): a Part, a WedgePart for "wedge", a Seat when flagged
---     "S" (a cyl or ball sets its Shape to Cylinder or Ball). Size is SeoulRowsRead.sizeOf's; CFrame =
---     CFrame.new(Kit.world(cx, cy, Root.z + cz)) * Kit.yaw(yaw) * CFrame.Angles(0, 0, rad(pitch))
---     * CFrame.Angles(rad(roll), 0, 0) (rows.md "The exact transform"); finish through Kit.finish ("d" decor, "n"
---     CastShadow false); "s" Kit.structural after (nothing else is locked); meta through SeoulParts.stamp.
---   PartNames, PartTags, PartAttrs; Lights (spot, surface, point: Brightness, Range, Color from the colour finish,
---     Shadows, Enabled, and a spot's or surface's Angle and Face; "kit:<kind>" through Kit.light with the face (a kind in
---     Kit.Atmosphere.DayNight.kinds also tags its part through Kit.dayNight, so the sky's DayNight lights it by the hour), then
---     Enabled and Shadows as the row says); Attachments (offsets in the part's own plan axes: ox along sx, oy along
---     sy, oz up, so Position = (ox, oz, -oy) as Size is (sx, sz, sy)); Beams (Attachment0 and 1, widths,
---     LightEmission, Segments, FaceCamera, Enabled, Color from the colour finish, Transparency the row's, unlit by
---     the scene, parented to part0, as Club's head beams); Emitters ("haze": a
---     ParticleEmitter named SeoulNames.Rows.HazeEmitter filling the part's box as ECLIPSE's wash haze does
+--     "S" (a cyl or ball sets its Shape to Cylinder or Ball). Size is SeoulRowsRead.sizeOf's; CFrame is
+--     SeoulRowsRead.frame of {cx, cy, cz, yaw, pitch, roll} (rows.md "The exact transform"); finish through
+--     Kit.finish ("d" decor, "n" CastShadow false); "s" Kit.structural after (nothing else is locked); meta through
+--     SeoulParts.stamp.
+--   PartNames, PartTags, PartAttrs (each value as decoded, a CFrame or Color3 included); Lights (spot, surface, point:
+--     Brightness, Range, Color from the colour finish, Shadows, Enabled, and a spot's or surface's Angle and Face;
+--     "kit:<kind>" through Kit.light with the face (a kind in Kit.Atmosphere.DayNight.kinds also tags its part through
+--     Kit.dayNight, so the sky's DayNight lights it by the hour), then Enabled and Shadows as the row says);
+--     Attachments (offsets in the part's own plan axes: ox along sx, oy along sy, oz up, so Position = (ox, oz, -oy) as
+--     Size is (sx, sz, sy)); Beams (Attachment0 and 1, widths, LightEmission, Segments, FaceCamera, Enabled, Color from
+--     the colour finish, Transparency the row's, unlit by the scene, parented to part0, as Club's head beams); Emitters
+--     ("haze": a ParticleEmitter named SeoulNames.Rows.HazeEmitter filling the part's box as ECLIPSE's wash haze does
 --     (Club.hazeBox's shape, Kit.Detail's HAZE_* values, in LightColorUv; its rate HAZE_WASH_DENSITY times the part's
 --     plan area), Enabled as given); Signs (a SurfaceGui on the face, PixelsPerStud WORDMARK_PPS, one TextLabel fitted
 --     by Kit.fitLine at SeoulRowsRead.signLine's height: "plate" lit as the wordmark (WORDMARK_LIGHT), "exit" self-lit
@@ -59,7 +60,7 @@ export type Counts = { parts: number, lights: number, models: number }
 
 local R = SeoulNames.Rows
 local S, F, L = R.Shape, R.Flag, R.Light
-local hasFlag, fail = SeoulRowsRead.hasFlag, SeoulRowsRead.fail
+local hasFlag, fail, frame = SeoulRowsRead.hasFlag, SeoulRowsRead.fail, SeoulRowsRead.frame
 local TURN = 2 * math.pi -- a full turn, in radians
 -- The engine's ends of a 0..1 range, not tuned values: LightInfluence 0 is unlit by the scene (self-lit, as Club's
 -- beams and Circulation's exit signs), LightEmission 1 full additive glow (as Club.hazeBox's puffs); a sequence runs
@@ -74,15 +75,6 @@ local STREAMING = table.freeze({
 })
 
 local SeoulRows = {}
-
--- the rows' one composition (rows.md "The exact transform"), z above the street
-local function frame(kit: SeoulKit, plan: SeoulPlan, p: { number }): CFrame
-	local Kt = kit.Kit
-	return CFrame.new(Kt.world(p[1], p[2], plan.Root.z + p[3]))
-		* Kt.yaw(p[4])
-		* CFrame.Angles(0, 0, math.rad(p[5]))
-		* CFrame.Angles(math.rad(p[6]), 0, 0)
-end
 
 -- yields once `cap` writes have built up since the last yield (add counts k, tick one), and on flush() when any are
 -- pending
@@ -407,7 +399,7 @@ function SeoulRows.build(sectionModel: Model, tables: unknown, plan: SeoulPlan, 
 	if type(tables) ~= "table" then
 		return fail(sectionModel.Name, "the table set must be a table")
 	end
-	local set = SeoulRowsRead.read(tables :: { [string]: unknown }, kit)
+	local set = SeoulRowsRead.read(tables :: { [string]: unknown }, kit, plan)
 	local pace = pacer(plan.Root.chunk)
 	local models = buildModels(set, kit, plan, pace)
 	local parts = buildParts(set, kit, plan, models, sectionModel, pace)
