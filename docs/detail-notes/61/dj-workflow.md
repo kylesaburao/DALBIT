@@ -28,7 +28,7 @@ Scope: the hall booth only (item 60). ECLIPSE keeps today's DECKS. Everything he
 - The same prompt then reads LEAVE DJ LINE.
 - The line has no cap.
 
-**Called up.** When the DJ ahead puts their last song on air, or leaves, the head of the line gets YOU'RE UP, TAKE THE DECKS. The console prompt then reads TAKE THE DECKS for them alone.
+**Called up.** When the DJ ahead puts their last song on air, or leaves, the head of the line gets the card YOU'RE UP, TAKE THE DECKS with its dim 45 s clock: words only, no button (the HallStrip board). The console prompt then reads TAKE THE DECKS for them alone; the take is that prompt.
 - **The window is 45 s.** The hall's far corner is about 180 studs from the booth, roughly 11 s at walking pace, so that leaves slack.
 - **A miss** sends you to the back once. A second miss drops you.
 - **A refused take.** If the decks refuse your take (the house hands nothing over), the take rolls back: you are off the decks, back at the head of the line and called again with a fresh 45 s window. Your earlier misses stay, so a take refused after one miss leaves you one miss from the drop.
@@ -153,7 +153,14 @@ LOOP 4 and LOOP 8 start on the nearest beat to the press and exit seamlessly on 
 - **GOOD SET:** every blend good;
 - **SET DONE:** otherwise.
 
-GOOD SET and GREAT SET both bump `greatSets` through `ProfileApi.bump` ("good sets count toward HEADLINER", item 63; HEADLINER comes at 10). Both also fire the weekly goal's set-rated event (from mb2-mix). The SET DONE row carries one button, REJOIN LINE. Rejoining is never automatic.
+GOOD SET and GREAT SET both bump `greatSets` through `ProfileApi.bump` ("good sets count toward HEADLINER", item 63; HEADLINER comes at 10). Both also fire the weekly goal's set-rated event (from mb2-mix).
+
+**The turn-end card** (the Moments and States boards), to the turn's DJ and guest, for 15 s (`MixLineConfig.SetWord`), with no clock on it:
+- **A completed turn:** the set word, with the turn's grades dim beside it (CLEAN CLEAN SMOOTH); a hairline; SHIFT +50 MOON and JOBS +15 MOON, the values right-aligned; REJOIN DJ LINE as the full-width primary button.
+- **A turn left early** (left, or a second silence fill): LEFT EARLY with JOBS +N MOON beside it, SHIFT NONE, REJOIN DJ LINE.
+- **Skipped by a vote, or removed by staff:** SKIPPED with JOBS +N MOON beside it, SHIFT NONE; while a vote's bar runs, a disabled DJ LINE BACK IN 14:20 counting down takes REJOIN's place.
+- SHIFT shows `Kit.Profile.Earn.Shift` when a completed turn pays the player SHIFT, else NONE; JOBS is the JOBs the shift book paid times `Kit.Profile.Earn.Job`. Both are the base pay, before the play multiplier.
+- REJOIN DJ LINE shows only to a player out of the line; with a gamepad in use, the gamepad's focus goes to it once the card is on screen. While the DJ panel is open the card waits hidden with the other left cards and shows when the panel closes (the panel closes at the turn's end). Rejoining is never automatic.
 
 **Turn end and handover.**
 - **When your last song goes on air with someone in line,** they are called up.
@@ -188,7 +195,9 @@ GOOD SET and GREAT SET both bump `greatSets` through `ProfileApi.bump` ("good se
 **What they hear.** The mix, through the hall's emitters and the `MusicRooms` fader. It is level-matched to today's hall music and fades into the dining rooms and down the stair exactly as now. Nobody hears PHONES or a preview with its channel down.
 
 **What they see.**
-- Nothing on screen names the DJ (brief 61 item 155). While a player is DJing, a listener in the hall sees a vote card among the line's cards at the left edge, under the chat window (item 149): SKIP DJ when a vote may start. It is the last card with buttons, so its coming and going moves no other card.
+- Nothing on screen names the DJ (brief 61 item 155). While a player is DJing, a listener in the hall sees a vote card among the line's cards at the left edge, under the chat (item 149): SKIP DJ when a vote may start. It is the last card with buttons, so its coming and going moves no other card.
+- The cards stand under the chat's box: the union of the chat window (`ChatWindowConfiguration`, the message list) and its input bar (`ChatInputBarConfiguration`), read again when either moves or resizes, when the topbar's inset changes and once shortly after start. With no box (chat disabled, collapsed, or not laid out yet) they stand under the topbar's inset.
+- Each card is the HallStrip board's plate: 52 tall (the 44 px line with 4 px above and below), 20 px in on the left, 4 px after a last button so it nests in the round end, fully round while one line; a card that wraps takes the panel corners. Its lines are set when it first shows, from its widest words, so a clock or a count never re-wraps it (item 154.3). Buttons take their role's look (PRIMARY, SECONDARY, DANGER) with 12 px words.
 - While the DJ's own panel is open, the top-centre pills (ON SHIFT, its work goal, the work line, FIRST NIGHT) and the left cards hide, and they return when it closes (item 155).
 - Nobody else sees a rating (item 67).
 
