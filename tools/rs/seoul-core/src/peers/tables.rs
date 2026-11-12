@@ -14,8 +14,9 @@ use crate::facts::{
 use crate::peers::key::{
     BEAM_A, BEAM_B, BEAM_H, BEAM_W, BOX_C, BOX_S, BOX_YAW, COLUMN_CAP, COLUMN_TOP, E_INNER, E_OUTER, FIXTURES, FX_POS,
     FX_SIZE, HANGER_SADDLE, ID, RIG, RIG_BEAMS, RIG_COLUMNS, RIG_FOOTINGS, RIG_HANGERS, RIG_RINGS, RIG_TRUSSES,
-    RING_CENTRE, RING_IN, RING_OUT, RING_SEGMENTS, RING_TOP, RING_Z_MIN, SADDLE_ANGLES, SADDLE_C, SADDLE_SEAT,
-    SADDLE_SIZE, TERRACE_ENDS, TERRACE_OUTLINE, TERRACES, TRUSS_CHORDS, TRUSS_DIAGONALS, TRUSS_VERTICALS, Z,
+    RING_CENTRE, RING_IN, RING_MATERIAL, RING_OUT, RING_ROLE, RING_SEGMENTS, RING_TOP, RING_Z_MIN, SADDLE_ANGLES,
+    SADDLE_C, SADDLE_SEAT, SADDLE_SIZE, TERRACE_ENDS, TERRACE_OUTLINE, TERRACES, TRUSS_CHORDS, TRUSS_DIAGONALS,
+    TRUSS_VERTICALS, Z,
 };
 use crate::peers::value::At;
 
@@ -175,6 +176,8 @@ fn ring(at: At<'_>, v: &Value, place: &str) -> Result<RigRing, SeoulError> {
     let m = at.map(v, place)?;
     Ok(RigRing {
         id: at.string_at(m, ID, place)?,
+        role: string_or_empty(at, m, RING_ROLE, place)?,
+        material: string_or_empty(at, m, RING_MATERIAL, place)?,
         centre: at.vec2(at.get(m, RING_CENTRE, place)?, &format!("{place}.{RING_CENTRE}"))?,
         inner_r: at.number_at(m, RING_IN, place)?,
         outer_r: at.number_at(m, RING_OUT, place)?,
@@ -182,6 +185,15 @@ fn ring(at: At<'_>, v: &Value, place: &str) -> Result<RigRing, SeoulError> {
         z_max: at.number_at(m, RING_TOP, place)?,
         segments: at.count_at(m, RING_SEGMENTS, place)?,
     })
+}
+
+/// The string at `key`, or an empty one when the row has no `key` (a hand-built table's ring).
+fn string_or_empty(at: At<'_>, m: &Map, key: &str, place: &str) -> Result<String, SeoulError> {
+    if m.get(key).is_some() {
+        at.string_at(m, key, place)
+    } else {
+        Ok(String::new())
+    }
 }
 
 /// A beam row (`seoul_production_rig._beam`).
