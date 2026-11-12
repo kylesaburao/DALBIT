@@ -30,15 +30,6 @@ use crate::show::laserrows::laser_sets_node;
 use crate::show::monitors::monitors_node;
 use crate::show::spots::{detail_node, sound_node, spots_node};
 
-/// A portal member node's id and reads.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PortalSpec {
-    /// The member's archive id.
-    pub member: String,
-    /// The source items its envelope node reads.
-    pub sources: Vec<SourceId>,
-}
-
 /// A sensor node's id and reads.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SensorSpec {
@@ -57,10 +48,8 @@ pub struct InterfacePlan {
     pub compounds: Vec<CompoundFloorSpec>,
     /// The archive objects every riser reads (the shafts, the cable routes, the stage).
     pub riser_sources: Vec<SourceId>,
-    /// The portal's members (`nodes::members`), for the envelope nodes.
+    /// The portal's members (`nodes::members`), for the envelope and portal nodes.
     pub members: Vec<Member>,
-    /// The portal member nodes.
-    pub portal: Vec<PortalSpec>,
     /// The rings' ids, in order.
     pub rings: Vec<String>,
     /// The source items every ring reads.
@@ -171,8 +160,8 @@ pub fn register_interface(g: &mut Graph, ctx: &NodeCtx, plan: &InterfacePlan) ->
         g.add_node(envelope_node(m, ctx.code)?)?;
     }
     g.add_node(all_node(&plan.members, ctx.code)?)?;
-    for p in &plan.portal {
-        g.add_node(portal_node(ctx, &p.member, &p.sources)?)?;
+    for m in &plan.members {
+        g.add_node(portal_node(ctx, &m.id)?)?;
     }
     for r in &plan.rings {
         g.add_node(ring_node(ctx, r, &plan.ring_sources)?)?;
