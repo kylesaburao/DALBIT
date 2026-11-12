@@ -131,6 +131,78 @@ Overruled: the phone's single disc column (item 151's 3, 3, 2 columns). Accepted
 fixes: index lane 160 and grid 512 to 580, no letter-spacing, compact at UIScale 1, the confirm question wording and
 order, Robux gift CONFIRM then Roblox's prompt; dashed placeholder rings (platform limit).
 
+### Rescoped by item 159 (g2's note; the user)
+
+The DJ LINE disc and edge panel replace the listeners' left line cards; only the call-up card and the DJ's own
+turn-end card stay as cards. BC-CARDS kept: 1 (turn-end card, shown after the read-only panel closes, 153.3), 2, 3
+(in the DJ panel), 4, 8 (for the two remaining cards), 10, and 9's REJOIN focus. Moved into the new panel, dropped as
+cards: 5, 6, 7 and 9's vote YES focus; these are now checked against item 159's panel once it has boards. Item 160 makes
+the shared TERTIARY rest words full Led (lands with BC-MOON-9).
+
+### Open questions settled (g2's report)
+
+- BC-DJ-3 is brief 61 item 158: at 844x390 the panel follows the board, the 750 px Tablet profile inside the 47 px
+  insets with BPM and TEMPO in the header. While the DJ panel is open on a phone, the rail shows only the DECKS disc.
+- NEXT and SKIP DJ for players who aren't DJing go in item 159's DJ LINE panel.
+
 ## Round 2, from Play
 
 Waiting for g2's landings per screen; then a playtest captures each board state at 1512x855 and in the phone mode.
+
+- Screen 4: BC-LIGHTS-1 to 3 landed at 116bfbcaf (g2). The code re-review passes: the hall lightsticks read
+  PlayerGui.HallLights.HallPulse inside the hall gate; the house track's L is its bass times the MusicRooms level,
+  and its rms stays the curve's. Play checks L1 to L4 were sent to g2 (the pulse attribute, the lightstick pulse, the
+  fader at 1.0 and 0.2, the console); results pending.
+
+### Round 2a, from Play on main 0d11c7205 (2026-11-11, item 164), the MOON panel and the hall lights
+
+A new Sonnet playtest ran it in MOONLIGHT, Play stopped and the place unsaved. Studio viewport 1115x658. At that size the
+MOON panel lays out compact (the panel's 24 px figure, beside the disc column), so these captures are compared with the
+Tablet and phone boards. The Wide layout (Shop, Tabs, Wide1440) needs a viewport about 1250 wide or more, or g2's layout
+override. Captures are under docs/61-board-check-captures/ (local, never committed). Main doesn't carry the BC-MOON
+fixes yet (g2-bcmoon).
+
+MOON panel, per state:
+- moon-shop (SHOP, compact): header, tab track, slot track across, 2-across item tiles and section headings are built.
+  Tiles about 64 tall, against the boards' 84 (BC-MOON-7). The slot track's NEW pills are not drawn (console:
+  "HudTracks: pill: no option CHOPSTICKS / HEAD / POCKET / HAND in a vertical track; no pill"). Built differently.
+- moon-shop-item and moon-need-moon (an owned item: Bangjja Brass Set is listed in OWNED). The pane shows EQUIP but also
+  the purchase path: price row MOON 200 / YOU HAVE 35, 165 MORE MOON and GET MOON. GET MOON is cut by the panel's bottom
+  edge even at full scroll. BACK sits above the preview, and the preview is mostly empty (BC-MOON-4). Built
+  differently, with two defects (R2-1, R2-2).
+- moon-owned: built (sections, counts, 2 across).
+- moon-store: built (off-sale line, dimmed pass and pack tiles, the pack bonus at the right). The tiles are 2 across, as
+  the compact boards draw them.
+- moon-album: built, but the UNBROKEN row is centred while STARS is left-aligned, and both rows' cards start inset from
+  the headings' left edge (R2-4).
+- moon-stats and moon-events: built (groups side by side with hairlines). The compact panel stays full height with its
+  content in the top third (BC-MOON-6 confirmed).
+- moon-goals: SWAP buttons are taller than their rows, so the three overlap each other and the ALL THREE +20 MOON heading
+  (R2-3). The count and reward are one run ending well left of the headings' right edge (BC-MOON-3 confirmed).
+- Not run: the BUY confirm, GIFT TO, SENT, LEFT, pending and failed states (nothing was affordable at 35 MOON; the next
+  run grants MOON from the server); the toast; the Wide layout; the phone 844x390 (waits for g2's override).
+
+Round-2 fixes (new, beyond BC-MOON-1 to 23; sent to g2):
+- R2-1 (high) The item pane's last row is clipped: GET MOON sits below the panel's bottom edge and the body can't scroll
+  to it (y 590 against a panel bottom of 584 at 1115x658). The body's scroll extent must include the button row.
+- R2-2 (high) An owned item's pane mixes two states: EQUIP with the price row, n MORE MOON and GET MOON. The board's
+  owned state D shows OWNED, ALSO IN OWNED and ON ME + EQUIP, with no price and no GET MOON.
+- R2-3 (high) GOALS: a row with SWAP must be at least the 44 px target tall, with the gap clear of the next row and of
+  the section heading. Today the three SWAP buttons overlap.
+- R2-4 (medium) ALBUM: every set's cards start at the heading's left edge and fill left to right (UNBROKEN is centred,
+  STARS inset).
+- R2-5 (low) The slot track's NEW pills: HudTracks.pill refuses the horizontal compact slot track as "vertical", so no
+  NEW pill shows (PhoneShop draws them).
+- BC-MOON-6 (compact panel sized to content) and BC-MOON-3 (GOALS columns) are confirmed visually and move up in
+  priority.
+
+Hall lights (BC-LIGHTS-1 to 3 at 116bfbcaf, with item 162 at e978f91a3):
+- L1 PASS: inside the hall gate, PlayerGui.HallLights.HallPulse took 8 varying values (0.046 to 0.342) with the house
+  track playing and no player DJ; 400 studs outside it read nil.
+- L2 inconclusive: the Glowsticks tool was held, but the captures (lights-a, lights-b) were taken in the lift lobby,
+  261 ms apart, and look the same, so they don't show the stick or fixtures pulsing. Retake inside the hall over several
+  beats.
+- L3 inconclusive: MusicRooms rewrites the client fader (Sound_Dj.MusicDjFader) back to 1 within a frame or two, so
+  setting it to 0.2 from the client never held. The HallCan brightness (0.85 to 1.4) showed no fader effect. The next run
+  sets the room's level through MusicRooms' own input (the player's music volume setting), not the fader.
+- L4 PASS: no error or warning from HallPulse or ProfileFxClient.
