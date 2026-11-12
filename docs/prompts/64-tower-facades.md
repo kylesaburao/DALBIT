@@ -192,6 +192,8 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     the test improvements", `docs/ops/rules.md` "Construction architecture" 3 and 4): towers.coplanar counts only pairs a
     player could see (different finishes; same textured material pending the shimmer trial in TestPlace2). The study's
     own different-finish coincident faces are trimmed or offset in the lowering by an invisible amount, not accepted.
-29. **SkyGate.chamfer_line.004 stays dark until the next pass** (the user, 2026-11-11: "Accept until next pass"):
-    seoul_room's fracture line for it is an exact-match accepted entry; the ArchLooks hash-order fix and its look change
-    (broken_orbit, falling_embers in ECLIPSE and Seoul, with the show-data procedure) come to the user on the next pass.
+29. **Dark chamfer lines are accepted until the next pass** (the user, 2026-11-11: "Accept until next pass", then for the
+    Rust towers, 2026-11-12: "Accept until next pass"): the Rust towers light SkyGate.chamfer_line.004; fracture's
+    broken_orbit leaves house.Needle.chamfer_line.021, .061, .100, .101 and .140 dark, each an exact seoul_room entry.
+    The ArchLooks hash-order fix and its look change (broken_orbit, falling_embers in ECLIPSE and Seoul, with the
+    show-data procedure) come to the user on the next pass.
