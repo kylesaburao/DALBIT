@@ -14,6 +14,7 @@ use poly::spans::frange;
 use seoul_core::ElementId;
 use seoul_core::consts::kit_refs::COPLANAR_SET_PATH;
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::finishes::FinishSet;
 use seoul_core::sources::kit_number_from;
 
 use crate::consts::base::kit_reads::BRASS_LINE_PATH;
@@ -22,7 +23,7 @@ use crate::consts::base::{D_BOLLARD_OFF, D_EXIT_BAND_OUT, D_PLAZA_R, D_THRESHOLD
 use crate::error::SiteError;
 use crate::facts::{Exit, FillFacts, Surface};
 use crate::fills::cut::tower_cut;
-use crate::fills::out::{Course, Out};
+use crate::fills::out::{Course, Out, finish_keys};
 use crate::fills::path::Paving;
 use crate::fills::walk::towers_of;
 use crate::names::ids;
@@ -34,6 +35,9 @@ use crate::primaries::view::SiteView;
 
 /// The bollard's piece kind (`BOLLARD`, `seoul_landscape_base.py:106`).
 pub const BOLLARD: &str = PIECE_KINDS[4];
+
+/// The finishes an exit lays.
+pub const FINISHES: [&str; 4] = [F_DARK, F_BRASS, F_BAND, F_SLAB];
 
 /// `seoul.site.exit.<key>` (`key` `names::ids::exit_key`).
 pub fn id(key: &str) -> Result<NodeId, SiteError> {
@@ -134,7 +138,8 @@ pub fn build(i: &BuildInputs, towers: &[TowerKey], key: &str) -> BuildResult<Fil
     let e = exit_of(&view, key)?;
     let mut o = Out::new(ElementId::of(ids::SECTION, EXIT, key).map_err(SiteError::from)?);
     exit(&mut o, &view, &pv, e, brass_w)?;
-    Ok(o.finish(FillFacts::default())?)
+    let swatches = FinishSet::from_inputs(i, &finish_keys(&FINISHES)?)?;
+    Ok(o.finish(FillFacts::default(), &swatches)?)
 }
 
 /// `seoul.site.exit.<key>`: the primaries (`fills::primaries`), `extra`, then `consts` (Kit's `COPLANAR_SET` and
@@ -148,6 +153,10 @@ pub fn node(
 ) -> Result<Node, SiteError> {
     let towers = towers_of(reads);
     let k = key.to_owned();
-    let inputs = Inputs::new(Layer::Fill).nodes(reads)?.nodes(extra)?.sources(consts);
+    let inputs = Inputs::new(Layer::Fill)
+        .nodes(reads)?
+        .nodes(extra)?
+        .sources(consts)
+        .finishes(&finish_keys(&FINISHES)?)?;
     element_node(ctx, EXIT, key, inputs, move |i| build(i, &towers, &k))
 }

@@ -22,12 +22,13 @@ use poly::band::{band_overlap_xrange, edge_hit};
 use seoul_core::ElementId;
 use seoul_core::consts::kit_refs::COPLANAR_SET_PATH;
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::finishes::FinishSet;
 use seoul_core::sources::kit_number_from;
 
 use crate::consts::base::{D_PAD, D_PATH, D_PLAZA_R, D_PRIMARY, D_WALK};
 use crate::error::SiteError;
 use crate::facts::{FillFacts, Lost};
-use crate::fills::out::Out;
+use crate::fills::out::{Out, finish_keys};
 use crate::fills::path::{PathSpec, Paving, class, pad, path};
 use crate::fills::walk::towers_of;
 use crate::names::ids::{self, FOOTPATHS, YARD_PATH};
@@ -39,6 +40,9 @@ use crate::primaries::view::{SiteView, poly_center};
 pub const SOUTH: &str = FOOTPATHS[0];
 /// The north group's key.
 pub const NORTH: &str = FOOTPATHS[1];
+
+/// The finishes the groups lay (`fills::path`'s).
+pub const FINISHES: [&str; 4] = crate::fills::path::FINISHES;
 
 /// `seoul.site.footpath.<key>` (`key` one of `names::ids::FOOTPATHS`).
 pub fn id(key: &str) -> Result<NodeId, SiteError> {
@@ -207,7 +211,8 @@ pub fn build(i: &BuildInputs, towers: &[TowerKey], key: &str, walks: &[NodeId]) 
             facts.lost.extend(links::link(&mut o, &g, k)?);
         }
     }
-    Ok(o.finish(facts)?)
+    let swatches = FinishSet::from_inputs(i, &finish_keys(&FINISHES)?)?;
+    Ok(o.finish(facts, &swatches)?)
 }
 
 /// `seoul.site.footpath.<key>`: the primaries (`fills::primaries`), `extra` (the walks, for `yard`), then `consts`
@@ -221,6 +226,10 @@ pub fn node(
 ) -> Result<Node, SiteError> {
     let towers = towers_of(reads);
     let (k, walks) = (key.to_owned(), extra.to_vec());
-    let inputs = Inputs::new(Layer::Fill).nodes(reads)?.nodes(extra)?.sources(consts);
+    let inputs = Inputs::new(Layer::Fill)
+        .nodes(reads)?
+        .nodes(extra)?
+        .sources(consts)
+        .finishes(&finish_keys(&FINISHES)?)?;
     element_node(ctx, FOOTPATH, key, inputs, move |i| build(i, &towers, &k, &walks))
 }

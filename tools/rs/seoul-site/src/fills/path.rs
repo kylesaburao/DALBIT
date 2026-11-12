@@ -19,6 +19,9 @@ use crate::fills::out::{Course, Out};
 use crate::names::rows::finish::{F_BAND, F_BED, F_DARK, F_SLAB};
 use crate::names::rows::{family, role};
 
+/// The finishes [`path`] and [`pad`] lay.
+pub const FINISHES: [&str; 4] = [F_BED, F_SLAB, F_BAND, F_DARK];
+
 /// A path's class (`PathLine::class`, the Python's `cls`).
 pub mod class {
     /// A primary route.
@@ -276,7 +279,7 @@ mod tests {
         let spec = PathSpec::new("south", Vec2::new(0.0, 0.0), Vec2::new(20.0, 0.0), 12.0, class::PRIMARY);
         let r = path(&mut o, &pv, &[], &spec).unwrap().unwrap();
         assert_eq!((r.hu, r.hv), (10.0, 6.0));
-        let e = o.finish(FillFacts::default()).unwrap();
+        let e = o.finish(FillFacts::default(), &crate::fills::out::swatches()).unwrap();
         // the bed, then 3 grid steps of 2 tiles across, a band after the second
         let parts = &e.rows.parts;
         assert_eq!(parts.len(), 1 + 3 * 2 + 1);
@@ -300,7 +303,7 @@ mod tests {
             .bed_lip(Vec2::new(1.0, 0.0));
         path(&mut o, &pv, &[], &over).unwrap();
         pad(&mut o, &pv, Vec2::new(0.0, 0.0), (16.0, 16.0), 0.0, "link").unwrap();
-        let e = o.finish(FillFacts::default()).unwrap();
+        let e = o.finish(FillFacts::default(), &crate::fills::out::swatches()).unwrap();
         let bed = &e.rows.parts[0];
         // the bed widens by a joint toward +x (the path runs north, so +x is its right)
         assert!((bed.centre_f64()[0] - 0.05).abs() < 1e-9);

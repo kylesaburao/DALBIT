@@ -13,13 +13,14 @@ use poly::spans::free_spans;
 use seoul_core::ElementId;
 use seoul_core::consts::kit_refs::{COPLANAR_SET_PATH, JOINT_TOL_PATH};
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::finishes::FinishSet;
 use seoul_core::sources::kit_number_from;
 
 use crate::consts::base::layer::L_FACE;
 use crate::consts::base::{D_FRAME, D_KERB_STEP, D_WALK};
 use crate::error::SiteError;
 use crate::facts::{FillFacts, Surface};
-use crate::fills::out::{Course, Out};
+use crate::fills::out::{Course, Out, finish_keys};
 use crate::fills::path::Paving;
 use crate::fills::walk::{corner_reach, local_rect, plaza_span, tower_edges, towers_of};
 use crate::names::ids;
@@ -31,6 +32,9 @@ use crate::primaries::view::SiteView;
 
 /// The kerb's Meta placement.
 pub const PLACEMENT: &str = "plaza";
+
+/// The finishes the kerbs and beds lay.
+pub const FINISHES: [&str; 2] = [F_DARK, F_BED];
 
 /// `seoul.site.face_kerb.<key>` (`key` `names::ids::tower_key`).
 pub fn id(key: &str) -> Result<NodeId, SiteError> {
@@ -265,7 +269,8 @@ pub fn build(i: &BuildInputs, towers: &[TowerKey], t: TowerKey) -> BuildResult<F
         .ok_or_else(|| SiteError::Name(format!("no footprint of {}", t.key())))?;
     let mut o = Out::new(ElementId::of(ids::SECTION, FACE_KERB, ids::tower_key(t)).map_err(SiteError::from)?);
     face_kerbs(&mut o, &view, &pv, fi, (D_WALK, joint_tol))?;
-    Ok(o.finish(FillFacts::default())?)
+    let swatches = FinishSet::from_inputs(i, &finish_keys(&FINISHES)?)?;
+    Ok(o.finish(FillFacts::default(), &swatches)?)
 }
 
 /// `seoul.site.face_kerb.<key>`: the primaries (`fills::primaries`), `extra`, then `consts` (Kit's `COPLANAR_SET` and
@@ -279,7 +284,11 @@ pub fn node(
 ) -> Result<Node, SiteError> {
     let t = TowerKey::from_key(key).ok_or_else(|| SiteError::Name(format!("no tower keyed {key}")))?;
     let towers = towers_of(reads);
-    let inputs = Inputs::new(Layer::Fill).nodes(reads)?.nodes(extra)?.sources(consts);
+    let inputs = Inputs::new(Layer::Fill)
+        .nodes(reads)?
+        .nodes(extra)?
+        .sources(consts)
+        .finishes(&finish_keys(&FINISHES)?)?;
     element_node(ctx, FACE_KERB, key, inputs, move |i| build(i, &towers, t))
 }
 

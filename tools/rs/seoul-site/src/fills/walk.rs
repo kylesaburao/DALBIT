@@ -17,13 +17,14 @@ use poly::spans::free_spans;
 use seoul_core::ElementId;
 use seoul_core::consts::kit_refs::COPLANAR_SET_PATH;
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::finishes::FinishSet;
 use seoul_core::sources::kit_number_from;
 
 use crate::consts::base::layer::{L_PAD, L_WALK};
 use crate::consts::base::{D_PAD, D_PLAZA_R, D_WALK};
 use crate::error::SiteError;
 use crate::facts::{FillFacts, Surface};
-use crate::fills::out::{Course, Out};
+use crate::fills::out::{Course, Out, finish_keys};
 use crate::fills::path::{PathSpec, Paving, class, path};
 use crate::names::ids;
 use crate::names::kinds::{FOOTPRINT, Layer, WALK};
@@ -38,6 +39,9 @@ pub const WALK_NAME: &str = "walk";
 pub const CORNER_NAME: &str = "corner";
 /// A pad's end matches the plaza's span within this (`walk_pad`'s literal, `seoul_landscape.py:455`).
 pub const PAD_END_EPS: f64 = 1e-6;
+
+/// The finishes the walks lay (`fills::path`'s).
+pub const FINISHES: [&str; 4] = crate::fills::path::FINISHES;
 
 /// `seoul.site.walk.<key>` (`key` `names::ids::tower_key`).
 pub fn id(key: &str) -> Result<NodeId, SiteError> {
@@ -233,7 +237,8 @@ pub fn build(i: &BuildInputs, towers: &[TowerKey], t: TowerKey) -> BuildResult<F
         .ok_or_else(|| SiteError::Name(format!("no footprint of {}", t.key())))?;
     let mut o = Out::new(ElementId::of(ids::SECTION, WALK, ids::tower_key(t)).map_err(SiteError::from)?);
     walks(&mut o, &view, &pv, fi, D_WALK)?;
-    Ok(o.finish(FillFacts::default())?)
+    let swatches = FinishSet::from_inputs(i, &finish_keys(&FINISHES)?)?;
+    Ok(o.finish(FillFacts::default(), &swatches)?)
 }
 
 /// `seoul.site.walk.<key>`: the primaries (`fills::primaries`), `extra`, then `consts` (Kit's `COPLANAR_SET` among
@@ -247,7 +252,11 @@ pub fn node(
 ) -> Result<Node, SiteError> {
     let t = TowerKey::from_key(key).ok_or_else(|| SiteError::Name(format!("no tower keyed {key}")))?;
     let towers = towers_of(reads);
-    let inputs = Inputs::new(Layer::Fill).nodes(reads)?.nodes(extra)?.sources(consts);
+    let inputs = Inputs::new(Layer::Fill)
+        .nodes(reads)?
+        .nodes(extra)?
+        .sources(consts)
+        .finishes(&finish_keys(&FINISHES)?)?;
     element_node(ctx, WALK, key, inputs, move |i| build(i, &towers, t))
 }
 

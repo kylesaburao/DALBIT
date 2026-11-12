@@ -1,8 +1,12 @@
 //! The fills' part writer (`seoul_landscape_base.Out`, `seoul_landscape_base.py:434`): [`Out`] writes a fill's boxes
 //! ([`Out::part`], with a [`Course`]), door leaves ([`Out::leaf`]), pieces ([`Out::piece`], [`Out::put`]) and paths'
-//! lines ([`Out::push_path`]), and keeps the tops and bases the checks read. [`Out::finish`] gives the element: its rows,
-//! a `paved` keep-out over each pave or overlay top and a `lawn` one over each lawn top (contact, the part's own z
-//! range), and its [`FillFacts`].
+//! lines ([`Out::push_path`]), and keeps the tops and bases the checks read. [`Out::finish`] gives the element: its rows
+//! compacted by seoul-core's per-element compaction (the committed page is compacted, `seoul_plan.py:829`), a `paved`
+//! keep-out over each pave or overlay top and a `lawn` one over each lawn top (contact, the part's own z range, as laid),
+//! and its [`FillFacts`]. [`finish_keys`] gives the finish keys a node declares ([`Inputs::finishes`]) so its build
+//! reads their swatches back (`FinishSet::from_inputs`) for the compaction.
+//!
+//! [`Inputs::finishes`]: seoul_core::node::Inputs::finishes
 //!
 //! - **Families.** Each part is written into one Models row per family it uses, named by the bare family
 //!   (`names::rows::family`: `Paths`, `Kerbs`); page assembly chunks them into `<family><n>` models in `FILL_ORDER`. A
@@ -13,6 +17,8 @@ use geom::{Vec2, Vec3};
 use keepout::{Clearance, KeepOut, KeepOutError};
 use poly::Rect;
 use poly::locate::dist_pt_poly;
+use seoul_core::compact::{Spec, compact};
+use seoul_core::finishes::{FinishKey, Opaque, Swatches};
 use seoul_core::rows::{ElementWriter, PartSpec, Ref, Shape, Stream};
 use seoul_core::{ElementId, ElementOut};
 
@@ -21,6 +27,14 @@ use crate::facts::{FillFacts, PathLine, PieceRow, Surface, Top};
 use crate::names::keepout::{CONTACT, LAWN, PAVED, class};
 use crate::names::rows::finish::LOCKED;
 use crate::names::rows::{HOUSE_GROUP, PIECE_KINDS, family, house_source};
+
+/// The finish keys of `names` (`names::rows::finish`), for a node's `Inputs::finishes`.
+pub fn finish_keys(names: &[&str]) -> Result<Vec<FinishKey>, SiteError> {
+    names
+        .iter()
+        .map(|n| FinishKey::parse(n).map_err(|e| SiteError::Name(e.to_string())))
+        .collect()
+}
 
 /// A rect as the Python's tuple `(cx, cy, hu, hv, yaw)`.
 #[must_use]
@@ -246,9 +260,18 @@ impl Out {
         self.tops.iter().map(|(t, _, _)| t)
     }
 
-    /// The element: its rows, a contact keep-out over each top (`lawn` for a lawn top, else `paved`) and `facts` with
-    /// the paths, pieces, tops and bases appended.
-    pub fn finish(self, mut facts: FillFacts) -> Result<ElementOut<FillFacts>, SiteError> {
+    /// The element: its rows compacted (`swatches` say which finishes hide what they cover), a contact keep-out over
+    /// each top (`lawn` for a lawn top, else `paved`) and `facts` with the paths, pieces, tops and bases appended.
+    pub fn finish(self, mut facts: FillFacts, swatches: &impl Swatches) -> Result<ElementOut<FillFacts>, SiteError> {
+        let rows = self.writer.finish();
+        let opaque = Opaque::for_rows(swatches, &rows).map_err(|e| SiteError::Name(e.to_string()))?;
+        let spec = Spec {
+            opaque: &|f| opaque.is_opaque(f),
+            keep_components: std::collections::BTreeSet::new(),
+            extra_refs: Vec::new(),
+            moving: std::collections::BTreeSet::new(),
+        };
+        let rows = compact(&rows, &spec)?.rows;
         let owner = self.id.node_id().clone();
         let (paved, lawn) = (class(PAVED)?, class(LAWN)?);
         let contact = Clearance::new(CONTACT, 0.0)?;
@@ -265,12 +288,19 @@ impl Out {
         facts.tops.extend(self.tops.into_iter().map(|(t, _, _)| t));
         facts.bases.extend(self.bases);
         Ok(ElementOut {
-            rows: self.writer.finish(),
+            rows,
             keep_outs,
             facts,
             layout: (),
         })
     }
+}
+
+/// The repo's swatches, for the fills' unit tests.
+#[cfg(test)]
+pub(crate) fn swatches() -> seoul_core::finishes::Finishes {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    seoul_core::finishes::Finishes::load(&repo).unwrap()
 }
 
 #[cfg(test)]
@@ -292,7 +322,7 @@ mod tests {
         let c = Course::new(-0.3, 0.05, F_DARK, family::PATHS, meta).surface(Surface::Over);
         o.part(&r, &c).unwrap();
         o.part(&r, &c.flags(LOCKED_NO_SHADOW).base()).unwrap();
-        let e = o.finish(FillFacts::default()).unwrap();
+        let e = o.finish(FillFacts::default(), &swatches()).unwrap();
         assert_eq!(e.rows.models.len(), 1);
         assert_eq!(e.rows.models[0].name, family::PATHS);
         assert_eq!(e.rows.meta[0].source_id, "house.site.path_pad.001");
@@ -320,6 +350,9 @@ mod tests {
         assert!(!o.put(PIECE_KINDS[4], [5.0, 2.0, 0.0], 0.0, 0, 1.5, &owners).unwrap());
         assert!(o.put(PIECE_KINDS[4], [6.0, 2.0, 0.0], 0.0, 0, 1.5, &owners).unwrap());
         assert!(o.piece("swing", [0.0; 3], 0.0, 0).is_err());
-        assert_eq!(o.finish(FillFacts::default()).unwrap().facts.pieces.len(), 1);
+        assert_eq!(
+            o.finish(FillFacts::default(), &swatches()).unwrap().facts.pieces.len(),
+            1
+        );
     }
 }
