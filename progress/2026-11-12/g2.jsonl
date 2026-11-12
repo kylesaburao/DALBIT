@@ -111,3 +111,6 @@
 {"id":"g2:157","writer":"g2","seq":157,"t":"2026-11-12T03:35:40.251Z","task":"brief61:g2-djlook","kind":"start","owner":"g2","title":"item 159 look","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/djlook","branch":"g2-djlook","host_pid":37692}
 {"id":"g2:158","writer":"g2","seq":158,"t":"2026-11-12T03:35:48.217Z","task":"brief61:g2-hud1","kind":"step","stage":"bccards","n":4,"total":4}
 {"id":"g2:159","writer":"g2","seq":159,"t":"2026-11-12T03:35:50.545Z","task":"brief61:g2-split2","kind":"start","owner":"g2","title":"MixPanelLayout split","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/split2","branch":"g2-split2","host_pid":38682}
+{"id":"g2:160","writer":"g2","seq":160,"t":"2026-11-12T03:36:14.802Z","task":"brief61:g2-split2","kind":"step","stage":"cherry-pick","n":1,"total":4}
+{"id":"g2:161","writer":"g2","seq":161,"t":"2026-11-12T03:36:22.759Z","task":"brief61:g2-djlook","kind":"step","stage":"cherry-pick","n":1,"total":4}
+{"id":"g2:162","writer":"g2","seq":162,"t":"2026-11-12T03:36:41.766Z","task":"brief61:g2-djlook","kind":"step","stage":"cherry-pick","n":2,"total":4}
