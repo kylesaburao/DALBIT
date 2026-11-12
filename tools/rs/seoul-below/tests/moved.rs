@@ -14,7 +14,7 @@ use kit::Kit;
 use luaupage::{Map, Value};
 use seoul_below::block::{LIFT_ROLE, select, splice};
 use seoul_below::doors::needle_doors;
-use seoul_below::fact::PATH as FACT_PATH;
+use seoul_below::fact::{LIFT_ID_HEAD, PATH as FACT_PATH};
 use seoul_below::house::House;
 use seoul_below::names::lift;
 use seoul_below::node::{Outcome, PAGES_DIR, rebuild, run, shortened};
@@ -107,6 +107,47 @@ fn a_run_on_its_own_output_is_the_identity() {
         "the committed fact is the node's"
     );
     assert_eq!(first.out.fact.towers.len(), 3);
+    let p = pages();
+    let banks = p.modules[0]
+        .page
+        .typed
+        .iter()
+        .find(|t| t.type_name == "LiftFields")
+        .unwrap();
+    let Value::List(banks) = &banks.value else { panic!() };
+    let mut seen = 0;
+    for bank in banks.iter().filter_map(Value::as_map) {
+        let Some(Value::Str(id)) = bank.get("id") else { continue };
+        if !id.starts_with(LIFT_ID_HEAD) {
+            continue;
+        }
+        let floors = bank.get("floors").and_then(Value::as_map).unwrap();
+        let tower = floors
+            .iter()
+            .filter_map(|(_, f)| match f.as_map().and_then(|f| f.get("lobby")) {
+                Some(Value::Str(path)) if path.ends_with(".Lobby.Heads") => path.split('.').nth(2),
+                _ => None,
+            })
+            .next()
+            .unwrap();
+        let doors = bank.get("doors").and_then(Value::as_map).unwrap();
+        let shaft = &first.out.fact.towers[tower].shaft;
+        assert_eq!(
+            shaft.door_w,
+            num(doors, "door"),
+            "{id}: the fact's door width is LiftFields'"
+        );
+        assert!(
+            (shaft.door_mid - (num(doors, "a0") + num(doors, "size") / 2.0)).abs() < 1e-9,
+            "{id}: the fact's door middle is LiftFields' car centre"
+        );
+        seen += 1;
+    }
+    assert_eq!(
+        seen,
+        first.out.fact.towers.len(),
+        "every tower's door is a LiftFields bank's"
+    );
 }
 
 #[test]
@@ -212,6 +253,10 @@ fn the_tables_agree_with_the_rows() {
         .fold(f64::MIN, f64::max);
     let car = num(doors, "a0") + num(doors, "size") / 2.0;
     assert!(((y0 + y1) / 2.0 - car).abs() < 1e-9, "the leaves centre on the car");
+    assert!(
+        (y1 - y0 - num(doors, "door")).abs() < 1e-9,
+        "the leaves span LiftFields' door"
+    );
     for &i in &names {
         let x = rows.parts[i].centre[0].to_f64();
         assert!(

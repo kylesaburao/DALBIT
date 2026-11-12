@@ -1,15 +1,19 @@
 //! The heads fact the Towers read (`facts/below_heads.json`): per tower, what Below owns of today's `BelowHeads`
-//! shape, under its names: `z`, `stair.open`, `shaft.poly`, `shaft.doorX`, `shaft.face`, `shaft.wallT` and
-//! `landing.poly`, every point `{x, y}`. Every value comes from Below's own tables after the move: the outlines and z
-//! from `Heads`, and doorX, wallT and the face's x from each service lift's `LiftFields` bank. The stair's cut,
-//! yaw, wall and arrival and the shaft's service door span are the Towers' and stay in b6's data.
+//! shape, under its names: `z`, `stair.open`, `shaft.poly`, `shaft.doorX`, `shaft.face`, `shaft.wallT`,
+//! `shaft.doorW`, `shaft.doorMid` and `landing.poly`, every point `{x, y}`. Every value comes from Below's own tables
+//! after the move: the outlines and z from `Heads`, and doorX, wallT, the face's x and the service door from each
+//! service lift's `LiftFields` bank. The door is the one the lift runtime opens (`LiftGeometry.wallDoors`): `doorW` its
+//! width (the bank's `door`), the span its landing leaves cover and slide by half of, and `doorMid` its middle along
+//! the face, plan y (the bank's `a0 + size / 2`, the car's centre). The stair's cut, yaw, wall and arrival are the
+//! Towers' and stay in b6's data.
 //!
 //! A tower is a bank's LOBBY stop's landing path (`<root>.<Towers>.<tower>.Lobby.Heads`); its letter is the bank's
 //! id after [`LIFT_ID_HEAD`], and its heads are Below's `Heads` rows of that letter.
 
 use std::collections::BTreeMap;
 
-use luaupage::{Map, Page, Value};
+use geom::Milli;
+use luaupage::{Map, Number, Page, Value};
 use serde::Serialize;
 
 use crate::error::{Result, page};
@@ -65,6 +69,12 @@ pub struct Shaft {
     /// Its walls' thickness.
     #[serde(rename = "wallT")]
     pub wall_t: f64,
+    /// The service door's width along the face.
+    #[serde(rename = "doorW")]
+    pub door_w: f64,
+    /// The service door's middle along the face (plan y).
+    #[serde(rename = "doorMid")]
+    pub door_mid: f64,
 }
 
 /// The landing's part.
@@ -121,6 +131,14 @@ fn number(m: &Map, key: &str) -> Result<f64> {
     match m.get(key) {
         Some(Value::Number(n)) => Ok(n.value()),
         _ => Err(page(format!("no number {key}"))),
+    }
+}
+
+/// A map's lattice number.
+fn lattice(m: &Map, key: &str) -> Result<Milli> {
+    match m.get(key) {
+        Some(Value::Number(Number::Lattice(v))) => Ok(*v),
+        _ => Err(page(format!("no lattice number {key}"))),
     }
 }
 
@@ -198,6 +216,15 @@ pub fn build(section_page: &Page) -> Result<Fact> {
                 face[0].x
             )));
         }
+        let door_w = number(doors, field::DOOR)?;
+        // twice the middle on the lattice, halved in f64 (exact)
+        let door_mid = Milli(2 * lattice(doors, field::A0)?.0 + lattice(doors, field::SIZE)?.0).to_f64() / 2.0;
+        let (y0, y1) = (poly[0].y, poly[2].y);
+        if door_mid - door_w / 2.0 < y0 || door_mid + door_w / 2.0 > y1 {
+            return Err(page(format!(
+                "{id}: LiftFields' door {door_w} about {door_mid} isn't within the shaft's face {y0} to {y1}"
+            )));
+        }
         let open = head_points(&mut heads, &name(HEAD_STAIR))?
             .into_iter()
             .map(|(x, y)| Xy { x, y })
@@ -212,6 +239,8 @@ pub fn build(section_page: &Page) -> Result<Fact> {
                     door_x: if door_x > 0.0 { 1 } else { -1 },
                     face,
                     wall_t: number(doors, field::WALL)?,
+                    door_w,
+                    door_mid,
                 },
                 landing: Landing { poly: ccw(&landing) },
             },
