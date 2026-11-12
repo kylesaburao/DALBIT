@@ -17,7 +17,9 @@
 //!   regex's `Kit\.A` counts too;
 //! - in Luau, a `local K = Kit` (or `= kit.Kit`) makes `K.A.B` a chain too; indexing Kit (or such an alias) by a
 //!   variable, or iterating it, reads all of Kit;
-//! - in Python and sh, which read Kit's text by regex, a quoted block name names all of that block; and in a file that
+//! - in Python and sh, which read Kit's text by regex, a quoted block name names all of that block, unless it is on
+//!   another object ([`pyquoted`]: a `dict(KEY="Name")` name table's value, or a subscript key on a name the file
+//!   traces to no Kit loader); and in a file that
 //!   reads Kit's text (`py_reads_kit`), a quoted key that Kit's text assigns at a line's start exactly once (a reader
 //!   that finds a key by its name alone can only find such a key) names that line's sections, or all of Kit when no
 //!   section holds the line. A key name passed to such a reader from another file isn't seen.
@@ -32,6 +34,7 @@
 //! read when a page can't be read.
 
 mod prose;
+mod pyquoted;
 mod rowkeyed;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -192,7 +195,7 @@ impl BuildReads {
                 };
                 let code = sub(&p.hash_comment, &text, "");
                 out.chains(&p.kit_section_read, path, &code);
-                out.quoted(p, path, &code, &blocks, reads_text.then_some(&keys));
+                out.quoted(p, path, &code, &blocks, reads_text.then_some(&keys))?;
             }
         }
         if !out.row_keyed.is_empty() {
@@ -208,13 +211,23 @@ impl BuildReads {
         Ok(out)
     }
 
-    /// A Python or sh file's quoted names: a block name names the block; when the file reads Kit's text, a unique key
-    /// names its line's sections, or all of Kit when no section holds that line.
-    fn quoted(&mut self, p: &Patterns, path: &str, code: &str, blocks: &BTreeSet<String>, keys: Option<&UniqueKeys>) {
+    /// A Python or sh file's quoted names: a block name names the block unless it is on another object; when the file
+    /// reads Kit's text, a unique key names its line's sections, or all of Kit when no section holds that line.
+    fn quoted(
+        &mut self,
+        p: &Patterns,
+        path: &str,
+        code: &str,
+        blocks: &BTreeSet<String>,
+        keys: Option<&UniqueKeys>,
+    ) -> Result<(), Error> {
         for quoted in p.quoted_name.captures_iter(code) {
             let name = group(&quoted, 1);
             if blocks.contains(name) {
-                self.name(name.to_owned(), path);
+                let at = quoted.get(0).map_or((0, 0), |m| (m.start(), m.end()));
+                if !pyquoted::on_another_object(code, at, &p.py_reads_kit)? {
+                    self.name(name.to_owned(), path);
+                }
                 continue;
             }
             match keys.and_then(|keys| keys.get(name)) {
@@ -226,6 +239,7 @@ impl BuildReads {
                 None => {}
             }
         }
+        Ok(())
     }
 
     fn name(&mut self, section: String, path: &str) {
