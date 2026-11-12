@@ -10,19 +10,23 @@
 -- TextChatService's ChatWindowConfiguration (AbsolutePosition and AbsoluteSize, made relative to the row's GUI as EdgeBox.read
 -- does; no configuration, a disabled one or one with no size yet: the cards stand under the topbar's inset). TopStack
 -- writes only the row's Position Y (X scale and offset stay as the HUD set them), sets the row's AnchorPoint Y to 0 and,
--- while the stack is hidden, holds the row in its holder (TopStack.hide).
+-- while the stack is hidden, holds the row in its holder. The stacks hide while TopStackRules.hidden says: while a client holds
+-- them hidden (TopStack.hide: the MOON panel) or while the hall DJ panel is open (the LocalPlayer's attribute
+-- Kit.Display.EdgeOpenAttribute names Kit.Display.EdgeDecks, watched here; brief 61 item 155), the two causes apart, so one
+-- ending leaves the other's hide in place.
 --   TopStack.Slot                       TopStackRules.Slot
 --   TopStack.claim(slot, row) -> release   put row in the slot; release ends the claim and its connections. A second
 --                                       claim on a slot replaces the first (warned); an unknown slot warns and claims nothing.
---   TopStack.hide(hidden)               every claimed row hidden (true) or shown again (false), as while the MOON panel is
---                                       open over the top of the screen (brief 61 item 135). A row's Visible stays its
+--   TopStack.hide(held)                 a client holds every claimed row hidden (true) or lets go (false), as while the MOON
+--                                       panel is open over the top of the screen (brief 61 item 135). A row's Visible stays its
 --                                       HUD's: a hidden row waits in a hidden holder frame (HOLDER) beside it in its
 --                                       parent, as large as the parent, and goes back to the parent when shown, so
 --                                       whatever its HUD set its Visible to meanwhile shows then. A row claimed while
 --                                       hidden waits there too.
--- Its registry of claims, whether the rows are hidden and its watch on the chat window are this module's own state, one per
--- client.
+-- Its registry of claims, the hide's hold and whether the rows are hidden, and its watches on the chat window and the open edge
+-- panel are this module's own state, one per client.
 -- Values: Kit.Display through HudLook. ModuleScript at ReplicatedStorage.DalbitPlayer.TopStack.
+local Players = game:GetService("Players")
 local TextChatService = game:GetService("TextChatService")
 
 local Scope = require("../DalbitShared/Scope")
@@ -46,7 +50,11 @@ local TopStack = {}
 TopStack.Slot = TopStackRules.Slot
 
 local claims: { [string]: Claim } = {}
-local hidden = false
+local held = false -- a client holds the stacks hidden (TopStack.hide)
+local hidden = false -- the rows wait in their holders (TopStackRules.hidden)
+local player = Players.LocalPlayer
+local EDGE_OPEN = HudLook.text(HudLook.Name.EdgeOpenAttribute) -- the LocalPlayer attribute naming the open edge panel
+local EDGE_DECKS = HudLook.text(HudLook.Name.EdgeDecks) -- the hall DJ panel's name there
 local chatWatched: ChatWindowConfiguration? = nil -- the chat window whose changes restack
 local chatConnections: { RBXScriptConnection } = {} -- its watch, ended when it leaves TextChatService
 
@@ -157,7 +165,9 @@ local function untuck(claim: Claim)
 	holder:Destroy()
 end
 
-function TopStack.hide(on: boolean)
+-- the rows into their holders or back, as TopStackRules.hidden says now
+local function apply()
+	local on = TopStackRules.hidden(held, player:GetAttribute(EDGE_OPEN), EDGE_DECKS)
 	if on == hidden then
 		return
 	end
@@ -170,6 +180,11 @@ function TopStack.hide(on: boolean)
 		end
 	end
 	restack()
+end
+
+function TopStack.hide(on: boolean)
+	held = on
+	apply()
 end
 
 local function release(slot: string, claim: Claim)
@@ -238,5 +253,8 @@ end
 local serviceScope = Scope.new()
 serviceScope:add(TextChatService.ChildAdded:Connect(watchChat))
 serviceScope:add(TextChatService.ChildRemoved:Connect(unwatchChat))
+-- the open edge panel: the hall DJ panel's opening hides the stacks, its closing shows them unless a client holds them
+serviceScope:add(player:GetAttributeChangedSignal(EDGE_OPEN):Connect(apply))
+apply()
 
 return table.freeze(TopStack)

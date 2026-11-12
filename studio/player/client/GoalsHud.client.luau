@@ -2,9 +2,10 @@
 -- The retention HUD (brief 61 item 45), on each client: it listens to the goals server's View remote
 -- (ReplicatedStorage.DalbitGoals.View, GoalsNames.Remote) into one GoalsStore, registers the GOALS tab with the MOON panel
 -- (MoonGoalsTab.install), and shows the FIRST NIGHT pill: a small black-glass pill ("FIRST NIGHT 2/6: EAT A MEAL") with a
--- HIDE chip in one row, its top TopStack's (the Goals slot, under the ON SHIFT rows), centred or in the strip left of an
--- open edge panel other than the hall DJ panel (GoalsPillRules.centreX), hidden once FIRST NIGHT is finished or hidden (the payload's
--- pill is empty); a passing message (the staff's banner, a MOON toast) never hides or moves it. HIDE and a tab's SWAP go to
+-- HIDE chip in one row, its top TopStack's (the Goals slot, under the ON SHIFT pill), centred or in the strip left of an
+-- open edge panel other than the hall DJ panel (GoalsPillRules.centreX), hidden once FIRST NIGHT is finished or hidden (the
+-- payload's pill is empty), and with the rest of the stack while the hall DJ panel is open (TopStack); a passing message (the
+-- staff's banner, a MOON toast) never hides or moves it. HIDE and a tab's SWAP go to
 -- the goals server's Request remote (GoalsNames.Action).
 -- Connections: every one is held in `connections` and ended when the HUD's GUI is destroyed (it never resets).
 -- Values: Kit.MoonPanel (the Moon Configuration beside this script) and Kit.Display (HudLook, the shared Kit); names: GoalsNames.
@@ -109,7 +110,7 @@ local PLACE: GoalsPillRules.Place = {
 }
 
 -- the open edge panel's left edge in this GUI's px, nil while none is open (the toast's own clearance); the hall DJ panel
--- (Kit.Display.EdgeDecks) lies along the bottom with a layout of its own, so it leaves the pill centred
+-- (Kit.Display.EdgeDecks) hides the pill (TopStack), so the pill keeps its centred place for its return
 local function panelLeft(): number?
 	local open = player:GetAttribute(EDGE_OPEN)
 	if type(open) ~= "string" or open == Kit.Display.EdgeDecks then

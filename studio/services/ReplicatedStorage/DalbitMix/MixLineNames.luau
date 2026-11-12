@@ -11,8 +11,8 @@
 --   Reason   -- the reason of a Dropped, VoteFailed or Barred event
 --   Ordinal  -- the place suffixes (1ST, 2ND, 3RD, then TH) and the digits that pick them
 --   State    -- the line's published Configuration: Name (HallMixLine) and Parent (ReplicatedStorage)
---   Strip    -- the attribute keys on that Configuration: what every listener in the hall sees (OnDecks, Next, CanSkip, VoteText,
---               VoteEndsAt, Result, ResultEndsAt, Played: the turn's track keys joined by Encoding.PlayedSeparator)
+--   Strip    -- the attribute keys on that Configuration: what every listener in the hall sees (CanSkip, VoteText, VoteEndsAt,
+--               Result, ResultEndsAt, Played: the turn's track keys joined by Encoding.PlayedSeparator); no key names a player
 --   Encoding -- PlayedSeparator, the Played attribute's separator
 --   Mine     -- the Player attribute keys each player sees of themself (State, Place, Action, CalledEndsAt, CanVote, Invite,
 --               InviteEndsAt, Notice, SetWord, SetWordEndsAt)
@@ -22,7 +22,6 @@
 --   Path     -- the instance names the server wiring reaches by name: Mix (ReplicatedStorage's folder of this system), Sound and
 --               Playlists (the music's server)
 --   Stat     -- the profile counter a good set bumps: GreatSets
---   Words    -- the strip's own formats (NextOne), beside MixNames.Words
 --   Role     -- the roster role the DJ line asks DeckHooks.may about: Dj (WorkNames.Role.Dj)
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineNames. Tested through tests/mix_line_rules.luau and the server's tests/mix_line.luau.
 local WorkNames = require("../DalbitWork/WorkNames")
@@ -98,8 +97,6 @@ local Ordinal = table.freeze({
 
 local State = table.freeze({ Name = "HallMixLine", Parent = "ReplicatedStorage" })
 local Strip = table.freeze({
-	OnDecks = "OnDecks",
-	Next = "Next",
 	CanSkip = "CanSkip",
 	VoteText = "VoteText",
 	VoteEndsAt = "VoteEndsAt",
@@ -129,7 +126,6 @@ local Path = table.freeze({
 	Playlists = "Playlists",
 })
 local Stat = table.freeze({ GreatSets = "greatSets" })
-local Words = table.freeze({ NextOne = "NEXT %s" })
 local Role = table.freeze({ Dj = WorkNames.Role.Dj })
 
 return table.freeze({
@@ -147,6 +143,5 @@ return table.freeze({
 	Console = Console,
 	Path = Path,
 	Stat = Stat,
-	Words = Words,
 	Role = Role,
 })

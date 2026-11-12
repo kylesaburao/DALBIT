@@ -208,6 +208,12 @@ local function stripOf(rig: Rig): MixLineView.Strip
 	return strip
 end
 
+-- the published line state of player `id` (nil while they have no line view): MixNames.LineState.OnDecks for the DJ
+local function stateOf(rig: Rig, id: number): string?
+	local view = rig.strip.mine[id]
+	return if view ~= nil then view.state else nil
+end
+
 local function payload(verb: string, guest: unknown): { [string]: unknown }
 	local fields: { [string]: unknown } = { [MixNames.Field.Verb] = verb }
 	fields[MixNames.Field.Guest] = guest
@@ -235,8 +241,7 @@ test("a second joiner waits and sees LEAVE DJ LINE and their place", function()
 	rig.line.join(2)
 	eq(rig.line.actionOf(2), Action.Leave, "a waiting player's prompt")
 	eq(rig.strip.mine[2].place, "YOU ARE 1ST", "their place")
-	eq(stripOf(rig).next, "NEXT P2", "the strip's next")
-	eq(stripOf(rig).onDecks, "ON THE DECKS P1", "the strip's DJ")
+	eq(stateOf(rig, 1), MixNames.LineState.OnDecks, "the DJ's published state")
 end)
 
 test("a player without the DJ role is refused with UNLOCK and warned, and is not in the line", function()
@@ -262,7 +267,7 @@ test("a refused seat puts the player back out of the turn and warns", function()
 	seatDj(rig, 1)
 	eq(count(rig.log, "take:1"), 0, "the decks were not given")
 	eq(count(rig.log, "unseat:1:" .. WORD .. ":Left"), 0, "never booked, so never unseated")
-	eq(stripOf(rig).onDecks, nil, "nobody on the decks")
+	eq(stateOf(rig, 1), nil, "nobody on the decks")
 	eq(#rig.said >= 1, true, "a warning")
 end)
 
@@ -437,7 +442,7 @@ test("a vote that runs out shows VOTE FAILED and leaves the DJ on", function()
 	rig.clock.now += VoteCfg.Seconds
 	rig.line.tick()
 	eq(stripOf(rig).result, MixNames.Words.VoteFailed, "the result words")
-	eq(stripOf(rig).onDecks, "ON THE DECKS P1", "the DJ stays on")
+	eq(stateOf(rig, 1), MixNames.LineState.OnDecks, "the DJ stays on")
 	eq(count(rig.log, "unseat:1:" .. WORD .. ":Forfeit"), 0, "nobody forfeited")
 end)
 
@@ -502,7 +507,7 @@ test("a B2B host who leaves makes the guest the DJ with both decks", function()
 	rig.line.leaveDecks(1)
 	eq(count(rig.log, "unseat:1:" .. WORD .. ":Left"), 1, "the host is unseated")
 	eq(count(rig.log, "owners:5,5"), 1, "the guest holds both decks")
-	eq(stripOf(rig).onDecks, "ON THE DECKS P5", "the guest is the DJ")
+	eq(stateOf(rig, 5), MixNames.LineState.OnDecks, "the guest is the DJ")
 	eq(count(rig.log, "fade"), 0, "the turn goes on")
 end)
 
@@ -510,7 +515,7 @@ test("a shift that ends outside the line (the stopped callback) ends the turn wi
 	local rig = newRig()
 	seatDj(rig, 1)
 	rig.line.stopped(1)
-	eq(stripOf(rig).onDecks, nil, "off the decks")
+	eq(stateOf(rig, 1), nil, "off the decks")
 	eq(count(rig.log, "unseat:1:" .. WORD .. ":Left"), 0, "the shift book already ended it")
 	eq(count(rig.log, "fade"), 1, "the house takes the decks")
 end)
@@ -541,7 +546,7 @@ test("a line holder who leaves the server drops at once", function()
 	seatDj(rig, 1)
 	rig.line.join(2)
 	rig.line.playerLeft(2)
-	eq(stripOf(rig).next, nil, "nobody next")
+	eq(stateOf(rig, 2), nil, "out of the line")
 end)
 
 test("a request must be a table naming a line verb; an invite needs a whole positive user id", function()
@@ -571,7 +576,7 @@ test("a console press does what the server's state says: join, then leave, then 
 	MixLineAct.prompt(rig.line, 2)
 	eq(rig.line.actionOf(2), Action.Join, "a waiting player's press left the line")
 	MixLineAct.prompt(rig.line, 1)
-	eq(stripOf(rig).onDecks, "ON THE DECKS P1", "the DJ's press does nothing")
+	eq(stateOf(rig, 1), MixNames.LineState.OnDecks, "the DJ's press does nothing")
 end)
 
 test("a client request runs the verb it names for the sender only", function()
