@@ -1,34 +1,31 @@
-# gust-sky: GUST's sky floor fit-out (brief 64 items 32 and 33)
+# gust-sky: MOONLIGHT's move into GUST's junction storey (brief 66)
 
-Started 2026-11-12 by the director (session k-bbq-roblox). The user: "Every floor accessible by the elevators should be
-fully detailed at the level of furniture and construction detail as the moonlight bbq floor".
+Started 2026-11-12 by the director (session k-bbq-roblox) on GUST's sky floor fit-out (brief 64 item 32); the user
+withdrew that the same day (brief 64 item 35: "gust sky section takes moonlight move, not a new area that would be
+replaced later on by the move"; "Plan the move now").
 
 ## The area
 
-- **Owns:** the fit-out of GUST's `SkyFloor` (z 2,001, the junction storey J, 2,001 to 2,092), GUST's only lift stop
-  above the street, and, if the user accepts departure D1, the furniture of the planted ring round it.
-- **Does not own:** `tools/rs/seoul-facades` and its registration files, the slab, warm panels, lift lobby, its shell
-  and the roof (b6's); the ring's planting and the eave's trim (b6's rows, b7's detail); b5's crates; the show fixtures.
-- **Brief:** `docs/detail-notes/64/fitout-brief.md`; brief 64 items 32 and 33.
-- **Plan:** `docs/detail-notes/64/fitout/gust-sky/plan.md` and `skyfloor-plan.svg` beside it.
-- **Worktree and branch:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-gust-sky`, `gust-sky-64-plan`.
-- **Package (when released):** `tools/rs/seoul-facades/src/game/fitout/gust_sky.rs` and its folder and tests, on b6's
-  `Fitout` skeleton; one element per zone under `Gust.SkyFloor.Fitout.<zone>`.
+- **Owns:** the plan for moving MOONLIGHT (the restaurant's two floors with HWA, UMBRA and ECLIPSE) into GUST's
+  junction storey J (2,000 to 2,092) and its planted ring. Planning only until the user accepts a plan.
+- **Does not own:** `tools/rs/seoul-facades` (b6's), GUST's ground hall (gust-lobby's and b6's), b5's crates, the show
+  fixtures, and any runtime system until the director names its owner for the move.
+- **Brief:** `docs/prompts/66-moonlight-move.md`. The user's direction: the interior keeps its structure; the outside
+  takes GUST's sky-section design at finer detail.
+- **Plan:** `docs/detail-notes/66/move-plan.md`, render `move-fit.svg` beside it.
+- **Withdrawn:** the sky-lounge plan `docs/detail-notes/64/fitout/gust-sky/plan.md` (kept as a record; its D0 to D4
+  and its 43,000-part share are dropped).
+- **Worktree and branch:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-gust-sky`, `gust-sky-66-move`.
 
-## State (2026-11-12, step 1: survey and plan, no code)
+## State (2026-11-12: the move plan drafted, no code)
 
-- **Live:** nothing of mine. MOONLIGHT 397,491 parts; the storey holds the 37-part lift lobby and 2 Lights.
-- **Plan:** see the plan's section 6 for the parts, Lights and share asked for, and section 2 for the departures (D0
-  the junction keep-out, D1 doorways to the ring, D2 one level, D3 signs, D4 lamps), each waiting on the user's word.
-- **Waiting on:** the director's release of the build; the user's answers to D0 to D4 (D1 after b6 confirms its trees' headroom); b6's skeleton, the lobby
-  mouth's side and the shell's size after item 30.3, and whether the ring's edge guard runs the whole perimeter.
-- **Agreed with b6 (by message):** the `Fitout` kind and one element per zone; rows carry box, wedge, cylinder and
-  ball parts, collide, seat and shadow flags and Lights; no SurfaceGui rows today; existing Kit finishes only; if D1
-  is accepted, the cut, portals and guard are b6's.
+- **Live:** nothing of mine. MOONLIGHT 397,491 parts.
+- **Waiting on:** the judge loop's end, then the director and the user's answers to the plan's section 10.
+- **Facts kept for the ring** (b6's reads in MOONLIGHT): the ring's slab is flat at J's floor level on the chamfer
+  faces and about 94% of the main faces; planted beds up to 22.6 tall and the posts stand in the strip next to J; a
+  player can walk from the slab onto the sloping eave band; the band's guard is continuous, 5 high.
 
 ## Open items
 
-- Signs wait for rows that carry text (D3): reported as a placeholder.
-- A sound zone or ambience for the floor has no owner.
-- A shared furniture kit for the six fit-out packages (proposed to the director; no owner yet).
-- The render was drawn by a throwaway script kept outside the repo; the build's `layout.rs` is the placement table's home.
+- Owners for the systems the move touches (the plan's section 8).
+- The Sky Garden's move to SKY GATE's park needs its own brief.
