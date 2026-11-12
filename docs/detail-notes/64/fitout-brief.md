@@ -69,6 +69,12 @@ megatall setting and palette hold (README sections 1, 7 and 16). MOONLIGHT is an
 **The part cap is 750,000** (the user, 2026-11-12: "750k part is approved"; the place is at 397,491). Plan to the
 restaurant's level; say your share.
 
+**Cite the study by sha.** The study's line numbers move when it changes on main (they moved by 227 in one session), so
+every cite of `facade-3d.html` names the main sha it was read at.
+
+**One shared furniture kit.** Chairs, sofas, tables, counters and other pieces the six floors share are built once in
+b6's shared `src/game/fitout/pieces` module (b6 owns it); a package adds only its own floor's elements.
+
 **The judge loop (brief 64 item 33).** Write your plan to `docs/detail-notes/64/fitout/<your name>/plan.md`. Then, each
 round, start a new `general-purpose` subagent with `model: "sonnet"` as the judge. Give it the plan path, this brief,
 brief 64 items 18 to 33, the study, the README sections and the sources to check, but not your reasoning. It returns
