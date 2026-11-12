@@ -201,8 +201,8 @@ fn whole(
         }
     }
     let caps = SkinCtx { crest: None, ..ctx };
-    for i in 0..s.seats.len() {
-        add(&mut all, lay_cap(&caps, &doms[i], i, None).unwrap());
+    for (i, d) in doms.iter().enumerate() {
+        add(&mut all, lay_cap(&caps, d, i, None).unwrap());
     }
     add(&mut all, lay_crown(&caps).unwrap());
     (all, bays, under)
@@ -560,7 +560,7 @@ fn the_nodes_build_through_their_inputs() {
     let tile_id = tile_node_id(seoul_core::element::TOOL, ids::SECTION, key).unwrap();
     put(&mut values, &tile_id, graph::encode(&tile).unwrap().into_bytes().into());
     let bay = 21;
-    let base = skin::roof_page::registry(&[page.clone()]);
+    let base = skin::roof_page::registry(std::slice::from_ref(&page));
     let crest = CrestRules {
         seam_w,
         coplanar_set: r.coplanar_set,
