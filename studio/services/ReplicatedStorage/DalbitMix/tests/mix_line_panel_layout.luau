@@ -51,16 +51,15 @@ local TOLERANCE = 0.1 -- px: the board's figures are rounded to one decimal
 local WIDE_NAME = string.rep("W", 20)
 -- the board's own measured widths (its render, Montserrat 500): where an estimate would not say what the board says
 local MEASURED: { [string]: number } = { [Words.NextLabel] = 34, [WIDE_NAME] = 327 }
-local UNLOCK: MixLinePanel.Unlock =
-	{
-		price = "2,500 MOON",
-		pass = "R$ 299",
-		passName = "DJ PASS",
-		balanceLabel = "MOON",
-		now = "3,120",
-		after = "620",
-		short = false,
-	}
+local UNLOCK: MixLinePanel.Unlock = {
+	price = "2,500 MOON",
+	pass = "R$ 299",
+	passName = "DJ PASS",
+	balanceLabel = "MOON",
+	now = "3,120",
+	after = "620",
+	short = false,
+}
 
 local function measure(text: string, size: number): number
 	local known = MEASURED[text]

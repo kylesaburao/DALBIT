@@ -232,7 +232,6 @@ local Words = table.freeze({
 	YourPlaceLabel = "YOUR PLACE",
 	YoureUp = "YOU'RE UP",
 	LeaveConfirm = "LEAVE",
-	Stay = "STAY",
 	SkipAsk = "START A SKIP VOTE?",
 	VoteYes = "VOTE YES",
 	Cancel = "CANCEL",
