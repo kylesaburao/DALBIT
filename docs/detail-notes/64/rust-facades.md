@@ -302,9 +302,9 @@ The design, per element:
    and 36 high), so the street at 0 runs straight into the hall and no study piece but the plinth band's 14-stud cut
    changes. One per tower on today's street face, snapped to the nearest bay centre: NEEDLE east (y about -100), GUST
    NNW, SKY GATE SSW. The drum-side passage (4) is the second way in.
-3. **The colonnade:** the plinth's top at 12 is a covered walk 25 deep round each tower's street sides, reached by a
-   stair of 18 risers in each chamfer bay (the chamfers carry no X); a glass guard with a rail along the plinth's outer
-   edge between the piers (a 12-stud drop).
+3. **The colonnade:** the study's piers fill the plinth's full 25-stud depth, so each pier bay is a closed alcove, built as
+   drawn with no walk, stairs or guards on the plinth's top (the director, 2026-11-11: the revised study is the spec, item
+   23; Q4's colonnade is the study's order, not a walk).
 4. **The drum sector (the interface band):** where the collar meets the drum, the study's collar pieces stop at the
    stadium's envelope (section 9), and today's interface geometry stays, ported with row parity: the passage 0 to 27.67
    with its neck roof and glass end walls, the joint block 27.67 to 67, the roof's seat stone, bearer and shoe faces,
