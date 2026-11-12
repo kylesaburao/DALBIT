@@ -68,12 +68,29 @@ arranges one for the look).
 
 ## Live state
 
-- Plan: `docs/detail-notes/64/rust-facades.md` on branch `b6-64-plan` (worktree `../k-bbq-roblox-b6-64`), head
-  89396a3d0; reviewed by the director, answers in brief 64 items 21-22. b5's Luau folder audit copied beside it.
-- Wave 0 (the skeleton): implementer running in worktree `../k-bbq-roblox-b6-w0`, branch `b6-64-w0` from
-  b5r-62-seoul-land 7b3d2178e (mcheck `brief64:w0`). Then wave 1's F1, F2, F3, F7 and F8 in parallel. F4 to F6 are held
-  until the revised study (the terminations, GUST at 92) is accepted.
-- Asked: b5 is moving `ElementOut` and its helpers to seoul-core (it sends the sha); b3 sends NEEDLE's shaft-face spring
-  z range from the post-trim build and runs the show lines' movement-data procedure on b6's sha.
-- Surveys (ephemeral, session scratchpad `b6/`): spec-survey, towers-survey, crates-survey, ground-survey,
-  clear/clearance.md, count-compare.md, and the node harness `b6/run/`. The plan carries their facts.
+Updated at each step (the director's order, 2026-11-11), so a fresh b6 can take over from here.
+
+- **Plan:** `docs/detail-notes/64/rust-facades.md` on `b6-64-plan` (worktree `../k-bbq-roblox-b6-64`), head a2768352e;
+  answers in brief 64 items 21 to 23. The spec is the revised study, main eeda0bd9d (sha256 starts 9f20ee01).
+- **Wave 0 (skeleton):** `b6-64-w0` (worktree `../k-bbq-roblox-b6-w0`), head 349314b4a (skeleton, fix pass, TagCursor),
+  rebased onto main 0354cfdef; `tools/land.sh b6-64-w0` running (pid 65554, mcheck `land:b6-w0`).
+- **w0b** (one shared commit: oracle and fixtures moved to eeda0bd9d from `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/r2/out3`, `data/site.json`
+  `{sites, stadium}`, new Helper names `CollarGlass`/`CollarStop`, a `site.rs` stub, `serde_json` as a normal dep,
+  `FacadeError::Data`, a shared `TOL` in `tests/support`): implementer running on `b6-64-w0b`
+  (`../k-bbq-roblox-b6-w0b`), from 349314b4a.
+- **Wave 1, committed, each from the skeleton** (unlanded; worktrees `../k-bbq-roblox-b6-<pkg>`):
+  F1 kernel 1e2b972bb (`b6-64-f1`; needs `EdgeTag::Return`/`Open` ('r', 'x') for F2, and its `kernel_ref.js` moved to the
+  new spec); F2 primitives, pieces, `site.rs` f79746905; F7 park and ceiling ac80983e2; F4 GUST 0b289da52; F5 NEEDLE
+  dc96940fd; F6 SKY GATE cb7a04568. Builders take `(t, rng, data: &SiteData)`; F6 still needs `data` added.
+- **Next (the director's order):** once wave 0 lands, one integration implementer stacks w0b, F1, F2, F7, F4, F5, F6 in
+  that order onto `b6-64-wave1` from landed main, building and running each package's parity per step in its own target
+  (a conflict or a parity failure stops it); then a shared commit adds the primitive records (`Prim`,
+  `Tower.prims`: `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w1-contract.md` "Primitive records"); then one `land.sh` on `b6-64-wave1`.
+- **Wave 2 started:** L1 the lowering (`b6-64-l1`, from the skeleton) and F8 the rooms on the glass faces (`b6-64-f8`,
+  from F1), briefed against the contract.
+- **Contract for the ports:** `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b6/w1-contract.md` (ephemeral; its rules: frozen shared surface, own files, own
+  cargo target, no check.sh outside land.sh, tags, parity at 1e-4).
+- **Peers:** b5's finish keys (`seoul_core::finishes`) landing on `b5r-62-finishes`; P3 `stone_spec` 8e16328cd lands
+  after wave 1 (G2 reads it); b3 sends NEEDLE's spine z and runs the show lines' movement-data procedure on b6's sha;
+  b4 has the hook false positive ("rs/gate" substring).
+- **NEEDLE matched its export in full** (old spec, on an overlay of F1 and F2); GUST reaches seedEnd; park pieces equal.
