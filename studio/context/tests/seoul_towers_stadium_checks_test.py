@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The blocking check towers.clear-stadium-envelope (studio/context/seoul_towers_stadium_checks.py), offline on a fake
 stadium (a square drum and a flat-topped roof over it), a fake ring, rig envelope and fixture, and Towers rows written
-through seoul_rows. Each check names the failure it catches. Run from the repo root:
+through seoul_rows, and the lines judged against roof_accepted. Each check names the failure it catches. Run from
+the repo root:
     python3 studio/context/tests/seoul_towers_stadium_checks_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -139,9 +140,22 @@ def check_in_stadium():
     return got == [True, True, False], "in the drum, under the roof's plan, past both: %s" % got
 
 
+def check_judged():
+    """Catches an accepted line (roof_accepted's SUITE_TOWERS entry, whole) still failing, or one with a changed figure
+    or a passing line let through as ACCEPTED."""
+    import roof_accepted as RA
+
+    entry = next(e for e in RA.ENTRIES if RA.SUITE_TOWERS in e.suites)
+    changed = entry.message.replace("-0.003", "-0.004")
+    got = SC.judged([(False, entry.message), (False, changed), (True, OTHER)])
+    want = [(True, "%s %s" % (RA.ACCEPTED_WORD, entry.message)), (False, changed), (True, OTHER)]
+    return changed != entry.message and got == want, "the accepted line passes as ACCEPTED, a changed figure fails, " \
+                                                      "a passing line is kept: %s" % (got == want)
+
+
 def main():
     results = [check_clear(), check_volume(), check_ring(), check_rig(), check_seat_classes(), check_drum_passage(),
-               check_in_stadium()]
+               check_in_stadium(), check_judged()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1

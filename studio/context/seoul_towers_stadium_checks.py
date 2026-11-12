@@ -31,6 +31,9 @@ BEARER_ROLE and BEARER_BEAM_ROLE), the shoes (seoul_towers_roof_seat.SHOE_ROLE) 
 (seoul_towerkit_collar's COMPONENT_EAVE and COMPONENT_EDGE), each only while its row stands wholly in the roof seat's
 band (seat_band: from the street up to the roof's highest seat deck line, seoul_roof_geom.Seat.deck_z), so an exempt
 class above it is measured as any row.
+The lines pass through roof_accepted (tests/roof_accepted.py, SUITE_TOWERS) where they report: a FAIL whose whole
+message equals one of its entries (the user's "Ship now, all warn", brief 60) passes as "ACCEPTED <msg>"; a line with
+any other figure stays a FAIL.
 
 API
     CHECK_NAME; ROOF_SEAT_ROLES, ROOF_SEAT_COMPONENTS (ROOF_SEAT_CLASSES' two halves): a row is of a roof seat class
@@ -43,7 +46,8 @@ API
     in_stadium(st, p) -> bool: plan point p inside the drum's outer line or the roof's plan (a rig envelope measured).
     check(view, st, rig, band, tol) -> [(passed, message)]: the three lines on a seoul_towers_layout.View of the
         Towers rows; band the seat band's top; tol SET.
-    lines(ctx, tables, towers) -> [(passed, message)]: check on the owners' values.
+    judged(results) -> [(passed, message)]: results with roof_accepted's SUITE_TOWERS entries applied (verdict).
+    lines(ctx, tables, towers) -> [(passed, message)]: check on the owners' values, judged.
 
 The suite: python3 studio/context/tests/seoul_towers_stadium_checks_test.py
 """
@@ -56,6 +60,8 @@ from typing import Any, Callable, NamedTuple, Sequence
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+TESTS_DIR = "tests"   # roof_accepted's folder, appended so no module here is shadowed
+sys.path.append(str(HERE / TESTS_DIR))
 import seoul_roof_checks_solids as SOL  # noqa: E402
 import seoul_roof_dims as RD  # noqa: E402
 import seoul_rows as SR  # noqa: E402
@@ -272,10 +278,16 @@ def _rig(ctx: Any, st: STAD.Stadium, towers: Sequence[dict[str, Any]], view: Any
     return Rig(rings, _envelopes(ctx, st, towers, view), fixtures)
 
 
+def judged(results: Sequence[tuple[bool, str]]) -> list[tuple[bool, str]]:
+    import roof_accepted as RA   # lazily: it reads CHECK_NAME from here
+
+    return [RA.verdict(RA.SUITE_TOWERS, ok, msg) for ok, msg in results]
+
+
 def lines(ctx: Any, tables: dict[str, Any], towers: Sequence[dict[str, Any]]) -> list[tuple[bool, str]]:
     import seoul_roof as roof   # lazily: the roof reads the towers' specs
 
     view = LY.View(tables)
     band = max(s.deck_z for s in roof.inputs(ctx).shell.seats)
     st = STAD.of(ctx)
-    return check(view, st, _rig(ctx, st, towers, view), band, TV.SET)
+    return judged(check(view, st, _rig(ctx, st, towers, view), band, TV.SET))
