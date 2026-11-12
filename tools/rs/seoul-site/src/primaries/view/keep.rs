@@ -7,10 +7,11 @@ use geom::solid::{Cylinder, Prism, Solid};
 use geom::{Frame, Mat3, Vec2, Vec3};
 use graph::NodeId;
 use keepout::{Clearance, KeepOut};
-use seoul_core::SeoulError;
+use seoul_core::{ElementId, ElementOut, ElementRows, SeoulError};
 
 use crate::error::SiteError;
 use crate::facts::District;
+use crate::names::ids::SECTION;
 use crate::names::keepout::{JOINT, class};
 
 /// The plate's band, (underside, top): `road_z - ground_t` to `road_z`.
@@ -63,4 +64,14 @@ pub fn prism_keep_outs(
             )?)
         })
         .collect()
+}
+
+/// A layer 2 element's output: no rows, its keep-outs and facts.
+pub fn element<F>(kind: &str, key: &str, keep_outs: Vec<KeepOut>, facts: F) -> Result<ElementOut<F>, SiteError> {
+    Ok(ElementOut {
+        rows: ElementRows::new(ElementId::of(SECTION, kind, key)?),
+        keep_outs,
+        facts,
+        layout: (),
+    })
 }
