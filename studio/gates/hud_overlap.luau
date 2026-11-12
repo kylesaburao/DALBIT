@@ -16,9 +16,12 @@
 -- area, the counts, then PASS, or FAIL with up to HudOverlapRules.MAX_LISTED lines naming both paths and their boxes.
 -- A root that isn't found, a disabled ScreenGui or a walk with no leaves is a FAIL.
 -- Usage: paste this file into execute_luau on the Play client with its last line `return check` replaced by the call,
---   return check("MoonPanel")                       a ScreenGui in PlayerGui by name
---   return check("MoonPanel.Root.Pane", { "Toast" }) a root GuiObject by its path from PlayerGui, skipping every
---                                                    subtree whose root is named Toast
+--   return check("<ScreenGui>")                      a ScreenGui in PlayerGui by name
+--   return check("<ScreenGui>.<Frame>", { "<Name>" }) a root GuiObject by its path from PlayerGui as it stands then,
+--                                                    skipping every subtree, at any depth, whose root is named <Name>
+-- A root path names the tree as it is at the call: once Studio's phone override has been set, HudViewport.confine
+-- holds a confined GUI's children in one Frame of its own, so pass the ScreenGui's name there, which every viewport
+-- shares.
 -- Requires ReplicatedStorage.DalbitPlayer (HudOverlapRules, HudViewport, HudNames) and DalbitShared.Kit in the place.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
