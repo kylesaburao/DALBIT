@@ -355,10 +355,12 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: Place, h: &P
     let id = ctx.id(ElementKind::Lobby, B_HALL, F_SHELL);
     acc.model(id, &[M_LOBBY, M_SHELL]);
     let seat_holes = super::joint::floor_holes(ctx)?;
+    // The lobby's keep-out in the floor: its rows reaching under it (its shafts down to their pit), grown by the set,
+    // so no side of the floor lies in a face of the lobby's ("No z-fighting").
     let holes = [
         geo::ccw(h.stair.clone()),
         geo::ccw(h.shaft.clone()),
-        stops::under(acc, lift, 0.0),
+        geo::grow(&stops::under(acc, lift, 0.0), ctx.lobby.set),
     ];
     // The seat's holes first (they notch the outline's drum face), then the others; each hole cuts only the pieces it
     // meets (or touches), so its sides' lines don't split the rest of the hall into slivers too thin to build.

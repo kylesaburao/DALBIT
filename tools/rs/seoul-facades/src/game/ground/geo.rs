@@ -113,6 +113,33 @@ pub fn ccw(mut poly: Vec<Vec2>) -> Vec<Vec2> {
     poly
 }
 
+/// The convex `poly` grown `d` out (each side moved `d` along its outward normal, the corners mitred), counter-clockwise.
+pub fn grow(poly: &[Vec2], d: f64) -> Vec<Vec2> {
+    let poly = ccw(poly.to_vec());
+    let n = poly.len();
+    let normal = |i: usize| {
+        let e = poly[(i + 1) % n] - poly[i];
+        let l = e.length();
+        if l > 0.0 {
+            Vec2::new(e.y / l, -e.x / l)
+        } else {
+            Vec2::ZERO
+        }
+    };
+    (0..n)
+        .map(|i| {
+            let (a, b) = (normal((i + n - 1) % n), normal(i));
+            let m = a + b;
+            let den = 1.0 + a.dot(b);
+            if den > EPS {
+                poly[i] + m * (d / den)
+            } else {
+                poly[i] + b * d
+            }
+        })
+        .collect()
+}
+
 /// The convex `poly` less the convex `hole`, as convex pieces: for each of the hole's edges, the part of `poly` outside
 /// it and inside the edges before it.
 pub fn subtract(poly: &[Vec2], hole: &[Vec2]) -> Vec<Vec<Vec2>> {
