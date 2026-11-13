@@ -59,7 +59,7 @@ check(hooked ~= nil and hooked.ClassName == "Model", "SkyGarden.build built the 
 
 -- 2. the ceiling on a bare garden
 local bare = new("Model")
-bare.Name = "SkyGarden"
+bare.Name = KitM.SkyGarden.Model
 bare.Parent = workspace
 local okCeiling, ceiling = xpcall(SkyCeiling.build, debug.traceback, bare)
 check(okCeiling, "SkyCeiling.build ran" .. (okCeiling and "" or ": " .. tostring(ceiling)))
@@ -126,19 +126,24 @@ do
 		TP.TabletPlaceSeats, KitM.Grills.SeatList, nSides, n))
 end
 
--- 4. the service lift's 181 stop (decision 27; Kit.Lifts.Service.Floors and Landings[GARDEN]): Core181's service door
--- on the core's west face, its span the service landing's (Service.Doors), opens there: the sill under its two leaves
--- and the stainless casing round the opening, its front the landing's casing depth off the bare wall
+-- 4. the service lift at the garden (decision 27; Kit.Lifts.Service.Floors and Landings[GARDEN]): Core181's service
+-- door on the core's west face, its span the service landing's (Service.Doors). Where the service lift stops at the
+-- garden it opens: the sill under its two leaves and the stainless casing round the opening, its front the landing's
+-- casing depth off the bare wall; where it doesn't, the door stays fixed cladding (Core.floor): no sill, leaves or casing
 do
 	local S, key = KitM.Lifts.Service, KitM.Lifts.GARDEN
+	local stops = table.find(S.Floors, key) ~= nil
 	local landing, span = S.Landings[key], S.Doors.west
-	check(table.find(S.Floors, key) ~= nil and landing ~= nil and landing.face == "west",
-		"Kit.Lifts.Service stops at " .. key .. ", its landing on the core's west face")
+	if stops then
+		check(landing ~= nil and landing.face == "west",
+			"Kit.Lifts.Service stops at " .. key .. ", its landing on the core's west face")
+	end
 	check(span ~= nil and span[1] == SG.CORE181.service[1] and span[2] == SG.CORE181.service[2],
 		"the west service door's span is the garden's (SkyGardenPlan.CORE181.service)")
 	local core = okGarden and methods.FindFirstChild(garden, "Core181", true)
 	local sills, leaves, casing, casingBad = 0, 0, 0, 0
-	local front = Plan.CORE[1] - landing.casing -- the casing's front: west of the core's west face
+	-- the casing's front: west of the core's west face
+	local front = if landing ~= nil then Plan.CORE[1] - landing.casing else nil
 	for _, p in (core and methods.GetDescendants(core) or {}) do
 		if BASEPART[p.ClassName] then
 			if p.Name == "ServiceLiftSill" then
@@ -158,15 +163,21 @@ do
 						end
 					end
 				end
-				if math.abs(west - front) > D.JOINT then
+				if front == nil or math.abs(west - front) > D.JOINT then
 					casingBad += 1
 				end
 			end
 		end
 	end
-	check(sills == 1 and leaves == 2 and casing >= 3 and casingBad == 0, string.format(
-		"Core181's service door opens: %d sill, %d leaves, %d casing members (%d with a front off %.2f)",
-		sills, leaves, casing, casingBad, front))
+	if stops then
+		check(sills == 1 and leaves == 2 and casing >= 3 and casingBad == 0, string.format(
+			"Core181's service door opens: %d sill, %d leaves, %d casing members (%d with a front off %.2f)",
+			sills, leaves, casing, casingBad, front or 0))
+	else
+		check(sills == 0 and leaves == 0 and casing == 0, string.format(
+			"Core181's service door stays shut (no stop at %s): %d sill, %d leaves, %d casing members",
+			key, sills, leaves, casing))
+	end
 end
 
 local counts, roles = { tile = 0, Seam = 0, BrassLine = 0, Collar = 0, Spill = 0, other = 0 }, {}

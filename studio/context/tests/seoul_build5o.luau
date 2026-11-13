@@ -49,18 +49,19 @@ local seoulBuild = {
 	end,
 	swap = SeoulBuild.swap,
 }
--- The real Kit adds the street and garden floors only with its context folder beside it, which this harness hasn't, so a
--- fixture's Kit names the lobby paths Build5o reads its roots from.
+-- The real Kit adds the street floor only with its context folder beside it, which this harness hasn't, so a fixture's
+-- Kit names the street lobby's path Build5o reads the district's root from, and the Sky Garden's model name
+-- (Kit.SkyGarden.Model); its floors hold no garden lobby, as Build5o needs none.
 local DISTRICT_ROOT, GARDEN_ROOT, CONTEXT_ROOT = "FixtureDistrict", "FixtureGarden", "DalbitContext"
-local STREET_FLOOR, GARDEN_FLOOR = "G", "181"
+local STREET_FLOOR = "G"
 local fixtureKit = setmetatable({
 	Lifts = {
 		STREET = STREET_FLOOR,
 		Floors = {
 			[STREET_FLOOR] = { lobby = `{DISTRICT_ROOT}.Lobby` },
-			[GARDEN_FLOOR] = { lobby = `{CONTEXT_ROOT}.{GARDEN_ROOT}.Lobby` },
 		},
 	},
+	SkyGarden = { Model = GARDEN_ROOT },
 }, { __index = seoulKit.Kit })
 local fixtureBuild = Mock.new("Folder")
 fixtureBuild[KIT] = KIT

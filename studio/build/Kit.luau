@@ -9720,6 +9720,14 @@ assert(Kit.DjScreens.Top < 1, "Kit.DjScreens.Top: a pulse may not fill the meter
 -- studio/club/tests/guest.luau, checks the two agree)
 Kit.ClubLife.GuestSet.RailKey = Kit.ClubLife.Venue .. ":Rail:"
 
+-- The Sky Garden (phase 5o; studio/context/SkyGarden.luau): its Korean and English names (the user's round 2: place
+-- names; the jeongja tablet place's MENU title and the garden's lift stop read them) and the name of the model
+-- SkyGarden.build makes, which Workspace.DalbitContext holds once swapped (Build5o.swap)
+Kit.SkyGarden = table.freeze({
+	Name = table.freeze({ ko = "하늘정원", en = "SKY GARDEN" }),
+	Model = "SkyGarden",
+})
+
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,
 -- started by LiftServer; LiftBuild builds the cars, call panels and landing displays into Workspace.DalbitLifts at
@@ -10293,7 +10301,8 @@ if okContext then
 	-- on the deck (SkyGardenPlan.Z). The 181 lift lobby: SkyGarden.build's Core181 (Core.floor) inside the SkyGarden
 	-- model, which Workspace.DalbitContext holds (the path resolves under Workspace)
 	Kit.Lifts.Floors["181"] = { z = Plan.Z_DECK_TOP + ContextPlan.OWN.junction_gap + Plan.Z_DECK_TOP - Plan.Z_SOFFIT
-		+ Kit.Detail.FINISH_T, lobby = "DalbitContext.SkyGarden.Core181.LiftLobby", ko = "하늘정원", en = "SKY GARDEN" }
+		+ Kit.Detail.FINISH_T, lobby = CONTEXT.Folder .. "." .. Kit.SkyGarden.Model .. ".Core181.LiftLobby",
+		ko = Kit.SkyGarden.Name.ko, en = Kit.SkyGarden.Name.en }
 end
 -- the Building's floors, whose places are in the building frame's plate terms (Kit.Building); every other floor (the
 -- street's, the Sky Garden's) stands on the site, in Kit.world's terms
@@ -15522,6 +15531,8 @@ do
 		assert(type(name) == "string", "Kit.Food.Menu.PlaceNames: no words for " .. place)
 		assert(#name <= V.WhereNameMax, "Kit.Food.Menu.PlaceNames: " .. place .. "'s words pass WhereNameMax")
 	end
+	-- the jeongja tablet place's title (SkyGarden.pavilion) is the Sky Garden's English name
+	assert(#Kit.SkyGarden.Name.en <= V.WhereNameMax, "Kit.SkyGarden.Name: the jeongja's title passes WhereNameMax")
 	for _, class in barClasses do
 		local kitchen = T.KitchenClass[class]
 		assert(kitchen, "Kit.Food.Menu: bar class " .. class .. " has no kitchen class")
@@ -17242,8 +17253,7 @@ do
 	for _, bar in B.Places do
 		assert(places[bar.place] and bars[bar.place], "Kit.Bars: " .. bar.place .. " is no bar's menu place")
 	end
-	-- every tablet place's key once, and its title within Kit.Food.Menu.WhereNameMax: the bars' groups, the cart's, and the jeongja's (the
-	-- Sky Garden floor's own English name, Kit.Lifts.Floors' GARDEN entry, present where the context is)
+	-- every tablet place's key once, and its title within Kit.Food.Menu.WhereNameMax: the bars' groups and the cart's
 	local keys = {}
 	local function title(key, name)
 		assert(not keys[key], "Kit: the tablet place key " .. key .. " twice")
@@ -17260,11 +17270,6 @@ do
 	title(Kit.Cart.Key, Kit.Cart.Name)
 	for _, g in Kit.Cart.Serves do
 		title(g.key, g.name)
-	end
-	local garden = Kit.Lifts.Floors[Kit.Lifts.GARDEN]
-	if garden then
-		assert(#garden.en <= Kit.Food.Menu.WhereNameMax,
-			"Kit: the Sky Garden's name, the jeongja's title, is over Kit.Food.Menu.WhereNameMax")
 	end
 	assert(B.Coupe.Wall < B.Coupe.BowlR and B.Coupe.StemR < B.Coupe.FootR, "Kit.Bars.Coupe: its parts nest")
 	for name, f in B.Coupe.Finish do

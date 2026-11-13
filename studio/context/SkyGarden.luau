@@ -399,13 +399,13 @@ function SkyGarden.pavilion(garden)
 	-- runtime's tablet (FoodModels.tablet), tagged and carrying its Place and Key; its CFrame is the tablet foot's centre
 	-- turned as the diners it serves face (as a grill's TabletAt): the side's edge, the tablet's inset (the grills'
 	-- TabletInset) in, turned as that side's sitter faces (in, across the table), so its screen tips back toward them.
-	-- Its MENU title the Sky Garden floor's English name (Kit.Lifts.Floors' GARDEN entry: the directories'). Its seats
-	-- (the cushions' Seats, below) in its Folder (Kit.tabletPlace).
+	-- Its MENU title the Sky Garden's English name (Kit.SkyGarden.Name). Its seats (the cushions' Seats, below) in its
+	-- Folder (Kit.tabletPlace).
 	local tp = pv.tablet
 	local out = pv.sides[tp.side]
 	local tx, ty = cx + out[1] * (th - D.HOST_TABLET_W), cy + out[2] * (th - D.HOST_TABLET_W)
 	local foot = CFrame.new(Kit.world(tx, ty, zu + T.t)) * Kit.yaw(FACING[OPPOSITE[tp.side]])
-	local _, seatList = Kit.tabletPlace(top, foot, tp.place, tp.key, Kit.Lifts.Floors[Kit.Lifts.GARDEN].en)
+	local _, seatList = Kit.tabletPlace(top, foot, tp.place, tp.key, Kit.SkyGarden.Name.en)
 	local C = pv.cushion
 	local off = th + C.gap + C.s / 2
 	for side, v in pv.sides do
@@ -646,7 +646,7 @@ function SkyGarden.build(folder)
 	local lift = Kit.Lifts.Floors["181"]
 	assert(not lift or math.abs(lift.z - SG.Z) < D.JOINT, "SkyGarden: Kit.Lifts 181's z is not the plan's floor")
 	local garden = Instance.new("Model")
-	garden.Name = "SkyGarden"
+	garden.Name = Kit.SkyGarden.Model
 	garden.Parent = folder
 	SkyGarden.core(garden)
 	SkyGarden.ground(garden)
