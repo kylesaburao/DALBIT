@@ -200,14 +200,12 @@ check("the car panel: a button per floor of the bank, and open and close", funct
 	assert(car.buttons.open and car.buttons.close, "the door buttons")
 end)
 
-check("with the Sky Garden live the service bank stops at 150, 151 and 181; 181's door is the west face's, as 151's", function()
+check("the service bank stops at 150 and 151 only: a Sky Garden floor among the live ones adds no stop", function()
 	local garden = Lifts.banks(Plan, L, { L.LOWER, L.MAIN, L.GARDEN })
 	local sv = garden[#garden]
-	assert(sv.service and table.concat(sv.floors, ",") == table.concat({ L.LOWER, L.MAIN, L.GARDEN }, ","),
+	assert(sv.service and table.concat(sv.floors, ",") == table.concat({ L.LOWER, L.MAIN }, ","),
 		"the service bank's floors: " .. table.concat(sv.floors, ","))
-	local d181, d151 = serviceDoors[L.GARDEN], serviceDoors[L.MAIN]
-	assert(d181 and d181.core == "west" and d181.a0 == d151.a0 and d181.a1 == d151.a1 and d181.face == d151.face,
-		"181's service door is not 151's west span")
+	assert(serviceDoors[L.GARDEN] == nil, "a service door at the Sky Garden")
 	local faces = {}
 	for face in serviceShaft.fronts do
 		table.insert(faces, face)
