@@ -9,7 +9,9 @@
 --     CardPicture tall (opts.picture; a phone's Card PhoneCardPicture) that the preview or icon fills,
 --     CardGap in from the top and sides, the track's faint face), the NEW pill (HudChips.pill Small, Kit.MoonPanel.New)
 --     at the picture's top left when opts.isNew, the name (ITEM tier, one line) under it, then the price (VALUE at Rest)
---     at the left and the mark (TAG) at the right. A RingWidth ring round it, CornerRadius corners, the Led focus ring
+--     at the left and the mark (TAG) at the right. The house Card's glass face (Led at TrackFillTransparency, HudCard's
+--     resting face: the boards' .06 fill on Shop, PhoneShop and Tablet), a RingWidth ring inside its box (the boards'
+--     border-box: a grid's CardGap shows whole between two rings), CornerRadius corners, the Led focus ring
 --     (HudChips.focus).
 --   MoonCard.tile(parent?, opts) -> Card   STORE's tile, TileHeight tall (opts.height: a compact item tile's
 --     CompactCardHeight): the icon square (TileIcon) at the left, centred down it
@@ -19,7 +21,7 @@
 --   opts: name, price?, mark?, isNew?, keep? (a HudText.Keep reason for the name), height?, picture?, V (Kit.MoonPanel
 --     by name),
 --     onActivated?, onHover?(on) (the mouse over it, or the gamepad's focus on it: the live preview's cue).
---   card.state(state)          its state: Rest the resting ring and a clear face; Hover the ring at
+--   card.state(state)          its state: Rest the resting ring on the glass face; Hover the ring at
 --     CardHoverRingTransparency; Selected the lit ring over the Led face at HighlightTransparency; Focus as Rest (the
 --     focus ring shows it); Dim as Rest with its name and price Disabled. A mouse over a Rest or Focus card shows Hover
 --     until it leaves.
@@ -98,17 +100,19 @@ local function words(parent: GuiObject, tier: MoonType.Tier, text: string, side:
 	return label
 end
 
--- the button every card and tile is: clear, CornerRadius corners, its ring, the Led focus ring
+-- the button every card and tile is: the glass face, CornerRadius corners, its ring inside its box, the Led focus ring
 local function button(height: number): (TextButton, UIStroke)
 	local root: TextButton = HudText.new("TextButton", nil, { text = "" })
 	root.BackgroundColor3 = HudLook.color(N.Led)
-	root.BackgroundTransparency = CLEAR
+	root.BackgroundTransparency = HudLook.number(N.TrackFillTransparency)
 	root.BorderSizePixel = 0
 	root.AutoButtonColor = false
 	root.Size = UDim2.new(1, 0, 0, height)
 	HudLook.corner(root, HudLook.number(N.CornerRadius))
 	HudChips.focus(root)
-	return root, HudText.ring(root, HudText.RingRole.Rest)
+	local ring = HudText.ring(root, HudText.RingRole.Rest)
+	ring.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+	return root, ring
 end
 
 -- a picture or icon slot: the track's faint face, its corners a Unit tighter than the card's
@@ -133,7 +137,7 @@ local function paint(card: Card, state: MoonParts.CardState, V: Panel)
 	card.ring.Transparency = ring
 	card.root.BackgroundTransparency = if state == STATE.Selected
 		then HudLook.number(N.HighlightTransparency)
-		else CLEAR
+		else HudLook.number(N.TrackFillTransparency)
 	local dim = state == STATE.Dim
 	HudText.role(card.name, MoonType.look(TIER.Item, if dim then STRENGTH.Dim else nil).role)
 	HudText.role(card.price, MoonType.look(TIER.Value, if dim then STRENGTH.Dim else STRENGTH.Rest).role)

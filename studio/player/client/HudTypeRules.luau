@@ -24,9 +24,13 @@
 --   HudTypeRules.stepDown(tier) -> HudNames.Tier?   the tier a tier steps down to (Title to Value, Value to Heading;
 --       nil for the rest)
 --   HudTypeRules.box(words, px, widthOf) -> number   a label's own box width for one row of `words` (as shown) at px:
---       their width up to the whole px and BOX_SLACK more, so the engine never finds them a sub-pixel wider than
---       their box (a box exactly their width, as AutomaticSize gives, can read as not fitting: the in-Studio overlap
---       gate's TextOverflow on the rail discs' labels and the MOON lists' headings)
+--       HudTypeRules.boxOf their width
+--   HudTypeRules.boxOf(width) -> number   the one whole-px rule for a text's box: a measured width `width` up to the
+--       whole px and BOX_SLACK more, so the engine never finds the text a sub-pixel wider than its box (a box exactly
+--       its width, as AutomaticSize or a bare round-up gives, can read as not fitting: the in-Studio overlap gate's
+--       TextOverflow on the rail discs' labels, the MOON lists' headings and the phone slot strip's words, 68 in 68).
+--       Every word box sized from a measure takes it: the MOON amounts' words (AmountRules), the MOON tab track's and
+--       slot strip's words
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudTypeRules. Mirror of studio/player/client/HudTypeRules.luau in the
 -- project folder.
 local HudNames = require("./HudNames")
@@ -70,8 +74,13 @@ local WORD = "%S+" -- a word: a run of characters other than spaces
 
 HudTypeRules.Ellipsis = ELLIPSIS
 
+local function boxOf(width: number): number
+	return math.ceil(width) + BOX_SLACK
+end
+HudTypeRules.boxOf = boxOf
+
 local function box(words: string, px: number, widthOf: WidthOf): number
-	return math.ceil(widthOf(words, px)) + BOX_SLACK
+	return boxOf(widthOf(words, px))
 end
 HudTypeRules.box = box
 

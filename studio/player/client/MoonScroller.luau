@@ -1,8 +1,9 @@
 --!strict
 -- The MOON panel's scroller (brief 61 items 108 and 110; note n1 "Size" and "Live previews"; the boards Shop and Focus):
 -- a lane's rows in a ScrollingFrame that builds a row only once it comes into view (or within RowsAhead rows of it),
--- pads its content ScrollPad all round so a focus ring ButtonFocusGap out is never clipped, and draws its bar (the
--- house thumb, HudLayout.thumb) in a ScrollLane lane at its right. Its arithmetic is MoonParts' (pure); sizes are px at
+-- pads its content ScrollPad all round so a focus ring ButtonFocusGap out is never clipped, and draws its bar (MoonFade.bar,
+-- the one MOON scroller bar, at MoonLayout.barInset in its ScrollLane lane at the right) and, on a phone, the bottom fade
+-- (MoonFade.bottom, opts.fade: MoonLayout.scrollFade). Its arithmetic is MoonParts' (pure); sizes are px at
 -- ReferenceHeight under the panel's UIScale, and the Roblox readings (device px) are divided by the scale the canvas
 -- shows (its AbsoluteCanvasSize over its reference height). Every reading is an event (the canvas's position and size,
 -- the window's size, the gamepad's selection), never a per-frame watch.
@@ -16,6 +17,8 @@
 --       gap: number?    px between rows (default 0)
 --       V: Panel        Kit.MoonPanel by name (ScrollPad, ScrollLane, RowsAhead)
 --       flush: boolean? true: no ScrollPad, the content the lane's width less ScrollLane
+--       fade: number?   px of the glass fade over the window's bottom while more lies under it (MoonLayout.scrollFade;
+--                       none: no fade)
 --   scroller.root (the Frame in the lane), scroller.frame (the ScrollingFrame)
 --   scroller.rows(rows)  the rows replaced: the built ones destroyed, the canvas sized anew, scrolled to the top
 --   scroller.follow(gui) scrolls the least that shows gui (a descendant) with its pad to spare above and below; the
@@ -27,12 +30,13 @@
 -- project folder.
 local GuiService = game:GetService("GuiService")
 
-local HudLayout = require("./HudLayout")
-local HudLook = require("./HudLook")
+local Kit = require("../DalbitShared/Kit")
+
+local MoonFade = require("./MoonFade")
 local MoonHeadings = require("./MoonHeadings")
+local MoonLayout = require("./MoonLayout")
 local MoonParts = require("./MoonParts")
 
-local N = HudLook.Name
 local CLEAR = 1
 
 -- the Roblox properties whose changes the scroller follows
@@ -48,7 +52,7 @@ export type Panel = { ScrollPad: number, ScrollLane: number, RowsAhead: number }
 
 export type Row = { height: number, build: (into: Frame) -> () }
 
-export type Options = { rows: { Row }, gap: number?, V: Panel, flush: boolean? }
+export type Options = { rows: { Row }, gap: number?, V: Panel, flush: boolean?, fade: number? }
 
 export type Scroller = {
 	root: Frame,
@@ -69,8 +73,8 @@ type Content = {
 
 local MoonScroller = {}
 
--- the clear frames: the root in the lane, the scrolling frame and the bar in its lane
-local function frames(parent: Instance, V: Panel, pad: number): (Frame, ScrollingFrame, Frame, Frame)
+-- the clear frames: the root in the lane and the scrolling frame, its bar's lane at its right
+local function frames(parent: Instance, V: Panel, pad: number): (Frame, ScrollingFrame)
 	local lane = V.ScrollLane
 	local root = Instance.new("Frame")
 	root.BackgroundTransparency = CLEAR
@@ -84,21 +88,8 @@ local function frames(parent: Instance, V: Panel, pad: number): (Frame, Scrollin
 	frame.ScrollingDirection = Enum.ScrollingDirection.Y
 	frame.Size = UDim2.new(1, -lane, 1, 0)
 	frame.Parent = root
-	local bar = Instance.new("Frame")
-	bar.BackgroundTransparency = CLEAR
-	bar.BorderSizePixel = 0
-	bar.AnchorPoint = Vector2.new(1, 0)
-	bar.Position = UDim2.new(1, 0, 0, pad)
-	bar.Size = UDim2.new(0, HudLook.number(N.ScrollBarWidth), 1, -2 * pad)
-	bar.Parent = root
-	local thumb = Instance.new("Frame")
-	thumb.BackgroundColor3 = HudLook.color(N.Led)
-	thumb.BackgroundTransparency = HudLook.number(N.RingTransparency)
-	thumb.BorderSizePixel = 0
-	HudLook.corner(thumb)
-	thumb.Parent = bar
 	root.Parent = parent
-	return root, frame, bar, thumb
+	return root, frame
 end
 
 -- the rows' places and the canvas's reference height (the rows and ScrollPad above and below)
@@ -114,7 +105,7 @@ end
 function MoonScroller.new(parent: Instance, opts: Options): Scroller
 	local V, gap = opts.V, if opts.gap ~= nil then opts.gap else 0
 	local pad = if opts.flush == true then 0 else V.ScrollPad
-	local root, frame, bar, thumb = frames(parent, V, pad)
+	local root, frame = frames(parent, V, pad)
 	local c = content(opts.rows, gap, pad)
 
 	-- device px per reference px: the canvas as shown over its reference height (1 until it is laid out)
@@ -140,11 +131,6 @@ function MoonScroller.new(parent: Instance, opts: Options): Scroller
 				c.rows[i].build(f)
 			end
 		end
-		bar.Visible = c.total > window
-		-- HudLayout.thumb counts rows from 1: the scroll in reference px is the window's first "row" less one
-		local height, top = HudLayout.thumb(window, c.total, scroll + 1, HudLook.number(N.ScrollThumbMin))
-		thumb.Size = UDim2.fromScale(1, height)
-		thumb.Position = UDim2.fromScale(0, top)
 	end
 
 	local scroller = { root = root, frame = frame } :: Scroller
@@ -175,6 +161,15 @@ function MoonScroller.new(parent: Instance, opts: Options): Scroller
 			end
 		end),
 	}
+	-- the scroll cues: the bar (MoonLayout.barInset in from the lane's right, the root's) and a phone's bottom fade
+	for _, cue in MoonFade.bar(root, frame, MoonLayout.barInset(Kit.Display), pad) do
+		table.insert(held, cue)
+	end
+	if opts.fade ~= nil then
+		for _, cue in MoonFade.bottom(root, frame, opts.fade, 0, Kit.Display) do
+			table.insert(held, cue)
+		end
+	end
 	local stopHeadings = MoonHeadings.watch(frame)
 	function scroller.destroy()
 		stopHeadings()

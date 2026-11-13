@@ -323,7 +323,7 @@ end)
 
 -- the compact header's row across, device px, estimated: MOON, RowGap, the worst-case figure at CompactFigureSize,
 -- CompactHeaderGap, then the tab track (each tab's word with CompactTabPaddingX each side, TrackPadding between and
--- RingWidth plus TrackPadding inside its ends), CompactPadding each side
+-- RingWidth plus TrackPadding inside its ends), the compact content inset each side (MoonLayout.inset)
 local function compactHeader(): number
 	local adv = D.TextAdvanceEstimate
 	local words = HudLayout.estimateWidth(V.ButtonText, D.LabelTextSize, adv)
@@ -334,7 +334,7 @@ local function compactHeader(): number
 	for _, tab in tabs do
 		track += HudLayout.estimateWidth(V["Tab_" .. tab], D.LabelTextSize, adv) + 2 * V.CompactTabPaddingX
 	end
-	return 2 * V.CompactPadding + words + V.CompactHeaderGap + track
+	return 2 * MoonLayout.inset(MODE.Compact, V, D) + words + V.CompactHeaderGap + track
 end
 
 test("the compact header fits the phone boards' 698 px panel with the worst-case figure", function()
@@ -435,7 +435,7 @@ test("R3-1: the compact header (words, track, SAVING OFF) stays inside the panel
 		gap = D.TightGap,
 	}
 	for _, sc in MATRIX do
-		local room = compactRect(sc).width - 2 * V.CompactPadding
+		local room = compactRect(sc).width - 2 * MoonLayout.inset(MODE.Compact, V, D)
 		for _, off in { false, true } do
 			local what = string.format("%dx%d%s", sc.W, sc.h, if off then " saving off" else "")
 			local fit = MoonLayout.headerFit({
@@ -506,29 +506,38 @@ test("the compact tab track keeps its spacing in any room, scrolling bare inside
 	eq(2 * V.CompactTabPaddingX + V.CompactTrackPadding, 18, "the boards' 18 px text to text")
 end)
 
--- the g2 batch-E captures (STATS and GOALS at 667 x 375, desktop GOALS): the body's scroll bar drew on the panel's ring,
--- while SHOP's scroller bar stands inside the edge. For both modes the body's bar (RingWidth, at its frame's right)
--- stands outside the content box and clear of the panel's ring (compact: inside the rect; wide: outside the frame),
--- the content box keeps the padding, and a focus ring (ButtonFocusGap and RingWidth out) round a box flush with the
--- content's edge stays inside the body's clip
-test("the body's scroll bar stands inside the panel's edge, clear of the ring, the content and a focus ring", function()
-	local W, ring = 600, D.RingWidth
+-- the g2 r5 captures (STATS and GOALS at 667 x 375, the phone SHOP at 844 x 390): the body's bar drew 4 px in from the
+-- ring and SHOP's 10, where every board draws its bar `right: 2px` inside the content box, 14 in from the ring at 844
+-- (PhoneStats: the bar's right at 729, the ring's inner edge at 743); and the compact content box was 674 at 844 where
+-- the boards' border-box gives 670. The compact content inset is CompactPadding inside the ring (the 698 panel's 670),
+-- every scroller's bar stands MoonLayout.barInset in from its content box's right, inside the ring, and the body's clip
+-- keeps a focus ring round a box at the content's edge (bodyEdge) inside the panel's edge
+test("the compact content box and every scroller's bar stand as the boards draw them", function()
+	local BOARD_PANEL, BOARD_CONTENT, BOARD_BAR_FROM_RING, BOARD_FADE = 698, 670, 14, 24
+	local ring = D.RingWidth
+	local inset = MoonLayout.inset(MODE.Compact, V, D)
+	eq(BOARD_PANEL - 2 * inset, BOARD_CONTENT, "the 844 board's content box")
+	eq(MoonLayout.inset(MODE.Wide, V, D), D.PanelPadding, "wide: PanelPadding (its ring outside the frame)")
+	-- the bar's right edge from the panel's ring, for the body (content box `inset` in) and a lane scroller (its lane
+	-- the content box)
+	local barRight = BOARD_PANEL - inset - MoonLayout.barInset(D)
+	eq((BOARD_PANEL - ring) - barRight, BOARD_BAR_FROM_RING, "the bar 14 in from the ring (PhoneStats)")
+	assert(barRight - D.ScrollBarWidth >= 0, "the bar inside the panel")
 	local reach = D.ButtonFocusGap + D.RingWidth
-	for _, case in { { pad = V.CompactPadding, inner = true }, { pad = D.PanelPadding, inner = false } } do
-		local short, strip = MoonLayout.bodyEdge(case.pad, reach)
-		local frameRight = W - short
-		local barFrom, barTo = frameRight - ring, frameRight
+	local function clip(mode: MoonLayout.Mode)
+		local pad = MoonLayout.inset(mode, V, D)
+		local short, strip = MoonLayout.bodyEdge(pad, reach)
+		local frameRight = BOARD_PANEL - short
 		local contentRight = frameRight - strip
-		local what = if case.inner then "compact" else "wide"
-		eq(contentRight, W - case.pad, what .. ": the content box keeps the padding")
-		assert(barFrom >= contentRight, what .. ": the bar over the content")
-		local ringFrom = if case.inner then W - ring else W
-		assert(
-			barTo < ringFrom,
-			string.format("%s: the bar %.1f..%.1f meets the ring at %.1f", what, barFrom, barTo, ringFrom)
-		)
-		assert(frameRight >= contentRight + reach, what .. ": a focus ring at the content's edge is clipped")
+		eq(contentRight, BOARD_PANEL - pad, mode .. ": the content box keeps the inset")
+		assert(frameRight >= contentRight + reach, mode .. ": a focus ring at the content's edge is clipped")
+		local ringFrom = if mode == MODE.Compact then BOARD_PANEL - ring else BOARD_PANEL
+		assert(frameRight <= ringFrom, mode .. ": the body's clip reaches the ring")
 	end
+	clip(MODE.Compact)
+	clip(MODE.Wide)
+	eq(MoonLayout.scrollFade(true, V), BOARD_FADE, "a phone's scrollers fade at the bottom (the boards' 24)")
+	eq(MoonLayout.scrollFade(false, V), nil, "no bottom fade off a phone")
 end)
 
 -- board-check R3-7: with the compact MOON panel open, nothing off the rail shows over it: the touch RUN disc (Sprint: ButtonSize

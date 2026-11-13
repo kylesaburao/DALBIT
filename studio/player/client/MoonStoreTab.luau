@@ -270,7 +270,8 @@ local function tileLane(l: Lanes, laneFrame: Frame): MoonScroller.Scroller
 			end,
 		})
 	end
-	local scroller = MoonScroller.new(laneFrame, { rows = rows, gap = V.CardGap, V = V })
+	local fade = MoonLayout.scrollFade(l.draw.state.phone, V) -- a phone's bottom fade
+	local scroller = MoonScroller.new(laneFrame, { rows = rows, gap = V.CardGap, V = V, fade = fade })
 	l.grid = scroller
 	return scroller
 end

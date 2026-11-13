@@ -13928,6 +13928,9 @@ do
 	-- ends (PhoneShop, PhoneOwned), each into the glass
 	V.IndexFade = 12 * U
 	V.StripFade = 10 * U
+	-- the phone boards' scroll fade (PhoneStats, PhoneGoals, PhoneItem, PhoneShop): the compact tab track's ends while
+	-- it scrolls, and the bottom of every MOON scroller on a phone while more lies under it (MoonLayout.scrollFade)
+	V.ScrollFade = 6 * U
 	-- the compact tab track (BC-MOON-22; the phone and Tablet boards): half a step inside its line and between its tabs,
 	-- a hairline line (the track's height HudLayout.tabsHeight's)
 	V.CompactTrackPadding = U / 2

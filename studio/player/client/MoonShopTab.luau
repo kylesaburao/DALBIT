@@ -282,7 +282,8 @@ local function grid(l: Lanes, laneFrame: Frame, compact: boolean, only: { Sectio
 			end,
 		})
 	end
-	local scroller = MoonScroller.new(laneFrame, { rows = rows, gap = V.CardGap, V = V })
+	local fade = MoonLayout.scrollFade(l.draw.state.phone, V) -- a phone's bottom fade
+	local scroller = MoonScroller.new(laneFrame, { rows = rows, gap = V.CardGap, V = V, fade = fade })
 	l.grid = scroller
 	return scroller
 end
@@ -366,8 +367,8 @@ local function slotTrack(
 		padX, gap = MoonShopRules.stripPills(D)
 		local measured: { number } = {}
 		for i, label in labels do
-			-- whole px, as the engine's TextBounds, so each Pill's word box holds its text
-			measured[i] = math.ceil(HudFontMetrics.width(HudText.upper(label), D.LabelTextSize))
+			-- the house's whole-px box (HudTypeRules.box), so the engine's text fits each Pill's word box
+			measured[i] = HudTypeRules.box(HudText.upper(label), D.LabelTextSize, HudFontMetrics.width)
 		end
 		widths = measured
 	end
