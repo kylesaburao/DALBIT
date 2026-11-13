@@ -29,6 +29,7 @@ use crate::lower::limits::{COINCIDENT, EPS, MIN_THICKNESS, PANEL_DEPTH};
 use crate::lower::opening::Door;
 use crate::lower::section::hull;
 use crate::names::{ElementId, ElementKind, Helper, Mat};
+use crate::study::gate::LIFT_STOP_PORTAL as SITE_PORTAL;
 use crate::study::park::PY;
 use crate::study::poly::{Edge, EdgeTag, fpt};
 
@@ -58,8 +59,6 @@ const SLAB_H: f64 = 4.0;
 /// The side screens' place from the stop's middle and their reach out (html lines 1081 and 1082).
 const SCREEN_U: f64 = 24.0;
 const SCREEN_OUT: [f64; 2] = [1.5, 15.5];
-/// The html lines the leg stops stand behind: the terrace stop's portal.
-const SITE_PORTAL: u32 = 1076;
 /// Half: a middle.
 const HALF: f64 = 2.0;
 /// The banks' walls and their stops.
