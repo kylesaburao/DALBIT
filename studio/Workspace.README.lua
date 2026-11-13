@@ -5512,17 +5512,21 @@ Tower banks     Lift banks in other towers and below the street, declared
                 shape), from Kit.Lifts.Towers (static, empty today) and,
                 at server start, from the Seoul plan when
                 ServerStorage.DalbitContext holds it (SeoulBanks): the
-                three towers' banks from SeoulPlan.Towers.Lifts
+                towers' banks from SeoulPlan.Towers.Lifts
                 (LiftTowerRows; L LOBBY, an optional terrace stop (its
                 storey, 테라스 TERRACE) and the sky deck's storey on
-                every tower, and SKY GATE's legs' stops (brief 64 item
-                21): each leg's door onto the park (LegPark1, LegPark2)
+                NEEDLE and SKY GATE, and SKY GATE's legs' stops (brief
+                64 item 21): each leg's door onto the park (LegPark1, LegPark2)
                 and the six leg terraces (LegTerrace1 to LegTerrace6),
                 each figure its storey; names in Kit.Lifts.TowerFloors)
                 and the four lifts below the street from
                 SeoulPlan.Below.LiftFields (LiftFields); the staff
                 panel's B1 PIT stop on the pit floor is no lift's
-                (Below.StaffStops, LiftFields.stops). A tower has a bank
+                (Below.StaffStops, LiftFields.stops). GUST has no tower
+                bank: the house's lifts serve it, and the Seoul plan
+                gives it no Lifts rows; a tower with no rows (absent or
+                an empty table) has no bank, no staff teleport chips and
+                no problem line. A tower has a bank
                 per lift wall its rows give: rows with no wall are its
                 own bank, named for the tower; rows giving a wall are
                 the bank <tower>_<wall> (SKY GATE's LegA on the study's
