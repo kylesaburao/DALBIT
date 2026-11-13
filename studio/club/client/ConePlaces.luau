@@ -1,16 +1,19 @@
 --!strict
 -- ECLIPSE's rave (README "ECLIPSE rave"): the cones' places round the rig, the pure half of RaveRig's cone layout, so
 -- the offline tests (studio/club/tests/coneplaces.luau) drive it. The cones are the moving heads (each at its tilt
--- pivot) and the pars (each at its lens), given as plain points. They are mirrored across the rig's middle line (the
--- plan line along X through their mean Z):
+-- pivot) and the pars (each at its lens), given as plain points in the plate's terms (x and y in plan, z up; the caller
+-- turns world positions into the plate's axes, so the places turn with the Building, and only their offsets from one
+-- another count, so the plate's origin doesn't). They are mirrored across the rig's middle line (the plan line along x
+-- through their mean y):
 --   ConePlaces.places(points) -> { places, half, count }
 --     places[i] for points[i]:
---       side    -1 or 1 along Z, or 0 for a cone whose own mirror image is nearest itself (on the line)
+--       side    -1 or 1 along plan -y (the pit box's own Z, as RaveRigCones aims along it), or 0 for a cone whose own
+--               mirror image is nearest itself (on the line)
 --       pair    with Kit's Mirror, its place in a half: the side -1 and line cones ranked by their angle round the
---               rig's middle from the DJ's end (east, +X), each side 1 cone taking its partner's (the cone nearest
+--               rig's middle from the DJ's end (east, plan +x), each side 1 cone taking its partner's (the cone nearest
 --               its mirror image); nil for a side 1 cone whose partner has none
 --       own     without it, its own place round the whole rig, by around
---       around  its bearing round the rig's middle, radians counter-clockwise in plan from +X, 0 .. 2 pi
+--       around  its bearing round the rig's middle, radians counter-clockwise in plan from +x, 0 .. 2 pi
 --     half: how many places pair runs over; count: how many own does
 -- ModuleScript at ReplicatedStorage.DalbitClub.ConePlaces. Mirror of studio/club/client/ConePlaces.luau in the project
 -- folder.
@@ -29,7 +32,7 @@ local function nearest(points: { Point }, x: number, y: number, z: number): numb
 	local best, at = math.huge, 0
 	for k, q in points do
 		local dx, dy, dz = q.x - x, q.y - y, q.z - z
-		local d = math.sqrt(dx * dx + dy * dy + dz * dz)
+		local d = math.sqrt(dx * dx + dz * dz + dy * dy)
 		if d < best then
 			best, at = d, k
 		end
@@ -39,25 +42,25 @@ end
 
 function ConePlaces.places(points: { Point }): Layout
 	local n = #points
-	local cx, cz = 0, 0
+	local cx, cy = 0, 0
 	for _, p in points do
-		cx, cz = cx + p.x / n, cz + p.z / n
+		cx, cy = cx + p.x / n, cy + p.y / n
 	end
 	local work: { Work } = {}
 	local ranked: { Work }, round: { Work } = {}, {}
 	for i, p in points do
-		local partner = nearest(points, p.x, p.y, 2 * cz - p.z)
+		local partner = nearest(points, p.x, 2 * cy - p.y, p.z)
 		local e: Work = {
 			point = p,
 			partner = partner,
-			side = if partner == i then 0 else math.sign(p.z - cz),
+			side = if partner == i then 0 else math.sign(cy - p.y),
 			round = 0,
-			around = math.atan2(cz - p.z, p.x - cx) % TURN,
+			around = math.atan2(p.y - cy, p.x - cx) % TURN,
 			pair = nil,
 			own = 0,
 		}
 		if e.side <= 0 then
-			e.round = math.atan2(math.abs(cz - p.z), p.x - cx)
+			e.round = math.atan2(math.abs(p.y - cy), p.x - cx)
 			table.insert(ranked, e)
 		end
 		work[i] = e

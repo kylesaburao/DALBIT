@@ -6,7 +6,8 @@
 --   RigCache.build(m, cs, rays, warn, flash, plateDir, engineLasers?) -> Cache
 --     m the Rig model, cs its ClubRig script (the build attributes), rays the RaycastParams the lasers' rays use;
 --     plateDir(wx, wz) a world direction's X and Z as the plate's x and y (BuildingFrame.worldVectorToPlate over the
---     Building's frame, the caller's), which turns the loop's world positions into plan angles;
+--     Building's frame, the caller's), which turns the loop's world positions into plan angles and the cones' positions
+--     into the plate's axes (ConePlaces);
 --     warn(key, message) is called once per part it has to leave out (a laser with no lens part, a head with no tilt
 --     pivot or number, a par with no lens, a wash with no haze emitter); flash the venue's Show.Flash (its MaxRate and
 --     CalmRate, not ClubRig's built attribute); engineLasers true while the laser engine draws the venue's lasers
@@ -321,15 +322,23 @@ local function findCones(c: Cache, m: Model, warn: Warn)
 	end
 end
 
--- the cones' places (ConePlaces, heads then pars) and the heads' distances and heights for a moment's lap
-local function buildCones(c: Cache, m: Model, warn: Warn)
+-- a world position in the plate's axes, as ConePlaces takes it (turned by plateDir; the places are relative, so the
+-- plate's origin doesn't count)
+local function platePoint(pos: Vector3, plateDir: PlateDir): ConePlaces.Point
+	local x, y = plateDir(pos.X, pos.Z)
+	return { x = x, y = y, z = pos.Y }
+end
+
+-- the cones' places (ConePlaces, heads then pars, in the plate's axes) and the heads' distances and heights for a
+-- moment's lap
+local function buildCones(c: Cache, m: Model, warn: Warn, plateDir: PlateDir)
 	findCones(c, m, warn)
 	local points: { ConePlaces.Point } = {}
 	for _, e in c.heads do
-		table.insert(points, { x = e.pos.X, y = e.pos.Y, z = e.pos.Z })
+		table.insert(points, platePoint(e.pos, plateDir))
 	end
 	for _, e in c.pars do
-		table.insert(points, { x = e.pos.X, y = e.pos.Y, z = e.pos.Z })
+		table.insert(points, platePoint(e.pos, plateDir))
 	end
 	local layout = ConePlaces.places(points)
 	for k, e in c.heads do
@@ -394,7 +403,7 @@ function RigCache.build(
 	else
 		buildLasers(c, m, warn)
 	end
-	buildCones(c, m, warn)
+	buildCones(c, m, warn, plateDir)
 	findHaze(c, m, warn)
 	return c
 end
