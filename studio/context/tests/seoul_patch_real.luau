@@ -1,5 +1,5 @@
 --!strict
--- Builds real Seoul sections on seoul_mock for seoul_patch.luau, seoul_patch_delivery.luau and the fingerprint's tests: the
+-- Builds real Seoul sections on seoul_mock for seoul_patch.luau and seoul_fingerprint.luau: the
 -- real Kit, the real constructors and the real Context.Finish values (read from Context.luau's source).
 --   Real.builder(Mock, modules, sources) -> (sectionKey) -> Model: a function that builds that section (SeoulNames.Plan's
 --     key) into a new unparented Model named as the section, the way SeoulBuild.buildWith does.
