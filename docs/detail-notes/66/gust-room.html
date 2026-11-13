@@ -136,7 +136,8 @@ const DATA={
    "x0": 187.5,
    "x1": 199.5,
    "width": 12,
-   "eastIn": 0.5
+   "eastIn": 0.5,
+   "clear": 11.2
   },
   "tower": {
    "x0": 166.5,
@@ -506,7 +507,7 @@ const DATA={
    "ctor": "Facade.portalEnd, new option gate (Kit.Room.Gate)",
    "finish": "house Fin (shoe), house Glass",
    "shape": "Kit.run: shoe and glass, as today but shorter",
-   "place": "on the balustrade line (0.8 in) from the interior glass line to the west post's face at x 187.4; base and top as today. 2 members an end, as today [changed for the joins rule: no turns out over the deck; the house balustrade stops on a post inside the plate]",
+   "place": "on the balustrade line (0.8 in) from the interior glass line to the west post's face at x 187.5 (the opening's edge); base and top as today. 2 members an end, as today [changed for the joins rule: no turns out over the deck; the house balustrade stops on a post inside the plate]",
    "n": 4,
    "layer": "as built",
    "contact": "east end abuts the west gate post (Kit.run's abut)",
@@ -518,10 +519,10 @@ const DATA={
    "ctor": "Facade.portalEnd",
    "finish": "TowerSteel",
    "shape": "box, two an end [changed for the joins rule: was one house-Fin filler]",
-   "place": "0.6 square (Kit.Detail.MULLION_D, the facade's corner-post section), z 19.8 to 23.5 (slab to the balustrade's top). West post on the balustrade line: x 187.4 to 188.0, 0.5 to 1.1 in from the plate edge (centre 0.8 in). East post against the wing glass line's end mullion: x 199.1 to 199.7, 0 to 0.6 in",
+   "place": "z 19.8 to 23.5 (slab to the balustrade's top). West post: x 187.5 to 187.9 (the guard rail's 0.4 width, its west face on the opening's edge), 0.5 to 1.6 in from the plate edge, so the shoe (0.5 to 1.1), the glass, the lean ledge (0.95 to 1.6) and the foot rail (1.35) all end wholly on its west face. East post: x 199.1 to 199.7, 0 to 0.3 in, the end mullion's own 0.3 length, so its whole east face is on the mullion's west face [both resized after the build of 2b67dbb27 found a part-borne ledge, a free rail end and a 0.15 gap]",
    "n": 4,
    "layer": "as built",
-   "contact": "on the slab; the balustrade's shoe and glass and the lean rail's ledge abut the west post; the east post's east face on the end mullion's west face; each carries a guard",
+   "contact": "on the slab; the balustrade's shoe and glass and the lean rail's ledge and foot rail end on the west post's west face, each over its full section; the east post's east face lies wholly on the end mullion's west face; each carries a guard on its outer (plate-edge side) face",
    "shadow": "yes"
   },
   {
@@ -625,7 +626,7 @@ const DATA={
   {
    "what": "LeanRail_0.8, LeanRail_238.4",
    "ctor": "Service.leanRail, its rect's east end from Kit.Room.Gate",
-   "how": "The rect's east end moves from x 200 to 187.55, so the oak ledge and the foot rail end at x 187.4 on the west gate post's face, as they end on the glass lines today. Ledge 1, posts 5 (was 7), foot rail 1: 7 parts each (was 9)"
+   "how": "The rect's east end moves from x 200 to 187.65, so the oak ledge and the foot rail end at x 187.5 on the west gate post's face, which covers both sections whole. Ledge 1, posts 5 (was 7), foot rail 1: 7 parts each (was 9)"
   },
   {
    "what": "Telescope_192_2.4, Telescope_192_237.6",
@@ -705,11 +706,11 @@ const DATA={
   },
   {
    "j": "Balustrade against the bridge's guards",
-   "v": "Changed: the house balustrade stops on a steel post inside the plate; from the two posts the bridge's own guard section runs out. Was the bronze-shoed balustrade turned out over the deck, with a filler post."
+   "v": "Changed: the house balustrade stops on a steel post inside the plate; from the two posts the bridge's own guard section runs out. Was the bronze-shoed balustrade turned out over the deck, with a filler post. The walk between the posts is 11.2 (x 187.9 to 199.1), the same as between the bridge's rails: the opening's 12 is the deck's width, edge to edge."
   },
   {
    "j": "Lean rail's cut end",
-   "v": "Resolved: ledge and foot rail end on the west post's face, as they end on the glass lines today."
+   "v": "Resolved by the west post's size: it is 1.1 deep, so the ledge and the foot rail both end wholly on its face at x 187.5."
   }
  ],
  "notes": [
@@ -854,9 +855,9 @@ const $=id=>document.getElementById(id);
  I(187.5,199.5,2030.8,2031.6,V("--steel"),{stroke:V("--ink"),"stroke-width":.6});  // deck piece: frame
  I(187.5,199.5,2031.6,2032,V("--oak"));                                            // deck piece: boards
  I(199.7,200.3,2031.8,2036.5,V("--bronze"));I(200.3,201,2032,2036.5,V("--glass")); // end mullion, wing glass
- I(199.1,199.7,2032,2035.5,V("--steel"));I(187.4,188,2032,2035.5,V("--steel"));    // the two gate posts
- I(186,187.4,2031.8,2032.3,V("--bronze"));I(186,187.4,2032.3,2035.5,V("--glass"),{"fill-opacity":.6});I(186,187.4,2035.25,2035.5,V("--oak")); // balustrade and lean ledge stop on the west post
- T(s,ix(194.6),iz(2033.4),"12 clear",{class:"m"});T(s,ix(198.9),iz(2032.5),"oak boards on a steel frame, 2 studs out to the bridge",{class:"m"});
+ I(199.1,199.7,2032,2035.5,V("--steel"));I(187.5,187.9,2032,2035.5,V("--steel"));    // the two gate posts
+ I(186,187.5,2031.8,2032.3,V("--bronze"));I(186,187.5,2032.3,2035.5,V("--glass"),{"fill-opacity":.6});I(186,187.5,2035.25,2035.5,V("--oak")); // balustrade and lean ledge stop on the west post
+ T(s,ix(194.6),iz(2033.4),"11.2 between the posts, on a 12 deck",{class:"m"});T(s,ix(198.9),iz(2032.5),"oak boards on a steel frame, 2 studs out to the bridge",{class:"m"});
  T(s,ix(198.9),iz(2035.7),"east post on the end frame",{class:"m"});T(s,ix(188.3),iz(2034.6),"west post; balustrade and lean rail stop on it",{class:"m","text-anchor":"end"});
  [2001,2012,2032,2080,2092].forEach(z=>T(s,8,zy(z)+4,z.toLocaleString(),{class:"m"}));
 })();
