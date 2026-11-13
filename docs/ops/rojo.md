@@ -167,10 +167,12 @@ source for ports, checkouts and placeIds. The steps it runs:
   delete and rename they make.
 - **A range that deletes and adds files in one folder can leave changes behind** (cause unknown). The serve stays up,
   its tree is right and the deletes land, but some changes in that folder never reach the connected place, and touching
-  the files doesn't help. Seen twice:
+  the files doesn't help. The stale folder need not be the one with the deletes. Seen three times:
   - TestPlace2, 2026-11-06: 22 new `PreparedNumerics` modules were missing.
   - MOONLIGHT, 2026-11-09, brief 53's merge: 18 new `PreparedNumerics` modules were missing, and 7 edited modules in
     `studio/club/client` and `PreparedNumerics` kept their old Source. The live stadium show crashed on the mismatch.
+  - MOONLIGHT, 2026-11-13, the rain mask merge (deletes and adds in `studio/sky`): 5 edited modules in
+    `studio/sound/client`, a folder with no deletes, kept their old Source; a probe file healed them.
 
   Each time, adding a new file to each affected folder brought every missing and stale module in within seconds, and
   removing the file cleaned up live. So after any merge or checkout move that deletes and adds files in a folder, compare
