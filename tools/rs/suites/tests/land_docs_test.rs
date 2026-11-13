@@ -14,7 +14,8 @@
 //! - `a_docs_only_dry_run_stops_before_the_push`: the dry run leaves origin's main where it was and calls no stub.
 //! - `a_mixed_range_runs_the_gate_and_suites`: one path that is not a docs/ .md, .svg or .png (a docs/ CSV, JSON, HTML
 //!   page, tool or script, the root README, a .png at the root or a .svg outside docs/) beside a docs/ .md takes the
-//!   full path: the hold reader, which_suites, the landing lock, the gate and the suites run.
+//!   full path: the hold reader, which_suites, the gate and the suites run; the dry run takes no landing lock, which
+//!   guards only the push.
 //! - `a_docs_folder_that_vanishes_needs_the_director`: deleting a docs folder's last file stops at step 2 with
 //!   "needs the director", with no stub called and nothing pushed.
 //!
@@ -43,6 +44,8 @@ const RENDER_PNG: &str = "docs/detail-notes/fitout/plan.png";
 const BRANCH: &str = "feature";
 /// The stubs that record their calls, each to `<name>.calls` in the fixture's folder.
 const RECORDED: [&str; 5] = ["gate", "which", "suites", "hold", "landing"];
+/// The stubs a code range's dry run calls: every recorded one but the landing lock's holder.
+const CHECKS: [&str; 4] = ["gate", "which", "suites", "hold"];
 
 /// Sources land.sh's functions, points its tools at the stubs in `$2`, then lands: `zsh -c DRIVER land <land.sh>
 /// <stubs> <land.sh's arguments>`.
@@ -316,7 +319,7 @@ fn a_mixed_range_runs_the_gate_and_suites() {
         );
         let landing = f.land(&["--dry-run", BRANCH]);
         assert_eq!(landing.code, 0, "{other}: {}", landing.out);
-        assert_eq!(f.called(), RECORDED, "{other}: {}", landing.out);
+        assert_eq!(f.called(), CHECKS, "{other}: {}", landing.out);
         assert!(
             landing.out.contains("gate: ALL PASS (baseline unchanged)"),
             "{other}: {}",
