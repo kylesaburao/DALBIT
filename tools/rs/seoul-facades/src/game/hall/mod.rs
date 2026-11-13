@@ -19,6 +19,7 @@
 //! - [`keep`]: the keep-outs, reserved first, every built part asserted clear of the ones it reads;
 //! - [`lights`], [`seats`], [`planting`]: the lights on their host pieces, the Seats on theirs, the planting through
 //!   the crate's constructors;
+//! - [`lift`]: the park lift's instance names for its runtime, on its door leaves and cab floors, and its five markers;
 //! - [`detail`]: the fine detail a close look needs beside the rows (joints, bed edging, guard shoes, rod plates,
 //!   nosings), placed after them.
 //!
@@ -34,13 +35,15 @@
 //! key's face or place ([`sub_f`]),
 //! `t` the junction's; a facade key is the facade's own element (`junction::element_of_key`). This mapping is the
 //! builder's to confirm (the note proposes the keys, not their ids). An element's rows are its table pieces in the
-//! table's order, then its Seats, then its planting, which the lights' part indices read, then its detail.
+//! table's order, then its Seats, then its planting, then its markers, which the lights' part indices read, then its
+//! detail. A part the park lift's runtime finds carries its name ([`lift::names`]).
 
 pub mod classes;
 pub mod detail;
 pub mod frame;
 pub mod keep;
 pub mod keys;
+pub mod lift;
 pub mod lights;
 pub mod planting;
 pub mod plants;
@@ -159,6 +162,8 @@ pub enum Source {
     Seat(usize),
     /// The placement's row in [`HallTable::plants`] and the part's place among its parts.
     Plant(usize, usize),
+    /// The park lift's marker's place in [`lift::marker_places`].
+    Marker(usize),
     /// The detail part's place in [`detail::details`].
     Detail(usize),
 }
@@ -277,6 +282,7 @@ pub fn parts_and_lights(
     let mut parts = table_parts(t, place, tower, tol)?;
     parts.extend(seat_parts(t, place, tower, seat_t, tol)?);
     parts.extend(plant_parts(t, place, tower, tag, coplanar)?);
+    parts.extend(lift::markers(t, place, tower, tol)?);
     parts.sort_by_key(|p| (p.element, p.source));
     let mut out = Lights::new();
     for light in &t.lights {
@@ -370,14 +376,16 @@ fn rows(parts: Vec<HallPart>, tag: PieceTag, inputs: &HallInputs<'_>) -> Result<
         })
         .collect();
     let layers: Vec<DetailLayer> = parts.iter().map(|p| p.layer).collect();
-    let seats = seats_of(table::table()?, inputs.place)?;
+    let t = table::table()?;
+    let seats = seats_of(t, inputs.place)?;
+    let names = lift::names(t, inputs.coplanar.tol)?;
     let (v, min) = (inputs.coplanar, inputs.coplanar.set);
     layers::place_ranked(&mut placed, &layers, inputs.fixed, v, &seats, &classes::RANKING, min)?;
     for (stepped, part) in placed.iter().zip(&parts) {
         out.rows.entry(stepped.element).or_default().push(GameRow {
             part: PartRow::of_min(&stepped.solid, &stepped.finish, stepped.tag, inputs.coplanar.set)?,
             flags: part.flags,
-            name: None,
+            name: names.get(&part.source).copied(),
         });
     }
     Ok(out)

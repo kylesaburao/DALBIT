@@ -18,6 +18,7 @@ use seoul_core::facts::tower_key::TowerKey;
 use super::classes::RANKING;
 use super::keep::{IN_KEEP_OUT, Reader, clear};
 use super::keys::{ClassId, Group, HallKey, KeepId, LightKind, PlantKind};
+use super::lift;
 use super::lights::{Host, host};
 use super::planting::{placement, rock_masses};
 use super::seats::{NO_FACING, seats};
@@ -719,4 +720,128 @@ fn a_rock_stays_off_its_beds_edge_stones() {
         fitted += usize::from(crossed);
     }
     assert!(rocks > 0 && fitted < rocks, "{fitted} of {rocks} rocks fitted");
+}
+
+/// The lift note, whose names section lists the park lift's names (`Kit.Lifts.Park.Names`' strings).
+const LIFT_NOTE: &str = "docs/detail-notes/66/hall-park-lift.md";
+
+/// Catches a park lift part its runtime can't find: each stop's two door leaves carry the door name and its cab floor
+/// its stop's floor name (the 151 stop's floor top the table's `MAIN_FLOOR`, the park's under it), the five markers
+/// carry theirs, every name but the leaves' is on one part, and every name is the lift note's.
+#[test]
+fn the_park_lift_names_its_parts_as_its_runtime_finds_them() {
+    let (t, tol) = (t(), tol());
+    let names = lift::names(t, tol).unwrap();
+    let on = |name: &str| {
+        names
+            .iter()
+            .filter(|(_, n)| **n == name)
+            .map(|(s, _)| *s)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(on(lift::NAMES.door).len(), 4, "two leaves a stop");
+    let stops = lift::stops(t, tol).unwrap();
+    let main = t.k(lift::MAIN_FLOOR).unwrap();
+    for stop in &stops {
+        let names_of = stop.names();
+        assert_eq!(on(names_of.floor), [Source::Piece(stop.floor)]);
+        let p = &t.pieces[stop.floor];
+        let top = p.centre[1] + p.size[1] / 2.0;
+        assert_eq!((top - main).abs() <= tol, stop.upper, "{}", names_of.floor);
+        for name in [names_of.call, names_of.display] {
+            assert!(matches!(on(name).as_slice(), [Source::Marker(_)]), "{name}");
+        }
+    }
+    assert!(matches!(on(lift::NAMES.panel).as_slice(), [Source::Marker(_)]));
+    let note = std::fs::read_to_string(repo().join(LIFT_NOTE)).unwrap();
+    let all = [
+        lift::NAMES.door,
+        lift::NAMES.seam,
+        lift::NAMES.panel,
+        lift::NAMES.upper.floor,
+        lift::NAMES.upper.call,
+        lift::NAMES.upper.display,
+        lift::NAMES.park.floor,
+        lift::NAMES.park.call,
+        lift::NAMES.park.display,
+    ];
+    for name in all {
+        assert!(note.contains(&format!("`{name}`")), "{name}: not the lift note's");
+    }
+}
+
+/// Catches a marker off its wall, facing away from its user or in another part: each marker is centred on the face
+/// of the one row it mounts on (it runs into that row by half its size) and into no other part the hall makes; a call
+/// point and a display face their stop's landing, the panel faces into the 151 cab, along its door's wall.
+#[test]
+fn the_park_lift_markers_stand_on_their_walls_facing_their_users() {
+    let (t, tol) = (t(), tol());
+    let stops = lift::stops(t, tol).unwrap();
+    let (parts, _) = parts_and_lights(t, &gust_place(), TowerKey::Gust, tag(), seat_t(), coplanar()).unwrap();
+    let places = lift::marker_places(t, tol).unwrap();
+    for (k, m) in places.iter().enumerate() {
+        let local = m.local();
+        assert!(
+            parts.iter().any(|p| p.source == Source::Marker(k) && p.local == local),
+            "{}: made",
+            m.name
+        );
+        let into: Vec<(Source, f64)> = parts
+            .iter()
+            .filter(|p| p.source != Source::Marker(k))
+            .map(|p| (p.source, box_depth(&local, &p.local)))
+            .filter(|(_, d)| *d > tol)
+            .collect();
+        assert!(
+            matches!(into.as_slice(), [(Source::Piece(_), d)] if (d - lift::MARKER / 2.0).abs() <= tol),
+            "{}: in {into:?}",
+            m.name
+        );
+        let stop = stops
+            .iter()
+            .find(|s| [s.names().call, s.names().display].contains(&m.name));
+        match stop {
+            Some(s) => assert!(m.facing.dot(s.landing) > 1.0 - tol, "{}: faces its landing", m.name),
+            None => {
+                let upper = stops.iter().find(|s| s.upper).unwrap();
+                assert_eq!(m.name, lift::NAMES.panel);
+                assert!(
+                    m.facing.dot(upper.landing).abs() <= tol,
+                    "the panel faces along its door's wall"
+                );
+                let to_door = upper.door - m.on;
+                assert!(
+                    to_door.dot(m.facing) > 0.0,
+                    "the panel faces into the cab, toward its door"
+                );
+            }
+        }
+    }
+    assert_eq!(places.len(), 5);
+}
+
+/// Catches a park lift name on the wrong part or shared with another: the door name is on the lift's leaves alone, the
+/// seam name on no part, each cab floor's and marker's on one part, and none of them is a name the house's lift lobby
+/// gives its parts.
+#[test]
+fn the_park_lift_names_are_its_own() {
+    let (t, tol) = (t(), tol());
+    let names = lift::names(t, tol).unwrap();
+    for (source, name) in &names {
+        if *name == lift::NAMES.door {
+            assert!(
+                matches!(source, Source::Piece(r) if t.pieces[*r].class == ClassId::LiftLeaf),
+                "{source:?}"
+            );
+        } else {
+            assert_ne!(*name, lift::NAMES.seam);
+            assert_eq!(names.values().filter(|n| *n == name).count(), 1, "{name}: one part");
+        }
+    }
+    let lobby = [
+        crate::game::park::lobby::names::name::DOOR,
+        crate::game::park::lobby::names::name::SEAM,
+    ];
+    assert!(names.values().all(|n| !lobby.contains(n)));
+    assert!(!lobby.contains(&lift::NAMES.seam));
 }

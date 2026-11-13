@@ -44,5 +44,15 @@ landings); the shaft glass is the stair's inner guard.
   `Kit.Light.LiftCar`; the finishes `TowerClearGlass`, `TowerSteel`, `TowerHanji` (`Kit.SeoulTowers.Finish`).
   `K.LIFT_DOOR_W`, `K.CAB_H` and `K.SHAFT_Y1` are the table's own constants with no Kit key yet.
 - **Element:** every piece is in the `hall.tower` key's element.
-- **Instance names:** the built parts have no stable names yet. The runtime needs them for the leaves, the cab floors
-  and the call points; gust-hall emits them from one constant table in the hall package, to the names gust-sky asks for.
+- **Instance names** (gust-sky's, `Kit.Lifts.Park.Names`; the hall emits them from one constant table,
+  `game::hall::lift::NAMES`): plain named parts in the `hall.tower` element, each name unique in the place, with no
+  nested Models, Attachments or hooks.
+  - `ParkLiftDoor` on every door leaf of both stops; `ParkLiftSeam` on a seam (the table draws none).
+  - `ParkCabFloor151` and `ParkCabFloorPark` on the two cab floor plates; the top face is the rider's floor.
+  - Five markers: `ParkCall151` and `ParkCallPark` on the landing side beside each door (the landing face of the shaft
+    post beside it nearer the other stop's door), `ParkPanel` inside the 151 cab at the NE inside corner (that post's
+    face along the 151 door's wall), and `ParkDisplay151` and `ParkDisplayPark` over each door (its head's landing
+    face).
+  - The build emits each marker collide-off and without a shadow, centred on its mount wall, with its front face
+    (LookVector) toward the user. gust-sky's runtime sets Transparency 1 and turns CanQuery and CanTouch off at server
+    start; it reads only a marker's horizontal place and facing.
