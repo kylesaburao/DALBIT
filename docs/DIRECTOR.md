@@ -14,7 +14,7 @@ context, or one resumed after compaction. To take it on, read this file and
 
 ## Process rules (the user, 2026-10-30): these override anything below
 
-- **No save gates** (the user, 2026-11-07: "Do not require me to save moonlight, continue operations"): no MOONLIGHT turn, rebuild or next step waits on the user saving the place, and nobody asks the user to save.
+- **No save gates** (the user, 2026-11-07: "Do not require me to save moonlight, continue operations"): no MOONLIGHT turn, rebuild or next step waits on the user saving the place. When a turn is applied and its Play passes, the director pushes a notification asking the user to save (the user, 2026-11-13: "You need to notify me if a save is required rather than letting the request being lost in the transcript").
 - **Commit only your own paths in the main checkout** (director-1, 2026-11-11, after a `commit -a` there carried another
   director's uncommitted hook work to main without its new import): `git add <your paths>` then `git commit`, or
   commit in your own worktree; never `git add -A`, `git add .` or `git commit -a` in the main checkout, which other
