@@ -428,7 +428,9 @@ local function randomScene(roll: () -> number, h: SkyMaskGrid.Header): { Part }
 	if roll() < 0.5 then
 		local w, d = h.TilesX * h.Tile * h.Cell, h.TilesZ * h.Tile * h.Cell
 		local cx, cz = h.OriginX + w / 2, h.OriginZ + d / 2
-		local tilt = quat(1, (roll() - 0.5) * 0.02, 0, (roll() - 0.5) * 0.02)
+		-- gentle or steep: a steep cover's low side sits under parts of lower bands, which the block test must paint
+		local lean = if roll() < 0.5 then 0.02 else 0.3
+		local tilt = quat(1, (roll() - 0.5) * lean, 0, (roll() - 0.5) * lean)
 		table.insert(parts, part(K.Block, cx, BASE + 40 + roll() * 30, cz, tilt, w + 8, 1, d + 8))
 	end
 	return parts
@@ -581,6 +583,13 @@ local PLAN_SCENES: { [string]: { Part } } = {
 	invisibleVolume = { part(K.Block, 20, 18, 5, nil, 20, SLAB, 20) },
 	-- a part across four tiles (the corner of tiles 0, 1, 3 and 4 is world (-9, 9))
 	acrossFour = { part(K.CornerWedge, -9, 10, 9, quat(1, 0.1, 0.3, 0.05), 14, 6, 12) },
+	-- a pitched roof (a wedge, its box top in band 2) over every cell of the block from world (-9, -23) to (7, -7),
+	-- and a dormer in band 1 poking through its low side: the dormer's box top is above the block's lowest roof
+	-- height but less than a band above it, so a skip one band too eager loses it
+	pitchedRoof = {
+		part(K.Wedge, 7, 30, -7, nil, 40, 30, 40),
+		part(K.Block, -2, 24, -12, nil, 6, 12, 6),
+	},
 	-- a part wholly outside the grid: it paints nothing and reaches no tile
 	outside = { part(K.Block, 500, 10, 500, nil, 10, 1, 10), part(K.Ball, -9, 4, 9, nil, 6, 6, 6) },
 }
@@ -594,8 +603,8 @@ for level = 0, 39 do
 end
 
 -- catches: a plan scene's shadow wrong (the hole filled or the floor below lost, the overhang clipped at a tile
--- border, the balcony under the turned floor, the glass roof missed, a part across tiles clipped) or the plane
--- changing it
+-- border, the balcony under the turned floor, the glass roof missed, a dormer lost under a pitched roof, a part across
+-- tiles clipped) or the plane changing it
 test("the plan's scenes equal the oracle, with the plane on and off", function()
 	for name, parts in PLAN_SCENES do
 		local on, off = rasterize(H, parts), rasterize(H, parts, false)
@@ -609,6 +618,8 @@ test("the plan's scenes equal the oracle, with the plane on and off", function()
 	local tiles = rasterize(H, PLAN_SCENES.roofWithHole).tiles
 	eq(codeIn(H, tiles, 16, 8), codeFor(2 + SLAB / 2), "the hole reads the floor below")
 	eq(codeIn(H, tiles, 4, 8), codeFor(30 + SLAB / 2), "the roof reads its top")
+	-- the dormer shows through the roof: world (-2, -12), gx 19, gz 5
+	eq(codeIn(H, rasterize(H, PLAN_SCENES.pitchedRoof).tiles, 19, 5), codeFor(30), "the dormer over the roof")
 	-- the floors stop the tower's tiles early, and the part outside the grid reaches no tile
 	check(rasterize(H, PLAN_SCENES.stackedFloors).stopped > 0, "the stacked floors stop early")
 	local r = SkyMaskRaster.new(SkyMaskGrid, H)
