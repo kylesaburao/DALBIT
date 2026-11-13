@@ -10,11 +10,14 @@
 -- per test and ends with the totals; it exits with an error when a test fails.
 local AmountRules = require("../client/AmountRules")
 local Catalogue = require("../../build/Catalogue")
+local HudFontMetrics = require("../client/HudFontMetrics")
 local HudLayout = require("../client/HudLayout")
 local KitArg = require("./kit_arg")
+local MoonLayout = require("../client/MoonLayout")
 local MoonPaneRules = require("../client/MoonPaneRules")
 local MoonPreviewRules = require("../client/MoonPreviewRules")
 local MoonRules = require("../client/MoonRules")
+local MoonScrollRules = require("../client/MoonScrollRules")
 local MoonShopRules = require("../client/MoonShopRules")
 
 local Kit = KitArg.load(...)
@@ -267,6 +270,42 @@ test("compact: the slot strip's height, and the grid under it short by the strip
 	local h, taken = MoonShopRules.strip(D)
 	eq(h, D.TargetHeight + 2 * (D.TrackPadding + D.RingWidth), "a track's options in its padding and line")
 	eq(taken, h + D.RowGap, "the grid's room less the strip and the gap")
+end)
+
+-- the g2 batch-E captures (PhoneShop at 844 x 390 and the 1115 x 658 compact SHOP): the slot words stood 35, 59, 43,
+-- 47, 63, 51 and 35 px apart, short words padded out to a floor of their own. PhoneShop's Pill is its words and
+-- ChipPaddingX each side, TrackPadding apart (the board's 12 and 4): neighbouring slot words stand 2 ChipPaddingX +
+-- TrackPadding apart, more only by a Pill's TargetHeight floor where its words are that short
+test("the slot strip's Pills: each its words and ChipPaddingX, TrackPadding apart (PhoneShop's 28)", function()
+	local padX, gap = MoonShopRules.stripPills(D)
+	eq(padX, D.ChipPaddingX, "the Pill's padding")
+	eq(gap, D.TrackPadding, "the gap between Pills")
+	eq(2 * padX + gap, 28, "PhoneShop's 12 + 4 + 12")
+	local spacing: MoonLayout.TrackSpacing = { padding = D.TrackPadding, gap = gap, line = 0, padX = padX }
+	local texts: { number } = {}
+	for i, slot in Catalogue.Slots do
+		texts[i] = HudFontMetrics.width(string.upper(slot), D.LabelTextSize)
+	end
+	local h = D.TargetHeight
+	-- a Pill's room past its words on each side beyond padX: half its floor's extra (its words are centred)
+	local function slack(i: number): number
+		return math.max(0, h - texts[i] - 2 * padX) / 2
+	end
+	for i = 1, #texts - 1 do
+		local left, right = MoonScrollRules.tabSpan(texts, h, spacing, padX, i)
+		local nextLeft = MoonScrollRules.tabSpan(texts, h, spacing, padX, i + 1)
+		local wordEnd = right - padX - slack(i)
+		local nextStart = nextLeft + padX + slack(i + 1)
+		local apart = nextStart - wordEnd
+		truthy(
+			math.abs((right - left) - math.max(h, texts[i] + 2 * padX)) < 1e-6,
+			Catalogue.Slots[i] .. ": its words and padding"
+		)
+		truthy(
+			math.abs(apart - (2 * padX + gap + slack(i) + slack(i + 1))) < 1e-6 and apart < 2 * padX + gap + 2,
+			string.format("%s to %s: %.1f px apart", Catalogue.Slots[i], Catalogue.Slots[i + 1], apart)
+		)
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

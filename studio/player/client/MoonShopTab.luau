@@ -360,10 +360,23 @@ local function slotTrack(
 			draw.look.connect(b, c)
 		end
 	end
+	-- across, each Pill its words' measured width and padding, the board's gap (MoonShopRules.stripPills)
+	local padX: number?, gap: number?, widths: { number }? = nil, nil, nil
+	if not vertical then
+		padX, gap = MoonShopRules.stripPills(D)
+		local measured: { number } = {}
+		for i, label in labels do
+			measured[i] = HudFontMetrics.width(HudText.upper(label), D.LabelTextSize)
+		end
+		widths = measured
+	end
 	local function build(into: Instance): HudTracks.Track
 		return draw.look.track(into, labels, {
 			vertical = vertical,
 			bare = not vertical,
+			padX = padX,
+			gap = gap,
+			widths = widths,
 			pills = pills,
 			selected = selected,
 			onSelect = function(index: number)
