@@ -4772,11 +4772,12 @@ locked), 0 unanchored, 870 seats; the 24 lift landing leaves are unlocked
 and not structural (section 22); Workspace holds 400,508 parts.
 ServerStorage.Building_PreGustRoom holds the Building as it stood before
 the walls turn, until brief 66's phase gate. The slice 536 parts,
-vertical-slice.sums 545 / 227674723 (Build.slice builds no Room). The part cap is in docs/ops/rules.md
-"The part cap" (the whole place: Moonlight, the context, the Sky Garden and the
-ground district, with streaming). Its root also holds Ambient, the client motion
-script (section 13). One folder per system; the fit-out sits in zone folders
-inside them, props in each zone's Props folder:
+vertical-slice.sums 545 / 227674723 (Build.slice builds no Room). The part
+cap is in docs/ops/rules.md "The part cap" (the whole place: Moonlight, the
+context, the Sky Garden and the ground district, with streaming). Its root
+also holds Ambient, the client motion script (section 13). One folder per
+system; the fit-out sits in zone folders inside them, props in each zone's
+Props folder:
   Structure  Mega-decks below (-12..0, dropped under the dance pit and the
              sunken lounge) and
              above (68..80), their bodies and the main slab's edge
@@ -7180,11 +7181,11 @@ Edges         UpdraftRules.edges, from Plan, Kit.Detail, SkyGardenPlan and
               is on they take the walls' cut, with no telescope inside
               Kit.Room.Gate (UpdraftRules.inGate) and each lean rail ending
               at Kit.Room.LeanRailEnd (UpdraftRules.leanRails). Not fall
-              edges: the lower floor under the portal (glazed: Facade.lowerLines'
-              LowerSouthPortal and LowerNorthPortal), the stair void (it lands
-              on the lower floor), the lift shafts (section 22, Void net), the
-              district's deck and sunken market (guarded; a fall lands on the
-              street).
+              edges: the lower floor under the portal (glazed:
+              Facade.lowerLines' LowerSouthPortal and LowerNorthPortal),
+              the stair void (it lands on the lower floor), the lift shafts
+              (section 22, Void net), the district's deck and sunken market
+              (guarded; a fall lands on the street).
 Zones         In an edge's terms (along it, out past its guard's centre line,
               up from its floor). The band: from BodyHalf past the guard's
               outer face (a player on the rail top is left alone) out to
