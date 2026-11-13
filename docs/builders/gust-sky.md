@@ -18,7 +18,8 @@ suitable for orchestrator"; `.claude/agents/builder.md`). Implementers and build
   anything else: sections 4 (the fit), 7 (arrival and lifts), 8 (every system, with owners) and 9 (order and turns).
 - **Withdrawn, kept as a record:** `docs/detail-notes/64/fitout/gust-sky/plan.md`.
 - **Worktrees (2026-11-12, step 1b closed):** all under `/Users/kyle/Documents/MOONLIGHT/`: `k-bbq-roblox-gust-sky-close`
-  (`gust-sky-1b-close`, lands at turn 3), `-g` (`gust-sky-g`, holds the held commit 0cdc4e917 at its tip), `-docs`
+  (`gust-sky-1b-close`, lands at turn 3), the turn-3 branches `-close`, `-switch`, `-joints`, `-npcg`,
+  `-npccast`, `-pathgate`, `-step3`, `-switchtests`, `-liftexit` and `-final`, `-g` (`gust-sky-g`, holds the held commit 0cdc4e917 at its tip), `-docs`
   (docs-only landings). Landed or folded into the close branch, safe to remove: `-e` (`gust-sky-1b-e`), `-f`
   (`gust-sky-1b-f`), `-h` (`gust-sky-1b-h` 516fefb82, backup `gust-sky-1b-h-orig`), `-j` (`gust-sky-1b-j`, landed at
   3cc8fa045). Step 1's branches (`gust-sky-66-frame` and its `-b/-c/-d`, the sums and
@@ -86,6 +87,30 @@ build (the facade, accepted at answer 20; the storey as one tall interior hall w
 the move waits for), the step 3 test build and Play in TestPlace2 (b5; no captures, answer 19), then turn 3. Turn 3
 carries only the spawn, the elevator hall and the six lifts' G landing in GUST's otherwise empty ground hall
 (gust-lobby's fit-out follows later), and the facade.
+
+**Step 3 closed (2026-11-12).** The turn-3 chain b5 stacks on `turn3-66`, in order:
+- `6c2212b63` (1b close): joints rounding.
+- `98084a39a` (the switch): NPC G places.
+- `92140d29e` (`gust-sky-step3`): NpcCast boxes per landing frame; the UMBRA retry and the final leg; the gate at the NPC
+  radius with negative controls.
+- `31d2ae6e1` and `8aca3c3e5` (`gust-sky-switchtests`): the switch's tests.
+- `ffde8ae96` (`gust-sky-liftexit`): the lift doorway steps (the house banks and the service car).
+- `13d5648fd` (`gust-sky-final`): short paths taking the leg.
+
+Proofs: GOLDEN SAME and ECLIPSE PROOFS SAME at each step; the gate replay 330 ok, 3 narrow, 1 leg, 0 FAIL with both
+controls ok (`docs/ops/gates.md` "Walkability gate in Play mode"); release PASS.
+
+Post-move open items:
+- Gather NoPath x5 from about plan (175, 8) on 151 (`LifeLeave.gather` toward the lobby wait spots).
+- The club dancer "Taemin NoPath" on 150 (plan 200.8, 86 to 199, 178).
+- Watch for "Carry job failed" in the MOONLIGHT Play (none seen in 417 s on the turned building in TestPlace2).
+- The street release at `Kit.Streets.HallRelease` is the interim until gust-lobby's fit-out and the street route's Rust
+  rewrite (move plan section 8, Streets row).
+- `Lifts.luau` (1,425 lines), `Streets.server.luau` (999) and `NpcWalk.luau` (989) are near or over the split rule.
+- `Kit.luau` is about 17k lines.
+- Coverage gaps: `ClubRigInlay.tileOf` and `ClubRigHaze`'s field boxes are not driven on a turned frame.
+- The elevator hall's boxes in `StandFrames` are not checked offline against the real Kit (ContextPlan does not load
+  offline).
 
 - **Landed on main:** step 1 (turn 1 live; building.sums 11503b4aa); step 1b's runtime part at 3755b3110 (implementers
   E and F: npc, sky, sound, updraft, profile areas, food, bars, work, mix, additive Kit values); J's club conversions at
