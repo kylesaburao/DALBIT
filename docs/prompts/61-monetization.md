@@ -1217,3 +1217,12 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
         quieter emitters at the booth). Done when a two-deck mix at full channel and centre crossfader peaks below
         full scale in a client recording, with no audible ducking, at the hall's current loudness for a single
         track. HEADPHONE's private path gets the same check.
+        The user suspects an audio system in the path. Three client systems rewire what reaches the ears, and each is
+        a suspect. (a) `Mixer.client` / `MixerGraph`: for every Wire into an AudioEmitter or AudioDeviceOutput it puts
+        a group fader in front and re-points the Wire. (b) `TipsyMuffle` / `TipsyMuffleChains`: a low-pass and echo
+        chain in front of every AudioDeviceOutput, the listener's included, with every Wire into the output
+        re-pointed. While tipsy, the echo and low-pass are heard as smearing or ducking. (c) `MixEngine`'s HEADPHONE
+        branch, its own AudioDeviceOutput (`Node.PhonesOut`). One lead to test first: four coherent copies of one
+        signal sum to exactly +12 dB. Check that each deck reaches each output once only: through the hall's
+        emitters to the listener, the phones branch, and any Wire left behind when the Mixer and the muffle re-point
+        it. Count the Wires into each AudioDeviceOutput and its chain inputs while mixing, sober and tipsy.
