@@ -82,6 +82,11 @@ behaves oddly. The rules for using the place are in [place.md](place.md).
 
 Capture quirks are in [captures.md](captures.md).
 
+- **`require` in Play gives a fresh copy** (a playtest, 2026-11-12): a module required from `execute_luau` is a
+  separate instance from the one the running scripts hold, so its state tables are empty and wrapping its functions
+  observes nothing. Read live state from what the game publishes (attributes, folders, stats such as
+  DalbitNpcStats, console lines), and plan a trace on those before the run.
+
 - **Capability.** `execute_luau` can read `Workspace.StreamingEnabled` but not
   the other streaming properties. `Lighting.LightingStyle` is readable and
   writable from `execute_luau` (Technology is not). The place attribute
