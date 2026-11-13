@@ -308,13 +308,19 @@ on oak, plates with pins, and nothing ornamental. The additions follow it, in th
   posts' shoes and caps. A fixing that stands only the set proud reads by its finish, and steel on steel would not
   read at all. It is one new role, `Kit.Room.Finish.Fixing`, naming the existing finish; no swatch is added.
 
-Every piece is a box (one class has a two-member `Kit.run`), so `Room.PartSpec` and `Room.write` build them as they
-are. None casts a shadow but `postcap`; all are structure but the pads' cleats and lines.
+Every piece is a box (one class has a two-member `Kit.run`), so no new shape is needed. `Room.PartSpec` needs two
+small extensions: `Fixing` joins `Room.Role`, and a flag turns collision and touch off for the pads' cleats and
+lines. None casts a shadow but `postcap`; all are structure but the pads' cleats and lines.
+
+**What this qualifies.** Section 3's plate row ("all cladding is inside it") and the page's first check (only the
+steps and deck pieces stand outside the plate) now hold to within `COPLANAR_SET`: three classes stand 0.02 past the
+plate's edge ("Declared stand-outs" below). That is b6's `Junction` ruling as well as gust-hall's seam, so it goes
+to both through the director before it is built.
 
 | Class | Element key | Constructor | Finish | Shape | Place and size (plate; d = in from the plate edge, negative outside; z on the datum) | Count | Contacts and joins | Coplanar, clear width and walks | Seen from |
 |---|---|---|---|---|---|---|---|---|---|
 | `kjoint` | `room.detail.base.S, .E, .N` | RoomDetail.cladding (new, Build/RoomDetail.luau), written by Systems.Room | TowerJoint (role Joint) | box strip on the kerb's face, on each base joint line a = 3 + 6k (the vjoints' lines) | 0.2 wide (JointW); d -0.02 to 0 (Kit.Detail.COPLANAR_SET proud of the kerb's face); z -10.9 to -9.52 (2,001.1, gust-hall's paving top, to the set under the kerb's top). S 40, E 40, N 16 | 96 | on the kerb's face; foot on gust-hall's paving top; head the set short of the kerb's top arris, under the vjoint's line | Joint on Stone, the set proud: no shared plane. Stands 0.02 past the plate edge (declared, as sjoint). No walk: it is on a wall face | gust-hall's floor along the south, east and north-east faces: the kerb is at a player's feet |
-| `capjoint` | `room.detail.cap.S, .N, .W, .E` | RoomDetail.cladding (new, Build/RoomDetail.luau), written by Systems.Room | TowerJoint (role Joint) | two box strips on each cap joint line a = 3 + 12k (every second base line; the steps' riser lines): one on the cap's face, one on its top | 0.2 wide. Face strip: d -0.02 to 0, z -0.98 to -0.02. Top strip: d 0.02 to 0.38, z 0 to 0.02. 20 lines a face, 4 faces | 160 | on the cap; each strip the set inside the cap's edges, so the two do not touch at the arris | Joint on Stone, the set proud. Face strips on S, E and N east stand 0.02 past the plate edge (declared); on W and N west they are inside the steps' keep-out. Top strips are 0.02 high on the cap a player steps over: no walk narrowed. Below the view glass keep-out (z 0.3 up) | the top tier and the lower floor's ledge (W, N west): the cap is the last riser; gust-hall's floor elsewhere, the cap at eye height |
+| `capjoint` | `room.detail.cap.S, .N, .W, .E` | RoomDetail.cladding (new, Build/RoomDetail.luau), written by Systems.Room | TowerJoint (role Joint) | box strip on the cap's face on each cap joint line a = 3 + 12k (every second base line; the steps' riser lines), and a second on the cap's top where a player stands over it (W, and N west of x 144) | 0.2 wide. Face strip: d -0.02 to 0, z -0.98 to -0.02; 20 lines a face, 4 faces (80). Top strip: d 0.02 to 0.38, z 0 to 0.02; W 20 lines, N 12 (x 3 to 135) (32). S, E and N east have no top strip: the cap's top is 11 over the hall's floor there and no one sees it | 112 | on the cap; each strip the set inside the cap's edges, so the two do not touch at the arris | Joint on Stone, the set proud. Face strips on S, E and N east stand 0.02 past the plate edge (declared); on W and N west they are inside the steps' keep-out. Top strips are 0.02 high on the cap a player steps over: no walk narrowed. Below the view glass keep-out (z 0.3 up) | the top tier (W, N west): the cap is the last riser, and its top is underfoot. On S, E and N east the face strips are 10 over the hall's floor, straight above the jointed courses: not within reach, kept so the cap's stones read the same on every face (48 of the 80; the trade is the user's) |
 | `bandplate` | `room.detail.band.S, .N, .W, .E` | RoomDetail.cladding (new, Build/RoomDetail.luau), written by Systems.Room | TowerAccentMetalGust (new role Fixing) | box: a square fixing plate, two on each mullion line a = 3 + 6k | 0.4 square (CladIn), d -0.02 to 0; centres 0.8 in from the band's edges: z 16.6 to 17.0 and 18.8 to 19.2. 40 lines a face; the upper plate is left out on lines 189 and 195 of S and N, where the deck piece's frame covers it (4) | 316 | on the band's face | Titanium on steel, the set proud: no shared plane. Stands 0.02 past the plate edge (declared). Clear of the deck pieces (x 186.7 to 199.5, z 18.8 up): the lower plates there are under the frame. No walk | the two bridges and gust-hall's tower landings and gallery (2.0 off the north face, x 165.7 to 186.7): the band is beside the deck; from the top tier it is 16 overhead |
 | `anose` | `room.steps.detail.W, .N` | RoomDetail.steps (new, Build/RoomDetail.luau), written by Zones.Room.Steps | TowerSteel (role Steel) | box: a nosing insert on each aisle step's tread | 0.2 wide, 0.2 to 0.4 back from the step's edge, the aisle's width less the set at each end (5.96), z the tread's top to 0.02 over it. 12 aisles, 10 steps | 120 | on its step's tread; ends the set short of the tier segments' ends | Steel on Stone, the set proud of the tread. Inside the steps' keep-out (top step's insert to z -0.98). 0.02 high across the aisle: the 6 clear is kept | walking an aisle: the line marks each of the 10 risers, stone on stone otherwise |
 | `tnose` | `room.steps.detail.W, .N, .NW` | RoomDetail.steps (new, Build/RoomDetail.luau), written by Zones.Room.Steps | TowerSteel (role Steel) | box: an edge line on each tier block's tread; on a corner block a Kit.run of two round the corner | 0.2 wide, 0.2 to 0.4 back from the riser's edge, the block's length less the set at each end, 0.02 proud. 14 segments by 5 tiers (70); 5 corner blocks, two members each (10) | 80 | on its tier's tread; the corner's two members butted by Kit.Joint | Steel on Stone, the set proud. 0.1 clear of the pads (0.5 back); the set clear of the tread joints. The walk behind the pads (1.5) is untouched | standing or sitting on a tier: the drop of 2 is marked on every tread |
@@ -344,13 +350,13 @@ are. None casts a shadow but `postcap`; all are structure but the pads' cleats a
   gust-hall's bridge, whose guard, rail, frame and boards run through it plain. They follow the bridge: if gust-hall
   adds one, ours takes its section and pitch.
 
-**Counts.** Cladding 572, steps 1,111, corridor ends 22: **1,705 parts**. Rows: Room 884 to 1,456, Room/Steps 534 to
-1,645, Portal 820 to 842; the Building 56,846 to 58,551. The place stands at 414,397 parts
+**Counts.** Cladding 524, steps 1,111, corridor ends 22: **1,657 parts**. Rows: Room 884 to 1,408, Room/Steps 534 to
+1,645, Portal 820 to 842; the Building 56,846 to 58,503. The place stands at 414,397 parts
 (`docs/DIRECTOR-HANDOFF.md`, the count after the move's turn; `docs/STATE.md` has 404,612 from 2026-11-11), so with
-this design's 882 and these 1,705 it is about 416,984 of the 750,000 cap. Seats are unchanged (870).
+this design's 882 and these 1,657 it is about 416,936 of the 750,000 cap. Seats are unchanged (870).
 
 **The trade-off, for the user.** This is the detailed option. The lean one drops the pads' cleats and board lines
-(768), leaving 937. The lintel's plates (160) are the one piece left out for distance.
+(768), leaving 889. The lintel's plates (160) are the one piece left out for distance.
 
 **Values (the design's own, for `Kit.Room.Detail`):** the proud set is `Kit.Detail.COPLANAR_SET`; joint and line
 strips are `Kit.Room.JointW` wide; a nosing line stands 0.2 back from its edge; a band plate is `Kit.Room.CladIn`
@@ -366,15 +372,18 @@ declares `sjoint`: `kjoint`, `capjoint`'s face strips on S, E and N east, and `b
 0.05 proud in place of the flat plate would need the plate's keep-out grown by 0.05 (b6's and the director's call)
 and a cylinder in `Room.PartSpec`; it is not drawn.
 
-**The seam with gust-hall** (sent to its designer, 2026-11-13):
-- `kjoint` stands on gust-hall's paving top (2,001.1) and 0.02 over its edge at the plate. A hall course, pad or
-  other piece above the paving that butts our kerb on a joint line (plate a = 3 + 6k on S, E and N from x 144)
-  stops 0.02 short of the kerb's face there, as its own `kerbfill` does at J's kerb.
+**The seam with gust-hall** (sent to its designer, 2026-11-13; its reply is recorded here):
+- `kjoint` stands on gust-hall's paving top and 0.02 over its edge at the plate. gust-hall's designer confirmed
+  the level (2,001.1 wherever the paving meets our kerb) and found one mismatch: its 16 floor courses that land on
+  our kerb (7 east, 7 south, 2 north-east; 3 wide, 2,001.1 to 2,001.2) butt the kerb's face exactly, so a joint on a
+  line a course covers would sit 0.02 inside the course's end. **Asked, not yet agreed:** gust-hall stops those 16
+  ends 0.02 short, the set its `kerbfill` keeps at J's kerb. Its designer has put this to its director; it is not in
+  gust-hall's committed table (gust-hall-66-design 117cd1a73).
 - `cheekjoint` stands 0.02 past x 144.6 and y 0, from z -8.6 up: above its paving, touching nothing of the hall.
 - `bandplate` stands 0.02 past the plate at z 16.6 to 19.2 on all four faces. The bridges' frames butt the band only
   between x 186.7 and 199.5, where the upper plates are left out; the gallery's guard on y 242 is 2.0 clear.
 - The corridor ends add nothing to the bridge's sections: guard, rail, frame and boards still run through the butt
-  plain. The clamps are at our posts only; the threshold lies on our 2.0 of boards, 0 to 0.2 out.
+  plain, and gust-hall's designer confirmed it adds no shoe, board lines, edge trim or end caps to the bridges. The clamps are at our posts only; the threshold lies on our 2.0 of boards, 0 to 0.2 out.
 
 **For the builders.** One new module, `Build/RoomDetail.luau` (`--!strict`): `cladding()` and `steps()`, pure spec
 functions over `Room.PartSpec`, built by `Room.write` into their own elements (`RoomDetailBaseS` and so on), so each

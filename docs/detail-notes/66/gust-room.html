@@ -81,7 +81,6 @@ svg text{font:11px system-ui,sans-serif;fill:var(--ink)}svg .m{fill:var(--mute)}
 <div class="tw"><table id="els"></table></div>
 <h2>14. Existing pieces that change</h2>
 <div class="tw"><table id="chg"></table></div>
-</div>
 <h2>15. Near-view detail (the build's additions)</h2>
 <p class="cap">The design is the high level and the build carries high detail (the user, 2026-11-13). Every piece above stays at its layout; these are the trims, joints and fixings a close look needs. Nothing here is built yet.</p>
 <div class="tw"><table id="dcnt"></table></div>
@@ -91,6 +90,7 @@ svg text{font:11px system-ui,sans-serif;fill:var(--ink)}svg .m{fill:var(--mute)}
 <ul id="dnot"></ul>
 <p class="cap">What the build already carries beyond the accepted page (the joins audit's pieces):</p>
 <div class="tw"><table id="dcar"></table></div>
+</div>
 <script>
 const DATA={
  "K": {
@@ -751,12 +751,12 @@ const DATA={
    "key": "room.detail.cap.S, .N, .W, .E",
    "ctor": "RoomDetail.cladding (new, Build/RoomDetail.luau), written by Systems.Room",
    "finish": "TowerJoint (role Joint)",
-   "shape": "two box strips on each cap joint line a = 3 + 12k (every second base line; the steps' riser lines): one on the cap's face, one on its top",
-   "place": "0.2 wide. Face strip: d -0.02 to 0, z -0.98 to -0.02. Top strip: d 0.02 to 0.38, z 0 to 0.02. 20 lines a face, 4 faces",
-   "n": 160,
+   "shape": "box strip on the cap's face on each cap joint line a = 3 + 12k (every second base line; the steps' riser lines), and a second on the cap's top where a player stands over it (W, and N west of x 144)",
+   "place": "0.2 wide. Face strip: d -0.02 to 0, z -0.98 to -0.02; 20 lines a face, 4 faces (80). Top strip: d 0.02 to 0.38, z 0 to 0.02; W 20 lines, N 12 (x 3 to 135) (32). S, E and N east have no top strip: the cap's top is 11 over the hall's floor there and no one sees it",
+   "n": 112,
    "contact": "on the cap; each strip the set inside the cap's edges, so the two do not touch at the arris",
    "check": "Joint on Stone, the set proud. Face strips on S, E and N east stand 0.02 past the plate edge (declared); on W and N west they are inside the steps' keep-out. Top strips are 0.02 high on the cap a player steps over: no walk narrowed. Below the view glass keep-out (z 0.3 up)",
-   "view": "the top tier and the lower floor's ledge (W, N west): the cap is the last riser; gust-hall's floor elsewhere, the cap at eye height"
+   "view": "the top tier (W, N west): the cap is the last riser, and its top is underfoot. On S, E and N east the face strips are 10 over the hall's floor, straight above the jointed courses: not within reach, kept so the cap's stones read the same on every face (48 of the 80; the trade is the user's)"
   },
   {
    "grp": "Cladding",
