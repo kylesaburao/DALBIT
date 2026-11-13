@@ -41,23 +41,22 @@ fully detailed at the level of furniture and construction detail as the moonligh
   - **Turn B** carries L3 and L4. L3 is the park runtime (5a, Luau). L4 is the Rust work: `park_plan` and the tea
     kiosk on b6's page writer and hooks, then b6's Seoul page regeneration.
   - The old garden is closed and refuses orders from turn 3 on, so retiring it before the park runtime loses no play.
-- **Turn A candidate:** `turnA-67` at b0e6e2d3c (pushed, on main aeebd6685's parent; the commits after it are
-  docs-only). It holds L1, gust-sky's two lift commits (e1d7aae8c, 10de4cf71), my 5b (b6abb4041 removal, a8cdbfdfb
-  Lifts.GARDEN gone, README and docs commits), g2's trench sizzle and ECLIPSE level, the regenerated numerics
-  (87da1a208) and the Build5o districtName fix (b0e6e2d3c: `Kit.WorldRoots.District`, since under Arrival = Gust the
-  street lobby path starts at Dalbit). 5b deletes SkyGarden.luau, SkyCeiling.luau, SkyGardenSound.luau and
-  skyceiling_test. The full suite (598 PASS), eclipse_proofs, rave_golden (SAME), the gate (ALL PASS, 3 STALE baseline
-  rows) and the folder check (empty) all pass. land.sh stops at "needs the director: show data" (the numerics).
-  The writer moves the live SkyGarden to ServerStorage as SkyGarden_Pre67 and deletes the turn-3 backups.
-- **Turn B branch:** `skygate-sky-67-turnB` (worktree k-bbq-roblox-skygate-sky-turnB, on turnA-67 b0e6e2d3c;
-  rebased once turn A lands): eb779684a SwapStamp, b95e403e1 Build5o.swap stamps the new root (context, district),
-  ca43e1c93 the moonlight-writer sentence (director-approved). sky-rain's focused suites pass (23 of 23).
+- **Turn A is live in MOONLIGHT** (2026-11-13). It landed at main 5bd096d22, and the sums landed at 0dd53567c (Building
+  56,019 / 209133799; context 22,187 / 26196819, with no SkyGarden row and OwnTower 1823). The moonlight-writer
+  grafted the Building's changed chunks from a full kit, since a section rebuilt alone lands unturned on the moved frame,
+  then swapped the context whole. Workspace 397,970 parts. Play smoke: 5 of 5 PASS, from server reads.
+  - The old garden on 181 is gone and floor 181 is the closed sky storey.
+  - `Kit.SkyGarden` and `Kit.WorldRoots` are on main.
+  - `Kit.Lifts.GARDEN` is gone.
+- **Turn B branch:** `skygate-sky-67-turnB` (worktree k-bbq-roblox-skygate-sky-turnB, on main): 55c04909b SwapStamp,
+  2e24a24f7 Build5o.swap stamps the new root (context, district), a09031c37 the moonlight-writer sentence
+  (director-approved); b5's chain fe0944319, 44634e1a1 sits on it. sky-rain's focused suites pass (23 of 23).
   **Landing rule:** these three land in one landing with b5's SeoulFingerprint skip (57ef7948c, and seoul_core's
   stand-in fcdc1de2b on top), and the turn's swap runs only after it. Stamping without the skip makes every later
   district graft refuse with "the section DalbitDistrict is itself the unit". Next pass, with b5: a Sky Garden graft
   stamps DalbitContext.SkyGarden instead of DalbitContext; after turn A no SkyGarden model is built, so check whether
   that route still exists. Nit for the next pass: Build5o's inline SwapStamp require beside `kit()`.
-- **Branches** (all local, none landed):
+- **Branches before turn A** (turnA-67 superseded them; removed at the clean-up):
   - `skygate-sky-67-readers` (4efa5c290; worktree k-bbq-roblox-skygate-sky): L1.
     - It adds `Kit.SkyGarden = { Name = { ko, en }, Model }`, defined just above `Kit.Lifts`.
     - SkyGarden.luau:408's jeongja title, `garden.Name`, `Build5o.rootNames` and `Floors["181"]`'s ko, en and lobby
