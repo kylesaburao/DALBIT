@@ -28,7 +28,8 @@
 --   Crowd       RadiusStuds, StaggerSeconds
 --   KeyLock     Enabled, MakeupDb, WindowSize (an Enum.AudioWindowSize name, the same on both decks)
 --   Audio       HallZone (the Kit.Sound.Playlists zone the mix replaces), FilterQ, FilterTypes (Enum.AudioFilterType names),
---               EqMid (the equalizer's mid band, Hz), HeadphoneLevel (the default PHONES level, 0..1)
+--               EqMid (the equalizer's mid band, Hz), HeadphoneLevel (the HEADPHONE LEVEL knob's start and
+--               top), PhonesShare (PHONES at the knob's top as a share of the deck's hall path level, DeckMath.phonesGain)
 --   Lights      the hall lights' numbers (HallPulseRules, HallPulse): gate, level smoothing, pulse height and decay, lift envelope, brightness shares
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixConfig. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_names.luau, deck_math.luau and mix_audio_rules.luau.
 local MixNames = require("./MixNames")
@@ -132,6 +133,7 @@ export type MixConfig = {
 		FilterTypes: { Lowpass: string, Highpass: string },
 		EqMid: { Min: number, Max: number },
 		HeadphoneLevel: number,
+		PhonesShare: number,
 	},
 	Lights: {
 		GateRadius: number,
@@ -353,7 +355,10 @@ local MixConfig: MixConfig = {
 		FilterQ = 0.707, -- proposal: a flat-passband filter (Butterworth)
 		FilterTypes = table.freeze({ Lowpass = "Lowpass12dB", Highpass = "Highpass12dB" }), -- proposal: a 12 dB slope
 		EqMid = table.freeze({ Min = 400, Max = 4000 }), -- proposal: the mid band between the low and high shelves
-		HeadphoneLevel = 1, -- PHONES starts at full level when the DJ turns it on
+		HeadphoneLevel = 1, -- the HEADPHONE LEVEL knob's top, where it starts when the DJ turns PHONES on
+		-- PHONES at the knob's top is the deck's hall path level (brief 61 item 194.2: the cue and the hall copy add at the
+		-- device, so a hotter cue takes a HEADPHONE mix over full scale)
+		PhonesShare = 1,
 	}),
 	Lights = table.freeze({
 		GateRadius = 120, -- studs from DJ_FRONT
