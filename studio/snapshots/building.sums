@@ -2,7 +2,7 @@ Core count 1554 checksum 996232279
 EastWing count 150 checksum 333893848
 EastWing/Dining count 5727 checksum 692816623
 EastWing/Dining/Props count 805 checksum 254084837
-Envelope count 816 checksum 234191065
+Envelope count 336 checksum 921317746
 Lighting count 11 checksum 533952514
 Lower count 332 checksum 327942811
 Lower/Bar count 551 checksum 298226448
@@ -44,12 +44,14 @@ Main/Lounge count 61 checksum 636312627
 Main/Restrooms count 173 checksum 838154753
 Main/Stair count 54 checksum 656109721
 Main/Water count 2 checksum 605814579
-Portal count 804 checksum 63705471
-Portal/Garden count 864 checksum 807975869
+Portal count 842 checksum 799386799
+Portal/Garden count 848 checksum 346270144
 Portal/Lawn count 342 checksum 766401330
 Portal/Terrace count 2194 checksum 895567256
 Portal/Terrace/Props count 466 checksum 51540771
+Room count 1408 checksum 153468151
+Room/Steps count 1645 checksum 427478368
 Sound count 751 checksum 752368509
 Stair count 56 checksum 656255950
-Structure count 443 checksum 967227558
-(total) count 56019 checksum 209133799
+Structure count 387 checksum 314928148
+(total) count 58558 checksum 461340516
