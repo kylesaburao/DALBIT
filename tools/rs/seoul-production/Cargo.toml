@@ -19,8 +19,11 @@ cache = { path = "../cache" }
 
 [dev-dependencies]
 common = { path = "../common" }
+kit = { path = "../kit" }
+luaupage = { path = "../luaupage" }
 pysource = { path = "../pysource" }
 seoul-roof = { path = "../seoul-roof" }
+seoul-roofshell = { path = "../seoul-roofshell" }
 serde_json.workspace = true
 
 [lints]

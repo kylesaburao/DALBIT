@@ -572,9 +572,12 @@ dependencies = [
  "geom",
  "graph",
  "keepout",
+ "kit",
+ "luaupage",
  "pysource",
  "seoul-core",
  "seoul-roof",
+ "seoul-roofshell",
  "serde",
  "serde_json",
 ]

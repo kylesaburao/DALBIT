@@ -31,7 +31,7 @@ fn add(p: Vec3, q: Vec3, k: f64) -> Vec3 {
 }
 
 /// A member's frame as `_axes` turns it: (yaw, pitch, length, along, across, up). An error for a plumb member.
-fn member_axes(a: Vec3, b: Vec3) -> Result<(f64, f64, f64, Vec3, Vec3, Vec3), ProductionError> {
+pub(crate) fn member_axes(a: Vec3, b: Vec3) -> Result<(f64, f64, f64, Vec3, Vec3, Vec3), ProductionError> {
     let (dx, dy, dz) = (b.x - a.x, b.y - a.y, b.z - a.z);
     let run = hypot(dx, dy);
     if run <= 0.0 {
