@@ -8,7 +8,8 @@
 --   MixLineProbe.presence(world, say, where) -> (Player, zone) -> boolean   whether a player's character (its PrimaryPart) is in
 --       a venue's music zone (a Kit.Sound.Rooms zone: the hall's is MixConfig.Audio.HallZone), by MixPresence over the rooms the
 --       Building's MusicRooms carries (reached from world, the Workspace, by where.path; its Zone_<zone> references' Floor, Rest
---       and Room<i> rects and its FloorLow and FloorHigh, by where.names) and RoomAt's room test (where.inside), inside the
+--       and rooms, read by RoomAt.rooms (where.rooms) from their Room<i> and RoomSize<i> attributes, and its FloorLow and
+--       FloorHigh, by where.names) and RoomAt's room test (where.inside), inside the
 --       Building's box (where.box). The rooms are read once, here. No character: not in. Without MusicRooms or any zone in it,
 --       every player counts as in every zone (said once); a zone it doesn't carry counts every player in (said once per zone)
 -- Types: Handed, Playlists, RoomNames, Where. ModuleScript at ServerScriptService.DalbitMix.MixLineProbe. Tested through
@@ -25,14 +26,21 @@ export type RoomNames = {
 	Floor: string,
 	Rest: string,
 	RoomPrefix: string,
+	RoomSizePrefix: string,
 	FloorLow: string,
 	FloorHigh: string,
 	Floors: { Main: string, Lower: string },
 }
--- where presence looks: RoomAt's room test, the Building's box (MixPresence.building), the names from the Workspace down to
--- the Building's MusicRooms (PlaceNames.Root, PlaceNames.Building, BuildNames.Sound.Folder, BuildNames.Templates.MusicRooms)
--- and the MusicRooms names
-export type Where = { inside: MixPresence.Inside, box: MixPresence.Box, path: { string }, names: RoomNames }
+-- where presence looks: RoomAt's room test and its reader of a zone's rooms, the Building's box (MixPresence.building), the
+-- names from the Workspace down to the Building's MusicRooms (PlaceNames.Root, PlaceNames.Building, BuildNames.Sound.Folder,
+-- BuildNames.Templates.MusicRooms) and the MusicRooms names
+export type Where = {
+	inside: MixPresence.Inside,
+	rooms: MixPresence.ReadRooms,
+	box: MixPresence.Box,
+	path: { string },
+	names: RoomNames,
+}
 
 local MODULE = "DalbitMix.MixLineProbe: "
 local HAND, RELEASE = "hand", "release"
@@ -89,17 +97,15 @@ function MixLineProbe.playlists(
 end
 
 -- the rooms the MusicRooms instance carries, nil when it is missing or carries no zone
-local function roomsOf(music: Instance, names: RoomNames, box: MixPresence.Box): MixPresence.Rooms?
+local function roomsOf(music: Instance, where: Where): MixPresence.Rooms?
+	local names, box = where.names, where.box
 	local zones: { MixPresence.Zone } = {}
 	for _, ref in music:GetChildren() do
 		local prefix = names.ZonePrefix
 		if ref:IsA("ObjectValue") and #ref.Name > #prefix and string.sub(ref.Name, 1, #prefix) == prefix then
-			local rooms: { Rect } = {}
-			local room = ref:GetAttribute(names.RoomPrefix .. #rooms + 1)
-			while room ~= nil do
-				table.insert(rooms, room :: Rect)
-				room = ref:GetAttribute(names.RoomPrefix .. #rooms + 1)
-			end
+			local rooms = where.rooms(function(attr: string): unknown
+				return ref:GetAttribute(attr)
+			end, names.RoomPrefix, names.RoomSizePrefix)
 			table.insert(zones, {
 				name = string.sub(ref.Name, #prefix + 1),
 				floor = tostring(ref:GetAttribute(names.Floor)),
@@ -128,7 +134,7 @@ function MixLineProbe.presence(
 	for _, name in where.path do
 		music = if music ~= nil then music:FindFirstChild(name) else nil
 	end
-	local rooms = if music ~= nil then roomsOf(music, where.names, where.box) else nil
+	local rooms = if music ~= nil then roomsOf(music, where) else nil
 	if rooms == nil then
 		say(
 			"presence",
