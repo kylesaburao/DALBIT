@@ -215,8 +215,9 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
   are currently not handled to connect"; balconies that "look like forced additions rather than natural integration to
   the gust facade"): a design resolves every join it draws (angled meets mitred, crossings as one designed piece, ends
   stopping at a border or kerb, borders closed), and an addition to an existing or accepted piece follows that piece's
-  own grid and language (openings on its bay lines, guards and rails carried by its members). Every Fable design's
-  judge round checks both.
+  own grid and language (openings on its bay lines, guards and rails carried by its members). A design table emits
+  stacked and butted pieces from rounded shared edges, never rounded centres and sizes, so meets are exact (gust-hall,
+  2026-11-13: rounded centres overlapped two column bands by 0.0001). Every Fable design's judge round checks all three.
 - **Joints and z-fighting:** the "Joints" and "No z-fighting" process rules
   in [`BUILDER.md`](../BUILDER.md). The gate is in [gates.md](gates.md).
 
