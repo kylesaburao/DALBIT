@@ -11,3 +11,4 @@
 {"id":"sky-rain:11","writer":"sky-rain","seq":11,"t":"2026-11-13T17:51:04.318Z","task":"sky-rain:spec-sync","kind":"step","stage":"landed c7718cd8d; worktree removed","n":5,"total":5}
 {"id":"sky-rain:12","writer":"sky-rain","seq":12,"t":"2026-11-13T17:51:16.949Z","task":"sky-rain:spec-sync","kind":"done","result":"pass","sha":"c7718cd8d"}
 {"id":"sky-rain:13","writer":"sky-rain","seq":13,"t":"2026-11-13T17:53:14.259Z","task":"sky-rain:cand-r2","kind":"step","stage":"pushed sky-rain-turn at 45b04a3d6; gate ALL PASS, 176/176 suites; handing back","n":5,"total":5}
+{"id":"sky-rain:14","writer":"sky-rain","seq":14,"t":"2026-11-13T17:53:48.799Z","task":"sky-rain:cand-r2","kind":"done","result":"pass","sha":"45b04a3d6"}
