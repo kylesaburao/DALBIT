@@ -500,7 +500,7 @@ local function steer(sv, npc, from, wp, index, goal, reach, through, base)
 		local feet = NpcSense.feetOf(npc)
 		sv.left, sv.right = NpcSense.probe(feet, -across, cfg, M), NpcSense.probe(feet, across, cfg, M)
 		budget -= 2
-		sv.crowd = NpcManners.inZone(NpcSense.crowdZones(M), pos.X, pos.Y, pos.Z) ~= nil
+		sv.crowd = NpcSense.crowdAt(M, pos) ~= nil
 		if sv.crowd then
 			NpcWalk.count("crowd", npc.group)
 		end

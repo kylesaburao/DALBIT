@@ -1,7 +1,8 @@
 -- ECLIPSE's dance pit and its dancing spots (phases 6e and 6a), shared by every NPC script that dances there
 -- (ClubLife's dancers, the house's club customers), so they reserve the same spots by the same keys in Claims. Pure
--- Luau: no Roblox API; the caller passes Plan, a plan-to-world mapping (Kit.world) and its values (SpotInset,
--- SpotSpacing: Kit.ClubLife's), so the offline tests drive it.
+-- Luau: no Roblox API; the caller passes Plan, a plan-to-world mapping (the pit is on the Building: the house's callers
+-- pass the building frame's, LifeGeo.world) and its values (SpotInset, SpotSpacing: Kit.ClubLife's), so the offline
+-- tests drive it.
 --
 -- The pit is DANCE, PIT_DEPTH under the lower floor; its floor is DANCE inside its DANCE_STEP-wide step. The spots are
 -- on a SpotSpacing grid from the pit's centre, inside the floor's oval SpotInset in from its edges: column by column

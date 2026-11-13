@@ -234,7 +234,8 @@ local function refreshDesk()
 	else
 		local d = Plan.HOST_DESK
 		at.Parent = workspace.Terrain
-		at.WorldPosition = Kit.world((d[1] + d[3]) / 2, (d[2] + d[4]) / 2, Plan.Z_MAIN + Plan.COUNTER_Z)
+		at.WorldPosition =
+			BuildingFrame.toWorld(Kit.Building, (d[1] + d[3]) / 2, (d[2] + d[4]) / 2, Plan.Z_MAIN + Plan.COUNTER_Z)
 	end
 	at:AddTag(P.DeskTag)
 	deskPrompt(at)
@@ -288,7 +289,7 @@ end
 -- a room's grill keys: those whose grill stands in its plan rect on the lower floor
 local function roomTables(room): { string }
 	local m, out = M(), {}
-	local lo, hi = Kit.world(0, 0, P.RoomFloor[1]).Y, Kit.world(0, 0, P.RoomFloor[2]).Y
+	local lo, hi = Kit.Building.y0 + P.RoomFloor[1], Kit.Building.y0 + P.RoomFloor[2] -- world heights on the frame
 	for _, key in tableKeys() do
 		local part = m.Tables.partOf(key)
 		if part then
@@ -595,9 +596,10 @@ local function building(): Instance?
 	return dalbit and dalbit:FindFirstChild("Building")
 end
 
--- the world direction from a room to its corridor, and the face of part looking most that way
+-- the world direction from a room to its corridor (a plan direction through the building frame), and the face of part
+-- looking most that way
 local function outOf(room): Vector3
-	return Kit.world(room.out[1], room.out[2], 0) - Kit.world(0, 0, 0)
+	return BuildingFrame.toWorldVector(Kit.Building, room.out[1], room.out[2], 0)
 end
 local function faceToward(part: BasePart, dir: Vector3): Enum.NormalId
 	local best, bestDot = Enum.NormalId.Front, -math.huge

@@ -294,7 +294,7 @@ function NpcParty.follow(
 		local sensed = now >= senseAt
 		if sensed then
 			senseAt = now + M.SenseTick
-			if NpcManners.inZone(NpcSense.crowdZones(M), pos.X, pos.Y, pos.Z) then
+			if NpcSense.crowdAt(M, pos) ~= nil then
 				WalkStats.count("crowd", npc.group)
 				return End.Released, movedAt
 			end

@@ -1,7 +1,8 @@
 --!strict
 -- The ECLIPSE VIP booths' hold (brief 61 item 32; rules in ReplicatedStorage.DalbitNpcs.VipBooth, values in
 -- Kit.VipBooths). A booth with nobody seated in it is held while at least one VIP holder (a Player whose
--- Kit.VipBooths.VipAttribute is true) is in ECLIPSE (Kit.clubBox). While a booth is held:
+-- Kit.VipBooths.VipAttribute is true) is in ECLIPSE (Kit.clubPlate: a plate box, the player's root taken into the
+-- plate through the building frame, Kit.Building). While a booth is held:
 --   - its seats are claimed in Claims with one player hold (HostRules.hold), so NPC parties skip the booth (SeatGroups
 --     counts a player hold as taken but not an NPC party's) while SeatPrompts still shows the Sit prompt;
 --   - each of its Seats carries the attribute Kit.VipBooths.HeldAttribute (true), which SeatPrompts checks on a press
@@ -21,6 +22,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Kit = require(ServerStorage.DalbitBuild.Kit)
+local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame)
 local DalbitNpcs = script.Parent
 local Claims = require(DalbitNpcs.Claims)
 local HostRules = require(DalbitNpcs.HostRules)
@@ -41,11 +43,12 @@ local boothOf: { [Seat]: Booth } = {}
 local watches: { [Seat]: Scope.Scope } = {} -- a registered seat's property watches
 local vipInClub = false
 
-local function toPoint(v: Vector3): VipBooth.Point
-	return { X = v.X, Y = v.Y, Z = v.Z }
+-- a world point in the plate's terms (plan x, y, z), as the club's plate box is
+local function toPlate(v: Vector3): VipBooth.Point
+	local x, y, z = BuildingFrame.toPlate(Kit.Building, v)
+	return { X = x, Y = y, Z = z }
 end
-local clubMin, clubMax = Kit.clubBox()
-local boxMin, boxMax = toPoint(clubMin), toPoint(clubMax)
+local boxMin, boxMax = Kit.clubPlate()
 
 -- the booth chunk a seat is in (the nearest ancestor named with the prefix), or nil
 local function chunkOf(seat: Instance): Instance?
@@ -171,7 +174,7 @@ local function scan(): boolean
 		local root = if player.Character ~= nil then player.Character:FindFirstChild(Kit.Food.Hand.Root) else nil
 		local inClub = root ~= nil
 			and root:IsA("BasePart")
-			and VipBooth.inBox(toPoint((root :: BasePart).Position), boxMin, boxMax)
+			and VipBooth.inBox(toPlate((root :: BasePart).Position), boxMin, boxMax)
 		table.insert(people, { vip = isVip(player), inClub = inClub })
 	end
 	return VipBooth.vipInClub(people)

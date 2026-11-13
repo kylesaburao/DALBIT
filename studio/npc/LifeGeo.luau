@@ -1,27 +1,36 @@
 --!strict
 -- The house life's geometry (6b3-L, the Life split): plan coordinates of world points and directions on the Building
--- (the building frame, Kit.Building), boxes, an instance by its dotted path, and a standing place snapped onto the
--- floor under it. Owns nothing: the floor snap reads LifeState.cfg (the house's floor exclusions), so it is called
--- only after LifeSetup.init.
+-- (the building frame, Kit.Building) and the world points of plan points, plate boxes, an instance by its dotted path,
+-- a standing place snapped onto the floor under it, and the floor a world height is on. Owns nothing: the floor snap
+-- reads LifeState.cfg (the house's floor exclusions), so it is called only after LifeSetup.init.
 --
 --   LifeGeo.planOf(v) -> x, y, z           -- plan coordinates of a world point on the Building (BuildingFrame.toPlate)
 --   LifeGeo.planVector(v) -> x, y, z       -- plan components of a world direction (BuildingFrame.worldVectorToPlate)
+--   LifeGeo.world(x, y, z) -> Vector3      -- a plan point on the Building as a world point (BuildingFrame.toWorld)
 --   LifeGeo.flat(p) -> Vector3             -- p on the horizontal plane (Y 0)
---   LifeGeo.box(x0, y0, z0, x1, y1, z1)    -- a plan box's world min and max corners
---   LifeGeo.within(p, lo, hi) -> boolean   -- p inside the world box lo..hi
+--   LifeGeo.box(x0, y0, z0, x1, y1, z1)    -- a plan box on the Building as its plate min and max corners ({ X, Y, Z }:
+--                                          -- plan x, y and z, as Kit.clubPlate's)
+--   LifeGeo.within(p, lo, hi) -> boolean   -- world point p inside the plate box lo..hi (p taken into the plate)
 --   LifeGeo.find(root, path)               -- an instance under root by a dotted path ("Core.CoreMain.LiftLobby"), or nil
 --   LifeGeo.SNAP_ABOVE                     -- how far above a place the floor is looked for (half an avatar)
 --   LifeGeo.snap(v)                        -- the floor point under v (NpcWalk.floorUnder from SNAP_ABOVE), else v
---   LifeGeo.floorPoint(p, floor)           -- plan point p on Kit.Lifts floor `floor`, snapped
---   LifeGeo.floorAt(p) -> string?          -- the Kit.Lifts floor nearest a world point's height
--- Kit values: Kit.world, Kit.Building, Kit.Lifts.Floors; Plan.AVATAR_H.
+--   LifeGeo.floorWorld(x, y, floor)        -- plan point x, y on Kit.Lifts floor `floor` as a world point, unsnapped: a
+--                                          -- Building floor's (Kit.Lifts.BuildingFloors) through the building frame,
+--                                          -- the site's floors' (the street, the Sky Garden) by Kit.world
+--   LifeGeo.floorPoint(p, floor)           -- plan point p on Kit.Lifts floor `floor` (floorWorld), snapped
+--   LifeGeo.floorAt(p, levels?) -> string? -- the floor whose world height (Kit.Npc.FloorLevels, or levels: a subset of
+--                                          -- it) is nearest world point p's height (HouseRules.floorAt)
+--   LifeGeo.floorNear(p, band) -> string?  -- floorAt's floor when p's height lies within band of it, else nil
+--                                          -- (HouseRules.floorNear)
+-- Kit values: Kit.world, Kit.Building, Kit.Lifts (Floors, BuildingFloors), Kit.Npc.FloorLevels; Plan.AVATAR_H.
 -- Mirror of studio/npc/LifeGeo.luau in the project folder.
 local DalbitNpcs = script.Parent
 local D = require(DalbitNpcs.LifeDeps) :: any
 local S = require(DalbitNpcs.LifeState) :: any
 
 local Kit, Plan, NpcWalk, HouseRules, BuildingFrame = D.Kit, D.Plan, D.NpcWalk, D.HouseRules, D.BuildingFrame
-local FLOORS = Kit.Lifts.Floors
+local FLOORS, BUILDING_FLOORS = Kit.Lifts.Floors, Kit.Lifts.BuildingFloors
+local LEVELS = Kit.Npc.FloorLevels
 
 local LifeGeo = {}
 
@@ -34,17 +43,26 @@ local function planVector(v: Vector3): (number, number, number)
 	return BuildingFrame.worldVectorToPlate(Kit.Building, v.X, v.Y, v.Z)
 end
 
+local function world(x: number, y: number, z: number): Vector3
+	return BuildingFrame.toWorld(Kit.Building, x, y, z)
+end
+
 local function flat(p: any): any
 	return Vector3.new(p.X, 0, p.Z)
 end
 
-local function box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): (any, any)
-	local a, b = Kit.world(x0, y0, z0), Kit.world(x1, y1, z1)
-	return a:Min(b), a:Max(b)
+-- a plate box's corner: plan x, y and z
+export type Corner = { X: number, Y: number, Z: number }
+
+local function box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): (Corner, Corner)
+	local lo = { X = math.min(x0, x1), Y = math.min(y0, y1), Z = math.min(z0, z1) }
+	local hi = { X = math.max(x0, x1), Y = math.max(y0, y1), Z = math.max(z0, z1) }
+	return lo, hi
 end
 
-local function within(p: any, lo: any, hi: any): boolean
-	return p.X >= lo.X and p.X <= hi.X and p.Y >= lo.Y and p.Y <= hi.Y and p.Z >= lo.Z and p.Z <= hi.Z
+local function within(p: Vector3, lo: Corner, hi: Corner): boolean
+	local x, y, z = planOf(p)
+	return x >= lo.X and x <= hi.X and y >= lo.Y and y <= hi.Y and z >= lo.Z and z <= hi.Z
 end
 
 -- an instance under root by a dotted path ("Core.CoreMain.LiftLobby"), or nil
@@ -63,25 +81,36 @@ local function snap(v: any): any
 	return NpcWalk.floorUnder(v, SNAP_ABOVE, S.cfg) or v
 end
 
-local function floorPoint(p: { number }, floor: string): any
-	return snap(Kit.world(p[1], p[2], FLOORS[floor].z))
+local function floorWorld(x: number, y: number, floor: string): Vector3
+	local z = FLOORS[floor].z
+	return if BUILDING_FLOORS[floor] then world(x, y, z) else Kit.world(x, y, z)
 end
 
--- the Kit.Lifts floor nearest a world point's height
-local function floorAt(p: any): string?
-	local _, _, z = planOf(p)
-	return HouseRules.floorAt(z, FLOORS)
+local function floorPoint(p: { number }, floor: string): any
+	return snap(floorWorld(p[1], p[2], floor))
+end
+
+-- the floor whose world height is nearest a world point's (each floor's level in its own frame: Kit.Npc.FloorLevels)
+local function floorAt(p: Vector3, levels: { [string]: { z: number } }?): string?
+	return HouseRules.floorAt(p.Y, levels or LEVELS)
+end
+
+local function floorNear(p: Vector3, band: number): string?
+	return HouseRules.floorNear(p.Y, LEVELS, band)
 end
 
 LifeGeo.planOf = planOf
 LifeGeo.planVector = planVector
+LifeGeo.world = world
 LifeGeo.flat = flat
 LifeGeo.box = box
 LifeGeo.within = within
 LifeGeo.find = find
 LifeGeo.SNAP_ABOVE = SNAP_ABOVE
 LifeGeo.snap = snap
+LifeGeo.floorWorld = floorWorld
 LifeGeo.floorPoint = floorPoint
 LifeGeo.floorAt = floorAt
+LifeGeo.floorNear = floorNear
 
 return LifeGeo

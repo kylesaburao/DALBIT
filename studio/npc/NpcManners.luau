@@ -27,8 +27,10 @@
 --   NpcManners.steer(lane, side, lo, hi) -- the lateral target: lane + side inside lo..hi (the body's band); when the
 --                                     -- band cut off more than half of a sidestep, it is blocked: the path's line (0)
 --                                     -- and true, so the walker follows its plain path
---   NpcManners.inZone(zones, x, y, z) -- the name of the first crowd zone (each { name, min, max }, points with X, Y, Z)
---                                     -- holding the point, or nil
+--   NpcManners.inZone(zones, at, plate) -- the name of the first crowd zone (each { name, building, min, max }, corners
+--                                     -- with X, Y, Z) holding the point, or nil: a building zone's plate box holds the
+--                                     -- point's plate terms (plate: plan x, y, z), any other's world box its world
+--                                     -- point (at)
 --
 -- avoid's rules (outside crowd mode), for the bodies ahead (forward of the walker, within Look) whose lateral distance
 -- is under Pass (two bodies and a passing gap: their shoulders would touch):
@@ -58,7 +60,14 @@ function NpcManners.buffer(width: number, M, body: number?): number
 	return math.min(M.WallBuffer, math.max(0, width / 2 - r))
 end
 
-function NpcManners.band(s: number, left: number?, right: number?, M, buffered: boolean, body: number?): (number, number)
+function NpcManners.band(
+	s: number,
+	left: number?,
+	right: number?,
+	M,
+	buffered: boolean,
+	body: number?
+): (number, number)
 	local r = body or M.Body
 	local wl = if left then s - left else nil
 	local wr = if right then s + right else nil
@@ -115,7 +124,12 @@ function NpcManners.avoid(me, others, M, crowd: boolean?)
 		local along = vx * me.dx + vz * me.dz
 		if fwd <= 0 then
 			-- a carrier coming up from behind on the walker's line: step right, it passes on the left
-			if o.carry and not me.carry and fwd > -M.Look and math.abs(lat) < M.Pass and ospeed >= M.Moving
+			if
+				o.carry
+				and not me.carry
+				and fwd > -M.Look
+				and math.abs(lat) < M.Pass
+				and ospeed >= M.Moving
 				and along > M.Cone * ospeed
 			then
 				take(-fwd, lat + M.Pass, "yield")
@@ -161,10 +175,14 @@ function NpcManners.steer(lane: number, side: number, lo: number, hi: number): (
 	return t, false
 end
 
-function NpcManners.inZone(zones, x: number, y: number, z: number): string?
+-- a point with X, Y and Z: a world point, or a plate point (plan x, y, z)
+export type Point = { X: number, Y: number, Z: number }
+
+function NpcManners.inZone(zones, at: Point, plate: Point): string?
 	for _, zone in zones do
 		local a, b = zone.min, zone.max
-		if a and b and x >= a.X and x <= b.X and y >= a.Y and y <= b.Y and z >= a.Z and z <= b.Z then
+		local p = if zone.building == true then plate else at
+		if a and b and p.X >= a.X and p.X <= b.X and p.Y >= a.Y and p.Y <= b.Y and p.Z >= a.Z and p.Z <= b.Z then
 			return zone.name
 		end
 	end
