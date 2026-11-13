@@ -1,12 +1,18 @@
 -- Offline tests for the frame a body's clearance box stands square to (NpcCast.turnWith, the rule under turnAt, bodyBox
 -- and clear): the Building's frame on its floors, unturned elsewhere, and exactly unturned at the identity frame. A
 -- room check against a wall turned by a frame gives the verdict the same check gives against the unturned wall at the
--- identity frame. Run from the repo root:
---     luau studio/npc/tests/castturn.luau
+-- identity frame. And Kit.Npc.StandFrame (the real Kit) covers the Building's floors alone. Kit comes in as source text
+-- with the stubs' host (kitload.luau loads it). Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/npc/tests/castturn.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below
--- are the tests' own (not Kit's). The box is turned as bodyBox turns it, CFrame.new(middle) * CFrame.Angles(0, turn,
--- 0), whose X axis is world (cos turn, 0, -sin turn) and Z axis (sin turn, 0, cos turn) (a turn about +Y); the wall
--- stands on the frame through BuildingFrame's own conversions, so a wrong sign or a missing turn shows.
+-- are the tests' own (not Kit's), apart from the last test's, which reads Kit. The box is turned as bodyBox turns it, CFrame.new(middle) *
+-- CFrame.Angles(0, turn, 0), whose X axis is world (cos turn, 0, -sin turn) and Z axis (sin turn, 0, cos turn) (a turn
+-- about +Y); the wall stands on the frame through BuildingFrame's own conversions, so a wrong sign or a missing turn
+-- shows.
+local kitSrc, stubsHostSrc = ...
+assert(kitSrc ~= nil and stubsHostSrc ~= nil, "pass Kit's source and studio/npc/tests/kit.luau's (see the header)")
+local KitLoad = require("./kitload")
+local Kit = KitLoad.load(kitSrc, stubsHostSrc, require("../../build/Plan"))
 local BuildingFrame = require("../../build/BuildingFrame")
 local NpcCast = require("../NpcCast")
 
@@ -158,6 +164,18 @@ test("the gap past the half-side the turned box clears is blocked unturned, or t
 	eq(reaches(p, SIDE, turn, TURNED, wallX), false, "the box turned by the frame")
 	eq(reaches(p, SIDE, 0, TURNED, wallX), true, "the box unturned (world axes)")
 	eq(reaches(p, SIDE, -turn, TURNED, wallX), true, "the box turned against the frame")
+end)
+
+-- ---------------------------------------------------------------- Kit.Npc.StandFrame
+test("Kit.Npc.StandFrame: the building frame over the Building's floors alone, the club's the same", function()
+	local sf = Kit.Npc.StandFrame
+	eq(sf.Frame, Kit.Building, "StandFrame.Frame is Kit.Building")
+	eq(Kit.ClubLife.StandFrame, sf, "Kit.ClubLife.StandFrame is Kit.Npc.StandFrame")
+	for key, level in Kit.Npc.FloorLevels do
+		local inBand = level.z >= sf.Low and level.z <= sf.High
+		eq(inBand, Kit.Lifts.BuildingFloors[key] == true, "floor " .. key .. " in StandFrame's band")
+	end
+	eq(sf.Plate[1] < sf.Plate[3] and sf.Plate[2] < sf.Plate[4], true, "StandFrame.Plate is a box")
 end)
 
 -- ---------------------------------------------------------------- totals
