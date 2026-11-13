@@ -116,19 +116,27 @@ in `k-bbq-roblox-gust-sky-walks` (branch `gust-sky-walks`). Ownership notes from
   of it unless the director relays a request. gust-sky keeps the updraft edges' retirement (F6, when the court's work
   lands; leave the edges as they are now) and the NPC and route side of answer 21.1's bridges;
 - studio/sky's rain carriers stay untouched (21.5's rain inside J is a dir1 builder's);
-- brief 67 resumed (skygate-sky): its reader fix lands first (SkyGarden:408's title, seat_facing, build_mock,
-  skyceiling, Build5o.rootNames), then `0cdc4e917` rebases on it and lands in 5b's turn. It must also set
-  `Kit.Lifts.Closed = {}` and fix `lifts/tests/closed.luau:80` (a Closed key that isn't a Floors key); the jeongja
-  gate is moot once 5b removes the old garden.
+- brief 67 resumed (skygate-sky): turn A carries its L1 (the readers), the held commit rebased (below) and its 5b
+  (the old garden out, so the jeongja gate is moot); the isClosed readers (Kit TELEPORT chips, LiftBanks, LiftGeometry,
+  sky/tests/teleport) stay green with Closed empty.
 
 Post-move open items (counts from MOONLIGHT's turn-3 Play unless marked):
-- Gather NoPath from about plan (163 to 175, 8) on 150 and 151, 6 to 8 lines (`LifeLeave.gather` toward the lobby wait
-  spots; TestPlace2 showed 5 to 7). Pinned: on 151 the garden lounge's south loungers (seat y 10 to 18 facing the
-  glass, front approach about y 8.5); on 150 UMBRA's back banquettes (front approach about y 7.5, between seat and
-  table). The guests stand at their seat's approach (warm start and forced seats set them there without a plan), and
-  nothing plans a walk's start off the navmesh (roomNear is a parts box test); the gate plans only arrival to target.
-- NpcWalk Stuck at plan (63, 127) on 150, 5 lines.
-- The club dancers' NoPath on 150 (TestPlace2: "Taemin NoPath", plan 200.8, 86 to 199, 178).
+- **NPC walks: the U-booths (A and C, one class; MOONLIGHT read-only Play and TestPlace2 probes, 2026-11-13).** The
+  Gather NoPaths start inside UMBRA's Booth_168 on 150 (plan 175 to 180, 7 to 8.6) toward the lower lift lobby; the
+  TestPlace2 "151" lines are guests walking down into a booth (a line prints the walker's floor, not the goal's); the
+  dancer's NoPath starts in VipBooth_190 (194.2, 86.6). Fitout.booth builds all five booths (Booth_152/168/184,
+  VipBooth_174/190); on the turned grid their insides are navmesh islands (every mouth-to-inner-seat path fails at
+  radius 1.5 to 1.0; every straight leg hits the table), and SeatGroups makes each U three straight benches, so 7 of 9
+  seats have their approach inside the island. The fix (the user, answer 27: "Slide in from the ends"; `gust-sky-walks`, code only): a
+  U's runs join at the corners into one bench, only the open-end seats are approached (from the aisle), inner seats
+  are slid to from their own party group's end, the slide is paced per seat (moved into `NpcSlide.luau`), and the
+  host's lead, warm start and ClubLifeDancer's stand-up follow the bench (the club's commit; the director gave
+  gust-sky that call site).
+- B (Stuck at plan (63, 127) on 150): closed as not reproduced in two runs; reopen if it reappears.
+- Next in the walks item (the director's, after A and C): the recurring 151 staff Stuck lines: Jungwoo at (33, 171)
+  toward the kitchen pass (both places), ServerDining/ServerFloater Post Stuck at (42.5, 102.9) and (213.8, 104.9).
+- Turn A (brief 67): `gust-sky-67-lifts` c9b394077 (the held commit rebased on skygate-sky's L1 4efa5c290, with
+  `Kit.Lifts.Closed = {}`) and d35d83147 (the lift tests stop reading GARDEN); skygate-sky stacks L1 and 5b on them.
 - HallPulse: "no hall light fixtures found under the Building", so the hall lights don't pulse; check streaming against
   the fixture lookup on the moved Building.
 - Watch for "Carry job failed" in MOONLIGHT's Play (none in 417 s on the turned building in TestPlace2).
