@@ -95,6 +95,9 @@ DalbitNpcs errors. Not observed: the release half (the NPCs' return, DjStand bac
 ended 135 s after LEAVE.
 
 **Open items (deferred by the user, 2026-11-11: "defer future bugs to documented issues"):**
+- Dancer stepOff (gust-sky's diagnosis, 2026-11-13): ClubLifeDancer.luau:265 trySeat unseats a dancer after a failed
+  slide-in without stepping it off, so it can stay boxed inside a U booth (the NoPath seen inside VipBooth_190 predates the
+  U-booth fixes 75d8898c4 and d8f09d46d). One stepOff through npc.approach closes it.
 - Release half (TestPlace3, 2026-11-12, a Sonnet playtest): PASS the release 101.5 s after LEAVE (the held deck's end
   minus the hand fade), Handed false, ShowStands cleared and the next house track in one sample, stand 3's NPC back, Set01's
   lights back to DjStand alone. Not confirmed: stage-DJ lines resuming (no drop in the window). Documented, not fixed: the
