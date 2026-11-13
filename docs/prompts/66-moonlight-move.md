@@ -255,6 +255,9 @@ dir1, which works under the main director dir-1 (the user: "The other director i
   physical build on the player safety mechanism"). Order in MOONLIGHT: after g2's read-only capture Play, before turn B.
 - 21.33 **The park lift's stop label** (gust-sky's runtime on DalbitLifts, 2026-11-13): the park stop shows "PARK" with
   the Korean "공원" on the lift's display and HUD; 151 shows "151". The user: "PARK / 공원".
+- 21.34 **The court catch until the park lift and stair exist** (F6b live at eb6e500dc caught anyone standing on the court,
+  the park benches included; the user asked, 2026-11-13): "Catch falls only": players walk the park freely and only a fall
+  from above is caught; a player who walks off the W steps onto the court stays there until the lift and stair go live.
 - 21.31 **Rain on J's glass** (sky-rain's TestPlace2 measure: GUST's storeys overhang J's facade 70 to 90 studs, so the
   vertical rule leaves J's glass dry against 21.15): "Slant with the wind": wet glass tests a ray slanted with the
   wind's lean, so glass under an overhang facing the weather gets drops; falling rain stays vertical, decided at build
