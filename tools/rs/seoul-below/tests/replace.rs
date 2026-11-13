@@ -37,13 +37,14 @@ fn m(v: f64) -> Milli {
     Milli::from_f64(v).unwrap()
 }
 
-/// The committed pages, GUST's place and its fits.
-fn setup() -> (Pages, Place, Fits, Walls) {
+/// The committed pages, GUST's place and its fits. Each test names its own scratch directory, since cargo runs
+/// them in parallel.
+fn setup(test: &str) -> (Pages, Place, Fits, Walls) {
     let repo = repo();
     let house = House::read(&Kit::load(&repo).unwrap()).unwrap();
     let walls = Walls::read(&repo, &house).unwrap();
     let halls = read(&Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE)).unwrap();
-    let mut pages = unmoved::pages(&unmoved::root(SCRATCH));
+    let mut pages = unmoved::pages(&unmoved::root(&format!("{SCRATCH}-{test}")));
     let section = pages.section_mut().unwrap().clone();
     let (p, fits) = place(&section, &Lift::new("C"), GUST, &halls[GUST], &house, &walls).unwrap();
     (pages, p, fits.unwrap(), walls)
@@ -56,7 +57,7 @@ fn section(pages: &Pages) -> &Map {
 
 #[test]
 fn at_offset_0_the_records_keep_their_bytes() {
-    let (mut pages, p, fits, walls) = setup();
+    let (mut pages, p, fits, walls) = setup("keep_bytes");
     let before = pages.texts().unwrap();
     let still = Fits {
         at: fits.was.clone(),
@@ -95,7 +96,7 @@ const MAX_SHOWN: usize = 12;
 
 #[test]
 fn at_gusts_place_the_records_move() {
-    let (mut pages, p, fits, walls) = setup();
+    let (mut pages, p, fits, walls) = setup("gust_place");
     let l = Lift::new("C");
     let slots_before: Vec<Vec<(f64, f64)>> = gust_slots(section(&pages));
     apply_replace(&mut pages.modules[0].page, &l, &p, &fits, &walls).unwrap();
@@ -191,7 +192,7 @@ fn gust_slots(s: &Map) -> Vec<Vec<(f64, f64)>> {
 
 #[test]
 fn a_splice_by_dx_dy_moves_the_lift_rows_only() {
-    let (pages, p, _, _) = setup();
+    let (pages, p, _, _) = setup("splice_rows");
     let rows = pages.decode().unwrap().rows;
     let l = Lift::new("C");
     let block = select(&rows, &l).unwrap();
