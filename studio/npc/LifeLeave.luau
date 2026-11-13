@@ -166,9 +166,16 @@ local function callLift(p: Party)
 		if not spot then
 			return { kind = Want.Stand }
 		end
-		local into = {}
-		for i, at in ticket.stepIn(k) do
-			into[i] = snap(at)
+		local read, step = pcall(ticket.stepIn, k)
+		local into: { Vector3 }? = nil
+		if read then
+			local points = {}
+			for i, at in step do
+				points[i] = snap(at)
+			end
+			into = points
+		else
+			warn("Life: party " .. p.id .. "'s step into its lift car: " .. tostring(step))
 		end
 		return {
 			kind = Want.Walk,
@@ -238,7 +245,11 @@ local function ride(p: Party, leaving: { Member }, ticket: any)
 				for _, m in leaving do
 					local npc = m.npc
 					-- its step out of the car (the ticket's stepOut), which the street walks first
-					if handOver(m, guests, ticket.stepOut(#handed + 1)) then
+					local read, out = pcall(ticket.stepOut, #handed + 1)
+					if not read then
+						warn("Life: party " .. p.id .. "'s step out at the street: " .. tostring(out))
+					end
+					if handOver(m, guests, if read then out else nil) then
 						table.insert(handed, { name = m.name, npc = npc })
 					end
 				end

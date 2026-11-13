@@ -5,8 +5,8 @@
 -- exactly unturned elsewhere (probe run over stand-ins for the Roblox API, set in each module's environment for the run).
 -- With two landing frames (the Building's and the G hall's) each point takes its own frame's turn, and the street round
 -- the hall stands unturned. Kit.Npc.StandFrames (the real Kit) lists each lift floor frame but the site's over its own
--- floors. Kit comes in as source text
--- with the stubs' host (kitload.luau loads it). Run from the repo root:
+-- floors. A lift car's straight step (NpcCast.stepClear) casts one body's box a leg, square to the G hall. Kit comes in
+-- as source text with the stubs' host (kitload.luau loads it). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/npc/tests/castturn.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below are
 -- the tests' own (not Kit's), apart from the Kit.Npc.StandFrames test's, which reads Kit. The box is turned as bodyBox
@@ -318,10 +318,21 @@ local GAME = {
 	end,
 }
 local cast = {}
+-- every box Blockcast was handed, in order, and the cast (its place in that order) that hits a wall, if any
+local casts: { { cf: any, size: any, dir: any } } = {}
+local hitAt: number? = nil
+local WALL = {
+	Instance = {
+		FindFirstAncestorWhichIsA = function()
+			return nil
+		end,
+	},
+}
 local WORKSPACE = {
 	Blockcast = function(_, cf, size, dir)
 		cast.cf, cast.size, cast.dir = cf, size, dir
-		return nil
+		table.insert(casts, { cf = cf, size = size, dir = dir })
+		return if #casts == hitAt then WALL else nil
 	end,
 	FindFirstChild = function()
 		return nil
@@ -354,11 +365,8 @@ local STUBS = {
 		end,
 	},
 }
--- probe's cast from floor point p on cfg, past the stand-ins: the box Blockcast was handed
-local HEIGHT, STEP = 5, 1 -- the tests' body: AgentHeight and StandStep
-local M = { ProbeWidth = 1.5, Probe = 6 }
-local function probeBox(p: NpcCast.Point, sf: { NpcCast.StandFrame }?)
-	local cfg: { [string]: any } = { AgentHeight = HEIGHT, StandStep = STEP, StandFrames = sf, FloorExclude = {} }
+-- fn run with the stand-ins set in each module's environment, then put back
+local function stubbed(fn: () -> ()): (boolean, any)
 	local saved = {}
 	for i, stub in STUBS do
 		local env = getfenv(stub.f)
@@ -370,8 +378,7 @@ local function probeBox(p: NpcCast.Point, sf: { NpcCast.StandFrame }?)
 			end
 		end
 	end
-	table.clear(cast)
-	local ok, err = pcall(NpcSense.probe, v3(p.X, p.Y, p.Z), v3(1, 0, 0), cfg, M)
+	local ok, err = pcall(fn)
 	for i, stub in STUBS do
 		local env = getfenv(stub.f)
 		for k in stub do
@@ -380,6 +387,17 @@ local function probeBox(p: NpcCast.Point, sf: { NpcCast.StandFrame }?)
 			end
 		end
 	end
+	return ok, err
+end
+-- probe's cast from floor point p on cfg, past the stand-ins: the box Blockcast was handed
+local HEIGHT, STEP = 5, 1 -- the tests' body: AgentHeight and StandStep
+local M = { ProbeWidth = 1.5, Probe = 6 }
+local function probeBox(p: NpcCast.Point, sf: { NpcCast.StandFrame }?)
+	local cfg: { [string]: any } = { AgentHeight = HEIGHT, StandStep = STEP, StandFrames = sf, FloorExclude = {} }
+	table.clear(cast)
+	local ok, err = stubbed(function()
+		NpcSense.probe(v3(p.X, p.Y, p.Z), v3(1, 0, 0), cfg, M)
+	end)
 	assert(ok, tostring(err))
 	assert(cast.cf ~= nil, "probe cast no box")
 	return cast.cf
@@ -422,6 +440,53 @@ test(
 )
 
 -- ---------------------------------------------------------------- totals
+-- ---------------------------------------------------------------- NpcCast.stepClear: a lift car's straight step
+-- a step out of an east lift car in the G hall (the hall's plan terms: from a cab spot through the doorway's middle on
+-- the cab's door line and the front row's middle to a front point, as Lifts.through and Lifts.front give them)
+local STEP_OUT = { { 84.1, 123 }, { 80.1, 123 }, { 74.5, 123 }, { 74.5, 126 } }
+local ROOM = 2 -- the tests' StandRoom: a body's box
+
+test("stepClear: one body's box a leg, from each leg's start along its flat way, square to the G hall", function()
+	local cfg: { [string]: any } =
+		{ AgentHeight = HEIGHT, StandStep = STEP, StandRoom = ROOM, StandFrames = twoFrames(), FloorExclude = {} }
+	local pts = {}
+	for k, q in STEP_OUT do
+		pts[k] = at(HALL, q[1], q[2], 0)
+	end
+	local points = {}
+	for k = 2, #pts do
+		points[k - 1] = v3(pts[k].X, pts[k].Y, pts[k].Z)
+	end
+	table.clear(casts)
+	hitAt = nil
+	local clear
+	local ok, err = stubbed(function()
+		clear = NpcCast.stepClear(v3(pts[1].X, pts[1].Y, pts[1].Z), points, cfg)
+	end)
+	assert(ok, tostring(err))
+	eq(clear, true, "no wall: clear")
+	eq(#casts, #points, "a cast a leg")
+	for k, c in casts do
+		middleOf(c.cf, pts[k])
+		near(c.cf.turn, BuildingFrame.yawRadians(HALL), "leg " .. k .. ": square to the hall")
+		near(c.size.X, ROOM, "leg " .. k .. ": a body's width")
+		near(c.size.Y, HEIGHT - STEP, "leg " .. k .. ": StandStep over the floor to AgentHeight")
+		near(c.dir.X, pts[k + 1].X - pts[k].X, "leg " .. k .. ": along it (x)")
+		near(c.dir.Y, 0, "leg " .. k .. ": flat")
+		near(c.dir.Z, pts[k + 1].Z - pts[k].Z, "leg " .. k .. ": along it (z)")
+	end
+	-- a wall on the second leg: not clear, and no leg past it is cast
+	table.clear(casts)
+	hitAt = 2
+	ok, err = stubbed(function()
+		clear = NpcCast.stepClear(v3(pts[1].X, pts[1].Y, pts[1].Z), points, cfg)
+	end)
+	hitAt = nil
+	assert(ok, tostring(err))
+	eq(clear, false, "a wall on leg 2")
+	eq(#casts, 2, "the cast stops at the wall")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))

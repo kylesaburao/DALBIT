@@ -25,9 +25,10 @@
 --                                -- it once, at its seat want, and its take and stand-up read it
 --   LifeWalk.walkOpts(want)      -- a want's NpcWalk.walkTo opts: its manners and its party's walk handle
 --   LifeWalk.followRoute(r, points, hops, keep) -- a route with scripted steps (FoodBus.route's hops)
---   LifeWalk.walkWant(r, want)   -- carry out a Walk want (its fields below); true when r got there. A walker standing
---                                -- in a lift car (r.carStep() gives its step out: its arrival, LifeArrive) steps out
---                                -- straight first, and a want's stepIn is walked straight into one (step)
+--   LifeWalk.walkWant(r, want)   -- carry out a Walk want (its fields below); true when r got there. A want's stepIn
+--                                -- is walked straight into a lift car (step)
+--   LifeWalk.carOut(r, want)     -- out of a lift car straight first, before any walk (r.carStep(): its arrival's,
+--                                -- LifeArrive); false when want's walk halted meanwhile
 --   LifeWalk.doorVenues(from, to) -- the venues whose swing doors a walk from `from` to `to` passes (nil within one)
 -- Kit values: Kit.Npc (DoorSettle, StandStep, NarrowVenues, AgentRadius, SpotReach, SitReach, TargetTries, RegroupWait,
 -- Tick, WalkSpeed, BlockedTime, StuckTime).
@@ -437,20 +438,50 @@ local function walkOpts(want: WantRecord): any
 end
 
 -- a straight step through a lift car's doorway (Lifts' stepOut and stepIn), where no planned path is trusted: the
--- navmesh's world-square voxels can close a 5-wide door on a turned landing. From where r stands through points to
--- goal, walked as a kept path without manners when a body's box passes every leg (NpcWalk.stepClear); nil when it does
--- not, so the caller walks its plan as before
-local function step(r: Walker, points: { any }, goal: any, reach: number, keep: (() -> boolean)?): (boolean?, string?)
+-- navmesh's world-square voxels can close a 5-wide door on a turned landing. From where r stands through points in
+-- turn, each leg its own straight walk (a kept path of the leg's two ends, without manners, so no corner is cut past a
+-- jamb), the last point reached within reach, the others within SpotReach; only when a body's box passes every leg
+-- (NpcWalk.stepClear), else nil, so the caller walks its plan as before. Its walk's result: the last leg's, or the
+-- first that did not get there
+local function step(r: Walker, points: { any }, reach: number, keep: (() -> boolean)?): (boolean?, string?)
 	local npc = r.npc
 	local feet = npc.root.Position - Vector3.new(0, rootHeight(npc), 0)
-	local way = table.clone(points)
-	if way[#way] ~= goal then
-		table.insert(way, goal)
-	end
-	if not NpcWalk.stepClear(feet, way, npc.cfg) then
+	if not NpcWalk.stepClear(feet, points, npc.cfg) then
 		return nil, nil
 	end
-	return go(r, goal, reach, nil, keep, { manners = false }, points)
+	local ok, why = true, nil
+	for i, p in points do
+		ok, why = go(r, p, if i == #points then reach else C.SpotReach, nil, keep, { manners = false }, { p })
+		if not ok then
+			break
+		end
+	end
+	return ok, why
+end
+
+-- out of a lift car straight before any walk of want (LifeWalkers.runWant): r.carStep() gives the step while r stands
+-- in one (its arrival's, LifeArrive), the walk going on from wherever it ends; false when want's walk halted meanwhile
+-- (a newer want replaced it). A step that cannot be read is warned and left out
+local function carOut(r: Walker, want: WantRecord): boolean
+	local carStep = r.carStep
+	if carStep == nil then
+		return true
+	end
+	local read, out = pcall(carStep)
+	if not read then
+		warn("Life: " .. tostring(r.name) .. "'s step out of its lift car: " .. tostring(out))
+		return true
+	end
+	if out == nil or #out == 0 then
+		return true
+	end
+	local keep = if want.halt
+		then function()
+			return r.want == (want.parent or want)
+		end
+		else nil
+	local _, why = step(r, out, C.SpotReach, keep)
+	return why ~= N.Why.Halted
 end
 
 -- a Walk want: { points (tried in order, TargetTries of them), reach, to (the venue it ends in), reset (set onto the
@@ -556,32 +587,28 @@ local function walkWant(r: Walker, want: WantRecord): boolean
 		else nil
 	local opts = walkOpts(want)
 	local path = want.path
-	-- standing in a lift car: out of it straight first, the plan going on from wherever that step ends
-	local out = if r.carStep ~= nil then r.carStep() else nil
-	if out ~= nil and #out > 0 then
-		local _, outWhy = step(r, out, out[#out], C.SpotReach, keep)
-		why = outWhy
-	end
-	if why ~= N.Why.Halted and path and want.hops and next(want.hops) then
+	if path and want.hops and next(want.hops) then
 		-- a route with scripted steps is followed first; the walk goes on from its end to the first point
 		ok, why = followRoute(r, path, want.hops, keep)
 		path = nil
 	end
-	local into = want.stepIn
+	-- into a lift car: planned to the step's first point, then straight on to the first of points (stepped: there)
+	local into, stepped = want.stepIn, false
 	if into ~= nil and why ~= N.Why.Halted then
-		-- into a lift car: planned to the step's first point, then straight on to the first of points
 		local reached, inWhy = go(r, into[1], C.SpotReach, nil, keep, opts, path)
 		path, opts = nil, alone(opts)
 		if reached then
-			local stepOk, stepWhy = step(r, table.move(into, 2, #into, 1, {}), want.points[1], want.reach, keep)
+			local way = table.move(into, 2, #into, 1, {})
+			table.insert(way, want.points[1])
+			local stepOk, stepWhy = step(r, way, want.reach, keep)
 			if stepOk ~= nil then
-				ok, why = stepOk, stepWhy
+				ok, why, stepped = stepOk, stepWhy, stepOk
 			end
 		else
 			why = inWhy
 		end
 	end
-	for k = 1, if ok or why == N.Why.Halted then 0 else math.min(#want.points, C.TargetTries) do
+	for k = 1, if stepped or why == N.Why.Halted then 0 else math.min(#want.points, C.TargetTries) do
 		ok, why = go(r, want.points[k], want.reach, want.to, keep, opts, if k == 1 then path else nil)
 		if ok or why == N.Why.Halted then
 			break
@@ -634,5 +661,6 @@ LifeWalk.benchOf = benchOf
 LifeWalk.walkOpts = walkOpts
 LifeWalk.followRoute = followRoute
 LifeWalk.walkWant = walkWant
+LifeWalk.carOut = carOut
 
 return LifeWalk

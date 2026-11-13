@@ -74,9 +74,9 @@ local function finishArrival(p: Party)
 end
 
 -- hand a guest's body to the street (its car open at the street floor): the street walks it off and removes it out of
--- sight, after its step out of the car (out: floor points, the ticket's stepOut); here the guest is done (despawn then
--- frees its claims and look, and leaves the body alone)
-local function handOver(m: Member, guests: any, out: { Vector3 }): boolean
+-- sight, after its step out of the car (out: floor points, the ticket's stepOut, or nil); here the guest is done
+-- (despawn then frees its claims and look, and leaves the body alone)
+local function handOver(m: Member, guests: any, out: { Vector3 }?): boolean
 	local npc = m.npc
 	if m.dead or not npc or not npc.model.Parent then
 		return false
