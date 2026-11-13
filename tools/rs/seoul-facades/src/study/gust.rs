@@ -12,6 +12,7 @@
 //! - `tier`: one tier's eave rings and faces (lines 767 to 812): corner screens, piers, the core panel or loggia, the
 //!   occasional bay and the leaning blades.
 //! - `junction`: the junction storey and its roof (lines 835 to 859), the collar and the seal (860 to 862).
+//! - `sites`: the html line of each drawing call, for the pieces' tags.
 //!
 //! The study's `T.accent = 'titan'` (line 751) is only ever set, never read by the geometry, so the port leaves it
 //! out.
@@ -19,6 +20,7 @@
 mod block;
 mod blocks;
 mod junction;
+pub mod sites;
 mod tier;
 
 use super::Tower;

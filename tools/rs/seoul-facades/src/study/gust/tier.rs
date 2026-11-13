@@ -3,6 +3,7 @@
 //! and the bronze blades leaning one way, the next tier the other.
 
 use super::blocks::Block;
+use super::sites::tier as sites;
 use super::{EAVE_LIFT_LEN, HALVE, NO_TURN, at, face_box, turned_box};
 use crate::Result;
 use crate::names::Mat;
@@ -90,27 +91,6 @@ const SPACING: [f64; 4] = [0.72, 1.0, 1.0, 1.5];
 const BLADE_MARGIN: f64 = 2.0;
 const BLADE_DEPTH_LESS: f64 = 3.0;
 
-/// The tier's sites: the html line of each drawing call.
-const SITE_EAVE: u32 = 770;
-const SITE_EAVE_LINE: u32 = 771;
-const SITE_SLOT_MASS_A: u32 = 775;
-const SITE_SLOT_MASS_B: u32 = 776;
-const SITE_SLOT_LINES: u32 = 777;
-const SITE_SLOT_HANJI: u32 = 778;
-const SITE_SLOT_BITSAL: u32 = 779;
-const SITE_PIER_A: u32 = 784;
-const SITE_PIER_B: u32 = 785;
-const SITE_PIER_BRACKETS: u32 = 786;
-const SITE_CORE_PANEL: u32 = 788;
-const SITE_CORE_LINE: u32 = 789;
-const SITE_CORE_JAMB_A: u32 = 791;
-const SITE_CORE_JAMB_B: u32 = 792;
-const SITE_CORE_LOGGIA: u32 = 793;
-const SITE_BAY_STONE: u32 = 799;
-const SITE_BAY_JAMB: u32 = 801;
-const SITE_BAY_LOGGIA: u32 = 802;
-const SITE_BLADES: u32 = 810;
-
 /// One tier's levels and blade lean (html lines 768 and 769).
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Tier {
@@ -155,7 +135,7 @@ impl Tier {
 /// The tier's eave rings round `poly`, then each of its faces `fs` (html lines 770 to 812).
 pub(super) fn build(t: &mut Tower, rng: &mut Lcg, b: &Block, poly: &Poly, fs: &[Edge], tier: &Tier) -> Result<()> {
     let eave = eave_prof(EAVE_P, EAVE_H, EAVE_LIFT, EAVE_EXTRA, b.rec + EAVE_INN);
-    at(t, SITE_EAVE);
+    at(t, sites::EAVE);
     t.ring(Mat::Oak, poly, tier.foot, &eave, EAVE_LIFT_LEN)?;
     let line: Profile = Box::new(|f| {
         let o = EAVE_P + EAVE_EXTRA * f;
@@ -167,7 +147,7 @@ pub(super) fn build(t: &mut Tower, rng: &mut Lcg, b: &Block, poly: &Poly, fs: &[
             [o - LINE_IN, y + LINE_H],
         ]
     });
-    at(t, SITE_EAVE_LINE);
+    at(t, sites::EAVE_LINE);
     t.ring(Mat::Line, poly, tier.foot, &line, EAVE_LIFT_LEN)?;
     for f in fs {
         if f.tag == EdgeTag::Chamfer {
@@ -190,19 +170,19 @@ fn chamfer(t: &mut Tower, rng: &mut Lcg, b: &Block, f: &Edge, tier: &Tier) -> Re
     let rec = b.rec;
     let sw = f.l * SLOT_SHARE;
     let mw = f.l / HALVE - sw;
-    at(t, SITE_SLOT_MASS_A);
+    at(t, sites::SLOT_MASS_A);
     panel(t, Mat::Stone, f, mw / HALVE, mw, tier, rec)?;
-    at(t, SITE_SLOT_MASS_B);
+    at(t, sites::SLOT_MASS_B);
     panel(t, Mat::Stone, f, f.l - mw / HALVE, mw, tier, rec)?;
-    at(t, SITE_SLOT_LINES);
+    at(t, sites::SLOT_LINES);
     vline(t, f, VLINE_INSET, tier.ta, tier.foot, VLINE_D)?;
     vline(t, f, f.l - VLINE_INSET, tier.ta, tier.foot, VLINE_D)?;
     if rng.rnd() < SLOT_HANJI_P {
-        at(t, SITE_SLOT_HANJI);
+        at(t, sites::SLOT_HANJI);
         let c = [f.l / HALVE, tier.yc, -rec + SLOT_HANJI_BACK];
         face_box(t, Mat::Hanji, f, c, [sw * SIDES, tier.hb, SLOT_HANJI_T])?;
     }
-    at(t, SITE_SLOT_BITSAL);
+    at(t, sites::SLOT_BITSAL);
     let (u0, u1) = (mw + SLOT_MARGIN, f.l - mw - SLOT_MARGIN);
     let (y0, y1) = (tier.ta + SLOT_PAD, tier.foot - SLOT_PAD);
     diag_bars(t, Mat::Bronze, f, u0, u1, y0, y1, b.ls, SLOT_D, SLOT_BW, SLOT_BT)?;
@@ -215,24 +195,24 @@ fn main_face(t: &mut Tower, rng: &mut Lcg, b: &Block, f: &Edge, tier: &Tier) -> 
     let zh = if f.l > WIDE_FACE { CORE_HALF_WIDE } else { CORE_HALF };
     let (za, zb) = (f.l / HALVE - zh, f.l / HALVE + zh);
     let ranges = [[PIER_W, za - RANGE_GAP], [zb + RANGE_GAP, f.l - PIER_W]];
-    at(t, SITE_PIER_A);
+    at(t, sites::PIER_A);
     panel(t, Mat::Stone, f, PIER_U, PIER_W, tier, rec)?;
-    at(t, SITE_PIER_B);
+    at(t, sites::PIER_B);
     panel(t, Mat::Stone, f, f.l - PIER_U, PIER_W, tier, rec)?;
-    at(t, SITE_PIER_BRACKETS);
+    at(t, sites::PIER_BRACKETS);
     bracket(t, f, PIER_U, tier.foot, PIER_BRACKET_SCALE)?;
     bracket(t, f, f.l - PIER_U, tier.foot, PIER_BRACKET_SCALE)?;
     if !(b.log && f.l > WIDE_FACE) {
-        at(t, SITE_CORE_PANEL);
+        at(t, sites::CORE_PANEL);
         panel(t, Mat::Stone, f, f.l / HALVE, zh * SIDES + CORE_PANEL_EXTRA, tier, rec)?;
-        at(t, SITE_CORE_LINE);
+        at(t, sites::CORE_LINE);
         vline(t, f, f.l / HALVE, tier.ta, tier.foot, VLINE_D)?;
     } else {
-        at(t, SITE_CORE_JAMB_A);
+        at(t, sites::CORE_JAMB_A);
         panel(t, Mat::SigBronze, f, za - JAMB_OFF, JAMB_W, tier, rec)?;
-        at(t, SITE_CORE_JAMB_B);
+        at(t, sites::CORE_JAMB_B);
         panel(t, Mat::SigBronze, f, zb + JAMB_OFF, JAMB_W, tier, rec)?;
-        at(t, SITE_CORE_LOGGIA);
+        at(t, sites::CORE_LOGGIA);
         loggia(t, rng, f, za, zb, tier.ta, tier.foot, rec)?;
     }
     let rs = bays(t, rng, b, f, tier, ranges)?;
@@ -245,7 +225,7 @@ fn main_face(t: &mut Tower, rng: &mut Lcg, b: &Block, f: &Edge, tier: &Tier) -> 
         let sp = b.sp * SPACING[(rng.rnd() * SPACING.len() as f64).floor() as usize];
         let mut u = r[0] + tier.mh + BLADE_MARGIN;
         while u <= r[1] - tier.mh - BLADE_MARGIN {
-            at(t, SITE_BLADES);
+            at(t, sites::BLADES);
             turned_box(t, Mat::Bronze, f, [u, c[0], c[1]], s, turn)?;
             u += sp;
         }
@@ -271,11 +251,11 @@ fn bays(
             let near = ri == 0;
             let c = if near { r[1] - bwid / HALVE } else { r[0] + bwid / HALVE };
             if rng.rnd() < BAY_STONE_P {
-                at(t, SITE_BAY_STONE);
+                at(t, sites::BAY_STONE);
                 panel(t, Mat::Stone, f, c, bwid, tier, rec)?;
             } else {
                 let side = if near { NEG } else { POS };
-                at(t, SITE_BAY_JAMB);
+                at(t, sites::BAY_JAMB);
                 panel(
                     t,
                     Mat::SigBronze,
@@ -285,7 +265,7 @@ fn bays(
                     tier,
                     rec,
                 )?;
-                at(t, SITE_BAY_LOGGIA);
+                at(t, sites::BAY_LOGGIA);
                 loggia(t, rng, f, c - bwid / HALVE, c + bwid / HALVE, tier.ta, tier.foot, rec)?;
             }
             rs.push(if near {
