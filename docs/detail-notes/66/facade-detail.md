@@ -32,8 +32,8 @@ Where this note and the table disagree, the table governs.
 5. **24 of the 32 roof posts stand in block 2's sloping band**, not on the slab: the study's band (html 825) lifts
    toward the corners and reaches 13 inside block 2's outline, and the posts stand 5 inside it. A corner post's foot
    is 12 to 14 under the band's top. The shoes follow the band (section 3, `rpshoe`).
-6. **The design leads with the detailed option: 2,336 parts built now and 140 net in the court's phase, 2,476
-   against about 2,400.** The lean alternative, 1,609, is open question 10 with what it drops.
+6. **The design leads with the detailed option: 2,336 parts built now and 139 net in the court's phase, 2,475
+   against about 2,400.** The lean alternative, 1,608, is open question 10 with what it drops.
 
 **Order of work.** (1) b7-64-detail lands on main: it carries `game/layers.rs`, `game/played.rs` and the detail
 pass this package builds on. (2) b6 narrows the `Junction` keep-out (item 3) and appends the six `DetailLayer`
@@ -208,7 +208,8 @@ or strip's fingerprint changes alone.
 | `junction.ceiling.E` | 65 | cove 8, covelip 8, trimmer 1, beam 8, bracket 14, rafter 9, glow 17; 8 lights |
 | `junction.ceiling.NE` | 6 | cove 2, covelip 2, stub 2 |
 | `junction.ceiling.NW`, `.SW`, `.SE` | 5 each | cove 2, covelip 2, stub 1 |
-| `junction.door.NE`, `.NW`, `.SW`, `.SE` (court phase) | 50 each, in place of 15 | section 9 |
+| `junction.door.NW`, `.SW`, `.SE` (court phase) | 50 each, in place of 15 | section 9 |
+| `junction.door.NE` (court phase) | 49, in place of 15 | section 9: d-bar 22 and d-canopy 3, where the others have 24 and 2 |
 
 A face's key holds the drum and corner post at its first corner (the study's edge order). A stub is keyed to the face
 whose post it stands on.
@@ -273,15 +274,15 @@ scratch script, not in the repo; the artifact's embedded table is its output and
 - **The ring's trees** (the study's 46 blobs, as ellipsoids): no bay or ceiling piece meets one. Six roof post
   shoes stand inside a blob, as their posts already do in the study.
 - **Block 2's band** (the study's own triangles from the harness's run): read under every roof post's shoe; no other
-  new piece stands within its 13 of block 2's outline. The NE doorway's screen and canopy meet one
-  (section 9).
+  new piece stands within its 13 of block 2's outline. The NE doorway's screen and canopy stop
+  short of one and clear it by 0.72 (section 9).
 - **Counts:** the tables above are the table's own class counts.
 - **Not checked here:** the built rows (b6's planting and b7's `garden_fit` parts as built, the slab's exact top on
   the 6% of the main faces where b6 measured it not flat), `towers.coplanar` itself, and the look in Roblox. The
   artifact was viewed rendered in a headless browser, every view and at phone width; it is a three.js drawing, not Roblox's renderer, so F8 and the
   clear finish are judged in the test place.
 
-## 9. The doorways (the court's phase; 200 pieces in place of 60, 140 net)
+## 9. The doorways (the court's phase; 199 pieces in place of 60, 139 net)
 
 One on each chamfer face, 14 wide by 12 high, level with the slab, at a quarter point of the face: the middle of one
 of its two bays, clear of every mullion (no brace stands on a chamfer). The bay is the one whose lane the ring's
@@ -289,7 +290,7 @@ trees leave clearest:
 
 | Chamfer | Bay | Centre along the face | Trees | Roof posts |
 |---|---|---|---|---|
-| NE | the north half (bay 1) | 42.61 | A blob of radius 10.5, centred 14.3 to one side and 17.2 out, overlaps the canopy's end by 5.7 and the lane's edge by 3.2. The other bay is worse (13.6) | 15.1 clear |
+| NE | the north half (bay 1) | 42.61 | A blob of radius 10.5, centred 14.3 to one side and 17.2 out, would overlap a full canopy's end by 5.7 (the other bay is worse, 13.6). Decided (c), brief 66 answer 20: that side's screen and canopy stop short, and nothing of the doorway is nearer the blob than 0.72. The blob still reaches 3.2 over the lane's edge, about 17 out | 15.1 clear |
 | NW | the north half (bay 0) | 14.20 | 7.9 clear | 15.1 clear |
 | SW | the south half (bay 1) | 42.61 | 20.1 clear | 15.1 clear |
 | SE | the east half (bay 1) | 42.61 | 1.6 clear | 15.1 clear |
@@ -312,7 +313,21 @@ side screens, oak canopy), fitted to a chamfer bay. u is measured from the bay's
 | `d-sub` | In place of the middle sub-mullion: the same from the door head up | 2,014.2 to 2,090 | `TowerSteel` | `FacadeFrame` | no | yes | 1 |
 | `d-kerb`, `d-kjoint` | In place of the bay's kerb and its 9 joints: two kerb stubs either side of the opening, each with 3 joints on its jamb sub-mullion's line | as the kerb | `TowerConcrete`, `TowerJoint` | `FacadeKerb`, `JointStrip` | yes, no | yes, no | 2 and 6 |
 
-A doorway is 50 pieces in place of 15 (4 panes, 1 sub-mullion, 1 kerb, 9 joints). The two outer sub-mullions are the
+**The NE doorway's short side (question 8, decided (c)).** A screen whose end post would come within 0.5 of a ring
+tree's blob steps back by whole uprights (1.6 each) until it clears. Only the NE doorway's screen on its high-u side
+(the tree's side, c +8.4) does: it stops two uprights short. Its rows against the other seven screens':
+
+| Piece | A full screen | The NE doorway's short side |
+|---|---|---|
+| `d-bar` uprights | six, at +0.8 to +8.8 | four, at +0.8 to +5.6 |
+| `d-bar` levels | six, +0.4 to +8.8 (8.4 long) | six, +0.4 to +5.6 (5.2 long) |
+| `d-post` | +8.8 to +9.8 | +5.6 to +6.6 |
+| `d-canopy`, ring side | one part, c -9.4 to c +9.4, +0.4 to +9.8 | two parts: c -9.4 to c +7.0 (the jamb's line), +0.4 to +9.8; and c +7.0 to c +9.4 over the short screen, +0.4 to +6.6 |
+| `d-canopyline` | c -9.2 to c +9.2 (18.4 long) | c -9.2 to c +6.8 (16 long) |
+
+So the NE doorway has 22 `d-bar` and 3 `d-canopy`: 49 pieces. The class totals are `d-bar` 94 and `d-canopy` 9.
+
+A doorway is otherwise 50 pieces in place of 15 (4 panes, 1 sub-mullion, 1 kerb, 9 joints). The two outer sub-mullions are the
 jambs and do not move. The leaves and lines stay in the glass's plane, so each face's glass is still one plane.
 gust-sky's rain skips the doorway bays, so the screens and canopy standing 10 proud of the glass cross no carrier.
 
@@ -338,7 +353,7 @@ lines at the head and between the rafters.
 
 These ten are the artifact's "What the user is asked", word for word (both are written from one list). Finish
 names are `Kit.SeoulTowers.Finish` entries; the lean alternative is this branch's commit d2dd0fdfe plus the 16 kerb
-returns, the 46 cove lips and the doorways' 8 court brackets.
+returns, the 46 cove lips and the doorways' 8 court brackets, with the NE doorway's short side. Question 8 is decided.
 
 1. **Which pieces are "the posts".** The study's 32 posts stand on block 2's outline, 25 outside J's face. J's face is divided by the study's 54 mullions into 46 bays of 28.4, 30.6 and 32.2. This design glazes the mullion bays, puts the beads and oak inner posts on the mullions, and gives the ring posts a shoe and a cap. 24 of the 32 ring posts stand in block 2's sloping band, up to 14 deep at the corners, so their shoes sit on the slope. Options: (a) as drawn; (b) no shoes or caps on the ring posts (64 fewer); (c) shoes only on the 8 posts that stand on the slab (24 fewer). Recommended: (a).
 2. **The corner drums hide part of a study piece.** At each of J's eight corners the study crosses two mullions. A round stone drum, with a kerb return behind the mullions on each face, closes the kerb round them and leaves no open slab; the drum buries the lowest 1.5 of those 16 mullions' feet. Options: (a) as drawn; (b) no drum: the kerbs and returns stop at the mullions' flanks, the feet show to the slab, and small open notches stay between them on the ring side. Recommended: (a).
@@ -347,9 +362,9 @@ returns, the 46 cove lips and the doorways' 8 court brackets.
 5. **The kerb round the court.** It is a stone plinth 1.5 high and 4.7 deep in front of the glass all round the court, and it collides, so a player steps up onto it to reach the glass. The panes collide too. Options: (a) as drawn; (b) a low kerb 0.5 high, the same depth; (c) as drawn but only the panes collide. Recommended: (a); the court's phase lays its floor against it.
 6. **The ceiling's hidden light.** Kit.Light.Soffit on the beams, 64 in all. That kind is not used in the Rust towers yet, and its range of 52 lights the ceiling and the facade's upper half but not the court floor 91 below. Options: (a) as drawn; (b) one a beam (40); (c) none until the court's phase. Recommended: (a); the court's phase lights the garden.
 7. **The warm lines.** A cove line at the head (46 strips, set back behind a steel lip) and glow strips against the slab between the rafters (141, 1.4 up inside the rafters' gaps). They are recessed lines of hidden light, not lit rooms, so they are drawn in TowerGlow, the house's low-value glow that the restaurant's own soffit lines use, which never reads as a light source. Options: (a) both in TowerGlow, as drawn; (b) both in TowerHanji, the study's full-value warm, which keeps more of the study's warm storey at night but reads as a light source and may blow out to white (the test place judges it); (c) the cove only; (d) neither. Recommended: (a).
-8. **The NE doorway and its tree.** Both NE bays have a study tree whose blob reaches the lane; in the better bay it overlaps the canopy's end by 5.66. Options: (a) build as drawn and walk under the crown; (b) move that one tree (a change to the study's planting); (c) stop that side's screen and canopy short of the blob. Recommended: (c), which leaves the study's planting as drawn.
+8. **The NE doorway and its tree.** Decided: (c) (brief 66 answer 20). Both NE bays have a study tree whose blob reaches the lane; in the better bay a full screen and canopy would overlap it by 5.66. So the screen on the tree's side stops 2 uprights short, its end post 6.6 out from the face where the other side's is 9.8, and the ring canopy over that side stops with it. Nothing of the doorway is nearer the blob than 0.72. The study's planting is as drawn. The options were: (a) build whole and walk under the crown; (b) move that one tree; (c) stop that side's screen and canopy short of the blob.
 9. **The doorways' side screens stand on the ring side.** SKY GATE's accepted portal screens its approach the same way. The rain skips the doorway bays, so this is the look alone. Options: (a) as drawn; (b) screens on the court side instead. Recommended: (a).
-10. **Detailed or lean.** As drawn the design is 2,476 parts against about 2,400 (2,336 now, 140 net for the doorways). The lean alternative is 1,609 (1,457 now, 152 net). It drops, each on its own: the upper transom and its panes (230), the kerb's joints (414), the corner posts, collars, caps and round stubs (26), the beam brackets (68) and the glow strips (141). With the upper transom the panes stand in four tiers, where the move plan said three: without it the upper panes are 42 tall and under 7 wide. The move plan estimated 800 parts for the ceiling; it is 412 as drawn and 201 lean, because a beam or rafter is one part its full length, as the restaurant's own soffit slats are. Cutting the rafters at every beam would add about 480 parts and change nothing seen. Recommended: detailed, as drawn.
+10. **Detailed or lean.** As drawn the design is 2,475 parts against about 2,400 (2,336 now, 139 net for the doorways). The lean alternative is 1,608 (1,457 now, 151 net). It drops, each on its own: the upper transom and its panes (230), the kerb's joints (414), the corner posts, collars, caps and round stubs (26), the beam brackets (68) and the glow strips (141). With the upper transom the panes stand in four tiers, where the move plan said three: without it the upper panes are 42 tall and under 7 wide. The move plan estimated 800 parts for the ceiling; it is 412 as drawn and 201 lean, because a beam or rafter is one part its full length, as the restaurant's own soffit slats are. Cutting the rafters at every beam would add about 480 parts and change nothing seen. Recommended: detailed, as drawn.
 
 ## 12. For b6 and gust-sky
 
