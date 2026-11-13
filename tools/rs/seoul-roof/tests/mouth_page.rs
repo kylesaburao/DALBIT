@@ -6,7 +6,8 @@
 //!   component, the same strips, fills and housings, and the same Soffit-lit strips;
 //! - the end-face invariant: each end's face ([`MouthEnd::face`]) lies on its end plate's outer face, the centre of the
 //!   page's end-plate row's face away from the beam, or at a meeting end on the middle of its level wedge's vertical
-//!   leg, the centre of the page's springer row there; each within `FIT_TOL`, a position read back from the rows.
+//!   leg, the centre of the page's springer row there, at the level station's height; each within `FIT_TOL`, a
+//!   position read back from the rows.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod edges_dump;
@@ -220,7 +221,15 @@ fn the_mouths_ends_and_trim_match_the_page() {
                 "{name} {:?} end: its face {gap} off the page's rows",
                 e.role
             );
-            meets += usize::from(e.role == EndRole::Meet);
+            if e.role == EndRole::Meet {
+                // The level wedge's leg middle is at the level station's height; the rising wedge's is not.
+                let dz = (e.face.z - plan.axis[1].z).abs();
+                assert!(
+                    dz <= FIT_TOL,
+                    "{name}: the meeting end's face {dz} off its station's height"
+                );
+                meets += 1;
+            }
             worst = worst.max(gap);
         }
         println!(
