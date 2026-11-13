@@ -490,6 +490,15 @@ NPCs that walk it (the user, brief 66 answer 24).
   fail at radius 6 (the cross-floor route at the stair turn passes at 5).
   Run controls that must fail (a closed lift, both UMBRA bookcases closed,
   below) to show the gate discriminates at the NPC radius.
+- **Negative controls in the gate** (`CONTROLS` in `pathfinding.luau`): the
+  main core door, and UMBRA's two doors (the bookcase door from HWA and the
+  partition's doorway from ECLIPSE) together. Each is narrowed for the probe
+  alone, by blocking parts in its jambs that leave a gap of the control's
+  radius (under the 2 × radius a walk needs), from `Plan`'s door and wall
+  values. The parts are destroyed straight after, and the gate waits
+  `Kit.Npc.DoorSettle` for the navmesh each way. A control's goal must be
+  reached with its doors open and must `FAIL` with them narrowed. Otherwise
+  the control is a `FAIL` row of its own.
 - Targets are found on the floor by a downward ray from 4 above the floor
   level, so the pit (−2) and the VIP ledge (+1) need no z in the export.
 - **Swing doors** (the ECLIPSE flush door and the two UMBRA bookcases) close
