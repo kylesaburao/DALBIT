@@ -1,52 +1,46 @@
 # Director handoff
 
-## Live state (2026-11-12, about 16:30, before compaction)
+## Live state (2026-11-12, about 20:00, before compaction)
 
-**DO NOT DISCONNECT ROJO** (the user, 2026-11-12: "DO NOT DISCONNECT ROJO. I will not be able to fix it for a few
-hours"): no `places.sh stop`, no serve restart, no checkout move that needs one, no landing of a range where a folder
-vanishes (folder check from the merge base must print nothing). Nothing may ask the user to reconnect.
+**DO NOT DISCONNECT ROJO** (the user, 2026-11-12): no `places.sh stop`, no serve restart, no checkout move that needs
+one, no landing where a folder vanishes (folder check from the merge base prints nothing); nothing asks for a reconnect.
 
-**One director** (gameplay folded in). **Priority** (brief 66 answer 18): MOONLIGHT's floors into GUST first; the user: "start winding down things outside
-of the priority to conserve claude usage": only gust-sky, b6 (step 4, facade) and b7 (facade design, trim fix) work;
-gust-lobby, skygate-sky, b5 wind down to a safe point and idle. Then the user: "Redirect the resources stopped in the non-priority to assist in the MOONLIGHT move (if halted X units of work, assist priority with 0.5X units)": gust-lobby fixes b7-64-detail's terrace Seats failure (b7 keeps only the facade design); b5 prepared step 3's TestPlace2 look (scratchpad/b5/look66-plan.md; branch b5r-66-look, never landed); g4 resumed for ECLIPSE playback in the frame; skygate-sky stays idle. **Usage cut** until the 11pm reset, except the GUST move: turn 1 is live, and the
-user said "Proceed with the moonlight building swap" (brief 66 answer 14, d4da209c5): steps 1b, 2, 3 and step 4 offline run now. **GUST first** after the reset. **Model rule** (builder.md): builders and
-implementers on Opus; Fable only for fine physical design subagents; Sonnet for playtests, reads, judges. Cap 750,000.
+**Priority** (brief 66 answers 18 and 22): MOONLIGHT's floors into GUST first ("Please just focus on the moonlight
+swap"). Turn 3 carries: gust-sky's building on the move's frame plus the G arrival (spawn, elevator hall, landing in an
+otherwise empty ground hall), b6's step 4 (GUST's lifts out, house hall shell), b7's accepted J facade (spec on main
+ab0e278c6, 2,475 parts, TowerClearGlass), Kit.Lifts.Closed = {181, GARDEN}. PAUSED: the interior hall and park (answer
+21), MOONLIGHT walls as a room (2nd pass), gust-lobby's fit-out, brief 67 (Sky Garden). Step 3 = TestPlace2 test build +
+Play, no captures (answer 19). Wind down outside the priority; half the stopped capacity assists it. **Usage cut** until
+11pm except the move. **Replace a builder at 400k subagent_tokens without waiting** (director skill, cdd2cae1a).
+Model rule: builders/implementers Opus, Fable design only, Sonnet playtests/reads/judges. Cap 750,000.
 
-**Places** (all connected): MOONLIGHT 34872 main (a8927c925+, Source sizes match; only DalbitDistrict_Pre5o extra);
-TestPlace2 34873 at b5r-64-tp2 aa7d8caa1 (item 30 build; stale sync healed with probes, 5 leftovers deleted);
-TestPlace 34874 g2's (437c09ff6); TestPlace3 34875 g4's (cdfaaee59).
+**Places** (all connected): MOONLIGHT 34872 main (turn 1 live; 398,551 parts; Source sizes matched at 1864d7ba7, only
+DalbitDistrict_Pre5o extra); TestPlace2 34873 at aa7d8caa1 (b5's, for step 3); TestPlace 34874 g2's; TestPlace3 34875 g4's.
 
-**Done today:** ITEM 30 LIVE (main a8927c925: joint, 54 door leaves on b3's doors runtime, turned lift lobbies, both moved
-service lifts incl. GUST's rebuilt group, Below openings accepted by the user from daylight captures; writer diffs as
-expected, gates PASS; place 398,551; tower Play in MOONLIGHT 9/9 PASS). Item 193 DJ local-first: g2's side on main
-(ee2dcba8f, cbd74b79e, 64067dcf3); g4's house readers (ba7b58d9a) and show-deck prediction P (8cfb4066a; proofs SAME) on main; E6 two-client Play held to after the reset.
+**On main today (move):** step 1 frame (turn 1 live, 11503b4aa sums), 1b E+F 3755b3110, J club runtime 3cc8fa045, g4's
+ECLIPSE playback in the frame d32d6d798 (proofs SAME), b7 trim f9b97bcd9 (Towers 86,668 on main pages, not yet live),
+facade spec ab0e278c6, hook diff by the user 34e2d0c4c.
 
-**Running (message by name or id):** REPLACED 2026-11-12 evening (context size, the user): new gust-sky a2f5f6ab5c60180c3 (from 535c64a99), new b5 a16684df59e8107ba (from a9ea6d464), new g4 a4ba400510561dc59 (from 2b565a69c); new b6 a836637d9c201d97d (from 47129fb2f). Old gust-sky and old g4 stopped; old b6 ab5ce2de653d4d6f3 idle until its facade-skeleton helper ae81cdd8d121f9424 finishes, then TaskStop. Answers 20-21 (b40ef0db1): facade accepted; storey becomes an interior hall with a park (b7 designs, b6 builds); the move waits for it. Replacement at 400k subagent_tokens without waiting (director skill).
-- gust-sky Opus ac489864a5da2d422: step 1b, then the G elevator hall, lifts and spawn. Brief 66 TURN 1 LIVE (step 1 1864d7ba7, sums 11503b4aa; trial diff only the 2
-  MusicDj rows; gates PASS; smoke Play 6/6 PASS incl. spawn-to-stair path; backup deleted; MOONLIGHT released). Step 1b
-  (incl. the BuildingFrame symlink as a regular forwarder) after the reset.
-- g4 ac98cf172ce659048: CRITICAL PATH (redirect): ECLIPSE prepared-show playback through Kit.Building (answer 8;
-  move-plan.md:207), on gust-sky-1b-j's venue-frame API; proofs SAME at today's place. E6 still after the reset.
-- b5 af2b8aa1429b8c658: idle. Brief 67 Scripts row table on b5r-67-scripts 3dcbc6984, unlanded: skyceiling_test and seat_facing_test fail (the gates build mock's typeof doesn't answer "EnumItem"; my call on resume: fix the mock, not kitAttrs, then rerun both). Site Stage B integrated and green on b5r-64-site-s7 90226fd37 (page 7,338 parts, 0 blocking,
-  UNEXPLAINED 0, 0 Site parts in halls); area file on b5-area-1112b b02cf46fc;
-  land, TestPlace2 look (show user NEEDLE court 158.4 long, Concrete east ground) and MOONLIGHT turn after the reset and gust-sky.
-- Idle: b6 ab5ce2de653d4d6f3 (next-pass list in its area file), g2 ae09cc290e56c466a, b4 afb40a92f627a59af; b7's merged
-  branch b7-64-detail 01ce094a7 waits for the new Opus b7 (now unblocked by item 30); fit-out designs done (area files).
+**Running (message by name; the names below are the replacements):**
+- gust-sky a2f5f6ab5c60180c3: gust-sky-1b-close (H stamps + I G arrival, held 181 commit excluded) rebased at c1b2b9256
+  with the pitFootprint turned test; proofs at tip; then send b5 the tip, Kit.ARRIVAL.Gust, `Build.GroundHall.build(workspace.Dalbit)`.
+  H and I land only at turn 3.
+- g4 a4ba400510561dc59: its floorY/scan-target turned test (helper a4ea2e357d6beaac8) goes onto the close branch; E6 after reset.
+- b6 a836637d9c201d97d: step 4 rebase onto f9b97bcd9 (helper ad2c7390339178c75) -> b5; shared surface + facade build on
+  b6-66-turn3 (helper a8e5c162291d45f2a; GLAZING Off until the frame moves; find the 0.04 mullion rise); then fan-out,
+  gust-lobby takes the section 12 check test and 64 Soffit lights.
+- b5 a16684df59e8107ba: step 3 (docs/detail-notes/66/b5-step3-look-plan.md): assembles b5r-66-look when gust-sky's and
+  b6's shas arrive; folder check, checkout move, build and Play each on my clearance. Other b5 work held (area file).
+- Idle: b7 ac4b6969d791143a0 (T10 look, hall design paused), gust-lobby a68eebd4792a513b8, skygate-sky aba4b07bf20b82225,
+  g2, b4.
 
-- skygate-sky Opus aba4b07bf20b82225: brief 67 plan aed1b627e answered by the user (park tea attendant, 하늘정원 SKY GARDEN, hidden tinted lights, storey like the lower one); builds offline; turn 2 on my release.
-- gust-lobby Opus a68eebd4792a513b8: the hall keep-out for the elevator hall and spawn, judge round, offline build.
-- b6 ab5ce2de653d4d6f3: step 4 offline (GUST sky lobby out, J facade build, NEEDLE gradeParts fix).
-- b7 Opus ac4b6969d791143a0: land b7-64-detail, then the J facade near-view design (Fable) for the user.
+**Next for me:** b5's head -> folder check from aa7d8caa1, clear the move, Source-size check, the build helper, the
+Sonnet playtest; then turn 3's release (writer: sibling build on the move's frame, Towers turn, gates, Play).
 
-**After the reset:** GUST first: gust-sky step 1b and the Sky Garden brief (needs an owner), Opus gust-lobby (first a judge
-round), Opus b7 (land b7-64-detail; T10 look for the user with a render); then needle-lobby, needle-sky (paused, drafts in
-area file), skygate-lobby, skygate-sky. b4: run_suites refuses an empty --only; `apply` stamps each section's live commit
-(build.md step 2: Towers/Below/Stadium are live from a8927c925 by the turn record). b5: PR2 3b28f45c2, P14b; Rust
-replacement for seoul_plan_diff.py's 17-cell rows. g2: recapture and board-check of fix round 4. g4: E6 two-client Play with a
-Studio-only seam in TestPlace3, also measuring item 193 (g2's list in mb2.md 8b7964b1b).
+**After the reset:** g4 E6; b5 Stage B (rebase on 88ca3990d), Scripts row (fix the build mock's typeof), PR2, P14b; b4's
+run_suites/apply items; paused GUST work per the priority list above.
 
-**For the user:** (the hook diff is applied by the user at 34e2d0c4c, 203 hook tests pass; gate-slot Part A still held) DalbitDistrict_Pre5o removal (optional); SKY GATE lobby rooms or mezzanine;
-the T10 trim look.
+**For the user:** DalbitDistrict_Pre5o removal (optional); gate-slot Part A (held); T10 trim look; SKY GATE lobby rooms.
 
 ## Pause (2026-11-12, about 00:40; the user: "start closing up")
 
