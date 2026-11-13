@@ -129,13 +129,19 @@ inputs are attributes on the car, set at departure: `From` and `To` (the pads' C
   checks that the sender sits in that car (or, for Pick, stands within prompt reach of it), and checks that the bay
   is a destination. It trusts nothing from the client.
 
-## The camera (the user: "rotates and moves with the car's rotation (first person and third person)")
+## The camera (the user: "rotates and moves with the car's rotation (first person and third person)"; item 48: "Full rotation, bank included")
 
-While the local Humanoid's `SeatPart` carries `SeatTag`, the client binds a step after the camera's own render step.
-Each frame it turns the camera about its focus by the car's change in heading since the last frame, in first and
-third person alike. The house camera reads its look direction back from the camera every frame, so these turns add
-up. Movement needs no help: the character rides the car. The car's bank and pitch are not passed to the camera, so
-the horizon stays level. That is a question for the user (below).
+The camera takes the car's full rotation, its heading, bank and pitch, in first and third person. While the local
+Humanoid's `SeatPart` carries `SeatTag`, the client keeps the house camera working in the car's own frame:
+- a step bound just before the camera's render step takes the car's rotation at the last frame back off the camera,
+  about its focus, so the house camera sees an upright camera;
+- the house camera then applies the player's own orbit, zoom and first-person look as usual;
+- a step bound just after puts the car's rotation at this frame back on, about the focus.
+
+The player's input therefore stays relative to the car, and the view rolls and pitches with it. Movement needs no help,
+since the character rides the car. When the rider stands up or lands, the car's last rotation is taken off once, and
+the camera returns to upright as the house camera's own. `SkyCarCamera`'s pure part, which composes the rotations about
+a focus, is tested offline.
 
 ## Sound (answer 37) and lights (answers 16, 34)
 
@@ -177,10 +183,11 @@ Each pure module gets one test, and the test states the failure it catches:
 
 The glue is checked by one Play run on the main path, once the geometry exists.
 
-## Open questions (sent to dir1)
+## The user's answers since the first draft
 
-1. **Camera roll.** Should the camera also take the car's bank and pitch, or only its heading, with the horizon kept
-   level? I recommend heading only.
-2. **The HUD** (LEAVING IN N, RIDE NOW, SKIP and the destination pick card) is a new screen UI, so it goes through
-   `docs/ops/ui-loop.md`, whose stages the director starts. Until then the rider flow's view model is built and
-   tested, and the HUD uses the house components.
+- Item 48: the camera takes the full rotation, bank included (above).
+- Items 49 to 53: the car is being redrawn as a "Sleek concept car": one smooth body, fans flush in it, brass accent
+  lines only, no exposed arms (it replaces answer 25's fan arms). The named parts (legs, belts, the sill closure,
+  fans, vanes) still apply; only their shapes change.
+- The HUD (LEAVING IN N, RIDE NOW, SKIP and the destination pick card) goes through `docs/ops/ui-loop.md`, whose
+  stages the director started. Meanwhile the rider flow's view model is built and tested offline.
