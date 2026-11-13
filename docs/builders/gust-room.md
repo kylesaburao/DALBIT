@@ -92,6 +92,50 @@ Nothing of this area's build is live. The design is on main: the note, the page 
   and the hall's ceiling (21.12). sky-rain owns rain decided at build time (21.5); nothing of the Building opens to the
   sky.
 
+## Build progress after turn A (2026-11-13, later)
+
+- **The build is rebased on main after turn A.** `gust-room-build` is at b4c1ae60b, with the Facade comment fix
+  52af4b39c on top.
+  - Offline: joints and coplanar 0/0, mock_snapshot (Slice, Context, District and GroundHall SAME), build_mock_test
+    PASS.
+  - Mock Building: 56,009 to 56,891.
+  - Live after turn A: 56,019 (sums 0dd53567c), so the expected count is 56,901 before detail.
+- **TestPlace first proof of b4c1ae60b:** an Opus building helper ran the sibling build and swap.
+  - The six walls rows match.
+  - Locks PASS, with the Building as the only root.
+  - The Building is 56,901 rows and 55,816 parts; Workspace holds 257,597 parts.
+  - Seats: 870, 192 of them in Room/Steps.
+  - The backup `ServerStorage.Building_PreGustRoom` is kept until the Play.
+  - Kit.Arrival isn't Site, so the swapped Building has no spawn. The playtest starts at the house lobby on 151.
+- **TestPlace sync:**
+  - Stale folders (studio/club/client, DalbitShared) were fixed by dir-1's ZzProbe files.
+  - 29 stale Hanmadang* copies were deleted, then the unmapped 19-script second `DalbitClub.PreparedNumerics`
+    folder.
+  - The real dump compare is clean (`/private/tmp/moonlight-director/cmp3.out`).
+  - Next: dir-1 removes the probes, then a new `playtest` walks dir1's routes: the W and NW steps with their pads,
+    the corridor ends' 12-clear openings and the court. Report the playtest agent's name to dir1. TestPlace has
+    the Building only, so the court may have no floor there.
+- **Junction diff, for b6:** being reworked (same worktree `-xjunction`).
+  - A separate Kit commit raises `Kit.Room.KeepOut.StepsW/StepsN` z1 to the top tread plus a seated player's height
+    (dir1's ruling: follow the spec).
+  - The Junction commit then sits on top, with clippy.
+  - Then send dir1 both shas, the patch path and the deploy lines (no generated row changes).
+- **Near-view detail (the user: "the plan/design is the high level, the actual roblox build should have high
+  detail")** is in design note section 15 and the page's `DATA.detail` (gust-room-design 616aff816, Fable).
+  - Classes added: kjoint 96, capjoint 112, bandplate 316, anose 120, tnose 80, tjoint 135, cheekjoint 8,
+    padcleat 384, padline 384, postcap 4, guardclamp 16, threshold 2. Total +1,657; the Building becomes about
+    58,558.
+  - Open, to dir1:
+    - `bandplate` in `TowerAccentMetalGust` through a new role `Kit.Room.Finish.Fixing` changes how the accepted
+      band reads, so it's the user's call.
+    - Several strips stand `COPLANAR_SET` (0.02) past the plate or steps keep-out, as declared contacts; b6 rules
+      on its "grown by 0".
+    - A `kjoint` meets gust-hall's floor course ends; its fix is to stop those ends 0.02 short, which needs gust-hall
+      to agree.
+    - Pads need a no-collide flag in `Room.PartSpec`.
+  - Then one Opus implementer package on `gust-room-build`, then the final TestPlace build, route gate and count,
+    then the MOONLIGHT slot.
+
 ## Open items
 
 - **For dir-1's builders:**
