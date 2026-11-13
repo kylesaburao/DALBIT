@@ -4,13 +4,13 @@
 -- Build.building's last step (Build.onFrame, studio/build/Build/OnFrame.luau) sets it on that frame, and checks:
 -- (a) every part of the turned build stands at F * its identity build's CFrame, and every Model's pivot at F * its
 --     identity pivot (F = BuildingFrame.cframe(TURNED, Kit.Y0));
--- (b) every carried attribute (OnFrame.CARRY) is its identity value carried by F (a CFrame F * v, a point F * v, a
---     direction F's rotation of v, a height raised by F's rise) and keeps its value relative to its own part (itself,
---     its Model's PrimaryPart or its first BasePart, where it has one); the boxes (OnFrame.BOXES, BOX_PREFIXES) are
---     present and left as built;
--- (c) every attribute the Build sets, on any instance under the root, is in exactly one of CARRY, the boxes and the
---     placeless names (OnFrame.PLACELESS, Kit.Motion's keys, Build.CLUB_RIG_TUNING's keys), and every CARRY and box
---     name is set somewhere;
+-- (b) every carried attribute (OnFrame.kind: CARRY and CARRY_PREFIXES) is its identity value carried by F (a CFrame
+--     F * v, a point F * v, a direction F's rotation of v, a height raised by F's rise) and keeps its value relative to
+--     its own part (itself, its Model's PrimaryPart or its first BasePart, where it has one); the boxes (OnFrame.box's
+--     centre CFrames) are among them;
+-- (c) every attribute the Build sets, on any instance under the root, is either carried or placeless (OnFrame.PLACELESS,
+--     PLACELESS_PREFIXES, Kit.Motion's keys, Build.CLUB_RIG_TUNING's keys), never both, and every CARRY name and
+--     CARRY_PREFIXES prefix is set somewhere;
 -- (d) the identity build's Snapshot rows, lines and take in the building's frame equal its plain ones, and the turned
 --     build's in its frame equal the identity build's;
 -- (e) BuildingFrame.cframe agrees with the number conversions, and setModel carries a model's pivot by it.
@@ -61,6 +61,7 @@ local Kit = req(ctx.kit.Kit)
 local Build = req(ctx.kit.Build)
 local Snapshot = req(ctx.kit.Snapshot)
 local BuildingFrame = req(ctx.kit.BuildingFrame)
+local BuildNames = req(ctx.kit.BuildNames)
 local OnFrame = Build.OnFrame
 local identityRoot = ctx.root
 check(BuildingFrame.isIdentity(Kit.Building), "Kit.Building is today's frame, the identity")
@@ -172,47 +173,32 @@ local function relativeOk(kind, v, w, pa, pb)
 	end
 	return near(v - pa.Position.Y, w - pb.Position.Y)
 end
--- two values built alike: numbers, or tables (a Vector3, a Rect) whose fields are equal
-local function sameValue(v, w)
-	if type(v) ~= "table" or type(w) ~= "table" then
-		return v == w
-	end
-	for k, x in v do
-		if w[k] ~= x then
-			return false
-		end
-	end
-	for k in w do
-		if v[k] == nil then
-			return false
-		end
-	end
-	return true
-end
-local boxNames = {}
-for _, name in OnFrame.BOXES do
-	boxNames[name] = true
-end
-local function isBox(name)
-	if boxNames[name] then
-		return true
-	end
-	for _, prefix in OnFrame.BOX_PREFIXES do
+-- whether name is a prefix of names and a number
+local function numbered(name, prefixes)
+	for _, prefix in prefixes do
 		if string.match(name, "^" .. prefix .. "%d+$") then
 			return true
 		end
 	end
 	return false
 end
-local seen, carriedCount, carryOk, relOk, boxOk, boxCount = {}, 0, true, true, true, 0
+local carryPrefixes = {}
+for prefix in OnFrame.CARRY_PREFIXES do
+	table.insert(carryPrefixes, prefix)
+end
+local BOX_NAMES = { BuildNames.Rig.VipBox, BuildNames.Rig.PitBox }
+local seen, carriedCount, carryOk, relOk, boxCount = {}, 0, true, true, 0
 local function attributes(i, d, e)
 	for name, v in m.GetAttributes(d) do
 		seen[name] = seen[name] or {}
 		seen[name][env.typeof(v)] = true
 		local w = m.GetAttribute(e, name)
-		local kind = OnFrame.CARRY[name]
+		local kind = OnFrame.kind(name)
 		if kind ~= nil then
 			carriedCount += 1
+			if table.find(BOX_NAMES, name) ~= nil or numbered(name, carryPrefixes) then
+				boxCount += 1
+			end
 			local ok1 = carriedOk(kind, v, w)
 			if not ok1 then
 				print("  not carried: " .. m.GetFullName(e) .. " " .. name)
@@ -222,9 +208,6 @@ local function attributes(i, d, e)
 			if pa ~= nil then
 				relOk = relOk and relativeOk(kind, v, w, pa, pb)
 			end
-		elseif isBox(name) then
-			boxCount += 1
-			boxOk = boxOk and sameValue(v, w)
 		end
 	end
 end
@@ -235,7 +218,7 @@ end
 check(carriedCount > 0 and carryOk, string.format("(b) all %d carried attributes are their identity value carried by F",
 	carriedCount))
 check(relOk, "(b) each carried attribute keeps its value relative to its own part")
-check(boxCount > 0 and boxOk, string.format("(b) all %d box attributes are present and left as built", boxCount))
+check(boxCount > 0, string.format("(b) the %d box centres (VipBox, PitBox, Room<i>) are carried", boxCount))
 
 -- ---------------------------------------------------------------- (c) every attribute in exactly one list
 local placeless = {}
@@ -250,7 +233,8 @@ for name in Build.CLUB_RIG_TUNING do
 end
 local unlisted, twice = {}, {}
 for name in seen do
-	local n = (OnFrame.CARRY[name] ~= nil and 1 or 0) + (isBox(name) and 1 or 0) + (placeless[name] and 1 or 0)
+	local isPlaceless = placeless[name] or numbered(name, OnFrame.PLACELESS_PREFIXES)
+	local n = (OnFrame.kind(name) ~= nil and 1 or 0) + (isPlaceless and 1 or 0)
 	if n == 0 then
 		table.insert(unlisted, name)
 	elseif n > 1 then
@@ -267,13 +251,17 @@ for name in OnFrame.CARRY do
 		table.insert(missing, name)
 	end
 end
-for _, name in OnFrame.BOXES do
-	if seen[name] == nil then
-		table.insert(missing, name)
+for _, prefix in carryPrefixes do
+	local set = false
+	for name in seen do
+		set = set or numbered(name, { prefix })
+	end
+	if not set then
+		table.insert(missing, prefix .. "<i>")
 	end
 end
 table.sort(missing)
-check(#missing == 0, "(c) every CARRY and box name is set by the Build; never set: " .. table.concat(missing, ", "))
+check(#missing == 0, "(c) every CARRY name and prefix is set by the Build; never set: " .. table.concat(missing, ", "))
 local placed = {}
 for name, kinds in seen do
 	if placeless[name] and (kinds.CFrame or kinds.Vector3) then

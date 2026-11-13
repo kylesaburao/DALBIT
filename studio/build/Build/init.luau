@@ -793,17 +793,24 @@ function Systems.Sound(f)
 	-- kitchen, core-side dining and the portal are the main floor's rest (the DJ). ECLIPSE's room is the club box's
 	-- footprint; UMBRA's is the UMBRA box's footprint (Kit.umbraBox: east of the club's wall up to the club box, the
 	-- partition's doorway included); HWA is the lower floor's rest.
+	-- Each room is its footprint on plate z = 0 in construction space, corners lo and hi, stamped as a box
+	-- (OnFrame.box) whose height is not tested.
 	local R = S.Rooms
-	local clubMin, clubMax = Kit.clubBox()
-	local umbraMin, umbraMax = Kit.umbraBox()
+	local function footprint(lo, hi)
+		return { Vector3.new(lo.X, Kit.Y0, lo.Z), Vector3.new(hi.X, Kit.Y0, hi.Z) }
+	end
+	local function planRoom(x0, y0, x1, y1)
+		local a, b = Kit.world(x0, y0, 0), Kit.world(x1, y1, 0)
+		return footprint(a:Min(b), a:Max(b))
+	end
 	local rooms = {
 		Dining = {
-			Kit.worldRect(0, math.min(Plan.NORTH_RAFTS[1][2], Plan.NORTH_RAFTS[2][2]), Plan.INT_X, PLATE),
-			Kit.worldRect(Plan.CHANNELS[2][3], 0, Plan.INT_X, Plan.PORTAL_DOOR[1]),
-			Kit.worldRect(Plan.PORTAL_X1, 0, PLATE, PLATE),
+			planRoom(0, math.min(Plan.NORTH_RAFTS[1][2], Plan.NORTH_RAFTS[2][2]), Plan.INT_X, PLATE),
+			planRoom(Plan.CHANNELS[2][3], 0, Plan.INT_X, Plan.PORTAL_DOOR[1]),
+			planRoom(Plan.PORTAL_X1, 0, PLATE, PLATE),
 		},
-		Eclipse = { Rect.new(clubMin.X, clubMin.Z, clubMax.X, clubMax.Z) },
-		Umbra = { Rect.new(umbraMin.X, umbraMin.Z, umbraMax.X, umbraMax.Z) },
+		Eclipse = { footprint(Kit.clubBox()) },
+		Umbra = { footprint(Kit.umbraBox()) },
 	}
 	local N, names = BuildNames.MusicRooms, BuildNames.Sound
 	local music = script[BuildNames.Templates.MusicRooms]:Clone()
@@ -827,7 +834,9 @@ function Systems.Sound(f)
 			ref:SetAttribute(N.Floor, floor)
 			ref:SetAttribute(N.Rest, i == 1)
 			for k, r in rooms[name] or {} do
-				ref:SetAttribute(N.RoomPrefix .. k, r)
+				local cf, size = Build.OnFrame.box(r[1], r[2])
+				ref:SetAttribute(N.RoomPrefix .. k, cf)
+				ref:SetAttribute(N.RoomSizePrefix .. k, size)
 			end
 			if S.Zones[name].muffle then
 				local filter = Instance.new("ObjectValue")
@@ -3807,7 +3816,7 @@ local function clubRig(f)
 	local vipMin, vipMax = box(v, zVip)
 	-- the VIP sweep: the HEAD_VIP_HEADS heads nearest the VIP ledge's middle in plan (ties to the lower angle),
 	-- numbered as Club.halo numbers them (on through the rings in order), each sweeping the part of the ledge it
-	-- can light (vipReach), written on the head as VipLo and VipHi
+	-- can light (vipReach), written on the head as its box (OnFrame.box): VipBox and VipSize
 	local vipMid = Vector2.new((v[1] + v[3]) / 2, (v[2] + v[4]) / 2)
 	local near = {}
 	for _, ring in rings do
@@ -3826,16 +3835,18 @@ local function clubRig(f)
 		local head = rig.Heads["Head_" .. near[k].n]
 		local lo, hi = vipReach(head.Pan.Tilt:GetAttribute(BuildNames.Motion.Pivot).Position, vipMin, vipMax,
 			Kit.Light.ClubHead.Range * D.HEAD_VIP_REACH)
-		head:SetAttribute(BuildNames.Rig.VipLo, lo)
-		head:SetAttribute(BuildNames.Rig.VipHi, hi)
+		local vipBox, vipSize = Build.OnFrame.box(lo, hi)
+		head:SetAttribute(BuildNames.Rig.VipBox, vipBox)
+		head:SetAttribute(BuildNames.Rig.VipSize, vipSize)
 	end
 	for k, val in CLUB_RIG_TUNING do
 		motion:SetAttribute(k, val)
 	end
 	local R = BuildNames.Rig
 	motion:SetAttribute(R.LaserMinY, Kit.world(0, 0, D.LASER_MIN_Z).Y)
-	motion:SetAttribute(R.PitMin, pitMin)
-	motion:SetAttribute(R.PitMax, pitMax)
+	local pitBox, pitSize = Build.OnFrame.box(pitMin, pitMax)
+	motion:SetAttribute(R.PitBox, pitBox)
+	motion:SetAttribute(R.PitSize, pitSize)
 	-- VipDance: the VIP dance inlay Systems.Lower built in this zone's system folder (none in a zone built alone);
 	-- DjLight: the DJ front light on the console (RaveRig drives it)
 	local platform = f:FindFirstChild("DjPlatform")

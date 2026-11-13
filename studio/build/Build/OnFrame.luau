@@ -18,17 +18,21 @@
 --       "point"      the world point of the construction point (a Vector3)
 --       "direction"  the direction turned by the frame (a Vector3)
 --       "height"     a world Y: raised by the frame's y0 less constructionY0
---   OnFrame.BOXES: { string }            the world axis-aligned boxes the Build stamps: a min/max pair taken on world
---                                        axes is not the same box once turned, so they are not carried: they stay in
---                                        construction space, re-encoded in step 1b (brief 66, the director's call 2)
---                                        as a centre CFrame and a size
---   OnFrame.BOX_PREFIXES: { string }     the same, for names that are a prefix and a number (the music rooms' Rects)
+--   OnFrame.CARRY_PREFIXES: { [string]: Kind }  the same, for names that are a prefix and a number (the music rooms'
+--                                        Room<i>)
+--   OnFrame.kind(name): Kind?            the kind CARRY or CARRY_PREFIXES gives name, nil when it holds no place
+--   OnFrame.box(lo, hi): (CFrame, Vector3)  a box the Build stamps, from its corners lo and hi on construction space's
+--                                        axes: its centre (lo + hi) / 2 as a CFrame (carried as a CFrame, so it keeps
+--                                        the box's axes on a turned frame) and its size hi - lo along those axes
+--                                        (placeless). A reader tests a point p with cf:PointToObjectSpace(p) against
+--                                        half the size, and places a point at cf * a local offset.
 --   OnFrame.PLACELESS: { string }        the other attributes the Build sets: names, ids, counts, times, levels,
---                                        colours, sizes and angles in their own part's axes. With Kit.Motion's keys
---                                        (the Ambient script's attributes) and Build.CLUB_RIG_TUNING's keys (the
---                                        ClubRig script's), every attribute the Build sets is in exactly one of
---                                        CARRY, BOXES (or BOX_PREFIXES) and the placeless names; the offline test
---                                        studio/build/tests/on_frame.luau checks it on the built Building.
+--                                        colours, sizes and angles in their own part's or box's axes
+--   OnFrame.PLACELESS_PREFIXES: { string }  the same, for names that are a prefix and a number (the rooms' RoomSize<i>)
+--                                        With Kit.Motion's keys (the Ambient script's attributes) and
+--                                        Build.CLUB_RIG_TUNING's keys (the ClubRig script's), every attribute the Build
+--                                        sets is in exactly one of the carried names and the placeless names; the
+--                                        offline test studio/build/tests/on_frame.luau checks it on the built Building.
 -- Not covered: a part of the Building rebuilt later on its own (Build.zone, Build.props or Build.sizzle after the
 -- set) is built in construction space and needs the set again for what it built.
 -- ModuleScript at ServerStorage.DalbitBuild.Build.OnFrame. Mirror of studio/build/Build/OnFrame.luau in the project
@@ -50,6 +54,8 @@ local MODULE = "OnFrame"
 local CARRY: { [string]: Kind } = {
 	[BuildNames.Motion.Pivot] = "CFrame",
 	[BuildNames.Grills.TabletAt] = "CFrame",
+	[RIG.VipBox] = "CFrame",
+	[RIG.PitBox] = "CFrame",
 	[DOOR.Hinge] = "point",
 	[BuildNames.GrillTables.SizzleAt] = "point",
 	[MUSIC.At] = "point",
@@ -60,9 +66,7 @@ local CARRY: { [string]: Kind } = {
 }
 table.freeze(CARRY)
 
-local BOXES: { string } = table.freeze({ RIG.VipLo, RIG.VipHi, RIG.PitMin, RIG.PitMax })
-
-local BOX_PREFIXES: { string } = table.freeze({ MUSIC.RoomPrefix })
+local CARRY_PREFIXES: { [string]: Kind } = table.freeze({ [MUSIC.RoomPrefix] = "CFrame" :: Kind } :: { [string]: Kind })
 
 local PLACELESS: { string } = table.freeze({
 	-- the doors (Walls.swing) and UMBRA's bookcase lever
@@ -100,6 +104,9 @@ local PLACELESS: { string } = table.freeze({
 	RIG.Rows,
 	RIG.Index,
 	RIG.Order,
+	-- the VIP sweeps' and the pit's sizes along their boxes' axes
+	RIG.VipSize,
+	RIG.PitSize,
 	-- the display anchors (Room: a size in the anchor's own axes), the private rooms' plates (Room: an id)
 	BuildNames.Display.Display,
 	BuildNames.Display.Index,
@@ -113,11 +120,29 @@ local PLACELESS: { string } = table.freeze({
 	Kit.HallLights.Names.Panel,
 })
 
+local PLACELESS_PREFIXES: { string } = table.freeze({ MUSIC.RoomSizePrefix })
+
+-- a numbered name's prefix: the name less its trailing digits
+local NUMBERED = "^(.-)%d+$"
+
 local OnFrame = {}
 OnFrame.CARRY = CARRY
-OnFrame.BOXES = BOXES
-OnFrame.BOX_PREFIXES = BOX_PREFIXES
+OnFrame.CARRY_PREFIXES = CARRY_PREFIXES
 OnFrame.PLACELESS = PLACELESS
+OnFrame.PLACELESS_PREFIXES = PLACELESS_PREFIXES
+
+function OnFrame.kind(name: string): Kind?
+	local kind: Kind? = CARRY[name]
+	if kind ~= nil then
+		return kind
+	end
+	local prefix = string.match(name, NUMBERED)
+	return if prefix ~= nil then CARRY_PREFIXES[prefix] else nil
+end
+
+function OnFrame.box(lo: Vector3, hi: Vector3): (CFrame, Vector3)
+	return CFrame.new((lo + hi) / 2), hi - lo
+end
 
 -- The value v of attribute name, of kind, carried through the frame f (F its CFrame, y0c the construction datum).
 local function carried(kind: Kind, v: any, name: string, f: BuildingFrame.Frame, F: CFrame, y0c: number): any
@@ -161,7 +186,7 @@ function OnFrame.set(root: Instance, f: BuildingFrame.Frame, constructionY0: num
 	end
 	for _, d in all do
 		for name, v in d:GetAttributes() do
-			local kind: Kind? = CARRY[name]
+			local kind: Kind? = OnFrame.kind(name)
 			if kind ~= nil then
 				d:SetAttribute(name, carried(kind, v, name, f, F, constructionY0))
 			end
