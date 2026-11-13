@@ -83,6 +83,20 @@ file at each step end and before the director stops or compacts. The lifts, sky 
   - **Test-only branch `b5r-66-look`** (worktree `../k-bbq-roblox-b5r-doors`, c9173f20d) is superseded by turn3-66;
     never landed.
 - **PR2 on main at 6905acfc5** (the lowered rig portal; seoul-towers' stone_spec oracle on the lowered portal).
+- **PR1 and PR3, integrated, not landed** (the director: land after turn B; crate-scoped checks only until then):
+  `b5r-62-pr13` c887094c2 (worktree `../k-bbq-roblox-b5r-pr1`; PR1 `b5r-62-pr1` 1900f3dcb, PR3 `b5r-62-pr3` 7e6864a15).
+  PR1: all 8 compounds equal the page (Compounds rows with risers, 4,952 Compound%02d parts, Gates, house ids by a
+  per-compound prefix sum); the riser asserts clear of cabinets and base plates, its well reaching 0.13 to 0.33 into one
+  or two fence-post feet as the Python builds it (pinned; rust-production-stadium.md section 4 row corrected). PR3: Rings
+  (Segments [50, 41, 36, 55, 60]), CrossMembers 36, Pa (60 PaSteel, PaRamSpan/PaRamRing), Hangers and Saddles 15 + 15 all
+  equal the page on the Rust spine curves; pinned: seoul-roof's spines.json fixture predates 7b028a97f (NEEDLE's fin
+  cut), moving ring_hanger.010 and hanger_saddle.013 on its shipped curves. geom::pymath gains hypot_312 and dist_312
+  (the pages were written by CPython 3.12 or later; 3.9's hypot misses a tie on one fence post). fmt, clippy and tests
+  for seoul-production and geom pass. Register wiring notes in PR1's and PR3's reports: the floor node over-reads its
+  compound's moving heads and lasers; register.rs comments still name the old riser and compound reads.
+- **RF in flight:** roof mouth ends, Opus implementer on `b5r-62-rf` (`../k-bbq-roblox-b5r-rf`): roof.mouth.<AB> emits
+  (MouthPlan, MouthTrim), roof.arrival.<AB> (MouthPlan, LineBand, MouthTrim); keep-outs structure first, then mouth-trim
+  and line-front.
 - **P14b** (Rust only: the Roof pages are still the frozen Python's): item 2, the dedupes (FIT_TOL in seoul-core's
   RoofDims, MEMBER_DEPTH and structure_keep_outs in names::keepout, spines' angles on edges::vecs), on main at 9a54d919d,
   outputs unchanged; item 1, the lattice's loose rib ends, on main at d7de6dfdc (with rust-roof.md
@@ -95,7 +109,9 @@ file at each step end and before the director stops or compacts. The lifts, sky 
 - **Open:** S8a's Lowest pin compares Stage A (site_plan --check guards the Stage B page's Lowest byte for byte). The
   "337/181/121 paving in the halls" figures aren't in docs/reviews/64-towers-review.md (its hall row is "no Site part under
   a hall slab"); the build has 0 Site parts in any hall. b6 fixes NEEDLE's gradeParts to cover its hall (0.5 at x 1977).
-- **Next pass:** the 3 rib ends pinned at turns (`ribparts_lattice.rs` LOOSE_AT_TURNS; the director: kept, the joint rules
+- **Next pass:** switch geom::pymath's 3.9 hypot and dist callers to the 3.12 forms (parity at ties); refresh
+  seoul-roof's spines.json fixture past 7b028a97f (seoul-production's hanger tests read it by path); narrow PR1's floor
+  over-read and register.rs's stale comments. the 3 rib ends pinned at turns (`ribparts_lattice.rs` LOOSE_AT_TURNS; the director: kept, the joint rules
   stay at Python parity, a design question for a later pass): l1.f0.021 run 0 piece 23 low and l1.f1.013 run 1 piece 6
   high, where `joint::mitre::wedge` gives none (reach or run within JOINT_TOL); l1.f0.021 run 0 piece 30 high, whose 2.046
   wedge on a 0.806 piece the closers drop ("no wedge longer than either piece"). seoul-below's fixture copy of towers.json against b6's current facts (the director: not now, needs a
