@@ -222,7 +222,9 @@ lists as one changed unit, the whole root. The expected list is `git log <last-l
 goes to `SeoulBuild.swap`.
 
 The context's root is not a section: it stays a whole-root
-`Build5o.swap("context", built)` until it is sectioned.
+`Build5o.swap("context", built)` until it is sectioned. `Build5o.swap` (the
+context, the district) writes a new swap stamp (`DalbitBuild.SwapStamp`) on
+the new root as its last step.
 
 ```lua
 -- call 2, in place of Seoul's: the district; spawn first, then this once status reads done

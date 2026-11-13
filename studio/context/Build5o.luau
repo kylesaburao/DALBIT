@@ -22,7 +22,8 @@
 -- Build5o.status(kind) reports it (the job lives in _G.Build5oJobs, which persists between execute_luau calls).
 -- Build5o.swap(kind, built) moves the live model to ServerStorage as a backup and parents the new one where it is
 -- expected (Kit.WorldRoots.District for the district; for seoul, Workspace). Every kind moves through SwapMover, its limit its own plan's chunk plus Kit.SeoulSwap.overCap
--- (limitOf below): no single write and no stretch between yields carries more, across every tree of the swap.
+-- (limitOf below): no single write and no stretch between yields carries more, across every tree of the swap. As its
+-- last step it writes a new swap stamp (DalbitBuild.SwapStamp) on the new root; the seoul kind's is SeoulBuild.swap's.
 -- Build5o.settings() sets Workspace.FallenPartsDestroyHeight from ContextPlan.FALL_Z.
 -- Nothing here runs long without a yield (the user's rule): the constructors yield after every chunk (Kit.chunk's
 -- flush), the swap whenever a stretch would pass its limit (SwapMover), the counts after every chunk's worth of parts.
@@ -254,7 +255,7 @@ end
 --   "seoul":    built (the root model, or the folder Build5o.seoul built into) becomes Workspace.DalbitSeoul through
 --               SeoulBuild.swap, which backs the live one up as ServerStorage.DalbitSeoul<SeoulNames.BackupSuffix>
 --               and refuses a Workspace holding more than one root
--- Returns the new root's counts.
+-- The new root takes a new swap stamp (SwapStamp.write) as the last step. Returns the new root's counts.
 function Build5o.swap(kind: string, built: Instance): string
 	if kind == KINDS.seoul then
 		return swapSeoul(built)
@@ -280,6 +281,7 @@ function Build5o.swap(kind: string, built: Instance): string
 	end
 	built.Name = name
 	SwapMover.run(builtMove, parent, pace)
+	require(script.Parent.Parent.DalbitBuild.SwapStamp).write(built)
 	return Build5o.counts(built)
 end
 
