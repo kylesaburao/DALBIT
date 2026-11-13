@@ -131,28 +131,27 @@ hall decks are taken (place state, below), so g2's Play runs are in MOONLIGHT on
 are forced with the client's ViewportOverride attribute (the playtest skill; docs/ops/ui-loop.md "Phone captures in
 Studio" also has the turned-GuiObject end-point formula). Sync checks use `msizes snippet --digest` first.
 
-**NEXT: the queued MOONLIGHT run (granted; the director says when MOONLIGHT is free, after gust-sky's combined Play,
-with turn B ahead if ready).** One new Sonnet `playtest`. Terms: error gate first (Client and Server at Play start and
-after taking the decks; any game-script error stops the run), client-only runtime edits in Play, no Edit writes, no
-save, never HttpEnabled, no code over HTTP, Play stopped before the report, Edit confirmed. Taking the decks: teleport
-near Workspace.MixLineConsole.ConsoleFront, then from the Client fire ReplicatedStorage.DalbitMix.MixRequest
-{verb="JoinLine"}, then {verb="TakeDecks"} about 1.5 s later; open the MIXER tab. Two parts:
-1. Item 194.1's phone bug, a bisect. At the phone layout (ViewportOverride 844x390), a knob pointer at swing.Rotation
-   +135 is not drawn (deck A's four knobs and HEADPHONE LEVEL at max), though the mark Frame exists, visible, sized and
-   placed right; it draws at -135, 0, 90 and at desktop. An Opus investigator found no cause in the code (integer layout
-   at scale 1, nothing covers that quadrant, nothing clips, HudViewport's root a plain Frame). On ChannelA.High at +135,
-   one change at a time, each with a capture and the mark's AbsolutePosition, AbsoluteSize and AbsoluteRotation:
-   a. the dial ring's UIStroke back to Outer; b. the mark 4 px wide; c. the old anchoring (AnchorPoint (0.5,1) at the
-   swing's centre) at 2x14; d. the mark's Position nudged 0.5 px; e. a swing.Rotation sweep 100, 115, 125, 130, 135,
-   145, then -45; then the same at a 1280x720 override (scale 1 in the full layout, to tell scale from tabs mode).
-   Fix by what works: (a) a sibling pointer frame drawn above the dial, the ring stays Inner; (c or d) pivot anchoring or
-   a half-pixel offset in MixPanelPieces.knobMark / MixPanelView.arrangeKnob; only (b) breaks the board's 2 px, so that
-   goes to the director for the user. Fold in the verifier's two tidy-ups: knobMark rounds each end (desktop inner end
-   2.5, not 3.5) and the centre-click mark centred exactly (about 1 px left at desktop now). Then recapture the knobs at
-   desktop and phone and send them to a stage-4 verifier.
-2. MOON round 3's captures (stage 4), through ViewportOverride: STATS and GOALS at 667x375, a SHOP item at 844x390, and
-   desktop. Then a stage-4 verifier against docs/detail-notes/61/moon-ui/ and components.md.
+**NEXT (builder g2, 2026-11-13 evening, the replacement g2).** In flight: `origin/g2-moonr5`, MOON stage-4 round 2 of 3
+(the batch verifier's six fixes: 844 item preview ring clipped at the bottom (blocking); the phone panel's top ring; 667
+tab spacing kept, the track scrolling inside a round cap; every MOON scroller's bar inside the edge; even slot-pill gaps;
+the header balance box from the engine's text width, 96 in 95 at 9,999,999). It touches Kit.luau (a comment), so it lands
+only on the director's word that the current MOONLIGHT writer has released; then a recapture in the next read-only slot
+(brief: the session scratchpad `g2-run/brief-batch.md`, E only plus the probe below), then a stage-4 verifier.
+Owed in the next Play: with HudModal's FreeMouse shown in first person, UserInputService.MouseBehavior still reads
+LockCenter (the WORK zoom-out worked); probe GetMouseLocation after a real mouse move to settle whether the mouse is free.
+MENU's first-person check (needs a seat) and the photo-mode drag with WORK open are unconfirmed.
+DJ Plays (rule c3e06afe3): the look, the controls and the sound only; song-time items go offline (mix_line* tests with a
+fake clock). Send g2-djplay's scope to the director with that split before starting.
 
+Results this evening (main): 69df3dee3 WORK frees the mouse in first person (HudModal, HudModalRules, hud_modal test;
+the user's zoom trap); aab5141db one shared HudModal per client held by MENU (MenuPanel), DESK, HOST, BAR, the DJ panel,
+DJ LINE, EMOTE, MOON, settings and WORK while each shows; 5f6d59cfa HudViewport.watchCamera re-places the DJ LINE and
+DECKS discs (the user's small off-axis DJ disc: no camera ViewportSize watch since 061786c61; verified live, 58/44 px
+like its siblings); aab453929 MOON round 4 (844 track cap, item panel 298, content-sized tabs with SAVING OFF in words,
+GOALS gaps, the hotbar treats the rail as an obstacle and hides beside a full-height panel, the phone SHOP's PhoneShop
+Cards, the user's ruling item 195). Item 194.1 closed with no knob commit: the +135 phone bug did not reproduce, and the
+verifier passed the knobs at real values. Reviews for the director: sky-car-68-player (PromptGate, GlassDaylight; the
+car's client must release SkyCar on death, CharacterRemoving, unseat and cleanup) and sky-car-68-prompts, both OK.
 Results this session (main shas):
 - Brief 66 answer 25 (post-move): item 1 HallPulse's warning only after time in the hall gate 12db37073 (the pulse
   verified live); item 2 the communal trench sizzles (answer 26) live with turn A; item 3 NPC class tickets show a menu
@@ -173,13 +172,17 @@ Results this session (main shas):
   RigCache:133 (`a(R.PitSize) / 2`) errors there once the hall decks are taken. Its stale DalbitClub leftovers
   (RaveRigLasers, TowerShapes, StadiumBaseLasers) and DalbitSky.PanelWidth were deleted in the place (unsaved).
 
-After the queued run, in order: g2-djplay, then L2 (both in the State below; ask the director for g2-djplay's current
+After MOON round 5, in order: g2-djplay, then L2 (both in the State below; ask the director for g2-djplay's current
 scope before starting).
 
 Next-pass list (small): Streets' warnings still say "Streets:"; StreetNames.Key has no test; LiftState's requests is
 typed by its shape; LiftBanks' comments name "Lifts' loadRide" (now LiftCars); MixLayoutTabs.luau:226 and
 mix_panel_layout.luau:1015 measure KnobClickRise from the dial's outer edge (now 2 px over, the safe side);
 mix_panel_layout.luau is 1,408 lines (split); MoonTabFit is missing from MoonNames.Module's wait list.
+The WORK panel: the FIRST NIGHT pill and HIDE show through its header glass, and the right caps of RUNNER, CART and
+SECURITY touch the lane bar (the batch verifier, no board check). Settings, PhotoCamera, EmoteWheel, MoonHud and
+DanceHud keep their own watchCamera copies: move them onto HudViewport.watchCamera. EmoteWheel.client is at 921 lines
+(split before growing). The DJ LINE disc sits 0.9 px right of the phone column's axis (sub-pixel, optional).
 
 
 **State (builder g2, 2026-11-12 day session).** g2 owns this area plus the MOON panel, DalbitWork,
