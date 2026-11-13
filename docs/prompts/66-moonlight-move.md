@@ -214,6 +214,15 @@ dir1, which works under the main director dir-1 (the user: "The other director i
   top-down painting per 128-stud tile in height bands, exact closed forms for blocks, wedges, balls and cylinders, rays
   only under meshes and unions, dirty-tile rebuilds, a 10 ms clock budget per slice, swap stamps for an instant stale
   check plus a deep check. Answer: "Switch to it".
+- **gust-hall's column redraw** (version 2 of the hall page, `gust-hall-66-design` 91c904954): 5 columns 16 across
+  (MOONLIGHT's `Plan.COL_R` 8, `Structure.megaColumn`), all in the west court.
+- 21.25 **Column count**: "5 plus 3 on the east side": 8 in all, the three in the east court at plate x 199.4 (22 more
+  parts), so a support is in sight from the east side too.
+- 21.26 **Column top**: "Up to roof, oak collar": each column runs to the roof slab with an oak collar near the top,
+  hiding a short stretch of the accepted beams, rafters and glow strips it passes (nothing moves or is re-cut).
+- 21.27 **Column dress**: "MOONLIGHT's dress": bands and brass rings like MOONLIGHT's columns (about 235 parts). The
+  question stated it needs two new finishes, a palette change, and the user chose it: that is the user's yes to those two
+  finishes, and to no other palette change.
 22. **Swap first** (the user, 2026-11-12, later): "Please just focus on the moonlight swap, and make the facade and park
     corrections later". Then, clarifying: "b7 gust facade is accepted. pause the interior hall for now". So turn 3 keeps b7's accepted J
     facade (answers 18 and 20) with gust-sky's building on the move's frame, the G arrival, b6's step 4 and the Sky Garden
