@@ -1,4 +1,5 @@
--- Offline tests for SeatPrompt's rules (sit on any seat, phase 5q) over stand-in seats and the shared Claims. Run from
+-- Offline tests for SeatPrompt's rules (sit on any seat, phase 5q) over stand-in seats and the shared Claims, a U
+-- booth's bench from SeatGroups' pure rules. Run from
 -- the repo root:
 --     luau studio/npc/tests/seatprompts.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. A stand-in seat is a
@@ -6,6 +7,7 @@
 -- The bench cfg against the real Kit.Npc and Kit.Seats.CallClear against Kit.Lifts are checked in kit.luau.
 local SeatPrompt = require("../SeatPrompt")
 local Claims = require("../Claims")
+local SeatGroups = require("../SeatGroups")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -120,19 +122,80 @@ test("pathFree: a seat on the way held in Claims (an NPC's, or another slide's) 
 	eq(SeatPrompt.pathFree({ a, b, c }, {}), true, "none")
 end)
 
+-- ---------------------------------------------------------------- sitFrom (brief 66 answer 27: players slide in too)
+test("sitFrom: a seat sat from the floor (no bench) is sat on directly", function()
+	local s = seat()
+	eq(SeatPrompt.sitFrom(s, nil, {}), s)
+end)
+
+-- Booth_168's nine seats as Fitout.booth lays them (plan positions from the mock build): the back run (1-3), the west
+-- arm (4-6) and the east arm (7-9), each facing in; SeatGroups' joined bench and seating groups say where a seat is
+-- taken from, as SeatGroups.bench does in the place
+local function booth()
+	local recs = {}
+	for _, x in { 171, 176, 181 } do
+		table.insert(recs, { p = { x, 5.05 }, look = { 0, 1 }, w = 4.9, d = 2.5 })
+	end
+	for _, side in { { 169.75, 1 }, { 182.25, -1 } } do
+		for _, y in { 8.41, 12.64, 16.87 } do
+			table.insert(recs, { p = { side[1], y }, look = { side[2], 0 }, w = 4.13, d = 2.5 })
+		end
+	end
+	local row = SeatGroups.line(recs, 2, { ApproachGap = 1.5, StandRoom = 2 })
+	local points = {}
+	for i, r in recs do
+		points[i] = r.p
+	end
+	local groups = SeatGroups.groups(points, 6)
+	local seats = {}
+	for i, st in row do
+		st.g, st.near, st.seat = groups[st.k], i == 1 or i == #row, seat()
+		seats[st.k] = st.seat
+	end
+	-- a bench as SeatGroups.bench returns it for the seat at row index j
+	local function benchOf(j)
+		local i = SeatGroups.entry(row, j, 2)
+		local path = {}
+		for k = i, j, if i < j then 1 else -1 do
+			table.insert(path, row[k].seat)
+		end
+		return { from = row[i].seat, seat = row[j].seat, path = path }
+	end
+	return row, seats, benchOf
+end
+
+-- fails when a player's Sit on a U booth's inner seat puts them on it from inside the U (the navmesh island), or
+-- slides them past another seating group's seats
+test("sitFrom: a player's Sit on a U booth's inner seat starts at its group's open end, to slide in", function()
+	local row, seats, benchOf = booth()
+	-- the back's east seat (row index 4) is in the west arm's group of six: taken from the west end (seat 6)
+	local bench = benchOf(4)
+	eq(SeatPrompt.sitFrom(row[4].seat, bench, {}), seats[6], "the west end, its group's")
+	eq(#bench.path, 6, "sliding past its five groupmates' seats")
+	-- someone on the far (east) arm, another group, does not stand in the way
+	seats[8].Occupant = {}
+	eq(SeatPrompt.sitFrom(row[4].seat, benchOf(4), {}), seats[6], "the other group's sitter is off its way")
+	-- someone on the way: sat on it directly, as before
+	seats[5].Occupant = {}
+	eq(SeatPrompt.sitFrom(row[4].seat, benchOf(4), {}), row[4].seat, "a sitter on the way")
+end)
+
 -- ---------------------------------------------------------------- furniture and ignore
 -- a stand-in tree: a node's ClassName and Parent
 local function node(class: string, parent)
 	return { ClassName = class, Parent = parent }
 end
 
-test("furniture: a chair's seat climbs the Models to the table group, below the Folder that holds the tables", function()
-	local folder = node("Folder", PLACE)
-	local table_ = node("Model", folder)
-	local chair = node("Model", table_)
-	local s = node("Seat", chair)
-	eq(SeatPrompt.furniture(s, {}), table_, "the table group")
-end)
+test(
+	"furniture: a chair's seat climbs the Models to the table group, below the Folder that holds the tables",
+	function()
+		local folder = node("Folder", PLACE)
+		local table_ = node("Model", folder)
+		local chair = node("Model", table_)
+		local s = node("Seat", chair)
+		eq(SeatPrompt.furniture(s, {}), table_, "the table group")
+	end
+)
 
 test("furniture: a seat under a Folder, or no parent, is its own furniture", function()
 	local s = node("Seat", node("Folder", PLACE))

@@ -18,6 +18,9 @@
 --   SeatPrompt.pathFree(path, humanoid, open?) -- whether a bench slide along path (SeatGroups.bench's, from the open
 --                                        -- end to the seat) passes no one: every seat on it empty or humanoid's and
 --                                        -- free in Claims, or held by an owner open(owner) passes (a player hold)
+--   SeatPrompt.sitFrom(seat, bench, humanoid, open?) -- the seat a press sits humanoid on: the bench's from (its open end,
+--                                        -- SeatGroups.bench's; a U booth's inner seat its group's end) when bench is
+--                                        -- given and pathFree, to slide in from there; else seat itself
 --   SeatPrompt.nearCall(point, calls, clear) -- whether a seat's prompt point is within clear (Kit.Seats.CallClear) of
 --                                        -- any lift call prompt's point in calls (a list), so the call keeps its key
 --   SeatPrompt.offered(seat, point, calls, clear, open?) -- whether a seat's prompt is enabled and a press on it is
@@ -37,7 +40,9 @@ end
 
 function SeatPrompt.shown(seat, open: ((any) -> boolean)?): boolean
 	local owner = Claims.owner(seat)
-	return seat.Occupant == nil and not seat.Disabled and seat.Parent ~= nil
+	return seat.Occupant == nil
+		and not seat.Disabled
+		and seat.Parent ~= nil
 		and (owner == nil or (open ~= nil and open(owner)))
 end
 
@@ -68,6 +73,13 @@ function SeatPrompt.pathFree(path: { any }, humanoid: any, open: ((any) -> boole
 		end
 	end
 	return true
+end
+
+function SeatPrompt.sitFrom(seat, bench, humanoid: any, open: ((any) -> boolean)?)
+	if bench ~= nil and SeatPrompt.pathFree(bench.path, humanoid, open) then
+		return bench.from
+	end
+	return seat
 end
 
 function SeatPrompt.nearCall(point, calls: { any }, clear: number): boolean
