@@ -7,7 +7,7 @@
 -- Stadium, Towers and Roof are always available. Below, Production and Site need their optional sources and modules. With
 -- sources.walls and modules.BuildNames, gates are the real Walls over a stand-in DoorSwing template; without them, a Walls
 -- that does nothing, since a gate's swing moves nothing a patch reads. Site's StreetKit runs over a stand-in Fitout (its
--- planter: one box part and the soil's height, as seoul_site.luau's) and an empty Hall, which it doesn't call.
+-- planter: one anchored box part and the soil's height, as seoul_site.luau's) and an empty Hall, which it doesn't call.
 -- Not a suite: its callers are.
 export type Modules = {
 	SeoulNames: any,
@@ -81,6 +81,7 @@ local function streetKit(Mock: any, modules: Modules, source: string, realKit: a
 		planter = function(m: any, _rect: any, z: number): number
 			local p = Mock.new(PART_CLASS)
 			p.Name = PLANTER_NAME
+			p.Anchored = true -- as Kit's boxes are, so Kit.structural takes it
 			p.Parent = m
 			return z + PLANTER_SOIL
 		end,

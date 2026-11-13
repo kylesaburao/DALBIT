@@ -1,7 +1,9 @@
 //! What the Site's run reads from the repo ([`RepoInputs`]), and each graph source item a layer's nodes declare
 //! resolved by its id's namespace ([`RepoInputs::resolve`]): an earlier layer's node output (its id text, under its
-//! output hash), a committed page (`page.<Name>`), an archive object, a scene constant, a datum item, a finish swatch
-//! (`kit.Palette.<entry>`, `kit.<table>.Finish.<entry>`, `context.Finish.<entry>`) or a Kit number (`kit.<path>`).
+//! output hash), a committed page (`page.<Name>`; `page.Site` is the held Python page, `oracle::STAGE_A_PAGE`), an
+//! archive object, a scene constant, a datum item, a finish swatch (`kit.Palette.<entry>`,
+//! `kit.<table>.Finish.<entry>`, `context.Finish.<entry>`), a Kit number (`kit.<path>`) or b6's Towers facts
+//! (`facts.towers`, read once at load).
 //! The register plans name which items each node reads; this gives their values, so no value is copied.
 
 use std::collections::BTreeMap;
@@ -23,8 +25,10 @@ use seoul_core::{Archive, SeoulError};
 use seoul_towers::context::TowerContext;
 
 use crate::error::SiteError;
+use crate::inputs::towers_facts::{self, FACTS_SOURCE, TowersFacts};
 use crate::names::ids::{PAGE_BELOW, PAGE_DISTRICT, PAGE_SITE};
-use crate::oracle::PAGES;
+use crate::oracle::{self, PAGES};
+use crate::primaries::footprint::FootprintSource;
 
 /// Separates a source id's segments.
 const SEP: char = '.';
@@ -54,6 +58,10 @@ pub struct RepoInputs {
     pub finishes: Finishes,
     /// The Towers' values (the placed forms' sources).
     pub towers: TowerContext,
+    /// b6's Towers facts (Stage B's footprints and doors).
+    pub towers_facts: TowersFacts,
+    /// Where the footprints come from: Stage B's facts unless a Stage A oracle test sets the Towers' forms.
+    pub footprints: FootprintSource,
 }
 
 impl std::fmt::Debug for RepoInputs {
@@ -80,7 +88,7 @@ pub fn page_module(name: &str) -> Option<String> {
 }
 
 impl RepoInputs {
-    /// Loads the archive, datum, Kit, finishes and the Towers' values under `root`.
+    /// Loads the archive, datum, Kit, finishes, the Towers' values and b6's Towers facts under `root`.
     pub fn load(root: &Path) -> Result<Self, SiteError> {
         let kit = Arc::new(Kit::load(root).map_err(core)?);
         Ok(Self {
@@ -91,6 +99,8 @@ impl RepoInputs {
             finishes: Finishes::with_kit(root, Arc::clone(&kit))?,
             kit,
             towers: TowerContext::load(root).map_err(|e| SiteError::Name(e.to_string()))?,
+            towers_facts: towers_facts::from_repo(root)?,
+            footprints: FootprintSource::default(),
         })
     }
 
@@ -107,6 +117,8 @@ impl RepoInputs {
             .ok_or_else(|| SiteError::Name(format!("source {text} has no namespace")))?;
         let unknown = || SiteError::Name(format!("the Site's run has no value for source {text}"));
         match space {
+            // The Site page is held: the Python's ([`crate::oracle::STAGE_A_PAGE`]), never the page a run wrote.
+            PAGE_SOURCE if rest == PAGE_SITE => Ok(oracle::stage_a_texts(&self.root)?.source_as(id.clone())?),
             PAGE_SOURCE => {
                 let module = page_module(rest).ok_or_else(unknown)?;
                 let texts = PageTexts::read_module(&self.pages, &module)?;
@@ -126,6 +138,7 @@ impl RepoInputs {
                     None => Err(unknown()),
                 }
             }
+            FACTS_SOURCE if *id == towers_facts::source_id()? => self.towers_facts.source(),
             _ => Err(unknown()),
         }
     }

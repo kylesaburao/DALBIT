@@ -1,18 +1,22 @@
-//! The packages' shared page oracle (design section 7): the committed `studio/context/SeoulPlanSite.luau` decoded by
-//! seoul-core's reader (`decode::read_section`) into rows keyed by their Meta (sourceId, component, placement) and
-//! their model's family ([`OracleKey`]), each key's rows sorted ([`OracleRow`], on the page's lattice: pyround to 3
-//! places), and the page's Pieces, Lowest and the entries after the rows. A package compares its element's rows with
-//! the keys it owns as a multiset ([`compare`]): page assembly numbers parts and chunk models in element-id order, so
-//! neither the page's order nor a chunk's number is compared; a part's family is. Since the Python towers are frozen,
-//! the committed page is the Python's output: Stage A's oracle with no Python run.
+//! The packages' shared page oracle (design section 7): the held Python Site page ([`STAGE_A_PAGE`]) decoded as
+//! seoul-core's reader decodes a committed page ([`stage_a_section`]) into rows keyed by their Meta (sourceId,
+//! component, placement) and their model's family ([`OracleKey`]), each key's rows sorted ([`OracleRow`], on the page's
+//! lattice: pyround to 3 places), and the page's Pieces, Lowest and the entries after the rows. A package compares its
+//! element's rows with the keys it owns as a multiset ([`compare`]): page assembly numbers parts and chunk models in
+//! element-id order, so neither the page's order nor a chunk's number is compared; a part's family is. The Python's
+//! last Site page is held byte for byte at [`STAGE_A_PAGE`] (its README names the commit): Stage A's oracle with no
+//! Python run, and the held inputs the run reads from it ([`stage_a_texts`]), never the Rust page written over
+//! `studio/context`.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use geom::Milli;
 use luaupage::Value;
+use luaupage::{TypedKey, parse_page};
 use seoul_core::ElementRows;
-use seoul_core::decode::read_section;
+use seoul_core::decode::{DecodedSection, decode_section, read_section};
+use seoul_core::peers::{PageText, PageTexts};
 use seoul_core::rows::{Finish, Flags, Part, Ref, Shape};
 
 use crate::error::SiteError;
@@ -23,8 +27,11 @@ use crate::names::rows::{PIECE_KINDS, family, key};
 pub const PAGES: &str = "studio/context";
 /// The section key (`SeoulPlanSite`).
 pub const SECTION: &str = "Site";
-/// The page module, for errors.
+/// The page module (`SeoulPlan<SECTION>`).
 const MODULE: &str = "SeoulPlanSite";
+/// The held Python Site page under the repo: `studio/context/SeoulPlanSite.luau` as the Python last wrote it, byte for
+/// byte, under a neutral name so no tool takes it for a live page.
+pub const STAGE_A_PAGE: &str = "tools/rs/seoul-site/tests/fixtures/stage_a/seoul_plan_site.luau.txt";
 /// A Pieces row's cells: kind, x, y, z, yaw, seed.
 const PIECE_CELLS: usize = 6;
 
@@ -130,7 +137,7 @@ pub fn family_of(model: &str) -> &str {
     model.trim_end_matches(|c: char| c.is_ascii_digit())
 }
 
-/// The committed Site page, decoded.
+/// A Site page decoded: the held Python page's ([`PageOracle::load`]) or a written one's ([`PageOracle::read`]).
 #[derive(Clone, Debug)]
 pub struct PageOracle {
     rows: BTreeMap<OracleKey, Vec<OracleRow>>,
@@ -147,10 +154,63 @@ fn page_error(reason: impl Into<String>) -> SiteError {
     }
 }
 
+/// The held Python Site page ([`STAGE_A_PAGE`]) as the page source item's files: the one module, under its page name
+/// (it requires none).
+pub fn stage_a_texts(repo: &Path) -> Result<PageTexts, SiteError> {
+    let path = repo.join(STAGE_A_PAGE);
+    let text = std::fs::read_to_string(&path).map_err(|e| page_error(format!("{}: {e}", path.display())))?;
+    if !parse_page(&text)
+        .map_err(seoul_core::SeoulError::from)?
+        .requires
+        .is_empty()
+    {
+        return Err(page_error(format!("{STAGE_A_PAGE} requires a module")));
+    }
+    Ok(PageTexts {
+        modules: vec![PageText {
+            name: MODULE.to_owned(),
+            text,
+        }],
+    })
+}
+
+/// The held Python Site page ([`STAGE_A_PAGE`]) decoded, as `read_section` decodes a committed page.
+pub fn stage_a_section(repo: &Path) -> Result<DecodedSection, SiteError> {
+    let texts = stage_a_texts(repo)?;
+    let typed: Vec<TypedKey> = texts
+        .modules
+        .first()
+        .map(|m| parse_page(&m.text))
+        .transpose()
+        .map_err(seoul_core::SeoulError::from)?
+        .map(|p| {
+            p.typed
+                .iter()
+                .map(|t| TypedKey {
+                    key: t.type_name.clone(),
+                    ty: t.ty.clone(),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut out = decode_section(SECTION, &texts.tree()?.table)?;
+    out.typed = typed;
+    Ok(out)
+}
+
 impl PageOracle {
-    /// Reads `<repo>/studio/context/SeoulPlanSite.luau`.
+    /// The held Python Site page's oracle ([`stage_a_section`]).
     pub fn load(repo: &Path) -> Result<Self, SiteError> {
-        let decoded = read_section(&repo.join(PAGES), SECTION)?;
+        Self::of(&stage_a_section(repo)?)
+    }
+
+    /// The oracle of the Site page in `folder` (its `SeoulPlanSite.luau`: a page the run wrote).
+    pub fn read(folder: &Path) -> Result<Self, SiteError> {
+        Self::of(&read_section(folder, SECTION)?)
+    }
+
+    /// The oracle of a decoded Site page.
+    pub fn of(decoded: &DecodedSection) -> Result<Self, SiteError> {
         let whole = &decoded.rows;
         let mut rows: BTreeMap<OracleKey, Vec<OracleRow>> = BTreeMap::new();
         let mut unkeyed = Vec::new();

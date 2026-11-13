@@ -1,4 +1,4 @@
-//! The per-element diff report (`seoul_site::diff`) on the committed Site page: the page against itself has no
+//! The per-element diff report (`seoul_site::diff`) on the held Python Site page: the page against itself has no
 //! change; a part moved under MOVE_TOL isn't listed, one moved over it is moved, a dropped part removed and an extra
 //! one added; a block split in two changes the raw basis only (the join is on); a change in a cause's box carries the
 //! cause's name (a lawn strip across the north-east stair's y band, far from its head, the stair's lawn case), one in the former ACCEPT group goes there, and any other is UNEXPLAINED. Every built side is the page
@@ -12,7 +12,7 @@ use std::sync::OnceLock;
 use geom::Milli;
 use plandiff::csv::CSV_HEADER;
 use plandiff::{ChangeKind, Counts, MOVE_TOL};
-use seoul_core::decode::{DecodedSection, read_section};
+use seoul_core::decode::DecodedSection;
 use seoul_core::rows::{Part, Shape};
 use seoul_site::diff::{
     Causes, FORMER_ACCEPT, NE_STAIR_INPUT, NE_STAIR_LAWN, RAMP_NORTH_END, SiteDiff, UNEXPLAINED, element_of, parts_of,
@@ -20,7 +20,7 @@ use seoul_site::diff::{
 };
 use seoul_site::names::ids::NE_STAIR;
 use seoul_site::names::rows::family;
-use seoul_site::oracle::{OracleKey, PAGES, PageOracle, SECTION, key_of};
+use seoul_site::oracle::{OracleKey, PageOracle, key_of, stage_a_section};
 
 /// A District joint for the cause boxes (the tests' boxes only need some growth).
 const JOINT: f64 = 0.1;
@@ -34,7 +34,7 @@ fn repo() -> &'static Path {
 
 fn page() -> &'static DecodedSection {
     static PAGE: OnceLock<DecodedSection> = OnceLock::new();
-    PAGE.get_or_init(|| read_section(&repo().join(PAGES), SECTION).unwrap())
+    PAGE.get_or_init(|| stage_a_section(repo()).unwrap())
 }
 
 fn run(built: &DecodedSection, causes: &Causes) -> SiteDiff {

@@ -1,9 +1,9 @@
 # The Rust Site: element design (brief 64 item 30.2)
 
-This is b5's design for `seoul-site`, the port of `seoul_site.py` and `seoul_landscape*.py` (432 + 3,031 lines).
-Implementers work from it. It is a planning document and authorizes no change by itself; b5 starts each package
-with a brief. The skeleton (wave 0) is in `tools/rs/seoul-site` and is the model: its `names`, `facts`, `consts`,
-`register` and `oracle` are this design in code.
+This is b5's design for `seoul-site`, the port of `seoul_site.py` and `seoul_landscape*.py` (432 + 3,031 lines), and
+its status. The crate in `tools/rs/seoul-site` implements it, Stage A and Stage B integrated; its `names`, `facts`,
+`consts`, `register` and `oracle` are this design in code, and the module headers are the contracts. The document
+authorizes no change by itself; b5 starts each package with a brief.
 
 **Sources.** The Python is frozen and read only, under `studio/context/`; the `file:line` refs below point there.
 b5's survey of the Site (brief 64 item 30.2), `docs/detail-notes/62/rust-production-stadium.md` (the model),
@@ -22,13 +22,17 @@ b5's survey of the Site (brief 64 item 30.2), `docs/detail-notes/62/rust-product
   reads it as it does now; an Elements table is allowed.
 - Construction architecture (`docs/ops/rules.md`): keep-outs are reserved first, fills are placed against them by
   construction, there are no fix-up loops, and checks are assertions, local to their elements.
-- **Stage A, parity.** The footprints are the Python's, rebuilt in Rust (section 2). The oracle is the committed page,
-  which is the Python's output because the Python towers are frozen. Parity holds at page precision, per element. A
-  per-element diff report (added, removed, moved) lists anything that moves; each move needs b5's word.
-- **Stage B, the switch.** The footprints come from b6's seoul-facades, with the same cut outside the drum's outer line.
-  Then come the 12-wide walks round each tower outside the plinth, a forecourt at each entrance, and the ground east to
-  cover NEEDLE's fin feet. The diff report is reviewed by the director, and the Site section is swapped on a MOONLIGHT
-  turn. The Site is not a show input, so only the freshness validation runs.
+- **Stage A, parity.** The footprints are the Python's, rebuilt in Rust (section 2; `FootprintSource::Towers`, which
+  Stage A's pinned tests set). The oracle is the held Python page (section 7), the Python's output because the Python
+  towers are frozen. Parity holds at page precision, per element, in the tests.
+- **Stage B, the run's default** (`FootprintSource::Facades`). The footprints come from b6's Towers facts, with the
+  same cut outside the drum's outer line. On them the Site lays the apron (`site.apron.<T>`), the 12-wide walks round
+  each tower (`D_WALK`), an entrance court at each street door (`site.entrance_court.<T>`) and its own ground east to
+  NEEDLE's fin (S10). The diff report (`diff::stage_b`) names each cause of a move, and anything it cannot name is
+  UNEXPLAINED. The director reviews the report, and the Site section is swapped on a MOONLIGHT turn. The Site is not a
+  show input, so only the freshness validation runs.
+- **The written page** `studio/context/SeoulPlanSite.luau`: 7,338 parts, 0 blocking checks (220 passed), diff 0
+  unexplained; `site_plan --check` exits 0 on branch `b5r-64-site-s7` (b5's record; `docs/builders/b5-rust-seoul.md`).
 - **Not ported (dead today):**
   - the gallery branches: every tower takes the kit branch, so there are no galleries (`site.no_galleries_note` is
     retired);
@@ -41,10 +45,11 @@ b5's survey of the Site (brief 64 item 30.2), `docs/detail-notes/62/rust-product
 |---|---|---|
 | `site.district.main` | `DistrictPlan.luau` through luaupage | GROUND.D (`road_z`, `ground_t`, `reach`, `east_lawn`, `max_part`), GROUND.street (tree crown, grate, lamp, bench, bin, bollard), PLACES.D (`joint_w` JOINT, `joint_step` GRID, `band_w`, `band_every`), STREETS BV and EE (`half` = median / 2 + lanes x LANE), the walk ends `BV_WALK_ENDS` from the BVX_S and BVX_N BLOCKS rects (R3), `g_district_bounds` (GROUND.plates' bounds, the east run apart, less `reach`) |
 | (code) | `consts::district::SETBACK` (`district_plan.py:69`) | the one district value on no page (R3), with a drift test |
-| `site.district_block.main` | committed `SeoulPlanSite.luau`, its `District` | Boulevard, ServiceRoad, Yard, PlateCuts, **held in both stages**: DistrictPlan is built from them (answer (a)) |
+| `site.district_block.main` | the held Python page's `District` (`oracle::stage_a_texts`) | Boulevard, ServiceRoad, Yard, PlateCuts, **held in both stages**: DistrictPlan is built from them (answer (a)). The run never reads the page it wrote |
 | `site.openings.main` | committed Below pages, `PlateOpenings` | four openings by name (`names::ids::OPENINGS`); door face is Below's, else `OPENING_DOORS` (GoodsLiftPlaza `E`) |
 | `site.archive.main` | archive (seoul-core `Archive`, `Frames`) | root, `stadium_outer_radius`, `portal_column` outlines, `portal_footing` boxes, `exit_threshold` with `exit_route`, ground objects' outlines, the Bamboo Prism's slot (`datum` TOWERS) |
-| `site.footprint.<T>` | Stage A: `seoul.towers.form.<T>` (seoul-core `facts::form`), archive raft; Stage B: seoul-facades | the footprint fact: one fact with two producers, so every reader is unchanged |
+| `site.footprint.<T>` | Stage A: `seoul.towers.form.<T>` (seoul-core `facts::form`), archive raft; Stage B: the Towers facts (`inputs::towers_facts`, b6's `tools/rs/seoul-facades/facts/towers.json`, `SCHEMA` 3, one source item `facts.towers`) | the footprint fact: one fact with two producers, so every reader is unchanged |
+| `facts.towers` | `inputs::towers_facts` | per tower: the grade footprint (hull), `gradeParts`, doors (stadium, street), hall, lift core, casings; read by the footprints (`facades::footprint_of`) and the entrance courts |
 | Kit | `Kit.Detail.COPLANAR_SET` (SET, `L(n)`), `JOINT_TOL`, `BRASS_LINE`; Plan `DOOR_H` | through `kit` |
 | draws | `pyrandom`: the groves' `Random(D["seed"])`, the ring trees' running seed | kept draw for draw (R2) |
 
@@ -55,14 +60,19 @@ collar_outline))` cut outside `outer_line` (`seoul_towers_drum_line.cut_outside`
   (`:626`): a port of about 120 lines.
 - `collar_outline` is ported (`seoul-towers` `form.rs:51`); `outer_line` is in `seoul_towers::drum_line` and moves to
   `seoul_core::consts::drum` with the Production and Stadium wave 0.
-- Free oracle: each footprint's bounding rect equals `District.PlateCuts[1..3]` on the page.
+- Free oracle: each footprint's bounding rect equals `District.PlateCuts[1..3]` on the held page.
+
+**Stage B footprint** (`primaries::footprint::facades`): `points` is the facts' `footprint` and `parts` are the facts'
+`gradeParts` then the hall's outline, each cut outside the drum's outer line (a part under the line dropped, a crossed
+part split into convex parts, a clear part kept). `hull_parts` are the cut polygon's convex parts: the plaza, exits and
+lawn stop there, and the apron lays the polygon less the parts.
 
 ## 3. Keep-out classes (`names::keepout`)
 
 | Class | Reserved by | Solid | Clearance (home) | Use | Consumers |
 |---|---|---|---|---|---|
 | `drum` | `site.drum.main` | disc of `stadium_outer_radius` about the root | JOINT (DistrictPlan `PLACES.D.joint_w`) | clear | every placer |
-| `foundation` | `site.footprint.<T>` | the footprint's convex parts (`convex_parts`, Python order) | JOINT | clear | every placer |
+| `foundation` | `site.footprint.<T>` | the footprint's grade parts (`parts`; Stage A: `convex_parts`, Python order) | JOINT | clear | every placer |
 | `column` | `site.columns.main` | portal column outlines | JOINT | clear | every placer |
 | `district` | `site.frame.main` | boulevard rects, service road rects (last leg's band ended short of a head), Bamboo Prism slot grown by SETBACK | JOINT | clear | every placer |
 | `opening` | `site.opening.<opening>` | ramp trench, Below's shafts on the site | JOINT | clear | every placer; paving cut by `clip_fit` within D.frame (R1) |
@@ -96,17 +106,19 @@ collar_outline))` cut outside `outer_line` (`seoul_towers_drum_line.cut_outside`
 | 2 | `opening.<opening>` (4), `head.<head>` (2) | openings, footprints, columns | PlateOpening, Head (box, walls); `opening`, `head` |
 | 2 | `frame.main` (after the heads) | inputs, footprints, columns, heads | SiteFrame (bounds, east run, roads, boulevard, forecourt, slot, north line, exit lands, HeadFit); `district` |
 | 2 | `plate.main` | district, block, openings | the cuts; `plate-cut` |
-| 3 Fill | `plaza.<paving\|kerb\|bed\|foot\|collar>`, `entry.<paving\|border\|axis\|inlay\|totem>`, `forecourt.<1\|2>`, `exit.<nnn>` (12), `walk.<T>`, `face_kerb.<T>`, `footpath.<south\|north\|link1\|link2\|yard>` (`yard` reads the walks), `yard.main`, `service_head.<head>` (reads `footpath.yard`'s `yard_link_x`), `frames.main`, `approach.goods_lift`, `lawn.main` | the primaries (`fills::primaries`) | rows, FillFacts (paths, pieces, give-ups); `paved` or `lawn` |
+| 3 Fill | `plaza.<paving\|kerb\|bed\|foot\|collar>`, `apron.<T>`, `entry.<paving\|border\|axis\|inlay\|totem>`, `forecourt.<1\|2>`, `exit.<nnn>` (12), `walk.<T>`, `face_kerb.<T>`, `footpath.<south\|north\|link1\|link2\|yard>` (`yard` reads the walks), `entrance_court.<T>` (reads the walks), `yard.main`, `service_head.<head>` (reads `footpath.yard`'s `yard_link_x`), `frames.main`, `approach.goods_lift`, `lawn.main` | the primaries (`fills::primaries`) | rows, FillFacts (paths, pieces, give-ups); `paved` or `lawn` |
 | 4 Pieces | `ring_furniture.main`, `path_lamps.main`, `groves.main` | primaries; path fills and `paved` tiles; `paved` and `lawn` tiles | pieces (each node is one seeded draw) |
 | 5 Check | `check.<id>.<element>`, `check.<id>.main` | section 6 | outcomes |
 | P | the page | every element | `SeoulPlanSite.luau` |
 
-The skeleton registers 63 nodes over 27 kinds.
+`names::kinds::KINDS` holds 29 kinds. Of `FILL_ORDER`'s 17 kinds, 14 are fills (`keepout::FILLS`), 17 place parts or
+pieces (`PLACERS`) and 13 lay walkable tops (`PAVERS`, which reserve `paved`).
 
 **Page assembly** (package S8):
 - Elements are numbered in id order (seoul-core `Assembly`).
 - Chunk models: each family (`Fam`, `names::rows::family`) is chunked into `CHUNK`-part models (`seoul_plan.py:200`),
-  numbered in `FILL_ORDER`, which is `seoul_landscape.generate`'s call order (`seoul_landscape.py:1125`). A part
+  numbered in `FILL_ORDER`, which is `seoul_landscape.generate`'s call order (`seoul_landscape.py:1125`) with the apron
+after the plaza and the entrance courts after the footpaths. A part
   therefore keeps the Python's family and chunk. A door leaf's gate model is `<head name>Door`.
 - `Pieces` are laid in `FILL_ORDER`.
 - `PieceKinds`, `Lowest` (the least part corner z) and the held `District` follow the rows.
@@ -159,15 +171,20 @@ Two rows assert their Python condition on the held block:
 
 ## 7. The page oracle (`seoul_site::oracle`)
 
-- `PageOracle::load(repo)` decodes the committed page through `seoul_core::decode::read_section`.
+- **The held page.** `tests/fixtures/stage_a/seoul_plan_site.luau.txt` is the Python's last Site page at commit
+  `5f404cdc9`, byte for byte (its README gives the command). Stage A's parity tests read it (`oracle::stage_a_section`,
+  `PageOracle::load`) and the held inputs (`site.district_block.main`) read it (`oracle::stage_a_texts`), so a run never
+  reads what it wrote. Decoding is `seoul_core::decode::read_section`.
 - Each part is keyed by `OracleKey` (sourceId, component, placement, model family) with its `OracleRow` (shape,
-  centre, size, angles, finish, flags) on the page's lattice. The committed page today holds 6,161 parts under 114
+  centre, size, angles, finish, flags) on the page's lattice. The held page holds 6,161 parts under 114
   keys, 14 families and 379 pieces, with `Lowest` -0.56.
 - A package selects its keys (for example `select(|k| k.component == "plaza_kerb")`, or a path's placement) and
   calls `compare(page, built)`. That is a multiset diff (`missing`, `extra`), since neither page order nor chunk
   numbers carry over.
 - `pieces()` gives the Pieces in page order; `after(key)` gives `District` and the rest.
-- The diff report (S8) runs the same comparison per element and prints the moves.
+- The diff report (`diff`, `diff::stage_b`; `site_plan` writes it under `tools/rs/seoul-site/out/`) compares the built
+  page with the committed one per element and names each move's cause (the Stage B footprints, the promenade line, the
+  grove reshuffle, the entrance courts, the ground's east edges).
 
 ## 8. Work packages
 
@@ -176,7 +193,7 @@ Two rows assert their Python condition on the held block:
 - Each package's tests compare against the page oracle and invariants, with no section build and no gate.
 - In the Waves column, A1 packages start from the skeleton at once. A2 packages start their code at once; their
   oracle tests join when A1's facts land.
-- Stage B packages wait for b6's footprint path and schema.
+- Stage B packages read b6's Towers facts (`inputs::towers_facts`).
 
 | Pkg | Wave | Files | Interface | Oracle |
 |---|---|---|---|---|
@@ -187,12 +204,16 @@ Two rows assert their Python condition on the held block:
 | S5 walks and paths | A2 | `fills/{forecourt,exit,walk,face_kerb,footpath}.rs` | the fills; `PathLine`s | page keys `path` by placement (forecourt1/2, towerN_walk/corner, south, north, promenade*, link*, tower_link*, yard_needle), `path_pad`, `tower_kerb`, `exit_paving` |
 | S6 yard, heads, pieces | A2 | `fills/{yard,service_head,frames,approach}.rs`, `pieces/*.rs` | the fills and the three piece nodes | page keys `yard*`, `service_head`, `kerb`, `approach`, the Door models, Lights, Gates, Signs; Pieces in order (379) |
 | S8 assembly, checks, diff | A3 | `section.rs`, `checks/*.rs`, `diff.rs` | the page writer (FILL_ORDER chunks, extras), the 38 live checks, the per-element diff report | page: whole-page parity at page precision (every key `compare` equal); inv: the negative cases built in the tests |
-| S7 Stage B footprints | B1 | `primaries/footprint/facades.rs` | facades' footprint with the same cut | diff report: every moved element listed |
-| S9 entrance courts | B2 | a new fill kind `entrance_court.<T>` (S9 adds it to the table) | rust-facades 8 item 8: a canopy-wide (30) court with benches and planters, joined to `tower_link1/2`, `promenade_needle`, `promenade_skygate` | the director's review of the diff; inv: clear of every keep-out |
-| S10 ground east | B2 | `primaries/frame/east.rs`, `fills/lawn.rs` | `g_plate_east`'s rule on the new footprints: lawn and underside to NEEDLE's fin + SETBACK + east_lawn (answer (a)) | inv: `cut_closed_below`, `within_bounds` on the new run |
+| S7 Stage B footprints, apron | B1 | `primaries/footprint/facades.rs`, `fills/apron.rs` (+ `apron/sweep.rs`), `inputs/towers_facts.rs` | the facts' footprint with the same cut; `site.apron.<T>` | diff report: every moved element listed |
+| S9 entrance courts, 12-wide walks | B2 | `fills/entrance_court.rs` (+ `entrance_court/{axis,edge,furnish}.rs`), `consts/court.rs` | rust-facades 8 item 8: a court `COURT_W` wide (30) and `COURT_D` deep with benches and planters on each tower's street door axis, joined to the tower's walk (`D_WALK`, 12) | `tests/courts.rs`: clear of every keep-out, joined to its walk |
+| S10 ground east | B2 | `primaries/frame/east.rs`, `fills/lawn/ground.rs` | `g_plate_east`'s rule on the new footprints gives the run east (`frame.east`); `own_ground` is that run less DistrictPlan's (`District.plates_east`), laid by the Site in P:Charcoal Concrete (the lawn on it) from the plate's underside to its top | `tests/ground_east.rs`: the run follows NEEDLE's fin, the Site's ground and DistrictPlan's tile it with no gap, the plate clears every grade part |
 
-- **Order:** S1, S2 and S3 start in parallel, then S4, S5 and S6 (five or six implementers), then S8. Stage B follows
-  once Stage A has whole-page parity.
+**The apron** (`site.apron.<T>`, S7): the hull (`Footprint::hull_parts`) less the tower's grade parts and the hall, each
+grown by a joint, cut in the tower's own axes (the bearing of its largest part's longest side) into exact rects and flat
+right wedges under the slanted sides (`apron::sweep`), as plaza slabs (`F:P:Stone`). Every point inside the hull is the
+tower's or the apron's. Stage A's footprints have no band, so the apron lays nothing there.
+
+- **Order:** Stage B (S7, S9, S10) builds on Stage A (S1 to S6, S8), whose whole-page parity its tests keep.
 - **Shared files:**
   - S1 to S6 each edit only their own modules and their Python file's `consts`. `consts/base.rs` (D) is complete and
     read-only.
@@ -201,11 +222,11 @@ Two rows assert their Python condition on the held block:
 
 ## 9. Open items
 
-- Stage B's footprint path and schema come from b6 (`seoul-facades` `run.rs:350`); S7 waits for them.
 - Python Below's NE stair pin (rust-facades 8 item 9) is planned on the old footprints. b2 moves it when the Site
   regenerates; until then the Site reads Below's committed openings as they are. The committed Site page predates
   Below's move: its NE stair head stands on an opening 2 west and 1 south of Below's (1857, 11.583, 1888, 33.583
   against 1859, 12.583, 1890, 34.583; the door span 1 lower). Stage A builds on Below's, and every row that opening
   places or cuts moves by (+2, +1) against the page: S8's diff lists them as input-caused (b5).
+- `inputs::towers_facts` refuses any `SCHEMA` but 3 and any field it does not name, so a b6 schema change fails loudly.
 - In Stage B, `site.road_leg_setback`, `site.yard_setback` and `site.ramp_setback` may warn against the new footprints
   while the District block is held. They are warnings: b5 reports them; nothing moves.

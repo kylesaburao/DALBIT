@@ -1,6 +1,6 @@
 //! The Stage A footprints (package S2) on the repo's archive, Kit and the Python's placed forms (seoul-towers'
 //! committed dump, `tools/rs/seoul-towers/tests/fixtures/form_joints.json`): each footprint's bounding rect, at page
-//! precision, is the committed Site page's `District.PlateCuts` entry after the drum's square, and each footprint is
+//! precision, is the held Python Site page's `District.PlateCuts` entry after the drum's square, and each footprint is
 //! counter-clockwise, simple, outside the drum's outer line, the union of its convex parts, with its centroid inside.
 //! Prints each footprint (`cargo test -p seoul-site --test footprint -- --nocapture`).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::float_cmp)]
@@ -80,7 +80,7 @@ fn form(dump: &Json, t: TowerKey) -> PlacedForm {
     }
 }
 
-/// The committed page's `District.PlateCuts`.
+/// The held Python page's `District.PlateCuts`.
 fn plate_cuts(o: &PageOracle) -> Vec<[f64; 4]> {
     let district = o.after(key::DISTRICT).unwrap().as_map().unwrap();
     let Some(Value::List(cuts)) = district.get(key::PLATE_CUTS) else {

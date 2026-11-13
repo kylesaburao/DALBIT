@@ -15,6 +15,7 @@ use seoul_core::decode::read_section;
 
 use crate::checks::outcome::{report as check_report, tier_table};
 use crate::checks::page::{chunk_parts, part_count, tables_fresh};
+use crate::diff::stage_b::{east_edges, footprint_boxes};
 use crate::diff::{CSV_FILE, Causes, TEXT_FILE, report};
 use crate::error::SiteError;
 use crate::names::ids::RAMP;
@@ -82,8 +83,12 @@ pub fn run(root: &Path, mode: Mode) -> Result<Outcome, SiteError> {
         .flatten()
         .find(|o| o.key == RAMP.key)
         .map(|o| o.rect);
-    let diff = report(&committed, &built, &Causes::new(build.view.district.joint, ramp))
-        .map_err(|e| SiteError::Name(e.to_string()))?;
+    let boxes = footprint_boxes(&build.view.footprints, &build.view.block.plate_cuts);
+    let edges = east_edges(build.view.frame.east, build.view.district.plates_east);
+    let causes = Causes::new(build.view.district.joint, ramp)
+        .with_footprints(boxes)
+        .with_east_edges(edges);
+    let diff = report(&committed, &built, &causes).map_err(|e| SiteError::Name(e.to_string()))?;
     for (name, text) in [(TEXT_FILE, diff.text()), (CSV_FILE, diff.csv())] {
         let path = out.join(name);
         std::fs::write(&path, text).map_err(|e| io(&path, e))?;

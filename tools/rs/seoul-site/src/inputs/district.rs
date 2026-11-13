@@ -5,7 +5,8 @@
 //! - [`read`]: the [`District`] fact from the page's table.
 //! - [`streets`]: the street sections, where the boulevard's walks end ([`District::walk_ends`]), the roadways
 //!   ([`District::roadways`]) and the Site's walks ([`District::site_walks`]).
-//! - [`plates`]: the district's bounds from the ground's plates ([`District::bounds`]).
+//! - [`plates`]: the district's bounds from the ground's plates ([`District::bounds`]) and the span of its run east
+//!   ([`District::plates_east`]).
 //! - [`keys`]: the page's keys.
 
 pub mod keys;
@@ -98,6 +99,7 @@ pub fn read(tree: &PageTree) -> Result<District, SiteError> {
         boulevard,
         saebyeok: streets::section(t, keys::SAEBYEOK)?,
         bounds: plates::district_bounds(t, reach)?,
+        plates_east: plates::plates_east(t)?,
         street: street_dims(t)?,
         roadways: streets::roadways(t)?,
         site_walks: streets::site_walks(t)?,
@@ -121,5 +123,7 @@ fn street_dims(t: &Map) -> Result<StreetDims, SiteError> {
         bench_l: piece(s::BENCH, s::L)?,
         bin_r: piece(s::BIN, s::R)?,
         bollard_r: piece(s::BOLLARD, s::R)?,
+        planter_l: piece(s::PLANTER, s::L)?,
+        planter_w: piece(s::PLANTER, s::W)?,
     })
 }

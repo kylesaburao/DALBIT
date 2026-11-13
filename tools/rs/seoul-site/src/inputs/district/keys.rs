@@ -69,7 +69,7 @@ pub mod street {
     pub const CROWN: &str = "crown";
     /// `grate`.
     pub const GRATE: &str = "grate";
-    /// `grate.w`.
+    /// `grate.w`, `planter.w`.
     pub const W: &str = "w";
     /// `lamp`.
     pub const LAMP: &str = "lamp";
@@ -79,8 +79,10 @@ pub mod street {
     pub const FOOT_R: &str = "foot_r";
     /// `bench`.
     pub const BENCH: &str = "bench";
-    /// `bench.l`.
+    /// `bench.l`, `planter.l`.
     pub const L: &str = "l";
+    /// `planter`.
+    pub const PLANTER: &str = "planter";
     /// `bin`.
     pub const BIN: &str = "bin";
     /// `bollard`.

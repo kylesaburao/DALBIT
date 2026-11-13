@@ -37,6 +37,10 @@ pub struct StreetDims {
     pub bin_r: f64,
     /// `bollard.r`.
     pub bollard_r: f64,
+    /// `planter.l`: its length, across its facing.
+    pub planter_l: f64,
+    /// `planter.w`.
+    pub planter_w: f64,
 }
 
 /// `site.district.main`: the district's values the Site reads, from `DistrictPlan.luau` (and `SETBACK`, the one on no
@@ -71,6 +75,9 @@ pub struct District {
     pub walk_ends: [f64; 2],
     /// `g_district_bounds()`: the district's bounds (the GROUND plates' bounds less `reach`).
     pub bounds: PlanRect,
+    /// The span of the ground's plates east of the grown bounds' east edge (DistrictPlan's run east, `g_plate_east`
+    /// on the footprints it was built from), or `None`: where the district already lays ground east of the plate.
+    pub plates_east: Option<PlanRect>,
     /// The StreetKit dimensions.
     pub street: StreetDims,
     /// `roadways()`: every street's roadway rect, in STREETS order (the checks' `site.plate_cuts_roads`).
@@ -90,7 +97,7 @@ pub struct ServiceRoad {
     pub sidewalk: f64,
 }
 
-/// `site.district_block.main`: the District block, held from the committed Site page (DistrictPlan is built from it;
+/// `site.district_block.main`: the District block, held from the Python Site page (DistrictPlan is built from it;
 /// it stays as it is in both stages).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DistrictBlock {
@@ -169,15 +176,25 @@ pub struct ArchiveFacts {
     pub prism_slot: PlanRect,
 }
 
-/// `site.footprint.<T>`: a tower's footprint at grade, a simple CCW polygon (convex or not), and its convex parts.
+/// `site.footprint.<T>`: a tower's footprint at grade: a simple CCW polygon (convex or not) for bounds, setbacks and
+/// the walks, the convex parts that stand at grade (the owner every fill keeps clear of), and the polygon's own convex
+/// parts (the cut the plaza, exits and lawn stop at). Stage A's two sets are the same: the polygon's convex parts.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Footprint {
     /// The tower.
     pub tower: TowerKey,
     /// The polygon, CCW.
     pub points: Vec<Vec2>,
-    /// Its convex parts (`convex_parts`, in the Python's order).
+    /// What stands at grade, as convex parts (Stage A: `convex_parts` of the polygon, in the Python's order; Stage B:
+    /// the facts' `gradeParts` and hall).
     pub parts: Vec<Vec<Vec2>>,
+    /// The polygon's convex parts (`convex_parts`): the plaza, exits and lawn stop here, and the apron lays the polygon
+    /// less [`Self::parts`].
+    pub hull_parts: Vec<Vec<Vec2>>,
+    /// The convex outline the polygon was cut from, CCW: the polygon is it less [`Self::drum_line`].
+    pub bound: Vec<Vec2>,
+    /// The drum's outer line the polygon was cut outside (`seoul_core::consts::drum::outer_line`), convex, CCW.
+    pub drum_line: Vec<Vec2>,
 }
 
 /// `site.frame.main`: the Site's frame (`seoul_landscape_base.Site`'s derived values).
@@ -318,10 +335,14 @@ impl Surface {
 /// A walkable or planted top a fill laid (`Out.surfaces`): what the checks and the pieces read.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Top {
-    /// The part's plan rect, `(cx, cy, hu, hv, yaw)` as the Python's rect tuple.
+    /// The part's plan rect, `(cx, cy, hu, hv, yaw)` as the Python's rect tuple (a flat wedge's: the rect its triangle
+    /// halves).
     pub rect: [f64; 5],
     /// Its kind.
     pub surface: Surface,
+    /// A flat wedge's plan triangle, the top it lays (`Out::wedge`); none for a box.
+    #[serde(default)]
+    pub tri: Option<[Vec2; 3]>,
 }
 
 /// What a fill or piece node exports besides its rows and keep-outs.
