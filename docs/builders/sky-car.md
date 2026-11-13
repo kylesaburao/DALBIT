@@ -38,7 +38,7 @@ Nothing in the place.
 
 ## Open items
 
-- The user's answers on the camera's roll and the HUD's UI loop (sent to dir1).
-- Geometry waits for the user's acceptance: the car first (a Fable prototype), then the bays' design page.
+- The SKY CAR HUD is in the UI loop (dir1 started it); its view model is built offline meanwhile.
+- Geometry waits for the user's acceptance: the car first (a Fable prototype, being redrawn as the "Sleek concept car", items 49-53), then the bays' design page.
 - gust-sky's changes (a) to (c) and (d)'s owner. The modules are built against the proposed interfaces with
   stand-ins.
