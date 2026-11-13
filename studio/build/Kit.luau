@@ -13904,7 +13904,7 @@ do
 	V.CompactPadding = 3 * U
 	V.CompactHeaderGap = 3 * U
 	V.CompactTabPaddingX = D.RowGap
-	-- the compact tabs' padding where the header lacks room for CompactTabPaddingX (a narrow phone: MoonLayout.headerFit)
+	-- a compact pane's views track's least padding where its preview lacks room for TabPaddingX (MoonItemPaneRules)
 	V.CompactTabPaddingXMin = U
 	-- a gamepad's keys while the panel is open (the Focus board): LB and RB step through the tabs, B closes
 	V.TabBackKey = "ButtonL1"
