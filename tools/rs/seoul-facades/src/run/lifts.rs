@@ -2,8 +2,8 @@
 //! row ([`LiftFact`]) from its floor key, bank wall, storey, `LiftLobby` path and the house lobby's fields
 //! ([`LiftStop`]), its call panel and directory raised by `Kit.Lifts.CallPanel.z` and `Kit.Lifts.Directory.z` over the
 //! floor. The fields are the lobby's local ones; a turned lobby's row adds its `turn` and `pivot` (world = pivot +
-//! rotate(turn)(local - pivot)), an unturned one's has neither. The stops are the ground level's (G3: every tower's lobby and sky stops, SKY GATE's legs) and the park's
-//! `SkyFloor` (L5). A tower's facts keep them, so a tower read from the cache writes its rows too.
+//! rotate(turn)(local - pivot)), an unturned one's has neither. The stops are the ground level's (G3: NEEDLE's and SKY GATE's street lobbies, NEEDLE's
+//! sky stop, SKY GATE's legs; GUST has none, its way up the house's lifts) and the park's `SkyFloor` (L5). A tower's facts keep them, so a tower read from the cache writes its rows too.
 
 use cache::{Fingerprint, FingerprintBuilder};
 use kit::Kit;
