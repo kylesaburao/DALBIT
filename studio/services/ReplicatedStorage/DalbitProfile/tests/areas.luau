@@ -1,8 +1,9 @@
 -- Offline tests for the profile's areas (phase 6c1): the pure module
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileAreas.luau on the real plans (Plan, ContextPlan,
--- SkyGardenPlan) and Kit's world mapping, Kit.clubPlate and Kit.umbraPlate (and Kit.umbraBox, MusicRooms' rect), at the
--- identity building frame (the test's own), on Kit.Building as it is, and at a turned, raised one passed as a value:
--- there the Building's areas turn and rise with it and the site's stay. Plan.luau and Kit.luau are passed in as source
+-- SeoulShowPlan), SKY GATE's park page's stand-in (studio/context/tests/skygatepark_fixture.luau, its frame turned) and
+-- Kit's world mapping, Kit.clubPlate and Kit.umbraPlate (and Kit.umbraBox, MusicRooms' rect), at the identity building
+-- frame (the test's own), on Kit.Building as it is, and at a turned, raised one passed as a value: there the Building's
+-- areas turn and rise with it and the site's and the park's stay. Plan.luau and Kit.luau are passed in as source
 -- text and loaded in a shim environment (as tests/profile.luau's). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitProfile/tests/areas.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Each point is
@@ -11,7 +12,7 @@
 local ProfileAreas = require("../ProfileAreas")
 local BuildingFrame = require("../../DalbitShared/BuildingFrame")
 local ContextPlan = require("../../../../context/ContextPlan")
-local SkyGardenPlan = require("../../../../context/SkyGardenPlan")
+local Park = require("../../../../context/tests/skygatepark_fixture")
 local SeoulShowPlan = require("../../DalbitShared/SeoulShowPlan")
 
 local planSrc, kitSrc = ...
@@ -100,8 +101,8 @@ local function boxesOn(frame)
 		umbra = { min = umbraLo, max = umbraHi },
 		Plan = Plan,
 		ContextPlan = ContextPlan,
-		SkyGardenPlan = SkyGardenPlan,
 		SeoulShowPlan = SeoulShowPlan,
+		park = Park,
 	})
 end
 -- the identity frame (every field 0: no turn, no offset), the test's own: BuildingFrame names no identity value
@@ -110,7 +111,7 @@ local boxes = boxesOn(IDENTITY)
 
 -- the area at plan (x, y, z) on the identity frame (world = (x, z, -y))
 local function at(x, y, z)
-	return ProfileAreas.areaOf({ X = x, Y = z, Z = -y }, boxes, IDENTITY)
+	return ProfileAreas.areaOf({ X = x, Y = z, Z = -y }, boxes)
 end
 local function is(area, x, y, z, what)
 	eq(at(x, y, z), area, what .. string.format(" (plan %g, %g, %g)", x, y, z))
@@ -120,7 +121,7 @@ end
 test("the plan values the points are worked from", function()
 	-- INT_X 144, INT_WALL 2 (the club's and UMBRA's west face x 146), PORTAL_X1 200, PLATE 240, PARTITION_Y 80,
 	-- PARTITION_T 2 (UMBRA to y 82), Z_LOWER 0, PIT_DEPTH 2, Z_LOWER_CEIL 16, Z_MAIN 20, Z_DECK_TOP 80, Z_DECK_BOT -12;
-	-- SkyGardenPlan SLAB 692, CEIL 760, GUARD 0..240; ContextPlan GROUND_Z -2000, FALL_Z GROUND_Z - FALL_MARGIN
+	-- ContextPlan GROUND_Z -2000, FALL_Z GROUND_Z - FALL_MARGIN
 	eq(Plan.INT_X + Plan.INT_WALL, 146, "west face")
 	eq(Plan.PORTAL_X1, 200, "portal's east line")
 	eq(Plan.PLATE, 240, "plate")
@@ -130,9 +131,6 @@ test("the plan values the points are worked from", function()
 	eq(Plan.Z_MAIN, 20, "main floor")
 	eq(Plan.Z_DECK_TOP, 80, "deck top")
 	eq(Plan.Z_DECK_BOT, -12, "deck bottom")
-	eq(SkyGardenPlan.SLAB, 692, "garden slab")
-	eq(SkyGardenPlan.CEIL, 760, "garden ceiling")
-	eq(table.concat(SkyGardenPlan.GUARD.rect, ","), "0,0,240,240", "garden guard line")
 	eq(ContextPlan.GROUND_Z, -2000, "street")
 	eq(ContextPlan.FALL_Z, ContextPlan.GROUND_Z - ContextPlan.FALL_MARGIN, "fall height")
 	-- the bookcase door in the bar-lounge wall at y 27..33 and the partition's doorway at x 150..156
@@ -213,10 +211,37 @@ test("HwaLower: the lower floor outside ECLIPSE and UMBRA", function()
 	is(nil, 60, 120, -2.5, "under the pit's floor, in the deck")
 end)
 
-test("SkyGarden: inside the guard line at 181", function()
-	is("SkyGarden", 120, 120, 695, "the axis walk")
-	is(nil, 120, 240.5, 695, "past the guard")
-	is(nil, 120, 120, 691.5, "under the slab")
+-- SKY GATE's park: the page's BOX on its turned FRAME. The area at park-local (x, y, z), through the page's frame
+local function parkAt(frameBoxes, x, y, z)
+	local wx, wy, wz = BuildingFrame.plateToWorld(Park.FRAME, x, y, z)
+	return ProfileAreas.areaOf({ X = wx, Y = wy, Z = wz }, frameBoxes)
+end
+
+-- Catches a park box tested in world axes: a point just past the turned box's corner, still inside the world-axis
+-- bounds of the box's turned corners (where a world-axis box would hold it), reads Street; one just inside reads
+-- SkyGarden.
+test("SkyGarden: SKY GATE's park, on its turned frame", function()
+	local b = Park.BOX
+	local d = 0.5
+	eq(parkAt(boxes, b.x1 - d, b.y1 - d, b.z0 + d), "SkyGarden", "just inside the corner")
+	eq(parkAt(boxes, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, b.z1 - d), "SkyGarden", "under the box's top")
+	-- the world-axis bounds of the box's four turned corners
+	local loX, hiX, loZ, hiZ = math.huge, -math.huge, math.huge, -math.huge
+	for _, c in { { b.x0, b.y0 }, { b.x1, b.y0 }, { b.x0, b.y1 }, { b.x1, b.y1 } } do
+		local wx, _, wz = BuildingFrame.plateToWorld(Park.FRAME, c[1], c[2], b.z0)
+		loX, hiX, loZ, hiZ = math.min(loX, wx), math.max(hiX, wx), math.min(loZ, wz), math.max(hiZ, wz)
+	end
+	-- just past the corner along the box's x edge, which the turn leaves inside the world-axis bounds
+	local found = false
+	for _, c in { { b.x1 + d, b.y1 - d }, { b.x1 + d, b.y0 + d }, { b.x0 - d, b.y1 - d }, { b.x0 - d, b.y0 + d } } do
+		local wx, _, wz = BuildingFrame.plateToWorld(Park.FRAME, c[1], c[2], b.z0 + d)
+		if wx > loX and wx < hiX and wz > loZ and wz < hiZ then
+			found = true
+			eq(parkAt(boxes, c[1], c[2], b.z0 + d), "Street", "just past a corner, inside the world-axis bounds")
+		end
+	end
+	eq(found, true, "a point past a corner inside the world-axis bounds (the fixture's turn)")
+	eq(parkAt(boxes, 0, 0, b.z0 - d), "Street", "under the box")
 end)
 
 test("Street: the ground district under the deck", function()
@@ -234,7 +259,7 @@ local turned = boxesOn(TURNED)
 -- the area at the Building's plan (x, y, z) on frame, its boxes made on it
 local function onFrame(frame, frameBoxes, x, y, z)
 	local wx, wy, wz = BuildingFrame.plateToWorld(frame, x, y, z)
-	return ProfileAreas.areaOf({ X = wx, Y = wy, Z = wz }, frameBoxes, frame)
+	return ProfileAreas.areaOf({ X = wx, Y = wy, Z = wz }, frameBoxes)
 end
 
 -- each Building area holds its own plan points through frame (what names it)
@@ -265,19 +290,19 @@ end)
 
 test("turned and raised: the hall's world point at the identity is no longer the hall", function()
 	-- plan (60, 120, 23)'s identity world point lies far from the moved plate: off every Building area
-	eq(ProfileAreas.areaOf({ X = 60, Y = 23, Z = -120 }, turned, TURNED), nil, "the old place")
+	eq(ProfileAreas.areaOf({ X = 60, Y = 23, Z = -120 }, turned), nil, "the old place")
 end)
 
 test("turned and raised: the site's areas stay where they are, the street's top on the frame's deck bottom", function()
 	local zone, ground = SeoulShowPlan.Production.Spots.Zone, SeoulShowPlan.Root.z
 	local x, y = (zone.Min.x + zone.Max.x) / 2, (zone.Min.y + zone.Max.y) / 2
-	eq(ProfileAreas.areaOf({ X = x, Y = ground + zone.Min.z + 1, Z = -y }, turned, TURNED), "Stadium", "the bowl")
-	eq(ProfileAreas.areaOf({ X = 300, Y = -1997, Z = 400 }, turned, TURNED), "Street", "on the street")
-	eq(ProfileAreas.areaOf({ X = 120, Y = 695, Z = -120 }, turned, TURNED), "SkyGarden", "the garden's axis walk")
+	eq(ProfileAreas.areaOf({ X = x, Y = ground + zone.Min.z + 1, Z = -y }, turned), "Stadium", "the bowl")
+	eq(ProfileAreas.areaOf({ X = 300, Y = -1997, Z = 400 }, turned), "Street", "on the street")
+	eq(parkAt(turned, 0, 0, 1), "SkyGarden", "the park's middle")
 	-- the deck's bottom raised by the frame's y0: the street reaches it
 	local top = TURNED.y0 + Plan.Z_DECK_BOT
-	eq(ProfileAreas.areaOf({ X = 5000, Y = top - 0.5, Z = 5000 }, turned, TURNED), "Street", "under the raised deck")
-	eq(ProfileAreas.areaOf({ X = 5000, Y = top + 0.5, Z = 5000 }, turned, TURNED), nil, "over it")
+	eq(ProfileAreas.areaOf({ X = 5000, Y = top - 0.5, Z = 5000 }, turned), "Street", "under the raised deck")
+	eq(ProfileAreas.areaOf({ X = 5000, Y = top + 0.5, Z = 5000 }, turned), nil, "over it")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

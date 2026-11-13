@@ -1,12 +1,16 @@
 -- Offline tests for the weather sounds' rules (the pure module studio/sound/client/WeatherSoundRules.luau) on the real
--- values (WeatherSoundConfig): the thunder's delay, lateness and reach by place, the drone show's window and the wet
--- footstep decision. Run from the repo root:
+-- values (WeatherSoundConfig): the thunder's delay, lateness and reach by place, the drone show's window, the wet
+-- footstep decision and the drone hum's points (on Plan, the building frame Kit.Building's shape and SKY GATE's park
+-- page's stand-in, studio/context/tests/skygatepark_fixture.luau, through BuildingFrame). Run from the repo root:
 --     luau studio/sound/tests/weathersound.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Times are the
 -- tests' own; every expected value is worked from Config's values, read by name.
 local Rules = require("../client/WeatherSoundRules")
 local Config = require("../client/WeatherSoundConfig")
 local N = require("../client/WeatherSoundNames")
+local BuildingFrame = require("../../build/BuildingFrame")
+local Plan = require("../../build/Plan")
+local Park = require("../../context/tests/skygatepark_fixture")
 
 local T, W = Config.Thunder, Config.Wet
 local A = N.Area
@@ -146,6 +150,51 @@ test("dry indoors, under a roof and with no rain", function()
 	eq(Rules.isWet(W, 1, A.Street, true), false, "under a roof")
 	eq(Rules.isWet(W, 1, A.Stadium, true), false, "on the bowl's floor under the stadium's roof")
 	eq(Rules.isWet(W, 0, A.Street, false), false, "no rain")
+end)
+
+-- ---------------------------------------------------------------- the drone hum's points
+-- the test's own turned, raised building frame
+local BUILDING = table.freeze({ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 })
+local EAR = 5 -- the test's own ear height
+local function hum(park)
+	return Rules.humPoints({
+		building = BUILDING,
+		Plan = Plan,
+		ear = EAR,
+		park = park,
+		toWorld = BuildingFrame.plateToWorld,
+	})
+end
+
+-- Catches hum points taken from anywhere but the park page (the retired garden's plan, or its points in world axes):
+-- the park's two are the page's HUM, in order, through the page's turned FRAME, exactly.
+test("the hum points: the park's from its page, the portal's on the building frame", function()
+	local points = hum(Park)
+	for i, name in { N.Hum.GardenSouth, N.Hum.GardenNorth } do
+		local h = Park.HUM[i]
+		local wx, wy, wz = BuildingFrame.plateToWorld(Park.FRAME, h.x, h.y, h.z)
+		local p = points[name]
+		assert(p ~= nil, name .. ": a point")
+		eq(p[1], wx, name .. " x")
+		eq(p[2], wy, name .. " y")
+		eq(p[3], wz, name .. " z")
+	end
+	local portalX = (Plan.INT_X + Plan.PORTAL_X1) / 2
+	for name, y in { [N.Hum.PortalSouth] = 0, [N.Hum.PortalNorth] = Plan.PLATE } do
+		local wx, wy, wz = BuildingFrame.plateToWorld(BUILDING, portalX, y, Plan.Z_MAIN + EAR)
+		local p = points[name]
+		assert(p ~= nil, name .. ": a point")
+		eq(p[1], wx, name .. " x")
+		eq(p[2], wy, name .. " y")
+		eq(p[3], wz, name .. " z")
+	end
+end)
+
+test("the hum points: no park page, no park points", function()
+	local points = hum(nil)
+	eq(points[N.Hum.GardenSouth], nil, "GardenSouth")
+	eq(points[N.Hum.GardenNorth], nil, "GardenNorth")
+	assert(points[N.Hum.PortalSouth] ~= nil and points[N.Hum.PortalNorth] ~= nil, "the portal's two")
 end)
 
 test("the config is frozen all the way down", function()

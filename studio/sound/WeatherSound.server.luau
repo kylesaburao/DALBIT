@@ -1,19 +1,19 @@
 --!strict
 -- The weather sounds' places, published for the clients (brief 34 items 4 to 6; README section 14). The clients'
--- thunder reach, wet footsteps and drone hum need the Sky Garden's and the street's places, whose plans
--- (ServerStorage.DalbitContext's ContextPlan and SkyGardenPlan) only the server reaches, so at start this script
--- publishes ReplicatedStorage.SoundSync.Weather, a Configuration:
---   Areas  ProfileAreas' boxes (the profile's place helper, built from Kit, Plan, ContextPlan, SkyGardenPlan and
---          SeoulShowPlan as the profile server builds them, on the building frame Kit.Building): a Configuration per
---          area, named by the area, with its Order (ProfileAreas tries the boxes in that order, the first holding a
---          point naming it), its Min and Max and Building (true: a plate box, Min and Max in plan x, y, z, which the
---          client tests a point against in the plate's terms; false: a world box on the site)
---   Hum    the drone hum's points, a Configuration each (WeatherSoundNames.Hum) with its world At, an ear's height
---          (Kit.Detail.SOUND_Z) over its floor: the portal's two open ends (the City zone's points, plan x midway
---          from Plan.INT_X to Plan.PORTAL_X1, plan y 0 and Plan.PLATE, at Plan.Z_MAIN, through the building frame)
---          and the Sky Garden's south and north guard lines (SkyGardenPlan.GUARD.rect's x middle, its y0 and y1, at
---          SkyGardenPlan.Z, on Kit.world: the site)
--- An area ProfileAreas names that WeatherSoundNames.Area doesn't warns: the clients would treat it as outside.
+-- thunder reach, wet footsteps and drone hum need SKY GATE's park's and the street's places, whose plans
+-- (ServerStorage.DalbitContext's ContextPlan and SkyGateParkPlan, the park page) only the server reaches, so at start
+-- this script publishes ReplicatedStorage.SoundSync.Weather, a Configuration:
+--   Areas  ProfileAreas' boxes (the profile's place helper, built from Kit, Plan, ContextPlan, SeoulShowPlan and the
+--          park page as the profile server builds them, on the building frame Kit.Building): a Configuration per area,
+--          named by the area, with its Order (ProfileAreas tries the boxes in that order, the first holding a point
+--          naming it), its Min and Max, and for a framed box its frame (DalbitShared.FrameAttributes: one number
+--          attribute per field, so the client tests a point in that frame's plate terms exactly as the server does; no
+--          frame attributes: a world box on the site)
+--   Hum    the drone hum's points (WeatherSoundRules.humPoints), a Configuration each (WeatherSoundNames.Hum) with its
+--          world At: the portal's two open ends, an ear's height (Kit.Detail.SOUND_Z) over the main floor, and the park
+--          page's two HUM points on its frame
+-- An area ProfileAreas names that WeatherSoundNames.Area doesn't warns: the clients would treat it as outside. With no
+-- park page in the context it warns once: no SkyGarden box and no park hum points.
 -- Nothing here changes while the place runs. Script at ServerScriptService.DalbitSound.WeatherSound. Mirror of
 -- studio/sound/WeatherSound.server.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,7 +27,7 @@ type SoundNamesT = typeof(require(ReplicatedStorage.DalbitSound.SoundNames))
 type NamesT = typeof(require(ReplicatedStorage.DalbitSound.WeatherSoundNames))
 type ProfileAreasT = typeof(require(ReplicatedStorage.DalbitProfile.ProfileAreas))
 type ContextPlanT = typeof(require(ServerStorage.DalbitContext.ContextPlan))
-type SkyGardenPlanT = typeof(require(ServerStorage.DalbitContext.SkyGardenPlan))
+type RulesT = typeof(require(ReplicatedStorage.DalbitSound.WeatherSoundRules))
 type SeoulShowPlanT = typeof(require(ReplicatedStorage.DalbitShared.SeoulShowPlan))
 
 -- the names this script needs before it has the names tables: the kit's folder and PlaceNames in it (PlaceNames.Build
@@ -50,14 +50,36 @@ local SN = require(sound:WaitForChild(BOOT.SoundNames)) :: SoundNamesT
 local N = require(sound:WaitForChild(BOOT.Names)) :: NamesT
 local context = ServerStorage:WaitForChild(P.Context)
 local ContextPlan = require(context:WaitForChild(N.ContextPlan)) :: ContextPlanT
-local SkyGardenPlan = require(context:WaitForChild(P.SkyGardenPlan)) :: SkyGardenPlanT
 local shared = ReplicatedStorage:WaitForChild(P.Shared)
 local SeoulShowPlan = require(shared:WaitForChild(Kit.ShowVenues.hanmadang.Plan)) :: SeoulShowPlanT
 local profile = ReplicatedStorage:WaitForChild(N.Profile.Folder)
 local ProfileAreas = require(profile:WaitForChild(N.Profile.Areas)) :: ProfileAreasT
+local Rules = require(sound:WaitForChild(N.Module.Rules)) :: RulesT
 local Plan = Kit.Plan
+-- the shared frame attributes, by its static path (the server has the place's tree at start), keeping its types
+local FrameAttributes = require(ReplicatedStorage.DalbitShared.FrameAttributes)
 
+type Frame = typeof(Kit.Building)
 type Point = { X: number, Y: number, Z: number }
+-- the park page's part read here: its frame, its visit box and its hum points, in park-local studs
+type ParkT = {
+	FRAME: Frame,
+	BOX: { x0: number, y0: number, z0: number, x1: number, y1: number, z1: number },
+	HUM: { { x: number, y: number, z: number } },
+}
+
+-- SKY GATE's park page, when the context holds one
+local parkPage = context:FindFirstChild(P.SkyGateParkPlan)
+local park: ParkT? = if parkPage ~= nil and parkPage:IsA("ModuleScript") then require(parkPage) :: ParkT else nil
+if park == nil then
+	warn(
+		"DalbitSound.WeatherSound: no "
+			.. P.SkyGateParkPlan
+			.. " in "
+			.. P.Context
+			.. ", so the SkyGarden area has no box and the park no hum"
+	)
+end
 
 local function vector(p: Point): Vector3
 	return Vector3.new(p.X, p.Y, p.Z)
@@ -81,8 +103,8 @@ local function publishAreas(parent: Instance)
 		umbra = { min = umbraMin, max = umbraMax },
 		Plan = Plan,
 		ContextPlan = ContextPlan,
-		SkyGardenPlan = SkyGardenPlan,
 		SeoulShowPlan = SeoulShowPlan,
+		park = park,
 	})
 	local known: { [string]: boolean } = {}
 	for _, area in N.Area do
@@ -102,27 +124,27 @@ local function publishAreas(parent: Instance)
 		c:SetAttribute(N.Attr.Order, i)
 		c:SetAttribute(N.Attr.Min, vector(b.min))
 		c:SetAttribute(N.Attr.Max, vector(b.max))
-		c:SetAttribute(N.Attr.Building, b.building)
+		local f = b.frame
+		if f ~= nil then
+			FrameAttributes.write(c, f)
+		end
 		c.Parent = parent
 	end
 end
 
 -- the drone hum's points, each a Configuration in `parent`
 local function publishHum(parent: Instance)
-	local ear = Kit.Detail.SOUND_Z
-	local portalX = (Plan.INT_X + Plan.PORTAL_X1) / 2
-	local guard = SkyGardenPlan.GUARD.rect
-	local gardenX = (guard[1] + guard[3]) / 2
-	local points: { [string]: Vector3 } = {
-		[N.Hum.PortalSouth] = BuildingFrame.toWorld(Kit.Building, portalX, 0, Plan.Z_MAIN + ear),
-		[N.Hum.PortalNorth] = BuildingFrame.toWorld(Kit.Building, portalX, Plan.PLATE, Plan.Z_MAIN + ear),
-		[N.Hum.GardenSouth] = Kit.world(gardenX, guard[2], SkyGardenPlan.Z + ear),
-		[N.Hum.GardenNorth] = Kit.world(gardenX, guard[4], SkyGardenPlan.Z + ear),
-	}
+	local points = Rules.humPoints({
+		building = Kit.Building,
+		Plan = Plan,
+		ear = Kit.Detail.SOUND_Z,
+		park = park,
+		toWorld = BuildingFrame.plateToWorld,
+	})
 	for name, at in points do
 		local c = Instance.new("Configuration")
 		c.Name = name
-		c:SetAttribute(N.Attr.At, at)
+		c:SetAttribute(N.Attr.At, Vector3.new(at[1], at[2], at[3]))
 		c.Parent = parent
 	end
 end

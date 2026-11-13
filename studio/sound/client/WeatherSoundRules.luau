@@ -12,9 +12,16 @@
 --   dronesLive(start, finish, now)     whether a drone show runs: start and finish both numbers, start <= now < finish
 --   dronesNext(start, finish, now)     seconds until the show's next edge (its start, else its end), or nil for none
 --   isWet(cfg, level, place, roofed)   whether a floor in `place` sounds wet at rain level `level` (0..1)
+--   humPoints(from)                    the drone hum's world points by WeatherSoundNames.Hum name: the portal's two
+--                                      open ends (plan x midway from Plan.INT_X to Plan.PORTAL_X1, plan y 0 and
+--                                      Plan.PLATE, `ear` over Plan.Z_MAIN, on the building frame) and SKY GATE's park's
+--                                      two (the park page's HUM in its order, GardenSouth then GardenNorth, at their own
+--                                      height, on the page's FRAME; none without a page). Frames convert through
+--                                      from.toWorld (BuildingFrame.plateToWorld, passed in)
 -- ModuleScript at ReplicatedStorage.DalbitSound.WeatherSoundRules. Mirror of
 -- studio/sound/client/WeatherSoundRules.luau in the project folder.
 local Config = require("./WeatherSoundConfig")
+local N = require("./WeatherSoundNames")
 
 type Thunder = Config.Thunder
 type Wet = Config.Wet
@@ -87,6 +94,40 @@ function WeatherSoundRules.isWet(cfg: Wet, level: number, place: string?, roofed
 		return cfg.outside
 	end
 	return cfg.places[place] == true
+end
+
+-- a point in a frame's plate terms (the park page's HUM entries)
+export type PlatePoint = { x: number, y: number, z: number }
+-- humPoints' values: F is a frame (BuildingFrame's Frame), opaque here
+export type HumFrom<F> = {
+	building: F, -- the building frame (Kit.Building)
+	Plan: { INT_X: number, PORTAL_X1: number, PLATE: number, Z_MAIN: number },
+	ear: number, -- an ear's height over a floor (Kit.Detail.SOUND_Z)
+	park: { FRAME: F, HUM: { PlatePoint } }?, -- the park page, or nil without one
+	toWorld: (f: F, x: number, y: number, z: number) -> (number, number, number),
+}
+
+function WeatherSoundRules.humPoints<F>(from: HumFrom<F>): { [string]: { number } }
+	local P = from.Plan
+	local portalX = (P.INT_X + P.PORTAL_X1) / 2
+	local function at(f: F, x: number, y: number, z: number): { number }
+		local wx, wy, wz = from.toWorld(f, x, y, z)
+		return { wx, wy, wz }
+	end
+	local points: { [string]: { number } } = {
+		[N.Hum.PortalSouth] = at(from.building, portalX, 0, P.Z_MAIN + from.ear),
+		[N.Hum.PortalNorth] = at(from.building, portalX, P.PLATE, P.Z_MAIN + from.ear),
+	}
+	local park = from.park
+	if park ~= nil then
+		for i, name in { N.Hum.GardenSouth, N.Hum.GardenNorth } do
+			local h = park.HUM[i]
+			if h ~= nil then
+				points[name] = at(park.FRAME, h.x, h.y, h.z)
+			end
+		end
+	end
+	return points
 end
 
 return table.freeze(WeatherSoundRules)
