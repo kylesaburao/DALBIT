@@ -10,9 +10,8 @@ design is in the place's `Workspace.README` (sections cited as §).
   walls turn (gust-room, main 596512cb2, sums 5d0c97dab, 2026-11-13; DECISIONS b66r-1; README §18 "Room"): the
   walls as a room of GUST, `Kit.Room.Built` on. Rows Structure 387, Envelope 336, Portal 842, Portal/Garden 848,
   Room 1,408, Room/Steps 1,645; 870 seats (192 of them player-only pads in Room/Steps). The backup
-  `ServerStorage.Building_PreGustRoom` stays until brief 66's phase gate. Parts and locks were last counted at
-  brief 21 (main 9367c83): 55,917 parts (the joints gate's count), 6,263 structural (all locked), 50,380 not
-  structural (none locked), 0 unanchored.
+  `ServerStorage.Building_PreGustRoom` stays until brief 66's phase gate. Counted at the walls turn: 57,473
+  parts, 459 lights, 0 unanchored; 7,904 structural (all locked and anchored), no other part locked.
 - **Context** `Workspace.DalbitContext`: 38,645 parts with the Sky Garden (16,573 of them; 50 lights),
   32,755 structural (all locked), 5,890 not structural (none locked). No `.sums` for the 5o context.
 - **District** `Workspace.DalbitDistrict`: 103,232 parts, 484 lights, 65,201 structural (all locked),
