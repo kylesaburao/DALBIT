@@ -7069,14 +7069,18 @@ the floor inside its guard (the user, 2026-10-31: "an invisible force like
 wind strongly acts on the player and carries and pushes them back on to the
 safe standing area"). It is the building's one jump-prevention measure: no
 invisible walls; the balustrades and guards stand as built.
-Edges         UpdraftRules.edges, from Plan, Kit.Detail and SkyGardenPlan (no
-              coordinates typed); the Sky Garden's are never live, as their
-              owner is not built (section 24) until brief 67's next turn moves
-              them to SKY GATE's park. PortalSouth and PortalNorth: the main
-              floor's portal ends (Facade.portalEnd: the balustrade
-              BALUSTRADE_INSET in from the plate edge, between the glass lines
-              INT_X and PORTAL_X1, on Z_MAIN, open to the soffit; the lean
-              rail on its inside). SkyGardenSouth, SkyGardenNorth,
+Edges         UpdraftRules.edges, from Plan, Kit.Detail, SkyGardenPlan and
+              Kit.Room (no coordinates typed); the Sky Garden's are never
+              live, as their owner is not built (section 24) until brief 67's
+              next turn moves them to SKY GATE's park. PortalSouth and
+              PortalNorth: the main floor's portal ends (Facade.portalEnd: the
+              balustrade BALUSTRADE_INSET in from the plate edge, between the
+              glass lines INT_X and PORTAL_X1, on Z_MAIN, open to the soffit;
+              the lean rail on its inside). While Kit.Room.Built is on (the
+              walls' corridor-end deck and sitting steps), they catch only a
+              body under the deck's top (Kit.Room.Deck.Boards) and never
+              inside the steps' boxes (Kit.Room.KeepOut.StepsW and StepsN);
+              with it off, they catch as before the walls. SkyGardenSouth, SkyGardenNorth,
               SkyGardenEast and ObservationDeck (west): the Sky Garden's guard
               ring (SkyGardenPlan.GUARD round its rect), open to the garden's
               ceiling, on the garden's floor, with the deck's span along a
