@@ -487,8 +487,10 @@ NPCs that walk it (the user, brief 66 answer 24).
   behaving.
 - **Runtime scripts off for speed** (gust-room, 2026-11-13: 179 of 334 targets in 40 minutes with NPCs and the
   club running): the gate measures geometry, so a run may disable NPC Life and the club scripts from the start, provided
-  every door, lift and bookcase the targets or controls pass is set as the baseline had it. It writes partial counts as
-  it goes.
+  every door, lift and bookcase the targets or controls pass is set as the baseline had it, read back, and given
+  `Kit.Npc.DoorSettle` before its targets run (gust-room, 2026-11-13: two restroom targets failed unsettled and passed on
+  rerun). Stand-ins a test place has and MOONLIGHT lacks (scratch towers) come out for the Play only. It writes partial
+  counts as it goes.
 - `ComputeAsync` can report `Success` for a goal it cannot reach, ending at
   the barrier in front of it (outside the façade glass, past a portal end).
   Count a target reached only when the last waypoint is within 1 stud of the
