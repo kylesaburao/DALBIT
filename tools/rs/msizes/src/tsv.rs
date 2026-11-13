@@ -147,32 +147,39 @@ pub fn parse_disk(text: &str, file: &str) -> Result<DiskTable, Error> {
     Ok(table)
 }
 
-/// Reads a place TSV's `text` (the file named `file` in errors).
-/// A page's `# <total> rows` line gives the place's row count; when any page has one, every such line must agree and
-/// the rows must add up to it, so a page left out is an error rather than a list of missing scripts.
+/// Reads a place TSV's `text` (the file named `file` in errors); see [`parse_place_files`].
 pub fn parse_place(text: &str, file: &str) -> Result<Vec<PlaceRow>, Error> {
+    parse_place_files(&[(text, file)])
+}
+
+/// Reads the place TSV files `files` (each its text and the name shown in errors) as one place set, their rows joined.
+/// A page's `# <total> rows` line gives the place's row count; when any page has one, every such line must agree and
+/// the joined rows must add up to it, so a page left out is an error rather than a list of missing scripts.
+pub fn parse_place_files(files: &[(&str, &str)]) -> Result<Vec<PlaceRow>, Error> {
     let mut rows = Vec::new();
-    let mut totals: Vec<(usize, usize)> = Vec::new();
-    for (number, line) in data_lines(text) {
-        if line.starts_with(COMMENT) {
-            if let Some(total) = page_total(line) {
-                totals.push((number, total));
+    let mut totals: Vec<(&str, usize, usize)> = Vec::new();
+    for &(text, file) in files {
+        for (number, line) in data_lines(text) {
+            if line.starts_with(COMMENT) {
+                if let Some(total) = page_total(line) {
+                    totals.push((file, number, total));
+                }
+                continue;
             }
-            continue;
+            let parts = fields(line, PLACE_FIELDS, file, number)?;
+            rows.push(PlaceRow {
+                path: parts[0].to_owned(),
+                class: parts[1].to_owned(),
+                size: size(parts[2], file, number)?,
+            });
         }
-        let parts = fields(line, PLACE_FIELDS, file, number)?;
-        rows.push(PlaceRow {
-            path: parts[0].to_owned(),
-            class: parts[1].to_owned(),
-            size: size(parts[2], file, number)?,
-        });
     }
-    if let Some(&(number, total)) = totals.iter().find(|(_, total)| *total != rows.len()) {
+    if let Some(&(file, number, total)) = totals.iter().find(|(_, _, total)| *total != rows.len()) {
         return Err(Error::Tsv {
             file: file.to_owned(),
             line: number,
             reason: format!(
-                "the page says {total} rows, the file holds {}: a page is missing or the place changed between pages",
+                "the page says {total} rows, the files hold {}: a page is missing or the place changed between pages",
                 rows.len()
             ),
         });
@@ -236,7 +243,7 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(
-            error.starts_with("p.tsv:1: the page says 3 rows, the file holds 1"),
+            error.starts_with("p.tsv:1: the page says 3 rows, the files hold 1"),
             "{error}"
         );
         assert!(parse_place("# 1 rows\nA.X\tScript\t5\n# 2 rows\n", "p.tsv").is_err());

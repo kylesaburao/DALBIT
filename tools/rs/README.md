@@ -459,16 +459,22 @@ and runs rojo. On PATH ("Installed binaries" below).
 
 ```
 msizes disk [--project <file>] --out <disk.tsv> [<checkout>]
-msizes compare <disk.tsv> <place.tsv>
+msizes snippet <disk.tsv> [--page N] [--page-size S]
+msizes compare <disk.tsv> <place.tsv>...
 ```
 
 - **`disk`** runs a one-shot `rojo sourcemap <file> -o <temp>` in the checkout (default the current folder; `<file>`
   defaults to `default.project.json`, a test place's is `testplace.project.json`), the temp file in the system's temp
   folder, never the checkout. It writes the disk TSV and prints five lines: the script count, `disk tsv: <path>`,
-  `roots: { ... }` (the snippet's `ROOTS`), `place tsv: <path>` (`<disk>.tsv` becomes `<disk>.place.tsv`, where the
-  helper saves the snippet's rows; a studio-reader has no Write tool, so use a Sonnet general-purpose helper) and `compare: msizes compare <disk.tsv> <place.tsv>`. A script whose served
+  `snippet: msizes snippet <disk.tsv> --page <1 to M> ...` (M is the page count at the default size), `place tsv: <path>`
+  (`<disk>.tsv` becomes `<disk>.place.tsv`, where the pages' rows are saved) and `compare: msizes compare <disk.tsv> <place.tsv>`. A script whose served
   file isn't found in its mapped folder gets one `msizes: warning:` line on stderr, its file column the sourcemap's.
-- **`compare`** prints one line per full name that disagrees, sorted by kind then name, then one `probe folder <dir>`
+- **`snippet`** prints the place snippet for `execute_luau` in Edit: `ROOTS` from the disk TSV's `#root` lines, and page N
+  (default 1) of the place's sorted rows, S rows a page (default 400). Its first line is a comment with the page count,
+  counted from the disk TSV's rows (the place may hold more; a page past the count is an error, exit 3). Run pages 1 to M,
+  each as one `execute_luau` return value, and save them one after another (a studio-reader has no Write tool, so use a
+  Sonnet general-purpose helper). Never HttpService or any network call from the place (never change `HttpEnabled`).
+- **`compare`** takes one or more place TSV files, joined as one set (the pages, in any order), and prints one line per full name that disagrees, sorted by kind then name, then one `probe folder <dir>`
   line per folder holding a differing or missing script's file (the folders the probe-file remedy adds a file to),
   then the verdict, `sizes: all N match` or `sizes: K differ of N (a differ, b missing, c duplicate, d unmapped)`:
 
@@ -523,37 +529,8 @@ msizes compare <disk.tsv> <place.tsv>
 
 **The place TSV:** `<full name><TAB><class><TAB><size>` per script, any order, no header; empty lines and lines
 starting with `#` are skipped and a CR before LF is dropped, so pages concatenate. The size is `#Source` (bytes). Each
-`# <total> rows` line (the snippet's first line per page) must equal the file's row count, so a page left out, or a place
-that changed between pages, is an error (exit 3) rather than a list of missing scripts.
-
-**The place snippet** (a template; the director reviews it before a Sonnet general-purpose helper, read-only in Studio, runs it with `execute_luau` in
-Edit). `ROOTS` is the disk run's `roots:` line. About 1,330 rows may not fit one MCP reply: run it with `FROM` 1, then
-`FROM + COUNT` and so on until a page holds fewer than `COUNT` rows, and save the pages one after another in the place
-TSV. Each page starts with a `# <total> rows` line. Pages come back only as `execute_luau` return values: never
-HttpService or any network call from the place (never change `HttpEnabled`). A helper with no Write tool may instead
-compare per-bucket sums of the rows against the disk TSV and save only the rows of buckets that differ.
-
-```lua
-local ROOTS = { "ReplicatedFirst", "ServerStorage", "Workspace.README" } -- the disk run's roots: line
-local FROM, COUNT = 1, 400
-local rows = {}
-for _, full in ROOTS do
-	local names = string.split(full, ".")
-	local root = game:GetService(names[1])
-	for i = 2, #names do
-		root = root:FindFirstChild(names[i]) or error("msizes: no root " .. full)
-	end
-	local list = root:GetDescendants()
-	table.insert(list, root)
-	for _, s in list do
-		if s:IsA("LuaSourceContainer") then
-			table.insert(rows, s:GetFullName() .. "\t" .. s.ClassName .. "\t" .. #s.Source)
-		end
-	end
-end
-table.sort(rows)
-return "# " .. #rows .. " rows\n" .. table.concat(rows, "\n", FROM, math.min(#rows, FROM + COUNT - 1))
-```
+`# <total> rows` line (the snippet's first returned line per page) must equal the joined files' row count, so a page left
+out, or a place that changed between pages, is an error (exit 3) rather than a list of missing scripts.
 
 ### whichsuites
 

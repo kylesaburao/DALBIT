@@ -7,6 +7,7 @@
 //! - [`sourcemap`]: the script instances of `rojo sourcemap`'s JSON;
 //! - [`source`]: a script's Source size, as Rojo sets Source;
 //! - [`served`]: the file a script is served from, as the project maps it;
+//! - [`snippet`]: the place snippet, one page of rows per run;
 //! - [`tsv`]: the disk and place TSVs;
 //! - [`compare`]: the comparison and its text;
 //! - [`disk`]: the disk side's glue (runs rojo, reads files);
@@ -18,6 +19,7 @@ pub mod disk;
 pub mod error;
 pub mod project;
 pub mod served;
+pub mod snippet;
 pub mod source;
 pub mod sourcemap;
 pub mod tsv;
