@@ -73,11 +73,15 @@ only feeds it events and applies its outputs (`docs/ops/rules.md` "States ... ar
 | State | Meaning | Leaves on |
 |---|---|---|
 | Docked | at a pad, hovering at `Kit.SkyCar.HoverHigh`; it sinks to `HoverLow` while a player is within `BoardReach` (answer 15) | Ride(dest) -> Boarding |
-| Boarding | the countdown, `Kit.SkyCar.Countdown` = 5 s (answer 23); seats are free and riders may stand | Go (any seated rider: RIDE NOW), countdown end -> Holding or Flying; everyone stood up -> Docked |
+| Boarding | the countdown, `Kit.SkyCar.Countdown` = 5 s (answer 23); seats are free and riders may stand | Go (any seated rider: RIDE NOW), countdown end -> Holding or Flying; everyone stood up -> Docked at home, Landed (its dwell restarted) at an Arrival pad |
 | Holding | the destination's Arrival pad is reserved by another car; seats are locked | the pad freed -> Flying |
 | Flying | seats locked (answer 11), gate shut, belts on; the path runs from `Start` | the path's end -> Landed |
 | Landed | on the destination's Arrival pad; seats unlocked, gate open, belts off; the prompt reads RIDE TO <home bay> | Ride -> Boarding (a ride home); empty for `Kit.SkyCar.Dwell` -> Returning; riders still seated after `Kit.SkyCar.StrandTimeout` are set out on the deck, then Returning |
 | Returning | flying home empty (answer 7) on the same path rule, to its own Home pad | the path's end -> Docked |
+
+One rule covers every resting car: Docked on its Home pad, or Landed on an Arrival pad with a timer. A ride home (its
+destination is the car's home bay) lands on the car's own Home pad and ends Docked, with no reservation and never
+Holding.
 
 A car's own Home pad is never taken, because visitors land only on Arrival pads. The destination's Arrival pad is
 reserved when the countdown ends and freed when the visitor leaves it. Players come before NPC trips: an NPC trip
@@ -85,22 +89,25 @@ never takes a car while a player is within `BoardReach` of it.
 
 ## The path (`SkyCarPath`, pure: item 45, answers 10, 15, 41)
 
-`SkyCarPath.pose(from: Pad, to: Pad, t: number, cfg) -> Pose` and `SkyCarPath.duration(from, to, cfg) -> number`
-take only the two pads (position, out direction, climb) and `Kit.SkyCar` values. The server and every client evaluate
+The path takes only the two pads (position, out direction, climb) and `Kit.SkyCar` values. The server and every client evaluate
 the same function from the same `Start`, so every player sees the same flight.
 
 1. **Lift:** from `HoverLow` straight up to the climb top `T_A = P_A + Climb_A`, eased.
-2. **Glide:** the cubic Bezier `T_A, T_A + k F_A, T_B + k F_B, T_B`, where `k = Kit.SkyCar.TangentShare x
-   |T_B - T_A|`. It runs at `Kit.SkyCar.Cruise` average speed on arc length, with a minimum-jerk ease. The car's
-   heading follows the tangent. Its bank is the lateral acceleration times `BankGain`, capped at `BankMax`, which
-   gives a gentle bank (answer 10). Its pitch is the along-path acceleration times `PitchGain`, capped at `PitchMax`.
-3. **Descent:** straight down from `T_B` to `HoverLow` over pad B, from above (answer 41). The car turns from the
-   glide's arrival heading (`-F_B`) to the parked heading (`F_B`) on the way down, turning toward whichever side
-   is shorter.
+2. **Glide** (item 58, the user: "Steady descent, about 40°"): the horizontal track is the cubic Bezier `T_A,
+   T_A + k F_A, T_B + k F_B, T_B`, where `k = Kit.SkyCar.TangentShare x |T_B - T_A|`, timed on arc length at
+   `Kit.SkyCar.Cruise` average speed with a minimum-jerk ease. The height follows the distance flown, not the Bezier:
+   a constant descent, eased over the first and last `Kit.SkyCar.EaseShare` of the length. For today's pair that
+   gives a steepest descent of 41 to 42 degrees and turns of at most 22 deg/s (`site-and-route.md` 3c). The heading
+   follows the track's tangent. The body stays level apart from the bank: the lateral acceleration times `BankGain`,
+   capped at `BankMax` (answer 10), and a small pitch from the along-path acceleration (`PitchGain`, `PitchMax`). It
+   never follows the slope.
+3. **Descent:** straight down from `T_B` to `HoverLow` over pad B, from above (answer 41). The glide always arrives
+   along `-F_B`, so the car makes a half turn to its parked heading (`F_B`) on the way down, always to the left.
 
-Pure means plain numbers. A Pose is a position plus the look and up vectors as `{x, y, z}` records, and the glue
-turns it into a CFrame. Today's pair's glide length and the `Cruise` that gives the user's "about 25 s" come from
-`site-and-route.md` section 3.
+The API: `SkyCarPath.plan(from, to, cfg) -> Plan`, made once per flight; `SkyCarPath.pose(plan, t) -> (Pose, Motion)`;
+`duration(plan)`; and `length(plan)`. Motion holds the phase, the share of it flown, the speed, the turn, the
+along-path acceleration and the height, and it drives `SkyCarPose`. Pure means plain numbers: a Pose is a position
+plus the look and up vectors as `{x, y, z}` records, and the glue turns it into a CFrame.
 
 **On the server**, a flying car is pivoted to its pose every Heartbeat. A rider's character is welded to an anchored
 seat, so it moves with the car on the server too, and streaming follows the rider. **On each client**, the car is
@@ -144,8 +151,7 @@ Humanoid's `SeatPart` carries `SeatTag`, the client keeps the house camera worki
 
 The player's input therefore stays relative to the car, and the view rolls and pitches with it. Movement needs no help,
 since the character rides the car. When the rider stands up or lands, the car's last rotation is taken off once, and
-the camera returns to upright as the house camera's own. `SkyCarCamera`'s pure part, which composes the rotations about
-a focus, is tested offline.
+the camera returns to upright as the house camera's own. This is client glue on CFrames; the Play run checks it.
 
 ## Sound (answer 37) and lights (answers 16, 34)
 
