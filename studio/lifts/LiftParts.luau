@@ -33,12 +33,18 @@ local LiftGui = require(ReplicatedStorage.DalbitLifts.LiftGui)
 local LiftFrame = require("./LiftFrame")
 local LiftGeometry = require("./LiftGeometry")
 local LiftTypes = require("./LiftTypes")
--- the building frame and a lift floor's landing (Kit's siblings, there with it before any server script runs)
-local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame)
-local FloorLanding = require(ServerStorage.DalbitBuild.FloorLanding)
+-- the building frame and a lift floor's landing (Kit's siblings), each waited for by name
+type BuildingFrameApi = typeof(require(ServerStorage.DalbitBuild.BuildingFrame))
+local BuildingFrame =
+	require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.BuildingFrame)) :: BuildingFrameApi
+type FloorLandingApi = typeof(require(ServerStorage.DalbitBuild.FloorLanding))
+local FloorLanding =
+	require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.FloorLanding)) :: FloorLandingApi
 -- Kit's type from its static path; the runtime require waits for it by name
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
 local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: KitApi
+-- a floor's landing (FloorLanding.Landing's shape)
+type Landing = typeof(FloorLanding.site(Kit, 0))
 
 local Plan, P, D, F = Kit.Plan, Kit.Palette, Kit.Detail, Kit.Finish
 local L = Kit.Lifts
@@ -193,7 +199,7 @@ function LiftParts.turnVector(frame: LiftFrame.Frame, v: Vector3): Vector3
 	return t * v - t.Position
 end
 
-function LiftParts.onFloor(frame: LiftFrame.Frame, landing: FloorLanding.Landing, x: number, y: number): Vector3
+function LiftParts.onFloor(frame: LiftFrame.Frame, landing: Landing, x: number, y: number): Vector3
 	local p = LiftFrame.toWorld(frame, { x, y })
 	return BuildingFrame.toWorld(landing.frame, p[1], p[2], landing.z)
 end
@@ -202,13 +208,13 @@ function LiftParts.facing(
 	frame: LiftFrame.Frame,
 	p: LiftGeometry.Point,
 	o: LiftGeometry.Point,
-	landing: FloorLanding.Landing
+	landing: Landing
 ): CFrame
 	local at = LiftParts.onFloor(frame, landing, p[1], p[2])
 	return CFrame.lookAt(at, LiftParts.onFloor(frame, landing, p[1] + o[1], p[2] + o[2]))
 end
 
-function LiftParts.onLanding(m: Model, landing: FloorLanding.Landing)
+function LiftParts.onLanding(m: Model, landing: Landing)
 	if BuildingFrame.isIdentity(landing.frame) then
 		return
 	end
