@@ -160,6 +160,16 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     about 25 s. The body stays level apart from the bank. Only the run-time rule changes (item 45); there is no per-pad
     data beyond Climb.
 
+59. **The second car prototype** (v4, an open-top gloss-black almond body): rejected. The user: "I don't want an open
+    roof design. I want an enclosed car. Please stop with the cyberpunk designs. Use a new fable agent because I suspect
+    it's being design poisoned by it's previous instructions." The user attached two reference images (not committed):
+    an enclosed white limousine with large glass and thruster pods at the four wheel positions, and a long, smooth,
+    dark-metal capsule limousine with a canopy door that lifts up and individual seats inside. The car is enclosed: this
+    replaces 6's open top and 30's sill gate. The doors close in flight. 11, the seats locked until landing, stays.
+60. **The exhaust glow colour:** "Add the blue-white glow". One new palette colour, a pale blue-white light, used only
+    inside the thruster nozzles and their exhaust.
+61. **The body's black:** "Allow UMBRA's lacquer". UMBRA's Lacquer is allowed on the sky car's body.
+
 ## Next
 
 1. The car prototype: a Fable agent builds it as Roblox primitive parts in an interactive artifact, for the user's
