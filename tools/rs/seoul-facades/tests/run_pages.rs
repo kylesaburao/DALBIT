@@ -2,7 +2,8 @@
 //! the seed the one before leaves, equal to its fixture's `seedStart`); a cold run on an empty cache and a warm run
 //! after it write the same page and facts bytes, every tower built cold and none warm; SKY GATE's garden, SkyFloor
 //! lobby (with its LiftLobby Model) and ceiling blocks, and each tower's interface band, among the elements; the
-//! facts' shape; the pages read back as the Towers section with its Show, every tower's Lobby and SkyFloor in Lifts,
+//! facts' shape; the pages read back as the Towers section with its Show, every tower's Lobby and SkyFloor in Lifts
+//! (SKY GATE's SkyFloor row alone carrying a role, the Sky Garden's),
 //! LobbyOpenings (the entrance read back from it), no Terraces, the written BelowHeads (read back), and Facade; an
 //! unused page (a name one past the section's committed pages) is the Python's form and an earlier page the run
 //! doesn't write becomes one; the hooks write a ceiling panel's tags and Model attributes (its colours as Color3), a
@@ -34,7 +35,7 @@ use seoul_facades::game::ceiling::rects::BLOCKS;
 use seoul_facades::game::elements::models::{HEADS, LIFT_LOBBY};
 use seoul_facades::game::elements::{Floor, ceiling_panel};
 use seoul_facades::game::fitout::Stop;
-use seoul_facades::game::ground::places;
+use seoul_facades::game::ground::{SKY_GARDEN, places};
 use seoul_facades::game::{GameRow, GameSign, RowFlags};
 use seoul_facades::ground::interface::Class;
 use seoul_facades::lower::PartRow;
@@ -44,7 +45,7 @@ use seoul_facades::page::diff::{modules_of, read_modules};
 use seoul_facades::page::element::{flags_text, rows_id, write_element};
 use seoul_facades::page::expected::{ROUTE_GRAFT, ROUTE_SWAP, expected, to_json as expected_json};
 use seoul_facades::page::extras::{
-    KEY_BELOW_HEADS, KEY_FACADE, KEY_FACADE_COUNT, KEY_LIFTS, KEY_LOBBY_OPENINGS, KEY_SHOW, KEY_TERRACES,
+    KEY_BELOW_HEADS, KEY_FACADE, KEY_FACADE_COUNT, KEY_LIFTS, KEY_LOBBY_OPENINGS, KEY_SHOW, KEY_TERRACES, LIFT_ROLE,
 };
 use seoul_facades::page::files::{Compare, FileText, check, is_section_file, section_files, unused_text, write};
 use seoul_facades::page::hooks::{Hook, HookValues, LIFT_HALL};
@@ -333,11 +334,18 @@ fn cold_and_warm_runs_write_the_same_bytes() {
             "{}'s Lobby stop",
             tower.key()
         );
-        assert!(
-            stops.get(Floor::SkyFloor.as_str()).is_some(),
-            "{}'s SkyFloor stop",
-            tower.key()
-        );
+        let Some(Value::Map(sky)) = stops.get(Floor::SkyFloor.as_str()) else {
+            panic!("{} has no SkyFloor stop", tower.key());
+        };
+        // Catches SKY GATE's park stop (its core bank's SkyFloor row) left on SkyFloor's names (전망대 SKY DECK) rather
+        // than the Sky Garden's role (brief 67 answer 2), and another tower's sky deck given that role: only SKY GATE's
+        // row carries a role, NEEDLE's keeps its floor key's (GUST has no rows, asserted above).
+        let role = sky.get(LIFT_ROLE).map(|v| match v {
+            Value::Str(s) => s.as_str(),
+            other => panic!("{}'s SkyFloor role is not a string: {other:?}", tower.key()),
+        });
+        let want = (tower == TowerKey::SkyGate).then_some(SKY_GARDEN);
+        assert_eq!(role, want, "{}'s SkyFloor row's role", tower.key());
     }
     // The written BelowHeads read back as the heads the ground level was built from (Below's fact with the Towers
     // section's own fields), and the street entrance as the middle of the entrance's cut the run wrote in LobbyOpenings.

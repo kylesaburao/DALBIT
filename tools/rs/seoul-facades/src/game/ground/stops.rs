@@ -47,6 +47,9 @@ const PATH_SEP: &str = ".";
 pub const LOBBY: &str = "Lobby";
 /// The core bank's sky stop.
 pub const SKY_FLOOR: &str = "SkyFloor";
+/// The role SKY GATE's park stop names (its core bank's `SkyFloor` row's `role`, `Kit.Lifts.TowerFloors.SkyGarden`):
+/// the Sky Garden's names, as its legs' park stops read (brief 67 answer 2). Every other row's role is its floor key.
+pub const SKY_GARDEN: &str = "SkyGarden";
 /// The key of GUST's junction storey's reserved volume: MOONLIGHT's building's, no stop's.
 pub const JUNCTION: &str = "Junction";
 /// A stop's element: `towers.<tower>.lobby.<b>.<f>.0`, the core's sky stop at [`B_SKY`], its lift hall at [`F_LIFT`].

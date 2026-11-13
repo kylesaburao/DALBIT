@@ -990,6 +990,7 @@ fn a_bank_in_two_frames_is_refused() {
                 let names = StopNames {
                     floor: r.floor,
                     wall: r.wall,
+                    role: None,
                     storey: r.storey,
                     path: &r.path,
                 };

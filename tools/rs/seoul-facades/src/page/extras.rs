@@ -44,6 +44,8 @@ pub const RUN_MODEL: &str = "Model";
 pub const RUN_ID: &str = "Run";
 /// The lift stops' table (`LiftTowerRows`).
 pub const KEY_LIFTS: &str = "Lifts";
+/// A lift row's role (`LiftTowerRows.Key.Role`), written only when it isn't the row's floor key.
+pub const LIFT_ROLE: &str = "role";
 /// The terraces' table.
 pub const KEY_TERRACES: &str = "Terraces";
 /// The lobby's openings by tower (the street entrance's among them).
@@ -182,6 +184,9 @@ fn lift_row(l: &LiftFact) -> Result<Map> {
     row.push(("path", Value::str(l.path.clone())));
     if let Some(wall) = &l.wall {
         row.push(("wall", Value::str(wall.clone())));
+    }
+    if let Some(role) = &l.role {
+        row.push((LIFT_ROLE, Value::str(role.clone())));
     }
     row.extend([
         ("faceX", num(l.face_x)?),

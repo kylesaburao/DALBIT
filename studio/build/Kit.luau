@@ -10241,12 +10241,15 @@ Kit.Lifts.Towers = {}
 -- each on a lift wall inside its leg): its door onto the park (LegPark1 on the study's -x leg, LegPark2 on its +x leg),
 -- where a rider changes from the core's bank at the sky floor, and the six leg terraces, numbered lowest first, the odd
 -- ones on the -x leg and the even ones on the +x leg. Each leg stop's storey is the 4 m rule's from its level (the Rust
--- towers' rows carry it)
+-- towers' rows carry it). A row's role is its floor key unless the row names another (its role field; LiftTowerRows):
+-- SKY GATE's core stop at the park, its SkyFloor row, names SkyGarden, so SKY GATE's three park stops (it and the legs'
+-- LegPark1 and LegPark2) read the Sky Garden's names (brief 67 answer 2) and every other tower's sky deck SkyFloor's
 Kit.Lifts.TowerFloors = {
 	Lobby = { ko = "로비", en = "LOBBY", label = "L" },
 	Terrace = { ko = "테라스", en = "TERRACE", storey = 5 },
-	LegPark1 = { ko = "공원", en = "PARK", storey = 128 },
-	LegPark2 = { ko = "공원", en = "PARK", storey = 128 },
+	LegPark1 = { ko = Kit.SkyGarden.Name.ko, en = Kit.SkyGarden.Name.en, storey = 128 },
+	LegPark2 = { ko = Kit.SkyGarden.Name.ko, en = Kit.SkyGarden.Name.en, storey = 128 },
+	SkyGarden = { ko = Kit.SkyGarden.Name.ko, en = Kit.SkyGarden.Name.en },
 	LegTerrace1 = { ko = "테라스 1", en = "TERRACE 1", storey = 139 },
 	LegTerrace2 = { ko = "테라스 2", en = "TERRACE 2", storey = 147 },
 	LegTerrace3 = { ko = "테라스 3", en = "TERRACE 3", storey = 155 },

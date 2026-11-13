@@ -89,6 +89,7 @@ fn stop() -> (JointData, Vec<LiftFact>) {
     let lift = LiftFact {
         floor: STOP.to_owned(),
         wall: None,
+        role: None,
         storey: None,
         path: String::new(),
         z: STOP_Z,

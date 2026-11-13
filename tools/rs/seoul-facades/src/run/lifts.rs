@@ -1,5 +1,6 @@
 //! The towers' lift stops as the `Lifts` table writes them (`studio/lifts/LiftTowerRows.luau`'s header): each stop's
-//! row ([`LiftFact`]) from its floor key, bank wall, storey, `LiftLobby` path and the house lobby's fields
+//! row ([`LiftFact`]) from its floor key, bank wall, role (when it isn't the floor key), storey, `LiftLobby` path and
+//! the house lobby's fields
 //! ([`LiftStop`]), its call panel and directory raised by `Kit.Lifts.CallPanel.z` and `Kit.Lifts.Directory.z` over the
 //! floor. The fields are the lobby's local ones; a turned lobby's row adds its `turn` and `pivot` (world = pivot +
 //! rotate(turn)(local - pivot)), an unturned one's has neither. The stops are the ground level's (G3: NEEDLE's and SKY GATE's street lobbies, NEEDLE's
@@ -52,6 +53,8 @@ pub struct LiftFact {
     pub floor: String,
     /// The bank's wall (`None`: the tower's own bank).
     pub wall: Option<String>,
+    /// The stop's role, a `Kit.Lifts.TowerFloors` key (`None`: its floor key).
+    pub role: Option<String>,
     /// The stop's figure, for a stop whose role has no label.
     pub storey: Option<u32>,
     /// The `LiftLobby` model's dotted path.
@@ -93,6 +96,8 @@ pub struct StopNames<'a> {
     pub floor: &'a str,
     /// The bank's wall.
     pub wall: Option<&'a str>,
+    /// The role, when it isn't the floor key.
+    pub role: Option<&'a str>,
     /// The storey.
     pub storey: Option<u32>,
     /// The `LiftLobby` path.
@@ -115,6 +120,7 @@ impl LiftFact {
         Ok(Self {
             floor: names.floor.to_owned(),
             wall: names.wall.map(str::to_owned),
+            role: names.role.map(str::to_owned),
             storey: names.storey,
             path: names.path.to_owned(),
             z: stop.z,

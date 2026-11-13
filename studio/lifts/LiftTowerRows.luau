@@ -7,13 +7,16 @@
 -- with no names there leaves each plate listing its own bank's floors, with a problem line. A rider changes banks on
 -- foot between two stops at one level (SKY GATE's park: the core's SkyFloor and each leg's LegPark stop).
 -- The rows are the towers' landings (studio/context/seoul_towers_lift.py's lifts_row, one per tower and landing):
--- SeoulPlan.Towers.Lifts[towerKey][floorKey], every z above the street. A tower's stops are its rows' floor keys, each
--- a role of Kit.Lifts.TowerFloors (cfg.roles): Lobby (figure L, 로비 LOBBY) and SkyFloor (전망대 SKY DECK) on every
--- tower with a bank (a tower with no rows, absent or an empty table, has none: GUST, whose way up is the house's lifts),
--- the rest optional (Terrace, 테라스 TERRACE; SKY GATE's legs' LegPark1, LegPark2 and LegTerrace1 to
--- LegTerrace6). A role with a label (the lobby's) is the stop's figure with the ground's counter (Kit.Lifts.GroundN);
--- any other stop's figure and counter are its row's storey. Each floor's key is <towerKey>_<floorKey> and its names
--- its role's; the tower's names are SeoulPlan.Towers.Facade.towers' (key, nameKo, nameEn). A row's path is the
+-- SeoulPlan.Towers.Lifts[towerKey][floorKey], every z above the street. A tower's stops are its rows' floor keys:
+-- Lobby and SkyFloor on every tower with a bank (a tower with no rows, absent or an empty table, has none: GUST, whose
+-- way up is the house's lifts), the rest optional (Terrace; SKY GATE's legs' LegPark1, LegPark2 and LegTerrace1 to
+-- LegTerrace6). Each stop's role, an entry of Kit.Lifts.TowerFloors (cfg.roles), is its row's role field, or its floor
+-- key when the row names none: Lobby (figure L, 로비 LOBBY), SkyFloor (전망대 SKY DECK), Terrace (테라스 TERRACE),
+-- SKY GATE's leg stops' own, and SkyGarden (the Sky Garden's names, Kit.SkyGarden.Name), which SKY GATE's SkyFloor row
+-- names, so its three park stops read alike. A role with a label (the lobby's) is the stop's figure with the ground's
+-- counter (Kit.Lifts.GroundN); any other stop's figure and counter are its row's storey. Each floor's key is
+-- <towerKey>_<floorKey> and its names its role's; the tower's names are SeoulPlan.Towers.Facade.towers' (key, nameKo,
+-- nameEn). A row's path is the
 -- LiftLobby model's dotted path, with or without its leading Workspace segment; a Tower's lobby is the path under
 -- Workspace. The shaft's sizes are the house's (Plan's LIFT_SIZE, LIFT_DOOR, LIFT_DOOR_H, LIFT_PITCH, LOBBY_WALL and
 -- the shaft depth from LOBBY and CORE), which the landing is built from.
@@ -39,6 +42,8 @@
 --   depth: number    the shaft's depth (> 0), used for the bank in place of the house's; one apart from the house's by
 --                    more than DEPTH_TOL is used with a problem line naming the bank
 --   framed: boolean  its floor's doors have architraves (TowerFloor.framed); absent, false
+--   role: string     its stop's role, a key of Kit.Lifts.TowerFloors (one it names that is not there refuses its bank);
+--                    absent, its floor key
 --   panelD: number   the depth (>= 0) of the cladding on the hall's return wall past the directory bay: the plate's far
 --                    edge stays clear of the cladding's face by Kit.Lifts.Directory.Margin, the plate centred on the
 --                    row's directory point; a plate that cannot clear it is placed as without, with a problem line
@@ -94,6 +99,7 @@ LiftTowerRows.Key = table.freeze({
 	Terrace = "Terrace",
 	SkyFloor = "SkyFloor",
 	Wall = "wall",
+	Role = "role", -- a row's role (a key of Kit.Lifts.TowerFloors), when it is not the row's floor key
 	Core = "Core", -- the tower's own bank's names' key (Kit.Lifts.TowerBanks), for rows that give no wall
 	Workspace = "Workspace", -- a row's path may start at it; a Tower's lobby is the path under it
 })
@@ -140,6 +146,7 @@ type Row = {
 	wall: string?,
 	depth: number?,
 	framed: boolean?,
+	role: string?,
 	panelD: number?,
 	bayWidth: number?,
 	turn: number?,
@@ -186,6 +193,7 @@ local OPTIONAL_FIELDS: { [string]: string } = table.freeze({
 	wall = STRING,
 	depth = NUMBER,
 	framed = BOOLEAN,
+	role = STRING,
 	panelD = NUMBER,
 	bayWidth = NUMBER,
 	turn = NUMBER,
@@ -575,10 +583,12 @@ local function banksOf(key: string, rows: { [unknown]: unknown }, cfg: Cfg): { B
 			byId[id] = bank
 			table.insert(banks, bank)
 		end
-		local role = cfg.roles[floorKey]
+		local named = field(row, Key.Role)
+		local roleKey = if type(named) == STRING then named :: string else floorKey
+		local role = cfg.roles[roleKey]
 		local why = if role ~= nil
 			then rowRefusal(row, role.label == nil, cfg)
-			else "has no role in Kit.Lifts.TowerFloors"
+			else "has no role in Kit.Lifts.TowerFloors (" .. roleKey .. ")"
 		if bank.why ~= nil then
 			continue
 		elseif why ~= nil then
