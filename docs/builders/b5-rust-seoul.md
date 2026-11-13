@@ -36,18 +36,37 @@ file at each step end and before the director stops or compacts. The lifts, sky 
   answering "EnumItem" for its Enum proxies), rerun those two suites, then the folder check and land.sh. b6 has the API
   and uses it for the SKY GATE park page (the glow treats model.Parent as the garden); its TestPlace run waits for the
   director's clearance.
-- **Brief 66 step 3, the TestPlace2 test build and Play (no captures, answer 19):** plan and turn-3 results in
-  `docs/detail-notes/66/b5-step3-look-plan.md` (section 6). Branch `b5r-66-look` (test only, never landed; worktree
-  `../k-bbq-roblox-b5r-doors`): main d32d6d798 (J and g4's playback) + gust-sky-1b-close 6c2212b63 (H, I without the
-  held 181/GARDEN commit) + b6-66-step4 160612ed4, merged clean (1eec373f7), + the TEST ONLY data commit cb38cbf17
-  (Kit.Building the move's frame, Kit.Arrival = Kit.ARRIVAL.Gust, Kit.Lifts.Closed = { Kit.Lifts.GARDEN }, "181").
-  Offline: 240 suites pass on 1eec373f7; at cb38cbf17 18 fail only on the test data (tests pinning today's Site and
-  identity frame); numerics --check PASS. TestPlace2's checkout is at cb38cbf17; built: Towers, Below, the Building
-  with onFrame last, GroundHall; every gate passes but coplanar (6 Glass|Mullion pairs the turn causes: gust-sky's
-  implementer N on gust-sky-joints; on its sha: gate-only fix, rerun the gate; geometry, rebuild the Building, rerun the
-  gate, replay only what it touches). Backups in TestPlace2's ServerStorage: SeoulGraft_look66_Towers,
-  Building_look66_old, SpawnLocation_stray_look66. The Sonnet Play (the plan's 11 checks, 9 live in the turned club)
-  ran after the build.
+- **Brief 66 turn 3 prep (b5 owns it; the user: "please just start preparing for the building swap"; nothing writes to
+  MOONLIGHT until the director releases it):**
+  - **Landing branch `turn3-66`**, worktree `../k-bbq-roblox-b5-turn3`, head 3b1cf3d08: origin/main 063b463f4 +
+    gust-sky-1b-close 6c2212b63, the switch 98084a39a (Kit.Building on the move's frame, Kit.Arrival Gust,
+    Kit.Lifts.Closed { GARDEN }), gust-sky-step3 92140d29e, switchtests 31d2ae6e1 and 8aca3c3e5, b6-66-on cd562adbd
+    (step 4, J facade, jrows, gust-lobby's lights, GLAZING On, Towers pages on the move's frame), gust-sky-liftexit
+    ffde8ae96, b5's kit fix 5536e458d (b5r-66-kitloop: a table.freeze'd table takes no loop mark), gust-sky-final
+    13d5648fd (a short path takes a straight leg in; runtime and gate share NpcPlan.way). All merged clean; folder check
+    from the merge base empty, no project or symlink change.
+  - **Still to stack:** b6's test fix (b6-66-on-fix, from b6's implementer: game_ground.rs's GLAZING On prism test);
+    then rerun the full check.sh, towers --check, which_suites/run_suites, mock_snapshot, numerics, GOLDEN, PROOFS, the
+    gate and the folder check, and send the director the final tip. At f72f7987c: 295 of 296 suites (only the towers
+    check, since fixed by 5536e458d: 0 blocking, 2,768 passed), mock_snapshot Building (the move) and GroundHall (new)
+    differ, numerics PASS, GOLDEN and PROOFS SAME, gate ALL PASS. Logs: scratchpad b5-turn3/.
+  - **Writer's brief:** `docs/detail-notes/66/turn3-writer-brief.md`. Open in it: the director's release line, the
+    final tip, the Towers chunk list (from SeoulGraft.plan at the turn), new building.sums and GroundHall reference
+    rows written after the turn.
+  - **MOONLIGHT (read-only, before the turn):** 1 SpawnLocation (LobbySpawn, (68, 19.9, -138)), Building 54,924, Towers
+    73,704 (stamps on DalbitSeoul 4ba9a42047eb), Workspace about 398,551 of 750k, no stray roots.
+  - **TestPlace2** (checkout 3b1cf3d08, moved by the director): Towers grafted from b6's J facade (look66f_Towers,
+    89,135 parts), the Building turned (look66), GroundHall rebuilt at 02ae89abd (415 parts, one LobbySpawn). Backups
+    in its ServerStorage: SeoulGraft_look66_Towers, SeoulGraft_look66f_Towers, Building_look66_old,
+    Building_look66_identity, GroundHall_look66_old, SpawnLocation_stray_look66.
+  - **Replay bars (the director's):** the gate at the NPC radius, 0 FAIL beyond identity's 21, both negative controls
+    FAIL narrowed; the dining booth (128.5, 58) ok or leg; real NPC parties seated at #51 (40, 220.2) and the dining
+    booth through the host's seating; lift lines ("still in the car", "no lift took party", Greet NoPath) 0 (met at
+    02ae89abd); street guests reaching Kit.Streets.HallRelease (open: W suspects Streets' stream drop with no player
+    within 1,152 studs). The tables replay at 3b1cf3d08 is running (a Sonnet playtest; data in scratchpad
+    b5-look66/tables/). Turn-3 notes for the writer: `docs/detail-notes/66/b5-step3-look-plan.md` section 6.
+  - **Test-only branch `b5r-66-look`** (worktree `../k-bbq-roblox-b5r-doors`, c9173f20d) is superseded by turn3-66;
+    never landed.
 - **b6's facts fix** is on main at 88ca3990d (hall outlines as grade parts): rebase Stage B onto it and rerun
   site_plan --check before landing (expect the same page); refresh seoul-below's fixture copy of towers.json.
 - **Held until after the reset:** PR2 (b5r-62-pr2 3b28f45c2: the lowered rig portal and seoul-towers' stone_spec oracle
@@ -217,6 +236,9 @@ npc_approaches and render_plan (`Plan.luau` stays byte-identical); 4. skygarden 
 if still used. The graph's expected diff covers "committed pages equal generator output". The numerics driver is b4's.
 
 ## Open
+
+- kit: the general loop case (a table a loop never writes through takes no mark) needs the escape model split into
+  stored and changed per argument; only frozen tables are exempt today (5536e458d).
 
 - TODO geom hypot: Python-ported code uses `geom::pymath::hypot` (CPython 3.9; the repo's Python is now 3.15, whose
   `hypot` differs by an ulp; datum's snapshot holds the 3.9 values). `f64::hypot` remains in towerkit `fins.rs`,
