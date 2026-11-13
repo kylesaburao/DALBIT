@@ -5,8 +5,9 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process;
 
-use msizes::cli::{self, Action, COMPARE, PAGE, PAGE_SIZE, SNIPPET};
+use msizes::cli::{self, Action, COMPARE, DIGEST, FOLDER, PAGE, PAGE_SIZE, SNIPPET};
 use msizes::compare::{compare, render};
+use msizes::digest;
 use msizes::disk::disk;
 use msizes::error::Error;
 use msizes::snippet;
@@ -29,7 +30,16 @@ fn main() {
         Ok(Action::Help) => print(&cli::usage(), OK_EXIT),
         Ok(Action::Disk { project, out, checkout }) => run_disk(&project, &out, checkout),
         Ok(Action::Snippet { disk, page, page_size }) => run_snippet(&disk, page, page_size),
-        Ok(Action::Compare { disk, places }) => run_compare(&disk, &places),
+        Ok(Action::SnippetDigest { disk }) => run_text(&disk, |table| Ok(snippet::render_digest(table))),
+        Ok(Action::SnippetFolders { disk, folders }) => {
+            run_text(&disk, |table| snippet::render_folders(table, &folders))
+        }
+        Ok(Action::Compare {
+            disk,
+            places,
+            folders_only,
+        }) => run_compare(&disk, &places, folders_only),
+        Ok(Action::CompareDigest { disk, digest }) => run_digest(&disk, &digest),
         Err(reason) => fail(&reason, USAGE_EXIT),
     };
     process::exit(code);
@@ -58,6 +68,7 @@ fn run_disk(project: &str, out: &Path, checkout: Option<PathBuf>) -> i32 {
         let text = format!(
             "msizes disk: {} scripts that {project} maps in {}\n\
              disk tsv: {out_text}\n\
+             digest: {PROGRAM} {SNIPPET} {out_text} {DIGEST} (run with execute_luau, save the lines, then {PROGRAM} {COMPARE} {out_text} {DIGEST} <digest.txt>)\n\
              snippet: {PROGRAM} {SNIPPET} {out_text} {PAGE} <1 to {pages}> [{PAGE_SIZE} <rows>] (run each page with execute_luau)\n\
              place tsv: {place} (save the pages' rows here, one after another)\n\
              compare: {PROGRAM} {COMPARE} {out_text} {place}\n",
@@ -82,17 +93,42 @@ fn read(path: &Path) -> Result<String, Error> {
 }
 
 fn run_snippet(disk: &Path, page: usize, page_size: usize) -> i32 {
-    let result = (|| {
-        let table = tsv::parse_disk(&read(disk)?, &disk.display().to_string())?;
-        snippet::render(&table, page, page_size)
-    })();
+    run_text(disk, |table| snippet::render(table, page, page_size))
+}
+
+/// Prints the snippet `make` renders from the disk TSV.
+fn run_text(disk: &Path, make: impl FnOnce(&tsv::DiskTable) -> Result<String, Error>) -> i32 {
+    let result = (|| make(&tsv::parse_disk(&read(disk)?, &disk.display().to_string())?))();
     match result {
         Ok(text) => print(&text, OK_EXIT),
         Err(error) => fail(&error.to_string(), ERROR_EXIT),
     }
 }
 
-fn run_compare(disk: &Path, places: &[PathBuf]) -> i32 {
+fn run_digest(disk: &Path, digest_file: &Path) -> i32 {
+    let result = (|| {
+        let table = tsv::parse_disk(&read(disk)?, &disk.display().to_string())?;
+        let place = digest::parse(&read(digest_file)?, &digest_file.display().to_string())?;
+        Ok::<_, Error>(digest::compare(&digest::from_disk(&table.rows), &place))
+    })();
+    match result {
+        Ok(report) => {
+            let mut text = digest::render(&report);
+            if !report.passed() {
+                let folders: Vec<String> = report.folders().iter().map(|name| format!("{FOLDER} {name}")).collect();
+                text.push_str(&format!(
+                    "rows: {PROGRAM} {SNIPPET} {} {}\n",
+                    disk.display(),
+                    folders.join(" ")
+                ));
+            }
+            print(&text, if report.passed() { OK_EXIT } else { DIFFER_EXIT })
+        }
+        Err(error) => fail(&error.to_string(), ERROR_EXIT),
+    }
+}
+
+fn run_compare(disk: &Path, places: &[PathBuf], folders_only: bool) -> i32 {
     let result = (|| {
         let disk_table = tsv::parse_disk(&read(disk)?, &disk.display().to_string())?;
         let texts = places
@@ -104,7 +140,11 @@ fn run_compare(disk: &Path, places: &[PathBuf]) -> i32 {
             .map(|(text, name)| (text.as_str(), name.as_str()))
             .collect();
         let place_rows = tsv::parse_place_files(&files)?;
-        compare(&disk_table, &place_rows)
+        if folders_only {
+            compare(&digest::restrict(&disk_table, &place_rows), &place_rows)
+        } else {
+            compare(&disk_table, &place_rows)
+        }
     })();
     match result {
         Ok(report) => print(&render(&report), if report.passed() { OK_EXIT } else { DIFFER_EXIT }),

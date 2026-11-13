@@ -1,0 +1,231 @@
+//! The digest flow on fixture TSVs: the hash's known vectors, the Luau snippet against the Rust digest (run with `luau`
+//! when it is on PATH), the digest compare's three kinds of difference, and the folder snippet.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use msizes::digest::{from_disk, line};
+use msizes::snippet::{fnv1a, render_digest, render_folders};
+use msizes::tsv::parse_disk;
+
+const DISK: &str = "\
+#root\tServerStorage
+#root\tWorkspace.README
+ServerStorage.Build.Kit\tModuleScript\t900\tk.luau
+ServerStorage.Build.Plan\tModuleScript\t40\tp.luau
+ServerStorage.Build.Twin\tModuleScript\t10\tt.luau
+ServerStorage.Build.Twin\tScript\t20\tt.server.luau
+ServerStorage.Food.Eat\tModuleScript\t300\te.luau
+ServerStorage.Food.Menu\tModuleScript\t70\tm.luau
+Workspace.README\tScript\t7000\tr.luau
+";
+
+#[test]
+fn hash_known_vectors() {
+    assert_eq!(fnv1a(""), 0x811c_9dc5);
+    assert_eq!(fnv1a("a"), 0xe40c_292c);
+    assert_eq!(fnv1a("foobar"), 0xbf9c_f968);
+    assert_eq!(fnv1a("é"), fnv1a("\u{e9}"));
+}
+
+#[test]
+fn digest_lines_from_a_tsv() {
+    let digest = from_disk(&parse_disk(DISK, "d.tsv").unwrap().rows);
+    let folders: Vec<&str> = digest.keys().map(String::as_str).collect();
+    assert_eq!(folders, ["ServerStorage.Build", "ServerStorage.Food", "Workspace"]);
+    assert_eq!(digest["ServerStorage.Build"].count, 4);
+    let text = line("ServerStorage.Food", digest["ServerStorage.Food"]);
+    let hash = fnv1a("Eat\tModuleScript\t300\nMenu\tModuleScript\t70");
+    assert_eq!(text, format!("ServerStorage.Food\t2\t{hash:08x}"));
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("msizes-digest").join(name);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// A Luau stand-in for the place: `game:GetService` over a tree built from the disk TSV's rows (names with non-ASCII
+/// bytes included), each script's Source as long as its size.
+fn mock_place(table: &msizes::tsv::DiskTable) -> String {
+    let mut lua = String::from(
+        r#"local function node(name, parent, class)
+	local n = { Name = name, Parent = parent, ClassName = class or "Folder", kids = {}, Source = "" }
+	if parent then table.insert(parent.kids, n) end
+	function n:IsA(c) return c == "LuaSourceContainer" and self.Source ~= nil and self.ClassName ~= "Folder" end
+	function n:GetFullName()
+		return self.Parent and self.Parent.Parent == nil and self.Parent.Name .. "." .. self.Name
+			or self.Parent and self.Parent:GetFullName() .. "." .. self.Name or self.Name
+	end
+	function n:FindFirstChild(k) for _, c in self.kids do if c.Name == k then return c end end end
+	function n:GetDescendants()
+		local out = {}
+		for _, c in self.kids do table.insert(out, c) for _, d in c:GetDescendants() do table.insert(out, d) end end
+		return out
+	end
+	return n
+end
+local services = {}
+local function child(parent, name, class) return parent:FindFirstChild(name) or node(name, parent, class) end
+game = { GetService = function(_, name) services[name] = services[name] or node(name, nil) return services[name] end }
+"#,
+    );
+    for row in &table.rows {
+        lua.push_str("do local cur = game:GetService(\"x\")\n");
+        let names: Vec<&str> = row.path.split('.').collect();
+        lua.push_str(&format!("cur = game:GetService({:?})\n", names[0]));
+        for name in &names[1..names.len() - 1] {
+            lua.push_str(&format!("cur = child(cur, {name:?})\n"));
+        }
+        lua.push_str(&format!(
+            "local s = node({:?}, cur, {:?}) s.Source = string.rep('x', {})\nend\n",
+            names[names.len() - 1],
+            row.class,
+            row.size
+        ));
+    }
+    lua
+}
+
+fn luau_available() -> bool {
+    Command::new("luau").arg("--help").output().is_ok()
+}
+
+fn run_luau(name: &str, table: &msizes::tsv::DiskTable, snippet: &str) -> String {
+    let file = scratch(name).join("run.luau");
+    fs::write(
+        &file,
+        format!(
+            "{}\nlocal function main()\n{snippet}\nend\nprint(main())\n",
+            mock_place(table)
+        ),
+    )
+    .unwrap();
+    let out = Command::new("luau").arg(&file).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8(out.stdout).unwrap()
+}
+
+#[test]
+fn luau_hash_matches_rust() {
+    if !luau_available() {
+        return;
+    }
+    let table = parse_disk(DISK, "d.tsv").unwrap();
+    let expected: Vec<String> = from_disk(&table.rows).iter().map(|(f, e)| line(f, *e)).collect();
+    let got = run_luau("digest", &table, &render_digest(&table));
+    assert_eq!(got.trim_end(), expected.join("\n"));
+
+    // A name with high bytes, to hit the multi-byte path of the hash.
+    let wide = parse_disk(
+        "#root\tServerStorage\nServerStorage.F.Caf\u{e9}\tModuleScript\t3\tc.luau\n",
+        "d.tsv",
+    )
+    .unwrap();
+    let expected: Vec<String> = from_disk(&wide.rows).iter().map(|(f, e)| line(f, *e)).collect();
+    assert_eq!(
+        run_luau("wide", &wide, &render_digest(&wide)).trim_end(),
+        expected.join("\n")
+    );
+}
+
+#[test]
+fn luau_folder_snippet_lists_only_those_folders() {
+    if !luau_available() {
+        return;
+    }
+    let table = parse_disk(DISK, "d.tsv").unwrap();
+    let snippet = render_folders(&table, &["ServerStorage.Food".to_owned()]).unwrap();
+    assert_eq!(
+        run_luau("folder", &table, &snippet).trim_end(),
+        "# 2 rows\nServerStorage.Food.Eat\tModuleScript\t300\nServerStorage.Food.Menu\tModuleScript\t70"
+    );
+    assert!(render_folders(&table, &["Nope".to_owned()]).is_err());
+    assert!(render_folders(&table, &[]).is_err());
+}
+
+fn run(args: &[&str]) -> (Option<i32>, String) {
+    let output = Command::new(env!("CARGO_BIN_EXE_msizes")).args(args).output().unwrap();
+    (output.status.code(), String::from_utf8(output.stdout).unwrap())
+}
+
+#[test]
+fn compare_digest_finds_count_size_and_missing_folders() {
+    let dir = scratch("compare");
+    let disk = dir.join("d.tsv");
+    fs::write(&disk, DISK).unwrap();
+    let digest_text = |text: &str| from_disk(&parse_disk(text, "p").unwrap().rows);
+    let write = |name: &str, tsv: &str| {
+        let path = dir.join(name);
+        let text: Vec<String> = digest_text(tsv).iter().map(|(f, e)| line(f, *e)).collect();
+        fs::write(&path, text.join("\n")).unwrap();
+        path
+    };
+    let (disk_s, same) = (disk.to_str().unwrap(), write("same.txt", DISK));
+    assert_eq!(
+        run(&["compare", disk_s, "--digest", same.to_str().unwrap()]),
+        (Some(0), "digest: all 3 folders match\n".to_owned())
+    );
+
+    // Build gains a script (count), Food's Menu changes size (hash), Workspace is absent, Extra is the place's alone.
+    let changed = DISK
+        .replace(
+            "ServerStorage.Build.Plan\tModuleScript\t40\tp.luau\n",
+            "ServerStorage.Build.Plan\tModuleScript\t40\tp.luau\nServerStorage.Build.New\tScript\t1\tn.luau\n",
+        )
+        .replace("Menu\tModuleScript\t70", "Menu\tModuleScript\t71")
+        .replace(
+            "Workspace.README\tScript\t7000\tr.luau\n",
+            "ServerStorage.Extra.X\tScript\t1\tx.luau\n",
+        );
+    let path = write("changed.txt", &changed);
+    let (code, out) = run(&["compare", disk_s, "--digest", path.to_str().unwrap()]);
+    assert_eq!(code, Some(1));
+    let lines: Vec<&str> = out.lines().collect();
+    assert!(
+        lines[0].starts_with("differ ServerStorage.Build: disk 4 scripts "),
+        "{out}"
+    );
+    assert!(lines[0].contains("; place 5 scripts "), "{out}");
+    assert!(
+        lines[1].starts_with("differ ServerStorage.Food: disk 2 scripts "),
+        "{out}"
+    );
+    assert_eq!(lines[2], "missing Workspace: disk only");
+    assert_eq!(lines[3], "unmapped ServerStorage.Extra: place only");
+    assert_eq!(
+        lines[4],
+        "digest: 4 differ of 3 folders (2 differ, 1 missing, 1 unmapped)"
+    );
+    assert_eq!(
+        lines[5],
+        format!(
+            "rows: msizes snippet {disk_s} --folder ServerStorage.Build --folder ServerStorage.Extra --folder ServerStorage.Food --folder Workspace"
+        )
+    );
+
+    // The folder snippet names its roots and folder, and the row compare with --folders judges only those folders.
+    let (code, snippet) = run(&["snippet", disk_s, "--folder", "ServerStorage.Food"]);
+    assert_eq!(code, Some(0));
+    assert!(snippet.contains("local ROOTS = { \"ServerStorage\", \"Workspace.README\" }"));
+    assert!(snippet.contains("{ \"ServerStorage.Food\" }"));
+    assert_eq!(run(&["snippet", disk_s, "--folder", "Nope"]).0, Some(3));
+    let place = dir.join("rows.tsv");
+    fs::write(
+        &place,
+        "# 2 rows\nServerStorage.Food.Eat\tModuleScript\t300\nServerStorage.Food.Menu\tModuleScript\t71\n",
+    )
+    .unwrap();
+    let (code, out) = run(&["compare", disk_s, "--folders", place.to_str().unwrap()]);
+    assert_eq!(code, Some(1));
+    assert!(
+        out.starts_with("differ ServerStorage.Food.Menu: disk ModuleScript 70"),
+        "{out}"
+    );
+    assert!(
+        out.ends_with("sizes: 1 differ of 2 (1 differ, 0 missing, 0 duplicate, 0 unmapped)\n"),
+        "{out}"
+    );
+}

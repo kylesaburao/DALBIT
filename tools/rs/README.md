@@ -459,14 +459,27 @@ and runs rojo. On PATH ("Installed binaries" below).
 
 ```
 msizes disk [--project <file>] --out <disk.tsv> [<checkout>]
+msizes snippet <disk.tsv> --digest
+msizes compare <disk.tsv> --digest <digest.txt>
+msizes snippet <disk.tsv> --folder <name>...
+msizes compare <disk.tsv> --folders <place.tsv>...
 msizes snippet <disk.tsv> [--page N] [--page-size S]
 msizes compare <disk.tsv> <place.tsv>...
 ```
 
+The default flow is the digest: `snippet --digest` prints a Luau snippet whose one `execute_luau` return value is one
+line per folder (`<folder>`, script count, hash), about 100 lines, short enough to paste by hand into a file (a helper
+can't save `execute_luau` output, so the paged rows below cost it about 1,500 retyped lines). `compare --digest` prints
+the folders whose count or hash differ or that one side lacks, then a `rows:` line with the `snippet --folder` command
+for them; its rows (a few folders) are pasted and checked with `compare --folders`. The paged flow stays for a full
+row-level check. The hash is FNV-1a 32-bit over a folder's sorted `name<TAB>class<TAB>size` rows joined by LF, shown as
+8 hex digits (defined once in `snippet.rs`; a folder is a script's parent, its name the full name without the last
+segment).
+
 - **`disk`** runs a one-shot `rojo sourcemap <file> -o <temp>` in the checkout (default the current folder; `<file>`
   defaults to `default.project.json`, a test place's is `testplace.project.json`), the temp file in the system's temp
-  folder, never the checkout. It writes the disk TSV and prints five lines: the script count, `disk tsv: <path>`,
-  `snippet: msizes snippet <disk.tsv> --page <1 to M> ...` (M is the page count at the default size), `place tsv: <path>`
+  folder, never the checkout. It writes the disk TSV and prints six lines: the script count, `disk tsv: <path>`,
+  `digest: msizes snippet <disk.tsv> --digest ...` (the default first step), `snippet: msizes snippet <disk.tsv> --page <1 to M> ...` (M is the page count at the default size), `place tsv: <path>`
   (`<disk>.tsv` becomes `<disk>.place.tsv`, where the pages' rows are saved) and `compare: msizes compare <disk.tsv> <place.tsv>`. A script whose served
   file isn't found in its mapped folder gets one `msizes: warning:` line on stderr, its file column the sourcemap's.
 - **`snippet`** prints the place snippet for `execute_luau` in Edit: `ROOTS` from the disk TSV's `#root` lines, and page N

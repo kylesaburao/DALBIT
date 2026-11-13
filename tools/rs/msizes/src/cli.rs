@@ -13,13 +13,22 @@ usage:
       Run a one-shot `rojo sourcemap <file>` in <checkout> (default: the current folder; <file> default {project},
       testplace.project.json for a test place) and write one row per script Rojo maps: full name, class, Source size
       in bytes, served file. Prints the TSV's path, the snippet command, the place TSV's path and the compare command.
+  msizes snippet <disk.tsv> --digest
+      Print the digest snippet: one line per folder (folder, script count, hash of its rows), short enough to paste by
+      hand. Save its output to a file and run `compare --digest`.
+  msizes snippet <disk.tsv> --folder <name>...
+      Print the row snippet for the named folders only (full names, as the compare lists them).
   msizes snippet <disk.tsv> [--page N] [--page-size S]
       Print the place snippet for execute_luau: ROOTS from the disk TSV's #root lines, page N (default 1) of the
       sorted rows, S rows a page (default {size}). Its first line is a comment with the page count.
-  msizes compare <disk.tsv> <place.tsv>...
+  msizes compare <disk.tsv> --digest <digest.txt>
+      Compare the folder digests: print the folders whose count or hash differ, or that one side lacks, and the
+      `snippet --folder` command for them. Exits 0 when all match, 1 when any differ.
+  msizes compare <disk.tsv> [--folders] <place.tsv>...
       Compare with the place's rows (the snippet's pages, saved one after another in one or more files, joined as one
       set): size or class differences, scripts missing in the place, full names more often in the place than on disk,
       unmapped copies, the folders to probe, then one verdict line. Exits 0 when all match, 1 when any differ.
+      --folders: the place rows are `snippet --folder` runs, so only the folders they hold are compared.
   msizes --help
       This text.
 Exit 2 is a bad command line, 3 a file or rojo that couldn't be read or run.
@@ -46,6 +55,12 @@ pub const SNIPPET: &str = "snippet";
 pub const PAGE: &str = "--page";
 /// Names the snippet's rows per page.
 pub const PAGE_SIZE: &str = "--page-size";
+/// Asks for the digest snippet, or names the place digest file of compare.
+pub const DIGEST: &str = "--digest";
+/// Names a folder of the folder snippet.
+pub const FOLDER: &str = "--folder";
+/// Limits compare to the folders the place rows hold.
+pub const FOLDERS: &str = "--folders";
 /// The compare command.
 pub const COMPARE: &str = "compare";
 /// Names the project file.
@@ -80,12 +95,33 @@ pub enum Action {
         /// Rows per page.
         page_size: usize,
     },
+    /// The digest snippet.
+    SnippetDigest {
+        /// The disk TSV.
+        disk: PathBuf,
+    },
+    /// The row snippet for some folders.
+    SnippetFolders {
+        /// The disk TSV.
+        disk: PathBuf,
+        /// The folders' full names.
+        folders: Vec<String>,
+    },
+    /// The digest comparison.
+    CompareDigest {
+        /// The disk TSV.
+        disk: PathBuf,
+        /// The place's digest file.
+        digest: PathBuf,
+    },
     /// The comparison.
     Compare {
         /// The disk TSV.
         disk: PathBuf,
         /// The place TSV files, the snippet's pages.
         places: Vec<PathBuf>,
+        /// Whether to compare only the folders the place rows hold.
+        folders_only: bool,
     },
 }
 
@@ -93,6 +129,8 @@ fn parse_snippet(args: &[String]) -> Result<Action, String> {
     let mut page = FIRST_PAGE;
     let mut page_size = DEFAULT_PAGE_SIZE;
     let mut disk = None;
+    let mut digest = false;
+    let mut folders: Vec<String> = Vec::new();
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         let mut number = |flag: &str| {
@@ -104,13 +142,56 @@ fn parse_snippet(args: &[String]) -> Result<Action, String> {
         match arg.as_str() {
             PAGE => page = number(PAGE)?,
             PAGE_SIZE => page_size = number(PAGE_SIZE)?,
+            DIGEST => digest = true,
+            FOLDER => folders.push(
+                rest.next()
+                    .cloned()
+                    .ok_or_else(|| format!("{FOLDER} needs a folder name"))?,
+            ),
             flag if flag.starts_with(FLAG_PREFIX) => return Err(format!("unknown flag {flag:?}")),
             path if disk.is_none() => disk = Some(PathBuf::from(path)),
             extra => return Err(format!("unexpected argument {extra:?}")),
         }
     }
     let disk = disk.ok_or_else(|| format!("{SNIPPET} needs <disk.tsv>"))?;
-    Ok(Action::Snippet { disk, page, page_size })
+    match (digest, folders.is_empty()) {
+        (true, true) => Ok(Action::SnippetDigest { disk }),
+        (false, false) => Ok(Action::SnippetFolders { disk, folders }),
+        (false, true) => Ok(Action::Snippet { disk, page, page_size }),
+        (true, false) => Err(format!("{DIGEST} and {FOLDER} are separate snippets")),
+    }
+}
+
+fn parse_compare(args: &[String]) -> Result<Action, String> {
+    let mut disk = None;
+    let mut digest = None;
+    let mut places = Vec::new();
+    let mut folders_only = false;
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            DIGEST => {
+                digest = Some(PathBuf::from(
+                    rest.next().ok_or_else(|| format!("{DIGEST} needs a file"))?,
+                ));
+            }
+            FOLDERS => folders_only = true,
+            flag if flag.starts_with(FLAG_PREFIX) => return Err(format!("unknown flag {flag:?}")),
+            path if disk.is_none() => disk = Some(PathBuf::from(path)),
+            path => places.push(PathBuf::from(path)),
+        }
+    }
+    let disk = disk.ok_or_else(|| format!("{COMPARE} needs <disk.tsv> <place.tsv>..."))?;
+    match (digest, places.is_empty(), folders_only) {
+        (Some(digest), true, false) => Ok(Action::CompareDigest { disk, digest }),
+        (Some(_), _, _) => Err(format!("{COMPARE} {DIGEST} takes no place.tsv or {FOLDERS}")),
+        (None, true, _) => Err(format!("{COMPARE} needs <disk.tsv> <place.tsv>...")),
+        (None, false, folders_only) => Ok(Action::Compare {
+            disk,
+            places,
+            folders_only,
+        }),
+    }
 }
 
 fn parse_disk(args: &[String]) -> Result<Action, String> {
@@ -141,11 +222,7 @@ pub fn parse(args: &[String]) -> Result<Action, String> {
         (name, []) if HELP.contains(&name) => Ok(Action::Help),
         (DISK, rest) => parse_disk(rest),
         (SNIPPET, rest) => parse_snippet(rest),
-        (COMPARE, [disk, places @ ..]) if !places.is_empty() => Ok(Action::Compare {
-            disk: PathBuf::from(disk),
-            places: places.iter().map(PathBuf::from).collect(),
-        }),
-        (COMPARE, _) => Err(format!("{COMPARE} needs <disk.tsv> <place.tsv>...")),
+        (COMPARE, rest) => parse_compare(rest),
         _ => Err(format!("unexpected arguments {args:?}")),
     }
 }
@@ -192,8 +269,41 @@ mod tests {
             Ok(Action::Compare {
                 disk: PathBuf::from("d"),
                 places: vec![PathBuf::from("p1"), PathBuf::from("p2")],
+                folders_only: false,
             })
         );
+        assert_eq!(
+            parse(&args(&["compare", "d", "--folders", "p1"])),
+            Ok(Action::Compare {
+                disk: PathBuf::from("d"),
+                places: vec![PathBuf::from("p1")],
+                folders_only: true,
+            })
+        );
+        assert_eq!(
+            parse(&args(&["compare", "d", "--digest", "g.txt"])),
+            Ok(Action::CompareDigest {
+                disk: PathBuf::from("d"),
+                digest: PathBuf::from("g.txt"),
+            })
+        );
+        assert!(parse(&args(&["compare", "d", "--digest", "g.txt", "p1"])).is_err());
+        assert!(parse(&args(&["compare", "d", "--digest"])).is_err());
+        assert_eq!(
+            parse(&args(&["snippet", "d", "--digest"])),
+            Ok(Action::SnippetDigest {
+                disk: PathBuf::from("d")
+            })
+        );
+        assert_eq!(
+            parse(&args(&["snippet", "d", "--folder", "A.B", "--folder", "C"])),
+            Ok(Action::SnippetFolders {
+                disk: PathBuf::from("d"),
+                folders: vec!["A.B".to_owned(), "C".to_owned()],
+            })
+        );
+        assert!(parse(&args(&["snippet", "d", "--folder"])).is_err());
+        assert!(parse(&args(&["snippet", "d", "--folder", "A", "--digest"])).is_err());
         assert_eq!(
             parse(&args(&["snippet", "d.tsv"])),
             Ok(Action::Snippet {
