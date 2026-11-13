@@ -1,5 +1,5 @@
 //! The pool's stepping stones shaped as the Sky Garden's (brief 64 item 31.3.1), in place of the study's boxes
-//! (`study::park::site::STONES`, html line 967): each keeps its centre, its sizes, its height and its finish, and turns
+//! (`study::park::site::STONES`, html line 1197): each keeps its centre, its sizes, its height and its finish, and turns
 //! about the vertical toward the route it lies on, as `SkyGarden.pool` turns each by its plan's yaw. The study's data
 //! holds no yaw, so a stone's is the direction from the stone before it to the one after (the route's ends take their
 //! one neighbour), folded to the nearest quarter turn (a stone is near square) and held within [`STONE_TURN`], so the

@@ -57,7 +57,7 @@ pub const SHRUB_R: f64 = 0.3;
 pub const SHRUB_H: f64 = 0.35;
 /// A shrub's three discs, foot to top: each one's radius over the shrub's and its share of the height.
 pub const SHRUB_DISCS: [[f64; 2]; 3] = [[1.0, 0.4], [0.8, 0.35], [0.5, 0.25]];
-/// Every third shrub flowers, from the first (the park's azaleas, html line 1005).
+/// Every third shrub flowers, from the first (the park's azaleas, html line 1235).
 pub const SHRUB_FLOWERS: usize = 3;
 /// The seed of the shrubs' directions from their trees (the garden plan's seed, `skygarden_plan.py`'s `SEED`).
 pub const SHRUB_SEED: u32 = 20_261_030;

@@ -3,7 +3,7 @@
 //!
 //! - **A pine's trunk** leans from its foot to its head in three round lengths with a bend, as
 //!   `studio/context/skygarden_plan.py`'s `pine` lays it and `SkyGarden.pines` builds it. The study draws the trunk
-//!   upright at the middle of its foot and head (html line 993) and its top pad on the head (line 994), so the head
+//!   upright at the middle of its foot and head (html line 1223) and its top pad on the head (line 1224), so the head
 //!   is the highest pad's centre across the ground and the foot its mirror about the box; a trunk with no pads stays
 //!   upright.
 //! - **A culm** is one round length from its foot to a top leaned off its axis, as `SkyGarden.bamboo`'s. The study's

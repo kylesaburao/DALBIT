@@ -5,7 +5,7 @@ use std::fmt;
 use crate::game::elements::ElementError;
 use crate::game::strips::StripError;
 use crate::lower::LowerError;
-use crate::names::StudyFn;
+use crate::names::{Builder, StudyFn};
 
 /// What went wrong.
 #[derive(Debug, Clone, PartialEq)]
@@ -35,6 +35,13 @@ pub enum FacadeError {
     Elements(ElementError),
     /// An inset strip a detail package couldn't lay on its host (`game::strips`).
     Strip(StripError),
+    /// A study drawing call a detail package reads that drew nothing in a tower its builder drew (`game::drawn`).
+    Undrawn {
+        /// The call's builder.
+        builder: Builder,
+        /// The call's html line.
+        site: u32,
+    },
 }
 
 /// The crate's result.
@@ -61,6 +68,11 @@ impl fmt::Display for FacadeError {
             Self::Lower(err) => write!(f, "the lowering: {err}"),
             Self::Elements(err) => write!(f, "the elements: {err}"),
             Self::Strip(err) => write!(f, "the strips: {err}"),
+            Self::Undrawn { builder, site } => write!(
+                f,
+                "{}'s html line {site} drew no piece, though a detail package reads its pieces",
+                builder.as_str()
+            ),
         }
     }
 }

@@ -19,11 +19,11 @@ use super::sink::{Item, Sink};
 use crate::lower::finish::finish;
 use crate::lower::limits::EPS;
 use crate::names::{Builder, Helper, Mat};
+use crate::study::gate::sites::frames;
 
-/// SKY GATE's mullions: `fbox(T, si >= 2 ? 'sig_bronze' : 'bronze', f, iu0 + W * q / 4, ...)` for `q` 1 to 3 (html
-/// line 885).
-const MULLIONS: (Builder, u32) = (Builder::Gate, 885);
-/// A frame's mullions (html line 885, `q < 4`), at its quarters.
+/// SKY GATE's mullions: `fbox(T, si >= 2 ? 'sig_bronze' : 'bronze', f, iu0 + W * q / 4, ...)` for `q` 1 to 3.
+pub(super) const MULLIONS: (Builder, u32) = (Builder::Gate, frames::MULLION);
+/// A frame's mullions (`q < 4`), at its quarters.
 const PER_FRAME: usize = 3;
 /// The mullions' spacings across a frame's clear width.
 const QUARTERS: f64 = 4.0;

@@ -2,14 +2,16 @@
 //! it sits on, and the joint finish.
 //!
 //! A site is the builder, helper and html line of a drawing call in the spec, as the study tags its pieces
-//! (`study::PieceTag`); the study's builders keep their own line constants private, so the ones the trims read are
-//! named here, as `game::show::play` names the ones the show reads.
+//! (`study::PieceTag`), its line read from the study's sites (`study::gust::sites`, `study::gate::sites`). [`SITES`]
+//! lists them for the detail pass's check that each still draws (`game::drawn`).
 
 use seoul_core::consts::towers::TOWERS_TABLE;
 use seoul_core::finishes::{FinishKey, FinishSource};
 
 use crate::names::{Builder, Helper};
 use crate::study::PieceTag;
+use crate::study::gate::sites::{frames, lintel, segment, terrace};
+use crate::study::gust::sites::{block, junction};
 
 /// One item of the trim (the plan's section 4); its number is the first index (`b`) of its elements' ids.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,38 +68,52 @@ const fn inline(builder: Builder, line: u32) -> Site {
     }
 }
 
-/// GUST's junction roof eave: `T.ring('giwa', R3, JT - 2, eaveProf(14, 10, 12, 10, 2), 80)` (html line 613).
-pub const JUNCTION_EAVE: Site = inline(Builder::Gust, 613);
-/// Its lip, which the show plays: `T.ring('line', R3, JT - 2, lipProf(14, 10, 12, 10), 80)` (html line 614).
-pub const JUNCTION_LIP: Site = inline(Builder::Gust, 614);
-/// GUST's block bands: `band(T, poly, bandY, 22, 30, 25, 25, 120, rec + 1)` (html line 598).
+/// GUST's junction roof eave: `T.ring('giwa', R3, JT - 2, eaveProf(14, 10, 12, 10, 2), 80)`.
+pub const JUNCTION_EAVE: Site = inline(Builder::Gust, junction::ROOF_EAVE);
+/// Its lip, which the show plays: `T.ring('line', R3, JT - 2, lipProf(14, 10, 12, 10), 80)`.
+pub const JUNCTION_LIP: Site = inline(Builder::Gust, junction::ROOF_LIP);
+/// GUST's block bands: `band(T, poly, bandY, 22, 30, 25, 25, 120, rec + 1)`.
 pub const GUST_BAND: Site = Site {
     builder: Builder::Gust,
     helper: Helper::Band,
-    line: 598,
+    line: block::BAND,
 };
-/// SKY GATE's segment bands: `band(T, poly, bandY, 22, 30, 25, 25, 120, rec + 1)` (html line 897).
+/// SKY GATE's segment bands: `band(T, poly, bandY, 22, 30, 25, 25, 120, rec + 1)`.
 pub const GATE_BAND: Site = Site {
     builder: Builder::Gate,
     helper: Helper::Band,
-    line: 897,
+    line: segment::BAND,
 };
-/// SKY GATE's corner masses and leg ends (html line 862).
-pub const MASS: Site = inline(Builder::Gate, 862);
-/// The light line up each of them, which the show plays (html line 863).
+/// SKY GATE's corner masses and leg ends.
+pub const MASS: Site = inline(Builder::Gate, frames::MASS);
+/// The light line up each of them, which the show plays.
 pub const MASS_LINE: Site = Site {
     builder: Builder::Gate,
     helper: Helper::Vline,
-    line: 863,
+    line: frames::MASS_LINE,
 };
-/// SKY GATE's terrace slabs (html line 817).
-pub const SLAB: Site = inline(Builder::Gate, 817);
-/// The lintel (html line 903).
-pub const LINTEL: Site = inline(Builder::Gate, 903);
-/// The glass under the lintel (html line 904).
-pub const LINTEL_GLASS: Site = inline(Builder::Gate, 904);
-/// The opening's light lines on its two faces, the jambs' and the heads' (html line 906), which stay steady.
-pub const OPENING_LINES: Site = inline(Builder::Gate, 906);
+/// SKY GATE's terrace slabs.
+pub const SLAB: Site = inline(Builder::Gate, terrace::SLAB);
+/// The lintel.
+pub const LINTEL: Site = inline(Builder::Gate, lintel::LINTEL);
+/// The glass under the lintel.
+pub const LINTEL_GLASS: Site = inline(Builder::Gate, lintel::UNDER);
+/// The opening's light lines on its two faces, the jambs' and the heads', which stay steady.
+pub const OPENING_LINES: Site = inline(Builder::Gate, lintel::LINES);
+
+/// Every site above.
+pub const SITES: [Site; 10] = [
+    JUNCTION_EAVE,
+    JUNCTION_LIP,
+    GUST_BAND,
+    GATE_BAND,
+    MASS,
+    MASS_LINE,
+    SLAB,
+    LINTEL,
+    LINTEL_GLASS,
+    OPENING_LINES,
+];
 
 /// `Kit.SeoulTowers`' joint entry: the joint bands' finish.
 const JOINT_ENTRY: &str = "TowerJoint";
