@@ -106,7 +106,12 @@ To rebuild one zone later, destroy its folder (props included) and run
 **Rebuild the sky mask last.** In every turn that swaps built output (any
 Build5o kind, the Building, a Seoul or district chunk), after every other swap,
 bring the sky mask up to date from a fresh Build5o tree. It reads the live
-Workspace, so it goes after the other swaps. First the instant check, which
+Workspace, so it goes after the other swaps. On the mask's first turn only,
+before its first build, stamp each root it lists that has no stamp yet
+(`SkyMask.unstamped()`, the present roots whose `SwapStamp.read` is nil) with
+`SwapStamp.write`, which writes one attribute and nothing else. That step runs
+ONLY once turn B's stamp chain is live in MOONLIGHT (SwapStamp in the swap code
+and b5's SeoulFingerprint skip of `SwapStamp.Attr`), never before. First the instant check, which
 reads the roots' swap stamps and walks nothing (`SkyMask.stale`); when it reads
 stale, spawn the build, poll its status (each call returns at once with the
 phase, the work done and the build's clock), cancel it if it must stop (it
@@ -118,6 +123,9 @@ off the Default group). Then record the rows the swap returns (`SkyMask.rows`,
 the mask's tiles and glass):
 
 ```lua
+-- the mask's first turn only, once turn B's stamp chain is live: stamp the roots that have none
+local SwapStamp = require(_G.B5tree.DalbitBuild.SwapStamp)
+for _, root in require(_G.B5tree.DalbitContext.SkyMask).unstamped() do SwapStamp.write(root) end
 return require(_G.B5tree.DalbitContext.SkyMask).stale()  -- true and its line: rebuild; false: the mask is current
 _G.B5.spawn("skymask", Instance.new("Folder"))        -- then _G.B5.status("skymask") until done
 _G.B5.cancel("skymask")                               -- only to stop it; status then reads cancelled

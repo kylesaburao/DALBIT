@@ -47,7 +47,9 @@ root), the commits being deployed, the release from the director, and the gates 
   name, so two copies never overlap in Workspace.
 - Sky mask, last: after every other swap of the turn, from a fresh Build5o tree, run the instant stale check, then
   spawn the `skymask` kind, poll its status, and swap (`docs/ops/build.md` "Rebuild the sky mask last"); cancel it
-  only to stop. Report its stats line and rows. Stop on a warning, on `capped cells` above 0 or on `maxSliceMs` above
+  only to stop. On the mask's first turn only, before its first build, `SwapStamp.write` each root of
+  `SkyMask.unstamped()` (one attribute each), and ONLY once turn B's stamp chain is live in MOONLIGHT (SwapStamp in the
+  swap code and b5's SeoulFingerprint skip of `SwapStamp.Attr`), never before. Report its stats line and rows. Stop on a warning, on `capped cells` above 0 or on `maxSliceMs` above
   twice the budget peak its stats line names.
 - Gates, by route. A root-level swap of the Building or the context: the snapshot rows against `studio/snapshots/`
   (`building.sums`, `context.sums`), the locks and joints gates, anchoring, nothing stray in Workspace, and the console

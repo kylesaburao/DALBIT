@@ -47,6 +47,9 @@
 --   SkyMask.stamps() -> { SkyMaskPlan.Stamp }
 --       each root of ROOTS, in order: its name (its path), whether it is in the Workspace and its swap stamp
 --       (SwapStamp.read)
+--   SkyMask.unstamped() -> { Instance }
+--       the roots of ROOTS in the Workspace with no swap stamp (SwapStamp.read is nil), in order: what the mask's first
+--       turn stamps with SwapStamp.write before its first build (docs/ops/build.md "Rebuild the sky mask last")
 --   SkyMask.fingerprint() -> string?
 --       SkyMaskGrid.fingerprint of SkyMaskPlan.stampText(stamps(), Kit.Building, the settings line), nil when a
 --       present root has no stamp. Five attribute reads: no walk, no yield
@@ -267,11 +270,22 @@ function SkyMask.stamps(): { SkyMaskPlan.Stamp }
 end
 
 -- the present roots with no stamp, by name
-local function unstamped(stamps: { SkyMaskPlan.Stamp }): { string }
+local function missingStamps(stamps: { SkyMaskPlan.Stamp }): { string }
 	local out: { string } = {}
 	for _, s in stamps do
 		if s.present and s.stamp == nil then
 			table.insert(out, s.root)
+		end
+	end
+	return out
+end
+
+function SkyMask.unstamped(): { Instance }
+	local out: { Instance } = {}
+	for _, r in ROOTS do
+		local root = resolve(r.path)
+		if root ~= nil and SwapStamp.read(root) == nil then
+			table.insert(out, root)
 		end
 	end
 	return out
@@ -308,7 +322,7 @@ function SkyMask.stale(): (boolean, string)
 	local stamps = SkyMask.stamps()
 	local live = SkyMask.liveFingerprint()
 	local now = SkyMask.fingerprint()
-	local missing = unstamped(stamps)
+	local missing = missingStamps(stamps)
 	local line = `live {if live ~= nil then live else "missing"} world {if now ~= nil then now else "unstamped"}`
 	if #missing > 0 then
 		line ..= `; no stamp on {table.concat(missing, ", ")}`
@@ -676,7 +690,7 @@ local function slicerFor(job: Job, t0: number, progress: { phase: string, done: 
 end
 
 local function warnCounts(w: Walk, stamps: { SkyMaskPlan.Stamp })
-	local missing = unstamped(stamps)
+	local missing = missingStamps(stamps)
 	if #missing > 0 then
 		warn(`{WHO}: no swap stamp on {table.concat(missing, ", ")}, so the mask reads stale until they have one`)
 	end
