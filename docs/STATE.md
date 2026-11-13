@@ -129,9 +129,9 @@ white panel, the user's digital art installation), woken by
 the client script `SkyCeilingGlow` at the garden lanterns' hour, the paper
 drifting on the sky clock, dimmer and softer in rain. Plan:
 `studio/context/skyceiling_plan.py` writes `SkyCeilingPlan.luau`; the
-constructor is `SkyCeiling.luau`, called last by `SkyGarden.build`; the
-values are `Kit.SkyArt`. Offline gates: `studio/gates/tests/skyceiling_test.py`
-ALL PASS and the garden's joints and coplanar gate 0 offenders, 0 overlaps.
+values are `Kit.SkyArt`. This record is of that phase's build; the ceiling's constructor
+and its offline gate are no longer in the tree, and `SkyCeilingGlow` and the plan stay for
+SKY GATE's park.
 The garden's own lights ease to `Kit.SkyArt.GardenDim` of their built
 Brightness while the ceiling glows (brief 16 §1a item 12). The place run:
 the Sky Garden 14,861 parts (SkyCeiling 7,782), the place 155,350 of the

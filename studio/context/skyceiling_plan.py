@@ -12,7 +12,7 @@ painted onto the 1-stud tile grid with the lift core and the eight junction colu
 ANAMORPHIC True instead paints a horizontal scroll as one eye on the deck sees it and projects it from that eye (the
 anamorphosis below; kept for comparison). It prints the checks (PASS or FAIL lines, like skygarden_plan.py), writes
 the build's plan, studio/context/SkyCeilingPlan.luau (the tiles, the seams, the collars and the spill lights, which
-SkyCeiling.build reads), and, given OUT_DIR, the grid's JSON, its day colours from below and day views from three eyes
+the park's glow reads), and, given OUT_DIR, the grid's JSON, its day colours from below and day views from three eyes
 on the deck.
 
 Frames: plan x east, plan y north on Dalbit's plate (as plans/render_plan.py); the art covers the whole plate. The
@@ -1224,7 +1224,7 @@ def to_json(t, codes, stats):
 
 
 # ======================================================================================
-# the build's plan: studio/context/SkyCeilingPlan.luau (SkyCeiling.build reads it)
+# the build's plan: studio/context/SkyCeilingPlan.luau (the park's glow reads it)
 PLAN_OUT = HERE / "SkyCeilingPlan.luau"
 ROLES = [n[0].upper() + n[1:] for n in NAMES]   # the tiles' names: Kit.SkyArt's keys (Paper, Ink1..Ink6, Indigo, ...)
 PLAN_ROW = 10                                    # RECTS rows per line in the export: compact, under Studio's

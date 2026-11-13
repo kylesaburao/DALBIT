@@ -385,11 +385,10 @@ tenon pairs.
 In the repo, run from the repo root:
 
 - `luau studio/context/tests/district.luau -a "$(cat studio/build/Kit.luau)" "$(cat
-  studio/context/District.luau)" "$(cat studio/context/DistrictSound.luau)" "$(cat
-  studio/context/SkyGardenSound.luau)"`: District.build on stand-ins (the
+  studio/context/District.luau)" "$(cat studio/context/DistrictSound.luau)"`: District.build on stand-ins (the
   ground: 10,147 parts, 388 lights, 73 models, chunks at most D.chunk, every
   part within GROUND_Z - 20 .. + 100, the signal lamps unlocked and tagged,
-  the day-night tags), and the street's and the garden's sound; ends
+  the day-night tags), and the street's sound; ends
   `ALL PASS`. It does not run Shophouse or Traffic.
 - `python3 studio/context/tests/boutique.py` (6c1): the MOONLIGHT boutique's
   interior (Shops' boutique) on build_mock_test's mock in the volume
@@ -426,12 +425,6 @@ In the repo, run from the repo root:
   (landing leaves by LiftFloor, car gates by LiftServes, halfway through an
   opening, shut while riding), the HUD's floor buttons from the car's Floors,
   the displays and LEDs, and its Loaded (158 passed).
-- `python3 studio/gates/tests/skyceiling_test.py` (phase 5g): the Sky
-  Garden's ceiling art on build_mock_test's mock, through SkyGarden.build's
-  hook and on a bare garden: a tile per SkyCeilingPlan rectangle, every
-  tile's top at SkyGardenPlan.CEIL, none over a cut-out, another tile or the
-  plate's edge, sub-models at most CHUNK and Atomic; ends `ALL PASS`.
-
 - `python3 studio/gates/tests/joints_mock_test.py`: `studio/gates/joints.luau`
   on the Building built on build_mock_test's mock (the Building only; the
   other families have no harness).

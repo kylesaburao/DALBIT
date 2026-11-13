@@ -1,7 +1,8 @@
 --!strict
--- The Sky Garden ceiling's night glow (phase 5g; brief 16), on each client: a Script with RunContext Client, cloned
--- into the SkyCeiling model by SkyCeiling.build, which puts Kit.SkyArt's values on the model as attributes (the lists
--- joined by ListSeparator) and a clone of the recolour queue module (QueueModule, SkyCeilingQueue) beside it.
+-- The Sky Garden ceiling's night glow (phase 5g; brief 16), on each client: a Script with RunContext Client, its
+-- template stays for the park's glow model, which gets Kit.SkyArt's values as attributes (the lists joined by
+-- ListSeparator) and a clone of the recolour queue module (QueueModule, SkyCeilingQueue) beside it. Nothing in the place
+-- clones it yet.
 -- By day the tiles show their day colours in DayMaterial (as built: an unlit ink painting) and the spill lights are
 -- off. From WakeAt (the garden's lights' hour, DayNight's) the ceiling wakes over RampS seconds, eased: the NightNeon
 -- roles turn NightMaterial (Neon) as it starts and the rest (the darkest inks, near-black) stay DayMaterial, every

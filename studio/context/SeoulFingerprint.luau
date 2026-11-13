@@ -307,7 +307,7 @@ local FIELDS: { [string]: FieldSet } = table.freeze({
 	Wire = fieldSet({}, { "SourceInstance", "TargetInstance" }),
 	-- the clones of the script templates, Walls.swing's DoorSwing among them
 	Script = fieldSet({ "Enabled", "RunContext" }, nil, { "Source" }),
-	-- the modules Traffic and SkyCeiling clone beside their scripts
+	-- the modules Traffic clones beside their scripts
 	ModuleScript = fieldSet({}, nil, { "Source" }),
 })
 

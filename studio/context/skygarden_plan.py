@@ -4,7 +4,7 @@
 Usage: skygarden_plan.py [OUT.svg] [SkyGardenPlan.luau]
 Source of truth for the Sky Garden's layout and sizes. It prints the checks (PASS or FAIL lines,
 like plans/render_plan.py), writes a plan drawing and exports the generated Luau table
-SkyGardenPlan.luau, which SkyGarden.luau builds from.
+SkyGardenPlan.luau, which the Sky Garden's remaining readers (ProfileAreas, the Updraft rules) use.
 
 Frames: plan x east, plan y north on Dalbit's plate (as plans/render_plan.py). Heights in the
 tables below are studs above the garden's finished floor (level 0); world Y = Z + level, with Z
@@ -1115,7 +1115,7 @@ def railing_runs():
 
 
 def railing_boxes():
-    """The railing's rails as plan rects: each run's centre line, its width across (as SkyGarden.luau builds them)."""
+    """The railing's rails as plan rects: each run's centre line, its width across (the rails as the garden's plan lays them)."""
     out = []
     for seg in railing_runs():
         for a, b in zip(seg, seg[1:]):
@@ -1125,7 +1125,7 @@ def railing_boxes():
 
 
 def cushions():
-    """The tea table's four floor cushions (SkyGarden.luau lays them so): side -> rect, a gap off the table's edge."""
+    """The tea table's four floor cushions (the garden's plan lays them so): side -> rect, a gap off the table's edge."""
     off = TEA["s"] / 2 + CUSHION["gap"] + CUSHION["s"] / 2
     h = CUSHION["s"] / 2
     return {k: (PAV[0] + v[0] * off - h, PAV[1] + v[1] * off - h, PAV[0] + v[0] * off + h, PAV[1] + v[1] * off + h)
