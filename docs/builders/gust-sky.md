@@ -121,21 +121,22 @@ in `k-bbq-roblox-gust-sky-walks` (branch `gust-sky-walks`). Ownership notes from
   sky/tests/teleport) stay green with Closed empty.
 
 Post-move open items (counts from MOONLIGHT's turn-3 Play unless marked):
-- **NPC walks: the U-booths (A and C, one class; MOONLIGHT read-only Play and TestPlace2 probes, 2026-11-13).** The
-  Gather NoPaths start inside UMBRA's Booth_168 on 150 (plan 175 to 180, 7 to 8.6) toward the lower lift lobby; the
-  TestPlace2 "151" lines are guests walking down into a booth (a line prints the walker's floor, not the goal's); the
-  dancer's NoPath starts in VipBooth_190 (194.2, 86.6). Fitout.booth builds all five booths (Booth_152/168/184,
-  VipBooth_174/190); on the turned grid their insides are navmesh islands (every mouth-to-inner-seat path fails at
-  radius 1.5 to 1.0; every straight leg hits the table), and SeatGroups makes each U three straight benches, so 7 of 9
-  seats have their approach inside the island. The fix (the user, answer 27: "Slide in from the ends"; `gust-sky-walks`, code only): a
-  U's runs join at the corners into one bench, only the open-end seats are approached (from the aisle), inner seats
-  are slid to from their own party group's end, the slide is paced per seat (moved into `NpcSlide.luau`), and the
-  host's lead, warm start and ClubLifeDancer's stand-up follow the bench (the club's commit; the director gave
-  gust-sky that call site).
+- **NPC walks: the U-booths (A and C, one class) are fixed, live at main 75d8898c4 (answer 27: "Slide in from the
+  ends").** Fitout.booth's five booths (Booth_152/168/184, VipBooth_174/190) have navmesh-island insides on the turned
+  grid; a U's runs now join into one bench (SeatGroups), only its open-end seats are approached from the aisle, inner
+  seats are slid to from their party group's end and left the same way (NpcSlide: per-seat pace, queueWait), the
+  step-off after a slide out goes to the end seat's opening approach (SeatGroups.leaveTo), and LifeHost, LifeWarm and
+  ClubLifeSpawn.seatAt place by the bench. TestPlace2 Play: guests slid in from the open end; the console clean live.
 - B (Stuck at plan (63, 127) on 150): closed as not reproduced in two runs; reopen if it reappears.
-- Next in the walks item (the director's, after A and C): the recurring 151 staff Stuck lines: Jungwoo at (33, 171)
-  toward the kitchen pass (both places), ServerDining/ServerFloater Post Stuck at (42.5, 102.9) and (213.8, 104.9).
-- Turn A (brief 67): `gust-sky-67-lifts` c9b394077 (the held commit rebased on skygate-sky's L1 4efa5c290, with
+- Next pass (the director's list): Seojin's crowd Stuck by the waiting lounge (manners yielding, 151); "Amara NoPath at
+  plan 91.0,9.5 to 235.3,74.8" on 151; SeatGroups.luau (993 lines) splits before more is added; the 151 staff Stuck
+  lines (not reproduced in TestPlace2's run). The Lifts and Streets splits are g2's.
+- **F6 (the portal's updraft edges), for gust-room's walls turn:** `gust-sky-f6` def14b120 on gust-room-xupdraft
+  a24e9ce89: past each portal end the net catches a body at or under the deck (Kit.Room.Deck.Boards) except inside
+  Kit.Room.KeepOut.StepsW/StepsN (plate terms), as today when the walls' switch is off. Still to do: rebase onto
+  gust-room's new xupdraft sha, wire `ROOM_BUILT` (Updraft.server.luau:88, a placeholder `true`) to Kit.Room.Built,
+  and fix README section 32's edges sentence. Full retirement waits for the court's stair and doorways (move plan F6).
+- Turn A (brief 67, live): `gust-sky-67-lifts` c9b394077 (the held commit rebased on skygate-sky's L1 4efa5c290, with
   `Kit.Lifts.Closed = {}`) and d35d83147 (the lift tests stop reading GARDEN); skygate-sky stacks L1 and 5b on them.
 - HallPulse: "no hall light fixtures found under the Building", so the hall lights don't pulse; check streaming against
   the fixture lookup on the moved Building.
