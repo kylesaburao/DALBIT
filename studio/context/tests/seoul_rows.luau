@@ -18,8 +18,8 @@
 -- offset stands at its part's CFrame and one with TabletPlaceTail's offset at it, in the part's plan axes, both parented
 -- to the part, the posed one tagged with its Place, Key, title and four seats.
 -- Scripts rows: a SkyGlow row clones the allowlist's scripts into its model in order (the Script enabled, the templates
--- left as they are) and puts Kit.SkyArt's values on it as attributes; SeoulRowsRead.kitAttrs gives SkyCeiling.build's
--- old attribute set exactly; a set without Scripts rows never reads the source folder and builds as before; an unknown
+-- left as they are) and puts Kit.SkyArt's values on it as attributes; SeoulRowsRead.kitAttrs gives exactly the
+-- attribute set SkyCeilingGlow reads; a set without Scripts rows never reads the source folder and builds as before; an unknown
 -- key, a model past Models or a missing source script errors naming SeoulRows, building nothing.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_rows.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau
@@ -737,31 +737,31 @@ do
 		"an EnumItem by its Name, a list joined by ListSeparator, a Color3 as it is"
 	)
 end
--- SkyCeiling.build's attribute set (its own rule before it read SeoulRowsRead.kitAttrs): every number, string and
--- Color3 as it is, the two materials by name and the two lists joined by ListSeparator
+-- The attribute set SkyCeilingGlow reads off its model: every number, string and Color3 as it is, the two materials
+-- by name and the two lists joined by ListSeparator
 do
 	local materials = { DayMaterial = true, NightMaterial = true }
 	local lists = { NightNeon = true, GardenLights = true }
 	local colour = getmetatable(ART.Paper)
-	local old = {}
+	local expected = {}
 	for k, v in ART do
 		if materials[k] then
-			old[k] = v.Name
+			expected[k] = v.Name
 		elseif lists[k] then
-			old[k] = table.concat(v, ART.ListSeparator)
+			expected[k] = table.concat(v, ART.ListSeparator)
 		elseif type(v) == "number" or type(v) == "string" or getmetatable(v) == colour then
-			old[k] = v
+			expected[k] = v
 		end
 	end
 	local new = SeoulRowsRead.kitAttrs(ART, "Kit.SkyArt")
 	local same = true
-	for k, v in old do
+	for k, v in expected do
 		same = same and new[k] == v
 	end
 	for k, v in new do
-		same = same and old[k] == v
+		same = same and expected[k] == v
 	end
-	check(same, "kitAttrs gives SkyCeiling.build's Kit.SkyArt attributes, the same set")
+	check(same, "kitAttrs gives the Kit.SkyArt attributes SkyCeilingGlow reads, the same set")
 end
 do
 	local folder = Mock.new("Folder")
