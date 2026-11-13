@@ -143,8 +143,10 @@ local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Mo
 local Dispatch = require("./Dispatch")
 local Lifts = require("./Lifts")
 local LiftBodies = require("./LiftBodies")
--- the building frame (Kit's sibling, there with it before any server script runs)
-local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame)
+-- the building frame (Kit's sibling), waited for by name
+type BuildingFrameApi = typeof(require(ServerStorage.DalbitBuild.BuildingFrame))
+local BuildingFrame =
+	require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.BuildingFrame)) :: BuildingFrameApi
 
 type Handle = Lifts.ServiceHandle
 

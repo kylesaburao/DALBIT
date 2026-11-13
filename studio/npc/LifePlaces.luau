@@ -53,11 +53,10 @@ local N = require(DalbitNpcs.LifeNames) :: any
 local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
 local LifeLinks = require(DalbitNpcs.LifeLinks) :: any
 local PostSlots = require("./PostSlots")
--- a lift floor's landing through its frame (Kit's sibling): the teleport spot's world point
-local FloorLanding = require(game:GetService("ServerStorage").DalbitBuild.FloorLanding)
 
 local Kit, Plan, Circulation, ClubSpots, HouseRules, NpcWalk, Lifts =
 	D.Kit, D.Plan, D.Circulation, D.ClubSpots, D.HouseRules, D.NpcWalk, D.Lifts
+local FloorLanding = D.FloorLanding -- a lift floor's landing through its frame: the teleport spot's world point
 local C, CELEB = Kit.Npc, Kit.Celeb
 local FLOORS, MAIN, LOWER = Kit.Lifts.Floors, Kit.Lifts.MAIN, Kit.Lifts.LOWER
 local box, floorPoint, floorWorld, world = LifeGeo.box, LifeGeo.floorPoint, LifeGeo.floorWorld, LifeGeo.world

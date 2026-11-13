@@ -2,7 +2,8 @@
 -- and Plan: the six passenger cars, the service car (brief 22 B1) and every landing for the floors 150 and 151 (the
 -- mock has no context, so no G or 181), then checks on the service car, the displays and the call panels (their LED
 -- windows over the buttons, clear of the service doors' heads and staff plates in the built Building), and runs
--- studio/gates/joints.luau (joints and coplanar faces) on Workspace.DalbitLifts, which the Building's gate never sees.
+-- studio/gates/joints.luau (joints and coplanar faces) on Workspace.DalbitLifts, which the Building's gate never sees; and G's
+-- landing under Kit.ARRIVAL.Gust, standing in the G hall on Kit.GroundHall.
 -- Run from the repo root:
 --     python3 studio/lifts/tests/liftbuild.py
 -- The driver bundles build_mock_test's sources with this chunk; its arguments are the mock's context table and a chunk
@@ -539,6 +540,59 @@ for _, key in live do
 	landings += #parts(methods.FindFirstChild(folder, S.CarName .. "Landing_" .. key))
 end
 print(string.format("Lifts: %d parts; the service car %d, its landings %d", total, service, landings))
+
+-- G's landing under Kit.ARRIVAL.Gust (this check only: the mock has no context plan, so no G of its own; the floor as
+-- Kit gives it under Gust, on Kit.GroundHall at its plate z 0): built into a folder of its own and set on the G hall's
+-- frame, every part stands in the G hall, over the lobby's floor and under its ceiling, in the frame's plate terms. A
+-- Model's PivotTo moves every part under it (as in Roblox), this check only
+check("under Gust G's landing stands in the G hall on Kit.GroundHall, at the hall's floor", function()
+	local BuildingFrame = requireModule(kit.BuildingFrame)
+	local getPivot, pivotTo = methods.GetPivot, methods.PivotTo
+	methods.PivotTo = function(o, c)
+		if o.ClassName == "Model" then
+			local delta = c * getPivot(o):Inverse()
+			for _, d in methods.GetDescendants(o) do
+				if ctx.BASEPART[d.ClassName] then
+					d.CFrame = delta * d.CFrame
+				end
+			end
+		end
+		pivotTo(o, c)
+	end
+	L.Floors[L.STREET] = {
+		z = Kit.GroundHall.y0,
+		ko = L.STREET,
+		en = L.STREET,
+		n = L.GroundN,
+		frame = Kit.FRAME.GroundHall,
+		level = 0,
+	}
+	local own = env.Instance.new("Folder")
+	local ok, err = pcall(LiftBuild.landing, own, L.STREET, doors, { L.STREET, L.LOWER, L.MAIN })
+	L.Floors[L.STREET] = nil
+	methods.PivotTo = pivotTo
+	assert(ok, tostring(err))
+	local landing = parts(methods.FindFirstChild(own, "Landing_" .. L.STREET))
+	assert(#landing > 0, "Landing_G has no parts")
+	local x0, x1 = Plan.CORE[1], Plan.CORE[3]
+	local y0, y1 = Plan.LOBBY[2], Plan.LOBBY[4]
+	for _, part in landing do
+		local cf, h = part.CFrame, part.Size / 2
+		for _, sx in { -1, 1 } do
+			for _, sy in { -1, 1 } do
+				for _, sz in { -1, 1 } do
+					local w = cf * env.Vector3.new(sx * h.X, sy * h.Y, sz * h.Z)
+					local px, py, pz = BuildingFrame.toPlate(Kit.GroundHall, w)
+					assert(
+						px >= x0 - EPS and px <= x1 + EPS and py >= y0 - EPS and py <= y1 + EPS,
+						part.Name .. " stands off the hall: plate " .. px .. ", " .. py
+					)
+					assert(pz >= -EPS and pz <= Plan.LOBBY_H + EPS, part.Name .. " stands off the floor: plate z " .. pz)
+				end
+			end
+		end
+	end
+end)
 
 -- the joints and coplanar gate on the whole lifts folder: shut, then with the service car's gates raised (open, as
 -- the clients pose them: LiftSlide on their shut place)

@@ -58,20 +58,22 @@ local LiftFrame = require("./LiftFrame")
 local LiftGeometry = require("./LiftGeometry")
 local LiftHolds = require("./LiftHolds")
 local LiftParts = require("./LiftParts")
--- a lift floor's landing (Kit's sibling, there with it before any server script runs)
-local FloorLanding = require(ServerStorage.DalbitBuild.FloorLanding)
 -- Kit's type from its static path; the runtime require waits for it by name
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
 type BuildingFrameApi = typeof(require(ServerStorage.DalbitBuild.BuildingFrame))
 local build = ServerStorage:WaitForChild(N.Module.Build)
 local Kit = require(build:WaitForChild(N.Module.Kit)) :: KitApi
 local BuildingFrame = require(build:WaitForChild(N.Module.BuildingFrame)) :: BuildingFrameApi
+-- a lift floor's landing (Kit's sibling)
+type FloorLandingApi = typeof(require(ServerStorage.DalbitBuild.FloorLanding))
+local FloorLanding = require(build:WaitForChild(N.Module.FloorLanding)) :: FloorLandingApi
 
 local L = Kit.Lifts
 
 local LiftBodies = {}
 
-export type Landing = FloorLanding.Landing
+-- a floor's landing (FloorLanding.Landing's shape)
+export type Landing = typeof(FloorLanding.site(Kit, 0))
 
 -- each Kit.Lifts floor's landing, read once (Kit's are fixed for the server's life)
 local LANDINGS: { [string]: Landing } = {}

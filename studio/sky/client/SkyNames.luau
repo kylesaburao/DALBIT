@@ -267,6 +267,7 @@ SkyNames.Size = table.freeze({
 SkyNames.Other = table.freeze({
 	DalbitBuild = "DalbitBuild",
 	Kit = "Kit",
+	FloorLanding = "FloorLanding",
 	Plan = "Plan",
 	DalbitContext = "DalbitContext",
 	ContextPlan = "ContextPlan",
