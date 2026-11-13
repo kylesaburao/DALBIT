@@ -29,6 +29,13 @@ file at each step end and before the director stops or compacts. The lifts, sky 
   and held inputs read the Python page fixture (tests/fixtures/stage_a). Waits on: the usage reset and gust-sky's writer
   turn, then code_quality and land.sh (regenerated page: the director), a TestPlace2 look (the director shows the user
   NEEDLE's court and the Concrete east ground), and a MOONLIGHT turn.
+- **Staged for the next MOONLIGHT turn (b5's owner OK, 2026-11-13):** sky-rain's swap stamp in b5's Seoul files,
+  `sky-rain-stamp` 3129e903b (on SwapStamp cc3932d5c and skygate-sky's Build5o patch c6bc2deeb, applied after it; both
+  touch seoul_build5o.luau's test stand-in): SeoulBuild.swap stamps the new root, SeoulGraft.apply and revert stamp
+  SeoulGraft.swapRoot when a unit moved, SeoulFingerprint reads no SwapStamp.Attr. Lands only after dir1 reports the
+  focused suite's pass; the director sends skygate-sky's branch sha. b5's non-blocking notes: SeoulFingerprint and
+  SeoulGraft require DalbitBuild beside DalbitContext at load (BuildRoot would fall back to ServerStorage); an attribute
+  named SwapStamp in built output would be invisible to the prints (none exists).
 - **Moved to b6's turn-B branch (the director, 2026-11-13, option (a)):** b6 cherry-picks `b5r-67-scripts` 3dcbc6984
   after turn A is live, drops its SkyCeiling.luau hunk (turn A deletes the file) and carries the build mock's typeof
   ("EnumItem") fix; b5's word covers its seoul-core and SeoulRows* changes as they stand. Also on b6's `b6-67-hooks`
