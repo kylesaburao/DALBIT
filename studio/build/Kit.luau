@@ -12665,6 +12665,24 @@ Kit.Npc.WalkFail = {
 -- terms (Frame Kit.Site, Kit.world's mapping)
 Kit.Npc.WalkFailSite = table.clone(Kit.Npc.WalkFail)
 Kit.Npc.WalkFailSite.Frame = Kit.Site
+-- the frame a standing body's clearance box and the rings round a seat stand square to (NpcCast.turnAt): the building
+-- frame for a point within FloorBand of a Building floor's world height (FloorLevels, Kit.Lifts.BuildingFloors) and
+-- over its plate (plan 0 to Plan.PLATE each way); every other point (the street, the Sky Garden, the stadium) stands
+-- unturned. The house's walkers (Kit.Npc) and the club's (Kit.ClubLife) read the same
+do
+	local low, high = math.huge, -math.huge
+	for key in Kit.Lifts.BuildingFloors do
+		local z = Kit.Npc.FloorLevels[key].z
+		low, high = math.min(low, z), math.max(high, z)
+	end
+	Kit.Npc.StandFrame = table.freeze({
+		Frame = Kit.Building,
+		Low = low - Kit.Npc.FloorBand,
+		High = high + Kit.Npc.FloorBand,
+		Plate = table.freeze({ 0, 0, Plan.PLATE, Plan.PLATE }),
+	})
+	Kit.ClubLife.StandFrame = Kit.Npc.StandFrame
+end
 -- the house's club guests dance every move but the crowd's own (Kit.ClubLife.ClubOnly)
 Kit.Npc.Dances = {}
 for _, name in Kit.ClubLife.Dances do
