@@ -301,7 +301,7 @@ test("PHONES with the hall copy stays at or under the hall path's level x 2 per 
 			for i = 0, steps do
 				local phones = DeckMath.phonesGain(level, makeup, top * i / steps)
 				expect(
-					phones + hall <= 2 * hall + 1e-9,
+					phones <= hall * MixConfig.Audio.PhonesShare + 1e-9,
 					`PHONES {phones} over the hall path {hall} at asset volume {level}`
 				)
 			end
@@ -318,8 +318,8 @@ test("PHONES with the hall copy stays at or under the hall path's level x 2 per 
 			expect(DeckMath.phonesGain(level, acrossMakeup, top) == full, "the crossfader moved PHONES")
 		end
 	end
-	-- failure caught: the PHONES branch tapped at the knob's level alone (before the asset volume and the crossfader), about
-	-- 9 dB over the hall copy, which adds to it coherently at the device and takes a HEADPHONE mix over full scale
+	-- failure caught: the PHONES branch tapped at the knob's level alone (before the asset volume and the crossfader), so it
+	-- passes the hall path's share and, adding to the hall copy at the device, takes a HEADPHONE mix over full scale
 end)
 
 test(
@@ -384,7 +384,7 @@ test(
 			end
 		end
 		-- failure caught: PHONES on top of an unducked hall copy, the two adding at the device, so two cued decks on one track
-		-- in phase peak about 6 dB over the hall alone (+3 dBFS for masters at 0 dBFS)
+		-- in phase pass the hall alone's peak by the cue's share
 	end
 )
 
