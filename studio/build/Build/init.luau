@@ -37,6 +37,8 @@ local Build = {
 	Ink = require(script.Ink),
 	OnFrame = require(script.OnFrame),
 	GroundHall = require(script.GroundHall),
+	Room = require(script.Room),
+	RoomSteps = require(script.RoomSteps),
 }
 
 -- Temporary bounds on the slice's cut edges and its spawn; removed as the rest of the
@@ -315,6 +317,11 @@ function Systems.Envelope(f)
 		end
 		Facade.facadeBays(f, "Glass" .. l.name, "Fins" .. l.name, l, zL, zC, zL, zC, l.opts)
 	end
+end
+
+-- MOONLIGHT's walls as a room of GUST (brief 66 answer 21.23): the cladding, Build/Room's elements
+function Systems.Room(f)
+	Build.Room.build(f)
 end
 
 function Systems.Main(f)
@@ -856,7 +863,8 @@ function Systems.Sound(f)
 end
 
 Build.SYSTEMS = {
-	"Structure", "Core", "Stair", "Envelope", "Main", "Portal", "EastWing", "Lower", "Lighting", "Spawn", "Sound",
+	"Structure", "Core", "Stair", "Envelope", "Room", "Main", "Portal", "EastWing", "Lower", "Lighting", "Spawn",
+	"Sound",
 }
 
 function Build.system(root, name)
@@ -867,7 +875,7 @@ end
 
 -- ---------------------------------------------------------------- fit-out
 local Fitout = Build.Fitout
-local Zones = { Main = {}, EastWing = {}, Portal = {}, Lower = {} } -- Zones[system][zone](folder)
+local Zones = { Main = {}, EastWing = {}, Portal = {}, Lower = {}, Room = {} } -- Zones[system][zone](folder)
 
 -- The host desk's rect and top, against the core east of the core door.
 local function hostDesk()
@@ -4417,6 +4425,10 @@ end
 function Zones.Main.Architecture(f)
 	Build.Architecture.main(f)
 end
+-- the room of GUST's sitting steps on the west face and the north-west corner (Build/RoomSteps)
+function Zones.Room.Steps(f)
+	Build.RoomSteps.build(f)
+end
 
 -- Fit-out zones in build order, each {system, zone}: built into the system's folder.
 Build.ZONES = {
@@ -4428,6 +4440,7 @@ Build.ZONES = {
 	{ "Main", "Restrooms" }, { "Lower", "Restrooms" }, { "Main", "Lobby" }, { "Lower", "Lobby" }, { "Main", "Stair" },
 	{ "Main", "Architecture" },
 	{ "Main", "Water" },
+	{ "Room", "Steps" },
 }
 
 function Build.zone(root, system, name)
