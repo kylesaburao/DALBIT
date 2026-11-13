@@ -25,8 +25,11 @@
 --                                                           Centre (Vector3) and Floor written; with centre nil, both
 --                                                           cleared: a folder without a Centre is judged per entry
 --                                                           (each entry by its own Pivot and floor; TableDetail)
---   TableItems.floorOf(position) -> floor key?              the Kit.Lifts floor nearest the position's height
---   TableItems.pivot(x, y, z, yaw) -> CFrame                a plan point and yaw as a Pivot (FoodModels' foot)
+--   TableItems.floorOf(position) -> floor key?              the Kit.Lifts floor nearest the position's height (datumOf's
+--                                                           datums: the Building's floors on Kit.Building, G and 181 on
+--                                                           Kit.Y0)
+--   TableItems.pivot(x, y, z, yaw) -> CFrame                a plate point and yaw as a Pivot (FoodModels' foot) on the
+--                                                           Building (worldPose in Kit.Building): planOf's inverse
 --   TableItems.planOf(pivot, frame?) -> x, y, z, yaw        a Pivot as the plan point and yaw the constructors take
 --                                                           (planPoint and planBearing in the frame, Kit.Building's
 --                                                           when nil)
@@ -43,10 +46,21 @@
 --                                                           Size's X and Z) with its pivot, size3 and seat
 --   TableItems.seatSpot(seat, kind) -> spotId?, key?        the diner's spot of that kind (Plate, Drink, Rest)
 -- Pure (no Roblox API, the offline tests drive them):
---   TableItems.nearestFloor(floors, y0, height) -> key?     floors { [key] = { z } } (plan heights over the datum y0)
+--   TableItems.nearestFloor(floors, datum, height) -> key?  floors { [key] = { z } } (plan heights over the floor's
+--                                                           datum: datum(key), the world height of its z = 0)
+--   TableItems.datumOf(lifts, frame, siteY0) -> (key) -> number   a floor's datum: the frame's y0 for the Building's
+--                                                           floors (lifts.LOWER and lifts.MAIN, Kit.Lifts' keys), siteY0
+--                                                           (Kit.Y0) for every other (the street's, the Sky Garden's)
+--   TableItems.worldPose(x, y, z, yaw, frame) -> wx, wy, wz, worldYaw   a plate point and yaw in the world (yaw and
+--                                                           worldYaw in Kit.yaw's degrees): planPoint's and planBearing's
+--                                                           inverse
 --   TableItems.planPoint(p, frame) -> x, y, z               a world point's plate point in a BuildingFrame.Frame
 --   TableItems.planBearing(v, frame) -> degrees             a world direction's plate bearing (Kit.yaw's convention)
 --   TableItems.planDirection(v, frame) -> dx, dy            a world direction's plate direction (its x and y)
+--   TableItems.longAxis(offsets, frame) -> ax, ay           a table's long axis as a plate direction, the one its seats
+--                                                           spread less across (offsets: each seat's world offset from
+--                                                           the table's centre): plate x (1, 0) or plate -y (0, -1), the
+--                                                           identity frame's world X and Z
 -- (p and v: anything with X, Y and Z; the conversions are DalbitShared.BuildingFrame's)
 -- Kit (ReplicatedStorage.DalbitShared.Kit) is read when first needed, so the pure parts load without a game.
 -- ModuleScript at ReplicatedStorage.DalbitFood.TableItems. Mirror of
@@ -68,7 +82,11 @@ TableItems.NONE = table.freeze({})
 
 -- ---------------------------------------------------------------- pure
 
-function TableItems.nearestFloor(floors: { [string]: { z: number } }, y0: number, height: number): string?
+function TableItems.nearestFloor(
+	floors: { [string]: { z: number } },
+	datum: (key: string) -> number,
+	height: number
+): string?
 	local best: string?, bestD = nil, math.huge
 	local keys: { string } = {}
 	for key in floors do
@@ -76,12 +94,30 @@ function TableItems.nearestFloor(floors: { [string]: { z: number } }, y0: number
 	end
 	table.sort(keys) -- a tie goes the same way every run
 	for _, key in keys do
-		local d = math.abs(height - (y0 + floors[key].z))
+		local d = math.abs(height - (datum(key) + floors[key].z))
 		if d < bestD then
 			best, bestD = key, d
 		end
 	end
 	return best
+end
+
+function TableItems.datumOf(lifts: { LOWER: string, MAIN: string }, frame: Frame, siteY0: number): (string) -> number
+	return function(key: string): number
+		return if key == lifts.LOWER or key == lifts.MAIN then frame.y0 else siteY0
+	end
+end
+
+-- the frame's yaw added to the plate yaw: the identity frame gives the plate yaw exactly
+function TableItems.worldPose(
+	x: number,
+	y: number,
+	z: number,
+	yaw: number,
+	frame: Frame
+): (number, number, number, number)
+	local wx, wy, wz = BuildingFrame.plateToWorld(frame, x, y, z)
+	return wx, wy, wz, yaw + frame.yaw
 end
 
 function TableItems.planPoint(p: Value, frame: Frame): (number, number, number)
@@ -96,6 +132,19 @@ end
 function TableItems.planDirection(v: Value, frame: Frame): (number, number)
 	local dx, dy = BuildingFrame.worldVectorToPlate(frame, v.X, v.Y, v.Z)
 	return dx, dy
+end
+
+function TableItems.longAxis(offsets: { Value }, frame: Frame): (number, number)
+	local sx, sy = 0, 0
+	for _, d in offsets do
+		local dx, dy = BuildingFrame.worldVectorToPlate(frame, d.X, d.Y, d.Z)
+		sx += math.abs(dx)
+		sy += math.abs(dy)
+	end
+	if sx > sy then
+		return 0, -1
+	end
+	return 1, 0
 end
 
 -- ---------------------------------------------------------------- the game's
@@ -220,7 +269,7 @@ end
 
 function TableItems.floorOf(position: Value): string?
 	local K = Kit()
-	return TableItems.nearestFloor(K.Lifts.Floors, K.Y0, position.Y)
+	return TableItems.nearestFloor(K.Lifts.Floors, TableItems.datumOf(K.Lifts, K.Building, K.Y0), position.Y)
 end
 
 function TableItems.table(parent: Inst, key: string, centre: Value?): Inst
@@ -238,7 +287,8 @@ end
 
 function TableItems.pivot(x: number, y: number, z: number, yaw: number): Value
 	local K = Kit()
-	return CFrame.new(K.world(x, y, z)) * K.yaw(yaw)
+	local wx, wy, wz, worldYaw = TableItems.worldPose(x, y, z, yaw, K.Building)
+	return CFrame.new(wx, wy, wz) * K.yaw(worldYaw)
 end
 
 function TableItems.planOf(pivot: Value, frame: Frame?): (number, number, number, number)

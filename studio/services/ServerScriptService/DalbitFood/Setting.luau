@@ -229,6 +229,7 @@ local function M()
 		local shared = ReplicatedStorage:WaitForChild("DalbitFood")
 		mods = {
 			Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit")),
+			BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame),
 			Tables = require(here:WaitForChild("Tables")),
 			FoodModels = require(shared:FindFirstChild("FoodModels") or here:WaitForChild("FoodModels")),
 			SettingModels = require(shared:WaitForChild("SettingModels")),
@@ -674,9 +675,10 @@ local function layoutOf(s: State, key: string)
 	return s.layout
 end
 
--- a piece's pivot: its foot at the world point v on the top, turned by plan yaw
+-- a piece's pivot: its foot at the world point v on the top, turned by plate yaw on the Building (the frame's yaw added)
 local function pivotAt(v: Vector3, yaw: number): CFrame
-	return CFrame.new(v) * M().Kit.yaw(yaw)
+	local Kit = M().Kit
+	return CFrame.new(v) * Kit.yaw(yaw + Kit.Building.yaw)
 end
 
 -- the point v lowered or raised onto the highest top face under the piece's circles: a piece over the border band
@@ -1739,11 +1741,11 @@ function Setting.spot(key: string, r: number): (number, number, number, number)
 		end
 	end
 	if not v then
-		-- no free spot: round a ring just past the grill's rim from plan east, an item's width apart
+		-- no free spot: round a ring just past the grill's rim from plate east, an item's width apart
 		local ringR = panR + cfg.RimT + cfg.Gap + r
 		local a = s.ring * 2 * (r + cfg.Gap) / ringR
 		s.ring += 1
-		v = centre + Vector3.new(math.cos(a), 0, -math.sin(a)) * ringR
+		v = centre + m.BuildingFrame.toWorldVector(m.Kit.Building, math.cos(a), math.sin(a), 0) * ringR
 	end
 	-- top itself, not v.Y (a Vector3 holds it to float32)
 	local x, y, z = m.TableItems.planPoint({ X = v.X, Y = top, Z = v.Z }, m.Kit.Building)

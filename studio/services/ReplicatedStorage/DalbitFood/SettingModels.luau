@@ -1,7 +1,8 @@
 -- The live table setting's own pieces (phase 6b1, decision 43; brief 22 A5): the ones FoodModels has no constructor
--- for. Each builds into a Model it adds to `parent`, standing on z at plan (x, y) turned by plan yaw (degrees, as
--- Kit.boxAt takes it; the piece's length along it), and returns { model, z } (z its top). The Model's pivot is its
--- foot at (x, y, z) turned by yaw, so PivotTo moves it as a unit (a flair piece takes its CFrame). Every part is decor
+-- for. Each builds into a Model it adds to `parent`, standing on z at plate (x, y) turned by plate yaw (degrees, as
+-- Kit.boxAt takes it; the piece's length along it) on the Building (TableItems.pivot: through Kit.Building, so a piece
+-- built from TableItems.planOf(pivot) stands on that pivot), and returns { model, z } (z its top). The Model's pivot is
+-- its foot at (x, y, z) turned by yaw, so PivotTo moves it as a unit (a flair piece takes its CFrame). Every part is decor
 -- (no collision, touch or shadow) and anchored. Sizes and finishes: Kit.Food.Setting.Pieces and .Finish. Shared by the
 -- server (Setting's layout reads half) and the clients (SettingRecipes builds from it); Kit from
 -- ReplicatedStorage.DalbitShared.
@@ -20,6 +21,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
+local TableItems = require("./TableItems")
 
 local SettingModels = {}
 
@@ -54,7 +56,7 @@ end
 local function newModel(parent: Instance, name: string, x: number, y: number, z: number, yaw: number): Model
 	local m = Instance.new("Model")
 	m.Name = name
-	m.WorldPivot = CFrame.new(Kit.world(x, y, z)) * Kit.yaw(yaw)
+	m.WorldPivot = TableItems.pivot(x, y, z, yaw)
 	m.Parent = parent
 	return m
 end
@@ -104,9 +106,10 @@ local function ring(m: Instance, name: string, frame: CFrame, lx, ly, lz, r, h, 
 	end
 end
 
--- The frame of a piece at plan (x, y, z) turned by yaw: X along yaw, Y up, Z to the right of X.
+-- The frame of a piece at plate (x, y, z) turned by yaw, on the Building (TableItems.pivot): X along yaw, Y up, Z to
+-- the right of X.
 local function frameOf(x, y, z, yaw): CFrame
-	return CFrame.new(Kit.world(x, y, z)) * Kit.yaw(yaw)
+	return TableItems.pivot(x, y, z, yaw)
 end
 
 -- ---------------------------------------------------------------- the utensils
