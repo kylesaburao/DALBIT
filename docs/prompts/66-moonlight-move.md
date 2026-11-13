@@ -152,3 +152,10 @@ stay as designed.
     the outside world"): with turn 3, nothing opaque stands between MOONLIGHT and the outside on J's faces. No blinds
     (answered "Remove the blinds" there), lit-room panels or backings sit behind J's clear glass (answer 20's
     TowerClearGlass). GUST's other storeys keep brief 64's windows.
+24. **NPC paths on the turned building** (the user, 2026-11-12, on step 3's Play: the navmesh's world-axis grid costs
+    a passage turned 30.9 degrees about 2 studs, so 103 of 334 targets fail the gate's width/2 radius against 21 at
+    identity, and all but 5 pass at the NPCs' radius): "Judge at NPCs' real size": the route gate probes the turned
+    building at the NPCs' radius (Kit.Npc.AgentRadius; UMBRA's own) against a turned baseline, and the few places NPCs
+    still can't reach are fixed before turn 3, so no table that works today stops working. The director's calls:
+    NpcWalk's 1.5 retry on NoPath (as UMBRA's walks) is allowed; a failing table is fixed through its NPC approach,
+    not by skipping it in NPC seating and not by moving the preserved interior unless the user says so.
