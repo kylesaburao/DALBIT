@@ -16,7 +16,9 @@
 //!   by an umbrella; a seal's white grid bars by the seal's strokes ([`seal::stands_in`]), the park pieces
 //!   `game::park` names (`ParkOut::replaced`: SKY GATE park's core block by the core shell with its lift lobby, and
 //!   the pieces the game builds properly, [`replaced_object`]), and the junction seat's closed door leaves and pulls
-//!   by the same standing open (`game::ground::joint`, [`stands_open`]), so they ship as no rows.
+//!   by the same standing open (`game::ground::joint`, [`stands_open`]), and, with the move's junction on
+//!   ([`lower_switched`]), GUST's warm junction prism by the junction's glazing (`game::junction`), so they ship as no
+//!   rows.
 //!
 //! The pieces' frame becomes plan space by [`Placement`] (the plan's section 7); the parts' frames are the rows'
 //! (`geom::frame`). [`finish`] gives each material's finish on its tower (the plan's section 12), [`section`] cuts a
@@ -51,6 +53,7 @@ pub use set_back::{Coplanar, Placed};
 use seoul_core::finishes::FinishKey;
 
 use crate::game::ground::check::{is_junction_glow, is_plinth};
+use crate::game::junction::{GLAZING, Switch};
 use crate::game::seal;
 use crate::game::show::{ShowRole, play_of_box};
 use crate::names::{Builder, ElementId, Helper, Mat, game_object, keep_out, named_enum, question};
@@ -156,7 +159,8 @@ pub fn lower_sampled(
 }
 
 /// [`lower_sampled`], its parts set back against the rows `fixed` (the drum-side interface band's, placed first), which
-/// never move: a lowered part sharing a plane with one of them steps back ([`set_back::set_back_against`]).
+/// never move: a lowered part sharing a plane with one of them steps back ([`set_back::set_back_against`]). The move's
+/// junction is the run's ([`GLAZING`]).
 #[allow(clippy::too_many_arguments)]
 pub fn lower_against(
     t: &Tower,
@@ -169,6 +173,38 @@ pub fn lower_against(
     chamfer_sample: Option<f64>,
     doors: &[opening::Door],
     fixed: &[&PartRow],
+) -> Result<Lowered> {
+    lower_switched(
+        t,
+        prims,
+        place,
+        finish,
+        element_of,
+        core,
+        coplanar,
+        chamfer_sample,
+        doors,
+        fixed,
+        GLAZING,
+    )
+}
+
+/// [`lower_against`] with the move's junction `glazing` given: on, GUST's warm junction prism
+/// (`game::ground::check::is_junction_glow`) is replaced by the junction's glazing ([`GameObject::JunctionGlazing`],
+/// `game::junction`) and lowers no rows; off, it is lowered hollow ([`Family::Hollow`]).
+#[allow(clippy::too_many_arguments)]
+pub fn lower_switched(
+    t: &Tower,
+    prims: &[Prim],
+    place: &Placement,
+    finish: &dyn Fn(Mat) -> FinishKey,
+    element_of: &dyn Fn(&PieceTag) -> ElementId,
+    core: &[PieceTag],
+    coplanar: Coplanar,
+    chamfer_sample: Option<f64>,
+    doors: &[opening::Door],
+    fixed: &[&PartRow],
+    glazing: Switch,
 ) -> Result<Lowered> {
     let mut placed: Vec<Placed> = Vec::new();
     let mut report = MapReport::new(place.tower);
@@ -236,6 +272,11 @@ pub fn lower_against(
         if is_plinth(prim) {
             let outcome = MapOutcome::Replaced(GameObject::PlinthBand);
             report.add(Family::Plinth, outcome, 1, 0, Gap::default(), tag);
+            continue;
+        }
+        if glazing.is_on() && is_junction_glow(prim) {
+            let outcome = MapOutcome::Replaced(GameObject::JunctionGlazing);
+            report.add(Family::JunctionGlow, outcome, 1, 0, Gap::default(), tag);
             continue;
         }
         let lowering = match prim {
@@ -344,6 +385,8 @@ named_enum! {
         SteppingStone => game_object::STEPPING_STONE,
         /// The jeongja's round posts and tiled roof, for the study's posts, roof and finial.
         Jeongja => game_object::JEONGJA,
+        /// The junction's glazing under the move (`game::junction`), for GUST's warm junction prism.
+        JunctionGlazing => game_object::JUNCTION_GLAZING,
     }
 }
 
