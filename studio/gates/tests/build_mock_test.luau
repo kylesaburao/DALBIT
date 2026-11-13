@@ -223,7 +223,9 @@ CFrame.identity = CFrame.new()
 -- Enum: every path is an enum item standing for itself; its Name is the last segment, as an EnumItem's (Enum.Material.Glass
 -- is "Glass"), and tostring gives the whole path. Each path also answers :FromName(name), an enum's lookup by item name
 -- (Enum.Material:FromName("Wood") is Enum.Material.Wood): every non-empty string names an item, anything else is nil.
+-- typeof gives "EnumItem" for every path (ENUM_ITEMS holds them).
 local proxy
+local ENUM_ITEMS = setmetatable({}, { __mode = "k" })
 local function fromName(t, name)
 	if type(name) ~= "string" or name == "" then
 		return nil
@@ -231,7 +233,7 @@ local function fromName(t, name)
 	return t[name]
 end
 function proxy(path)
-	return setmetatable({ Name = string.match(path, "([^%.]+)$"), FromName = fromName }, {
+	local item = setmetatable({ Name = string.match(path, "([^%.]+)$"), FromName = fromName }, {
 		__index = function(t, k)
 			local v = proxy(path .. "." .. tostring(k))
 			rawset(t, k, v)
@@ -241,6 +243,8 @@ function proxy(path)
 			return path
 		end,
 	})
+	ENUM_ITEMS[item] = true
+	return item
 end
 local Enum = proxy("Enum")
 assert(Enum.Material:FromName("Wood") == Enum.Material.Wood and Enum.Material:FromName("") == nil, "mock: Enum FromName")
@@ -543,6 +547,9 @@ local function typeOf(v)
 	if type(v) == "table" then
 		if getmetatable(v) == Inst then
 			return "Instance"
+		end
+		if ENUM_ITEMS[v] then
+			return "EnumItem"
 		end
 		if v.__kind then
 			return v.__kind
