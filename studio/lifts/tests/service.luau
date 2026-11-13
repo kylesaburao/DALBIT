@@ -1,13 +1,14 @@
--- Offline tests for the service lift (brief 22 B1): the pure parts of studio/lifts/Lifts.luau (LiftGeometry's) that place it
--- (Lifts.serviceDoors, Lifts.serviceShaft, Lifts.banks, Lifts.front and Lifts.outward on a door across plan y,
+-- Offline tests for the service lift (brief 22 B1): the pure parts of studio/lifts/Lifts.luau (LiftGeometry's) that
+-- place it (Lifts.serviceDoors, Lifts.serviceShaft, Lifts.banks, Lifts.front and Lifts.outward on a door across plan y,
 -- Lifts.aboard and Lifts.inShaft on its car, and a rider ticket's spots: Lifts.depth, Lifts.cab and Lifts.board through
--- each of its doors) and of studio/lifts/ServiceLift.luau (its tray rack). Run from the repo
--- root:
+-- each of its doors, and Lifts.through on an identity and a turned landing) and of studio/lifts/ServiceLift.luau (its
+-- tray rack). Run from the repo root:
 --     luau studio/lifts/tests/service.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan numbers and
 -- values below are the tests' own (Plan's and Kit's as typed here), and every expected value is worked out by hand.
 local Lifts = require("../Lifts")
 local ServiceLift = require("../ServiceLift")
+local BuildingFrame = require("../../build/BuildingFrame")
 
 local passed, failed = 0, {}
 
@@ -241,6 +242,40 @@ test("cab: a rider's spots: the straight way to the doorway's middle clears the 
 		end
 	end
 end)
+
+test(
+	"through: each service door's way, cab's door line to the front row's middle, on an identity and a turned landing",
+	function()
+		local doors, s = Lifts.serviceDoors(PLAN, CFG), Lifts.serviceShaft(PLAN, CFG)
+		-- 151, west: the door wall's inner face 47.1, the front row 3.5 out of the face at 44; 150, north: 160.9 and 167.5
+		local west, north = Lifts.through(doors["151"], s, CFG), Lifts.through(doors["150"], s, CFG)
+		eq(spotList(west), "47.1,156.0 40.5,156.0", "151: through the west door")
+		eq(spotList(north), "52.0,160.9 52.0,167.5", "150: through the north door")
+		-- on a turned, raised landing (the move's Building frame, the tests' own numbers) the two points are the frame's
+		-- image of the plate points and the way runs along the door's normal turned by it, its plate length kept
+		local frames: { BuildingFrame.Frame } = {
+			{ plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = 0 },
+			{ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 },
+		}
+		for i, f in frames do
+			for key, way in { ["151"] = west, ["150"] = north } do
+				local a = { BuildingFrame.plateToWorld(f, way[1][1], way[1][2], 20) }
+				local b = { BuildingFrame.plateToWorld(f, way[2][1], way[2][2], 20) }
+				local o = Lifts.outward(doors[key])
+				local ox, _, oz = BuildingFrame.plateVectorToWorld(f, o[1], o[2], 0)
+				local dx, dz = b[1] - a[1], b[3] - a[3]
+				local len = math.sqrt(dx * dx + dz * dz)
+				local plate = math.abs(way[2][1] - way[1][1]) + math.abs(way[2][2] - way[1][2])
+				near(len, plate, "frame " .. i .. ", " .. key .. ": the way's length")
+				near(dx / len, ox, "frame " .. i .. ", " .. key .. ": out along the turned normal (x)")
+				near(dz / len, oz, "frame " .. i .. ", " .. key .. ": out along the turned normal (z)")
+				local x, y = BuildingFrame.worldToPlate(f, a[1], a[2], a[3])
+				near(x, way[1][1], "frame " .. i .. ", " .. key .. ": the door line's plate x")
+				near(y, way[1][2], "frame " .. i .. ", " .. key .. ": the door line's plate y")
+			end
+		end
+	end
+)
 
 test("board: through the north door a taken spot moves to the nearest clear grid point", function()
 	local doors, s = Lifts.serviceDoors(PLAN, CFG), Lifts.serviceShaft(PLAN, CFG)

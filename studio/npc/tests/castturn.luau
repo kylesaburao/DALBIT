@@ -206,7 +206,7 @@ test(
 		-- the street outside the hall's box, at the hall's height: the site's
 		eq(NpcCast.turnWith(at(HALL, 68, 110, 0), sfs, BuildingFrame), 0, "south of the hall's box")
 		eq(NpcCast.turnWith(at(HALL, 120, 134, 0), sfs, BuildingFrame), 0, "east of it")
-		-- the hall's frame alone, as before the G hall's was listed: its lobby stood unturned, square to the world
+		-- the Building's frame alone (no G hall listed): the hall's lobby stands unturned, square to the world
 		eq(
 			NpcCast.turnWith(at(HALL, 74.5, 123, 0), standFrames(TURNED), BuildingFrame),
 			0,
