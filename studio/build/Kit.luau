@@ -10000,6 +10000,16 @@ do
 	Kit.Lifts.CallPanel.led.pps = Kit.Lifts.Button.pps
 	Kit.Lifts.Directory.pps = dp.pps -- the directory's screen resolution, the displays'
 end
+-- The floors the house lifts do not serve, by Kit.Lifts.Floors key: empty today (the move's turn closes the Sky
+-- Garden's, Kit.Lifts.GARDEN, while it stands, until it moves). A closed floor is no live floor (LiftBanks.moonFloors,
+-- LiftGeometry.open): no bank, dispatch, hall call, car panel button, HUD chip or ride reaches it, and the service lift
+-- does not stop there; the staff TELEPORT chips leave it out; and the house takes no order whose food rides the service
+-- lift to it (LifeFood: the player is told the house does not serve that table). Kit.Lifts.isClosed(key) is the one
+-- check every reader calls.
+Kit.Lifts.Closed = {}
+function Kit.Lifts.isClosed(key)
+	return table.find(Kit.Lifts.Closed, key) ~= nil
+end
 -- Studs over the cab's floor a player's root may stand and still count aboard by its place alone (Lifts.aboard: the
 -- body above the Cab mid-jump, or the server's view of a lagging client's root), and the void net's (Lifts.void): the
 -- cab's height, as a root under its ceiling is in the car whatever the pose, and a jump (a standing root 3.8 over the
@@ -10314,7 +10324,9 @@ do
 		table.insert(groupLabels, g.label)
 		if g.id == Kit.Lifts.TeleportGroup.Moonlight then
 			for _, key in floorKeys do
-				add(key, key .. " " .. Kit.Lifts.Floors[key].en, g.id)
+				if not Kit.Lifts.isClosed(key) then
+					add(key, key .. " " .. Kit.Lifts.Floors[key].en, g.id)
+				end
 			end
 		end
 		for _, t in Kit.Lifts.ExtraTeleports do

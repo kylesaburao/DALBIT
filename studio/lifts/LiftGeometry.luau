@@ -479,6 +479,17 @@ function LiftGeometry.onBuilding(cfg: { BuildingFloors: { [string]: boolean } },
 	return cfg.BuildingFloors[floor] == true
 end
 
+-- floors (keys, in order) without those isClosed names (Kit.Lifts.isClosed): the floors the lifts may serve
+function LiftGeometry.open(floors: { string }, isClosed: (string) -> boolean): { string }
+	local out: { string } = {}
+	for _, key in floors do
+		if not isClosed(key) then
+			table.insert(out, key)
+		end
+	end
+	return out
+end
+
 -- the key of the floor nearest level z (levels: floor key -> its level), the lower on a tie
 function LiftGeometry.nearest(levels: { [string]: number }, z: number): string?
 	local best: string?, bestD = nil, math.huge
