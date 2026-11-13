@@ -2,10 +2,10 @@
 -- How far a laser beam may run when its cast hit nothing (brief 46 item 6): where the roof or a tower isn't streamed in,
 -- the plan stands in for them. Only for a cast with no hit: the roof's real underside is above the dry zone's ZMax (its
 -- lowest underside) in places, so this must never cut a beam the world would have stopped later. Pure Luau, no Roblox
--- API: StadiumLaserStops passes the plan's values and DryZone's inside in, and the offline test drives it.
--- World terms are the Seoul data's: X = x, Y = input.ground + z, Z = -y (studio/sky/client/DryZone.luau).
+-- API: StadiumLaserStops passes the plan's values and BowlRoof's inside in, and the offline test drives it.
+-- World terms are the Seoul data's: X = x, Y = input.ground + z, Z = -y (studio/sky/client/BowlRoof.luau).
 --   BeamLimit.new(input) -> Limit
---     input.polygons, .zMax and .zTop are the plan's Roof.DryZone, .ground its Root.z, .inside DryZone.inside, .centreX,
+--     input.polygons, .zMax and .zTop are the plan's Roof.DryZone, .ground its Root.z, .inside BowlRoof.inside, .centreX,
 --     .centreY and .floorZ the plan's Floor.Centre and Floor.Z, .rings the plan's Production.Rings. The footprint's radius is
 --     precomputed: the largest distance from the centre to a polygon's vertex
 --   BeamLimit.allowed(limit, ox, oy, oz, ex, ey, ez, drops?) -> number
@@ -34,7 +34,7 @@
 -- Test: studio/club/tests/show/beam_limit.luau.
 
 export type Point = { x: number, y: number }
--- DryZone.inside: whether a plan point is in (or on the edge of) a simple polygon
+-- BowlRoof.inside: whether a plan point is in (or on the edge of) a simple polygon
 export type Inside = (pts: { Point }, x: number, y: number) -> boolean
 -- a plan's ring band
 export type RingRow = {

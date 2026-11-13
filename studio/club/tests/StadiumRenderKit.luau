@@ -63,7 +63,7 @@ export type World = {
 	ClubWarn: any,
 	ConeShape: any,
 	D: any,
-	DryZone: any,
+	BowlRoof: any,
 	EPS: any,
 	EclipseShow: any,
 	FAR_VIEWER: any,
@@ -177,7 +177,7 @@ export type World = {
 	cueCalls: any,
 	djLightSrc: any,
 	djLightsSrc: any,
-	dryModule: any,
+	bowlRoofModule: any,
 	eventOn: any,
 	fakeSession: any,
 	fanSrc: any,
@@ -343,7 +343,7 @@ local function loadModules(K: World)
 	K.PlaceNames = require("../../build/PlaceNames")
 	K.SoundNames = require("../../sound/client/SoundNames")
 	K.SkyNames = require("../../sky/client/SkyNames")
-	K.DryZone = require("../../sky/client/DryZone")
+	K.BowlRoof = require("../../sky/client/BowlRoof")
 	K.ConeShape = require("../client/ConeShape")
 	K.FixturePose = require("../client/FixturePose")
 	K.SeoulManifest = require("../client/SeoulManifest")
@@ -916,7 +916,7 @@ function StadiumRenderKit.directRig(K: World)
 		lasers = K.laserValues,
 		plan = K.SeoulShowPlan,
 		place = K.place,
-		dryZone = K.DryZone,
+		bowlRoof = K.BowlRoof,
 		bodies = { K.CROWD_ROOT },
 		warn = K.record,
 	})

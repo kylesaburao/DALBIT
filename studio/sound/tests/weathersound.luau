@@ -94,7 +94,7 @@ test("the close roll for a strong flash in the open, the far one for a weak flas
 	eq(Rules.thunder(T, 0, A.Street), nil, "a flash of strength 0 makes no thunder")
 end)
 
-test("under the stadium's roof: the roofed reach, muffled as indoors, whatever the area", function()
+test("under cover: the roofed reach, muffled as indoors, in an area louder than it", function()
 	eq(T.roofed, N.Reach.Muffled, "the roof's reach")
 	local indoors = Rules.thunder(T, 1, A.HwaMain) :: Rules.Heard
 	for _, place: string? in { A.Street, nil :: string? } do
@@ -106,6 +106,17 @@ test("under the stadium's roof: the roofed reach, muffled as indoors, whatever t
 	local open = Rules.thunder(T, 1, A.Street, false) :: Rules.Heard
 	eq(open.asset, Rules.NEAR, "the site's open air keeps its close roll")
 	eq(open.cutoff, nil, "and no low-pass")
+end)
+
+test("under cover: an area quieter than the roofed reach keeps its own", function()
+	for _, place in { A.HwaLower, A.Umbra, A.Eclipse, A.HwaMain } do
+		local own, covered = Rules.thunder(T, 1, place), Rules.thunder(T, 1, place, true)
+		eq(covered == nil, own == nil, place .. ": heard as without cover")
+		if own ~= nil and covered ~= nil then
+			near(covered.volume, own.volume, place .. ": its own volume")
+			eq(covered.cutoff, own.cutoff, place .. ": its own low-pass")
+		end
+	end
 end)
 
 test("every place maps to a reach the config defines", function()
@@ -148,7 +159,7 @@ test("dry indoors, under a roof and with no rain", function()
 		eq(Rules.isWet(W, 1, place, false), false, place)
 	end
 	eq(Rules.isWet(W, 1, A.Street, true), false, "under a roof")
-	eq(Rules.isWet(W, 1, A.Stadium, true), false, "on the bowl's floor under the stadium's roof")
+	eq(Rules.isWet(W, 1, A.Stadium, true), false, "on the bowl's floor under the stadium's roof (the sky mask's cover)")
 	eq(Rules.isWet(W, 0, A.Street, false), false, "no rain")
 end)
 

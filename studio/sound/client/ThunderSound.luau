@@ -4,7 +4,7 @@
 -- FlashAt this plays the thunder WeatherSoundRules.thunderDelay after the flash (a stronger flash is closer: sooner),
 -- unless its time passed more than Config.Thunder.late ago (a late join hears no old thunder). It plays where the
 -- listener is then (the character, else the camera): full in the portal, the Sky Garden, the street and the open air;
--- muffled through a low-pass inside the main floor and under the stadium's roof; faint on the lower floor and in UMBRA;
+-- muffled through a low-pass inside the main floor and under cover (the stadium's roof, the sky mask's); faint on the lower floor and in UMBRA;
 -- nothing in ECLIPSE (WeatherSoundRules.thunder, Config.Thunder's places and roofed). Two takes, the close roll and the far one, each a local
 -- AudioPlayer in `folder` wired through one AudioFilter to the device output, not placed in the world. An asset not
 -- loaded after Config.Thunder.loadTimeout gives way to the fallback, warned. A FlashAt or FlashStrength that isn't a

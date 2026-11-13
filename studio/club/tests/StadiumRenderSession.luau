@@ -25,9 +25,9 @@ local function fakeStage(K: World)
 	K.skyFolder = K.Mock.new("Folder")
 	K.skyFolder.Name = K.SkyNames.Folder
 	K.skyFolder.Parent = K.replicated
-	K.dryModule = K.Mock.new("ModuleScript")
-	K.dryModule.Name = K.SkyNames.Module.DryZone
-	K.dryModule.Parent = K.skyFolder
+	K.bowlRoofModule = K.Mock.new("ModuleScript")
+	K.bowlRoofModule.Name = K.SkyNames.Module.BowlRoof
+	K.bowlRoofModule.Parent = K.skyFolder
 	-- the sky's lit rule beside it, the client's Lighting at the sky's noon and the shared clock at 0: day, so no wall breathes
 	K.skyLitModule = K.Mock.new("ModuleScript")
 	K.skyLitModule.Name = K.SkyNames.Module.SkyLit
@@ -165,7 +165,7 @@ local function loadSessionModules(K: World)
 	K.modules.StadiumLedPatterns = require("../client/StadiumLedPatterns")
 	K.modules["../DalbitShared/PlaceNames"] = K.PlaceNames
 	K.modules[K.planModule] = K.SeoulShowPlan
-	K.modules[K.dryModule] = K.DryZone
+	K.modules[K.bowlRoofModule] = K.BowlRoof
 	K.modules[K.skyLitModule] = require("../../sky/client/SkyLit")
 	K.modules["../DalbitSky/SkyNames"] = K.SkyNames
 	K.modules.RoomBus = K.RoomBus

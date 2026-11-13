@@ -1,46 +1,39 @@
 --!strict
--- The Seoul stadium roof's dry zone for the rain at the street (brief 42 answer 129: "Dry under the roof: rain falls
--- only outside the mouths"). Pure Luau, no Roblox API: StreetRain passes the required plan and the camera's position,
--- and the offline tests (studio/sky/tests/dryzone.luau) drive it.
---   DryZone.Keys.Section, .Zone  -- the path to the zone in the clients' Seoul plan (ReplicatedStorage.DalbitShared's
---                                -- SeoulShowPlan): plan[Section][Zone], the roof's client data
---   DryZone.DentTolerance        -- the most a plan polygon's point may lie inside the polygon's convex hull, in studs,
---                                -- and still read as convex: what the plan's rounding can dent (see DENT_TOLERANCE)
---   DryZone.fromPlan(plan) -> (Zone?, string?)
---                                -- the plan's dry zone ready for cover: nil and no reason when the plan has none (no
---                                -- plan, no Roof, no DryZone: rain everywhere); nil and why when it is malformed (a
---                                -- polygon dented past DentTolerance, or winding round its hull other than once, among
---                                -- the rest)
---   DryZone.toPlan(ground, x, y, z) -> (px, py, pz)
---                                -- a world point in plan studs: plan x = X, plan y = -Z, plan z = Y - ground, where
---                                -- ground is the plan's Root.z (the street's world height); the inverse of the Seoul
---                                -- data's plan-to-world transform (SeoulManifest: X = x, Y = Root.z + z, Z = -y)
---   DryZone.cover(zone, x, y, z, fade) -> number
---                                -- the rain's share at world (x, y, z): 1 with no zone or outside its z range; inside
---                                -- the range 0 in (or on the edge of) any polygon, rising linearly to 1 over fade studs
---                                -- past the nearest polygon's edge (fade 0 is a hard edge), so polygons that share an
---                                -- edge stay dry along it
---   DryZone.dry(zone, x, y, z) -> boolean
---                                -- whether world (x, y, z) is dry: exactly where cover is 0 (never with no zone), without
---                                -- measuring any distance, for a caller that only asks yes or no
---   DryZone.inside(pts, x, y) -> boolean
---                                -- whether the plan point (x, y) is in (or on the edge of) the simple polygon pts, in
---                                -- either winding, with no check of pts, so it reads the plan's polygons as they are.
---                                -- Exact on a rounding dent, and of two polygons sharing an edge's two points any
---                                -- point of that edge reads inside
--- The data the roof emits at plan[Keys.Section][Keys.Zone] is DryZoneData: Polygons, a list of one or more convex
--- polygons, each three or more { x, y } points in plan studs (either winding, no repeated point), convex before the
--- generator rounded them, so dents up to DentTolerance are expected; ZMin and ZMax, plan studs above the street
--- (ZMin < ZMax), the height range the polygons cover.
--- ModuleScript at ReplicatedStorage.DalbitSky.DryZone. Mirror of studio/sky/client/DryZone.luau in the project folder.
-local DryZone = {}
+-- The Hanmadang stadium roof's polygons (brief 42 answer 129; brief 65 answer 2), for BowlZone: the roof's footprint the
+-- clients' Seoul plan carries as Roof.DryZone, validated, and the point-in-polygon rule that reads it. Pure Luau, no
+-- Roblox API: the offline tests (studio/sky/tests/bowlroof.luau) drive it. The club reads it (ReplicatedStorage.DalbitSky.BowlRoof)
+-- for its laser beams' streaming limit.
+--   BowlRoof.Keys.Section, .Zone  -- the path to the roof in the clients' Seoul plan (ReplicatedStorage.DalbitShared's
+--                                 -- SeoulShowPlan): plan[Section][Zone], the roof's client data
+--   BowlRoof.DentTolerance        -- the most a plan polygon's point may lie inside the polygon's convex hull, in studs,
+--                                 -- and still read as convex: what the plan's rounding can dent (see DENT_TOLERANCE)
+--   BowlRoof.fromPlan(plan) -> (Zone?, string?)
+--                                 -- the plan's roof: nil and no reason when the plan has none (no plan, no Roof, no
+--                                 -- DryZone); nil and why when it is malformed (a polygon dented past DentTolerance, or
+--                                 -- winding round its hull other than once, among the rest)
+--   BowlRoof.toPlan(ground, x, y, z) -> (px, py, pz)
+--                                 -- a world point in plan studs: plan x = X, plan y = -Z, plan z = Y - ground, where
+--                                 -- ground is the plan's Root.z (the street's world height); the inverse of the Seoul
+--                                 -- data's plan-to-world transform (SeoulManifest: X = x, Y = Root.z + z, Z = -y)
+--   BowlRoof.inside(pts, x, y) -> boolean
+--                                 -- whether the plan point (x, y) is in (or on the edge of) the simple polygon pts, in
+--                                 -- either winding, with no check of pts, so it reads the plan's polygons as they are.
+--                                 -- Exact on a rounding dent, and of two polygons sharing an edge's two points any
+--                                 -- point of that edge reads inside
+-- The data at plan[Keys.Section][Keys.Zone] is RoofData: Polygons, a list of one or more convex polygons, each three
+-- or more { x, y } points in plan studs (either winding, no repeated point), convex before the generator rounded them,
+-- so dents up to DentTolerance are expected; ZMin and ZMax, plan studs above the street (ZMin < ZMax), the height
+-- range the polygons cover.
+-- ModuleScript at ReplicatedStorage.DalbitSky.BowlRoof. Mirror of studio/sky/client/BowlRoof.luau in the project
+-- folder.
+local BowlRoof = {}
 
 export type Point = { x: number, y: number }
-export type DryZoneData = { Polygons: { { Point } }, ZMin: number, ZMax: number }
+export type RoofData = { Polygons: { { Point } }, ZMin: number, ZMax: number }
 -- a validated zone: counter-clockwise polygons, convex within DentTolerance, the z range and the street's world height
 export type Zone = { polygons: { { Point } }, zMin: number, zMax: number, ground: number }
 
-DryZone.Keys = table.freeze({
+BowlRoof.Keys = table.freeze({
 	Section = "Roof",
 	Zone = "DryZone",
 })
@@ -50,8 +43,8 @@ local PLAN_DIGITS = 3 -- the decimal places the generator rounds the plan to (st
 -- The worst dent that rounding makes in a convex polygon. Each coordinate moves up to half a step, so a point moves up
 -- to sqrt(2) / 2 steps; a point and the hull edge beside it can move opposite ways, which is twice that.
 local DENT_TOLERANCE = math.sqrt(2) * 10 ^ -PLAN_DIGITS
-DryZone.DentTolerance = DENT_TOLERANCE
-local WHERE = `{DryZone.Keys.Section}.{DryZone.Keys.Zone}`
+BowlRoof.DentTolerance = DENT_TOLERANCE
+local WHERE = `{BowlRoof.Keys.Section}.{BowlRoof.Keys.Zone}`
 
 local function finite(v: any): boolean
 	return type(v) == "number" and v == v and v > -math.huge and v < math.huge
@@ -164,17 +157,17 @@ local function polygon(raw: any, index: number): ({ Point }?, string?)
 	return table.freeze(pts)
 end
 
-function DryZone.fromPlan(plan: any): (Zone?, string?)
+function BowlRoof.fromPlan(plan: any): (Zone?, string?)
 	if type(plan) ~= "table" then
 		return nil, nil
 	end
-	local section = plan[DryZone.Keys.Section]
+	local section = plan[BowlRoof.Keys.Section]
 	if section == nil then
 		return nil, nil
 	elseif type(section) ~= "table" then
-		return nil, `the plan's {DryZone.Keys.Section} isn't a table`
+		return nil, `the plan's {BowlRoof.Keys.Section} isn't a table`
 	end
-	local raw = section[DryZone.Keys.Zone]
+	local raw = section[BowlRoof.Keys.Zone]
 	if raw == nil then
 		return nil, nil
 	elseif type(raw) ~= "table" then
@@ -203,14 +196,14 @@ function DryZone.fromPlan(plan: any): (Zone?, string?)
 	return table.freeze({ polygons = table.freeze(polygons), zMin = raw.ZMin, zMax = raw.ZMax, ground = ground }), nil
 end
 
-function DryZone.toPlan(ground: number, x: number, y: number, z: number): (number, number, number)
+function BowlRoof.toPlan(ground: number, x: number, y: number, z: number): (number, number, number)
 	return x, -z, y - ground
 end
 
 -- By crossings of a ray towards +x rather than each edge's side: a rounding dent's short edge can point well off the
 -- polygon's true edge, so its side misreads points far inside. Each edge is read from its lower end, so two polygons
 -- sharing an edge compute the same number for it and no point of a seam falls between them.
-function DryZone.inside(pts: { Point }, x: number, y: number): boolean
+function BowlRoof.inside(pts: { Point }, x: number, y: number): boolean
 	local n = #pts
 	local odd = false
 	for i, a in pts do
@@ -230,53 +223,4 @@ function DryZone.inside(pts: { Point }, x: number, y: number): boolean
 	return odd
 end
 
--- how far (px, py) lies outside the polygon pts: 0 inside or on its edge
-local function outside(pts: { Point }, px: number, py: number): number
-	if DryZone.inside(pts, px, py) then
-		return 0
-	end
-	local n = #pts
-	local best = math.huge
-	for i, a in pts do
-		best = math.min(best, segmentDistance(a, pts[i % n + 1], px, py))
-	end
-	return best
-end
-
-function DryZone.cover(zone: Zone?, x: number, y: number, z: number, fade: number): number
-	if zone == nil then
-		return 1
-	end
-	local px, py, pz = DryZone.toPlan(zone.ground, x, y, z)
-	if pz < zone.zMin or pz > zone.zMax then
-		return 1
-	end
-	local share = 1
-	for _, pts in zone.polygons do
-		local d = outside(pts, px, py)
-		if d <= 0 then
-			return 0
-		elseif fade > 0 then
-			share = math.min(share, d / fade)
-		end
-	end
-	return share
-end
-
-function DryZone.dry(zone: Zone?, x: number, y: number, z: number): boolean
-	if zone == nil then
-		return false
-	end
-	local px, py, pz = DryZone.toPlan(zone.ground, x, y, z)
-	if pz < zone.zMin or pz > zone.zMax then
-		return false
-	end
-	for _, pts in zone.polygons do
-		if DryZone.inside(pts, px, py) then
-			return true
-		end
-	end
-	return false
-end
-
-return table.freeze(DryZone)
+return table.freeze(BowlRoof)

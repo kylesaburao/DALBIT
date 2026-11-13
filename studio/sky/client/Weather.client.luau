@@ -1,19 +1,16 @@
 --!strict
--- The cloud deck below the junction and the rain (phase 5d; DECISIONS 5d-14, 5d-15; docs/detail-notes/5d/
--- time-of-day.md sections 5 and 6), on each client: from ReplicatedStorage.SkySync's Clouds and Rain (published by
--- ServerScriptService.DalbitSky.Sky, with every carrier's world frame) it creates invisible carrier parts, each with
--- a Box ParticleEmitter filling it, under a folder of its own in the current camera, so nothing replicates and
--- neither snapshot changes. Built-in textures only (rbxasset), no uploads.
+-- The cloud deck below the junction and the rain's overcast (phase 5d; DECISIONS 5d-14, 5d-15; docs/detail-notes/5d/
+-- time-of-day.md sections 5 and 6), on each client: from ReplicatedStorage.SkySync's Clouds (published by
+-- ServerScriptService.DalbitSky.Sky, with every bank's world frame) it creates invisible carrier parts (RainParts),
+-- each with a Box ParticleEmitter filling it, under a folder of its own in the current camera, so nothing replicates
+-- and neither snapshot changes. Built-in textures only (rbxasset), no uploads.
 -- A carrier's emitter flies its particles along the carrier's look vector (EmissionDirection Front).
 -- Clouds: every bank emits at its Rate all the time, prefilled at start with a bank's worth of puffs; their colour
 -- follows the sky's ClockTime (set on this client by SkyCycle) between the keys in Clouds.Colors, by each key's
 -- ClockTime (Keys), round the day: from the last key's through midnight to the first's.
--- Rain: the level (RainLevel, 0..1, the same as the server's and the sounds') times each carrier's Rate. Drop
--- carriers emit only within Rain.range of the camera (to the nearest point of the carrier). Streak and Portal
--- carriers emit at any distance. A Terrain.Clouds overhead, made here unless the place has its own, takes
--- Rain.Overcast's Density and its Cover times the level.
--- Storm (brief 34): while SkySync's Storm is true every rain carrier emits WeatherConfig.Storm.rainScale times its
--- rate, and the overcast's Cover is Storm.cover times the level. The carriers are RainParts'.
+-- Overcast: a Terrain.Clouds overhead, made here unless the place has its own, takes SkySync's Rain.Overcast Density
+-- and its Cover times the rain's level (RainLevel, 0..1, the same as the server's and the sounds'); while SkySync's
+-- Storm is true (brief 34) its Cover is WeatherConfig.Storm.cover times the level. The rain itself is StreetRain's.
 -- It updates every UpdateInterval seconds.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSky.Weather. Mirror of studio/sky/client/Weather.client.luau in the
 -- project folder.
@@ -29,7 +26,7 @@ local WeatherConfig = require("./WeatherConfig")
 
 local sync = ReplicatedStorage:WaitForChild(N.Inst.SkySync)
 local v = read(sync)
-local clouds, rain = v.Clouds, v.Rain
+local clouds, rain = v.Clouds, v[N.Inst.Rain]
 local STORM = WeatherConfig.Storm
 local connections: { RBXScriptConnection } = {}
 
@@ -102,41 +99,6 @@ local function tintAt(t: number): Color3
 	return a.color:Lerp(b.color, ((t - a.t) % DAY) / span)
 end
 
--- the rain's carriers: its emitter, its rate at full rain, its part when it shows only near the camera, the rate shown
-type Shower = { emitter: ParticleEmitter, rate: number, near: Part?, shown: number? }
-local showers: { Shower } = {}
-local Dr, St = rain.Drop, rain.Streak
-local function streaks(e: ParticleEmitter)
-	RainParts.streaks(e, St)
-end
-for _, c in list(rain.Carriers) do
-	local p, e = carrier(c, c.kind)
-	local near: Part? = nil
-	if c.kind == N.Kind.Drop then
-		e.Texture = Dr.Texture
-		e.Size = spread(Dr.size)
-		e.Lifetime = range(Dr.life)
-		e.Speed = NumberRange.new(0) -- a drop lands and sits; only the fall moves it
-		e.Acceleration = Vector3.new(0, -Dr.fall, 0) -- down the glass: world up is +Y (Kit.world)
-		e.Drag = Dr.Drag
-		e.Squash = NumberSequence.new(0, Dr.squash) -- round when it lands, stretched as it slides
-		e.Transparency = NumberSequence.new(Dr.Transparency)
-		e.LightInfluence = Dr.LightInfluence
-		e.Color = ColorSequence.new(Dr.Color)
-		e.Orientation = Enum.ParticleOrientation.VelocityParallel
-		near = p
-	elseif c.kind == N.Kind.Streak then
-		streaks(e)
-		e.Lifetime = NumberRange.new(St.life)
-		e.Speed = range(St.speed)
-	else -- Portal: the streaks' look, at the carrier's own speed, living exactly the fall to the floor
-		streaks(e)
-		e.Lifetime = NumberRange.new(c.Lifetime)
-		e.Speed = NumberRange.new(c.Speed)
-	end
-	table.insert(showers, { emitter = e, rate = c.Rate, near = near })
-end
-
 -- Terrain.Clouds overhead while it rains, unless the place has its own
 local overcast: Clouds? = nil
 if workspace.Terrain:FindFirstChildOfClass(N.Class.Clouds) == nil then
@@ -145,14 +107,6 @@ if workspace.Terrain:FindFirstChildOfClass(N.Class.Clouds) == nil then
 	made.Density = rain.Overcast.Density
 	made.Parent = workspace.Terrain
 	overcast = made
-end
-
--- distance from world point q to the nearest point of part p's box
-local function distance(p: BasePart, q: Vector3): number
-	local at = p.CFrame:PointToObjectSpace(q)
-	local h = p.Size / 2
-	local nearest = Vector3.new(math.clamp(at.X, -h.X, h.X), math.clamp(at.Y, -h.Y, h.Y), math.clamp(at.Z, -h.Z, h.Z))
-	return (at - nearest).Magnitude
 end
 
 -- ---------------------------------------------------------------- the update
@@ -171,23 +125,9 @@ local function update()
 			e.Color = seq
 		end
 	end
-	local r = rainLevel(sync, workspace:GetServerTimeNow())
-	local storm = sync:GetAttribute(N.Attr.Storm) == true
-	local heavy = if storm then STORM.rainScale else 1
-	local camera = workspace.CurrentCamera
-	local eye = if camera ~= nil then camera.CFrame.Position else nil
-	for _, s in showers do
-		local rate = s.rate * r * heavy
-		local near = s.near
-		if near ~= nil and not (eye ~= nil and distance(near, eye) <= rain.range) then
-			rate = 0
-		end
-		if s.shown ~= rate then
-			s.shown = rate
-			s.emitter.Rate = rate
-		end
-	end
 	if overcast ~= nil then
+		local r = rainLevel(sync, workspace:GetServerTimeNow())
+		local storm = sync:GetAttribute(N.Attr.Storm) == true
 		overcast.Cover = (if storm then STORM.cover else rain.Overcast.Cover) * r
 	end
 end
