@@ -18,11 +18,11 @@
 -- and bottom, PillLargePaddingX on the right, and on the left RowGap before a key cap or PillLargePaddingX before the
 -- touch word (HousePromptRules.padLeft), a row RowGap apart of the cap and a column Unit apart of the ActionText (the
 -- chip text size, Primary) over the ObjectText (the label size, Secondary; none when empty).
--- Its scale and its row's floor (HousePromptRules.fit, read when it is drawn): the HUD scale (SettingsRules.scale), and
--- on a phone at least the scale that draws its smallest text (the label size) at Kit.Display.LabelTextSize device px,
--- with the row at least Kit.Display.TargetHeight device px tall (a UISizeConstraint, its content centred), so a thumb
--- has the house's target. The screen's height and touch are HudViewport's (the Studio override's under one); its width
--- is the camera's, as HudViewport has no width reading.
+-- Its scale and its row's floor (HousePromptRules.fit, read when it is drawn): the HUD scale (SettingsRules.scale), on
+-- a phone at least the scale that draws its smallest text (the label size) at Kit.Display.LabelTextSize device px; on
+-- every touch screen the row at least Kit.Display.TargetHeight device px tall (a UISizeConstraint, its content
+-- centred), so a thumb has the house's target. The screen's height and touch are HudViewport's (the Studio override's
+-- under one); its width is the camera's, as HudViewport has no width reading.
 -- The billboard is its pill's size from its first frame: before it is parented the pill is measured from its content
 -- (HousePromptRules.size: the cap's box, HousePromptRules.keyCap for a key cap, the words' widths by HudText.width and
 -- their heights by Kit.Display's ChipTextSize and LabelTextSize, and the row's floor, at its scale), and the
@@ -185,7 +185,8 @@ local function pad(row: Frame, isKey: boolean)
 end
 
 -- the pill's scale and its row's floor in unscaled px now (HousePromptRules.fit): the HUD scale at the screen's height,
--- raised on a phone; its smallest text is the label size (the tap word, a key cap's key, the sub-line)
+-- raised on a phone, with the floor on touch; its smallest text is the label size (the tap word, a key cap's key, the
+-- sub-line)
 local function fitNow(): (number, number)
 	local D = Kit.Display
 	local camera = Workspace.CurrentCamera

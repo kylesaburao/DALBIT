@@ -51,11 +51,11 @@
 --   HousePromptRules.fit(w, h, touch, hud, smallest, D: Fit) -> (scale, minH): the pill's scale and its row's floor
 --                                    in unscaled px on a screen `w` by `h` px whose HUD scale is `hud`
 --                                    (SettingsRules.scale; `smallest`: the pill's smallest text size, px at
---                                    ReferenceHeight). Off a phone `hud` and no floor. On a phone (phone, at
---                                    D.PhoneShortSide) the scale is at least D.LabelTextSize / `smallest`, so every
---                                    text is at least the house's D.LabelTextSize device px, and the floor is
---                                    D.TargetHeight device px at that scale (rounded up to whole unscaled px), so the
---                                    press target is at least the house's D.TargetHeight tall
+--                                    ReferenceHeight). The scale is `hud`, and on a phone (phone, at D.PhoneShortSide)
+--                                    at least D.LabelTextSize / `smallest`, so every text is at least the house's
+--                                    D.LabelTextSize device px. On every touch screen the floor is D.TargetHeight
+--                                    device px at that scale (rounded up to whole unscaled px), so the press target is
+--                                    at least the house's D.TargetHeight tall; without touch there is no floor
 --   HousePromptRules.settled(w, h) -> boolean: whether a measured size is laid out (both sides above 0); a 0 read
 --                                    (a new billboard before its first layout) is not
 --   HousePromptRules.endsHold(same, heldMouse, endedMouse) -> boolean: whether an input ending anywhere on the screen
@@ -209,11 +209,11 @@ function HousePromptRules.fit(
 	smallest: number,
 	D: Fit
 ): (number, number)
-	if not HousePromptRules.phone(w, h, touch, D.PhoneShortSide) then
-		return hud, 0
+	local scale = hud
+	if HousePromptRules.phone(w, h, touch, D.PhoneShortSide) then
+		scale = math.max(hud, D.LabelTextSize / smallest)
 	end
-	local scale = math.max(hud, D.LabelTextSize / smallest)
-	return scale, math.ceil(D.TargetHeight / scale)
+	return scale, if touch then math.ceil(D.TargetHeight / scale) else 0
 end
 
 function HousePromptRules.settled(w: number, h: number): boolean
