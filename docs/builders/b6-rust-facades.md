@@ -1,19 +1,60 @@
 # b6: the Rust tower facades (brief 64)
 
-## Pause record (2026-11-12, form: pause)
-- Phase / step: brief 64, the Rust tower facades: the MOONLIGHT turn is done; item 30 and the deferred Play are next.
-- HEAD: this commit on main (pushed); uncommitted on purpose: none in this file's worktree. Package worktrees
-  `k-bbq-roblox-b6-*` stay in place for the next session to remove (the director lists them).
-- Place: MOONLIGHT 397,491 parts; `DalbitSeoul.Towers` Snapshot rows 73261 / 954442407 (73,214 parts, 2,033 elements,
-  live from main 95931259d plus 173c6c0d9); the other five sections byte-identical to before the turn.
-- Transient changes left in the place: none (backup SeoulGraft_b6-64 and the writer's _G keys deleted; no hold).
-- Done this phase: waves 0 to 2, R1, G2 (item 27's copied landing pieces), G3b (fresh halls and stops), G5 (lift banks
-  per wall), L8b (show samples by length), Z1/Z2 (item 28's coplanar rules), the pages and b3's show numerics, the turn.
-- Half done: D1a (DalbitSeoul as Folders) parked at `b6-64-d1a` 346ae3d7c, WIP.
-- Waiting on: nothing.
-- Resume: brief 64 item 30 (1: the towers and the stadium join with no void, a door per tower; 2: the ground gaps;
-  3: the Sky Garden lift's rotation), then the deferred Play (checklist below), then the next-pass list.
-
+## Handover record (2026-11-12, form: replacement; the user, for context size)
+- **Area:** the Rust Towers section (tools/rs/seoul-facades: GUST, NEEDLE and SKY GATE, their ground level, the
+  tower-stadium joint, lift lobbies, facts), studio/lifts' tower banks, Kit.SeoulTowers finishes. Fit-out registry
+  (game/fitout, pieces API) is b6's; the packages are their builders'.
+- **Live in MOONLIGHT:** main a8927c925 (brief 64 item 30, with b5's Stadium and Below): Towers 73,704 parts, Stadium
+  17,932, Below 23,757, place 398,551. Snapshot rows Towers 73751 / 210628252, Stadium 18050 / 131538883, Below
+  24528 / 554281029. The tower Play passed 9 of 9. Section stamps still read plan version 4ba9a42047eb (the Rust pages
+  don't bump Root.version; the turn record names a8927c925 live; open item for b4 and build.md).
+- **On main, not live:** the Fitout skeleton f5f97bf3e; the facts fix 88ca3990d (the hall outline is a grade part);
+  the 30.1 study page b6a96f5a4.
+- **Turn 3 (the move, brief 66 answer 18 at 20b405705):** MOONLIGHT's floors into GUST first. In scope: b6's step 4,
+  the full J facade, gust-sky's arrival (spawn, elevator hall, landing) in an otherwise empty ground hall. Out: the
+  gust-lobby fit-out package (a later turn), the Sky Garden (brief 67, deferred). Step 4 stays off main until turn 3
+  (the director); the test-place look (step 3) builds from b6-66-step4 plus gust-sky's building.
+- **Step 4: done, unlanded** (implementer aa235075227518e8f, finished): branch `b6-66-step4` head b3e91d754 (on
+  5392b587d; main has moved only by docs since), worktree /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b6-turn.
+  - GUST's lifts retired: both stops' lobbies, shell, pit, rows and walk; `stops::has_core_bank` is the one rule. The
+    junction storey's volume (key "Junction"), the heads, Below's landings, LobbyOpenings and the street portal stay.
+  - The house G hall's core shell: `game/ground/house_hall.rs` `HALL` (box x -18..18, z -24..24 in the study frame;
+    door on -x z -6..6; landing x -30..-18), shell outer x -20.02..20.02, z -26.02..26.02, 0 to 88 with a roof at
+    86..88, opening 0 to 10.2 (Kit FINISH_T + Plan.DOOR_H).
+  - StopVolume roles (Storey, Shell, Landing); studio/lifts takes a tower with no rows (no bank, chip or problem);
+    towers.shaft-floors passes a tower with no bank; README section 22 says GUST has no tower bank.
+  - Checks: `towers --check --facts --diff origin/main` 0 of 16 files differ, 0 blocking, 2105 passed; check.sh
+    PASS; 62 suites pass; code_quality ALL PASS.
+  - Diff for turn 3: GUST `lobby.0.0.0` changed, `lobby.2.0.0` (SkyFloor) removed; 73,704 to 73,615 parts, 2,033 to
+    2,032 elements. NEEDLE and SKY GATE are unchanged.
+  - seoul-below's fixture copy of towers.json is stale (b5's).
+- **Running helper (message by id; its report routes to the new b6):**
+  - `ae81cdd8d121f9424` (Opus implementer), worktree /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b6-fitout, branch
+    `b6-66-facade`: the J facade's skeleton behind one off switch: the Junction keep-out narrowed to the building's
+    plate (plus the upper deck band) from Kit's BuildingFrame and Plan; the warm prism (Gust html 836, is_junction_glow)
+    replaced through GameObject JunctionGlazing; an empty package game/junction/ with submodules for b7's classes;
+    TowerClearGlass as a placeholder; a show-safety test (no row of the junction lip or chamfer lines changes).
+- **Next steps:** (1) the facade skeleton's report; (2) land b6-66-facts' leftover only if still needed (the facts fix
+  is already on main at 88ca3990d, so step 4 rebases over identical hunks); (3) b7's design note
+  docs/detail-notes/66/facade-detail.md (draft d2dd0fdfe on b7-66-facade) through its judges and the user's
+  acceptance, then the facade pieces into game/junction/; (4) the TowerClearGlass Kit entry through the director for
+  the user's look (F8); (5) with gust-sky, the test-place look; (6) turn 3's land (b6-66-step4 + facade; folder check
+  from the merge base; land.sh needs the director for regenerated pages) and the moonlight-writer turn.
+- **Hand to gust-lobby when the facade design is accepted** (the director's offer; it knows the fit-out and detail
+  code): two or three junction classes, for example the court ceiling (oak beams, hidden light) and the kerb and head,
+  in game/junction/ submodules, for b6's review.
+- **Deferred (the user: wind down outside the priority):**
+  - skygate-sky's brief 67 asks (TabletPlace, glow model M with b5's Scripts row SkyGlow, the SkyGateParkPlan page
+    writer to the agreed struct, SKY GATE's SKY GARDEN stop role): branch `b6-67-park` (worktree
+    k-bbq-roblox-b6-facts) at 88ca3990d, no code; the agreed interface is under "Brief 66 step 4" below.
+  - gust-lobby's piece-batch reviews (pieces/<piece>.rs; Layer::solid and Frame::dir approved; fit-out part floor
+    Kit.Detail.COPLANAR_SET via one PartRow constructor; FitoutInputs fa4624f84 approved, lands with its package).
+- **Agreements in force:** b7's facade interface (substitution, detail_rows with its layers, show lip untouched, the
+  keep-out narrowed by b6); b7 moved the study's gate and gust SITE_* into pub `sites` modules on b7-64-detail
+  (ee86132b5) and was asked to switch game/ground/legs.rs:62's SITE_PORTAL copy (stop if its value differs).
+- **Worktrees:** b6-turn (step 4), b6-fitout (facade), b6-facts (brief 67, idle), b6-docs (this record),
+  b6-lifts and b6-study (landed, removable), b6-d1a (D1a parked). The older b6-20, b6-144-crowd, b6-cache are the
+  director's.
 
 Started 2026-11-11 by k-bbq-roblox-5c (brief 64 items 17 and 18). Offline; no test place of its own (the director
 arranges one for the look).
