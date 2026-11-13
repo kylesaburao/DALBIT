@@ -1,13 +1,14 @@
 //! The per-part keys (PartNames to TabletSeats, `seoul_rows.KEYS[3:]`, then the Rust-only Scripts), as one schema: each key's fields
 //! (`FIELDS`) with what each holds ([`Col`]: a reference, a number, a string, a boolean or an attribute value), so
-//! one encoder, decoder and remapper serve them all. A row is a list of [`Cell`]s in its key's field order.
+//! one encoder, decoder and remapper serve them all. A row is a list of [`Cell`]s in its key's field order, then, for a
+//! key with an optional tail ([`RowKey::tail`]: TabletPlaces' offset), either none of the tail's cells or all of them.
 
 use geom::Milli;
 use serde::{Deserialize, Serialize};
 
 use crate::rows::names::{
     KEY_ATTACHMENTS, KEY_BEAMS, KEY_EMITTERS, KEY_GATES, KEY_INTERIORS, KEY_LIGHTS, KEY_PART_ATTRS, KEY_PART_NAMES,
-    KEY_PART_TAGS, KEY_SCRIPTS, KEY_SIGNS, KEY_TABLET_PLACES, KEY_TABLET_SEATS,
+    KEY_PART_TAGS, KEY_SCRIPTS, KEY_SIGNS, KEY_TABLET_PLACES, KEY_TABLET_SEATS, TABLET_PLACE_COLUMNS_OFFSET,
 };
 use crate::rows::value::{AttrValue, Ref, milli};
 
@@ -168,6 +169,15 @@ const TABLET_PLACES: &[(&str, Col)] = &[
     ("name", Col::Str),
     ("tablet", Col::Bool),
 ];
+/// TabletPlaces' optional tail: the offset from its part ([`TABLET_PLACE_COLUMNS_OFFSET`]).
+const TABLET_PLACES_OFFSET: &[(&str, Col)] = &[
+    (TABLET_PLACE_COLUMNS_OFFSET[0], Col::Num),
+    (TABLET_PLACE_COLUMNS_OFFSET[1], Col::Num),
+    (TABLET_PLACE_COLUMNS_OFFSET[2], Col::Num),
+    (TABLET_PLACE_COLUMNS_OFFSET[3], Col::Num),
+    (TABLET_PLACE_COLUMNS_OFFSET[4], Col::Num),
+    (TABLET_PLACE_COLUMNS_OFFSET[5], Col::Num),
+];
 /// TabletSeats' fields.
 const TABLET_SEATS: &[(&str, Col)] = &[
     ("list", Col::Ref(Target::TabletPlace)),
@@ -241,6 +251,29 @@ impl RowKey {
         }
     }
 
+    /// Its optional tail after its fields: columns a row holds all of or none of (TabletPlaces' offset, none for the
+    /// other keys). No tail column is a reference or an attribute.
+    #[must_use]
+    pub fn tail(self) -> &'static [(&'static str, Col)] {
+        match self {
+            Self::TabletPlaces => TABLET_PLACES_OFFSET,
+            _ => &[],
+        }
+    }
+
+    /// Whether `cells` (a row's cells after its fields) is none of the tail or all of it, each of the right kind.
+    #[must_use]
+    pub fn fits_tail(self, cells: &[Cell]) -> bool {
+        cells.is_empty()
+            || (cells.len() == self.tail().len()
+                && self.tail().iter().zip(cells).all(|((_, col), cell)| match (col, cell) {
+                    (Col::Num, Cell::Num(_)) | (Col::Bool, Cell::Bool(_)) => true,
+                    (Col::Str, Cell::Str(s)) => !s.is_empty(),
+                    (Col::OptStr, Cell::Str(_)) => true,
+                    _ => false,
+                }))
+    }
+
     /// The number of encoded columns (`len(COLUMNS[key])`: an attribute value is two, its kind and one value cell, as
     /// the Python's kinds encode; a CFrame or Color3 value widens the row by [`crate::rows::attr_value_len`]).
     #[must_use]
@@ -261,10 +294,13 @@ impl RowKey {
         }
     }
 
-    /// Whether `row` has this key's shape: a cell of the right kind per field (a reference not none).
+    /// Whether `row` has this key's shape: a cell of the right kind per field (a reference not none), then its tail
+    /// whole or not at all ([`RowKey::fits_tail`]).
     #[must_use]
     pub fn fits(self, row: &[Cell]) -> bool {
-        row.len() == self.fields().len()
+        let n = self.fields().len();
+        row.len() >= n
+            && self.fits_tail(&row[n..])
             && self.fields().iter().zip(row).all(|((_, col), cell)| match (col, cell) {
                 (Col::Ref(_), Cell::Ref(r)) => !r.is_none(),
                 (Col::Num, Cell::Num(_)) | (Col::Bool, Cell::Bool(_)) | (Col::Attr, Cell::Attr(_)) => true,
@@ -292,5 +328,22 @@ mod tests {
         assert!(RowKey::PartNames.fits(&row));
         assert!(!RowKey::PartNames.fits(&[Cell::Ref(Ref::None), Cell::Str("n".into())]));
         assert!(!RowKey::PartNames.fits(&[Cell::Ref(Ref::Local(1)), Cell::Str(String::new())]));
+    }
+
+    #[test]
+    fn a_tablet_place_fits_with_its_whole_offset_or_none() {
+        let mut row = vec![
+            Cell::Ref(Ref::Local(1)),
+            Cell::Str("p".into()),
+            Cell::Str("k".into()),
+            Cell::Str("n".into()),
+            Cell::Bool(true),
+        ];
+        assert!(RowKey::TabletPlaces.fits(&row));
+        row.push(Cell::Num(Milli(0)));
+        assert!(!RowKey::TabletPlaces.fits(&row), "part of the offset");
+        row.extend((1..TABLET_PLACE_COLUMNS_OFFSET.len()).map(|_| Cell::Num(Milli(0))));
+        assert!(RowKey::TabletPlaces.fits(&row));
+        assert!(RowKey::PartNames.tail().is_empty());
     }
 }

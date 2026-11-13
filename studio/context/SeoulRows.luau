@@ -36,7 +36,8 @@
 --     as Circulation's exit signs; the font a Kit.Display key naming a family (LabelFont, at LabelFontWeight) or an
 --     Enum.Font name); Interiors (the part made Kit.Palette.Invisible and decor, then Kit.interior with the
 --     Kit.Atmosphere.Interiors entry of that name); TabletPlaces (Kit.tabletPlace on the part, at the part's own
---     CFrame: the row's part is the tablet's anchor) and TabletSeats (Kit.tabletSeat into that place's seat Folder);
+--     CFrame, or at the row's offset from it when it has one: the row's part is the place's parent, the table the
+--     food runtime reads) and TabletSeats (Kit.tabletSeat into that place's seat Folder);
 --     Gates (kit.Walls.park(leaf model, hx, hy, openYaw), then kit.Walls.swing(leaf, hx, hy, Root.z + hz, width,
 --     openYaw, {cx, cy}, carrier part, sound)).
 --   Scripts: into the row's model, its attributes (SeoulRowsRead.kitAttrs of the source's Kit table), then a clone of
@@ -360,7 +361,8 @@ local function buildFixtures(set: Set, kit: SeoulKit, parts: { BasePart }, pace:
 	local lists: { Folder } = {}
 	for i, row in set.tabletPlaces do
 		local part = parts[row.part]
-		local _, list = kit.Kit.tabletPlace(part, part.CFrame, row.place, row.key, row.name, row.tablet)
+		local at = if row.offset ~= nil then part.CFrame * row.offset else part.CFrame
+		local _, list = kit.Kit.tabletPlace(part, at, row.place, row.key, row.name, row.tablet)
 		lists[i] = list
 		pace.tick()
 	end

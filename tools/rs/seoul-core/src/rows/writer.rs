@@ -421,17 +421,41 @@ impl ElementWriter {
         self.add(RowKey::Interiors, vec![Cell::Ref(part), Cell::Str(entry)])
     }
 
-    /// `tablet_place(part, place, key, name, tablet)`: returns the TabletPlaces index a seat names.
+    /// `tablet_place(part, place, key, name, tablet)`: returns the TabletPlaces index a seat names. The place stands at
+    /// its part's own CFrame.
     pub fn tablet_place(&mut self, part: Ref, place: &str, key: &str, name: &str, tablet: bool) -> Result<u32> {
+        let row = Self::tablet_place_row(part, place, key, name, tablet)?;
+        self.add(RowKey::TabletPlaces, row)
+    }
+
+    /// [`ElementWriter::tablet_place`] standing at `offset` from its part: {x, y, z, yaw, pitch, roll} in the part's
+    /// own plan axes ([`crate::rows::names::TABLET_PLACE_COLUMNS_OFFSET`]), each on the lattice.
+    pub fn tablet_place_at(
+        &mut self,
+        part: Ref,
+        place: &str,
+        key: &str,
+        name: &str,
+        tablet: bool,
+        offset: [f64; PIVOT_LEN],
+    ) -> Result<u32> {
+        let mut row = Self::tablet_place_row(part, place, key, name, tablet)?;
+        for v in offset {
+            row.push(Cell::Num(num("tablet_place", "offset", v)?));
+        }
+        self.add(RowKey::TabletPlaces, row)
+    }
+
+    /// A TabletPlaces row's fields.
+    fn tablet_place_row(part: Ref, place: &str, key: &str, name: &str, tablet: bool) -> Result<Vec<Cell>> {
         let what = "tablet_place";
-        let row = vec![
+        Ok(vec![
             Cell::Ref(part),
             Cell::Str(text(what, "place", place)?),
             Cell::Str(text(what, "key", key)?),
             Cell::Str(text(what, "name", name)?),
             Cell::Bool(tablet),
-        ];
-        self.add(RowKey::TabletPlaces, row)
+        ])
     }
 
     /// `tablet_seat(list, seat, name)`: a local seat must be flagged as a Seat.

@@ -193,6 +193,10 @@ local Rows = table.freeze({
 	-- MODEL_COLUMNS_WORLD_PIVOT): levelOfDetail (a Strings index, NoString for none), then the world pivot's
 	-- PivotLength cells {x, y, z, yaw, pitch, roll} from worldPivot, which a row holds only with levelOfDetail before it
 	ModelTail = table.freeze({ levelOfDetail = 11, worldPivot = 12 }),
+	-- a TabletPlaces row's optional cells after Columns.TabletPlaces (seoul-core's TABLET_PLACE_COLUMNS_OFFSET): the
+	-- place's offset from its part, PivotLength cells {x, y, z, yaw, pitch, roll} in the part's own plan axes from
+	-- offset; a row without them puts the place at its part's own CFrame
+	TabletPlaceTail = table.freeze({ offset = 6 }),
 	Shape = table.freeze({ Box = "box", Wedge = "wedge", Cyl = "cyl", Ball = "ball" }),
 	-- a part's flag letters: decor (no collide, no touch), structural (Kit.structural), no shadow, a Seat
 	Flag = table.freeze({ Decor = "d", Structural = "s", NoShadow = "n", Seat = "S" }),

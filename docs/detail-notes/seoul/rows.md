@@ -54,14 +54,17 @@ the encoding "Encoding" gives (the fields below are the decoded ones). Every ind
   sign's line, (face height - 2 SIGN_MARGIN) / SIGN_LEADING, lit as the wordmark) or "exit" (Circulation's exit sign:
   its line EXIT_SIGN_TEXT / EXIT_SIGN_H of the face height, self-lit). Bilingual signs are two rows on two parts.
 - `Interiors` {part, entry}: Kit.interior zones (the part decor and transparent).
-- `TabletPlaces` {part, place, key, name, tablet} (Kit.tabletPlace at the part's own CFrame: the part is the tablet's
-  anchor) and `TabletSeats` {list, seat, name}
+- `TabletPlaces` {part, place, key, name, tablet}, then optionally {ox, oy, oz, oyaw, opitch, oroll} (Rust only:
+  `ElementWriter::tablet_place_at`; `SeoulNames.Rows.TabletPlaceTail`): Kit.tabletPlace on the part, at the part's own
+  CFrame, or with the offset at that CFrame relative to the part, in the part's own plan axes (x along sx, y along sy,
+  z up) and composed as a part is (`SeoulRowsRead.localFrame`), so a place can stand on a table's edge with the table
+  as its parent; a row is 5 cells or 11. And `TabletSeats` {list, seat, name}
   (Kit.tabletSeat), as Moonlight's bars.
 - `Scripts` {model, key} (Rust only: `ElementWriter::script(model, key)`): runtime scripts for a model, by an
   allowlisted source key. `SeoulNames.Scripts` is the one allowlist (seoul-core's `rows::names::SCRIPT_KEYS` mirrors its
   keys, and `tests/script_keys.rs` checks they agree): each key names the scripts, by name, to clone from
   ServerStorage.DalbitContext, in order, and optionally a Kit table whose values the model takes as attributes
-  (`SeoulRowsRead.kitAttrs`, the rule SkyCeiling.build uses: a number, string, boolean or Color3 as it is, an EnumItem
+  (`SeoulRowsRead.kitAttrs`: a number, string, boolean or Color3 as it is, an EnumItem
   by its Name, a list of strings joined by the table's ListSeparator). After the gates, the builder sets the
   attributes on the row's model, then parents a clone of each script into it, a Script clone enabled (the templates
   sit disabled), a ModuleScript clone as it is. A key outside the allowlist, or a script it names that isn't in the
