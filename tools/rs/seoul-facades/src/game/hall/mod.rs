@@ -77,7 +77,7 @@ use status::{Status, status};
 use table::HallTable;
 
 /// The run's hall switch: whether the towers run builds the hall (with the move's glazing on).
-pub const HALL: Switch = Switch::Off;
+pub const HALL: Switch = Switch::On;
 /// A key's `f` with no face or place.
 pub const NO_SUB: u32 = 0;
 /// The table's constant for the slab's top.
