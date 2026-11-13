@@ -3,19 +3,22 @@
 //! Every stop's `LiftLobby` is the house lift lobby (`studio/context/seoul_towers_lift.py`'s, ported by L5 in
 //! [`crate::game::park::lobby`] and shared): laid in its local frame, its lift wall across local x (G5's rule), then
 //! turned square to its tower about its footprint's middle ([`Turn`], brief 64 item 30.3), by [`lay_lobby`]; its lift
-//! row carries the same turn and pivot. The core bank's lobbies stand at one place at each of their floors with one
-//! turn, so the bank keeps one wall: in the hall at the street (`Lobby`), and in GUST's junction storey (inside its warm
-//! prism, lowered hollow; on block 2's soffit at 2,001, under the junction's roof at 2,092) and NEEDLE's first crown
-//! tier (on its stone at 3,010) as `SkyFloor`. SKY GATE's sky floor is the park's lift lobby (L5's), so its core bank's
-//! `Lobby` takes the park lobby's place and turn; its legs' banks are [`super::legs`]'. Where the stop's floor is the
-//! study's, the lobby's rows stop at it.
+//! row carries the same turn and pivot. A tower's core bank ([`has_core_bank`]: NEEDLE's and SKY GATE's; GUST's way up
+//! is the house's lifts, [`super::house_hall`]) stands at one place at each of its floors with one turn, so the bank
+//! keeps one wall: in the hall at the street (`Lobby`), and in NEEDLE's first crown tier (on its stone at 3,010) as
+//! `SkyFloor`. SKY GATE's sky floor is the park's lift lobby (L5's), so its core bank's `Lobby` takes the park lobby's
+//! place and turn; its legs' banks are [`super::legs`]'. Where the stop's floor is the study's, the lobby's rows stop
+//! at it. GUST's junction storey (block 2's soffit at 2,001 to the junction's roof at 2,092) holds no stop: it is
+//! reserved for MOONLIGHT's building (inside its warm prism, lowered hollow).
 //!
-//! The core bank's sky stops and its street lobby stand in a core shell of the house's core walls round the lobby, open
-//! at its mouth, turned with it ([`core`], the park's [`Shell::round`]): a sky stop's from its floor to its storey's
-//! head, the street lobby's from the hall's floor to its ceiling, the collar's slab; each in its floor's Model (`SkyFloor`,
-//! `Lobby`: the core's model path `Lobby.Core` names its element, whose rows `run::floors` merges into `Lobby`).
+//! The core bank's sky stop and its street lobby stand in a core shell of the house's core walls round the lobby, open
+//! at its mouth, turned with it ([`core`], the park's [`Shell::round`]): the sky stop's from its floor to its storey's
+//! head, the street lobby's from the hall's floor to its ceiling, the collar's slab; each in its floor's Model
+//! (`SkyFloor`, `Lobby`: the core's model path `Lobby.Core` names its element, whose rows `run::floors` merges into
+//! `Lobby`).
 //!
-//! Each stop reserves its volume ([`StopVolume`]): the lit rooms behind a stop's glass keep out of it.
+//! Each stop reserves its volume ([`StopVolume`]): the lit rooms behind a stop's glass keep out of it; so does GUST's
+//! junction storey, the building's ([`JUNCTION`]).
 
 use geom::{Vec2, Vec3};
 use seoul_core::facts::tower_key::TowerKey;
@@ -43,6 +46,8 @@ const PATH_SEP: &str = ".";
 pub const LOBBY: &str = "Lobby";
 /// The core bank's sky stop.
 pub const SKY_FLOOR: &str = "SkyFloor";
+/// The key of GUST's junction storey's reserved volume: MOONLIGHT's building's, no stop's.
+pub const JUNCTION: &str = "Junction";
 /// A stop's element: `towers.<tower>.lobby.<b>.<f>.0`, the core's sky stop at [`B_SKY`], its lift hall at [`F_LIFT`].
 pub(crate) const B_SKY: u32 = 2;
 pub(crate) const F_SHELL: u32 = 0;
@@ -59,11 +64,11 @@ const CROWN_HEAD: f64 = 3066.0;
 /// The html line of NEEDLE's crown glass, the study piece its core stop stands in.
 const SITE_CROWN: u32 = 1000;
 /// Why GUST's junction prism is lowered hollow.
-const JUNCTION_WHY: &str = "GUST's sky stop's lift hall stands inside the junction storey: its warm prism (html line 609) is lowered as its side faces, the glow surface, and nothing solid fills the storey";
+const JUNCTION_WHY: &str = "MOONLIGHT's building stands inside GUST's junction storey: its warm prism (html line 609) is lowered as its side faces, the glow surface, and nothing solid fills the storey";
 /// The walk from a stop's lift out onto its floor.
 const WALK_STOP: &str = "a sky stop's lift to its floor";
 /// Why a stop can't be laid.
-const NO_JUNCTION: &str = "GUST's study has no junction storey prism for its sky stop";
+const NO_JUNCTION: &str = "GUST's study has no junction storey prism";
 const NO_PARK_LOBBY: &str = "SKY GATE's park has no lift lobby for its core bank";
 /// A stop that isn't its bank's lowest, or whose shafts a floor runs under, has no pit.
 pub(crate) const NO_PIT: f64 = 0.0;
@@ -336,6 +341,12 @@ pub(crate) fn row(ctx: &Ctx, stop: Stop<'_>, laid: &Laid) -> LiftRow {
     }
 }
 
+/// Whether `tower` has a core bank: GUST's way up is the house's six lifts (brief 66, the user's answer 10: "Retire
+/// it"), whose G elevator hall stands in its ground hall ([`super::house_hall`]).
+pub(crate) fn has_core_bank(tower: TowerKey) -> bool {
+    tower != TowerKey::Gust
+}
+
 /// The core bank's place ([`Place`]). SKY GATE's is its park lobby's (L5's), so the bank keeps one wall, turn and
 /// pivot; GUST's and NEEDLE's is the tower's axis, opening toward the street entrance, turned square to the tower.
 pub(crate) fn core_place(ctx: &Ctx, entrance: Vec2) -> Result<Place> {
@@ -358,11 +369,11 @@ pub(crate) fn core_place(ctx: &Ctx, entrance: Vec2) -> Result<Place> {
     })
 }
 
-/// The core's sky stop: its level, head over it, floor outline (plan), the html line it stands in, and the study prism
+/// A tower's sky storey: its level, head over it, floor outline (plan), the html line it stands in, and the study prism
 /// it stands in that is lowered hollow (GUST's junction storey, [`is_junction_glow`]).
 type Sky = (f64, f64, Vec<Vec2>, u32, Option<PieceTag>);
 
-/// The core's sky stop ([`Sky`]), if the tower's core has one.
+/// The tower's sky storey ([`Sky`]), if it has one: GUST's junction storey, NEEDLE's first crown tier.
 fn sky(ctx: &Ctx) -> Result<Option<Sky>> {
     let plan = |pts: &[[f64; 2]]| geo::ccw(pts.iter().map(|p| plan2(ctx.place, *p)).collect());
     match ctx.tower {
@@ -393,12 +404,42 @@ fn sky(ctx: &Ctx) -> Result<Option<Sky>> {
     }
 }
 
-/// Builds the core's sky stop (GUST, NEEDLE) at the core bank's place, its core shell to the storey's head, its lift
-/// row, volume and walk.
+/// Builds the tower's sky storey: its reserved volume, the walks' walls round its floor and its floor, and the study
+/// prism lowered hollow for it; on a tower with a core bank, the bank's sky stop at the bank's place, its core shell to
+/// the storey's head, its lift row and walk.
 pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, place: Place, storey: &StoreyRule) -> Result<()> {
     let Some((z, head, poly, site, hollow)) = sky(ctx)? else {
         return Ok(());
     };
+    let bank = has_core_bank(ctx.tower);
+    if bank {
+        stop(ctx, acc, place, storey, (z, head, site))?;
+    }
+    // The storey's glazing round its floor, as the walks' walls.
+    for i in 0..poly.len() {
+        acc.g.walls.push(StudyWall {
+            at: [poly[i], poly[(i + 1) % poly.len()]],
+            z: [z, z + head],
+        });
+    }
+    acc.g.stops.push(StopVolume {
+        floor: if bank { SKY_FLOOR } else { JUNCTION },
+        poly: poly.clone(),
+        z: [z, z + head],
+    });
+    acc.g.floors.push(StudyFloor { poly, z });
+    if let Some(study) = hollow {
+        acc.g.changes.push(StudyChange::Hollow {
+            study,
+            why: JUNCTION_WHY,
+        });
+    }
+    Ok(())
+}
+
+/// The core bank's sky stop at `place`, on the storey at `z` with `head` over it (its rows' sources at the study's
+/// html line `site`): its lobby, its core shell to the storey's head, its walk and its lift row.
+fn stop(ctx: &Ctx, acc: &mut Acc, place: Place, storey: &StoreyRule, (z, head, site): (f64, f64, u32)) -> Result<()> {
     let stop = Stop {
         floor: SKY_FLOOR,
         wall: None,
@@ -418,25 +459,6 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, place: Place, storey: &StoreyRule)
         to: (laid.mouth() + laid.out() * AISLE).at_z(z),
         width: AISLE,
     });
-    // The storey's glazing round its floor, as the walks' walls.
-    for i in 0..poly.len() {
-        acc.g.walls.push(StudyWall {
-            at: [poly[i], poly[(i + 1) % poly.len()]],
-            z: [z, z + head],
-        });
-    }
-    acc.g.stops.push(StopVolume {
-        floor: SKY_FLOOR,
-        poly: poly.clone(),
-        z: [z, z + head],
-    });
-    acc.g.floors.push(StudyFloor { poly, z });
     acc.g.lifts.push(row(ctx, stop, &laid));
-    if let Some(study) = hollow {
-        acc.g.changes.push(StudyChange::Hollow {
-            study,
-            why: JUNCTION_WHY,
-        });
-    }
     Ok(())
 }

@@ -133,6 +133,8 @@ pub struct LobbyValues {
     pub lobby_h: f64,
     /// Plan.DOOR_H.
     pub door_h: f64,
+    /// Kit.Detail.FINISH_T: a floor finish's thickness on its slab (the house's lift lobby floor's).
+    pub finish_t: f64,
     /// Kit.Detail.LOBBY_CEILING_T (`CAR_SLAB`).
     pub car_slab: f64,
     /// Kit.Detail.LEAF_T.

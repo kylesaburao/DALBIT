@@ -95,7 +95,8 @@ fn the_places_are_read_from_the_towers_pages() {
 fn every_lift_path_resolves_to_a_lift_lobby_model() {
     for tower in TowerKey::ALL {
         let g = ground(tower);
-        assert!(!g.lifts.is_empty(), "{tower:?}");
+        // GUST's way up is the house's lifts: it has no bank of its own (brief 66 step 4).
+        assert_eq!(g.lifts.is_empty(), tower == TowerKey::Gust, "{tower:?}");
         for row in &g.lifts {
             let found = g.models.iter().any(|(id, path)| {
                 path.last() == Some(&M_LIFT)
@@ -688,6 +689,11 @@ fn each_rows_local_fields_are_todays() {
     for tower in TowerKey::ALL {
         let (b, g) = &towers()[&tower];
         let was = today()[tower.key()]["stops"].as_array().unwrap();
+        // GUST's bank retired (brief 66 step 4): its rows are gone, the others' are today's.
+        if tower == TowerKey::Gust {
+            assert!(g.lifts.is_empty(), "GUST has no bank");
+            continue;
+        }
         assert_eq!(was.len(), g.lifts.len(), "{tower:?}");
         for r in &g.lifts {
             let s = &r.stop;
@@ -838,15 +844,16 @@ fn a_turned_rows_points_land_on_its_parts() {
 }
 
 /// Each core bank stop stands in its core shell, turned with it: the street lobby's (`Lobby.Core`) from the hall's
-/// floor to its ceiling, GUST's and NEEDLE's sky stops' (in `SkyFloor`) from the floor to the storey's head; the shell's
-/// plan outline holds the lobby, and the hall's mouth is open.
+/// floor to its ceiling, NEEDLE's sky stop's (in `SkyFloor`) from the floor to the storey's head; the shell's plan
+/// outline holds the lobby, and the hall's mouth is open. GUST has no core bank (its shell is the house hall's,
+/// `game_house_hall.rs`).
 #[test]
 fn each_core_bank_stop_stands_in_its_shell() {
     let v = game_park_support::values().lobby;
-    for tower in TowerKey::ALL {
+    for tower in [TowerKey::Needle, TowerKey::SkyGate] {
         let g = ground(tower);
         let mut stops = vec![("Lobby", &CORE_MODEL[..], [0.0, HALL_CEILING])];
-        if tower != TowerKey::SkyGate {
+        if tower == TowerKey::Needle {
             let head = g.stops.iter().find(|s| s.floor == "SkyFloor").unwrap().z;
             stops.push(("SkyFloor", &SKY_MODEL[..], head));
         }
@@ -983,6 +990,10 @@ fn a_bank_in_two_frames_is_refused() {
                 LiftFact::of(names, &r.stop, &heights).unwrap()
             })
             .collect();
+        // GUST has no bank (brief 66 step 4).
+        if facts.is_empty() {
+            continue;
+        }
         check_banks(&facts).unwrap();
         let mut turned = facts.clone();
         let last = turned.len() - 1;
@@ -1276,7 +1287,12 @@ fn each_service_lift_landing_is_closed_by_leaves_the_runtime_slides() {
 #[test]
 fn the_street_lobbys_shafts_stand_on_their_pit() {
     let v = game_park_support::values().lobby;
-    for tower in TowerKey::ALL {
+    // GUST has no street lobby, so no pit (brief 66 step 4).
+    assert!(
+        ground(TowerKey::Gust).out.rows.values().flatten().all(|r| !is_pit(r)),
+        "GUST has a pit"
+    );
+    for tower in [TowerKey::Needle, TowerKey::SkyGate] {
         let g = ground(tower);
         let id = ElementId::new(tower, ElementKind::Lobby, HALL, HALL_LIFT, 0);
         let pits: Vec<_> = g.out.rows[&id].iter().filter(|r| is_pit(r)).collect();

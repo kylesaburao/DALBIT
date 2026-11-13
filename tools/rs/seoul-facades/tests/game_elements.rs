@@ -507,13 +507,13 @@ fn the_container_is_assembled_before_its_elements() {
     for tower in TowerKey::ALL {
         let container = ElementId::container(tower).rows_id(ROWS_SECTION, ROWS_KIND).unwrap();
         let mut w = ElementWriter::new(container.clone());
-        write_models(&mut w, &Slot::container(tower), Ref::None).unwrap();
+        write_models(&mut w, &Slot::container(tower), Ref::None, false).unwrap();
         let mut elements = vec![w.finish()];
         // A band sorts before the old `container` kind and a slice after it; both must follow their container.
         for kind in [ElementKind::Band, ElementKind::Slice] {
             let id = ElementId::new(tower, kind, 0, 1, 2);
             let mut w = ElementWriter::new(id.rows_id(ROWS_SECTION, ROWS_KIND).unwrap());
-            write_models(&mut w, &Slot::of_id(&id), Ref::Foreign(container.clone(), 1)).unwrap();
+            write_models(&mut w, &Slot::of_id(&id), Ref::Foreign(container.clone(), 1), false).unwrap();
             elements.push(w.finish());
         }
         elements.reverse();
@@ -527,7 +527,7 @@ fn every_models_parent_is_an_earlier_row() {
     for tower in TowerKey::ALL {
         let container = ElementId::container(tower).rows_id(ROWS_SECTION, ROWS_KIND).unwrap();
         let mut w = ElementWriter::new(container.clone());
-        write_models(&mut w, &Slot::container(tower), Ref::None).unwrap();
+        write_models(&mut w, &Slot::container(tower), Ref::None, false).unwrap();
         let mut elements = vec![w.finish()];
         // One element of every kind, the fit-out's among them.
         let fitout = Stop::SkyFloor.element(tower, 0, 0);
@@ -537,7 +537,7 @@ fn every_models_parent_is_an_earlier_row() {
         for id in ids {
             let mut w = ElementWriter::new(id.rows_id(ROWS_SECTION, ROWS_KIND).unwrap());
             let slot = Slot::of_id(&id);
-            write_models(&mut w, &slot, Ref::Foreign(container.clone(), 1)).unwrap();
+            write_models(&mut w, &slot, Ref::Foreign(container.clone(), 1), true).unwrap();
             let name = model_name(&slot).unwrap();
             assert!(
                 !name.contains(FORBIDDEN) && !name.starts_with(FORBIDDEN_FIRST),
@@ -607,7 +607,7 @@ fn the_lift_stops_paths_resolve() {
     for tower in TowerKey::ALL {
         let container_id = ElementId::container(tower).rows_id(ROWS_SECTION, ROWS_KIND).unwrap();
         let mut w = ElementWriter::new(container_id.clone());
-        let c = write_models(&mut w, &Slot::container(tower), Ref::None).unwrap();
+        let c = write_models(&mut w, &Slot::container(tower), Ref::None, false).unwrap();
         assert_eq!(c.element, Ref::Local(1));
         assert!(c.unwritten.is_empty());
         assert_eq!(w.rows().models[0].stream, Stream::Nonatomic);
@@ -620,7 +620,16 @@ fn the_lift_stops_paths_resolve() {
                 .rows_id(ROWS_SECTION, ROWS_KIND)
                 .unwrap();
             let mut w = ElementWriter::new(id.clone());
-            let lobby = write_models(&mut w, &floor.slot(tower), Ref::Foreign(container_id.clone(), 1)).unwrap();
+            let mut bare = ElementWriter::new(id.clone());
+            let none = write_models(
+                &mut bare,
+                &floor.slot(tower),
+                Ref::Foreign(container_id.clone(), 1),
+                false,
+            )
+            .unwrap();
+            assert_eq!(none.lift_lobby, None, "{floor}: a LiftLobby with no lift");
+            let lobby = write_models(&mut w, &floor.slot(tower), Ref::Foreign(container_id.clone(), 1), true).unwrap();
             assert!(lobby.unwritten.is_empty());
             assert_eq!(lobby.heads.is_some(), *floor == Floor::Lobby);
             elements.insert(id.as_str().to_owned(), models(&w));
