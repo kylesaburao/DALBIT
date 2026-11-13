@@ -211,6 +211,12 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
   builder's call by the 5s rule (the user: "Please stop also asking for
   roblox part lock, that's trivial"), recorded in DECISIONS. Details in
   [gates.md](gates.md).
+- **Designed joins and grafts** (the user, 2026-11-13, brief 66 21.28: "Make corrections to joined floor parts which
+  are currently not handled to connect"; balconies that "look like forced additions rather than natural integration to
+  the gust facade"): a design resolves every join it draws (angled meets mitred, crossings as one designed piece, ends
+  stopping at a border or kerb, borders closed), and an addition to an existing or accepted piece follows that piece's
+  own grid and language (openings on its bay lines, guards and rails carried by its members). Every Fable design's
+  judge round checks both.
 - **Joints and z-fighting:** the "Joints" and "No z-fighting" process rules
   in [`BUILDER.md`](../BUILDER.md). The gate is in [gates.md](gates.md).
 
