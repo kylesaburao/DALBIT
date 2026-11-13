@@ -8,7 +8,7 @@ file at each step end and before the director stops or compacts. The lifts, sky 
 
 ## Live state (2026-11-12, handover: the user replaced b5 for context size; the next b5 starts here)
 - **2026-11-13 (the next b5, brief 66 answer 25):** the post-move pass gave b5 one item, the kit general loop case:
-  option A landed (b5r-66-kitloop2; see "Open"), B and replay narrowing parked. b5's word on the MOONLIGHT turn 3 backups
+  option A landed (main 2f7f0ad75; see "Open"), B and replay narrowing parked. b5's word on the MOONLIGHT turn 3 backups
   (SeoulGraft_turn3_Towers, Building_turn3): delete them at the next released MOONLIGHT turn (the gates passed and the
   user saved; main before the move, 063b463f4, holds both sources). The rest of b5's queue (Stage B, the Scripts row, PR2, P14b) waits
   for the director.
@@ -29,7 +29,13 @@ file at each step end and before the director stops or compacts. The lifts, sky 
   and held inputs read the Python page fixture (tests/fixtures/stage_a). Waits on: the usage reset and gust-sky's writer
   turn, then code_quality and land.sh (regenerated page: the director), a TestPlace2 look (the director shows the user
   NEEDLE's court and the Concrete east ground), and a MOONLIGHT turn.
-- **Brief 67's `Scripts` row table, unlanded:** `b5r-67-scripts` 3dcbc6984 (worktree `../k-bbq-roblox-b5r-scripts`;
+- **Moved to b6's turn-B branch (the director, 2026-11-13, option (a)):** b6 cherry-picks `b5r-67-scripts` 3dcbc6984
+  after turn A is live, drops its SkyCeiling.luau hunk (turn A deletes the file) and carries the build mock's typeof
+  ("EnumItem") fix; b5's word covers its seoul-core and SeoulRows* changes as they stand. Also on b6's `b6-67-hooks`
+  with b5's word (dabcb5c23, rides turn B): TabletPlaces rows take six optional part-relative cells {ox, oy, oz, oyaw,
+  opitch, oroll} (`TABLET_PLACE_COLUMNS_OFFSET`, `ElementWriter::tablet_place_at`, `SeoulRowsRead.localFrame`; a row
+  without them unchanged), and SeoulRowsRead's and rows.md's SkyCeiling.build citations repointed. b6 sends the main sha.
+- **Brief 67's `Scripts` row table (now b6's to land, above):** `b5r-67-scripts` 3dcbc6984 (worktree `../k-bbq-roblox-b5r-scripts`;
   report in this file's history: the API below). seoul-core `RowKey::Scripts` {model ref, key}, `ElementWriter::script`
   (keys only from `SCRIPT_KEYS`, tested against the Luau allowlist), committed pages unchanged; the one allowlist
   `SeoulNames.Scripts.SkyGlow = { scripts = { "SkyCeilingQueue", "SkyCeilingGlow" }, kit = "SkyArt" }`; SeoulRows clones
@@ -242,7 +248,7 @@ if still used. The graph's expected diff covers "committed pages equal generator
 - kit, parked until a consumer needs a value it would free (the director, 2026-11-13): option B, the stored/changed
   split (`ArgUse` per argument: `table.insert`'s list changed, its value stored; a value assigned into a field or a
   Dynamic target stored, into a traced local still changed), and narrowing the replays. Option A is its base and is
-  live (b5r-66-kitloop2): a trace re-walks to a fixpoint, and a write or call through an unknown value reaches entries,
+  live (main 2f7f0ad75): a trace re-walks to a fixpoint, and a write or call through an unknown value reaches entries,
   table taints, overwritten values and loop taints (`tests/rewalk.rs`, the holes P1 to P5 among them). Its cost: 281
   Kit paths in UI blocks (MoonPanel, Sound, Food, Atmosphere.Panel, Celeb; mostly the Celeb prompt-key loop near
   Kit.luau 17281) read NotStatic and 543 fingerprints of NotStatic paths changed, none read by a consumer crate; the
