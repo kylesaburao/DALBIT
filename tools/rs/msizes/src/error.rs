@@ -51,6 +51,13 @@ pub enum Error {
     OutsideRoots(String),
     /// A disk TSV path that doesn't end in [`crate::tsv::EXTENSION`].
     OutPath(String),
+    /// A snippet page outside the disk TSV's pages.
+    Page {
+        /// The page asked for.
+        page: usize,
+        /// The last page.
+        pages: usize,
+    },
 }
 
 impl Error {
@@ -91,6 +98,7 @@ impl fmt::Display for Error {
                     "place row {path} is under none of the disk TSV's roots: rerun the snippet with them"
                 )
             }
+            Self::Page { page, pages } => write!(f, "page {page} is past the last page, {pages}"),
             Self::OutPath(path) => write!(f, "--out {path}: must end in {}", crate::tsv::EXTENSION),
         }
     }

@@ -134,3 +134,67 @@ fn binary_exit_codes() {
 
     assert_eq!(run(&[compare]).0, Some(2));
 }
+
+#[test]
+fn compare_joins_pages() {
+    let compare = Path::new("compare");
+    let disk_text = "#root\tA\nA.X\tScript\t1\tx.server.luau\nA.Y\tScript\t2\ty.server.luau\n";
+    let (disk, page1) = files("bin-pages", disk_text, "# 2 rows\nA.X\tScript\t1\n");
+    let page2 = disk.with_file_name("page2.tsv");
+    fs::write(&page2, "# 2 rows\nA.Y\tScript\t2\n").unwrap();
+    assert_eq!(run(&[compare, &disk, &page1, &page2]).0, Some(0));
+
+    // One page alone: its total says 2 rows, the file holds 1.
+    let (code, _, err) = run(&[compare, &disk, &page1]);
+    assert_eq!(code, Some(3));
+    assert!(err.contains("the page says 2 rows, the files hold 1"), "{err}");
+
+    // A full name in two pages is a duplicate (pages without total lines, which would disagree with the rows).
+    fs::write(&page1, "A.X\tScript\t1\n").unwrap();
+    fs::write(&page2, "A.Y\tScript\t2\n").unwrap();
+    let again = disk.with_file_name("page3.tsv");
+    fs::write(&again, "A.X\tScript\t1\n").unwrap();
+    let (code, out, _) = run(&[compare, &disk, &page1, &page2, &again]);
+    assert_eq!(code, Some(1));
+    assert!(
+        out.contains("duplicate A.X: disk Script 1 (x.server.luau); place Script 1, Script 1"),
+        "{out}"
+    );
+    assert!(
+        out.ends_with("sizes: 1 differ of 2 (0 differ, 0 missing, 1 duplicate, 0 unmapped)\n"),
+        "{out}"
+    );
+}
+
+#[test]
+fn snippet_prints_the_pages() {
+    let (disk, _) = files(
+        "bin-snippet",
+        "#root\tA\n#root\tB.C\nA.X\tScript\t1\tx.luau\nA.Y\tScript\t2\ty.luau\nA.Z\tScript\t2\tz.luau\n",
+        "",
+    );
+    let (code, out, _) = run(&[
+        Path::new("snippet"),
+        &disk,
+        Path::new("--page"),
+        Path::new("2"),
+        Path::new("--page-size"),
+        Path::new("2"),
+    ]);
+    assert_eq!(code, Some(0));
+    assert!(out.starts_with("-- page 2 of 2 "), "{out}");
+    assert!(out.contains("local ROOTS = { \"A\", \"B.C\" }"), "{out}");
+    assert!(out.contains("local FROM, COUNT = 3, 2"), "{out}");
+    assert_eq!(
+        run(&[
+            Path::new("snippet"),
+            &disk,
+            Path::new("--page"),
+            Path::new("3"),
+            Path::new("--page-size"),
+            Path::new("2")
+        ])
+        .0,
+        Some(3)
+    );
+}

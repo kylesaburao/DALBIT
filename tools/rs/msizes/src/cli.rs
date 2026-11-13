@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 
+use crate::snippet::{DEFAULT_PAGE_SIZE, FIRST_PAGE};
+
 /// The help text; [`PROJECT_FIELD`] stands for [`DEFAULT_PROJECT`] ([`usage`]).
 const USAGE: &str = "\
 msizes: the Source-size and duplicate check (tools/rs/README.md \"msizes\"; docs/ops/rojo.md \"Rojo quirks\").
@@ -10,28 +12,40 @@ usage:
   msizes disk [--project <file>] --out <disk.tsv> [<checkout>]
       Run a one-shot `rojo sourcemap <file>` in <checkout> (default: the current folder; <file> default {project},
       testplace.project.json for a test place) and write one row per script Rojo maps: full name, class, Source size
-      in bytes, served file. Prints the TSV's path, the roots for the place snippet, the place TSV's path and the
-      compare command.
-  msizes compare <disk.tsv> <place.tsv>
-      Compare with the place's rows (a Sonnet general-purpose helper's snippet): size or class differences, scripts missing in the
-      place, full names more often in the place than on disk, unmapped copies, the folders to probe, then one verdict
-      line. Exits 0 when all match, 1 when any differ.
+      in bytes, served file. Prints the TSV's path, the snippet command, the place TSV's path and the compare command.
+  msizes snippet <disk.tsv> [--page N] [--page-size S]
+      Print the place snippet for execute_luau: ROOTS from the disk TSV's #root lines, page N (default 1) of the
+      sorted rows, S rows a page (default {size}). Its first line is a comment with the page count.
+  msizes compare <disk.tsv> <place.tsv>...
+      Compare with the place's rows (the snippet's pages, saved one after another in one or more files, joined as one
+      set): size or class differences, scripts missing in the place, full names more often in the place than on disk,
+      unmapped copies, the folders to probe, then one verdict line. Exits 0 when all match, 1 when any differ.
   msizes --help
       This text.
 Exit 2 is a bad command line, 3 a file or rojo that couldn't be read or run.
 ";
 /// Where [`USAGE`] names the default project file.
 const PROJECT_FIELD: &str = "{project}";
+/// Where [`USAGE`] names the default page size.
+const SIZE_FIELD: &str = "{size}";
 
 /// The help text.
 pub fn usage() -> String {
-    USAGE.replace(PROJECT_FIELD, DEFAULT_PROJECT)
+    USAGE
+        .replace(PROJECT_FIELD, DEFAULT_PROJECT)
+        .replace(SIZE_FIELD, &DEFAULT_PAGE_SIZE.to_string())
 }
 
 /// The project file when `--project` is not given: the main checkout's.
 pub const DEFAULT_PROJECT: &str = "default.project.json";
 /// The disk command.
 pub const DISK: &str = "disk";
+/// The snippet command.
+pub const SNIPPET: &str = "snippet";
+/// Names the snippet page.
+pub const PAGE: &str = "--page";
+/// Names the snippet's rows per page.
+pub const PAGE_SIZE: &str = "--page-size";
 /// The compare command.
 pub const COMPARE: &str = "compare";
 /// Names the project file.
@@ -57,13 +71,46 @@ pub enum Action {
         /// The checkout; `None` is the current folder.
         checkout: Option<PathBuf>,
     },
+    /// The place snippet.
+    Snippet {
+        /// The disk TSV.
+        disk: PathBuf,
+        /// The page, from 1.
+        page: usize,
+        /// Rows per page.
+        page_size: usize,
+    },
     /// The comparison.
     Compare {
         /// The disk TSV.
         disk: PathBuf,
-        /// The place TSV.
-        place: PathBuf,
+        /// The place TSV files, the snippet's pages.
+        places: Vec<PathBuf>,
     },
+}
+
+fn parse_snippet(args: &[String]) -> Result<Action, String> {
+    let mut page = FIRST_PAGE;
+    let mut page_size = DEFAULT_PAGE_SIZE;
+    let mut disk = None;
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        let mut number = |flag: &str| {
+            rest.next()
+                .and_then(|text| text.parse::<usize>().ok())
+                .filter(|number| *number >= 1)
+                .ok_or_else(|| format!("{flag} needs a whole number from 1"))
+        };
+        match arg.as_str() {
+            PAGE => page = number(PAGE)?,
+            PAGE_SIZE => page_size = number(PAGE_SIZE)?,
+            flag if flag.starts_with(FLAG_PREFIX) => return Err(format!("unknown flag {flag:?}")),
+            path if disk.is_none() => disk = Some(PathBuf::from(path)),
+            extra => return Err(format!("unexpected argument {extra:?}")),
+        }
+    }
+    let disk = disk.ok_or_else(|| format!("{SNIPPET} needs <disk.tsv>"))?;
+    Ok(Action::Snippet { disk, page, page_size })
 }
 
 fn parse_disk(args: &[String]) -> Result<Action, String> {
@@ -93,11 +140,12 @@ pub fn parse(args: &[String]) -> Result<Action, String> {
     match (command.as_str(), rest) {
         (name, []) if HELP.contains(&name) => Ok(Action::Help),
         (DISK, rest) => parse_disk(rest),
-        (COMPARE, [disk, place]) => Ok(Action::Compare {
+        (SNIPPET, rest) => parse_snippet(rest),
+        (COMPARE, [disk, places @ ..]) if !places.is_empty() => Ok(Action::Compare {
             disk: PathBuf::from(disk),
-            place: PathBuf::from(place),
+            places: places.iter().map(PathBuf::from).collect(),
         }),
-        (COMPARE, _) => Err(format!("{COMPARE} needs <disk.tsv> <place.tsv>")),
+        (COMPARE, _) => Err(format!("{COMPARE} needs <disk.tsv> <place.tsv>...")),
         _ => Err(format!("unexpected arguments {args:?}")),
     }
 }
@@ -139,6 +187,32 @@ mod tests {
         assert!(parse(&args(&["disk", "--out"])).is_err());
         assert!(parse(&args(&["disk", "--out", "d.tsv", "a", "b"])).is_err());
         assert!(parse(&args(&["compare", "a"])).is_err());
+        assert_eq!(
+            parse(&args(&["compare", "d", "p1", "p2"])),
+            Ok(Action::Compare {
+                disk: PathBuf::from("d"),
+                places: vec![PathBuf::from("p1"), PathBuf::from("p2")],
+            })
+        );
+        assert_eq!(
+            parse(&args(&["snippet", "d.tsv"])),
+            Ok(Action::Snippet {
+                disk: PathBuf::from("d.tsv"),
+                page: 1,
+                page_size: DEFAULT_PAGE_SIZE,
+            })
+        );
+        assert_eq!(
+            parse(&args(&["snippet", "--page", "3", "d.tsv", "--page-size", "50"])),
+            Ok(Action::Snippet {
+                disk: PathBuf::from("d.tsv"),
+                page: 3,
+                page_size: 50,
+            })
+        );
+        assert!(parse(&args(&["snippet"])).is_err());
+        assert!(parse(&args(&["snippet", "d.tsv", "--page", "0"])).is_err());
+        assert!(parse(&args(&["snippet", "d.tsv", "--page-size"])).is_err());
         assert!(usage().contains(DEFAULT_PROJECT));
     }
 }
