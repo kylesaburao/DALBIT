@@ -172,6 +172,27 @@ function WorkPropsRules.cookSeconds(dish: string?, menu: { [string]: string }, f
 	return if spec ~= nil then spec.cook else nil
 end
 
+-- each kitchen class's representative menu item: the first key, sorted, whose menu class (classOf) maps to that kitchen
+-- class by kitchenClass (Kit.Food.Table.KitchenClass); an NPC party's ticket carries a kitchen class, not an item
+function WorkPropsRules.representatives(
+	classOf: { [string]: string },
+	kitchenClass: { [string]: string }
+): { [string]: string }
+	local keys = {}
+	for key in classOf do
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	local out: { [string]: string } = {}
+	for _, key in keys do
+		local kitchen = kitchenClass[classOf[key]]
+		if kitchen ~= nil and out[kitchen] == nil then
+			out[kitchen] = key
+		end
+	end
+	return out
+end
+
 function WorkPropsRules.stage(method: string, i: number, work: WorkConfig.Config): (string?, string?)
 	local m = work.Cook.Methods[method]
 	local step = if m ~= nil then m.steps[math.max(i, 1)] else nil

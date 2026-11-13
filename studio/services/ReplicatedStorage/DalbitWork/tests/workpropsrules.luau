@@ -314,6 +314,15 @@ test("cook seconds and dish words", function()
 	eq(R.dishWord("Nope", ctx.names, W), nil, "nothing for an unknown key")
 end)
 
+test("an NPC class ticket's dish resolves to a menu item of its kitchen class", function()
+	local kc = Kit.Food.Table.KitchenClass
+	local classOf = { Zeta = "MeatThin", Alpha = "MeatThin", Soup = "Stew" }
+	local reps = R.representatives(classOf, kc)
+	eq(reps[kc.MeatThin], "Alpha", "the first key by sort")
+	eq(reps[kc.Stew], "Soup", "a lone item")
+	eq(reps[kc.Drink], nil, "a class with no menu item stays unresolved")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("workpropsrules tests failed: " .. table.concat(failed, "; "))
