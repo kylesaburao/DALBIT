@@ -641,7 +641,7 @@ end
 
 -- fails when a Life guest on a U's inner seat, slid out to its end, steps off to the approach stored as it sat (one
 -- inside the U, the guest's own seat's when it was set onto it): that point lies on the booth's navmesh island, so its
--- next walk finds no path out (TestPlace2: Dahye NoPath at plan 194.2,88.0)
+-- next walk finds no path out (as TestPlace2 showed for a club dancer, below)
 test("leaveTo: a Life guest slid out of a U's inner seat steps off to the end seat's opening, not inside", function()
 	local bench, inside = leaving(7)
 	eq(bench.from, 6, "the west arm's inner seat is taken from the west end")
@@ -653,6 +653,19 @@ test("leaveTo: a Life guest slid out of a U's inner seat steps off to the end se
 	eq(SeatGroups.leaveTo(bench, true, bench.points[2]), bench.points[2], "an end approach it walked up to is kept")
 	eq(SeatGroups.leaveTo(bench, false, inside), inside, "no slide: where it sat from")
 	eq(SeatGroups.leaveTo(nil, false, inside), inside, "a plain seat: where it sat from")
+end)
+
+-- fails when a club dancer placed on a U's inner seat (ClubLifeSpawn.seatAt keeps that seat's own first approach, inside
+-- the U), or one holding no approach, slid out to its end, steps off inside the booth or not at all: ClubLifeDancer.sit
+-- then walks it from the booth's navmesh island to a dancing spot and finds no path (TestPlace2, VipBooth_190: "Dahye
+-- NoPath at plan 194.2,88.0", then "set onto a dancing spot: NoPath")
+test("leaveTo: a club dancer placed on a U's inner seat, slid out, steps off to the end seat's opening", function()
+	local bench, inside = leaving(4)
+	eq(bench.from, 6, "the back's east seat is taken from its own group's end, the west arm's")
+	eq(SeatGroups.leaveTo(bench, true, inside), bench.points[1], "the placed dancer: the end seat's opening")
+	eq(SeatGroups.leaveTo(bench, true, nil), bench.points[1], "no approach held: the end seat's opening")
+	close(bench.points[1][2], 20.435, "the opening's y, past the U's mouth", DECIMALS_4)
+	eq(SeatGroups.leaveTo(bench, false, inside), inside, "its slide's way still taken: where it sat from")
 end)
 
 -- ---------------------------------------------------------------- totals
