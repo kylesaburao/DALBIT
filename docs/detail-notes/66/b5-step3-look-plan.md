@@ -75,3 +75,12 @@ then the playtest).
   SeoulGraft.plan's paths), Below unchanged (23,757), Building 54,923, GroundHall 415 (CoreG, LobbySpawn, 12 LiftDoor
   leaves; no keep-out warning), the place 373,392 parts. seoul_plan_diff.py can't decode the Rust Towers pages' Models
   rows (b6's known gap): the expected list came from git log plus SeoulGraft.plan.
+- **The Play at cb38cbf17** (a Sonnet playtest, no captures): checks 1 to 4, 7, 8, 9 and 11 pass (spawn facing the
+  core doors; G-151 and G-150 rides turning the rider 30 degrees, 181 and GARDEN never offered; ECLIPSE's 11 heads on
+  the turned pit and the lasers on the turned rig). Check 5 FAILs (100 NoPath of 334 against gates.md's 13 of 271; the
+  151 lobby to the 150 arrival and to the stair foot NoPath at radius 5) and check 6 FAILs (3 parties "no lift took
+  party N", street guests walking to the old site G: Kit.Npc's lobby zones and FloorLevels). Both go to gust-sky's
+  fixes, then a rebuild and a replay of 5 and 6 only (the director's bar for 5: 13 of 271 or better, every 151 lobby
+  to 150 arrival and to stair foot pathable) before turn 3.
+- **Check 10 is for turn 3's writer:** a closed jeongja refusing an order with a visible message can't be tested in
+  TestPlace2 (its SkyGarden.JeongjaFurniture has no tablet place); MOONLIGHT's turn tests it.
