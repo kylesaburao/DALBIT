@@ -4,8 +4,8 @@
 --     luau studio/sky/tests/wetglass.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The grid is the
 -- tests' own, not WeatherConfig.Mask's: a negative, fractional origin, more tiles along X than Z, so a swapped axis or
--- a wrong tile index shows. Scenes are heightAt functions written here: open street, an overhang, the wall of a taller
--- building and a roof pane.
+-- a wrong tile index shows. Scenes are heightAt functions written here: open street, a deep overhang, a wall past the
+-- reach, the wall of a taller building and a roof pane, each under a wind the test names.
 local SkyMaskGrid = require("../client/SkyMaskGrid")
 local WetGlass = require("../client/WetGlass")
 
@@ -72,6 +72,27 @@ local OPEN = function(_x: number, _z: number): number?
 	return 0 -- the street, below every pane here
 end
 
+-- the exposure's reach and step: the tests' own, not Kit's or the mask's
+local REACH, STEP = 100, 2
+-- an exposure whose wind blows toward (x, z)
+local function blowing(x: number, z: number): WetGlass.Exposure
+	return { wind = { x = x, z = z }, reach = REACH, step = STEP }
+end
+local INTO_PLUS_Z = blowing(0, -1) -- the wind blows toward -Z, into a face looking along +Z
+local INTO_MINUS_Z = blowing(0, 1)
+
+-- the pane most tests use: at (2, 5, 3), 10 wide, 8 tall and 0.5 thick, its broad faces looking along +Z and -Z, so
+-- its +Z face is on z = 3.25, its read point 1 stud out on z = 4.25 and its top at Y 9
+local PANE, PANE_SIZE = { 2, 5, 3, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, { x = 10, y = 8, z = 0.5 }
+local FACE_Z = 3.25
+
+-- a scene covered (a slab at Y 200) out to `open` studs from either face of PANE, open street past it
+local function overhang(open: number): (number, number) -> number?
+	return function(_x: number, z: number): number?
+		return if math.abs(z - 3) - (FACE_Z - 3) < open then 200 else 0
+	end
+end
+
 local function face(cx: number, cy: number, cz: number, heading: number, w: number, t: number): WetGlass.Face
 	local nx, nz = math.cos(heading), math.sin(heading)
 	return {
@@ -95,73 +116,118 @@ local function sameFace(a: WetGlass.Face, b: WetGlass.Face, what: string)
 	near(a.height, b.height, SIZE_TOL, what .. " height")
 end
 
-test("facesOf: a pane over open street is wet on both faces, its faces on the glass", function()
-	local faces = WetGlass.facesOf(pane(2, 5, 3, 0), { x = 10, y = 8, z = 0.5 }, OPEN)
-	eq(#faces, 2, "faces")
-	local plus, minus = faces[1], faces[2]
-	eq(plus.normal.z, 1, "the first face looks along +Z")
-	eq(minus.normal.z, -1, "the second along -Z")
-	eq(plus.center.z, 3.25, "the +Z face on the glass")
-	eq(minus.center.z, 2.75, "the -Z face on the glass")
-	eq(plus.width, 10, "width along the horizontal edge")
-	eq(plus.height, 8, "height along the upright edge")
+test("facesOf: on open street the windward face is wet and the lee face dry, each face on the glass", function()
+	local plus = WetGlass.facesOf(pane(2, 5, 3, 0), { x = 10, y = 8, z = 0.5 }, OPEN, INTO_PLUS_Z)
+	eq(#plus, 1, "one face wet with the wind into +Z")
+	eq(plus[1].normal.z, 1, "the windward face looks along +Z")
+	eq(plus[1].center.z, 3.25, "the +Z face on the glass")
+	eq(plus[1].width, 10, "width along the horizontal edge")
+	eq(plus[1].height, 8, "height along the upright edge")
 	-- a viewer at +Z facing -Z has +X on their right
-	eq(plus.right.x, 1, "right of the +Z face")
-	eq(minus.right.x, -1, "right of the -Z face")
+	eq(plus[1].right.x, 1, "right of the +Z face")
+	local minus = WetGlass.facesOf(pane(2, 5, 3, 0), { x = 10, y = 8, z = 0.5 }, OPEN, INTO_MINUS_Z)
+	eq(#minus, 1, "one face wet with the wind into -Z")
+	eq(minus[1].normal.z, -1, "the windward face looks along -Z")
+	eq(minus[1].center.z, 2.75, "the -Z face on the glass")
+	eq(minus[1].right.x, -1, "right of the -Z face")
+	eq(#WetGlass.facesOf(PANE, PANE_SIZE, OPEN, blowing(1, 0)), 0, "a wind along both faces: both lee, dry")
 end)
 
-test("facesOf: a face under an overhang is dry, the other face open", function()
-	-- a slab at Y 20 over z > 3.5 (the +Z side, past the 1-stud read point)
-	local overhang = function(_x: number, z: number): number?
-		return if z > 3.5 then 20 else 0
-	end
-	local faces = WetGlass.facesOf(pane(2, 5, 3, 0), { x = 10, y = 8, z = 0.5 }, overhang)
+test("facesOf: a windward pane under a 90-stud overhang with open sky at 95 studs out is wet", function()
+	local faces = WetGlass.facesOf(PANE, PANE_SIZE, overhang(95), INTO_PLUS_Z)
 	eq(#faces, 1, "one face wet")
-	eq(faces[1].normal.z, -1, "the open -Z face")
+	eq(faces[1].normal.z, 1, "the windward +Z face")
 end)
 
-test("facesOf: a face whose outside is a taller building's wall is dry", function()
+test("facesOf: a lee pane under the same overhang is dry", function()
+	-- the -Z face has the same open sky 95 out, but the wind blows away from it
+	local faces = WetGlass.facesOf(PANE, PANE_SIZE, overhang(95), INTO_PLUS_Z)
+	eq(#faces, 1, "only the windward face")
+	for _, f in faces do
+		eq(f.normal.z ~= -1, true, "the lee -Z face is not wet")
+	end
+end)
+
+test("facesOf: a windward pane whose outward path meets a taller wall before any open cell is dry", function()
+	-- covered by a slab at Y 20 out to 30 studs, then a tower's wall up to Y 300 past the reach: nothing open
+	local walled = function(_x: number, z: number): number?
+		local d = z - FACE_Z
+		return if d < 30 then 20 else 300
+	end
+	eq(#WetGlass.facesOf(PANE, PANE_SIZE, walled, INTO_PLUS_Z), 0, "no face wet")
+end)
+
+test("facesOf: an exposed windward pane is wet at its first read", function()
+	local reads = 0
+	local counted = function(_x: number, _z: number): number?
+		reads += 1
+		return 0
+	end
+	eq(#WetGlass.facesOf(PANE, PANE_SIZE, counted, INTO_PLUS_Z), 1, "the windward face wet")
+	eq(reads, 1, "one read: the old 1-stud check, the walk's first step")
+end)
+
+test("facesOf: open sky at the reach is wet, one cell past it dry", function()
+	-- reads every STEP from 1 stud out to 1 + REACH studs out from the face
+	eq(#WetGlass.facesOf(PANE, PANE_SIZE, overhang(1 + REACH), INTO_PLUS_Z), 1, "open at the last read: wet")
+	eq(#WetGlass.facesOf(PANE, PANE_SIZE, overhang(1 + REACH + STEP), INTO_PLUS_Z), 0, "a cell past it: dry")
+end)
+
+test("facesOf: a face whose outside is a taller building's wall is dry, the other face open", function()
 	-- a taller building whose wall starts 1 stud out on the -X side: the read point lands on its roof at 60
 	local tower = function(x: number, _z: number): number?
 		return if x < 0 then 60 else 0
 	end
 	-- a pane turned a quarter turn, so its broad faces look along X; its -X face is 0.25 from x = 1
-	local faces = WetGlass.facesOf(pane(1, 5, 0, math.pi / 2), { x = 10, y = 8, z = 0.5 }, tower)
-	eq(#faces, 1, "one face wet")
+	local turned = pane(1, 5, 0, math.pi / 2)
+	eq(#WetGlass.facesOf(turned, { x = 10, y = 8, z = 0.5 }, tower, blowing(1, 0)), 0, "the windward -X face dry")
+	local faces = WetGlass.facesOf(turned, { x = 10, y = 8, z = 0.5 }, tower, blowing(-1, 0))
+	eq(#faces, 1, "the windward +X face wet")
 	near(faces[1].normal.x, 1, DIR_TOL, "the open +X face")
 end)
 
 test("facesOf: the read is at the face's top centre, at or below counts open", function()
-	-- the top centre is at Y 9; a surface exactly at 9 there is open, a hair above it covers
+	-- the top centre is at Y 9; a surface exactly at 9 everywhere is open, a hair above it covers to the reach
 	local at = function(y: number): (number, number) -> number?
 		return function(_x: number, _z: number): number?
 			return y
 		end
 	end
-	eq(#WetGlass.facesOf(pane(2, 5, 3, 0), { x = 10, y = 8, z = 0.5 }, at(9)), 2, "at the top: open")
-	eq(#WetGlass.facesOf(pane(2, 5, 3, 0), { x = 10, y = 8, z = 0.5 }, at(9.01)), 0, "above the top: covered")
+	eq(#WetGlass.facesOf(PANE, PANE_SIZE, at(9), INTO_PLUS_Z), 1, "at the top: open")
+	eq(#WetGlass.facesOf(PANE, PANE_SIZE, at(9.01), INTO_PLUS_Z), 0, "above the top: covered")
 end)
 
 test("facesOf: a roof pane is skipped, a pane leaning 45 degrees counts, past 45 not", function()
-	eq(#WetGlass.facesOf(pane(2, 5, 3, 0), { x = 10, y = 0.5, z = 10 }, OPEN), 0, "a flat roof pane")
+	eq(#WetGlass.facesOf(pane(2, 5, 3, 0), { x = 10, y = 0.5, z = 10 }, OPEN, INTO_PLUS_Z), 0, "a flat roof pane")
 	-- thinnest axis Z tilted about X by a: the axis's Y is sin(a)
 	local function tilted(a: number): { number }
 		local c, s = math.cos(a), math.sin(a)
 		return { 0, 5, 0, 1, 0, 0, 0, c, -s, 0, s, c }
 	end
-	eq(#WetGlass.facesOf(tilted(math.rad(44)), { x = 10, y = 8, z = 0.5 }, OPEN), 2, "44 degrees: vertical enough")
-	eq(#WetGlass.facesOf(tilted(math.rad(46)), { x = 10, y = 8, z = 0.5 }, OPEN), 0, "46 degrees: a roof")
+	eq(#WetGlass.facesOf(tilted(math.rad(44)), PANE_SIZE, OPEN, INTO_PLUS_Z), 1, "44 degrees: vertical enough")
+	eq(#WetGlass.facesOf(tilted(math.rad(46)), PANE_SIZE, OPEN, INTO_PLUS_Z), 0, "46 degrees: a roof")
 end)
 
 test("facesOf: a yawed pane's normal and right are horizontal units", function()
 	local yaw = math.rad(31)
-	local faces = WetGlass.facesOf(pane(0, 5, 0, yaw), { x = 6, y = 4, z = 0.2 }, OPEN)
-	eq(#faces, 2, "faces")
+	-- the wind blows into the face along the pane's Z axis (sin yaw, cos yaw)
+	local faces =
+		WetGlass.facesOf(pane(0, 5, 0, yaw), { x = 6, y = 4, z = 0.2 }, OPEN, blowing(-math.sin(yaw), -math.cos(yaw)))
+	eq(#faces, 1, "faces")
 	local n, r = faces[1].normal, faces[1].right
 	near(n.x * n.x + n.z * n.z, 1, 1e-9, "normal is a unit")
 	near(n.x * r.x + n.z * r.z, 0, 1e-9, "right is across the normal")
 	near(n.x, math.sin(yaw), 1e-9, "normal x is the Z axis's")
 	near(n.z, math.cos(yaw), 1e-9, "normal z is the Z axis's")
+end)
+
+test("facesOf raises on a step not above 0 or a reach below 0", function()
+	raises(function()
+		WetGlass.facesOf(PANE, PANE_SIZE, OPEN, { wind = { x = 0, z = -1 }, reach = REACH, step = 0 })
+	end, "step 0")
+	raises(function()
+		WetGlass.facesOf(PANE, PANE_SIZE, OPEN, { wind = { x = 0, z = -1 }, reach = -1, step = STEP })
+	end, "reach below 0")
 end)
 
 -- faces across the grid: two in tile (0, 0), one in (1, 0) on its low border, one in (2, 1), one outside

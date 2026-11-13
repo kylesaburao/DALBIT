@@ -1,16 +1,25 @@
 --!strict
--- The wet glass (brief 66 answer 21.15, the user: "drops streak down any glass whose outside faces open sky"): the
--- vertical glass faces whose outside has open sky, which the Edit-time skymask build finds and stores beside the sky
--- mask, and the lookups the rain's client reads them through. Pure Luau, no Roblox API (the `buffer` library only):
+-- The wet glass (brief 66 answer 21.15, the user: "drops streak down any glass whose outside faces open sky"; answer
+-- 21.31: "Windward and near open sky"): the vertical glass faces that face into the wind with open sky near outside
+-- them, which the Edit-time skymask build finds and stores beside the sky mask, and the lookups the rain's client reads
+-- them through. Pure Luau, no Roblox API (the `buffer` library only):
 -- the constructor (ServerStorage.DalbitContext.SkyMask) passes plain numbers and the just-built mask's lookup, the
 -- client passes the place's strings, and the offline tests (studio/sky/tests/wetglass.luau) pass synthetic scenes.
---   WetGlass.facesOf(components, size, heightAt) -> { Face }
+--   WetGlass.facesOf(components, size, heightAt, exposure) -> { Face }
 --       the wet faces of one glass part: components are its CFrame's 12 (CFrame:GetComponents' order: the position,
 --       then the rotation matrix by rows), size its Size, heightAt(x, z) the sky mask's height there (SkyMaskGrid.height:
---       the world Y of the highest blocking surface, nil for none). A part whose thinnest axis is more than MAX_TILT
---       off horizontal (a roof pane, a skylight) has none. Otherwise each of its two broad faces is a Face, wet when
---       heightAt at the point OUTSIDE studs out from the face along its normal, at the face's top centre, is nil or at
---       or below that point's Y
+--       the world Y of the highest blocking surface, nil for none), exposure the wind and the reach (Exposure below). A
+--       part whose thinnest axis is more than MAX_TILT off horizontal (a roof pane, a skylight) has none. Otherwise each
+--       of its two broad faces is a Face, wet when both hold:
+--         windward: its level normal points into the wind (its dot with exposure.wind below 0). A face along the wind
+--         (dot 0) is lee, so a zero wind makes every face lee; Kit's wind is a bearing, never calm or vertical;
+--         near open sky: from the read point, OUTSIDE studs out from the face along its normal at the face's top
+--         centre, and every exposure.step studs further out along the normal while no further than exposure.reach past
+--         the read point, some read's heightAt is nil or at or below the read point's Y.
+--       Raises an error naming the module on a step that isn't above 0 or a reach below 0
+--   Exposure: { wind, reach, step }: wind the level direction the wind blows toward ({ x, z }, a unit: Kit.windToward's
+--       X and Z), reach the studs open sky may lie past the read point (Kit.Atmosphere.Rain.Drop.reach), step the studs
+--       between reads (the mask's Cell)
 --   WetGlass.encode(h, faces) -> ({ [index] = string }, number)
 --       the faces bucketed by the mask tile (SkyMaskGrid's index, tz * TilesX + tx + 1) holding each face's centre, each
 --       bucket one string, and how many faces were dropped because their centre is outside the grid. Canonical: equal
@@ -42,6 +51,8 @@ local WetGlass = {}
 
 export type Vec = { x: number, y: number, z: number }
 export type Face = { center: Vec, right: Vec, normal: Vec, width: number, height: number }
+export type Level = { x: number, z: number }
+export type Exposure = { wind: Level, reach: number, step: number }
 export type Glass = {
 	header: SkyMaskGrid.Header,
 	glass: { [number]: string },
@@ -74,6 +85,26 @@ local function vec(x: number, y: number, z: number): Vec
 	return table.freeze({ x = x, y = y, z = z })
 end
 
+-- whether some read along the level normal (nx, nz) from (x, z), every step studs out to reach, has open sky at y
+local function openNear(
+	x: number,
+	y: number,
+	z: number,
+	nx: number,
+	nz: number,
+	heightAt: (x: number, z: number) -> number?,
+	exposure: Exposure
+): boolean
+	for k = 0, math.floor(exposure.reach / exposure.step) do
+		local d = k * exposure.step
+		local top = heightAt(x + nx * d, z + nz * d)
+		if top == nil or top <= y then
+			return true
+		end
+	end
+	return false
+end
+
 -- the face of the pane centred at p with broad axis a (unit, outward) on side `side`, or nil when it is dry
 local function faceOn(
 	p: Vec,
@@ -82,17 +113,20 @@ local function faceOn(
 	up: Vec,
 	tall: number,
 	wide: number,
-	heightAt: (x: number, z: number) -> number?
+	heightAt: (x: number, z: number) -> number?,
+	exposure: Exposure
 ): Face?
 	local flat = math.sqrt(a.x * a.x + a.z * a.z)
 	local nx, nz = a.x / flat, a.z / flat
+	if nx * exposure.wind.x + nz * exposure.wind.z >= 0 then
+		return nil -- lee: the wind blows away from the face, or along it
+	end
 	local cx, cy, cz = p.x + a.x * thick / 2, p.y + a.y * thick / 2, p.z + a.z * thick / 2
 	-- the top centre: up the pane's upright edge axis, turned to point up
 	local sign = if up.y < 0 then -1 else 1
 	local half = tall / 2 * sign
 	local qx, qy, qz = cx + up.x * half + nx * OUTSIDE, cy + up.y * half, cz + up.z * half + nz * OUTSIDE
-	local top = heightAt(qx, qz)
-	if top ~= nil and top > qy then
+	if not openNear(qx, qy, qz, nx, nz, heightAt, exposure) then
 		return nil
 	end
 	return table.freeze({
@@ -104,7 +138,17 @@ local function faceOn(
 	})
 end
 
-function WetGlass.facesOf(components: { number }, size: Vec, heightAt: (x: number, z: number) -> number?): { Face }
+function WetGlass.facesOf(
+	components: { number },
+	size: Vec,
+	heightAt: (x: number, z: number) -> number?,
+	exposure: Exposure
+): { Face }
+	if not (exposure.step > 0) then
+		error(`{WHO}: an exposure step of {exposure.step} is not above 0`, 2)
+	elseif not (exposure.reach >= 0) then
+		error(`{WHO}: an exposure reach of {exposure.reach} is below 0`, 2)
+	end
 	local c = components
 	local p = vec(c[1], c[2], c[3])
 	-- the part's axes in the world: the rotation matrix's columns
@@ -129,7 +173,7 @@ function WetGlass.facesOf(components: { number }, size: Vec, heightAt: (x: numbe
 	local out: { Face } = {}
 	for _, s in SIDES do
 		local outward = vec(a.x * s, a.y * s, a.z * s)
-		local face = faceOn(p, outward, sizes[thin], axes[up], sizes[up], sizes[side], heightAt)
+		local face = faceOn(p, outward, sizes[thin], axes[up], sizes[up], sizes[side], heightAt, exposure)
 		if face ~= nil then
 			table.insert(out, face)
 		end

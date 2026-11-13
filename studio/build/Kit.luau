@@ -1844,6 +1844,13 @@ Kit.Atmosphere.Attributes = {
 -- from plan north (plan +y), as context_plan.py measures bearings. Seoul's prevailing westerlies.
 Kit.Atmosphere.Wind = { toward = 100 }
 
+-- The wind's level unit direction in the world, the way it blows: Kit.Atmosphere.Wind.toward through Kit.world, the
+-- bearing's one conversion for every reader (the wet glass's windward side, the rain's lean)
+function Kit.windToward()
+	local toward = math.rad(Kit.Atmosphere.Wind.toward)
+	return (Kit.world(math.sin(toward), math.cos(toward), 0) - Kit.world(0, 0, 0)).Unit
+end
+
 -- Night showers (DECISIONS 5d-15, 5d-29; time-of-day.md section 6). The server plans each cycle's shower (shared by
 -- everyone) and publishes it as RainStart and RainEnd; ReplicatedStorage.DalbitSky.RainLevel turns them into the
 -- level, 0..1 (linear: up over inS from RainStart, down over outS from RainEnd), which the clients' rain, SkyCycle's
@@ -1884,6 +1891,11 @@ Kit.Atmosphere.Rain = {
 		off = 0.1,                                   -- studs outside the glass face
 		depth = 0.1,                                 -- the carrier's thickness
 		run = 24,                                    -- studs of glass per carrier, so only those near the camera emit
+		reach = 100,                                 -- studs out from a windward pane's top where open sky still wets
+		                                             -- it (WetGlass, brief 66 answer 21.31): past the deepest overhang
+		                                             -- over glass, GUST's 70 to 90 over J's facade, and within one mask
+		                                             -- tile (WeatherConfig.Mask's Cell * Tile) less the read's 1 stud
+		                                             -- out, so the build's glass region holds every cell it reads
 	},
 	-- rain falling past the facade, from strips round the plate's edge at the deck top (never over the plate:
 	-- particles pass through parts)
