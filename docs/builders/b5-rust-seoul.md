@@ -6,7 +6,7 @@ Rust seoul rewrite; "expedite and parallelize for thoroughness and clear improve
 file at each step end and before the director stops or compacts. The lifts, sky and streets record of an older b5 is
 `b5.md`; the brief 46 lasers record is `b5-lasers.md`.
 
-## Live state (2026-11-12 night, session k-bbq-roblox; critical path only until the usage reset)
+## Live state (2026-11-12, handover: the user replaced b5 for context size; the next b5 starts here)
 - **Landed on main this session:** Production/Stadium wave 0 (9a48f71b9); Roof P15 skin + P16 deck (90e9ea1f5: crest
   seams at every inward step, 23 skin-head-joints WARNs worst 0.792 at course 0229 as the user's answer A, deck 46 lost
   boards and 27 run ends past 0.1, all at SKY GATE's step; Kit.SeoulTowerKit.CREST_SEAM); Site Stage A (1ab389dd6: the
@@ -24,13 +24,29 @@ file at each step end and before the director stops or compacts. The lifts, sky 
   and held inputs read the Python page fixture (tests/fixtures/stage_a). Waits on: the usage reset and gust-sky's writer
   turn, then code_quality and land.sh (regenerated page: the director), a TestPlace2 look (the director shows the user
   NEEDLE's court and the Concrete east ground), and a MOONLIGHT turn.
-- **Brief 67's `Scripts` row table, wound down unlanded:** `b5r-67-scripts` (worktree `../k-bbq-roblox-b5r-scripts`): a
-  page table {model ref, source key}, keys from the one allowlist `SeoulNames.Scripts` (SkyGlow = SkyCeilingQueue +
-  SkyCeilingGlow, kit = SkyArt); SeoulRows clones only allowlisted DalbitContext scripts into the model and sets the Kit
-  table's values as attributes through `SeoulRowsRead.kitAttrs` (SkyCeiling.build uses the same function); seoul-core
-  table, writer and decoder. The director accepted it; the user wound it down (usage). To resume: check the branch's last
-  check results (scripts-row's report), run the remaining checks, folder check, land.sh, then b6 uses it for the SKY GATE
-  park page; its TestPlace run waits for the director's clearance.
+- **Brief 67's `Scripts` row table, unlanded:** `b5r-67-scripts` 3dcbc6984 (worktree `../k-bbq-roblox-b5r-scripts`;
+  report in this file's history: the API below). seoul-core `RowKey::Scripts` {model ref, key}, `ElementWriter::script`
+  (keys only from `SCRIPT_KEYS`, tested against the Luau allowlist), committed pages unchanged; the one allowlist
+  `SeoulNames.Scripts.SkyGlow = { scripts = { "SkyCeilingQueue", "SkyCeilingGlow" }, kit = "SkyArt" }`; SeoulRows clones
+  only allowlisted DalbitContext scripts into the row's model (enabled, queue first) and sets the Kit table's values as
+  attributes through `SeoulRowsRead.kitAttrs`, which SkyCeiling.build now uses too. Checks: fmt, clippy, seoul-core tests,
+  code_quality ALL PASS, 52 of 54 suites. **Two fails, one cause:** gates/tests/skyceiling_test.py and
+  context/tests/seat_facing_test.py, because the gates' build mock's typeof can't tell an Enum item, so kitAttrs rejects
+  Kit.SkyArt's materials (real Roblox is fine). **The director's call: fix the mock's typeof** (studio/gates build mock,
+  answering "EnumItem" for its Enum proxies), rerun those two suites, then the folder check and land.sh. b6 has the API
+  and uses it for the SKY GATE park page (the glow treats model.Parent as the garden); its TestPlace run waits for the
+  director's clearance.
+- **Brief 66 step 3, the TestPlace2 look (the next b5 runs it; gust-sky directs the content):** the plan is
+  `docs/detail-notes/66/b5-step3-look-plan.md` (accepted by the director; no captures, the user's answer 19). Branch
+  `b5r-66-look`, test only and never landed, off main (step 1 and gust-sky-1b-e at 3755b3110): merge gust-sky-1b-h
+  (cb92bfd6b), gust-sky-g (revert its held commit "the house lifts lose 181 and the service lift its GARDEN stop"),
+  gust-sky-1b-j, b6-66-step4, g4's ECLIPSE frame-playback branch (head from g4), b7's facade only if b6 built it; then one
+  test-only data commit (Kit.Building = the move's frame, Kit.Arrival = Gust, Kit.Lifts.Closed = {181, GARDEN}). Waiting
+  on: the final shas of gust-sky-g, gust-sky-1b-j, b6-66-step4 and g4's branch, gust-sky's exact Kit.Arrival name and
+  implementer I's Build.GroundHall call. Then the offline suites, the head to the director for the folder check from
+  TestPlace2's aa7d8caa1 and the checkout move, one Opus build helper (Towers, Below, the Building with Build.onFrame
+  last, Build.GroundHall, gates and the snapshot compare), one Sonnet playtest (the plan's checks), each on the
+  director's clearance. Conflict hunks go to gust-sky and b6, never resolved by taste.
 - **b6's facts fix** is on main at 88ca3990d (hall outlines as grade parts): rebase Stage B onto it and rerun
   site_plan --check before landing (expect the same page); refresh seoul-below's fixture copy of towers.json.
 - **Held until after the reset:** PR2 (b5r-62-pr2 3b28f45c2: the lowered rig portal and seoul-towers' stone_spec oracle
