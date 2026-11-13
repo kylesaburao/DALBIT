@@ -12,12 +12,15 @@ use std::path::PathBuf;
 use geom::Vec3;
 use kit::Kit;
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::rows::Shape;
 
 use super::{Bounds, DetailClass, DetailPart, HallDetailValues, RANKING, built, detail_parts, details, split};
 use crate::game::hall::classes::RANKING as HALL_RANKING;
+use crate::game::hall::detail::joints::Grid;
 use crate::game::hall::keys::ClassId;
 use crate::game::hall::table::{HallTable, table};
-use crate::game::hall::{parts_and_lights, seats_of};
+use crate::game::hall::{Source, parts_and_lights, seats_of};
+use crate::game::junction::frame as junction_frame;
 use crate::game::junction::keys::ClassId as JClass;
 use crate::game::junction::table as junction_table;
 use crate::game::layers::{self, DetailLayer};
@@ -34,9 +37,9 @@ const JT: &str = "JT";
 /// What each class makes: its count, and why a player sees it.
 const COUNTS: [(DetailClass, usize); 8] = [
     // The paving's flags, underfoot across the hall's walks.
-    (DetailClass::PaveJoint, 298),
+    (DetailClass::PaveJoint, 302),
     // The courses as stones a flag long, underfoot on every path.
-    (DetailClass::CourseJoint, 200),
+    (DetailClass::CourseJoint, 203),
     // The kerb's stones carried into the border, at the glass on every walk round the hall.
     (DetailClass::BorderJoint, 140),
     // A stone kerb face on every bed side a walker passes, in place of a grass side.
@@ -48,10 +51,12 @@ const COUNTS: [(DetailClass, usize); 8] = [
     // Where each rod meets the ceiling, seen looking up from the bridges.
     (DetailClass::RodHead, 28),
     // Underfoot on every step of the stair.
-    (DetailClass::Nosing, 32),
+    (DetailClass::Nosing, 31),
 ];
 /// J's up axis.
 const UP: usize = 1;
+/// The least a level part's up axis has of plan up (a level part's up axis is plan up).
+const HALF_TURN: f64 = 0.5;
 
 fn repo() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
@@ -153,14 +158,41 @@ fn each_class_makes_its_count() {
     }
 }
 
+/// The facade table's built rows as parts, J's frame (a round one as its square prism).
+fn junction_rows() -> Vec<Local> {
+    junction_table::table()
+        .unwrap()
+        .built()
+        .map(|p| {
+            let [along, up, across] = junction_frame::axes(p).map(|a| Vec3::new(a[0], a[1], a[2]));
+            let [x, y, z] = p.centre;
+            Local {
+                shape: Shape::Box,
+                centre: Vec3::new(x, y, z),
+                axes: [along, up, across],
+                size: p.size,
+            }
+        })
+        .collect()
+}
+
 /// Catches a detail standing off what it fixes to, or in another row: every part meets its first host (touching or
-/// set into it), and overlaps no other built row and no part of another class past the coplanar tolerance.
+/// set into it), and overlaps no other built row, Seat, planting part or row of the facade's, and no part of another
+/// class, past the coplanar tolerance.
 #[test]
 fn every_detail_meets_its_host_and_clears_every_other_row() {
     let t = t();
     let tol = coplanar().tol;
     let rows = built(t);
     let parts = all();
+    let seat_t = kit().number(&["Detail", "SEAT_T"]).unwrap();
+    let (hall, _) = parts_and_lights(t, &gust_place(), TowerKey::Gust, tag(0), seat_t, tol).unwrap();
+    let mut others: Vec<Local> = hall
+        .iter()
+        .filter(|p| !matches!(p.source, Source::Piece(_)))
+        .map(|p| p.local)
+        .collect();
+    others.extend(junction_rows());
     for p in &parts {
         let host = &rows.iter().find(|(r, _)| *r == p.hosts[0]).unwrap().1;
         assert!(
@@ -177,6 +209,25 @@ fn every_detail_meets_its_host_and_clears_every_other_row() {
             }
             let o = overlap(&p.local, l);
             assert!(o <= tol, "{} in {:?} by {o}: {:?}", p.class, t.pieces[*row], p.local);
+        }
+        let hosts: Vec<&Local> = p
+            .hosts
+            .iter()
+            .map(|h| &rows.iter().find(|(r, _)| r == h).unwrap().1)
+            .collect();
+        for o in &others {
+            // A planting part the table's own row it details already holds (a moss pad over a bed edge stone) is the
+            // planting's meet with that row, not the detail's.
+            if !pb.meets(&Bounds::of(o), tol) || hosts.iter().any(|h| overlap(h, o) > tol) {
+                continue;
+            }
+            let d = overlap(&p.local, o);
+            assert!(
+                d <= tol,
+                "{} in a Seat, plant or facade row by {d}: {:?} {o:?}",
+                p.class,
+                p.local
+            );
         }
         for q in parts.iter().filter(|q| q.class != p.class) {
             if !pb.meets(&Bounds::of(&q.local), tol) {
@@ -273,6 +324,29 @@ fn the_detail_places_against_the_halls_rows_unmoved() {
     for (p, d) in placed.iter().zip(&parts).skip(first) {
         assert_eq!(p.solid, d.solid, "{:?} stepped", d.source);
     }
+    // The beds' tops, which share a plane with the edging's tops under their edge stones, stay where the table has
+    // them: only a bed's side steps behind its edging.
+    let top = |s: &crate::lower::solid::Solid| {
+        (0..3)
+            .find(|&k| s.axes[k].z.abs() > HALF_TURN)
+            .map(|k| s.centre.z + s.size[k] * s.axes[k].z.signum() / 2.0)
+    };
+    let mut beds = 0;
+    for (p, d) in placed.iter().zip(&parts).take(first) {
+        if let Source::Piece(row) = d.source
+            && matches!(t.pieces[row].class, ClassId::Moss | ClassId::CornerBed | ClassId::Lawn)
+        {
+            let (now, was) = (top(&p.solid).unwrap(), top(&d.solid).unwrap());
+            assert!(
+                (now - was).abs() <= coplanar.tol,
+                "{:?}'s top moved {}",
+                t.pieces[row],
+                now - was
+            );
+            beds += 1;
+        }
+    }
+    assert!(beds > 0);
     let rows: Vec<PartRow> = placed
         .iter()
         .map(|p| PartRow::of_min(&p.solid, &p.finish, p.tag, coplanar.set).unwrap())
@@ -304,5 +378,42 @@ fn the_detail_places_against_the_halls_rows_unmoved() {
             "{:?}",
             d.source
         );
+    }
+}
+
+/// Catches a paving grid that leaves a sliver flag beside a course or drifts off the courses: every course's line is a
+/// grid line, and every flag between two grid lines, along x and z, is between half and one and a half of the pitch.
+#[test]
+fn the_paving_grid_is_the_courses_grid() {
+    let t = t();
+    let tol = coplanar().tol;
+    let v = values();
+    let ctx = super::Ctx {
+        t,
+        v: &v,
+        coplanar: coplanar(),
+        built: built(t),
+    };
+    let grid = Grid::of(&ctx).unwrap();
+    let bounds: Vec<Bounds> = ctx.built.iter().map(|(_, l)| Bounds::of(l)).collect();
+    for axis in [0, 2] {
+        let lo = bounds.iter().map(|b| b.lo[axis]).fold(f64::INFINITY, f64::min);
+        let hi = bounds.iter().map(|b| b.hi[axis]).fold(f64::NEG_INFINITY, f64::max);
+        let lines = grid.lines(axis, lo, hi);
+        assert!(!grid.courses[axis].is_empty());
+        for c in &grid.courses[axis] {
+            assert!(
+                lines.iter().any(|l| (l - c).abs() <= tol),
+                "course line {c} off the grid"
+            );
+        }
+        let pitch = grid.pitch[axis];
+        for pair in lines.windows(2) {
+            let flag = pair[1] - pair[0];
+            assert!(
+                flag >= pitch / 2.0 - tol && flag <= pitch * 1.5 + tol,
+                "{pair:?} against {pitch}"
+            );
+        }
     }
 }

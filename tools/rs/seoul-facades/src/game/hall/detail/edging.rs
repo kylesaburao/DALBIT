@@ -1,7 +1,8 @@
 //! The planted beds' edging ([`DetailClass::BedEdging`]): under each bed edge stone of the table (a 0.1 strip proud of
-//! its bed, flush with the bed's side), the stone carried down to the bed's foot, its own footprint, so the bed's side
-//! that shows over the course, the column stone or the floor beside it is stone, not grass: a kerb round the bed. The
-//! table lays its bed edges round each bed's outside and closes them at the corners (one side's run through, the
+//! its bed, flush with the bed's side), a stone of its footprint from the bed's foot up to the coplanar set under the
+//! edge stone, a hairline joint under it, so the bed's side that shows over the course, the column stone or the floor
+//! beside it is stone, not grass: a kerb round the bed. Its top stays off the bed's top, which keeps its plane.
+//! The table lays its bed edges round each bed's outside and closes them at the corners (one side's run through, the
 //! other's between), so the edging closes there too, and an inner face where a bed is two boxes takes none.
 //!
 //! An edging is its edge stone's finish and stands on the floor its bed stands on (where a bed is two boxes, an edge
@@ -46,11 +47,12 @@ pub fn edging(ctx: &Ctx<'_>) -> Result<Vec<DetailPart>> {
         if under.iter().any(|(_, b)| (b.lo[UP] - foot).abs() > tol) || covered < e.hi[long] - e.lo[long] - tol {
             return Err(FacadeError::Junction(NO_HOST));
         }
+        let head = e.lo[UP] - ctx.coplanar.set;
         let mut local = *l;
-        local.centre.y = f64::midpoint(foot, e.hi[UP]);
-        local.size[UP] = e.hi[UP] - foot;
-        let mut hosts = vec![*row];
-        hosts.extend(under.iter().map(|(bed, _)| *bed));
+        local.centre.y = f64::midpoint(foot, head);
+        local.size[UP] = head - foot;
+        let mut hosts: Vec<usize> = under.iter().map(|(bed, _)| *bed).collect();
+        hosts.push(*row);
         out.push(DetailPart {
             class: DetailClass::BedEdging,
             hosts,
