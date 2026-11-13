@@ -60,7 +60,7 @@
 //! | planter (with or without a tree; a trough is a long one) | GL NL NS SL SS | `Fitout.luau` `planter` | 25 |
 //! | tree | NL NS | `Fitout.luau` `tree` | 16 |
 //! | bamboo planter | GL NL NS SL SS | `Circulation.luau` `bamboo` | 32 |
-//! | seokdeung (stone lantern) | GL NL NS SS | `Hall.luau` `seokdeung` | 11 |
+//! | seokdeung ([`seokdeung`], built; stone lantern) | GL NL NS SS | `Hall.luau` `seokdeung` | 11 |
 //! | hanji lantern (standing and hanging) | GL SL SS | `Hall.luau` `lantern` | 21 |
 //! | table lamp (table lantern) | GL NL SL SS | `Fitout.luau` `lamp`, `detailedLamp` | 6 |
 //! | floor lamp | GL NL SL | `Fitout.luau` `floorLamp` | 6 |
@@ -103,10 +103,14 @@ use crate::lower::solid::{Solid, cuboid};
 use crate::names::ElementId;
 use crate::study::PieceTag;
 
+mod lights;
 mod lounge_chair;
+mod seokdeung;
 mod sofa;
 
+pub use lights::KitLight;
 pub use lounge_chair::{LoungeFinish, LoungeValues};
+pub use seokdeung::{SeokdeungFinish, SeokdeungValues, seokdeung};
 pub use sofa::sofa;
 
 /// The fingerprint domain of the pieces' Kit values.
@@ -128,6 +132,12 @@ const DECOR: RowFlags = RowFlags {
     collide: false,
     seat: false,
     shadow: true,
+};
+/// A part players pass through that casts no shadow (Props' `PROP`: Kit's `decor` with `CastShadow` off).
+const PROP: RowFlags = RowFlags {
+    collide: false,
+    seat: false,
+    shadow: false,
 };
 /// A half and a middle.
 const HALF: f64 = 0.5;
@@ -187,6 +197,8 @@ pub struct PieceValues {
     pub bench: BenchValues,
     /// The lounge chair's values (the sofa's and the armchair's).
     pub lounge: LoungeValues,
+    /// The seokdeung's values.
+    pub seokdeung: SeokdeungValues,
 }
 
 /// The lobby bench's values (`Kit.LiftHall`), studs.
@@ -228,6 +240,7 @@ impl PieceValues {
             print = print.fingerprint(&kit.fingerprint(path)?);
         }
         let (lounge, print) = LoungeValues::read(kit, print)?;
+        let (seokdeung, print) = SeokdeungValues::read(kit, print)?;
         let values = Self {
             seat_z: kit.number(&SEAT_Z)?,
             seat_pitch: kit.number(&SEAT_PITCH)?,
@@ -246,6 +259,7 @@ impl PieceValues {
                 slat_gap: kit.number(&BENCH_SLAT_GAP)?,
             },
             lounge,
+            seokdeung,
         };
         Ok((values, print.finish()))
     }
