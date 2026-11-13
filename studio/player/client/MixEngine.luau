@@ -24,7 +24,10 @@
 --                                           key-lock shifter, before the equalizer) to an AudioDeviceOutput. level is the
 --                                           HEADPHONE LEVEL knob (0..1); the branch's gain is DeckMath.phonesGain of the deck's
 --                                           track's asset volume, its key-lock makeup and the knob (the hall path's level at
---                                           the knob's top, whatever the channel fader and crossfader), set again on each apply
+--                                           the knob's top, whatever the channel fader and crossfader), set again on each apply.
+--                                           While it is on, this client's own hall copy of the deck (its crossfader node, local
+--                                           like the whole chain) is ducked by DeckMath.hallDuck, so cue plus hall never pass the
+--                                           hall path's level; every other listener's copy is unchanged
 --   MixEngine.loadAttribute(deck)           the attribute on the local Player holding that deck's MixNames.LoadStatus (Loading while a set
 --                                           track is not ready, Failed for MixConfig.Load.FailedSeconds after it timed out or has no asset),
 --                                           nil otherwise: what the panel's LOADING and LOAD FAILED read
@@ -292,15 +295,15 @@ local function filterType(name: string): Enum.AudioFilterType?
 	return Enum.AudioFilterType:FromName(name)
 end
 
--- the nodes set from a target and its playback
-local function setNodes(chain: Chain, target: MixAudioRules.DeckTarget, playback: MixAudioRules.Playback)
+-- the nodes set from a target and its playback; duck: DeckMath.hallDuck on this client's hall copy of the deck
+local function setNodes(chain: Chain, target: MixAudioRules.DeckTarget, playback: MixAudioRules.Playback, duck: number)
 	chain.player.PlaybackSpeed = playback.rate
 	chain.shifter.Pitch = playback.pitch
 	chain.low.LowGain, chain.low.MidGain, chain.low.HighGain = target.eq.lowDb, target.eq.midDb, target.eq.highDb
 	chain.lowpass.Bypass, chain.lowpass.Frequency = target.lowpass.bypass, target.lowpass.hz
 	chain.highpass.Bypass, chain.highpass.Frequency = target.highpass.bypass, target.highpass.hz
 	chain.channel.Volume = playback.volume
-	chain.crossfader.Volume = target.crossGain
+	chain.crossfader.Volume = target.crossGain * duck
 end
 
 function MixEngine.start(scope: Scope.Scope)
@@ -372,8 +375,9 @@ function MixEngine.start(scope: Scope.Scope)
 				end
 			end
 		end
-		-- makeup: the key-lock makeup gain the deck's Channel applies this pass (MixAudioRules.playback)
-		local function phones(id: string, chain: Chain, owned: boolean, makeup: number)
+		-- makeup: the key-lock makeup gain the deck's Channel applies this pass (MixAudioRules.playback); returns the
+		-- HEADPHONE LEVEL knob while PHONES is on for the deck here, else nil
+		local function phones(id: string, chain: Chain, owned: boolean, makeup: number): number?
 			local local_ = Players.LocalPlayer
 			local on = owned and local_:GetAttribute(phonesAttribute(id)) == true
 			if on and chain.phones == nil then
@@ -387,11 +391,13 @@ function MixEngine.start(scope: Scope.Scope)
 				chain.phones.fader:Destroy()
 				chain.phones = nil
 			end
-			local level = local_:GetAttribute(phonesLevelAttribute(id))
-			if chain.phones ~= nil then
-				local knob = if type(level) == "number" then level else MixConfig.Audio.HeadphoneLevel
-				chain.phones.fader.Volume = DeckMath.phonesGain(chain.level, makeup, knob)
+			if chain.phones == nil then
+				return nil
 			end
+			local level = local_:GetAttribute(phonesLevelAttribute(id))
+			local knob = if type(level) == "number" then level else MixConfig.Audio.HeadphoneLevel
+			chain.phones.fader.Volume = DeckMath.phonesGain(chain.level, makeup, knob)
+			return knob
 		end
 		-- one deck: its track, its transport against the target, its nodes, its error
 		local function deckStep(id: string, chain: Chain, target: MixAudioRules.DeckTarget, owned: boolean)
@@ -423,8 +429,8 @@ function MixEngine.start(scope: Scope.Scope)
 			end
 			local decision = MixAudioRules.sync(chain.player.TimePosition, target)
 			local playback = MixAudioRules.playback(target, decision, chain.level)
-			setNodes(chain, target, playback)
-			phones(id, chain, owned, playback.makeupGain)
+			local knob = phones(id, chain, owned, playback.makeupGain)
+			setNodes(chain, target, playback, DeckMath.hallDuck(knob))
 			local ready = chain.player.IsReady and chain.player.TimeLength > 0
 			local clock = os.clock()
 			if ready then
