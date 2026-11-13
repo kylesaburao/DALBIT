@@ -6,8 +6,8 @@
 -- house code that reads that table sees them; its keys are its own, unique across every bank, and the figure its
 -- displays show is the floor's label, apart from its key. A tower bank takes no NPC tickets, starts its cars at its
 -- home floor and starts on its own lobbies alone (Lifts.start: a bank whose lobby is missing warns and stays off).
--- The Seoul plan's banks join Kit's at server start (SeoulBanks, by LiftBanks.towers): the three towers' from s4's lift
--- rows (SeoulPlan.Towers.Lifts, through LiftTowerRows) and the lifts below the stadium's street from
+-- The Seoul plan's banks join Kit's at server start (SeoulBanks, by LiftBanks.towers): the towers' from their lift rows
+-- (SeoulPlan.Towers.Lifts, through LiftTowerRows: NEEDLE's and SKY GATE's; GUST has none) and the lifts below the stadium's street from
 -- SeoulPlan.Below.LiftFields (studio/context/seoul_below_lifts.py, through LiftFields: their levels made absolute,
 -- their group checked as TeleportGroup.Below).
 --   LiftTowers.Reserved           -- the names Moonlight's lifts hold (Taken's seeds: banks, cars, floors)
