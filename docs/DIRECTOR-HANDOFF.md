@@ -43,7 +43,7 @@ area file), skygate-lobby, skygate-sky. b4: run_suites refuses an empty --only; 
 replacement for seoul_plan_diff.py's 17-cell rows. g2: recapture and board-check of fix round 4. g4: E6 two-client Play with a
 Studio-only seam in TestPlace3, also measuring item 193 (g2's list in mb2.md 8b7964b1b).
 
-**For the user:** the hook diff ("Not now"); DalbitDistrict_Pre5o removal (optional); SKY GATE lobby rooms or mezzanine;
+**For the user:** (the hook diff is applied by the user at 34e2d0c4c, 203 hook tests pass; gate-slot Part A still held) DalbitDistrict_Pre5o removal (optional); SKY GATE lobby rooms or mezzanine;
 the T10 trim look.
 
 ## Pause (2026-11-12, about 00:40; the user: "start closing up")
