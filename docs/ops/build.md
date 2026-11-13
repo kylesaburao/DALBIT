@@ -158,9 +158,9 @@ changing the template.
    of the live commit wins over it: the writer's report and the owner's area file.
    Towers, Below and Stadium are live from a8927c925 (item 30's turn, 2026-11-12)
    though their stamp reads an older version, until `apply` stamps the live commit
-   per section (b4's tooling item). Then
-   `python3 studio/context/seoul_plan_diff.py <last-live-sha> <new> --chunks`
-   lists the chunks the plan changed. Add what rows can't see: every constructor,
+   per section (b4's tooling item). Then the package owner's
+   `towers --check --diff <last-live-sha> --label <turn>` file lists the elements the pages changed (the Python
+   `seoul_plan_diff.py` can't read the Rust pages). Add what rows can't see: every constructor,
    Kit or `SeoulProductionSound` commit in
    `git log <last-live-sha>..main -- studio/build studio/context`.
 3. **Build the section unparented, plan and trial diff** (call 2, read-only).
@@ -193,7 +193,8 @@ changing the template.
    or the section itself where it is a root (the district's, the Building). A
    `revert` writes another; no section print reads the swap stamp.
 8. **Backups.** Old units stay in ServerStorage as `SeoulGraft_<label>` until the
-   section's gates pass; then the writer destroys them. No turn waits on a save
+   section's gates pass; then the writer destroys them if its brief says so, and otherwise the director deletes
+   them at the next released turn. No turn waits on a save
    (`DIRECTOR.md` "No save gates"). Name the label `<turn>_<section>`: a label
    already there refuses the apply.
 
