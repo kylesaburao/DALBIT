@@ -16,7 +16,7 @@
 use geom::Vec2;
 
 use super::hall::SLAB_FOOT;
-use super::stops::{LOBBY, StopVolume};
+use super::stops::{LOBBY, StopRole, StopVolume};
 use super::{Acc, Ctx, geo};
 use crate::Result;
 use crate::game::park::LobbyValues;
@@ -117,9 +117,12 @@ pub(crate) fn shell(ctx: &Ctx, acc: &mut Acc, id: ElementId, site: u32) -> Resul
         part.tag = acc.tag(Helper::Inline, site);
         acc.push(id, part, row.flags, row.name);
     }
-    for poly in [rect(ctx, x, z), rect(ctx, HALL.landing_x, HALL.landing_z)] {
+    let shell = (StopRole::Shell, rect(ctx, x, z));
+    let landing = (StopRole::Landing, rect(ctx, HALL.landing_x, HALL.landing_z));
+    for (role, poly) in [shell, landing] {
         acc.g.stops.push(StopVolume {
             floor: LOBBY,
+            role,
             poly,
             z: [0.0, SLAB_FOOT],
         });
