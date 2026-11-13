@@ -82,6 +82,15 @@ svg text{font:11px system-ui,sans-serif;fill:var(--ink)}svg .m{fill:var(--mute)}
 <h2>14. Existing pieces that change</h2>
 <div class="tw"><table id="chg"></table></div>
 </div>
+<h2>15. Near-view detail (the build's additions)</h2>
+<p class="cap">The design is the high level and the build carries high detail (the user, 2026-11-13). Every piece above stays at its layout; these are the trims, joints and fixings a close look needs. Nothing here is built yet.</p>
+<div class="tw"><table id="dcnt"></table></div>
+<p class="cap" id="dcap"></p>
+<div class="tw"><table id="det"></table></div>
+<p class="cap">Left out, with the reason:</p>
+<ul id="dnot"></ul>
+<p class="cap">What the build already carries beyond the accepted page (the joins audit's pieces):</p>
+<div class="tw"><table id="dcar"></table></div>
 <script>
 const DATA={
  "K": {
@@ -721,7 +730,243 @@ const DATA={
   "gust-hall owns the bridges, the balconies, the park lift and the stair. Its question on the balcony cut through GUST's glass is its own.",
   "From inside MOONLIGHT, see-through parts beyond its glass (the bridge's glass guards, GUST's panes) are not drawn by Roblox; their steel rails and frames are.",
   "The ceiling beam that rings the wall 2 studs off it (2,087 to 2,092) stays, and hides the top of the oak band and the warm line from most of the park."
- ]
+ ],
+ "detail": [
+  {
+   "grp": "Cladding",
+   "cls": "kjoint",
+   "key": "room.detail.base.S, .E, .N",
+   "ctor": "RoomDetail.cladding (new, Build/RoomDetail.luau), written by Systems.Room",
+   "finish": "TowerJoint (role Joint)",
+   "shape": "box strip on the kerb's face, on each base joint line a = 3 + 6k (the vjoints' lines)",
+   "place": "0.2 wide (JointW); d -0.02 to 0 (Kit.Detail.COPLANAR_SET proud of the kerb's face); z -10.9 to -9.52 (2,001.1, gust-hall's paving top, to the set under the kerb's top). S 40, E 40, N 16",
+   "n": 96,
+   "contact": "on the kerb's face; foot on gust-hall's paving top; head the set short of the kerb's top arris, under the vjoint's line",
+   "check": "Joint on Stone, the set proud: no shared plane. Stands 0.02 past the plate edge (declared, as sjoint). No walk: it is on a wall face",
+   "view": "gust-hall's floor along the south, east and north-east faces: the kerb is at a player's feet"
+  },
+  {
+   "grp": "Cladding",
+   "cls": "capjoint",
+   "key": "room.detail.cap.S, .N, .W, .E",
+   "ctor": "RoomDetail.cladding (new, Build/RoomDetail.luau), written by Systems.Room",
+   "finish": "TowerJoint (role Joint)",
+   "shape": "two box strips on each cap joint line a = 3 + 12k (every second base line; the steps' riser lines): one on the cap's face, one on its top",
+   "place": "0.2 wide. Face strip: d -0.02 to 0, z -0.98 to -0.02. Top strip: d 0.02 to 0.38, z 0 to 0.02. 20 lines a face, 4 faces",
+   "n": 160,
+   "contact": "on the cap; each strip the set inside the cap's edges, so the two do not touch at the arris",
+   "check": "Joint on Stone, the set proud. Face strips on S, E and N east stand 0.02 past the plate edge (declared); on W and N west they are inside the steps' keep-out. Top strips are 0.02 high on the cap a player steps over: no walk narrowed. Below the view glass keep-out (z 0.3 up)",
+   "view": "the top tier and the lower floor's ledge (W, N west): the cap is the last riser; gust-hall's floor elsewhere, the cap at eye height"
+  },
+  {
+   "grp": "Cladding",
+   "cls": "bandplate",
+   "key": "room.detail.band.S, .N, .W, .E",
+   "ctor": "RoomDetail.cladding (new, Build/RoomDetail.luau), written by Systems.Room",
+   "finish": "TowerAccentMetalGust (new role Fixing)",
+   "shape": "box: a square fixing plate, two on each mullion line a = 3 + 6k",
+   "place": "0.4 square (CladIn), d -0.02 to 0; centres 0.8 in from the band's edges: z 16.6 to 17.0 and 18.8 to 19.2. 40 lines a face; the upper plate is left out on lines 189 and 195 of S and N, where the deck piece's frame covers it (4)",
+   "n": 316,
+   "contact": "on the band's face",
+   "check": "Titanium on steel, the set proud: no shared plane. Stands 0.02 past the plate edge (declared). Clear of the deck pieces (x 186.7 to 199.5, z 18.8 up): the lower plates there are under the frame. No walk",
+   "view": "the two bridges and gust-hall's tower landings and gallery (2.0 off the north face, x 165.7 to 186.7): the band is beside the deck; from the top tier it is 16 overhead"
+  },
+  {
+   "grp": "Steps",
+   "cls": "anose",
+   "key": "room.steps.detail.W, .N",
+   "ctor": "RoomDetail.steps (new, Build/RoomDetail.luau), written by Zones.Room.Steps",
+   "finish": "TowerSteel (role Steel)",
+   "shape": "box: a nosing insert on each aisle step's tread",
+   "place": "0.2 wide, 0.2 to 0.4 back from the step's edge, the aisle's width less the set at each end (5.96), z the tread's top to 0.02 over it. 12 aisles, 10 steps",
+   "n": 120,
+   "contact": "on its step's tread; ends the set short of the tier segments' ends",
+   "check": "Steel on Stone, the set proud of the tread. Inside the steps' keep-out (top step's insert to z -0.98). 0.02 high across the aisle: the 6 clear is kept",
+   "view": "walking an aisle: the line marks each of the 10 risers, stone on stone otherwise"
+  },
+  {
+   "grp": "Steps",
+   "cls": "tnose",
+   "key": "room.steps.detail.W, .N, .NW",
+   "ctor": "RoomDetail.steps (new, Build/RoomDetail.luau), written by Zones.Room.Steps",
+   "finish": "TowerSteel (role Steel)",
+   "shape": "box: an edge line on each tier block's tread; on a corner block a Kit.run of two round the corner",
+   "place": "0.2 wide, 0.2 to 0.4 back from the riser's edge, the block's length less the set at each end, 0.02 proud. 14 segments by 5 tiers (70); 5 corner blocks, two members each (10)",
+   "n": 80,
+   "contact": "on its tier's tread; the corner's two members butted by Kit.Joint",
+   "check": "Steel on Stone, the set proud. 0.1 clear of the pads (0.5 back); the set clear of the tread joints. The walk behind the pads (1.5) is untouched",
+   "view": "standing or sitting on a tier: the drop of 2 is marked on every tread"
+  },
+  {
+   "grp": "Steps",
+   "cls": "tjoint",
+   "key": "room.steps.detail.W, .N",
+   "ctor": "RoomDetail.steps (new, Build/RoomDetail.luau), written by Zones.Room.Steps",
+   "finish": "TowerJoint (role Joint)",
+   "shape": "box strip on the tread behind each riser joint, on the sjoints' lines (a = 3 + 12k that miss an aisle)",
+   "place": "0.2 wide, 0.02 proud of the tread, from the edge line's back (0.42 back) to 0.04 short of the riser behind (the cap's face on tier 5): 3.54 long. Where a pad or its cleats stand on the line (68 of them) it starts 0.02 behind the pad (2.52 back): 1.44 long. 27 lines by 5 tiers",
+   "n": 135,
+   "contact": "on its tier's tread, in line with the sjoint below and behind",
+   "check": "Joint on Stone, the set proud; it stops short of the edge line, the pad, and the riser joint behind, so no two strips touch. 0.02 high: no walk narrowed",
+   "view": "on a tier: the stones read 12 long on the tread as they do on the riser"
+  },
+  {
+   "grp": "Steps",
+   "cls": "cheekjoint",
+   "key": "room.steps.detail.W, .N",
+   "ctor": "RoomDetail.steps (new, Build/RoomDetail.luau), written by Zones.Room.Steps",
+   "finish": "TowerJoint (role Joint)",
+   "shape": "box strip: the bed joint between two cheek blocks, on the cheek's outer face",
+   "place": "0.2 high, centred on z -8.5, -6.5, -4.5, -2.5 (each block's top), 0.02 proud of the outer face, from the upper block's front to the plate edge less the set at each end (15.96, 11.96, 7.96, 3.96 long). W cheek: on its south face (y 0). N cheek: on its east face (x 144.6)",
+   "n": 8,
+   "contact": "on the cheek's outer face",
+   "check": "Joint on Stone, the set proud. Stands 0.02 past the steps' keep-out face (declared, as sjoint), above gust-hall's paving. No walk",
+   "view": "gust-hall's floor at the steps' two open ends: the cheek is the first thing met"
+  },
+  {
+   "grp": "Steps",
+   "cls": "padcleat",
+   "key": "room.steps.detail.W, .N",
+   "ctor": "RoomDetail.steps (new, Build/RoomDetail.luau), written by Zones.Room.Steps",
+   "finish": "TowerSteel (role Steel)",
+   "shape": "box: a cleat at each end of each seat pad",
+   "place": "0.1 thick along the tier, against the pad's end; 1.6 deep (0.2 inside the pad's front and back); z the tread to 0.3 over it (0.1 under the pad's top). No collision",
+   "n": 384,
+   "contact": "on the tread; inner face on the pad's end",
+   "check": "Steel beside Oak, back to back; its top is 0.1 under the pad's and its ends 0.2 inside, so no face shares a plane. Between pads 1.3 stays of 1.5, at a segment's end 1.9 of 2; neither is a walk (the walk is behind the pads)",
+   "view": "sitting down: the oak is held to the stone"
+  },
+  {
+   "grp": "Steps",
+   "cls": "padline",
+   "key": "room.steps.detail.W, .N",
+   "ctor": "RoomDetail.steps (new, Build/RoomDetail.luau), written by Zones.Room.Steps",
+   "finish": "TowerSteel (role Steel)",
+   "shape": "box strip: the two board lines of each pad, along its length",
+   "place": "0.1 wide (Kit.Detail.SEAM_W), 0.02 proud of the pad's top, at a third and two thirds of its depth, the pad's length less the set at each end (3.96). No collision, no touch",
+   "n": 384,
+   "contact": "on its pad's top",
+   "check": "Steel on Oak, the set proud; the highest is at z -0.58, inside the steps' keep-out. The Seat is unchanged",
+   "view": "sitting down: the pad reads as three oak boards"
+  },
+  {
+   "grp": "Corridor ends",
+   "cls": "postcap",
+   "key": "portal.end.S, .N",
+   "ctor": "Facade.portalEnd's gateEnd (Build/Facade.luau)",
+   "finish": "TowerAccentMetalGust (role Fixing)",
+   "shape": "box: a cap plate on each gate post, the post's own plan",
+   "place": "z 23.5 to 23.6. West post x 186.7 to 187.1, 0.5 to 1.6 in; east post x 199.1 to 199.7, 0 to 0.3 in",
+   "n": 4,
+   "contact": "on the post's top; the east cap's east face on the end mullion",
+   "check": "Stacked on the post, no overhang: its faces continue the post's above z 23.5, none overlaps another finish. Inner faces at x 187.1 and 199.1: 12 clear kept",
+   "view": "walking through the opening: the post's top is at shoulder height"
+  },
+  {
+   "grp": "Corridor ends",
+   "cls": "guardclamp",
+   "key": "portal.end.S, .N",
+   "ctor": "Facade.portalEnd's gateEnd (Build/Facade.luau)",
+   "finish": "TowerAccentMetalGust (role Fixing)",
+   "shape": "box: a clamp plate each side of a guard pane where it meets its post, at the foot and under the rail",
+   "place": "0.1 thick (the rail's 0.4 less the pane's 0.2, halved), 0.3 along the guard from the post's face, 0.3 high: z 20 to 20.3 and 22.9 to 23.2. West guard: x 186.7 to 186.8 and 187.0 to 187.1, 0.2 to 0.5 in. East guard: x 199.1 to 199.2 and 199.4 to 199.5, 0 to 0.3 out. 4 a guard, 4 guards",
+   "n": 16,
+   "contact": "end on the post's face; inner face on the pane; top pair under the rail; foot pair on the paving (west) or the boards (east)",
+   "check": "Titanium against glass and steel, back to back. Within the rail's width: inner faces at x 187.1 and 199.1, the rails' own, so 12 clear kept. The east pair is over the deck piece, inside its keep-out",
+   "view": "walking through the opening: the glass is held to the post"
+  },
+  {
+   "grp": "Corridor ends",
+   "cls": "threshold",
+   "key": "portal.end.S, .N",
+   "ctor": "Facade.portalEnd's gateEnd (Build/Facade.luau)",
+   "finish": "TowerSteel (role Steel)",
+   "shape": "box strip on the boards' inner edge, where they butt the paving's nosing",
+   "place": "0.2 wide, 0 to 0.2 out from the plate edge, z 20 to 20.02, x 187.0 (the west pane's face) to 199.1 (the east foot clamp's face): 12.1 long",
+   "n": 2,
+   "contact": "on the boards; inner edge on the plate's line over the board and paving butt; ends on the pane and the clamp",
+   "check": "Steel on Oak, the set proud; inside the deck piece's keep-out. 0.02 high across the opening: 12 clear kept",
+   "view": "stepping from the corridor's paving onto the bridge"
+  }
+ ],
+ "detailNot": [
+  {
+   "what": "A drip under the band",
+   "why": "The band already hangs 0.2 below the slab's underside (z 16 against 16.2): that edge is the drip."
+  },
+  {
+   "what": "Fixings on the lintel, batten end caps",
+   "why": "The lintel is at 2,080, 48 over the main floor and 34 over the tower's top landing, behind the ring beam: no one stands next to it. The battens end on the lintel and the lip, both borders. Option: plates on the lintel as on the band, 160 parts."
+  },
+  {
+   "what": "The joint between the stone cap and the band",
+   "why": "They do not meet: the lower floor's glass and oak stand between them (z 0 to 16). The cap's overhang of 0.2 over the courses is its shadow line."
+  },
+  {
+   "what": "Arris trims on the cladding",
+   "why": "Every corner is one piece (quoins, Kit.run loops butted by Kit.Joint); a trim would be a second finish in the plate's face."
+  },
+  {
+   "what": "A cap on the cheeks",
+   "why": "The cheek is its own coping, stone on stone, as J's kerb."
+  },
+  {
+   "what": "Gate post base plates",
+   "why": "No free side: the house shoe ends on the west post's west face, the pane on its outer face, the opening on its east; the east post stands on the plate edge against the end mullion. The foot clamps mark the foot."
+  },
+  {
+   "what": "A shoe under the guard panes, rail end caps, a deck edge trim, board lines",
+   "why": "Each would stop at the butt with gust-hall's bridge, whose guard, rail, frame and boards run through it plain. They follow the bridge: if gust-hall adds one, ours takes its section and pitch."
+  }
+ ],
+ "detailCarried": [
+  {
+   "what": "Stepped stone cheek at the steps' two open ends",
+   "cls": "cheek",
+   "n": 10,
+   "file": "Build/RoomSteps.luau"
+  },
+  {
+   "what": "NW corner block, one a tier",
+   "cls": "corner",
+   "n": 5,
+   "file": "Build/RoomSteps.luau"
+  },
+  {
+   "what": "Stone backing in the plate's set-back behind the steps",
+   "cls": "back",
+   "n": 2,
+   "file": "Build/RoomSteps.luau"
+  },
+  {
+   "what": "Corner quoin at the SE and NE corners",
+   "cls": "quoin",
+   "n": 2,
+   "file": "Build/Room.luau"
+  },
+  {
+   "what": "Steel gate posts, two an end (the accepted page had one bronze filler an end)",
+   "cls": "gatepost",
+   "n": 4,
+   "file": "Build/Facade.luau"
+  },
+  {
+   "what": "Bridge-section guards from the posts, a pane and a rail each",
+   "cls": "gateguard",
+   "n": 8,
+   "file": "Build/Facade.luau"
+  }
+ ],
+ "detailPlace": {
+  "parts": 414397,
+  "cap": 750000,
+  "source": "docs/DIRECTOR-HANDOFF.md, the count after the move's turn"
+ },
+ "detailRows": {
+  "Cladding": "Room",
+  "Steps": "Room/Steps",
+  "Corridor ends": "Portal"
+ }
 };
 const K=DATA.K,NS="http://www.w3.org/2000/svg",V=n=>`var(${n})`;
 function el(svg,tag,a,txt){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;svg.appendChild(e);return e}
@@ -878,4 +1123,11 @@ $("notes").innerHTML=DATA.notes.map(n=>`<li>${n}</li>`).join("");
 $("joins").innerHTML="<tr><th>Join</th><th>Verdict</th></tr>"+DATA.joins.map(j=>`<tr><td>${j.j}</td><td>${j.v}</td></tr>`).join("");
 $("chg").innerHTML="<tr><th>Piece</th><th>Built by</th><th>What changes</th></tr>"+DATA.changed.map(c=>`<tr><td>${c.what}</td><td>${c.ctor}</td><td>${c.how}</td></tr>`).join("");
 $("els").innerHTML="<tr><th>Class</th><th>Element</th><th>Built by</th><th>Finish</th><th>Shape</th><th>Place and size</th><th>Count</th><th>Layer</th><th>Declared contacts</th><th>Shadow</th></tr>"+DATA.elements.map(e=>`<tr><td>${e.cls}</td><td>${e.key}</td><td>${e.ctor}</td><td>${e.finish}</td><td>${e.shape}</td><td>${e.place}</td><td>${e.n}</td><td>${e.layer}</td><td>${e.contact}</td><td>${e.shadow}</td></tr>`).join("");
+const DD=DATA.detail,dsum=DD.reduce((a,d)=>a+d.n,0),dgr={};DD.forEach(d=>{dgr[d.grp]=(dgr[d.grp]||0)+d.n});
+const rowThen=n=>DATA.rows.find(r=>r.row.split(" ")[0]==n).then;
+$("dcnt").innerHTML="<tr><th>Where</th><th>Classes</th><th>Parts</th><th>Snapshot row</th></tr>"+Object.keys(dgr).map(g=>{const r=DATA.detailRows[g],t=rowThen(r);return `<tr><td>${g}</td><td>${DD.filter(d=>d.grp==g).map(d=>d.cls+" "+d.n.toLocaleString()).join(", ")}</td><td>${sg(dgr[g])}</td><td>${r} ${t.toLocaleString()} to ${(t+dgr[g]).toLocaleString()}</td></tr>`}).join("")+`<tr><th>Near-view detail</th><th></th><th>${sg(dsum)}</th><th></th></tr>`;
+$("dcap").textContent=`${dsum.toLocaleString()} parts on top of the net ${sg(TT.net)}: the Building goes from ${(TT.building+TT.net).toLocaleString()} to ${(TT.building+TT.net+dsum).toLocaleString()}. The place stands at ${DATA.detailPlace.parts.toLocaleString()} parts (${DATA.detailPlace.source}), so about ${(DATA.detailPlace.parts+TT.net+dsum).toLocaleString()} of its ${DATA.detailPlace.cap.toLocaleString()} cap with both.`;
+$("det").innerHTML="<tr><th>Class</th><th>Element</th><th>Built by</th><th>Finish</th><th>Shape</th><th>Place and size</th><th>Count</th><th>Contacts and joins</th><th>Coplanar, clear width and walks</th><th>Seen from</th></tr>"+DD.map(e=>`<tr><td>${e.cls}</td><td>${e.key}</td><td>${e.ctor}</td><td>${e.finish}</td><td>${e.shape}</td><td>${e.place}</td><td>${e.n}</td><td>${e.contact}</td><td>${e.check}</td><td>${e.view}</td></tr>`).join("");
+$("dnot").innerHTML=DATA.detailNot.map(n=>`<li><b>${n.what}.</b> ${n.why}</li>`).join("");
+$("dcar").innerHTML="<tr><th>Piece</th><th>Class</th><th>Parts</th><th>File</th></tr>"+DATA.detailCarried.map(c=>`<tr><td>${c.what}</td><td>${c.cls}</td><td>${c.n}</td><td>${c.file}</td></tr>`).join("");
 </script>

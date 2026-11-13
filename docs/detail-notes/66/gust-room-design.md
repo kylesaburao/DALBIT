@@ -271,3 +271,115 @@ x 186.9. The head at J's glass and the balcony are unchanged.
 A variant gust-hall first sent gust-room (the gate kept at 187.5 to 199.5 as the clear, deck 187.1 to 199.9) was
 dropped by gust-hall: its east rail (199.5 to 199.9) and deck edge would run into the wing glass line's end mullion
 (199.7 to 200.3), so the east post could not stand on a clean face.
+
+## 15. Near-view detail (the build's additions)
+
+The rule (the user, 2026-11-13, `docs/ops/rules.md` "Building in the place"): "the plan/design is the high level, the
+actual roblox build should have high detail". The build keeps every piece of section 4 at its layout and adds the fine
+detail a close look needs, each addition listed here. Written from the page's `DATA.detail`; where this section and
+that table disagree, the table governs. A design: nothing here is built. Survey of the integrated build
+`gust-room-build` 31cbea435, read from the code and the builder's recorded rows; no build was run for it.
+
+### 15.1 What the build already carries beyond the accepted page
+
+Against the page the user accepted (21.23), the build carries the joins audit's pieces (section 13), and nothing
+else: its rows are Room 884, Room/Steps 534 and the two ends' 20, section 4's counts exactly.
+
+| Piece | Class | Count | File |
+|---|---|---|---|
+| Stepped stone cheek at the steps' two open ends | `cheek` | 10 | `Build/RoomSteps.luau` (`stone`) |
+| NW corner block, one a tier | `corner` | 5 | `Build/RoomSteps.luau` (`corners`) |
+| Stone backing in the plate's set-back behind the steps | `back` | 2 | `Build/RoomSteps.luau` (`stone`) |
+| Corner quoin at the SE and NE corners | `quoin` | 2 | `Build/Room.luau` (`Room.base`) |
+| Steel gate posts, two an end (the accepted page had one bronze filler an end) | `gatepost` | 4 | `Build/Facade.luau` (`gateEnd`) |
+| Bridge-section guards from the posts, a pane and a rail each | `gateguard` | 8 | `Build/Facade.luau` (`gateEnd`) |
+
+Fine pieces the accepted page already had, which stay: the base's recessed joints (`vjoint` 192, `hjoint` 3), the
+risers' joints (`sjoint` 135) and the frame caps (`mcap` 286, `pcap` 16).
+
+### 15.2 What a close look still lacks, and the additions
+
+**The family.** J's facade at near view (`facade-detail.md` sections 3 and 4) is jointed stone, steel shoes and caps
+on oak, plates with pins, and nothing ornamental. The additions follow it, in three kinds:
+- **Joints** are `TowerJoint` strips 0.2 wide standing `Kit.Detail.COPLANAR_SET` (0.02) proud of the stone, as the
+  risers' `sjoint` and J's `kjoint`, on the base's own lines (a = 3 + 6k) or every second one.
+- **Lines and trims** take the host's partner finish in J: `TowerSteel` on stone and on oak.
+- **Fixings** (plates, clamps, post caps) are `TowerAccentMetalGust`, GUST's titanium, which J uses for the roof
+  posts' shoes and caps. A fixing that stands only the set proud reads by its finish, and steel on steel would not
+  read at all. It is one new role, `Kit.Room.Finish.Fixing`, naming the existing finish; no swatch is added.
+
+Every piece is a box (one class has a two-member `Kit.run`), so `Room.PartSpec` and `Room.write` build them as they
+are. None casts a shadow but `postcap`; all are structure but the pads' cleats and lines.
+
+| Class | Element key | Constructor | Finish | Shape | Place and size (plate; d = in from the plate edge, negative outside; z on the datum) | Count | Contacts and joins | Coplanar, clear width and walks | Seen from |
+|---|---|---|---|---|---|---|---|---|---|
+| `kjoint` | `room.detail.base.S, .E, .N` | RoomDetail.cladding (new, Build/RoomDetail.luau), written by Systems.Room | TowerJoint (role Joint) | box strip on the kerb's face, on each base joint line a = 3 + 6k (the vjoints' lines) | 0.2 wide (JointW); d -0.02 to 0 (Kit.Detail.COPLANAR_SET proud of the kerb's face); z -10.9 to -9.52 (2,001.1, gust-hall's paving top, to the set under the kerb's top). S 40, E 40, N 16 | 96 | on the kerb's face; foot on gust-hall's paving top; head the set short of the kerb's top arris, under the vjoint's line | Joint on Stone, the set proud: no shared plane. Stands 0.02 past the plate edge (declared, as sjoint). No walk: it is on a wall face | gust-hall's floor along the south, east and north-east faces: the kerb is at a player's feet |
+| `capjoint` | `room.detail.cap.S, .N, .W, .E` | RoomDetail.cladding (new, Build/RoomDetail.luau), written by Systems.Room | TowerJoint (role Joint) | two box strips on each cap joint line a = 3 + 12k (every second base line; the steps' riser lines): one on the cap's face, one on its top | 0.2 wide. Face strip: d -0.02 to 0, z -0.98 to -0.02. Top strip: d 0.02 to 0.38, z 0 to 0.02. 20 lines a face, 4 faces | 160 | on the cap; each strip the set inside the cap's edges, so the two do not touch at the arris | Joint on Stone, the set proud. Face strips on S, E and N east stand 0.02 past the plate edge (declared); on W and N west they are inside the steps' keep-out. Top strips are 0.02 high on the cap a player steps over: no walk narrowed. Below the view glass keep-out (z 0.3 up) | the top tier and the lower floor's ledge (W, N west): the cap is the last riser; gust-hall's floor elsewhere, the cap at eye height |
+| `bandplate` | `room.detail.band.S, .N, .W, .E` | RoomDetail.cladding (new, Build/RoomDetail.luau), written by Systems.Room | TowerAccentMetalGust (new role Fixing) | box: a square fixing plate, two on each mullion line a = 3 + 6k | 0.4 square (CladIn), d -0.02 to 0; centres 0.8 in from the band's edges: z 16.6 to 17.0 and 18.8 to 19.2. 40 lines a face; the upper plate is left out on lines 189 and 195 of S and N, where the deck piece's frame covers it (4) | 316 | on the band's face | Titanium on steel, the set proud: no shared plane. Stands 0.02 past the plate edge (declared). Clear of the deck pieces (x 186.7 to 199.5, z 18.8 up): the lower plates there are under the frame. No walk | the two bridges and gust-hall's tower landings and gallery (2.0 off the north face, x 165.7 to 186.7): the band is beside the deck; from the top tier it is 16 overhead |
+| `anose` | `room.steps.detail.W, .N` | RoomDetail.steps (new, Build/RoomDetail.luau), written by Zones.Room.Steps | TowerSteel (role Steel) | box: a nosing insert on each aisle step's tread | 0.2 wide, 0.2 to 0.4 back from the step's edge, the aisle's width less the set at each end (5.96), z the tread's top to 0.02 over it. 12 aisles, 10 steps | 120 | on its step's tread; ends the set short of the tier segments' ends | Steel on Stone, the set proud of the tread. Inside the steps' keep-out (top step's insert to z -0.98). 0.02 high across the aisle: the 6 clear is kept | walking an aisle: the line marks each of the 10 risers, stone on stone otherwise |
+| `tnose` | `room.steps.detail.W, .N, .NW` | RoomDetail.steps (new, Build/RoomDetail.luau), written by Zones.Room.Steps | TowerSteel (role Steel) | box: an edge line on each tier block's tread; on a corner block a Kit.run of two round the corner | 0.2 wide, 0.2 to 0.4 back from the riser's edge, the block's length less the set at each end, 0.02 proud. 14 segments by 5 tiers (70); 5 corner blocks, two members each (10) | 80 | on its tier's tread; the corner's two members butted by Kit.Joint | Steel on Stone, the set proud. 0.1 clear of the pads (0.5 back); the set clear of the tread joints. The walk behind the pads (1.5) is untouched | standing or sitting on a tier: the drop of 2 is marked on every tread |
+| `tjoint` | `room.steps.detail.W, .N` | RoomDetail.steps (new, Build/RoomDetail.luau), written by Zones.Room.Steps | TowerJoint (role Joint) | box strip on the tread behind each riser joint, on the sjoints' lines (a = 3 + 12k that miss an aisle) | 0.2 wide, 0.02 proud of the tread, from the edge line's back (0.42 back) to 0.04 short of the riser behind (the cap's face on tier 5): 3.54 long. Where a pad or its cleats stand on the line (68 of them) it starts 0.02 behind the pad (2.52 back): 1.44 long. 27 lines by 5 tiers | 135 | on its tier's tread, in line with the sjoint below and behind | Joint on Stone, the set proud; it stops short of the edge line, the pad, and the riser joint behind, so no two strips touch. 0.02 high: no walk narrowed | on a tier: the stones read 12 long on the tread as they do on the riser |
+| `cheekjoint` | `room.steps.detail.W, .N` | RoomDetail.steps (new, Build/RoomDetail.luau), written by Zones.Room.Steps | TowerJoint (role Joint) | box strip: the bed joint between two cheek blocks, on the cheek's outer face | 0.2 high, centred on z -8.5, -6.5, -4.5, -2.5 (each block's top), 0.02 proud of the outer face, from the upper block's front to the plate edge less the set at each end (15.96, 11.96, 7.96, 3.96 long). W cheek: on its south face (y 0). N cheek: on its east face (x 144.6) | 8 | on the cheek's outer face | Joint on Stone, the set proud. Stands 0.02 past the steps' keep-out face (declared, as sjoint), above gust-hall's paving. No walk | gust-hall's floor at the steps' two open ends: the cheek is the first thing met |
+| `padcleat` | `room.steps.detail.W, .N` | RoomDetail.steps (new, Build/RoomDetail.luau), written by Zones.Room.Steps | TowerSteel (role Steel) | box: a cleat at each end of each seat pad | 0.1 thick along the tier, against the pad's end; 1.6 deep (0.2 inside the pad's front and back); z the tread to 0.3 over it (0.1 under the pad's top). No collision | 384 | on the tread; inner face on the pad's end | Steel beside Oak, back to back; its top is 0.1 under the pad's and its ends 0.2 inside, so no face shares a plane. Between pads 1.3 stays of 1.5, at a segment's end 1.9 of 2; neither is a walk (the walk is behind the pads) | sitting down: the oak is held to the stone |
+| `padline` | `room.steps.detail.W, .N` | RoomDetail.steps (new, Build/RoomDetail.luau), written by Zones.Room.Steps | TowerSteel (role Steel) | box strip: the two board lines of each pad, along its length | 0.1 wide (Kit.Detail.SEAM_W), 0.02 proud of the pad's top, at a third and two thirds of its depth, the pad's length less the set at each end (3.96). No collision, no touch | 384 | on its pad's top | Steel on Oak, the set proud; the highest is at z -0.58, inside the steps' keep-out. The Seat is unchanged | sitting down: the pad reads as three oak boards |
+| `postcap` | `portal.end.S, .N` | Facade.portalEnd's gateEnd (Build/Facade.luau) | TowerAccentMetalGust (role Fixing) | box: a cap plate on each gate post, the post's own plan | z 23.5 to 23.6. West post x 186.7 to 187.1, 0.5 to 1.6 in; east post x 199.1 to 199.7, 0 to 0.3 in | 4 | on the post's top; the east cap's east face on the end mullion | Stacked on the post, no overhang: its faces continue the post's above z 23.5, none overlaps another finish. Inner faces at x 187.1 and 199.1: 12 clear kept | walking through the opening: the post's top is at shoulder height |
+| `guardclamp` | `portal.end.S, .N` | Facade.portalEnd's gateEnd (Build/Facade.luau) | TowerAccentMetalGust (role Fixing) | box: a clamp plate each side of a guard pane where it meets its post, at the foot and under the rail | 0.1 thick (the rail's 0.4 less the pane's 0.2, halved), 0.3 along the guard from the post's face, 0.3 high: z 20 to 20.3 and 22.9 to 23.2. West guard: x 186.7 to 186.8 and 187.0 to 187.1, 0.2 to 0.5 in. East guard: x 199.1 to 199.2 and 199.4 to 199.5, 0 to 0.3 out. 4 a guard, 4 guards | 16 | end on the post's face; inner face on the pane; top pair under the rail; foot pair on the paving (west) or the boards (east) | Titanium against glass and steel, back to back. Within the rail's width: inner faces at x 187.1 and 199.1, the rails' own, so 12 clear kept. The east pair is over the deck piece, inside its keep-out | walking through the opening: the glass is held to the post |
+| `threshold` | `portal.end.S, .N` | Facade.portalEnd's gateEnd (Build/Facade.luau) | TowerSteel (role Steel) | box strip on the boards' inner edge, where they butt the paving's nosing | 0.2 wide, 0 to 0.2 out from the plate edge, z 20 to 20.02, x 187.0 (the west pane's face) to 199.1 (the east foot clamp's face): 12.1 long | 2 | on the boards; inner edge on the plate's line over the board and paving butt; ends on the pane and the clamp | Steel on Oak, the set proud; inside the deck piece's keep-out. 0.02 high across the opening: 12 clear kept | stepping from the corridor's paving onto the bridge |
+
+**Not added, with the reason:**
+- **A drip under the band.** The band already hangs 0.2 below the slab's underside (z 16 against 16.2): that edge is
+  the drip.
+- **Fixings on the lintel, batten end caps.** The lintel is at 2,080, 48 over the main floor and 34 over the tower's
+  top landing, behind the ring beam: no one stands next to it. The battens end on the lintel and the lip, both
+  borders. Option: plates on the lintel as on the band, 160 parts.
+- **The joint between the stone cap and the band.** They do not meet: the lower floor's glass and oak stand between
+  them (z 0 to 16). The cap's overhang of 0.2 over the courses is its shadow line.
+- **Arris trims on the cladding.** Every corner is one piece (quoins, Kit.run loops butted by Kit.Joint); a trim would
+  be a second finish in the plate's face.
+- **A cap on the cheeks.** The cheek is its own coping, stone on stone, as J's kerb.
+- **Gate post base plates.** No free side: the house shoe ends on the west post's west face, the pane on its outer
+  face, the opening on its east; the east post stands on the plate edge against the end mullion. The foot clamps mark
+  the foot.
+- **A shoe under the guard panes, rail end caps, a deck edge trim, board lines.** Each would stop at the butt with
+  gust-hall's bridge, whose guard, rail, frame and boards run through it plain. They follow the bridge: if gust-hall
+  adds one, ours takes its section and pitch.
+
+**Counts.** Cladding 572, steps 1,111, corridor ends 22: **1,705 parts**. Rows: Room 884 to 1,456, Room/Steps 534 to
+1,645, Portal 820 to 842; the Building 56,846 to 58,551. The place stands at 414,397 parts
+(`docs/DIRECTOR-HANDOFF.md`, the count after the move's turn; `docs/STATE.md` has 404,612 from 2026-11-11), so with
+this design's 882 and these 1,705 it is about 416,984 of the 750,000 cap. Seats are unchanged (870).
+
+**The trade-off, for the user.** This is the detailed option. The lean one drops the pads' cleats and board lines
+(768), leaving 937. The lintel's plates (160) are the one piece left out for distance.
+
+**Values (the design's own, for `Kit.Room.Detail`):** the proud set is `Kit.Detail.COPLANAR_SET`; joint and line
+strips are `Kit.Room.JointW` wide; a nosing line stands 0.2 back from its edge; a band plate is `Kit.Room.CladIn`
+square, 0.8 in from the band's edges; a cleat is 0.1 by 0.3, 0.2 inside the pad's depth; a board line is
+`Kit.Detail.SEAM_W`; a clamp is half of `GateRail` less `Guard.PaneT` thick, 0.3 by 0.3; a post cap is 0.1 high; the
+threshold is 0.2 wide. Levels and lines come from `Kit.Room`'s existing values (`Base`, `Band`, `Steps`, `Post`,
+`Guard`, `Deck`, `Joint`).
+
+**Declared stand-outs.** The plate's keep-out is grown by 0 (b6's ruling) and `Room.specs` asserts every piece inside
+it. Four classes stand `COPLANAR_SET` past a keep-out face, declared by part name as `RoomSteps`' `PAST` table
+declares `sjoint`: `kjoint`, `capjoint`'s face strips on S, E and N east, and `bandplate` past the plate's edge;
+`cheekjoint` past the steps' south (y 0) and east (x 144.6) faces. Nothing else leaves a keep-out. A domed bolt
+0.05 proud in place of the flat plate would need the plate's keep-out grown by 0.05 (b6's and the director's call)
+and a cylinder in `Room.PartSpec`; it is not drawn.
+
+**The seam with gust-hall** (sent to its designer, 2026-11-13):
+- `kjoint` stands on gust-hall's paving top (2,001.1) and 0.02 over its edge at the plate. A hall course, pad or
+  other piece above the paving that butts our kerb on a joint line (plate a = 3 + 6k on S, E and N from x 144)
+  stops 0.02 short of the kerb's face there, as its own `kerbfill` does at J's kerb.
+- `cheekjoint` stands 0.02 past x 144.6 and y 0, from z -8.6 up: above its paving, touching nothing of the hall.
+- `bandplate` stands 0.02 past the plate at z 16.6 to 19.2 on all four faces. The bridges' frames butt the band only
+  between x 186.7 and 199.5, where the upper plates are left out; the gallery's guard on y 242 is 2.0 clear.
+- The corridor ends add nothing to the bridge's sections: guard, rail, frame and boards still run through the butt
+  plain. The clamps are at our posts only; the threshold lies on our 2.0 of boards, 0 to 0.2 out.
+
+**For the builders.** One new module, `Build/RoomDetail.luau` (`--!strict`): `cladding()` and `steps()`, pure spec
+functions over `Room.PartSpec`, built by `Room.write` into their own elements (`RoomDetailBaseS` and so on), so each
+is fingerprinted and cached apart from section 4's elements, whose sums do not move. Keep-outs first: each function
+places its pieces from `Kit.Room`'s values and asserts them against `Room.keepOuts()` with the declared stand-outs.
+`tjoint` reads the pads' rule (`Steps.PadPitch`, `PadSpan`) to find the pads on its line. The ends' six pieces a
+side go into `gateEnd`, in the `SouthEnd` and `NorthEnd` chunks. Checks to run at the build, none run here: the mock
+joints and coplanar check, `build_mock_test` counts for the three rows, and the 12 clear between the posts.
