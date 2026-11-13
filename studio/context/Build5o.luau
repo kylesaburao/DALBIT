@@ -22,9 +22,9 @@
 -- Build5o.spawn(kind, folder) runs one of them in its own thread so each Studio call stays short, and
 -- Build5o.status(kind) reports it (the job lives in _G.Build5oJobs, which persists between execute_luau calls).
 -- Build5o.swap(kind, built) moves the live model to ServerStorage as a backup and parents the new one where it is
--- expected (Kit.Lifts.Floors' lobby paths; for seoul, Workspace). Every kind moves through SwapMover, its limit its own
--- plan's chunk plus Kit.SeoulSwap.overCap (limitOf below): no single write and no stretch between yields carries more,
--- across every tree of the swap.
+-- expected (the street lobby's path in Kit.Lifts.Floors for the district, Kit.SkyGarden.Model for the garden; for
+-- seoul, Workspace). Every kind moves through SwapMover, its limit its own plan's chunk plus Kit.SeoulSwap.overCap
+-- (limitOf below): no single write and no stretch between yields carries more, across every tree of the swap.
 -- Build5o.settings() sets Workspace.FallenPartsDestroyHeight from ContextPlan.FALL_Z.
 -- Nothing here runs long without a yield (the user's rule): the constructors yield after every chunk (Kit.chunk's
 -- flush), the swap whenever a stretch would pass its limit (SwapMover), the counts after every chunk's worth of parts.
@@ -39,8 +39,9 @@ local Tree = Modules.Parent
 
 local Build5o = {}
 
--- The live roots. The context's folder is named as its kit folder (README section 20); the district's and the Sky
--- Garden's names are read from the lift lobby paths (Kit.Lifts.Floors), where the lifts look for the G and 181 lobbies.
+-- The live roots. The context's folder is named as its kit folder (README section 20); the district's name is read
+-- from the street lobby's path (Kit.Lifts.Floors), where the lifts look for the G lobby, and the Sky Garden's model's
+-- is Kit.SkyGarden.Model.
 local CONTEXT = "DalbitContext"
 -- the backups' names: <root>_Pre<phase>, as the house's (Building_Pre5c2)
 local BACKUP = "_Pre5o"
@@ -66,21 +67,12 @@ local function kit()
 	return require(script.Parent.Parent.DalbitBuild.Kit)
 end
 
--- The district's root (the street lobby's path starts at it) and the Sky Garden's model (the one lobby path under the
--- context's root names it next).
-local function rootNames()
-	local L = kit().Lifts
+-- The district's root (the street lobby's path starts at it) and the Sky Garden's model.
+local function rootNames(): (string, string)
+	local K = kit()
+	local L = K.Lifts
 	local street = string.split(L.Floors[L.STREET].lobby, ".")
-	local garden
-	for _, f in L.Floors do
-		local p = string.split(f.lobby or "", ".")
-		if p[1] == CONTEXT then
-			assert(not garden or garden == p[2], "Build5o: two models under " .. CONTEXT .. " hold lift lobbies")
-			garden = p[2]
-		end
-	end
-	assert(garden, "Build5o: no lift lobby path runs under " .. CONTEXT)
-	return street[1], garden
+	return street[1], K.SkyGarden.Model
 end
 
 -- Calls fn on every descendant of root, yielding (task.wait) after each SkyGardenPlan.CHUNK of them, so no Studio call

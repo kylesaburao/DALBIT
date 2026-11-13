@@ -1065,7 +1065,7 @@ end
 -- diners face, as a grill's Kit.Grills.TabletAt): the runtime builds FoodModels.tablet at the CFrame (Food.server's
 -- buildTablet: built unturned, then pivoted onto it), so the tablet's Screen, the real FoodModels.tablet's, is turned
 -- by it. For every tablet place with a tablet (the bars' counters, the cart, and the jeongja, SkyGarden.pavilion built on
--- a stand-in garden, its title the Sky Garden floor's name; one with Tablet false has none to face) and every trench
+-- a stand-in garden, its title the Sky Garden's name; one with Tablet false has none to face) and every trench
 -- section's TabletAt: its nearest seat (in plan) lies in front of the screen's face, and that seat's sitter faces the
 -- tablet (the Seat's front toward it)
 do
@@ -1107,20 +1107,12 @@ do
 			module(base, path, ctx, (kind == "server" or kind == "client") and "Script" or "ModuleScript")
 		end
 	end
-	-- the kit's Kit was loaded with no context beside it, so it has no Sky Garden floor (Kit.Lifts.Floors' GARDEN entry,
-	-- the jeongja's title); a second load of it beside DalbitContext has, as Studio's does, lent for the pavilion's build
-	local withCtx = new("Folder")
-	withCtx.Name = "DalbitBuildContext"
-	withCtx.Parent = ss
-	module("Plan", "Plan.luau", withCtx)
-	local KitCtx = requireModule(module("Kit", "Kit.luau", withCtx))
-	local gardenKey = Kit.Lifts.GARDEN
-	Kit.Lifts.Floors[gardenKey] = KitCtx.Lifts.Floors[gardenKey]
+	-- the jeongja's title is the Sky Garden's English name (Kit.SkyGarden.Name), which the kit's Kit holds with no
+	-- context beside it
 	local garden = new("Model")
-	garden.Name = "SkyGarden"
+	garden.Name = Kit.SkyGarden.Model
 	local okGarden, errGarden = xpcall(requireModule(methods.FindFirstChild(ctx, "SkyGarden")).pavilion,
 		debug.traceback, garden)
-	Kit.Lifts.Floors[gardenKey] = nil
 	if not okGarden then
 		fail("SkyGarden.pavilion: " .. tostring(errGarden))
 	end
@@ -1135,8 +1127,8 @@ do
 			end
 			table.insert(checks, { name = d:GetAttribute(TP.TabletPlaceKeyAttribute), at = d.Parent.CFrame * d.CFrame,
 				seats = seats })
-			if d:GetAttribute(TP.TabletPlaceTitleAttribute) ~= KitCtx.Lifts.Floors[gardenKey].en then
-				fail("the jeongja's title is not the Sky Garden floor's English name")
+			if d:GetAttribute(TP.TabletPlaceTitleAttribute) ~= Kit.SkyGarden.Name.en then
+				fail("the jeongja's title is not the Sky Garden's English name")
 			end
 		end
 	end
