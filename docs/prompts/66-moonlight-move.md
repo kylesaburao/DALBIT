@@ -133,3 +133,7 @@ plate and world, not about 25):
 subagent), as one design artifact for the user, then b6 builds it in seoul-facades with the facade (gust-lobby assists
 on separable classes). The court (answer 6, "Garden court, later") becomes this park now. The ring's doorways (answer 7)
 stay as designed.
+22. **Swap first** (the user, 2026-11-12, later): "Please just focus on the moonlight swap, and make the facade and park
+    corrections later". Turn 3 ships without the J facade (answer 20, accepted, built later) and without the interior
+    hall and park (answer 21, later): it carries gust-sky's building on the move's frame and the G arrival, b6's step 4
+    and the Sky Garden stop closed. The facade build and the hall and park design follow the move.
