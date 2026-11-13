@@ -7,7 +7,7 @@
 use geom::Vec3;
 
 use super::cart::count;
-use super::lay::Lay;
+use super::lay::{Lay, least};
 use super::values::KioskValues;
 use super::{Finishes, Layout};
 use crate::Result;
@@ -30,10 +30,10 @@ pub fn stool(lay: &mut Lay<'_>, l: &Layout, at: [f64; 2], v: &KioskValues, f: &F
     let h = v.plan.stool_half;
     let z_seat = l.floor + v.plan.bar_seat_z;
     let zc = z_seat - s.cushion_h;
-    let zp = z_seat - s.panel_t;
-    let (w, wh) = (s.welt_d, s.welt_h);
+    let zp = z_seat - least(s.panel_t);
+    let (w, wh) = (s.welt_d, least(s.welt_h));
     lay.block([cx - h, cy - h, zc], [cx + h, cy + h, zp], &f.seat, SOLID)?;
-    lay.block([cx - h, cy - h, zp], [cx + h, cy + h, z_seat], &f.seat, SEAT)?;
+    lay.block_facing_x([cx - h, cy - h, zp], [cx + h, cy + h, z_seat], &f.seat, SEAT)?;
     for z in [zp, zc + fit.coplanar_set + wh / 2.0] {
         let e = h + w;
         lay.block(
@@ -98,17 +98,21 @@ pub fn stool(lay: &mut Lay<'_>, l: &Layout, at: [f64; 2], v: &KioskValues, f: &F
             SOLID,
         )?;
     }
-    // The stretchers between the legs at the footrest's height: the front one (under the knees, +x) brass.
+    // The stretchers between the legs at the footrest's height: the front one (under the knees, +x) brass. Each stops
+    // half its section and a coplanar set short of the legs' centres, inside the legs, so two never meet.
     let z_ring = z_seat - v.plan.seat_z;
+    let short = least(s.stretcher) / 2.0 + fit.coplanar_set;
     for (side, along_x) in [(1.0, true), (-1.0, true), (1.0, false), (-1.0, false)] {
         let ends: Vec<[f64; 3]> = SIGNS
             .iter()
             .map(|&t| {
-                if along_x {
+                let mut p = if along_x {
                     leg_at(t, side, z_ring)
                 } else {
                     leg_at(side, t, z_ring)
-                }
+                };
+                p[usize::from(!along_x)] -= t * short;
+                p
             })
             .collect();
         let finish = if !along_x && side > 0.0 { &f.trim } else { &f.body };

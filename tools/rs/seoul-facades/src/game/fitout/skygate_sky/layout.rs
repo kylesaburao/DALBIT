@@ -48,9 +48,9 @@ pub const GARDEN_WALK_X: f64 = 28.8;
 pub type KeepOut = (&'static str, [f64; 4]);
 
 /// Plan section 4's pieces beside the route (the forecourt spine on LegB's side, the deck walk, the tea court), each
-/// footprint as the sheet draws it: the tea tables 9 square, the pyeongsang 10, the seokdeung and bins 3, the loungers'
-/// run and the lean rail.
-pub const KEEP_OUTS: [KeepOut; 16] = [
+/// footprint as the sheet draws it: the tea tables 9 square, the pyeongsang 10, the planters 2 by 4, the seokdeung 1.8
+/// and the bins 2 square, the loungers' run and the lean rail.
+pub const KEEP_OUTS: [KeepOut; 20] = [
     ("tea table", [130.5, -72.5, 139.5, -63.5]),
     ("tea table", [146.5, -72.5, 155.5, -63.5]),
     ("tea table", [130.5, -92.5, 139.5, -83.5]),
@@ -58,13 +58,17 @@ pub const KEEP_OUTS: [KeepOut; 16] = [
     ("pyeongsang", [138.0, 37.0, 148.0, 47.0]),
     ("pyeongsang", [138.0, 61.0, 148.0, 71.0]),
     ("pyeongsang", [138.0, 85.0, 148.0, 95.0]),
-    ("seokdeung", [128.5, 52.5, 131.5, 55.5]),
-    ("seokdeung", [128.5, 76.5, 131.5, 79.5]),
-    ("seokdeung", [128.5, -59.5, 131.5, -56.5]),
-    ("seokdeung", [128.5, -79.5, 131.5, -76.5]),
-    ("seokdeung", [103.5, 90.5, 106.5, 93.5]),
-    ("seokdeung", [10.5, 88.5, 13.5, 91.5]),
-    ("bin", [70.5, 88.5, 73.5, 91.5]),
+    ("planter", [127.0, 30.0, 129.0, 34.0]),
+    ("planter", [127.0, 98.0, 129.0, 102.0]),
+    ("planter", [127.0, -34.0, 129.0, -30.0]),
+    ("planter", [127.0, -102.0, 129.0, -98.0]),
+    ("seokdeung", [129.1, 53.1, 130.9, 54.9]),
+    ("seokdeung", [129.1, 77.1, 130.9, 78.9]),
+    ("seokdeung", [129.1, -58.9, 130.9, -57.1]),
+    ("seokdeung", [129.1, -78.9, 130.9, -77.1]),
+    ("seokdeung", [104.1, 91.1, 105.9, 92.9]),
+    ("seokdeung", [11.1, 89.1, 12.9, 90.9]),
+    ("bin", [71.0, 89.0, 73.0, 91.0]),
     ("loungers", [78.3, 88.0, 102.7, 96.2]),
     ("lean rail", [128.0, -106.7, 156.0, -105.3]),
 ];

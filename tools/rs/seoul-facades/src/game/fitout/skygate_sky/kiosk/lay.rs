@@ -113,6 +113,14 @@ impl<'a> Lay<'a> {
         self.add(Shape::Box, centre, [Vec3::X, Vec3::Y], size, finish, flags)
     }
 
+    /// The house box from `lo` to `hi` whose look (its `v`: a Seat's sitter's) is house plan +x.
+    pub fn block_facing_x(&mut self, lo: [f64; 3], hi: [f64; 3], finish: &FinishKey, flags: RowFlags) -> Result<usize> {
+        let centre = std::array::from_fn(|k| (lo[k] + hi[k]) / 2.0);
+        // u x v is up: u = -y when v = +x.
+        let size = [hi[1] - lo[1], hi[0] - lo[0], hi[2] - lo[2]];
+        self.add(Shape::Box, centre, [-Vec3::Y, Vec3::X], size, finish, flags)
+    }
+
     /// A bar between the house points `ends`, `along_v` thick along the house direction `v` (square to the run) and
     /// `across` the third way; nothing when the ends meet.
     pub fn bar(
@@ -193,6 +201,12 @@ impl<'a> Lay<'a> {
             at,
         });
     }
+}
+
+/// A size drawn at least at the rows' least size: geometry that abuts a thin part lays it at this, so the part's
+/// faces stay where its neighbours expect them.
+pub fn least(v: f64) -> f64 {
+    v.max(MIN_THICKNESS)
 }
 
 /// A point as a vector.
