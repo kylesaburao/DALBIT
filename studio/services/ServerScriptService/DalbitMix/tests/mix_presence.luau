@@ -3,10 +3,12 @@
 -- rules and MixConfig) fed from it as Mix.server feeds it: each tick sets the player's venue in a MixVenuePresence, whose changed
 -- event is the line's one in or out event. A player outside the hall's music zone drops from the
 -- line after MixConfig.Line.OutOfHallSeconds, is no SKIP DJ voter and can't be a B2B guest; inside, they stay, vote and
--- can be invited. MixPresence's box is tested here too, on the real Plan. Run from the repo root:
+-- can be invited. MixPresence's box (a plate region) is tested here too, on the real Plan, at the identity frame and on a
+-- turned, raised one. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitMix/tests/mix_presence.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails. The coordinates are the tests'
 -- own: points and rects are plain tables shaped as Vector3 (X, Y, Z) and Rect (Min and Max, X and Y).
+local BuildingFrame = require("../../../../build/BuildingFrame")
 local BuildNames = require("../../../../build/BuildNames")
 local PlaceNames = require("../../../../build/PlaceNames")
 local Plan = require("../../../../build/Plan")
@@ -73,9 +75,19 @@ local function inst(name, class, attrs, kids)
 	return self
 end
 
--- the floors: FloorLow 16, FloorHigh 20 (so 18 is the louder floor's line); the box: x 0..100, y -10..60, z -100..0
+-- the identity frame (today's) and a turned, raised one (the test's own numbers)
+local IDENTITY = { plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = 0 }
+local TURNED = { plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 }
+local function toPlateIn(frame)
+	return function(p): (number, number, number)
+		return BuildingFrame.worldToPlate(frame, p.X, p.Y, p.Z)
+	end
+end
+
+-- the floors: FloorLow 16, FloorHigh 20 (so 18 is the louder floor's line); the box, at the identity frame: world x 0..100,
+-- y -10..60, z -100..0 (plate x and y 0..100, z -10..60)
 local LOW, HIGH = 16, 20
-local BOX = { min = vec(0, -10, -100), max = vec(100, 60, 0) }
+local BOX = { min = { x = 0, y = 0, z = -10 }, max = { x = 100, y = 100, z = 60 }, toPlate = toPlateIn(IDENTITY) }
 local MAIN_Y, LOWER_Y = 25, 5
 local DINING_ROOM = rect(60, -100, 100, -60)
 local CLUB_ROOM = rect(0, -30, 30, 0)
@@ -167,16 +179,48 @@ end)
 test("MixPresence.building spans the plate from the dance pit to the deck's top", function()
 	local MixPresence = require("../MixPresence")
 	local plan = Plan
-	-- Kit.world's shape: plan (x, y, z) -> world (x, z, -y)
-	local box = MixPresence.building(function(x, y, z)
-		return vec(x, z, -y)
-	end, plan)
-	eq(box.min.X, 0, "west")
-	eq(box.max.X, plan.PLATE, "east")
-	eq(box.min.Z, -plan.PLATE, "north (world -Z)")
-	eq(box.max.Z, 0, "south")
-	eq(box.min.Y, plan.Z_LOWER - plan.PIT_DEPTH, "the pit's floor")
-	eq(box.max.Y, plan.Z_DECK_TOP, "the deck's top")
+	local box = MixPresence.building(toPlateIn(IDENTITY), plan)
+	eq(box.min.x, 0, "west")
+	eq(box.max.x, plan.PLATE, "east")
+	eq(box.min.y, 0, "south")
+	eq(box.max.y, plan.PLATE, "north")
+	eq(box.min.z, plan.Z_LOWER - plan.PIT_DEPTH, "the pit's floor")
+	eq(box.max.z, plan.Z_DECK_TOP, "the deck's top")
+end)
+
+test("MixPresence.zoneAt: the box holds the Building's points on a turned, raised frame, and no other", function()
+	local MixPresence = require("../MixPresence")
+	local plan = Plan
+	local box = MixPresence.building(toPlateIn(TURNED), plan)
+	local rooms = { zones = {}, low = LOW, high = HIGH, main = N.Floors.Main, lower = N.Floors.Lower, box = box }
+	-- a rest zone on each floor, so a point in the box always has a zone
+	rooms.zones = {
+		{ name = "Zone_MainRest", floor = N.Floors.Main, rest = true, rooms = {} },
+		{ name = "Zone_LowerRest", floor = N.Floors.Lower, rest = true, rooms = {} },
+	}
+	local function never()
+		return false
+	end
+	local function at(x: number, y: number, z: number)
+		return vec(BuildingFrame.plateToWorld(TURNED, x, y, z))
+	end
+	local mid = plan.PLATE / 2
+	eq(MixPresence.zoneAt(rooms, never, at(mid, mid, plan.Z_MAIN)) ~= nil, true, "the plate's middle")
+	eq(MixPresence.zoneAt(rooms, never, at(1, plan.PLATE - 1, plan.Z_MAIN)) ~= nil, true, "the north-west corner")
+	eq(MixPresence.zoneAt(rooms, never, at(-1, mid, plan.Z_MAIN)), nil, "just west of the plate")
+	eq(MixPresence.zoneAt(rooms, never, at(mid, plan.PLATE + 1, plan.Z_MAIN)), nil, "just north of the plate")
+	eq(MixPresence.zoneAt(rooms, never, at(mid, mid, plan.Z_DECK_TOP + 1)), nil, "over the deck")
+	-- a corner of the world axis-aligned box round the plate's corners, a stud in: inside that box, off the turned plate
+	local lo, hi = vec(math.huge, 0, math.huge), vec(-math.huge, 0, -math.huge)
+	for _, c in { { 0, 0 }, { plan.PLATE, 0 }, { 0, plan.PLATE }, { plan.PLATE, plan.PLATE } } do
+		local cx, _, cz = BuildingFrame.plateToWorld(TURNED, c[1], c[2], plan.Z_MAIN)
+		lo.X, lo.Z, hi.X, hi.Z = math.min(lo.X, cx), math.min(lo.Z, cz), math.max(hi.X, cx), math.max(hi.Z, cz)
+	end
+	local _, wy = BuildingFrame.plateToWorld(TURNED, 0, 0, plan.Z_MAIN)
+	local off = vec(lo.X + 1, wy, lo.Z + 1)
+	local px, py = BuildingFrame.worldToPlate(TURNED, off.X, off.Y, off.Z)
+	eq(px < 0 or py < 0 or px > plan.PLATE or py > plan.PLATE, true, "the test point is off the plate")
+	eq(MixPresence.zoneAt(rooms, never, off), nil, "off the turned plate")
 end)
 
 -- ---------------------------------------------------------------- the line fed from presence

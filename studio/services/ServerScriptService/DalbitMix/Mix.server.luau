@@ -21,7 +21,8 @@
 --     and when the owner changes, at the tick, the old owner's are cleared (MixVenue's release, by MixVenueShare.owners) before the
 --     new owner publishes;
 --   presence, once per tick: each player's one venue (MixVenueProbe: the hall by its music rooms, MixLineProbe.presence over the
---     Building's MusicRooms with DalbitSound's RoomAt inside the Building's box from Plan; a show venue by VenueAt over its show
+--     Building's MusicRooms with DalbitSound's RoomAt inside the Building's box from Plan (a plate region, the point taken
+--     to the plate through Kit.Building); a show venue by VenueAt over its show
 --     plan), kept by MixVenuePresence. Its changed event, once per change of venue, is the one in or out event each venue's line
 --     hears (setInHall: out to the venue left, in to the venue entered; the line's rules end a place held out past the grace, and
 --     keep the SKIP DJ voters and the B2B guests); the tick also sets the Player attribute
@@ -81,6 +82,7 @@ local MixVenueShare = require("./MixVenueShare")
 
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
 type PlanT = typeof(require(ServerStorage.DalbitBuild.Plan))
+type BuildingFrameT = typeof(require(ServerStorage.DalbitBuild.BuildingFrame))
 type ProfileApiT = typeof(require(ServerScriptService.DalbitProfile.ProfileApi))
 -- DalbitClub's guest set flag (a type only, never run: the module is found by name, below)
 type GuestSetFlagT = typeof(require(ServerScriptService.DalbitClub.GuestSetFlag))
@@ -92,6 +94,7 @@ local scope = Scope.new()
 local build = ServerStorage:WaitForChild(PlaceNames.Build)
 local Kit = require(build:WaitForChild(PlaceNames.Kit)) :: KitT
 local Plan = require(build:WaitForChild(PlaceNames.Plan)) :: PlanT
+local BuildingFrame = require(build:WaitForChild(PlaceNames.BuildingFrame)) :: BuildingFrameT
 local ProfileApi =
 	require(ServerScriptService:WaitForChild(WorkPaths.ProfileServer):WaitForChild(WorkPaths.ProfileApi)) :: ProfileApiT
 
@@ -306,7 +309,9 @@ for _, entry in entries do
 end
 local venueAt = MixVenueProbe.new(builtEntries, workspace, say, {
 	inside = RoomAt.inside,
-	box = MixPresence.building(Kit.world, Plan),
+	box = MixPresence.building(function(p: Vector3): (number, number, number)
+		return BuildingFrame.toPlate(Kit.Building, p)
+	end, Plan),
 	path = { PlaceNames.Root, PlaceNames.Building, BuildNames.Sound.Folder, BuildNames.Templates.MusicRooms },
 	names = BuildNames.MusicRooms,
 }, plans)
