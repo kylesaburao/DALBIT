@@ -60,6 +60,8 @@ other sections:
 - Commit on the branch the brief names, in its worktree, with `git add <paths>` for your files only. Never merge
   into main, push, rebase shared branches or force anything, unless the brief says so.
 - Never edit `default.project.json`, the roadmap, the briefs or the director's docs.
+- No `git stash` (BUILDER.md): every worktree shares the stash list, so a pop can apply someone else's work. Commit
+  work in progress to the branch instead.
 - Never make a directory vanish (a folder deleted, or a folder's last file removed): it crashes the serve when it
   reaches main or a served checkout (`docs/ops/rojo.md` "Rojo quirks"). A file delete or rename whose folder survives is
   fine when your brief calls for it; list each one in your report.
