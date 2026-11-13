@@ -3,6 +3,7 @@
 //!
 //! - **Counts:** each item's parts, Seats and lights (`garden_fit::tally`), printed for the builder's report: the
 //!   park's items, the six terraces alike, and GUST's and NEEDLE's trees.
+//! - **Cushion names:** the jeongja's four cushion Seats are named `TEA_CUSHIONS`, each once, and no other row is.
 //! - **Placement:** a turned and moved SKY GATE makes the same parts, item by item.
 //! - **Its own elements:** every row is in a `garden_fit` element, none in an element another package makes; the
 //!   Seats collide and are Seats; each light hangs on a row of its element.
@@ -38,6 +39,7 @@ use seoul_facades::checks::grid::{
 };
 use seoul_facades::checks::walks::flood;
 use seoul_facades::game::elements::ElementMap;
+use seoul_facades::game::garden_fit::TEA_CUSHIONS;
 use seoul_facades::game::garden_fit::fittings::{SeatingWall, WALL_LEN};
 use seoul_facades::game::garden_fit::stone::{COURSE_H, FACING_T, GROUND_SITES};
 use seoul_facades::game::garden_fit::terrace::gate_site;
@@ -228,6 +230,25 @@ fn the_counts_per_item() {
 
 /// The counts don't depend on where the tower stands: a turned and moved SKY GATE makes the same parts, item by
 /// item, though its rows step back in other places.
+/// Catches a cushion Seat losing its stable name, or two sharing one: each name in `TEA_CUSHIONS` is on exactly one
+/// Seat row, and no other row carries one.
+#[test]
+fn the_jeongjas_cushions_are_named_in_order() {
+    let named: Vec<&GameRow> = gate()
+        .fit
+        .rows
+        .values()
+        .flatten()
+        .filter(|r| r.name.is_some())
+        .collect();
+    assert_eq!(named.len(), TEA_CUSHIONS.len(), "only the cushions are named");
+    for name in TEA_CUSHIONS {
+        let rows: Vec<&&GameRow> = named.iter().filter(|r| r.name == Some(name)).collect();
+        assert_eq!(rows.len(), 1, "{name} is on exactly one row");
+        assert!(rows[0].flags.seat, "{name} is a Seat");
+    }
+}
+
 #[test]
 fn a_turned_tower_makes_the_same_parts() {
     let turned = world(StudyTower::Gate, true);

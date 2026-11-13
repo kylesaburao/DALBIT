@@ -71,6 +71,9 @@ pub const SEAT: RowFlags = RowFlags {
     seat: true,
     shadow: false,
 };
+/// The jeongja's four cushion Seats' row names, in the order [`pavilion`] places them: the centre block's +x side,
+/// its -x side, its +z side, its -z side (the study's axes).
+pub const TEA_CUSHIONS: [&str; 4] = ["TeaCushion1", "TeaCushion2", "TeaCushion3", "TeaCushion4"];
 /// The least size the package gives a part where it could be thinner: over the lowering's thinnest part
 /// (`lower::limits::MIN_THICKNESS`) by enough that a face stepping back by the coplanar set, even twice, leaves it
 /// no thinner.
