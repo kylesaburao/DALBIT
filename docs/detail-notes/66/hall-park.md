@@ -61,7 +61,7 @@ plate is x -68 to 172, z -106 to 134. The corridor on 151 (the wind portal, `Pla
 | 2,001 | The slab's top (block 2) |
 | 2,001.1 | The paving's top (0.1 of `TowerPave`) |
 | 2,001.2 | Stone courses, crossing stones, border, door courts, column and tower stones, the doorways' thresholds |
-| 2,001.22 | The eight corner stones (0.02 proud) |
+| 2,001.3 | The eight corner stones' tops (0.1 thick, lying on the border's, courts' and kerb fills' ends) |
 | 2,012 | The lower floor: the park's limit in front of tinted glass |
 | 2,032 | The main floor and the bridges' decks: the park's limit everywhere |
 | 2,032.6 | The accepted transom's top: the bridge heads' and balconies' floor |
@@ -69,14 +69,16 @@ plate is x -68 to 172, z -106 to 134. The corridor on 151 (the wind portal, `Pla
 | 2,088 to 2,092 | Oak beams, accepted and new |
 | 2,092 | The roof slab's underside; the columns' tops |
 
-**The seam, agreed with gust-room's designer** (gust-room-design 2b67dbb27; both designs carry these numbers):
+**The seam, agreed with gust-room's designer** (both designs carry these numbers). The bridges' clear width is
+gust-room's Kit value: `Kit.Room.GateClear` = `Plan.CLEAR_PRIMARY` (12), with `Kit.Room.Gate` = {187.1, 199.1}
+(plate x of the rails' inner faces) and `Kit.Room.GateRail` = 0.4:
 
 | | gust-room's | gust-hall's |
 |---|---|---|
 | The plate and its faces | Everything in the plate; the stone kerb's face is the plate's edge, 2,000 to 2,002.5 | Nothing in the plate |
 | Stepped seating (21.8) | West face, x -88 to -68, and north face west of the corridor, x -68 to 76.6 (a stone cheek at plate x 144 to 144.6), z -126 to -106, with the north-west wrap; first risers at x -88 and z -126 | The paving and the courses butt the first risers and the cheek. Columns stay 6 clear (the nearest edge is 16.8 off the west riser) |
 | Their walking aisles | 6 wide, on the floor courses' lines | Courses 3 wide land on the risers on z 122.32 to -91.74 (west) and x -48.36 to 48.36 (north) |
-| The 2.0 round the plate | The first 2.0 of each bridge's deck in the bridge's own section (frame 2,030.8 to 2,031.6, boards to 2,032.0, plate x 187.5 to 199.5), and its guards in the bridge's section from a post on the plate out to the 2.0 line (centre lines plate x 187.7 and 199.3); the balustrade and lean-rail opening, 12 wide, both ends | The paving, carried to the plate's edge on the south, the east and the north east of x 76.6, and the 16 courses that land on gust-room's kerb there. The bridges and the gallery start 2.0 off |
+| The 2.0 round the plate | The first 2.0 of each bridge's deck in the bridge's own section (frame 2,030.8 to 2,031.6, boards to 2,032.0, plate x 186.7 to 199.5), and its guards in the bridge's section from a post on the plate out to the 2.0 line (centre lines plate x 186.9 and 199.3, rails' inner faces 187.1 and 199.1); the balustrade and lean-rail opening, 12 clear, both ends | The paving, carried to the plate's edge on the south, the east and the north east of x 76.6, and the 16 courses that land on gust-room's kerb there. The bridges and the gallery start 2.0 off |
 | Ceiling | The upper band behind the trimmers | Every accepted piece stays; the new beams end on the trimmers' centre lines, 4 off the plate |
 | Light | No light sources on the wall | Nothing aimed at the wall |
 | Park entry (21.10) | No doorway from the park into MOONLIGHT | The park is reached by the lift, the stair and the four chamfer doorways |
@@ -98,7 +100,7 @@ high and `RECESS` 0.15 proud at the foot and at the capital.
 
 | Class | What | Size | Finish | Layer | Touch | Count |
 |---|---|---|---|---|---|---|
-| `column` | Light board bands, 23 a column: the first, third, ... of 45 equal bands from the column's stone to the roof slab | diameter 16, 2.0178 high, 2,001.2 to 2,092 | `TowerBoardConcreteLight` (new) | `HallColumn` (new) | yes | 184 |
+| `column` | Light board bands, 23 a column: the first, third, ... of 45 equal bands from the column's stone (2,001.2; bands 2.0178) or, for the pond's column, from the island's top (2,002; bands 2.0) to the roof slab | diameter 16, to 2,092 | `TowerBoardConcreteLight` (new) | `HallColumn` (new) | yes | 184 |
 | `columnd` | Dark board bands, 22 a column | the same | `TowerBoardConcreteDark` (new) | `HallColumn` | yes | 176 |
 | `colring` | A brass ring at the foot (2,001.2 to 2,001.5; on the island 2,002 to 2,002.3) and at the capital (2,086.7 to 2,087) | diameter 16.3, 0.3 high | `TowerAccentMetalSkyGate` | `HallRing` (new) | no | 16 |
 | `collar` | An oak collar on the capital ring, under the beams (21.26) | diameter 16.6, 2,087 to 2,088 | `TowerOak` | `FacadeTimber` | no | 8 |
@@ -132,16 +134,16 @@ four cross beams, midway between lattice lines (section 8).
 
 ## 3. The floor and its joins (199): answer 21.28
 
-**The joins rule.** Linear members that meet do meet, and no two coplanar faces show. Every stone piece ends
-square on something: nothing is cut to fit and no length ends loose.
+**The joins rule.** Linear members that meet do meet, and no two coplanar faces show. No two floor pieces
+overlap anywhere: a piece lies beside another or on it, never in it. Every stone length ends square on something.
 
 | Class | What | Size | Finish | Layer | Count |
 |---|---|---|---|---|---|
 | `floor` | The paving: 9 slabs that meet edge to edge, from 4.8 inside J's face to gust-room's risers and cheek on the west and north-west and to the plate's edge elsewhere, and a 15 square in each corner under its door court | 2,001 to 2,001.1 | `TowerPave` | `HallFloor` (new) | 13 |
-| `border` | A stone border along the foot of each main face, corner stone to corner stone. The courses end on it and the paving ends under it | 1.8 wide, 2,001.1 to 2,001.2 | `TowerConcrete` | `HallCourse` | 4 |
-| `kerbfill` | One strip a kerb length (the facade's 50 kerb rows, doorways in), between the mullions' shoes: the 0.18 between the border or door court and the kerb, stopping 0.02 short of the kerb's face, the kerb joints' set. No slab shows at the kerb's foot | 2,001 to 2,001.2 | `TowerConcrete` | `HallCourse` | 50 |
-| `cornerstone` | A round stone at each of the floor's eight corners, 0.02 proud. The border along a main face and the door court along a chamfer both end under it. The layers reject wedges, so the 45 degree turn is a round stone, as the facade turns its kerb on a drum | diameter 6.4, 2,001 to 2,001.22 | `TowerConcrete` | `HallCourse` | 8 |
-| `court` | A stone door court at each chamfer, square to it, the chamfer's whole width (52.84), from 4.8 to 21 inside the face. It lies on the paving as a mat, its two ends under corner stones; the promenade crosses it | 2,001 to 2,001.2 | `TowerConcrete` | `HallCourse` | 4 |
+| `border` | A stone border along the foot of each main face. It stops its own width (1.8) short of the floor's corner, where the door court's end edge crosses it, so border and court touch and do not overlap. The courses end on it; it lies on the paving | 1.8 wide, 2,001.1 to 2,001.2 | `TowerConcrete` | `HallCourse` | 4 |
+| `kerbfill` | One strip a kerb length (the facade's 50 kerb rows, doorways in), between the mullions' shoes: the 0.18 between the border or door court and the kerb, stopping 0.02 short of the kerb's face, the kerb joints' set. Each ends at the floor's corner, where the next face's fill starts: they touch at a point. No slab shows at the kerb's foot | 2,001 to 2,001.2 | `TowerConcrete` | `HallCourse` | 50 |
+| `cornerstone` | A round stone at each of the floor's eight corners, lying on the ends it covers: a border's end, a door court's corner and two kerb fills' ends, which touch under it. The layers reject wedges and a square end cannot be mitred, so the 45 degree turn is a round stone laid over the meeting, as the facade turns its kerb on a drum | diameter 6.4, 2,001.2 to 2,001.3 | `TowerConcrete` | `HallCourse` | 8 |
+| `court` | A stone door court at each chamfer, square to it, the chamfer's whole width (52.84), from 4.8 to 21 inside the face. It lies on the paving, its two outer corners under corner stones; the promenade crosses it | 2,001.1 to 2,001.2 | `TowerConcrete` | `HallCourse` | 4 |
 | `apron` | The 0.2 between each doorway's threshold and its court, 14 wide | 2,001 to 2,001.2 | `TowerConcrete` | `HallCourse` | 4 |
 | `course` | A stone course under a ceiling beam. Each length runs between two things it lands on square | 3 wide, 2,001.1 to 2,001.2 | `TowerConcrete` | `HallCourse` | 83 |
 | `crossing` | One stone where two courses cross; the lengths butt its sides. Where a column stands on the crossing, its stone is the crossing piece | 3 square, 2,001.1 to 2,001.2 | `TowerConcrete` | `HallCourse` | 22 |
@@ -160,10 +162,12 @@ court against the kerb, on the long side of the lane, clear of the corner stones
 
 ## 4. The corridor's bridges (answer 21.1)
 
-Both bridges: x 119.5 to 131.5 (plate x 187.5 to 199.5, the corridor's east walk and gust-room's opening), deck top
+Both bridges: 12 clear between the rails' inner faces (x 119.1 to 131.1, gust-room's gate at plate x 187.1 to
+199.1) along the whole run; deck x 118.7 to 131.5 (12.8 wide), guard centre lines x 118.9 and 131.3, deck top
 2,032.0, 30.9 above the park, from 2.0 off the plate (z -108; z 136) to the head. Hung on 0.4 rods beside the
 deck, on rafter lines: north z -114.5 to -146.5 every 8 (the west rods start at z -130.5, past the gallery); south
-z 138 (the trimmer) and 146.5. Nothing of a bridge stands in the park.
+z 138 (the trimmer) and 146.5. The rods stand outside the deck's edges (centres x 118.5 and 131.7). A paper lantern hangs under each bridge's
+middle on a cap fixed to the frame (`hunglantern` 2, `hungcap` 4). Nothing of a bridge stands in the park.
 
 | Class | What | Size | Finish | Layer | Count |
 |---|---|---|---|---|---|
@@ -196,15 +200,16 @@ change. The X brace's node is west of the bay and the brace runs under the balco
   riser); the head, the sill and the balcony are level, so the floor runs through the door without a step in it.
 - **The head** runs from the bay's mullion flank (x 114.04) to the door's east jamb (x 136.82), 22.78 wide, a near
   even flare either side of the bridge. Its west guard ends on the bead of the mullion; its east guard, on the
-  jamb sub-mullion's line, ends on that sub-mullion's hall face; its two hall-side guards run from the head's
-  corners to the bridge. West of the door the head faces the bay's first pane, which is glazed and is the guard.
+  jamb sub-mullion's line, ends on that sub-mullion's hall face; its two hall-side guards stand flush on the head's hall edge
+  and run from the head's side guards to the bridge's guards, pane against pane. West of the door the head faces the bay's first pane, which is glazed and is the guard.
   Two rods hang it from the rafter over its hall edge.
 - **The sill and the jamb.** A colliding steel `sill` set 0.02 inside the accepted transom's section, the head's
   width, gives the 2.0 between head and balcony a floor. A colliding steel `jamb` block set 0.02 inside the east
   jamb sub-mullion, 3.5 high, closes the door's east side to the glass. (2 and 2, `HallFrame`.)
 - **The balcony** is the door's own width, x 121.10 to 136.82 (15.72), from the glass 12 out, floor 2,032.6. Its
   two side guards stand on the jamb sub-mullions' lines and start at the sub-mullions' outer faces; the front
-  guard closes between them. Four rods hang it from the roof slab. A player who goes over the rail lands on the
+  guard closes between them, pane against pane. The sill runs to the transom's outer face, so it meets the
+  balcony's deck. Four rods hang it from the roof slab. A player who goes over the rail lands on the
   ring 31 below, or on the band beyond it if they sprint, where answer 7's updraft edges are the catch.
 - **The head cannot stop at the corridor's east glass line** (x 132): the accepted door's east jamb is 4.8 past
   it, and the guard has to land on that jamb.
@@ -217,26 +222,26 @@ routes 12): west x -100 to -88 against gust-room's first riser; north z -141 to 
 corner. The bridges cross over it at 2,030.8.
 
 **The tower** (answers 21.2, 21.3, 6) stands at the north end only, west of the bridge and inside the corridor's
-own width: x 98.5 to 119.5, z -129 to -108, 2.0 off the plate, on its own stone.
+own width: x 97.7 to 118.7, z -129 to -108, 2.0 off the plate, on its own stone.
 
 | Class | What | Finish | Layer | Count |
 |---|---|---|---|---|
 | `towerpad` | The stone the tower stands on: four slabs round the lift shaft, the tower's footprint, level with the courses. The stair's last riser lands on it; the course from the north border ends on it | `TowerConcrete` | `HallCourse` | 4 |
-| `shaftpost` | Four posts 0.8 square at the lift shaft's corners (x 104.5 to 113.5, z -123 to -114), 2,001.1 to 2,046 | `TowerSteel` | `HallFrame` (new) | 4 |
+| `shaftpost` | Four posts 0.8 square at the lift shaft's corners (x 103.7 to 112.7, z -123 to -114), 2,001.1 to 2,046 | `TowerSteel` | `HallFrame` (new) | 4 |
 | `shaftring` | Ring beams between the posts: over each cab, under the upper cab's floor, at the head | `TowerSteel` | `HallFrame` | 16 |
 | `shaftglass` | Clear panes between posts and rings; the stair's inner guard | `TowerClearGlass` | `HallGuard` | 20 |
 | `cab`, `cablight`, `liftleaf` | A cab at each stop: a steel floor plate and door head, a lit ceiling panel, two clear leaves 2.5 by `Plan.LIFT_DOOR_H` 8.5 | `TowerSteel`, `TowerHanji`, `TowerClearGlass` | `HallFrame`, `HallGlow` (new), `HallGuard` | 4, 2, 4 |
 | `tread` | Oak, 6 wide, 1 thick, 3 deep plus 0.4 under the oak above; three a side | `TowerOak` | `HallBoard` | 23 |
 | `landing` | Oak, 6 by 6, 1 thick, at a corner every 4 of height: NW 2,028, SW 2,024, SE 2,020, NE 2,016, NW 2,012, SW 2,008, SE 2,004 | `TowerOak` | `HallBoard` | 7 |
 
-**The stair** winds down round the lift from a level gallery at 2,032 on the tower's east side (x 113.5 to 119.5,
+**The stair** winds down round the lift from a level gallery at 2,032 on the tower's east side (x 112.7 to 118.7,
 z -129 to -108), which joins the bridge's west edge. 31 risers: 30 of `Plan.STAIR_RISER` 1 and the last 0.8 onto
 the tower's stone; treads `Plan.STAIR_TREAD` 3. Outer edges carry guards; the lift's glass is the inner guard. Four
 rods through the outer corners hang the landings.
 
 **The lift** is a two-stop teleport ride, as the house lifts are (README section 22): the park cab's floor is
-2,001.2 with its door on the north face (at x 109, z -122.7); the 151 cab's floor is 2,032.0 with its door on the
-east face (x 113, z -118.5) onto the gallery. Doors are 5 wide. The runtime, and sliding the `liftleaf` doors, is
+2,001.2 with its door on the north face (at x 108.2, z -122.7); the 151 cab's floor is 2,032.0 with its door on the
+east face (x 112.2, z -118.5) onto the gallery. Doors are 5 wide. The runtime, and sliding the `liftleaf` doors, is
 gust-sky's.
 
 ## 7. The park
@@ -276,21 +281,24 @@ seoul-facades. The kinds are read for their parts and sizes only; no row depends
 | `bamboo` | 3 culms, each with a crown of 3 and 2 node rings | 18 to 26 | 65 | 1,170 | 780 |
 | `azalea` | An azalea of 3 discs | 1.6 to 2.4 | 144 | 432 | 432 |
 | `hedge` | A shrub of 3 discs | 1.8 to 2.2 | 110 | 330 | 330 |
-| `rock` | A rock of 2 with garden_fit's 2 extra pieces and moss pad | 1.5 to 3.5 | 16 | 80 | 32 |
+| `rock` | A rock of 2 with garden_fit's 2 extra pieces and moss pad | 1.5 to 3.5 | 14 | 70 | 28 |
 | `fern` | An understorey shrub of 3 discs | 1 to 1.6 | 45 | 135 | 0 |
-| | | | 424 | 2,710 | 1,905 |
+| | | | 422 | 2,700 | 1,901 |
 
-No plant stands on a column's stone. The west court draws from one seed and the other courts from their own
+No plant stands on a column's stone: a rock keeps its whole spread off it, any other plant its stem. The west court draws from one seed and the other courts from their own
 (`SEED_OTHER_COURTS` in the generator). Against the first design (5b414f6ce): the north strip's 35 placements are
-value for value the same; the west court lost 18 on the column stones; the east court is re-laid in two strips for
+value for value the same; the west court lost 20 on the column stones; the east court is re-laid in two strips for
 the east columns and their course; the south strip's beds moved 1.5 to end on the border; the door courts' beds are
 shorter for the corner stones.
 
 **Seats float in the room, off the walls** (83 parts, 42 Seats): four pyeongsang on the two lawns south of the
 pond (each 6 parts: a top 10 by 7 at 1.2, a frame and four legs, with two cushions and a floor lantern), a maru
 deck 24 by 16 at 1.0 with four cushions and two lanterns, and 15 stone benches of 3 (a seat 8 long on two blocks)
-standing free on lawns; a bench that would stand on a column's stone moves along its lawn to 1.5 clear. Players
-may climb all of it; nothing is an anti-climb piece.
+standing free on lawns; a bench that would stand on a column's stone moves along its lawn to 1.5 clear. Every
+`HALL.seats` row carries `facing`, a yaw in J's frame (the sitter looks along (cos f, 0, sin f)), square to its
+host: a bench faces across its length, toward the pond's line (z 0) in the west and east courts and out to the
+glass in the north strip; the two cushions on a pyeongsang face each other; the maru's cushions face the pond.
+Players may climb all of it; nothing is an anti-climb piece.
 
 ## 8. Light
 
@@ -318,7 +326,7 @@ cabs' cool white (`Kit.Display.Led`), so the park lift reads as one of the house
 
 **Element keys** (proposed; b6 maps them onto `ElementId`; `HALL.perKey` has each key's class counts):
 `hall.columns.W` (244) and `.E` (147); `hall.beams.W` (3) and `.E` (1); `hall.floor.N/S/W/E` (23, 23, 77, 33) and
-`hall.floor.NW/SW/NE/SE` (8 each); `hall.bridge.N/S` (28, 24); `hall.balcony.N/S` (12 each); `hall.tower` (170);
+`hall.floor.NW/SW/NE/SE` (8 each); `hall.bridge.N/S` (31, 27); `hall.balcony.N/S` (12 each); `hall.tower` (170);
 `hall.park.pond` (19); `hall.park.W/N/E/S` (200, 33, 74, 45 pieces, plus their placements) and
 `hall.park.NW/SW/NE/SE` (1 each, plus 8 placements); `hall.lights.columns` (32), `.trees` (15), `.promenade` (68).
 The four `fsub` rows join `junction.bay.N` and `.S`.
@@ -340,7 +348,7 @@ The four `fsub` rows join `junction.bay.N` and `.S`.
 | The four doorways' lanes | 14 wide, 12 high, 40 in | All but floor pieces |
 | The promenade and its south-east turn | 12 wide, 10 high | All but floor pieces |
 | The bridges, their heads and headroom | x 114.04 to 136.82, 2,030.8 to 2,042 | Columns (1 clear), park, planting |
-| The tower and the 6 round its foot | x 92.5 to 125.5, z -135 to -108 | Columns, park, planting, lights |
+| The tower and the 6 round its foot | x 91.7 to 124.7, z -135 to -108 | Columns, park, planting, lights |
 | Door courts, the pond, the columns' and tower's stones | their footprints | Courses land on the stones and the pond's rim and stop short of the courts; fields and planting are cut round the stones |
 | The height rule | section 10 | Park, seats, planting |
 
@@ -350,22 +358,22 @@ Run by the generator over every piece against every near piece of this table and
 the six cut rows out), through a grid index, boxes by separating axes and upright cylinders as cylinders. The
 generator is a scratch script, not in the repo; the embedded table is its output and the thing to check against.
 
-- **Solids of different finishes overlapping:** none outside the accepted list (1,879 near pairs tested).
+- **Solids of different finishes overlapping:** none outside the accepted list (1,891 near pairs tested).
 - **The accepted list, each with its reason:** (1) a column runs to the roof slab through the ceiling over it:
   16 studs of each of 8 accepted beams, 37 accepted rafter crossings, 16 accepted glow strips and the 8 cross-beam
   crossings are hidden inside the bands. (2) The brass rings and oak collars are discs proud of the shaft, as
-  `Structure.megaColumn`'s rings are; their middles are buried in the bands (32). (3) A door court or a corner
-  stone lies over the paving's edge (12, 8). (4) The stepping stones, the island and its column stand in the
+  `Structure.megaColumn`'s rings are; their middles are buried in the bands (32). (3) (none: the door courts and corner stones lie on the paving and on each other's ends, not in them). (4) The stepping stones, the island and its column stand in the
   water; the pond's column stands in the island. (5) A hanger rod passes through the stair landings and gallery
   it carries (9). (6) Same finish: each door sill lies inside the accepted transom, each jamb block inside its
   sub-mullion. (7) Same oak: the four north-south cross beams end 2.0 inside the accepted trimmers (7 ends) and
   pass through the accepted beams (32) and rafters (5) they cross (`checks.sameOakContacts`).
 - **Same-way coplanar faces of different finishes:** none. Faces against the slab, the floor or the roof slab are
   not seen and not counted.
-- **The floor's joins (21.28):** no two stone floor pieces overlap except under a corner stone (16 ends, at the 8
-  corner stones); the 13 paving slabs meet edge to edge. 83 course lengths, 166 ends, every one landing square
+- **The floor's joins (21.28):** no two floor pieces overlap anywhere (811 near pairs of paving, stone and field
+  pieces tested, 0 overlaps): the 13 paving slabs meet edge to edge, the door courts lie on the paving, and each
+  of the 8 corner stones lies on the border, court and kerb-fill ends it covers (32), which touch under it. 83 course lengths, 166 ends, every one landing square
   (section 3's count); 22 crossing stones and 7 column stones take the crossings; 10 lengths that would have ended
-  loose are not laid. The border's 8 ends and the door courts' 8 ends lie under corner stones. Each of the
+  loose are not laid. Each border stops its own width short of the corner, where the door court's end crosses it. Each of the
   facade's 50 kerb lengths has its fill, 0.02 short of the kerb's face.
 - **The plate, its 2.0 and gust-room's steps:** nothing in the plate or the steps; in the 2.0 only 4 paving slabs
   and the courses that land on gust-room's kerb, by the agreement in section 1.
@@ -380,7 +388,9 @@ generator is a scratch script, not in the repo; the embedded table is its output
 - **The columns:** nearest J's face 10.1 (the east three: 1.3 clear of the accepted brackets, 5.3 of the kerb's
   shoes); nearest the promenade 4.8; nearest gust-room's riser 16.8. No seat, plant or stepping stone on a
   column's stone.
-- **Drops:** 2,280 edge points on the bridges, heads, sills, balconies, gallery, landings and treads; each meets
+- **The bridges' clear width:** 12 between the rails' inner faces along both bridges; the head 22.8, the door
+  14.5. Every Seat has a facing (42); every light sits on a piece; no plant stands on a column's stone.
+- **Drops:** 2,288 edge points on the bridges, heads, sills, balconies, gallery, landings and treads; each meets
   another walk within one riser, a 3.5 guard, the lift's glass, J's glass, the jamb block, or gust-room's deck
   piece. The accepted transom is not counted as a floor. The pond rim (1.0), the maru (1.0) and the pyeongsang
   (1.2) are under two risers: climbs, by design.
@@ -400,17 +410,17 @@ generator is a scratch script, not in the repo; the embedded table is its output
 |---|---|---|
 | Columns: bands 360, rings 16, collars 8; cross beams 4 | 388 | 388 |
 | The floor: paving 13, courses 83, crossing stones 22, border 4, kerb fill 50, corner stones 8, courts and aprons 8, column and tower stones 11 | 199 | 199 |
-| Bridges, heads, balconies, lift and stair (246 rows: 242 pieces and the 4 `fsub`; less the 6 facade rows cut) | 240 | 240 |
+| Bridges, heads, balconies, lift and stair (252 rows: 248 pieces and the 4 `fsub`; less the 6 facade rows cut) | 246 | 246 |
 | Park ground and water | 274 | 98 |
 | Seats | 83 | 71 |
 | Light fittings | 133 | 121 |
-| Planting | 2,710 | 1,905 |
+| Planting | 2,700 | 1,901 |
 | Seats (invisible) | 42 | 42 |
-| **Total** | **4,069** | **3,064** |
+| **Total** | **4,065** | **3,066** |
 
-The place stands at 414,397 of 750,000; with this, 418,466. The lean alternative drops the bed edges (176), the
+The place stands at 414,397 of 750,000; with this, 418,462. The lean alternative drops the bed edges (176), the
 cushions' and lanterns' small pieces (24), the ferns, the bamboo's node rings, half the pine pads and garden_fit's
-tree and rock extras (805). The columns' dress and the floor's joins are in both.
+tree and rock extras (799). The columns' dress and the floor's joins are in both.
 
 ## 12. Questions: sixteen answered, one open
 
@@ -423,7 +433,8 @@ These are the artifact's "What the user is asked", from one list (`questions` in
 5. **The balconies cut the accepted facade.** Answered (21.22): the 14.5 by 12.4 opening, as drawn. Its size is
    unchanged by 21.28's redraw.
 6. **The sill at the balcony door.** Answered (21.20): the accepted transom kept, with a colliding sill in it.
-7. **The bridges' width, height and structure.** Answered (21.20): 12 wide at 2,032, hung on rods.
+7. **The bridges' width, height and structure.** Answered (21.19, 21.20): 12 clear between the rails at 2,032,
+   hung on rods.
 8. **Which end gets the lift and stair.** Answered (21.20): north.
 9. **The stair's form.** Answered (21.20): round the lift.
 10. **The glass lift.** Answered (21.20): a fixed cab at each stop, a teleport ride.
@@ -460,8 +471,8 @@ These are the artifact's "What the user is asked", from one list (`questions` in
 - **gust-sky.** The two portal updraft edges retire or split at gust-room's openings (the openings themselves are
   gust-room's). The park lift is a seventh, two-stop lift: stops, floors and door places are `HALL.tower.cabs`.
   NPC routes do not use the park (21.10).
-- **gust-room.** Section 1's table. The bridges stay at plate x 187.5 to 199.5; the 21.28 redraw changes only the
-  last 9.2 at J's glass. Its deck pieces and guards take the bridge's sections. Sixteen courses land on its kerb
+- **gust-room.** Section 1's table. The bridges stand on its gate, plate x 187.1 to 199.1 clear (deck 186.7 to 199.5);
+  the 21.28 redraw changes only the last 9.2 at J's glass. The tower stands at plate x 165.7 to 186.7. Its deck pieces and guards take the bridge's sections. Sixteen courses land on its kerb
   inside the 2.0 (seven on the east, seven on the south, two on the north-east).
 - **sky-rain.** The open-to-sky list is empty. Balcony footprints (J frame, n north): x 121.10 to 136.82, n 162.5
   to 174.5 north and -174.5 to -162.5 south, floor 2,032.6, under the roof slab at 2,092.
