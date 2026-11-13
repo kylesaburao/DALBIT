@@ -12,9 +12,12 @@
 -- fails. Each class is counted and listed apart, so the narrow retries and the final legs stay visible.
 -- Plan's points are plate points: they stand in the world through the building frame (Kit.Building, converted by
 -- BuildingFrame), so the gate follows the Building wherever it stands.
--- Returns each class's count and its rows (FAIL, narrow, leg); the full table is left in _G.walkRows. A row:
--- level|name|width|class (ok, narrow, leg or FAIL)|the flat distance from the goal of the plan's end, or of the final
--- leg's stand point, or the path status at the target's radius|the first point's x,y|the radius probed.
+-- Then the negative controls (CONTROLS below): doorways the gate must find shut once narrowed for the probe alone.
+-- Returns each class's count and its rows (FAIL, narrow, leg; a failed control counts and is listed as a FAIL), then
+-- the controls; the full table is left in _G.walkRows. A target's row: level|name|width|class (ok, narrow, leg or
+-- FAIL)|the flat distance from the goal of the plan's end, or of the final leg's stand point, or the path status at the
+-- target's radius|the first point's x,y|the radius probed. A control's row: level|name|open <class>|narrowed
+-- <class>|ok or FAIL|the radius probed.
 local END_TOLERANCE = 1 -- studs; a reached goal ends on the target
 -- a row's class, best first: a path at the target's radius, a path at the narrow retry's, the final leg, none
 local PASS, NARROW, LEG, FAIL = "ok", "narrow", "leg", "FAIL"
@@ -174,10 +177,97 @@ for i, t in Plan.TARGETS do
 		task.wait()
 	end
 end
+local okTargets = #Plan.TARGETS - #listed[NARROW] - #listed[LEG] - #listed[FAIL]
+-- the negative controls: doorways that are the only way to a goal, narrowed for the probe alone to a gap of the
+-- control's radius (radiusAt at its goal), under the 2 * radius a walk needs. Each goal must be reached with the
+-- doorways open and must FAIL with them narrowed; anything else is a FAIL row of its own. A door: its span along the
+-- wall (a Plan door, plan x when alongX, else plan y) and the wall's extent across it, from the floor to Plan.DOOR_H
+local CONTROLS = {
+	{
+		name = "control: the main core door",
+		level = "main",
+		goal = {
+			(Plan.CORE_DOOR[1] + Plan.CORE_DOOR[2]) / 2,
+			Plan.CORE[2] - (Plan.CORE_DOOR[2] - Plan.CORE_DOOR[1]) / 2,
+		},
+		doors = { { span = Plan.CORE_DOOR, wall = { Plan.CORE[2], Plan.CORE[2] + Plan.CORE_WALL }, alongX = true } },
+	},
+	{
+		name = "control: UMBRA's two doors",
+		level = "lower",
+		goal = {
+			Plan.INT_X + Plan.INT_WALL + (Plan.UMBRA_DOOR[2] - Plan.UMBRA_DOOR[1]) / 2,
+			(Plan.UMBRA_DOOR[1] + Plan.UMBRA_DOOR[2]) / 2,
+		},
+		doors = {
+			{ span = Plan.UMBRA_DOOR, wall = { Plan.INT_X, Plan.INT_X + Plan.INT_WALL }, alongX = false },
+			{ span = Plan.SPEAK_DOOR, wall = { Plan.PARTITION_Y, Plan.PARTITION_Y + Plan.PARTITION_T }, alongX = true },
+		},
+	},
+}
+-- an anchored blocking part over the plate box lo..hi ({ x, y, z } corners), on the building frame
+local onFrame = BuildingFrame.cframe(frame, Kit.Y0)
+local function blocker(parent, lo, hi)
+	local a, b = Kit.world(lo[1], lo[2], lo[3]), Kit.world(hi[1], hi[2], hi[3])
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = true
+	part.Size = Vector3.new(math.abs(b.X - a.X), math.abs(b.Y - a.Y), math.abs(b.Z - a.Z))
+	part.CFrame = onFrame * CFrame.new((a + b) / 2)
+	part.Parent = parent
+end
+-- a door's two jamb blockers, leaving a gap at its middle
+local function narrow(parent, door, z, gap)
+	local mid = (door.span[1] + door.span[2]) / 2
+	local w0, w1 = door.wall[1], door.wall[2]
+	for _, run in { { door.span[1], mid - gap / 2 }, { mid + gap / 2, door.span[2] } } do
+		if door.alongX then
+			blocker(parent, { run[1], w0, z }, { run[2], w1, z + Plan.DOOR_H })
+		else
+			blocker(parent, { w0, run[1], z }, { w1, run[2], z + Plan.DOOR_H })
+		end
+	end
+end
+local controls = {}
+for _, c in CONTROLS do
+	local z = levels[c.level]
+	local a = arrivals[c.level]
+	local from = floorAt(a[1], a[2], z) + lift
+	local goal = floorAt(c.goal[1], c.goal[2], z)
+	local radius = radiusAt(c.goal[1], c.goal[2], z)
+	local open = judge(from, goal, cfgAt(radius))
+	local probe = Instance.new("Folder")
+	probe.Name = "PathGateControl" -- the probe's own blockers, destroyed before the next control
+	for _, door in c.doors do
+		narrow(probe, door, z, radius)
+	end
+	probe.Parent = workspace
+	task.wait(Kit.Npc.DoorSettle) -- the navmesh takes the narrowed doorways
+	local ok, shut = pcall(judge, from, goal, cfgAt(radius))
+	probe:Destroy()
+	task.wait(Kit.Npc.DoorSettle) -- and the restored ones
+	local held = open ~= FAIL and ok and shut == FAIL
+	local line = string.format(
+		"%s|%s|open %s|narrowed %s|%s|%g",
+		c.level,
+		c.name,
+		open,
+		if ok then shut else "error",
+		if held then PASS else FAIL,
+		radius
+	)
+	table.insert(controls, line)
+	table.insert(rows, line)
+	if not held then
+		table.insert(listed[FAIL], line)
+	end
+end
 _G.walkRows = rows
-local out = { string.format("%d targets, %d ok", #rows, #rows - #listed[NARROW] - #listed[LEG] - #listed[FAIL]) }
+local out = { string.format("%d targets, %d ok", #Plan.TARGETS, okTargets) }
 for _, class in { FAIL, NARROW, LEG } do
 	table.insert(out, string.format("%s: %d", class, #listed[class]))
 	table.insert(out, table.concat(listed[class], "\n"))
 end
+table.insert(out, "controls:")
+table.insert(out, table.concat(controls, "\n"))
 return table.concat(out, "\n")
