@@ -41,6 +41,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
+local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame)
 local here = script.Parent
 local FoodRules = require(here:WaitForChild("FoodRules"))
 local Tables = require(here:WaitForChild("Tables"))
@@ -115,7 +116,13 @@ local function bodies(): Skip
 	return skip
 end
 
--- a cast straight down from fromZ to toZ (plan z) at a plan point: the hit's height (plan z), or nil; a part met that
+-- a plate point and height in the world, through the building frame (the seat's plate terms are the frame's: a seat
+-- off the Building, the jeongja's, goes to the plate and back the same way, so its points land where they were)
+local function world(x: number, y: number, z: number): Vector3
+	return BuildingFrame.toWorld(Kit.Building, x, y, z)
+end
+
+-- a cast straight down from fromZ to toZ (plate z) at a plate point: the hit's height (plate z), or nil; a part met that
 -- passes(part) says is no hit is skipped for the rest of this lay
 local function caster(skip: Skip, passes: (Part) -> boolean)
 	local params = RaycastParams.new()
@@ -123,7 +130,7 @@ local function caster(skip: Skip, passes: (Part) -> boolean)
 	params.RespectCanCollide = true
 	params.FilterDescendantsInstances = skip
 	return function(x: number, y: number, fromZ: number, toZ: number): number?
-		local from = Kit.world(x, y, fromZ)
+		local from = world(x, y, fromZ)
 		local down = Vector3.new(0, -(fromZ - toZ), 0)
 		while true do
 			local hit = workspace:Raycast(from, down, params)
@@ -131,7 +138,7 @@ local function caster(skip: Skip, passes: (Part) -> boolean)
 				return nil
 			end
 			if not passes(hit.Instance) then
-				return hit.Position.Y - Kit.Y0
+				return hit.Position.Y - Kit.Building.y0
 			end
 			table.insert(skip, hit.Instance)
 			params.FilterDescendantsInstances = skip
@@ -253,7 +260,7 @@ function SeatServe.lay(key: string, seat: Seat, pieces: { any }): ({ Instance },
 	local function seen(c, fromZ: number, toZ: number): (number, number) -> number?
 		return function(x, y)
 			local z = c(x, y, fromZ, toZ)
-			if z and NpcWalk.sees(seat, Kit.world(x, y, z), sight) then
+			if z and NpcWalk.sees(seat, world(x, y, z), sight) then
 				return z
 			end
 			return nil

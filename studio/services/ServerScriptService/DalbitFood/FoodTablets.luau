@@ -35,6 +35,9 @@
 -- Values: Kit.Food.Table (PromptName, ActionText, ObjectText, HoldDuration, Distance, Reach, SeatPromptTag,
 -- TabletInset, ClassAttribute), Kit.Food.Menu (DefaultPlace, PlaceAttribute), Kit.Grills (Key, Tag, TabletAt),
 -- Kit.Detail.GRATE_DROP, Kit.Food.Open.ClearAfter, Kit.Food.Detail.Attr.Held.
+local ServerStorage = game:GetService("ServerStorage")
+
+local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame) -- Kit's sibling (m.Kit is DalbitBuild's)
 local FoodNames = require("./FoodNames")
 local FoodState = require("./FoodState")
 local TableWatch = require("./TableWatch")
@@ -86,8 +89,9 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 	end
 
 	-- where the tablet's foot stands, turned as the diners face (a world CFrame): the grill Part's TabletAt, else the
-	-- table's unseated end: the long axis is the one its seats spread less across; the end is the top's furthest reach
-	-- along it (the parts whose top is the table top), TabletInset in, turned as a diner facing that end
+	-- table's unseated end: the long axis is the one its seats spread less across, in plate terms (TableItems.longAxis
+	-- in Kit.Building); the end is the top's furthest reach along it (each part whose top is the table top, by its own
+	-- extent along the axis), TabletInset in, turned as a diner facing that end
 	local function tabletSpot(key: string): Inst?
 		local part = Tables.partOf(key)
 		local at = part and part:GetAttribute(N.TabletAt)
@@ -101,24 +105,26 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		end
 		local centre = plane.Position
 		local topY = centre.Y + Kit.Detail.GRATE_DROP
-		local sx, sz = 0, 0
+		local offsets = {}
 		for _, seat in Tables.seatsOf(key) do
-			local d = seat.Position - centre
-			sx += math.abs(d.X)
-			sz += math.abs(d.Z)
+			table.insert(offsets, seat.Position - centre)
 		end
-		local along = if sx > sz then Vector3.zAxis else Vector3.xAxis
+		local ax, ay = TableItems.longAxis(offsets, Kit.Building)
+		local along = BuildingFrame.toWorldVector(Kit.Building, ax, ay, 0)
 		local reach = 0
 		for _, p in model:GetDescendants() do
 			if p:IsA("BasePart") and p.Name ~= N.Tag then
 				local cf, size = p.CFrame, p.Size
+				-- the part's half extent along the axis (X) and up (Y)
 				local half = Vector3.new(
-					math.abs(cf.XVector.X) * size.X + math.abs(cf.YVector.X) * size.Y + math.abs(cf.ZVector.X) * size.Z,
+					math.abs(cf.XVector:Dot(along)) * size.X
+						+ math.abs(cf.YVector:Dot(along)) * size.Y
+						+ math.abs(cf.ZVector:Dot(along)) * size.Z,
 					math.abs(cf.XVector.Y) * size.X + math.abs(cf.YVector.Y) * size.Y + math.abs(cf.ZVector.Y) * size.Z,
-					math.abs(cf.XVector.Z) * size.X + math.abs(cf.YVector.Z) * size.Y + math.abs(cf.ZVector.Z) * size.Z
+					0
 				) / 2
 				if math.abs(p.Position.Y + half.Y - topY) <= Kit.Detail.GRATE_DROP / 2 then
-					reach = math.max(reach, math.abs((p.Position - centre):Dot(along)) + math.abs(half:Dot(along)))
+					reach = math.max(reach, math.abs((p.Position - centre):Dot(along)) + half.X)
 				end
 			end
 		end

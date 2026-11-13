@@ -51,17 +51,24 @@
 --   FoodModels.resolve(finish)                              a Kit.Food.Models finish (a Palette entry or a composition)
 --                                                           as a Palette entry
 --   FoodModels.PART, FoodModels.ATTR                        the part names and attributes the models write (FoodModelKit's)
+--   FoodModels.builderOf(fn)                                the composed module's function a facade function re-exports
+--                                                           (a framed constructor's own; the facade test's check)
 --
 -- Every meat part that belongs to a side carries the attributes the client reads (Kit.Food.Models.SideAttribute and
 -- RoleAttribute): FoodSide 1 (the Grill side that is down when the piece is placed) or 2, and FoodRole "tone", "fat",
 -- "sear" or "glaze".
 --
+-- A constructor's (x, y, z, yaw) is a plate pose on the Building: the composed modules build in construction space
+-- (Kit.world's) and the facade sets the finished model on the building frame (BuildingFrame.setModel in Kit.Building;
+-- nothing moves at the identity), so a model built from TableItems.planOf(pivot) stands on that pivot. slab takes a
+-- world CFrame as it is.
 -- The server (the tray, the tablet, a held item's copy) and each client (TableDetail's recipes) build with it alike, so
--- it reads Kit and Props from ReplicatedStorage.DalbitShared, the client's copies of studio/build's.
+-- it reads Kit, Props and BuildingFrame from ReplicatedStorage.DalbitShared, the client's copies of studio/build's.
 -- The prototype in TestPlace2 has no Kit.Food and none of the new Palette entries: FoodModels.use(values, palette)
 -- swaps in a copy of Kit.Food.Models and a palette that has them.
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodModels. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodModels.luau in the project folder.
+local BuildingFrame = require("../DalbitShared/BuildingFrame")
 local K = require("./FoodModelKit")
 local FoodMeat = require("./FoodMeat")
 local FoodDishes = require("./FoodDishes")
@@ -85,29 +92,51 @@ function FoodModels.resolve(finish: any): any
 	return K.with(finish)
 end
 
--- the composed modules' constructors, re-exported under their own names
+-- a constructor whose model is built in construction space (Kit.world's) set on the building frame once it is built
+-- (BuildingFrame.setModel in Kit.Building): the composed modules nest their own constructors, so only the facade moves
+local builders: { [any]: any } = {} -- each framed constructor's composed module's own, by the framed one
+local function framed<A...>(build: (A...) -> any): (A...) -> any
+	local function onFrame(...: A...): any
+		local built = build(...)
+		BuildingFrame.setModel(K.Kit.Building, K.Kit.Y0, built.model)
+		return built
+	end
+	builders[onFrame] = build
+	return onFrame
+end
+
+-- The composed module's function a facade function re-exports: a framed constructor's own, any other as it is.
+function FoodModels.builderOf(fn: any): any
+	local own = builders[fn]
+	return if own ~= nil then own else fn
+end
+
+-- the composed modules' constructors, re-exported under their own names (each that builds at a plate pose framed)
 FoodModels.tones, FoodModels.publishTones = FoodMeat.tones, FoodMeat.publishTones
 FoodModels.tone, FoodModels.fatTone, FoodModels.recolour = FoodMeat.tone, FoodMeat.fatTone, FoodMeat.recolour
-FoodModels.meat, FoodModels.slab = FoodMeat.meat, FoodMeat.slab
-FoodModels.plate, FoodModels.meatPlate, FoodModels.banchan = FoodDishes.plate, FoodDishes.meatPlate, FoodDishes.banchan
+FoodModels.meat, FoodModels.slab = framed(FoodMeat.meat), FoodMeat.slab
+FoodModels.plate, FoodModels.meatPlate = framed(FoodDishes.plate), framed(FoodDishes.meatPlate)
+FoodModels.banchan = framed(FoodDishes.banchan)
 FoodModels.plateSize, FoodModels.platePieceAt = FoodDishes.plateSize, FoodDishes.platePieceAt
 FoodModels.plateTop, FoodModels.setLevel = FoodDishes.plateTop, FoodDishes.setLevel
-FoodModels.setFill, FoodModels.sojuGlass = FoodDrinks.setFill, FoodDrinks.sojuGlass
-FoodModels.beerGlass, FoodModels.sojuBottle = FoodDrinks.beerGlass, FoodDrinks.sojuBottle
-FoodModels.stewPot = FoodPot.stewPot
-FoodModels.tray, FoodModels.tablet, FoodModels.giftCard = FoodDevices.tray, FoodDevices.tablet, FoodDevices.giftCard
+FoodModels.setFill, FoodModels.sojuGlass = FoodDrinks.setFill, framed(FoodDrinks.sojuGlass)
+FoodModels.beerGlass, FoodModels.sojuBottle = framed(FoodDrinks.beerGlass), framed(FoodDrinks.sojuBottle)
+FoodModels.stewPot = framed(FoodPot.stewPot)
+FoodModels.tray, FoodModels.tablet = framed(FoodDevices.tray), framed(FoodDevices.tablet)
+FoodModels.giftCard = framed(FoodDevices.giftCard)
 FoodModels.note, FoodModels.setNote = FoodDevices.note, FoodDevices.setNote
 -- 6b3-F's (brief 31 F1; brief 22 items 43, 44 and 48)
-FoodModels.waterBottle, FoodModels.DRINK = FoodDrinks.waterBottle, FoodDrinks.DRINK
-FoodModels.garlicDish, FoodModels.scrapDish = FoodSides.garlicDish, FoodSides.scrapDish
-FoodModels.lettuceLeaf, FoodModels.plated, FoodModels.NAME = FoodSides.lettuceLeaf, FoodSides.plated, FoodSides.NAME
-FoodModels.mushroom, FoodModels.mushroomPlate = FoodSides.mushroom, FoodSides.mushroomPlate
+FoodModels.waterBottle, FoodModels.DRINK = framed(FoodDrinks.waterBottle), FoodDrinks.DRINK
+FoodModels.garlicDish, FoodModels.scrapDish = framed(FoodSides.garlicDish), framed(FoodSides.scrapDish)
+FoodModels.lettuceLeaf, FoodModels.plated = framed(FoodSides.lettuceLeaf), framed(FoodSides.plated)
+FoodModels.NAME = FoodSides.NAME
+FoodModels.mushroom, FoodModels.mushroomPlate = framed(FoodSides.mushroom), framed(FoodSides.mushroomPlate)
 FoodModels.mushroomPlateSize, FoodModels.mushroomAt = FoodSides.mushroomPlateSize, FoodSides.mushroomAt
-FoodModels.tabletStand = FoodDevices.tabletStand
-FoodModels.brownBottle, FoodModels.spill = FoodDrinks.brownBottle, FoodDrinks.spill
+FoodModels.tabletStand = framed(FoodDevices.tabletStand)
+FoodModels.brownBottle, FoodModels.spill = framed(FoodDrinks.brownBottle), framed(FoodDrinks.spill)
 -- a laid morsel, side and the plate's well (brief 37)
-FoodModels.morsel, FoodModels.side, FoodModels.wellTop = FoodSides.morsel, FoodSides.side, FoodDishes.wellTop
-FoodModels.scrapFloor = FoodSides.scrapFloor
+FoodModels.morsel, FoodModels.side = framed(FoodSides.morsel), framed(FoodSides.side)
+FoodModels.wellTop, FoodModels.scrapFloor = FoodDishes.wellTop, FoodSides.scrapFloor
 
 -- ----------------------------------------------------------------------------------------- footprints
 -- the widest pile piece's half span (a laid morsel's, any food): a piece's length, a lump's spread or a cube's edge, at

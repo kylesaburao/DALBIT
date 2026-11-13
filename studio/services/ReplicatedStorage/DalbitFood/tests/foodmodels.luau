@@ -3,11 +3,12 @@
 -- studio/services/ReplicatedStorage/DalbitFood/tests/foodmodels.py appends it to the mock (build_mock_test.luau up to
 -- its build) with build_mock_test.py's sources.
 -- It builds each constructor, prints each model's part count and signature (every part's name, size, place, colour,
--- material and transparency, rounded), and checks: the facade re-exports every composed module's function; each model
--- has parts, every one decor (anchored, no collision, touch or shadow); the glasses' and bottles' Liquid fills and
--- empties (setFill); the banchan's levels hide and show (setLevel); every footprint kind gives a positive radius; the
--- tablet's Screen lies on its slab, its Top the landscape lit face, and the screen's drawing (TabletLayout.topFace) lies
--- on that face along its long side, the face less Kit.Food.Tablet.FrameInset all round.
+-- material and transparency, rounded), and checks: the facade re-exports every composed module's function (a framed
+-- constructor by FoodModels.builderOf), and at today's frame (the identity) a framed constructor's model is its
+-- builder's unmoved; each model has parts, every one decor (anchored, no collision, touch or shadow); the glasses' and
+-- bottles' Liquid fills and empties (setFill); the banchan's levels hide and show (setLevel); every footprint kind gives
+-- a positive radius; the tablet's Screen lies on its slab, its Top the landscape lit face, and the screen's drawing
+-- (TabletLayout.topFace) lies on that face along its long side, the face less Kit.Food.Tablet.FrameInset all round.
 -- Prints "ALL PASS" or the failures; errors on a failure.
 
 local failures = {}
@@ -121,13 +122,23 @@ for _, mod in { "FoodMeat", "FoodDishes", "FoodDrinks", "FoodPot", "FoodDevices"
 	local m = if foodModules[mod] ~= nil then requireModule(foodModules[mod]) else {}
 	local missing = {}
 	for name, fn in m do
-		if type(fn) == "function" and FoodModels[name] ~= fn and COMPOSING[name] == nil then
+		if type(fn) == "function" and FoodModels.builderOf(FoodModels[name]) ~= fn and COMPOSING[name] == nil then
 			table.insert(missing, name)
 		end
 	end
 	table.sort(missing)
 	check(#missing == 0, "FoodModels re-exports every function of " .. mod .. (if #missing > 0 then
 		" (missing " .. table.concat(missing, ", ") .. ")" else ""))
+end
+
+-- at today's frame the facade moves nothing: a framed constructor builds what its composed module builds
+do
+	local FoodDishes = requireModule(foodModules.FoodDishes)
+	local viaFacade = FoodModels.plate(new("Model"), 12.5, -40.25, 3, 30)
+	local direct = FoodDishes.plate(new("Model"), 12.5, -40.25, 3, 30)
+	local n1, sig1 = signature(viaFacade.model)
+	local n2, sig2 = signature(direct.model)
+	check(n1 > 0 and n1 == n2 and sig1 == sig2, "at the identity frame a framed constructor's model is unmoved")
 end
 
 -- ---------------------------------------------------------------- the existing models

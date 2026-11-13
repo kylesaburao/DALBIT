@@ -1,7 +1,8 @@
 -- Offline tests for table detail near the player (brief 22 items 22 and 25): TableDetail's near and far decision
 -- (near, scan; a table judged as one and one judged per entry) and its recipe and flair registries, and TableItems'
--- pure part (nearestFloor; planPoint, planBearing, planDirection and planOf in a building frame). Run from the repo root
--- (luau_bundle, since TableItems requires DalbitShared.BuildingFrame, a symlink plain luau does not resolve):
+-- pure part (nearestFloor and datumOf; planPoint, planBearing, planDirection, planOf, worldPose and longAxis in a
+-- building frame). Run from the repo root (luau_bundle, since TableItems requires DalbitShared.BuildingFrame, a
+-- symlink plain luau does not resolve):
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitFood/tests/tabledetail.luau
 -- The values are the tests' own (not Kit's), so the expectations don't move when Kit is tuned; they are worked out by
 -- hand. Exits with an error when a test fails.
@@ -204,13 +205,18 @@ test("flair: worn gives the slots wear was asked for with an id since the last c
 end)
 
 -- ---------------------------------------------------------------- TableItems' pure part
-test("nearestFloor: the floor nearest the height over the datum; a tie the same way every time", function()
+test("nearestFloor: the floor nearest the height over its datum; a tie the same way every time", function()
 	local floors = { ["150"] = { z = 0 }, ["151"] = { z = 20 } }
-	eq(TableItems.nearestFloor(floors, 0, 2.5), "150", "a lower table top")
-	eq(TableItems.nearestFloor(floors, 0, 23), "151", "a player on the main floor")
-	eq(TableItems.nearestFloor(floors, 100, 123), "151", "over a raised datum")
-	eq(TableItems.nearestFloor(floors, 0, 10), "150", "halfway: the first by name")
-	eq(TableItems.nearestFloor({}, 0, 10), nil)
+	local function at(y0: number): (string) -> number
+		return function(_key: string): number
+			return y0
+		end
+	end
+	eq(TableItems.nearestFloor(floors, at(0), 2.5), "150", "a lower table top")
+	eq(TableItems.nearestFloor(floors, at(0), 23), "151", "a player on the main floor")
+	eq(TableItems.nearestFloor(floors, at(100), 123), "151", "over a raised datum")
+	eq(TableItems.nearestFloor(floors, at(0), 10), "150", "halfway: the first by name")
+	eq(TableItems.nearestFloor({}, at(0), 10), nil)
 end)
 
 -- a turned, raised frame (the test's own numbers) and the identity frame (today's place)
@@ -269,6 +275,82 @@ test("planBearing, planOf: a turned frame's world facing back to the plate beari
 	close(y, 140, "the pivot's y")
 	close(z, 0.9, "the pivot's z")
 	sameBearing(yaw, 90, "the pivot's yaw")
+end)
+
+test("datumOf, nearestFloor: the Building's floors on a raised frame, the street and the garden on the site", function()
+	local lifts = { LOWER = "150", MAIN = "151" }
+	local floors = { ["150"] = { z = 0 }, ["151"] = { z = 20 }, G = { z = -580 }, ["181"] = { z = 200 } }
+	local datum = TableItems.datumOf(lifts, TURNED, 0)
+	eq(datum("150"), 12, "the lower floor on the frame's y0")
+	eq(datum("151"), 12, "the main floor on the frame's y0")
+	eq(datum("G"), 0, "the street on the site's datum")
+	eq(datum("181"), 0, "the garden on the site's datum")
+	eq(TableItems.nearestFloor(floors, datum, 12 + 2.5), "150", "a lower table top, raised with the frame")
+	eq(TableItems.nearestFloor(floors, datum, 12 + 21), "151", "the main floor, raised with the frame")
+	eq(TableItems.nearestFloor(floors, datum, -579), "G", "the street stays where it was")
+	eq(TableItems.nearestFloor(floors, datum, 201), "181", "the garden stays where it was")
+	local same0 = TableItems.datumOf(lifts, IDENTITY, 0)
+	eq(same0("151"), 0, "the identity frame: today's datum")
+	eq(same0("G"), 0)
+end)
+
+test("worldPose: a plate pose to the world, planPoint's and planBearing's inverse on a turned, raised frame", function()
+	for _, pose in { { 61.5, 120.25, 20, 0 }, { 68, 134, 0, 90 }, { -14, 233.75, -3.5, -135.5 } } do
+		local wx, wy, wz, yaw = TableItems.worldPose(pose[1], pose[2], pose[3], pose[4], TURNED)
+		local ex, ey, ez = BuildingFrame.plateToWorld(TURNED, pose[1], pose[2], pose[3])
+		close(wx, ex, "x")
+		close(wy, ey, "y")
+		close(wz, ez, "z")
+		local x, y, z = TableItems.planPoint(v(wx, wy, wz), TURNED)
+		close(x, pose[1], "back x")
+		close(y, pose[2], "back y")
+		close(z, pose[3], "back z")
+		local r = math.rad(yaw)
+		sameBearing(TableItems.planBearing(v(math.cos(r), 0, -math.sin(r)), TURNED), pose[4], "back bearing")
+	end
+	local wx, wy, wz, yaw = TableItems.worldPose(3, 5, 4, 90, IDENTITY)
+	same(wx, 3, "identity x")
+	same(wy, 4, "identity y")
+	same(wz, -5, "identity z")
+	same(yaw, 90, "identity yaw")
+end)
+
+test("longAxis: the axis the seats spread less across, in plate terms on a turned frame and at the identity", function()
+	-- seats spread more along plate x than along y
+	local alongX = {}
+	for _, p in { { -3, 1 }, { 0, 1 }, { 3, 1 }, { -3, -1 }, { 0, -1 }, { 3, -1 } } do
+		local wx, wy, wz = BuildingFrame.plateVectorToWorld(TURNED, p[1], p[2], 0)
+		table.insert(alongX, v(wx, wy, wz))
+	end
+	local ax, ay = TableItems.longAxis(alongX, TURNED)
+	eq(ax, 0, "seats spread more along x: the long axis is plate y's")
+	eq(ay, -1)
+	-- the same seats on the identity frame read in world X and Z
+	local flat = {}
+	for _, d in alongX do
+		local x, y, z = BuildingFrame.worldVectorToPlate(TURNED, d.X, d.Y, d.Z)
+		table.insert(flat, v(x, z, -y))
+	end
+	ax, ay = TableItems.longAxis(flat, IDENTITY)
+	eq(ax, 0, "the identity frame: the world's X and Z")
+	eq(ay, -1)
+	-- seats spread more along plate y: the long axis is plate x's
+	local alongY = {}
+	for _, p in { { 2, -3 }, { 2, 3 }, { -2, -3 }, { -2, 3 } } do
+		local wx, wy, wz = BuildingFrame.plateVectorToWorld(TURNED, p[1], p[2], 0)
+		table.insert(alongY, v(wx, wy, wz))
+	end
+	ax, ay = TableItems.longAxis(alongY, TURNED)
+	eq(ax, 1, "seats spread more along y: the long axis is plate x's")
+	eq(ay, 0)
+	-- the identity frame reads the world's X and Z sums as they are
+	local sx, sz = 0, 0
+	for _, d in alongY do
+		sx += math.abs(d.X)
+		sz += math.abs(d.Z)
+	end
+	ax = TableItems.longAxis(alongY, IDENTITY)
+	eq(ax == 1, not (sx > sz), "the identity frame reads world X and Z")
 end)
 
 test("at the identity frame: plan (X, -Z, Y) and the world bearing, bit for bit", function()

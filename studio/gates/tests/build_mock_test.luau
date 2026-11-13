@@ -1049,13 +1049,14 @@ do
 	local function fail(what)
 		table.insert(failures, "tablet facing: " .. what)
 	end
-	-- ReplicatedStorage.DalbitShared, the client's copies of Kit and Build (studio/build's), stands for the kit's own
-	-- modules here; ReplicatedStorage.DalbitFood holds FoodModels and FoodTone
+	-- ReplicatedStorage.DalbitShared, the client's copies of Kit, BuildingFrame and Build (studio/build's), stands for
+	-- the kit's own modules here; ReplicatedStorage.DalbitFood holds FoodModels and FoodTone
 	local rs = methods.GetService(game, "ReplicatedStorage")
 	local shared = new("Folder")
 	shared.Name = "DalbitShared"
 	shared.Parent = rs
 	table.insert(rawget(shared, "__children"), methods.FindFirstChild(kit, "Kit"))
+	table.insert(rawget(shared, "__children"), methods.FindFirstChild(kit, "BuildingFrame"))
 	table.insert(rawget(shared, "__children"), build)
 	local food = new("Folder")
 	food.Name = "DalbitFood"

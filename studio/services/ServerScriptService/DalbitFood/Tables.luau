@@ -10,7 +10,9 @@
 -- For the grill tables (the Building's models named by Kit.Food.Table.Kinds that carry Kit.Motion.SeatedAttribute, their
 -- grill top's centre) start adds that Part itself, named Kit.Grills.Tag in the table's model: invisible, no collision or
 -- query, its top on the grate (that centre less Kit.Detail.GRATE_DROP), as wide as the grill's pan
--- (Kit.Food.Table.GrillPan, the grate's diameter); its Key is the model's name and its Size FoodRules.sizeOf its seats.
+-- (Kit.Food.Table.GrillPan, the grate's diameter), turned with the building frame (Kit.Building's yaw) so its axes are
+-- the plate's as a built grill Part's are; its Key is the model's name and its Size FoodRules.sizeOf its seats. Its
+-- centre, SizzleAt, is a point the Build carries onto the frame, so it stands in the world as read.
 --
 --   Tables.start(building)      -- tags the Building's grill tables and registers every tagged grill, now and as they
 --                               -- come (the trench's); again on a new Building (the old registry is dropped)
@@ -592,8 +594,9 @@ local function isGrillTable(m: Inst): boolean
 	return false
 end
 
--- the grill table's grill Part, added once (a second start finds it)
-local function tagTable(m: Inst, D: any)
+-- the grill table's grill Part, added once (a second start finds it), turned as the Building (turn: the frame's yaw,
+-- nil at the identity frame), so its axes are the table's as a built grill Part's are
+local function tagTable(m: Inst, D: any, turn: CFrame?)
 	local part = m:FindFirstChild(N.Tag)
 	if part == nil then
 		local pan = m:FindFirstChild(T.GrillPan, true)
@@ -606,7 +609,8 @@ local function tagTable(m: Inst, D: any)
 		part = Instance.new("Part")
 		part.Name = N.Tag
 		part.Size = Vector3.new(2 * r, D.COPLANAR_SET, 2 * r)
-		part.CFrame = CFrame.new(top - Vector3.new(0, D.COPLANAR_SET / 2, 0))
+		local at = CFrame.new(top - Vector3.new(0, D.COPLANAR_SET / 2, 0))
+		part.CFrame = if turn ~= nil then at * turn else at
 		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
 		part.Transparency, part.CastShadow = 1, false
 		part:SetAttribute(N.Key, m.Name)
@@ -695,8 +699,21 @@ function Tables.syncPlaces()
 	end
 end
 
+local function serverStorage(): ServerStorage
+	return game:GetService("ServerStorage")
+end
+
 local function kit(): KitT
-	return require(game:GetService("ServerStorage"):WaitForChild(MODULE.Build):WaitForChild(MODULE.Kit)) :: KitT
+	return require(serverStorage():WaitForChild(MODULE.Build):WaitForChild(MODULE.Kit)) :: KitT
+end
+
+-- the frame's yaw as a turn about world +Y, nil at the identity frame (BuildingFrame, Kit's sibling)
+local function frameTurn(Kit: KitT): CFrame?
+	local BuildingFrame = require(serverStorage().DalbitBuild.BuildingFrame)
+	if BuildingFrame.isIdentity(Kit.Building) then
+		return nil
+	end
+	return CFrame.Angles(0, BuildingFrame.yawRadians(Kit.Building), 0)
 end
 
 function Tables.start(building: Inst)
@@ -709,11 +726,12 @@ function Tables.start(building: Inst)
 	end
 	table.clear(connections)
 	Tables.reset()
+	local turn = frameTurn(Kit)
 	for _, d in building:GetDescendants() do
 		if isGrillTable(d) then
 			xpcall(tagTable, function(err)
 				warn("Tables: " .. d:GetFullName() .. ": " .. tostring(err))
-			end, d, Kit.Detail)
+			end, d, Kit.Detail, turn)
 		end
 	end
 	-- only this Building's grills: an old one still standing keeps its own
