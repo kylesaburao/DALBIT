@@ -12,13 +12,17 @@ design is in the place's `Workspace.README` (sections cited as §).
   Room 1,408, Room/Steps 1,645; 870 seats (192 of them player-only pads in Room/Steps). The backup
   `ServerStorage.Building_PreGustRoom` stays until brief 66's phase gate. Counted at the walls turn: 57,473
   parts, 459 lights, 0 unanchored; 7,904 structural (all locked and anchored), no other part locked.
-- **Context** `Workspace.DalbitContext`: 38,645 parts with the Sky Garden (16,573 of them; 50 lights),
-  32,755 structural (all locked), 5,890 not structural (none locked). No `.sums` for the 5o context.
+- **Context** `Workspace.DalbitContext`: 22,228 parts after brief 67's turn B (2026-11-13; main 3920cadbd,
+  `studio/snapshots/context.sums` 22338 / 130148377 at 09f081928): no Sky Garden (retired at turn A; floor 181 is
+  the closed sky storey, README §24), and SKY GATE's park sound `SkyGateParkSound` (41 carriers). Locks: 22,051
+  structural, all locked and anchored; 177 not structural, none locked. The garden's runtime runs at SKY GATE's park
+  (`DalbitSeoul.Towers.SkyGate`): the tea attendant at the kiosk (194 parts), the painting's glow with nine spill
+  lights, the updraft at the park's guards (README §24, §27, §31, §32).
 - **District** `Workspace.DalbitDistrict`: 103,232 parts, 484 lights, 65,201 structural (all locked),
   38,031 not structural (none locked), 0 unanchored, 570 seats, 2 scripts, 63 audio players, built
   from main 4bae7f7 (walk-room-2's street pieces and market tables, G's moon bezel, the MOONLIGHT
   signs).
-- **Whole place**: Workspace 400,508 parts after brief 66's walls turn (2026-11-13), under the part cap below.
+- **Whole place**: Workspace 400,753 parts after brief 67's turn B (2026-11-13), under the part cap below.
   The per-root part counts above are brief 21's (2026-10-31).
 - **Slice** (`Build.slice`, unparented): 545 / 227674723, 536 parts
   (`studio/snapshots/vertical-slice.sums`).
@@ -29,7 +33,7 @@ design is in the place's `Workspace.README` (sections cited as §).
   `Plan.luau` 506 constants, 317 targets. Brief 21 (2026-10-31): column wraps 4,032 pairs, 0 below 6;
   walkability main 141/141, lower 180/180; `Plan.luau` 549 constants, 321 targets.
 - **Part cap**: for the whole place (`Workspace.Dalbit`,
-  `Workspace.DalbitContext` with the Sky Garden, `Workspace.DalbitDistrict`),
+  `Workspace.DalbitContext`, `Workspace.DalbitDistrict`, `Workspace.DalbitSeoul`),
   with streaming: [`ops/rules.md`](ops/rules.md) "The part cap".
 
 ## The place
