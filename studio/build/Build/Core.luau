@@ -390,7 +390,7 @@ function Core.floor(
 		local given = faceDoors[face]
 		local list = if given ~= nil then table.clone(given) else {}
 		for _, d in { doors.service, doors.fire } do
-			if d.face == face then
+			if d ~= nil and d.face == face then
 				table.insert(list, { d[1], d[2] })
 			end
 		end
@@ -405,7 +405,9 @@ function Core.floor(
 		Walls.door(leaves, "CoreDoorLeaf", "pocket", faces.south, o[1], o[2], zFloor, F.CoreDoor)
 	end
 	-- the service lift's door, where the floor has one: the leaves that stay closed (cladding)
-	local service = if doors.service ~= nil then serviceDoor(leaves, doors.service, faces, key, zFloor, z0) else {}
+	local service: { Instance } = if doors.service ~= nil
+		then serviceDoor(leaves, doors.service, faces, key, zFloor, z0)
+		else {}
 	-- lift lobby: side walls with the lift doors, back wall, floor, ceiling
 	local lx0, ly0, lx1, ly1 = Plan.LOBBY[1], Plan.LOBBY[2], Plan.LOBBY[3], Plan.LOBBY[4]
 	local lw = Plan.LOBBY_WALL

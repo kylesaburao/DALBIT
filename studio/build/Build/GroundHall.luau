@@ -43,7 +43,7 @@ local GroundHall = {}
 export type Box = { number }
 
 local MODULE = "GroundHall: "
-local BASE_PART, MODEL = "BasePart", "Model"
+local BASE_PART = "BasePart"
 local SPAWN_CLASS = "SpawnLocation"
 
 -- the hall's finished floor: plate z 0 on Kit.GroundHall, whose y0 is its world height
@@ -130,7 +130,7 @@ end
 function GroundHall.build(parent: Instance): Model
 	local street = Kit.Lifts.Floors[Kit.Lifts.STREET]
 	assert(street ~= nil, MODULE .. "Kit.Lifts.Floors has no street floor (Kit loaded without the context plan)")
-	local root = Instance.new(MODEL)
+	local root = Instance.new("Model")
 	root.Name = NAMES.Root
 	-- the hall's keep-out first (b6's shell and gust-lobby's landing are laid round the same boxes)
 	local keep = GroundHall.keepOut()
@@ -149,7 +149,7 @@ function GroundHall.build(parent: Instance): Model
 	)
 	-- the lift lobby's fittings as the lower floor's (the architraves, benches, the console with its jar, the planters,
 	-- the directory and the floor plate with the street floor's names)
-	local fittings = Instance.new(MODEL)
+	local fittings = Instance.new("Model")
 	fittings.Name = "LobbyFittings"
 	Circulation.lobby(
 		fittings,
