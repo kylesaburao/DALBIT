@@ -148,3 +148,27 @@ cart's bartender. So a change is needed:
 - the bay build places the tablet place's Attachment: tagged `DalbitTabletPlace`, `Place = "SkyBar"`,
   `Key = "SkyBar_1"`, `Name = "SKY CAR BAR"`, with its seats being the three stools' Seats.
 - Tests: the menu's place test lists SkyBar, and a lane test routes a SkyBar ticket to the SkyBar bartender's zone.
+
+**Owner's terms (skygate-sky, the food owner):** OK with five changes.
+1. **One Kit home.** `Kit.SkyCar.Bar = { Place = "SkyBar", Key = "SkyBar_1", Bay = "Moonlight" }`.
+   - Kit.Food.Menu.Places, BarPlaces and PlaceNames are built from `Kit.SkyCar.Bar.Place`, and
+     `PlaceNames[Kit.SkyCar.Bar.Place] = "SKY CAR BAR"`; there is no literal.
+   - SkyBar stays out of BarAllPlaces. Soju, makgeolli and barley tea are class Drink (MenuData:298-304), so
+     BarClasses covers them, and each lists SkyBar in its places.
+2. **The bartender's zone.** Its zones are `{ Bar.Prefix .. SkyBar, SkyBar }`, set in the same loop after Kit.Food as the
+   jeongja's (Kit.luau around 15480).
+   - The stools are seats in no group, so CHECK and tidy post in area "SkyBar".
+   - Without the zone, FoodBus.bill returns false.
+   - JobRoles' Bill already allows Bartender.
+3. **One lane, one bay.** The lane's zones go only to the post whose Bay equals `Kit.SkyCar.Bar.Bay`. No other bay's
+   bartender gets a SkyBar zone.
+4. **The posts' ground.** LifeGeo.floorAt over the bay lobby (about 2,032, on GUST's facade) must return MOONLIGHT's main
+   floor key; if it doesn't, the bay gets its own staff site (StaffSites: its own key and box). Any Sky Garden bay post
+   must likewise sit inside the park site's box (x ±162, y ±108.65, park-local).
+5. **Tests.** As proposed, plus a SkyBar lane check in npc/tests/kit.luau: the lane is in BarPlaces, a roster entry covers
+   it, and its place is a zone.
+
+Where each part is built:
+- the Kit and menu parts (1, and 5's kit check) are a branch stacked on sky-car's runtime branch, which holds
+  Kit.SkyCar;
+- the zone and posts (2 to 4) go with (b)'s bay posts.
