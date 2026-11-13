@@ -78,6 +78,32 @@ suitable for orchestrator"; `.claude/agents/builder.md`). Implementers and build
   `Snapshot.luau` before the move's turn; a lone `Build.zone`, props or sizzle rerun is not set on the frame; the
   identity early return assumes the frame's y0 equals Kit.Y0; the WorldPivot carry is tested only on the mock.
 
+### The G elevator hall in GUST's ground hall (a Fable design pass, 2026-11-12; agreed with b6 and gust-lobby)
+
+- **Its frame** (a `BuildingFrame.Frame`): plate (68, 134) on GUST's axis, site (1460.116, 231.491); yaw -60.928
+  (BuildingFrame's convention); y0 -1999.8 (the finished floor at street z 0.2, matching gust-lobby's landing tiles:
+  to be confirmed by gust-lobby). The core door is on plate y = 116 facing plate -y, which this yaw turns to face b6's
+  lobby mouth (plan angle 209.072). GUST.Lobby's local x = plate y - 134, local z = plate x - 68. The G frame is
+  30.000 degrees off the Building's, so riders turn on every G ride (as planned).
+- **The box:** plate x 44..92, y 116..152 (GUST.Lobby local x -18..18, z -24..24), walls included; site corners
+  (1432.722, 243.721), (1456.046, 201.768), (1487.510, 219.261), (1464.186, 261.214). The house builds its own four
+  outer concrete walls, 2 thick (`Plan.CORE_WALL`), on b6's pave at street z 0; 14 clear inside to a 0.5 ceiling slab
+  (top street z 14.7); wall tops at street z 16.2 (gust-sky's call). Core door: local (-18, 0), plan (1444.384,
+  222.745), 12 wide, 10 high above the finished floor (head at street z 10.2). No moon (the director's call: the
+  existing hall). No service lift, no fire stair.
+- **Core.floor for G** (accepted by the director): the rect {44, 116, 92, 152} instead of `Plan.CORE`; no service or
+  fire doors; the north core wall serves as the lobby's end wall.
+- **b6's shell:** 0.02 outside the house walls, 2 thick, up to the 88 slab with a roof at 86..88, open at the core
+  door; it lays no floor in the 2.02-deep reveal: the house's LobbyFloor runs to local x -20.02 with a brass line.
+- **gust-lobby:** landing x -30..-18, z -6..6 (clear floor from x -20.02); a 12-wide landing walk x -42..-30, z -52..36;
+  the concierge desk x -52..-48 facing the door, the wordmark on its back wall at x -60.
+- **The spawn:** plate (68, 138), local (4, 0), world (1463.612, -1999.8, -233.435), facing the door (world yaw
+  119.072).
+- **The lifts' G landing:** a landing frame per floor (150 and 151 on Kit.Building, G on the G hall's frame); the door
+  slide axis is plate +y through each floor's frame (world (0.874010, 0, -0.485908) at G).
+- **Floor 181 and the service lift's GARDEN stop** retire on gust-sky's branch and land with brief 67's turn (or step
+  4's, if later): the director's call.
+
 ### Step 1b: building conversions left after step 1 (done before step 3)
 
 From a read-only survey of main at 42cbc9263. Kinds: forward (runtime plate-to-world), load-time (a Kit value computed

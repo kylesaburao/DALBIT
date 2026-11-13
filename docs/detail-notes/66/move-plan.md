@@ -134,7 +134,8 @@ GUST's own sky-storey lift: "Retire it".
   GUST's two-door core bank (`Lobby`, `SkyFloor`) and its lift rows retire at the move's turn.
 - **The elevator hall at G.** The house's existing elevator hall is built in GUST's ground hall by the house's own
   core constructor, so it is the same hall: the 20 x 32 lobby, six lift doors in two banks of three, the hanji
-  panel and its moon, the 12-wide core door. Its box is 48 wide (the two banks and the lobby) by 36 deep, with a
+  panel (no moon, as today's G hall has none; the user, answer 5: "existing elevator hall moved"), the 12-wide core
+  door. Its box is 48 wide (the two banks and the lobby) by 36 deep, with a
   12 x 12 clear landing in front of its door, 14 high inside. It stands with the lobby's middle on GUST's axis, square
   to the ground hall (the tower's turn, 29.072, as item 30.3 turns every lobby), not turned with the building 2,000
   above it: the rides are teleports, so the lifts take one landing frame per floor. The service lift and the fire
