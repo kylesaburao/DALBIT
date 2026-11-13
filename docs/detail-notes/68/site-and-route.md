@@ -439,6 +439,25 @@ for each Sky Garden Climb:
 - This is per-pad data on the Sky Garden pads, which the brief wanted unchanged. It is the smallest change found.
   The other option is a rule change in which the glide runs level and the car descends at the low end.
 
+## 3c. Height by arc length (sky-car's rule variant)
+
+**The rule.** The plan (xz) path is still the Bezier. Height now follows the plan arc length s: y(s) = y_A + (y_B -
+y_A) × ease(s / L). The ease is linear in the middle, with a smoothstep over the first and last 15 % of L; its
+largest slope is 1 / 0.85 times the mean. The car is held to 18 s, at its length divided by 18. Set A to the ledge
+pads, Climb 30 (`route.luau -a ease`):
+
+| k | Glide length (plan) | Mean descent | Steepest | Largest turn rate (speed) | Least clearance (beyond R), where |
+|---|---|---|---|---|---|
+| 0.6 | 550 to 573 (427 to 455) | 36.1 to 37.9 | 40.6 to 42.4 | 21.7 deg/s (about 31 studs/s) | 26.3 (14.3), over SKY GATE's Bp band rail at the mouth, world (1481.4, -268.8, 428.7) |
+| 0.8 | 591 to 618 (478 to 510) | 33.0 to 34.7 | 37.4 to 39.2 | 49.1 deg/s (about 33 to 34) | 26.2 (14.2), the same rail, world (1481.9, -268.8, 427.8) |
+
+- This ease takes 12 to 19 degrees off the t-driven rule's steepest at the same k (section 3b: 56 to 60). It still
+  holds 37 to 42 degrees.
+- The steepest pitch is set by the drop of 331.6 over the plan length, times 1.18.
+- Under 30 degrees, the plan length must reach about 680. That would need a still larger k, with turn rates above
+  about 50 deg/s.
+- Alternatively, a higher Climb at the Sky Garden end, as in section 3b, cuts the drop.
+
 ## 4. Open items: every "to be checked" (21)
 
 1. The car's envelope radius R 12 and its size, about 12 by 20 (the car is not accepted).
