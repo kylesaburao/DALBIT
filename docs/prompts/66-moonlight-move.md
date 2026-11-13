@@ -146,3 +146,9 @@ stay as designed.
     ("No invented checks": below anything the game shows), with COPLANAR_TOL, JOINT_REACH and ACCEPT untouched and
     identity verdicts byte-identical. Turn 3's whole stack (the facade on GLAZING On included) gets a Towers pass in
     TestPlace2 before release.
+21. **MOONLIGHT's view out** (the user, 2026-11-12, on TestPlace2's step 3 build: "TestPlace2 looks washed out because
+    the gust windows are still solid yellow"; "the yellow facade glass which I had previously said yes to them being
+    transparent"; "I'm not talking about the windows in general, I was talking about MOONLIGHT being blocked from seeing
+    the outside world"): with turn 3, nothing opaque stands between MOONLIGHT and the outside on J's faces. No blinds
+    (answered "Remove the blinds" there), lit-room panels or backings sit behind J's clear glass (answer 20's
+    TowerClearGlass). GUST's other storeys keep brief 64's windows.
