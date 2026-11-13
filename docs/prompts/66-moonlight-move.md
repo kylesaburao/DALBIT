@@ -85,3 +85,17 @@ plate and world, not about 25):
    changing, or it stops and reports.
 13. **Turn 1 now** (the user, 2026-11-12, after item 30 went live: "GUST move, turn 1 now"): step 1's building frame
     lands and goes into MOONLIGHT before the 11pm reset; nothing else starts.
+14. **Proceed** (the user, 2026-11-12, about 17:00, after turn 1 went live: "Proceed with the moonlight building swap"):
+    the move's work continues now, ahead of the 11pm reset: steps 1b, 2, 3 and the offline work for step 4.
+
+**The director's calls on answer 14** (2026-11-12):
+1. **gust-sky:** step 1b, as listed by owner in `docs/builders/gust-sky.md` "Step 1b", with the BuildingFrame symlink
+   replaced by a regular forwarder file; then the elevator hall, the six lifts' G landing and the spawn in GUST's
+   ground hall, built for step 3's look.
+2. **The Sky Garden's move (step 2)** is brief 67, owned by skygate-sky (an Opus builder; the park is its area): it
+   surveys the Sky Garden's runtime on floor 181, plans its move to SKY GATE's park, and brings the questions to the
+   director. The house lifts losing floor 181 and the service lift its GARDEN stop are gust-sky's.
+3. **gust-lobby** (Opus) reserves the elevator hall and spawn's room in GUST's ground hall from gust-sky's plan.
+4. **Step 4's offline work:** b6 for GUST's sky lobby, shell and rows out and the house G lobby; b7 (Opus) lands
+   `b7-64-detail` and designs the facade's near-view detail (Fable subagent), built on Opus.
+5. Rojo stays connected throughout: every landing passes the folder check from the merge base.
