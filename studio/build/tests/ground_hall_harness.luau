@@ -10,10 +10,10 @@
 -- (c) the hall is the existing one without the 150 and 151 cores' extras: six lift doors' leaves, the core door's
 --     pocket leaves, no service or fire door, no lobby back wall, no moon, the run-out's brass line;
 -- (d) no attribute that holds a place (OnFrame.CARRY) is stamped in it (setting the Model on the frame carries none);
--- (e) under Kit.ARRIVAL.Site (a second tree, its Kit's source at Site) the hall holds no spawn; the spawn
---     (GroundHall.spawn) set on the G frame stands at plate (68, 138) on the finished floor, world (1463.612, y0,
+-- (e) the spawn constructor (GroundHall.spawn) set on the G frame stands at plate (68, 138) on the finished floor, world (1463.612, y0,
 --     -233.435), facing the core door (world yaw 119.072).
--- (f) under Kit.ARRIVAL.Gust (Kit as it is) the hall holds the one spawn, at plate (68, 138).
+-- (f) under Kit.ARRIVAL.Gust (Kit as it is) the hall holds no spawn, and Build's Spawn system holds the one, at plate
+--     (68, 138) on the 151 lobby floor.
 -- Its Snapshot rows in the frame are studio/gates/mock_snapshot.py's GroundHall root.
 -- The mock's Model pivot is a plain property: PivotTo moving every part under a Model (as in Roblox) is stood in for
 -- here, this run only, as studio/lifts/tests/runtime.luau does. Prints one line per check and errors on the first
@@ -175,7 +175,7 @@ for _, d in m.GetDescendants(hall) do
 end
 check(carried == 0, "(d) no attribute that holds a place")
 
--- ---------------------------------------------------------------- (e) the spawn, and under Kit.ARRIVAL.Site
+-- ---------------------------------------------------------------- (e) the spawn
 local function spawnsIn(root)
 	local found = {}
 	for _, d in m.GetDescendants(root) do
@@ -185,21 +185,6 @@ local function spawnsIn(root)
 	end
 	return found
 end
--- a second tree whose Kit's source has Kit.Arrival at Site in place of the switch's Gust: the hall holds no spawn
-local SITE_LINE, GUST_LINE = "Kit.Arrival = Kit.ARRIVAL.Site\n", "Kit.Arrival = Kit.ARRIVAL.Gust\n"
-local siteTree = new("Folder")
-local siteKit = m.Clone(ctx.kit)
-siteKit.Parent = siteTree
-local kitModule = m.FindFirstChild(siteKit, "Kit")
-local src = rawget(kitModule, "__source")
-local at = string.find(src, GUST_LINE, 1, true)
-check(at ~= nil, "(e) Kit's source holds its Arrival line at Gust")
-rawset(kitModule, "__source", string.sub(src, 1, at - 1) .. SITE_LINE .. string.sub(src, at + #GUST_LINE))
-m.Clone(dc).Parent = siteTree
-local SK = req(siteKit.Kit)
-check(SK.Arrival == SK.ARRIVAL.Site, "(e) the second Kit is at Site")
-local siteHall = req(m.FindFirstChild(siteKit.Build, "GroundHall")).build(new("Folder"))
-check(#spawnsIn(siteHall) == 0, "(e) under Site the hall holds no spawn")
 local pad = new("Model")
 local spawn = GroundHall.spawn(pad, 0)
 BuildingFrame.setModel(F, Kit.Y0, pad)
@@ -221,13 +206,21 @@ check(math.abs(((yaw - SPAWN_YAW) + 180) % 360 - 180) < DESIGN_TOL, "(e) facing 
 local dx, dy = BuildingFrame.worldVectorToPlate(F, look.X, look.Y, look.Z)
 check(near(dx, 0) and near(dy, -1), "(e) facing plate -y, the core door")
 
--- ---------------------------------------------------------------- (f) under Kit.ARRIVAL.Gust
--- Kit as it is: the hall holds the one spawn, at plate (68, 138) through the frame
-local found = spawnsIn(hall)
-check(#found == 1, "(f) under Gust the hall holds the one spawn")
-local gtop = found[1].CFrame * Vector3.new(0, found[1].Size.Y / 2, 0)
-local gx, gy, gz = BuildingFrame.toPlate(F, gtop)
-check(near(gx, Plan.LOBBY_SPAWN[1]) and near(gy, Plan.LOBBY_SPAWN[2]) and near(gz, 0), "(f) at plate (68, 138)")
+-- ---------------------------------------------------------------- (f) the spawn stands in the 151 lobby
+-- Kit as it is (Kit.ARRIVAL.Gust): the hall holds no spawn, and Build's Spawn system puts the one LobbySpawn in the
+-- Building's 151 lobby on Plan.Z_MAIN. A spawn left in the hall would send players to the G hall; none in the
+-- Building would leave them with no spawn there.
+check(#spawnsIn(hall) == 0, "(f) the G hall holds no spawn")
+local building = new("Folder")
+local spawnFolder = Build.system(building, "Spawn")
+local lobbySpawns = spawnsIn(spawnFolder)
+check(
+	#lobbySpawns == 1 and lobbySpawns[1].Name == "LobbySpawn",
+	"(f) the Building's Spawn system holds the one LobbySpawn"
+)
+local stop = lobbySpawns[1].CFrame * Vector3.new(0, lobbySpawns[1].Size.Y / 2, 0)
+local want = Kit.world(Plan.LOBBY_SPAWN[1], Plan.LOBBY_SPAWN[2], Plan.Z_MAIN)
+check((stop - want).Magnitude < TOL, "(f) at plate (68, 138) on the 151 lobby floor")
 
 print("ALL PASS (" .. passed .. " checks)")
 return 0

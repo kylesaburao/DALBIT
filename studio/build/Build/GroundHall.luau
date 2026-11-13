@@ -15,15 +15,14 @@
 --   GroundHall.build(parent): Model          builds the hall into a Model named Kit.GroundHallNames.Root under parent
 --                                            (Workspace.Dalbit in the place): reserves keepOut first, builds the core
 --                                            (Kit.GroundHallNames.Core: Core.floor on RECT, the north wall as the end
---                                            wall, the floor's run-out) and its fittings, and under Kit.ARRIVAL.Gust the
---                                            player spawn (GroundHall.spawn); then checks that every part stands inside
+--                                            wall, the floor's run-out) and its fittings, with no player spawn; then checks that every part stands inside
 --                                            keepOut (a part outside warns, naming it: a blocking FAIL) and sets the
 --                                            Model on Kit.GroundHall (BuildingFrame.setModel). Not inside the Building,
 --                                            which stands on its own frame 2,000 up. Its Snapshot rows are taken with
 --                                            Kit.GroundHall: Snapshot.rows(model, true, Kit.GroundHall)
 --   GroundHall.spawn(parent, zFloor): BasePart   the player SpawnLocation (LobbySpawn, a chunk Spawn) at
 --                                            Plan.LOBBY_SPAWN on finished floor zFloor, facing Plan.LOBBY_SPAWN_YAW:
---                                            Build's Systems.Spawn builds it in the 151 lobby under Kit.ARRIVAL.Site
+--                                            Build's Systems.Spawn builds it in the 151 lobby
 --   GroundHall.outside(model): { BasePart }  the parts of a hall built in construction space that stand outside keepOut
 -- The hall's finished floor is plate z 0 on Kit.GroundHall (its y0); the foot of its walls a floor finish under it (the
 -- street's pave), their tops the first whole board band (Kit.Detail.BAND) over the lobby's ceiling slab.
@@ -158,9 +157,6 @@ function GroundHall.build(parent: Instance): Model
 		{ zF = Z_FLOOR, plate = { street.ko, street.en } }
 	)
 	fittings.Parent = core
-	if Kit.Arrival == Kit.ARRIVAL.Gust then
-		GroundHall.spawn(root, Z_FLOOR)
-	end
 	local stray = GroundHall.outside(root)
 	if #stray > 0 then
 		local names: { string } = {}
