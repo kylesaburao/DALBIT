@@ -1,9 +1,11 @@
 --!strict
 -- How far behind a seat its furniture reaches, where a server's stand at a table is measured from (LifeStaff.serverWant
 -- stands Kit.Npc.ServeGap past it): the back of the whole chair, not of the Seat part alone, since a chair's back legs,
--- stiles and crest rail run back past the cushion that is its Seat. Pure rules over flat boxes (world X and Z), so the
--- offline tests drive them, and backOf, the runtime glue, which reads the seat's furniture and keeps each seat's answer
--- (SeatMemo). Nothing runs at load, so the module loads offline; backOf alone uses the Roblox API, and only when called.
+-- stiles and crest rail run back past the cushion that is its Seat; where that stand has no room for a body, the
+-- Seat's own back face is tried next (reaches). Pure rules over flat boxes (world X and Z), so the offline tests drive
+-- them, and backOf and reaches, the runtime glue, which read the seat's furniture and keep each seat's answer
+-- (SeatMemo). Nothing runs at load, so the module loads offline; backOf and reaches alone use the Roblox API, and only
+-- when called.
 -- State: each seat's reach as backOf found it (kept below), owned by this module, as NpcApproach owns its floor points.
 --
 --   ServeSpot.Flat, ServeSpot.Box      -- types: a flat vector { x, z }; a part's flat box { x, z, axes }: its centre
@@ -18,6 +20,10 @@
 --   ServeSpot.backOf(seat) -> number   -- reach for seat, behind its facing (its LookVector, flattened), over the
 --                                      -- collidable parts of the Model it stands in (the seat alone when its parent
 --                                      -- is no Model); kept per seat while its CFrame and Size hold (SeatMemo)
+--   ServeSpot.reaches(seat) -> { number } -- the reaches to stand ServeGap past, in the order to try them: the chair's
+--                                      -- back (backOf), then the Seat's own back face (half its depth) where that is
+--                                      -- nearer, for a seat whose chair-back stand has no room for a body (a sofa
+--                                      -- whose back stands near the glass)
 -- Mirror of studio/npc/ServeSpot.luau in the project folder.
 local SeatMemo = require("./SeatMemo")
 
@@ -88,6 +94,11 @@ function ServeSpot.backOf(seat: BasePart): number
 		return ServeSpot.reach(box, { x = -look.X / len, z = -look.Z / len }, parts)
 	end)
 	return value
+end
+
+function ServeSpot.reaches(seat: BasePart): { number }
+	local back, own = ServeSpot.backOf(seat), seat.Size.Z / 2
+	return if own < back then { back, own } else { back }
 end
 
 return table.freeze(ServeSpot)
