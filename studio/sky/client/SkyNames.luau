@@ -14,7 +14,9 @@
 --                           -- clients make, a cloud carrier, the drones' folder and a city screen's SurfaceGui;
 --                           -- WeatherWorld (the weather's world heights and frame), a bolt's piece and the street's
 --                           -- rain carriers; BuildVersion, the StringValue Rojo syncs into the sky's ReplicatedStorage
---                           -- folder from the director's gitignored BuildVersion.txt (the STAFF header's build version)
+--                           -- folder from the director's gitignored BuildVersion.txt (the STAFF header's build version);
+--                           -- DalbitSkyMask, the sky mask's folder in ReplicatedStorage that the skymask build makes, its
+--                           -- ModuleScript Header and the prefix Tiles of its tiles modules (Tiles<n>; SkyMaskLive)
 --   SkyNames.Attr.<a>       -- SkySync's attributes the server writes (Kit.Atmosphere.Attributes' keys and
 --                           -- Kit.Atmosphere.EventNights' CountAttribute, DarkAttribute and LockAttribute) and the Rain
 --                           -- Configuration's inS and outS (Kit.Atmosphere.Rain's); the drone show's DronesStart and
@@ -84,6 +86,8 @@ SkyNames.Module = table.freeze({
 	Outdoors = "Outdoors",
 	RainParts = "RainParts",
 	DryZone = "DryZone",
+	SkyMaskGrid = "SkyMaskGrid",
+	SkyMaskLive = "SkyMaskLive",
 	PanelUi = "PanelUi",
 	PanelControls = "PanelControls",
 	PanelRail = "PanelRail",
@@ -129,6 +133,9 @@ SkyNames.Inst = table.freeze({
 	StreetDrop = "StreetDrop",
 	StreetSplash = "StreetSplash",
 	BuildVersion = "BuildVersion",
+	DalbitSkyMask = "DalbitSkyMask",
+	Header = "Header",
+	Tiles = "Tiles",
 })
 
 SkyNames.Attr = table.freeze({
