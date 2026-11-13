@@ -1,20 +1,21 @@
 -- Offline run of the park lift (brief 66 items 21.2 and 21.33; studio/lifts/ParkLift.luau) on the lifts' runtime:
 -- studio/lifts/Lifts.luau's Lifts.start on build_mock_test's mock beside Moonlight's banks, as towerrun.luau runs it,
--- with a mock of gust-hall's built lift under the Building's root (Kit.Lifts.Park.Names: plain named parts, each stop's
--- cab floor, two ParkLiftDoor leaves and a seam strip, its call and display markers, and the cab panel's marker)
--- standing on Kit.Building's turned frame, the 151 door on the cab's east wall and the park door on its north wall. What
--- each check catches: the lift read with no warning (a piece not found by its name); Moonlight's floors and Config as
--- before (the park stops leaking into the house's floors or counter map); the park stops published as a bank group
--- with their figures, names and counter numbers (the stop shown by its key, or not the user's PARK / 공원); the car's
--- bank, number, floors and home; each stop's leaves and seam strip tagged to the car and that stop and sliding along
--- their own door's wall, worked here from the frame's yaw, not through the runtime's helpers (one slide axis for the
--- whole bank, which slides the park leaves across their doorway, or a leaf given to the other stop); every marker
--- hidden (a visible marker block in the hall); each fitting standing on its marker facing its way (a fitting built on
--- the wrong wall or facing into it); the Cab on 151's cab floor; a call at each stop locked to the car and answered
--- there, its Cab on that stop's cab floor (a stop the car cannot reach, or a ride that misses the fixed cab); and a
--- rider in the park's cab pressing 151 (the HUD's request) carried with the car to 151's cab (a ride that leaves the
--- rider behind). Prints one line per check and errors on the first failure. The values (the cab floor, the leaves, the
--- markers) are the tests' own, laid out as docs/detail-notes/66/hall-park-lift.md's geometry.
+-- with a mock of gust-hall's built lift outside the Building's root (Kit.Lifts.Park.Names: plain named parts, each
+-- stop's cab floor, two ParkLiftDoor leaves and a seam strip, its call and display markers, and the cab panel's marker)
+-- standing on Kit.Building's turned frame, the 151 door on the cab's east wall and the park door on its north wall.
+-- What each check catches: the lift read with no warning (a piece not found by its name, or a search that stops at the
+-- Building); Moonlight's floors and Config as before (the park stops leaking into the house's floors or counter map);
+-- the park stops published as a bank group with their figures, names and counter numbers (the stop shown by its key, or
+-- not the user's PARK / 공원); the car's bank, number, floors and home; each stop's leaves and seam strip tagged to the
+-- car and that stop and sliding along their own door's wall, worked here from the frame's yaw, not through the
+-- runtime's helpers (one slide axis for the whole bank, which slides the park leaves across their doorway, or a leaf
+-- given to the other stop); every marker hidden (a visible marker block in the hall); each fitting standing on its
+-- marker facing its way (a fitting built on the wrong wall or facing into it); the Cab on 151's cab floor; a call at
+-- each stop locked to the car and answered there, its Cab on that stop's cab floor (a stop the car cannot reach, or a
+-- ride that misses the fixed cab); and a rider in the park's cab pressing 151 (the HUD's request) carried with the car
+-- to 151's cab (a ride that leaves the rider behind). Prints one line per check and errors on the first failure. The
+-- values (the cab floor, the leaves, the markers) are the tests' own, laid out as
+-- docs/detail-notes/66/hall-park-lift.md's geometry.
 -- Run from the repo root:
 --     python3 studio/lifts/tests/parkrun.py
 local ctx, SRC = ...
@@ -243,10 +244,11 @@ end
 local MAIN_Z, COURT_Z, DOOR_H, LEAF_T = Kit.Plan.Z_MAIN, -10.8, 8.5, 0.2
 local CAB = { 172.5, 248.8, 179.9, 256.2 } -- both cab floors' footprint
 local SEAM_W = L.Seam.w
--- gust-hall's element: plain named parts in one Model under the Building's root, as its rows emit them
+-- gust-hall's element: plain named parts in one Model, as its rows emit them, outside the Building's root (which holds
+-- none of them): the runtime looks there first, then under Workspace
 local hall = realNew("Model")
 hall.Name = "HallTower"
-hall.Parent = root
+hall.Parent = workspace
 local stops = {}
 -- a stop: its cab floor at level z, two leaves (leaf(k) gives leaf k's plate box; the first stops SEAM_W short of the
 -- door's middle, a seam strip filling the gap) and its call and display markers

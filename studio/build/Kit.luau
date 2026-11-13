@@ -10331,8 +10331,9 @@ end
 -- place along its wall and its facing; the fittings' heights are Kit's over the stop's cab floor top (CallPanel.z,
 -- Display.z0, CarPanel.z). The ride is a straight rise, so the car carries one operating panel, at Names.Panel in the
 -- cabs' corner between the 151 door (east) and the park door (north), by the door at both stops. Each leaf belongs to
--- the stop whose cab floor is nearer. The runtime finds every piece by name once at server start, under the Building's
--- root (Workspace.Dalbit.Building) when it is there, else under Workspace; a missing one warns and the bank stays off.
+-- the stop whose cab floor is nearer. The runtime finds every piece by name at server start under the Building's root
+-- (Workspace.Dalbit.Building), and when it is missing or lacks a piece, once more under Workspace; a missing one warns
+-- and the bank stays off.
 -- Its stops never enter Floors (no passenger bank, NPC or teleport chip serves them): each has a key of its own, its
 -- landing on Frame at its cab floor's level, and the figure (label), names and counter number its displays and HUD
 -- show; MAIN shows 151 with Moonlight's names, COURT the user's "PARK / 공원" (21.33; the HUD shows English alone). The

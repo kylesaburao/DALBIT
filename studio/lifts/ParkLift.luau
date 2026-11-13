@@ -5,13 +5,13 @@
 -- panel and a floor display at each stop, the stops' landing leaves sliding on their own walls, the HUD. Lifts.start
 -- reads it (ParkLift.read) before it publishes the client values, so its stops join Config as a bank group (Tower_<bank>,
 -- each stop's N_, Ko_, En_ and Fig_), and starts it (ParkLift.start) beside the other banks.
---   ParkLift.read() -> Run?   the built pieces found by name (Kit.Lifts.Park.Names), once, under the Building's root
---       (Workspace.Dalbit.Building) when it is there, else under Workspace, and read into the bank's numbers: each
---       stop's level (its cab floor's top), its leaves and seam strips (each piece to the stop whose cab floor is
---       nearer), its landing door (ParkGeometry.door, from its leaves), doorway and fittings' markers, the car's
---       footprint, floors and spec. Every marker found is hidden (Transparency 1, CanQuery and CanTouch off: the hall
---       build sets only its collision). Nil, warned, when a cab floor or a marker is missing or not one, or a stop has
---       no leaf (the bank stays off)
+--   ParkLift.read() -> Run?   the built pieces found by name (Kit.Lifts.Park.Names) under the Building's root
+--       (Workspace.Dalbit.Building), and when it is missing or lacks a piece, once more under Workspace, and read into
+--       the bank's numbers: each stop's level (its cab floor's top), its leaves and seam strips (each piece to the stop
+--       whose cab floor is nearer), its landing door (ParkGeometry.door, from its leaves), doorway and fittings'
+--       markers, the car's footprint, floors and spec. Every marker found is hidden (Transparency 1, CanQuery and
+--       CanTouch off: the hall build sets only its collision). Nil, warned, when a cab floor or a marker is missing or
+--       not one, or a stop has no leaf (the bank stays off)
 --   ParkLift.start(run, folder, states, now) -> Bank   the bank built and started: into folder (Workspace.<Kit.Lifts.
 --       Folder>) the car (CarName: an invisible Cab on the home stop's cab floor, CabH tall, with the hum and chime, and
 --       the operating panel at Names.Panel) and a landing per stop (Landing_<stop>: the call panel at its call marker,
@@ -100,11 +100,8 @@ local function boxOf(part: BasePart): Box
 	return b
 end
 
--- every piece named in Names under the Building's root (or Workspace), in one pass: name -> its parts
-local function pieces(): { [string]: { BasePart } }
-	local dalbit = workspace:FindFirstChild(N.Inst.Dalbit)
-	local building = if dalbit ~= nil then dalbit:FindFirstChild(N.Inst.Building) else nil
-	local root: Instance = if building ~= nil then building else workspace
+-- every piece named in Names under root, in one pass: name -> its parts
+local function pieces(root: Instance): { [string]: { BasePart } }
 	local out: { [string]: { BasePart } } = {}
 	for _, name in NAMES do
 		out[name] = {}
@@ -220,13 +217,13 @@ local function readStop(
 		cab
 end
 
-function ParkLift.read(): Run?
-	local found = pieces()
+-- the lift read from the pieces under root, or nil with the reason
+local function readUnder(root: Instance): (Run?, string?)
+	local found = pieces(root)
 	local parts, why = markers(found)
 	local panel, panelWhy = one(found, NAMES.Panel)
 	if parts == nil or panel == nil then
-		warn(MODULE .. tostring(if why ~= nil then why else panelWhy) .. ": the park lift stays off")
-		return nil
+		return nil, if why ~= nil then why else panelWhy
 	end
 	local floors: { [string]: BasePart } = {}
 	for key, stop in PARK.Stops do
@@ -240,8 +237,7 @@ function ParkLift.read(): Run?
 	for key, stop in PARK.Stops do
 		local read, cab = readStop(key, floors[key], byStop[key], parts[key][stop.call], parts[key][stop.display])
 		if read == nil then
-			warn(MODULE .. "no " .. NAMES.Door .. " by " .. stop.cabFloor .. ": the park lift stays off")
-			return nil
+			return nil, "no " .. NAMES.Door .. " by " .. stop.cabFloor
 		end
 		stops[key] = read
 		levels[key] = read.landing.z
@@ -260,7 +256,26 @@ function ParkLift.read(): Run?
 		shaft = shaft,
 		served = ParkGeometry.served(PARK, levels, stops[PARK.MAIN].doorH),
 		spec = ParkGeometry.spec(PARK, levels),
-	}
+	},
+		nil
+end
+
+function ParkLift.read(): Run?
+	local dalbit = workspace:FindFirstChild(N.Inst.Dalbit)
+	local building = if dalbit ~= nil then dalbit:FindFirstChild(N.Inst.Building) else nil
+	local why: string? = nil
+	if building ~= nil then
+		local run, missing = readUnder(building)
+		if run ~= nil then
+			return run
+		end
+		why = missing
+	end
+	local run, missing = readUnder(workspace)
+	if run == nil then
+		warn(MODULE .. tostring(if missing ~= nil then missing else why) .. ": the park lift stays off")
+	end
+	return run
 end
 
 -- construction space's anchor of a fitting built facing local plan +x at the plan origin, floor z 0: +Z out of its
