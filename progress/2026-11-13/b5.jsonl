@@ -1,0 +1,2 @@
+{"id":"b5:181","writer":"b5","seq":181,"t":"2026-11-13T01:58:11.073Z","task":"b5:brief66-step3","kind":"start","owner":"b5","title":"brief 66 step 3: b5r-66-look test branch, TestPlace2 build and Play","expect_s":10800,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":28216}
+{"id":"b5:182","writer":"b5","seq":182,"t":"2026-11-13T01:58:11.096Z","task":"b5:brief66-step3","kind":"block","reason":"waits on gust-sky's final shas and Kit.Arrival name and GroundHall call, b6-66-step4's sha, g4's playback head"}
