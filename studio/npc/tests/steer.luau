@@ -242,42 +242,73 @@ end)
 test("inZone: a point in a crowd zone's world box names it; outside, nil", function()
 	local zones = { { name = "Street", min = { X = 0, Y = -2, Z = -10 }, max = { X = 10, Y = 16, Z = 0 } } }
 	local function at(x: number, y: number, z: number)
-		return NpcManners.inZone(zones, { X = x, Y = y, Z = z }, { X = 1e9, Y = 1e9, Z = 1e9 })
+		return NpcManners.inZone(zones, { X = x, Y = y, Z = z }, function()
+			return { X = 1e9, Y = 1e9, Z = 1e9 }
+		end)
 	end
 	eq(at(5, 0, -5), "Street", "inside")
 	eq(at(11, 0, -5), nil, "east of it")
 	eq(at(5, 20, -5), nil, "above it")
-	eq(NpcManners.inZone({}, { X = 5, Y = 0, Z = -5 }, { X = 5, Y = 0, Z = -5 }), nil, "no zones")
+	eq(
+		NpcManners.inZone({}, { X = 5, Y = 0, Z = -5 }, function()
+			return { X = 5, Y = 0, Z = -5 }
+		end),
+		nil,
+		"no zones"
+	)
 end)
 
--- a plate box (plan x 0..10, y 0..10, z -2..16) on the building frame: a world point is taken into the plate
--- (BuildingFrame.worldToPlate) and tested there, so the box turns and rises with the frame
+-- a plate box (plan x 0..10, y 0..10, z -2..16) on its zone's frame: a world point is taken into that frame's plate
+-- (BuildingFrame.worldToPlate) and tested there, so the box turns and rises with the frame; two zones on two frames
+-- (the Building's turn and the G hall's) each take the point into their own
+local IDENTITY = { plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = 0 }
+local TURNED = { plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 }
+local HALL = { plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -60.928, y0 = -1999.8 }
+-- a world point's plate terms in each zone's frame, as NpcSense.crowdAt gives them
+local function plateIn(wx: number, wy: number, wz: number)
+	return function(frame)
+		local px, py, pz = BuildingFrame.worldToPlate(frame, wx, wy, wz)
+		return { X = px, Y = py, Z = pz }
+	end
+end
 test(
-	"inZone: a building zone's plate box holds a point by its plate terms, at the identity and a turned frame",
+	"inZone: a zone's plate box holds a point by its plate terms on the zone's frame, at the identity and turned frames",
 	function()
-		local zones =
-			{ { name = "Eclipse", building = true, min = { X = 0, Y = 0, Z = -2 }, max = { X = 10, Y = 10, Z = 16 } } }
-		local IDENTITY = { plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = 0 }
-		local TURNED = { plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 }
-		local function zoneAt(frame, x: number, y: number, z: number): string?
-			local wx, wy, wz = BuildingFrame.plateToWorld(frame, x, y, z)
-			local px, py, pz = BuildingFrame.worldToPlate(frame, wx, wy, wz)
-			return NpcManners.inZone(zones, { X = wx, Y = wy, Z = wz }, { X = px, Y = py, Z = pz })
-		end
-		for _, frame in { IDENTITY, TURNED } do
-			eq(zoneAt(frame, 5, 5, 0), "Eclipse", "inside")
-			eq(zoneAt(frame, 9.9, 0.1, 15.9), "Eclipse", "inside, near a corner")
-			eq(zoneAt(frame, 11, 5, 0), nil, "east of it")
-			eq(zoneAt(frame, 5, -1, 0), nil, "south of it")
-			eq(zoneAt(frame, 5, 5, 17), nil, "above it")
+		for _, frame in { IDENTITY, TURNED, HALL } do
+			local zones = {
+				{ name = "Eclipse", frame = frame, min = { X = 0, Y = 0, Z = -2 }, max = { X = 10, Y = 10, Z = 16 } },
+			}
+			local function zoneAt(x: number, y: number, z: number): string?
+				local wx, wy, wz = BuildingFrame.plateToWorld(frame, x, y, z)
+				return NpcManners.inZone(zones, { X = wx, Y = wy, Z = wz }, plateIn(wx, wy, wz))
+			end
+			eq(zoneAt(5, 5, 0), "Eclipse", "inside")
+			eq(zoneAt(9.9, 0.1, 15.9), "Eclipse", "inside, near a corner")
+			eq(zoneAt(11, 5, 0), nil, "east of it")
+			eq(zoneAt(5, -1, 0), nil, "south of it")
+			eq(zoneAt(5, 5, 17), nil, "above it")
 		end
 		-- at the identity the plate point is the world point's (x, -z) and its height: the world box Kit.world gave
 		local wx, wy, wz = BuildingFrame.plateToWorld(IDENTITY, 5, 5, 0)
 		eq(wx == 5 and wy == 0 and wz == -5, true, "the identity's world point")
-		-- the turned frame's world point of the plate's (5, 5) lies outside the plate box's own numbers
-		local tx, _, tz = BuildingFrame.plateToWorld(TURNED, 5, 5, 0)
+		-- a point inside the G hall's box is outside the Building's: each zone reads it through its own frame
+		local zones = {
+			{ name = "Building", frame = TURNED, min = { X = 0, Y = 0, Z = -2 }, max = { X = 10, Y = 10, Z = 16 } },
+			{ name = "Hall", frame = HALL, min = { X = 0, Y = 0, Z = -2 }, max = { X = 10, Y = 10, Z = 16 } },
+		}
+		local hx, hy, hz = BuildingFrame.plateToWorld(HALL, 5, 5, 0)
+		eq(NpcManners.inZone(zones, { X = hx, Y = hy, Z = hz }, plateIn(hx, hy, hz)), "Hall", "the hall's point")
+		local tx, ty, tz = BuildingFrame.plateToWorld(TURNED, 5, 5, 0)
 		eq(
-			NpcManners.inZone(zones, { X = tx, Y = 12, Z = tz }, { X = tx, Y = 12, Z = tz }),
+			NpcManners.inZone(zones, { X = tx, Y = ty, Z = tz }, plateIn(tx, ty, tz)),
+			"Building",
+			"the Building's point"
+		)
+		-- the turned frame's world point of the plate's (5, 5) lies outside the plate box's own numbers
+		eq(
+			NpcManners.inZone(zones, { X = tx, Y = 12, Z = tz }, function()
+				return { X = tx, Y = 12, Z = tz }
+			end),
 			nil,
 			"world numbers miss it"
 		)

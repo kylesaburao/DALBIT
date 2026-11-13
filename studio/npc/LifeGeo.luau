@@ -14,23 +14,29 @@
 --   LifeGeo.find(root, path)               -- an instance under root by a dotted path ("Core.CoreMain.LiftLobby"), or nil
 --   LifeGeo.SNAP_ABOVE                     -- how far above a place the floor is looked for (half an avatar)
 --   LifeGeo.snap(v)                        -- the floor point under v (NpcWalk.floorUnder from SNAP_ABOVE), else v
---   LifeGeo.floorWorld(x, y, floor)        -- plan point x, y on Kit.Lifts floor `floor` as a world point, unsnapped: a
---                                          -- Building floor's (Kit.Lifts.BuildingFloors) through the building frame,
---                                          -- the site's floors' (the street, the Sky Garden) by Kit.world
+--   LifeGeo.floorWorld(x, y, floor)        -- plan point x, y on Kit.Lifts floor `floor` as a world point, unsnapped:
+--                                          -- through the floor's landing (FloorLanding.of: its frame, at its level on
+--                                          -- it): the Building's floors on Kit.Building, G on the G hall's frame or the
+--                                          -- site's by Kit.Arrival, the Sky Garden on the site's
 --   LifeGeo.floorPoint(p, floor)           -- plan point p on Kit.Lifts floor `floor` (floorWorld), snapped
 --   LifeGeo.floorAt(p, levels?) -> string? -- the floor whose world height (Kit.Npc.FloorLevels, or levels: a subset of
 --                                          -- it) is nearest world point p's height (HouseRules.floorAt)
 --   LifeGeo.floorNear(p, band) -> string?  -- floorAt's floor when p's height lies within band of it, else nil
 --                                          -- (HouseRules.floorNear)
--- Kit values: Kit.world, Kit.Building, Kit.Lifts (Floors, BuildingFloors), Kit.Npc.FloorLevels; Plan.AVATAR_H.
+-- Kit values: Kit.Building, Kit.Lifts.Floors (their landings, FloorLanding), Kit.Npc.FloorLevels; Plan.AVATAR_H.
 -- Mirror of studio/npc/LifeGeo.luau in the project folder.
 local DalbitNpcs = script.Parent
 local D = require(DalbitNpcs.LifeDeps) :: any
 local S = require(DalbitNpcs.LifeState) :: any
 
 local Kit, Plan, NpcWalk, HouseRules, BuildingFrame = D.Kit, D.Plan, D.NpcWalk, D.HouseRules, D.BuildingFrame
-local FLOORS, BUILDING_FLOORS = Kit.Lifts.Floors, Kit.Lifts.BuildingFloors
+local FloorLanding = D.FloorLanding
 local LEVELS = Kit.Npc.FloorLevels
+-- each lift floor's landing (its frame and level), once: Kit's frames and Kit.Arrival are fixed at its load
+local LANDINGS: { [string]: any } = {}
+for key in Kit.Lifts.Floors do
+	LANDINGS[key] = FloorLanding.of(Kit, key)
+end
 
 local LifeGeo = {}
 
@@ -82,8 +88,8 @@ local function snap(v: any): any
 end
 
 local function floorWorld(x: number, y: number, floor: string): Vector3
-	local z = FLOORS[floor].z
-	return if BUILDING_FLOORS[floor] then world(x, y, z) else Kit.world(x, y, z)
+	local l = LANDINGS[floor]
+	return BuildingFrame.toWorld(l.frame, x, y, l.z)
 end
 
 local function floorPoint(p: { number }, floor: string): any
