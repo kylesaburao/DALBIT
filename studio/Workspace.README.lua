@@ -8636,8 +8636,10 @@ Sky floors     NEEDLE: the crown's clear-glass room at 800 m (its glass band
                stools, sofa groups off the glass, telescopes with plates
                naming the towers they look at, and benches; every sitting
                place is a Seat. The stop reads <storey>층 전망대 SKY DECK
-               (Kit.Lifts.TowerFloors.SkyFloor). SKY GATE, in progress: the
-               glass pod on the frame's deck at 700 m, storey 175.
+               (Kit.Lifts.TowerFloors.SkyFloor). SKY GATE's sky stop is the
+               park's and reads <storey>층 하늘정원 SKY GARDEN, as its legs'
+               park stops do (Kit.Lifts.TowerFloors.SkyGarden, its row's
+               role; Kit.SkyGarden.Name).
 Show runs      17 runs. Each is one model under its tower's model, named by
                its run id house.<Tower>.<role>.NNN, tagged ShowFixture
                (VenueNames.Tag.Fixture) with ShowVenue hanmadang and ShowRun

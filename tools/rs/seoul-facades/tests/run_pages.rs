@@ -3,7 +3,7 @@
 //! after it write the same page and facts bytes, every tower built cold and none warm; SKY GATE's garden, SkyFloor
 //! lobby (with its LiftLobby Model) and ceiling blocks, and each tower's interface band, among the elements; the
 //! facts' shape; the pages read back as the Towers section with its Show, every tower's Lobby and SkyFloor in Lifts
-//! (SKY GATE's SkyFloor row alone carrying a role, the Sky Garden's),
+//! (SKY GATE's SkyFloor row alone carrying a role, the Sky Garden's, which Kit's TowerFloors names),
 //! LobbyOpenings (the entrance read back from it), no Terraces, the written BelowHeads (read back), and Facade; an
 //! unused page (a name one past the section's committed pages) is the Python's form and an earlier page the run
 //! doesn't write becomes one; the hooks write a ceiling panel's tags and Model attributes (its colours as Color3), a
@@ -462,6 +462,21 @@ fn row(x: f64) -> GameRow {
             shadow: true,
         },
         name: None,
+    }
+}
+
+/// Catches the crate's park role (`SKY_GARDEN`, the role SKY GATE's SkyFloor row carries) naming no
+/// `Kit.Lifts.TowerFloors` entry, which would refuse SKY GATE's core bank at server start, or an entry whose names aren't
+/// the Sky Garden's (`Kit.SkyGarden.Name`).
+#[test]
+fn the_park_role_is_kits_sky_garden() {
+    let kit = Kit::load(&repo()).unwrap();
+    for lang in ["ko", "en"] {
+        assert_eq!(
+            kit.str(&["Lifts", "TowerFloors", SKY_GARDEN, lang]).unwrap(),
+            kit.str(&["SkyGarden", "Name", lang]).unwrap(),
+            "TowerFloors.{SKY_GARDEN}.{lang}"
+        );
     }
 }
 
