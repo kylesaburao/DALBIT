@@ -57,7 +57,9 @@
 --       step() after each dirty tile too. options.clock times the phases: a clock that stops while the build yields.
 --       options.tileDone(filled), when given, runs after each dirty tile (the progress line). options.phase(phase),
 --       when given, is told each phase as it starts (SkyMaskPlan.Phase Paint, Rays, then Encode per tile; Rays, then
---       Encode with options.fill), the slicer's label
+--       Encode with options.fill), the slicer's label. options.encoded(s, codes), when given, runs for each dirty tile
+--       with its string and its codes (a u16 buffer as SkyMaskGrid.encodeCodes reads, valid only during the call): the
+--       rebuilt tiles' stored sizes
 --   SkyMaskDriver.region(h, dirty, step?) -> { [index] = true }
 --       the dirty tiles and their 8 neighbours, inside the grid; step(), when given, every SkyMaskPlan.Stride dirty tiles
 --   SkyMaskDriver.glass(h, store, region, old, rule, step) -> ({ [index] = string }, GlassStats)
@@ -93,6 +95,7 @@ export type Options<H> = {
 	rays: ((handles: { H }) -> (x: number, z: number, fromY: number, toY: number) -> number?)?,
 	fill: SkyMaskRaster.Filler?,
 	tileDone: ((filled: number) -> ())?,
+	encoded: ((s: string, codes: buffer) -> ())?,
 	phase: ((phase: SkyMaskPlan.Phase) -> ())?,
 }
 export type RebuildStats = {
@@ -526,12 +529,16 @@ function SkyMaskDriver.rebuild<H>(
 		encodeSeconds = 0,
 	}
 	local emptyTile: string? = nil
+	local emptyCodes: buffer? = nil -- the empty tile's codes, for options.encoded
 	for _, tile in dirty do
 		local tx, tz = (tile - 1) % h.TilesX, (tile - 1) // h.TilesX
 		local t0 = clock()
 		local hasParts = buffer.readu32(index.starts, tile * U32) > buffer.readu32(index.starts, (tile - 1) * U32)
 		if options.fill == nil and not hasParts and emptyTile ~= nil then
 			tiles[tile] = emptyTile
+			if options.encoded ~= nil and emptyCodes ~= nil then
+				options.encoded(emptyTile, emptyCodes)
+			end
 			stats.tiles += 1
 			if options.tileDone ~= nil then
 				options.tileDone(stats.tiles)
@@ -582,6 +589,12 @@ function SkyMaskDriver.rebuild<H>(
 		tiles[tile] = s
 		if options.fill == nil and not hasParts then
 			emptyTile = s
+			local copy = buffer.create(buffer.len(r.codes))
+			buffer.copy(copy, 0, r.codes)
+			emptyCodes = copy
+		end
+		if options.encoded ~= nil then
+			options.encoded(s, r.codes)
 		end
 		stats.tiles += 1
 		stats.paintSeconds += paint

@@ -606,6 +606,30 @@ test("add refuses a root out of range and a short CFrame", function()
 	eq(`{kind} {sx} {sy} {sz} {out[1]}`, `{K.Block} 1 2 3 {ROOF.c[1]}`, "the last record reads back")
 end)
 
+-- catches: the rebuilt tiles' sizes read from the wrong codes (a stale buffer, the empty tile's shortcut skipped or
+-- given another tile's codes), so the stats line's plain and delta totals misreport the encoder
+test("rebuild tells each dirty tile's string and codes, the empty tile's shortcut included", function()
+	local r = SkyMaskRaster.new(SkyMaskGrid, H)
+	local store = SkyMaskDriver.newStore()
+	addAll(store, { ROOF }) -- tile 1 only: tiles 2 to 6 are empty, all but the first by the shortcut
+	SkyMaskDriver.place(r, store, NAMES, function() end)
+	local index = SkyMaskDriver.index(H, store, function() end)
+	local dirty = SkyMaskDriver.dirty(H, nil, {})
+	local told: { string } = {}
+	local tiles = SkyMaskDriver.rebuild(r, store, index, dirty, {}, {
+		step = function() end,
+		clock = os.clock,
+		encoded = function(tile: string, codes: buffer)
+			eq(SkyMaskGrid.encodeCodes(H, codes), tile, "the codes are the tile's")
+			table.insert(told, tile)
+		end,
+	})
+	eq(#told, #dirty, "one call per dirty tile")
+	for i, tile in dirty do
+		eq(told[i], tiles[tile], `tile {tile}'s string`)
+	end
+end)
+
 -- The world's counts (docs/detail-notes/66/skymask-algorithm.md sections 6 and 9 item 9): 364,000 blocking parts over
 -- 1,295 tiles (37 by 35, kept 8 cells a side so the offline run stays short: a tile's encode is charged its Studio
 -- time, not run at its Studio size). Each item's cost, from the Studio build's stats: a part 5 µs (the walk's 1.8 s over
