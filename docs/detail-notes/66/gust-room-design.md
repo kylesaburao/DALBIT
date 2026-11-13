@@ -78,7 +78,7 @@ on the existing mullions, within their width.
 | `pad` | `room.steps.W, .N` | Room.steps (new, Build/Room.luau) | TowerOak | box, a Seat (Kit.boxAt className Seat) | 4 along, 2 deep (0.5 to 2.5 back from the riser's edge), Kit.Detail.SEAT_T thick, on tiers 2 to 5, facing the park. In each segment of length L: n = floor((L - 8) / 5.5) + 1 pads at 5.5 centres (1.5 apart), the row centred, so at least 2 clear at each end. No pad on the corner squares: W pads stop 2 short of y 240, N pads start 2 past x 0. W segments 8.08 (from the cheek), seven of 24.58, 11.26: 1 + 28 + 1 = 30 a tier (120). N segments 16.64, 26.24, 26.24, 26.24, 24.64: 2 + 4 + 4 + 4 + 4 = 18 a tier (72) | 192 | on the tread | on its tier's top | yes |
 | `endrun` | `portal.end.S, .N` | Facade.portalEnd, new option gate (Kit.Room.Gate) | house Fin (shoe), house Glass | Kit.run: shoe and glass, as today but shorter | on the balustrade line (0.8 in) from the interior glass line to the west post's face at x 187.4; base and top as today. 2 members an end, as today [changed for the joins rule: no turns out over the deck; the house balustrade stops on a post inside the plate] | 4 | as built | east end abuts the west gate post (Kit.run's abut) | yes |
 | `gatepost` | `portal.end.S, .N` | Facade.portalEnd | TowerSteel | box, two an end [changed for the joins rule: was one house-Fin filler] | 0.6 square (Kit.Detail.MULLION_D, the facade's corner-post section), z 19.8 to 23.5 (slab to the balustrade's top). West post on the balustrade line: x 187.4 to 188.0, 0.5 to 1.1 in from the plate edge (centre 0.8 in). East post against the wing glass line's end mullion: x 199.1 to 199.7, 0 to 0.6 in | 4 | as built | on the slab; the balustrade's shoe and glass and the lean rail's ledge abut the west post; the east post's east face on the end mullion's west face; each carries a guard | yes |
-| `gateguard` | `portal.end.S, .N` | Facade.portalEnd | TowerClearGlass pane under a TowerSteel rail (gust-hall's bridge guard's section) | box: a pane and a rail each side [changed for the joins rule: was the house balustrade turned out] | on gust-hall's guard lines, centre x 187.7 and 199.3, from its post out to 2.0 beyond the plate edge (west 2.5 long, east 2.0): pane 0.2 thick, z 20 to 23.2; rail z 23.2 to 23.5 | 8 | as gust-hall's guard | inner end on its post; foot on the paving, then on the deck piece's boards; outer end butts gust-hall's guard, same section, so the guard reads as one run from the post to GUST's glass | yes |
+| `gateguard` | `portal.end.S, .N` | Facade.portalEnd | TowerClearGlass pane under a TowerSteel rail (gust-hall's bridge guard's section) | box: a pane and a rail each side [changed for the joins rule: was the house balustrade turned out] | on gust-hall's guard lines, centre x 187.7 and 199.3, from its post out to 2.0 beyond the plate edge (west 2.5 long, east 2.0): pane 0.2 thick, z 20 to 23.2; rail 0.4 wide, z 23.2 to 23.5 | 8 | as gust-hall's guard | inner end on its post; foot on the paving, then on the deck piece's boards; outer end butts gust-hall's guard, same section, so the guard reads as one run from the post to GUST's glass | yes |
 | `gatedeck` | `portal.end.S, .N` | Facade.portalEnd | TowerSteel | box [changed for the joins rule: gust-hall's frame section exactly] | the deck piece's frame: x 187.5 to 199.5, from the plate edge out 2.0, z 18.8 to 19.6 (2,030.8 to 2,031.6) | 2 | outside the plate (dir1's ruling) | inner face on the band; outer face butts gust-hall's bridge frame, same section | yes |
 | `gateboard` | `portal.end.S, .N` | Facade.portalEnd | TowerOak | box [changed for the joins rule: gust-hall's board section exactly] | the deck piece's boards: x 187.5 to 199.5, from the plate edge out 2.0, z 19.6 to 20 (2,031.6 to 2,032.0) | 2 | outside the plate (dir1's ruling) | on the frame; inner edge against the band's top and the paving's nosing; outer edge butts gust-hall's boards, same section | yes |
 
@@ -140,7 +140,7 @@ from 650 to 842.
 - Its TowerPave floor (2,001.1) butts the steps' first riser on W and N west of x 144, and the kerb's face on S, E
   and N east of x 144. Promenade W at x -32 to -20, N at y 263 to 275. Nearest columns x -44.84 (W) and y 286.9 (N).
   The W aisles stand on its floor courses' lines. The N steps' east cheek stands at x 144 to 144.6, so its floor butts
-  the cheek at x 144.6 there (sent, reply pending).
+  the cheek at x 144.6 there (agreed).
 - Bridges: x 187.5 to 199.5, deck 2,030.8 to 2,032.0, hung from the ceiling, starting 2.0 off the plate; guards 3.5
   high on centre lines x 187.7 and 199.3. They butt our deck pieces and touch nothing else of the building.
 - North end: its lift and stair tower at x 166.5 to 187.5, y 242 to 263; its gallery guard takes over from our west
@@ -148,8 +148,10 @@ from 650 to 842.
 - The trimmer ring and the accepted ceiling stay; no light is aimed at the wall, and the wall carries none.
 - Its bridge deck is TowerOak boards 0.4 thick (2,031.6 to 2,032.0) on a TowerSteel frame (2,030.8 to 2,031.6), x 187.5
   to 199.5. Our two deck pieces take exactly that width and those sections (section 13), so frame and boards run
-  through the butt; our guards beyond the plate edge are its guard's section. Asked of gust-hall, reply pending:
-  whether the bridge line stays after its balcony redesign (21.28), and its rail's width.
+  through the butt; our guards beyond the plate edge are its guard's section. gust-hall agreed both, and
+  confirmed the bridges stay at x 187.5 to 199.5 after its balcony redesign (21.28), which changes only the last 8 at
+  J's glass. Its rail is 0.4 wide by 0.3 high; its panes run between hanger rods beside the deck, the first at y 248.5
+  and y -4, so no post of ours needs a pitch.
 
 ## 9. Order of work and files
 
@@ -225,4 +227,4 @@ the rail's cut end moves from x 187.7 to 187.55.
 
 **For the builders now:** `Room.caps` takes the full-height levels above. `Room.base` gains the two quoins and stops
 the E, S and N courses 0.4 short of the SE and NE corners. The shell (Structure, Envelope) is unaffected. The steps
-build from this section's rows. The corridor's ends wait for gust-hall's answer on the bridge line.
+build from this section's rows. The corridor's ends build from these rows too: gust-hall has confirmed the bridge line.
