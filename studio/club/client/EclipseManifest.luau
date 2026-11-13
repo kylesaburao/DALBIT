@@ -25,8 +25,9 @@
 --       zoneId      its ring's zone; tags hold EclipseShowNames.Tag.Vip on the HEAD_VIP_HEADS ring heads nearest the
 --                   VIP ledge's middle in plan, ties to the lower angle (Build/init.luau's rule)
 --     zones: each halo ring (its oval at the tilt axes' height), the pit (the box ClubRig scans: Plan.DANCE inset by
---     DANCE_STEP on the pit floor, the Build's PitMin..PitMax), and for each VIP head its ledge box (the Build's
---     VipLo..VipHi: the part of the VIP ledge within Range * HEAD_VIP_REACH of its tilt axis), id vipZoneId(its id).
+--     DANCE_STEP on the pit floor, the Build's PitBox and PitSize), and for each VIP head its ledge box (the Build's
+--     VipBox and VipSize: the part of the VIP ledge within Range * HEAD_VIP_REACH of its tilt axis), id
+--     vipZoneId(its id).
 --     A floor box has no height: its halfExtents.y is 0 and its floor is center.y.
 --   EclipseManifest.heights(kit) -> Heights   the pan pivot's and tilt axis's world Y (every head hangs alike)
 --   EclipseManifest.speedScale(cones) -> number
