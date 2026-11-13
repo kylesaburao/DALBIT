@@ -70,14 +70,25 @@
 --                                             the track's fill, `spacing.line` line and round caps (HudTracks.frame),
 --                                             and the tabs scroll bare (no line of their own: the returned spacing's
 --                                             line 0) inside that line, in a view `region` less the line at each end
---   MoonLayout.bodyEdge(pad, reach) -> (short, strip)   the panel body's right edge, px, for its padding `pad`, its
---                                             bar (RingWidth, at its frame's right) inside the panel's edge as SHOP's
---                                             scroller bar stands: the body's frame (its clip) stops `short` (pad less
---                                             reach) short of the panel's right and pads its content `strip` (reach)
---                                             in from there, so the content box keeps `pad`, a focus ring
---                                             (`reach`: ButtonFocusGap and RingWidth out) round a box at the content's
---                                             edge stays inside the clip, and the bar stands at the strip's outer end,
---                                             clear of the panel's ring
+--   MoonLayout.inset(mode, V, D) -> px          the panel's content inset at each edge: wide PanelPadding (its ring
+--                                             outside the frame); compact CompactPadding inside its RingWidth ring (the
+--                                             phone and Tablet boards' border-box: a 698 panel's content 670 across).
+--                                             The one owner of the content box: the header's, edge line's and body's
+--                                             padding, the compact header's room and every compact body room read it
+--   MoonLayout.bodyEdge(pad, reach) -> (short, strip)   the panel body's clip, px, for its content inset `pad`: the
+--                                             body's frame (its clip) stops `short` (pad less reach) short of the
+--                                             panel's right and pads its content `strip` (reach) in from there, so the
+--                                             content box keeps `pad` and a focus ring (`reach`: ButtonFocusGap and
+--                                             RingWidth out) round a box at the content's edge stays inside the clip,
+--                                             inside the panel's edge
+--   MoonLayout.barInset(D) -> px                where every MOON scroller's bar stands (the boards' bar: ScrollBarWidth
+--                                             wide, `right: 2px` inside a scroller as wide as its content box): its
+--                                             right edge ScrollBarWidth in from the right of the scroller's content box
+--                                             (the body's: the panel's content box, MoonLayout.inset in; a lane
+--                                             scroller's: its lane). Its look is Led at RingTransparency (MoonFade.bar)
+--   MoonLayout.scrollFade(phone, V) -> px?      a MOON scroller's bottom fade while more lies under it: ScrollFade on a
+--                                             phone (EdgeSlot.phone; PhoneShop, PhoneStats, PhoneGoals and every phone
+--                                             board's 24), none elsewhere
 --   MoonLayout.figure(n, T) -> words          the balance's figure: grouped ("9,999,999"), or from FigureCompactFrom
 --                                             in millions by FigureCompactFormat ("10.0M")
 --   MoonLayout.toastSlot(screenW, toast, open, topInset, s, D) -> (x, y)   the points toast's top centre in the
@@ -126,6 +137,9 @@ export type TrackPanel = {
 	TabPaddingX: number,
 }
 export type TrackDisplay = { TrackPadding: number, RingWidth: number }
+-- Kit.MoonPanel and Kit.Display, as far as the content inset reads them
+export type InsetPanel = { PanelPadding: number, CompactPadding: number }
+export type InsetDisplay = { RingWidth: number }
 
 -- the compact header's parts (MoonLayout.headerFit), px: SAVING OFF's warn icon, its words and the gap between them
 export type SavingParts = { icon: number, words: number, gap: number }
@@ -267,8 +281,23 @@ function MoonLayout.tabSize(sizing: Sizing, content: Size, headerW: number, room
 	return math.min(room.width, MoonContentRules.panelWidth(content.width, figureExtra, V)), h
 end
 
+function MoonLayout.inset(mode: Mode, V: InsetPanel, D: InsetDisplay): number
+	if mode == MODE.Compact then
+		return V.CompactPadding + D.RingWidth
+	end
+	return V.PanelPadding
+end
+
 function MoonLayout.bodyEdge(pad: number, reach: number): (number, number)
 	return pad - reach, reach
+end
+
+function MoonLayout.barInset(D: { ScrollBarWidth: number }): number
+	return D.ScrollBarWidth
+end
+
+function MoonLayout.scrollFade(phone: boolean, V: { ScrollFade: number }): number?
+	return if phone then V.ScrollFade else nil
 end
 
 function MoonLayout.figure(n: number, T: FigureWords): string

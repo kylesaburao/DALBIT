@@ -28,7 +28,8 @@
 --   MoonTabFit.measure(D) -> (text, tier) -> px   a text's one-row width on a tier, as the tabs' models read it: its
 --       capitals in HudFontMetrics' rows (the engine's own advances, read from TextService) at the tier's text size
 --       (Kit.Display.Tier<Name>Size, a <Size>TextSize name)
---   MoonTabFit.roomTokens(V) -> RoomTokens   the sizes a room reads: Kit.MoonPanel's (V) chrome and floor
+--   MoonTabFit.roomTokens(V, D) -> RoomTokens   the sizes a room reads: Kit.MoonPanel's (V) chrome and floor, and
+--       Kit.Display's (D) RingWidth (the compact panel's ring, inside its content inset: MoonLayout.inset)
 --   MoonTabFit.room(mode, width, height, floor?, phone?) -> Room   a body's room: its width and height, (wide) `floor`,
 --       the panel's floor width inside its padding (the wider of HeaderMinWidth and the header, MoonPanel's), and
 --       `phone`, whether the screen is a phone (EdgeSlot.phone at Kit.Display.PhoneShortSide)
@@ -41,7 +42,8 @@
 --       it is
 --   MoonTabFit.firstRoom(mode, panelW, bodyH, T, phone?) -> Room   the body's room before the panel has laid a tab out in this
 --       mode: wide, the widest panel's (PanelWidthMax) inside PanelPadding by PanelHeightFull less PanelChrome; compact,
---       the panel's width (panelW) inside CompactPadding by its body (bodyH). The tab is drawn again once laid out
+--       the panel's width (panelW) inside its content inset (MoonLayout.inset) by its body (bodyH). The tab is drawn
+--       again once laid out
 --   MoonTabFit.content(placement, room) -> Fit   the content size the panel takes: the placement's, never past the
 --       room's height (the body scrolls the rest: `scrolls`)
 -- Types: Room (the body's mode and room: width and height, px; its floor), Size, Box (x, y, width, height from the
@@ -72,6 +74,7 @@ export type RoomTokens = {
 	PanelChrome: number,
 	CompactPadding: number,
 	HeaderMinWidth: number,
+	RingWidth: number,
 }
 
 local COMPACT = MoonLayout.Mode.Compact
@@ -230,14 +233,17 @@ function MoonTabFit.measure(D: { [string]: any }): (text: string, tier: HudNames
 	end
 end
 
-function MoonTabFit.roomTokens(V: {
-	PanelWidthMax: number,
-	PanelPadding: number,
-	PanelHeightFull: number,
-	PanelChrome: number,
-	CompactPadding: number,
-	HeaderMinWidth: number,
-}): RoomTokens
+function MoonTabFit.roomTokens(
+	V: {
+		PanelWidthMax: number,
+		PanelPadding: number,
+		PanelHeightFull: number,
+		PanelChrome: number,
+		CompactPadding: number,
+		HeaderMinWidth: number,
+	},
+	D: { RingWidth: number }
+): RoomTokens
 	return table.freeze({
 		PanelWidthMax = V.PanelWidthMax,
 		PanelPadding = V.PanelPadding,
@@ -245,6 +251,7 @@ function MoonTabFit.roomTokens(V: {
 		PanelChrome = V.PanelChrome,
 		CompactPadding = V.CompactPadding,
 		HeaderMinWidth = V.HeaderMinWidth,
+		RingWidth = D.RingWidth,
 	})
 end
 
@@ -276,7 +283,7 @@ function MoonTabFit.firstRoom(
 	phone: boolean?
 ): Room
 	if mode == COMPACT then
-		return MoonTabFit.room(mode, panelW - 2 * T.CompactPadding, bodyH, nil, phone)
+		return MoonTabFit.room(mode, panelW - 2 * MoonLayout.inset(mode, T, T), bodyH, nil, phone)
 	end
 	return MoonTabFit.room(mode, T.PanelWidthMax - 2 * T.PanelPadding, T.PanelHeightFull - T.PanelChrome)
 end

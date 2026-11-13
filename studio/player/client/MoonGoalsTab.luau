@@ -71,7 +71,7 @@ local Children = Fusion.Children
 local TIMED = { GoalsNames.Section.Tonight, GoalsNames.Section.Week }
 local HEIGHTS: MoonGoalsGrid.Heights = D
 local TOKENS: MoonGoalsGrid.Tokens = V
-local ROOM = MoonTabFit.roomTokens(V)
+local ROOM = MoonTabFit.roomTokens(V, D)
 local MEASURE = MoonTabFit.measure(D)
 local SIZE_SUFFIX = "TextSize" -- a tier's text size name's Kit.Display key (<Size>TextSize)
 -- an amount's width as Amount draws it (HudAmountRules.width at its tier's size; the coin while its id is set)

@@ -17,7 +17,9 @@
 --   - a GOALS row that loses its count or reward, off the one pitch (every row ButtonHeight, RowGap apart), or a real
 --     goal name that cuts at 844 x 390, 667 x 375 or 640 x 360 (it steps down and fits, HudTypeRules.fit);
 --   - the board's worst-case GOALS (TONIGHT's three, THIS WEEK's five) scrolling a wide panel;
---   - a scrolling tab track that leaves its selected tab out of view or under the strip's fade (667 x 375);
+--   - a scrolling tab track that leaves its selected tab out of view or under its end fade (667 x 375);
+--   - a scrolling tab track whose faded end cuts no tab's words (the next tab unseen: the 99,999 capture at 667 x 375),
+--     at any balance width on any compact header or at any region width, or a tab it can't bring into view;
 --   - a section title shown partly at the STATS body's scroll edges (667 x 375).
 -- The portrait phone (390 x 844) is left out: no board draws the MOON panel in portrait.
 -- Run from the repo root:
@@ -69,7 +71,9 @@ local PX_TOL = 1
 local ALL_DISCS = #string.split(D.EdgeButtons, ",")
 
 local MEASURE = MoonTabFit.measure(D)
-local ROOM = MoonTabFit.roomTokens(V)
+local ROOM = MoonTabFit.roomTokens(V, D)
+-- the compact panel's content inset each side (MoonLayout.inset: CompactPadding inside the ring)
+local COMPACT_INSET = MoonLayout.inset(MODE.Compact, V, D)
 local GAP = D.BlockGap -- between groups and columns (the boards' 32)
 -- a text's width at a text size, px (HudFontMetrics, in capitals)
 local function widthAt(text: string, px: number): number
@@ -270,12 +274,12 @@ local function caseOf(sc: ScreenMatrix.Screen): Case
 		mode = MODE.Compact,
 		room = MoonTabFit.room(
 			MODE.Compact,
-			rect.width - 2 * V.CompactPadding,
+			rect.width - 2 * COMPACT_INSET,
 			rect.height - V.CompactChrome,
 			nil,
 			EdgeSlot.phone(sc.w, sc.h, D.PhoneShortSide)
 		),
-		pad = V.CompactPadding,
+		pad = COMPACT_INSET,
 		chrome = V.CompactChrome,
 		panelRoomW = rect.width,
 		panelRoomH = rect.height,
@@ -649,7 +653,7 @@ test("the compact header fits inside the panel; at 844 x 390 the whole tab track
 		if sc.h > sc.w or c.mode ~= MODE.Compact then
 			continue -- portrait has no board; wide headers have their own width (wideHeader)
 		end
-		local room = c.panelRoomW - 2 * V.CompactPadding
+		local room = c.panelRoomW - 2 * COMPACT_INSET
 		local fit = MoonLayout.headerFit({
 			room = room,
 			words = words,
@@ -716,7 +720,7 @@ test("SAVING OFF keeps its words on every compact header; the tabs keep the boar
 					{ currency = HudNames.Currency.Moon, value = balance, tier = HudNames.Tier.Figure }
 				local what = string.format("%s, %d disc(s), balance %d", sc.name, count, balance)
 				local fit = MoonLayout.headerFit({
-					room = rect.width - 2 * V.CompactPadding,
+					room = rect.width - 2 * COMPACT_INSET,
 					words = HudAmountRules.width(spec, V, V.CompactFigureSize, true, widthAt, D),
 					gap = V.CompactHeaderGap,
 					texts = texts,
@@ -760,7 +764,7 @@ test("a placement's key changes with its boxes; the first room is the widest pan
 	eq(wide.width, V.PanelWidthMax - 2 * V.PanelPadding, "wide width")
 	eq(wide.height, V.PanelHeightFull - V.PanelChrome, "wide height")
 	local compact = MoonTabFit.firstRoom(MODE.Compact, 600, 200, ROOM)
-	eq(compact.width, 600 - 2 * V.CompactPadding, "compact width")
+	eq(compact.width, 600 - 2 * COMPACT_INSET, "compact width: inside the content inset (CompactPadding in the ring)")
 	eq(compact.height, 200, "compact height")
 end)
 
@@ -777,15 +781,68 @@ end)
 -- the capture run's small phone, 667 x 375 (the matrix's mouse and phone screens of that size)
 local SMALL_PHONE = { w = 667, h = 375 }
 
--- item 185 and board-check's capture run 4 (GOALS cut flat at the track's end at 667 x 375): on the 667 x 375 header
--- at Montserrat's widths, with SAVING OFF and without, every tab when selected lies whole in the track's view and clear
--- of the strip's fade at each end where more lies past, whether the track stood at its start or its end
-test("the selected tab lies fully inside the track at 667 x 375", function()
-	local spacing = MoonLayout.trackSpacing(MODE.Compact, V, D)
+-- every balance width the header shows: each count of digits at its narrowest (1, 11, 111 ...) and widest (9, 99,
+-- 999 ...) up to 9,999,999, and one in millions (MoonLayout.figure's FigureCompactFormat)
+local BALANCES: { number } = {}
+for digits = 1, 7 do
+	table.insert(BALANCES, (10 ^ digits - 1) / 9)
+	table.insert(BALANCES, 10 ^ digits - 1)
+end
+table.insert(BALANCES, 2 * V.FigureCompactFrom)
+
+-- the tab track's model as MoonPanel draws it: each tab's word box in the house's whole-px rule (HudTypeRules.box)
+local function tabTexts(): { number }
 	local texts: { number } = {}
 	for i, tab in string.split(V.Tabs, ",") do
-		texts[i] = measure(V["Tab_" .. tab])
+		texts[i] = HudTypeRules.box(V["Tab_" .. tab], D.LabelTextSize, HudFontMetrics.width)
 	end
+	return texts
+end
+
+-- a scrolling track's view and canvas as MoonPanel draws them: the bare track inside its region's line
+-- (MoonLayout.scrollTrack), the view MoonScrollRules.trackView's, the canvas the model's width
+local function trackModel(texts: { number }, region: number): (MoonLayout.TrackSpacing, number, number, number)
+	local bare, room = MoonLayout.scrollTrack(MoonLayout.trackSpacing(MODE.Compact, V, D), region)
+	local view = MoonScrollRules.trackView(texts, D.TargetHeight, bare, bare.padX, room, V.ScrollFade)
+	return bare, room, view, MoonLayout.trackWidth(texts, D.TargetHeight, bare, bare.padX)
+end
+
+-- tab `i` selected from scroll `from`: the scroll MoonPanel takes (MoonScrollRules.trackScroll), and whether the tab
+-- lies whole and clear of each fade that shows and each faded end cuts a tab's words
+local function selectedOk(
+	texts: { number },
+	bare: MoonLayout.TrackSpacing,
+	view: number,
+	canvas: number,
+	i: number,
+	from: number
+): (boolean, string)
+	local h = D.TargetHeight
+	local x = MoonScrollRules.trackScroll(from, texts, h, bare, bare.padX, i, view, V.ScrollFade)
+	local left, right = MoonScrollRules.tabSpan(texts, h, bare, bare.padX, i)
+	local start, finish = MoonParts.fades(x, canvas, view)
+	local clearFrom = x + (if start then V.ScrollFade else 0)
+	local clearTo = x + view - (if finish then V.ScrollFade else 0)
+	local whole = left >= clearFrom - PX_TOL and right <= clearTo + PX_TOL
+	local cut = MoonScrollRules.cutsWords(x, view, texts, h, bare, bare.padX, V.ScrollFade)
+	return whole and cut,
+		string.format(
+			"tab %d spans %.1f..%.1f at scroll %.1f, the clear view %.1f..%.1f, cut %s",
+			i,
+			left,
+			right,
+			x,
+			clearFrom,
+			clearTo,
+			tostring(cut)
+		)
+end
+
+-- item 185 and board-check's capture run 4 (GOALS cut flat at the track's end at 667 x 375): on the 667 x 375 header
+-- at Montserrat's widths, with SAVING OFF and without, every tab when selected lies whole in the track's view and clear
+-- of the fade at each end where more lies past, whether the track stood at its start or its end
+test("the selected tab lies fully inside the track at 667 x 375", function()
+	local texts = tabTexts()
 	local words = balanceAt(V.CompactFigureSize)
 	local checked, flushCut = 0, 0
 	for _, sc in SCREENS do
@@ -794,44 +851,27 @@ test("the selected tab lies fully inside the track at 667 x 375", function()
 		end
 		local c = caseOf(sc)
 		for _, withSaving in { true, false } do
-			local saving: MoonLayout.SavingParts? = if withSaving then SAVING_TAG else nil
 			local fit = MoonLayout.headerFit({
-				room = c.panelRoomW - 2 * V.CompactPadding,
+				room = c.panelRoomW - 2 * COMPACT_INSET,
 				words = words,
 				gap = V.CompactHeaderGap,
 				texts = texts,
 				height = D.TargetHeight,
-				spacing = spacing,
-				saving = saving,
+				spacing = MoonLayout.trackSpacing(MODE.Compact, V, D),
+				saving = if withSaving then SAVING_TAG else nil,
 			})
-			-- the drawn model: the bare track inside its region's line (MoonLayout.scrollTrack, as MoonPanel reads it)
-			local bare, view = MoonLayout.scrollTrack(spacing, fit.track)
-			local canvas = MoonLayout.trackWidth(texts, D.TargetHeight, bare, bare.padX)
+			local bare, _, view, canvas = trackModel(texts, fit.track)
 			for i in texts do
-				local left, right = MoonScrollRules.tabSpan(texts, D.TargetHeight, bare, bare.padX, i)
 				for _, from in { 0, math.max(0, canvas - view) } do
-					local x = MoonScrollRules.tabScroll(from, left, right, view, canvas, V.StripFade)
-					local start, finish = MoonParts.fades(x, canvas, view)
-					local clearFrom = x + (if start then V.StripFade else 0)
-					local clearTo = x + view - (if finish then V.StripFade else 0)
-					assert(
-						left >= clearFrom - PX_TOL and right <= clearTo + PX_TOL,
-						string.format(
-							"%s: tab %d spans %.1f..%.1f, the clear view %.1f..%.1f",
-							sc.name,
-							i,
-							left,
-							right,
-							clearFrom,
-							clearTo
-						)
-					)
+					local ok, what = selectedOk(texts, bare, view, canvas, i, from)
+					assert(ok, sc.name .. ": " .. what)
 					-- the plain rule (the tab's edge flush with the view's) left a tab under a fade or cut
+					local left, right = MoonScrollRules.tabSpan(texts, D.TargetHeight, bare, bare.padX, i)
 					local flush = if right > from + view then right - view elseif left < from then left else from
 					local fs, ff = MoonParts.fades(flush, canvas, view)
 					if
-						(ff and right > flush + view - V.StripFade + PX_TOL)
-						or (fs and left < flush + V.StripFade - PX_TOL)
+						(ff and right > flush + view - V.ScrollFade + PX_TOL)
+						or (fs and left < flush + V.ScrollFade - PX_TOL)
 					then
 						flushCut += 1
 					end
@@ -842,6 +882,106 @@ test("the selected tab lies fully inside the track at 667 x 375", function()
 	end
 	assert(checked > 0, "no 667 x 375 header checked")
 	assert(flushCut > 0, "the 667 x 375 track never scrolls a tab to an end where a fade shows: the case is gone")
+end)
+
+-- item 196.1, the g2 r5 capture at 667 x 375 with a 99,999 balance: the scrolling track's view ended in the padding
+-- after GOALS, EVENTS' words only under the fade's dense end, so the player saw an empty well and no next tab. Across
+-- every compact header (every balance width from 1 to 9,999,999, SAVING OFF and not, MOON's disc alone and every disc)
+-- the region's view cuts a tab's words at each faded end at the track's start and its end (MoonScrollRules.trackView
+-- never falls back), and every tab, selected from either end, shows whole and clear of the fades with each faded end
+-- cutting a tab's words (MoonScrollRules.trackScroll), so every tab is reachable and the next one always shows cut
+test("the scrolling tab track's faded ends always cut a tab's words, at every balance width", function()
+	local texts = tabTexts()
+	local spacing = MoonLayout.trackSpacing(MODE.Compact, V, D)
+	local h = D.TargetHeight
+	local checked, plainFails = 0, 0
+	for _, sc in SCREENS do
+		if sc.h > sc.w or MoonLayout.mode(sc.w, sc.h, D, V) ~= MODE.Compact then
+			continue
+		end
+		local insets = ScreenMatrix.insets(sc, D, V.TopbarReference)
+		local s = MoonLayout.hudScale(sc.h, D)
+		local guiW, guiH = sc.w - insets.left - insets.right, sc.h - insets.top - insets.bottom
+		local jumpTop = if sc.touch then EdgeSlot.jumpRule(guiW, guiH, Kit.Player).y else nil
+		local phone = EdgeSlot.phone(sc.w, sc.h, D.PhoneShortSide)
+		for _, count in { 1, ALL_DISCS } do
+			local column = MoonLayout.discColumn(guiW, guiH, s, count, D, jumpTop, nil, phone)
+			local rect = MoonLayout.compact(sc.h, insets, { left = column.left + insets.left, gap = column.gap }, D)
+			for _, balance in BALANCES do
+				local spec: HudTypes.AmountSpec =
+					{ currency = HudNames.Currency.Moon, value = balance, tier = HudNames.Tier.Figure }
+				local words = HudAmountRules.width(spec, V, V.CompactFigureSize, true, widthAt, D)
+				for _, withSaving in { true, false } do
+					local saving: MoonLayout.SavingParts? = if withSaving then SAVING_TAG else nil
+					local fit = MoonLayout.headerFit({
+						room = rect.width - 2 * COMPACT_INSET,
+						words = words,
+						gap = V.CompactHeaderGap,
+						texts = texts,
+						height = h,
+						spacing = spacing,
+						saving = saving,
+					})
+					if not fit.scrolls then
+						continue
+					end
+					local what = string.format("%s, %d disc(s), balance %d", sc.name, count, balance)
+					local bare, room, view, canvas = trackModel(texts, fit.track)
+					assert(view <= room, what .. ": the view past its region")
+					eq(
+						MoonScrollRules.cutsWords(0, view, texts, h, bare, bare.padX, V.ScrollFade),
+						true,
+						what .. ": at its start"
+					)
+					eq(
+						MoonScrollRules.cutsWords(canvas - view, view, texts, h, bare, bare.padX, V.ScrollFade),
+						true,
+						what .. ": at its end"
+					)
+					if not MoonScrollRules.cutsWords(0, room, texts, h, bare, bare.padX, V.ScrollFade) then
+						plainFails += 1
+					end
+					for i in texts do
+						for _, from in { 0, canvas - view } do
+							local ok, why = selectedOk(texts, bare, view, canvas, i, from)
+							assert(ok, what .. ": " .. why)
+							checked += 1
+						end
+					end
+				end
+			end
+		end
+	end
+	assert(checked > 0, "no scrolling compact header checked")
+	assert(plainFails > 0, "the region's whole room always cuts a tab's words: the 99,999 capture's case is gone")
+end)
+
+-- the cut rule on its own, over every region a compact header can give the track (px by px, from the narrowest the
+-- size matrix gives to the track's own width): the view never falls back and every tab selected from either end shows
+-- whole with each faded end cutting a tab's words
+test("the cut rule holds at every region width", function()
+	local texts = tabTexts()
+	local _, _, _, canvas = trackModel(texts, 0)
+	local checked = 0
+	for region = math.floor(canvas / 2), math.ceil(canvas) do
+		local bare, _, view = trackModel(texts, region)
+		local h = D.TargetHeight
+		local what = "region " .. region
+		eq(MoonScrollRules.cutsWords(0, view, texts, h, bare, bare.padX, V.ScrollFade), true, what .. ": at its start")
+		eq(
+			MoonScrollRules.cutsWords(canvas - view, view, texts, h, bare, bare.padX, V.ScrollFade),
+			true,
+			what .. ": at its end"
+		)
+		for i in texts do
+			for _, from in { 0, math.max(0, canvas - view) } do
+				local ok, why = selectedOk(texts, bare, view, canvas, i, from)
+				assert(ok, what .. ": " .. why)
+				checked += 1
+			end
+		end
+	end
+	assert(checked > 0, "no region checked")
 end)
 
 -- board-check's capture run 4 (STATS' OUT AND ABOUT cut through its letters at 667 x 375): the compact STATS body as

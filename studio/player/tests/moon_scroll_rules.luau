@@ -4,7 +4,9 @@
 --   - a heading row at a scroll edge is partly shown (a title cut through its letters at the window's top or bottom);
 --   - a tab's span across the track that isn't MoonLayout.trackWidth's arithmetic (the track's own width);
 --   - a selected tab left partly out of the track's view, or under the strip's fade at an end where more lies past;
---   - a scroll that moves a tab already clear in view, or leaves the canvas.
+--   - a scroll that moves a tab already clear in view, or leaves the canvas;
+--   - a faded end of the tab track that cuts no tab's words (its edge in the padding between words, or the next words
+--     only under the fade's dense half), and a region that keeps such a view.
 -- The 667 x 375 cases on the real header and STATS are in studio/player/tests/moon_tab_fit.luau. Run from the repo
 -- root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/moon_scroll_rules.luau kit studio/npc/tests/kit.luau
@@ -108,6 +110,44 @@ test("a tab clear in view keeps the scroll; the scroll stays within the canvas",
 	eq(MoonScrollRules.tabScroll(0, fade, 2 * fade, view, view / 2, fade), 0, "a canvas narrower than its view")
 	local wide = MoonScrollRules.tabScroll(0, 4 * fade, 16 * fade, view, canvas, fade)
 	eq(wide, 4 * fade, "a tab wider than the view shows its start")
+end)
+
+-- item 196.1 (the g2 r5 capture at 667 x 375, 99,999): a view whose end falls in the padding after a tab's words, or only
+-- a few px into the next tab's words (under the fade's dense half), cues nothing; an end cutting the next words by half
+-- the fade or more does, and an end with no fade needs no cut
+test("a faded end cuts a tab's words by half the fade or more", function()
+	local spacing = MoonLayout.trackSpacing(MODE.Compact, V, D)
+	local fade, h = V.ScrollFade, D.TargetHeight
+	local texts = { 40, 40, 40, 40, 40, 40, 40, 40 }
+	-- tab i's words: centred in its span
+	local function words(i: number): (number, number)
+		local l, r = MoonScrollRules.tabSpan(texts, h, spacing, spacing.padX, i)
+		local a = (l + r - texts[i]) / 2
+		return a, a + texts[i]
+	end
+	local function cutAt(view: number): boolean
+		return MoonScrollRules.cutsWords(0, view, texts, h, spacing, spacing.padX, fade)
+	end
+	local _, fourthEnd = words(4)
+	local fifthAt, fifthEnd = words(5)
+	local padded = fourthEnd + spacing.padX -- an end in the padding after the fourth tab's words
+	eq(cutAt(padded), false, "an end in the padding after a tab's words")
+	eq(cutAt(fifthAt + fade / 4), false, "an end a quarter fade into the next words")
+	eq(cutAt(fifthAt + fade / 2), true, "an end half a fade into the next words")
+	eq(cutAt(fifthEnd), true, "an end at the next words' end")
+	eq(cutAt(MoonLayout.trackWidth(texts, h, spacing, spacing.padX)), true, "the whole track: no fade, no cut needed")
+	-- a region whose end falls in the padding gets a narrower view, at which every tab finds a scroll that shows it
+	-- whole and cuts as the rule says
+	local view = MoonScrollRules.trackView(texts, h, spacing, spacing.padX, padded, fade)
+	assert(view < padded, "the region kept a view that cuts nothing")
+	for i in texts do
+		local x = MoonScrollRules.trackScroll(0, texts, h, spacing, spacing.padX, i, view, fade)
+		eq(
+			MoonScrollRules.cutsWords(x, view, texts, h, spacing, spacing.padX, fade),
+			true,
+			"tab " .. i .. "'s scroll cuts"
+		)
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
