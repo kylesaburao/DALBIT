@@ -138,8 +138,8 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
        even when fixes land one after another (the user: "If each fix requires a rebuild and fixes are serial, we
        shouldn't be doing expensive checks literally every single time"): fixes queue on the integrator, and whatever
        the one check still fails goes back as one more batched round. Stop any per-fix rebuild already running.
-     - Helpers end with their report in a file (`<scratchpad>/<builder>/<helper>.md`) and its path, so the builder
-       reads it on its own armed wait; the director doesn't forward helper reports.
+     - A helper's report is its hand-back text, ten lines at most, with log paths for the detail; the harness may refuse
+       a subagent's report file (the user, 2026-11-12). The director doesn't forward helper reports.
      - Read logs by grepping the FAIL and summary lines, not whole files; don't re-read code a helper already summarized.
      - Stop (TaskStop) your own helpers and runs once their result is no longer needed.
      - Briefs are short and point at files instead of retyping them; a helper's report is ten lines at most.
