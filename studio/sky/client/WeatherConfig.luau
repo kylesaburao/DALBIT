@@ -9,6 +9,8 @@
 --   WeatherConfig.Mist        -- the misty dawn: its window, by the sky's keys, and what full fog changes
 --   WeatherConfig.Street      -- the rain at the street: where the street begins, its drops and splashes, and the
 --                             -- fade at the Seoul roof's dry zone
+--   WeatherConfig.Mask        -- the sky mask (SkyMaskGrid, SkyMaskLive): its grid's cell, tile and height step, and
+--                             -- how long a client looks for it
 -- ModuleScript at ReplicatedStorage.DalbitSky.WeatherConfig. Mirror of studio/sky/client/WeatherConfig.luau in the
 -- project folder.
 local WeatherConfig = {}
@@ -81,6 +83,13 @@ WeatherConfig.Street = table.freeze({
 	splashLift = 0.1, -- studs above the ground the splashes start
 	dryFade = 8, -- studs past the edge of the Seoul roof's dry zone (DryZone) over which the rain fades back in
 	sharedWait = 10, -- seconds StreetRain waits for ReplicatedStorage.DalbitShared before it rains everywhere
+})
+
+WeatherConfig.Mask = table.freeze({
+	Cell = 2, -- studs: a grid cell's side, the finest the mask resolves (the plan's recommendation, to be measured)
+	Tile = 64, -- cells along a tile's side; a tile is the unit the build encodes, diffs and the clients decode
+	Quantum = 0.25, -- studs per height code step: a stored height is at most this far above the real surface
+	ReadyWait = 5, -- seconds SkyMaskLive's single look waits for ReplicatedStorage.DalbitSkyMask after the game loads
 })
 
 return table.freeze(WeatherConfig)
