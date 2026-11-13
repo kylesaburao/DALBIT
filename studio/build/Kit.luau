@@ -71,6 +71,9 @@ Kit.Arrival = Kit.ARRIVAL.Gust
 -- The G elevator hall's model names: Build/GroundHall's root Model under Workspace.Dalbit and the core in it
 -- (Core.floor's, holding the LiftLobby), as Kit.Lifts.Floors.G's lobby path names them under Gust
 Kit.GroundHallNames = table.freeze({ Root = "GroundHall", Core = "CoreG" })
+-- The G elevator hall's plan rect {x0, y0, x1, y1} on Kit.GroundHall, walls included: the core's width (Plan.CORE) and
+-- the lobby's depth with the north core wall behind it (Build/GroundHall's RECT; Kit.Npc.StandFrames' G box)
+Kit.GroundHallRect = table.freeze({ Plan.CORE[1], Plan.CORE[2], Plan.CORE[3], Plan.LOBBY[4] + Plan.CORE_WALL })
 -- Studs from the house's south wall to the outer face of b6's core shell round the G hall (its shell 0.02 off the house's
 -- walls and 2 thick, b6's numbers): the reveal the hall's lobby floor runs out through, to GUST.Lobby's local x -20.02,
 -- where a brass line meets gust-lobby's landing tiles (Build/GroundHall, Core.floor's runOut)
@@ -12666,23 +12669,44 @@ Kit.Npc.WalkFail = {
 -- terms (Frame Kit.Site, Kit.world's mapping)
 Kit.Npc.WalkFailSite = table.clone(Kit.Npc.WalkFail)
 Kit.Npc.WalkFailSite.Frame = Kit.Site
--- the frame a standing body's clearance box and the rings round a seat stand square to (NpcCast.turnAt): the building
--- frame for a point within FloorBand of a Building floor's world height (FloorLevels, Kit.Lifts.BuildingFloors) and
--- over its plate (plan 0 to Plan.PLATE each way); every other point (the street, the Sky Garden, the stadium) stands
--- unturned. The house's walkers (Kit.Npc) and the club's (Kit.ClubLife) read the same
+-- the frames a standing body's clearance box and the rings round a seat stand square to (NpcCast.turnAt), one per lift
+-- floor frame other than the site's: its frame (Kit.Frames, by Kit.Lifts.Floors' frame), the world heights within
+-- FloorBand of its floors' (FloorLevels: the frame's y0 plus each floor's level, FloorLanding.height's) and its plate
+-- box: the Building's plate (plan 0 to Plan.PLATE each way) on Kit.Building, the G hall's (GroundHallRect) on
+-- Kit.GroundHall under Kit.ARRIVAL.Gust. Every other point (the street, the Sky Garden, the stadium) stands unturned.
+-- The house's walkers (Kit.Npc), the club's (Kit.ClubLife) and the street's read the same
 do
-	local low, high = math.huge, -math.huge
-	for key in Kit.Lifts.BuildingFloors do
+	local boxes = {
+		[Kit.FRAME.Building] = table.freeze({ 0, 0, Plan.PLATE, Plan.PLATE }),
+		[Kit.FRAME.GroundHall] = Kit.GroundHallRect,
+	}
+	local bands: { [string]: { number } } = {}
+	for key, f in Kit.Lifts.Floors do
 		local z = Kit.Npc.FloorLevels[key].z
-		low, high = math.min(low, z), math.max(high, z)
+		local band = bands[f.frame]
+		if f.frame ~= Kit.FRAME.Site then
+			bands[f.frame] = if band == nil then { z, z } else { math.min(band[1], z), math.max(band[2], z) }
+		end
 	end
-	Kit.Npc.StandFrame = table.freeze({
-		Frame = Kit.Building,
-		Low = low - Kit.Npc.FloorBand,
-		High = high + Kit.Npc.FloorBand,
-		Plate = table.freeze({ 0, 0, Plan.PLATE, Plan.PLATE }),
-	})
-	Kit.ClubLife.StandFrame = Kit.Npc.StandFrame
+	local list = {}
+	for name, band in bands do
+		local box = boxes[name]
+		assert(box ~= nil, "Kit: no StandFrames box for the lift floors' frame " .. name)
+		table.insert(
+			list,
+			table.freeze({
+				Frame = Kit.Frames[name],
+				Low = band[1] - Kit.Npc.FloorBand,
+				High = band[2] + Kit.Npc.FloorBand,
+				Plate = box,
+			})
+		)
+	end
+	table.sort(list, function(a, b)
+		return a.High > b.High
+	end)
+	Kit.Npc.StandFrames = table.freeze(list)
+	Kit.ClubLife.StandFrames = Kit.Npc.StandFrames
 end
 -- the house's club guests dance every move but the crowd's own (Kit.ClubLife.ClubOnly)
 Kit.Npc.Dances = {}

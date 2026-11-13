@@ -16,8 +16,8 @@
 --                             -- visit (Celeb.gone); its guests go too unless a lift takes them, and always the guests
 --                             -- its walk out went on without (p.lateGuests, LifeLeave)
 --   LifeParties.finishArrival(p) -- hand an arrival's lift ticket back (ticket.done)
---   LifeParties.despawn(m), handOver(m, guests) -- a guest gone (its claims, held food and look freed), or handed to
---                             -- the street (StreetGuests.hand)
+--   LifeParties.despawn(m), handOver(m, guests, out) -- a guest gone (its claims, held food and look freed), or handed
+--                             -- to the street with its step out of the car (StreetGuests.hand)
 --   LifeParties.setWants(p, make, together) -- a new walk for every guest (make(m, k) its want); together: in formation
 --                             -- (NpcWalk.party, the party's id the seed), but a want that holds first (want.hold)
 --                             -- walks alone
@@ -74,8 +74,9 @@ local function finishArrival(p: Party)
 end
 
 -- hand a guest's body to the street (its car open at the street floor): the street walks it off and removes it out of
--- sight; here the guest is done (despawn then frees its claims and look, and leaves the body alone)
-local function handOver(m: Member, guests: any): boolean
+-- sight, after its step out of the car (out: floor points, the ticket's stepOut); here the guest is done (despawn then
+-- frees its claims and look, and leaves the body alone)
+local function handOver(m: Member, guests: any, out: { Vector3 }): boolean
 	local npc = m.npc
 	if m.dead or not npc or not npc.model.Parent then
 		return false
@@ -84,7 +85,7 @@ local function handOver(m: Member, guests: any): boolean
 	m.npc = nil
 	overlay(npc, nil)
 	setAction(npc, nil)
-	guests.hand(npc)
+	guests.hand(npc, out)
 	return true
 end
 

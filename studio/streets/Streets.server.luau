@@ -50,12 +50,14 @@
 -- umbrellas and the rest hurry: each piece's walking speed is StreetUmbrellas' pace.
 --
 -- The house's leaving guests (StreetGuests): Life hands a guest's body over once its car has opened at the street
--- floor. Each pass takes the handed bodies (StreetGuests.take) into the folder; each walks out of the hall between its
--- doors to the start of the route nearest them (StreetRoute.exit) and on along it as a pedestrian does, and is removed
--- (and counted out, StreetGuests.out) once no player is within the out radius, or once something else removed it.
--- Where the street floor's lift hall stands off the site (StreetRoute.hallRelease: the G elevator hall in GUST's ground
--- hall, no street route near it), each walks out of the hall's core door to its release point (Kit.Streets.HallRelease
--- on the hall's frame) and is removed there, counted out.
+-- floor. Each pass takes the handed bodies (StreetGuests.take) into the folder; each first steps out of its car
+-- straight (its step out, StreetGuests.stepOut: no planned path passes a lift doorway, which the navmesh's world-square
+-- voxels can close on a turned landing) when a body's box passes it (NpcWalk.stepClear); then it walks out of the hall
+-- between its doors to the start of the route nearest them (StreetRoute.exit) and on along it as a pedestrian does, and
+-- is removed (and counted out, StreetGuests.out) once no player is within the out radius, or once something else
+-- removed it. Where the street floor's lift hall stands off the site (StreetRoute.hallRelease: the G elevator hall in
+-- GUST's ground hall, no street route near it), each walks out of the hall's core door to its release point
+-- (Kit.Streets.HallRelease on the hall's frame) and is removed there, counted out.
 --
 -- Each pass and each body's walk runs in a pcall: one that errors is warned about and the rest go on. Destroying this
 -- script removes the folder and every body.
@@ -120,6 +122,7 @@ type Walker = {
 	wanted: boolean?,
 	lane: Lane?,
 	carries: boolean?, -- a pedestrian's umbrella in rain (StreetRain.carries); nil for a handed-over guest
+	out: { Vector3 }?, -- a handed-over guest's step out of its lift car (StreetGuests.stepOut), until walked
 }
 -- a shopkeeper (or a street-life post, with its own work and the rule for when it may gain a body): its look, spot and
 -- facing point (plan { x, y, z }) and its stream state
@@ -706,13 +709,41 @@ local function releaseGuest(wk: Walker)
 	StreetGuests.out()
 end
 
--- a handed-over guest: its ways out (waysOut), then released at the release point, or on along its route
+-- a handed-over guest's step out of its lift car (wk.out, given once): walked straight as a kept path, without
+-- manners, when a body's box passes every leg; the ways out go on from wherever it ends
+local function stepOut(wk: Walker, npc: Npc, gen: number)
+	local out = wk.out
+	wk.out = nil
+	if out == nil or #out == 0 then
+		return
+	end
+	local feet = npc.root.Position - Vector3.new(0, NpcBody.rootHeight(npc), 0)
+	if not NpcWalk.stepClear(feet, out, cfg) then
+		return
+	end
+	local straight = { { Position = feet } }
+	for _, p in out do
+		table.insert(straight, { Position = p })
+	end
+	local function live(): boolean
+		return alive and wk.gen == gen and npc.model.Parent ~= nil
+	end
+	local ok, err =
+		pcall(NpcWalk.walkTo, npc, out[#out], S.Reach, false, straight, live, nil, { manners = false, quiet = true })
+	if not ok then
+		warn("Streets: guest " .. wk.name .. "'s step out of its lift car: " .. tostring(err))
+	end
+end
+
+-- a handed-over guest: its step out of its lift car (stepOut), its ways out (waysOut), then released at the release
+-- point, or on along its route
 local function walkGuest(wk: Walker, gen: number)
 	local npc = wk.npc
 	if npc == nil then
 		warn("Streets: guest " .. wk.name .. " has no body to walk")
 		return
 	end
+	stepOut(wk, npc, gen)
 	for _, way in waysOut(wk) do
 		local p, goal, through = way.plan, way.goal, way.through
 		local reach = if through then cfg.WaypointLookahead else S.Reach
@@ -787,11 +818,13 @@ end
 
 local function takeGuests()
 	for _, npc in StreetGuests.take() do
+		local out = StreetGuests.stepOut(npc)
 		if npc.model.Parent ~= nil then
 			-- walked and counted as a pedestrian from here on
 			npc.cfg, npc.group = cfg, N.Group.Street
 			npc.model.Parent = folder
 			local wk: Walker = { name = npc.model.Name, npc = npc, gen = 0, w = { route = exitRoute, leg = 1, s = 0 } }
+			wk.out = out
 			table.insert(guests, wk)
 			task.spawn(function()
 				local ok: boolean, err: any = pcall(walkGuest, wk, 0)

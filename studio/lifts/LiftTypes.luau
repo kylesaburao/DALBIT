@@ -21,6 +21,7 @@ export type ArriveTicket = {
 	ready: () -> boolean,
 	open: () -> boolean,
 	aboard: (Vector3) -> boolean,
+	stepOut: (number) -> { Vector3 },
 	done: () -> (),
 }
 
@@ -33,6 +34,8 @@ export type DepartTicket = {
 	holding: () -> boolean,
 	aboard: (Vector3) -> boolean,
 	inDoor: (BasePart) -> boolean,
+	stepIn: (number) -> { Vector3 },
+	stepOut: (number) -> { Vector3 },
 	release: () -> (),
 	gone: () -> boolean,
 	close: () -> (),

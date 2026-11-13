@@ -133,8 +133,9 @@ local function dropLate(p: Party, now: number)
 end
 
 -- call a lift on the party's floor (Lifts.depart yields until its doors are open); then the step in: guest k walks to
--- the ticket's spot k (never set onto it; the walk halts once the doors stop waiting), a guest past the last spot
--- stands. A car with no room for anyone is let go, and the party calls again once it has gone
+-- the ticket's spot k (never set onto it; the walk halts once the doors stop waiting), straight through the doorway
+-- from its front point (the ticket's stepIn, LifeWalk's), a guest past the last spot stands. A car with no room for
+-- anyone is let go, and the party calls again once it has gone
 local function callLift(p: Party)
 	local ok, ticket = pcall(Lifts.depart, p.leaveFloor, #p.members, C.LiftWait, C.StreetFloor)
 	p.calling = false
@@ -165,9 +166,14 @@ local function callLift(p: Party)
 		if not spot then
 			return { kind = Want.Stand }
 		end
+		local into = {}
+		for i, at in ticket.stepIn(k) do
+			into[i] = snap(at)
+		end
 		return {
 			kind = Want.Walk,
 			points = { snap(spot.Position) },
+			stepIn = into,
 			reach = C.SpotReach,
 			halt = true,
 			manners = false,
@@ -231,7 +237,8 @@ local function ride(p: Party, leaving: { Member }, ticket: any)
 			if landedOk and landed then
 				for _, m in leaving do
 					local npc = m.npc
-					if handOver(m, guests) then
+					-- its step out of the car (the ticket's stepOut), which the street walks first
+					if handOver(m, guests, ticket.stepOut(#handed + 1)) then
 						table.insert(handed, { name = m.name, npc = npc })
 					end
 				end
