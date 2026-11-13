@@ -78,18 +78,20 @@ local function inside(p: Point, lo: Point, hi: Point): boolean
 end
 
 function ProfileAreas.areaOf(p: Point, boxes: { Box }, frame: BuildingFrame.Frame): string?
+	-- p in the plate's terms, made at the first building box
 	local onPlate: Point? = nil
-	for _, b in boxes do
-		local q = p
-		if b.building then
-			local known = onPlate
-			if known == nil then
-				local x, y, z = BuildingFrame.worldToPlate(frame, p.X, p.Y, p.Z)
-				known = { X = x, Y = y, Z = z }
-				onPlate = known
-			end
-			q = known
+	local function plateOf(): Point
+		local known = onPlate
+		if known ~= nil then
+			return known
 		end
+		local x, y, z = BuildingFrame.worldToPlate(frame, p.X, p.Y, p.Z)
+		local made = { X = x, Y = y, Z = z }
+		onPlate = made
+		return made
+	end
+	for _, b in boxes do
+		local q = if b.building then plateOf() else p
 		if inside(q, b.min, b.max) then
 			return b.area
 		end

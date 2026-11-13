@@ -64,13 +64,12 @@ end
 function WeatherPlace.new(soundSync: Instance): Place
 	local boxes: { Box }? = nil
 	local function areaAt(p: Vector3): (string?, boolean)
-		if boxes == nil then
-			boxes = read(soundSync)
-			if boxes == nil then
-				return nil, false
-			end
+		local known = if boxes ~= nil then boxes else read(soundSync)
+		if known == nil then
+			return nil, false
 		end
-		return ProfileAreas.areaOf({ X = p.X, Y = p.Y, Z = p.Z }, boxes, Kit.Building), true
+		boxes = known
+		return ProfileAreas.areaOf({ X = p.X, Y = p.Y, Z = p.Z }, known, Kit.Building), true
 	end
 	local roof = DryZoneLive.new("DalbitSound.WeatherPlace")
 	local function roofedAt(p: Vector3): boolean
