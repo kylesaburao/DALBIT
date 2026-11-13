@@ -6,7 +6,7 @@
 --   Module.<m>  this system's modules the server reaches by name in ReplicatedStorage.DalbitSound
 --   Inst.<i>    instances this system makes: SoundSync's Weather Configuration (Areas, one Configuration per area;
 --               Hum, one Configuration per hum point), the client's local folder, players, filter, fader and output
---   Attr.<a>    attributes this system publishes: an area's Order, Min and Max, a hum point's At
+--   Attr.<a>    attributes this system publishes: an area's Order, Min, Max and Building, a hum point's At
 --   Hum.<h>     the drone hum's points (the portal's two open ends, the Sky Garden's south and north guard lines)
 --   Reach.<r>   how far the thunder reaches a place: Full, Muffled, Faint or None
 --   Wet         the wet footstep group's key, beside SoundSync.Footsteps' groups
@@ -43,6 +43,7 @@ WeatherSoundNames.Attr = table.freeze({
 	Order = "Order",
 	Min = "Min",
 	Max = "Max",
+	Building = "Building",
 	At = "At",
 })
 

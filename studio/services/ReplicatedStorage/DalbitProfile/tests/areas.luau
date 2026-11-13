@@ -1,12 +1,15 @@
 -- Offline tests for the profile's areas (phase 6c1): the pure module
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileAreas.luau on the real plans (Plan, ContextPlan,
--- SkyGardenPlan) and Kit's world mapping, Kit.clubBox and Kit.umbraBox. Plan.luau and Kit.luau are passed in as source
--- text and loaded in a shim environment (as tests/profile.luau's). Run from the repo root:
+-- SkyGardenPlan) and Kit's world mapping, Kit.clubPlate and Kit.umbraPlate (and Kit.umbraBox, MusicRooms' rect), at the
+-- identity building frame (Kit.Building) and at a turned, raised one passed as a value: there the Building's areas turn
+-- and rise with it and the site's stay. Plan.luau and Kit.luau are passed in as source text and loaded in a shim
+-- environment (as tests/profile.luau's). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitProfile/tests/areas.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Each point is
 -- worked by hand in plan coordinates (x east, y north, z above the lower floor) from the plan values named beside it,
 -- one inside and one just outside each area; world = (x, z, -y).
 local ProfileAreas = require("../ProfileAreas")
+local BuildingFrame = require("../../DalbitShared/BuildingFrame")
 local ContextPlan = require("../../../../context/ContextPlan")
 local SkyGardenPlan = require("../../../../context/SkyGardenPlan")
 local SeoulShowPlan = require("../../DalbitShared/SeoulShowPlan")
@@ -86,21 +89,26 @@ local function eq(actual, expected, what: string)
 	end
 end
 
-local clubMin, clubMax = Kit.clubBox()
 local umbraMin, umbraMax = Kit.umbraBox()
-local boxes = ProfileAreas.boxes({
-	world = Kit.world,
-	club = { min = clubMin, max = clubMax },
-	umbra = { min = umbraMin, max = umbraMax },
-	Plan = Plan,
-	ContextPlan = ContextPlan,
-	SkyGardenPlan = SkyGardenPlan,
-	SeoulShowPlan = SeoulShowPlan,
-})
+local function boxesOn(frame)
+	local clubLo, clubHi = Kit.clubPlate()
+	local umbraLo, umbraHi = Kit.umbraPlate()
+	return ProfileAreas.boxes({
+		frame = frame,
+		world = Kit.world,
+		club = { min = clubLo, max = clubHi },
+		umbra = { min = umbraLo, max = umbraHi },
+		Plan = Plan,
+		ContextPlan = ContextPlan,
+		SkyGardenPlan = SkyGardenPlan,
+		SeoulShowPlan = SeoulShowPlan,
+	})
+end
+local boxes = boxesOn(Kit.Building)
 
--- the area at plan (x, y, z)
+-- the area at plan (x, y, z) (world = (x, z, -y): Kit.Building is the identity)
 local function at(x, y, z)
-	return ProfileAreas.areaOf({ X = x, Y = z, Z = -y }, boxes)
+	return ProfileAreas.areaOf({ X = x, Y = z, Z = -y }, boxes, Kit.Building)
 end
 local function is(area, x, y, z, what)
 	eq(at(x, y, z), area, what .. string.format(" (plan %g, %g, %g)", x, y, z))
@@ -215,6 +223,51 @@ test("Street: the ground district under the deck", function()
 	is("Street", 300, -400, ContextPlan.FALL_Z + 1, "just over the fall height")
 	is(nil, 300, -400, ContextPlan.FALL_Z - 1, "under the fall height")
 	is(nil, 120, 120, -11.5, "in Moonlight's deck")
+end)
+
+-- ---------------------------------------------------------------- a turned, raised building frame
+-- the move's frame, raised (docs/detail-notes/66/move-plan.md section 8's test frame), passed as a value
+local TURNED = table.freeze({ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 })
+local turned = boxesOn(TURNED)
+-- the area at the Building's plan (x, y, z) on the turned frame, and at a site point (world x, y, z)
+local function onTurned(x, y, z)
+	local wx, wy, wz = BuildingFrame.plateToWorld(TURNED, x, y, z)
+	return ProfileAreas.areaOf({ X = wx, Y = wy, Z = wz }, turned, TURNED)
+end
+
+test("identity: Kit.Building is the identity frame", function()
+	eq(BuildingFrame.isIdentity(Kit.Building), true, "Kit.Building")
+end)
+
+test("turned and raised: each Building area holds its own plan points through the frame", function()
+	eq(onTurned(190, 150, 3), "Eclipse", "the dance floor")
+	eq(onTurned(190, 150, -1.5), "Eclipse", "in the pit")
+	eq(onTurned(190, 40, 3), "Umbra", "the bar room")
+	eq(onTurned(146.5, 30, 3), "Umbra", "just inside the bookcase door")
+	eq(onTurned(170, 120, 23), "Terrace", "the portal")
+	eq(onTurned(60, 120, 23), "HwaMain", "the hall")
+	eq(onTurned(60, 120, 79.5), "HwaMain", "under the deck top")
+	eq(onTurned(60, 120, 3), "HwaLower", "the lower dining")
+	eq(onTurned(145.5, 150, 3), "HwaLower", "inside the club's west wall")
+	eq(onTurned(60, 240.5, 23), nil, "off the plate's north edge")
+	eq(onTurned(120, 120, -11.5), nil, "in Moonlight's deck (raised with the frame)")
+end)
+
+test("turned and raised: the hall's world point at the identity is no longer the hall", function()
+	-- plan (60, 120, 23)'s identity world point lies far from the moved plate: off every Building area
+	eq(ProfileAreas.areaOf({ X = 60, Y = 23, Z = -120 }, turned, TURNED), nil, "the old place")
+end)
+
+test("turned and raised: the site's areas stay where they are, the street's top on the frame's deck bottom", function()
+	local zone, ground = SeoulShowPlan.Production.Spots.Zone, SeoulShowPlan.Root.z
+	local x, y = (zone.Min.x + zone.Max.x) / 2, (zone.Min.y + zone.Max.y) / 2
+	eq(ProfileAreas.areaOf({ X = x, Y = ground + zone.Min.z + 1, Z = -y }, turned, TURNED), "Stadium", "the bowl")
+	eq(ProfileAreas.areaOf({ X = 300, Y = -1997, Z = 400 }, turned, TURNED), "Street", "on the street")
+	eq(ProfileAreas.areaOf({ X = 120, Y = 695, Z = -120 }, turned, TURNED), "SkyGarden", "the garden's axis walk")
+	-- the deck's bottom raised by the frame's y0: the street reaches it
+	local top = TURNED.y0 + Plan.Z_DECK_BOT
+	eq(ProfileAreas.areaOf({ X = 5000, Y = top - 0.5, Z = 5000 }, turned, TURNED), "Street", "under the raised deck")
+	eq(ProfileAreas.areaOf({ X = 5000, Y = top + 0.5, Z = 5000 }, turned, TURNED), nil, "over it")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

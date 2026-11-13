@@ -128,9 +128,11 @@ local stars = Kit.Celeb and Kit.Celeb.Stars or nil
 local storeRules = StoreRules.new(Kit.Store)
 local R = ProfileRules.new(K, Catalogue, stars, Kit.Store.VipPass, Kit.Store)
 
-local clubMin, clubMax = Kit.clubBox()
-local umbraMin, umbraMax = Kit.umbraBox()
+-- the area boxes: the Building's as plate boxes on the building frame, the site's on Kit.world (ProfileAreas)
+local clubMin, clubMax = Kit.clubPlate()
+local umbraMin, umbraMax = Kit.umbraPlate()
 local boxes = ProfileAreas.boxes({
+	frame = Kit.Building,
 	world = Kit.world,
 	club = { min = clubMin, max = clubMax },
 	umbra = { min = umbraMin, max = umbraMax },
@@ -830,6 +832,7 @@ ProfileAreaRun.start({
 	K = K,
 	states = states,
 	boxes = boxes,
+	frame = Kit.Building,
 	Areas = ProfileAreas,
 	Rules = ProfileRules,
 	R = R,
