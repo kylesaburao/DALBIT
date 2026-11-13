@@ -445,11 +445,11 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		if v == nil then
 			v = MixPanelPieces.defaultValue(name) -- before the state gives one: the control's own default, never 0
 		end
-		if entry.kind == Kind.Knob and piece.mark ~= nil then
+		if entry.kind == Kind.Knob and piece.swing ~= nil then
 			local sweep = MixPanelClientConfig.Look.KnobSweepDegrees
 			local dial = piece.frame:FindFirstChild(PIECE_CHILD.Dial) :: Frame
-			local mark = piece.mark :: Frame
-			mark.Rotation = (v - HALF) * sweep
+			local swing = piece.swing :: Frame
+			swing.Rotation = (v - HALF) * sweep
 			dial.Rotation = 0
 			-- the ring lit off centre, the centre-click mark lit at centre (MixPanelInk.knob)
 			local knob = MixPanelInk.knob(name, v)

@@ -1,6 +1,6 @@
 --!strict
 -- MixPanelMake: makes each piece of the hall DJ panel once, by its laid out kind (MixPanelLayout's Entry): a knob (its glass
--- dial, ring, mark, centre-click mark and Secondary label), a fader (its rail, its glass cap ringed Lit and its centre mark),
+-- dial, ring, mark on its turning swing, centre-click mark and Secondary label), a fader (its rail, its glass cap ringed Lit and its centre mark),
 -- a meter's cells, a graphic (a lane in a track well, a hairline rule), a button (its ring inside its edge, HudChips.ring; a
 -- hot cue pad with MixPanelPads' inside, the DECKS disc with its note), a jog (MixPanelJog), a text row on its tone's tier
 -- (MixPanelMake.RowText) in its alignment, or a plate (the panel's glass; an overlay, the Opaque plate; the tab track's
@@ -45,6 +45,7 @@ export type Piece = {
 	frame: GuiObject,
 	ring: UIStroke?,
 	mark: Frame?,
+	swing: Frame?, -- a knob's clear dial-sized Frame that turns, carrying its mark about the dial's centre
 	handle: Frame?,
 	rail: Frame?,
 	label: TextLabel?,
@@ -97,7 +98,15 @@ local function makeKnob(entry: MixPanelLayout.Entry): Piece
 	mark.BackgroundColor3 = HudLook.color(Name.Led)
 	mark.BorderSizePixel = 0
 	mark.AnchorPoint = Vector2.new(HALF, 1)
-	mark.Parent = dial
+	-- a GuiObject turns about its own centre, so the mark rides a clear Frame the dial's size that turns about the dial's centre
+	local swing = Instance.new("Frame")
+	swing.AnchorPoint = Vector2.new(HALF, HALF)
+	swing.Position = UDim2.fromScale(HALF, HALF)
+	swing.Size = UDim2.fromScale(1, 1)
+	swing.BackgroundTransparency = CLEAR
+	swing.Active = false
+	swing.Parent = dial
+	mark.Parent = swing
 	-- the centre-click mark over the dial (an EQ or filter knob's; MixPanelInk.knob), shown by showValue
 	local click = Instance.new("Frame")
 	click.BackgroundColor3 = HudLook.color(Name.Led)
@@ -110,7 +119,7 @@ local function makeKnob(entry: MixPanelLayout.Entry): Piece
 	local label =
 		HudText.new("TextLabel", frame, { text = entry.text, size = HudText.Size.Label, role = HudText.Role.Secondary })
 	label.TextXAlignment = Enum.TextXAlignment.Center
-	return { frame = frame, ring = ring, mark = mark :: Frame, label = label, click = click }
+	return { frame = frame, ring = ring, mark = mark :: Frame, swing = swing, label = label, click = click }
 end
 
 local function makeFader(): Piece
