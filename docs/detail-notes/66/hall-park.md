@@ -78,7 +78,7 @@ gust-room's Kit value: `Kit.Room.GateClear` = `Plan.CLEAR_PRIMARY` (12), with `K
 | The plate and its faces | Everything in the plate; the stone kerb's face is the plate's edge, 2,000 to 2,002.5 | Nothing in the plate |
 | Stepped seating (21.8) | West face, x -88 to -68, and north face west of the corridor, x -68 to 76.6 (a stone cheek at plate x 144 to 144.6), z -126 to -106, with the north-west wrap; first risers at x -88 and z -126 | The paving and the courses butt the first risers and the cheek. Columns stay 6 clear (the nearest edge is 16.8 off the west riser) |
 | Their walking aisles | 6 wide, on the floor courses' lines | Courses 3 wide land on the risers on z 122.32 to -91.74 (west) and x -48.36 to 48.36 (north) |
-| The 2.0 round the plate | The first 2.0 of each bridge's deck in the bridge's own section (frame 2,030.8 to 2,031.6, boards to 2,032.0, plate x 186.7 to 199.5), and its guards in the bridge's section from a post on the plate out to the 2.0 line (centre lines plate x 186.9 and 199.3, rails' inner faces 187.1 and 199.1); the balustrade and lean-rail opening, 12 clear, both ends | The paving, carried to the plate's edge on the south, the east and the north east of x 76.6, and the 16 courses that land on gust-room's kerb there. The bridges and the gallery start 2.0 off |
+| The 2.0 round the plate | The first 2.0 of each bridge's deck in the bridge's own section (frame 2,030.8 to 2,031.6, boards to 2,032.0, plate x 186.7 to 199.5), and its guards in the bridge's section from a post on the plate out to the 2.0 line (centre lines plate x 186.9 and 199.3, rails' inner faces 187.1 and 199.1); the balustrade and lean-rail opening, 12 clear, both ends | The paving, carried to the plate's edge on the south, the east and the north east of x 76.6, and the 16 courses that land on gust-room's kerb there, each stopping `Kit.Detail.COPLANAR_SET` (0.02) short of the kerb's face. The bridges and the gallery start 2.0 off |
 | Ceiling | The upper band behind the trimmers | Every accepted piece stays; the new beams end on the trimmers' centre lines, 4 off the plate |
 | Light | No light sources on the wall | Nothing aimed at the wall |
 | Park entry (21.10) | No doorway from the park into MOONLIGHT | The park is reached by the lift, the stair and the four chamfer doorways |
@@ -151,7 +151,9 @@ overlap except at a designed join, the corner stone: a piece lies beside another
 
 **What a course lands on** (166 ends): a crossing stone (83), the kerb border (31), a column's stone (21),
 gust-room's riser (14) or kerb (16), the tower's stone (1). North and south of the building the courses run on
-under the trimmer to gust-room's kerb or riser. The pond's rim is also a landing. A length that would
+under the trimmer to gust-room's kerb or riser. The 16 that land on gust-room's kerb stop
+`Kit.Detail.COPLANAR_SET` (0.02) short of its face, the depth gust-room's kerb joints stand proud, so a joint on
+a course's line clears the course's end; the build reads that Kit key (`K.MOON_KERB_SET` in the table). The pond's rim is also a landing. A length that would
 end anywhere else, near a door court or under a beam's free end, is not laid (10 such lengths), so some beams near
 the corners have no course under them. No course touches a door court.
 
@@ -360,7 +362,7 @@ Run by the generator over every piece against every near piece of this table and
 the six cut rows out), through a grid index, boxes by separating axes and upright cylinders as cylinders. The
 generator is a scratch script, not in the repo; the embedded table is its output and the thing to check against.
 
-- **Solids of different finishes overlapping:** none outside the accepted list (1,877 near pairs tested).
+- **Solids of different finishes overlapping:** none outside the accepted list (2,007 near pairs tested).
 - **The accepted list, each with its reason:** (1) a column runs to the roof slab through the ceiling over it:
   16 studs of each of 8 accepted beams, 37 accepted rafter crossings, 16 accepted glow strips and the 8 cross-beam
   crossings are hidden inside the bands. (2) The brass rings and oak collars are discs proud of the shaft, as
@@ -372,7 +374,7 @@ generator is a scratch script, not in the repo; the embedded table is its output
   pass through the accepted beams (32) and rafters (5) they cross (`checks.sameOakContacts`).
 - **Same-way coplanar faces of different finishes:** none. Faces against the slab, the floor or the roof slab are
   not seen and not counted.
-- **The floor's joins (21.28):** no two floor pieces overlap except at a designed join (827 near pairs of paving,
+- **The floor's joins (21.28):** no two floor pieces overlap except at a designed join (1,068 near pairs of paving,
   stone and field pieces tested, 0 other overlaps): the 13 paving slabs meet edge to edge and the door courts lie
   on the paving. The designed join is the corner stone: each of the 8 sits on the paving and takes, in the same
   stone, the ends that meet in it (8 border ends, 8 court corners, 16 kerb-fill ends); those ends touch each other
@@ -380,6 +382,10 @@ generator is a scratch script, not in the repo; the embedded table is its output
   (section 3's count); 22 crossing stones and 7 column stones take the crossings; 10 lengths that would have ended
   loose are not laid. Each border stops its own width short of the corner, where the door court's end crosses it. Each of the
   facade's 50 kerb lengths has its fill, 0.02 short of the kerb's face.
+- **Pieces that meet, meet exactly:** every upright piece is written from edges rounded to 4 decimals (centre =
+  their mean, to 5 decimals; size = their difference), so two pieces given one edge share it to the last digit:
+  2,204 meeting faces in the table, none off by a rounding. This covers the column bands, rings and collars, the
+  courses and crossing stones, the guards, rails and posts, and the floor pieces.
 - **The plate, its 2.0 and gust-room's steps:** nothing in the plate or the steps; in the 2.0 only 4 paving slabs
   and the courses that land on gust-room's kerb, by the agreement in section 1.
 - **The promenade and the doorways' lanes:** no piece, plant or column in either.
