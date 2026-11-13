@@ -105,14 +105,38 @@ UpdraftRules.NUMBERS = {
 }
 UpdraftRules.PIECE = { "a0", "a1", "o0", "o1", "top" }
 
+-- The corridor ends' opening (room = Kit.Room, answer 21.19), which exists only while the room's walls do
+-- (room.Built): a telescope whose x is inside room.Gate is not built, and a lean rail's east end stops at
+-- room.LeanRailEnd. With room.Built false there is no opening: nothing is inside the gate and the rails are the
+-- plan's. The two helpers are pure, for a builder to share.
+function UpdraftRules.inGate(room: PlanData, x: number): boolean
+	return room.Built and room.Gate[1] <= x and x <= room.Gate[2]
+end
+
+-- Plan.LEAN_RAILS ({ x0, y0, x1, y1 }) with each east end (x1) clamped to room.LeanRailEnd; a rail starting at or
+-- east of it lies wholly in the opening and is left out. With room.Built false, Plan.LEAN_RAILS itself.
+function UpdraftRules.leanRails(plan: PlanData, room: PlanData): { { number } }
+	if not room.Built then
+		return plan.LEAN_RAILS
+	end
+	local rails: { { number } } = {}
+	for _, r in plan.LEAN_RAILS do
+		if r[1] >= room.LeanRailEnd then
+			continue
+		end
+		table.insert(rails, { r[1], r[2], math.min(r[3], room.LeanRailEnd), r[4] })
+	end
+	return rails
+end
+
 -- The furniture standing by the fall edges, as plan boxes { owner, x0, y0, x1, y1, top (plan z) }: plan = Plan,
--- detail = Kit.Detail, sky = SkyGardenPlan.
---   The portal's telescopes (Plan.TELESCOPES, Service.telescope): the PEDESTAL_W base and the barrel tilted
+-- detail = Kit.Detail, sky = SkyGardenPlan, room = Kit.Room.
+--   The portal's telescopes (Plan.TELESCOPES, Service.telescope; none inside room.Gate while room.Built): the PEDESTAL_W base and the barrel tilted
 --   TELESCOPE_TILT up along y toward the nearer end, its eyepiece behind; its top the barrel's raised end.
 --   The portal's loungers (Plan.LOUNGER_X across Plan.LOUNGER_ROWS, LOUNGER_HALF either side), LOUNGER_BACK_H high.
 --   The Sky Garden's telescopes (SG.SCOPES, SkyGarden.observatory): the base and the tube along SG.AIM with its
 --   eyepiece and objective, on the deck; and its tower plates (SG.PLATES), the panel's width along y.
-function UpdraftRules.pieces(plan: PlanData, detail: PlanData, sky: PlanData): { Box }
+function UpdraftRules.pieces(plan: PlanData, detail: PlanData, sky: PlanData, room: PlanData): { Box }
 	local list: { Box } = {}
 	local function add(owner: string, xs: { number }, ys: { number }, pad: number, top: number)
 		table.insert(list, {
@@ -129,6 +153,9 @@ function UpdraftRules.pieces(plan: PlanData, detail: PlanData, sky: PlanData): {
 	local base = plan.PEDESTAL_W / 2
 	for _, t in plan.TELESCOPES do
 		local x: number, y: number = t[1], t[2]
+		if UpdraftRules.inGate(room, x) then
+			continue
+		end
 		local out = if y < plan.PLATE / 2 then -1 else 1
 		local front = y + out * math.cos(tilt) * (a + detail.DIFFUSER_T)
 		local back = y - out * math.cos(tilt) * (a + detail.EYEPIECE_L)
@@ -173,7 +200,8 @@ function UpdraftRules.pieces(plan: PlanData, detail: PlanData, sky: PlanData): {
 	return list
 end
 
--- The fall edges, from the plans: plan = Plan, detail = Kit.Detail, sky = SkyGardenPlan, K = Kit.Updraft.
+-- The fall edges, from the plans: plan = Plan, detail = Kit.Detail, sky = SkyGardenPlan, K = Kit.Updraft,
+-- room = Kit.Room.
 --   The main floor's portal ends (Systems.Portal's two Facade.portalEnd): the glass balustrade on its shoe
 --   BALUSTRADE_INSET in from the plate edge, between the portal's glass lines (INT_X, PORTAL_X1), on the main floor,
 --   open up to the soffit; the lean rail (Plan.LEAN_RAILS) on its inside.
@@ -182,8 +210,9 @@ end
 --   observation deck; on a side the deck (SG.DECK) reaches, the deck's span along it is a step DECK.rise up.
 -- Each edge takes the pieces (UpdraftRules.pieces) of its owner that stand in its sweep: from its guard's outer face
 -- in to a body's half past its set-down row, along its span and BandSide past it.
-function UpdraftRules.edges(plan: PlanData, detail: PlanData, sky: PlanData, K: Tuning): { Edge }
+function UpdraftRules.edges(plan: PlanData, detail: PlanData, sky: PlanData, K: Tuning, room: PlanData): { Edge }
 	local list: { Edge } = {}
+	local rails = UpdraftRules.leanRails(plan, room)
 	local tol = detail.JOINT -- plan values meet within the kit's joint tolerance
 	local shoeHalf = detail.SHOE_D / 2
 	local outer = math.max(detail.SHOE_D, detail.GLASS_T) / 2
@@ -191,7 +220,7 @@ function UpdraftRules.edges(plan: PlanData, detail: PlanData, sky: PlanData, K: 
 		local edgeY: number, inward: number = e[2], e[3]
 		local line = edgeY + inward * plan.BALUSTRADE_INSET
 		local inner = shoeHalf
-		for _, r in plan.LEAN_RAILS do
+		for _, r in rails do
 			if r[2] - tol <= line and line <= r[4] + tol then
 				inner = math.max(inner, line - r[2], r[4] - line)
 			end
@@ -256,7 +285,7 @@ function UpdraftRules.edges(plan: PlanData, detail: PlanData, sky: PlanData, K: 
 			pieces = {},
 		})
 	end
-	local pieces = UpdraftRules.pieces(plan, detail, sky)
+	local pieces = UpdraftRules.pieces(plan, detail, sky, room)
 	for _, e in list do
 		for _, p in pieces do
 			if p.owner ~= e.owner then
