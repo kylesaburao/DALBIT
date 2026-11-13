@@ -487,7 +487,7 @@ segment).
   `# page P of M (<total> place rows)`, both counted from the place itself, which holds rows the disk doesn't map: run pages
   1 to that M (a page past it returns no rows), each as one `execute_luau` return value, and save them one after another (a studio-reader has no Write tool, so use a
   Sonnet general-purpose helper). Never HttpService or any network call from the place (never change `HttpEnabled`).
-- **`compare`** takes one or more place TSV files, joined as one set (the pages, in any order), and prints one line per full name that disagrees, sorted by kind then name, then one `probe folder <dir>`
+- **`compare`** takes one or more place TSV files, joined as one set (the pages, in any order; exit 3 when the joined rows don't reach the `# <total> rows` the pages declare), and prints one line per full name that disagrees, sorted by kind then name, then one `probe folder <dir>`
   line per folder holding a differing or missing script's file (the folders the probe-file remedy adds a file to),
   then the verdict, `sizes: all N match` or `sizes: K differ of N (a differ, b missing, c duplicate, d unmapped)`:
 
