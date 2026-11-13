@@ -1,11 +1,13 @@
 -- Offline tests for the frame a body's clearance box stands square to (NpcCast.turnWith, the rule under turnAt, bodyBox
 -- and clear): the Building's frame on its floors, unturned elsewhere, and exactly unturned at the identity frame. A
 -- room check against a wall turned by a frame gives the verdict the same check gives against the unturned wall at the
--- identity frame. And Kit.Npc.StandFrame (the real Kit) covers the Building's floors alone. Kit comes in as source text
+-- identity frame. NpcSense.probe's swept box is bodyBox's: turned by the frame on the Building's floors over its plate,
+-- exactly unturned elsewhere (probe run over stand-ins for the Roblox API, set in each module's environment for the run).
+-- And Kit.Npc.StandFrame (the real Kit) covers the Building's floors alone. Kit comes in as source text
 -- with the stubs' host (kitload.luau loads it). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/npc/tests/castturn.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below
--- are the tests' own (not Kit's), apart from the last test's, which reads Kit. The box is turned as bodyBox turns it, CFrame.new(middle) *
+-- are the tests' own (not Kit's), apart from the Kit.Npc.StandFrame test's, which reads Kit. The box is turned as bodyBox turns it, CFrame.new(middle) *
 -- CFrame.Angles(0, turn, 0), whose X axis is world (cos turn, 0, -sin turn) and Z axis (sin turn, 0, cos turn) (a turn
 -- about +Y); the wall stands on the frame through BuildingFrame's own conversions, so a wrong sign or a missing turn
 -- shows.
@@ -15,6 +17,9 @@ local KitLoad = require("./kitload")
 local Kit = KitLoad.load(kitSrc, stubsHostSrc, require("../../build/Plan"))
 local BuildingFrame = require("../../build/BuildingFrame")
 local NpcCast = require("../NpcCast")
+local NpcSense = require("../NpcSense")
+local CastFilter = require("../CastFilter")
+local FrameLazy = require("../FrameLazy")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -177,6 +182,153 @@ test("Kit.Npc.StandFrame: the building frame over the Building's floors alone, t
 	end
 	eq(sf.Plate[1] < sf.Plate[3] and sf.Plate[2] < sf.Plate[4], true, "StandFrame.Plate is a box")
 end)
+
+-- ---------------------------------------------------------------- NpcSense.probe's box
+-- the probe's swept column is bodyBox's box: probe runs as it is over stand-ins for Roblox's Vector3, CFrame (a box's
+-- middle and its turn about +Y, Angles only about +Y), the Workspace's Blockcast (which keeps the box it is handed and
+-- hits nothing), the cast filter's services and FrameLazy's require (the offline BuildingFrame), each set in its
+-- module's environment for the run and put back after
+local V = {}
+V.__index = V
+local function v3(x: number, y: number, z: number)
+	return setmetatable({ X = x, Y = y, Z = z }, V)
+end
+V.__add = function(a, b)
+	return v3(a.X + b.X, a.Y + b.Y, a.Z + b.Z)
+end
+V.__mul = function(a, k)
+	return v3(a.X * k, a.Y * k, a.Z * k)
+end
+local BOX = {}
+BOX.__mul = function(a, b)
+	return setmetatable({ at = a.at, turn = a.turn + b.turn, isTurned = true }, BOX)
+end
+local CFRAME = {
+	new = function(p)
+		return setmetatable({ at = p, turn = 0, isTurned = false }, BOX)
+	end,
+	Angles = function(rx: number, ry: number, rz: number)
+		assert(rx == 0 and rz == 0, "a turn about +Y alone")
+		return setmetatable({ at = v3(0, 0, 0), turn = ry, isTurned = true }, BOX)
+	end,
+}
+local FRAME_MODULE = {} -- the building frame module's place, as FrameLazy names it
+local SERVICES = {
+	Players = {
+		GetPlayers = function()
+			return {}
+		end,
+	},
+	ServerStorage = { DalbitBuild = { BuildingFrame = FRAME_MODULE } },
+}
+local GAME = {
+	GetService = function(_, name: string)
+		return assert(SERVICES[name], name)
+	end,
+}
+local cast = {}
+local WORKSPACE = {
+	Blockcast = function(_, cf, size, dir)
+		cast.cf, cast.size, cast.dir = cf, size, dir
+		return nil
+	end,
+	FindFirstChild = function()
+		return nil
+	end,
+}
+local STUBS = {
+	{
+		f = NpcSense.probe,
+		Vector3 = { new = v3 },
+		CFrame = CFRAME,
+	},
+	{ f = NpcCast.bodyBox, Vector3 = { new = v3 }, CFrame = CFRAME, workspace = WORKSPACE },
+	{
+		f = CastFilter.rayParams,
+		game = GAME,
+		workspace = WORKSPACE,
+		RaycastParams = {
+			new = function()
+				return {}
+			end,
+		},
+		Enum = { RaycastFilterType = { Exclude = "Exclude" } },
+	},
+	{
+		f = FrameLazy.get,
+		game = GAME,
+		require = function(m)
+			assert(m == FRAME_MODULE, "FrameLazy requires the building frame's module")
+			return BuildingFrame
+		end,
+	},
+}
+-- probe's cast from floor point p on cfg, past the stand-ins: the box Blockcast was handed
+local HEIGHT, STEP = 5, 1 -- the tests' body: AgentHeight and StandStep
+local M = { ProbeWidth = 1.5, Probe = 6 }
+local function probeBox(p: NpcCast.Point, sf: NpcCast.StandFrame?)
+	local cfg: { [string]: any } = { AgentHeight = HEIGHT, StandStep = STEP, StandFrame = sf, FloorExclude = {} }
+	local saved = {}
+	for i, stub in STUBS do
+		local env = getfenv(stub.f)
+		saved[i] = {}
+		for k, v in stub do
+			if k ~= "f" then
+				saved[i][k] = rawget(env, k)
+				env[k] = v
+			end
+		end
+	end
+	table.clear(cast)
+	local ok, err = pcall(NpcSense.probe, v3(p.X, p.Y, p.Z), v3(1, 0, 0), cfg, M)
+	for i, stub in STUBS do
+		local env = getfenv(stub.f)
+		for k in stub do
+			if k ~= "f" then
+				env[k] = saved[i][k]
+			end
+		end
+	end
+	assert(ok, tostring(err))
+	assert(cast.cf ~= nil, "probe cast no box")
+	return cast.cf
+end
+-- the box's middle over floor point p: StandStep over the floor to AgentHeight
+local function middleOf(box, p: NpcCast.Point)
+	near(box.at.X, p.X, "the box's middle x")
+	near(box.at.Y, p.Y + STEP + (HEIGHT - STEP) / 2, "the box's middle height")
+	near(box.at.Z, p.Z, "the box's middle z")
+end
+
+test("probe: on the Building's floors over its plate the swept box turns by the frame's yaw (bodyBox's)", function()
+	local sf = standFrame(TURNED)
+	for _, q in { { PLATE / 2, PLATE / 2, FLOORS[1] }, { 1, PLATE - 1, FLOORS[2] } } do
+		local p = at(TURNED, q[1], q[2], q[3])
+		local box = probeBox(p, sf)
+		eq(box.isTurned, true, "the box turned at plate " .. q[1] .. ", " .. q[2])
+		near(box.turn, BuildingFrame.yawRadians(TURNED), "the turn at plate " .. q[1] .. ", " .. q[2])
+		middleOf(box, p)
+	end
+end)
+
+test(
+	"probe: off the plate, outside the floors' band, with no StandFrame or at the identity the box stands unturned",
+	function()
+		local sf = standFrame(TURNED)
+		local cases = {
+			{ at(TURNED, -1, PLATE / 2, FLOORS[1]), sf, "west of the plate" },
+			{ at(TURNED, PLATE / 2, PLATE / 2, FLOORS[1] - BAND - 1), sf, "below the band (the street)" },
+			{ at(TURNED, PLATE / 2, PLATE / 2, FLOORS[1]), nil, "no StandFrame" },
+			{ at(IDENTITY, PLATE / 2, PLATE / 2, FLOORS[1]), standFrame(IDENTITY), "the identity frame" },
+		}
+		for _, c in cases do
+			local box = probeBox(c[1], c[2])
+			eq(box.isTurned, false, c[3] .. ": CFrame.new(middle), no Angles")
+			eq(box.turn, 0, c[3] .. ": the turn")
+			middleOf(box, c[1])
+		end
+	end
+)
 
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))

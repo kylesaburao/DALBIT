@@ -16,7 +16,7 @@
 --   NpcSense.crowdAt(M, p) -> string?    -- the first crowd zone holding world point p (NpcManners.inZone), p taken
 --                                        -- into each plate box's frame once (BuildingFrame.toPlate)
 --   NpcSense.probe(feet, dir, cfg, M)    -- the free distance from feet along dir (flat, unit) to the first solid
---                                        -- within Probe, past bodies; nil when none
+--                                        -- within Probe, past bodies, its box NpcCast.bodyBox's; nil when none
 --   NpcSense.clearLine(a, b, cfg, M)     -- whether a body's straight way from feet a to b is clear at Low over them
 --   NpcSense.feetOf(npc)                 -- the walker's feet (its floor point)
 --
@@ -287,12 +287,13 @@ function NpcSense.crowdAt(M: Manners, p: Vector3): string?
 end
 
 -- the free distance from feet (a body's floor point) along dir (flat, unit) to the first solid within Probe, past
--- bodies: a column ProbeWidth across, from StandStep over the feet to AgentHeight, swept sideways, so the low furniture
--- a body's middle passes over (table tops, the hall's vase plinths, benches) counts as well as walls; nil when none
+-- bodies: a column ProbeWidth across, from StandStep over the feet to AgentHeight (NpcCast.bodyBox's box, square to the
+-- frame the feet stand on), swept sideways, so the low furniture a body's middle passes over (table tops, the hall's
+-- vase plinths, benches) counts as well as walls; nil when none
 function NpcSense.probe(feet: Vector3, dir: Vector3, cfg: Cfg, M: Manners): number?
 	local h = cfg.AgentHeight - cfg.StandStep
-	local cf = CFrame.new(feet + Vector3.new(0, cfg.StandStep + h / 2, 0))
-	local hit = NpcCast.castBlock(cf, Vector3.new(M.ProbeWidth, h, M.ProbeWidth), dir * M.Probe, cfg)
+	local box = NpcCast.bodyBox(feet, cfg)
+	local hit = NpcCast.castBlock(box, Vector3.new(M.ProbeWidth, h, M.ProbeWidth), dir * M.Probe, cfg)
 	return if hit ~= nil then (flat(hit.Position) - flat(feet)).Magnitude else nil
 end
 
