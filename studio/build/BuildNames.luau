@@ -75,12 +75,15 @@ export type BuildNames = {
 		OpenVolume: string,
 		OpenReach: string,
 		-- a zone reference: an ObjectValue ZonePrefix .. zone, with its Floor (a Floors value), whether it is its
-		-- floor's Rest, its rooms (Rect attributes RoomPrefix .. i) and, for a muffled zone, a Filter child
+		-- floor's Rest, its rooms (room i: RoomPrefix .. i, a CFrame on the Building's frame at its footprint's centre
+		-- with its axes, and RoomSizePrefix .. i, a Vector3 of its width along X and depth along Z, Y 0 since a room's
+		-- height is not tested) and, for a muffled zone, a Filter child
 		ZonePrefix: string,
 		Floor: string,
 		Floors: { Main: string, Lower: string },
 		Rest: string,
 		RoomPrefix: string,
+		RoomSizePrefix: string,
 		Filter: string,
 		-- a door reference: an ObjectValue DoorPrefix .. name, with the zone of the room the door opens onto (DoorRoom)
 		-- and its opening's centre (At)
@@ -156,17 +159,18 @@ export type BuildNames = {
 		Door: string,
 		VipDance: string,
 		DjLight: string,
-		-- the moving heads: the Heads folder, each head's Pan model holding its Tilt model, and a head's VIP sweep
-		-- (VipLo, VipHi)
+		-- the moving heads: the Heads folder, each head's Pan model holding its Tilt model, and a head's VIP sweep: the
+		-- box's centre and axes (VipBox, a CFrame on the Building's frame) and its size along them (VipSize)
 		Heads: string,
 		Pan: string,
 		Tilt: string,
-		VipLo: string,
-		VipHi: string,
-		-- the rig script's world values: the dance pit's box (PitMin, PitMax, world corners) and the lasers' lowest
-		-- world height (LaserMinY)
-		PitMin: string,
-		PitMax: string,
+		VipBox: string,
+		VipSize: string,
+		-- the rig script's world values: the dance pit's box (PitBox, its centre and axes as a CFrame on the Building's
+		-- frame, and PitSize, its size along them; its floor at the box's bottom) and the lasers' lowest world height
+		-- (LaserMinY)
+		PitBox: string,
+		PitSize: string,
 		LaserMinY: string,
 		-- a fixture's lens, its beam's Origin and End attachments and the beam's Core and Glow
 		Lens: string,
@@ -322,6 +326,7 @@ local BuildNames: BuildNames = table.freeze({
 		Floors = table.freeze({ Main = "Main", Lower = "Lower" }),
 		Rest = "Rest",
 		RoomPrefix = "Room",
+		RoomSizePrefix = "RoomSize",
 		Filter = "Filter",
 		DoorPrefix = "Door_",
 		DoorRoom = "Room",
@@ -373,10 +378,10 @@ local BuildNames: BuildNames = table.freeze({
 		Heads = "Heads",
 		Pan = "Pan",
 		Tilt = "Tilt",
-		VipLo = "VipLo",
-		VipHi = "VipHi",
-		PitMin = "PitMin",
-		PitMax = "PitMax",
+		VipBox = "VipBox",
+		VipSize = "VipSize",
+		PitBox = "PitBox",
+		PitSize = "PitSize",
 		LaserMinY = "LaserMinY",
 		Lens = "Lens",
 		Origin = "Origin",
