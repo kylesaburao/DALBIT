@@ -153,7 +153,7 @@ end
 
 -- Mega-deck between z0 and z1 with body blocks {name, rect, zTop?} (zTop overrides z1, e.g.
 -- under a recess) and an edge band on each edge {name, axis, c, a0, a1, outward, corners?}; an empty
--- edge list builds the bodies alone (the Building's decks, clad by Build/Room). The caller sets the
+-- edge list builds the bodies alone (the Building's decks with Kit.Room.Built, clad by Build/Room). The caller sets the
 -- bodies back RECESS from any banded face.
 function Structure.deck(folder: Instance, name: string, bodies: { Body }, z0: number, z1: number, edges: { Edge })
 	local m, flush = Kit.chunk(name)
