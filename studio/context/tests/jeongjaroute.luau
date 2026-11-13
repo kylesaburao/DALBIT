@@ -92,20 +92,26 @@ test("the route runs from the page's pickup to the stand on the plinth, as the p
 	end
 end)
 
-test("navmesh to the pool landing, scripted from the first stone on: each stone's centre in order, then the plinth", function()
-	assert(inside(route[first - 1].x, route[first - 1].y, Park.POOL.landing), "the last walked point is on the landing")
-	for i, p in route do
-		eq(p.walk, i < first, p.name .. "'s walk")
+test(
+	"navmesh to the pool landing, scripted from the first stone on: each stone's centre in order, then the plinth",
+	function()
+		assert(
+			inside(route[first - 1].x, route[first - 1].y, Park.POOL.landing),
+			"the last walked point is on the landing"
+		)
+		for i, p in route do
+			eq(p.walk, i < first, p.name .. "'s walk")
+		end
+		for k, st in Park.STONES do
+			local p = route[first + k - 1]
+			near(p.x, st.c.x, p.name .. " x")
+			near(p.y, st.c.y, p.name .. " y")
+		end
+		for i = first + #Park.STONES, last do
+			assert(inside(route[i].x, route[i].y, plinth), route[i].name .. " is on the plinth")
+		end
 	end
-	for k, st in Park.STONES do
-		local p = route[first + k - 1]
-		near(p.x, st.c.x, p.name .. " x")
-		near(p.y, st.c.y, p.name .. " y")
-	end
-	for i = first + #Park.STONES, last do
-		assert(inside(route[i].x, route[i].y, plinth), route[i].name .. " is on the plinth")
-	end
-end)
+)
 
 test("the legs in: navmesh then scripted, each to the next point", function()
 	local legs = JeongjaRoute.legs(route)
@@ -160,22 +166,29 @@ end)
 
 -- catches a walk back planned through the pool: the attendant's way from the table to its post is the route reversed,
 -- the stones stepped and only the dry legs walked, ending at the post
-test("the walk back to the post follows the route: the stones stepped back to the landing, then walked to the post", function()
-	local out, hops = JeongjaRoute.path(route, Park, cushion, post)
-	assert(out and hops, "a way back")
-	eq(#out, last + 1, "every route point back to the pickup nearest the post, then the post")
-	for i, p in route do
-		local k = last + 1 - i
-		near(out[k].x, p.x, p.name .. " back")
-		near(out[k].y, p.y, p.name .. " back")
-		-- the leg back into route[i] is the leg in out of it, so route[i + 1]'s (the stand's own from to)
-		eq(hops[k] == true, not route[math.min(i + 1, last)].walk, p.name .. ": a hop back when its leg is scripted")
+test(
+	"the walk back to the post follows the route: the stones stepped back to the landing, then walked to the post",
+	function()
+		local out, hops = JeongjaRoute.path(route, Park, cushion, post)
+		assert(out and hops, "a way back")
+		eq(#out, last + 1, "every route point back to the pickup nearest the post, then the post")
+		for i, p in route do
+			local k = last + 1 - i
+			near(out[k].x, p.x, p.name .. " back")
+			near(out[k].y, p.y, p.name .. " back")
+			-- the leg back into route[i] is the leg in out of it, so route[i + 1]'s (the stand's own from to)
+			eq(
+				hops[k] == true,
+				not route[math.min(i + 1, last)].walk,
+				p.name .. ": a hop back when its leg is scripted"
+			)
+		end
+		eq(out[#out].x, post.x, "ends at the post")
+		eq(out[#out].y, post.y, "ends at the post")
+		eq(hops[#out], nil, "the post walked to from the pickup")
+		eq(hops[last + 1 - (first - 1)], true, "the pool landing stepped onto from the first stone")
 	end
-	eq(out[#out].x, post.x, "ends at the post")
-	eq(out[#out].y, post.y, "ends at the post")
-	eq(hops[#out], nil, "the post walked to from the pickup")
-	eq(hops[last + 1 - (first - 1)], true, "the pool landing stepped onto from the first stone")
-end)
+)
 
 -- catches a tray walked through the water: every walked leg of the way in and back stays out of the pool's rect, and
 -- every point on the water is on a stone

@@ -18,12 +18,12 @@
 --   StaffSites.floorAt(sites, x, y, z, levels, frames) -> string? -- where a world point is: a site's key inside its
 --                                    -- box, else the floor of levels (Kit.Npc.FloorLevels or a subset: world heights)
 --                                    -- nearest its height (HouseRules.floorAt)
---   StaffSites.barMove(floor, lane, toFloor, toLane) -> boolean -- whether a bar ticket (made in lane for floor, nil
---                                    -- the main floor) may move to a place on toFloor whose bar lane is toLane (nil:
---                                    -- no bar's): its bartender carries it and never rides a lift, so it moves only on
---                                    -- its own floor or site (no move between the park and the restaurant) and never
---                                    -- into another bar's lane; a move inside the restaurant from a bar's place to a
---                                    -- table with no bar (a grill table) stays allowed
+--   StaffSites.mayMove(sites, floor, toFloor) -> boolean -- whether a ticket for floor (a floor's or a site's key; nil
+--                                    -- the main floor) may move to a table on toFloor: never across a site's edge (from
+--                                    -- a site to anywhere else, or into one), since no lift or walk joins a site to the
+--                                    -- house and a stuck carry sets its taker onto the table; every move between the
+--                                    -- house's own floors (a bar's place to a grill table, the cart to 150) is left as
+--                                    -- it was
 -- Values: none of its own; the site keys are Kit.Npc's, the page's points the page's.
 -- Mirror of studio/npc/StaffSites.luau in the project folder.
 local HouseRules = require("./HouseRules")
@@ -125,8 +125,18 @@ function StaffSites.floorAt(
 	return HouseRules.floorAt(y, levels)
 end
 
-function StaffSites.barMove(floor: string?, lane: string, toFloor: string?, toLane: string?): boolean
-	return floor == toFloor and (toLane == nil or toLane == lane)
+-- whether key names one of sites
+local function isSite(sites: { Site }, key: string?): boolean
+	for _, site in sites do
+		if site.key == key then
+			return true
+		end
+	end
+	return false
+end
+
+function StaffSites.mayMove(sites: { Site }, floor: string?, toFloor: string?): boolean
+	return floor == toFloor or not (isSite(sites, floor) or isSite(sites, toFloor))
 end
 
 return table.freeze(StaffSites)

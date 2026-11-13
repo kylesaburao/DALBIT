@@ -195,11 +195,11 @@ end
 -- a player's ticket going to another table (FoodBus.move, brief 22 item 38): `classes` of it split off first (all of it
 -- when nil), then re-keyed to the seat's table as an order there would be (Food.orderAt), its Carry's walk to that
 -- table; a server already walking the tray turns for the new table. The moved ticket, or nil when it stays (none of
--- those classes, a plated tray for another floor, or a bar ticket its bartender could not carry there: off its floor or
--- site, or into another bar's lane, StaffSites.barMove; so nothing moves between the park and the restaurant)
+-- those classes, a plated tray for another floor, or a move across a staff site's edge, StaffSites.mayMove: nothing
+-- moves between the park and the restaurant, whoever would carry it; moves between the house's floors are as they were)
 local function move(t: any, classes: { string }?, key: any, seat: any, specPlace: any): any
 	local g, area, floor, rides, place = Food.orderAt(seat, specPlace)
-	if t.lane ~= Food.FOOD.Zone and not StaffSites.barMove(t.floor, t.lane, floor, Kitchen.lane(Food.FOOD, place)) then
+	if not StaffSites.mayMove(LifeGeo.SITES, t.floor, floor) then
 		return nil
 	end
 	local now = os.clock()
