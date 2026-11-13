@@ -38,7 +38,7 @@ here; `S` = `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblo
 | 4 | The user's "Seam along the crest": seams only on the beak-bridge rays, at every inward step of every tower's outline, never at every inner chain vertex or by a bend threshold. Each tower's seams take that tower's own joint finish, and a per-tower switch in its `Kit.SeoulTowers`/`SeoulTowerKit` entry turns them on or off (all three on). If the course-85 plate split doesn't close 0.608, the measured figure goes to the director | Shell creases, skin domain |
 | 5 | Skin in skin: neighbours in a course share an end plane; across courses the high plate's underside clears the low tops by `rise`; the skin lifts over tower-edge and beam tops at SKY GATE | skin |
 | 6 | One tower-edge node, the shipped variant (spine gap from the curves); every reader reads its output | tower_edge |
-| 7 | Rib ends cut against the real member solids, not plumb stand-ins | ribs |
+| 7 | Rib ends cut against the real member solids, not plumb stand-ins; an end draws back for its end fill only when that fill is laid (the parts stage places it against the reservation first), else it stays at its stop | ribs |
 | 8 | Resolve's loser order becomes a reservation order | ribs, nodes, cross |
 | 9 | Rib stations keep the settle candidate rule; the 2,141 station joints stay | ribframes |
 | 10 | (Withdrawn with the curb: it covered only fin-hole rims) | - |
