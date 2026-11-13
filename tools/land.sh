@@ -36,9 +36,9 @@
 #      (catch_up), a rebase onto it that reruns only what its new commits touch: nothing when they change only
 #      DOCS_ONLY files; step 3's suites (not the gate; a docs-only range has none) when they change other files but none
 #      of this branch's, with its Rust check only when they also touch tools/rs/; the gate and the baseline commit
-#      again, on a rebase without the landing's baseline commit, when they change the baseline that commit changed; any
-#      other shared file stops it. Then git push origin
-#      <branch>:main, a fast-forward or nothing (never forced); a rejected push repeats the fetch, the catch-up and the
+#      again, on a rebase without the landing's baseline commit, when they change the baseline that commit changed. A
+#      DOCS_ONLY file both changed reruns nothing (no check reads it); any other shared file stops it, and so does a
+#      conflicting rebase. Then git push origin <branch>:main, a fast-forward or nothing (never forced); a rejected push repeats the fetch, the catch-up and the
 #      push, up to PUSH_RETRIES retries. Once origin's main is the pushed sha, it deletes this worktree's own cargo
 #      target (OWN_TARGET, tools/rs/README.md "mtargets"); a dry run or a failed landing keeps it;
 #   5. a five-line summary: suites (and the Rust check), gate (for a docs-only range, DOCS_SUITES_LINE and
@@ -369,7 +369,9 @@ catch_up() {  # step 4, after a fetch: when origin's main moved past the caller'
   own_baseline_commit && mine=HEAD~1
   moved=$(git diff --name-only $tested $now | grep -v -E "$DOCS_ONLY")
   [[ -n $(git diff --name-only $tested $now -- $RUST_TOOLS) ]] && rust=1
-  shared=$(comm -12 <(git diff --name-only $tested $now | sort) <(git diff --name-only $tested $mine | sort))
+  # a shared DOCS_ONLY file is read by no check, so it only has to rebase cleanly
+  shared=$(comm -12 <(git diff --name-only $tested $now | sort) <(git diff --name-only $tested $mine | sort) |
+    grep -v -E "$DOCS_ONLY")
   [[ -z $shared ]] || { stop 4 "origin/main moved and changed this branch's ${shared%%$'\n'*}; rerun tools/land.sh $branch"; return 1 }
   if [[ $mine != HEAD ]] && ! git diff --quiet $tested $now -- $baseline; then
     redo=1
