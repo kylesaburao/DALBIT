@@ -7247,7 +7247,7 @@ Edges         UpdraftRules.edges, from Plan, Kit.Detail, SKY GATE's park
               court, and where the DECK reaches the guard its span a step
               DECK.rise up. With no park page the server warns and the park
               has no edges. Each edge carries its owner's pieces in its sweep
-              (UpdraftRules.pieces): the portal's telescopes (the loungers
+              (UpdraftRules.pieces): the portal's telescopes (its loungers
               stand clear of it); while Kit.Room.Built is on they take the
               walls' cut, with no telescope inside Kit.Room.Gate
               (UpdraftRules.inGate) and each lean rail ending at
