@@ -23,10 +23,11 @@ director.
 Show/* among them), Kit edits (new values live in DalbitMix's own config), SeoulShowPlan or numerics inputs without the
 director.
 
-**Worktrees** (session scratchpad `g4/`): `docs` (g4-stale, in land.sh's queue), `docs6` (g4-docs6, this file).
-No g4 branch is on origin. Safe to remove (landed or folded): g4-docs, -docs2, -fix, -land, -loud, -venue, -wire, -e1, -e2,
--hold, -onair, -showdeck, -venuevote, -e1eclipse, -e2line, -e2feed, -e3club, -e4rig, -docs3, -docs4, -guestset, -e5enable, and their worktrees vote,
-e1, e2, e2feed, e3, e4, guest, e5.
+**Worktrees and branches** (the old session's scratchpad, /private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/1055c968-e50e-4d66-9111-8524fb7efcf6/scratchpad/g4/,
+may be gone): no g4 branch is on origin and none holds unlanded work. Every g4-* branch is landed or folded and safe to
+remove (g4-docs to -docs7, -fix, -land, -loud, -venue, -wire, -e1, -e2, -hold, -onair, -showdeck, -venuevote,
+-e1eclipse, -e2line, -e2feed, -e3club, -e4rig, -guestset, -e5enable, -stale, -housereaders, -193predict), with their
+worktrees.
 
 **Decisions in force** (brief 61 items 146 to 148, 181, and the director): lights follow the deck carrying the bassline,
 switching on the incoming deck's next bar (MixShowDeck); HANMADANG first; at HANMADANG the NPC DJs stay on Set01 and only
@@ -60,7 +61,17 @@ deck's speed; dancers keep time with the deck's tempo. The club edits are listed
   dancers' cheer on the Crowd bus); da4ee974e G (item 192.2: GuestSetFlag, the club's guest-set attribute on the event
   folder; MixClubFeed, ECLIPSE's feed is event OR guest set, Mix.server finding the flag by name once at start; a guest
   arriving during a held turn waits; under the line hold Hina's aside spot is no held side, so both event B2B DJs get
-  Wait[1] and Wait[2]). E3, E4 and G each read ECLIPSE PROOFS SAME and GOLDEN SAME by hand.
+  Wait[1] and Wait[2]). E3, E4 and G each read ECLIPSE PROOFS SAME and GOLDEN SAME by hand. 3ccecb116 header lines after
+  g2's dead-path removal.
+- Item 193 (the DJ's controls answer locally; g2 owns the shared path: MixLocal, the server echo Ack_/Parked_, MixEngine's
+  state/pending/trackOf/changed, on main 64067dcf3): ba7b58d9a H (ClubShake, DanceBounce, DjScreens and DjGear follow
+  the deck on air through VenueMusic.song; PlayerOnAir.await waits for DalbitMix; ClubMusic.onAirOf warns once and
+  falls back to the house); 8cfb4066a P (item 193.5, the user: "Instant for the DJ": MixOnAir/MixOnAirLocal predict the
+  show deck from MixEngine's merged state while presses are pending, MixShowDeckFeed.seed, hand-back at pending 0 at the
+  earlier of the two switch times; LOAD's prepare at the press; DjOnAirChange: a held deck's same-key backward move flips
+  no DjOnAir in ClubLifeMusic and VenueStageMix; DjMixEnd still follows the real mix end, DjGear's only reader). Both read
+  ECLIPSE PROOFS SAME and GOLDEN SAME by hand. The user's other 193.5 answers: NPC dancers keep server timing (RTT + 0.2 s);
+  the cheer and TAKE stay server-side. The audit is g2's docs/detail-notes/61/dj-latency-audit.md ("ECLIPSE venue deck").
 
 **Play run at 6248c01d4 (MOONLIGHT, 2026-11-11; report scratchpad g4/playhan.md):** PASS presence, the call-up and carry
 to Set01's centre, the bass-swap switch (ShowAt on B's bar), +8% tempo (rig playhead within 1 ms, dancers x1.08), the carry
@@ -83,16 +94,36 @@ ended 135 s after LEAVE.
   DJ swap (DjSwaps) fires on the release's track change and its clock was frozen in the hold, so stand 2's DJ walks down
   at once and the incoming one sets off only then, leaving the stand empty for the walk.
 - The skip vote by stadium players only: not runnable live (one Play client); verified offline (6ca72ebfa).
-- ECLIPSE next: E6, one Play in TestPlace3 (checkout cdfaaee59, club built; Source-size check clean, 4 unmapped leftover
-  modules left in place by the director: DalbitClub.RaveRigLasers, StadiumBaseLasers, TowerShapes, DalbitSky.PanelWidth;
-  checklist scratchpad g4/e6-checklist.md). Not run (2026-11-12, a Sonnet playtest stopped before Play): the scripted
-  participant B (a mock Player table) can't reach the line, because MixVenue's playerOf is Players:GetPlayerByUserId and
-  hooks.may refuses a nil player (MixVenue.luau about 102-103 and 148-152, MixLine join about 257). Decision for the
-  director: (a) a Studio-only test change to playerOf and may in TestPlace3's MixVenue source, or (b) items 0 to 4, 7
-  and 8 as an A-only Play and items 5 and 6 (vote by presence, event night with B) another way. Paused by the usage cut
-  (the user: critical path only until the 11pm reset). g2 has removed the paths unreachable since E5 (g2-deadpaths).
-  g4-stale (two header lines after g2's removal) is queued in land.sh. ClubFront.beatOf (orphaned by g2's removal) goes
-  with g4's next club change.
+- **In flight: brief 66 answer 8, "Keep it in the building's frame"** (the director's priority, 2026-11-12;
+  docs/detail-notes/66/move-plan.md section 8's ECLIPSE show data row, about line 207, and section 10 item 8). ECLIPSE's
+  saved show data (EclipseManifest, PreparedNumerics) stays in the building's own frame; playback applies Kit.Building
+  through BuildingFrame (DalbitShared). No saved number changes. Split with gust-sky (agentId ac489864a5da2d422): its
+  implementer J converts the club runtime (ClubLifeGeo boxes and pit, ClubMin/Max, haze cells, lasers' rootZ as a venue
+  frame, ConePlaces, the pit/VIP stamp readers) on branch gust-sky-1b-j, with a "venue hands its frame in" API; g4 converts
+  prepared-show playback: EclipseManifest's fixture positions and yaws, its ShowTypes.Zone centre+halfExtents zones, the
+  ring ovals, vipReach's x/z spans and the PreparedNumerics consumers (points through the frame, the frame's yaw added to
+  yaws, zone tests with the query point carried into the building's frame). Accepted plan: (1) a read-only survey helper
+  (agentId ad40292a4b718b7d6, running at the hand-over; its report goes to the new g4) maps every playback read, hashed or
+  not, and whether unhashed seams suffice (the director prefers no hashed change, so no regeneration); (2) one Opus
+  implementer on J's sha (gust-sky sends it) puts the frame in at one seam (the venue frame handed into the show
+  session), with offline tests at a turned frame (yaw -30.928, y0 12: fixtures, aims and lights on the turned rig, zone
+  membership turned) and the identity byte-identical; (3) proofs by hand at today's place (ECLIPSE and rave golden SAME;
+  any hashed change goes through the director with --director and must regenerate byte-identical); (4) land.sh with the
+  folder check from the merge base, then send the head to b5 for step 3 (the test build and Play in TestPlace2, no
+  captures). Nothing written yet.
+- E6 (the two-client ECLIPSE Play, prep section 7 slice 4), held until after the 11pm usage reset; the director sends the
+  go. The director's decision: a Studio-only test seam injected into TestPlace3 for the run (never committed, removed and
+  checked gone after), so the scripted participant B (a mock Player table; today MixVenue's playerOf is
+  Players:GetPlayerByUserId and hooks.may refuses a nil player, MixVenue.luau about 102-103 and 148-152, MixLine join
+  about 257) reaches the line; the run also measures item 193 (the DJ's own response with no server delay, listeners
+  within the sync rule). Checklist (to rework for the seam and the latency measures):
+  /private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/1055c968-e50e-4d66-9111-8524fb7efcf6/scratchpad/g4/e6-checklist.md (may be gone; its items: go/no-go,
+  join and carry, Hina aside and silent, blends and the bass-swap switch with tempo, cheer, vote by presence, event night,
+  guest set, hand-back, console). TestPlace3's checkout was cdfaaee59 (club built; 4 unmapped leftover modules left in
+  place by the director). ClubFront.beatOf (orphaned by g2's dead-path removal) goes with g4's next club change.
+- Process: a hand-written process wait anchors its pgrep pattern and bracket-escapes a character so it can't match its
+  own shell, e.g. `pgrep -f '^sh .*(eclipse_proof[s]|rave_golde[n])\.sh|[/]cargo test -p seoul-facade[s]'`; each
+  worktree keeps its logs in its own folder (BUILDER.md, 0e21ef043).
 - The user's ECLIPSE answers (brief 61 items 190, 192.2): Hina steps aside to her spot beside the booth and animates only;
   the hand-over at once; event nights and guest sets pause the line (joinable), the player finishes the turn, the guest
   DJs wait at the booth's two waiting spots while Hina is at hers; moved onto the booth from a JOIN point and back; the
