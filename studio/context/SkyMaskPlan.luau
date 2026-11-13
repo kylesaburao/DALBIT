@@ -32,10 +32,12 @@
 --   SkyMaskPlan.Absent                    -- a root's stamp text when it is not in the Workspace
 --   SkyMaskPlan.stampOf(stamp) -> string?  a Stamp's text: Absent for a root not in the Workspace, else its stamp
 --                                          (nil for a present root with none)
---   SkyMaskPlan.settingsLine(cell, tile, quantum, encoding) -> string
---       "grid <cell> <tile> <quantum> rule <Rule> encoding <encoding>\n", encoding the tile encoder's version
---       (SkyMaskGrid.Encoding, passed in: this module can't require the sky modules in the place), so a stored mask
---       under another encoder reads stale and builds whole, as one under another Cell does
+--   SkyMaskPlan.settingsLine(settings) -> string
+--       "grid <cell> <tile> <quantum> rule <Rule> encoding <encoding> glass <reach> <windX> <windZ>\n" from Settings:
+--       the grid's cell, tile and quantum (WeatherConfig.Mask), the tile encoder's version (SkyMaskGrid.Encoding, passed
+--       in: this module can't require the sky modules in the place) and what the wet glass reads (Kit.Atmosphere.Rain
+--       .Drop.reach and Kit.windToward's world X and Z, so the bearing and the frame it turns through). A stored mask
+--       under any other value reads stale and builds whole, as one under another Cell does
 --   SkyMaskPlan.gridLine(h) -> string
 --       "origin <OriginX> <OriginZ> tiles <TilesX> <TilesZ> base <Base>\n": the Header's fields the walk decides
 --       (settingsLine has the rest)
@@ -114,6 +116,15 @@ export type Slicer = {
 	waited: number, -- seconds spent in yields
 }
 export type SliceStats = { maxSlice: number, maxPhase: Phase, peakBudget: number, yields: number, waited: number }
+export type Settings = {
+	cell: number,
+	tile: number,
+	quantum: number,
+	encoding: number,
+	reach: number,
+	windX: number,
+	windZ: number,
+}
 export type Frame = { plateX: number, plateY: number, siteX: number, siteY: number, yaw: number, y0: number }
 export type HeaderFields = {
 	OriginX: number,
@@ -284,9 +295,10 @@ function SkyMaskPlan.frameLine(f: Frame): string
 	return `frame {f.plateX} {f.plateY} {f.siteX} {f.siteY} {f.yaw} {f.y0}\n`
 end
 
-function SkyMaskPlan.settingsLine(cell: number, tile: number, quantum: number, encoding: number): string
-	return `grid {string.format(NUMBER, cell)} {tile} {string.format(NUMBER, quantum)} rule {SkyMaskPlan.Rule} `
-		.. `encoding {encoding}\n`
+function SkyMaskPlan.settingsLine(s: Settings): string
+	return `grid {string.format(NUMBER, s.cell)} {s.tile} {string.format(NUMBER, s.quantum)} rule {SkyMaskPlan.Rule} `
+		.. `encoding {s.encoding} glass {string.format(NUMBER, s.reach)} {string.format(NUMBER, s.windX)} `
+		.. `{string.format(NUMBER, s.windZ)}\n`
 end
 
 function SkyMaskPlan.gridLine(h: HeaderFields): string

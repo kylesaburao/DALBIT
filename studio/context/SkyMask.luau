@@ -181,7 +181,16 @@ local IDLE: Job = table.freeze({
 })
 
 local function settingsLine(): string
-	return SkyMaskPlan.settingsLine(Mask.Cell, Mask.Tile, Mask.Quantum, SkyMaskGrid.Encoding)
+	local wind: Vector3 = Kit.windToward()
+	return SkyMaskPlan.settingsLine({
+		cell = Mask.Cell,
+		tile = Mask.Tile,
+		quantum = Mask.Quantum,
+		encoding = SkyMaskGrid.Encoding,
+		reach = Kit.Atmosphere.Rain.Drop.reach,
+		windX = wind.X,
+		windZ = wind.Z,
+	})
 end
 
 function SkyMask.stamps(): { SkyMaskPlan.Stamp }
@@ -346,6 +355,8 @@ local function caster(
 	return function(x: number, z: number): number?
 		local y = top
 		local last: number? = nil
+		-- one cell's casts run between two steps: MAX_CASTS at most, each a short engine call (estimated tens of µs),
+		-- so a ms or two in the worst column
 		for _ = 1, MAX_CASTS do
 			counter.rays += 1
 			local hit = workspace:Raycast(Vector3.new(x, y, z), Vector3.new(0, base - y, 0), params)
@@ -369,12 +380,47 @@ local function caster(
 	end
 end
 
+-- the wet glass's level ray (WetGlass.Exposure.clearTo): the distance along the level unit (nx, nz) from (x, y, z) to
+-- the first part that blocks rain (the walk's rule: anchored, below Transparency 1; the engine passes CanQuery off),
+-- recasting past the others and the movers excluded, as the Rays filler does; nil when none is within reach. A ray
+-- past MAX_CASTS hits reads blocked at its last hit, counted in counter
+local function levelRay(
+	out: { Instance },
+	counter: { capped: number }
+): (x: number, y: number, z: number, nx: number, nz: number, reach: number) -> number?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = out
+	params.IgnoreWater = true
+	return function(x: number, y: number, z: number, nx: number, nz: number, reach: number): number?
+		local origin, along = Vector3.new(x, y, z), Vector3.new(nx, 0, nz)
+		local gone = 0 -- studs along the ray where this cast starts
+		for _ = 1, MAX_CASTS do
+			local hit = workspace:Raycast(origin + along * gone, along * (reach - gone), params)
+			if hit == nil then
+				return nil
+			end
+			local at = gone + hit.Distance
+			if hit.Instance.Transparency < 1 and hit.Instance.Anchored then
+				return at
+			end
+			gone = at + RECAST
+			if gone >= reach then
+				return nil
+			end
+		end
+		counter.capped += 1
+		return gone - RECAST
+	end
+end
+
 -- the Raster filler's mesh rays: per tile, an Include list of the tile's Ray parts, then one short ray per cell
 local function rayCaster(): (handles: { Instance }) -> (number, number, number, number) -> number?
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.IgnoreWater = true
 	return function(handles: { Instance })
+		-- one engine call per tile copying the tile's Ray parts (a few hundred at most, estimated well under a ms)
 		params.FilterDescendantsInstances = handles
 		return function(x: number, z: number, fromY: number, toY: number): number?
 			local hit = workspace:Raycast(Vector3.new(x, fromY, z), Vector3.new(0, toY - fromY, 0), params)
@@ -414,7 +460,8 @@ type Summary = {
 }
 
 -- a step after each tile and each glass bucket: SkyMaskGrid.tileSizes decodes a tile and encodes its codes twice
--- (about three encodes, about a ms in Studio at 0.39 ms an encode), so it runs one tile at a time, with the tile's
+-- (about three encodes, about a ms in Studio at the runs encoder's measured 0.39 ms an encode, and about 1.3 s over the
+-- world's tiles in every build), so it runs one tile at a time, with the tile's
 -- SkyMaskGrid.stats
 local function summary(h: Header, tiles: { [number]: string }, glass: { [number]: string }, step: () -> ()): Summary
 	local out: Summary = { tiles = 0, uniform = 0, bytes = 0, plain = 0, delta = 0, faces = 0, glassBytes = 0 }
@@ -749,7 +796,14 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?, fetch: stri
 	-- the glass reads open sky up to reach out from each pane, inside one tile (Kit's reach notes it), so the glass
 	-- region (the dirty tiles and their neighbours) holds every cell a pane in it reads
 	local wind: Vector3 = Kit.windToward()
-	local exposure = { wind = { x = wind.X, z = wind.Z }, reach = Kit.Atmosphere.Rain.Drop.reach, step = h.Cell }
+	local level = { capped = 0 }
+	local exposure = {
+		wind = { x = wind.X, z = wind.Z },
+		reach = Kit.Atmosphere.Rain.Drop.reach,
+		step = h.Cell,
+		-- a few casts (MAX_CASTS at most, each well under a ms) at most once a face, inside the pane's step
+		clearTo = levelRay(SkyMaskWalk.movers(), level),
+	}
 	local glass, glassStats =
 		SkyMaskDriver.glass(h, w.store, s.region, if reuse and live ~= nil then live.glass else {}, {
 			facesOf = function(
@@ -767,6 +821,9 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?, fetch: stri
 				return face.center.x, face.center.z
 			end,
 		}, step)
+	if level.capped > 0 then
+		warn(`{WHO}: {level.capped} wet glass level rays passed {MAX_CASTS} casts and read blocked at their last hit`)
+	end
 	local w0 = busy()
 	enter(progress, SkyMaskPlan.Phase.Write)
 	local mask = Instance.new("Folder")

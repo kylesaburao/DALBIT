@@ -158,8 +158,16 @@ type Build = {
 
 -- the wind blows toward -X, so the pane's +X face is windward and its -X face lee; the reach (within the glass region's
 -- bound, a tile's side less the read's 1 stud out) ends under the roof by the pane, which spans 13 studs out from the
--- face, so that roof shades every read; the reads a Cell apart, as SkyMask passes them
-local EXPOSURE: WetGlass.Exposure = { wind = { x = -1, z = 0 }, reach = 12, step = H.Cell }
+-- face, so that roof shades every read; the reads a Cell apart, as SkyMask passes them; no solid on the pane's level
+-- (the level ray's fake: nothing within reach)
+local EXPOSURE: WetGlass.Exposure = {
+	wind = { x = -1, z = 0 },
+	reach = 12,
+	step = H.Cell,
+	clearTo = function(): number?
+		return nil
+	end,
+}
 
 local function glassRule(tiles: { [number]: string }): SkyMaskDriver.GlassRule<WetGlass.Face>
 	local m = SkyMaskGrid.new(H, tiles)
@@ -797,7 +805,15 @@ test("slices: sumsEntries, pack and readSums at the world's counts stay within t
 	local lines = (prints + WORLD_TILES) * CHEAP
 	local sumsStats, steps = metered(lines, cheap, function(step)
 		entries = SkyMaskPlan.sumsEntries(
-			SkyMaskPlan.settingsLine(WH.Cell, WH.Tile, QUANTUM, SkyMaskGrid.Encoding),
+			SkyMaskPlan.settingsLine({
+				cell = WH.Cell,
+				tile = WH.Tile,
+				quantum = QUANTUM,
+				encoding = SkyMaskGrid.Encoding,
+				reach = EXPOSURE.reach,
+				windX = EXPOSURE.wind.x,
+				windZ = EXPOSURE.wind.z,
+			}),
 			byRoot,
 			nil,
 			step

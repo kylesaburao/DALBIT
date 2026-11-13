@@ -37,7 +37,8 @@
 --       h.Base up to top, the movers excluded, in FETCH_SPLIT by FETCH_SPLIT boxes; each blocking part found under a root not in walked
 --       ({ [root number] = true }) is recorded once, as world records it but with no extent or top (its root keeps its
 --       stored mark). Returns the parts recorded. step() after each part found and each query; each query is one
---       engine call, its time in Edit unmeasured. A part outside the Default collision group is not found, as a ray
+--       engine call, unmeasured in Edit and estimated at a few ms for the densest box (a broadphase query and an array of
+--       a few thousand parts). A part outside the Default collision group is not found, as a ray
 --       passes it (world counts and warns those)
 --   SkyMaskWalk.fetchRoots(w, numbers, step, progress) -> number
 --       the Walk fetch: the given roots walked whole, recorded with no extent or top; returns the parts recorded
@@ -76,7 +77,8 @@ export type Walk = {
 }
 
 -- each tile's Box fetch query is split into FETCH_SPLIT by FETCH_SPLIT boxes, so one engine call returns about a
--- quarter of a dense tile's parts (a tile under the Building holds tens of thousands); a part across a seam is found
+-- quarter of a dense tile's parts (a tile under the Building is estimated, not measured, at tens of thousands; the 4
+-- queries' total time against one is unmeasured); a part across a seam is found
 -- in each box it reaches and recorded once
 local FETCH_SPLIT = 2
 

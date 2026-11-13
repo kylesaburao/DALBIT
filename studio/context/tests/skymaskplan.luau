@@ -192,7 +192,26 @@ local STAMPS: { SkyMaskPlan.Stamp } = {
 	{ root = "DalbitDistrict", present = true, stamp = "B-2" },
 	{ root = "DalbitSeoul", present = false, stamp = nil },
 }
-local SETTINGS = SkyMaskPlan.settingsLine(2, 64, 0.25, SkyMaskGrid.Encoding)
+-- the tests' own settings: a 2-stud cell, 64-cell tiles, a reach of 100 and the wind toward -X
+local BASE_SETTINGS: SkyMaskPlan.Settings = table.freeze({
+	cell = 2,
+	tile = 64,
+	quantum = 0.25,
+	encoding = SkyMaskGrid.Encoding,
+	reach = 100,
+	windX = -1,
+	windZ = 0,
+})
+local SETTINGS = SkyMaskPlan.settingsLine(BASE_SETTINGS)
+
+-- BASE_SETTINGS' line with fields changed
+local function settingsWith(change: { [string]: number }): string
+	local s = table.clone(BASE_SETTINGS)
+	for k, v in change do
+		(s :: any)[k] = v
+	end
+	return SkyMaskPlan.settingsLine(s)
+end
 
 -- the Header's Fingerprint over stamps, frame and settings, nil when stampText is
 local function printOf(stamps: { SkyMaskPlan.Stamp }, frame: SkyMaskPlan.Frame, settings: string): string?
@@ -220,14 +239,18 @@ test("stale check: a changed stamp, a missing stamp and a moved frame each read 
 	local moved = table.clone(FRAME)
 	moved.yaw = -30.929
 	eq(SkyMaskPlan.isStale(stored, printOf(STAMPS, moved, SETTINGS)), true, "the Building's frame moved")
-	eq(
-		SkyMaskPlan.isStale(stored, printOf(STAMPS, FRAME, SkyMaskPlan.settingsLine(1, 64, 0.25, SkyMaskGrid.Encoding))),
-		true,
-		"a new cell"
-	)
-	local encoder = SkyMaskPlan.settingsLine(2, 64, 0.25, SkyMaskGrid.Encoding + 1)
-	check(encoder ~= SETTINGS, "another encoder's settings differ, so the build reuses no stored tile")
-	eq(SkyMaskPlan.isStale(stored, printOf(STAMPS, FRAME, encoder)), true, "another tile encoder")
+	-- each setting changed reads stale, and its line differs, so the build reuses no stored tile or glass
+	local changes: { [string]: { [string]: number } } = {
+		["a new cell"] = { cell = 1 },
+		["another tile encoder"] = { encoding = SkyMaskGrid.Encoding + 1 },
+		["another glass reach"] = { reach = 90 },
+		["another wind"] = { windX = 0, windZ = 1 },
+	}
+	for what, change in changes do
+		local line = settingsWith(change)
+		check(line ~= SETTINGS, `{what}: the settings line differs`)
+		eq(SkyMaskPlan.isStale(stored, printOf(STAMPS, FRAME, line)), true, what)
+	end
 	-- a mask built while a root had no stamp, checked once it has one (or still has none)
 	eq(SkyMaskPlan.isStale(SkyMaskPlan.Unstamped, printOf(STAMPS, FRAME, SETTINGS)), true, "built unstamped")
 	eq(SkyMaskPlan.isStale(SkyMaskPlan.Unstamped, nil), true, "built and checked unstamped")
@@ -236,7 +259,11 @@ end)
 
 test("stale check: the lines name every field", function()
 	eq(SkyMaskPlan.frameLine(FRAME), "frame 68 134 1460.116 231.491 -30.928 12\n", "frame line")
-	eq(SETTINGS, `grid 2 64 0.25 rule {SkyMaskPlan.Rule} encoding {SkyMaskGrid.Encoding}\n`, "settings line")
+	eq(
+		SETTINGS,
+		`grid 2 64 0.25 rule {SkyMaskPlan.Rule} encoding {SkyMaskGrid.Encoding} glass 100 -1 0\n`,
+		"settings line"
+	)
 	local fields: SkyMaskPlan.HeaderFields = {
 		OriginX = -256,
 		OriginZ = 128,

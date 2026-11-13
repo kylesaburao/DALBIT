@@ -576,7 +576,8 @@ function SkyMaskDriver.rebuild<H>(
 				rays += clock() - p1
 				enter(SkyMaskPlan.Phase.Encode)
 			end
-		-- the encode after fill is one atomic stretch per tile: 0.39 ms on average in Studio (0.5 s over 1,295 tiles)
+		-- the encode after fill is one atomic stretch per tile: 0.39 ms on average in Studio (0.5 s over 1,295 tiles,
+		-- measured with the runs encoder; the delta kind's rows add a little, unmeasured)
 		local s = SkyMaskRaster.fillTile(r, tx, tz, fill)
 		tiles[tile] = s
 		if options.fill == nil and not hasParts then
