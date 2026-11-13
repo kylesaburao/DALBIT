@@ -17,6 +17,9 @@
 //! - **Buried:** the shared face faces down and is a lawn's underside ([`is_lawn`]: SKY GATE park's beds), the other
 //!   part's foot on it: a plant standing in the bed ([`buried`]). Each overlapping face pair of the two parts is judged
 //!   on its own, so a buried underside never hides another shared face of the same parts.
+//! - **Seated:** the shared face lies in the floor a part's element is declared to stand on ([`Seat`], the junction's
+//!   slab top, `game::junction::seats`), facing into it: it is on the floor ([`seated`]). Judged face by face too.
+//!   [`coplanar`] declares no seats; [`coplanar_seated`] takes them by element.
 //!
 //! One line per pair of elements with a counted pair of parts (an element with itself when both parts are its), then
 //! one passing line per element with none.
@@ -36,9 +39,10 @@ use seoul_core::finishes::{CONTEXT_NAME, CONTEXT_PATH, FinishKey, FinishSource, 
 use spatial::Grid3;
 
 use crate::checks::{Rows, check_id, element, row_name, row_solid, worst};
+use crate::game::layers::Seat;
 use crate::keep::Result;
 use crate::keep::column::INDEX_CELL;
-use crate::names::{Builder, check};
+use crate::names::{Builder, ElementId, check};
 use crate::study::PieceTag;
 use crate::study::park::site;
 
@@ -131,10 +135,19 @@ pub fn buried(face: &Face, a: &PieceTag, b: &PieceTag) -> bool {
     face.normal.dot(DOWN) >= NORMAL_DOT && (is_lawn(a) || is_lawn(b))
 }
 
+/// Whether a shared face is seated: it lies in `seat`, within `tol`, facing into it, so it stands on the floor the seat
+/// declares (the module doc).
+#[must_use]
+pub fn seated(face: &Face, seat: &Seat, tol: f64) -> bool {
+    seat.holds(face.normal, face.offset, tol)
+}
+
 /// One part as the check reads it.
 struct Part {
     /// Its element's index in the rows.
     element: usize,
+    /// The seat its element is declared to stand on, if any.
+    seat: Option<Seat>,
     /// Its solid.
     poly: Polyhedron,
     /// Its name in a message.
@@ -145,19 +158,20 @@ struct Part {
     tag: PieceTag,
 }
 
-/// The overlap of `a`'s and `b`'s first shared face pair that isn't [`buried`] (`coplanar_overlap`'s, less buried
-/// faces), or `None`.
+/// The overlap of `a`'s and `b`'s first shared face pair that isn't [`buried`] or [`seated`] in either part's seat
+/// (`coplanar_overlap`'s, less those faces), or `None`.
 fn seen_overlap(a: &Part, b: &Part, tol: f64, sliver: f64) -> Result<Option<f64>> {
     let Some(area) = coplanar_overlap(&a.poly, &b.poly, tol, sliver)? else {
         return Ok(None);
     };
-    if !is_lawn(&a.tag) && !is_lawn(&b.tag) {
+    if !is_lawn(&a.tag) && !is_lawn(&b.tag) && a.seat.is_none() && b.seat.is_none() {
         return Ok(Some(area));
     }
+    let on_floor = |fa: &Face| [a.seat, b.seat].iter().flatten().any(|s| seated(fa, s, tol));
     for fa in a.poly.faces() {
         for fb in b.poly.faces() {
             let shared = face_overlap(&a.poly, fa, &b.poly, fb, tol);
-            if shared > sliver && !buried(fa, &a.tag, &b.tag) {
+            if shared > sliver && !buried(fa, &a.tag, &b.tag) && !on_floor(fa) {
                 return Ok(Some(shared));
             }
         }
@@ -166,18 +180,30 @@ fn seen_overlap(a: &Part, b: &Part, tol: f64, sliver: f64) -> Result<Option<f64>
 }
 
 /// The check over `rows`, `tol` being `Kit.Detail.COPLANAR_TOL`, `look` each finish key's look and `textured_same`
-/// [`COUNT_TEXTURED_SAME_FINISH`] ([`counts`]).
+/// [`COUNT_TEXTURED_SAME_FINISH`] ([`counts`]), with no seats.
 pub fn coplanar(
     rows: &Rows<'_>,
     tol: f64,
     look: &dyn Fn(&FinishKey) -> Result<Look>,
     textured_same: bool,
 ) -> Result<Vec<Outcome>> {
+    coplanar_seated(rows, tol, look, textured_same, &BTreeMap::new())
+}
+
+/// [`coplanar`], each element in `seats` standing on its seat ([`seated`]).
+pub fn coplanar_seated(
+    rows: &Rows<'_>,
+    tol: f64,
+    look: &dyn Fn(&FinishKey) -> Result<Look>,
+    textured_same: bool,
+    seats: &BTreeMap<ElementId, Seat>,
+) -> Result<Vec<Outcome>> {
     let sliver = sliver_area(tol);
     let mut looks: BTreeMap<FinishKey, Look> = BTreeMap::new();
     let mut parts: Vec<Part> = Vec::new();
     let mut grid = Grid3::new(INDEX_CELL)?;
-    for (k, (_, rs)) in rows.iter().enumerate() {
+    for (k, (id, rs)) in rows.iter().enumerate() {
+        let seat = seats.get(id).copied();
         for r in *rs {
             let poly = row_solid(r)?.polyhedron()?;
             grid.insert(parts.len(), poly.aabb()?.expand(tol)?)?;
@@ -186,6 +212,7 @@ pub fn coplanar(
             }
             parts.push(Part {
                 element: k,
+                seat,
                 poly,
                 name: row_name(r),
                 finish: r.finish.clone(),

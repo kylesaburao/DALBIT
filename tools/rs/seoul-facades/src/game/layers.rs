@@ -28,6 +28,10 @@
 //! the step; a Ball narrows whole, its centre moving half the step. A shared face the check never counts is left as it
 //! is: a lawn's underside with another part's foot on it (`checks::coplanar::buried`). A detail part that is a wedge
 //! is an error ([`LAYER_WEDGE`]): its sloped face has no axis to step along, and no package makes one.
+//!
+//! **A declared seat** ([`Seat`], [`place_seated`]; `docs/ops/rules.md` "Construction architecture" point 3): a package
+//! may declare the plane its parts stand on, a floor's top. A part's face that lies in that plane and faces into it is
+//! on the floor, hidden, so it neither steps nor counts in the assertion. [`place`] declares none.
 
 use geom::frame::{Frame, RowAngles};
 use geom::solid::Polyhedron;
@@ -285,10 +289,42 @@ fn near(grid: &Grid3<usize>, bounds: &Aabb3) -> Result<Vec<usize>> {
     Ok(ids)
 }
 
+/// The plane a package's parts stand on (module doc, "A declared seat"): its unit normal, pointing into what holds the
+/// parts up, and its offset along it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Seat {
+    /// The unit normal, into the floor.
+    pub normal: Vec3,
+    /// The plane's offset along the normal.
+    pub offset: f64,
+}
+
+impl Seat {
+    /// Whether a face with outward normal `n` at offset `offset` along it lies in the seat, within `tol`, facing into
+    /// it.
+    #[must_use]
+    pub fn holds(&self, n: Vec3, offset: f64, tol: f64) -> bool {
+        n.dot(self.normal) >= NORMAL_DOT && (offset - self.offset).abs() <= tol
+    }
+}
+
 /// Places `parts` (each a box, Cylinder or Ball, with its layer in `layers`; a wedge is an error) against the rows
 /// `fixed` (module doc): every face that shares a plane with a different finish steps back once, past the stack that
-/// stands there, by its layer.
+/// stands there, by its layer. No seat is declared.
 pub fn place(parts: &mut [Placed], layers: &[DetailLayer], fixed: &[&PartRow], v: Coplanar) -> Result<()> {
+    place_seated(parts, layers, fixed, v, None)
+}
+
+/// [`place`], with the parts standing on `seat`: a part's face in it, facing into it, neither steps nor counts in the
+/// assertion (module doc, "A declared seat").
+pub fn place_seated(
+    parts: &mut [Placed],
+    layers: &[DetailLayer],
+    fixed: &[&PartRow],
+    v: Coplanar,
+    seat: Option<Seat>,
+) -> Result<()> {
+    let seated = |n: Vec3, offset: f64| seat.is_some_and(|s| s.holds(n, offset, v.tol));
     let sliver = sliver_area(v.tol);
     let fixed_reads: Vec<Read<'_>> = fixed.iter().filter_map(|r| row(r)).collect();
     // Each face's step, from where every part stands before any moves.
@@ -306,6 +342,9 @@ pub fn place(parts: &mut [Placed], layers: &[DetailLayer], fixed: &[&PartRow], v
                 for end in ENDS {
                     let n = p.solid.axes[k] * end;
                     let plane = n.dot(p.solid.centre) + p.solid.size[k] / HALF;
+                    if seated(n, plane) {
+                        continue;
+                    }
                     let mut meets = false;
                     let mut slots: Vec<i64> = Vec::new();
                     for &j in &others {
@@ -373,6 +412,7 @@ pub fn place(parts: &mut [Placed], layers: &[DetailLayer], fixed: &[&PartRow], v
                 .poly
                 .faces()
                 .iter()
+                .filter(|fa| !seated(fa.normal, fa.offset))
                 .any(|fa| shared(&reads[i].poly, &p.tag, fa.normal, o, v.tol) > sliver);
             if clash {
                 return Err(LowerError::Unmapped {
