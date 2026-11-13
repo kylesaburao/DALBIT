@@ -24,7 +24,8 @@
 -- Build5o.Kinds names the kinds (context, district, seoul, skymask): each is the name of its build function.
 -- Build5o.spawn(kind, folder) runs one of them in its own thread so each Studio call stays short, and returns at once.
 -- The job lives in _G.Build5oJobs (it persists between execute_luau calls) with its kind's next generation number;
--- a running job of the same kind is cancelled first, so a retry after an MCP timeout never leaves two builds running.
+-- a running job of the same kind is cancelled first, so a retry after an MCP timeout leaves one build running for a
+-- build that reads stopped(); one that doesn't (context, district, seoul today) runs on to its end beside the new one.
 -- Each build function gets the job's Context as its second argument: stopped(), true once the job is cancelled or a
 -- newer spawn of its kind supersedes it, and progress(text), which writes the job's progress line (Build5o.Progress on
 -- the job's folder). A build that reads stopped() at its yields stops at the next one, its pcall catching the error;
