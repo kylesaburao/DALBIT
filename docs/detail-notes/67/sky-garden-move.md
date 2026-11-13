@@ -351,5 +351,8 @@ garden's; the old plans and their Python stay as the crate's inputs.
   lands.
 - The tower's container layout lets one Model hold the painting's 16 blocks and sit beside the park's lights (b6).
 - gust-sky's step 1b box encoding is on main before the readers use it.
+- gust-sky's G-side branch (held for a MOONLIGHT turn) replaces `Kit.Lifts.Floors[k].teleport` with
+  `FloorLanding.teleport(...)`, which moves `LifePlaces.landing`'s fallback; 5a builds on main's `LifePlaces` and
+  rebases onto that branch when gust-sky reports it landed.
 - SKY GATE's park and painting elements are in the live tower (one studio-reader look inside `Towers.SkyGate`).
 - Re-measure the live counts at turn 2's start; section 8's figures are from 2026-11-12.
