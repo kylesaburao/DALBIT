@@ -1,8 +1,11 @@
 //! The hall and park's table (gust-hall's design, `docs/detail-notes/66/hall-park.md`): [`DATA_FILE`], the artifact's
 //! embedded `HALL` (`docs/detail-notes/66/hall-park.html` at the commit the file's `source` names) as
 //! `src/bin/hall_table.rs` cuts it: the constants (`K`), the finishes as drawn (`FIN`), the classes, the plant kinds,
-//! the keep-outs, every piece, planting placement, Seat and light, and the page's own counts (`perKey`, `totals`). The
-//! build matches it piece for piece; where the note and the table disagree, the table governs.
+//! the keep-outs, every piece, planting placement, Seat and light, the page's own counts (`perKey`, `totals`), and the
+//! two of its checks the junction's build reads with the hall built: the facade rows its balcony openings cut
+//! ([`FacadeCut`], `facadeCut`) and the Soffit lights its east columns take out ([`LightOut`],
+//! `acceptedLightsInColumns`). The build matches it piece for piece; where the note and the table disagree, the table
+//! governs.
 //!
 //! [`table`] parses the embedded file once into [`HallTable`]. Its frame is J's, the facade table's
 //! (`game::junction::frame`): x the plate's east, z its south, y studs over the street, the origin on GUST's axis.
@@ -20,7 +23,7 @@ use serde::Deserialize;
 
 use super::classes::{ClassInfo, ClassRow, class_map};
 use super::keys::{ClassId, HallKey, KeepId, LightKind, PlantKind};
-use crate::game::junction::keys::PieceShape;
+use crate::game::junction::keys::{JunctionKey, PieceShape};
 use crate::game::junction::table::Swatch;
 use crate::{FacadeError, Result};
 
@@ -127,6 +130,35 @@ impl PlantKindRow {
     }
 }
 
+/// A row of the junction's table the hall's balcony openings cut (`facadeCut`): its row and the centre and size the
+/// hall's page read there, which the junction's table must still hold (`game::junction::table`).
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+pub struct FacadeCut {
+    /// Its row in the junction's table.
+    pub row: usize,
+    /// Its centre, J's frame.
+    pub centre: [f64; 3],
+    /// Its size.
+    pub size: [f64; 3],
+}
+
+/// A Soffit light of the junction's table the hall's east columns take out (`acceptedLightsInColumns`): its element
+/// and where it hangs, J's frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LightOut {
+    /// Its element.
+    pub key: JunctionKey,
+    /// Where it hangs.
+    pub at: [f64; 3],
+}
+
+/// A taken-out light as the file holds it.
+#[derive(Deserialize)]
+struct RawLightOut {
+    key: String,
+    at: [f64; 3],
+}
+
 /// The page's own counts the loader checks (`totals`).
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Totals {
@@ -173,6 +205,10 @@ pub struct HallTable {
     pub lights: Vec<TableLight>,
     /// The page's counts.
     pub totals: Totals,
+    /// The junction's rows the balcony openings cut.
+    pub facade_cut: Vec<FacadeCut>,
+    /// The junction's Soffit lights the east columns take out.
+    pub lights_out: Vec<LightOut>,
 }
 
 impl HallTable {
@@ -243,6 +279,10 @@ struct Raw {
     #[serde(rename = "perKey")]
     per_key: BTreeMap<String, BTreeMap<String, usize>>,
     totals: Totals,
+    #[serde(rename = "facadeCut")]
+    facade_cut: Vec<FacadeCut>,
+    #[serde(rename = "acceptedLightsInColumns")]
+    lights_out: Vec<RawLightOut>,
 }
 
 /// A key field, parsed.
@@ -317,6 +357,17 @@ pub fn parse(text: &str) -> Result<HallTable> {
         seats: raw.seats,
         lights,
         totals: raw.totals,
+        facade_cut: raw.facade_cut,
+        lights_out: raw
+            .lights_out
+            .iter()
+            .map(|l| {
+                Ok(LightOut {
+                    key: JunctionKey::parse(&l.key)?,
+                    at: l.at,
+                })
+            })
+            .collect::<Result<Vec<_>>>()?,
     };
     counts(&t, &raw.per_key)?;
     Ok(t)

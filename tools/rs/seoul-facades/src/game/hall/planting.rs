@@ -9,8 +9,10 @@
 //! - **Lens** (an azalea): `planting`'s three discs of the mass from the foot to `h`.
 //! - **Shrub** (a hedge shrub, a fern): `garden_fit`'s three stacked discs, `r` across at the foot and `h` high.
 //! - **Rock**: `planting`'s rock of two and `rock_extras`' two more, its base on the foot and its cap's top at `h`, and
-//!   `garden_fit`'s moss pad round its foot ([`MOSS_ROCK`] of its spread), held inside the bed it stands in and short
-//!   of every other rock, and none where that leaves it narrower than the rock's base, as `garden_fit`'s rocks are.
+//!   `garden_fit`'s moss pad round its foot ([`MOSS_ROCK`] of its spread) fitted to its bed ([`super::plants::moss`]):
+//!   inside the bed it stands in, off the bed's edge stones and short of every other rock, moved the least way off the
+//!   foot where it can't be centred there, and none where that leaves it narrower than the rock's base, as
+//!   `garden_fit`'s rocks are.
 //! - **Tree** (a zelkova): `planting::tree` and `tree_extras` on a canopy `r` in radius whose trunk's foot is the
 //!   placement's and whose top is at `h`, with `garden_fit`'s soil ring and one understorey shrub of the canopy's green,
 //!   turned round the trunk by a turn drawn from the placement's row ([`SHRUB_SEED`] plus the row), so the build is
@@ -30,8 +32,8 @@ use std::f64::consts::TAU;
 
 use geom::Vec3;
 
-use super::keys::{ClassId, PlantKind as HallPlantKind};
-use super::plants::{Made, Part, bamboo, local, maple, part_of, pine};
+use super::keys::PlantKind as HallPlantKind;
+use super::plants::{Made, Part, bamboo, local, maple, moss, part_of, pine};
 use super::status::{PlantBuild, PlantStatus, plant_status};
 use super::table::{HallTable, Plant, data};
 use crate::Result;
@@ -48,6 +50,8 @@ use crate::names::Mat;
 use crate::study::PieceTag;
 use crate::study::rng::Lcg;
 
+/// A shrub's sizes are the placement's own: its spread and height at a scale of one.
+const UNSCALED: f64 = 1.0;
 /// A kind's `collide`: every part collides.
 pub const COLLIDE_ALL: &str = "yes";
 /// None collides.
@@ -156,7 +160,7 @@ fn lens(plant: &Plant, tag: PieceTag) -> Result<Vec<Made>> {
 /// A hedge shrub or a fern: `garden_fit`'s shrub of three discs.
 fn shrub(plant: &Plant) -> Vec<Made> {
     let [x, y, z] = plant.at;
-    shrub_discs(Vec3::new(x, y, z), plant.r, plant.h)
+    shrub_discs(Vec3::new(x, y, z), [plant.r, plant.h], UNSCALED)
         .into_iter()
         .map(|d| (Part::Mass, d, DetailLayer::Shrub))
         .collect()
@@ -178,7 +182,7 @@ fn rock(t: &HallTable, row: usize, plant: &Plant, tag: PieceTag, tol: f64) -> Re
         .chain(&rock_extras(&m))
         .map(|p| (Part::Mass, local(p), DetailLayer::Planting))
         .collect();
-    let [x, y, z] = plant.at;
+    let [x, _, z] = plant.at;
     let others = t
         .plants
         .iter()
@@ -186,29 +190,10 @@ fn rock(t: &HallTable, row: usize, plant: &Plant, tag: PieceTag, tol: f64) -> Re
         .filter(|(k, p)| *k != row && p.kind == HallPlantKind::Rock)
         .map(|(_, p)| (p.at[0] - x).hypot(p.at[2] - z) - (1.0 + margin(PlantKind::Rock)) * p.r)
         .fold(f64::INFINITY, f64::min);
-    let radius = (MOSS_ROCK * plant.r).min(bed_room(t, plant, tol)).min(others);
-    if radius >= ico_long() * plant.r {
-        made.push((Part::Moss, moss_pad(Vec3::new(x, y, z), radius), DetailLayer::Planting));
+    if let Some(pad) = moss::fit(t, plant, MOSS_ROCK * plant.r, others, ico_long() * plant.r, tol) {
+        made.push((Part::Moss, moss_pad(pad.centre, pad.radius), DetailLayer::Planting));
     }
     Ok(made)
-}
-
-/// How far the foot of `plant` stands inside the bed or lawn of its element whose top holds it within `tol`: 0 when
-/// none does.
-fn bed_room(t: &HallTable, plant: &Plant, tol: f64) -> f64 {
-    let [x, y, z] = plant.at;
-    t.pieces
-        .iter()
-        .filter(|p| p.key == plant.key && matches!(p.class, ClassId::Moss | ClassId::Lawn))
-        .filter_map(|p| {
-            let top = p.centre[1] + p.size[1] / 2.0;
-            let (s, c) = p.yaw.to_radians().sin_cos();
-            let (dx, dz) = (x - p.centre[0], z - p.centre[2]);
-            let (u, w) = (dx * c + dz * s, -dx * s + dz * c);
-            let room = (p.size[0] / 2.0 - u.abs()).min(p.size[2] / 2.0 - w.abs());
-            ((top - y).abs() <= tol && room >= 0.0).then_some(room)
-        })
-        .fold(0.0, f64::max)
 }
 
 /// A zelkova: `planting::tree` and `tree_extras`, its soil ring and understorey shrub (module doc).

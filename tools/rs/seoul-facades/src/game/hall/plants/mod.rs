@@ -17,9 +17,12 @@
 //! Each kind also gets the joins its row's parts count: a pad or a clump off its trunk takes `planting`'s branch or
 //! twig, and a pine's top pad, which the drawing stands clear above the trunk's head, takes a leader ([`pine`]); a
 //! culm takes `garden_fit`'s node rings ([`bamboo`]).
+//!
+//! [`moss`] fits a rock's moss pad to its bed.
 
 pub mod bamboo;
 pub mod maple;
+pub mod moss;
 pub mod pine;
 #[cfg(test)]
 mod tests;
