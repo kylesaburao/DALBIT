@@ -5,7 +5,8 @@
 -- A want is { kind (LifeNames.Want), epoch (the party's walk it belongs to), stand (once there it stands in its role's
 -- Work), and the kind's fields }; the walker sets started, done, ok and at (when it ended) on it.
 --
---   LifeWalkers.runWant(r, want) -> boolean -- carry out one want (off its seat first): walkWant, takeSeat, clubCycle,
+--   LifeWalkers.runWant(r, want) -> boolean -- carry out one want (off its seat first, and out of its arrival's lift
+--                                   -- car straight but for Stand: LifeWalk.carOut): walkWant, takeSeat, clubCycle,
 --                                   -- Visit.followWant, ride, or Stand (stay where it is)
 --   LifeWalkers.walkerLoop(r, idle) -- the NPC's thread: its newest want, else idle(r), every Tick; a body lent to the club
 --                                   -- (Visit.lend) waits
@@ -169,6 +170,10 @@ end
 local function runWant(r: Walker, want: WantRecord): boolean
 	if r.npc.humanoid.SeatPart or r.seat then
 		standUp(r)
+	end
+	-- standing in a lift car (its arrival's): out of it straight first, whatever it does next
+	if want.kind ~= Want.Stand and not LifeWalk.carOut(r, want) then
+		return false
 	end
 	if want.kind == Want.Walk then
 		return walkWant(r, want)
