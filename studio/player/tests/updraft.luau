@@ -795,12 +795,15 @@ local SEATED_UP = ROOT_UP / 2 -- a seated body's root over its seat: the tests' 
 -- the portal ends alone, with and without the walls: the tests give one plan point to both owners, so a point by
 -- the portal also stands under the Sky Garden, whose net is not the portal's
 local ENDS, ENDS_TODAY = { wSouth, wNorth }, { south, north }
-local function zoneIn(list, x: number, y: number, z: number)
-	return Rules.zoneOf(list, K, both(x, y, z), NET_BOTTOMS, ROOT_UP)
+local function zoneIn(list, x: number, y: number, z: number, fall: Rules.Fall?)
+	return Rules.zoneOf(list, K, both(x, y, z), NET_BOTTOMS, ROOT_UP, fall)
 end
-local function pastIn(list, x: number, y: number, z: number): boolean
-	return Rules.pastGuard(list, K, both(x, y, z), NET_BOTTOMS, ROOT_UP)
+local function pastIn(list, x: number, y: number, z: number, fall: Rules.Fall?): boolean
+	return Rules.pastGuard(list, K, both(x, y, z), NET_BOTTOMS, ROOT_UP, fall)
 end
+-- a body airborne in a fall that began with its feet on the main floor (UpdraftFall), in both owners' terms
+local FROM_MAIN: Rules.Fall =
+	{ airborne = true, from = { [OWNER.Building] = Plan.Z_MAIN, [OWNER.SkyGarden] = Plan.Z_MAIN } }
 local function sameZone(got, want, what: string)
 	truthy(got ~= nil and want ~= nil, what .. ": caught both ways")
 	truthy(got.kind == want.kind and got.edge.name == want.edge.name, what .. ": the same kind and edge")
@@ -854,40 +857,38 @@ test(
 	end
 )
 
-test(
-	"on every tier of the steps, standing or seated: never caught, seen on the court; on the slab past them: as today",
-	function()
-		for _, face in { "north", "west" } do
-			for i = 1, ST.Tiers do
-				for _, up in { ROOT_UP, SEATED_UP } do
-					local x, y, z = onTier(face, i, up)
-					local what = face .. " tier " .. i .. " up " .. up
-					truthy(zoneIn(ENDS, x, y, z) == nil, what .. ": carried back off the steps")
-					-- seen on the court: a walk-off from the steps is set down within a frame of leaving them, so the
-					-- server's scans must have seen the body here for its Direct request to be announced
-					truthy(pastIn(ENDS, x, y, z), what .. ": not seen on the court")
-					truthy(zoneIn(ENDS_TODAY, x, y, z) ~= nil, what .. ": without the walls the net takes it")
-				end
+-- Catches the steps or the slab past them read as a fall onto the court: a body standing there has its feet under
+-- Plan.Z_LOWER (UpdraftFall's level), so it is neither caught nor seen out (studio/player/tests/updraft_court.luau has
+-- the court's falls).
+test("on every tier of the steps and the slab past them, standing or seated: never caught, never seen out", function()
+	for _, face in { "north", "west" } do
+		for i = 0, ST.Tiers do
+			for _, up in { ROOT_UP, SEATED_UP } do
+				local x, y, z = onTier(face, i, up)
+				local what = face .. " tier " .. i .. " up " .. up
+				local standing = Rules.Fall.new()
+				Rules.Fall.step(standing, false, both(x, y, z), up)
+				truthy(zoneIn(ENDS, x, y, z, standing) == nil, what .. ": carried back off the steps")
+				truthy(not pastIn(ENDS, x, y, z, standing), what .. ": seen out")
+				truthy(zoneIn(ENDS_TODAY, x, y, z) ~= nil, what .. ": without the walls the net takes it")
 			end
-			local x, y, z = onTier(face, 0, ROOT_UP)
-			sameZone(zoneIn(ENDS, x, y, z), zoneIn(ENDS_TODAY, x, y, z), face .. " slab")
-			truthy(pastIn(ENDS, x, y, z), face .. " slab: seen out past the guard")
 		end
 	end
-)
+end)
 
 test("falling past either deck outside the steps' boxes: caught and set down as today", function()
-	-- just under the deck's top the band, under the net's top the net, far under a direct set-down
+	-- just under the deck's top the band, under the net's top the net, far under a direct set-down; the body falls from
+	-- the main floor, as a court's net takes only a fall
 	local kinds =
 		{ { DECK_TOP - Plan.Z_MAIN - 1, "Band" }, { -K.NetDepth - 1, "Net" }, { -K.GustReach - 10, "Direct" } }
 	for _, we in ENDS do
 		for _, hk in kinds do
 			local x, y, z = Rules.toPlan(we, (we.a0 + we.a1) / 2, trigger(we) + 1, hk[1])
 			local what = we.name .. " h " .. hk[1]
-			local got = zoneIn(ENDS, x, y, z)
+			local got = zoneIn(ENDS, x, y, z, FROM_MAIN)
 			sameZone(got, zoneIn(ENDS_TODAY, x, y, z), what)
 			truthy(got.kind == hk[2] and got.edge == we, what .. ": " .. hk[2] .. " at its own end")
-			truthy(pastIn(ENDS, x, y, z), what .. ": seen out past the guard")
+			truthy(pastIn(ENDS, x, y, z, FROM_MAIN), what .. ": seen out past the guard")
 		end
 	end
 end)
@@ -919,137 +920,18 @@ end)
 test(
 	"the steps' boxes are the plate's: a turned, raised frame spares a seated root on a tier, not one on the slab",
 	function()
+		-- a fall from the main floor (plate terms), so the slab past the steps is caught and the tiers' spared boxes
+		-- alone keep a body there
 		for _, i in { 0, 1, ST.Tiers } do
 			local x, y, z = onTier("north", i, SEATED_UP)
-			local got =
-				Rules.zoneOf(ENDS, K, placed(MOVE, BuildingFrame.plateToWorld(MOVE, x, y, z)), bottoms(MOVE), SEATED_UP)
+			local wx, wy, wz = BuildingFrame.plateToWorld(MOVE, x, y, z)
+			local got = Rules.zoneOf(ENDS, K, placed(MOVE, wx, wy, wz), bottoms(MOVE), SEATED_UP, FROM_MAIN)
 			if i == 0 then
 				truthy(got ~= nil and got.edge.name == wNorth.name, "turned: the slab past the steps is caught")
 			else
 				truthy(got == nil, "turned: tier " .. i .. " is spared")
 			end
 		end
-	end
-)
-
--- ---------------------------------------------------------------- the court round the plate (F6)
--- With the walls built the court (GUST's slab round the plate, Plan.Z_DECK_BOT) has no way out: each portal end
--- catches a root anywhere on it inside J (Kit.Updraft.Court) bar the steps' boxes, and none outside J.
-local COURT_Z = Plan.Z_DECK_BOT + ROOT_UP
-local J = K.Court
-local PLATE_BOX = R.KeepOut.Plate
-
-test(
-	"J's interior bounds the court: Kit.Updraft.Court about Kit.Building's plate point; each walled end's court",
-	function()
-		near((J[1] + J[3]) / 2, Kit.Building.plateX, "J's middle along x: GUST's axis")
-		near((J[2] + J[4]) / 2, Kit.Building.plateY, "J's middle along y: GUST's axis")
-		near(J[3] - J[1], K.CourtBlock[1] - 2 * K.CourtOffset, "J's length along x")
-		near(J[4] - J[2], K.CourtBlock[2] - 2 * K.CourtOffset, "J's depth along y")
-		truthy(J[1] < 0 and J[2] < 0 and J[3] > Plan.PLATE and J[4] > Plan.PLATE, "J stands round the plate")
-		for _, e in ENDS do
-			near(#e.courts, 1, e.name .. " has the court")
-			local c = e.courts[1]
-			for i, k in { "x0", "y0", "x1", "y1" } do
-				near(c[k], J[i], e.name .. " court " .. k)
-			end
-			for k, i in { px0 = 1, py0 = 2, px1 = 4, py1 = 5 } do
-				near(c[k], PLATE_BOX[i], e.name .. " court " .. k .. ": the plate's")
-			end
-		end
-	end
-)
-
--- Catches a court root left where it stands (dir1's TestPlace case: a walk-off from the W steps onto the court at x
--- -39): anywhere on the court beside the plate is a Direct set-down at the nearer end's set-down point, however near
--- (a gust runs only from out past a guard), seen by the server's checks so its request plays.
-test(
-	"the court beside the plate: west of the W steps and east of the plate, set down directly at the nearer end",
-	function()
-		for _, case in
-			{
-				{ -39, 200, wNorth },
-				{ -39, 40, wSouth },
-				{ J[1] + 1, Plan.PLATE / 2 + 1, wNorth },
-				{ Plan.PLATE + 1, Plan.PLATE - 10, wNorth },
-				{ J[3] - 1, 20, wSouth },
-			}
-		do
-			local x, y, want = case[1], case[2], case[3]
-			local what = "court at " .. x .. ", " .. y
-			local z = zoneIn(ENDS, x, y, COURT_Z)
-			truthy(z ~= nil, what .. ": not caught")
-			local zz = z :: Rules.Zone
-			truthy(zz.kind == Rules.Kind.Direct and zz.edge == want, what .. ": " .. zz.kind .. " at " .. zz.edge.name)
-			local ra, ro, rh = Rules.returnPoint(want, K, zz.a)
-			near(zz.ra, ra, what .. " set-down along")
-			near(zz.ro, ro, what .. " set-down in")
-			near(zz.rh, rh, what .. " set-down floor")
-			truthy(zoneIn(ENDS_TODAY, x, y, COURT_Z) == nil, what .. ": without the walls not caught")
-			-- the server agrees: seen on the court, then on the set-down row, its Direct request plays
-			truthy(pastIn(ENDS, x, y, COURT_Z), what .. ": not seen out")
-			local sx, sy, sz = Rules.toPlan(want, ra, ro, rh + ROOT_UP)
-			truthy(Rules.atRow(ENDS, K, both(sx, sy, sz), ROOT_UP), what .. ": its set-down not on a row")
-			local s: Rules.Announcements = { busyUntil = 0 }
-			Rules.settle(s, true, false, 10, K)
-			s.requested = 10 + K.Scan / 2
-			truthy(Rules.settle(s, false, true, 10 + K.Scan, K) == VERDICT.Play, what .. ": its request not played")
-		end
-		-- east of the plate, near the north end's set-down point: within GustReach, still Direct
-		local z = zoneIn(ENDS, Plan.PLATE + 1, Plan.PLATE - 10, COURT_Z) :: Rules.Zone
-		truthy(z.dist <= K.GustReach, "the east case is within GustReach (it tests the rule)")
-	end
-)
-
-test("the court's bounds: not inside the plate (lower or main floor), not on the deck, not outside J", function()
-	for _, p in
-		{
-			{ 82, 100, Plan.Z_LOWER + ROOT_UP, "the lower floor inside the plate" },
-			{ 1, 1, Plan.Z_LOWER + ROOT_UP, "the lower floor's corner" },
-			{ 68, 138, Plan.Z_MAIN + ROOT_UP, "the main floor" },
-			{ (R.Gate[1] + R.Gate[2]) / 2, Plan.PLATE + R.Deck.Out / 2, DECK_TOP + ROOT_UP, "the north deck" },
-			{ (R.Gate[1] + R.Gate[2]) / 2, -R.Deck.Out / 2, DECK_TOP + ROOT_UP, "the south deck" },
-			{ J[1] - 1, Plan.PLATE / 2, COURT_Z, "west of J" },
-			{ 170, J[4] + 1, COURT_Z, "north of J, at the court's level" },
-			{ 170, J[2] - 1, COURT_Z - 50, "south of J, under the court" },
-			{ 170, -500, COURT_Z, "the city" },
-		}
-	do
-		truthy(zoneIn(ENDS, p[1], p[2], p[3]) == nil, p[4] .. ": caught")
-		truthy(not pastIn(ENDS, p[1], p[2], p[3]), p[4] .. ": seen out")
-	end
-	-- the net's lower bound keeps its meaning on the court: feet at the street's reach are never caught
-	truthy(zoneIn(ENDS, -39, 120, NET_BOTTOM + ROOT_UP) == nil, "feet at the street's reach")
-end)
-
--- dir1's case (a body teleported to rest on the court at plate (190, 265), in the north opening's line, beside one at x
--- 148): at rest inside the net each is a Net gust that rises under the soffit, over the guard and the pieces, and
--- ends on its set-down row on the floor, the same at both.
-test(
-	"a body at rest on the court in the north opening's line and at x 148: the same Net gust, under the soffit",
-	function()
-		local head = Plan.AVATAR_H - ROOT_UP
-		local peaks = {}
-		for _, x in { 190, 148 } do
-			local z = zoneIn(ENDS, x, 265, COURT_Z) :: Rules.Zone
-			truthy(z ~= nil and z.kind == Rules.Kind.Net and z.edge == wNorth, "x " .. x .. ": not the north end's net")
-			near(z.ra, x, "x " .. x .. ": set down in its line")
-			local path = Rules.carry(z, K, ROOT_UP, 0, 0, 0)
-			local peak = -math.huge
-			local t = 0
-			while t <= path.duration do
-				local _, _, h = Rules.sample(path, t)
-				peak = math.max(peak, h)
-				t += 1 / 240
-			end
-			truthy(wNorth.floor + peak + head < wNorth.ceil, "x " .. x .. ": the head over the soffit")
-			local a, o, h = Rules.sample(path, path.duration)
-			near(a, x, "x " .. x .. ": ends along")
-			near(o, -K.ReturnInset, "x " .. x .. ": ends inside")
-			near(h, ROOT_UP + K.SetDrop, "x " .. x .. ": ends over the floor")
-			peaks[x] = peak
-		end
-		near(peaks[190], peaks[148], "the same rise")
 	end
 )
 
