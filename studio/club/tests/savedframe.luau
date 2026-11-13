@@ -6,7 +6,8 @@
 -- with the frame's rigid motion applied (the Build's BuildingFrame.cframe, written out as numbers), and zone membership
 -- follows the turn (a turned point carried back into saved terms is in its zone; read as it stands, it is not); a
 -- construction datum comes off before the frame's height goes on. At the identity frame pointOf gives the maker
--- itself, so the aims are today's bit for bit. Run from the repo root:
+-- itself, so the aims are the saved ones bit for bit, and on Kit.Building's frame, whatever it is, each saved point
+-- carried onto it and back is itself. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/savedframe.luau kit studio/npc/tests/kit.luau studio/club/client/VenueShow.luau studio/club/client/VenueTrack.luau studio/club/client/Show/ShowCore.luau studio/club/client/Show/ShowCompile.luau studio/club/client/EclipseShow.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
 -- Kit behind those stubs and gives back studio/build/Plan.luau; the other sources load the real compile path through
@@ -127,11 +128,19 @@ end
 -- each ring zone's Plan oval {cx, cy, rx, ry}
 local OVAL_OF = { [Names.Zone.Outer] = Plan.HALO_OUTER, [Names.Zone.Inner] = Plan.HALO_INNER }
 
-test("pointOf at today's frame is the maker itself, so the heads' aims are today's bit for bit", function()
+test("pointOf at the identity frame is the maker itself, so the heads' aims are the saved ones bit for bit", function()
 	-- catches: a float path at the identity (an add of 0 that turns -0 to 0, a round trip that moves a last bit)
-	eq(BuildingFrame.isIdentity(Kit.Building), true, "Kit.Building is today's frame")
-	eq(rawequal(makerOf(VenueFrame.place(BuildingFrame, Kit.Building)), vec), true, "Kit.Building's maker")
 	eq(rawequal(makerOf(identityPlace), vec), true, "the identity frame's maker")
+end)
+
+test("pointOf carries each saved point onto Kit.Building's frame (the plain maker only at the identity)", function()
+	-- catches: Kit.Building's place built or read otherwise than the frames above
+	local place = VenueFrame.place(BuildingFrame, Kit.Building)
+	local point = makerOf(place)
+	eq(rawequal(point, vec), BuildingFrame.isIdentity(Kit.Building), "Kit.Building's maker is the plain one")
+	for _, f in manifest.fixtures do
+		nearV(toSaved(place, point(f.position.x, f.position.y, f.position.z)), f.position, f.id .. " carried back")
+	end
 end)
 
 test("the carrying rule at the identity frame gives each saved point back", function()
