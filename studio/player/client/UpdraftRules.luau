@@ -15,7 +15,7 @@
 -- and stepRise (a raised floor along the edge from stepA0 to stepA1, stepRise over floor: the Sky Garden's deck; 0
 -- where none), pieces (the furniture inside it a set-down keeps clear of: { a0, a1, o0, o1, top }), catchTop (the
 -- plan z a root is caught at or under) and spared (boxes in its owner's plan terms, { x0, y0, z0, x1, y1, z1 }, a root
--- inside which is never caught). With the walls (Kit.Room) built, past each portal end only a root under the deck's
+-- inside which is never caught). With the walls built (Kit.Room.Built), past each portal end only a root under the deck's
 -- top is caught, and never one inside the sitting steps' boxes; otherwise each edge catches up to its ceil, sparing
 -- nothing.
 -- A root's place is given in each owner's plan terms (Places: Owner key -> { x, y, z }; the Building's through the
@@ -215,7 +215,7 @@ function UpdraftRules.pieces(plan: PlanData, detail: PlanData, sky: PlanData, ro
 end
 
 -- The fall edges, from the plans: plan = Plan, detail = Kit.Detail, sky = SkyGardenPlan, K = Kit.Updraft,
--- room = Kit.Room, built whether the walls (room) are built.
+-- room = Kit.Room, whose Built says whether the walls are built.
 --   The main floor's portal ends (Systems.Portal's two Facade.portalEnd): the glass balustrade on its shoe
 --   BALUSTRADE_INSET in from the plate edge, between the portal's glass lines (INT_X, PORTAL_X1), on the main floor,
 --   open up to the soffit; the lean rail (Plan.LEAN_RAILS) on its inside. With the walls built each catches only a
@@ -228,19 +228,12 @@ end
 --   catches up to its ceiling and spares nothing.
 -- Each edge takes the pieces (UpdraftRules.pieces) of its owner that stand in its sweep: from its guard's outer face
 -- in to a body's half past its set-down row, along its span and BandSide past it.
-function UpdraftRules.edges(
-	plan: PlanData,
-	detail: PlanData,
-	sky: PlanData,
-	K: Tuning,
-	room: PlanData,
-	built: boolean
-): { Edge }
+function UpdraftRules.edges(plan: PlanData, detail: PlanData, sky: PlanData, K: Tuning, room: PlanData): { Edge }
 	local list: { Edge } = {}
 	local function box(b: { number }): Spared
 		return { x0 = b[1], y0 = b[2], z0 = b[3], x1 = b[4], y1 = b[5], z1 = b[6] }
 	end
-	local portalTop = if built then room.Deck.Boards[2] else plan.Z_SOFFIT
+	local portalTop = if room.Built then room.Deck.Boards[2] else plan.Z_SOFFIT
 	local rails = UpdraftRules.leanRails(plan, room)
 	local tol = detail.JOINT -- plan values meet within the kit's joint tolerance
 	local shoeHalf = detail.SHOE_D / 2
@@ -275,7 +268,7 @@ function UpdraftRules.edges(
 			catchTop = portalTop,
 			clearTop = guardTop, -- the guard's top until a taller piece raises it (below)
 			pieces = {},
-			spared = if built then { box(room.KeepOut.StepsW), box(room.KeepOut.StepsN) } else {},
+			spared = if room.Built then { box(room.KeepOut.StepsW), box(room.KeepOut.StepsN) } else {},
 		})
 	end
 	local g = sky.GUARD

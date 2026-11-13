@@ -82,10 +82,7 @@ local limiter: Limiter.Limiter<Player> = Limiter.new({ [U.GustRequest] = U.GustR
 local ORIGIN = Kit.world(0, 0, 0)
 local EAST, NORTH, UP = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN, Kit.world(0, 0, 1) - ORIGIN
 local NET_BOTTOM = DistrictPlan.GROUND_Z + DistrictPlan.REACH
--- WIRING (F6): whether the walls (Kit.Room) are built, a plain value until gust-room's Kit.Room.Built lands; then
--- this line reads that key
-local ROOM_BUILT = true
-local edges = Rules.edges(Kit.Plan, Kit.Detail, SkyGardenPlan, U, Kit.Room, ROOM_BUILT)
+local edges = Rules.edges(Kit.Plan, Kit.Detail, SkyGardenPlan, U, Kit.Room)
 
 -- a world point in an edge owner's plan terms: the Building's through the building frame (Kit.Building), the Sky
 -- Garden's by Kit.world's inverse (the site)
