@@ -52,19 +52,29 @@ pub fn deleted_keys(
     gone
 }
 
+/// The lines of `ranges` ([(1-based first line, count)]) in `lines` that hold code, 0-based.
+fn code_lines<'r>(lines: &'r [&str], ranges: &'r [(usize, usize)]) -> impl Iterator<Item = usize> + 'r {
+    ranges.iter().flat_map(move |&(first, count)| {
+        let start = first.saturating_sub(1);
+        (start..(start + count).min(lines.len())).filter(move |&i| !is_comment_or_blank(lines[i]))
+    })
+}
+
 /// The Kit paths the old side's lines in `old` define ([`Paths::defined`]) that no line of the new text defines,
-/// dotted (`Updraft.CourtBlock`). A new line is read only when it holds a candidate's last name, so a path a new line
-/// defines without naming it (a call's write) counts as deleted, which keeps more readers, never fewer.
-pub fn deleted_paths(p: &Patterns, old_text: &str, new_text: &str, old: &[(usize, usize)]) -> BTreeSet<String> {
+/// dotted (`Updraft.CourtBlock`): the new side's lines in `new`, and every other new line that holds a candidate's last
+/// name. A path an unchanged line elsewhere defines without naming it (a Kit function a call runs) counts as deleted.
+pub fn deleted_paths(
+    p: &Patterns,
+    old_text: &str,
+    new_text: &str,
+    old: &[(usize, usize)],
+    new: &[(usize, usize)],
+) -> BTreeSet<String> {
     let old_parsed = parse(p, old_text);
     let old_paths = Paths::new(p, &old_parsed);
     let mut candidates: BTreeSet<Path> = BTreeSet::new();
-    for &(first, count) in old {
-        let start = first.saturating_sub(1);
-        let end = (start + count).min(old_parsed.lines.len());
-        for i in (start..end).filter(|&i| !is_comment_or_blank(old_parsed.lines[i])) {
-            candidates.extend(old_paths.defined(i).into_iter().filter(|path| !path.is_empty()));
-        }
+    for i in code_lines(&old_parsed.lines, old) {
+        candidates.extend(old_paths.defined(i).into_iter().filter(|path| !path.is_empty()));
     }
     if candidates.is_empty() {
         return BTreeSet::new();
@@ -72,7 +82,9 @@ pub fn deleted_paths(p: &Patterns, old_text: &str, new_text: &str, old: &[(usize
     let new_parsed = parse(p, new_text);
     let new_paths = Paths::new(p, &new_parsed);
     let last_names: BTreeSet<&str> = candidates.iter().filter_map(|c| c.last()).map(String::as_str).collect();
-    let mut kept: BTreeSet<Path> = BTreeSet::new();
+    let mut kept: BTreeSet<Path> = code_lines(&new_parsed.lines, new)
+        .flat_map(|i| new_paths.defined(i))
+        .collect();
     for (i, line) in new_parsed.lines.iter().enumerate() {
         if last_names.iter().any(|name| line.contains(name)) {
             kept.extend(new_paths.defined(i));

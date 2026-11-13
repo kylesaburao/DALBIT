@@ -170,7 +170,7 @@ pub fn file_change(
 ) -> KitChange {
     let mut change = merge(&kit_change(p, old_text, old), &kit_change(p, new_text, new));
     change.deleted = deleted::deleted_keys(p, old_text, new_text, old, new);
-    change.deleted_paths = deleted::deleted_paths(p, old_text, new_text, old);
+    change.deleted_paths = deleted::deleted_paths(p, old_text, new_text, old, new);
     change
 }
 
