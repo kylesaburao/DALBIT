@@ -20,21 +20,20 @@ delete the turn-3 backups (b5's word). g2's items 1 (12db37073), 3 (5fab49e08), 
 is live, g2 lands the DJ-local duck g2-phones-duck2 108b62717 (PhonesShare 0.5, the user: "Headphones at most half"). Turn B later: brief 67 L3 (park runtime) + L4 (Rust park page, b6's
 hooks). b6's set_back proven byte-identical (0 of 16 differ), landing.
 
-**Status (2026-11-13, evening):** LIVE AND SAVED today: turn A, gust-room's walls (596512cb2), the spawn turn
-(21.36: only spawn in MOONLIGHT's 151 lift lobby, sums c8fa48172), TURN B (3920cadbd, SKY GATE's park runtime, sums
-09f081928). Brief 66: 5 of 7 turns; left: the HALL AND PARK (dir1's gust-hall: user "TestPlace is GOOD" 21.38; package
-coming: shared.patch squashed with the hall HALL-off as b6 asked, then HALL-on pages, one azalea fix; then my release
-question and land.sh --director), then the RAIN MASK (2de573bc6, last per 21.35). In flight: F6e (21.37 no catch inside
-GUST, ring-rail catch; gust-sky-f6e 0d9c9463d) in my `land.sh --director` (log scratchpad/dir-land/f6e.log; after it,
-run the msizes Source-size check on MOONLIGHT), queued behind b5's PR1/PR3 (b5r-62-pr13) and RF (b5r-62-rf) landings I
-started (scratchpad/dir-land/pr13.log, rf.log). g2 (a48bb8f6972ebe594) batched read-only MOONLIGHT Play running (WORK and
-HudModal panels in first person, DJ disc 5f6d59cfa, MOON round 4 aab453929 incl. the user's phone "Cards" brief 61 item
-195); then verifier, then g2-djplay (ask scope). gust-sky (a2b07b008564746a8, ~386k: REPLACE at 400k): after F6e,
-reviews sky-car's code for brief 68 (a)-(c) (verdicts relayed to dir1). b6 new (a4ab39648ea00bc92, ~176k): next pass
-jsize, TeaTable assert. skygate-sky (~373k, idle; next-pass list in its file; SkyBar (d) review done). b5 handed over (no
-new b5 for now). Brief 68 sky car (dir1's sky-car): proposals 8c5499364; sky-car writes, owners review through me. User
-rules today: 3e04a391f (build doesn't wait on safety), 21.34/21.37 (no catch inside GUST's sky floor), spawn turn no Play.
-Places: TestPlace bbc274f05 (gust-hall TEST, user-approved), TestPlace2 aa6eedd53 (sky-rain), TestPlace3 35d8b526f.
+**Status (2026-11-13, late):** LIVE AND SAVED today: turn A, gust-room's walls (596512cb2), the spawn turn (21.36),
+TURN B (3920cadbd), THE HALL AND PARK (21.39, main 50b9f54de: writer PASS, 32 units, Towers 94,378; Play PASS; saved).
+Brief 66: 6 of 7 turns; left: the RAIN MASK (dir1's sky-rain, 2de573bc6; ask the user for release). F6e live (1e79f1f5e,
+shipped without suites/check.sh on the user's word; gate PASS, Sonnet review SHIP WITH NOTE closed by gust-sky, msizes
+54/54): gust-sky runs its skipped checks after the fact, lands gust-sky-kind, then wants one MOONLIGHT read-only Play
+(F6e live check + the hall's missed pond lap). g2: MOON round 5 landed 6df5ace06, recapture Play running in MOONLIGHT
+now (then verifier, then g2-djplay scope; DJ Plays never wait a song out, c3e06afe3). b6 (a4ab39648ea00bc92): the user's
+landing-time fixes (DECISIONS "Landing time"): land.sh checks outside the lock (landing) and which_suites narrowing for
+deleted Kit keys; then the azalea patch review + garden_fit-2-3-5 float + seoul_plan_diff.py Models rows. b5's PR1+PR3
+squashed as b5r-62-pr13-sq, landing (scratchpad/dir-land/pr13sq.log). gust-sky is the 5th (a0f3951210d7971c9, ~143k);
+also NPC stand-in reviewer for brief 68 (b). skygate-sky ~384k idle (replace at 400k before any more work). Brief 68
+reviews so far: (a) desks 956be2c11 OK, (d) SkyBar 12aea236a OK, player 7295b128c OK (car client must release the prompt
+hold on death), prompts dee0b478b OK; all land after with the runtime. ServerStorage still holds Building_PreGustRoom
+(walls-turn backup): delete at the next released write turn. Places: TestPlace bbc274f05, TestPlace2 aa6eedd53, TestPlace3 35d8b526f.
 
 **DO NOT DISCONNECT ROJO** (the user, 2026-11-12): no `places.sh stop`, no serve restart, no checkout move that needs
 one, no landing where a folder vanishes (folder check from the merge base prints nothing); nothing asks for a reconnect.
