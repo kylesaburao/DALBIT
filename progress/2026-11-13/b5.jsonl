@@ -6,3 +6,4 @@
 {"id":"b5:186","writer":"b5","seq":186,"t":"2026-11-13T02:52:00.547Z","task":"b5:brief66-step3","kind":"block","reason":"director's clearance for TestPlace2's checkout move to cb38cbf17"}
 {"id":"b5:187","writer":"b5","seq":187,"t":"2026-11-13T02:54:42.244Z","task":"b5:brief66-step3","kind":"step","stage":"build helper running in TestPlace2 (Towers, Below, Building, GroundHall, gates)","n":3,"total":4}
 {"id":"b5:188","writer":"b5","seq":188,"t":"2026-11-13T03:14:40.325Z","task":"b5:brief66-step3","kind":"block","reason":"build done; step 4 coplanar FAIL with gust-sky (N); director's call on starting the Play"}
+{"id":"b5:189","writer":"b5","seq":189,"t":"2026-11-13T03:30:46.889Z","task":"b5:brief66-step3","kind":"block","reason":"Play done (5 paths, 6 NPCs FAIL with gust-sky; coplanar with gust-sky N); waits b6 facade stack + GLAZING On for the Towers reapply"}
