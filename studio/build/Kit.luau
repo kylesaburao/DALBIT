@@ -17819,4 +17819,203 @@ Kit.Light.HallCan =
 Kit.Light.HallBoothWash =
 	{ class = "SurfaceLight", Face = Enum.NormalId.Front, Brightness = 1.5, Range = 16, Angle = 120, Shadows = false }
 
+-- ======== brief 66 answer 21.23: MOONLIGHT's walls as a room of GUST (gust-room; the accepted spec is
+-- docs/detail-notes/66/gust-room.html's DATA, written out in docs/detail-notes/66/gust-room-design.md) ========
+-- The cladding (Build/Room: base, band, caps, upper) and the sitting steps (Build/RoomSteps) read these, and the
+-- corridor ends (Facade.portalEnd, Service.leanRail, Zones.Portal.Garden) read the opening. Plate terms: x east,
+-- y north, 0 to Plan.PLATE; d is depth in from the plate's edge, negative outside it; z on the datum. A level the spec
+-- ties to a Plan level is derived from it; each literal is the design's own, with its reason. Finish names roles,
+-- each an existing Kit.SeoulTowers.Finish entry (no swatch of its own). Names: each element is a Model of its own
+-- (Names.Model, prefixed Room so it is unique in the Building, as Snapshot.elements needs), its parts named from
+-- Names.Part.
+Kit.Room = {
+	CladIn = 0.4, -- the cladding's depth: its outer face on the plate edge, the deck bodies and slab edge set back to it
+	FieldIn = 0.2, -- the field (the stone courses and the oak frieze) stands this far in from the plate edge
+	JointSet = 0.05, -- a recessed joint's face behind the field's
+	JointW = 0.2, -- a joint strip's width (vjoint, sjoint) and height (hjoint)
+	CoveT = 0.1, -- the warm line's depth across, against the deck body
+	-- the base: a kerb from the deck's underside, two stone courses, a cap under the datum
+	KerbH = 2.5, -- up to J's kerb level
+	CapH = 1, -- under Plan.Z_LOWER
+	-- the upper band: a steel lintel over the glass head's line, the oak frieze and battens, a steel lip, the warm line
+	LintelH = 2,
+	LipH = 0.4, -- J's cove lip
+	CoveH = 1.6, -- J's cove, from the lip up to the roof slab's underside (Plan.Z_DECK_TOP)
+	BattenW = 0.6, -- an oak batten on each joint line, across
+	CapT = 0.2, -- a frame cap's thickness proud of its mullion or corner post
+	-- the sitting steps on the west face and the north-west corner (answer 21.18; "5 tiers, 2 high", answer 21.23)
+	Steps = {
+		Tiers = 5,
+		Rise = 2,
+		Tread = 4,
+		-- the walking aisles' centre lines: Axis + Pitch * (k + Shift) for k = K0 to K1, about GUST's axis
+		-- (Kit.Building's plate point); the west's on gust-hall's floor courses, the north's on J's lattice lines
+		West = { Axis = Kit.Building.plateY, Pitch = 30.58, Shift = 0, K0 = -4, K1 = 3 },
+		North = { Axis = Kit.Building.plateX, Pitch = 32.24, Shift = 0.5, K0 = -2, K1 = 1 },
+		PadTier = 2, -- the first tier with seat pads; every tier above it has them
+		PadW = 4, -- a pad along the tier
+		PadD = 2, -- a pad across the tread
+		PadSet = 0.5, -- a pad's front back from the riser's edge
+		PadGap = 1.5, -- between neighbouring pads
+		PadMargin = 2, -- clear at each end of a segment, at least
+	},
+	-- the corridor ends' opening (answer 21.19): GateWidth, the house's primary-route width and gust-hall's bridge
+	-- width; GateEastIn, the bridge deck's east edge inside the wing glass line (Plan.PORTAL_X1)
+	GateWidth = Plan.CLEAR_PRIMARY,
+	GateEastIn = 0.5,
+	-- the deck piece at each end, under the opening: its steel frame and oak boards
+	Deck = {
+		Out = 2, -- out from the plate edge, to gust-hall's bridge
+		FrameH = 1, -- the frame down from the slab's top, to the bridge frame's underside
+		Over = 0.1, -- the frame wider than the opening each side, so the balustrade's shoes stand wholly on it
+	},
+	Finish = {
+		Stone = Kit.SeoulTowers.Finish.TowerConcrete,
+		Joint = Kit.SeoulTowers.Finish.TowerJoint,
+		Steel = Kit.SeoulTowers.Finish.TowerSteel,
+		Oak = Kit.SeoulTowers.Finish.TowerOak,
+		Glow = Kit.SeoulTowers.Finish.TowerGlow,
+	},
+	Names = {
+		-- the elements: the design's room.base.S, .E, .N; room.cap.S, .N, .W, .E; room.band; room.upper and
+		-- room.upper.S, .N, .W, .E; room.steps.W, .N
+		Model = {
+			BaseS = "RoomBaseS",
+			BaseE = "RoomBaseE",
+			BaseN = "RoomBaseN",
+			CapS = "RoomCapS",
+			CapN = "RoomCapN",
+			CapW = "RoomCapW",
+			CapE = "RoomCapE",
+			Band = "RoomBand",
+			Upper = "RoomUpper",
+			UpperS = "RoomUpperS",
+			UpperN = "RoomUpperN",
+			UpperW = "RoomUpperW",
+			UpperE = "RoomUpperE",
+			StepsW = "RoomStepsW",
+			StepsN = "RoomStepsN",
+		},
+		-- the frame caps' elements (room.caps.<line>): this prefix and the Facade line's name (RoomCapsWest)
+		CapsPrefix = "RoomCaps",
+		Part = {
+			Kerb = "Kerb",
+			Course = "Course",
+			VJoint = "VJoint",
+			HJoint = "HJoint",
+			Cap = "Cap",
+			Band = "Band",
+			MullionCap = "MullionCap",
+			PostCap = "PostCap",
+			Lintel = "Lintel",
+			Frieze = "Frieze",
+			Batten = "Batten",
+			Lip = "Lip",
+			Cove = "Cove",
+			Tier = "Tier",
+			AisleStep = "AisleStep",
+			StepJoint = "StepJoint",
+			Pad = "SeatPad",
+		},
+	},
+}
+do
+	local R, ST, D = Kit.Room, Kit.Room.Steps, Kit.Detail
+	local slabTop = Plan.Z_MAIN - D.FINISH_T
+	-- the joint lines a = Origin + Pitch * k: the facade's mullion lines; the steps' joints on every second one
+	R.Joint = { Origin = Plan.GLASS_IN, Pitch = Plan.FIN_STEP }
+	ST.JointPitch = 2 * R.Joint.Pitch
+	-- the base's levels: kerb, the two courses about the horizontal joint at their middle, the cap
+	local kerbTop, capZ0 = Plan.Z_DECK_BOT + R.KerbH, Plan.Z_LOWER - R.CapH
+	local mid = (kerbTop + capZ0) / 2
+	R.Base = {
+		Kerb = { Plan.Z_DECK_BOT, kerbTop },
+		Courses = { { kerbTop, mid - R.JointW / 2 }, { mid + R.JointW / 2, capZ0 } },
+		HJoint = { mid - R.JointW / 2, mid + R.JointW / 2 },
+		Cap = { capZ0, Plan.Z_LOWER },
+	}
+	-- the main slab's steel band, under the ledge strips and paving
+	R.Band = { Plan.Z_LOWER_CEIL, slabTop }
+	-- the upper band's levels
+	local lintelTop, lipZ0 = Plan.Z_SOFFIT + R.LintelH, Plan.Z_DECK_TOP - R.CoveH - R.LipH
+	R.Upper = {
+		Lintel = { Plan.Z_SOFFIT, lintelTop },
+		Frieze = { lintelTop, lipZ0 },
+		Lip = { lipZ0, lipZ0 + R.LipH },
+		Cove = { lipZ0 + R.LipH, Plan.Z_DECK_TOP },
+	}
+	-- the frame caps: on each mullion's and corner post's outer face, between the sill's top and the head's underside
+	local mullionFace = Plan.GLASS_IN - D.MULLION_D / 2
+	R.Caps = {
+		D = { mullionFace - R.CapT, mullionFace },
+		Main = { Plan.Z_MAIN + D.MULLION, Plan.Z_SOFFIT - D.MULLION },
+		Lower = { Plan.Z_LOWER + D.MULLION, Plan.Z_LOWER_CEIL - D.MULLION },
+	}
+	-- the steps: tier i's top at Base + Rise * i and its front Front0 - Tread * i outside the plate edge; the top
+	-- tier under the cap, so tier 1 stands on J's slab; the aisles' steps at the house riser, as many as reach the top
+	ST.Run = ST.Tiers * ST.Tread
+	ST.Front0 = (ST.Tiers + 1) * ST.Tread
+	ST.Base = capZ0 - ST.Tiers * ST.Rise
+	ST.AisleW = Plan.CLEAR_AISLE
+	ST.AisleRise = Plan.STAIR_RISER
+	ST.AisleSteps = ST.Tiers * ST.Rise / ST.AisleRise
+	ST.AisleTread = ST.Run / ST.AisleSteps
+	-- aisle step j's top at Base + AisleRise * j and its front AisleFront0 - AisleTread * j
+	ST.AisleFront0 = ST.Run + ST.AisleTread
+	-- the runs the tiers fill, along each face: the west from the south kerb's back to the plate's north edge (its
+	-- north segment runs on over the corner), the north from the west face's back to the corridor (Plan.INT_X)
+	ST.WestRun = { R.CladIn, Plan.PLATE }
+	ST.NorthRun = { R.CladIn, Plan.INT_X }
+	local function aisles(rule)
+		local out = {}
+		for k = rule.K0, rule.K1 do
+			table.insert(out, rule.Axis + rule.Pitch * (k + rule.Shift))
+		end
+		return table.freeze(out)
+	end
+	ST.WestAisles = aisles(ST.West)
+	ST.NorthAisles = aisles(ST.North)
+	-- pads: a segment of length L holds floor((L - PadSpan) / PadPitch) + 1 at PadPitch centres, the row centred
+	ST.PadPitch = ST.PadW + ST.PadGap
+	ST.PadSpan = ST.PadW + 2 * ST.PadMargin
+	ST.PadT = D.SEAT_T
+	-- the opening, and the deck piece and balustrade turns under and beside it
+	R.Gate = { Plan.PORTAL_X1 - R.GateEastIn - R.GateWidth, Plan.PORTAL_X1 - R.GateEastIn }
+	local K = R.Deck
+	K.X = { R.Gate[1] - K.Over, R.Gate[2] + K.Over }
+	K.Frame = { slabTop - K.FrameH, slabTop }
+	K.Boards = { slabTop, Plan.Z_MAIN }
+	-- the balustrade's centre lines either side of the opening, each shoe's outer face on the frame's edge
+	K.WestLine = K.X[1] + D.SHOE_D / 2
+	K.EastLine = K.X[2] - D.SHOE_D / 2
+	K.BoardX = { K.WestLine + D.SHOE_D / 2, K.EastLine - D.SHOE_D / 2 }
+	-- the gate post: from the east return's glass face to its shoe's outer face
+	K.PostW = D.SHOE_D / 2 - D.GLASS_T / 2
+	-- the lean rails' rect ends on the west centre line; a telescope whose x is inside the opening is skipped
+	R.LeanRailEnd = K.WestLine
+	-- the keep-outs (design section 3), reserved first, each a plate box { x0, y0, z0, x1, y1, z1 }; Build/Room adds
+	-- the view glass from the facade lines
+	local P, run, inset = Plan.PLATE, ST.Run, Plan.BALUSTRADE_INSET
+	local walkX1 = Plan.PORTAL_X1 - D.MULLION_D / 2
+	local shoeX1 = K.WestLine + D.SHOE_D / 2
+	R.KeepOut = {
+		-- the plate, for gust-hall and b6: all cladding is inside it
+		Plate = { 0, 0, Plan.Z_DECK_BOT, P, P, Plan.Z_DECK_TOP },
+		-- the steps, for gust-hall (its floor butts the first riser) and b6's junction
+		StepsW = { -run, 0, ST.Base, 0, P + run, Plan.Z_LOWER },
+		StepsN = { 0, P, ST.Base, Plan.INT_X, P + run, Plan.Z_LOWER },
+		-- the deck pieces and the walk over them to the soffit, for gust-hall's bridges and tower
+		DeckS = { K.X[1], -K.Out, K.Frame[1], K.X[2], 0, Plan.Z_SOFFIT },
+		DeckN = { K.X[1], P, K.Frame[1], K.X[2], P + K.Out, Plan.Z_SOFFIT },
+		-- the corridor's east walk at each end, between the plate edge and the glass line, for the lean rails and
+		-- telescopes
+		WalkS = { R.Gate[1], 0, Plan.Z_MAIN, walkX1, Plan.GLASS_IN, Plan.Z_SOFFIT },
+		WalkN = { R.Gate[1], P - Plan.GLASS_IN, Plan.Z_MAIN, walkX1, P, Plan.Z_SOFFIT },
+		-- the balustrade's shoe at each end, which the slab's set-back stays under
+		ShoeS = { Plan.INT_X, inset - D.SHOE_D / 2, slabTop, shoeX1, inset + D.SHOE_D / 2, slabTop + D.SHOE_H },
+		ShoeN = { Plan.INT_X, P - inset - D.SHOE_D / 2, slabTop, shoeX1, P - inset + D.SHOE_D / 2, slabTop + D.SHOE_H },
+	}
+	assert(R.CladIn < inset - D.SHOE_D / 2, "Kit.Room.CladIn: the slab's set-back reaches the balustrade's shoe")
+end
+
 return Kit
