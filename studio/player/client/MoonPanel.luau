@@ -39,7 +39,8 @@
 --                                    (BC-MOON-16, the Inputs board)
 --   panel.watched                    the instances whose AbsoluteSize or Visible changes call for a new layout: the
 --                                    screen areas, the header's words and track, SAVING OFF (its slot comes and goes)
---   panel.held                       the panel's own connections (its scrolling track's fades), ended with its GUI
+--   panel.held                       the panel's own connections (its scrolling track's fades and selected tab, the
+--                                    body's scroll cue and section titles, MoonHeadings), ended with its GUI
 -- The panel is one glass plate (the Panel plate role, CornerRadius) with PanelPadding (compact: CompactPadding) at its
 -- top and bottom and inside the header's, the edge line's and the body's sides; compact, the header's gaps, the tab
 -- track's padding, gaps and line and the tabs' padding tighten as the phone and Tablet boards draw them
@@ -53,11 +54,14 @@
 -- left (item 188.1), the track inside its clip (TrackScroll), so however wide the drawn track is it never reaches SAVING
 -- OFF or the panel's edge; the tabs at CompactTabPaddingX, else CompactTabPaddingXMin (the track made anew), and a track
 -- wider than its region scrolls across inside it (the slot strip's fades at its ends), the least that keeps the selected
--- tab in view (MoonLayout.scrollToShow; item 185). A Content tab's wide room carries the panel's floor width (the wider
--- of HeaderMinWidth and the header, inside the padding), which a data tab fills (MoonTabFit.dataRoom).
+-- tab whole and clear of the fades (MoonScrollRules.tabScroll on the track's model: its words' widths and spacing, the
+-- region headerFit gives; item 185), again whenever the clip's canvas or window settles. A Content tab's wide room
+-- carries the panel's floor width (the wider of HeaderMinWidth and the header, inside the padding), which a data tab
+-- fills (MoonTabFit.dataRoom).
 -- The edge line has PaneGap clear
 -- above and below; the body scrolls only while its box is taller than it, the bar (the scroll cue, shown while the box
--- runs past either end of the body) in the padding's lane.
+-- runs past either end of the body) in the padding's lane. A section title partly past the body's top or bottom edge
+-- shows nothing until it is whole in view (MoonHeadings).
 -- Coordinates. The panel's ScreenGui keeps to the core UI's safe insets (ScreenInsets CoreUISafeInsets, as the other edge
 -- discs' GUIs); a second, empty ScreenGui (`probe`, ScreenInsets None) spans the whole viewport, so the insets are the
 -- two GUIs' areas' difference, read from their frames (never the boards' topbar height). Both GUIs are HudViewport.confine's,
@@ -79,11 +83,13 @@ local HudTracks = require("./HudTracks")
 local HudViewport = require("./HudViewport")
 local MoonHudState = require("./MoonHudState")
 local MoonFade = require("./MoonFade")
+local MoonHeadings = require("./MoonHeadings")
 local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
 local MoonNames = require("./MoonNames")
 local MoonParts = require("./MoonParts")
 local MoonRules = require("./MoonRules")
+local MoonScrollRules = require("./MoonScrollRules")
 local MoonTabFit = require("./MoonTabFit")
 local MoonTabs = require("./MoonTabs")
 local MoonType = require("./MoonType")
@@ -141,6 +147,8 @@ local CLEAR = 1
 local AUTO_X, AUTO_Y, AUTO_XY = Enum.AutomaticSize.X, Enum.AutomaticSize.Y, Enum.AutomaticSize.XY
 -- the body's readings its scroll cue follows
 local BODY_READINGS: { string } = table.freeze({ "CanvasPosition", "AbsoluteCanvasSize", "AbsoluteWindowSize" })
+-- the track clip's readings whose settling scrolls its selected tab into view again
+local CLIP_READINGS: { string } = table.freeze({ "AbsoluteCanvasSize", "AbsoluteWindowSize" })
 
 local function screen(name: string, insets: Enum.ScreenInsets, V: any): (ScreenGui, Frame)
 	local gui = Instance.new("ScreenGui")
@@ -383,6 +391,8 @@ function MoonPanel.new(
 	local spacing: MoonLayout.TrackSpacing = MoonLayout.trackSpacing(MODE.Wide, V, D)
 	local track = makeTrack(V, look, trackParent(), tabs, spacing, onTab)
 	local drawn: MoonRules.Track? = nil -- the track's tabs as last drawn (drawHeader), put back on a track made anew
+	-- the scrolling track's model as last fitted (fitHeader): its words' widths, spacing and the region's width
+	local model: { texts: { number }, spacing: MoonLayout.TrackSpacing, view: number }? = nil
 	local rule, ruleLine = makeRule(V, look, frame)
 	local body, bodyLayout, tabBoxes = makeBody(D, look, frame, order)
 	-- the body's scroll cue: its bar, RingWidth while more of the tab lies past either end (MoonParts.fades), on the
@@ -395,6 +405,8 @@ function MoonPanel.new(
 	for _, prop in BODY_READINGS do
 		table.insert(fades, body:GetPropertyChangedSignal(prop):Connect(showBar))
 	end
+	-- a section title partly past the body's top or bottom shows nothing (MoonHeadings), for the body's life
+	table.insert(fades, body.Destroying:Connect(MoonHeadings.watch(body)))
 	local resize = TweenInfo.new(V.ResizeSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	local target: Vector2? = nil -- the panel's size as last laid out (its own px)
 	local laidFor: { mode: MoonLayout.Mode?, screen: Vector2 } = { mode = nil, screen = Vector2.zero }
@@ -421,28 +433,25 @@ function MoonPanel.new(
 
 	-- the track's tabs as `t` says: the shown one chosen, an unavailable one Disabled with no input, each tab's box
 	-- visible while shown
-	-- a scrolling track scrolled the least that shows its selected tab (MoonLayout.scrollToShow)
+	-- a scrolling track scrolled the least that shows its selected tab whole, clear of the fades
+	-- (MoonScrollRules.tabScroll), from the track's model, never its drawn readings
 	local function showSelected()
-		local t = drawn
+		local t, m = drawn, model
 		local selected = if t ~= nil then t.selected else nil
-		if not scrolling or selected == nil then
+		if not scrolling or selected == nil or m == nil or m.texts[selected] == nil then
 			return
 		end
-		local button: TextButton? = track.buttons[selected]
-		if button == nil then
-			return
-		end
+		local h, sp = D.TargetHeight, m.spacing
+		local left, right = MoonScrollRules.tabSpan(m.texts, h, sp, sp.padX, selected)
+		local canvas = MoonLayout.trackWidth(m.texts, h, sp, sp.padX)
 		local clip = header.clip
-		local left = button.AbsolutePosition.X - track.root.AbsolutePosition.X
-		local x = MoonLayout.scrollToShow(
-			clip.CanvasPosition.X,
-			left,
-			left + button.AbsoluteSize.X,
-			clip.AbsoluteWindowSize.X
-		)
+		local x = MoonScrollRules.tabScroll(clip.CanvasPosition.X, left, right, m.view, canvas, V.StripFade)
 		if x ~= clip.CanvasPosition.X then
 			clip.CanvasPosition = Vector2.new(x, 0)
 		end
+	end
+	for _, prop in CLIP_READINGS do
+		table.insert(fades, header.clip:GetPropertyChangedSignal(prop):Connect(showSelected))
 	end
 
 	local function paintTrack(t: MoonRules.Track)
@@ -575,6 +584,7 @@ function MoonPanel.new(
 		local compactSpacing = MoonLayout.trackSpacing(MODE.Compact, V, D)
 		if not compact then
 			header.savingWords.Visible = true
+			model = nil
 			setClip(nil)
 			return
 		end
@@ -604,12 +614,13 @@ function MoonPanel.new(
 			padXMin = V.CompactTabPaddingXMin,
 			saving = saving,
 		})
+		local with = table.clone(compactSpacing)
+		with.padX = fit.padX
 		if fit.padX ~= spacing.padX then
-			local with = table.clone(compactSpacing)
-			with.padX = fit.padX
 			remake(with)
 		end
 		header.savingWords.Visible = fit.saving ~= MoonLayout.Saving.Icon
+		model = { texts = texts, spacing = with, view = fit.track }
 		setClip(fit.track)
 	end
 

@@ -17,7 +17,8 @@
 --   - a GOALS row that loses its count or reward, off the one pitch (every row ButtonHeight, RowGap apart), or a real
 --     goal name that cuts at 844 x 390, 667 x 375 or 640 x 360 (it steps down and fits, HudTypeRules.fit);
 --   - the board's worst-case GOALS (TONIGHT's three, THIS WEEK's five) scrolling a wide panel;
---   - a scrolling tab track that leaves its selected tab out of view.
+--   - a scrolling tab track that leaves its selected tab out of view or under the strip's fade (667 x 375);
+--   - a section title shown partly at the STATS body's scroll edges (667 x 375).
 -- The portrait phone (390 x 844) is left out: no board draws the MOON panel in portrait.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/moon_tab_fit.luau kit studio/npc/tests/kit.luau
@@ -36,6 +37,8 @@ local MoonContentRules = require("../client/MoonContentRules")
 local MoonGoalsGrid = require("../client/MoonGoalsGrid")
 local MoonLayout = require("../client/MoonLayout")
 local MoonNames = require("../client/MoonNames")
+local MoonParts = require("../client/MoonParts")
+local MoonScrollRules = require("../client/MoonScrollRules")
 local MoonTabFit = require("../client/MoonTabFit")
 local ScreenMatrix = require("./screen_matrix")
 
@@ -701,11 +704,110 @@ test("the content starts at the body's top, the edge line's PaneGap above it (th
 	eq(first.width, V.HeaderMinWidth - 2 * V.PanelPadding, "with no floor yet: HeaderMinWidth inside the padding")
 end)
 
-test("a scrolling track keeps its selected tab in view, scrolled the least", function()
-	eq(MoonLayout.scrollToShow(0, 300, 360, 250), 110, "past the right end: its right edge at the view's")
-	eq(MoonLayout.scrollToShow(200, 40, 90, 250), 40, "past the left end: its left edge at the view's")
-	eq(MoonLayout.scrollToShow(50, 100, 200, 250), 50, "in view: no scroll")
-	eq(MoonLayout.scrollToShow(50, -10, 20, 250), 0, "never under 0")
+-- the capture run's small phone, 667 x 375 (the matrix's mouse and phone screens of that size)
+local SMALL_PHONE = { w = 667, h = 375 }
+
+-- item 185 and board-check's capture run 4 (GOALS cut flat at the track's end at 667 x 375): on the 667 x 375 header
+-- at Montserrat's widths, with SAVING OFF and without, every tab when selected lies whole in the track's view and clear
+-- of the strip's fade at each end where more lies past, whether the track stood at its start or its end
+test("the selected tab lies fully inside the track at 667 x 375", function()
+	local spacing = MoonLayout.trackSpacing(MODE.Compact, V, D)
+	local texts: { number } = {}
+	for i, tab in string.split(V.Tabs, ",") do
+		texts[i] = measure(V["Tab_" .. tab])
+	end
+	local words = balanceAt(V.CompactFigureSize)
+	local checked, flushCut = 0, 0
+	for _, sc in SCREENS do
+		if sc.w ~= SMALL_PHONE.w or sc.h ~= SMALL_PHONE.h then
+			continue
+		end
+		local c = caseOf(sc)
+		for _, withSaving in { true, false } do
+			local saving: MoonLayout.SavingParts? = if withSaving then SAVING_TAG else nil
+			local fit = MoonLayout.headerFit({
+				room = c.panelRoomW - 2 * V.CompactPadding,
+				words = words,
+				gap = V.CompactHeaderGap,
+				texts = texts,
+				height = D.TargetHeight,
+				spacing = spacing,
+				padXMin = V.CompactTabPaddingXMin,
+				saving = saving,
+			})
+			local view = fit.track
+			local canvas = MoonLayout.trackWidth(texts, D.TargetHeight, spacing, fit.padX)
+			for i in texts do
+				local left, right = MoonScrollRules.tabSpan(texts, D.TargetHeight, spacing, fit.padX, i)
+				for _, from in { 0, math.max(0, canvas - view) } do
+					local x = MoonScrollRules.tabScroll(from, left, right, view, canvas, V.StripFade)
+					local start, finish = MoonParts.fades(x, canvas, view)
+					local clearFrom = x + (if start then V.StripFade else 0)
+					local clearTo = x + view - (if finish then V.StripFade else 0)
+					assert(
+						left >= clearFrom - PX_TOL and right <= clearTo + PX_TOL,
+						string.format(
+							"%s: tab %d spans %.1f..%.1f, the clear view %.1f..%.1f",
+							sc.name,
+							i,
+							left,
+							right,
+							clearFrom,
+							clearTo
+						)
+					)
+					-- the plain rule (the tab's edge flush with the view's) left a tab under a fade or cut
+					local flush = if right > from + view then right - view elseif left < from then left else from
+					local fs, ff = MoonParts.fades(flush, canvas, view)
+					if
+						(ff and right > flush + view - V.StripFade + PX_TOL)
+						or (fs and left < flush + V.StripFade - PX_TOL)
+					then
+						flushCut += 1
+					end
+					checked += 1
+				end
+			end
+		end
+	end
+	assert(checked > 0, "no 667 x 375 header checked")
+	assert(flushCut > 0, "the 667 x 375 track never scrolls a tab to an end where a fade shows: the case is gone")
+end)
+
+-- board-check's capture run 4 (STATS' OUT AND ABOUT cut through its letters at 667 x 375): the compact STATS body as
+-- MoonPanel sizes it, scrolled from its top to its end; at each scroll the titles shown are whole, a title partly past
+-- either edge is hidden, and at the top the body's bottom edge does cross a title
+test("a heading row at a scroll edge is never partly shown (STATS at 667 x 375)", function()
+	local title = HudListRules.titleHeight(D)
+	local crossed = 0
+	for _, sc in SCREENS do
+		if sc.w ~= SMALL_PHONE.w or sc.h ~= SMALL_PHONE.h then
+			continue
+		end
+		local c = caseOf(sc)
+		local p = placeOf(TAB.Stats, c)
+		local fit = MoonTabFit.content(p, c.room)
+		local window = MoonLayout.compactHeight(SIZING.Content, fit.height, c.panelRoomH, c.chrome) - c.chrome
+		local last = math.max(0, p.height - window)
+		local scroll = 0
+		while true do
+			for i, box in p.boxes do
+				local top = box.y - scroll
+				local shows = MoonScrollRules.headingShows(top, title, 0, window)
+				local whole = top >= 0 and top + title <= window
+				local partly = not whole and top < window and top + title > 0
+				eq(shows, whole, string.format("%s: title %d at %.1f in %.1f", sc.name, i, top, window))
+				if partly and scroll == 0 then
+					crossed += 1
+				end
+			end
+			if scroll >= last then
+				break
+			end
+			scroll = math.min(last, scroll + D.Unit)
+		end
+	end
+	assert(crossed > 0, "at its top the 667 x 375 STATS body crosses no title: the capture's case is gone")
 end)
 
 test("the ladder: more room between groups than inside them", function()

@@ -11,9 +11,11 @@
 --                          -- reads (PlayerNames.Config): Moon (Kit.MoonPanel), Events (Kit.Events)
 --   MoonNames.Roblox.<n>   -- Roblox's own child names MoonHud waits for (the player's PlayerGui; PlayerNames.Roblox)
 --   MoonNames.Gui.<n>      -- the names the panel gives its own instances: the ScreenGui and its whole-screen probe,
---                          -- each one's Area frame, the panel, its header's frames, its body and the toast (the
---                          -- disc is named by its EdgeButtons name, Kit.MoonPanel.EdgeSelf)
---   MoonNames.Class.<c>    -- the Roblox class names the panel looks up among its instances' children (UIPadding)
+--                          -- each one's Area frame, the panel, its header's frames, its body, the toast and a
+--                          -- section title's words frame (Heading, MoonHeadings) (the disc is named by its
+--                          -- EdgeButtons name, Kit.MoonPanel.EdgeSelf)
+--   MoonNames.Class.<c>    -- the Roblox class names the panel looks up among its instances (UIPadding; the
+--                          -- ScrollingFrame, GuiObject and LayerCollector MoonHeadings walks up through)
 --   MoonNames.Action.<a>   -- the ContextActionService actions MoonInput binds while the panel is open: MoonTabs (LB
 --                          -- and RB), MoonClose (B), MoonView (Y)
 --   MoonNames.Tab.<t>      -- the panel's tabs (Kit.Profile.Client.Tabs, whose order Kit.MoonPanel.Tabs carries):
@@ -53,10 +55,14 @@ MoonNames.Gui = table.freeze({
 	SavingOff = "SavingOff",
 	Body = "Body",
 	Toast = "Toast",
+	Heading = "Heading",
 })
 
 MoonNames.Class = table.freeze({
 	UIPadding = "UIPadding",
+	ScrollingFrame = "ScrollingFrame",
+	GuiObject = "GuiObject",
+	LayerCollector = "LayerCollector",
 })
 
 MoonNames.Action = table.freeze({
@@ -142,6 +148,8 @@ MoonNames.Module = table.freeze({
 	MoonAlbumPane = MODULE.MoonAlbumPane,
 	MoonPreviewRules = MODULE.MoonPreviewRules,
 	MoonPreview = MODULE.MoonPreview,
+	MoonScrollRules = MODULE.MoonScrollRules,
+	MoonHeadings = MODULE.MoonHeadings,
 })
 
 return table.freeze(MoonNames)

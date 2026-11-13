@@ -37,6 +37,7 @@ local HudText = require("./HudText")
 local HudTypeRules = require("./HudTypeRules")
 local MoonCard = require("./MoonCard")
 local MoonFade = require("./MoonFade")
+local MoonHeadings = require("./MoonHeadings")
 local MoonHudState = require("./MoonHudState")
 local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
@@ -179,8 +180,10 @@ end
 
 -- a slot's heading, a ListLineHeight row (a section title's, components.md "Section titles"): its word on the TITLE tier
 -- filling the row (cut at its end, never past its box), its count TAG at
--- the right in its own box (HudTypeRules.box: never the engine's exact fit), RowGap apart
-local function heading(into: Frame, s: Section, look: MoonLook.Look, D: any)
+-- the right in its own box (HudTypeRules.box: never the engine's exact fit), RowGap apart; in the row's words frame
+-- (MoonHeadings: hidden while the row is partly past a scroll edge)
+local function heading(row: Frame, s: Section, look: MoonLook.Look, D: any)
+	local into = MoonHeadings.words(row)
 	look.list(into, D.RowGap, true).VerticalAlignment = Enum.VerticalAlignment.Center
 	local word = look.text(into, TIER.Title, s.slot)
 	word.AutomaticSize = Enum.AutomaticSize.None
