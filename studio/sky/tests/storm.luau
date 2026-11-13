@@ -247,6 +247,21 @@ test("Cycle from a held stormy night: no clock jump, no dawn fog, the storm fade
 	near(RainFade.level(s2, e2, now + OUT_S, IN_S, OUT_S), 0, "dry at outS")
 end)
 
+test("the mist is a third of its full strength, from one factor", function()
+	local M = WeatherConfig.Mist
+	for prop, full in M.Full do
+		near(M.Shift.Atmosphere[prop], full * M.strength, "shift " .. prop)
+	end
+	near(M.strength, 1 / 3, "a light mist")
+end)
+
+test("the mist never adds to a shower still falling", function()
+	near(DawnMist.clearOf(0.8, 0), 0.8, "dry")
+	near(DawnMist.clearOf(0.8, 0.25), 0.6, "a fading shower")
+	near(DawnMist.clearOf(0.8, 1), 0, "full rain")
+	near(DawnMist.clearOf(0.8, 3), 0, "clamped")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))
