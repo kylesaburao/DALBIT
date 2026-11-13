@@ -13,9 +13,9 @@
 //! replaced by the lift lobby, which the lowering leaves out; the lobby's `LiftLobby` model rows and zone as
 //! [`Hook::LiftLobby`]) and the ceiling painting under SKY GATE's lintel (each block's tiles as
 //! [`Hook::SkyArtTiles`], or with the park's runtime hooks on its one glow Model, `run::park_hooks`), then the move's
-//! junction (`game::junction`, behind its switch, in GUST's junction element), the detail pass and the fit-out
-//! (`game::fitout`, after it, in its own elements), and with the park's runtime hooks on the jeongja's tablet place
-//! (`run::park_hooks`).
+//! junction (`game::junction`, behind its switch, in GUST's junction element), the hall (`game::hall`, behind its own
+//! switch inside the move's, in GUST's hall elements), the detail pass and the fit-out (`game::fitout`, after it, in its
+//! own elements), and with the park's runtime hooks on the jeongja's tablet place (`run::park_hooks`).
 
 use std::collections::BTreeMap;
 
@@ -30,6 +30,8 @@ use crate::game::fitout::{AllValues, FitoutInputs, fitout};
 use crate::game::ground::check::walks;
 use crate::game::ground::places::Places;
 use crate::game::ground::{Ground, Inputs as GroundInputs, SKY_GARDEN, StoreyRule, StudyChange, layout_switched};
+use crate::game::hall::detail::HallDetailValues;
+use crate::game::hall::{HallInputs, hall as build_hall};
 use crate::game::junction::{JunctionInputs, Switch, junction};
 use crate::game::park::lobby::names::name::ZONE;
 use crate::game::park::{ParkOut, ParkValues, lobby_element, park, park_boxes};
@@ -139,6 +141,12 @@ pub struct Stage2<'a> {
     pub routes: bool,
     /// The move's junction switch (`game::junction::GLAZING`).
     pub glazing: Switch,
+    /// The hall's switch (`game::hall::HALL`), inside the move's: the junction reads it for what the hall takes out
+    /// and adds, and the hall package builds with it on.
+    pub hall: Switch,
+    /// The hall's fine detail's Kit values (`game::hall::detail::HallDetailValues`), read with the hall and the
+    /// glazing on; `None` otherwise, when no hall is built.
+    pub hall_detail: Option<HallDetailValues>,
     /// The building's plate, the junction's keep-out under the move (`keep::plate`); `None` with the switch off.
     pub plate: Option<&'a Junction>,
     /// The park's runtime hooks' values (`run::park_runtime`); `None` with their switch off.
@@ -373,9 +381,27 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
             fixed: &fixed,
             plate: inputs.plate,
             coplanar: inputs.coplanar,
+            hall: inputs.hall,
         })?
     };
     out.merge(glazed);
+    // The hall (`game::hall`): J's interior hall and park in GUST's hall elements, placed against every row made so far,
+    // the glazing's among them. It stands inside the move: built only with its detail values read, with the glazing
+    // and the hall on.
+    if let Some(detail) = inputs.hall_detail {
+        let fixed: Vec<&PartRow> = out.rows.values().flatten().map(|r| &r.part).collect();
+        let hall_rows = build_hall(&HallInputs {
+            switch: inputs.hall,
+            t,
+            place,
+            element_of: &element_of,
+            fixed: &fixed,
+            coplanar: inputs.coplanar,
+            seat_t: inputs.park.seat_t,
+            detail,
+        })?;
+        out.merge(hall_rows);
+    }
     // The detail pass: each package's rows in elements of its own kind, placed against every row made before it.
     let detail = {
         let fixed: Vec<&PartRow> = out.rows.values().flatten().map(|r| &r.part).collect();

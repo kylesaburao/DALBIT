@@ -31,9 +31,16 @@ impl PartRow {
     /// The row of a solid, checked against the part limits: none thinner than [`MIN_THICKNESS`], none longer than
     /// [`MAX_PART`].
     pub fn of(solid: &Solid, finish: &FinishKey, tag: PieceTag) -> Result<Self> {
+        Self::of_min(solid, finish, tag, MIN_THICKNESS)
+    }
+
+    /// [`PartRow::of`] with the caller's thinnest part `min` in place of [`MIN_THICKNESS`]: the fit-out's constructor,
+    /// whose minimum is `Kit.Detail.COPLANAR_SET` (brief 66: GUST's interior fit-out, the hall's 0.1 floor, courses and
+    /// bed edges among it), read from Kit by the caller. Every other caller goes through [`PartRow::of`], unchanged.
+    pub fn of_min(solid: &Solid, finish: &FinishKey, tag: PieceTag, min: f64) -> Result<Self> {
         let [sx, sy, sz] = solid.size;
         let thinnest = sx.min(sy).min(sz);
-        if thinnest.is_nan() || thinnest < MIN_THICKNESS {
+        if thinnest.is_nan() || thinnest < min {
             return Err(LowerError::Thin { tag, size: thinnest });
         }
         let longest = sx.max(sy).max(sz);

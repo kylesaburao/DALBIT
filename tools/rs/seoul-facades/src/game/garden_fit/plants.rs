@@ -138,13 +138,7 @@ fn moss(
     if radius < least {
         return Ok(());
     }
-    // The turned square's corners reach the radius.
-    let side = radius * std::f64::consts::SQRT_2;
-    let pad = Local::turned(
-        Vec3::new(x, bed.top() + (MOSS_T - MOSS_SINK) / 2.0, z),
-        std::f64::consts::FRAC_PI_4,
-        [side, side, MOSS_T + MOSS_SINK],
-    );
+    let pad = moss_pad(Vec3::new(x, bed.top(), z), radius);
     let finish = fit.finish(bed.mat);
     fit.add(host, pad, finish, FLAGS, DetailLayer::Planting)?;
     Ok(())
@@ -219,7 +213,7 @@ fn trees(fit: &mut Fit<'_>, all: &[Plant]) -> Result<()> {
             let a = mass.semi.x;
             let foot = mass.centre - Vec3::Y * (TREE_FOOT * a);
             if rings {
-                let ring = Local::disc(foot + Vec3::Y * (SOIL_T / 2.0), SOIL_RING * a, SOIL_T);
+                let ring = soil_ring(foot, a);
                 fit.add(mass.tag, ring, soil.clone(), FLAGS, DetailLayer::Planting)?;
             }
             if shrubs && mass.tag.helper == Helper::PlantTerrace {
@@ -238,20 +232,52 @@ fn trees(fit: &mut Fit<'_>, all: &[Plant]) -> Result<()> {
 
 /// One understorey shrub of `mat` under the tree `mass`, `turn` radians round its trunk from the study's x.
 fn understorey(fit: &mut Fit<'_>, mass: &Mass, foot: Vec3, turn: f64, mat: Mat) -> Result<()> {
-    let a = mass.semi.x;
-    let at = foot + Vec3::new(turn.cos(), 0.0, turn.sin()) * (SHRUB_OUT * a);
     let finish = fit.finish(mat);
     let layer = if mat == Mat::Azalea {
         DetailLayer::Bloom
     } else {
         DetailLayer::Shrub
     };
-    let mut y = at.y;
-    for [wide, share] in SHRUB_DISCS {
-        let tall = share * SHRUB_H * a;
-        let disc = Local::disc(Vec3::new(at.x, y + tall / 2.0, at.z), 2.0 * wide * SHRUB_R * a, tall);
+    for disc in understorey_discs(mass.semi.x, foot, turn) {
         fit.add(mass.tag, disc, finish.clone(), FLAGS, layer)?;
-        y += tall;
     }
     Ok(())
+}
+
+/// A moss pad standing on the ground at `ground` (its foot let into it by [`MOSS_SINK`]), `radius` to its corners: a
+/// block turned an eighth of a turn (module doc).
+pub(crate) fn moss_pad(ground: Vec3, radius: f64) -> Local {
+    // The turned square's corners reach the radius.
+    let side = radius * std::f64::consts::SQRT_2;
+    Local::turned(
+        ground + Vec3::Y * ((MOSS_T - MOSS_SINK) / 2.0),
+        std::f64::consts::FRAC_PI_4,
+        [side, side, MOSS_T + MOSS_SINK],
+    )
+}
+
+/// The soil ring at the foot `foot` of a tree whose canopy is `canopy` in radius.
+pub(crate) fn soil_ring(foot: Vec3, canopy: f64) -> Local {
+    Local::disc(foot + Vec3::Y * (SOIL_T / 2.0), SOIL_RING * canopy, SOIL_T)
+}
+
+/// The understorey shrub of a tree whose canopy is `canopy` in radius, standing at its foot `foot`: [`shrub_discs`]
+/// [`SHRUB_OUT`] of the canopy out, `turn` radians round the trunk from the study's x, [`SHRUB_R`] of the canopy in
+/// radius and [`SHRUB_H`] of it high.
+pub(crate) fn understorey_discs(canopy: f64, foot: Vec3, turn: f64) -> [Local; 3] {
+    let at = foot + Vec3::new(turn.cos(), 0.0, turn.sin()) * (SHRUB_OUT * canopy);
+    shrub_discs(at, [SHRUB_R, SHRUB_H], canopy)
+}
+
+/// A shrub of three stacked discs ([`SHRUB_DISCS`]) standing at `at`, `radius` across at its foot and `height` high,
+/// each times `scale`. The products run in the order the terraces' shrubs always took them (a disc's share, then the
+/// size, then the scale), so they keep their exact doubles.
+pub(crate) fn shrub_discs(at: Vec3, [radius, height]: [f64; 2], scale: f64) -> [Local; 3] {
+    let mut y = at.y;
+    SHRUB_DISCS.map(|[wide, share]| {
+        let tall = share * height * scale;
+        let disc = Local::disc(Vec3::new(at.x, y + tall / 2.0, at.z), 2.0 * wide * radius * scale, tall);
+        y += tall;
+        disc
+    })
 }

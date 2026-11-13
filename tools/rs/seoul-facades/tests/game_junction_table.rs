@@ -1,8 +1,9 @@
 //! The junction's shared surface (`game::junction`, brief 66): the table (`data/junction_pieces.json`) loads and
 //! checks; its class map gives every class built a layer and flags and the study's none, each class's finish is a
 //! `Kit.SeoulTowers.Finish` entry whose look is the table's; the clear finish is Kit's, the table's and no see-through
-//! material (F8); a doorway replaces only chamfer bay rows; every light is a `kit:Soffit` on a ceiling strip, a kind Kit
-//! holds; every element key reads back as written; and every built row's solid (`game::junction::frame::solid`, on
+//! material (F8); a doorway replaces only chamfer bay rows, and the hall (`game::hall::HALL` on) cuts only main-face
+//! ones, refusing a listed row the table no longer holds; every light is a `kit:Soffit` on a ceiling strip, a kind Kit
+//! holds, 64 with the hall off and 61 with it on; every element key reads back as written; and every built row's solid (`game::junction::frame::solid`, on
 //! GUST's site) is a part the limits allow, a cylinder lying along its axis. The frame proof is `game_junction.rs`'s.
 //!
 //! Run: `cargo test -p seoul-facades --test game_junction_table` (from `tools/rs`).
@@ -16,6 +17,8 @@ use kit::{Key, Kit, Value};
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::swatch::SEE_THROUGH;
 use seoul_facades::FacadeError;
+use seoul_facades::game::hall::table::table as hall_table;
+use seoul_facades::game::junction::Switch;
 use seoul_facades::game::junction::classes::LAYERS;
 use seoul_facades::game::junction::finish::{CLEAR_GLASS, clear_glass_look};
 use seoul_facades::game::junction::frame::{axes, solid, vector};
@@ -105,7 +108,7 @@ fn the_clear_finish_is_kits_the_tables_and_not_see_through() {
 }
 
 #[test]
-fn a_doorway_replaces_only_chamfer_bay_rows() {
+fn a_doorway_replaces_only_chamfer_bay_rows_and_the_hall_cuts_only_main_face_ones() {
     let t = table().unwrap();
     let replaced: Vec<_> = t.pieces.iter().filter(|p| p.replaced).collect();
     assert!(!replaced.is_empty());
@@ -116,17 +119,67 @@ fn a_doorway_replaces_only_chamfer_bay_rows() {
         assert!(group == Group::Bay && face.is_chamfer(), "{}: {}", p.class, p.key);
         assert_eq!(t.class(p.class).unwrap().phase, Phase::Now);
     }
-    let built = t.built().count();
     let not_fixed = t
         .classes
         .iter()
         .filter(|c| c.phase != Phase::Fixed)
         .map(|c| c.count)
         .sum::<usize>();
+    let marks = t.hall_marks(hall_table().unwrap()).unwrap();
+    let cut: Vec<_> = marks.cut.iter().map(|row| &t.pieces[*row]).collect();
+    assert_eq!(cut.len(), hall_table().unwrap().facade_cut.len());
+    for p in &cut {
+        let JunctionKey::Element { group, face } = p.key else {
+            panic!("{}: a study row cut", p.class);
+        };
+        assert!(group == Group::Bay && !face.is_chamfer(), "{}: {}", p.class, p.key);
+        assert!(!p.replaced, "{}: replaced and cut", p.class);
+    }
     assert_eq!(
-        built,
+        t.built_for(Switch::Off).unwrap().count(),
         not_fixed - replaced.len(),
-        "built: every row off the study but the replaced"
+        "built, the hall off: every row off the study but the replaced"
+    );
+    assert_eq!(
+        t.built_for(Switch::On).unwrap().count(),
+        not_fixed - replaced.len() - cut.len(),
+        "built, the hall on: every row off the study but the replaced and the cut"
+    );
+}
+
+/// The table's Soffit lights: b7's 64 (facade-detail.md section 4), less the three the hall's east columns would hold
+/// (the user's "Remove the three", brief 66 answer 21.29).
+const SOFFITS: usize = 64;
+const SOFFITS_IN_COLUMNS: usize = 3;
+
+/// Catches a hall that takes out more or fewer lights than the user's three, or takes them out with the hall off.
+#[test]
+fn the_hall_takes_out_three_soffits_and_only_when_on() {
+    let t = table().unwrap();
+    assert_eq!(t.lights_for(Switch::Off).unwrap().count(), SOFFITS);
+    assert_eq!(t.lights_for(Switch::On).unwrap().count(), SOFFITS - SOFFITS_IN_COLUMNS);
+}
+
+/// Catches a cut list that drifts from the table: with the hall on, a row the hall cuts whose centre the table no
+/// longer holds is refused; with it off, the hall's list is never read and the table builds as it is.
+#[test]
+fn a_cut_row_the_table_no_longer_holds_is_refused() {
+    let text = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(DATA_FILE)).unwrap();
+    let cut = &hall_table().unwrap().facade_cut[0];
+    let row = &table().unwrap().pieces[cut.row];
+    let ([x, y, z], [sx, sy, sz]) = (row.centre, row.size);
+    let from = format!(",{x},{y},{z},{sx},{sy},{sz},");
+    assert_eq!(text.matches(&from).count(), 1, "{from}");
+    let moved = text.replacen(&from, &format!(",{x},{},{z},{sx},{sy},{sz},", y + 1.0), 1);
+    let moved = parse(&moved).unwrap();
+    assert!(matches!(
+        moved.hall_marks(hall_table().unwrap()),
+        Err(FacadeError::Data { file: DATA_FILE, .. })
+    ));
+    assert_eq!(
+        moved.built_for(Switch::Off).unwrap().count(),
+        table().unwrap().built_for(Switch::Off).unwrap().count(),
+        "the hall off reads no hall list"
     );
 }
 
@@ -207,7 +260,7 @@ fn every_built_solid_is_a_part_and_a_cylinder_lies_along_its_axis() {
     };
     let same = |a: Vec3, b: Vec3| (a - b).length() <= NEAR || (a + b).length() <= NEAR;
     let sizes = |a: [f64; 3], b: [f64; 3]| (0..3).all(|k| (a[k] - b[k]).abs() <= NEAR);
-    for p in t.built() {
+    for p in t.built_for(Switch::Off).unwrap() {
         let s = solid(&place, p);
         let class = t.class(p.class).unwrap();
         assert!(

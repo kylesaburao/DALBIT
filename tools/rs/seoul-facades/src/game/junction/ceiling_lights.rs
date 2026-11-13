@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use super::keys::{ClassId, PieceShape};
 use super::lights::soffit;
 use super::table::{JunctionTable, Piece, TableLight, table};
-use super::{Ctx, JunctionPart, frame};
+use super::{Ctx, JunctionPart, Switch, frame};
 use crate::game::GameLight;
 use crate::lower::Placement;
 use crate::names::ElementId;
@@ -37,15 +37,20 @@ const HALF: f64 = 2.0;
 /// The ceiling's lights on the parts `parts` (every part [`super::junction`] makes, in row order, before the
 /// set-back), by element.
 pub fn lights(ctx: &Ctx<'_>, parts: &[JunctionPart]) -> Result<BTreeMap<ElementId, Vec<GameLight>>> {
-    on_beams(ctx.inputs.place, parts)
+    on_beams(ctx.inputs.place, parts, ctx.inputs.hall)
 }
 
-/// [`lights`] with the tower's placement `place` (module doc).
-pub fn on_beams(place: &Placement, parts: &[JunctionPart]) -> Result<BTreeMap<ElementId, Vec<GameLight>>> {
+/// [`lights`] with the tower's placement `place` and the hall `hall`: the table's lights the hall leaves
+/// (`table::JunctionTable::lights_for`) (module doc).
+pub fn on_beams(
+    place: &Placement,
+    parts: &[JunctionPart],
+    hall: Switch,
+) -> Result<BTreeMap<ElementId, Vec<GameLight>>> {
     let t = table()?;
     let mut out: BTreeMap<ElementId, Vec<GameLight>> = BTreeMap::new();
-    for light in &t.lights {
-        let solid = frame::solid(place, beam(t, light)?);
+    for light in t.lights_for(hall)? {
+        let solid = frame::solid(place, beam(t, light, hall)?);
         let mut found = parts.iter().enumerate().filter(|(_, p)| p.solid == solid);
         let (Some((i, part)), None) = (found.next(), found.next()) else {
             return Err(FacadeError::Junction(NO_BEAM_PART));
@@ -58,10 +63,10 @@ pub fn on_beams(place: &Placement, parts: &[JunctionPart]) -> Result<BTreeMap<El
     Ok(out)
 }
 
-/// The one built beam of `light`'s key whose underside holds it.
-pub fn beam<'t>(t: &'t JunctionTable, light: &TableLight) -> Result<&'t Piece> {
+/// The one beam of `light`'s key built with the hall `hall` whose underside holds it.
+pub fn beam<'t>(t: &'t JunctionTable, light: &TableLight, hall: Switch) -> Result<&'t Piece> {
     let mut beams = t
-        .built()
+        .built_for(hall)?
         .filter(|p| p.class == ClassId::Beam && p.key == light.key && under(p, light.at));
     match (beams.next(), beams.next()) {
         (Some(piece), None) => Ok(piece),
@@ -135,7 +140,8 @@ mod tests {
             site: 0,
             call: 0,
         };
-        t.built()
+        t.built_for(Switch::Off)
+            .unwrap()
             .map(|p| {
                 let class = t.class(p.class).unwrap();
                 let part = JunctionPart {
@@ -163,15 +169,18 @@ mod tests {
         let t = table().unwrap();
         let made = parts();
         let only: Vec<JunctionPart> = made.iter().map(|(p, _)| p.clone()).collect();
-        let lit = on_beams(&place(), &only).unwrap();
+        let lit = on_beams(&place(), &only, Switch::Off).unwrap();
         let mut by_key: BTreeMap<ElementId, usize> = BTreeMap::new();
-        for light in &t.lights {
-            assert_eq!(light.key, beam(t, light).unwrap().key);
+        for light in t.lights_for(Switch::Off).unwrap() {
+            assert_eq!(light.key, beam(t, light, Switch::Off).unwrap().key);
             *by_key.entry(element(light.key)).or_default() += 1;
         }
         let counts: BTreeMap<ElementId, usize> = lit.iter().map(|(e, l)| (*e, l.len())).collect();
         assert_eq!(counts, by_key, "the lights of each key");
-        assert_eq!(counts.values().sum::<usize>(), t.lights.len());
+        assert_eq!(
+            counts.values().sum::<usize>(),
+            t.lights_for(Switch::Off).unwrap().count()
+        );
         for (id, lights) in &lit {
             let rows: Vec<&(JunctionPart, &Piece)> = made.iter().filter(|(p, _)| p.element == *id).collect();
             for light in lights {

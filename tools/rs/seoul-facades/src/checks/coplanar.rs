@@ -17,9 +17,10 @@
 //! - **Buried:** the shared face faces down and is a lawn's underside ([`is_lawn`]: SKY GATE park's beds), the other
 //!   part's foot on it: a plant standing in the bed ([`buried`]). Each overlapping face pair of the two parts is judged
 //!   on its own, so a buried underside never hides another shared face of the same parts.
-//! - **Seated:** the shared face lies in the floor a part's element is declared to stand on ([`Seat`], the junction's
-//!   slab top, `game::junction::seats`), facing into it: it is on the floor ([`seated`]). Judged face by face too.
-//!   [`coplanar`] declares no seats; [`coplanar_seated`] takes them by element.
+//! - **Seated:** the shared face lies in a floor a part's element is declared to stand on ([`Seat`]: the junction's
+//!   slab top, `game::junction::seats`; the hall's slab and floors, `game::hall::seats`), facing into it: it is on the
+//!   floor ([`seated`]). Judged face by face too. [`coplanar`] declares no seats; [`coplanar_seated`] takes them by
+//!   element, any number an element.
 //!
 //! One line per pair of elements with a counted pair of parts (an element with itself when both parts are its), then
 //! one passing line per element with none.
@@ -143,11 +144,11 @@ pub fn seated(face: &Face, seat: &Seat, tol: f64) -> bool {
 }
 
 /// One part as the check reads it.
-struct Part {
+struct Part<'a> {
     /// Its element's index in the rows.
     element: usize,
-    /// The seat its element is declared to stand on, if any.
-    seat: Option<Seat>,
+    /// The seats its element is declared to stand on, if any.
+    seats: &'a [Seat],
     /// Its solid.
     poly: Polyhedron,
     /// Its name in a message.
@@ -158,16 +159,16 @@ struct Part {
     tag: PieceTag,
 }
 
-/// The overlap of `a`'s and `b`'s first shared face pair that isn't [`buried`] or [`seated`] in either part's seat
+/// The overlap of `a`'s and `b`'s first shared face pair that isn't [`buried`] or [`seated`] in either part's seats
 /// (`coplanar_overlap`'s, less those faces), or `None`.
-fn seen_overlap(a: &Part, b: &Part, tol: f64, sliver: f64) -> Result<Option<f64>> {
+fn seen_overlap(a: &Part<'_>, b: &Part<'_>, tol: f64, sliver: f64) -> Result<Option<f64>> {
     let Some(area) = coplanar_overlap(&a.poly, &b.poly, tol, sliver)? else {
         return Ok(None);
     };
-    if !is_lawn(&a.tag) && !is_lawn(&b.tag) && a.seat.is_none() && b.seat.is_none() {
+    if !is_lawn(&a.tag) && !is_lawn(&b.tag) && a.seats.is_empty() && b.seats.is_empty() {
         return Ok(Some(area));
     }
-    let on_floor = |fa: &Face| [a.seat, b.seat].iter().flatten().any(|s| seated(fa, s, tol));
+    let on_floor = |fa: &Face| a.seats.iter().chain(b.seats).any(|s| seated(fa, s, tol));
     for fa in a.poly.faces() {
         for fb in b.poly.faces() {
             let shared = face_overlap(&a.poly, fa, &b.poly, fb, tol);
@@ -190,20 +191,20 @@ pub fn coplanar(
     coplanar_seated(rows, tol, look, textured_same, &BTreeMap::new())
 }
 
-/// [`coplanar`], each element in `seats` standing on its seat ([`seated`]).
+/// [`coplanar`], each element in `seats` standing on its seats ([`seated`]).
 pub fn coplanar_seated(
     rows: &Rows<'_>,
     tol: f64,
     look: &dyn Fn(&FinishKey) -> Result<Look>,
     textured_same: bool,
-    seats: &BTreeMap<ElementId, Seat>,
+    seats: &BTreeMap<ElementId, Vec<Seat>>,
 ) -> Result<Vec<Outcome>> {
     let sliver = sliver_area(tol);
     let mut looks: BTreeMap<FinishKey, Look> = BTreeMap::new();
     let mut parts: Vec<Part> = Vec::new();
     let mut grid = Grid3::new(INDEX_CELL)?;
     for (k, (id, rs)) in rows.iter().enumerate() {
-        let seat = seats.get(id).copied();
+        let on = seats.get(id).map_or(&[][..], Vec::as_slice);
         for r in *rs {
             let poly = row_solid(r)?.polyhedron()?;
             grid.insert(parts.len(), poly.aabb()?.expand(tol)?)?;
@@ -212,7 +213,7 @@ pub fn coplanar_seated(
             }
             parts.push(Part {
                 element: k,
-                seat,
+                seats: on,
                 poly,
                 name: row_name(r),
                 finish: r.finish.clone(),
