@@ -4753,3 +4753,4 @@
 {"id":"run_suites:6229","writer":"run_suites","seq":6229,"t":"2026-11-13T22:30:00.027Z","task":"suites:55657-1794608796","kind":"step","stage":"suites, last club/tests/stadium_render_rings.luau 136.7s, slot wait 22.7s","n":60,"total":197}
 {"id":"run_suites:6230","writer":"run_suites","seq":6230,"t":"2026-11-13T22:30:00.988Z","task":"suites:55657-1794608796","kind":"step","stage":"suites, last club/tests/venuegeometry.luau 64.1s, slot wait 42.8s","n":61,"total":197}
 {"id":"run_suites:6231","writer":"run_suites","seq":6231,"t":"2026-11-13T22:30:01.517Z","task":"suites:55657-1794608796","kind":"step","stage":"suites, last club/tests/show/venue_show.luau 111.4s, slot wait 81.6s","n":62,"total":197}
+{"id":"run_suites:6232","writer":"run_suites","seq":6232,"t":"2026-11-13T22:30:18.831Z","task":"suites:55657-1794608796","kind":"step","stage":"suites, last club/tests/show/laser_group_shapes.luau 214.0s, slot wait 7.1s","n":63,"total":197}
