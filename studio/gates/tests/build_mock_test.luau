@@ -8,11 +8,13 @@
 --   python3 studio/gates/tests/build_mock_test.py
 -- (the driver passes the sources of studio/build/*.luau, studio/build/Build/*.luau, studio/npc/ClubSpots.luau,
 -- SeatGroups.luau, Claims.luau and HostRules.luau, ReplicatedStorage.DalbitFood's FoodModels and FoodTone,
--- ServerScriptService.DalbitBars' BarRules and BarModels and studio/context/*.luau, keyed by their paths under
+-- ServerScriptService.DalbitBars' BarRules and BarModels, studio/context/*.luau and the park page's stand-in
+-- studio/context/tests/skygatepark_fixture.luau, keyed by their paths under
 -- studio/build, as this chunk's argument). Prints the totals (parts, lights, shadowed lights), the parts per system
 -- folder and per zone and Props folder, the audio instances by class, the lights and shadowed lights per light name,
 -- the communal counter's grill sections, the tablet places' seats, their tablets' facing and clearance, the champagne
--- towers' clearance and where a drink lays at the bars' seats, the context build's floor 181 storey, and Build.slice's;
+-- towers' clearance and where a drink lays at the bars' seats, the context build's floor 181 storey and the park's sound,
+-- and Build.slice's;
 -- errors on any constructor failure.
 -- A second chunk argument, EXTRA = { harness = <Luau source>, gate = <Luau source> }, makes the run stop once the
 -- Building is built and hand the mock to the harness instead (joints_mock_test.py's): the harness chunk gets the mock's
@@ -1498,6 +1500,11 @@ end
 -- JunctionAbove left bare (its piece kinds, by part name, are not JunctionBelow's: the glass rail, the lawn and trees,
 -- the glass room and its lit ceiling) and on a JunctionAbove part that collides (no reach: nothing brings players onto
 -- it). The kinds Build5o swaps are the context, district and seoul only.
+-- SKY GATE's park's sound (brief 67): with the park page's stand-in (studio/context/tests/skygatepark_fixture.luau,
+-- bundled by the driver) as DalbitContext.SkyGateParkPlan, the context build makes SkyGateParkSound.Model; fails on a
+-- context build without it (a swap would drop the park's sound), on a zone model that isn't Atomic, on a zone whose
+-- carriers aren't SkyGateParkSound.points' through the page's turned frame, or whose emitters aren't each wired from
+-- every player's chain, and on garden faders not tagged for the day and the night.
 do
 	local GARDEN = "SkyGarden" -- the retired garden model's name (Workspace.DalbitContext.SkyGarden), which no build makes
 	local KINDS = { "context", "district", "seoul" }
@@ -1514,6 +1521,13 @@ do
 		if base then
 			module(base, path, ctx, (kind == "server" or kind == "client") and "Script" or "ModuleScript")
 		end
+	end
+	-- the park page's stand-in, as the context's page
+	local FIXTURE = "../context/tests/skygatepark_fixture.luau"
+	if SOURCES[FIXTURE] ~= nil then
+		module(requireModule(methods.FindFirstChild(kit, "PlaceNames")).SkyGateParkPlan, FIXTURE, ctx)
+	else
+		fail("no park page stand-in " .. FIXTURE .. " bundled")
 	end
 	local Build5o = requireModule(methods.FindFirstChild(ctx, "Build5o"))
 	local kinds = {}
@@ -1570,6 +1584,74 @@ do
 		end
 		print(string.format("Context: OwnTower's JunctionAbove %d parts (JunctionBelow %d), %d colliding; no %s",
 			aParts, bParts, aColliding, GARDEN))
+	end
+	-- SKY GATE's park's sound
+	local P = requireModule(methods.FindFirstChild(kit, "PlaceNames"))
+	local BF = requireModule(methods.FindFirstChild(kit, "BuildingFrame"))
+	local Sound = requireModule(methods.FindFirstChild(ctx, "SkyGateParkSound"))
+	local pageModule = methods.FindFirstChild(ctx, P.SkyGateParkPlan)
+	local sound = methods.FindFirstChild(folder, Sound.Model)
+	if not (sound and pageModule) then
+		fail("the context build made no " .. Sound.Model)
+	else
+		local park = requireModule(pageModule)
+		local points = Sound.points(park)
+		local DN = Kit.Atmosphere.DayNight
+		local carriers, faders = 0, {}
+		for _, name in Sound.ZONES do
+			local zm = methods.FindFirstChild(sound, P.SoundPrefix .. name)
+			if not zm then
+				fail(Sound.Model .. " has no zone " .. name)
+				continue
+			end
+			if zm.ModelStreamingMode ~= Enum.ModelStreamingMode.Atomic then
+				fail(Sound.Model .. "." .. zm.Name .. " isn't Atomic")
+			end
+			local zoneCarriers, emitters, players, wires = 0, 0, 0, 0
+			for _, d in methods.GetDescendants(zm) do
+				if BASEPART[d.ClassName] then
+					zoneCarriers += 1
+					local i = tonumber(string.match(d.Name, "_(%d+)$"))
+					local p = i and points[name][i]
+					if not p then
+						fail(Sound.Model .. "." .. zm.Name .. ": a carrier " .. d.Name .. " with no point")
+					else
+						local wx, wy, wz = BF.plateToWorld(park.FRAME, p[1], p[2], p[3])
+						local at = d.CFrame.Position
+						if math.abs(at.X - wx) > 1e-6 or math.abs(at.Y - wy) > 1e-6 or math.abs(at.Z - wz) > 1e-6 then
+							fail(string.format("%s.%s: %s not at its point through the park's frame", Sound.Model,
+								zm.Name, d.Name))
+						end
+					end
+				elseif d.ClassName == "AudioEmitter" then
+					emitters += 1
+				elseif d.ClassName == "AudioPlayer" then
+					players += 1
+				elseif d.ClassName == "Wire" then
+					wires += 1
+				elseif d.ClassName == "AudioFader" and methods.HasTag(d, DN.tag) then
+					table.insert(faders, d)
+				end
+			end
+			carriers += zoneCarriers
+			if zoneCarriers ~= #points[name] or emitters ~= zoneCarriers then
+				fail(string.format("%s.%s: %d carriers and %d emitters for %d points", Sound.Model, zm.Name,
+					zoneCarriers, emitters, #points[name]))
+			end
+			if wires < players * emitters then
+				fail(string.format("%s.%s: %d wires for %d players to %d emitters", Sound.Model, zm.Name, wires,
+					players, emitters))
+			end
+		end
+		local times = {}
+		for _, f in faders do
+			times[methods.GetAttribute(f, DN.sound)] = true
+		end
+		if #faders ~= 2 or not (times.day and times.night) then
+			fail(Sound.Model .. ": the garden's faders aren't one for the day and one for the night, tagged " .. DN.tag)
+		end
+		print(string.format("Context: %s %d carriers (%s), %d DayNight faders", Sound.Model, carriers,
+			table.concat(Sound.ZONES, ", "), #faders))
 	end
 end
 

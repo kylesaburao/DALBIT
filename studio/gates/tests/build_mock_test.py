@@ -3,7 +3,7 @@
 
 The luau CLI has no file IO and the kit's sources outgrow the command line, so this bundles the sources of
 studio/build/*.luau, studio/build/Build/*.luau, studio/npc/ClubSpots.luau, SeatGroups.luau, Claims.luau and HostRules.luau,
-the food runtime's FoodModels.luau and FoodTone.luau, the bars' BarRules.luau and BarModels.luau and studio/context/*.luau (keyed by their paths under studio/build) with the test into one chunk in a temporary folder, runs it with luau and exits with its status. Run from the repo root:
+the food runtime's FoodModels.luau and FoodTone.luau, the bars' BarRules.luau and BarModels.luau, studio/context/*.luau and the park page's stand-in studio/context/tests/skygatepark_fixture.luau (keyed by their paths under studio/build) with the test into one chunk in a temporary folder, runs it with luau and exits with its status. Run from the repo root:
     python3 studio/gates/tests/build_mock_test.py
 """
 import glob
@@ -80,6 +80,8 @@ def entries(repo=REPO):
     for name in ("BarRules", "BarModels"):
         paths.append(os.path.join(repo, "studio", "services", "ServerScriptService", "DalbitBars", name + ".luau"))
     paths += sorted(glob.glob(os.path.join(repo, "studio", "context", "*.luau")))
+    # SKY GATE's park page's stand-in, which the context check sets in DalbitContext for the park's sound
+    paths.append(os.path.join(repo, "studio", "context", "tests", "skygatepark_fixture.luau"))
     # Kit is one entry, its entry module's key with kit_source's chunk; any sibling Kit module is inlined in that chunk
     kit_paths = [os.path.normpath(os.path.join(repo, p)) for p in kit_source.KIT_MODULES]
     entries = []
