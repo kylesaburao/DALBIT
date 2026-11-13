@@ -83,7 +83,7 @@ class Component extends DCLogic {
           row('WAITING FOR PAD (the widest status word)', 'status label slot', 'the slot is as wide as the widest status word', 'FITS: it sets the slot; the clock slot keeps its place'),
           row('RIDE TO MOONLIGHT and its key cap', 'panel action', 'rule R7: the panel widens to its widest action, for the whole ride', 'FITS: the panel is one width in every state of the ride'),
           row('RIDE FAILED, SKIP FAILED', 'status label slot', 'in the slot\'s ghosts', 'FITS'),
-          row('20 x W', 'panel title', 'rule R7: up to PaneWidth 320, then HudTypeRules.fit steps it down a tier: HEADING 12', 'FITS whole (Parts 5)'),
+          row('20 x W', 'panel title', 'rule R7: up to PaneWidth 320, then HudTypeRules.fit: down to HEADING 12, then one word cut to whole characters before ...', 'FITS by rule (Parts 5); no real name is cut'),
           row('RIDE TO + 20 x W', 'panel action', 'rule R7: no tier below ACTION 12, so the action reads RIDE', 'FITS by rule (Parts 5)'),
           row('20 x W', 'pick view row', 'the row is the content\'s width; HudTypeRules.fit past it', 'FITS by rule'),
           row('Clock', 'panel, prompt', 'm:ss in tabular digits; the slot is as wide as 0:00', 'FITS: up to 9:59; flights are about 25 s; Holding and Landed show none')
