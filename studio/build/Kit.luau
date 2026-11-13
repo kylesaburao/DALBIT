@@ -11833,6 +11833,8 @@ function Kit.dayNight(part, onAt)
 	return part
 end
 
+-- SKY GATE's park as a staff site (Kit.Npc.ParkSite): the key the house's NPCs know the park by in place of a floor's
+local PARK_SITE = "SkyGatePark"
 -- The house's NPCs (phase 6a, docs/detail-notes/6a/README.md): customer parties and staff, run by
 -- ServerScriptService.DalbitNpcs from the pure modules Machine, Seating, Service and Population, which read these
 -- values (passed in, never required).
@@ -11883,9 +11885,11 @@ Kit.Npc = {
 	-- also covers Food.Kitchen.Zone) loads the service lift, so the pass does not hold up the plating with every
 	-- lower-floor tray. A bartender whose roster entry covers a bar's lane (Food.Kitchen.Bar) makes that bar's drinks
 	-- at its post (Plate) and carries them to the seat (Carry); one with no zones keeps its post's work loop. A
-	-- clocked-in player (6c) takes a job by the role they work
+	-- bartender also brings a CHECK (Bill) and tidies (below: CollectEmpties, WipeSpill, ClearOpenTable) where its
+	-- roster zones cover the place, as the park's tea attendant does at the jeongja; the house's bartenders cover only
+	-- their lanes, where no such job is posted. A clocked-in player (6c) takes a job by the role they work
 	JobRoles = {
-		Order = { Server = true }, Bill = { Server = true }, Visit = { Server = true },
+		Order = { Server = true }, Bill = { Server = true, Bartender = true }, Visit = { Server = true },
 		Carry = { Server = true, Bartender = true },
 		Cook = { Cook = true }, Plate = { Pass = true, Bartender = true }, Lift = { Pass = true, Server = true },
 	},
@@ -12131,7 +12135,17 @@ Kit.Npc = {
 		-- a short charcoal apron, a white towel over one shoulder and a headband. It makes and carries its bar's lane's
 		-- tickets (zones: the cart's bar lane, set after Kit.Food below) from the cart's pickup
 		{ name = "CartBartender", role = "Bartender", post = "Cart", pickup = "Cart", work = "Cart", look = "CartBar" },
+		-- the park's tea attendant (brief 67, the user's answer 1), last so every earlier look is kept: at its post on the
+		-- park's staff site (post and pickup ParkSite: LifePlaces takes both from the park's page), it makes the
+		-- jeongja's orders and carries them over the stepping stones, and brings the CHECK and tidies there (zones: the
+		-- jeongja's bar lane and its place, set after Kit.Food below). It wears the cart bartender's look and pours as
+		-- the bars' bartenders do (Work.Bar)
+		{ name = "TeaAttendant", role = "Bartender", post = PARK_SITE, pickup = PARK_SITE, work = "Bar",
+			look = "CartBar" },
 	},
+	-- the staff site of SKY GATE's park (LifePlaces' site): a key that is no Kit.Lifts floor, read where a floor's key
+	-- is (LifeGeo.floorAt inside its box, FoodBus.setRoute), and the tea attendant's post and pickup key
+	ParkSite = PARK_SITE,
 	-- posted staff's work: weighted animations (a name with no id, such as Idle, is standing still) and seconds between
 	-- picks; rotate: never the same twice running; whole: played whole-body as the action (Hina's DJ loops, as ClubLife)
 	Work = {
@@ -12881,12 +12895,12 @@ Kit.Npc.ActTime.EmptyScrap = 4
 Kit.Npc.ActTime.ClearPot = 4
 Kit.Npc.ActTime.ClearOpenTable = 6
 Kit.Npc.ActTime.GrillFor = Kit.Npc.ActTime.SwapGrate -- a visit at a grill table (TABLESIDE GRILL): a grate swap's time
-Kit.Npc.JobRoles.WipeSpill = { Server = true }
+Kit.Npc.JobRoles.WipeSpill = { Server = true, Bartender = true }
 Kit.Npc.JobRoles.SwapGrate = { Server = true }
 Kit.Npc.JobRoles.ReplaceWater = { Server = true }
 Kit.Npc.JobRoles.EmptyScrap = { Server = true }
 Kit.Npc.JobRoles.ClearPot = { Server = true }
-Kit.Npc.JobRoles.ClearOpenTable = { Server = true }
+Kit.Npc.JobRoles.ClearOpenTable = { Server = true, Bartender = true }
 Kit.Npc.JobRoles.GrillFor = { Server = true } -- a player cook's role comes with the shift's port
 Kit.Npc.StaffAct.WipeSpill = "PlateClear"
 Kit.Npc.StaffAct.SwapGrate = "GrateSwap"
@@ -12900,7 +12914,7 @@ Kit.Npc.StaffAct.GrillFor = "TongsFlip"
 -- (the same clearing gesture as a scrap dish's), and its tier: below a party's own jobs, so servers tidy only when no
 -- other job waits for them (Party stays 0, Service.post's default)
 Kit.Npc.ActTime.CollectEmpties = 3
-Kit.Npc.JobRoles.CollectEmpties = { Server = true }
+Kit.Npc.JobRoles.CollectEmpties = { Server = true, Bartender = true }
 Kit.Npc.StaffAct.CollectEmpties = "PlateClear"
 Kit.Npc.Priority.Tidy = -1
 -- what a server holds on a table job (Staff.held; LifeJobs builds it in the grip hand, Kit.Food.Eat.GripPart): Fresh,
@@ -14577,12 +14591,15 @@ Kit.Food = {
 		Categories = "GRILL,SETS,PLATES,DRINKS,DESSERTS,SIGNATURE,AFTER DARK", -- the panel's chips, in order (decision 38; AFTER DARK, 6c-design 31, is a tab MenuData.tabs gates and shows on UMBRA's tablet only)
 		Classes = "Drink,Banchan,Plate,Stew,Dessert,MeatThin,MeatThick,Set", -- the kitchen classes a ticket's jobs follow
 		Places = "Grill,Trench,GlassBar,Umbra,Eclipse,Cart,Jeongja", -- where an item may be ordered: the tablets' Place values (decision 30)
-		BarPlaces = "GlassBar,Umbra,Eclipse,Cart", -- the places with a bar of their own (decisions 24, 29): the glass bar,
-		                    -- UMBRA's, ECLIPSE's service bar and the terrace cart (the jeongja has none: its tea comes from the kitchen)
+		-- the places with a bar of their own (decisions 24, 29): the glass bar, UMBRA's, ECLIPSE's service bar, the
+		-- terrace cart and the jeongja (the park's tea attendant's, brief 67)
+		BarPlaces = "GlassBar,Umbra,Eclipse,Cart," .. Kit.SkyGarden.Place,
 		BarClasses = "Drink", -- what a bar makes at its place (MenuData.barMakes): the drinks; food comes from the kitchen
 		                    -- (decision 19)
-		BarAllPlaces = "Cart", -- the bar places whose bar makes every class on its menu instead of BarClasses (answer 19:
-		                    -- the cart's drinks, plates, stews, desserts and corn dogs are the cart bartender's)
+		-- the bar places whose bar makes every class on its menu instead of BarClasses (answer 19: the cart's drinks,
+		-- plates, stews, desserts and corn dogs are the cart bartender's; the jeongja's tea, drinks and desserts the tea
+		-- attendant's)
+		BarAllPlaces = "Cart," .. Kit.SkyGarden.Place,
 		-- each place's words for the MENU panel's title row at a tablet place (OpenMenu's where.name, unless its
 		-- Attachment names itself: Kit.Food.Table.TabletPlaceTitleAttribute)
 		PlaceNames = { Grill = "GRILL", Trench = "TRENCH", GlassBar = "GLASS BAR", Umbra = "UMBRA", Eclipse = "ECLIPSE",
@@ -15456,12 +15473,17 @@ Kit.Food.Table.SideGrillClass = { GarlicDish = "Garlic", MushroomPlate = "Mushro
 for _, cls in Kit.Food.Table.SideGrillClass do
 	Kit.Food.Table.CutKind[cls] = Kit.Food.Table.CutKind.Thin
 end
--- the cart's bartender covers the cart's bar lane (Kit.Food.Kitchen.Bar: Prefix .. the cart's menu place)
+-- the cart's bartender covers the cart's bar lane (Kit.Food.Kitchen.Bar: Prefix .. the cart's menu place); the park's
+-- tea attendant the jeongja's bar lane and the jeongja itself (its cushions are seats in no seat group, so their area
+-- is their place: a CHECK and the tidying there)
 for _, e in Kit.Npc.Staff do
 	if e.post == "Cart" and e.role == Kit.Food.Kitchen.Bar.Role then
 		e.zones = { Kit.Food.Kitchen.Bar.Prefix .. Kit.Cart.Place }
+	elseif e.post == Kit.Npc.ParkSite and e.role == Kit.Food.Kitchen.Bar.Role then
+		e.zones = { Kit.Food.Kitchen.Bar.Prefix .. Kit.SkyGarden.Place, Kit.SkyGarden.Place }
 	end
 end
+assert(Kit.Lifts.Floors[Kit.Npc.ParkSite] == nil, "Kit.Npc.ParkSite: the park's site key is a Kit.Lifts floor's")
 -- raw pieces on a delivered meat plate: two of the stone plate's rows
 Kit.Food.Table.PlatePieces = 2 * Kit.Food.Models.StonePlate.Cols
 -- The visible tray (brief 22 item 42; interfaces.md C6): a server carries a ticket's actual pieces on the walnut tray

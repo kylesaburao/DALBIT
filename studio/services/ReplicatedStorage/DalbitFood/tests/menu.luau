@@ -561,7 +561,7 @@ test("Kit: the place filter (decision 30)", function()
 			eq(kitchen, "Drink", it.key .. ": ECLIPSE serves drinks only")
 		end
 		-- the jeongja gets tea, drinks and desserts
-		if placed(it, "Jeongja") then
+		if placed(it, Kit.SkyGarden.Place) then
 			truthy(kitchen == "Drink" or it.class == "Dessert", it.key .. ": the jeongja serves tea, drinks and desserts")
 		end
 		-- a place is listed once
@@ -574,7 +574,7 @@ test("Kit: the place filter (decision 30)", function()
 	-- the named exceptions
 	eq(table.concat(MenuData.find(items, "UmbraOldFashioned").places, ","), "Umbra", "UMBRA OLD FASHIONED: UMBRA's bar only")
 	eq(table.concat(MenuData.find(items, "ChampagneTower").places, ","), "Eclipse", "the tower: ECLIPSE only")
-	eq(table.concat(MenuData.find(items, "PineCloudTeaSet").places, ","), "Jeongja", "the tea set: the jeongja only")
+	eq(table.concat(MenuData.find(items, "PineCloudTeaSet").places, ","), Kit.SkyGarden.Place, "the tea set: the jeongja only")
 	truthy(placed(MenuData.find(items, "Samgyeopsal"), "Trench"), "raw meat at the trench")
 	truthy(not placed(MenuData.find(items, "Samgyeopsal"), "GlassBar"), "no raw meat at the glass bar")
 	truthy(placed(MenuData.find(items, "DoenjangJjigae"), "Cart"), "stews at the cart")
@@ -724,23 +724,27 @@ test("Kit: the rules run on Kit's own limits", function()
 	truthy(real.tableKey(string.rep("k", K.MaxKeyLength)), "a longest key")
 end)
 
-test("MenuData.barMakes: a bar makes the drinks at its own place, the cart everything; food at the other bars, the grill and the jeongja stay the kitchen's", function()
+test("MenuData.barMakes: a bar makes the drinks at its own place, the cart and the jeongja everything; food at the other bars and the grill stays the kitchen's", function()
 	local soju, corn = MenuData.find(MenuData.items, "Soju"), MenuData.find(MenuData.items, "StageCornDogs")
 	local tea = MenuData.find(MenuData.items, "PineCloudTeaSet")
-	for _, place in { "GlassBar", "Umbra", "Eclipse", "Cart" } do
+	local jeongja = Kit.SkyGarden.Place
+	for _, place in { "GlassBar", "Umbra", "Eclipse", "Cart", jeongja } do
 		eq(MenuData.barMakes(soju, place, K), true, "soju at " .. place)
-		eq(MenuData.barMakes(corn, place, K), place == "Cart", "corn dogs at " .. place)
+		eq(MenuData.barMakes(corn, place, K), place == "Cart" or place == jeongja, "corn dogs at " .. place)
 	end
-	-- every item on the cart's menu is the cart bartender's (answer 19)
-	for _, it in MenuData.items do
-		if table.find(it.places, "Cart") then
-			eq(MenuData.barMakes(it, "Cart", K), true, it.key .. " at the cart")
+	-- every item on the cart's menu is the cart bartender's (answer 19), and every item on the jeongja's the park's tea
+	-- attendant's (brief 67): none of the jeongja's orders reaches the kitchen
+	for _, place in { "Cart", jeongja } do
+		for _, it in MenuData.items do
+			if table.find(it.places, place) then
+				eq(MenuData.barMakes(it, place, K), true, it.key .. " at " .. place)
+			end
 		end
 	end
-	for _, place in { "Grill", "Trench", "Jeongja" } do
+	for _, place in { "Grill", "Trench" } do
 		eq(MenuData.barMakes(soju, place, K), false, "soju at " .. place)
 	end
-	eq(MenuData.barMakes(tea, "Jeongja", K), false, "the jeongja's tea is the kitchen's")
+	eq(MenuData.barMakes(tea, jeongja, K), true, "the jeongja's tea is the tea attendant's")
 	eq(MenuData.barMakes(soju, nil, K), false, "no place")
 	-- every item a bar makes is a drink (but at a bar that makes everything), and the kitchen routes its class to the
 	-- same bar (Kit.Food.Kitchen.Bar)
