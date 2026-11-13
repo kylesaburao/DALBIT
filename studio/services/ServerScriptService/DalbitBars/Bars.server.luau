@@ -25,16 +25,9 @@
 -- Kit.Food.Eat's Held model (HeldItem Tower.Item, HeldKind Kit.Bars.HeldKind) through a CelebHeld of its own; it goes when
 -- something else takes the hand or with the character. Every builder2 module is found when it is there; without the
 -- food runtime nothing here runs.
--- The jeongja's way (decision 27): FoodBus.setRoute(Kit.Lifts.GARDEN, fn) gives a server's walk on the Sky Garden floor
--- between the 181 landing and Jeongja_1 as JeongjaRoute.path's points (ServerStorage.DalbitContext: the navmesh points
--- to the pool landing, the stepping stones, the plinth, the maru's entry and the stand, then the walk's goal), bare
--- feet-height Vector3s (Life's go puts the walker's feet first), and its hops, the points whose leg is scripted (the
--- stones onward, stepped onto by Life's Food.followRoute); nil, so pathfinding, where the walk does not cross the
--- water.
 -- Script at ServerScriptService.DalbitBars.Bars.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
-local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -405,29 +398,6 @@ FoodBus.Delivered.Event:Connect(function(tray)
 	if not ok then
 		warn("Bars: a tray at " .. tostring(tray and tray.key) .. ": " .. tostring(err))
 	end
-end)
-
--- ---------------------------------------------------------------- the jeongja's way
-task.spawn(function()
-	local context = ServerStorage:WaitForChild("DalbitContext")
-	local JeongjaRoute = require(context:WaitForChild("JeongjaRoute"))
-	local SG = require(context:WaitForChild("SkyGardenPlan"))
-	local route = JeongjaRoute.route(SG)
-	local function planOf(p: Vector3)
-		return { x = p.X, y = -p.Z, z = p.Y - Kit.Y0 }
-	end
-	FoodBus.setRoute(Kit.Lifts.GARDEN, function(_npc, from: Vector3, to: Vector3)
-		local points, hops = JeongjaRoute.path(route, SG, planOf(from), planOf(to))
-		if not points then
-			return nil
-		end
-		local out = {}
-		for i, p in points do
-			out[i] = Kit.world(p.x, p.y, p.z)
-		end
-		out[#out] = to -- the walk's own goal, exactly (not through plan and back)
-		return out, hops
-	end)
 end)
 
 while true do

@@ -4,8 +4,7 @@
 -- the constructors that write them and the scripts that read them both take them from here. Owned by b6
 -- (studio/build). Plain data that requires nothing.
 -- Writers: Build/*.luau (Walls, Core, Club, Furniture, Fitout, Hall, Service, Circulation and init's systems), Kit's
--- builders (Kit.tabletPlace, Kit.dayNight, Kit.interior) and studio/context (Shops, SkyCeiling, SkyGardenSound,
--- Context).
+-- builders (Kit.tabletPlace, Kit.dayNight, Kit.interior) and studio/context (Shops, Context).
 -- Readers: the templates (Build.DoorSwing, MusicRooms, SeatResponse, Ambient, ClubRig) and the runtime systems (food,
 -- club, sky, sound, lifts, NPCs, profile).
 -- Where Kit names the same thing (Kit.Grills, Kit.Motion's tags, Kit.Atmosphere.Interiors and DayNight,
@@ -205,8 +204,8 @@ export type BuildNames = {
 		Mist: string,
 		Haze: string,
 	},
-	-- the day's lights (Kit.Atmosphere.DayNight's tag and attributes; Kit.dayNight and SkyGardenSound write them, the
-	-- sky's DayNight client reads them)
+	-- the day's lights (Kit.Atmosphere.DayNight's tag and attributes; Kit.dayNight writes them, the sky's DayNight
+	-- client reads them)
 	DayNight: {
 		Tag: string,
 		-- the ClockTime a tagged part lights at
@@ -254,7 +253,7 @@ export type BuildNames = {
 		-- the room's id
 		Room: string,
 	},
-	-- the Sky Garden's ceiling art (Kit.SkyArt.Tag; SkyCeiling writes it, SkyCeilingGlow reads it)
+	-- the Sky Garden's ceiling art (Kit.SkyArt.Tag; the ceiling's build writes it, SkyCeilingGlow reads it)
 	SkyArt: {
 		Tag: string,
 	},

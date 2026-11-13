@@ -12,7 +12,8 @@
 -- studio/build, as this chunk's argument). Prints the totals (parts, lights, shadowed lights), the parts per system
 -- folder and per zone and Props folder, the audio instances by class, the lights and shadowed lights per light name,
 -- the communal counter's grill sections, the tablet places' seats, their tablets' facing and clearance, the champagne
--- towers' clearance and where a drink lays at the bars' seats, and Build.slice's; errors on any constructor failure.
+-- towers' clearance and where a drink lays at the bars' seats, the context build's floor 181 storey, and Build.slice's;
+-- errors on any constructor failure.
 -- A second chunk argument, EXTRA = { harness = <Luau source>, gate = <Luau source> }, makes the run stop once the
 -- Building is built and hand the mock to the harness instead (joints_mock_test.py's): the harness chunk gets the mock's
 -- context table (root, methods, env, requireModule, kit, BASEPART, Enum) and the gate source, and its return value is
@@ -1064,8 +1065,8 @@ end
 -- the tablets face their sitters (6b interfaces "TabletPlace": a place's CFrame is the tablet's foot turned as its
 -- diners face, as a grill's Kit.Grills.TabletAt): the runtime builds FoodModels.tablet at the CFrame (Food.server's
 -- buildTablet: built unturned, then pivoted onto it), so the tablet's Screen, the real FoodModels.tablet's, is turned
--- by it. For every tablet place with a tablet (the bars' counters, the cart, and the jeongja, SkyGarden.pavilion built on
--- a stand-in garden, its title the Sky Garden's name; one with Tablet false has none to face) and every trench
+-- by it. For every tablet place with a tablet (the bars' counters and the cart; one with Tablet false has none to face)
+-- and every trench
 -- section's TabletAt: its nearest seat (in plan) lies in front of the screen's face, and that seat's sitter faces the
 -- tablet (the Seat's front toward it)
 do
@@ -1096,45 +1097,7 @@ do
 	local built = FoodModels.tablet(new("Model"), 0, 0, 0, 0)
 	-- the screen's face, in the tablet's own frame (its pivot's): the lit part's top face, its thin side
 	local face = built.model.WorldPivot:ToObjectSpace(built.screen.CFrame).UpVector
-	-- the context constructors: ServerStorage.DalbitContext beside DalbitBuild (its BuildRoot finds the kit), as
-	-- ModuleScripts, and Scripts for the .client templates, which are cloned, never run
-	local ctx = new("Folder")
-	ctx.Name = "DalbitContext"
-	ctx.Parent = ss
-	for _, path in paths do
-		local base, kind = string.match(path, "^%.%./context/([%w]+)%.?(%a*)%.luau$")
-		if base then
-			module(base, path, ctx, (kind == "server" or kind == "client") and "Script" or "ModuleScript")
-		end
-	end
-	-- the jeongja's title is the Sky Garden's English name (Kit.SkyGarden.Name), which the kit's Kit holds with no
-	-- context beside it
-	local garden = new("Model")
-	garden.Name = Kit.SkyGarden.Model
-	local okGarden, errGarden = xpcall(requireModule(methods.FindFirstChild(ctx, "SkyGarden")).pavilion,
-		debug.traceback, garden)
-	if not okGarden then
-		fail("SkyGarden.pavilion: " .. tostring(errGarden))
-	end
-	local TP = Kit.Food.Table
 	local checks = {}
-	for _, d in methods.GetDescendants(garden) do
-		if d.ClassName == "Attachment" and methods.HasTag(d, TP.TabletPlaceTag) then
-			local seats = {}
-			local ref = methods.FindFirstChild(d, TP.TabletPlaceSeats)
-			for _, v in (ref and ref.Value and methods.GetChildren(ref.Value) or {}) do
-				table.insert(seats, v.Value)
-			end
-			table.insert(checks, { name = d:GetAttribute(TP.TabletPlaceKeyAttribute), at = d.Parent.CFrame * d.CFrame,
-				seats = seats })
-			if d:GetAttribute(TP.TabletPlaceTitleAttribute) ~= Kit.SkyGarden.Name.en then
-				fail("the jeongja's title is not the Sky Garden's English name")
-			end
-		end
-	end
-	if #checks ~= 1 then
-		fail(string.format("the jeongja: %d tablet places on the stand-in garden", #checks))
-	end
 	for key, p in tabletPlaces do
 		if p.tablet then
 			table.insert(checks, { name = key, at = p.attachment.Parent.CFrame * p.attachment.CFrame, seats = p.seats })
@@ -1182,8 +1145,8 @@ do
 	table.sort(names)
 	print(string.format("Tablet facing: %d places checked (%s)", #names, table.concat(names, ", ")))
 	-- every tablet place with a tablet keeps its tablet clear (Props.offTablet: a counter prop never stands on a tablet
-	-- place's footprint): the runtime's tablet (FoodModels.tablet) placed there, no part of the Building or the stand-in
-	-- garden that shows (Transparency under 1: an invisible light carrier or haze volume is no clash) has a box that
+	-- place's footprint): the runtime's tablet (FoodModels.tablet) placed there, no part of the Building that shows
+	-- (Transparency under 1: an invisible light carrier or haze volume is no clash) has a box that
 	-- reaches into a box of the tablet's parts; and the built tablet stands inside the footprint Props.offTablet keeps
 	-- clear, the square of its slab width (Kit.Food.Models.Tablet.W) centred on its pivot
 	local function box(cfr, size)
@@ -1214,12 +1177,7 @@ do
 		table.insert(failures, "tablets clear: " .. what)
 	end
 	local touch = 1e-3 -- studs: parts meeting face to face (the tablet's foot on its top or pad) don't clash
-	local places = {} -- the tablet places with a tablet: the jeongja's on the stand-in garden, and the Building's
-	for _, d in methods.GetDescendants(garden) do
-		if d.ClassName == "Attachment" and methods.HasTag(d, TP.TabletPlaceTag) then
-			table.insert(places, { name = d:GetAttribute(TP.TabletPlaceKeyAttribute), at = d.Parent.CFrame * d.CFrame })
-		end
-	end
+	local places = {} -- the Building's tablet places with a tablet
 	for key, p in tabletPlaces do
 		if p.tablet then
 			table.insert(places, { name = key, at = p.attachment.Parent.CFrame * p.attachment.CFrame })
@@ -1233,16 +1191,14 @@ do
 			table.insert(boxes, { lo = lo, hi = hi })
 		end
 		local before = #failures
-		for _, where in { root, garden } do
-			for _, d in methods.GetDescendants(where) do
-				if BASEPART[d.ClassName] and d.Transparency < 1 then
-					local lo, hi = box(d.CFrame, d.Size)
-					for _, t in boxes do
-						if lo.X < t.hi.X - touch and hi.X > t.lo.X + touch and lo.Y < t.hi.Y - touch
-							and hi.Y > t.lo.Y + touch and lo.Z < t.hi.Z - touch and hi.Z > t.lo.Z + touch then
-							clash(string.format("%s's tablet clashes with %s", tostring(pl.name), methods.GetFullName(d)))
-							break
-						end
+		for _, d in methods.GetDescendants(root) do
+			if BASEPART[d.ClassName] and d.Transparency < 1 then
+				local lo, hi = box(d.CFrame, d.Size)
+				for _, t in boxes do
+					if lo.X < t.hi.X - touch and hi.X > t.lo.X + touch and lo.Y < t.hi.Y - touch
+						and hi.Y > t.lo.Y + touch and lo.Z < t.hi.Z - touch and hi.Z > t.lo.Z + touch then
+						clash(string.format("%s's tablet clashes with %s", tostring(pl.name), methods.GetFullName(d)))
+						break
 					end
 				end
 			end
@@ -1533,6 +1489,86 @@ do
 	end
 	print(string.format("Door plates: %d for %d plan plates, each tagged %s with its room, on its front's face plane",
 		#plates, want, Q.Tag))
+end
+
+-- the context build (README section 24: floor 181 is a closed sky storey): Build5o.context builds Context.build into
+-- a Folder, as the place build does. Fails on a context build that makes the retired garden model anywhere in it, on a
+-- JunctionAbove left bare (its piece kinds, by part name, are not JunctionBelow's: the glass rail, the lawn and trees,
+-- the glass room and its lit ceiling) and on a JunctionAbove part that collides (no reach: nothing brings players onto
+-- it). The kinds Build5o swaps are the context, district and seoul only.
+do
+	local GARDEN = "SkyGarden" -- the retired garden model's name (Workspace.DalbitContext.SkyGarden), which no build makes
+	local KINDS = { "context", "district", "seoul" }
+	local function fail(what)
+		table.insert(failures, "context build: " .. what)
+	end
+	-- ServerStorage.DalbitContext beside DalbitBuild (its BuildRoot finds the kit), as ModuleScripts, and Scripts for the
+	-- .client templates, which are cloned, never run
+	local ctx = new("Folder")
+	ctx.Name = "DalbitContext"
+	ctx.Parent = ss
+	for _, path in paths do
+		local base, kind = string.match(path, "^%.%./context/([%w]+)%.?(%a*)%.luau$")
+		if base then
+			module(base, path, ctx, (kind == "server" or kind == "client") and "Script" or "ModuleScript")
+		end
+	end
+	local Build5o = requireModule(methods.FindFirstChild(ctx, "Build5o"))
+	local kinds = {}
+	for _, k in Build5o.Kinds do
+		table.insert(kinds, k)
+	end
+	table.sort(kinds)
+	table.sort(KINDS)
+	if table.concat(kinds, ",") ~= table.concat(KINDS, ",") then
+		fail("Build5o's kinds are " .. table.concat(kinds, ",") .. ", not " .. table.concat(KINDS, ","))
+	end
+	local folder = new("Folder")
+	folder.Name = "DalbitContext"
+	local okContext, errContext = xpcall(Build5o.context, debug.traceback, folder)
+	if not okContext then
+		fail("Build5o.context: " .. tostring(errContext))
+	end
+	local function pieces(model)
+		local names, parts, colliding = {}, 0, 0
+		for _, d in methods.GetDescendants(model) do
+			if BASEPART[d.ClassName] then
+				names[d.Name] = true
+				parts += 1
+				if d.CanCollide then
+					colliding += 1
+				end
+			end
+		end
+		local list = {}
+		for n in names do
+			table.insert(list, n)
+		end
+		table.sort(list)
+		return table.concat(list, ","), parts, colliding
+	end
+	for _, d in methods.GetDescendants(folder) do
+		if d.Name == GARDEN then
+			fail("the context build made " .. methods.GetFullName(d))
+		end
+	end
+	local own = methods.FindFirstChild(folder, "OwnTower")
+	local above = own and methods.FindFirstChild(own, "JunctionAbove")
+	local below = own and methods.FindFirstChild(own, "JunctionBelow")
+	if not (above and below) then
+		fail("no OwnTower.JunctionAbove and JunctionBelow")
+	else
+		local aNames, aParts, aColliding = pieces(above)
+		local bNames, bParts = pieces(below)
+		if aNames ~= bNames then
+			fail("JunctionAbove's pieces (" .. aNames .. ") are not the full storey's (" .. bNames .. ")")
+		end
+		if aColliding > 0 then
+			fail(string.format("%d of JunctionAbove's parts collide: nothing brings players onto it", aColliding))
+		end
+		print(string.format("Context: OwnTower's JunctionAbove %d parts (JunctionBelow %d), %d colliding; no %s",
+			aParts, bParts, aColliding, GARDEN))
+	end
 end
 
 local slice = new("Folder")

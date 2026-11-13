@@ -26,7 +26,7 @@ export type PlaceNames = {
 	Building: string,
 	-- ReplicatedStorage's folder holding the clients' copies of Kit, Plan, Catalogue and these names
 	Shared: string,
-	-- ServerStorage's context folder (the skyline, district and Sky Garden constructors)
+	-- ServerStorage's context folder (the skyline and district constructors)
 	Context: string,
 	-- the Sky Garden's plan module in Context
 	SkyGardenPlan: string,

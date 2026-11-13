@@ -5954,7 +5954,7 @@ function Kit.fitLine(label, textPx, rowPx, row, rows)
 end
 
 -- Audio build helpers (README section 14): every server-built sound (Systems.Sound, Build.sizzle, Walls.swing's
--- doors, LiftBuild's cars, DistrictSound and SkyGardenSound) makes its players, emitters, carriers and wires here.
+-- doors, LiftBuild's cars and DistrictSound) makes its players, emitters, carriers and wires here.
 Kit.Audio = {}
 
 -- A Wire from one audio instance to another, in `parent`.
@@ -9720,12 +9720,10 @@ assert(Kit.DjScreens.Top < 1, "Kit.DjScreens.Top: a pulse may not fill the meter
 -- studio/club/tests/guest.luau, checks the two agree)
 Kit.ClubLife.GuestSet.RailKey = Kit.ClubLife.Venue .. ":Rail:"
 
--- The Sky Garden (phase 5o; studio/context/SkyGarden.luau): its Korean and English names (the user's round 2: place
--- names; the English is the jeongja tablet place's MENU title) and the name of the model SkyGarden.build makes, which
--- Workspace.DalbitContext holds once swapped (Build5o.swap)
+-- The Sky Garden: its Korean and English names (the user's round 2: place names; the English is the jeongja tablet
+-- place's MENU title, held to WhereNameMax below)
 Kit.SkyGarden = table.freeze({
 	Name = table.freeze({ ko = "하늘정원", en = "SKY GARDEN" }),
-	Model = "SkyGarden",
 })
 
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
@@ -9751,8 +9749,7 @@ Kit.Lifts = {
 	MAIN = "151",               -- the main floor's key: every car's home floor at server start
 	LOWER = "150",              -- the lower floor's key
 	STREET = "G",               -- the street floor's key: where the house's parties come in from and leave to by lift
-	GARDEN = "181",             -- the Sky Garden's key: no lift stops there (it moves to SKY GATE's park, brief 67); the
-	                            -- Sky Garden's own build and the bars' tray route to it still name it
+	GARDEN = "181",             -- floor 181's key, a closed sky storey: no lift, build or route uses it
 	DoorName = "LiftDoor",      -- the door leaves' name in each lobby (Build/Core.luau); each slides the half of the
 	                            -- door it shuts and COPLANAR_SET (LiftBuild.slide)
 	-- the seam between a lift door's two leaves, landing (Walls.door's seam option) and car (LiftBuild): the leaves
@@ -10878,7 +10875,7 @@ function LH.spot(m, kind, from, to)
 	return c
 end
 
--- The Sky Garden (phase 5o, SkyGarden.luau): dusk light, warm, dim and short. About 30 fixtures in all.
+-- The Sky Garden's lights (phase 5o): dusk light, warm, dim and short. About 30 fixtures in all.
 -- a bollard's lens beside a walk: a pool on the paving about a walk wide; too small to throw a shadow worth its cost
 Kit.Light.GardenBollard = { class = "PointLight", Brightness = 0.6, Range = 10, Shadows = false }
 -- the lit slot in a flight's first riser, shining down the flight (the face is the riser's): the treads and the foot
@@ -10945,8 +10942,8 @@ Kit.Sound.Assets.Birds = { id = 9112832297, name = "Mountain Birds 2 (PSE)",
 Kit.Sound.Assets.Insects = { id = 9112835862, name = "Night Ambience 1 (PSE)",
 	why = "the Sky Garden at night: a solitary cricket and owls, a 50 s loop; the gentlest night bed", volume = 0.3 }
 
--- Outdoor zones (DistrictSound, SkyGardenSound), the shape of Kit.Sound.Zones but placed by those modules from
--- DistrictPlan and SkyGardenPlan (Systems.Sound builds every Zones entry from the building's own points, so these
+-- Outdoor zones (DistrictSound's, and the Sky Garden's, which no module builds), the shape of Kit.Sound.Zones but placed
+-- from DistrictPlan and SkyGardenPlan (Systems.Sound builds every Zones entry from the building's own points, so these
 -- stay apart). Each places its points `far` apart along its runs, so neighbouring emitters' reaches overlap by half
 -- and a bed has no gap. Garden: a faded pair the client (DayNight) swaps on the day: `day` while the sun is up,
 -- `night` from sunset to sunrise (Kit.Atmosphere.Sun), each eased over `fade` seconds; both built at full (1), each
@@ -11731,7 +11728,7 @@ do
 		-- it and SkyLit has it lit at every hour
 		allDay = 0,
 		off = Kit.Palette.Water,
-		-- a tagged AudioFader's attributes (SkyGardenSound): `sound` "day" or "night", when it plays; `fade` the
+		-- a tagged AudioFader's attributes (the garden's sound): `sound` "day" or "night", when it plays; `fade` the
 		-- seconds it eases over
 		sound = "Sound",
 		fade = "FadeS",
@@ -13001,13 +12998,13 @@ Kit.SkyArt.GardenLights = { "GardenLantern", "GardenStep", "GardenBollard", "Gar
 for _, kind in Kit.SkyArt.GardenLights do
 	assert(Kit.Atmosphere.DayNight.kinds[kind], "Kit.SkyArt.GardenLights: " .. kind .. " is not a DayNight kind")
 end
--- The CollectionService tag on every tile and seam strip (SkyCeiling.build), so the client finds them as they stream.
+-- The CollectionService tag on every tile and seam strip (the ceiling's build), so the client finds them as they stream.
 Kit.SkyArt.Tag = "SkyCeiling"
--- What joins a list's entries (NightNeon, GardenLights) in its attribute on the model (SkyCeiling.build writes them,
+-- What joins a list's entries (NightNeon, GardenLights) in its attribute on the model (the ceiling's build writes them,
 -- SkyCeilingGlow splits them).
 Kit.SkyArt.ListSeparator = ","
--- The glow's recolour queue module (studio/context/SkyCeilingQueue.luau), by name: SkyCeiling.build clones it from
--- beside itself into the model, and SkyCeilingGlow finds it there.
+-- The glow's recolour queue module (studio/context/SkyCeilingQueue.luau), by name: the ceiling's build clones it into
+-- the model, and SkyCeilingGlow finds it there.
 Kit.SkyArt.QueueModule = "SkyCeilingQueue"
 -- The hour the ceiling wakes (and its dawn mirror, when it sleeps): the Sky Garden's own lights' (DayNight), so the
 -- painting glows with the garden's lanterns as the city lights come on.
@@ -13172,7 +13169,7 @@ Kit.SeoulTowers = {
 		TowerCeiling13 = { Kit.SkyArt.DayMaterial, Kit.SkyArt.Pavilion }, -- brief 64 item 19: ceiling m, Pavilion
 		-- brief 64 item 19: the ceiling painting's seam overlay strips (rust-facades.md section 6 item 9), black at
 		-- Kit.SkyArt.Seam's opacity, so a seam darkens the colour under it by Seam as the Sky Garden's seams darken
-		-- the paper (SkyCeiling mixes toward black). The black stays a literal: it is the darkening's target, not a
+		-- the paper (mixed toward black). The black stays a literal: it is the darkening's target, not a
 		-- tunable colour, and Kit names no pure black
 		TowerCeilingSeam = { Kit.SkyArt.DayMaterial, rgb(0, 0, 0), Transparency = 1 - Kit.SkyArt.Seam },
 	},
@@ -13269,12 +13266,11 @@ Kit.Grills = {
 -- the default ProximityPrompt look and its default Exclusivity (one prompt per key at a time, the nearest), so a table
 -- of six shows one "Sit", on the seat the player is nearest.
 Kit.Seats = {
-	-- the Workspace paths whose Seats get a prompt: the Building, the ground district and the Sky Garden (the paths the
-	-- lift floors' lobbies resolve under, Kit.Lifts.Floors), and the Seoul development (brief 42: its sky bars' stools
-	-- and lounge seats), which only some places build: SeatPrompts looks each root up every Tick, so a root a place
-	-- lacks gets prompts once it appears; the rest of DalbitContext (the towers, the air taxis, whose "Seat" parts are
-	-- plain Parts) has no Seat
-	Roots = { "Dalbit.Building", "DalbitDistrict", "DalbitContext.SkyGarden", "DalbitSeoul" },
+	-- the Workspace paths whose Seats get a prompt: the Building and the ground district (the paths the lift floors'
+	-- lobbies resolve under, Kit.Lifts.Floors), and the Seoul development (brief 42: its sky bars' stools and lounge
+	-- seats), which only some places build: SeatPrompts looks each root up every Tick, so a root a place lacks gets
+	-- prompts once it appears; DalbitContext (the towers, the air taxis, whose "Seat" parts are plain Parts) has no Seat
+	Roots = { "Dalbit.Building", "DalbitDistrict", "DalbitSeoul" },
 	Name = "SitPrompt",         -- the prompt's name in its seat, and its CollectionService tag (the clients find the
 	                            -- prompts by it: SeatClient)
 	-- unread: SeatPrompts and SeatClient take this attribute's name from NpcNames.Attr.SitPromptName
@@ -15517,7 +15513,7 @@ do
 		assert(type(name) == "string", "Kit.Food.Menu.PlaceNames: no words for " .. place)
 		assert(#name <= V.WhereNameMax, "Kit.Food.Menu.PlaceNames: " .. place .. "'s words pass WhereNameMax")
 	end
-	-- the jeongja tablet place's title (SkyGarden.pavilion) is the Sky Garden's English name
+	-- the jeongja tablet place's title is the Sky Garden's English name
 	assert(#Kit.SkyGarden.Name.en <= V.WhereNameMax, "Kit.SkyGarden.Name: the jeongja's title passes WhereNameMax")
 	for _, class in barClasses do
 		local kitchen = T.KitchenClass[class]
@@ -15552,15 +15548,7 @@ do
 		Min = (Plan.FOOTREST_Z + Plan.LOUNGE_TABLE_H) / 2, Tol = 0.05, Sight = { Folder = "DalbitNpcs", Module = "NpcWalk" } }
 end
 do
-	-- the Sky Garden's trays (decision 27: a server rides up with the jeongja's tray): a ride-along floor wherever the
-	-- service car stops there (Kit.Lifts.Service.Floors) and the floor is known; the ride is the doors' close and the
-	-- car's ride from the kitchen's floor (as Lifts.ride: RideNear within NearFloors, else RideFar)
-	local L, K = Kit.Lifts, Kit.Food.Kitchen
-	local garden, main = L.Floors[L.GARDEN], L.Floors[L.MAIN]
-	if table.find(L.Service.Floors, L.GARDEN) and garden then
-		local near = math.abs(garden.n - main.n) <= L.NearFloors
-		K.LiftRide[L.GARDEN] = { Seconds = L.Dwell + (if near then L.RideNear else L.RideFar), RideAlong = true }
-	end
+	local K = Kit.Food.Kitchen
 	local riders = false
 	for _, e in Kit.Npc.Staff do
 		riders = riders or (Kit.Npc.JobRoles.Lift[e.role] == true and table.find(e.zones or {}, K.RideZone) ~= nil)

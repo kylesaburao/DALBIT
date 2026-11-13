@@ -7,7 +7,6 @@ Roots, in build order, in one luau run:
   Slice      Build.slice into an unparented Folder, rows without model rows, as studio/snapshots/vertical-slice.sums
   Context    Context.build (skyline, own tower, taxis) into a Folder, model rows, as studio/snapshots/context.sums
   District   District.build (with Shophouse, Shops, Traffic, DistrictSound) into a Folder, model rows
-  SkyGarden  SkyGarden.build (with its ceiling and sound): the garden Model, model rows
   GroundHall Build.GroundHall.build (the G elevator hall in GUST's ground hall), model rows in its frame
              (Kit.GroundHall), with a Model's PivotTo moving its parts as in Roblox; a tree without the module builds
              none (an older ref)
@@ -59,7 +58,7 @@ local args = assert(loadstring(SRC))()
 local new = env.Instance.new
 
 -- A fresh tree as Studio's ServerStorage holds it, DalbitBuild beside DalbitContext: Kit reads ContextPlan from its
--- sibling DalbitContext when it loads (the street and Sky Garden lift floors), and the mock's own Building was built
+-- sibling DalbitContext when it loads (the street lift floor), and the mock's own Building was built
 -- before any DalbitContext existed, so every root, the Building among them, is built from this tree's new instances
 -- (require caches per instance).
 local tree = new("Folder")
@@ -284,11 +283,6 @@ local district = new("Folder")
 district.Name = "District"
 built("District.build", req(m.FindFirstChild(dc, "District")).build, district)
 report("District", district, true, t)
-t = os.clock()
-local holder = new("Folder")
-holder.Name = "DalbitContext"
-local garden = built("SkyGarden.build", req(m.FindFirstChild(dc, "SkyGarden")).build, holder)
-report("SkyGarden", garden, true, t)
 local hallModule = m.FindFirstChild(kit.Build, "GroundHall")
 if hallModule ~= nil then
 	-- a Model's PivotTo moves every part under it, as in Roblox (the mock's only sets its pivot), for the hall alone

@@ -2,21 +2,19 @@
 -- the real Kit (part helpers, Kit.run's joint planner, Kit.structural, Kit.light) and District over plain
 -- stand-ins for Instance, Vector3, CFrame, Enum and the services, and counts parts per family (the
 -- chunk names' last word), lights and locks. It catches runtime errors and the planner's assertions.
--- Given their sources too, it runs the sound (phase 5o atmosphere): DistrictSound through District.build's call
--- (with a stand-in Traffic model for the street script's clone) and SkyGardenSound.build on a stand-in garden, and
--- checks their zones, wires and tags.
+-- Given its source too, it runs the sound (phase 5o atmosphere): DistrictSound through District.build's call (with a
+-- stand-in Traffic model for the street script's clone), and checks its zones, wires and tags.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/district.luau kit studio/context/District.luau
 -- and with the sound:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/district.luau kit studio/context/District.luau \
---         studio/context/DistrictSound.luau studio/context/SkyGardenSound.luau
+--         studio/context/DistrictSound.luau
 -- Prints the counts per family and model kind, then "ALL PASS" or the failures; errors on a failure.
-local kitSrc, districtSrc, soundSrc, gardenSoundSrc = ...
+local kitSrc, districtSrc, soundSrc = ...
 assert(kitSrc and districtSrc, "pass Kit.luau and District.luau source as arguments (see the header)")
 local Plan = require("../../build/Plan")
 local ContextPlan = require("../ContextPlan")
 local DistrictPlan = require("../DistrictPlan")
-local SkyGardenPlan = require("../SkyGardenPlan")
 
 -- stand-ins --------------------------------------------------------------------------------------
 local function enumProxy(path)
@@ -321,7 +319,7 @@ local any = setmetatable({}, {
 	end,
 })
 -- BuildRoot as it resolves here: this harness's DalbitContext has no parent, so its fallback, ServerStorage.DalbitBuild
-local modules = { Context = Context, DistrictPlan = DistrictPlan, Kit = Kit, SkyGardenPlan = SkyGardenPlan,
+local modules = { Context = Context, DistrictPlan = DistrictPlan, Kit = Kit,
 	StreetKit = StreetKit, BuildRoot = services.ServerStorage.DalbitBuild,
 	Fitout = standIn({ FACING = any, SIDE_FACE = setmetatable({}, {
 		__index = function(_, k)
@@ -569,29 +567,6 @@ if modules.DistrictSound then
 	check(s ~= nil and s.Enabled == true and s:GetAttribute("HumAsset1") ~= nil and s:GetAttribute("CrossingTag") ~= nil,
 		"the street script is cloned into Traffic, enabled, with its attributes")
 end
-if gardenSoundSrc then
-	local SkyGardenSound = load(gardenSoundSrc, "SkyGardenSound", { Parent = parent }, requireFn)
-	local garden = new("Model")
-	garden.Name = "SkyGarden"
-	local okG, errG = pcall(SkyGardenSound.build, garden)
-	check(okG, "SkyGardenSound.build runs" .. (okG and "" or ": " .. tostring(errG)))
-	if okG then
-		local g = sum(garden:GetChildren())
-		report("garden", g)
-		local DN = Kit.Atmosphere.DayNight
-		local day, night = 0, 0
-		for _, d in garden:GetDescendants() do
-			if d.ClassName == "AudioFader" and d:GetAttribute("@tag") == DN.tag then
-				day += if d:GetAttribute(DN.sound) == "day" then 1 else 0
-				night += if d:GetAttribute(DN.sound) == "night" then 1 else 0
-			end
-		end
-		check(g.models == #SkyGardenSound.ZONES and g.atomic == g.models, "a garden sound model per zone, Atomic")
-		check(g.stray == 0, "every garden wire's ends are in its own model")
-		check(day == 1 and night == 1, "the garden's birds and insects faders are tagged day and night")
-	end
-end
-
 if #failures > 0 then
 	error(#failures .. " failure(s)")
 end
