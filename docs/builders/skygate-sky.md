@@ -10,16 +10,59 @@ fully detailed at the level of furniture and construction detail as the moonligh
 - **Does not own:** `tools/rs/seoul-facades` (b6's: the `Fitout` kind, the skeleton, `game/fitout/pieces.rs`, every
   LiftLobby and shell, item 30); b7's garden and terrace items (`docs/detail-notes/64/fitout-brief.md` Boundaries,
   `docs/detail-notes/64/b7-detail-plan.md`); the show fixtures; Kit's Palette, Finish and Lighting.
-- **Also owns (brief 67, 2026-11-12):** the Sky Garden's move from floor 181 to SKY GATE's park, which is brief 66 step
-  2: the garden's runtime at the park (the tea service and its route, the sound, the painting's glow wiring, the
-  updraft and the visit area there) and floor 181's retirement, except the house lifts' lines (gust-sky's). The plan
-  is `docs/detail-notes/67/sky-garden-move.md`: surveyed, judged by three Sonnet rounds, answered by the user on
-  2026-11-12 (brief 67, e96a0f55a: a park tea attendant, SKY GARDEN stop names, nine hidden tinted spill lights, floor
-  181 like its lower sky storey) and revised for those answers. Building offline; each landing waits for the
-  director's release. b6 builds the hooks, the page writer and the stop role; b7 names the tea table and cushions. gust-sky (Opus, agentId ac489864a5da2d422) agreed to hold its
-  181/GARDEN lift commit on `gust-sky-g` and land it in turn 2 together with this brief's removal landing (5b).
-  Survey sources: the helpers' notes in the scratchpad, condensed into the plan's sections 2 and 3; the live counts
-  come from a studio-reader read of MOONLIGHT on 2026-11-12. Branch `skygate-sky-67-plan` in this worktree.
+- **Also owns (brief 67, 2026-11-12):** the Sky Garden's move from floor 181 to SKY GATE's park (brief 66 step 2): the
+  garden's runtime at the park (the tea attendant and its route, the sound, the glow wiring and spill, the updraft and
+  the visit area) and floor 181's retirement, except the house lifts' lines (gust-sky's). The plan, the spec for the
+  build, is `docs/detail-notes/67/sky-garden-move.md`. It was judged by three Sonnet rounds, answered by the user
+  (brief 67, e96a0f55a: a park tea attendant, SKY GARDEN stop names, nine hidden tinted spill lights, floor 181 like
+  its lower sky storey), and revised for those answers (8f959d902). The director's calls are accepted; this file is the
+  record (no HANDOFF.md).
+
+## Brief 67: wound down (2026-11-12, the director: the user's priority is MOONLIGHT's floors into GUST)
+
+- **State:** no brief 67 code was written. Three Opus implementers stopped after reading only. Branch
+  `skygate-sky-67-npc` is on origin at main 20b405705, with no commits. The park and ambience branches and all three
+  worktrees are removed. Nothing is live.
+- **Peers' held work:**
+  - b6 deferred its four asks: the TabletPlace hook, the glow Model M holding the 16 blocks and nine spill carriers,
+    the park page writer, and the SKY GATE-only stop role (all three park stops read 하늘정원 SKY GARDEN). Its
+    implementer a078fc62232638127 committed its WIP on `b6-67-park`. The agreed `ParkPlan` struct, b5's Scripts row
+    (SkyGlow) and the glow placement are in b6's area file (3d1078b8e).
+  - b7 names the tea table `TeaTable` and the cushion Seats `TeaCushion1` to `TeaCushion4` in a follow-up after
+    `b7-64-detail` lands.
+  - gust-sky holds its 181/GARDEN retire commit for turn 2 (with my 5b). Its `Kit.Lifts.Closed` commit, with the
+    jeongja order gate for players and NPCs, is pending on `gust-sky-g`. If turn 3 comes first it closes 181 and GARDEN
+    without removing anything. It is the one switch, so build no second one. Turn 2 empties Closed. My review of it is
+    still owed when its sha comes.
+- **The page** `studio/context/SkyGateParkPlan.luau` (b6's writer; filled by my package's
+  `skygate_sky::park_plan(inputs) -> Result<ParkPlan>`) has these keys, in park-local studs:
+  - FRAME {plateX, plateY, siteX, siteY, yaw, y0} (a BuildingFrame Frame);
+  - GUARD {rect, shoe, top}, DECK {rect, rise}, POOL {rect, landing}, STONES {{c, l, w, yaw}}, PAVILION {plinth};
+  - JEONGJA_ROUTE {{name, x, y, level, walk, face?}}, starting at the kiosk's pickup;
+  - EDGES {{axis, line, out, a0, a1}}, BOX {x0, y0, z0, x1, y1, z1};
+  - POST {x, y, z, face = {dx, dy}}, PICKUP {x, y, z}, HUM (two points), SPILL (nine {x, y}).
+  The f64 values sit on a 3-decimal lattice.
+- **Next steps, when the director releases brief 67 again** (plan section 6). Three implementers:
+  - npc and Kit: the attendant, the staff site, floorAt, serverWant, Food.move and the route registration.
+  - Ambience: framed ProfileAreas boxes, WeatherSound hum, the updraft frame per owner, and the park sound
+    constructor.
+  - Rust: park_plan, the tea kiosk at tower-local x 140 to 153, z -52 to -41, and its tests.
+  Then the 5b removal branch, the two landings in turn 2, and the Play in plan section 9.
+- **What the implementers found (for the restart):**
+  - The study maps garden (x, y) to study (x, z) = 0.9 (120 - y, 120 - x), which is a reflection. So FRAME's yaw is
+    derived through the tower's Placement, which also flips study z to plan -y. That combined mapping is unchecked.
+  - The page has no `Z`, but `JeongjaRoute.planZ` reads `plan.Z`. The park's datum is z 0, its world points go through
+    `BuildingFrame.plateToWorld`, and Bars' `planOf` goes through `worldToPlate`.
+  - "Jeongja" has no Kit constant: it is a literal in SkyGardenPlan and MenuData, so it needs one.
+  - `LifePlaces.place` reads `FLOORS[spec.floor].z`, so a site post needs its own branch: a snapped world point
+    facing `POST.face`.
+  - The attendant's "Bar:Jeongja" zone is set after Kit.Food, like the cart's (`Kit.luau:15142`).
+  - `ProfileAreas.luau` is not `--!strict`, so it migrates when touched. `WeatherSound.server` publishes boxes as
+    Configuration Min and Max for the client `WeatherPlace`, so a framed box also publishes its frame (new Attr names
+    in `WeatherSoundNames`).
+  - The page is found with FindFirstChild on DalbitContext (one `PlaceNames` entry, added once).
+  - SkyCeilingGlow dims every Garden* light under SKY GATE's container (b6). So the terrace fit-out uses other light
+    kinds for any light that must not dim with the painting.
 - **Files (once b6's skeleton lands):** `tools/rs/seoul-facades/src/game/fitout/skygate_sky.rs`, its folder and
   `tests/fitout_skygate_sky.rs`.
 - **Brief and plan:** `docs/detail-notes/64/fitout-brief.md`; `docs/detail-notes/64/fitout/skygate-sky/plan.md` with
