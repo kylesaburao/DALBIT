@@ -1,13 +1,14 @@
 --!strict
 -- MOONLIGHT's walls as a room of GUST (brief 66 answer 21.23; the spec is docs/detail-notes/66/gust-room.html's DATA,
--- written out in docs/detail-notes/66/gust-room-design.md sections 3 to 6): the cladding's constructor, and the shared
--- surface it and Build/RoomSteps build on. Values are Kit.Room's and Plan's, names Kit.Room.Names', finishes
+-- written out in docs/detail-notes/66/gust-room-design.md sections 3 to 6, and its near-view detail, section 15 and
+-- DATA.detail, brief 66 21.30): the cladding's constructor, and the shared surface it and Build/RoomSteps build on. Values are Kit.Room's and Plan's, names Kit.Room.Names', finishes
 -- Kit.Room.Finish's roles.
 -- A piece is a PartSpec, plain data in plate terms: a box, or a Kit.run run (Kit.Joint.plan's points, section and
 -- options); its element (the Model it builds into, a Kit.Room.Names.Model value or a caps name), its part name
 -- (Kit.Room.Names.Part), its finish role, whether it casts a shadow, whether it is structure (Kit.structural) and
 -- whether it is a Seat; a box may face out of a face (`facing`: a Seat's front, the way a sitter looks), built turned
--- by that face's yaw (Kit.boxAt), else unturned. A run whose members belong to different elements (the cap's closed loop) lists each built
+-- by that face's yaw (Kit.boxAt), else unturned; a decor piece (`decor`) is built with collision and touch off
+-- (Kit.finish's decor). A run whose members belong to different elements (the cap's closed loop) lists each built
 -- part's element in `split`, Kit.run's order, its first entry the spec's own element. Spec functions are pure;
 -- Room.write builds specs into a folder, one chunk (Kit.chunk) per element, in first-seen order.
 -- Faces: a face is the plate side S, N, W or E. Along it, a runs with plate x on S and N and with plate y on W and E;
@@ -16,7 +17,10 @@
 -- Keep-outs (design section 3) are reserved first: Kit.Room.KeepOut's volumes and the view glass (the space between the
 -- plate edge and each pane of every facade line, between the sill's top and the head's underside), so a piece placed
 -- against them clears by construction and Room.specs only asserts it (every piece inside the plate's volume and clear of
--- the rest, by Room.overlaps).
+-- the rest, by Room.overlaps). The declared contacts: the near-view detail's strips and plates that stand Kit.Room.Proud
+-- out of the plate's face (kjoint, capjoint's face strips, bandplate; design section 15 "Declared stand-outs") are
+-- asserted less that stand-out, by part name (PAST); capjoint's face strips on W and N west stand in the steps'
+-- keep-out by the same stand-out.
 --   Room.Face, Room.Role                                -- the faces, and the finish roles (Kit.Room.Finish's keys)
 --   Room.LOOP_FACES                                     -- the faces of Room.loop's members, in order
 --   Room.faceBox(face, a0, a1, d0, d1, z0, z1) -> Box   -- a plate box on a face
@@ -28,13 +32,16 @@
 --   Room.viewGlass() -> {Volume}                        -- the view glass keep-outs
 --   Room.keepOuts() -> {Volume}                         -- Kit.Room.KeepOut's volumes, then the view glass
 --   Room.overlaps(a, b) -> boolean                      -- two boxes share volume beyond float tolerance
+--   Room.outward(b, face, by) -> Box                    -- b with its side out of face moved out by `by` (in if < 0)
+--   Room.bounds(spec) -> {Box}                          -- a spec's box, or the bounds of each piece of its run
 --   Room.capsName(lineName) -> string                   -- a frame caps element's Model name (Facade line names)
 --   Room.elementNames() -> {[string]: boolean}          -- every Room element's Model name, for Snapshot.elements
 --   Room.elements(specs) -> {Element}                   -- the specs by element, in first-seen order
 --   Room.fingerprint(element) -> number                 -- the checksum of the element's sorted spec lines
 --   Room.write(f, specs) -> {Instance}                  -- builds specs into folder f, one chunk per element
 --   Room.base(), Room.band(), Room.caps(), Room.upper() -> {PartSpec}   -- the cladding, one package each
---   Room.specs() -> {PartSpec}                          -- the four, in that order, asserted against the keep-outs
+--   Room.detail() -> {PartSpec}                         -- its near-view detail: kjoint, capjoint, bandplate
+--   Room.specs() -> {PartSpec}                          -- the five, in that order, asserted against the keep-outs
 --   Room.build(f) -> {Instance}                         -- Systems.Room: Room.write(f, Room.specs())
 -- Allocation: each call builds its tables. State: none. ModuleScript at ServerStorage.DalbitBuild.Build.Room. Mirror of
 -- studio/build/Build/Room.luau.
@@ -45,7 +52,7 @@ local Snapshot = require("../Snapshot")
 local Plan, D, R = Kit.Plan, Kit.Detail, Kit.Room
 
 export type Face = "S" | "N" | "W" | "E"
-export type Role = "Stone" | "Joint" | "Steel" | "Oak" | "Glow"
+export type Role = "Stone" | "Joint" | "Steel" | "Oak" | "Glow" | "Fixing"
 export type Point = Facade.Point
 export type Span = { number }
 export type Box = { x0: number, y0: number, z0: number, x1: number, y1: number, z1: number }
@@ -60,6 +67,7 @@ export type PartSpec = {
 	structural: boolean,
 	seat: boolean?,
 	facing: Face?,
+	decor: boolean?,
 	box: Box?,
 	run: Run?,
 }
@@ -69,8 +77,8 @@ local Room = {}
 
 local FACE: { S: Face, N: Face, W: Face, E: Face } = { S = "S", N = "N", W = "W", E = "E" }
 Room.Face = table.freeze(FACE)
-local ROLE: { Stone: Role, Joint: Role, Steel: Role, Oak: Role, Glow: Role } =
-	{ Stone = "Stone", Joint = "Joint", Steel = "Steel", Oak = "Oak", Glow = "Glow" }
+local ROLE: { Stone: Role, Joint: Role, Steel: Role, Oak: Role, Glow: Role, Fixing: Role } =
+	{ Stone = "Stone", Joint = "Joint", Steel = "Steel", Oak = "Oak", Glow = "Glow", Fixing = "Fixing" }
 Room.Role = table.freeze(ROLE)
 local LOOP_FACES: { Face } = { FACE.S, FACE.E, FACE.N, FACE.W }
 Room.LOOP_FACES = table.freeze(LOOP_FACES)
@@ -85,6 +93,8 @@ local SEAT_CLASS = "Seat"
 local FACING_YAW: { [string]: number } = { N = 0, W = 90, S = 180, E = -90 }
 -- a view glass volume's id prefix, before its Facade line's name and pane number
 local VIEW_GLASS = "ViewGlass"
+-- a decor spec's token in its fingerprint line (absent on every other spec, so their lines stay as they are)
+local DECOR = "decor"
 
 local function box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Box
 	return { x0 = x0, y0 = y0, z0 = z0, x1 = x1, y1 = y1, z1 = z1 }
@@ -268,6 +278,20 @@ function Room.overlaps(a: Box, b: Box): boolean
 		and b.z0 < a.z1 - EPS
 end
 
+function Room.outward(b: Box, face: Face, by: number): Box
+	local t = table.clone(b)
+	if face == FACE.S then
+		t.y0 -= by
+	elseif face == FACE.N then
+		t.y1 += by
+	elseif face == FACE.W then
+		t.x0 -= by
+	else
+		t.x1 += by
+	end
+	return t
+end
+
 function Room.capsName(lineName: string): string
 	return R.Names.CapsPrefix .. lineName
 end
@@ -351,7 +375,7 @@ local function encode(v: unknown): string
 end
 
 local function lineOf(s: PartSpec): string
-	return table.concat({
+	local fields = {
 		s.element,
 		s.name,
 		s.role,
@@ -361,7 +385,11 @@ local function lineOf(s: PartSpec): string
 		if s.facing ~= nil then s.facing else "-",
 		if s.box ~= nil then encode(s.box) else "-",
 		if s.run ~= nil then encode(s.run) else "-",
-	}, " ")
+	}
+	if s.decor == true then
+		table.insert(fields, DECOR)
+	end
+	return table.concat(fields, " ")
 end
 
 function Room.fingerprint(e: Element): number
@@ -380,7 +408,7 @@ local function finishOf(role: Role): Facade.Finish
 end
 
 -- Kit.run's options for a run: Kit.Joint.plan's, and the shadow Kit.finish applies.
-local function runOpts(o: Facade.RunOpts, shadow: boolean): { [string]: unknown }
+local function runOpts(o: Facade.RunOpts, shadow: boolean, decor: boolean?): { [string]: unknown }
 	assert(o.cornerFinish == nil, "Room: a run's corners take its own role, not a cornerFinish")
 	return {
 		closed = o.closed,
@@ -389,12 +417,17 @@ local function runOpts(o: Facade.RunOpts, shadow: boolean): { [string]: unknown 
 		corner = o.corner,
 		through = o.through,
 		CastShadow = shadow,
+		decor = if decor == true then true else nil,
 	}
 end
 
 -- A box spec's part: unturned, or turned out of its facing (the plan sizes swapped on a quarter turn).
 local function boxPart(m: Instance, s: PartSpec, b: Box, finish: Facade.Finish): Instance
-	local opts = { CastShadow = s.shadow, className = if s.seat == true then SEAT_CLASS else nil }
+	local opts = {
+		CastShadow = s.shadow,
+		className = if s.seat == true then SEAT_CLASS else nil,
+		decor = if s.decor == true then true else nil,
+	}
 	local facing = s.facing
 	if facing == nil then
 		return Kit.box(m, s.name, b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, finish, opts)
@@ -428,7 +461,14 @@ function Room.write(f: Instance, specs: { PartSpec }): { Instance }
 		if b ~= nil and run == nil then
 			table.insert(made, boxPart(modelFor(s.element), s, b, finish))
 		elseif run ~= nil and b == nil and s.seat ~= true and s.facing == nil then
-			made = Kit.run(modelFor(s.element), s.name, run.points, run.section, finish, runOpts(run.opts, s.shadow))
+			made = Kit.run(
+				modelFor(s.element),
+				s.name,
+				run.points,
+				run.section,
+				finish,
+				runOpts(run.opts, s.shadow, s.decor)
+			)
 			local split = run.split
 			if split ~= nil then
 				assert(split[1] == s.element, "Room: run " .. s.name .. "'s split does not start with its element")
@@ -668,8 +708,102 @@ function Room.upper(): { PartSpec }
 	return out
 end
 
--- A spec's plan boxes: its box, or the bounds of each piece of its run (Kit.Joint.plan).
-local function boundsOf(s: PartSpec): { Box }
+-- the near-view detail's elements, by face: the kerb's joints, the cap's and the band's (design section 15's
+-- room.detail.base, .cap and .band)
+local DETAIL_BASE: { [Face]: string } =
+	{ [FACE.S] = MODEL.DetailBaseS, [FACE.E] = MODEL.DetailBaseE, [FACE.N] = MODEL.DetailBaseN }
+local DETAIL_CAP: { [Face]: string } = {
+	[FACE.S] = MODEL.DetailCapS,
+	[FACE.N] = MODEL.DetailCapN,
+	[FACE.W] = MODEL.DetailCapW,
+	[FACE.E] = MODEL.DetailCapE,
+}
+local DETAIL_BAND: { [Face]: string } = {
+	[FACE.S] = MODEL.DetailBandS,
+	[FACE.N] = MODEL.DetailBandN,
+	[FACE.W] = MODEL.DetailBandW,
+	[FACE.E] = MODEL.DetailBandE,
+}
+
+-- Every keep-out but the plate's.
+local function foreign(): { Volume }
+	local plate = R.KeepOut.Plate
+	local out: { Volume } = {}
+	for _, v in Room.keepOuts() do
+		if R.KeepOut[v.id] ~= plate then
+			table.insert(out, v)
+		end
+	end
+	return out
+end
+
+-- A joint or fixing of the detail (structure, no shadow).
+local function detailPiece(element: string, name: string, role: Role, b: Box): PartSpec
+	return boxPiece(element, name, role, false, b)
+end
+
+-- kjoint: a strip on the kerb's face on each base joint line, Proud of it, from gust-hall's paving top to Proud under
+-- the kerb's top arris.
+local function kerbJoints(out: { PartSpec })
+	local hw, set = R.JointW / 2, R.Proud
+	local z0, z1 = R.Steps.Base + R.Detail.HallPave, R.Base.Kerb[2] - set
+	for _, r in baseRuns() do
+		for _, a in Room.lines(R.Joint.Origin, R.Joint.Pitch, r.kerb[1] + hw, r.kerb[2] - hw) do
+			local b = Room.faceBox(r.face, a - hw, a + hw, -set, 0, z0, z1)
+			table.insert(out, detailPiece(DETAIL_BASE[r.face], PART.KerbJoint, ROLE.Joint, b))
+		end
+	end
+end
+
+-- capjoint: on each cap joint line (the steps' riser lines), a strip Proud of the cap's face, and over the steps' runs
+-- a second Proud on its top, each Proud inside the cap's edges.
+local function capJoints(out: { PartSpec })
+	local hw, set, cap, ST = R.JointW / 2, R.Proud, R.Base.Cap, R.Steps
+	for _, f: Face in LOOP_FACES do
+		for _, a in Room.lines(R.Joint.Origin, ST.JointPitch, hw, Plan.PLATE - hw) do
+			local b = Room.faceBox(f, a - hw, a + hw, -set, 0, cap[1] + set, cap[2] - set)
+			table.insert(out, detailPiece(DETAIL_CAP[f], PART.CapJoint, ROLE.Joint, b))
+		end
+	end
+	for _, top in { { face = FACE.W, run = ST.WestRun }, { face = FACE.N, run = ST.NorthRun } } do
+		for _, a in Room.lines(R.Joint.Origin, ST.JointPitch, top.run[1] + hw, top.run[2] - hw) do
+			local b = Room.faceBox(top.face, a - hw, a + hw, set, R.CladIn - set, cap[2], cap[2] + set)
+			table.insert(out, detailPiece(DETAIL_CAP[top.face], PART.CapJoint, ROLE.Joint, b))
+		end
+	end
+end
+
+-- bandplate: two square plates on each mullion line, Proud of the band's face, PlateIn from its edges; a plate that
+-- would enter a keep-out (the deck pieces' frames) is left out.
+local function bandPlates(out: { PartSpec })
+	local h, set, band = R.CladIn / 2, R.Proud, R.Band
+	local others = foreign()
+	for _, f: Face in LOOP_FACES do
+		for _, a in Room.lines(R.Joint.Origin, R.Joint.Pitch, h, Plan.PLATE - h) do
+			for _, zc in { band[1] + R.Detail.PlateIn, band[2] - R.Detail.PlateIn } do
+				local b = Room.faceBox(f, a - h, a + h, -set, 0, zc - h, zc + h)
+				local free = true
+				for _, v in others do
+					free = free and not Room.overlaps(b, v)
+				end
+				if free then
+					table.insert(out, detailPiece(DETAIL_BAND[f], PART.BandPlate, ROLE.Fixing, b))
+				end
+			end
+		end
+	end
+end
+
+-- The cladding's near-view detail (design section 15: kjoint, capjoint, bandplate), each element per face.
+function Room.detail(): { PartSpec }
+	local out: { PartSpec } = {}
+	kerbJoints(out)
+	capJoints(out)
+	bandPlates(out)
+	return out
+end
+
+function Room.bounds(s: PartSpec): { Box }
 	local b, run = s.box, s.run
 	if b ~= nil then
 		return { b }
@@ -692,19 +826,31 @@ local function boundsOf(s: PartSpec): { Box }
 	return out
 end
 
--- Asserts every piece stands inside the plate's keep-out and clear of every other keep-out (reserved first, so this
--- never fires), and returns the specs.
+-- The declared contacts past the plate's face (design section 15 "Declared stand-outs"), by part: how far such a piece
+-- stands out of its element's face. Its stand-out is the declared contact; the rest of it is asserted as any piece.
+local PAST: { [string]: number } = { [PART.KerbJoint] = R.Proud, [PART.CapJoint] = R.Proud, [PART.BandPlate] = R.Proud }
+-- each detail element's face, which its declared contacts stand out of
+local FACE_OF: { [string]: Face } = {}
+for _, f: Face in LOOP_FACES do
+	for _, byFace in { DETAIL_BASE, DETAIL_CAP, DETAIL_BAND } do
+		local element = byFace[f]
+		if element ~= nil then
+			FACE_OF[element] = f
+		end
+	end
+end
+table.freeze(FACE_OF)
+
+-- Asserts every piece (less a declared contact's stand-out) stands inside the plate's keep-out and clear of every other
+-- keep-out (reserved first, so this never fires), and returns the specs.
 local function clear(specs: { PartSpec }): { PartSpec }
 	local plate = R.KeepOut.Plate
 	local inside = box(plate[1], plate[2], plate[3], plate[4], plate[5], plate[6])
-	local others: { Volume } = {}
-	for _, v in Room.keepOuts() do
-		if R.KeepOut[v.id] ~= plate then
-			table.insert(others, v)
-		end
-	end
+	local others = foreign()
 	for _, s in specs do
-		for _, b in boundsOf(s) do
+		local past: number?, face: Face? = PAST[s.name], FACE_OF[s.element]
+		for _, whole in Room.bounds(s) do
+			local b = if past ~= nil and face ~= nil then Room.outward(whole, face, -past) else whole
 			assert(
 				b.x0 >= inside.x0 - EPS
 					and b.y0 >= inside.y0 - EPS
@@ -727,7 +873,7 @@ end
 
 function Room.specs(): { PartSpec }
 	local out: { PartSpec } = {}
-	for _, part in { Room.base(), Room.band(), Room.caps(), Room.upper() } do
+	for _, part in { Room.base(), Room.band(), Room.caps(), Room.upper(), Room.detail() } do
 		table.move(part, 1, #part, #out + 1, out)
 	end
 	return clear(out)

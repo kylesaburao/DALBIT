@@ -1,10 +1,11 @@
 -- Offline joints test of the room of GUST's cladding (Build/Room: the base, the band, the frame caps and the upper band,
--- brief 66 answer 21.23): every piece Room.specs lists, its runs planned by Kit.Joint.plan exactly as Kit.run builds
+-- brief 66 answer 21.23, and their near-view detail, design section 15): every piece Room.specs lists, its runs planned by Kit.Joint.plan exactly as Kit.run builds
 -- them and its boxes as the gate reads them, audited by Kit.Joint.audit and Kit.Joint.coplanar, the joints gate's
 -- geometry: 0 offenders and 0 coplanar overlaps among the pieces, and none against the facade bays the frame caps
 -- stand on (Facade.bayRuns of every facade line, without fins). Room.specs asserts the keep-outs as it runs; the frame
--- caps stand Kit.Room.Caps.D in from the plate edge at their set's Kit.Room.Caps levels. Prints the pieces' count by
--- part name and each element's fingerprint. No Roblox runtime: the sources are passed in as text and loaded in a shim
+-- caps stand Kit.Room.Caps.D in from the plate edge at their set's Kit.Room.Caps levels; the detail's classes at the
+-- design's counts (kjoint 96, capjoint 112, bandplate 316: Room 1,408). Prints the pieces' count by part name and each
+-- element's fingerprint. No Roblox runtime: the sources are passed in as text and loaded in a shim
 -- environment (as hall_joints_test.luau). Run from the repo root:
 --   python3 studio/gates/luau_bundle.py studio/gates/tests/room_joints_test.luau studio/build/Plan.luau kit studio/build/Build/Facade.luau studio/build/Snapshot.luau studio/build/Build/Room.luau
 -- Prints one line per check and "ALL PASS" or the failures; errors on a failure.
@@ -187,12 +188,20 @@ do
 		print(string.format("  %-12s %d", name, byName[name]))
 	end
 	print(string.format("  parts %d", total))
+	local P = R.Names.Part
+	for _, want in { { P.KerbJoint, 96 }, { P.CapJoint, 112 }, { P.BandPlate, 316 } } do
+		local got = byName[want[1]] or 0
+		check(got == want[2], string.format("%s: %d parts (want %d)", want[1], got, want[2]))
+	end
+	check(total == 1408, string.format("Room: %d parts (want 1408)", total))
 	for _, e in Room.elements(specs) do
 		print(string.format("  element %-16s pieces %3d fingerprint %d", e.name, #e.pieces, Room.fingerprint(e)))
 	end
 end
 
 -- 2. each package alone, then the whole cladding together ----------------------------------------
+-- (the detail stands on its hosts' faces, which fill the gaps between its strips and plates, so it is audited with
+-- them, in the whole cladding)
 for _, pkg in { { "base", Room.base() }, { "band", Room.band() }, { "caps", Room.caps() }, { "upper", Room.upper() } } do
 	local res = J.audit(specRecords({}, pkg[2]), { up = J.UP })
 	check(#res.offenders == 0, pkg[1] .. ": " .. summary(res))
@@ -294,17 +303,14 @@ do
 					end
 				end
 				local c = p.centre
-				table.insert(
-					boxes,
-					{
-						x0 = c[1] - h[1],
-						y0 = c[2] - h[2],
-						z0 = c[3] - h[3],
-						x1 = c[1] + h[1],
-						y1 = c[2] + h[2],
-						z1 = c[3] + h[3],
-					}
-				)
+				table.insert(boxes, {
+					x0 = c[1] - h[1],
+					y0 = c[2] - h[2],
+					z0 = c[3] - h[3],
+					x1 = c[1] + h[1],
+					y1 = c[2] + h[2],
+					z1 = c[3] + h[3],
+				})
 			end
 		end
 		for _, b in boxes do

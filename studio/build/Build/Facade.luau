@@ -462,12 +462,45 @@ function Facade.parkedPanels(line: GlassLine, o: { number }, opts: PanelOpts): {
 	return out
 end
 
+-- A gate end's near-view detail (design section 15), y(d) its plate y at depth d in from the plate edge: a titanium cap
+-- on each gate post (postcap), titanium clamps each side of each guard's pane at its post (guardclamp) and a steel
+-- threshold on the deck piece's boards along the plate edge (threshold), Kit.Room.Detail's sizes; only the caps cast a
+-- shadow.
+local function gateDetail(m: Instance, y: (number) -> number)
+	local R = Kit.Room
+	local F, N, post, guard, deck, DT = R.Finish, R.EndParts, R.Post, R.Guard, R.Deck, R.Detail
+	local flat = { CastShadow = false }
+	-- postcap: a titanium cap plate on each post, its own plan, PostCapH over its top
+	local zp = post.Z[2]
+	local function cap(x: { number }, d: { number })
+		Kit.box(m, N.PostCap, x[1], y(d[1]), zp, x[2], y(d[2]), zp + DT.PostCapH, F.Fixing)
+	end
+	cap(post.West, post.WestIn)
+	cap(post.East, post.EastIn)
+	-- guardclamp: a plate each side of each guard's pane, from its post's face ClampL along the guard, at the pane's
+	-- foot and under the rail, filling the rail's width beside the pane
+	local pt, rw = guard.PaneT / 2, guard.RailW / 2
+	local foot, head = guard.PaneZ[1], guard.RailZ[1]
+	for i, from in { post.WestIn[1], post.EastIn[1] } do
+		local c = guard.Lines[i]
+		for _, x in { { c - rw, c - pt }, { c + pt, c + rw } } do
+			for _, z in { { foot, foot + DT.ClampH }, { head - DT.ClampH, head } } do
+				Kit.box(m, N.Clamp, x[1], y(from - DT.ClampL), z[1], x[2], y(from), z[2], F.Fixing, flat)
+			end
+		end
+	end
+	-- threshold: a steel strip on the boards at the plate edge, from the west pane's face to the east foot clamps' face
+	local zb = deck.Boards[2]
+	local x0, x1 = guard.Lines[1] + pt, guard.Lines[2] - rw
+	Kit.box(m, N.Threshold, x0, y(-DT.ThresholdW), zb, x1, y(0), zb + R.Proud, F.Steel, flat)
+end
+
 -- The opening of a portal end at plate edge y = edgeY (inward as Facade.portalEnd), the interior glass line at x0 and
 -- the floor zFloor, its pieces Kit.Room's corridor-end values (answer 21.19; design sections 13 and 14): the balustrade
 -- from the interior glass line's face to the west gate post's (Kit.run, abutting both); the two gate posts
 -- (Kit.Room.Post); from each post a guard on gust-hall's guard line (Kit.Room.Guard.Lines), a clear pane under a steel
 -- rail, out to Kit.Room.Deck.Out beyond the plate edge; and across the opening and the posts the deck piece, steel frame
--- and oak boards (Kit.Room.Deck), out to the same line.
+-- and oak boards (Kit.Room.Deck), out to the same line; then their near-view detail (gateDetail).
 local function gateEnd(m: Instance, x0: number, edgeY: number, inward: number, zSlab: number, zFloor: number)
 	local R = Kit.Room
 	local F, N, post, guard, deck = R.Finish, R.EndParts, R.Post, R.Guard, R.Deck
@@ -495,6 +528,7 @@ local function gateEnd(m: Instance, x0: number, edgeY: number, inward: number, z
 	end
 	Kit.box(m, N.Frame, deck.X[1], edgeY, deck.Frame[1], deck.X[2], out, deck.Frame[2], F.Steel)
 	Kit.box(m, N.Boards, deck.X[1], edgeY, deck.Boards[1], deck.X[2], out, deck.Boards[2], F.Oak)
+	gateDetail(m, y)
 end
 
 -- Open end of the portal at plate edge y = edgeY, between the glass lines x0 and x1;
