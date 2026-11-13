@@ -14,10 +14,11 @@ director (Rojo, checkouts, MOONLIGHT turns, the handoff, ROADMAP); dir1 (uds:/tm
 for any place slot and relays seoul-facades changes to b6 through here. Answer 21's interview is on main (5ed881cc4, 21.1-21.5); dir1's new
 builder owns 21.5's rain (build-time dry zones, studio/sky), agreeing sky-ceiling and SKY GATE park changes here. The Builders line below is historical.
 
-**Next MOONLIGHT turn A (forming, not released):** brief 67 L1+L2 (skygate-sky's Kit.SkyGarden reader fix + gust-sky's
+**Next MOONLIGHT turn A (forming, not released; holder skygate-sky, candidate `turnA-67`):** brief 67 L1+L2 (skygate-sky's Kit.SkyGarden reader fix + gust-sky's
 0cdc4e917 + 5b: the garden out, floor 181 the closed storey), g2's trench sizzle (answer 26, Building), b6's 4 ridge rolls
 (Towers), ECLIPSE's music level down about 14 dB (Kit.Sound Music Inside.volume; 194.2, the user: "Lower ECLIPSE only");
-delete the turn-3 backups (b5's word). g2's items 1 (12db37073), 3 (5fab49e08) landed; item 4 closed by design. Turn B later: brief 67 L3 (park runtime) + L4 (Rust park page, b6's
+delete the turn-3 backups (b5's word). g2's items 1 (12db37073), 3 (5fab49e08), PHONES at hall level (9bd14b6e7) landed; item 4 closed by design; after turn A
+is live, g2 lands the DJ-local duck g2-phones-duck2 108b62717 (PhonesShare 0.5, the user: "Headphones at most half"). Turn B later: brief 67 L3 (park runtime) + L4 (Rust park page, b6's
 hooks). b6's set_back proven byte-identical (0 of 16 differ), landing.
 
 **DO NOT DISCONNECT ROJO** (the user, 2026-11-12): no `places.sh stop`, no serve restart, no checkout move that needs
