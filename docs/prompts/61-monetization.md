@@ -1240,3 +1240,9 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
           limiter: "Lower everything equally"). So every venue's measured output peaks at about −1 dBFS, with the same
           reduction everywhere; "matched to today's as heard" above means the venues' balance against each other, not
           today's live loudness. No master limiter.
+        - **The measurement and the user's choice** (g2's MOONLIGHT run, 2026-11-13): only ECLIPSE is over full
+          scale (the ear +13.3 dBFS on the dance floor: nine in-step emitters summing); HANMADANG −8.1, the hall at
+          DJ_FRONT −4.2, a dining raft −41. Asked to lower ECLIPSE only, lower everything 14 dB, or bring every venue
+          to about −1 dBFS, the user: "Lower ECLIPSE only". So ECLIPSE comes down about 14 dB to about −1 dBFS at the
+          dance floor's loudest spot; the other venues stay as they are; the hall DJ's PHONES branch is brought to the
+          hall path's level so a mix with HEADPHONE on stays under full scale. This replaces "The level" above.
