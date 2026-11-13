@@ -48,33 +48,105 @@ fully detailed at the level of furniture and construction detail as the moonligh
   - The old garden on 181 is gone and floor 181 is the closed sky storey.
   - `Kit.SkyGarden` and `Kit.WorldRoots` are on main.
   - `Kit.Lifts.GARDEN` is gone.
-- **Turn B branch:** `skygate-sky-67-turnB` (worktree k-bbq-roblox-skygate-sky-turnB, on main): 55c04909b SwapStamp,
-  2e24a24f7 Build5o.swap stamps the new root (context, district), a09031c37 the moonlight-writer sentence
-  (director-approved); b5's chain fe0944319, 44634e1a1 sits on it. sky-rain's focused suites pass (23 of 23).
-  **Landing rule:** these three land in one landing with b5's SeoulFingerprint skip (57ef7948c, and seoul_core's
-  stand-in fcdc1de2b on top), and the turn's swap runs only after it. Stamping without the skip makes every later
-  district graft refuse with "the section DalbitDistrict is itself the unit". Next pass, with b5: a Sky Garden graft
-  stamps DalbitContext.SkyGarden instead of DalbitContext; after turn A no SkyGarden model is built, so check whether
-  that route still exists. Nit for the next pass: Build5o's inline SwapStamp require beside `kit()`.
-- **Branches before turn A** (turnA-67 superseded them; removed at the clean-up):
-  - `skygate-sky-67-readers` (4efa5c290; worktree k-bbq-roblox-skygate-sky): L1.
-    - It adds `Kit.SkyGarden = { Name = { ko, en }, Model }`, defined just above `Kit.Lifts`.
-    - SkyGarden.luau:408's jeongja title, `garden.Name`, `Build5o.rootNames` and `Floors["181"]`'s ko, en and lobby
-      read it.
-    - skyceiling_test check 4 follows `Service.Floors`; build_mock_test and seoul_build5o follow Kit.
-    - Suites pass on main (42) and with gust-sky's commit on top (skyceiling, seat_facing, build_mock, seoul_build5o,
-      district). The gate passes (ALL PASS).
-  - `skygate-sky-67-turnA` (same worktree): L1, a stand-in cherry-pick of gust-sky's 0cdc4e917 (d1c38dcc5), then the
-    5b implementer's commits.
-    - gust-sky rebases 0cdc4e917 onto 4efa5c290. Its commit takes `lifts/tests/closed.luau:80` and
-      `Kit.Lifts.Closed = {}`, and its rebased version replaces the stand-in.
-    - Its one conflict with L1 is the Kit `Floors["181"]` hunk; take the deletion.
-  - `skygate-sky-67-teanames` (5c8f976ac; worktree k-bbq-roblox-skygate-sky-tea): b7's item 3, done by my
-    implementer at the director's word.
-    - `garden_fit::TEA_CUSHIONS` names the four cushion Seats TeaCushion1..4, ordered +x, -x, +z, -z of the centre block.
-    - It changes the Seoul page (SeoulPlanTowers and SeoulPlanTowers14), so it lands at turn B with b6's regeneration.
-    - `TeaTable` names b6's centre block (study/park/jeongja.rs:83) and comes with b6's TabletPlace hook (agreed with b6).
-  - `skygate-sky-67-probe`: main plus the held commit, a test bed only, never landed.
+- **Turn B: the state at the handover** (2026-11-13; skygate-sky replaced at 400k tokens). All branches are local,
+  offline, and none is landed. Turn B's MOONLIGHT turn is released only on the user's word.
+  - **5a-npc** `skygate-sky-67-5a-npc` (worktree k-bbq-roblox-skygate-sky-5a-npc), head **de464cc24**. Done: 129
+    suites PASS, gate ALL PASS. Commits:
+    - 0aa7bb6fb: PlaceNames.SkyGateParkPlan.
+    - 2169cc5df: Kit.SkyGarden.Place and Key alone (b6 cherry-picked it).
+    - e6c46fb27: Kit.
+    - c426b843c: DalbitWork/tests/work.luau: a roster entry posted at a staff site needs no WORK chip (g2 told).
+    - d0255b53e: context. 5d3b5220c: npc. 32df12dab: Bars. de464cc24: Food.move.
+    - Kit names: `Kit.Npc.ParkSite` = "SkyGatePark", the TeaAttendant roster entry (Bartender, CartBar look),
+      Jeongja in BarPlaces and BarAllPlaces, and the JobRoles for Bartender.
+    - New module `studio/npc/StaffSites.luau`. The site's frame and box live in LifeGeo, because floorAt sits below
+      LifePlaces.
+    - `StaffSites.mayMove` refuses any ticket, bar or kitchen, that crosses the park/restaurant boundary.
+  - **5a-ambience** `skygate-sky-67-5a-amb` (worktree ...-5a-amb), head **f5d379895**. Done: every suite it ran
+    passes (updraft, areas, profile, weathersound, frameattributes, updraft_owner, build_mock_test, seoul_build5o,
+    district and more), and the gate is ALL PASS (FrameAttributes and SkyGateParkSound are NEW). Commits:
+    - 458a25afa: its copy of the PlaceNames commit.
+    - 53986e9a2: `DalbitShared/FrameAttributes.luau` (a Frame as six attributes; owner skygate-sky).
+    - fcddb199e: the SkyGarden area and the hum on the park page, each box on its own frame; the shared fixture
+      `studio/context/tests/skygatepark_fixture.luau`.
+    - e101559f1: the updraft, one frame per edge owner. The park owner is `Kit.Updraft.OwnerPark` =
+      "DalbitSeoul.Towers.SkyGate.garden-0-0-0". The old garden's owner is removed.
+    - d7d4c0111: SkyGateParkSound, built by the context build (25 carriers, 2 DayNight faders).
+    - c7cb43469, 7ede0b25f: headers.
+    - f5d379895: a test that OwnerPark names a chain the Towers page builds.
+    - It flags that the combined candidate needs the full suite (build_mock_test.py bundles the fixture) and the
+      numerics regeneration (Kit and build_mock_test.py are numerics inputs).
+  - **5a-rust** `skygate-sky-67-park` (worktree ...-park), on b6-67-parkplan 62d702c63, head **be2b664ae**: the page's
+    content and the tea kiosk. Its final report was still to come.
+    - Filler signatures: `skygate_sky::park_plan(&ParkInputs)` and `park_plan_at(repo: &Path)`. b6's slot is
+      `park_plan::plan(PARK_RUNTIME, || skygate_sky::park_plan_at(&root))` in towers.rs on b6-67-turnB (sent to b6).
+    - At the handover the worktree held uncommitted edits in b6's fitout.rs and other packages (the PackageValues
+      slot). They were told to go to b6 as a patch, not into the branch; check that they did.
+    - Values: FRAME {0, 0, 1468.864, -616.338, -209.037, -299}: park-local (x, y, z) = (study x, -study z,
+      study y - 1701), so y0 = Kit.Y0 + GROUND_Z + 1701.
+      - GUARD: rect x ±161.5, y ±107.75; shoe 0.9; top 4.5.
+      - DECK: y -107.1..-73.8, x ±107.1, rise 0.9. It does not reach the guard: its edge is 0.65 off the guard's face.
+      - BOX: x ±162, y ±108.65, z -0.2..67.8.
+      - EDGES: y ∓108.2, out ∓1, a0/a1 ±161.5.
+      - HUM: (0, -108.2, 5) south, then (0, 108.2, 5).
+      - POST (149.2, 46.5, 0.4) facing -x; PICKUP (150.55, 54.5, 0.4).
+      - SPILL: a 3 x 3 grid at ±71.4 and 0.
+      - Route: 23 points. 6 are walked: pickup, the spine at x 119, across the deck walk at y -80, the garden walk,
+        the landing. Then 17 scripted hops: the 11 stones, the plinth, the maru entry, the tea table.
+      - Its tests assert POST, PICKUP and the route lie inside BOX, from each point's level to level +
+        Plan.AVATAR_H.
+    - The kiosk: guests and its 2 stools on -x; the attendant on +x.
+      - The accepted sheet draws a plain rect with no facing and no route there, so nothing contradicts it.
+      - The fridge fronts use the house cart's P:Glass. The plan names no glass finish: that gap goes to the user
+        with turn B's release.
+  - **SwapStamp** `skygate-sky-67-turnB` (worktree ...-turnB), on main:
+    - 55c04909b: SwapStamp.
+    - 2e24a24f7: Build5o.swap stamps the new root (context and district).
+    - a09031c37: the moonlight-writer sentence (director-approved).
+    - b5's chain `b5-66-stamp` fe0944319, 44634e1a1 sits on it.
+    - **Landing rule:** these land in one landing with b5's SeoulFingerprint skip (57ef7948c, and seoul_core's
+      stand-in fcdc1de2b), and the turn's swap runs only after it. Stamping without the skip makes every later
+      district graft refuse ("the section DalbitDistrict is itself the unit").
+  - **TEA_CUSHIONS** `skygate-sky-67-teanames` 5c8f976ac (worktree ...-tea). b6 builds its TabletPlace hook on it,
+    naming the centre block TeaTable and reading Kit.SkyGarden.Place, Key and Name. It lands with b6-67-turnB.
+  - **The mask's first turn** (after turn B): `skygate-sky-mask-cancel` 0ba8f5259 (worktree ...-mask), sky-rain's
+    revised Build5o.cancel. seoul_build5o and district PASS. dir1's first-stamps step: SwapStamp.write once on each root
+    with no stamp, after turn B's chain is live.
+- **Turn B's combined candidate** (the next skygate-sky builds it):
+  - **Contents:**
+    - 5a-npc and 5a-ambience merged. Keep 5a-npc's version of the fixture's route, POST and PICKUP; drop
+      5a-ambience's duplicate PlaceNames commit.
+    - The FoodBus.luau header fix: routes are keyed by a floor or a staff-site key.
+    - The SwapStamp chain with b5's skip.
+    - b6's `b6-67-turnB`, with the filler slot and TEA_CUSHIONS. b6 sends its final head through the director.
+  - **Checks on it:** the numerics regeneration (`generate_numerics.py --plain`, then prepared_freshness), the full
+    suite, `eclipse_proofs.sh origin/main` and `rave_golden.sh origin/main` in sequence, the gate, and the folder check
+    from the merge base.
+  - **The expected diff:**
+    - Context: SkyGateParkSound in. The context swap restamps.
+    - Seoul/Towers: b6's elements: the TabletPlace, the glow Model with its 9 spill carriers, the kiosk, the stop
+      role, the regenerated pages.
+    - Every studio/build and studio/context commit since each root's last live build.
+  - **Then:** bring it to the director for the user's release.
+  - **Turn B's Play** (spec section 9, plus):
+    - The pickup walk's two coincident end waypoints.
+    - With no page, the jeongja's lane still reads served, so orders wait.
+    - The fridge-glass gap goes to the user with the release.
+  - **Also in the candidate, from 5a-ambience's report:**
+    - README sections 14 (around line 2300: the hum and the SkyGarden area) and 32 (around line 7065: the edges and
+      OwnerSkyGarden) still describe the old garden. Update them.
+    - Three copied values to fold back to their homes, if the gate and the module layout allow:
+      - SkyGateParkSound's `DAY_SOUND` copies SkyNames.DaySound, which a context constructor can't reach.
+      - `AXIS_Y` copies UpdraftRules.Axis.Y.
+      - FrameAttributes' Frame type repeats BuildingFrame.Frame's shape, because plain luau doesn't follow the
+        DalbitShared symlink.
+    - BOX.z1 (67.8) is the park's updraft band top. It stays below the lowest LegTerrace deck (151.6 over the park),
+      so no terrace player is pushed back onto the park.
+- **Open after turn B:**
+  - With b5: a Sky Garden graft would stamp DalbitContext.SkyGarden, but no SkyGarden is built any more. Check whether
+    that route still exists.
+  - Nit: Build5o's inline SwapStamp require belongs beside `kit()`.
+  - StandFrames are unchanged: the park stands unturned for the clearance boxes, as the old garden did.
 - **Found on the resume:**
   - `Build5o.rootNames` asserted that a Floors lobby lies under DalbitContext. Every swap would have asserted once 181 left
     Kit, and no offline test caught it, so L1 fixed it.
@@ -90,10 +162,6 @@ fully detailed at the level of furniture and construction detail as the moonligh
   - `Kit.Npc.StandFrames` (NpcCast) is a reader the spec didn't list.
   - JeongjaRoute's `onPlinth` and Bars' `planOf` are still world-axis.
   - OwnTower stays a skyline tower (brief 66 move-plan :155, :260), so answer 4 stands.
-- **Peers:**
-  - b6 starts the four park asks after its set_back and ridge rolls, on the director's word.
-  - Send b6 `Kit.SkyGarden`'s path and sha once L1 and L2 land: its SKY GARDEN stop role reads `Name`.
-  - b5's Scripts row SkyGlow is on `b5r-67-scripts`.
 - **The page** `studio/context/SkyGateParkPlan.luau` (b6's writer; filled by my package's
   `skygate_sky::park_plan(inputs) -> Result<ParkPlan>`) has these keys, in park-local studs:
   - FRAME {plateX, plateY, siteX, siteY, yaw, y0} (a BuildingFrame Frame);
@@ -102,27 +170,6 @@ fully detailed at the level of furniture and construction detail as the moonligh
   - EDGES {{axis, line, out, a0, a1}}, BOX {x0, y0, z0, x1, y1, z1};
   - POST {x, y, z, face = {dx, dy}}, PICKUP {x, y, z}, HUM (two points), SPILL (nine {x, y}).
   The f64 values sit on a 3-decimal lattice.
-- **Turn B work** (plan section 6), after turn A. Three implementers:
-  - npc and Kit: the attendant, the staff site, floorAt, serverWant, Food.move and the route registration.
-  - Ambience: framed ProfileAreas boxes, WeatherSound hum, the updraft frame per owner, and the park sound
-    constructor.
-  - Rust: park_plan, the tea kiosk at tower-local x 140 to 153, z -52 to -41, and its tests.
-  Then the Play in plan section 9, at turn B.
-- **What the implementers found (for the restart):**
-  - The study maps garden (x, y) to study (x, z) = 0.9 (120 - y, 120 - x), which is a reflection. So FRAME's yaw is
-    derived through the tower's Placement, which also flips study z to plan -y. That combined mapping is unchecked.
-  - The page has no `Z`, but `JeongjaRoute.planZ` reads `plan.Z`. The park's datum is z 0, its world points go through
-    `BuildingFrame.plateToWorld`, and Bars' `planOf` goes through `worldToPlate`.
-  - "Jeongja" has no Kit constant: it is a literal in SkyGardenPlan and MenuData, so it needs one.
-  - `LifePlaces.place` reads `FLOORS[spec.floor].z`, so a site post needs its own branch: a snapped world point
-    facing `POST.face`.
-  - The attendant's "Bar:Jeongja" zone is set after Kit.Food, like the cart's (`Kit.luau:15142`).
-  - `ProfileAreas.luau` is not `--!strict`, so it migrates when touched. `WeatherSound.server` publishes boxes as
-    Configuration Min and Max for the client `WeatherPlace`, so a framed box also publishes its frame (new Attr names
-    in `WeatherSoundNames`).
-  - The page is found with FindFirstChild on DalbitContext (one `PlaceNames` entry, added once).
-  - SkyCeilingGlow dims every Garden* light under SKY GATE's container (b6). So the terrace fit-out uses other light
-    kinds for any light that must not dim with the painting.
 ## State (2026-11-12, design done and handed over; no code)
 
 - **Live:** nothing of skygate-sky's. No implementer has been started; no worktree but the plan's.
