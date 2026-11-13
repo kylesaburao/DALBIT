@@ -1,5 +1,34 @@
 # b6: the Rust tower facades (brief 64)
 
+## Post-move pass (brief 66 answer 25, 2026-11-13; the new b6)
+- **set_back** (the director: b6's call, approved): `lower/set_back.rs` `set_back_against` stepped each yielding face
+  `1 + the most any face it yields to steps` with fixed rows at 0, never testing where it landed; fixed rows have
+  usually stepped already, so it could land in a fixed face's plane. Fix, worked out once with no re-run:
+  - the yield rule and the chain among moving parts stay;
+  - a face's slot is the least s that is at least 1 + every yielded-to face's slot and has no fixed face of another
+    finish in the plane s sets back over the moved face;
+  - an end assertion like layers.rs's `LAYER_CLASH`.
+  Byte-identical wherever nothing landed on a fixed face. A per-class layer table (the earlier wording) can't be: the
+  callers' chain counts vary within a class. The callers: the lowering against the interface band (lower/mod.rs),
+  rooms and planting; b7's detail parts already use `layers::place`. Branch `b6-66-setback`, worktree
+  /Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b6-setback. Proof: `towers --check` 0 files differing; any that does
+  differ is a real stepped-twice case and needs a turn (report it to the director before landing).
+- **Ridge rolls** (T7, game/trim/rolls.rs, GUST's band under the junction):
+  - The diff: turn 3 moved one roll on each of edges 0, 2, 4 and 6 (trim-7-{0,2,4,6}-0) about 14.2 across the eave,
+    to the outer lane.
+  - The cause: the J roof-post shoes (detail-12-{0,2,4,6}-0) are fixed rows (run/tower.rs:346-361) that the lane
+    counts as blockers (trim/lane.rs:64). The inner gap fell from 7.30 to 6.60 against the outer gap's 6.74, and
+    `free` takes the longest (lane.rs:91).
+  - The director's call (b): one lane per edge, chosen once (the gap most stations use), and no roll at a station
+    that doesn't fit, so the line stops at the post.
+  - Proof: `towers --check` differs only in those 4 GUST rolls. It rides the next Towers turn the director releases,
+    with its expected diff. Briefed after set_back lands.
+- **skygate-sky's resync** (brief 67): the four park asks and the ParkPlan struct are unchanged by turn 3 (GUST only)
+  and by set_back. skygate-sky sends the Kit path and sha of the SKY GARDEN name (하늘정원) for the stop role to read.
+  Held until the director's word.
+- dir1 (a second director) runs gust-hall, which will build GUST J's court in seoul-facades; its changes to b6's files
+  come through the director.
+
 ## Handover record (2026-11-12, form: replacement; the user, for context size)
 - **Area:** the Rust Towers section (tools/rs/seoul-facades: GUST, NEEDLE and SKY GATE, their ground level, the
   tower-stadium joint, lift lobbies, facts), studio/lifts' tower banks, Kit.SeoulTowers finishes. Fit-out registry
@@ -264,10 +293,7 @@ checks (the director). A fresh `playtest` subagent (Sonnet) in MOONLIGHT, main p
 - The Rust Towers pages' header still names seoul_plan.py and "pages 1 to 12"; it should name the towers binary and 13.
 - Folders and Models (D1a, `b6-64-d1a`): three tests, the README and its suites left; b4's deploy driver builds on it.
 - Adopt b4's clash crate (broad phase for the checks) once it lands.
-- src/lower/set_back.rs `set_back_against` is one pass: a face stepped off one fixed plane is never tested where it lands
-  (b7's case on SKY GATE). Nothing fails on main; item 30's FAIL had another cause. Fix by construction: a fixed layer per
-  row class, offset = layer x set off its plane, computed once, lined up with b7's detail_rows layer table. No re-run loop
-  (the director).
+- set_back's one-pass fix: in flight, see "Post-move pass" at the top.
 - towers.interface-parity stays unwired: the copied classes are already covered by a crate test (the band emits
   interface_rows.json's rows), and the law classes (pilasters, caps, neck glass) have no frozen oracle. To wire it,
   freeze the law classes' rows from towerfix2's pages (f88c36a12) with the extractor and check the band's law rows
