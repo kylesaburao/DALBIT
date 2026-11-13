@@ -2362,8 +2362,10 @@ door's opening, fading evenly to nothing 24 studs from it
 (Kit.Sound.Muffle); with the doors shut nothing of the club is heard outside
 it. ClubRig and ClubShake read the player before the fader.
 Grill sizzle (DECISIONS 5d-11): Build.sizzle, run after the zones, finds
-every grill table with the seating response (64), each carrying its grill's
-top as SizzleAt (Furniture.seatResponse). Per floor a chunk Sizzle_Main or
+every grill table with the seating response (64) and every communal trench
+section (11, in Lower), each carrying its grill's top as SizzleAt
+(Furniture.seatResponse; communalGrills for a trench section, which has no
+seated response and no smoke, F19). Per floor a chunk Sizzle_Main or
 Sizzle_Lower in Building/Sound holds one looping player per
 Kit.Sound.Sizzle loop (three library sizzles) and at each grill a hidden
 carrier with an emitter (near 3, far 18) and its own fader at rest (0.35);
