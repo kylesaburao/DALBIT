@@ -1,7 +1,8 @@
 -- Offline tests for the street's hand-off of the house's leaving guests (studio/streets/StreetGuests.luau): room says
 -- no until the Streets script runs and no past Kit.Streets.GuestMax on the street, hand counts and queues a guest, take
--- returns the queued guests in hand-over order and clears the queue (the count stays), out counts one out and never
--- below zero, reset sets whether the street runs and clears the queue and count, and the module table is frozen.
+-- returns the queued guests in hand-over order and clears the queue (the count stays), stepOut gives a guest's step out
+-- once, out counts one out and never below zero, reset sets whether the street runs and clears the queue and count,
+-- and the module table is frozen.
 -- StreetGuests is a server module: its source is passed in as text and loaded in a shim environment, its `game`,
 -- `script` and `require` stand-ins serving the real StreetNames and a stub Kit holding only Streets.GuestMax, read from
 -- the real Kit (Plan.luau and Kit.luau loaded as studio/club/tests/halo.luau's). Run from the repo root:
@@ -187,6 +188,20 @@ test("reset sets whether the street runs and clears the queue and count", functi
 	StreetGuests.reset(true)
 	eq(#StreetGuests.take(), 0, "take after reset(true)")
 	eq(StreetGuests.room(GUEST_MAX), true, "room(GuestMax) after reset(true)")
+end)
+
+test("a guest's step out is handed with it and given once; reset forgets it", function()
+	StreetGuests.reset(true)
+	local a, b = guest(1), guest(2)
+	local out = { "door line", "front row", "front point" } -- the tests' stand-ins for floor points
+	StreetGuests.hand(a, out)
+	StreetGuests.hand(b)
+	eq(StreetGuests.stepOut(a), out, "a's step out")
+	eq(StreetGuests.stepOut(a), nil, "given once")
+	eq(StreetGuests.stepOut(b), nil, "b was handed without one")
+	StreetGuests.hand(a, out)
+	StreetGuests.reset(true)
+	eq(StreetGuests.stepOut(a), nil, "reset forgets it")
 end)
 
 test("the module table is frozen", function()

@@ -223,6 +223,19 @@ function LiftGeometry.outward(door: Door): Point
 	return LiftGeometry.at(door, door.inward, 0)
 end
 
+-- The straight way through door between the cab of car s (any car's: its inner rect) and the landing's front row
+-- (cfg: FrontStep), out of the car: the doorway's middle on the cab's door line (its door wall's inner face, where
+-- every cab spot's straight way meets it clear of the jambs: firstRow), then the front row's middle (front's first
+-- row, FrontStep from the landing's face). The two lie on the door's normal, so the way between them clears each jamb
+-- by half the opening.
+function LiftGeometry.through(door: Door, s: Cab, cfg: FrontCfg): { Point }
+	local _, frontIn = LiftGeometry.depth(door, s)
+	return {
+		LiftGeometry.at(door, frontIn, door.mid),
+		LiftGeometry.at(door, door.face + door.inward * cfg.FrontStep, door.mid),
+	}
+end
+
 -- The car behind door, in plan x and y (cfg: CarGap, CarWall, CarFront). Its shaft runs from the lobby wall's back face
 -- to the core wall's inner face, LIFT_SIZE wide about the door's middle; the car fills it less CarGap front and back.
 --   out            the plan x direction from the lobby into the car (-door.inward)

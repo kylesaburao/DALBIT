@@ -3,14 +3,16 @@
 -- room check against a wall turned by a frame gives the verdict the same check gives against the unturned wall at the
 -- identity frame. NpcSense.probe's swept box is bodyBox's: turned by the frame on the Building's floors over its plate,
 -- exactly unturned elsewhere (probe run over stand-ins for the Roblox API, set in each module's environment for the run).
--- And Kit.Npc.StandFrame (the real Kit) covers the Building's floors alone. Kit comes in as source text
+-- With two landing frames (the Building's and the G hall's) each point takes its own frame's turn, and the street round
+-- the hall stands unturned. Kit.Npc.StandFrames (the real Kit) lists each lift floor frame but the site's over its own
+-- floors. Kit comes in as source text
 -- with the stubs' host (kitload.luau loads it). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/npc/tests/castturn.luau kit studio/npc/tests/kit.luau
--- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below
--- are the tests' own (not Kit's), apart from the Kit.Npc.StandFrame test's, which reads Kit. The box is turned as bodyBox turns it, CFrame.new(middle) *
--- CFrame.Angles(0, turn, 0), whose X axis is world (cos turn, 0, -sin turn) and Z axis (sin turn, 0, cos turn) (a turn
--- about +Y); the wall stands on the frame through BuildingFrame's own conversions, so a wrong sign or a missing turn
--- shows.
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below are
+-- the tests' own (not Kit's), apart from the Kit.Npc.StandFrames test's, which reads Kit. The box is turned as bodyBox
+-- turns it, CFrame.new(middle) * CFrame.Angles(0, turn, 0), whose X axis is world (cos turn, 0, -sin turn) and Z axis
+-- (sin turn, 0, cos turn) (a turn about +Y); the wall stands on the frame through BuildingFrame's own conversions, so a
+-- wrong sign or a missing turn shows.
 local kitSrc, stubsHostSrc = ...
 assert(kitSrc ~= nil and stubsHostSrc ~= nil, "pass Kit's source and studio/npc/tests/kit.luau's (see the header)")
 local KitLoad = require("./kitload")
@@ -57,13 +59,15 @@ local PLATE = 240 -- the plate's side
 local BAND = 20 -- how far a floor's places lie from its height
 local FLOORS = { 0, 20 } -- the floors' plate z
 
--- a StandFrame on frame f: its floors' world heights, BAND round them, over the plate
-local function standFrame(f: Frame): NpcCast.StandFrame
+-- StandFrames of one frame f: its floors' world heights, BAND round them, over the plate
+local function standFrames(f: Frame): { NpcCast.StandFrame }
 	return {
-		Frame = f,
-		Low = f.y0 + FLOORS[1] - BAND,
-		High = f.y0 + FLOORS[2] + BAND,
-		Plate = { 0, 0, PLATE, PLATE },
+		{
+			Frame = f,
+			Low = f.y0 + FLOORS[1] - BAND,
+			High = f.y0 + FLOORS[2] + BAND,
+			Plate = { 0, 0, PLATE, PLATE },
+		},
 	}
 end
 
@@ -97,14 +101,14 @@ end
 local function clearBy(f: Frame, gap: number, side: number): boolean
 	local wallX = PLATE / 2
 	local p = at(f, wallX - gap, PLATE / 2, FLOORS[1])
-	return not reaches(p, side, NpcCast.turnWith(p, standFrame(f), BuildingFrame), f, wallX)
+	return not reaches(p, side, NpcCast.turnWith(p, standFrames(f), BuildingFrame), f, wallX)
 end
 
 -- ---------------------------------------------------------------- turnWith: which frame a point stands on
 test(
 	"turnWith: the identity frame's turn is exactly 0 everywhere, so bodyBox is CFrame.new(middle) as before",
 	function()
-		local sf = standFrame(IDENTITY)
+		local sf = standFrames(IDENTITY)
 		for _, q in { { PLATE / 2, PLATE / 2, FLOORS[1] }, { 1, 1, FLOORS[2] }, { -50, 10, 0 }, { 10, 10, 500 } } do
 			local turn = NpcCast.turnWith(at(IDENTITY, q[1], q[2], q[3]), sf, BuildingFrame)
 			eq(turn == 0, true, "the turn at plate " .. q[1] .. ", " .. q[2] .. ", " .. q[3])
@@ -112,12 +116,12 @@ test(
 	end
 )
 
-test("turnWith: no StandFrame (a cfg without one) is unturned", function()
+test("turnWith: no StandFrames (a cfg without them) is unturned", function()
 	eq(NpcCast.turnWith(at(TURNED, PLATE / 2, PLATE / 2, 0), nil, BuildingFrame), 0, "the turn")
 end)
 
 test("turnWith: a point on the Building's floors and over its plate takes the frame's yaw", function()
-	local sf = standFrame(TURNED)
+	local sf = standFrames(TURNED)
 	for _, q in { { PLATE / 2, PLATE / 2, FLOORS[1] }, { 1, PLATE - 1, FLOORS[2] }, { 1, 1, FLOORS[2] + BAND - 1 } } do
 		local turn = NpcCast.turnWith(at(TURNED, q[1], q[2], q[3]), sf, BuildingFrame)
 		near(turn, BuildingFrame.yawRadians(TURNED), "the turn at plate " .. q[1] .. ", " .. q[2] .. ", " .. q[3])
@@ -125,7 +129,7 @@ test("turnWith: a point on the Building's floors and over its plate takes the fr
 end)
 
 test("turnWith: a point off the plate, or above or below the floors' band, stands unturned (the site's)", function()
-	local sf = standFrame(TURNED)
+	local sf = standFrames(TURNED)
 	local off = {
 		{ -1, PLATE / 2, FLOORS[1] }, -- west of the plate, on a floor's height
 		{ PLATE / 2, PLATE + 1, FLOORS[2] }, -- north of it
@@ -165,23 +169,110 @@ test("the gap past the half-side the turned box clears is blocked unturned, or t
 	local gap = (1 + reachShare(TURNED)) / 2 * SIDE / 2
 	local wallX = PLATE / 2
 	local p = at(TURNED, wallX - gap, PLATE / 2, FLOORS[1])
-	local turn = NpcCast.turnWith(p, standFrame(TURNED), BuildingFrame)
+	local turn = NpcCast.turnWith(p, standFrames(TURNED), BuildingFrame)
 	eq(reaches(p, SIDE, turn, TURNED, wallX), false, "the box turned by the frame")
 	eq(reaches(p, SIDE, 0, TURNED, wallX), true, "the box unturned (world axes)")
 	eq(reaches(p, SIDE, -turn, TURNED, wallX), true, "the box turned against the frame")
 end)
 
--- ---------------------------------------------------------------- Kit.Npc.StandFrame
-test("Kit.Npc.StandFrame: the building frame over the Building's floors alone, the club's the same", function()
-	local sf = Kit.Npc.StandFrame
-	eq(sf.Frame, Kit.Building, "StandFrame.Frame is Kit.Building")
-	eq(Kit.ClubLife.StandFrame, sf, "Kit.ClubLife.StandFrame is Kit.Npc.StandFrame")
-	for key, level in Kit.Npc.FloorLevels do
-		local inBand = level.z >= sf.Low and level.z <= sf.High
-		eq(inBand, Kit.Lifts.BuildingFloors[key] == true, "floor " .. key .. " in StandFrame's band")
+-- ---------------------------------------------------------------- two landing frames
+-- the G hall's frame (Kit.GroundHall's numbers): 30 degrees further round than TURNED's yaw, 2,000 under, its one floor
+-- at plate z 0, and its box the hall's rect (Kit.GroundHallRect's numbers)
+local HALL: Frame = { plateX = 60, plateY = 120, siteX = 1400, siteY = 230, yaw = -60.928, y0 = -1999.8 }
+local HALL_RECT = { 44, 116, 92, 152 }
+local function twoFrames(): { NpcCast.StandFrame }
+	local list = standFrames(TURNED)
+	table.insert(list, { Frame = HALL, Low = HALL.y0 - BAND, High = HALL.y0 + BAND, Plate = HALL_RECT })
+	return list
+end
+
+test(
+	"turnWith: each landing frame turns its own floors over its own box; the street round the hall is unturned",
+	function()
+		local sfs = twoFrames()
+		near(
+			NpcCast.turnWith(at(TURNED, PLATE / 2, PLATE / 2, FLOORS[2]), sfs, BuildingFrame),
+			BuildingFrame.yawRadians(TURNED),
+			"a Building floor point"
+		)
+		-- the G hall's lift lobby: an east lift's front row (74.5, 123) and the core door's middle (68, 117)
+		for _, q in { { 74.5, 123 }, { 68, 117 } } do
+			near(
+				NpcCast.turnWith(at(HALL, q[1], q[2], 0), sfs, BuildingFrame),
+				BuildingFrame.yawRadians(HALL),
+				"the G hall at plate " .. q[1] .. ", " .. q[2]
+			)
+		end
+		-- the street outside the hall's box, at the hall's height: the site's
+		eq(NpcCast.turnWith(at(HALL, 68, 110, 0), sfs, BuildingFrame), 0, "south of the hall's box")
+		eq(NpcCast.turnWith(at(HALL, 120, 134, 0), sfs, BuildingFrame), 0, "east of it")
+		-- the hall's frame alone, as before the G hall's was listed: its lobby stood unturned, square to the world
+		eq(
+			NpcCast.turnWith(at(HALL, 74.5, 123, 0), standFrames(TURNED), BuildingFrame),
+			0,
+			"the Building's frame alone"
+		)
 	end
-	eq(sf.Plate[1] < sf.Plate[3] and sf.Plate[2] < sf.Plate[4], true, "StandFrame.Plate is a box")
+)
+
+test("clear's verdict in the G hall against its turned wall equals the identity's against the unturned wall", function()
+	local corner = math.abs(math.cos(BuildingFrame.yawRadians(HALL)))
+		+ math.abs(math.sin(BuildingFrame.yawRadians(HALL)))
+	local wallX = 80 -- an east lift wall's face in the hall's plan terms, inside its box
+	for _, share in { 0.99, (1 + corner) / 2 } do
+		local gap = share * SIDE / 2
+		local p = at(HALL, wallX - gap, 123, 0)
+		local turn = NpcCast.turnWith(p, twoFrames(), BuildingFrame)
+		eq(not reaches(p, SIDE, turn, HALL, wallX), clearBy(IDENTITY, gap, SIDE), "the verdict at " .. share)
+	end
 end)
+
+-- ---------------------------------------------------------------- Kit.Npc.StandFrames
+test(
+	"Kit.Npc.StandFrames: one per lift floor frame but the site's, over its own floors; the club's the same",
+	function()
+		local sfs = Kit.Npc.StandFrames
+		eq(Kit.ClubLife.StandFrames, sfs, "Kit.ClubLife.StandFrames is Kit.Npc.StandFrames")
+		local framed = {}
+		for _, f in Kit.Lifts.Floors do
+			if f.frame ~= Kit.FRAME.Site then
+				framed[Kit.Frames[f.frame]] = true
+			end
+		end
+		local listed = 0
+		for _, sf in sfs do
+			eq(framed[sf.Frame], true, "a listed frame is a lift floor's, not the site's")
+			eq(sf.Plate[1] < sf.Plate[3] and sf.Plate[2] < sf.Plate[4], true, "its Plate is a box")
+			listed += 1
+		end
+		local count = 0
+		for _ in framed do
+			count += 1
+		end
+		eq(listed, count, "every lift floor frame but the site's is listed once")
+		for key, level in Kit.Npc.FloorLevels do
+			local f = Kit.Lifts.Floors[key]
+			local own = nil
+			for _, sf in sfs do
+				if sf.Frame == Kit.Frames[f.frame] then
+					own = sf
+				end
+			end
+			if f.frame == Kit.FRAME.Site then
+				eq(own, nil, "floor " .. key .. " stands on the site: no StandFrame")
+			else
+				eq(level.z >= own.Low and level.z <= own.High, true, "floor " .. key .. " in its frame's band")
+			end
+		end
+		for _, sf in sfs do
+			if sf.Frame == Kit.Building then
+				eq(sf.Plate[3] - sf.Plate[1], Kit.Plan.PLATE, "the Building's box is its plate")
+			elseif sf.Frame == Kit.GroundHall then
+				eq(sf.Plate, Kit.GroundHallRect, "the G hall's box is its rect")
+			end
+		end
+	end
+)
 
 -- ---------------------------------------------------------------- NpcSense.probe's box
 -- the probe's swept column is bodyBox's box: probe runs as it is over stand-ins for Roblox's Vector3, CFrame (a box's
@@ -266,8 +357,8 @@ local STUBS = {
 -- probe's cast from floor point p on cfg, past the stand-ins: the box Blockcast was handed
 local HEIGHT, STEP = 5, 1 -- the tests' body: AgentHeight and StandStep
 local M = { ProbeWidth = 1.5, Probe = 6 }
-local function probeBox(p: NpcCast.Point, sf: NpcCast.StandFrame?)
-	local cfg: { [string]: any } = { AgentHeight = HEIGHT, StandStep = STEP, StandFrame = sf, FloorExclude = {} }
+local function probeBox(p: NpcCast.Point, sf: { NpcCast.StandFrame }?)
+	local cfg: { [string]: any } = { AgentHeight = HEIGHT, StandStep = STEP, StandFrames = sf, FloorExclude = {} }
 	local saved = {}
 	for i, stub in STUBS do
 		local env = getfenv(stub.f)
@@ -301,7 +392,7 @@ local function middleOf(box, p: NpcCast.Point)
 end
 
 test("probe: on the Building's floors over its plate the swept box turns by the frame's yaw (bodyBox's)", function()
-	local sf = standFrame(TURNED)
+	local sf = standFrames(TURNED)
 	for _, q in { { PLATE / 2, PLATE / 2, FLOORS[1] }, { 1, PLATE - 1, FLOORS[2] } } do
 		local p = at(TURNED, q[1], q[2], q[3])
 		local box = probeBox(p, sf)
@@ -312,14 +403,14 @@ test("probe: on the Building's floors over its plate the swept box turns by the 
 end)
 
 test(
-	"probe: off the plate, outside the floors' band, with no StandFrame or at the identity the box stands unturned",
+	"probe: off the plate, outside the floors' band, with no StandFrames or at the identity the box stands unturned",
 	function()
-		local sf = standFrame(TURNED)
+		local sf = standFrames(TURNED)
 		local cases = {
 			{ at(TURNED, -1, PLATE / 2, FLOORS[1]), sf, "west of the plate" },
 			{ at(TURNED, PLATE / 2, PLATE / 2, FLOORS[1] - BAND - 1), sf, "below the band (the street)" },
-			{ at(TURNED, PLATE / 2, PLATE / 2, FLOORS[1]), nil, "no StandFrame" },
-			{ at(IDENTITY, PLATE / 2, PLATE / 2, FLOORS[1]), standFrame(IDENTITY), "the identity frame" },
+			{ at(TURNED, PLATE / 2, PLATE / 2, FLOORS[1]), nil, "no StandFrames" },
+			{ at(IDENTITY, PLATE / 2, PLATE / 2, FLOORS[1]), standFrames(IDENTITY), "the identity frame" },
 		}
 		for _, c in cases do
 			local box = probeBox(c[1], c[2])

@@ -17,17 +17,22 @@
 --                                        -- wide (StandRoom when nil) from StandStep over the floor to AgentHeight,
 --                                        -- square to the frame p stands on (bodyBox)
 --   NpcCast.turnAt(p, cfg) -> number     -- the turn (radians about world +Y) of the frame floor point p stands on:
---                                        -- turnWith over cfg.StandFrame and the building frame's module (FrameLazy)
---   NpcCast.turnWith(p, sf, frames)      -- turnAt's rule (pure): sf.Frame's yaw (frames.yawRadians) when p's height is
---                                        -- within sf.Low to sf.High (the Building's floors) and its plate point
---                                        -- (frames.worldToPlate) inside sf.Plate { x0, y0, x1, y1 }; else 0 (the site's,
---                                        -- unturned), and 0 for a nil sf (a cfg without StandFrame)
+--                                        -- turnWith over cfg.StandFrames and the building frame's module (FrameLazy)
+--   NpcCast.turnWith(p, sfs, frames)     -- turnAt's rule (pure): the yaw (frames.yawRadians) of the first StandFrame
+--                                        -- sf of sfs where p's height is within sf.Low to sf.High (a landing frame's
+--                                        -- floors) and its plate point (frames.worldToPlate) inside sf.Plate
+--                                        -- { x0, y0, x1, y1 }; else 0 (the site's, unturned), and 0 for a nil sfs
+--                                        -- (a cfg without StandFrames)
 --   NpcCast.bodyBox(p, cfg) -> CFrame    -- the box of a body standing at floor point p, its middle from StandStep over
 --                                        -- the floor to AgentHeight, turned by turnAt(p, cfg): square to the Building's
 --                                        -- walls on its floors; at turn 0 exactly CFrame.new(that middle)
 --   NpcCast.legClear(from, goal, cfg)   -- whether a body walks straight from floor point from to goal: castBlock of
 --                                        -- bodyBox(from) 2 * AgentRadius wide, StandStep over the floor to AgentHeight,
 --                                        -- along the flat way to goal
+--   NpcCast.stepClear(from, points, cfg) -- whether a body walks straight from floor point from through points in turn
+--                                        -- (a lift car's step: Lifts' stepOut, stepIn): castBlock of a body's box
+--                                        -- (bodyBox at each leg's start, StandRoom wide, as stageFor's way in) along
+--                                        -- each leg's flat way, against the fixed geometry
 --   NpcCast.legQueries(cfg, pathTo)      -- NpcPlan.finalLeg's queries: floorUnder from AgentHeight / 2 over a point,
 --                                        -- legClear, and the caller's pathTo
 --   NpcCast.sees(seat, p, cfg)           -- whether nothing tall stands between seat and p, at a standing body's middle
@@ -40,7 +45,7 @@
 -- Each raycast counts as raycasts and each box query as overlaps (WalkStats). Outside Roblox (the offline tests)
 -- fitsWith and turnWith run as they are, and bodyBox and castBlock only over stand-ins for the Roblox API
 -- (studio/npc/tests/castturn.luau's): the services are got when a query runs, and the building frame's module at the
--- first turnAt with a StandFrame (FrameLazy), never at load.
+-- first turnAt with StandFrames (FrameLazy), never at load.
 -- Mirror of studio/npc/NpcCast.luau in the project folder.
 local CastFilter = require("./CastFilter")
 local FrameLazy = require("./FrameLazy")
@@ -55,9 +60,9 @@ type Cfg = NpcBody.Cfg
 -- a point with X, Y and Z: a Vector3, or a plain table in the offline tests (NpcPlan's)
 export type Point = NpcPlan.Point
 
--- the frame a body's box stands square to on the Building's floors (cfg.StandFrame: Kit.Npc.StandFrame): Frame, the
--- building frame (a BuildingFrame.Frame); Low and High, the world heights its floors' places lie between; Plate, its
--- plate's extent { x0, y0, x1, y1 } in plan terms
+-- a frame a body's box stands square to on its floors (one of cfg.StandFrames: Kit.Npc.StandFrames, a lift floor
+-- frame's): Frame (a BuildingFrame.Frame); Low and High, the world heights its floors' places lie between; Plate, the
+-- extent { x0, y0, x1, y1 } in its plan terms that it turns
 export type StandFrame = {
 	Frame: { plateX: number, plateY: number, siteX: number, siteY: number, yaw: number, y0: number },
 	Low: number,
@@ -161,24 +166,28 @@ local function boxParams(cfg: Cfg, isPastPlayers: boolean?): OverlapParams
 	return params
 end
 
-function NpcCast.turnWith(p: Point, sf: StandFrame?, frames: Frames): number
-	if sf == nil or p.Y < sf.Low or p.Y > sf.High then
+function NpcCast.turnWith(p: Point, sfs: { StandFrame }?, frames: Frames): number
+	if sfs == nil then
 		return 0
 	end
-	local x, y = frames.worldToPlate(sf.Frame, p.X, p.Y, p.Z)
-	local r = sf.Plate
-	if x < r[1] or x > r[3] or y < r[2] or y > r[4] then
-		return 0
+	for _, sf in sfs do
+		if p.Y >= sf.Low and p.Y <= sf.High then
+			local x, y = frames.worldToPlate(sf.Frame, p.X, p.Y, p.Z)
+			local r = sf.Plate
+			if x >= r[1] and x <= r[3] and y >= r[2] and y <= r[4] then
+				return frames.yawRadians(sf.Frame)
+			end
+		end
 	end
-	return frames.yawRadians(sf.Frame)
+	return 0
 end
 
 function NpcCast.turnAt(p: Point, cfg: Cfg): number
-	local sf: StandFrame? = cfg.StandFrame
-	if sf == nil then
+	local sfs: { StandFrame }? = cfg.StandFrames
+	if sfs == nil then
 		return 0
 	end
-	return NpcCast.turnWith(p, sf, FrameLazy.get())
+	return NpcCast.turnWith(p, sfs, FrameLazy.get())
 end
 
 function NpcCast.bodyBox(p: Vector3, cfg: Cfg): CFrame
@@ -201,6 +210,19 @@ function NpcCast.legClear(from: Point, goal: Point, cfg: Cfg): boolean
 	local w = 2 * cfg.AgentRadius
 	local size = Vector3.new(w, cfg.AgentHeight - cfg.StandStep, w)
 	return NpcCast.castBlock(NpcCast.bodyBox(a, cfg), size, Vector3.new(b.X - a.X, 0, b.Z - a.Z), cfg) == nil
+end
+
+function NpcCast.stepClear(from: Point, points: { Point }, cfg: Cfg): boolean
+	local size = Vector3.new(cfg.StandRoom, cfg.AgentHeight - cfg.StandStep, cfg.StandRoom)
+	local a = from :: Vector3
+	for _, p in points do
+		local b = p :: Vector3
+		if NpcCast.castBlock(NpcCast.bodyBox(a, cfg), size, Vector3.new(b.X - a.X, 0, b.Z - a.Z), cfg) ~= nil then
+			return false
+		end
+		a = b
+	end
+	return true
 end
 
 function NpcCast.legQueries<W, P>(cfg: Cfg, pathTo: (Point) -> ({ W }?, P?)): NpcPlan.LegQueries<W, P>

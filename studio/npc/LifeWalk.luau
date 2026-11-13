@@ -25,7 +25,9 @@
 --                                -- it once, at its seat want, and its take and stand-up read it
 --   LifeWalk.walkOpts(want)      -- a want's NpcWalk.walkTo opts: its manners and its party's walk handle
 --   LifeWalk.followRoute(r, points, hops, keep) -- a route with scripted steps (FoodBus.route's hops)
---   LifeWalk.walkWant(r, want)   -- carry out a Walk want (its fields below); true when r got there
+--   LifeWalk.walkWant(r, want)   -- carry out a Walk want (its fields below); true when r got there. A walker standing
+--                                -- in a lift car (r.carStep() gives its step out: its arrival, LifeArrive) steps out
+--                                -- straight first, and a want's stepIn is walked straight into one (step)
 --   LifeWalk.doorVenues(from, to) -- the venues whose swing doors a walk from `from` to `to` passes (nil within one)
 -- Kit values: Kit.Npc (DoorSettle, StandStep, NarrowVenues, AgentRadius, SpotReach, SitReach, TargetTries, RegroupWait,
 -- Tick, WalkSpeed, BlockedTime, StuckTime).
@@ -434,14 +436,33 @@ local function walkOpts(want: WantRecord): any
 	return { manners = want.manners, party = want.party }
 end
 
+-- a straight step through a lift car's doorway (Lifts' stepOut and stepIn), where no planned path is trusted: the
+-- navmesh's world-square voxels can close a 5-wide door on a turned landing. From where r stands through points to
+-- goal, walked as a kept path without manners when a body's box passes every leg (NpcWalk.stepClear); nil when it does
+-- not, so the caller walks its plan as before
+local function step(r: Walker, points: { any }, goal: any, reach: number, keep: (() -> boolean)?): (boolean?, string?)
+	local npc = r.npc
+	local feet = npc.root.Position - Vector3.new(0, rootHeight(npc), 0)
+	local way = table.clone(points)
+	if way[#way] ~= goal then
+		table.insert(way, goal)
+	end
+	if not NpcWalk.stepClear(feet, way, npc.cfg) then
+		return nil, nil
+	end
+	return go(r, goal, reach, nil, keep, { manners = false }, points)
+end
+
 -- a Walk want: { points (tried in order, TargetTries of them), reach, to (the venue it ends in), reset (set onto the
--- first point when no walk got there), face (a point to face on arrival), what (its purpose, named in a reset's
--- warning: Greet, Regroup, Spot, Gather, Board, Pickup, Post or Table), halt (the walk stops where it is once a newer
--- want replaces it, never reset then; a step of a Ride want halts with that want, its parent), path (a route's
--- waypoints to the first point: FoodBus.route), hops (the route's scripted points, FoodBus.route's: followRoute),
--- manners (false: an exact move, NpcWalk.walkTo's), party (the party's walk handle, setWants'), hold (optional:
--- { ready }, ready(waited) true once the walk may start, waited the seconds held; a visit's star at its greeting,
--- LifeArrive: it stands where it is till then, and a newer want replacing this one ends it there, false)
+-- first point when no walk got there), stepIn (a lift car's step in, Lifts' stepIn: the walk is planned to its first
+-- point, then goes on straight through the rest to the first of points, step; else as without it), face (a point to
+-- face on arrival), what (its purpose, named in a reset's warning: Greet, Regroup, Spot, Gather, Board, Pickup, Post or
+-- Table), halt (the walk stops where it is once a newer want replaces it, never reset then; a step of a Ride want halts
+-- with that want, its parent), path (a route's waypoints to the first point: FoodBus.route), hops (the route's scripted
+-- points, FoodBus.route's: followRoute), manners (false: an exact move, NpcWalk.walkTo's), party (the party's walk
+-- handle, setWants'), hold (optional: { ready }, ready(waited) true once the walk may start, waited the seconds held; a
+-- visit's star at its greeting, LifeArrive: it stands where it is till then, and a newer want replacing this one ends
+-- it there, false)
 -- a route with scripted steps (FoodBus.route's hops, 6b2's stepping stones): its walked runs as one NpcWalk path each
 -- (go, along the run's points), each hop a scripted leg: the body's pivot moved every Heartbeat along the straight
 -- line from where it stands to the hop point, height included (a riser or a stone is climbed, never jumped), over the
@@ -535,12 +556,32 @@ local function walkWant(r: Walker, want: WantRecord): boolean
 		else nil
 	local opts = walkOpts(want)
 	local path = want.path
-	if path and want.hops and next(want.hops) then
+	-- standing in a lift car: out of it straight first, the plan going on from wherever that step ends
+	local out = if r.carStep ~= nil then r.carStep() else nil
+	if out ~= nil and #out > 0 then
+		local _, outWhy = step(r, out, out[#out], C.SpotReach, keep)
+		why = outWhy
+	end
+	if why ~= N.Why.Halted and path and want.hops and next(want.hops) then
 		-- a route with scripted steps is followed first; the walk goes on from its end to the first point
 		ok, why = followRoute(r, path, want.hops, keep)
 		path = nil
 	end
-	for k = 1, if why == N.Why.Halted then 0 else math.min(#want.points, C.TargetTries) do
+	local into = want.stepIn
+	if into ~= nil and why ~= N.Why.Halted then
+		-- into a lift car: planned to the step's first point, then straight on to the first of points
+		local reached, inWhy = go(r, into[1], C.SpotReach, nil, keep, opts, path)
+		path, opts = nil, alone(opts)
+		if reached then
+			local stepOk, stepWhy = step(r, table.move(into, 2, #into, 1, {}), want.points[1], want.reach, keep)
+			if stepOk ~= nil then
+				ok, why = stepOk, stepWhy
+			end
+		else
+			why = inWhy
+		end
+	end
+	for k = 1, if ok or why == N.Why.Halted then 0 else math.min(#want.points, C.TargetTries) do
 		ok, why = go(r, want.points[k], want.reach, want.to, keep, opts, if k == 1 then path else nil)
 		if ok or why == N.Why.Halted then
 			break

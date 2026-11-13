@@ -4,9 +4,10 @@
 -- it is the same hall as 150's and 151's (the 20 x 32 lobby, six lift doors in two banks of three, the hanji panel with
 -- no moon, Kit.LiftHall.MoonFloors, the 12-wide core door) with the lower floor's fittings (Circulation.lobby). Owned by
 -- gust-sky (studio/build).
---   GroundHall.RECT                          the hall's plan rect {x0, y0, x1, y1}, walls included: the core's width
---                                            (Plan.CORE) and the lobby's depth with the north core wall behind it, which
---                                            is the lobby's end wall (no service lift, no fire stair at G)
+--   GroundHall.RECT                          the hall's plan rect {x0, y0, x1, y1}, Kit.GroundHallRect: walls
+--                                            included, the core's width (Plan.CORE) and the lobby's depth with the
+--                                            north core wall behind it, the lobby's end wall (no service lift or fire
+--                                            stair at G)
 --   GroundHall.keepOut(): { Box }            the plan boxes {x0, y0, z0, x1, y1, z1} (construction space, plate terms)
 --                                            the hall holds: its box, from the foot of its walls to their tops, and the
 --                                            lobby floor's run-out through each core door's reveal (Kit.GroundHallReveal)
@@ -54,7 +55,7 @@ local Z_TOP = Z_FLOOR + D.BAND * math.ceil((Plan.LOBBY_H + D.LOBBY_CEILING_T) / 
 -- the lobby floor's outer edge past the south wall, through the shell's reveal
 local Y_OUT = Plan.CORE[2] - Kit.GroundHallReveal
 
-GroundHall.RECT = table.freeze({ Plan.CORE[1], Plan.CORE[2], Plan.CORE[3], Plan.LOBBY[4] + Plan.CORE_WALL })
+GroundHall.RECT = Kit.GroundHallRect
 
 function GroundHall.keepOut(): { Box }
 	local r, door = GroundHall.RECT, Plan.CORE_DOOR

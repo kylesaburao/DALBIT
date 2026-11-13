@@ -9,12 +9,14 @@
 --   StreetGuests.room(n) -- whether n more guests may be handed over: the Streets script runs (reset(true)) and at most
 --                        -- Kit.Streets.GuestMax are on the street at once; with no room Life removes its party in the
 --                        -- shut car, as when there is no street
---   StreetGuests.hand(npc) -- hand over an NpcBody record (its model parented anywhere; Streets moves it to its folder);
---                          -- it counts on the street until counted out
+--   StreetGuests.hand(npc, out?) -- hand over an NpcBody record (its model parented anywhere; Streets moves it to its
+--                          -- folder) and its step out of its lift car (out: world floor points, the depart ticket's
+--                          -- stepOut, walked straight first); it counts on the street until counted out
+--   StreetGuests.stepOut(npc) -> { Vector3 }? -- the step out handed with npc, given once (nil after, or for none)
 --   StreetGuests.take() -> { Guest } -- the guests handed over and not yet taken, in hand-over order; they are taken
 --   StreetGuests.out()   -- one guest counted out: removed from the street, or gone before Streets took it
---   StreetGuests.reset(ready) -- the Streets script starts (true) or stops (false): no guest is pending or counted, and
---                             -- room says whether it runs
+--   StreetGuests.reset(ready) -- the Streets script starts (true) or stops (false): no guest is pending or counted, no
+--                             -- step out is kept, and room says whether it runs
 -- Mirror of studio/streets/StreetGuests.luau in the project folder.
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -34,6 +36,7 @@ export type Guest = typeof(assert(
 local StreetGuests = {}
 
 local pending: { Guest } = {}
+local steps: { [Guest]: { Vector3 } } = {}
 local count = 0
 local ready = false
 
@@ -41,9 +44,20 @@ function StreetGuests.room(n: number): boolean
 	return ready and count + n <= Kit.Streets.GuestMax
 end
 
-function StreetGuests.hand(npc: Guest)
+function StreetGuests.hand(npc: Guest, out: { Vector3 }?)
 	count += 1
 	table.insert(pending, npc)
+	if out ~= nil then
+		steps[npc] = out
+	else
+		steps[npc] = nil
+	end
+end
+
+function StreetGuests.stepOut(npc: Guest): { Vector3 }?
+	local out = steps[npc]
+	steps[npc] = nil
+	return out
 end
 
 function StreetGuests.take(): { Guest }
@@ -59,6 +73,7 @@ end
 function StreetGuests.reset(on: boolean)
 	ready = on
 	pending = {}
+	steps = {}
 	count = 0
 end
 

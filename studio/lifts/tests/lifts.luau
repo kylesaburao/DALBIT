@@ -1,7 +1,8 @@
--- Offline tests for the lifts' runtime geometry and ride times (phase 5o: the pure part of studio/lifts/Lifts.luau, LiftGeometry's,
--- Lifts.shaft, Lifts.depth, Lifts.cab, Lifts.board, Lifts.front, Lifts.ride, Lifts.aboard, Lifts.doorHold, the hall
--- call ways Lifts.way and Lifts.toward, the void net's Lifts.inShaft, Lifts.void and Lifts.nearest, and which
--- floors' places are in the building frame's terms, Lifts.onBuilding, with that frame's inverse turned and raised). Run
+-- Offline tests for the lifts' runtime geometry and ride times (phase 5o: the pure part of studio/lifts/Lifts.luau,
+-- LiftGeometry's, Lifts.shaft, Lifts.depth, Lifts.cab, Lifts.board, Lifts.front, Lifts.through (on an identity landing,
+-- the Building's and the G hall's), Lifts.ride, Lifts.aboard, Lifts.doorHold, the hall call ways Lifts.way and
+-- Lifts.toward, the void net's Lifts.inShaft, Lifts.void and Lifts.nearest, and which floors' places are in the
+-- building frame's terms, Lifts.onBuilding, with that frame's inverse turned and raised). Run
 -- from the repo root:
 --     luau studio/lifts/tests/lifts.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan numbers and
@@ -242,6 +243,67 @@ test("front: the first row stands FrontStep in from the lobby wall's face, the n
 	near(west[4][1], 64.5, "second row 3 further in")
 	local east = Lifts.front(DOORS[4], 1, CFG)
 	near(east[1][1], 74.5, "east: 3.5 in from the face at 78")
+end)
+
+test(
+	"through: the doorway's middle on the cab's door line, then the front row's middle, along the door's normal",
+	function()
+		local west = Lifts.through(DOORS[1], Lifts.shaft(PLAN, DOORS[1], CFG), CFG)
+		eq(#west, 2, "two points")
+		near(west[1][1], 55.9, "west: the cab's door line")
+		near(west[2][1], 61.5, "west: the front row, 3.5 in from the face at 58")
+		near(west[1][2], 123, "on door 1's middle")
+		near(west[2][2], 123)
+		local east = Lifts.through(DOORS[4], Lifts.shaft(PLAN, DOORS[4], CFG), CFG)
+		near(east[1][1], 80.1, "east: the cab's door line, 78 + 1 + 0.1 + 1")
+		near(east[2][1], 74.5, "east: the front row")
+		-- the front row's middle is a party of three's middle front point
+		near(Lifts.front(DOORS[4], 3, CFG)[2][2], east[2][2], "the first row's middle")
+		-- every cab spot's straight way to the door line's point keeps RADIUS clear of both jambs (the line from a spot d
+		-- in and o across passes a jamb, h off the middle, d * h / sqrt(d^2 + o^2) away)
+		local s = Lifts.shaft(PLAN, DOORS[1], CFG)
+		local h = (DOORS[1].a1 - DOORS[1].a0) / 2
+		for k, p in Lifts.cab(DOORS[1], s, 6, CFG, RADIUS) do
+			local d, o = math.abs(p[1] - west[1][1]), math.abs(p[2] - west[1][2])
+			eq(d * h / math.sqrt(d * d + o * o) >= RADIUS - 1e-9, true, "spot " .. k .. "'s way clears the jambs")
+		end
+	end
+)
+
+test("through and front on three landings: the same plate points, turned and raised with each frame", function()
+	-- an identity landing, the move's Building (151 at plan z 20) and the G hall's (its floor at plate z 0): the tests'
+	-- own numbers, as Kit.Building and Kit.GroundHall hold them
+	local landings: { { frame: BuildingFrame.Frame, z: number } } = {
+		{ frame = { plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = 0 }, z = 20 },
+		{ frame = { plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 }, z = 20 },
+		{
+			frame = { plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -60.928, y0 = -1999.8 },
+			z = 0,
+		},
+	}
+	local door = DOORS[4]
+	local points = Lifts.through(door, Lifts.shaft(PLAN, door, CFG), CFG)
+	table.insert(points, Lifts.front(door, 3, CFG)[1])
+	local o = Lifts.outward(door)
+	for i, l in landings do
+		local f = l.frame
+		local world = {}
+		for k, p in points do
+			local wx, wy, wz = BuildingFrame.plateToWorld(f, p[1], p[2], l.z)
+			world[k] = { wx, wy, wz }
+			local x, y, z = BuildingFrame.worldToPlate(f, wx, wy, wz)
+			near(x, p[1], "landing " .. i .. ": point " .. k .. "'s plate x")
+			near(y, p[2], "landing " .. i .. ": point " .. k .. "'s plate y")
+			near(z, l.z, "landing " .. i .. ": on its floor")
+		end
+		-- the way through runs along the door's normal turned by the frame, and keeps its plate length
+		local ox, _, oz = BuildingFrame.plateVectorToWorld(f, o[1], o[2], 0)
+		local dx, dz = world[2][1] - world[1][1], world[2][3] - world[1][3]
+		local len = math.sqrt(dx * dx + dz * dz)
+		near(len, math.abs(points[2][1] - points[1][1]), "landing " .. i .. ": the way through's length")
+		near(dx / len, ox, "landing " .. i .. ": out along the turned normal (x)")
+		near(dz / len, oz, "landing " .. i .. ": out along the turned normal (z)")
+	end
 end)
 
 test("holdsDoor: a body in the doorway holds the doors unless its centre is in the cab", function()
