@@ -1,12 +1,16 @@
 -- The champagne tower's models (phase 6b2, decisions 34, 40, 73; Kit.Bars.Coupe and Kit.Bars.Tower): the coupe, in the
 -- tower and in the hand, and the tower of coupes on its tray. Server parts, anchored, no collisions (decor), no shadow.
 --
---   BarModels.coupe(parent, name, x, y, z) -> Model   a coupe standing on plan (x, y, z): a round foot, a slim stem, the
+--   BarModels.coupe(parent, name, x, y, z) -> Model   a coupe standing on construction point (x, y, z) (Kit.world's; the
+--                                                     tower carries its own onto the frame, a held one is pivoted to
+--                                                     the hand): a round foot, a slim stem, the
 --                                                     wide shallow bowl of house glass, the champagne in it (opaque, a
 --                                                     wall in from the glass, from the bowl's floor to Fill of its depth);
 --                                                     its PrimaryPart the stem, its WorldPivot the foot's centre
 --   BarModels.height() -> number                      a coupe's height
---   BarModels.tower(parent, x, y, z) -> Model         the tower on plan (x, y, z) (a table's top): the black club tray with
+--   BarModels.tower(parent, x, y, z) -> Model         the tower on plate (x, y, z) (a table's top) on the Building: built
+--                                                     in construction space and set on the building frame
+--                                                     (BuildingFrame.setModel in Kit.Building): the black club tray with
 --                                                     its brass rim, and on it BarRules.tower's coupes, Coupe_1 the top
 --                                                     one, in that order (a pour takes them from the top), and in the
 --                                                     tray the POUR prompt's Attachment (Kit.Bars.Tower.Prompt's
@@ -14,6 +18,7 @@
 -- ModuleScript at ServerScriptService.DalbitBars.BarModels.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
+local BuildingFrame = require(ReplicatedStorage.DalbitShared.BuildingFrame)
 local FoodModels = require(ReplicatedStorage:WaitForChild("DalbitFood"):WaitForChild("FoodModels"))
 local BarRules = require(script.Parent:WaitForChild("BarRules"))
 
@@ -65,6 +70,7 @@ function BarModels.tower(parent: Instance, x: number, y: number, z: number): Mod
 	point.WorldCFrame = CFrame.new(Kit.world(x, y, zc + L.height + TW.Prompt.Height))
 	m.PrimaryPart = top
 	m.WorldPivot = CFrame.new(Kit.world(x, y, z))
+	BuildingFrame.setModel(Kit.Building, Kit.Y0, m)
 	m.Parent = parent
 	return m
 end
