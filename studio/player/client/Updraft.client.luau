@@ -19,8 +19,8 @@
 -- (the published edges never change); each character's gust watch is replaced with its character and ends when its
 -- player leaves.
 -- Values from Kit.Updraft (the client's copy of Kit, ReplicatedStorage.DalbitShared.Kit); a root's place in each edge
--- owner's plan terms: the Building's through the building frame (Kit.Building, by DalbitShared.BuildingFrame), the Sky
--- Garden's by Kit.world's mapping;
+-- owner's plan terms, and the carry's and the set-down's plan points and directions back in the world: the Building's
+-- through the building frame (Kit.Building, by DalbitShared.BuildingFrame), the Sky Garden's by Kit.world's mapping;
 -- the edges from ReplicatedStorage.DalbitPlayer.UpdraftConfig (Kit.Updraft.Config), which
 -- ServerScriptService.DalbitPlayer.Updraft publishes with NetBottom: one child Configuration per edge, its
 -- LiveAttribute true while its owner is built, with a child Configuration per piece. The gust's sound is preloaded.
@@ -121,10 +121,18 @@ for owner in places do
 	local _, _, z = planOf(owner, Kit.world(0, 0, NET_BOTTOM))
 	netBottoms[owner] = z
 end
-local function world(x: number, y: number, z: number): Vector3
+-- an edge owner's plan point as a world point, and a plan direction as a world direction: planOf's and planVec's
+-- forward side (the Building's through the building frame, the Sky Garden's on Kit.world's axes)
+local function world(owner: string, x: number, y: number, z: number): Vector3
+	if owner == OWNER.Building then
+		return BuildingFrame.toWorld(Kit.Building, x, y, z)
+	end
 	return ORIGIN + EAST * x + NORTH * y + UP * z
 end
-local function worldVec(x: number, y: number, z: number): Vector3
+local function worldVec(owner: string, x: number, y: number, z: number): Vector3
+	if owner == OWNER.Building then
+		return BuildingFrame.toWorldVector(Kit.Building, x, y, z)
+	end
 	return EAST * x + NORTH * y + UP * z
 end
 
@@ -156,8 +164,8 @@ end
 -- set down at once on zone z's set-down point, standing, facing in
 local function setDown(model: Model, humanoid: Humanoid, root: BasePart, z: Rules.Zone)
 	local e = z.edge
-	local at = world(Rules.toPlan(e, z.ra, z.ro, z.rh + rootUp(humanoid, root)))
-	local inward = worldVec(Rules.vecPlan(e, 0, -1, 0))
+	local at = world(e.owner, Rules.toPlan(e, z.ra, z.ro, z.rh + rootUp(humanoid, root)))
+	local inward = worldVec(e.owner, Rules.vecPlan(e, 0, -1, 0))
 	model:PivotTo(CFrame.lookAt(at, at + inward) * root.CFrame:ToObjectSpace(model:GetPivot()))
 	root.AssemblyLinearVelocity = Vector3.zero
 end
@@ -202,8 +210,8 @@ RunService.Heartbeat:Connect(function()
 		local t = os.clock() - c.t0
 		local e = c.edge
 		local a, o, h, va, vo, vh = Rules.sample(c.path, t)
-		local vel = worldVec(Rules.vecPlan(e, va, vo, vh))
-		local off = world(Rules.toPlan(e, a, o, h)) - root.Position
+		local vel = worldVec(e.owner, Rules.vecPlan(e, va, vo, vh))
+		local off = world(e.owner, Rules.toPlan(e, a, o, h)) - root.Position
 		if t >= c.path.duration then
 			stop()
 			root.AssemblyLinearVelocity = vel
