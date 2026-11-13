@@ -4,8 +4,8 @@
 -- section 6 "the MOON item pane"): one HudPane composed only of the house components, driven by one state object, the
 -- pane's MoonItemPaneView.View. It builds no control of its own:
 --   - header: HudPaneHeader (the TITLE, the slot word or @username as its tag, BACK on the compact pane);
---   - preview slot (the body): a frame on the pane's opaque backing (MoonItemPaneRules.Backing, CornerRadius corners)
---     the caller mounts the item's preview and its views' track into, GIFT TO's
+--   - preview slot (the body): a frame on the pane's opaque backing (MoonItemPaneRules.Backing, CornerRadius corners,
+--     its ring inside its box) the caller mounts the item's preview and its views' track into, GIFT TO's
 --     HudList of pick rows (or, nobody to gift to, a HudNotice in its place) or a moment's queue as a HudList, one shown
 --     at a time by the view's body kind;
 --   - price: HudPriceBlock (absent for an item with no price);
@@ -213,7 +213,9 @@ function MoonItemPane.new(scope: HudProps.Scope, props: Props): ItemPane
 		empty,
 		scope:New("UICorner")({ CornerRadius = UDim.new(0, D.CornerRadius) }),
 	})
-	HudText.plate(body, MoonItemPaneRules.Backing)
+	-- its ring inside its box, as the boards' border draws it: the box's bottom stands flush with a scroller's edge (the
+	-- compact panel's body, PhoneItem's 86 + 212) and nothing of the ring falls past it to be clipped
+	HudText.plate(body, MoonItemPaneRules.Backing).BorderStrokePosition = Enum.BorderStrokePosition.Inner
 	local hasPrice = scope:Computed(function(use): boolean
 		return use(view).price ~= nil
 	end)

@@ -41,7 +41,8 @@
 --                                    screen areas, the header's words and track, SAVING OFF (its slot comes and goes)
 --   panel.held                       the panel's own connections (its scrolling track's fades and selected tab, the
 --                                    body's scroll cue and section titles, MoonHeadings), ended with its GUI
--- The panel is one glass plate (the Panel plate role, CornerRadius) with PanelPadding (compact: CompactPadding) at its
+-- The panel is one glass plate (the Panel plate role, CornerRadius; its ring outside the wide frame, inside the compact
+-- one, which stands flush with the safe insets: the boards' border) with PanelPadding (compact: CompactPadding) at its
 -- top and bottom and inside the header's, the edge line's and the body's sides; compact, the header's gaps, the tab
 -- track's padding, gaps and line and the tabs' padding tighten as the phone and Tablet boards draw them
 -- (MoonLayout.trackSpacing; the track is made anew for the mode). The header is HeaderHeight tall (compact
@@ -62,7 +63,7 @@
 -- fills (MoonTabFit.dataRoom).
 -- The edge line has PaneGap clear
 -- above and below; the body scrolls only while its box is taller than it, the bar (the scroll cue, shown while the box
--- runs past either end of the body) in the padding's lane. A section title partly past the body's top or bottom edge
+-- runs past either end of the body) in the padding's lane, inside the panel's edge (MoonLayout.bodyEdge). A section title partly past the body's top or bottom edge
 -- shows nothing until it is whole in view (MoonHeadings).
 -- Coordinates. The panel's ScreenGui keeps to the core UI's safe insets (ScreenInsets CoreUISafeInsets, as the other edge
 -- discs' GUIs); a second, empty ScreenGui (`probe`, ScreenInsets None) spans the whole viewport, so the insets are the
@@ -313,20 +314,20 @@ local function makeTrack(
 	return track
 end
 
-local function makeFrame(V: any, look: Look, gui: ScreenGui): (Frame, UIScale)
+local function makeFrame(V: any, look: Look, gui: ScreenGui): (Frame, UIScale, UIStroke)
 	local frame = Instance.new("Frame")
 	frame.Name = GUI.Panel
 	frame.Size = UDim2.fromOffset(V.PanelWidthMax, V.PanelHeightFull)
 	frame.Visible = false
 	frame.Active = true -- the plate sinks input: a press or hover on it never reaches the hand or a tool behind it
-	HudText.plate(frame, HudText.PlateRole.Panel)
+	local edge = HudText.plate(frame, HudText.PlateRole.Panel)
 	look.corner(frame, look.cardCorner)
 	look.padTwo(frame, look.panelPad) -- its sides' PanelPadding is the header's, the edge line's and the body's own
 	look.list(frame, 0)
 	local scale = Instance.new("UIScale")
 	scale.Parent = frame
 	frame.Parent = gui
-	return frame, scale
+	return frame, scale, edge
 end
 
 -- the edge line under the header, PaneGap clear above and below
@@ -411,7 +412,7 @@ function MoonPanel.new(
 	local disc = EdgeDisc.new(nil, { name = V.EdgeSelf, icon = HudIcons.Name.moon, label = V.ButtonText })
 	disc.root.AnchorPoint = Vector2.new(1, 0.5)
 	disc.root.Parent = gui
-	local frame, scale = makeFrame(V, look, gui)
+	local frame, scale, ring = makeFrame(V, look, gui)
 	local header = makeHeader(V, look, frame)
 	-- the spacing the track was made with: its mode's (MoonLayout.trackSpacing), its tabs' padding as the compact
 	-- header's room allows (MoonLayout.headerFit)
@@ -450,6 +451,7 @@ function MoonPanel.new(
 	local tween: Tween? = nil
 	local spacedFor: MoonLayout.Mode? = nil -- the mode the padding and gaps were last set for
 	local pad = look.panelPad -- the panel's padding now: PanelPadding wide, CompactPadding compact
+	local bodyShort = 0 -- how far the body's frame stops short of the panel's right (MoonLayout.bodyEdge)
 
 	local p = {
 		gui = gui,
@@ -539,6 +541,9 @@ function MoonPanel.new(
 			local ends = UDim.new(0, if compact then pad + D.RingWidth else pad)
 			edge.PaddingTop, edge.PaddingBottom = ends, ends
 		end
+		-- compact, the ring inside the panel's rect (the boards' border): the rect stands flush with the safe insets, so a
+		-- ring outside it would fall into the topbar's band and be cut; wide, outside its frame, ScreenMargin clear
+		ring.BorderStrokePosition = if compact then Enum.BorderStrokePosition.Inner else Enum.BorderStrokePosition.Outer
 		header.root.Size = UDim2.new(1, 0, 0, if compact then V.CompactHeaderHeight else V.HeaderHeight)
 		rule.Size = UDim2.new(1, 0, 0, if compact then look.rowGap else 2 * V.PaneGap)
 		ruleLine.Visible = not compact
@@ -548,6 +553,14 @@ function MoonPanel.new(
 			if inner ~= nil then
 				inner.PaddingLeft, inner.PaddingRight = px, px
 			end
+		end
+		-- the body's frame stops short of the panel's right and pads its content the rest, its bar in that strip
+		-- (MoonLayout.bodyEdge)
+		local short, strip = MoonLayout.bodyEdge(pad, look.ringWidth)
+		bodyShort = short
+		local inner = body:FindFirstChildOfClass(CLASS.UIPadding) :: UIPadding?
+		if inner ~= nil then
+			inner.PaddingRight = UDim.new(0, strip)
 		end
 		header.across.Padding = UDim.new(0, if compact then V.CompactHeaderGap else V.HeaderGap)
 		remake(MoonLayout.trackSpacing(mode, V, D))
@@ -822,7 +835,7 @@ function MoonPanel.new(
 		frame.Position = UDim2.fromOffset(x - insets.left, y - insets.top)
 		scale.Scale = state.p
 		sizeTo(w, h, still, mode, view)
-		body.Size = UDim2.new(1, 0, 0, state.bodyH)
+		body.Size = UDim2.new(1, -bodyShort, 0, state.bodyH)
 		return true
 	end
 
