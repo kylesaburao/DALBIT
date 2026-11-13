@@ -91,7 +91,7 @@
 -- verb; LIGHTS: FOG and CONFETTI each, the cue kinds together; VISIT: the chip's key; else one setting, not its value)
 -- has its own pace, Staff.gap: a repeat within it waits and is applied when the gap ends (checked again), a newer one
 -- replacing it, so one waits per control at most and only a repeat under requestGap is dropped (StaffRules.press).
--- The teleport (to the key's landing: Kit.Lifts.Floors[key].teleport, on that floor's lift lobby floor just outside the
+-- The teleport (to the key's landing, FloorLanding.teleport: on that floor's lift lobby floor just outside the
 -- west bank's doors, a Kit.Lifts.ExtraTeleports entry's, or SkyTeleports' Seoul targets) is refused while
 -- the player's Kit.Lifts.PlayerAttribute (LiftCar) is set, while their Humanoid is seated (SeatPart), without a living
 -- character, or while their last teleport is still under way. Otherwise the server fires Staff.remote back at the
