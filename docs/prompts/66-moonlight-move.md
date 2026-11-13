@@ -245,6 +245,10 @@ dir1, which works under the main director dir-1 (the user: "The other director i
   of its face, so gust-room's near-view kerb joints (0.02 proud) meet them cleanly; and the table emits stacked and butted
   pieces from rounded edges (moves at the 4th to 5th decimal) so the column bands meet exactly; no count, layout or
   proportion change.
+- 21.30 **The walls' near-view detail** (gust-room-design 616aff816, note section 15; the user's rule, 2026-11-13: "the
+  plan/design is the high level, the actual roblox build should have high detail"): built detailed, 1,657 parts (the
+  Building about 58,558). The 316 band fixing plates on the accepted steel band: "GUST's titanium" (TowerAccentMetalGust
+  through `Kit.Room.Finish.Fixing`; no new finish).
 22. **Swap first** (the user, 2026-11-12, later): "Please just focus on the moonlight swap, and make the facade and park
     corrections later". Then, clarifying: "b7 gust facade is accepted. pause the interior hall for now". So turn 3 keeps b7's accepted J
     facade (answers 18 and 20) with gust-sky's building on the move's frame, the G arrival, b6's step 4 and the Sky Garden
