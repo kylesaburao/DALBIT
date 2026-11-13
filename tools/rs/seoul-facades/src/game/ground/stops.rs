@@ -9,7 +9,8 @@
 //! `SkyFloor`. SKY GATE's sky floor is the park's lift lobby (L5's), so its core bank's `Lobby` takes the park lobby's
 //! place and turn; its legs' banks are [`super::legs`]'. Where the stop's floor is the study's, the lobby's rows stop
 //! at it. GUST's junction storey (block 2's soffit at 2,001 to the junction's roof at 2,092) holds no stop: it is
-//! reserved for MOONLIGHT's building (inside its warm prism, lowered hollow).
+//! reserved for MOONLIGHT's building (inside its warm prism, lowered hollow; with the move's junction on, inside the
+//! junction's glazing, `game::junction`, which replaces the prism).
 //!
 //! The core bank's sky stop and its street lobby stand in a core shell of the house's core walls round the lobby, open
 //! at its mouth, turned with it ([`core`], the park's [`Shell::round`]): the sky stop's from its floor to its storey's
@@ -386,7 +387,7 @@ pub(crate) fn core_place(ctx: &Ctx, entrance: Vec2) -> Result<Place> {
 }
 
 /// A tower's sky storey: its level, head over it, floor outline (plan), the html line it stands in, and the study prism
-/// it stands in that is lowered hollow (GUST's junction storey, [`is_junction_glow`]).
+/// it stands in (GUST's junction storey, [`is_junction_glow`]), lowered hollow unless the move's junction replaces it.
 type Sky = (f64, f64, Vec<Vec2>, u32, Option<PieceTag>);
 
 /// The tower's sky storey ([`Sky`]), if it has one: GUST's junction storey, NEEDLE's first crown tier.
@@ -421,7 +422,8 @@ fn sky(ctx: &Ctx) -> Result<Option<Sky>> {
 }
 
 /// Builds the tower's sky storey: its reserved volume, the walks' walls round its floor and its floor, and the study
-/// prism lowered hollow for it; on a tower with a core bank, the bank's sky stop at the bank's place, its core shell to
+/// prism lowered hollow for it (none with the move's junction on: the junction's glazing replaces it, and the storey
+/// keeps its reserved volume); on a tower with a core bank, the bank's sky stop at the bank's place, its core shell to
 /// the storey's head, its lift row and walk.
 pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, place: Place, storey: &StoreyRule) -> Result<()> {
     let Some((z, head, poly, site, hollow)) = sky(ctx)? else {
@@ -445,7 +447,7 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, place: Place, storey: &StoreyRule)
         z: [z, z + head],
     });
     acc.g.floors.push(StudyFloor { poly, z });
-    if let Some(study) = hollow {
+    if let Some(study) = hollow.filter(|_| !ctx.glazing.is_on()) {
         acc.g.changes.push(StudyChange::Hollow {
             study,
             why: JUNCTION_WHY,

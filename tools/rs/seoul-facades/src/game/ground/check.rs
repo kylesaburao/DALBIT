@@ -1,5 +1,6 @@
 //! The ground level's checks: [`intrusions`] (no row enters a study solid but the plinth's, which the band replaces, or
-//! GUST's junction prism's inside, which the lowering leaves hollow) and [`walk`] (a walk reaches its end over
+//! GUST's junction prism's inside, which the lowering leaves hollow, or with the move's junction on replaces by its
+//! glazing) and [`walk`] (a walk reaches its end over
 //! continuous floors, and no edge it can reach drops unguarded); and the predicates that pick those two study prisms
 //! ([`is_plinth`], [`is_junction_glow`]), for the lowering to replace them.
 
@@ -16,6 +17,7 @@ use super::StudyChange;
 use super::band::PLINTH_TOP;
 use crate::Result;
 use crate::game::GameOut;
+use crate::game::junction::{GLAZING, Switch};
 use crate::lower::limits::{COINCIDENT, PANEL_DEPTH};
 use crate::lower::opening::{self, Door, Opening, glass_side};
 use crate::lower::place::Placement;
@@ -132,7 +134,15 @@ fn sides(
 /// panels round the doorways cut through them, the lift-stop portals' and `doors`, the lit rooms the game's) and GUST's
 /// junction prism ([`is_junction_glow`]) as their side panels; another prism as its outlines at its foot and top; a ring segment's section at its two rows; a quad thickened behind it as
 /// a panel, a glass quad as the panels round the doorways cut through it. The plinth's prisms are left out ([`is_plinth`]): the band replaces them.
-pub(crate) fn study_solids(t: &Tower, place: &Placement, doors: &[Door], set: f64) -> Result<Vec<StudySolid>> {
+/// With the move's junction on (`glazing`), GUST's junction prism is left out too: the junction's glazing replaces it
+/// (`game::junction`), whose rows are game rows, not study solids.
+pub(crate) fn study_solids(
+    t: &Tower,
+    place: &Placement,
+    doors: &[Door],
+    set: f64,
+    glazing: Switch,
+) -> Result<Vec<StudySolid>> {
     let openings = opening::openings(t, place, doors, set)?;
     let mut out = Vec::new();
     for (_, values) in t.boxes.iter() {
@@ -144,7 +154,8 @@ pub(crate) fn study_solids(t: &Tower, place: &Placement, doors: &[Door], set: f6
             out.push(StudySolid::new(b.tag, pts));
         }
     }
-    for prim in t.prims.iter().filter(|p| !is_plinth(p)) {
+    let replaced = |p: &Prim| is_plinth(p) || (glazing.is_on() && is_junction_glow(p));
+    for prim in t.prims.iter().filter(|p| !replaced(p)) {
         let tag = prim.tag();
         match prim {
             Prim::Prism {
@@ -187,7 +198,7 @@ pub(crate) fn study_solids(t: &Tower, place: &Placement, doors: &[Door], set: f6
 /// Every row of `out` entering a study solid of `t` (placed by `place`, [`study_solids`]) deeper than [`COINCIDENT`],
 /// but the rows of the `skip` elements (the plinth's band, which is the study's plinth outside the glass, so it meets
 /// what the plinth the study draws meets); the glass cut at `doors` too, standing `set` (`Kit.Detail.COPLANAR_SET`)
-/// back from each cut.
+/// back from each cut. The move's junction is the run's (`game::junction::GLAZING`).
 pub fn intrusions(
     out: &GameOut,
     t: &Tower,
@@ -196,7 +207,20 @@ pub fn intrusions(
     doors: &[Door],
     set: f64,
 ) -> Result<Vec<StudyChange>> {
-    let study = study_solids(t, place, doors, set)?;
+    intrusions_switched(out, t, place, skip, doors, set, GLAZING)
+}
+
+/// [`intrusions`] with the move's junction `glazing` given ([`study_solids`]).
+pub fn intrusions_switched(
+    out: &GameOut,
+    t: &Tower,
+    place: &Placement,
+    skip: &[ElementId],
+    doors: &[Door],
+    set: f64,
+    glazing: Switch,
+) -> Result<Vec<StudyChange>> {
+    let study = study_solids(t, place, doors, set, glazing)?;
     let mut hits = Vec::new();
     for (id, rows) in &out.rows {
         if skip.contains(id) {
