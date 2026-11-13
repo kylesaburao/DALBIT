@@ -207,6 +207,10 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     symmetric end to end, with no front and no angled wedge. The next step is plain massing options for the user to
     pick from before any detail (the designer rule: build massing first for a question of form).
 
+70. **The car's massing** (four grey massing options, https://claude.ai/artifact/UsP67YFNCDsizUw8JVnfp7; dir1
+    recommended D): "C: Lens". A shallow glass dome over a deep, full belly, symmetric end to end and side to side, with
+    no angled planes and pods in four mirrored wheel-well recesses. The detail is drawn on this massing next.
+
 ## Next
 
 1. The car prototype: a Fable agent builds it as Roblox primitive parts in an interactive artifact, for the user's
