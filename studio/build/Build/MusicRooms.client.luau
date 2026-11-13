@@ -5,9 +5,10 @@
 --   the floor: the listener's height from FloorLow (the lower ceiling) to FloorHigh (the main floor's level) gives a
 --     weight from 0 to 1, the main floor's zones (Floor "Main") taking it and the lower floor's (Floor "Lower") the
 --     rest, so nothing of one floor's music is heard on the other and the stair's upper flight crosses between them;
---   the room: on each floor the listener is in the room of the first zone whose rooms (its Rect attributes Room<i>,
---     world X and Z) hold it, else in the floor's Rest zone's; a zone's room level moves toward 1 in its room and 0
---     outside it by Interval / Fade a check, so a crossing fades over Fade seconds.
+--   the room: on each floor the listener is in the room of the first zone whose rooms (its boxes Room<i> and
+--     RoomSize<i>, by DalbitSound's RoomAt, the one room test) hold it, else in the floor's Rest zone's; a zone's room
+--     level moves toward 1 in its room and 0 outside it by Interval / Fade a check, so a crossing fades over Fade
+--     seconds.
 -- ECLIPSE's zone (the one with a Filter, its low-pass AudioFilter) plays at InsideVolume in its room, its cut-off
 -- InsideFrequency; outside it, at OpenVolume through an open door into the listener's room, falling evenly to nothing
 -- OpenReach studs from the door's opening, its cut-off OpenFrequency, and with no door open, not at all. The doors
@@ -17,6 +18,8 @@
 -- The listener is the character's head, where SoundService.DefaultListenerLocation Character puts it (DECISIONS 5d-1;
 -- a client script can't read that property), else the camera while there's no character.
 -- Every name it reads comes from BuildNames.MusicRooms and BuildNames.Doors (ReplicatedStorage.DalbitShared.BuildNames).
+-- FloorLow, FloorHigh and the rooms are on the Building's frame (the Build's last step carries them), so they compare
+-- with the listener's world position as they are.
 -- Nothing it sets replicates. Values come from Kit.Sound as attributes. Template (RunContext Client, disabled):
 -- Systems.Sound clones it into the building's Sound folder.
 -- Mirror of studio/build/Build/MusicRooms.client.luau in the project folder.
@@ -25,14 +28,18 @@ local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- the names this script needs before it has the names: the clients' shared folder (PlaceNames.Shared) and the build's
--- names module in it
+-- names module in it, and the sound system's client folder (SoundNames.Module.Folder) and its room test in it
 local SHARED = "DalbitShared"
 local BUILD_NAMES = "BuildNames"
+local SOUND = "DalbitSound"
+local ROOM_AT = "RoomAt"
 -- Roblox's names for a character's head and root part
 local HEAD = "Head"
 local ROOT_PART = "HumanoidRootPart"
 type BuildNames = typeof(require(ReplicatedStorage.DalbitShared.BuildNames))
 local BuildNames = require(ReplicatedStorage:WaitForChild(SHARED):WaitForChild(BUILD_NAMES)) :: BuildNames
+type RoomAt = typeof(require(ReplicatedStorage.DalbitSound.RoomAt))
+local RoomAt = require(ReplicatedStorage:WaitForChild(SOUND):WaitForChild(ROOM_AT)) :: RoomAt
 local N = BuildNames.MusicRooms
 local FLOORS = N.Floors
 
@@ -53,13 +60,15 @@ local function after(name: string, prefix: string): string?
 	return nil
 end
 
+-- a room as RoomAt.rooms reads it (RoomAt's Box: the type does not cross a require by WaitForChild)
+type Room = { cframe: CFrame, size: Vector3 }
 -- the music zones: per Zone_<zone>, its name, reference, floor, whether it is its floor's rest, rooms and room level
 type Zone = {
 	name: string,
 	ref: ObjectValue,
 	floor: string,
 	rest: boolean,
-	rooms: { Rect },
+	rooms: { Room },
 	club: ObjectValue?,
 	level: number?,
 }
@@ -67,10 +76,9 @@ local zones: { Zone } = {}
 for _, ref in script:GetChildren() do
 	local name = if ref:IsA("ObjectValue") then after(ref.Name, N.ZonePrefix) else nil
 	if name ~= nil and ref:IsA("ObjectValue") then
-		local rooms: { Rect } = {}
-		while ref:GetAttribute(N.RoomPrefix .. #rooms + 1) do
-			table.insert(rooms, ref:GetAttribute(N.RoomPrefix .. #rooms + 1) :: Rect)
-		end
+		local rooms = RoomAt.rooms(function(attr: string): unknown
+			return ref:GetAttribute(attr)
+		end, N.RoomPrefix, N.RoomSizePrefix)
 		local filter = ref:FindFirstChild(N.Filter)
 		table.insert(zones, {
 			name = name,
@@ -84,10 +92,6 @@ for _, ref in script:GetChildren() do
 	end
 end
 
-local function within(p: Vector3, r: Rect): boolean
-	return p.X >= r.Min.X and p.X <= r.Max.X and p.Z >= r.Min.Y and p.Z <= r.Max.Y
-end
-
 -- the zone whose room on `floor` holds p
 local function roomOn(p: Vector3, floor: string): string?
 	local rest = nil
@@ -96,10 +100,8 @@ local function roomOn(p: Vector3, floor: string): string?
 			if z.rest then
 				rest = z.name
 			end
-			for _, r in z.rooms do
-				if within(p, r) then
-					return z.name
-				end
+			if RoomAt.inside(z.rooms, p) then
+				return z.name
 			end
 		end
 	end
