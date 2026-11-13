@@ -37,14 +37,17 @@ Nothing of this area is live yet.
 
 ## In flight
 
-- The first-look draft (the user: "show me a draft/mockup first as I want to see before committing build effort to
-  it"): https://claude.ai/artifact/TZoY6q1SWzLpwyCWxnZL5T, source `docs/detail-notes/66/gust-room.html` with the rough
-  note `gust-room-design.md` (a451daa7f). It waits for the user's word. No build effort (no implementers, Build or Kit
-  edits, or test-place builds) until the user accepts it; then Sonnet judge rounds (at most 5) against the user's notes
-  and the full element tables, then the build.
-- The seam agreed with gust-hall (note section 12): bridges at both ends at plate x 187.5 to 199.5, hung from the
-  ceiling, starting 2.0 off the plate; gust-room builds the 2.0 deck piece and the balustrade returns; steps 20 out on
-  the west face and the north face west of x 144; the lift and stair tower at plate x 166.5 to 187.5, y 242 to 263.
+- **The final design waits for the user's yes:** https://claude.ai/artifact/TZoY6q1SWzLpwyCWxnZL5T (version 2), source
+  `docs/detail-notes/66/gust-room.html` and the note `gust-room-design.md` (709afcbc9, after three Sonnet judge rounds).
+  Net +861 parts (1,413 added, 552 removed); the Building goes from 55,964 to 56,825. The direction was accepted at the
+  draft (21.16 to 21.19). Nothing is built before the final yes. The build then follows note section 9's order.
+- **Seam agreed with gust-hall** (note section 12; gust-hall's `docs/detail-notes/66/hall-park.md` section 1):
+  - bridges at both ends at plate x 187.5 to 199.5, deck 2,030.8 to 2,032.0, starting 2.0 off the plate;
+  - gust-room builds the 2.0 deck pieces (a TowerSteel frame with TowerOak boards) and the balustrade returns;
+  - steps 20 out on the west face and the north face west of x 144, with gust-hall's floor at 2,001.1 meeting the
+    risers;
+  - the lift and stair tower at plate x 166.5 to 187.5, y 242 to 263;
+  - the nearest columns are 24.84 and 26.9 past the risers.
 
 ## The user's answers that bind the design (brief 66, "The hall, park and walls interview")
 
@@ -63,9 +66,15 @@ Nothing of this area is live yet.
 
 ## Open items
 
-- The draft's nine questions wait for the user (stone, upper band, glass on HWA's blank walls, step size, faces,
-  seats, corridor ends, detailed or lean, the glass material).
-- The corridor openings go live only after gust-sky splits or retires the PortalSouth and PortalNorth updraft edges.
-- To be checked in the place: the fins' tips compute to about 0.3 outside the plate; the edge-band count (56) and the
-  sums row of the lean rails and telescopes are estimates.
-- The draft was render-checked at desktop width in the dark scheme only; its figure 5 draws the lift box schematically.
+- The final yes. One open question is on the page: the seat height (tiers 2 high; recommended: keep; the
+  alternative is eight tiers of 1.25 by 2.5, 267 more parts).
+- **gust-sky:** retire or split the PortalSouth and PortalNorth updraft edges before the openings go live. It also owns
+  `UpdraftRules.luau`, which reads the uncut `Plan.TELESCOPES` and `Plan.LEAN_RAILS`.
+- **b6:** grow the `Junction` keep-out by the steps.
+- `plans/render_plan.py` and its sheet stay stale at the corridor's ends until its Rust rewrite. The telescope and rail
+  cut goes through `Kit.Room.Gate` on the user's word (21.19).
+- Settled offline (the mock build):
+  - the fins stand 0.327 outside the plate today, 480 parts;
+  - the edge bands are 56 parts;
+  - the lean rails and telescopes are in `Portal/Garden`;
+  - no code moves the fins.
