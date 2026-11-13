@@ -3,7 +3,7 @@
 //!
 //! - `towers.study-map`: each tower's stage 1 and its map report;
 //! - `towers.coplanar`: every tower's parts together, at `Kit.Detail.COPLANAR_TOL`, counting pairs of differing looks
-//!   ([`COUNT_TEXTURED_SAME_FINISH`]);
+//!   ([`COUNT_TEXTURED_SAME_FINISH`]), the junction's elements standing on the slab (`game::junction::seats`);
 //! - `towers.junction-roofed`: GUST's parts over its junction storey, the footprint the study's warm junction prism
 //!   (`game::ground::check::is_junction_glow`) stands on, placed;
 //! - `towers.clear-stadium-envelope`: the keep-outs reserved from the committed peer pages (`studio/context`), the
@@ -36,7 +36,7 @@ use seoul_core::frames::Frames;
 use seoul_core::rows::Ref;
 use seoul_towers::drum_line::outer_line;
 
-use crate::checks::coplanar::{COUNT_TEXTURED_SAME_FINISH, Looks, coplanar};
+use crate::checks::coplanar::{COUNT_TEXTURED_SAME_FINISH, Looks, coplanar_seated};
 use crate::checks::envelope::{RoofSeat, clear_stadium_envelope};
 use crate::checks::joint::{self, JointData};
 use crate::checks::lift_paths::{LiftStop, lift_paths};
@@ -47,6 +47,7 @@ use crate::game::elements::models::{PATH_ROOT, PATH_SEP};
 use crate::game::ground::{WALK_CORE, WALK_EXIT, heads_element};
 
 use crate::game::ground::check::is_junction_glow;
+use crate::game::junction::seats as junction_seats;
 use crate::ground::interface::Class;
 use crate::keep::stadium::JointSpan;
 use crate::keep::{Inputs, JUNCTION_FLOOR, JUNCTION_TOP, Junction, KeepError, PeerPages, reserve};
@@ -184,7 +185,18 @@ pub fn outcomes(
         out.push(joint::ground_guards(t.tower, &t.joint)?);
     }
     let look = |key: &FinishKey| looks.look(key);
-    out.extend(coplanar(rows, values.coplanar_tol, &look, COUNT_TEXTURED_SAME_FINISH)?);
+    // The junction's elements stand on the slab (`game::junction::seats`): their faces on it are hidden.
+    let mut seats = BTreeMap::new();
+    for t in towers.iter().filter(|t| t.t.prims.iter().any(is_junction_glow)) {
+        seats.extend(junction_seats(t.tower, &t.place)?);
+    }
+    out.extend(coplanar_seated(
+        rows,
+        values.coplanar_tol,
+        &look,
+        COUNT_TEXTURED_SAME_FINISH,
+        &seats,
+    )?);
     let junction = junction(towers)?;
     if let Some(j) = &junction {
         out.push(junction_roofed(j, TowerKey::Gust, rows, values.joint_tol)?);
