@@ -1266,3 +1266,9 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
 195. **MOON SHOP on a phone** (the user, 2026-11-13, after g2's stage-4 verifier found the Tablet board and BC-MOON-7 draw
    84-tall row tiles under a slot heading at 844, while the PhoneShop board draws 128-tall cards with the picture above
    the name and no heading): "Cards". The phone build matches PhoneShop.
+
+196. **MOON stage 4 past its cap** (the user, 2026-11-13, after g2's round-3 verifier confirmed the six r5 fixes and found
+   six gaps against the boards: the EVENTS scroll cue at 667 with a 99,999 balance, phone SHOP Cards without their .06
+   glass fill, the 4 px Card gap against 8, no 24 px bottom fade on the phone SHOP, the STATS/GOALS body bar's alpha and
+   inset, the 674/670 compact width and the pill boxes equal to their text): "One more round, 1-6". g2 fixes all six to
+   the boards, then a new playtest recaptures only those states. The preview ring's brightness (advisory) stays as is.
