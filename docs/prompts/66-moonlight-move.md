@@ -159,3 +159,11 @@ stay as designed.
     still can't reach are fixed before turn 3, so no table that works today stops working. The director's calls:
     NpcWalk's 1.5 retry on NoPath (as UMBRA's walks) is allowed; a failing table is fixed through its NPC approach,
     not by skipping it in NPC seating and not by moving the preserved interior unless the user says so.
+25. **The post-move pass** (the user, 2026-11-13, asked whether to start the post-move fix list now: "Start the fix
+    list"). The director's calls on owners: gust-sky takes the NPC walks (Gather NoPath toward UMBRA on 150 and 151,
+    the Stuck at plan (63, 127) on 150, the club dancers' NoPath on 150), then the `Lifts.luau` and
+    `Streets.server.luau` splits; g2 takes HallPulse's missing hall fixtures, FoodClient's Communal.Grills smoke and
+    sizzle, WorkPropsParts' missing MENU models, the player's grill pieces gone after about 50 s, then brief 61 item
+    194.2 (the venue-wide audio level), asking gust-sky about anything on the Building's frame; b5 the kit crate's
+    general loop case; b6 set_back's one-pass fix and the ridge rolls. Rojo stays connected throughout (no file
+    becomes a folder, the folder check prints nothing before any landing).
