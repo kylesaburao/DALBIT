@@ -16,8 +16,8 @@
 --
 -- The service lift (cfg.LiftRide, read only through Kitchen.ride): a floor with an entry is one whose trays ride the
 -- service car from the kitchen. Its entry is the ride's seconds (the lower floor: a server there unloads the tray at the
--- pickup), or { Seconds = n, RideAlong = true } (the Sky Garden, decision 27: the server who loads the tray rides up
--- with it and carries it on). A ride-along ticket's Lift job is posted in cfg.RideZone, a main-floor servers' area, so a
+-- pickup), or { Seconds = n, RideAlong = true } (decision 27: the server who loads the tray rides up with it and
+-- carries it on; Kit sets no such floor). A ride-along ticket's Lift job is posted in cfg.RideZone, a main-floor servers' area, so a
 -- server takes it rather than the pass (job.ride, for Staff's Riding); when its load ends (Kitchen.loaded) the ticket
 -- remembers that server (t.rider) and its Carry is posted at once, already taken by the rider and waiting for the car's
 -- report, so no other take sees it and the rider goes from the car to the table.

@@ -14220,7 +14220,7 @@ Kit.Food = {
 		-- the floors whose trays ride the service lift from the kitchen (Kitchen.ride reads an entry): seconds a tray
 		-- rides once loaded, by the floor it goes to: the doors close (Lifts.Dwell) and the car makes the hop between
 		-- adjacent floors (Lifts.RideNear). An entry { Seconds = n, RideAlong = true } is a floor a server rides up to
-		-- with the tray and carries it on from (the Sky Garden's, set below where the service car stops there)
+		-- with the tray and carries it on from; Kit sets none, so no floor's trays ride along
 		LiftRide = { [Kit.Lifts.LOWER] = Kit.Lifts.Dwell + Kit.Lifts.RideNear },
 		-- the service area a ride-along tray's Lift job is posted in (Kitchen), so a main-floor server takes it, never
 		-- the pass: the south dining room's, an area three main-floor servers cover (ServerSouth, ServerFloater,

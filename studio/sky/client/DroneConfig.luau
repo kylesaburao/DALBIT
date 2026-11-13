@@ -114,7 +114,7 @@ DroneConfig.Wind = table.freeze({
 DroneConfig.Sequence = table.freeze({ S.Stars, S.Moon, S.Wordmark, S.Grill, S.Heart, S.Stars })
 
 -- the two mirrored swarms (the user's "two mirrored shows"), each its box's centre in plan studs: south seen from the
--- portal's south end and the Sky Garden, between the south-west towers, the far south tower and the Bamboo Prism; north
+-- portal's south end, between the south-west towers, the far south tower and the Bamboo Prism; north
 -- seen from the portal's north end, high over the north air-taxi route (the user, 2026-11-01 and 2026-11-11;
 -- studio/sky/tests/drones.luau checks both stay clear of the towers and the routes)
 DroneConfig.Swarms = table.freeze({
