@@ -140,3 +140,9 @@ stay as designed.
     made into a room, answer 21's second pass) come later. The move no longer waits for the hall.
     The accepted facade spec is on main at ab0e278c6 (`docs/detail-notes/66/facade-detail.md` and `.html`, question 8
     as option (c), 2,475 parts).
+    Director's calls at step 3 (2026-11-12): TestPlace2's build of b5r-66-look cb38cbf17 failed only the joints
+    coplanar check (6 Glass|Mullion pairs, turned frame only): designed values sit exactly on Kit.Joint thresholds and
+    the turn's float32 rounding flips the exact comparisons. The fix is one derived float32 rounding value in Kit.Joint
+    ("No invented checks": below anything the game shows), with COPLANAR_TOL, JOINT_REACH and ACCEPT untouched and
+    identity verdicts byte-identical. Turn 3's whole stack (the facade on GLAZING On included) gets a Towers pass in
+    TestPlace2 before release.
