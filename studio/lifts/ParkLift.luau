@@ -10,8 +10,9 @@
 --       the bank's numbers: each stop's level (its cab floor's top), its leaves and seam strips (each piece to the stop
 --       whose cab floor is nearer), its landing door (ParkGeometry.door, from its leaves), doorway and fittings'
 --       markers, the car's footprint, floors and spec. Every marker found is hidden (Transparency 1, CanQuery and
---       CanTouch off: the hall build sets only its collision). Nil, warned, when a cab floor or a marker is missing or
---       not one, or a stop has no leaf (the bank stays off)
+--       CanTouch off: the hall build sets only its collision). Nil, the bank off: silently when the place holds no
+--       piece at all (before the hall build lands); warned when some are found and a cab floor or marker is missing
+--       or found more than once, or a stop has no leaf
 --   ParkLift.start(run, folder, states, now) -> Bank   the bank built and started: into folder (Workspace.<Kit.Lifts.
 --       Folder>) the car (CarName: an invisible Cab on the home stop's cab floor, CabH tall, with the hum and chime, and
 --       the operating panel at Names.Panel) and a landing per stop (Landing_<stop>: the call panel at its call marker,
@@ -217,9 +218,22 @@ local function readStop(
 		cab
 end
 
--- the lift read from the pieces under root, or nil with the reason
+-- whether found holds any piece at all
+local function anyOf(found: { [string]: { BasePart } }): boolean
+	for _, list in found do
+		if #list > 0 then
+			return true
+		end
+	end
+	return false
+end
+
+-- the lift read from the pieces under root, or nil with the reason (nil too when root holds no piece at all)
 local function readUnder(root: Instance): (Run?, string?)
 	local found = pieces(root)
+	if not anyOf(found) then
+		return nil, nil
+	end
 	local parts, why = markers(found)
 	local panel, panelWhy = one(found, NAMES.Panel)
 	if parts == nil or panel == nil then
@@ -263,17 +277,16 @@ end
 function ParkLift.read(): Run?
 	local dalbit = workspace:FindFirstChild(N.Inst.Dalbit)
 	local building = if dalbit ~= nil then dalbit:FindFirstChild(N.Inst.Building) else nil
-	local why: string? = nil
 	if building ~= nil then
-		local run, missing = readUnder(building)
+		local run = readUnder(building)
 		if run ~= nil then
 			return run
 		end
-		why = missing
 	end
-	local run, missing = readUnder(workspace)
-	if run == nil then
-		warn(MODULE .. tostring(if missing ~= nil then missing else why) .. ": the park lift stays off")
+	-- Workspace holds the Building too: its reason is the whole place's
+	local run, why = readUnder(workspace)
+	if run == nil and why ~= nil then
+		warn(MODULE .. why .. ": the park lift stays off")
 	end
 	return run
 end

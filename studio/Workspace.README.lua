@@ -5586,6 +5586,39 @@ Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 cars'. Trays: ServiceLift (stand, load, Arrived, unload,
                 rackFree, call): a tray welded to a rack slot rides under the
                 car; load calls the car to its floor when it is not open there.
+Park lift       Kit.Lifts.Park (brief 66 items 21.2 and 21.33): a bank of
+                one car (ParkCar, number 7: the house's seventh lift)
+                between the two fixed glass cabs of the hall's tower, its
+                own dispatch, call panels and displays, no NPC tickets.
+                Its stops are keys of its own, never Kit.Lifts.Floors
+                (no passenger bank, NPC or teleport chip reaches them):
+                ParkMain on 151 at the corridor's north end (door east;
+                its figure 151 with 달빛 MOONLIGHT) and ParkCourt on J's
+                court (door north; its figure PARK with 공원, the HUD chip
+                PARK), published to the clients as a bank group (Towers,
+                Tower_Park, each stop's Fig_). gust-hall's hall build
+                makes the shaft, the cabs and plain named parts
+                (Kit.Lifts.Park.Names): both stops' leaves (ParkLiftDoor)
+                and seam strips (ParkLiftSeam), the cab floors
+                (ParkCabFloor151, ParkCabFloorPark) and the fittings'
+                markers (ParkCall151, ParkCallPark, ParkDisplay151,
+                ParkDisplayPark, ParkPanel: each centred on the wall face
+                its fitting mounts on, its LookVector toward the user).
+                ServerScriptService.DalbitLifts.ParkLift finds them by
+                name at server start (under the Building, then
+                Workspace), hides the markers (Transparency 1, CanQuery
+                and CanTouch off), and builds the car (an invisible Cab
+                on the 151 cab floor, CabH tall, with the hum and chime,
+                and the operating panel at ParkPanel in the cabs' corner
+                by both doors) and each stop's call panel and display on
+                its markers, at Kit's heights over its cab floor. Each
+                stop's leaves slide along their own wall. The ride is
+                the house's, a near one (RideNear): the car and everyone
+                aboard move straight between the two cabs. With no park
+                part in the place the bank stays off silently; with some
+                found and one missing or found twice it warns and stays
+                off. Offline tests: studio/lifts/tests/parkgeometry.luau
+                and parkrun.luau (towerrun.py's second case).
 Tower banks     Lift banks in other towers and below the street, declared
                 by data: Tower records (ServerScriptService.DalbitLifts.
                 LiftTowers, pure Luau: its header and types give the

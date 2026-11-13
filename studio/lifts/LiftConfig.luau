@@ -3,11 +3,12 @@
 -- Config (the live floors with their numbers and names, Kit.Lifts' entries the clients read by their own names
 -- (LiftNames.Published), the held strips' colours, every Kit.Lifts.Hud and Kit.Lifts.Rumble entry), the cars' state
 -- folder (Cars), the hall lamps (Kit.Lifts.HallsName) and the request remote (LiftRequest), each made afresh.
--- The tower banks' floors (LiftTowers) are published beside Moonlight's: Towers (their bank names, comma-separated; set
--- only while a tower bank runs), Tower_<bank> (its floor keys, lowest first) and, per tower floor, N_, Ko_, En_ as
--- Moonlight's and Fig_<key> (the figure it shows: its label). Moonlight's floors show their keys and carry no Fig_.
+-- The other banks' floors, the tower banks' (LiftTowers) and the park lift's (ParkLift), are published beside
+-- Moonlight's, a group per bank: Towers (those banks' names, comma-separated; set only while one runs), Tower_<bank>
+-- (its floor keys, lowest first) and, per floor, N_, Ko_, En_ as Moonlight's and Fig_<key> (the figure it shows: its
+-- label). Moonlight's floors show their keys and carry no Fig_.
 --   LiftConfig.make(floors, groups) -> (Cars, LiftRequest, Halls)   -- floors: Moonlight's live floor keys, lowest
---       first; groups: the tower banks' (Group: each one's name, live floors, lowest first, and floors' records)
+--       first; groups: the other banks' (Group: each one's name, live floors, lowest first, and floors' records)
 -- ModuleScript at ServerScriptService.DalbitLifts.LiftConfig. Mirror of studio/lifts/LiftConfig.luau in the project
 -- folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,7 +24,8 @@ local L = Kit.Lifts
 
 local LiftConfig = {}
 
--- a tower bank's floors for the clients: its bank's name, its live floor keys (lowest first) and its floors' records
+-- a bank group's floors for the clients (a tower bank's or the park lift's): its bank's name, its live floor keys
+-- (lowest first) and its floors' records
 export type Group = { id: string, floors: { string }, served: LiftGeometry.Served }
 
 -- config's attributes for the floor key: its counter number, its names and, given, its figure
