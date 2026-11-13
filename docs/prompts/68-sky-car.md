@@ -228,6 +228,9 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     https://claude.ai/artifact/92y1mZVrrMn1qcTk8uegyr): "Still not accepted. Why are the thrusters so small? There is an
     entire cutoff and it's populated by a tiny little sphere. The thrusters should read as a continuation of the body
     which extends outwards in a natural manner, rather than this abrupt change".
+76. **The car accepted** (version 3 of https://claude.ai/artifact/92y1mZVrrMn1qcTk8uegyr: each thruster a fairing in
+    the BellyShell union, swelling from the flank at ±7.83 to the full 11-stud width, a 3.0 nozzle ball swivelling
+    beneath; the union's soft valley line where fairing meets hull stays): "Accept". The recipes are the spec.
 
 ## Next
 
