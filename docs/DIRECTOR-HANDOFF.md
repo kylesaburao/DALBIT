@@ -31,7 +31,7 @@ LobbySpawn). Gates: locks, counts, joints/coplanar PASS; Workspace 414,397 parts
 PASS (gate 331 ok, 0 FAIL, controls ok; jeongja refuses "NOBODY SERVES HERE NOW"); replay of 6 and 8 PASS (parties
 arrive, seat and leave through G to HallRelease within 2 studs; a player's order lands in about 70 s). New sums on main
 10d21bd96 (building 55,964 lines, checksum 819009510; groundhall.sums new). Backups in MOONLIGHT's ServerStorage:
-SeoulGraft_turn3_Towers, Building_turn3 (delete only on the user's or b5's word). Saved by the user.
+SeoulGraft_turn3_Towers, Building_turn3 (b5's word, 2026-11-13: delete at the next released MOONLIGHT turn). Saved by the user.
 
 **Post-move list (the next pass, in this order):** NPC walks: Gather NoPath toward UMBRA from about (163-175, 8) on 150
 and 151, Stuck at plan (63, 127) on 150, dancers' NoPath on 150; HallPulse "no hall light fixtures found under the
