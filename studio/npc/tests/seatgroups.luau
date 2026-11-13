@@ -1,5 +1,6 @@
--- Offline tests for SeatGroups' pure grouping (chunk, order, axis, around, nearest, rows), its benches (entry, and a
--- horseshoe's curved bench: ring, mouth) and its view over stand-in seats and players. Run from the repo root:
+-- Offline tests for SeatGroups' pure grouping (chunk, order, axis, around, nearest, rows, split, groups), its benches
+-- (entry, a horseshoe's curved bench: ring, mouth, and line, a U booth's joined bench) and its view over stand-in seats
+-- and players. Run from the repo root:
 --     luau studio/npc/tests/seatgroups.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Every expected
 -- grouping below is written out by hand from the inputs, not computed by the code under test; the positions are the
@@ -128,8 +129,15 @@ end)
 test("nearest: an UMBRA banquette run, two bench seats and the club chair to each table", function()
 	-- bench seats at each table's y +-2, the club chairs across the tables at their y
 	local seats = {
-		{ 235, 39.5 }, { 235, 43.5 }, { 235, 47.5 }, { 235, 51.5 }, { 235, 55.5 }, { 235, 59.5 },
-		{ 227, 41.5 }, { 227, 49.5 }, { 227, 57.5 },
+		{ 235, 39.5 },
+		{ 235, 43.5 },
+		{ 235, 47.5 },
+		{ 235, 51.5 },
+		{ 235, 55.5 },
+		{ 235, 59.5 },
+		{ 227, 41.5 },
+		{ 227, 49.5 },
+		{ 227, 57.5 },
 	}
 	local tables = { { 231, 41.5 }, { 231, 49.5 }, { 231, 57.5 } }
 	same(SeatGroups.nearest(seats, tables), { { 1, 2, 7 }, { 3, 4, 8 }, { 5, 6, 9 } })
@@ -138,8 +146,12 @@ end)
 test("nearest: the sunken lounge's six sofas to its two coffee tables", function()
 	-- the sofas' middles: a foot sofa south of each table and two side sofas
 	local sofas = {
-		{ 176.5, 223.75 }, { 170.75, 227.5 }, { 182.25, 227.5 },
-		{ 197.5, 223.75 }, { 191.75, 227.5 }, { 203.25, 227.5 },
+		{ 176.5, 223.75 },
+		{ 170.75, 227.5 },
+		{ 182.25, 227.5 },
+		{ 197.5, 223.75 },
+		{ 191.75, 227.5 },
+		{ 203.25, 227.5 },
 	}
 	same(SeatGroups.nearest(sofas, { { 176.5, 228 }, { 197.5, 228 } }), { { 1, 2, 3 }, { 4, 5, 6 } })
 end)
@@ -210,7 +222,11 @@ local CFG = { PlayerNear = 6 }
 
 local function groupOf(key, x, z, seats)
 	return {
-		key = key, zone = "Lower.Bar", venue = "Hwa", seats = seats, capacity = #seats,
+		key = key,
+		zone = "Lower.Bar",
+		venue = "Hwa",
+		seats = seats,
+		capacity = #seats,
 		centre = { X = x, Y = 0, Z = z },
 	}
 end
@@ -219,7 +235,10 @@ test("view: free, npc (parties only) and player per group", function()
 	local a, b, c, d = { seat(), seat() }, { seat(), seat() }, { seat(), seat() }, { seat(), seat() }
 	local e = { seat(), seat() }
 	local groups = {
-		groupOf("A", 0, 0, a), groupOf("B", 20, 0, b), groupOf("C", 40, 0, c), groupOf("D", 60, 0, d),
+		groupOf("A", 0, 0, a),
+		groupOf("B", 20, 0, b),
+		groupOf("C", 40, 0, c),
+		groupOf("D", 60, 0, d),
 		groupOf("E", 80, 0, e),
 	}
 	local party, dancer = { party = true }, { dancer = true }
@@ -385,14 +404,16 @@ test("ring: a horseshoe's seats face one centre, at one radius, whichever seat a
 end)
 
 test("ring: none for a straight bench (parallel looks), two seats, or seats off the circle", function()
-	local bench = { { p = { 0, 0 }, look = { 0, 1 } }, { p = { 4, 0 }, look = { 0, 1 } }, { p = { 8, 0 }, look = { 0, 1 } } }
+	local bench =
+		{ { p = { 0, 0 }, look = { 0, 1 } }, { p = { 4, 0 }, look = { 0, 1 } }, { p = { 8, 0 }, look = { 0, 1 } } }
 	eq(SeatGroups.ring(bench, 2, 1.25), nil, "a straight bench")
 	local two = horseshoe(5)
 	two = { two[1], two[2] }
 	eq(SeatGroups.ring(two, 1, 1.25), nil, "two seats are not a curve")
 	-- a U booth's side seats facing each other (parallel, skipped) and a back seat: only one other meets the back's
 	-- look at each point
-	local u = { { p = { 0, -3 }, look = { 0, 1 } }, { p = { -3, 1 }, look = { 1, 0 } }, { p = { 3, 2 }, look = { -1, 0 } } }
+	local u =
+		{ { p = { 0, -3 }, look = { 0, 1 } }, { p = { -3, 1 }, look = { 1, 0 } }, { p = { 3, 2 }, look = { -1, 0 } } }
 	eq(SeatGroups.ring(u, 1, 1.25), nil, "a U's back seat")
 	-- the horseshoe with its back seat pulled 2 in: off the others' circle by more than the tolerance
 	local off = horseshoe(5)
@@ -448,6 +469,148 @@ test("mouth: the places by a horseshoe's end seats lie in its opening, up to its
 		end
 	end
 	eq(#SeatGroups.mouth({ 0, 0 }, 5, math.rad(342), -1, 1.5, 1.5, 2, math.rad(40)), 0, "a gap too narrow: none")
+end)
+
+-- ---------------------------------------------------------------- joined benches (brief 66 answer 25: the U booths)
+-- Booth_168's nine seats as Fitout.booth lays them (plan positions from the mock build): the back run (1-3, 4.9 long,
+-- facing +y) and the west (4-6) and east (7-9) arms (4.13 long, facing in), each 2.5 deep; its opening is at +y
+local BENCH_CFG = { ApproachGap = 1.5, StandRoom = 2 }
+local function boothRecs()
+	local recs = {}
+	for _, x in { 171, 176, 181 } do
+		table.insert(recs, { p = { x, 5.05 }, look = { 0, 1 }, w = 4.9, d = 2.5 })
+	end
+	for _, side in { { 169.75, 1 }, { 182.25, -1 } } do
+		for _, y in { 8.41, 12.64, 16.87 } do
+			table.insert(recs, { p = { side[1], y }, look = { side[2], 0 }, w = 4.13, d = 2.5 })
+		end
+	end
+	return recs
+end
+local function ks(steps)
+	local out = {}
+	for i, st in steps do
+		out[i] = st.k
+	end
+	return out
+end
+
+-- fails when a U booth's three runs stay three benches (its inner seats then sit from approaches inside the U, which
+-- the turned building's navmesh cannot reach)
+test("line: a U booth's three runs join round its corners into one bench, end to end, whichever seat asks", function()
+	for _, j in { 2, 4, 6, 8 } do
+		local steps, joined = SeatGroups.line(boothRecs(), j, BENCH_CFG)
+		eq(joined, true, "joined, asked by " .. j)
+		-- the east arm from its open end, the back from east to west, the west arm out to its open end
+		same(ks(steps), { 9, 8, 7, 3, 2, 1, 4, 5, 6 }, "order, asked by " .. j)
+	end
+	local steps = SeatGroups.line(boothRecs(), 5, BENCH_CFG)
+	-- measured centre to centre: 4.23 along an arm, sqrt(1.25^2 + 3.36^2) round a corner, 5 along the back
+	local corner = math.sqrt(1.25 ^ 2 + 3.36 ^ 2)
+	local along = { 0, 4.23, 8.46 }
+	for _, d in { corner, 5, 5, corner, 4.23, 4.23 } do
+		table.insert(along, along[#along] + d)
+	end
+	for i, st in steps do
+		close(st.a, along[i], "along " .. i)
+	end
+	-- each corner's edges 3.36 - 1.25 - 2.065 apart, less than StandRoom
+	close(steps[4].edge, 0.045, "the east corner's edges", DECIMALS_4)
+	close(steps[7].edge, 0.045, "the west corner's edges", DECIMALS_4)
+end)
+
+-- fails when the end seats lose the opening's approach, or it points anywhere but out of the U's mouth
+test("line: a joined bench's end seats are approached from its opening, out along their arms", function()
+	local recs = boothRecs()
+	local steps = SeatGroups.line(recs, 2, BENCH_CFG)
+	-- half the seat's long side + ApproachGap past its middle: 4.13 / 2 + 1.5 = 3.565 along +y
+	for _, i in { 1, 9 } do
+		local st = steps[i]
+		local p = recs[st.k].p
+		eq(#st.extra, 1, "one opening point at end " .. i)
+		close(p[2] + st.extra[1][2], 20.435, "the opening's y at end " .. i, DECIMALS_4)
+		close(st.extra[1][1], 0, "straight out along the arm at end " .. i)
+	end
+	close(recs[steps[1].k].p[1], 182.25, "the east end")
+	close(recs[steps[9].k].p[1], 169.75, "the west end")
+	for i = 2, 8 do
+		eq(steps[i].extra, nil, "no opening at inner seat " .. i)
+	end
+end)
+
+-- fails when a bench elsewhere changes: a straight run, two facing rows (a banquette and its club chairs), an L facing
+-- out (a sofa's corner), an inner corner with a body's room between, or a horseshoe
+test("line: straight benches, facing rows, outward and open corners and horseshoes stay as they were", function()
+	local row = {
+		{ p = { 133.5, 0 }, look = { 0, 1 }, w = 3.9, d = 2.5 },
+		{ p = { 137.5, 0 }, look = { 0, 1 }, w = 3.9, d = 2.5 },
+		{ p = { 141.5, 0 }, look = { 0, 1 }, w = 3.9, d = 2.5 },
+	}
+	local steps, joined = SeatGroups.line(row, 2, BENCH_CFG)
+	eq(joined, false, "a straight run")
+	-- ordered along the seat's right ({ -look.y, look.x } = -x), at its offset along it, as before
+	same(ks(steps), { 3, 2, 1 }, "a straight run's order")
+	close(steps[1].a, -4, "the far seat's offset")
+	eq(steps[1].edge, nil, "no edges kept on a straight run")
+	local facing = table.clone(row)
+	for _, x in { 133.5, 137.5, 141.5 } do
+		table.insert(facing, { p = { x, 6 }, look = { 0, -1 }, w = 3.9, d = 2.5 })
+	end
+	local _, facingJoined = SeatGroups.line(facing, 2, BENCH_CFG)
+	eq(facingJoined, false, "two facing rows")
+	-- the U's west arm turned to face out (west): the back's west end and the arm's end are a corner facing out
+	local out = boothRecs()
+	for i = 4, 6 do
+		out[i].look = { -1, 0 }
+	end
+	same(ks((SeatGroups.line(out, 2, BENCH_CFG))), { 9, 8, 7, 3, 2, 1 }, "an outward corner does not join")
+	-- the west arm moved 2.5 further from the back: its end's edges 2.545 from the back seat's, a body's room
+	local apart = boothRecs()
+	for i = 4, 6 do
+		apart[i].p = { apart[i].p[1], apart[i].p[2] + 2.5 }
+	end
+	same(ks((SeatGroups.line(apart, 2, BENCH_CFG))), { 9, 8, 7, 3, 2, 1 }, "a corner with room between does not join")
+	local shoe = {}
+	for i, s in horseshoe(5) do
+		shoe[i] = { p = s.p, look = s.look, w = 3.5, d = 2.5 }
+	end
+	local curved, curvedJoined = SeatGroups.line(shoe, 3, BENCH_CFG)
+	eq(curvedJoined, false, "a horseshoe is curved, not joined")
+	same(ks(curved), { 1, 2, 3, 4, 5 }, "a horseshoe from its opening")
+	eq(#curved[1].extra, #SeatGroups.mouth({ 0, 0 }, 5, math.rad(342), -1, 1.75, 1.5, 2, math.rad(144)), "its mouth")
+	eq(curved[3].extra, nil, "its back seat has no opening")
+end)
+
+-- fails when a booth's seating groups differ from scan's split of the table, or an inner seat's slide crosses another
+-- group's seats (the nearer end of the bench) instead of coming from its own group's end
+test("split and entry: a U booth's 6 + 3 groups, each inner seat taken from its own group's end", function()
+	local recs = boothRecs()
+	local points = {}
+	for i, r in recs do
+		points[i] = r.p
+	end
+	-- round the middle from the opening (the widest gap): the west arm out to in, the back west to east, the east arm
+	same(SeatGroups.split(points, 6), { { 6, 5, 4, 1, 2, 3 }, { 7, 8, 9 } }, "scan's split")
+	same(SeatGroups.groups(points, 6), { 1, 1, 1, 1, 1, 1, 2, 2, 2 }, "each seat's group")
+	-- the joined bench in order, only its two ends near
+	local groups = SeatGroups.groups(points, 6)
+	local row = SeatGroups.line(recs, 2, BENCH_CFG)
+	for i, st in row do
+		st.g = groups[st.k]
+		st.near = i == 1 or i == #row
+	end
+	eq(SeatGroups.entry(row, 4, 2), 9, "the back's east seat: from the west end, though the east end is nearer")
+	eq(SeatGroups.entry(row, 7, 2), 9, "the west arm's inner seat: the west end")
+	eq(SeatGroups.entry(row, 3, 2), 1, "the east arm's inner seat: the east end")
+	eq(SeatGroups.entry(row, 2, 2), 1, "the east arm's middle: the east end")
+	eq(SeatGroups.entry(row, 1, 2), nil, "an end seat sits from its opening")
+	-- a group with no end of its own (the middle of three) has no way in
+	local middle = {}
+	for i, g in { 1, 1, 2, 2, 2, 3, 3 } do
+		middle[i] = { a = 4 * i, w = 3.9, near = i == 1 or i == 7, g = g }
+	end
+	eq(SeatGroups.entry(middle, 4, 2), nil, "a middle group: none")
+	eq(SeatGroups.entry(middle, 2, 2), 1, "the first group's: its end")
 end)
 
 -- ---------------------------------------------------------------- totals

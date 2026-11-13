@@ -94,11 +94,8 @@
 --                                    -- near
 --   NpcWalk.stepOff(npc, seat, point) -- off seat to point, the approach it walked up from (its first approach when
 --                                    -- nil): walked for StandTime, else set onto it
---   NpcWalk.slide(npc, from, to, path) -- seated on from: slide along the bench to to (SeatGroups.bench) over
---                                    -- SlideTime, through the seats of path (the bench's, either way; nil: straight
---                                    -- to to), seated all the way, and sit in to; true when seated there, false at
---                                    -- once if it leaves from on the way (a player jumping off; npc may be any
---                                    -- { humanoid, cfg })
+--   NpcWalk.slide(npc, from, to, path), NpcWalk.benchWait(seats, regroupWait, slideTime) -- a sitter's slide along a
+--                                    -- bench and the wait for its way to clear (NpcSlide's, its header)
 --
 -- Walking uses PathfindingService (AgentRadius, AgentHeight and WaypointSpacing, no jumping). The walker heads for the
 -- next waypoint once it is within WaypointLookahead of the current one and a ray from its root (respecting
@@ -178,19 +175,18 @@
 -- edge), FloorProbe (the floor raycast's depth under a point), FloorExclude (the instances the floor raycast and the
 -- clearance check ignore: the caller's NPCs), BodyFolders (optional: every NPC body's Workspace folder, which the
 -- raycasts past bodies exclude up front, CastFilter), StandRoom and StandStep (the clearance box), StandTime, StandRings and
--- StandDirs (the rings searched for a place to stand by a seat), SlideTime (seconds a slide along a bench takes),
--- SlidingAttribute (the body's mark while it slides), Tag (the NPCs' CollectionService tag, read by the manners),
--- Manners (optional: Kit.Npc.Manners), WalkFail (optional: Kit.Npc.WalkFail, the failure line's Near, Gap and Frame),
--- StandFrames (optional: Kit.Npc.StandFrames, the frames the clearance boxes and rings stand square to on each lift
--- floor frame's floors, NpcCast.turnAt; unturned when nil) and NpcBody's.
+-- StandDirs (the rings searched for a place to stand by a seat), NpcSlide's (SlideTime, SlidingAttribute), Tag (the
+-- NPCs' CollectionService tag, read by the manners), Manners (optional: Kit.Npc.Manners), WalkFail (optional:
+-- Kit.Npc.WalkFail, the failure line's Near, Gap and Frame), StandFrames (optional: Kit.Npc.StandFrames, the frames
+-- the clearance boxes and rings stand square to on each lift floor frame's floors, NpcCast.turnAt; unturned when nil)
+-- and NpcBody's.
 -- Mirror of studio/npc/NpcWalk.luau in the project folder.
 -- Outside Roblox (the offline tests) there are no services: only the pure parts (count, choose, advance, progress,
 -- fitsWith, pocket, unplanned) run there. Built from WalkStats (the counts), NpcCast (the place queries), NpcSense (what
 -- a walker with manners senses), NpcApproach (where a body stands by a seat), NpcParty (a party's walk together),
--- NpcDrive (the MoveTo and WalkSpeed writes), NpcPlan (a plan past the cfg's radius) and WalkFail (the failure line); the names below that they own are theirs,
--- under NpcWalk's names.
+-- NpcDrive (the MoveTo and WalkSpeed writes), NpcPlan (a plan past the cfg's radius), NpcSlide (a bench slide) and
+-- WalkFail (the failure line); the names below that they own are theirs, under NpcWalk's names.
 local PathfindingService = if game then game:GetService("PathfindingService") else nil
-local RunService = if game then game:GetService("RunService") else nil
 
 local NpcApproach = require("./NpcApproach")
 local NpcBody = require("./NpcBody")
@@ -200,13 +196,11 @@ local NpcManners = require("./NpcManners")
 local NpcParty = require("./NpcParty")
 local NpcPlan = require("./NpcPlan")
 local NpcSense = require("./NpcSense")
+local NpcSlide = require("./NpcSlide")
 local WalkFail = require("./WalkFail")
 local WalkStats = require("./WalkStats")
 
 local NpcWalk = {}
-
--- the instance names walking reads: the weld a Seat makes to its sitter
-local NAMES = table.freeze({ SeatWeld = "SeatWeld" })
 
 -- the count a step out of a pocket adds to (WalkStats.stats)
 local STEP_OUTS = "stepOuts"
@@ -246,6 +240,8 @@ NpcWalk.approaches = NpcApproach.approaches
 NpcWalk.wayOut = NpcApproach.wayOut
 NpcWalk.roomNear = NpcApproach.roomNear
 NpcWalk.party = NpcParty.party
+NpcWalk.slide = NpcSlide.slide
+NpcWalk.benchWait = NpcSlide.benchWait
 
 local function flat(p)
 	return Vector3.new(p.X, 0, p.Z)
@@ -275,74 +271,6 @@ function NpcWalk.stepOff(npc, seat, point): boolean
 	end
 	NpcWalk.setOnto(npc, point)
 	return false
-end
-
--- Slide a sitter on seat from along its bench to seat to (SeatGroups.bench) over SlideTime, through path's seats
--- (from to to, or to to from, both included; nil is straight from from to to): its seat weld's seat side eased along
--- the seats' frames in turn (each relative to from: a straight bench's a shift, a curved one's a turn too) at an even
--- pace by distance, so it stays seated the whole way and turns with a curved bench, then sat in to there. True when
--- seated in to; a sitter that leaves from on the way (its weld gone: a player jumping off) ends the slide there,
--- false, and is not sat in to. The body carries cfg.SlidingAttribute for the slide (the food's Setting claims no seat
--- for a diner on the way).
-local function slideAlong(npc, from, to, path): boolean
-	local weld = from:FindFirstChild(NAMES.SeatWeld)
-	if npc.humanoid.SeatPart ~= from or not weld then
-		return false
-	end
-	local key = if weld.Part0 == from then "C0" else "C1"
-	local base = weld[key]
-	local way = path or { from, to }
-	if way[1] ~= from then
-		way = table.clone(way)
-		for i = 1, #way // 2 do
-			way[i], way[#way + 1 - i] = way[#way + 1 - i], way[i]
-		end
-	end
-	-- each seat's frame relative to from, and the distance along the way to it
-	local frames, at = {}, { 0 }
-	for i, s in way do
-		frames[i] = from.CFrame:ToObjectSpace(s.CFrame)
-		if i > 1 then
-			at[i] = at[i - 1] + (s.Position - way[i - 1].Position).Magnitude
-		end
-	end
-	local total = at[#way]
-	local t0 = os.clock()
-	while true do
-		if npc.humanoid.SeatPart ~= from or weld.Parent == nil then
-			return false
-		end
-		local u = math.min((os.clock() - t0) / npc.cfg.SlideTime, 1)
-		local d = total * (1 - math.cos(math.pi * u)) / 2
-		local k = 1
-		while k < #way - 1 and at[k + 1] < d do
-			k += 1
-		end
-		local span = at[k + 1] - at[k]
-		weld[key] = frames[k]:Lerp(frames[k + 1], if span > 0 then (d - at[k]) / span else 1) * base
-		if u >= 1 then
-			break
-		end
-		RunService.Heartbeat:Wait()
-	end
-	-- off from and into to in one step, with no frame between for the body to drop
-	NpcBody.unseat(npc)
-	NpcBody.sitDown(npc, to)
-	-- the seat hand-off settles a tick later, as every sit's does
-	task.wait(npc.cfg.Tick)
-	return npc.humanoid.SeatPart == to
-end
-
-function NpcWalk.slide(npc, from, to, path): boolean
-	local body = npc.humanoid.Parent
-	local mark = npc.cfg.SlidingAttribute
-	body:SetAttribute(mark, true)
-	local ok, seated = pcall(slideAlong, npc, from, to, path)
-	body:SetAttribute(mark, nil)
-	if not ok then
-		error(seated, 0)
-	end
-	return seated
 end
 
 function NpcWalk.newPath(cfg, radius: number?)

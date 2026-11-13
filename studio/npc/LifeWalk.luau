@@ -36,7 +36,8 @@
 --                                -- when not walked
 --   LifeWalk.doorVenues(from, to) -- the venues whose swing doors a walk from `from` to `to` passes (nil within one)
 -- Kit values: Kit.Npc (DoorSettle, StandStep, NarrowVenues, AgentRadius, SpotReach, SitReach, TargetTries, RegroupWait,
--- Tick, WalkSpeed, BlockedTime, StuckTime).
+-- SlideTime, Tick, WalkSpeed, BlockedTime, StuckTime). A wait for a bench's way to clear lasts RegroupWait past the
+-- longest slide the bench holds (NpcSlide.benchWait), so a partymate behind a slide does not give up while it slides.
 -- Mirror of studio/npc/LifeWalk.luau in the project folder.
 local DalbitNpcs = script.Parent
 local D = require(DalbitNpcs.LifeDeps) :: any
@@ -47,6 +48,7 @@ local LifeSetup = require(DalbitNpcs.LifeSetup) :: any
 local LifeBuilding = require(DalbitNpcs.LifeBuilding) :: any
 local LifeBodies = require(DalbitNpcs.LifeBodies) :: any
 local BenchMemo = require("./BenchMemo")
+local NpcSlide = require("./NpcSlide")
 
 local NpcBody, NpcWalk, SeatGroups, Claims, HouseRules = D.NpcBody, D.NpcWalk, D.SeatGroups, D.Claims, D.HouseRules
 local C = D.Kit.Npc
@@ -312,6 +314,11 @@ local function benchOf(r: Walker, seat: any, fresh: boolean, leaving: boolean?):
 	return BenchMemo.get(r.benchMemo, seat, find)
 end
 
+-- how long a sitter waits for bench's way to clear (the header's bench wait); RegroupWait off a bench
+local function benchWait(bench: any): number
+	return if bench ~= nil then NpcSlide.benchWait(bench.seats, C.RegroupWait, C.SlideTime) else C.RegroupWait
+end
+
 -- off its seat (a club seat's claim, the guest's own, given up), stepping back to where it walked up from, as
 -- ClubLife's sitters do
 local function standUp(r: Walker)
@@ -319,10 +326,10 @@ local function standUp(r: Walker)
 	overlay(npc, nil)
 	local seat = npc.humanoid.SeatPart
 	-- a bench seat is left the way it was taken: along the bench to the seat it is taken from, once no one sits in the
-	-- way (RegroupWait at most, else straight off it); the sitting's lookup (benchOf), taken as it stands from it
+	-- way (benchWait at most, else straight off it); the sitting's lookup (benchOf), taken as it stands from it
 	local bench = if seat ~= nil then benchOf(r, seat, false, true) else nil
 	if bench then
-		local stop = os.clock() + C.RegroupWait
+		local stop = os.clock() + benchWait(bench)
 		while not SeatGroups.clear(bench, npc.humanoid) and os.clock() < stop do
 			task.wait(C.Tick)
 		end
@@ -367,7 +374,7 @@ end
 -- walk to one of seat's approaches (TargetTries of them) and sit from there; force: set onto the first approach (onto
 -- the seat itself when it has none) when no walk got there; true when seated. A bench seat (SeatGroups.bench) is
 -- taken from its bench's seat with a near approach and slid into (NpcWalk.slide). Before sitting it waits its turn
--- (RegroupWait at most): a seat on a partymate's way further in waits for that one to slide past, and a slide waits
+-- (benchWait at most): a seat on a partymate's way further in waits for that one to slide past, and a slide waits
 -- for no one to sit on its way; a forced guest whose way is still taken is sat straight in.
 local function sitAt(r: Walker, seat: any, force: boolean?, to: string?, opts: any): boolean
 	local npc = r.npc
@@ -404,7 +411,7 @@ local function sitAt(r: Walker, seat: any, force: boolean?, to: string?, opts: a
 	local function blocked()
 		return seat.Occupant ~= nil or (bench ~= nil and not SeatGroups.clear(bench, nil)) or behind(r, seat)
 	end
-	local stop = os.clock() + C.RegroupWait
+	local stop = os.clock() + benchWait(bench)
 	while blocked() and os.clock() < stop do
 		task.wait(C.Tick)
 	end
