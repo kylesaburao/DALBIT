@@ -30,15 +30,14 @@
 -- that the player has a live character within Kit.Seats.Distance + Reach of it and is not mid-slide, that a ray from
 -- the player's HumanoidRootPart to the prompt's point hits nothing but the bodies (every character, BODY_FOLDERS)
 -- and the seat's own furniture (SeatPrompt.ignore; collidable parts only), then (no yield
--- between the check and the sit) Seat:Sit. A
--- bench seat with no near place to stand (SeatGroups.bench: a booth seat closed by the glass, or a U booth's inner seat,
--- taken from its seating group's end) is sat at its bench's open end and slid along to it with the NPCs' NpcWalk.slide
--- (NpcSlide: Kit.Npc.SlideTime per seat passed), when every seat on the way is empty and unreserved, a player hold
--- counting as free (SeatPrompt.sitFrom, SeatPrompt.pathFree with HostRules.isPlayerHold); otherwise the player is sat
--- on it directly. The bench lookup's cfg is
--- SeatPrompt.benchCfg(Kit.Npc) (every field NpcWalk and SeatGroups read on that path; studio/npc/tests/kit.luau checks
--- them); a seat whose bench lookup throws (geometry it cannot resolve) is warned about once and sat on directly from
--- then on. The slide claims its target seat
+-- between the check and the sit) Seat:Sit. A bench seat with no near place to stand (SeatGroups.bench: a booth seat
+-- closed by the glass, or a U booth's inner seat, taken from its seating group's end) is sat at its bench's open end
+-- and slid along to it with the NPCs' NpcWalk.slide (NpcSlide: Kit.Npc.SlideTime per seat passed), when every seat on
+-- the way is empty and unreserved, a player hold counting as free (SeatPrompt.pathFree with HostRules.isPlayerHold);
+-- otherwise the player is sat on it directly. The bench lookup's cfg is SeatPrompt.benchCfg(Kit.Npc) (every field
+-- NpcWalk and SeatGroups read on that path, PartyMax among them for a joined bench; studio/npc/tests/kit.luau checks
+-- the rest); a seat whose bench lookup throws (geometry it cannot resolve) is warned about once and sat on directly
+-- from then on. The slide claims its target seat
 -- and every seat on the way in Claims (the humanoid as owner) until it ends, so no other prompt and no NPC takes them;
 -- a player who jumps off mid-slide is let go where they are.
 --
@@ -208,7 +207,9 @@ local function sit(player, seat)
 			)
 		end
 	end
-	local from = SeatPrompt.sitFrom(seat, bench, humanoid, HostRules.isPlayerHold)
+	local from = if bench and SeatPrompt.pathFree(bench.path, humanoid, HostRules.isPlayerHold)
+		then bench.from
+		else seat
 	from:Sit(humanoid)
 	if from == seat then
 		return
