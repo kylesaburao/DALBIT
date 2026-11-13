@@ -49,6 +49,8 @@ pub enum Error {
     },
     /// A place row outside every mapped root: the place TSV came from other roots than the disk TSV's.
     OutsideRoots(String),
+    /// A `--folder` that names no folder of the disk TSV (empty when none was given).
+    Folder(String),
     /// A disk TSV path that doesn't end in [`crate::tsv::EXTENSION`].
     OutPath(String),
     /// A snippet page outside the disk TSV's pages.
@@ -99,6 +101,8 @@ impl fmt::Display for Error {
                 )
             }
             Self::Page { page, pages } => write!(f, "page {page} is past the last page, {pages}"),
+            Self::Folder(name) if name.is_empty() => write!(f, "snippet --folder needs a folder name"),
+            Self::Folder(name) => write!(f, "--folder {name}: no script of the disk TSV is in that folder"),
             Self::OutPath(path) => write!(f, "--out {path}: must end in {}", crate::tsv::EXTENSION),
         }
     }

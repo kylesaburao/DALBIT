@@ -20,12 +20,40 @@ const HEADER_FIELD: &str = "{header}";
 /// Separates the root names.
 const ROOTS_SEPARATOR: &str = ", ";
 
-/// The Luau, with the fields above. Its rows are `<full name><TAB><class><TAB><size>` under a `# <total> rows` line
-/// (the place TSV of [`crate::tsv::parse_place_files`]).
-const TEMPLATE: &str = r##"{header}
+/// The template's field for the folder list of [`render_folders`] (Luau string literals).
+const FOLDERS_FIELD: &str = "{folders}";
+/// The template's field for the hash's start value.
+const OFFSET_FIELD: &str = "{offset}";
+/// The template's field for the hash's prime, less its power of two.
+const PRIME_LOW_FIELD: &str = "{prime_low}";
+/// The template's field for the hash's prime's power of two, as a shift.
+const PRIME_SHIFT_FIELD: &str = "{prime_shift}";
+/// The template's field for the hash's modulus.
+const MODULUS_FIELD: &str = "{modulus}";
+
+/// The digest hash, FNV-1a 32-bit, defined once here. `hash(text)` starts at [`FNV_OFFSET`]; for each byte of the
+/// text's UTF-8 it xors the byte in, then multiplies by [`FNV_PRIME`] modulo 2^32. A folder's text is its rows
+/// `<name><TAB><class><TAB><size>` (the name is the last segment of the full name), sorted bytewise and joined by LF
+/// with no trailing LF. The Luau of [`DIGEST_TAIL`] computes the same hash (the product split as `h << 24` plus
+/// `h * (prime - 2^24)`, so no step passes 2^53), and a digest line is `<folder><TAB><row count><TAB><hash as 8
+/// lower-case hex digits>`, where the folder is the scripts' parent's full name.
+pub const FNV_OFFSET: u32 = 2_166_136_261;
+/// The hash's prime.
+pub const FNV_PRIME: u32 = 16_777_619;
+/// The power of two [`FNV_PRIME`] holds: it is `1 << PRIME_SHIFT` plus a small remainder.
+const PRIME_SHIFT: u32 = 24;
+
+/// The digest hash of `text` (the definition above).
+pub fn fnv1a(text: &str) -> u32 {
+    text.bytes().fold(FNV_OFFSET, |hash, byte| {
+        (hash ^ u32::from(byte)).wrapping_mul(FNV_PRIME)
+    })
+}
+
+/// The Luau every mode starts with: the roots' scripts, in `scripts`.
+const HEAD: &str = r##"{header}
 local ROOTS = { {roots} }
-local FROM, COUNT = {from}, {count}
-local rows = {}
+local scripts = {}
 for _, full in ROOTS do
 	local names = string.split(full, ".")
 	local root = game:GetService(names[1])
@@ -36,17 +64,85 @@ for _, full in ROOTS do
 	table.insert(list, root)
 	for _, s in list do
 		if s:IsA("LuaSourceContainer") then
-			table.insert(rows, s:GetFullName() .. "\t" .. s.ClassName .. "\t" .. #s.Source)
+			table.insert(scripts, s)
 		end
 	end
+end
+"##;
+
+/// The paged mode's rows are `<full name><TAB><class><TAB><size>` under a `# <total> rows` line (the place TSV of
+/// [`crate::tsv::parse_place_files`]).
+const PAGE_TAIL: &str = r##"local FROM, COUNT = {from}, {count}
+local rows = {}
+for _, s in scripts do
+	table.insert(rows, s:GetFullName() .. "\t" .. s.ClassName .. "\t" .. #s.Source)
 end
 table.sort(rows)
 return "# " .. #rows .. " rows\n" .. table.concat(rows, "\n", FROM, math.min(#rows, FROM + COUNT - 1))
 "##;
 
+/// The folder mode: the paged mode's rows, for the scripts whose parent's full name is in `FOLDERS`.
+const FOLDER_TAIL: &str = r##"local FOLDERS = {}
+for _, name in { {folders} } do
+	FOLDERS[name] = true
+end
+local rows = {}
+for _, s in scripts do
+	if s.Parent and FOLDERS[s.Parent:GetFullName()] then
+		table.insert(rows, s:GetFullName() .. "\t" .. s.ClassName .. "\t" .. #s.Source)
+	end
+end
+table.sort(rows)
+return "# " .. #rows .. " rows\n" .. table.concat(rows, "\n")
+"##;
+
+/// The digest mode: one `<folder><TAB><count><TAB><hash>` line per folder (see [`FNV_OFFSET`]).
+const DIGEST_TAIL: &str = r##"local function fnv1a(text)
+	local hash = {offset}
+	for i = 1, #text do
+		hash = bit32.bxor(hash, string.byte(text, i))
+		hash = (bit32.lshift(hash, {prime_shift}) + hash * {prime_low}) % {modulus}
+	end
+	return hash
+end
+local folders = {}
+for _, s in scripts do
+	local folder = s.Parent and s.Parent:GetFullName() or ""
+	folders[folder] = folders[folder] or {}
+	table.insert(folders[folder], s.Name .. "\t" .. s.ClassName .. "\t" .. #s.Source)
+end
+local names = {}
+for folder in folders do
+	table.insert(names, folder)
+end
+table.sort(names)
+local lines = {}
+for _, folder in names do
+	local rows = folders[folder]
+	table.sort(rows)
+	table.insert(lines, string.format("%s\t%d\t%08x", folder, #rows, fnv1a(table.concat(rows, "\n"))))
+end
+return table.concat(lines, "\n")
+"##;
+
 /// The pages `rows` script rows make at `page_size` rows each (at least one).
 pub fn page_count(rows: usize, page_size: usize) -> usize {
     rows.div_ceil(page_size).max(FIRST_PAGE)
+}
+
+fn roots_list(table: &DiskTable) -> String {
+    let roots: Vec<String> = table.roots.iter().map(|root| format!("{root:?}")).collect();
+    roots.join(ROOTS_SEPARATOR)
+}
+
+fn assemble(header: &str, table: &DiskTable, tail: &str) -> String {
+    format!("{HEAD}{tail}")
+        .replace(HEADER_FIELD, header)
+        .replace(ROOTS_FIELD, &roots_list(table))
+        .replace(OFFSET_FIELD, &FNV_OFFSET.to_string())
+        .replace(PRIME_SHIFT_FIELD, &PRIME_SHIFT.to_string())
+        .replace(PRIME_LOW_FIELD, &(FNV_PRIME - (1 << PRIME_SHIFT)).to_string())
+        .replace(MODULUS_FIELD, &(1u64 << u32::BITS).to_string())
 }
 
 /// The snippet for page `page` (from 1) of `table`'s scripts at `page_size` rows each. Its first line is a comment
@@ -56,16 +152,48 @@ pub fn render(table: &DiskTable, page: usize, page_size: usize) -> Result<String
     if page < FIRST_PAGE || page > pages {
         return Err(Error::Page { page, pages });
     }
-    let roots: Vec<String> = table.roots.iter().map(|root| format!("{root:?}")).collect();
     let header = format!(
         "-- page {page} of {pages} ({page_size} rows per page, {} disk rows): run every page, save them one after another",
         table.rows.len()
     );
-    Ok(TEMPLATE
-        .replace(HEADER_FIELD, &header)
-        .replace(ROOTS_FIELD, &roots.join(ROOTS_SEPARATOR))
+    Ok(assemble(&header, table, PAGE_TAIL)
         .replace(FROM_FIELD, &((page - FIRST_PAGE) * page_size + 1).to_string())
         .replace(COUNT_FIELD, &page_size.to_string()))
+}
+
+/// The digest snippet: one line per folder (see [`FNV_OFFSET`]), short enough to paste by hand.
+pub fn render_digest(table: &DiskTable) -> String {
+    assemble(
+        &format!(
+            "-- digest of {} disk rows: one line per folder, paste it into a file",
+            table.rows.len()
+        ),
+        table,
+        DIGEST_TAIL,
+    )
+}
+
+/// The row snippet for the scripts in `folders` (their parents' full names), the paged mode's rows for those folders
+/// only. An empty `folders` or a folder with no disk row is an error.
+pub fn render_folders(table: &DiskTable, folders: &[String]) -> Result<String, Error> {
+    if folders.is_empty() {
+        return Err(Error::Folder(String::new()));
+    }
+    for folder in folders {
+        if !table
+            .rows
+            .iter()
+            .any(|row| crate::digest::folder_of(&row.path) == folder)
+        {
+            return Err(Error::Folder(folder.clone()));
+        }
+    }
+    let list: Vec<String> = folders.iter().map(|folder| format!("{folder:?}")).collect();
+    let header = format!(
+        "-- rows of {} folder(s): run it and save the rows, then compare with --folders",
+        folders.len()
+    );
+    Ok(assemble(&header, table, FOLDER_TAIL).replace(FOLDERS_FIELD, &list.join(ROOTS_SEPARATOR)))
 }
 
 #[cfg(test)]
