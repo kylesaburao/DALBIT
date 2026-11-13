@@ -105,16 +105,17 @@ To rebuild one zone later, destroy its folder (props included) and run
 
 **Rebuild the sky mask last.** In every turn that swaps built output (any
 Build5o kind, the Building, a Seoul or district chunk), after every other swap,
-from a fresh Build5o tree. It reads the live Workspace, so it goes after the
-other swaps. First the instant check, which reads the roots' swap stamps and
-walks nothing (`SkyMask.stale`); when it reads stale, spawn the build, poll
-its status (each call returns at once with the phase, the work done and the
-build's clock), cancel it if it must stop (it stops at its next slice and
-leaves the live mask untouched), then swap. Only the tiles whose parts changed
-repaint. Check its stats line: `maxSliceMs` at most twice the budget, the
-dirty tiles, the glass faces, `capped cells 0` and no warning (an unstamped
-root, parts outside the roots or off the Default group). Then record the rows
-the swap returns (`SkyMask.rows`, the mask's tiles and glass):
+bring the sky mask up to date from a fresh Build5o tree. It reads the live
+Workspace, so it goes after the other swaps. First the instant check, which
+reads the roots' swap stamps and walks nothing (`SkyMask.stale`); when it reads
+stale, spawn the build, poll its status (each call returns at once with the
+phase, the work done and the build's clock), cancel it if it must stop (it
+stops at its next slice and leaves the live mask untouched), then swap. Only
+the tiles whose parts changed repaint. Check its stats line: `maxSliceMs` at
+most twice the budget peak it names, the dirty tiles, the glass faces,
+`capped cells 0` and no warning (an unstamped root, parts outside the roots or
+off the Default group). Then record the rows the swap returns (`SkyMask.rows`,
+the mask's tiles and glass):
 
 ```lua
 return require(_G.B5tree.DalbitContext.SkyMask).stale()  -- true and its line: rebuild; false: the mask is current

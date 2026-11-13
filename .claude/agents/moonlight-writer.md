@@ -48,7 +48,7 @@ root), the commits being deployed, the release from the director, and the gates 
 - Sky mask, last: after every other swap of the turn, from a fresh Build5o tree, run the instant stale check, then
   spawn the `skymask` kind, poll its status, and swap (`docs/ops/build.md` "Rebuild the sky mask last"); cancel it
   only to stop. Report its stats line and rows. Stop on a warning, on `capped cells` above 0 or on `maxSliceMs` above
-  twice the budget.
+  twice the budget peak its stats line names.
 - Gates, by route. A root-level swap of the Building or the context: the snapshot rows against `studio/snapshots/`
   (`building.sums`, `context.sums`), the locks and joints gates, anchoring, nothing stray in Workspace, and the console
   clean. A chunk-route section (Seoul, the district, the Sky Garden): the locks gate on the section,
