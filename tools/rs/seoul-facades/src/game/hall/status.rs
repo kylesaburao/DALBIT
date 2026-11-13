@@ -82,10 +82,9 @@ pub fn status(class: ClassId, key: HallKey) -> Status {
     }
 }
 
-/// How a planting kind is built, or that it waits: the kinds whose constructor `plantKinds[kind].as` names exists in
-/// the crate and takes a placement's foot, height and spread are built ([`super::planting`]); the kinds whose masses
-/// the crate lays only from the study's own blobs and trunk boxes (a pine's pads on its leaning trunk, a maple's clump
-/// on its trunk, a bamboo clump's culms) wait for a constructor that lays them from a placement.
+/// How a planting kind is built ([`super::planting`]): the kinds whose constructor `plantKinds[kind].as` names takes a
+/// placement's foot, height and spread through it; the pine, the maple, the low maple and the bamboo clump, which the
+/// crate lays only from the study's blobs, from the page's own drawing of them ([`super::plants`]).
 #[must_use]
 pub fn plant_status(kind: PlantKind) -> PlantStatus {
     use PlantKind as K;
@@ -94,7 +93,9 @@ pub fn plant_status(kind: PlantKind) -> PlantStatus {
         K::Hedge | K::Fern => PlantStatus::Built(PlantBuild::Shrub),
         K::Rock => PlantStatus::Built(PlantBuild::Rock),
         K::Zelkova => PlantStatus::Built(PlantBuild::Tree),
-        K::Pine | K::Maple | K::LowMaple | K::Bamboo => PlantStatus::NotYet,
+        K::Pine => PlantStatus::Built(PlantBuild::Pine),
+        K::Maple | K::LowMaple => PlantStatus::Built(PlantBuild::Maple),
+        K::Bamboo => PlantStatus::Built(PlantBuild::Bamboo),
     }
 }
 
@@ -118,4 +119,10 @@ pub enum PlantBuild {
     Rock,
     /// `planting::tree` with `tree_extras`, and `garden_fit`'s soil ring and understorey shrub.
     Tree,
+    /// The drawn pine: three trunk lengths and four pads ([`super::plants::pine`]).
+    Pine,
+    /// The drawn maple: a trunk and two clumps ([`super::plants::maple`]).
+    Maple,
+    /// The drawn bamboo clump: three culms with crowns and node rings ([`super::plants::bamboo`]).
+    Bamboo,
 }
