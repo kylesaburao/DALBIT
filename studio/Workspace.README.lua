@@ -2498,8 +2498,8 @@ the main floor and under the stadium's roof; faint on the lower floor and in
 UMBRA; none in ECLIPSE. Under the roof is the rain's own rule: the sky's
 DryZoneLive over SeoulShowPlan.Roof.DryZone (WeatherPlace.roofedAt), so sound
 and rain agree. DroneHum hums at the portal's
-two open ends and on floor 181's former garden guard lines (SkyGardenPlan; they
-move to the park with the area) from DronesStart to DronesEnd.
+two open ends and on SkyGardenPlan's guard lines at floor 181 (they move to the
+park with the area) from DronesStart to DronesEnd.
 BuskerSound plays the guitar on parts tagged DalbitBusker while their Playing
 attribute is true. WetSteps (the Footsteps script's) gives steps on outdoor
 floors with no roof overhead, and not under the stadium's roof, the wet group
@@ -5911,7 +5911,7 @@ decks and columns, a glass balustrade with a brass rail, a glass room with
 a lit ceiling, its core and tables, and a lawn with trees and benches. It is
 seen from outside only: no lift stops there and none of it collides (no
 reach, section 26). Its trees draw from a Random of their own on
-ContextPlan OWN.seed, so the own tower's other pieces are as before.
+ContextPlan OWN.seed, so the own tower's shared stream is not drawn from.
 The Sky Garden on floor 181 is retired: Build5o has no garden kind, the
 context build makes no SkyGarden, and a context swap sends any SkyGarden
 left in the live context to the backup with the rest. Its jeongja (the tea
@@ -5977,8 +5977,8 @@ JunctionAbove (floor 181, section 24) collides.
 
 27. THE SKY GARDEN'S CEILING ART (phase 5g; brief 16)
 -----------------------------------------------------
-The lit painting the retired Sky Garden carried under its soffit (section
-24): a Korean ink landscape (sansuhwa) after Jeong Seon's Geumgang jeondo, the
+The lit painting of Kit.SkyArt and SkyCeilingPlan (section 24): a Korean ink
+landscape (sansuhwa) after Jeong Seon's Geumgang jeondo, the
 pale granite fingers against the dark earth half, Birobong as Inwang
 jesaekdo's dark rock with the moon (달빛) over it, mist, pines, a pavilion
 and a red seal; research and sources in docs/detail-notes/5g/
