@@ -8,8 +8,9 @@ re-read on 611ca0fe5; no `tools/rs/seoul-facades` change between them).
 item 2). Its existence authorizes no code change; each step below starts only on the director's word after that.
 Judged by three Sonnet judges (round 1: 7 issues, round 2: 8 with one blocker, round 3: 6, no blocker); the round 3
 fixes were not read by a judge, as the loop ended at its cap.
-Handoff workflow: excluded at the user's request (the project's standing rule: a builder's continuation record is its
-area file, `docs/builders/skygate-sky.md`, updated at each phase end).
+Handoff workflow: unconfirmed (assessed applicable: nine ordered steps across five builders, ending in two landings
+within one turn); the director asks the user. Until then, the continuation record is the area file
+`docs/builders/skygate-sky.md`.
 
 ## 1. What the user decided, and what this plan settles
 
@@ -87,7 +88,9 @@ site's tidy-up (brief 66 step 6); interactive telescopes (neither garden has the
 
 ## 3. What SKY GATE's park provides and lacks (the park survey; paths under `tools/rs/seoul-facades/src/`)
 
-Live in MOONLIGHT from main's Rust towers (SKY GATE 21,956 parts, `docs/builders/b6-rust-facades.md:125-134`); b7's
+On main and in the Seoul page. The live tower `Towers.SkyGate` holds 21,956 parts (the studio-reader count), and the
+park and painting are inferred to be live from b6's record (`docs/builders/b6-rust-facades.md:125-134`); the place read
+did not look inside the tower, so that is confirmed at turn 2's start (section 11). b7's
 garden items G1 to G9 are on branch `b7-64-detail` 01ce094a7, not yet on main (`docs/DIRECTOR-HANDOFF.md:32, 37`).
 
 | Need | Provides | Lacks |
@@ -286,7 +289,7 @@ From the studio-reader count of MOONLIGHT on 2026-11-12: the place holds 398,551
 | **After turn 2** | **between about 382,100 and 383,800** |
 
 b7's park items (about 2,815, `docs/detail-notes/64/b7-detail-plan.md:105`) are brief 64's and land on their own; with
-them the place stands near 384,900, well under the cap. The figures README section 24 gives (7,073) predate the
+them the place stands between about 384,900 and 386,600, well under the cap. The figures README section 24 gives (7,073) predate the
 service pad and later rebuilds; the live count above governs.
 
 ## 9. Turn 2 in MOONLIGHT (before brief 66's turn 3)
@@ -348,4 +351,5 @@ garden's; the old plans and their Python stay as the crate's inputs.
   lands.
 - The tower's container layout lets one Model hold the painting's 16 blocks and sit beside the park's lights (b6).
 - gust-sky's step 1b box encoding is on main before the readers use it.
+- SKY GATE's park and painting elements are in the live tower (one studio-reader look inside `Towers.SkyGate`).
 - Re-measure the live counts at turn 2's start; section 8's figures are from 2026-11-12.
