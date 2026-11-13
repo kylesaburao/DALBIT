@@ -23,7 +23,7 @@
 --         the wet glass: every Glass part under ROOTS (not the skyline, not a mover), anchored and below Transparency
 --         1, through WetGlass.facesOf against the just-built mask (no extra rays); a face centred outside the grid is
 --         dropped and counted.
---       It yields (task.wait) after every tile and every SkyGardenPlan.CHUNK parts, so no Studio call blocks, and
+--       It yields (task.wait) after every tile and every WALK_CHUNK instances, so no Studio call blocks, and
 --       writes its progress on folder for Build5o.status (SkyMask.progress). Prints SkyMask.statsLine of the result
 --   SkyMask.fingerprint() -> string
 --       SkyMaskGrid.fingerprint over, for each of ROOTS in order (the context whole, its skyline and air taxis
@@ -31,7 +31,7 @@
 --       SkyMaskPlan.frameLine(Kit.Building). A root's print adds, for every BasePart under it, SkyMaskGrid.fingerprint
 --       of SkyMaskPlan.partLine (world position and orientation, size, Transparency, Anchored, CanQuery and whether a
 --       mover holds it): only what changes the rays, and order-independent. It walks every root's parts with a
---       task.wait() after each SkyGardenPlan.CHUNK of them, so it must run in a thread that may yield (the build's
+--       task.wait() after each WALK_CHUNK of them, so it must run in a thread that may yield (the build's
 --       job, or the stale gate's own task.spawn)
 --   SkyMask.liveFingerprint() -> string?
 --       the live ReplicatedStorage.DalbitSkyMask Header's Fingerprint, read from a clone of the module (require caches
@@ -54,7 +54,6 @@ local PlaceNames = require(Build.PlaceNames)
 local Snapshot = require(Build.Snapshot)
 local SeoulNames = require("./SeoulNames")
 local SkyMaskPlan = require("./SkyMaskPlan")
-local CHUNK = require("./SkyGardenPlan").CHUNK
 
 -- the sky modules' types, from their fixed places (types only, never run)
 type SkyNamesApi = typeof(require(ReplicatedStorage.DalbitSky.SkyNames))
@@ -112,6 +111,11 @@ local RECAST = 0.01 -- studs below a skipped hit the next cast starts, past the 
 -- casts one cell's ray may take past invisible and unanchored parts: far more than any stack of zones, seats and
 -- triggers in one column; a cell past it reads blocked and is counted (Stats.capped)
 local MAX_CASTS = 64
+-- instances the fingerprint and the glass walks read between yields: a part's line and hash (about 16 formatted
+-- numbers and an FNV pass over some 120 bytes) costs tens of microseconds in Luau, so a stretch stays near a few tens
+-- of milliseconds and Studio keeps drawing (an estimate until the test place times it; the build's stats give the
+-- totals)
+local WALK_CHUNK = 1000
 -- the attribute on the job folder carrying the build's progress
 local PROGRESS = "SkyMaskProgress"
 
@@ -263,7 +267,7 @@ local function excludedParts(): { [Instance]: boolean }
 	return set
 end
 
--- one root's print over its BaseParts, yielding after every CHUNK parts (counted across roots in walked)
+-- one root's print over its BaseParts, yielding after every WALK_CHUNK parts (counted across roots in walked)
 local function rootPrint(root: Instance, excluded: { [Instance]: boolean }, walked: { n: number }): SkyMaskPlan.Print
 	local p = SkyMaskPlan.newPrint()
 	for _, d in root:GetDescendants() do
@@ -283,7 +287,7 @@ local function rootPrint(root: Instance, excluded: { [Instance]: boolean }, walk
 		)
 		SkyMaskPlan.add(p, SkyMaskGrid.fingerprint(line))
 		walked.n += 1
-		if walked.n % CHUNK == 0 then
+		if walked.n % WALK_CHUNK == 0 then
 			task.wait()
 		end
 	end
@@ -403,7 +407,7 @@ local function wetFaces(m: GridMask, out: { Instance }, folder: Instance): { Fac
 			local children = inst:GetChildren()
 			table.move(children, 1, #children, #stack + 1, stack)
 			seen += 1
-			if seen % CHUNK == 0 then
+			if seen % WALK_CHUNK == 0 then
 				setProgress(folder, `glass: {seen} instances read`)
 				task.wait()
 			end
