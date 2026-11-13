@@ -42,6 +42,7 @@ local GROUPS = {
 	"Size",
 	"Bind",
 	"Kit",
+	"Type",
 }
 
 test("the module and each group are frozen tables of strings", function()

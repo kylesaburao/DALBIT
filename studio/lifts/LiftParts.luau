@@ -7,8 +7,17 @@
 --   LiftParts.turnOf(frame) -> CFrame         the frame as a world CFrame: its yaw about its pivot (identity unturned)
 --   LiftParts.turn(m, frame)                  a built model (a car or a landing) turned into the world by it
 --   LiftParts.turnVector(frame, v) -> Vector3 a world offset worked out in the local layout (a leaf's slide) turned
---   LiftParts.world(frame, x, y, z) -> Vector3   a local plan point's world point (Kit.world of LiftFrame.toWorld)
---   LiftParts.facing(frame, p, o, z) -> CFrame   standing at local plan point p on level z, facing local direction o
+--   LiftParts.onFloor(frame, landing, x, y) -> Vector3   a local plan point's world point on a floor's landing (its
+--                                             frame's, at its level: BuildingFrame.toWorld of LiftFrame.toWorld)
+--   LiftParts.facing(frame, p, o, landing) -> CFrame   standing at local plan point p on the landing's floor, facing
+--                                             local direction o
+-- A floor's landing (FloorLanding.Landing: the Building's floors on Kit.Building, G on Kit.GroundHall or the site, every
+-- other floor on the site) meets the world through
+--   LiftParts.onLanding(m, landing)           a model built in construction space at the landing's level (a car at its
+--                                             home floor, a landing's fittings) set on the landing's frame
+--                                             (BuildingFrame.setModel), every LiftSlide under it turned with it
+--   LiftParts.turnSlides(m, cf)               every LiftSlide (a world offset) under m turned by cf's rotation: what a
+--                                             model's move by cf does to them (a ride between floors of two turns)
 -- An identity frame leaves every number as built.
 -- ModuleScript at ServerScriptService.DalbitLifts.LiftParts. Mirror of studio/lifts/LiftParts.luau in the project
 -- folder.
@@ -24,6 +33,9 @@ local LiftGui = require(ReplicatedStorage.DalbitLifts.LiftGui)
 local LiftFrame = require("./LiftFrame")
 local LiftGeometry = require("./LiftGeometry")
 local LiftTypes = require("./LiftTypes")
+-- the building frame and a lift floor's landing (Kit's siblings, there with it before any server script runs)
+local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame)
+local FloorLanding = require(ServerStorage.DalbitBuild.FloorLanding)
 -- Kit's type from its static path; the runtime require waits for it by name
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
 local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: KitApi
@@ -181,13 +193,36 @@ function LiftParts.turnVector(frame: LiftFrame.Frame, v: Vector3): Vector3
 	return t * v - t.Position
 end
 
-function LiftParts.world(frame: LiftFrame.Frame, x: number, y: number, z: number): Vector3
+function LiftParts.onFloor(frame: LiftFrame.Frame, landing: FloorLanding.Landing, x: number, y: number): Vector3
 	local p = LiftFrame.toWorld(frame, { x, y })
-	return Kit.world(p[1], p[2], z)
+	return BuildingFrame.toWorld(landing.frame, p[1], p[2], landing.z)
 end
 
-function LiftParts.facing(frame: LiftFrame.Frame, p: LiftGeometry.Point, o: LiftGeometry.Point, z: number): CFrame
-	return CFrame.lookAt(LiftParts.world(frame, p[1], p[2], z), LiftParts.world(frame, p[1] + o[1], p[2] + o[2], z))
+function LiftParts.facing(
+	frame: LiftFrame.Frame,
+	p: LiftGeometry.Point,
+	o: LiftGeometry.Point,
+	landing: FloorLanding.Landing
+): CFrame
+	local at = LiftParts.onFloor(frame, landing, p[1], p[2])
+	return CFrame.lookAt(at, LiftParts.onFloor(frame, landing, p[1] + o[1], p[2] + o[2]))
+end
+
+function LiftParts.onLanding(m: Model, landing: FloorLanding.Landing)
+	if BuildingFrame.isIdentity(landing.frame) then
+		return
+	end
+	BuildingFrame.setModel(landing.frame, Kit.Y0, m)
+	LiftParts.turnSlides(m, BuildingFrame.cframe(landing.frame, Kit.Y0))
+end
+
+function LiftParts.turnSlides(m: Instance, cf: CFrame)
+	for _, d in m:GetDescendants() do
+		local slide = d:GetAttribute(ATTR.LiftSlide)
+		if typeof(slide) == N.Type.Vector3 then
+			d:SetAttribute(ATTR.LiftSlide, cf:VectorToWorldSpace(slide :: Vector3))
+		end
+	end
 end
 
 -- the world offset that raises part (a service lift leaf or gate, or a piece riding it) fully open: height (the door's)

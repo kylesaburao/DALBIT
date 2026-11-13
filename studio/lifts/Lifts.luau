@@ -252,7 +252,7 @@ local ATTR, ACTION, DOOR = N.Attr, N.Action, Dispatch.Door
 -- LiftRequest's per-player limiter (onRequest), keyed by the action; Lifts.start drops a leaving player's record
 local requests = Limiter.new(LiftRules.requestGaps(ACTION, L.RequestGap), SayOnce.new(warn))
 local localXY, planZ, rootsIn, inside = LiftBodies.localXY, LiftBodies.planZ, LiftBodies.rootsIn, LiftBodies.inside
-local rootOf, aboardInCab, stand = LiftBodies.rootOf, LiftBodies.aboardIn, LiftBodies.stand
+local rootOf, aboardInCab, stand, carry = LiftBodies.rootOf, LiftBodies.aboardIn, LiftBodies.stand, LiftBodies.carry
 
 type Dispatcher = Dispatch.Dispatcher
 type State = Dispatch.State
@@ -381,19 +381,18 @@ local function boardedIn(riders: { [Model]: BasePart }, car: Car): { [Model]: CF
 	return out
 end
 
--- moves the car to floor by PivotTo, and everyone aboard (aboardIn) by the same height, keeping their place in the car.
+-- moves the car to floor by PivotTo and everyone aboard (aboardIn) with it, landing to landing (LiftBodies.carry).
 -- A player aboard as the ride started (car.boarded) whom the server no longer sees aboard (a lagging client's stale
 -- position: the doors were shut all ride) is set at their place in the cab as it started, so they ride with it
 local function moveTo(car: Car, floor: string)
 	if car.at == floor then
 		return
 	end
-	local levels = car.bank.levels
-	local rise = Vector3.new(0, levels[floor] - levels[car.at], 0)
+	local from, to = car.bank.landings[car.at], car.bank.landings[floor]
 	local riders = aboardIn(car)
-	car.model:PivotTo(car.model:GetPivot() + rise)
+	LiftBodies.carryCar(car.model, from, to)
 	for model in riders do
-		model:PivotTo(model:GetPivot() + rise)
+		model:PivotTo(carry(from, to, model:GetPivot()))
 	end
 	local boarded = car.boarded
 	if boarded ~= nil then
@@ -418,12 +417,12 @@ end
 
 -- n CFrames on floor in front of car's landing door there (Lifts.front), facing into the hall (its bank's frame's)
 local function exitsAt(car: Car, floor: string, n: number): { CFrame }
-	local z = car.bank.levels[floor]
+	local landing = car.bank.landings[floor]
 	local door = car.doors[floor]
 	local o = Lifts.outward(door)
 	local out = {}
 	for k, p in Lifts.front(door, n, L) do
-		out[k] = LiftBuild.facing(car.bank.frame, p, o, z)
+		out[k] = LiftBuild.facing(car.bank.frame, p, o, landing)
 	end
 	return out
 end
@@ -472,8 +471,8 @@ end
 -- till RideEnd's move, and a RequestStreamAroundAsync there. A player who leaves, dies or respawns meanwhile is waited
 -- on no more (arrive). A later ride's wait replaces an earlier one's
 local function loadRide(car: Car, to: string, duration: number, riders: { [Model]: BasePart })
-	local levels = car.bank.levels
-	local destination = car.cab.Position + Vector3.new(0, levels[to] - levels[car.at], 0)
+	local landings = car.bank.landings
+	local destination = carry(landings[car.at], landings[to], car.cab.CFrame).Position
 	car.loads += 1
 	local wait: Wait = { ride = car.loads, players = {}, settling = carriesCargo(car), settleAt = nil }
 	local landing = car.landing[to]
@@ -670,10 +669,11 @@ local function rescue(player: Player)
 		return
 	end
 	for _, car in cars do
-		local levels = car.bank.levels
-		for key, level in levels do
-			local p, z = localXY(root.Position, car.bank.frame, key), planZ(root.Position, key)
-			if Lifts.void(car.shaft, p, z, levels[car.at], L.AboardReach, { [key] = level }, L.VoidDepth) then
+		local bank = car.bank
+		for key, level in bank.levels do
+			local p, z = localXY(root.Position, bank.frame, key), planZ(root.Position, key)
+			local carZ = bank.heights[car.at] - bank.landings[key].frame.y0 -- the car's level in key's frame
+			if Lifts.void(car.shaft, p, z, carZ, L.AboardReach, { [key] = level }, L.VoidDepth) then
 				local rec = carried[player]
 				if rec ~= nil and rec.car.at == rec.floor then
 					local cf = rec.car.cab.CFrame * rec.offset
@@ -681,7 +681,7 @@ local function rescue(player: Player)
 					root.AssemblyLinearVelocity = Vector3.zero
 				else
 					carried[player] = nil
-					local floor = Lifts.nearest(levels, z) :: string
+					local floor = Lifts.nearest(bank.heights, root.Position.Y) :: string
 					stand(model, root, exitsAt(car, floor, 1)[1])
 				end
 				return
@@ -782,14 +782,14 @@ local function spots(car: Car, floor: string, n: number, out: boolean): ({ CFram
 			table.move(given, 1, #given, #taken + 1, taken)
 		end
 	end
-	local z = car.bank.levels[floor]
+	local landing = car.bank.landings[floor]
 	local door = car.doors[floor]
 	local o = Lifts.outward(door)
 	local toward = if out then 1 else -1
 	local points = Lifts.board(door, car.shaft, n, taken, L, Kit.Npc.AgentRadius)
 	local list: { CFrame } = {}
 	for k, p in points do
-		list[k] = LiftBuild.facing(car.bank.frame, p, { toward * o[1], toward * o[2] }, z)
+		list[k] = LiftBuild.facing(car.bank.frame, p, { toward * o[1], toward * o[2] }, landing)
 	end
 	return list, points
 end
@@ -957,7 +957,7 @@ function Lifts.start()
 		end
 		LiftBanks.tagLandings(lobbies, doors, function(i: number): Car
 			return cars[built.cars[i].name]
-		end, banks[1].levels, banks[1].frame)
+		end, banks[1].landings, banks[1].frame)
 		if serviceSpec ~= nil then
 			LiftBanks.tagServiceLandings(lobbies, serviceSpec, cars[serviceSpec.cars[1]])
 		end

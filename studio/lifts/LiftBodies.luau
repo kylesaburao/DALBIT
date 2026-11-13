@@ -4,10 +4,19 @@
 -- step that places a player anywhere (place: freed first from whatever holds it, then stood). The runtime (Lifts) asks
 -- the queries (Lifts.start excludes the lifts' own parts); any server system places through place (the DJ line's
 -- MixLineStand, the updraft's set-down, the paired dance's joiner).
---   LiftBodies.planXY(v, floor), planZ(v, floor) -- a world point's plan x and y, and its plan z, on Kit.Lifts floor
---                                                -- `floor`: the Building's floors (LiftGeometry.onBuilding) through the
---                                                -- building frame (Kit.Building), every other floor by Kit.world's
---                                                -- inverse (the site)
+--   LiftBodies.landing(floor, level)             -- floor `floor`'s landing (FloorLanding.Landing): a Kit.Lifts floor's
+--                                                -- own (FloorLanding.of: the Building's floors on Kit.Building, G on
+--                                                -- Kit.GroundHall or the site by Kit.Arrival), any other (a tower
+--                                                -- bank's) on the site at its level
+--   LiftBodies.planXY(v, floor), planZ(v, floor) -- a world point's plan x and y, and its plan z, on floor `floor`:
+--                                                -- through its landing's frame
+--   LiftBodies.carry(from, to, cf)               -- cf, on landing from's floor, carried to landing to's: the same place
+--                                                -- relative to the floor (a ride's move); a straight rise between two
+--                                                -- landings of the same turn (FloorLanding.sameTurn)
+--   LiftBodies.turnOf(from, to)                  -- that move as a CFrame where the two landings' frames turn apart
+--                                                -- (FloorLanding.cframe's), nil where it is a straight rise
+--   LiftBodies.carryCar(model, from, to)         -- a car's Model carried so, its leaves' LiftSlide (world offsets)
+--                                                -- turned with it where the move turns (LiftParts.turnSlides)
 --   LiftBodies.localXY(v, frame, floor)          -- a world point's plan x and y on floor `floor` (planXY) in a bank's
 --                                                -- frame (LiftFrame.toLocal)
 --   LiftBodies.exclude(instances)                -- the box queries leave out these and their descendants
@@ -48,6 +57,9 @@ local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
 local LiftFrame = require("./LiftFrame")
 local LiftGeometry = require("./LiftGeometry")
 local LiftHolds = require("./LiftHolds")
+local LiftParts = require("./LiftParts")
+-- a lift floor's landing (Kit's sibling, there with it before any server script runs)
+local FloorLanding = require(ServerStorage.DalbitBuild.FloorLanding)
 -- Kit's type from its static path; the runtime require waits for it by name
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
 type BuildingFrameApi = typeof(require(ServerStorage.DalbitBuild.BuildingFrame))
@@ -59,17 +71,47 @@ local L = Kit.Lifts
 
 local LiftBodies = {}
 
--- plan x, y and z of a world point on floor `floor`: a Building floor's through the building frame, any other floor's
--- by Kit.world's inverse (the site)
-local ORIGIN: Vector3 = Kit.world(0, 0, 0)
-local EAST: Vector3, NORTH: Vector3 = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN
-local UP: Vector3 = Kit.world(0, 0, 1) - ORIGIN
+export type Landing = FloorLanding.Landing
+
+-- each Kit.Lifts floor's landing, read once (Kit's are fixed for the server's life)
+local LANDINGS: { [string]: Landing } = {}
+for key in L.Floors do
+	LANDINGS[key] = FloorLanding.of(Kit, key)
+end
+table.freeze(LANDINGS)
+
+function LiftBodies.landing(floor: string, level: number): Landing
+	local own = LANDINGS[floor]
+	return if own ~= nil then own else FloorLanding.site(Kit, level)
+end
+
+-- plan x, y and z of a world point on floor `floor`, through its landing's frame
 local function planOf(v: Vector3, floor: string): (number, number, number)
-	if LiftGeometry.onBuilding(L, floor) then
-		return BuildingFrame.toPlate(Kit.Building, v)
+	local own = LANDINGS[floor]
+	return BuildingFrame.toPlate(if own ~= nil then own.frame else Kit.Site, v)
+end
+
+function LiftBodies.turnOf(from: Landing, to: Landing): CFrame?
+	if FloorLanding.sameTurn(from, to) then
+		return nil
 	end
-	local d = v - ORIGIN
-	return d:Dot(EAST), d:Dot(NORTH), d:Dot(UP)
+	return FloorLanding.cframe(to, Kit.Y0) * FloorLanding.cframe(from, Kit.Y0):Inverse()
+end
+
+function LiftBodies.carry(from: Landing, to: Landing, cf: CFrame): CFrame
+	local turn = LiftBodies.turnOf(from, to)
+	if turn == nil then
+		return cf + Vector3.new(0, FloorLanding.height(to) - FloorLanding.height(from), 0)
+	end
+	return turn * cf
+end
+
+function LiftBodies.carryCar(model: Model, from: Landing, to: Landing)
+	model:PivotTo(LiftBodies.carry(from, to, model:GetPivot()))
+	local turn = LiftBodies.turnOf(from, to)
+	if turn ~= nil then
+		LiftParts.turnSlides(model, turn)
+	end
 end
 function LiftBodies.planXY(v: Vector3, floor: string): LiftGeometry.Point
 	local x, y = planOf(v, floor)

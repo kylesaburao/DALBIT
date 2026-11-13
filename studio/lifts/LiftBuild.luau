@@ -98,7 +98,8 @@
 -- each over the names of the bank that serves it (TowerDirectory.stops). Every bank's displays, panels and LEDs size
 -- their text for that bank's floors and car numbers alone (LiftGeometry.Served). A bank is built from its frame's local
 -- plan numbers (LiftFrame), each car and landing then turned into the world by its frame (LiftParts.turn) before it is
--- parented, a car leaf's LiftSlide turned with it; Moonlight's own banks pass LiftFrame.IDENTITY, built as laid out.
+-- parented, a car leaf's LiftSlide turned with it; Moonlight's own banks pass LiftFrame.IDENTITY, built as laid out
+-- at each floor's level and set on that floor's landing (FloorLanding: LiftParts.onLanding), the cars at the home floor's.
 -- The pieces (faceplates, buttons, displays, held strips, call panels, a car's panel, cab, moving parts and doorways) are
 -- LiftParts', the service car and its landings ServiceBuild's; LiftBuild re-exports measure, slide, rise, light,
 -- facing, service and serviceLanding. Every part, attribute and GUI name is ReplicatedStorage.DalbitLifts.LiftNames'.
@@ -120,6 +121,8 @@ local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Mo
 local Plan, D, F = Kit.Plan, Kit.Detail, Kit.Finish
 local L = Kit.Lifts
 local LiftParts = require("./LiftParts")
+-- a lift floor's landing (Kit's sibling, there with it before any server script runs)
+local FloorLanding = require(ServerStorage.DalbitBuild.FloorLanding)
 local ServiceBuild = require("./ServiceBuild")
 
 local LiftBuild = {}
@@ -545,7 +548,8 @@ end
 -- { panels = { [bank] = callPanel()'s }, directory = the directory board's screen }.
 function LiftBuild.landing(folder: Instance, floor: string, doors: { Door }, floors: { string }): Landing
 	local m, flush = Kit.chunk(N.Prefix.Landing .. floor)
-	local z = L.Floors[floor].z
+	local at = FloorLanding.of(Kit, floor)
+	local z = at.z
 	local panels: { [number]: CallPanel } = {}
 	local ways = waysAt(floors, floor)
 	for b, bank in L.Banks do
@@ -563,6 +567,7 @@ function LiftBuild.landing(folder: Instance, floor: string, doors: { Door }, flo
 	local gap = D.LIFT_FRAME_W + L.Directory.Margin
 	local plate = { face = a.face + a.inward * Kit.LiftHall.CLAD_D, out = a.inward, y0 = a.a1 + gap, y1 = b.a0 - gap }
 	local board = directory(m, floor, z, plate, floorLines(floors, MOONLIGHT), Kit.Venues.Title)
+	LiftParts.onLanding(m, at)
 	flush(folder)
 	return { panels = panels, directory = board }
 end
@@ -633,9 +638,12 @@ function LiftBuild.build(
 ): Built
 	local folder = LiftBuild.folder(parent)
 	local out: Built = { folder = folder, cars = {}, landings = {} }
-	local z = L.Floors[L.MAIN].z
+	-- every car built at the home floor's level in construction space, then set on that floor's landing
+	local home = FloorLanding.of(Kit, L.MAIN)
+	local z = home.z
 	for i, door in doors do
 		out.cars[i] = LiftBuild.car(folder, L.CarName .. i, door, shafts[i], z, floors, MOONLIGHT, LiftFrame.IDENTITY)
+		LiftParts.onLanding(out.cars[i].model, home)
 	end
 	for _, floor in floors do
 		out.landings[floor] = LiftBuild.landing(folder, floor, doors, floors)
@@ -645,10 +653,9 @@ function LiftBuild.build(
 		for _, floor in service.floors do
 			landings[floor] = LiftBuild.serviceLanding(folder, floor, service.doors[floor], service.floors)
 		end
-		out.service = {
-			car = LiftBuild.service(folder, service.shaft, service.doors, z, service.floors),
-			landings = landings,
-		}
+		local car = LiftBuild.service(folder, service.shaft, service.doors, z, service.floors)
+		LiftParts.onLanding(car.model, home)
+		out.service = { car = car, landings = landings }
 	end
 	return out
 end
