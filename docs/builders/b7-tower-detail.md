@@ -13,104 +13,66 @@ Started 2026-11-12 by the director (session k-bbq-roblox). The user: "detail imp
 - **The spec:** `docs/detail-notes/64/facade-3d.html` is the floor (brief 64 items 18, 20, 23). Every study piece keeps
   its place and size; the pass adds game detail beside it, each addition listed in `docs/detail-notes/64/rust-facades.md`
   section 6. Reshaping a study piece needs the user's word.
-- **Worktree and branch:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b7-64-detail`, `b7-64-detail`.
+- **Also owns (brief 66, the director's calls):** the design of GUST's junction storey J's near-view facade for
+  MOONLIGHT's move, and of J's interior hall and park (paused). b6 builds both in `tools/rs/seoul-facades`
+  `game/junction/`.
+- **Worktrees and branches** (siblings of the main checkout, `k-bbq-roblox-<name>`): `b7-64-detail` (the detail pass),
+  `b7-66-facade` (the accepted facade design), `b7-66-hall` (the paused hall and park draft), `b7-docs` on `b7-64-docs`
+  (this file).
 
-## Live state (2026-11-12, handover: the first b7, on Fable, hands orchestration to a new b7 on Opus)
+## Live state (2026-11-12, the Opus b7)
 
-**Model rule** (`.claude/agents/builder.md`, 589bc9cab): Opus orchestrates and builds; Fable design subagents handle
-fine physical detail on the builder's call. Every implementer, checks helper and the MOONLIGHT writer run on Opus.
+**Model rule** (`.claude/agents/builder.md`): Opus orchestrates and builds; Fable design subagents do fine physical
+design; every Fable proposal goes through Sonnet judge rounds (brief 64 item 33, at most 5).
 
-**Live in MOONLIGHT:** nothing of b7's. MOONLIGHT 397,491 parts; Towers 73,214; cap 750,000.
+**Live in MOONLIGHT:** nothing of b7's. Brief 64 item 30 is live (Towers 73,704; place 398,551; cap 750,000).
 
-**The plan:** `docs/detail-notes/64/b7-detail-plan.md`, bound by the user's answers in brief 64 items 31.3.1 to
-31.3.6, judged five rounds (item 33; no blocker; round 5's fixes not judged again). Its G1 row still describes
-coursing on the 48 bodies: the user's "Face them in stone" (31.3.6) replaced it with a thin coursed-stone facing on
-each lawn terrace's exposed side (built: 64 facings 0.3 thick, 90 course joints). Its estimate (about 18,150 parts)
-is superseded by the measured counts below.
+**The detail pass, `b7-64-detail`** (glazing W1 to W8, garden_fit, trim T6 to T10; plan
+`docs/detail-notes/64/b7-detail-plan.md`): rebased onto main, conflicts with b6's fitout and door leaves resolved by
+union. A first landing failed at check.sh: b6's study regeneration (b6a96f5a4) moved the html lines, b7's copied
+study site numbers went stale and the terrace, trim and two glazing lookups silently found nothing. Fixed at 0e20e9422
+(implementer abc8972c419fe8e97): b6's study exposes `study::gate::sites` and `study::gust::sites` (b6 agreed), b7
+reads them, and an empty site lookup is an error. The director lands it with `land.sh --director`; Towers about
+86,757 parts after it. It goes live at the next Towers turn (turn 3), whose expected diff lists it.
 
-**On main:** the skeleton, 5f5a8de6a (kinds Glazing, GardenFit, Trim; empty packages; `DetailInputs`, `DetailPart`,
-`detail_rows` in `tools/rs/seoul-facades/src/game/mod.rs`; `src/game/strips.rs`). `towers --check` at that commit:
-exit 0, 2,086 passed (log `scratchpad/b7-maincheck/run.log`).
+**The J facade** (brief 66 answer 3; accepted, answer 20, "Detailed, 2,476 parts", finish "Clear"; the user, later:
+"b7 gust facade is accepted"): `docs/detail-notes/66/facade-detail.md` and `.html` at bb94d9417 on `b7-66-facade`,
+landing docs-only through land.sh; artifact https://claude.ai/artifact/AJ4eMPEzH2QtwDqrE4R8SC. It is the spec. Four
+Sonnet judge rounds (findings in the session scratchpad `b7-facade/judge1.md` to `judge4.md`; the last: no blockers
+or issues). The user took all ten recommendations. b6 builds it in turn 3 behind `game::junction::GLAZING`
+(skeleton on `b6-66-facade`); the interface: the warm prism replaced by `GameObject::JunctionGlazing`, the `Junction`
+keep-out narrowed to the building's plate grown by 0 (the deck edge band is flush), the finish
+`TowerClearGlass` (SmoothPlastic 169 196 204, transparency 0.85, reflectance 0.1), b7's `DetailLayer` classes and the
+declared contacts in the checks' accepted list; no show row changes (b6). gust-sky's rain carriers sit on the glass's
+outside face; nothing on the panes is stamped.
 
-**Branches and worktrees** (siblings of the main checkout, `k-bbq-roblox-<name>`):
+**The interior hall and park** (brief 66 answer 21: "One tall interior hall, with a nice park in the remaining court
+area of the Gust sky floor"; then answer 22: "Please just focus on the moonlight swap, and make the facade and park
+corrections later"; the user: "pause the interior hall for now"): paused. A Fable designer's partial draft is on
+`b7-66-hall` (docs/detail-notes/66/hall-park.md and .html, if it committed any before the stop), not judged, not
+published. Its brief: the hall's ceiling, inner wall face and light; the park on the 2,001 slab with the portal stair
+(answer 6; the balustrade opening and the updraft edges' retirement are gust-sky's) and the four doorways (answer 7);
+how it meets the accepted facade; the part count; one artifact. MOONLIGHT's own walls are a later pass (answer 21).
 
-| Branch | Worktree | Head | State |
-|---|---|---|---|
-| `b7-64-detail` | `k-bbq-roblox-b7-64-detail` | 5f5a8de6a when the merge started | the merge target; the Opus implementer below is working in it |
-| `b7-64-glazing` | `k-bbq-roblox-b7-64-glazing` | 3ea105672 | W1 to W8, the layer rule, the show guard. check.sh PASS, gate ALL PASS, towers --check 0 blocking (2,604 passed). **Not pushed**: the implementer's push was denied by the permission system; the user allows or does it |
-| `b7-64-garden` | `k-bbq-roblox-b7-64-garden` | 115f7a252 (pushed) | substitutions 9ca2abe6c, G9/G2 7658033ea, G4 bcbeff5b3, garden_fit ca9daf4ac and 115f7a252, FacadeError::Strip aae460be0. check.sh PASS; towers --check, the element diff and the gate not run on the head |
-| `b7-64-trim` | `k-bbq-roblox-b7-64-trim` | 7993163b5 (pushed) | T6 to T10, FacadeError::Strip 9f395e7dd. check.sh PASS; towers --check 0 blocking, 39 trim elements added; gate not run |
-| `b7-64-docs` | `k-bbq-roblox-b7-docs` | follows main | docs-only pushes (this file, the plan) |
-
-**Running:** one Opus implementer, agent id `a5936568a4c5f3231`, in `k-bbq-roblox-b7-64-detail` on `b7-64-detail`,
-logs in `scratchpad/b7-merge/`. Task: rebase onto main; bring in glazing, garden, trim; give every garden_fit and
-trim part its `DetailLayer`; apply the trim rulings; the garden leftovers; then check.sh, `code_quality --check-new`
-and `towers --check --diff <main>` on the merged tree. It reports to whoever resumes it; message it by id. The
-finished Fable implementers (glazing `abf1e070487365913`, trim `aa5c48a1eac356602`, garden `a83bc3fe5132de116`,
-skeleton `a849215a9e178219c`) have nothing running.
-
-**The merge implementer's interim note** (its message, not yet a hand-back; nothing new committed at that point):
-the three branches are cherry-picked onto `b7-64-detail` with no conflicts (one `FacadeError::Strip`); a diagnostic
-`towers --check` with all three packages gave 0 blocking failures. Its changes to judge when it reports:
-- `towers.coplanar` reads a Cylinder as its box and a Ball as its cube, so `layers::place` now steps round parts as
-  boxes; packages are placed one after another, each against the earlier packages' rows as fixed rows
-  (`game::detail_pass`).
-- Joint strips (G1, G3, terrace decks, T8) are cut round the fixed rows in their way (`strips::cut`); T8 is 192
-  parts, the nearest 0.519 from the chamfer line.
-- Two look changes it made: the telescope yoke stands on the post top (0.36 higher); moss pads are let 0.1 into
-  their lawn, tops unchanged.
-- T10 is 4 parts, two courses about 0.5 wide on each of the front and back edges.
-- T6's 22 bare stations are blocked by the box bounds of the turned glass panes and a tilted steel brace; it
-  switched rafter ends to an exact separation test, result not yet measured.
-
-**Measured counts so far** (each on its own branch, before the merge):
-- Glazing: GUST 2,793, NEEDLE 3,248, SKY GATE 2,361. Expected diff: 539 `rooms` elements changed, 515 `glazing`
-  added, 0 removed. plandiff shows 276 panels as removed plus added (189 backings and 87 rooms 0.02 to 0.06
-  different in height at the new depth; its size tolerance is 0.01); no room or backing is gone.
-- Gardens: SKY GATE 2,621 parts, 200 Seats, 10 Lights (4 `GardenLantern`, 6 `GardenStep`); GUST 1,104; NEEDLE 240.
-- Trim: 831 (GUST 439, SKY GATE 392, NEEDLE 0) before the rulings below.
-
-**The layer rule** (the director, on the user's "no fix-up loops"): no repeat of the set-back anywhere. Each detail
-part carries a `DetailLayer` (`src/game/layers.rs`); `detail_rows` calls `layers::place` once; a face steps past the
-stack of stepped fixed faces in its plane plus its layer's number of sets; a clash is an assertion (`LAYER_CLASH`).
-No bound on a fixed row's step is provable from b6's `src/lower/set_back.rs` (largest measured 3 sets), so the stack
-is read, not assumed. Known limits: boxes only; two different-finish detail parts in one layer sharing a plane are
-not separated; the assertion reuses `LowerError::Unmapped`. b6 keeps `set_back.rs` as it is for item 30 and has the
-layer rule for its fixed rows, rooms and planting on its next-pass list: send b6 the table's sha when it lands.
-The show guard is one owner, `src/game/played.rs` (`SHOW_CLEAR` 0.5): `detail_rows` drops any part that meets a
-played row.
-
-**Design calls made by b7** (the merge implementer has them):
-- T9: one rib through the four study brackets, as built (30 parts).
-- T10: only the glass-free strips on the lintel underside's front and back edges; nothing through or below the
-  under-lintel glass, which carries the ceiling painting.
-- T8: each band split either side of the played chamfer line, every part `SHOW_CLEAR` from it (about 192 parts).
-- T6: 10 of 60 eave segments carry no rafter end (suspected: turned chamfer rows' box bounds; use an exact
-  separation test).
-- Rolls and rafter ends run through the lifted eave sweeps, one per segment facet.
-- The director's calls on glazing: W7 keeps its rule (432 closers); the shortfalls stay as built.
-
-**Open, to report or decide:**
-- The six tower plates carry no text (the game layer has no route for a row's text): a placeholder to report.
-- Maple twigs are not rerouted through fork limbs (optional in the plan).
-- Terrace and park Seats: a reach check is in the merge implementer's task.
-- `fitout-brief.md` and skygate-sky: table-top objects, terrace lighting and the two forecourt slabs' joints are
-  skygate-sky's; needle-lobby has T1's seam (within 1 of the portal cut, outside the glass); needle-sky fits out
-  NEEDLE's first crown tier, where b7 adds nothing.
-
-**Next:**
-1. Read the merge implementer's report; judge the result against the plan; send the director measured counts and
-   the layer table's sha (also to b6); correct the plan's G1 row and estimate.
-2. T1 to T5 (street portal, pier courses, plinth joints, collar rafter ends, pier and plinth chamfers) after b6
-   sends its item 30 file list. The plinth is built by b6's `src/game/ground/band.rs`: agree who changes its rows.
-3. A look in a test place when the director has one free, then one MOONLIGHT turn by a moonlight-writer (Opus) after
-   b6's item 30 turn: the pages regenerate there, `docs/detail-notes/64/rust-facades.md` section 6 lists every
-   addition, and README sections 33 and 33.4 are rewritten to the towers as built.
-
-**Rules learned here:** every run logs to a folder only its task writes (a shared `towers.log` made b6 read b7's
-output as its own); `towers --check` never reads the cache; `land.sh` runs check.sh, not the generator, so run
-`towers --check` once after a landing that rebases over other crates.
+## Next (when the director resumes the area)
+1. The hall and park design: resume from `b7-66-hall`, then the judge rounds and one artifact for the user.
+2. The T10 trim look (SKY GATE's lintel underside at 2,560, 4 parts): needs a test place built at the landed sha and
+   one capture from the park; waits for the director.
+3. skygate-sky's ask (brief 67): stable names for the jeongja's tea table and its 4 cushion Seats (TeaTable,
+   TeaCushion1 to 4, from a constant table in garden_fit) as a follow-up commit; the entry, stones and lights stay.
+4. T1 to T5 (street portal, pier courses, plinth joints, collar rafter ends, chamfers). The seam with gust-lobby is
+   agreed: T1 and everything at or outside the glass is b7's; gust-lobby's zone starts 2 inside the glass.
+5. README sections 33 and 33.4 rewritten to the towers as built, at the towers turn.
 
 ## Open items
+- The six tower plates carry no text (the game layer has no route for a row's text): a placeholder to report.
+- Maple twigs are not rerouted through fork limbs (optional in the plan).
 
-- README section 33.4 still describes the towers before brief 64; it is rewritten at this pass's turn (or b6's).
+## Rules learned here
+- Every run logs to a folder only its task writes.
+- `towers --check` never reads the cache; `land.sh` runs check.sh, not the generator, so run `towers --check` once
+  after a landing that rebases over other crates.
+- A crate that copies another module's study numbers goes stale silently when the study regenerates: read the owner's
+  public constants, and make an empty lookup an error.
+- A Towers pages check that passes with 0 blocking can still hide missing detail: compare part counts per tower against
+  the expected additions before calling a regeneration right.
