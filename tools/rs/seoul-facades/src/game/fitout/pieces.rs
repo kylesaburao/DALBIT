@@ -57,7 +57,7 @@
 //! | vitrine | GL NL NS SL SS | `Circulation.luau` `hallVitrine` | 18 |
 //! | hanging scroll | GL NL NS | the ink scroll (`Ink.luau`) | 60 |
 //! | plinth (vase plinth, stacked forms) | GL NL SL | `Hall.luau` `vasePlinths` | 9 |
-//! | planter (with or without a tree; a trough is a long one) | GL NL NS SL SS | `Fitout.luau` `planter` | 25 |
+//! | planter (with or without a tree; a trough is a long one) ([`planter`], built) | GL NL NS SL SS | `Fitout.luau` `planter` | 25 |
 //! | tree | NL NS | `Fitout.luau` `tree` | 16 |
 //! | bamboo planter | GL NL NS SL SS | `Circulation.luau` `bamboo` | 32 |
 //! | seokdeung (stone lantern) | GL NL NS SS | `Hall.luau` `seokdeung` | 11 |
@@ -103,8 +103,10 @@ use crate::lower::solid::{Solid, cuboid};
 use crate::names::ElementId;
 use crate::study::PieceTag;
 
+mod planter;
 mod slat_screen;
 
+pub use planter::{PlanterFinish, PlanterTree, PlanterValues, planter};
 pub use slat_screen::{SlatScreenFinish, SlatScreenValues, slat_screen};
 
 /// The fingerprint domain of the pieces' Kit values.
@@ -119,6 +121,12 @@ const SOLID: RowFlags = RowFlags {
 const SEAT: RowFlags = RowFlags {
     collide: true,
     seat: true,
+    shadow: true,
+};
+/// A part players pass through that casts a shadow (Kit's `decor`).
+const DECOR: RowFlags = RowFlags {
+    collide: false,
+    seat: false,
     shadow: true,
 };
 /// A half and a middle.
@@ -136,6 +144,10 @@ const KICK_D: [&str; 2] = ["Detail", "KICK_D"];
 const KICK_H: [&str; 2] = ["Detail", "KICK_H"];
 /// `Kit.Detail.COPLANAR_SET`.
 const COPLANAR_SET: [&str; 2] = ["Detail", "COPLANAR_SET"];
+/// `Kit.Detail.LEDGE_T`.
+const LEDGE_T: [&str; 2] = ["Detail", "LEDGE_T"];
+/// `Kit.Detail.RECESS`.
+const RECESS: [&str; 2] = ["Detail", "RECESS"];
 /// `Kit.LiftHall.BENCH_SET`.
 const BENCH_SET: [&str; 2] = ["LiftHall", "BENCH_SET"];
 /// `Kit.LiftHall.BENCH_PLINTH_W`.
@@ -163,10 +175,16 @@ pub struct PieceValues {
     /// `Kit.Detail.COPLANAR_SET`: the set-back that keeps two faces off one plane, and so the thinnest part a piece
     /// lays (its rows' floor; a thinner part would break the set-backs).
     pub coplanar_set: f64,
+    /// `Kit.Detail.LEDGE_T`: a ledge board's (a top's, a lip's) thickness.
+    pub ledge_t: f64,
+    /// `Kit.Detail.RECESS`: a shadow line's set-back, and a lip's stand proud.
+    pub recess: f64,
     /// The bench's values.
     pub bench: BenchValues,
     /// The slat screen's values.
     pub slat_screen: SlatScreenValues,
+    /// The planter's values.
+    pub planter: PlanterValues,
 }
 
 /// The lobby bench's values (`Kit.LiftHall`), studs.
@@ -194,6 +212,8 @@ impl PieceValues {
             KICK_D,
             KICK_H,
             COPLANAR_SET,
+            LEDGE_T,
+            RECESS,
             BENCH_SET,
             BENCH_PLINTH_W,
             BENCH_BATTEN_H,
@@ -205,6 +225,7 @@ impl PieceValues {
             print = print.fingerprint(&kit.fingerprint(path)?);
         }
         let (slat_screen, print) = SlatScreenValues::read(kit, print)?;
+        let (planter, print) = PlanterValues::read(kit, print)?;
         let values = Self {
             seat_z: kit.number(&SEAT_Z)?,
             seat_pitch: kit.number(&SEAT_PITCH)?,
@@ -212,6 +233,8 @@ impl PieceValues {
             kick_d: kit.number(&KICK_D)?,
             kick_h: kit.number(&KICK_H)?,
             coplanar_set: kit.number(&COPLANAR_SET)?,
+            ledge_t: kit.number(&LEDGE_T)?,
+            recess: kit.number(&RECESS)?,
             bench: BenchValues {
                 set: kit.number(&BENCH_SET)?,
                 plinth_w: kit.number(&BENCH_PLINTH_W)?,
@@ -220,6 +243,7 @@ impl PieceValues {
                 slat_gap: kit.number(&BENCH_SLAT_GAP)?,
             },
             slat_screen,
+            planter,
         };
         Ok((values, print.finish()))
     }
@@ -316,10 +340,6 @@ impl<'a> Layer<'a> {
     /// (square, `u x v = w`) and its `size` along them, with `finish` and `flags`; the frame turns the centre and the
     /// axes. Returns its row's index. The one path for a part that isn't a frame-square box (a tube, a disc, a tilted
     /// box).
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "no piece lays a part off the frame's square yet")
-    )]
     pub(super) fn solid(
         &mut self,
         shape: Shape,
