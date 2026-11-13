@@ -1,5 +1,7 @@
 //! The evaluator's store: internal values ([`Val`]), tables shared by reference as Luau's are, the source spans
-//! that decide each slot ([`Sources`]), and the taint a loop, branch or traced call leaves on what it may change.
+//! that decide each slot ([`Sources`]), and the taint a loop, branch or traced call leaves on what it may change. A
+//! table the evaluator froze (`table.freeze`, run statically) takes no new taint: Luau refuses every write to it, so its
+//! entries can't change. Freezing is shallow, as Luau's is: the tables it holds take taint as any other.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -148,6 +150,8 @@ pub struct Table {
     pub taint: Option<Unknown>,
     /// Keys assigned statically since the taint.
     pub fresh: BTreeSet<Key>,
+    /// Frozen by a `table.freeze` the evaluator ran: no later write changes its entries (a taint it took before stays).
+    pub frozen: bool,
 }
 
 /// A function: its body, the scope it closes over and its file.
@@ -204,9 +208,22 @@ impl Heap {
         }
     }
 
-    /// Marks one key of `table` as changed by `taint`, keeping its spans and adding the taint's.
-    pub fn taint_key(&mut self, table: TableId, key: Key, taint: &Unknown) {
+    /// Freezes `table`, as `table.freeze` does.
+    pub fn freeze(&mut self, table: TableId) {
         if let Some(t) = self.tables.get_mut(table) {
+            t.frozen = true;
+        }
+    }
+
+    /// The table `table`, unless it is frozen.
+    fn writable(&mut self, table: TableId) -> Option<&mut Table> {
+        self.tables.get_mut(table).filter(|t| !t.frozen)
+    }
+
+    /// Marks one key of `table` as changed by `taint`, keeping its spans and adding the taint's; nothing when it is
+    /// frozen.
+    pub fn taint_key(&mut self, table: TableId, key: Key, taint: &Unknown) {
+        if let Some(t) = self.writable(table) {
             t.fresh.remove(&key);
             let mut sources = t.entries.get(&key).map(|s| s.sources.clone()).unwrap_or_default();
             sources.add(&Sources::one(taint.at));
@@ -218,9 +235,9 @@ impl Heap {
         }
     }
 
-    /// Marks every key of `table` as changed by `taint`.
+    /// Marks every key of `table` as changed by `taint`; nothing when it is frozen.
     pub fn taint_table(&mut self, table: TableId, taint: &Unknown) {
-        if let Some(t) = self.tables.get_mut(table) {
+        if let Some(t) = self.writable(table) {
             t.taint = Some(taint.clone());
             t.fresh.clear();
         }
