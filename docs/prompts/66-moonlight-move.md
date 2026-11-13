@@ -167,3 +167,8 @@ stay as designed.
     194.2 (the venue-wide audio level), asking gust-sky about anything on the Building's frame; b5 the kit crate's
     general loop case; b6 set_back's one-pass fix and the ridge rolls. Rojo stays connected throughout (no file
     becomes a folder, the folder check prints nothing before any landing).
+26. **The communal trench sizzles** (the user, 2026-11-13, asked whether the communal grill trench, which has never
+    had smoke or a sizzle, should stay silent or sizzle like the table grills: "Add a sizzle"). Each trench section
+    (Lower.Communal) sizzles as a table grill does; still no smoke (DECISIONS F19, downdraft extraction). It changes
+    the Building's built output (studio/build), so it lands only at a released MOONLIGHT turn. Owner: g2, with
+    gust-sky told of the snapshot change.
