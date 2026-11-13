@@ -5,8 +5,8 @@
 --   highest head the street reaches, DistrictPlan GROUND_Z + REACH, which the net keeps a body's feet over) and one
 --   child Configuration per edge (UpdraftRules.edges from Plan, Kit.Detail, SkyGardenPlan and Kit.Room, whether the
 --   walls are built), its LiveAttribute true while its owner (Kit.Updraft.OwnerBuilding or OwnerSkyGarden, a path
---   under Workspace) is built, checked every Scan, and a child Configuration per piece and per spared box (its kind
---   in its UpdraftRules.CHILD attribute). The clients read Kit.Updraft from their own Kit.
+--   under Workspace) is built, checked every Scan, and a child Configuration per piece, per spared box and per court
+--   (its kind in its UpdraftRules.CHILD attribute). The clients read Kit.Updraft from their own Kit.
 --   Gusts: the server alone announces them, through UpdraftRules.announce (one per carry): the character's
 --   KindAttribute and GustAttribute (the server's time), from which every client plays the sound and the streaks.
 --   Every Scan each player's root is placed among the zones (UpdraftRules.zoneOf, as the client does: its place in
@@ -127,6 +127,17 @@ local config = Instance.new("Configuration")
 config.Name = U.Config
 config:SetAttribute(Names.Attr.NetBottom, NET_BOTTOM)
 local edgeConfigs = {}
+-- a spared box's or a court's child Configuration under edge Configuration c: named its kind and number i, its fields
+-- and its kind (UpdraftRules.CHILD) as attributes
+local function box(c: Configuration, kind: string, i: number, fields: { string }, record: { [string]: number })
+	local sc = Instance.new("Configuration")
+	sc.Name = kind .. i
+	for _, k in fields do
+		sc:SetAttribute(k, record[k])
+	end
+	sc:SetAttribute(Rules.CHILD, kind)
+	sc.Parent = c
+end
 for _, e in edges do
 	local c = Instance.new("Configuration")
 	c.Name = e.name
@@ -146,13 +157,10 @@ for _, e in edges do
 		pc.Parent = c
 	end
 	for i, b in e.spared do
-		local sc = Instance.new("Configuration")
-		sc.Name = Rules.Child.Spared .. i
-		for _, k in Rules.SPARED do
-			sc:SetAttribute(k, b[k])
-		end
-		sc:SetAttribute(Rules.CHILD, Rules.Child.Spared)
-		sc.Parent = c
+		box(c, Rules.Child.Spared, i, Rules.SPARED, b)
+	end
+	for i, b in e.courts do
+		box(c, Rules.Child.Court, i, Rules.COURT, b)
 	end
 	c.Parent = config
 	edgeConfigs[e] = c
