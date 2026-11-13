@@ -40,8 +40,12 @@
 --     whether they opened, ticket.spots then empty if not. open() without ready() first calls ready() itself. The car
 --     held shut opens anyway timeout and SettleHold after it stood ready (as if open were called then), or as the
 --     ticket ends (done, its reservation's time, a rider's overrule), so no one is left shut in. The car stays open
---     while reserved. ticket.aboard(p) says whether a world point is in the car (as depart's). ticket.done() is called
---     when the party is out (none of its guests aboard): the car is released, dwells and closes.
+--     while reserved. ticket.aboard(p) says whether a world point is in the car (as depart's). ticket.stepOut(k) is
+--     guest k's (of n) straight step out of the car at floor, world floor points in order: the doorway's middle on the
+--     cab's door line and the front row's middle (Lifts.through), then the k-th front point (Lifts.front), each through
+--     the landing's frame. A guest walks it straight, not by a planned path: the navmesh's world-square voxels can
+--     close a lift doorway on a turned landing. ticket.done() is called when the party is out (none of its guests
+--     aboard): the car is released, dwells and closes.
 --   - Lifts.depart(floor, n, timeout, to?, bank?) -> ticket (or nil on timeout). Without bank: a hall call at floor
 --     on one passenger bank, its way (Lifts.way) toward to when given, else down (the street), or up on the lowest
 --     floor. Every party departing one floor one way shares one call on one bank (a new one goes to the bank whose
@@ -54,15 +58,18 @@
 --     ticket.holding() says whether it still does; ticket.aboard(p) whether a world point is in the car (rides with
 --     it). ticket.close() ends the hold, shuts the doors with whoever is aboard and yields until they are shut (at most
 --     timeout); ticket.inDoor(root) whether a body (its root part) holds the car's doors open (the door line,
---     Lifts.holdsDoor); ticket.release() ends the hold with nobody riding (no call; the doors close as their dwell
---     allows); ticket.gone() says whether the car has left the floor or shut its doors there. With to (a live floor
+--     Lifts.holdsDoor); ticket.stepIn(k) is guest k's straight step into the car at floor (arrive's stepOut there, the
+--     other way: the k-th front point first, the cab's door line last); ticket.release() ends the hold with nobody
+--     riding (no call; the doors close as their dwell allows); ticket.gone() says whether the car has left the floor or
+--     shut its doors there. With to (a live floor
 --     other than floor: the street), close() first gives the car a car call to to, so it rides down with the party's
 --     call lit, as theirs, and the party rides in it, landing with its doors shut SettleHold past the ride's move (a
 --     car carrying an NPC rides so: RideStart below); ticket.landed(timeout) then yields until the car's doors open at
 --     to (true; false when they did not within timeout, or there is no ride) and holds them open until no NPC is left
 --     in the cab (at most ExitHold s), or until ticket.out(), called when no one is stepping out; ticket.exiting() says
 --     whether the car still stands open at to, and ticket.exits = n CFrames on to's floor in front of its doors
---     (Lifts.front), facing out, where the caller sets any guest still in the car once it no longer is. The car then
+--     (Lifts.front), facing out, where the caller sets any guest still in the car once it no longer is;
+--     ticket.stepOut(k) is guest k's straight step out at to (arrive's, an error without a ride). The car then
 --     serves its car calls, any player's included, or stays idle.
 --     With bank = Kit.Lifts.Service.Bank (a rider ticket: a server riding the service car, 6b2's 181), floor and to
 --     must both be Kit.Lifts.Service.Floors (else an error; nil when either is not live): the call is the service
@@ -198,6 +205,7 @@ Lifts.doors = LiftGeometry.doors
 Lifts.pick = LiftGeometry.pick
 Lifts.front = LiftGeometry.front
 Lifts.outward = LiftGeometry.outward
+Lifts.through = LiftGeometry.through
 Lifts.shaft = LiftGeometry.shaft
 Lifts.depth = LiftGeometry.depth
 Lifts.cab = LiftGeometry.cab
@@ -423,6 +431,21 @@ local function exitsAt(car: Car, floor: string, n: number): { CFrame }
 	local out = {}
 	for k, p in Lifts.front(door, n, L) do
 		out[k] = LiftBuild.facing(car.bank.frame, p, o, landing)
+	end
+	return out
+end
+
+-- a ticket's step out of car at floor for its k-th of n guests (Lifts' contract: stepOut): the doorway's middle on the
+-- cab's door line, the front row's middle (Lifts.through) and the k-th front point (Lifts.front), floor points on
+-- floor's landing through its bank's frame
+local function stepOutAt(car: Car, floor: string, k: number, n: number): { Vector3 }
+	local landing, door, frame = car.bank.landings[floor], car.doors[floor], car.bank.frame
+	local o = Lifts.outward(door)
+	local points = Lifts.through(door, car.shaft, L)
+	table.insert(points, Lifts.front(door, math.max(n, k), L)[k])
+	local out = {}
+	for i, p in points do
+		out[i] = LiftBuild.facing(frame, p, o, landing).Position
 	end
 	return out
 end
@@ -1146,6 +1169,9 @@ function Lifts.arrive(floor: string, n: number, timeout: number, from: string?):
 		aboard = function(p: Vector3): boolean
 			return inside(car.cab, p)
 		end,
+		stepOut = function(k: number): { Vector3 }
+			return stepOutAt(car, floor, k, n)
+		end,
 		done = function()
 			rec.finish()
 		end,
@@ -1328,6 +1354,18 @@ function Lifts.depart(floor: string, n: number, timeout: number, to: string?, ba
 		end,
 		inDoor = function(root: BasePart): boolean
 			return inDoor(car, root)
+		end,
+		stepIn = function(k: number): { Vector3 }
+			local out = stepOutAt(car, floor, k, n)
+			local back = {}
+			for i = #out, 1, -1 do
+				table.insert(back, out[i])
+			end
+			return back
+		end,
+		stepOut = function(k: number): { Vector3 }
+			assert(rides, "Lifts: a depart ticket steps out only at the floor it rides to")
+			return stepOutAt(car, to :: string, k, n)
 		end,
 		release = function()
 			rec.finish()

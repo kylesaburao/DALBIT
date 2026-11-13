@@ -6,7 +6,7 @@
 -- fans to their places). A visit's bodyguards stand in rows of their own behind the rest (HouseRules.guardsBehind), so
 -- none stands on another member's place; its star (Visit.leaderOf) takes the front row's centre and walks there last,
 -- holding where it stands in its car until the rest stand (or StarHold at most), so nobody walks past it. The party
--- carries arrival (its ticket), entered, greetWalk.
+-- carries arrival (its ticket), entered, greetWalk; each guest its carStep (LifeWalk.walkWant's step out of the car).
 --
 --   LifeArrive.arriveThread(p)    -- the lift up (arrive) in a pcall: if it errors, every guest not yet in the house
 --                                 -- fails and the party goes on with the rest
@@ -93,9 +93,10 @@ local function callCars(p: Party, n: number): { any }
 	return tickets
 end
 
--- each ready guest onto its own spot in the party's cars (ArriveSpots.assign), facing as the spot does; a guest past
--- the last spot, or whose spot has no floor under it (its car is not there: its doors did not open at the floor within
--- LiftWait), fails and never enters, warned
+-- each ready guest onto its own spot in the party's cars (ArriveSpots.assign), facing as the spot does, with its step
+-- out of that car (m.carStep: the ticket's stepOut for its spot while the party holds the arrival and it stands
+-- aboard); a guest past the last spot, or whose spot has no floor under it (its car is not there: its doors did not
+-- open at the floor within LiftWait), fails and never enters, warned
 local function placeGuests(p: Party, ready: { Member }, ticket: any)
 	local counts = {}
 	for i, t in ticket.tickets do
@@ -119,10 +120,20 @@ local function placeGuests(p: Party, ready: { Member }, ticket: any)
 			m.failed = "no spot in its lift cars"
 			continue
 		end
-		local spot = ticket.tickets[place.ticket].spots[place.spot]
+		local car, at = ticket.tickets[place.ticket], place.spot
+		local spot = car.spots[at]
 		local feet = NpcWalk.floorUnder(spot.Position, SNAP_ABOVE, S.cfg)
 		if feet then
 			m.enterAt = CFrame.new(feet) * spot.Rotation
+			-- its step out of the car while the party holds the arrival and it stands in the car (LifeWalk.walkWant
+			-- walks it first)
+			m.carStep = function(): { Vector3 }?
+				local npc = m.npc
+				if p.arrival ~= ticket or npc == nil or not car.aboard(npc.root.Position) then
+					return nil
+				end
+				return car.stepOut(at)
+			end
 		else
 			m.failed = "no floor under its lift spot"
 		end
