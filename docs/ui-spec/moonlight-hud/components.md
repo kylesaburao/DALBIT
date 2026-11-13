@@ -200,7 +200,8 @@ A new `value` updates the number in place; a new tier or strength draws the run 
 - **Robux:** R$, a space, then the number, in the same tier. R$ appears nowhere else.
 - An Amount never wraps. A column of Amounts right-aligns on the end of the number.
 - An Amount is as wide as its model (`HudAmountRules.width`, `HudFontMetrics`) from its first frame, so a column sized
-  from that model keeps `SectionGap` either side of it (GOALS' count, reward and action columns).
+  from that model keeps `SectionGap` either side of it (GOALS' count, reward and action columns). Each word is measured
+  at the size it is drawn at and its box rounded up to the whole px (`AmountRules.layout`), so the engine's text fits it.
 
 ### Tag, KeyCap, Rule
 
@@ -444,13 +445,15 @@ A Track holds Pills. It is `HudTracks.tabs` and `HudTracks.track` as today: a `T
 line, `TrackPadding` 4 inside and between the pills, fully round on one row and `TrackRadius` on more. It is only as
 wide as its pills, each pill as wide as its words and its padding (never under `TargetHeight`). The MOON panel's tab
 track sizes each pill from its words' measured width (`HudFontMetrics`, the track's `widths`), so the drawn track is
-the one its fit reads: compact, the pills keep the most padding from `CompactTabPaddingX` down to
-`CompactTabPaddingXMin` that fits beside the balance and SAVING OFF's Tag, which always shows its words
-(`MoonLayout.headerFit`; PhoneStats, PhoneGoals). Where the track is still wider than its room it scrolls across inside
-it with a fade at each end where more lies past: the least that shows the selected pill whole and clear of those fades
-(`MoonScrollRules.tabScroll`); an unselected pill at an end may be cut, as the phone boards draw it. The phone slot
-Track (PhoneShop) keeps its well, line and round caps on a fixed strip (`HudTracks.frame`) and scrolls its pills inside
-the line (a `bare` track), the fades inside the caps, the chosen slot in view.
+the one its fit reads: compact, the pills keep `CompactTabPaddingX` however narrow the room beside the balance and
+SAVING OFF's Tag, which always shows its words (`MoonLayout.headerFit`; PhoneStats, PhoneGoals). Where the track is
+wider than its room it scrolls across inside it: the room keeps the track's well, line and round caps
+(`HudTracks.frame`) and the pills scroll inside the line (a `bare` track, `MoonLayout.scrollTrack`) with a fade at each
+end where more lies past, the least that shows the selected pill whole and clear of those fades
+(`MoonScrollRules.tabScroll`); an unselected pill at an end may be cut, as the phone boards draw it, never the track's
+own ends. The phone slot Track (PhoneShop) keeps its well, line and round caps on a fixed strip (`HudTracks.frame`) and
+scrolls its pills inside the line (a `bare` track), the fades inside the caps, the chosen slot in view; each slot Pill
+is its words' measured width and `ChipPaddingX` each side, `TrackPadding` apart (`MoonShopRules.stripPills`).
 
 ### ListRow
 

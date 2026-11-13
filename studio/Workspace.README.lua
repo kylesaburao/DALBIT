@@ -6594,8 +6594,10 @@ Amounts       Every MOON amount on every screen (brief 61 item 171: the
               ReplicatedStorage.DalbitPlayer.AmountRules (pure: an amount is
               a marked run inside a screen's words carrying both forms,
               AmountRules.amount; its layout claims the run's width at every
-              text tier) and Amount (the thin view: a run, or Amount.into on
-              a text HudText made). No screen builds an amount by hand
+              text tier, each word's box its HudFontMetrics width at the
+              drawn size rounded up to the whole px, so the engine's text
+              always fits it) and Amount (the thin view: a run, or
+              Amount.into on a text HudText made). No screen builds an amount by hand
               (studio/player/tests/amount_scan.sh); offline test
               studio/player/tests/amount.luau.
 Profile       The profile server's ReplicatedStorage.DalbitProfile: Config
@@ -6660,16 +6662,23 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               compact frame is the phone boards' CompactChrome (86 px:
               CompactPadding inside the edge, the 50 px header, one
               RowGap, no edge line), so a phone's body is 239 px at
-              844 x 390 and 229 at 667 x 375 (brief 61 item 168).
+              844 x 390 and 229 at 667 x 375 (brief 61 item 168). The
+              compact panel's ring lies inside its rect (the boards'
+              border), so flush with the topbar's inset it is never cut;
+              the item pane's preview backing ring lies inside its box
+              too, so no scroller's edge cuts it (PhoneItem).
               Compact, the header's regions are MoonLayout.headerFit's
               across the panel (board-check R3-1): SAVING OFF as the
               boards' Tag (its warn icon and its words) in its own slot;
-              the tabs content-sized, at the most padding from
-              CompactTabPaddingX (8) down to CompactTabPaddingXMin (4)
-              that fits; a
-              track still wider than its region scrolls across inside
-              it (TrackScroll, StripFade at its ends), so nothing
-              overhangs the panel's edge; it scrolls the least that
+              the tabs content-sized at CompactTabPaddingX (8) however
+              narrow the room (the boards' 18 px text to text at
+              667 x 375); a track wider than its region scrolls across
+              inside it: the region (TrackRegion) draws the track's fill,
+              line and round caps (TrackCap) and the tabs scroll bare in
+              the clip inside its line (TrackWindow, TrackScroll,
+              StripFade at its ends; MoonLayout.scrollTrack), so nothing
+              overhangs the panel's edge and no end is cut flat; it
+              scrolls the least that
               shows the selected tab whole and clear of the fades, from
               the track's model (MoonScrollRules.tabScroll), again when
               the clip settles. A layout that turns the panel wide or
@@ -6686,7 +6695,9 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               of DRAG TO TURN; LB and RB step through the tabs, B steps
               back or closes, Y toggles the preview's views. Under an edge line the tab's body scrolls when the
               screen cuts it short, its scroll bar (RingWidth, Rest) drawn
-              only then. A section title partly past the top or bottom
+              only then, in a RingWidth strip just outside its content and
+              inside the panel's edge, as SHOP's scroller bar stands
+              (MoonLayout.bodyEdge). A section title partly past the top or bottom
               edge of any scroller holding it (the body, SHOP's and
               OWNED's grids) shows nothing until it is whole in view
               (MoonHeadings, MoonScrollRules.headingShows): no title is
@@ -6772,7 +6783,10 @@ OWNED         The items the player may use by slot (owned, the VIP set
               index lane fades into the glass over its bottom IndexFade
               (48 px) while more slots lie under it, the compact slot
               strip over its ends StripFade (40 px) while more lies past
-              them (MoonFade, MoonParts.fades; BC-MOON-18). A compact
+              them (MoonFade, MoonParts.fades; BC-MOON-18). The strip's
+              slot Pills are each their words' measured width and
+              ChipPaddingX (12) each side, TrackPadding (4) apart
+              (MoonShopRules.stripPills; PhoneShop's 28 px text to text). A compact
               tile's name truncates RowGap before its NEW pill
               (MoonParts.tileNameRoom; board-check R3-2).
 STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
