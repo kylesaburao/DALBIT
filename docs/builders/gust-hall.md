@@ -30,61 +30,65 @@ running; this area owns it outright). Taken over the same day by the replacement
 ## Worktrees and branches
 
 Siblings of the main checkout:
-- `k-bbq-roblox-gust-hall-plants` on `gust-hall-plants-2` (e22c4db58, pushed): the hall's last source branch. Its tree
-  holds b6's shared files and the azalea follow-up applied uncommitted (below); nothing there is to be committed as is.
-- `k-bbq-roblox-gust-hall-turn` on `gust-hall-turn` (e7c9e9a7b, pushed): the turn's branch, landed as 26811ad29 and
-  14040f9a4. Removable.
-- `k-bbq-roblox-gust-hall-test` on `gust-hall-TEST-not-for-landing` (bbc274f05, pushed): TestPlace only, never landed.
-  Removable.
-- `k-bbq-roblox-gust-hall` on `gust-hall-66-design`: the design note and page; the generator is a scratch script in the
-  session scratchpad (`gust-hall-design/gen.js`, `build.js`, `script.js`), lost with the session; a table change
-  regenerates it from the committed page.
-- `k-bbq-roblox-gust-hall-build`, `-detail`: superseded, removable.
+- `k-bbq-roblox-gust-hall-cornerbed` on `gust-hall-cornerbed` (7f7a565c8, not pushed): the CORNER_BED item, parked (open
+  item 1). 7f7a565c8 commits the page's HALL line with K's two new keys; the re-extracted `data/hall_pieces.json` lies
+  uncommitted in its tree.
+- `k-bbq-roblox-gust-hall-plants` on `gust-hall-plants-2` (e22c4db58, pushed): the hall's last source branch before the
+  plant fix. Its tree holds b6's shared files and the drafted patches applied uncommitted, all landed since through
+  `gust-hall-pass`; nothing there is to be committed. Removable after a look at its status.
+- `k-bbq-roblox-gust-hall` on `gust-hall-66-design`: the design note and page.
 - `k-bbq-roblox-gust-hall-docs` on `gust-hall-docs`: this file.
+- The design generator is a scratch script in the session scratchpad, `gust-hall-design/gen.js` (writes `hall-data.json`,
+  the page's embedded `HALL`) with `build.js`, `script.js`, `lib.js` and `facade-data.json`; the CORNER_BED copy is
+  `gh2/design/`, whose gen.js also carries the page's accepted maple and bamboo `as` texts, so it reproduces the committed
+  HALL. Lost with the session; a table change then regenerates it from the committed page. A table change replaces only
+  the page's `var HALL = ...;` line, then `src/bin/hall_table.rs` re-cuts the data file at that commit.
 
 ## Contacts
 
 - Director: dir1 (`main`). b6 (the crate's owner), places, Rojo and MOONLIGHT turns are dir-1's, reached through dir1.
 - gust-sky owns the park lift's runtime and the updraft (F6e: no catch inside J, 21.37). sky-rain owns the rain map.
+- sky-car's implementer owns the bays package (brief 68 items 9 and 77 to 80), switch `BAYS`: it removes the hall's
+  south balcony (`hall.balcony.S`); its hall diff comes to this area for one read.
 
-## Live state (2026-11-13, after the hall's turn)
+## Live state (2026-11-13, after the plant turn)
 
-**Live in MOONLIGHT** (the user's release, brief 66 21.39; the user's look at TestPlace, 21.38: "TestPlace is GOOD"):
-main 50b9f54de, the Towers section grafted by a moonlight-writer (label `hall_Towers`, SwapStamp
-0874aa42-a5fb-49e3-a8c0-5dd09798afe8): 32 units, all GUST detail (3 changed: 10.2.0, 10.6.0, 13.0.0, the balcony cuts
-and the 3 Soffit lights out; 29 added: b 15 to 22, floor, park, columns, beams, bridge, balcony, tower, lights). GUST
-39,425 to 44,465 parts, Towers 89,338 to 94,378 (all locked), 256 lights; place 405,792 parts. context.sums unchanged
-(22,338 lines, 130148377). Not saved at the time of writing: dir-1 asks the user.
-
-**On main:** 26811ad29 (b6's shared.patch, splits 1 to 10 OK'd by b6, with the hall, HALL off; its HALL-off proof:
-towers --check 0 of 16 differ, 0 blocking) and 14040f9a4 (HALL on and the Towers pages). check.sh with HALL on PASS.
+**Live in MOONLIGHT:**
+- The hall and park (brief 66 21.39, "Release it"), grafted as label `hall_Towers` from main 50b9f54de: GUST 39,425 to
+  44,465 parts, Towers 94,378.
+- The plant fix (brief 66 21.40 "Patch now, cause later", 21.41 "Seat plants on the floor", released 21.44), on main as
+  561aea3e7 (the declared joints, `place_joined`, and the hall's planting joints), 4d5b3f353 (b6's change:
+  `LowerError::Joint` for a joint naming no other part; tests), 54dbfc471 (garden_fit's shrubs stand on their planted
+  steps' tops as declared floors, `detail_rows_seated` and `garden_fit::seats`, read by `towers.coplanar`) and 0ce5505b0
+  (the Towers pages). Grafted by dir-1's writer: 80 rows re-sized, 0 moved, part count unchanged, in 22 GUST elements
+  (azalea 402's cap in `detail.16.4.0`, 79 shrub feet in 21 `garden_fit` elements); gates PASS. Its Play passed: azalea
+  402's cap on its disc, row 19101's foot on the floor, 138 of 140 sampled stacks within 0.0006 (the 2 flagged are
+  mid-stack discs on their own lower discs).
+- Proofs on the branch before landing: towers --check HALL on, no file differs, 0 blocking; HALL off against 26811ad29's
+  pages, only the 79 shrub rows differ.
 
 **The spec:** the accepted page v3.2 (https://claude.ai/artifact/CANDUs7E5Z9PX8DyqSHAxo, on main); build fixes that match
-it: the four drawn trees and the zelkova ported from the page's drawing (97c4ad14f), the azalea lens on its foot and the
-guard test `every_body_of_a_placement_stands_on_its_foot` (e22c4db58), the rock fit (d8f138aa9), the park lift's names
-(gust-sky's flat names and five markers, `docs/detail-notes/66/hall-park-lift.md`).
+it: the four drawn trees and the zelkova (97c4ad14f), the azalea lens on its foot (e22c4db58), the rock fit (d8f138aa9),
+the park lift's names (`docs/detail-notes/66/hall-park-lift.md`). Azalea 402's middle disc stands 0.42 shorter and its cap
+0.42 taller than the table until b6's cause fix (open item 2).
 
-**Plays:** TestPlace (two Plays and a re-graft) and MOONLIGHT's turn Play passed: bridges and balconies, the stair
-walkable end to end, park paths and a bench, every tree on its trunk or bed. Not yet walked: the pond lap. The old
-updraft catch still carries walkers on the stair's upper flights (landing 20 up) until gust-sky's F6e lands.
+**Plays:** the hall's TestPlace and MOONLIGHT Plays and the plant turn's Play passed. Not yet walked: the pond lap and the
+second column walk.
 
 ## Open items
 
-1. **The floating azalea** (known at release): one azalea's top disc floats 0.42 at world (1355.3, -445.7). Cause:
-   `game/layers.rs` `place_ranked` reads a hedge disc as a box, a phantom near-coplanar contact steps the azalea's middle
-   disc down 0.42 and leaves its cap. Fix drafted, not committed: `layers-stands-on.patch` (b6's file: an optional
-   "stands on" input, a stacked part rides its bearer's step) for b6's review through dir1, then `hall-joints.patch`
-   (the hall's 1,322 declared joints and the placed-rows test `every_body_of_a_placed_placement_stands_on_its_foot`).
-   Both in the session scratchpad `gust-hall-impl/` and applied uncommitted in the plants worktree; still to run with
-   them: towers --check HALL on and off, and the gate.
-   **b6's review:** OK with one change: `place_joined` returns a `LowerError` naming the part when `stands_on[a]` is
-   `Some(b)` with `b >= parts.len()` or `b == a`, instead of panicking. Optional: a test of a foot stepping up when its
-   bearer grows. The user, brief 66 21.40 (5521b3d83): "Patch now, cause later": the patch ships in the hall's next pass
-   (one implementer: b6's change, the checks above, a package and a MOONLIGHT turn with a release question to the user),
-   and b6 later fixes the cause (round parts read as boxes) in its own pass, which restores azalea 402's design heights.
-2. After it: the CORNER_BED constant (gen.js K `CORNER_BED_T` 0.4 and `CORNER_BED_Y1`, COURSE_Y1 plus it at the table's
-   rounding, 2,001.6; the cornerbed box and the 32 hedge and azalea placements read it; dir1's word; no position moves),
-   and b6's two notes: seats merged per element in `run/checks.rs`; `detail::FACADE` read from `HallInputs.switch`.
-3. Seen in MOONLIGHT's Play, not the hall's: `garden_fit-2-3-5` at (1448.1, -457.4) floats about 0.28 (GUST's fit-out,
-   routed by dir1). `seoul_plan_diff.py` crashes on the new Models rows (17 numbers), a tooling item for its owner.
-4. The pond lap and the second column walk were not run in a Play.
+1. **Next pass (not started; the user's rule "A patch stays a patch", DIRECTOR.md):**
+   - CORNER_BED: gen.js K `CORNER_BED_T` 0.4 and `CORNER_BED_Y1` (`r4(COURSE_Y1 + CORNER_BED_T)`, 2,001.6); the cornerbed
+     box and the 32 corner-bed plants read it; dir1's word. Parked on `gust-hall-cornerbed` (above). The re-extract also
+     writes the 32 plants' y as 2001.6 for 2001.6000000000001 (a float-noise change, no position moves).
+   - b6's two notes: seats merged per element in `run/checks.rs` (b6 wants no assert: GardenFit and Detail ids can't
+     collide by construction); `hall::detail::FACADE` read from `HallInputs.switch`.
+2. **b6's cause fix** (21.40): `place_ranked` reads round parts as boxes; b6's pass tests them as discs and balls and
+   restores azalea 402's design heights. It edits `game/layers.rs`; whichever lands second rebases. b6's note on 21.41:
+   the build declares floors for every garden_fit part, the checks only for the tree elements; 0 blocking says none
+   differs today.
+3. **BAYS** (sky-car's package): the hall rules this area gave it: acts only with HALL on; the 12 `hall.balcony.S` table
+   rows and any hall detail hosted on them go, filtered after `place_joined`, keyed in code (the data file's counts are
+   checked); bridge.S keeps its 2 guardposts; tests name the BAYS state they expect. Its diff comes here for one read.
+4. `seoul_plan_diff.py` crashes on the new Models rows (17 numbers), a tooling item for its owner.
+5. The pond lap and the second column walk were not run in a Play.
