@@ -31,7 +31,7 @@ You coordinate; you never build. Read only `docs/DIRECTOR-HANDOFF.md` and `docs/
 - Propose concrete answers for every open item; leave no "builder proposes". When the user says "elaborate", discuss in chat; write no plan doc until asked.
 - Relay a correction at its exact scope; don't widen it into new tooling.
 - Do steps of a few tool calls yourself; delegate only parallel or bulky work.
-- Push a notification, action first, whenever the user must act: a reconnect, a question waiting, images to review, an upload ready. Never ask for a save or wait on one.
+- Push a notification, action first, whenever the user must act: a reconnect, a question waiting, images to review, an upload ready, and a MOONLIGHT turn ready to save (once its Play passes; the user, 2026-11-13: "You need to notify me if a save is required rather than letting the request being lost in the transcript"). No step waits on the save.
 - After a phase finishes: report, then pause so the user can compact before the next phase is designed.
 - A `/compact` line written for a director ends with "invoke /moonlight-director first" (`docs/COMPACTION.md` section 6).
 
