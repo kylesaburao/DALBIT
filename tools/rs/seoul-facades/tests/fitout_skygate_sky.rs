@@ -17,14 +17,16 @@
 //!   standing avatar over it (`LifeGeo` reads the park's site only inside BOX). Catches a box that drops the forecourts
 //!   or the attendant.
 //! - **spill:** nine distinct points on a 3 x 3 grid over the garden's ground. Catches a grid off the garden.
-//! - **kiosk:** every part inside its plan footprint, the footprint clear of plan section 4's routes, the post inside
-//!   it and the pickup outside on the paving; its counts (printed), two Seats and its three lights. Catches a kiosk
-//!   moved, turned or grown into a route.
+//! - **kiosk:** every part under a standing head inside its plan footprint (the canopy over it may reach its
+//!   overhang past it), the footprint clear of plan section 4's routes, the post inside it and the pickup outside on the
+//!   paving; its counts (printed), two Seats facing the counter and its three lights; the page's element writer takes
+//!   it and `towers.coplanar` passes over it. Catches a kiosk moved, turned or grown into a route, a stool facing along
+//!   the counter, a finish that resolves to no look and two parts sharing a face plane.
 //! - **the park plan's two states:** with the park's plan (`FitoutInputs::park`, which the run has with the switch
 //!   `page::park_plan::PARK_RUNTIME` on) the package's build through the registry is the kiosk; without it the build
-//!   is empty, not an error; a plan whose POST is off the kiosk fails the build. Each test sets the
-//!   state it expects, not the const. Catches a kiosk built without the park's plan, the off state failing the run, or
-//!   a kiosk built away from the plan's attendant.
+//!   is empty, not an error; a plan whose POST is off the kiosk fails the build. Each test sets the state it expects,
+//!   not the const. Catches a kiosk built without the park's plan, the off state failing the run, or a kiosk built
+//!   away from the plan's attendant.
 //! - **page:** the real plan writes a page that reads back as the plan's own value. Catches a value the writer
 //!   can't take.
 //!
@@ -40,6 +42,8 @@ use kit::Kit;
 use luaupage::parse_page;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::FinishKey;
+use seoul_facades::checks::Values;
+use seoul_facades::checks::coplanar::{COUNT_TEXTURED_SAME_FINISH, Looks, coplanar};
 use seoul_facades::game::GameOut;
 use seoul_facades::game::elements::Slot;
 use seoul_facades::game::fitout::pieces::PieceValues;
@@ -56,10 +60,13 @@ use seoul_facades::game::fitout::skygate_sky::site::{Rect, Site, bottom, bounds,
 use seoul_facades::game::fitout::{FitoutInputs, Stop, fitout, model_name, read_values};
 use seoul_facades::game::park::pieces::box_row;
 use seoul_facades::game::park::{OPEN_SITES, WALK_SITES};
-use seoul_facades::lower::Placement;
+use seoul_facades::lower::{PartRow, Placement};
 use seoul_facades::names::{Builder, Helper};
+use seoul_facades::page::element::write_element;
+use seoul_facades::page::hooks::HookValues;
 use seoul_facades::page::park_plan::{ParkPlan, RouteStep, plan_value, write};
 use seoul_facades::run::place::{forms, placement};
+use seoul_facades::run::tower::ElementGame;
 use seoul_facades::study::PieceTag;
 use seoul_facades::study::park::{PY, site};
 use seoul_towers::context::TowerContext;
@@ -513,6 +520,35 @@ fn the_kiosk_sits_in_its_plan_rect_clear_of_the_routes() {
         }
     }
     println!("the kiosk's parts reach {reach:?} (its footprint {fp:?})");
+    // Each Seat's sitter faces +x, at the counter (a Seat looks along its row's v).
+    for row in rows.iter().filter(|r| r.flags.seat) {
+        let p = &row.part;
+        let angles = RowAngles {
+            yaw: p.angles[0],
+            pitch: p.angles[1],
+            roll: p.angles[2],
+        };
+        let look = GeomFrame::from_row(p.centre, angles).axes()[1];
+        let (x, y) = (c * look.x + s * look.y, -s * look.x + c * look.y);
+        assert!(
+            (x - 1.0).abs() < EPS && y.abs() < EPS,
+            "a stool's sitter faces ({x:.3}, {y:.3})"
+        );
+    }
+    // The page's element writer takes the kiosk's rows and lights.
+    let game = ElementGame {
+        rows: rows.clone(),
+        lights: lights.clone(),
+        ..ElementGame::default()
+    };
+    write_element(&id, &game, &HookValues::read(&w.kit).unwrap()).unwrap();
+    // No two of its parts share a face plane across looks (`towers.coplanar`), every finish resolving to a look.
+    let looks = Looks::load(&repo(), &w.kit).unwrap();
+    let look = |key: &FinishKey| looks.look(key);
+    let tol = Values::load(&w.kit).unwrap().coplanar_tol;
+    let parts: Vec<PartRow> = rows.iter().map(|r| r.part.clone()).collect();
+    let outcomes = coplanar(&[(id, &parts[..])], tol, &look, COUNT_TEXTURED_SAME_FINISH).unwrap();
+    assert!(outcomes.iter().all(|o| o.passed), "{outcomes:?}");
     for r in ROUTES {
         let route = local_rect(r);
         let apart = fp[2] < route[0] || fp[0] > route[2] || fp[3] < route[1] || fp[1] > route[3];

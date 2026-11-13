@@ -4,7 +4,7 @@
 //! side's first end.
 
 use super::cart::{Inside, count};
-use super::lay::Lay;
+use super::lay::{Lay, least};
 use super::values::KioskValues;
 use super::{Finishes, LIGHT_CANOPY, Layout};
 use crate::Result;
@@ -44,12 +44,14 @@ fn urn(lay: &mut Lay<'_>, at: [f64; 2], z: f64, v: &KioskValues, f: &Finishes) -
     lay.cylinder(at, zb, zl, r - fit.collar_d, &f.body, DECOR)?;
     let k = c.urn_knob / 2.0;
     lay.block([x - k, y - k, zl], [x + k, y + k, zl + c.urn_knob], &f.trim, DECOR)?;
-    let (w, zt) = (c.tap_w / 2.0, zf + c.tap_z);
+    // The tap at the rows' least section; its handle on it, a coplanar set proud of its sides.
+    let (w, zt) = (least(c.tap_w) / 2.0, zf + c.tap_z);
     let xt = x - r - c.tap_l;
     lay.block([xt, y - w, zt - w], [x - r, y + w, zt + w], &f.trim, DECOR)?;
+    let hw = w + fit.coplanar_set;
     lay.block(
-        [xt, y - w, zt + w],
-        [xt + 2.0 * w, y + w, zt + w + c.urn_knob],
+        [xt, y - hw, zt + w],
+        [xt + 2.0 * w, y + hw, zt + w + least(c.urn_knob)],
         &f.body,
         DECOR,
     )?;
@@ -66,7 +68,7 @@ fn pot(lay: &mut Lay<'_>, at: [f64; 2], z: f64, v: &KioskValues, f: &Finishes) -
     let zt = z + c.pot_h;
     lay.cylinder(at, z, zt, r, &f.shelf, DECOR)?;
     let b = c.pot_band;
-    lay.cylinder(at, zt - 2.0 * b, zt - b, r + fit.collar_d, &f.trim, DECOR)?;
+    lay.cylinder(at, zt - b - least(b), zt - b, r + fit.collar_d, &f.trim, DECOR)?;
     let zs = zt + c.broth_t;
     lay.cylinder(at, zt, zs, r - fit.collar_d, &f.tea, DECOR)?;
     let [x, y] = at;
@@ -116,7 +118,7 @@ pub fn glasses(lay: &mut Lay<'_>, l: &Layout, v: &KioskValues, f: &Finishes) -> 
     let g = c.glass_tray / 2.0;
     let cc = v.counter;
     let (gx, gy) = (cc[0] + c.edge + g, cc[1] + c.edge + g);
-    let zt = l.z_top + p.tray_t;
+    let zt = l.z_top + least(p.tray_t);
     lay.block([gx - g, gy - g, l.z_top], [gx + g, gy + g, zt], &f.shelf, SOLID)?;
     for x in spread(gx - g, gx + g, count(c.glasses)) {
         lay.cylinder([x, gy], zt, zt + p.tumbler_h, p.tumbler_r, &f.glass, DECOR)?;

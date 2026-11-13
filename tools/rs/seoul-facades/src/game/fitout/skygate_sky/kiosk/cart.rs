@@ -6,7 +6,7 @@
 
 use geom::Vec3;
 
-use super::lay::Lay;
+use super::lay::{Lay, least};
 use super::values::KioskValues;
 use super::{Finishes, LIGHT_CASE, Layout, Side};
 use crate::Result;
@@ -54,7 +54,7 @@ fn slab(
 pub fn counter(lay: &mut Lay<'_>, l: &Layout, v: &KioskValues, f: &Finishes) -> Result<()> {
     let (c, fit) = (&v.cart, &v.fit);
     let cc = v.counter;
-    let e = c.edge;
+    let e = least(c.edge);
     slab(
         lay,
         [cc[0] + e, cc[1] + e, cc[2] - e, cc[3] - e],
@@ -77,7 +77,7 @@ pub fn counter(lay: &mut Lay<'_>, l: &Layout, v: &KioskValues, f: &Finishes) -> 
     slab(lay, l.body, z_kick, l.z_under, &f.body, SOLID)?;
     let kick = inset(inset(l.body, Side::W, fit.kick_d), Side::E, fit.kick_d);
     slab(lay, kick, l.floor, z_kick, &f.body, SOLID)?;
-    let line = face_rect(l.body, Side::W, 0.0, fit.brass_line_d, None);
+    let line = face_rect(l.body, Side::W, 0.0, least(fit.brass_line_d), None);
     slab(lay, line, l.z_under - fit.brass_line, l.z_under, &f.trim, DECOR)?;
     // The foot rail along the guest face, on a bracket at each end.
     let (fr, set) = (fit.foot_rail, fit.foot_rail_set);
