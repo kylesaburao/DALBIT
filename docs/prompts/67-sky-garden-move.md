@@ -56,3 +56,8 @@ MOONLIGHT's walls as a room belong to dir1's builders (gust-hall, gust-room), no
 - b7's "Next" item 3 (stable names TeaTable, TeaCushion1-4 in garden_fit): skygate-sky's implementer, to b7's spec,
   telling b6 (b7 is not running).
 - b6's four park asks start after its set_back and ridge-roll items, for turn B.
+
+**Turn A released** (the user, 2026-11-13, shown the candidate `turnA-67` b0e6e2d3c: the old Sky Garden out and floor
+181 the closed storey, the trench sizzle, ECLIPSE about 16 dB down with its door spill, the Bamboo Prism's skyline slot
+from brief 60's 2026-11-10 roads work, the turn-3 backups deleted: "Release it"). Holder skygate-sky; the director
+lands with `land.sh --director`, then the moonlight-writer applies it.
