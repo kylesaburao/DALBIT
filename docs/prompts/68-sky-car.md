@@ -143,6 +143,17 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     flight, brighter at take-off and landing. It is the exhaust's heat, not neon trim. This is a palette or light use
     by the user's word.
 
+57. **REDUCE MOTION** (the UI research's question): "Yes, level with REDUCE MOTION". By default the camera rolls and
+    pitches with the car (54). With REDUCE MOTION on, the horizon stays level, and the camera still turns and moves
+    with the car.
+- **The director's calls for the SKY CAR HUD** (dir1, 2026-11-13, from the UI research at
+  scratchpad/ui-research/sky-car-hud.md):
+  - Holding, the wait while the destination's arrival pad is taken, reads WAITING FOR PAD.
+  - RIDE NOW works from the prompt's key as well as the HUD button (23: "press RIDE again").
+  - At Landed, seated riders get RIDE TO <home bay> on the HUD. Riders still seated at the strand timeout are stood up
+    with no countdown shown.
+  - "More than two pads" in the pick card's rule means more than two bays.
+
 ## Next
 
 1. The car prototype: a Fable agent builds it as Roblox primitive parts in an interactive artifact, for the user's
