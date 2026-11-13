@@ -117,7 +117,8 @@ as built, built differently or missing; spec items and code alone never count as
     Vector3.new(844, 390, 1))` (width, height, touch 1 or 0; `Kit.Display.ViewportOverrideAttribute`, `HudViewport`)
     lays the HUD out for that screen in the viewport's top-left corner: keep the Studio viewport larger than it, send
     the full capture with no crop (the frame's origin in the capture is not (0, 0), and crops cut the wrong area), and
-    set `nil` to restore.
+    set `nil` to restore. Measuring a turned GuiObject: its AbsolutePosition and AbsoluteSize are the unturned box
+    at the turned centre, so an end point is centre + (-sin r, cos r) * h/2 (g2, 2026-11-13).
   - MOON balance captures in Studio: `game.Players.LocalPlayer:SetAttribute("MoonBalanceFixture", 5000)`
     (`Kit.MoonPanel.BalanceFixtureAttribute`, `ProfileState`) shows that balance for the affordable, confirm and GIFT TO
     states; it writes no DataStore, the server still refuses a buy its real balance can't pay, and `nil` restores.
