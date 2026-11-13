@@ -24,6 +24,15 @@ file at each step end and before the director stops or compacts. The lifts, sky 
   and held inputs read the Python page fixture (tests/fixtures/stage_a). Waits on: the usage reset and gust-sky's writer
   turn, then code_quality and land.sh (regenerated page: the director), a TestPlace2 look (the director shows the user
   NEEDLE's court and the Concrete east ground), and a MOONLIGHT turn.
+- **Brief 67's `Scripts` row table, wound down unlanded:** `b5r-67-scripts` (worktree `../k-bbq-roblox-b5r-scripts`): a
+  page table {model ref, source key}, keys from the one allowlist `SeoulNames.Scripts` (SkyGlow = SkyCeilingQueue +
+  SkyCeilingGlow, kit = SkyArt); SeoulRows clones only allowlisted DalbitContext scripts into the model and sets the Kit
+  table's values as attributes through `SeoulRowsRead.kitAttrs` (SkyCeiling.build uses the same function); seoul-core
+  table, writer and decoder. The director accepted it; the user wound it down (usage). To resume: check the branch's last
+  check results (scripts-row's report), run the remaining checks, folder check, land.sh, then b6 uses it for the SKY GATE
+  park page; its TestPlace run waits for the director's clearance.
+- **b6's facts fix** is on main at 88ca3990d (hall outlines as grade parts): rebase Stage B onto it and rerun
+  site_plan --check before landing (expect the same page); refresh seoul-below's fixture copy of towers.json.
 - **Held until after the reset:** PR2 (b5r-62-pr2 3b28f45c2: the lowered rig portal and seoul-towers' stone_spec oracle
   re-derived from the Python and the towerfix2 page; rerun land.sh, main moved); then P14b (`docs/detail-notes/62/
   b5-paused/p14b.md`; `ElementWriter::new` removal now possible), PR1, PR3, ST1, ST2, ST10, RF per rust-production-stadium.md.
