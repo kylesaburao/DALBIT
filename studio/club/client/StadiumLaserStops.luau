@@ -19,7 +19,7 @@
 -- lens, and no speaker or pylon stops one either, warned once.
 --   StadiumLaserStops.new(deps) -> Stops
 --     deps.root the rig model, deps.folder the extra excluded folder (nil: none), deps.plan the venue's plan (its
---     BindingKey to Pylon map, and with deps.dryZone the limit: nil, warned once with the reason, runs with no limit),
+--     BindingKey to Pylon map, and with deps.bowlRoof the limit: nil, warned once with the reason, runs with no limit),
 --     deps.bodies the NPC body folders' names, deps.warn StadiumRig's warnOnce
 --   StadiumLaserStops.invalidate(stops)
 --     the lists are out of date (a fixture or a compound streamed, a character or body folder arrived): each is built
@@ -51,14 +51,14 @@ export type Plan = {
 	},
 	Roof: { DryZone: { Polygons: { { BeamLimit.Point } }, ZMax: number, ZTop: number } }?,
 }
--- the DryZone module's API this reads (ReplicatedStorage.DalbitSky.DryZone)
-export type DryZone = { inside: BeamLimit.Inside }
+-- the BowlRoof module's API this reads (ReplicatedStorage.DalbitSky.BowlRoof)
+export type BowlRoof = { inside: BeamLimit.Inside }
 export type Warn = (key: string, message: string) -> ()
 export type Deps = {
 	root: Instance,
 	folder: Instance?,
 	plan: Plan?,
-	dryZone: DryZone?,
+	bowlRoof: BowlRoof?,
 	bodies: { string },
 	warn: Warn,
 }
@@ -80,9 +80,9 @@ export type Stops = {
 local StadiumLaserStops = {}
 
 -- the limit from the plan's dry zone and floor, or nil, warned
-local function limitOf(plan: Plan, dryZone: DryZone?, warn: Warn): BeamLimit.Limit?
-	if dryZone == nil then
-		warn("limit", "no DryZone module; an unstreamed roof, tower or ring doesn't stop a laser's beam")
+local function limitOf(plan: Plan, bowlRoof: BowlRoof?, warn: Warn): BeamLimit.Limit?
+	if bowlRoof == nil then
+		warn("limit", "no BowlRoof module; an unstreamed roof, tower or ring doesn't stop a laser's beam")
 		return nil
 	end
 	local roof = plan.Roof
@@ -97,7 +97,7 @@ local function limitOf(plan: Plan, dryZone: DryZone?, warn: Warn): BeamLimit.Lim
 		zMax = roof.DryZone.ZMax,
 		zTop = roof.DryZone.ZTop,
 		ground = plan.Root.z,
-		inside = dryZone.inside,
+		inside = bowlRoof.inside,
 		centreX = floor.Centre.x,
 		centreY = floor.Centre.y,
 		floorZ = floor.Z,
@@ -139,7 +139,7 @@ function StadiumLaserStops.new(deps: Deps): Stops
 		stops.rings[row.BindingKey] = ringIndex[row.Mount]
 	end
 	stops.speaker = plan.Production.Names.Family.Speaker
-	stops.limit = limitOf(plan, deps.dryZone, deps.warn)
+	stops.limit = limitOf(plan, deps.bowlRoof, deps.warn)
 	return stops
 end
 

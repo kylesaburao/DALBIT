@@ -101,7 +101,7 @@ end
 local laserEnd = K.laserEnd
 local BeamLimit = K.modules.BeamLimit
 local limit = K.rig.stops.limit
-check(limit ~= nil, "the plan and DryZone give the streaming limit")
+check(limit ~= nil, "the plan and BowlRoof give the streaming limit")
 -- the scan on the real plan: where a ray's x and y aim each laser
 local PROD = K.SeoulShowPlan.Production
 local FLOOR_CENTRE = PROD.Spots.Floor.Centre

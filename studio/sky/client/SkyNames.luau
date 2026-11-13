@@ -89,7 +89,6 @@ SkyNames.Module = table.freeze({
 	DawnMist = "DawnMist",
 	Outdoors = "Outdoors",
 	RainParts = "RainParts",
-	DryZone = "DryZone",
 	BowlRoof = "BowlRoof",
 	RainPool = "RainPool",
 	SkyMaskGrid = "SkyMaskGrid",

@@ -1,8 +1,8 @@
 --!strict
 -- The Hanmadang stadium roof's polygons (brief 42 answer 129; brief 65 answer 2), for BowlZone: the roof's footprint the
 -- clients' Seoul plan carries as Roof.DryZone, validated, and the point-in-polygon rule that reads it. Pure Luau, no
--- Roblox API: the offline tests (studio/sky/tests/bowlroof.luau) drive it. DryZone (ReplicatedStorage.DalbitSky.DryZone)
--- is this module under the name the club's beam limit reads.
+-- Roblox API: the offline tests (studio/sky/tests/bowlroof.luau) drive it. The club reads it (ReplicatedStorage.DalbitSky.BowlRoof)
+-- for its laser beams' streaming limit.
 --   BowlRoof.Keys.Section, .Zone  -- the path to the roof in the clients' Seoul plan (ReplicatedStorage.DalbitShared's
 --                                 -- SeoulShowPlan): plan[Section][Zone], the roof's client data
 --   BowlRoof.DentTolerance        -- the most a plan polygon's point may lie inside the polygon's convex hull, in studs,

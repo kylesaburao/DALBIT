@@ -8,7 +8,7 @@
 --   RigStadiumSetup.paletteOf() -> VenueColours.Palette       the rig's colours
 --   RigStadiumSetup.levelsOf(deps, show, beams, emitters) -> Levels?    the heads' BASELINE levels
 --   RigStadiumSetup.planOf(entry) -> plan?, why?              the venue's plan module
---   RigStadiumSetup.dryZoneOf(deps) -> DryZone?               the sky's DryZone module
+--   RigStadiumSetup.bowlRoofOf(deps) -> BowlRoof?               the sky's BowlRoof module
 --   RigStadiumSetup.floorOf(plan) -> number?                  the plan floor's world height
 --   RigStadiumSetup.hazeOf(deps, plan, missing) -> Handle?    the bowl's haze, started
 --   RigStadiumSetup.musicOf(scope, zone) -> () -> AudioPlayer?  the venue's placed player, read each frame
@@ -39,7 +39,7 @@
 --   the lasers take the venue's Rave.Levels' LaserT and LaserWidth (times the Beams' laserWidth; LaserFan.looks); their two
 --   brightnesses stay the Beams'.
 --   The venue's plan is the module the entry's Plan names in ReplicatedStorage's shared folder (PlaceNames.Shared, found
---   by VenuePlans.find, as the runner finds it); the sky's DryZone is in ReplicatedStorage.DalbitSky, found with no yield.
+--   by VenuePlans.find, as the runner finds it); the sky's BowlRoof is in ReplicatedStorage.DalbitSky, found with no yield.
 --   The bowl's haze (StadiumHaze): its values the venue entry's Haze (StadiumHaze.Values), toned by the venue's
 --   Rave.Haze.Tone. An entry with no Haze, a Haze that isn't a table, no Plan, or a Plan module that isn't there or fails
 --   to load warns once with the reason and runs no haze; the rig runs as without it.
@@ -53,7 +53,7 @@
 --   The stadium wall's runs (brief 56 items 53 and 57): the keys of the plan's Production.ArchDomains rows whose group isn't a
 --   sector's (SeoulRoom.isSectorGroup over Names.Zone.SectorPrefix): seoul_show_runs.client_domains puts the stadium's
 --   house.stadium.<role>.NNN runs (its STADIUM_GROUP) after the rig's there, so these are the fork lines and the wall's lines.
---   Dusk: the sky's lit rule (SkyLit, found in ReplicatedStorage's sky folder with no yield, as DryZone is) over Kit.Atmosphere.Sun at the
+--   Dusk: the sky's lit rule (SkyLit, found in ReplicatedStorage's sky folder with no yield, as BowlRoof is) over Kit.Atmosphere.Sun at the
 --   garden uplights' hour (Kit.Atmosphere.DayNight.kinds.GardenUplight, DayNight's), on Lighting.ClockTime; no SkyLit
 --   module, or one that fails to load, warns once and gives nil (the walls never breathe).
 --   The LED bars' strobe lights: StadiumStrobes over deps.show.fixtures' bars; no bars warned, none bound.
@@ -106,8 +106,8 @@ local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
 local SkyNames = require("../DalbitSky/SkyNames")
 
--- the sky's dry zone's type from its static path; dryZoneOf finds it by name
-type DryZoneModule = typeof(require(ReplicatedStorage.DalbitSky.DryZone))
+-- the sky's BowlRoof type from its static path; bowlRoofOf finds it by name
+type BowlRoofModule = typeof(require(ReplicatedStorage.DalbitSky.BowlRoof))
 -- the sky's lit rule's type from its static path; duskOf finds it by name
 type SkyLitModule = typeof(require(ReplicatedStorage.DalbitSky.SkyLit))
 
@@ -375,10 +375,10 @@ local function skyModuleOf(deps: Deps, name: string, lost: string): unknown?
 	return loaded
 end
 
--- the sky's DryZone module, or nil, warned
-local function dryZoneOf(deps: Deps): DryZoneModule?
-	local loaded = skyModuleOf(deps, SkyNames.Module.DryZone, "")
-	return if loaded ~= nil then loaded :: DryZoneModule else nil
+-- the sky's BowlRoof module, or nil, warned
+local function bowlRoofOf(deps: Deps): BowlRoofModule?
+	local loaded = skyModuleOf(deps, SkyNames.Module.BowlRoof, "")
+	return if loaded ~= nil then loaded :: BowlRoofModule else nil
 end
 
 -- the world height of the plan's floor (the Seoul transform: Y = Root.z + plan z), or nil when the plan has none
@@ -661,7 +661,7 @@ return table.freeze({
 	paletteOf = paletteOf,
 	levelsOf = levelsOf,
 	planOf = planOf,
-	dryZoneOf = dryZoneOf,
+	bowlRoofOf = bowlRoofOf,
 	floorOf = floorOf,
 	hazeOf = hazeOf,
 	musicOf = musicOf,

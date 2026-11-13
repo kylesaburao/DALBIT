@@ -1,5 +1,5 @@
 --!strict
--- Offline tests for a laser beam's streaming limit (studio/club/client/BeamLimit.luau) over the real DryZone: a rising
+-- Offline tests for a laser beam's streaming limit (studio/club/client/BeamLimit.luau) over the real BowlRoof: a rising
 -- beam stops at ZMax over a polygon and not over none; a beam starting above ZMax gets no height cut; a beam stops where
 -- it leaves the footprint's radius (the farthest polygon vertex from the centre, the centre off the origin), and one
 -- outside it isn't cut; a beam stops at the floor; one inside every limit keeps its length; a beam stops where it first
@@ -12,7 +12,7 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan and its
 -- numbers are the test's own (SeoulShowPlan's shape, not its values).
 local BeamLimit = require("../../client/BeamLimit")
-local DryZone = require("../../../sky/client/DryZone")
+local BowlRoof = require("../../../sky/client/BowlRoof")
 
 local TOLERANCE = 1e-9
 local passed, failed = 0, 0
@@ -47,7 +47,7 @@ local limit = BeamLimit.new({
 	},
 	zMax = Z_MAX,
 	ground = GROUND,
-	inside = DryZone.inside,
+	inside = BowlRoof.inside,
 	centreX = CX,
 	centreY = CY,
 	floorZ = FLOOR_Z,
@@ -74,7 +74,7 @@ local ringed = BeamLimit.new({
 	polygons = ROOFLESS,
 	zMax = 1000,
 	ground = GROUND,
-	inside = DryZone.inside,
+	inside = BowlRoof.inside,
 	centreX = CX,
 	centreY = CY,
 	floorZ = FLOOR_Z,
