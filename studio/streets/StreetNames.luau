@@ -36,6 +36,7 @@ StreetNames.Module = table.freeze({
 	SharedNames = "StreetSharedNames",
 	Build = "DalbitBuild",
 	Kit = "Kit",
+	BuildingFrame = "BuildingFrame",
 	Context = "DalbitContext",
 	DistrictPlan = "DistrictPlan",
 	Npcs = "DalbitNpcs",

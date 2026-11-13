@@ -54,6 +54,12 @@
 --   StreetRoute.exit(plan, cfg)         -- the way out of the street lift hall: door (the plan point { x, y, z } on the
 --                                       -- hall's front between its doors, PLAZAS.lobby_hall and lobby_doors) and
 --                                       -- route (the index of the route whose first point is nearest it)
+--   StreetRoute.hallRelease(street, siteFrame, frames, at) -- where the house's leaving guests are released instead,
+--                                       -- when the street floor's lift hall stands off the site: street, the street
+--                                       -- floor's landing data (Kit.Lifts.Floors' frame, a frames name, and level; nil
+--                                       -- where Kit has no street floor), siteFrame the site's frame name (Kit.FRAME.Site)
+--                                       -- and at the plate point (Kit.Streets.HallRelease): { frame, x, y, z } on the
+--                                       -- hall's frame at its finished floor's level; nil on the site (StreetRoute.exit)
 --
 -- cfg: CrossLevel (the level crossings are on), WalkPhase (the signal phase walkers cross in).
 -- Mirror of studio/streets/StreetRoute.luau in the project folder.
@@ -93,6 +99,11 @@ export type Leg = {
 }
 export type Route = { name: string, legs: { Leg }, length: number }
 export type Walker = { route: number, leg: number, s: number }
+-- a frame a lift floor stands on (BuildingFrame.Frame's record, studio/build/BuildingFrame.luau), a floor's landing data
+-- (Kit.Lifts.Floors' frame name and level) and the release point on it (hallRelease)
+export type Frame = { plateX: number, plateY: number, siteX: number, siteY: number, yaw: number, y0: number }
+export type FloorData = { frame: string, level: number }
+export type Release = { frame: Frame, x: number, y: number, z: number }
 
 local function inside(r: { number }, x: number, y: number): boolean
 	-- the plan's own tolerance (district_plan.py's contains)
@@ -324,6 +335,20 @@ function StreetRoute.exit(plan: Plan, cfg: Cfg): ({ number }, number)
 		end
 	end
 	return door, best
+end
+
+function StreetRoute.hallRelease(
+	street: FloorData?,
+	siteFrame: string,
+	frames: { [string]: Frame },
+	at: { x: number, y: number }
+): Release?
+	if street == nil or street.frame == siteFrame then
+		return nil
+	end
+	local frame = frames[street.frame]
+	assert(frame ~= nil, "StreetRoute: the street floor names no frame: " .. tostring(street.frame))
+	return { frame = frame, x = at.x, y = at.y, z = street.level }
 end
 
 function StreetRoute.world(plan: Plan, p: { number }): (number, number, number)

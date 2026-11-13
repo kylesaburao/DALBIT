@@ -27,10 +27,10 @@
 --   NpcManners.steer(lane, side, lo, hi) -- the lateral target: lane + side inside lo..hi (the body's band); when the
 --                                     -- band cut off more than half of a sidestep, it is blocked: the path's line (0)
 --                                     -- and true, so the walker follows its plain path
---   NpcManners.inZone(zones, at, plate) -- the name of the first crowd zone (each { name, building, min, max }, corners
---                                     -- with X, Y, Z) holding the point, or nil: a building zone's plate box holds the
---                                     -- point's plate terms (plate: plan x, y, z), any other's world box its world
---                                     -- point (at)
+--   NpcManners.inZone(zones, at, plate) -- the name of the first crowd zone (each { name, frame, min, max }, corners
+--                                     -- with X, Y, Z) holding the point, or nil: a zone with a frame (a plate box on
+--                                     -- it) holds the point's plate terms in that frame (plate(frame): plan x, y, z),
+--                                     -- one without a frame (a world box) its world point (at)
 --
 -- avoid's rules (outside crowd mode), for the bodies ahead (forward of the walker, within Look) whose lateral distance
 -- is under Pass (two bodies and a passing gap: their shoulders would touch):
@@ -178,10 +178,10 @@ end
 -- a point with X, Y and Z: a world point, or a plate point (plan x, y, z)
 export type Point = { X: number, Y: number, Z: number }
 
-function NpcManners.inZone(zones, at: Point, plate: Point): string?
+function NpcManners.inZone(zones, at: Point, plate: (frame: any) -> Point): string?
 	for _, zone in zones do
 		local a, b = zone.min, zone.max
-		local p = if zone.building == true then plate else at
+		local p = if zone.frame ~= nil then plate(zone.frame) else at
 		if a and b and p.X >= a.X and p.X <= b.X and p.Y >= a.Y and p.Y <= b.Y and p.Z >= a.Z and p.Z <= b.Z then
 			return zone.name
 		end

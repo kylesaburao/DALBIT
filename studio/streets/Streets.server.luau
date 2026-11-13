@@ -53,6 +53,9 @@
 -- floor. Each pass takes the handed bodies (StreetGuests.take) into the folder; each walks out of the hall between its
 -- doors to the start of the route nearest them (StreetRoute.exit) and on along it as a pedestrian does, and is removed
 -- (and counted out, StreetGuests.out) once no player is within the out radius, or once something else removed it.
+-- Where the street floor's lift hall stands off the site (StreetRoute.hallRelease: the G elevator hall in GUST's ground
+-- hall, no street route near it), each walks out of the hall's core door to its release point (Kit.Streets.HallRelease
+-- on the hall's frame) and is removed there, counted out.
 --
 -- Each pass and each body's walk runs in a pcall: one that errors is warned about and the rest go on. Destroying this
 -- script removes the folder and every body.
@@ -75,6 +78,7 @@ local StreetPerformers = require("./StreetPerformers")
 -- other systems' modules, found at run time by StreetNames' names and typed from their static paths (DistrictPlan is
 -- read through the slice below)
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
+type BuildingFrameApi = typeof(require(ServerStorage.DalbitBuild.BuildingFrame))
 type NpcBodyApi = typeof(require(ServerScriptService.DalbitNpcs.NpcBody))
 type NpcWalkApi = typeof(require(ServerScriptService.DalbitNpcs.NpcWalk))
 type ClubbersApi = typeof(require(ServerScriptService.DalbitNpcs.Clubbers))
@@ -84,6 +88,7 @@ type SkyNamesApi = typeof(require(ReplicatedStorage.DalbitSky.SkyNames))
 type SkyClockApi = typeof(require(ReplicatedStorage.DalbitSky.SkyClock))
 local DalbitBuild = ServerStorage:WaitForChild(N.Module.Build)
 local Kit = require(DalbitBuild:WaitForChild(N.Module.Kit)) :: KitApi
+local BuildingFrame = require(DalbitBuild:WaitForChild(N.Module.BuildingFrame)) :: BuildingFrameApi
 local DalbitNpcs = ServerScriptService:WaitForChild(N.Module.Npcs)
 local NpcBody = require(DalbitNpcs:WaitForChild(N.Module.NpcBody)) :: NpcBodyApi
 local NpcWalk = require(DalbitNpcs:WaitForChild(N.Module.NpcWalk)) :: NpcWalkApi
@@ -175,6 +180,9 @@ for i, r in routes do
 	end
 end
 local exitDoor, exitRoute = StreetRoute.exit(DistrictPlan, S)
+-- the leaving guests' release point when the street floor's lift hall stands off the site (its world point), else nil
+local release = StreetRoute.hallRelease(Kit.Lifts.Floors[Kit.Lifts.STREET], Kit.FRAME.Site, Kit.Frames, S.HallRelease)
+local releaseAt = if release ~= nil then BuildingFrame.toWorld(release.frame, release.x, release.y, release.z) else nil
 local keepers: { Keeper } = {}
 for kind, k in DistrictPlan.KEEPERS do
 	local look = StreetLooks.SHOPKEEPERS[kind]
@@ -667,18 +675,45 @@ local function streamKeepers(players: { { number } }, inRadius: number)
 end
 
 -- ---------------------------------------------------------------- the house's leaving guests
--- a handed-over guest: out of the hall between its doors, to its route's start, then along the route, walking through
--- both (a pedestrian's piece ends) but a crossing's curb
+-- a way out's goal (world), its plan point (for the warnings: the hall's plate terms for a release point) and whether
+-- it is walked through (a pedestrian's piece end) or reached (a crossing's curb, a release point)
+type Way = { goal: Vector3, plan: { number }, through: boolean }
+
+-- a handed-over guest's ways out: to the release point where the street floor's hall stands off the site
+-- (hallRelease), else out of the hall between its doors and to its route's start, walked through but a crossing's curb
+local function waysOut(wk: Walker): { Way }
+	if release ~= nil and releaseAt ~= nil then
+		return { { goal = releaseAt, plan = { release.x, release.y }, through = false } }
+	end
+	local first = routes[wk.w.route].legs[1]
+	return {
+		{ goal = worldOf(exitDoor), plan = exitDoor, through = true },
+		{ goal = worldOf(first.a), plan = first.a, through = not first.crossing },
+	}
+end
+
+-- a released guest at its release point: removed and counted out (one that something else removed is dropGuests')
+local function releaseGuest(wk: Walker)
+	local k = table.find(guests, wk)
+	local npc = wk.npc
+	if k == nil or npc == nil then
+		return
+	end
+	wk.gen += 1
+	npc.model:Destroy()
+	table.remove(guests, k)
+	StreetGuests.out()
+end
+
+-- a handed-over guest: its ways out (waysOut), then released at the release point, or on along its route
 local function walkGuest(wk: Walker, gen: number)
 	local npc = wk.npc
 	if npc == nil then
 		warn("Streets: guest " .. wk.name .. " has no body to walk")
 		return
 	end
-	local first = routes[wk.w.route].legs[1]
-	for _, p in { exitDoor, first.a } do
-		local goal = worldOf(p)
-		local through = not (p == first.a and first.crossing)
+	for _, way in waysOut(wk) do
+		local p, goal, through = way.plan, way.goal, way.through
 		local reach = if through then cfg.WaypointLookahead else S.Reach
 		-- the first path after the car's move down may find no navmesh yet (it rebuilds round the moved car): no path
 		-- is tried again until StuckTime has passed. Its tries walk quiet, and the walk-failure line is warned once,
@@ -741,6 +776,10 @@ local function walkGuest(wk: Walker, gen: number)
 			)
 			NpcWalk.setOnto(npc, goal)
 		end
+	end
+	if release ~= nil then
+		releaseGuest(wk)
+		return
 	end
 	walkBody(wk, gen)
 end

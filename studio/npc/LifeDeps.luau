@@ -8,6 +8,7 @@
 --   LifeDeps.BuildingFrame                     -- the building frame's conversions (Kit's sibling; the frame is
 --                                              -- Kit.Building)
 --   LifeDeps.FloorLanding                      -- a lift floor's landing (Kit's sibling): the staff teleport's spot
+--                                              -- and every floor's plan points (LifeGeo.floorWorld)
 --   LifeDeps.Machine, .Service, .Seating, .Population, .Staff, .Claims, .SeatGroups, .NpcBody, .NpcWalk, .NpcLooks,
 --   .HouseLooks, .ClubSpots, .HouseRules, .Clubbers, .Kitchen, .FoodBus, .StaffBus, .StaffLines
 --                                              -- ServerScriptService.DalbitNpcs'
