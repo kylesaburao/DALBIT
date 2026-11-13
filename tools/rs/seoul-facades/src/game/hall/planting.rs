@@ -37,9 +37,7 @@ use super::plants::{Made, Part, bamboo, local, maple, moss, part_of, pine};
 use super::status::{PlantBuild, PlantStatus, plant_status};
 use super::table::{HallTable, Plant, data};
 use crate::Result;
-use crate::game::garden_fit::plants::{
-    MOSS_ROCK, SHRUB_SEED, moss_pad, shrub_discs, soil_ring, understorey_discs,
-};
+use crate::game::garden_fit::plants::{MOSS_ROCK, SHRUB_SEED, moss_pad, shrub_discs, soil_ring, understorey_discs};
 use crate::game::layers::DetailLayer;
 use crate::game::park::solids::Local;
 use crate::game::planting::plants::{Mass, Plant as Planting, PlantKind};
@@ -98,7 +96,10 @@ pub fn placement(t: &HallTable, row: usize, plant: &Plant, tag: PieceTag, tol: f
         PlantBuild::Rock | PlantBuild::Tree | PlantBuild::Pine | PlantBuild::Maple => 2,
     };
     if entries.len() != want {
-        return Err(data(format!("{}'s finishes {}: {want} wanted", plant.kind, kind.finish)));
+        return Err(data(format!(
+            "{}'s finishes {}: {want} wanted",
+            plant.kind, kind.finish
+        )));
     }
     let made: Vec<Made> = match build {
         PlantBuild::Lens => lens(plant, tag)?,
@@ -154,7 +155,10 @@ fn lens(plant: &Plant, tag: PieceTag) -> Result<Vec<Made>> {
         masses: vec![m],
         trunk: None,
     })?;
-    Ok(made.iter().map(|p| (Part::Mass, local(p), DetailLayer::Bloom)).collect())
+    Ok(made
+        .iter()
+        .map(|p| (Part::Mass, local(p), DetailLayer::Bloom))
+        .collect())
 }
 
 /// A hedge shrub or a fern: `garden_fit`'s shrub of three discs.

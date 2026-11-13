@@ -43,7 +43,10 @@ impl Ground {
 
     /// The frame's point (along, across) as (x, z).
     fn world(&self, u: f64, w: f64) -> [f64; 2] {
-        [self.at[0] + u * self.cos - w * self.sin, self.at[1] + u * self.sin + w * self.cos]
+        [
+            self.at[0] + u * self.cos - w * self.sin,
+            self.at[1] + u * self.sin + w * self.cos,
+        ]
     }
 }
 
@@ -85,7 +88,12 @@ pub fn fit(t: &HallTable, plant: &Plant, want: f64, others: f64, least: f64, tol
     let foot = frame.local(x, z);
     let mut lo = [-bed.size[0] / 2.0, -bed.size[2] / 2.0];
     let mut hi = [bed.size[0] / 2.0, bed.size[2] / 2.0];
-    let edges: Vec<&Piece> = t.pieces.iter().filter(mine).filter(|p| p.class == ClassId::BedEdge).collect();
+    let edges: Vec<&Piece> = t
+        .pieces
+        .iter()
+        .filter(mine)
+        .filter(|p| p.class == ClassId::BedEdge)
+        .collect();
     for edge in &edges {
         let [elo, ehi] = bounds(edge, &frame);
         for k in 0..2 {

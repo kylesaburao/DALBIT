@@ -15,6 +15,7 @@ use geom::Vec3;
 use kit::{Key, Kit, Value};
 use seoul_core::facts::tower_key::TowerKey;
 
+use super::classes::RANKING;
 use super::keep::{IN_KEEP_OUT, Reader, clear};
 use super::keys::{ClassId, Group, HallKey, KeepId, LightKind, PlantKind};
 use super::lights::{Host, host};
@@ -22,7 +23,6 @@ use super::planting::placement;
 use super::seats::{NO_FACING, seats};
 use super::status::{Package, PlantStatus, Status, plant_status, status};
 use super::table::{DATA_FILE, HallTable, parse, table};
-use super::classes::RANKING;
 use super::{Source, element_of_key, parts_and_lights, plant_parts, seat_parts, seats_of, table_parts};
 use crate::FacadeError;
 use crate::game::layers::{self, DetailLayer};
@@ -192,7 +192,10 @@ fn every_built_finish_is_kits_and_looks_as_drawn() {
         .filter(|p| matches!(status(p.class, p.key), Status::Built(_)))
         .map(|p| t.class(p.class).unwrap().entry.clone())
         .collect();
-    for k in PlantKind::ALL.iter().filter(|k| matches!(plant_status(**k), PlantStatus::Built(_))) {
+    for k in PlantKind::ALL
+        .iter()
+        .filter(|k| matches!(plant_status(**k), PlantStatus::Built(_)))
+    {
         entries.extend(t.plant_kind(*k).unwrap().finishes().into_iter().map(str::to_owned));
     }
     for entry in &entries {
@@ -255,11 +258,17 @@ fn seats_are_their_hosts_share_and_face_as_the_table_says() {
         size[..2].sort_by(f64::total_cmp);
         let mut want = [host.size[0] / on, host.size[2]];
         want.sort_by(f64::total_cmp);
-        assert!((size[0] - want[0]).abs() <= tol && (size[1] - want[1]).abs() <= tol, "{size:?}");
+        assert!(
+            (size[0] - want[0]).abs() <= tol && (size[1] - want[1]).abs() <= tol,
+            "{size:?}"
+        );
         assert!((size[2] - seat_t).abs() <= tol);
         assert!((s.local.centre.y + seat_t / 2.0 - row.at[1]).abs() <= tol);
         let f = row.facing.unwrap().to_radians();
-        assert!((s.local.axes[1] - Vec3::new(f.cos(), 0.0, f.sin())).length() <= tol, "the look");
+        assert!(
+            (s.local.axes[1] - Vec3::new(f.cos(), 0.0, f.sin())).length() <= tol,
+            "the look"
+        );
     }
     let parts = seat_parts(t, &gust_place(), TowerKey::Gust, seat_t, tol).unwrap();
     assert!(parts.iter().all(|p| p.flags.seat && p.layer == DetailLayer::HallSeat));
@@ -330,18 +339,31 @@ fn every_part_is_a_part_and_the_layers_place_them() {
     match &laid {
         Err(crate::lower::LowerError::Thin { tag, size }) => {
             let part = &parts[tag.call as usize];
-            panic!("{:?} ({:?}, {:?}) left {size}", part.source, part.layer, part.solid.size);
+            panic!(
+                "{:?} ({:?}, {:?}) left {size}",
+                part.source, part.layer, part.solid.size
+            );
         }
         Err(crate::lower::LowerError::Unmapped { tag, why }) => {
             let part = &parts[tag.call as usize];
-            panic!("{:?} ({:?}, {:?}, {:?}): {why}", part.source, part.layer, part.finish, part.local);
+            panic!(
+                "{:?} ({:?}, {:?}, {:?}): {why}",
+                part.source, part.layer, part.finish, part.local
+            );
         }
         _ => {}
     }
     laid.unwrap();
     for (p, part) in placed.iter().zip(&parts) {
         let row = PartRow::of_min(&p.solid, &p.finish, p.tag, coplanar.set);
-        assert!(row.is_ok(), "{:?} ({:?}): {:?} placed {:?}", part.source, part.layer, part.solid.size, p.solid.size);
+        assert!(
+            row.is_ok(),
+            "{:?} ({:?}): {:?} placed {:?}",
+            part.source,
+            part.layer,
+            part.solid.size,
+            p.solid.size
+        );
     }
 }
 
@@ -350,17 +372,28 @@ fn every_part_is_a_part_and_the_layers_place_them() {
 #[test]
 fn every_key_has_its_own_element() {
     let keys: BTreeSet<HallKey> = t().pieces.iter().map(|p| p.key).collect();
-    let ids: BTreeSet<_> = keys.iter().map(|k| element_of_key(TowerKey::Gust, *k).unwrap()).collect();
+    let ids: BTreeSet<_> = keys
+        .iter()
+        .map(|k| element_of_key(TowerKey::Gust, *k).unwrap())
+        .collect();
     assert_eq!(ids.len(), keys.len());
     let [first, last] = detail_range(DetailOwner::Hall);
-    assert_eq!(Group::ALL.len(), usize::try_from(last - first + 1).unwrap(), "the groups fill the hall's range");
+    assert_eq!(
+        Group::ALL.len(),
+        usize::try_from(last - first + 1).unwrap(),
+        "the groups fill the hall's range"
+    );
     let (parts, _) = parts_and_lights(t(), &gust_place(), TowerKey::Gust, tag(), seat_t(), tol()).unwrap();
     for p in &parts {
         let ElementPart::Element { kind, b, .. } = p.element.part else {
             panic!("{:?}", p.element);
         };
         assert_eq!(kind, ElementKind::Detail);
-        assert!((first..=last).contains(&b), "{:?}: b {b} outside the hall's {first} to {last}", p.element);
+        assert!(
+            (first..=last).contains(&b),
+            "{:?}: b {b} outside the hall's {first} to {last}",
+            p.element
+        );
     }
     for k in &keys {
         assert_eq!(HallKey::parse(&k.to_string()).unwrap(), *k, "{k} reads back");
@@ -403,7 +436,11 @@ fn a_foot_on_either_floor_neither_steps_nor_fails() {
     for name in super::GROUND_TOPS {
         let z = t.k(name).unwrap();
         // The seat's plane, as the hall declares it, at this height.
-        assert!(seats.iter().any(|s| (s.offset - s.normal.dot(junction_point(&place, z))).abs() <= coplanar.tol));
+        assert!(
+            seats
+                .iter()
+                .any(|s| (s.offset - s.normal.dot(junction_point(&place, z))).abs() <= coplanar.tol)
+        );
         let parts = || {
             vec![
                 plan_box([0.0, 0.0, z], [4.0, 4.0, z + 1.0], "TowerPave"),
@@ -417,7 +454,11 @@ fn a_foot_on_either_floor_neither_steps_nor_fails() {
         assert_eq!(seated, parts(), "{name}: nothing steps");
         let mut bare = parts();
         layers::place_ranked(&mut bare, &order, &[], coplanar, &[], &order, coplanar.set).unwrap();
-        assert_ne!(bare[1].solid, parts()[1].solid, "{name}: with no seat the later foot steps");
+        assert_ne!(
+            bare[1].solid,
+            parts()[1].solid,
+            "{name}: with no seat the later foot steps"
+        );
     }
 }
 
@@ -437,10 +478,22 @@ fn a_ranked_face_steps_its_place_in_the_ranking() {
     let fixed_row = PartRow::of(&fixed.solid, &fixed.finish, fixed.tag).unwrap();
     for (k, layer) in ranking.iter().enumerate() {
         let mut part = vec![plan_box([2.0, 2.0, -1.0], [4.0, 4.0, 0.0], "TowerLawn")];
-        layers::place_ranked(&mut part, &[*layer], &[&fixed_row], coplanar, &[], &ranking, coplanar.set).unwrap();
+        layers::place_ranked(
+            &mut part,
+            &[*layer],
+            &[&fixed_row],
+            coplanar,
+            &[],
+            &ranking,
+            coplanar.set,
+        )
+        .unwrap();
         let top = part[0].solid.centre.z + part[0].solid.size[2] / 2.0;
         let sets = (k + 1) as f64;
-        assert!((top + sets * coplanar.set).abs() <= coplanar.tol / 2.0, "{layer:?}: its top steps {sets} sets");
+        assert!(
+            (top + sets * coplanar.set).abs() <= coplanar.tol / 2.0,
+            "{layer:?}: its top steps {sets} sets"
+        );
     }
     let mut part = vec![plan_box([2.0, 2.0, -1.0], [4.0, 4.0, 0.0], "TowerLawn")];
     let unranked = layers::place_ranked(
@@ -454,7 +507,10 @@ fn a_ranked_face_steps_its_place_in_the_ranking() {
     );
     assert!(matches!(
         unranked,
-        Err(crate::lower::LowerError::Unmapped { why: layers::LAYER_UNRANKED, .. })
+        Err(crate::lower::LowerError::Unmapped {
+            why: layers::LAYER_UNRANKED,
+            ..
+        })
     ));
 }
 
@@ -516,7 +572,12 @@ fn the_part_limit_is_the_studys_but_for_the_fit_out() {
         assert_eq!(study, PartRow::of_min(&s, &finish, tag(), MIN_THICKNESS));
         let under = s.size.iter().copied().fold(f64::INFINITY, f64::min) < MIN_THICKNESS;
         assert_eq!(study.is_err(), under, "{} at {:?}", p.class, p.centre);
-        assert!(PartRow::of_min(&s, &finish, tag(), set).is_ok(), "{} at {:?}", p.class, p.centre);
+        assert!(
+            PartRow::of_min(&s, &finish, tag(), set).is_ok(),
+            "{} at {:?}",
+            p.class,
+            p.centre
+        );
         thin += usize::from(under);
     }
     assert!(thin > 0, "some rows are under the study's thinnest part");
@@ -541,17 +602,28 @@ fn a_rocks_moss_pad_stays_off_its_beds_edge_stones() {
     let mut pads = 0;
     let rocks = t.plants.iter().filter(|p| p.kind == PlantKind::Rock).count();
     for (row, plant) in t.plants.iter().enumerate().filter(|(_, p)| p.kind == PlantKind::Rock) {
-        for pad in placement(t, row, plant, tag(), tol).unwrap().iter().filter(|p| p.entry == moss) {
+        for pad in placement(t, row, plant, tag(), tol)
+            .unwrap()
+            .iter()
+            .filter(|p| p.entry == moss)
+        {
             pads += 1;
             let (x, z) = (pad.local.centre.x, pad.local.centre.z);
             let radius = pad.local.size[0] / std::f64::consts::SQRT_2;
-            for edge in t.pieces.iter().filter(|p| p.key == plant.key && p.class == ClassId::BedEdge) {
+            for edge in t
+                .pieces
+                .iter()
+                .filter(|p| p.key == plant.key && p.class == ClassId::BedEdge)
+            {
                 let (s, c) = edge.yaw.to_radians().sin_cos();
                 let (dx, dz) = (x - edge.centre[0], z - edge.centre[2]);
                 let (u, w) = (dx * c + dz * s, -dx * s + dz * c);
                 let out = |along: f64, size: f64| (along.abs() - size / 2.0).max(0.0);
                 let gap = out(u, edge.size[0]).hypot(out(w, edge.size[2]));
-                assert!(gap >= radius - tol, "rock row {row}: its pad reaches {radius}, an edge stone {gap} off");
+                assert!(
+                    gap >= radius - tol,
+                    "rock row {row}: its pad reaches {radius}, an edge stone {gap} off"
+                );
             }
         }
     }

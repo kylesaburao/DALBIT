@@ -54,7 +54,9 @@ pub fn status(class: ClassId, key: HallKey) -> Status {
     use ClassId as C;
     use Status::Built;
     match class {
-        C::Column | C::ColumnDark | C::ColumnRing | C::Collar | C::ColumnPad | C::CrossBeam => Built(Package::Structure),
+        C::Column | C::ColumnDark | C::ColumnRing | C::Collar | C::ColumnPad | C::CrossBeam => {
+            Built(Package::Structure)
+        }
         C::Floor
         | C::Course
         | C::Crossing

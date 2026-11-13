@@ -381,7 +381,9 @@ fn piece(r: &RawPiece, ids: &[ClassId]) -> Result<Piece> {
         .ok_or_else(|| data(format!("a row of class {class}, of {}", ids.len())))?;
     let shape = PieceShape::parse(shape)?;
     if shape == PieceShape::CylN {
-        return Err(data(format!("a {class} row lies along its across axis, which no hall piece does")));
+        return Err(data(format!(
+            "a {class} row lies along its across axis, which no hall piece does"
+        )));
     }
     Ok(Piece {
         class,
@@ -417,7 +419,9 @@ fn counts(t: &HallTable, per_key: &BTreeMap<String, BTreeMap<String, usize>>) ->
             .or_default() += 1;
     }
     if &by_key != per_key {
-        return Err(data("the pieces by key and class are not the table's perKey".to_owned()));
+        return Err(data(
+            "the pieces by key and class are not the table's perKey".to_owned(),
+        ));
     }
     let tt = &t.totals;
     let pairs = [
