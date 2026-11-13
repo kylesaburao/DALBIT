@@ -96,6 +96,8 @@ fn made(frame: &Frame) -> PieceOut {
     desk(frame, length, depth, height, &finish(), &v, source()).unwrap()
 }
 
+/// Catches a desk that isn't the house's host desk: a part, flag or shape lost or added against `Fitout.block`,
+/// `Fitout.wordmark` and `deskProps`, the plate off its named row, or the wash light off its carrier.
 #[test]
 fn a_desk_has_its_body_wordmark_props_and_wash() {
     let (v, ..) = house();
@@ -130,6 +132,8 @@ fn a_desk_has_its_body_wordmark_props_and_wash() {
     assert!((wash.at - out.rows[CARRIER].part.centre).length() < EPS);
 }
 
+/// Catches a part overhanging the desk, past its wash carrier or over its tallest prop, or a prop sinking into its
+/// top.
 #[test]
 fn a_desk_stays_in_its_footprint_and_its_props_on_its_top() {
     let (v, length, depth, height) = house();
@@ -162,6 +166,8 @@ fn a_desk_stays_in_its_footprint_and_its_props_on_its_top() {
     );
 }
 
+/// Catches a turn that moves anything but by the frame: the desk turned a quarter about a moved origin is the
+/// unturned one with every part's centre and axes and its light turned about that origin.
 #[test]
 fn turning_a_desk_turns_its_parts_and_light_about_the_origin() {
     let (still, turned) = (made(&moved(0.0)), made(&moved(QUARTER)));

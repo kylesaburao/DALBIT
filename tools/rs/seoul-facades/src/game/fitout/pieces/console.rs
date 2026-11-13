@@ -9,6 +9,7 @@ use seoul_core::rows::Shape;
 
 use super::{DECOR, Frame, HALF, Layer, PieceOut, PieceValues, SOLID};
 use crate::Result;
+use crate::game::RowFlags;
 use crate::study::PieceTag;
 
 /// `Kit.LiftHall.SLAT_W`.
@@ -191,7 +192,7 @@ fn jar(lay: &mut Layer<'_>, at: Vec3, finish: &ConsoleFinish, v: &PieceValues) -
     let rb = c.jar_d * HALF;
     let (rf, rm) = (rb * c.jar_foot, rb * c.jar_mouth);
     let z_foot = at.z + c.jar_foot_h;
-    disc(lay, at, at.z, c.jar_foot_h, rf, &finish.jar)?;
+    disc(lay, at, rf, c.jar_foot_h, &finish.jar, DECOR)?;
     let zc = z_foot - (rb - (rb * rb - rf * rf).sqrt()) + rb;
     lay.solid(
         Shape::Ball,
@@ -203,23 +204,39 @@ fn jar(lay: &mut Layer<'_>, at: Vec3, finish: &ConsoleFinish, v: &PieceValues) -
     )?;
     let z_neck = zc + (rb * rb - rm * rm).sqrt();
     let z_lip = z_neck + c.jar_neck_h;
-    disc(lay, at, z_neck, c.jar_neck_h - c.jar_lip_h, rm, &finish.jar)?;
-    disc(lay, at, z_lip - c.jar_lip_h, c.jar_lip_h, rm + c.jar_lip, &finish.jar)?;
-    disc(lay, at, z_lip, v.coplanar_set, rm - c.jar_lip, &finish.mouth)?;
+    let on = |z: f64| Vec3::new(at.x, at.y, z);
+    disc(lay, on(z_neck), rm, c.jar_neck_h - c.jar_lip_h, &finish.jar, DECOR)?;
+    disc(
+        lay,
+        on(z_lip - c.jar_lip_h),
+        rm + c.jar_lip,
+        c.jar_lip_h,
+        &finish.jar,
+        DECOR,
+    )?;
+    disc(lay, on(z_lip), rm - c.jar_lip, v.coplanar_set, &finish.mouth, DECOR)?;
     Ok(())
 }
 
-/// An upright decor cylinder (`Kit.cylinder`) `r` round on the vertical through local `at`, from `z0` up `h` (sized
-/// by its height, so a part exactly at the floor stays at it).
-fn disc(lay: &mut Layer<'_>, at: Vec3, z0: f64, h: f64, r: f64, finish: &FinishKey) -> Result<usize> {
+/// An upright cylinder (`Kit.cylinder`, `Props.disc`) `r` round and `h` high standing on local `foot`, with `finish`
+/// and `flags`; sized by its height, so a part exactly at the floor stays at it. Returns its top.
+pub(super) fn disc(
+    lay: &mut Layer<'_>,
+    foot: Vec3,
+    r: f64,
+    h: f64,
+    finish: &FinishKey,
+    flags: RowFlags,
+) -> Result<f64> {
     lay.solid(
         Shape::Cyl,
-        Vec3::new(at.x, at.y, z0 + h * HALF),
+        foot + Vec3::Z * (h * HALF),
         [Vec3::Z, Vec3::X, Vec3::Y],
         [h, 2.0 * r, 2.0 * r],
         finish,
-        DECOR,
-    )
+        flags,
+    )?;
+    Ok(foot.z + h)
 }
 
 #[cfg(test)]

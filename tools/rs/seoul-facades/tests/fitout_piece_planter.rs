@@ -68,6 +68,8 @@ fn still() -> Frame {
     }
 }
 
+/// Catches a planter box that isn't `planter`'s: a part lost or added, a part not solid, a member overhanging the
+/// lip, or the soil's top off its drop under the top.
 #[test]
 fn a_planter_without_a_tree_is_its_box_inside_its_lip() {
     let (v, side, _) = house();
@@ -91,6 +93,8 @@ fn a_planter_without_a_tree_is_its_box_inside_its_lip() {
     assert!((soil.centre.z + soil.size.z / 2.0 - (p.height - p.soil_drop)).abs() < EPS);
 }
 
+/// Catches a tree that isn't `Fitout.tree`'s at the house spec: a stem, branch or foliage cube lost or added, the
+/// foliage not decor or off its size, a segment above an avatar left colliding, or a part leaving its reach.
 #[test]
 fn a_planter_with_a_tree_has_its_stems_branches_and_foliage_over_its_soil() {
     let (v, side, tree) = house();
@@ -133,6 +137,8 @@ fn a_planter_with_a_tree_has_its_stems_branches_and_foliage_over_its_soil() {
     assert!(grown[0].flags.collide, "the first stem's foot collides");
 }
 
+/// Catches a turn that moves anything but by the frame: the planter with its tree turned a quarter about a moved origin is the unturned
+/// one with every part's centre and axes turned about that origin.
 #[test]
 fn turning_a_planter_turns_its_parts_about_the_origin() {
     let (v, side, tree) = house();

@@ -69,6 +69,8 @@ fn made(frame: &Frame, length: f64, height: f64, v: &PieceValues) -> PieceOut {
     slat_screen(frame, length, height, &finish, v, source()).unwrap()
 }
 
+/// Catches a screen that isn't `slatScreen`'s at each house screen: a part lost or added, a slat count off its
+/// whole-pitch rule, a slat's size drifting, or a member or slat overhanging its length, thickness or height.
 #[test]
 fn a_slat_screen_has_its_plinth_frame_and_slats_inside_its_footprint() {
     let (v, lengths, height) = house();
@@ -103,6 +105,8 @@ fn a_slat_screen_has_its_plinth_frame_and_slats_inside_its_footprint() {
     }
 }
 
+/// Catches a turn that moves anything but by the frame: the screen turned a quarter about a moved origin is the unturned
+/// one with every part's centre and axes turned about that origin.
 #[test]
 fn turning_a_slat_screen_turns_its_parts_about_the_origin() {
     let (v, lengths, height) = house();

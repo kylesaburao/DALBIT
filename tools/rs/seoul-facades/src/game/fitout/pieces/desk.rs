@@ -10,6 +10,7 @@ use seoul_core::finishes::FinishKey;
 use seoul_core::rows::Shape;
 use seoul_core::rows::names::LIGHT_KIT;
 
+use super::console::disc;
 use super::planter::along;
 use super::{DECOR, Frame, HALF, Layer, PROP, PieceOut, PieceValues, SOLID};
 use crate::Result;
@@ -372,7 +373,14 @@ fn props(mut lay: Layer<'_>, span: [f64; 2], z: f64, finish: &DeskFinish, v: &Pi
         &finish.tablet,
         PROP,
     )?;
-    let zp = disc(&mut lay, Vec3::new(pot, 0.0, z), d.penpot_r, d.penpot_h, &finish.stone)?;
+    let zp = disc(
+        &mut lay,
+        Vec3::new(pot, 0.0, z),
+        d.penpot_r,
+        d.penpot_h,
+        &finish.stone,
+        PROP,
+    )?;
     for k in 1..=d.pens as u32 {
         let o = round(f64::from(k), d.pens) * (d.penpot_r * HALF);
         let foot = Vec3::new(pot + o.x, o.y, zp - d.penpot_h * HALF);
@@ -392,7 +400,14 @@ fn props(mut lay: Layer<'_>, span: [f64; 2], z: f64, finish: &DeskFinish, v: &Pi
             PROP,
         )?;
     }
-    let zb = disc(&mut lay, Vec3::new(mints, 0.0, z), d.bowl_r, d.bowl_h, &finish.stone)?;
+    let zb = disc(
+        &mut lay,
+        Vec3::new(mints, 0.0, z),
+        d.bowl_r,
+        d.bowl_h,
+        &finish.stone,
+        PROP,
+    )?;
     for k in 1..=d.mints as u32 {
         let o = round(f64::from(k), d.mints) * (d.bowl_r * HALF);
         disc(
@@ -401,6 +416,7 @@ fn props(mut lay: Layer<'_>, span: [f64; 2], z: f64, finish: &DeskFinish, v: &Pi
             d.mint_r,
             d.mint_h,
             &finish.mint,
+            PROP,
         )?;
     }
     let zl = disc(
@@ -409,14 +425,23 @@ fn props(mut lay: Layer<'_>, span: [f64; 2], z: f64, finish: &DeskFinish, v: &Pi
         d.bell_r + v.collar_d,
         d.bell_knob,
         &finish.brass,
+        PROP,
     )?;
-    let zd = disc(&mut lay, Vec3::new(bell, 0.0, zl), d.bell_r, d.bell_h, &finish.brass)?;
+    let zd = disc(
+        &mut lay,
+        Vec3::new(bell, 0.0, zl),
+        d.bell_r,
+        d.bell_h,
+        &finish.brass,
+        PROP,
+    )?;
     disc(
         &mut lay,
         Vec3::new(bell, 0.0, zd),
         d.bell_knob,
         d.bell_knob,
         &finish.brass,
+        PROP,
     )?;
     let holder = [d.holder_w, d.menu_l + 2.0 * d.seam_w, d.holder_h];
     let zh = block(&mut lay, Vec3::new(menus, 0.0, z), holder, &finish.holder)?;
@@ -447,17 +472,4 @@ fn block(lay: &mut Layer<'_>, foot: Vec3, size: [f64; 3], finish: &FinishKey) ->
     let half = Vec3::new(sx * HALF, sy * HALF, 0.0);
     lay.add(foot - half, foot + half + Vec3::Z * sz, finish, PROP)?;
     Ok(foot.z + sz)
-}
-
-/// A prop disc (`Props.disc`): an upright cylinder `r` round and `h` high standing on `foot`; returns its top.
-fn disc(lay: &mut Layer<'_>, foot: Vec3, r: f64, h: f64, finish: &FinishKey) -> Result<f64> {
-    lay.solid(
-        Shape::Cyl,
-        foot + Vec3::Z * (h * HALF),
-        [Vec3::Z, Vec3::X, Vec3::Y],
-        [h, 2.0 * r, 2.0 * r],
-        finish,
-        PROP,
-    )?;
-    Ok(foot.z + h)
 }

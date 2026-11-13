@@ -104,6 +104,9 @@ fn up_half(shape: Shape, size: Vec3) -> f64 {
     }
 }
 
+/// Catches a console that isn't `hallConsole` and `moonJar`'s at each house console: a part lost or added, a slat
+/// count off its nearest-whole rule, the jar's shapes or flags drifting, a part overhanging the console, or the
+/// jar floating, sinking or leaving its axis.
 #[test]
 fn a_console_has_its_carcass_slats_and_jar_inside_its_footprint() {
     let (v, lengths, depth, height) = house();
@@ -157,6 +160,8 @@ fn a_console_has_its_carcass_slats_and_jar_inside_its_footprint() {
     }
 }
 
+/// Catches a turn that moves anything but by the frame: the console turned a quarter about a moved origin is the unturned
+/// one with every part's centre and axes turned about that origin.
 #[test]
 fn turning_a_console_turns_its_parts_about_the_origin() {
     let (v, lengths, depth, height) = house();
