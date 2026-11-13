@@ -451,8 +451,6 @@ test("R3-1: the compact header (words, track, SAVING OFF) stays inside the panel
 			local savingW = 0
 			if fit.saving == MoonLayout.Saving.Words then
 				savingW = saving.icon + saving.gap + saving.words
-			elseif fit.saving == MoonLayout.Saving.Icon then
-				savingW = saving.icon
 			end
 			eq(fit.saving ~= nil, off, what .. ": SAVING OFF shown")
 			local used = words

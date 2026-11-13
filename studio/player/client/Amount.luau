@@ -3,8 +3,9 @@
 -- as one run, each amount the coin (Kit.Display.MoonCoinImage, an ImageLabel named AmountName, its accessible name) at the
 -- capital height on the baseline, in the words' own colour, then its figure; until MoonCoinImage holds an id, the words
 -- with MOON written out. The run's screen space is AmountRules.layout's: every piece stands at its x, the run as
--- wide as the layout claims (each piece measured by HudText.width, which yields, so a run is laid out at once at the
--- house estimate, HudLayout.estimateWidth at Kit.Display.TextAdvanceEstimate, and again once measured).
+-- wide as the layout claims (each piece measured by HudText.width, which yields, so a run is laid out at once on the
+-- HUD face's measured advances, HudFontMetrics, the model every column of amounts is sized from, and again once
+-- measured, whether or not the run is parented by then).
 --   Amount.new(parent?, words, look) -> Amount   a run at look.size (a HudText.Size name) in look.role (a
 --       HudText.Role name), scaled by look.scale (HudText.scale's; default 1); its root a clear Frame the run's width
 --       and one line tall (you set Position, AnchorPoint and LayoutOrder; the root's Size is the run's)
@@ -26,7 +27,7 @@
 -- project folder.
 local TweenService = game:GetService("TweenService")
 
-local HudLayout = require("./HudLayout")
+local HudFontMetrics = require("./HudFontMetrics")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
@@ -46,7 +47,6 @@ local KIT = table.freeze({
 	Space = "HudFontSpace",
 	TightGap = "TightGap",
 	CoinMin = "CoinMin",
-	Advance = "TextAdvanceEstimate",
 	SizeSuffix = "TextSize", -- a HudText size's px: Kit.Display's <Size>TextSize
 })
 -- HudText's own attributes on a text it made (its role as HudText.role last set it)
@@ -140,9 +140,8 @@ function Amount.new(parent: Instance?, words: string, look: Look): Amount
 		local mine = drawn
 		clear()
 		local shown = Amount.iconShown()
-		local advance = HudLook.number(KIT.Advance)
 		local estimate = function(s: string): number
-			return HudLayout.estimateWidth(HudText.upper(s), px, advance)
+			return HudFontMetrics.width(HudText.upper(s), px)
 		end
 		local layout = AmountRules.layout(newWords, shown, estimate, m)
 		for _, item in layout.items do
@@ -172,7 +171,7 @@ function Amount.new(parent: Instance?, words: string, look: Look): Amount
 			local measured = AmountRules.layout(newWords, shown, function(s: string): number
 				return HudText.width(s, look.size) * scale
 			end, m)
-			if mine == drawn and root.Parent ~= nil then
+			if mine == drawn then -- a newer draw, or the run's destroy, drops this measure
 				place(measured)
 			end
 		end)

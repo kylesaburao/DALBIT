@@ -50,10 +50,11 @@
 -- (TrackRegion), both on the header's centre line; SAVING OFF, the small Tag (HudChips.tag with the warn icon), stands
 -- at its right end.
 -- Compact, the header's regions are MoonLayout.headerFit's across the panel's width (board-check R3-1): SAVING OFF in
--- its own slot at the right end, its words where they fit, else its warn icon alone; the track's region all the width
--- left (item 188.1), the track inside its clip (TrackScroll), so however wide the drawn track is it never reaches SAVING
--- OFF or the panel's edge; the tabs at CompactTabPaddingX, else CompactTabPaddingXMin (the track made anew), and a track
--- wider than its region scrolls across inside it (the slot strip's fades at its ends), the least that keeps the selected
+-- its own slot at the right end, with its words (the boards' Tag); the track's region all the width left (item 188.1),
+-- the track inside its clip (TrackScroll), so however wide the drawn track is it never reaches SAVING OFF or the
+-- panel's edge; the tabs at the most padding from CompactTabPaddingX down to CompactTabPaddingXMin that fits (the track
+-- made anew), and a track wider than its region scrolls across inside it (the slot strip's fades at its ends), the
+-- least that keeps the selected
 -- tab whole and clear of the fades (MoonScrollRules.tabScroll on the track's model: its words' widths and spacing, the
 -- region headerFit gives; item 185), again whenever the clip's canvas or window settles. A Content tab's wide room
 -- carries the panel's floor width (the wider of HeaderMinWidth and the header, inside the padding), which a data tab
@@ -76,6 +77,7 @@ local EdgeBox = require("./EdgeBox")
 local EdgeDisc = require("./EdgeDisc")
 local EdgeSlot = require("./EdgeSlot")
 local HudChips = require("./HudChips")
+local HudFontMetrics = require("./HudFontMetrics")
 local HudIcons = require("./HudIcons")
 local HudLines = require("./HudLines")
 local HudText = require("./HudText")
@@ -144,6 +146,7 @@ local CLASS = MoonNames.Class
 local MODE, SIZING = MoonLayout.Mode, MoonLayout.Sizing
 local TIER, STRENGTH = MoonType.Tier, MoonType.Strength
 local CLEAR = 1
+local TAB_PREFIX = "Tab_" -- a tab's word in Kit.MoonPanel: Tab_<name>
 local AUTO_X, AUTO_Y, AUTO_XY = Enum.AutomaticSize.X, Enum.AutomaticSize.Y, Enum.AutomaticSize.XY
 -- the body's readings its scroll cue follows
 local BODY_READINGS: { string } = table.freeze({ "CanvasPosition", "AbsoluteCanvasSize", "AbsoluteWindowSize" })
@@ -253,10 +256,22 @@ local function makeHeader(V: any, look: Look, frame: Frame): Header
 	}
 end
 
--- the tab track: the tabs' words in Kit's order, spaced for the mode (MoonLayout.trackSpacing); a tap on a tab not
--- chosen names its tab to onTab; in `row`, the track's region between the LB and RB caps
+-- the tab track's words' widths, px: each tab's word at the track's Label size (Kit.Display.LabelTextSize) in the HUD
+-- face's measured advances (HudFontMetrics), the one model the drawn tabs and the compact header's fit both read
+local function trackTexts(V: any, D: any, tabs: { string }): { number }
+	local texts: { number } = {}
+	for i, name in tabs do
+		texts[i] = HudFontMetrics.width(HudText.upper(V[TAB_PREFIX .. name]), D.LabelTextSize)
+	end
+	return texts
+end
+
+-- the tab track: the tabs' words in Kit's order, spaced for the mode (MoonLayout.trackSpacing), each tab its words'
+-- model width (trackTexts) and padX each side; a tap on a tab not chosen names its tab to onTab; in `row`, the track's
+-- region between the LB and RB caps
 local function makeTrack(
 	V: any,
+	D: any,
 	look: Look,
 	row: GuiObject,
 	tabs: { string },
@@ -265,9 +280,10 @@ local function makeTrack(
 ): HudTracks.Track
 	local labels: { string } = {}
 	for i, name in tabs do
-		labels[i] = V["Tab_" .. name]
+		labels[i] = V[TAB_PREFIX .. name]
 	end
 	local track = look.track(nil, labels, {
+		widths = trackTexts(V, D, tabs),
 		padX = spacing.padX,
 		padding = spacing.padding,
 		gap = spacing.gap,
@@ -338,14 +354,15 @@ local function makeBody(
 	return body, bodyLayout, boxes
 end
 
--- a box shaped for its tab's sizing: Full at least the body's height, Pane the body's width, Content from a floor
--- across (the header's width) and down; compact boxes take the body's width whatever the sizing
+-- a box shaped for its tab's sizing: Full the body's size, fixed (its lanes fill it, so the body never scrolls past
+-- them), Pane the body's width, Content from a floor across (the header's width) and down; compact boxes take the
+-- body's width whatever the sizing
 local function shapeBox(box: Frame, sizing: MoonLayout.Sizing, compact: boolean, floorW: number, bodyH: number)
 	local size, auto
 	if sizing == SIZING.Content and not compact then
 		size, auto = UDim2.fromOffset(floorW, 0), AUTO_XY
 	elseif sizing == SIZING.Full then
-		size, auto = UDim2.new(1, 0, 0, bodyH), AUTO_Y
+		size, auto = UDim2.new(1, 0, 0, bodyH), Enum.AutomaticSize.None
 	else
 		size, auto = UDim2.fromScale(1, 0), AUTO_Y
 	end
@@ -389,7 +406,7 @@ function MoonPanel.new(
 	-- the fades at the scrolling track's ends, for the panel's life (the clip's Destroy ends them)
 	local fades = MoonFade.ends(header.region, header.clip, V.StripFade, 0, D)
 	local spacing: MoonLayout.TrackSpacing = MoonLayout.trackSpacing(MODE.Wide, V, D)
-	local track = makeTrack(V, look, trackParent(), tabs, spacing, onTab)
+	local track = makeTrack(V, D, look, trackParent(), tabs, spacing, onTab)
 	local drawn: MoonRules.Track? = nil -- the track's tabs as last drawn (drawHeader), put back on a track made anew
 	-- the scrolling track's model as last fitted (fitHeader): its words' widths, spacing and the region's width
 	local model: { texts: { number }, spacing: MoonLayout.TrackSpacing, view: number }? = nil
@@ -471,7 +488,7 @@ function MoonPanel.new(
 	local function remake(with: MoonLayout.TrackSpacing)
 		spacing = with
 		track.root:Destroy()
-		track = makeTrack(V, look, trackParent(), tabs, spacing, onTab)
+		track = makeTrack(V, D, look, trackParent(), tabs, spacing, onTab)
 		p.tabs = track
 		local t = drawn
 		if t ~= nil and #t.names == #tabs then
@@ -566,8 +583,7 @@ function MoonPanel.new(
 		showSelected()
 	end
 
-	-- a text's width as last measured: a track made anew (or SAVING OFF's words hidden) reads 0 until the engine lays it
-	-- out, and its words' width doesn't change with the padding round them
+	-- a text's width as last measured: SAVING OFF's words read 0 until the engine lays them out
 	local measuredW: { [string]: number } = {}
 	local function widthOf(key: string, label: GuiObject): number
 		local w = label.AbsoluteSize.X
@@ -578,20 +594,16 @@ function MoonPanel.new(
 	end
 
 	-- the header's regions for the mode: compact, MoonLayout.headerFit across the panel's width w (the tabs' padding, the
-	-- track made anew when it changes, the track's region the room SAVING OFF's slot leaves, SAVING OFF's words or its
-	-- icon alone); wide, the track as wide as itself and SAVING OFF's words
+	-- track made anew when it changes, the track's region the room SAVING OFF's slot leaves); wide, the track as wide as
+	-- itself
 	local function fitHeader(compact: boolean, w: number)
 		local compactSpacing = MoonLayout.trackSpacing(MODE.Compact, V, D)
 		if not compact then
-			header.savingWords.Visible = true
 			model = nil
 			setClip(nil)
 			return
 		end
-		local texts: { number } = {}
-		for i, text in track.texts do
-			texts[i] = widthOf(tabs[i], text)
-		end
+		local texts = trackTexts(V, D, tabs)
 		local words = header.words.AbsoluteSize.X
 		for _, cap in header.caps do
 			if cap.Visible then
@@ -619,7 +631,6 @@ function MoonPanel.new(
 		if fit.padX ~= spacing.padX then
 			remake(with)
 		end
-		header.savingWords.Visible = fit.saving ~= MoonLayout.Saving.Icon
 		model = { texts = texts, spacing = with, view = fit.track }
 		setClip(fit.track)
 	end

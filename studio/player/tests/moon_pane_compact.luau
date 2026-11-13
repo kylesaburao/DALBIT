@@ -3,7 +3,9 @@
 -- studio/player/client/MoonPaneCompact.luau on Kit's values. They fail when a phone's panel body counts as the Tablet's
 -- room (the open item's slot under its pane would push the pane off the body) or the Tablet board's 912 x 694 panel
 -- doesn't, or when the room's threshold stops being the Compact item pane, the slot's heading and a row of its tiles,
--- RowGap apart, or when a layout that moves the body to the other room doesn't draw the tab anew. Run from the repo
+-- RowGap apart, or when a layout that moves the body to the other room doesn't draw the tab anew, or when an item open
+-- alone in a phone's room leaves the panel the whole room (the g2 r3 capture at 844 x 390: 321 tall with 75 px of empty
+-- scroll room under the pane, where PhoneItem draws 86 + 212). Run from the repo
 -- root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/moon_pane_compact.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
@@ -13,6 +15,7 @@ local KitArg = require("./kit_arg")
 local MoonItemPaneRules = require("../client/MoonItemPaneRules")
 local MoonLayout = require("../client/MoonLayout")
 local MoonPaneCompact = require("../client/MoonPaneCompact")
+local MoonTabFit = require("../client/MoonTabFit")
 
 local Kit = KitArg.load(...)
 local D, T = Kit.Display, Kit.MoonPanel
@@ -84,6 +87,22 @@ test("a room change re-renders the open pane; a layout in the same room or mode 
 	eq(MoonPaneCompact.redraws(laid(false, desk), laid(true, desk), T, D), true, "wide to compact")
 	eq(MoonPaneCompact.redraws(laid(true, phone), laid(false, desk), T, D), true, "compact to wide")
 	eq(MoonPaneCompact.redraws(laid(false, desk), laid(false, phone), T, D), false, "wide stays wide")
+end)
+
+-- PhoneItem and PhoneShort: the open item alone sizes the phone's panel to its pane (86 + 212 = 298), never the room
+test("an item open alone in the Phone room sizes the panel to its pane: 86 + 212", function()
+	local phone = bodyOf(390, PHONE)
+	eq(MoonPaneCompact.sizing(true, phone, true, T, D), MoonLayout.Sizing.Content, "844 x 390, an item open")
+	eq(MoonPaneCompact.sizing(true, phone, false, T, D), nil, "844 x 390, the grid")
+	eq(MoonPaneCompact.sizing(true, bodyOf(768, TABLET), true, T, D), nil, "1024 x 768: the slot under the pane")
+	eq(MoonPaneCompact.sizing(false, 0, true, T, D), nil, "wide")
+	local room = MoonTabFit.room(MoonLayout.Mode.Compact, 670, phone, nil, true)
+	local fit = MoonPaneCompact.fit(room, T, D)
+	eq(fit.width, 670, "the body's width")
+	eq(fit.height, 212, "the pane's height")
+	local h = MoonLayout.compactHeight(MoonLayout.Sizing.Content, fit.height, phone + T.CompactChrome, T.CompactChrome)
+	eq(T.CompactChrome, 86, "the phone boards' chrome")
+	eq(h, 298, "PhoneItem's panel")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

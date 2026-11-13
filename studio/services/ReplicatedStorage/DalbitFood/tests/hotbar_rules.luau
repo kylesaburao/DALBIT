@@ -126,6 +126,9 @@ test("shows only while carrying something, never in photo mode (26, 56)", functi
 	eq(#HotbarRules.obstacles(nil, jump), 0, "no open panel: nothing to keep clear of")
 	eq(#HotbarRules.obstacles(panel, nil), 1, "the open panel")
 	eq(HotbarRules.obstacles(panel, jump)[2], jump, "on touch, the jump button beside it")
+	local rail = { x = 900, y = 100, w = 60, h = 300 }
+	eq(HotbarRules.obstacles(nil, jump, rail)[1], rail, "no open panel: the disc column alone")
+	eq(HotbarRules.obstacles(panel, jump, rail)[3], rail, "the disc column with the panel and the jump button")
 end)
 
 -- ---------------------------------------------------------------- input
@@ -293,6 +296,46 @@ test("with no stretch holding a slot the bar stays at the bottom, covered", func
 	eq(l.covered, true)
 	near(l.y, 600 - 20 - 50, "at the bottom")
 	eq(HotbarRules.layout(V, 3, 1000, 600, 1, {}).covered, false, "nothing to cover")
+end)
+
+-- the disc column's box: two discs 60 across, 20 in from a 1000 x 600 GUI's right edge, their centres 80 and 230 px
+-- under its middle
+test("the rail's box is the union of the standing discs", function()
+	local discs = { { inset = 20, rise = -80, size = 60 }, { inset = 20, rise = -230, size = 60 } }
+	local r = HotbarRules.rail(discs, 1000, 600)
+	assert(r ~= nil, "a box")
+	near(r.x, 920, "left")
+	near(r.y, 350, "top")
+	near(r.w, 60, "width")
+	near(r.h, 210, "height")
+	eq(HotbarRules.rail({}, 1000, 600), nil, "no disc standing")
+end)
+
+-- the g2 r3 desktop captures: with the MOON panel at full height the bar moved into the free stretch right of it, under
+-- the disc column, over the settings disc's ring; with the rail an obstacle it stays clear of the discs, or hides
+test("beside a full-height panel the bar never stands under the disc column", function()
+	local viewW, viewH = 1000, 600
+	local panel = tallPanel(20, 800, viewH, 1)
+	local discs = { { inset = 20, rise = -230, size = 60 }, { inset = 20, rise = -150, size = 60 } }
+	local rail = HotbarRules.rail(discs, viewW, viewH) :: HotbarRules.Rect
+	for _, span in { 1, 3, 10 } do
+		local l = HotbarRules.layout(V, span, viewW, viewH, 1, HotbarRules.obstacles(panel, nil, rail))
+		local apart = rail.x - (l.x + l.width) >= V.Gap - 1e-9 or l.x - (rail.x + rail.w) >= V.Gap - 1e-9
+		local above = rail.y - (l.y + l.height) >= V.Gap - 1e-9 or l.y - (rail.y + rail.h) >= V.Gap - 1e-9
+		eq(l.covered or apart or above, true, "clear of the disc column")
+		clears(l, panel, viewW, viewH, 1)
+	end
+	-- a column whose stretch beside the panel holds no slot hides the bar
+	local wide = { { inset = 20, rise = -230, size = 140 } }
+	local l = HotbarRules.layout(
+		V,
+		1,
+		viewW,
+		viewH,
+		1,
+		HotbarRules.obstacles(panel, nil, HotbarRules.rail(wide, viewW, viewH))
+	)
+	eq(l.covered, true, "no room: covered, and the glue hides it")
 end)
 
 test("the slot under the pointer, for a drag (43)", function()

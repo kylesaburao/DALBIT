@@ -15,10 +15,11 @@
 --   MoonParts.cells(inner, columns, gap) -> px   one cell's width when `columns` cells share `inner` px, gap apart
 --   MoonParts.cardWidth(gridW, V), MoonParts.tileWidth(gridW, V) -> px   a card's (CardColumns across) or a tile's
 --                             (TileColumns across) width in the grid lane gridW wide, CardGap apart
---   MoonParts.cardRows(D, V) -> CardRows   a card's rows top to bottom: the picture CardPicture tall, CardGap in from
---                             the card's top and sides; the name (an ITEM line) RowGap under it; the price row (a VALUE
---                             line, LabelHeight) one Unit under that; `bottom` where the price row ends (inside
---                             CardHeight); padX (ChipPaddingX) the words' inset from the card's sides
+--   MoonParts.cardRows(D, V, picture?) -> CardRows   a card's rows top to bottom: the picture CardPicture tall (or
+--                             `picture` px: a phone's Card, PhoneCardPicture), CardGap in from the card's top and sides;
+--                             the name (an ITEM line) RowGap under it; the price row (a VALUE line, LabelHeight) one Unit
+--                             under that; `bottom` where the price row ends (inside CardHeight, or PhoneCardHeight);
+--                             padX (ChipPaddingX) the words' inset from the card's sides
 --   MoonParts.cardNameRoom(cardW, D) -> px   the room a card's name has across: its width less padX each side
 --   MoonParts.tileRows(D, V) -> TileRows   a tile's parts left to right: the icon TileIcon square, inset Unit from the
 --                             tile's left, top and bottom; the words ChipPaddingX after it; RowGap kept at the right
@@ -117,13 +118,14 @@ function MoonParts.tileWidth(gridW: number, V: Panel): number
 	return MoonParts.cells(MoonParts.scrollInner(gridW, V), V.TileColumns, V.CardGap)
 end
 
-function MoonParts.cardRows(D: Display, V: Panel): CardRows
-	local nameTop = V.CardGap + V.CardPicture + D.RowGap
+function MoonParts.cardRows(D: Display, V: Panel, picture: number?): CardRows
+	local pictureH = if picture ~= nil then picture else V.CardPicture
+	local nameTop = V.CardGap + pictureH + D.RowGap
 	local nameHeight = D.ChipTextSize * D.LineHeight
 	local priceTop = nameTop + nameHeight + D.Unit
 	return {
 		inset = V.CardGap,
-		picture = V.CardPicture,
+		picture = pictureH,
 		nameTop = nameTop,
 		nameHeight = nameHeight,
 		priceTop = priceTop,
