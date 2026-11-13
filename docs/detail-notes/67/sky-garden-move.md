@@ -6,6 +6,8 @@ re-read on 611ca0fe5; no `tools/rs/seoul-facades` change between them).
 
 **This is a planning-only deliverable.** Nothing is built, moved or merged from it until the user accepts it (brief 67
 item 2). Its existence authorizes no code change; each step below starts only on the director's word after that.
+Judged by three Sonnet judges (round 1: 7 issues, round 2: 8 with one blocker, round 3: 6, no blocker); the round 3
+fixes were not read by a judge, as the loop ended at its cap.
 Handoff workflow: excluded at the user's request (the project's standing rule: a builder's continuation record is its
 area file, `docs/builders/skygate-sky.md`, updated at each phase end).
 
@@ -162,12 +164,12 @@ pool landing (`park.json` `stones`, `pool` landing [62, 74, 74, 82] in garden-pl
 | The pavilion's railing, tea table, cushions, lanterns, step lights, seating wall (G4, G6, G8) | b7 (lands `b7-64-detail`; the director's call on answer 14) | `tools/rs/seoul-facades/src/game/garden_fit*` |
 | Page hooks: TabletPlace, the painting's one glow Model, seams tagged; the park page's writer | b6 | `tools/rs/seoul-facades/src/page/*`, `studio/context/SeoulRows.luau` |
 | The park page's content (route, set-down, sound, hum, edges, box) | skygate-sky | `src/game/fitout/skygate_sky.rs` and folder |
-| The tray route, Bars' registration, the staff landing key, `Kitchen.LiftRide` for it, `LifeFood`'s floor from the place, `floorAt` and `landing` for the key, `Life.server`'s header | skygate-sky's implementers, one commit per area, each told to the area's owner (npc: gust-sky; food and bars: no builder, the director) | `JeongjaRoute.luau`, `Bars.server.luau`, `studio/npc` (LifePlaces, LifeGeo, LifeFood, LifeStaff, FoodBus, Life.server), `Kit.luau` Kitchen and Npc sections |
-| The garden's sound at the park, the hum points, the SkyGarden area box, the updraft at the park | skygate-sky's implementers (told to gust-sky, brief 66's owner for sound, player and sky) | `SkyGardenSound.luau` (re-pointed), `WeatherSound.server.luau`, `ProfileAreas.luau`, `UpdraftRules.luau`, `Updraft.client.luau`, `Updraft.server.luau`, `Kit.Updraft` |
+| The tray route, Bars' registration, the staff landing key, `Kitchen.LiftRide` for it, `LifeFood`'s floor from the place, `floorAt` and `landing` for the key, `Life.server`'s header; the staff key carried from the TabletPlace to the order (a new attribute named in `Kit.Food.Table`, `Kit.luau:14488-14491`; read by `FoodRules.tabletPlace`, `FoodRules.luau:231`; a field of the Place type and set in `Tables.syncPlaces`, `Tables.luau:121-129, 658-690`; returned by `FoodBus.placeOf`, `FoodBus.luau:191`) | skygate-sky's implementers, one commit per area, each told to the area's owner (npc: gust-sky; food and bars: no builder, the director) | `JeongjaRoute.luau`, `Bars.server.luau`, `studio/npc` (LifePlaces, LifeGeo, LifeFood, LifeStaff, FoodBus, Life.server), `DalbitFood` (FoodRules, Tables), `Kit.luau` Kitchen, Food and Npc sections |
+| The garden's sound at the park, the hum points, the SkyGarden area box, the updraft at the park | skygate-sky's implementers (told to gust-sky, brief 66's owner for sound, player and sky) | a park sound constructor beside `SkyGardenSound.luau` (5a; the old one retires in 5b), `WeatherSound.server.luau`, `ProfileAreas.luau`, `UpdraftRules.luau`, `Updraft.client.luau`, `Updraft.server.luau`, `Kit.Updraft` |
 | Readers that keep the garden's names and need no change: `ProfileAreaRun`, `Profile.server`, `ProfileRules`, `WeatherSoundConfig`, `WeatherSoundNames`, `GoalsConfig`, `GoalsNames`, the ad text in `ScreenConfig.luau:57` | - | - |
 | `Kit.Seats.Roots` loses `DalbitContext.SkyGarden` (`Kit.luau:13036`; DalbitSeoul is already a root); `PlaceNames.luau:32, 54` and `BuildNames` entries for the garden's models retire where nothing else reads them; the glow's names stay (the park uses them) | skygate-sky's implementer | `Kit.luau`, `PlaceNames.luau`, `BuildNames.luau` |
 | Floor 181 closed (section 8, question 4) | skygate-sky's implementer | `studio/context/Context.luau` (JunctionAbove) |
-| The house lifts losing 181 and the service lift its GARDEN stop (with `LiftHall.MoonFloors`' entry, `Kit.luau:10556`, and the comments naming 181 in `Lifts.luau` and `ServiceLift.luau`); the lift tests | gust-sky (one held commit on `gust-sky-g`, agreed 2026-11-12) | `studio/lifts`, `Kit.Lifts` |
+| The house lifts losing 181 and the service lift its GARDEN stop (with `LiftHall.MoonFloors`' entry, `Kit.luau:10556`, the tablet-title check's `Floors[Lifts.GARDEN]` at `Kit.luau:17018`, `LiftBanks.luau:399` and the comments naming 181 in `Lifts.luau` and `ServiceLift.luau`); the lift tests; not `Build5o` | gust-sky (one held commit on `gust-sky-g`, agreed 2026-11-12) | `studio/lifts`, `Kit.Lifts` |
 | `Build5o`: the garden kind, the swap's garden carry-over (`Build5o.luau:306-321`) and `rootNames` (`:71-84`) lose the garden, so `rootNames` returns the context's and district's names with no garden root and no lobby assert; the context build gains the park's sound model; `Kit.luau:15312-15326` (`Kitchen.LiftRide[GARDEN]`) deleted | skygate-sky (5b; one owner for the whole file's change, landing with gust-sky's lift commit) | `studio/context/Build5o.luau`, `Kit.luau` |
 | The park's stop name (question 2): the legs' `LegPark1` and `LegPark2` are SKY GATE's own roles and are renamed in `Kit.Lifts.TowerFloors`; the core's stop uses the shared `SkyFloor` role (every tower's deck, `Kit.luau:10094-10106`, `LiftTowerRows.luau:11`), so it gets a SKY GATE-only role of its own in TowerFloors and on its Seoul row | b6 (the crate's row and the TowerFloors entry; the tower banks' rows are b6's per brief 66's section 8) | `tools/rs/seoul-facades`, `Kit.Lifts.TowerFloors` |
 | The goal's words, only if question 2 goes against the recommendation | g2 | `DalbitGoals` |
@@ -212,7 +214,7 @@ Each step starts after the user accepts this plan and the director releases it. 
    and lanterns. Steps 4 and 5 read its Seats.
 2. **b6's hooks and the park page's writer** (section 4). A small change to the crate's shared surface, landed before
    skygate-sky's package rebases.
-3. **gust-sky's held lift commit** (181 and GARDEN out, `Build5o.rootNames` re-pointed, the lift tests), on
+3. **gust-sky's held lift commit** (181 and GARDEN out, the lift tests; `Build5o` is left to 5b), on
    `gust-sky-g`, not landed alone (section 2: an in-between state asserts).
 4. **skygate-sky's park page content** in its package, checked by the crate's own tests: the route's scripted legs
    clear the railing, posts, table and cushions (the checks floor 181's plan ran, section 24), the navmesh legs on
@@ -222,7 +224,9 @@ Each step starts after the user accepts this plan and the director releases it. 
    - **5a, additive:** the staff landing key with `landing`, `floorAt` and `LifeFood`'s floor from the place (the
      nearest-height lookup kept for a place with no key); `JeongjaRoute` and Bars on the park page, registering the
      park's route beside the old one; the park sound's constructor; WeatherSound, ProfileAreas and the updraft with
-     the park's frame; the park key's `Kitchen.LiftRide` entry. The live garden keeps working with all of it on main.
+     the park's frame; the park key's `Kitchen.LiftRide` entry. The live garden's build and tray route keep working with it on main;
+     its area box, hum points, updraft edges and sound are the park's from here, which is harmless because both
+     landings fall inside one turn with the Play at its end.
    - **5b, removal:** `Build5o` (section 4's row: the garden kind, the carry-over, `rootNames`, the park's sound in
      the context build) and the tests that build the garden; the old route's registration; the
      `Kitchen.LiftRide[GARDEN]` block; `Kit.Seats.Roots`, `PlaceNames` and `BuildNames` entries; floor 181's closing
@@ -257,7 +261,11 @@ Each step starts after the user accepts this plan and the director releases it. 
   just outside the turned park's corner reads `Street`, one just inside reads `SkyGarden` (catches an area box tested
   in world axes); a bill or tidy job at the pavilion resolves to the park key; the context build makes the park's
   sound model and no garden (catches a swap that drops the sound); a place
-  with no key keeps the old lookup (catches the live garden breaking between landings 5a and 5b).
+  with no key keeps the old lookup (catches the live garden breaking between landings 5a and 5b); the TabletPlace's
+  staff key reaches `Food.orderAt` (catches the silent nearest-floor fallback); a park-key tray reaches Arrived by the
+  ride timer, since the service car serves no park floor and `ServiceLift.load` returns false there
+  (`ServiceLift.luau:190-192`, retried by `LifeFood.luau:367-400`), with the `riders` assert that ends
+  `Kit.luau:15312-15326` kept when the GARDEN block goes.
 - Kept green on purpose: `DalbitProfile/tests/profile.luau:104, 1195` (VisitAreas keeps `SkyGarden`),
   `player/tests/moon_tab_fit.luau:151` (the goal's words).
 - Hanmadang and ECLIPSE show data: untouched (the park plays in no show, and no fixture moves), so the movement-data
@@ -271,11 +279,11 @@ From the studio-reader count of MOONLIGHT on 2026-11-12: the place holds 398,551
 | Change | Parts |
 |---|---|
 | Floor 181's garden and ceiling retire | minus 16,538 |
-| Floor 181 closed as the tower's other sky storey (question 4's recommendation; `Context.junction` without `bare`: glass guard and rail per face, the glass room, its lit ceiling, core and tables) | plus about 50 |
+| Floor 181 closed as the tower's other sky storey (question 4's recommendation; `Context.junction` without `bare`, `green` as the own tower passes it at `Context.luau:1912`: glass guard and rail per face, the glass room, its lit ceiling, core and tables, a lawn and trees; and no `reach`, so players are no longer brought onto it). Not measured: it is the same build as the storey below, which sits inside OwnTower's 1,723 snapshot lines (`context.sums:1`) with the tower's shafts and crown, so it is well under that; the mock build counts it at 5b | plus well under 1,723 |
 | The garden's sound at the park (invisible emitter carriers) | plus at most about 40 |
 | The TabletPlace, the glow scripts, the route, edges and box | 0 (Attachments, scripts and data) |
 | Spill lights, only if question 3 goes against the recommendation | plus 9 |
-| **After turn 2** | **about 382,100** |
+| **After turn 2** | **between about 382,100 and 383,800** |
 
 b7's park items (about 2,815, `docs/detail-notes/64/b7-detail-plan.md:105`) are brief 64's and land on their own; with
 them the place stands near 384,900, well under the cap. The figures README section 24 gives (7,073) predate the
@@ -289,7 +297,8 @@ Held by the director as one turn:
    last taken (`docs/ops/rules.md` "Building in the place").
 2. A `moonlight-writer` rebuilds SKY GATE's changed elements (b6's deploy tooling): the pavilion's TabletPlace and
    the painting's glow Model.
-3. The writer moves the live `DalbitContext.SkyGarden` to ServerStorage as the backup. The lifts serve only floors
+3. The writer moves the live `DalbitContext.SkyGarden` to ServerStorage as `SkyGarden_Pre67`, a name that cannot meet
+   `Build5o.swap`'s backup names (`Build5o.luau:304-308`). The lifts serve only floors
    whose lobbies are built (README section 25), so 181 drops out of the live lifts from here.
 4. Landing 5b with gust-sky's lift commit; Rojo syncs it. Nothing in the place still reads the garden.
 5. The context swap: the new context holds the park's sound model and OwnTower with floor 181 closed, and carries no
@@ -323,8 +332,8 @@ Held by the director as one turn:
    - Nine hidden lights low in the park, tinted with the painting's night colours.
 4. **What the old garden's storey becomes.** With the garden gone, the megatall has an open storey of bare floors and
    columns there, which no lift reaches.
-   - **(Recommended) The same look as the tower's other sky storey lower down:** a glass rail at the edge and a glass
-     room with a lit ceiling inside, seen from outside only.
+   - **(Recommended) The same look as the tower's other sky storey lower down:** a glass rail at the edge, a lawn
+     with trees, and a glass room with a lit ceiling in the middle, seen from outside only.
    - A plain dark glass band closing the gap, like the old restaurant's gap after the move.
    - Leave the bare floors and columns.
 
