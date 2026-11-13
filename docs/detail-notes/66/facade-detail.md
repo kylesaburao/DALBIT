@@ -21,21 +21,19 @@ Where this note and the table disagree, the table governs.
 2. **The mullions are fixed study pieces too.** The brief's fixed list names the posts, braces, ring, roof, eave and
    lip. The 54 mullions (2.4 wide, 3.4 deep, 2,001 to 2,092) are study pieces of J and stay at their places and
    sizes as well.
-3. **The `Junction` keep-out narrows to the building's plate (b6's ruling).** As coded it is J's whole prism
-   (`keep/mod.rs`, `Junction::solid`), which would hold every piece here. b6 changes it to the plate on Kit's
-   building frame, 2,000 to 2,092, plus a clearance. The deck's edge band does not stand proud of the plate:
-   `Structure.edgeBand` (`studio/build/Build/Structure.luau`) builds it from the plate's edge inward by
-   `Kit.Detail.RECESS` (0.15), with the deck's body set back behind it, so the band's outer face is the plate's edge
-   and its projection is 0 (README section 3: "edges are exposed board-formed concrete bands with one recessed brass
-   line"). The nearest new piece to the plate is a trimmer's near face, 2.0 from the plate's edge; the keep-out's
-   clearance can be anything up to 2.0. The junction package's test asserts both from Kit's frame and plate size.
+3. **The `Junction` keep-out is the building's plate, grown by 0 (b6's ruling).** As coded it was J's whole prism
+   (`keep/mod.rs`, `Junction::solid`), which would hold every piece here. b6 narrows it to the plate on Kit's
+   building frame, 2,000 to 2,092. The upper deck's edge band is flush with the plate's edge (b6's implementer
+   confirmed it: `Structure.edgeBand` runs inward from the edge by `Kit.Detail.RECESS`), so nothing of the building
+   stands outside the plate. **The 2.0 between the plate's edge and the trimmers' near faces is this design's own
+   value**, a shadow gap round the building, not a keep-out clearance.
 4. **No wedges.** `game/layers.rs` rejects a detail part that is a wedge. Every piece here is a box, an upright
    cylinder or a cylinder along a face's normal.
 5. **24 of the 32 roof posts stand in block 2's sloping band**, not on the slab: the study's band (html 825) lifts
    toward the corners and reaches 13 inside block 2's outline, and the posts stand 5 inside it. A corner post's foot
    is 12 to 14 under the band's top. The shoes follow the band (section 3, `rpshoe`).
-6. **The design leads with the detailed option: 2,290 parts built now and 132 net in the court's phase, 2,422
-   against about 2,400.** The lean alternative, 1,555, is open question 10 with what it drops.
+6. **The design leads with the detailed option: 2,336 parts built now and 140 net in the court's phase, 2,476
+   against about 2,400.** The lean alternative, 1,609, is open question 10 with what it drops.
 
 **Order of work.** (1) b7-64-detail lands on main: it carries `game/layers.rs`, `game/played.rs` and the detail
 pass this package builds on. (2) b6 narrows the `Junction` keep-out (item 3) and appends the six `DetailLayer`
@@ -123,7 +121,7 @@ Finishes are `Kit.SeoulTowers.Finish` entries. Each piece takes the finish of th
 
 | Class | What and where (the rule by which it repeats) | Size and depth | Finish | Layer | Touch | Shadow | A bay | Total |
 |---|---|---|---|---|---|---|---|---|
-| `pane` | Four columns by four tiers in every bay. A pane fits its opening exactly: flank to sub-mullion, sub-mullion to sub-mullion, kerb or transom to transom or head. None passes through a frame | 0.4 thick, -0.6 to -0.2. Main faces: 6.86 wide (N, S), 6.45 (E, W), 0.1 less in a bay at a corner; chamfers 4.81 (at the corner), 6.60, 6.60 and 5.20 | `TowerClear` (new) | `FacadePane` | yes | no | 16 | 736 |
+| `pane` | Four columns by four tiers in every bay. A pane fits its opening exactly: flank to sub-mullion, sub-mullion to sub-mullion, kerb or transom to transom or head. None passes through a frame | 0.4 thick, -0.6 to -0.2. Main faces: 6.86 wide (N, S), 6.45 (E, W), 0.1 less in a bay at a corner; chamfers 4.81 (at the corner), 6.60, 6.60 and 5.20 | `TowerClearGlass` (new) | `FacadePane` | yes | no | 16 | 736 |
 | `sub` | Three sub-mullions a bay, 2,002.5 to 2,090, running behind the mid ring and through the transoms. Main faces: placed so the four panes are equal. Chamfer faces: at the bay's middle and 7.4 either side, leaving 14.0 clear either side of the middle one's line, so either chamfer bay takes a doorway without moving a frame | 0.8 wide, -1.6 to 0.0 | `TowerSteel` | `FacadeFrame` | no | yes | 3 | 138 |
 | `transom` | One a bay between the mullions' flanks, 2,031.4 to 2,032.6 | 1.2 high, -2.0 to 0.0 | `TowerSteel` | `FacadeFrame` | no | yes | 1 | 46 |
 | `ringtransom` | One a bay behind the mid ring, 2,045 to 2,048, against the ring's back face | 3 high, -2.0 to 0.0 | `TowerSteel` | `FacadeFrame` | no | yes | 1 | 46 |
@@ -152,7 +150,7 @@ bracket and an oak beam, a round oak post at each corner, and slim sub-mullions 
 glass. Kerb, drums, shoes, collars, inner and corner posts, panes, bottom gussets and post shoes collide; nothing
 above reach does.
 
-## 4. Pieces built now: the court's ceiling (366) and its lights (64)
+## 4. Pieces built now: the court's ceiling (412) and its lights (64)
 
 The ceiling hangs from the roof slab's underside at 2,092 over the court only. Its grain follows the building: a
 trimmer rings the plate, and every main-face mullion carries a beam from the facade to the trimmer. It is built to the
@@ -168,11 +166,14 @@ slats.
 | `bracket` | Two under each beam where it leaves its inner post, on the 34 main-face posts: a stepped corbel, as the study's brackets step under GUST's eaves. The upper arm runs from the cap's court face, 2,086.8 to 2,088; the lower from the post's court face, 2,085.8 to 2,086.8 | upper 2.0 wide, -8.8 to -4.8; lower 1.6 wide, -6.3 to -4.1 | `TowerOak` | `FacadeTimber` | yes | 68 |
 | `stub` | One on each chamfer's middle inner post, square to the chamfer (a box 3 wide, 3.7 long), and a round one (diameter 3) on the two corner posts no beam reaches, where the E and W faces meet the north chamfers. 2,088 to 2,092 | | `TowerOak` | `FacadeTimber` | yes | 6 |
 | `rafter` | Every 4 from each main face to the trimmer, parallel to the face, the first 4 from J's face line. One part each, running across the beams, ends square and 1.6 clear of the faces. N 12, S 5, W 35, E 9 | 1.6 square, 2,090.4 to 2,092; 233 to 432 long | `TowerOak` | `FacadeTimber` | yes | 61 |
-| `glow` | Against the slab in every fourth gap between rafters (the first, fifth, ninth gap from the face), one strip in each bay between beams, 0.1 clear of the beams' sides; in the W and E zones also between the outer beams and the trimmers. N 33, S 11, W 80, E 17 | 0.4 wide, 0.2 thick, 2,091.8 to 2,092; 12 to 29 long | `TowerGlow` | `FacadeCove` | no | 141 |
-| `cove` | One a bay on the head's court face, 2,090.3 to 2,090.7, between the beams: the warm line round the ceiling's edge | 0.4 high, -1.4 to -1.1 | `TowerGlow` | `FacadeCove` | no | 46 |
+| `glow` | Recessed: against the slab, 1.4 up inside the gap between two rafters, in every fourth gap (the first, fifth, ninth gap from the face), one strip in each bay between beams, 0.1 clear of the beams' sides; in the W and E zones also between the outer beams and the trimmers. N 33, S 11, W 80, E 17 | 0.4 wide, 0.2 thick, 2,091.8 to 2,092; 12 to 29 long | `TowerGlow` | `FacadeCove` | no | 141 |
+| `cove` | Recessed: one a bay on the head's court face, from the lip to the roof slab, 0.3 back from the lip's face, between the beams: the low warm line round the ceiling's edge, hidden from below by the lip | 2,090.4 to 2,092, -1.3 to -1.1 | `TowerGlow` | `FacadeCove` | no | 46 |
+| `covelip` | One a bay on the head's court face at its foot, under the cove: the reveal's lower edge | 2,090 to 2,090.4, -1.6 to -1.1 | `TowerSteel` | `FacadeFrame` | no | 46 |
 
 **The glow strips and the cove are `TowerGlow`** (`Kit.Palette.Glow`, the house's low-value Neon, 128 106 82), as
-the restaurant's soffit lines are `P.Glow`: lines of hidden light that never read as a light source. `TowerHanji`,
+the restaurant's soffit lines are `P.Glow`. The palette keeps that finish for recessed diffusers, and both are
+recessed: the strips sit 1.4 above the rafters' undersides inside their gaps, and the cove sits behind a steel lip.
+They are lines of hidden light that never read as a light source. `TowerHanji`,
 the study's full-value warm, is the option in open question 7.
 
 None collides. The roof slab's own underside (`TowerGiwa`) shows dark between the rafters.
@@ -201,13 +202,13 @@ or strip's fingerprint changes alone.
 | `junction.posts.N`, `.S` | 14 each | rpshoe 7, rpcap 7 |
 | `junction.posts.E`, `.W` | 10 each | rpshoe 5, rpcap 5 |
 | `junction.posts.NE`, `.NW`, `.SW`, `.SE` | 4 each | rpshoe 2, rpcap 2 |
-| `junction.ceiling.N` | 89 | cove 11, trimmer 1, beam 12, bracket 20, rafter 12, glow 33; 12 lights |
-| `junction.ceiling.S` | 60 | cove 11, trimmer 1, beam 12, bracket 20, rafter 5, glow 11; 12 lights |
-| `junction.ceiling.W` | 147 | cove 8, trimmer 1, beam 8, bracket 14, rafter 35, glow 80, stub 1; 32 lights |
-| `junction.ceiling.E` | 57 | cove 8, trimmer 1, beam 8, bracket 14, rafter 9, glow 17; 8 lights |
-| `junction.ceiling.NE` | 4 | cove 2, stub 2 |
-| `junction.ceiling.NW`, `.SW`, `.SE` | 3 each | cove 2, stub 1 |
-| `junction.door.NE`, `.NW`, `.SW`, `.SE` (court phase) | 48 each, in place of 15 | section 9 |
+| `junction.ceiling.N` | 100 | cove 11, covelip 11, trimmer 1, beam 12, bracket 20, rafter 12, glow 33; 12 lights |
+| `junction.ceiling.S` | 71 | cove 11, covelip 11, trimmer 1, beam 12, bracket 20, rafter 5, glow 11; 12 lights |
+| `junction.ceiling.W` | 155 | cove 8, covelip 8, trimmer 1, beam 8, bracket 14, rafter 35, glow 80, stub 1; 32 lights |
+| `junction.ceiling.E` | 65 | cove 8, covelip 8, trimmer 1, beam 8, bracket 14, rafter 9, glow 17; 8 lights |
+| `junction.ceiling.NE` | 6 | cove 2, covelip 2, stub 2 |
+| `junction.ceiling.NW`, `.SW`, `.SE` | 5 each | cove 2, covelip 2, stub 1 |
+| `junction.door.NE`, `.NW`, `.SW`, `.SE` (court phase) | 50 each, in place of 15 | section 9 |
 
 A face's key holds the drum and corner post at its first corner (the study's edge order). A stub is keyed to the face
 whose post it stands on.
@@ -245,9 +246,9 @@ whose post it stands on.
 
 | Classes | Keep-outs read | Show rows near |
 |---|---|---|
-| All bay classes, `gusset`, `pin` | `Junction` (the plate and its clearance: section 0 item 3); the planting of the ring (b6's trees and b7's `garden_fit` soil rings and shrubs) on the ring side | None. The mid ring's line (html 847) and the brace lines (856, 857) are `TowerLine` but are not played (`show/play.rs` plays only the roof lip, html 841, on GUST's junction). No new piece covers either: the gussets stay behind +1.9 and the pins end 0.1 short of the brace lines |
+| All bay classes, `gusset`, `pin` | `Junction` (the plate, grown by 0: section 0 item 3); the planting of the ring (b6's trees and b7's `garden_fit` soil rings and shrubs) on the ring side | None. The mid ring's line (html 847) and the brace lines (856, 857) are `TowerLine` but are not played (`show/play.rs` plays only the roof lip, html 841, on GUST's junction). No new piece covers either: the gussets stay behind +1.9 and the pins end 0.1 short of the brace lines |
 | `rpshoe`, `rpcap` | The ring's planting; T6's rafter ends and their lane (`game/trim/rafters.rs`, under the eave from about +6 outward of block 2's line); the eave's inner end, 2 inside block 2's line from 2,090 | The roof lip (html 841), 11 or more outside block 2's line. The caps stop 2.8 inside the line: 0.8 clear of the eave's inner end and 13.8 from the lip, against `SHOW_CLEAR` 0.5 |
-| Ceiling classes | `Junction` (the plate and its clearance; the trimmers' near faces are 2.0 from the plate's edge) | None |
+| Ceiling classes | `Junction` (the plate, grown by 0; the trimmers' near faces are 2.0 from its edge, the design's own gap) | None |
 | Doorway classes | As the bays; plus the ring's planting and walk in the lane, and the roof posts (15.1 clear of every opening) | None |
 
 **Nothing of the lip ring or any show element changes.** b6 confirms from the built rows.
@@ -280,7 +281,7 @@ scratch script, not in the repo; the artifact's embedded table is its output and
   artifact was viewed rendered in a headless browser, every view and at phone width; it is a three.js drawing, not Roblox's renderer, so F8 and the
   clear finish are judged in the test place.
 
-## 9. The doorways (the court's phase; 192 pieces in place of 60, 132 net)
+## 9. The doorways (the court's phase; 200 pieces in place of 60, 140 net)
 
 One on each chamfer face, 14 wide by 12 high, level with the slab, at a quarter point of the face: the middle of one
 of its two bays, clear of every mullion (no brace stands on a chamfer). The bay is the one whose lane the ring's
@@ -303,20 +304,21 @@ side screens, oak canopy), fitted to a chamfer bay. u is measured from the bay's
 | `d-leafline` | A light line over each leaf | as its leaf, 2,012.2 to 2,013 | `TowerLine` | `FacadePane` | no | no | 2 |
 | `d-bar` | Two tteulsal screens square to the face on the ring side, at c -8.4 and c +8.4: six uprights 1.6 apart from +0.8, and six levels 2 apart from 2,003 | 0.4 square; uprights 2,001 to 2,014.2; levels +0.4 to +8.8 | `TowerSteel` | `FacadeNode` | yes | yes | 24 |
 | `d-post` | Each screen's end post | 1.0 square, +8.8 to +9.8, 2,001 to 2,014.2 | `TowerSteel` | `FacadeNode` | yes | yes | 2 |
-| `d-canopy` | An oak canopy each side at 2,014.2 | 18.8 wide, 0.8 thick; +0.4 to +9.8 over the ring, -8.0 to -2.2 over the court | `TowerOak` | `FacadeTimber` | no | yes | 2 |
+| `d-canopy` | An oak canopy each side at 2,014.2. The ring one sits on the two screens. The court one bears 0.4 on the door head's top, meets the sub-mullions' court faces and sits on two brackets | 18.8 wide, 0.8 thick; +0.4 to +9.8 over the ring, -8.0 to -1.6 over the court | `TowerOak` | `FacadeTimber` | no | yes | 2 |
+| `d-bracket` | Two oak brackets under the court canopy on the jambs' lines (c -7.4 and c +7.4), against the door head's court face | 0.8 wide, 2,013 to 2,014.2, -5.0 to -2.0 | `TowerOak` | `FacadeTimber` | no | yes | 2 |
 | `d-canopyline` | A light line on the ring canopy's front edge | 18.4 wide, 0.6 high, +9.8 to +10.0 | `TowerLine` | `FacadeCove` | no | no | 1 |
 | `d-thresh` | A stone threshold across the opening | 14 wide, 2,001 to 2,001.2, -4.6 to +0.1 | `TowerConcrete` | `FacadeKerb` | yes | no | 1 |
-| `d-pane` | In place of the bay's four tier 1 panes: four panes from the door head to the transom | 2,014.2 to 2,031.4 | `TowerClear` | `FacadePane` | yes | no | 4 |
+| `d-pane` | In place of the bay's four tier 1 panes: four panes from the door head to the transom | 2,014.2 to 2,031.4 | `TowerClearGlass` | `FacadePane` | yes | no | 4 |
 | `d-sub` | In place of the middle sub-mullion: the same from the door head up | 2,014.2 to 2,090 | `TowerSteel` | `FacadeFrame` | no | yes | 1 |
 | `d-kerb`, `d-kjoint` | In place of the bay's kerb and its 9 joints: two kerb stubs either side of the opening, each with 3 joints on its jamb sub-mullion's line | as the kerb | `TowerConcrete`, `TowerJoint` | `FacadeKerb`, `JointStrip` | yes, no | yes, no | 2 and 6 |
 
-A doorway is 48 pieces in place of 15 (4 panes, 1 sub-mullion, 1 kerb, 9 joints). The two outer sub-mullions are the
+A doorway is 50 pieces in place of 15 (4 panes, 1 sub-mullion, 1 kerb, 9 joints). The two outer sub-mullions are the
 jambs and do not move. The leaves and lines stay in the glass's plane, so each face's glass is still one plane.
 gust-sky's rain skips the doorway bays, so the screens and canopy standing 10 proud of the glass cross no carrier.
 
 ## 10. The new clear finish
 
-One new entry in `Kit.SeoulTowers.Finish`, proposed name `TowerClear`. It must not be Glass material (F8). Three
+One new entry in `Kit.SeoulTowers.Finish`, proposed name `TowerClearGlass`. It must not be Glass material (F8). Three
 candidates; the user decides from a test-place look both ways (the building seen through J from the ring, and J seen
 from inside the restaurant through the building's own glass).
 
@@ -336,7 +338,7 @@ lines at the head and between the rafters.
 
 These ten are the artifact's "What the user is asked", word for word (both are written from one list). Finish
 names are `Kit.SeoulTowers.Finish` entries; the lean alternative is this branch's commit d2dd0fdfe plus the 16 kerb
-returns.
+returns, the 46 cove lips and the doorways' 8 court brackets.
 
 1. **Which pieces are "the posts".** The study's 32 posts stand on block 2's outline, 25 outside J's face. J's face is divided by the study's 54 mullions into 46 bays of 28.4, 30.6 and 32.2. This design glazes the mullion bays, puts the beads and oak inner posts on the mullions, and gives the ring posts a shoe and a cap. 24 of the 32 ring posts stand in block 2's sloping band, up to 14 deep at the corners, so their shoes sit on the slope. Options: (a) as drawn; (b) no shoes or caps on the ring posts (64 fewer); (c) shoes only on the 8 posts that stand on the slab (24 fewer). Recommended: (a).
 2. **The corner drums hide part of a study piece.** At each of J's eight corners the study crosses two mullions. A round stone drum, with a kerb return behind the mullions on each face, closes the kerb round them and leaves no open slab; the drum buries the lowest 1.5 of those 16 mullions' feet. Options: (a) as drawn; (b) no drum: the kerbs and returns stop at the mullions' flanks, the feet show to the slab, and small open notches stay between them on the ring side. Recommended: (a).
@@ -344,17 +346,17 @@ returns.
 4. **Oak on the court side.** Each mullion gets an oak inner post that carries an oak ceiling beam on a stepped bracket, so the court reads as a timber hall inside a steel and glass wall, and from the restaurant the facade is warm. Options: (a) oak; (b) the same pieces in TowerSteel. Recommended: (a).
 5. **The kerb round the court.** It is a stone plinth 1.5 high and 4.7 deep in front of the glass all round the court, and it collides, so a player steps up onto it to reach the glass. The panes collide too. Options: (a) as drawn; (b) a low kerb 0.5 high, the same depth; (c) as drawn but only the panes collide. Recommended: (a); the court's phase lays its floor against it.
 6. **The ceiling's hidden light.** Kit.Light.Soffit on the beams, 64 in all. That kind is not used in the Rust towers yet, and its range of 52 lights the ceiling and the facade's upper half but not the court floor 91 below. Options: (a) as drawn; (b) one a beam (40); (c) none until the court's phase. Recommended: (a); the court's phase lights the garden.
-7. **The warm lines.** A cove line at the head (46 strips) and glow strips against the slab between the rafters (141). They are lines of hidden light, not lit rooms, so they are drawn in TowerGlow, the house's low-value glow that the restaurant's own soffit lines use, which never reads as a light source. Options: (a) both in TowerGlow, as drawn; (b) both in TowerHanji, the study's full-value warm, which keeps more of the study's warm storey at night but reads as a light source and may blow out to white (the test place judges it); (c) the cove only; (d) neither. Recommended: (a).
+7. **The warm lines.** A cove line at the head (46 strips, set back behind a steel lip) and glow strips against the slab between the rafters (141, 1.4 up inside the rafters' gaps). They are recessed lines of hidden light, not lit rooms, so they are drawn in TowerGlow, the house's low-value glow that the restaurant's own soffit lines use, which never reads as a light source. Options: (a) both in TowerGlow, as drawn; (b) both in TowerHanji, the study's full-value warm, which keeps more of the study's warm storey at night but reads as a light source and may blow out to white (the test place judges it); (c) the cove only; (d) neither. Recommended: (a).
 8. **The NE doorway and its tree.** Both NE bays have a study tree whose blob reaches the lane; in the better bay it overlaps the canopy's end by 5.66. Options: (a) build as drawn and walk under the crown; (b) move that one tree (a change to the study's planting); (c) stop that side's screen and canopy short of the blob. Recommended: (c), which leaves the study's planting as drawn.
 9. **The doorways' side screens stand on the ring side.** SKY GATE's accepted portal screens its approach the same way. The rain skips the doorway bays, so this is the look alone. Options: (a) as drawn; (b) screens on the court side instead. Recommended: (a).
-10. **Detailed or lean.** As drawn the design is 2,422 parts against about 2,400 (2,290 now, 132 net for the doorways). The lean alternative is 1,555 (1,411 now, 144 net). It drops, each on its own: the upper transom and its panes (230), the kerb's joints (414), the corner posts, collars, caps and round stubs (26), the beam brackets (68) and the glow strips (141). With the upper transom the panes stand in four tiers, where the move plan said three: without it the upper panes are 42 tall and under 7 wide. The move plan estimated 800 parts for the ceiling; it is 366 as drawn and 155 lean, because a beam or rafter is one part its full length, as the restaurant's own soffit slats are. Cutting the rafters at every beam would add about 480 parts and change nothing seen. Recommended: detailed, as drawn.
+10. **Detailed or lean.** As drawn the design is 2,476 parts against about 2,400 (2,336 now, 140 net for the doorways). The lean alternative is 1,609 (1,457 now, 152 net). It drops, each on its own: the upper transom and its panes (230), the kerb's joints (414), the corner posts, collars, caps and round stubs (26), the beam brackets (68) and the glow strips (141). With the upper transom the panes stand in four tiers, where the move plan said three: without it the upper panes are 42 tall and under 7 wide. The move plan estimated 800 parts for the ceiling; it is 412 as drawn and 201 lean, because a beam or rafter is one part its full length, as the restaurant's own soffit slats are. Cutting the rafters at every beam would add about 480 parts and change nothing seen. Recommended: detailed, as drawn.
 
 ## 12. For b6 and gust-sky
 
 - **b6's package test redoes section 8's checks.** The generator that ran them is a scratch script, not in the repo,
   so they cannot be rerun from it: the test asserts, from the built rows, no overlap of different finishes outside
   section 6's accepted list (upright cylinders as cylinders), no same-way coplanar faces of different finishes
-  outside it, nothing within the plate's clearance, each collar seated and each corner closed, and the class counts
+  outside it, nothing in the plate, each collar seated and each corner closed, and the class counts
   of section 5.
 - **b6:** section 0 (the keep-out, the order of work); section 6 (the layers to append, the accepted list); section 7
   (confirm no show row changes; confirm the planting's built parts stay clear of the kerb, which reaches +0.12 with
