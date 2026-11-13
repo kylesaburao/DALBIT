@@ -84,7 +84,7 @@ suitable for orchestrator"; `.claude/agents/builder.md`). Implementers and build
 
 Worktrees, all under `/Users/kyle/Documents/MOONLIGHT/` (the fifth gust-sky removed every landed one, 2026-11-13):
 `-gust-sky-docs` (docs landings), `-gust-sky-f6e` (branch `gust-sky-f6e`, F6e, in the director's landing queue),
-`-gust-sky-kind` (branch `gust-sky-kind`, open item 3), `-gust-sky-h` (`gust-sky-1b-h`, kept: three commits not on main by
+`-gust-sky-h` (`gust-sky-1b-h`, kept: three commits not on main by
 patch, folded into step 1b's close).
 
 **Live on main (code reaches MOONLIGHT through Rojo):**
@@ -106,9 +106,12 @@ patch, folded into step 1b's close).
 - README §1 and §2 on GUST's frame, the part cap pointing at rules.md (11c814224, bc2b8395c).
 
 **F6e, brief 66 21.37 (the user: "just disable the safety lift inside gust skyfloor entirely. Keep it so a player cannot
-jump off gust tower"), in the director's landing queue:** `gust-sky-f6e` 666e5c4c2 (the ring) and 0d9c9463d (the
-removal and wire-in), rebased on turn B; 217 suites, cargo gust_ring_kit and the gate passed before the rebase; folder
-check empty; land.sh stops for the director (deletes and adds in three folders: the Source-size check). It replaces
+jump off gust tower"), live on main 1e79f1f5e (d94a90cba the ring, 89d2a426f the removal and wire-in; shipped by the
+user's word before its suites; after the fact at 1e79f1f5e: 217 suites passed, `CHECK_BASE=3e91c69aa check.sh` PASS;
+msizes 54 of 54). MOONLIGHT's Play (a Sonnet playtest, 2026-11-13): no carry off the hall stair's upper flight; a real
+jump over the rail at the East face middle, its end and the NE chamfer carried back to stand 0.9 to 1.2 inside the
+rail; the pond lap clean; a bridge or balcony edge at 2,032 not found, not run. M1 (a risk review): the net under the
+ring reaches only GUST's own setback roofs (falls only); the ground hall is under NetBottom, the park beyond NetOut. It replaces
 F6b/F6d's court catch (eb6e500dc, 093e0867d): no updraft catch anywhere inside J (the portal bands and net, the court,
 UpdraftFall, the steps' spares, pieces, catchTop all removed, with gust_court_kit.rs); one catch at GUST's outer edge,
 the ring band's rail (nothing else stops a running jump: the rail is 5 over the eave at face middles, about 2.85 at the
@@ -116,8 +119,7 @@ chamfers; default JumpHeight 7.2). Kit.Updraft.Ring: 8 entries (4 faces, 4 chamf
 {x, y, top, floor} pinned to build_gust by `tools/rs/seoul-facades/tests/gust_ring_kit.rs`, each entry with a Spared
 list (brief 68's bay spares its opening there); UpdraftEdge (unit-direction edges; a run catches only within its
 sector from GUST's axis, Ring.Hub), UpdraftRing (Kit to edges); floors slope along each run; ceil Plan.Z_DECK_TOP.
-SKY GATE's park edges (turn B, OwnerPark) converted to unit-direction edges with identical carries. Its live check
-rides in gust-hall's hall turn Play.
+SKY GATE's park edges (turn B, OwnerPark) converted to unit-direction edges with identical carries.
 
 **Brief 68 (the sky car, sky-car's), gust-sky's OKs** (docs/detail-notes/68/proposals.md):
 - (a) N host desks: OK. sky-car's `sky-car-68-desks` 24997afaa reviewed OK with five small changes sent to the director:
@@ -125,23 +127,25 @@ rides in gust-hall's hall turn Play.
   warning on unknown desk keys (HostDesk.luau:418, :451); one "NoPlayer" constant, assign's literals to the names
   table, HostDesk.luau to --!strict; two comment nits; tests for both warnings. VIP and the picker stay house-wide
   (README §14 to say so; the HOST panel shows no desk). No constructor reads Kit.Party.Desks.
-- (b) NPC Life: OK with changes: the car branch in a new `LifeSkyCar.luau` seam called by LifeArrive/LifeLeave; a trip
-  not Landed within an existing Kit timeout falls back to the lift path; the staff sites are SKY GATE park sites.
+- (a) recheck: `sky-car-68-desks` 956be2c11 OK (the five done; hostdesk 37, deskrows 5 rerun).
+- (b) NPC Life: `sky-car-68-life` 9aa857ab3 OK (gust-sky the NPC owner's stand-in, the director 2026-11-13). The seam
+  is LifeSkyCar (LifeArrive one call plus p.arriveLimit, LifeLeave one call), SkyCarPartyRules pure; no Machine or
+  LifePlaces change; a trip past RideLimit after take-off sets out at the far bay (accepted: the lift fallback is for a
+  car that never comes); an error from booking on finishes the trip and sends the party by lift (Rules.guarded).
+- LiftHudLayout's slot function: OK for sky-car to export it for the SKY CAR HUD (output byte-identical, tests kept,
+  its own commit).
 - (c) Updraft: OK with changes: tests in a new `studio/player/tests/updraft_skycar.luau`; stand boxes read once at
   server start, faces as unit-direction edges; each stand box joins the Spared list of every ring entry it overlaps;
   the rider exemption pure in UpdraftRules, checked on client and server.
 
 **Open, in order:**
-1. F6e's landing (the director) and its check in the hall turn's Play: no catch inside J; a jump over the ring rail
-   at a face, a face end and a chamfer set down on the ring.
-2. The park lift goes live with gust-hall's hall turn; check in that Play: the leaves slide in the shaft glass, the
-   displays and the HUD chip.
-3. The updraft's kind attribute: `gust-sky-kind` 9536147ba (on F6e's tip) clears UpdraftKind each scan once the last
-   gust's carry has ended (UpdraftGust stays; README Gusts says so); gate ALL PASS. Rebased onto main once F6e lands;
-   lands on the director's word, after the hall turn's Play has passed (so the attribute doesn't change under it).
-4. Closed with no split (the director, 2026-11-13): after F6e `UpdraftRules.luau` is 544 lines with 10 top-level
-   locals and `player/tests/updraft.luau` 870 with 56, far under the split rule (about 1,000 lines, near 200
-   locals); b6's `J_BLOCK_SIZE` goes with gust_court_kit.rs in F6e.
+1. The park lift's live check (the leaves slide in the shaft glass, the displays, the HUD chip): to be checked whether
+   gust-hall's hall turn Play covered it.
+2. The updraft's kind attribute: done, `gust-sky-kind` on main 2864cc549 (UpdraftKind cleared each scan once the last
+   gust's carry has ended; UpdraftGust stays).
+3. Splits of `UpdraftRules.luau` and `player/tests/updraft.luau`: closed with no split (the director, 2026-11-13):
+   after F6e 544 lines with 10 top-level locals and 870 with 56, far under the split rule.
+4. Brief 68 (c) (the updraft's bay spares and rider exemption) comes to gust-sky for review when sky-car has it.
 
 ## Handover state (2026-11-13, the third Opus gust-sky, replaced at about 400k tokens)
 
