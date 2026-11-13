@@ -1250,3 +1250,9 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
           rule alone leaves a two-deck mix with HEADPHONE on at about 0 dBFS (+3 for one track on both decks); it lands
           first, then, while HEADPHONE is on, the DJ's own client ducks its hall copy by the cue's share so cue plus
           hall never exceeds the hall alone (DJ-local; listeners unchanged).
+          The cue's share (the user, 2026-11-13, told that with the duck at the headphone knob's top the DJ hears a
+          cued deck only through the pre-EQ cue, so EQ and filter moves go unheard, asked whether that is acceptable or
+          the headphones should never take more than half: "Headphones at most half"). So MixConfig.Audio.PhonesShare
+          is 0.5: at the knob's top the DJ hears half cue, half hall copy. PHONES does not follow the zone fader: with
+          turn A's ECLIPSE level, ECLIPSE's cue-to-room balance is within about 1 dB of the hall's (the emitter sum
+          cancels the cut). The duck lands after turn A.
