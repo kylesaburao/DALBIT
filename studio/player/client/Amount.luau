@@ -3,9 +3,9 @@
 -- as one run, each amount the coin (Kit.Display.MoonCoinImage, an ImageLabel named AmountName, its accessible name) at the
 -- capital height on the baseline, in the words' own colour, then its figure; until MoonCoinImage holds an id, the words
 -- with MOON written out. The run's screen space is AmountRules.layout's: every piece stands at its x, the run as
--- wide as the layout claims (each piece measured by HudText.width, which yields, so a run is laid out at once on the
--- HUD face's measured advances, HudFontMetrics, the model every column of amounts is sized from, and again once
--- measured, whether or not the run is parented by then).
+-- wide as the layout claims, each word measured at the size it is drawn at (its look's size times its scale) on the HUD
+-- face's measured advances (HudFontMetrics, the one measure every column of amounts is sized from) and its box that
+-- width rounded up to the whole px, so the engine's text fits it at any scale (the compact header's figure).
 --   Amount.new(parent?, words, look) -> Amount   a run at look.size (a HudText.Size name) in look.role (a
 --       HudText.Role name), scaled by look.scale (HudText.scale's; default 1); its root a clear Frame the run's width
 --       and one line tall (you set Position, AnchorPoint and LayoutOrder; the root's Size is the run's)
@@ -102,7 +102,6 @@ function Amount.new(parent: Instance?, words: string, look: Look): Amount
 	local role: HudNames.TextRole = look.role
 	local texts: { TextLabel } = {}
 	local icons: { ImageLabel } = {}
-	local drawn = 0 -- the words' draw count: a measure that ends after a newer draw is dropped
 
 	local function iconLook(i: ImageLabel)
 		local colour, alpha = HudLook.textLook(role)
@@ -115,7 +114,7 @@ function Amount.new(parent: Instance?, words: string, look: Look): Amount
 			if item.kind == KIND.Word then
 				t += 1
 				texts[t].Position = UDim2.fromOffset(item.x, 0)
-				texts[t].Size = UDim2.fromOffset(math.ceil(item.w), px)
+				texts[t].Size = UDim2.fromOffset(item.w, px)
 			elseif item.kind == KIND.Icon then
 				c += 1
 				icons[c].Position = UDim2.fromOffset(item.x, m.top)
@@ -136,8 +135,6 @@ function Amount.new(parent: Instance?, words: string, look: Look): Amount
 	local amount = {} :: Amount
 	amount.root = root
 	function amount.set(newWords: string)
-		drawn += 1
-		local mine = drawn
 		clear()
 		local shown = Amount.iconShown()
 		local estimate = function(s: string): number
@@ -167,14 +164,6 @@ function Amount.new(parent: Instance?, words: string, look: Look): Amount
 			end
 		end
 		place(layout)
-		task.spawn(function()
-			local measured = AmountRules.layout(newWords, shown, function(s: string): number
-				return HudText.width(s, look.size) * scale
-			end, m)
-			if mine == drawn then -- a newer draw, or the run's destroy, drops this measure
-				place(measured)
-			end
-		end)
 	end
 	function amount.role(newRole: HudNames.TextRole, tween: TweenInfo?)
 		role = newRole
@@ -201,7 +190,6 @@ function Amount.new(parent: Instance?, words: string, look: Look): Amount
 		end
 	end
 	function amount.destroy()
-		drawn += 1
 		root:Destroy()
 	end
 	amount.set(words)
