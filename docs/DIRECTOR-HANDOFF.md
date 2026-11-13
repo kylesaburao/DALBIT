@@ -20,13 +20,18 @@ delete the turn-3 backups (b5's word). g2's items 1 (12db37073), 3 (5fab49e08), 
 is live, g2 lands the DJ-local duck g2-phones-duck2 108b62717 (PhonesShare 0.5, the user: "Headphones at most half"). Turn B later: brief 67 L3 (park runtime) + L4 (Rust park page, b6's
 hooks). b6's set_back proven byte-identical (0 of 16 differ), landing.
 
-**Status (2026-11-13, later):** turn A RELEASED by the user (brief 67 "Turn A released"); `land.sh --director turnA-67`
-queued (log scratchpad landA.log), then skygate-sky's moonlight-writer, Play, the user's save. b5's kit option A landed
-(2f7f0ad75). gust-sky's U-booth slide (answer 27) on gust-sky-walks lands after turn A, then a TestPlace2 Play (checkout
-move by the director). g2 lands the DJ duck after turn A. b6 builds turn B's pieces (park plan, hooks, stop), then the
-Junction keep-out growth for gust-room (dir1). gust-sky's F6 and UpdraftRules cut stack on gust-room-build 2f389224b.
-After turn A: route sky-rain's swap-stamp diffs (Build5o to skygate-sky, SeoulBuild/SeoulGraft to b5, the Building to
-gust-sky). Watch b6's tokens (about 276k).
+**Status (2026-11-13, later):** turn A LANDED on main 5bd096d22 (598 suites, check.sh, gate ALL PASS); the MOONLIGHT serve
+synced it (dfc225636). skygate-sky's moonlight-writer applies it now (brief in scratchpad turnA-writer-brief.md; it hands
+the retaken sums to skygate-sky, which lands them), then a Play smoke check, then the user's save. Until the save: landings
+docs-only, nothing under studio/. After the save: tell dir1 MOONLIGHT is free; g2 lands the DJ duck 108b62717 then the
+Lifts/Streets splits; gust-sky lands gust-sky-walks, then the director moves TestPlace2 for its Play; b5 lands Site Stage B
+(b5r-64-site-s7 8a263b8ee, page byte-identical); TestPlace to gust-room (dir1 sends the rebased sha and folder check).
+**Turn B** (one landing, then the swap): b6's integration branch (parkplan 62d702c63, hooks 100f6499c, stop 961a14448,
+rebased) plus sky-rain's swap-stamp chain: skygate-sky-67-turnB eb779684a, b95e403e1, ca43e1c93 (director-approved
+moonlight-writer.md line), then b5-66-stamp 57ef7948c and 6d2028007. The stamp chain lands as one unit before any swap
+(else district grafts refuse; sky-rain's focused suites 23 of 23). Next pass: in-place Building rebuilds and the
+GroundHall unstamped (gust-sky); the SkyGarden graft stamps DalbitContext.SkyGarden (skygate-sky, b5); seoul-below's
+towers.json copy (b5). Tokens: b6, gust-sky, skygate-sky about 295k; b5 about 220k.
 
 **DO NOT DISCONNECT ROJO** (the user, 2026-11-12): no `places.sh stop`, no serve restart, no checkout move that needs
 one, no landing where a folder vanishes (folder check from the merge base prints nothing); nothing asks for a reconnect.
