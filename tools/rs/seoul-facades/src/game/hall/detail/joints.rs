@@ -4,17 +4,20 @@
 //! stands in its way (`strips::cut`):
 //!
 //! - **The paving** ([`DetailClass::PaveJoint`]): each floor slab takes joints `Kit.Detail.JOINT` wide both ways on the
-//!   lattice's quarter lines ([`Grid`]: `Kit.Hall.PaveFlags` flags a bay each way, the facade's four panes a bay), so
-//!   its flags line up with the courses on the lattice lines; a joint stops at whatever stands on the slab (a course, a
-//!   bed, a column's stone, a court, the tower's stones).
-//! - **The courses** ([`DetailClass::CourseJoint`]): each course takes a joint across it on each quarter line along its
+//!   grid the courses make ([`Grid`]): each span between two course lines parted into equal flags, as near the
+//!   lattice's bay over `Kit.Hall.PaveFlags` (the facade's four panes a bay) as a whole number of them comes, and flags
+//!   of that pitch past the outermost courses; a joint stops at whatever stands on the slab (a course, a bed, a
+//!   column's stone, a court, the tower's stones).
+//! - **The courses** ([`DetailClass::CourseJoint`]): each course takes a joint across it on each grid line along its
 //!   length, so it reads as stones a flag long, the paving's joints carried through it.
 //! - **The kerb border** ([`DetailClass::BorderJoint`]): each border takes a joint across it on each line the facade's
 //!   kerb on its face is jointed on (its kerb joints' and inner post shoes' lines, the facade table's rows), the kerb
 //!   joint's own width, so the kerb's stones carry on into the border.
 //!
 //! A line nearer a host's end than half a flag (the paving and courses) leaves that end's stone whole, so no stone is a
-//! sliver; a host square to J's axes takes joints, any other (a door court on its chamfer) none.
+//! sliver, unless another floor slab carries the paving on past that end; a joint a row cuts shorter than half a
+//! course's width (`K.COURSE_W`) is a stub between two rows and is not laid. A host square to J's axes takes joints,
+//! any other (a door court on its chamfer) none.
 
 use std::collections::BTreeMap;
 
@@ -28,12 +31,11 @@ use crate::game::junction::table as junction_table;
 use crate::game::park::solids::Local;
 use crate::game::strips::{Face, Host, Keep, Lines, StripSpec, cut, strips_min};
 
-/// The table's constants the lattice is drawn from: its first x line, and its pitch along x and z.
-const LAT_X0: &str = "LAT_X0";
+/// The table's constants the lattice is drawn from: its pitch along x and z.
 const LAT_DX: &str = "LAT_DX";
 const LAT_DZ: &str = "LAT_DZ";
-/// The lattice's z origin: J's frame stands on GUST's axis, which is a lattice line (a course runs on z = 0).
-pub const LATTICE_Z0: f64 = 0.0;
+/// The table's course width.
+const COURSE_W: &str = "COURSE_W";
 /// J's x, up and z axes.
 const X: usize = 0;
 const UP: usize = 1;
@@ -41,39 +43,66 @@ const Z: usize = 2;
 /// A half: an end stone at least half a flag long.
 const HALF: f64 = 2.0;
 
-/// The paving's quarter lines along J's x and z: a phase and a pitch each.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// The paving's joint lines along J's x and z ([`Grid::of`]).
+#[derive(Clone, Debug, PartialEq)]
 pub struct Grid {
-    /// The x lines' phase and pitch.
-    pub x: [f64; 2],
-    /// The z lines'.
-    pub z: [f64; 2],
+    /// The course lines along each J axis (x and z; up unused), low to high.
+    pub courses: [Vec<f64>; 3],
+    /// The flag pitch along each.
+    pub pitch: [f64; 3],
 }
 
 impl Grid {
-    /// The grid of the table's lattice, `flags` flags a bay each way.
+    /// The grid of the table's courses: along each of J's x and z, the courses' centre lines across it (a course
+    /// running along z gives an x line), and a flag pitch of the lattice's bay over `Kit.Hall.PaveFlags`.
     pub fn of(ctx: &Ctx<'_>) -> Result<Self> {
         let t = ctx.t;
         let flags = ctx.v.pave_flags;
+        let mut courses: [Vec<f64>; 3] = Default::default();
+        for (_, l) in ctx.of(ClassId::Course) {
+            let b = Bounds::of(l);
+            let across = if b.hi[X] - b.lo[X] >= b.hi[Z] - b.lo[Z] { Z } else { X };
+            courses[across].push(f64::midpoint(b.lo[across], b.hi[across]));
+        }
+        for c in &mut courses {
+            c.sort_by(f64::total_cmp);
+            c.dedup_by(|a, b| (*a - *b).abs() <= ctx.coplanar.tol);
+        }
         Ok(Self {
-            x: [t.k(LAT_X0)?, t.k(LAT_DX)? / flags],
-            z: [LATTICE_Z0, t.k(LAT_DZ)? / flags],
+            courses,
+            pitch: [t.k(LAT_DX)? / flags, 0.0, t.k(LAT_DZ)? / flags],
         })
     }
 
-    /// The pitch along J's axis `axis` (x or z).
-    #[must_use]
-    pub fn pitch(&self, axis: usize) -> f64 {
-        if axis == X { self.x[1] } else { self.z[1] }
-    }
-
-    /// The lines along J's axis `axis` from `lo` to `hi`.
+    /// The joint lines along J's axis `axis` (x or z) from `lo` to `hi`: the course lines, the lines that part each
+    /// span between two course lines into the whole number of equal flags nearest the pitch, and lines at the pitch
+    /// past the outermost course lines.
     #[must_use]
     pub fn lines(&self, axis: usize, lo: f64, hi: f64) -> Vec<f64> {
-        let [phase, pitch] = if axis == X { self.x } else { self.z };
-        let first = ((lo - phase) / pitch).ceil() as i64;
-        let last = ((hi - phase) / pitch).floor() as i64;
-        (first..=last).map(|k| phase + k as f64 * pitch).collect()
+        let (c, pitch) = (&self.courses[axis], self.pitch[axis]);
+        let (Some(first), Some(last)) = (c.first(), c.last()) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        // The lines at the pitch from a course line outward, as far as the span asked for reaches.
+        let beyond = |from: f64, step: f64, out: &mut Vec<f64>| {
+            let mut v = from + step;
+            while (step < 0.0 && v >= lo) || (step > 0.0 && v <= hi) {
+                out.push(v);
+                v += step;
+            }
+        };
+        beyond(*first, -pitch, &mut out);
+        for pair in c.windows(2) {
+            let [a, b] = [pair[0], pair[1]];
+            let n = ((b - a) / pitch).round().max(1.0);
+            out.extend((0..n as i64).map(|k| a + k as f64 * (b - a) / n));
+        }
+        out.push(*last);
+        beyond(*last, pitch, &mut out);
+        out.retain(|v| *v >= lo && *v <= hi);
+        out.sort_by(f64::total_cmp);
+        out
     }
 }
 
@@ -86,6 +115,8 @@ pub fn joints(ctx: &Ctx<'_>) -> Result<Vec<DetailPart>> {
     let mut out = Vec::new();
     let all = around(ctx);
     let set = ctx.coplanar.set;
+    let least = ctx.t.k(COURSE_W)? / HALF;
+    let slabs: Vec<Bounds> = ctx.of(ClassId::Floor).map(|(_, l)| Bounds::of(l)).collect();
     for (row, l) in ctx.of(ClassId::Floor) {
         let b = Bounds::of(l);
         let around = near(&all, &b, set, |a| {
@@ -93,6 +124,15 @@ pub fn joints(ctx: &Ctx<'_>) -> Result<Vec<DetailPart>> {
         });
         for axis in [X, Z] {
             let lines = grid.lines(axis, b.lo[axis], b.hi[axis]);
+            // Half a flag off an end where the paving stops; the strips' own margin where another slab carries it on.
+            let end = |low: bool| {
+                let carried = slabs.iter().any(|o| abuts(&b, o, axis, low, ctx.coplanar.tol));
+                if carried {
+                    set + w / HALF
+                } else {
+                    grid.pitch[axis] / HALF
+                }
+            };
             let lay = Lay {
                 class: DetailClass::PaveJoint,
                 row: *row,
@@ -100,7 +140,8 @@ pub fn joints(ctx: &Ctx<'_>) -> Result<Vec<DetailPart>> {
                 along: axis,
                 lines: &lines,
                 width: w,
-                end: grid.pitch(axis) / HALF,
+                ends: [end(true), end(false)],
+                least,
             };
             out.extend(lay.strips(ctx, &around, &finish)?);
         }
@@ -117,7 +158,8 @@ pub fn joints(ctx: &Ctx<'_>) -> Result<Vec<DetailPart>> {
             along,
             lines: &lines,
             width: w,
-            end: grid.pitch(along) / HALF,
+            ends: [grid.pitch[along] / HALF; 2],
+            least,
         };
         out.extend(lay.strips(ctx, &around, &finish)?);
     }
@@ -145,7 +187,8 @@ pub fn joints(ctx: &Ctx<'_>) -> Result<Vec<DetailPart>> {
             along,
             lines: &lines,
             width: kw,
-            end: ctx.coplanar.set + kw / HALF,
+            ends: [ctx.coplanar.set + kw / HALF; 2],
+            least: kw,
         };
         out.extend(lay.strips(ctx, &around, &finish)?);
     }
@@ -181,6 +224,20 @@ fn kerb_lines(jt: &junction_table::JunctionTable, tol: f64) -> BTreeMap<JFace, [
     out
 }
 
+/// Whether `o` carries `b` on past its low (`low`) or high end along J's axis `axis`: its face there touches `b`'s,
+/// within `tol`, over some of `b`'s width and height.
+fn abuts(b: &Bounds, o: &Bounds, axis: usize, low: bool, tol: f64) -> bool {
+    let touch = if low {
+        (o.hi[axis] - b.lo[axis]).abs() <= tol
+    } else {
+        (o.lo[axis] - b.hi[axis]).abs() <= tol
+    };
+    touch
+        && (0..3)
+            .filter(|i| *i != axis)
+            .all(|i| b.hi[i].min(o.hi[i]) - b.lo[i].max(o.lo[i]) > tol)
+}
+
 /// One host's joints on one family of lines.
 struct Lay<'a> {
     /// Their class.
@@ -195,8 +252,10 @@ struct Lay<'a> {
     lines: &'a [f64],
     /// A joint's width.
     width: f64,
-    /// The least a line stands off either end of the host along `along`.
-    end: f64,
+    /// The least a line stands off the host's low and high ends along `along`.
+    ends: [f64; 2],
+    /// The shortest joint kept where rows cut one: a shorter length is a stub between two rows, not a flag's edge.
+    least: f64,
 }
 
 impl Lay<'_> {
@@ -216,11 +275,12 @@ impl Lay<'_> {
         };
         let sign = l.axes[a].to_array()[self.along];
         let size = l.size[a];
+        let b = Bounds::of(l);
         let at: Vec<f64> = self
             .lines
             .iter()
+            .filter(|v| **v >= b.lo[self.along] + self.ends[0] && **v <= b.hi[self.along] - self.ends[1])
             .map(|v| sign * (v - l.centre.to_array()[self.along]) + size / HALF)
-            .filter(|o| *o >= self.end && *o <= size - self.end)
             .collect();
         if at.is_empty() {
             return Ok(Vec::new());
@@ -242,7 +302,7 @@ impl Lay<'_> {
         };
         let mut out = Vec::new();
         for s in strips_min(&host, &spec, ctx.coplanar, ctx.coplanar.set)? {
-            for piece in cut(&s, axis_of(r), self.width, around, tol) {
+            for piece in cut(&s, axis_of(r), self.least, around, tol) {
                 out.push(DetailPart {
                     class: self.class,
                     hosts: vec![self.row],
