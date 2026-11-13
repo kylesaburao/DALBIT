@@ -115,6 +115,8 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
 46. **The arrival pad** (sky-car's question): "A third pad per bay". Each deck has three brass-ringed pads: two home
     pads for its own cars, and one arrival pad kept free for visiting cars to drop off.
 
+47. **The bay bar's menu** (sky-car's question): "Drinks only". Soju, makgeolli and tea, matching its fridge and urn.
+
 ## Next
 
 1. The car prototype: a Fable agent builds it as Roblox primitive parts in an interactive artifact, for the user's
