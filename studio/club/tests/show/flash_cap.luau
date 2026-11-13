@@ -887,7 +887,7 @@ test("RigCache: the gate by reduce motion, and the comfort rate", function()
 	local R = RaveRigNames.RigAttr
 	local rigScript: any = {
 		GetAttribute = function(_: any, name: string): any
-			return if name == R.PitMin or name == R.PitMax then PIT else 1
+			return if name == R.PitBox then { Position = PIT } elseif name == R.PitSize then PIT else 1
 		end,
 	}
 	local rigModel: any = {

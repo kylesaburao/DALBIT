@@ -176,11 +176,11 @@ test(
 				local tilt = new("Model", "Tilt", new("Model", "Pan", h))
 				data[tilt].attrs.Pivot = cframe(v3(q[1], 13, q[2]))
 				if i == 2 or i == 3 then
-					data[h].attrs.VipLo = v3(0, 0, 0)
+					data[h].attrs.VipBox = cframe(v3(0, 0, 0))
 				end
 			end
 			run(w, "RaveRig", raveSrc)
-			local bus, mid, ledge, joined = ClubRave.bus, (RIG_ATTRS.PitMin + RIG_ATTRS.PitMax) / 2, 0, 0
+			local bus, mid, ledge, joined = ClubRave.bus, RIG_ATTRS.PitBox.Position, 0, 0
 			play(w, 0, FRAMES, false, function()
 				-- ClubRig's answer, as a hooked ClubRig gives it
 				data[w.rig].attrs[CLIENT.Rave_Yield] = data[w.rig].attrs[CLIENT.Rave_Own]

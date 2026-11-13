@@ -16,7 +16,7 @@
 --   RaveRigNames.Rig.<r>     -- the club rig's instances (Build's Rig model and Club's fixtures), by name
 --   RaveRigNames.RigAttr.<a> -- the ClubRig script's build attributes RaveRig reads
 --   RaveRigNames.PartAttr.<a> -- attributes on the rig's parts: a laser beam target's Index, a head tilt's Pivot, a
---                            -- VIP head's VipLo
+--                            -- VIP head's VipBox
 --   RaveRigNames.Live.<a>    -- the attributes ClubRig keeps on the Rig model as it runs (and the staff's Cue)
 --   RaveRigNames.Made.<m>    -- what RaveRig makes: each haze machine's puff emitter
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveRigNames. Mirror of studio/club/client/RaveRigNames.luau in the
@@ -85,11 +85,11 @@ local RaveRigNames = table.freeze({
 		LensWhite = "LensWhite",
 		WashA = "WashA",
 		LensA = "LensA",
-		PitMin = "PitMin",
-		PitMax = "PitMax",
+		PitBox = "PitBox",
+		PitSize = "PitSize",
 		VipPeriod = "VipPeriod",
 	}),
-	PartAttr = table.freeze({ Index = "Index", Pivot = "Pivot", VipLo = "VipLo" }),
+	PartAttr = table.freeze({ Index = "Index", Pivot = "Pivot", VipBox = "VipBox" }),
 	Live = table.freeze({
 		Cue = "Cue",
 		Beat = ClubNames.Signal.Beat,

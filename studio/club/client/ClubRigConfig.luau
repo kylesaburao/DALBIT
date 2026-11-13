@@ -1,6 +1,7 @@
 --!strict
 -- ECLIPSE's light rig: ClubRig's build values, read once from the ClubRig script's build attributes (ClubRigNames.Attr;
--- Kit.Detail, Kit.Light, the colours, and the pit and VIP boxes in world space) into one frozen record. Pure Luau, no
+-- Kit.Detail, Kit.Light, the colours, and the pit's box as the Build stamps it (OnFrame.box): pitBox its centre and axes
+-- on the Building's frame, pitSize its size along them, its floor the box's bottom) into one frozen record. Pure Luau, no
 -- Roblox API: the attributes come through the getter passed in.
 --   ClubRigConfig.read(get) -> Config  -- get(name) is the script's attribute name; the angles (PanSpeed, TiltSpeed,
 --                                     -- TiltMax, LaserFan, LaserTilt, LaserRise, LaserSweep) come in degrees and are
@@ -104,8 +105,8 @@ export type Config = {
 	burstSwell: number,
 	burstHold: number,
 	burstCool: number,
-	pitMin: Vector3,
-	pitMax: Vector3,
+	pitBox: CFrame,
+	pitSize: Vector3,
 }
 
 local ClubRigConfig = {}
@@ -205,8 +206,8 @@ function ClubRigConfig.read(get: (name: string) -> any): Config
 		burstSwell = get(A.BurstSwell),
 		burstHold = get(A.BurstHold),
 		burstCool = get(A.BurstCool),
-		pitMin = get(A.PitMin),
-		pitMax = get(A.PitMax),
+		pitBox = get(A.PitBox),
+		pitSize = get(A.PitSize),
 	})
 end
 
