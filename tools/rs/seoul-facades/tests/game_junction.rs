@@ -2,9 +2,10 @@
 //! its site), lowered as the run lowers it (the element map with the show's runs, the chamfer lines cut at Kit's
 //! sample) with the switch off and on: off, the warm junction prism is lowered hollow; on, it is replaced by
 //! `JunctionGlazing` and writes no row, every other piece keeps its rows, and only J's mullions move. The package
-//! makes no row off, none on (no class makes a part yet), and with the switch on needs the building's plate. The show
-//! is safe: with the switch on no row of a show run's element changes (GUST's junction roof lip, html 841, and its
-//! chamfer lines, html 777) and the package writes none there. The ground level reads the switch too: on, the warm
+//! makes no row off and with the switch on needs the building's plate; on, it makes every built row of the table
+//! (section 5's counts by key, each key its own element), each with its class's finish, flags and layer, and each its
+//! table row through `game::junction::frame`. The show is safe: with the switch on no row of a show run's element
+//! changes (GUST's junction roof lip, html 841, and its chamfer lines, html 777) and the package writes none there. The ground level reads the switch too: on, the warm
 //! prism is no hollow study prism, and the junction storey keeps its reserved volume.
 //!
 //! **The frame proof:** with the switch on, the table's 134 study rows (`game::junction::table`, phase `fixed`) taken
@@ -20,28 +21,38 @@ mod game_park_support;
 mod ground_support;
 mod support;
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
+use ::checks::Outcome;
 use geom::Vec3;
 use geom::lattice::MILLI;
 use ground_support::{Built, built, places, repo, storey};
 use kit::Kit;
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::finishes::FinishKey;
 use seoul_core::rows::Shape;
 use seoul_facades::FacadeError;
-use seoul_facades::game::elements::ElementMap;
+use seoul_facades::checks::coplanar::{COUNT_TEXTURED_SAME_FINISH, Looks, coplanar_seated};
+use seoul_facades::checks::{Values, element as check_element};
+use seoul_facades::game::GameOut;
+use seoul_facades::game::elements::{ElementMap, Slot, model_name};
 use seoul_facades::game::ground::check::{corners, is_junction_glow};
 
 use seoul_facades::game::ground::{Ground, Inputs, JUNCTION, StudyChange, layout_switched};
-use seoul_facades::game::junction::keys::{ClassId, Phase};
-use seoul_facades::game::junction::table::table;
-use seoul_facades::game::junction::{JunctionInputs, NO_PLATE, Switch, frame, junction};
+use seoul_facades::game::junction::keys::{ClassId, Face, Group, JunctionKey, Phase};
+use seoul_facades::game::junction::table::{Piece, table};
+use seoul_facades::game::junction::{
+    Ctx, ELEMENT_KIND, ELEMENT_T, JunctionInputs, NO_PLATE, Package, Switch, frame, group_b, junction, seats,
+    table_parts,
+};
 use seoul_facades::game::show::{ShowKit, ShowOut, ShowRole, chamfer_sample, show_sampled};
+use seoul_facades::keep::Junction;
 use seoul_facades::keep::plate::PlateValues;
 use seoul_facades::lower::finish::finish;
 use seoul_facades::lower::solid::Solid;
 use seoul_facades::lower::{Coplanar, Family, GameObject, Lowered, MapOutcome, PartRow, lower_switched};
-use seoul_facades::names::{Builder, Helper, Mat};
+use seoul_facades::names::{Builder, ElementId, Helper, Mat};
 use seoul_facades::study::PieceTag;
 use seoul_facades::study::gust::sites::junction as sites;
 use seoul_towerkit::values::face_kit;
@@ -153,30 +164,273 @@ fn on_every_other_piece_keeps_its_rows() {
     }
 }
 
-#[test]
-fn the_package_makes_no_row_yet() {
-    let g = gust();
+/// GUST's junction under the move: the package's output with the switch on, against every row the lowering made.
+fn glazed() -> &'static GameOut {
+    static GLAZED: OnceLock<GameOut> = OnceLock::new();
+    GLAZED.get_or_init(|| {
+        let g = gust();
+        let plate = plate();
+        let fixed: Vec<_> = lowered(Switch::On).rows.values().flatten().collect();
+        let element_of = |tag: &PieceTag| g.map.element_of(tag);
+        junction(&inputs(Switch::On, &element_of, &fixed, Some(&plate))).unwrap()
+    })
+}
+
+/// The building's plate, Kit's.
+fn plate() -> Junction {
     let kit = Kit::load(&repo()).unwrap();
-    let plate = PlateValues::read(&kit).unwrap().0.keep_out();
-    let fixed: Vec<_> = lowered(Switch::On).rows.values().flatten().collect();
-    let element_of = |tag: &PieceTag| g.map.element_of(tag);
-    let inputs = |switch, plate| JunctionInputs {
+    PlateValues::read(&kit).unwrap().0.keep_out()
+}
+
+/// The package's inputs on GUST.
+fn inputs<'a>(
+    switch: Switch,
+    element_of: &'a dyn Fn(&PieceTag) -> ElementId,
+    fixed: &'a [&'a PartRow],
+    plate: Option<&'a Junction>,
+) -> JunctionInputs<'a> {
+    let g = gust();
+    JunctionInputs {
         switch,
         t: &g.b.t,
         place: &g.b.place,
-        element_of: &element_of,
-        fixed: &fixed,
+        element_of,
+        fixed,
         plate,
         coplanar: g.coplanar,
-    };
-    let off = junction(&inputs(Switch::Off, None)).unwrap();
+    }
+}
+
+/// Each key's rows, b7's section 5 with the doorways in: a chamfer's bays lose the 15 rows its doorway replaces.
+const KEY_ROWS: [(Group, Face, usize); 32] = [
+    (Group::Bay, Face::N, 423),
+    (Group::Bay, Face::S, 423),
+    (Group::Bay, Face::E, 309),
+    (Group::Bay, Face::W, 309),
+    (Group::Bay, Face::NE, 66),
+    (Group::Bay, Face::NW, 66),
+    (Group::Bay, Face::SW, 66),
+    (Group::Bay, Face::SE, 66),
+    (Group::Braces, Face::N, 18),
+    (Group::Braces, Face::S, 18),
+    (Group::Braces, Face::E, 18),
+    (Group::Braces, Face::W, 18),
+    (Group::Posts, Face::N, 14),
+    (Group::Posts, Face::S, 14),
+    (Group::Posts, Face::E, 10),
+    (Group::Posts, Face::W, 10),
+    (Group::Posts, Face::NE, 4),
+    (Group::Posts, Face::NW, 4),
+    (Group::Posts, Face::SW, 4),
+    (Group::Posts, Face::SE, 4),
+    (Group::Ceiling, Face::N, 100),
+    (Group::Ceiling, Face::S, 71),
+    (Group::Ceiling, Face::W, 155),
+    (Group::Ceiling, Face::E, 65),
+    (Group::Ceiling, Face::NE, 6),
+    (Group::Ceiling, Face::NW, 5),
+    (Group::Ceiling, Face::SW, 5),
+    (Group::Ceiling, Face::SE, 5),
+    (Group::Door, Face::NE, NE_DOOR),
+    (Group::Door, Face::NW, 50),
+    (Group::Door, Face::SW, 50),
+    (Group::Door, Face::SE, 50),
+];
+/// The NE doorway's rows: its tree's side stops short (option (c), section 9).
+const NE_DOOR: usize = 49;
+/// Every row: 2,336 built now and 139 net for the doorways (section 0 item 6).
+const ALL_ROWS: usize = 2_475;
+
+/// A key's element as the module doc gives it.
+fn element(group: Group, face: Face) -> ElementId {
+    ElementId::new(
+        TowerKey::Gust,
+        ELEMENT_KIND,
+        group_b(group),
+        u32::try_from(face.edge()).unwrap(),
+        ELEMENT_T,
+    )
+}
+
+/// Off the package makes nothing, and on it needs the plate.
+#[test]
+fn off_nothing_and_on_the_plate_is_needed() {
+    let g = gust();
+    let fixed: Vec<_> = lowered(Switch::On).rows.values().flatten().collect();
+    let element_of = |tag: &PieceTag| g.map.element_of(tag);
+    let off = junction(&inputs(Switch::Off, &element_of, &fixed, None)).unwrap();
     assert!(off.rows.is_empty() && off.lights.is_empty() && off.signs.is_empty());
-    let on = junction(&inputs(Switch::On, Some(&plate))).unwrap();
-    assert!(on.rows.is_empty() && on.lights.is_empty() && on.signs.is_empty());
     assert_eq!(
-        junction(&inputs(Switch::On, None)).unwrap_err(),
+        junction(&inputs(Switch::On, &element_of, &fixed, None)).unwrap_err(),
         FacadeError::Junction(NO_PLATE)
     );
+}
+
+/// Catches a dropped, doubled or misfiled row and a replaced row still built: on, each key's element holds section 5's
+/// count (the NE doorway 49), 2,475 in all, and no other element; each id reads back, names its own Model and is no
+/// element the lowering already writes.
+#[test]
+fn on_each_key_holds_its_rows() {
+    let out = glazed();
+    let expected: BTreeMap<ElementId, usize> = KEY_ROWS.iter().map(|&(g, f, n)| (element(g, f), n)).collect();
+    assert_eq!(expected.len(), KEY_ROWS.len(), "one element a key");
+    let got: BTreeMap<ElementId, usize> = out.rows.iter().map(|(id, rows)| (*id, rows.len())).collect();
+    assert_eq!(got, expected, "each key's rows");
+    assert_eq!(got.values().sum::<usize>(), ALL_ROWS);
+    assert_eq!(got[&element(Group::Door, Face::NE)], NE_DOOR);
+    let lowered_ids = &lowered(Switch::On).rows;
+    let mut names = BTreeSet::new();
+    for id in expected.keys() {
+        assert_eq!(id.to_string().parse::<ElementId>(), Ok(*id), "{id} reads back");
+        assert!(
+            names.insert(model_name(&Slot::of_id(id)).unwrap()),
+            "{id}: its own Model"
+        );
+        assert!(!lowered_ids.contains_key(id), "{id}: not the lowering's");
+    }
+}
+
+/// The table's built rows of `id`'s key, in the table's order.
+fn table_rows(id: &ElementId) -> Vec<&'static Piece> {
+    let t = table().unwrap();
+    let (group, face) = KEY_ROWS
+        .iter()
+        .map(|&(g, f, _)| (g, f))
+        .find(|&(g, f)| element(g, f) == *id)
+        .unwrap();
+    t.built()
+        .filter(|p| p.key == JunctionKey::Element { group, face })
+        .collect()
+}
+
+/// Catches a row with another class's look or play: on, every row (in its element, in the table's order) has its
+/// table row's class's finish and flags and the warm prism's tag, and every package's part its class's layer; every
+/// built class is made by one package.
+#[test]
+fn on_every_row_takes_its_class_map() {
+    let t = table().unwrap();
+    let glow = glow_tag();
+    for (id, rows) in &glazed().rows {
+        let pieces = table_rows(id);
+        assert_eq!(rows.len(), pieces.len(), "{id}");
+        for (i, (row, piece)) in rows.iter().zip(&pieces).enumerate() {
+            let class = t.class(piece.class).unwrap();
+            assert_eq!(row.part.finish, class.finish, "{id} row {i}: {} finish", piece.class);
+            assert_eq!(Some(row.flags), class.flags, "{id} row {i}: {} flags", piece.class);
+            assert_eq!(row.part.tag, glow, "{id} row {i}: the warm prism's tag");
+            assert_eq!(row.name, None, "{id} row {i}");
+        }
+    }
+    let g = gust();
+    let prim = g.b.t.prims.iter().find(|p| is_junction_glow(p)).unwrap();
+    let plate = plate();
+    let element_of = |tag: &PieceTag| g.map.element_of(tag);
+    let inputs = inputs(Switch::On, &element_of, &[], Some(&plate));
+    let ctx = Ctx {
+        inputs: &inputs,
+        glow: prim,
+        home: g.map.element_of(&glow),
+        plate: &plate,
+    };
+    let mut made = 0;
+    for package in PACKAGES {
+        for part in table_parts(&ctx, package).unwrap() {
+            assert_eq!(Package::of(part.class), Some(package), "{}", part.class);
+            assert_eq!(
+                Some(part.layer),
+                t.class(part.class).unwrap().layer,
+                "{} layer",
+                part.class
+            );
+            made += 1;
+        }
+    }
+    assert_eq!(made, t.built().count(), "every built row, once");
+    for c in &t.classes {
+        assert_eq!(
+            Package::of(c.id).is_none(),
+            c.phase == Phase::Fixed,
+            "{}: a package off the study",
+            c.id
+        );
+    }
+}
+
+/// The class packages.
+const PACKAGES: [Package; 6] = [
+    Package::Bays,
+    Package::KerbHead,
+    Package::Posts,
+    Package::Braces,
+    Package::Ceiling,
+    Package::Doorways,
+];
+
+/// Catches a row moved off the table's: on, every row is its table row's solid through `frame::solid`, its shape
+/// and turn exact and its centre and size within a lattice step.
+#[test]
+fn on_every_row_is_its_table_row() {
+    let g = gust();
+    let mut off = Vec::new();
+    for (id, rows) in &glazed().rows {
+        for (row, piece) in rows.iter().zip(table_rows(id)) {
+            let want = PartRow::of(&frame::solid(&g.b.place, piece), &row.part.finish, row.part.tag).unwrap();
+            let moved = (row.part.centre - want.centre)
+                .length()
+                .max((row.part.size - want.size).length());
+            let turned = (0..3).any(|k| (row.part.angles[k] - want.angles[k]).abs() > LATTICE);
+            assert_eq!(row.part.shape, want.shape, "{id}: {} shape", piece.class);
+            if moved > LATTICE || turned {
+                off.push(format!("{id} {} by {moved:.4}", piece.class));
+            }
+        }
+    }
+    assert!(off.is_empty(), "{} rows off their table rows: {:#?}", off.len(), off);
+}
+
+/// Catches a face of the junction on the slab counted as flicker, or a seat that hides a face it shouldn't:
+/// `towers.coplanar` over GUST's lowered rows and the junction's, each junction element standing on the slab
+/// (`game::junction::seats`), passes every junction element; with no seats, the slab-standing faces (the kerbs' and
+/// shoes' undersides, the drums' under the corner mullions' feet) are counted, and only junction elements fail.
+#[test]
+fn on_the_slab_seat_hides_only_the_faces_on_the_slab() {
+    let g = gust();
+    let kit = Kit::load(&repo()).unwrap();
+    let looks = Looks::load(&repo(), &kit).unwrap();
+    let look = |key: &FinishKey| looks.look(key);
+    let tol = Values::load(&kit).unwrap().coplanar_tol;
+    let parts: Vec<(ElementId, Vec<PartRow>)> = lowered(Switch::On)
+        .rows
+        .iter()
+        .map(|(id, rows)| (*id, rows.clone()))
+        .chain(
+            glazed()
+                .rows
+                .iter()
+                .map(|(id, rows)| (*id, rows.iter().map(|r| r.part.clone()).collect())),
+        )
+        .collect();
+    let rows: Vec<(ElementId, &[PartRow])> = parts.iter().map(|(id, rows)| (*id, &rows[..])).collect();
+    let seats = seats(TowerKey::Gust, &g.b.place).unwrap();
+    assert_eq!(seats.len(), KEY_ROWS.len(), "a seat a key");
+    let junction_ids: Vec<_> = glazed().rows.keys().map(|id| check_element(id).unwrap()).collect();
+    let touches = |o: &Outcome| {
+        [Some(&o.element), o.partner.as_ref()]
+            .into_iter()
+            .flatten()
+            .any(|e| junction_ids.contains(e))
+    };
+    let failed = |seats| -> Vec<Outcome> {
+        coplanar_seated(&rows, tol, &look, COUNT_TEXTURED_SAME_FINISH, seats)
+            .unwrap()
+            .into_iter()
+            .filter(|o| !o.passed && touches(o))
+            .collect()
+    };
+    let seated = failed(&seats);
+    assert!(seated.is_empty(), "{seated:#?}");
+    let unseated = failed(&BTreeMap::new());
+    assert!(!unseated.is_empty(), "with no seats the faces on the slab count");
 }
 
 /// GUST's junction roof lip (`game::show::play`'s `JUNCTION_LIP`): `T.ring('line', ...)` at html 841.
@@ -217,20 +471,8 @@ fn on_no_show_row_changes() {
             run.id
         );
     }
-    let kit = Kit::load(&repo()).unwrap();
-    let plate = PlateValues::read(&kit).unwrap().0.keep_out();
-    let fixed: Vec<_> = on.rows.values().flatten().collect();
-    let element_of = |tag: &PieceTag| g.map.element_of(tag);
-    let glazed = junction(&JunctionInputs {
-        switch: Switch::On,
-        t: &g.b.t,
-        place: &g.b.place,
-        element_of: &element_of,
-        fixed: &fixed,
-        plate: Some(&plate),
-        coplanar: g.coplanar,
-    })
-    .unwrap();
+    let glazed = glazed();
+    assert!(!glazed.rows.is_empty(), "the package writes rows");
     for run in &g.show.runs {
         assert!(
             !glazed.rows.contains_key(&run.element),
