@@ -46,10 +46,11 @@
 --   SkyMaskPlan.stampOf(stamp) -> string?  a Stamp's text: Absent for a root not in the Workspace, else its stamp
 --                                          (nil for a present root with none)
 --   SkyMaskPlan.settingsLine(settings) -> string
---       "grid <cell> <tile> <quantum> rule <Rule> encoding <encoding> glass <reach> <windX> <windZ>\n" from Settings:
+--       "grid <cell> <tile> <quantum> rule <Rule> encoding <encoding> glass <reach> <windX> <windZ> glazing <finish>,<finish>...\n" from Settings:
 --       the grid's cell, tile and quantum (WeatherConfig.Mask), the tile encoder's version (SkyMaskGrid.Encoding, passed
 --       in: this module can't require the sky modules in the place) and what the wet glass reads (Kit.Atmosphere.Rain
---       .Drop.reach and Kit.windToward's world X and Z, so the bearing and the frame it turns through). A stored mask
+--       .Drop.reach and Kit.windToward's world X and Z, so the bearing and the frame it turns through) and the glazing's
+--       finish names (Kit.SeoulTowers.Glazing, in its order, comma-joined). A stored mask
 --       under any other value reads stale and builds whole, as one under another Cell does
 --   SkyMaskPlan.gridLine(h) -> string
 --       "origin <OriginX> <OriginZ> tiles <TilesX> <TilesZ> base <Base>\n": the Header's fields the walk decides
@@ -137,6 +138,7 @@ export type Settings = {
 	reach: number,
 	windX: number,
 	windZ: number,
+	glazing: { string }, -- the finish names the glass rule matches, in the list's order
 }
 export type Frame = { plateX: number, plateY: number, siteX: number, siteY: number, yaw: number, y0: number }
 -- a finish the glass rule matches, as glassMatch takes it: its material, colour and transparency
@@ -327,7 +329,7 @@ end
 function SkyMaskPlan.settingsLine(s: Settings): string
 	return `grid {string.format(NUMBER, s.cell)} {s.tile} {string.format(NUMBER, s.quantum)} rule {SkyMaskPlan.Rule} `
 		.. `encoding {s.encoding} glass {string.format(NUMBER, s.reach)} {string.format(NUMBER, s.windX)} `
-		.. `{string.format(NUMBER, s.windZ)}\n`
+		.. `{string.format(NUMBER, s.windZ)} glazing {table.concat(s.glazing, ",")}\n`
 end
 
 function SkyMaskPlan.gridLine(h: HeaderFields): string

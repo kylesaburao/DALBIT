@@ -190,6 +190,7 @@ local function settingsLine(): string
 		reach = Kit.Atmosphere.Rain.Drop.reach,
 		windX = wind.X,
 		windZ = wind.Z,
+		glazing = Kit.SeoulTowers.Glazing,
 	})
 end
 

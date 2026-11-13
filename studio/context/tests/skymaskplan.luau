@@ -192,7 +192,7 @@ local STAMPS: { SkyMaskPlan.Stamp } = {
 	{ root = "DalbitDistrict", present = true, stamp = "B-2" },
 	{ root = "DalbitSeoul", present = false, stamp = nil },
 }
--- the tests' own settings: a 2-stud cell, 64-cell tiles, a reach of 100 and the wind toward -X
+-- the tests' own settings: a 2-stud cell, 64-cell tiles, a reach of 100, the wind toward -X and two glazing finishes
 local BASE_SETTINGS: SkyMaskPlan.Settings = table.freeze({
 	cell = 2,
 	tile = 64,
@@ -201,6 +201,7 @@ local BASE_SETTINGS: SkyMaskPlan.Settings = table.freeze({
 	reach = 100,
 	windX = -1,
 	windZ = 0,
+	glazing = { "GlassA", "GlassB" },
 })
 local SETTINGS = SkyMaskPlan.settingsLine(BASE_SETTINGS)
 
@@ -246,8 +247,17 @@ test("stale check: a changed stamp, a missing stamp and a moved frame each read 
 		["another glass reach"] = { reach = 90 },
 		["another wind"] = { windX = 0, windZ = 1 },
 	}
+	local glazed = table.clone(BASE_SETTINGS)
+	glazed.glazing = { "GlassA", "GlassB", "GlassC" }
+	local lines: { [string]: string } = {
+		["a finish added to the glazing"] = SkyMaskPlan.settingsLine(glazed),
+	}
+	glazed.glazing = { "GlassB", "GlassA" }
+	lines["the glazing reordered"] = SkyMaskPlan.settingsLine(glazed)
 	for what, change in changes do
-		local line = settingsWith(change)
+		lines[what] = settingsWith(change)
+	end
+	for what, line in lines do
 		check(line ~= SETTINGS, `{what}: the settings line differs`)
 		eq(SkyMaskPlan.isStale(stored, printOf(STAMPS, FRAME, line)), true, what)
 	end
@@ -261,7 +271,7 @@ test("stale check: the lines name every field", function()
 	eq(SkyMaskPlan.frameLine(FRAME), "frame 68 134 1460.116 231.491 -30.928 12\n", "frame line")
 	eq(
 		SETTINGS,
-		`grid 2 64 0.25 rule {SkyMaskPlan.Rule} encoding {SkyMaskGrid.Encoding} glass 100 -1 0\n`,
+		`grid 2 64 0.25 rule {SkyMaskPlan.Rule} encoding {SkyMaskGrid.Encoding} glass 100 -1 0 glazing GlassA,GlassB\n`,
 		"settings line"
 	)
 	local fields: SkyMaskPlan.HeaderFields = {

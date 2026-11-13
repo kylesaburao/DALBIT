@@ -837,6 +837,7 @@ test("slices: sumsEntries, pack and readSums at the world's counts stay within t
 				reach = EXPOSURE.reach,
 				windX = EXPOSURE.wind.x,
 				windZ = EXPOSURE.wind.z,
+				glazing = { "GlassA" },
 			}),
 			byRoot,
 			nil,
