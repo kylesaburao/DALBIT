@@ -3,9 +3,9 @@
 -- (Bank, Car), the floors each bank serves and their lobbies, a bank's cars, Dispatch and call panels, and its landing
 -- leaves tagged for the clients. Lifts.start calls it once (Lifts' header has the contract); every bank's own values
 -- (its floors and levels, doors, numbers and home: LiftGeometry.Served) live on its record, none here.
---   LiftBanks.moonFloors() -> (floors, lobbies)   Moonlight's live floors (Kit.Lifts.Floors whose lobby is built: a
---       path under Workspace.Dalbit.Building, else under Workspace), lowest first, and their lobbies; none (warned) when
---       Workspace.Dalbit.Building is missing
+--   LiftBanks.moonFloors() -> (floors, lobbies)   Moonlight's live floors (Kit.Lifts.Floors not closed, Kit.Lifts.Closed,
+--       whose lobby is built: a path under Workspace.Dalbit.Building, else under Workspace), lowest first, and their
+--       lobbies; none (warned) when Workspace.Dalbit.Building is missing
 --   LiftBanks.moonlight(specs, built, doors, shafts, service, states, now) -> { Bank }   Moonlight's banks
 --   LiftBanks.tagLandings(lobbies, doors, carOf, landings, frame), LiftBanks.tagServiceLandings(lobbies, spec, car)
 --   LiftBanks.towers() -> { TowerRun }   the tower banks of Kit.Lifts.Towers and the Seoul plan's (SeoulBanks.read:
@@ -146,7 +146,12 @@ function LiftBanks.moonFloors(): ({ string }, { [string]: Instance })
 		warn("LiftBanks: Workspace.Dalbit.Building is missing: Moonlight's lifts stay off")
 		return floors, lobbies
 	end
-	for key, f in L.Floors do
+	local keys: { string } = {}
+	for key in L.Floors do
+		table.insert(keys, key)
+	end
+	for _, key in LiftGeometry.open(keys, L.isClosed) do
+		local f = L.Floors[key]
 		local lobby = if f.lobby ~= nil then find(building, f.lobby) or find(workspace, f.lobby) else nil
 		if lobby ~= nil then
 			lobbies[key] = lobby

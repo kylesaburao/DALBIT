@@ -13,7 +13,9 @@
 --                                 -- table; no raw meat without a grill; its drinks the bar's at a bar place), sent
 --   Food.barPlace(place)          -- a place whose bar lane a bartender covers (Kitchen.lane), else nil
 --   Food.seatGroup(seat, g)       -- a one-seat table for a seat (a bar ticket's walk, a seat in no seat group)
---   Food.orderAt(seat, specPlace) -- where an order or a CHECK from a seat goes: group, area, floor, rides, bar place
+--   Food.orderAt(seat, specPlace) -- where an order or a CHECK from a seat goes: group, area, floor, rides, bar place;
+--                                 -- none on a closed floor (Food.closed), so a player's order, move and CHECK refuse
+--   Food.closed(floor)            -- whether floor is one the lifts do not serve (Kit.Lifts.isClosed): no order there
 --   Food.deliver(tray, now, warm), Food.kitchenStep(now) -- the pass's trays to the food runtime (FoodBus.Delivered:
 --                                 -- carried = true for a ticket a server set down on its trays, nothing when none was
 --                                 -- laid, as before for one with no trays; TrayCarry.finish); the kitchen's step
@@ -69,9 +71,10 @@ Food.served = served
 -- a seated party's order (Kitchen.partyOrder), keyed by its grill (FoodBus.keyOf), its tablet's place
 -- (FoodBus.placeOf) or its table; no raw meat where there is no grill (decision 30), a drink each instead when that
 -- leaves nothing; at a place with a bar its drinks are the bar's (Food.barPlace). Nil when it is not seated in an area
+-- or its food would ride to a closed floor (Food.closed)
 function Food.foodSpec(p: Party): any
 	local g = p.group
-	if not g or not p.area then
+	if not g or not p.area or Food.closed(LifePlaces.foodFloor(g)) then
 		return nil
 	end
 	p.grillKey = FoodBus.keyOf and (FoodBus.keyOf :: any)(g.seats[1]) or nil
@@ -122,6 +125,12 @@ function Food.seatGroup(seat: any, g: any): any
 	}
 end
 
+-- whether the house takes no order whose food rides the service lift to floor (Kit.Lifts.isClosed: the lifts do not
+-- serve it)
+function Food.closed(floor: string?): boolean
+	return floor ~= nil and Kit.Lifts.isClosed(floor)
+end
+
 -- where an order (or a CHECK) from a seat goes: its seat group (a one-seat one for a seat in none), service area,
 -- floor, whether its floor's trays ride with a server some server can be, and the bar place whose lane makes its drinks.
 -- A seat in no seat group (a lounger, a cart stool, the jeongja's cushions in the Sky Garden) is a one-seat table
@@ -143,6 +152,9 @@ function Food.orderAt(seat: any, specPlace: any): (any, string?, string?, any, a
 		area = specPlace
 	end
 	local floor = g and LifePlaces.foodFloor(g)
+	if Food.closed(floor) then
+		return nil, nil, floor, false, nil -- nobody takes it there: order, move and bill refuse (the player is told)
+	end
 	local rides = select(2, Kitchen.ride(Food.FOOD, floor)) and served[Food.FOOD.RideZone]
 	local place = if seat then Food.barPlace(specPlace) else nil
 	return g, area, floor, rides, place
