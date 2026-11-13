@@ -12,7 +12,8 @@
 -- The constructors are Build5o's siblings and build with the DalbitBuild beside them (BuildRoot), so every module of
 -- the build is the one Rojo last synced. Build5o.kit() names the DalbitBuild they resolved. Each build function builds
 -- unparented into the folder it is given and returns the folder's counts:
---   Build5o.context(folder)   Context.build: the skyline, Dalbit's own tower and the air taxis
+--   Build5o.context(folder)   Context.build: the skyline, Dalbit's own tower and the air taxis; then
+--                             SkyGateParkSound.build: SKY GATE's park's sound (nothing, warned, without the park page)
 --   Build5o.district(folder)  District.build: the ground district (with Shophouse, Shops, Traffic, DistrictSound)
 --   Build5o.seoul(folder)     SeoulBuild.build: the Seoul 2100 development's root model (Workspace.DalbitSeoul once
 --                             swapped), holding only what SeoulPlan's sections hold: a section whose plan table is
@@ -158,6 +159,7 @@ end
 -- ---------------------------------------------------------------- builds (unparented)
 function Build5o.context(folder: Instance): string
 	require(Modules.Context).build(folder)
+	require(Modules.SkyGateParkSound).build(folder)
 	return Build5o.counts(folder)
 end
 
