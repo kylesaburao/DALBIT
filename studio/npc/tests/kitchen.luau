@@ -1226,6 +1226,40 @@ test("several keys of one place share its bar's lane and bartender", function()
 	eq(w.pass.state, "AtPost", "the pass stayed idle")
 end)
 
+-- a second bar that makes everything, on a floor the service lift does not serve (as the park's jeongja, brief 67): its
+-- own lane, made and carried by its own bartender alone, with no lift stage and no ride; catches its order falling
+-- back to the kitchen or to the other bar's bartender
+test("a second all-bar place on a floor with no ride: its own lane, made and carried by its own bartender alone", function()
+	local cfg = table.clone(KCFG)
+	cfg.Bar = table.clone(KCFG.Bar)
+	cfg.Bar.Places = { Cart = true, Pavilion = true }
+	cfg.Bar.All = { Cart = true, Pavilion = true }
+	local k, q, w = crew()
+	k.cfg = cfg
+	local cart = Staff.new("cart", "Bartender", { ["Bar:Cart"] = true }, 0, nil, 2)
+	w.bar = Staff.new("tea", "Bartender", { ["Bar:Pavilion"] = true, Pavilion = true }, 0, nil, 2)
+	eq(Kitchen.ride(cfg, "Park"), nil, "no ride to the park's floor")
+	local t = Kitchen.order(k, { owner = "pl", key = "Pavilion_1", zone = "Pavilion", floor = "Park",
+		place = "Pavilion", seat = "Cushion1", isPlayer = true, items = { Drink = 1, Stew = 1 } }, 0)
+	eq(#t, 1, "one ticket, the pavilion bar's")
+	local bar = t[1]
+	eq(bar.lane, "Bar:Pavilion")
+	eq(bar.zone, "Bar:Pavilion")
+	eq(bar.floor, "Park")
+	eq(bar.lift, false, "no lift stage")
+	eq(bar.rideAlong, nil, "no ride")
+	Staff.update(cart, q, 0, CFG)
+	eq(cart.job, nil, "the cart's bartender takes none of it")
+	local delivered = drive(k, q, w, 0, 200)
+	eq(#delivered, 1)
+	eq(delivered[1].lane, "Bar:Pavilion")
+	eq(delivered[1].seat, "Cushion1")
+	eq(delivered[1].times.loaded, nil, "never loaded into the service car")
+	eq(w.pass.state, "AtPost", "the pass stayed idle")
+	eq(w.main.state, "AtPost", "the servers stayed idle")
+	eq(w.lower.state, "AtPost", "the servers stayed idle")
+end)
+
 -- ---------------------------------------------------------------- moving a place (brief 22 item 38)
 test("split: the drinks of a fast ticket become their own ticket and batch at the pass; the banchan stay", function()
 	local k, q = crew()

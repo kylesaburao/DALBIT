@@ -45,6 +45,7 @@ local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
 local LifeBodies = require(DalbitNpcs.LifeBodies) :: any
 local TrayCarry = require(DalbitNpcs.TrayCarry) :: any
 local TicketGroups = require("./TicketGroups")
+local StaffSites = require("./StaffSites")
 
 local Kit, Machine, Service, Staff, HouseRules, Kitchen, FoodBus =
 	D.Kit, D.Machine, D.Service, D.Staff, D.HouseRules, D.Kitchen, D.FoodBus
@@ -194,8 +195,13 @@ end
 -- a player's ticket going to another table (FoodBus.move, brief 22 item 38): `classes` of it split off first (all of it
 -- when nil), then re-keyed to the seat's table as an order there would be (Food.orderAt), its Carry's walk to that
 -- table; a server already walking the tray turns for the new table. The moved ticket, or nil when it stays (none of
--- those classes, or a plated tray for another floor)
+-- those classes, a plated tray for another floor, or a bar ticket its bartender could not carry there: off its floor or
+-- site, or into another bar's lane, StaffSites.barMove; so nothing moves between the park and the restaurant)
 local function move(t: any, classes: { string }?, key: any, seat: any, specPlace: any): any
+	local g, area, floor, rides, place = Food.orderAt(seat, specPlace)
+	if t.lane ~= Food.FOOD.Zone and not StaffSites.barMove(t.floor, t.lane, floor, Kitchen.lane(Food.FOOD, place)) then
+		return nil
+	end
 	local now = os.clock()
 	local moving = if classes then Kitchen.split(S.kitchen, t, classes, now) else t
 	if not moving then
@@ -204,7 +210,6 @@ local function move(t: any, classes: { string }?, key: any, seat: any, specPlace
 	if moving ~= t then
 		S.ticketGroup[moving.id] = S.ticketGroup[t.id]
 	end
-	local g, area, floor, rides, place = Food.orderAt(seat, specPlace)
 	local zone = area or Kitchen.lane(Food.FOOD, place) or (rides and Food.FOOD.RideZone)
 	if
 		not zone

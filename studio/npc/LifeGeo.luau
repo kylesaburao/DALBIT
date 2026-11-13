@@ -1,8 +1,10 @@
 --!strict
 -- The house life's geometry (6b3-L, the Life split): plan coordinates of world points and directions on the Building
 -- (the building frame, Kit.Building) and the world points of plan points, plate boxes, an instance by its dotted path,
--- a standing place snapped onto the floor under it, and the floor a world height is on. Owns nothing: the floor snap
--- reads LifeState.cfg (the house's floor exclusions), so it is called only after LifeSetup.init.
+-- a standing place snapped onto the floor under it, the staff sites (StaffSites: SKY GATE's park, Kit.Npc.ParkSite,
+-- from its page) and the floor or site a world point is on. Owns nothing that changes: the sites are built once at
+-- load, and the floor snap reads LifeState.cfg (the house's floor exclusions), so it is called only after
+-- LifeSetup.init.
 --
 --   LifeGeo.planOf(v) -> x, y, z           -- plan coordinates of a world point on the Building (BuildingFrame.toPlate)
 --   LifeGeo.planVector(v) -> x, y, z       -- plan components of a world direction (BuildingFrame.worldVectorToPlate)
@@ -19,15 +21,25 @@
 --                                          -- it): the Building's floors on Kit.Building, G on the G hall's frame or the
 --                                          -- site's by Kit.Arrival, the Sky Garden on the site's
 --   LifeGeo.floorPoint(p, floor)           -- plan point p on Kit.Lifts floor `floor` (floorWorld), snapped
---   LifeGeo.floorAt(p, levels?) -> string? -- the floor whose world height (Kit.Npc.FloorLevels, or levels: a subset of
---                                          -- it) is nearest world point p's height (HouseRules.floorAt)
+--   LifeGeo.SITES                          -- the staff sites (StaffSites.of), frozen: the park's from its page
+--                                          -- (ServerStorage.DalbitContext's PlaceNames.SkyGateParkPlan) when the place
+--                                          -- has it, else none (warned once at load); a page POST or PICKUP outside its
+--                                          -- BOX is warned
+--   LifeGeo.floorAt(p, levels?) -> string? -- where world point p is: a site's key inside its box (in its frame),
+--                                          -- else the floor whose world height (Kit.Npc.FloorLevels, or levels: a
+--                                          -- subset of it) is nearest p's height (StaffSites.floorAt)
 --   LifeGeo.floorNear(p, band) -> string?  -- floorAt's floor when p's height lies within band of it, else nil
 --                                          -- (HouseRules.floorNear)
--- Kit values: Kit.Building, Kit.Lifts.Floors (their landings, FloorLanding), Kit.Npc.FloorLevels; Plan.AVATAR_H.
+-- Kit values: Kit.Building, Kit.Lifts.Floors (their landings, FloorLanding), Kit.Npc (FloorLevels, ParkSite);
+-- Plan.AVATAR_H.
 -- Mirror of studio/npc/LifeGeo.luau in the project folder.
+local ServerStorage = game:GetService("ServerStorage")
+
 local DalbitNpcs = script.Parent
 local D = require(DalbitNpcs.LifeDeps) :: any
 local S = require(DalbitNpcs.LifeState) :: any
+local M = require("./LifeNames").Module
+local StaffSites = require("./StaffSites")
 
 local Kit, Plan, NpcWalk, HouseRules, BuildingFrame = D.Kit, D.Plan, D.NpcWalk, D.HouseRules, D.BuildingFrame
 local FloorLanding = D.FloorLanding
@@ -36,6 +48,28 @@ local LEVELS = Kit.Npc.FloorLevels
 local LANDINGS: { [string]: any } = {}
 for key in Kit.Lifts.Floors do
 	LANDINGS[key] = FloorLanding.of(Kit, key)
+end
+
+-- the staff sites, once: the park's from its page in the context folder, found by the build's place names (the one name
+-- of them that table can't give is its own)
+type PlaceNamesT = typeof(require(ServerStorage.DalbitBuild.PlaceNames))
+local NAMES = table.freeze({ PlaceNames = "PlaceNames", Module = "ModuleScript" })
+local SITES: { StaffSites.Site } = {}
+do
+	local P = require(ServerStorage:WaitForChild(M.DalbitBuild):WaitForChild(NAMES.PlaceNames)) :: PlaceNamesT
+	local context = ServerStorage:FindFirstChild(P.Context)
+	local module = if context ~= nil then context:FindFirstChild(P.SkyGateParkPlan) else nil
+	if context ~= nil and module ~= nil and module:IsA(NAMES.Module) then
+		local page = require(context:WaitForChild(P.SkyGateParkPlan)) :: StaffSites.Page
+		local site, outside = StaffSites.of(Kit.Npc.ParkSite, page, BuildingFrame)
+		for _, name in outside do
+			warn("LifeGeo: the park page's " .. name .. " lies outside its BOX, so it does not read as the park's site")
+		end
+		table.insert(SITES, site)
+	else
+		warn("LifeGeo: no " .. P.SkyGateParkPlan .. " in ServerStorage." .. P.Context .. ": the park has no staff site")
+	end
+	table.freeze(SITES)
 end
 
 local LifeGeo = {}
@@ -96,9 +130,10 @@ local function floorPoint(p: { number }, floor: string): any
 	return snap(floorWorld(p[1], p[2], floor))
 end
 
--- the floor whose world height is nearest a world point's (each floor's level in its own frame: Kit.Npc.FloorLevels)
+-- where a world point is: a staff site's key inside its box, else the floor whose world height is nearest its height
+-- (each floor's level in its own frame: Kit.Npc.FloorLevels)
 local function floorAt(p: Vector3, levels: { [string]: { z: number } }?): string?
-	return HouseRules.floorAt(p.Y, levels or LEVELS)
+	return StaffSites.floorAt(SITES, p.X, p.Y, p.Z, levels or LEVELS, BuildingFrame)
 end
 
 local function floorNear(p: Vector3, band: number): string?
@@ -116,6 +151,7 @@ LifeGeo.SNAP_ABOVE = SNAP_ABOVE
 LifeGeo.snap = snap
 LifeGeo.floorWorld = floorWorld
 LifeGeo.floorPoint = floorPoint
+LifeGeo.SITES = SITES
 LifeGeo.floorAt = floorAt
 LifeGeo.floorNear = floorNear
 
