@@ -2,11 +2,12 @@
 //! only when the run has the park's plan (`RunInputs::park`, which `page::park_plan::plan` gives only with its switch
 //! `PARK_RUNTIME` on), each with the fingerprint of what it reads, so the towers' elements are keyed by them:
 //!
-//! - the jeongja's tablet place ([`TabletValues`]): its side, place and key from `SkyGardenPlan`'s `PAVILION.tablet`
-//!   (the crate's input for the old garden's plan), its MENU title `Kit.SkyGarden.Name.en` and its inset from the
-//!   table's edge `Kit.Food.Table.TabletInset` (the grills' tablet's). Its place isn't checked against
-//!   `Kit.Food.Menu.Places` here: Kit's reader can't read `Kit.Food.Menu` (`Kit.displaySpacing`'s loop writes into it),
-//!   so the food runtime's own check (`FoodRules.tabletPlace`, which warns and leaves the place out) is its check;
+//! - the jeongja's tablet place ([`TabletValues`]): its side from `SkyGardenPlan`'s `PAVILION.tablet` (the crate's
+//!   input for the old garden's plan), its place and key `Kit.SkyGarden.Place` and `Kit.SkyGarden.Key`, its MENU title
+//!   `Kit.SkyGarden.Name.en` and its inset from the table's edge `Kit.Food.Table.TabletInset` (the grills' tablet's).
+//!   Its place isn't checked against `Kit.Food.Menu.Places` here: Kit's reader can't read `Kit.Food.Menu`
+//!   (`Kit.displaySpacing`'s loop writes into it), so the food runtime's own check (`FoodRules.tabletPlace`, which warns
+//!   and leaves the place out) is its check;
 //! - the painting's spill carriers ([`SpillValues`]): `Kit.Light.SkySpill.Range` and `Kit.Detail.SKY_SPILL_REACH`.
 //!
 //! [`ParkRuntime`] carries them into stage 2 with the spill's points ([`Spill`]): the park plan's nine park-local
@@ -26,15 +27,17 @@ use crate::run::error::{Result, RunError};
 pub const GARDEN_PLAN: &str = "studio/context/SkyGardenPlan.luau";
 /// Its jeongja's table.
 const PAVILION: &str = "PAVILION";
-/// The jeongja's tablet place in it: `side` (a key of `sides`), `place` and `key`.
+/// The jeongja's tablet place in it, and its `side` there (a key of `sides`).
 const TABLET: &str = "tablet";
 const SIDE: &str = "side";
-const PLACE: &str = "place";
-const KEY: &str = "key";
 /// The jeongja's side directions in it, each {x, y} in the garden plan.
 const SIDES: &str = "sides";
 /// `Kit.SkyGarden.Name.en`: the jeongja's MENU title.
 const TITLE: [&str; 3] = ["SkyGarden", "Name", "en"];
+/// `Kit.SkyGarden.Place`: the jeongja's menu place.
+const PLACE: [&str; 2] = ["SkyGarden", "Place"];
+/// `Kit.SkyGarden.Key`: the jeongja's table key.
+const KEY: [&str; 2] = ["SkyGarden", "Key"];
 /// `Kit.Food.Table.TabletInset`: a tablet's foot centre in from its table's edge.
 const INSET: [&str; 3] = ["Food", "Table", "TabletInset"];
 /// `Kit.Light.SkySpill.Range`.
@@ -134,8 +137,8 @@ impl TabletValues {
         let side = text(tablet, SIDE)?;
         Ok(Self {
             side: direction(map(pavilion.get(SIDES), SIDES)?, &side)?,
-            place: text(tablet, PLACE)?,
-            key: text(tablet, KEY)?,
+            place: kit.str(&PLACE)?.to_owned(),
+            key: kit.str(&KEY)?.to_owned(),
             title: kit.str(&TITLE)?.to_owned(),
             inset: kit.number(&INSET)?,
         })
