@@ -29,7 +29,7 @@
 --                                     panel's crossfader's CrossMarkLength, else nil
 --   defaultValue(name) -> number       a knob or fader's value before the state gives one (MixConfig.Defaults)
 -- Rects are relative to the element's own top left, in screen px. ModuleScript at ReplicatedStorage.DalbitMix.MixPanelPieces.
--- Tested by tests/mix_panel_layout.luau.
+-- Tested by tests/mix_panel_layout.luau and tests/mix_panel_knob.luau.
 local MixConfig = require("./MixConfig")
 local MixNames = require("./MixNames")
 local MixPanelClientConfig = require("./MixPanelClientConfig")
