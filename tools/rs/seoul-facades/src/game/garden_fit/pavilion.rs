@@ -8,13 +8,13 @@
 //! - four **lanterns** hung from the ceiling inside the posts, each a cord, two caps and a lit paper body with a
 //!   `GardenLantern` light;
 //! - a **tea set** on the centre block (the tea table, as drawn): a tray, a pot and a cup;
-//! - four **cushions** round the block, each a Seat facing it.
+//! - four **cushions** round the block, each a Seat facing it, named [`TEA_CUSHIONS`] in order.
 //!
 //! Sizes are the Sky Garden's at the park's scale ([`PS`]); the rails collide, the rest is decor.
 
 use geom::Vec3;
 
-use super::{FLAGS, Fit, LANTERN_KIND, SOLID, THIN};
+use super::{FLAGS, Fit, LANTERN_KIND, SOLID, TEA_CUSHIONS, THIN};
 use crate::game::RowFlags;
 use crate::game::layers::DetailLayer;
 use crate::game::park::jeongja::Frame;
@@ -217,16 +217,19 @@ pub fn pavilion(fit: &mut Fit<'_>) -> crate::Result<()> {
     let [side, tall] = CUSHION.map(|v| v * PS);
     let half = (block.hi[0] - block.lo[0]).max(block.hi[2] - block.lo[2]) / 2.0;
     let off = half + CUSHION_GAP * PS + side / 2.0;
-    for out in [Vec3::X, -Vec3::X, Vec3::Z, -Vec3::Z] {
+    for (name, out) in TEA_CUSHIONS.into_iter().zip([Vec3::X, -Vec3::X, Vec3::Z, -Vec3::Z]) {
         let centre = Vec3::new(mid[0], floor + tall / 2.0, mid[2]) + out * off;
         // The sitter faces the table.
-        fit.add(
+        let seat = fit.add(
             host,
             Local::facing(centre, -out, [side, side, tall]),
             fabric.clone(),
             CUSHION_FLAGS,
             DetailLayer::Seat,
         )?;
+        if let Some(i) = seat {
+            fit.parts[i].name = Some(name);
+        }
     }
     fit.mark("G4 jeongja fittings");
     Ok(())
