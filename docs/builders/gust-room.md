@@ -28,26 +28,54 @@ Runs on Opus; fine physical design goes to Fable design subagents, judges are So
 
 ## Worktrees and branches
 
-- `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-gust-room` on `gust-room-design` (off origin/main f857a47d4): the
-  design note, its artifact source and this file; docs-only, lands through `tools/land.sh`.
+All under `/Users/kyle/Documents/MOONLIGHT/`:
+- `k-bbq-roblox-gust-room` on `gust-room-design`: the design note and page
+  (`docs/detail-notes/66/gust-room-design.md`, `gust-room.html`) and this file. Docs only; lands through `tools/land.sh`.
+- `k-bbq-roblox-gust-room-build` on `gust-room-build`: **the integration branch**, 31cbea435, branched from a26fee624
+  and not rebased since. It merges the skeleton (2beabb436) and four packages:
+  - shell 75394f668 (`-shell`);
+  - cladding b66f77478 (`-clad`);
+  - steps 6246e0631 (`-steps`);
+  - corridor ends 164770f14 (`-ends`, the 12-clear version on top of ac094db48).
+  The package worktrees `k-bbq-roblox-gust-room-{clad,shell,steps,ends}` are folded in and can be removed once it lands.
+- `k-bbq-roblox-gust-room-xupdraft` (`gust-room-xupdraft`): gust-sky's UpdraftRules corridor-end cut, uncommitted, as
+  the patch `<scratchpad>/gust-room-xupdraft.patch`. gust-sky approved it, and it stacks F6 (the portal edges'
+  retirement) on top for the walls turn. It reads `Kit.Room`, so it lands with or after the build.
+- `k-bbq-roblox-gust-room-xjunction` (`gust-room-xjunction`): b6's Junction keep-out growth for the steps, uncommitted,
+  for b6's review. Its implementer was still running at this note; dir1 routes the diff to b6.
 
 ## Live
 
-Nothing of this area is live yet.
+Nothing of this area's build is live. The design is on main: the note, the page and this file.
 
 ## In flight
 
-- **The final design waits for the user's yes:** https://claude.ai/artifact/TZoY6q1SWzLpwyCWxnZL5T (version 2), source
-  `docs/detail-notes/66/gust-room.html` and the note `gust-room-design.md` (709afcbc9, after three Sonnet judge rounds).
-  Net +861 parts (1,413 added, 552 removed); the Building goes from 55,964 to 56,825. The direction was accepted at the
-  draft (21.16 to 21.19). Nothing is built before the final yes. The build then follows note section 9's order.
-- **Seam agreed with gust-hall** (note section 12; gust-hall's `docs/detail-notes/66/hall-park.md` section 1):
-  - bridges at both ends at plate x 187.5 to 199.5, deck 2,030.8 to 2,032.0, starting 2.0 off the plate;
-  - gust-room builds the 2.0 deck pieces (a TowerSteel frame with TowerOak boards) and the balustrade returns;
-  - steps 20 out on the west face and the north face west of x 144, with gust-hall's floor at 2,001.1 meeting the
-    risers;
-  - the lift and stair tower at plate x 166.5 to 187.5, y 242 to 263;
-  - the nearest columns are 24.84 and 26.9 past the risers.
+- **The spec:** the user accepted the design (brief 66 21.23, "Accept, build it", "5 tiers, 2 high"), at
+  https://claude.ai/artifact/TZoY6q1SWzLpwyCWxnZL5T. Two later changes are in the note and the page's DATA:
+  - **Section 13, the joins audit** under rules.md "Designed joins and grafts" (21.28). It adds cheeks, corners, a
+    backing and quoins, runs the frame caps full height, and makes the corridor ends take the bridge's sections. dir1
+    ruled these the rule's required resolution; the user needn't approve them separately.
+  - **Section 14, the 12-clear opening** (dir1's ruling from 21.19 and the 12 primary-route standard).
+    `Kit.Room.GateClear` = Plan.CLEAR_PRIMARY; `Kit.Room.Gate` 187.1..199.1, its east face at the post standing on the
+    wing's end mullion; `GateRail` 0.4; posts 186.7..187.1 and 199.1..199.7; deck and bridge 186.7..199.5; guard lines
+    186.9 and 199.3; `LeanRailEnd` 186.85. gust-hall agreed every number and quotes the same Kit names.
+- **The build** (note section 9's order):
+  - Rows: Structure 387, Envelope 336, Room 884, Room/Steps 534, Portal 820, Portal/Garden 848. The net is +882
+    against the spec's 55,964 base. The mock's own base is 55,954; reconcile the two at the integration count.
+  - The mock joints and coplanar check was 0 and 0 on shell, cladding and ends; the steps implementer saw 0 and 0 on
+    its trial merge.
+  - Seats: the mock's 678 becomes 870 (+192 pads, players only; no NPC group covers Room).
+  - Each package alone fails coplanar only against what the shell removes, so they land together.
+- **Next:**
+  1. When dir1 says turn A is live, rebase `gust-room-build` on main and send dir1 the sha for the folder recheck
+     (437c09ff6 to 22d16813a was clean).
+  2. On the rebased tip, run joints_mock_test, mock_snapshot (Slice SAME) and build_mock_test once, and fix the
+     Facade comments on `lowerLines` and `noFins`, which still describe fins.
+  3. Take TestPlace (port 34874, the Building only; dir-1 moves the checkout) for a sibling build. That covers the
+     route gate at `Kit.Npc.AgentRadius` in Play (answer 24) and the part count.
+  4. The MOONLIGHT turn, possibly shared with sky-rain's mask and turn B if all are proven together (dir1). The
+     expected diff lists every studio/build and studio/context commit since building.sums' last live build, turn A's
+     included. The gate runs once through land.sh at the turn.
 
 ## The user's answers that bind the design (brief 66, "The hall, park and walls interview")
 
@@ -66,15 +94,16 @@ Nothing of this area is live yet.
 
 ## Open items
 
-- The final yes. One open question is on the page: the seat height (tiers 2 high; recommended: keep; the
-  alternative is eight tiers of 1.25 by 2.5, 267 more parts).
-- **gust-sky:** retire or split the PortalSouth and PortalNorth updraft edges before the openings go live. It also owns
-  `UpdraftRules.luau`, which reads the uncut `Plan.TELESCOPES` and `Plan.LEAN_RAILS`.
-- **b6:** grow the `Junction` keep-out by the steps.
-- `plans/render_plan.py` and its sheet stay stale at the corridor's ends until its Rust rewrite. The telescope and rail
-  cut goes through `Kit.Room.Gate` on the user's word (21.19).
-- Settled offline (the mock build):
-  - the fins stand 0.327 outside the plate today, 480 parts;
-  - the edge bands are 56 parts;
-  - the lean rails and telescopes are in `Portal/Garden`;
-  - no code moves the fins.
+- **For dir-1's builders:**
+  - gust-sky: F6, the portal updraft edges' retirement, must land with the openings.
+  - b6: the Junction keep-out grows by the steps, `Kit.Room.KeepOut.StepsW` and `StepsN` (x1 144.6, which includes
+    the cheek).
+- **render_plan:** `plans/render_plan.py` and its sheet stay stale at the corridor's ends until its Rust rewrite.
+  The cut goes through `Kit.Room` on the user's word (21.19).
+- **Splits outside this brief:** `Kit.luau` (about 18k lines) and `Build/init.luau` (about 5.6k) are past the split
+  rule.
+- **Checked offline on the mock build:**
+  - The fins stood 0.327 outside the plate and were 480 parts.
+  - The edge bands were 56 parts.
+  - The lean rails and telescopes are in Portal/Garden.
+  - No code moved the fins.
