@@ -132,7 +132,7 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 	local counts = { coat = 0, bar = 0, orders = 0 }
 	local drinks = FrontRules.drinks(ctx.items, F.BarPlace, F.BarClass, F.BarSkip)
 	local plan = (ctx.Plan :: unknown) :: { [string]: unknown }
-	local floorZ = plan.Z_LOWER
+	local floorZ = ctx.Plan.Z_LOWER
 
 	local rack: { coats: FrontCoats.Coats? } = { coats = nil }
 	rack.coats = FrontCoats.new({
