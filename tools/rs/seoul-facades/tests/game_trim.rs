@@ -378,7 +378,7 @@ fn check_detail_rows(t: &Tower, place: &Placement, map: &ElementMap, coplanar: C
     assert_eq!((rows[0].name, rows[0].flags), (Some(NAME), DECOR));
     assert_eq!(rows[0].part.size, Vec3::new(2.0, 2.0, 2.0));
     // The second part's top was in the slab's top's plane: it steps down by its layer's sets.
-    let step = coplanar.set * LAYER.sets() as f64;
+    let step = coplanar.set * LAYER.sets().unwrap() as f64;
     assert_eq!(rows[1].name, None);
     assert!((rows[1].part.size.z - (1.0 - step)).abs() < 1e-9, "{:?}", rows[1].part);
     assert!((rows[1].part.centre.z - (9.5 - step / 2.0)).abs() < 1e-9);

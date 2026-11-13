@@ -9,15 +9,16 @@ use std::path::PathBuf;
 
 /// The environment variable the crate reads with `env!`.
 const CODE_HASH_VAR: &str = "CODE_HASH";
-/// The data files cut from the study, the interface band's rows copied from today's Towers page and the junction's
-/// table cut from b7's accepted artifact (relative to the crate's folder), each hashed under its path.
-const DATA_FILES: [&str; 6] = [
+/// The data files cut from the study, the interface band's rows copied from today's Towers page, the junction's
+/// table cut from b7's accepted artifact and the hall's cut from gust-hall's (relative to the crate's folder), each hashed under its path.
+const DATA_FILES: [&str; 7] = [
     "data/park.json",
     "data/ceil.rle",
     "data/site.json",
     "data/spec.sha256",
     "data/interface_rows.json",
     "data/junction_pieces.json",
+    "data/hall_pieces.json",
 ];
 
 fn main() -> Result<(), Box<dyn Error>> {

@@ -27,8 +27,9 @@
 //! [`frame::solid`], its class's finish, layer and flags), the Seats on the built benches and cushions, the built
 //! planting kinds' parts, each asserted clear of its keep-outs ([`keep::clear`]), and the lights whose hosts are built.
 //! The parts are placed once by their layers, in the hall's own ranking ([`classes::RANKING`]), against every row made
-//! before the package and one another, standing on the slab and the ground's tops ([`seats_of`],
-//! `game::layers::place_ranked`); nothing moves twice.
+//! before the package and one another, standing on the slab and the ground's tops ([`seats_of`]), each planting part
+//! joined to the one it stands on, so a step of either face moves both (`game::layers::place_joined`); nothing moves
+//! twice.
 //!
 //! **Elements:** each key is its own `Kind::Detail` element of GUST's (the junction's kind), so one key's fingerprint
 //! changes alone: `b` the group's ([`group_b`], in the hall's range of GUST's Detail `b`, `names::DETAIL_B`), `f` the
@@ -314,7 +315,12 @@ pub fn hall(inputs: &HallInputs<'_>) -> Result<GameOut> {
         return Ok(GameOut::default());
     };
     let tag = glow.tag();
-    let tower = (inputs.element_of)(&tag).tower;
+    hall_of((inputs.element_of)(&tag).tower, tag, inputs)
+}
+
+/// [`hall`] on `tower`, its rows tagged `tag`, once the switch and the warm prism are read: its parts and lights,
+/// placed, then the rest of its fine detail.
+fn hall_of(tower: TowerKey, tag: PieceTag, inputs: &HallInputs<'_>) -> Result<GameOut> {
     let t = table::table()?;
     let (mut parts, lights) = parts_and_lights(t, inputs.place, tower, tag, inputs.seat_t, inputs.coplanar)?;
     let detail = detail::detail_parts(t, inputs.place, tower, &inputs.detail, inputs.coplanar)?;
@@ -357,8 +363,27 @@ pub fn seats_of(t: &HallTable, place: &Placement) -> Result<Vec<Seat>> {
         .collect()
 }
 
+/// The part each planting part stands on, as `game::layers::place_joined` reads it: the first part before it of its
+/// own placement whose face its face butts (`game::layers::butts`: a lens's or a shrub's cap on its disc), so a
+/// planting body stays one body through its placing; none for any other part.
+fn stands_on(parts: &[HallPart], tol: f64) -> Vec<Option<usize>> {
+    parts
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            let Source::Plant(row, _) = p.source else {
+                return None;
+            };
+            parts[..i].iter().position(|q| {
+                matches!(q.source, Source::Plant(r, _) if r == row) && layers::butts(&p.solid, &q.solid, tol)
+            })
+        })
+        .collect()
+}
+
 /// The parts as game rows in their elements, placed against the inputs' fixed rows and one another by their layers in
-/// the hall's ranking ([`classes::RANKING`]), standing on its floors ([`seats_of`]), then checked against the part
+/// the hall's ranking ([`classes::RANKING`]), standing on its floors ([`seats_of`]), each planting part joined to the
+/// part it stands on ([`stands_on`]), then checked against the part
 /// limits of GUST's interior fit-out (`PartRow::of_min` at `Kit.Detail.COPLANAR_SET`, the inputs' set): the
 /// accepted design draws the floor, courses and bed edges 0.1 thick, under the study's thinnest part.
 fn rows(parts: Vec<HallPart>, tag: PieceTag, inputs: &HallInputs<'_>) -> Result<GameOut> {
@@ -380,7 +405,17 @@ fn rows(parts: Vec<HallPart>, tag: PieceTag, inputs: &HallInputs<'_>) -> Result<
     let seats = seats_of(t, inputs.place)?;
     let names = lift::names(t, inputs.coplanar.tol)?;
     let (v, min) = (inputs.coplanar, inputs.coplanar.set);
-    layers::place_ranked(&mut placed, &layers, inputs.fixed, v, &seats, &classes::RANKING, min)?;
+    let joints = stands_on(&parts, v.tol);
+    layers::place_joined(
+        &mut placed,
+        &layers,
+        inputs.fixed,
+        v,
+        &seats,
+        &classes::RANKING,
+        min,
+        &joints,
+    )?;
     for (stepped, part) in placed.iter().zip(&parts) {
         out.rows.entry(stepped.element).or_default().push(GameRow {
             part: PartRow::of_min(&stepped.solid, &stepped.finish, stepped.tag, inputs.coplanar.set)?,

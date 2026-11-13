@@ -10,8 +10,8 @@
 //!   (`lower::set_back`, whose count follows the chain of finishes in a plane and has no bound in the code), so
 //!   behind the shared plane other fixed faces can stand, a set or more back. [`place`] reads them where they are:
 //!   every different-finish fixed face that overlaps the part's face moved straight back, by the set-wide slots its
-//!   plane lies in. The stack is those slots from the shared plane back, as far as they keep within the table's
-//!   length ([`DetailLayer::TOP`]) of one another; its last slot is `m`.
+//!   plane lies in. The stack is those slots from the shared plane back, as far as they keep within the ranking's
+//!   length ([`DetailLayer::TOP`] by default, below) of one another; its last slot is `m`.
 //! - **The step.** The face steps `m` plus its layer's number of sets. No fixed face of a different finish lies in
 //!   the `TOP` slots past `m`, so no layer's face lands in one, and two detail faces that leave one stack land in
 //!   their own layers' slots.
@@ -29,9 +29,29 @@
 //! is: a lawn's underside with another part's foot on it (`checks::coplanar::buried`). A detail part that is a wedge
 //! is an error ([`LAYER_WEDGE`]): its sloped face has no axis to step along, and no package makes one.
 //!
-//! **A declared seat** ([`Seat`], [`place_seated`]; `docs/ops/rules.md` "Construction architecture" point 3): a package
-//! may declare the plane its parts stand on, a floor's top. A part's face that lies in that plane and faces into it is
-//! on the floor, hidden, so it neither steps nor counts in the assertion. [`place`] declares none.
+//! **Declared seats** ([`Seat`], [`place_seated`]; `docs/ops/rules.md` "Construction architecture" point 3): a package
+//! may declare the planes its parts stand on, a slab's top and a floor's on it. A part's face that lies in one of them
+//! and faces into it is on that floor, hidden, so it neither steps nor counts in the assertion. [`place`] declares
+//! none.
+//!
+//! **A placing's own ranking** ([`place_ranked`]). Why: the step is a whole number of sets, the layer's number, so the
+//! later a class stands in one long table the further its faces step; the hall's classes (brief 66, gust-hall's
+//! design), appended after the facade's, would step 27 sets and more (over half a stud), deeper than a lawn, a course
+//! or the hall floor is thick. A layer's number only has to order the classes that meet in one placing, and the classes
+//! of different packages never do: each package is placed against the earlier packages' rows as fixed rows, which the
+//! stack reads where they stand. So a caller may pass its own ranking, an ordered list of the layers it places: a face
+//! steps its layer's place there plus one, the stack's window is the list's length (so the guarantee above holds
+//! against the same list), and a part whose layer the list lacks is an error ([`LAYER_UNRANKED`]). The default ranking
+//! is [`DetailLayer::ALL`], with [`DetailLayer::TOP`] its length, so every package that passes none places exactly as
+//! before. The hall's layers are in the one class table but not in the default ranking: the hall ranks them itself.
+//!
+//! **Declared joints** ([`place_joined`]; `docs/ops/rules.md` "Construction architecture" point 3): a caller may say
+//! which part each part stands on, where the two butt face to face in one plane, as a planting's stacked discs do. A
+//! step of either face of such a joint moves the other face with it, by the same distance the same way, so the two
+//! stay butted: when a disc's top steps back from a plane it shares with another finish, the cap standing on it grows
+//! down to the disc's new top, and when the cap's foot steps up, the disc grows up to it. Each part's other faces stay
+//! where its own steps put them. Without joints, as [`place_ranked`] places, a step that moves a face carrying a part
+//! leaves that part behind, floating.
 
 use geom::frame::{Frame, RowAngles};
 use geom::solid::Polyhedron;
@@ -55,6 +75,8 @@ use crate::study::PieceTag;
 
 /// Why [`place`] fails when a detail face still shares a plane with a different finish.
 pub const LAYER_CLASH: &str = "a detail part's face lies in a plane with a different finish after its layer's step";
+/// Why [`place_ranked`] fails on a part whose layer its ranking lacks.
+pub const LAYER_UNRANKED: &str = "a detail part's layer is not in its placing's ranking";
 /// Why [`place`] fails on a detail part that is a wedge (module doc).
 pub const LAYER_WEDGE: &str = "a detail part is a wedge, whose sloped face the layers cannot step";
 /// A box's two ends along an axis, as signs.
@@ -125,10 +147,50 @@ pub enum DetailLayer {
     FacadeNode,
     /// `junction`: a recessed light line: the cove and the ceiling's glow strips.
     FacadeCove,
+    /// `hall`: the hall floor's slabs (`docs/detail-notes/66/hall-park.md` section 9; ranked in the hall's own order).
+    HallFloor,
+    /// `hall`: stone: courses, beds' edges, the pond's rim, island and stones, benches, the tower's stone (`docs/detail-notes/66/hall-park.md` section 9; ranked in the hall's own order).
+    HallCourse,
+    /// `hall`: a lawn, a planted bed or the pond's floor (`docs/detail-notes/66/hall-park.md` section 9; ranked in the hall's own order).
+    HallBed,
+    /// `hall`: the pond's water (`docs/detail-notes/66/hall-park.md` section 9; ranked in the hall's own order).
+    HallWater,
+    /// `hall`: a column's band (`docs/detail-notes/66/hall-park.md` section 9; ranked in the hall's own order).
+    HallColumn,
+    /// `hall`: a column's metal ring (`docs/detail-notes/66/hall-park.md` section 9; ranked in the hall's own order).
+    HallRing,
+    /// `hall`: a deck's steel frame (`docs/detail-notes/66/hall-park.md` section 9; ranked in the hall's own order).
+    HallDeck,
+    /// `hall`: oak boards, treads, landings, the maru and the pyeongsang (`docs/detail-notes/66/hall-park.md` section 9; ranked in the hall's own order).
+    HallBoard,
+    /// `hall`: a hanger rod (`docs/detail-notes/66/hall-park.md` section 9; ranked in the hall's own order).
+    HallRod,
+    /// `hall`: clear glass: a guard pane, the lift shaft's glass and door leaves (`docs/detail-notes/66/hall-park.md` section 9; ranked in the hall's own order).
+    HallGuard,
+    /// `hall`: a guard rail (`docs/detail-notes/66/hall-park.md` section 9; ranked in the hall's own order).
+    HallRail,
+    /// `hall`: steel: the lift's posts, rings and cabs, a sill, jamb, bollard, uplight or lantern cap (`docs/detail-notes/66/hall-park.md` section 9; ranked in the hall's own order).
+    HallFrame,
+    /// `hall`: a lit panel: a cab's ceiling, a lantern, a bollard's lamp (`docs/detail-notes/66/hall-park.md` section 9; ranked in the hall's own order).
+    HallGlow,
+    /// `hall`: an invisible Seat on a bench or a cushion, which is a `Seat` class of its own (ranked in the hall's own
+    /// order).
+    HallSeat,
+    /// `hall`'s detail: an inset joint in the paving, a course or the kerb border (ranked in the hall detail's own
+    /// order, `game::hall::detail::RANKING`).
+    HallJoint,
+    /// `hall`'s detail: a planted bed's edge stone set down to the bed's foot (ranked in the hall detail's own order).
+    HallEdging,
+    /// `hall`'s detail: a steel fixing: a glass guard's shoe, a hanger rod's foot or head plate (ranked in the hall
+    /// detail's own order).
+    HallFixing,
+    /// `hall`'s detail: a stair nosing (ranked in the hall detail's own order).
+    HallNosing,
 }
 
 impl DetailLayer {
-    /// The table: every layer, nearest the shared plane first.
+    /// The default order: every layer but the hall's, nearest the shared plane first. A placing that passes no order
+    /// of its own ([`place_ranked`]) ranks its layers here.
     pub const ALL: [DetailLayer; 26] = [
         DetailLayer::Blind,
         DetailLayer::Silhouette,
@@ -157,24 +219,33 @@ impl DetailLayer {
         DetailLayer::FacadeNode,
         DetailLayer::FacadeCove,
     ];
-    /// The last layer's number: the table's length.
+    /// The last layer's number in the default order: its length.
     pub const TOP: i64 = Self::ALL.len() as i64;
 
-    /// Its number: the sets its face steps past the stack that stands in a shared plane, from 1.
-    pub const fn sets(self) -> i64 {
-        self as i64 + 1
+    /// Its number in the default order ([`Self::ALL`], [`Self::sets_in`]): the sets its face steps past the stack that
+    /// stands in a shared plane, from 1; `None` for a layer the default order lacks (the hall's, which rank themselves).
+    #[must_use]
+    pub fn sets(self) -> Option<i64> {
+        self.sets_in(&Self::ALL)
+    }
+
+    /// Its number in `order`: one past its place there, `None` when `order` lacks it.
+    #[must_use]
+    pub fn sets_in(self, order: &[DetailLayer]) -> Option<i64> {
+        let at = order.iter().position(|l| *l == self)?;
+        i64::try_from(at).ok().map(|at| at + 1)
     }
 }
 
 /// A part as the rule reads it: its solid as `towers.coplanar` reads it (`keep::peers::shaped`: a wedge a wedge, a
 /// Cylinder the box of its length and least cross size, a Ball the cube of its size, any other part its box), its
-/// piece, its finish, and its layer (`None` for a fixed row).
+/// piece, its finish, and its layer's number in the placing's order (`None` for a fixed row).
 #[derive(Clone)]
 struct Read<'a> {
     poly: Polyhedron,
     tag: PieceTag,
     finish: &'a FinishKey,
-    layer: Option<DetailLayer>,
+    layer: Option<i64>,
 }
 
 /// The solid of a part of `shape` with frame `frame` and sizes `size`, as `towers.coplanar` reads it.
@@ -243,12 +314,12 @@ fn degenerate(p: &Placed) -> LowerError {
     }
 }
 
-/// The detail parts as the rule reads them; a wedge is an error (module doc).
-fn read_parts<'a>(parts: &'a [Placed], layers: &[DetailLayer]) -> Result<Vec<Read<'a>>> {
+/// The detail parts as the rule reads them, each with its layer's number `ranks`; a wedge is an error (module doc).
+fn read_parts<'a>(parts: &'a [Placed], ranks: &[i64]) -> Result<Vec<Read<'a>>> {
     parts
         .iter()
-        .zip(layers)
-        .map(|(p, layer)| {
+        .zip(ranks)
+        .map(|(p, rank)| {
             if p.solid.shape == Shape::Wedge {
                 return Err(LowerError::Unmapped {
                     tag: p.tag,
@@ -259,7 +330,7 @@ fn read_parts<'a>(parts: &'a [Placed], layers: &[DetailLayer]) -> Result<Vec<Rea
                 poly: solid_poly(&p.solid).ok_or_else(|| degenerate(p))?,
                 tag: p.tag,
                 finish: &p.finish,
-                layer: Some(*layer),
+                layer: Some(*rank),
             })
         })
         .collect()
@@ -312,30 +383,73 @@ impl Seat {
 /// `fixed` (module doc): every face that shares a plane with a different finish steps back once, past the stack that
 /// stands there, by its layer. No seat is declared.
 pub fn place(parts: &mut [Placed], layers: &[DetailLayer], fixed: &[&PartRow], v: Coplanar) -> Result<()> {
-    place_seated(parts, layers, fixed, v, None)
+    place_seated(parts, layers, fixed, v, &[])
 }
 
-/// [`place`], with the parts standing on `seat`: a part's face in it, facing into it, neither steps nor counts in the
-/// assertion (module doc, "A declared seat").
+/// [`place`], with the parts standing on `seats`: a part's face in any of them, facing into it, neither steps nor counts
+/// in the assertion (module doc, "A declared seat"). The layers are ranked in the default order, [`DetailLayer::ALL`].
 pub fn place_seated(
     parts: &mut [Placed],
     layers: &[DetailLayer],
     fixed: &[&PartRow],
     v: Coplanar,
-    seat: Option<Seat>,
+    seats: &[Seat],
 ) -> Result<()> {
-    let seated = |n: Vec3, offset: f64| seat.is_some_and(|s| s.holds(n, offset, v.tol));
+    place_ranked(parts, layers, fixed, v, seats, &DetailLayer::ALL, MIN_THICKNESS)
+}
+
+/// [`place_seated`], the layers ranked in `ranking` (module doc, "A placing's own ranking"): a face steps its layer's
+/// number there ([`DetailLayer::sets_in`]) past the stack, and the stack's window is the ranking's length. A part whose
+/// layer the ranking lacks is an error ([`LAYER_UNRANKED`]). A step that leaves a part thinner than `min`, the
+/// thinnest part its rows are built with (`PartRow::of_min`), is an error. No joint is declared.
+pub fn place_ranked(
+    parts: &mut [Placed],
+    layers: &[DetailLayer],
+    fixed: &[&PartRow],
+    v: Coplanar,
+    seats: &[Seat],
+    ranking: &[DetailLayer],
+    min: f64,
+) -> Result<()> {
+    place_joined(parts, layers, fixed, v, seats, ranking, min, &[])
+}
+
+/// [`place_ranked`], with each part standing on the part `stands_on` names at its index (none past its end), a
+/// declared joint whose two faces step together (module doc, "Declared joints").
+#[allow(clippy::too_many_arguments)]
+pub fn place_joined(
+    parts: &mut [Placed],
+    layers: &[DetailLayer],
+    fixed: &[&PartRow],
+    v: Coplanar,
+    seats: &[Seat],
+    ranking: &[DetailLayer],
+    min: f64,
+    stands_on: &[Option<usize>],
+) -> Result<()> {
+    let seated = |n: Vec3, offset: f64| seats.iter().any(|s| s.holds(n, offset, v.tol));
     let sliver = sliver_area(v.tol);
+    let top = i64::try_from(ranking.len()).unwrap_or(i64::MAX);
+    let ranks = parts
+        .iter()
+        .zip(layers)
+        .map(|(p, l)| {
+            l.sets_in(ranking).ok_or(LowerError::Unmapped {
+                tag: p.tag,
+                why: LAYER_UNRANKED,
+            })
+        })
+        .collect::<Result<Vec<i64>>>()?;
     let fixed_reads: Vec<Read<'_>> = fixed.iter().filter_map(|r| row(r)).collect();
     // Each face's step, from where every part stands before any moves.
     let mut steps: Vec<(usize, usize, f64, f64)> = Vec::new();
     {
-        let mut reads = read_parts(parts, layers)?;
+        let mut reads = read_parts(parts, &ranks)?;
         let own = reads.len();
         reads.extend(fixed_reads.iter().cloned());
         let grid = index(&reads, v.tol)?;
         for (i, p) in parts.iter().enumerate() {
-            let layer = layers[i];
+            let layer = ranks[i];
             let bounds = reads[i].poly.aabb().map_err(|_| degenerate(p))?;
             let others = near(&grid, &bounds)?;
             for k in 0..p.solid.axes.len() {
@@ -355,8 +469,9 @@ pub fn place_seated(
                             continue;
                         }
                         for fb in o.poly.faces().iter().filter(|fb| fb.normal.dot(n) >= NORMAL_DOT) {
+                            // A face within the tolerance of the part's far face is a contact beyond it, not in its depth.
                             let back = plane - fb.offset;
-                            if back < -v.tol || back > p.solid.size[k] - EPS {
+                            if back < -v.tol || back > p.solid.size[k] - v.tol {
                                 continue;
                             }
                             let Some(moved) = solid_poly(&stepped(&p.solid, k, end, back.max(0.0))) else {
@@ -378,26 +493,28 @@ pub fn place_seated(
                     slots.sort_unstable();
                     let mut stack = 0;
                     for slot in slots {
-                        if slot > stack + DetailLayer::TOP {
+                        if slot > stack + top {
                             break;
                         }
                         stack = stack.max(slot);
                     }
-                    steps.push((i, k, end, (stack + layer.sets()) as f64 * v.set));
+                    steps.push((i, k, end, (stack + layer) as f64 * v.set));
                 }
             }
         }
     }
+    let carried = joined(parts, &steps, stands_on, v.tol);
+    steps.extend(carried);
     for (i, k, end, by) in steps {
         let p = &mut parts[i];
         let left = p.solid.size[k] - by;
-        if left < MIN_THICKNESS && p.solid.size[k] >= MIN_THICKNESS {
+        if left < min && p.solid.size[k] >= min {
             return Err(LowerError::Thin { tag: p.tag, size: left });
         }
         p.solid = stepped(&p.solid, k, end, by);
     }
     // The assertion: no detail face shares a plane with a different finish.
-    let mut reads = read_parts(parts, layers)?;
+    let mut reads = read_parts(parts, &ranks)?;
     let own = reads.len();
     reads.extend(fixed_reads);
     let grid = index(&reads, v.tol)?;
@@ -423,4 +540,206 @@ pub fn place_seated(
         }
     }
     Ok(())
+}
+
+/// The face of `solid` that faces against the outward normal `n` in the plane at `offset` along `n`, within `tol`: its
+/// axis and end.
+fn facing(solid: &Solid, n: Vec3, offset: f64, tol: f64) -> Option<(usize, f64)> {
+    (0..solid.axes.len())
+        .flat_map(|k| ENDS.map(|end| (k, end)))
+        .find(|&(k, end)| {
+            let m = solid.axes[k] * end;
+            m.dot(n) <= -NORMAL_DOT && (m.dot(solid.centre) + solid.size[k] / HALF + offset).abs() <= tol
+        })
+}
+
+/// Whether a face of `a` butts a face of `b`: the two face each other in one plane, within `tol`, and the centre of
+/// `a`'s face lies on `b`'s (as a box reads it), as a cap stands on its disc. A caller reads its joints with it.
+#[must_use]
+pub fn butts(a: &Solid, b: &Solid, tol: f64) -> bool {
+    (0..b.axes.len())
+        .flat_map(|k| ENDS.map(|end| (k, end)))
+        .any(|(k, end)| {
+            let n = b.axes[k] * end;
+            let Some((ka, ea)) = facing(a, n, n.dot(b.centre) + b.size[k] / HALF, tol) else {
+                return false;
+            };
+            let centre = a.centre + a.axes[ka] * (ea * a.size[ka] / HALF) - b.centre;
+            (0..b.axes.len())
+                .filter(|m| *m != k)
+                .all(|m| centre.dot(b.axes[m]).abs() <= b.size[m] / HALF + tol)
+        })
+}
+
+/// The steps a declared joint's faces take with the `steps` of the faces they butt (module doc, "Declared joints"):
+/// for each step of a face of a joint's part, the other part's face butting it in its plane moves the same distance
+/// the same way, out of that part where the step moves into it.
+fn joined(
+    parts: &[Placed],
+    steps: &[(usize, usize, f64, f64)],
+    stands_on: &[Option<usize>],
+    tol: f64,
+) -> Vec<(usize, usize, f64, f64)> {
+    let mut out = Vec::new();
+    for (a, b) in stands_on.iter().enumerate().filter_map(|(a, b)| b.map(|b| (a, b))) {
+        for &(i, k, end, by) in steps.iter().filter(|s| s.0 == a || s.0 == b) {
+            let other = if i == a { b } else { a };
+            let s = &parts[i].solid;
+            let n = s.axes[k] * end;
+            let offset = n.dot(s.centre) + s.size[k] / HALF;
+            if let Some((k2, end2)) = facing(&parts[other].solid, n, offset, tol) {
+                out.push((other, k2, end2, -by));
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    //! Run: `cargo test -p seoul-facades game::layers` (from `tools/rs`).
+    #![allow(clippy::unwrap_used)]
+
+    use seoul_core::facts::tower_key::TowerKey;
+
+    use super::*;
+    use crate::lower::finish::entry_finish;
+    use crate::names::{Builder, ElementId, ElementKind, Helper};
+
+    /// Two floors, plan space (up is plan z), far enough apart that no part of one meets the other's.
+    const FLOORS: [f64; 2] = [0.0, 5.0];
+    /// Two finishes, so the feet sharing a floor's plane share it with a different finish.
+    const FINISHES: [&str; 2] = ["TowerPave", "TowerLawn"];
+
+    fn coplanar() -> Coplanar {
+        let repo = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        Coplanar::read(&kit::Kit::load(&repo).unwrap()).unwrap().0
+    }
+
+    /// A level box from `lo` to `hi`, plan space, of `finish`.
+    fn plan_box(lo: [f64; 3], hi: [f64; 3], finish: &str) -> Placed {
+        Placed {
+            element: ElementId::new(TowerKey::Gust, ElementKind::Detail, 0, 0, 0),
+            solid: Solid {
+                shape: Shape::Box,
+                centre: Vec3::new((lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0, (lo[2] + hi[2]) / 2.0),
+                axes: [Vec3::X, Vec3::Y, Vec3::Z],
+                size: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]],
+            },
+            finish: entry_finish(finish),
+            tag: PieceTag {
+                builder: Builder::Gust,
+                helper: Helper::Inline,
+                site: 0,
+                call: 0,
+            },
+        }
+    }
+
+    /// The floor at height `z`, facing down into it.
+    fn floor_at(z: f64) -> Seat {
+        Seat {
+            normal: Vec3::new(0.0, 0.0, -1.0),
+            offset: -z,
+        }
+    }
+
+    /// On each floor, two parts whose feet share its plane with different finishes, and nothing else.
+    fn parts() -> Vec<Placed> {
+        FLOORS
+            .iter()
+            .enumerate()
+            .flat_map(|(k, &z)| {
+                let x = 10.0 * k as f64;
+                [
+                    plan_box([x, 0.0, z], [x + 4.0, 4.0, z + 1.0], FINISHES[0]),
+                    plan_box([x + 2.0, 1.0, z], [x + 6.0, 3.0, z + 0.5], FINISHES[1]),
+                ]
+            })
+            .collect()
+    }
+
+    /// Catches a placing that reads only its first seat: with both floors declared in one call, no foot steps; with
+    /// only the first, the second floor's later foot steps and the first floor's doesn't.
+    #[test]
+    fn two_seats_in_one_call_hold_both_floors() {
+        let v = coplanar();
+        let layers = [
+            DetailLayer::Blind,
+            DetailLayer::Silhouette,
+            DetailLayer::Blind,
+            DetailLayer::Silhouette,
+        ];
+        let mut both = parts();
+        place_seated(&mut both, &layers, &[], v, &[floor_at(FLOORS[0]), floor_at(FLOORS[1])]).unwrap();
+        assert_eq!(both, parts(), "nothing steps on either floor");
+        let mut first = parts();
+        place_seated(&mut first, &layers, &[], v, &[floor_at(FLOORS[0])]).unwrap();
+        assert_eq!(first[1].solid, parts()[1].solid, "the first floor's foot stays");
+        assert_ne!(first[3].solid, parts()[3].solid, "the second floor's later foot steps");
+    }
+
+    /// Catches a contact on a part's far side counted as a stack in its depth: a part ten sets deep whose top shares a
+    /// plane with one fixed row steps only its own layer when another fixed row's same-facing face lies half a
+    /// tolerance short of its far face (a contact beyond it), and counts that face as a slot two tolerances short.
+    #[test]
+    fn a_contact_at_the_far_face_is_no_slot() {
+        let v = coplanar();
+        let deep = 10.0 * v.set;
+        let part = || plan_box([0.0, 0.0, 0.0], [4.0, 4.0, deep], FINISHES[0]);
+        // The fixed rows reach a stud down past the part, thick enough to be parts themselves.
+        let shared = plan_box([1.0, 1.0, deep - 1.0], [3.0, 3.0, deep], FINISHES[1]);
+        let behind = |back: f64| plan_box([1.0, 1.0, -1.0], [3.0, 3.0, deep - back], FINISHES[1]);
+        let rows = |b: &Placed| [&shared, b].map(|p| PartRow::of(&p.solid, &p.finish, p.tag).unwrap());
+        let layer = DetailLayer::Blind;
+        let contact = rows(&behind(deep - v.tol / 2.0));
+        let mut parts = [part()];
+        place_seated(&mut parts, &[layer], &[&contact[0], &contact[1]], v, &[]).unwrap();
+        let step = layer.sets().unwrap() as f64 * v.set;
+        assert!(
+            (parts[0].solid.size[2] - (deep - step)).abs() < EPS,
+            "{:?}",
+            parts[0].solid
+        );
+        let inside = rows(&behind(deep - 2.0 * v.tol));
+        let mut parts = [part()];
+        let err = place_seated(&mut parts, &[layer], &[&inside[0], &inside[1]], v, &[]).unwrap_err();
+        assert!(matches!(err, LowerError::Thin { .. }), "{err:?}");
+    }
+
+    /// Catches a joint left behind by its bearer's step: a cap standing on a disc of its own finish, where a fixed row
+    /// of another finish shares the disc's top plane beside the cap. Without the joint the disc's top steps back and
+    /// the cap stays, a gap between; with it the cap's foot moves down with the disc's top, its own top where it was.
+    #[test]
+    fn a_declared_joint_steps_with_its_bearer() {
+        let v = coplanar();
+        let (disc, cap) = (
+            plan_box([0.0, 0.0, 0.0], [4.0, 4.0, 1.0], FINISHES[0]),
+            plan_box([1.0, 1.0, 1.0], [3.0, 3.0, 2.0], FINISHES[0]),
+        );
+        let beside = plan_box([3.5, 1.0, 0.5], [6.0, 3.0, 1.0], FINISHES[1]);
+        let fixed = PartRow::of(&beside.solid, &beside.finish, beside.tag).unwrap();
+        let layers = [DetailLayer::Blind, DetailLayer::Blind];
+        let top = |p: &Placed| p.solid.centre.z + p.solid.size[2] / HALF;
+        let foot = |p: &Placed| p.solid.centre.z - p.solid.size[2] / HALF;
+        let mut apart = [disc.clone(), cap.clone()];
+        place_seated(&mut apart, &layers, &[&fixed], v, &[]).unwrap();
+        assert!(foot(&apart[1]) - top(&apart[0]) > v.tol, "without the joint, a gap");
+        let mut joined = [disc, cap];
+        let all = DetailLayer::ALL;
+        place_joined(
+            &mut joined,
+            &layers,
+            &[&fixed],
+            v,
+            &[],
+            &all,
+            MIN_THICKNESS,
+            &[None, Some(0)],
+        )
+        .unwrap();
+        assert!(top(&joined[0]) < 1.0 - v.tol, "the disc's top steps");
+        assert!((foot(&joined[1]) - top(&joined[0])).abs() < EPS, "the cap stands on it");
+        assert!((top(&joined[1]) - 2.0).abs() < EPS, "the cap's top stays");
+    }
 }
