@@ -120,6 +120,9 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      failure goes to the section whose files fail. No throwaway regenerations or comparison worktrees unless a diff is
      the question being asked. rave.sh runs only on that final train, and nobody else reruns it. It never blocks the
      MOONLIGHT turn (the user, 2026-11-03, brief 42 answer 147): a later failure becomes a post-delivery fix.
+  7. **Owner review runs alongside the checks** (the user, 2026-11-13). A fix in another owner's files goes to that
+     owner as soon as its diff and expected output are known, and the owner reads it once while the checks run, never
+     after them. It lands when both pass; a later round only for a FAIL or a change to the diff.
      The same holds outside a delivery (the user, 2026-11-09: "I don't want to wait another 2 hours because of repeated
      test runs over and over again"): while iterating, run only the suites for the files touched; a failed check is
      fixed and only that check reruns; at most one Play per delivery, with no repeat Plays or re-measurements once a
