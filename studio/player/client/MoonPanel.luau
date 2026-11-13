@@ -372,6 +372,7 @@ local function makeBody(
 	look.padTwo(body, look.panelPad, true)
 	local cues = clear(GUI.BodyCues, UDim2.fromScale(1, 1), Enum.AutomaticSize.None)
 	cues.ZIndex = OVER_BODY
+	cues.Interactable = false -- the body under it keeps every press and scroll
 	cues.Parent = lane
 	local fadeBox = clear(GUI.BodyFade, UDim2.fromScale(1, 1), Enum.AutomaticSize.None)
 	fadeBox.Visible = false
