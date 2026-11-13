@@ -223,6 +223,10 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
 
 ## Building in the place
 
+**A build doesn't wait on a player-safety mechanism** (the user, 2026-11-13: "we shouldn't be holding back the actual
+physical build on the player safety mechanism"): a building turn ships with a catch, carry or respawn mechanism as it
+stands once the build itself is proven; the mechanism's open fixes follow in their own turn.
+
 **An accepted design artifact is the spec** (the user, 2026-11-11: "Enforce the rule that once the design artifact is
 accepted, the game build MUST match it. I am approving what I see in the artifact, not an approximation by a builder").
 - When the user accepts a design shown in an artifact (a 3D study, a render, a drawing), its source is committed beside
