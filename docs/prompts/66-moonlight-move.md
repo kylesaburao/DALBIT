@@ -105,3 +105,13 @@ plate and world, not about 25):
     across the walk, with the 달빛 MOONLIGHT sign (20 by 4) on the wall behind it.
 17. **The hall's sign metal** (the user, 2026-11-12): "GUST titanium, MOONLIGHT brass": 바람 GUST in GUST's titanium
     accent (TowerAccentMetalGust); 달빛 MOONLIGHT on the concierge wall in the house's own brass, as its brand mark.
+18. **Priority** (the user, 2026-11-12, evening): "I want to prioritize getting the MOONLIGHT 15x floors into the Gust
+    tower first, then the Gust lobby can follow up". Then, asked:
+    - **The ground hall:** "Arrival only": turn 3 brings only the spawn, the elevator hall and the six lifts' landing
+      inside GUST's otherwise empty ground hall; gust-lobby's fit-out (about 92,400 parts) follows in a later turn.
+    - **The Sky Garden:** "Floors don't wait": if the floors are ready first they move, and the garden's lift stop closes
+      until brief 67's move lands in its own turn.
+    - **The facade:** "Full facade with it": turn 3 waits for b7's near-view facade design, the user's acceptance and b6's
+      build of it.
+    The critical path is therefore: gust-sky's step 1b and G arrival, b7's facade design, b6's step 4 with the facade,
+    step 3's test-place look, turn 3.
