@@ -9732,9 +9732,12 @@ assert(Kit.DjScreens.Top < 1, "Kit.DjScreens.Top: a pulse may not fill the meter
 Kit.ClubLife.GuestSet.RailKey = Kit.ClubLife.Venue .. ":Rail:"
 
 -- The Sky Garden: its Korean and English names (the user's round 2: place names; the English is the jeongja tablet
--- place's MENU title, held to WhereNameMax below)
+-- place's MENU title, held to WhereNameMax below), and its pavilion's (the jeongja's) tablet place, as Kit.Cart's: Place,
+-- its menu place (Kit.Food.Menu.Places), and Key, the place's table key
 Kit.SkyGarden = table.freeze({
 	Name = table.freeze({ ko = "하늘정원", en = "SKY GARDEN" }),
+	Place = "Jeongja",
+	Key = "Jeongja_1",
 })
 
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
