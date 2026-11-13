@@ -10,7 +10,8 @@
 //! - **Trees** ([`trees`]): each `tree()` tree gains two limbs and two spur lobes inside its blob
 //!   (`shapes::tree_extras`); on GUST and NEEDLE it gains a soil ring at its foot, and on GUST's planted steps
 //!   (`plantTerrace`'s trees) an understorey shrub of three stacked discs under its canopy, a third of them azaleas
-//!   as the park's are.
+//!   as the park's are, standing on the step's top: its foot's plane is a declared floor of the package
+//!   (`Fit::floor`), so it stays on the step whatever else stands there.
 
 use geom::Vec3;
 use seoul_core::facts::tower_key::TowerKey;
@@ -201,7 +202,6 @@ fn pine_moss(fit: &mut Fit<'_>, all: &[Plant], boxes: &[ParkBox]) -> Result<()> 
 fn trees(fit: &mut Fit<'_>, all: &[Plant]) -> Result<()> {
     let tower = fit.inputs.place.tower;
     let rings = matches!(tower, TowerKey::Gust | TowerKey::Needle);
-    let shrubs = tower == TowerKey::Gust;
     let soil = fit.finish(Mat::Trunk);
     let mut rng = Lcg(SHRUB_SEED);
     let mut shrub = 0;
@@ -211,12 +211,12 @@ fn trees(fit: &mut Fit<'_>, all: &[Plant]) -> Result<()> {
                 piece(fit, &p)?;
             }
             let a = mass.semi.x;
-            let foot = mass.centre - Vec3::Y * (TREE_FOOT * a);
+            let foot = tree_foot(mass);
             if rings {
                 let ring = soil_ring(foot, a);
                 fit.add(mass.tag, ring, soil.clone(), FLAGS, DetailLayer::Planting)?;
             }
-            if shrubs && mass.tag.helper == Helper::PlantTerrace {
+            if shrubbed(tower, mass) {
                 let mat = if shrub % SHRUB_FLOWERS == 0 {
                     Mat::Azalea
                 } else {
@@ -230,8 +230,20 @@ fn trees(fit: &mut Fit<'_>, all: &[Plant]) -> Result<()> {
     Ok(())
 }
 
-/// One understorey shrub of `mat` under the tree `mass`, `turn` radians round its trunk from the study's x.
+/// Whether the tree `mass` on `tower` gains an understorey shrub: a tree of GUST's planted steps (`plantTerrace`'s).
+pub(crate) fn shrubbed(tower: TowerKey, mass: &Mass) -> bool {
+    tower == TowerKey::Gust && mass.tag.helper == Helper::PlantTerrace
+}
+
+/// The foot of the tree `mass`, study space: where the study's `tree()` stands it, and its soil ring and shrub with it.
+pub(crate) fn tree_foot(mass: &Mass) -> Vec3 {
+    mass.centre - Vec3::Y * (TREE_FOOT * mass.semi.x)
+}
+
+/// One understorey shrub of `mat` under the tree `mass`, `turn` radians round its trunk from the study's x, standing on
+/// the floor at its tree's foot `foot`, which it declares.
 fn understorey(fit: &mut Fit<'_>, mass: &Mass, foot: Vec3, turn: f64, mat: Mat) -> Result<()> {
+    fit.floor(foot.y);
     let finish = fit.finish(mat);
     let layer = if mat == Mat::Azalea {
         DetailLayer::Bloom

@@ -16,7 +16,9 @@
 //!   rings and chamfer lines the show plays.
 //! - **Placed by layer against what stands:** its parts are placed once against [`DetailInputs::fixed`] (the lowered
 //!   rows, the earlier game packages' and the glazing's, which never move) and one another by each part's
-//!   [`DetailLayer`] (`game::layers`), in [`detail_rows`].
+//!   [`DetailLayer`] (`game::layers`), in [`detail_rows_seated`], standing on the floors its plants stand on
+//!   ([`Fit::floor`]: GUST's planted steps' tops under the understorey shrubs): a face lying in one of them, facing
+//!   down into it, is on that floor and never steps.
 //! - **Keep-outs first:** a part whose centre a stop's reserved volume holds ([`DetailInputs::stops`]), or that comes
 //!   near a row the show plays (`game::played`), is not made, and its item counts it ([`Tally::kept_out`]). A part
 //!   whose host piece is no piece of the tower, or whose host's rows are missing, is an error ([`NO_HOST`]), never a
@@ -45,21 +47,24 @@ use seoul_core::rows::names::LIGHT_KIT;
 use spatial::{Grid3, SpatialError};
 
 use super::ceiling::finish as finish_of_key;
-use super::elements::{Kind, Slot};
-use super::layers::DetailLayer;
+use super::elements::{ElementMap, Kind, Slot};
+use super::layers::{DetailLayer, Seat};
 use super::park::solids::Local;
 use super::park::{DECOR, WALK_FLAGS, seats::SEAT_FINISH};
+use super::planting::plants::{Mass, PlantKind, plants as all_plants};
 use super::played::Played;
 use super::strips::Keep;
-use super::{DetailInputs, DetailKind, DetailPart, GameLight, GameOut, RowFlags, detail_rows};
+use super::{DetailInputs, DetailKind, DetailPart, GameLight, GameOut, RowFlags, detail_rows_seated};
 use crate::Result;
 use crate::keep::column::INDEX_CELL;
 use crate::lower::LowerError;
+use crate::lower::Placement;
 use crate::lower::finish::finish as finish_of_mat;
+use crate::lower::limits::EPS;
 use crate::lower::row::PartRow;
 use crate::lower::solid::Solid;
 use crate::names::{ElementId, Mat};
-use crate::study::PieceTag;
+use crate::study::{PieceTag, Tower};
 
 /// The package's kind: the element kind its rows go in.
 pub const KIND: DetailKind = DetailKind::GardenFit;
@@ -144,6 +149,8 @@ pub struct Fit<'a> {
     pub lamps: Vec<Lamp>,
     /// The items made so far, each with the parts made and the parts kept out up to its end ([`Fit::mark`]).
     pub marks: Vec<(&'static str, usize, usize)>,
+    /// The floors the parts stand on, each once ([`Fit::floor`]).
+    pub floors: Vec<Seat>,
     /// The parts kept out so far (a stop's volume, the show's rows).
     kept_out: usize,
     /// The fixed rows by their source, the first of each.
@@ -171,6 +178,7 @@ impl<'a> Fit<'a> {
             parts: Vec::new(),
             lamps: Vec::new(),
             marks: Vec::new(),
+            floors: Vec::new(),
             kept_out: 0,
             rows,
             played: Played::of(inputs),
@@ -264,10 +272,65 @@ impl<'a> Fit<'a> {
         self.marks.push((label, self.parts.len(), self.kept_out));
     }
 
+    /// Declares the level floor at study height `y` as one the parts stand on (`game::layers::Seat`): its plane in plan
+    /// space, facing down into it, once however many parts stand there.
+    pub fn floor(&mut self, y: f64) {
+        add_floor(&mut self.floors, floor_at(self.inputs.place, y));
+    }
+
     /// Hangs a light of `kind` on part `part`, on its `face` ("" none).
     pub fn light(&mut self, part: usize, kind: &'static str, face: &'static str) {
         self.lamps.push(Lamp { part, kind, face });
     }
+}
+
+/// Down, the study's frame.
+const DOWN: [f64; 3] = [0.0, -1.0, 0.0];
+
+/// The level floor at study height `y` of a tower placed by `place`, as a declared seat (`game::layers::Seat`): its
+/// plane in plan space, facing down into it.
+fn floor_at(place: &Placement, y: f64) -> Seat {
+    let normal = place.vector(DOWN);
+    Seat {
+        normal,
+        offset: normal.dot(place.point([0.0, y, 0.0])),
+    }
+}
+
+/// Adds `seat` to `floors` unless one of them is its plane already.
+fn add_floor(floors: &mut Vec<Seat>, seat: Seat) {
+    let same = |s: &Seat| s.normal == seat.normal && (s.offset - seat.offset).abs() <= EPS;
+    if !floors.iter().any(same) {
+        floors.push(seat);
+    }
+}
+
+/// Every element of the package's kind on `t` placed by `place` that holds a tree's detail, each standing on the
+/// floors its shrubs stand on ([`Fit::floor`]: the feet of the trees [`plants::shrubbed`] names): the seats
+/// `towers.coplanar` reads (`checks::coplanar::coplanar_seated`), as the junction's and the hall's. None on a tower with
+/// no shrub.
+pub fn seats(t: &Tower, place: &Placement) -> Result<BTreeMap<ElementId, Vec<Seat>>> {
+    let all = all_plants(t)?;
+    let trees: Vec<&Mass> = all
+        .iter()
+        .filter(|p| p.kind == PlantKind::Tree)
+        .flat_map(|p| &p.masses)
+        .collect();
+    let mut floors = Vec::new();
+    for mass in trees.iter().filter(|m| plants::shrubbed(place.tower, m)) {
+        add_floor(&mut floors, floor_at(place, plants::tree_foot(mass).y));
+    }
+    if floors.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let map = ElementMap::of(place.tower, t, &t.prims)?;
+    trees
+        .iter()
+        .map(|m| {
+            let slot = map.placed(&m.tag).ok_or_else(|| no_host(m.tag))?.slot;
+            Ok((element_of(&slot), floors.clone()))
+        })
+        .collect()
 }
 
 /// The joints' finish key.
@@ -326,7 +389,9 @@ pub fn tally(inputs: &DetailInputs<'_>) -> Result<Vec<Tally>> {
 
 /// The garden detail on the towers' parks and terraces of the inputs' tower as game rows and lights, by element.
 pub fn garden_fit(inputs: &DetailInputs<'_>) -> Result<GameOut> {
-    let Fit { parts, lamps, .. } = collect(inputs)?;
+    let Fit {
+        parts, lamps, floors, ..
+    } = collect(inputs)?;
     // A part's row is its element's next: the parts keep their order within each element.
     let tower = inputs.place.tower;
     let mut next: BTreeMap<[u32; 3], usize> = BTreeMap::new();
@@ -353,7 +418,7 @@ pub fn garden_fit(inputs: &DetailInputs<'_>) -> Result<GameOut> {
         .collect();
     // Every part was made past its keep-outs (`Fit::solid`) and the layers move but never drop one, so each light's
     // part is its element's row at its index.
-    let mut out = detail_rows(KIND, parts, inputs)?;
+    let mut out = detail_rows_seated(KIND, parts, inputs, &floors)?;
     for (id, kind, face, part, tag) in lit {
         let row = out
             .rows
