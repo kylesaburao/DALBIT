@@ -77,6 +77,8 @@ named_enum! {
         DoorLeaf => "door-leaf",
         /// GUST's junction storey prism, lowered hollow: a panel behind each side face, so its sky stop stands inside.
         Hollow => "hollow",
+        /// GUST's junction storey prism under the move, replaced by the junction's glazing (`game::junction`).
+        JunctionGlow => "junction-glow",
     }
 }
 

@@ -80,6 +80,8 @@ pub mod game_object {
     pub const STEPPING_STONE: &str = "SteppingStone";
     /// SKY GATE park's jeongja with round posts and a tiled roof, for the study's posts, roof and finial.
     pub const JEONGJA: &str = "Jeongja";
+    /// The junction storey's glazing under MOONLIGHT's move (`game::junction`), for GUST's warm junction prism.
+    pub const JUNCTION_GLAZING: &str = "JunctionGlazing";
 }
 
 /// The user's questions on the plan (section 13b), by number.

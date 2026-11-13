@@ -3,7 +3,40 @@
 //! building's plate, which becomes the storey's keep-out (`keep::plate`).
 //!
 //! Everything the move changes in the Towers stands behind one switch, [`GLAZING`], off until b6's turn: with it off,
-//! the run is today's.
+//! the run is today's. With it on:
+//!
+//! - the lowering replaces the warm prism (`game::ground::check::is_junction_glow`) by [`GameObject::JunctionGlazing`]
+//!   and lowers no rows for it (`lower::lower_switched`);
+//! - [`junction`] makes the glazing's rows in GUST's junction element ([`JunctionInputs::element_of`] of the warm
+//!   prism's tag, as `game::planting` places its plants), set back against every row made before it, never moving
+//!   one; no row of the show's elements changes (the roof lip, html 841, and the chamfer lines stay as they are).
+//!
+//! The package's classes, one submodule each, follow b7's near-view design (`docs/detail-notes/66/facade-detail.md`,
+//! once the user accepts it the spec): [`bays`] (the panes and their frame), [`kerb_head`] (the kerb at the slab and the
+//! head under the roof), [`posts`] (the posts' shoes and caps), [`braces`] (the braces' gussets and pins), [`ceiling`]
+//! (the court's ceiling) and [`doorways`] (the court's phase). Each places against [`Ctx::plate`], the building's plate,
+//! so it clears it by construction. None makes a part yet.
+//!
+//! [`GameObject::JunctionGlazing`]: crate::lower::GameObject::JunctionGlazing
+
+pub mod bays;
+pub mod braces;
+pub mod ceiling;
+pub mod doorways;
+pub mod kerb_head;
+pub mod posts;
+
+use seoul_core::finishes::FinishKey;
+
+use crate::game::ground::check::is_junction_glow;
+use crate::game::{GameOut, GameRow, RowFlags};
+use crate::keep::Junction;
+use crate::lower::set_back::set_back_against;
+use crate::lower::solid::Solid;
+use crate::lower::{Coplanar, PartRow, Placed, Placement};
+use crate::names::ElementId;
+use crate::study::{PieceTag, Prim, Tower};
+use crate::{FacadeError, Result};
 
 /// Whether the move's junction stands in the Towers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,3 +57,108 @@ impl Switch {
 
 /// The run's switch: off until the user accepts b7's near-view design and the move's turn builds it.
 pub const GLAZING: Switch = Switch::Off;
+/// Why [`junction`] fails with the switch on and no plate.
+pub const NO_PLATE: &str = "the move's junction has no building plate to keep out";
+
+/// What the package reads: one tower after the game packages before it.
+#[derive(Clone, Copy)]
+pub struct JunctionInputs<'a> {
+    /// The move's switch.
+    pub switch: Switch,
+    /// The tower as the study built it.
+    pub t: &'a Tower,
+    /// The tower's placement: the study's frame in plan.
+    pub place: &'a Placement,
+    /// Every study piece's element.
+    pub element_of: &'a dyn Fn(&PieceTag) -> ElementId,
+    /// Every row made before the package, which never moves: its parts are set back against them.
+    pub fixed: &'a [&'a PartRow],
+    /// The building's plate, the junction's keep-out under the move (`keep::plate`); `None` with the switch off.
+    pub plate: Option<&'a Junction>,
+    /// The coplanar set-back's Kit values.
+    pub coplanar: Coplanar,
+}
+
+/// What each class reads: the inputs, the warm prism the glazing replaces, its element and the plate it keeps out of.
+pub struct Ctx<'a> {
+    /// The package's inputs.
+    pub inputs: &'a JunctionInputs<'a>,
+    /// GUST's warm junction prism (html 836): the storey's outline, floor and head.
+    pub glow: &'a Prim,
+    /// The junction element the warm prism stands in.
+    pub home: ElementId,
+    /// The building's plate.
+    pub plate: &'a Junction,
+}
+
+/// One part a class makes, before its set-back.
+#[derive(Clone, Debug, PartialEq)]
+pub struct JunctionPart {
+    /// Its element.
+    pub element: ElementId,
+    /// The solid, in plan space.
+    pub solid: Solid,
+    /// The finish.
+    pub finish: FinishKey,
+    /// Its source: the warm prism's tag.
+    pub tag: PieceTag,
+    /// Its flags.
+    pub flags: RowFlags,
+    /// The name a runtime reader looks for, or `None`.
+    pub name: Option<&'static str>,
+}
+
+/// The junction's glazing of the inputs' tower as game rows, by element: none with the switch off or on a tower with
+/// no warm junction prism; with it on, every class's parts (the module doc), set back against the fixed rows.
+pub fn junction(inputs: &JunctionInputs<'_>) -> Result<GameOut> {
+    if !inputs.switch.is_on() {
+        return Ok(GameOut::default());
+    }
+    let Some(glow) = inputs.t.prims.iter().find(|p| is_junction_glow(p)) else {
+        return Ok(GameOut::default());
+    };
+    let plate = inputs.plate.ok_or(FacadeError::Junction(NO_PLATE))?;
+    let ctx = Ctx {
+        inputs,
+        glow,
+        home: (inputs.element_of)(&glow.tag()),
+        plate,
+    };
+    let mut parts = bays::parts(&ctx)?;
+    parts.extend(kerb_head::parts(&ctx)?);
+    parts.extend(posts::parts(&ctx)?);
+    parts.extend(braces::parts(&ctx)?);
+    parts.extend(ceiling::parts(&ctx)?);
+    parts.extend(doorways::parts(&ctx)?);
+    // TODO(b7-64-detail): when `game::layers` (DetailLayer) lands on main, each class's parts take its layer (b7's
+    // FacadePane, FacadeFrame, FacadeKerb, FacadeTimber, FacadeNode, FacadeCove) and are placed by
+    // `layers::place`, as `game::detail_rows` places a detail package's, in place of the set-back below.
+    rows(parts, inputs)
+}
+
+/// The parts as game rows in their elements, set back against the inputs' fixed rows and among themselves
+/// (`lower::set_back`), then checked against the part limits (`PartRow::of`). No parts give no elements.
+fn rows(parts: Vec<JunctionPart>, inputs: &JunctionInputs<'_>) -> Result<GameOut> {
+    let mut out = GameOut::default();
+    if parts.is_empty() {
+        return Ok(out);
+    }
+    let mut placed: Vec<Placed> = parts
+        .iter()
+        .map(|p| Placed {
+            element: p.element,
+            solid: p.solid,
+            finish: p.finish.clone(),
+            tag: p.tag,
+        })
+        .collect();
+    set_back_against(&mut placed, inputs.fixed, inputs.coplanar)?;
+    for (stepped, part) in placed.iter().zip(&parts) {
+        out.rows.entry(stepped.element).or_default().push(GameRow {
+            part: PartRow::of(&stepped.solid, &stepped.finish, stepped.tag)?,
+            flags: part.flags,
+            name: part.name,
+        });
+    }
+    Ok(out)
+}
