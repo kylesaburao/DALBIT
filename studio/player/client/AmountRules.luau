@@ -21,7 +21,8 @@
 --       (a space's px) and gap (TightGap: the coin to its figure)
 --   AmountRules.layout(text, iconShown, measure, m) -> Layout   the one claim of an amount's screen space: each
 --       item's left x and width, and the whole run's width and height (m's line). iconShown false (no id yet) or text
---       without an amount: one Word item of plain(text). measure(words) is a Word piece's px width at m's size.
+--       without an amount: one Word item of plain(text). measure(words) is a Word piece's px width at m's size; a Word's
+--       box is that width rounded up to the whole px, as the engine's TextBounds is, so its text always fits its box
 --   AmountRules.Kind.<k>, AmountRules.Sign.<s>   a piece's kinds (Word, Space, Icon, IconGap) and an amount's signs
 -- Each `words` and figure is in the screen's own case; HudText shows them in capitals.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.AmountRules. Mirror of studio/player/client/AmountRules.luau
@@ -116,7 +117,7 @@ end
 
 local function widthOf(p: Piece, measure: (string) -> number, m: Metrics): number
 	if p.kind == KIND.Word then
-		return measure(p.text :: string)
+		return math.ceil(measure(p.text :: string))
 	elseif p.kind == KIND.Space then
 		return m.space * (p.count :: number)
 	elseif p.kind == KIND.Icon then
