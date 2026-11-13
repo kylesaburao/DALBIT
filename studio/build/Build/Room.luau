@@ -6,7 +6,8 @@
 -- A piece is a PartSpec, plain data in plate terms: a box, or a Kit.run run (Kit.Joint.plan's points, section and
 -- options); its element (the Model it builds into, a Kit.Room.Names.Model value or a caps name), its part name
 -- (Kit.Room.Names.Part), its finish role, whether it casts a shadow, whether it is structure (Kit.structural) and
--- whether it is a Seat. A run whose members belong to different elements (the cap's closed loop) lists each built
+-- whether it is a Seat; a box may face out of a face (`facing`: a Seat's front, the way a sitter looks), built turned
+-- by that face's yaw (Kit.boxAt), else unturned. A run whose members belong to different elements (the cap's closed loop) lists each built
 -- part's element in `split`, Kit.run's order, its first entry the spec's own element. Spec functions are pure;
 -- Room.write builds specs into a folder, one chunk (Kit.chunk) per element, in first-seen order.
 -- Faces: a face is the plate side S, N, W or E. Along it, a runs with plate x on S and N and with plate y on W and E;
@@ -57,6 +58,7 @@ export type PartSpec = {
 	shadow: boolean,
 	structural: boolean,
 	seat: boolean?,
+	facing: Face?,
 	box: Box?,
 	run: Run?,
 }
@@ -78,6 +80,8 @@ local EPS = 1e-6
 local AXIS_X = "x"
 -- the class of a seat pad's part
 local SEAT_CLASS = "Seat"
+-- the plan yaw (Kit.yaw's degrees) that turns an unturned part's front (plan north) out of each face
+local FACING_YAW: { [string]: number } = { N = 0, W = 90, S = 180, E = -90 }
 -- a view glass volume's id prefix, before its Facade line's name and pane number
 local VIEW_GLASS = "ViewGlass"
 
@@ -335,6 +339,7 @@ local function lineOf(s: PartSpec): string
 		tostring(s.shadow),
 		tostring(s.structural),
 		tostring(s.seat == true),
+		if s.facing ~= nil then s.facing else "-",
 		if s.box ~= nil then encode(s.box) else "-",
 		if s.run ~= nil then encode(s.run) else "-",
 	}, " ")
@@ -368,6 +373,22 @@ local function runOpts(o: Facade.RunOpts, shadow: boolean): { [string]: unknown 
 	}
 end
 
+-- A box spec's part: unturned, or turned out of its facing (the plan sizes swapped on a quarter turn).
+local function boxPart(m: Instance, s: PartSpec, b: Box, finish: Facade.Finish): Instance
+	local opts = { CastShadow = s.shadow, className = if s.seat == true then SEAT_CLASS else nil }
+	local facing = s.facing
+	if facing == nil then
+		return Kit.box(m, s.name, b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, finish, opts)
+	end
+	local yaw = FACING_YAW[facing]
+	local sx, sy = b.x1 - b.x0, b.y1 - b.y0
+	if yaw % 180 ~= 0 then
+		sx, sy = sy, sx
+	end
+	local cx, cy, cz = (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2
+	return Kit.boxAt(m, s.name, cx, cy, cz, sx, sy, b.z1 - b.z0, yaw, finish, opts)
+end
+
 function Room.write(f: Instance, specs: { PartSpec }): { Instance }
 	local models: { [string]: Instance } = {}
 	local flushes: { (Instance) -> Instance } = {}
@@ -386,9 +407,8 @@ function Room.write(f: Instance, specs: { PartSpec }): { Instance }
 		local b, run = s.box, s.run
 		local made: { Instance } = {}
 		if b ~= nil and run == nil then
-			local opts = { CastShadow = s.shadow, className = if s.seat == true then SEAT_CLASS else nil }
-			table.insert(made, Kit.box(modelFor(s.element), s.name, b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, finish, opts))
-		elseif run ~= nil and b == nil and s.seat ~= true then
+			table.insert(made, boxPart(modelFor(s.element), s, b, finish))
+		elseif run ~= nil and b == nil and s.seat ~= true and s.facing == nil then
 			made = Kit.run(modelFor(s.element), s.name, run.points, run.section, finish, runOpts(run.opts, s.shadow))
 			local split = run.split
 			if split ~= nil then
@@ -399,7 +419,7 @@ function Room.write(f: Instance, specs: { PartSpec }): { Instance }
 				end
 			end
 		else
-			error("Room: spec " .. s.name .. " in " .. s.element .. " is not one box, one run or a box seat")
+			error("Room: spec " .. s.name .. " in " .. s.element .. " is not one box or one plain run")
 		end
 		if s.structural then
 			for _, p in made do
