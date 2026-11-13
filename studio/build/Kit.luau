@@ -4644,6 +4644,8 @@ end
 --   Kit.Joint.plan    corner points in, plain piece specs out (the planner behind Kit.run)
 --   Kit.Joint.views   how the gate reads a part as a linear member
 --   Kit.Joint.audit   the gate's families, pairing and offsets
+--   Kit.Joint.coplanar  the gate's coplanar overlaps
+--   Kit.Joint.rounding  the records' float32 rounding slack every bound of views, audit and coplanar reads with
 -- Tolerances: Kit.Detail.JOINT_TOL, JOINT_ASPECT, JOINT_SECTION and JOINT_REACH.
 local Joint = {}
 Kit.Joint = Joint
@@ -4948,6 +4950,55 @@ local function distTo(r, p)
 end
 Joint.distTo = distTo
 
+-- The rounding slack of the gate's records (Joint.rounding). Studio keeps each part's CFrame and Size in float32, so a
+-- stored value lies within FLOAT32_ROUND times its size of the value the constructor set, and a test sets ROUNDINGS such
+-- values against each other (a probe against a part's face, one face's plane against another's, an end against its
+-- partner). A designed value that sits exactly on a bound (a probe on another part's side face, two faces COPLANAR_TOL
+-- apart, an end JOINT_REACH off a member) then reads either side of it once the Building turns (Kit.Building), where an
+-- unturned build reads it exactly. Within the slack of a bound, a comparison resolves the way exact equality does for
+-- its operator: x > b reads x > b + slack, x <= b reads x <= b + slack, x >= -b reads x >= -b - slack, x == 0 reads
+-- x <= slack. The slack is the least that covers the rounding: a wider one would read a value set just past a bound
+-- as on it, and only on the frame with the larger coordinates.
+Joint.FLOAT32_ROUND = 2 ^ -24 -- float32 keeps 24 significant bits: a stored value is within this fraction of its size
+-- The stored values one comparison sets against each other. Bounded above by the closest designed value past a bound:
+-- the ECLIPSE corona's chords lap 5.7e-4 past JOINT_TOL, so the slack on the turned frame (about 2e-4 here) stays
+-- under that, where twice as many roundings would not.
+Joint.ROUNDINGS = 2
+-- How far the coplanar check's buried-face probe stands out of the shared faces, in COPLANAR_TOLs: past either face
+-- (each within one of the plane) and short of a part set COPLANAR_SET back, whose face it would otherwise land on.
+Joint.PROBE_OUT = 1.5
+assert(
+	Joint.PROBE_OUT > 1 and Joint.PROBE_OUT * Kit.Detail.COPLANAR_TOL < Kit.Detail.COPLANAR_SET,
+	"Kit.Joint.PROBE_OUT: the probe must stand past either face and short of a part set COPLANAR_SET back"
+)
+-- The slack of a set of records: FLOAT32_ROUND times their largest coordinate (any box corner's, on any axis) times
+-- ROUNDINGS. It must stay under the probe's margin to a part set COPLANAR_SET back, or the probe would read that part
+-- as burying the faces: a build that far from the origin is past what float32 resolves at COPLANAR_TOL.
+function Joint.rounding(records)
+	local most = 0
+	for _, r in records do
+		for a = 1, 3 do
+			local e = 0
+			for i = 1, 3 do
+				e += math.abs(r.axes[i][a]) * r.size[i] / 2
+			end
+			most = math.max(most, math.abs(r.pos[a]) + e)
+		end
+	end
+	local slack = Joint.FLOAT32_ROUND * most * Joint.ROUNDINGS
+	local margin = Kit.Detail.COPLANAR_SET - Joint.PROBE_OUT * Kit.Detail.COPLANAR_TOL
+	assert(
+		slack < margin,
+		string.format(
+			"Kit.Joint.rounding: slack %.6f at coordinate %.1f is not under the probe's margin %.6f",
+			slack,
+			most,
+			margin
+		)
+	)
+	return slack
+end
+
 -- How far a and b's shadows on the unit axis n overlap (d = a.pos - b.pos).
 local function overlapAlong(a, b, d, n)
 	return halfAlong(a, n) + halfAlong(b, n) - math.abs(vdot(d, n))
@@ -4981,8 +5032,10 @@ end
 --   axis (its section the height and thickness: the corners in plan) and a "stack" view up it (its
 --   section the length and thickness: panels stacked on it). Level plates (floors, tops, soffits,
 --   tiles) are not members.
-function Joint.views(r, up)
+-- slack (optional, Joint.rounding's; 0 when left out): a side within it of a bound reads as on it.
+function Joint.views(r, up, slack)
 	local D = Kit.Detail
+	local sl = slack or 0
 	if r.shape ~= "Block" then
 		return {}
 	end
@@ -4992,11 +5045,14 @@ function Joint.views(r, up)
 		return s[i] > s[j]
 	end)
 	local L, M, T = o[1], o[2], o[3]
-	if s[L] >= D.JOINT_ASPECT * s[M] then
+	if s[L] >= D.JOINT_ASPECT * s[M] - sl then
 		return { { rec = r, kind = "run", axis = r.axes[L], hl = s[L] / 2, thin = r.axes[T], other = r.axes[M],
 			sec = { s[M], s[T] } } }
 	end
-	if s[M] >= D.JOINT_ASPECT * s[T] and math.abs(vdot(r.axes[T], up)) * 2 * halfAlong(r, up) <= D.JOINT_TOL then
+	if
+		s[M] >= D.JOINT_ASPECT * s[T] - sl
+		and math.abs(vdot(r.axes[T], up)) * 2 * halfAlong(r, up) <= D.JOINT_TOL + sl
+	then
 		local run, vert = L, M
 		if math.abs(vdot(r.axes[L], up)) > math.abs(vdot(r.axes[M], up)) then
 			run, vert = M, L
@@ -5011,9 +5067,11 @@ function Joint.views(r, up)
 	return {}
 end
 
-local function sectionMatch(a, b)
+-- slack: Joint.rounding's, as Joint.views'
+local function sectionMatch(a, b, slack)
 	local f = Kit.Detail.JOINT_SECTION
-	return math.abs(a[1] - b[1]) <= f * math.max(a[1], b[1]) and math.abs(a[2] - b[2]) <= f * math.max(a[2], b[2])
+	return math.abs(a[1] - b[1]) <= f * math.max(a[1], b[1]) + slack
+		and math.abs(a[2] - b[2]) <= f * math.max(a[2], b[2]) + slack
 end
 
 -- Boxes on a ladder of grids: cubic cells `base` studs a side, each next level's twice the last. A box is filed in
@@ -5258,11 +5316,14 @@ function Joint.audit(records, opts)
 	local D = Kit.Detail
 	local up, skip = opts.up or Joint.UP, opts.skip
 	local tol, reach = D.JOINT_TOL, D.JOINT_REACH
+	-- each bound with the records' rounding slack (Joint.rounding): x > tol reads x > tolR, x <= tol reads x <= tolR
+	local slack = Joint.rounding(records)
+	local tolR, reachR = tol + slack, reach + slack
 	local near = cellIndex(records, reach)
 	local views, byRec, families, nFamilies = {}, {}, {}, 0
 	for idx, r in records do
 		if not (skip and skip(r)) then
-			for _, v in Joint.views(r, up) do
+			for _, v in Joint.views(r, up, slack) do
 				local fkey = r.key .. "|" .. v.kind
 				local list = families[fkey]
 				if not list then
@@ -5270,7 +5331,7 @@ function Joint.audit(records, opts)
 					families[fkey] = list
 				end
 				for _, f in list do
-					if sectionMatch(f.sec, v.sec) then
+					if sectionMatch(f.sec, v.sec, slack) then
 						v.family = f
 						break
 					end
@@ -5297,16 +5358,16 @@ function Joint.audit(records, opts)
 		end
 		seen[key] = true
 		joints[kind] += 1
-		if gap > tol or plane > tol or height > tol then
+		if gap > tolR or plane > tolR or height > tolR then
 			table.insert(offenders, { kind = kind, a = M.rec.path, b = N.rec.path, at = at, gap = gap, plane = plane,
 				height = height })
 		end
 	end
 	-- p lies in a part other than a and b (a post, a mullion, a corner piece)
 	local function filled(p, a, b)
-		for _, j in near(p, tol) do
+		for _, j in near(p, tolR) do
 			local r = records[j]
-			if r ~= a and r ~= b and distTo(r, p) <= tol then
+			if r ~= a and r ~= b and distTo(r, p) <= tolR then
 				return true
 			end
 		end
@@ -5323,7 +5384,7 @@ function Joint.audit(records, opts)
 		end
 		local n = vmul(vcross(a, b), 1 / sn)
 		local hwIn = math.max(halfAlong(M.rec, vcross(n, a)), halfAlong(N.rec, vcross(n, b)))
-		return hwIn * sn <= tol * (1 + c), n, sn, c
+		return hwIn * sn <= tol * (1 + c) + slack, n, sn, c
 	end
 	-- The offset of M's end E from N's centre line, across M's thin side and along its other side
 	-- (parallel members).
@@ -5351,11 +5412,11 @@ function Joint.audit(records, opts)
 		local par, n = lines(M, N)
 		if par then
 			local plane, height = offsets(M, E, N)
-			return halfAlong(M.rec, M.thin) + halfAlong(N.rec, M.thin) - plane <= tol
-				or halfAlong(M.rec, M.other) + halfAlong(N.rec, M.other) - height <= tol
+			return halfAlong(M.rec, M.thin) + halfAlong(N.rec, M.thin) - plane <= tolR
+				or halfAlong(M.rec, M.other) + halfAlong(N.rec, M.other) - height <= tolR
 		end
 		local skew = select(5, closest(M, N))
-		return halfAlong(M.rec, n) + halfAlong(N.rec, n) - skew <= tol
+		return halfAlong(M.rec, n) + halfAlong(N.rec, n) - skew <= tolR
 	end
 
 	-- joined: M's end E already meets another member of its family that is not apart from it
@@ -5365,18 +5426,18 @@ function Joint.audit(records, opts)
 		if parallel then
 			local gap = vdot(vsub(N.rec.pos, E), u) - halfAlong(N.rec, u)
 			local plane, height = offsets(M, E, N)
-			if halfAlong(M.rec, M.thin) + halfAlong(N.rec, M.thin) - plane <= tol
-				or halfAlong(M.rec, M.other) + halfAlong(N.rec, M.other) - height <= tol then
+			if halfAlong(M.rec, M.thin) + halfAlong(N.rec, M.thin) - plane <= tolR
+				or halfAlong(M.rec, M.other) + halfAlong(N.rec, M.other) - height <= tolR then
 				-- side by side, not in line: two runs (apart), not one run's joint
 				return
 			end
-			if gap >= -tol then
-				if gap > tol and filled(vadd(E, vmul(u, gap / 2)), M.rec, N.rec) then
+			if gap >= -tolR then
+				if gap > tolR and filled(vadd(E, vmul(u, gap / 2)), M.rec, N.rec) then
 					met += 1
 					return
 				end
 				report("end", M, N, E, math.max(gap, 0), plane, height)
-			elseif gap + 2 * halfAlong(N.rec, u) + 2 * M.hl > tol and interpenetration(M.rec, N.rec) > tol then
+			elseif gap + 2 * halfAlong(N.rec, u) + 2 * M.hl > tolR and interpenetration(M.rec, N.rec) > tolR then
 				-- N runs back over M (one lying past M's other end meets that end instead: a member shorter
 				-- than JOINT_REACH has its neighbours beyond both ends in reach), their solids overlapping. Their
 				-- whole boxes read against each other's sides above can overlap while the solids stand clear: a
@@ -5389,17 +5450,17 @@ function Joint.audit(records, opts)
 		-- the joint) one is deeper than the other by more than JOINT_SECTION, so the shallower member dies
 		-- into the deeper one's face (raft slats into their fascia, flush beneath), not one run turning
 		local depthM, depthN = 2 * halfAlong(M.rec, n), 2 * halfAlong(N.rec, n)
-		if math.abs(depthM - depthN) > D.JOINT_SECTION * math.max(depthM, depthN) then
+		if math.abs(depthM - depthN) > D.JOINT_SECTION * math.max(depthM, depthN) + slack then
 			return
 		end
 		-- the closest points of the two centre lines, and their crossing P half way between
 		local t, r, PM, PN, skew = closest(M, N)
-		if s * t <= 0 then
+		if s * t <= slack then
 			-- the crossing is nearer M's other end, which makes this joint (a member shorter than
 			-- JOINT_REACH has both ends in reach of it)
 			return
 		end
-		if joined and halfAlong(M.rec, n) + halfAlong(N.rec, n) - skew <= tol then
+		if joined and halfAlong(M.rec, n) + halfAlong(N.rec, n) - skew <= tolR then
 			-- apart along n, and M's end already meets a member in line with it: N is the next course
 			-- of a stack passing the corner (a deck's bands either side of its brass line), not a
 			-- second joint. An end with no other partner is still judged (a strip set a depth off).
@@ -5407,7 +5468,7 @@ function Joint.audit(records, opts)
 		end
 		local P = vmul(vadd(PM, PN), 1 / 2)
 		local dM = M.hl - s * t -- how far M's end runs past P
-		if math.abs(dM) > reach then
+		if math.abs(dM) > reachR then
 			return
 		end
 		local dN = N.hl - math.abs(r) -- how far N's nearer end runs past P
@@ -5422,16 +5483,17 @@ function Joint.audit(records, opts)
 		-- on past a mullion to the glass it ends on) is the through member of a T, not one side of a
 		-- corner: N through only, M's end meets N's side (a tee); M through only, N's end is the joint
 		-- (read from that end). A run-on whose end is free is a stub: still a corner, flagged by its poke.
-		local uN = vmul(b, r >= 0 and 1 or -1)
+		local uN = vmul(b, r >= -slack and 1 or -1)
 		local EN = vadd(N.rec.pos, vmul(uN, N.hl))
 		-- (probed just past the end, so a neighbour that only ends level with it does not count)
-		local mPast = dM * sn > halfAlong(N.rec, across(u, b)) + tol and filled(vadd(E, vmul(u, 2 * tol)), M.rec, N.rec)
-		local nPast = dN > reach
-			or (dN * sn > halfAlong(M.rec, across(uN, a)) + tol and filled(vadd(EN, vmul(uN, 2 * tol)), M.rec, N.rec))
+		local mPast = dM * sn > halfAlong(N.rec, across(u, b)) + tolR
+			and filled(vadd(E, vmul(u, 2 * tol)), M.rec, N.rec)
+		local nPast = dN > reachR
+			or (dN * sn > halfAlong(M.rec, across(uN, a)) + tolR and filled(vadd(EN, vmul(uN, 2 * tol)), M.rec, N.rec))
 		if mPast and not nPast then
 			return
 		end
-		if math.abs(dN) <= reach and not (nPast and not mPast) then
+		if math.abs(dN) <= reachR and not (nPast and not mPast) then
 			local iM, iN = across(vmul(uN, -1), u), across(vmul(u, -1), uN)
 			local hwM, hwN = halfAlong(M.rec, iM), halfAlong(N.rec, iN)
 			local k, m = vdot(u, iN), vdot(iM, iN)
@@ -5442,7 +5504,7 @@ function Joint.audit(records, opts)
 			local gap = 0
 			for _, e in { { E, u, dM }, { EN, uN, dN } } do
 				local short = vdot(vsub(I, P), e[2]) - e[3]
-				if short > tol then
+				if short > tolR then
 					if filled(vadd(e[1], vmul(e[2], short / 2)), M.rec, N.rec) then
 						met += 1
 					else
@@ -5452,7 +5514,7 @@ function Joint.audit(records, opts)
 			end
 			for _, X in { O, I } do
 				local d = math.min(distTo(M.rec, X), distTo(N.rec, X))
-				if d > tol then
+				if d > tolR then
 					if filled(X, M.rec, N.rec) then
 						met += 1
 					else
@@ -5476,7 +5538,7 @@ function Joint.audit(records, opts)
 				local X = vadd(E, vmul(mM, sg * hwM))
 				local sx = vdot(vsub(X, P), nu)
 				local short = (hwN - sx) / k -- along M, from its end corner to N's near face
-				if short > tol then
+				if short > tolR then
 					if filled(vadd(X, vmul(u, short / 2)), M.rec, N.rec) then
 						met += 1
 					else
@@ -5494,9 +5556,9 @@ function Joint.audit(records, opts)
 			local u = vmul(M.axis, s)
 			local E = vadd(M.rec.pos, vmul(u, M.hl))
 			local partners, joined = {}, false
-			for _, j in near(E, reach) do
+			for _, j in near(E, reachR) do
 				for _, N in byRec[j] or {} do
-					if N.rec ~= M.rec and N.family == M.family and N.rec.door == M.rec.door and distTo(N.rec, E) <= reach then
+					if N.rec ~= M.rec and N.family == M.family and N.rec.door == M.rec.door and distTo(N.rec, E) <= reachR then
 						table.insert(partners, N)
 						joined = joined or not apart(M, E, N)
 					end
@@ -5524,8 +5586,13 @@ end
 function Joint.coplanar(records, opts)
 	opts = opts or {}
 	local tol, skip = Kit.Detail.COPLANAR_TOL, opts.skip
+	-- the bound with the records' rounding slack (Joint.rounding): x > tol reads x > tolR, x <= tol reads x <= tolR; two
+	-- faces within tolR of one plane lie at most SLABS tol-wide slabs apart
+	local slack = Joint.rounding(records)
+	local tolR = tol + slack
+	local SLABS = math.ceil(tolR / tol)
 	-- faces bucketed by normal (rounded to tol) and plane offset (in tol-wide slabs; a face is looked up in its slab
-	-- and both neighbours), and within a bucket on a grid of CELL-stud cubes over each face's box (a face over more
+	-- and the SLABS either side), and within a bucket on a grid of CELL-stud cubes over each face's box (a face over more
 	-- cells than MAX_CELLS is big: it goes on its bucket's list, which faces read through a levelGrid: floors, long
 	-- walls)
 	local CELL, MAX_CELLS = 2 * Kit.Detail.JOINT_REACH, 8
@@ -5611,7 +5678,7 @@ function Joint.coplanar(records, opts)
 			local hf = math.abs(vdot(f.u, ax)) * f.hu + math.abs(vdot(f.v, ax)) * f.hv
 			local hg = math.abs(vdot(g.u, ax)) * g.hu + math.abs(vdot(g.v, ax)) * g.hv
 			local a0, a1 = math.max(-hf, cq - hg), math.min(hf, cq + hg)
-			if a1 - a0 <= tol then
+			if a1 - a0 <= tolR then
 				return nil
 			end
 			if t <= 2 then
@@ -5625,7 +5692,7 @@ function Joint.coplanar(records, opts)
 	local function try(f, g)
 		if
 			g.rec == f.rec
-			or math.abs(vdot(f.n, vsub(g.c, f.c))) > tol
+			or math.abs(vdot(f.n, vsub(g.c, f.c))) > tolR
 			or records[g.rec].door ~= records[f.rec].door
 		then
 			return
@@ -5641,12 +5708,11 @@ function Joint.coplanar(records, opts)
 			local mu, mv = (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2
 			local at = vadd(f.c, vadd(vmul(f.u, mu), vmul(f.v, mv)))
 			-- hidden: just outside the faces at the overlap's centre lies inside a part, so the shared face is buried
-			-- in a solid (a leaf in its pocket, a tenon in its leg). The probe stands 1.5 tol out: past either face
-			-- (each within tol of the plane) and short of a part set COPLANAR_SET (2 tol) back, whose face it would
-			-- otherwise land on exactly, where Studio's float32 positions decide it either way
-			local out = vadd(at, vmul(f.n, 1.5 * tol))
-			for _, j in near(out, 0) do
-				if distTo(records[j], out) == 0 then
+			-- in a solid (a leaf in its pocket, a tenon in its leg). The probe stands Joint.PROBE_OUT tol out, and a
+			-- part within the rounding slack of it holds it (a probe on a part's side face reads inside it)
+			local out = vadd(at, vmul(f.n, Joint.PROBE_OUT * tol))
+			for _, j in near(out, slack) do
+				if distTo(records[j], out) <= slack then
 					return
 				end
 			end
@@ -5659,7 +5725,7 @@ function Joint.coplanar(records, opts)
 	-- reaches g's; so some point y of g's rectangle lies, in g's plane, within f's projection on it, and on every world
 	-- axis a, g.c - f.c = (g.c - y) + (y - f.c) is at most g's box (its extent e[a]) plus f's projection's extent
 	-- (at most (f.hu + f.hv) sqrt(1 - g.n[a]^2)) plus how far f.c lies off g's plane times |g.n[a]|. That offset is
-	-- g.d - f.d (under 2 tol: g lies in f's slab or a neighbour) less f.c . (g.n - f.n) (at most f.c's size per axis
+	-- g.d - f.d (under SLABS + 1 tol: g lies within SLABS slabs of f's) less f.c . (g.n - f.n) (at most f.c's size per axis
 	-- times the spread of the normals in the key). A face reads its buckets' levelGrids (each face filed by its box) over the box those
 	-- terms give it, the key's normals taken at their least and greatest per axis, and a CELL more, far over the
 	-- rounding of float32 axes. The faces it skips are ones whose try would do nothing, and the rest run in the order
@@ -5723,7 +5789,7 @@ function Joint.coplanar(records, opts)
 		return ids
 	end
 	for _, f in faces do
-		local sp, off = spread[f.key], 2 * tol
+		local sp, off = spread[f.key], (SLABS + 1) * tol
 		for a = 1, 3 do
 			off += (sp.hi[a] - sp.lo[a]) * math.abs(f.c[a])
 		end
@@ -5732,7 +5798,7 @@ function Joint.coplanar(records, opts)
 			qlo[a], qhi[a] = f.c[a] - half[a], f.c[a] + half[a]
 		end
 		local small = (f.hi[1] - f.lo[1] + 1) * (f.hi[2] - f.lo[2] + 1) * (f.hi[3] - f.lo[3] + 1) <= MAX_CELLS
-		for ds = -1, 1 do
+		for ds = -SLABS, SLABS do
 			local b = buckets[f.key .. "|" .. (f.slab + ds)]
 			if b then
 				if #b.big > 0 then

@@ -372,6 +372,14 @@ by kind and name pair; it exits nonzero on a FAIL. Both scripts take their
 source list from `build_mock_test.py`'s `bundle()`; details in the header of
 `studio/gates/tests/joints_mock_test.luau`.
 
+Every bound in `Kit.Joint.audit` and `Kit.Joint.coplanar` reads with
+`Kit.Joint.rounding`'s slack, a float32 rounding of the records' largest
+coordinate, so the gate gives one verdict on any building frame and on the mock
+(float64) as on Studio (float32); `joints_test` section 8g pins it. The current
+numbers, which match Studio's float32 reading of the unturned Building: members
+3962, corner 1169, gaps filled by another part 1600, and 16 accepted booster
+tenon pairs.
+
 ## 5o offline harnesses
 
 In the repo, run from the repo root:
