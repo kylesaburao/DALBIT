@@ -1,8 +1,8 @@
 -- Offline tests for a walk's plan past the cfg's path agent (studio/npc/NpcPlan.luau, NpcWalk.walkTo's plan): the
 -- cfg's radius first, a path through a pocket planned again wider, no path planned again at the narrow agent's radius
 -- (UMBRA's), and a first plan that finds a clear path planned once, as before the retry; and the final leg to a goal
--- no plan reaches (the nearest stand point within legReach with a path to it and a clear leg in). Run from the repo
--- root:
+-- no plan reaches (the nearest stand point within legReach with a path to it and a clear leg in); and the way, a path
+-- ending short of its goal taking the leg in from its end or a stand point, else kept short. Run from the repo root:
 --     luau studio/npc/tests/npcplan.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The radii below are
 -- the tests' own (not Kit's).
@@ -192,6 +192,113 @@ test("finalLeg: no path to any point gets none after each is asked once; off the
 	end
 	eq(NpcPlan.finalLeg(GOAL, CFG, 0, q), nil, "a floor a step up: none")
 	eq(#asks, 0, "paths asked off the floor")
+end)
+
+-- ---------------------------------------------------------------- way
+-- the tests' tolerance (a walk's reach), and waypoints that are their own points
+local TOL = 1
+local function pointAt(w: NpcPlan.Point): NpcPlan.Point
+	return w
+end
+
+-- a world for way: a flat floor at the goal's height, every leg clear when isClear, a stand path asked to any point
+-- ending endOff along +X from it (nil: no stand path), and a plan to goal ending at last (nil: none); asks records the
+-- stand points asked
+local function wayWorld(last: NpcPlan.Point?, isClear: boolean, endOff: number?)
+	local asks: { NpcPlan.Point } = {}
+	local q: NpcPlan.LegQueries<NpcPlan.Point, string> = {
+		floorOf = function(x: number, y: number, z: number): NpcPlan.Point?
+			return { X = x, Y = y, Z = z }
+		end,
+		legClear = function(_: NpcPlan.Point, _: NpcPlan.Point): boolean
+			return isClear
+		end,
+		pathTo = function(to: NpcPlan.Point): ({ NpcPlan.Point }?, string?)
+			table.insert(asks, to)
+			if endOff == nil then
+				return nil, nil
+			end
+			return { { X = to.X + endOff, Y = to.Y, Z = to.Z } }, "standPath"
+		end,
+	}
+	local function plan(): ({ NpcPlan.Point }?, string?, string?)
+		if last == nil then
+			return nil, nil, nil
+		end
+		return { { X = 0, Y = GOAL.Y, Z = 0 }, last }, "goalPath", NpcPlan.Plan.Narrowed
+	end
+	return q, plan, asks
+end
+
+local function off(dx: number): NpcPlan.Point
+	return { X = GOAL.X + dx, Y = GOAL.Y, Z = GOAL.Z }
+end
+
+test("way: a path ending within tolerance is kept as planned, and no stand point is asked", function()
+	local q, plan, asks = wayWorld(off(TOL / 2), true, 0)
+	local points, path, how, start = NpcPlan.way(GOAL, TOL, CFG, 0, pointAt, plan, q)
+	eq(points ~= nil and #points, 2, "the plan's points")
+	eq(path, "goalPath", "the path")
+	eq(how, NpcPlan.Plan.Narrowed, "how: the plan's")
+	eq(start, nil, "no leg")
+	eq(#asks, 0, "stand points asked")
+end)
+
+test("way: a short path whose end is within legReach with a clear leg in takes the leg from its end", function()
+	local d = (TOL + NpcPlan.legReach(CFG)) / 2
+	local q, plan, asks = wayWorld(off(d), true, nil)
+	local points, path, how, start = NpcPlan.way(GOAL, TOL, CFG, 0, pointAt, plan, q)
+	eq(points ~= nil and #points, 2, "the short path's points")
+	eq(path, "goalPath", "the path")
+	eq(how, NpcPlan.Way.Leg, "how")
+	eq(start ~= nil and math.abs(flatFrom(start, GOAL) - d) < 1e-9, true, "the leg starts at the path's end")
+	eq(#asks, 0, "stand points asked")
+end)
+
+test("way: a short path beyond legReach, with a blocked leg or no goal's floor under its end stays short", function()
+	local inside = (TOL + NpcPlan.legReach(CFG)) / 2
+	for what, case in
+		{
+			["beyond legReach"] = { last = off(NpcPlan.legReach(CFG) + TOL), clear = true },
+			["a blocked leg"] = { last = off(inside), clear = false },
+			["a floor a step up"] = { last = off(inside), clear = true, up = 2 * CFG.StandStep },
+		}
+	do
+		local q, plan = wayWorld(case.last, case.clear, nil)
+		local up: number = case.up or 0
+		q.floorOf = function(x: number, y: number, z: number): NpcPlan.Point?
+			return { X = x, Y = y + up, Z = z }
+		end
+		local points, path, how, start = NpcPlan.way(GOAL, TOL, CFG, 0, pointAt, plan, q)
+		eq(points ~= nil and #points, 2, what .. ": the short path's points")
+		eq(path, "goalPath", what .. ": the path")
+		eq(how, NpcPlan.Way.Short, what .. ": how")
+		eq(start, nil, what .. ": no leg")
+	end
+end)
+
+test("way: a short path beyond legReach takes a stand point's leg when one is found", function()
+	local q, plan = wayWorld(off(NpcPlan.legReach(CFG) + TOL), true, 0)
+	local points, path, how, start = NpcPlan.way(GOAL, TOL, CFG, 0, pointAt, plan, q)
+	eq(points ~= nil and #points, 1, "the stand path's points")
+	eq(path, "standPath", "the path")
+	eq(how, NpcPlan.Way.Leg, "how")
+	eq(start ~= nil and flatFrom(start, GOAL) <= NpcPlan.legReach(CFG) + 1e-9, true, "a stand point within legReach")
+end)
+
+test("way: no path takes a stand point's leg; a stand path ending past tolerance of it is none", function()
+	local q, plan = wayWorld(nil, true, TOL / 2)
+	local points, path, how = NpcPlan.way(GOAL, TOL, CFG, 0, pointAt, plan, q)
+	eq(points ~= nil and #points, 1, "the stand path's points")
+	eq(path, "standPath", "the path")
+	eq(how, NpcPlan.Way.Leg, "how")
+	local asks
+	q, plan, asks = wayWorld(nil, true, 2 * TOL)
+	points, path, how = NpcPlan.way(GOAL, TOL, CFG, 0, pointAt, plan, q)
+	eq(points, nil, "the points")
+	eq(path, nil, "the path")
+	eq(how, nil, "how")
+	eq(#asks, CFG.StandRings * CFG.StandDirs, "asked every candidate once")
 end)
 
 -- ---------------------------------------------------------------- totals
