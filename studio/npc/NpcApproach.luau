@@ -36,6 +36,7 @@
 -- Mirror of studio/npc/NpcApproach.luau in the project folder.
 local NpcBody = require("./NpcBody")
 local NpcCast = require("./NpcCast")
+local NpcPlan = require("./NpcPlan")
 local SeatMemo = require("./SeatMemo")
 local WalkStats = require("./WalkStats")
 
@@ -115,13 +116,12 @@ function NpcApproach.choose<C, P>(sides: { C }, rings: number, ring: (number) ->
 	return {}
 end
 
--- StandDirs points round a centre, radius out (flat offsets), the first along the +X of the frame the centre stands
+-- StandDirs points round a centre, radius out (flat offsets, NpcPlan.ring), the first along the +X of the frame the centre stands
 -- on (turn, NpcCast.turnAt: radians about world +Y; world +X at 0), so on the Building's floors they run along its walls
 local function ringAt(cfg: Cfg, radius: number, turn: number): { Vector3 }
 	local out = {}
-	for k = 0, cfg.StandDirs - 1 do
-		local angle = 2 * math.pi * k / cfg.StandDirs - turn
-		out[k + 1] = Vector3.new(math.cos(angle), 0, math.sin(angle)) * radius
+	for k, d in NpcPlan.ring(cfg.StandDirs, turn) do
+		out[k] = Vector3.new(d[1], 0, d[2]) * radius
 	end
 	return out
 end

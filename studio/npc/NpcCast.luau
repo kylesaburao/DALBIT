@@ -25,6 +25,11 @@
 --   NpcCast.bodyBox(p, cfg) -> CFrame    -- the box of a body standing at floor point p, its middle from StandStep over
 --                                        -- the floor to AgentHeight, turned by turnAt(p, cfg): square to the Building's
 --                                        -- walls on its floors; at turn 0 exactly CFrame.new(that middle)
+--   NpcCast.legClear(from, goal, cfg)   -- whether a body walks straight from floor point from to goal: castBlock of
+--                                        -- bodyBox(from) 2 * AgentRadius wide, StandStep over the floor to AgentHeight,
+--                                        -- along the flat way to goal
+--   NpcCast.legQueries(cfg, pathTo)      -- NpcPlan.finalLeg's queries: floorUnder from AgentHeight / 2 over a point,
+--                                        -- legClear, and the caller's pathTo
 --   NpcCast.sees(seat, p, cfg)           -- whether nothing tall stands between seat and p, at a standing body's middle
 --   NpcCast.fits(p, refY, cfg)           -- whether a steered target p has room on a floor within StandStep of refY
 --   NpcCast.fitsWith(p, refY, cfg, floorOf, roomAt) -- fits' rule over its floor and room queries (pure)
@@ -39,14 +44,15 @@
 local CastFilter = require("./CastFilter")
 local FrameLazy = require("./FrameLazy")
 local NpcBody = require("./NpcBody")
+local NpcPlan = require("./NpcPlan")
 local WalkStats = require("./WalkStats")
 
 local NpcCast = {}
 
 type Cfg = NpcBody.Cfg
 
--- a point with X, Y and Z: a Vector3, or a plain table in the offline tests
-export type Point = Vector3 | { X: number, Y: number, Z: number }
+-- a point with X, Y and Z: a Vector3, or a plain table in the offline tests (NpcPlan's)
+export type Point = NpcPlan.Point
 
 -- the frame a body's box stands square to on the Building's floors (cfg.StandFrame: Kit.Npc.StandFrame): Frame, the
 -- building frame (a BuildingFrame.Frame); Low and High, the world heights its floors' places lie between; Plate, its
@@ -187,6 +193,25 @@ function NpcCast.clear(p: Vector3, cfg: Cfg, room: number?, isPastPlayers: boole
 	local h = cfg.AgentHeight - cfg.StandStep
 	WalkStats.stats.overlaps += 1
 	return #workspace:GetPartBoundsInBox(NpcCast.bodyBox(p, cfg), Vector3.new(side, h, side), params) == 0
+end
+
+function NpcCast.legClear(from: Point, goal: Point, cfg: Cfg): boolean
+	local a, b = from :: Vector3, goal :: Vector3
+	local w = 2 * cfg.AgentRadius
+	local size = Vector3.new(w, cfg.AgentHeight - cfg.StandStep, w)
+	return NpcCast.castBlock(NpcCast.bodyBox(a, cfg), size, Vector3.new(b.X - a.X, 0, b.Z - a.Z), cfg) == nil
+end
+
+function NpcCast.legQueries<W, P>(cfg: Cfg, pathTo: (Point) -> ({ W }?, P?)): NpcPlan.LegQueries<W, P>
+	return {
+		floorOf = function(x: number, y: number, z: number): Point?
+			return NpcCast.floorUnder(Vector3.new(x, y, z), cfg.AgentHeight / 2, cfg)
+		end,
+		legClear = function(from: Point, goal: Point): boolean
+			return NpcCast.legClear(from, goal, cfg)
+		end,
+		pathTo = pathTo,
+	}
 end
 
 -- whether nothing tall (a wall, glass, a column) stands between seat and p (a floor point), at the height of a standing
