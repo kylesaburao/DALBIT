@@ -61,14 +61,14 @@ plate is x -68 to 172, z -106 to 134. The corridor on 151 (the wind portal, `Pla
 | 2,088 to 2,092 | Oak beams, accepted and new |
 | 2,092 | The roof slab's underside; the columns' tops |
 
-**The seam, agreed with gust-room's designer** (gust-room-design 44e5d12b4; both designs carry these numbers):
+**The seam, agreed with gust-room's designer** (gust-room-design 81fb3dafd; both designs carry these numbers):
 
 | | gust-room's | gust-hall's |
 |---|---|---|
 | The plate and its faces | Everything in the plate; the stone kerb's face is the plate's edge, 2,000 to 2,002.5 | Nothing in the plate |
 | Stepped seating (21.8) | West face, x -88 to -68, and north face west of the corridor, x -68 to 76, z -126 to -106, with the north-west wrap; first risers at x -88 and z -126 | The hall floor butts the first risers at 2,001.1. Columns stay 6 clear of the risers (the nearest are 24.8 and 26.9 off) |
 | Their walking aisles | 6 wide, on the floor courses' lines | Courses 3 wide run to the risers on z 122.32, 91.74, 61.16, 30.58, 0, -30.58, -61.16, -91.74 (west) and x -48.36, -16.12, 16.12, 48.36 (north) |
-| The 2.0 round the plate | The first 2.0 of each bridge's deck (x 119.5 to 131.5, top 2,032.0, 1.2 deep, oak boards on a steel frame) with the balustrade returns; the balustrade and lean-rail opening, 12 wide at plate x 187.5 to 199.5, both ends | The hall floor only, carried to the plate's edge on the south, the east and the north east of x 76. The bridges and the gallery start 2.0 off |
+| The 2.0 round the plate | The first 2.0 of each bridge's deck (a steel frame at plate x 187.4 to 199.6, 2,030.8 to 2,031.8, with oak boards to 2,032.0) with the balustrade returns on centre lines plate x 187.7 and 199.3; the balustrade and lean-rail opening, 12 wide at plate x 187.5 to 199.5, both ends | The hall floor only, carried to the plate's edge on the south, the east and the north east of x 76. The bridges and the gallery start 2.0 off, butting gust-room's deck pieces end to end; board tops level at 2,032.0 |
 | Ceiling | The upper band behind the trimmers | Every accepted piece stays; the new beams end on the trimmers' centre lines, 4 off the plate |
 | Light | No light sources on the wall | Nothing aimed at the wall |
 | Park entry (21.10) | No doorway from the park into MOONLIGHT | The park is reached by the lift, the stair and the four chamfer doorways |
@@ -103,9 +103,9 @@ line, so seen square from MOONLIGHT it stands in front of a 2.4 mullion and its 
 is 1.7 times the mullion. 8 of the 48 stand in front of the lower floor's tinted glass, in the north and south
 rows. Open questions 3 and 4.
 
-**The north and south rows** (16 columns on z +/-152.90) stand 9.6 inside J's face, 3.5 from the oak inner posts,
+**The north and south rows** (20 columns on z +/-152.90) stand 9.6 inside J's face, 3.5 from the oak inner posts,
 and take the last 1.2 of the 4.0 upper arm of the accepted bracket on their mullion line (an accepted overlap,
-section 10; 20 column and arm pairs in the table). No column touches a bracket's lower arm, a post, a shoe or a
+section 10; one arm each, 20 pairs in the table). No column touches a bracket's lower arm, a post, a shoe or a
 cap.
 
 ## 3. The floor (120)
@@ -200,7 +200,8 @@ cab's floor is 2,032.0 with its door on the east face (x 113, z -118.5) onto the
 runtime is gust-sky's. Open questions 9 and 10. The `liftleaf` rows are the doors closed; sliding them is the lift runtime's.
 
 **For gust-room:** the tower and the gallery touch nothing of the plate. The gallery's south guard runs along
-z -108 from x 113.5 to 119.5 and meets the bridge's west guard, which starts where gust-room's return ends.
+z -108 from x 113.5 to 119.5 and meets gust-room's west return where it ends (plate x 187.7, y 242). The bridge's
+west edge is open to the gallery from z -108 to -129; its west guard starts at z -129.
 
 ## 7. The park
 
@@ -263,8 +264,10 @@ own, as the crate's `Garden*` rows do.
 **Night:** the columns are lit from their feet to about 2,037, so the hall reads as lit columns under a dim warm
 ceiling; bollards mark the promenade; lanterns mark the seats; the tall trees' crowns are lit from below. **Day:**
 the frozen golden-hour sun comes in low through the west and south glass across the west court; the Soffit lights
-warm the ceiling. `GardenUplight` and `GardenBollard` are used by SKY GATE's park in this crate; `LiftCar` and the
-other four are Kit entries the towers do not emit yet (b6 adds the kind names, as `Soffit` was added).
+warm the ceiling. The crate already emits `Soffit` (the junction's ceiling), `GardenUplight` and `GardenBollard` (`game/park/lights.rs`) and
+`GardenLantern` and `GardenStep` (`game/garden_fit.rs`); only `LiftCar` is new to it. `Kit.Light.LiftCar` is the house
+cabs' cool white (`Kit.Display.Led`), so the park lift reads as one of the house's lifts; every other light here is
+the house's warm colour.
 
 ## 9. Element keys, layers, keep-outs
 
@@ -379,7 +382,8 @@ These sixteen are the artifact's "What the user is asked", from one list (`quest
 9. **The stair's form.** (a) Round the lift; (b) three straight flights. Recommended: (a).
 10. **The glass lift.** (a) A fixed cab at each stop, a teleport ride; (b) a car seen to travel. Recommended: (a).
 11. **The balconies and the weather.** (a) Dry, under the roof slab; (b) let them feel the weather. Recommended: (a).
-12. **Over the balcony rail.** (a) Leave it: a player lands on the ring; (b) an updraft edge. Recommended: (a).
+12. **Over the balcony rail.** (a) Leave it: a player lands on the ring, or on the band, where answer 7's updraft
+    edges are the catch; (b) an updraft edge on each balcony as well. Recommended: (a).
 13. **The park's height rule.** (a) As drawn (2,012 before tinted glass, 2,032 elsewhere); (b) 2,012 everywhere.
     Recommended: (a).
 14. **Water.** (a) The square pond; (b) a lawn in its place. Recommended: (a).
@@ -393,8 +397,8 @@ These sixteen are the artifact's "What the user is asked", from one list (`quest
   `data/hall_pieces.json` exported from the artifact, as `game/junction/` reads `data/junction_pieces.json`. Files
   it touches: `src/game/mod.rs` (the package), `src/game/layers.rs` (the twelve classes of section 9),
   `data/junction_pieces.json` and `src/game/junction/table.rs` or `bays.rs` (the six cut rows and four `fsub`, once
-  the user accepts question 5), `src/keep/` (gust-room's steps beside `plate.rs`), the light kind names beside
-  `SOFFIT_KIND` (`seoul-core/src/consts/kit_refs.rs`) for `GardenLantern`, `GardenStep` and `LiftCar` where missing.
+  the user accepts question 5), `src/keep/` (gust-room's steps beside `plate.rs`), the light kind name `LiftCar` beside
+  `SOFFIT_KIND` (`seoul-core/src/consts/kit_refs.rs`); the other five kinds are already emitted by the crate.
   The package test redoes section 10's checks from the built rows. The doorways (facade section 9) build with it.
 - **gust-sky.** The two portal updraft edges retire or split at gust-room's openings (the openings themselves are
   gust-room's: plate x 187.5 to 199.5 at both ends). The park lift is a seventh,
