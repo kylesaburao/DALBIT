@@ -34,8 +34,10 @@ table governs. The accepted facade's table (`facade-detail.html`, `DATA.pieces`)
    **The columns run through accepted oak**, which also needs the user's word (open question 2): each column goes
    to the roof slab through the accepted beam on its line (48), the accepted rafters it meets (68 crossings) and,
    in the north and south rows, the last 1.2 of an accepted bracket's upper arm (20), so 4 of each is hidden
-   inside a column. No accepted piece moves or is re-cut. No new beam or column meets an accepted glow strip,
-   cove, trimmer or light: the cross beams fall between the strips, so none is buried and no shift is needed.
+   inside a column. The three north-south cross beams end on the trimmers' centre lines, 2.0 inside the accepted
+   trimmers (6 ends, same oak, buried), and the six cross beams pass through the accepted beams (60 crossings)
+   and rafters (6) they cross. No accepted piece moves or is re-cut. No new beam or column meets an accepted glow
+   strip, cove or light: the cross beams fall between the strips, so none is buried and no shift is needed.
 5. **The stair needs no change to `Plan.luau`.** It stands in the hall beside the lift, reached from the north
    bridge, and uses `Plan.STAIR_RISER` 1 and `Plan.STAIR_TREAD` 3 unchanged. The balustrade and lean-rail openings at
    the corridor's two ends are gust-room's (the director's call); the two portal updraft edges' retirement and the
@@ -152,7 +154,10 @@ edge, so the head runs 4 past the corridor's east glass line.
 
 **Hung, not posted.** Rods at the north bridge on z -114.5, -122.5, -130.5, -138.5, -146.5 and -158.5; at the
 south on z 138, 146.5 and 158.5. Nothing of a bridge stands in the park, so nothing of it stands in front of the
-lower floor's tinted glass, and the promenade passes under at full height. Open question 7.
+lower floor's tinted glass, and the promenade passes under at full height. Of the 16 bridge rods, 14 stand at
+x 119.3 and 131.7 (beside plate x 187.5 and 199.5), inside the corridor's width (x 76 to 132), where MOONLIGHT's
+main floor has no glass behind them, so they block no view out (answer 23); the two at the heads' east corners
+stand at x 136.2, 4.2 past the east glass line, 0.4 across. Open question 7.
 
 **F8.** Seen from inside MOONLIGHT through its own Glass-material glass, the clear guard panes and the lift's panes
 may not draw. The rails, rods and the lift's steel frame carry them.
@@ -321,9 +326,11 @@ generator is a scratch script, not in the repo; the embedded table is its output
   (2) A door court lies over the hall floor's square edges in its corner (12). (3) The stepping stones, the island
   and its column stand in the water (18); the pond's column runs through the pond floor under the island. (4) A
   hanger rod passes through the stair landings and gallery it carries (9). (5) Same finish: each door sill lies
-  inside the accepted transom and the sub-mullions that run through it. Item (1) hides part of accepted pieces
-  and needs the user's word (open question 2). No new piece overlaps an accepted glow strip, cove, trimmer or
-  light; the list carries no entry for them.
+  inside the accepted transom and the sub-mullions that run through it. (6) Same oak: the three north-south cross beams end 2.0
+  inside the accepted trimmers (6 ends), and the cross beams pass through the accepted beams (60) and rafters (6)
+  they cross (`checks.sameOakContacts`). Items (1) and (6) hide part of accepted ceiling pieces and need the
+  user's word (open question 2). No new piece overlaps an accepted glow strip, cove or light; the list carries
+  no entry for them.
 - **Same-way coplanar faces of different finishes:** none. Faces against the slab, the floor or the roof slab are
   not seen and not counted.
 - **The plate, its 2.0 and gust-room's steps:** nothing in the plate or the steps; in the 2.0 only 4 floor slabs,
@@ -377,8 +384,8 @@ These sixteen are the artifact's "What the user is asked", from one list (`quest
    (b) a separate hall room on part of the court. Recommended: (a).
 2. **The column grid.** (a) J's mullion lattice, 32.24 by 30.58: 48 columns, every accepted ceiling piece stays, 6
    cross beams added, and each column runs through the accepted oak over it (48 beams, 68 rafter crossings, the
-   last 1.2 of 20 bracket arms hidden inside columns; no glow strip, cove or trimmer is met), which needs the
-   user's word; (b) the building's own grid: three columns, accepted beams re-cut; (c) a uniform 30 by 30:
+   last 1.2 of 20 bracket arms hidden inside columns), and the three north-south cross beams end 2.0 inside the
+   accepted trimmers (6 ends, same oak); no glow strip, cove or light is met. This needs the user's word; (b) the building's own grid: three columns, accepted beams re-cut; (c) a uniform 30 by 30:
    accepted beams re-cut. Recommended: (a).
 3. **Column diameter.** (a) 4; (b) 6; (c) 8. Recommended: (a).
 4. **Columns, the view out and the east court.** (a) As drawn: 48, none in the east court, none nearer J's face
@@ -387,7 +394,9 @@ These sixteen are the artifact's "What the user is asked", from one list (`quest
    bracket's 4.0 arm and standing 1.8 from an oak post; (c) as (a) and also leave out the 8 in front of tinted
    glass. Recommended: (a).
 5. **The balconies cut the accepted facade.** (a) A 14.5 by 12.4 opening, two panes and one sub-mullion out per
-   end, the bridge's head widened 4.5 east, a colliding sill in the accepted transom; (b) one pane, 6.9 wide, no frame cut; (c) no cut. Recommended: (a).
+   end; the bridge is not shifted, because gust-room's opening at the corridor's east walk fixes it at plate x
+   187.5 to 199.5 and the only frame-clear bay starts 2.2 east of it, so its head widens 4.5 east, 4 past the
+   corridor's east glass line; a colliding sill in the accepted transom; (b) one pane, 6.9 wide, no frame cut; (c) no cut. Recommended: (a).
 6. **The sill at the balcony door.** (a) Keep the accepted transom, with the colliding sill in it, a 0.6 step;
    (b) cut it for a flush floor.
    Recommended: (a).
