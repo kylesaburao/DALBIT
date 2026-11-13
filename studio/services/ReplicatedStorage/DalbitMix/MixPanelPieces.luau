@@ -14,6 +14,11 @@
 --   knob(size, metrics) -> KnobParts   a knob's dial and label rects inside its own rect: the label under the dial when the
 --                                     rect is tall enough for both, else beside it on the left (HEADPHONE LEVEL), so the two
 --                                     never overlap
+--   knobMark(dial, metrics) -> KnobMarkParts  a knob's pointer inside its dial-sized swing (which turns about the dial's
+--                                     centre) and its centre-click mark over the dial: the pointer Look.MarkWidth wide on
+--                                     the line through the centre, from Look.MarkStart out to the ring's inner edge less
+--                                     a unit; the click mark Look.KnobClickRise over the ring's inner edge. The ring is
+--                                     drawn inside the dial
 --   rail(size, thickness) -> Rect      a fader's rail: centred across its rect, its full length
 --   handle(size, value, thickness) -> Rect  a fader's handle at value 0..1 (horizontal when wider than tall: 0 at the left;
 --                                     vertical: 0 at the bottom), from its computed thickness, never a measured size
@@ -43,6 +48,10 @@ export type Size = { w: number, h: number }
 export type Radii = { CornerRadius: number, TrackRadius: number, ListRadius: number, Unit: number }
 export type KnobMetrics = { dial: number, labelRow: number, gap: number } -- screen px: the dial's size, a text row, a gap
 export type KnobParts = { dial: Rect, label: Rect, beside: boolean }
+-- screen px: the dial's ring as drawn (Kit.Display.RingWidth: a stroke the panel's scale leaves alone) and Kit.Display.Unit
+-- at the panel's scale; scale turns the boards' px (Look) into screen px
+export type KnobMarkMetrics = { ring: number, unit: number, scale: number }
+export type KnobMarkParts = { mark: Rect, click: Rect } -- the mark in its swing, the click mark in its dial
 
 local Surface =
 	table.freeze({ Panel = "Panel", Opaque = "Opaque", Well = "Well", Rule = "Rule", Clear = "Clear", None = "None" })
@@ -120,6 +129,22 @@ local function knob(size: Size, m: KnobMetrics): KnobParts
 	}
 end
 
+local function knobMark(dial: number, m: KnobMarkMetrics): KnobMarkParts
+	local centre = dial / 2
+	local width, start = Look.MarkWidth * m.scale, Look.MarkStart * m.scale
+	local reach = centre - (m.ring + m.unit) -- the tip a unit inside the ring, as the boards draw it
+	local clickW = Look.KnobClickWidth * m.scale
+	return {
+		mark = { x = centre - width / 2, y = centre - reach, w = width, h = reach - start },
+		click = {
+			x = centre - clickW / 2,
+			y = m.ring - Look.KnobClickRise * m.scale,
+			w = clickW,
+			h = Look.KnobClickHeight * m.scale,
+		},
+	}
+end
+
 local function rail(size: Size, thickness: number): Rect
 	if size.w > size.h then
 		local t = math.min(thickness, size.h)
@@ -174,6 +199,7 @@ return table.freeze({
 	surface = surface,
 	corner = corner,
 	knob = knob,
+	knobMark = knobMark,
 	rail = rail,
 	handle = handle,
 	defaultValue = defaultValue,
