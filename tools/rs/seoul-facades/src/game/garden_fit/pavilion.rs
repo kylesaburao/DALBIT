@@ -21,6 +21,7 @@ use crate::game::park::jeongja::Frame;
 use crate::game::park::solids::Local;
 use crate::game::park::{ParkBox, park_boxes};
 use crate::names::Mat;
+use crate::study::PieceTag;
 use crate::study::park::{PS, site};
 
 /// The lintel's width and height (`skygarden_plan.py`'s `BEAMS["w"]` and `BEAMS["h"]`).
@@ -66,13 +67,19 @@ const CUSHION_FLAGS: RowFlags = RowFlags {
 /// The ground axes (the study's x and z) and up.
 const GROUND_AXES: [usize; 2] = [0, 2];
 
+/// The study piece the jeongja's fittings detail, the cushions among them: its floor. Their element is the one at
+/// its slot (`super::element_of`).
+pub fn host(f: &Frame) -> PieceTag {
+    f.floor.tag
+}
+
 /// The jeongja's fittings; none on a tower with no jeongja.
 pub fn pavilion(fit: &mut Fit<'_>) -> crate::Result<()> {
     let Some(f) = Frame::of(fit.inputs.t) else {
         return Ok(());
     };
     let boxes = park_boxes(fit.inputs.t);
-    let host = f.floor.tag;
+    let host = host(&f);
     let oak = fit.finish(Mat::Oak);
     let [cx, cz] = f.centre;
     let floor = f.floor.top();

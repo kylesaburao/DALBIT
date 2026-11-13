@@ -5,10 +5,12 @@
 //!   park's items, the six terraces alike, and GUST's and NEEDLE's trees.
 //! - **Cushion names:** the jeongja's four cushion Seats are named `TEA_CUSHIONS`, each once, and no other row is.
 //! - **The tablet place:** the park's runtime hook (brief 67) names the tea table and stands its tablet place on the
-//!   table's top at the plan's side, its seats the cushions.
+//!   table's top at the plan's side, its seats the cushions; the table and the cushions are rows of the place's own
+//!   element (the tea-table override), each where it stood.
+//! - **Its own elements:** every row is in a `garden_fit` element, none in an element another package makes, and the
+//!   only lowered row in one is the tea table; the Seats collide and are Seats; each light hangs on a row of its
+//!   element.
 //! - **Placement:** a turned and moved SKY GATE makes the same parts, item by item.
-//! - **Its own elements:** every row is in a `garden_fit` element, none in an element another package makes; the
-//!   Seats collide and are Seats; each light hangs on a row of its element.
 //! - **Inside the margins:** each rock's two more pieces stay within its blob's margin and each tree's spur lobes
 //!   within its blob (`planting::shapes::margin`).
 //! - **No shared planes:** on SKY GATE, the detail's rows with the rows they stand against share no face plane
@@ -41,11 +43,12 @@ use seoul_facades::checks::grid::{
 };
 use seoul_facades::checks::walks::flood;
 use seoul_facades::game::elements::ElementMap;
-use seoul_facades::game::garden_fit::TEA_CUSHIONS;
 use seoul_facades::game::garden_fit::fittings::{SeatingWall, WALL_LEN};
+use seoul_facades::game::garden_fit::pavilion::host as cushion_host;
 use seoul_facades::game::garden_fit::stone::{COURSE_H, FACING_T, GROUND_SITES};
 use seoul_facades::game::garden_fit::terrace::gate_site;
 use seoul_facades::game::garden_fit::{PARK_BLOCK, Tally, garden_fit, tally};
+use seoul_facades::game::garden_fit::{TEA_CUSHIONS, element_of as fit_element};
 use seoul_facades::game::layers::DetailLayer;
 use seoul_facades::game::park::jeongja::{Frame, TEA_TABLE};
 use seoul_facades::game::park::{ParkBox, ParkOut, WALK_SITES, lobby_element, park, park_boxes};
@@ -283,7 +286,7 @@ fn the_tablet_place_stands_on_the_tea_table_at_its_side() {
     assert_eq!(table.part.tag, Frame::of(t).unwrap().block.tag, "the centre block");
     let names: Vec<&str> = place.seats.iter().map(|s| s.name).collect();
     assert_eq!(names, TEA_CUSHIONS);
-    let cushions: Vec<&GameRow> = place.seats.iter().map(|s| &out.rows[&s.element][s.row]).collect();
+    let cushions: Vec<&GameRow> = place.seats.iter().map(|s| &out.rows[&id][s.row]).collect();
     for (c, name) in cushions.iter().zip(TEA_CUSHIONS) {
         assert_eq!(c.name, Some(name));
     }
@@ -319,6 +322,79 @@ fn the_tablet_place_stands_on_the_tea_table_at_its_side() {
         (look + side).length() < 1e-3,
         "looks from its side's cushion across the table"
     );
+}
+
+/// Catches a tablet place whose seats are rows of another element than its table's: each element is grafted on its own,
+/// so its SeatList ObjectValues would point across elements and could dangle (the Seoul fingerprint gate's "Towers: no
+/// cross-chunk reference", TabletPlace > SeatList > TeaCushion1..4 in `park` pointing into `garden_fit`); and catches
+/// the tea-table override moving or changing a part. On SKY GATE the place's element is its cushions' `garden_fit`
+/// element (their host's), its table and its four seats are rows of it, and lowering with every piece in its slot's
+/// element (no override) makes the same rows, the table's alone in another element.
+#[test]
+fn the_tablet_places_table_and_seats_are_rows_of_its_element_where_they_stood() {
+    let w = gate();
+    let t = tower(StudyTower::Gate);
+    let key = StudyTower::Gate.tower_key();
+    let jeongja = Frame::of(t).unwrap();
+    let map = ElementMap::of(key, t, &t.prims).unwrap();
+    let cushions_at = fit_element(&map.placed(&cushion_host(&jeongja)).unwrap().slot);
+    let mut out = w.made.clone();
+    out.merge(w.fit.clone());
+    let tablet = TabletValues::read(kit(), &support::repo()).unwrap();
+    let (id, hook) = tablet_place(t, &w.place, &mut out, &tablet).unwrap().unwrap();
+    let Hook::TabletPlace(place) = hook else {
+        panic!("not a tablet place hook");
+    };
+    assert_eq!(id, cushions_at, "the place is in its cushions' element");
+    assert_eq!(map.element_of(&jeongja.block.tag), id, "the table is in it");
+    assert_eq!(out.rows[&id][place.table].part.tag, jeongja.block.tag);
+    for (seat, name) in place.seats.iter().zip(TEA_CUSHIONS) {
+        let row = &out.rows[&id][seat.row];
+        assert_eq!(row.name, Some(name), "{name} a row of the place's element");
+        assert!(row.flags.seat);
+    }
+    // The lowering both ways: the override moves the table's row and nothing else, and changes no row.
+    let place = &w.place;
+    let core = w.park.as_ref().map_or(&[][..], |p| &p.replaced[..]);
+    let finish_of = |m: Mat| lower_finish(m, key);
+    let slot_of = |tag: &PieceTag| {
+        map.placed(tag)
+            .map_or_else(|| map.element_of(tag), |p| p.slot.id().unwrap())
+    };
+    let after = lower(
+        t,
+        &t.prims,
+        place,
+        &finish_of,
+        &|tag| map.element_of(tag),
+        core,
+        coplanar_values(),
+    )
+    .unwrap();
+    let before = lower(t, &t.prims, place, &finish_of, &slot_of, core, coplanar_values()).unwrap();
+    let was = slot_of(&jeongja.block.tag);
+    assert_eq!(was.kind(), Some(ElementKind::Park), "the table's own element");
+    let is_table = |r: &PartRow| r.tag == jeongja.block.tag;
+    let [table] = before.rows[&was].iter().filter(|r| is_table(r)).collect::<Vec<_>>()[..] else {
+        panic!("one lowered table row");
+    };
+    assert_eq!(
+        after.rows[&id].as_slice(),
+        [table.clone()],
+        "the table, as it stood, alone"
+    );
+    let kept: Vec<PartRow> = before.rows[&was].iter().filter(|r| !is_table(r)).cloned().collect();
+    assert_eq!(after.rows[&was], kept, "its element's other rows as they were");
+    assert!(
+        !before.rows.contains_key(&id),
+        "no lowered row in the cushions' element before"
+    );
+    for (e, rows) in &before.rows {
+        if *e != was {
+            assert_eq!(&after.rows[e], rows, "{e}");
+        }
+    }
+    assert_eq!(after.rows.len(), before.rows.len() + 1);
 }
 
 #[test]
@@ -366,7 +442,13 @@ fn check_elements(w: &World) {
         };
         let park = rows.iter().filter(|r| r.part.tag.builder == Builder::Park).count();
         assert_eq!(park, if b >= PARK_BLOCK { rows.len() } else { 0 }, "{id}");
-        assert!(!w.made.rows.contains_key(id));
+        // The one lowered row in a package's element: the tea table, in its cushions' (the tea-table override).
+        let made = w.made.rows.get(id).map_or(&[][..], Vec::as_slice);
+        let table = Frame::of(tower(w.tower)).map(|f| f.block.tag);
+        assert!(
+            made.len() <= 1 && made.iter().all(|r| Some(r.part.tag) == table),
+            "{id}"
+        );
         assert!(rows.iter().all(|r| !r.flags.seat || r.flags.collide));
     }
     for (id, lights) in &w.fit.lights {

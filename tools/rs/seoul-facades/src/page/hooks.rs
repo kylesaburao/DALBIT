@@ -14,7 +14,8 @@
 //!   (`names::doors`, the stadium doors runtime's contract);
 //! - the jeongja's tablet place ([`Hook::TabletPlace`]): a TabletPlaces row on its tea table at the foot's offset from
 //!   the table (seoul-core's `tablet_place_at`), with its place, key and MENU title, and a TabletSeats row per cushion
-//!   Seat, each a row of this element or another's;
+//!   Seat, each a row of this element: a page grafts each element on its own, so a seat in another element could
+//!   dangle, and a seat names only a row of its place's element ([`SeatRow`]);
 //! - the painting's one night-glow Model ([`Hook::SkyGlow`], brief 67): every block's and the seams' element Model in
 //!   one Model ([`GLOW_MODEL`], the first block's element's first Models row, in the tower's container), which carries
 //!   `Kit.SkyArt`'s values as attributes (the blocks don't) and the Scripts row `SkyGlow` (the glow and its queue),
@@ -99,12 +100,10 @@ pub struct TabletPlaceHook {
     pub seats: Vec<SeatRow>,
 }
 
-/// A tablet place's seat: a Seat row of an element, and its name in the place's seat list.
+/// A tablet place's seat: a Seat row of the place's own element (module doc), and its name in the place's seat list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SeatRow {
-    /// The element holding it.
-    pub element: ElementId,
-    /// Its row in that element's rows.
+    /// Its row in the element's rows.
     pub row: usize,
     /// Its name in the seat list.
     pub name: &'static str,

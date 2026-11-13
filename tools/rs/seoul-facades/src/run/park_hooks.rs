@@ -1,11 +1,11 @@
 //! The park's runtime hooks laid on a tower's game rows (brief 67, `docs/detail-notes/67/sky-garden-move.md` section 4),
 //! when the run has the park's plan (`RunInputs::park`):
 //!
-//! - [`tablet_place`], after the detail pass: the jeongja's tea table (the study's centre block, its one lowered row:
-//!   the fit-out's tea set, hosted on the block, is in `garden_fit` elements) named [`TEA_TABLE`], and a
-//!   [`Hook::TabletPlace`] on its element: the place's foot on the table's top at the tablet's side, its centre
+//! - [`tablet_place`], after the detail pass: the jeongja's tea table (the study's centre block, its one lowered row,
+//!   in its cushions' `garden_fit` element by `game::elements::ElementMap`'s tea-table override) named [`TEA_TABLE`],
+//!   and a [`Hook::TabletPlace`] on its element: the place's foot on the table's top at the tablet's side, its centre
 //!   `TabletInset` in from that edge and turned as that side's sitter faces (across the table, as the old garden turned
-//!   it), its seats the four cushion Seats ([`TEA_CUSHIONS`], each in whatever element holds it);
+//!   it), its seats the four cushion Seats ([`TEA_CUSHIONS`]), rows of the table's own element;
 //! - [`glow`], on the painting's rows before they merge: the seams named [`SEAM_ROLE`], the spill carriers (with the
 //!   park page's points) added to the first block's element, and a [`Hook::SkyGlow`] on every painting element, its
 //!   home that first block's element.
@@ -21,7 +21,7 @@ use crate::game::garden_fit::TEA_CUSHIONS;
 use crate::game::park::jeongja::{Frame as Jeongja, TEA_TABLE};
 use crate::game::{GameOut, GameRow};
 use crate::lower::Placement;
-use crate::names::{ElementId, ElementKind, ElementPart};
+use crate::names::{ElementId, ElementPart};
 use crate::page::hooks::{Hook, SeatRow, SkyGlowHook, TabletPlaceHook};
 use crate::run::error::{Result, RunError};
 use crate::run::park_runtime::{Spill, SpillValues, TabletValues};
@@ -29,8 +29,8 @@ use crate::study::Tower;
 use crate::study::park::plan_direction;
 
 /// The jeongja's tablet place on `out` (module doc): names the tea table's row and returns its element's hook; `None`
-/// when `t` has no jeongja. A tea table that isn't exactly one row, or a cushion name that isn't on exactly one row, is
-/// an error.
+/// when `t` has no jeongja. A cushion name that isn't on exactly one row, cushions in more than one element, or no
+/// row of the centre block in theirs is an error: a tablet place's seats are rows of its own element.
 pub fn tablet_place(
     t: &Tower,
     place: &Placement,
@@ -40,43 +40,33 @@ pub fn tablet_place(
     let Some(jeongja) = Jeongja::of(t) else {
         return Ok(None);
     };
-    // The lowered block; the fit-out's tea set is hosted on the block too, in its own garden_fit elements.
-    let tables: Vec<_> = rows_where(out, |r| r.part.tag == jeongja.block.tag)
-        .into_iter()
-        .filter(|(id, _)| {
-            !matches!(
-                id.part,
-                ElementPart::Element {
-                    kind: ElementKind::GardenFit,
-                    ..
-                }
-            )
-        })
-        .collect();
-    let [(element, table)] = tables.as_slice() else {
-        return Err(RunError::Value(format!(
-            "the tea table is {} rows, not one",
-            tables.len()
-        )));
-    };
-    let (element, table) = (*element, *table);
+    let mut element = None;
     let mut seats = Vec::with_capacity(TEA_CUSHIONS.len());
     for name in TEA_CUSHIONS {
         let found = rows_where(out, |r| r.name == Some(name));
         let [(at, row)] = found.as_slice() else {
             return Err(RunError::Value(format!("{name} is on {} rows, not one", found.len())));
         };
-        seats.push(SeatRow {
-            element: *at,
-            row: *row,
-            name,
-        });
+        if *element.get_or_insert(*at) != *at {
+            return Err(RunError::Value(format!(
+                "{name} is in {at}, not in the other cushions' element: a tablet place's seats are rows of its own \
+                 element"
+            )));
+        }
+        seats.push(SeatRow { row: *row, name });
     }
-    let row = out
+    let element = element.ok_or_else(|| RunError::Value("the jeongja has no cushions".to_owned()))?;
+    // The lowered block is its element's first row of the block: the lowering's rows come first in every element
+    // (`GameOut::merge` appends), before the tea set the detail pass hosts on the block.
+    let (table, row) = out
         .rows
         .get_mut(&element)
-        .and_then(|rows| rows.get_mut(table))
-        .ok_or_else(|| RunError::Value(format!("{element}: no tea table row {table}")))?;
+        .and_then(|rows| {
+            rows.iter_mut()
+                .enumerate()
+                .find(|(_, r)| r.part.tag == jeongja.block.tag)
+        })
+        .ok_or_else(|| RunError::Value(format!("{element}: the cushions' element holds no tea table")))?;
     row.name = Some(TEA_TABLE);
     let [dx, dz] = plan_direction(values.side);
     let out_dir = place.vector([dx, 0.0, dz]);

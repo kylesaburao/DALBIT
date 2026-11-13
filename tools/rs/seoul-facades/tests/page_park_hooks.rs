@@ -2,9 +2,10 @@
 //! `run::park_hooks`), each test naming the failure it catches:
 //!
 //! - **The tablet place:** a `TabletPlace` hook writes one TabletPlaces row on the table with its offset cells, place,
-//!   key and title, and a TabletSeats row per seat, a seat of another element named by that element; assembled with
-//!   that element and the container and read back, each seat is a Seat part. Catches a place off its table, a dropped
-//!   offset or a seat that resolves to no Seat.
+//!   key and title, and a TabletSeats row per seat, each a row of its own element (a seat can name no other element:
+//!   each element is grafted on its own, so one in another could dangle); assembled with the container and read back,
+//!   each seat is a Seat part. Catches a place off its table, a dropped offset, a seat that resolves to no Seat or one
+//!   named across elements.
 //! - **The foot:** `foot_offset` puts the foot on the table's top, its half extent toward the side less the inset,
 //!   looking across the table, for a turned table.
 //! - **The glow Model:** on the real painting with made-up spill points, the first block's element writes the glow
@@ -114,11 +115,11 @@ fn paged(tower: TowerKey, mut elements: Vec<ElementRows>, values: &HookValues) -
 }
 
 #[test]
-fn a_tablet_place_hook_writes_its_place_and_its_seats_in_another_element() {
+fn a_tablet_place_hook_writes_its_place_and_its_seats_in_its_own_element() {
     let values = HookValues::read(&kit()).unwrap();
     let tower = TowerKey::SkyGate;
-    let table_id = ElementId::new(tower, ElementKind::Park, 0, 0, 0);
-    let seats_id = ElementId::new(tower, ElementKind::GardenFit, 0, 0, 0);
+    let id = ElementId::new(tower, ElementKind::GardenFit, 0, 0, 0);
+    // Row 0 another part, row 1 the table, the rest the seats.
     let hook = TabletPlaceHook {
         table: 1,
         offset: cframe("test", OFFSET).unwrap(),
@@ -128,23 +129,15 @@ fn a_tablet_place_hook_writes_its_place_and_its_seats_in_another_element() {
         seats: SEATS
             .iter()
             .enumerate()
-            .map(|(i, name)| SeatRow {
-                element: seats_id,
-                row: i + 1,
-                name,
-            })
+            .map(|(i, name)| SeatRow { row: i + 2, name })
             .collect(),
     };
-    let table = ElementGame {
-        rows: vec![row(0.0, false), row(2.0, false)],
+    let element = ElementGame {
+        rows: (0..SEATS.len() + 2).map(|i| row(i as f64, i > 1)).collect(),
         hooks: vec![Hook::TabletPlace(Box::new(hook))],
         ..ElementGame::default()
     };
-    let seats = ElementGame {
-        rows: (0..=SEATS.len()).map(|i| row(i as f64, i > 0)).collect(),
-        ..ElementGame::default()
-    };
-    let written = write_element(&table_id, &table, &values).unwrap().rows;
+    let written = write_element(&id, &element, &values).unwrap().rows;
     let places = written.rows(RowKey::TabletPlaces);
     assert_eq!(places.len(), 1, "one place");
     let fields = RowKey::TabletPlaces.fields().len();
@@ -164,18 +157,17 @@ fn a_tablet_place_hook_writes_its_place_and_its_seats_in_another_element() {
         .collect();
     assert_eq!(offset, OFFSET);
     let seat_rows = written.rows(RowKey::TabletSeats);
-    let foreign = rows_id(&seats_id).unwrap();
+    assert_eq!(seat_rows.len(), SEATS.len());
     for (i, r) in seat_rows.iter().enumerate() {
-        let row = u32::try_from(i + 2).unwrap();
+        let row = u32::try_from(i + 3).unwrap();
         assert_eq!(
             r[1],
-            Cell::Ref(Ref::Foreign(foreign.clone(), row)),
-            "seat {i} in the cushions' element"
+            Cell::Ref(Ref::Local(row)),
+            "seat {i} a row of the place's element"
         );
         assert_eq!(r[2], Cell::Str(SEATS[i].to_owned()));
     }
-    let seats_rows = write_element(&seats_id, &seats, &values).unwrap().rows;
-    let back = paged(tower, vec![written, seats_rows], &values);
+    let back = paged(tower, vec![written], &values);
     assert_eq!(back.rows(RowKey::TabletSeats).len(), SEATS.len());
     for r in back.rows(RowKey::TabletSeats) {
         let Cell::Ref(Ref::Local(i)) = r[1] else {

@@ -3,8 +3,10 @@
 //!
 //! - **Additive rows only, in its own elements:** every row is a new part in an element of [`KIND`]
 //!   (`towers.<Tower>.garden_fit.<b>.<f>.<t>`, the `b`, `f` and `t` of the study piece the part details, a park
-//!   piece's `b` its section past [`PARK_BLOCK`]), Atomic. It
+//!   piece's `b` its section past [`PARK_BLOCK`]; [`element_of`]), Atomic. It
 //!   never adds a row to an element another package or the lowering makes, and never moves, resizes or removes a row.
+//!   Its elements hold no other row but one: the jeongja's tea table, which the lowering writes in its cushions'
+//!   element (`game::elements::ElementMap`'s tea-table override).
 //!   The study pieces the game builds properly instead (pine trunks, culms, stepping stones, the jeongja's posts and
 //!   roof) are `game::park`'s and `game::planting`'s, not this package's.
 //! - **Decor, but for what a player sits on or stands against:** a row is decor that never collides ([`FLAGS`]),
@@ -43,7 +45,7 @@ use seoul_core::rows::names::LIGHT_KIT;
 use spatial::{Grid3, SpatialError};
 
 use super::ceiling::finish as finish_of_key;
-use super::elements::Kind;
+use super::elements::{Kind, Slot};
 use super::layers::DetailLayer;
 use super::park::solids::Local;
 use super::park::{DECOR, WALK_FLAGS, seats::SEAT_FINISH};
@@ -98,6 +100,23 @@ pub const FRONT: &str = "Front";
 pub const NO_HOST: &str = "the garden detail's host piece has no element or none of the rows the detail reads";
 /// Why the package fails on a light whose part has no row.
 pub const NO_LAMP_PART: &str = "the garden detail hangs a light on a part that has no row";
+
+/// The indices `[b, f, t]` of the package's element for the parts that detail a piece at `slot`: the slot's, a park
+/// piece's `b` past [`PARK_BLOCK`].
+pub fn at_of(slot: &Slot) -> [u32; 3] {
+    let b = if slot.kind == Kind::Park {
+        PARK_BLOCK + slot.b
+    } else {
+        slot.b
+    };
+    [b, slot.f, slot.t]
+}
+
+/// The package's element for the parts that detail a piece at `slot` ([`at_of`]).
+pub fn element_of(slot: &Slot) -> ElementId {
+    let [b, f, t] = at_of(slot);
+    ElementId::new(slot.tower, KIND.element_kind(), b, f, t)
+}
 
 /// The error for a host piece the package can't read ([`NO_HOST`]).
 pub(crate) fn no_host(tag: PieceTag) -> LowerError {
@@ -215,13 +234,8 @@ impl<'a> Fit<'a> {
             self.kept_out += 1;
             return Ok(None);
         }
-        let b = if slot.kind == Kind::Park {
-            PARK_BLOCK + slot.b
-        } else {
-            slot.b
-        };
         self.parts.push(DetailPart {
-            at: [b, slot.f, slot.t],
+            at: at_of(&slot),
             solid,
             finish,
             tag: host,

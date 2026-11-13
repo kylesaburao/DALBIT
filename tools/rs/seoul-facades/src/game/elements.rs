@@ -20,9 +20,12 @@
 //!   `f`, or `i + 1` when the piece wraps the outline ([`ElementMap::rooms`]); a tree or plant to its blob's element; a ceiling panel to
 //!   [`ceiling_panel`]; a lobby to [`models::Floor::slot`].
 //!
-//! A show run is its own element ([`crate::game::show`]): [`ElementMap::assign_runs`] moves each played line piece from
-//! its facade element to its run's, the one override of the rule above, so its lowered parts ship in the run's Model.
-//! The piece keeps its slot (where it sits), and its id becomes the run's.
+//! Two overrides of the rule above give a piece another element's id; the piece keeps its slot (where it sits):
+//!
+//! - a show run is its own element ([`crate::game::show`]): [`ElementMap::assign_runs`] moves each played line piece
+//!   from its facade element to its run's, so its lowered parts ship in the run's Model;
+//! - the jeongja's tea table goes in its cushions' `garden_fit` element ([`ElementMap::of`]'s tea-table override), as
+//!   a tablet place's seats must be rows of its table's element.
 //!
 //! [`models`] writes each element's Models rows.
 
@@ -44,6 +47,8 @@ pub use models::{ElementModels, Floor, Unwritten, lift_path, model_name, write_m
 pub use slices::{At, Slice, Slices};
 
 use crate::game::RowFlags;
+use crate::game::garden_fit::{self, pavilion};
+use crate::game::park::jeongja::Frame;
 use crate::game::show::{ShowOut, play_of_box, play_of_ring};
 use crate::names::{ElementId, Mat};
 use crate::study::{PieceTag, Prim, Tower};
@@ -113,7 +118,24 @@ impl ElementMap {
             };
             map.place(&prim.tag(), mat_of(prim), at)?;
         }
+        map.seat_tea_table(t);
         Ok(map)
+    }
+
+    /// The tea-table override (module doc): the jeongja's centre block
+    /// ([`TEA_TABLE`](crate::game::park::jeongja::TEA_TABLE)) takes the id of the element its cushions
+    /// ([`TEA_CUSHIONS`](garden_fit::TEA_CUSHIONS)) are made in, the `garden_fit` element of their host's slot. Its
+    /// tablet place (`page::hooks::Hook::TabletPlace`) is written on the table's element and lists the cushions as its
+    /// seats, and a page grafts each element on its own, so a seat in another element could dangle: the place's seats
+    /// must be rows of its own element. Nothing else moves; a tower with no jeongja keeps its map.
+    fn seat_tea_table(&mut self, t: &Tower) {
+        let Some(f) = Frame::of(t) else { return };
+        let Some(host) = self.placed.get(&pavilion::host(&f)).map(|p| p.slot) else {
+            return;
+        };
+        if let Some(table) = self.placed.get_mut(&f.block.tag) {
+            table.id = garden_fit::element_of(&host);
+        }
     }
 
     /// Places one piece.
