@@ -27,14 +27,29 @@ not on main.
 - **Fingerprints:** only Seoul carries build stamps in the place today. The other roots have none, so a no-walk
   staleness check needs one small new stamp written by each swap (section 5).
 
-## The data and the readers do not change
+## The data and the readers
 
-The grid format, tiles, encoding, `SkyMaskLive` and the rain's lookups stay as they are: a u16 height code per 2-stud
-cell, 64 by 64 cells a tile, canonical strings. The world is about 4,980 by 4,390 studs, so 2,490 by 2,195 cells
-(5.47 million) in 39 by 35 tiles (1,365). Only how a tile's 4,096 heights are found changes. One small addition is
-proposed to `SkyMaskGrid` (the encoding's owner): `encodeCodes(h, codes)`, which encodes a tile from a filled u16
-buffer, so the build does not call a `heightAt` closure 5.47 million times. `buildTile(h, tx, tz, heightAt)` stays
-for the tests and the ray filler.
+The grid, `SkyMaskLive` and the rain's lookups stay as they are: a u16 height code per 2-stud cell, 64 by 64 cells a
+tile, canonical strings, every tile read through `SkyMaskGrid.decodeTile`. The world is about 4,980 by 4,390 studs, so
+2,490 by 2,195 cells (5.47 million) in 39 by 35 tiles (1,365). What changes is how a tile's 4,096 heights are found,
+and one more tile kind for size. `SkyMaskGrid` owns the encoding (its header holds the bytes):
+
+- **Encoding a filled tile.** `SkyMaskGrid.encodeCodes(h, codes)` encodes a tile from a filled u16 code buffer, so the
+  build does not call a `heightAt` closure 5.47 million times. `buildTile(h, tx, tz, heightAt)` stays for the tests
+  and the ray filler, and gives the same canonical string for the same codes.
+- **The tile kinds.** Kind 0, uniform, when every cell shares a code. Kind 1, runs: each row is the repeat marker or
+  (count, code) runs. Kind 2, delta: kind 1's rows, except that a row below the first may store its difference from
+  the row above as (count, delta) runs, flagged on its first count (`DELTA_FLAG`). A row is a delta row exactly when
+  that takes fewer pairs, and a tile is the delta kind exactly when its base64 is shorter than the runs kind's; every
+  other tile keeps its runs string. The delta kind serves a Tile up to `DELTA_TILE_MAX`; a larger Tile is stored as
+  runs.
+- **The encoder's version.** `SkyMaskGrid.Encoding` changes whenever `encodeCodes` may write another string for the
+  same codes. The build's settings line carries it (section 4), so a mask stored under another encoder reads stale and
+  builds whole.
+- **Size.** The budget is about 1 MB (brief 66 21.31), met by encoding first: the delta kind. 4-stud cells are only the
+  fallback, the user's call if only they meet it. `SkyMaskGrid.sizes` and `tileSizes` give a tile's base64 length with
+  the runs kind only and with the delta kind allowed, and the build's stats line reports `tiles plain <bytes> delta
+  <bytes>` over the tiles it rebuilt (the whole world's on a full build).
 
 ## 1. Top-down rasterisation (the plane)
 
@@ -161,14 +176,17 @@ of work in each 16.7 ms frame): about 5 to 14 s. Rays with only the waiting fixe
   sparse).
 - **A rebuild** walks, compares the new sums with the stored ones, and rasterises only the tiles that differ. An
   unchanged tile keeps its stored string. The expected diff of a turn is that list of tiles, as the plan's item 4
-  wants. A changed `Cell`, `Tile`, `Quantum`, grid origin or rule version dirties everything.
+  wants. A changed settings line (`SkyMaskPlan.settingsLine`: `Cell`, `Tile`, `Quantum`, the rule version
+  `SkyMaskPlan.Rule`, the encoder's version `SkyMaskGrid.Encoding`, the wet glass's reach and the wind's world
+  direction) or grid line (origin, tiles, base) dirties everything.
 - **Walking only what changed.** With the swap stamps of section 5, the build knows which roots changed. It walks
   only those (the Building is 56,000 parts: about 0.2 s), finds their dirty tiles, and fetches every part over each
   dirty tile with `workspace:GetPartBoundsInBox` (a tall box over the tile, movers excluded). That call's speed in
   Edit and its behaviour over 100,000 parts are **unmeasured**; if it disappoints, the fallback is the full walk
   (1 to 2.5 s), which is still fast.
 - **Glass** depends on neighbours: a tile's glass faces are recomputed when the tile or any of its 8 neighbours
-  changed height (a face reads the mask 1 stud outside itself, which can be the next tile).
+  changed height. A face reads the mask from 1 stud outside itself out to `Kit.Atmosphere.Rain.Drop.reach` further
+  (section 8), and Kit keeps that within one tile less the 1 stud, so the 8 neighbours hold every cell it reads.
 - Expected: a typical turn (one root swapped, some tens of tiles) in 1 to 4 s wall.
 
 ## 5. Staleness without a part walk
@@ -223,7 +241,7 @@ when the time since the slice began passes the budget, it writes progress, check
 - **Where it is called:** after every part in the raster (a part clipped to a tile is at most 4,096 cells, about
   0.4 ms), after every row of a ray-filled footprint, after every 64 instances in the walk (the 64 only spaces the
   clock reads; the clock still decides), after every tile's encode and every module written.
-- **Nothing atomic is long.** The walk uses a `GetChildren` stack (as `wetFaces` does), never `GetDescendants` on a
+- **Nothing atomic is long.** The walk uses a `GetChildren` stack (`SkyMaskWalk.world`), never `GetDescendants` on a
   root, which is one uninterruptible engine call over hundreds of thousands of instances. No `table.sort` over the
   world (the height bands are a counting sort). No `Snapshot.take`. The longest single step is a `GetChildren` on the
   widest folder or one module's `Source` (capped at 100,000 characters): a few ms.
@@ -234,7 +252,8 @@ when the time since the slice began passes the budget, it writes progress, check
   (600 waits at 10 Hz would otherwise add a minute). It drops back when frames are fast again.
 - **Each MCP call returns fast.** The existing mechanism is the right one and is kept: `Build5o.spawn(kind, folder)`
   starts the job in `task.spawn` and returns, the job lives in `_G.Build5oJobs`, `Build5o.status(kind)` reports it,
-  and `SkyMask.progress(folder)` reads the progress attribute on the job folder. The progress text gains the phase,
+  and the job's progress line lives in its `_G.Build5oJobs` record, never an attribute on the job's folder (that folder
+  becomes the live root at swap). The progress text gains the phase,
   tiles done of total, and the clock time of the last slice, so a reader can tell "running" from "dead". (`mjob` and
   `mwait` are for repo checks on the machine, not Studio jobs; the Studio poll stays `Build5o.status`.)
 - **Cancellation.** `Build5o.cancel(kind)` (a small addition in the jobs' owner, usable by every kind) sets
@@ -243,14 +262,27 @@ when the time since the slice began passes the budget, it writes progress, check
   Workspace untouched. Each `spawn` also gives the job a generation number; an older thread that wakes and sees a
   newer generation stops itself, so a retry after an MCP timeout can never leave two builds running.
 - **Memory: buffers, not tables.**
-  - per part, during the walk: one f32 record of its box and flags (24 bytes) in one buffer (about 10 MB for
-    414,000), and the Instance in one array (about 7 MB). CFrame and Size are read again only for the parts that
-    survive the early-stop test;
-  - the tile and band grouping: two u32 buffers (counts and indices, about 3 MB);
-  - the tile's work heights: one 16 KB f32 buffer and one 64-value block buffer, reused for all tiles;
-  - no world-sized height buffer is needed: finished tiles are their encoded strings (about 1 MB in all).
-  About 20 MB at the peak, released when the job ends. With the box-query route of section 4 the per-part buffers
-  are not needed at all.
+  - per part: one record in `SkyMaskDriver`'s store: its kind, glass flag, root number and salt, its CFrame's 12
+    components and its size as f32 (Roblox holds them as f32, so nothing is lost), and its tile range. The Instance is
+    kept only for a mesh, union or other Ray part (the rays' Include list);
+  - the store grows a page at a time (`SkyMaskDriver`'s fixed count of records a page), never by copying what it
+    holds: a doubling buffer near the world's part count would make 40 MB and copy 20 MB in one engine call;
+  - the tile grouping: u32 buffers of each tile's running end and its record numbers (`SkyMaskDriver.index`, a
+    counting sort); the height bands (`SkyMaskRaster.Band`) are grouped within each tile's paint
+    (`SkyMaskRaster.paintTile`);
+  - the tile's work buffers, made once a build and reused for every tile (`SkyMaskRaster.new`): the heights and ray
+    tops as f64, the u16 codes `encodeCodes` reads and the 8 by 8 blocks' minimums;
+  - no world-sized height buffer is needed: finished tiles are their encoded strings (about 1 MB in all, the size
+    budget above).
+  The peak is the store's pages, released when the job ends.
+- **What the store holds.** A full build records every part the walk finds. A rebuild walks only the roots whose swap
+  stamp moved and the parts under no root (section 4); the parts of the roots it leaves unwalked, over the dirty tiles
+  and their 8 neighbours, are fetched into the same store with no sums (`SkyMaskDriver.reach`), by `SkyMaskWalk.Fetch`:
+  - **Box** (the default): per region tile, `workspace:GetPartBoundsInBox` over the tile widened by one Cell, from
+    Base up to the highest blocking top, movers excluded, in `FETCH_SPLIT` by `FETCH_SPLIT` boxes; a part across a
+    seam is recorded once. A part outside the Default collision group is not found, as a ray passes it (the walk counts
+    and warns those);
+  - **Walk** (the fallback): each unwalked root whose stored sums reach the region, walked whole.
 - **Parallel Luau (Actors): do not plan on it.** Actors run scripts that the engine starts under an Actor; in Edit
   nothing starts scripts, and code run through `execute_luau` is serial. I expect it not to work in Edit and have
   not tested it; running the build in Play to get Actors would break "built in Edit". At 5 to 15 s it is not
@@ -276,16 +308,36 @@ when the time since the slice began passes the budget, it writes progress, check
 
 ## 8. Wet glass, the same way
 
-- **No second walk.** The one walk flags each blocking part whose Material is Glass and notes its tile; today's
-  `wetFaces` walk over every instance goes.
+- **No second walk.** The one walk flags each blocking part whose Material is Glass, under a root and outside its
+  skip list, and notes its tiles; no separate walk over every instance finds the glass.
 - **The plane's early stop does not lose the glass:** the stop skips painting, not the walk, so every facade pane
   under a roof edge is still listed.
-- **The rule is unchanged** (`WetGlass.facesOf`: the pane's two broad faces, each wet when the mask 1 stud outside
-  its top centre is open). It runs per tile once that tile and its 8 neighbours have final heights, reading the
-  just-built mask, with no rays. Buckets are per tile, as now, so glass is incremental with the heights (section 4).
-- Cost: two mask lookups a pane, a few µs. Even 40,000 panes is about 0.1 to 0.3 s.
-- Not changed here, for the user if wanted: one sample per face means a wide pane half under a canopy is all wet or
-  all dry.
+- **The rule: windward and near open sky** (brief 66 21.31; `WetGlass.facesOf`, `SkyMaskPlan.Rule`'s current
+  version). A pane whose thinnest axis is more than `MAX_TILT` off horizontal (a roof pane, a skylight) has no faces.
+  Each of another pane's two broad faces is wet when both hold:
+  - **windward:** its level outward normal points into the wind (its dot with `Kit.windToward()` below 0; a face along
+    the wind is lee). `Kit.windToward` is `Kit.Atmosphere.Wind.toward` turned through `Kit.world`, the bearing's one
+    world conversion;
+  - **near open sky:** some mask cell along the normal is open at the read point's height. The read point is 1 stud
+    out from the face's top centre; the reads step outward from it by the mask's Cell, out to
+    `Kit.Atmosphere.Rain.Drop.reach` past the read point. Kit's reach covers GUST's 70 to 90 stud overhang over J's
+    facade and stays within one tile (section 4).
+- **The horizontal stop.** The walk outward ends at the first solid on the pane's own level: one build-time level ray
+  per face (`WetGlass.Exposure.clearTo`, `SkyMask`'s level ray: the walk's blocking rule, recasting past the rest,
+  movers excluded), from the read point lowered `RAY_BELOW` (or half the pane's height when that is less), under the
+  frame's head and the slab over it. It is called only when the read point itself is covered. So an overhang over open
+  air reads wet, and a room's far wall, or a wall before the open street, ends the walk dry. The room-side face of a
+  window in a lee facade faces into the wind, and its walk ends at the room's far wall, so it stays dry.
+- **Falling rain stays vertical.** Its cover is the mask's vertical decision, made at build time; the visible streaks
+  keep Kit's lean (`Kit.Atmosphere.Rain.Streak.lean`).
+- **The settings line** carries the reach and the wind's world X and Z (`SkyMaskPlan.settingsLine`), so a change to
+  either, or to the rule, rebuilds the whole mask with its glass.
+- It runs per tile once that tile and its 8 neighbours have final heights, reading the just-built mask; its only rays
+  are the level rays. Buckets are per tile, so glass is incremental with the heights (section 4).
+- Cost: per face, the reads out to the reach (one per Cell) and at most one level ray (at most `MAX_CASTS` casts,
+  each well under a ms). Unmeasured under this rule.
+- Not changed here, for the user if wanted: one walk per face, from its top centre, means a wide pane half under a
+  canopy is all wet or all dry.
 - The haze's "indoors" needs nothing more: it is `covered(x, y, z)` at the camera, one lookup.
 
 ## 9. Correctness tests against a brute-force ray answer
@@ -325,15 +377,16 @@ short rays and the closed form both hit). A cell open on one side and hit on the
 
 ## Ownership (who holds what)
 
-- **Format and encoding:** `SkyMaskGrid` (adds `encodeCodes`). Readers unchanged.
+- **Format and encoding:** `SkyMaskGrid` (`encodeCodes`, the delta kind, `Encoding`). Readers unchanged.
 - **Raster arithmetic** (shapes, the plane, block test, tile sums' hash): a new pure module beside `SkyMaskPlan`
   in `studio/context`, tested offline.
-- **Roblox side** (the walk, the blocking predicate, mesh rays, the filler choice, progress): `SkyMask.luau`.
+- **Roblox side:** the walk, the roots, the movers, the blocking predicate and the fetch in `SkyMaskWalk.luau`; the
+  mesh rays, the glass's level ray, the filler choice, the stale checks and the modules in `SkyMask.luau`.
 - **The time-budget helper:** inside `SkyMask` to begin with. `Kit.chunk`'s flush and `SwapMover` yield by counts
   and are other owners' code; a shared helper is worth proposing only when a second build wants it.
 - **Jobs and cancel:** `Build5o` (cancel and the generation number serve every kind).
 - **Swap stamps:** the swap code (`Build5o.swap`, `SeoulGraft`, the Building's swap). Not the mask.
-- **Glass rule:** `WetGlass`, unchanged.
+- **Glass rule:** `WetGlass` (windward and near open sky, section 8).
 
 ## Recommended pipeline
 
