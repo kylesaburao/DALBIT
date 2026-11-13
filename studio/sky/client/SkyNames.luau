@@ -12,11 +12,14 @@
 --   SkyNames.Inst.<i>       -- instances the sky makes or finds by name: ReplicatedStorage.SkySync, its child
 --                           -- Configurations Rain, Banner, Panel and Drones, Panel's TrackTitles, the GUIs the
 --                           -- clients make, a cloud carrier, the drones' folder and a city screen's SurfaceGui;
---                           -- WeatherWorld (the weather's world heights and frame), a bolt's piece and the street's
---                           -- rain carriers; BuildVersion, the StringValue Rojo syncs into the sky's ReplicatedStorage
---                           -- folder from the director's gitignored BuildVersion.txt (the STAFF header's build version);
+--                           -- WeatherWorld (the weather's world heights and frame), a bolt's piece, StreetDrop and
+--                           -- StreetSplash (read by nothing); BuildVersion, the StringValue Rojo syncs into the sky's
+--                           -- ReplicatedStorage folder from the director's gitignored BuildVersion.txt (the STAFF
+--                           -- header's build version);
 --                           -- DalbitSkyMask, the sky mask's folder in ReplicatedStorage that the skymask build makes, its
---                           -- ModuleScript Header and the prefix Tiles of its tiles modules (Tiles<n>; SkyMaskLive)
+--                           -- ModuleScript Header, the prefix Tiles of its tiles modules (Tiles<n>; SkyMaskLive),
+--                           -- the prefix Glass of its wet-glass modules (Glass<n>; WetGlass) and the prefix Sums of
+--                           -- its tile sums' modules (Sums<n>, which only the build reads back)
 --   SkyNames.Attr.<a>       -- SkySync's attributes the server writes (Kit.Atmosphere.Attributes' keys and
 --                           -- Kit.Atmosphere.EventNights' CountAttribute, DarkAttribute and LockAttribute) and the Rain
 --                           -- Configuration's inS and outS (Kit.Atmosphere.Rain's); the drone show's DronesStart and
@@ -31,7 +34,8 @@
 --   SkyNames.BannerAnswer.<b> -- BannerAnswer's second argument: Taken (the banner is up) or Refused (its filter failed)
 --   SkyNames.ListSeparator  -- what joins the entries of a list the sky publishes as one attribute (the Panel's)
 --   SkyNames.Fade.<f>       -- the teleport fade's ways (Out, In), Fade's second argument
---   SkyNames.Kind.<k>       -- the rain carriers' kinds (Drop, Streak, Portal), also their parts' names
+--   SkyNames.Kind.<k>       -- the rain carriers' kinds (Drop, Streak, Splash: RainPool's looks), also their parts'
+--                           -- names; Portal is read by nothing
 --   SkyNames.Command.<c>    -- each staff chat command (a key of Kit.Atmosphere.Staff.commands, of
 --                           -- DroneConfig.Commands, LightsRow.Commands or HallDj.Commands) and the request it makes
 --   SkyNames.Shape.<s>      -- the drone show's shapes (DroneConfig.Sequence, DroneShow)
@@ -85,9 +89,11 @@ SkyNames.Module = table.freeze({
 	DawnMist = "DawnMist",
 	Outdoors = "Outdoors",
 	RainParts = "RainParts",
-	DryZone = "DryZone",
+	BowlRoof = "BowlRoof",
+	RainPool = "RainPool",
 	SkyMaskGrid = "SkyMaskGrid",
 	SkyMaskLive = "SkyMaskLive",
+	WetGlass = "WetGlass",
 	PanelUi = "PanelUi",
 	PanelControls = "PanelControls",
 	PanelRail = "PanelRail",
@@ -136,6 +142,8 @@ SkyNames.Inst = table.freeze({
 	DalbitSkyMask = "DalbitSkyMask",
 	Header = "Header",
 	Tiles = "Tiles",
+	Glass = "Glass",
+	Sums = "Sums",
 })
 
 SkyNames.Attr = table.freeze({
@@ -210,6 +218,7 @@ SkyNames.Fade = table.freeze({
 SkyNames.Kind = table.freeze({
 	Drop = "Drop",
 	Streak = "Streak",
+	Splash = "Splash",
 	Portal = "Portal",
 })
 

@@ -50,7 +50,7 @@
 --     The venue's Beams are read once at start (VenueBeams.of, a bad value warned once). A plan that is missing or has no
 --     floor warns once and draws no cones. The cones, the haze and StadiumRig's lasers' stops share the venue's plan, found
 --     once at start (the lasers in its terms through the venue's frame: the site's, Kit.Site, at the plan's Root.z, a
---     VenueFrame.Place), the stops with the sky's DryZone: either missing warns once and the casts run with no limit. Each frame
+--     VenueFrame.Place), the stops with the sky's BowlRoof: either missing warns once and the casts run with no limit. Each frame
 --     before the render VenueHeadLevels.level picks the lasers' look at Rave and Event (RigStadiumSetup's values), and
 --     the laser engine gives the lasers' frame in every phase (StadiumLasers.step over the room's laserHost, SeoulRoom's:
 --     the playing track, its TimePosition, the player's reduce motion, the room's laser gate and the staff's laser
@@ -633,7 +633,7 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 		place = if rigPlan ~= nil
 			then VenueFrame.place(BuildingFrame, VenueFrame.raised(Kit.Site, rigPlan.Root.z))
 			else nil,
-		dryZone = RigStadiumSetup.dryZoneOf(deps),
+		bowlRoof = RigStadiumSetup.bowlRoofOf(deps),
 		bodies = RigStadiumSetup.bodiesOf(deps.venue),
 		warn = deps.warn,
 	})

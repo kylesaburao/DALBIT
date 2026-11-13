@@ -1,7 +1,7 @@
 --!strict
 -- Where the weather shows by the camera's height (brief 34; docs/detail-notes/b5-features-design.md items 11 and 13):
 -- the main floor and outside above the junction (SkyCycle's floor weight), and the street below the cloud deck. Pure
--- Luau, no Roblox API: SkyCycle and StreetRain pass the heights, and the offline tests (studio/sky/tests/storm.luau)
+-- Luau, no Roblox API: SkyCycle passes the heights, and the offline tests (studio/sky/tests/storm.luau)
 -- drive it.
 --   Outdoors.street(y, streetTop, band)            -- 0 at or above streetTop (the deck's base, a world height) to 1
 --                                                  -- at band studs below it and lower: the street's share

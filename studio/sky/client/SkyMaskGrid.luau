@@ -11,9 +11,28 @@
 --       samples heightAt(x, z) at every cell centre of tile (tx, tz) and returns the encoded tile. heightAt gives the
 --       world Y of the highest blocking surface there, or nil for no hit. Raises an error on a tile outside the grid,
 --       or a height that is not finite, below Base or past the top code: the constructor reports it, nothing clamps
+--   SkyMaskGrid.encodeCodes(h, codes) -> string
+--       the encoded tile of a filled code buffer: codes holds Tile * Tile u16 codes, cell (cx, cz)'s at
+--       (cz * Tile + cx) * 2 (Tile's layout below), and the result is the canonical string buildTile gives for the
+--       same codes (buildTile is codeOf at every cell centre, then this): uniform when every cell shares a code, else
+--       the delta kind when its string is shorter than the runs kind's, else the runs kind. Raises an error on a buffer
+--       of another length
+--   SkyMaskGrid.sizes(h, codes) -> Sizes
+--       what a filled code buffer costs stored, without changing what encodeCodes writes: { plain, delta }, the base64
+--       length with the runs kind only and with the delta kind allowed (encodeCodes' own, so delta <= plain). A uniform
+--       tile is uniform in both. Raises encodeCodes' error on a buffer of another length
+--   SkyMaskGrid.tileSizes(h, s) -> Sizes
+--       sizes of an encoded tile's codes, whichever kind s is; raises decodeTile's errors
+--   SkyMaskGrid.Encoding                  -- the encoding's version: it changes whenever encodeCodes may write another
+--                                         -- string for the same codes, so a build keeping stored tiles can tell
+--   SkyMaskGrid.codeOf(h, y, x, z) -> number
+--       the height code of a surface at world height y (nil: no hit, code 0) over world (x, z), which only name the
+--       place in an error: raises one on a height that is not finite, below Base or past the top code
+--   SkyMaskGrid.Centre                    -- a cell's centre, in cells from its low edge (where every sample is taken)
 --   SkyMaskGrid.decodeTile(h, s) -> Tile
---       an encoded tile, decoded; raises an error on bad base64, an unknown kind, a wrong length, a row whose counts
---       don't sum to Tile or a repeat marker on the first row. Tile is opaque: read it only through codeAt
+--       an encoded tile of any kind, decoded; raises an error on bad base64, an unknown kind, a wrong length, a row
+--       whose counts don't sum to Tile, a repeat marker or delta row on the first row, or a delta tile under a Tile past
+--       DELTA_TILE_MAX. Tile is opaque: read it only through codeAt
 --   SkyMaskGrid.codeAt(h, tile, cx, cz) -> number
 --       the height code of cell (cx, cz) within the tile, each an integer from 0 to Tile - 1
 --   SkyMaskGrid.new(h, tiles, block?) -> Mask
@@ -35,7 +54,8 @@
 --       whether something solid stands directly over world (x, y, z): height(x, z) exists and y < height
 --   SkyMaskGrid.stats(tiles) -> Stats
 --       the encoded tiles' summary for the build's report: { tiles, uniform, bytes }, the tiles present, how many of
---       them are uniform, and the bytes stored (the base64 strings' total length)
+--       them are uniform, and the bytes stored (the base64 strings' total length). It reads each kind from the string's
+--       first base64 group alone
 --   SkyMaskGrid.base64Encode(b) -> string
 --       b's bytes as base64 (RFC 4648's standard alphabet, padded with "="), the tiles' encoding
 --   SkyMaskGrid.base64Decode(s) -> buffer
@@ -44,12 +64,14 @@
 --   SkyMaskGrid.fingerprint(text) -> string
 --       FNV-1a 32 over text's bytes, as 8 lower-case hex digits: the header's fingerprint of the Snapshot rows the
 --       build read. Deterministic; not a security hash
+--   SkyMaskGrid.hash(b) -> number
+--       FNV-1a 32 over b's bytes, as a number from 0 to 2^32 - 1 (fingerprint's hash, for a caller's scratch buffer)
 -- The data:
 --   The grid is aligned to the world's X and Z. Cell (gx, gz), integers from 0, spans world X from
 --   OriginX + gx * Cell to OriginX + (gx + 1) * Cell (Z alike, from OriginZ); a point on a shared edge belongs to the
---   cell above it (floor). Its centre, where buildTile samples, is OriginX + (gx + 0.5) * Cell. Tile (tx, tz) holds the
---   cells gx = tx * Tile + cx and gz = tz * Tile + cz for cx and cz from 0 to Tile - 1; the grid is TilesX by TilesZ
---   tiles, and tile (tx, tz) is at index tz * TilesX + tx + 1. The build places the origin on a world multiple of
+--   cell above it (floor). Its centre, where every height is sampled, is OriginX + (gx + Centre) * Cell. Tile (tx, tz)
+--   holds the cells gx = tx * Tile + cx and gz = tz * Tile + cz for cx and cz from 0 to Tile - 1; the grid is TilesX by
+--   TilesZ tiles, and tile (tx, tz) is at index tz * TilesX + tx + 1. The build places the origin on a world multiple of
 --   Cell * Tile; the grid itself accepts any origin.
 --   A cell's height code is a u16. Code 0: no hit, nothing above down to the bottom. Code k >= 1: the height
 --   Base + (k - 1) * Quantum, where k = ceil((Y - Base) / Quantum) + 1 for the surface's world Y. The height is
@@ -60,9 +82,14 @@
 --     kind 1, runs: the kind byte, then Tile rows, cz = 0 first. A row is either the repeat marker, a single u16 0,
 --       meaning the same codes as the row before (never on row 0), or (count u16 >= 1, code u16) pairs running along
 --       cx from 0, their counts summing to Tile.
---   buildTile's output is canonical, so equal data gives the same string (tiles are the build's diff elements): a tile
---   whose cells all share a code is uniform, a row equal to the row before is the repeat marker, and runs are maximal
---   (two adjacent runs never share a code).
+--     kind 2, delta (only while Tile is at most DELTA_TILE_MAX, 32767): kind 1's rows, except that a row (never row 0)
+--       may be a delta row, marked by DELTA_FLAG (0x8000) added to its first count: its pairs are (count, delta), and
+--       each cell's code is the code above it (row cz - 1) plus delta, modulo 65536.
+--   buildTile's and encodeCodes' output is canonical, so equal data gives the same string (tiles are the build's diff
+--   elements): a tile whose cells all share a code is uniform, a row equal to the row before is the repeat marker, and
+--   runs are maximal (two adjacent runs never share a value). A delta tile's row is a delta row exactly when it takes
+--   fewer pairs than its plain runs, and the tile is the delta kind exactly when its base64 is shorter than the runs
+--   kind's; every other tile stays the runs kind, with the same string as before the delta kind existed.
 -- Each Mask owns its decoded tiles; the module holds no state. ModuleScript at ReplicatedStorage.DalbitSky.SkyMaskGrid.
 -- Mirror of studio/sky/client/SkyMaskGrid.luau in the project folder.
 local N = require("./SkyNames")
@@ -94,17 +121,25 @@ export type Mask = {
 	maxima: { [number]: Maxima },
 }
 export type Stats = { tiles: number, uniform: number, bytes: number }
+-- a tile's stored length (base64 characters) as the runs kind (plain) and as encodeCodes writes it with the delta kind
+-- allowed (delta)
+export type Sizes = { plain: number, delta: number }
 
 local WHO = N.Module.SkyMaskGrid
 local KIND_UNIFORM = 0
 local KIND_RUNS = 1
+local KIND_DELTA = 2
 local NO_HIT = 0 -- the code for nothing above
 local REPEAT = 0 -- a row's first u16 when the row repeats the row before (a run's count is never 0)
 local U16_MAX = 65535
 local U16 = 2 -- bytes in a u16
 local UNIFORM_BYTES = 1 + U16 -- the kind byte and the code
 local PAIR = 2 * U16 -- bytes in a (count, code) pair
-local CENTRE = 0.5 -- a cell's centre, in cells from its low edge
+local CODES = U16_MAX + 1 -- a delta row's values wrap modulo the u16's range
+-- set on a delta row's first count: counts stay below it while Tile is at most DELTA_TILE_MAX
+local DELTA_FLAG = 0x8000
+local DELTA_TILE_MAX = DELTA_FLAG - 1 -- the largest Tile the delta kind serves; a larger Tile is stored as runs
+local B64_GROUP, B64_CHARS = 3, 4 -- base64 writes each 3 bytes (or fewer, padded) as 4 characters
 
 local FNV_OFFSET = 2166136261 -- FNV-1a 32's offset basis
 -- FNV-1a 32's prime 16777619 is 2^24 + 403: the multiply is a 24-bit shift plus a small product, each exact in a double
@@ -129,6 +164,11 @@ local EMPTY: Tile = table.freeze({ code = NO_HIT, codes = nil })
 
 -- cells along a side of maxIn's blocks by default: 8 studs at a 2-stud Cell, two of the rain's 4-stud near cells
 SkyMaskGrid.Block = 4
+-- a cell's centre, in cells from its low edge: every sampler (buildTile, the raster) reads the height there
+SkyMaskGrid.Centre = 0.5
+-- the encoding's version: it changes whenever encodeCodes may write a different string for the same codes, so a build
+-- that keeps stored tiles can tell they were written by another encoder
+SkyMaskGrid.Encoding = 2
 
 local function finite(v: any): boolean
 	return type(v) == "number" and v == v and v > -math.huge and v < math.huge
@@ -136,6 +176,11 @@ end
 
 local function integer(v: any, low: number, high: number): boolean
 	return finite(v) and v == math.floor(v) and v >= low and v <= high
+end
+
+-- the base64 length of n bytes
+local function b64Length(n: number): number
+	return math.ceil(n / B64_GROUP) * B64_CHARS
 end
 
 local function encode64(b: buffer): string
@@ -236,7 +281,7 @@ function SkyMaskGrid.header(
 	})
 end
 
--- the code for a surface at world height y over (x, z), or nil for no hit
+-- the code for a surface at world height y over (x, z), or nil for no hit (SkyMaskGrid.codeOf)
 local function codeOf(h: Header, y: number?, x: number, z: number): number
 	if y == nil then
 		return NO_HIT
@@ -252,6 +297,8 @@ local function codeOf(h: Header, y: number?, x: number, z: number): number
 	return k
 end
 
+SkyMaskGrid.codeOf = codeOf
+
 -- whether row cz of codes equals row cz - 1
 local function sameAsAbove(codes: buffer, t: number, cz: number): boolean
 	local row, above = cz * t * U16, (cz - 1) * t * U16
@@ -263,10 +310,52 @@ local function sameAsAbove(codes: buffer, t: number, cz: number): boolean
 	return true
 end
 
--- the runs kind's bytes for a tile's codes
-local function encodeRuns(codes: buffer, t: number): buffer
+-- the value a row stores for cell cx of row cz: its code, or for a delta row its code less the row before's, wrapped
+-- to a u16
+local function valueAt(codes: buffer, t: number, cz: number, cx: number, delta: boolean): number
+	local code = buffer.readu16(codes, (cz * t + cx) * U16)
+	if not delta then
+		return code
+	end
+	return (code - buffer.readu16(codes, ((cz - 1) * t + cx) * U16)) % CODES
+end
+
+-- the (count, value) pairs row cz of codes takes, plain or as a delta row
+local function pairsIn(codes: buffer, t: number, cz: number, delta: boolean): number
+	local pairs = 1
+	for cx = 1, t - 1 do
+		if valueAt(codes, t, cz, cx, delta) ~= valueAt(codes, t, cz, cx - 1, delta) then
+			pairs += 1
+		end
+	end
+	return pairs
+end
+
+-- writes row cz's maximal runs at o, the first count flagged when delta; returns the offset past them
+local function writeRow(out: buffer, o: number, codes: buffer, t: number, cz: number, delta: boolean): number
+	local cx = 0
+	local flag = if delta then DELTA_FLAG else 0
+	while cx < t do
+		local value = valueAt(codes, t, cz, cx, delta)
+		local count = 1
+		while cx + count < t and valueAt(codes, t, cz, cx + count, delta) == value do
+			count += 1
+		end
+		buffer.writeu16(out, o, count + flag)
+		buffer.writeu16(out, o + U16, value)
+		flag = 0
+		o += PAIR
+		cx += count
+	end
+	return o
+end
+
+-- the bytes of a tile's codes as the runs kind, or with mixed as the delta kind: each row (after the first) that
+-- repeats the row before is the marker, and with mixed a row whose delta runs are fewer than its plain runs is a delta
+-- row
+local function encodeRows(codes: buffer, t: number, mixed: boolean): buffer
 	local out = buffer.create(1 + t * t * PAIR)
-	buffer.writeu8(out, 0, KIND_RUNS)
+	buffer.writeu8(out, 0, if mixed then KIND_DELTA else KIND_RUNS)
 	local o = 1
 	for cz = 0, t - 1 do
 		if cz > 0 and sameAsAbove(codes, t, cz) then
@@ -274,23 +363,57 @@ local function encodeRuns(codes: buffer, t: number): buffer
 			o += U16
 			continue
 		end
-		local row = cz * t * U16
-		local cx = 0
-		while cx < t do
-			local code = buffer.readu16(codes, row + cx * U16)
-			local count = 1
-			while cx + count < t and buffer.readu16(codes, row + (cx + count) * U16) == code do
-				count += 1
-			end
-			buffer.writeu16(out, o, count)
-			buffer.writeu16(out, o + U16, code)
-			o += PAIR
-			cx += count
-		end
+		local delta = mixed and cz > 0 and pairsIn(codes, t, cz, true) < pairsIn(codes, t, cz, false)
+		o = writeRow(out, o, codes, t, cz, delta)
 	end
 	local exact = buffer.create(o)
 	buffer.copy(exact, 0, out, 0, o)
 	return exact
+end
+
+-- whether every cell of codes (Tile * Tile u16s) holds the same code as the first
+local function isUniform(codes: buffer, t: number): boolean
+	local first = buffer.readu16(codes, 0)
+	for i = U16, (t * t - 1) * U16, U16 do
+		if buffer.readu16(codes, i) ~= first then
+			return false
+		end
+	end
+	return true
+end
+
+function SkyMaskGrid.encodeCodes(h: Header, codes: buffer): string
+	local t = h.Tile
+	if buffer.len(codes) ~= t * t * U16 then
+		error(`{WHO}: a code buffer of {buffer.len(codes)} bytes is not a tile's {t * t * U16}`, 2)
+	end
+	if isUniform(codes, t) then
+		local out = buffer.create(UNIFORM_BYTES)
+		buffer.writeu8(out, 0, KIND_UNIFORM)
+		buffer.writeu16(out, 1, buffer.readu16(codes, 0))
+		return encode64(out)
+	end
+	local plain = encodeRows(codes, t, false)
+	if t > DELTA_TILE_MAX then
+		return encode64(plain)
+	end
+	local delta = encodeRows(codes, t, true)
+	return encode64(if b64Length(buffer.len(delta)) < b64Length(buffer.len(plain)) then delta else plain)
+end
+
+function SkyMaskGrid.sizes(h: Header, codes: buffer): Sizes
+	local t = h.Tile
+	if buffer.len(codes) ~= t * t * U16 then
+		error(`{WHO}: a code buffer of {buffer.len(codes)} bytes is not a tile's {t * t * U16}`, 2)
+	end
+	if isUniform(codes, t) then
+		return table.freeze({ plain = b64Length(UNIFORM_BYTES), delta = b64Length(UNIFORM_BYTES) })
+	end
+	local plain = b64Length(buffer.len(encodeRows(codes, t, false)))
+	if t > DELTA_TILE_MAX then
+		return table.freeze({ plain = plain, delta = plain })
+	end
+	return table.freeze({ plain = plain, delta = math.min(plain, b64Length(buffer.len(encodeRows(codes, t, true)))) })
 end
 
 function SkyMaskGrid.buildTile(h: Header, tx: number, tz: number, heightAt: (x: number, z: number) -> number?): string
@@ -299,32 +422,45 @@ function SkyMaskGrid.buildTile(h: Header, tx: number, tz: number, heightAt: (x: 
 	end
 	local t = h.Tile
 	local codes = buffer.create(t * t * U16)
-	local first: number? = nil
-	local uniform = true
 	for cz = 0, t - 1 do
-		local z = h.OriginZ + (tz * t + cz + CENTRE) * h.Cell
+		local z = h.OriginZ + (tz * t + cz + SkyMaskGrid.Centre) * h.Cell
 		for cx = 0, t - 1 do
-			local x = h.OriginX + (tx * t + cx + CENTRE) * h.Cell
-			local code = codeOf(h, heightAt(x, z), x, z)
-			buffer.writeu16(codes, (cz * t + cx) * U16, code)
-			if first == nil then
-				first = code
-			elseif code ~= first then
-				uniform = false
-			end
+			local x = h.OriginX + (tx * t + cx + SkyMaskGrid.Centre) * h.Cell
+			buffer.writeu16(codes, (cz * t + cx) * U16, codeOf(h, heightAt(x, z), x, z))
 		end
 	end
-	if uniform then
-		local out = buffer.create(UNIFORM_BYTES)
-		buffer.writeu8(out, 0, KIND_UNIFORM)
-		buffer.writeu16(out, 1, first :: number)
-		return encode64(out)
-	end
-	return encode64(encodeRuns(codes, t))
+	return SkyMaskGrid.encodeCodes(h, codes)
 end
 
--- the runs kind's payload in bytes, decoded into a code per cell
-local function decodeRuns(bytes: buffer, t: number): buffer
+-- one delta or plain row's pairs from o, decoded into row cz of codes; returns the offset past them
+local function decodeRow(bytes: buffer, o: number, codes: buffer, t: number, cz: number, delta: boolean): number
+	local n = buffer.len(bytes)
+	local row = cz * t * U16
+	local cx = 0
+	while cx < t do
+		if o + PAIR > n then
+			error(`{WHO}: a runs tile ends inside row {cz}`, 4)
+		end
+		local count, value = buffer.readu16(bytes, o), buffer.readu16(bytes, o + U16)
+		if delta and cx == 0 then
+			count -= DELTA_FLAG
+		end
+		if count <= 0 or cx + count > t then
+			error(`{WHO}: row {cz}'s run of {count} at cell {cx} does not fit the tile's {t}`, 4)
+		end
+		for c = cx, cx + count - 1 do
+			local code = if delta then (buffer.readu16(codes, row - t * U16 + c * U16) + value) % CODES else value
+			buffer.writeu16(codes, row + c * U16, code)
+		end
+		cx += count
+		o += PAIR
+	end
+	return o
+end
+
+-- the runs or delta kind's payload in bytes, decoded into a code per cell; mixed reads the delta kind, whose rows may
+-- be delta rows
+local function decodeRuns(bytes: buffer, t: number, mixed: boolean): buffer
 	local n = buffer.len(bytes)
 	local codes = buffer.create(t * t * U16)
 	local o = 1
@@ -333,7 +469,8 @@ local function decodeRuns(bytes: buffer, t: number): buffer
 		if o + U16 > n then
 			error(`{WHO}: a runs tile ends before row {cz}`, 3)
 		end
-		if buffer.readu16(bytes, o) == REPEAT then
+		local first = buffer.readu16(bytes, o)
+		if first == REPEAT then
 			if cz == 0 then
 				error(`{WHO}: a runs tile repeats before its first row`, 3)
 			end
@@ -341,21 +478,11 @@ local function decodeRuns(bytes: buffer, t: number): buffer
 			o += U16
 			continue
 		end
-		local cx = 0
-		while cx < t do
-			if o + PAIR > n then
-				error(`{WHO}: a runs tile ends inside row {cz}`, 3)
-			end
-			local count, code = buffer.readu16(bytes, o), buffer.readu16(bytes, o + U16)
-			if count == 0 or cx + count > t then
-				error(`{WHO}: row {cz}'s run of {count} at cell {cx} does not fit the tile's {t}`, 3)
-			end
-			for c = cx, cx + count - 1 do
-				buffer.writeu16(codes, row + c * U16, code)
-			end
-			cx += count
-			o += PAIR
+		local delta = mixed and first >= DELTA_FLAG
+		if delta and cz == 0 then
+			error(`{WHO}: a delta tile's first row is a delta row`, 3)
 		end
+		o = decodeRow(bytes, o, codes, t, cz, delta)
 	end
 	if o ~= n then
 		error(`{WHO}: a runs tile has {n - o} bytes past its last row`, 3)
@@ -372,7 +499,12 @@ function SkyMaskGrid.decodeTile(h: Header, s: string): Tile
 		end
 		return table.freeze({ code = buffer.readu16(bytes, 1), codes = nil })
 	elseif kind == KIND_RUNS then
-		return table.freeze({ code = NO_HIT, codes = decodeRuns(bytes, h.Tile) })
+		return table.freeze({ code = NO_HIT, codes = decodeRuns(bytes, h.Tile, false) })
+	elseif kind == KIND_DELTA then
+		if h.Tile > DELTA_TILE_MAX then
+			error(`{WHO}: a delta tile with Tile {h.Tile}, past the kind's {DELTA_TILE_MAX}`, 2)
+		end
+		return table.freeze({ code = NO_HIT, codes = decodeRuns(bytes, h.Tile, true) })
 	end
 	error(`{WHO}: unknown tile kind {kind}`, 2)
 end
@@ -553,23 +685,36 @@ function SkyMaskGrid.stats(tiles: { [number]: string }): Stats
 	for _, s in tiles do
 		count += 1
 		bytes += #s
-		if buffer.readu8(decode64(s), 0) == KIND_UNIFORM then
+		-- the kind byte, from the first base64 group alone
+		if buffer.readu8(decode64(string.sub(s, 1, B64_CHARS)), 0) == KIND_UNIFORM then
 			uniform += 1
 		end
 	end
 	return table.freeze({ tiles = count, uniform = uniform, bytes = bytes })
 end
 
+function SkyMaskGrid.tileSizes(h: Header, s: string): Sizes
+	local codes = SkyMaskGrid.decodeTile(h, s).codes
+	if codes == nil then
+		return table.freeze({ plain = #s, delta = #s })
+	end
+	return SkyMaskGrid.sizes(h, codes)
+end
+
 SkyMaskGrid.base64Encode = encode64
 SkyMaskGrid.base64Decode = decode64
 
-function SkyMaskGrid.fingerprint(text: string): string
+function SkyMaskGrid.hash(b: buffer): number
 	local h = FNV_OFFSET
-	for i = 1, #text do
-		h = bit32.bxor(h, string.byte(text, i))
+	for i = 0, buffer.len(b) - 1 do
+		h = bit32.bxor(h, buffer.readu8(b, i))
 		h = (bit32.lshift(h, FNV_SHIFT) + h * FNV_LOW) % MOD32
 	end
-	return string.format("%08x", h)
+	return h
+end
+
+function SkyMaskGrid.fingerprint(text: string): string
+	return string.format("%08x", SkyMaskGrid.hash(buffer.fromstring(text)))
 end
 
 return table.freeze(SkyMaskGrid)
