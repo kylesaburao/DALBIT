@@ -462,31 +462,25 @@ function Facade.parkedPanels(line: GlassLine, o: { number }, opts: PanelOpts): {
 end
 
 -- The opening of a portal end at plate edge y = edgeY (inward as Facade.portalEnd), the interior glass line at x0 and
--- the floor zFloor, its pieces Kit.Room's corridor-end values (answer 21.19; design section 13): the balustrade from
--- the interior glass line's face to the west gate post's (Kit.run, abutting both); the two gate posts (Kit.Room.Post);
--- from each post a guard on gust-hall's guard line (Kit.Room.Guard.Lines), a clear pane under a steel rail, out to
--- Kit.Room.Deck.Out beyond the plate edge; and across the gate's span the deck piece, steel frame and oak boards
--- (Kit.Room.Deck), out to the same line.
-local function gateEnd(
-	m: Instance,
-	gate: { number },
-	x0: number,
-	edgeY: number,
-	inward: number,
-	zSlab: number,
-	zFloor: number
-)
+-- the floor zFloor, its pieces Kit.Room's corridor-end values (answer 21.19; design sections 13 and 14): the balustrade
+-- from the interior glass line's face to the west gate post's (Kit.run, abutting both); the two gate posts
+-- (Kit.Room.Post); from each post a guard on gust-hall's guard line (Kit.Room.Guard.Lines), a clear pane under a steel
+-- rail, out to Kit.Room.Deck.Out beyond the plate edge; and across the opening and the posts the deck piece, steel frame
+-- and oak boards (Kit.Room.Deck), out to the same line.
+local function gateEnd(m: Instance, x0: number, edgeY: number, inward: number, zSlab: number, zFloor: number)
 	local R = Kit.Room
 	local F, N, post, guard, deck = R.Finish, R.EndParts, R.Post, R.Guard, R.Deck
 	local function y(d: number): number
 		return edgeY + inward * d
 	end
 	local yb = y(Plan.BALUSTRADE_INSET)
+	local west = post.West
 	local plan: RunOpts = {
 		start = { abut = D.GLASS_T, across = { 0, 1, 0 } },
-		finish = { abut = D.MULLION_D, across = { 0, 1, 0 } },
+		finish = { abut = west[2] - west[1], across = { 0, 1, 0 } },
 	}
-	for _, r in Facade.balustradeRuns({ { x0, yb }, { guard.Lines[1], yb } }, zSlab, zFloor + Plan.BALUSTRADE_H, plan) do
+	local points = { { x0, yb }, { (west[1] + west[2]) / 2, yb } }
+	for _, r in Facade.balustradeRuns(points, zSlab, zFloor + Plan.BALUSTRADE_H, plan) do
 		Kit.run(m, "Balustrade" .. r.name, r.points, r.section, r.finish, r.opts)
 	end
 	local zp = post.Z
@@ -498,8 +492,8 @@ local function gateEnd(
 		Kit.box(m, N.Pane, c - pt, y(from), guard.PaneZ[1], c + pt, out, guard.PaneZ[2], guard.Pane)
 		Kit.box(m, N.Rail, c - rw, y(from), guard.RailZ[1], c + rw, out, guard.RailZ[2], F.Steel)
 	end
-	Kit.box(m, N.Frame, gate[1], edgeY, deck.Frame[1], gate[2], out, deck.Frame[2], F.Steel)
-	Kit.box(m, N.Boards, gate[1], edgeY, deck.Boards[1], gate[2], out, deck.Boards[2], F.Oak)
+	Kit.box(m, N.Frame, deck.X[1], edgeY, deck.Frame[1], deck.X[2], out, deck.Frame[2], F.Steel)
+	Kit.box(m, N.Boards, deck.X[1], edgeY, deck.Boards[1], deck.X[2], out, deck.Boards[2], F.Oak)
 end
 
 -- Open end of the portal at plate edge y = edgeY, between the glass lines x0 and x1;
@@ -507,7 +501,8 @@ end
 -- stands BALUSTRADE_INSET in from the edge, its glass up to BALUSTRADE_H over the floor
 -- zFloor. Without a gate it runs from glass line to glass line and nothing stands over it: the updraft (Kit.Updraft,
 -- README section 32) carries a player who jumps it back inside. With gate, the opening's span {x0, x1} (Kit.Room.Gate,
--- which Kit.Room's posts and guards are derived on; Systems.Portal), the end opens onto gust-hall's bridge (gateEnd).
+-- which Kit.Room's posts, guards and deck piece are derived on; Systems.Portal), the end opens onto gust-hall's bridge
+-- (gateEnd).
 function Facade.portalEnd(
 	folder: Instance,
 	name: string,
@@ -521,7 +516,7 @@ function Facade.portalEnd(
 )
 	local m, flush = Kit.chunk(name)
 	if gate ~= nil then
-		gateEnd(m, gate, x0, edgeY, inward, zSlab, zFloor)
+		gateEnd(m, x0, edgeY, inward, zSlab, zFloor)
 		return Kit.structural(flush(folder))
 	end
 	local y = edgeY + inward * Plan.BALUSTRADE_INSET

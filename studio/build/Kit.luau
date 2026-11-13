@@ -17859,12 +17859,12 @@ Kit.Room = {
 		PadGap = 1.5, -- between neighbouring pads
 		PadMargin = 2, -- clear at each end of a segment, at least
 	},
-	-- corridor ends: the opening at each end of the corridor (answer 21.19) and its pieces (design section 13), in
-	-- gust-hall's bridge's own sections, so its frame, boards and guards run on through the butt. GateWidth, the
-	-- house's primary-route width and gust-hall's bridge width; GateEastIn, the bridge deck's east edge inside the wing
-	-- glass line (Plan.PORTAL_X1)
-	GateWidth = Plan.CLEAR_PRIMARY,
-	GateEastIn = 0.5,
+	-- corridor ends: the opening at each end of the corridor (answer 21.19) and its pieces (design sections 13 and 14),
+	-- in gust-hall's bridge's own sections, so its frame, boards and guards run on through the butt. GateClear, the
+	-- opening's clear width between the two gate posts' inner faces: the house's primary-route width; GateRail, the
+	-- bridge guard rail's width, which is also the west gate post's
+	GateClear = Plan.CLEAR_PRIMARY,
+	GateRail = 0.4,
 	-- the deck piece at each end, under the opening, out to gust-hall's bridge: its oak boards on its steel frame
 	Deck = {
 		Out = 2, -- out from the plate edge, to gust-hall's bridge
@@ -17875,7 +17875,6 @@ Kit.Room = {
 	-- clear pane under a steel rail
 	Guard = {
 		PaneT = 0.2,
-		RailW = 0.4,
 		RailH = 0.3,
 		Pane = Kit.SeoulTowers.Finish.TowerClearGlass, -- gust-hall's guard pane (no Kit.Room.Finish role names it)
 	},
@@ -18003,30 +18002,41 @@ do
 	ST.PadPitch = ST.PadW + ST.PadGap
 	ST.PadSpan = ST.PadW + 2 * ST.PadMargin
 	ST.PadT = D.SEAT_T
-	-- corridor ends: the opening; the deck piece under it, the guards beside it and the posts they start from
-	R.Gate = { Plan.PORTAL_X1 - R.GateEastIn - R.GateWidth, Plan.PORTAL_X1 - R.GateEastIn }
+	-- corridor ends: the opening, GateClear wide, its east edge the east gate post's west face: the post stands against
+	-- the wing glass line's end mullion (its west face Kit.Detail.MULLION_D / 2 west of Plan.PORTAL_X1) and is MULLION_D
+	-- across
+	local gateEast = Plan.PORTAL_X1 - D.MULLION_D / 2 - D.MULLION_D
+	R.Gate = { gateEast - R.GateClear, gateEast }
+	-- the deck piece under the opening and the posts, the gate widened by GateRail each side
 	local K, GU = R.Deck, R.Guard
+	K.X = { R.Gate[1] - R.GateRail, R.Gate[2] + R.GateRail }
 	K.Boards = { Plan.Z_MAIN - K.BoardT, Plan.Z_MAIN }
 	K.Frame = { K.Boards[1] - K.FrameH, K.Boards[1] }
-	-- the guards' centre lines, each rail's outer face on the opening's edge; the pane on the floor and the rail on it,
-	-- its top at the house balustrade's
+	-- the guards: each rail GateRail wide, its inner face on the opening's edge; the pane on the floor and the rail on
+	-- it, its top at the house balustrade's
 	local guardTop = Plan.Z_MAIN + Plan.BALUSTRADE_H
-	GU.Lines = { R.Gate[1] + GU.RailW / 2, R.Gate[2] - GU.RailW / 2 }
+	GU.RailW = R.GateRail
+	GU.Lines = { R.Gate[1] - GU.RailW / 2, R.Gate[2] + GU.RailW / 2 }
 	GU.PaneZ = { Plan.Z_MAIN, guardTop - GU.RailH }
 	GU.RailZ = { guardTop - GU.RailH, guardTop }
-	-- the gate posts, the facade's corner-post section (Kit.Detail.MULLION_D square), from the slab to the guard's top;
-	-- In is the depth in from the plate edge. The west stands on the balustrade line (Plan.BALUSTRADE_INSET in), centred
-	-- on the west guard line; the east from the plate edge in, its east face on the wing glass line's end mullion
-	local post, mullionWest = D.MULLION_D, Plan.PORTAL_X1 - D.MULLION_D / 2
+	-- the gate posts, from the slab to the guard's top, outside the opening; In is the depth in from the plate edge. The
+	-- west post is GateRail across, from the balustrade shoe's outer face to the lean rails' back, so the shoe, the
+	-- glass, the ledge and the foot rail each end wholly on its west face. The east post is the facade's corner-post
+	-- section (Kit.Detail.MULLION_D) across, its east face on the end mullion, and that mullion's own length
+	-- (Kit.Detail.MULLION) in from the plate edge
+	local railIn = 0
+	for _, r in Plan.LEAN_RAILS do
+		railIn = math.max(railIn, if (r[2] + r[4]) / 2 < Plan.PLATE / 2 then r[4] else Plan.PLATE - r[2])
+	end
 	R.Post = {
 		Z = { slabTop, guardTop },
-		West = { GU.Lines[1] - post / 2, GU.Lines[1] + post / 2 },
-		WestIn = { Plan.BALUSTRADE_INSET - post / 2, Plan.BALUSTRADE_INSET + post / 2 },
-		East = { mullionWest - post, mullionWest },
-		EastIn = { 0, post },
+		West = { K.X[1], R.Gate[1] },
+		WestIn = { Plan.BALUSTRADE_INSET - D.SHOE_D / 2, railIn },
+		East = { R.Gate[2], R.Gate[2] + D.MULLION_D },
+		EastIn = { 0, D.MULLION },
 	}
 	-- the lean rails' rect east end (Zones.Portal.Garden's cut): Service.leanRail's ledge stops GLASS_T / 2 inside its
-	-- rect's end, so the ledge and the foot rail end on the west post's face
+	-- rect's end, so the ledge and the foot rail end on the west post's west face
 	R.LeanRailEnd = R.Post.West[1] + D.GLASS_T / 2
 	-- the keep-outs (design section 3), reserved first, each a plate box { x0, y0, z0, x1, y1, z1 }; Build/Room adds
 	-- the view glass from the facade lines
@@ -18040,12 +18050,12 @@ do
 		StepsW = { -run, 0, ST.Base, 0, P + run, Plan.Z_LOWER },
 		StepsN = { 0, P, ST.Base, ST.NorthRun[2] + ST.CheekW, P + run, Plan.Z_LOWER },
 		-- the deck pieces and the walk over them to the soffit, for gust-hall's bridges and tower
-		DeckS = { R.Gate[1], -K.Out, K.Frame[1], R.Gate[2], 0, Plan.Z_SOFFIT },
-		DeckN = { R.Gate[1], P, K.Frame[1], R.Gate[2], P + K.Out, Plan.Z_SOFFIT },
+		DeckS = { K.X[1], -K.Out, K.Frame[1], K.X[2], 0, Plan.Z_SOFFIT },
+		DeckN = { K.X[1], P, K.Frame[1], K.X[2], P + K.Out, Plan.Z_SOFFIT },
 		-- the corridor's east walk at each end, between the plate edge and the glass line, for the lean rails and
 		-- telescopes
-		WalkS = { R.Gate[1], 0, Plan.Z_MAIN, walkX1, Plan.GLASS_IN, Plan.Z_SOFFIT },
-		WalkN = { R.Gate[1], P - Plan.GLASS_IN, Plan.Z_MAIN, walkX1, P, Plan.Z_SOFFIT },
+		WalkS = { R.Post.West[1], 0, Plan.Z_MAIN, walkX1, Plan.GLASS_IN, Plan.Z_SOFFIT },
+		WalkN = { R.Post.West[1], P - Plan.GLASS_IN, Plan.Z_MAIN, walkX1, P, Plan.Z_SOFFIT },
 		-- the balustrade's shoe at each end, which the slab's set-back stays under
 		ShoeS = { Plan.INT_X, inset - D.SHOE_D / 2, slabTop, shoeX1, inset + D.SHOE_D / 2, slabTop + D.SHOE_H },
 		ShoeN = { Plan.INT_X, P - inset - D.SHOE_D / 2, slabTop, shoeX1, P - inset + D.SHOE_D / 2, slabTop + D.SHOE_H },
