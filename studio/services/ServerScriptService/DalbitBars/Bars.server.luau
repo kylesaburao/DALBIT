@@ -25,14 +25,24 @@
 -- Kit.Food.Eat's Held model (HeldItem Tower.Item, HeldKind Kit.Bars.HeldKind) through a CelebHeld of its own; it goes when
 -- something else takes the hand or with the character. Every builder2 module is found when it is there; without the
 -- food runtime nothing here runs.
+-- The jeongja's way (brief 67): FoodBus.setRoute(Kit.Npc.ParkSite, fn) gives the tea attendant's walks on SKY GATE's
+-- park (LifeGeo.floorAt reads the park's box as that staff site) between the kiosk and the jeongja as JeongjaRoute.path's
+-- points (from the park's page, ServerStorage.DalbitContext's PlaceNames.SkyGateParkPlan: the navmesh points to the
+-- pool landing, the stepping stones, the plinth, the railing's entry and the stand, then the walk's goal), taken into
+-- and out of the park's frame (its page's FRAME, BuildingFrame), as bare feet-height Vector3s (Life's go puts the
+-- walker's feet first), and its hops, the points whose leg is scripted (the stones onward, stepped onto by Life's
+-- followRoute); nil, so pathfinding, where the walk does not cross the water. With no park page no route is set
+-- (warned).
 -- Script at ServerScriptService.DalbitBars.Bars.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
 local BuildingFrame = require(ReplicatedStorage.DalbitShared.BuildingFrame)
+local PlaceNames = require(ReplicatedStorage.DalbitShared.PlaceNames)
 local here = script.Parent
 local BarRules = require(here:WaitForChild("BarRules"))
 local BarModels = require(here:WaitForChild("BarModels"))
@@ -71,7 +81,7 @@ end
 
 -- ---------------------------------------------------------------- the coupe in the hand
 -- Roblox's class names the coupe's grip checks
-local CLASS = table.freeze({ Part = "BasePart", Attachment = "Attachment" })
+local CLASS = table.freeze({ Part = "BasePart", Attachment = "Attachment", Module = "ModuleScript" })
 
 -- the NPC's coupe welded in its right hand, at the hanging-arm offset (Kit.Food.Eat GripDown, GripOut) from the hand's
 -- fist: its grip attachment (Kit.Food.Eat.GripAttachment), else its centre (ToolGrip.offset); false, warned, with no hand
@@ -398,6 +408,42 @@ FoodBus.Delivered.Event:Connect(function(tray)
 	if not ok then
 		warn("Bars: a tray at " .. tostring(tray and tray.key) .. ": " .. tostring(err))
 	end
+end)
+
+-- ---------------------------------------------------------------- the jeongja's way
+-- the context's route module, by name (its one use here)
+type JeongjaRouteT = typeof(require(ServerStorage.DalbitContext.JeongjaRoute))
+local JEONGJA_ROUTE = "JeongjaRoute"
+task.spawn(function()
+	local context = ServerStorage:WaitForChild(PlaceNames.Context)
+	local module = context:FindFirstChild(PlaceNames.SkyGateParkPlan)
+	if module == nil or not module:IsA(CLASS.Module) then
+		warn(
+			"Bars: no " .. PlaceNames.SkyGateParkPlan .. " in " .. context:GetFullName() .. ": the jeongja has no route"
+		)
+		return
+	end
+	local JeongjaRoute = require(context:WaitForChild(JEONGJA_ROUTE)) :: JeongjaRouteT
+	local park = require(module)
+	local route = JeongjaRoute.route(park)
+	local frame = park.FRAME
+	-- a world point in the park's plan terms
+	local function planOf(p: Vector3)
+		local x, y, z = BuildingFrame.toPlate(frame, p)
+		return { x = x, y = y, z = z }
+	end
+	FoodBus.setRoute(Kit.Npc.ParkSite, function(_npc, from: Vector3, to: Vector3)
+		local points, hops = JeongjaRoute.path(route, park, planOf(from), planOf(to))
+		if not points then
+			return nil
+		end
+		local out = {}
+		for i, p in points do
+			out[i] = BuildingFrame.toWorld(frame, p.x, p.y, p.z)
+		end
+		out[#out] = to -- the walk's own goal, exactly (not through plan and back)
+		return out, hops
+	end)
 end)
 
 while true do
