@@ -21,7 +21,7 @@ service lifts incl. GUST's rebuilt group, Below openings accepted by the user fr
 expected, gates PASS; place 398,551; tower Play in MOONLIGHT 9/9 PASS). Item 193 DJ local-first: g2's side on main
 (ee2dcba8f, cbd74b79e, 64067dcf3); g4's house readers (ba7b58d9a) and show-deck prediction P (8cfb4066a; proofs SAME) on main; E6 two-client Play held to after the reset.
 
-**Running (message by name or id):** gust-sky only by id ac489864a5da2d422 (the name resumes the retired Fable planner).
+**Running (message by name or id):** REPLACED 2026-11-12 evening (context size, the user): new gust-sky a2f5f6ab5c60180c3 (from 535c64a99), new b5 a16684df59e8107ba (from a9ea6d464), new g4 a4ba400510561dc59 (from 2b565a69c); b6 handover pending. Old gust-sky ac489864a5da2d422 and old g4 ac98cf172ce659048 idle with helpers still running (I a959596a2226ba505, J a5fee46620de53ead; survey ad40292a4b718b7d6): TaskStop them only after those finish. Replacement at 400k subagent_tokens without waiting (director skill).
 - gust-sky Opus ac489864a5da2d422: step 1b, then the G elevator hall, lifts and spawn. Brief 66 TURN 1 LIVE (step 1 1864d7ba7, sums 11503b4aa; trial diff only the 2
   MusicDj rows; gates PASS; smoke Play 6/6 PASS incl. spawn-to-stair path; backup deleted; MOONLIGHT released). Step 1b
   (incl. the BuildingFrame symlink as a regular forwarder) after the reset.
