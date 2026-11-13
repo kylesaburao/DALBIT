@@ -2355,10 +2355,12 @@ DJ everywhere else on the main floor: the hall, the lift lobby, the kitchen,
 core-side dining and the portal. ECLIPSE plays in the club box (Kit.clubBox:
 ECLIPSE and its vestibule; ClubLife's ClubMin..ClubMax is the same box),
 UMBRA in its room, HWA everywhere else on the lower floor. A crossing fades
-over 1 s. Outside its room the club is heard only through an open door into
-the listener's room (the flush door for HWA, UMBRA's bookcase for UMBRA;
-DoorSwing publishes each door's Open attribute): 2500 Hz at 0.8 at the
-door's opening, fading evenly to nothing 24 studs from it
+over 1 s. ECLIPSE's set plays at one level 16.3 dB down (Kit.Sound.Muffle's
+level, brief 61 item 194.2): its nine emitters sum in step, so the dance
+floor peaks near -1 dBFS. Outside its room the club is heard only through an
+open door into the listener's room (the flush door for HWA, UMBRA's bookcase
+for UMBRA; DoorSwing publishes each door's Open attribute): 2500 Hz at 0.8 of
+that level at the door's opening, fading evenly to nothing 24 studs from it
 (Kit.Sound.Muffle); with the doors shut nothing of the club is heard outside
 it. ClubRig and ClubShake read the player before the fader.
 Grill sizzle (DECISIONS 5d-11): Build.sizzle, run after the zones, finds
