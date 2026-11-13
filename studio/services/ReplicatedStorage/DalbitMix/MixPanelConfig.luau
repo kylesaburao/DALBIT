@@ -10,7 +10,8 @@
 --   Chat      Width, Top (the hall chat window, top left under the topbar)
 --   Units     Overview, Meter, Phase, Lane, LaneTag, KeyRow, KnobFader (multiples of Kit.Display.Unit)
 --   Count     MeterCells, KnobColumns, PhaseCells
--- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelConfig. Tested by tests/mix_panel_layout.luau.
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelConfig. Tested by tests/mix_panel_layout.luau and
+-- tests/mix_panel_knob.luau.
 return table.freeze({
 	Full = table.freeze({
 		Width = 1152, -- the final Main board's panel width (item 117)
