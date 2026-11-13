@@ -32,6 +32,8 @@
 -- section, class and own values and its parent's Snapshot line, so a repeated name can't hide which target it means; a
 -- target outside the section is written by its full name. Numbers round to NUMBER_FORMAT, as Snapshot's.
 -- The root's section versions (SeoulNames.Attr.SectionVersion) sit above the section, so no print of a section reads them.
+-- No print reads the swap stamp (SwapStamp.Attr) either: it isn't built output, and a section that is itself a root (the
+-- district's, the Building) carries it, so reading it would make every later graft of that root its own changed unit.
 -- A node's hash: Snapshot.sum over its own line and its children's (name, hash) entries, sorted, so order never matters.
 -- A gap never passes as equal: a class FIELDS doesn't know, an unreadable property (GUARDED fields, read in pcall) or a
 -- value of a type ENCODE doesn't know makes its unit changed, even against itself, and names itself in unknownClasses.
@@ -48,6 +50,7 @@
 -- project folder.
 -- Test: studio/context/tests/seoul_fingerprint.luau, and on demand studio/context/tests/seoul_fingerprint_replay.py.
 local SeoulTree = require("./SeoulTree")
+local SwapStamp = require(script.Parent.Parent.DalbitBuild.SwapStamp)
 
 type SnapshotApi = SeoulTree.SnapshotApi
 
@@ -422,11 +425,14 @@ local function sortedTags(d: Instance): string
 	return table.concat(tags, FIELD_JOIN)
 end
 
--- The sorted attributes with their types, and whether one couldn't be encoded.
+-- The sorted attributes with their types, and whether one couldn't be encoded. The swap stamp isn't read (header).
 local function sortedAttributes(d: Instance, walk: Walk): (string, boolean)
 	local out = {}
 	local gap = false
 	for name, value in d:GetAttributes() do
+		if name == SwapStamp.Attr then
+			continue
+		end
 		local text = encode(value)
 		if text == nil then
 			noteGap(walk, d.ClassName .. GAP_JOIN .. name)

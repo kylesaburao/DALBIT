@@ -2,7 +2,7 @@
 -- Offline test of Build5o's seoul kind (brief 42) on seoul_mock: Build5o.seoul builds the Seoul root through SeoulBuild
 -- and returns its counts, its root holding the six section models in order (SeoulNames.Models, Roof last);
 -- Build5o.swap("seoul", ...) takes the folder or the root model and hands it to SeoulBuild.swap
--- (the second swap keeps the first root as the backup); Build5o.status reads "no job" before a spawn; spawn and swap
+-- (the second swap keeps the first root as the backup, and each new root carries a new swap stamp); Build5o.status reads "no job" before a spawn; spawn and swap
 -- refuse a kind Build5o.Kinds doesn't name, the retired garden kind among them. The district and context kinds go
 -- through SwapMover under a meter of every Parent write: the write count of a known tree, no write or stretch over that
 -- kind's limit (its plan chunk plus Kit.SeoulSwap.overCap), the backups and refusals, a split Model's PrimaryPart, each
@@ -33,8 +33,21 @@ local SeoulParts = Mock.load(partsSrc, "SeoulParts", { SeoulNames = SeoulNames, 
 local seoulKit = Mock.seoulKit(kitSrc)
 -- SeoulBuild's DalbitBuild and Build5o's BuildRoot hold Kit, which require answers by name
 local KIT = "Kit"
+-- the swap stamp with a counter for HttpService's GUIDs (the real module's token needs Studio)
+local SwapStamp = require("../../build/SwapStamp")
+local STAMP = "SwapStamp"
+local tokens = 0
+local swapStamp = table.freeze({
+	Attr = SwapStamp.Attr,
+	read = SwapStamp.read,
+	write = function(root: Instance): string
+		tokens += 1
+		return SwapStamp.writeToken(root, `token {tokens}`)
+	end,
+})
 local dalbitBuild = Mock.new("Folder")
 dalbitBuild[KIT] = KIT
+dalbitBuild[STAMP] = STAMP
 local SwapMover = Mock.load(moverSrc, "SwapMover", {})
 local SeoulBuild = Mock.load(buildSrc, "SeoulBuild", {
 	SeoulNames = SeoulNames,
@@ -43,6 +56,7 @@ local SeoulBuild = Mock.load(buildSrc, "SeoulBuild", {
 	SeoulPlan = SeoulPlan,
 	DalbitBuild = dalbitBuild,
 	[KIT] = seoulKit.Kit,
+	[STAMP] = swapStamp,
 })
 dalbitBuild[KIT] = KIT
 -- SeoulBuild with build bound to the offline deps; swap is the real one
@@ -60,18 +74,6 @@ local seoulBuild = {
 local DISTRICT_ROOT, GARDEN_ROOT, CONTEXT_ROOT = seoulKit.Kit.WorldRoots.District, "FixtureGarden", "DalbitContext"
 local DALBIT_ROOT = seoulKit.Kit.WorldRoots.Dalbit
 local GARDEN_KIND = "garden"
--- the swap stamp with a counter for HttpService's GUIDs (the real module's token needs Studio)
-local SwapStamp = require("../../build/SwapStamp")
-local STAMP = "SwapStamp"
-local tokens = 0
-local swapStamp = table.freeze({
-	Attr = SwapStamp.Attr,
-	read = SwapStamp.read,
-	write = function(root: Instance): string
-		tokens += 1
-		return SwapStamp.writeToken(root, `token {tokens}`)
-	end,
-})
 local fixtureBuild = Mock.new("Folder")
 fixtureBuild[KIT] = KIT
 fixtureBuild[STAMP] = STAMP
@@ -120,6 +122,8 @@ check(
 local swapped = Build5o.swap(SEOUL, folder)
 check(first.Parent == Mock.workspace, "a swap with the folder puts its root in Workspace")
 check(contains(swapped, "Workspace." .. ROOT .. " parts "), "the swap returns the new root's counts: " .. swapped)
+local seoulStamp = SwapStamp.read(first)
+check(seoulStamp ~= nil, "seoul: the swapped root carries a swap stamp")
 
 -- a second build, swapped with the root model: the first becomes the backup
 local second = Mock.new("Folder")
@@ -129,6 +133,11 @@ Build5o.swap(SEOUL, secondRoot)
 local backup = ROOT .. SeoulNames.BackupSuffix
 check(secondRoot.Parent == Mock.workspace, "a swap with the root model puts it in Workspace")
 check(Mock.ServerStorage:FindFirstChild(backup) == first, "the live root is kept as ServerStorage." .. backup)
+local seoulNewStamp = SwapStamp.read(secondRoot)
+check(
+	seoulNewStamp ~= nil and seoulNewStamp ~= seoulStamp,
+	"seoul: the swapped root carries a new stamp, different from before"
+)
 local roots = 0
 for _, c in Mock.workspace:GetChildren() do
 	if c.Name == ROOT then

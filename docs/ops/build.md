@@ -158,7 +158,11 @@ changing the template.
    `result.equal` is true, and a plan with no units takes the same path: it moves
    nothing, takes no backup and writes the stamp alone, so a section compared equal
    is stamped by calling `apply` on its plan. `BuildVersion` stays the last
-   whole-root build.
+   whole-root build. Apart from the version, `apply` writes a new swap stamp
+   (`DalbitBuild.SwapStamp`) as its last step whenever a unit moved, equal or
+   not, on `SeoulGraft.swapRoot(section)`: the Seoul root above a Seoul section,
+   or the section itself where it is a root (the district's, the Building). A
+   `revert` writes another; no section print reads the swap stamp.
 8. **Backups.** Old units stay in ServerStorage as `SeoulGraft_<label>` until the
    section's gates pass; then the writer destroys them. No turn waits on a save
    (`DIRECTOR.md` "No save gates"). Name the label `<turn>_<section>`: a label
@@ -288,7 +292,7 @@ stamp; a unit it lists means the change wasn't only tags and Locked, so stop.
 changed unit, or a large change: `SeoulBuild.build` unparented, then
 `SeoulBuild.swap` (`Build5o.swap("seoul", built)` is the same call). Two copies
 never overlap, the live root goes to `ServerStorage.DalbitSeoul_PreSeoul`, and the
-new root carries `BuildVersion` and all six section versions. It takes seconds
+new root carries `BuildVersion`, all six section versions and a new swap stamp. It takes seconds
 (measured: Towers, 305 writes, about 2.8 s in and 1 s out). A SeoulGraft apply of a whole section is
 slower: brief 60's Towers, 347 units and 85,349 parts, took about 10 s yielding after each move, the Roof (69 units)
 about 3 s. `Build5o.swap` moves every

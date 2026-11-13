@@ -7,7 +7,9 @@
 -- a gap's unit; a write that errors; nothing else in the section touched (other chunks keep instance identity); the stamp
 -- on the root: equal and no-unit grafts write it, a refused or unequal one doesn't, a revert restores it, a section with no
 -- root, a name that isn't a section's or no version refuses, and no section print can see it; no stamp in the deps grafts
--- any name and writes nothing.
+-- any name and writes no version; the swap stamp: a graft that moved a unit writes a new token on SeoulGraft.swapRoot (the
+-- root above a Seoul section, else the section itself), a revert another, an equal or refused one none, and a stamped root
+-- section still grafts.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_graft.luau studio/build/Snapshot.luau studio/context/SeoulTree.luau studio/context/SeoulFingerprint.luau studio/context/SeoulRewire.luau studio/context/SeoulGraft.luau
 -- Prints PASS or FAIL per check, then "DONE ALL PASS" or errors on a failure.
@@ -24,15 +26,36 @@ local function check(ok: boolean, what: string)
 	end
 end
 
+-- the swap stamp with a counter for HttpService's GUIDs (the real module's token needs Studio)
+local SwapStamp = require("../../build/SwapStamp")
+local STAMP = "SwapStamp"
+local tokens = 0
+local swapStamp = table.freeze({
+	Attr = SwapStamp.Attr,
+	read = SwapStamp.read,
+	write = function(root: Instance): string
+		tokens += 1
+		return SwapStamp.writeToken(root, `token {tokens}`)
+	end,
+})
+local dalbitBuild = Mock.new("Folder")
+dalbitBuild[STAMP] = STAMP
+
 local Snapshot = Mock.load(snapshotSrc, "Snapshot", {})
 local SeoulTree = Mock.load(treeSrc, "SeoulTree", {})
-local SeoulFingerprint = Mock.load(fingerprintSrc, "SeoulFingerprint", { SeoulTree = SeoulTree })
-local SeoulRewire = Mock.load(rewireSrc, "SeoulRewire", { SeoulFingerprint = SeoulFingerprint, SeoulTree = SeoulTree })
-local SeoulGraft = Mock.load(
-	graftSrc,
-	"SeoulGraft",
-	{ SeoulFingerprint = SeoulFingerprint, SeoulNames = SeoulNames, SeoulRewire = SeoulRewire }
+local SeoulFingerprint = Mock.load(
+	fingerprintSrc,
+	"SeoulFingerprint",
+	{ SeoulTree = SeoulTree, DalbitBuild = dalbitBuild, [STAMP] = swapStamp }
 )
+local SeoulRewire = Mock.load(rewireSrc, "SeoulRewire", { SeoulFingerprint = SeoulFingerprint, SeoulTree = SeoulTree })
+local SeoulGraft = Mock.load(graftSrc, "SeoulGraft", {
+	SeoulFingerprint = SeoulFingerprint,
+	SeoulNames = SeoulNames,
+	SeoulRewire = SeoulRewire,
+	DalbitBuild = dalbitBuild,
+	[STAMP] = swapStamp,
+})
 local Names = SeoulGraft.Names
 local Reason = SeoulFingerprint.Reason
 
@@ -717,6 +740,68 @@ do
 	wholeKit:SetAttribute(ATTRIBUTE, 1)
 	SeoulGraft.apply(SeoulGraft.plan(whole, wholeKit, DEPS), applyDeps())
 	check(whole.Parent:GetAttribute(VERSION_ATTR) == nil, "stamp: a refused plan writes none")
+end
+
+-- ---------------------------------------------------------------- the swap stamp
+do
+	-- a Seoul section: the root above it takes a new token; the section carries none
+	local live, kit = fixture(), fixture()
+	firstOfA(kit):AddTag(TAG)
+	local root = live.Parent
+	check(SeoulGraft.swapRoot(live) == root, "swap stamp: a Seoul section's root is the root above it")
+	SwapStamp.writeToken(root, "before")
+	local _, result = grafted(live, kit)
+	local applied = SwapStamp.read(root)
+	check(
+		result.equal and applied ~= nil and applied ~= "before" and result.swapStamp == applied,
+		"swap stamp: the grafted section's root carries a new stamp, different from before"
+	)
+	check(SwapStamp.read(live) == nil, "swap stamp: not on the section")
+	local reverted = SeoulGraft.revert(result, DEPS)
+	local back = SwapStamp.read(root)
+	check(
+		reverted.equal and back ~= nil and back ~= applied and back ~= "before" and reverted.swapStamp == back,
+		"swap stamp: a revert writes another new token, never the old one back"
+	)
+end
+do
+	-- an equal graft moves nothing and writes none; a refused one neither
+	local live = fixture()
+	SwapStamp.writeToken(live.Parent, "before")
+	local _, result = grafted(live, fixture())
+	check(
+		result.swapStamp == nil and SwapStamp.read(live.Parent) == "before",
+		"swap stamp: a graft that moves nothing writes none"
+	)
+	local whole, wholeKit = fixture(), fixture()
+	wholeKit:SetAttribute(ATTRIBUTE, 1)
+	SeoulGraft.apply(SeoulGraft.plan(whole, wholeKit, DEPS), applyDeps())
+	check(SwapStamp.read(whole.Parent) == nil, "swap stamp: a refused plan writes none")
+end
+do
+	-- a section that is a root of its own (the district's, the Building): the stamp is on it, and a stamped live root
+	-- still grafts against an unstamped kit
+	local function rootSection(): any
+		local section = new(MODEL, GROUP, new("Folder", "Elsewhere", nil))
+		chunk(CHUNK_A, 0, section)
+		chunk(CHUNK_B, 10, section)
+		return section
+	end
+	local live, kit = rootSection(), rootSection()
+	firstOfA(kit).Position = value("Vector3.new(99, 0, 0)")
+	check(SeoulGraft.swapRoot(live) == live, "swap stamp: a section that isn't a Seoul section is its own root")
+	SwapStamp.writeToken(live, "before")
+	local deps = applyDeps()
+	deps.stamp = nil
+	local plan = SeoulGraft.plan(live, kit, DEPS)
+	check(#plan.refused == 0 and plan.counts.units == 1, "swap stamp: a stamped root still plans its one chunk")
+	local result = SeoulGraft.apply(plan, deps)
+	local applied = SwapStamp.read(live)
+	check(
+		result.equal and applied ~= nil and applied ~= "before" and result.swapStamp == applied,
+		"swap stamp: the grafted root carries a new stamp, different from before"
+	)
+	check(next(live.Parent:GetAttributes()) == nil, "swap stamp: nothing above the root")
 end
 
 assert(failures == 0, `{failures} checks failed`)

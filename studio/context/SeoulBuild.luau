@@ -15,7 +15,8 @@
 --   SeoulBuild.swap(built) -> Model: a sibling build's swap. The live Workspace.DalbitSeoul goes to ServerStorage as
 --     <Root><SeoulNames.BackupSuffix> (refusing an existing backup) and built takes its place. It refuses a built root
 --     already in the DataModel and a Workspace holding more than one root, so there is never a duplicate. The result
---     is the same tree with the same names; a Model it splits keeps its PrimaryPart.
+--     is the same tree with the same names; a Model it splits keeps its PrimaryPart. As its last step it writes a new
+--     swap stamp (DalbitBuild.SwapStamp) on the new root.
 -- The move is SwapMover's. Its limit is Root.chunk + Kit.SeoulSwap.overCap parts: no single write and no stretch between
 -- yields moves more, across both trees of a swap, and each tree is scanned once, before anything moves.
 -- ModuleScript at ServerStorage.DalbitContext.SeoulBuild. Mirror of studio/context/SeoulBuild.luau in the project
@@ -147,6 +148,7 @@ function SeoulBuild.swap(built: Model): Model
 	built.Name = SeoulNames.Root
 	SwapMover.run(builtMove, workspace, pace)
 	task.wait()
+	require(script.Parent.Parent.DalbitBuild.SwapStamp).write(built)
 	return built
 end
 
