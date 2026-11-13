@@ -172,14 +172,20 @@ do
 		"walk-in frame", 2)
 end
 
--- 5. the lean ledges ----------------------------------------------------------------------------
+-- 5. the lean ledges, cut at the corridor ends' opening as Zones.Portal.Garden cuts them (answer 21.19:
+-- Kit.Room.LeanRailEnd; a rail wholly east of it is not built) ---------------------------------------
+local railEnd, westPost = Kit.Room.LeanRailEnd, Kit.Room.Post.West
 for i, r in Plan.LEAN_RAILS do
-	local spec = R.leanLedge(r, zM)
-	local list = runRecords(spec, "Oak", nil, "LeanLedge")
-	local g = D.GLASS_T / 2
-	check(math.abs(spec.points[1][1] - (Plan.INT_X + g)) < 1e-9 and math.abs(spec.points[2][1] - (Plan.PORTAL_X1 - g)) < 1e-9,
-		"lean ledge " .. i .. ": runs from glass line to glass line")
-	clean(list, "lean ledge " .. i)
+	if r[1] < railEnd then
+		local spec = R.leanLedge({ r[1], r[2], math.min(r[3], railEnd), r[4] }, zM)
+		local list = runRecords(spec, "Oak", nil, "LeanLedge")
+		local g = D.GLASS_T / 2
+		check(
+			math.abs(spec.points[1][1] - (Plan.INT_X + g)) < 1e-9 and math.abs(spec.points[2][1] - westPost[1]) < 1e-9,
+			"lean ledge " .. i .. ": runs from the glass line to the west gate post's face"
+		)
+		clean(list, "lean ledge " .. i)
+	end
 end
 
 -- 6. the light strings --------------------------------------------------------------------------

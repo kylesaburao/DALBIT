@@ -413,8 +413,9 @@ function Systems.Portal(f)
 	Surfaces.lawn(f, "LawnBed", rect(L), zSlab, zLawn, {})
 	cabana(f, Plan.CABANA_Y[1])
 	terraceGrill(f, Plan.TERRACE_Y[1])
-	Facade.portalEnd(f, "SouthEnd", x0, x1, 0, 1, zSlab, Plan.Z_MAIN)
-	Facade.portalEnd(f, "NorthEnd", x0, x1, PLATE, -1, zSlab, Plan.Z_MAIN)
+	-- each end opens onto gust-hall's bridge (answer 21.19; Kit.Room.Gate)
+	Facade.portalEnd(f, "SouthEnd", x0, x1, 0, 1, zSlab, Plan.Z_MAIN, Kit.Room.Gate)
+	Facade.portalEnd(f, "NorthEnd", x0, x1, PLATE, -1, zSlab, Plan.Z_MAIN, Kit.Room.Gate)
 	Build.Raft.soffit(f, "Soffit", { x0, 0, x1, PLATE }, Plan.Z_SOFFIT)
 end
 
@@ -1288,8 +1289,8 @@ end
 -- (Plan.PINE_BAYS), which grow a pine, and the herb bay (Plan.HERB_BAY), which keeps its tree in an
 -- oak-edged herb box; at each open end a row of very rich oak loungers (Build.Service.lounger) with
 -- two umbrellas in the gaps after the UMBRELLA_GAPS loungers and a long dark-stone bench, their backs
--- toward the portal's middle, facing out; on each end's balustrade a lean rail; and the telescopes
--- (Plan.TELESCOPES), looking out of the nearer end.
+-- toward the portal's middle, facing out; on each end's balustrade a lean rail, up to the opening's west gate post; and
+-- the telescopes (Plan.TELESCOPES) outside the opening, looking out of the nearer end.
 function Zones.Portal.Garden(f)
 	local Service = Build.Service
 	local zM = Plan.Z_MAIN
@@ -1362,15 +1363,23 @@ function Zones.Portal.Garden(f)
 		Fitout.bench(m, { bx[1], row[1], bx[2], row[2] }, zM, zM + Plan.SEAT_Z, yaw, P.BlackStone)
 		flush(f)
 	end
+	-- the corridor ends' opening (the user, 21.19: "Yes, drop and shorten"; Kit.Room.Gate, a frozen-Plan change on the
+	-- user's word): a lean rail stops on the west gate post (Kit.Room.LeanRailEnd), one lying wholly east of it is not
+	-- built, and a telescope standing inside the opening is not built
+	local gate, railEnd = Kit.Room.Gate, Kit.Room.LeanRailEnd
 	for _, r in Plan.LEAN_RAILS do
-		local m, flush = Kit.chunk("LeanRail_" .. r[2])
-		Service.leanRail(m, r, zM)
-		flush(f)
+		if r[1] < railEnd then
+			local m, flush = Kit.chunk("LeanRail_" .. r[2])
+			Service.leanRail(m, { r[1], r[2], math.min(r[3], railEnd), r[4] }, zM)
+			flush(f)
+		end
 	end
 	for _, t in Plan.TELESCOPES do
-		local m, flush = Kit.chunk("Telescope_" .. t[1] .. "_" .. t[2])
-		Service.telescope(m, t[1], t[2], zM, if t[2] < PLATE / 2 then -1 else 1)
-		flush(f)
+		if t[1] <= gate[1] or t[1] >= gate[2] then
+			local m, flush = Kit.chunk("Telescope_" .. t[1] .. "_" .. t[2])
+			Service.telescope(m, t[1], t[2], zM, if t[2] < PLATE / 2 then -1 else 1)
+			flush(f)
+		end
 	end
 end
 

@@ -17859,15 +17859,33 @@ Kit.Room = {
 		PadGap = 1.5, -- between neighbouring pads
 		PadMargin = 2, -- clear at each end of a segment, at least
 	},
-	-- the corridor ends' opening (answer 21.19): GateWidth, the house's primary-route width and gust-hall's bridge
-	-- width; GateEastIn, the bridge deck's east edge inside the wing glass line (Plan.PORTAL_X1)
+	-- corridor ends: the opening at each end of the corridor (answer 21.19) and its pieces (design section 13), in
+	-- gust-hall's bridge's own sections, so its frame, boards and guards run on through the butt. GateWidth, the
+	-- house's primary-route width and gust-hall's bridge width; GateEastIn, the bridge deck's east edge inside the wing
+	-- glass line (Plan.PORTAL_X1)
 	GateWidth = Plan.CLEAR_PRIMARY,
 	GateEastIn = 0.5,
-	-- the deck piece at each end, under the opening: its steel frame and oak boards
+	-- the deck piece at each end, under the opening, out to gust-hall's bridge: its oak boards on its steel frame
 	Deck = {
 		Out = 2, -- out from the plate edge, to gust-hall's bridge
-		FrameH = 1, -- the frame down from the slab's top, to the bridge frame's underside
-		Over = 0.1, -- the frame wider than the opening each side, so the balustrade's shoes stand wholly on it
+		BoardT = 0.4, -- the bridge's boards, under the main floor's level
+		FrameH = 0.8, -- the bridge's frame, under the boards
+	},
+	-- the guard each side of the opening, from its post out over the deck piece: gust-hall's bridge guard's section, a
+	-- clear pane under a steel rail
+	Guard = {
+		PaneT = 0.2,
+		RailW = 0.4,
+		RailH = 0.3,
+		Pane = Kit.SeoulTowers.Finish.TowerClearGlass, -- gust-hall's guard pane (no Kit.Room.Finish role names it)
+	},
+	-- the corridor ends' part names (Facade.portalEnd with a gate)
+	EndParts = {
+		Post = "GatePost",
+		Pane = "GuardPane",
+		Rail = "GuardRail",
+		Frame = "DeckFrame",
+		Boards = "DeckBoards",
 	},
 	Finish = {
 		Stone = Kit.SeoulTowers.Finish.TowerConcrete,
@@ -17982,25 +18000,36 @@ do
 	ST.PadPitch = ST.PadW + ST.PadGap
 	ST.PadSpan = ST.PadW + 2 * ST.PadMargin
 	ST.PadT = D.SEAT_T
-	-- the opening, and the deck piece and balustrade turns under and beside it
+	-- corridor ends: the opening; the deck piece under it, the guards beside it and the posts they start from
 	R.Gate = { Plan.PORTAL_X1 - R.GateEastIn - R.GateWidth, Plan.PORTAL_X1 - R.GateEastIn }
-	local K = R.Deck
-	K.X = { R.Gate[1] - K.Over, R.Gate[2] + K.Over }
-	K.Frame = { slabTop - K.FrameH, slabTop }
-	K.Boards = { slabTop, Plan.Z_MAIN }
-	-- the balustrade's centre lines either side of the opening, each shoe's outer face on the frame's edge
-	K.WestLine = K.X[1] + D.SHOE_D / 2
-	K.EastLine = K.X[2] - D.SHOE_D / 2
-	K.BoardX = { K.WestLine + D.SHOE_D / 2, K.EastLine - D.SHOE_D / 2 }
-	-- the gate post: from the east return's glass face to its shoe's outer face
-	K.PostW = D.SHOE_D / 2 - D.GLASS_T / 2
-	-- the lean rails' rect ends on the west centre line; a telescope whose x is inside the opening is skipped
-	R.LeanRailEnd = K.WestLine
+	local K, GU = R.Deck, R.Guard
+	K.Boards = { Plan.Z_MAIN - K.BoardT, Plan.Z_MAIN }
+	K.Frame = { K.Boards[1] - K.FrameH, K.Boards[1] }
+	-- the guards' centre lines, each rail's outer face on the opening's edge; the pane on the floor and the rail on it,
+	-- its top at the house balustrade's
+	local guardTop = Plan.Z_MAIN + Plan.BALUSTRADE_H
+	GU.Lines = { R.Gate[1] + GU.RailW / 2, R.Gate[2] - GU.RailW / 2 }
+	GU.PaneZ = { Plan.Z_MAIN, guardTop - GU.RailH }
+	GU.RailZ = { guardTop - GU.RailH, guardTop }
+	-- the gate posts, the facade's corner-post section (Kit.Detail.MULLION_D square), from the slab to the guard's top;
+	-- In is the depth in from the plate edge. The west stands on the balustrade line (Plan.BALUSTRADE_INSET in), centred
+	-- on the west guard line; the east from the plate edge in, its east face on the wing glass line's end mullion
+	local post, mullionWest = D.MULLION_D, Plan.PORTAL_X1 - D.MULLION_D / 2
+	R.Post = {
+		Z = { slabTop, guardTop },
+		West = { GU.Lines[1] - post / 2, GU.Lines[1] + post / 2 },
+		WestIn = { Plan.BALUSTRADE_INSET - post / 2, Plan.BALUSTRADE_INSET + post / 2 },
+		East = { mullionWest - post, mullionWest },
+		EastIn = { 0, post },
+	}
+	-- the lean rails' rect east end (Zones.Portal.Garden's cut): Service.leanRail's ledge stops GLASS_T / 2 inside its
+	-- rect's end, so the ledge and the foot rail end on the west post's face
+	R.LeanRailEnd = R.Post.West[1] + D.GLASS_T / 2
 	-- the keep-outs (design section 3), reserved first, each a plate box { x0, y0, z0, x1, y1, z1 }; Build/Room adds
 	-- the view glass from the facade lines
 	local P, run, inset = Plan.PLATE, ST.Run, Plan.BALUSTRADE_INSET
 	local walkX1 = Plan.PORTAL_X1 - D.MULLION_D / 2
-	local shoeX1 = K.WestLine + D.SHOE_D / 2
+	local shoeX1 = R.Post.West[2]
 	R.KeepOut = {
 		-- the plate, for gust-hall and b6: all cladding is inside it
 		Plate = { 0, 0, Plan.Z_DECK_BOT, P, P, Plan.Z_DECK_TOP },
@@ -18008,8 +18037,8 @@ do
 		StepsW = { -run, 0, ST.Base, 0, P + run, Plan.Z_LOWER },
 		StepsN = { 0, P, ST.Base, Plan.INT_X, P + run, Plan.Z_LOWER },
 		-- the deck pieces and the walk over them to the soffit, for gust-hall's bridges and tower
-		DeckS = { K.X[1], -K.Out, K.Frame[1], K.X[2], 0, Plan.Z_SOFFIT },
-		DeckN = { K.X[1], P, K.Frame[1], K.X[2], P + K.Out, Plan.Z_SOFFIT },
+		DeckS = { R.Gate[1], -K.Out, K.Frame[1], R.Gate[2], 0, Plan.Z_SOFFIT },
+		DeckN = { R.Gate[1], P, K.Frame[1], R.Gate[2], P + K.Out, Plan.Z_SOFFIT },
 		-- the corridor's east walk at each end, between the plate edge and the glass line, for the lean rails and
 		-- telescopes
 		WalkS = { R.Gate[1], 0, Plan.Z_MAIN, walkX1, Plan.GLASS_IN, Plan.Z_SOFFIT },
