@@ -178,7 +178,7 @@ end)
 -- catches: malformed data read as something, so a broken mask passes silently
 test("malformed tiles raise errors", function()
 	raises(function()
-		SkyMaskGrid.decodeTile(H, "AgUA")
+		SkyMaskGrid.decodeTile(H, "AwUA")
 	end, "unknown kind")
 	raises(function()
 		SkyMaskGrid.decodeTile(H, "AQAABAAHAAQABwAEAAcA")
@@ -508,6 +508,225 @@ test("hash is fingerprint's FNV-1a 32 as a number", function()
 	buffer.writeu8(b, 0, 255)
 	buffer.writef32(b, 1, -1.5)
 	eq(string.format("%08x", SkyMaskGrid.hash(b)), SkyMaskGrid.fingerprint(buffer.tostring(b)), "binary bytes")
+end)
+
+-- the delta kind's tests: a wider tile than H's, so rows hold real structure
+local WIDE = 16
+local HW = SkyMaskGrid.header(OX, OZ, CELL, WIDE, 1, 1, BASE, QUANTUM, "delta")
+local DELTA_FLAG = 0x8000 -- the header's flag on a delta row's first count
+local KIND_RUNS, KIND_DELTA = 1, 2
+
+local function filled(t: number, codeAt: (cx: number, cz: number) -> number): buffer
+	local codes = buffer.create(t * t * 2)
+	for cz = 0, t - 1 do
+		for cx = 0, t - 1 do
+			buffer.writeu16(codes, (cz * t + cx) * 2, codeAt(cx, cz) % 65536)
+		end
+	end
+	return codes
+end
+
+local function kindOf(s: string): number
+	return buffer.readu8(SkyMaskGrid.base64Decode(s), 0)
+end
+
+-- the decoded tile's codes, cell by cell, against codes
+local function sameCodes(h: SkyMaskGrid.Header, s: string, codes: buffer, what: string)
+	local t = h.Tile
+	local tile = SkyMaskGrid.decodeTile(h, s)
+	for cz = 0, t - 1 do
+		for cx = 0, t - 1 do
+			eq(SkyMaskGrid.codeAt(h, tile, cx, cz), buffer.readu16(codes, (cz * t + cx) * 2), `{what} ({cx}, {cz})`)
+		end
+	end
+end
+
+-- the format written out independently of the encoder: row 0 as plain runs, every later row as a delta row
+-- (delta true) or as plain runs (delta false), with no repeat markers and no choice
+local function written(t: number, codes: buffer, delta: boolean): string
+	local parts: { string } = { string.char(if delta then KIND_DELTA else KIND_RUNS) }
+	local pair = buffer.create(4)
+	for cz = 0, t - 1 do
+		local isDelta = delta and cz > 0
+		local values: { number } = {}
+		for cx = 0, t - 1 do
+			local code = buffer.readu16(codes, (cz * t + cx) * 2)
+			values[cx + 1] = if isDelta then (code - buffer.readu16(codes, ((cz - 1) * t + cx) * 2)) % 65536 else code
+		end
+		local cx = 1
+		while cx <= t do
+			local run = 1
+			while cx + run <= t and values[cx + run] == values[cx] do
+				run += 1
+			end
+			buffer.writeu16(pair, 0, run + (if isDelta and cx == 1 then DELTA_FLAG else 0))
+			buffer.writeu16(pair, 2, values[cx])
+			table.insert(parts, buffer.tostring(pair))
+			cx += run
+		end
+	end
+	return SkyMaskGrid.base64Encode(buffer.fromstring(table.concat(parts)))
+end
+
+-- the cases: random codes, diagonal stripes, a roof that slopes along Z over structure along X, and a roof whose
+-- slope runs diagonally (rising along both axes), each on the wide tile
+local function deltaCases(): { [string]: buffer }
+	local roll = seeded(11)
+	local cases: { [string]: buffer } = {}
+	for n = 1, 20 do
+		local high = if n % 2 == 0 then 3 else 65535
+		cases[`random {n}`] = filled(WIDE, function()
+			return roll(0, high)
+		end)
+	end
+	cases.striped = filled(WIDE, function(cx: number, cz: number): number
+		return (cx + cz) // 3 % 2 + 1
+	end)
+	local steps = { 40, 40, 44, 52, 52, 52, 61, 61, 70, 70, 70, 70, 75, 81, 81, 90 } -- a roofline along X
+	cases.roof = filled(WIDE, function(cx: number, cz: number): number
+		return steps[cx + 1] + 5 * cz
+	end)
+	cases.diagonal = filled(WIDE, function(cx: number, cz: number): number
+		return 100 + 7 * cx + 9 * cz
+	end)
+	cases.wrap = filled(WIDE, function(cx: number, cz: number): number
+		return 65500 + steps[cx + 1] + 5 * cz -- the roof near the top code: codes that wrap past the u16
+	end)
+	return cases
+end
+local DELTA_CASES = deltaCases()
+
+-- catches: the delta rows decoded against the wrong row, a lost wrap, or the flag left on the count
+test("the delta kind round-trips on random, striped and roof-like tiles, and the written format decodes", function()
+	for name, codes in DELTA_CASES do
+		sameCodes(HW, SkyMaskGrid.encodeCodes(HW, codes), codes, `{name} encoded`)
+		sameCodes(HW, written(WIDE, codes, true), codes, `{name} as delta rows`)
+	end
+	eq(kindOf(SkyMaskGrid.encodeCodes(HW, DELTA_CASES.roof)), KIND_DELTA, "the roof is the delta kind")
+	eq(kindOf(SkyMaskGrid.encodeCodes(HW, DELTA_CASES.diagonal)), KIND_DELTA, "the diagonal roof is the delta kind")
+	eq(kindOf(SkyMaskGrid.encodeCodes(HW, DELTA_CASES.wrap)), KIND_DELTA, "the wrapping tile is the delta kind")
+end)
+
+-- catches: the delta kind written when it isn't shorter, or sizes disagreeing with what encodeCodes writes
+test("encode picks the shorter kind, and sizes and tileSizes say what each costs", function()
+	for name, codes in DELTA_CASES do
+		local s = SkyMaskGrid.encodeCodes(HW, codes)
+		local sizes = SkyMaskGrid.sizes(HW, codes)
+		eq(sizes.delta <= sizes.plain, true, `{name}: delta never longer`)
+		eq(#s, sizes.delta, `{name}: encodeCodes writes the delta size`)
+		eq(kindOf(s) == KIND_DELTA, sizes.delta < sizes.plain, `{name}: the delta kind exactly when shorter`)
+		local tile = SkyMaskGrid.tileSizes(HW, s)
+		eq(tile.plain, sizes.plain, `{name}: tileSizes plain`)
+		eq(tile.delta, sizes.delta, `{name}: tileSizes delta`)
+	end
+	-- the roof: 16 rows of 8 plain pairs (its roofline's runs) against row 0's 8 pairs and 15 one-pair delta rows,
+	-- as base64
+	local roof = SkyMaskGrid.sizes(HW, DELTA_CASES.roof)
+	eq(roof.plain, math.ceil((1 + WIDE * 8 * 4) / 3) * 4, "the roof's plain size")
+	eq(roof.delta, math.ceil((1 + 8 * 4 + (WIDE - 1) * 4) / 3) * 4, "the roof's delta size")
+	local uniform = SkyMaskGrid.sizes(HW, buffer.create(WIDE * WIDE * 2))
+	eq(uniform.plain, 4, "a uniform tile, plain")
+	eq(uniform.delta, 4, "a uniform tile, delta")
+	eq(SkyMaskGrid.tileSizes(HW, SkyMaskGrid.encodeCodes(HW, buffer.create(WIDE * WIDE * 2))).delta, 4, "tileSizes")
+	raises(function()
+		SkyMaskGrid.sizes(HW, buffer.create(2))
+	end, "sizes of a buffer shorter than a tile")
+end)
+
+-- catches: equal codes giving different strings (a tile's diff), or a tile with no delta gain changing its string
+test("the encoding is canonical, and a tile with no delta gain keeps its runs string", function()
+	for name, codes in DELTA_CASES do
+		local s = SkyMaskGrid.encodeCodes(HW, codes)
+		eq(
+			SkyMaskGrid.encodeCodes(
+				HW,
+				filled(WIDE, function(cx: number, cz: number): number
+					return SkyMaskGrid.codeAt(HW, SkyMaskGrid.decodeTile(HW, s), cx, cz)
+				end)
+			),
+			s,
+			`{name}: re-encoding the decoded tile`
+		)
+	end
+	-- the hand-encoded runs tile of the format test, encoded from its codes: the same runs string
+	local want = { { 7, 7, 7, 7 }, { 7, 7, 7, 7 }, { 1, 2, 2, 2 }, { 1, 2, 2, 2 } }
+	local codes = filled(TILE, function(cx: number, cz: number): number
+		return want[cz + 1][cx + 1]
+	end)
+	eq(SkyMaskGrid.encodeCodes(H, codes), "AQQABwAAAAEAAQADAAIAAAA=", "the runs string")
+end)
+
+-- catches: the reader dropping the runs kind, so a stored mask from before the delta kind stops decoding
+test("old runs strings of delta-suited tiles still decode", function()
+	for _, name in { "roof", "diagonal", "wrap" } do
+		local codes = DELTA_CASES[name]
+		local old = written(WIDE, codes, false)
+		eq(kindOf(old), KIND_RUNS, `{name}: written as runs`)
+		sameCodes(HW, old, codes, `{name} as runs`)
+		eq(SkyMaskGrid.tileSizes(HW, old).delta, #SkyMaskGrid.encodeCodes(HW, codes), `{name}: tileSizes of the old`)
+	end
+end)
+
+-- catches: malformed delta data read as something
+test("malformed delta tiles raise errors", function()
+	local codes = DELTA_CASES.roof
+	local good = SkyMaskGrid.base64Decode(written(WIDE, codes, true))
+	local function broken(edit: (b: buffer) -> ()): string
+		local b = buffer.create(buffer.len(good))
+		buffer.copy(b, 0, good)
+		edit(b)
+		return SkyMaskGrid.base64Encode(b)
+	end
+	SkyMaskGrid.decodeTile(HW, broken(function() end)) -- the unbroken copy decodes
+	raises(function()
+		SkyMaskGrid.decodeTile(
+			HW,
+			broken(function(b: buffer)
+				buffer.writeu16(b, 1, buffer.readu16(b, 1) + DELTA_FLAG)
+			end)
+		)
+	end, "a delta row on row 0")
+	raises(function()
+		SkyMaskGrid.decodeTile(
+			HW,
+			broken(function(b: buffer)
+				buffer.writeu16(b, 1 + 4, buffer.readu16(b, 1 + 4) + DELTA_FLAG)
+			end)
+		)
+	end, "the flag past a row's first pair")
+	raises(function()
+		SkyMaskGrid.decodeTile(
+			HW,
+			broken(function(b: buffer)
+				buffer.writeu8(b, 0, KIND_RUNS)
+			end)
+		)
+	end, "a delta row's flag in a runs tile")
+	local huge = SkyMaskGrid.header(OX, OZ, CELL, DELTA_FLAG, 1, 1, BASE, QUANTUM, "huge")
+	raises(function()
+		SkyMaskGrid.decodeTile(huge, written(WIDE, codes, true))
+	end, "a delta tile past the kind's Tile")
+end)
+
+-- catches: stats reading the kind from anything but the first byte, so its counts change with the shortcut
+test("stats counts uniform tiles from the kind byte alone, the same as a whole decode", function()
+	local tiles: { [number]: string } = {}
+	for name, codes in DELTA_CASES do
+		table.insert(tiles, SkyMaskGrid.encodeCodes(HW, codes))
+		table.insert(tiles, written(WIDE, codes, false))
+		if name == "striped" then
+			table.insert(tiles, SkyMaskGrid.encodeCodes(HW, buffer.create(WIDE * WIDE * 2)))
+		end
+	end
+	local uniform, bytes = 0, 0
+	for _, s in tiles do
+		uniform += if SkyMaskGrid.decodeTile(HW, s).codes == nil then 1 else 0
+		bytes += #s
+	end
+	local stats = SkyMaskGrid.stats(tiles)
+	eq(stats.tiles, #tiles, "tiles")
+	eq(stats.uniform, uniform, "uniform")
+	eq(stats.bytes, bytes, "bytes")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
