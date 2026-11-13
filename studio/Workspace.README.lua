@@ -7344,7 +7344,8 @@ Net           A root in the net within GustReach of its set-down point gets
               warned once per message and the next one runs.
 Gusts         The server alone announces each gust, once per carry
               (UpdraftRules.announce): the character attributes UpdraftKind
-              (Band, Net or Direct) and UpdraftGust (the server's time), for a
+              (Band, Net or Direct; cleared once its gust's carry ends) and
+              UpdraftGust (the server's time), for a
               root its scan sees enter a zone, for each set-down it makes, and
               for a client's own Direct set-down, which the client reports
               through the RemoteEvent Kit.Updraft.GustRequest under
