@@ -106,3 +106,16 @@ glass material (F8). Each carries its options and one recommended answer there.
 Park floor meets the first riser at x -20 (W) and y 260 (N) at 2,001; columns 6 clear of it (x <= -26, y >= 266);
 lift and stair clear of x 187.5 to 199.5 at the ends and of the N steps (x < 144); the wall carries no light
 sources, the hall's light washes it; F8 for its glass lift and guards.
+
+## 11. gust-hall's reply (2026-11-13) and what it changes
+
+- Bridges: 14 wide at plate x 150.06 to 164.06 (the one bay clear of J's X braces), deck 2,030.8 to 2,032.0, hung
+  from the ceiling, starting 2.0 off the plate; the 2.0 of deck between is gust-room's. No bearing on the building.
+  That span lands on loungers at x 150, 157, 164, tables at 153.5, 160.5 and an umbrella at each end (Plan-placed).
+  North end only: a landing deck at 2,032 over plate x 164.06 to 199, y 242 to 254. Page question 7 carries the
+  choice; the drawn opening (x 187.5 to 199.5) steps onto such a deck.
+- West: a 10-wide base strip is kept for steps; first columns 12.6 off the plate. North, south, east: a promenade 2
+  to 14 off the plate. The drawn 20 run on W and the N steps need the park to give way (page question 5); the
+  fallback inside 10 is four tiers of rise 2, tread 2.5 with a 3-high wall above.
+- Floor 2,001.1 from 2.0 off the plate; nothing tall within 10; no light aimed at the building; ceiling pieces
+  unchanged, new beams stop at the trimmers.
