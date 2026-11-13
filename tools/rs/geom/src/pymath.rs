@@ -8,6 +8,11 @@
 //!
 //! Code ported from a Python function calls these where the Python calls them ([`crate::Vec2::length`] is `hypot`);
 //! the `datum` crate re-exports this module.
+//!
+//! [`hypot_312`] and [`dist_312`] are `math.hypot` and `math.dist` as CPython 3.12 and later compute them (`vector_norm`
+//! with exact products and a differential correction): the committed Production page was written by such a CPython,
+//! and a value at a rounding tie keeps the page's thousandth only under them (the compounds' fence posts). Ported code
+//! whose oracle is that page calls them; [`hypot`] and [`dist`] stay 3.9's for their callers.
 
 pub mod round;
 
@@ -138,6 +143,93 @@ pub fn isclose(a: f64, b: f64, abs_tol: f64) -> bool {
     diff <= (ISCLOSE_REL_TOL * b).abs() || diff <= (ISCLOSE_REL_TOL * a).abs() || diff <= abs_tol
 }
 
+/// `dl_mul` (CPython 3.12+): a product as its rounded value and its exact remainder.
+fn dl_mul(x: f64, y: f64) -> (f64, f64) {
+    let z = x * y;
+    (z, x.mul_add(y, -z))
+}
+
+/// `dl_fast_sum` (CPython 3.12+): a sum with `|a| >= |b|` as its rounded value and its exact remainder.
+fn dl_fast_sum(a: f64, b: f64) -> (f64, f64) {
+    let x = a + b;
+    let z = x - a;
+    (x, b - z)
+}
+
+/// `vector_norm`'s lift: below this binary exponent `ldexp(1.0, -e)` overflows (`max_e < -1023`).
+const NORM_MIN_EXP: i32 = -1023;
+/// A double's exponent field: its shift.
+const EXP_SHIFT: u32 = 52;
+/// The exponent field's mask.
+const EXP_MASK: u64 = 0x7ff;
+/// `frexp`'s bias: the field less this is the exponent of a mantissa in [0.5, 1).
+const FREXP_BIAS: i32 = 1022;
+/// The power of two a subnormal is lifted by to read its exponent (past a double's 52 fraction bits).
+const SUBNORMAL_LIFT: i32 = 64;
+
+/// `frexp(x)`'s exponent for a positive finite `x`.
+fn frexp_exp(x: f64) -> i32 {
+    let field = (x.to_bits() >> EXP_SHIFT) & EXP_MASK;
+    if field == 0 {
+        return frexp_exp(x * 2f64.powi(SUBNORMAL_LIFT)) - SUBNORMAL_LIFT;
+    }
+    // The field is 11 bits, so it fits.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+    let e = field as i32;
+    e - FREXP_BIAS
+}
+
+/// CPython 3.12+'s `vector_norm` of two non-negative finite sides, `max` the larger and positive.
+fn vector_norm_312(sides: [f64; 2], max: f64) -> f64 {
+    let e = frexp_exp(max);
+    if e < NORM_MIN_EXP {
+        let lifted = sides.map(|s| s / f64::MIN_POSITIVE);
+        return f64::MIN_POSITIVE * vector_norm_312(lifted, max / f64::MIN_POSITIVE);
+    }
+    let scale = 2f64.powi(-e);
+    let (mut csum, mut frac1, mut frac2) = (1.0f64, 0.0f64, 0.0f64);
+    for side in sides {
+        let x = side * scale;
+        let (hi, lo) = dl_mul(x, x);
+        let (s_hi, s_lo) = dl_fast_sum(csum, hi);
+        csum = s_hi;
+        frac1 += lo;
+        frac2 += s_lo;
+    }
+    let mut h = (csum - 1.0 + (frac1 + frac2)).sqrt();
+    let (hi, lo) = dl_mul(-h, h);
+    let (s_hi, s_lo) = dl_fast_sum(csum - 1.0, hi);
+    frac1 += lo;
+    frac2 += s_lo;
+    let x = s_hi + (frac1 + frac2);
+    h += x / (2.0 * h);
+    h / scale
+}
+
+/// `math.hypot(x, y)` as CPython 3.12 and later compute it (module doc): an infinite side gives infinity, then a NaN
+/// NaN, then 0 for two zeros.
+#[must_use]
+pub fn hypot_312(x: f64, y: f64) -> f64 {
+    let sides = [x.abs(), y.abs()];
+    if sides.iter().any(|s| s.is_infinite()) {
+        return f64::INFINITY;
+    }
+    if sides.iter().any(|s| s.is_nan()) {
+        return f64::NAN;
+    }
+    let max = sides[0].max(sides[1]);
+    if max == 0.0 {
+        return max;
+    }
+    vector_norm_312(sides, max)
+}
+
+/// `math.dist(p, q)` for plan points as CPython 3.12 and later compute it.
+#[must_use]
+pub fn dist_312(p: Vec2, q: Vec2) -> f64 {
+    hypot_312(p.x - q.x, p.y - q.y)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -202,5 +294,50 @@ mod tests {
         assert_eq!(py_remainder(2.5, 1.0), 0.5);
         assert_eq!(py_remainder(3.5, 1.0), -0.5);
         assert_eq!(py_remainder(-2.5, 1.0), -0.5);
+    }
+
+    #[test]
+    fn hypot_312_edges() {
+        assert_eq!(hypot_312(0.0, 0.0), 0.0);
+        assert_eq!(hypot_312(-3.0, 0.0), 3.0);
+        assert_eq!(hypot_312(3.0, 4.0), 5.0);
+        assert_eq!(hypot_312(f64::INFINITY, f64::NAN), f64::INFINITY);
+        assert!(hypot_312(1.0, f64::NAN).is_nan());
+        assert_eq!(hypot_312(3e-310, 4e-310), 5e-310);
+    }
+
+    /// Compound 2's fence post on `production.fence_panel.010` (from (1800.5, -361.011) to (1822.074, -345.337)), a
+    /// quarter along the panel: the committed Production page holds x 1805.893, which the double 1805.8935 rounds to
+    /// and 3.9's one ulp above it doesn't.
+    #[test]
+    fn the_fence_post_tie_needs_3_12() {
+        let (a, b) = (Vec2::new(1800.5, -361.011), Vec2::new(1822.074, -345.337));
+        let t = radians(degrees((b.y - a.y).atan2(b.x - a.x)));
+        let post = |length: f64| a.x + length / 4.0 * t.cos();
+        assert_eq!(post(dist_312(a, b)), 1805.8935);
+        assert_eq!(post(dist(a, b)), 1_805.893_500_000_000_1);
+        assert_eq!(pyround(post(dist_312(a, b)), 3), 1805.893);
+        assert_eq!(pyround(post(dist(a, b)), 3), 1805.894);
+    }
+
+    #[test]
+    fn hypot_312_matches_python() {
+        // python3 -I -c 'import math; print(repr(math.hypot(1e-4, 3e-4)), ...)' (CPython 3.15)
+        let cases: [(f64, f64, f64); 8] = [
+            (1e-4, 3e-4, 0.000_316_227_766_016_837_9),
+            (21.574, 15.674, 26.666_678_683_330_627),
+            (3e-3, 4.1, 4.100_001_097_560_828_5),
+            (0.1, 0.2, 0.223_606_797_749_979),
+            (1.7, 2.9, 3.361_547_262_794_322),
+            (123.456, 0.001, 123.456_000_004_050_03),
+            (5.333, 7.999, 9.613_786_454_878_223),
+            (1e-300, 2e-300, 2.236_067_977_499_789_7e-300),
+        ];
+        for (x, y, want) in cases {
+            assert_eq!(hypot_312(x, y).to_bits(), want.to_bits(), "hypot({x}, {y})");
+        }
+        // python3 -I -c 'import math; print(repr(math.dist((1800.5, -361.011), (1822.074, -345.337))))'
+        let d = dist_312(Vec2::new(1800.5, -361.011), Vec2::new(1822.074, -345.337));
+        assert_eq!(d, 26.666_678_683_330_7);
     }
 }

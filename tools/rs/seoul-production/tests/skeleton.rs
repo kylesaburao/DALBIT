@@ -16,15 +16,32 @@ use seoul_production::fixtures::model::FixtureSpec;
 use seoul_production::lines::ring_lines::RingLinesSpec;
 use seoul_production::lines::strips::StripsSpec;
 use seoul_production::names::ids::{self, MAIN, link, roof, stadium};
-use seoul_production::names::kinds::{HANGERS, KINDS, Layer, PORTAL, RIG_ENVELOPE, RIG_ENVELOPES, RING, kind_of};
+use seoul_production::names::kinds::{
+    COMPOUND, COMPOUND_FLOOR, COMPOUND_INDEX, CROSS, HANGERS, KINDS, Layer, PA, PORTAL, RIG_ENVELOPE, RIG_ENVELOPES,
+    RING, RISER, RISERS, kind_of,
+};
 use seoul_production::names::{KEEP_OUT, keepout as classes, rows};
 use seoul_production::nodes::{Member, MemberKind};
 use seoul_production::register::*;
 use seoul_production::show::fixturelist::FixtureRowsSpec;
 use seoul_production::{ElementOut, NodeCtx};
 
-/// The kinds whose builds are filled: the envelope and portal nodes, which read their inputs first.
-const PORTED: [&str; 3] = [RIG_ENVELOPE, RIG_ENVELOPES, PORTAL];
+/// The kinds whose builds are filled: the envelope and portal nodes, the compound nodes and the rig's members, which
+/// read their inputs first.
+const PORTED: [&str; 12] = [
+    RIG_ENVELOPE,
+    RIG_ENVELOPES,
+    PORTAL,
+    COMPOUND_INDEX,
+    COMPOUND_FLOOR,
+    RISER,
+    RISERS,
+    COMPOUND,
+    RING,
+    CROSS,
+    PA,
+    HANGERS,
+];
 const COMPOUNDS: [u32; 2] = [1, 2];
 const HANGS: [u32; 2] = [1, 2];
 /// A stand-in peer node's kind.

@@ -116,7 +116,7 @@ across sections live in `seoul-core`'s table; the rest in each crate's `names`.
 | `mouth-trim` (core) | `roof.mouth.<AB>` (RF) | line, line fills, housings (additive: the same solids stay `structure` for the Roof's fills) | LINE_REVEAL 0.02 (`forks.py:170`) | fork shoes, top knuckles, glass |
 | `line-front` (core) | `roof.mouth.<AB>` (RF) | each Soffit-lit strip's bottom face | FRONT_DEPTH 20 (`forks.py:176`), swept down | fork top rows, glass (Q5 d) |
 | `bearer` (core, b6's) | Towers' SKY GATE tip bearer and knee brace, on uncut stone (S6) | as built | COPLANAR_SET | fork branches (give gaps), glass |
-| `compound-floor` | `production.compound_floor.<n>` | cabinets with CAB_BASE's reveal, base plates, tray foot, fence feet | contact | risers, well guards |
+| `compound-floor` | `production.compound_floor.<n>` | cabinets with CAB_BASE's reveal, base plates, tray foot, fence feet (each keep-out's kind in the layout) | contact | risers (clear of cabinets and base plates; a riser well reaches 0.13 to 0.33 into one or two fence-post feet, as the Python builds it: the riser stands against the fence's inner face and the 1.0 foot is wider than the rail; PR1's test pins each), well guards |
 | `ring-mount` | `production.fixture.<key>` (ring-hung) | part boxes | LIT_CLEAR 0.2 (`rig.py:193`) | `ring_lines.<ring>` |
 | `pa-carrier` | `production.pa.<n>` | carrier box | STRIP_BREAK_CLEAR 0.2 (`strips.py:59`) | `strips.<run>` |
 | `opening` | `stadium.openings.main` | risers, wells, arrival, deck pieces, lobby and seam cuts | contact | floor, drum, inner wall |
