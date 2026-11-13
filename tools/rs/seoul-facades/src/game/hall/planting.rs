@@ -150,8 +150,8 @@ fn mass(plant: &Plant, mat: Mat, rise: f64, semi_y: f64, tag: PieceTag) -> Mass 
 
 /// An azalea: `planting`'s lens of the mass from the foot to `h`.
 fn lens(plant: &Plant, tag: PieceTag) -> Result<Vec<Made>> {
-    let half = plant.h / 2.0;
-    let m = mass(plant, Mat::Azalea, half, half, tag);
+    // The lens reaches `ico_long` of the semi-axis above and below the centre, so its caps meet the foot and `h`.
+    let m = mass(plant, Mat::Azalea, plant.h / 2.0, plant.h / (2.0 * ico_long()), tag);
     let made = pieces(&Planting {
         kind: PlantKind::Azalea,
         masses: vec![m],
