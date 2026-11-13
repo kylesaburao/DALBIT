@@ -31,9 +31,15 @@ impl PartRow {
     /// The row of a solid, checked against the part limits: none thinner than [`MIN_THICKNESS`], none longer than
     /// [`MAX_PART`].
     pub fn of(solid: &Solid, finish: &FinishKey, tag: PieceTag) -> Result<Self> {
+        Self::with_floor(solid, finish, tag, MIN_THICKNESS)
+    }
+
+    /// The row of a solid, none thinner than `floor` and none longer than [`MAX_PART`]: the study's lowering takes
+    /// [`MIN_THICKNESS`] ([`PartRow::of`]), the fit-out's pieces their own floor (`game::fitout::pieces`).
+    pub fn with_floor(solid: &Solid, finish: &FinishKey, tag: PieceTag, floor: f64) -> Result<Self> {
         let [sx, sy, sz] = solid.size;
         let thinnest = sx.min(sy).min(sz);
-        if thinnest.is_nan() || thinnest < MIN_THICKNESS {
+        if thinnest.is_nan() || thinnest < floor {
             return Err(LowerError::Thin { tag, size: thinnest });
         }
         let longest = sx.max(sy).max(sz);
@@ -64,5 +70,43 @@ impl PartRow {
             flags,
             model,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lower::solid::cuboid;
+    use crate::names::{Builder, Helper};
+
+    /// Below a floor by this.
+    const UNDER: f64 = 1e-3;
+
+    /// A unit box `t` thick.
+    fn slab(t: f64) -> Solid {
+        cuboid(Vec3::ZERO, Vec3::X, Vec3::Y, [1.0, 1.0, t])
+    }
+
+    fn tag() -> PieceTag {
+        PieceTag {
+            builder: Builder::Gust,
+            helper: Helper::Inline,
+            site: 1,
+            call: 1,
+        }
+    }
+
+    /// Catches the study's lowering taking a thinner part than its floor, or `with_floor` ignoring its own.
+    #[test]
+    fn the_lowering_keeps_its_floor_and_a_floor_of_its_own_holds() {
+        let finish = FinishKey::parse("P:Oak").unwrap();
+        assert!(PartRow::of(&slab(MIN_THICKNESS), &finish, tag()).is_ok());
+        assert!(matches!(
+            PartRow::of(&slab(MIN_THICKNESS - UNDER), &finish, tag()),
+            Err(LowerError::Thin { .. })
+        ));
+        let floor = MIN_THICKNESS / 2.0;
+        assert!(PartRow::with_floor(&slab(floor), &finish, tag(), floor).is_ok());
+        assert!(PartRow::with_floor(&slab(floor - UNDER), &finish, tag(), floor).is_err());
     }
 }
