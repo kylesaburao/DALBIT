@@ -3,9 +3,11 @@
 -- and returns its counts, its root holding the six section models in order (SeoulNames.Models, Roof last);
 -- Build5o.swap("seoul", ...) takes the folder or the root model and hands it to SeoulBuild.swap
 -- (the second swap keeps the first root as the backup); Build5o.status reads "no job" before a spawn; spawn and swap
--- refuse a kind Build5o.Kinds doesn't name. The district, garden and context kinds go through SwapMover under a meter of
--- every Parent write: the write count of a known tree, no write or stretch over that kind's plan chunk plus Kit.SeoulSwap.overCap, the backups and
--- refusals, a split Model's PrimaryPart, and a context rebuild keeping the live garden. SeoulBuild runs with the real SeoulPlan and Kit and no section modules
+-- refuse a kind Build5o.Kinds doesn't name, the retired garden kind among them. The district and context kinds go
+-- through SwapMover under a meter of every Parent write: the write count of a known tree, no write or stretch over that
+-- kind's limit (its plan chunk plus Kit.SeoulSwap.overCap), the backups and refusals, a split Model's PrimaryPart, and a
+-- context rebuild sending a garden model left in the live context to the backup with the rest (the context build makes
+-- no garden: README section 24). SeoulBuild runs with the real SeoulPlan and Kit and no section modules
 -- (SeoulBuild.deps needs Studio, so the stand-in's build is buildWith with no sections).
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_build5o.luau kit studio/context/SeoulParts.luau studio/context/SwapMover.luau studio/context/SeoulBuild.luau studio/context/Build5o.luau
@@ -50,9 +52,10 @@ local seoulBuild = {
 	swap = SeoulBuild.swap,
 }
 -- The real Kit adds the street floor only with its context folder beside it, which this harness hasn't, so a fixture's
--- Kit names the street lobby's path Build5o reads the district's root from, and the Sky Garden's model name
--- (Kit.SkyGarden.Model); its floors hold no garden lobby, as Build5o needs none.
+-- Kit names the street lobby's path Build5o reads the district's root from.
+-- GARDEN_ROOT stands for the retired garden model a live context may still hold, and GARDEN_KIND for its retired kind.
 local DISTRICT_ROOT, GARDEN_ROOT, CONTEXT_ROOT = "FixtureDistrict", "FixtureGarden", "DalbitContext"
+local GARDEN_KIND = "garden"
 local STREET_FLOOR = "G"
 local fixtureKit = setmetatable({
 	Lifts = {
@@ -61,7 +64,6 @@ local fixtureKit = setmetatable({
 			[STREET_FLOOR] = { lobby = `{DISTRICT_ROOT}.Lobby` },
 		},
 	},
-	SkyGarden = { Model = GARDEN_ROOT },
 }, { __index = seoulKit.Kit })
 local fixtureBuild = Mock.new("Folder")
 fixtureBuild[KIT] = KIT
@@ -86,6 +88,9 @@ check(Build5o[SEOUL] ~= nil, "Build5o.Kinds.seoul names a build function")
 check(Build5o.status(SEOUL) == SEOUL .. ": no job", "status reads no job before a spawn")
 check(not pcall(Build5o.spawn, "nowhere", Mock.new("Folder")), "spawn refuses a kind Build5o.Kinds doesn't name")
 check(not pcall(Build5o.swap, "nowhere", Mock.new("Folder")), "swap refuses a kind Build5o.Kinds doesn't name")
+check(Build5o.Kinds[GARDEN_KIND] == nil and Build5o[GARDEN_KIND] == nil, "Build5o has no garden kind or build")
+check(not pcall(Build5o.spawn, GARDEN_KIND, Mock.new("Folder")), "spawn refuses the retired garden kind")
+check(not pcall(Build5o.swap, GARDEN_KIND, Mock.new("Folder")), "swap refuses the retired garden kind")
 
 -- a build into a folder, swapped with the folder
 local folder = Mock.new("Folder")
@@ -125,12 +130,13 @@ check(roots == 1, "one root in Workspace after the swaps")
 check(not pcall(Build5o.swap, SEOUL, Mock.new("Folder")), "a swap with no root in what was built is refused")
 
 -- ---------------------------------------------------------------- the other kinds, through the one mover
-local DISTRICT, GARDEN, CONTEXT = Build5o.Kinds.district, Build5o.Kinds.garden, Build5o.Kinds.context
+local DISTRICT, CONTEXT = Build5o.Kinds.district, Build5o.Kinds.context
 local BACKUP_SUFFIX = "_Pre5o"
 local PARENT, PRIMARY = "Parent", "PrimaryPart"
 local FOLDER, MODEL, PART = "Folder", "Model", "Part"
 local DISTRICT_LIMIT: number = DistrictPlan.GROUND.D.chunk + seoulKit.Kit.SeoulSwap.overCap
-local GARDEN_LIMIT: number = SkyGardenPlan.CHUNK + seoulKit.Kit.SeoulSwap.overCap
+-- the context's plan has no chunk value, so its swap takes SkyGardenPlan's (Build5o's limitOf)
+local CONTEXT_LIMIT: number = SkyGardenPlan.CHUNK + seoulKit.Kit.SeoulSwap.overCap
 
 local meta: any = getmetatable(Mock.new(FOLDER))
 local setProp = meta.__newindex
@@ -264,48 +270,33 @@ do
 end
 
 do
-	check(not pcall(Build5o.swap, GARDEN, regions(GARDEN_LIMIT)), "garden: no context to go into is refused")
-	local context = regions(GARDEN_LIMIT)
+	local context = regions(CONTEXT_LIMIT)
 	Build5o.swap(CONTEXT, context)
 	check(context.Name == CONTEXT_ROOT and context.Parent == Mock.workspace, "context: the root is in Workspace")
 
-	local holder = Mock.new(FOLDER)
-	local garden = make(MODEL, GARDEN_ROOT, holder)
+	-- a garden model in the live context (Workspace.DalbitContext.SkyGarden, which no build makes)
+	local garden = make(MODEL, GARDEN_ROOT, context)
 	for c = 1, CHUNKS do
-		fill(make(MODEL, `Chunk{c}`, garden), GARDEN_LIMIT)
+		fill(make(MODEL, `Chunk{c}`, garden), CONTEXT_LIMIT)
 	end
-	local g = metered(function()
-		Build5o.swap(GARDEN, holder)
-	end)
-	check(garden.Parent == context, "garden: the model in the folder goes into the context")
-	check(
-		g.maxParts <= GARDEN_LIMIT and g.maxStretch <= GARDEN_LIMIT,
-		`garden: no write or stretch over its limit ({g.maxStretch})`
-	)
-
-	-- a context rebuild keeps the live garden, with the pacing spanning its trees
-	local newContext = regions(GARDEN_LIMIT)
 	local wantGarden = signature(garden)
+	local newContext = regions(CONTEXT_LIMIT)
 	local c = metered(function()
 		Build5o.swap(CONTEXT, newContext)
 	end)
-	check(
-		garden.Parent == newContext and signature(garden) == wantGarden,
-		"context: the live garden moves across, the same tree"
-	)
 	check(newContext.Name == CONTEXT_ROOT and newContext.Parent == Mock.workspace, "context: the new root is live")
+	check(newContext:FindFirstChild(GARDEN_ROOT) == nil, "context: the new context carries no garden across")
 	local kept = Mock.ServerStorage:FindFirstChild(CONTEXT_ROOT .. BACKUP_SUFFIX)
-	check(kept == context and context:FindFirstChild(GARDEN_ROOT) == nil, "context: the backup holds the rest")
 	check(
-		c.maxParts <= GARDEN_LIMIT and c.maxStretch <= GARDEN_LIMIT,
+		kept == context and garden.Parent == context and signature(garden) == wantGarden,
+		"context: the garden goes to the backup with the rest, the same tree"
+	)
+	check(
+		c.maxParts <= CONTEXT_LIMIT and c.maxStretch <= CONTEXT_LIMIT,
 		`context: no stretch over the limit across its trees ({c.maxStretch})`
 	)
-
-	kept.Parent = nil
-	local twin = Mock.new(FOLDER)
-	make(MODEL, GARDEN_ROOT, twin)
-	check(not pcall(Build5o.swap, CONTEXT, twin), "context: a new context that holds a garden is refused")
-	check(garden.Parent == newContext and newContext.Parent == Mock.workspace, "context: and nothing moved")
+	check(not pcall(Build5o.swap, CONTEXT, regions(CONTEXT_LIMIT)), "context: a standing backup is refused")
+	check(newContext.Parent == Mock.workspace, "context: and the live root stays")
 end
 
 if failures > 0 then

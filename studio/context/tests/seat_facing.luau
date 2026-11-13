@@ -1,14 +1,14 @@
 -- Offline sign check (brief 52 item 2) that every outside seat built from code faces the way a sitter expects: its
--- LookVector dotted with the way to its back is negative, and a cafe chair's (and a Sky Garden tea cushion's) dotted with
--- the way to its table is positive. No distance, height or angle threshold: only signs. On build_mock_test's mock of the
+-- LookVector dotted with the way to its back is negative, and a cafe chair's dotted with the way to its table is
+-- positive. No distance, height or angle threshold: only signs. On build_mock_test's mock of the
 -- Roblox API (real CFrame.Angles and LookVector), with the real Kit and every DalbitContext module, it builds:
 --   StreetKit.bench and StreetKit.cafe alone at HEADINGS facings, where a bench's Seat also looks along its f (positive dot);
---   District.build (the streets, decks, cafe sets and the transit stop), SkyGarden.build and SeoulSite.build (the Seoul
---   2100 site's ring benches, from SeoulPlan).
+--   District.build (the streets, decks, cafe sets and the transit stop) and SeoulSite.build (the Seoul 2100 site's ring
+--   benches, from SeoulPlan).
 -- A Seat's back and table come from the Seat's own model (its Parent): the back is the part named in BACKS in that model
--- nearest the Seat's centre, the table the TableTop (cafe chair) or TeaTable (a Seat with no back) nearest it. The model
--- holds several pieces, so the nearest one is the pick; it is a ranking, with no reach limit. A Seat whose model holds no
--- back is backless (counted, its facing checked only against a tea table). Each root is then rebuilt in memory with every
+-- nearest the Seat's centre, the table the TableTop (cafe chair) nearest it. The model holds several pieces, so the
+-- nearest one is the pick; it is a ranking, with no reach limit. A Seat whose model holds no back is backless (counted,
+-- its facing not checked). Each root is then rebuilt in memory with every
 -- Seat turned 180 degrees: all of its sign checks must fail, which proves the checks bite. Prints the Seats per root and
 -- per back kind, a FAIL line per wrong Seat (the first few per kind), then "ALL PASS" or errors. Run by its driver from
 -- the repo root:
@@ -62,7 +62,6 @@ local BACKS = {
 	ShelterGlass = true,
 }
 local CAFE_TABLE = SN.TableTop
-local TEA_TABLE = "TeaTable" -- SkyGarden's tea table top, named inline there
 local HEADINGS = 8 -- facings StreetKit's pieces are built at, a full turn evenly
 local SHOW = 5 -- FAIL lines printed per kind, the rest counted
 
@@ -89,7 +88,7 @@ local function seatsAndParts(root: any): ({ any }, { any }, { any })
 			table.insert(seats, d)
 		elseif ctx.BASEPART[d.ClassName] and BACKS[d.Name] then
 			table.insert(backs, d)
-		elseif ctx.BASEPART[d.ClassName] and (d.Name == CAFE_TABLE or d.Name == TEA_TABLE) then
+		elseif ctx.BASEPART[d.ClassName] and d.Name == CAFE_TABLE then
 			table.insert(tables, d)
 		end
 	end
@@ -149,10 +148,7 @@ local function checkRoot(label: string, root: any, flip: boolean): ({ [string]: 
 		if back ~= nil then
 			verdict(kind, look:Dot(back.Position - seat.Position) >= 0, where(seat) .. " looks toward its back")
 		end
-		local tableNames = if kind == SN.ChairBack
-			then { [CAFE_TABLE] = true }
-			elseif back == nil then { [TEA_TABLE] = true }
-			else nil
+		local tableNames = if kind == SN.ChairBack then { [CAFE_TABLE] = true } else nil
 		local t = if tableNames ~= nil then nearestInModel(seat.Parent, tables, tableNames, seat.Position) else nil
 		if kind == SN.ChairBack and t == nil then
 			verdict(kind, true, where(seat) .. " has no cafe table in its model")
@@ -205,7 +201,7 @@ for k = 0, HEADINGS - 1 do
 	check(counts[SN.ChairBack] == 2, "the cafe set has two Seats, each paired with its chair back")
 end
 
--- ---------------------------------------------------------------- the district, the Sky Garden and the Seoul site
+-- ---------------------------------------------------------------- the district and the Seoul site
 local function built(label: string, fn: () -> ())
 	local trace = ""
 	local ok = xpcall(fn, function(e: unknown)
@@ -219,12 +215,6 @@ built("District.build", function()
 	ctxModule("District").build(district)
 end)
 checkBoth("District", district)
-
-local holder = new("Folder")
-built("SkyGarden.build", function()
-	ctxModule("SkyGarden").build(holder)
-end)
-checkBoth("SkyGarden", holder)
 
 local site = new("Model")
 built("SeoulSite.build", function()

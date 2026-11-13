@@ -57,7 +57,7 @@ for name, v in SIGNATURE do
 end
 
 -- Every context piece is out of reach and decorative: no collision, no touch, no shadow, except where the ground
--- district and the Sky Garden bring players to it (reach, below).
+-- district brings players to it (reach, below).
 local OPT = { decor = true, CastShadow = false }
 local FLOOR = Plan.Z_MAIN - Plan.Z_LOWER   -- the junction's floor-to-floor, used by every tower
 local MAX_PART = 2048                       -- Roblox's largest part dimension
@@ -280,9 +280,8 @@ end
 
 -- A junction floor between z0 and z1: decks with a recessed brass line, columns with brass
 -- rings, a glass balustrade, an inner glass room with a lit ceiling, a dark core and tables,
--- and with `green` a lawn and trees with benches round the room. With `bare`, another build owns
--- the floor (the Sky Garden on JunctionAbove): only the decks and the columns, which collide and cast shadows.
--- j = {c, hx, hy, z0, z1, deck, out (deck overhang), cols = {{x, y, r}}, room_in, trees, green, rng, bare}
+-- and with `green` a lawn and trees with benches round the room.
+-- j = {c, hx, hy, z0, z1, deck, out (deck overhang), cols = {{x, y, r}}, room_in, trees, green, rng}
 function Context.junction(m, j)
 	local c, hx, hy, z0, z1, dk = j.c, j.hx, j.hy, j.z0, j.z1, j.deck
 	local J, Br, Tr = DT.junction, DT.brass, DT.tree
@@ -292,14 +291,10 @@ function Context.junction(m, j)
 		slab(m, "DeckBrass", c, ox + Br.proud, oy + Br.proud, (zz[1] + zz[2]) / 2 - Br.half, (zz[1] + zz[2]) / 2 + Br.half, P.Brass)
 	end
 	local f0, f1 = z0 + dk, z1 - dk
-	local colOpt = j.bare and {} or OPT   -- bare: the columns collide and cast their shadows on the garden
 	for _, col in j.cols do
-		Kit.cylinder(m, "Column", col[1], col[2], f0, f1, col[3], P.Concrete, colOpt)
-		Kit.cylinder(m, "ColumnRing", col[1], col[2], f0, f0 + J.ring_h, col[3] + J.ring_out, P.Brass, colOpt)
-		Kit.cylinder(m, "ColumnRing", col[1], col[2], f1 - J.ring_h, f1, col[3] + J.ring_out, P.Brass, colOpt)
-	end
-	if j.bare then
-		return
+		Kit.cylinder(m, "Column", col[1], col[2], f0, f1, col[3], P.Concrete, OPT)
+		Kit.cylinder(m, "ColumnRing", col[1], col[2], f0, f0 + J.ring_h, col[3] + J.ring_out, P.Brass, OPT)
+		Kit.cylinder(m, "ColumnRing", col[1], col[2], f1 - J.ring_h, f1, col[3] + J.ring_out, P.Brass, OPT)
 	end
 	for _, f in faces(c, ox, oy) do
 		onFace(m, "Balustrade", f, -f.h + J.glass_end, f.h - J.glass_end, -J.glass_d[2], -J.glass_d[1], f0, f0 + J.glass_h, P.Glass)
@@ -1905,27 +1900,24 @@ function Context.ownTower(folder)
 		flush(model)
 		dflush(model)
 	end
-	local function junction(name, z0, bare)
+	local function junction(name, z0, jrng)
 		local m, flush = Kit.chunk(name)
 		Context.junction(m, {
 			c = c, hx = h, hy = h, z0 = z0, z1 = z0 + jh, deck = dk, out = 0, cols = cols,
-			room_in = 2 * Plan.COLS[1][1], trees = O.trees, green = true, rng = rng, bare = bare,
+			room_in = 2 * Plan.COLS[1][1], trees = O.trees, green = true, rng = jrng,
 		})
-		if bare then
-			-- the build that owns the floor brings players onto it: its decks and columns collide
-			reach(m, z0 + jh)
-		end
 		flush(model)
 	end
 	seg("Above", Plan.Z_DECK_TOP, upJ)
-	-- the Sky Garden (SkyGarden.build, its own streamed model) owns JunctionAbove's floor
-	junction("JunctionAbove", upJ, true)
+	-- floor 181, a closed sky storey seen from outside only (no reach: nothing brings players onto it), its trees drawn
+	-- from a Random of its own on the own tower's seed, so the shared stream every other piece draws from is unchanged
+	junction("JunctionAbove", upJ, Random.new(O.seed))
 	seg("Top", upJ + jh, O.top - O.crown_h)
 	local m, flush = Kit.chunk("Crown")
 	Context.crown(m, c, h, h, O.top - O.crown_h, O.crown_h, O.mast, true)
 	flush(model)
 	seg("Below", downJ + jh, Plan.Z_DECK_BOT)
-	junction("JunctionBelow", downJ)
+	junction("JunctionBelow", downJ, rng)
 	-- the Base starts on the podium round the G lobby hall, which the district's Shophouse builds (Persistent)
 	seg("Base", CP.GROUND_Z + O.lobby_floors * FLOOR, downJ)
 	-- the base within the players' reach collides (below the podium's top today, so none of the Base)

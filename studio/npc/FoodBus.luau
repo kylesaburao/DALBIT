@@ -110,7 +110,7 @@
 -- (UserId), giftName (DisplayName), basket { [itemKey] = 1 } }); true, or false and the reason. The food runtime marks
 -- the delivered models GiftFrom and GiftName and fires ServerStorage.DalbitFood.GiftDelivered (fromUserId, toTableKey,
 -- itemKey, recipients: the Players seated there).
--- Routes (6b2's, builder4): FoodBus.setRoute(floor, fn) gives a floor (a Kit.Lifts floor key, e.g. Kit.Lifts.GARDEN) a
+-- Routes (6b2's, builder4): FoodBus.setRoute(floor, fn) gives a floor (a Kit.Lifts floor key) a
 -- route fn(npc, from: Vector3, to: Vector3) -> { Vector3 }?, hops? : the waypoints a server goes by from from to to
 -- there, in order, as bare feet-height Vector3s (Life makes them the walker's waypoints; followed instead of a planned
 -- path; to itself is the walk's goal), or nil for the normal

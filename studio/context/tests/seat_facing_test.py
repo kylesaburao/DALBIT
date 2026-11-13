@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Driver for studio/context/tests/seat_facing.luau (brief 52 item 2): every outside seat built from code faces away
 from its backrest, and a cafe chair toward its table, on build_mock_test's mock with the real Kit and every
-studio/context module (StreetKit's bench and cafe at several facings, District, SkyGarden and SeoulSite). Bundles
+studio/context module (StreetKit's bench and cafe at several facings, District and SeoulSite). Bundles
 build_mock_test.py's sources (its bundle() owns the list) with the test and the context sources (mock_snapshot.py's
 context_args), runs the chunk with luau and exits with its status. Run from the repo root:
     python3 studio/context/tests/seat_facing_test.py

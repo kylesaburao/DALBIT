@@ -72,8 +72,8 @@ def entries(repo=REPO):
     for name in ("ClubSpots", "SeatGroups", "Claims", "HostRules"):
         paths.append(os.path.join(repo, "studio", "npc", name + ".luau"))
     # the tablets' facing check: the runtime's tablet model (keyed ../services/ReplicatedStorage/DalbitFood/...; FoodModels
-    # and the modules it composes, FOOD_MODELS) and the context constructors, whose SkyGarden builds the jeongja's tablet
-    # place (keyed ../context/...)
+    # and the modules it composes, FOOD_MODELS); and the context constructors, whose build the context check runs through
+    # Build5o (keyed ../context/...)
     for name in FOOD_MODELS:
         paths.append(os.path.join(repo, "studio", "services", "ReplicatedStorage", "DalbitFood", name + ".luau"))
     # the bars' rules and the champagne tower's model: the towers' clearance and where a drink lays at the bars' seats
