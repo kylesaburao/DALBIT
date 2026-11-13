@@ -12,8 +12,10 @@
 //! elements, then L5's: the park as a place on a tower with a park (its core block
 //! replaced by the lift lobby, which the lowering leaves out; the lobby's `LiftLobby` model rows and zone as
 //! [`Hook::LiftLobby`]) and the ceiling painting under SKY GATE's lintel (each block's tiles as
-//! [`Hook::SkyArtTiles`]), then the move's junction (`game::junction`, behind its switch, in GUST's junction element),
-//! the detail pass and the fit-out (`game::fitout`, after it, in its own elements).
+//! [`Hook::SkyArtTiles`], or with the park's runtime hooks on its one glow Model, `run::park_hooks`), then the move's
+//! junction (`game::junction`, behind its switch, in GUST's junction element), the detail pass and the fit-out
+//! (`game::fitout`, after it, in its own elements), and with the park's runtime hooks on the jeongja's tablet place
+//! (`run::park_hooks`).
 
 use std::collections::BTreeMap;
 
@@ -44,6 +46,8 @@ use crate::run::error::{Result, RunError};
 use crate::run::floors::merge_ground;
 use crate::run::lifts::{LiftFact, LiftHeights, StopNames, check_banks};
 use crate::run::openings::{self, DoorFact, HallFact, LobbyOpeningFact};
+use crate::run::park_hooks;
+use crate::run::park_runtime::ParkRuntime;
 use crate::run::stage1::Built;
 use crate::study::ceiling::ceiling_art;
 use crate::study::rooms::RoomGrid;
@@ -134,6 +138,8 @@ pub struct Stage2<'a> {
     pub glazing: Switch,
     /// The building's plate, the junction's keep-out under the move (`keep::plate`); `None` with the switch off.
     pub plate: Option<&'a Junction>,
+    /// The park's runtime hooks' values (`run::park_runtime`); `None` with their switch off.
+    pub park_runtime: Option<&'a ParkRuntime>,
 }
 
 /// The junction seat's and the hall's check data: the passage floor's samples, the named rows of `out` (the ground
@@ -327,8 +333,13 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
     }
     check_banks(&lifts)?;
     if built.tower == StudyTower::Gate {
-        let painting = ceiling(&ceiling_art(), place)?;
-        for (id, rows) in &painting.rows {
+        let mut painting = ceiling(&ceiling_art(), place)?;
+        if let Some(rt) = inputs.park_runtime {
+            let spill = rt.spill.as_ref().map(|s| (s, &rt.spill_values));
+            let first = |id: &ElementId| out.rows.get(id).map_or(0, Vec::len);
+            park_hooks::add(&mut hooks, park_hooks::glow(&mut painting, spill, &first)?);
+        }
+        for (id, rows) in painting.rows.iter().filter(|_| inputs.park_runtime.is_none()) {
             let ElementPart::Element { t: layer, .. } = id.part else {
                 continue;
             };
@@ -378,6 +389,10 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         walks: &ground.walks,
         pieces: inputs.pieces,
     })?);
+    // The park's tablet place, on the tea table, its seats the fit-out's cushions.
+    if let Some(rt) = inputs.park_runtime {
+        park_hooks::add(&mut hooks, park_hooks::tablet_place(t, place, &mut out, &rt.tablet)?);
+    }
     lifts.sort_by(|a, b| a.z.total_cmp(&b.z).then_with(|| a.floor.cmp(&b.floor)));
     let mut elements: BTreeMap<ElementId, ElementGame> = BTreeMap::new();
     for (id, rows) in out.rows {

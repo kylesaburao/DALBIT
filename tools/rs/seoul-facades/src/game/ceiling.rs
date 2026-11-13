@@ -13,16 +13,19 @@
 //!   [`SEAM_WIDTH`] of a tile wide over the tile's leading edge where the study draws it. Each is black at
 //!   Kit.SkyArt.Seam's transparency complement ([`SEAM_FINISH`]), hung under the tiles, so it darkens whatever colour
 //!   lies over it by the study's share, crossings twice as the study's canvas does. The strips along plan x are
-//!   [`TILE_T`] deep and those along plan y twice that ([`SEAM_CROSS`]), so no two faces share a
-//!   plane. They carry no role name: the glow leaves them as built.
+//!   [`TILE_T`] deep and those along plan y twice that ([`SEAM_CROSS`]), so no two faces share a plane. They carry no
+//!   role name, so the glow leaves them as built, unless the park's runtime hooks are on (`run::park_hooks`): then
+//!   they are named [`SEAM_ROLE`] and tagged, as the glow recolours them.
 //! - **Elements:** each block is one element `towers.<tower>.ceiling.<column>.<row>.0` (column along plan x, row along
 //!   plan y, [`rects::BLOCKS`] of each); the seams are one element, `towers.<tower>.ceiling.0.0.1` ([`SEAM_LAYER`]).
 //! - **Flags:** no collision and no shadow, on every tile and seam.
 //!
-//! What the rows can't carry and the run must add for the glow to find the tiles: the CollectionService tag
-//! Kit.SkyArt.Tag on every tile, and on the painting's model Kit.SkyArt's values as attributes, the glow script's clone
-//! and its queue's (`studio/context/SkyCeilingPlan.luau` holds the painting's layout).
+//! What the rows can't carry the page hooks add (`page::hooks`): the CollectionService tag Kit.SkyArt.Tag on every
+//! tile, and Kit.SkyArt's values as attributes on each block's Model, or, with the park's runtime hooks on, the one glow
+//! Model holding every block, the seams and the spill carriers ([`glow`]), with the attributes and the Scripts row that
+//! clones the glow and its queue (`studio/context/SkyCeilingPlan.luau` holds the painting's layout).
 
+pub mod glow;
 pub mod rects;
 
 use geom::Vec3;
@@ -65,6 +68,10 @@ pub const FINISHES: [&str; PALETTE_LEN] = [
 pub const ROLES: [&str; PALETTE_LEN] = [
     "Paper", "Ink6", "Ink5", "Ink4", "Ink3", "Ink2", "Ink1", "Indigo", "Ochre", "Moon", "Halo", "Seal", "Pavilion",
 ];
+
+/// The seams' Kit.SkyArt role, their part name with the park's runtime hooks on (`page::hooks::Hook::SkyGlow`): the
+/// night glow recolours them as the paper darkened by Kit.SkyArt.Seam.
+pub const SEAM_ROLE: &str = "Seam";
 
 /// The seams' finish: Kit.SeoulTowers.Finish.TowerCeilingSeam, black at the transparency that lets Kit.SkyArt.Seam
 /// of it over the tiles (the study's `rgba(0,0,0,0.09)`).
