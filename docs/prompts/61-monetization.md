@@ -1259,3 +1259,6 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
           plus ducked hall adding back to the hall level. With HEADPHONE off, the same track doubled in phase on both
           decks peaks +1.3 dBFS at the ear (ambience included; two tracks about -2). Asked to trim the hall DJ 3 dB or
           leave it, the user: "Leave it" (the hall stays as is, per "Lower ECLIPSE only").
+     3. **Order after the post-move pass** (the user, 2026-11-13, asked what g2 does next: resume the old queue, CDJ bugs
+        first, or stay idle: "CDJ bugs first"). g2 fixes 194.1 (the knob bar's swing) first, then MOON round 3, g2-djplay
+        and L2 in that order.
