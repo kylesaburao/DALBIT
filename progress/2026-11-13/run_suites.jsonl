@@ -4747,3 +4747,5 @@
 {"id":"run_suites:6223","writer":"run_suites","seq":6223,"t":"2026-11-13T22:28:56.735Z","task":"suites:55657-1794608796","kind":"step","stage":"suites, last club/tests/show/eclipse_spans.luau 137.2s, slot wait 1.7s","n":54,"total":197}
 {"id":"run_suites:6224","writer":"run_suites","seq":6224,"t":"2026-11-13T22:28:58.972Z","task":"suites:55657-1794608796","kind":"step","stage":"suites, last club/tests/show/seoul_room.luau 108.4s, slot wait 24.0s","n":55,"total":197}
 {"id":"run_suites:6225","writer":"run_suites","seq":6225,"t":"2026-11-13T22:29:03.143Z","task":"suites:55657-1794608796","kind":"step","stage":"suites, last club/tests/stadium_dj_stands.luau 4.0s, slot wait 129.3s","n":56,"total":197}
+{"id":"run_suites:6226","writer":"run_suites","seq":6226,"t":"2026-11-13T22:29:12.063Z","task":"suites:55657-1794608796","kind":"step","stage":"suites, last club/tests/stadium_e2e.luau 8.9s, slot wait 0.0s","n":57,"total":197}
+{"id":"run_suites:6227","writer":"run_suites","seq":6227,"t":"2026-11-13T22:29:13.565Z","task":"suites:55657-1794608796","kind":"step","stage":"suites, last club/tests/show/laser_venue_shapes.luau 144.6s, slot wait 9.3s","n":58,"total":197}
