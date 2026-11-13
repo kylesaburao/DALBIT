@@ -28,8 +28,9 @@ end
 
 -- The building frame (a BuildingFrame.Frame, studio/build/BuildingFrame.luau, whose header is its contract): the plate
 -- point that stands on a site point, the yaw and the world height of plate z = 0. The Build constructs in Kit.world's
--- space and its last step sets the Building on this frame (Build.onFrame). Today's place: the plate on the site's
--- origin, unturned. Its y0 is the frame's own value, apart from Kit.Y0 (the construction datum, read by the numerics).
+-- space and its last step sets the Building on this frame (Build.onFrame). Its place: the move's frame in GUST's
+-- junction storey, the plate point on GUST's axis standing on its site point, turned and raised by the values below.
+-- Its y0 is the frame's own value, apart from Kit.Y0 (the construction datum, read by the numerics).
 Kit.Building = table.freeze({
 	plateX = 68,
 	plateY = 134,
