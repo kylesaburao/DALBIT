@@ -17,7 +17,7 @@ button{font-family:inherit;font-weight:500;text-transform:uppercase;cursor:defau
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>
 </helmet>
-<div style="width: 1440px; min-height: 6640px; box-sizing: border-box; padding: 40px 48px 64px; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 40px;">
+<div style="width: 1440px; min-height: 6700px; box-sizing: border-box; padding: 40px 48px 64px; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 40px;">
 <div style="display: flex; flex-direction: column; gap: 8px;">
 <div style="font-size: 24px; line-height: 32px;">PARTS AT SCALE 1</div>
 <div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; max-width: 1300px; line-height: 18px;">Every part in every state, by input, built only from the house components (components.md). The sky car panel is a Pane in the lift HUD's slot, with the lift HUD's look and width rules: Kit.Lifts.Hud.Width 232 with its edge line, content 188 (RingWidth 2 and PanelPadding 20 in from each side), wider only when the ride's widest words need it. Inside: the destination (TITLE 18), the status row (a META label and a VALUE clock in a fixed slot of tabular digits on the right edge), a Rule, then one Button that fills the content width (ButtonHeight 44, its words and KeyCap centred as one group, ChipPaddingX 12 clear of the ring). Every box here sizes to its content plus the house padding; no box is given a text width. Focus is drawn only in the focus states: the role's focus ring, 2 px, 4 px outside the face (ButtonFocusGap). Each tile stands on a mid-grey well, so the glass reads as it does over the sky.</div>
@@ -36,7 +36,7 @@ button{font-family:inherit;font-weight:500;text-transform:uppercase;cursor:defau
 <sc-if value="{{t.panel.isRide}}" hint-placeholder-val="{{true}}">
 <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
 <div style="{{t.panel.titleStyle}}">{{t.panel.title}}</div>
-<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 20px;">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px; height: 20px;">
 <span style="display: grid; flex: 1 0 auto;"><span style="{{t.panel.labelStyle}}">{{t.panel.label}}</span><sc-for list="{{t.panel.labelGhosts}}" as="g" hint-placeholder-count="6"><span aria-hidden="true" style="grid-area: 1 / 1; visibility: hidden; white-space: nowrap; font-size: 12px; line-height: 16px;">{{g}}</span></sc-for></span>
 <span style="display: grid; flex: none; justify-items: end; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; color: #DEE4EC;"><span style="grid-area: 1 / 1; white-space: nowrap;">{{t.panel.clock}}</span><span aria-hidden="true" style="grid-area: 1 / 1; visibility: hidden; white-space: nowrap;">0:00</span></span>
 </div>
@@ -65,7 +65,7 @@ button{font-family:inherit;font-weight:500;text-transform:uppercase;cursor:defau
 </sc-for>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":6640}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":6700}}'>
 class Component extends DCLogic {
   renderVals() {
     // ---- the sky car panel (the same model on the Main, Parts and Screens boards) ----
@@ -92,7 +92,10 @@ class Component extends DCLogic {
       return s;
     };
     const keyStyle = (role) => `width:${K.Key}px;height:${K.Key}px;flex:none;box-sizing:border-box;border:${K.Ring}px solid ${role === 'Primary' ? 'rgba(18,18,18,.5)' : 'rgba(222,228,236,.5)'};border-radius:${K.KeyR}px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:12px;color:${role === 'Primary' ? INK : LED};`;
-    const pendStyle = (steady) => `position:absolute;inset:-${K.Ring}px;border-radius:${K.Btn / 2}px;border:${K.Ring}px solid ${LED};${steady ? '' : 'animation:pend .5s ease-in-out infinite alternate;'}`;
+    // the pending outline: Led over a ring face; on a filled face an InvertInk outline RingWidth inside the edge, so it shows
+    const pendStyle = (steady, role) => role === 'Primary'
+      ? `position:absolute;inset:${K.Ring}px;border-radius:${K.Btn / 2}px;border:${K.Ring}px solid ${INK};${steady ? '' : 'animation:pend .5s ease-in-out infinite alternate;'}`
+      : `position:absolute;inset:-${K.Ring}px;border-radius:${K.Btn / 2}px;border:${K.Ring}px solid ${LED};${steady ? '' : 'animation:pend .5s ease-in-out infinite alternate;'}`;
     const ghostStyle = `grid-area:1/1;visibility:hidden;display:flex;align-items:center;gap:${K.Row}px;height:${K.Btn}px;box-sizing:border-box;padding:0 ${K.ChipPadX + K.Ring}px;font-size:12px;line-height:16px;letter-spacing:.04em;`;
     const panelStyle = (day, extra) => `display:inline-flex;flex-direction:column;gap:${K.Sec}px;box-sizing:border-box;min-width:${K.LiftW}px;padding:${K.Pad}px;background:${glass(day)};border:${K.Ring}px solid ${EDGE};border-radius:${K.Corner}px;color:${LED};text-align:left;${extra || ''}`;
     const other = (bay) => bay === 'SKY GARDEN' ? 'MOONLIGHT' : 'SKY GARDEN';
@@ -104,13 +107,14 @@ class Component extends DCLogic {
       const acts = ['RIDE NOW', 'SKIP', 'RIDE TO ' + other(spec.to)];
       return {
         isRide: true, isPick: false, title: spec.to, label: spec.label, clock: spec.clock || '',
-        style: panelStyle(day, o.worst ? `max-width:${K.PaneW}px;` : ''),
-        titleStyle: `font-size:18px;line-height:24px;white-space:nowrap;color:${LED};` + (o.worst ? 'overflow:hidden;text-overflow:ellipsis;' : ''),
+        style: panelStyle(day, o.minH ? `min-height:${o.minH}px;` : ''),
+        // a name too wide for TITLE steps down a tier at a time (HudTypeRules.fit); its 24 line box stays
+        titleStyle: `font-size:${o.titleSize || 18}px;line-height:24px;white-space:nowrap;color:${LED};`,
         labelStyle: `grid-area:1/1;white-space:nowrap;font-size:12px;line-height:16px;color:${RESULT[spec.label] ? LED : S55};`,
         labelGhosts: STATUS,
         rows: [{ isBtn: true, isNotice: false, text: spec.act, key, style: btnStyle(role, st), keyStyle: keyStyle(role),
-          wordsStyle: 'white-space:nowrap;' + (o.worst ? 'min-width:0;overflow:hidden;text-overflow:ellipsis;' : ''),
-          pending: st === 'pending', pendStyle: pendStyle(spec.steady), ghosts: o.worst ? [] : acts, ghostStyle }]
+          wordsStyle: 'white-space:nowrap;',
+          pending: st === 'pending', pendStyle: pendStyle(spec.steady, role), ghosts: o.ghosts || acts, ghostStyle }]
       };
     };
     // the pick view (future: more than two bays): rows of [words, state] or ['!notice', words]
@@ -187,12 +191,13 @@ class Component extends DCLogic {
       tile('GAMEPAD FOCUS', pickPanel([['SKY GARDEN', 'focus'], ['BAY 3', 'rest']], true), 'With a gamepad, focus starts on the first row; the D-pad moves, A picks, B stands up (the panel goes).'),
       tile('PRESSED', pickPanel([['SKY GARDEN', 'pressed'], ['BAY 3', 'rest']], true), '14 % tint on press.'),
       tile('PENDING', pickPanel([['SKY GARDEN', 'pending'], ['BAY 3', 'unavailable']], true), 'The other rows are unavailable while one is pending. On the server\'s yes the panel shows LEAVING IN.'),
-      tile('FAILED', pickPanel([['!notice', 'RIDE FAILED'], ['BAY 3', 'rest']], true), 'A Notice (Failed) in the pressed row\'s slot for SkipFailHold, then the row is back. The panel keeps its height.')
+      tile('FAILED', pickPanel([['!notice', 'RIDE FAILED'], ['BAY 3', 'rest']], true), 'A Notice (Failed) in the pressed row\'s slot for SkipFailHold, then the row is back. The panel keeps its height.'),
+      tile('THEN BOARDING, AT THE PICK VIEW\'S HEIGHT', ridePanel({ to: 'SKY GARDEN', label: 'LEAVING IN', clock: '0:04', act: 'RIDE NOW', role: 'Primary' }, 'E', true, { minH: 197 }), 'With more than two bays the pick view is the panel\'s tallest state (197 with two rows), so the panel keeps that height for the ride, its spare room at the bottom (the house rule: a container keeps its tallest height). With two bays it is 169.')
     ];
 
     const worst = [
-      tile('WORST CASE: A 20-LETTER BAY NAME', ridePanel({ to: 'WWWWWWWWWWWWWWWWWWWW', label: 'LANDED', act: 'RIDE TO WWWWWWWWWWWWWWWWWWWW' }, 'E', true, { worst: true }),
-        'The panel widens for its words up to PaneWidth 320, then the words fit by HudTypeRules.fit: the next tier down, then cut to whole words before ... (the board draws the cut with an ellipsis). Today\'s names, SKY GARDEN and MOONLIGHT, fit 232 with room to spare.'),
+      tile('WORST CASE: A 20-LETTER BAY NAME', ridePanel({ to: 'WWWWWWWWWWWWWWWWWWWW', label: 'LANDED', act: 'RIDE TO ...' }, 'E', true, { titleSize: 12, ghosts: ['RIDE NOW', 'SKIP', 'RIDE TO ...'] }),
+        'By rule R7 and HudTypeRules.fit: the panel may widen to PaneWidth 320. The name doesn\'t fit at TITLE 18 or VALUE 14, so it steps down to HEADING 12 and fits whole (the panel widens to it). RIDE TO and the name don\'t fit at ACTION 12, the lowest tier, so the words are cut to whole words before ...: RIDE TO ... (the name, one word, can\'t be split). Today\'s names, SKY GARDEN and MOONLIGHT, fit 232 with room to spare.'),
       tile('NIGHT GLASS', ridePanel({ to: 'SKY GARDEN', label: 'ARRIVING IN', clock: '0:18', act: 'SKIP' }, 'E', false), 'Glass 85 % by night; 95 % by day (rule R11).'),
       tile('DAY GLASS', ridePanel({ to: 'SKY GARDEN', label: 'ARRIVING IN', clock: '0:18', act: 'SKIP' }, 'E', true), 'Every other tile is drawn on day glass.')
     ];

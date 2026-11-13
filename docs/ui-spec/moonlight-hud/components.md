@@ -293,7 +293,7 @@ States:
 | Focus (gamepad, keyboard) | role's focus ring outside | role's focus ring outside | Led focus ring and 14 % tint |
 | Lit (SECONDARY, DANGER: GIFT open, WORN) | ring 100 %, words 100 % | — | — |
 | Unavailable | glass, `RingDisabled`, 20 % words; no press | the same (the fill goes) | 20 % words |
-| Pending | after `PendingDelay` the outline pulses every `PendingPulsePeriod`; the words stay; no press | the outline pulses over the face | the words pulse (it has no outline) |
+| Pending | after `PendingDelay` the outline pulses every `PendingPulsePeriod`; the words stay; no press | an `InvertInk` outline `RingWidth` inside the face's edge pulses, so it shows on the fill | the words pulse (it has no outline) |
 
 Drawn with `HudChips.dress` (face and ring) and `HudChips.focus` (the gamepad focus ring), `HudPulse`, and
 `ButtonRoles`.

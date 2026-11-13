@@ -17,10 +17,10 @@ button{font-family:inherit;font-weight:500;text-transform:uppercase;cursor:defau
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>
 </helmet>
-<div style="width: 4456px; min-height: 7840px; box-sizing: border-box; padding: 40px; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 40px;">
+<div style="width: 4456px; min-height: 8380px; box-sizing: border-box; padding: 40px; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 40px;">
 <div style="display: flex; flex-direction: column; gap: 8px;">
 <div style="font-size: 24px; line-height: 32px;">THE 16 STATES ON SCREEN</div>
-<div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; max-width: 4300px; line-height: 18px;">Each state at desktop 1280 x 720 (keyboard and mouse: the E key cap) and phone 844 x 390 (touch; safe insets: the topbar's 44 on top, 47 px sides, 21 px bottom), then a tablet (1024 x 768, touch) and a small phone (667 x 375, touch). The seated rider's panel stands in the lift HUD's slot (Workspace.README section 22, HUD; LiftHudLayout.place): ScreenMargin in from the safe area's left, centred in the usable height under the topbar's inset; under Kit.Lifts.Hud.SmallBelow (420 px of usable height: a phone) its bottom Kit.Lifts.Hud.SmallBottom (0.35) of the usable height up, or ScreenMargin under the inset where the screen is too short for both. It lays out at max(PanelMinScale, s), so its text is 12 px or more and its Button 44 px on every screen. The world prompt is drawn at max(PanelMinScale, s) too (item 64); it is a BillboardGui on the car's RideAt, so its place on screen follows the camera, and the places drawn are illustrative. Furniture, dashed or ringed: Roblox's topbar, chat, the safe insets, the right-edge discs, the hotbar, the jump button, RUN, and the thumbstick's resting ring (its top 93 px up, as Kit.Lifts.Hud.SmallBottom measures it). The thumbstick area (Kit.Display's lower 2/3 of the left 0.4) is drawn dashed and marked inert while seated: the panel shows only to a seated rider, whose thumbstick moves nothing, as in the lift HUD (dir1, 2026-11-13). The car is the enclosed car of items 59 to 62: its door is up while Docked, Boarding or Landed and shut while Holding, Flying or Returning. The scene behind is only a sketch of the camera's view: in flight the horizon banks with the car (item 54) and the HUD never does.</div>
+<div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; max-width: 4300px; line-height: 18px;">Each state at desktop 1280 x 720 (keyboard and mouse: the E key cap) and phone 844 x 390 (touch; safe insets: the topbar's 44 on top, 47 px sides, 21 px bottom), then a short desktop (1280 x 600), a tablet (1024 x 768, touch) and a small phone (667 x 375, touch). The seated rider's panel stands in the lift HUD's slot (Workspace.README section 22, HUD; LiftHudLayout.place): ScreenMargin in from the safe area's left, centred in the usable height under the topbar's inset; under Kit.Lifts.Hud.SmallBelow (420 px of usable height: a phone) its bottom Kit.Lifts.Hud.SmallBottom (0.35) of the usable height up, or ScreenMargin under the inset where the screen is too short for both; on a desktop never nearer the open chat window than ScreenMargin (rule R8). It lays out at max(PanelMinScale, s), so its text is 12 px or more and its Button 44 px on every screen. The world prompt is drawn at max(PanelMinScale, s) too (item 64); it is a BillboardGui on the car's RideAt, so its place on screen follows the camera, and the places drawn are illustrative. Furniture, dashed or ringed: Roblox's topbar, chat, the safe insets, the right-edge discs, the hotbar, the jump button, RUN, and the thumbstick's resting ring (its top 93 px up, as Kit.Lifts.Hud.SmallBottom measures it). The thumbstick area (Kit.Display's lower 2/3 of the left 0.4) is the dashed box at the lower left, inert while seated: the panel shows only to a seated rider, whose thumbstick moves nothing, as in the lift HUD (dir1, 2026-11-13). The car is the enclosed car of items 59 to 62: its door is up while Docked, Boarding or Landed and shut while Holding, Flying or Returning. The scene behind is only a sketch of the camera's view: in flight the horizon banks with the car (item 54) and the HUD never does.</div>
 </div>
 <div style="display: grid; grid-template-columns: repeat(2, 2148px); column-gap: 80px; row-gap: 48px;">
 <sc-for list="{{cells}}" as="c" hint-placeholder-count="18">
@@ -40,7 +40,7 @@ button{font-family:inherit;font-weight:500;text-transform:uppercase;cursor:defau
 <sc-if value="{{e.panel.isRide}}" hint-placeholder-val="{{true}}">
 <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
 <div style="{{e.panel.titleStyle}}">{{e.panel.title}}</div>
-<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 20px;">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px; height: 20px;">
 <span style="display: grid; flex: 1 0 auto;"><span style="{{e.panel.labelStyle}}">{{e.panel.label}}</span><sc-for list="{{e.panel.labelGhosts}}" as="g" hint-placeholder-count="6"><span aria-hidden="true" style="grid-area: 1 / 1; visibility: hidden; white-space: nowrap; font-size: 12px; line-height: 16px;">{{g}}</span></sc-for></span>
 <span style="display: grid; flex: none; justify-items: end; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; color: #DEE4EC;"><span style="grid-area: 1 / 1; white-space: nowrap;">{{e.panel.clock}}</span><span aria-hidden="true" style="grid-area: 1 / 1; visibility: hidden; white-space: nowrap;">0:00</span></span>
 </div>
@@ -69,7 +69,7 @@ button{font-family:inherit;font-weight:500;text-transform:uppercase;cursor:defau
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":4456,"height":7840}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":4456,"height":8380}}'>
 class Component extends DCLogic {
   renderVals() {
     // ---- the sky car panel (the same model on the Main, Parts and Screens boards) ----
@@ -96,7 +96,10 @@ class Component extends DCLogic {
       return s;
     };
     const keyStyle = (role) => `width:${K.Key}px;height:${K.Key}px;flex:none;box-sizing:border-box;border:${K.Ring}px solid ${role === 'Primary' ? 'rgba(18,18,18,.5)' : 'rgba(222,228,236,.5)'};border-radius:${K.KeyR}px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:12px;color:${role === 'Primary' ? INK : LED};`;
-    const pendStyle = (steady) => `position:absolute;inset:-${K.Ring}px;border-radius:${K.Btn / 2}px;border:${K.Ring}px solid ${LED};${steady ? '' : 'animation:pend .5s ease-in-out infinite alternate;'}`;
+    // the pending outline: Led over a ring face; on a filled face an InvertInk outline RingWidth inside the edge, so it shows
+    const pendStyle = (steady, role) => role === 'Primary'
+      ? `position:absolute;inset:${K.Ring}px;border-radius:${K.Btn / 2}px;border:${K.Ring}px solid ${INK};${steady ? '' : 'animation:pend .5s ease-in-out infinite alternate;'}`
+      : `position:absolute;inset:-${K.Ring}px;border-radius:${K.Btn / 2}px;border:${K.Ring}px solid ${LED};${steady ? '' : 'animation:pend .5s ease-in-out infinite alternate;'}`;
     const ghostStyle = `grid-area:1/1;visibility:hidden;display:flex;align-items:center;gap:${K.Row}px;height:${K.Btn}px;box-sizing:border-box;padding:0 ${K.ChipPadX + K.Ring}px;font-size:12px;line-height:16px;letter-spacing:.04em;`;
     const panelStyle = (day, extra) => `display:inline-flex;flex-direction:column;gap:${K.Sec}px;box-sizing:border-box;min-width:${K.LiftW}px;padding:${K.Pad}px;background:${glass(day)};border:${K.Ring}px solid ${EDGE};border-radius:${K.Corner}px;color:${LED};text-align:left;${extra || ''}`;
     const other = (bay) => bay === 'SKY GARDEN' ? 'MOONLIGHT' : 'SKY GARDEN';
@@ -110,7 +113,7 @@ class Component extends DCLogic {
         labelStyle: `grid-area:1/1;white-space:nowrap;font-size:12px;line-height:16px;color:${RESULT[spec.label] ? LED : S55};`,
         labelGhosts: STATUS,
         rows: [{ isBtn: true, text: spec.act, key, style: btnStyle(role, st), keyStyle: keyStyle(role), wordsStyle: 'white-space:nowrap;',
-          pending: st === 'pending', pendStyle: pendStyle(spec.steady), ghosts: ['RIDE NOW', 'SKIP', 'RIDE TO ' + other(spec.to)], ghostStyle }]
+          pending: st === 'pending', pendStyle: pendStyle(spec.steady, role), ghosts: ['RIDE NOW', 'SKIP', 'RIDE TO ' + other(spec.to)], ghostStyle }]
       };
     };
     const pickPanel = (rows, day, extra) => ({
@@ -134,6 +137,8 @@ class Component extends DCLogic {
       const hs = H * ps, m = L.Margin * ps;
       let top = small ? usable * (1 - L.SmallBottom) - hs : (usable - hs) / 2;
       top = Math.max(m, Math.min(top, usable - m - hs));
+      // never nearer the open chat window than ScreenMargin (rule R8): Roblox's chat stands at the top left
+      if (scr.chat) top = Math.max(top, scr.chat[1] + scr.chat[3] + m - scr.topbar);
       return { ps, small, x: (scr.side || 0) + m, y: scr.topbar + top, h: hs };
     };
 
@@ -144,6 +149,9 @@ class Component extends DCLogic {
       desk: { name: 'Desktop 1280 x 720', w: 1280, h: 720, s: 1, touch: false, topbar: 58,
         rail: [[1200, 237], [1200, 317], [1200, 397], [1200, 477], [1200, 557]], disc: 64, hot: { x: [555.4, 614.3, 673.1], y: 653.8, size: 51.5, r: 11 },
         prompt: { cx: 640, top: 286 }, chat: [16, 58, 360, 200] },
+      short: { name: 'Desktop 1280 x 600', w: 1280, h: 600, s: 600 / 720, touch: false, topbar: 58,
+        rail: [[1213.3, 169], [1213.3, 235.7], [1213.3, 302.3], [1213.3, 369], [1213.3, 435.7]], disc: 53.3, hot: { x: [569.5, 618.6, 667.7], y: 544.8, size: 42.9, r: 9.2 },
+        prompt: { cx: 640, top: 238 }, chat: [16, 58, 360, 200] },
       phone: { name: 'Phone 844 x 390', w: 844, h: 390, s: 0.7, touch: true, topbar: 44, side: 47, bottom: 21,
         rail: [[741, 128.1], [741, 184.1], [741, 240.1], [685, 184.1], [685, 240.1]], disc: 44.8, hot: { x: [357.6, 402.4, 447.2], y: 318.6, size: 39.2, r: 8.4 },
         thumb: [0, 130, 337.6, 260], ring: [25, 390 - 93, 70], jump: [749, 300, 70], run: [690.2, 312.6, 44.8], prompt: { cx: 440, top: 150 } },
@@ -159,7 +167,7 @@ class Component extends DCLogic {
     const furn = (kind, style, text) => ({ isFurn: true, furn: kind, style, text: text || '' });
     const P = (l, t, w, h, extra) => `position:absolute;left:${l};top:${t};width:${w};height:${h};box-sizing:border-box;${extra || ''}`;
     const px = (v) => `${r1(v)}px`;
-    const dashStyle = (round, align) => `border:1px dashed rgba(222,228,236,.35);border-radius:${round ? '50%' : '8px'};display:flex;align-items:${align || 'center'};justify-content:${align ? 'flex-end' : 'center'};${align ? 'padding:8px;' : ''}color:rgba(222,228,236,.4);font-size:12px;line-height:16px;text-align:center;`;
+    const dashStyle = (round) => `border:1px dashed rgba(222,228,236,.35);border-radius:${round ? '50%' : '8px'};display:flex;align-items:center;justify-content:center;color:rgba(222,228,236,.55);font-size:12px;line-height:16px;text-align:center;`;
 
     // a sketch of the camera's view
     const car = (l, t, w, h, glow, open) => {
@@ -213,8 +221,8 @@ class Component extends DCLogic {
         out.push(furn('inset', P(`calc(100% - ${scr.side}px)`, px(scr.topbar), px(scr.side), `calc(100% - ${scr.topbar}px)`, 'background:rgba(11,12,13,.35);')));
         out.push(furn('inset', P(px(scr.side), `calc(100% - ${scr.bottom}px)`, `calc(100% - ${2 * scr.side}px)`, px(scr.bottom), 'background:rgba(11,12,13,.35);')));
       }
-      if (scr.chat) out.push(furn('chat', P(px(scr.chat[0]), px(scr.chat[1]), px(scr.chat[2]), px(scr.chat[3]), dashStyle(false)), 'CHAT'));
-      if (scr.thumb) out.push(furn('thumbarea', P(px(scr.thumb[0]), px(scr.thumb[1]), px(scr.thumb[2]), px(scr.thumb[3]), dashStyle(false, 'flex-end')), 'THUMBSTICK AREA: INERT WHILE SEATED'));
+      if (scr.chat) out.push(furn('chat', P(px(scr.chat[0]), px(scr.chat[1]), px(scr.chat[2]), px(scr.chat[3]), dashStyle(false) + 'background:rgba(11,12,13,.55);'), 'CHAT'));
+      if (scr.thumb) out.push(furn('thumbarea', P(px(scr.thumb[0]), px(scr.thumb[1]), px(scr.thumb[2]), px(scr.thumb[3]), dashStyle(false))));
       if (scr.ring) out.push(furn('thumbstick', P(px(scr.ring[0]), px(scr.ring[1]), px(scr.ring[2]), px(scr.ring[2]), 'border-radius:50%;border:2px solid rgba(222,228,236,.35);background:rgba(20,22,24,.3);')));
       for (const d of scr.rail) out.push(furn('rail', P(px(d[0]), px(d[1]), px(scr.disc), px(scr.disc), 'border-radius:50%;background:rgba(20,22,24,.85);border:2px solid rgba(222,228,236,.4);')));
       for (const x of scr.hot.x) out.push(furn('hotbar', P(px(x), px(scr.hot.y), px(scr.hot.size), px(scr.hot.size), `border-radius:${scr.hot.r}px;background:rgba(20,22,24,.85);border:2px solid rgba(222,228,236,.4);`)));
@@ -282,7 +290,7 @@ class Component extends DCLogic {
       if (st.prompt) {
         const pr = promptEl(st.prompt, scr, !!st.day);
         els.push(pr.el);
-        notes.push(`Prompt from ${r1(pr.x)} across, ${r1(scr.prompt.top)} down, at max(PanelMinScale, s) = ${pr.s.toFixed(2)}: ActionText ${r1(14 * pr.s)} px, ObjectText ${r1(12 * pr.s)} px, ${r1(46 * pr.s)} tall.` + (scr.thumb ? ` ${r1(pr.x - scr.thumb[2])} right of the thumbstick area, which is live while standing.` : ''));
+        notes.push((scr.thumb ? 'The dashed box at the lower left is the thumbstick area, live while standing. ' : '') + `Prompt from ${r1(pr.x)} across, ${r1(scr.prompt.top)} down, at max(PanelMinScale, s) = ${pr.s.toFixed(2)}: ActionText ${r1(14 * pr.s)} px, ObjectText ${r1(12 * pr.s)} px, ${r1(46 * pr.s)} tall.` + (scr.thumb ? ` ${r1(pr.x - scr.thumb[2])} right of the thumbstick area, which is live while standing.` : ''));
       }
       const rk = rideKey || st.ride;
       if (rk || st.pick) {
@@ -292,7 +300,7 @@ class Component extends DCLogic {
         const panel = st.pick ? pickPanel(PICK, !!st.day, extra) : ridePanel(RIDE[rk], scr.touch ? null : 'E', !!st.day, extra);
         els.push({ isPanel: true, panel });
         let n = `Panel ${r1(pl.x)} across, ${r1(pl.y)} to ${r1(pl.y + pl.h)} down (${r1(pl.h)} tall at scale ${pl.ps.toFixed(2)}; ${pl.small ? 'small: its bottom 0.35 of the usable height up' : 'centred in the usable height'}); as wide as its words, 232 or more.`;
-        if (scr.ring) n += ` ${r1(scr.ring[1] - (pl.y + pl.h))} over the thumbstick's resting ring.`;
+        if (scr.ring) n += ` ${r1(scr.ring[1] - (pl.y + pl.h))} over the thumbstick's resting ring (the ringed circle); the dashed box at the lower left is the thumbstick area, inert while seated.`;
         if (scr.chat) n += ` ${r1(pl.y - (scr.chat[1] + scr.chat[3]))} under the chat.`;
         notes.push(n);
       }
@@ -303,6 +311,7 @@ class Component extends DCLogic {
 
     const cells = S.map((st) => ({ title: st.title, desc: st.desc, frames: [frame(st, 'desk'), frame(st, 'phone', st.phoneRide)] }));
     cells.push({ title: 'TABLET AND SMALL PHONE', desc: 'Tablet 1024 x 768 (s 1.07): state 5, the desktop layout centred in the height. Phone 667 x 375 (s 0.70, no notch): state 13, the widest action.', frames: [frame(S[4], 'tablet'), frame(S[12], 'small')] });
+    cells.push({ title: 'SHORT DESKTOP: 1280 X 600', desc: 'State 8 at 1280 x 600 (s 0.83, the panel at scale 1): centred in the usable height it would reach the chat window, so it stands ScreenMargin under the chat (rule R8).', frames: [frame(S[7], 'short')] });
     cells.push({ title: 'SMALL PHONE: PICK VIEW AND FLYING', desc: '667 x 375: the pick view (the panel\'s tallest state) and state 8.', frames: [frame(S[2], 'small'), frame(S[7], 'small')] });
     return { cells };
   }
