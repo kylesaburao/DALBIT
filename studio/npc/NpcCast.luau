@@ -14,7 +14,17 @@
 --   NpcCast.castBlock(cf, size, dir, cfg) -- castFixed's rule for a box swept along dir, respecting CanCollide
 --   NpcCast.clear(p, cfg, room, pastPlayers) -- whether a body can stand at p (a floor point): no collidable part but
 --                                        -- the caller's NPCs (and players' characters when pastPlayers) in a box room
---                                        -- wide (StandRoom when nil) from StandStep over the floor to AgentHeight
+--                                        -- wide (StandRoom when nil) from StandStep over the floor to AgentHeight,
+--                                        -- square to the frame p stands on (bodyBox)
+--   NpcCast.turnAt(p, cfg) -> number     -- the turn (radians about world +Y) of the frame floor point p stands on:
+--                                        -- turnWith over cfg.StandFrame and the building frame's module (FrameLazy)
+--   NpcCast.turnWith(p, sf, frames)      -- turnAt's rule (pure): sf.Frame's yaw (frames.yawRadians) when p's height is
+--                                        -- within sf.Low to sf.High (the Building's floors) and its plate point
+--                                        -- (frames.worldToPlate) inside sf.Plate { x0, y0, x1, y1 }; else 0 (the site's,
+--                                        -- unturned), and 0 for a nil sf (a cfg without StandFrame)
+--   NpcCast.bodyBox(p, cfg) -> CFrame    -- the box of a body standing at floor point p, its middle from StandStep over
+--                                        -- the floor to AgentHeight, turned by turnAt(p, cfg): square to the Building's
+--                                        -- walls on its floors; at turn 0 exactly CFrame.new(that middle)
 --   NpcCast.sees(seat, p, cfg)           -- whether nothing tall stands between seat and p, at a standing body's middle
 --   NpcCast.fits(p, refY, cfg)           -- whether a steered target p has room on a floor within StandStep of refY
 --   NpcCast.fitsWith(p, refY, cfg, floorOf, roomAt) -- fits' rule over its floor and room queries (pure)
@@ -23,9 +33,11 @@
 -- and one filter per cfg and snapshot, so a cast builds no filter of its own and, with the body folders excluded up
 -- front, a cast past bodies is one cast unless it meets a body outside them (a character newer than the snapshot).
 -- Each raycast counts as raycasts and each box query as overlaps (WalkStats). Outside Roblox (the offline tests) only
--- fitsWith runs: the services are got when a query runs, never at load.
+-- fitsWith and turnWith run: the services are got when a query runs, and the building frame's module at the first
+-- turnAt with a StandFrame (FrameLazy), never at load.
 -- Mirror of studio/npc/NpcCast.luau in the project folder.
 local CastFilter = require("./CastFilter")
+local FrameLazy = require("./FrameLazy")
 local NpcBody = require("./NpcBody")
 local WalkStats = require("./WalkStats")
 
@@ -35,6 +47,19 @@ type Cfg = NpcBody.Cfg
 
 -- a point with X, Y and Z: a Vector3, or a plain table in the offline tests
 export type Point = Vector3 | { X: number, Y: number, Z: number }
+
+-- the frame a body's box stands square to on the Building's floors (cfg.StandFrame: Kit.Npc.StandFrame): Frame, the
+-- building frame (a BuildingFrame.Frame); Low and High, the world heights its floors' places lie between; Plate, its
+-- plate's extent { x0, y0, x1, y1 } in plan terms
+export type StandFrame = {
+	Frame: { plateX: number, plateY: number, siteX: number, siteY: number, yaw: number, y0: number },
+	Low: number,
+	High: number,
+	Plate: { number },
+}
+
+-- the building frame's conversions turnWith reads (the BuildingFrame module)
+export type Frames = FrameLazy.BuildingFrameApi
 
 -- the instance names and classes these queries read
 local NAMES = table.freeze({
@@ -129,13 +154,39 @@ local function boxParams(cfg: Cfg, isPastPlayers: boolean?): OverlapParams
 	return params
 end
 
+function NpcCast.turnWith(p: Point, sf: StandFrame?, frames: Frames): number
+	if sf == nil or p.Y < sf.Low or p.Y > sf.High then
+		return 0
+	end
+	local x, y = frames.worldToPlate(sf.Frame, p.X, p.Y, p.Z)
+	local r = sf.Plate
+	if x < r[1] or x > r[3] or y < r[2] or y > r[4] then
+		return 0
+	end
+	return frames.yawRadians(sf.Frame)
+end
+
+function NpcCast.turnAt(p: Point, cfg: Cfg): number
+	local sf: StandFrame? = cfg.StandFrame
+	if sf == nil then
+		return 0
+	end
+	return NpcCast.turnWith(p, sf, FrameLazy.get())
+end
+
+function NpcCast.bodyBox(p: Vector3, cfg: Cfg): CFrame
+	local h = cfg.AgentHeight - cfg.StandStep
+	local box = CFrame.new(p + Vector3.new(0, cfg.StandStep + h / 2, 0))
+	local turn = NpcCast.turnAt(p, cfg)
+	return if turn == 0 then box else box * CFrame.Angles(0, turn, 0)
+end
+
 function NpcCast.clear(p: Vector3, cfg: Cfg, room: number?, isPastPlayers: boolean?): boolean
 	local side: number = if room ~= nil then room else cfg.StandRoom
 	local params = boxParams(cfg, isPastPlayers)
 	local h = cfg.AgentHeight - cfg.StandStep
-	local box = CFrame.new(p + Vector3.new(0, cfg.StandStep + h / 2, 0))
 	WalkStats.stats.overlaps += 1
-	return #workspace:GetPartBoundsInBox(box, Vector3.new(side, h, side), params) == 0
+	return #workspace:GetPartBoundsInBox(NpcCast.bodyBox(p, cfg), Vector3.new(side, h, side), params) == 0
 end
 
 -- whether nothing tall (a wall, glass, a column) stands between seat and p (a floor point), at the height of a standing
