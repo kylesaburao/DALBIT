@@ -69,7 +69,7 @@ fn run_disk(project: &str, out: &Path, checkout: Option<PathBuf>) -> i32 {
             "msizes disk: {} scripts that {project} maps in {}\n\
              disk tsv: {out_text}\n\
              digest: {PROGRAM} {SNIPPET} {out_text} {DIGEST} (run with execute_luau, save the lines, then {PROGRAM} {COMPARE} {out_text} {DIGEST} <digest.txt>)\n\
-             snippet: {PROGRAM} {SNIPPET} {out_text} {PAGE} <1 to {pages}> [{PAGE_SIZE} <rows>] (run each page with execute_luau)\n\
+             snippet: {PROGRAM} {SNIPPET} {out_text} {PAGE} <1 to the place's page count, on each page's second line; {pages} if the place holds only mapped scripts> [{PAGE_SIZE} <rows>] (run each page with execute_luau)\n\
              place tsv: {place} (save the pages' rows here, one after another)\n\
              compare: {PROGRAM} {COMPARE} {out_text} {place}\n",
             found.table.rows.len(),
@@ -93,7 +93,7 @@ fn read(path: &Path) -> Result<String, Error> {
 }
 
 fn run_snippet(disk: &Path, page: usize, page_size: usize) -> i32 {
-    run_text(disk, |table| snippet::render(table, page, page_size))
+    run_text(disk, |table| Ok(snippet::render(table, page, page_size)))
 }
 
 /// Prints the snippet `make` renders from the disk TSV.

@@ -479,13 +479,13 @@ segment).
 - **`disk`** runs a one-shot `rojo sourcemap <file> -o <temp>` in the checkout (default the current folder; `<file>`
   defaults to `default.project.json`, a test place's is `testplace.project.json`), the temp file in the system's temp
   folder, never the checkout. It writes the disk TSV and prints six lines: the script count, `disk tsv: <path>`,
-  `digest: msizes snippet <disk.tsv> --digest ...` (the default first step), `snippet: msizes snippet <disk.tsv> --page <1 to M> ...` (M is the page count at the default size), `place tsv: <path>`
+  `digest: msizes snippet <disk.tsv> --digest ...` (the default first step), `snippet: msizes snippet <disk.tsv> --page <1 to the place's page count> ...`, `place tsv: <path>`
   (`<disk>.tsv` becomes `<disk>.place.tsv`, where the pages' rows are saved) and `compare: msizes compare <disk.tsv> <place.tsv>`. A script whose served
   file isn't found in its mapped folder gets one `msizes: warning:` line on stderr, its file column the sourcemap's.
 - **`snippet`** prints the place snippet for `execute_luau` in Edit: `ROOTS` from the disk TSV's `#root` lines, and page N
-  (default 1) of the place's sorted rows, S rows a page (default 400). Its first line is a comment with the page count,
-  counted from the disk TSV's rows (the place may hold more; a page past the count is an error, exit 3). Run pages 1 to M,
-  each as one `execute_luau` return value, and save them one after another (a studio-reader has no Write tool, so use a
+  (default 1) of the place's sorted rows, S rows a page (default 400). The result's first line is `# <total> rows`, its second
+  `# page P of M (<total> place rows)`, both counted from the place itself, which holds rows the disk doesn't map: run pages
+  1 to that M (a page past it returns no rows), each as one `execute_luau` return value, and save them one after another (a studio-reader has no Write tool, so use a
   Sonnet general-purpose helper). Never HttpService or any network call from the place (never change `HttpEnabled`).
 - **`compare`** takes one or more place TSV files, joined as one set (the pages, in any order), and prints one line per full name that disagrees, sorted by kind then name, then one `probe folder <dir>`
   line per folder holding a differing or missing script's file (the folders the probe-file remedy adds a file to),

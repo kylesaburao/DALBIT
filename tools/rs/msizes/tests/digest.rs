@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use msizes::digest::{from_disk, line};
-use msizes::snippet::{fnv1a, render_digest, render_folders};
+use msizes::snippet::{fnv1a, render, render_digest, render_folders};
 use msizes::tsv::parse_disk;
 
 const DISK: &str = "\
@@ -227,5 +227,46 @@ fn compare_digest_finds_count_size_and_missing_folders() {
     assert!(
         out.ends_with("sizes: 1 differ of 2 (1 differ, 0 missing, 0 duplicate, 0 unmapped)\n"),
         "{out}"
+    );
+}
+
+#[test]
+fn luau_pages_count_the_place_rows_not_the_disk_rows() {
+    if !luau_available() {
+        return;
+    }
+    // The place holds 5 scripts under the roots, the disk maps 3: at 2 rows a page the place has 3 pages, the disk 2.
+    let place = parse_disk(
+        "#root\tA\nA.F.R1\tScript\t1\tf\nA.F.R2\tScript\t2\tf\nA.F.R3\tScript\t3\tf\nA.F.R4\tScript\t4\tf\nA.F.R5\tScript\t5\tf\n",
+        "p.tsv",
+    )
+    .unwrap();
+    let disk = parse_disk(
+        "#root\tA\nA.F.R1\tScript\t1\tf\nA.F.R2\tScript\t2\tf\nA.F.R3\tScript\t3\tf\n",
+        "d.tsv",
+    )
+    .unwrap();
+    let mut joined = Vec::new();
+    for page in 1..=3 {
+        let out = run_luau(&format!("page{page}"), &place, &render(&disk, page, 2));
+        let mut lines = out.lines();
+        assert_eq!(lines.next(), Some("# 5 rows"));
+        assert_eq!(
+            lines.next(),
+            Some(format!("# page {page} of 3 (5 place rows)").as_str())
+        );
+        joined.push(out);
+    }
+    let place_rows =
+        msizes::tsv::parse_place_files(&joined.iter().map(|text| (text.as_str(), "p")).collect::<Vec<_>>()).unwrap();
+    assert_eq!(place_rows.len(), 5);
+    // Pages 1 and 2 only (the disk's page count) leave the place's total unreached: compare's reader errors.
+    let short =
+        msizes::tsv::parse_place_files(&joined[..2].iter().map(|text| (text.as_str(), "p")).collect::<Vec<_>>());
+    assert!(
+        short
+            .unwrap_err()
+            .to_string()
+            .contains("the page says 5 rows, the files hold 4")
     );
 }
