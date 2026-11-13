@@ -31,12 +31,12 @@ end
 -- space and its last step sets the Building on this frame (Build.onFrame). Today's place: the plate on the site's
 -- origin, unturned. Its y0 is the frame's own value, apart from Kit.Y0 (the construction datum, read by the numerics).
 Kit.Building = table.freeze({
-	plateX = 0,
-	plateY = 0,
-	siteX = 0,
-	siteY = 0,
-	yaw = 0,
-	y0 = 0,
+	plateX = 68,
+	plateY = 134,
+	siteX = 1460.116,
+	siteY = 231.491,
+	yaw = -30.928,
+	y0 = 12,
 })
 -- The site's own mapping as a frame (Kit.world's: unturned on the site's origin, its y0 the datum Kit.Y0), for a
 -- reader that takes a frame and serves a place on the site (the Seoul stadium's walk-failure line, Kit.Npc.WalkFailSite)
@@ -66,7 +66,7 @@ Kit.GroundHall = table.freeze({
 -- ground hall (Build/GroundHall), on Kit.GroundHall, with the player spawn in it. The test-place look and the move's
 -- turn set Gust, with Kit.Building on the move's frame.
 Kit.ARRIVAL = table.freeze({ Site = "Site", Gust = "Gust" })
-Kit.Arrival = Kit.ARRIVAL.Site
+Kit.Arrival = Kit.ARRIVAL.Gust
 -- The G elevator hall's model names: Build/GroundHall's root Model under Workspace.Dalbit and the core in it
 -- (Core.floor's, holding the LiftLobby), as Kit.Lifts.Floors.G's lobby path names them under Gust
 Kit.GroundHallNames = table.freeze({ Root = "GroundHall", Core = "CoreG" })
@@ -10006,7 +10006,7 @@ end
 -- does not stop there; the staff TELEPORT chips leave it out; and the house takes no order whose food rides the service
 -- lift to it (LifeFood: the player is told the house does not serve that table). Kit.Lifts.isClosed(key) is the one
 -- check every reader calls.
-Kit.Lifts.Closed = {}
+Kit.Lifts.Closed = { Kit.Lifts.GARDEN }
 function Kit.Lifts.isClosed(key)
 	return table.find(Kit.Lifts.Closed, key) ~= nil
 end
