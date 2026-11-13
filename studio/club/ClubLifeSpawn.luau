@@ -37,8 +37,8 @@ local B2BLoop = require("./ClubLifeB2BLoop")
 local Exit = require("./ClubLifeExit")
 local N = require("./ClubLifeNames")
 
-local Kit, NpcBody, NpcWalk, Claims, HouseRules, Clubbers =
-	D.Kit, D.NpcBody, D.NpcWalk, D.Claims, D.HouseRules, D.Clubbers
+local Kit, NpcBody, NpcWalk, Claims, HouseRules, Clubbers, SeatGroups =
+	D.Kit, D.NpcBody, D.NpcWalk, D.Claims, D.HouseRules, D.Clubbers, D.SeatGroups
 local ClubLooks, EventLooks, ClubberLookData, RaveLookData =
 	D.ClubLooks, D.EventLooks, D.ClubberLookData, D.RaveLookData
 local C = Kit.ClubLife
@@ -82,12 +82,14 @@ function ClubLifeSpawn.hina(S: S, hinaLook: Cast.Look?)
 	task.spawn(B2BLoop.run, S, ClubLooks.B2B)
 end
 
--- seated on a random free seat, set there from its approach: the time left in it
+-- seated on a random free seat, set there from its approach (a bench seat's from its bench's end, SeatGroups.bench, as
+-- LifeWarm sets a guest): the time left in it
 local function seatAt(S: S, npc: State.Npc, list: { Seat }): number
 	local seat = list[S.rng:NextInteger(1, #list)]
 	Claims.claim(seat, npc)
 	npc.seat = seat
-	local at = NpcWalk.approaches(seat, S.cfg)[1]
+	local bench = SeatGroups.bench(seat, S.cfg, NpcWalk.approaches, Kit.Npc.PartyMax)
+	local at = (if bench ~= nil then bench.points else SeatGroups.approaches(seat, S.cfg, NpcWalk.approaches))[1]
 	npc.approach = at
 	local cf = if at ~= nil
 		then NpcBody.facing(at, seat.Position)

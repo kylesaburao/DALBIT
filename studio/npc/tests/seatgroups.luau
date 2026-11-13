@@ -655,8 +655,8 @@ test("leaveTo: a Life guest slid out of a U's inner seat steps off to the end se
 	eq(SeatGroups.leaveTo(nil, false, inside), inside, "a plain seat: where it sat from")
 end)
 
--- fails when a club dancer placed on a U's inner seat (ClubLifeSpawn.seatAt keeps that seat's own first approach, inside
--- the U), or one holding no approach, slid out to its end, steps off inside the booth or not at all: ClubLifeDancer.sit
+-- fails when a club dancer on a U's inner seat holding that seat's own first approach (inside the U), or one holding no
+-- approach, slid out to its end, steps off inside the booth or not at all: ClubLifeDancer.sit
 -- then walks it from the booth's navmesh island to a dancing spot and finds no path (TestPlace2, VipBooth_190: "Dahye
 -- NoPath at plan 194.2,88.0", then "set onto a dancing spot: NoPath")
 test("leaveTo: a club dancer placed on a U's inner seat, slid out, steps off to the end seat's opening", function()
@@ -666,6 +666,20 @@ test("leaveTo: a club dancer placed on a U's inner seat, slid out, steps off to 
 	eq(SeatGroups.leaveTo(bench, true, nil), bench.points[1], "no approach held: the end seat's opening")
 	close(bench.points[1][2], 20.435, "the opening's y, past the U's mouth", DECIMALS_4)
 	eq(SeatGroups.leaveTo(bench, false, inside), inside, "its slide's way still taken: where it sat from")
+end)
+
+-- fails when a dancer placed on a U's inner seat at the club's start holds an approach inside the U (ClubLifeSpawn.seatAt
+-- stores its bench's first point, bench.points[1], as LifeWarm sets a guest): then a stand-up whose slide's way is still
+-- taken steps off onto the booth's navmesh island
+test("seatAt's approach: a dancer placed on a U's inner seat holds one outside the U, slid out or not", function()
+	local bench, inside = leaving(4)
+	local held = bench.points[1]
+	local recs = boothRecs()
+	local mouth = recs[bench.from].p[2] + recs[bench.from].w / 2
+	assert(held[2] > mouth, string.format("the held approach's y %.3f lies past the U's mouth %.3f", held[2], mouth))
+	assert(inside[2] < mouth, "the inner seat's own approach lies inside the U")
+	eq(SeatGroups.leaveTo(bench, false, held), held, "its slide's way still taken: past the mouth all the same")
+	eq(SeatGroups.leaveTo(bench, true, held), held, "slid out: the same point")
 end)
 
 -- ---------------------------------------------------------------- totals

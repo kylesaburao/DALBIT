@@ -105,8 +105,8 @@ ended 135 s after LEAVE.
   VipBooth bench seat waits for its way to clear (Kit.Npc.RegroupWait past the slides out of the seats on its way,
   NpcWalk.queueWait), slides back to its open end, then steps off; its bench lookups pass Kit.Npc.PartyMax (the club's
   cfg has none).
-- Slid out to a bench's end, a dancer steps off to that end seat's own approach (SeatGroups.leaveTo), never the
-  npc.approach ClubLifeSpawn.seatAt stored inside the booth; npc.approach is cleared at every stand-up.
+- Slid out to a bench's end, a dancer steps off to that end seat's own approach (SeatGroups.leaveTo); ClubLifeSpawn.seatAt
+  places a bench seat's dancer from its bench's end (bench.points[1]); npc.approach is cleared at every stand-up.
 - **Brief 66 answer 8, "Keep it in the building's frame": landed** (d63364515, main d32d6d798, 2026-11-12). ECLIPSE's
   saved show data (EclipseManifest, PreparedNumerics) stays in construction terms. The show core consumes it there,
   and the one place a saved point enters the world is RaveShow's deps.point. RigClub.driveOf builds one
