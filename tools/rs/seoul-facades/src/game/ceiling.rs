@@ -13,15 +13,15 @@
 //!   [`SEAM_WIDTH`] of a tile wide over the tile's leading edge where the study draws it. Each is black at
 //!   Kit.SkyArt.Seam's transparency complement ([`SEAM_FINISH`]), hung under the tiles, so it darkens whatever colour
 //!   lies over it by the study's share, crossings twice as the study's canvas does. The strips along plan x are
-//!   [`TILE_T`] deep and those along plan y twice that ([`SEAM_CROSS`], as `studio/context/SkyCeiling.luau` lays its
-//!   seams), so no two faces share a plane. They carry no role name: the glow leaves them as built.
+//!   [`TILE_T`] deep and those along plan y twice that ([`SEAM_CROSS`]), so no two faces share a
+//!   plane. They carry no role name: the glow leaves them as built.
 //! - **Elements:** each block is one element `towers.<tower>.ceiling.<column>.<row>.0` (column along plan x, row along
 //!   plan y, [`rects::BLOCKS`] of each); the seams are one element, `towers.<tower>.ceiling.0.0.1` ([`SEAM_LAYER`]).
-//! - **Flags:** no collision and no shadow, as today's tiles and seams (`SkyCeiling.luau`'s `OPTS`).
+//! - **Flags:** no collision and no shadow, on every tile and seam.
 //!
 //! What the rows can't carry and the run must add for the glow to find the tiles: the CollectionService tag
 //! Kit.SkyArt.Tag on every tile, and on the painting's model Kit.SkyArt's values as attributes, the glow script's clone
-//! and its queue's (`SkyCeiling.luau`'s last step).
+//! and its queue's (`studio/context/SkyCeilingPlan.luau` holds the painting's layout).
 
 pub mod rects;
 
@@ -73,8 +73,7 @@ pub const SEAM_FINISH: &str = "K:SeoulTowers.TowerCeilingSeam";
 /// A tile's thickness up from the study's plane: the crate's thinnest part ([`MIN_THICKNESS`]; today's
 /// Kit.Detail.SKY_TILE_T is thinner). The lintel's glass underside lies more than this above the plane.
 pub const TILE_T: f64 = MIN_THICKNESS;
-/// The seams along plan y hang this many times deeper than those along plan x, so their faces lie in two planes
-/// (`studio/context/SkyCeiling.luau`'s seams).
+/// The seams along plan y hang this many times deeper than those along plan x, so their faces lie in two planes.
 pub const SEAM_CROSS: f64 = 2.0;
 /// The seams' element's tier: the tiles' blocks are tier 0.
 pub const SEAM_LAYER: u32 = 1;

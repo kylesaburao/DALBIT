@@ -2,7 +2,7 @@
 //! on an element ([`Hook`]) and the Kit values they write ([`HookValues`]):
 //!
 //! - a ceiling-painting panel's tiles: each tagged `Kit.SkyArt.Tag` (the client finds them as they stream), and
-//!   `Kit.SkyArt`'s values as attributes on the panel's Model, as `SkyCeiling.build` sets them on its model: every
+//!   `Kit.SkyArt`'s values as attributes on the panel's Model, the glow script's clone and its queue read them there: every
 //!   number and string, every colour as a `Color3` (its 0 to 255 components), the materials by name
 //!   ([`SKY_ART_MATERIALS`]) and the lists joined by its `ListSeparator` ([`SKY_ART_LISTS`]);
 //! - a lift stop's lobby: the rows in its `LiftLobby` Model (the lobby element's [`crate::game::elements::Floor`]
@@ -28,9 +28,9 @@ pub const SKY_ART: [&str; 1] = ["SkyArt"];
 pub const SKY_ART_TAG: &str = "Tag";
 /// The list separator's key in [`SKY_ART`] (`Kit.SkyArt.ListSeparator`).
 pub const SKY_ART_SEPARATOR: &str = "ListSeparator";
-/// The keys written as their material's name (`SkyCeiling.luau`'s `MATERIAL_KEYS`).
+/// The keys written as their material's name (the client reads them back by name).
 pub const SKY_ART_MATERIALS: [&str; 2] = ["DayMaterial", "NightMaterial"];
-/// The keys written as their entries joined by the separator (`SkyCeiling.luau`'s `LIST_KEYS`).
+/// The keys written as their entries joined by the separator (the client splits them on the separator).
 pub const SKY_ART_LISTS: [&str; 2] = ["NightNeon", "GardenLights"];
 /// The interior entry a lift hall's zone takes: `Kit.Atmosphere.Interiors.Entries.LiftHall`'s key
 /// (`seoul_towers_layout.INTERIOR_LIFT_HALL`). Kit knows its entries only when it runs (a loop gives each its `name`),
@@ -160,7 +160,7 @@ impl HookValues {
     }
 }
 
-/// One `Kit.SkyArt` entry as an attribute, as `SkyCeiling.build` writes it, or `None` for one it doesn't (a boolean or
+/// One `Kit.SkyArt` entry as an attribute, as the painting's Model carries it, or `None` for one it doesn't (a boolean or
 /// a table that is no list it joins). A colour outside `Color3.fromRGB`'s range is an error.
 fn sky_art_attr(name: &str, value: &Value, separator: &str) -> Result<Option<AttrValue>> {
     Ok(match value {
