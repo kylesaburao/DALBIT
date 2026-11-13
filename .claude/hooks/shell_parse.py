@@ -27,7 +27,10 @@ SHELLS = {"bash", "sh", "zsh", "dash"}
 SHELL_COMMAND_FLAG = "c"
 EVAL = "eval"
 WRAPPERS = {"nohup", "time", "command", "exec", "builtin", "noglob", "caffeinate", "env", "nice", "timeout",
-            "gtimeout", "stdbuf", "sudo"}
+            "gtimeout", "stdbuf", "sudo", "mgate"}  # mgate <command> (tools/rs/README.md "mgate")
+# Wrappers whose command follows a separator word: `mhold slots <profile> [--quiet] -- <command>`
+# (tools/rs/README.md "mhold"); without the separator (`mhold land`) the word is the command itself.
+WRAPPERS_UNTIL_SEP = {"mhold": "--"}
 WRAPPERS_WITH_VALUE = {"nice": {"-n"}, "timeout": {"-s", "-k", "--signal", "--kill-after"},
                        "gtimeout": {"-s", "-k", "--signal", "--kill-after"}, "sudo": {"-u", "-g"}}
 WRAPPERS_WITH_POSITIONAL = {"timeout", "gtimeout"}  # the duration before the command
@@ -149,6 +152,10 @@ def _strip_wrappers(words: list[str]) -> list[str]:
             words.pop(0)
             continue
         name = os.path.basename(words[0])
+        sep = WRAPPERS_UNTIL_SEP.get(name)
+        if sep is not None and sep in words:
+            words = words[words.index(sep) + 1:]
+            continue
         if name not in WRAPPERS:
             break
         words.pop(0)
