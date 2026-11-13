@@ -133,6 +133,27 @@ plate and world, not about 25):
 subagent), as one design artifact for the user, then b6 builds it in seoul-facades with the facade (gust-lobby assists
 on separable classes). The court (answer 6, "Garden court, later") becomes this park now. The ring's doorways (answer 7)
 stay as designed.
+**The hall, park and walls interview** (the user to dir1, 2026-11-13: "Interview me on the gust floor hall and moonlight
+walls"; their opening thoughts: "open up the facade window in gust for the moonlight outdoor bbq corridor, to add an
+indoor park around the moonlight section, and to add an elevator from floor 151 to the gust indoor park"). Owners: the
+new builders gust-hall (the hall, the park, the bridges, the park lift and stair) and gust-room (MOONLIGHT's walls), under
+dir1, which works under the main director dir-1 (the user: "The other director is the main director, so work with it").
+- 21.1 **The corridor** (the portal, open-air on 151): "Bridge out to a balcony": the corridor runs on from each end
+  across the court to a small open-air balcony cut through GUST's glass, so a player walks from the corridor into the
+  open air. (Not chosen: taking out the glass in line with the ends.)
+- 21.2 **The park lift**: "Glass lift at corridor end": a two-stop glass lift beside the corridor's end, 151 to the park
+  on the court at 2,001, a teleport ride as the house lifts are, open to view from the hall.
+- 21.3 **The park stair**: "Keep stair and lift": answer 6's stair from the corridor down to the park stays beside the lift.
+- 21.4 **MOONLIGHT's walls**: "Clad in GUST's finish": the outside of MOONLIGHT's walls is dressed in GUST's hall
+  materials so they read as GUST's own structure; the bronze fins go (answer 3). The director's call, from answer 23
+  (stated in the question): the cladding is on the solid parts only (deck edges, spandrels, posts and frames);
+  MOONLIGHT's glass stays clear and nothing opaque comes between MOONLIGHT and the outside.
+- 21.5 **Rain indoors** (the user, the same message, with a capture of rain falling inside J's hall beside MOONLIGHT and
+  none inside MOONLIGHT): "This is a general class of issue where rain has to be manually configured I believe which is
+  a bad architectural design - the rain system should simply not permit rain if there is some block in the sky (e.g.
+  raycast upwards that prevents the sky from being seen directly above). The rain system should not do runtime check
+  but rather determine at build time". Today the rain carriers are placed by hand round the Building's plate and the
+  portal's ends (`studio/sky/SkyCarriers.luau`), and the stadium has its own hand-made dry zone (`DryZone.luau`).
 22. **Swap first** (the user, 2026-11-12, later): "Please just focus on the moonlight swap, and make the facade and park
     corrections later". Then, clarifying: "b7 gust facade is accepted. pause the interior hall for now". So turn 3 keeps b7's accepted J
     facade (answers 18 and 20) with gust-sky's building on the move's frame, the G arrival, b6's step 4 and the Sky Garden
