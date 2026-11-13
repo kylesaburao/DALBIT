@@ -193,6 +193,14 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
 66. **Prompt targets on touch tablets** (sky-car's question, with item 64): "Yes, every touch device". The 44 px
     minimum tap target applies to every touch device. Mouse and keyboard screens are unchanged.
 
+67. **The third car prototype** (a new Fable agent, https://claude.ai/artifact/BKyK4veSBHFnrbJzxm3L9H): not accepted.
+    The user: "The thrusters come out where the wheel well is. There is no normal wheels. Also it looks too retro with
+    the distinct front and end bulbs. Follow my images more closely. This looks like a 1960s car". The body gets
+    car-like wheel wells with no wheels, and each thruster is housed in its well. There are no bulbous nose or tail
+    lobes. The massing follows the user's two references more closely.
+68. **Seat fit** (2.8-stud seats against avatars about 4 across): "Keep as is". Six seats stay, with slight overlap when
+    a bench is full.
+
 ## Next
 
 1. The car prototype: a Fable agent builds it as Roblox primitive parts in an interactive artifact, for the user's
