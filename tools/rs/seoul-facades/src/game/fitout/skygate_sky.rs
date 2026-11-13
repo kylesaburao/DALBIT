@@ -24,6 +24,7 @@ pub const PACKAGE: Package = Package {
         Stop::LegTerrace6,
     ],
     hall_via: &[],
+    read: super::no_values,
     build,
 };
 

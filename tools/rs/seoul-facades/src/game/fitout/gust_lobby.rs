@@ -14,6 +14,7 @@ pub const PACKAGE: Package = Package {
     stops: &[Stop::Lobby],
     // The straight line from the street entrance to the lift hall's mouth until the package routes it.
     hall_via: &[],
+    read: super::no_values,
     build,
 };
 

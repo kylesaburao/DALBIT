@@ -44,6 +44,7 @@ use seoul_towers::context::TowerContext;
 pub use error::{Result, RunError};
 
 use crate::CODE_HASH;
+use crate::game::fitout::PackageValues;
 use crate::game::fitout::pieces::PieceValues;
 use crate::game::ground::StoreyRule;
 use crate::game::ground::{hall_outline, places};
@@ -147,12 +148,14 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
     let (heights, heights_fp) = lifts::LiftHeights::read(&kit)?;
     let (coplanar, coplanar_fp) = Coplanar::read(&kit)?;
     let (pieces, pieces_fp) = PieceValues::read(&kit)?;
+    let (packages, packages_fp) = PackageValues::read(&kit)?;
     let kit_fp = FingerprintBuilder::new(KIT_DOMAIN)
         .fingerprint(&show_fp)
         .fingerprint(&park_fp)
         .fingerprint(&heights_fp)
         .fingerprint(&coplanar_fp)
         .fingerprint(&pieces_fp)
+        .fingerprint(&packages_fp)
         .finish();
     let pages = inputs.repo.join(checks::PEER_PAGES);
     let mut site = SiteData::load()?;
@@ -239,6 +242,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         heights: &heights,
                         coplanar,
                         pieces: &pieces,
+                        packages: &packages,
                         routes: inputs.checks,
                     },
                 )?;

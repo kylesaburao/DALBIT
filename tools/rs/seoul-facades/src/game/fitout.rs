@@ -12,8 +12,13 @@
 //!   Atomic Model in the tower's container, named by [`model_name`] (`Fitout-SkyFloor-7-3`). The stop's own Model is a
 //!   lobby element, which the pages write after every fit-out element (ids order as text, and a parent Model must be
 //!   an earlier row), so no fit-out Model sits inside it.
-//! - **Inputs** ([`FitoutInputs`]): the tower, its placement, the ground level's stop volumes and walks as keep-outs
-//!   (reserved first, `docs/ops/rules.md` "Construction architecture"), and the shared pieces' house values.
+//! - **Inputs** ([`FitoutInputs`]): the tower, its placement, the ground level (read-only: its stop volumes and walks
+//!   as keep-outs, reserved first, `docs/ops/rules.md` "Construction architecture"; its door leaves, heads and ways)
+//!   and the places it keeps, the shared pieces' house values, and every package's own Kit values.
+//! - **Package values:** each package reads its own Kit values ([`Package::read`]) into a values struct in its own
+//!   file; the run reads every package's once ([`PackageValues::read`]) and folds their fingerprint into its Kit
+//!   fingerprint, and a package takes its own back by its name ([`PackageValues::of`]). A package that reads none
+//!   registers [`no_values`].
 //! - **Hall walks:** the street lobby's primary walk runs from the street entrance through its lobby package's
 //!   [`Package::hall_via`] waypoints to the lift hall's mouth (`game::ground`'s hall, [`hall_via`]); with none it is
 //!   the straight line. Each waypoint is a point of the tower's study frame (x, z), placed as the hall's own points
@@ -27,12 +32,18 @@ pub mod pieces;
 pub mod skygate_lobby;
 pub mod skygate_sky;
 
+use std::any::Any;
+use std::collections::BTreeMap;
+
+use cache::{Fingerprint, FingerprintBuilder};
+use kit::{Kit, KitError};
 use seoul_core::facts::tower_key::TowerKey;
 
 use crate::Result;
 use crate::game::GameOut;
 use crate::game::elements::{ElementError, Floor, Kind, Slot};
-use crate::game::ground::{StopVolume, Walk};
+use crate::game::ground::places::Places;
+use crate::game::ground::{Ground, StopVolume, Walk};
 use crate::lower::Placement;
 use crate::names::{ElementId, ElementKind, ElementPart};
 use crate::study::Tower;
@@ -42,6 +53,14 @@ use pieces::PieceValues;
 pub const MODEL_PREFIX: &str = "Fitout";
 /// The separator of a fit-out Model's name's parts (the element Models' `NAME_SEP`).
 const NAME_SEP: char = crate::game::elements::models::NAME_SEP;
+/// The fingerprint domain of the packages' Kit values.
+const VALUES_DOMAIN: &str = "seoul-facades.game.fitout.values";
+
+/// One package's Kit values: its own values struct, which only it downcasts ([`PackageValues::of`]).
+pub type Values = Box<dyn Any + Send + Sync>;
+
+/// A package's Kit values with the fingerprint of the text they were read from.
+pub type ReadValues = std::result::Result<(Values, Fingerprint), KitError>;
 
 /// A lift stop a package fits out: its index is a fit-out element's `b`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -129,6 +148,42 @@ pub struct FitoutInputs<'a> {
     pub walks: &'a [Walk],
     /// The shared pieces' house values.
     pub pieces: &'a PieceValues,
+    /// The ground level, read-only: its door leaves, heads, ways and the rest the walks and keep-outs need.
+    pub ground: &'a Ground,
+    /// The places the ground level keeps from today's tower (the heads Below lands).
+    pub places: &'a Places,
+    /// Every package's Kit values; a package takes its own ([`PackageValues::of`]).
+    pub values: &'a PackageValues,
+}
+
+/// Every package's Kit values by its name, read once a run ([`PackageValues::read`]).
+pub struct PackageValues {
+    /// Each package's values, by its name.
+    by_name: BTreeMap<&'static str, Values>,
+}
+
+impl PackageValues {
+    /// Every package's values, read from `kit`, with the fingerprint of all their text.
+    pub fn read(kit: &Kit) -> std::result::Result<(Self, Fingerprint), KitError> {
+        let mut by_name = BTreeMap::new();
+        let mut print = FingerprintBuilder::new(VALUES_DOMAIN);
+        for package in &PACKAGES {
+            let (values, fp) = (package.read)(kit)?;
+            print = print.str(package.name).fingerprint(&fp);
+            by_name.insert(package.name, values);
+        }
+        Ok((Self { by_name }, print.finish()))
+    }
+
+    /// The values of the package named `package`, if it has values of type `T`.
+    pub fn of<T: Any>(&self, package: &str) -> Option<&T> {
+        self.by_name.get(package).and_then(|v| (**v).downcast_ref::<T>())
+    }
+}
+
+/// The values of a package that reads none from Kit.
+pub fn no_values(_kit: &Kit) -> ReadValues {
+    Ok((Box::new(()), FingerprintBuilder::new(VALUES_DOMAIN).finish()))
 }
 
 /// One package's registration.
@@ -143,6 +198,8 @@ pub struct Package {
     /// The street lobby's primary walk's waypoints between the entrance and the lift hall's mouth, in the tower's study
     /// frame (x, z); empty for the straight line, and for a package without the street lobby.
     pub hall_via: &'static [[f64; 2]],
+    /// Reads its Kit values ([`no_values`] for none).
+    pub read: fn(&Kit) -> ReadValues,
     /// Its rows, lights and signs by element.
     pub build: fn(&FitoutInputs<'_>) -> Result<GameOut>,
 }

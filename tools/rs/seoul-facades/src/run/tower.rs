@@ -23,7 +23,7 @@ use crate::checks::joint::{JointData, Route};
 use crate::game::ceiling::{SEAM_LAYER, ceiling};
 use crate::game::elements::{ElementMap, Floor, lift_path};
 use crate::game::fitout::pieces::PieceValues;
-use crate::game::fitout::{FitoutInputs, fitout};
+use crate::game::fitout::{FitoutInputs, PackageValues, fitout};
 use crate::game::garden_fit::garden_fit;
 use crate::game::glazing::glazing;
 use crate::game::ground::check::walks;
@@ -128,6 +128,8 @@ pub struct Stage2<'a> {
     pub coplanar: Coplanar,
     /// The fit-out's shared pieces' house values.
     pub pieces: &'a PieceValues,
+    /// Every fit-out package's own Kit values.
+    pub packages: &'a PackageValues,
     /// Whether to flood the primary walks for the checks (`checks::joint`).
     pub routes: bool,
 }
@@ -360,6 +362,9 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         stops: &ground.stops,
         walks: &ground.walks,
         pieces: inputs.pieces,
+        ground: &ground,
+        places: inputs.places,
+        values: inputs.packages,
     })?);
     lifts.sort_by(|a, b| a.z.total_cmp(&b.z).then_with(|| a.floor.cmp(&b.floor)));
     let mut elements: BTreeMap<ElementId, ElementGame> = BTreeMap::new();
