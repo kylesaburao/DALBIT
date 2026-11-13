@@ -283,7 +283,7 @@ impl Tree<'_> {
 
 /// Square axes with `u` along the unit `d` and `v` level (`Kit.segment`'s, whose up is world up), `w = u x v`; for an
 /// upright `d`, `v` is local y.
-fn along(d: Vec3) -> [Vec3; 3] {
+pub(super) fn along(d: Vec3) -> [Vec3; 3] {
     let v = Vec3::Z.cross(d).normalise().unwrap_or(Vec3::Y);
     [d, v, d.cross(v)]
 }

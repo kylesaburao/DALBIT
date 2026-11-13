@@ -43,7 +43,7 @@
 //! | bar counter | GL NL NS SL SS | `Fitout.luau` `barCounter` | 129 |
 //! | back bar (gantry, with bottles) | GL NS SL SS | `Fitout.luau` `backBar` | 41, bottles 60 |
 //! | under-bar | NS SS | `Fitout.luau` `underBar` | 82 |
-//! | desk (with props) | GL NL NS | `Hall.luau` `desk`, `deskProps` | 25 |
+//! | desk (with props) ([`desk`], built) | GL NL NS | `Hall.luau` `desk`, `deskProps` | 25 |
 //! | console with jar ([`console`], built) | GL NL NS SL SS | `Circulation.luau` `hallConsole`, `moonJar` | 20 |
 //! | sideboard | NL NS | `Fitout.luau` `sideboard` | 27 |
 //! | service station with ware | NS SS | `Fitout.luau` `sideboard`, `Dining.luau` ware | 72 |
@@ -104,12 +104,14 @@ use crate::names::ElementId;
 use crate::study::PieceTag;
 
 mod console;
+mod desk;
 mod lounge_chair;
 mod planter;
 mod slat_screen;
 mod sofa;
 
 pub use console::{ConsoleFinish, ConsoleValues, console};
+pub use desk::{DESK_PLATE, DeskFinish, DeskValues, desk};
 pub use lounge_chair::{LoungeFinish, LoungeValues};
 pub use planter::{PlanterFinish, PlanterTree, PlanterValues, planter};
 pub use slat_screen::{SlatScreenFinish, SlatScreenValues, slat_screen};
@@ -134,6 +136,12 @@ const DECOR: RowFlags = RowFlags {
     collide: false,
     seat: false,
     shadow: true,
+};
+/// A part players pass through that casts no shadow (Props' `PROP`: Kit's `decor` with `CastShadow` off).
+const PROP: RowFlags = RowFlags {
+    collide: false,
+    seat: false,
+    shadow: false,
 };
 /// A half and a middle.
 const HALF: f64 = 0.5;
@@ -207,6 +215,8 @@ pub struct PieceValues {
     pub planter: PlanterValues,
     /// The console's and its jar's values.
     pub console: ConsoleValues,
+    /// The desk's and its props' values.
+    pub desk: DeskValues,
 }
 
 /// The lobby bench's values (`Kit.LiftHall`), studs.
@@ -253,6 +263,7 @@ impl PieceValues {
         let (slat_screen, print) = SlatScreenValues::read(kit, print)?;
         let (planter, print) = PlanterValues::read(kit, print)?;
         let (console, print) = ConsoleValues::read(kit, print)?;
+        let (desk, print) = DeskValues::read(kit, print)?;
         let values = Self {
             seat_z: kit.number(&SEAT_Z)?,
             seat_pitch: kit.number(&SEAT_PITCH)?,
@@ -276,6 +287,7 @@ impl PieceValues {
             slat_screen,
             planter,
             console,
+            desk,
         };
         Ok((values, print.finish()))
     }
