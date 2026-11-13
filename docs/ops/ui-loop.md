@@ -29,7 +29,7 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
   fixes, blocking first. **The judge grades from the rendered boards, not only the source** (the user, 2026-11-13,
   on the sky car HUD graded A-: "the reviewer missed this bad text UI design and overlap and spacing"). Each round it
   renders every state at desktop and phone and looks at each screenshot. It also runs a DOM check on each board: no
-  text box overflows its container or overlaps another element, and inner padding is at least the house margin. Any
+  text box overflows its container or overlaps another element, no HUD element overlaps the screen's furniture (the Roblox topbar, the house's right menu column, the jump and RUN buttons, the thumbstick area), and inner padding is at least the house margin. A screen of the same job sits in the same slot as its existing peer (the user, 2026-11-13: the sky car HUD "should've been where the elevator HUD is"). Any
   hit is a blocking fix, and a board with a hit can't grade above C on layout.
 - Production UI principles (the user, 2026-11-11: "Ensure the UI still complies to UI design principles: progressive
   disclosure, spacing, etc, whatever is required for a production UI"), each graded from the boards:
