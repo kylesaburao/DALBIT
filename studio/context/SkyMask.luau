@@ -27,9 +27,12 @@
 --       writes its progress on folder for Build5o.status (SkyMask.progress). Prints SkyMask.statsLine of the result
 --   SkyMask.fingerprint() -> string
 --       SkyMaskGrid.fingerprint over, for each of ROOTS in order (the context whole, its skyline and air taxis
---       included), "<path> <Snapshot.take's last line>\n" ("<path> missing\n" for an absent root), the Building read in
---       its frame (Kit.Building) as Snapshot's header says, then the frame's own fields, so a Building moved on a new
---       frame changes it. It yields between roots; each root's Snapshot.take runs without a yield
+--       included), SkyMaskPlan.printLine of its BaseParts ("<path> missing\n" for an absent root), then
+--       SkyMaskPlan.frameLine(Kit.Building). A root's print adds, for every BasePart under it, SkyMaskGrid.fingerprint
+--       of SkyMaskPlan.partLine (world position and orientation, size, Transparency, Anchored, CanQuery and whether a
+--       mover holds it): only what changes the rays, and order-independent. It walks every root's parts with a
+--       task.wait() after each SkyGardenPlan.CHUNK of them, so it must run in a thread that may yield (the build's
+--       job, or the stale gate's own task.spawn)
 --   SkyMask.liveFingerprint() -> string?
 --       the live ReplicatedStorage.DalbitSkyMask Header's Fingerprint, read from a clone of the module (require caches
 --       a module per instance), or nil when the folder or a readable Header is missing
@@ -39,7 +42,7 @@
 --   SkyMask.statsLine(stats) -> string     the stats on one line
 -- The sky modules (SkyNames, SkyMaskGrid, WetGlass, WeatherConfig) are required from a clone of
 -- ReplicatedStorage.DalbitSky made when this module loads, so a fresh Build5o tree reads the modules Rojo last synced
--- (require caches a module per instance for the Edit session). Kit, PlaceNames and Snapshot come from the DalbitBuild
+-- (require caches a module per instance for the Edit session); the clone is destroyed once they are loaded, or failed. Kit, PlaceNames and Snapshot come from the DalbitBuild
 -- beside this DalbitContext (the fresh tree's clone).
 -- Mirror of studio/context/SkyMask.luau in the project folder (ServerStorage.DalbitContext.SkyMask).
 local Players = game:GetService("Players")
@@ -59,10 +62,22 @@ type SkyMaskGridApi = typeof(require(ReplicatedStorage.DalbitSky.SkyMaskGrid))
 type WetGlassApi = typeof(require(ReplicatedStorage.DalbitSky.WetGlass))
 type WeatherConfigApi = typeof(require(ReplicatedStorage.DalbitSky.WeatherConfig))
 local Sky = ReplicatedStorage.DalbitSky:Clone()
-local SkyNames = require(Sky.SkyNames) :: SkyNamesApi
-local SkyMaskGrid = require(Sky.SkyMaskGrid) :: SkyMaskGridApi
-local WetGlass = require(Sky.WetGlass) :: WetGlassApi
-local Mask = (require(Sky.WeatherConfig) :: WeatherConfigApi).Mask
+local loaded, sky = pcall(function()
+	return {
+		names = require(Sky.SkyNames) :: SkyNamesApi,
+		grid = require(Sky.SkyMaskGrid) :: SkyMaskGridApi,
+		glass = require(Sky.WetGlass) :: WetGlassApi,
+		config = require(Sky.WeatherConfig) :: WeatherConfigApi,
+	}
+end)
+Sky:Destroy()
+if not loaded then
+	error(`SkyMask: the sky modules failed to load from a clone of ReplicatedStorage.DalbitSky: {sky}`)
+end
+local SkyNames = sky.names
+local SkyMaskGrid = sky.grid
+local WetGlass = sky.glass
+local Mask = sky.config.Mask
 -- their records' types, read off their functions' results (types only, never run)
 type Header = typeof(SkyMaskGrid.header(0, 0, 0, 0, 0, 0, 0, 0, ""))
 type GridMask = typeof(SkyMaskGrid.new(SkyMaskGrid.header(0, 0, 0, 0, 0, 0, 0, 0, ""), {}))
@@ -100,8 +115,9 @@ local MAX_CASTS = 64
 -- the attribute on the job folder carrying the build's progress
 local PROGRESS = "SkyMaskProgress"
 
--- Names other systems' files write once as literals and don't export: Context.build's Skyline and Taxis,
--- Traffic.build's Traffic, and the district's root (Workspace.DalbitDistrict, Kit.Seats.Roots' path)
+-- Names with no owner constant: other systems' files write them once as literals and export no name for them
+-- (Context.build's Skyline and Taxis, Traffic.build's Traffic, and the district's root, Workspace.DalbitDistrict, a
+-- path in Kit.Seats.Roots), so they are named here until their owners export them
 local OTHER = table.freeze({
 	District = "DalbitDistrict",
 	Skyline = "Skyline",
@@ -109,16 +125,16 @@ local OTHER = table.freeze({
 	Traffic = "Traffic",
 })
 
--- The roots the mask reads, in the fingerprint's order: each a path under Workspace; frame, read in the building frame
--- (Kit.Building); skip, children left out of the grid's extent and the glass (still hit by the rays and in the
--- fingerprint). The grid covers all of them; the skyline only blocks rays.
-type Root = { path: { string }, frame: boolean, skip: { string } }
+-- The roots the mask reads, in the fingerprint's order: each a path under Workspace; skip, children left out of the
+-- grid's extent and the glass (still hit by the rays and in the fingerprint). The grid covers all of them; the skyline
+-- only blocks rays.
+type Root = { path: { string }, skip: { string } }
 local ROOTS: { Root } = table.freeze({
-	table.freeze({ path = { PlaceNames.Root, PlaceNames.Building }, frame = true, skip = {} }),
-	table.freeze({ path = { PlaceNames.Root, Kit.GroundHallNames.Root }, frame = false, skip = {} }),
-	table.freeze({ path = { OTHER.District }, frame = false, skip = {} }),
-	table.freeze({ path = { PlaceNames.Context }, frame = false, skip = { OTHER.Skyline, OTHER.Taxis } }),
-	table.freeze({ path = { SeoulNames.Root }, frame = false, skip = {} }),
+	table.freeze({ path = { PlaceNames.Root, PlaceNames.Building }, skip = {} }),
+	table.freeze({ path = { PlaceNames.Root, Kit.GroundHallNames.Root }, skip = {} }),
+	table.freeze({ path = { OTHER.District }, skip = {} }),
+	table.freeze({ path = { PlaceNames.Context }, skip = { OTHER.Skyline, OTHER.Taxis } }),
+	table.freeze({ path = { SeoulNames.Root }, skip = {} }),
 })
 
 -- What moves, as paths under Workspace: the rays pass through it and the grid and the glass leave it out
@@ -236,7 +252,47 @@ local function extent(out: { Instance }): (SkyMaskPlan.Box, number)
 	return box, top
 end
 
+-- every part under the movers present now, which the rays pass through
+local function excludedParts(): { [Instance]: boolean }
+	local set: { [Instance]: boolean } = {}
+	for _, m in movers() do
+		for _, d in m:GetDescendants() do
+			set[d] = true
+		end
+	end
+	return set
+end
+
+-- one root's print over its BaseParts, yielding after every CHUNK parts (counted across roots in walked)
+local function rootPrint(root: Instance, excluded: { [Instance]: boolean }, walked: { n: number }): SkyMaskPlan.Print
+	local p = SkyMaskPlan.newPrint()
+	for _, d in root:GetDescendants() do
+		if not d:IsA("BasePart") then
+			continue
+		end
+		local size = d.Size
+		local line = SkyMaskPlan.partLine(
+			{ d.CFrame:GetComponents() },
+			size.X,
+			size.Y,
+			size.Z,
+			d.Transparency,
+			d.Anchored,
+			d.CanQuery,
+			excluded[d] == true
+		)
+		SkyMaskPlan.add(p, SkyMaskGrid.fingerprint(line))
+		walked.n += 1
+		if walked.n % CHUNK == 0 then
+			task.wait()
+		end
+	end
+	return p
+end
+
 function SkyMask.fingerprint(): string
+	local excluded = excludedParts()
+	local walked = { n = 0 }
 	local lines: { string } = {}
 	for _, r in ROOTS do
 		local root = resolve(r.path)
@@ -244,15 +300,10 @@ function SkyMask.fingerprint(): string
 		if root == nil then
 			table.insert(lines, `{name} missing\n`)
 		else
-			local text = Snapshot.take(root, if r.frame then Kit.Building else nil)
-			local last = string.match(text, "count %d+ checksum %d+\n$")
-			assert(last ~= nil, `{WHO}: Snapshot.take of {name} has no count line`)
-			table.insert(lines, `{name} {last}`)
+			table.insert(lines, SkyMaskPlan.printLine(name, rootPrint(root, excluded, walked)))
 		end
-		task.wait()
 	end
-	local f = Kit.Building
-	table.insert(lines, `frame {f.plateX} {f.plateY} {f.siteX} {f.siteY} {f.yaw} {f.y0}\n`)
+	table.insert(lines, SkyMaskPlan.frameLine(Kit.Building))
 	return SkyMaskGrid.fingerprint(table.concat(lines))
 end
 

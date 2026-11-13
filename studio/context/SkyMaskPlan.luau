@@ -22,11 +22,23 @@
 --         Tiles count <tiles> bytes <tile bytes> checksum <sum>
 --       where faces is the glass faces' count (WetGlass.count over the glass strings), a bytes figure is the strings'
 --       total length and each checksum is sum (Snapshot.sum) over the lines "<index> <string>\n" in index order
+-- The fingerprint's parts (SkyMask.fingerprint walks the parts and hashes each line with SkyMaskGrid.fingerprint):
+--   SkyMaskPlan.partLine(components, sx, sy, sz, transparency, anchored, canQuery, excluded) -> string
+--       one part's line over what changes the rays: its CFrame's 12 components (position and orientation), its size
+--       and Transparency, each to PLACES decimals (-0 written as 0), then Anchored, CanQuery and whether the rays exclude
+--       it (under a mover), each 1 or 0
+--   SkyMaskPlan.newPrint() -> Print       an empty accumulator, { count = 0, sum = 0 }, owned by its caller
+--   SkyMaskPlan.add(p, hash)              adds one part's hash (8 hex digits, SkyMaskGrid.fingerprint's) to p: the sum
+--                                         mod 2^32 and the count, so the order parts are added in never matters
+--   SkyMaskPlan.printLine(name, p) -> string   "<name> count <n> sum <s>\n"
+--   SkyMaskPlan.frameLine(frame) -> string     "frame <plateX> <plateY> <siteX> <siteY> <yaw> <y0>\n"
 -- Mirror of studio/context/SkyMaskPlan.luau in the project folder (ServerStorage.DalbitContext.SkyMaskPlan).
 local SkyMaskPlan = {}
 
 export type Box = { minX: number, minY: number, minZ: number, maxX: number, maxY: number, maxZ: number }
 export type Grid = { originX: number, originZ: number, tilesX: number, tilesZ: number, base: number }
+export type Print = { count: number, sum: number }
+export type Frame = { plateX: number, plateY: number, siteX: number, siteY: number, yaw: number, y0: number }
 export type HeaderFields = {
 	OriginX: number,
 	OriginZ: number,
@@ -43,6 +55,11 @@ local WHO = "SkyMaskPlan"
 local OPEN = "return {\n"
 local CLOSE = "}\n"
 local NUMBER = "%.17g" -- enough digits that a double reads back exactly
+local PLACES = "%.3f" -- a fingerprinted number's decimals: Snapshot's rounding, finer than any build moves a part
+local NEGATIVE_ZERO = string.format(PLACES, -0.0001)
+local ZERO = string.format(PLACES, 0)
+local HEX = 16
+local MOD32 = 2 ^ 32
 
 local function finite(v: number): boolean
 	return v == v and v > -math.huge and v < math.huge
@@ -147,6 +164,60 @@ function SkyMaskPlan.headerSource(f: HeaderFields): string
 		.. number("Quantum", f.Quantum)
 		.. `\tFingerprint = {string.format("%q", f.Fingerprint)},\n`
 		.. CLOSE
+end
+
+local function places(v: number): string
+	local text = string.format(PLACES, v)
+	return if text == NEGATIVE_ZERO then ZERO else text
+end
+
+local function flag(b: boolean): string
+	return if b then "1" else "0"
+end
+
+function SkyMaskPlan.partLine(
+	components: { number },
+	sx: number,
+	sy: number,
+	sz: number,
+	transparency: number,
+	anchored: boolean,
+	canQuery: boolean,
+	excluded: boolean
+): string
+	local out: { string } = {}
+	for _, v in components do
+		table.insert(out, places(v))
+	end
+	table.insert(out, places(sx))
+	table.insert(out, places(sy))
+	table.insert(out, places(sz))
+	table.insert(out, places(transparency))
+	table.insert(out, flag(anchored))
+	table.insert(out, flag(canQuery))
+	table.insert(out, flag(excluded))
+	return table.concat(out, " ")
+end
+
+function SkyMaskPlan.newPrint(): Print
+	return { count = 0, sum = 0 }
+end
+
+function SkyMaskPlan.add(p: Print, hash: string)
+	local v = tonumber(hash, HEX)
+	if v == nil then
+		error(`{WHO}: the hash {hash} is not hex`, 2)
+	end
+	p.count += 1
+	p.sum = (p.sum + v) % MOD32
+end
+
+function SkyMaskPlan.printLine(name: string, p: Print): string
+	return `{name} count {p.count} sum {p.sum}\n`
+end
+
+function SkyMaskPlan.frameLine(f: Frame): string
+	return `frame {f.plateX} {f.plateY} {f.siteX} {f.siteY} {f.yaw} {f.y0}\n`
 end
 
 -- one row over the strings of t: "<key> count <n> bytes <b> checksum <s>\n"

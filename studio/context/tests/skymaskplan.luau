@@ -7,6 +7,7 @@
 -- ModuleScript's Source in the place.
 local SkyMaskPlan = require("../SkyMaskPlan")
 local Snapshot = require("../../build/Snapshot")
+local SkyMaskGrid = require("../../sky/client/SkyMaskGrid")
 
 local passed = 0
 local failed: { string } = {}
@@ -35,6 +36,33 @@ local function raises(fn: () -> (), what: string)
 	if pcall(fn) then
 		error(what .. ": expected an error", 2)
 	end
+end
+
+-- the fingerprint of parts as SkyMask.fingerprint combines them: each part's line hashed, then added
+type Part = {
+	c: { number },
+	s: { number },
+	t: number,
+	anchored: boolean,
+	query: boolean,
+	excluded: boolean,
+}
+local function printOf(parts: { Part }): string
+	local p = SkyMaskPlan.newPrint()
+	for _, part in parts do
+		local line = SkyMaskPlan.partLine(
+			part.c,
+			part.s[1],
+			part.s[2],
+			part.s[3],
+			part.t,
+			part.anchored,
+			part.query,
+			part.excluded
+		)
+		SkyMaskPlan.add(p, SkyMaskGrid.fingerprint(line))
+	end
+	return SkyMaskPlan.printLine("root", p)
 end
 
 -- a source's returned table
@@ -175,6 +203,81 @@ test("rows: counts, bytes and a checksum over the strings in index order", funct
 	eq(text, expected, "rows")
 	local changed = SkyMaskPlan.rows({ [5] = "AAAA", [2] = "BBBBCCCD" }, glass, 1, Snapshot.sum)
 	assert(changed ~= text, "a changed tile changes the rows")
+end)
+
+local FRAME = { plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 }
+
+local function scene(): { Part }
+	return {
+		{ c = at(1, 2, 3, IDENTITY), s = { 4, 1, 4 }, t = 0, anchored = true, query = true, excluded = false },
+		{
+			c = at(-5, 20.5, 7, IDENTITY),
+			s = { 10, 0.5, 10 },
+			t = 0.4,
+			anchored = true,
+			query = true,
+			excluded = false,
+		},
+		{ c = at(0, 9, 0, IDENTITY), s = { 2, 2, 2 }, t = 1, anchored = true, query = true, excluded = false },
+		{ c = at(30, 1, -2, IDENTITY), s = { 6, 3, 12 }, t = 0, anchored = true, query = true, excluded = true },
+	}
+end
+
+test("fingerprint: part order never matters", function()
+	local parts = scene()
+	local reversed = {}
+	for i = #parts, 1, -1 do
+		table.insert(reversed, parts[i])
+	end
+	eq(printOf(reversed), printOf(parts), "reversed")
+	assert(string.match(printOf(parts), "^root count 4 sum %d+\n$") ~= nil, "the line's shape")
+end)
+
+test("fingerprint: a moved part, a changed Transparency or a changed flag changes it", function()
+	local base = printOf(scene())
+	local moved = scene()
+	moved[1].c = at(1.01, 2, 3, IDENTITY)
+	assert(printOf(moved) ~= base, "moved by 0.01")
+	local faded = scene()
+	faded[2].t = 0.5
+	assert(printOf(faded) ~= base, "Transparency")
+	local turned = scene()
+	turned[1].c = at(1, 2, 3, { 0, 0, 1, 0, 1, 0, -1, 0, 0 })
+	assert(printOf(turned) ~= base, "turned")
+	local loose = scene()
+	loose[1].anchored = false
+	assert(printOf(loose) ~= base, "unanchored")
+	local unseen = scene()
+	unseen[1].query = false
+	assert(printOf(unseen) ~= base, "CanQuery")
+	local freed = scene()
+	freed[4].excluded = false
+	assert(printOf(freed) ~= base, "no longer excluded")
+	local grown = scene()
+	grown[3].s = { 2, 3, 2 }
+	assert(printOf(grown) ~= base, "resized")
+	local fewer = scene()
+	table.remove(fewer)
+	assert(printOf(fewer) ~= base, "a part removed")
+end)
+
+test("fingerprint: below the rounding changes nothing, -0 reads as 0", function()
+	local base = printOf(scene())
+	local nudged = scene()
+	nudged[1].c = at(1.0001, 2, 3, IDENTITY)
+	eq(printOf(nudged), base, "a nudge under 0.001")
+	eq(
+		SkyMaskPlan.partLine(at(-0.0001, 0, 0, IDENTITY), 1, 1, 1, 0, true, true, false),
+		SkyMaskPlan.partLine(at(0, 0, 0, IDENTITY), 1, 1, 1, 0, true, true, false),
+		"-0 and 0"
+	)
+end)
+
+test("fingerprint: the frame line names every field, add refuses a non-hex hash", function()
+	eq(SkyMaskPlan.frameLine(FRAME), "frame 68 134 1460.116 231.491 -30.928 12\n", "frame line")
+	raises(function()
+		SkyMaskPlan.add(SkyMaskPlan.newPrint(), "not hex")
+	end, "a bad hash")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
