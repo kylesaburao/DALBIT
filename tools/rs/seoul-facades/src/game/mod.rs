@@ -9,6 +9,8 @@
 //! shared keep-out round the rows the show plays and [`layers`] the one table of how their parts leave a plane shared
 //! with another finish.
 //!
+//! GUST's junction storey under MOONLIGHT's move (brief 66) is [`junction`], behind its one switch.
+//!
 //! The fit-out (brief 64 item 32) is one package per tower floor in [`fitout`], each adding rows, lights and signs
 //! only in elements of kind `Fitout`, from what [`fitout::FitoutInputs`] holds, with the shared furniture of
 //! [`fitout::pieces`].
@@ -19,6 +21,7 @@ pub mod fitout;
 pub mod garden_fit;
 pub mod glazing;
 pub mod ground;
+pub mod junction;
 pub mod layers;
 pub mod park;
 pub mod planting;

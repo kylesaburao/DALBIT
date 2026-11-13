@@ -7,7 +7,8 @@
 //! - `towers.junction-roofed`: GUST's parts over its junction storey, the footprint the study's warm junction prism
 //!   (`game::ground::check::is_junction_glow`) stands on, placed;
 //! - `towers.clear-stadium-envelope`: the keep-outs reserved from the committed peer pages (`studio/context`), the
-//!   drum's outer line, the junction storey and every tower's interface band (G2's solids) ([`crate::keep::reserve`]);
+//!   drum's outer line, the junction storey (the building's plate in it under the move, [`crate::keep::plate`]) and
+//!   every tower's interface band (G2's solids) ([`crate::keep::reserve`]);
 //!   the roof seat is the band's elements of [`ROOF_SEAT`], its top the highest of their rows ([`PARTIAL`]);
 //! - `towers.lift-paths`: every `Lifts` row's path (the ground level's stops and the park's `SkyFloor`) against the
 //!   model paths the pages write.
@@ -145,7 +146,8 @@ pub struct TowerCheck<'a> {
 }
 
 /// Every outcome of the checks the run feeds (module doc), over `towers` (their joint records `joints`) and the written
-/// `elements`.
+/// `elements`. `plate` is the building's plate under the move (`keep::plate`, with `game::junction::GLAZING` on): the
+/// junction keep-out it gives replaces the whole storey's, and `towers.junction-roofed` keeps the whole storey.
 pub fn outcomes(
     repo: &Path,
     kit: &Kit,
@@ -153,6 +155,7 @@ pub fn outcomes(
     towers: &[TowerCheck<'_>],
     band: &[Solid],
     elements: &[ElementRows],
+    plate: Option<&Junction>,
 ) -> Result<Vec<Outcome>> {
     let values = Values::load(kit)?;
     let owned: Vec<(ElementId, &[PartRow])> = towers
@@ -193,7 +196,7 @@ pub fn outcomes(
         &peers,
         &Inputs {
             drum: &drum,
-            junction: junction.as_ref(),
+            junction: plate.or(junction.as_ref()),
             interface_band: band,
             spans: &spans,
             ..Inputs::default()
