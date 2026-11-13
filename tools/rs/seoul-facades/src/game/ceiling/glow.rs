@@ -2,9 +2,10 @@
 //! 27 "Light"): a hidden carrier at each of the park's nine spill points, an invisible, non-colliding, shadowless cube
 //! (the park lights' carrier finish and flags, `game::park::lights`) with a `Kit.Light.SkySpill` light ([`SPILL_KIND`]:
 //! a spot straight down, its face Kit's), off as built, so the night glow wakes it. Each hangs
-//! `Kit.Detail.SKY_SPILL_REACH` of the light's Range over the park's floor (the park frame's plate z = 0), under the
-//! painting's lowest tile, and the Range reaches the floor. The run places them in the glow Model
-//! (`page::hooks::Hook::SkyGlow`), where the glow tints them with the night panel.
+//! `Kit.Detail.SKY_SPILL_REACH` of the light's Range over the park's floor (the park frame's plate z = 0, the study's
+//! 1701 datum; the park's raised lawns stand above it), under the painting's lowest tile, so the Range reaches the
+//! floor. The run places them in the glow Model (`page::hooks::Hook::SkyGlow`), where the glow tints them with the
+//! night panel.
 
 use geom::Vec3;
 use seoul_core::rows::Shape;

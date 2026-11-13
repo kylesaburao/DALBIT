@@ -72,7 +72,7 @@ pub struct SpillValues {
 }
 
 /// The spill's points on the park: nine park-local {x, y} and the park's frame (`BuildingFrame`'s numbers), whose
-/// plate z = 0 is the park's floor.
+/// plate z = 0 is the park's floor, the 1701 datum (the park's raised lawns stand above it).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Spill {
     /// The park's frame.
