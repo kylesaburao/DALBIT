@@ -6,7 +6,9 @@
 hours"): no `places.sh stop`, no serve restart, no checkout move that needs one, no landing of a range where a folder
 vanishes (folder check from the merge base must print nothing). Nothing may ask the user to reconnect.
 
-**One director** (gameplay folded in). **Usage cut** until the 11pm reset, except the GUST move: turn 1 is live, and the
+**One director** (gameplay folded in). **Priority** (brief 66 answer 18): MOONLIGHT's floors into GUST first; the user: "start winding down things outside
+of the priority to conserve claude usage": only gust-sky, b6 (step 4, facade) and b7 (facade design, trim fix) work;
+gust-lobby, skygate-sky, b5 wind down to a safe point and idle. **Usage cut** until the 11pm reset, except the GUST move: turn 1 is live, and the
 user said "Proceed with the moonlight building swap" (brief 66 answer 14, d4da209c5): steps 1b, 2, 3 and step 4 offline run now. **GUST first** after the reset. **Model rule** (builder.md): builders and
 implementers on Opus; Fable only for fine physical design subagents; Sonnet for playtests, reads, judges. Cap 750,000.
 
