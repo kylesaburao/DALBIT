@@ -1,13 +1,20 @@
 --!strict
 -- Offline tests for the house prompt look's rules (studio/player/client/HousePromptRules.luau): which prompts are
 -- restyled and drawn, which parents a drawn prompt stands on and when one is given back to Roblox's style, what the
--- cap shows per input, the sub-line, the billboard's offset, the pill's size from its parts, and which released input
--- ends the pill's hold. The KeyCode names are
--- Roblox's Enum.KeyCode names; the tap word stands for Kit's, and the px values passed to keyCap and size are plain
--- stand-ins for Kit.Display's. Run from the repo root:
---     luau studio/player/tests/house_prompts.luau
+-- cap shows per input, the sub-line, the billboard's offset, the pill's size from its parts, which released input
+-- ends the pill's hold, and the pill's fit on every screen of studio/player/tests/screen_matrix.luau: on a phone every
+-- pill (a tap word or a key cap, with and without a sub-line) draws its text at Kit.Display.LabelTextSize device px or
+-- more and stands Kit.Display.TargetHeight device px tall or more; off a phone it keeps the HUD scale and its size.
+-- The KeyCode names are Roblox's Enum.KeyCode names; the tap word stands for Kit's, and the px values passed to keyCap
+-- and size before the fit tests are plain stand-ins for Kit.Display's; the fit tests read Kit's. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/player/tests/house_prompts.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local HousePromptRules = require("../client/HousePromptRules")
+local KitArg = require("./kit_arg")
+local ScreenMatrix = require("./screen_matrix")
+local SettingsRules = require("../client/SettingsRules")
+
+local Kit = KitArg.load(...)
 
 local Input = HousePromptRules.Input
 local Mark = HousePromptRules.Mark
@@ -136,6 +143,7 @@ local function parts(
 		gap = GAP,
 		padRight = PAD_RIGHT,
 		unit = UNIT,
+		minH = 0,
 		scale = scale,
 	}
 end
@@ -200,6 +208,98 @@ test("endsHold: the input that began the hold ends it, wherever it is released",
 	eq(HousePromptRules.endsHold(false, true, true), true, "the mouse button, released off the pill")
 	eq(HousePromptRules.endsHold(false, true, false), false, "a touch while the mouse holds")
 	eq(HousePromptRules.endsHold(false, false, true), false, "the mouse while a touch holds")
+end)
+
+test("size: the row's floor raises a shorter pill, never a taller one", function()
+	local short = parts(25, 12, nil, nil, 1)
+	short.minH = 40
+	local w, h = HousePromptRules.size(short)
+	eq(w, GAP + 25 + GAP + 60 + PAD_RIGHT, "width unchanged")
+	eq(h, 40, "the floor")
+	local tall = parts(CAP, CAP, 90, 12, 1)
+	tall.minH = 40
+	local _, th = HousePromptRules.size(tall)
+	eq(th, GAP + (14 + UNIT + 12) + GAP, "content over the floor")
+end)
+
+-- the fit, on Kit's values
+local D = Kit.Display
+
+-- a pill as drawn: its cap a tap word (the label size) or a key cap, with or without a sub-line; its widths stand-ins
+local function drawn(key: boolean, sub: boolean, s: number, minH: number): HousePromptRules.Parts
+	local capW, capH = 25, D.LabelTextSize
+	if key then
+		capW, capH = HousePromptRules.keyCap(9, D.KeyCapSize, D.KeyPaddingX)
+	end
+	return {
+		capW = capW,
+		capH = capH,
+		actionW = 60,
+		actionH = D.ChipTextSize,
+		subW = if sub then 90 else nil,
+		subH = if sub then D.LabelTextSize else nil,
+		gap = D.RowGap,
+		padRight = D.PillLargePaddingX,
+		unit = D.Unit,
+		minH = minH,
+		scale = s,
+	}
+end
+
+local SHAPES = { { false, false }, { false, true }, { true, false }, { true, true } }
+
+test("phone: a touch screen with a short side of PhoneShortSide or less, as the matrix names its phones", function()
+	for _, screen in ScreenMatrix.Screens do
+		eq(HousePromptRules.phone(screen.w, screen.h, screen.touch, D.PhoneShortSide), screen.phone, screen.name)
+	end
+end)
+
+test("fit on a phone: every text at LabelTextSize device px or more, every pill TargetHeight tall or more", function()
+	local phones = 0
+	for _, screen in ScreenMatrix.Screens do
+		if screen.phone then
+			phones += 1
+			local hud = SettingsRules.scale(screen.h, D)
+			local s, minH = HousePromptRules.fit(screen.w, screen.h, true, hud, D.LabelTextSize, D)
+			eq(s >= hud, true, screen.name .. ": never below the HUD scale")
+			eq(D.LabelTextSize * s >= D.LabelTextSize, true, screen.name .. ": the label size")
+			eq(D.ChipTextSize * s >= D.LabelTextSize, true, screen.name .. ": the chip size")
+			for _, shape in SHAPES do
+				local _, h = HousePromptRules.size(drawn(shape[1], shape[2], s, minH))
+				local what =
+					string.format("%s, key %s, sub-line %s", screen.name, tostring(shape[1]), tostring(shape[2]))
+				eq(h >= D.TargetHeight, true, what .. ": " .. h .. " px tall")
+			end
+		end
+	end
+	eq(phones > 0, true, "the matrix has phones")
+end)
+
+test("fit on a phone: the floor is no taller than the target needs", function()
+	local hud = SettingsRules.scale(D.ReferenceHeight, D)
+	local s, minH = HousePromptRules.fit(D.PhoneShortSide, D.ReferenceHeight, true, hud, D.LabelTextSize, D)
+	eq(minH, math.ceil(D.TargetHeight / s), "TargetHeight device px at the scale")
+	eq(minH * s < D.TargetHeight + s, true, "within one unscaled px of the target")
+end)
+
+test("fit off a phone: the HUD scale, no floor, the size unchanged", function()
+	local others = 0
+	for _, screen in ScreenMatrix.Screens do
+		if not screen.phone then
+			others += 1
+			local hud = SettingsRules.scale(screen.h, D)
+			local s, minH = HousePromptRules.fit(screen.w, screen.h, screen.touch, hud, D.LabelTextSize, D)
+			eq(s, hud, screen.name .. ": the HUD scale")
+			eq(minH, 0, screen.name .. ": no floor")
+			for _, shape in SHAPES do
+				local w, h = HousePromptRules.size(drawn(shape[1], shape[2], s, minH))
+				local w0, h0 = HousePromptRules.size(drawn(shape[1], shape[2], hud, 0))
+				eq(w, w0, screen.name .. ": width")
+				eq(h, h0, screen.name .. ": height")
+			end
+		end
+	end
+	eq(others > 0, true, "the matrix has desktops and tablets")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

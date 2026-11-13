@@ -14,13 +14,18 @@
 -- HousePromptRules.Mark.Returned, with one warning naming the prompt and the reason, so Roblox draws it from then on.
 -- What (on ProximityPromptService.PromptShown, gone on PromptHidden and on the prompt's Destroying): a BillboardGui in
 -- the PlayerGui on the prompt's part (its parent, an Attachment or BasePart, or a Model's PrimaryPart), always on top,
--- moved by the prompt's UIOffset, holding a glass pill (HudText.plate, fully round) at the HUD scale (SettingsRules
--- .scale): RowGap in on the top and bottom, PillLargePaddingX on the right, and on the left RowGap before a key cap or
--- PillLargePaddingX before the touch word (HousePromptRules.padLeft), a row RowGap apart of the cap and
--- a column Unit apart of the ActionText (the chip text size, Primary) over the ObjectText (the label size, Secondary;
--- none when empty). The billboard is its pill's size from its first frame: before it is parented the pill is measured
--- from its content (HousePromptRules.size: the cap's box, HousePromptRules.keyCap for a key cap, the words' widths by
--- HudText.width and their heights by Kit.Display's ChipTextSize and LabelTextSize, at the HUD scale), and the
+-- moved by the prompt's UIOffset, holding a glass pill (HudText.plate, fully round) at its scale: RowGap in on the top
+-- and bottom, PillLargePaddingX on the right, and on the left RowGap before a key cap or PillLargePaddingX before the
+-- touch word (HousePromptRules.padLeft), a row RowGap apart of the cap and a column Unit apart of the ActionText (the
+-- chip text size, Primary) over the ObjectText (the label size, Secondary; none when empty).
+-- Its scale and its row's floor (HousePromptRules.fit, read when it is drawn): the HUD scale (SettingsRules.scale), and
+-- on a phone at least the scale that draws its smallest text (the label size) at Kit.Display.LabelTextSize device px,
+-- with the row at least Kit.Display.TargetHeight device px tall (a UISizeConstraint, its content centred), so a thumb
+-- has the house's target. The screen's height and touch are HudViewport's (the Studio override's under one); its width
+-- is the camera's, as HudViewport has no width reading.
+-- The billboard is its pill's size from its first frame: before it is parented the pill is measured from its content
+-- (HousePromptRules.size: the cap's box, HousePromptRules.keyCap for a key cap, the words' widths by HudText.width and
+-- their heights by Kit.Display's ChipTextSize and LabelTextSize, and the row's floor, at its scale), and the
 -- billboard's Size and SizeOffset set from it; the pill's AbsoluteSize then follows as the correction, a 0 read (before
 -- the billboard's first layout, HousePromptRules.settled) ignored. Measuring can yield, so a prompt hidden meanwhile is
 -- not drawn. The cap (HousePromptRules.cap) is the KeyboardKeyCode's name in a HudChips key cap on a keyboard,
@@ -47,6 +52,7 @@ local HudChips = require("./HudChips")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
+local HudViewport = require("./HudViewport")
 local PlayerNames = require("./PlayerNames")
 local SettingsRules = require("./SettingsRules")
 local Scope = require("../DalbitShared/Scope")
@@ -178,15 +184,25 @@ local function pad(row: Frame, isKey: boolean)
 	p.Parent = row
 end
 
--- the HUD scale now (SettingsRules.scale at the viewport's height)
-local function hudScale(): number
+-- the pill's scale and its row's floor in unscaled px now (HousePromptRules.fit): the HUD scale at the screen's height,
+-- raised on a phone; its smallest text is the label size (the tap word, a key cap's key, the sub-line)
+local function fitNow(): (number, number)
+	local D = Kit.Display
 	local camera = Workspace.CurrentCamera
-	local viewH: number = if camera ~= nil then camera.ViewportSize.Y else Kit.Display.ReferenceHeight
-	return SettingsRules.scale(viewH, Kit.Display)
+	local viewH = HudViewport.height(D.ReferenceHeight)
+	local viewW: number = if camera ~= nil then camera.ViewportSize.X else viewH -- no camera yet: a square screen
+	local touch = HudViewport.touch(UserInputService.TouchEnabled)
+	return HousePromptRules.fit(viewW, viewH, touch, SettingsRules.scale(viewH, D), D.LabelTextSize, D)
 end
 
--- the pill's px size at the HUD scale, measured from the content `content` draws (yields while a text is measured)
-local function measure(prompt: ProximityPrompt, input: HousePromptRules.Input): (number, number)
+-- the pill's px size at its scale `s` with its row's floor `minH`, measured from the content `content` draws (yields
+-- while a text is measured)
+local function measure(
+	prompt: ProximityPrompt,
+	input: HousePromptRules.Input,
+	s: number,
+	minH: number
+): (number, number)
 	local D = Kit.Display
 	local text, isKey =
 		HousePromptRules.cap(input, prompt.KeyboardKeyCode.Name, prompt.GamepadKeyCode.Name, Kit.Player.PromptTapWord)
@@ -206,12 +222,13 @@ local function measure(prompt: ProximityPrompt, input: HousePromptRules.Input): 
 		gap = HudLook.number(N.RowGap),
 		padRight = HudLook.number(N.PillLargePaddingX),
 		unit = HudLook.number(N.Unit),
-		scale = hudScale(),
+		minH = minH,
+		scale = s,
 	})
 end
 
--- the glass pill and its hold fill, at the HUD scale
-local function pill(billboard: BillboardGui): (Frame, Frame)
+-- the glass pill and its hold fill, at scale `s`
+local function pill(billboard: BillboardGui, s: number): (Frame, Frame)
 	local face = Instance.new("Frame")
 	face.Size = UDim2.new()
 	face.AutomaticSize = Enum.AutomaticSize.XY
@@ -225,15 +242,26 @@ local function pill(billboard: BillboardGui): (Frame, Frame)
 	HudLook.corner(fill)
 	fill.Parent = face
 	local scale = Instance.new("UIScale")
-	scale.Scale = hudScale()
+	scale.Scale = s
 	scale.Parent = face
 	face.Parent = billboard
 	return face, fill
 end
 
--- the pill's row: the cap, then the action over its sub-line; returns the action's and sub-line's texts
-local function content(face: Frame, prompt: ProximityPrompt, input: HousePromptRules.Input): (TextLabel, TextLabel)
+-- the pill's row: the cap, then the action over its sub-line, at least `minH` tall (centred in it, none when 0);
+-- returns the action's and sub-line's texts
+local function content(
+	face: Frame,
+	prompt: ProximityPrompt,
+	input: HousePromptRules.Input,
+	minH: number
+): (TextLabel, TextLabel)
 	local row = stack(face, Enum.FillDirection.Horizontal, HudLook.number(N.RowGap), 1)
+	if minH > 0 then
+		local floor = Instance.new("UISizeConstraint")
+		floor.MinSize = Vector2.new(0, minH)
+		floor.Parent = row
+	end
 	local text, isKey =
 		HousePromptRules.cap(input, prompt.KeyboardKeyCode.Name, prompt.GamepadKeyCode.Name, Kit.Player.PromptTapWord)
 	pad(row, isKey)
@@ -377,7 +405,8 @@ local function build(
 	scope: Scope.Scope,
 	clean: () -> ()
 ): boolean
-	local w, h = measure(prompt, input)
+	local s, minH = fitNow()
+	local w, h = measure(prompt, input, s, minH)
 	if drawn[prompt] ~= clean then
 		return false
 	end
@@ -390,8 +419,8 @@ local function build(
 	billboard.Active = true
 	billboard.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	scope:add(billboard)
-	local face, fill = pill(billboard)
-	local action, sub = content(face, prompt, input)
+	local face, fill = pill(billboard, s)
+	local action, sub = content(face, prompt, input, minH)
 	press(face, prompt, scope)
 	hold(fill, prompt, scope)
 	follow(prompt, action, sub, scope)
