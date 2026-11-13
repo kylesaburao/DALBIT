@@ -1,0 +1,170 @@
+//! The junction's shared surface (`game::junction`, brief 66): the table (`data/junction_pieces.json`) loads and
+//! checks; its class map gives every class built a layer and flags and the study's none, each class's finish is a
+//! `Kit.SeoulTowers.Finish` entry whose look is the table's; the clear finish is Kit's, the table's and no see-through
+//! material (F8); a doorway replaces only chamfer bay rows; every light is a `kit:Soffit` on a ceiling strip, a kind Kit
+//! holds; and every element key reads back as written. The frame proof is `game_junction.rs`'s.
+//!
+//! Run: `cargo test -p seoul-facades --test game_junction_table` (from `tools/rs`).
+
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::path::PathBuf;
+
+use geom::Vec3;
+use kit::{Key, Kit, Value};
+use seoul_core::finishes::swatch::SEE_THROUGH;
+use seoul_facades::FacadeError;
+use seoul_facades::game::junction::classes::LAYERS;
+use seoul_facades::game::junction::finish::{CLEAR_GLASS, clear_glass_look};
+use seoul_facades::game::junction::keys::{ClassId, Face, Group, JunctionKey, Phase, PieceShape};
+use seoul_facades::game::junction::lights::{SOFFIT_KIND, soffit, soffit_class};
+use seoul_facades::game::junction::table::{DATA_FILE, parse, table};
+use seoul_facades::game::layers::DetailLayer;
+
+/// Kit's light table.
+const LIGHT: &str = "Light";
+/// A swatch's material and colour items.
+const MATERIAL_ITEM: i64 = 1;
+const COLOUR_ITEM: i64 = 2;
+
+fn repo() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+fn kit() -> Kit {
+    Kit::load(&repo()).unwrap()
+}
+
+#[test]
+fn the_class_map_gives_built_classes_a_layer_and_flags() {
+    let t = table().unwrap();
+    for c in &t.classes {
+        let fixed = c.phase == Phase::Fixed;
+        assert_eq!(c.layer.is_none(), fixed, "{}: a layer only off the study", c.id);
+        assert_eq!(c.flags.is_none(), fixed, "{}: flags only off the study", c.id);
+        assert!(c.flags.is_none_or(|f| !f.seat), "{}: no Seat", c.id);
+        assert!(!c.shapes.is_empty(), "{}: its rows' shapes", c.id);
+    }
+    let layer = |id| t.class(id).unwrap().layer;
+    assert_eq!(layer(ClassId::KerbJoint), Some(DetailLayer::JointStrip));
+    assert_eq!(layer(ClassId::DoorKerbJoint), Some(DetailLayer::JointStrip));
+    for (_, l) in LAYERS.iter().filter(|(_, l)| *l != DetailLayer::JointStrip) {
+        assert!(t.classes.iter().any(|c| c.layer == Some(*l)), "{l:?} has a class");
+    }
+    let shapes = |id| t.class(id).unwrap().shapes.clone();
+    assert_eq!(
+        shapes(ClassId::Stub),
+        [PieceShape::Box, PieceShape::CylY],
+        "a stub is square or round"
+    );
+    assert_eq!(shapes(ClassId::Pin), [PieceShape::CylN]);
+    assert_eq!(shapes(ClassId::Pane), [PieceShape::Box]);
+}
+
+#[test]
+fn every_finish_is_kits_and_looks_as_the_table_draws_it() {
+    let t = table().unwrap();
+    let kit = kit();
+    for c in &t.classes {
+        let Ok(Value::Table(swatch)) = kit.value(&c.finish.path()) else {
+            panic!("{}: {} is no Kit swatch", c.id, c.finish);
+        };
+        let drawn = &t.fin[&c.entry];
+        let Some(Value::Enum(material)) = swatch.get(&Key::Index(MATERIAL_ITEM)) else {
+            panic!("{}: {}'s material", c.id, c.entry);
+        };
+        let Some(Value::Color3(colour)) = swatch.get(&Key::Index(COLOUR_ITEM)) else {
+            panic!("{}: {}'s colour", c.id, c.entry);
+        };
+        assert_eq!(material.name, drawn.material, "{}: {}'s material", c.id, c.entry);
+        assert_eq!(colour.to_rgb8(), Some(drawn.colour), "{}: {}'s colour", c.id, c.entry);
+    }
+}
+
+#[test]
+fn the_clear_finish_is_kits_the_tables_and_not_see_through() {
+    let t = table().unwrap();
+    let look = clear_glass_look(&kit()).unwrap();
+    let drawn = &t.fin[CLEAR_GLASS];
+    assert_eq!(look.material, drawn.material);
+    assert_eq!(look.colour, drawn.colour);
+    assert_eq!(Some(look.transparency), drawn.transparency);
+    assert_eq!(Some(look.reflectance), drawn.reflectance);
+    assert!(!SEE_THROUGH.contains(&look.material.as_str()), "F8");
+    for id in [ClassId::Pane, ClassId::DoorPane] {
+        assert_eq!(t.class(id).unwrap().entry, CLEAR_GLASS, "{id}");
+    }
+}
+
+#[test]
+fn a_doorway_replaces_only_chamfer_bay_rows() {
+    let t = table().unwrap();
+    let replaced: Vec<_> = t.pieces.iter().filter(|p| p.replaced).collect();
+    assert!(!replaced.is_empty());
+    for p in &replaced {
+        let JunctionKey::Element { group, face } = p.key else {
+            panic!("{}: a study row replaced", p.class);
+        };
+        assert!(group == Group::Bay && face.is_chamfer(), "{}: {}", p.class, p.key);
+        assert_eq!(t.class(p.class).unwrap().phase, Phase::Now);
+    }
+    let built = t.built().count();
+    let not_fixed = t
+        .classes
+        .iter()
+        .filter(|c| c.phase != Phase::Fixed)
+        .map(|c| c.count)
+        .sum::<usize>();
+    assert_eq!(
+        built,
+        not_fixed - replaced.len(),
+        "built: every row off the study but the replaced"
+    );
+}
+
+#[test]
+fn every_light_is_a_soffit_on_a_ceiling_strip() {
+    let t = table().unwrap();
+    assert!(!t.lights.is_empty());
+    for l in &t.lights {
+        let JunctionKey::Element { group, .. } = l.key else {
+            panic!("a light keyed to the study");
+        };
+        assert_eq!(group, Group::Ceiling, "{}", l.key);
+    }
+    assert!(kit().value(&[LIGHT, SOFFIT_KIND]).is_ok(), "Kit.Light.{SOFFIT_KIND}");
+    let at = Vec3::new(1.0, 2.0, 3.0);
+    let light = soffit(4, at);
+    assert_eq!((light.class, light.part, light.at), (soffit_class(), 4, at));
+    assert!(
+        light.face.is_empty() && light.colour.is_empty(),
+        "Kit's face and colour"
+    );
+    assert!(light.enabled);
+}
+
+#[test]
+fn every_key_reads_back_as_written() {
+    let t = table().unwrap();
+    for p in &t.pieces {
+        assert_eq!(JunctionKey::parse(&p.key.to_string()).unwrap(), p.key);
+    }
+    assert_eq!(Face::ALL.iter().filter(|f| f.is_chamfer()).count(), Face::ALL.len() / 2);
+    for bad in [
+        "junction.bay",
+        "junction.roof.N",
+        "junction.bay.X",
+        "study.bay.N",
+        "junction.bay.N.0",
+    ] {
+        assert!(JunctionKey::parse(bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn a_light_of_another_kind_is_refused() {
+    let text = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(DATA_FILE)).unwrap();
+    assert!(parse(&text).is_ok());
+    let other = text.replacen(&soffit_class(), &format!("{}x", soffit_class()), 1);
+    assert!(matches!(parse(&other), Err(FacadeError::Data { file: DATA_FILE, .. })));
+}

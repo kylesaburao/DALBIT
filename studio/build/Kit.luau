@@ -12959,6 +12959,10 @@ Kit.SeoulTowers = {
 		TowerWater = { M.Glass, rgb(34, 62, 66), Reflectance = 0.3 },
 		-- brief 64 item 19: bglass, ORIGINAL A9C4CC at the study's 0.32 opacity
 		TowerGuardGlass = { M.Glass, rgb(169, 196, 204), Transparency = 0.68 },
+		-- brief 66 answer 20: GUST's junction glazing, b7's candidate B (docs/detail-notes/66/facade-detail.md
+		-- section 10): the guard glass's colour, clearer, in SmoothPlastic, since Roblox draws no transparent part
+		-- behind Glass (the move plan's F8)
+		TowerClearGlass = { M.SmoothPlastic, rgb(169, 196, 204), Transparency = 0.85, Reflectance = 0.1 },
 		TowerCanopy = { M.Fabric, rgb(230, 218, 192) }, -- brief 64 item 19: canopy, ORIGINAL E6DAC0
 		-- brief 64 item 19: the lit rooms, litTexture's tones as drawn in the study's order, each once, at the low
 		-- value towerRoom gives them (above)

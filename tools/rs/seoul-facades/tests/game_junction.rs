@@ -1,10 +1,15 @@
 //! The move's junction (`game::junction`, brief 66) on GUST as the port builds it (its fixture's `seedStart`, placed on
 //! its site), lowered as the run lowers it (the element map with the show's runs, the chamfer lines cut at Kit's
 //! sample) with the switch off and on: off, the warm junction prism is lowered hollow; on, it is replaced by
-//! `JunctionGlazing` and writes no row, every other piece keeps its rows, and only J's mullions move. The package makes no row off, none on (no class makes a part yet), and with the switch on
-//! needs the building's plate. The show is safe: with the switch on no row of a show run's element changes (GUST's
-//! junction roof lip, html 841, and its chamfer lines, html 777) and the package writes none there. The clear finish (`game::junction::finish`) gives no look until the user chooses it:
-//! only a test's fixture with the switch on, and never a see-through material.
+//! `JunctionGlazing` and writes no row, every other piece keeps its rows, and only J's mullions move. The package
+//! makes no row off, none on (no class makes a part yet), and with the switch on needs the building's plate. The show
+//! is safe: with the switch on no row of a show run's element changes (GUST's junction roof lip, html 841, and its
+//! chamfer lines, html 777) and the package writes none there. The ground level reads the switch too: on, the warm
+//! prism is no hollow study prism, and the junction storey keeps its reserved volume.
+//!
+//! **The frame proof:** with the switch on, the table's 134 study rows (`game::junction::table`, phase `fixed`) taken
+//! to the plan through `game::junction::frame` are the crate's own lowered rows of those study pieces, one for one,
+//! every corner within a lattice step.
 //!
 //! Run: `cargo test -p seoul-facades --test game_junction` (from `tools/rs`).
 
@@ -16,25 +21,28 @@ mod support;
 
 use std::sync::OnceLock;
 
-use ground_support::{Built, built, repo};
+use geom::Vec3;
+use geom::lattice::MILLI;
+use ground_support::{Built, built, places, repo, storey};
 use kit::Kit;
 use seoul_core::facts::tower_key::TowerKey;
-use seoul_core::finishes::swatch::SEE_THROUGH;
-use seoul_core::finishes::{FinishKey, FinishSource};
+use seoul_core::rows::Shape;
 use seoul_facades::FacadeError;
 use seoul_facades::game::elements::ElementMap;
-use seoul_facades::game::ground::check::is_junction_glow;
-use seoul_facades::game::junction::finish::{
-    CLEAR_GLASS, CLEAR_GLASS_AWAITS, CLEAR_GLASS_SEE_THROUGH, ClearGlassLook, clear_glass_look,
-};
-use seoul_facades::game::junction::{JunctionInputs, NO_PLATE, Switch, junction};
-use seoul_facades::game::planting::finish::STEEL;
+use seoul_facades::game::ground::check::{corners, is_junction_glow};
+
+use seoul_facades::game::ground::{Ground, Inputs, JUNCTION, StudyChange, layout_switched};
+use seoul_facades::game::junction::keys::{ClassId, Phase};
+use seoul_facades::game::junction::table::table;
+use seoul_facades::game::junction::{JunctionInputs, NO_PLATE, Switch, frame, junction};
 use seoul_facades::game::show::{ShowKit, ShowOut, ShowRole, chamfer_sample, show_sampled};
 use seoul_facades::keep::plate::PlateValues;
 use seoul_facades::lower::finish::finish;
+use seoul_facades::lower::solid::Solid;
 use seoul_facades::lower::{Coplanar, Family, GameObject, Lowered, MapOutcome, PartRow, lower_switched};
 use seoul_facades::names::{Builder, Helper, Mat};
 use seoul_facades::study::PieceTag;
+use seoul_facades::study::gust::sites::junction as sites;
 use seoul_towerkit::values::face_kit;
 
 /// GUST built once, with its show and element map as the run makes them.
@@ -112,8 +120,11 @@ fn on_the_warm_prism_is_replaced_and_writes_no_row() {
     assert!(!on.families.contains_key(&Family::Hollow));
 }
 
-/// J's mullions (html 850): the one study piece whose rows the switch moves (8 rows; the one inspected stands 0.04
-/// taller at its top on, 90.96 to 91.0, its foot unmoved), as `lower::set_back` steps only against what stands.
+/// J's mullions (html 850): the one study piece whose rows the switch moves. Off, 8 of the 54 stand 0.04 short at the
+/// top or foot (one at both), 90.96 or 90.92 tall: `lower::set_back` orders a mullion's end and the warm panel's in one
+/// plane by depth with an exact compare, both 91 deep, so float noise from the turned frames, not the "equal depth:
+/// the later finish key yields" rule, decides it, and those 8 yield to a panel face that itself yields (two sets). On,
+/// the panels are gone and every mullion is 91 tall, as the table has it (the frame proof).
 const MULLIONS: u32 = 850;
 
 /// On, every other piece keeps its rows: the same pieces' rows in every element, in order, and only the mullions'
@@ -228,45 +239,135 @@ fn on_no_show_row_changes() {
     }
 }
 
-/// A Kit table's finishes (`K:<table>.<entry>` is `Kit[table].Finish[entry]`).
-const FINISH: &str = "Finish";
+/// The table's study classes and the html lines of the crate's rows of each (the table's class names).
+const STUDY_SITES: [(ClassId, &[u32]); 6] = [
+    (ClassId::FxMullion, &[sites::MULLIONS]),
+    (ClassId::FxRing, &[sites::FLOOR]),
+    (ClassId::FxRingLine, &[sites::FLOOR_LINE]),
+    (ClassId::FxBrace, &[sites::X_BAR_A, sites::X_BAR_B]),
+    (ClassId::FxBraceLine, &[sites::X_LINE_A, sites::X_LINE_B]),
+    (ClassId::FxPost, &[sites::POSTS]),
+];
 
-/// A clear look for the tests: b7's candidate B (`docs/detail-notes/66/facade-detail.md` section 10, a draft the user
-/// has not chosen), the fixture value the switch's tests stand in for Kit's entry.
-fn fixture_look() -> ClearGlassLook {
-    ClearGlassLook {
-        material: "SmoothPlastic".to_owned(),
-        colour: [169, 196, 204],
-        transparency: 0.85,
-        reflectance: 0.1,
+/// One step of the page's lattice.
+const LATTICE: f64 = 1.0 / MILLI as f64;
+/// Half: a half size.
+const HALF: f64 = 2.0;
+
+/// Where `points` reach along each of the solid `s`'s axes, from its centre: (least, most) per axis.
+fn reach(s: &Solid, points: &[Vec3]) -> [(f64, f64); 3] {
+    s.axes.map(|a| {
+        points
+            .iter()
+            .map(|p| (*p - s.centre).dot(a))
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), d| (lo.min(d), hi.max(d)))
+    })
+}
+
+/// The crate's rows of one table row: the crate boxes in its section (each spans the row's whole section, within a
+/// lattice step) that lie along it, if their spans cover it end to end without a gap. Each lies within its length too,
+/// unless the row is `mitred`, where a box may run on past an end into its mitre.
+fn tiles(row: &Solid, boxes: &[Vec<Vec3>], mitred: bool) -> Option<usize> {
+    let half = row.size.map(|x| x / HALF);
+    let section = |r: &[(f64, f64); 3]| {
+        (1..3).all(|k| (r[k].0 + half[k]).abs() <= LATTICE && (r[k].1 - half[k]).abs() <= LATTICE)
+    };
+    let along = |r: &[(f64, f64); 3]| {
+        let within = r[0].0 >= -half[0] - LATTICE && r[0].1 <= half[0] + LATTICE;
+        let meets = r[0].0 < half[0] && r[0].1 > -half[0];
+        if mitred { meets } else { within }
+    };
+    let inside: Vec<[(f64, f64); 3]> = boxes
+        .iter()
+        .map(|b| reach(row, b))
+        .filter(|r| section(r) && along(r))
+        .collect();
+    let mut spans: Vec<(f64, f64)> = inside.iter().map(|r| r[0]).collect();
+    spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut covered = -half[0];
+    for (lo, hi) in &spans {
+        if *lo > covered + LATTICE {
+            return None;
+        }
+        covered = covered.max(*hi);
+    }
+    (!inside.is_empty() && covered >= half[0] - LATTICE).then_some(inside.len())
+}
+
+/// The frame proof: with the switch on, every study row of the table (phase `fixed`), placed through
+/// `game::junction::frame`, is tiled by the crate's lowered boxes of its class's html lines, within a lattice step:
+/// one box a row, but for the mid ring and its line, whose chamfer faces the crate cuts in two at the chamfer sample,
+/// and whose sixteen corner wedges (the crate's mitres, two a face) the table leaves out. The table draws each ring's
+/// face at J's face's length; the crate's ring line box runs the face at its own depth (from +3.6), so it reaches past
+/// each end into its mitre. Every crate box tiles one table row. So a check of the junction's pieces against the study's (b7's section 8, redone in the package's test)
+/// runs against the crate's built ring rows, wedges included, never the table's 8 ring boxes.
+#[test]
+fn the_tables_study_rows_are_the_crates() {
+    let g = gust();
+    let t = table().unwrap();
+    let on = lowered(Switch::On);
+    let fixed: Vec<ClassId> = t
+        .classes
+        .iter()
+        .filter(|c| c.phase == Phase::Fixed)
+        .map(|c| c.id)
+        .collect();
+    assert_eq!(fixed, STUDY_SITES.map(|(id, _)| id), "the table's study classes");
+    for (id, lines) in STUDY_SITES {
+        let crate_rows: Vec<&PartRow> = on
+            .rows
+            .values()
+            .flatten()
+            .filter(|r| r.tag.builder == Builder::Gust && lines.contains(&r.tag.site))
+            .collect();
+        let (boxes, mitres): (Vec<&PartRow>, Vec<&PartRow>) = crate_rows.iter().partition(|r| r.shape == Shape::Box);
+        let boxes: Vec<Vec<Vec3>> = boxes.iter().map(|r| corners(r)).collect();
+        let rows: Vec<Solid> = t
+            .pieces
+            .iter()
+            .filter(|p| p.class == id)
+            .map(|p| frame::solid(&g.b.place, p))
+            .collect();
+        let cut = MITRED.contains(&id);
+        let mut tiled = 0;
+        for (i, row) in rows.iter().enumerate() {
+            let n = tiles(row, &boxes, cut).unwrap_or_else(|| panic!("{id} row {i}: the crate's boxes don't tile it"));
+            assert!(n == 1 || cut, "{id} row {i}: {n} crate boxes");
+            tiled += n;
+        }
+        assert_eq!(tiled, boxes.len(), "{id}: every crate box tiles a table row");
+        let wedges = if cut { rows.len() * MITRES_A_FACE } else { 0 };
+        assert_eq!(mitres.len(), wedges, "{id}: the crate's corner mitres");
+        assert!(
+            mitres.iter().all(|r| r.shape == Shape::Wedge),
+            "{id}: the mitres are wedges"
+        );
     }
 }
 
+/// The table's study classes the crate lowers as ring segments: each face's box with a mitre wedge at each end.
+const MITRED: [ClassId; 2] = [ClassId::FxRing, ClassId::FxRingLine];
+/// The mitres a ring face lowers with.
+const MITRES_A_FACE: usize = 2;
+
+/// On, GUST's ground level records no hollow warm prism (the glazing replaces it), and the junction storey keeps its
+/// reserved volume, the whole storey's; off, as today.
 #[test]
-fn the_clear_finish_awaits_the_users_look() {
-    let look = fixture_look();
-    let awaits = FacadeError::Junction(CLEAR_GLASS_AWAITS);
-    assert_eq!(clear_glass_look(Switch::Off, None).unwrap_err(), awaits);
-    assert_eq!(clear_glass_look(Switch::Off, Some(&look)).unwrap_err(), awaits);
-    assert_eq!(clear_glass_look(Switch::On, None).unwrap_err(), awaits);
-    assert_eq!(clear_glass_look(Switch::On, Some(&look)).unwrap(), look);
-    for material in SEE_THROUGH {
-        let glass = ClearGlassLook {
-            material: material.to_owned(),
-            ..fixture_look()
-        };
-        assert_eq!(
-            clear_glass_look(Switch::On, Some(&glass)).unwrap_err(),
-            FacadeError::Junction(CLEAR_GLASS_SEE_THROUGH)
-        );
-    }
-    let kit = Kit::load(&repo()).unwrap();
-    let in_kit = |key: &str| {
-        let FinishSource::Kit { table, entry } = FinishKey::parse(key).unwrap().source else {
-            panic!("{key} is a Kit key");
-        };
-        kit.value(&[table.as_str(), FINISH, entry.as_str()]).is_ok()
+fn on_the_ground_level_reads_no_hollow_prism() {
+    let g = gust();
+    let rule = storey();
+    let lobby = game_park_support::values().lobby;
+    let inputs = Inputs {
+        places: &places()[&TowerKey::Gust],
+        lobby: &lobby,
+        storey: &rule,
     };
-    assert!(in_kit(STEEL), "{STEEL} is Kit's");
-    assert!(!in_kit(CLEAR_GLASS), "Kit has no {CLEAR_GLASS} until the user's look");
+    let ground = |switch| layout_switched(&g.b.t, &g.b.bay, &g.b.place, &inputs, switch).unwrap();
+    let (off, on) = (ground(Switch::Off), ground(Switch::On));
+    let hollow = |c: &&StudyChange| matches!(c, StudyChange::Hollow { .. });
+    assert_eq!(off.changes.iter().filter(hollow).count(), 1, "off: the hollow prism");
+    assert_eq!(on.changes.iter().filter(hollow).count(), 0, "on: none");
+    let reserved = |gr: &Ground| gr.stops.iter().find(|s| s.floor == JUNCTION).cloned();
+    assert!(reserved(&on).is_some(), "on: the storey's reserved volume");
+    assert_eq!(reserved(&off), reserved(&on), "the same volume");
 }

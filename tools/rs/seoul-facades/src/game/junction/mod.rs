@@ -8,33 +8,49 @@
 //! - the lowering replaces the warm prism (`game::ground::check::is_junction_glow`) by [`GameObject::JunctionGlazing`]
 //!   and lowers no rows for it (`lower::lower_switched`);
 //! - [`junction`] makes the glazing's rows in GUST's junction element ([`JunctionInputs::element_of`] of the warm
-//!   prism's tag, as `game::planting` places its plants), set back against every row made before it, never moving
-//!   one; no row of the show's elements changes (the roof lip, html 841, and the chamfer lines stay as they are).
+//!   prism's tag, as `game::planting` places its plants), each part placed by its layer against every row made before
+//!   it (`game::layers::place`), never moving one; no row of the show's elements changes (the roof lip, html 841, and
+//!   the chamfer lines stay as they are).
 //!
-//! The package's classes, one submodule each, follow b7's near-view design (`docs/detail-notes/66/facade-detail.md`,
-//! once the user accepts it the spec): [`bays`] (the panes and their frame), [`kerb_head`] (the kerb at the slab and the
+//! **The spec** is b7's near-view design, which the user accepted (brief 66 answer 20;
+//! `docs/detail-notes/66/facade-detail.md`): its artifact's table, piece for piece. The shared surface the class
+//! packages build from:
+//!
+//! - [`table`]: the table (`data/junction_pieces.json`) parsed and checked, [`table::table`] giving
+//!   [`table::JunctionTable`]: every [`table::Piece`] and [`table::TableLight`], the finishes as drawn and `K`;
+//! - [`keys`]: its names: [`keys::ClassId`], [`keys::Phase`], [`keys::PieceShape`] and the element key
+//!   [`keys::JunctionKey`] (`study`, or `junction.<group>.<face>` as [`keys::Group`] and [`keys::Face`]);
+//! - [`classes`]: the class map, [`classes::ClassInfo`]: each class's finish, phase, `DetailLayer`, flags and shapes;
+//! - [`frame`]: J's frame to the plan through `lower::place` ([`frame::point`], [`frame::solid`]);
+//! - [`lights`]: the `kit:Soffit` light kind ([`lights::soffit`]);
+//! - [`finish`]: the panes' clear finish, `Kit.SeoulTowers.Finish.TowerClearGlass`, read from Kit.
+//!
+//! The classes, one submodule each: [`bays`] (the panes and their frame), [`kerb_head`] (the kerb at the slab and the
 //! head under the roof), [`posts`] (the posts' shoes and caps), [`braces`] (the braces' gussets and pins), [`ceiling`]
 //! (the court's ceiling) and [`doorways`] (the court's phase). Each places against [`Ctx::plate`], the building's plate,
 //! so it clears it by construction. None makes a part yet.
-//!
-//! The panes' finish is new and waits on the user's look: [`finish`].
 //!
 //! [`GameObject::JunctionGlazing`]: crate::lower::GameObject::JunctionGlazing
 
 pub mod bays;
 pub mod braces;
 pub mod ceiling;
+pub mod classes;
 pub mod doorways;
 pub mod finish;
+pub mod frame;
 pub mod kerb_head;
+pub mod keys;
+pub mod lights;
 pub mod posts;
+pub mod table;
 
 use seoul_core::finishes::FinishKey;
 
 use crate::game::ground::check::is_junction_glow;
+use crate::game::layers::{self, DetailLayer};
 use crate::game::{GameOut, GameRow, RowFlags};
 use crate::keep::Junction;
-use crate::lower::set_back::set_back_against;
 use crate::lower::solid::Solid;
 use crate::lower::{Coplanar, PartRow, Placed, Placement};
 use crate::names::ElementId;
@@ -105,6 +121,8 @@ pub struct JunctionPart {
     pub finish: FinishKey,
     /// Its source: the warm prism's tag.
     pub tag: PieceTag,
+    /// Its layer ([`classes::ClassInfo::layer`]).
+    pub layer: DetailLayer,
     /// Its flags.
     pub flags: RowFlags,
     /// The name a runtime reader looks for, or `None`.
@@ -133,14 +151,12 @@ pub fn junction(inputs: &JunctionInputs<'_>) -> Result<GameOut> {
     parts.extend(braces::parts(&ctx)?);
     parts.extend(ceiling::parts(&ctx)?);
     parts.extend(doorways::parts(&ctx)?);
-    // TODO(b7-64-detail): when `game::layers` (DetailLayer) lands on main, each class's parts take its layer (b7's
-    // FacadePane, FacadeFrame, FacadeKerb, FacadeTimber, FacadeNode, FacadeCove) and are placed by
-    // `layers::place`, as `game::detail_rows` places a detail package's, in place of the set-back below.
     rows(parts, inputs)
 }
 
-/// The parts as game rows in their elements, set back against the inputs' fixed rows and among themselves
-/// (`lower::set_back`), then checked against the part limits (`PartRow::of`). No parts give no elements.
+/// The parts as game rows in their elements, placed against the inputs' fixed rows and one another by their layers
+/// (`game::layers::place`, as `game::detail_rows` places a detail package's), then checked against the part limits
+/// (`PartRow::of`). No parts give no elements.
 fn rows(parts: Vec<JunctionPart>, inputs: &JunctionInputs<'_>) -> Result<GameOut> {
     let mut out = GameOut::default();
     if parts.is_empty() {
@@ -155,7 +171,8 @@ fn rows(parts: Vec<JunctionPart>, inputs: &JunctionInputs<'_>) -> Result<GameOut
             tag: p.tag,
         })
         .collect();
-    set_back_against(&mut placed, inputs.fixed, inputs.coplanar)?;
+    let layers: Vec<DetailLayer> = parts.iter().map(|p| p.layer).collect();
+    layers::place(&mut placed, &layers, inputs.fixed, inputs.coplanar)?;
     for (stepped, part) in placed.iter().zip(&parts) {
         out.rows.entry(stepped.element).or_default().push(GameRow {
             part: PartRow::of(&stepped.solid, &stepped.finish, stepped.tag)?,
