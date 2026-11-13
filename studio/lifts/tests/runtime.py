@@ -4,10 +4,11 @@ service lift's round trip, an NPC rider's ticket on it, the riders standing in t
 player's arrival waiting for their client's Loaded). Bundles build_mock_test.py's sources (its bundle() owns
 the list) with the test and the sources of studio/lifts/Lifts.luau and the modules it requires (LiftGeometry,
 LiftBodies, LiftHolds, LiftConfig, LiftBuild, LiftParts, ServiceBuild, Dispatch, LiftRules, LiftTypes, LiftTowers,
-LiftFrame, LiftBanks, SeoulBanks, LiftTowerRows, LiftFields),
+LiftFrame, LiftBanks, SeoulBanks, LiftTowerRows, LiftFields, and its runtime's parts LiftState, LiftCars, LiftLoop,
+LiftArrive and LiftDepart),
 ServiceLift.luau and of the client's
 LiftClient.client.luau and its parts (LiftGui, LiftNames, Rumble, LiftRead, LiftWorld, LiftDoors, LiftDisplays, LiftHud,
-LiftRide, LiftPrompts, LiftLoad, and DalbitShared's Scope; Limiter and SayOnce for Lifts), runs the chunk with luau and exits with its
+LiftRide, LiftPrompts, LiftLoad, and DalbitShared's Scope; Limiter and SayOnce for LiftState), runs the chunk with luau and exits with its
 status. The harness runs after PROLOGUE, which stands LiftGui and LiftNames where Rojo puts them in the place
 (ReplicatedStorage.DalbitLifts: the server's modules require both) before Lifts loads. Run from the repo root (a few
 seconds):
@@ -65,7 +66,7 @@ def main(harness_file="runtime.luau"):
     paths = {name: "studio/lifts/" + name + ".luau"
              for name in ("Lifts", "LiftGeometry", "LiftBodies", "LiftHolds", "LiftConfig", "LiftBuild", "LiftParts", "ServiceBuild", "Dispatch",
                          "ServiceLift", "LiftRules", "LiftTypes", "LiftTowers", "LiftFrame", "LiftBanks", "SeoulBanks",
-                         "LiftTowerRows", "LiftFields")}
+                         "LiftTowerRows", "LiftFields", "LiftState", "LiftCars", "LiftLoop", "LiftArrive", "LiftDepart")}
     paths.update({name: "studio/lifts/client/" + name + ".luau"
                   for name in ("LiftGui", "LiftNames", "Rumble", "LiftRead", "LiftWorld", "LiftDoors", "LiftDisplays",
                                "LiftHud", "LiftHudLayout", "LiftRide", "LiftPrompts", "LiftLoad")})
