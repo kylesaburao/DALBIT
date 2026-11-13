@@ -239,20 +239,26 @@ impl Machine<'_> {
         if !trace.replayed.insert(id) {
             return;
         }
-        let Some(effects) = self.effects.get(id).cloned() else {
+        // Only this trace's own effects change while it runs, so another trace's are lent out and put back unchanged.
+        let own = trace.id() == Some(id);
+        let Some(slot) = self.effects.get_mut(id) else {
             return;
         };
-        for t in effects.tables {
-            self.taint_deep(t, trace);
+        let effects = if own { slot.clone() } else { std::mem::take(slot) };
+        for t in &effects.tables {
+            self.taint_deep(*t, trace);
         }
-        for h in effects.may_be {
-            self.reach(h, trace);
+        for h in &effects.may_be {
+            self.reach(*h, trace);
         }
-        for (t, key) in effects.keys {
-            self.taint_field(t, key, trace);
+        for (t, key) in &effects.keys {
+            self.taint_field(*t, key.clone(), trace);
         }
-        for b in effects.binds {
-            self.taint_bind(b, trace);
+        for b in &effects.binds {
+            self.taint_bind(*b, trace);
+        }
+        if !own {
+            self.effects[id] = effects;
         }
     }
 
