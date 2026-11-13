@@ -182,7 +182,7 @@ fn snippet_prints_the_pages() {
         Path::new("2"),
     ]);
     assert_eq!(code, Some(0));
-    assert!(out.starts_with("-- page 2 of 2 "), "{out}");
+    assert!(out.starts_with("-- page 2 "), "{out}");
     assert!(out.contains("local ROOTS = { \"A\", \"B.C\" }"), "{out}");
     assert!(out.contains("local FROM, COUNT = 3, 2"), "{out}");
     assert_eq!(
@@ -195,6 +195,7 @@ fn snippet_prints_the_pages() {
             Path::new("2")
         ])
         .0,
-        Some(3)
+        Some(0),
+        "a page past the disk's last is the place's, which may hold more"
     );
 }

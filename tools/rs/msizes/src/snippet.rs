@@ -71,14 +71,17 @@ end
 "##;
 
 /// The paged mode's rows are `<full name><TAB><class><TAB><size>` under a `# <total> rows` line (the place TSV of
-/// [`crate::tsv::parse_place_files`]).
+/// [`crate::tsv::parse_place_files`]) and a `# page P of M (<total> place rows)` line, where M is the place's own
+/// page count: the place holds rows the disk doesn't map, so the disk's count can fall short of it.
 const PAGE_TAIL: &str = r##"local FROM, COUNT = {from}, {count}
 local rows = {}
 for _, s in scripts do
 	table.insert(rows, s:GetFullName() .. "\t" .. s.ClassName .. "\t" .. #s.Source)
 end
 table.sort(rows)
-return "# " .. #rows .. " rows\n" .. table.concat(rows, "\n", FROM, math.min(#rows, FROM + COUNT - 1))
+local pages = math.max(1, math.ceil(#rows / COUNT))
+return "# " .. #rows .. " rows\n# page " .. math.ceil(FROM / COUNT) .. " of " .. pages .. " (" .. #rows .. " place rows)\n"
+	.. table.concat(rows, "\n", FROM, math.min(#rows, FROM + COUNT - 1))
 "##;
 
 /// The folder mode: the paged mode's rows, for the scripts whose parent's full name is in `FOLDERS`.
@@ -145,20 +148,19 @@ fn assemble(header: &str, table: &DiskTable, tail: &str) -> String {
         .replace(MODULUS_FIELD, &(1u64 << u32::BITS).to_string())
 }
 
-/// The snippet for page `page` (from 1) of `table`'s scripts at `page_size` rows each. Its first line is a comment
-/// with the page count, which counts the disk TSV's rows: the place may hold more.
-pub fn render(table: &DiskTable, page: usize, page_size: usize) -> Result<String, Error> {
-    let pages = page_count(table.rows.len(), page_size);
-    if page < FIRST_PAGE || page > pages {
-        return Err(Error::Page { page, pages });
-    }
+/// The snippet for page `page` (from 1) at `page_size` rows each. Its first line says to read the place's page count
+/// from the result's second line: pages 1 to that count make the whole place, which may exceed the disk's rows.
+pub fn render(table: &DiskTable, page: usize, page_size: usize) -> String {
     let header = format!(
-        "-- page {page} of {pages} ({page_size} rows per page, {} disk rows): run every page, save them one after another",
+        "-- page {page} ({page_size} rows per page, {} disk rows): the result's second line gives the place's page count; run every page up to it, save them one after another",
         table.rows.len()
     );
-    Ok(assemble(&header, table, PAGE_TAIL)
-        .replace(FROM_FIELD, &((page - FIRST_PAGE) * page_size + 1).to_string())
-        .replace(COUNT_FIELD, &page_size.to_string()))
+    assemble(&header, table, PAGE_TAIL)
+        .replace(
+            FROM_FIELD,
+            &((page.max(FIRST_PAGE) - FIRST_PAGE) * page_size + 1).to_string(),
+        )
+        .replace(COUNT_FIELD, &page_size.to_string())
 }
 
 /// The digest snippet: one line per folder (see [`FNV_OFFSET`]), short enough to paste by hand.
@@ -217,7 +219,7 @@ mod tests {
 
     #[test]
     fn roots_come_from_the_table() {
-        let text = render(&table(3), 1, DEFAULT_PAGE_SIZE).unwrap();
+        let text = render(&table(3), 1, DEFAULT_PAGE_SIZE);
         let expected: Vec<String> = (1..=13).map(|n| format!("\"Root{n}\"")).collect();
         assert!(
             text.contains(&format!("local ROOTS = {{ {} }}", expected.join(", "))),
@@ -232,19 +234,12 @@ mod tests {
         assert_eq!(page_count(400, 400), 1);
         assert_eq!(page_count(401, 400), 2);
         assert_eq!(page_count(1330, 400), 4);
-        let text = render(&table(401), 2, 400).unwrap();
-        assert!(text.starts_with("-- page 2 of 2 "), "{text}");
+        let text = render(&table(401), 2, 400);
+        assert!(text.starts_with("-- page 2 "), "{text}");
         assert!(text.contains("local FROM, COUNT = 401, 400"));
-        assert!(
-            render(&table(400), 1, 400)
-                .unwrap()
-                .contains("local FROM, COUNT = 1, 400")
-        );
-        assert!(render(&table(400), 2, 400).is_err());
-        assert!(render(&table(400), 0, 400).is_err());
-        assert_eq!(
-            render(&table(400), 3, 400).unwrap_err().to_string(),
-            "page 3 is past the last page, 1"
-        );
+        assert!(render(&table(400), 1, 400).contains("local FROM, COUNT = 1, 400"));
+        // The place may hold more than the disk: a page past the disk's last still renders.
+        assert!(render(&table(400), 5, 400).contains("local FROM, COUNT = 1601, 400"));
+        assert!(text.contains("# page \" .. math.ceil(FROM / COUNT) .. \" of \" .. pages"));
     }
 }
