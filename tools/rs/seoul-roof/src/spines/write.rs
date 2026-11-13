@@ -1,31 +1,22 @@
 //! Writing a spine's rows (`_write_spine`, `_Out`): one element's [`ElementWriter`] with its models by name, each
 //! part's Meta row (`house.roof.spine.<T>.<bay:03>`, the spines' group and placement, the piece's component) and the
-//! rows each piece wrote; and the `structure` keep-outs of the rows as written (design section 4: the members' real
-//! solids, grown by `MEMBER_DEPTH`).
+//! rows each piece wrote.
 
 use std::collections::BTreeMap;
 
 use geom::Vec3;
 use graph::NodeId;
-use keepout::{Clearance, KeepOut};
 use seoul_core::consts::roof_dims::RoofDims;
 use seoul_core::rows::names::FINISH_PALETTE;
 use seoul_core::rows::{ElementWriter, PartSpec, Ref, Shape, Stream};
 use seoul_core::{ElementId, ElementRows};
 use serde::{Deserialize, Serialize};
 
-use crate::names::keepout::{STRUCTURE, class};
 use crate::names::rows::GROUP;
-use crate::peers::rows::solid_of;
 use crate::spines::consts::PLACEMENT;
 use crate::spines::error::Result;
 use crate::spines::pieces::{STEEL_FLAGS, Stuff, TRIM_FLAGS};
 use crate::spines::solids::PartSolid;
-
-/// `MEMBER_DEPTH` (`studio/context/seoul_roof_deck_base.py:83`): the `structure` keep-out's clearance.
-pub const MEMBER_DEPTH: f64 = 0.0;
-/// The clearance's name (the keep-out table's).
-pub const MEMBER_DEPTH_NAME: &str = "MEMBER_DEPTH";
 
 /// The rows one piece wrote: its bay (0 the spring end), its component and its parts' local indices.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -145,21 +136,4 @@ impl Out {
     pub fn finish(self) -> (ElementRows, Vec<PieceRows>) {
         (self.w.finish(), self.pieces)
     }
-}
-
-/// The `structure` keep-outs of `rows` as written, one a part, owned by `owner`.
-pub fn structure_keep_outs(owner: &NodeId, rows: &ElementRows) -> std::result::Result<Vec<KeepOut>, crate::RoofError> {
-    let class = class(STRUCTURE)?;
-    let clearance = Clearance::new(MEMBER_DEPTH_NAME, MEMBER_DEPTH)?;
-    rows.parts
-        .iter()
-        .map(|p| {
-            Ok(KeepOut::inflated(
-                owner.clone(),
-                class.clone(),
-                &solid_of(p)?,
-                clearance.clone(),
-            )?)
-        })
-        .collect()
 }

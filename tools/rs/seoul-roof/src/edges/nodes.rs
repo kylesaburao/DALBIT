@@ -2,7 +2,6 @@
 //! and its parts reserved) and its node.
 
 use graph::{BuildError, BuildInputs, Node, NodeId, SourceId};
-use keepout::{Clearance, KeepOut};
 use seoul_core::consts::wall::{SHOE_END_REACH_ALONG, SHOE_REACH_ALONG, pier_bearings};
 use seoul_core::facts::shell::ShellData;
 use seoul_core::facts::tower_key::TowerKey;
@@ -23,11 +22,10 @@ use crate::edges::{arrival, checks, frames, lights, lineband, mouth, tower};
 use crate::element::ElementOut;
 use crate::error::RoofError;
 use crate::names::ids::{self, MAIN};
-use crate::names::keepout::{self as keepout_names, MEMBER_DEPTH, STRUCTURE};
+use crate::names::keepout::structure_keep_outs;
 use crate::names::kinds::{ARRIVAL, END_FRAMES, Layer, MOUTH, SPINE_CURVE, SPINE_LIGHTS, TOWER_EDGE};
 use crate::names::rows::source;
 use crate::node::{BuildResult, Inputs, NodeCtx, element_node};
-use crate::peers::rows::solid_of;
 use crate::primaries::{shell_id, tower_kind_id};
 
 /// `roof.end_frames.main`.
@@ -108,19 +106,11 @@ fn writer(kind: &str, key: &str) -> Result<ElementWriter, RoofError> {
 
 /// The output: the rows, each part reserved as `structure` when `reserve`, and the facts.
 fn out<F>(owner: &NodeId, rows: ElementRows, reserve: bool, facts: F) -> BuildResult<F> {
-    let mut keep_outs = Vec::new();
-    if reserve {
-        let class = keepout_names::class(STRUCTURE)?;
-        let row =
-            keepout_names::row(STRUCTURE).ok_or_else(|| RoofError::Name(format!("no keep-out class {STRUCTURE}")))?;
-        let name = row.clearance;
-        let clearance = Clearance::new(name, MEMBER_DEPTH).map_err(RoofError::from)?;
-        for part in &rows.parts {
-            let solid = solid_of(part).map_err(RoofError::from)?;
-            let k = KeepOut::inflated(owner.clone(), class.clone(), &solid, clearance.clone());
-            keep_outs.push(k.map_err(RoofError::from)?);
-        }
-    }
+    let keep_outs = if reserve {
+        structure_keep_outs(owner, &rows)?
+    } else {
+        Vec::new()
+    };
     Ok(ElementOut {
         rows,
         keep_outs,
