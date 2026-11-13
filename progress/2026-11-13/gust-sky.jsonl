@@ -3,3 +3,4 @@
 {"id":"gust-sky:7","writer":"gust-sky","seq":7,"t":"2026-11-13T17:50:16.999Z","task":"gust-sky:brief66-f6fix","kind":"start","owner":"gust-sky","title":"F6: lift loop at the north gate line and court-wide catch","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":8895}
 {"id":"gust-sky:8","writer":"gust-sky","seq":8,"t":"2026-11-13T18:13:42.071Z","task":"gust-sky:brief66-f6fix","kind":"done","result":"pass","sha":"4bd76dafd"}
 {"id":"gust-sky:9","writer":"gust-sky","seq":9,"t":"2026-11-13T21:31:20.154Z","task":"gust-sky:updraft-kind","kind":"start","owner":"gust-sky","title":"updraft: clear UpdraftKind when a gust's carry ends","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":35880}
+{"id":"gust-sky:10","writer":"gust-sky","seq":10,"t":"2026-11-13T21:32:08.496Z","task":"gust-sky:updraft-kind","kind":"step","stage":"suites","n":1,"total":2}
