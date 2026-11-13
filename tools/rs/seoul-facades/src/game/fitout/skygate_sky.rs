@@ -1,7 +1,8 @@
 //! The fit-out of SKY GATE's sky floors: the park's SkyFloor, the legs' park doors and the six leg terraces
-//! (`docs/detail-notes/64/fitout/skygate-sky/plan.md`): one package of [`super`], in this file and its folder. It
-//! makes no row yet: the tea kiosk ([`kiosk`]) is built and tested here, and joins [`PACKAGE`]'s build once the
-//! package's own Kit values reach it through the fit-out registry (b6's).
+//! (`docs/detail-notes/64/fitout/skygate-sky/plan.md`): one package of [`super`], in this file and its folder. Its
+//! build is the tea kiosk ([`kiosk`]), from the package's own Kit values the fit-out registry passes it, made only when
+//! the run has the park's plan ([`FitoutInputs::park`], given with the switch `page::park_plan::PARK_RUNTIME` on), and
+//! checked against that plan's POST (in the kiosk) and PICKUP (outside it); without the plan the package makes no row.
 //!
 //! It also fills the SKY GATE park's runtime page (`page::park_plan`, brief 67): [`park_plan`] (pure) and
 //! [`park_plan_at`] (loading its inputs under the repo's root), both made before the `towers` run from the study,
@@ -27,6 +28,7 @@ use crate::game::GameOut;
 use crate::game::park::park_boxes;
 use crate::lower::LowerError;
 use crate::names::{Builder, Helper};
+use crate::page::park_plan::ParkPlan;
 use crate::study::PieceTag;
 use kiosk::values::KioskValues;
 use layout::{KIOSK_ELEMENT, KIOSK_SITE, zone};
@@ -60,15 +62,37 @@ fn read_values(kit: &kit::Kit) -> std::result::Result<(PackageValues, cache::Fin
     KioskValues::read(kit).map(|(v, print)| (PackageValues::SkyGateSky(v), print))
 }
 
-/// The package's rows, lights and signs by element: the tea kiosk.
+/// Why the kiosk and the park's plan disagree: the plan's attendant isn't at the kiosk.
+const NO_ATTENDANT: &str = "the park plan's POST stands outside the tea kiosk or its PICKUP inside it";
+
+/// The package's rows, lights and signs by element: the tea kiosk with the park's plan, else nothing.
 fn build(inputs: &FitoutInputs<'_>) -> Result<GameOut> {
-    match inputs.values {
-        Some(PackageValues::SkyGateSky(v)) => kiosk_out(inputs, v),
-        None => Err(LowerError::Unmapped {
+    let Some(park) = inputs.park else {
+        return Ok(GameOut::default());
+    };
+    let Some(PackageValues::SkyGateSky(v)) = inputs.values else {
+        return Err(LowerError::Unmapped {
             tag: kiosk_source(),
             why: NO_VALUES,
         }
-        .into()),
+        .into());
+    };
+    attendant_at_kiosk(park)?;
+    kiosk_out(inputs, v)
+}
+
+/// Checks the park's plan against the kiosk: its POST inside the kiosk's footprint, its PICKUP outside.
+fn attendant_at_kiosk(park: &ParkPlan) -> Result<()> {
+    let fp = kiosk::footprint();
+    let (post, pickup) = (&park.post.at, &park.pickup);
+    if site::contains(&fp, post.x, post.y) && !site::contains(&fp, pickup.x, pickup.y) {
+        Ok(())
+    } else {
+        Err(LowerError::Unmapped {
+            tag: kiosk_source(),
+            why: NO_ATTENDANT,
+        }
+        .into())
     }
 }
 

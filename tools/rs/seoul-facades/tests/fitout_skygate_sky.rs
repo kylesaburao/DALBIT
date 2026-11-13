@@ -20,6 +20,11 @@
 //! - **kiosk:** every part inside its plan footprint, the footprint clear of plan section 4's routes, the post inside
 //!   it and the pickup outside on the paving; its counts (printed), two Seats and its three lights. Catches a kiosk
 //!   moved, turned or grown into a route.
+//! - **the park plan's two states:** with the park's plan (`FitoutInputs::park`, which the run has with the switch
+//!   `page::park_plan::PARK_RUNTIME` on) the package's build through the registry is the kiosk; without it the build
+//!   is empty, not an error; a plan whose POST is off the kiosk fails the build. Each test sets the
+//!   state it expects, not the const. Catches a kiosk built without the park's plan, the off state failing the run, or
+//!   a kiosk built away from the plan's attendant.
 //! - **page:** the real plan writes a page that reads back as the plan's own value. Catches a value the writer
 //!   can't take.
 //!
@@ -35,6 +40,7 @@ use kit::Kit;
 use luaupage::parse_page;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::FinishKey;
+use seoul_facades::game::GameOut;
 use seoul_facades::game::elements::Slot;
 use seoul_facades::game::fitout::pieces::PieceValues;
 use seoul_facades::game::fitout::skygate_sky::kiosk::values::KioskValues;
@@ -442,11 +448,24 @@ fn the_kiosk_sits_in_its_plan_rect_clear_of_the_routes() {
         walks: &[],
         pieces: &pieces,
         values: None,
+        park: Some(&w.plan),
     };
     let out = kiosk_out(&inputs, &v).unwrap();
-    // Through the registry: the run's reader gives the package its values, and its build is the kiosk.
+    // Through the registry, with the park's plan: the run's reader gives the package its values, and its build is
+    // the kiosk.
     let all = read_values(&w.kit).unwrap();
     assert_eq!(fitout(&inputs, &all).unwrap(), out, "the package's build is the kiosk");
+    let mut moved = w.plan.clone();
+    moved.post.at.x = moved.pickup.x;
+    moved.post.at.y = moved.pickup.y;
+    let off_post = FitoutInputs {
+        park: Some(&moved),
+        ..inputs
+    };
+    assert!(
+        fitout(&off_post, &all).is_err(),
+        "a plan's POST off the kiosk fails the build"
+    );
     assert_eq!(
         all.prints[&TowerKey::SkyGate].len(),
         1,
@@ -512,6 +531,28 @@ fn the_kiosk_sits_in_its_plan_rect_clear_of_the_routes() {
     assert_eq!(kinds.iter().filter(|k| k.ends_with(LIGHT_CANOPY)).count(), 1);
     assert_eq!(lights.len(), 3);
     println!("the kiosk: {} parts, {} lights, 2 Seats", rows.len(), lights.len());
+}
+
+#[test]
+fn without_the_park_plan_the_package_builds_nothing() {
+    let w = world();
+    let (pieces, _) = PieceValues::read(&w.kit).unwrap();
+    let inputs = FitoutInputs {
+        t: &w.site.tower,
+        place: &w.place,
+        stops: &[],
+        walks: &[],
+        pieces: &pieces,
+        values: None,
+        park: None,
+    };
+    // Through the registry, without the park's plan: the package has its values and builds no row, light or sign.
+    let all = read_values(&w.kit).unwrap();
+    assert_eq!(
+        fitout(&inputs, &all).unwrap(),
+        GameOut::default(),
+        "no kiosk without the park's plan"
+    );
 }
 
 #[test]
