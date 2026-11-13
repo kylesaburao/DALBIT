@@ -1,7 +1,7 @@
 --!strict
 -- The house prompt look's rules (HousePrompts.client, docs/detail-notes/36/hud-components.md "The house prompt look";
 -- brief 36 answer 15, the HUD spec's panel 16 and design-system 5.9): pure Luau on plain values, no Roblox API, driven
--- by the offline tests (studio/player/tests/house_prompts.luau).
+-- by the offline tests (studio/player/tests/house_prompts.luau). It requires only a pure module (EdgeSlot).
 -- Which prompts the house look takes: one found in Roblox's default style without HudNames.Attr.PromptOff true and
 -- without a house mark (HudNames.Attr.PromptHouse) is restyled (Style Custom) and marked Mark.Adopted on the prompt;
 -- one already Custom when found (its maker draws it, or hides it on purpose), one with PromptOff true and one marked
@@ -39,11 +39,23 @@
 --                                    key cap, which stands concentric in the round end; `padX` (PillLargePaddingX)
 --                                    before a word (the touch word), as the words stand from the right end (brief 68
 --                                    item 74)
---   HousePromptRules.size(parts: Parts) -> (w, h): the pill's px size at the HUD scale, from its parts' unscaled px
+--   HousePromptRules.size(parts: Parts) -> (w, h): the pill's px size at its scale, from its parts' unscaled px
 --                                    sizes: `padLeft` (HousePromptRules.padLeft's) in on the left, `gap` (RowGap) on
 --                                    the top and bottom and `padRight` (PillLargePaddingX) on the right round a row of
 --                                    the cap, `gap`, then a column of the action over the sub-line `unit` apart (no
---                                    sub-line when its size is nil); both sides times `scale`, rounded up to whole px
+--                                    sub-line when its size is nil), at least `minH` tall (the row's floor, fit's);
+--                                    both sides times `scale`, rounded up to whole px
+--   HousePromptRules.phone(w, h, touch, shortSide) -> boolean: whether a screen `w` by `h` px is a phone: touch first,
+--                                    and its short side `shortSide` px or less (EdgeSlot.phone); a small window with a
+--                                    mouse is not one
+--   HousePromptRules.fit(w, h, touch, hud, smallest, D: Fit) -> (scale, minH): the pill's scale and its row's floor
+--                                    in unscaled px on a screen `w` by `h` px whose HUD scale is `hud`
+--                                    (SettingsRules.scale; `smallest`: the pill's smallest text size, px at
+--                                    ReferenceHeight). Off a phone `hud` and no floor. On a phone (phone, at
+--                                    D.PhoneShortSide) the scale is at least D.LabelTextSize / `smallest`, so every
+--                                    text is at least the house's D.LabelTextSize device px, and the floor is
+--                                    D.TargetHeight device px at that scale (rounded up to whole unscaled px), so the
+--                                    press target is at least the house's D.TargetHeight tall
 --   HousePromptRules.settled(w, h) -> boolean: whether a measured size is laid out (both sides above 0); a 0 read
 --                                    (a new billboard before its first layout) is not
 --   HousePromptRules.endsHold(same, heldMouse, endedMouse) -> boolean: whether an input ending anywhere on the screen
@@ -51,9 +63,11 @@
 --                                    primary mouse button when the hold began with it (both `heldMouse` and
 --                                    `endedMouse`), as HudInputs' drag ends
 -- Types: Input, Parent, Reason, Parts ({ capW, capH, actionW, actionH, subW?, subH?, padLeft, gap, padRight, unit,
--- scale }).
+-- minH, scale }), Fit (Kit.Display's values fit reads).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HousePromptRules. Mirror of studio/player/client/HousePromptRules.luau
 -- in the project folder.
+
+local EdgeSlot = require("./EdgeSlot")
 
 export type Input = "Keyboard" | "Gamepad" | "Touch"
 export type Parent = "Attachment" | "BasePart" | "Model" | "Other"
@@ -70,7 +84,14 @@ export type Parts = {
 	gap: number,
 	padRight: number,
 	unit: number,
+	minH: number, -- the row's floor (fit's): 0 for none
 	scale: number,
+}
+-- Kit.Display's values fit reads: the phone's short side and the house's text and target minimums
+export type Fit = {
+	PhoneShortSide: number,
+	LabelTextSize: number,
+	TargetHeight: number,
 }
 
 local Input: { Keyboard: Input, Gamepad: Input, Touch: Input } = table.freeze({
@@ -172,8 +193,27 @@ function HousePromptRules.size(parts: Parts): (number, number)
 		columnH += parts.unit + parts.subH
 	end
 	local w = parts.padLeft + parts.capW + parts.gap + columnW + parts.padRight
-	local h = parts.gap + math.max(parts.capH, columnH) + parts.gap
+	local h = math.max(parts.gap + math.max(parts.capH, columnH) + parts.gap, parts.minH)
 	return math.ceil(w * parts.scale), math.ceil(h * parts.scale)
+end
+
+function HousePromptRules.phone(w: number, h: number, touch: boolean, shortSide: number): boolean
+	return touch and EdgeSlot.phone(w, h, shortSide)
+end
+
+function HousePromptRules.fit(
+	w: number,
+	h: number,
+	touch: boolean,
+	hud: number,
+	smallest: number,
+	D: Fit
+): (number, number)
+	if not HousePromptRules.phone(w, h, touch, D.PhoneShortSide) then
+		return hud, 0
+	end
+	local scale = math.max(hud, D.LabelTextSize / smallest)
+	return scale, math.ceil(D.TargetHeight / scale)
 end
 
 function HousePromptRules.settled(w: number, h: number): boolean
