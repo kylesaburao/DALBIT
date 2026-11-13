@@ -110,10 +110,16 @@ const fn sig(tower: TowerKey) -> &'static str {
 /// The finish of material `mat` on `tower`: `K:SeoulTowers.<entry>` ([`entry_of`]).
 #[must_use]
 pub fn finish(mat: Mat, tower: TowerKey) -> FinishKey {
+    entry_finish(entry_of(mat, tower))
+}
+
+/// The finish of the `Kit.SeoulTowers.Finish` entry `entry`: `K:SeoulTowers.<entry>`.
+#[must_use]
+pub fn entry_finish(entry: &str) -> FinishKey {
     FinishKey {
         source: FinishSource::Kit {
             table: TOWERS_TABLE.to_owned(),
-            entry: entry_of(mat, tower).to_owned(),
+            entry: entry.to_owned(),
         },
         tone: None,
     }
