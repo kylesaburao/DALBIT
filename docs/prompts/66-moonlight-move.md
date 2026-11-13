@@ -282,6 +282,10 @@ dir1, which works under the main director dir-1 (the user: "The other director i
   table; the cause, place_ranked reading round parts as boxes, needs a turn of its own): "Patch now, cause later". The
   patch ships in the hall's next pass with b6's one change; the cause fix (round parts tested as discs and balls) is
   b6's next pass, with its own turn diff, and restores the design heights.
+- 21.41 **The floating shrub** (the user, 2026-11-13, shown b6's finding: garden_fit-2-3-5's understorey shrub row 19101
+  shares the slab with a 3 x 3 column's foot, so place_ranked stepped its foot 0.28): "Seat plants on the floor". b6's
+  next pass declares the floor tops as seats for garden_fit (place_seated, as the junction and hall do); the column stays
+  inside the shrub. It changes the Towers page, so it rides a MOONLIGHT turn.
 - 21.31 **Rain on J's glass** (sky-rain's TestPlace2 measure: GUST's storeys overhang J's facade 70 to 90 studs, so the
   vertical rule leaves J's glass dry against 21.15): "Slant with the wind": wet glass tests a ray slanted with the
   wind's lean, so glass under an overhang facing the weather gets drops; falling rain stays vertical, decided at build
