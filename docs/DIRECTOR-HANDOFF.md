@@ -6,7 +6,11 @@
 auto-pull (`places.sh serve 34872 34873 34874 34875`) and the user connected all four places. Checkouts: TestPlace2 3b1cf3d08, TestPlace 437c09ff6, TestPlace3 cdfaaee59.
 **Post-move pass running** (brief 66 answer 25, the user: "Start the fix list"): fresh builders gust-sky (NPC walks,
 then the Lifts/Streets splits), g2 (HallPulse, the food/work errors, grill pieces, item 194.2), b5 (kit loop case), b6
-(set_back; "ridge rolls" unrecorded, b6 to identify). The Builders line below is historical.
+(set_back; "ridge rolls" unrecorded, b6 to identify), skygate-sky (brief 67 resumed, the user: "Start brief 67 now";
+offline, fixes the readers of gust-sky's held 0cdc4e917 first). **Two directors (2026-11-13):** this session is the main
+director (Rojo, checkouts, MOONLIGHT turns, the handoff, ROADMAP); dir1 (uds:/tmp/cc-socks/5287.sock) runs gust-hall
+(interior hall and park) and gust-room (MOONLIGHT's walls as a room), brief 66 answer 21, design first; it asks here
+for any place slot and relays seoul-facades changes to b6 through here. The Builders line below is historical.
 
 **DO NOT DISCONNECT ROJO** (the user, 2026-11-12): no `places.sh stop`, no serve restart, no checkout move that needs
 one, no landing where a folder vanishes (folder check from the merge base prints nothing); nothing asks for a reconnect.
@@ -15,7 +19,7 @@ one, no landing where a folder vanishes (folder check from the merge base prints
 swap"). Turn 3 carries: gust-sky's building on the move's frame plus the G arrival (spawn, elevator hall, landing in an
 otherwise empty ground hall), b6's step 4 (GUST's lifts out, house hall shell), b7's accepted J facade (spec on main
 ab0e278c6, 2,475 parts, TowerClearGlass), Kit.Lifts.Closed = { Kit.Lifts.GARDEN } (the garden stop on 181, answer "Floors don't wait"). PAUSED: the interior hall and park (answer
-21), MOONLIGHT walls as a room (2nd pass), gust-lobby's fit-out, brief 67 (Sky Garden). Step 3 = TestPlace2 test build +
+21), MOONLIGHT walls as a room (2nd pass), gust-lobby's fit-out, brief 67 (Sky Garden; resumed 2026-11-13). Step 3 = TestPlace2 test build +
 Play, no captures (answer 19). Wind down outside the priority; half the stopped capacity assists it. **Usage cut** until
 11pm except the move. **Replace a builder at 400k subagent_tokens without waiting** (director skill, cdd2cae1a).
 Model rule (.claude/agents/builder.md): builders and implementers Opus, simple or mechanical code changes Sonnet implementers, Fable design only, Sonnet playtests/reads/judges. Cap 750,000.
