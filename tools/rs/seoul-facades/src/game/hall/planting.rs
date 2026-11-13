@@ -1,7 +1,6 @@
 //! The hall's planting (`docs/detail-notes/66/hall-park.md` section 7): each placement of the table (`HALL.plants`:
 //! kind, element, foot, height `h` and spread `r`) built through the crate's constructor its kind's row names
-//! (`plantKinds[kind].as`), scaled from the placement, with the parts that row counts. The page draws the plants as
-//! stand-ins; their place, height and spread are the spec, not the stand-ins' layout. Which kinds are built is
+//! (`plantKinds[kind].as`), scaled from the placement, with the parts that row counts. Which kinds are built is
 //! [`super::status::plant_status`]'s.
 //!
 //! A placement is read as its plant's mass: round across the ground, `r` its radius there, standing on its foot and
@@ -16,18 +15,23 @@
 //!   placement's and whose top is at `h`, with `garden_fit`'s soil ring and one understorey shrub of the canopy's green,
 //!   turned round the trunk by a turn drawn from the placement's row ([`SHRUB_SEED`] plus the row), so the build is
 //!   the same each run.
+//! - **Pine**, **Maple** (a maple or a low maple) and **Bamboo**: the page's own drawing of the kind, ported part for
+//!   part ([`super::plants`]): its trunk or culms and its crowns as `planting`'s pads, clumps and crowns, with their
+//!   branches, twigs, leader and node rings.
 //!
-//! Finishes are the kind's row's entries (`plantKinds[kind].finish`) in its order: a tree's wood then its green, a
-//! rock's stone then its moss, any other kind's one. What collides is the row's `collide`: every part, none, or a
-//! tree's trunk. Every part casts a shadow, as `planting`'s do. Layers are `garden_fit`'s for the same parts: a
-//! flowering shrub [`DetailLayer::Bloom`], a green one [`DetailLayer::Shrub`], a tree's and a rock's pieces, soil and
-//! moss [`DetailLayer::Planting`].
+//! Finishes are the kind's row's entries (`plantKinds[kind].finish`) in its order: a tree's, a pine's or a maple's wood
+//! then its green, a rock's stone then its moss, any other kind's one. What collides is the row's `collide`: every
+//! part, none, a tree's trunk or a clump's culms. Every part casts a shadow, as `planting`'s do. Layers are
+//! `garden_fit`'s for the same parts: a flowering shrub [`DetailLayer::Bloom`], a green one [`DetailLayer::Shrub`], a
+//! tree's, a rock's and the drawn kinds' pieces, soil and moss [`DetailLayer::Planting`] (a node ring too: the hall's
+//! ranking has no `NodeRing`).
 
 use std::f64::consts::TAU;
 
 use geom::Vec3;
 
 use super::keys::{ClassId, PlantKind as HallPlantKind};
+use super::plants::{Made, Part, bamboo, local, maple, part_of, pine};
 use super::status::{PlantBuild, PlantStatus, plant_status};
 use super::table::{HallTable, Plant, data};
 use crate::Result;
@@ -38,7 +42,7 @@ use crate::game::layers::DetailLayer;
 use crate::game::park::solids::Local;
 use crate::game::planting::plants::{Mass, Plant as Planting, PlantKind};
 use crate::game::planting::shapes::{
-    Piece, ROCK_RISE, ROCK_TALL, Role, TREE_FOOT, ico_long, margin, pieces, rock_extras, tree_extras,
+    ROCK_RISE, ROCK_TALL, TREE_FOOT, ico_long, margin, pieces, rock_extras, tree_extras,
 };
 use crate::names::Mat;
 use crate::study::PieceTag;
@@ -50,6 +54,8 @@ pub const COLLIDE_ALL: &str = "yes";
 pub const COLLIDE_NONE: &str = "no";
 /// Only a tree's trunk collides.
 pub const COLLIDE_TRUNK: &str = "trunk";
+/// Only a clump's culms collide.
+pub const COLLIDE_CULMS: &str = "culms";
 
 /// One part of a placement, J's frame.
 #[derive(Clone, Debug, PartialEq)]
@@ -64,19 +70,6 @@ pub struct PlantPart {
     pub layer: DetailLayer,
     /// Whether it collides.
     pub collide: bool,
-}
-
-/// What a part is to the kind's finishes and collision.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Part {
-    /// Wood: a trunk.
-    Trunk,
-    /// Wood that never collides: a limb, a soil ring.
-    Wood,
-    /// The plant's own mass or green.
-    Mass,
-    /// A moss pad.
-    Moss,
 }
 
 /// The parts of every placement whose kind is built, in the table's order, each tagged `tag`.
@@ -95,31 +88,35 @@ pub fn placement(t: &HallTable, row: usize, plant: &Plant, tag: PieceTag, tol: f
     };
     let kind = t.plant_kind(plant.kind)?;
     let entries = kind.finishes();
+    let wood_and_green = matches!(build, PlantBuild::Tree | PlantBuild::Pine | PlantBuild::Maple);
     let want = match build {
-        PlantBuild::Lens | PlantBuild::Shrub => 1,
-        PlantBuild::Rock | PlantBuild::Tree => 2,
+        PlantBuild::Lens | PlantBuild::Shrub | PlantBuild::Bamboo => 1,
+        PlantBuild::Rock | PlantBuild::Tree | PlantBuild::Pine | PlantBuild::Maple => 2,
     };
     if entries.len() != want {
         return Err(data(format!("{}'s finishes {}: {want} wanted", plant.kind, kind.finish)));
     }
-    let made: Vec<(Part, Local, DetailLayer)> = match build {
+    let made: Vec<Made> = match build {
         PlantBuild::Lens => lens(plant, tag)?,
         PlantBuild::Shrub => shrub(plant),
         PlantBuild::Rock => rock(t, row, plant, tag, tol)?,
         PlantBuild::Tree => tree(row, plant, tag)?,
+        PlantBuild::Pine => pine::pine(plant, tag)?,
+        PlantBuild::Maple => maple::maple(plant, tag)?,
+        PlantBuild::Bamboo => bamboo::clump(plant, &mut bamboo::draws(t, row), tag)?,
     };
     made.into_iter()
         .map(|(part, local, layer)| {
             let entry = match part {
                 Part::Trunk | Part::Wood => entries[0],
-                Part::Mass if build == PlantBuild::Tree => entries[1],
+                Part::Mass if wood_and_green => entries[1],
                 Part::Mass => entries[0],
                 Part::Moss => entries[1],
             };
             let collide = match kind.collide.as_str() {
                 COLLIDE_ALL => true,
                 COLLIDE_NONE => false,
-                COLLIDE_TRUNK => part == Part::Trunk,
+                COLLIDE_TRUNK | COLLIDE_CULMS => part == Part::Trunk,
                 other => return Err(data(format!("{}'s collide {other}", plant.kind))),
             };
             Ok(PlantPart {
@@ -144,18 +141,8 @@ fn mass(plant: &Plant, mat: Mat, rise: f64, semi_y: f64, tag: PieceTag) -> Mass 
     }
 }
 
-/// A constructor's piece as a part in J's frame.
-fn local(p: &Piece) -> Local {
-    Local {
-        shape: p.shape,
-        centre: p.centre,
-        axes: p.axes,
-        size: p.size,
-    }
-}
-
 /// An azalea: `planting`'s lens of the mass from the foot to `h`.
-fn lens(plant: &Plant, tag: PieceTag) -> Result<Vec<(Part, Local, DetailLayer)>> {
+fn lens(plant: &Plant, tag: PieceTag) -> Result<Vec<Made>> {
     let half = plant.h / 2.0;
     let m = mass(plant, Mat::Azalea, half, half, tag);
     let made = pieces(&Planting {
@@ -167,7 +154,7 @@ fn lens(plant: &Plant, tag: PieceTag) -> Result<Vec<(Part, Local, DetailLayer)>>
 }
 
 /// A hedge shrub or a fern: `garden_fit`'s shrub of three discs.
-fn shrub(plant: &Plant) -> Vec<(Part, Local, DetailLayer)> {
+fn shrub(plant: &Plant) -> Vec<Made> {
     let [x, y, z] = plant.at;
     shrub_discs(Vec3::new(x, y, z), plant.r, plant.h)
         .into_iter()
@@ -176,7 +163,7 @@ fn shrub(plant: &Plant) -> Vec<(Part, Local, DetailLayer)> {
 }
 
 /// A rock: `planting`'s two, `rock_extras`' two and its moss pad (module doc).
-fn rock(t: &HallTable, row: usize, plant: &Plant, tag: PieceTag, tol: f64) -> Result<Vec<(Part, Local, DetailLayer)>> {
+fn rock(t: &HallTable, row: usize, plant: &Plant, tag: PieceTag, tol: f64) -> Result<Vec<Made>> {
     // The base stands `ROCK_RISE / ROCK_TALL` of the semi-axis under the centre; the cap reaches `ico_long` of it.
     let foot = ROCK_RISE / ROCK_TALL;
     let semi_y = plant.h / (foot + ico_long());
@@ -186,7 +173,7 @@ fn rock(t: &HallTable, row: usize, plant: &Plant, tag: PieceTag, tol: f64) -> Re
         masses: vec![m],
         trunk: None,
     };
-    let mut made: Vec<(Part, Local, DetailLayer)> = pieces(&rock)?
+    let mut made: Vec<Made> = pieces(&rock)?
         .iter()
         .chain(&rock_extras(&m))
         .map(|p| (Part::Mass, local(p), DetailLayer::Planting))
@@ -225,7 +212,7 @@ fn bed_room(t: &HallTable, plant: &Plant, tol: f64) -> f64 {
 }
 
 /// A zelkova: `planting::tree` and `tree_extras`, its soil ring and understorey shrub (module doc).
-fn tree(row: usize, plant: &Plant, tag: PieceTag) -> Result<Vec<(Part, Local, DetailLayer)>> {
+fn tree(row: usize, plant: &Plant, tag: PieceTag) -> Result<Vec<Made>> {
     let a = plant.r;
     let rise = TREE_FOOT * a;
     let m = mass(plant, Mat::Green, rise, plant.h - rise, tag);
@@ -234,17 +221,10 @@ fn tree(row: usize, plant: &Plant, tag: PieceTag) -> Result<Vec<(Part, Local, De
         masses: vec![m],
         trunk: None,
     };
-    let mut made: Vec<(Part, Local, DetailLayer)> = pieces(&tree)?
+    let mut made: Vec<Made> = pieces(&tree)?
         .iter()
         .chain(&tree_extras(&m)?)
-        .map(|p| {
-            let part = match p.role {
-                Role::Trunk => Part::Trunk,
-                Role::Limb | Role::Rib => Part::Wood,
-                Role::Mass => Part::Mass,
-            };
-            (part, local(p), DetailLayer::Planting)
-        })
+        .map(|p| (part_of(p.role), local(p), DetailLayer::Planting))
         .collect();
     let [x, y, z] = plant.at;
     let foot = Vec3::new(x, y, z);

@@ -1,6 +1,6 @@
 //! J's interior hall and park (brief 66; gust-hall's design, `docs/detail-notes/66/hall-park.md`): the junction
 //! storey's whole inner volume between MOONLIGHT's plate and J's glass made one designed room, the park its floor. It
-//! stands with the junction's glazing behind the move's one switch (`game::junction::GLAZING`).
+//! stands behind its own switch, [`HALL`], inside the move's (`game::junction::GLAZING`).
 //!
 //! **The spec** is the design artifact's table, piece for piece: [`table`] (`data/hall_pieces.json`, cut from the
 //! artifact by `src/bin/hall_table.rs`). Every class, placement, Seat and light is driven by the table's rows; a new
@@ -38,6 +38,7 @@ pub mod keep;
 pub mod keys;
 pub mod lights;
 pub mod planting;
+pub mod plants;
 pub mod seats;
 pub mod status;
 pub mod table;
@@ -67,6 +68,8 @@ use lights::{Host, host, kit_light};
 use status::{Status, status};
 use table::HallTable;
 
+/// The run's hall switch: whether the towers run builds the hall (with the move's glazing on).
+pub const HALL: Switch = Switch::Off;
 /// The first group's element `b`: past the junction's last group's.
 pub const HALL_B0: u32 = junction::group_b(junction::keys::Group::Door) + 1;
 /// A key's `f` with no face or place.
