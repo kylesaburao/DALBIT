@@ -58,26 +58,29 @@ test("bearings run 0 .. 2 pi, counter-clockwise in plan from +x", function()
 	end
 end)
 
-test("on a turned, raised frame, the world positions turned back into the plate's axes give the plate's places", function()
-	local plan = { p(2, 4), p(2, -4), p(6, 0), p(-3, 5), p(-3, -5) }
-	local want = ConePlaces.places(plan)
-	-- each cone's world position on the turned frame, then turned back as RigCache's plateDir turns it
-	local turned: { ConePlaces.Point } = {}
-	for _, q in plan do
-		local wx, wy, wz = BuildingFrame.plateToWorld(TURNED, q.x, q.y, q.z)
-		local x, y = BuildingFrame.worldVectorToPlate(TURNED, wx, 0, wz)
-		table.insert(turned, { x = x, y = y, z = wy })
+test(
+	"on a turned, raised frame, the world positions turned back into the plate's axes give the plate's places",
+	function()
+		local plan = { p(2, 4), p(2, -4), p(6, 0), p(-3, 5), p(-3, -5) }
+		local want = ConePlaces.places(plan)
+		-- each cone's world position on the turned frame, then turned back as RigCache's plateDir turns it
+		local turned: { ConePlaces.Point } = {}
+		for _, q in plan do
+			local wx, wy, wz = BuildingFrame.plateToWorld(TURNED, q.x, q.y, q.z)
+			local x, y = BuildingFrame.worldVectorToPlate(TURNED, wx, 0, wz)
+			table.insert(turned, { x = x, y = y, z = wy })
+		end
+		local got = ConePlaces.places(turned)
+		eq(got.half, want.half, "half")
+		eq(got.count, want.count, "count")
+		for i, place in want.places do
+			eq(got.places[i].side, place.side, "cone " .. i .. "'s side")
+			eq(got.places[i].pair, place.pair, "cone " .. i .. "'s pair")
+			eq(got.places[i].own, place.own, "cone " .. i .. "'s own")
+			assert(math.abs(got.places[i].around - place.around) < 1e-9, "cone " .. i .. "'s bearing")
+		end
 	end
-	local got = ConePlaces.places(turned)
-	eq(got.half, want.half, "half")
-	eq(got.count, want.count, "count")
-	for i, place in want.places do
-		eq(got.places[i].side, place.side, "cone " .. i .. "'s side")
-		eq(got.places[i].pair, place.pair, "cone " .. i .. "'s pair")
-		eq(got.places[i].own, place.own, "cone " .. i .. "'s own")
-		assert(math.abs(got.places[i].around - place.around) < 1e-9, "cone " .. i .. "'s bearing")
-	end
-end)
+)
 
 test("no cones: empty places", function()
 	local layout = ConePlaces.places({})
