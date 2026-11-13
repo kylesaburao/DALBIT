@@ -16,18 +16,31 @@
 --       don't sum to Tile or a repeat marker on the first row. Tile is opaque: read it only through codeAt
 --   SkyMaskGrid.codeAt(h, tile, cx, cz) -> number
 --       the height code of cell (cx, cz) within the tile, each an integer from 0 to Tile - 1
---   SkyMaskGrid.new(h, tiles) -> Mask
+--   SkyMaskGrid.new(h, tiles, block?) -> Mask
 --       a mask over the encoded tiles, indexed tz * TilesX + tx + 1. Each tile is decoded on its first lookup and
 --       kept in the Mask, so later lookups in it are O(1) and allocate nothing; a missing index reads as all code 0.
---       A malformed tile raises decodeTile's error from the lookup that first reaches it
+--       A malformed tile raises decodeTile's error from the lookup that first reaches it. block: cells along a side of
+--       maxIn's blocks, a divisor of Tile (an error otherwise); omitted, SkyMaskGrid.Block when it divides Tile, else 1
 --   SkyMaskGrid.height(m, x, z) -> number?
 --       the world height the rain stops at in the cell holding world (x, z): nil for code 0 (nothing above) or a point
 --       outside the grid
+--   SkyMaskGrid.maxIn(m, x0, z0, x1, z1) -> number?
+--       the highest height over every cell the world rect from (x0, z0) to (x1, z1) touches (by the cells' floor rule,
+--       so a rect edge on a shared cell edge takes the cell above it), nil when none of them has a hit or the rect
+--       misses the grid; raises an error when x0 > x1 or z0 > z1. A tile's highest code and each block's (block by
+--       block cells) are found once, on the first maxIn that reaches the tile, and bound the search: a tile or block
+--       no higher than the best so far is skipped, a block the rect covers whole reads as its maximum
+--   SkyMaskGrid.Block                     -- cells along a side of maxIn's blocks by default
 --   SkyMaskGrid.covered(m, x, y, z) -> boolean
 --       whether something solid stands directly over world (x, y, z): height(x, z) exists and y < height
 --   SkyMaskGrid.stats(tiles) -> Stats
 --       the encoded tiles' summary for the build's report: { tiles, uniform, bytes }, the tiles present, how many of
 --       them are uniform, and the bytes stored (the base64 strings' total length)
+--   SkyMaskGrid.base64Encode(b) -> string
+--       b's bytes as base64 (RFC 4648's standard alphabet, padded with "="), the tiles' encoding
+--   SkyMaskGrid.base64Decode(s) -> buffer
+--       base64 back to its bytes; raises an error on a length that is not a positive multiple of 4, a character
+--       outside the alphabet or padding bits that are not zero
 --   SkyMaskGrid.fingerprint(text) -> string
 --       FNV-1a 32 over text's bytes, as 8 lower-case hex digits: the header's fingerprint of the Snapshot rows the
 --       build read. Deterministic; not a security hash
@@ -69,12 +82,16 @@ export type Header = {
 }
 -- a decoded tile: one code for every cell (codes nil), or a code per cell in codes, u16 at (cz * Tile + cx) * 2
 export type Tile = { code: number, codes: buffer? }
+-- a tile's highest code, and each block's highest code (u16 at (bz * (Tile / block) + bx) * 2; nil for a uniform tile)
+export type Maxima = { top: number, blocks: buffer? }
 export type Mask = {
 	header: Header,
 	tiles: { [number]: string },
 	decoded: { [number]: Tile },
 	cellsX: number,
 	cellsZ: number,
+	block: number,
+	maxima: { [number]: Maxima },
 }
 export type Stats = { tiles: number, uniform: number, bytes: number }
 
@@ -109,6 +126,9 @@ table.freeze(ALPHABET_BYTE)
 table.freeze(DIGIT)
 
 local EMPTY: Tile = table.freeze({ code = NO_HIT, codes = nil })
+
+-- cells along a side of maxIn's blocks by default: 8 studs at a 2-stud Cell, two of the rain's 4-stud near cells
+SkyMaskGrid.Block = 4
 
 local function finite(v: any): boolean
 	return type(v) == "number" and v == v and v > -math.huge and v < math.huge
@@ -369,14 +389,42 @@ function SkyMaskGrid.codeAt(h: Header, tile: Tile, cx: number, cz: number): numb
 	return buffer.readu16(codes, (cz * t + cx) * U16)
 end
 
-function SkyMaskGrid.new(h: Header, tiles: { [number]: string }): Mask
+function SkyMaskGrid.new(h: Header, tiles: { [number]: string }, block: number?): Mask
+	local b: number = if h.Tile % SkyMaskGrid.Block == 0 then SkyMaskGrid.Block else 1
+	if block ~= nil then
+		if not (integer(block, 1, h.Tile) and h.Tile % block == 0) then
+			error(`{WHO}: block {block} is not a divisor of Tile {h.Tile}`, 2)
+		end
+		b = block
+	end
 	return {
 		header = h,
 		tiles = tiles,
 		decoded = {},
 		cellsX = h.TilesX * h.Tile,
 		cellsZ = h.TilesZ * h.Tile,
+		block = b,
+		maxima = {},
 	}
+end
+
+-- tile `index`, decoded on its first lookup
+local function tileAt(m: Mask, index: number): Tile
+	local tile = m.decoded[index]
+	if tile == nil then
+		local s = m.tiles[index]
+		tile = if s == nil then EMPTY else SkyMaskGrid.decodeTile(m.header, s)
+		m.decoded[index] = tile
+	end
+	return tile
+end
+
+-- the height of code `code`, nil for no hit
+local function heightOf(h: Header, code: number): number?
+	if code == NO_HIT then
+		return nil
+	end
+	return h.Base + (code - 1) * h.Quantum
 end
 
 function SkyMaskGrid.height(m: Mask, x: number, z: number): number?
@@ -388,18 +436,111 @@ function SkyMaskGrid.height(m: Mask, x: number, z: number): number?
 	end
 	local t = h.Tile
 	local tx, tz = gx // t, gz // t
-	local index = tz * h.TilesX + tx + 1
-	local tile = m.decoded[index]
-	if tile == nil then
-		local s = m.tiles[index]
-		tile = if s == nil then EMPTY else SkyMaskGrid.decodeTile(h, s)
-		m.decoded[index] = tile
+	local tile = tileAt(m, tz * h.TilesX + tx + 1)
+	return heightOf(h, SkyMaskGrid.codeAt(h, tile, gx - tx * t, gz - tz * t))
+end
+
+-- tile `index`'s maxima, found on the first maxIn that reaches it
+local function maximaAt(m: Mask, index: number): Maxima
+	local found = m.maxima[index]
+	if found ~= nil then
+		return found
 	end
-	local code = SkyMaskGrid.codeAt(h, tile, gx - tx * t, gz - tz * t)
-	if code == NO_HIT then
+	local tile = tileAt(m, index)
+	local codes = tile.codes
+	local made: Maxima
+	if codes == nil then
+		made = table.freeze({ top = tile.code, blocks = nil })
+	else
+		local t, b = m.header.Tile, m.block
+		local per = t // b
+		local blocks = buffer.create(per * per * U16)
+		local top = NO_HIT
+		for cz = 0, t - 1 do
+			for cx = 0, t - 1 do
+				local code = buffer.readu16(codes, (cz * t + cx) * U16)
+				local at = ((cz // b) * per + cx // b) * U16
+				if code > buffer.readu16(blocks, at) then
+					buffer.writeu16(blocks, at, code)
+				end
+				top = math.max(top, code)
+			end
+		end
+		made = table.freeze({ top = top, blocks = blocks })
+	end
+	m.maxima[index] = made
+	return made
+end
+
+-- the highest code above `best` over cells cx0..cx1, cz0..cz1 of a tile's codes, else best
+local function cellsMax(
+	codes: buffer,
+	t: number,
+	cx0: number,
+	cx1: number,
+	cz0: number,
+	cz1: number,
+	best: number
+): number
+	for cz = cz0, cz1 do
+		local row = cz * t
+		for cx = cx0, cx1 do
+			local code = buffer.readu16(codes, (row + cx) * U16)
+			if code > best then
+				best = code
+			end
+		end
+	end
+	return best
+end
+
+-- the highest code above `best` over cells cx0..cx1, cz0..cz1 (inside the tile) of tile `index`, else best
+local function tileMax(m: Mask, index: number, cx0: number, cx1: number, cz0: number, cz1: number, best: number): number
+	local mx = maximaAt(m, index)
+	local blocks, codes = mx.blocks, tileAt(m, index).codes
+	if mx.top <= best then
+		return best
+	elseif blocks == nil or codes == nil then
+		return mx.top
+	end
+	local t, b = m.header.Tile, m.block
+	local per = t // b
+	for bz = cz0 // b, cz1 // b do
+		local z0, z1 = math.max(cz0, bz * b), math.min(cz1, bz * b + b - 1)
+		for bx = cx0 // b, cx1 // b do
+			local top = buffer.readu16(blocks, (bz * per + bx) * U16)
+			if top > best then
+				local x0, x1 = math.max(cx0, bx * b), math.min(cx1, bx * b + b - 1)
+				local whole = x1 - x0 == b - 1 and z1 - z0 == b - 1
+				best = if whole then top else cellsMax(codes, t, x0, x1, z0, z1, best)
+			end
+		end
+	end
+	return best
+end
+
+function SkyMaskGrid.maxIn(m: Mask, x0: number, z0: number, x1: number, z1: number): number?
+	if not (x0 <= x1 and z0 <= z1) then
+		error(`{WHO}: maxIn's rect ({x0}, {z0}) to ({x1}, {z1}) does not run from its low corner`, 2)
+	end
+	local h = m.header
+	local gx0 = math.max(math.floor((x0 - h.OriginX) / h.Cell), 0)
+	local gx1 = math.min(math.floor((x1 - h.OriginX) / h.Cell), m.cellsX - 1)
+	local gz0 = math.max(math.floor((z0 - h.OriginZ) / h.Cell), 0)
+	local gz1 = math.min(math.floor((z1 - h.OriginZ) / h.Cell), m.cellsZ - 1)
+	if gx0 > gx1 or gz0 > gz1 then
 		return nil
 	end
-	return h.Base + (code - 1) * h.Quantum
+	local t = h.Tile
+	local best = NO_HIT
+	for tz = gz0 // t, gz1 // t do
+		local cz0, cz1 = math.max(gz0 - tz * t, 0), math.min(gz1 - tz * t, t - 1)
+		for tx = gx0 // t, gx1 // t do
+			local cx0, cx1 = math.max(gx0 - tx * t, 0), math.min(gx1 - tx * t, t - 1)
+			best = tileMax(m, tz * h.TilesX + tx + 1, cx0, cx1, cz0, cz1, best)
+		end
+	end
+	return heightOf(h, best)
 end
 
 function SkyMaskGrid.covered(m: Mask, x: number, y: number, z: number): boolean
@@ -418,6 +559,9 @@ function SkyMaskGrid.stats(tiles: { [number]: string }): Stats
 	end
 	return table.freeze({ tiles = count, uniform = uniform, bytes = bytes })
 end
+
+SkyMaskGrid.base64Encode = encode64
+SkyMaskGrid.base64Decode = decode64
 
 function SkyMaskGrid.fingerprint(text: string): string
 	local h = FNV_OFFSET

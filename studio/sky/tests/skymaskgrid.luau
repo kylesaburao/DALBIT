@@ -317,6 +317,100 @@ test("out-of-range heights and bad headers raise errors", function()
 	end, "Quantum 0")
 end)
 
+-- the brute-force maxIn: every cell the rect touches by the contract's floor rule, inside the grid, quantized
+local function bruteMax(x0: number, z0: number, x1: number, z1: number, missing: number?): number?
+	local gx0, gz0 = cellOf(x0, z0)
+	local gx1, gz1 = cellOf(x1, z1)
+	local best: number? = nil
+	for gz = math.max(gz0, 0), math.min(gz1, CELLS_Z - 1) do
+		for gx = math.max(gx0, 0), math.min(gx1, CELLS_X - 1) do
+			local inMissing = missing ~= nil and (gz // TILE) * TILES_X + gx // TILE + 1 == missing
+			local top = if inMissing then nil else topOfCell(gx, gz)
+			if top ~= nil and (best == nil or quantized(top) > best) then
+				best = quantized(top)
+			end
+		end
+	end
+	return best
+end
+
+-- rect edges: outside each side, on cell and tile edges, inside cells, across the whole grid
+local function edges(origin: number, cells: number): { number }
+	local out = { origin - 5, origin - CELL, origin }
+	for _, g in { 0.4, 1, 2.6, TILE - 0.5, TILE, TILE + 1.3, 2 * TILE - 1, 2 * TILE, cells - 1.5, cells } do
+		table.insert(out, origin + g * CELL)
+	end
+	table.insert(out, origin + cells * CELL + 4)
+	return out
+end
+
+-- catches: a block maximum read for a block the rect only partly covers, a tile skipped wrongly, a rect edge on a
+-- cell edge taking the wrong cell, or a rect past the grid wrapping
+test("maxIn equals the brute force over every rect, at every block size, with a missing tile", function()
+	local xs, zs = edges(OX, CELLS_X), edges(OZ, CELLS_Z)
+	local missing = 0 * TILES_X + 1 + 1 -- tile (1, 0)
+	local without = table.clone(TILES)
+	without[missing] = nil
+	for _, block in { 1, 2, TILE } do
+		for _, case in { { tiles = TILES, missing = nil :: number? }, { tiles = without, missing = missing } } do
+			local mask = SkyMaskGrid.new(H, case.tiles, block)
+			for _, x0 in xs do
+				for _, x1 in xs do
+					for _, z0 in zs do
+						for _, z1 in zs do
+							if x0 <= x1 and z0 <= z1 then
+								local want = bruteMax(x0, z0, x1, z1, case.missing)
+								local got = SkyMaskGrid.maxIn(mask, x0, z0, x1, z1)
+								eq(got, want, `block {block}, rect ({x0}, {z0}) to ({x1}, {z1})`)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+end)
+
+-- catches: a point rect disagreeing with height, a reversed rect taken silently, or a block that doesn't divide Tile
+test("maxIn of a point is height; a reversed rect and a bad block raise errors", function()
+	local mask = SkyMaskGrid.new(H, TILES)
+	for gz = 0, CELLS_Z - 1 do
+		for gx = 0, CELLS_X - 1 do
+			local x, z = centre(gx, OX), centre(gz, OZ)
+			eq(SkyMaskGrid.maxIn(mask, x, z, x, z), SkyMaskGrid.height(mask, x, z), `cell ({gx}, {gz})`)
+		end
+	end
+	raises(function()
+		SkyMaskGrid.maxIn(mask, OX + CELL, OZ, OX, OZ)
+	end, "x0 > x1")
+	raises(function()
+		SkyMaskGrid.new(H, TILES, TILE - 1)
+	end, "a block that doesn't divide Tile")
+end)
+
+-- catches: the exported base64 helpers disagreeing with each other or with RFC 4648's published vectors
+test("base64Encode and base64Decode round-trip and match RFC 4648", function()
+	local vectors: { [string]: string } =
+		{ [""] = "", f = "Zg==", fo = "Zm8=", foo = "Zm9v", foob = "Zm9vYg==", fooba = "Zm9vYmE=" }
+	for text, want in vectors do
+		eq(SkyMaskGrid.base64Encode(buffer.fromstring(text)), want, `encode "{text}"`)
+		if text ~= "" then
+			eq(buffer.tostring(SkyMaskGrid.base64Decode(want)), text, `decode "{want}"`)
+		end
+	end
+	local bytes = buffer.create(256)
+	for i = 0, 255 do
+		buffer.writeu8(bytes, i, 255 - i)
+	end
+	eq(buffer.tostring(SkyMaskGrid.base64Decode(SkyMaskGrid.base64Encode(bytes))), buffer.tostring(bytes), "every byte")
+	raises(function()
+		SkyMaskGrid.base64Decode("Zm9")
+	end, "a length not a multiple of 4")
+	raises(function()
+		SkyMaskGrid.base64Decode("Zm9!")
+	end, "a character outside the alphabet")
+end)
+
 -- catches: a hash that differs between runs or ignores its text, checked against FNV-1a 32's published values
 test("fingerprint is FNV-1a 32, stable, and differs for different text", function()
 	eq(SkyMaskGrid.fingerprint(""), "811c9dc5", "empty")
