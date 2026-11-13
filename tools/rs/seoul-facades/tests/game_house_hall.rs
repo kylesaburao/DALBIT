@@ -269,7 +269,7 @@ fn gusts_lobby_volumes_and_walks_reach_the_core_door() {
     }
     let stand = frame(&b.place, [mid(HALL.landing_x), mid(HALL.landing_z)]);
     let door = frame(&b.place, [HALL.box_x[0], mid(HALL.door_z)]);
-    let last = g.walks.iter().filter(|w| w.name == WALK_CORE).last().unwrap();
+    let last = g.walks.iter().rfind(|w| w.name == WALK_CORE).unwrap();
     assert!(
         (last.to.plan() - stand).length() < NEAR,
         "the primary route ends at {:?}",
