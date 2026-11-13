@@ -1,8 +1,9 @@
 --!strict
 -- The names of the Seoul 2100 development (brief 42): its Workspace root, the six section models and their
 -- constructor modules, the keys of the generated SeoulPlan, the attributes every built object carries, the tags, the
--- backup's suffix and the part rows' names (Rows: keys, columns, shapes, flags, streams, finish prefixes, kinds). Names
--- only, no logic; every Seoul module reads its names here instead of writing a literal.
+-- backup's suffix, the part rows' names (Rows: keys, columns, shapes, flags, streams, finish prefixes, kinds) and the
+-- Scripts rows' allowlist (Scripts). Names only, no logic; every Seoul module reads its names here instead of writing a
+-- literal.
 -- The core block is s1's. Each section's own names go in that section's block below (its owner adds them there), so
 -- the section owners never edit the same lines.
 -- ModuleScript at ServerStorage.DalbitContext.SeoulNames. Mirror of studio/context/SeoulNames.luau in the project
@@ -83,9 +84,9 @@ local CHUNK_SEPARATOR = "_"
 -- The part rows' names (docs/detail-notes/seoul/rows.md, SeoulRows), the same strings and numbers as seoul_rows.py's
 -- KEY_*, COLUMNS, SHAPE_*, FLAG_*, STREAM_*, FINISH_*, LIGHT_*, EMITTER_*, SIGN_*, ATTR_*, BOOL_* and NO_STRING
 -- constants, and seoul-core's rows::names (tools/rs/seoul-core), which adds Stream.Nonatomic, AttrKind's CFrame and
--- Color3 and ModelTail (the Python pages never write them). Columns gives each encoded key's column positions in a row (1-based,
--- COLUMNS' order): every cell is a number, a string cell an index into the table set's Strings (NoString for an empty
--- optional one), a boolean 0 or 1.
+-- Color3, ModelTail and the Scripts key (the Python pages never write them). Columns gives each encoded key's column
+-- positions in a row (1-based, COLUMNS' order): every cell is a number, a string cell an index into the table set's
+-- Strings (NoString for an empty optional one), a boolean 0 or 1.
 local Rows = table.freeze({
 	Key = table.freeze({
 		Models = "Models",
@@ -103,6 +104,7 @@ local Rows = table.freeze({
 		Interiors = "Interiors",
 		TabletPlaces = "TabletPlaces",
 		TabletSeats = "TabletSeats",
+		Scripts = "Scripts",
 		ModelAttrs = "ModelAttrs",
 		ModelTags = "ModelTags",
 		Strings = "Strings",
@@ -185,6 +187,7 @@ local Rows = table.freeze({
 		Interiors = table.freeze({ part = 1, entry = 2 }),
 		TabletPlaces = table.freeze({ part = 1, place = 2, key = 3, name = 4, tablet = 5 }),
 		TabletSeats = table.freeze({ list = 1, seat = 2, name = 3 }),
+		Scripts = table.freeze({ model = 1, key = 2 }),
 	}),
 	-- a Models row's optional cells after Columns.Models (seoul-core's MODEL_COLUMN_LEVEL_OF_DETAIL and
 	-- MODEL_COLUMNS_WORLD_PIVOT): levelOfDetail (a Strings index, NoString for none), then the world pivot's
@@ -224,6 +227,21 @@ local Rows = table.freeze({
 	AttrScalarLength = 1,
 	-- a Color3 attribute's value: Rgb.Length whole numbers from Least to Most, Color3.fromRGB's scale (the engine's)
 	Rgb = table.freeze({ Length = 3, Least = 0, Most = 255 }),
+})
+
+-- The Scripts rows' allowlist (docs/detail-notes/seoul/rows.md, SeoulRows; seoul-core's rows::names SCRIPT_KEYS mirrors
+-- its keys, and tools/rs/seoul-core/tests/script_keys.rs checks the two agree): each source key names the scripts, by
+-- name, that SeoulRows clones from ServerStorage.DalbitContext into the row's model, in this order, and optionally the
+-- Kit table whose values go on that model as attributes (SeoulRowsRead.kitAttrs). Nothing outside it is ever cloned.
+--   SkyGlow: the Sky Garden ceiling's night glow (README section 27): its recolour queue first (Kit.SkyArt.QueueModule;
+--     studio/context/tests/seoul_rows.luau checks the two agree), so the glow finds it as it starts, then the glow
+--     template; Kit.SkyArt's values on the model. The glow reads the model's parent as the garden.
+export type ScriptSource = { scripts: { string }, kit: string? }
+local Scripts: { [string]: ScriptSource } = table.freeze({
+	SkyGlow = table.freeze({
+		scripts = table.freeze({ "SkyCeilingQueue", "SkyCeilingGlow" }),
+		kit = "SkyArt",
+	} :: ScriptSource),
 })
 
 -- ------------------------------------------------------------------ Site (s1's seoul_site; s1 adds its names here)
@@ -362,6 +380,7 @@ return table.freeze({
 	BackupSuffix = BACKUP_SUFFIX,
 	ChunkSeparator = CHUNK_SEPARATOR,
 	Rows = Rows,
+	Scripts = Scripts,
 	Site = Site,
 	Stadium = Stadium,
 	Production = Production,

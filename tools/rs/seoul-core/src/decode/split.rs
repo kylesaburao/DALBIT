@@ -10,7 +10,8 @@
 //!   one row); an unused one goes to its sourceId's element ([`Grouping::Source`]) or to the element of the Meta row
 //!   before it ([`Grouping::Runs`]). An element's Meta rows keep their page order.
 //! - Each per-part row goes to the element of the first part it names (a beam's part0, a gate's carrier, a seat's
-//!   part), in page order.
+//!   part), in page order; a row that names no part (a Scripts row) goes to the element of the model it names, the
+//!   models element.
 //! - A reference to a row of the same element is local; to another element's, foreign; a part's model is always the
 //!   models element's.
 
@@ -197,15 +198,19 @@ pub fn split(section: &str, whole: &ElementRows, grouping: Grouping) -> Result<V
     Ok(out)
 }
 
-/// The element of the first part a per-part row names.
+/// The element of the first part a per-part row names, else of the first model it names (a Scripts row's).
 fn anchor(key: RowKey, row: &[Cell], homes: &BTreeMap<Target, Vec<Home>>, place: &str) -> Result<usize> {
-    for ((_, col), cell) in key.fields().iter().zip(row) {
-        if let (Col::Ref(Target::Part), Cell::Ref(Ref::Local(g))) = (col, cell) {
-            let parts = homes.get(&Target::Part).map_or(&[][..], Vec::as_slice);
-            return Ok(home_of(parts, *g, place)?.element);
+    for target in [Target::Part, Target::Model] {
+        for ((_, col), cell) in key.fields().iter().zip(row) {
+            if let (Col::Ref(t), Cell::Ref(Ref::Local(g))) = (col, cell)
+                && *t == target
+            {
+                let list = homes.get(&target).map_or(&[][..], Vec::as_slice);
+                return Ok(home_of(list, *g, place)?.element);
+            }
         }
     }
-    Err(row_error(place, "the row names no part"))
+    Err(row_error(place, "the row names no part or model"))
 }
 
 /// Each part's element id.

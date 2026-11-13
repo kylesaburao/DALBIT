@@ -22,8 +22,9 @@
 -- Last, the client glow: a clone of the SkyCeilingGlow template (RunContext Client) in the model, enabled, beside a
 -- clone of its recolour queue (SkyCeilingQueue, by Kit.SkyArt.QueueModule), with the Kit.SkyArt values on the model as
 -- attributes (the client can't read the Kit; the materials by name, NightNeon and GardenLights as lists joined by
--- Kit.SkyArt.ListSeparator). From dusk it turns the NightNeon roles to Neon and recolours the tiles and
--- seams to the night colours, runs the spill and dims the garden's own lights a touch (SkyCeilingGlow.client.luau).
+-- Kit.SkyArt.ListSeparator: SeoulRowsRead.kitAttrs, the rule the Seoul Scripts rows share). From dusk it turns the
+-- NightNeon roles to Neon and recolours the tiles and seams to the night colours, runs the spill and dims the garden's
+-- own lights a touch (SkyCeilingGlow.client.luau).
 -- Only the clients' copies change.
 -- Locks (the 5s rule, DECISIONS 5g): the tiles, seams, frame and collars are structural (a fixed finish on the
 -- soffit); the spill's carriers and lights stay editable, as the garden's lights.
@@ -33,6 +34,7 @@ local DalbitBuild = require(script.Parent.BuildRoot)
 local Kit = require(DalbitBuild.Kit)
 local SG = require(script.Parent.SkyGardenPlan)
 local SC = require(script.Parent.SkyCeilingPlan)
+local SeoulRowsRead = require("./SeoulRowsRead")
 local A, D = Kit.SkyArt, Kit.Detail
 local Glow = script.Parent.SkyCeilingGlow -- Script template (RunContext Client), cloned by SkyCeiling.build
 
@@ -41,9 +43,6 @@ SkyCeiling.Plan = SC
 
 local BRASS = Kit.Palette.Brass
 local OPTS = { decor = true, CastShadow = false }
--- the Kit.SkyArt keys an attribute can't hold as they are: the materials, written by name, and the lists, joined
-local MATERIAL_KEYS = table.freeze({ "DayMaterial", "NightMaterial" })
-local LIST_KEYS = table.freeze({ "NightNeon", "GardenLights" })
 
 -- a + (b - a) * s on each channel, rounded to whole RGB steps as skyceiling_plan.py's mix
 local function mix(a, b, s)
@@ -206,17 +205,10 @@ function SkyCeiling.build(garden)
 	local ceiling = Instance.new("Model")
 	ceiling.Name = "SkyCeiling"
 	-- the Kit values the client reads (Kit.SkyArt, every colour and number, its tag and names; the materials by name,
-	-- and the night's Neon roles and the garden's dimmed light kinds as lists joined by ListSeparator)
-	for key, v in A do
-		if type(v) == "number" or type(v) == "string" or typeof(v) == "Color3" then
-			ceiling:SetAttribute(key, v)
-		end
-	end
-	for _, key in MATERIAL_KEYS do
-		ceiling:SetAttribute(key, A[key].Name)
-	end
-	for _, key in LIST_KEYS do
-		ceiling:SetAttribute(key, table.concat(A[key], A.ListSeparator))
+	-- and the night's Neon roles and the garden's dimmed light kinds as lists joined by ListSeparator), by the rule the
+	-- Seoul Scripts rows share (SeoulRowsRead.kitAttrs)
+	for key, v in SeoulRowsRead.kitAttrs(A, "SkyCeiling: Kit.SkyArt") do
+		ceiling:SetAttribute(key, v)
 	end
 	ceiling.Parent = garden
 	SkyCeiling.tiles(ceiling)

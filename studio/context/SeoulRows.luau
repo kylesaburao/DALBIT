@@ -3,12 +3,15 @@
 -- constructor (SeoulSite, SeoulStadium, SeoulProduction, SeoulTowers, SeoulBelow, SeoulRoof) builds its geometry the
 -- same way. The schema is docs/detail-notes/seoul/rows.md; the Python writer is studio/context/seoul_rows.py; the names
 -- (keys, column positions, shapes, flags, streams, finish prefixes, kinds) are SeoulNames.Rows.
---   SeoulRows.build(sectionModel, tables, plan, kit) -> Counts { parts, lights, models }: builds every row key of
---     `tables` (a SeoulPlan section table, or one a constructor built in memory: the same shape, each key a list of
---     rows, each row a flat list in its key's column order) into sectionModel. Other keys (Lowest, PlateOpenings, a
---     section's own data) are left alone.
--- First SeoulRowsRead.read checks every row (its header lists each error), so a bad set errors whole, naming
--- SeoulRows, the key and the row, before anything is built; nothing is skipped. Then, in order:
+--   SeoulRows.build(sectionModel, tables, plan, kit, sources?) -> Counts { parts, lights, models }: builds every row
+--     key of `tables` (a SeoulPlan section table, or one a constructor built in memory: the same shape, each key a list
+--     of rows, each row a flat list in its key's column order) into sectionModel. Other keys (Lowest, PlateOpenings, a
+--     section's own data) are left alone. `sources` is where the Scripts rows' scripts are found by name (default
+--     script.Parent, ServerStorage.DalbitContext); it is read only when a Scripts row is present.
+-- First SeoulRowsRead.read checks every row (its header lists each error), then every Scripts row's scripts are found
+-- in sources (each name the allowlist gives its key; one missing errors, naming SeoulRows, the row and the name), so a
+-- bad set errors whole, naming SeoulRows, the key and the row, before anything is built; nothing is skipped. Then, in
+-- order:
 --   Models: a Model each, ModelStreamingMode from its stream (Atomic, Persistent, Default, Nonatomic), its attrs as
 --     attributes (each the value SeoulRowsRead decoded: a number, string, boolean, CFrame or Color3), its tags
 --     (Instance:AddTag), and pivotAttr (when not "") set to the CFrame of pivot {x, y, z, yaw, pitch, roll} by the
@@ -36,11 +39,15 @@
 --     CFrame: the row's part is the tablet's anchor) and TabletSeats (Kit.tabletSeat into that place's seat Folder);
 --     Gates (kit.Walls.park(leaf model, hx, hy, openYaw), then kit.Walls.swing(leaf, hx, hy, Root.z + hz, width,
 --     openYaw, {cx, cy}, carrier part, sound)).
+--   Scripts: into the row's model, its attributes (SeoulRowsRead.kitAttrs of the source's Kit table), then a clone of
+--     each script SeoulNames.Scripts names for its key, in that order, each a Script clone enabled (the templates sit
+--     disabled in DalbitContext), a ModuleScript clone as it is.
 --   Then each model whose row has a world pivot (SeoulRowsRead's worldPivot, the rows' composition) takes it as its
 --     WorldPivot, after every pass that places its parts, so the built GetPivot() is the row's.
 --   Last, each model with parent 0 goes into sectionModel.
 -- Yields: one task.wait() after every Root.chunk writes, counted across models and passes (a part, a model, a light,
--- an attachment, a beam, an emitter, a sign, an interior, a tablet place or seat, a gate each count one; putting a top
+-- an attachment, a beam, an emitter, a sign, an interior, a tablet place or seat, a gate, a script clone each count
+-- one; putting a top
 -- model into sectionModel counts the parts under it), and one at the end, so no Studio call runs long. The model tree
 -- is outside the DataModel while it builds (SeoulBuild builds its root unparented), so no write lands in the place
 -- before the end.
@@ -390,6 +397,46 @@ local function buildGates(set: Set, kit: SeoulKit, plan: SeoulPlan, models: { Mo
 	end
 end
 
+-- each Scripts row's source scripts in `sources`, by row: every name its key's allowlist entry gives, all found
+local function findScripts(set: Set, sources: Instance?): { { LuaSourceContainer } }
+	local out: { { LuaSourceContainer } } = {}
+	if #set.scripts == 0 then
+		return out
+	end
+	if sources == nil then
+		return fail(R.Key.Scripts, "no folder to find the scripts in (SeoulRows has no parent)")
+	end
+	for i, row in set.scripts do
+		local found: { LuaSourceContainer } = {}
+		for j, name in row.scripts do
+			local template = sources:FindFirstChild(name)
+			if template == nil or not template:IsA("LuaSourceContainer") then
+				return fail(`{R.Key.Scripts} row {i}`, `no script {name} in {sources:GetFullName()} for key {row.key}`)
+			end
+			found[j] = template :: LuaSourceContainer
+		end
+		out[i] = found
+	end
+	return out
+end
+
+local function buildScripts(set: Set, models: { Model }, templates: { { LuaSourceContainer } }, pace: Pacer)
+	for i, row in set.scripts do
+		local model = models[row.model]
+		for k, v in row.attrs do
+			model:SetAttribute(k, v)
+		end
+		for _, template in templates[i] do
+			local clone = template:Clone()
+			if clone:IsA("Script") then
+				clone.Enabled = true
+			end
+			clone.Parent = model
+			pace.tick()
+		end
+	end
+end
+
 -- the parts under each top model (parent 0), nested models' included, by its Models index
 local function partsUnderTops(set: Set): { [number]: number }
 	local top: { number } = {}
@@ -407,17 +454,25 @@ local function partsUnderTops(set: Set): { [number]: number }
 	return out
 end
 
-function SeoulRows.build(sectionModel: Model, tables: unknown, plan: SeoulPlan, kit: SeoulKit): Counts
+function SeoulRows.build(
+	sectionModel: Model,
+	tables: unknown,
+	plan: SeoulPlan,
+	kit: SeoulKit,
+	sources: Instance?
+): Counts
 	if type(tables) ~= "table" then
 		return fail(sectionModel.Name, "the table set must be a table")
 	end
 	local set = SeoulRowsRead.read(tables :: { [string]: unknown }, kit, plan)
+	local templates = findScripts(set, if sources ~= nil then sources else script.Parent)
 	local pace = pacer(plan.Root.chunk)
 	local models = buildModels(set, kit, plan, pace)
 	local parts = buildParts(set, kit, plan, models, sectionModel, pace)
 	buildPartRows(set, kit, parts, pace)
 	buildFixtures(set, kit, parts, pace)
 	buildGates(set, kit, plan, models, parts, pace)
+	buildScripts(set, models, templates, pace)
 	placePivots(set, models)
 	local under = partsUnderTops(set)
 	for i, row in set.models do
