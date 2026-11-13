@@ -16,7 +16,8 @@
 --                           -- rain carriers; BuildVersion, the StringValue Rojo syncs into the sky's ReplicatedStorage
 --                           -- folder from the director's gitignored BuildVersion.txt (the STAFF header's build version);
 --                           -- DalbitSkyMask, the sky mask's folder in ReplicatedStorage that the skymask build makes, its
---                           -- ModuleScript Header and the prefix Tiles of its tiles modules (Tiles<n>; SkyMaskLive)
+--                           -- ModuleScript Header, the prefix Tiles of its tiles modules (Tiles<n>; SkyMaskLive) and
+--                           -- the prefix Glass of its wet-glass modules (Glass<n>; WetGlass)
 --   SkyNames.Attr.<a>       -- SkySync's attributes the server writes (Kit.Atmosphere.Attributes' keys and
 --                           -- Kit.Atmosphere.EventNights' CountAttribute, DarkAttribute and LockAttribute) and the Rain
 --                           -- Configuration's inS and outS (Kit.Atmosphere.Rain's); the drone show's DronesStart and
@@ -88,6 +89,7 @@ SkyNames.Module = table.freeze({
 	DryZone = "DryZone",
 	SkyMaskGrid = "SkyMaskGrid",
 	SkyMaskLive = "SkyMaskLive",
+	WetGlass = "WetGlass",
 	PanelUi = "PanelUi",
 	PanelControls = "PanelControls",
 	PanelRail = "PanelRail",
@@ -136,6 +138,7 @@ SkyNames.Inst = table.freeze({
 	DalbitSkyMask = "DalbitSkyMask",
 	Header = "Header",
 	Tiles = "Tiles",
+	Glass = "Glass",
 })
 
 SkyNames.Attr = table.freeze({
