@@ -48,9 +48,13 @@ site's tidy-up (brief 66 step 6); interactive telescopes (neither garden has the
   service car from 151 to 181 (`LifeWalkers.luau:55-160`), and walks `JeongjaRoute` (`studio/context/JeongjaRoute.luau`,
   registered by `DalbitBars/Bars.server.luau:408-428` as `FoodBus.setRoute(Kit.Lifts.GARDEN, ...)`) from the service
   door over the 11 stepping stones to the stand by the table. A CHECK is the same trip with no tray. NPC parties never
-  sit at the jeongja (`LifeBuilding.luau:36`; `Kit.Venues` gives 181 no venue).
-- **The only NPC move between places without a lift** is `LifeWalkers`' fallback `setOnto(LifePlaces.landing(to))`: a
-  set-down at a house floor's landing (`LifeWalkers.luau:55-160`).
+  sit at the jeongja: their seat groups are scanned from the Building only (`LifeBuilding.luau:36`, `SeatGroups.scan`)
+  and `Kit.Venues` gives 181 no venue (`Kit.luau:6954`).
+- **The only NPC move between places without a lift** is `LifeWalkers`' fallback: `ride` departs on the service bank
+  only when both ends are service floors, else it sets the walker onto `LifePlaces.landing(to)`
+  (`LifeWalkers.luau:55-160`). `landing` resolves only `Kit.Lifts` floors (`LifePlaces.luau:309-338`: the service stand,
+  the pickup, else `Floors[f].teleport`), and where a walker is comes from `LifeGeo.floorAt`, the nearest Kit floor by
+  height (`LifeGeo.luau:64-73`), which `LifeStaff` uses for the ride home (`LifeStaff.luau:119-134, 215-232`).
 - **Sound** (`studio/context/SkyGardenSound.luau:24-66`): Wind, Water and Garden zones (birds by day, insects at night)
   placed from `SkyGardenPlan` (DECK, POOL, STONES, GUARD), faders tagged `DayNight`. **Weather**
   (`studio/sound/WeatherSound.server.luau:48, 105-113`): two drone hum points on the garden's guards and the
@@ -65,7 +69,10 @@ site's tidy-up (brief 66 step 6); interactive telescopes (neither garden has the
 - **Saved player data** names the garden: `visits.SkyGarden` and `stats.skyGardenNights` in the Profile DataStore
   (`ProfileRules.luau:52, 67, 810-823`), and the TONIGHT goal id `TonightSkyGarden`, "SEE THE SKY GARDEN AT NIGHT"
   (`GoalsConfig.luau:141, 170`). The area is a box from `SkyGardenPlan` (`ProfileAreas.luau:14, 34, 48`), tried before
-  `Street`. Removing the goal id while a save holds it throws (`GoalRules.luau:184`).
+  `Street`; `ProfileAreaRun.luau:38, 53-59` and `Profile.server.luau:85, 139` grant the visit and the night by the area's
+  name; `WeatherSoundConfig.luau:97, 133` and `WeatherSoundNames.luau:52-53, 78` key thunder, wet steps and the hum
+  names by it. A saved TONIGHT entry whose id has left `GoalsConfig.Tonight` reaches `GoalMatch` with no definition
+  (`GoalRules.luau:184` passes `GoalsConfig.Tonight[entry.id]`), so the id stays.
 - **The build** (README section 17 item 7): `Build5o` builds the garden as its own kind; `Build5o.rootNames` asserts one
   `Kit.Lifts.Floors` lobby lies under DalbitContext (`Build5o.luau:71-84`), so dropping the 181 floor alone breaks
   every context and district swap. A context swap carries the live garden across (310-321), so retiring it means
@@ -110,21 +117,38 @@ pool landing (`park.json` `stones`, `pool` landing [62, 74, 74, 82] in garden-pl
     `studio/context/SkyGateParkPlan.luau` (new file; `studio/context` survives). b6 adds the page writer (the crate's
     page tooling is b6's); skygate-sky's package fills its content (`src/game/fitout/skygate_sky.rs` and its folder).
     Every runtime reader takes the points from that page, never its own copy, the way they read `SkyGardenPlan` today.
-  - Boxes and lines in it are world values (a box as a centre CFrame and a size, the encoding gust-sky's step 1b
-    uses for world boxes, `docs/builders/gust-sky.md` "Step 1b"), because SKY GATE is turned and `Kit.world` is
-    axis-aligned. The readers reuse step 1b's box test, not a new one.
-  - Where an order goes: today the nearest service floor by height. The park gets a **staff landing key** of its own
-    (never a passenger stop, never in `Kit.Lifts.Floors`): its set-down point, its route in `FoodBus` and its
-    `Kitchen.LiftRide` entry (RideAlong) are keyed by it, and the pavilion's TabletPlace names it in an attribute, so
-    `LifeFood` takes the order's floor from the place, not from the nearest height. This also survives brief 66's
-    move, which changes every house floor's height.
+  - **The park's frame.** SKY GATE is turned (yaw -209.037) and `Kit.world` is axis-aligned, so the page gives the
+    park's own frame (one CFrame: SKY GATE's placement at the park floor) and every point, line and box in the park's
+    local coordinates, where the guards run along an axis (study z ±108.2, `study/park/planting.rs:52-60`). A reader
+    turns a world position into the park's frame once and then tests axis-aligned, which is how gust-sky's step 1b
+    has the house's readers work in plate coordinates through the building frame (`docs/builders/gust-sky.md`
+    "Step 1b": world boxes re-encoded as a centre CFrame and a size). The readers reuse step 1b's frame helper, not a
+    new one.
+  - **The updraft** keeps its axis-aligned edges (`UpdraftRules.luau:20-26, 236-254`: an axis, a line, an outward
+    side, a span) and gains a frame per owner: the building's edges in its frame (step 1b), the park's two guards in
+    the park's. `zoneOf`, `pastGuard` and `atRow` run on the position in the edge owner's frame; `Updraft.client`'s
+    `Places` and `Updraft.server`'s push direction go through the same frame. Owners: `UpdraftRules.luau`,
+    `Updraft.client.luau`, `Updraft.server.luau`, `Kit.Updraft`; the new owner is the park's element.
+  - **Where an order goes**, today the nearest service floor by height. The park gets a **staff landing key** of its
+    own: a named constant in `Kit.Npc` (never a passenger stop, never in `Kit.Lifts.Floors`). Its set-down point and
+    its box come from the park page. `LifePlaces` gains one table of staff landings, the house floors' (as today) plus
+    the park's, so `landing(key)` resolves it and `LifeWalkers.ride`'s existing fallback sets a walker onto it (the
+    park is no service floor, so no service car is asked for). `LifeGeo.floorAt` checks the staff landings' boxes
+    before the nearest height, so a server at the park knows it is there and its ride home sets it down at 151's
+    service landing. `FoodBus`' route and `Kitchen.LiftRide`'s entry (RideAlong) are keyed by it, and the pavilion's
+    TabletPlace names it in an attribute, so `LifeFood` takes the order's floor from the place. This also survives
+    brief 66's move, which changes every house floor's height. A place with no such attribute keeps the
+    nearest-height lookup, so the live garden keeps working until it is removed (section 9).
   - The painting's glow: the existing `SkyCeilingGlow` and `SkyCeilingQueue` run unchanged on one Model that holds
     the 16 blocks, with the attributes moved onto it from the blocks and the seams named `Seam` and tagged. b6's page
     hook does that (new hook kind in `page/hooks.rs`), and clones the two scripts from DalbitContext. The garden lights
     the glow dims are those under that Model's parent (to be checked against the tower's container layout).
-  - The TabletPlace: a new page hook kind (b6's `page/hooks.rs` and `page/element.rs`) that builds the Attachment, its
-    tag and attributes and the `Seats` ObjectValue to a SeatList of the cushions' Seats on b7's tea table; Tables'
-    `syncPlaces` already finds every tagged place anywhere (`Tables.luau:658-690`).
+  - The TabletPlace: a new page hook kind (b6's `page/hooks.rs` and `page/element.rs`, read and built by
+    `SeoulRows.luau`) that builds the Attachment, its tag and attributes and the `Seats` ObjectValue to a SeatList of
+    the cushions' Seats on b7's tea table, replacing `Kit.tabletPlace` in `SkyGarden.luau:408`. Its values (the tag,
+    Place, Key, the park's name, the staff key) are read from Kit through the crate's Kit reader (`tools/rs/kit`),
+    never written as literals in Rust. Tables' `syncPlaces` already finds every tagged place anywhere
+    (`Tables.luau:658-690`).
 - **Kept separate:** the house's passenger lifts and the tower banks stay as they are; no NPC rides a tower bank (the
   set-down is the fallback that already exists). `SkyGardenPlan` and `SkyCeilingPlan` stay as the crate's inputs.
 
@@ -133,10 +157,12 @@ pool landing (`park.json` `stones`, `pool` landing [62, 74, 74, 82] in garden-pl
 | The pavilion's railing, tea table, cushions, lanterns, step lights, seating wall (G4, G6, G8) | b7 (lands `b7-64-detail`; the director's call on answer 14) | `tools/rs/seoul-facades/src/game/garden_fit*` |
 | Page hooks: TabletPlace, the painting's one glow Model, seams tagged; the park page's writer | b6 | `tools/rs/seoul-facades/src/page/*`, `studio/context/SeoulRows.luau` |
 | The park page's content (route, set-down, sound, hum, edges, box) | skygate-sky | `src/game/fitout/skygate_sky.rs` and folder |
-| The tray route, Bars' registration, the staff landing key, `Kitchen.LiftRide` for it, `LifeFood`'s floor from the place | skygate-sky's implementers, one commit per area, each told to the area's owner (npc: gust-sky; food and bars: no builder, the director) | `JeongjaRoute.luau`, `Bars.server.luau`, `studio/npc` (LifePlaces, LifeFood, FoodBus), `Kit.luau` Kitchen and Npc sections |
-| The garden's sound at the park, the hum points, the SkyGarden area box, the updraft at the park | skygate-sky's implementers (told to gust-sky, brief 66's owner for sound, player and sky) | `SkyGardenSound.luau` (re-pointed), `WeatherSound.server.luau`, `ProfileAreas.luau`, `UpdraftRules.luau`, `Updraft.server.luau`, `Kit.Updraft` |
+| The tray route, Bars' registration, the staff landing key, `Kitchen.LiftRide` for it, `LifeFood`'s floor from the place, `floorAt` and `landing` for the key, `Life.server`'s header | skygate-sky's implementers, one commit per area, each told to the area's owner (npc: gust-sky; food and bars: no builder, the director) | `JeongjaRoute.luau`, `Bars.server.luau`, `studio/npc` (LifePlaces, LifeGeo, LifeFood, LifeStaff, FoodBus, Life.server), `Kit.luau` Kitchen and Npc sections |
+| The garden's sound at the park, the hum points, the SkyGarden area box, the updraft at the park | skygate-sky's implementers (told to gust-sky, brief 66's owner for sound, player and sky) | `SkyGardenSound.luau` (re-pointed), `WeatherSound.server.luau`, `ProfileAreas.luau`, `UpdraftRules.luau`, `Updraft.client.luau`, `Updraft.server.luau`, `Kit.Updraft` |
+| Readers that keep the garden's names and need no change: `ProfileAreaRun`, `Profile.server`, `ProfileRules`, `WeatherSoundConfig`, `WeatherSoundNames`, `GoalsConfig`, `GoalsNames`, the ad text in `ScreenConfig.luau:57` | - | - |
+| `Kit.Seats.Roots` loses `DalbitContext.SkyGarden` (`Kit.luau:13036`; DalbitSeoul is already a root); `PlaceNames.luau:32, 54` and `BuildNames` entries for the garden's models retire where nothing else reads them; the glow's names stay (the park uses them) | skygate-sky's implementer | `Kit.luau`, `PlaceNames.luau`, `BuildNames.luau` |
 | Floor 181 closed (section 8, question 4) | skygate-sky's implementer | `studio/context/Context.luau` (JunctionAbove) |
-| The house lifts losing 181 and the service lift its GARDEN stop; `Build5o.rootNames` re-pointed; the lift tests | gust-sky (one held commit on `gust-sky-g`, agreed 2026-11-12) | `studio/lifts`, `Kit.Lifts`, `Build5o.luau` |
+| The house lifts losing 181 and the service lift its GARDEN stop (with `LiftHall.MoonFloors`' entry, `Kit.luau:10556`, and the comments naming 181 in `Lifts.luau` and `ServiceLift.luau`); `Build5o.rootNames` re-pointed; the lift tests | gust-sky (one held commit on `gust-sky-g`, agreed 2026-11-12) | `studio/lifts`, `Kit.Lifts`, `Build5o.luau` |
 | The park's stop name (question 2) | b6 (rows) with gust-sky (`Kit.Lifts.TowerFloors`) | to be checked |
 | The goal's words, only if question 2 goes against the recommendation | g2 | `DalbitGoals` |
 | README sections 14, 24, 25, 27, 32; `docs/ops` build, gates, plan, release-check | skygate-sky (gust-sky for section 25's floor table) | `studio/readme`, `docs/ops` |
@@ -152,7 +178,8 @@ pool landing (`park.json` `stones`, `pool` landing [62, 74, 74, 82] in garden-pl
    built as a small streamed model under DalbitContext (no parts in b6's locked rows), faders tagged DayNight.
 3. The two weather hum points, on the park's guards; the `SkyGarden` area box (name kept) round the park.
 4. The painting's night glow on SKY GATE's painting (the scripts unchanged, section 4); the spill per question 3.
-5. The updraft along both guards (the park's two open edges); its owner becomes SKY GATE's park element.
+5. The updraft along both guards (the park's two open edges), tested in the park's frame (section 4); its owner
+   becomes SKY GATE's park element.
 6. The visit, the night counter and the night goal: same names, so saved progress carries over.
 
 **Retires (turn 2):**
@@ -180,12 +207,19 @@ Each step starts after the user accepts this plan and the director releases it. 
    clear the railing, posts, table and cushions (the checks floor 181's plan ran, section 24), the navmesh legs on
    walk sites and none over the water, the edges on the guards, the box round the park. Keep-outs first (the
    pavilion's entry and the stones' line), per `docs/ops/rules.md` "Construction architecture".
-5. **The Luau runtime** (one implementer per area, offline tests first): the staff landing key and `LifeFood`'s floor
-   from the place; `JeongjaRoute` and Bars on the park page; the sound model; WeatherSound, ProfileAreas, the updraft;
-   floor 181's closing in `Context.luau`; the retired garden kind and tests.
-6. **One landing for turn 2** carrying steps 3 and 5 together, after steps 1, 2 and 4 are on main and the Seoul page
-   is regenerated (b6, under the director's hold). Folder check from the merge base before it (`docs/ops/rojo.md`
-   "Rojo quirks"): only files go, no folder vanishes.
+5. **The Luau runtime**, in two branches (one implementer per area, offline tests first):
+   - **5a, additive:** the staff landing key with `landing`, `floorAt` and `LifeFood`'s floor from the place (the
+     nearest-height lookup kept for a place with no key); `JeongjaRoute` and Bars on the park page, registering the
+     park's route beside the old one; the park's sound model; WeatherSound, ProfileAreas and the updraft with the
+     park's frame. The live garden keeps working with all of it on main.
+   - **5b, removal:** `Build5o`'s garden kind and the tests that build the garden; the old route's registration;
+     `Kit.Seats.Roots`, `PlaceNames` and `BuildNames` entries; floor 181's closing in `Context.luau`. It lands only
+     together with gust-sky's step 3 commit.
+6. **Two landings, both inside turn 2** (Build and context changes merge at their owner's turn, `docs/ops/rules.md`
+   "When studio/build merges"), after steps 1, 2 and 4 are on main and the Seoul page is regenerated (b6, under the
+   director's hold): 5a first, then 5b with gust-sky's lift commit as one landing, so no state with the 181 floor gone
+   and the swap code unchanged ever reaches the place. The folder check from the merge base runs before each
+   (`docs/ops/rojo.md` "Rojo quirks"): only files go, no folder vanishes.
 7. **Turn 2** (section 9).
 8. **Record:** README sections, `docs/ops`, DECISIONS, STATE, the area file.
 
@@ -195,11 +229,20 @@ Each step starts after the user accepts this plan and the director releases it. 
   `studio/lifts/tests/hud.luau:608-640` (its widest label was 하늘정원 SKY GARDEN; gust-sky);
   `studio/context/tests/jeongjaroute.luau` (re-pointed to the park page); `DalbitProfile/tests/areas.luau:113-125`,
   `player/tests/updraft.luau`, `sound/tests/weathersound.luau` (re-pointed to the park's box, edges and hum points).
-- Retired or re-pointed with the garden's build: `gates/tests/build_mock_test.luau:1086-1115`, `skyceiling_test`,
-  `context/tests/seat_facing*`, `gates/mock_snapshot.py` SkyGarden root.
+- Retired or re-pointed with the garden's build: `gates/tests/build_mock_test.luau:1086-1115` (and its driver
+  `build_mock_test.py`), `gates/tests/skyceiling_test.luau` and `.py`, `context/tests/seat_facing.luau` and
+  `seat_facing_test.py`, `gates/mock_snapshot.py`'s SkyGarden root, `context/tests/district.luau` (it runs
+  SkyGardenSound on a stand-in, so it follows SkyGardenSound's re-pointing). The implementer reports which it chose
+  for each.
+- Unchanged: `context/tests/skyceilingqueue.luau` (the queue stays), `context/tests/seoul_build5o.luau` (its own
+  fixture Kit), and the lift tests that use their own literal "181" or GARDEN values (`towers.luau`, `lifts.luau`,
+  `service.luau`, `liftrules.luau`, `liftread.luau`, `run.luau`, `runtime.luau`; gust-sky checks them in its commit).
 - New, each stating the failure it catches: an order at the pavilion resolves to the park's key, not the nearest
-  floor (catches the silent "150"); the glow Model holds all 16 blocks' tiles (catches a glow that recolours one
-  block); the route never crosses the water.
+  floor (catches the silent "150"); `landing` and `ride` accept the park key and `floorAt` inside the park's box
+  returns it, and a ride home from it sets down at 151 (catches a server stranded or sent to the wrong floor); the
+  glow Model holds all 16 blocks' tiles (catches a glow that recolours one block); the route never crosses the water;
+  an updraft edge in the park's frame turns back a jump past a guard (catches an edge tested in world axes); a place
+  with no key keeps the old lookup (catches the live garden breaking between landings 5a and 5b).
 - Kept green on purpose: `DalbitProfile/tests/profile.luau:104, 1195` (VisitAreas keeps `SkyGarden`),
   `player/tests/moon_tab_fit.luau:151` (the goal's words).
 - Hanmadang and ECLIPSE show data: untouched (the park plays in no show, and no fixture moves), so the movement-data
@@ -225,15 +268,18 @@ service pad and later rebuilds; the live count above governs.
 
 ## 9. Turn 2 in MOONLIGHT (before brief 66's turn 3)
 
-Held by the director as one turn, after section 6's landing:
-1. Rojo has synced main (the scripts, Kit, the new park page). The expected diff comes from the elements: SKY GATE's
-   ceiling and garden elements (the glow Model, the TabletPlace) from b6's regenerated page, plus every
-   `studio/context` commit since context.sums was last taken (`docs/ops/rules.md` "Building in the place").
-2. A `moonlight-writer` rebuilds SKY GATE's changed elements (b6's deploy tooling) and the park's sound model.
-3. The context swap without the garden kind: the live SkyGarden goes to ServerStorage as the backup, OwnTower is
-   rebuilt with floor 181 closed; then the locks gate and context.sums retaken (the joints gate does not cover the
-   context, README section 17 item 10).
-4. One Play on the main path (a `playtest`, Sonnet, with a scripted second participant where two are needed):
+Held by the director as one turn:
+1. Landing 5a; Rojo syncs it. The expected diff comes from the elements: SKY GATE's ceiling and garden elements (the
+   glow Model, the TabletPlace) from b6's regenerated page, plus every `studio/context` commit since context.sums was
+   last taken (`docs/ops/rules.md` "Building in the place").
+2. A `moonlight-writer` rebuilds SKY GATE's changed elements (b6's deploy tooling) and builds the park's sound model.
+   The park's tea now works beside the old garden's.
+3. The writer moves the live `DalbitContext.SkyGarden` to ServerStorage as the backup. The lifts serve only floors
+   whose lobbies are built (README section 25), so 181 drops out of the live lifts from here.
+4. Landing 5b with gust-sky's lift commit; Rojo syncs it. Nothing in the place still reads the garden.
+5. The context swap: OwnTower rebuilt with floor 181 closed; then the locks gate and context.sums retaken without the
+   SkyGarden row (the joints gate does not cover the context, README section 17 item 10).
+6. One Play on the main path (a `playtest`, Sonnet, with a scripted second participant where two are needed):
    - ride from the street to SKY GATE's park, and from the park's core stop to a leg stop on foot;
    - sit on a pavilion cushion, order the tea set, and watch a server appear at the park's lobby, walk the stones and
      lay the tray; ask for the CHECK;
@@ -241,7 +287,7 @@ Held by the director as one turn, after section 6's landing:
    - set the clock past dusk: the painting glows, the garden's lights and sounds switch, the night goal counts;
    - a jump at a park guard is turned back by the updraft;
    - F9 clean.
-5. The writer deletes its own backup once the gates pass. Rojo stays connected throughout.
+7. The writer deletes its own backup once the gates pass. Rojo stays connected throughout.
 
 ## 10. Questions for the user (one proposed answer each)
 
