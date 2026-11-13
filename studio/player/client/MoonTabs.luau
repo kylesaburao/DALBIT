@@ -7,8 +7,9 @@
 --                                      registration of the same name replaces the first, with a warning. opts.sizing
 --                                      (MoonLayout.Sizing, default Content) is how the tab sizes the wide panel:
 --                                        Full     the panel's widest and its full height (SHOP, OWNED, STORE); the box
---                                                 is at least the body's height (MoonHudState's bodyH), its lanes
---                                                 MoonHudState's lanes (MoonLayout.columns)
+--                                                 is the body's height (MoonHudState's bodyH), fixed, so its lanes
+--                                                 fill it and the body never scrolls; its lanes MoonHudState's lanes
+--                                                 (MoonLayout.columns)
 --                                        Pane     the panel's widest, as tall as the box's rows (ALBUM)
 --                                        Content  as wide as the box's widest row (never under HeaderMinWidth or the
 --                                                 header's own width) and as tall as its rows (STATS, GOALS, EVENTS):

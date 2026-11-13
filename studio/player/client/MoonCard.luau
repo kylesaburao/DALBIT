@@ -4,8 +4,9 @@
 -- every look value Kit.Display's (HudLook) or Kit.MoonPanel's (opts.V). Sizes are px at ReferenceHeight: put a card
 -- under its panel's UIScale.
 --   MoonCard.State             MoonParts.CardState: Rest, Hover, Selected, Focus, Dim
---   MoonCard.new(parent?, opts) -> Card   a card CardHeight tall and its parent's width (root.Size is the caller's to
---     change, a grid's cell): the picture slot (`card.picture`, a Frame CardPicture tall that the preview or icon fills,
+--   MoonCard.new(parent?, opts) -> Card   a card CardHeight tall (opts.height; a phone's Card PhoneCardHeight) and its
+--     parent's width (root.Size is the caller's to change, a grid's cell): the picture slot (`card.picture`, a Frame
+--     CardPicture tall (opts.picture; a phone's Card PhoneCardPicture) that the preview or icon fills,
 --     CardGap in from the top and sides, the track's faint face), the NEW pill (HudChips.pill Small, Kit.MoonPanel.New)
 --     at the picture's top left when opts.isNew, the name (ITEM tier, one line) under it, then the price (VALUE at Rest)
 --     at the left and the mark (TAG) at the right. A RingWidth ring round it, CornerRadius corners, the Led focus ring
@@ -15,7 +16,8 @@
 --     (`card.picture`; an ImageLabel of opts.image when given, else HudIcons' opts.glyph, else empty: the upload is
 --     pending), then the name with its NEW pill (HudChips.tag, NewPillIndexPaddingX) over the price and the mark; the
 --     name truncates before the pill (MoonParts.tileNameRoom).
---   opts: name, price?, mark?, isNew?, keep? (a HudText.Keep reason for the name), V (Kit.MoonPanel by name),
+--   opts: name, price?, mark?, isNew?, keep? (a HudText.Keep reason for the name), height?, picture?, V (Kit.MoonPanel
+--     by name),
 --     onActivated?, onHover?(on) (the mouse over it, or the gamepad's focus on it: the live preview's cue).
 --   card.state(state)          its state: Rest the resting ring and a clear face; Hover the ring at
 --     CardHoverRingTransparency; Selected the lit ring over the Led face at HighlightTransparency; Focus as Rest (the
@@ -59,6 +61,7 @@ export type Options = {
 	image: string?,
 	glyph: string?,
 	height: number?,
+	picture: number?,
 }
 
 export type Card = {
@@ -217,8 +220,8 @@ end
 
 function MoonCard.new(parent: Instance?, opts: Options): Card
 	local V = opts.V
-	local rows = MoonParts.cardRows(display(), V)
-	local root, ring = button(V.CardHeight)
+	local rows = MoonParts.cardRows(display(), V, opts.picture)
+	local root, ring = button(if opts.height ~= nil then opts.height else V.CardHeight)
 	local picture = slot(root)
 	picture.Position = UDim2.fromOffset(rows.inset, rows.inset)
 	picture.Size = UDim2.new(1, -2 * rows.inset, 0, rows.picture)

@@ -32,6 +32,10 @@
 -- open panel with no box published leaves the bar at the bottom (a warning, once per panel); a box with no room beside
 -- it hides the bar until the room comes back (HotbarRules' covered, as the compact MOON panel on a phone: a warning,
 -- once; board-check R3-7). The hall DJ panel (an edge panel too) hides the bar instead.
+--   The right-edge discs: the bar keeps clear of their column too (HotbarRules.rail of the discs standing, each where
+-- every disc's client places it: EdgeSlot.place on this GUI, which keeps to the same insets, with the presence
+-- (Kit.Display.EdgePresence), the rail's cover (EdgeCoverAttribute) and the jump button's top), so beside a full-height
+-- panel it hides rather than stand under the discs; a change of a disc's presence or the cover lays it out again.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.Hotbar. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/Hotbar.client.luau.
 
@@ -63,6 +67,7 @@ local PLAYER = table.freeze({
 	HudNames = "HudNames",
 	SettingsRules = "SettingsRules",
 	EdgeBox = "EdgeBox",
+	EdgeSlot = "EdgeSlot",
 	HudViewport = "HudViewport",
 })
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
@@ -73,6 +78,7 @@ type HudIconsT = typeof(require(ReplicatedStorage.DalbitPlayer.HudIcons))
 type HudNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.HudNames))
 type SettingsRulesT = typeof(require(ReplicatedStorage.DalbitPlayer.SettingsRules))
 type EdgeBoxT = typeof(require(ReplicatedStorage.DalbitPlayer.EdgeBox))
+type EdgeSlotT = typeof(require(ReplicatedStorage.DalbitPlayer.EdgeSlot))
 type HudViewportT = typeof(require(ReplicatedStorage.DalbitPlayer.HudViewport))
 local Kit = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.Kit)) :: KitT
 local playerFolder = ReplicatedStorage:WaitForChild(PLAYER.Folder)
@@ -83,6 +89,7 @@ local HudIcons = require(playerFolder:WaitForChild(PLAYER.HudIcons)) :: HudIcons
 local HudNames = require(playerFolder:WaitForChild(PLAYER.HudNames)) :: HudNamesT
 local SettingsRules = require(playerFolder:WaitForChild(PLAYER.SettingsRules)) :: SettingsRulesT
 local EdgeBox = require(playerFolder:WaitForChild(PLAYER.EdgeBox)) :: EdgeBoxT
+local EdgeSlot = require(playerFolder:WaitForChild(PLAYER.EdgeSlot)) :: EdgeSlotT
 local HudViewport = require(playerFolder:WaitForChild(PLAYER.HudViewport)) :: HudViewportT
 
 local T = Kit.Food.Tools
@@ -98,6 +105,7 @@ local PROPS = table.freeze({ AbsoluteSize = "AbsoluteSize", CanvasPosition = "Ca
 local REMOTE_EVENT = ToolNames.REMOTE_CLASS[ToolNames.REMOTE.ToolsResult]
 local CENTRE, BOTTOM = 0.5, 1 -- anchor shares
 local CLEAR = 1 -- a transparency: nothing drawn
+local LIST_SEP = "," -- between the disc names in Kit.Display.EdgeButtons
 local HIDDEN_BAR = 0 -- the bar's scrollbar: none (the bar scrolls by drag, swipe or wheel over it)
 
 local ITEM_NAMES: HotbarItem.Names = table.freeze({
@@ -295,21 +303,44 @@ local function names()
 	namePill.root.Visible = true
 end
 
--- the open edge panel's published box (EdgeBox) and, on touch, the jump button's, in the GUI's px, for the bar to keep
--- clear of (HotbarRules.obstacles); none while no panel is open (or in photo mode, or under the hall DJ panel, each of
--- which hides the bar)
-local function obstacles(): { HotbarRules.Rect }
-	local open = player:GetAttribute(D.EdgeOpenAttribute)
-	if type(open) ~= "string" or photo or under then
+-- the right-edge discs' column in the GUI's px (HotbarRules.rail): each disc standing where its own client places it
+local function railBox(size: Vector2, jump: HotbarRules.Rect?): HotbarRules.Rect?
+	local s = SettingsRules.scale(HudViewport.height(D.ReferenceHeight), D)
+	local jumpTop = if jump ~= nil then jump.y else nil
+	local shown = EdgeSlot.shown(player, D.EdgePresence)
+	local keep = player:GetAttribute(D.EdgeCoverAttribute)
+	local safeRight = HudViewport.safeRight(gui)
+	local discs: { HotbarRules.Disc } = {}
+	for _, name in string.split(D.EdgeButtons, LIST_SEP) do
+		if EdgeSlot.shows(name, keep) then
+			local standing = EdgeSlot.standing(D.EdgeButtons, name, shown, keep)
+			local slot = EdgeSlot.place(D.EdgeButtons, name, standing, size.Y, s, D, jumpTop, safeRight)
+			if slot ~= nil then
+				table.insert(discs, slot)
+			end
+		end
+	end
+	return HotbarRules.rail(discs, size.X, size.Y)
+end
+
+-- what the bar keeps clear of, in the GUI's px (HotbarRules.obstacles): the disc column; the open edge panel's published
+-- box (EdgeBox) and, on touch, the jump button's; nothing in photo mode or under the hall DJ panel (each hides the bar)
+local function obstacles(size: Vector2): { HotbarRules.Rect }
+	if photo or under then
 		return {}
+	end
+	local jump = EdgeBox.read(player, D.EdgeJumpAttribute, gui.AbsolutePosition)
+	local rail = railBox(size, jump)
+	local open = player:GetAttribute(D.EdgeOpenAttribute)
+	if type(open) ~= "string" then
+		return HotbarRules.obstacles(nil, nil, rail)
 	end
 	local box = EdgeBox.read(player, EdgeBox.name(D.EdgeBoxAttribute, open), gui.AbsolutePosition)
 	if box == nil then
 		warnOnce(open, "the open " .. open .. " panel publishes no box (EdgeBox): the bar stays at the screen's bottom")
-		return {}
 	end
 	-- on touch the jump button too (Sprint's published box), so the bar never stands beside the panel over it
-	return HotbarRules.obstacles(box, EdgeBox.read(player, D.EdgeJumpAttribute, gui.AbsolutePosition))
+	return HotbarRules.obstacles(box, jump, rail)
 end
 
 local function place()
@@ -322,9 +353,9 @@ local function place()
 	uiScale.Scale = scale
 	root.Size = UDim2.fromOffset(size.X / scale, size.Y / scale)
 	local span = HotbarRules.span(slots)
-	local l = HotbarRules.layout(V, span, size.X, size.Y, scale, obstacles())
+	local l = HotbarRules.layout(V, span, size.X, size.Y, scale, obstacles(size))
 	if l.covered then
-		warnOnce(NAMES.Bar, "no room beside the open panel: the bar hides until it closes")
+		warnOnce(NAMES.Bar, "no room clear of the open panel and the edge discs: the bar hides until there is")
 	end
 	layout = l
 	bar.Position = UDim2.fromOffset(l.x, l.y)
@@ -645,8 +676,14 @@ session:add(player:GetAttributeChangedSignal(Kit.PhotoMode.Attribute):Connect(fu
 	end
 	place()
 end))
+-- the presence attributes of the discs that come and go (Kit.Display.EdgePresence), by attribute
+local presence: { [string]: string } = {}
+for disc, attribute in EdgeSlot.presence(D.EdgePresence) do
+	presence[attribute] = disc
+end
 session:add(player.AttributeChanged:Connect(function(name: string)
-	if name == D.EdgeOpenAttribute or name == D.EdgeJumpAttribute or EdgeBox.isName(D.EdgeBoxAttribute, name) then
+	local edge = name == D.EdgeOpenAttribute or name == D.EdgeJumpAttribute or name == D.EdgeCoverAttribute
+	if edge or presence[name] ~= nil or EdgeBox.isName(D.EdgeBoxAttribute, name) then
 		place()
 	end
 end))

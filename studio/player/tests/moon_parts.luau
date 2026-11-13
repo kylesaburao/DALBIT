@@ -116,6 +116,21 @@ test("cards: the picture, name and price rows fit inside CardHeight", function()
 	truthy(rows.bottom <= V.CardHeight, "the rows end at " .. rows.bottom .. ", past CardHeight " .. V.CardHeight)
 end)
 
+-- brief 61 item 195 (the user's ruling: a phone's SHOP is PhoneShop's): its Card is 128 tall with its picture 64 over its
+-- name and price, where the compact grid drew 84-tall tiles with the picture at the left
+test("a phone's Card: PhoneShop's 128 tall, its 64 picture over the name and price, all inside", function()
+	eq(V.PhoneCardHeight, 128, "PhoneShop's Card height")
+	eq(V.PhoneCardPicture, 64, "PhoneShop's picture height")
+	local rows = MoonParts.cardRows(D, V, V.PhoneCardPicture)
+	eq(rows.picture, V.PhoneCardPicture, "the picture's height")
+	truthy(rows.nameTop >= rows.inset + rows.picture, "the name overlaps the picture")
+	truthy(rows.priceTop >= rows.nameTop + rows.nameHeight, "the price overlaps the name")
+	truthy(
+		rows.bottom + rows.inset <= V.PhoneCardHeight,
+		"the rows end at " .. rows.bottom .. ", past PhoneCardHeight less the inset"
+	)
+end)
+
 test("cards: two across at GridMin are the board's width and hold the worst-case name on one line", function()
 	local cardW = MoonParts.cardWidth(V.GridMin, V)
 	eq(cardW, BOARD_CARD_AT_MIN, "a card's width at GridMin")

@@ -13898,8 +13898,12 @@ do
 	V.TileHeight = 16 * U
 	V.TileIcon = 14 * U
 	V.TileColumns = 3
-	-- SHOP's and OWNED's item tiles in the compact panel (the phone and Tablet boards): taller, the icon centred down them
+	-- SHOP's and OWNED's item tiles in a compact panel off a phone (the Tablet board): taller, the icon centred down them
 	V.CompactCardHeight = 21 * U
+	-- SHOP's and OWNED's Cards on a phone (PhoneShop, PhoneOwned; EdgeSlot.phone), device px: the 2-across Card, its
+	-- picture over its name over its price (components.md "Card")
+	V.PhoneCardHeight = 32 * U
+	V.PhoneCardPicture = 16 * U
 end
 -- The item pane, SHOP and OWNED (brief 61 S4; ReplicatedStorage.DalbitPlayer.MoonPane, MoonPaneRules, MoonShopRules,
 -- MoonShopTab and MoonOwnedTab; the boards Shop, Owned, States A to S and the Phone* item boards): the pane's words,

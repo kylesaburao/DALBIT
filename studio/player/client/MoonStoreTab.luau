@@ -23,8 +23,8 @@
 -- The requests are the profile server's actions (Kit.Profile.Actions) through draw.send: the pane's BuyRobux, and
 -- FreeMoment from the free row. The tab redraws when the player enters or leaves ECLIPSE (a connection held for the tab
 -- box, look.connect).
--- The tab box's height: as SHOP's (MoonShopTab's header): the box's own when fixed, else PanelHeightFull less the
--- header and the panel's padding, with a warning once.
+-- The tab box's height: as SHOP's (MoonShopTab's header): the panel gives a full-height tab a box of the body's fixed
+-- height (MoonTabs' "Full" sizing) and the lanes fill it, so the body has no scroll room past them.
 -- State: per panel (weak keys on its draw) the picked tile, the tile open in compact and a hand-off's scroll. Every
 -- render draws the lanes anew; the scrollers end at the box's next clear, the pane taken out first.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonStoreTab. Mirror of studio/player/client/MoonStoreTab.luau in the
@@ -125,16 +125,6 @@ type Lanes = {
 	grid: MoonScroller.Scroller?,
 	compact: boolean,
 }
-
--- the lanes' height: the box's own when the panel fixes it, else the full tab's reference height (header comment)
-local function laneHeight(b: Frame, draw: Draw): UDim
-	if b.AutomaticSize ~= Enum.AutomaticSize.Y and b.AutomaticSize ~= Enum.AutomaticSize.XY then
-		return UDim.new(1, 0)
-	end
-	say("BoxHeight", MODULE .. "the tab box sizes to its content; the lanes take the full tab's height from Kit")
-	local V = draw.V
-	return UDim.new(0, V.PanelHeightFull - V.HeaderHeight - 2 * V.PanelPadding)
-end
 
 -- a tile's icon until the uploads return: its kind's house glyph
 local function glyphOf(kind: MoonPaneRules.Kind): string
@@ -436,7 +426,7 @@ function MoonStoreTab.render(b: Frame, draw: Draw)
 	}
 	draw.back = l.pane.back
 	local root = clearFrame()
-	root.Size = UDim2.new(UDim.new(1, 0), laneHeight(b, draw))
+	root.Size = UDim2.fromScale(1, 1) -- the box's fixed height (header comment)
 	look.place(root, b)
 	if l.compact then
 		compactView(l, b, root)

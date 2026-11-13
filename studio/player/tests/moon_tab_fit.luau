@@ -635,7 +635,7 @@ test("GOALS: no real goal name cuts at 844 x 390, 667 x 375, 640 x 360 or any wi
 end)
 
 -- item 185: the compact header (the balance, the tab track, SAVING OFF) at Montserrat's widths stays inside the
--- panel, and on the phone boards' 844 x 390 the track shows every tab without scrolling
+-- panel, and on the phone boards' 844 x 390 the track without SAVING OFF shows every tab without scrolling
 test("the compact header fits inside the panel; at 844 x 390 the whole tab track shows", function()
 	local spacing = MoonLayout.trackSpacing(MODE.Compact, V, D)
 	local texts: { number } = {}
@@ -660,9 +660,8 @@ test("the compact header fits inside the panel; at 844 x 390 the whole tab track
 			padXMin = V.CompactTabPaddingXMin,
 			saving = saving,
 		})
-		local savingW = if fit.saving == MoonLayout.Saving.Words
-			then saving.icon + saving.gap + saving.words
-			else saving.icon
+		eq(fit.saving, MoonLayout.Saving.Words, sc.name .. ": SAVING OFF shows its words (the boards' Tag)")
+		local savingW = saving.icon + saving.gap + saving.words
 		local used = words + V.CompactHeaderGap + fit.track + V.CompactHeaderGap + savingW
 		assert(used <= room + PX_TOL, string.format("%s: the header takes %.1f of %.1f px", sc.name, used, room))
 		print(
@@ -675,7 +674,75 @@ test("the compact header fits inside the panel; at 844 x 390 the whole tab track
 			)
 		)
 		if sc.w == 844 then
-			assert(not fit.scrolls, sc.name .. ": the tab track scrolls where the phone boards show it whole")
+			-- the browse boards (PhoneShop, PhoneStats: no SAVING OFF) show the track whole; with SAVING OFF and the
+			-- worst balance it may scroll (PhoneStats' and PhoneGoals' worst case)
+			local plain = MoonLayout.headerFit({
+				room = room,
+				words = words,
+				gap = V.CompactHeaderGap,
+				texts = texts,
+				height = D.TargetHeight,
+				spacing = spacing,
+				padXMin = V.CompactTabPaddingXMin,
+			})
+			assert(not plain.scrolls, sc.name .. ": the tab track scrolls where the phone boards show it whole")
+		end
+	end
+end)
+
+-- the g2 r3 captures at 667 x 375 (MOON's disc alone on a phone, item 186.1): SAVING OFF showed its warn ring alone
+-- beside a track of equal slots; the boards' Tag (PhoneStats, PhoneGoals) keeps its words, and the tabs, content-sized,
+-- keep the most padding that fits, whatever the balance and however many discs stand on the rail
+test("SAVING OFF keeps its words on every compact header; the tabs keep the most padding that fits", function()
+	local spacing = MoonLayout.trackSpacing(MODE.Compact, V, D)
+	local texts: { number } = {}
+	for i, tab in string.split(V.Tabs, ",") do
+		texts[i] = measure(V["Tab_" .. tab])
+	end
+	for _, sc in SCREENS do
+		if sc.h > sc.w or MoonLayout.mode(sc.w, sc.h, D, V) ~= MODE.Compact then
+			continue
+		end
+		local insets = ScreenMatrix.insets(sc, D, V.TopbarReference)
+		local s = MoonLayout.hudScale(sc.h, D)
+		local guiW, guiH = sc.w - insets.left - insets.right, sc.h - insets.top - insets.bottom
+		local jumpTop = if sc.touch then EdgeSlot.jumpRule(guiW, guiH, Kit.Player).y else nil
+		local phone = EdgeSlot.phone(sc.w, sc.h, D.PhoneShortSide)
+		for _, count in { 1, ALL_DISCS } do
+			local column = MoonLayout.discColumn(guiW, guiH, s, count, D, jumpTop, nil, phone)
+			local rect = MoonLayout.compact(sc.h, insets, { left = column.left + insets.left, gap = column.gap }, D)
+			for _, balance in { 135, 9999999 } do
+				local spec: HudTypes.AmountSpec =
+					{ currency = HudNames.Currency.Moon, value = balance, tier = HudNames.Tier.Figure }
+				local what = string.format("%s, %d disc(s), balance %d", sc.name, count, balance)
+				local fit = MoonLayout.headerFit({
+					room = rect.width - 2 * V.CompactPadding,
+					words = HudAmountRules.width(spec, V, V.CompactFigureSize, true, widthAt, D),
+					gap = V.CompactHeaderGap,
+					texts = texts,
+					height = D.TargetHeight,
+					spacing = spacing,
+					padXMin = V.CompactTabPaddingXMin,
+					saving = SAVING_TAG,
+				})
+				eq(fit.saving, MoonLayout.Saving.Words, what .. ": SAVING OFF's words")
+				assert(fit.padX >= V.CompactTabPaddingXMin, what .. ": the tabs' padding under its floor")
+				if fit.padX < spacing.padX then
+					local wider = MoonLayout.trackWidth(texts, D.TargetHeight, spacing, fit.padX + 1)
+					assert(wider > fit.track, what .. ": the tabs take less padding than fits")
+				end
+				if count == 1 and balance == 135 then
+					print(
+						string.format(
+							"      %s: track %.1f, padX %d%s",
+							what,
+							fit.track,
+							fit.padX,
+							if fit.scrolls then " (scrolls)" else ""
+						)
+					)
+				end
+			end
 		end
 	end
 end)

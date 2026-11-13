@@ -8,9 +8,15 @@
 --   picture, moving while hovered) and the pane (MoonPane). A tap on a card picks it (its ring lit) and shows it in the
 --   pane; a slot in the index scrolls the grid to its heading. The index lane fades into the glass at its bottom while
 --   more slots lie under it, and the compact slot strip at its ends (MoonFade).
---   Compact (phone and tablet): the slot words in a horizontal track over the grid of tiles (MoonCard.tile, two across);
---   a tap opens the item full width, its preview on top with BACK (TERTIARY) inside it (the pane); BACK returns to the
---   grid. In the Tablet's room (MoonPaneCompact.room) the open item's slot stays under it: its heading and its tiles.
+--   Compact (phone and tablet): the slot words in a horizontal track over the grid, the track's fill, line and round
+--   caps on a fixed strip with the words scrolling across inside it, the fades inside its caps (PhoneShop) and the
+--   chosen slot scrolled into view. On a phone (EdgeSlot.phone, state.phone; PhoneShop, PhoneOwned) the track picks the
+--   slot and the grid holds that slot's Cards alone, two across with no heading (MoonCard.new at PhoneCardHeight, its
+--   picture PhoneCardPicture over its name and price); off a phone (the Tablet board) the grid holds every slot, each
+--   under its heading, in tiles (MoonCard.tile at CompactCardHeight), and the track scrolls the grid to a slot's heading.
+--   A tap opens the item full width, the pane's header with BACK (TERTIARY) over its preview; BACK returns to the grid.
+--   In the Tablet's room (MoonPaneCompact.room) the open item's slot stays under it: its heading and its tiles; in a
+--   Phone room the pane stands alone and the panel sizes to it (MoonShopTab.sizingNow: PhoneItem's 86 + 212).
 --   B (draw.back) steps back in the pane first (MoonPane.back: a confirm cancelled, GIFT TO closed), then from a compact
 --   open item to the grid; with neither, B closes the panel.
 --   The tab opens on the picked item's slot, else the slot last shown (remembered between opens, metric 12), else the
@@ -20,9 +26,13 @@
 --   MoonShopTab.lanes(b, draw, list, place)   the lanes for MoonShopRules sections `list` (OWNED's too), place a
 --                                        MoonShopRules.Place (the pane's price and gift rows show in SHOP only)
 --   MoonShopTab.specOf(key) -> MoonPreviewRules.Spec   a catalogue item's preview spec (STORE's VIP pieces read it)
--- The tab box's height: the panel gives a full-height tab a box of fixed height (MoonTabs' "Full" sizing); a box that
--- sizes to its content (the panel before that sizing) gets PanelHeightFull less the header and the panel's padding,
--- with a warning once.
+--   MoonShopTab.sizingNow(draw, place) -> MoonLayout.Sizing?   how the tab sizes the panel now (MoonTabs' opts.now):
+--                                        Content while an item is open alone in a compact Phone room
+--                                        (MoonPaneCompact.sizing), else nil (the registered Full)
+--   MoonShopTab.fit(draw, place, room) -> MoonTabFit.Fit?   that open item's content size (MoonPaneCompact.fit; MoonTabs'
+--                                        opts.fit), nil while the tab sizes Full
+-- The tab box's height: the panel gives a full-height tab a box of the body's fixed height (MoonTabs' "Full" sizing)
+-- and the lanes fill it, so the body has no scroll room past them; an item open alone sizes the lanes to its pane.
 -- State: per panel (weak keys on its draw) the slot shown last and the item open in compact, per tab; the cards built
 -- this draw. Nothing else is kept: every render draws the lanes anew, and the scrollers end at the box's next clear.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonShopTab. Mirror of studio/player/client/MoonShopTab.luau in the
@@ -34,6 +44,7 @@ local SayOnce = require("../DalbitShared/SayOnce")
 
 local HudFontMetrics = require("./HudFontMetrics")
 local HudText = require("./HudText")
+local HudTracks = require("./HudTracks")
 local HudTypeRules = require("./HudTypeRules")
 local MoonCard = require("./MoonCard")
 local MoonFade = require("./MoonFade")
@@ -48,9 +59,11 @@ local MoonParts = require("./MoonParts")
 local MoonPreview = require("./MoonPreview")
 local MoonPreviewRules = require("./MoonPreviewRules")
 local MoonScroll = require("./MoonScroll")
+local MoonScrollRules = require("./MoonScrollRules")
 local MoonScroller = require("./MoonScroller")
 local MoonShopRules = require("./MoonShopRules")
 local MoonStoreRules = require("./MoonStoreRules")
+local MoonTabFit = require("./MoonTabFit")
 local MoonType = require("./MoonType")
 
 type Draw = MoonLook.Draw
@@ -65,6 +78,8 @@ local TEXT_SIZE = "TextSize" -- a text size name's px in Kit.Display: <Size>Text
 local PLACE = MoonShopRules.Place
 local CARD = MoonCard.State
 local CLEAR = 1
+-- the phone strip's readings whose settling scrolls its chosen slot into view again
+local STRIP_READINGS: { string } = table.freeze({ "AbsoluteCanvasSize", "AbsoluteWindowSize" })
 local STORE = MoonStoreRules.shopStore(Kit.Store, Catalogue.Sale)
 -- the preview's kinds: a Kit.Profile.Finish entry is lit when its material is Neon (a ViewportFrame draws it flat)
 local KINDS = MoonShopRules.kinds(Kit, function(finish: any): boolean
@@ -102,16 +117,6 @@ local function clearFrame(): Frame
 	return f
 end
 
--- the lanes' height: the box's own when the panel fixes it, else the full tab's reference height (header comment)
-local function laneHeight(b: Frame, draw: Draw): UDim
-	if b.AutomaticSize ~= Enum.AutomaticSize.Y and b.AutomaticSize ~= Enum.AutomaticSize.XY then
-		return UDim.new(1, 0)
-	end
-	say("BoxHeight", MODULE .. "the tab box sizes to its content; the lanes take the full tab's height from Kit")
-	local V = draw.V
-	return UDim.new(0, V.PanelHeightFull - V.HeaderHeight - 2 * V.PanelPadding)
-end
-
 -- an item's preview spec (MoonPreviewRules), from the catalogue
 local function specOf(key: string): MoonPreviewRules.Spec
 	return MoonPreviewRules.spec({ key = key, source = MoonPreviewRules.Source.Item }, Catalogue, KINDS)
@@ -138,6 +143,7 @@ type Lanes = {
 	grid: MoonScroller.Scroller?,
 	gridHeights: { number },
 	lane: { MoonShopRules.LaneRow },
+	perSlot: boolean, -- a phone's compact grid: the track picks the slot, the grid holds its Cards alone
 }
 
 local function cardOf(l: Lanes, key: string?): Card?
@@ -200,7 +206,8 @@ local function heading(row: Frame, s: Section, look: MoonLook.Look, D: any)
 	count.LayoutOrder = 2
 end
 
--- a row of cards (wide) or tiles (compact), CardColumns across CardGap apart, each with its item's still preview
+-- a row of cards (wide; a phone's compact grid, at its Card size) or tiles (compact off a phone), CardColumns across
+-- CardGap apart, each with its item's still preview
 local function cardRow(l: Lanes, into: Frame, row: MoonShopRules.LaneRow, compact: boolean)
 	local draw = l.draw
 	local V, look = draw.V, draw.look
@@ -228,10 +235,13 @@ local function cardRow(l: Lanes, into: Frame, row: MoonShopRules.LaneRow, compac
 				end
 			end,
 		}
-		if compact then
+		local tile = compact and not l.perSlot
+		if tile then
 			opts.height = V.CompactCardHeight
+		elseif compact then
+			opts.height, opts.picture = V.PhoneCardHeight, V.PhoneCardPicture
 		end
-		local card = if compact then MoonCard.tile(into, opts) else MoonCard.new(into, opts)
+		local card = if tile then MoonCard.tile(into, opts) else MoonCard.new(into, opts)
 		card.root.Size = UDim2.new(1 / columns, -gap * (columns - 1) / columns, 1, 0)
 		card.root.LayoutOrder = i
 		card.state(restState(c, c.key == l.picked))
@@ -246,24 +256,26 @@ local function cardRow(l: Lanes, into: Frame, row: MoonShopRules.LaneRow, compac
 	end
 end
 
--- the grid lane: the sections' headings and card rows in a MoonScroller; `headless`, the card rows alone (the Tablet's
--- open item stands its slot's heading over the lane, on the panel's right edge)
-local function grid(l: Lanes, laneFrame: Frame, compact: boolean, headless: boolean?): MoonScroller.Scroller
+-- the grid lane: the sections' headings and card rows in a MoonScroller; `only`, those sections' card rows alone, with
+-- no heading (a phone's chosen slot; the Tablet's open item stands its slot's heading over the lane, on the panel's
+-- right edge). The lane's rows (l.lane) are the rows drawn, so a jump to a row reaches the row it names
+local function grid(l: Lanes, laneFrame: Frame, compact: boolean, only: { Section }?): MoonScroller.Scroller
 	local V, D, look = l.draw.V, l.draw.D, l.draw.look
-	local cardH = if compact then V.CompactCardHeight else V.CardHeight
-	l.lane = MoonShopRules.lane(l.list, V.CardColumns, cardH, D.ListLineHeight, V.CardGap)
+	local cardH = if not compact then V.CardHeight elseif l.perSlot then V.PhoneCardHeight else V.CompactCardHeight
+	local list = if only ~= nil then only else l.list
 	local rows: { MoonScroller.Row } = {}
-	l.gridHeights = {}
-	for _, r in l.lane do
-		if headless == true and r.heading then
+	l.lane, l.gridHeights = {}, {}
+	for _, r in MoonShopRules.lane(list, V.CardColumns, cardH, D.ListLineHeight, V.CardGap) do
+		if only ~= nil and r.heading then
 			continue
 		end
+		table.insert(l.lane, r)
 		table.insert(l.gridHeights, r.height)
 		table.insert(rows, {
 			height = r.height,
 			build = function(into: Frame)
 				if r.heading then
-					heading(into, l.list[r.section], look, l.draw.D)
+					heading(into, list[r.section], look, l.draw.D)
 				else
 					cardRow(l, into, r, compact)
 				end
@@ -275,9 +287,15 @@ local function grid(l: Lanes, laneFrame: Frame, compact: boolean, headless: bool
 	return scroller
 end
 
--- the grid scrolled to slot `index`'s heading, remembered as the slot shown
+-- slot `index` shown and remembered: on a phone the grid drawn anew with its Cards alone, else the grid scrolled to its
+-- heading
 local function showSlot(l: Lanes, index: number)
 	local s = l.list[index]
+	if s ~= nil and l.perSlot then
+		l.memo.slot[l.place] = s.slot
+		l.draw.render()
+		return
+	end
 	local row = MoonShopRules.headingRow(l.lane, index)
 	if s == nil or row == nil or l.grid == nil then
 		return
@@ -286,8 +304,33 @@ local function showSlot(l: Lanes, index: number)
 	MoonScroll.toRow(l.grid :: MoonScroller.Scroller, l.gridHeights, l.draw.V.CardGap, row)
 end
 
+-- the strip scrolled the least that shows the chosen slot whole, clear of the fades (MoonScrollRules.tabScroll, on the
+-- drawn option: a slot's NEW pill widens it), again whenever the strip's canvas or window settles
+local function keepInView(strip: ScrollingFrame, chosen: GuiObject, fade: number): { RBXScriptConnection }
+	local function show()
+		local view, canvas = strip.AbsoluteWindowSize.X, strip.AbsoluteCanvasSize.X
+		if view <= 0 or canvas <= 0 then
+			return
+		end
+		local now = strip.CanvasPosition.X
+		local left = chosen.AbsolutePosition.X - strip.AbsolutePosition.X + now
+		local x = MoonScrollRules.tabScroll(now, left, left + chosen.AbsoluteSize.X, view, canvas, fade)
+		if x ~= now then
+			strip.CanvasPosition = Vector2.new(x, 0)
+		end
+	end
+	local list: { RBXScriptConnection } = {}
+	for _, prop in STRIP_READINGS do
+		table.insert(list, strip:GetPropertyChangedSignal(prop):Connect(show))
+	end
+	show()
+	return list
+end
+
 -- the slot words as a selection track: vertical in the index lane with the glass fade at its bottom, across over the
--- compact grid with the fades at its ends (MoonFade, BC-MOON-18; their connections held for tab box b)
+-- compact grid on a fixed strip (the track's fill, line and round caps: HudTracks.frame) with the words scrolling across
+-- inside its line, the fades at its ends inside the caps and the chosen slot in view (MoonFade, BC-MOON-18; PhoneShop;
+-- their connections held for tab box b)
 local function slotTrack(
 	l: Lanes,
 	b: Frame,
@@ -303,9 +346,10 @@ local function slotTrack(
 			draw.look.connect(b, c)
 		end
 	end
-	local function build(into: Instance)
-		draw.look.track(into, labels, {
+	local function build(into: Instance): HudTracks.Track
+		return draw.look.track(into, labels, {
 			vertical = vertical,
+			bare = not vertical,
 			pills = pills,
 			selected = selected,
 			onSelect = function(index: number)
@@ -314,8 +358,14 @@ local function slotTrack(
 		})
 	end
 	if not vertical then
+		local line = D.RingWidth
 		local holder = clearFrame()
 		holder.Size = UDim2.new(1, 0, 0, (MoonShopRules.strip(D)))
+		HudTracks.frame(holder, line)
+		local window = clearFrame() -- inside the line: the words scroll and the fades stand here
+		window.Position = UDim2.fromOffset(line, line)
+		window.Size = UDim2.new(1, -2 * line, 1, -2 * line)
+		window.Parent = holder
 		local strip = Instance.new("ScrollingFrame")
 		strip.BackgroundTransparency = CLEAR
 		strip.BorderSizePixel = 0
@@ -324,14 +374,24 @@ local function slotTrack(
 		strip.AutomaticCanvasSize = Enum.AutomaticSize.X
 		strip.CanvasSize = UDim2.new()
 		strip.Size = UDim2.fromScale(1, 1)
-		strip.Parent = holder
+		strip.Parent = window
 		draw.look.place(holder, parent)
-		build(strip)
-		hold(MoonFade.ends(holder, strip, V.StripFade, D.TrackPadding, D))
+		local track = build(strip)
+		hold(MoonFade.ends(window, strip, V.StripFade, 0, D))
+		local chosen = if selected ~= nil then track.buttons[selected] else nil
+		if chosen ~= nil then
+			hold(keepInView(strip, chosen, V.StripFade))
+		end
 		return nil
 	end
 	local height = #labels * D.TargetHeight
-	local scroller = MoonScroller.new(parent, { rows = { { height = height, build = build } }, V = V, flush = true })
+	local rows: { MoonScroller.Row } = { {
+		height = height,
+		build = function(into: Frame)
+			build(into)
+		end,
+	} }
+	local scroller = MoonScroller.new(parent, { rows = rows, V = V, flush = true })
 	hold(MoonFade.bottom(parent, scroller.frame, V.IndexFade, V.ScrollLane, D))
 	return scroller
 end
@@ -406,9 +466,10 @@ local function slotUnder(l: Lanes, root: Frame, open: Card): MoonScroller.Scroll
 	local grow = Instance.new("UIFlexItem")
 	grow.FlexMode = Enum.UIFlexMode.Fill
 	grow.Parent = laneFrame
+	local only: { Section } = {}
 	for _, s in l.list do
 		if s.slot == open.slot then
-			l.list = { s }
+			only = { s }
 			local head = clearFrame()
 			head.Size = UDim2.new(1, 0, 0, l.draw.D.ListLineHeight)
 			heading(head, s, l.draw.look, l.draw.D)
@@ -417,14 +478,14 @@ local function slotUnder(l: Lanes, root: Frame, open: Card): MoonScroller.Scroll
 		end
 	end
 	l.draw.look.place(laneFrame, root)
-	return grid(l, laneFrame, true, true)
+	return grid(l, laneFrame, true, only)
 end
 
 local function compactView(l: Lanes, b: Frame, root: Frame, slot: number?)
 	local draw = l.draw
 	local look = draw.look
 	look.list(root, draw.D.RowGap)
-	local open = cardOf(l, l.memo.open[l.place])
+	local open = cardOf(l, l.memo.open[l.place]) -- lanes cleared an open item no longer in the list
 	if open ~= nil then
 		local function toGrid()
 			l.memo.open[l.place] = nil
@@ -435,9 +496,9 @@ local function compactView(l: Lanes, b: Frame, root: Frame, slot: number?)
 			return true
 		end
 		local tablet = MoonPaneCompact.room(draw.state.roomH, draw.V, draw.D) == MoonPaneCompact.Room.Tablet
-		local holder = clearFrame()
-		holder.Size = if tablet then UDim2.fromScale(1, 0) else UDim2.fromScale(1, 1)
-		holder.AutomaticSize = if tablet then Enum.AutomaticSize.Y else Enum.AutomaticSize.None
+		local holder = clearFrame() -- the pane's one height
+		holder.Size = UDim2.fromScale(1, 0)
+		holder.AutomaticSize = Enum.AutomaticSize.Y
 		look.place(holder, root)
 		l.pane.show(paneItemOf(open, draw, l.place), holder, { back = toGrid, fit = tablet })
 		onClear(b, draw, l.pane, if tablet then { slotUnder(l, root, open) } else {})
@@ -452,15 +513,31 @@ local function compactView(l: Lanes, b: Frame, root: Frame, slot: number?)
 	local _, taken = MoonShopRules.strip(draw.D)
 	gridLane.Size = UDim2.new(1, 0, 1, -taken) -- under the strip, so the last row scrolls into view
 	look.place(gridLane, root)
-	local g = grid(l, gridLane, true)
+	local shown = if l.perSlot and slot ~= nil then { l.list[slot] } else nil
+	local g = grid(l, gridLane, true, shown)
 	onClear(b, draw, l.pane, { g })
 	firstScroll(l, slot)
+end
+
+function MoonShopTab.sizingNow(draw: Draw, place: MoonShopRules.Place): MoonLayout.Sizing?
+	local memo = memos[draw]
+	local state = draw.state
+	local open = memo ~= nil and memo.open[place] ~= nil
+	return MoonPaneCompact.sizing(state.mode == MoonLayout.Mode.Compact, state.roomH, open, draw.V, draw.D)
+end
+
+function MoonShopTab.fit(draw: Draw, place: MoonShopRules.Place, room: MoonTabFit.Room): MoonTabFit.Fit?
+	if MoonShopTab.sizingNow(draw, place) == nil then
+		return nil
+	end
+	return MoonPaneCompact.fit(room, draw.V, draw.D)
 end
 
 function MoonShopTab.lanes(b: Frame, draw: Draw, list: { Section }, place: MoonShopRules.Place)
 	local memo = memoOf(draw)
 	local pane = MoonPane.of(draw)
 	local asked = if place == PLACE.Shop then draw.state.pickedItem else memo.picked[place]
+	local compact = draw.mode ~= nil and draw.mode ~= MoonLayout.Mode.Wide
 	local l: Lanes = {
 		draw = draw,
 		place = place,
@@ -474,13 +551,23 @@ function MoonShopTab.lanes(b: Frame, draw: Draw, list: { Section }, place: MoonS
 		grid = nil,
 		gridHeights = {},
 		lane = {},
+		perSlot = compact and draw.state.phone,
 	}
 	draw.back = pane.back
+	if compact and cardOf(l, memo.open[place]) == nil then
+		memo.open[place] = nil -- an open item no longer in the list: the grid
+	end
+	-- the lanes fill the tab box (Full: the body's fixed height), or an item open alone stands at its pane's height
 	local root = clearFrame()
-	root.Size = UDim2.new(UDim.new(1, 0), laneHeight(b, draw))
+	if MoonShopTab.sizingNow(draw, place) ~= nil then
+		root.Size = UDim2.fromScale(1, 0)
+		root.AutomaticSize = Enum.AutomaticSize.Y
+	else
+		root.Size = UDim2.fromScale(1, 1)
+	end
 	draw.look.place(root, b)
 	local slot = MoonShopRules.slotFor(list, asked, memo.slot[place])
-	if draw.mode ~= nil and draw.mode ~= MoonLayout.Mode.Wide then
+	if compact then
 		compactView(l, b, root, slot)
 	else
 		wide(l, b, root, slot)
