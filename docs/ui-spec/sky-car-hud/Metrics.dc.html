@@ -14,7 +14,7 @@ body{margin:0}
 a{color:#DEE4EC}a:hover{color:#ffffff}
 </style>
 </helmet>
-<div style="width: 1440px; min-height: 5200px; box-sizing: border-box; padding: 40px 48px 64px; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 40px;">
+<div style="width: 1440px; min-height: 5120px; box-sizing: border-box; padding: 40px 48px 64px; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 40px;">
 <div style="display: flex; flex-direction: column; gap: 8px;">
 <div style="font-size: 24px; line-height: 32px;">PRODUCTION METRICS</div>
 <div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; max-width: 1300px; line-height: 18px;">The twelve metrics of docs/ops/ui-loop.md stage 2, computed by this board's script from Kit.Display, Kit.Lifts.Hud and the Emergency board's screen geometry (the same numbers as the Screens board). HUD scale s = height / 720 clamped to 0.7..1.4; the panel and the prompt lay out at max(PanelMinScale, s). Widths are not modelled here: every box on these boards sizes to its words, measured by the renderer (the board's browser Montserrat; in the game, HudText.width).</div>
@@ -33,7 +33,7 @@ a{color:#DEE4EC}a:hover{color:#ffffff}
 </sc-for>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":5200}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":5120}}'>
 class Component extends DCLogic {
   renderVals() {
     const OK = '#DEE4EC', DIM = 'rgba(222,228,236,.62)', BAD = '#E8806F';
@@ -59,7 +59,7 @@ class Component extends DCLogic {
       const usable = sc[2] - sc[3], small = usable < D.SmallBelow, hs = H * ps, m = D.Margin * ps;
       let top = small ? usable * (1 - D.SmallBottom) - hs : (usable - hs) / 2;
       top = Math.max(m, Math.min(top, usable - m - hs));
-      // rule R8: on a desktop, never nearer the open chat window than ScreenMargin
+      // rule R8: on a desktop, never nearer the chat window's box than ScreenMargin, open or not
       const chatRule = sc[7] != null && top < sc[7] + m - sc[3];
       if (sc[7] != null) top = Math.max(top, sc[7] + m - sc[3]);
       const y = sc[3] + top, x = sc[4] + m;
@@ -68,12 +68,12 @@ class Component extends DCLogic {
       const gap = sc[6] != null ? sc[6] - (y + hs) : y - sc[7];
       const clear = `${pass(gap >= m - 0.05)} ${f1(gap)} ${sc[6] != null ? 'over the thumbstick ring' : 'under the chat'}`;
       const fits = y + hs <= sc[2] - m + 0.05;
-      return row(sc[0], s.toFixed(2), ps.toFixed(2), (small ? 'small' : 'centred') + (chatRule ? ', under the chat (R8)' : ''),
+      return row(sc[0], s.toFixed(2), ps.toFixed(2), chatRule ? 'under the chat (R8)' : small ? 'small' : 'centred',
         `${pass(D.Label * ps >= 12 - 0.05)} ${f1(D.Label * ps)} / ${f1(D.Value * ps)} / ${f1(D.Title * ps)}`, `${pass(D.Btn * ps >= 44 - 0.05)} ${f1(D.Btn * ps)}`,
         `${pass(fits)} ${f1(x)}, ${f1(y)} to ${f1(y + hs)}`, clear, `${pass(12 * ps >= 12 - 0.05 && D.Prompt * ps >= 44)} ${f1(14 * ps)} / ${f1(12 * ps)}, ${f1(D.Prompt * ps)} tall`);
     });
     const tables = [
-      { title: '1 SCREEN-SIZE MATRIX', grade: 'must', note: 'The panel and the prompt lay out at max(PanelMinScale, s), so text stays 12 px or more and targets 44 or more on every screen (the prompt by item 64). Breakpoint: the lift HUD\'s, Kit.Lifts.Hud.SmallBelow (420 px of usable height): under it the panel stands with its bottom 0.35 of the usable height up, else centred, and on a desktop never nearer the open chat window than ScreenMargin (rule R8: at 1280 x 600 the centred panel would reach the chat by 13.5 px). Every verdict is computed from its value: text 12 px or more, targets 44 or more, clearances ScreenMargin (at the panel\'s scale) or more. Touch drops the key cap. The tablet and 667 x 375 frames are on the Screens board.',
+      { title: '1 SCREEN-SIZE MATRIX', grade: 'must', note: 'The panel and the prompt lay out at max(PanelMinScale, s), so text stays 12 px or more and targets 44 or more on every screen (the prompt by item 64). Breakpoint: the lift HUD\'s, Kit.Lifts.Hud.SmallBelow (420 px of usable height): under it the panel stands with its bottom 0.35 of the usable height up, else centred, and on a desktop never nearer the chat window\'s box than ScreenMargin, whether chat is open or not, so the panel never moves (rule R8: at 1280 x 600 the centred panel would reach the chat by 13.5 px). Every verdict is computed from its value: text 12 px or more, targets 44 or more, clearances ScreenMargin (at the panel\'s scale) or more. Touch drops the key cap. The tablet and 667 x 375 frames are on the Screens board.',
         head: ['Screen', 'HUD scale s', 'Panel scale', 'Layout', 'Text META / VALUE / TITLE px', 'Target px', 'Panel left, top to bottom', 'Clearance', 'Prompt: text px, height'],
         rows: sizeRows },
       { title: '2 WORST-CASE CONTENT', grade: 'must', note: 'No player names, balances or prices appear (the ride is free). The variable strings are the bay names (Pad BayName attributes), the status words and the clock. Every slot is as wide as the widest it can show, so no real string is cut. The board\'s browser Montserrat at CSS px draws a little wider than Studio does at the same TextSize (Studio\'s TextSize is the line, 1219/1000 of the em), so the board\'s keyboard panel is 248 wide where the game\'s, from HudFontMetrics (RIDE TO MOONLIGHT 113.1 at 12), is 232; each sizes from its own measure, so neither overlaps.',
@@ -83,7 +83,8 @@ class Component extends DCLogic {
           row('WAITING FOR PAD (the widest status word)', 'status label slot', 'the slot is as wide as the widest status word', 'FITS: it sets the slot; the clock slot keeps its place'),
           row('RIDE TO MOONLIGHT and its key cap', 'panel action', 'rule R7: the panel widens to its widest action, for the whole ride', 'FITS: the panel is one width in every state of the ride'),
           row('RIDE FAILED, SKIP FAILED', 'status label slot', 'in the slot\'s ghosts', 'FITS'),
-          row('20 x W', 'panel title and action', 'rule R7: up to PaneWidth 320, then HudTypeRules.fit (next tier, then whole words before ...)', 'FITS by rule (Parts 5 draws it)'),
+          row('20 x W', 'panel title', 'rule R7: up to PaneWidth 320, then HudTypeRules.fit steps it down a tier: HEADING 12', 'FITS whole (Parts 5)'),
+          row('RIDE TO + 20 x W', 'panel action', 'rule R7: no tier below ACTION 12, so the action reads RIDE', 'FITS by rule (Parts 5)'),
           row('20 x W', 'pick view row', 'the row is the content\'s width; HudTypeRules.fit past it', 'FITS by rule'),
           row('Clock', 'panel, prompt', 'm:ss in tabular digits; the slot is as wide as 0:00', 'FITS: up to 9:59; flights are about 25 s; Holding and Landed show none')
         ] },
@@ -126,7 +127,7 @@ class Component extends DCLogic {
         head: ['Neighbour', 'Rule'],
         rows: [
           row('Roblox topbar', 'ScreenMargin under its inset at least.'),
-          row('Roblox chat', 'Desktop: the panel stands ScreenMargin or more under the open chat window on every screen (rule R8; section 1). Phone: chat is closed by default; an opened chat window covers the panel until closed, as it covers the lift HUD.'),
+          row('Roblox chat', 'Desktop: the panel stands ScreenMargin or more under the chat window\'s box on every screen, open or not, so opening chat never moves it (rule R8; section 1). Phone: chat is closed by default; an opened chat window covers the panel until closed, as it covers the lift HUD.'),
           row('Roblox purchase prompt', 'N/A: nothing is bought here.'),
           row('Other world prompts', 'None while seated: no prompt is enabled on the rider\'s client until they stand (rule R2), so E and X belong to the panel.'),
           row('The lift HUD', 'Never together: a player is in a lift car or a sky car seat, not both.'),
