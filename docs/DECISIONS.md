@@ -2427,3 +2427,10 @@ The answers of `docs/prompts/61-monetization.md` that mb1 built (answers 1 to 24
 |---|---|---|---|
 | d5c-1 | Locks under the generated Seoul root (the user, on lights and planting staying editable: "but why would that decision even be made? it was arbitrary") | Keep the restaurant's editable lights and planting / lock everything under DalbitSeoul | **Lock everything**: every part under DalbitSeoul, lights and planting included, carries the lock; the writers refuse an unlocked part (towerfix2; docs/DIRECTOR.md) |
 | d5c-2 | Tower facades | Adapt the study onto today's forms / build it as drawn | **As drawn**, the study the floor (brief 64 items 18, 20, 23); eaves as face plates (item 24); bank names (item 25) |
+
+## Main director, 2026-11-13
+
+| # | Decision | Options | Chosen |
+|---|---|---|---|
+| d13-1 | The game's audio over full scale (brief 61 item 194.2; g2's MOONLIGHT measurement: only ECLIPSE over, the ear +13.3 dBFS from nine in-step emitters) | Lower ECLIPSE only / lower everything 14 dB / every venue at about −1 dBFS | **"Lower ECLIPSE only"**: Kit.Sound.Muffle's Inside level about 0.153 (−16.3 dB) and Open at 0.8 of it, so the door spill keeps its share (replaces LS8's and 5d-33's "0.8 open" as a value); turn A |
+| d13-2 | The communal trench's sound (brief 66 answer 26) | Stay silent / add a sizzle | **"Add a sizzle"**, still no smoke (F19); turn A |
