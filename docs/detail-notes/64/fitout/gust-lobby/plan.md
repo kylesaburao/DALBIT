@@ -130,9 +130,10 @@ block from the south cross aisle to the north one, in line with the portal's rou
 opening off its east edge. So the spawn has 12-wide routes straight south to the portal, north to the Below walk
 (x -46 to -34, which overlaps it 8) and along the north cross aisle to the stadium door, as gust-sky's seam asks.
 
-**The block's layout** (my margin round the move's box; keep-outs first, then the pieces). The rects are zones; the
-pieces in them stand 6 clear of the landing walk's edges and of the landing's open sides: the flanks' pieces at x -24
-or more and |z| 12 or more, the west strip's at x -48 or less. The landing's one exit is the walk, which its door faces:
+**The block's layout** (my margin round the move's box; keep-outs first, then the pieces). The rects are zones. Seating
+stands 6 clear of the landing walk's edges and of the landing's open sides (the west strip's benches at x -48 or
+less); planters and post lanterns may stand 2 outside the walk's edge, as along every route, and 6 clear of the
+landing (|z| 12 or more). The landing's one exit is the walk, which its door faces:
 
 | Keep-out or piece | Rect (local x, z) | What |
 |---|---|---|
@@ -140,9 +141,9 @@ or more and |z| 12 or more, the west strip's at x -48 or less. The landing's one
 | The landing (the move's) | x -30 to -18, z -6 to 6 | Kept clear, 14 high to the shell's head |
 | The landing walk (route, mine) | x -42 to -30, z -50 to 34 inside the block | Tile field, kept clear; post lanterns on its edges as the other walks |
 | Concierge | x -60 to -42, z -18 to 18 | A desk 4 deep facing east at x -52 to -48, z -12 to 12, its guests' 6 at x -48 to -42 off the walk; staff behind; a lined back wall at x -60 to -58, 14 high, whose east face carries the 달빛 MOONLIGHT wordmark (20 x 4, from 9 to 13 up, over the desk and its staff) above hanji panels, so it is the first thing a spawned player reads through the core door, 62 away; its raft over the desk |
-| West strip, either side of the concierge | x -60 to -42, z -50 to -24 and z 24 to 34 | A console with a jar, a bench and planters |
-| Landing flanks | x -30 to -20.02, z -50 to -6 and z 6 to 34 | Freestanding benches facing the walk and trough planters behind them, clear of the shell's door face |
-| South strip | x -20.02 to 48, z -50 to -26.02 | The shell's south face lined, with the 바람 GUST wordmark toward the south cross aisle and the arrival lounge; a bench row with planters at z -48 to -44, open floor between |
+| West strip, either side of the concierge | x -60 to -42, z -50 to -24 and z 24 to 34 | A console with a jar, a bench (front at x -48) and a planter each side |
+| Landing flanks | x -30 to -20.02, z -50 to -6 and z 6 to 34 | Four bamboo troughs, x -28 to -24, at z -48 to -30, -28 to -12, 12 to 22 and 24 to 32, freestanding clear of the shell's door face; no seating |
+| South strip | x -20.02 to 48, z -50 to -26.02 | The shell's south face lined, with the 바람 GUST wordmark toward the south cross aisle and the arrival lounge; three benches with planters between at z -48 to -44, open floor between |
 | East strip | x 20.02 to 48, z -26.02 to 26.02 | The east face lined with hanji panels; a quiet waiting group (two benches, two consoles, planters) under its own raft, out of the walk's traffic |
 | North strip | x -20.02 to 48, z 26.02 to 34 | The north face lined, facing the stadium door's walk; otherwise open |
 
@@ -171,7 +172,7 @@ and reserved block). A figure in brackets is parts per piece unless it says "in 
 | Stadium concourse | event desk with props (90); 3 locker walls (about 200); merchandise counter and 6 shelving bays (420 in all); 8 kiosks (25); 24 benches (9); 16 standing tables (3); 30 rails (4); 4 totems (6); 12 bamboo planters (32); 2 rafts (150); tile field (160); linings and props (about 650 in all) | `hostDesk`, `Fitout.standingTable`, `hallBench`, the wine wall's shelving | 3,212 |
 | Arrival lounge | 10 seating groups (161); 3 rafts (150); 12 planters (25); 8 screens (17); tile field (100) | `Hall.waitingLounge`, `Raft.raft` | 2,596 |
 | Transit and cloakroom | Transit: 8 kiosks, 14 benches, 2 totems, 12 bamboo planters, raft, tile field (about 1,000 in all). Cloakroom: counter, a lined room with a door, 16 coat racks, shelves, raft (about 900 in all) | `hallBench`, `Circulation` bamboo, `hostDesk`, `Architecture` panelled, `Walls.door` | 1,900 |
-| Reserved block's margin (section 4's layout) | Concierge: desk, props, the lined back wall with hanji panels and its raft (150) (900 in all). The strips: 10 benches (9), 3 consoles with jars (20), 8 planters and troughs (25) and the east group's raft (150) (500 in all). Lining on the shell's north, east and south faces (about 350). That is 1,750; plus about 160 for the wordmark backing and the strips' tile edges | `hostDesk`, `Core` cladWall and hanjiPanel, `Circulation` | 1,910 |
+| Reserved block's margin (section 4's layout) | Concierge: desk, props, the lined back wall with hanji panels and its raft (150) (900 in all). The strips: 7 benches (9), 3 consoles with jars (20), 4 bamboo troughs and 4 planters (25) and the east group's raft (150) (about 500 in all). Lining on the shell's north, east and south faces (about 350). That is 1,750; plus about 160 for the wordmark backing and the strips' tile edges | `hostDesk`, `Core` cladWall and hanjiPanel, `Circulation` | 1,910 |
 | Arrival axis | 2 channels with kerbs and cubes (28 in all); 12 hanji lanterns (21); 24 tree planters (25); 16 benches (9); kerbs and inlays (about 176) | Hall's channels, `Hall.lantern`, `Fitout.planter`, `hallBench` | 1,200 |
 | Open floor | 12 bamboo planters (32) and 6 benches (9) round the column bay | `Circulation` bamboo, `hallBench` | 438 |
 | Threshold | 2 slat screens, 4 planters, wordmark plate, mat inlay (inside the glass; the portal's frame, sill and lit head are b7's T1) | `Fitout.slatScreen`, `Fitout.wordmark` | 250 |
@@ -188,8 +189,8 @@ and soil; each column bands and rings; each freestanding wall, bookcase and room
 rooms (pantries, cloakroom, restrooms) doors with frames, pulls and plates; floors in 8 x 8 tiles 0.2 thick with 0.1
 joints, or boards. The slab's beam grid runs over the column heads.
 
-**Seats:** about 1,065, inside the per-piece figures (tea house 298, wind bar 225, wind lounge 150, reading room 114,
-gallery 60, garden 52, concourse 48, arrival lounge 40, transit 28, axis 16, open floor 12, the block's margin 22: 10 benches, 2 seats each, and the concierge's 2 stools).
+**Seats:** about 1,060, inside the per-piece figures (tea house 298, wind bar 225, wind lounge 150, reading room 114,
+gallery 60, garden 52, concourse 48, arrival lounge 40, transit 28, axis 16, open floor 12, the block's margin 16: 7 benches, 2 seats each, and the concierge's 2 stools).
 
 ## 6. Part estimate and my share
 
@@ -422,4 +423,6 @@ lined wall with skirting, door with frame and hardware, coat rack, kiosk, bin, r
   lanterns and 1,008 square studs of tiles counted (V5); the wordmark rows matched to the layout (M6); the door side and
   shell confirmed by b6 in both places (M7); section 2's superseded core replaced by the shell's values (M8); the post
   lanterns' shift rule covers keep-outs and the concierge (M9); the 달빛 MOONLIGHT wordmark 20 x 4 at 9 to 13 up (M10).
-  Totals: 84,014 parts (ask 92,400, 26.3 percent of the headroom), about 775 lights, about 1,065 Seats, 45 signs.
+  Totals: 84,014 parts (ask 92,400, 26.3 percent of the headroom), about 775 lights, about 1,060 Seats, 45 signs.
+  Then, from the render's check: the landing flanks are 4 bamboo troughs and no seating (the flank strip is 4 deep once
+  seating stands 6 off the walk), 7 benches in the margin.
