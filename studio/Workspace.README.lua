@@ -7240,75 +7240,63 @@ Events       ServerStorage.DalbitFood: MealComplete (a sitting ends after a
 A wind up-draft carries a player who jumps or falls off a fall edge back onto
 the floor inside its guard (the user, 2026-10-31: "an invisible force like
 wind strongly acts on the player and carries and pushes them back on to the
-safe standing area"). It is the building's one jump-prevention measure: no
-invisible walls; the balustrades and guards stand as built.
-Edges         UpdraftRules.edges, from Plan, Kit.Detail, SKY GATE's park
-              page (ServerStorage.DalbitContext.SkyGateParkPlan) and Kit.Room
-              (no coordinates typed), each in its owner's frame. PortalSouth
-              and PortalNorth (owner OwnerBuilding, on the building frame):
-              the main floor's portal ends (Facade.portalEnd: the balustrade
-              BALUSTRADE_INSET in from the plate edge, between the glass lines
-              INT_X and PORTAL_X1, on Z_MAIN, open to the soffit; the lean
-              rail on its inside). While Kit.Room.Built is on (the walls'
-              corridor-end deck and sitting steps), they catch only a body
-              under the deck's top (Kit.Room.Deck.Boards), inside J
-              (Kit.Updraft.Court: GUST's block 2 less its offset about
-              Kit.Building's plate point) and never inside the steps' boxes
-              (Kit.Room.KeepOut.StepsW and StepsN); on the court round the
-              plate (Kit.Room.KeepOut.Plate) they catch only a fall (brief 66
-              answer 21.34, the user: "Catch falls only"): a body airborne
-              (its Humanoid Jumping or Freefall) whose feet last stood at or
-              above the court's level, midway between the steps' top tier and
-              the lowest floor (Plan.Z_LOWER), half the cap's height (CapH)
-              from each (UpdraftFall). Standing, walking or jumping on the
-              court, its benches or the steps is left alone, and a body that
-              walks off the steps onto the court stays there. With it off,
-              they catch up to the soffit, spare nothing and have no court.
-              ParkEdge1, ParkEdge2 and on (owner OwnerPark, on the page's
-              FRAME; UpdraftRules.parkEdges): one per entry of the page's
-              EDGES, its axis, guard line, outward side and open span the
-              page's, on the park's datum (plan z 0), its guard GUARD.top high
-              on a GUARD.shoe-deep shoe, open up to the visit box's top
-              (BOX.z1), which it catches up to, sparing nothing, with no
-              court, and where the DECK reaches the guard its span a step
-              DECK.rise up. With no park page the server warns and the park
-              has no edges. Each edge carries its owner's pieces in its sweep
-              (UpdraftRules.pieces): the portal's telescopes (its loungers
-              stand clear of it); while Kit.Room.Built is on they take the
-              walls' cut, with no telescope inside Kit.Room.Gate
-              (UpdraftRules.inGate) and each lean rail ending at
-              Kit.Room.LeanRailEnd (UpdraftRules.leanRails); the park has none
-              by its guards. Not fall edges: the lower floor under the portal
-              (glazed: Facade.lowerLines' LowerSouthPortal and
+safe standing area"). It is the one jump-prevention measure: no invisible
+walls; the balustrades and guards stand as built.
+Edges         UpdraftRules.edges, from Kit.Detail, SKY GATE's park page
+              (ServerStorage.DalbitContext.SkyGateParkPlan) and Kit.Updraft
+              (no coordinates typed), each a straight run of a guard in its
+              owner's frame (UpdraftEdge: a point on the guard's centre line,
+              the unit directions along it and outward). GUST's ring (brief 66
+              21.37, the user: "Keep it so a player cannot jump off gust
+              tower"; UpdraftRing, owner OwnerBuilding, in plate terms): the
+              rail on block 2's band round the ring outside J, one edge per
+              straight run of it (Kit.Updraft.Ring: an entry per face and
+              chamfer, East1, East2 and on, each with its Spared boxes, an
+              opening's; the rows copied from GUST's built band, held to it by
+              tools/rs/seoul-facades/tests/gust_ring_kit.rs), its floor the
+              eave's top at the rail's foot, rising along the run (slope), its
+              guard the rail's top, open up to J's roof (Plan.Z_DECK_TOP).
+              Each run catches only in its own sector from the ring's hub
+              (GUST's axis, Kit.Building's plate point), so nothing inside the
+              rail is caught: inside GUST's junction storey (J, its court, the
+              hall and its tower, the park round MOONLIGHT, the portal's ends
+              and decks, the building) no updraft catch fires (brief 66 21.37,
+              the user: "just disable the safety lift inside gust skyfloor
+              entirely"). ParkEdge1, ParkEdge2 and on (owner OwnerPark, on the
+              page's FRAME; UpdraftRules.parkEdges): one per entry of the
+              page's EDGES, along its axis, its guard line, outward side and
+              open span the page's, on the park's datum (plan z 0), its guard
+              GUARD.top high on a GUARD.shoe-deep shoe, open up to the visit
+              box's top (BOX.z1), sparing nothing, and where the DECK reaches
+              the guard its span a step DECK.rise up. With no park page the
+              server warns and the park has no edges. Not fall edges: the
+              portal's ends (inside the ring), the lower floor under the
+              portal (glazed: Facade.lowerLines' LowerSouthPortal and
               LowerNorthPortal), the stair void (it lands on the lower floor),
               the lift shafts (section 22, Void net), the district's deck and
               sunken market (guarded; a fall lands on the street).
 Zones         In an edge's terms (along it, out past its guard's centre line,
               up from its floor). The band: from BodyHalf past the guard's
               outer face (a player on the rail top is left alone) out to
-              BandOut, along the opening and BandSide past its ends, from
-              NetDepth under the floor up to the opening's head. The net: from
-              NetDepth under the floor down to where a body's feet are at the
-              highest head the street reaches (DistrictPlan GROUND_Z + REACH:
-              no one on the street or its deck, even on a prop a body tall, is
-              netted), out and along to NetOut. The court (Kit.Room.Built):
-              anywhere else on it, a Direct set-down however near, as a gust
-              runs only from out past a guard; on the court the net and the
-              court take only a fall (above), the band the same either way.
-              Client and server each keep the body's fall, stepped every frame
-              or scan. Pure tests on the root's
-              position, no parts. A band beats a net or the court; among
-              several zones, the nearest set-down point wins. An edge is live
-              while its owner is built: Kit.Updraft.OwnerBuilding (the
-              Building) or Kit.Updraft.OwnerPark (SKY GATE's park garden
-              element under the Seoul root's towers, which the Seoul build
-              makes), each a path under Workspace the server checks every
-              Scan. A root's place is taken into each owner's frame (the
-              Building's Kit.Building, the park's the page's FRAME) and every
-              edge is tested in its owner's plan terms, as are the net's
-              bottom and the carry's and the set-down's points and facing,
-              brought back to the world through the same frame
-              (BuildingFrame).
+              BandOut, along the run and BandSide past its ends, from NetDepth
+              under the floor up to the edge's ceiling. The net: from NetDepth
+              under the floor down to where a body's feet are at the highest
+              head the street reaches (DistrictPlan GROUND_Z + REACH: no one on
+              the street or its deck, even on a prop a body tall, is netted),
+              out and along to NetOut, Direct beyond GustReach of the set-down
+              point. A run with a hub (the ring's) catches only in its sector,
+              and any edge never inside its spared boxes. Pure tests on the
+              root's position, no parts. A band beats a net; among several
+              zones, the nearest set-down point wins. An edge is live while its
+              owner is built: Kit.Updraft.OwnerBuilding (the Building) or
+              Kit.Updraft.OwnerPark (SKY GATE's park garden element under the
+              Seoul root's towers, which the Seoul build makes), each a path
+              under Workspace the server checks every Scan. A root's place is
+              taken into each owner's frame (the Building's Kit.Building, the
+              park's the page's FRAME) and every edge is tested in its owner's
+              plan terms, as are the net's bottom and the carry's and the
+              set-down's points and facing, brought back to the world through
+              the same frame (BuildingFrame).
 Carry         The client script ReplicatedStorage.DalbitPlayer.Updraft carries
               its own player (the client owns its character): a root entering
               a band starts the carry (UpdraftRules.carry), a LinearVelocity
@@ -7317,18 +7305,18 @@ Carry         The client script ReplicatedStorage.DalbitPlayer.Updraft carries
               force, so holding forward can't beat it and the body visibly
               leaves the edge. Out: the outward run braked to rest over
               OutTime (a walking jump about 5.3 past the line, a sprinting one
-              to OutMax), lifting Lift over the entry and clear of the edge's
-              clearTop (the guard or a taller piece: the telescopes) by Clear.
-              Hang: HangTime. Back: over BackTime to ReturnInset inside the
-              line, SetSide in from the opening's ends, at the nearest spot
-              along the edge where a body stands clear of every piece by
-              BodyHalf (UpdraftRules.returnPoint); moving along onto it at its
-              height until it is past the guard's inner pieces (the lean
-              rail), then down to SetDrop over standing height on the floor
-              there, where it lets go. About 2 s in all. A body still past the
-              guard at the end starts another; a body CarryBreak off the curve
-              (moved or stopped by something else) is let go with no more than
-              the curve's own speed (UpdraftRules.release), never thrown.
+              to OutMax, or out to clear the floor's outer edge where it
+              stands further: the ring's eave), lifting Lift over the entry and
+              clear of the guard's top by Clear. Hang: HangTime. Back: over
+              BackTime to ReturnInset inside the line, SetSide in from the
+              run's ends (UpdraftRules.returnPoint); moving along onto it at
+              its height until it is past the guard's inner face, then down to
+              SetDrop over standing height on the floor there (the ring's
+              eave where it rises), where it lets go. About 2 s in all. A body
+              still past the guard at the end starts another; a body
+              CarryBreak off the curve (moved or stopped by something else) is
+              let go with no more than the curve's own speed
+              (UpdraftRules.release), never thrown.
 Net           A root in the net within GustReach of its set-down point gets
               the stronger gust (NetStrength; its rise at NetSpeed, from
               OutTime to NetRiseMax, standing off the slab's edge within
@@ -7348,19 +7336,14 @@ Gusts         The server alone announces each gust, once per carry
               UpdraftConfig. The request is trusted for nothing: it passes
               DalbitShared.Limiter (one per GustRequestGap, a Direct gust's
               length, per player) and only marks the player; a scan plays its
-              Direct gust only when a scan saw the root out past a live guard,
-              or over its court with its feet last standing at or above the
-              court's level, as a fall onto the court is set down within a frame of
-              its catch (UpdraftRules.pastGuard), no earlier than SetDownWindow before
+              Direct gust only when a scan saw the root out past a live guard
+              (UpdraftRules.pastGuard) no earlier than SetDownWindow before
               the request and a scan sees it on a set-down row
-              (UpdraftRules.atRow, within RowSlack), both within NetLatency
-              of the request (UpdraftRules.settle). Every announcement spends that record, so
-              one set-down plays one gust; a refused request is warned once
-              per reason, as is a request from a body no scan has seen
-              airborne (the Humanoid's state may not reach the server). Every
-              client then
-              plays the gust at that
-              character: its sound, Kit.Sound.Assets.Gusts (the portal's city
+              (UpdraftRules.atRow, within RowSlack), both within NetLatency of
+              the request (UpdraftRules.settle). Every announcement spends
+              that record, so one set-down plays one gust; a refused request
+              is warned once per reason. Every client then plays the gust at
+              that character: its sound, Kit.Sound.Assets.Gusts (the city
               gusts, preloaded) as a one-shot, an AudioPlayer in the root
               wired to an emitter there (InverseTapered, SoundNear to
               SoundFar), swelling over the rise with its pitch from
@@ -7375,21 +7358,21 @@ Values        Kit.Updraft; the client reads it from its copy of Kit
               (ReplicatedStorage.DalbitShared.Kit). The server publishes
               ReplicatedStorage.DalbitPlayer.UpdraftConfig
               (Kit.Updraft.Config): NetBottom, one Configuration per edge with
-              its fields, Live and a Configuration per piece, spared box and
-              court, and the Folder Frames (UpdraftNames.Instance.Frames) with
-              a Configuration per owner, named by its UpdraftRules.Owner key,
+              its fields, Live and a Configuration per spared box, and the
+              Folder Frames (UpdraftNames.Instance.Frames) with a
+              Configuration per owner, named by its UpdraftRules.Owner key,
               holding its frame (DalbitShared.FrameAttributes). Offline tests:
-              studio/player/tests/updraft.sh (the edges and pieces, the zones,
-              the set-down points clear of every piece, the carry's peaks,
-              clearances and continuity, the sound's envelope, the streaks, a
+              studio/player/tests/updraft.sh (the edges, the zones, nothing
+              caught inside GUST's storey, the set-down points in no zone, the
+              carry's peaks, clearances and continuity at the ring's faces and
+              chamfers and the park, the sound's envelope, the streaks, a
               client's Direct request and its limiter),
-              studio/player/tests/updraft_court.luau (the court's falls, as
-              the client's frames and the server's scans sample them) and
-              studio/player/tests/updraft_owner.luau (OwnerPark is a path the
-              Seoul build makes).
-Build         Facade.portalEnd builds the balustrade's shoe and glass, with
-              nothing over them. The zones are script-made, with no parts. The live Portal is rebuilt from this kit
-              at builder1's MOONLIGHT turn (brief 30).
+              studio/player/tests/updraft_ring.luau (the ring's runs and their
+              sectors) and studio/player/tests/updraft_owner.luau (OwnerPark
+              is a path the Seoul build makes).
+Build         The guards are the built ones: GUST's band rail (the Towers'
+              Seoul build) and the park's guards. The zones are script-made,
+              with no parts.
 
 
 33. THE SEOUL 2100 DEVELOPMENT: 한마당 CONVERGENCE (brief 42)

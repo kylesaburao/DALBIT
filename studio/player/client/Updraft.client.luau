@@ -1,8 +1,7 @@
 --!strict
 -- The updraft (brief 30, README section 32), on each client. Two jobs:
---   The carry: the local player owns their character, so this client carries it. Every frame it steps its body's fall
---   (UpdraftFall: airborne by the Humanoid's state, else where the feet stand), so a court catches only a fall onto
---   it; a root past a live fall edge's guard (UpdraftRules.zoneOf: its band, or the net under it) starts a carry
+--   The carry: the local player owns their character, so this client carries it. Every frame a root past a live fall
+--   edge's guard (UpdraftRules.zoneOf: its band, or the net under it) starts a carry
 --   (UpdraftRules.carry: out, hang, back) driven by a LinearVelocity on the root, capped at Strength (NetStrength for
 --   the net's gust) body weights, its velocity the curve's plus Gain times the distance off it: a force, so the body
 --   is carried, never stopped by a wall. A body in the net too far for a gust (Direct) is set down at once on its set-down point, and the client
@@ -23,7 +22,7 @@
 -- Values from Kit.Updraft (the client's copy of Kit, ReplicatedStorage.DalbitShared.Kit); the edges from
 -- ReplicatedStorage.DalbitPlayer.UpdraftConfig (Kit.Updraft.Config), which ServerScriptService.DalbitPlayer.Updraft
 -- publishes with NetBottom: one child Configuration per edge, its LiveAttribute true while its owner is built, with a
--- child Configuration per piece, spared box and court, and each owner's frame (UpdraftNames.Instance.Frames: a
+-- child Configuration per spared box, and each owner's frame (UpdraftNames.Instance.Frames: a
 -- Configuration per owner, the frame as DalbitShared.FrameAttributes). A root's place in each edge owner's plan terms,
 -- and the carry's and the set-down's plan points and directions back in the world, go through that owner's frame
 -- (DalbitShared.BuildingFrame). An owner whose frame isn't whole, or an edge whose owner has no frame, is left out with
@@ -44,7 +43,6 @@ local folder = script.Parent
 local PlayerNames = require("./PlayerNames")
 local Names = require("./UpdraftNames")
 local Rules = require("./UpdraftRules")
-local Fall = Rules.Fall
 local INSTANCE = Names.Instance
 local SHARED = PlayerNames.Shared
 local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
@@ -94,13 +92,13 @@ end
 local edges: { Rules.Edge } = {}
 for _, c in config:GetChildren() do
 	if c:IsA("Configuration") then
-		local pieces: { (string) -> any } = {}
+		local children: { (string) -> any } = {}
 		for _, q in c:GetChildren() do
 			if q:IsA("Configuration") then
-				table.insert(pieces, reader(q))
+				table.insert(children, reader(q))
 			end
 		end
-		local e = Rules.fromConfig(reader(c), pieces)
+		local e = Rules.fromConfig(reader(c), children)
 		if frames[e.owner] == nil then
 			warn("Updraft: edge " .. c.Name .. "'s owner has no frame; it is left out")
 			continue
@@ -161,9 +159,6 @@ type Carry = {
 	root: BasePart,
 }
 local carry: Carry? = nil
--- the local body's fall (UpdraftFall), and the root it is for: a new root starts it again
-local fall = Fall.new()
-local fallRoot: BasePart? = nil
 
 local function stop()
 	local c = carry
@@ -218,13 +213,8 @@ RunService.Heartbeat:Connect(function()
 	if carry ~= nil and carry.root ~= root then
 		stop()
 	end
-	if fallRoot ~= root then
-		Fall.reset(fall)
-		fallRoot = root
-	end
 	local up = rootUp(humanoid, root)
 	local at = placeOf(root.Position)
-	Fall.step(fall, Fall.isAirborne(humanoid:GetState().Name), at, up)
 	local c = carry
 	if c ~= nil then
 		local t = os.clock() - c.t0
@@ -247,7 +237,7 @@ RunService.Heartbeat:Connect(function()
 	if root.Anchored or humanoid.SeatPart ~= nil then
 		return
 	end
-	local zone = Rules.zoneOf(edges, K, at, netBottoms, up, fall)
+	local zone = Rules.zoneOf(edges, K, at, netBottoms, up)
 	if zone ~= nil then
 		begin(model, humanoid, root, zone)
 	end
