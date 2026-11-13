@@ -17533,7 +17533,7 @@ Kit.Updraft = {
 	-- tools/rs/seoul-facades/src/study/gust/blocks.rs (the block's w and d) and J's outline, offset(.., -30)
 	-- (docs/detail-notes/66/facade-detail.md); Luau has none, so they are read from here
 	CourtBlock = { 495, 385 }, -- block 2's plan size, along plate x and plate y
-	CourtOffset = 30,         -- J's face this far inside the block's outline
+	CourtOffset = 30, -- J's face this far inside the block's outline
 	-- the carry (UpdraftRules.carry): out, hang, back, about 2 s in all (the user)
 	OutTime = 0.5,            -- s: the outward run braked to rest while the updraft lifts (a constant brake: a run at
 	                          -- v goes v * OutTime / 2 further, a walk's 16 about 4 and a sprint's about 5.6)

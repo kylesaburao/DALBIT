@@ -929,8 +929,8 @@ test(
 	end
 )
 
--- Fails without the court (dir1's TestPlace Play: a walk-off from the W steps onto the court at x -39 was never picked
--- up): anywhere on the court beside the plate is a Direct set-down at the nearer end's set-down point, however near
+-- Catches a court root left where it stands (dir1's TestPlace case: a walk-off from the W steps onto the court at x
+-- -39): anywhere on the court beside the plate is a Direct set-down at the nearer end's set-down point, however near
 -- (a gust runs only from out past a guard), seen by the server's checks so its request plays.
 test(
 	"the court beside the plate: west of the W steps and east of the plate, set down directly at the nearer end",
@@ -991,10 +991,9 @@ test("the court's bounds: not inside the plate (lower or main floor), not on the
 	truthy(zoneIn(ENDS, -39, 120, NET_BOTTOM + ROOT_UP) == nil, "feet at the street's reach")
 end)
 
--- dir1's Play (a body teleported to rest on the court at plate (190, 265), in the north opening's line, beside one at x
+-- dir1's case (a body teleported to rest on the court at plate (190, 265), in the north opening's line, beside one at x
 -- 148): at rest inside the net each is a Net gust that rises under the soffit, over the guard and the pieces, and
--- ends on its set-down row on the floor, the same at both. (The Play's loop was TestPlace's own stand-in parts over
--- the spot; a broken carry no longer throws, below.)
+-- ends on its set-down row on the floor, the same at both.
 test(
 	"a body at rest on the court in the north opening's line and at x 148: the same Net gust, under the soffit",
 	function()
@@ -1023,9 +1022,9 @@ test(
 	end
 )
 
--- Fails without UpdraftRules.release: a carry broken off its curve (the body stopped or moved by something else) kept
--- the speed the force had driven it to, up to Gain * CarryBreak over the curve's, and threw the body (dir1's lift to
--- plate z 77 and fall, over and over).
+-- Catches a throw on a broken carry (the body CarryBreak off its curve, stopped or moved by something else): the body
+-- leaves at no more than the curve's speed, never the speed the force drove it to, up to Gain * CarryBreak over the
+-- curve's (dir1's case: a body lifted to plate z 77 and falling, over and over).
 test(
 	"a broken carry never throws: the body keeps no more than the curve's speed, at rest where the curve is",
 	function()
