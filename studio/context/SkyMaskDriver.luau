@@ -20,12 +20,30 @@
 --       each part's tiles (SkyMaskRaster.tiles of its world box), stored with it, and every root's tile sums: the part's hash
 --       (SkyMaskRaster.partHash, xor its salt, xor GLASS_SALT for a glass pane) added to every tile it reaches
 --       (SkyMaskPlan.addValue). step() after each part
+--   SkyMaskDriver.reach(r, store, from, step)
+--       records from to count's tiles, stored as place stores them, with no sums: the parts fetched over the dirty
+--       region from roots left unwalked, whose sums stay their stored ones. step() after each part
 --   SkyMaskDriver.index(h, store, step) -> Index
 --       the record numbers of each tile's parts, a counting sort over the places stored by place (no table.sort).
 --       step() after each part, in each of its two passes
 --   SkyMaskDriver.dirty(h, old, new) -> { number }
 --       the tile indices, ascending, where any root's sums differ between old and new ({ [name] = Sums } each); every
 --       tile when old is nil (a first build, or settings that differ)
+-- The changed-roots walk (spec section 4, "Walking only what changed"): a rebuild walks only the roots whose swap stamp
+-- moved since the stored mask, the parts under no root every time; every other root keeps its stored sums and mark
+-- (SkyMaskPlan.Mark), and its parts over the dirty tiles and their neighbours are fetched (reach) for the repaint and
+-- the glass. What it can't see is the stale check's (SkyMask.stale): an edit that goes through no swap.
+--   SkyMaskDriver.changed(stamps, marks?) -> { [root] = true }?
+--       the roots to walk: those of stamps (SkyMaskPlan.Stamp, every root's now) whose stamp text (SkyMaskPlan.stampOf)
+--       differs from its mark's. nil, every root, when marks is nil (no stored mask, or its settings differ) or any
+--       root is present with no stamp now, has no mark or was marked with none
+--   SkyMaskDriver.merge(fresh, stored, walked) -> { [root] = Sums }
+--       the world's sums: each walked root's fresh ones (none for a walked root with no parts), every other root's
+--       stored ones. Raises on fresh sums for a root not walked
+--   SkyMaskDriver.extent(marks) -> SkyMaskPlan.Box?   the box round every mark's extent (the grid's), nil for none
+--   SkyMaskDriver.touching(sums, region, walked) -> { root }
+--       the roots not walked whose sums hold a print in a tile of region (those with parts there), by name: the ones
+--       the fallback walks whole
 --   SkyMaskDriver.rebuild(r, store, index, dirty, old, options) -> ({ [index] = string }, RebuildStats)
 --       the tiles: each dirty tile filled again (SkyMaskRaster.fillTile), every other one old's. The raster filler
 --       builds each of the tile's painted parts' shapes, paints them (SkyMaskRaster.paintTile, step() after each part),
@@ -53,6 +71,7 @@ local SkyMaskDriver = {}
 type Header = SkyMaskRaster.Header
 type Range = SkyMaskRaster.Range
 type Sums = SkyMaskPlan.Sums
+type Mark = SkyMaskPlan.Mark
 export type Store<H> = {
 	data: buffer,
 	count: number,
@@ -188,6 +207,29 @@ local function rangeOf<H>(store: Store<H>, i: number): (number, number, number, 
 		buffer.readu16(b, at + 3 * U16)
 end
 
+-- record i's tiles (SkyMaskRaster.tiles of its world box, components and size read into scratch), stored in its record
+local function storeRange<H>(
+	r: SkyMaskRaster.Raster,
+	store: Store<H>,
+	i: number,
+	components: { number },
+	sx: number,
+	sy: number,
+	sz: number
+): Range?
+	local range = SkyMaskRaster.tiles(r, SkyMaskPlan.box(components, sx, sy, sz))
+	local b, at = store.data, (i - 1) * RECORD + RANGE
+	if range == nil then
+		buffer.writeu16(b, at, NO_RANGE)
+		return nil
+	end
+	buffer.writeu16(b, at, range.x0)
+	buffer.writeu16(b, at + U16, range.x1)
+	buffer.writeu16(b, at + 2 * U16, range.z0)
+	buffer.writeu16(b, at + 3 * U16, range.z1)
+	return range
+end
+
 function SkyMaskDriver.place<H>(
 	r: SkyMaskRaster.Raster,
 	store: Store<H>,
@@ -200,13 +242,9 @@ function SkyMaskDriver.place<H>(
 	local b = store.data
 	for i = 1, store.count do
 		local kind, sx, sy, sz = SkyMaskDriver.read(store, i, scratch)
-		local range = SkyMaskRaster.tiles(r, SkyMaskPlan.box(scratch, sx, sy, sz))
+		local range = storeRange(r, store, i, scratch, sx, sy, sz)
 		local at = (i - 1) * RECORD
 		if range ~= nil then
-			buffer.writeu16(b, at + RANGE, range.x0)
-			buffer.writeu16(b, at + RANGE + U16, range.x1)
-			buffer.writeu16(b, at + RANGE + 2 * U16, range.z0)
-			buffer.writeu16(b, at + RANGE + 3 * U16, range.z1)
 			local name = names[buffer.readu8(b, at + ROOT)]
 			if name == nil then
 				error(`{WHO}: record {i}'s root has no name`, 2)
@@ -231,12 +269,19 @@ function SkyMaskDriver.place<H>(
 					SkyMaskPlan.addValue(p, hash)
 				end
 			end
-		else
-			buffer.writeu16(b, at + RANGE, NO_RANGE)
 		end
 		step()
 	end
 	return byRoot
+end
+
+function SkyMaskDriver.reach<H>(r: SkyMaskRaster.Raster, store: Store<H>, from: number, step: () -> ())
+	local scratch: { number } = table.create(COMPONENTS, 0)
+	for i = from, store.count do
+		local _, sx, sy, sz = SkyMaskDriver.read(store, i, scratch)
+		storeRange(r, store, i, scratch, sx, sy, sz)
+		step()
+	end
 end
 
 function SkyMaskDriver.index<H>(h: Header, store: Store<H>, step: () -> ()): Index
@@ -315,6 +360,73 @@ function SkyMaskDriver.dirty(h: Header, old: { [string]: Sums }?, new: { [string
 			table.insert(out, index)
 		end
 	end
+	return out
+end
+
+function SkyMaskDriver.changed(stamps: { SkyMaskPlan.Stamp }, marks: { [string]: Mark }?): { [string]: boolean }?
+	if marks == nil then
+		return nil
+	end
+	local out: { [string]: boolean } = {}
+	for _, s in stamps do
+		local now, mark = SkyMaskPlan.stampOf(s), marks[s.root]
+		if now == nil or mark == nil or mark.stamp == nil then
+			return nil
+		elseif now ~= mark.stamp then
+			out[s.root] = true
+		end
+	end
+	return out
+end
+
+function SkyMaskDriver.merge(
+	fresh: { [string]: Sums },
+	stored: { [string]: Sums },
+	walked: { [string]: boolean }
+): { [string]: Sums }
+	local out: { [string]: Sums } = {}
+	for name, sums in stored do
+		if not walked[name] then
+			out[name] = sums
+		end
+	end
+	for name, sums in fresh do
+		if not walked[name] then
+			error(`{WHO}: fresh sums for {name}, a root not walked`, 2)
+		end
+		out[name] = sums
+	end
+	return out
+end
+
+function SkyMaskDriver.extent(marks: { [string]: Mark }): SkyMaskPlan.Box?
+	local out: SkyMaskPlan.Box? = nil
+	for _, m in marks do
+		if m.extent ~= nil then
+			out = SkyMaskPlan.union(out, m.extent)
+		end
+	end
+	return out
+end
+
+function SkyMaskDriver.touching(
+	sums: { [string]: Sums },
+	region: { [number]: boolean },
+	walked: { [string]: boolean }
+): { string }
+	local out: { string } = {}
+	for name, byTile in sums do
+		if walked[name] then
+			continue
+		end
+		for tile in region do
+			if byTile[tile] ~= nil then
+				table.insert(out, name)
+				break
+			end
+		end
+	end
+	table.sort(out)
 	return out
 end
 

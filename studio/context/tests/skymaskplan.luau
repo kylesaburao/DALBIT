@@ -276,6 +276,51 @@ test("sums: entries round-trip through pack and the module sources, settings at 
 	raises(function()
 		SkyMaskPlan.sumsEntries(SETTINGS, { ["two words"] = { [1] = p1 } })
 	end, "a root name with a space")
+	local _, _, none = SkyMaskPlan.readSums(merged)
+	eq(next(none), nil, "no marks where none were written")
+end)
+
+-- catches: a root's mark read back different (a stamp, an extent field or the top lost or rounded, none read as a
+-- value), so the next build would leave a changed root unwalked or size the grid wrong
+test("sums: the roots' marks round-trip at index -1, none as none", function()
+	local extent = SkyMaskPlan.box({ 0.1, -3.25, 1e-7, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, 3, 1.5, 7)
+	local marks: { [string]: SkyMaskPlan.Mark } = {
+		["Dalbit.Building"] = { stamp = "A-1", extent = extent, top = 612.5 },
+		DalbitSeoul = { stamp = SkyMaskPlan.Absent, extent = nil, top = nil },
+		DalbitDistrict = { stamp = nil, extent = nil, top = 3 },
+	}
+	local merged: { [number]: string } = {}
+	for _, source in SkyMaskPlan.pack(SkyMaskPlan.sumsEntries(SETTINGS, {}, marks), 200) do
+		for index, text in load(source) do
+			merged[index] = text
+		end
+	end
+	local settings, _, back = SkyMaskPlan.readSums(merged)
+	eq(settings, SETTINGS, "settings back")
+	local b = back["Dalbit.Building"]
+	eq(b.stamp, "A-1", "a stamp")
+	local e = b.extent :: SkyMaskPlan.Box
+	check(
+		e.minX == extent.minX
+			and e.minY == extent.minY
+			and e.minZ == extent.minZ
+			and e.maxX == extent.maxX
+			and e.maxY == extent.maxY
+			and e.maxZ == extent.maxZ,
+		"the extent, every field exact"
+	)
+	eq(b.top, 612.5, "a top")
+	eq(back.DalbitSeoul.stamp, SkyMaskPlan.Absent, "an absent root")
+	eq(back.DalbitSeoul.extent, nil, "no extent")
+	eq(back.DalbitSeoul.top, nil, "no top")
+	eq(back.DalbitDistrict.stamp, nil, "no stamp")
+	eq(back.DalbitDistrict.top, 3, "a top with no extent")
+	raises(function()
+		SkyMaskPlan.sumsEntries(SETTINGS, {}, { root = { stamp = "two words" } })
+	end, "a stamp with a space")
+	eq(SkyMaskPlan.stampOf({ root = "r", present = false, stamp = nil }), SkyMaskPlan.Absent, "stampOf: absent")
+	eq(SkyMaskPlan.stampOf({ root = "r", present = true, stamp = nil }), nil, "stampOf: unstamped")
+	eq(SkyMaskPlan.stampOf({ root = "r", present = true, stamp = "C-3" }), "C-3", "stampOf: a stamp")
 end)
 
 -- The slicer on a fake clock: work moves it by each step's cost, a yield by a frame

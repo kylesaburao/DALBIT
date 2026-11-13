@@ -2,37 +2,40 @@
 -- The sky mask's Edit-time build (brief 66 answers 21.5 and 21.24; docs/detail-notes/66/skymask-algorithm.md):
 -- Build5o's kind `skymask`, which reads the live Workspace after every other swap of a turn and makes
 -- ReplicatedStorage.DalbitSkyMask, the folder SkyMaskLive and the rain read: the top-surface height field
--- (SkyMaskGrid) and the wet glass (WetGlass). The Roblox side of the build: the walk, the blocking rule, the mesh rays,
--- the filler choice, the stale checks and the modules. The arithmetic is SkyMaskRaster's, the driver (records, sums,
--- dirty tiles, the tile rebuild, the glass) SkyMaskDriver's, the slices, stamps and sums' text SkyMaskPlan's.
+-- (SkyMaskGrid) and the wet glass (WetGlass). The Roblox side of the build: the mesh rays, the filler choice, the stale
+-- checks and the modules. The walk, the roots, the movers, the blocking rule and the fetch are SkyMaskWalk's, the
+-- arithmetic SkyMaskRaster's, the driver (records, sums, dirty tiles, which roots changed, the tile rebuild, the glass)
+-- SkyMaskDriver's, the slices, stamps, marks and sums' text SkyMaskPlan's.
 -- Run only from Build5o or a gate in Edit (execute_luau); nothing requires it at server start.
 --   SkyMask.Name                           the folder's name (SkyNames.Inst.DalbitSkyMask)
 --   SkyMask.Filler                         the fillers: Raster (the top-down raster with mesh rays) and Rays (one
 --                                          ray per cell, the oracle). Build5o's skymask kind builds with Raster; a
 --                                          benchmark runs Rays by task.spawn of SkyMask.build(folder, nil,
 --                                          SkyMask.Filler.Rays) from a fresh tree, its stats line printed
---   SkyMask.build(folder, job?, filler?) -> (Folder, Stats)
+--   SkyMask.Fetch                          SkyMaskWalk.Fetch: Box (the default, GetPartBoundsInBox per region tile) or
+--                                          Walk (each touching root walked whole), so a test place can time both
+--   SkyMask.build(folder, job?, filler?, fetch?) -> (Folder, Stats)
 --       a new Folder named SkyMask.Name, built outside the DataModel and parented into folder (the caller's unparented
 --       job folder) last, holding:
 --         Header, a ModuleScript returning Header's fields, its Fingerprint SkyMask.fingerprint() at the start
 --         (SkyMaskPlan.Unstamped when a root has no stamp, warned);
 --         Tiles<n>, ModuleScripts returning { [index] = encoded tile }, every tile of the grid;
 --         Glass<n>, ModuleScripts returning { [index] = encoded faces } (WetGlass.encode), the wet glass by tile;
---         Sums<n>, ModuleScripts returning the tile sums (SkyMaskPlan.sumsEntries), read back by the next build.
+--         Sums<n>, ModuleScripts returning the tile sums and each root's mark (SkyMaskPlan.sumsEntries), read back by
+--         the next build.
 --       Each module's Source stays under SOURCE_CAP. The steps (spec "Recommended pipeline"):
---         the live mask read back (its Header, tiles, glass and sums), when it has any;
---         the walk: every child of the Workspace by a GetChildren stack (never GetDescendants), less Terrain, the
---         movers (MOVERS: the air taxis, the district's traffic, the lift cars, every NPC body folder) and the
---         players' characters, which are pruned whole. A BasePart blocks rain when it is Anchored, CanQuery and below
---         Transparency 1 (today's ray rule); each blocking part is recorded (SkyMaskDriver.add) with its kind (its
---         class and Shape), its root (one of ROOTS, or Outside), its glass flag (Material Glass, under a root and not
---         in its skip list) and, for a mesh, union or other Ray class, a salt over its class, MeshId and
---         CollisionFidelity, so its tiles' sums change with its asset. The grid's extent is the union of every
---         BasePart's box under ROOTS (their skip lists and the movers left out), snapped by SkyMaskPlan.grid to whole
---         tiles of WeatherConfig.Mask's Cell and Tile. Blocking parts outside the roots are painted, counted and
---         warned (no stamp covers them), as are blocking parts outside the Default collision group (rays skip them);
---         the sums and the index (SkyMaskDriver.place, index); the dirty tiles against the stored sums, every tile
---         when there are none or the settings differ (SkyMaskPlan.settingsLine and gridLine);
+--         the live mask read back (its Header, tiles, glass, sums and marks), when it has any;
+--         the walk (SkyMaskWalk.world): the roots whose swap stamp moved since the live mask (SkyMaskDriver.changed)
+--         and the parts under no root, or every root when the live mask can't be trusted (none, no marks, a root
+--         unstamped now or then) or the Rays filler runs; every root after all when the grid it gives differs from
+--         the live one. The grid's extent is the union of the roots' extents (each walked root's, the others' stored
+--         marks), snapped by SkyMaskPlan.grid to whole tiles of WeatherConfig.Mask's Cell and Tile. Blocking parts
+--         outside the roots are painted, counted and warned (no stamp covers them), as are blocking parts outside the
+--         Default collision group (rays skip them);
+--         the sums (SkyMaskDriver.place over the walked parts, merge with the unwalked roots' stored sums); the dirty
+--         tiles against the stored sums, every tile when there are none or the settings differ (SkyMaskPlan
+--         settingsLine and gridLine); the unwalked roots' parts over the dirty tiles and their neighbours, fetched by
+--         fetch (SkyMaskWalk.fetchBox or fetchRoots) and placed with no sums (SkyMaskDriver.reach); the index;
 --         per dirty tile, the filler: Raster paints the tile top down and casts short Include-list rays over its
 --         meshes' and unions' own footprints (SkyMaskDriver.rebuild with rayCaster); Rays casts every cell from over
 --         the world's top down to Base past invisible and unanchored hits, as the oracle (caster);
@@ -45,11 +48,12 @@
 --       at the last slice. Prints SkyMask.statsLine of the result (maxSliceMs with the peak budget it ran under: a
 --       Studio in the background raises it, SkyMaskPlan.step), and warns on what it counted
 --   SkyMask.stamps() -> { SkyMaskPlan.Stamp }
---       each root of ROOTS, in order: its name (its path), whether it is in the Workspace and its swap stamp
---       (SwapStamp.read)
+--       each root of SkyMaskWalk.Roots, in order: its name (its path), whether it is in the Workspace and its swap
+--       stamp (SwapStamp.read)
 --   SkyMask.unstamped() -> { Instance }
---       the roots of ROOTS in the Workspace with no swap stamp (SwapStamp.read is nil), in order: what the mask's first
---       turn stamps with SwapStamp.write before its first build (docs/ops/build.md "Rebuild the sky mask last")
+--       the roots of SkyMaskWalk.Roots in the Workspace with no swap stamp (SwapStamp.read is nil), in order: what the
+--       mask's first turn stamps with SwapStamp.write before its first build (docs/ops/build.md "Rebuild the sky mask
+--       last")
 --   SkyMask.fingerprint() -> string?
 --       SkyMaskGrid.fingerprint of SkyMaskPlan.stampText(stamps(), Kit.Building, the settings line), nil when a
 --       present root has no stamp. Five attribute reads: no walk, no yield
@@ -73,20 +77,18 @@
 -- The sky modules (SkyNames, SkyMaskGrid, WetGlass, WeatherConfig) are required from a clone of
 -- ReplicatedStorage.DalbitSky made when this module loads, so a fresh Build5o tree reads the modules Rojo last synced
 -- (require caches a module per instance for the Edit session); the clone is destroyed once they are loaded, or
--- failed. Kit, PlaceNames, Snapshot and SwapStamp come from the DalbitBuild beside this DalbitContext.
+-- failed. Kit, Snapshot and SwapStamp come from the DalbitBuild beside this DalbitContext.
 -- Mirror of studio/context/SkyMask.luau in the project folder (ServerStorage.DalbitContext.SkyMask).
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Build = script.Parent.Parent.DalbitBuild
 local Kit = require(Build.Kit)
-local PlaceNames = require(Build.PlaceNames)
 local Snapshot = require(Build.Snapshot)
 local SwapStamp = require(Build.SwapStamp)
-local SeoulNames = require("./SeoulNames")
 local SkyMaskDriver = require("./SkyMaskDriver")
 local SkyMaskPlan = require("./SkyMaskPlan")
 local SkyMaskRaster = require("./SkyMaskRaster")
+local SkyMaskWalk = require("./SkyMaskWalk")
 
 -- the sky modules' types, from their fixed places (types only, never run)
 type SkyNamesApi = typeof(require(ReplicatedStorage.DalbitSky.SkyNames))
@@ -132,6 +134,10 @@ export type Stats = {
 	rays: number, -- rays cast (the mesh rays, or every cell's for the Rays filler)
 	outside: number, -- blocking parts outside the roots
 	offGroup: number, -- blocking parts outside the Default collision group
+	walked: number, -- roots walked (the changed ones, or every root)
+	roots: number,
+	fetch: string, -- SkyMaskWalk.Fetch: how the unwalked roots' parts over the dirty region were fetched
+	fetched: number, -- parts fetched
 	dirty: number,
 	tiles: number,
 	uniform: number,
@@ -149,6 +155,7 @@ export type Job = { stopped: () -> boolean, progress: (text: string) -> () }
 local WHO = "SkyMask"
 SkyMask.Name = SkyNames.Inst.DalbitSkyMask
 SkyMask.Filler = table.freeze({ Raster = "raster", Rays = "rays" })
+SkyMask.Fetch = SkyMaskWalk.Fetch
 -- characters in one module's Source: setting Source fails past the limit docs/ops/build.md gives ("Loading scripts
 -- into a place without Rojo"), so each module stays at half of it
 local SOURCE_CAP = 100000
@@ -157,11 +164,7 @@ local RECAST = 0.01 -- studs below a skipped hit the Rays filler's next cast sta
 -- casts one cell's ray may take in the Rays filler past invisible and unanchored parts: far more than any stack of
 -- zones, seats and triggers in one column; a cell past it reads blocked and is counted (Stats.capped)
 local MAX_CASTS = 64
--- instances the walk reads between two looks at the clock: only spaces the clock reads, the clock decides (spec 6)
-local WALK_CLOCK = 64
 local NAMED = 20 -- stale tiles the deep check names
-local DEFAULT_GROUP = "Default" -- the engine's collision group, the one a RaycastParams collides with by default
-local OUTSIDE = "Outside" -- the sums' name for blocking parts under no root
 local IDLE: Job = table.freeze({
 	stopped = function(): boolean
 		return false
@@ -169,99 +172,16 @@ local IDLE: Job = table.freeze({
 	progress = function(_text: string) end,
 })
 
--- Names with no owner constant: other systems' files write them once as literals and export no name for them
--- (Context.build's Skyline and Taxis, Traffic.build's Traffic), so they are named here until their owners export them
-local OTHER = table.freeze({
-	Skyline = "Skyline",
-	Taxis = "Taxis",
-	Traffic = "Traffic",
-})
-
--- The roots, in the stamps' order: each a path under Workspace; skip, children left out of the grid's extent and the
--- glass (still painted and summed). Each swap into the Workspace stamps one of them (SwapStamp).
-type Root = { path: { string }, skip: { string } }
-local ROOTS: { Root } = table.freeze({
-	table.freeze({ path = { PlaceNames.Root, PlaceNames.Building }, skip = {} }),
-	table.freeze({ path = { PlaceNames.Root, Kit.GroundHallNames.Root }, skip = {} }),
-	table.freeze({ path = { Kit.WorldRoots.District }, skip = {} }),
-	table.freeze({ path = { PlaceNames.Context }, skip = { OTHER.Skyline, OTHER.Taxis } }),
-	table.freeze({ path = { SeoulNames.Root }, skip = {} }),
-})
-
--- a part's kind by its Part.Shape
-local SHAPES: { [Enum.PartType]: SkyMaskRaster.Kind } = {
-	[Enum.PartType.Block] = SkyMaskRaster.Kind.Block,
-	[Enum.PartType.Wedge] = SkyMaskRaster.Kind.Wedge,
-	[Enum.PartType.CornerWedge] = SkyMaskRaster.Kind.CornerWedge,
-	[Enum.PartType.Ball] = SkyMaskRaster.Kind.Ball,
-	[Enum.PartType.Cylinder] = SkyMaskRaster.Kind.Cylinder,
-}
-
--- What moves, as paths under Workspace: the walk prunes it, the rays pass through it
-local function moverPaths(): { { string } }
-	local paths = {
-		{ PlaceNames.Context, OTHER.Taxis },
-		{ Kit.WorldRoots.District, OTHER.Traffic },
-		{ Kit.Lifts.Folder },
-	}
-	for _, name in Kit.Npc.BodyFolders do
-		table.insert(paths, { name })
-	end
-	return paths
-end
-
-local function resolve(path: { string }): Instance?
-	local at: Instance? = workspace
-	for _, name in path do
-		if at == nil then
-			return nil
-		end
-		at = at:FindFirstChild(name)
-	end
-	return at
-end
-
-local function pathText(path: { string }): string
-	return table.concat(path, ".")
-end
-
--- the sums' root names: ROOTS' paths, then OUTSIDE
-local function rootNames(): { string }
-	local names: { string } = {}
-	for _, r in ROOTS do
-		table.insert(names, pathText(r.path))
-	end
-	table.insert(names, OUTSIDE)
-	return names
-end
-
--- the movers present now and the players' characters
-local function movers(): { Instance }
-	local out: { Instance } = {}
-	for _, path in moverPaths() do
-		local m = resolve(path)
-		if m ~= nil then
-			table.insert(out, m)
-		end
-	end
-	for _, player in Players:GetPlayers() do
-		if player.Character ~= nil then
-			table.insert(out, player.Character)
-		end
-	end
-	return out
-end
-
 local function settingsLine(): string
 	return SkyMaskPlan.settingsLine(Mask.Cell, Mask.Tile, Mask.Quantum)
 end
 
 function SkyMask.stamps(): { SkyMaskPlan.Stamp }
 	local out: { SkyMaskPlan.Stamp } = {}
-	for _, r in ROOTS do
-		local root = resolve(r.path)
+	for _, r in SkyMaskWalk.Roots do
+		local root = SkyMaskWalk.resolve(r.path)
 		table.insert(out, {
-			root = pathText(r.path),
+			root = SkyMaskWalk.pathText(r.path),
 			present = root ~= nil,
 			stamp = if root ~= nil then SwapStamp.read(root) else nil,
 		})
@@ -282,8 +202,8 @@ end
 
 function SkyMask.unstamped(): { Instance }
 	local out: { Instance } = {}
-	for _, r in ROOTS do
-		local root = resolve(r.path)
+	for _, r in SkyMaskWalk.Roots do
+		local root = SkyMaskWalk.resolve(r.path)
 		if root ~= nil and SwapStamp.read(root) == nil then
 			table.insert(out, root)
 		end
@@ -358,6 +278,7 @@ type Live = {
 	glass: { [number]: string },
 	settings: string?,
 	sums: { [string]: SkyMaskPlan.Sums },
+	marks: { [string]: SkyMaskPlan.Mark },
 }
 
 local function readLive(step: () -> (), stopped: () -> boolean): (Live?, string?)
@@ -381,13 +302,14 @@ local function readLive(step: () -> (), stopped: () -> boolean): (Live?, string?
 			t.Quantum,
 			t.Fingerprint
 		)
-		local settings, sums = SkyMaskPlan.readSums(entries(live, SkyNames.Inst.Sums, step))
+		local settings, sums, marks = SkyMaskPlan.readSums(entries(live, SkyNames.Inst.Sums, step))
 		return {
 			header = h,
 			tiles = entries(live, SkyNames.Inst.Tiles, step),
 			glass = entries(live, SkyNames.Inst.Glass, step),
 			settings = settings,
 			sums = sums,
+			marks = marks,
 		}
 	end)
 	if not ok then
@@ -398,136 +320,6 @@ local function readLive(step: () -> (), stopped: () -> boolean): (Live?, string?
 		return nil, tostring(res)
 	end
 	return res, nil
-end
-
--- The walk
-type Walk = {
-	store: SkyMaskDriver.Store<Instance>,
-	-- the roots' extent, kept as numbers (no box table per part); minX above maxX while no part is in it
-	minX: number,
-	minY: number,
-	minZ: number,
-	maxX: number,
-	maxY: number,
-	maxZ: number,
-	top: number, -- the highest blocking part's box top, anywhere
-	parts: number,
-	meshes: number,
-	outside: number,
-	offGroup: number,
-}
-
-local function kindOf(part: BasePart): SkyMaskRaster.Kind
-	if part:IsA("Part") then
-		return SHAPES[part.Shape] or SkyMaskRaster.Kind.Ray
-	elseif part:IsA("WedgePart") then
-		return SkyMaskRaster.Kind.Wedge
-	elseif part:IsA("CornerWedgePart") then
-		return SkyMaskRaster.Kind.CornerWedge
-	end
-	return SkyMaskRaster.Kind.Ray
-end
-
--- a Ray part's salt: what changes its shadow besides its frame and size (its class, mesh and collision geometry)
-local function meshSalt(part: BasePart): number
-	local mesh = if part:IsA("MeshPart") then part.MeshId else ""
-	local fidelity = if part:IsA("TriangleMeshPart") then part.CollisionFidelity.Name else ""
-	return SkyMaskGrid.hash(buffer.fromstring(`{part.ClassName} {mesh} {fidelity}`))
-end
-
--- one BasePart met by the walk: into the extent when under a root and not skipped, into the store when it blocks
-local function record(w: Walk, part: BasePart, root: number, skipped: boolean)
-	w.parts += 1
-	local size = part.Size
-	local components = { part.CFrame:GetComponents() }
-	local box = SkyMaskPlan.box(components, size.X, size.Y, size.Z)
-	local inRoot = root <= #ROOTS
-	if inRoot and not skipped then
-		w.minX, w.minY, w.minZ = math.min(w.minX, box.minX), math.min(w.minY, box.minY), math.min(w.minZ, box.minZ)
-		w.maxX, w.maxY, w.maxZ = math.max(w.maxX, box.maxX), math.max(w.maxY, box.maxY), math.max(w.maxZ, box.maxZ)
-	end
-	if not (part.Anchored and part.CanQuery and part.Transparency < 1) then
-		return
-	end
-	local kind = kindOf(part)
-	local isRay = kind == SkyMaskRaster.Kind.Ray
-	local glass = inRoot and not skipped and part.Material == Enum.Material.Glass
-	local salt = if isRay then meshSalt(part) else 0
-	SkyMaskDriver.add(w.store, kind, root, glass, salt, components, size.X, size.Y, size.Z, if isRay then part else nil)
-	w.top = math.max(w.top, box.maxY)
-	if isRay then
-		w.meshes += 1
-	end
-	if not inRoot then
-		w.outside += 1
-	end
-	if part.CollisionGroup ~= DEFAULT_GROUP then
-		w.offGroup += 1
-	end
-end
-
--- Every child of the Workspace by a GetChildren stack, less Terrain and the movers (pruned whole). Each item carries
--- its root's number (#ROOTS + 1 under none) and whether it sits in a root's skip list.
-local function walk(step: () -> (), progress: (number) -> ()): Walk
-	local rootOf: { [Instance]: number } = {}
-	local skipOf: { [number]: { [string]: boolean } } = {}
-	for i, r in ROOTS do
-		local inst = resolve(r.path)
-		if inst ~= nil then
-			rootOf[inst] = i
-		end
-		local names: { [string]: boolean } = {}
-		for _, name in r.skip do
-			names[name] = true
-		end
-		skipOf[i] = names
-	end
-	local pruned: { [Instance]: boolean } = { [workspace.Terrain] = true }
-	for _, m in movers() do
-		pruned[m] = true
-	end
-	local w: Walk = {
-		store = SkyMaskDriver.newStore(),
-		minX = math.huge,
-		minY = math.huge,
-		minZ = math.huge,
-		maxX = -math.huge,
-		maxY = -math.huge,
-		maxZ = -math.huge,
-		top = -math.huge,
-		parts = 0,
-		meshes = 0,
-		outside = 0,
-		offGroup = 0,
-	}
-	local insts: { Instance } = { workspace }
-	local roots: { number } = { #ROOTS + 1 }
-	local skips: { boolean } = { false }
-	local n, seen = 1, 0
-	while n > 0 do
-		-- the stack's slots above n keep stale entries until overwritten; they are only read below n
-		local inst, root, skipped = insts[n], roots[n], skips[n]
-		n -= 1
-		if inst:IsA("BasePart") then
-			record(w, inst, root, skipped)
-		end
-		local isRoot = rootOf[inst] ~= nil
-		for _, child in inst:GetChildren() do
-			if pruned[child] then
-				continue
-			end
-			n += 1
-			insts[n] = child
-			roots[n] = rootOf[child] or root
-			skips[n] = skipped or (isRoot and skipOf[root][child.Name] == true)
-		end
-		seen += 1
-		if seen % WALK_CLOCK == 0 then
-			progress(seen)
-			step()
-		end
-	end
-	return w
 end
 
 -- the Rays filler's heightAt: the highest blocking surface's Y over (x, z), counting capped cells in counter
@@ -609,7 +401,7 @@ end
 function SkyMask.statsLine(s: Stats): string
 	return string.format(
 		"%s (%s): walk %.1f s (%d parts, %d blocking, %d meshes and unions, %d outside the roots, %d off the "
-			.. "Default group), paint %.1f s, rays %.1f s (%d rays), encode %.1f s, glass %.1f s, write %.1f s, "
+			.. "Default group; roots walked %d of %d, fetched %d (%s)), paint %.1f s, rays %.1f s (%d rays), encode %.1f s, glass %.1f s, write %.1f s, "
 			.. "total %.1f s; maxSliceMs %.1f (budget peak %.0f ms), yields %d; tiles %d dirty of %d (uniform %d) %d bytes in %d modules; "
 			.. "glass faces %d (%d outside the grid) %d bytes in %d modules; capped cells %d",
 		WHO,
@@ -620,6 +412,10 @@ function SkyMask.statsLine(s: Stats): string
 		s.meshes,
 		s.outside,
 		s.offGroup,
+		s.walked,
+		s.roots,
+		s.fetched,
+		s.fetch,
 		s.paintSeconds,
 		s.raySeconds,
 		s.rays,
@@ -643,27 +439,15 @@ function SkyMask.statsLine(s: Stats): string
 	)
 end
 
--- the walk and the grid over it, shared by the build and the deep check: header, the world's grid; raster and sums
--- over grid when given (the deep check's live one), else over header
-type Scan = { walk: Walk, header: Header, raster: SkyMaskRaster.Raster, sums: { [string]: SkyMaskPlan.Sums } }
+type Progress = { phase: string, done: number, total: number }
+type Walk = SkyMaskWalk.Walk
+type Mark = SkyMaskPlan.Mark
 
-local function scan(
-	slicer: SkyMaskPlan.Slicer,
-	progress: { phase: string, done: number, total: number },
-	fingerprint: string,
-	grid: Header?
-): Scan
-	local function step()
-		SkyMaskPlan.step(slicer)
-	end
-	progress.phase = "walk"
-	local w = walk(step, function(seen: number)
-		progress.done = seen
-	end)
-	assert(w.minX <= w.maxX, `{WHO}: none of the roots is in the Workspace`)
-	local extent = { minX = w.minX, minY = w.minY, minZ = w.minZ, maxX = w.maxX, maxY = w.maxY, maxZ = w.maxZ }
+-- the world's Header over extent (the roots' extents' union), its Fingerprint fingerprint
+local function headerOver(extent: SkyMaskPlan.Box?, fingerprint: string): Header
+	assert(extent ~= nil, `{WHO}: none of the roots is in the Workspace`)
 	local g = SkyMaskPlan.grid(extent, Mask.Cell, Mask.Tile, Mask.Quantum)
-	local world = SkyMaskGrid.header(
+	return SkyMaskGrid.header(
 		g.originX,
 		g.originZ,
 		Mask.Cell,
@@ -674,10 +458,155 @@ local function scan(
 		Mask.Quantum,
 		fingerprint
 	)
-	local r = SkyMaskRaster.new(SkyMaskGrid, grid or world)
+end
+
+-- every root's mark by name: from the walk for the walked roots (all of them when nothing is stored), else stored
+local function marksOf(
+	w: Walk,
+	stamps: { SkyMaskPlan.Stamp },
+	walked: { [number]: boolean },
+	stored: { [string]: Mark }?
+): { [string]: Mark }
+	local out: { [string]: Mark } = {}
+	for i, s in stamps do
+		out[s.root] = if walked[i] or stored == nil
+			then SkyMaskWalk.mark(w, i, SkyMaskPlan.stampOf(s))
+			else stored[s.root]
+	end
+	return out
+end
+
+local function seenInto(progress: Progress): (number) -> ()
+	return function(seen: number)
+		progress.done = seen
+	end
+end
+
+-- The deep check's full walk: the world's header, and the sums over grid (the live one)
+local function scan(
+	step: () -> (),
+	progress: Progress,
+	grid: Header
+): { walk: Walk, header: Header, sums: { [string]: SkyMaskPlan.Sums } }
+	progress.phase = "walk"
+	local w = SkyMaskWalk.new(SkyMaskGrid.hash)
+	SkyMaskWalk.world(w, nil, step, seenInto(progress))
+	local world = headerOver(SkyMaskDriver.extent(marksOf(w, SkyMask.stamps(), {}, nil)), grid.Fingerprint)
 	progress.phase, progress.done, progress.total = "sums", 0, SkyMaskDriver.count(w.store)
-	local sums = SkyMaskDriver.place(r, w.store, rootNames(), step)
-	return { walk = w, header = world, raster = r, sums = sums }
+	local sums = SkyMaskDriver.place(SkyMaskRaster.new(SkyMaskGrid, grid), w.store, SkyMaskWalk.names(), step)
+	return { walk = w, header = world, sums = sums }
+end
+
+-- The build's walk (SkyMaskDriver's "changed-roots walk"): the roots whose stamp moved and the parts under no root, or
+-- every root when live can't be trusted or the grid moved; the unwalked roots' parts over the dirty region are then
+-- fetched (fetch, a SkyMaskWalk.Fetch)
+type Scanned = {
+	walk: Walk,
+	header: Header,
+	raster: SkyMaskRaster.Raster,
+	sums: { [string]: SkyMaskPlan.Sums },
+	marks: { [string]: Mark },
+	settings: string,
+	reuse: boolean,
+	dirty: { number },
+	region: { [number]: boolean },
+	walked: number,
+}
+
+-- the unwalked roots' parts over region into w's store, placed with no sums (SkyMaskDriver.reach)
+local function fetchInto(
+	s: Scanned,
+	stamps: { SkyMaskPlan.Stamp },
+	walked: { [number]: boolean },
+	stored: { [string]: SkyMaskPlan.Sums },
+	byName: { [string]: boolean },
+	fetch: string,
+	step: () -> (),
+	progress: Progress
+)
+	local w, names = s.walk, SkyMaskWalk.names()
+	progress.phase, progress.done, progress.total = "fetch", 0, 0
+	local first = SkyMaskDriver.count(w.store) + 1
+	if fetch == SkyMaskWalk.Fetch.Walk then
+		local touching: { number } = {}
+		for _, name in SkyMaskDriver.touching(stored, s.region, byName) do
+			table.insert(touching, table.find(names, name) :: number)
+		end
+		SkyMaskWalk.fetchRoots(w, touching, step, seenInto(progress))
+	else
+		local top = -math.huge -- the highest unwalked part, the query boxes' top
+		for i, st in stamps do
+			if not walked[i] then
+				top = math.max(top, s.marks[st.root].top or top)
+			end
+		end
+		if top > -math.huge then
+			SkyMaskWalk.fetchBox(w, s.header, s.region, walked, top, step)
+		end
+	end
+	SkyMaskDriver.reach(s.raster, w.store, first, step)
+end
+
+local function walkChanged(
+	live: Live?,
+	stamps: { SkyMaskPlan.Stamp },
+	fingerprint: string,
+	fetch: string,
+	step: () -> (),
+	progress: Progress
+): Scanned
+	local w = SkyMaskWalk.new(SkyMaskGrid.hash)
+	local toWalk = SkyMaskDriver.changed(stamps, if live ~= nil then live.marks else nil)
+	local walked: { [number]: boolean } = {}
+	local rest: { number } = {}
+	for i, s in stamps do
+		walked[i] = toWalk == nil or toWalk[s.root] == true
+		if not walked[i] then
+			table.insert(rest, i)
+		end
+	end
+	progress.phase = "walk"
+	SkyMaskWalk.world(w, walked, step, seenInto(progress))
+	local marks = marksOf(w, stamps, walked, if live ~= nil then live.marks else nil)
+	local h = headerOver(SkyMaskDriver.extent(marks), fingerprint)
+	local settings = settingsLine() .. SkyMaskPlan.gridLine(h)
+	if #rest > 0 and (live == nil or live.settings ~= settings) then
+		SkyMaskWalk.roots(w, rest, step, seenInto(progress)) -- the grid moved: every root, every tile
+		for _, i in rest do
+			walked[i] = true
+		end
+		rest = {}
+		marks = marksOf(w, stamps, walked, nil)
+		h = headerOver(SkyMaskDriver.extent(marks), fingerprint)
+		settings = settingsLine() .. SkyMaskPlan.gridLine(h)
+	end
+	local reuse = live ~= nil and live.settings == settings
+	local r = SkyMaskRaster.new(SkyMaskGrid, h)
+	progress.phase, progress.done, progress.total = "sums", 0, SkyMaskDriver.count(w.store)
+	local fresh = SkyMaskDriver.place(r, w.store, SkyMaskWalk.names(), step)
+	local byName: { [string]: boolean } = { [SkyMaskWalk.Outside] = true }
+	for i, s in stamps do
+		byName[s.root] = walked[i]
+	end
+	local stored = if reuse and live ~= nil then live.sums else nil
+	local sums = SkyMaskDriver.merge(fresh, stored or {}, byName)
+	local dirty = SkyMaskDriver.dirty(h, stored, sums)
+	local out: Scanned = {
+		walk = w,
+		header = h,
+		raster = r,
+		sums = sums,
+		marks = marks,
+		settings = settings,
+		reuse = reuse,
+		dirty = dirty,
+		region = SkyMaskDriver.region(h, dirty),
+		walked = #stamps - #rest,
+	}
+	if #rest > 0 and stored ~= nil then
+		fetchInto(out, stamps, walked, stored, byName, fetch, step, progress)
+	end
+	return out
 end
 
 -- a slicer over os.clock and task.wait for job, reporting the progress line
@@ -698,13 +627,16 @@ local function warnCounts(w: Walk, stamps: { SkyMaskPlan.Stamp })
 		warn(`{WHO}: {w.outside} blocking parts are outside the roots: painted, but no swap stamp covers them`)
 	end
 	if w.offGroup > 0 then
-		warn(`{WHO}: {w.offGroup} blocking parts are outside the {DEFAULT_GROUP} collision group, which rays skip`)
+		warn(
+			`{WHO}: {w.offGroup} blocking parts are outside the {SkyMaskWalk.DefaultGroup} collision group, which rays skip`
+		)
 	end
 end
 
-function SkyMask.build(folder: Instance, job: Job?, filler: string?): (Folder, Stats)
+function SkyMask.build(folder: Instance, job: Job?, filler: string?, fetch: string?): (Folder, Stats)
 	local context = job or IDLE
 	local useRays = filler == SkyMask.Filler.Rays
+	local fetchBy = fetch or SkyMaskWalk.Fetch.Box
 	local t0 = os.clock()
 	local progress = { phase = "live mask", done = 0, total = 0 }
 	local slicer = slicerFor(context, t0, progress)
@@ -718,12 +650,11 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?): (Folder, S
 	local fingerprint = SkyMask.fingerprint() or SkyMaskPlan.Unstamped
 	local live, why = readLive(step, context.stopped)
 	local b0 = busy()
-	local s = scan(slicer, progress, fingerprint, nil)
-	local h, r, w = s.header, s.raster, s.walk
+	-- the Rays filler is the oracle: it walks every root
+	local s = walkChanged(if useRays then nil else live, stamps, fingerprint, fetchBy, step, progress)
+	local h, r, w, dirty, reuse = s.header, s.raster, s.walk, s.dirty, s.reuse
 	local walkSeconds = busy() - b0
 	warnCounts(w, stamps)
-	local settings = settingsLine() .. SkyMaskPlan.gridLine(h)
-	local reuse = live ~= nil and live.settings == settings
 	if live ~= nil and not reuse then
 		print(`{WHO}: the live mask's settings differ, so every tile rebuilds`)
 	elseif live == nil then
@@ -731,10 +662,9 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?): (Folder, S
 	end
 	progress.phase, progress.done, progress.total = "index", 0, SkyMaskDriver.count(w.store)
 	local index = SkyMaskDriver.index(h, w.store, step)
-	local dirty = SkyMaskDriver.dirty(h, if reuse and live ~= nil then live.sums else nil, s.sums)
 	progress.phase, progress.done, progress.total = "tiles", 0, #dirty
 	local counter = { capped = 0, rays = 0 }
-	local cast = if useRays then caster(w.top + ABOVE, h.Base, movers(), counter) else nil
+	local cast = if useRays then caster(w.top + ABOVE, h.Base, SkyMaskWalk.movers(), counter) else nil
 	local tiles, rebuilt =
 		SkyMaskDriver.rebuild(r, w.store, index, dirty, if reuse and live ~= nil then live.tiles else {}, {
 			step = step,
@@ -757,12 +687,8 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?): (Folder, S
 	progress.phase, progress.done, progress.total = "glass", 0, 0
 	local g0 = busy()
 	local m = SkyMaskGrid.new(h, tiles)
-	local glass, glassStats = SkyMaskDriver.glass(
-		h,
-		w.store,
-		SkyMaskDriver.region(h, dirty),
-		if reuse and live ~= nil then live.glass else {},
-		{
+	local glass, glassStats =
+		SkyMaskDriver.glass(h, w.store, s.region, if reuse and live ~= nil then live.glass else {}, {
 			facesOf = WetGlass.facesOf,
 			encode = WetGlass.encode,
 			heightAt = function(x: number, z: number): number?
@@ -771,9 +697,7 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?): (Folder, S
 			centre = function(face): (number, number)
 				return face.center.x, face.center.z
 			end,
-		},
-		step
-	)
+		}, step)
 	local w0 = busy()
 	progress.phase = "write"
 	local mask = Instance.new("Folder")
@@ -781,7 +705,7 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?): (Folder, S
 	module(SkyNames.Inst.Header, SkyMaskPlan.headerSource(h), mask)
 	local tileModules = modules(SkyNames.Inst.Tiles, tiles, mask, step)
 	local glassModules = modules(SkyNames.Inst.Glass, glass, mask, step)
-	modules(SkyNames.Inst.Sums, SkyMaskPlan.sumsEntries(settings, s.sums), mask, step)
+	modules(SkyNames.Inst.Sums, SkyMaskPlan.sumsEntries(s.settings, s.sums, s.marks), mask, step)
 	local faces = 0
 	for _, bucket in glass do
 		faces += WetGlass.count(bucket)
@@ -806,6 +730,10 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?): (Folder, S
 		rays = if useRays then counter.rays else rebuilt.rays,
 		outside = w.outside,
 		offGroup = w.offGroup,
+		walked = s.walked,
+		roots = #stamps,
+		fetch = fetchBy,
+		fetched = w.fetched,
 		dirty = #dirty,
 		tiles = gridStats.tiles,
 		uniform = gridStats.uniform,
@@ -834,7 +762,9 @@ function SkyMask.check(job: Job?): (boolean, string)
 	if live == nil then
 		return false, `deep check: {why}`
 	end
-	local s = scan(slicer, progress, live.header.Fingerprint, live.header)
+	local s = scan(function()
+		SkyMaskPlan.step(slicer)
+	end, progress, live.header)
 	local settings = settingsLine() .. SkyMaskPlan.gridLine(s.header)
 	if live.settings ~= settings then
 		return false,

@@ -146,6 +146,8 @@ end
 type Build = {
 	store: SkyMaskDriver.Store<string>,
 	sums: { [string]: SkyMaskPlan.Sums },
+	marks: { [string]: SkyMaskPlan.Mark },
+	extent: SkyMaskPlan.Box?,
 	tiles: { [number]: string },
 	glass: { [number]: string },
 	dirty: { number },
@@ -168,20 +170,127 @@ local function glassRule(tiles: { [number]: string }): SkyMaskDriver.GlassRule<W
 	}
 end
 
--- the driver as SkyMask runs it: from an earlier build when given (its tiles, glass and sums), else a first build
-local function build(parts: { Part }, from: Build?, fill: SkyMaskRaster.Filler?): Build
-	local r = SkyMaskRaster.new(SkyMaskGrid, H)
-	local store = SkyMaskDriver.newStore()
+-- The changed-roots walk as SkyMask runs it: the roots' stamps now (by name), how the parts of a root left unwalked are
+-- fetched over the dirty region (Box: the parts whose box reaches a region tile, as GetPartBoundsInBox gives them;
+-- Walk: every part of each root touching the region), and what happened: the walks per root and the parts fetched
+local FETCH = table.freeze({ Box = "box", Walk = "walk" })
+type Run = { stamps: { [string]: string }, fetch: string, walks: { [string]: number }, fetched: number }
+
+local function runOf(building: string, district: string, fetch: string): Run
+	return { stamps = { [NAMES[1]] = building, [NAMES[2]] = district }, fetch = fetch, walks = {}, fetched = 0 }
+end
+
+local function boxOf(p: Part): SkyMaskPlan.Box
+	return SkyMaskPlan.box(p.c, p.s[1], p.s[2], p.s[3])
+end
+
+-- each root's mark from its parts: its stamp, the box round its parts and the highest top
+local function markOf(parts: { Part }, root: number, stamp: string?): SkyMaskPlan.Mark
+	local extent: SkyMaskPlan.Box? = nil
+	local top: number? = nil
+	for _, p in parts do
+		if p.root == root then
+			local box = boxOf(p)
+			extent = SkyMaskPlan.union(extent, box)
+			top = math.max(top or box.maxY, box.maxY)
+		end
+	end
+	return { stamp = stamp, extent = extent, top = top }
+end
+
+-- the parts of the roots not walked that the run's fetch gives over region
+local function fetched(
+	r: SkyMaskRaster.Raster,
+	parts: { Part },
+	region: { [number]: boolean },
+	walked: { [string]: boolean },
+	run: Run,
+	from: Build
+): { Part }
+	local touching: { [string]: boolean } = {}
+	for _, name in SkyMaskDriver.touching(from.sums, region, walked) do
+		touching[name] = true
+	end
+	local out: { Part } = {}
+	for _, p in parts do
+		local name = NAMES[p.root]
+		if walked[name] then
+			continue
+		elseif run.fetch == FETCH.Walk then
+			if touching[name] then
+				table.insert(out, p)
+			end
+			continue
+		end
+		local range = SkyMaskRaster.tiles(r, boxOf(p))
+		local reaches = false
+		if range ~= nil then
+			for tz = range.z0, range.z1 do
+				for tx = range.x0, range.x1 do
+					reaches = reaches or region[tz * H.TilesX + tx + 1] == true
+				end
+			end
+		end
+		if reaches then
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
+local function addAll(store: SkyMaskDriver.Store<string>, parts: { Part })
 	for _, p in parts do
 		SkyMaskDriver.add(store, p.kind, p.root, p.glass, p.salt, p.c, p.s[1], p.s[2], p.s[3], p.handle)
 	end
+end
+
+-- the driver as SkyMask runs it: from an earlier build when given (its tiles, glass, sums and marks), else a first
+-- build. With a run, only the roots whose stamp changed are walked (SkyMaskDriver.changed) and the others' parts over
+-- the dirty region are fetched; without one, every root is walked and marked with no stamp
+local function build(parts: { Part }, from: Build?, fill: SkyMaskRaster.Filler?, run: Run?): Build
+	local r = SkyMaskRaster.new(SkyMaskGrid, H)
+	local store = SkyMaskDriver.newStore()
+	local stamps: { SkyMaskPlan.Stamp } = {}
+	for _, name in NAMES do
+		table.insert(stamps, { root = name, present = true, stamp = if run ~= nil then run.stamps[name] else nil })
+	end
+	local toWalk = SkyMaskDriver.changed(stamps, if from ~= nil and run ~= nil then from.marks else nil)
+	local walked: { [string]: boolean } = {}
+	local marks: { [string]: SkyMaskPlan.Mark } = {}
+	for root, name in NAMES do
+		walked[name] = toWalk == nil or toWalk[name] == true
+		if walked[name] then
+			marks[name] = markOf(parts, root, if run ~= nil then run.stamps[name] else nil)
+			if run ~= nil then
+				run.walks[name] = (run.walks[name] or 0) + 1
+			end
+		else
+			marks[name] = (from :: Build).marks[name]
+		end
+	end
+	local walkedParts: { Part } = {} -- in the scene's order, so a full build's record numbers are the scene's
+	for _, p in parts do
+		if walked[NAMES[p.root]] then
+			table.insert(walkedParts, p)
+		end
+	end
+	addAll(store, walkedParts)
 	local steps = 0
 	local function step()
 		steps += 1
 	end
-	local sums = SkyMaskDriver.place(r, store, NAMES, step)
-	local index = SkyMaskDriver.index(H, store, step)
+	local fresh = SkyMaskDriver.place(r, store, NAMES, step)
+	local sums = SkyMaskDriver.merge(fresh, if from ~= nil then from.sums else {}, walked)
 	local dirty = SkyMaskDriver.dirty(H, if from ~= nil then from.sums else nil, sums)
+	local region = SkyMaskDriver.region(H, dirty)
+	if toWalk ~= nil and run ~= nil and from ~= nil then
+		local first = SkyMaskDriver.count(store) + 1
+		local more = fetched(r, parts, region, walked, run, from)
+		addAll(store, more)
+		run.fetched += #more
+		SkyMaskDriver.reach(r, store, first, step)
+	end
+	local index = SkyMaskDriver.index(H, store, step)
 	local casts: Casts = { calls = 0, handles = {} }
 	local tiles, stats = SkyMaskDriver.rebuild(r, store, index, dirty, if from ~= nil then from.tiles else {}, {
 		step = step,
@@ -189,17 +298,12 @@ local function build(parts: { Part }, from: Build?, fill: SkyMaskRaster.Filler?)
 		rays = rays(parts, casts),
 		fill = fill,
 	})
-	local glass = SkyMaskDriver.glass(
-		H,
-		store,
-		SkyMaskDriver.region(H, dirty),
-		if from ~= nil then from.glass else {},
-		glassRule(tiles),
-		step
-	)
+	local glass = SkyMaskDriver.glass(H, store, region, if from ~= nil then from.glass else {}, glassRule(tiles), step)
 	return {
 		store = store,
 		sums = sums,
+		marks = marks,
+		extent = SkyMaskDriver.extent(marks),
 		tiles = tiles,
 		glass = glass,
 		dirty = dirty,
@@ -370,6 +474,91 @@ test("dirty: none for the same scene, every tile from nothing, a root gone dirti
 	local noDistrict = build({ ROOF, WEDGE, SPAN, PANE, MESH, SLAB }, first)
 	eq(table.concat(noDistrict.dirty, " "), "5", "the district's root gone")
 end)
+
+-- the scene with the pane under the district, so a building change by it needs a part of the unwalked root
+local DISTRICT_PANE = with(PANE, { root = 2 })
+local ROOTED = { ROOF, WEDGE, BALL, SPAN, DISTRICT_PANE, MESH, SLAB }
+
+-- catches: a changed-roots rebuild that differs from a full one (an unwalked root's part over a dirty tile not
+-- fetched, so the repaint loses it, or its pane by a dirty tile not fetched, so the glass loses it; its sums dropped or
+-- taken fresh), that walks a root whose stamp didn't move, or whose grid extent differs from the full walk's
+test(
+	"changed roots: the building changed and the district not, the district unwalked and the tiles a full rebuild's",
+	function()
+		local first = build(ROOTED, nil, nil, runOf("A1", "B1", FETCH.Box))
+		local lifted = with(SLAB, { c = { SLAB.c[1], f32(16), SLAB.c[3], table.unpack(IDENTITY) } }) -- tile 5, by the ball
+		local roofByPane = part(K.Block, 30, 20, -5, 13, 1, 10) -- tile 3: the district's pane in tile 2 is in the region
+		local cases: { { name: string, parts: { Part }, want: string } } = {
+			{ name = "the slab lifted", parts = { ROOF, WEDGE, BALL, SPAN, DISTRICT_PANE, MESH, lifted }, want = "5" },
+			{
+				name = "a roof by the pane",
+				parts = { ROOF, WEDGE, BALL, SPAN, DISTRICT_PANE, MESH, SLAB, roofByPane },
+				want = "3",
+			},
+		}
+		for _, case in cases do
+			local full = build(case.parts)
+			for _, fetch in { FETCH.Box, FETCH.Walk } do
+				local run = runOf("A2", "B1", fetch)
+				local b = build(case.parts, first, nil, run)
+				local what = `{case.name}, {fetch}`
+				eq(run.walks[NAMES[1]], 1, `{what}: the building walked`)
+				eq(run.walks[NAMES[2]], nil, `{what}: the district not walked`)
+				check(run.fetched > 0, `{what}: the district's parts by the dirty tiles fetched`)
+				eq(table.concat(b.dirty, " "), case.want, `{what}: the dirty tiles`)
+				sameMaps(b.tiles, full.tiles, `{what}: tiles`)
+				sameMaps(b.glass, full.glass, `{what}: glass`)
+				local e, fe = b.extent :: SkyMaskPlan.Box, full.extent :: SkyMaskPlan.Box
+				check(
+					e.minX == fe.minX
+						and e.minZ == fe.minZ
+						and e.maxX == fe.maxX
+						and e.maxZ == fe.maxZ
+						and e.minY == fe.minY,
+					`{what}: the merged extent is the full walk's`
+				)
+				local still = runOf("A2", "B1", fetch)
+				local again = build(case.parts, b, nil, still)
+				eq(#again.dirty, 0, `{what}: the stored sums and marks carry on`)
+				eq(next(still.walks), nil, `{what}: nothing walked when no stamp moved`)
+			end
+		end
+		-- the pane's faces read the roof's shade: the fetched pane really was in the glass pass
+		local shaded = build(cases[2].parts, first, nil, runOf("A2", "B1", FETCH.Box))
+		eq(WetGlass.count(shaded.glass[2]), 1, "one face wet after the roof by the pane")
+	end
+)
+
+-- catches: a stamp moved with no geometry change that dirties tiles or walks the wrong root, or a build that trusts
+-- marks it can't (a root unstamped now or when stored, a mark missing) instead of walking everything
+test(
+	"changed roots: the district's stamp alone walks the district and dirties nothing; no trust, every root",
+	function()
+		local first = build(ROOTED, nil, nil, runOf("A1", "B1", FETCH.Box))
+		local run = runOf("A1", "B2", FETCH.Box)
+		local b = build(ROOTED, first, nil, run)
+		eq(run.walks[NAMES[2]], 1, "the district walked")
+		eq(run.walks[NAMES[1]], nil, "the building not walked")
+		eq(#b.dirty, 0, "no dirty tiles")
+		eq(b.stats.tiles, 0, "nothing filled")
+		local stamps =
+			{ { root = NAMES[1], present = true, stamp = "A1" }, { root = NAMES[2], present = true, stamp = "B2" } }
+		eq(SkyMaskDriver.changed(stamps, nil), nil, "no stored marks: every root")
+		eq(
+			SkyMaskDriver.changed(stamps, { [NAMES[1]] = first.marks[NAMES[1]] }),
+			nil,
+			"a root with no mark: every root"
+		)
+		local unstampedNow = { stamps[1], { root = NAMES[2], present = true, stamp = nil } }
+		eq(SkyMaskDriver.changed(unstampedNow, first.marks), nil, "a root unstamped now: every root")
+		local unstampedThen = build(ROOTED) -- marked with no stamps
+		eq(SkyMaskDriver.changed(stamps, unstampedThen.marks), nil, "a root unstamped when stored: every root")
+		local gone = { stamps[1], { root = NAMES[2], present = false, stamp = nil } }
+		local walk = SkyMaskDriver.changed(gone, first.marks) :: { [string]: boolean }
+		eq(walk[NAMES[2]], true, "a root gone from the Workspace walks (its sums go)")
+		eq(walk[NAMES[1]], nil, "and only it")
+	end
+)
 
 -- catches: bad records accepted (a root out of range, a short CFrame)
 test("add refuses a root out of range and a short CFrame", function()

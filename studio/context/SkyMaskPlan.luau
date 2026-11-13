@@ -28,13 +28,16 @@
 --                                            hashed); a new one makes every tile rebuild
 --   SkyMaskPlan.Unstamped                 -- the Header's Fingerprint when a root present at build time had no stamp:
 --                                            equal to no hash, so that mask always reads stale
+--   SkyMaskPlan.Absent                    -- a root's stamp text when it is not in the Workspace
+--   SkyMaskPlan.stampOf(stamp) -> string?  a Stamp's text: Absent for a root not in the Workspace, else its stamp
+--                                          (nil for a present root with none)
 --   SkyMaskPlan.settingsLine(cell, tile, quantum) -> string   "grid <cell> <tile> <quantum> rule <Rule>\n"
 --   SkyMaskPlan.gridLine(h) -> string
 --       "origin <OriginX> <OriginZ> tiles <TilesX> <TilesZ> base <Base>\n": the Header's fields the walk decides
 --       (settingsLine has the rest)
 --   SkyMaskPlan.frameLine(frame) -> string     "frame <plateX> <plateY> <siteX> <siteY> <yaw> <y0>\n"
 --   SkyMaskPlan.stampText(stamps, frame, settings) -> string?
---       the text the Fingerprint hashes: "<root> <stamp>\n" per stamp in the given order ("<root> absent\n" for a root
+--       the text the Fingerprint hashes: "<root> <stamp>\n" per stamp in the given order ("<root> <Absent>\n" for a root
 --       not in the Workspace), then frameLine(frame) and settings; nil when a present root has no stamp (stale)
 --   SkyMaskPlan.isStale(stored, current) -> boolean
 --       whether a mask whose Header holds stored is out of date against current (stampText's hash now): true when
@@ -43,11 +46,18 @@
 --   SkyMaskPlan.newPrint() -> Print       an empty accumulator, { count = 0, sum = 0 }, owned by its caller
 --   SkyMaskPlan.addValue(p, v)            adds a part's hash (an integer from 0 to 2^32 - 1) to p: the sum mod 2^32
 --                                         and the count, so the order parts are added in never matters
---   SkyMaskPlan.sumsEntries(settings, byRoot) -> { [index] = string }
+--   SkyMaskPlan.sumsEntries(settings, byRoot, marks?) -> { [index] = string }
 --       the entries pack writes as the Sums<n> modules: [0] = settings (settingsLine then gridLine: stored tiles are
 --       reused only under equal settings), then per tile index a line "<root> <count> <sum>\n" for every root with a
---       print there, by root name. Raises on a root name holding whitespace
---   SkyMaskPlan.readSums(entries) -> (string?, { [root] = { [index] = Print } })   sumsEntries read back
+--       print there, by root name; with marks, [-1] = a line per root of marks, by root name: "<root> <stamp> <extent>
+--       <top>\n", each field "-" for none, the extent its six numbers. Raises on a root name or stamp holding whitespace
+--   SkyMaskPlan.readSums(entries) -> (string?, { [root] = { [index] = Print } }, { [root] = Mark })
+--       sumsEntries read back; the marks empty when the entries hold none (sums written before marks existed), and a
+--       mark line that doesn't parse left out (its root then reads as unmarked, so the next build walks every root)
+--   Mark = { stamp, extent, top }: what a build recorded of one root, so the next build can leave it unwalked when its
+--       stamp is unchanged: its stamp text (stampOf, nil for none), its extent (the box round its BaseParts outside its
+--       skip list, the grid's share; nil for none) and top (its highest blocking part's box top, skip list included;
+--       nil for none)
 -- The time slices (spec section 6): one clock decides when the build yields, never a count of parts:
 --   SkyMaskPlan.Budget                    -- seconds of work in a slice before it yields
 --   SkyMaskPlan.BudgetMax                 -- the most a throttled Studio raises the budget to
@@ -72,6 +82,7 @@ export type Grid = { originX: number, originZ: number, tilesX: number, tilesZ: n
 export type Print = { count: number, sum: number }
 export type Sums = { [number]: Print }
 export type Stamp = { root: string, present: boolean, stamp: string? }
+export type Mark = { stamp: string?, extent: Box?, top: number? }
 export type Slicer = {
 	clock: () -> number,
 	wait: () -> (),
@@ -104,9 +115,12 @@ local CLOSE = "}\n"
 local NUMBER = "%.17g" -- enough digits that a double reads back exactly
 local MOD32 = 2 ^ 32
 local SETTINGS = 0 -- the sums entries' index holding the settings line (tile indices start at 1)
+local MARKS = -1 -- the sums entries' index holding the roots' marks
+local NONE = "-" -- a mark's field with no value
 
 SkyMaskPlan.Rule = 1
 SkyMaskPlan.Unstamped = "unstamped"
+SkyMaskPlan.Absent = "absent"
 -- the spec's budget (section 6): 10 ms of work in each 16.7 ms frame keeps Studio drawing at 60 Hz
 SkyMaskPlan.Budget = 0.010
 SkyMaskPlan.BudgetMax = 0.050
@@ -244,7 +258,7 @@ function SkyMaskPlan.stampText(stamps: { Stamp }, frame: Frame, settings: string
 	local lines: { string } = {}
 	for _, s in stamps do
 		if not s.present then
-			table.insert(lines, `{s.root} absent\n`)
+			table.insert(lines, `{s.root} {SkyMaskPlan.Absent}\n`)
 		elseif s.stamp == nil then
 			return nil
 		else
@@ -254,6 +268,10 @@ function SkyMaskPlan.stampText(stamps: { Stamp }, frame: Frame, settings: string
 	table.insert(lines, SkyMaskPlan.frameLine(frame))
 	table.insert(lines, settings)
 	return table.concat(lines)
+end
+
+function SkyMaskPlan.stampOf(s: Stamp): string?
+	return if s.present then s.stamp else SkyMaskPlan.Absent
 end
 
 function SkyMaskPlan.isStale(stored: string?, current: string?): boolean
@@ -270,10 +288,56 @@ local function sortedNames(t: { [string]: any }): { string }
 	return out
 end
 
-function SkyMaskPlan.sumsEntries(settings: string, byRoot: { [string]: Sums }): { [number]: string }
+local function hasSpace(text: string): boolean
+	return string.find(text, "%s") ~= nil
+end
+
+local function number(v: number?): string
+	return if v ~= nil then string.format(NUMBER, v) else NONE
+end
+
+-- one root's mark line
+local function markLine(root: string, m: Mark): string
+	if m.stamp ~= nil and hasSpace(m.stamp) then
+		error(`{WHO}: the stamp "{m.stamp}" of {root} holds whitespace`, 3)
+	end
+	local e = m.extent
+	local extent = if e ~= nil
+		then table.concat(
+			{ number(e.minX), number(e.minY), number(e.minZ), number(e.maxX), number(e.maxY), number(e.maxZ) },
+			" "
+		)
+		else NONE
+	return `{root} {m.stamp or NONE} {extent} {number(m.top)}\n`
+end
+
+-- a mark line read back, nil when it doesn't parse
+local function readMark(line: string): (string?, Mark?)
+	local words = string.split(line, " ")
+	local extent: Box? = nil
+	local top = words[4]
+	if #words == 9 then
+		local v: { number } = {}
+		for i = 3, 8 do
+			v[i - 2] = tonumber(words[i]) :: number
+		end
+		extent = table.freeze({ minX = v[1], minY = v[2], minZ = v[3], maxX = v[4], maxY = v[5], maxZ = v[6] })
+		top = words[9]
+	elseif #words ~= 4 or words[3] ~= NONE then
+		return nil, nil
+	end
+	local stamp = if words[2] ~= NONE then words[2] else nil
+	return words[1], table.freeze({ stamp = stamp, extent = extent, top = if top ~= NONE then tonumber(top) else nil })
+end
+
+function SkyMaskPlan.sumsEntries(
+	settings: string,
+	byRoot: { [string]: Sums },
+	marks: { [string]: Mark }?
+): { [number]: string }
 	local lines: { [number]: { string } } = {}
 	for _, root in sortedNames(byRoot) do
-		if string.find(root, "%s") ~= nil then
+		if hasSpace(root) then
 			error(`{WHO}: the root name "{root}" holds whitespace`, 2)
 		end
 		for index, p in byRoot[root] do
@@ -289,13 +353,32 @@ function SkyMaskPlan.sumsEntries(settings: string, byRoot: { [string]: Sums }): 
 	for index, list in lines do
 		out[index] = table.concat(list)
 	end
+	if marks ~= nil then
+		local list: { string } = {}
+		for _, root in sortedNames(marks) do
+			if hasSpace(root) then
+				error(`{WHO}: the root name "{root}" holds whitespace`, 2)
+			end
+			table.insert(list, markLine(root, marks[root]))
+		end
+		out[MARKS] = table.concat(list)
+	end
 	return out
 end
 
-function SkyMaskPlan.readSums(entries: { [number]: string }): (string?, { [string]: Sums })
+function SkyMaskPlan.readSums(entries: { [number]: string }): (string?, { [string]: Sums }, { [string]: Mark })
 	local byRoot: { [string]: Sums } = {}
+	local marks: { [string]: Mark } = {}
 	for index, text in entries do
 		if index == SETTINGS then
+			continue
+		elseif index == MARKS then
+			for line in string.gmatch(text, "([^\n]+)\n") do
+				local root, mark = readMark(line)
+				if root ~= nil and mark ~= nil then
+					marks[root] = mark
+				end
+			end
 			continue
 		end
 		for root, count, sum in string.gmatch(text, "(%S+) (%d+) (%d+)\n") do
@@ -307,7 +390,7 @@ function SkyMaskPlan.readSums(entries: { [number]: string }): (string?, { [strin
 			sums[index] = { count = tonumber(count) :: number, sum = tonumber(sum) :: number }
 		end
 	end
-	return entries[SETTINGS], byRoot
+	return entries[SETTINGS], byRoot, marks
 end
 
 function SkyMaskPlan.slicer(clock: () -> number, wait: () -> (), stopped: () -> boolean, report: (() -> ())?): Slicer
