@@ -275,7 +275,20 @@ pub struct DetailPart {
 ///   made.
 /// - **Layers, once:** a face in a plane with a different finish steps back by its part's layer past whatever stands
 ///   in that plane already, in one placement; no part is tested and moved again.
+///
+/// No seat is declared ([`detail_rows_seated`] takes them).
 pub fn detail_rows(kind: DetailKind, parts: Vec<DetailPart>, inputs: &DetailInputs<'_>) -> Result<GameOut> {
+    detail_rows_seated(kind, parts, inputs, &[])
+}
+
+/// [`detail_rows`], the parts standing on the package's declared floors `seats` ([`layers::place_seated`]): a part's
+/// face lying in one of them, facing into it, is on that floor, so it neither steps nor counts as a shared plane.
+pub fn detail_rows_seated(
+    kind: DetailKind,
+    parts: Vec<DetailPart>,
+    inputs: &DetailInputs<'_>,
+    seats: &[layers::Seat],
+) -> Result<GameOut> {
     let mut out = GameOut::default();
     let played = played::Played::of(inputs);
     let parts: Vec<DetailPart> = parts.into_iter().filter(|p| !played.meets(&p.solid)).collect();
@@ -296,7 +309,7 @@ pub fn detail_rows(kind: DetailKind, parts: Vec<DetailPart>, inputs: &DetailInpu
         })
         .collect();
     let layer_of: Vec<layers::DetailLayer> = parts.iter().map(|p| p.layer).collect();
-    layers::place(&mut placed, &layer_of, inputs.fixed, inputs.coplanar)?;
+    layers::place_seated(&mut placed, &layer_of, inputs.fixed, inputs.coplanar, seats)?;
     for (stepped, part) in placed.iter().zip(&parts) {
         out.rows.entry(stepped.element).or_default().push(GameRow {
             part: PartRow::of(&stepped.solid, &stepped.finish, stepped.tag)?,

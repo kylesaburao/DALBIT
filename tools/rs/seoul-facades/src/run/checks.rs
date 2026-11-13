@@ -4,7 +4,8 @@
 //! - `towers.study-map`: each tower's stage 1 and its map report;
 //! - `towers.coplanar`: every tower's parts together, at `Kit.Detail.COPLANAR_TOL`, counting pairs of differing looks
 //!   ([`COUNT_TEXTURED_SAME_FINISH`]), the junction's elements standing on the slab (`game::junction::seats`) and, with
-//!   the hall built, the hall's on its slab and floors (`game::hall::seats`);
+//!   the hall built, the hall's on its slab and floors (`game::hall::seats`), and the garden detail's on the floors its
+//!   shrubs stand on (`game::garden_fit::seats`);
 //! - `towers.junction-roofed`: GUST's parts over its junction storey, the footprint the study's warm junction prism
 //!   (`game::ground::check::is_junction_glow`) stands on, placed;
 //! - `towers.clear-stadium-envelope`: the keep-outs reserved from the committed peer pages (`studio/context`), the
@@ -47,6 +48,7 @@ use crate::checks::{
 use crate::game::elements::models::{PATH_ROOT, PATH_SEP};
 use crate::game::ground::{WALK_CORE, WALK_EXIT, heads_element};
 
+use crate::game::garden_fit::seats as garden_seats;
 use crate::game::ground::check::is_junction_glow;
 use crate::game::hall::seats as hall_seats;
 use crate::game::junction::{GLAZING, Switch, seats as junction_seats};
@@ -192,13 +194,16 @@ pub fn outcomes(
     let look = |key: &FinishKey| looks.look(key);
     // The junction's elements stand on the slab (`game::junction::seats`), and with the hall built (the move's glazing
     // and the tower's hall switch on) the hall's on its slab and floors (`game::hall::seats`): their faces on them are
-    // hidden.
+    // hidden. The garden detail's elements stand on the floors its shrubs stand on (`game::garden_fit::seats`).
     let mut seats = BTreeMap::new();
     for t in towers.iter().filter(|t| t.t.prims.iter().any(is_junction_glow)) {
         seats.extend(junction_seats(t.tower, &t.place, t.hall)?);
         if GLAZING.is_on() && t.hall.is_on() {
             seats.extend(hall_seats(t.tower, &t.place)?);
         }
+    }
+    for t in towers {
+        seats.extend(garden_seats(t.t, &t.place)?);
     }
     out.extend(coplanar_seated(
         rows,
