@@ -1,7 +1,8 @@
 --!strict
--- FrameAttributes: a BuildingFrame Frame carried as an instance's attributes, one number attribute per field, so a
--- server publishes the frame a reader on the client must test in (an area box's, an updraft owner's) and the client
--- reads back the very numbers the server holds (a Vector3 attribute would round them to float32).
+-- FrameAttributes: a BuildingFrame Frame (gust-sky's BuildingFrame module) carried as an instance's attributes, one
+-- number attribute per field, so a server publishes the frame a reader on the client must test in (an area box's, an
+-- updraft owner's) and the client reads back the very numbers the server holds (a Vector3 attribute would round them
+-- to float32).
 --
 --   FrameAttributes.Attr.<field>           the attribute name of each Frame field (plateX, plateY, siteX, siteY, yaw, y0)
 --   FrameAttributes.write(inst, f)         sets f's six attributes on inst
