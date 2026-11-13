@@ -35,8 +35,8 @@ Started 2026-11-13 by dir1 (working under the main director dir-1) on brief 66 a
 
 ## The plan (brief 66 answer 21.5; sent to dir1 2026-11-13, awaiting answers)
 
-Planning only: nothing below is authorized to build until dir1 answers. Handoff workflow: not offered; assessed
-unnecessary (this area file is the project's continuation record for a builder).
+Planning only: nothing below is authorized to build until dir1 answers. Handoff workflow: unconfirmed (assessed
+applicable: six ordered steps a to f, each fit for a fresh helper); the question goes to dir1.
 
 1. **Where it runs: an Edit-time Studio build step**, a new Build5o kind `skymask`, run after every swap of any kind or
    of the Building, raycasting the live Workspace. It is not an offline Rust tool, because no offline source holds the
@@ -55,14 +55,18 @@ unnecessary (this area file is the project's continuation record for a builder).
    the site's extent and the size; the cell is settled with dir1 if 2 studs passes about 1 MB.
    **The ray filter:** anchored BaseParts with CanQuery and Transparency below 1 block, glass included. Ignored:
    Transparency-1 volumes (zones, seats, triggers), movers (lift cars, traffic, air taxis, NPCs, players), weather
-   carriers and the folders named in one constant table.
+   carriers and the folders named in one constant table. Excluded folders go in the RaycastParams exclude list; a ray
+   that hits a part ignored for its properties is cast again from just past the hit.
 3. **The readers: one client rain, no runtime raycasts.** StreetRain becomes the rain everywhere. A dense near ring of
    streaks round the camera, with splashes at each cell's H. A sparse far ring, so rain shows beyond J's glass. Emitter
    boxes are merged runs of open cells, from above the camera down to their cells' H, with lifetimes that end at H,
-   rebuilt when the camera crosses a cell, from lookups only. Drops on glass come from the same build step: glass faces
-   whose outer cell is open to the sky at that height, which replaces the Drop runs. `SkyCarriers.rain` (Drop, Streak,
-   Portal) retires; the clouds stay. WeatherPlace's rain sound reads the mask through the sound area's owner.
-   Weather.client's overcast and the storm values are unchanged.
+   rebuilt from lookups only when the camera has moved a rebuild step of its own (a Kit value), not at every cell.
+   **The fall keeps today's lean with the wind** (Kit.Atmosphere.Rain.Streak.lean), so a box goes only where every cell
+   its leaning path crosses, from the box top to its landing, is open above that path's height. Otherwise a streak from
+   an open cell would drift through J's glass. **No mask in the place** (the kind not yet run) means no rain, with one
+   warning: the old "no zone, rain everywhere" would now rain inside MOONLIGHT. `SkyCarriers.rain` (Drop, Streak,
+   Portal) retires, with the Drop runs on MOONLIGHT's glass; the clouds stay. WeatherPlace's rain sound reads the mask
+   through the sound area's owner. Weather.client's overcast and the storm values are unchanged.
 4. **It stays current** because the `skymask` kind is rebuilt in every MOONLIGHT turn that swaps built output (added to
    `docs/ops/build.md`'s swap recipe and the moonlight-writer turn). Its header holds the fingerprint of the Snapshot sums
    of the roots it read. An Edit-time check run with the snapshot gates FAILs when they differ (a stale mask), and the
@@ -72,8 +76,10 @@ unnecessary (this area file is the project's continuation record for a builder).
    move into it, and the seoul data stays as it is. Then the file deletes (`client/DryZone.luau`,
    `tests/dryzone.luau`; both folders survive) go to dir1 with the folder check.
 6. **Tests.** Offline (luau): the mask builder on a stub ray over a synthetic scene (a roof with a hole, an overhang, a
-   balcony, stacked floors) against a brute-force per-cell answer; an encode and decode round trip; the planner (no box
-   under a roof, no box bottom below its cells' H, lifetimes ending at H); `tests/carriers.luau` loses its rain cases.
+   balcony, stacked floors, a glass roof, an invisible volume above a roof) against a brute-force per-cell answer; an
+   encode and decode round trip; the planner (no box under a roof, no box bottom below its cells' H, lifetimes ending at
+   H, every leaning particle path from a box top to its landing above H in each cell it crosses, no mask giving no
+   boxes); `tests/carriers.luau` loses its rain cases.
    In a test-place slot: a studio-reader samples points (MOONLIGHT, J's hall and the park are dry; outside J's glass and
    the street are open; under the stadium roof is dry), then one playtest on the main path.
 
@@ -83,11 +89,15 @@ playtest; (f) the MOONLIGHT turn dir-1 releases.
 
 ## Open items
 
-- Q1 (the user): seen from MOONLIGHT, rain is now only beyond J's glass (the far ring and drops on J's outer glass), and
-  MOONLIGHT's own glass gets none. Recommended: yes, as the rule gives.
+- Q1 (the user): seen from MOONLIGHT, rain is now only beyond J's glass (the far ring), and MOONLIGHT's own glass gets
+  no drops. Recommended: yes, as the rule gives. Option, cost unknown: drops on every glass face open to the rain (J's
+  outer glass and the towers'), found by the same build step. A height field alone can't give them, so they stay out
+  of the core plan unless the user asks.
 - Q2 (the user): the rays are vertical, as the user worded it, so a balcony with anything overhead stays dry.
   Recommended: vertical. gust-hall sends the balconies' footprints and what stands above them once they are designed.
 - Q3 (dir1 and dir-1): the mask decides the stadium and SKY GATE's park by their geometry. If the stadium roof has an
   opening, rain falls through it (answer 129 said dry under the roof). Rain over SKY GATE's park needs dir-1's word.
   Recommended: follow the geometry.
-- Q4 (dir1): may sky-rain add the `skymask` kind to `Build5o.luau` and the step to the swap recipe?
+- Q4 (dir1): may sky-rain add the `skymask` kind to `Build5o.luau`, its rows to `Snapshot.luau` and the stale-mask
+  check to the gates (gust-sky's), and the step to `docs/ops/build.md`'s swap recipe and the moonlight-writer role?
+  It runs in every turn that swaps built output, in the test places too; its time is unmeasured until step b.
