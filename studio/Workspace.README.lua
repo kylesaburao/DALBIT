@@ -6145,15 +6145,17 @@ Exception       The user's (2026-10-30), for this ceiling only: tiles in
                 many colours, Neon at night only (matte by day), against
                 section 1's no-neon and section 9's one-warm-colour rules.
                 Nowhere else.
-Image           v4 (the user's choice): Geumgang jeondo's medallion
-                painted straight onto the soffit, not anamorphically
-                stretched. It reads upright from the observation deck: the
-                painting's top (the far peaks, the sky, the moon at plan
-                about (60, 198)) is west, overhead the deck, its bottom
-                (the stream's mouth, the pavilion clearing, the red seal)
-                east, north on the left and south on the right. 1-stud
-                tiles (7,685 after the seam grid), about 43 % bare paper,
-                the seams faint, the paper darkened Kit.SkyArt.Seam.
+Image           The study's painting (tools/rs/seoul-facades,
+                study/ceiling.rs): a 240 x 240 grid of 1.3-stud tiles in
+                the painting's 13-colour palette, from the study's
+                run-length data, on one plane just under SKY GATE's lintel
+                glass, matte by day (each colour's day swatch on
+                Kit.SkyArt.DayMaterial). The tiles are built as rectangles
+                of one colour within blocks, one element per block, each
+                tile named by its colour's Kit.SkyArt role and tagged
+                Kit.SkyArt.Tag; the seams are dark strips hung under them,
+                darkening what lies over them by Kit.SkyArt.Seam's share,
+                named and tagged so the glow recolours them too.
                 Decisions: DECISIONS 5g-a to 5g-m.
 Plan            studio/context/skyceiling_plan.py paints the 1-stud grid
                 (palette Kit.SkyArt), prints its checks (tone steps, the
@@ -6163,16 +6165,21 @@ Plan            studio/context/skyceiling_plan.py paints the 1-stud grid
                 cut-outs (the core and the eight junction columns with
                 their rings), the collars and the spill points.
 Light           The spill (the user: "soft colour spill on the deck, pool
-                and guards"): 9 Kit.Light.SkySpill spots straight down,
-                tinted with the night panel, dim and unshadowed, from
-                hidden carriers on a 3 x 3 grid. A light's Range stops at
-                60, short of the soffit's height, so the carriers hang
-                Kit.Detail.SKY_SPILL_REACH of the Range over the floor.
-                Off as built.
-Night glow      SkyCeilingGlow (RunContext Client, cloned into the model
-                beside a clone of its recolour queue, SkyCeilingQueue;
-                Kit.SkyArt's values are the model's attributes, the lists
-                joined by ListSeparator). By day
+                and guards"; brief 67, the user's answer 3: hidden tinted
+                lights): a hidden carrier (invisible, not colliding, no
+                shadow) at each of the park page's nine spill points, each
+                with a Kit.Light.SkySpill spot straight down, tinted with
+                the night panel. Each hangs Kit.Detail.SKY_SPILL_REACH of
+                its light's Range over the park's floor (the park frame's
+                plan z 0), under the painting's lowest tile, so the Range
+                reaches the floor. The carriers are in the glow Model. Off
+                as built.
+Night glow      SkyCeilingGlow (RunContext Client), cloned with its
+                recolour queue, SkyCeilingQueue, into the painting's glow
+                Model, SkyCeiling, in SKY GATE's container (the Seoul
+                build's Scripts row SkyGlow; the Model holds every block,
+                the seams and the spill carriers, and Kit.SkyArt's values
+                are its attributes, the lists joined by ListSeparator). By day
                 the tiles show their day colours, matte: an unlit ink
                 painting; the spill is off. From WakeAt (the garden
                 lights' hour, DayNight's) it wakes over RampS seconds: the
@@ -6201,9 +6208,10 @@ Night glow      SkyCeilingGlow (RunContext Client, cloned into the model
                 in, first out by an explicit head and tail, never the
                 length of a table whose front was drained; each tile in it
                 once), at most Batch tiles a frame, material and colour
-                in one pass. While it is awake the garden's own lights
-                (GardenLights: its lanterns, step lights, bollards and
-                uplights) ease to GardenDim of their built Brightness with
+                in one pass. While it is awake the park's own lights
+                (Kit.SkyArt.GardenLights' kinds outside the glow Model in
+                SKY GATE's container: the park's bollards and uplights)
+                ease to GardenDim of their built Brightness with
                 the wake, so the ceiling leads; asleep, exactly as built.
                 DayNight only switches them on and off, the glow only
                 scales their Brightness.
