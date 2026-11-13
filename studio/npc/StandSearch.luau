@@ -7,11 +7,14 @@
 --                                          -- steps across, i and j each -steps to steps, never at itself; equal
 --                                          -- distances further out first, then the lower j
 --   StandSearch.find(at, out, step, steps, isClear) -- the first of near's places whose isClear(p) is true, or nil
+--   StandSearch.onLevel(y, level, step)    -- whether the floor found under a place, at height y, is the diners' own:
+--                                          -- within step of level (the floor their seats are approached from)
 --
 -- A stand off a table's end, worked out from its seats, can fall on the table's top or on a patio heater beyond it
 -- (a terrace grill seats its long sides only); a step out and across finds the floor beside it. A table's end against
 -- a wall has no floor further out, so a step back along it and across finds the floor past its chairs; isClear keeps
--- the table and chairs themselves out.
+-- the table and chairs themselves out, and onLevel the table's top: a step back can land on it, where a floor cast finds
+-- the top and a body's room above it is clear.
 -- Mirror of studio/npc/StandSearch.luau in the project folder.
 local StandSearch = {}
 
@@ -58,6 +61,10 @@ function StandSearch.find(at: Point, out: Point, step: number, steps: number, is
 		end
 	end
 	return nil
+end
+
+function StandSearch.onLevel(y: number, level: number, step: number): boolean
+	return math.abs(y - level) <= step
 end
 
 return table.freeze(StandSearch)

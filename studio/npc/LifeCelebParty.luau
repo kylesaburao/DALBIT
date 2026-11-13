@@ -271,11 +271,35 @@ function Visit.withGuards(
 	end
 end
 
--- whether a stand (a floor point) at the table of group is on clear floor: a floor under it, room studs across clear
--- (NpcWalk.clear, past the players: no bench or chair there) and nothing tall between it and the table's nearest seat
--- (no glass)
-local function clearStand(group: any, at: any, room: number): boolean
-	if NpcWalk.floorUnder(at, SNAP_ABOVE, S.cfg) == nil or not NpcWalk.clear(at, S.cfg, room, true) then
+-- the diners' level at the table of group: the highest of its seats' approaches (NpcWalk.approaches), the floor the
+-- seats are reached from (a raised platform's, for a table on one); with none, the floor's own height at the table's
+-- middle
+local function dinersLevel(group: any, floor: string): number
+	local level = -math.huge
+	for _, seat in group.seats do
+		for _, a in NpcWalk.approaches(seat, S.cfg) do
+			if a ~= nil then
+				level = math.max(level, a.Y)
+			end
+		end
+	end
+	if level > -math.huge then
+		return level
+	end
+	local x, y = planOf(group.centre)
+	return floorWorld(x, y, floor).Y
+end
+
+-- whether a stand (a floor point) at the table of group is on clear floor: a floor under it on the diners' level
+-- (StandSearch.onLevel within StandStep: not the table's top, which a floor cast finds and over which a body's room is
+-- clear), room studs across clear (NpcWalk.clear, past the players: no bench or chair there) and nothing tall between
+-- it and the table's nearest seat (no glass)
+local function clearStand(group: any, at: any, room: number, level: number): boolean
+	local under = NpcWalk.floorUnder(at, SNAP_ABOVE, S.cfg)
+	if under == nil or not StandSearch.onLevel(under.Y, level, C.StandStep) then
+		return false
+	end
+	if not NpcWalk.clear(at, S.cfg, room, true) then
 		return false
 	end
 	local nearest, best = nil, math.huge
@@ -291,16 +315,16 @@ end
 -- a bodyguard's stand (st: Celeb.stands', plan) on the floor at the table of group: where it is when its floor is clear
 -- (clearStand), else the nearest floor up to Kit.Celeb.StandSteps StandRoom steps round it (StandSearch: a table's end
 -- over a patio heater, short of its top, or against a wall) with room for the path agent, so the guard can walk there,
--- else the nearest with a body's, and its plan point; nil when none is
-local function guardFloor(group: any, st: any, floor: string): (any?, { number }?)
+-- else the nearest with a body's, and its plan point; nil when none is. level: the diners' (dinersLevel)
+local function guardFloor(group: any, st: any, floor: string, level: number): (any?, { number }?)
 	local at = floorPoint(st.at, floor)
-	if clearStand(group, at, C.StandRoom) then
+	if clearStand(group, at, C.StandRoom, level) then
 		return at, st.at
 	end
 	local out = { st.face[1] - st.at[1], st.face[2] - st.at[2] }
 	for _, room in { 2 * C.AgentRadius, C.StandRoom } do
 		local plan = StandSearch.find(st.at, out, C.StandRoom, CELEB.StandSteps, function(p: { number }): boolean
-			return clearStand(group, floorPoint(p, floor), room)
+			return clearStand(group, floorPoint(p, floor), room, level)
 		end)
 		if plan ~= nil then
 			return floorPoint(plan, floor), plan
@@ -311,8 +335,8 @@ end
 
 -- a visit's stands at the table of group (Celeb.stands, decision 48): member index -> a Walk want onto it (what Post),
 -- facing as the visit's rules say, ending standing (stand). A bodyguard's stand with no clear floor (clearStand: a
--- booth's bench, a point past the glass) moves to the nearest clear floor (guardFloor); one with none near is left
--- out, warned: the guard, following its leader, stops near the table.
+-- booth's bench, a table's top, a point past the glass) moves to the nearest clear floor (guardFloor); one with none
+-- near is left out, warned: the guard, following its leader, stops near the table.
 -- A follower's stand is kept (its walk's reset sets it there), as a follower with no stand would not walk at all
 function Visit.standsAt(p: Party, group: any, venue: string?): { [number]: WantRecord }
 	local cm = celeb()
@@ -326,6 +350,7 @@ function Visit.standsAt(p: Party, group: any, venue: string?): { [number]: WantR
 		table.insert(pts, { x, y })
 	end
 	local floor = LifeGeo.floorAt(group.centre)
+	local level = dinersLevel(group, floor)
 	local placed = {}
 	for k, st in cm.stands(p.visit, pts) do
 		local vm = p.visit.members[k]
@@ -333,7 +358,7 @@ function Visit.standsAt(p: Party, group: any, venue: string?): { [number]: WantR
 		local at, face = floorPoint(st.at, floor), st.face
 		if guard then
 			local plan
-			at, plan = guardFloor(group, st, floor)
+			at, plan = guardFloor(group, st, floor, level)
 			-- a moved stand faces the same way: its face point moved with it
 			if plan ~= nil then
 				face = { plan[1] + st.face[1] - st.at[1], plan[2] + st.face[2] - st.at[2] }

@@ -30,7 +30,7 @@
 --                         -- has CART_BAR_POST and CART_BAR_PICKUP, the lower bars' pickups (Kit.Bars.Places)
 --   LifePlaces.place(spec, k, n, taken, who) -- a post's place: { at (on the floor), face (the world point it faces),
 --                         -- plan, out }; one that falls back to its unchecked slot warns, once per who and slot; out
---                         -- (beside a counter): where a walker leaving it steps first (rowOut)
+--                         -- (beside a counter, in a row of stands: inRow): where a walker leaving it steps first (rowOut)
 --   LifePlaces.init()      -- the places found on the floor at start: S.hostPost (the host's), S.photoPost (a visit's
 --                         -- photographer's, beside the host desk, Kit.Celeb.PhotoPost)
 --   LifePlaces.lobbyFloor, lobbyVenue, greetFace -- a visit's fans' floor (Kit.Celeb.LobbyFloor), the venue whose guests
@@ -200,10 +200,18 @@ end
 -- and the room left between the places given before), whose place is clear for room (NpcWalk.clear: a box room
 -- across; nil: not checked, by spacing alone) and at least room (StandRoom at least) from every place in given; nil
 -- when none is
+-- a side's stand line (spec.rect's side, gap out) as its two ends: HouseRules.post at 0 and 1
+local function sideOf(spec: PostSpec): { { number } }
+	return {
+		HouseRules.post(spec.rect, spec.side, spec.gap, 0).at,
+		HouseRules.post(spec.rect, spec.side, spec.gap, 1).at,
+	}
+end
+
 local function clearSlot(spec: PostSpec, base: number, length: number, room: number?, given: { { number } }): any?
 	local r = spec.rect
-	local a = HouseRules.post(r, spec.side, spec.gap, 0).at
-	local b = HouseRules.post(r, spec.side, spec.gap, 1).at
+	local ends = sideOf(spec)
+	local a, b = ends[1], ends[2]
 	local apart = if room ~= nil then math.max(room, C.StandRoom) else C.StandRoom
 	local found = nil
 	local t = PostSlots.pick(a, b, base, apart, C.StandRoom / length, given, function(p: { number }): boolean
@@ -238,10 +246,10 @@ local function warnUnchecked(slot: { number }, k: number, n: number, who: string
 	)
 end
 
--- where a walker leaving a stand beside a counter (p: HouseRules.post's, at and the counter's face toward) steps first:
--- Manners.Pass further out across the side (PostSlots.out), so its neighbours on the row are a pass to its side and the
--- way it walks on starts clear of them, on floor, when a steered body's room (Manners.Room) is clear there; else nil
--- (it walks off from its stand), warned once per who
+-- where a walker leaving a stand in a row beside a counter (inRow; p: HouseRules.post's, at and the counter's face
+-- toward) steps first: Manners.Pass further out across the side (PostSlots.out), so its neighbours on the row are a pass
+-- to its side and the way it walks on starts clear of them, on floor, when a steered body's room (Manners.Room) is clear
+-- there; else nil (it walks off from its stand), warned once per who
 local function rowOut(p: { at: { number }, toward: { number } }, floor: string, who: string?): any?
 	local M = C.Manners
 	local plan = PostSlots.out(p.at, p.toward, M.Pass)
@@ -264,6 +272,27 @@ local function rowOut(p: { at: { number }, toward: { number } }, floor: string, 
 		)
 	end
 	return nil
+end
+
+-- whether a stand on spec's side, one of n there, stands in a row it steps out of first (place's out): n stands share
+-- the side, or another post's or pickup's side of the same facing lies on its line within a pass of it
+-- (PostSlots.sharesLine: the kitchen pass's pickup among the servers' stations, the service lift's pickup beside their
+-- row). A stand alone on its line has no neighbours to step out from (the coat check's and the podium's, each with a wall
+-- a stud or two behind it)
+local function inRow(spec: PostSpec, n: number): boolean
+	if n > 1 then
+		return true
+	end
+	local others: { { { number } } } = {}
+	for _, specs in { POSTS, PICKUPS } do
+		for _, other in specs do
+			if other ~= spec and other.rect ~= nil and other.side == spec.side then
+				table.insert(others, sideOf(other))
+			end
+		end
+	end
+	local own = sideOf(spec)
+	return PostSlots.sharesLine(own[1], own[2], others, C.Manners.Pass)
 end
 
 -- a post's place: { at (on the floor), face (the world point it faces), plan (its plan point) }; slot k of n along it
@@ -314,7 +343,7 @@ local function place(spec: PostSpec, k: number, n: number, taken: { { number } }
 		at = at,
 		face = floorWorld(toward[1], toward[2], spec.floor),
 		plan = p.at,
-		out = if spec.rect then rowOut(p, spec.floor, who) else nil,
+		out = if spec.rect and inRow(spec, n) then rowOut(p, spec.floor, who) else nil,
 	}
 end
 

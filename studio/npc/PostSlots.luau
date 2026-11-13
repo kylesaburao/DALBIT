@@ -10,6 +10,10 @@
 --   PostSlots.out(at, toward, d) -- the plan point d further out from a stand at at, which faces toward (its counter's
 --                         -- face) across the side: where a walker leaving a row of stands steps first, clear of its
 --                         -- neighbours on the row; nil when at is on toward
+--   PostSlots.sharesLine(a, b, others, near) -- whether another side in others (each { a, b }) lies on the line of the
+--                         -- side from a to b with its span within near of this side's: one row of stands, so a stand
+--                         -- on either has neighbours to step out from (LifePlaces.place's out); a side alone on its
+--                         -- line holds no row
 --
 -- The places tried: base and the steps (step, in t) either side of it along the side; the middle of every gap between
 -- the given points that lie along the side (and between the side's ends and the nearest of them); and each point
@@ -21,7 +25,8 @@ local PostSlots = {}
 
 export type Point = { number }
 
--- a hair over the slack of the apart test, so a place exactly apart from a given one counts as free
+-- a hair of floating-point slack: a place exactly apart from a given one counts as free (pick), and a side's end that
+-- far off another's line still lies on it (sharesLine)
 local SLACK = 1e-6
 
 local function dist(p: Point, q: Point): number
@@ -122,6 +127,25 @@ function PostSlots.out(at: Point, toward: Point, d: number): Point?
 		return nil
 	end
 	return { at[1] + dx / len * d, at[2] + dy / len * d }
+end
+
+function PostSlots.sharesLine(a: Point, b: Point, others: { { Point } }, near: number): boolean
+	local length = dist(a, b)
+	if length <= 0 then
+		return false
+	end
+	for _, side in others do
+		local p, q = side[1], side[2]
+		-- both ends on the line (no further off it than SLACK), so the two sides are one line
+		local tp, tq = alongOf(a, b, p), alongOf(a, b, q)
+		local onLine = dist(p, pointAt(a, b, tp)) <= SLACK and dist(q, pointAt(a, b, tq)) <= SLACK
+		-- the other's span along the line, in studs from a, against this side's 0 to length, widened by near
+		local lo, hi = math.min(tp, tq) * length, math.max(tp, tq) * length
+		if onLine and lo <= length + near and hi >= -near then
+			return true
+		end
+	end
+	return false
 end
 
 PostSlots.pointAt = pointAt
