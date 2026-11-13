@@ -6190,7 +6190,8 @@ Kit.ClubLife = {
 	StandRings = 4,             -- rings round a seat searched for a clear place to stand by it when its front, sides and
 	                            -- back have none (NpcWalk.approaches): out to a bench's open end
 	StandDirs = 16,             -- points on each ring: 8 missed the gap in front of a U-booth's middle back seat
-	SlideTime = 1,              -- seconds a sitter slides along a bench between its open end and a seat further in
+	SlideTime = 1,              -- seconds a sitter takes to slide one seat along a bench (NpcSlide: a slide past n seats
+	                            -- takes n of these)
 	SlidingAttribute = "Sliding", -- on a character while it slides along a bench (NpcWalk.slide): not yet in its seat
 	                            -- (SeatGroups.bench, NpcWalk.slide), like shuffling into a booth
 	AvoidRadius = 4,            -- a player closer than this ahead is walked round

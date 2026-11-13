@@ -24,9 +24,10 @@
 -- ticket's aboard, so the doors stay open on the walk out) and at HWA walks to the host desk for its bow.
 -- Seek claims a whole table for it (Seating.choose, owner the party) and each guest walks to its seat
 -- (SeatGroups.seats order) in its own thread. A bench seat with no near place to stand (SeatGroups.bench: a booth seat
--- closed by the glass) is taken from its bench's open end: the guest sits there and slides along the bench to its seat
--- (NpcWalk.slide, SlideTime), once no one sits on the way and no partymate is still to slide past it; leaving, it
--- slides back and steps off there. A party moves on when every guest is there or
+-- closed by the glass, or a U booth's inner seat, from its seating group's end) is taken from its bench's open end:
+-- the guest sits there and slides along the bench to its seat (NpcSlide: SlideTime per seat passed), once no one sits
+-- on the way and no partymate is still to slide past it (LifeWalk's bench wait); leaving, it slides back and steps off
+-- there. A party moves on when every guest is there or
 -- RegroupWait after the first (a guest who could not get there is set onto its seat), and fails when none got there.
 -- Seated, each guest plays Machine.activity's animation over the sit. Its table's jobs (Order, Serve, Bill) go to the
 -- service queue under the table's area (HouseRules.area). Leaving, it gathers in its floor's lift hall on waiting spots
