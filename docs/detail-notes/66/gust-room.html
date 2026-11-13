@@ -133,11 +133,12 @@ const DATA={
   },
   "cladIn": 0.4,
   "gate": {
-   "x0": 187.5,
+   "x0": 186.7,
    "x1": 199.5,
-   "width": 12,
-   "eastIn": 0.5,
-   "clear": 11.2
+   "clear0": 187.1,
+   "clear1": 199.1,
+   "clear": 12,
+   "rail": 0.4
   },
   "tower": {
    "x0": 166.5,
@@ -507,7 +508,7 @@ const DATA={
    "ctor": "Facade.portalEnd, new option gate (Kit.Room.Gate)",
    "finish": "house Fin (shoe), house Glass",
    "shape": "Kit.run: shoe and glass, as today but shorter",
-   "place": "on the balustrade line (0.8 in) from the interior glass line to the west post's face at x 187.5 (the opening's edge); base and top as today. 2 members an end, as today [changed for the joins rule: no turns out over the deck; the house balustrade stops on a post inside the plate]",
+   "place": "on the balustrade line (0.8 in) from the interior glass line to the west post's west face at x 186.7; base and top as today. 2 members an end, as today [changed for the joins rule: no turns out over the deck; the house balustrade stops on a post inside the plate]",
    "n": 4,
    "layer": "as built",
    "contact": "east end abuts the west gate post (Kit.run's abut)",
@@ -519,7 +520,7 @@ const DATA={
    "ctor": "Facade.portalEnd",
    "finish": "TowerSteel",
    "shape": "box, two an end [changed for the joins rule: was one house-Fin filler]",
-   "place": "z 19.8 to 23.5 (slab to the balustrade's top). West post: x 187.5 to 187.9 (the guard rail's 0.4 width, its west face on the opening's edge), 0.5 to 1.6 in from the plate edge, so the shoe (0.5 to 1.1), the glass, the lean ledge (0.95 to 1.6) and the foot rail (1.35) all end wholly on its west face. East post: x 199.1 to 199.7, 0 to 0.3 in, the end mullion's own 0.3 length, so its whole east face is on the mullion's west face [both resized after the build of 2b67dbb27 found a part-borne ledge, a free rail end and a 0.15 gap]",
+   "place": "z 19.8 to 23.5 (slab to the balustrade's top). West post: x 186.7 to 187.1 (Kit.Room.GateRail wide, the guard rail's 0.4; its east face is the opening's west edge), 0.5 to 1.6 in from the plate edge, so the shoe (0.5 to 1.1), the glass, the lean ledge (0.95 to 1.6) and the foot rail (1.35) all end wholly on its west face. East post: x 199.1 to 199.7, 0 to 0.3 in, the end mullion's own 0.3 length, so its whole east face is on the mullion's west face; its west face is the opening's east edge. 12 clear between the two posts' inner faces (Kit.Room.GateClear, from Plan.CLEAR_PRIMARY) [both resized after the build of 2b67dbb27 found a part-borne ledge, a free rail end and a 0.15 gap]",
    "n": 4,
    "layer": "as built",
    "contact": "on the slab; the balustrade's shoe and glass and the lean rail's ledge and foot rail end on the west post's west face, each over its full section; the east post's east face lies wholly on the end mullion's west face; each carries a guard on its outer (plate-edge side) face",
@@ -531,7 +532,7 @@ const DATA={
    "ctor": "Facade.portalEnd",
    "finish": "TowerClearGlass pane under a TowerSteel rail (gust-hall's bridge guard's section)",
    "shape": "box: a pane and a rail each side [changed for the joins rule: was the house balustrade turned out]",
-   "place": "on gust-hall's guard lines, centre x 187.7 and 199.3, from its post out to 2.0 beyond the plate edge (west 2.5 long, east 2.0): pane 0.2 thick, z 20 to 23.2; rail 0.4 wide, z 23.2 to 23.5",
+   "place": "on the bridge's guard lines, centre x 186.9 and 199.3 (rails' inner faces at 187.1 and 199.1, 12 apart), from its post out to 2.0 beyond the plate edge (west 2.5 long, east 2.0): pane 0.2 thick, z 20 to 23.2; rail 0.4 wide, z 23.2 to 23.5",
    "n": 8,
    "layer": "as gust-hall's guard",
    "contact": "inner end on its post; foot on the paving, then on the deck piece's boards; outer end butts gust-hall's guard, same section, so the guard reads as one run from the post to GUST's glass",
@@ -543,7 +544,7 @@ const DATA={
    "ctor": "Facade.portalEnd",
    "finish": "TowerSteel",
    "shape": "box [changed for the joins rule: gust-hall's frame section exactly]",
-   "place": "the deck piece's frame: x 187.5 to 199.5, from the plate edge out 2.0, z 18.8 to 19.6 (2,030.8 to 2,031.6)",
+   "place": "the deck piece's frame: x 186.7 to 199.5 (the posts' outer faces; the guards' centre lines are 0.2 inside its edges), from the plate edge out 2.0, z 18.8 to 19.6 (2,030.8 to 2,031.6)",
    "n": 2,
    "layer": "outside the plate (dir1's ruling)",
    "contact": "inner face on the band; outer face butts gust-hall's bridge frame, same section",
@@ -555,7 +556,7 @@ const DATA={
    "ctor": "Facade.portalEnd",
    "finish": "TowerOak",
    "shape": "box [changed for the joins rule: gust-hall's board section exactly]",
-   "place": "the deck piece's boards: x 187.5 to 199.5, from the plate edge out 2.0, z 19.6 to 20 (2,031.6 to 2,032.0)",
+   "place": "the deck piece's boards: x 186.7 to 199.5, from the plate edge out 2.0, z 19.6 to 20 (2,031.6 to 2,032.0)",
    "n": 2,
    "layer": "outside the plate (dir1's ruling)",
    "contact": "on the frame; inner edge against the band's top and the paving's nosing; outer edge butts gust-hall's boards, same section",
@@ -626,12 +627,12 @@ const DATA={
   {
    "what": "LeanRail_0.8, LeanRail_238.4",
    "ctor": "Service.leanRail, its rect's east end from Kit.Room.Gate",
-   "how": "The rect's east end moves from x 200 to 187.65, so the oak ledge and the foot rail end at x 187.5 on the west gate post's face, which covers both sections whole. Ledge 1, posts 5 (was 7), foot rail 1: 7 parts each (was 9)"
+   "how": "The rect's east end moves from x 200 to 186.85, so the oak ledge and the foot rail end at x 186.7 on the west gate post's face, which covers both sections whole. Ledge 1, posts 5 (was 7), foot rail 1: 7 parts each (was 9)"
   },
   {
    "what": "Telescope_192_2.4, Telescope_192_237.6",
    "ctor": "Zones.Portal.Garden's loop over Plan.TELESCOPES",
-   "how": "Skipped: x 192 is inside the opening. Telescope_185_* stay, 2.1 west of the opening's edge"
+   "how": "Skipped: x 192 is inside the opening. Telescope_185_* stay: the base (x 184.2 to 185.8) is 0.9 west of the west post and 1.3 west of the opening's edge, still against the lean rail"
   }
  ],
  "totals": {
@@ -706,17 +707,17 @@ const DATA={
   },
   {
    "j": "Balustrade against the bridge's guards",
-   "v": "Changed: the house balustrade stops on a steel post inside the plate; from the two posts the bridge's own guard section runs out. Was the bronze-shoed balustrade turned out over the deck, with a filler post. The walk between the posts is 11.2 (x 187.9 to 199.1), the same as between the bridge's rails: the opening's 12 is the deck's width, edge to edge."
+   "v": "Changed: the house balustrade stops on a steel post inside the plate; from the two posts the bridge's own guard section runs out. Was the bronze-shoed balustrade turned out over the deck, with a filler post. The opening is 12 clear between the posts' inner faces (x 187.1 to 199.1), and the bridge's rails are 12 apart on the same lines; posts, rails and deck edges stand outside the 12."
   },
   {
    "j": "Lean rail's cut end",
-   "v": "Resolved by the west post's size: it is 1.1 deep, so the ledge and the foot rail both end wholly on its face at x 187.5."
+   "v": "Resolved by the west post's size: it is 1.1 deep, so the ledge and the foot rail both end wholly on its face at x 186.7."
   }
  ],
  "notes": [
   "The openings at the corridor's ends go live only after gust-sky splits or retires the two updraft edges there, or a player stepping onto a bridge would be carried back.",
   "Nothing of the Building becomes open to the sky. Rain indoors (21.5) has its own fix.",
-  "gust-hall has confirmed its bridges stay at plate x 187.5 to 199.5 at both ends after its balcony redesign, and agreed the deck piece and guards in its own sections.",
+  "The opening is 12 clear by the director's ruling, so gust-hall's bridge widens to match: deck plate x 186.7 to 199.5, rails 12 apart. Sent to gust-hall; its yes is pending.",
   "gust-hall owns the bridges, the balconies, the park lift and the stair. Its question on the balcony cut through GUST's glass is its own.",
   "From inside MOONLIGHT, see-through parts beyond its glass (the bridge's glass guards, GUST's panes) are not drawn by Roblox; their steel rails and frames are.",
   "The ceiling beam that rings the wall 2 studs off it (2,087 to 2,092) stays, and hides the top of the oak band and the warm line from most of the park."
@@ -840,7 +841,7 @@ const $=id=>document.getElementById(id);
  for(let z=2006;z<2041;z+=5)L(s,X(tw.shaft[1]),zy(z),X(tw.shaft[0]),zy(z),{stroke:V("--theirs")});
  const fl=[[tw.x0,2001,tw.shaft[0],2011],[tw.shaft[1],2011,tw.x1,2021],[tw.x0,2021,tw.shaft[0],2032]];
  fl.forEach(f=>{L(s,X(f[0]),zy(f[1]),X(f[2]),zy(f[3]),{stroke:V("--theirs"),"stroke-width":3});L(s,X(f[0]),zy(f[1]+3.5),X(f[2]),zy(f[3]+3.5),{stroke:V("--theirs")})});
- B(181.5,187.5,2030.8,2032,V("--theirs"),{"fill-opacity":.7});
+ B(181.5,g.x0,2030.8,2032,V("--theirs"),{"fill-opacity":.7});
  // bridge seen end on, coming toward the viewer
  B(g.x0,g.x1,2030.8,2032,V("--theirs"),{"fill-opacity":.8,stroke:V("--theirs")});
  [g.x0+.2,g.x1-.2].forEach(x=>{L(s,X(x),zy(2032),X(x),zy(2035.5),{stroke:V("--theirs"),"stroke-width":2.5});L(s,X(x),zy(2035.5),X(x),zy(2087),{stroke:V("--theirs"),"stroke-width":.7,"stroke-dasharray":"2 3"})});
@@ -852,12 +853,12 @@ const $=id=>document.getElementById(id);
  const iw=22,ix=x=>345+(201-x)*iw,iz=z=>248-(z-2030)*iw,I=(x0,x1,z0,z1,f,o)=>R(s,ix(x1),iz(z1),(x1-x0)*iw,(z1-z0)*iw,f,o);
  R(s,ix(201)-4,iz(2036.5)-16,15*iw+8,6.5*iw+22,V("--card"),{stroke:V("--dim")});T(s,ix(201),iz(2036.5)-4,"the opening's foot, enlarged: gust-room's pieces",{class:"m"});
  I(186,201,2030,2031.8,V("--steel"),{"fill-opacity":.45});                       // the wall's steel band behind
- I(187.5,199.5,2030.8,2031.6,V("--steel"),{stroke:V("--ink"),"stroke-width":.6});  // deck piece: frame
- I(187.5,199.5,2031.6,2032,V("--oak"));                                            // deck piece: boards
+ I(186.7,199.5,2030.8,2031.6,V("--steel"),{stroke:V("--ink"),"stroke-width":.6});  // deck piece: frame
+ I(186.7,199.5,2031.6,2032,V("--oak"));                                            // deck piece: boards
  I(199.7,200.3,2031.8,2036.5,V("--bronze"));I(200.3,201,2032,2036.5,V("--glass")); // end mullion, wing glass
- I(199.1,199.7,2032,2035.5,V("--steel"));I(187.5,187.9,2032,2035.5,V("--steel"));    // the two gate posts
- I(186,187.5,2031.8,2032.3,V("--bronze"));I(186,187.5,2032.3,2035.5,V("--glass"),{"fill-opacity":.6});I(186,187.5,2035.25,2035.5,V("--oak")); // balustrade and lean ledge stop on the west post
- T(s,ix(194.6),iz(2033.4),"11.2 between the posts, on a 12 deck",{class:"m"});T(s,ix(198.9),iz(2032.5),"oak boards on a steel frame, 2 studs out to the bridge",{class:"m"});
+ I(199.1,199.7,2032,2035.5,V("--steel"));I(186.7,187.1,2032,2035.5,V("--steel"));    // the two gate posts
+ I(186,186.7,2031.8,2032.3,V("--bronze"));I(186,186.7,2032.3,2035.5,V("--glass"),{"fill-opacity":.6});I(186,186.7,2035.25,2035.5,V("--oak")); // balustrade and lean ledge stop on the west post
+ T(s,ix(194.6),iz(2033.4),"12 clear between the posts",{class:"m"});T(s,ix(198.9),iz(2032.5),"oak boards on a steel frame, 2 studs out to the bridge",{class:"m"});
  T(s,ix(198.9),iz(2035.7),"east post on the end frame",{class:"m"});T(s,ix(188.3),iz(2034.6),"west post; balustrade and lean rail stop on it",{class:"m","text-anchor":"end"});
  [2001,2012,2032,2080,2092].forEach(z=>T(s,8,zy(z)+4,z.toLocaleString(),{class:"m"}));
 })();

@@ -46,9 +46,9 @@ on the existing mullions, within their width.
 |---|---|---|
 | The plate (b6's `Junction`, grown by 0) | x, y 0 to 240, z -12 to 80 | Everything of gust-hall and b6. All cladding is inside it, outermost face on the plate edge |
 | The steps (new; b6 grows `Junction` by it) | W: x -20 to 0, y 0 to 260; N: x 0 to 144, y 240 to 260; z -11 to 0, and a seated player's height over each tread | gust-hall (agreed: its floor butts the first riser, promenade and columns beyond) |
-| The two deck pieces (new) | x 187.5 to 199.5, 2.0 out from the plate edge at y 0 and y 240, z 18.8 to 20; the walk over them to the soffit | gust-hall's bridges butt them; its tower stays west of x 187.5 |
+| The two deck pieces (new) | x 186.7 to 199.5, 2.0 out from the plate edge at y 0 and y 240, z 18.8 to 20; the walk over them to the soffit | gust-hall's bridges butt them; its tower stays west of x 187.5 |
 | View glass | every main-floor pane, and the tinted panes below | This design: nothing but mullion caps, 0.3 wide on 0.3 mullions |
-| The corridor's east walk | x 187.5 to 199.7 at each end, floor to soffit | The lean rail and the telescope loop (cut and skipped by `Kit.Room.Gate`) |
+| The corridor's east walk | x 187.1 to 199.1 at each end (12 clear), floor to soffit | The lean rail and the telescope loop (cut and skipped by `Kit.Room.Gate`) |
 | The balustrade's shoe | d 0.5 to 1.1 at the corridor's ends | The slab's set-back, 0.4, stays under it |
 
 ## 4. Every piece
@@ -76,11 +76,11 @@ on the existing mullions, within their width.
 | `astep` | `room.steps.W (8 aisles), room.steps.N (4 aisles)` | Room.steps (new, Build/Room.luau) | TowerConcrete | box, ten a walking aisle | aisle 6 wide; step j = 1..10: top z -11 + j, front 22 - 2j outside the plate edge (rise 1, tread 2: Plan's 1-stud riser). W aisles centred on y 11.68, 42.26, 72.84, 103.42, 134, 164.58, 195.16, 225.74 (gust-hall's floor courses); N on x 19.64, 51.88, 84.12, 116.36 (J's lattice lines) | 120 | outside the plate (21.8) | each on the step below; sides against the tier segments' ends, which are its border on both sides (same finish, declared); the top step level with tier 5, the bottom riser in tier 1's riser plane | yes |
 | `sjoint` | `room.steps.W, .N` | Room.steps (new, Build/Room.luau) | TowerJoint | box strip on each tier's riser | 0.2 wide, the riser's height less the set at each end, proud by Kit.Detail.COPLANAR_SET; on lines a = 3 + 12k that miss an aisle: W 17 lines, N 10, on 5 risers | 135 | COPLANAR_SET proud of the riser | on its riser | no |
 | `pad` | `room.steps.W, .N` | Room.steps (new, Build/Room.luau) | TowerOak | box, a Seat (Kit.boxAt className Seat) | 4 along, 2 deep (0.5 to 2.5 back from the riser's edge), Kit.Detail.SEAT_T thick, on tiers 2 to 5, facing the park. In each segment of length L: n = floor((L - 8) / 5.5) + 1 pads at 5.5 centres (1.5 apart), the row centred, so at least 2 clear at each end. No pad on the corner squares: W pads stop 2 short of y 240, N pads start 2 past x 0. W segments 8.08 (from the cheek), seven of 24.58, 11.26: 1 + 28 + 1 = 30 a tier (120). N segments 16.64, 26.24, 26.24, 26.24, 24.64: 2 + 4 + 4 + 4 + 4 = 18 a tier (72) | 192 | on the tread | on its tier's top | yes |
-| `endrun` | `portal.end.S, .N` | Facade.portalEnd, new option gate (Kit.Room.Gate) | house Fin (shoe), house Glass | Kit.run: shoe and glass, as today but shorter | on the balustrade line (0.8 in) from the interior glass line to the west post's face at x 187.5 (the opening's edge); base and top as today. 2 members an end, as today [changed for the joins rule: no turns out over the deck; the house balustrade stops on a post inside the plate] | 4 | as built | east end abuts the west gate post (Kit.run's abut) | yes |
-| `gatepost` | `portal.end.S, .N` | Facade.portalEnd | TowerSteel | box, two an end [changed for the joins rule: was one house-Fin filler] | z 19.8 to 23.5 (slab to the balustrade's top). West post: x 187.5 to 187.9 (the guard rail's 0.4 width, its west face on the opening's edge), 0.5 to 1.6 in from the plate edge, so the shoe (0.5 to 1.1), the glass, the lean ledge (0.95 to 1.6) and the foot rail (1.35) all end wholly on its west face. East post: x 199.1 to 199.7, 0 to 0.3 in, the end mullion's own 0.3 length, so its whole east face is on the mullion's west face [both resized after the build of 2b67dbb27 found a part-borne ledge, a free rail end and a 0.15 gap] | 4 | as built | on the slab; the balustrade's shoe and glass and the lean rail's ledge and foot rail end on the west post's west face, each over its full section; the east post's east face lies wholly on the end mullion's west face; each carries a guard on its outer (plate-edge side) face | yes |
-| `gateguard` | `portal.end.S, .N` | Facade.portalEnd | TowerClearGlass pane under a TowerSteel rail (gust-hall's bridge guard's section) | box: a pane and a rail each side [changed for the joins rule: was the house balustrade turned out] | on gust-hall's guard lines, centre x 187.7 and 199.3, from its post out to 2.0 beyond the plate edge (west 2.5 long, east 2.0): pane 0.2 thick, z 20 to 23.2; rail 0.4 wide, z 23.2 to 23.5 | 8 | as gust-hall's guard | inner end on its post; foot on the paving, then on the deck piece's boards; outer end butts gust-hall's guard, same section, so the guard reads as one run from the post to GUST's glass | yes |
-| `gatedeck` | `portal.end.S, .N` | Facade.portalEnd | TowerSteel | box [changed for the joins rule: gust-hall's frame section exactly] | the deck piece's frame: x 187.5 to 199.5, from the plate edge out 2.0, z 18.8 to 19.6 (2,030.8 to 2,031.6) | 2 | outside the plate (dir1's ruling) | inner face on the band; outer face butts gust-hall's bridge frame, same section | yes |
-| `gateboard` | `portal.end.S, .N` | Facade.portalEnd | TowerOak | box [changed for the joins rule: gust-hall's board section exactly] | the deck piece's boards: x 187.5 to 199.5, from the plate edge out 2.0, z 19.6 to 20 (2,031.6 to 2,032.0) | 2 | outside the plate (dir1's ruling) | on the frame; inner edge against the band's top and the paving's nosing; outer edge butts gust-hall's boards, same section | yes |
+| `endrun` | `portal.end.S, .N` | Facade.portalEnd, new option gate (Kit.Room.Gate) | house Fin (shoe), house Glass | Kit.run: shoe and glass, as today but shorter | on the balustrade line (0.8 in) from the interior glass line to the west post's west face at x 186.7; base and top as today. 2 members an end, as today [changed for the joins rule: no turns out over the deck; the house balustrade stops on a post inside the plate] | 4 | as built | east end abuts the west gate post (Kit.run's abut) | yes |
+| `gatepost` | `portal.end.S, .N` | Facade.portalEnd | TowerSteel | box, two an end [changed for the joins rule: was one house-Fin filler] | z 19.8 to 23.5 (slab to the balustrade's top). West post: x 186.7 to 187.1 (Kit.Room.GateRail wide, the guard rail's 0.4; its east face is the opening's west edge), 0.5 to 1.6 in from the plate edge, so the shoe (0.5 to 1.1), the glass, the lean ledge (0.95 to 1.6) and the foot rail (1.35) all end wholly on its west face. East post: x 199.1 to 199.7, 0 to 0.3 in, the end mullion's own 0.3 length, so its whole east face is on the mullion's west face; its west face is the opening's east edge. 12 clear between the two posts' inner faces (Kit.Room.GateClear, from Plan.CLEAR_PRIMARY) [both resized after the build of 2b67dbb27 found a part-borne ledge, a free rail end and a 0.15 gap] | 4 | as built | on the slab; the balustrade's shoe and glass and the lean rail's ledge and foot rail end on the west post's west face, each over its full section; the east post's east face lies wholly on the end mullion's west face; each carries a guard on its outer (plate-edge side) face | yes |
+| `gateguard` | `portal.end.S, .N` | Facade.portalEnd | TowerClearGlass pane under a TowerSteel rail (gust-hall's bridge guard's section) | box: a pane and a rail each side [changed for the joins rule: was the house balustrade turned out] | on the bridge's guard lines, centre x 186.9 and 199.3 (rails' inner faces at 187.1 and 199.1, 12 apart), from its post out to 2.0 beyond the plate edge (west 2.5 long, east 2.0): pane 0.2 thick, z 20 to 23.2; rail 0.4 wide, z 23.2 to 23.5 | 8 | as gust-hall's guard | inner end on its post; foot on the paving, then on the deck piece's boards; outer end butts gust-hall's guard, same section, so the guard reads as one run from the post to GUST's glass | yes |
+| `gatedeck` | `portal.end.S, .N` | Facade.portalEnd | TowerSteel | box [changed for the joins rule: gust-hall's frame section exactly] | the deck piece's frame: x 186.7 to 199.5 (the posts' outer faces; the guards' centre lines are 0.2 inside its edges), from the plate edge out 2.0, z 18.8 to 19.6 (2,030.8 to 2,031.6) | 2 | outside the plate (dir1's ruling) | inner face on the band; outer face butts gust-hall's bridge frame, same section | yes |
+| `gateboard` | `portal.end.S, .N` | Facade.portalEnd | TowerOak | box [changed for the joins rule: gust-hall's board section exactly] | the deck piece's boards: x 186.7 to 199.5, from the plate edge out 2.0, z 19.6 to 20 (2,031.6 to 2,032.0) | 2 | outside the plate (dir1's ruling) | on the frame; inner edge against the band's top and the paving's nosing; outer edge butts gust-hall's boards, same section | yes |
 
 Total added: 1,434 (the two ends' 20 parts replace 4).
 
@@ -108,7 +108,7 @@ existing `Kit.SeoulTowers.Finish` entry. No swatch is added or changed.
 
 | Piece | Built by | What changes |
 |---|---|---|
-| `LeanRail_0.8`, `LeanRail_238.4` | `Service.leanRail`, its rect's east end from `Kit.Room.Gate` | The rect's east end moves from x 200 to 187.65, so the oak ledge and the foot rail end at x 187.5 on the west gate post's face, which covers both sections whole. Ledge 1, posts 5 (was 7: `round(length / 8)`, 55.7 against 43.4), foot rail 1: 7 parts each (was 9) |
+| `LeanRail_0.8`, `LeanRail_238.4` | `Service.leanRail`, its rect's east end from `Kit.Room.Gate` | The rect's east end moves from x 200 to 186.85, so the oak ledge and the foot rail end at x 186.7 on the west gate post's face, which covers both sections whole. Ledge 1, posts 5 (was 7: `round(length / 8)`, 55.7 against 43.4), foot rail 1: 7 parts each (was 9) |
 | `Telescope_192_2.4`, `Telescope_192_237.6` | `Zones.Portal.Garden`'s loop over `Plan.TELESCOPES` | Skipped: x 192 is inside the opening. `Telescope_185_*` stay, 2.1 west of the opening's edge |
 
 ## 6. Snapshot rows and the expected diff
@@ -141,8 +141,8 @@ from 650 to 842.
   and N east of x 144. Promenade W at x -32 to -20, N at y 263 to 275. Nearest columns x -44.84 (W) and y 286.9 (N).
   The W aisles stand on its floor courses' lines. The N steps' east cheek stands at x 144 to 144.6, so its floor butts
   the cheek at x 144.6 there (agreed).
-- Bridges: x 187.5 to 199.5, deck 2,030.8 to 2,032.0, hung from the ceiling, starting 2.0 off the plate; guards 3.5
-  high on centre lines x 187.7 and 199.3. They butt our deck pieces and touch nothing else of the building.
+- Bridges: see section 14 for the span (the 12-clear ruling); deck 2,030.8 to 2,032.0, hung from the ceiling, starting
+  2.0 off the plate; guards 3.5 high. They butt our deck pieces and touch nothing else of the building.
 - North end: its lift and stair tower at x 166.5 to 187.5, y 242 to 263; its gallery guard takes over from our west
   return at y 242.
 - The trimmer ring and the accepted ceiling stay; no light is aimed at the wall, and the wall carries none.
@@ -156,9 +156,11 @@ from 650 to 842.
 ## 9. Order of work and files
 
 1. `Kit.luau`: `Kit.Room` (CladIn 0.4, the field and joint depths, the step values, Finish roles, and the opening:
-   `GateWidth` 12, the house's primary-route width and gust-hall's bridge width, and `GateEastIn` 0.5, the bridge
-   deck's edge inside the wing glass line; `Gate` is derived, `{ Plan.PORTAL_X1 - GateEastIn - GateWidth,
-   Plan.PORTAL_X1 - GateEastIn }`, which is 187.5 to 199.5). Build-read values: they merge at the MOONLIGHT turn.
+   `GateClear` = `Plan.CLEAR_PRIMARY`, the clear walk between the posts' inner faces; `GateRail` 0.4, the bridge
+   rail's width and the west post's; the east inner face is `Plan.PORTAL_X1 - 1.5 * Kit.Detail.MULLION_D` (199.1: the
+   east post stands against the wing glass line's end mullion); `Gate` is derived, `{ east - GateClear, east }` =
+   { 187.1, 199.1 }; the deck's span is `{ Gate[1] - GateRail, Gate[2] + GateRail }` = { 186.7, 199.5 }; section 14).
+   Build-read values: they merge at the MOONLIGHT turn.
 2. `Build/Room.luau` (new, `--!strict`): `base`, `band`, `caps`, `upper`, `steps`, each a pure spec function and a
    builder, one chunk per element key. `Build/init.luau`: `Systems.Room` after Envelope; `Systems.Structure` passes
    `CladIn` and no edges to `Structure.deck` and sets the slab's bodies back; `Systems.Envelope` gives the six main
@@ -240,3 +242,26 @@ unchanged:
   on centre lines 187.7 and 199.3). `GateWidth` 12 is the deck's width, edge to edge, as intended. It is under the
   clearance standard's 12 for a primary route by 0.8, as gust-hall's bridge itself is; players only, no NPC route.
   For the director to accept or raise.
+
+## 14. The opening is 12 clear (the director's ruling on 21.19 and the 12 primary-route standard)
+
+This supersedes every earlier span for the corridor's ends in this note (sections 8, 12 and 13's "After the build"
+paragraph; the 11.2 clear is rejected). The posts stand outside the 12. Counts are unchanged.
+
+| Piece | Numbers (plate x; both ends) |
+|---|---|
+| `Kit.Room.GateClear` | `Plan.CLEAR_PRIMARY` = 12 |
+| `Kit.Room.GateRail` | 0.4 (the bridge rail's width; the west post's width) |
+| `Kit.Room.Gate` | { 187.1, 199.1 }: east = `Plan.PORTAL_X1 - 1.5 * Kit.Detail.MULLION_D`, west = east - `GateClear` |
+| East post | x 199.1 to 199.7, 0 to 0.3 in from the plate edge (unchanged), against the end mullion |
+| West post | x 186.7 to 187.1, 0.5 to 1.6 in (moved 0.8 west) |
+| Balustrade (`endrun`) and lean rail | end on the west post's west face at x 186.7; the rail's rect east end 186.85; ledge 42.55 long, 5 posts (still 4 fewer) |
+| Guards' centre lines | x 186.9 and 199.3; rails' inner faces 187.1 and 199.1 |
+| Deck piece (frame and boards) | x 186.7 to 199.5, plate edge out 2.0; sections unchanged |
+| Telescope at x 185 | stays; its base (184.2 to 185.8) is 0.9 west of the west post, still against the lean rail |
+| Telescope at x 192 | skipped, inside the opening (unchanged) |
+
+Every join of section 13 holds: shoe, glass, ledge and foot rail end wholly on the west post's face; the east post
+lies wholly on the end mullion. **gust-hall** (sent, its yes pending): its bridge deck becomes x 186.7 to 199.5, its
+guard lines 186.9 and 199.3, its west hanger rods x 186.5, all read from the same Kit values; its north tower and
+gallery, which met the bridge at x 187.5, lose or shift 0.8.
