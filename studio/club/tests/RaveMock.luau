@@ -64,6 +64,7 @@ local VenueStep = require("../client/VenueStep")
 local VenueBeams = require("../client/VenueBeams")
 local VenueAt = require("../client/VenueAt")
 local VenueFrame = require("../client/VenueFrame")
+local SavedFrame = require("../client/SavedFrame")
 local LaserVenueInput = require("../client/Show/Laser/LaserVenueInput")
 local RoomShow = require("../client/Show/RoomShow")
 local ShowTypes = require("../client/Show/ShowTypes")
@@ -508,6 +509,8 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 				VenueAt = VenueAt,
 				-- a venue's frame as its lasers take it (RigClub hands ECLIPSE's in)
 				VenueFrame = VenueFrame,
+				-- the saved show data's points on the rig's place (RaveRigCones' heads)
+				SavedFrame = SavedFrame,
 				-- the venue plan finder; no rig here names a Plan (every venue runs on the house Plan), so a lookup fails the test
 				VenuePlans = {
 					find = function()
