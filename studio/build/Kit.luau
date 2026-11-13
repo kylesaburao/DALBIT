@@ -17528,6 +17528,12 @@ Kit.Updraft = {
 	                          -- is the district's open air, where a fall lands on the street
 	GustReach = 60,           -- a body in the net further than this from its set-down point is set down directly (the
 	                          -- user: "far enough out that a gust cannot reach it smoothly")
+	-- the court round the plate (UpdraftRules.edges, while Kit.Room.Built): J's interior, GUST's block 2 less its
+	-- offset, square on the plate's axes about Kit.Building's plate point. Their home is the Rust study,
+	-- tools/rs/seoul-facades/src/study/gust/blocks.rs (the block's w and d) and J's outline, offset(.., -30)
+	-- (docs/detail-notes/66/facade-detail.md); Luau has none, so they are read from here
+	CourtBlock = { 495, 385 }, -- block 2's plan size, along plate x and plate y
+	CourtOffset = 30,         -- J's face this far inside the block's outline
 	-- the carry (UpdraftRules.carry): out, hang, back, about 2 s in all (the user)
 	OutTime = 0.5,            -- s: the outward run braked to rest while the updraft lifts (a constant brake: a run at
 	                          -- v goes v * OutTime / 2 further, a walk's 16 about 4 and a sprint's about 5.6)
@@ -17611,6 +17617,11 @@ do
 	-- and heard only when a scan saw the body out past a guard within a scan and a round trip before it
 	U.GustRequestGap = U.OutTime + U.BackTime
 	U.SetDownWindow = U.Scan + U.NetLatency
+	-- J's interior in plate terms { x0, y0, x1, y1 }: the block less its offset, about Kit.Building's plate point (its
+	-- chamfered corners left in: no one stands there, behind J's glass)
+	local hx, hy = U.CourtBlock[1] / 2 - U.CourtOffset, U.CourtBlock[2] / 2 - U.CourtOffset
+	local B = Kit.Building
+	U.Court = { B.plateX - hx, B.plateY - hy, B.plateX + hx, B.plateY + hy }
 end
 
 -- The entrance hall booth's gear (brief 61 item 118; docs/detail-notes/61/cdj-booth.md): two players and a two-channel
