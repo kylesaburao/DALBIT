@@ -2,7 +2,8 @@
 //! checks; its class map gives every class built a layer and flags and the study's none, each class's finish is a
 //! `Kit.SeoulTowers.Finish` entry whose look is the table's; the clear finish is Kit's, the table's and no see-through
 //! material (F8); a doorway replaces only chamfer bay rows; every light is a `kit:Soffit` on a ceiling strip, a kind Kit
-//! holds; and every element key reads back as written. The frame proof is `game_junction.rs`'s.
+//! holds; every element key reads back as written; and every built row's solid (`game::junction::frame::solid`, on
+//! GUST's site) is a part the limits allow, a cylinder lying along its axis. The frame proof is `game_junction.rs`'s.
 //!
 //! Run: `cargo test -p seoul-facades --test game_junction_table` (from `tools/rs`).
 
@@ -12,14 +13,21 @@ use std::path::PathBuf;
 
 use geom::Vec3;
 use kit::{Key, Kit, Value};
+use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::swatch::SEE_THROUGH;
 use seoul_facades::FacadeError;
 use seoul_facades::game::junction::classes::LAYERS;
 use seoul_facades::game::junction::finish::{CLEAR_GLASS, clear_glass_look};
+use seoul_facades::game::junction::frame::{axes, solid, vector};
 use seoul_facades::game::junction::keys::{ClassId, Face, Group, JunctionKey, Phase, PieceShape};
 use seoul_facades::game::junction::lights::{SOFFIT_KIND, soffit, soffit_class};
 use seoul_facades::game::junction::table::{DATA_FILE, parse, table};
 use seoul_facades::game::layers::DetailLayer;
+use seoul_facades::lower::{PartRow, Placement};
+use seoul_facades::names::{Builder, Helper, StudyTower};
+use seoul_facades::study::PieceTag;
+use seoul_facades::study::gust::sites::junction as sites;
+use seoul_facades::study::site::SiteData;
 
 /// Kit's light table.
 const LIGHT: &str = "Light";
@@ -167,4 +175,59 @@ fn a_light_of_another_kind_is_refused() {
     assert!(parse(&text).is_ok());
     let other = text.replacen(&soffit_class(), &format!("{}x", soffit_class()), 1);
     assert!(matches!(parse(&other), Err(FacadeError::Data { file: DATA_FILE, .. })));
+}
+
+/// How near two unit directions or two sizes are to be the same.
+const NEAR: f64 = 1e-9;
+/// Plan up.
+const UP: Vec3 = Vec3::new(0.0, 0.0, 1.0);
+
+/// GUST's placement on its site.
+fn gust_place() -> Placement {
+    let site = &SiteData::load().unwrap().sites[StudyTower::Gust.as_str()];
+    Placement {
+        tower: TowerKey::Gust,
+        centre: site.c,
+        yaw_deg: site.yaw,
+    }
+}
+
+/// Every built row's solid is a part the limits allow (`PartRow::of`); an upright cylinder lies along plan up, its
+/// size its height then its diameter twice, and a lying one along its across axis, its size its length then its
+/// diameter twice.
+#[test]
+fn every_built_solid_is_a_part_and_a_cylinder_lies_along_its_axis() {
+    let t = table().unwrap();
+    let place = gust_place();
+    let tag = PieceTag {
+        builder: Builder::Gust,
+        helper: Helper::Inline,
+        site: sites::JUNCTION,
+        call: 0,
+    };
+    let same = |a: Vec3, b: Vec3| (a - b).length() <= NEAR || (a + b).length() <= NEAR;
+    let sizes = |a: [f64; 3], b: [f64; 3]| (0..3).all(|k| (a[k] - b[k]).abs() <= NEAR);
+    for p in t.built() {
+        let s = solid(&place, p);
+        let class = t.class(p.class).unwrap();
+        assert!(
+            PartRow::of(&s, &class.finish, tag).is_ok(),
+            "{} at {:?}: {:?}",
+            p.class,
+            p.centre,
+            s.size
+        );
+        let [d, h, l] = p.size;
+        match p.shape {
+            PieceShape::Box => assert!(sizes(s.size, p.size), "{}", p.class),
+            PieceShape::CylY => {
+                assert!(same(s.axes[0], UP), "{}: upright", p.class);
+                assert!(sizes(s.size, [h, d, d]), "{}: {:?}", p.class, s.size);
+            }
+            PieceShape::CylN => {
+                assert!(same(s.axes[0], vector(&place, axes(p)[2])), "{}: across", p.class);
+                assert!(sizes(s.size, [l, d, d]), "{}: {:?}", p.class, s.size);
+            }
+        }
+    }
 }

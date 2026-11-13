@@ -2,8 +2,9 @@
 //! study's warm prism gives way to clear glazing in GUST's sky-section design at near-view detail, round the
 //! building's plate, which becomes the storey's keep-out (`keep::plate`).
 //!
-//! Everything the move changes in the Towers stands behind one switch, [`GLAZING`], off until b6's turn: with it off,
-//! the run is today's. With it on:
+//! Everything the move changes in the Towers stands behind one switch, [`GLAZING`], off until gust-sky moves Kit's
+//! building frame to the move's site (at today's frame the plate keep-out stands at the old site): with it off, the
+//! run is today's. With it on:
 //!
 //! - the lowering replaces the warm prism (`game::ground::check::is_junction_glow`) by [`GameObject::JunctionGlazing`]
 //!   and lowers no rows for it (`lower::lower_switched`);
@@ -74,7 +75,8 @@ impl Switch {
     }
 }
 
-/// The run's switch: off until the user accepts b7's near-view design and the move's turn builds it.
+/// The run's switch: off until gust-sky moves Kit's building frame to the move's site, where the plate keep-out stands
+/// (`keep::plate`).
 pub const GLAZING: Switch = Switch::Off;
 /// Why [`junction`] fails with the switch on and no plate.
 pub const NO_PLATE: &str = "the move's junction has no building plate to keep out";

@@ -8,8 +8,9 @@
 //! prism is no hollow study prism, and the junction storey keeps its reserved volume.
 //!
 //! **The frame proof:** with the switch on, the table's 134 study rows (`game::junction::table`, phase `fixed`) taken
-//! to the plan through `game::junction::frame` are the crate's own lowered rows of those study pieces, one for one,
-//! every corner within a lattice step.
+//! to the plan through `game::junction::frame` are tiled by the crate's own lowered boxes of those study pieces within
+//! a lattice step: one box a row, but the mid ring's and its line's chamfer faces, cut in two, and the ring line's
+//! boxes, which run past the table's ends into the crate's corner mitres.
 //!
 //! Run: `cargo test -p seoul-facades --test game_junction` (from `tools/rs`).
 
