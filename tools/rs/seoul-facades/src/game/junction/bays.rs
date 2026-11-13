@@ -1,7 +1,7 @@
 //! The junction's bays: the panes in each bay of J's faces and their frame (sub-mullions, transoms, beads and closers)
 //! (b7's design, `docs/detail-notes/66/facade-detail.md` section 3), placed against the building's plate
 //! ([`super::Ctx::plate`]) and into each face's bay element (b7's `junction.bay.<face>`). It makes no part yet: its
-//! classes come with the user's acceptance of b7's design.
+//! rows come from the table (`super::table`) in the next package.
 
 use super::{Ctx, JunctionPart};
 use crate::Result;
