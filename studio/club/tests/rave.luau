@@ -1904,13 +1904,14 @@ test(
 		-- RaveRig's own cone maths outside the moments: the show core's heads have their own tests
 		local w = world({ track = TRACK_HARD, tempo = 120, event = true, kit = withHeads(false) })
 		data[w.life].attrs["CueMap_" .. TRACK_HARD] = map
-		local mid = (RIG_ATTRS.PitMin + RIG_ATTRS.PitMax) / 2
+		local mid, half = RIG_ATTRS.PitBox.Position, RIG_ATTRS.PitSize / 2
+		local floor = mid.Y - half.Y
 		for i, h in HEADS do
 			local tilt = new("Model", "Tilt", new("Model", "Pan", new("Model", "Head_" .. i, w.rig.Heads)))
 			data[tilt].attrs.Pivot = cframe(
 				v3(
 					mid.X + h.r * math.cos(2 * math.pi * h.a),
-					RIG_ATTRS.PitMin.Y + HEAD_H,
+					floor + HEAD_H,
 					mid.Z - h.r * math.sin(2 * math.pi * h.a)
 				)
 			)
@@ -1958,8 +1959,8 @@ test(
 					local off = a - mid
 					truthy(
 						off.X == off.X
-							and math.abs(off.X) <= KC.MomentRing * (RIG_ATTRS.PitMax.X - mid.X) + 1e-6
-							and math.abs(off.Z) <= KC.MomentRing * (RIG_ATTRS.PitMax.Z - mid.Z) + 1e-6,
+							and math.abs(off.X) <= KC.MomentRing * half.X + 1e-6
+							and math.abs(off.Z) <= KC.MomentRing * half.Z + 1e-6,
 						"head " .. i .. " aimed off the moment's reach at " .. pos
 					)
 					if running then
@@ -1971,7 +1972,7 @@ test(
 					local d = a
 						- v3(
 							mid.X + h.r * math.cos(2 * math.pi * h.a),
-							RIG_ATTRS.PitMin.Y + HEAD_H,
+							floor + HEAD_H,
 							mid.Z - h.r * math.sin(2 * math.pi * h.a)
 						)
 					table.insert(dirs, d / d.Magnitude)

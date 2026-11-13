@@ -20,7 +20,8 @@
 --   RaveRigCones.off(h)         -- the bus cleared, so nothing carries over a hand-off
 --   h.comfort                   -- the show core's comfort policy; RigSession writes reduceMotion and flashMaxRate each frame
 -- Each head's and par's level and colour (white, or the room's accent where the wash takes it) at its place (its
--- pair's with Kit's Mirror, else its own), and each head's aim into the pit's box: across it by u, along it by v toward
+-- pair's with Kit's Mirror, else its own), and each head's aim into the pit's box (in the box's own axes, so it turns
+-- with the Building): across it by u, along it by v toward
 -- its own end (its side; the middle line for a cone on it), on the floor or up at Air of the way to its own height.
 -- With VipJoin off the VIP heads keep ClubRig's ledge sweep through its half of each VipPeriod. With Aim off the heads
 -- keep ClubRig's own speed and cone opening as well as its aim (but in a moment).
@@ -147,21 +148,31 @@ function RaveRigCones.off(h: Cones)
 	table.clear(bus.parWhite)
 end
 
--- each head's aim this frame, from s (RaveRig's State, or the heads' own) at its place k
+-- the pit's box's own X and Z axes (a CFrame's local axes; the box turns with the Building, its Y stays world up)
+local BOX_X, BOX_Z = Vector3.new(1, 0, 0), Vector3.new(0, 0, 1)
+
+-- the world point at height y offset x along ax and z along az (the box's world axes) from mid, the box's centre
+local function onPit(mid: Vector3, ax: Vector3, az: Vector3, x: number, z: number, y: number): Vector3
+	return Vector3.new(mid.X + ax.X * x + az.X * z, y, mid.Z + ax.Z * x + az.Z * z)
+end
+
+-- each head's aim this frame, from s (RaveRig's State, or the heads' own) at its place k: offsets across and along the
+-- pit's box in the box's own axes, at a world height
 local function aimHeads(h: Cones, c: Cache, C: ClubRave.Values, ledge: boolean, s: ClubRave.State)
 	local bus = h.bus
 	local blend = s.momentBlend
-	local mid, half, floor = c.pitMid, c.pitHalf, c.pitY
+	local half, floor = c.pitHalf, c.pitY
+	local mid, ax, az = c.pitBox.Position, c.pitBox:VectorToWorldSpace(BOX_X), c.pitBox:VectorToWorldSpace(BOX_Z)
 	for _, e in c.heads do
 		local k = if C.Mirror and e.pair ~= nil then e.pair else e.own
 		if blend ~= nil then
 			local x, z = ClubRave.momentAim(C, s.momentShape, s.momentAge, e.around / TURN, s.momentLap, half.X, half.Z)
-			bus.aim[e.index] = Vector3.new(mid.X + x, floor + C.Air * (e.pos.Y - floor), mid.Z + z)
+			bus.aim[e.index] = onPit(mid, ax, az, x, z, floor + C.Air * (e.pos.Y - floor))
 		elseif not C.Aim or e.vip and ledge then
 			bus.aim[e.index] = nil
 		else
 			local y = if s.coneDown[k] then floor else floor + C.Air * (e.pos.Y - floor)
-			bus.aim[e.index] = Vector3.new(mid.X + half.X * s.coneU[k], y, mid.Z + e.side * half.Z * s.coneV[k])
+			bus.aim[e.index] = onPit(mid, ax, az, half.X * s.coneU[k], e.side * half.Z * s.coneV[k], y)
 		end
 	end
 end

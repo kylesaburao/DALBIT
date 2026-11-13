@@ -138,7 +138,7 @@ local function cacheOf(rings: { { Vec } }, f: any): RigCache.Cache
 	local R = RaveRigNames.RigAttr
 	local rigScript: any = {
 		GetAttribute = function(_: any, name: string): any
-			return if name == R.PitMin or name == R.PitMax then pit else 1
+			return if name == R.PitBox then { Position = pit } elseif name == R.PitSize then pit else 1
 		end,
 	}
 	local ringModels: { [string]: any } = {}

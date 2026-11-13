@@ -5,7 +5,7 @@
 --   ClubRigFixtures.find(rig, script, clubLife, cfg) -> Fixtures
 --     heads    the moving heads, by their number: each head's parts' offsets from its Pan and Tilt pivots (Motion.Pivot),
 --              its lens, light and burst beams (the lens's Origin and End attachments, its Core and Glow beams), the aim
---              along its light's face, its VIP sweep (VipLo, VipHi), its plan angle round the heads' middle (the halo's
+--              along its light's face, its VIP sweep (VipBox, VipSize), its plan angle round the heads' middle (the halo's
 --              centre, for the wash's hot cores) and the floor its beams end over (the pit's until it aims elsewhere).
 --              The floods (Kit.Detail.HALO_FLOODS: the last ClubLife RaveCone_Floods heads by number) leave the show
 --              while Kit.ClubLife.Rave.Cones.Enabled is off: dark (no light, no beams, the lens unlit at Dim) and still
@@ -51,8 +51,8 @@ export type Head = {
 	light: SpotLight?,
 	phi: number,
 	theta: number,
-	vipLo: Vector3?,
-	vipHi: Vector3?,
+	vipBox: CFrame?,
+	vipSize: Vector3?,
 	beamFrom: Attachment?,
 	beamTo: Attachment?,
 	core: Beam?,
@@ -155,8 +155,8 @@ local function headOf(h: Instance, count: number): Head?
 		light = if lens ~= nil then spotOf(lens:FindFirstChildOfClass(ClubRigNames.Class.SpotLight)) else nil,
 		phi = 0,
 		theta = 0,
-		vipLo = attr(h, R.VipLo),
-		vipHi = attr(h, R.VipHi),
+		vipBox = attr(h, R.VipBox),
+		vipSize = attr(h, R.VipSize),
 		around = 0,
 		floorY = 0,
 	}
@@ -219,7 +219,7 @@ local function headsOf(rig: Instance, clubLife: Instance, cfg: Config): { Head }
 	end
 	for _, e in heads do
 		e.around = ClubRigFixtures.around(Kit.Building, e.origin, mid)
-		e.floorY = cfg.pitMin.Y + cfg.beamClear
+		e.floorY = cfg.pitBox.Position.Y - cfg.pitSize.Y / 2 + cfg.beamClear
 	end
 	return heads
 end

@@ -18,7 +18,9 @@
 --     slowGap (reduce motion's gate, and the floor the counted beats keep); the rig's values (ClubRig's: Dim, GlowMin,
 --     CoronaGlow, CoronaBrightness, FlashOn, DropTime (a drop's flash time, in seconds) as dropTime, LaserT, the laser
 --     angles in radians, LaserMax,
---     LaserMinY, BeamFadeSteps, the white and violet light and lens colours, the pit's box and VipPeriod), and its parts:
+--     LaserMinY, BeamFadeSteps, the white and violet light and lens colours, VipPeriod, and the pit's box as the Build
+--     stamps it: pitBox its centre and axes on the Building's frame, pitHalf half its size along them, pitY its floor's
+--     world height), and its parts:
 --       loop     the halo's and the corona's Glow parts, ring by ring in HaloShow.RINGS' order, each ring by its plan
 --                angle u (0..1, counter-clockwise from plan +x about the halo's centre), with its index i in its ring
 --                and its glow scale (the corona's CoronaGlow, else 1)
@@ -26,7 +28,7 @@
 --       lasers   the Lasers model's units in name order: each one's beams by their Target's Index
 --       units    the same units' LaserSystem records (LaserSystem.unit on those beams), in that order, for LaserSystem's
 --                calls
---       heads    each head by its number (Club's Head_<n>), at its tilt's Pivot, whether it is a VIP head (VipLo),
+--       heads    each head by its number (Club's Head_<n>), at its tilt's Pivot, whether it is a VIP head (VipBox),
 --                and its place round the rig (ConePlaces: side, pair, own, around); pars each by its lens and place
 --       half, count  ConePlaces' places with and without Kit's Mirror
 --       momentHeads, momentHeights  each head's distance in plan from the pit's middle (drop 0, set by RaveRig) and
@@ -111,7 +113,7 @@ export type Cache = {
 	pars: { Par },
 	half: number,
 	count: number,
-	pitMid: Vector3,
+	pitBox: CFrame,
 	pitHalf: Vector3,
 	pitY: number,
 	momentHeads: { ClubRave.Head },
@@ -125,11 +127,12 @@ export type PlateDir = (wx: number, wz: number) -> (number, number)
 
 -- the rig's values (ClubRig's build attributes); the parts are added by the builders below
 local function readRig(cs: Instance, rays: RaycastParams, flash: Comfort.FlashRates): Cache
-	-- a build attribute: any, as each holds its own kind (a number, a Color3 or a Vector3)
+	-- a build attribute: any, as each holds its own kind (a number, a Color3, a Vector3 or a CFrame)
 	local function a(name: string): any
 		return cs:GetAttribute(name)
 	end
 	local R = N.RigAttr
+	local pitBox: CFrame, pitHalf: Vector3 = a(R.PitBox), a(R.PitSize) / 2
 	return {
 		script = cs,
 		loop = {},
@@ -165,10 +168,11 @@ local function readRig(cs: Instance, rays: RaycastParams, flash: Comfort.FlashRa
 		pars = {},
 		half = 0,
 		count = 0,
-		-- the pit's box the heads aim into (ClubRig's), and the VIP sweep's period
-		pitMid = (a(R.PitMin) + a(R.PitMax)) / 2,
-		pitHalf = (a(R.PitMax) - a(R.PitMin)) / 2,
-		pitY = a(R.PitMin).Y,
+		-- the pit's box the heads aim into (ClubRig's; its floor half its height under its centre), and the VIP sweep's
+		-- period
+		pitBox = pitBox,
+		pitHalf = pitHalf,
+		pitY = pitBox.Position.Y - pitHalf.Y,
 		momentHeads = {},
 		momentHeights = {},
 		momentAir = nil,
@@ -301,7 +305,7 @@ local function findCones(c: Cache, m: Model, warn: Warn)
 		local digits = string.match(h.Name, DIGITS)
 		local index = if digits ~= nil then tonumber(digits) else nil
 		if pivot ~= nil and index ~= nil then
-			local vip = h:GetAttribute(N.PartAttr.VipLo) ~= nil
+			local vip = h:GetAttribute(N.PartAttr.VipBox) ~= nil
 			table.insert(c.heads, { index = index, pos = pivot.Position, vip = vip, side = 0, own = 0, around = 0 })
 		else
 			warn(N.Rig.Heads .. h.Name, "head " .. h.Name .. " has no tilt pivot or number; the rave leaves it out")
@@ -338,7 +342,9 @@ local function buildCones(c: Cache, m: Model, warn: Warn)
 	end
 	c.half, c.count = layout.half, layout.count
 	for _, e in c.heads do
-		local dx, dz = e.pos.X - c.pitMid.X, e.pos.Z - c.pitMid.Z
+		-- the distance in plan from the pit's centre, the same on any turn of the Building
+		local mid = c.pitBox.Position
+		local dx, dz = e.pos.X - mid.X, e.pos.Z - mid.Z
 		table.insert(c.momentHeads, { r = math.sqrt(dx * dx + dz * dz), drop = 0 })
 		table.insert(c.momentHeights, e.pos.Y - c.pitY)
 	end
