@@ -1,18 +1,18 @@
 --!strict
 -- GUST's ring as the updraft's fall edges (brief 66 21.37, the user: "Keep it so a player cannot jump off gust tower";
--- README section 32): pure Luau on Kit.Updraft.Ring, shared by UpdraftRules' callers (the server and the client
--- scripts) and the offline tests (studio/player/tests/updraft_ring.luau).
+-- README section 32): pure Luau on Kit.Updraft.Ring, for UpdraftRules.edges and the offline tests
+-- (studio/player/tests/updraft_ring.luau).
 -- Kit.Updraft.Ring holds the rail on block 2's band round the ring outside J, one entry per face and chamfer of block
 -- 2's outline: its Name, its Spared boxes and its Rail rows { x, y, top, floor } in turn round the ring (the rail's
 -- centre line in plate x and y, its top and the eave's top at its inner foot, plan z), a corner's row shared by two
--- entries. Between two rows the rail runs straight, so each pair of rows is one edge (UpdraftEdge.Edge):
---   along the centre line from the first row to the second (a0 0, a1 its length), outward away from the ring's inside;
---   floor the higher of the two rows' floors (the eave's top rises outward, so a set-down inside the rail never stands
---   in it), guardTop the higher of their tops, ceil Ring.Ceil (J's roof), outer and inner half the rail's thickness
---   (Ring.RailT), slab the eave's outer edge (Ring.Slab); spared its entry's boxes; within the ring's closed line
---   (UpdraftRing.outline), shared by every edge, so a root anywhere inside the rail (the ring, J, the court, the
---   building) is never caught, however a near-corner edge's line runs on past its span.
---   UpdraftRing.outline(ring) -> { Point }        -- the rail's centre line closed: every row once, in turn
+-- entries; and the ring's Hub (GUST's axis, { x, y }). Between two rows the rail runs straight, so each pair of rows is
+-- one edge (UpdraftEdge.Edge):
+--   along the centre line from the first row to the second (a0 0, a1 its length), outward away from the hub; floor
+--   the first row's floor, rising along it to the second's (slope; the eave's top rises outward, so a set-down inside
+--   the rail never stands in it), guardTop the higher of their tops, ceil Ring.Ceil (J's roof), outer and inner half
+--   the rail's thickness (Ring.RailT), slab the eave's outer edge (Ring.Slab), no step; its hub the ring's, so it
+--   catches only in its own sector and nothing inside the rail (the ring, J, the court, the building) is caught
+--   however a near-corner run's line goes on past its ends; spared its entry's boxes.
 --   UpdraftRing.edges(ring, owner) -> { Edge }    -- one per straight run, in turn, each named its entry's Name and its
 --                                                 -- run's number along it (East1, East2, ...)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.UpdraftRing. Mirror of studio/player/client/UpdraftRing.luau in the
@@ -21,42 +21,18 @@ local UpdraftEdge = require("./UpdraftEdge")
 
 local UpdraftRing = {}
 
-type Point = UpdraftEdge.Point
 type Edge = UpdraftEdge.Edge
 -- Kit.Updraft.Ring's shape (Kit's own doc)
 export type Entry = { Name: string, Spared: { { number } }, Rail: { { number } } }
-export type Ring = { RailT: number, Slab: number, Ceil: number, Edges: { Entry } }
+export type Ring = { RailT: number, Slab: number, Ceil: number, Hub: { number }, Edges: { Entry } }
 
--- a Rail row's fields by index
+-- a Rail row's fields by index, and the Hub's
 local X, Y, TOP, FLOOR = 1, 2, 3, 4
 -- a Spared box's fields by index (Kit.Room.KeepOut's order)
 local X0, Y0, Z0, X1, Y1, Z1 = 1, 2, 3, 4, 5, 6
 
-function UpdraftRing.outline(ring: Ring): { Point }
-	local pts: { Point } = {}
-	for _, entry in ring.Edges do
-		for i, r in entry.Rail do
-			if i < #entry.Rail then -- an entry's last row is the next one's first
-				table.insert(pts, { x = r[X], y = r[Y] })
-			end
-		end
-	end
-	return pts
-end
-
--- twice the signed area of pts: positive counter-clockwise (plate y north)
-local function area2(pts: { Point }): number
-	local s = 0
-	for i, a in pts do
-		local b = pts[i % #pts + 1]
-		s += a.x * b.y - b.x * a.y
-	end
-	return s
-end
-
 function UpdraftRing.edges(ring: Ring, owner: string): { Edge }
-	local within = UpdraftRing.outline(ring)
-	local turn = if area2(within) > 0 then 1 else -1 -- outward is to the right of a counter-clockwise run
+	local cx, cy = ring.Hub[X], ring.Hub[Y]
 	local half = ring.RailT / 2
 	local list: { Edge } = {}
 	for _, entry in ring.Edges do
@@ -69,6 +45,11 @@ function UpdraftRing.edges(ring: Ring, owner: string): { Edge }
 			local dx, dy = q[X] - p[X], q[Y] - p[Y]
 			local len = math.sqrt(dx * dx + dy * dy)
 			local ux, uy = dx / len, dy / len
+			-- outward: the side of the run away from the hub
+			local nx, ny = uy, -ux
+			if (p[X] - cx) * nx + (p[Y] - cy) * ny < 0 then
+				nx, ny = -nx, -ny
+			end
 			table.insert(list, {
 				name = entry.Name .. i,
 				owner = owner,
@@ -76,18 +57,23 @@ function UpdraftRing.edges(ring: Ring, owner: string): { Edge }
 				y = p[Y],
 				ux = ux,
 				uy = uy,
-				nx = turn * uy,
-				ny = -turn * ux,
+				nx = nx,
+				ny = ny,
 				a0 = 0,
 				a1 = len,
-				floor = math.max(p[FLOOR], q[FLOOR]),
+				floor = p[FLOOR],
 				guardTop = math.max(p[TOP], q[TOP]),
 				ceil = ring.Ceil,
 				outer = half,
 				inner = half,
 				slab = ring.Slab,
+				slope = (q[FLOOR] - p[FLOOR]) / len,
+				stepA0 = 0,
+				stepA1 = 0,
+				stepRise = 0,
+				cx = cx,
+				cy = cy,
 				spared = spared,
-				within = within,
 			})
 		end
 	end

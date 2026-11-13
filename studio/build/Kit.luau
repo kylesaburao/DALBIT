@@ -17624,12 +17624,6 @@ Kit.Updraft = {
 	                          -- is the district's open air, where a fall lands on the street
 	GustReach = 60,           -- a body in the net further than this from its set-down point is set down directly (the
 	                          -- user: "far enough out that a gust cannot reach it smoothly")
-	-- the court round the plate (UpdraftRules.edges, while Kit.Room.Built): J's interior, GUST's block 2 less its
-	-- offset, square on the plate's axes about Kit.Building's plate point. Their home is the Rust study,
-	-- tools/rs/seoul-facades/src/study/gust/blocks.rs (the block's w and d) and J's outline, offset(.., -30)
-	-- (docs/detail-notes/66/facade-detail.md); Luau has none, so they are read from here
-	CourtBlock = { 495, 385 }, -- block 2's plan size, along plate x and plate y
-	CourtOffset = 30, -- J's face this far inside the block's outline
 	-- GUST's ring (brief 66 21.37, the user: "Keep it so a player cannot jump off gust tower"; the move plan's answer
 	-- 7: "the band's guard is the fall edge"): the rail on block 2's band round the ring outside J, each face and
 	-- chamfer of block 2's outline an entry, one fall edge per straight run of its rail (UpdraftRing.edges, in plate
@@ -17852,14 +17846,12 @@ do
 	-- and heard only when a scan saw the body out past a guard within a scan and a round trip before it
 	U.GustRequestGap = U.OutTime + U.BackTime
 	U.SetDownWindow = U.Scan + U.NetLatency
-	-- J's interior in plate terms { x0, y0, x1, y1 }: the block less its offset, about Kit.Building's plate point (its
-	-- chamfered corners left in: no one stands there, behind J's glass)
-	local hx, hy = U.CourtBlock[1] / 2 - U.CourtOffset, U.CourtBlock[2] / 2 - U.CourtOffset
-	local B = Kit.Building
-	U.Court = { B.plateX - hx, B.plateY - hy, B.plateX + hx, B.plateY + hy }
 	-- the ring's edges reach up to J's roof (blocks.rs JT, the storey's head: the building fills the storey, so its
 	-- deck top; gust_ring_kit.rs holds the two together)
 	U.Ring.Ceil = Plan.Z_DECK_TOP
+	-- the ring's hub, { x, y }: GUST's axis, where Kit.Building's plate point stands; the rail is seen whole from it
+	-- (studio/player/tests/updraft_ring.luau), so each run catches only in its own sector (UpdraftEdge.inSector)
+	U.Ring.Hub = { Kit.Building.plateX, Kit.Building.plateY }
 end
 
 -- The entrance hall booth's gear (brief 61 item 118; docs/detail-notes/61/cdj-booth.md): two players and a two-channel
