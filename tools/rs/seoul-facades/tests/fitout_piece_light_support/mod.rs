@@ -12,8 +12,9 @@ use crate::fitout_piece_support as s;
 
 /// The `Kit.Light` table.
 const LIGHT: &str = "Light";
-/// A kind's class key.
+/// A kind's class and shadows keys.
 const CLASS: &str = "class";
+const SHADOWS: &str = "Shadows";
 
 /// `out`'s rows alone.
 pub fn rows_only(out: &PieceOut) -> PieceOut {
@@ -24,7 +25,7 @@ pub fn rows_only(out: &PieceOut) -> PieceOut {
 }
 
 /// Each light of `out` is `light`'s kind, a kind `Kit.Light` has, on row `parts[k]` with no face, at that row's
-/// centre, with the kind's shadows, and on at build.
+/// centre, with the kind's shadows (Kit's `Shadows` where the kind names it), and on at build.
 pub fn lights_on(out: &PieceOut, kit: &Kit, light: &KitLight, parts: &[usize]) {
     assert_eq!(out.lights.len(), parts.len(), "the light count");
     assert!(
@@ -41,6 +42,9 @@ pub fn lights_on(out: &PieceOut, kit: &Kit, light: &KitLight, parts: &[usize]) {
             "at its part's centre"
         );
         assert_eq!(l.shadows, light.shadows);
+        if let Ok(named) = kit.boolean(&[LIGHT, light.kind, SHADOWS]) {
+            assert_eq!(l.shadows, named, "Kit.Light.{}.Shadows", light.kind);
+        }
         assert!(l.enabled);
     }
 }
