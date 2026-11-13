@@ -382,7 +382,8 @@ fn lattice() {
 
 #[test]
 fn off_switch() {
-    assert!(!PARK_RUNTIME, "this test expects the park page's switch OFF");
+    // The switch state this test expects (OFF): flipping it fails this build until the test is updated with it.
+    const { assert!(!PARK_RUNTIME, "this test expects the park page's switch OFF") };
     let folder = Path::new(FOLDER);
     let off = files(folder, PARK_RUNTIME, || panic!("the off switch calls no filler")).unwrap();
     assert!(off.is_empty(), "off: the run's file list gains nothing");
