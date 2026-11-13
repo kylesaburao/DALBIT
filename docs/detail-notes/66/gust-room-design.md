@@ -1,139 +1,166 @@
-# Brief 66: MOONLIGHT's walls as a room of GUST (gust-room's design, rough note for the first look)
+# Brief 66: MOONLIGHT's walls as a room of GUST (gust-room's design)
 
-**Status: a draft for the user's first look** (the user: "show me a draft/mockup first"). Nothing is built. The page
-is `docs/detail-notes/66/gust-room.html`; its embedded `DATA` table governs, and this note is written from it. The
-full element tables (class, key, constructor, size, place, contacts) follow after the user has seen the draft.
+**Status: the final design, for the user's yes.** Nothing is built, and nothing is built before that yes (answer
+21.16). The page the user judges is `docs/detail-notes/66/gust-room.html`; once accepted it is the spec
+(`docs/ops/rules.md` "Building in the place"). Every piece, count and question is a row of the table embedded in the
+page (`DATA`); this note's tables are written from the same table, and where they disagree the page's table governs.
 
-Answers it works to: brief 66 answers 3, 20, 21, 21.1, 21.4, 21.8 to 21.11, 23, 24.
+Coordinates: plate x east, y north, 0 to 240; **d** is depth in from the plate's edge; **z** is on the datum (lower
+floor 0; world height is z + 2,012). North, south, east and west are the plate's own sides.
 
-## 0. Findings that change the brief's wording
+## 0. What is decided (brief 66, the user's words)
 
-1. **The fins are still built**: 160 fins, 3 parts each (a box and two root wedges), 480 of Envelope's 816 parts.
-   Counted from `Facade.bayRuns`; the remaining 336 (glass, sills, heads, mullions, corner posts) sum to the row.
-2. **The fins' tips stand about 0.3 outside the plate today** (computed, to be checked in the place: a `Fin_*`
-   part's bounds against the plate edge). The fin runs `FIN_DEPTH` 3.2 at 25 degrees from the mullion's outer face,
-   2.7 inside the edge: 3.2 x cos 25 = 2.9. So "nothing of the building stands outside the plate" holds only once
-   they go.
-3. **No code moves the fins.** `Kit.Motion` and `Build/Ambient.client.luau` hold no fin motion (grep). The README's
-   "facade fins drift with the sun" (sections 1, 13) describes nothing built. To be checked by gust-sky.
-4. **The view improves.** Looking square at the glass, a fin covers about 1.9 of every 6 studs (32%). The design puts
-   nothing wider than the 0.3 mullion in front of view glass.
-5. **The base is no longer inside the plate.** Answer 21.8's steps stand in the court; fixed limit 1 is lifted for
-   them only.
+- 21.16 "Yes, go on with it". 21.4 "Clad in GUST's finish": cladding on the solid parts only; the glass stays clear
+  (answer 23). 21.17 "Oak panels there": the lower-floor panes on HWA's blank walls become TowerOak panels, no parts
+  added; HWA's solid walls stay. 21.18 "West and north-west corner": five tiers on the west face, wrapping onto the
+  north face to the corridor; south and east get the plain stone base. 21.19 "Yes, drop and shorten": one telescope
+  per end goes and the lean rail is cut back for the 12-wide opening. 21.9 "Keep it tinted". 21.10 "Lift and stair
+  only". 21.11 "No sign". Answer 3: the fins go.
+- The director's calls: TowerConcrete stone; the oak upper band with the warm line; rise 2, tread 4; player-only seat
+  pads; detailed; MOONLIGHT's glass material unchanged (F8 stays as it is: see-through parts beyond MOONLIGHT's glass
+  do not draw from inside, so gust-hall carries its guards and lift on steel).
 
-## 1. What the walls are today
+## 1. Findings, settled on the offline mock build (`studio/gates/mock_snapshot.py`'s build, this branch)
 
-| Constructor | Key | Parts | What |
-|---|---|---|---|
-| `Systems.Envelope` | `Glass<line>` x 14 | 336 | Glass, sill, head, mullions, corner posts: 6 main lines (156), 8 lower lines (180) |
-| `Systems.Envelope` | `Fins<line>` x 8 | 480 | 142 fins over both floors, 18 under the portal |
-| `Systems.Structure` | `MegaDeckBelow/Edge*`, `MegaDeckAbove/Edge*` | about 56 (estimate) | Board-formed bands 0.15 thick on the plate edge with a brass line |
-| `Systems.Structure` | `MainSlab` edge, `FacadeLedge_*` | 6 ledges | Bare concrete to the plate edge |
-| `Systems.Portal` | `SouthEnd`, `NorthEnd` | 2 each | Balustrade shoe and glass, 0.8 in from the edge, x 144 to 200 |
-| `Systems.Lower` | `Walls/Perimeter*_Hwa` | unchanged | HWA's solid walls, 3.3 to 5 in from the edge |
+1. **The fins stand 0.327 outside the plate today**: fin boxes span -0.327 to 240.327 in plate x and y. Once they go,
+   nothing of the Building is outside the plate except this design's steps and two deck pieces.
+2. **The fins are 480 parts** (160 fins, a box and two root wedges each); Envelope's other 336 stay.
+3. **The deck edge bands are 56 parts**: 7 on each of 8 edges (6 board bands and a brass line).
+4. **Lean rails (9 parts each) and telescopes (6 each) are in `Portal/Garden`** (`Zones.Portal.Garden`).
+5. **No code moves the fins** (`Kit.Motion`, `Build/Ambient.client.luau`); README sections 1 and 13 say they drift.
+6. The mock's Building totals 55,954 parts against `building.sums`' 55,964; the four rows used here (Envelope 816,
+   Structure 443, Portal 804, Portal/Garden 864) agree in count.
 
 ## 2. The concept
 
-MOONLIGHT's outside stops being a facade and becomes the hall's inner wall, made of the four things GUST's outer
-glass wall is made of on its court side: a stone base, steel frames, oak, and a hidden warm line at the head, at the
-same levels (kerb 2,002.5, cross-bar 2,032, lip 2,090, cove 2,090.4 to 2,092). The base steps down into the park as
-stone sitting steps. Glass stays clear, the tinted band stays, and nothing is added in front of view glass.
+MOONLIGHT's outside stops being a facade and becomes the hall's inner wall, made of what GUST's outer glass wall is
+made of on its court side, at its levels: a stone base (J's kerb to 2,002.5), a steel band at the main floor (J's
+cross-bar at 2,032), oak, and a recessed warm line under the ceiling (J's lip at 2,090 and cove to 2,092). The base
+steps down into the park as sitting steps. Nothing is added in front of view glass: the only pieces there are caps
+on the existing mullions, within their width.
 
-## 3. The wall, by band (all faces; plate edge is depth 0, depth grows inward)
+## 3. Keep-outs, reserved first
 
-| Band | Levels | Becomes | Finish | Depth |
-|---|---|---|---|---|
-| Steps (W; N west of x 144) | 2,001 to 2,011 | 5 tiers, rise 2, tread 4, run 20 outside the plate; aisles 6 wide (rise 1, tread 2) about every 36; oak seat pads 4 x 2 on tiers 2 to 5 | TowerConcrete, TowerJoint, TowerOak | -20 to 0 |
-| Base (S, E, N east of x 144) | 2,001 to 2,012 | Kerb to 2,002.5, two courses of panels one bay (6) long with joints, cap 2,011 to 2,012 | TowerConcrete, TowerJoint | 0 to 0.4 |
-| Lower tier, HWA | 2,012 to 2,028 | Open question 3: the no-view glass as oak panels (the existing `tints` option of `Facade.bayRuns`; 0 parts) | TowerOak | as built |
-| Lower tier, ECLIPSE and UMBRA | 2,012 to 2,028 | Unchanged (21.9) | EclipseGlass | as built |
-| Slab band | 2,028 to 2,032.6 (2,032 across the corridor) | One steel fascia a run | TowerSteel | 0 to 0.4 |
-| Main tier | 2,032.6 to 2,080 | Glass unchanged; fins removed; a steel cap 0.3 wide on each mullion's outer face | TowerSteel | 2.5 to 2.7 |
-| Upper band | 2,080 to 2,092 | Lintel to 2,082; oak field with a batten on each mullion line to 2,090; lip 2,090 to 2,090.4; recessed cove to 2,092 | TowerSteel, TowerOak, TowerGlow | 0 to 0.5 |
+| Keep-out | Volume | Who reads it |
+|---|---|---|
+| The plate (b6's `Junction`, grown by 0) | x, y 0 to 240, z -12 to 80 | Everything of gust-hall and b6. All cladding is inside it, outermost face on the plate edge |
+| The steps (new; b6 grows `Junction` by it) | W: x -20 to 0, y 0 to 260; N: x 0 to 144, y 240 to 260; z -11 to 0, and a seated player's height over each tread | gust-hall (agreed: its floor butts the first riser, promenade and columns beyond) |
+| The two deck pieces (new) | x 187.5 to 199.5, 2.0 out from the plate edge at y 0 and y 240, z 18.8 to 20; the walk over them to the soffit | gust-hall's bridges butt them; its tower stays west of x 187.5 |
+| View glass | every main-floor pane, and the tinted panes below | This design: nothing but mullion caps, 0.3 wide on 0.3 mullions |
+| The corridor's east walk | x 187.5 to 199.7 at each end, floor to soffit | The lean rail and the telescope loop (cut and skipped by `Kit.Room.Gate`) |
+| The balustrade's shoe | d 0.5 to 1.1 at the corridor's ends | The slab's set-back, 0.4, stays under it |
 
-To make room inside the plate, the deck bodies and the main slab's edge are set back 0.4 to 0.5 from the plate edge
-(a new `Kit.Detail` value; at the corridor ends the slab stays under the balustrade shoe, which starts at 0.5).
-The existing 0.15 edge bands are removed, so no new face is coplanar with an old one of another finish.
+## 4. Every piece
 
-## 4. The corridor's ends (21.1; gust-room's by dir1's call)
+| Class | Element key | Constructor | Finish | Shape | Place and size (plate; d = in from the plate edge; z on the datum) | Count | Layer | Declared contacts | Shadow |
+|---|---|---|---|---|---|---|---|---|---|
+| `kerb` | `room.base.S, .E, .N` | Room.base (new, Build/Room.luau) | TowerConcrete | box, one a run | d 0 to 0.4; z -12 to -9.5 (2,000 to 2,002.5); S a 0 to 240, E a 0.4 to 239.6, N a 144 to 240 | 3 | proud (plate edge) | bottom stud buried in J's slab (as the deck band today); back on the deck body; gust-hall's floor butts its face at 2,001.1 | yes |
+| `course` | `room.base.S, .E, .N` | Room.base (new, Build/Room.luau) | TowerConcrete | box, one a bay in two courses | 5.8 wide between joint lines a = 3 + 6k (end pieces 2.9); d 0.2 to 0.4; z -9.5 to -5.35 and -5.15 to -1. S 82, E 82, N 34 | 198 | field (0.2 back) | back on the deck body; bottom on the kerb; top under the cap | yes |
+| `vjoint` | `room.base.S, .E, .N` | Room.base (new, Build/Room.luau) | TowerJoint | box strip on each joint line | 0.2 wide; d 0.25 to 0.4 (0.05 behind the field); z -9.5 to -1. S 40, E 40, N 16 | 96 | recessed | between two panels' ends, back on the deck body | no |
+| `hjoint` | `room.base.S, .E, .N` | Room.base (new, Build/Room.luau) | TowerJoint | box strip, one a run | 0.2 high; d 0.25 to 0.4; z -5.35 to -5.15 | 3 | recessed | between the two courses | no |
+| `cap` | `room.cap.S, .N, .W, .E` | Room.base (new, Build/Room.luau) | TowerConcrete | Kit.run, closed loop of 4 | section 0.4 across (d 0 to 0.4), z -1 to 0 (2,011 to 2,012); corners butted by Kit.Joint | 4 | proud (plate edge) | on the courses (S, E, N east) or on the top tier (W, N west); back on the deck body | yes |
+| `band` | `room.band` | Room.band (new) | TowerSteel | Kit.run, closed loop of 4 | section 0.4 across (d 0 to 0.4), z 16 to 19.8 (2,028 to 2,031.8); the 0.2 ledge strips and paving run over it as a nosing to 2,032 | 4 | proud (plate edge) | back on the main slab's edge (set back 0.4); under the ledge strips and the corridor's paving; the bridge-end deck pieces butt it | yes |
+| `mcap` | `room.caps.<line> (14 lines)` | Room.caps (new), from Facade.bayRuns' posts | TowerSteel | box on each mullion's outer face | 0.3 wide (Kit.Detail.MULLION); d 2.5 to 2.7; main lines z 20.3 to 67.7 (134), lower lines z 0.3 to 15.7 (152) | 286 | 0.2 proud of the mullion | back on the mullion's outer face; ends on the sill's and head's faces | yes |
+| `pcap` | `room.caps.West, .East, .LowerWest, .LowerEast` | Room.caps (new) | TowerSteel | box, two on each corner post | 0.6 wide (Kit.Detail.MULLION_D), 0.2 thick, on the post's two outer faces; same levels as mcap | 16 | 0.2 proud of the post | back on the corner post | yes |
+| `lintel` | `room.upper` | Room.upper (new, Build/Room.luau) | TowerSteel | Kit.run, closed loop of 4 | section 0.4 across (d 0 to 0.4), z 68 to 70 (2,080 to 2,082) | 4 | proud (plate edge) | back on the upper deck body (set back 0.4); over the glass head's line | yes |
+| `frieze` | `room.upper` | Room.upper (new, Build/Room.luau) | TowerOak | Kit.run, closed loop of 4 | section 0.2 across (d 0.2 to 0.4), z 70 to 78 (2,082 to 2,090) | 4 | field (0.2 back) | back on the deck body; on the lintel; under the lip | yes |
+| `batten` | `room.upper.S, .N, .W, .E` | Room.upper (new, Build/Room.luau) | TowerOak | box on each mullion line a = 3 + 6k | 0.6 wide; d 0 to 0.2; z 70 to 78; 40 a face | 160 | proud (plate edge) | back on the frieze (same finish) | yes |
+| `lip` | `room.upper` | Room.upper (new, Build/Room.luau) | TowerSteel | Kit.run, closed loop of 4 | section 0.4 across (d 0 to 0.4), z 78 to 78.4 (2,090 to 2,090.4, J's cove lip level) | 4 | proud (plate edge) | on the frieze and battens; back on the deck body | yes |
+| `cove` | `room.upper` | Room.upper (new, Build/Room.luau) | TowerGlow | Kit.run, closed loop of 4 | section 0.1 across (d 0.3 to 0.4), z 78.4 to 80 (2,090.4 to 2,092, J's cove level); recessed 0.3 behind the lip's face | 4 | recessed | back on the deck body; on the lip; top on the roof slab's underside | no |
+| `tier` | `room.steps.W (9 segments), room.steps.N (5 segments)` | Room.steps (new, Build/Room.luau) | TowerConcrete | box, one a tier in each segment between aisles | tier i = 1..5: top z -11 + 2i (2,003 to 2,011), front 24 - 4i outside the plate edge, running in to d 0.4; each sits on the tier below. W: x -20 to 0.4, y 0 to 240, the north segment carried on to y 260 for the corner. N: y 239.6 to 260, x 0.4 to 144 | 70 | outside the plate (21.8) | tier 1 on J's slab at 2,001; each tier on the one below; top tier under the cap; back on the deck body; gust-hall's floor (2,001.1) butts the first riser | yes |
+| `astep` | `room.steps.W (8 aisles), room.steps.N (4 aisles)` | Room.steps (new, Build/Room.luau) | TowerConcrete | box, ten a walking aisle | aisle 6 wide; step j = 1..10: top z -11 + j, front 22 - 2j outside the plate edge (rise 1, tread 2: Plan's 1-stud riser). W aisles centred on y 11.68, 42.26, 72.84, 103.42, 134, 164.58, 195.16, 225.74 (gust-hall's floor courses); N on x 19.64, 51.88, 84.12, 116.36 (J's lattice lines) | 120 | outside the plate (21.8) | each on the step below; sides against the tier segments' ends (same finish) | yes |
+| `sjoint` | `room.steps.W, .N` | Room.steps (new, Build/Room.luau) | TowerJoint | box strip on each tier's riser | 0.2 wide, the riser's height less the set at each end, proud by Kit.Detail.COPLANAR_SET; on lines a = 3 + 12k that miss an aisle: W 17 lines, N 10, on 5 risers | 135 | COPLANAR_SET proud of the riser | on its riser | no |
+| `pad` | `room.steps.W, .N` | Room.steps (new, Build/Room.luau) | TowerOak | box, a Seat (Kit.boxAt className Seat) | 4 along, 2 deep, Kit.Detail.SEAT_T thick, on tiers 2 to 5, 0.5 back from the riser's edge, facing the park; 1.5 apart, centred in each segment. W 31 a tier (124), N 19 a tier (76) | 200 | on the tread | on its tier's top | yes |
+| `endrun` | `portal.end.S, .N` | Facade.portalEnd, new option gate (Kit.Room.Gate) | house Fin (shoe), house Glass | Kit.run: shoe and glass | west of the opening: from the interior glass line along the balustrade line (0.8 in) to x 187.7, then out to 2.0 beyond the plate edge; east: a return on x 199.3 from the plate edge out 2.0. 6 members an end where 2 stand today | 12 | as built | on the slab and on the deck piece; gust-hall's guards start at their outer ends (centre lines x 187.7 and 199.3) | yes |
+| `gatepost` | `portal.end.S, .N` | Facade.portalEnd | house Fin | box | closes the east return to the wing glass line's end mullion: x 199.45 to 199.7, 0.3 deep, balustrade height | 2 | as built | against the end mullion and the return | yes |
+| `gatedeck` | `portal.end.S, .N` | Facade.portalEnd | TowerSteel (top finish: gust-hall's deck's, pending) | box | x 187.5 to 199.5, from the plate edge out 2.0, z 18.8 to 20 (2,030.8 to 2,032.0) | 2 | outside the plate (dir1's ruling) | inner face on the band and the paving's nosing; outer face butts gust-hall's bridge deck | yes |
 
-- Opening 12 clear at x 187.5 to 199.5 on both ends, in line with the corridor's east walk beside the wing glass.
-  The balustrade's shoe and glass become two runs with a steel end post each side and return 0.8 to the plate edge.
-- `Plan.LEAN_RAILS` spans the whole end and `Plan.TELESCOPES` has one at x 192 in the opening. Both come from frozen
-  `render_plan.py`. Cheapest route: one Kit value for the opening's span that `Facade.portalEnd`, the lean rail and
-  the telescope loop read (clip, skip). Leaving a Plan-placed telescope out needs the user's word (open question 7).
-- The bridge (gust-hall's): deck top 2,032, proposed to bear on the steel band at the plate edge as a declared
-  contact; its guards start at the balustrade's returns. Numbers pending from gust-hall.
-- **Order:** the opening goes live only after gust-sky splits or retires `PortalSouth` and `PortalNorth` (their
-  bands cover the whole end and would carry a player off the bridge).
+Total added: 1,323 (the two ends' 16 parts replace 4).
 
-## 5. Seats on the steps
+**Layers.** Three planes inside the plate: the plate edge (d 0: kerb, cap, band, lintel, lip, battens), the field
+(d 0.2: stone panels, oak frieze) and the recess (joints 0.05 behind the field, the cove 0.3 behind the lip). The deck
+bodies and the main slab's edge are set back from 0.15 (`Kit.Detail.RECESS`) to 0.4 (`Kit.Room.CladIn`), and the old
+0.15 bands are removed, so no new face shares a plane with an old face of another finish. Pieces of different finish
+that end on one level stand side by side (kerb and course, band and nosing). Linear members that turn the plate's
+corners (cap, band, lintel, frieze, lip, cove, the ends' shoe and glass) are `Kit.run` runs, their corners made by
+`Kit.Joint.plan`; nothing is mitred by hand.
 
-House seats are `Seat` parts made by `Kit.boxAt(..., { className = "Seat" })` (`Furniture.luau`); NPC seating comes
-from Plan through `SeatGroups`. The pads are `Seat` parts for players only: 228 (W 144, N 84) beside the Building's
-650. NPCs do not reach the park (21.10), so the NPC registry is untouched.
+**Finishes** come from one new table of roles, `Kit.Room.Finish` (Stone, Joint, Steel, Oak, Glow), each naming an
+existing `Kit.SeoulTowers.Finish` entry. No swatch is added or changed.
 
-## 6. Views and answer 23; NPC paths
+## 5. What goes
 
-No piece stands between view glass and J's faces except caps on existing mullions, within their width. No door,
-passage or route changes (21.10); nothing for answer 24 to re-test except the corridor's east walk at the opening.
+| Removed | Parts | Row |
+|---|---|---|
+| Fins (8 Fins<line> models; mainLines and the two lower portal lines take the existing noFins option) | -480 | Envelope |
+| Deck edge bands and brass lines (MegaDeckBelow and MegaDeckAbove Edge*, 7 parts each) | -56 | Structure |
+| One telescope at each end (Telescope_192_2.4, Telescope_192_237.6, 6 parts each) | -12 | Portal/Garden |
+| Lean rail posts in the opening (estimate; the mock build gives the number) | -4 | Portal/Garden |
 
-## 7. Part delta (draft)
+## 6. Snapshot rows and the expected diff
 
-Detailed +712 net (removed 536, added 1,248); lean -86. Rows of `building.sums` that change: Envelope, Structure,
-Portal, the Portal zone row holding the lean rails and telescopes (to be confirmed), and a new row for the steps
-(proposed `Systems.RoomSteps`, in the Building on its frame, so the seats are Luau; b6's `Junction` keep-out grows by
-the steps' run on W and N). `Build.slice` uses `megaDeck`, `facadeBays` with fins and `portalEnd`: the new behaviour
-goes behind options the slice does not pass, so `vertical-slice.sums` stays; if that proves awkward, re-baselining
-the slice is a question for the user.
+| `building.sums` row | Today | After | Why |
+|---|---|---|---|
+| Envelope | 816 | 336 | fins out; the count of glass, sills, heads and mullions stays, the checksum moves with the oak panes |
+| Structure | 443 | 387 | edge bands out; deck bodies and the slab's edge set back 0.4 |
+| Room (new) | 0 | 786 | base 304, band 4, frame caps 302, upper band 176 |
+| Room/Steps (new) | 0 | 525 | tiers 70, aisle steps 120, joints 135, seat pads 200 |
+| Portal | 804 | 816 | the two ends: 16 parts where 4 stand |
+| Portal/Garden | 864 | 848 | two telescopes and about four lean-rail posts fewer (estimate) |
 
-## 8. Files the build touches
+Net +771: the Building goes from 55,964 to 56,735. The expected diff per element: `Envelope/Fins*` (8 models) gone;
+`Envelope/GlassLowerSouth`, `GlassLowerNorth`, `GlassLowerWest` change one part's finish each; `Structure/MegaDeckBelow`
+and `MegaDeckAbove` lose their `Edge*` models and their bodies move 0.25 in; `Structure/MainSlab`'s slab bodies move
+0.4 in at the edge (ledge strips and paving unchanged); `Room/*` and `Room/Steps/*` new; `Portal/SouthEnd`,
+`NorthEnd` rebuilt; `Portal/Garden/LeanRail_*` shorter, `Telescope_192_*` gone. Every other element's sum is unchanged.
 
-`Build/init.luau` (Structure, Envelope, Portal, the lean rail and telescope loop, a new steps system),
-`Build/Facade.luau`, `Build/Structure.luau`, `Kit.luau` (Detail values, the opening's span), `Snapshot`/
-`building.sums`, `studio/gates/joints.luau` EXEMPT entries for `GlassLower*` (checked for an opaque panel),
-`Build/Architecture.luau` `facadePaths` (reads `mainLines`; unchanged), `studio/player/client/UpdraftRules.luau` and
-its tests (gust-sky), README sections 1, 5, 13, 18, 32. No Plan change.
+## 7. Seats
 
-## 9. Open questions for the user
+House seats are `Seat` parts made by `Kit.boxAt(..., { className = "Seat" })`. `Kit.Seats.Roots` includes
+`Dalbit.Building`, so the 200 pads get the house's "Sit" prompt with no new script. NPC seating comes from Plan
+through `SeatGroups`; the pads are in no group, and NPCs do not reach the park (21.10). The Building's seats go
+from 650 to 850.
 
-Word for word the page's `DATA.questions` (9 items): the stone; the upper band; the glass over HWA's blank walls
-(HWA's solid walls stay); the steps' size; which faces; sitting; the corridor's ends; detailed or lean; MOONLIGHT's
-glass material (F8). Each carries its options and one recommended answer there.
+## 8. The seam with gust-hall (agreed 2026-11-13)
 
-## 10. Seam with gust-hall (sent, replies pending)
+- Its TowerPave floor (2,001.1) butts the steps' first riser on W and N west of x 144, and the kerb's face on S, E
+  and N east of x 144. Promenade W at x -32 to -20, N at y 263 to 275. Nearest columns x -44.84 (W) and y 286.9 (N).
+  The W aisles stand on its floor courses' lines.
+- Bridges: x 187.5 to 199.5, deck 2,030.8 to 2,032.0, hung from the ceiling, starting 2.0 off the plate; guards 3.5
+  high on centre lines x 187.7 and 199.3. They butt our deck pieces and touch nothing else of the building.
+- North end: its lift and stair tower at x 166.5 to 187.5, y 242 to 263; its gallery guard takes over from our west
+  return at y 242.
+- The trimmer ring and the accepted ceiling stay; no light is aimed at the wall, and the wall carries none.
+- Pending from gust-hall: its deck's top finish, for our two deck pieces.
 
-Park floor meets the first riser at x -20 (W) and y 260 (N) at 2,001; columns 6 clear of it (x <= -26, y >= 266);
-lift and stair clear of x 187.5 to 199.5 at the ends and of the N steps (x < 144); the wall carries no light
-sources, the hall's light washes it; F8 for its glass lift and guards.
+## 9. Order of work and files
 
-## 11. gust-hall's reply (2026-11-13) and what it changes
+1. `Kit.luau`: `Kit.Room` (CladIn 0.4, the field and joint depths, Gate {187.5, 199.5}, the step values, Finish
+   roles). Build-read values: they merge at the MOONLIGHT turn.
+2. `Build/Room.luau` (new, `--!strict`): `base`, `band`, `caps`, `upper`, `steps`, each a pure spec function and a
+   builder, one chunk per element key. `Build/init.luau`: `Systems.Room` after Envelope; `Systems.Structure` passes
+   `CladIn` and no edges to `Structure.deck` and sets the slab's bodies back; `Systems.Envelope` gives the six main
+   lines and the two lower portal lines `noFins` and the three HWA lower lines a full-length TowerOak tint;
+   `Systems.Portal` passes the gate to `Facade.portalEnd`; `Zones.Portal.Garden` cuts each lean rail at the gate and
+   skips telescopes inside it.
+3. `Build/Facade.luau`: `portalEnd` takes an optional gate (runs through `Kit.run`, the deck piece, the post).
+   `Build/Structure.luau`: `deck` accepts an empty edge list (no change if it already does).
+4. `Snapshot`/`building.sums` re-baselined for section 6's rows; `studio/gates/joints.luau`: the `GlassLower*`
+   EXEMPT entries stay (names unchanged); new runs pass the joints and coplanar gate with no new exemption.
+5. Tests: a `room_joints_test` beside the other joint tests; `build_mock_test` counts for the new system.
+6. gust-sky: `UpdraftRules` splits or retires `PortalSouth` and `PortalNorth` **before the openings go live**; b6
+   grows `Junction` by the steps; README sections 1, 3, 5, 13, 18, 32.
 
-- Bridges: 14 wide at plate x 150.06 to 164.06 (the one bay clear of J's X braces), deck 2,030.8 to 2,032.0, hung
-  from the ceiling, starting 2.0 off the plate; the 2.0 of deck between is gust-room's. No bearing on the building.
-  That span lands on loungers at x 150, 157, 164, tables at 153.5, 160.5 and an umbrella at each end (Plan-placed).
-  North end only: a landing deck at 2,032 over plate x 164.06 to 199, y 242 to 254. Page question 7 carries the
-  choice; the drawn opening (x 187.5 to 199.5) steps onto such a deck.
-- West: a 10-wide base strip is kept for steps; first columns 12.6 off the plate. North, south, east: a promenade 2
-  to 14 off the plate. The drawn 20 run on W and the N steps need the park to give way (page question 5); the
-  fallback inside 10 is four tiers of rise 2, tread 2.5 with a 3-high wall above.
-- Floor 2,001.1 from 2.0 off the plate; nothing tall within 10; no light aimed at the building; ceiling pieces
-  unchanged, new beams stop at the trimmers.
+**`Build.slice` stays byte-identical**: it calls `Structure.megaDeck` (not `deck`), `Structure.slab` with its own
+bodies, `Facade.facadeBays` with no options (its fins stay) and `Facade.portalEnd` with no gate; none of those
+default paths changes, and it does not call `Systems.Room`.
 
-## 12. Agreed with gust-hall (its later messages, 2026-11-13; supersedes section 11's bridge, strip and promenade)
+No Plan change: `render_plan.py` is not run. The two Plan-placed changes (a telescope per end, the rail's length) are
+made by `Kit.Room.Gate` on the user's word (21.19), to be folded into the plan source at its Rust rewrite.
 
-- Bridges at both ends: plate x 187.5 to 199.5, 12 wide, deck 2,030.8 to 2,032.0, hung on 0.4 rods, starting at
-  plate y 242 and y -2. They do not touch the building. gust-room builds the first 2.0: a deck piece y 240 to 242
-  (and 0 to -2), top 2,032.0, 1.2 thick, with the balustrade's returns; gust-hall's deck butts its end face and its
-  guards (3.5 high, centre lines x 187.7 and 199.3) start there. No landing deck; no lounger is touched.
-- Steps: run 20 on W and on N west of x 144 with the NW wrap stands. The park floor (TowerPave, 2,001.1) meets the
-  first riser, and is carried to the plate edge on S, E and N east of x 144, butting the kerb's face. Promenade W at
-  x -32 to -20; N at y 263 to 275. Nearest columns: W line at x -44.84 (y 11.68, 42.26, 72.84, 103.42, 134, 164.58,
-  195.16, 225.74), N row at y 286.9. Its floor courses run to the first riser on those y lines; the steps' aisles
-  may be set on some of them (to settle with the element table).
-- North end: lift and stair tower at plate x 166.5 to 187.5, y 242 to 263, with a gallery at 2,032 joining the
-  bridge's west edge; the west return at x 187.5 ends at y 242 where gust-hall's gallery guard takes over. The
-  balustrade stays whole west of x 187.5.
-- The trimmer ring and every accepted ceiling piece stay; 21.12 adds cross beams no nearer the plate than the
-  trimmers.
-- Still the user's (gust-hall's question): each bridge's balcony through J's glass.
+## 10. Open
+
+For the user (the page's two questions): the final yes; and seat height (a tier is 2 high against the house's 1.2
+seat, so feet hang: keep 2, recommended, or seven tiers of 1.5 by 3, 96 more parts).
+For the director: the lean rail's post count after the cut is an estimate (-4) until the build; gust-hall's deck
+finish; the updraft split's timing.
