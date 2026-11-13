@@ -1189,3 +1189,17 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
         - **Found, fixed with this item** (the director): ECLIPSE's DJ screens, ClubShake, DanceBounce, DanceHud and
           DjGear follow the house track, which is stopped during a player's set; they read the deck on air (MixOnAir or
           PlayerOnAir) as the rig does (g4).
+
+194. **CDJ bugs, documented for a later fix** (the user, 2026-11-12, "document bugs for the CDJ feature"):
+     1. **A knob's indicator bar turns about its own middle, not the knob's centre** (the user: "the stems indicator
+        bar when the stem rotates does not rotate about the bar's edge at the centre of the stem circle, it appears to
+        rotate somewhere in the middle of the bar, therefore you get a rotated audio stem that has a random horizontal
+        bar at the top, rather than the appearance of the stem as a whole rotating"). The cause, found in code by the
+        director: `MixPanelMake.makeKnob` (studio/player/client/MixPanelMake.luau, the `mark` Frame) makes the bar with
+        AnchorPoint (0.5, 1), and `MixPanelView` sizes it to the dial's radius from the dial's centre and turns it with
+        `mark.Rotation` (studio/player/client/MixPanelView.luau, the layout's knob branch and `showValue`). A GuiObject's
+        Rotation always turns about its own centre, whatever its AnchorPoint, so the bar swings about its midpoint and
+        its tip leaves the ring. The fix: the bar rides a clear Frame the dial's size about the dial's centre, and that
+        Frame turns, the way MixPanelJog's `arm` already carries the jog's notches. Every knob on the panel shares the
+        code (EQ, filter, the rest), so each is fixed at once. Done when, at every value across the sweep, the bar's
+        inner end stays at the dial's centre. Owner: g2 (the hall DJ panel), after the usage cut and the move.
