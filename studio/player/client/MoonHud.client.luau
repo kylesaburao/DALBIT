@@ -291,7 +291,7 @@ local function sizing(): MoonLayout.Sizing
 end
 function placeAll()
 	local mode = state.mode
-	local before: MoonPaneCompact.Laid = { compact = mode == MoonLayout.Mode.Compact, bodyH = state.bodyH }
+	local before: MoonPaneCompact.Laid = { compact = mode == MoonLayout.Mode.Compact, roomH = state.roomH }
 	local still = not state.open or player:GetAttribute(REDUCE_MOTION) == true
 	if panel.layout(player, state, sizing(), still) then
 		toast.place()
@@ -299,7 +299,7 @@ function placeAll()
 	if state.mode ~= mode then
 		preview.setMode(state.mode) -- the live budget for the mode
 	end
-	local after: MoonPaneCompact.Laid = { compact = state.mode == MoonLayout.Mode.Compact, bodyH = state.bodyH }
+	local after: MoonPaneCompact.Laid = { compact = state.mode == MoonLayout.Mode.Compact, roomH = state.roomH }
 	if MoonPaneCompact.redraws(before, after, V, D) then
 		render() -- the tab drawn for the other mode or compact room, the figure at its size
 	end

@@ -43,6 +43,7 @@ export type State = {
 	phone: boolean, -- whether the screen is a phone (EdgeSlot.phone at Kit.Display.PhoneShortSide)
 	p: number, -- the panel's scale: its UIScale (wide), 1 (compact)
 	bodyH: number, -- the body's height under the header, in the panel's px: a Full tab's box is at least this tall
+	roomH: number, -- compact: the body's whole room, device px (a Full tab's bodyH, whichever tab is shown); 0 wide
 	lanes: MoonLayout.Columns, -- SHOP's index, grid and pane lanes at panelW (MoonLayout.columns)
 	topInset: number, -- the panel's ScreenGui's top inset, device px (the topbar strip the toast takes while open)
 }
@@ -67,6 +68,7 @@ function MoonHudState.new(panelW: number): State
 		phone = false,
 		p = 1,
 		bodyH = 0,
+		roomH = 0,
 		lanes = { index = 0, grid = 0, pane = 0 },
 		topInset = 0,
 	}
