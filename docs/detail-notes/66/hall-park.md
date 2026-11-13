@@ -31,6 +31,11 @@ table governs. The accepted facade's table (`facade-detail.html`, `DATA.pieces`)
    sub-mullion kept below and above (section 5). That needs the user's word: open question 5.
    **The accepted transom does not collide**, so each balcony door gets a colliding steel sill set inside it; without
    it a player would drop through the 2.0 between the bridge and the balcony.
+   **The columns run through accepted oak**, which also needs the user's word (open question 2): each column goes
+   to the roof slab through the accepted beam on its line (48), the accepted rafters it meets (68 crossings) and,
+   in the north and south rows, the last 1.2 of an accepted bracket's upper arm (20), so 4 of each is hidden
+   inside a column. No accepted piece moves or is re-cut. No new beam or column meets an accepted glow strip,
+   cove, trimmer or light: the cross beams fall between the strips, so none is buried and no shift is needed.
 5. **The stair needs no change to `Plan.luau`.** It stands in the hall beside the lift, reached from the north
    bridge, and uses `Plan.STAIR_RISER` 1 and `Plan.STAIR_TREAD` 3 unchanged. The balustrade and lean-rail openings at
    the corridor's two ends are gust-room's (the director's call); the two portal updraft edges' retirement and the
@@ -101,7 +106,9 @@ plus 56 more `kit:Soffit` under the new beams (section 8).
 **Answer 23.** Every column stands between MOONLIGHT's glass and J's; that is what 21.6 asks. Each is on a mullion
 line, so seen square from MOONLIGHT it stands in front of a 2.4 mullion and its 1.6 oak inner post; at 4 across it
 is 1.7 times the mullion. 8 of the 48 stand in front of the lower floor's tinted glass, in the north and south
-rows. Open questions 3 and 4.
+rows. For those 8, answer 23 (nothing opaque between MOONLIGHT and the outside) and answer 21.6 (a grid across the
+court) pull against each other; keeping them is a judgement call, made because each stands on a mullion line and
+a grid with a hole reads as a mistake. Open question 4 keeps the option to leave them out. Open questions 3 and 4.
 
 **The north and south rows** (20 columns on z +/-152.90) stand 9.6 inside J's face, 3.5 from the oak inner posts,
 and take the last 1.2 of the 4.0 upper arm of the accepted bracket on their mullion line (an accepted overlap,
@@ -129,7 +136,10 @@ high, 40 into the hall, holds only floor, course and court pieces.
 
 Both bridges: x 119.5 to 131.5 (plate x 187.5 to 199.5, the corridor's east walk and gust-room's opening), deck top
 2,032.0, 30.9 above the park. North: z -108 to -160.5 (52.5). South: z 136 to 160.5 (24.5). Each ends against
-the hall face of the accepted transom, and its last 10 is a head widened east to x 136 to meet the opening.
+the hall face of the accepted transom, and its last 10 is a head widened east to x 136 to meet the opening. The
+bridge is not shifted east instead: gust-room's opening at the corridor's east walk fixes it at plate x 187.5 to
+199.5, and the one bay there whose opening clears the frame and the X brace starts 2.2 east of the bridge's west
+edge, so the head runs 4 past the corridor's east glass line.
 
 | Class | What | Size | Finish | Layer | Touch | Count |
 |---|---|---|---|---|---|---|
@@ -311,7 +321,9 @@ generator is a scratch script, not in the repo; the embedded table is its output
   (2) A door court lies over the hall floor's square edges in its corner (12). (3) The stepping stones, the island
   and its column stand in the water (18); the pond's column runs through the pond floor under the island. (4) A
   hanger rod passes through the stair landings and gallery it carries (9). (5) Same finish: each door sill lies
-  inside the accepted transom and the sub-mullions that run through it.
+  inside the accepted transom and the sub-mullions that run through it. Item (1) hides part of accepted pieces
+  and needs the user's word (open question 2). No new piece overlaps an accepted glow strip, cove, trimmer or
+  light; the list carries no entry for them.
 - **Same-way coplanar faces of different finishes:** none. Faces against the slab, the floor or the roof slab are
   not seen and not counted.
 - **The plate, its 2.0 and gust-room's steps:** nothing in the plate or the steps; in the 2.0 only 4 floor slabs,
@@ -344,7 +356,7 @@ generator is a scratch script, not in the repo; the embedded table is its output
 |---|---|---|
 | Columns and cross beams | 54 | 54 |
 | The floor | 116 | 116 |
-| Bridges, balconies, lift and stair (265, less the 6 facade rows cut) | 259 | 259 |
+| Bridges, balconies, lift and stair (265 rows: 261 pieces and the 4 `fsub`; less the 6 facade rows cut) | 259 | 259 |
 | Park ground and water | 212 | 80 |
 | Seats | 83 | 71 |
 | Light fittings | 149 | 137 |
@@ -364,11 +376,14 @@ These sixteen are the artifact's "What the user is asked", from one list (`quest
 1. **What "one tall interior hall" means.** (a) The whole volume is the hall and the park is its floor, as drawn;
    (b) a separate hall room on part of the court. Recommended: (a).
 2. **The column grid.** (a) J's mullion lattice, 32.24 by 30.58: 48 columns, every accepted ceiling piece stays, 6
-   cross beams added; (b) the building's own grid: three columns, accepted beams re-cut; (c) a uniform 30 by 30:
+   cross beams added, and each column runs through the accepted oak over it (48 beams, 68 rafter crossings, the
+   last 1.2 of 20 bracket arms hidden inside columns; no glow strip, cove or trimmer is met), which needs the
+   user's word; (b) the building's own grid: three columns, accepted beams re-cut; (c) a uniform 30 by 30:
    accepted beams re-cut. Recommended: (a).
 3. **Column diameter.** (a) 4; (b) 6; (c) 8. Recommended: (a).
 4. **Columns, the view out and the east court.** (a) As drawn: 48, none in the east court, none nearer J's face
-   than 9.5; (b) add the rows 7.9 inside the east and west glass (14 columns, 2 beams), each burying 2.9 of a
+   than 9.5; for the 8 in front of tinted glass answers 23 and 21.6 conflict and keeping them is a judgement
+   call; (b) add the rows 7.9 inside the east and west glass (14 columns, 2 beams), each burying 2.9 of a
    bracket's 4.0 arm and standing 1.8 from an oak post; (c) as (a) and also leave out the 8 in front of tinted
    glass. Recommended: (a).
 5. **The balconies cut the accepted facade.** (a) A 14.5 by 12.4 opening, two panes and one sub-mullion out per
@@ -381,7 +396,8 @@ These sixteen are the artifact's "What the user is asked", from one list (`quest
 8. **Which end gets the lift and stair.** (a) North; (b) south; (c) both. Recommended: (a).
 9. **The stair's form.** (a) Round the lift; (b) three straight flights. Recommended: (a).
 10. **The glass lift.** (a) A fixed cab at each stop, a teleport ride; (b) a car seen to travel. Recommended: (a).
-11. **The balconies and the weather.** (a) Dry, under the roof slab; (b) let them feel the weather. Recommended: (a).
+11. **The balconies and the weather.** The answer to 21.5: no part of the hall is open to the sky; the balconies
+    are open air but dry under the 2,092 slab. (a) Dry, under the roof slab; (b) let them feel the weather. Recommended: (a).
 12. **Over the balcony rail.** (a) Leave it: a player lands on the ring, or on the band, where answer 7's updraft
     edges are the catch; (b) an updraft edge on each balcony as well. Recommended: (a).
 13. **The park's height rule.** (a) As drawn (2,012 before tinted glass, 2,032 elsewhere); (b) 2,012 everywhere.
