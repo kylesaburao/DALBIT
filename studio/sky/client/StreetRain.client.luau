@@ -1,37 +1,46 @@
 --!strict
--- The rain at the street (brief 34; docs/detail-notes/b5-features-design.md item 11), on each client: while it rains
--- (RainLevel, the one level) and the camera is below the cloud deck (Outdoors.street on SkySync's WeatherWorld
--- StreetTop), rain falls round the camera and splashes on the ground. Two carriers (RainParts) under a folder of this
--- script's name in the current camera, so nothing replicates: StreetDrop, a WeatherConfig.Street.width square
--- Street.above studs over the camera, its streaks (Kit.Atmosphere.Rain.Streak's look) falling at Street.speed to the
--- ground (WeatherWorld's Ground); StreetSplash, a Street.splashWidth square at the ground under the camera, its small
--- drops (Rain.Drop's texture) rising Street.splashSpeed and fading over Street.splashLife. Each emits its rate per
--- square stud times the level and the street's share, times WeatherConfig.Storm.rainScale while SkySync's Storm is
--- true, and times the rain's share at the camera under the Seoul stadium roof's dry zone (DryZone.cover with
--- Street.dryFade: none under the roof, fading back in past its mouths). The zone is read once, on the first rain
--- (DryZoneLive, which the weather sounds read too, so sound and rain agree); with no zone in the plan it rains
--- everywhere. The street's grey sky is SkyCycle's. It updates every UpdateInterval seconds.
+-- The rain (brief 34; brief 66 answers 21.5 and 21.15; docs/builders/sky-rain.md "The plan" item 3), on each client: one
+-- rain everywhere, where the build-time sky mask (SkyMaskLive) says the sky is open, and drops on the glass whose
+-- outside faces open sky. Every UpdateInterval seconds, while it rains (RainLevel, the one level) and the mask is read:
+--   when the camera has moved (RainPlan.moved), it plans the rain round the camera (RainPlan.plan over the mask's
+--   live.maxIn, with WeatherConfig.Street and the fall: straight down leaning Kit.Atmosphere.Rain.Streak.lean toward
+--   Kit.Atmosphere.Wind, RainPool.fall), takes the wet glass faces within Rain.range of it (live.glassNear, at most
+--   Street.glassCap) and puts the streaks, splashes and drops on its pool of carriers (RainPool.reconcile): it reuses
+--   each carrier part, setting its CFrame, Size and Lifetime, makes one only past the most it has needed, and hides the
+--   rest (Rate 0). Streaks take Rain.Streak's look falling at Street.speed, splashes Rain.Drop's texture rising
+--   Street.splashSpeed (RainParts.splashes), drops Rain.Drop's look sliding down the glass (RainParts.drops);
+--   each carrier emits its rate at full rain times the level, times WeatherConfig.Storm.rainScale while SkySync's
+--   Storm is true.
+-- With no mask (the mask's look settled and not ready) no rain falls, warned once; a plan past Street.maxBoxes warns
+-- once with how many it dropped. The carriers are parts of their look's name (RainPool.Look) under a folder of this
+-- script's name in the current camera, so nothing replicates. The street's grey sky is SkyCycle's.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSky.StreetRain. Mirror of
 -- studio/sky/client/StreetRain.client.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Kit = require("../DalbitShared/Kit")
 local N = require("./SkyNames")
-local read = require("./SkyRead")
-local rainLevel = require("./RainLevel")
 local RainParts = require("./RainParts")
-local Outdoors = require("./Outdoors")
+local RainPlan = require("./RainPlan")
+local RainPool = require("./RainPool")
+local SkyMaskLive = require("./SkyMaskLive")
 local WeatherConfig = require("./WeatherConfig")
-local DryZoneLive = require("./DryZoneLive")
+local rainLevel = require("./RainLevel")
+local read = require("./SkyRead")
 
+local WHO = script.Name
 local STREET, STORM = WeatherConfig.Street, WeatherConfig.Storm
+local LOOK = RainPool.Look
 local sync = ReplicatedStorage:WaitForChild(N.Inst.SkySync)
 local v = read(sync)
-local world, rain = v[N.Inst.WeatherWorld], v.Rain
+local rain = v[N.Inst.Rain]
+local St, Dr = rain.Streak, rain.Drop
+local live = SkyMaskLive.get()
 local connections: { RBXScriptConnection } = {}
 
 local folder = Instance.new("Folder")
-folder.Name = script.Name
+folder.Name = WHO
 folder.Parent = workspace.CurrentCamera
 table.insert(
 	connections,
@@ -40,81 +49,130 @@ table.insert(
 	end)
 )
 
--- a carrier at `at` facing `dir` (its emitter flies along it), w square and `depth` thick
-local function frame(at: Vector3, dir: Vector3, w: number, depth: number): RainParts.Frame
-	return { CFrame = CFrame.lookAt(at, at + dir, Vector3.zAxis), Size = Vector3.new(w, w, depth) }
+-- the fall: Kit.Atmosphere.Wind's compass bearing (clockwise from plan north) turned to the world through Kit.world
+local function fallOf(): RainPool.Vec3
+	local toward = math.rad(Kit.Atmosphere.Wind.toward)
+	local wind: Vector3 = (Kit.world(math.sin(toward), math.cos(toward), 0) - Kit.world(0, 0, 0)).Unit
+	return RainPool.fall({ X = wind.X, Y = wind.Y, Z = wind.Z }, Kit.Atmosphere.Rain.Streak.lean)
 end
+local FALL = fallOf()
 
-local dropPart, drops =
-	RainParts.carrier(folder, frame(Vector3.zero, -Vector3.yAxis, STREET.width, 1), N.Inst.StreetDrop)
-RainParts.streaks(drops, rain.Streak)
-drops.Speed = NumberRange.new(STREET.speed)
+local SPLASH: RainParts.Splash = { Texture = Dr.Texture, speed = STREET.splashSpeed, size = STREET.splashSize }
+local DROP: RainPool.DropFit = { off = Dr.off, depth = Dr.depth, rate = Dr.rate, life = Dr.life }
+local NONE: { RainPool.Carrier } = table.freeze({})
+-- a made carrier's frame until its show sets its own, in the same update
+local PARKED: RainParts.Frame = { CFrame = CFrame.identity, Size = Vector3.one }
 
-local splashPart, splashes =
-	RainParts.carrier(folder, frame(Vector3.zero, Vector3.yAxis, STREET.splashWidth, 0), N.Inst.StreetSplash)
-local St = rain.Streak
-splashes.Texture = rain.Drop.Texture
-splashes.Lifetime = RainParts.range(STREET.splashLife)
-splashes.Speed = NumberRange.new(STREET.splashSpeed)
-local splashSize = STREET.splashSize
-splashes.Size = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, splashSize.min),
-	NumberSequenceKeypoint.new(1, splashSize.max),
-})
-splashes.Transparency = NumberSequence.new(St.Transparency, 1)
-splashes.LightInfluence = St.LightInfluence
-splashes.Color = ColorSequence.new(St.Color)
+-- a pooled carrier: its part, its emitter and the rate at full rain of the carrier it shows (0 while hidden)
+type Slot = { part: Part, emitter: ParticleEmitter, rate: number }
+local pool = RainPool.new()
+local slots: { [RainPool.Look]: { Slot } } = { [LOOK.Streak] = {}, [LOOK.Splash] = {}, [LOOK.Drop] = {} }
 
--- the Seoul roof's dry zone, made on the first rain
-local dry: DryZoneLive.Live? = nil
-
--- the rain's share at eye under the roof's dry zone
-local function dryShare(eye: Vector3): number
-	local live = dry
-	if live == nil then
-		live = DryZoneLive.new(script.Name)
-		dry = live
+local function newSlot(look: RainPool.Look): Slot
+	local part, e = RainParts.carrier(folder, PARKED, look)
+	if look == LOOK.Streak then
+		RainParts.streaks(e, St)
+		e.Speed = NumberRange.new(STREET.speed)
+	elseif look == LOOK.Splash then
+		RainParts.splashes(e, SPLASH, St)
+	else
+		RainParts.drops(e, Dr)
 	end
-	return (live :: DryZoneLive.Live).cover(eye.X, eye.Y, eye.Z, STREET.dryFade)
+	return { part = part, emitter = e, rate = 0 }
 end
 
-local dropArea, splashArea = STREET.width * STREET.width, STREET.splashWidth * STREET.splashWidth
+local function vector(p: RainPool.Vec3): Vector3
+	return Vector3.new(p.X, p.Y, p.Z)
+end
+
+local function apply(changes: RainPool.Changes)
+	for _, s in changes.make do
+		slots[s.look][s.index] = newSlot(s.look)
+	end
+	for _, s in changes.show do
+		local slot, c = slots[s.look][s.index], s.carrier
+		slot.part.CFrame = CFrame.fromMatrix(vector(c.center), vector(c.right), vector(c.up))
+		slot.part.Size = vector(c.size)
+		slot.emitter.Lifetime = NumberRange.new(c.life.min, c.life.max)
+		slot.rate = c.rate
+	end
+	for _, s in changes.hide do
+		local slot = slots[s.look][s.index]
+		slot.rate = 0
+		slot.emitter.Rate = 0
+	end
+end
+
+-- every shown carrier's emitter at its rate times f
+local function setRates(f: number)
+	for look, list in slots do
+		for index = 1, pool.shown[look] do
+			local slot = list[index]
+			slot.emitter.Rate = slot.rate * f
+		end
+	end
+end
+
+local warnedNoMask, warnedDropped = false, false
+-- the rain round camera onto the pool; false when the mask broke during the plan (nothing applied)
+local function replan(camera: RainPlan.Vec3): boolean
+	local boxes, dropped = RainPlan.plan(camera, live.maxIn, FALL, STREET)
+	if dropped > 0 and not warnedDropped then
+		warnedDropped = true
+		warn(`{WHO}: the rain's plan dropped {dropped} boxes past WeatherConfig.Street.maxBoxes, the farthest first`)
+	end
+	local carriers: { RainPool.Carrier } = table.create(#boxes)
+	for _, b in boxes do
+		table.insert(carriers, RainPool.fromBox(b, STREET))
+	end
+	for _, face in live.glassNear(camera.X, camera.Y, camera.Z, rain.range, STREET.glassCap) do
+		table.insert(carriers, RainPool.fromFace(face, DROP))
+	end
+	if not live.ready() then
+		return false
+	end
+	apply(RainPool.reconcile(pool, carriers))
+	return true
+end
+
 local lastAt = -math.huge
-local shown = 0 -- the level times the street's share last shown
+local lastCamera: RainPlan.Vec3? = nil -- where the shown plan was made; nil while nothing shows
+local shown = 0 -- the level times the storm last applied
 local function update()
 	if os.clock() - lastAt < v.UpdateInterval then
 		return
 	end
 	lastAt = os.clock()
 	local camera = workspace.CurrentCamera
-	local r = 0
-	if camera ~= nil then
-		local eye = camera.CFrame.Position
-		local heavy = if sync:GetAttribute(N.Attr.Storm) == true then STORM.rainScale else 1
-		r = rainLevel(sync, workspace:GetServerTimeNow()) * Outdoors.street(eye.Y, world.StreetTop, STREET.band) * heavy
-		if r > 0 then
-			r *= dryShare(eye)
+	local heavy = if sync:GetAttribute(N.Attr.Storm) == true then STORM.rainScale else 1
+	local f = rainLevel(sync, workspace:GetServerTimeNow()) * heavy
+	local isReady = live.ready()
+	if f > 0 and not isReady and live.settled() and not warnedNoMask then
+		warnedNoMask = true
+		warn(`{WHO}: no sky mask (SkyMaskLive is not ready), so no rain falls`)
+	end
+	if camera == nil or f <= 0 or not isReady then
+		if lastCamera ~= nil then
+			apply(RainPool.reconcile(pool, NONE))
+			lastCamera, shown = nil, 0
 		end
-		if r > 0 then
-			local top = eye + Vector3.yAxis * STREET.above
-			dropPart.CFrame = frame(top, -Vector3.yAxis, STREET.width, 1).CFrame
-			drops.Lifetime = NumberRange.new(math.max(0, top.Y - world.Ground) / STREET.speed)
-			local ground = Vector3.new(eye.X, world.Ground + STREET.splashLift, eye.Z)
-			splashPart.CFrame = frame(ground, Vector3.yAxis, STREET.splashWidth, 0).CFrame
+		return
+	end
+	local eye = camera.CFrame.Position
+	local at: RainPlan.Vec3 = { X = eye.X, Y = eye.Y, Z = eye.Z }
+	local planned = false
+	if RainPlan.moved(lastCamera, at, STREET) then
+		planned = replan(at)
+		if planned then
+			lastCamera = at
 		end
 	end
-	if r ~= shown then
-		shown = r
-		drops.Rate = STREET.rate * dropArea * r
-		splashes.Rate = STREET.splashRate * splashArea * r
+	if planned or f ~= shown then
+		shown = f
+		setRates(f)
 	end
 end
-
-if world == nil then
-	warn("StreetRain: SkySync has no " .. N.Inst.WeatherWorld .. "; no rain at the street")
-else
-	table.insert(connections, RunService.Heartbeat:Connect(update))
-end
+table.insert(connections, RunService.Heartbeat:Connect(update))
 
 -- this script's connections and carriers end with it
 table.insert(
