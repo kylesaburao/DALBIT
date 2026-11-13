@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{Ctx, JunctionPart, Package, table_parts};
+use super::{Ctx, JunctionPart, Package, ceiling_lights, table_parts};
 use crate::Result;
 use crate::game::GameLight;
 use crate::names::ElementId;
@@ -16,8 +16,7 @@ pub fn parts(ctx: &Ctx<'_>) -> Result<Vec<JunctionPart>> {
 }
 
 /// The table's `kit:Soffit` lights on their beams, by element, each on its beam's row (its index among the earlier
-/// `parts` of its element: `parts` is every part [`super::junction`] makes, in its rows' order). It makes none yet:
-/// the lights are `ceiling_lights`'s, which this forwards to once it is in the package.
-pub fn lights(_ctx: &Ctx<'_>, _parts: &[JunctionPart]) -> Result<BTreeMap<ElementId, Vec<GameLight>>> {
-    Ok(BTreeMap::new())
+/// `parts` of its element: `parts` is every part [`super::junction`] makes, in its rows' order): [`ceiling_lights`]'s.
+pub fn lights(ctx: &Ctx<'_>, parts: &[JunctionPart]) -> Result<BTreeMap<ElementId, Vec<GameLight>>> {
+    ceiling_lights::lights(ctx, parts)
 }

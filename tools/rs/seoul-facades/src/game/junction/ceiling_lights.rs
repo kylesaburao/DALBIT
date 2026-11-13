@@ -139,6 +139,8 @@ mod tests {
             .map(|p| {
                 let class = t.class(p.class).unwrap();
                 let part = JunctionPart {
+                    class: p.class,
+                    row: t.pieces.iter().position(|q| std::ptr::eq(q, p)).unwrap(),
                     element: element(p.key),
                     solid: frame::solid(&place(), p),
                     finish: class.finish.clone(),
