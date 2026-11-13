@@ -89,7 +89,9 @@ for _, item in MenuData.items do
 end
 
 -- ---------------------------------------------------------------- WorkConfig against the roster and the menu
-test("every roster entry stands in one chip, and every chip name is a roster entry", function()
+-- a staff site's worker (the park's tea attendant, posted at Kit.Npc.ParkSite) is in no chip: nobody clocks in for it,
+-- since a stand-in walks to a lift floor's service door (LifeClock)
+test("every roster entry but a staff site's stands in one chip, and every chip name is a roster entry", function()
 	local seen = {}
 	for _, chip in W.Chips do
 		for _, name in chip.names or {} do
@@ -98,7 +100,11 @@ test("every roster entry stands in one chip, and every chip name is a roster ent
 		end
 	end
 	for _, e in N.Staff do
-		assert(seen[e.name], "roster entry " .. e.name .. " in no chip")
+		if e.post == N.ParkSite then
+			assert(not seen[e.name], "the staff site's " .. e.name .. " in a chip")
+		else
+			assert(seen[e.name], "roster entry " .. e.name .. " in no chip")
+		end
 	end
 	for name, chip in seen do
 		assert(WorkRules.entry(N.Staff, name), chip .. ": " .. name .. " is no roster entry")
