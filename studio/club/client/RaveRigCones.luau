@@ -2,14 +2,14 @@
 -- ECLIPSE's rave (README "ECLIPSE rave"; brief 18 items 39 to 42 and 51, brief 41 item 13): the cones on the bus, for
 -- RaveRig on each client: the moving heads' and the pars' levels and colours, the heads' aims, speed, cone opening and
 -- the beams' shaft, through ClubRig's rave hook (RaveBus; RaveRig is its only writer, through this module).
---   RaveRigCones.new(warnOnce, bus, venue?) -> Cones
+--   RaveRigCones.new(warnOnce, bus, venue?, place) -> Cones
 --                               -- the venue's bus (RaveBuses.of its id, which the rig session passes), and with the
 --                               -- venue's show session (venue: RaveRigVenue's handle, nil when the venue runs none) the
 --                               -- heads' renderer (RaveShow over the session's manifest and Kit view, its scenes the
 --                               -- session's; a failed build warned through warnOnce and left off). The session compiles
 --                               -- and steps the heads' show (VenueStep: once a frame); h.comfort is the handle's comfort
 --                               -- record; the renderer's analyses are the handle's (handle.tracks: a Play check's
---                               -- withheld track left out, RaveRigVenue)
+--                               -- withheld track left out, RaveRigVenue); its aims on the rig's place (SavedFrame)
 --   RaveRigCones.write(h, ctx, c, params, C, music, track, speed?)
 --                               -- this frame's cones on the bus, from ctx.state (below); the bus active. speed: the
 --                               -- music's PlaybackSpeed while the beat clock is in song time (nil on the onset clock)
@@ -55,6 +55,8 @@ local RaveHeadCues = require("./RaveHeadCues")
 local RaveRigState = require("./RaveRigState")
 local RaveRigVenue = require("./RaveRigVenue")
 local VenueStep = require("./VenueStep")
+local SavedFrame = require("./SavedFrame")
+local BuildingFrame = require("../DalbitShared/BuildingFrame")
 local Kit = require("../DalbitShared/Kit")
 local Players = game:GetService("Players")
 
@@ -81,12 +83,14 @@ export type Cones = {
 
 local RaveRigCones = {}
 
--- the heads' renderer over the venue session, or nil with one warning
+-- the heads' renderer over the venue session, its aim points carried onto the rig's place (SavedFrame), or nil with
+-- one warning
 local function startHeads(
 	venue: RaveRigVenue.Handle,
 	bus: ClubRave.Bus,
 	warnOnce: RigCache.Warn,
-	warnShow: ClubWarn.Warner
+	warnShow: ClubWarn.Warner,
+	place: SavedFrame.Place
 ): Show?
 	local built = RaveShow.new({
 		manifest = venue.manifest,
@@ -95,7 +99,7 @@ local function startHeads(
 		levels = function(n: number): (number?, boolean)
 			return bus.heads[n], bus.headWhite[n] == true
 		end,
-		point = Vector3.new,
+		point = SavedFrame.pointOf(place, Kit.Y0, BuildingFrame.isIdentity(place.frame), Vector3.new),
 		capShare = Kit.ClubLife.Rave.Cones.MomentSpeed,
 		cues = RaveShow.trackCues(Kit.ClubLife.Show.Cues, warnShow),
 		warn = warn,
@@ -111,9 +115,14 @@ local function startHeads(
 	return built.value
 end
 
-function RaveRigCones.new(warnOnce: RigCache.Warn, bus: ClubRave.Bus, venue: RaveRigVenue.Handle?): Cones
+function RaveRigCones.new(
+	warnOnce: RigCache.Warn,
+	bus: ClubRave.Bus,
+	venue: RaveRigVenue.Handle?,
+	place: SavedFrame.Place
+): Cones
 	local warnShow = ClubWarn.new("RaveShow", warn)
-	local show = if venue ~= nil then startHeads(venue, bus, warnOnce, warnShow) else nil
+	local show = if venue ~= nil then startHeads(venue, bus, warnOnce, warnShow, place) else nil
 	return {
 		bus = bus,
 		show = show,

@@ -77,6 +77,9 @@
 --     Normal level or under the staff's Off lease so the Off cue's darkness wins; all four nil with no frame, and off
 --     wherever the haze is (the cones handed back, the session released);
 --   - the blasts: ClubBlastsWire reads the session through VenueShows (its blastsSource).
+-- The rig's place: one VenueFrame place per session on the Building's frame (Kit.Building), the frame the Build sets
+-- the rig on, handed to the engine's lasers and the heads' aim points (RaveRigCones.new; the saved show data stays in
+-- construction terms, SavedFrame).
 -- State: each session's own, made at start and dropped at stop; the module holds none.
 -- Nothing it sets replicates. ModuleScript at ReplicatedStorage.DalbitClub.RigClub. Mirror of
 -- studio/club/client/RigClub.luau in the project folder.
@@ -140,8 +143,8 @@ local function plateDir(wx: number, wz: number): (number, number)
 	return x, y
 end
 
--- the laser engine's lasers while it draws the venue's (the header's), or nil
-local function engineOf(deps: Deps, parts: RigSession.Parts): EclipseLasers.Lasers?
+-- the laser engine's lasers while it draws the venue's (the header's), on the rig's place, or nil
+local function engineOf(deps: Deps, parts: RigSession.Parts, place: VenueFrame.Place): EclipseLasers.Lasers?
 	local venue, show = deps.venue, deps.show
 	local function say(reason: string)
 		deps.warn(MODULE .. " (" .. deps.venueId .. "): " .. reason)
@@ -177,7 +180,7 @@ local function engineOf(deps: Deps, parts: RigSession.Parts): EclipseLasers.Lase
 		values = values,
 		palette = RigStadiumSetup.paletteOf(),
 		roles = deps.bus.ROLE,
-		place = VenueFrame.place(BuildingFrame, Kit.Building),
+		place = place,
 		cues = cues,
 		warn = deps.warn,
 	})
@@ -205,12 +208,15 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 	local beat = RaveRigBeat.new()
 	local haze = RaveRigHaze.new()
 	local beams = LaserAims.new(deps.fallback)
+	-- the rig's place: the Building's frame (Kit.Building), which the Build sets the rig on; the engine's lasers and the
+	-- heads' aim points (RaveRigCones) take it
+	local place = VenueFrame.place(BuildingFrame, Kit.Building)
 	-- the laser engine draws the venue's lasers (ECLIPSE only, Kit's switch over its Rig; any other venue keeps today's
 	-- lasers), and its lasers when it can
 	local engineLive = deps.venueId == EclipseShowNames.Venue
 		and venue.Rig ~= nil
 		and LaserVenueInput.eclipseLive(venue.Rig, Kit.LaserRigNames)
-	local engine = if engineLive then engineOf(deps, parts) else nil
+	local engine = if engineLive then engineOf(deps, parts, place) else nil
 	-- the music, track and frame time the engine's lasers draw at when there is no session frame (nil: no music)
 	local engineMusic: AudioPlayer? = nil
 	local engineTrack: string? = nil
@@ -297,7 +303,7 @@ local function driveOf(deps: Deps, parts: RigSession.Parts, onAir: ClubMusic.OnA
 	}
 
 	-- the cones on the venue's bus, and the heads' show core with Show.Heads on (RaveRigCones builds it once, here)
-	local coneBus = RaveRigCones.new(warnOnce, bus, venueShow)
+	local coneBus = RaveRigCones.new(warnOnce, bus, venueShow, place)
 	-- whether any show family switch is on (read once): the staff's Off and Strobe then run as leases (RaveLevel)
 	local shows = ClubRave.showOn(venue.Show, ClubRave.SHOW_SWITCHES)
 
