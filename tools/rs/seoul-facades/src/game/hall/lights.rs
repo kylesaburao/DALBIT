@@ -1,0 +1,85 @@
+//! The hall's lights (`docs/detail-notes/66/hall-park.md` section 8): every light of the table is a `Kit.Light` kind
+//! ([`super::keys::LightKind`]) on the piece it sits on or in, its host, with no values of its own: its brightness,
+//! range, face and colour are Kit's, as the junction's Soffit rows are (`game::junction::lights`). The only kind new to
+//! the crate is [`LIFT_CAR_KIND`], the house lift cabs' light.
+//!
+//! A light's host is the one piece of its element that holds its place ([`host`], `frame::holds` within the coplanar
+//! tolerance): a Soffit on a cross beam's underside, an uplight on its block's top, a step light under a landing or on
+//! the pond's rim, a lantern's or bollard's light in its lamp, a cab's in its ceiling panel. A light takes its host's
+//! status (`status`): it is made when its host is, its `part` the host's index in its element's rows. A light whose
+//! element has no built row waits with them; one whose element is built but no piece, or two, holds it is an error
+//! ([`NO_HOST`]).
+
+use geom::Vec3;
+use seoul_core::rows::names::LIGHT_KIT;
+
+use super::frame::{holds, piece_local};
+use super::keys::LightKind;
+use super::status::{Status, status};
+use super::table::{HallTable, TableLight};
+use crate::game::GameLight;
+use crate::{FacadeError, Result};
+
+/// The lift cab's Kit.Light kind (`Kit.Light.LiftCar`, the house cabs' cool white).
+pub const LIFT_CAR_KIND: &str = "LiftCar";
+/// Why [`host`] fails: a light of a built element that no one piece holds.
+pub const NO_HOST: &str = "a hall light that no one piece of its element holds";
+/// The face a row gives: none, so `Kit.light` keeps the kind's own.
+const KIT_FACE: &str = "";
+/// A row's shadows: `Kit.light`'s default; a kit light's are Kit's (`SeoulRowsRead`'s lights read only its kind and
+/// face for `Kit.light`).
+const SHADOWS: bool = true;
+
+/// A light's host, as [`host`] finds it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Host {
+    /// The host piece's row in the table, built now.
+    Built(usize),
+    /// The host, or its element, waits ([`Status::NotYet`]).
+    NotYet,
+}
+
+/// The kind's light class, `kit:<kind>`.
+#[must_use]
+pub fn class(kind: LightKind) -> String {
+    format!("{LIGHT_KIT}{kind}")
+}
+
+/// A `kind` light on the row `part` of its element (an index into the element's rows), at `at` (plan space), on at
+/// build; its values are Kit's.
+#[must_use]
+pub fn kit_light(kind: LightKind, part: usize, at: Vec3) -> GameLight {
+    GameLight {
+        class: class(kind),
+        part,
+        face: KIT_FACE.to_owned(),
+        range: 0.0,
+        angle: 0.0,
+        brightness: 0.0,
+        colour: String::new(),
+        shadows: SHADOWS,
+        enabled: true,
+        at,
+    }
+}
+
+/// The host of `light` in `t`, its place held within `tol` (module doc).
+pub fn host(t: &HallTable, light: &TableLight, tol: f64) -> Result<Host> {
+    let [x, y, z] = light.at;
+    let at = Vec3::new(x, y, z);
+    let mut hosts = t
+        .pieces
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.key == light.key && holds(&piece_local(p), at, tol));
+    match (hosts.next(), hosts.next()) {
+        (Some((row, p)), None) => Ok(match status(p.class, p.key) {
+            Status::Built(_) => Host::Built(row),
+            Status::NotYet => Host::NotYet,
+        }),
+        (None, _) if t.pieces.iter().all(|p| p.key != light.key || status(p.class, p.key) == Status::NotYet) => {
+            Ok(Host::NotYet)
+        }
+        _ => Err(FacadeError::Junction(NO_HOST)),
+    }
+}
