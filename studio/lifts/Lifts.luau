@@ -20,6 +20,11 @@
 -- cars; no NPC tickets ride one. Each starts on its own lobbies (under Workspace, found at start): one with a lobby
 -- missing or bad data warns and stays off, and Moonlight's banks stay off (warned) when Workspace.Dalbit.Building or
 -- two of its lobbies are missing, without stopping the tower banks. The bank records and their start are LiftBanks'.
+-- The park lift (Kit.Lifts.Park; brief 66 items 21.2 and 21.33): a bank of one car between the two fixed cabs of the
+-- hall's tower, on stops of its own (ParkMain at 151, ParkCourt on J's court; never Kit.Lifts.Floors'), each with its
+-- own landing door, call panel and display, published to the clients as a bank group (Towers, Tower_Park and its stops'
+-- figures); no NPC tickets ride it. ParkLift reads the built lift (a missing one warns and the bank stays off) and
+-- starts it.
 --
 -- The contract (agreed with phase 6a):
 --   - floors are strings, the keys of Kit.Lifts.Floors: "151" is the main floor (the spawn floor), "150" the lower
@@ -263,6 +268,7 @@ local LiftConfig = require("./LiftConfig")
 local LiftDepart = require("./LiftDepart")
 local LiftLoop = require("./LiftLoop")
 local LiftState = require("./LiftState")
+local ParkLift = require("./ParkLift")
 
 local Plan = Kit.Plan
 local L = Kit.Lifts
@@ -296,7 +302,8 @@ function Lifts.start()
 		S.live[key] = true
 	end
 	local towers = LiftBanks.towers()
-	if not moon and #towers == 0 then
+	local park = ParkLift.read()
+	if not moon and #towers == 0 and park == nil then
 		warn("Lifts: no bank has its lobbies built: the lifts stay off")
 		return
 	end
@@ -322,6 +329,9 @@ function Lifts.start()
 	for _, run in towers do
 		table.insert(groups, { id = run.spec.name, floors = run.spec.floors, served = run.served })
 	end
+	if park ~= nil then
+		table.insert(groups, { id = park.spec.name, floors = park.spec.floors, served = park.served })
+	end
 	local states, remote, lamps = LiftConfig.make(floors, groups)
 	S.halls = lamps
 
@@ -345,6 +355,11 @@ function Lifts.start()
 		for _, car in bank.cars do
 			S.cars[car.name] = car
 		end
+	end
+	if park ~= nil then
+		local bank = ParkLift.start(park, folder, states, S.now)
+		table.insert(S.banks, bank)
+		S.cars[bank.cars[1].name] = bank.cars[1]
 	end
 	LiftBodies.exclude({ folder })
 	LiftBodies.holdBy(LiftBodies.Holder.Lift, {

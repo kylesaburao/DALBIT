@@ -10316,6 +10316,73 @@ for key, f in Kit.Lifts.Floors do
 		f.frame, f.level = Kit.FRAME.Site, f.z
 	end
 end
+-- The park lift (brief 66 items 21.2, 21.3 and 21.33; docs/detail-notes/66/hall-park-lift.md): a two-stop glass lift in
+-- the hall's tower, from the corridor's north end on 151 down to the park on J's court, a bank of its own on the lifts'
+-- runtime (ServerScriptService.DalbitLifts.ParkLift: its own dispatch, call panels and displays, no NPC tickets) with
+-- the house's stationary ride and teleport. gust-hall's hall build makes its shaft and a fixed cab at each stop, each
+-- piece the runtime reads a plain Part named from Names (read by that build and by the runtime), every name unique in
+-- the place: the landing leaves of both stops (Names.Door) and their seam strips (Names.Seam), each stop's cab floor
+-- (Stops[key].cabFloor), whose top face is the rider's floor (the cab is that floor's footprint up CabH; both cab
+-- floors share one footprint, the 151 cab straight over the park cab), and the fittings' markers: each stop's call
+-- panel's (Stops[key].call, on the landing side beside the door) and floor display's (Stops[key].display, on the
+-- landing side over the door), and the cab's operating panel's (Names.Panel, inside the 151 cab). A marker is a small
+-- part, its collision off, centred on the wall face its fitting mounts on, its front face (CFrame.LookVector) toward
+-- the person using it; the runtime hides it at server start (Transparency 1, CanQuery and CanTouch off) and reads its
+-- place along its wall and its facing; the fittings' heights are Kit's over the stop's cab floor top (CallPanel.z,
+-- Display.z0, CarPanel.z). The ride is a straight rise, so the car carries one operating panel, at Names.Panel in the
+-- cabs' corner between the 151 door (east) and the park door (north), by the door at both stops. Each leaf belongs to
+-- the stop whose cab floor is nearer. The runtime finds every piece by name once at server start, under the Building's
+-- root (Workspace.Dalbit.Building) when it is there, else under Workspace; a missing one warns and the bank stays off.
+-- Its stops never enter Floors (no passenger bank, NPC or teleport chip serves them): each has a key of its own, its
+-- landing on Frame at its cab floor's level, and the figure (label), names and counter number its displays and HUD
+-- show; MAIN shows 151 with Moonlight's names, COURT the user's "PARK / 공원" (21.33; the HUD shows English alone). The
+-- court's counter number is one step under 151's, so the ride is a near one (RideNear). The car is the house's seventh
+-- lift (hall-park.md), numbered after the passenger cars; its number stays out of Numbers, so the house's displays and
+-- LEDs keep their sizes.
+do
+	local main = Kit.Lifts.Floors[Kit.Lifts.MAIN]
+	local names = {
+		Door = "ParkLiftDoor",
+		Seam = "ParkLiftSeam",
+		CabFloor151 = "ParkCabFloor151",
+		CabFloorPark = "ParkCabFloorPark",
+		Call151 = "ParkCall151",
+		CallPark = "ParkCallPark",
+		Panel = "ParkPanel",
+		Display151 = "ParkDisplay151",
+		DisplayPark = "ParkDisplayPark",
+	}
+	local park = {
+		Bank = "Park", -- its bank's name (the car state's Bank, the hall lamps' prefix)
+		CarName = "ParkCar", -- its car's model and state name
+		Number = tostring(#Kit.Lifts.Banks * Plan.LIFTS_PER_BANK + 1), -- its car number
+		MAIN = "ParkMain", -- the 151 stop's key: the car's home
+		COURT = "ParkCourt", -- the park stop's key
+		Frame = Kit.FRAME.Building, -- the frame both stops stand on
+		CabH = 9.5, -- studs from a cab's floor to its ceiling (the accepted table's K.CAB_H): the riding volume
+		Names = names,
+		Stops = {},
+	}
+	park.Stops[park.MAIN] = {
+		label = Kit.Lifts.MAIN,
+		ko = main.ko,
+		en = main.en,
+		n = main.n,
+		cabFloor = names.CabFloor151,
+		call = names.Call151,
+		display = names.Display151,
+	}
+	park.Stops[park.COURT] = {
+		label = "PARK",
+		ko = "공원",
+		en = "",
+		n = main.n - Kit.Lifts.NearFloors,
+		cabFloor = names.CabFloorPark,
+		call = names.CallPark,
+		display = names.DisplayPark,
+	}
+	Kit.Lifts.Park = park
+end
 -- The staff teleport's landing (the sky panel's TELEPORT chips and /tp; ServerScriptService.DalbitSky.Sky): one plan
 -- point for every floor, as the lobbies stack over one another (Lifts.start serves every floor through the same
 -- doors). The west bank's door line is the lobby's west face (Lifts.doors); the spot stands FrontStep into the lobby
