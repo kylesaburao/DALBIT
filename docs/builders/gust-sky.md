@@ -80,45 +80,64 @@ suitable for orchestrator"; `.claude/agents/builder.md`). Implementers and build
   `Snapshot.luau` before the move's turn; a lone `Build.zone`, props or sizzle rerun is not set on the frame; the
   identity early return assumes the frame's y0 equals Kit.Y0; the WorldPivot carry is tested only on the mock.
 
-## State (2026-11-13, the fourth Opus gust-sky; read this first)
+## Handover state (2026-11-13, the fourth Opus gust-sky, replaced at about 400k tokens; read this first)
 
-Worktrees, all under `/Users/kyle/Documents/MOONLIGHT/`: `-gust-sky-docs` (docs landings); the rest landed and safe to
-remove (`-gust-sky-f6` on `gust-sky-f6c`, `-gust-sky-f6d`, `-gust-sky-stalls`, `-gust-sky-parklift`, `-gust-sky-spawn`,
-`-gust-sky-readme`). Remote `gust-sky-f6b` stays at eea2d5d60 (superseded by the landed `gust-sky-f6c`).
+Worktrees, all under `/Users/kyle/Documents/MOONLIGHT/`: `-gust-sky-docs` (docs landings), `-gust-sky-f6e` (branch
+`gust-sky-f6e`, F6e, in the director's landing queue); the rest landed and safe to remove (`-gust-sky-f6` on
+`gust-sky-f6c`, `-gust-sky-f6d`, `-gust-sky-stalls`, `-gust-sky-parklift`, `-gust-sky-spawn`, `-gust-sky-readme`).
 
 **Live on main (code reaches MOONLIGHT through Rojo):**
-- Stalls 4cd8a6078: NpcSteer split out of NpcWalk (917 to 809 lines); an idle body counts as still (NpcSense.isStill);
-  a still body is passed from where it stands, keep-right else the other side, else brush or stop; staff leaving a
-  row step out first. MOONLIGHT's read-only Play: 0 Stuck lines at the pass row, the 151 lounge and UMBRA's aisle.
-- Kitchen stands 47cc83f37: a visit bodyguard never stands on a table top (StandSearch.onLevel; Kwame at the lower NW
-  room's table); a post steps out of its row only when its line holds other stands (PostSlots.sharesLine).
-- F6 updraft: eb6e500dc (the whole-court catch inside J, Kit.Updraft.Court from blocks.rs with the drift test
-  `tools/rs/seoul-facades/tests/gust_court_kit.rs`; no throw on a broken carry, UpdraftRules.release; the server's
-  rowAt) and 093e0867d (brief 66 21.34, "Catch falls only": on the court Net and Direct catch only an airborne body
-  whose feet last stood at or above fz, the midpoint of the steps' top and Plan.Z_LOWER; UpdraftFall). Band and the
-  portal ends unchanged. MOONLIGHT's Play passed F6b's seven cases before 21.34.
-- The park lift runtime ef2643f26 (21.2, 21.3, 21.33): DalbitLifts bank `ParkCar` "7", stops ParkMain (151) and
-  ParkCourt ("PARK 공원", HUD "PARK"), a near teleport ride between gust-hall's two fixed cabs; names in
+- NPC walks: stalls 4cd8a6078 (NpcSteer split out of NpcWalk; an idle body counts as still, NpcSense.isStill; a still
+  body is passed from where it stands, keep-right else the other side, else brush or stop; staff step out of a shared
+  row first); kitchen stands 47cc83f37 (a visit bodyguard never stands on a table top, StandSearch.onLevel; a post
+  steps out only when its line holds other stands, PostSlots.sharesLine); serve points a40266e4e (ServeSpot: servers
+  stand ServeGap past the chair's back, else the Seat-face stand where the first has no room; the lower NW room's SE
+  stand 2.14 to 2.50 clear, the likely NoPath on 150). MOONLIGHT's Play: 0 Stuck lines at the pass row, the 151
+  lounge and UMBRA's aisle. Amara's NoPath closed as not reproducible.
+- The park lift runtime ef2643f26 (brief 66 21.2, 21.3, 21.33): DalbitLifts bank `ParkCar` "7", stops ParkMain (151)
+  and ParkCourt ("PARK 공원", HUD "PARK"), a near teleport ride between gust-hall's two fixed cabs; names in
   Kit.Lifts.Park.Names (leaves ParkLiftDoor/ParkLiftSeam shared, matched to the nearer stop; ParkCabFloor151/Park;
-  markers ParkCall151/Park, ParkPanel in the 151 cab's NE corner, ParkDisplay151/Park, hidden by the runtime at
-  start). Silent off while no park part exists; warns on a partial or doubled set. Hum and LiftHall zone kept.
+  markers ParkCall151/Park, ParkPanel in the 151 cab's NE corner, ParkDisplay151/Park; the runtime sets each marker
+  Transparency 1, CanQuery and CanTouch false). Silent off while no park part exists; warns on a partial or doubled
+  set. Hum and LiftHall zone kept (the director).
 - The spawn turn (21.36), MOONLIGHT live: LobbySpawn in the 151 lobby is the only spawn; GroundHall builds none;
-  Kit.Arrival governs only the G hall. Sums c8fa48172 (Building 58,559 lines; GroundHall 430).
+  Kit.Arrival governs only the G hall. Sums c8fa48172. GroundHall always takes the whole-root swap (build.md).
 - README §1 and §2 on GUST's frame, the part cap pointing at rules.md (11c814224, bc2b8395c).
-- Amara's NoPath: closed as not reproducible on main (no approach main makes is (235.3, 74.8)).
+
+**F6e, brief 66 21.37 (the user: "just disable the safety lift inside gust skyfloor entirely. Keep it so a player cannot
+jump off gust tower"), in the director's landing queue:** `gust-sky-f6e` 666e5c4c2 (the ring) and 0d9c9463d (the
+removal and wire-in), rebased on turn B; 217 suites, cargo gust_ring_kit and the gate passed before the rebase; folder
+check empty; land.sh stops for the director (deletes and adds in three folders: the Source-size check). It replaces
+F6b/F6d's court catch (eb6e500dc, 093e0867d): no updraft catch anywhere inside J (the portal bands and net, the court,
+UpdraftFall, the steps' spares, pieces, catchTop all removed, with gust_court_kit.rs); one catch at GUST's outer edge,
+the ring band's rail (nothing else stops a running jump: the rail is 5 over the eave at face middles, about 2.85 at the
+chamfers; default JumpHeight 7.2). Kit.Updraft.Ring: 8 entries (4 faces, 4 chamfers), 60 straight runs, vertices
+{x, y, top, floor} pinned to build_gust by `tools/rs/seoul-facades/tests/gust_ring_kit.rs`, each entry with a Spared
+list (brief 68's bay spares its opening there); UpdraftEdge (unit-direction edges; a run catches only within its
+sector from GUST's axis, Ring.Hub), UpdraftRing (Kit to edges); floors slope along each run; ceil Plan.Z_DECK_TOP.
+SKY GATE's park edges (turn B, OwnerPark) converted to unit-direction edges with identical carries. Its live check
+rides in gust-hall's hall turn Play.
+
+**Brief 68 (the sky car, sky-car's), gust-sky's OKs** (docs/detail-notes/68/proposals.md):
+- (a) N host desks: OK. sky-car's `sky-car-68-desks` 24997afaa reviewed OK with five small changes sent to the director:
+  deterministic pick and a warning on duplicate desk keys (HostDesks.luau:137-150) and on non-Attachment sites; a
+  warning on unknown desk keys (HostDesk.luau:418, :451); one "NoPlayer" constant, assign's literals to the names
+  table, HostDesk.luau to --!strict; two comment nits; tests for both warnings. VIP and the picker stay house-wide
+  (README §14 to say so; the HOST panel shows no desk). No constructor reads Kit.Party.Desks.
+- (b) NPC Life: OK with changes: the car branch in a new `LifeSkyCar.luau` seam called by LifeArrive/LifeLeave; a trip
+  not Landed within an existing Kit timeout falls back to the lift path; the staff sites are SKY GATE park sites.
+- (c) Updraft: OK with changes: tests in a new `studio/player/tests/updraft_skycar.luau`; stand boxes read once at
+  server start, faces as unit-direction edges; each stand box joins the Spared list of every ring entry it overlaps;
+  the rider exemption pure in UpdraftRules, checked on client and server.
 
 **Open, in order:**
-1. The next read-only MOONLIGHT Play: F6d's cases (a fall from the main floor's edge caught, a bench and a walk on the
-   court not, the server sees Freefall and announces; else it warns once) and a probe of the servers' NoPath to
-   (27.4, 171) on 150 (the SE seat's serve point at the lower NW room's table; open floor in plan): ComputeAsync from
-   (52, 167) at radius 2 and 1.5, NpcWalk.clear there, and whether a guard stood at (26.8, 173).
+1. F6e's landing (the director) and its check in the hall turn's Play: no catch inside J; a jump over the ring rail
+   at a face, a face end and a chamfer set down on the ring.
 2. The park lift goes live with gust-hall's hall turn; check in that Play: the leaves slide in the shaft glass, the
    displays and the HUD chip.
 3. The updraft's kind attribute is never cleared between gusts (logs only).
-4. Next pass: the drift test imports b6's `J_BLOCK_SIZE` once b6's 51908bf0a (`b6-67-jsize`) lands; splits of
-   `UpdraftRules.luau` (888 lines) and `player/tests/updraft.luau` (over 1,000).
-5. docs/ops/build.md (the director's): GroundHall always takes the whole-root swap (its graft refuses: the section is
-   the unit).
+4. Next pass: `UpdraftRules.luau` and `player/tests/updraft.luau` over the split rule; b6's `J_BLOCK_SIZE`
+   (51908bf0a) is moot once gust_court_kit.rs is gone.
 
 ## Handover state (2026-11-13, the third Opus gust-sky, replaced at about 400k tokens)
 
