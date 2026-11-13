@@ -100,8 +100,9 @@ local f = Build.zone(workspace.Dalbit.Building_Kit, "Main", "Kitchen")
 return S.rows(f, false)
 ```
 
-To rebuild one zone later, destroy its folder (props included) and run
-`Build.zone` and, where it has props, `Build.props`.
+A change to the live Building goes in as a chunk graft of a full kit (below), never a
+section or zone rebuilt in place: on the move's turned frame a section built alone lands
+unturned (skygate-sky's turn A writer, 2026-11-13).
 
 **Rebuilding the Sound system alone** (`Build.system(root, "Sound")`) leaves
 MusicRooms without UMBRA's bookcase door (the UMBRA zone adds it) and
