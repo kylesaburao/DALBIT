@@ -133,8 +133,16 @@ their worktrees `k-bbq-roblox-b6-*` can go at the close-out). `b6-64-d1a` 346ae3
 - The facts fix (the hall as a grade part) landed at 88ca3990d.
 - **Deferred (the user: wind down outside the priority):**
   - skygate-sky's four brief 67 asks (TabletPlace hook, glow model M with the Scripts row SkyGlow, the
-    SkyGateParkPlan page writer to skygate-sky's struct, SKY GATE's SKY GARDEN stop role): WIP on `b6-67-park`
-    (worktree k-bbq-roblox-b6-facts);
+    SkyGateParkPlan page writer to skygate-sky's struct, SKY GATE's SKY GARDEN stop role): `b6-67-park` (worktree k-bbq-roblox-b6-facts) has no code yet.
+    - Agreed with skygate-sky: module `page::park_plan` writes studio/context/SkyGateParkPlan.luau, page keys in order
+      FRAME, GUARD, DECK, POOL, STONES, PAVILION, JEONGJA_ROUTE, EDGES, BOX, POST, PICKUP, HUM, SPILL. Values are
+      park-local with z from the 1701 datum, plain numbers on the 3-decimal lattice, filled by
+      `skygate_sky::park_plan(inputs) -> Result<ParkPlan>`.
+    - Round-trip the page by re-rendering. The page joins `towers`' file list only behind the off switch (`PARK_RUNTIME`).
+    - The glow model M is a container-level element. b5's Scripts row (`ElementWriter::script(model, SCRIPTS_SKY_GLOW)`,
+      on b5r-67-scripts) sets its Kit.SkyArt attributes, so the crate writes none. It dims every GardenLights-kind light
+      in SKY GATE's container.
+    - The TabletPlace waits on b7's TeaTable and TeaCushion1-4.
   - gust-lobby's piece-batch reviews (its package lands in a later turn; FitoutInputs fa4624f84 approved).
 
 **Item 30 live (2026-11-12):** main a8927c925 (the squash of b5r-64-tp2 as b6-64-turn30) is live in MOONLIGHT for
