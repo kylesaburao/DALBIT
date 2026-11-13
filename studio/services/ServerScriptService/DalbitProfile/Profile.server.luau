@@ -82,7 +82,12 @@ local Kit = require(build:WaitForChild(P.Kit))
 local Catalogue = require(build:WaitForChild(P.Catalogue))
 local context = ServerStorage:WaitForChild(P.Context)
 local ContextPlan = require(context:WaitForChild(NAME.ContextPlan))
-local SkyGardenPlan = require(context:WaitForChild(P.SkyGardenPlan))
+-- SKY GATE's park page (the SkyGarden area's box on the park's frame), when the context holds one
+local parkPage = context:FindFirstChild(P.SkyGateParkPlan)
+local SkyGatePark = if parkPage ~= nil and parkPage:IsA("ModuleScript") then require(parkPage) else nil
+if SkyGatePark == nil then
+	warn("DalbitProfile: no " .. P.SkyGateParkPlan .. " in " .. P.Context .. ", so the SkyGarden area has no box")
+end
 local SeoulShowPlan = require(ReplicatedStorage:WaitForChild(P.Shared):WaitForChild(Kit.ShowVenues.hanmadang.Plan))
 local K = Kit.Profile
 local C = K.Client
@@ -128,7 +133,8 @@ local stars = Kit.Celeb and Kit.Celeb.Stars or nil
 local storeRules = StoreRules.new(Kit.Store)
 local R = ProfileRules.new(K, Catalogue, stars, Kit.Store.VipPass, Kit.Store)
 
--- the area boxes: the Building's as plate boxes on the building frame, the site's on Kit.world (ProfileAreas)
+-- the area boxes: the Building's on the building frame, the park's on its own frame, the site's on Kit.world
+-- (ProfileAreas)
 local clubMin, clubMax = Kit.clubPlate()
 local umbraMin, umbraMax = Kit.umbraPlate()
 local boxes = ProfileAreas.boxes({
@@ -138,8 +144,8 @@ local boxes = ProfileAreas.boxes({
 	umbra = { min = umbraMin, max = umbraMax },
 	Plan = Kit.Plan,
 	ContextPlan = ContextPlan,
-	SkyGardenPlan = SkyGardenPlan,
 	SeoulShowPlan = SeoulShowPlan,
+	park = SkyGatePark,
 })
 
 -- ---------------------------------------------------------------- the published values and the remotes
@@ -832,7 +838,6 @@ ProfileAreaRun.start({
 	K = K,
 	states = states,
 	boxes = boxes,
-	frame = Kit.Building,
 	Areas = ProfileAreas,
 	Rules = ProfileRules,
 	R = R,
