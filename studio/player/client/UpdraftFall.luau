@@ -8,8 +8,9 @@
 -- states AIRBORNE names (Jumping and Freefall: it has left whatever held it up); in any other it stands on something
 -- (a floor, a seat, a ladder), and each step it is fed records its feet there. So a jump's level is the floor it
 -- left, never its peak, and a body that has never stood since its record began has no level.
--- A court (UpdraftRules.Court) takes a body only in a fall that began at or above its level (UpdraftFall.takes), and
--- the server counts a body on a court whose feet last stood at or above it as seen there (UpdraftFall.from).
+-- A court (UpdraftRules.Court) takes a body only in a fall that began at or above its level (its fz, midway between
+-- the steps' top tier and the house's lowest floor; UpdraftFall.takes), and the server counts a body on a court whose
+-- feet last stood at or above it as seen there (UpdraftFall.from).
 -- The caller keeps one record per body and refills it, so a frame allocates nothing.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.UpdraftFall. Mirror of studio/player/client/UpdraftFall.luau in the
 -- project folder.

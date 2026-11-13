@@ -858,7 +858,7 @@ test(
 )
 
 -- Catches the steps or the slab past them read as a fall onto the court: a body standing there has its feet under
--- Plan.Z_LOWER (UpdraftFall's level), so it is neither caught nor seen out; and the steps' boxes lost: in a fall from
+-- the court's level (its fz, UpdraftFall), so it is neither caught nor seen out; and the steps' boxes lost: in a fall from
 -- the main floor a body over a tier is still spared, one over the slab past them caught as without the walls
 -- (studio/player/tests/updraft_court.luau has the court's falls).
 test("on every tier of the steps and the slab past them, standing or seated: never caught, never seen out", function()
