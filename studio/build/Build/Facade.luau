@@ -1,6 +1,7 @@
 --!strict
 -- Facade constructors: facade bays (glass, sill, head, mullions, kinetic fins), glass
--- lines with sliding openings and parked panels, and the portal's open-end balustrade.
+-- lines with sliding openings and parked panels, and the portal's open ends (a balustrade, or with a gate the opening
+-- onto gust-hall's bridge).
 -- A line runs along plan axis "x" or "y" at the fixed other coordinate c. Positions on
 -- it are "along" values; offsets across it are in the plan's positive direction of the
 -- other axis.
@@ -460,11 +461,53 @@ function Facade.parkedPanels(line: GlassLine, o: { number }, opts: PanelOpts): {
 	return out
 end
 
+-- The opening of a portal end at plate edge y = edgeY (inward as Facade.portalEnd), the interior glass line at x0 and
+-- the floor zFloor, its pieces Kit.Room's corridor-end values (answer 21.19; design section 13): the balustrade from
+-- the interior glass line's face to the west gate post's (Kit.run, abutting both); the two gate posts (Kit.Room.Post);
+-- from each post a guard on gust-hall's guard line (Kit.Room.Guard.Lines), a clear pane under a steel rail, out to
+-- Kit.Room.Deck.Out beyond the plate edge; and across the gate's span the deck piece, steel frame and oak boards
+-- (Kit.Room.Deck), out to the same line.
+local function gateEnd(
+	m: Instance,
+	gate: { number },
+	x0: number,
+	edgeY: number,
+	inward: number,
+	zSlab: number,
+	zFloor: number
+)
+	local R = Kit.Room
+	local F, N, post, guard, deck = R.Finish, R.EndParts, R.Post, R.Guard, R.Deck
+	local function y(d: number): number
+		return edgeY + inward * d
+	end
+	local yb = y(Plan.BALUSTRADE_INSET)
+	local plan: RunOpts = {
+		start = { abut = D.GLASS_T, across = { 0, 1, 0 } },
+		finish = { abut = D.MULLION_D, across = { 0, 1, 0 } },
+	}
+	for _, r in Facade.balustradeRuns({ { x0, yb }, { guard.Lines[1], yb } }, zSlab, zFloor + Plan.BALUSTRADE_H, plan) do
+		Kit.run(m, "Balustrade" .. r.name, r.points, r.section, r.finish, r.opts)
+	end
+	local zp = post.Z
+	Kit.box(m, N.Post, post.West[1], y(post.WestIn[1]), zp[1], post.West[2], y(post.WestIn[2]), zp[2], F.Steel)
+	Kit.box(m, N.Post, post.East[1], y(post.EastIn[1]), zp[1], post.East[2], y(post.EastIn[2]), zp[2], F.Steel)
+	local out = y(-deck.Out)
+	for i, from in { post.WestIn[1], post.EastIn[1] } do
+		local c, pt, rw = guard.Lines[i], guard.PaneT / 2, guard.RailW / 2
+		Kit.box(m, N.Pane, c - pt, y(from), guard.PaneZ[1], c + pt, out, guard.PaneZ[2], guard.Pane)
+		Kit.box(m, N.Rail, c - rw, y(from), guard.RailZ[1], c + rw, out, guard.RailZ[2], F.Steel)
+	end
+	Kit.box(m, N.Frame, gate[1], edgeY, deck.Frame[1], gate[2], out, deck.Frame[2], F.Steel)
+	Kit.box(m, N.Boards, gate[1], edgeY, deck.Boards[1], gate[2], out, deck.Boards[2], F.Oak)
+end
+
 -- Open end of the portal at plate edge y = edgeY, between the glass lines x0 and x1;
 -- inward = +1 at the south end, -1 at the north end. A glass balustrade on a shoe
 -- stands BALUSTRADE_INSET in from the edge, its glass up to BALUSTRADE_H over the floor
--- zFloor. Nothing stands over it: the updraft (Kit.Updraft, README section 32) carries a
--- player who jumps it back inside.
+-- zFloor. Without a gate it runs from glass line to glass line and nothing stands over it: the updraft (Kit.Updraft,
+-- README section 32) carries a player who jumps it back inside. With gate, the opening's span {x0, x1} (Kit.Room.Gate,
+-- which Kit.Room's posts and guards are derived on; Systems.Portal), the end opens onto gust-hall's bridge (gateEnd).
 function Facade.portalEnd(
 	folder: Instance,
 	name: string,
@@ -473,9 +516,14 @@ function Facade.portalEnd(
 	edgeY: number,
 	inward: number,
 	zSlab: number,
-	zFloor: number
+	zFloor: number,
+	gate: { number }?
 )
 	local m, flush = Kit.chunk(name)
+	if gate ~= nil then
+		gateEnd(m, gate, x0, edgeY, inward, zSlab, zFloor)
+		return Kit.structural(flush(folder))
+	end
 	local y = edgeY + inward * Plan.BALUSTRADE_INSET
 	local g = D.GLASS_T / 2
 	Kit.box(m, "BalustradeShoe", x0 + g, y - D.SHOE_D / 2, zSlab, x1 - g, y + D.SHOE_D / 2, zSlab + D.SHOE_H, P.Fin)
