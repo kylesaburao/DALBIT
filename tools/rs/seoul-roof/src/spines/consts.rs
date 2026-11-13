@@ -15,8 +15,6 @@ use crate::error::RoofError;
 pub const SPINES_PY: &str = "studio/context/seoul_roof_spines.py";
 /// The roof's facade, which owns the curves.
 pub const ROOF_PY: &str = "studio/context/seoul_roof.py";
-/// The roof's dimensions.
-pub const DIMS_PY: &str = "studio/context/seoul_roof_dims.py";
 
 /// `SPINE_SAMPLES` (`seoul_roof.py:143`): intervals of a spine's curve from the roof's edge to the stage's centre.
 pub const SPINE_SAMPLES: usize = 32;
@@ -24,9 +22,6 @@ pub const SPINE_SAMPLES: usize = 32;
 pub const SPINE_OVER_S: f64 = 0.005;
 /// `SPINE_UNDER_AT` (`seoul_roof.py:146`): the shares along a chord the drop under S measures at.
 pub const SPINE_UNDER_AT: [f64; 5] = [0.0, 0.25, 0.5, 0.75, 1.0];
-/// `FIT_TOL` (`seoul_roof_dims.py:111`): the end plate's thickness along the spine, and the bisection's step the
-/// Python cut stops at.
-pub const FIT_TOL: f64 = 1e-3;
 
 /// `PANEL_PITCH` (`seoul_roof_spines.py:96`): a record interval is cut into bays at most this long (plan).
 pub const PANEL_PITCH: f64 = 9.0;
@@ -83,7 +78,6 @@ pub const EPS: f64 = 1e-9;
 pub const DATUMS: &[PyDatum] = &[
     datum("SPINE_SAMPLES", ROOF_PY, 143, None, PyValue::Int(32)),
     datum("SPINE_OVER_S", ROOF_PY, 144, None, PyValue::Float(SPINE_OVER_S)),
-    datum("FIT_TOL", DIMS_PY, 111, None, PyValue::Float(FIT_TOL)),
     datum("PANEL_PITCH", SPINES_PY, 96, None, PyValue::Float(PANEL_PITCH)),
     datum("MIN_BAY", SPINES_PY, 97, None, PyValue::Float(MIN_BAY)),
     datum("JOINT_W", SPINES_PY, 98, None, PyValue::Float(JOINT_W)),

@@ -1,6 +1,6 @@
 //! [`RoofDims`]: the Roof's named values (`studio/context/seoul_roof_dims.py`), each under its Python name with the
 //! line it is assigned on ([`RoofDims::DATUMS`]). Left out: `SHOE_MARGIN` (one owner, the seat's line; the seat
-//! constants), `FIT_TOL` (the tolerance table's row) and the `ACCEPT_*` figures with `Accepted` and `accepted`
+//! constants) and the `ACCEPT_*` figures with `Accepted` and `accepted`
 //! (the Rust Roof replaces them with rules, `docs/detail-notes/62/rust-roof.md` section 6).
 
 use crate::consts::source::{PyDatum, PyValue};
@@ -163,6 +163,8 @@ impl RoofDims {
     pub const FIXTURE_CLEAR: f64 = 10.0;
     /// Heights sampled through the roof's band at the towers' faces (`:110`).
     pub const TOWER_SAMPLES: u32 = 9;
+    /// The most a fit stands off its target, studs (`:111`).
+    pub const FIT_TOL: f64 = 1e-3;
     /// A member's envelope box spans at most this much of its length (`:114`).
     pub const ENVELOPE_SEG: f64 = 24.0;
     /// The shell's envelope tiles' side (`:115`).
@@ -255,6 +257,7 @@ impl RoofDims {
         float("RING_CLEAR", 108, Self::RING_CLEAR),
         float("FIXTURE_CLEAR", 109, Self::FIXTURE_CLEAR),
         int("TOWER_SAMPLES", 110, Self::TOWER_SAMPLES),
+        float("FIT_TOL", 111, Self::FIT_TOL),
         float("ENVELOPE_SEG", 114, Self::ENVELOPE_SEG),
         float("SHELL_TILE", 115, Self::SHELL_TILE),
         float("SHELL_TILE_MIN", 116, Self::SHELL_TILE_MIN),

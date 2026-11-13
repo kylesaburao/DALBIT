@@ -2,10 +2,11 @@
 //! shape and its (centre, size, angles); [`box_solid`] and [`wedge_solid`] find the angles the rows' transform needs;
 //! [`piece_solids`] writes a plumb-cut piece as a box and up to two wedges filling its plumb ends.
 
-use geom::pymath::{degrees, dist};
+use geom::pymath::dist;
 use geom::{Vec2, Vec3};
 use seoul_core::rows::Shape;
 
+use crate::edges::vecs;
 use crate::spines::consts::EPS;
 use crate::spines::layout::Spine;
 use crate::spines::pieces::Piece;
@@ -48,14 +49,14 @@ fn world(p: Vec3) -> Vec3 {
     Vec3::new(p.x, p.z, -p.y)
 }
 
+/// A world vector as the plan vector whose [`world`] it is.
+fn plan(w: Vec3) -> Vec3 {
+    Vec3::new(w.x, -w.z, w.y)
+}
+
 /// The (yaw, pitch, roll) in degrees whose local X and Y are the world unit vectors `xw` and `yw` (`_angles`).
 fn angles(xw: Vec3, yw: Vec3) -> [f64; 3] {
-    let pitch = xw.y.clamp(-1.0, 1.0).asin();
-    let yaw = (-xw.z).atan2(xw.x);
-    let (cy, sy, cp, sp) = (yaw.cos(), yaw.sin(), pitch.cos(), pitch.sin());
-    let a = Vec3::new(yw.x * cy - yw.z * sy, yw.y, yw.x * sy + yw.z * cy);
-    let b = Vec3::new(a.x * cp + a.y * sp, -a.x * sp + a.y * cp, a.z);
-    [degrees(yaw), degrees(pitch), degrees(b.z.atan2(b.y))]
+    vecs::angles(plan(xw), plan(yw))
 }
 
 /// A box centred on `c`, `sx` along the plan vector `axis`, `sz` along `up`, `sy` across (`box_solid`).
@@ -173,4 +174,54 @@ pub fn piece_solids(sp: &Spine, pc: &Piece, coplanar_tol: f64) -> Vec<PartSolid>
     let (v, thick) = ((pc.v0 + pc.v1) / 2.0, pc.v1 - pc.v0);
     out.extend(tris.into_iter().filter_map(|t| tri(sp, v, thick, t, coplanar_tol)));
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use geom::pymath::degrees;
+
+    /// The world-vector formula the spines' own angles once spelled out, operation for operation: the shared
+    /// [`vecs::angles`] must give its bits.
+    fn from_world(xw: Vec3, yw: Vec3) -> [f64; 3] {
+        let pitch = xw.y.clamp(-1.0, 1.0).asin();
+        let yaw = (-xw.z).atan2(xw.x);
+        let (cy, sy, cp, sp) = (yaw.cos(), yaw.sin(), pitch.cos(), pitch.sin());
+        let a = Vec3::new(yw.x * cy - yw.z * sy, yw.y, yw.x * sy + yw.z * cy);
+        let b = Vec3::new(a.x * cp + a.y * sp, -a.x * sp + a.y * cp, a.z);
+        [degrees(yaw), degrees(pitch), degrees(b.z.atan2(b.y))]
+    }
+
+    fn same_bits(a: [f64; 3], b: [f64; 3]) -> bool {
+        a.iter().zip(&b).all(|(p, q)| p.to_bits() == q.to_bits())
+    }
+
+    #[test]
+    fn the_shared_angles_match_the_world_formula_bit_for_bit() {
+        let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut next = move || {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            // The top 53 bits as a share of 1, mapped to [-1, 1).
+            #[allow(clippy::cast_precision_loss)]
+            let share = (state >> 11) as f64 / (1_u64 << 53) as f64;
+            share * 2.0 - 1.0
+        };
+        let mut cases = vec![
+            (Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0)),
+            (Vec3::new(0.0, 0.0, 1.0), Vec3::new(0.0, 1.0, 0.0)),
+            (Vec3::new(0.0, 1.0, 0.0), Vec3::new(1.0, 0.0, 0.0)),
+            (Vec3::new(0.0, -1.0, 0.0), Vec3::new(0.0, 0.0, -1.0)),
+            (Vec3::new(-1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0)),
+        ];
+        for _ in 0..2000 {
+            let x = unit3(Vec3::new(next(), next(), next()));
+            let y = unit3(cross3(cross3(x, Vec3::new(next(), next(), next())), x));
+            cases.push((x, y));
+        }
+        for (xw, yw) in cases {
+            assert!(same_bits(angles(xw, yw), from_world(xw, yw)), "{xw:?} {yw:?}");
+        }
+    }
 }

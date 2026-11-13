@@ -7,9 +7,9 @@ mod support;
 
 use pysource::{PySource, numbers};
 use seoul_core::consts::PyValue;
+use seoul_roof::names::keepout::MEMBER_DEPTH;
 use seoul_roof::spines::consts::{DATUMS, ROOF_PY, SPINE_UNDER_AT};
 use seoul_roof::spines::crown::{LENGTH_EPS, PARALLEL_EPS, WEDGE_PITCH_DEG};
-use seoul_roof::spines::write::MEMBER_DEPTH;
 
 #[test]
 fn every_spine_datum_matches_its_python() {

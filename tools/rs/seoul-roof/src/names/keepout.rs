@@ -2,10 +2,13 @@
 //! kinds that reserve it, the named clearance its solid is grown by (a pointer to the value's one home, never a copy)
 //! and the consumers that must clear it. A consumer's own setback is a constant of the consumer, applied in its rule.
 
-use keepout::KeepOutClass;
+use graph::NodeId;
+use keepout::{Clearance, KeepOut, KeepOutClass};
+use seoul_core::ElementRows;
 
 use crate::error::RoofError;
 use crate::names::kinds;
+use crate::peers::rows::solid_of;
 
 /// The members' real solids ([`STRUCTURE`]) and the Towers' shoes ([`SHOE`]) are cross-section classes, named in
 /// `seoul_core::keepouts`.
@@ -137,4 +140,23 @@ pub fn row(name: &str) -> Option<&'static KeepOutRow> {
 pub fn class(name: &str) -> Result<KeepOutClass, RoofError> {
     let r = row(name).ok_or_else(|| RoofError::Name(format!("no keep-out class {name:?}")))?;
     Ok(KeepOutClass::new(r.class)?)
+}
+
+/// The `structure` keep-outs of `rows` as written, one a part, owned by `owner` (the members' real solids, grown by
+/// [`MEMBER_DEPTH`]).
+pub fn structure_keep_outs(owner: &NodeId, rows: &ElementRows) -> Result<Vec<KeepOut>, RoofError> {
+    let class = class(STRUCTURE)?;
+    let row = row(STRUCTURE).ok_or_else(|| RoofError::Name(format!("no keep-out class {STRUCTURE:?}")))?;
+    let clearance = Clearance::new(row.clearance, MEMBER_DEPTH)?;
+    rows.parts
+        .iter()
+        .map(|p| {
+            Ok(KeepOut::inflated(
+                owner.clone(),
+                class.clone(),
+                &solid_of(p)?,
+                clearance.clone(),
+            )?)
+        })
+        .collect()
 }

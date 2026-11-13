@@ -1,20 +1,17 @@
 //! A polygon offset by a gap, exactly, with each convex corner's arc written as circumscribed chords (design decision
 //! 2): the region a tower edge keeps out of (an outline offset by SLOT_W, a member's keep-off by BEAM_GAP). Its
 //! boundary is every side moved out by the gap and, at each convex corner, the chords tangent to the gap's circle
-//! round the corner, so no chord comes nearer the polygon than the gap; a chord's corner stands at most [`FIT_TOL`]
+//! round the corner, so no chord comes nearer the polygon than the gap; a chord's corner stands at most [`RoofDims::FIT_TOL`]
 //! further out (the sag `seoul_roof_slot.slot_edge` is given). [`Offset::boundary`] gives the boundary's segments,
 //! each tagged with the side or corner it follows (the tower edge's near chain reads them); [`Offset::pieces`] the
 //! region as convex plan pieces (the keep-out prisms).
 
 use geom::Vec2;
 use poly::triangulate::convex_parts;
+use seoul_core::consts::roof_dims::RoofDims;
 use seoul_roofshell::consts::EPS;
 
 use crate::primaries::error::{PrimaryError, Result};
-
-/// `FIT_TOL` (`studio/context/seoul_roof_dims.py:111`): studs; the most a fit stands off its target, here the most a
-/// circumscribed chord's corner stands past the gap (the slot edge's sag).
-pub const FIT_TOL: f64 = 1e-3;
 
 /// What a boundary segment follows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,11 +44,11 @@ pub struct Offset {
 
 /// One arc's chords round `c`, radius `gap`: the tangent point at `from`, the circumscribed corners, the tangent point
 /// at `to` (unit directions from `c`, `to` counter-clockwise of `from` by under a half turn), as few chords as keep
-/// each corner within [`FIT_TOL`] of the arc.
+/// each corner within [`RoofDims::FIT_TOL`] of the arc.
 pub fn arc(c: Vec2, from: Vec2, to: Vec2, gap: f64) -> Vec<Vec2> {
     let a0 = from.y.atan2(from.x);
     let sweep = from.cross(to).atan2(from.dot(to));
-    let step_max = 2.0 * (gap / (gap + FIT_TOL)).acos();
+    let step_max = 2.0 * (gap / (gap + RoofDims::FIT_TOL)).acos();
     // The sweep is under a half turn and the step a positive angle, so the count is small and positive.
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let k = ((sweep / step_max).ceil() as usize).max(1);
@@ -207,7 +204,7 @@ mod tests {
             }
             if let Follows::Corner(k) = s.follows {
                 let c = o.polygon[k];
-                assert!((s.a - c).length() <= 2.0 + FIT_TOL + 1e-12);
+                assert!((s.a - c).length() <= 2.0 + RoofDims::FIT_TOL + 1e-12);
             }
         }
         // A closed loop: each segment starts where the one before it ends.

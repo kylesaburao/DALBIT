@@ -9,6 +9,7 @@ use seoul_core::facts::SpineCurve;
 use serde::{Deserialize, Serialize};
 
 use crate::element::ElementOut;
+use crate::names::keepout::structure_keep_outs;
 use crate::names::rows::component::{SPINE_BOLT_CAP, SPINE_DIAGONAL, SPINE_VERTICAL};
 use crate::names::rows::{spine_id, spine_model};
 use crate::spines::consts::{END_BAY, SPINE_MODEL_BAYS, SpineRules};
@@ -17,7 +18,7 @@ use crate::spines::layout::{Spine, layout};
 use crate::spines::pieces::{Stuff, bay_pieces, end_pieces};
 use crate::spines::solids::piece_solids;
 use crate::spines::web::{bolt_points, diagonal_solids, nodes, vertical_solids, work_points};
-use crate::spines::write::{Out, PieceRows, structure_keep_outs};
+use crate::spines::write::{Out, PieceRows};
 
 /// What a spine exports: its layout, its web's work points, the bays too short for a diagonal (`spine-web-short`)
 /// and the rows each piece wrote.

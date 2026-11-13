@@ -17,12 +17,13 @@ mod spines;
 use geom::{Milli, Vec3};
 use graph::NodeId;
 use seoul_core::ElementRows;
+use seoul_core::consts::roof_dims::RoofDims;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::rows::Ref;
 use seoul_roof::names::keepout::{FIXTURE as FIXTURE_CLASS, class};
 use seoul_roof::primaries::band::seat_band;
 use seoul_roof::primaries::keepoff::band_members;
-use seoul_roof::spines::consts::{FIT_TOL, SPINE_OVER_S, SPINE_UNDER_AT};
+use seoul_roof::spines::consts::{SPINE_OVER_S, SPINE_UNDER_AT};
 use seoul_roof::spines::crown::crown;
 use seoul_roof::spines::curve::{cut_end, eased, over_at_spring, plate, spine_curve, under_s};
 use seoul_roof::spines::layout::layout;
@@ -108,7 +109,7 @@ fn curves_match_the_python_under_the_rust_rules() {
             want.len(),
             "{tower:?}: the member cut keeps the Python's points"
         );
-        close("the cut point", got[0], want[0], FIT_TOL);
+        close("the cut point", got[0], want[0], RoofDims::FIT_TOL);
         let full = spine_curve(&sh, seat, keep.as_slice(), &fixture).unwrap();
         let in_band = band_members(&members, seat_band(seat.deck_z, section));
         let band_keep = fixture_keep_outs(&owner, &in_band);

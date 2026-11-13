@@ -8,7 +8,7 @@
 //!   over S by at least a quarter, so it converges; a pass that doesn't is an error). The spring end keeps its height
 //!   (the Python's `drop[0] = 0`), so its own samples are left out of the measure: no drop reaches them, and where they
 //!   stand over S ([`over_at_spring`]) the Python's three passes keep lowering the next point without settling.
-//! - [`cut_end`] (A3): the end plate (`w` across, `FIT_TOL` along, `h` plumb, square to the curve's plan direction)
+//! - [`cut_end`] (A3): the end plate (`w` across, `RoofDims::FIT_TOL` along, `h` plumb, square to the curve's plan direction)
 //!   swept along each chord against the keep-outs exactly ([`swept_overlap`]); the curve starts at the last exit,
 //!   leaving out the next point when the exit lies past its chord's middle (no sliver bay).
 
@@ -24,7 +24,7 @@ use seoul_core::facts::{MemberSection, SpineCurve};
 use seoul_roofshell::ShellEval;
 use seoul_roofshell::plane::unit2;
 
-use crate::spines::consts::{FIT_TOL, SPINE_OVER_S, SPINE_SAMPLES, SPINE_UNDER_AT};
+use crate::spines::consts::{SPINE_OVER_S, SPINE_SAMPLES, SPINE_UNDER_AT};
 use crate::spines::error::{Result, SpineError};
 use crate::spines::sweep::swept_overlap;
 
@@ -138,7 +138,7 @@ pub fn over_at_spring(shell: &ShellData, pts: &[Vec3], s: MemberSection) -> Resu
 /// The end plate centred at `c`, square to the plan direction `u` (`_plate`), as a plumb prism `h` tall.
 pub fn plate(c: Vec3, u: Vec2, s: MemberSection) -> Result<Prepared> {
     let left = Vec2::new(-u.y * s.w / 2.0, u.x * s.w / 2.0);
-    let half = FIT_TOL / 2.0;
+    let half = RoofDims::FIT_TOL / 2.0;
     let corners: Vec<Vec2> = PLATE_SIGNS
         .iter()
         .map(|&(su, sl)| Vec2::new(c.x + su * u.x * half + sl * left.x, c.y + su * u.y * half + sl * left.y))
@@ -269,8 +269,12 @@ mod tests {
             .unwrap()
             .unwrap();
         // The wall's far side runs from (12.2, -5) to (10.2, 5): at the plate's corner y = -1 it stands at x = 11.4,
-        // which the plate's back face, FIT_TOL / 2 behind its centre, leaves last.
-        assert!((got[0].x - (11.4 + FIT_TOL / 2.0)).abs() < 1e-9, "{:?}", got[0]);
+        // which the plate's back face, `RoofDims::FIT_TOL` / 2 behind its centre, leaves last.
+        assert!(
+            (got[0].x - (11.4 + RoofDims::FIT_TOL / 2.0)).abs() < 1e-9,
+            "{:?}",
+            got[0]
+        );
         assert_eq!(
             got.len(),
             2,

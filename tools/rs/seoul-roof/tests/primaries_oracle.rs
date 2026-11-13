@@ -32,7 +32,6 @@ use seoul_roof::primaries::band::{band, drum_top, seat_frame};
 use seoul_roof::primaries::edge::clear;
 use seoul_roof::primaries::error::{PrimaryError, Result};
 use seoul_roof::primaries::keepoff::keep_offs;
-use seoul_roof::primaries::offset::FIT_TOL;
 use seoul_roof::primaries::seat::{face_rays, plate_setback, seat};
 use seoul_roof::primaries::shell::{params, shell};
 use seoul_roof::primaries::slot::slot_lines;
@@ -242,7 +241,10 @@ fn primaries_match_the_python() {
             "{key:?}: spring {:?}, the Python's {want:?}, {moved:.3e} apart",
             s.spring
         );
-        assert!(moved <= FIT_TOL, "{key:?}: the spring moved {moved} from the Python's");
+        assert!(
+            moved <= RoofDims::FIT_TOL,
+            "{key:?}: the spring moved {moved} from the Python's"
+        );
         let plate: Vec<Vec<Vec2>> = arr(&t["plate"]).iter().map(|h| outline(&h["outline"])).collect();
         let u = Vec2::new(-frame.truss.angle.cos(), -frame.truss.angle.sin());
         let left_over = plate_setback(&plate, s.spring, u, frame.section.w);

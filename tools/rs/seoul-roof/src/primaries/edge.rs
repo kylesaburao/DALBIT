@@ -19,7 +19,7 @@ use seoul_roofshell::turn::ccw_from;
 use crate::primaries::envelope::{ChainPoint, Tagged, chain, near_side};
 use crate::primaries::error::{PrimaryError, Result};
 use crate::primaries::keepoff::KeepOffs;
-use crate::primaries::offset::{FIT_TOL, Follows, Offset};
+use crate::primaries::offset::{Follows, Offset};
 use crate::primaries::plan::convex_ccw;
 use crate::primaries::slot::SlotLines;
 
@@ -98,7 +98,7 @@ fn turn_and_bulge(chain: &[Vec2], j: usize) -> (f64, f64) {
 }
 
 /// `unfolded(chain, w)`: interior vertices left out until every member band `w` in from the chain is convex chord by
-/// chord (a vertex within FIT_TOL of its predecessor first, then at a folding chord its end vertex turning toward the
+/// chord (a vertex within `RoofDims::FIT_TOL` of its predecessor first, then at a folding chord its end vertex turning toward the
 /// stage that stands least off its neighbours' chord); the ends stay.
 pub fn unfolded(chain: &[ChainVertex], w: f64) -> Result<Vec<ChainVertex>> {
     let (Some(first), Some(last)) = (chain.first(), chain.last()) else {
@@ -106,11 +106,11 @@ pub fn unfolded(chain: &[ChainVertex], w: f64) -> Result<Vec<ChainVertex>> {
     };
     let mut pts = vec![first.clone()];
     for v in &chain[1..chain.len() - 1] {
-        if pts.last().is_some_and(|p| dist(p.p, v.p) > FIT_TOL) {
+        if pts.last().is_some_and(|p| dist(p.p, v.p) > RoofDims::FIT_TOL) {
             pts.push(v.clone());
         }
     }
-    if pts.len() > 1 && pts.last().is_some_and(|p| dist(p.p, last.p) <= FIT_TOL) {
+    if pts.len() > 1 && pts.last().is_some_and(|p| dist(p.p, last.p) <= RoofDims::FIT_TOL) {
         pts.pop();
     }
     pts.push(last.clone());
