@@ -7,8 +7,8 @@ file at each step end and before the director stops or compacts. The lifts, sky 
 `b5.md`; the brief 46 lasers record is `b5-lasers.md`.
 
 ## Live state (2026-11-12, handover: the user replaced b5 for context size; the next b5 starts here)
-- **2026-11-13 (the next b5, brief 66 answer 25):** the post-move pass gave b5 one item, the kit general loop case; it
-  is held at "Open" below for the director's choice of option A or B. b5's word on the MOONLIGHT turn 3 backups
+- **2026-11-13 (the next b5, brief 66 answer 25):** the post-move pass gave b5 one item, the kit general loop case:
+  option A landed (b5r-66-kitloop2; see "Open"), B and replay narrowing parked. b5's word on the MOONLIGHT turn 3 backups
   (SeoulGraft_turn3_Towers, Building_turn3): delete them at the next released MOONLIGHT turn (the gates passed and the
   user saved; main before the move, 063b463f4, holds both sources). The rest of b5's queue (Stage B, the Scripts row, PR2, P14b) waits
   for the director.
@@ -239,18 +239,14 @@ if still used. The graph's expected diff covers "committed pages equal generator
 
 ## Open
 
-- kit: the general loop case (a table a loop never writes through takes no mark; brief 66 answer 25, held on the
-  director's choice of option, 2026-11-13). Larger than a per-argument split of stored and changed: the one-pass trace
-  is sound only because a stored table is marked throughout, so the split first needs the trace re-walked until its
-  marks stop growing (`replayed` and `visited` reset per pass), and `taint_deep` must replay an unknown entry it meets.
-  Both holes already exist in the key-variable store (`walk_keys.rs`), found by probe tests at origin/main e0213d132:
-  P1, `for name, v in Kit.SIG do Kit.F.a.x = 9; Kit.F.b.x = 9; Kit.F[name] = Kit.U end` reads Kit.U.x static 1 (Luau
-  gives 9 in either key order); P2, the same store then `for _, f in Kit.F do f.x = 9 end` reads Kit.U.x static 1 (Luau
-  9). Latent: Kit.luau's 48 keyed stores store numbers, strings, colours or traced locals, never a Kit table. Options:
-  A, the re-walk plus the `taint_deep` replay (fixes both holes; may make some values NotStatic, so the kit tests and
-  `tools/rs/check.sh` for consumers decide); B, A plus the split (`ArgUse` per argument: `table.insert`'s list changed,
-  its value stored; a value assigned into a field or a Dynamic target stored, into a traced local still changed). B
-  without A is unsound. Only frozen tables are exempt today (5536e458d).
+- kit, parked until a consumer needs a value it would free (the director, 2026-11-13): option B, the stored/changed
+  split (`ArgUse` per argument: `table.insert`'s list changed, its value stored; a value assigned into a field or a
+  Dynamic target stored, into a traced local still changed), and narrowing the replays. Option A is its base and is
+  live (b5r-66-kitloop2): a trace re-walks to a fixpoint, and a write or call through an unknown value reaches entries,
+  table taints, overwritten values and loop taints (`tests/rewalk.rs`, the holes P1 to P5 among them). Its cost: 281
+  Kit paths in UI blocks (MoonPanel, Sound, Food, Atmosphere.Panel, Celeb; mostly the Celeb prompt-key loop near
+  Kit.luau 17281) read NotStatic and 543 fingerprints of NotStatic paths changed, none read by a consumer crate; the
+  debug load takes 0.61 s. Only frozen tables are exempt from a loop's marks (5536e458d).
 
 - TODO geom hypot: Python-ported code uses `geom::pymath::hypot` (CPython 3.9; the repo's Python is now 3.15, whose
   `hypot` differs by an ulp; datum's snapshot holds the 3.9 values). `f64::hypot` remains in towerkit `fins.rs`,
