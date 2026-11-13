@@ -706,6 +706,7 @@
   "studio/npc/SeatPrompt.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1, "any_casts": 0},
   "studio/npc/SeatPrompts.server.luau": {"strict": false, "literals": 11, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/npc/Seating.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 3, "any_casts": 0},
+  "studio/npc/ServeSpot.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/npc/Service.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/npc/Staff.luau": {"strict": true, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 0, "any_casts": 1},
   "studio/npc/StaffBus.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
