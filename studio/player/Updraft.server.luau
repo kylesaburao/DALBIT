@@ -3,9 +3,10 @@
 -- clients, announces every carry's gust, and keeps the net.
 --   Publish: ReplicatedStorage.DalbitPlayer.UpdraftConfig (Kit.Updraft.Config), a Configuration with NetBottom (the
 --   highest head the street reaches, DistrictPlan GROUND_Z + REACH, which the net keeps a body's feet over) and one
---   child Configuration per edge (UpdraftRules.edges from Plan, Kit.Detail and SkyGardenPlan), its LiveAttribute true
---   while its owner (Kit.Updraft.OwnerBuilding or OwnerSkyGarden, a path under Workspace) is built, checked every
---   Scan, and a child Configuration per piece. The clients read Kit.Updraft from their own Kit.
+--   child Configuration per edge (UpdraftRules.edges from Plan, Kit.Detail, SkyGardenPlan and Kit.Room, whether the
+--   walls are built), its LiveAttribute true while its owner (Kit.Updraft.OwnerBuilding or OwnerSkyGarden, a path
+--   under Workspace) is built, checked every Scan, and a child Configuration per piece and per spared box (its kind
+--   in its UpdraftRules.CHILD attribute). The clients read Kit.Updraft from their own Kit.
 --   Gusts: the server alone announces them, through UpdraftRules.announce (one per carry): the character's
 --   KindAttribute and GustAttribute (the server's time), from which every client plays the sound and the streaks.
 --   Every Scan each player's root is placed among the zones (UpdraftRules.zoneOf, as the client does: its place in
@@ -81,7 +82,10 @@ local limiter: Limiter.Limiter<Player> = Limiter.new({ [U.GustRequest] = U.GustR
 local ORIGIN = Kit.world(0, 0, 0)
 local EAST, NORTH, UP = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN, Kit.world(0, 0, 1) - ORIGIN
 local NET_BOTTOM = DistrictPlan.GROUND_Z + DistrictPlan.REACH
-local edges = Rules.edges(Kit.Plan, Kit.Detail, SkyGardenPlan, U, Kit.Room)
+-- WIRING (F6): whether the walls (Kit.Room) are built, a plain value until gust-room's Kit.Room.Built lands; then
+-- this line reads that key
+local ROOM_BUILT = true
+local edges = Rules.edges(Kit.Plan, Kit.Detail, SkyGardenPlan, U, Kit.Room, ROOM_BUILT)
 
 -- a world point in an edge owner's plan terms: the Building's through the building frame (Kit.Building), the Sky
 -- Garden's by Kit.world's inverse (the site)
@@ -141,7 +145,17 @@ for _, e in edges do
 		for _, k in Rules.PIECE do
 			pc:SetAttribute(k, q[k])
 		end
+		pc:SetAttribute(Rules.CHILD, Rules.Child.Piece)
 		pc.Parent = c
+	end
+	for i, b in e.spared do
+		local sc = Instance.new("Configuration")
+		sc.Name = Rules.Child.Spared .. i
+		for _, k in Rules.SPARED do
+			sc:SetAttribute(k, b[k])
+		end
+		sc:SetAttribute(Rules.CHILD, Rules.Child.Spared)
+		sc.Parent = c
 	end
 	c.Parent = config
 	edgeConfigs[e] = c

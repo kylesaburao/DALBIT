@@ -57,7 +57,9 @@ local function near(a: number, b: number, what: string, tol: number?)
 	end
 end
 
-local edges = Rules.edges(Plan, Kit.Detail, SkyGardenPlan, K, Kit.Room)
+-- the edges as without the walls (Kit.Room not built: today's catch), which the tests run on, and with them (F6)
+local edges = Rules.edges(Plan, Kit.Detail, SkyGardenPlan, K, Kit.Room, false)
+local walled = Rules.edges(Plan, Kit.Detail, SkyGardenPlan, K, Kit.Room, true)
 local pieces = Rules.pieces(Plan, Kit.Detail, SkyGardenPlan, Kit.Room)
 local byName = {}
 for _, e in edges do
@@ -151,13 +153,23 @@ test("plan and edge terms round trip, points and vectors", function()
 	end
 end)
 
-test("published fields round trip (fromConfig)", function()
-	for _, e in edges do
+-- a published child's reader, as the server writes it: its fields and its kind (UpdraftRules.CHILD)
+local function childReader(q, kind: string)
+	return function(k)
+		return if k == Rules.CHILD then kind else q[k]
+	end
+end
+
+test("published fields round trip (fromConfig): pieces and spared boxes, without and with the walls", function()
+	local all = table.clone(edges)
+	table.move(walled, 1, #walled, #all + 1, all)
+	for _, e in all do
 		local readers = {}
 		for _, q in e.pieces do
-			table.insert(readers, function(k)
-				return q[k]
-			end)
+			table.insert(readers, childReader(q, Rules.Child.Piece))
+		end
+		for _, b in e.spared do
+			table.insert(readers, childReader(b, Rules.Child.Spared))
 		end
 		local c = Rules.fromConfig(function(k)
 			return e[k]
@@ -166,6 +178,12 @@ test("published fields round trip (fromConfig)", function()
 		for i, q in e.pieces do
 			for _, k in Rules.PIECE do
 				near(c.pieces[i][k], q[k], e.name .. " piece " .. i .. " " .. k)
+			end
+		end
+		near(#c.spared, #e.spared, e.name .. " spared boxes")
+		for i, b in e.spared do
+			for _, k in Rules.SPARED do
+				near(c.spared[i][k], b[k], e.name .. " spared box " .. i .. " " .. k)
 			end
 		end
 		for _, k in Rules.STRINGS do
@@ -641,7 +659,15 @@ test(
 	"names: UpdraftNames' (Attr, Class, Instance) and UpdraftRules' tables frozen; the owners Kit.Updraft's keys",
 	function()
 		truthy(table.isfrozen(Names), "UpdraftNames frozen")
-		for what, t in { Attr = Names.Attr, Class = Names.Class, Instance = Names.Instance, Kind = Rules.Kind } do
+		for what, t in
+			{
+				Attr = Names.Attr,
+				Class = Names.Class,
+				Instance = Names.Instance,
+				Kind = Rules.Kind,
+				Child = Rules.Child,
+			}
+		do
 			truthy(table.isfrozen(t), what .. " frozen")
 			for k, v in t do
 				truthy(v == k, what .. "." .. k .. " is its key")
@@ -706,6 +732,149 @@ test(
 			truthy(p[OWNER.Building][i] == p[OWNER.SkyGarden][i], "identity: the same number, component " .. i)
 		end
 		truthy(bottoms(identity)[OWNER.Building] == NET_BOTTOM, "identity: the same net bottom")
+	end
+)
+
+-- ---------------------------------------------------------------- the walls built (F6)
+-- With the walls built (Kit.Room) a portal end catches only a root under the deck's top (Kit.Room.Deck.Boards') and
+-- never one inside the sitting steps' boxes (Kit.Room.KeepOut.StepsW, StepsN, plate terms): a body on the deck, the
+-- steps or over them stays where it is; one on the open slab past the steps, or falling past the deck, is carried
+-- back as without the walls (the tests above).
+local R = Kit.Room
+local ST = R.Steps
+local DECK_TOP = R.Deck.Boards[2]
+local SEATED_UP = ROOT_UP / 2 -- a seated body's root over its seat: the tests' own, under a standing one's
+local walledBy = {}
+for _, e in walled do
+	walledBy[e.name] = e
+end
+local wSouth, wNorth = walledBy.PortalSouth, walledBy.PortalNorth
+-- the portal ends alone, with and without the walls: the tests give one plan point to both owners, so a point by
+-- the portal also stands under the Sky Garden, whose net is not the portal's
+local ENDS, ENDS_TODAY = { wSouth, wNorth }, { south, north }
+local function zoneIn(list, x: number, y: number, z: number)
+	return Rules.zoneOf(list, K, both(x, y, z), NET_BOTTOMS, ROOT_UP)
+end
+local function pastIn(list, x: number, y: number, z: number): boolean
+	return Rules.pastGuard(list, K, both(x, y, z), NET_BOTTOMS, ROOT_UP)
+end
+local function sameZone(got, want, what: string)
+	truthy(got ~= nil and want ~= nil, what .. ": caught both ways")
+	truthy(got.kind == want.kind and got.edge.name == want.edge.name, what .. ": the same kind and edge")
+	for _, k in { "a", "o", "h", "ra", "ro", "rh", "dist" } do
+		near(got[k], want[k], what .. " " .. k)
+	end
+end
+-- a root standing (or seated, up) on tier i of a face's steps (0: the slab they stand on, past the first riser),
+-- mid-tread: the north face mid-run, the west face past the portal's north end
+local function onTier(face: string, i: number, up: number): (number, number, number)
+	local d = (ST.Tiers + 0.5 - i) * ST.Tread
+	local z = ST.Base + ST.Rise * i + up
+	if face == "north" then
+		return (ST.NorthRun[1] + ST.NorthRun[2]) / 2, Plan.PLATE + d, z
+	end
+	return -d, Plan.PLATE + ST.Run / 2, z
+end
+
+test("the walls built: the portal ends catch under the deck's top and spare the steps' boxes; off, as today", function()
+	for _, e in { wSouth, wNorth } do
+		near(e.catchTop, DECK_TOP, e.name .. " catches under the deck's top")
+		near(#e.spared, 2, e.name .. " spares the two steps' boxes")
+		for i, b in { R.KeepOut.StepsW, R.KeepOut.StepsN } do
+			for j, k in Rules.SPARED do
+				near(e.spared[i][k], b[j], e.name .. " spared box " .. i .. " " .. k)
+			end
+		end
+	end
+	for _, e in { south, north } do
+		near(e.catchTop, e.ceil, e.name .. " without the walls: up to its ceiling")
+		near(#e.spared, 0, e.name .. " without the walls: spares nothing")
+	end
+end)
+
+test(
+	"on the deck past each portal end, standing, seated or walking on out at its level: caught only without the walls",
+	function()
+		local x = (R.Gate[1] + R.Gate[2]) / 2
+		for _, we in ENDS do
+			for _, o in { we.slab + R.Deck.Out / 2, K.BandOut / 2 } do
+				for _, up in { ROOT_UP, SEATED_UP } do
+					local px, py, pz = Rules.toPlan(we, x, o, DECK_TOP + up - we.floor)
+					local what = we.name .. " o " .. o .. " up " .. up
+					truthy(zoneIn(ENDS, px, py, pz) == nil, what .. ": carried back off the deck")
+					truthy(not pastIn(ENDS, px, py, pz), what .. ": seen out past the guard")
+					truthy(zoneIn(ENDS_TODAY, px, py, pz) ~= nil, what .. ": without the walls the band takes it")
+				end
+			end
+		end
+	end
+)
+
+test("on every tier of the steps, standing or seated: never caught; on the slab past them: caught as today", function()
+	for _, face in { "north", "west" } do
+		for i = 1, ST.Tiers do
+			for _, up in { ROOT_UP, SEATED_UP } do
+				local x, y, z = onTier(face, i, up)
+				local what = face .. " tier " .. i .. " up " .. up
+				truthy(zoneIn(ENDS, x, y, z) == nil, what .. ": carried back off the steps")
+				truthy(not pastIn(ENDS, x, y, z), what .. ": seen out past the guard")
+				truthy(zoneIn(ENDS_TODAY, x, y, z) ~= nil, what .. ": without the walls the net takes it")
+			end
+		end
+		local x, y, z = onTier(face, 0, ROOT_UP)
+		sameZone(zoneIn(ENDS, x, y, z), zoneIn(ENDS_TODAY, x, y, z), face .. " slab")
+		truthy(pastIn(ENDS, x, y, z), face .. " slab: seen out past the guard")
+	end
+end)
+
+test("falling past either deck outside the steps' boxes: caught and set down as today", function()
+	-- just under the deck's top the band, under the net's top the net, far under a direct set-down
+	local kinds =
+		{ { DECK_TOP - Plan.Z_MAIN - 1, "Band" }, { -K.NetDepth - 1, "Net" }, { -K.GustReach - 10, "Direct" } }
+	for _, we in ENDS do
+		for _, hk in kinds do
+			local x, y, z = Rules.toPlan(we, (we.a0 + we.a1) / 2, trigger(we) + 1, hk[1])
+			local what = we.name .. " h " .. hk[1]
+			local got = zoneIn(ENDS, x, y, z)
+			sameZone(got, zoneIn(ENDS_TODAY, x, y, z), what)
+			truthy(got.kind == hk[2] and got.edge == we, what .. ": " .. hk[2] .. " at its own end")
+			truthy(pastIn(ENDS, x, y, z), what .. ": seen out past the guard")
+		end
+	end
+end)
+
+test("the walls change no other edge, and no portal field but its catch", function()
+	for _, e in edges do
+		local we = walledBy[e.name]
+		local portal = e == south or e == north
+		for _, k in Rules.NUMBERS do
+			if not (portal and k == "catchTop") then
+				near(we[k], e[k], e.name .. " " .. k)
+			end
+		end
+		near(#we.pieces, #e.pieces, e.name .. " pieces")
+		if not portal then
+			near(#we.spared, 0, e.name .. " spares nothing")
+		end
+	end
+	for _, p in { { at(deck, 120, 3, 6) }, { at(sgEast, 60, 3, 2) }, { at(sgSouth, 120, 4, -K.NetDepth - 1) } } do
+		sameZone(zoneIn(walled, p[1], p[2], p[3]), zoneIn(edges, p[1], p[2], p[3]), "the Sky Garden at " .. p[2])
+	end
+end)
+
+test(
+	"the steps' boxes are the plate's: a turned, raised frame spares a seated root on a tier, not one on the slab",
+	function()
+		for _, i in { 0, 1, ST.Tiers } do
+			local x, y, z = onTier("north", i, SEATED_UP)
+			local got =
+				Rules.zoneOf(ENDS, K, placed(MOVE, BuildingFrame.plateToWorld(MOVE, x, y, z)), bottoms(MOVE), SEATED_UP)
+			if i == 0 then
+				truthy(got ~= nil and got.edge.name == wNorth.name, "turned: the slab past the steps is caught")
+			else
+				truthy(got == nil, "turned: tier " .. i .. " is spared")
+			end
+		end
 	end
 )
 
