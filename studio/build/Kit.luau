@@ -1844,8 +1844,8 @@ Kit.Atmosphere.Attributes = {
 -- from plan north (plan +y), as context_plan.py measures bearings. Seoul's prevailing westerlies.
 Kit.Atmosphere.Wind = { toward = 100 }
 
--- The wind's level unit direction in the world, the way it blows: Kit.Atmosphere.Wind.toward through Kit.world, the
--- bearing's one conversion for every reader (the wet glass's windward side, the rain's lean)
+-- The wind's level unit direction in the world, the way it blows: Kit.Atmosphere.Wind.toward through Kit.world. Read
+-- the bearing through it (the sky mask's wet glass, the cloud and rain carriers), never converted again
 function Kit.windToward()
 	local toward = math.rad(Kit.Atmosphere.Wind.toward)
 	return (Kit.world(math.sin(toward), math.cos(toward), 0) - Kit.world(0, 0, 0)).Unit

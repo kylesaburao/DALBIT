@@ -13,13 +13,19 @@
 --       of its two broad faces is a Face, wet when both hold:
 --         windward: its level normal points into the wind (its dot with exposure.wind below 0). A face along the wind
 --         (dot 0) is lee, so a zero wind makes every face lee; Kit's wind is a bearing, never calm or vertical;
---         near open sky: from the read point, OUTSIDE studs out from the face along its normal at the face's top
---         centre, and every exposure.step studs further out along the normal while no further than exposure.reach past
---         the read point, some read's heightAt is nil or at or below the read point's Y.
+--         near open sky: some read's heightAt is nil or at or below the read point's Y. The reads: the read point,
+--         OUTSIDE studs out from the face along its normal at the face's top centre (always read); then every
+--         exposure.step studs further out along the normal, no further than exposure.reach past the read point and
+--         short of the first solid on the pane's own level: exposure.clearTo's distance from the read point lowered
+--         RAY_BELOW (or half the pane's height when that is less), along the normal. So an overhang over open air reads
+--         wet, and a room's far wall or a wall before the open street ends the walk dry. clearTo is called only when
+--         the read point itself is covered, at most once a face.
 --       Raises an error naming the module on a step that isn't above 0 or a reach below 0
---   Exposure: { wind, reach, step }: wind the level direction the wind blows toward ({ x, z }, a unit: Kit.windToward's
---       X and Z), reach the studs open sky may lie past the read point (Kit.Atmosphere.Rain.Drop.reach), step the studs
---       between reads (the mask's Cell)
+--   Exposure: { wind, reach, step, clearTo }: wind the level direction the wind blows toward ({ x, z }, a unit:
+--       Kit.windToward's X and Z), reach the studs open sky may lie past the read point (Kit.Atmosphere.Rain.Drop.reach),
+--       step the studs between reads (the mask's Cell), clearTo(x, y, z, nx, nz, reach) the distance from world (x, y, z)
+--       along the level unit direction (nx, nz) to the first solid, nil when none is within reach (the build's level
+--       ray; a test's fake)
 --   WetGlass.encode(h, faces) -> ({ [index] = string }, number)
 --       the faces bucketed by the mask tile (SkyMaskGrid's index, tz * TilesX + tx + 1) holding each face's centre, each
 --       bucket one string, and how many faces were dropped because their centre is outside the grid. Canonical: equal
@@ -52,7 +58,8 @@ local WetGlass = {}
 export type Vec = { x: number, y: number, z: number }
 export type Face = { center: Vec, right: Vec, normal: Vec, width: number, height: number }
 export type Level = { x: number, z: number }
-export type Exposure = { wind: Level, reach: number, step: number }
+export type ClearTo = (x: number, y: number, z: number, nx: number, nz: number, reach: number) -> number?
+export type Exposure = { wind: Level, reach: number, step: number, clearTo: ClearTo }
 export type Glass = {
 	header: SkyMaskGrid.Header,
 	glass: { [number]: string },
@@ -65,6 +72,9 @@ local WHO = N.Module.WetGlass
 local MAX_TILT = 45
 -- studs out from a face where its sky is read: past the glass and its frame, into the mask's next cell
 local OUTSIDE = 1
+-- studs below a face's top where its level ray runs: under the frame's head and the slab or soffit over it, which sit
+-- at the top and would end every walk at once
+local RAY_BELOW = 0.5
 local POS_STEP = 1 / 64 -- studs per step of a centre's X and Z within its tile (Cell * Tile studs; encode raises past the u16)
 local Y_STEP = 1 / 8 -- studs per step of a centre's height above Base: the u16 reaches 8192 studs
 local SIZE_STEP = 1 / 16 -- studs per step of a width or height: the u16 reaches 4096 studs
@@ -85,20 +95,35 @@ local function vec(x: number, y: number, z: number): Vec
 	return table.freeze({ x = x, y = y, z = z })
 end
 
--- whether some read along the level normal (nx, nz) from (x, z), every step studs out to reach, has open sky at y
+-- whether the sky is open at height y over world (x, z)
+local function isOpen(heightAt: (x: number, z: number) -> number?, x: number, y: number, z: number): boolean
+	local top = heightAt(x, z)
+	return top == nil or top <= y
+end
+
+-- whether some read along the level normal (nx, nz) from the read point (x, y, z) has open sky at y: the read point,
+-- then every step studs out to reach and short of the first solid on the level `below` studs under y
 local function openNear(
 	x: number,
 	y: number,
 	z: number,
 	nx: number,
 	nz: number,
+	below: number,
 	heightAt: (x: number, z: number) -> number?,
 	exposure: Exposure
 ): boolean
-	for k = 0, math.floor(exposure.reach / exposure.step) do
+	if isOpen(heightAt, x, y, z) then
+		return true
+	end
+	local reach = exposure.reach
+	local hit = exposure.clearTo(x, y - below, z, nx, nz, reach)
+	for k = 1, math.floor(reach / exposure.step) do
 		local d = k * exposure.step
-		local top = heightAt(x + nx * d, z + nz * d)
-		if top == nil or top <= y then
+		if hit ~= nil and d >= hit then
+			return false
+		end
+		if isOpen(heightAt, x + nx * d, y, z + nz * d) then
 			return true
 		end
 	end
@@ -126,7 +151,7 @@ local function faceOn(
 	local sign = if up.y < 0 then -1 else 1
 	local half = tall / 2 * sign
 	local qx, qy, qz = cx + up.x * half + nx * OUTSIDE, cy + up.y * half, cz + up.z * half + nz * OUTSIDE
-	if not openNear(qx, qy, qz, nx, nz, heightAt, exposure) then
+	if not openNear(qx, qy, qz, nx, nz, math.min(RAY_BELOW, tall / 2), heightAt, exposure) then
 		return nil
 	end
 	return table.freeze({

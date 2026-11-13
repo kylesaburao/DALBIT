@@ -74,9 +74,24 @@ end
 
 -- the exposure's reach and step: the tests' own, not Kit's or the mask's
 local REACH, STEP = 100, 2
--- an exposure whose wind blows toward (x, z)
-local function blowing(x: number, z: number): WetGlass.Exposure
-	return { wind = { x = x, z = z }, reach = REACH, step = STEP }
+-- no solid on any pane's level: the level ray never hits
+local NO_SOLID: WetGlass.ClearTo = function(): number?
+	return nil
+end
+-- an exposure whose wind blows toward (x, z), its level ray clearTo (NO_SOLID when omitted)
+local function blowing(x: number, z: number, clearTo: WetGlass.ClearTo?): WetGlass.Exposure
+	return {
+		wind = { x = x, z = z },
+		reach = REACH,
+		step = STEP,
+		clearTo = if clearTo ~= nil then clearTo else NO_SOLID,
+	}
+end
+-- a level ray that hits a solid `at` studs out, whatever its start
+local function solidAt(at: number): WetGlass.ClearTo
+	return function(): number?
+		return at
+	end
 end
 local INTO_PLUS_Z = blowing(0, -1) -- the wind blows toward -Z, into a face looking along +Z
 local INTO_MINUS_Z = blowing(0, 1)
@@ -148,6 +163,34 @@ test("facesOf: a lee pane under the same overhang is dry", function()
 	end
 end)
 
+test("facesOf: a windward pane under an overhang with a wall at 50 studs before open sky at 95 is dry", function()
+	eq(#WetGlass.facesOf(PANE, PANE_SIZE, overhang(95), blowing(0, -1, solidAt(50))), 0, "no face wet")
+	-- the same wall past the open sky leaves it wet
+	eq(#WetGlass.facesOf(PANE, PANE_SIZE, overhang(95), blowing(0, -1, solidAt(99))), 1, "a wall past it: wet")
+end)
+
+test("facesOf: inside a room, the room-side face of a lee window is dry", function()
+	-- a building from x 0 to 40, its walls 0.5 thick, roofed at Y 20, street outside; the wind blows toward +X. The pane
+	-- stands in the lee wall at x 39.75: its +X face looks out downwind (lee), its -X face into the room, into the wind,
+	-- and the street lies 39 studs on past the windward wall
+	local building = function(x: number, _z: number): number?
+		return if x >= 0 and x < 40 then 20 else 0
+	end
+	local rays: { { number } } = {}
+	local windwardWall: WetGlass.ClearTo = function(x: number, y: number, z: number, nx: number, nz: number): number?
+		table.insert(rays, { x, y, z, nx, nz })
+		return if nx < 0 then x - 0.5 else nil
+	end
+	local turned = pane(39.75, 5, 0, math.pi / 2)
+	eq(#WetGlass.facesOf(turned, PANE_SIZE, building, blowing(1, 0, windwardWall)), 0, "no face wet")
+	eq(#rays, 1, "one level ray, for the covered room-side face")
+	local ray = rays[1]
+	near(ray[4], -1, DIR_TOL, "the ray runs out of the face, into the room")
+	eq(ray[2] < 9 and ray[2] > 5, true, "the ray runs below the face's top, within the pane")
+	-- with no windward wall in the way the walk would reach the street
+	eq(#WetGlass.facesOf(turned, PANE_SIZE, building, blowing(1, 0)), 1, "without the wall: wet")
+end)
+
 test("facesOf: a windward pane whose outward path meets a taller wall before any open cell is dry", function()
 	-- covered by a slab at Y 20 out to 30 studs, then a tower's wall up to Y 300 past the reach: nothing open
 	local walled = function(_x: number, z: number): number?
@@ -163,8 +206,14 @@ test("facesOf: an exposed windward pane is wet at its first read", function()
 		reads += 1
 		return 0
 	end
-	eq(#WetGlass.facesOf(PANE, PANE_SIZE, counted, INTO_PLUS_Z), 1, "the windward face wet")
+	local rays = 0
+	local counting: WetGlass.ClearTo = function(): number?
+		rays += 1
+		return nil
+	end
+	eq(#WetGlass.facesOf(PANE, PANE_SIZE, counted, blowing(0, -1, counting)), 1, "the windward face wet")
 	eq(reads, 1, "one read: the old 1-stud check, the walk's first step")
+	eq(rays, 0, "no level ray for an open read point")
 end)
 
 test("facesOf: open sky at the reach is wet, one cell past it dry", function()
@@ -223,10 +272,20 @@ end)
 
 test("facesOf raises on a step not above 0 or a reach below 0", function()
 	raises(function()
-		WetGlass.facesOf(PANE, PANE_SIZE, OPEN, { wind = { x = 0, z = -1 }, reach = REACH, step = 0 })
+		WetGlass.facesOf(
+			PANE,
+			PANE_SIZE,
+			OPEN,
+			{ wind = { x = 0, z = -1 }, reach = REACH, step = 0, clearTo = NO_SOLID }
+		)
 	end, "step 0")
 	raises(function()
-		WetGlass.facesOf(PANE, PANE_SIZE, OPEN, { wind = { x = 0, z = -1 }, reach = -1, step = STEP })
+		WetGlass.facesOf(
+			PANE,
+			PANE_SIZE,
+			OPEN,
+			{ wind = { x = 0, z = -1 }, reach = -1, step = STEP, clearTo = NO_SOLID }
+		)
 	end, "reach below 0")
 end)
 

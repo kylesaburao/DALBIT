@@ -60,7 +60,6 @@ local function frames(Kit: KitApi): Frames
 	local function siteDir(x: number, y: number, z: number): Vector3
 		return (Kit.world(x, y, z) - origin).Unit
 	end
-	local toward = math.rad(Kit.Atmosphere.Wind.toward)
 	return {
 		at = function(x: number, y: number, z: number): Vector3
 			return BuildingFrame.toWorld(building, x, y, z)
@@ -72,7 +71,7 @@ local function frames(Kit: KitApi): Frames
 			local _, y = BuildingFrame.plateToWorld(building, 0, 0, z)
 			return y
 		end,
-		wind = siteDir(math.sin(toward), math.cos(toward), 0), -- the way the wind blows, level
+		wind = Kit.windToward(), -- the way the wind blows, level
 		down = siteDir(0, 0, -1),
 	}
 end
