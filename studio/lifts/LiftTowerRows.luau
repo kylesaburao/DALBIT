@@ -9,7 +9,8 @@
 -- The rows are the towers' landings (studio/context/seoul_towers_lift.py's lifts_row, one per tower and landing):
 -- SeoulPlan.Towers.Lifts[towerKey][floorKey], every z above the street. A tower's stops are its rows' floor keys, each
 -- a role of Kit.Lifts.TowerFloors (cfg.roles): Lobby (figure L, 로비 LOBBY) and SkyFloor (전망대 SKY DECK) on every
--- tower, the rest optional (Terrace, 테라스 TERRACE; SKY GATE's legs' LegPark1, LegPark2 and LegTerrace1 to
+-- tower with a bank (a tower with no rows, absent or an empty table, has none: GUST, whose way up is the house's lifts),
+-- the rest optional (Terrace, 테라스 TERRACE; SKY GATE's legs' LegPark1, LegPark2 and LegTerrace1 to
 -- LegTerrace6). A role with a label (the lobby's) is the stop's figure with the ground's counter (Kit.Lifts.GroundN);
 -- any other stop's figure and counter are its row's storey. Each floor's key is <towerKey>_<floorKey> and its names
 -- its role's; the tower's names are SeoulPlan.Towers.Facade.towers' (key, nameKo, nameEn). A row's path is the
@@ -58,8 +59,8 @@
 --       TowerFloors, TowerBanks, TeleportGroup, CarName, GroundN and Directory.Margin), Plan and
 --       Kit.Detail.LIFT_FRAME_W
 --   LiftTowerRows.towers(plan, cfg) -> ({ Tower }, { string })   every tower's banks, the towers in the names' order
---       (the rest by key), a tower's banks by their lowest stop, and a problem line for each tower left out (no
---       SkyFloor or Lobby row), each bank left out (a row it cannot read or with no role, a wall not across local plan
+--       (the rest by key), a tower's banks by their lowest stop, and a problem line for each tower left out (rows
+--       with no SkyFloor or Lobby row; a tower with no rows has no bank and no problem line), each bank left out (a row it cannot read or with no role, a wall not across local plan
 --       x or not the house's shaft, a turn without a pivot or a pivot without a turn, two rows' walls apart, one stop alone), each tower built without its directory (no
 --       names), and each bank built with a depth apart from the house's or with its plate placed as without panelD (it
 --       cannot clear the panel), and each tower whose plates list their own stops (a wall with no names); none at all
@@ -164,7 +165,7 @@ local WALL_NAME = "^%w+$" -- a wall's name: letters and digits, so its bank's na
 
 local Key = LiftTowerRows.Key
 local ROOT = Key.Workspace .. PATH_DOT
--- the stops every tower has: a tower without either builds no bank
+-- the stops every tower with rows has: a tower without either builds no bank
 local REQUIRED: { string } = table.freeze({ Key.Lobby, Key.SkyFloor })
 
 -- the fields a row carries, by their types, and its points' fields
@@ -641,7 +642,14 @@ local function listStops(banks: { Tower }, walls: { string }, cfg: Cfg): string?
 	return nil
 end
 
--- tower key's banks from its rows; a problem line (a bank or the tower refused, a note on a bank built) goes in problems
+-- whether a tower's rows are none: a table with no rows (a tower with no bank of its own, as GUST, whose way up is the
+-- house's lifts)
+local function noRows(rows: unknown): boolean
+	return type(rows) == TABLE and next(rows :: { [unknown]: unknown }) == nil
+end
+
+-- tower key's banks from its rows (none, and no problem line, when it has no rows); a problem line (a bank or the tower
+-- refused, a note on a bank built) goes in problems
 local function towerBanks(
 	key: string,
 	rows: unknown,
@@ -651,6 +659,9 @@ local function towerBanks(
 	problems: { string }
 ): TowerBanks
 	local out: TowerBanks = { key = key, names = names, banks = {} }
+	if noRows(rows) then
+		return out
+	end
 	local why = towerRefusal(rows)
 	if why ~= nil then
 		table.insert(problems, string.format(PROBLEM, key, why))
