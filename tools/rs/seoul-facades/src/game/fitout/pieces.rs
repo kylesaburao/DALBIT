@@ -44,7 +44,7 @@
 //! | back bar (gantry, with bottles) | GL NS SL SS | `Fitout.luau` `backBar` | 41, bottles 60 |
 //! | under-bar | NS SS | `Fitout.luau` `underBar` | 82 |
 //! | desk (with props) | GL NL NS | `Hall.luau` `desk`, `deskProps` | 25 |
-//! | console with jar | GL NL NS SL SS | `Circulation.luau` `hallConsole`, `moonJar` | 20 |
+//! | console with jar ([`console`], built) | GL NL NS SL SS | `Circulation.luau` `hallConsole`, `moonJar` | 20 |
 //! | sideboard | NL NS | `Fitout.luau` `sideboard` | 27 |
 //! | service station with ware | NS SS | `Fitout.luau` `sideboard`, `Dining.luau` ware | 72 |
 //! | table props (tea set, tray, glasses, books) | NL NS SS | `Props.luau` `tableSetting`, `deskProps` | 12 to 60 |
@@ -103,9 +103,11 @@ use crate::lower::solid::{Solid, cuboid};
 use crate::names::ElementId;
 use crate::study::PieceTag;
 
+mod console;
 mod planter;
 mod slat_screen;
 
+pub use console::{ConsoleFinish, ConsoleValues, console};
 pub use planter::{PlanterFinish, PlanterTree, PlanterValues, planter};
 pub use slat_screen::{SlatScreenFinish, SlatScreenValues, slat_screen};
 
@@ -185,6 +187,8 @@ pub struct PieceValues {
     pub slat_screen: SlatScreenValues,
     /// The planter's values.
     pub planter: PlanterValues,
+    /// The console's and its jar's values.
+    pub console: ConsoleValues,
 }
 
 /// The lobby bench's values (`Kit.LiftHall`), studs.
@@ -226,6 +230,7 @@ impl PieceValues {
         }
         let (slat_screen, print) = SlatScreenValues::read(kit, print)?;
         let (planter, print) = PlanterValues::read(kit, print)?;
+        let (console, print) = ConsoleValues::read(kit, print)?;
         let values = Self {
             seat_z: kit.number(&SEAT_Z)?,
             seat_pitch: kit.number(&SEAT_PITCH)?,
@@ -244,6 +249,7 @@ impl PieceValues {
             },
             slat_screen,
             planter,
+            console,
         };
         Ok((values, print.finish()))
     }
