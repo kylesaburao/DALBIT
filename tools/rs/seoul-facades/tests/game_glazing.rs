@@ -287,7 +287,7 @@ fn a_face_steps_past_the_stack_in_its_plane_and_keeps_off_the_show() {
     assert!((top.centre.z - top.size.z / 2.0 - 5.0).abs() < NEAR, "the foot stays");
     // The later layer's top stands in its own slot, clear of the first part's and of both fixed tops.
     let later = at(4).unwrap()[0].part.clone();
-    let sets = (1 + DetailLayer::Sill.sets()) as f64;
+    let sets = (1 + DetailLayer::Sill.sets().unwrap()) as f64;
     assert!(
         (later.centre.z + later.size.z / 2.0 - (6.0 - sets * v.set)).abs() < NEAR,
         "the later layer's top stands at {}",

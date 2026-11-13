@@ -13117,6 +13117,9 @@ Kit.SeoulTowers = {
 		-- towers' entries, each named for the study's material key with its 01 colour, or its ORIGINAL colour where 01
 		-- names none; the Roblox material is the builder's (the study fixes none)
 		TowerConcrete = { M.Concrete, rgb(166, 169, 170) }, -- brief 64 item 19: stone, 01 A6A9AA
+		-- brief 66 answer 21.29: the hall's columns, board-formed as megaColumn's, their bands alternately light and dark
+		TowerBoardConcreteLight = { Kit.Palette.Concrete[1], Kit.tone(Kit.Palette.Concrete[2], Kit.Detail.TONE) },
+		TowerBoardConcreteDark = { Kit.Palette.Concrete[1], Kit.tone(Kit.Palette.Concrete[2], -Kit.Detail.TONE) },
 		TowerOak = { M.Wood, rgb(150, 104, 58) }, -- brief 64 item 19: oak, 01 96683A
 		TowerSteel = { M.Metal, rgb(52, 58, 65) }, -- brief 64 item 19: bronze and dark, 01 steel 343A41
 		TowerGiwa = { M.Slate, rgb(41, 47, 54) }, -- brief 64 item 19: giwa, 01 292F36
@@ -13255,6 +13258,21 @@ Kit.SeoulTowerKit = {
 	-- the stadium roof's skin (read by the Rust Roof through the kit crate)
 	CREST_SEAM = { Needle = true, Gust = true, SkyGate = true },
 }
+
+-- J's interior hall and park (brief 66 answer 21.29; gust-hall's design, tools/rs/seoul-facades/data/hall_pieces.json):
+-- the hall's values that its design table does not draw, the fine detail its build adds among them. The Rust
+-- seoul-facades hall package reads them through the kit crate; gust-room's walls read PaveT. House-wide detail sizes
+-- the hall reuses stay in Kit.Detail (JOINT for a paving joint's width, SHOE_H for a glass guard's shoe).
+do
+	local paveT = 0.1 -- the hall paving's thickness over block 2's slab top: the design table's K.FLOOR_T
+	Kit.Hall = table.freeze({
+		PaveT = paveT,
+		JointSink = paveT / 2, -- how far a joint reaches into the paving, a course or the kerb border under it
+		PaveFlags = 4, -- (a count) paving flags a lattice bay takes each way: the facade's four panes a bay
+		RodPlate = 1.2, -- a hanger rod's foot and head plate: its side, three rods across, under a rafter's width
+		RodPlateT = Kit.Detail.RING_H, -- its thickness: a stair rod's end under its landing ends flush with it
+	})
+end
 
 -- The food loop's grills (phase 6b1, brief 22 item 7; docs/detail-notes/6b/interfaces.md): the names the Build gives a
 -- grill Part and the food runtime (ServerScriptService.DalbitFood: Tables, Setting) reads. A grill is a Part tagged Tag,

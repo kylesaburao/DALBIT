@@ -10,6 +10,11 @@
 //! 777) and the package writes none there. The ground level reads the switch too: on, the warm prism is no hollow study
 //! prism, and the junction storey keeps its reserved volume.
 //!
+//! **The hall's switch** (`game::hall::HALL`): with the hall off the package's output is byte for byte today's (its
+//! digest, taken before the hall's changes); with it on, the N and S bays lose the rows the hall's balcony openings cut
+//! and take its sub-mullions, last in their elements, and the ceiling hangs the lights its east columns take out no
+//! more.
+//!
 //! **The frame proof:** with the switch on, the table's 134 study rows (`game::junction::table`, phase `fixed`) taken
 //! to the plan through `game::junction::frame` are tiled by the crate's own lowered boxes of those study pieces within
 //! a lattice step: one box a row, but the mid ring's and its line's chamfer faces, cut in two, and the ring line's
@@ -44,6 +49,8 @@ use seoul_facades::game::rooms::rooms;
 use seoul_facades::game::{DetailInputs, GameOut};
 
 use seoul_facades::game::ground::{Ground, Inputs, JUNCTION, StudyChange, layout_switched};
+use seoul_facades::game::hall::keys::{ClassId as HallClass, HallKey};
+use seoul_facades::game::hall::table::table as hall_table;
 use seoul_facades::game::junction::keys::{ClassId, Face, Group, JunctionKey, Phase};
 use seoul_facades::game::junction::table::{Piece, table};
 use seoul_facades::game::junction::{
@@ -204,6 +211,7 @@ fn inputs<'a>(
         fixed,
         plate,
         coplanar: g.coplanar,
+        hall: Switch::Off,
     }
 }
 
@@ -258,6 +266,57 @@ fn element(group: Group, face: Face) -> ElementId {
     )
 }
 
+/// The sha256 of the package's output with the hall off as the junction made it before the hall's changes (b6's
+/// junction at 0493386fd), over its `Debug` text: every element's rows, the bay elements among them, and its lights.
+const TODAYS_DIGEST: &str = "092bcea0f154c31506228fcb70e715d13ac2da3f01dec07b64a5be98b195176b";
+
+/// Catches any change to today's junction while the hall is off: with the hall off, the package's output is byte for
+/// byte today's ([`TODAYS_DIGEST`]).
+#[test]
+fn with_the_hall_off_the_output_is_todays() {
+    assert_eq!(support::sha256_hex(format!("{:?}", glazed()).as_bytes()), TODAYS_DIGEST);
+}
+
+/// Catches the hall's changes leaking or missing: with the hall on, the N and S bay elements each lose the rows the
+/// hall's balcony openings cut there and take the hall's sub-mullions keyed there, last in the element; every other
+/// element keeps its count; and the ceiling hangs the lights the hall's east columns take out no more.
+#[test]
+fn with_the_hall_on_the_bays_take_its_cut_and_its_sub_mullions() {
+    let g = gust();
+    let plate = plate();
+    let fixed: Vec<_> = lowered(Switch::On).rows.values().flatten().collect();
+    let element_of = |tag: &PieceTag| g.map.element_of(tag);
+    let on = junction(&JunctionInputs {
+        hall: Switch::On,
+        ..inputs(Switch::On, &element_of, &fixed, Some(&plate))
+    })
+    .unwrap();
+    let (t, hall) = (table().unwrap(), hall_table().unwrap());
+    let off = glazed();
+    assert_eq!(on.rows.keys().collect::<Vec<_>>(), off.rows.keys().collect::<Vec<_>>());
+    let sub = hall.class(HallClass::FacadeSub).unwrap();
+    for (id, rows) in &off.rows {
+        let key_of = |k: JunctionKey| matches!(k, JunctionKey::Element { group, face } if element(group, face) == *id);
+        let cut = hall.facade_cut.iter().filter(|c| key_of(t.pieces[c.row].key)).count();
+        let subs: Vec<_> = hall
+            .pieces
+            .iter()
+            .filter(|p| p.class == HallClass::FacadeSub && matches!(p.key, HallKey::Facade(k) if key_of(k)))
+            .collect();
+        let made = &on.rows[id];
+        assert_eq!(made.len(), rows.len() - cut + subs.len(), "{id}");
+        for row in &made[made.len() - subs.len()..] {
+            assert_eq!(
+                (&row.part.finish, row.flags),
+                (&sub.finish, sub.flags),
+                "{id}: a hall sub-mullion last"
+            );
+        }
+    }
+    let count = |out: &GameOut| out.lights.values().map(Vec::len).sum::<usize>();
+    assert_eq!(count(&on), count(off) - hall.lights_out.len());
+}
+
 /// Off the package makes nothing, and on it needs the plate.
 #[test]
 fn off_nothing_and_on_the_plate_is_needed() {
@@ -304,7 +363,8 @@ fn table_rows(id: &ElementId) -> Vec<&'static Piece> {
         .map(|&(g, f, _)| (g, f))
         .find(|&(g, f)| element(g, f) == *id)
         .unwrap();
-    t.built()
+    t.built_for(Switch::Off)
+        .unwrap()
         .filter(|p| p.key == JunctionKey::Element { group, face })
         .collect()
 }
@@ -351,7 +411,7 @@ fn on_every_row_takes_its_class_map() {
             made += 1;
         }
     }
-    assert_eq!(made, t.built().count(), "every built row, once");
+    assert_eq!(made, t.built_for(Switch::Off).unwrap().count(), "every built row, once");
     for c in &t.classes {
         assert_eq!(
             Package::of(c.id).is_none(),
@@ -417,7 +477,7 @@ fn on_the_slab_seat_hides_only_the_faces_on_the_slab() {
         )
         .collect();
     let rows: Vec<(ElementId, &[PartRow])> = parts.iter().map(|(id, rows)| (*id, &rows[..])).collect();
-    let seats = seats(TowerKey::Gust, &g.b.place).unwrap();
+    let seats = seats(TowerKey::Gust, &g.b.place, Switch::Off).unwrap();
     assert_eq!(seats.len(), KEY_ROWS.len(), "a seat a key");
     let junction_ids: Vec<_> = glazed().rows.keys().map(|id| check_element(id).unwrap()).collect();
     let touches = |o: &Outcome| {

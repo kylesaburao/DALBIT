@@ -9,18 +9,30 @@
 //! ([`TableLight`]), and the class map ([`ClassInfo`], [`super::classes`]). The table's frame is J's: x the plate's
 //! east, z its south, y studs over the street, the origin on GUST's axis; [`super::frame`] takes it to the plan.
 //!
+//! **The hall's changes** (gust-hall's accepted design, `docs/detail-notes/66/hall-park.md`, brief 66 answer 21.29)
+//! stand behind the hall's one switch (`game::hall::HALL`, which the run passes in) and live in the hall's table, not
+//! this one, so this file stays b7's artifact verbatim: the six bay rows its balcony openings cut and the three Soffit
+//! lights its east columns would hold (the user's "Remove the three"), each listed in the hall's table
+//! (`game::hall::table`'s `facade_cut` and `lights_out`). They are found here only when a caller asks for the rows or
+//! lights with the hall on ([`JunctionTable::built_for`], [`JunctionTable::lights_for`], through
+//! [`JunctionTable::hall_marks`]), so with the hall off the hall's table is never read and every row and light builds
+//! as the artifact has it. With it on, a listed row whose centre or size this table no longer holds, or a listed light
+//! it doesn't hang exactly once, is an error.
+//!
 //! The loader checks what it parses: every class index, key, shape and phase names one this crate knows, every class's
 //! rows number its `count`, only rows built now are replaced, and every light is a `kit:Soffit`
 //! ([`super::lights::soffit_class`]).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
 use serde::Deserialize;
 
+use super::Switch;
 use super::classes::{ClassInfo, ClassRow, class_map};
 use super::keys::{ClassId, JunctionKey, Phase, PieceShape};
 use super::lights::soffit_class;
+use crate::game::hall::table::{HallTable, table as hall_table};
 use crate::{FacadeError, Result};
 
 /// The data file, relative to the crate's folder.
@@ -80,6 +92,16 @@ pub struct TableLight {
     pub at: [f64; 3],
 }
 
+/// What the hall takes out of the table (module doc): the rows its balcony openings cut and the lights its east columns
+/// hold, by their places in [`JunctionTable::pieces`] and [`JunctionTable::lights`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HallMarks {
+    /// The rows cut.
+    pub cut: BTreeSet<usize>,
+    /// The lights taken out.
+    pub out: BTreeSet<usize>,
+}
+
 /// The table, parsed and checked.
 #[derive(Clone, Debug, PartialEq)]
 pub struct JunctionTable {
@@ -113,12 +135,76 @@ impl JunctionTable {
         self.k.get(name).copied().ok_or_else(|| data(format!("no K.{name}")))
     }
 
-    /// The pieces the build makes: every row of a class built now or with the doorways, less the rows a doorway
-    /// replaces.
-    pub fn built(&self) -> impl Iterator<Item = &Piece> {
-        self.pieces
+    /// What the hall `hall` takes out: with it on, [`Self::hall_marks`] of the hall's table; with it off, nothing, and
+    /// the hall's table is not read.
+    fn marks_for(&self, hall: Switch) -> Result<HallMarks> {
+        if hall.is_on() {
+            self.hall_marks(hall_table()?)
+        } else {
+            Ok(HallMarks::default())
+        }
+    }
+
+    /// The pieces the build makes with the hall `hall`: every row of a class built now or with the doorways, less the
+    /// rows a doorway replaces and, with the hall on, the rows its balcony openings cut; an error where the hall's
+    /// list no longer matches this table (module doc).
+    pub fn built_for(&self, hall: Switch) -> Result<impl Iterator<Item = &Piece>> {
+        let cut = self.marks_for(hall)?.cut;
+        Ok(self.pieces.iter().enumerate().filter_map(move |(row, p)| {
+            (!p.replaced && !cut.contains(&row) && self.class(p.class).is_ok_and(|c| c.phase != Phase::Fixed))
+                .then_some(p)
+        }))
+    }
+
+    /// The lights the build hangs with the hall `hall`: every light, less, with the hall on, the ones its east columns
+    /// take out; an error where the hall's list no longer matches this table (module doc).
+    pub fn lights_for(&self, hall: Switch) -> Result<impl Iterator<Item = &TableLight>> {
+        let out = self.marks_for(hall)?.out;
+        Ok(self
+            .lights
             .iter()
-            .filter(|p| !p.replaced && self.class(p.class).is_ok_and(|c| c.phase != Phase::Fixed))
+            .enumerate()
+            .filter_map(move |(i, l)| (!out.contains(&i)).then_some(l)))
+    }
+
+    /// The rows the hall `hall` cuts and the lights it takes out (module doc): each cut row must be a row built now
+    /// that no doorway replaces, at the centre and size the hall's table read there, and each light must hang exactly
+    /// once.
+    pub fn hall_marks(&self, hall: &HallTable) -> Result<HallMarks> {
+        let mut marks = HallMarks::default();
+        for cut in &hall.facade_cut {
+            let piece = self
+                .pieces
+                .get(cut.row)
+                .ok_or_else(|| data(format!("the hall cuts row {}, past the table", cut.row)))?;
+            let phase = self.classes.iter().find(|c| c.id == piece.class).map(|c| c.phase);
+            if !same(piece.centre, cut.centre)
+                || !same(piece.size, cut.size)
+                || piece.replaced
+                || phase != Some(Phase::Now)
+            {
+                return Err(data(format!(
+                    "the hall cuts row {}, which is no longer the built row it read",
+                    cut.row
+                )));
+            }
+            marks.cut.insert(cut.row);
+        }
+        for light in &hall.lights_out {
+            let mut found = self
+                .lights
+                .iter()
+                .enumerate()
+                .filter(|(_, l)| l.key == light.key && same(l.at, light.at));
+            let (Some((i, _)), None) = (found.next(), found.next()) else {
+                return Err(data(format!(
+                    "the hall takes out a light at {:?} this table doesn't hang once",
+                    light.at
+                )));
+            };
+            marks.out.insert(i);
+        }
+        Ok(marks)
     }
 }
 
@@ -224,4 +310,10 @@ fn piece(r: &RawPiece, ids: &[ClassId]) -> Result<Piece> {
         lean: *lean,
         replaced: *replaced == REPLACED,
     })
+}
+
+/// Whether two of the tables' triples are the same numbers: both files carry the pages' literals, so they parse to the
+/// same doubles.
+fn same(a: [f64; 3], b: [f64; 3]) -> bool {
+    a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits())
 }

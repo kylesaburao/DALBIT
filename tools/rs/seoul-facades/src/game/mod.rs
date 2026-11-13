@@ -21,6 +21,7 @@ pub mod fitout;
 pub mod garden_fit;
 pub mod glazing;
 pub mod ground;
+pub mod hall;
 pub mod junction;
 pub mod layers;
 pub mod park;
