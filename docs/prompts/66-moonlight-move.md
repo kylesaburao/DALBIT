@@ -277,6 +277,11 @@ dir1, which works under the main director dir-1 (the user: "The other director i
   shown gust-hall-turn e7c9e9a7b: GUST 39,425 to 44,465 parts, the Building untouched, one azalea disc floating 0.4 with
   its fix to follow): "Release it". It lands after F6e. If F6e isn't on main by the turn's Play, the two updraft items
   ("never carried", "turned back at the outer edge") move to F6e's own check.
+- 21.40 **The floating azalea** (the user, 2026-11-13, shown b6's review of gust-hall's layers-stands-on.patch: the
+  stacked cap rides its bearer, so azalea 402's middle disc ends 0.42 shorter and its cap 0.42 taller than the accepted
+  table; the cause, place_ranked reading round parts as boxes, needs a turn of its own): "Patch now, cause later". The
+  patch ships in the hall's next pass with b6's one change; the cause fix (round parts tested as discs and balls) is
+  b6's next pass, with its own turn diff, and restores the design heights.
 - 21.31 **Rain on J's glass** (sky-rain's TestPlace2 measure: GUST's storeys overhang J's facade 70 to 90 studs, so the
   vertical rule leaves J's glass dry against 21.15): "Slant with the wind": wet glass tests a ray slanted with the
   wind's lean, so glass under an overhang facing the weather gets drops; falling rain stays vertical, decided at build
