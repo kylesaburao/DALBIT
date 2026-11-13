@@ -27,7 +27,7 @@ expected, gates PASS; place 398,551; tower Play in MOONLIGHT 9/9 PASS). Item 193
   (incl. the BuildingFrame symlink as a regular forwarder) after the reset.
 - g4 ac98cf172ce659048: idle; E6 (TestPlace3, Studio-only seam, measures item 193) waits for my go after the reset;
   its mb4.md entry for H, P and E6 lands at its next step.
-- b5 af2b8aa1429b8c658: idle. Site Stage B integrated and green on b5r-64-site-s7 90226fd37 (page 7,338 parts, 0 blocking,
+- b5 af2b8aa1429b8c658: idle. Brief 67 Scripts row table on b5r-67-scripts 3dcbc6984, unlanded: skyceiling_test and seat_facing_test fail (the gates build mock's typeof doesn't answer "EnumItem"; my call on resume: fix the mock, not kitAttrs, then rerun both). Site Stage B integrated and green on b5r-64-site-s7 90226fd37 (page 7,338 parts, 0 blocking,
   UNEXPLAINED 0, 0 Site parts in halls); area file on b5-area-1112b b02cf46fc;
   land, TestPlace2 look (show user NEEDLE court 158.4 long, Concrete east ground) and MOONLIGHT turn after the reset and gust-sky.
 - Idle: b6 ab5ce2de653d4d6f3 (next-pass list in its area file), g2 ae09cc290e56c466a, b4 afb40a92f627a59af; b7's merged
