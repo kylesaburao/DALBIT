@@ -129,7 +129,7 @@ end
 -- 4. the service lift at the garden (decision 27; Kit.Lifts.Service.Floors and Landings[GARDEN]): Core181's service
 -- door on the core's west face, its span the service landing's (Service.Doors). Where the service lift stops at the
 -- garden it opens: the sill under its two leaves and the stainless casing round the opening, its front the landing's
--- casing depth off the bare wall; where it doesn't, the door stays fixed cladding (Core.floor): no sill, leaves or casing
+-- casing depth off the bare wall; where it doesn't, its two leaves stay closed (Core.floor), with no sill or casing
 do
 	local S, key = KitM.Lifts.Service, KitM.Lifts.GARDEN
 	local stops = table.find(S.Floors, key) ~= nil
@@ -174,8 +174,8 @@ do
 			"Core181's service door opens: %d sill, %d leaves, %d casing members (%d with a front off %.2f)",
 			sills, leaves, casing, casingBad, front or 0))
 	else
-		check(sills == 0 and leaves == 0 and casing == 0, string.format(
-			"Core181's service door stays shut (no stop at %s): %d sill, %d leaves, %d casing members",
+		check(sills == 0 and leaves == 2 and casing == 0, string.format(
+			"Core181's service door stays closed (no stop at %s): %d sill, %d leaves, %d casing members",
 			key, sills, leaves, casing))
 	end
 end
