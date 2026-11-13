@@ -41,6 +41,14 @@ fully detailed at the level of furniture and construction detail as the moonligh
   - **Turn B** carries L3 and L4. L3 is the park runtime (5a, Luau). L4 is the Rust work: `park_plan` and the tea
     kiosk on b6's page writer and hooks, then b6's Seoul page regeneration.
   - The old garden is closed and refuses orders from turn 3 on, so retiring it before the park runtime loses no play.
+- **Turn A candidate:** `turnA-67` at b0e6e2d3c (pushed, on main aeebd6685's parent; the commits after it are
+  docs-only). It holds L1, gust-sky's two lift commits (e1d7aae8c, 10de4cf71), my 5b (b6abb4041 removal, a8cdbfdfb
+  Lifts.GARDEN gone, README and docs commits), g2's trench sizzle and ECLIPSE level, the regenerated numerics
+  (87da1a208) and the Build5o districtName fix (b0e6e2d3c: `Kit.WorldRoots.District`, since under Arrival = Gust the
+  street lobby path starts at Dalbit). 5b deletes SkyGarden.luau, SkyCeiling.luau, SkyGardenSound.luau and
+  skyceiling_test. The full suite (598 PASS), eclipse_proofs, rave_golden (SAME), the gate (ALL PASS, 3 STALE baseline
+  rows) and the folder check (empty) all pass. land.sh stops at "needs the director: show data" (the numerics).
+  The writer moves the live SkyGarden to ServerStorage as SkyGarden_Pre67 and deletes the turn-3 backups.
 - **Branches** (all local, none landed):
   - `skygate-sky-67-readers` (4efa5c290; worktree k-bbq-roblox-skygate-sky): L1.
     - It adds `Kit.SkyGarden = { Name = { ko, en }, Model }`, defined just above `Kit.Lifts`.
