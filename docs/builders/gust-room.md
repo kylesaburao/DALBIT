@@ -37,8 +37,14 @@ Nothing of this area is live yet.
 
 ## In flight
 
-- The design (dir1's brief, 2026-11-13): a Fable design subagent, Sonnet judge rounds (at most 5), one design artifact
-  for the user with a recommended answer on each open item. The build follows the user's acceptance.
+- The first-look draft (the user: "show me a draft/mockup first as I want to see before committing build effort to
+  it"): https://claude.ai/artifact/TZoY6q1SWzLpwyCWxnZL5T, source `docs/detail-notes/66/gust-room.html` with the rough
+  note `gust-room-design.md` (a451daa7f). It waits for the user's word. No build effort (no implementers, Build or Kit
+  edits, or test-place builds) until the user accepts it; then Sonnet judge rounds (at most 5) against the user's notes
+  and the full element tables, then the build.
+- The seam agreed with gust-hall (note section 12): bridges at both ends at plate x 187.5 to 199.5, hung from the
+  ceiling, starting 2.0 off the plate; gust-room builds the 2.0 deck piece and the balustrade returns; steps 20 out on
+  the west face and the north face west of x 144; the lift and stair tower at plate x 166.5 to 187.5, y 242 to 263.
 
 ## The user's answers that bind the design (brief 66, "The hall, park and walls interview")
 
@@ -57,4 +63,9 @@ Nothing of this area is live yet.
 
 ## Open items
 
-- None recorded yet.
+- The draft's nine questions wait for the user (stone, upper band, glass on HWA's blank walls, step size, faces,
+  seats, corridor ends, detailed or lean, the glass material).
+- The corridor openings go live only after gust-sky splits or retires the PortalSouth and PortalNorth updraft edges.
+- To be checked in the place: the fins' tips compute to about 0.3 outside the plate; the edge-band count (56) and the
+  sums row of the lean rails and telescopes are estimates.
+- The draft was render-checked at desktop width in the dark scheme only; its figure 5 draws the lift box schematically.
