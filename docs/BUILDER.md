@@ -120,6 +120,8 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      failure goes to the section whose files fail. No throwaway regenerations or comparison worktrees unless a diff is
      the question being asked. rave.sh runs only on that final train, and nobody else reruns it. It never blocks the
      MOONLIGHT turn (the user, 2026-11-03, brief 42 answer 147): a later failure becomes a post-delivery fix.
+     A package goes to land.sh without its own `check.sh` or full suite first: land.sh's step 3 runs them (the user,
+     2026-11-13, brief 66 21.44: "Fast path, released").
   7. **Owner review runs alongside the checks** (the user, 2026-11-13). A fix in another owner's files goes to that
      owner as soon as its diff and expected output are known, and the owner reads it once while the checks run, never
      after them. It lands when both pass; a later round only for a FAIL or a change to the diff.
