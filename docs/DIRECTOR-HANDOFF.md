@@ -2,6 +2,10 @@
 
 ## Live state (2026-11-13, turn 3 live)
 
+**Session dir1 shut down (2026-11-13, the user: "Shutdown").** Nothing in flight; every builder idle with its area file
+current. The builder agent ids below are historical: a new director starts fresh builders from `docs/builders/<name>.md`.
+Rojo and the auto-pull were left running (DO NOT DISCONNECT ROJO); all four serves answered 200 at shutdown.
+
 **DO NOT DISCONNECT ROJO** (the user, 2026-11-12): no `places.sh stop`, no serve restart, no checkout move that needs
 one, no landing where a folder vanishes (folder check from the merge base prints nothing); nothing asks for a reconnect.
 
