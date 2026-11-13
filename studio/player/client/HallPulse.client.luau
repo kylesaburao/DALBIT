@@ -21,7 +21,7 @@
 -- fades the lights from and back to the built state over FadeSeconds, and one RenderStepped connection lives only while the gate
 -- is open or fading. Each deck's beat number is looked up per frame (no allocation); the decks' levels and bass are sampled
 -- every MixConfig.Judge.SampleSeconds and when the state changes.
--- Absent fixtures: nothing happens, with one warning after Config.StreamWarnSeconds if none has streamed in.
+-- Absent fixtures: nothing happens, with one warning after Config.StreamWarnSeconds inside the hall gate with no fixture streamed in.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.HallPulse. Mirror of studio/player/client/HallPulse.client.luau.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -200,6 +200,7 @@ local pulseFolder: Folder? = nil
 local publishedPulse: number? = nil
 local gateValue = 0
 local inside = false
+local insideSince: number? = nil -- os.clock() when the player entered the gate, nil outside
 local stepConnection: RBXScriptConnection? = nil
 
 local function decodeState()
@@ -438,6 +439,16 @@ end
 
 local function checkGate()
 	inside = insideGate()
+	if not inside then
+		insideSince = nil
+	else
+		local since = insideSince or os.clock()
+		insideSince = since
+		local held = fixtures
+		if held ~= nil and held:count() == 0 and os.clock() - since >= Config.StreamWarnSeconds then
+			warnOnce("fixtures", "no hall light fixtures found under the Building, the lights stay as built")
+		end
+	end
 	if inside or gateValue > 0 then
 		connectStep()
 	end
@@ -530,12 +541,6 @@ task.spawn(function()
 	local root = workspace:WaitForChild(PlaceNames.Root)
 	local building = root:WaitForChild(PlaceNames.Building)
 	fixtures = HallPulseFixtures.new(building, params, scope)
-	task.delay(Config.StreamWarnSeconds, function()
-		local held = fixtures
-		if held ~= nil and held:count() == 0 then
-			warnOnce("fixtures", "no hall light fixtures found under the Building, the lights stay as built")
-		end
-	end)
 end)
 
 start()
