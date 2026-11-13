@@ -46,3 +46,13 @@ turn comes after turn 3. Before gust-sky's held commit 0cdc4e917 (`gust-sky-g`, 
 stop) can land, skygate-sky fixes its readers: SkyGarden.luau:408, seat_facing, the build mock and the sky ceiling. The
 jeongja's stable names are in `docs/builders/b7-tower-detail.md` "Next" item 3. Answer 21's interior hall and park and
 MOONLIGHT's walls as a room belong to dir1's builders (gust-hall, gust-room), not to this brief.
+
+**The director's calls on skygate-sky's landing order** (2026-11-13):
+- L1, the reader fix (`Kit.SkyGarden`, the five readers incl. `Build5o.rootNames`): a Kit value a context constructor
+  reads, so it rides turn A with L2 (`docs/ops/rules.md` "When studio/build merges"), not landed early.
+- Two turns. Turn A: L1 + L2 (gust-sky's 0cdc4e917 + 5b: the garden kind out, floor 181 as the closed storey,
+  `Kit.Lifts.Closed = {}`). The garden is closed and unreachable since turn 3, so it leaves before the park's runtime.
+  Turn B: L3 (the park runtime) + L4 (the Rust park page, b6's hooks).
+- b7's "Next" item 3 (stable names TeaTable, TeaCushion1-4 in garden_fit): skygate-sky's implementer, to b7's spec,
+  telling b6 (b7 is not running).
+- b6's four park asks start after its set_back and ridge-roll items, for turn B.
