@@ -14,7 +14,8 @@
 --                 the pane's GET MOON and VIEW PASS show STORE on the tile asked for (MoonStoreTab.focusOn)
 --   MoonShopTab, MoonStoreTab, MoonOwnedTab, MoonAlbumTab, MoonStatsTab, MoonEventsTab
 --                 the tabs (Kit.MoonPanel.Tabs; MoonNames.Tab), each registered with MoonTabs (the registry any client
---                 module adds a tab through: GOALS is the goals' own) with its sizing: SHOP, STORE and OWNED Full,
+--                 module adds a tab through: GOALS is the goals' own) with its sizing: SHOP, STORE and OWNED Full
+--                 (SHOP and OWNED Content, from MoonShopTab's fit, while an item is open alone in a phone's room),
 --                 ALBUM Pane, STATS and EVENTS (each sized from its model, its fact tab's fit) Content. The panel's track shows the registered tabs in Kit's order and
 --                 is made anew when a registration comes
 --   MoonStoreRules the STORE tab's rows
@@ -49,7 +50,8 @@
 -- UNAVAILABLE, the ALBUM nothing).
 -- Sizes are px at ReferenceHeight under the panel's UIScale p while wide (MoonLayout.panelScale), device px while compact.
 -- The layout is worked anew on a change of the screen, the discs present, the header's width, the shown tab, or the
--- shown box's size as far as its sizing reads it (MoonPanel.contentChanged), and the tab is drawn anew when the mode
+-- shown box's size as far as its sizing reads it (MoonPanel.contentChanged), or a draw that changes the shown tab's
+-- sizing (render, against the sizing last laid out), and the tab is drawn anew when the mode
 -- flips or the compact body moves to the other room (MoonPaneCompact.redraws: a phone turning, a window resized).
 -- While the panel is open the toast stands in the topbar strip above it. Each draw hands the tab its mode, p, MoonType
 -- and a fresh focus record; a switch by the track or LB/RB then lands the gamepad on its focus.first.
@@ -110,9 +112,11 @@ local MoonRing = require("./MoonRing")
 local MoonVenueEvents = require("./MoonVenueEvents")
 local MoonRules = require("./MoonRules")
 local MoonScroll = require("./MoonScroll")
+local MoonShopRules = require("./MoonShopRules")
 local MoonShopTab = require("./MoonShopTab")
 local MoonStatsTab = require("./MoonStatsTab")
 local MoonStoreTab = require("./MoonStoreTab")
+local MoonTabFit = require("./MoonTabFit")
 local MoonTabs = require("./MoonTabs")
 local MoonToast = require("./MoonToast")
 local MoonType = require("./MoonType")
@@ -164,22 +168,40 @@ local connections: { RBXScriptConnection } = {}
 -- the tabs drawn from the state alone register before the panel is made; ALBUM and EVENTS, which keep instances and
 -- sources of their own, register below
 local SIZING = MoonLayout.Sizing
-MoonTabs.register(TAB.Shop, MoonShopTab.render, { sizing = SIZING.Full })
-MoonTabs.register(TAB.Store, MoonStoreTab.render, { sizing = SIZING.Full })
-local state = MoonHudState.new(V.PanelWidthMax)
-local stats = MoonStatsTab.new(state)
-MoonTabs.register(TAB.Stats, stats.render, { sizing = SIZING.Content, fit = stats.fit })
--- OWNED is Full, or sized to its content while there is nothing yet (States N)
-MoonTabs.register(TAB.Owned, MoonOwnedTab.render, {
-	sizing = SIZING.Full,
-	now = function(): MoonLayout.Sizing?
-		return MoonOwnedTab.sizingNow(state)
-	end,
-})
+local PLACE = MoonShopRules.Place
 local look = MoonLook.new(V, D)
 local render: () -> () -- the header and the shown tab drawn anew (below)
 local placeAll: () -> () -- the panel laid out anew (below)
 local draw: MoonLook.Draw -- what each tab draws with (below)
+local laid: MoonLayout.Sizing? = nil -- the shown tab's sizing the panel was last laid out for (placeAll)
+-- SHOP is Full, or sized to its pane while an item is open alone in a phone's room (MoonShopTab.sizingNow)
+MoonTabs.register(TAB.Shop, MoonShopTab.render, {
+	sizing = SIZING.Full,
+	now = function(): MoonLayout.Sizing?
+		return MoonShopTab.sizingNow(draw, PLACE.Shop)
+	end,
+	fit = function(room: MoonTabFit.Room): MoonTabFit.Fit?
+		return MoonShopTab.fit(draw, PLACE.Shop, room)
+	end,
+})
+MoonTabs.register(TAB.Store, MoonStoreTab.render, { sizing = SIZING.Full })
+local state = MoonHudState.new(V.PanelWidthMax)
+local stats = MoonStatsTab.new(state)
+MoonTabs.register(TAB.Stats, stats.render, { sizing = SIZING.Content, fit = stats.fit })
+-- OWNED is Full, or sized to its content while there is nothing yet (States N), or to its pane as SHOP's
+MoonTabs.register(TAB.Owned, MoonOwnedTab.render, {
+	sizing = SIZING.Full,
+	now = function(): MoonLayout.Sizing?
+		local nothing: MoonLayout.Sizing? = MoonOwnedTab.sizingNow(state)
+		if nothing ~= nil then
+			return nothing
+		end
+		return MoonShopTab.sizingNow(draw, PLACE.Owned)
+	end,
+	fit = function(room: MoonTabFit.Room): MoonTabFit.Fit?
+		return MoonShopTab.fit(draw, PLACE.Owned, room)
+	end,
+})
 local input: MoonInput.Input
 local edge: EdgeSlot.Panel
 local panel: MoonPanel.Panel
@@ -264,6 +286,10 @@ function render()
 	if state.scrollRow ~= nil then
 		scroll.settle()
 	end
+	-- a draw that changed the tab's sizing (an item opened alone, or closed: MoonShopTab.sizingNow) lays it out anew
+	if laid ~= nil and MoonTabs.sizing(shown) ~= laid then
+		placeAll()
+	end
 end
 draw = {
 	look = look,
@@ -299,7 +325,9 @@ function placeAll()
 	local mode = state.mode
 	local before: MoonPaneCompact.Laid = { compact = mode == MoonLayout.Mode.Compact, roomH = state.roomH }
 	local still = not state.open or player:GetAttribute(REDUCE_MOTION) == true
-	if panel.layout(player, state, sizing(), still) then
+	local now: MoonLayout.Sizing = sizing()
+	laid = now
+	if panel.layout(player, state, now, still) then
 		toast.place()
 	end
 	if state.mode ~= mode then

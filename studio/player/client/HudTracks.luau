@@ -24,7 +24,13 @@
 --     role; the chosen one the Led tint at SelectedFillTransparency with Primary words. Across (the default): the
 --     options TrackPadding apart in the track's fill and TrackBorder line (as the tabs), as wide as its options;
 --     `padding` (inside the line), `gap` (between options) and `line` (its width) px in place of TrackPadding,
---     TrackPadding and RingWidth (the MOON panel's compact tab track).
+--     TrackPadding and RingWidth (the MOON panel's compact tab track). `widths` (px, by option: the words' widths from
+--     the caller's model, HudFontMetrics) sizes each option across at its words' width and padX each side, never
+--     narrower than it is tall, its words centred in it, so the drawn track is its model's width (the MOON tab track;
+--     options without pills). `bare`: across without its own fill and line, `padding` inside its edge, for a caller
+--     that draws them round a fixed frame (HudTracks.frame) the track scrolls inside (the MOON phone slot strip).
+--   HudTracks.frame(frame, line?): the track's fill and `line` px line (default RingWidth) inside `frame`'s edge, fully
+--     round: a bare track's frame.
 --     `vertical`: the options one under another, each its parent's width (root.Size X is yours), no fill or line, each
 --     word at the left and, for a label in `pills`, a pill (HudChips.tag with `pill`'s words, `pillPadX` px inside its
 --     ends) RowGap in from the option's right. Each option takes the Led focus ring (HudChips.focus): outside an option
@@ -100,6 +106,8 @@ export type TrackOptions = {
 	padding: number?,
 	gap: number?,
 	line: number?,
+	widths: { number }?,
+	bare: boolean?,
 	onSelect: ((index: number, label: string) -> ())?,
 }
 
@@ -401,7 +409,14 @@ function HudTracks.pill(picks: Track, label: string, shown: boolean)
 end
 
 -- an option's button and words: across, as wide as its words; vertical, its track's width with the words at the left
-local function optionButton(picks: Track, label: string, index: number, height: number, padX: number): TextButton
+local function optionButton(
+	picks: Track,
+	label: string,
+	index: number,
+	height: number,
+	padX: number,
+	width: number?
+): TextButton
 	local button: TextButton = HudText.new("TextButton", nil)
 	button.BackgroundColor3 = HudLook.color(N.Led)
 	button.BorderSizePixel = 0
@@ -418,6 +433,13 @@ local function optionButton(picks: Track, label: string, index: number, height: 
 		button.Size = UDim2.new(1, 0, 0, height)
 		text.Position = UDim2.new(0, padX, 0.5, 0)
 		text.Size = UDim2.fromOffset(0, height)
+	elseif width ~= nil then
+		-- the model's width: the words and padX each side, never narrower than the option is tall
+		button.Size = UDim2.fromOffset(math.max(width + 2 * padX, height), height)
+		text.AutomaticSize = Enum.AutomaticSize.None
+		text.Position = UDim2.fromScale(0, 0.5)
+		text.Size = UDim2.fromScale(1, 1)
+		text.TextXAlignment = Enum.TextXAlignment.Center
 	else
 		button.Size = UDim2.fromOffset(0, height)
 		button.AutomaticSize = Enum.AutomaticSize.X
@@ -445,15 +467,20 @@ local function trackFrame(opts: TrackOptions, vertical: boolean): Frame
 		root.AutomaticSize = Enum.AutomaticSize.Y
 	else
 		local house = HudLook.number(N.TrackPadding)
-		local border = if opts.line ~= nil then opts.line else HudLook.number(N.RingWidth)
+		local bare = opts.bare == true
+		local border = if bare then 0 elseif opts.line ~= nil then opts.line else HudLook.number(N.RingWidth)
 		local padding = if opts.padding ~= nil then opts.padding else house
 		local gap = if opts.gap ~= nil then opts.gap else house
 		list.FillDirection = Enum.FillDirection.Horizontal
 		list.Padding = UDim.new(0, gap)
 		root.Size = UDim2.fromOffset(0, HudLayout.tabsHeight(1, opts.height, gap, padding, border))
 		root.AutomaticSize = Enum.AutomaticSize.X
-		track(root, border)
-		HudLook.corner(root)
+		if bare then
+			root.BackgroundTransparency = 1
+		else
+			track(root, border)
+			HudLook.corner(root)
+		end
 		pad(root, border + padding)
 	end
 	list.Parent = root
@@ -475,7 +502,8 @@ function HudTracks.track(parent: Instance?, opts: TrackOptions): Track
 		pillPadX = opts.pillPadX,
 	}
 	for i, label in opts.labels do
-		local button = optionButton(t, label, i, opts.height, padX)
+		local widths = if vertical then nil else opts.widths
+		local button = optionButton(t, label, i, opts.height, padX, if widths ~= nil then widths[i] else nil)
 		t.buttons[i] = button
 		button.Activated:Connect(function()
 			if t.selected == i then
@@ -496,6 +524,11 @@ function HudTracks.track(parent: Instance?, opts: TrackOptions): Track
 		t.root.Parent = parent
 	end
 	return t
+end
+
+function HudTracks.frame(frame: Frame, line: number?)
+	track(frame, line)
+	HudLook.corner(frame)
 end
 
 -- ---------------------------------------------------------------- list box

@@ -199,6 +199,8 @@ A new `value` updates the number in place; a new tier or strength draws the run 
   and its accessible name is MOON. Until `MoonCoinImage` is set, the word MOON stands in its place.
 - **Robux:** R$, a space, then the number, in the same tier. R$ appears nowhere else.
 - An Amount never wraps. A column of Amounts right-aligns on the end of the number.
+- An Amount is as wide as its model (`HudAmountRules.width`, `HudFontMetrics`) from its first frame, so a column sized
+  from that model keeps `SectionGap` either side of it (GOALS' count, reward and action columns).
 
 ### Tag, KeyCap, Rule
 
@@ -437,9 +439,15 @@ next slot. Examples: BOUGHT, GIFT SENT, BUY FAILED, ECLIPSE ONLY.
 
 A Track holds Pills. It is `HudTracks.tabs` and `HudTracks.track` as today: a `TrackFill` well with a `TrackBorder`
 line, `TrackPadding` 4 inside and between the pills, fully round on one row and `TrackRadius` on more. It is only as
-wide as its pills. The MOON panel's tab track, where it is wider than its room on a phone, scrolls across inside it
-with a fade at each end where more lies past: the least that shows the selected pill whole and clear of those fades
-(`MoonScrollRules.tabScroll`); an unselected pill at an end may be cut, as the phone boards draw it.
+wide as its pills, each pill as wide as its words and its padding (never under `TargetHeight`). The MOON panel's tab
+track sizes each pill from its words' measured width (`HudFontMetrics`, the track's `widths`), so the drawn track is
+the one its fit reads: compact, the pills keep the most padding from `CompactTabPaddingX` down to
+`CompactTabPaddingXMin` that fits beside the balance and SAVING OFF's Tag, which always shows its words
+(`MoonLayout.headerFit`; PhoneStats, PhoneGoals). Where the track is still wider than its room it scrolls across inside
+it with a fade at each end where more lies past: the least that shows the selected pill whole and clear of those fades
+(`MoonScrollRules.tabScroll`); an unselected pill at an end may be cut, as the phone boards draw it. The phone slot
+Track (PhoneShop) keeps its well, line and round caps on a fixed strip (`HudTracks.frame`) and scrolls its pills inside
+the line (a `bare` track), the fades inside the caps, the chosen slot in view.
 
 ### ListRow
 
@@ -529,7 +537,8 @@ content, such as the DJ panel's LOAD list, its MORE menu and the LEAVE THE DECKS
   below, are two columns `BlockGap` apart. The preview takes the rest of the width (358 at 844 x 390, 243 at
   667 x 375). Then comes a `StackWidth` column holding the PriceBlock, `SectionGap`, then the ActionStack. Its height
   is `ButtonHeight + SectionGap` plus the column (PriceBlock 40 + 16 + stack 96): 212 with slots 2. That fits the
-  compact panel's body of 239 at 844 x 390 and 229 at 667 x 375 (item 168.1's 86 px of chrome).
+  compact panel's body of 239 at 844 x 390 and 229 at 667 x 375 (item 168.1's 86 px of chrome). An item open alone
+  (the Phone room) sizes the panel to it, 86 + 212 = 298 (PhoneItem, PhoneShort: `MoonPaneCompact.sizing`).
 - **Nested:** a Pane that is an EdgePanel's body is not a second plate. There is no glass on glass and no padding of
   its own; the EdgePanel's plate and padding apply.
 
@@ -554,6 +563,11 @@ A Card is one item in a grid, pressable as a whole.
 export type CardSpec = { preview: Instance, name: string, amount: AmountSpec?, tag: string?, state: "Rest" | "Selected" | "Unavailable", onActivated: () -> () }
 HudCard.new(parent: Instance, spec: CardSpec, size: Vector2) -> Card  -- size is the grid's (MOON: CardHeight 208), the same for every card
 ```
+
+On a phone (`EdgeSlot.phone`) MOON's SHOP and OWNED grids are PhoneShop's and PhoneOwned's: the slot Track picks the
+slot and the grid holds that slot's Cards alone, two across with no heading, each `PhoneCardHeight` 128 tall with its
+`PhoneCardPicture` 64 preview over its name and Amount (`MoonCard.new`). Off a phone a compact grid keeps the Tablet
+board's 84-tall tiles (`CompactCardHeight`) under each slot's heading.
 
 It is glass at `TrackFillTransparency` with `CornerRadius` corners and `RowGap` padding. The name (VALUE) and the
 Amount (META, Rest) sit `TightGap` apart under the preview. States: rest (40 % ring), hover (75 %), pressed (14 %

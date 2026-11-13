@@ -21,10 +21,16 @@
 -- and never where the open edge panel leaves it no room (`covered`: HotbarRules.layout's, as the compact MOON panel on a
 -- phone; board-check R3-7).
 --   HotbarRules.visible(count, photo, under, covered?) -> boolean
---   HotbarRules.obstacles(panel?, jump?) -> { Rect }   what the bar keeps clear of: none while no edge panel's box is
---                                    given; the open panel's box, and on touch the jump button's (`jump`, Sprint's
---                                    published box), so the bar never stands beside the panel over the jump button
---                                    (board-check R3-7)
+--   HotbarRules.obstacles(panel?, jump?, rail?) -> { Rect }   what the bar keeps clear of: the right-edge discs' box
+--                                    (`rail`, HotbarRules.rail) whenever it is given, so the bar never stands under the
+--                                    disc column (beside a full-height panel it hides rather than move under the
+--                                    discs); the open panel's box, and with it on touch the jump button's (`jump`,
+--                                    Sprint's published box), so the bar never stands beside the panel over the jump
+--                                    button (board-check R3-7)
+--   HotbarRules.rail(discs, areaW, areaH) -> Rect?   the disc column's box in a GUI areaW x areaH px: the union of the
+--                                    discs standing (`discs`, each an EdgeSlot.place slot: `inset` from the GUI's right
+--                                    edge to the disc's right edge, `rise` from the GUI's middle up to its centre, `size`
+--                                    its diameter); nil with none
 -- Input (answers 34, 36, 51, 57, 58): the number keys 1 to 0 pick slots 1 to 10 (V.Keys); the same key or a click on
 -- the equipped slot puts the tool away; the gamepad's D-pad steps through the bar (wrapping round its ends), its right
 -- trigger takes a bite or sip and B puts the tool away (V.Gamepad). Any other input, the mouse wheel included, is no
@@ -82,6 +88,8 @@ export type Config = {
 export type Action = { kind: string, slot: number? }
 
 export type Rect = { x: number, y: number, w: number, h: number }
+-- a right-edge disc's place (EdgeSlot.Slot, as far as the rail's box reads it), px
+export type Disc = { inset: number, rise: number, size: number }
 
 -- a stretch of the bottom row, HUD px from `a` to `b` across
 type Stretch = { a: number, b: number }
@@ -181,11 +189,32 @@ function HotbarRules.count<T>(slots: Slots<T>): number
 	return n
 end
 
-function HotbarRules.obstacles(panel: Rect?, jump: Rect?): { Rect }
-	if panel == nil then
-		return {}
+function HotbarRules.obstacles(panel: Rect?, jump: Rect?, rail: Rect?): { Rect }
+	local out: { Rect } = {}
+	if panel ~= nil then
+		table.insert(out, panel)
+		if jump ~= nil then
+			table.insert(out, jump)
+		end
 	end
-	return if jump ~= nil then { panel, jump } else { panel }
+	if rail ~= nil then
+		table.insert(out, rail)
+	end
+	return out
+end
+
+function HotbarRules.rail(discs: { Disc }, areaW: number, areaH: number): Rect?
+	local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
+	for _, d in discs do
+		local r = areaW - d.inset
+		local mid = areaH / 2 - d.rise
+		left, right = math.min(left, r - d.size), math.max(right, r)
+		top, bottom = math.min(top, mid - d.size / 2), math.max(bottom, mid + d.size / 2)
+	end
+	if right < left then
+		return nil
+	end
+	return { x = left, y = top, w = right - left, h = bottom - top }
 end
 
 function HotbarRules.visible(count: number, photo: boolean, under: boolean, covered: boolean?): boolean
