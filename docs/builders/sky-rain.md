@@ -16,8 +16,18 @@ Started 2026-11-13 by dir1 (working under the main director dir-1) on brief 66 a
   branch `fog-after-storm`: message it before touching them).
 - **Peers:** gust-hall (aec024fe3999b7edd: J's hall, park and the open-air balconies), gust-room (afcb409041d2800f6:
   MOONLIGHT's outer walls).
-- **Worktrees:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-sky-rain` (branch `sky-rain-build`: the constructor, held
-  for a MOONLIGHT turn) and `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-sky-rain-plan` (the planner, landed squashed).
+- **Worktrees and branches** (all under `/Users/kyle/Documents/MOONLIGHT/`):
+  - `k-bbq-roblox-sky-rain-ta`: `sky-rain-mask-ta` (the top-down mask: SkyMaskRaster, SkyMaskDriver, SkyMaskWalk,
+    SkyMask, SkyMaskPlan, WetGlass, the Build5o kind with cancel and the generation, SwapStamp; held for the mask turn)
+    and `sky-rain-candidate` (that plus the client rain, pushed, for TestPlace2).
+  - `k-bbq-roblox-sky-rain-client`: `sky-rain-client` (the one client rain; held for the mask turn: with no mask it
+    doesn't rain).
+  - `k-bbq-roblox-sky-rain-stamp`: `sky-rain-stamp` (SwapStamp plus the owners' stamp writes; lands with turn B,
+    routed by dir-1).
+  - `k-bbq-roblox-sky-rain` (`sky-rain-build`, superseded by `sky-rain-mask-ta`) and `k-bbq-roblox-sky-rain-plan`
+    (docs).
+  - Patches for other owners: `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/1055c968-e50e-4d66-9111-8524fb7efcf6/scratchpad/sky-rain/`
+    (`build5o-cancel.patch` for skygate-sky, `stale-gate.patch` for gust-sky; both approved, ride the mask turn).
 - **Live on main (no place has a mask yet, so the client rain and haze behave as before):** the sky mask's pure grid
   `client/SkyMaskGrid.luau` (format, lookup, `maxIn`, base64) and the client reader `client/SkyMaskLive.luau`
   (`get()`, `ready`, `covered`, `height`, `maxIn`), `WeatherConfig.Mask`, the emitter planner `client/RainPlan.luau`
@@ -111,6 +121,25 @@ playtest; (f) the MOONLIGHT turn dir-1 releases.
   hazard dir1 passed to dir-1).
 - The balconies (gust-hall's designer, J frame x 118.96..138.96, n +-166.1..176.1, deck 2,032) are under the junction
   slab at 2,092: dry by the rule.
+
+## The top-down mask (brief 66 21.24, 2026-11-13)
+
+- The user switched the build to painting top down (spec `docs/detail-notes/66/skymask-algorithm.md`): closed-form
+  shapes per 128-stud tile in 16-stud bands, rays only under meshes and unions, dirty tiles only, a 10 ms slice budget,
+  Build5o jobs with cancel and a generation, staleness by swap stamps (instant) plus a deep check by tile sums.
+- Order: turn B's stamp chain (SwapStamp in Build5o.swap, SeoulBuild.swap, SeoulGraft, the Building's recipe, and b5's
+  SeoulFingerprint skip of SwapStamp.Attr) lands first; then the mask's first turn: the first-stamp writer step (stamp
+  every listed root with none), the mask build, the client rain, the cancel and gate patches.
+- Offline estimates (to be measured in TestPlace2): full build 15 to 22 s, after one swap 1 to 4 s (derived), deep
+  check 7 to 9 s, stale check instant; partHash 1.85 us a part against the spec's 0.5.
+- Open after TestPlace2: GetPartBoundsInBox in Edit; the corner wedge apex and ball radius conventions (the shape
+  fixture); Include-list rays hitting children of a mesh; glassCap 64; the Sky Garden graft stamps
+  DalbitContext.SkyGarden, not the root (the deep check catches it).
+- Next pass (b5's notes, not now): SeoulFingerprint and SeoulGraft require `script.Parent.Parent.DalbitBuild.SwapStamp`
+  at load (BuildRoot's ServerStorage fallback would be more robust); an attribute named `SwapStamp` anywhere in built
+  output would be invisible to the fingerprints (a name check could guard it).
+- Later: the club reads `DryZone.inside` (RigStadiumSetup, StadiumLaserStops, BeamLimit); its move to BowlRoof comes
+  first, then the DryZone delete, through dir1 with the folder check.
 
 ## Open items
 
