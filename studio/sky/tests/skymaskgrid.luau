@@ -138,6 +138,7 @@ test("a tile of one code is the uniform kind, 3 bytes", function()
 	eq(s, TILES[1 * TILES_X + 0 + 1], "the built tile")
 	eq(SkyMaskGrid.stats({ s }).uniform, 1, "uniform")
 	eq(#s, 4, "3 bytes as base64")
+	eq(SkyMaskGrid.stats({ s }).bytes, 4, "stats counts the stored base64 bytes")
 end)
 
 -- catches: a row equal to the row before written as runs, and the repeat marker misread on decode
@@ -151,6 +152,7 @@ test("rows that repeat are stored as the repeat marker and round-trip", function
 	-- the kind byte, row 0's three (count, code) pairs, then TILE - 1 two-byte markers; as base64
 	local bytes = 1 + 3 * 4 + (TILE - 1) * 2
 	eq(#s, math.ceil(bytes / 3) * 4, "encoded length")
+	eq(SkyMaskGrid.stats({ s }).bytes, math.ceil(bytes / 3) * 4, "stats counts the stored base64 bytes")
 	local tile = SkyMaskGrid.decodeTile(H, s)
 	for cz = 0, TILE - 1 do
 		for cx = 0, TILE - 1 do
