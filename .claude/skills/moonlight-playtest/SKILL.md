@@ -15,6 +15,11 @@ checklist in the brief that asked for this run. Then follow this list.
   prepared chunk files to load.
 - **Is a Play run worth it?** Only for what offline tests can't show: client feel, replication, NPC paths in
   the real building, integration. Anything else is proved by offline tests.
+- **Never wait a song out** (the user, 2026-11-13: "the playtest tends to run through an entire song, which is way too
+  long"; answer "Rule + offline"). A DJ Play checks the look, the controls and the sound only; whatever runs on song
+  time (a song counting, call-up, handover, clock-out, the hall's release, the turn cap, a SKIP DJ pass) is proved
+  offline by `studio/services/ServerScriptService/DalbitMix/tests/mix_line*.luau` with a fake clock, never by waiting in Play. A brief that asks for it
+  is refused back to its builder.
 - **Which place:** your assigned test place, picked by placeId from `list_roblox_studios`, never by name or
   position. MOONLIGHT only for a turn's one short smoke check. The place is already synced for you; a Play
   test never touches git, Rojo or checkouts.
