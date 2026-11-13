@@ -71,6 +71,30 @@ Any change to the table waits for dir1's word; code that makes the build match i
      CabFloor, CallPoint, PanelPoint, DisplayPoint, as their own commit: to do;
   then both final `towers --check` runs, and its hand-back (to dir1, forwarded) with `gust-hall-plants-2`.
 
+**Where the final sha is (at the wind-down):** `b6fab9783` on the local branch `gust-hall-plants` in the plants worktree.
+`gust-hall-plants-2` does not exist yet: the implementer creates it at its final commit. The worktree's uncommitted
+edits are of two kinds. b6's shared files with shared.patch applied (`studio/build/Kit.luau`, `build.rs`,
+`checks/coplanar.rs`, `game/garden_fit/plants.rs` and the rest of the splits) are never committed to the hall branches.
+The hall's own files (`game/hall/mod.rs`, `planting.rs`, `plants/*`, `detail/tests.rs`) are the implementer's work in
+progress (the rock fit) and get committed by it.
+
+**shared.patch splits** (session scratchpad `gust-hall-impl/shared.patch`, `split/`):
+- b6 has reviewed every split through d95addba: 1 wiring, 2 layers seats and ranking, 3 `PartRow::of_min`,
+  4 garden_fit helpers, 6 Kit board concretes, 8 Kit.Hall, 9 hall detail layers and `strips_min`, and 10 (the `v.tol`
+  slot bound) are OK. 5 (junction balcony cut) is OK with changes (a) and (b); 7 (towers wiring) needs a change (HALL read
+  once). Both changes are with the implementer.
+- b6 has applied none of them: nothing in b6's files is on main yet. After the re-review the hunks land through b6's own
+  landing (dir1 routes it); the hall branch lands after or with them.
+
+**Settled or open:**
+- Element ids `HALL_B0` and `sub_f`: settled in code by b6's condition (e429a5c87): one Detail `b` range table in
+  `crate::names` (study 0 to 3, junction 10 to 14, hall 15 to 22), an unlisted key is an error. It is final once b6's
+  re-review passes split 1.
+- The 32 placements at 2,001.6: open. They place correctly, but the table names no K constant for that ground height
+  (it reads as the planted beds' top over the floor). What settles it: a named constant in the design generator for that
+  height (`K.BED_Y1` or the like), with the 32 rows reading it and the build asserting it. No number changes, but it is a
+  table edit, so it waits for dir1's word.
+
 ## Next
 
 1. Push `gust-hall-plants-2`; send dir1 the changed split hunks for b6's re-review with both `towers --check` lines.
@@ -83,8 +107,6 @@ Any change to the table waits for dir1's word; code that makes the build match i
 
 ## Open items
 
-- Element ids `HALL_B0`/`sub_f` are provisional for b6.
-- 32 placements stand at 2,001.6, a ground height the table names no K constant for.
 - The building's bronze fins are gust-room's 21.4 pass.
 - After A and B: land `gust-hall-build` (with b6's reviewed patch), a test-place build (folder check to dir1), then the
   hall rides a MOONLIGHT turn with the walls and the rain map.
