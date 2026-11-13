@@ -432,8 +432,17 @@ test(
 		rawset(replicated, "WaitForChild", function(): any
 			return life
 		end)
-		rawset(replicated, "DalbitShared", { Kit = "DalbitKit", Plan = "DalbitPlan" })
+		rawset(replicated, "DalbitShared", { Kit = "DalbitKit", Plan = "DalbitPlan", BuildingFrame = "DalbitFrame" })
 		modules.DalbitKit, modules.DalbitPlan = mockKit, require("../../../build/Plan")
+		-- the building frame's number forms, its Vector3 the mock's (ClubBlasts places ECLIPSE through Kit.Building)
+		local frame = require("../../../build/BuildingFrame")
+		local vector3 = Mock.load("return Vector3", "Vector3", {})
+		modules.DalbitFrame = {
+			toWorld = function(f: any, x: number, y: number, z: number): any
+				return vector3.new(frame.plateToWorld(f, x, y, z))
+			end,
+			yawRadians = frame.yawRadians,
+		}
 		ClubBlasts.start()
 		local folder = Mock.workspace:FindFirstChild(MADE.Folder)
 		assert(folder ~= nil, "ECLIPSE's folder")

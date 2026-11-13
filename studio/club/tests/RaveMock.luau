@@ -806,7 +806,18 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 	end
 
 	-- a script's source run in world w as `name`, its handlers labelled with it
+	-- a ClubRig from before the building frame (BASE's, PREV's and SPLIT's) reads ClubLife's club box in world terms, so
+	-- its world publishes the box as ClubLife then did: the plate box at the identity frame (Kit.world's X = x, Y = z,
+	-- Z = -y)
+	local function worldBox(w: any)
+		local attrs = data[w.life].attrs
+		local lo, hi = attrs.ClubMin, attrs.ClubMax
+		attrs.ClubMin, attrs.ClubMax = v3(lo.X, lo.Z, -hi.Y), v3(hi.X, hi.Z, -lo.Y)
+	end
 	local function run(w: any, name: string, src: string)
+		if src == baseSrc or src == prevSrc or src == splitSrc then
+			worldBox(w)
+		end
 		local f = assert(loadstring(src, name))
 		setfenv(f, envFor(w, w.scripts[name]))
 		state.writer = name
