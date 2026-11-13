@@ -8,6 +8,9 @@ Roots, in build order, in one luau run:
   Context    Context.build (skyline, own tower, taxis) into a Folder, model rows, as studio/snapshots/context.sums
   District   District.build (with Shophouse, Shops, Traffic, DistrictSound) into a Folder, model rows
   SkyGarden  SkyGarden.build (with its ceiling and sound): the garden Model, model rows
+  GroundHall Build.GroundHall.build (the G elevator hall in GUST's ground hall), model rows in its frame
+             (Kit.GroundHall), with a Model's PivotTo moving its parts as in Roblox; a tree without the module builds
+             none (an older ref)
 Per root it prints the last line of Snapshot.take (the whole snapshot's count and checksum), Snapshot.rows (the shape
 of the .sums files) and a digest line. Snapshot's lines carry only parts, lights and audio, without names or
 hierarchy; the digest covers what they leave out: one line per descendant with its path below the root, its class,
@@ -235,9 +238,9 @@ local function digestLine(root, d)
 		.. " | src " .. (src ~= nil and "yes" or "-")
 end
 
-local function report(name, root, modelRows, t0)
-	local lines = Snapshot.lines(root)
-	local take = Snapshot.take(root)
+local function report(name, root, modelRows, t0, frame)
+	local lines = Snapshot.lines(root, frame)
+	local take = Snapshot.take(root, frame)
 	local digest = {}
 	for _, d in m.GetDescendants(root) do
 		table.insert(digest, digestLine(root, d))
@@ -245,7 +248,7 @@ local function report(name, root, modelRows, t0)
 	table.sort(digest)
 	print("=== ROOT " .. name .. " " .. string.format("%.1f", os.clock() - t0))
 	print("--- TAKE\n" .. string.match(take, "(count %d+ checksum %d+)\n$"))
-	print("--- ROWS\n" .. Snapshot.rows(root, modelRows) .. "--- LINES")
+	print("--- ROWS\n" .. Snapshot.rows(root, modelRows, frame) .. "--- LINES")
 	print(table.concat(lines, "\n"))
 	print("--- DIGEST")
 	print(table.concat(digest, "\n"))
@@ -286,6 +289,28 @@ local holder = new("Folder")
 holder.Name = "DalbitContext"
 local garden = built("SkyGarden.build", req(m.FindFirstChild(dc, "SkyGarden")).build, holder)
 report("SkyGarden", garden, true, t)
+local hallModule = m.FindFirstChild(kit.Build, "GroundHall")
+if hallModule ~= nil then
+	-- a Model's PivotTo moves every part under it, as in Roblox (the mock's only sets its pivot), for the hall alone
+	local getPivot, pivotTo = m.GetPivot, m.PivotTo
+	m.PivotTo = function(o, c)
+		if o.ClassName == "Model" then
+			local delta = c * getPivot(o):Inverse()
+			for _, d in m.GetDescendants(o) do
+				if ctx.BASEPART[d.ClassName] then
+					d.CFrame = delta * d.CFrame
+				end
+			end
+		end
+		pivotTo(o, c)
+	end
+	t = os.clock()
+	local dalbit = new("Folder")
+	dalbit.Name = "Dalbit"
+	local hall = built("GroundHall.build", req(hallModule).build, dalbit)
+	m.PivotTo = pivotTo
+	report("GroundHall", hall, true, t, req(kit.Kit).GroundHall)
+end
 """
 
 
