@@ -70,6 +70,10 @@ Kit.Arrival = Kit.ARRIVAL.Site
 -- The G elevator hall's model names: Build/GroundHall's root Model under Workspace.Dalbit and the core in it
 -- (Core.floor's, holding the LiftLobby), as Kit.Lifts.Floors.G's lobby path names them under Gust
 Kit.GroundHallNames = table.freeze({ Root = "GroundHall", Core = "CoreG" })
+-- Studs from the house's south wall to the outer face of b6's core shell round the G hall (its shell 0.02 off the house's
+-- walls and 2 thick, b6's numbers): the reveal the hall's lobby floor runs out through, to GUST.Lobby's local x -20.02,
+-- where a brass line meets gust-lobby's landing tiles (Build/GroundHall, Core.floor's runOut)
+Kit.GroundHallReveal = 2.02
 -- The frames a lift floor stands on, by name (Kit.Lifts.Floors' frame; studio/build/FloorLanding.luau reads them)
 Kit.FRAME = table.freeze({ Building = "Building", GroundHall = "GroundHall", Site = "Site" })
 Kit.Frames = table.freeze({

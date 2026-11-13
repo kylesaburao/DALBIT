@@ -37,9 +37,15 @@ export type Doors = {
 	north: { Opening }?,
 	west: { Opening }?,
 	east: { Opening }?,
-	service: DoorSpec,
-	fire: DoorSpec,
+	service: DoorSpec?,
+	fire: DoorSpec?,
 }
+-- A core's shape where it is not the house's (Core.floor's opts): rect, the core's plan rect {x0, y0, x1, y1} (walls
+-- included) in place of Plan.CORE; endWall, the north core wall is the lift lobby's end wall (its inner face on the
+-- lobby's north edge: no lobby back wall, the side walls and ceiling stop at the lobby's north edge, and the end wall is
+-- clad with a backing as the south wall is); runOut, the plan y the lobby floor runs out to past the south face through
+-- each core door's reveal, ending in a brass line (Finish.ArchTrim, INLAY_LINE wide) on that edge
+export type FloorOpts = { rect: { number }?, endWall: boolean?, runOut: number? }
 -- A wall {axis, a0, a1, c0, c1} (Walls.wall's).
 type WallFace = { axis: string, a0: number, a1: number, c0: number, c1: number }
 
@@ -248,16 +254,101 @@ local function hanjiPanel(
 	return locked
 end
 
+-- The service lift's door s on its face of faces (Core.floor's doors.service) into leaves: two stainless leaves in the
+-- wall's middle, the opening's height; where the service lift stops (Kit.Lifts.Service.Floors, by key) they open (they
+-- are not structural: the lifts raise them into the wall over the door) over a stainless sill through the wall's whole
+-- depth, flush with the floor, so the floor runs on under the leaves from the room's tiles (which stop at the wall's
+-- outer face) into the car. Returns the leaves that stay closed (none where it opens)
+local function serviceDoor(
+	leaves: Instance,
+	s: DoorSpec,
+	faces: { [string]: WallFace },
+	key: string,
+	zFloor: number,
+	z0: number
+): { Instance }
+	local SV = Kit.Lifts.Service
+	local opens = table.find(SV.Floors, key) ~= nil
+	local sw = faces[s.face]
+	local _, service = Walls.door(leaves, SV.DoorName, "closed", sw, s[1], s[2], zFloor, F.ServiceDoor, { leaves = 2 })
+	if not opens then
+		return service
+	end
+	local sill = if sw.axis == "x"
+		then Kit.box(leaves, "ServiceLiftSill", s[1], sw.c0, z0, s[2], sw.c1, zFloor, SV.Finish.Sill)
+		else Kit.box(leaves, "ServiceLiftSill", sw.c0, s[1], z0, sw.c1, s[2], zFloor, SV.Finish.Sill)
+	Kit.structural(sill)
+	-- its casing on the landing face, as architecture's door casings: jambs and head round the opening, CASING_W
+	-- wide, from the floor to over the door's head, standing the landing's casing depth off the wall (past its
+	-- panelling and skirting where it has them), mitred at the head by Kit.run
+	local depth, w = SV.Landings[key].casing, D.CASING_W
+	-- the core's outside is past c1 on the north and east faces, past c0 on the south and west
+	local outside = if s.face == "north" or s.face == "east" then 1 else -1
+	local c = (if outside > 0 then sw.c1 else sw.c0) + outside * depth / 2
+	local lo, hi = s[1] - w / 2, s[2] + w / 2
+	local zHead = zFloor + SV.DoorH + w / 2
+	local function pt(a: number, z: number): { number }
+		return if sw.axis == "x" then { a, c, z } else { c, a, z }
+	end
+	local normal = if sw.axis == "x" then { 0, outside, 0 } else { outside, 0, 0 }
+	for _, part in
+		Kit.run(
+			leaves,
+			"ServiceLiftCasing",
+			{ pt(lo, zFloor), pt(lo, zHead), pt(hi, zHead), pt(hi, zFloor) },
+			{ across = w, depth = depth, normal = normal },
+			SV.Finish.Casing,
+			{ decor = true }
+		)
+	do
+		Kit.structural(part)
+	end
+	return {}
+end
+
+-- The lobby floor's run-out past the core's south face (y0) through each of doors' reveals to plan y yOut: the same
+-- polished stone, and on its outer edge a brass line (Finish.ArchTrim, INLAY_LINE wide, INLAY_STEP proud, as the old G
+-- hall's mat line) where the house's floor meets the hall's outside it; structure, locked
+local function runOut(m: Instance, doors: { Opening }, yOut: number, y0: number, zFloor: number, seed: number)
+	local line = D.INLAY_LINE
+	for _, o in doors do
+		Surfaces.tileField(
+			m,
+			"LobbyFloor",
+			{ o[1], yOut + line, o[2], y0 },
+			zFloor,
+			F.LiftHallFloor,
+			seed,
+			"rows",
+			{},
+			false
+		)
+		local brass = Kit.box(
+			m,
+			"ThresholdLine",
+			o[1],
+			yOut,
+			zFloor - D.FINISH_T,
+			o[2],
+			yOut + line,
+			zFloor + D.INLAY_STEP,
+			F.ArchTrim
+		)
+		Kit.structural(brass)
+	end
+end
+
 -- One floor of the core. zFloor: finished floor; z0..z1: the outer walls' extent (into the
 -- slabs above and below); bands: board bands for the outer walls (Walls.bands). doors:
 --   south, north, west    lists of {a0, a1} openings in that outer face, DOOR_H high (the lift
 --                         doors are LIFT_DOOR_H high, the lobby wall filling their openings over it)
 --   service               {face = "west"/"north", a0, a1}: the service-lift door (Kit.Lifts.Service.DoorName): it opens
 --                         on the floors the service lift stops at (Kit.Lifts.Service.Floors, by key), with a sill
---                         under its leaves to the wall's inner face; elsewhere it stays closed
---   fire                  {face = "lobby"/"north", a0, a1}: the fire-stair door (closed)
+--                         under its leaves to the wall's inner face; elsewhere it stays closed. None: no service door
+--   fire                  {face = "lobby"/"north", a0, a1}: the fire-stair door (closed). None: no fire door
 -- seed: lobby floor tone seed. key: the floor's Kit.Lifts.Floors key (Kit.Lifts.MAIN, LOWER, STREET or GARDEN),
--- required: it picks the hall's end wall (the moon on Kit.LiftHall.MoonFloors).
+-- required: it picks the hall's end wall (the moon on Kit.LiftHall.MoonFloors). opts (FloorOpts): the core's own rect,
+-- its north wall as the lobby's end wall and the floor's run-out, where the core is not the house's.
 function Core.floor(
 	folder: Instance,
 	name: string,
@@ -267,11 +358,15 @@ function Core.floor(
 	bands: { { number } },
 	doors: Doors,
 	seed: number,
-	key: string
+	key: string,
+	opts: FloorOpts?
 ): Model
 	assert(type(key) == "string", "Core.floor: " .. name .. " needs its floor's Kit.Lifts key")
 	local m, flush = Kit.chunk(name)
-	local x0, y0, x1, y1 = Plan.CORE[1], Plan.CORE[2], Plan.CORE[3], Plan.CORE[4]
+	local shape: FloorOpts = if opts ~= nil then opts else {}
+	local rect = if shape.rect ~= nil then shape.rect else Plan.CORE
+	local endWall = shape.endWall == true
+	local x0, y0, x1, y1 = rect[1], rect[2], rect[3], rect[4]
 	local t = Plan.CORE_WALL
 	local zDoor = zFloor + Plan.DOOR_H
 	local function openings(list: { Opening }): { Rect }
@@ -294,11 +389,10 @@ function Core.floor(
 	for face, w in faces do
 		local given = faceDoors[face]
 		local list = if given ~= nil then table.clone(given) else {}
-		if doors.service.face == face then
-			table.insert(list, { doors.service[1], doors.service[2] })
-		end
-		if doors.fire.face == face then
-			table.insert(list, { doors.fire[1], doors.fire[2] })
+		for _, d in { doors.service, doors.fire } do
+			if d.face == face then
+				table.insert(list, { d[1], d[2] })
+			end
 		end
 		Walls.wall(walls, "Wall_" .. face, w, z0, z1, P.Concrete, openings(list), bands)
 	end
@@ -310,46 +404,8 @@ function Core.floor(
 	for _, o in southDoors do
 		Walls.door(leaves, "CoreDoorLeaf", "pocket", faces.south, o[1], o[2], zFloor, F.CoreDoor)
 	end
-	-- the service lift's door: two stainless leaves in the wall's middle, the opening's height; where the service lift
-	-- stops they open (they are not structural: the lifts raise them into the wall over the door) over a stainless sill
-	-- through the wall's whole depth, flush with the floor, so the floor runs on under the leaves from the room's tiles
-	-- (which stop at the wall's outer face) into the car
-	local SV = Kit.Lifts.Service
-	local s = doors.service
-	local opens = table.find(SV.Floors, key) ~= nil
-	local sw = faces[s.face]
-	local _, service = Walls.door(leaves, SV.DoorName, "closed", sw, s[1], s[2], zFloor, F.ServiceDoor, { leaves = 2 })
-	if opens then
-		local sill = if sw.axis == "x"
-			then Kit.box(leaves, "ServiceLiftSill", s[1], sw.c0, z0, s[2], sw.c1, zFloor, SV.Finish.Sill)
-			else Kit.box(leaves, "ServiceLiftSill", sw.c0, s[1], z0, sw.c1, s[2], zFloor, SV.Finish.Sill)
-		Kit.structural(sill)
-		-- its casing on the landing face, as architecture's door casings: jambs and head round the opening, CASING_W
-		-- wide, from the floor to over the door's head, standing the landing's casing depth off the wall (past its
-		-- panelling and skirting where it has them), mitred at the head by Kit.run
-		local depth, w = SV.Landings[key].casing, D.CASING_W
-		-- the core's outside is past c1 on the north and east faces, past c0 on the south and west
-		local outside = if s.face == "north" or s.face == "east" then 1 else -1
-		local c = (if outside > 0 then sw.c1 else sw.c0) + outside * depth / 2
-		local lo, hi = s[1] - w / 2, s[2] + w / 2
-		local zHead = zFloor + SV.DoorH + w / 2
-		local function pt(a: number, z: number): { number }
-			return if sw.axis == "x" then { a, c, z } else { c, a, z }
-		end
-		local normal = if sw.axis == "x" then { 0, outside, 0 } else { outside, 0, 0 }
-		for _, part in
-			Kit.run(
-				leaves,
-				"ServiceLiftCasing",
-				{ pt(lo, zFloor), pt(lo, zHead), pt(hi, zHead), pt(hi, zFloor) },
-				{ across = w, depth = depth, normal = normal },
-				SV.Finish.Casing,
-				{ decor = true }
-			)
-		do
-			Kit.structural(part)
-		end
-	end
+	-- the service lift's door, where the floor has one: the leaves that stay closed (cladding)
+	local service = if doors.service ~= nil then serviceDoor(leaves, doors.service, faces, key, zFloor, z0) else {}
 	-- lift lobby: side walls with the lift doors, back wall, floor, ceiling
 	local lx0, ly0, lx1, ly1 = Plan.LOBBY[1], Plan.LOBBY[2], Plan.LOBBY[3], Plan.LOBBY[4]
 	local lw = Plan.LOBBY_WALL
@@ -362,9 +418,11 @@ function Core.floor(
 		local ya = ly0 + i * Plan.LIFT_PITCH + jamb
 		table.insert(liftDoors, { ya, ya + Plan.LIFT_DOOR })
 	end
+	-- the lobby's north end: its back wall's outer face, or with endWall the north core wall's inner face, ly1
+	local yEnd = if endWall then ly1 else ly1 + lw
 	local side: { WallFace } = {
-		{ axis = "y", a0 = ly0, a1 = ly1 + lw, c0 = lx0 - lw, c1 = lx0 },
-		{ axis = "y", a0 = ly0, a1 = ly1 + lw, c0 = lx1, c1 = lx1 + lw },
+		{ axis = "y", a0 = ly0, a1 = yEnd, c0 = lx0 - lw, c1 = lx0 },
+		{ axis = "y", a0 = ly0, a1 = yEnd, c0 = lx1, c1 = lx1 + lw },
 	}
 	local zBase = zFloor - D.FINISH_T
 	local liftLeaves: { [Instance]: boolean } = {}
@@ -402,32 +460,39 @@ function Core.floor(
 	end
 	local back: WallFace = { axis = "x", a0 = lx0, a1 = lx1, c0 = ly1, c1 = ly1 + lw }
 	local f = doors.fire
-	Walls.wall(
-		lobby,
-		"LobbyBackWall",
-		back,
-		zBase,
-		zCeil,
-		F.LobbyWall,
-		if f.face == "lobby" then openings({ { f[1], f[2] } }) else {}
-	)
-	local _, fire = Walls.door(
-		leaves,
-		"FireDoor",
-		"closed",
-		if f.face == "lobby" then back else faces[f.face],
-		f[1],
-		f[2],
-		zFloor,
-		F.FireDoor
-	)
+	local fireInLobby = f ~= nil and f.face == "lobby"
+	if not endWall then
+		Walls.wall(
+			lobby,
+			"LobbyBackWall",
+			back,
+			zBase,
+			zCeil,
+			F.LobbyWall,
+			if f ~= nil and fireInLobby then openings({ { f[1], f[2] } }) else {}
+		)
+	end
+	local fire: { Instance } = {}
+	if f ~= nil then
+		local _, pair = Walls.door(
+			leaves,
+			"FireDoor",
+			"closed",
+			if fireInLobby then back else faces[f.face],
+			f[1],
+			f[2],
+			zFloor,
+			F.FireDoor
+		)
+		fire = pair
+	end
 	-- the closed doors never open: cladding on the core walls
-	for _, closed in { if opens then {} else service, fire } do
+	for _, closed in { service, fire } do
 		for _, leaf in closed do
 			Kit.structural(leaf)
 		end
 	end
-	Kit.box(lobby, "LobbyCeiling", lx0 - lw, ly0, zCeil, lx1 + lw, ly1 + lw, zCeil + D.LOBBY_CEILING_T, F.LobbyWall)
+	Kit.box(lobby, "LobbyCeiling", lx0 - lw, ly0, zCeil, lx1 + lw, yEnd, zCeil + D.LOBBY_CEILING_T, F.LobbyWall)
 	-- the hall's interior zone: a hidden box over the ceiling's footprint (the lift doors' wall openings included, so
 	-- a camera in a doorway stays in the hall), floor to ceiling; no collision, touch, query, sound or shadow
 	local zone = Kit.box(
@@ -516,7 +581,9 @@ function Core.floor(
 		end
 		error("Core: Circulation.lobbyPieces(" .. level .. ") has no console")
 	end
-	local fireHole: Rect? = if f.face == "lobby" then { f[1] - R, zFloor, f[2] + R, zFloor + Plan.DOOR_H + R } else nil
+	local fireHole: Rect? = if f ~= nil and fireInLobby
+		then { f[1] - R, zFloor, f[2] + R, zFloor + Plan.DOOR_H + R }
+		else nil
 	local p0: number, p1: number
 	local layout = LH.Console[key]
 	if layout ~= nil then
@@ -537,7 +604,7 @@ function Core.floor(
 	if fireHole ~= nil then
 		table.insert(backHoles, fireHole)
 	end
-	cladWall(hall, "x", ly1, -1, a0, a1, zFloor, zTop, backHoles)
+	cladWall(hall, "x", ly1, -1, a0, a1, zFloor, zTop, backHoles, endWall)
 	lock(table.move(hall:GetChildren(), before + 1, #hall:GetChildren(), 1, {}))
 	-- the ceiling, inside the walls' cladding
 	local slats = slatCeiling(hall, { a0, ly0 + LH.CLAD_D, a1, ly1 - LH.CLAD_D }, zCeil)
@@ -554,6 +621,9 @@ function Core.floor(
 	-- the lobby floor in the hall's polished stone, running out through the core door's threshold (the south wall's
 	-- depth) to the south face
 	Surfaces.tileField(m, "LobbyFloor", { lx0, y0, lx1, ly1 }, zFloor, F.LiftHallFloor, seed, "rows", {}, false)
+	if shape.runOut ~= nil then
+		runOut(m, southDoors, shape.runOut, y0, zFloor, seed)
+	end
 	return m
 end
 
