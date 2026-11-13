@@ -39,7 +39,6 @@ use cache::{Fingerprint, FingerprintBuilder};
 use kit::{Kit, KitError};
 use seoul_core::facts::tower_key::TowerKey;
 
-use crate::Result;
 use crate::game::GameOut;
 use crate::game::elements::{ElementError, Floor, Kind, Slot};
 use crate::game::ground::places::Places;
@@ -47,12 +46,15 @@ use crate::game::ground::{Ground, StopVolume, Walk};
 use crate::lower::Placement;
 use crate::names::{ElementId, ElementKind, ElementPart};
 use crate::study::Tower;
+use crate::{FacadeError, Result};
 use pieces::PieceValues;
 
 /// A fit-out Model's name's first part ([`model_name`]).
 pub const MODEL_PREFIX: &str = "Fitout";
 /// The separator of a fit-out Model's name's parts (the element Models' `NAME_SEP`).
 const NAME_SEP: char = crate::game::elements::models::NAME_SEP;
+/// The table a package's values are looked up in ([`PackageValues::own`]'s error).
+const VALUES_TABLE: &str = "PackageValues";
 /// The fingerprint domain of the packages' Kit values.
 const VALUES_DOMAIN: &str = "seoul-facades.game.fitout.values";
 
@@ -178,6 +180,15 @@ impl PackageValues {
     /// The values of the package named `package`, if it has values of type `T`.
     pub fn of<T: Any>(&self, package: &str) -> Option<&T> {
         self.by_name.get(package).and_then(|v| (**v).downcast_ref::<T>())
+    }
+
+    /// The values of the package named `package`, of type `T`; [`FacadeError::UnknownKey`] when it has none of that
+    /// type.
+    pub fn own<T: Any>(&self, package: &str) -> Result<&T> {
+        self.of(package).ok_or_else(|| FacadeError::UnknownKey {
+            table: VALUES_TABLE,
+            key: package.to_owned(),
+        })
     }
 }
 
