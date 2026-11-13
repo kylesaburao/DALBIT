@@ -75,6 +75,8 @@ svg text{font:11px system-ui,sans-serif;fill:var(--ink)}svg .m{fill:var(--mute)}
 <h2>12. Every piece</h2>
 <p class="cap">Plate coordinates: x east, y north, 0 to 240. d is the depth in from the plate's edge. z is height above the lower floor; add 2,012 for the height in the world.</p>
 <div class="tw"><table id="els"></table></div>
+<h2>13. Existing pieces that change</h2>
+<div class="tw"><table id="chg"></table></div>
 </div>
 <script>
 const DATA={
@@ -128,7 +130,9 @@ const DATA={
   "cladIn": 0.4,
   "gate": {
    "x0": 187.5,
-   "x1": 199.5
+   "x1": 199.5,
+   "width": 12,
+   "eastIn": 0.5
   },
   "tower": {
    "x0": 166.5,
@@ -258,7 +262,7 @@ const DATA={
    "ctor": "Room.base (new, Build/Room.luau)",
    "finish": "TowerConcrete",
    "shape": "box, one a bay in two courses",
-   "place": "5.8 wide between joint lines a = 3 + 6k (end pieces 2.9); d 0.2 to 0.4; z -9.5 to -5.35 and -5.15 to -1. S 82, E 82, N 34",
+   "place": "5.8 wide between joint lines a = 3 + 6k (end pieces 2.9; 2.5 on E, whose run is 0.4 to 239.6); d 0.2 to 0.4; z -9.5 to -5.35 and -5.15 to -1. S 82, E 82, N 34",
    "n": 198,
    "layer": "field (0.2 back)",
    "contact": "back on the deck body; bottom on the kerb; top under the cap",
@@ -450,10 +454,10 @@ const DATA={
    "ctor": "Facade.portalEnd, new option gate (Kit.Room.Gate)",
    "finish": "house Fin (shoe), house Glass",
    "shape": "Kit.run: shoe and glass",
-   "place": "west of the opening: from the interior glass line along the balustrade line (0.8 in) to x 187.7, then out to 2.0 beyond the plate edge; east: a return on x 199.3 from the plate edge out 2.0. 6 members an end where 2 stand today",
+   "place": "base z 19.8 (the slab's top, as today) throughout, top as today. West of the opening: from the interior glass line along the balustrade line (0.8 in) to centre line x 187.7, then out to 2.0 beyond the plate edge. East: a return on centre line x 199.3 from the plate edge out 2.0. The shoe is 0.6 wide (x 187.4 to 188.0 and 199.0 to 199.6). 6 members an end where 2 stand today",
    "n": 12,
    "layer": "as built",
-   "contact": "on the slab and on the deck piece; gust-hall's guards start at their outer ends (centre lines x 187.7 and 199.3)",
+   "contact": "on the slab, then on the deck piece's frame at the same level (19.8); the boards lie between the shoes; gust-hall's guards start at the runs' outer ends; the east shoe stands 0.1 clear of the wing glass line's end mullion (a declared clearance)",
    "shadow": "yes"
   },
   {
@@ -462,10 +466,10 @@ const DATA={
    "ctor": "Facade.portalEnd",
    "finish": "house Fin",
    "shape": "box",
-   "place": "closes the east return to the wing glass line's end mullion: x 199.45 to 199.7, 0.3 deep, balustrade height",
+   "place": "x 199.45 to 199.7; y 0 to 0.3 at the south end (239.7 to 240 at the north); z 20.3 (the shoe's top) to 23.5 (the balustrade's top)",
    "n": 2,
    "layer": "as built",
-   "contact": "against the end mullion and the return",
+   "contact": "bottom on the east return's shoe; west face on the return glass's east face; east face on the end mullion's west face",
    "shadow": "yes"
   },
   {
@@ -474,10 +478,10 @@ const DATA={
    "ctor": "Facade.portalEnd",
    "finish": "TowerSteel",
    "shape": "box",
-   "place": "the deck piece's frame: x 187.5 to 199.5, from the plate edge out 2.0, z 18.8 to 19.6 (2,030.8 to 2,031.6), as gust-hall's bridge frame",
+   "place": "the deck piece's frame: x 187.4 to 199.6 (0.1 wider each side than gust-hall's deck, so the shoes stand wholly on it), from the plate edge out 2.0, z 18.8 to 19.8 (2,030.8 to 2,031.8: its top level with the slab's)",
    "n": 2,
    "layer": "outside the plate (dir1's ruling)",
-   "contact": "inner face on the band; outer face butts gust-hall's bridge frame",
+   "contact": "inner face on the band; outer face butts gust-hall's bridge frame (2,030.8 to 2,031.6) and the lower half of its boards",
    "shadow": "yes"
   },
   {
@@ -486,10 +490,10 @@ const DATA={
    "ctor": "Facade.portalEnd",
    "finish": "TowerOak",
    "shape": "box",
-   "place": "the deck piece's boards: same plan, z 19.6 to 20 (2,031.6 to 2,032.0), as gust-hall's bridge boards",
+   "place": "the deck piece's boards: x 188.0 to 199.0 (between the two shoes), from the plate edge out 2.0, z 19.8 to 20 (2,031.8 to 2,032.0: the paving's thickness)",
    "n": 2,
    "layer": "outside the plate (dir1's ruling)",
-   "contact": "on the frame; inner edge against the paving's nosing; outer edge butts gust-hall's boards",
+   "contact": "on the frame; sides against the shoes; inner edge against the paving's nosing; outer edge butts gust-hall's boards, tops level",
    "shadow": "yes"
   }
  ],
@@ -510,7 +514,7 @@ const DATA={
    "row": "Portal/Garden"
   },
   {
-   "what": "Lean rail posts in the opening (estimate; the mock build gives the number)",
+   "what": "Lean rail posts: each rail has round(length / 8) posts, 7 at 55.7 long today, 5 at 43.4 long once cut",
    "n": -4,
    "row": "Portal/Garden"
   }
@@ -550,7 +554,19 @@ const DATA={
    "row": "Portal/Garden",
    "now": 864,
    "then": 848,
-   "why": "two telescopes and about four lean-rail posts fewer (estimate)"
+   "why": "two telescopes (12 parts) and four lean-rail posts fewer"
+  }
+ ],
+ "changed": [
+  {
+   "what": "LeanRail_0.8, LeanRail_238.4",
+   "ctor": "Service.leanRail, its rect's east end from Kit.Room.Gate",
+   "how": "The rect's east end moves from x 200 to 187.7, so the oak ledge ends at x 187.55 on the west return's glass face. Ledge 1, posts 5 (was 7), foot rail 1: 7 parts each (was 9)"
+  },
+  {
+   "what": "Telescope_192_2.4, Telescope_192_237.6",
+   "ctor": "Zones.Portal.Garden's loop over Plan.TELESCOPES",
+   "how": "Skipped: x 192 is inside the opening. Telescope_185_* stay, 2.1 west of the opening's edge"
   }
  ],
  "totals": {
@@ -574,7 +590,7 @@ const DATA={
   },
   {
    "t": "How high a seat is.",
-   "b": "A tier is 2 high, and the house's chairs seat a player 1.2 above the floor, so a player sitting on a pad has feet off the tier below, as on a wall. Options: (a) keep 2, as drawn; (b) eight tiers 1.25 high and 2.5 deep in the same 20 studs and the same 10 of height: a seat at chair height with feet down, but no room to walk behind someone sitting; about 240 more parts",
+   "b": "A tier is 2 high, and the house's chairs seat a player 1.2 above the floor, so a player sitting on a pad has feet off the tier below, as on a wall. Options: (a) keep 2, as drawn; (b) eight tiers 1.25 high and 2.5 deep in the same 20 studs and the same 10 of height: a seat at chair height with feet down, but no room to walk behind someone sitting; 267 more parts (42 tier pieces: 14 segments by 3 more tiers; 144 pads: 7 tiers of 48 against 192; 81 joints: 27 lines by 3 more risers)",
    "r": "(a)"
   }
  ],
@@ -620,15 +636,15 @@ const $=id=>document.getElementById(id);
  function half(ox,after){const dx=d=>ox+d*hx;
   const B=(d0,d1,z0,z1,f,o)=>R(s,dx(d0),zy(z1),(d1-d0)*hx,(z1-z0)*sc,f,o);
   B(-24,8,1998,2001,V("--giwa"));B(-24,8,2092,2095,V("--giwa"));
-  B(0.5,8,2000,2012,V("--hconc"));B(0.5,8,2080,2092,V("--hconc"));B(after?0.4:0,8,2028.2,2031.8,V("--hconc"));B(after?0.4:0,3,2031.8,2032,V("--hconc"));
+  const bd=after?K.cladIn:.15;B(bd,8,2000,2012,V("--hconc"));B(bd,8,2080,2092,V("--hconc"));B(after?0.4:0,8,2028.2,2031.8,V("--hconc"));B(after?0.4:0,3,2031.8,2032,V("--hconc"));
   B(3.3,5,2012,2028,V("--char"));
   B(2.85,3.15,2032,2080,V("--glass"));B(2.85,3.15,2012,2028,after?V("--oak"):V("--glass"));
   B(-6,-2,2087,2092,V("--oak"));
-  if(!after){B(0,.5,2001,2012,V("--hconc"),{stroke:V("--ink"),"stroke-width":.5});B(0,.5,2080,2092,V("--hconc"),{stroke:V("--ink"),"stroke-width":.5});
+  if(!after){B(0,.15,2001,2012,V("--hconc"),{stroke:V("--ink"),"stroke-width":.5});B(0,.15,2080,2092,V("--hconc"),{stroke:V("--ink"),"stroke-width":.5});
    B(-.3,2.7,2012,2080,V("--bronze"),{"fill-opacity":.6});}
-  else{const st=K.step;for(let i=0;i<st.tiers;i++)B(-st.run+i*st.tread,0.5,2001,2003+i*2,V("--stone"),{stroke:V("--joint"),"stroke-width":.5});
-   B(0,.5,2011,2012,V("--stone"));for(let i=1;i<5;i++)B(-st.run+i*4+.5,-st.run+i*4+2.5,2003+i*2,2003+i*2+.4,V("--oak"));
-   B(0,.4,2028,2031.8,V("--steel"));B(0,.5,2080,2082,V("--steel"));B(.2,.5,2082,2090,V("--oak"));B(0,.5,2090,2090.4,V("--steel"));B(.3,.5,2090.4,2092,V("--glow"));
+  else{const st=K.step;for(let i=0;i<st.tiers;i++)B(-st.run+i*st.tread,.4,2001,2003+i*2,V("--stone"),{stroke:V("--joint"),"stroke-width":.5});
+   B(0,.4,2011,2012,V("--stone"));for(let i=1;i<5;i++)B(-st.run+i*4+.5,-st.run+i*4+2.5,2003+i*2,2003+i*2+.4,V("--oak"));
+   B(0,.4,2028,2031.8,V("--steel"));B(0,.4,2080,2082,V("--steel"));B(.2,.4,2082,2090,V("--oak"));B(0,.2,2082,2090,V("--oak"),{"fill-opacity":.6});B(0,.4,2090,2090.4,V("--steel"));B(.3,.4,2090.4,2092,V("--glow"));
    const px=dx(-18),py=zy(2003);R(s,px-3,py-5.5*sc,6,5.5*sc,V("--ink"),{rx:3});}
   T(s,dx(-24),zy(2096.5),after?"The design":"Today",{style:"font-weight:600;font-size:13px"});
   T(s,dx(5.4),zy(2019),"HWA",{class:"m"});T(s,dx(3.6),zy(2052),"main floor",{class:"m"});T(s,dx(-23),zy(2046),"the hall",{class:"m"});
@@ -649,7 +665,7 @@ const $=id=>document.getElementById(id);
   if(!after){B(0,W,2001,2012,V("--hconc"));B(0,W,2080,2092,V("--hconc"));for(let z=2002;z<2012;z+=2)L(s,X(0),zy(z),X(W),zy(z),{stroke:V("--joint")});for(let z=2082;z<2092;z+=2)L(s,X(0),zy(z),X(W),zy(z),{stroke:V("--joint")});
    L(s,X(0),zy(2006),X(W),zy(2006),{stroke:"#b59258","stroke-width":2});L(s,X(0),zy(2086),X(W),zy(2086),{stroke:"#b59258","stroke-width":2});
    B(0,W,2028,2032,V("--hconc"));for(let a=3;a<W;a+=6)B(a-.3,a+1.6,2012,2080,V("--bronze"));}
-  else{const st=K.step;for(let i=0;i<5;i++){B(0,W,2001+i*2,2003+i*2,V("--stone"),{stroke:V("--joint"),"stroke-width":.6});for(let a=6;a<W;a+=12)L(s,X(a),zy(2001+i*2),X(a),zy(2003+i*2),{stroke:V("--joint")})}
+  else{const st=K.step;for(let i=0;i<5;i++){B(0,W,2001+i*2,2003+i*2,V("--stone"),{stroke:V("--joint"),"stroke-width":.6});for(let a=15;a<W;a+=12)L(s,X(a),zy(2001+i*2),X(a),zy(2003+i*2),{stroke:V("--joint")})}
    B(0,W,2011,2012,V("--stone"),{stroke:V("--joint"),"stroke-width":.6});
    for(let i=1;i<5;i++)for(let a=8;a<30;a+=5.5)B(a,a+4,2001+i*2+2,2001+i*2+2.3,V("--oak"));
    B(0,6,2001,2011,V("--stone"));for(let z=2002;z<=2011;z++)L(s,X(0),zy(z),X(6),zy(z),{stroke:V("--joint")});
@@ -675,9 +691,9 @@ const $=id=>document.getElementById(id);
   if(i>0){for(let y=Y0+6;y<236;y+=5.5)quad([[-r+.5,y,z+.1],[-r+.5,y+4,z+.1],[-r+2.5,y+4,z+.1],[-r+2.5,y,z+.1]],V("--oak"),{stroke:"none"});
           for(let x=6;x<X1-4;x+=5.5)quad([[x,240+r-.5,z+.1],[x+4,240+r-.5,z+.1],[x+4,240+r-2.5,z+.1],[x,240+r-2.5,z+.1]],V("--oak"),{stroke:"none"})}}
  [west,north].forEach((F,k)=>{const a0=k?0:Y0,a1=k?X1:240;
-  F(a0,a1,10,11,V("--stone"));F(a0,a1,11,27,V("--oak"));F(a0,a1,27,31.6,V("--steel"),{stroke:"none"});F(a0,a1,31.6,79,V("--glass"),{"fill-opacity":.85});
+  F(a0,a1,10,11,V("--stone"));F(a0,a1,11,27,V("--oak"));F(a0,a1,27,31,V("--steel"),{stroke:"none"});F(a0,a1,31,79,V("--glass"),{"fill-opacity":.85});
   F(a0,a1,79,81,V("--steel"),{stroke:"none"});F(a0,a1,81,89,V("--oak"));F(a0,a1,89,89.4,V("--steel"),{stroke:"none"});F(a0,a1,89.4,91,V("--glow"),{stroke:"none"});
-  for(let a=(k?3:Y0+1);a<a1;a+=6){F(a,a+.35,31.6,79,V("--steel"),{stroke:"none"});F(a,a+.35,11,27,V("--steel"),{stroke:"none"});F(a,a+.5,81,89,V("--steel"),{stroke:"none","fill-opacity":.5})}});
+  for(let a=(k?3:Y0+1);a<a1;a+=6){F(a,a+.35,31,79,V("--steel"),{stroke:"none"});F(a,a+.35,11,27,V("--steel"),{stroke:"none"});F(a,a+.5,81,89,V("--steel"),{stroke:"none","fill-opacity":.5})}});
  const p=pr(-14,215,4),p2=pr(-14,215,9.5);L(s,p[0],p[1],p2[0],p2[1],{stroke:V("--ink"),"stroke-width":5,"stroke-linecap":"round"});
  let a=pr(0,Y0,60);T(s,a[0]+8,a[1],"clear glass, frames only");a=pr(-20,Y0,2);T(s,a[0]+10,a[1]+14,"stone sitting steps, oak seat pads");
  a=pr(0,Y0,86);T(s,a[0]+8,a[1],"oak band and warm line");a=pr(0,Y0,19);T(s,a[0]+8,a[1],"oak panels on HWA's wall");a=pr(0,Y0,29.5);T(s,a[0]+8,a[1]+3,"steel band, 2,032");
@@ -727,5 +743,6 @@ $("rows").innerHTML="<tr><th>Snapshot row</th><th>Today</th><th>After</th><th>Wh
 $("checks").innerHTML=DATA.checks.map(n=>`<li>${n}</li>`).join("");
 $("qs").innerHTML=DATA.questions.map(q=>`<li><b>${q.t}</b> ${q.b} <span class="rec">Recommended: ${q.r}.</span></li>`).join("");
 $("notes").innerHTML=DATA.notes.map(n=>`<li>${n}</li>`).join("");
+$("chg").innerHTML="<tr><th>Piece</th><th>Built by</th><th>What changes</th></tr>"+DATA.changed.map(c=>`<tr><td>${c.what}</td><td>${c.ctor}</td><td>${c.how}</td></tr>`).join("");
 $("els").innerHTML="<tr><th>Class</th><th>Element</th><th>Built by</th><th>Finish</th><th>Shape</th><th>Place and size</th><th>Count</th><th>Layer</th><th>Declared contacts</th><th>Shadow</th></tr>"+DATA.elements.map(e=>`<tr><td>${e.cls}</td><td>${e.key}</td><td>${e.ctor}</td><td>${e.finish}</td><td>${e.shape}</td><td>${e.place}</td><td>${e.n}</td><td>${e.layer}</td><td>${e.contact}</td><td>${e.shadow}</td></tr>`).join("");
 </script>
