@@ -99,3 +99,7 @@ plate and world, not about 25):
 4. **Step 4's offline work:** b6 for GUST's sky lobby, shell and rows out and the house G lobby; b7 (Opus) lands
    `b7-64-detail` and designs the facade's near-view detail (Fable subagent), built on Opus.
 5. Rojo stays connected throughout: every landing passes the folder check from the merge base.
+15. **The ground hall's walk** (the user, 2026-11-12): "Straight walk": a 12-wide walk runs straight from GUST's street
+    entrance to the house lifts' doors and on to the stair down (gust-lobby's plan section 4, 5cbd2dac9).
+16. **First sight on spawning** (the user, 2026-11-12): "Concierge + sign": the concierge desk faces the lift doors
+    across the walk, with the 달빛 MOONLIGHT sign (20 by 4) on the wall behind it.
