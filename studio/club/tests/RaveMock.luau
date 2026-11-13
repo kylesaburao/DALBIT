@@ -13,7 +13,7 @@
 --       hazeWrites, sameLogs, byFrame, isLoop, hasPoses), the Kit views (withShow, withHeads, KIT_TODAY, ROOM_OFF, ROOM_ON), the rig's values (TRACK_CLUB,
 --       TRACK_HARD, TEST_MAP, RIG_ATTRS, LED_WHITE, BUILT_BLUE, BUILT_LENS, ROOM_TILES, tileAt, FLASH_HEADS) and the bus
 --       helpers (clearBus, withPoses).
--- Its state is RaveRoblox.state and the world each run makes.
+-- Its state is RaveRoblox.state and the world each run makes. Each world stands on Kit.Site, whatever Kit.Building is.
 local RaveSuite = require("./RaveSuite")
 local RaveRoblox = require("./RaveRoblox")
 local ClubRave = require("../client/ClubRave")
@@ -563,8 +563,9 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		-- the place's names (RaveRig finds a venue's Plan module in the shared folder PlaceNames.Shared names)
 		data[new("ModuleScript", "PlaceNames", shared)].module = PlaceNames
 		-- Kit and Plan (RaveRig reads Kit.ClubLife.Show.Heads and .Families; with opts.kit, that Kit in place of the repo's
-		-- with the room's families off)
-		local kit = sweepKit(opts.kit or KIT_TODAY)
+		-- with the room's families off), its Building Kit.Site (Kit.world's mapping, which the worlds lay the rig out in):
+		-- the parities against BASE, PREV and SPLIT (frame-unaware ClubRigs) and rave_golden hold only on that frame
+		local kit = setmetatable({ Building = Kit.Site }, { __index = sweepKit(opts.kit or KIT_TODAY) })
 		data[new("ModuleScript", "Kit", shared)].module = if opts.floorCap then atFloor(kit) else kit
 		data[new("ModuleScript", "Plan", shared)].module = Plan
 		data[new("ModuleScript", "Scope", shared)].module = Scope
