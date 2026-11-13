@@ -98,8 +98,13 @@ local function warm(now: number)
 					local seats = SeatGroups.seats(g.group)
 					for k, m in p.members do
 						local seat = seats[k]
-						local at = SeatGroups.approaches(seat, S.cfg, NpcWalk.approaches)[1]
-							or (seat.Position - Vector3.new(0, seat.Size.Y / 2, 0))
+						-- a bench seat is entered where it is taken from (SeatGroups.bench: a U booth's open end)
+						local bench = SeatGroups.bench(seat, S.cfg, NpcWalk.approaches)
+						local first = if bench ~= nil then bench.from else seat
+						local points = if bench ~= nil
+							then bench.points
+							else SeatGroups.approaches(seat, S.cfg, NpcWalk.approaches)
+						local at = points[1] or (first.Position - Vector3.new(0, first.Size.Y / 2, 0))
 						m.enterAt = facing(at, seat.Position)
 						m.at = venue
 						m.seatTarget, m.forcedSeat = seat, seat

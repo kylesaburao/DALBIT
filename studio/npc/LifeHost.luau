@@ -136,7 +136,11 @@ function LifeHost.init()
 				local r = { name = N.Role.Host, npc = npc }
 				local fine, err = pcall(function()
 					hold(npc, false)
-					local points = SeatGroups.approaches(seat, S.cfg, NpcWalk.approaches)
+					-- a bench seat is led to where it is taken from (SeatGroups.bench: a U booth's open end)
+					local bench = SeatGroups.bench(seat, S.cfg, NpcWalk.approaches)
+					local points = if bench ~= nil
+						then bench.points
+						else SeatGroups.approaches(seat, S.cfg, NpcWalk.approaches)
 					for k = 1, math.min(#points, C.TargetTries) do
 						if go(r, points[k], C.SitReach) then
 							break
