@@ -190,6 +190,9 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     NOW, SKIP and the flight views) sits in the lift HUD's slot: a panel ScreenMargin in from the left, centred in the
     usable height, with the lift HUD's small layout on phones (Workspace.README section 22, "HUD"; LiftHudLayout).
 
+66. **Prompt targets on touch tablets** (sky-car's question, with item 64): "Yes, every touch device". The 44 px
+    minimum tap target applies to every touch device. Mouse and keyboard screens are unchanged.
+
 ## Next
 
 1. The car prototype: a Fable agent builds it as Roblox primitive parts in an interactive artifact, for the user's
