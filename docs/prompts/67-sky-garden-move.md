@@ -61,3 +61,10 @@ MOONLIGHT's walls as a room belong to dir1's builders (gust-hall, gust-room), no
 181 the closed storey, the trench sizzle, ECLIPSE about 16 dB down with its door spill, the Bamboo Prism's skyline slot
 from brief 60's 2026-11-10 roads work, the turn-3 backups deleted: "Release it"). Holder skygate-sky; the director
 lands with `land.sh --director`, then the moonlight-writer applies it.
+
+**Turn B released** (the user, 2026-11-13, shown candidate `skygate-sky-67-turnB-cand` 57baac971: SKY GATE's park live,
+the tea kiosk of 194 parts with its attendant, the stops reading 하늘정원 SKY GARDEN, the painting's seams Neon at night
+with nine spill lights, the park's day/night sound, the updraft at the park's guards; GUST, NEEDLE and the Building
+unchanged): "Release it". The kiosk's four unnamed finishes (fridge glass, glow strips, stainless ware, ceramic jars)
+on the house P:Glass, P:Glow, P:Stainless and P:Ceramic: "Keep house palette". The tablet pad, napkin box and utensil
+box are a next pass. Holder skygate-sky; the director lands with `land.sh --director` after b6 OKs the mock fix.
