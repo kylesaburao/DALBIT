@@ -46,6 +46,10 @@ gets in the way.
 - **Frozen:** `Kit.Palette`, `Kit.Finish` and every Lighting value (README §7,
   §9), and the context's `Context.Finish` (README §20). Ask the user before
   changing any of them.
+- A generator reads another package's numbers from that package's own public constants, never a copy, and a lookup
+  that finds nothing is an error (b7, 2026-11-12: copied study site numbers went stale after a regeneration and the
+  terrace, trim and glazing lookups silently built nothing). A regenerated page's landing compares part counts per
+  tower or section with the last page's, since 0 blocking FAILs can hide missing detail.
 
 ## Saved movement data for ECLIPSE and Hanmadang
 
