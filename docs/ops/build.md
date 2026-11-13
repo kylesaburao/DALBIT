@@ -121,7 +121,7 @@ the tiles whose parts changed repaint. Check its stats line: `maxSliceMs` at
 most twice the budget peak it names, the dirty tiles, the glass faces,
 `capped cells 0` and no warning (an unstamped root, parts outside the roots or
 off the Default group). Then record the rows the swap returns (`SkyMask.rows`,
-the mask's tiles and glass):
+the mask's tiles and glass) into `studio/snapshots/skymask.sums`, which holds exactly those two rows:
 
 ```lua
 -- the mask's first turn only, once turn B's stamp chain is live: stamp the roots that have none
