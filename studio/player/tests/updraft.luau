@@ -57,8 +57,8 @@ local function near(a: number, b: number, what: string, tol: number?)
 	end
 end
 
-local edges = Rules.edges(Plan, Kit.Detail, SkyGardenPlan, K)
-local pieces = Rules.pieces(Plan, Kit.Detail, SkyGardenPlan)
+local edges = Rules.edges(Plan, Kit.Detail, SkyGardenPlan, K, Kit.Room)
+local pieces = Rules.pieces(Plan, Kit.Detail, SkyGardenPlan, Kit.Room)
 local byName = {}
 for _, e in edges do
 	byName[e.name] = e
@@ -386,8 +386,8 @@ test(
 		local function count(e)
 			return #e.pieces
 		end
-		near(count(south), 2, "the south end's telescopes")
-		near(count(north), 2, "the north end's telescopes")
+		near(count(south), 1, "the south end's telescope outside the gate")
+		near(count(north), 1, "the north end's telescope outside the gate")
 		near(count(deck), #SkyGardenPlan.SCOPES + #SkyGardenPlan.PLATES, "the deck's telescopes and plates")
 		near(count(sgEast), 0, "nothing by the east side")
 		for _, e in { south, north } do
@@ -416,6 +416,56 @@ test("no set-down point puts a body in any piece, along every edge", function()
 		end
 	end
 	print(string.format("      %d set-down points checked", checked))
+end)
+
+test("the corridor ends' opening: no telescope piece inside the gate, each lean rail ends at LeanRailEnd", function()
+	local R = Kit.Room
+	local want = 0
+	for _, t in Plan.TELESCOPES do
+		if not (R.Gate[1] <= t[1] and t[1] <= R.Gate[2]) then
+			want += 1
+		end
+	end
+	truthy(want < #Plan.TELESCOPES, "the plan has a telescope inside the gate")
+	local buildingPieces = 0
+	for _, p in pieces do
+		if p.owner == OWNER.Building then
+			buildingPieces += 1
+		end
+	end
+	local loungers = #Plan.LOUNGER_ROWS * #Plan.LOUNGER_X
+	near(buildingPieces - loungers, want, "telescope pieces: those outside the gate")
+	truthy(Rules.inGate(R, R.Gate[1]) and not Rules.inGate(R, R.Gate[1] - 1), "inGate's bounds")
+	for i, r in Rules.leanRails(Plan, R) do
+		near(r[3], math.min(Plan.LEAN_RAILS[i][3], R.LeanRailEnd), "rail " .. i .. " east end")
+		near(r[1], Plan.LEAN_RAILS[i][1], "rail " .. i .. " west end")
+	end
+	truthy(R.LeanRailEnd < Plan.LEAN_RAILS[1][3], "the rail is shortened")
+	local synthetic =
+		{ LEAN_RAILS = { { R.LeanRailEnd, 1, R.LeanRailEnd + 5, 2 }, { R.LeanRailEnd - 5, 3, R.LeanRailEnd + 5, 4 } } }
+	local kept = Rules.leanRails(synthetic, R)
+	near(#kept, 1, "a rail wholly east of LeanRailEnd is left out")
+	near(kept[1][3], R.LeanRailEnd, "the straddling rail is clamped")
+end)
+
+test("without the room's walls (Built false) the telescopes and the lean rails are uncut", function()
+	local open = table.clone(Kit.Room)
+	open.Built = false
+	truthy(not Rules.inGate(open, open.Gate[1]), "nothing is inside the gate")
+	local buildingPieces = 0
+	for _, p in Rules.pieces(Plan, Kit.Detail, SkyGardenPlan, open) do
+		if p.owner == OWNER.Building then
+			buildingPieces += 1
+		end
+	end
+	near(buildingPieces, #Plan.TELESCOPES + #Plan.LOUNGER_ROWS * #Plan.LOUNGER_X, "every telescope has its piece")
+	local rails = Rules.leanRails(Plan, open)
+	near(#rails, #Plan.LEAN_RAILS, "every lean rail is kept")
+	for i, r in rails do
+		for j = 1, 4 do
+			near(r[j], Plan.LEAN_RAILS[i][j], "rail " .. i .. " value " .. j, 0)
+		end
+	end
 end)
 
 test("a jump straight at a telescope is set down beside it, over it at a clear height", function()
