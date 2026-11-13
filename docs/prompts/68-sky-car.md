@@ -211,6 +211,10 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     recommended D): "C: Lens". A shallow glass dome over a deep, full belly, symmetric end to end and side to side, with
     no angled planes and pods in four mirrored wheel-well recesses. The detail is drawn on this massing next.
 
+71. **A smooth top** (the user, on the Lens massing): "Adjust the body of the car so the glass top is smooth shape
+    instead of stepped blocks". The dome and the body's curves read as smooth: slices are blended with Wedge and
+    CornerWedge facets, with no visible steps.
+
 ## Next
 
 1. The car prototype: a Fable agent builds it as Roblox primitive parts in an interactive artifact, for the user's
