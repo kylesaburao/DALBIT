@@ -266,6 +266,11 @@ dir1, which works under the main director dir-1 (the user: "The other director i
   The only spawn is MOONLIGHT's 151 lift lobby; the G arrival hall keeps no spawn. Owner gust-sky.
   Its turn has no Play (the user: "Spawn move doesn't need a playtest"); the writer's gates still run.
   Released (the user, shown gust-sky-spawn 63efa389e: Building +1 SpawnLocation in the 151 lobby, GroundHall -1): "Release it".
+- 21.37 **No safety lift inside GUST's sky floor** (the user, 2026-11-13, after gust-hall's TestPlace Play saw the PortalNorth
+  band carry walkers on the hall's stair): "just disable the safety lift inside gust skyfloor entirely. Keep it so a player
+  cannot jump off gust tower". Inside GUST's junction storey (the court, the hall, the park, round MOONLIGHT) no updraft
+  catch fires: the portal bands, the court net and the steps' catches go; supersedes 21.34 there. At GUST's outer edge a
+  player still cannot leave the tower. Owner gust-sky.
 - 21.31 **Rain on J's glass** (sky-rain's TestPlace2 measure: GUST's storeys overhang J's facade 70 to 90 studs, so the
   vertical rule leaves J's glass dry against 21.15): "Slant with the wind": wet glass tests a ray slanted with the
   wind's lean, so glass under an overhang facing the weather gets drops; falling rain stays vertical, decided at build
