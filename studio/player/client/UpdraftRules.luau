@@ -17,7 +17,7 @@
 -- plan z a root is caught at or under), spared (boxes in its owner's plan terms, { x0, y0, z0, x1, y1, z1 }, a root
 -- inside which is never caught) and courts (the court round a plate, in its owner's plan terms: { x0, y0, x1, y1 } the
 -- room's interior, which bounds the edge's catch, { px0, py0, px1, py1 } the plate inside it, UpdraftRules.onCourt, and
--- fz, the plan z a fall onto it must begin at or above to be caught).
+-- fz, the plan z the feet must last have stood at or above for a fall onto it to be caught).
 -- With the walls built (Kit.Room.Built), each portal end catches only a root inside J (the court's outer bound) under
 -- the deck's top, never one inside the sitting steps' boxes; on the court round the plate it catches only a fall (its
 -- net and its Direct set-down, UpdraftFall.takes: the user, "Catch falls only"), and nowhere else on it; otherwise each
@@ -245,8 +245,7 @@ end
 --   root under the deck's top (room.Deck.Boards') and spares the sitting steps' boxes (room.KeepOut.StepsW, StepsN,
 --   in plate terms), so no one on the deck or over it, or on the steps, is carried back; and its court is J's
 --   interior (K.Court) round the plate (room.KeepOut.Plate), where it catches only a fall that began with the feet at
---   or above the house's lowest floor (plan.Z_LOWER; the steps' tiers stand under it), and none outside J. Without
---   them it catches up to the soffit, spares nothing and has no court.
+--   or above its fz, and none outside J. Without them it catches up to the soffit, spares nothing and has no court.
 --   The Sky Garden's guard ring (SkyGarden.guards: SG.GUARD round SG.GUARD.rect, the shoe inside the rect's edge, the
 --   glass on its centre line), one edge a side, open up to the garden's ceiling (SG.CEIL): the west side is the
 --   observation deck; on a side the deck (SG.DECK) reaches, the deck's span along it is a step DECK.rise up. Each
@@ -260,6 +259,11 @@ function UpdraftRules.edges(plan: PlanData, detail: PlanData, sky: PlanData, K: 
 	end
 	local portalTop = if room.Built then room.Deck.Boards[2] else plan.Z_SOFFIT
 	local J, plate = K.Court, room.KeepOut.Plate
+	-- the court's fz: the midpoint between the two levels it separates, the steps' top tier's top (room.Steps, the
+	-- highest a body stands on the court) and the house's lowest floor (plan.Z_LOWER, the lowest a fall onto it begins
+	-- from), so each side keeps half the gap (room.CapH) against a world position's float noise
+	local ST = room.Steps
+	local fz = (ST.Base + ST.Tiers * ST.Rise + plan.Z_LOWER) / 2
 	local court: Court = {
 		x0 = J[1],
 		y0 = J[2],
@@ -269,7 +273,7 @@ function UpdraftRules.edges(plan: PlanData, detail: PlanData, sky: PlanData, K: 
 		py0 = plate[2],
 		px1 = plate[4],
 		py1 = plate[5],
-		fz = plan.Z_LOWER,
+		fz = fz,
 	}
 	local rails = UpdraftRules.leanRails(plan, room)
 	local tol = detail.JOINT -- plan values meet within the kit's joint tolerance

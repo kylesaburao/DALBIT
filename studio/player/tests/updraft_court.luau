@@ -1,7 +1,8 @@
 --!strict
 -- Offline tests for the updraft's court round the plate (brief 66 answer 21.34, the user: "Catch falls only"): with the
 -- walls built (Kit.Room.Built) the portal ends take a body on the court (J's interior, Kit.Updraft.Court, outside the
--- plate) only in a fall that began with its feet at or above the house's lowest floor (Plan.Z_LOWER): the pure modules
+-- plate) only in a fall that began with its feet at or above the court's level (its fz: midway between the steps' top
+-- tier and the house's lowest floor, Plan.Z_LOWER): the pure modules
 -- studio/player/client/UpdraftRules.luau and UpdraftFall.luau on the repo's Plan and Kit. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/updraft_court.luau kit studio/npc/tests/kit.luau
 -- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau beside this file). It prints one line per
@@ -17,6 +18,7 @@ local SkyGardenPlan = require("../../context/SkyGardenPlan")
 local DistrictPlan = require("../../context/DistrictPlan")
 local Rules = require("../client/UpdraftRules")
 local Fall = require("../client/UpdraftFall")
+local BuildingFrame = require("../../build/BuildingFrame")
 
 local Plan = Kit.Plan
 local K = Kit.Updraft
@@ -34,6 +36,8 @@ local NET_BOTTOM = DistrictPlan.GROUND_Z + DistrictPlan.REACH -- the server's: t
 local NET_BOTTOMS = { [OWNER.Building] = NET_BOTTOM, [OWNER.SkyGarden] = NET_BOTTOM }
 -- the court's floor: J's slab, the steps' tier 0 (tier 1 stands on it)
 local FLOOR = ST.Base
+-- the steps' top tier's top: the highest a body stands on the court (Kit.Room's own derivation)
+local TOP_TIER = ST.Base + ST.Tiers * ST.Rise
 local J = K.Court
 local PLATE = Plan.PLATE
 -- a root's place in both owners' terms (the building frame at the identity, as updraft.luau's tests give it)
@@ -209,8 +213,9 @@ end
 
 -- ---------------------------------------------------------------- the court
 -- Catches the court's bounds or its level drifting from their homes: J's interior about Kit.Building's plate point,
--- the plate inside it, and the level a fall onto it must begin at, Plan.Z_LOWER.
-test("each walled end's court: J's interior, the plate inside it, the lowest floor's level", function()
+-- the plate inside it, and the level a fall onto it must begin at: midway between the steps' top tier's top and the
+-- house's lowest floor, half the cap's height (Kit.Room.CapH) from each.
+test("each walled end's court: J's interior, the plate inside it, its level midway under the lowest floor", function()
 	near((J[1] + J[3]) / 2, Kit.Building.plateX, "J's middle along x: GUST's axis")
 	near((J[2] + J[4]) / 2, Kit.Building.plateY, "J's middle along y: GUST's axis")
 	near(J[3] - J[1], K.CourtBlock[1] - 2 * K.CourtOffset, "J's length along x")
@@ -226,10 +231,9 @@ test("each walled end's court: J's interior, the plate inside it, the lowest flo
 		for i, v in { [1] = c.px0, [2] = c.py0, [4] = c.px1, [5] = c.py1 } do
 			near(v, box[i], e.name .. " court plate " .. i .. ": the plate's")
 		end
-		near(c.fz, Plan.Z_LOWER, e.name .. " court fz: the house's lowest floor")
+		near(Plan.Z_LOWER - c.fz, R.CapH / 2, e.name .. " court fz: half the cap under the lowest floor")
+		near(c.fz - TOP_TIER, R.CapH / 2, e.name .. " court fz: half the cap over the top tier")
 	end
-	-- the steps' tops stand under it, so no hop off them is a fall onto the court
-	truthy(ST.Base + ST.Tiers * ST.Rise < Plan.Z_LOWER, "the top tier stands under the lowest floor")
 end)
 
 -- Catches a body that only stands or walks on the court being carried off it (the user's park: "players walk the park
@@ -272,7 +276,7 @@ test("standing on a bench top on the court: never caught, never seen out", funct
 end)
 
 -- Catches a jump on the court taken for a fall: a jump on the court floor or off a bench top is airborne but began
--- under Plan.Z_LOWER, so neither the client nor the server takes it, standing or moving (the fall record's own test
+-- under the court's level, so neither the client nor the server takes it, standing or moving (the fall record's own test
 -- below catches a level read at a jump's peak).
 test("jumping on the court and off a bench: never caught, never seen out", function()
 	for _, base in { 0, Plan.SEAT_Z } do
@@ -285,9 +289,9 @@ test("jumping on the court and off a bench: never caught, never seen out", funct
 	end
 end)
 
--- Catches a hop off the W steps onto the court read as a fall: every tier's top is under Plan.Z_LOWER, so a step or a
--- jump off any tier, the top one included, westward down onto the court, is left alone (dir1's TestPlace walk-off
--- at x -39 is one of them).
+-- Catches a hop off the W steps onto the court read as a fall: every tier's top is under the court's level, so a step
+-- or a jump off any tier, the top one included, westward down onto the court, is left alone (dir1's TestPlace
+-- walk-off at x -39 is one of them).
 test("a hop off the W steps' tiers onto the court: never caught, never seen out", function()
 	for i = 1, ST.Tiers do
 		local feet = ST.Base + ST.Rise * i
@@ -325,6 +329,44 @@ test("a fall from the lower floor's level onto the court: Direct at the nearer e
 		near(r.at :: number, leave + FRAME, "set down on its first frame in the air", FRAME)
 	end
 end)
+
+-- Catches the court's level read on a knife edge: in the game a body's feet come from its world position through the
+-- building frame, a few ulps off the plan's level. Through the move's turned, raised frame (updraft.luau's MOVE), a
+-- body standing on the lower floor's level over the court and stepping off is caught, and one on the top tier is not,
+-- however the round trip rounds, with the frame's noise far under the half cap each side keeps.
+test(
+	"the court's level through a turned frame's round trip: the lower floor's fall caught, the top tier's not",
+	function()
+		local frame: BuildingFrame.Frame =
+			{ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 }
+		local function turned(x: number, y: number, z: number): Rules.Places
+			local bx, by, bz = BuildingFrame.worldToPlate(frame, BuildingFrame.plateToWorld(frame, x, y, z))
+			return { [OWNER.Building] = { bx, by, bz }, [OWNER.SkyGarden] = { bx, by, bz } }
+		end
+		local fz = wSouth.courts[1].fz
+		type Case = { feet: number, caught: boolean, what: string }
+		local cases: { Case } = {
+			{ feet = Plan.Z_LOWER, caught = true, what = "the lower floor's level" },
+			{ feet = TOP_TIER, caught = false, what = "the top tier" },
+		}
+		for _, c in cases do
+			for _, x in { PLATE + 0.5, PLATE + 7.3, PLATE + 2 / 3 } do
+				for _, y in { 40 + 1 / 3, PLATE - 40 - 1 / 7 } do
+					local f = Fall.new()
+					local stand = turned(x, y, c.feet + ROOT_UP)
+					Fall.step(f, false, stand, ROOT_UP)
+					local level = f.from[OWNER.Building]
+					truthy(math.abs(level - c.feet) < R.CapH / 4, c.what .. ": the round trip moved the feet far")
+					local air = turned(x, y, c.feet + ROOT_UP - 1 / 9)
+					Fall.step(f, true, air, ROOT_UP)
+					local z = Rules.zoneOf(ENDS, K, air, NET_BOTTOMS, ROOT_UP, f)
+					local what = c.what .. " at " .. x .. ", " .. y .. " (level " .. level .. ", fz " .. fz .. ")"
+					truthy((z ~= nil) == c.caught, what .. (if c.caught then ": not caught" else ": caught"))
+				end
+			end
+		end
+	end
+)
 
 -- The court's bounds keep their meaning in a fall: inside the plate (the lower and main floors) is not the court, the
 -- deck stands over the deck's top, and outside J there is no court; feet at the street's reach are never caught. The

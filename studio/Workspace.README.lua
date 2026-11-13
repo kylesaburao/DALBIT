@@ -7204,9 +7204,10 @@ Edges         UpdraftRules.edges, from Plan, Kit.Detail, SkyGardenPlan and
               plate (Kit.Room.KeepOut.Plate) they catch only a fall (brief 66
               answer 21.34, the user: "Catch falls only"): a body airborne
               (its Humanoid Jumping or Freefall) whose feet last stood at or
-              above the lowest floor (Plan.Z_LOWER; UpdraftFall). Standing,
-              walking or jumping on the court, its benches or the steps (their
-              tops are under Z_LOWER) is left alone, and a body that walks off
+              above the court's level, midway between the steps' top tier and
+              the lowest floor (Plan.Z_LOWER), half the cap's height (CapH)
+              from each (UpdraftFall). Standing, walking or jumping on the
+              court, its benches or the steps is left alone, and a body that walks off
               the steps onto the court stays there. With it off, they catch as
               before the walls. SkyGardenSouth, SkyGardenNorth,
               SkyGardenEast and ObservationDeck (west): the Sky Garden's guard
@@ -7283,8 +7284,8 @@ Gusts         The server alone announces each gust, once per carry
               DalbitShared.Limiter (one per GustRequestGap, a Direct gust's
               length, per player) and only marks the player; a scan plays its
               Direct gust only when a scan saw the root out past a live guard,
-              or over its court with its feet last standing at or above
-              Z_LOWER, as a fall onto the court is set down within a frame of
+              or over its court with its feet last standing at or above the
+              court's level, as a fall onto the court is set down within a frame of
               its catch (UpdraftRules.pastGuard), no earlier than SetDownWindow before
               the request and a scan sees it on a set-down row
               (UpdraftRules.atRow, within RowSlack), both within NetLatency
