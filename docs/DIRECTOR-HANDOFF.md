@@ -1,6 +1,6 @@
 # Director handoff
 
-## Live state (2026-11-12, late evening)
+## Live state (2026-11-13, turn 3 live)
 
 **DO NOT DISCONNECT ROJO** (the user, 2026-11-12): no `places.sh stop`, no serve restart, no checkout move that needs
 one, no landing where a folder vanishes (folder check from the merge base prints nothing); nothing asks for a reconnect.
@@ -14,32 +14,29 @@ Play, no captures (answer 19). Wind down outside the priority; half the stopped 
 11pm except the move. **Replace a builder at 400k subagent_tokens without waiting** (director skill, cdd2cae1a).
 Model rule (.claude/agents/builder.md): builders and implementers Opus, simple or mechanical code changes Sonnet implementers, Fable design only, Sonnet playtests/reads/judges. Cap 750,000.
 
-**Places** (all connected): MOONLIGHT 34872 main (turn 1 live; 398,551 parts); TestPlace2 34873 at c9173f20d
-(b5r-66-look: gust-sky's close + step3 fixes, b6 step 4 + J facade with GLAZING On, test data; built: Building turned,
-GroundHall, Towers 89,135 with the facade, place 375,860 parts); TestPlace 34874 g2's; TestPlace3 34875 g4's.
+**TURN 3 IS LIVE in MOONLIGHT (2026-11-13):** turn3-66 landed at main db062da69; the moonlight-writer applied Towers
+(89,135 parts: GUST 39,425 with the J facade, GLAZING On; 1,214 units, equal), Below stamp only, the Building on the
+move's frame (sibling build, 8,349 snapshot lines all in the three classes, swap), GroundHall (415 parts, the only
+LobbySpawn). Gates: locks, counts, joints/coplanar PASS; Workspace 414,397 parts; console clean. Play: 1-5, 7, 9-11
+PASS (gate 331 ok, 0 FAIL, controls ok; jeongja refuses "NOBODY SERVES HERE NOW"); replay of 6 and 8 PASS (parties
+arrive, seat and leave through G to HallRelease within 2 studs; a player's order lands in about 70 s). New sums on main
+10d21bd96 (building 55,964 lines, checksum 819009510; groundhall.sums new). Backups in MOONLIGHT's ServerStorage:
+SeoulGraft_turn3_Towers, Building_turn3 (delete only on the user's or b5's word). Not saved: the user saves.
 
-**On main today (move):** step 1 frame, 1b E+F 3755b3110, J club runtime 3cc8fa045, g4's ECLIPSE playback d32d6d798,
-b7 trim f9b97bcd9, facade spec ab0e278c6. Brief 66 answers 23 (MOONLIGHT's view out: nothing opaque on J's faces) and
-24 (judge NPC paths at the NPCs' real size; fix the few tables, never skip them) and the director's step 3 calls.
+**Post-move list (the next pass, in this order):** NPC walks: Gather NoPath toward UMBRA from about (163-175, 8) on 150
+and 151, Stuck at plan (63, 127) on 150, dancers' NoPath on 150; HallPulse "no hall light fixtures found under the
+Building" (the hall lights don't pulse: streaming or a lookup on the moved Building); "FoodClient: Communal.Grills has
+no smoke emitter and no sizzle fader"; "WorkPropsParts: no MENU model for Banchan/MeatSet"; a player's grill pieces
+gone about 50 s after landing (check it is the eat timer); Lifts.luau and Streets.server.luau splits; kit crate's
+general loop case; set_back EPS and ridge rolls (b6); brief 61 item 194.2, the venue-wide audio level (g2). Then the
+paused GUST work: the interior hall and park (answer 21), MOONLIGHT's walls as a room, gust-lobby's fit-out, brief 67.
 
-**Turn 3's stack (all off main until the turn):** gust-sky-1b-close 6c2212b63 (H, I, tests); gust-sky-turn3-switch
-98084a39a (Kit.Building on the move's frame, Arrival Gust, Closed GARDEN); gust-sky-step3 92140d29e (joints float32
-rounding value, NPC G under Gust, NpcCast turned + 1.5 retry + step-in, path gate at the NPC radius + negative controls
-0e8fbc987); gust-sky-switchtests 31d2ae6e1 (the 15 switch suites pass; fixture rule: Kit.Site by name, the math
-identity by a named constant); b6-66-on cd562adbd (step 4, surface, jrows, gust-lobby's lights, GLAZING On, pages on the
-move's frame; ready). Expected snapshot diff: 5,449 ±180 orientation, 2,893 position 0.0005, 7 orientation rounding,
-Spawn row gone (b5's notes afc4ddf0f). MOONLIGHT check: exactly one SpawnLocation (LobbySpawn).
+**Places** (all connected): MOONLIGHT 34872 main; TestPlace2 34873 at 3b1cf3d08 (b5's look backups in ServerStorage);
+TestPlace 34874 g2's; TestPlace3 34875 g4's.
 
-**Running:** gust-sky a2f5f6ab5c60180c3: implementer V on the lift exit (riders still in the car as doors close: 13 of
-33 street guests stuck at G, 14 Greet NoPath from Lift5's car / the bare slab west of x 59; club vestibule #154 was the
-flush door shutting); then one sha to b5. b5 a16684df59e8107ba: merges it, folder check to me, then the final replay of
-checks 5 and 6 with scripted seating at #51, #85, #261 (bar: 0 NoPath at the NPC radius beyond identity's; the controls
-ok; lift, Greet, HallRelease lines clean). b6 a836637d9c201d97d: done for turn 3. Idle: g4 (E6 after reset), b7,
-gust-lobby, skygate-sky, g2, b4.
-
-**Next for me:** gust-sky's sha -> b5's folder check -> clear the move and the replay; on PASS release turn 3 to a
-moonlight-writer (land the stack from a worktree with the folder check from the merge base, sibling build on the move's
-frame, Towers, GroundHall, gates, snapshot against the expected diff, Play).
+**Builders:** b5 a16684df59e8107ba at its token limit (replace from docs/builders/b5-rust-seoul.md before more work);
+gust-sky a2f5f6ab5c60180c3 (about 330k), b6 a836637d9c201d97d (about 250k), g4, b7, gust-lobby, skygate-sky, g2, b4 idle.
+Model rule: .claude/agents/builder.md (Sonnet implementers for simple changes).
 
 **After the reset:** g4 E6; b5 Stage B (rebase on 88ca3990d), Scripts row (fix the build mock's typeof), PR2, P14b; b4's
 run_suites/apply items; paused GUST work per the priority list above.
