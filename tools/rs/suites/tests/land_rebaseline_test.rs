@@ -23,6 +23,13 @@
 //!   landing's baseline commit, so under the lock land.sh drops that commit, rebases, reruns the gate's rebaseline and
 //!   commits again: one baseline commit, holding main's entry and the branch's. Catches a stop on the baseline as a
 //!   shared file, a redo before the rebase, or a push of the stale commit.
+//! - `main_moved_without_rust_reruns_no_rust_check`: a branch that touches tools/rs/ runs its Rust check (a check.sh
+//!   stub the branch carries) once in step 3; main then gains a code file outside tools/rs/, so the rerun under the
+//!   lock runs which_suites and the suites but not the Rust check. Catches a check.sh rerun, and its machine slots held
+//!   under the lock, whenever main moved at all.
+//! - `an_earlier_dry_runs_baseline_commit_is_redone`: a dry run leaves the landing's baseline commit on the branch; the
+//!   landing after it finds the baseline unchanged, and when main then moves the baseline it still drops that commit
+//!   and redoes it. Catches a baseline commit recognised only when this run made it, which stops as a shared file.
 //! - `main_moved_with_docs_only_reruns_nothing`: main gains a docs/ .md commit, so land.sh rebases and pushes with no
 //!   gate or suite rerun. Catches a rerun for prose.
 //! - `a_new_file_at_zero_commits_the_baseline_and_lands`: the rebaseline adds a file at 0 and lowers a count, so one
@@ -74,6 +81,11 @@ const MOVE_BASELINE: &str = "baseline";
 /// main's own file in MOVE_CODE and MOVE_BASELINE, and the subject of its moving commit (`main: <move>`).
 const MAIN_FILE: &str = "studio/y/Main.luau";
 const MOVE_SUBJECT: &str = "main: ";
+/// land.sh's Rust check as the branch carries it (land.sh runs `./tools/rs/check.sh`): a stub that records `rust` in
+/// the order file beside the worktree.
+const RUST_CHECK: &str = "tools/rs/check.sh";
+const RUST_CHECK_STUB: &str = "#!/bin/zsh\nprint -r -- rust >> ${0:A:h:h:h:h}/order\n";
+const RUST_SUBJECT: &str = "feature: rust check";
 
 /// Sources land.sh's functions, points its tools at the stubs in `$2`, then lands: `zsh -c DRIVER land <land.sh>
 /// <stubs> <land.sh's arguments>`.
@@ -342,6 +354,13 @@ impl Fixture {
         git(&self.wt, &["status", "--porcelain"]).is_empty()
     }
 
+    /// A second branch commit that touches tools/rs/: the Rust check's stub.
+    fn add_rust_check(&self) {
+        stub(&self.wt.join(RUST_CHECK), RUST_CHECK_STUB);
+        git(&self.wt, &["add", "-A"]);
+        git(&self.wt, &["commit", "-q", "-m", RUST_SUBJECT]);
+    }
+
     fn done(self) {
         fs::remove_dir_all(&self.dir).unwrap();
     }
@@ -578,5 +597,61 @@ fn main_moved_with_docs_only_reruns_nothing() {
         landing.out
     );
     assert_eq!(f.gate_calls(), ["--rebaseline"]);
+    f.done();
+}
+
+#[test]
+fn main_moved_without_rust_reruns_no_rust_check() {
+    let f = fixture("moved-no-rust");
+    f.add_rust_check();
+    let landing = f.land_moving("same", MOVE_CODE, "suites", &[BRANCH]);
+    assert_landed_on_the_moved_main(&f, &landing, MOVE_CODE);
+    assert_eq!(
+        f.order(),
+        [
+            "which",
+            "gate",
+            "suites",
+            "move",
+            "rust",
+            &f.holder_line(),
+            "which",
+            "suites"
+        ],
+        "{}",
+        landing.out
+    );
+    f.done();
+}
+
+#[test]
+fn an_earlier_dry_runs_baseline_commit_is_redone() {
+    let f = fixture("dry-then-land");
+    let dry = f.land("enter", &["--dry-run", BRANCH]);
+    assert_eq!(dry.code, 0, "{}", dry.out);
+    let subject = constant(SUBJECT_KEY);
+    assert_eq!(f.branch_subjects(), [subject.clone(), FEATURE_SUBJECT.to_owned()]);
+    let landing = f.land_moving("enter", MOVE_BASELINE, "holder", &[BRANCH]);
+    assert_landed_on_the_moved_main(&f, &landing, MOVE_BASELINE);
+    assert_eq!(
+        f.gate_calls(),
+        ["--rebaseline", "--rebaseline", "--rebaseline"],
+        "the dry run's gate, the landing's and the redo: {}",
+        landing.out
+    );
+    assert_eq!(
+        f.branch_subjects(),
+        [
+            subject,
+            FEATURE_SUBJECT.to_owned(),
+            format!("{MOVE_SUBJECT}{MOVE_BASELINE}")
+        ],
+        "one baseline commit, on the moved main"
+    );
+    assert_eq!(
+        git(&f.origin, &["show", &format!("main:{BASELINE}")]),
+        format!("{{\"{NEW_FILE}\": 0, \"{OLD_FILE}\": 1, \"{MAIN_FILE}\": 0}}"),
+        "main's entry and the branch's"
+    );
     f.done();
 }

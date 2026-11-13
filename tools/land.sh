@@ -35,8 +35,9 @@
 #      stdin is land.sh's pipe; a docs-only range takes none. Then git fetch; when main moved past the tested main
 #      (catch_up), a rebase onto it that reruns only what its new commits touch: nothing when they change only
 #      DOCS_ONLY files; step 3's suites (not the gate; a docs-only range has none) when they change other files but none
-#      of this branch's; the gate and the baseline commit again, on a rebase without the landing's baseline commit,
-#      when they change the baseline that commit changed; any other shared file stops it. Then git push origin
+#      of this branch's, with its Rust check only when they also touch tools/rs/; the gate and the baseline commit
+#      again, on a rebase without the landing's baseline commit, when they change the baseline that commit changed; any
+#      other shared file stops it. Then git push origin
 #      <branch>:main, a fast-forward or nothing (never forced); a rejected push repeats the fetch, the catch-up and the
 #      push, up to PUSH_RETRIES retries. Once origin's main is the pushed sha, it deletes this worktree's own cargo
 #      target (OWN_TARGET, tools/rs/README.md "mtargets"); a dry run or a failed landing keeps it;
@@ -223,13 +224,15 @@ suite_plan() {  # which_suites' output -> `RUN <run_suites command>`, `NONE <why
   fi
 }
 
-suites_step() {  # step 3 without the gate (the push retry's rerun): the plan, the listed suites, the Rust check; sets
-                 # the caller's suites_line
-  local logs=$1 hold_note
+suites_step() {  # step 3 without the gate (catch_up's rerun): the plan, the listed suites, and the Rust check when $2 is
+                 # 1 (main's new commits touch $RUST_TOOLS); sets the caller's suites_line
+  local logs=$1 rust=$2 hold_note
   local -a run
   plan_suites $logs || return 1
   listed_suites $logs || return 1
-  rust_check $logs || return 1
+  if (( rust )); then
+    rust_check $logs || return 1
+  fi
   return 0
 }
 
@@ -359,12 +362,13 @@ own_baseline_commit() {  # whether HEAD is a landing's baseline commit (this lan
 
 catch_up() {  # step 4, after a fetch: when origin's main moved past the caller's tested, rebases onto it and reruns
               # only what its new commits touch (the header's step 4); updates the caller's tested and sha
-  local logs=$1 now moved shared mine=HEAD redo=0
+  local logs=$1 now moved shared mine=HEAD redo=0 rust=0
   now=$(git rev-parse $UPSTREAM) || { stop 4 "$UPSTREAM can't be read"; return 1 }
   [[ $now == $tested ]] && return 0
   # the landing's baseline commit is left out of the branch's files: a moved baseline redoes it rather than stopping
   own_baseline_commit && mine=HEAD~1
   moved=$(git diff --name-only $tested $now | grep -v -E "$DOCS_ONLY")
+  [[ -n $(git diff --name-only $tested $now -- $RUST_TOOLS) ]] && rust=1
   shared=$(comm -12 <(git diff --name-only $tested $now | sort) <(git diff --name-only $tested $mine | sort))
   [[ -z $shared ]] || { stop 4 "origin/main moved and changed this branch's ${shared%%$'\n'*}; rerun tools/land.sh $branch"; return 1 }
   if [[ $mine != HEAD ]] && ! git diff --quiet $tested $now -- $baseline; then
@@ -386,7 +390,7 @@ catch_up() {  # step 4, after a fetch: when origin's main moved past the caller'
     # which_suites on the rebased range also lists main's new suites that read this branch's files; the gate charges
     # each file only its own diagnostics, so disjoint files keep their result
     print -r -- "main moved with code (${moved%%$'\n'*}...), none of it this branch's: rerunning the suites"
-    suites_step $logs || return 1
+    suites_step $logs $rust || return 1
   fi
   sha=$(git rev-parse HEAD)
   return 0

@@ -1,4 +1,4 @@
-//! The machine's landing lock (Rust only): at most one `tools/land.sh` past its plan step on the machine at a time,
+//! The machine's landing lock (Rust only): at most one `tools/land.sh` past its checks on the machine at a time,
 //! the others queued in the order they asked, each told its place (the cost audit of 2026-11-11, cause 5: concurrent
 //! landings ran the same expensive suites side by side with no machine-wide limit).
 //!
