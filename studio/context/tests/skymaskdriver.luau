@@ -541,7 +541,7 @@ test(
 		eq(run.walks[NAMES[1]], nil, "the building not walked")
 		eq(#b.dirty, 0, "no dirty tiles")
 		eq(b.stats.tiles, 0, "nothing filled")
-		local stamps =
+		local stamps: { SkyMaskPlan.Stamp } =
 			{ { root = NAMES[1], present = true, stamp = "A1" }, { root = NAMES[2], present = true, stamp = "B2" } }
 		eq(SkyMaskDriver.changed(stamps, nil), nil, "no stored marks: every root")
 		eq(
@@ -549,11 +549,20 @@ test(
 			nil,
 			"a root with no mark: every root"
 		)
-		local unstampedNow = { stamps[1], { root = NAMES[2], present = true, stamp = nil } }
+		local unstampedNow: { SkyMaskPlan.Stamp } = { stamps[1], { root = NAMES[2], present = true, stamp = nil } }
 		eq(SkyMaskDriver.changed(unstampedNow, first.marks), nil, "a root unstamped now: every root")
 		local unstampedThen = build(ROOTED) -- marked with no stamps
 		eq(SkyMaskDriver.changed(stamps, unstampedThen.marks), nil, "a root unstamped when stored: every root")
-		local gone = { stamps[1], { root = NAMES[2], present = false, stamp = nil } }
+		local merged = SkyMaskDriver.merge(
+			{},
+			{ kept = first.sums[NAMES[1]], old = first.sums[NAMES[1]] },
+			{ kept = false }
+		)
+		check(
+			merged.kept ~= nil and merged.old == nil,
+			"merge keeps an unwalked root's sums and drops a root it doesn't name"
+		)
+		local gone: { SkyMaskPlan.Stamp } = { stamps[1], { root = NAMES[2], present = false, stamp = nil } }
 		local walk = SkyMaskDriver.changed(gone, first.marks) :: { [string]: boolean }
 		eq(walk[NAMES[2]], true, "a root gone from the Workspace walks (its sums go)")
 		eq(walk[NAMES[1]], nil, "and only it")

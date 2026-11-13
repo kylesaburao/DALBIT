@@ -38,12 +38,13 @@
 --       differs from its mark's. nil, every root, when marks is nil (no stored mask, or its settings differ) or any
 --       root is present with no stamp now, has no mark or was marked with none
 --   SkyMaskDriver.merge(fresh, stored, walked) -> { [root] = Sums }
---       the world's sums: each walked root's fresh ones (none for a walked root with no parts), every other root's
---       stored ones. Raises on fresh sums for a root not walked
+--       the world's sums: each walked root's fresh ones (none for a walked root with no parts), and the stored ones of
+--       each root walked marks false (left unwalked); a stored root walked doesn't name (one no longer a root) is
+--       dropped. Raises on fresh sums for a root not walked
 --   SkyMaskDriver.extent(marks) -> SkyMaskPlan.Box?   the box round every mark's extent (the grid's), nil for none
 --   SkyMaskDriver.touching(sums, region, walked) -> { root }
---       the roots not walked whose sums hold a print in a tile of region (those with parts there), by name: the ones
---       the fallback walks whole
+--       the roots walked marks false (left unwalked) whose sums hold a print in a tile of region (those with parts
+--       there), by name: the ones the fallback walks whole
 --   SkyMaskDriver.rebuild(r, store, index, dirty, old, options) -> ({ [index] = string }, RebuildStats)
 --       the tiles: each dirty tile filled again (SkyMaskRaster.fillTile), every other one old's. The raster filler
 --       builds each of the tile's painted parts' shapes, paints them (SkyMaskRaster.paintTile, step() after each part),
@@ -386,7 +387,7 @@ function SkyMaskDriver.merge(
 ): { [string]: Sums }
 	local out: { [string]: Sums } = {}
 	for name, sums in stored do
-		if not walked[name] then
+		if walked[name] == false then
 			out[name] = sums
 		end
 	end
@@ -416,7 +417,7 @@ function SkyMaskDriver.touching(
 ): { string }
 	local out: { string } = {}
 	for name, byTile in sums do
-		if walked[name] then
+		if walked[name] ~= false then
 			continue
 		end
 		for tile in region do

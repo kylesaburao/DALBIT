@@ -549,6 +549,7 @@ end
 
 local function walkChanged(
 	live: Live?,
+	walkAll: boolean,
 	stamps: { SkyMaskPlan.Stamp },
 	fingerprint: string,
 	fetch: string,
@@ -556,7 +557,7 @@ local function walkChanged(
 	progress: Progress
 ): Scanned
 	local w = SkyMaskWalk.new(SkyMaskGrid.hash)
-	local toWalk = SkyMaskDriver.changed(stamps, if live ~= nil then live.marks else nil)
+	local toWalk = SkyMaskDriver.changed(stamps, if live ~= nil and not walkAll then live.marks else nil)
 	local walked: { [number]: boolean } = {}
 	local rest: { number } = {}
 	for i, s in stamps do
@@ -651,7 +652,7 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?, fetch: stri
 	local live, why = readLive(step, context.stopped)
 	local b0 = busy()
 	-- the Rays filler is the oracle: it walks every root
-	local s = walkChanged(if useRays then nil else live, stamps, fingerprint, fetchBy, step, progress)
+	local s = walkChanged(live, useRays, stamps, fingerprint, fetchBy, step, progress)
 	local h, r, w, dirty, reuse = s.header, s.raster, s.walk, s.dirty, s.reuse
 	local walkSeconds = busy() - b0
 	warnCounts(w, stamps)
