@@ -17,7 +17,8 @@
 --   LifeWalk.setOnto(r, feet, toward, why, what) -- the reset: set r onto feet after a walk gave up; false (lost) when
 --                                -- the body is not there after
 --   LifeWalk.face(r, toward)     -- turn r where it stands to face a point
---   LifeWalk.standUp(r)          -- off its seat (a bench seat the way it was taken), its club seat's claim given up
+--   LifeWalk.standUp(r)          -- off its seat (a bench seat the way it was taken, off by its end), its club seat's
+--                                -- claim given up
 --   LifeWalk.takeSeat(r, seat, force, to, opts) -- walk to one of seat's approaches and sit (true when seated)
 --   LifeWalk.benchOf(r, seat, fresh, leaving) -- seat's bench lookup (SeatGroups.bench) for r's sitting (BenchMemo,
 --                                -- on r.benchMemo): found afresh when fresh (a seat want), else the one kept for seat;
@@ -327,8 +328,8 @@ local function slidesOf(r: Walker): { { any } }
 	return out
 end
 
--- off its seat (a club seat's claim, the guest's own, given up), stepping back to where it walked up from, as
--- ClubLife's sitters do
+-- off its seat (a club seat's claim, the guest's own, given up), stepping back to where it walked up from, or, slid out
+-- to a bench's end, to that end seat's own approach (SeatGroups.leaveTo), as ClubLife's sitters do
 local function standUp(r: Walker)
 	local npc = r.npc
 	overlay(npc, nil)
@@ -337,6 +338,7 @@ local function standUp(r: Walker)
 	-- way (the header's bench wait at most, else straight off it); the sitting's lookup (benchOf), taken as it stands
 	-- from it
 	local bench = if seat ~= nil then benchOf(r, seat, false, true) else nil
+	local slid = false
 	if bench then
 		local stop = os.clock()
 			+ NpcSlide.queueWait(C.RegroupWait, C.SlideTime, NpcSlide.within(bench.path, slidesOf(r)))
@@ -344,7 +346,7 @@ local function standUp(r: Walker)
 			task.wait(C.Tick)
 		end
 		if SeatGroups.clear(bench, npc.humanoid) and NpcWalk.slide(npc, seat, bench.from, bench.path) then
-			seat = bench.from
+			seat, slid = bench.from, true
 		end
 	end
 	unseat(npc)
@@ -352,9 +354,10 @@ local function standUp(r: Walker)
 		Claims.release(r.seat, r)
 	end
 	r.seat, r.clubSeat = nil, false
-	if seat and r.approach then
+	local off = SeatGroups.leaveTo(bench, slid, r.approach)
+	if seat and off ~= nil then
 		-- off the furniture onto the floor, so the next path starts there (NpcWalk.stepOff)
-		NpcWalk.stepOff(npc, seat, r.approach)
+		NpcWalk.stepOff(npc, seat, off)
 	end
 	r.approach = nil
 end
