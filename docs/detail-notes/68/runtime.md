@@ -46,16 +46,17 @@ runtime warns once naming the bay, and that bay stays off.
   accepted, a stand-in made of named parts does the job, so the tests and the runtime work against the names alone.
 - **The car's names** (in `SkyCarNames.Part`, frozen): `Root` (the PrimaryPart, invisible, at the floor centre facing
   the nose), `Seat1` to `Seat6` (Seats tagged `SeatTag`; 1 to 3 on the left bench and 4 to 6 on the right, answer 21),
-  `Belt1` to `Belt6`, `SillGate`, `Leg1` to `Leg4`, `Nozzle1` to `Nozzle4` (the swivelling vectoring nozzles flush in
+  `Belt1` to `Belt6`, `Door1` to `DoorN` (found by name; items 59-62), `Leg1` to `Leg4`, `Nozzle1` to `Nozzle4` (the swivelling vectoring nozzles flush in
   the underside, items 55-56), `Thruster1` and `Thruster2` (the rear cruise thrusters), each nozzle and thruster with
   its `Glow` child (the blue-white exhaust glow, which may hold a Light), `RideAt` (the Attachment carrying the RIDE
   prompt, at the sill) and `ThrustAt` (the thruster sound's emitter). The pad's lights belong to the bay, not the car
   (below).
-- **Animated parts are generic.** Every belt, the gate and every leg carries two CFrame attributes relative to
+- **Animated parts are generic.** Every belt, door and leg carries two CFrame attributes relative to
   `Root`: `PoseOff` and `PoseOn`. The client sets each one to `PoseOff:Lerp(PoseOn, p)`, where `p` comes from
   `SkyCarPose` for the car's state and time:
   - a belt is On while its seat holds a rider, with a buckle time `Kit.SkyCar.BeltTime`;
-  - the gate is On from lift-off to touchdown (answer 30);
+  - a door is On (closed) while the car is Holding, Flying or Returning, and open while Docked, Boarding or Landed
+    (items 59-62: the enclosed car's doors close for flight), over `Kit.SkyCar.DoorTime`;
   - the legs are On while the car is within `Kit.SkyCar.LegsBelow` of its pad (answer 29).
 
   Each nozzle swivels about its `SwivelAxis` attribute by `SkyCarPose.swivel`, signed and up to
@@ -75,8 +76,8 @@ only feeds it events and applies its outputs (`docs/ops/rules.md` "States ... ar
 | Docked | at a pad, hovering at `Kit.SkyCar.HoverHigh`; it sinks to `HoverLow` while a player is within `BoardReach` (answer 15) | Ride(dest) -> Boarding |
 | Boarding | the countdown, `Kit.SkyCar.Countdown` = 5 s (answer 23); seats are free and riders may stand | Go (any seated rider: RIDE NOW), countdown end -> Holding or Flying; everyone stood up -> Docked at home, Landed (its dwell restarted) at an Arrival pad |
 | Holding | the destination's Arrival pad is reserved by another car; seats are locked | the pad freed -> Flying |
-| Flying | seats locked (answer 11), gate shut, belts on; the path runs from `Start` | the path's end -> Landed |
-| Landed | on the destination's Arrival pad; seats unlocked, gate open, belts off; the prompt reads RIDE TO <home bay> | Ride -> Boarding (a ride home); empty for `Kit.SkyCar.Dwell` -> Returning; riders still seated after `Kit.SkyCar.StrandTimeout` are set out on the deck, then Returning |
+| Flying | seats locked (answer 11), doors closed, belts on; the path runs from `Start` | the path's end -> Landed |
+| Landed | on the destination's Arrival pad; seats unlocked, doors open, belts off; the prompt reads RIDE TO <home bay> | Ride -> Boarding (a ride home); empty for `Kit.SkyCar.Dwell` -> Returning; riders still seated after `Kit.SkyCar.StrandTimeout` are set out on the deck, then Returning |
 | Returning | flying home empty (answer 7) on the same path rule, to its own Home pad | the path's end -> Docked |
 
 One rule covers every resting car: Docked on its Home pad, or Landed on an Arrival pad with a timer. A ride home (its
@@ -99,8 +100,8 @@ the same function from the same `Start`, so every player sees the same flight.
    a constant descent, eased over the first and last `Kit.SkyCar.EaseShare` of the length. For today's pair that
    gives a steepest descent of 41 to 42 degrees and turns of at most 22 deg/s (`site-and-route.md` 3c). The heading
    follows the track's tangent. The body stays level apart from the bank: the lateral acceleration times `BankGain`,
-   capped at `BankMax` (answer 10), and a small pitch from the along-path acceleration (`PitchGain`, `PitchMax`). It
-   never follows the slope.
+   capped at `BankMax` (answer 10), with no pitch: it never
+   follows the slope or noses down (item 58).
 3. **Descent:** straight down from `T_B` to `HoverLow` over pad B, from above (answer 41). The glide always arrives
    along `-F_B`, so the car makes a half turn to its parked heading (`F_B`) on the way down, always to the left.
 
@@ -134,7 +135,7 @@ inputs are attributes on the car, set at departure: `From` and `To` (the pads' C
   (`Player:RequestStreamAroundAsync`, under pcall with a bounded wait). It then frees them from the seat and moves
   them to a free exit point on the destination's deck, facing the lobby: the deck spot nearest the destination's
   Arrival pad that is clear of every pad's car. The car flies on without them.
-- **Landed.** The seats unlock, the belts unbuckle, the gate opens and the docking chime plays.
+- **Landed.** The seats unlock, the belts unbuckle, the doors open and the docking chime plays.
 - **The remote.** There is one RemoteEvent, `SkyCarNames.Remote`, with the verbs Pick(bayKey), Go and Skip. The
   server checks each verb against `SkyCarNames.Verb`, rate-limits it per player through `DalbitShared.Limiter`,
   checks that the sender sits in that car (or, for Pick, stands within prompt reach of it), and checks that the bay
@@ -189,7 +190,7 @@ Each pure module gets one test, and the test states the failure it catches:
 - **machine:** every state and event once, from the table;
 - **pads:** the bays from pad records; a malformed bay left out with its reason; each car's destinations; the prompt's
   words for one destination and for several; Arrival reservations;
-- **pose:** the belts, gate, legs, nozzle swivel and glow levels per state;
+- **pose:** the belts, doors, legs, nozzle swivel and glow levels per state;
 - **rider flow:** prompt, countdown, RIDE NOW, the lock, SKIP and landing, with an injected clock.
 
 The glue is checked by one Play run on the main path, once the geometry exists.
@@ -198,10 +199,13 @@ The glue is checked by one Play run on the main path, once the geometry exists.
 
 - Item 48: the camera takes the full rotation, bank included (above).
 - Items 49 to 53: the car is being redrawn as a "Sleek concept car": one smooth body, brass accent lines only, no exposed
-  arms (it replaces answer 25's fan arms). The named parts (legs, belts, the sill closure) still apply; only their
+  arms (it replaces answer 25's fan arms). The named parts (legs, belts) still apply; only their
   shapes change.
 - Items 55 and 56: the fans are replaced by thrusters: four swivelling vectoring nozzles flush in the underside, two
   rear cruise thrusters and a blue-white exhaust glow that brightens at take-off and landing (the car's names, the
   pose and the sound above).
 - The HUD (LEAVING IN N, RIDE NOW, SKIP and the destination pick card) goes through `docs/ops/ui-loop.md`, whose
   stages the director started. Meanwhile the rider flow's view model is built and tested offline.
+- Items 59 to 62: the car is enclosed, with a roof and side glass, and its doors close for flight; they replace the open
+  top and the sill gate. The four lift thrusters are wheel-scale pods in the four wheel positions (still `Nozzle1` to
+  `Nozzle4`), plus the two rear cruise thrusters.
