@@ -49,7 +49,7 @@
 //! | service station with ware | NS SS | `Fitout.luau` `sideboard`, `Dining.luau` ware | 72 |
 //! | table props (tea set, tray, glasses, books) | NL NS SS | `Props.luau` `tableSetting`, `deskProps` | 12 to 60 |
 //! | rug (deck mat) | GL NL NS SL SS | `Fitout.luau` `rug` | 24 |
-//! | slat screen | GL NL NS SL SS | `Fitout.luau` `slatScreen` | 17 |
+//! | slat screen ([`slat_screen`], built) | GL NL NS SL SS | `Fitout.luau` `slatScreen` | 17 |
 //! | kumiko screen | NL NS | `Fitout.luau` `screen` | 75 |
 //! | byeongpung (folding screen) | NL NS SS | `Fitout.luau` `byeongpung` | 30 |
 //! | bookcase (wall shelves with books) | GL NS SL | `Fitout.luau` `wallShelves`, UMBRA's bookcases | 68 to 248 |
@@ -102,6 +102,10 @@ use crate::lower::row::PartRow;
 use crate::lower::solid::{Solid, cuboid};
 use crate::names::ElementId;
 use crate::study::PieceTag;
+
+mod slat_screen;
+
+pub use slat_screen::{SlatScreenFinish, SlatScreenValues, slat_screen};
 
 /// The fingerprint domain of the pieces' Kit values.
 const DOMAIN: &str = "seoul-facades.game.fitout.pieces";
@@ -161,6 +165,8 @@ pub struct PieceValues {
     pub coplanar_set: f64,
     /// The bench's values.
     pub bench: BenchValues,
+    /// The slat screen's values.
+    pub slat_screen: SlatScreenValues,
 }
 
 /// The lobby bench's values (`Kit.LiftHall`), studs.
@@ -198,6 +204,7 @@ impl PieceValues {
         for path in &paths {
             print = print.fingerprint(&kit.fingerprint(path)?);
         }
+        let (slat_screen, print) = SlatScreenValues::read(kit, print)?;
         let values = Self {
             seat_z: kit.number(&SEAT_Z)?,
             seat_pitch: kit.number(&SEAT_PITCH)?,
@@ -212,6 +219,7 @@ impl PieceValues {
                 slat_w: kit.number(&SLAT_W)?,
                 slat_gap: kit.number(&BENCH_SLAT_GAP)?,
             },
+            slat_screen,
         };
         Ok((values, print.finish()))
     }
