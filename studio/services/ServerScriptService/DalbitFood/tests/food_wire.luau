@@ -1,12 +1,14 @@
 -- Offline tests for the food server's 6b3 hooks (interfaces.md "6b3" C1, C6, C7): FoodWire (sayOnce, the drinks' hooks
 -- with the late FoodBus.postJob and the player-only spill, the stew's water, the grate's SwapGrate job: a due grate
--- posts a job at its Grill spot and keeps its id, its JobDone swaps the grate; a job it did not post is ignored) and SettingSpots' extents (an Open
--- table's Spots folder gets its class, Pivot and Size; a grill table's class comes from Tables) and a place's spots
--- moving with it (SWITCH within a table and across tables: the new seat's spots, none left behind, the Cup's Spot).
+-- posts a job at its Grill spot and keeps its id, its JobDone swaps the grate; a job it did not post is ignored) and
+-- SettingSpots' extents (an Open table's Spots folder gets its class, Pivot and Size; a grill table's class comes from
+-- Tables, its extent square on the plate's axes at the identity frame and a turned one) and a place's spots moving with
+-- it (SWITCH within a table and across tables: the new seat's spots, none left behind, the Cup's Spot).
 -- Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/food_wire.luau
 -- The values are the tests' own (not Kit's), worked out by hand. It prints one line per test and ends with the totals;
 -- it exits with an error when a test fails.
+local BuildingFrame = require("../../../../build/BuildingFrame")
 local FoodWire = require("../FoodWire")
 local SettingSpots = require("../SettingSpots")
 local Stew = require("../../../ReplicatedStorage/DalbitFood/Stew")
@@ -268,12 +270,21 @@ local GEOM = {
 		return { at = at, right = right, up = up }
 	end,
 }
-local function spotsWorld(classes: { [string]: string }, boxes: { [string]: any }, anchors: { [string]: any })
+-- the identity frame (today's) and a turned, raised one (the test's own numbers)
+local IDENTITY = { plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = 0 }
+local TURNED = { plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 }
+local function spotsWorld(
+	classes: { [string]: string },
+	boxes: { [string]: any },
+	anchors: { [string]: any },
+	frame: any?
+)
 	local extents, spots = {}, {}
 	local m = {
 		Spots = SPOTS,
 		Geom = GEOM,
-		Kit = { Food = { Spot = { Capacity = { Grill = 4 } } } },
+		BuildingFrame = BuildingFrame,
+		Kit = { Food = { Spot = { Capacity = { Grill = 4 } } }, Building = frame or IDENTITY },
 		Tables = {
 			classOf = function(key: string): string?
 				return classes[key]
@@ -363,6 +374,17 @@ test("table: a grill table's extent takes its class from Tables", function()
 	eq(grill.Size.X, 2, "the plane's width")
 	eq(extents.GrillTable_1.size.X, 6, "the seats' reach across")
 	eq(extents.GrillTable_1.pivot.at.Y, 2, "pivot at the centre")
+	local right = extents.GrillTable_1.pivot.right
+	eq(right.X == 1 and right.Y == 0 and right.Z == 0, true, "the identity frame: the extent's right is world X")
+end)
+
+test("table: on a turned frame the extent is square on the plate's axes", function()
+	local m, extents = spotsWorld({ GrillTable_1 = CLASS.Assigned }, {}, {}, TURNED)
+	SettingSpots.table(m, "GrillTable_1", GEOM.vec(0, 2, 0), 3)
+	local right = extents.GrillTable_1.pivot.right
+	local x, y, z = BuildingFrame.worldVectorToPlate(TURNED, right.X, right.Y, right.Z)
+	eq(math.abs(x - 1) < 1e-9 and math.abs(y) < 1e-9 and z == 0, true, "the right is plate x")
+	eq(math.abs(right.X - 1) > 0.1, true, "turned off world X")
 end)
 
 -- ---------------------------------------------------------------- a place's spots moving with it (SWITCH)

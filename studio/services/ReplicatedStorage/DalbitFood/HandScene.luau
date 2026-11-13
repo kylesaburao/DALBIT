@@ -57,6 +57,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BuildingFrame = require("../DalbitShared/BuildingFrame")
 local Hand = require("./Hand")
 local Spots = require("./Spots")
 local HandAim = require("./HandAim")
@@ -293,15 +294,21 @@ local function castDown(
 	end
 end
 
--- a part's footprint (x, z) in the world
-local function footprint(part: BasePart): Vector2
+-- the plate's x and -y axes in the world (Kit.Building's frame; the identity frame's world X and Z): the axes a top's
+-- footprint is taken on
+local function plateAxes(): (Vector3, Vector3)
+	return BuildingFrame.toWorldVector(Kit.Building, 1, 0, 0), BuildingFrame.toWorldVector(Kit.Building, 0, -1, 0)
+end
+
+-- a part's footprint along the plate's two axes (ax, az: plateAxes')
+local function footprint(part: BasePart, ax: Vector3, az: Vector3): Vector2
 	local c, sz = part.CFrame, part.Size
 	local function across(axis: Vector3): number
 		return math.abs(c.RightVector:Dot(axis)) * sz.X
 			+ math.abs(c.UpVector:Dot(axis)) * sz.Y
 			+ math.abs(c.LookVector:Dot(axis)) * sz.Z
 	end
-	return Vector2.new(across(Vector3.xAxis), across(Vector3.zAxis))
+	return Vector2.new(across(ax), across(az))
 end
 
 -- the widest part beside hit in its parent whose top lies within Tol of y and whose centre lies on hit's footprint (a
@@ -311,13 +318,14 @@ local function widest(hit: BasePart, y: number, passes: (BasePart) -> boolean): 
 	if parent == nil then
 		return hit
 	end
-	local own = footprint(hit)
+	local ax, az = plateAxes()
+	local own = footprint(hit, ax, az)
 	local best, area, half = hit, own.X * own.Y, own / 2
 	for _, c in parent:GetChildren() do
 		if c:IsA(BASE_PART) and c ~= hit then
 			local part = c :: BasePart
-			local d, f = part.Position - hit.Position, footprint(part)
-			local onHit = math.abs(d.X) <= half.X and math.abs(d.Z) <= half.Y
+			local d, f = part.Position - hit.Position, footprint(part, ax, az)
+			local onHit = math.abs(d:Dot(ax)) <= half.X and math.abs(d:Dot(az)) <= half.Y
 			if onHit and math.abs(boxTop(part) - y) <= ST.Tol and f.X * f.Y > area and not passes(part) then
 				best, area = part, f.X * f.Y
 			end
