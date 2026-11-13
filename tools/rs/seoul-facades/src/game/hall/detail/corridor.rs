@@ -12,7 +12,7 @@
 //!   within that member's underside the coplanar set inside its edges, else moved in or trimmed to fit (a rod at a
 //!   rafter's edge), or centred under the roof slab (the study's row).
 
-use super::{Around, Bounds, Ctx, DetailClass, DetailPart, NO_HOST, around, axis_of, near, of_solid, solid_of};
+use super::{Around, Bounds, Ctx, DetailClass, DetailPart, FACADE, NO_HOST, around, axis_of, near, of_solid, solid_of};
 use crate::game::hall::keys::ClassId;
 use crate::game::junction::frame as junction_frame;
 use crate::game::junction::keys::ClassId as JClass;
@@ -174,7 +174,7 @@ fn rod_plates(ctx: &Ctx<'_>) -> Result<Vec<DetailPart>> {
 /// cross beams. The roof slab, which the balconies' rods reach, is the study's, in neither table.
 pub fn ceilings(ctx: &Ctx<'_>) -> Result<Vec<Bounds>> {
     let mut out: Vec<Bounds> = junction_table::table()?
-        .built()
+        .built_for(FACADE)?
         .filter(|p| CEILINGS.contains(&p.class))
         .map(|p| Bounds::of(&junction_local(p)))
         .collect();

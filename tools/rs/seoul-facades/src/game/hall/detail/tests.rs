@@ -20,6 +20,7 @@ use crate::game::hall::detail::joints::Grid;
 use crate::game::hall::keys::ClassId;
 use crate::game::hall::table::{HallTable, table};
 use crate::game::hall::{Source, parts_and_lights, seats_of};
+use crate::game::junction::Switch;
 use crate::game::junction::table as junction_table;
 use crate::game::layers::{self, DetailLayer};
 use crate::game::park::solids::Local;
@@ -158,7 +159,12 @@ fn each_class_makes_its_count() {
 
 /// The facade table's built rows as parts, J's frame (a round one as its square prism).
 fn junction_rows() -> Vec<Local> {
-    junction_table::table().unwrap().built().map(junction_local).collect()
+    junction_table::table()
+        .unwrap()
+        .built_for(Switch::On)
+        .unwrap()
+        .map(junction_local)
+        .collect()
 }
 
 /// Catches a detail standing off what it fixes to, or in another row: every part meets its first host (touching or

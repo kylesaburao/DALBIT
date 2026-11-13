@@ -47,6 +47,7 @@ use super::keys::ClassId;
 use super::status::{Status, status};
 use super::table::HallTable;
 use super::{HallInputs, HallPart, Source, element_of_key, frame, seats_of, table};
+use crate::game::junction::Switch;
 use crate::game::layers::{self, DetailLayer};
 use crate::game::park::DECOR;
 use crate::game::park::solids::Local;
@@ -66,6 +67,10 @@ pub const RANKING: [DetailLayer; 3] = [DetailLayer::HallJoint, DetailLayer::Hall
 
 /// Every detail part's role in play: decor, no collision.
 pub const FLAGS: RowFlags = DECOR;
+
+/// The hall switch the facade's rows are read with (`game::junction::table::JunctionTable::built_for`): the detail is
+/// built only with the hall on.
+pub const FACADE: Switch = Switch::On;
 
 /// Why [`details`] fails: a detail's host is not where the table should put it.
 pub const NO_HOST: &str = "a hall detail's host row has no row it stands on, hangs from or meets";

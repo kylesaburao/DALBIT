@@ -23,7 +23,7 @@ use std::collections::BTreeMap;
 
 use seoul_core::finishes::FinishKey;
 
-use super::{Around, Bounds, Ctx, DetailClass, DetailPart, around, axis_of, j_axis, near, of_solid};
+use super::{Around, Bounds, Ctx, DetailClass, DetailPart, FACADE, around, axis_of, j_axis, near, of_solid};
 use crate::Result;
 use crate::game::hall::keys::{ClassId, HallKey, Sub};
 use crate::game::junction::keys::{ClassId as JClass, Face as JFace, Group as JGroup, JunctionKey};
@@ -163,9 +163,9 @@ pub fn joints(ctx: &Ctx<'_>) -> Result<Vec<DetailPart>> {
         };
         out.extend(lay.strips(ctx, &around, &finish)?);
     }
-    let kerb = kerb_lines(jt, ctx.coplanar.tol);
+    let kerb = kerb_lines(jt, ctx.coplanar.tol)?;
     let kw = jt
-        .built()
+        .built_for(FACADE)?
         .find(|p| p.class == JClass::KerbJoint)
         .map_or(w, |p| p.size[0]);
     for (row, l) in ctx.of(ClassId::Border) {
@@ -197,10 +197,10 @@ pub fn joints(ctx: &Ctx<'_>) -> Result<Vec<DetailPart>> {
 
 /// The lines the facade's kerb is jointed on, by face and J axis: each built kerb joint's and inner post shoe's centre
 /// along x and along z, one line for rows within `tol` of one another (a joint's three rows).
-fn kerb_lines(jt: &junction_table::JunctionTable, tol: f64) -> BTreeMap<JFace, [Vec<f64>; 3]> {
+fn kerb_lines(jt: &junction_table::JunctionTable, tol: f64) -> Result<BTreeMap<JFace, [Vec<f64>; 3]>> {
     let mut out: BTreeMap<_, [Vec<f64>; 3]> = BTreeMap::new();
     for p in jt
-        .built()
+        .built_for(FACADE)?
         .filter(|p| matches!(p.class, JClass::KerbJoint | JClass::Shoe))
     {
         let JunctionKey::Element {
@@ -221,7 +221,7 @@ fn kerb_lines(jt: &junction_table::JunctionTable, tol: f64) -> BTreeMap<JFace, [
             l.dedup_by(|a, b| (*a - *b).abs() <= tol);
         }
     }
-    out
+    Ok(out)
 }
 
 /// Whether `o` carries `b` on past its low (`low`) or high end along J's axis `axis`: its face there touches `b`'s,
