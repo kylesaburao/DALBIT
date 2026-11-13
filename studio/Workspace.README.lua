@@ -3861,11 +3861,13 @@ show is live, STOP (it ends the show now) with LIVE on the rail (READY
 while none is); TELEPORT:
 an action pill per target, group by group (Kit.Lifts.TeleportGroups:
 MOONLIGHT, SEOUL TOWERS, HANMADANG, BELOW), each group's pills in a flow:
-MOONLIGHT's lift floors lowest first, G STREET 150 LOWER 151 MOONLIGHT 181
-SKY GARDEN (from Kit.Lifts.Floors' keys and English names, as the lift HUD
-shows each floor), then each Seoul tower's floors under its own heading in
-SEOUL TOWERS' place (NEEDLE, GUST, SKY GATE, each with LOBBY, TERRACE and
-SKY DECK: LiftFields.chips, TeleportTargets.towerGroups), Hanmadang's FLOOR
+MOONLIGHT's lift floors lowest first, G STREET 150 LOWER 151 MOONLIGHT
+(from Kit.Lifts.Floors' keys and English names, as the lift HUD shows each
+floor), then each Seoul tower's floors under its own heading in SEOUL
+TOWERS' place (NEEDLE, GUST, SKY GATE, each its banks' stops lowest first:
+LOBBY, TERRACE and the sky stop, which reads SKY DECK on NEEDLE and SKY
+GARDEN on SKY GATE (Kit.SkyGarden.Name), as SKY GATE's legs' park stops
+do: LiftFields.chips, TeleportTargets.towerGroups), Hanmadang's FLOOR
 (on the audience floor, west of the stage) and MAIN ENTRY (on the entry
 plaza, where Dalbit-daero ends), and its levels below
 (Kit.Lifts.ExtraTeleports, then the Seoul banks' teleport points that
