@@ -73,9 +73,10 @@ on the existing mullions, within their width.
 | `pad` | `room.steps.W, .N` | Room.steps (new, Build/Room.luau) | TowerOak | box, a Seat (Kit.boxAt className Seat) | 4 along, 2 deep, Kit.Detail.SEAT_T thick, on tiers 2 to 5, 0.5 back from the riser's edge, facing the park; 1.5 apart, centred in each segment. W 31 a tier (124), N 19 a tier (76) | 200 | on the tread | on its tier's top | yes |
 | `endrun` | `portal.end.S, .N` | Facade.portalEnd, new option gate (Kit.Room.Gate) | house Fin (shoe), house Glass | Kit.run: shoe and glass | west of the opening: from the interior glass line along the balustrade line (0.8 in) to x 187.7, then out to 2.0 beyond the plate edge; east: a return on x 199.3 from the plate edge out 2.0. 6 members an end where 2 stand today | 12 | as built | on the slab and on the deck piece; gust-hall's guards start at their outer ends (centre lines x 187.7 and 199.3) | yes |
 | `gatepost` | `portal.end.S, .N` | Facade.portalEnd | house Fin | box | closes the east return to the wing glass line's end mullion: x 199.45 to 199.7, 0.3 deep, balustrade height | 2 | as built | against the end mullion and the return | yes |
-| `gatedeck` | `portal.end.S, .N` | Facade.portalEnd | TowerSteel (top finish: gust-hall's deck's, pending) | box | x 187.5 to 199.5, from the plate edge out 2.0, z 18.8 to 20 (2,030.8 to 2,032.0) | 2 | outside the plate (dir1's ruling) | inner face on the band and the paving's nosing; outer face butts gust-hall's bridge deck | yes |
+| `gatedeck` | `portal.end.S, .N` | Facade.portalEnd | TowerSteel | box | the deck piece's frame: x 187.5 to 199.5, from the plate edge out 2.0, z 18.8 to 19.6 (2,030.8 to 2,031.6), as gust-hall's bridge frame | 2 | outside the plate (dir1's ruling) | inner face on the band; outer face butts gust-hall's bridge frame | yes |
+| `gateboard` | `portal.end.S, .N` | Facade.portalEnd | TowerOak | box | the deck piece's boards: same plan, z 19.6 to 20 (2,031.6 to 2,032.0), as gust-hall's bridge boards | 2 | outside the plate (dir1's ruling) | on the frame; inner edge against the paving's nosing; outer edge butts gust-hall's boards | yes |
 
-Total added: 1,323 (the two ends' 16 parts replace 4).
+Total added: 1,325 (the two ends' 18 parts replace 4).
 
 **Layers.** Three planes inside the plate: the plate edge (d 0: kerb, cap, band, lintel, lip, battens), the field
 (d 0.2: stone panels, oak frieze) and the recess (joints 0.05 behind the field, the cove 0.3 behind the lip). The deck
@@ -105,10 +106,10 @@ existing `Kit.SeoulTowers.Finish` entry. No swatch is added or changed.
 | Structure | 443 | 387 | edge bands out; deck bodies and the slab's edge set back 0.4 |
 | Room (new) | 0 | 786 | base 304, band 4, frame caps 302, upper band 176 |
 | Room/Steps (new) | 0 | 525 | tiers 70, aisle steps 120, joints 135, seat pads 200 |
-| Portal | 804 | 816 | the two ends: 16 parts where 4 stand |
+| Portal | 804 | 818 | the two ends: 18 parts where 4 stand |
 | Portal/Garden | 864 | 848 | two telescopes and about four lean-rail posts fewer (estimate) |
 
-Net +771: the Building goes from 55,964 to 56,735. The expected diff per element: `Envelope/Fins*` (8 models) gone;
+Net +773: the Building goes from 55,964 to 56,737. The expected diff per element: `Envelope/Fins*` (8 models) gone;
 `Envelope/GlassLowerSouth`, `GlassLowerNorth`, `GlassLowerWest` change one part's finish each; `Structure/MegaDeckBelow`
 and `MegaDeckAbove` lose their `Edge*` models and their bodies move 0.25 in; `Structure/MainSlab`'s slab bodies move
 0.4 in at the edge (ledge strips and paving unchanged); `Room/*` and `Room/Steps/*` new; `Portal/SouthEnd`,
@@ -131,7 +132,7 @@ from 650 to 850.
 - North end: its lift and stair tower at x 166.5 to 187.5, y 242 to 263; its gallery guard takes over from our west
   return at y 242.
 - The trimmer ring and the accepted ceiling stay; no light is aimed at the wall, and the wall carries none.
-- Pending from gust-hall: its deck's top finish, for our two deck pieces.
+- Its bridge deck is TowerOak boards 0.4 thick on a TowerSteel frame; our two deck pieces are built the same.
 
 ## 9. Order of work and files
 
@@ -162,5 +163,4 @@ made by `Kit.Room.Gate` on the user's word (21.19), to be folded into the plan s
 
 For the user (the page's two questions): the final yes; and seat height (a tier is 2 high against the house's 1.2
 seat, so feet hang: keep 2, recommended, or seven tiers of 1.5 by 3, 96 more parts).
-For the director: the lean rail's post count after the cut is an estimate (-4) until the build; gust-hall's deck
-finish; the updraft split's timing.
+For the director: the lean rail's post count after the cut is an estimate (-4) until the build; the updraft split's timing.

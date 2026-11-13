@@ -472,12 +472,24 @@ const DATA={
    "cls": "gatedeck",
    "key": "portal.end.S, .N",
    "ctor": "Facade.portalEnd",
-   "finish": "TowerSteel (top finish: gust-hall's deck's, pending)",
+   "finish": "TowerSteel",
    "shape": "box",
-   "place": "x 187.5 to 199.5, from the plate edge out 2.0, z 18.8 to 20 (2,030.8 to 2,032.0)",
+   "place": "the deck piece's frame: x 187.5 to 199.5, from the plate edge out 2.0, z 18.8 to 19.6 (2,030.8 to 2,031.6), as gust-hall's bridge frame",
    "n": 2,
    "layer": "outside the plate (dir1's ruling)",
-   "contact": "inner face on the band and the paving's nosing; outer face butts gust-hall's bridge deck",
+   "contact": "inner face on the band; outer face butts gust-hall's bridge frame",
+   "shadow": "yes"
+  },
+  {
+   "cls": "gateboard",
+   "key": "portal.end.S, .N",
+   "ctor": "Facade.portalEnd",
+   "finish": "TowerOak",
+   "shape": "box",
+   "place": "the deck piece's boards: same plan, z 19.6 to 20 (2,031.6 to 2,032.0), as gust-hall's bridge boards",
+   "n": 2,
+   "layer": "outside the plate (dir1's ruling)",
+   "contact": "on the frame; inner edge against the paving's nosing; outer edge butts gust-hall's boards",
    "shadow": "yes"
   }
  ],
@@ -531,8 +543,8 @@ const DATA={
   {
    "row": "Portal",
    "now": 804,
-   "then": 816,
-   "why": "the two ends: 16 parts where 4 stand"
+   "then": 818,
+   "why": "the two ends: 18 parts where 4 stand"
   },
   {
    "row": "Portal/Garden",
@@ -542,9 +554,9 @@ const DATA={
   }
  ],
  "totals": {
-  "added": 1323,
+  "added": 1325,
   "removed": -552,
-  "net": 771,
+  "net": 773,
   "building": 55964
  },
  "checks": [
