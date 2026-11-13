@@ -33,6 +33,7 @@
 -- gust-hall's court floor, and the cheek joints' Proud face past the steps' open end.
 --   RoomSteps.steps() -> {Room.PartSpec}   -- the steps' specs (pure): elements Kit.Room.Names.Model.StepsW, StepsN,
 --                                          -- StepsNW and the three StepsDetail ones
+--   RoomSteps.Declared: {[string]: {by: number, open: boolean}}   -- the declared contacts (PAST), by part name
 --   RoomSteps.build(f) -> {Instance}       -- Zones.Room.Steps: Room.write(f, RoomSteps.steps())
 -- Allocation: each call builds its tables. State: none. ModuleScript at ServerStorage.DalbitBuild.Build.RoomSteps.
 -- Mirror of studio/build/Build/RoomSteps.luau.
@@ -330,6 +331,7 @@ local PAST: { [string]: Past } = {
 	[PART.StepJoint] = { by = R.Proud, open = false },
 	[PART.CheekJoint] = { by = R.Proud, open = true },
 }
+RoomSteps.Declared = table.freeze(PAST)
 
 -- The keep-outs: each piece inside one of the steps' own volumes (less a declared contact's stand-out) and clear of
 -- every other one.
