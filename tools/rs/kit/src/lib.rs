@@ -44,9 +44,13 @@
 //! runs is unknown throughout, except a write keyed by a generic `for`'s key variable over a table whose keys are all
 //! known (`for name, v in SIGNATURE do F[name] = v[1] end`, the variable assigned nowhere in the loop): it marks only
 //! those keys' fields, and the tables the value it stores may be are recorded, so a later call or write through one
-//! of those fields marks them. A static assignment after the trace makes that key known again. A call or write through a value known only when Kit runs repeats the marks of the trace that made
-//! it, and one the trace can't follow at all (a callable table, code in an interpolated string) makes everything
-//! unknown ([`Kit::untraceable`] lists them; today's Kit has none).
+//! of those fields marks them. A static assignment after the trace makes that key known again. The traced code is read
+//! again until a reading marks nothing new, so code that may run more than once (a loop body) writes through what its
+//! later statements stored. A call or write through a value known only when Kit runs repeats the marks of the trace
+//! that made it and reaches what a field or local that trace overwrote held; a write through a table's entries also
+//! reaches what its unknown entries and its own taint may hold. A call or write the trace can't follow at all (a
+//! callable table, code in an interpolated string) makes everything unknown ([`Kit::untraceable`] lists them; today's
+//! Kit has none).
 //!
 //! # Values and fingerprints
 //!

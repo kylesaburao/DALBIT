@@ -6,7 +6,10 @@
 //!   changed; a write through a loop variable as changing the table the loop walks; a write keyed by a loop's key
 //!   variable over a table whose keys are known as changing those fields (`crate::walk_keys`);
 //! - a called Luau function's body as traced too, its parameters standing for the arguments (or the arguments
-//!   escaping, on a second call in the same trace); a function literal as if called.
+//!   escaping, on a second call in the same pass); a function literal as if called.
+//!
+//! A trace walks its code in passes until a pass marks nothing new (`Machine::walk_to_fixpoint`), so code that may
+//! run more than once reads what its later statements stored.
 //!
 //! A call or write through a value known only when Kit runs repeats the marks of the trace that made it. A frozen
 //! table takes no mark (`crate::heap`), though the tables it holds do.
@@ -34,8 +37,7 @@ impl Machine<'_> {
     pub(crate) fn trace_rest(&mut self, stmts: &[Stmt], env: &Env, reason: &str) -> Option<TraceId> {
         let span = stmts.first().map_or(Span { start: 0, end: 0 }, |s| s.span);
         let mut trace = self.new_trace(self.key(span), reason);
-        self.walk_block(stmts, &mut self.running(env), &mut trace);
-        self.settle(&mut trace);
+        self.walk_to_fixpoint(&mut trace, |m, trace| m.walk_block(stmts, &mut m.running(env), trace));
         trace.taint.trace
     }
 
@@ -49,9 +51,27 @@ impl Machine<'_> {
         span: Span,
     ) -> Option<TraceId> {
         let mut trace = self.new_trace(self.key(span), reason);
-        self.walk_expr(expr, escape, &mut self.running(env), &mut trace);
-        self.settle(&mut trace);
+        self.walk_to_fixpoint(&mut trace, |m, trace| {
+            m.walk_expr(expr, escape, &mut m.running(env), trace)
+        });
         trace.taint.trace
+    }
+
+    /// Walks the traced code (`pass`) and settles its narrowed writes, again and again until a pass marks nothing new:
+    /// code that may run more than once (a loop's body, a function called twice) writes through what a later statement
+    /// stored, and a value a statement read may be one a later statement made unknown. Each count in the measure only
+    /// grows and is bounded (it counts tables, functions, traces and locals that existed when the trace began, and keys
+    /// those tables and the code name), so the passes end.
+    fn walk_to_fixpoint(&mut self, trace: &mut Trace, mut pass: impl FnMut(&mut Self, &mut Trace)) {
+        loop {
+            let before = self.marks(trace);
+            trace.begin_pass();
+            pass(self, trace);
+            self.settle(trace);
+            if self.marks(trace) == before {
+                return;
+            }
+        }
     }
 
     /// The context of code the evaluator is running in `env`: `...` names the running function's varargs.
@@ -171,7 +191,7 @@ impl Machine<'_> {
     }
 
     /// A Luau function called by traced code, its parameters standing for `params` (missing ones made by its
-    /// callers); read once per trace, in its own scope. Returns whether it was read now.
+    /// callers); read once per pass, in its own scope. Returns whether it was read now.
     pub(crate) fn walk_func(&mut self, f: FuncId, params: Vec<Res>, trace: &mut Trace) -> bool {
         if !trace.visited.insert(f) {
             return false;
