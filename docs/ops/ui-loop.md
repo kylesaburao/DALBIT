@@ -17,6 +17,9 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
 
 ## 2. Design (a designer and a judge, both Opus)
 
+- The designer and judge work only in their own worktree (`git worktree add ../k-bbq-roblox-<screen> -b <screen>
+  origin/main`), never in the main checkout, which is MOONLIGHT's served checkout; edits left there block the
+  auto-pull (2026-11-13, the sky car HUD).
 - The designer drafts the screen as design-canvas artboards (`.dc.html`): every state the spec names, at desktop
   (1280 to 1440 wide) and phone landscape (844 x 390 with safe insets: top under the Roblox menu, 47 px sides, 21 px
   bottom), drawn in the house look (12 px minimum, weight 500, LED alpha 100/55/20, rings for state, 44 px targets,
