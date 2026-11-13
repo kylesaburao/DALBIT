@@ -10,6 +10,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame) -- Kit's sibling (ctx.Kit is DalbitBuild's)
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local WorkRules = require(ReplicatedStorage.DalbitWork.WorkRules)
@@ -56,11 +57,12 @@ local function part(
 	return p
 end
 
-local function buildOne(ctx: Ctx, spot: WorkRules.ClockPlace, folder: Folder, origin: Vector3)
+local function buildOne(ctx: Ctx, spot: WorkRules.ClockPlace, folder: Folder)
 	local C = ctx.W.Clock
 	local Kit = ctx.Kit
-	local at = Kit.world(spot.at[1], spot.at[2], spot.at[3])
-	local face = (Kit.world(spot.face[1], spot.face[2], 0) - origin).Unit
+	-- the clock's plate place and facing on the Building, through its frame
+	local at = BuildingFrame.toWorld(Kit.Building, spot.at[1], spot.at[2], spot.at[3])
+	local face = BuildingFrame.toWorldVector(Kit.Building, spot.face[1], spot.face[2], 0).Unit
 	local frame = CFrame.lookAt(at, at + face)
 	local model = Instance.new("Model")
 	model.Name = string.format(C.Model, spot.floor)
@@ -98,10 +100,9 @@ function WorkClocks.build(ctx: Ctx)
 	local folder = Instance.new("Folder")
 	folder.Name = C.Folder
 	ctx.scope:add(folder)
-	local origin = ctx.Kit.world(0, 0, 0)
 	local Kit = ctx.Kit
 	for _, spot in WorkRules.clocks(ctx.Plan, ctx.W, Kit.Lifts.Floors, Kit.Lifts.MAIN, Kit.Lifts.LOWER) do
-		buildOne(ctx, spot, folder, origin)
+		buildOne(ctx, spot, folder)
 	end
 	folder.Parent = workspace
 end

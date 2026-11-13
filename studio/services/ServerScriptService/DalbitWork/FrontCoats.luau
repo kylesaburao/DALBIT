@@ -4,6 +4,9 @@
 -- hung from its hook with a ticket tag of its number in the house's label type. The rail fills and empties visibly. Two server
 -- ProximityPrompts on the bar, GIVE COAT and RETURN COAT, are for players who arrive; they are open while a player works
 -- the chip (setOpen) and nothing here blocks, moves or touches anyone. Every piece is anchored and takes no collision.
+-- The rail (a Model under Workspace.<Rail.Folder>) and each coat (a Model in it) are built in construction space
+-- (Kit.world's) and set on the building frame (BuildingFrame.setModel in Kit.Building); counter and stand are the
+-- frame's world points.
 -- ModuleScript at ServerScriptService.DalbitWork.FrontCoats.
 --
 --   FrontCoats.new(ctx) -> Coats   ctx: { W, Kit, Plan, scope, onGive(player), onReturn(player) }
@@ -16,6 +19,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame) -- Kit's sibling (ctx.Kit is DalbitBuild's)
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 local FrontRules = require(ReplicatedStorage.DalbitWork.FrontRules)
 local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
@@ -65,7 +69,7 @@ end
 local function ticketLabel(ctx: Ctx, tag: Part, number: number)
 	local D, front = ctx.Kit.Display, ctx.W
 	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Back -- the guests stand on the plan's south side, the world's +Z
+	gui.Face = Enum.NormalId.Back -- the guests stand on the plate's south side, the rail's +Z
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
 	gui.CanvasSize = Vector2.new(D.Unit * TWO, D.Unit * TWO)
 	local label = Instance.new("TextLabel")
@@ -133,7 +137,7 @@ function FrontCoats.new(ctx: Ctx): Coats
 	local slotWidth = (x1 - x0 - R.Inset * TWO) / R.Slots
 	local barAt = Kit.world((x0 + x1) / TWO, y1 - R.Inset, floor + R.Height)
 
-	local folder = Instance.new("Folder")
+	local folder = Instance.new("Model") -- a Model, so the built rail is set on the frame as one
 	folder.Name = R.Folder
 	ctx.scope:add(folder)
 	local bar = block(
@@ -143,6 +147,7 @@ function FrontCoats.new(ctx: Ctx): Coats
 		barAt,
 		R.RailFinish :: FinishEntry
 	)
+	BuildingFrame.setModel(Kit.Building, Kit.Y0, folder)
 	local give = prompt(ctx, bar, -R.PromptAlong, R.Names.Give, R.Words.Give, ctx.onGive)
 	local back = prompt(ctx, bar, R.PromptAlong, R.Names.Return, R.Words.Return, ctx.onReturn)
 	local shown: { [number]: Model } = {}
@@ -168,6 +173,7 @@ function FrontCoats.new(ctx: Ctx): Coats
 			Kit.Palette.Water :: FinishEntry
 		)
 		ticketLabel(ctx, tag, coat.ticket)
+		BuildingFrame.setModel(Kit.Building, Kit.Y0, model)
 		local old: Model? = shown[coat.ticket]
 		if old ~= nil then
 			old:Destroy()
@@ -194,10 +200,10 @@ function FrontCoats.new(ctx: Ctx): Coats
 		hide = hide,
 		setOpen = setOpen,
 		counter = function(): Vector3
-			return Kit.world((x0 + x1) / TWO, (y0 + y1) / TWO, floor)
+			return BuildingFrame.toWorld(Kit.Building, (x0 + x1) / TWO, (y0 + y1) / TWO, floor)
 		end,
 		stand = function(): Vector3
-			return Kit.world((x0 + x1) / TWO, y0 - F.StandOff, floor)
+			return BuildingFrame.toWorld(Kit.Building, (x0 + x1) / TWO, y0 - F.StandOff, floor)
 		end,
 	}
 end

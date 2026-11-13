@@ -166,7 +166,8 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 	})
 	local coats = rack.coats :: FrontCoats.Coats
 
-	-- where a guest waits at each place, from the Plan's rects; a place the Plan lacks is said and its stop is never made
+	-- where a guest waits at each place, from the Plan's rects on the Building (its frame); a place the Plan lacks is said
+	-- and its stop is never made
 	local function placeRect(name: string): { number }?
 		local r = FrontRules.rectOf(plan, name)
 		if r == nil then
@@ -178,12 +179,13 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 	for _, name in { F.Places.Podium, F.Places.Coat } do
 		local r = placeRect(name)
 		if r ~= nil then
-			stands[name] = Kit.world((r[1] + r[3]) / TWO, r[2] - F.StandOff, floorZ)
+			stands[name] = BuildingFrame.toWorld(Kit.Building, (r[1] + r[3]) / TWO, r[2] - F.StandOff, floorZ)
 		end
 	end
 	local barRect, barFront = placeRect(F.Places.Bar), FrontRules.numberOf(plan, F.Places.BarFront)
 	if barRect ~= nil and barFront ~= nil then
-		stands[F.Places.Bar] = Kit.world(barFront + F.StandOff, (barRect[2] + barRect[4]) / TWO, floorZ)
+		stands[F.Places.Bar] =
+			BuildingFrame.toWorld(Kit.Building, barFront + F.StandOff, (barRect[2] + barRect[4]) / TWO, floorZ)
 	end
 	local ledgeRect = placeRect(F.Places.Ledge)
 
