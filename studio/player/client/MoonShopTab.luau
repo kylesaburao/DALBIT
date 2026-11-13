@@ -366,7 +366,8 @@ local function slotTrack(
 		padX, gap = MoonShopRules.stripPills(D)
 		local measured: { number } = {}
 		for i, label in labels do
-			measured[i] = HudFontMetrics.width(HudText.upper(label), D.LabelTextSize)
+			-- whole px, as the engine's TextBounds, so each Pill's word box holds its text
+			measured[i] = math.ceil(HudFontMetrics.width(HudText.upper(label), D.LabelTextSize))
 		end
 		widths = measured
 	end
