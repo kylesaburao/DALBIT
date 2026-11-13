@@ -1203,6 +1203,10 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
         Frame turns, the way MixPanelJog's `arm` already carries the jog's notches. Every knob on the panel shares the
         code (EQ, filter, the rest), so each is fixed at once. Done when, at every value across the sweep, the bar's
         inner end stays at the dial's centre. Owner: g2 (the hall DJ panel), after the usage cut and the move.
+        Confirmed by a Sonnet read (2026-11-12). The knobs are HIGH, MID, LOW and FILTER on both channels, plus
+        HEADPHONE LEVEL (MixPanelNames.KnobOrder; MixLayoutParts.luau:243-248, :281). The smallest fix: in `makeKnob`,
+        a clear `swing` Frame the dial's size about its centre carries `mark`, and `showValue` turns the swing, not
+        the mark. The centre-click mark is never turned, so it is unaffected.
      2. **The game's audio output runs about 12 dB over full scale, venue-wide** (the user, 2026-11-12: "when mixing,
         roblox seems to be ducking or distorting audio. When I took a macos screen recording with audio, the playback
         was super distored on youtube and discord"; then: "I suspect roblox's audio system or macos might be auto
