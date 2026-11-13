@@ -11,13 +11,13 @@
 //! Run: `cargo test -p seoul-facades --test fitout_piece_slat_screen` (from `tools/rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod fitout_piece_support;
+
+use fitout_piece_support::{EPS, kit, source, turned_a_quarter};
 use geom::Vec3;
-use kit::Kit;
 use kit::Value;
 use seoul_core::finishes::FinishKey;
 use seoul_facades::game::fitout::pieces::{Frame, PieceOut, PieceValues, SlatScreenFinish, slat_screen};
-use seoul_facades::names::{Builder, Helper};
-use seoul_facades::study::PieceTag;
 
 /// `Kit.Plan.HWA_SCREENS`: the house's screens, plan rects.
 const SCREENS: [&str; 2] = ["Plan", "HWA_SCREENS"];
@@ -29,29 +29,12 @@ const FIXED: usize = 5;
 const PLINTH: &str = "P:BlackStone";
 const FRAME: &str = "P:Walnut";
 const SLAT: &str = "P:Oak";
-/// Positions agree to this.
-const EPS: f64 = 1e-9;
 /// A plan rect's fields: x0, y0, x1, y1.
 const RECT: usize = 4;
 
-/// The checkout's root.
-fn repo() -> std::path::PathBuf {
-    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
-}
-
-/// The source tag the screen's rows take.
-fn source() -> PieceTag {
-    PieceTag {
-        builder: Builder::Gust,
-        helper: Helper::Inline,
-        site: 1,
-        call: 10,
-    }
-}
-
 /// The house values, the house screens' lengths (each rect's long side) and their height.
 fn house() -> (PieceValues, Vec<f64>, f64) {
-    let kit = Kit::load(&repo()).unwrap();
+    let kit = kit();
     let (v, _) = PieceValues::read(&kit).unwrap();
     let lengths = kit
         .list(&SCREENS)
@@ -127,19 +110,5 @@ fn turning_a_slat_screen_turns_its_parts_about_the_origin() {
     let length = lengths[0];
     let still = made(&Frame { origin, yaw: 0.0 }, length, height, &v);
     let turned = made(&Frame { origin, yaw: 90.0 }, length, height, &v);
-    assert_eq!(still.rows.len(), turned.rows.len());
-    for (a, b) in still.rows.iter().zip(&turned.rows) {
-        let d = a.part.centre - origin;
-        let quarter = origin + Vec3::new(-d.y, d.x, d.z);
-        assert!(
-            (b.part.centre - quarter).length() < EPS,
-            "{:?} to {:?}",
-            a.part.centre,
-            b.part.centre
-        );
-        assert!((a.part.size - b.part.size).length() < EPS);
-        assert_eq!(a.flags, b.flags);
-        assert_eq!(a.part.finish, b.part.finish);
-        assert_eq!(a.part.tag, b.part.tag);
-    }
+    turned_a_quarter(&still, &turned, origin);
 }

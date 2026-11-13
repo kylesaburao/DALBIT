@@ -14,12 +14,12 @@
 //! Run: `cargo test -p seoul-facades --test fitout_piece_planter` (from `tools/rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod fitout_piece_support;
+
+use fitout_piece_support::{EPS, kit, source, turned_a_quarter};
 use geom::Vec3;
-use kit::Kit;
 use seoul_core::finishes::FinishKey;
 use seoul_facades::game::fitout::pieces::{Frame, PieceOut, PieceValues, PlanterFinish, PlanterTree, planter};
-use seoul_facades::names::{Builder, Helper};
-use seoul_facades::study::PieceTag;
 
 /// `Kit.Plan.HWA_PLANTER`: the house planter's lip, square.
 const HWA_PLANTER: [&str; 2] = ["Plan", "HWA_PLANTER"];
@@ -35,27 +35,10 @@ const LIP: &str = "P:BlackStone";
 const SOIL: &str = "P:Concrete";
 const BARK: &str = "P:Oak";
 const LEAVES: &str = "P:Brass";
-/// Positions agree to this.
-const EPS: f64 = 1e-9;
-
-/// The checkout's root.
-fn repo() -> std::path::PathBuf {
-    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
-}
-
-/// The source tag the planter's rows take.
-fn source() -> PieceTag {
-    PieceTag {
-        builder: Builder::Gust,
-        helper: Helper::Inline,
-        site: 1,
-        call: 10,
-    }
-}
 
 /// The house values, the house planter's walls' side and its first tree.
 fn house() -> (PieceValues, f64, PlanterTree) {
-    let kit = Kit::load(&repo()).unwrap();
+    let kit = kit();
     let (v, _) = PieceValues::read(&kit).unwrap();
     let side = kit.number(&HWA_PLANTER).unwrap() - 2.0 * v.recess;
     let tree = PlanterTree {
@@ -156,20 +139,5 @@ fn turning_a_planter_turns_its_parts_about_the_origin() {
     let origin = Vec3::new(40.0, -12.0, 3.0);
     let still = made(&Frame { origin, yaw: 0.0 }, side, Some(&tree), &v);
     let turned = made(&Frame { origin, yaw: 90.0 }, side, Some(&tree), &v);
-    assert_eq!(still.rows.len(), turned.rows.len());
-    for (a, b) in still.rows.iter().zip(&turned.rows) {
-        let d = a.part.centre - origin;
-        let quarter = origin + Vec3::new(-d.y, d.x, d.z);
-        assert!(
-            (b.part.centre - quarter).length() < EPS,
-            "{:?} to {:?}",
-            a.part.centre,
-            b.part.centre
-        );
-        assert!((a.part.size - b.part.size).length() < EPS);
-        assert_eq!(a.flags, b.flags);
-        assert_eq!(a.part.shape, b.part.shape);
-        assert_eq!(a.part.finish, b.part.finish);
-        assert_eq!(a.part.tag, b.part.tag);
-    }
+    turned_a_quarter(&still, &turned, origin);
 }

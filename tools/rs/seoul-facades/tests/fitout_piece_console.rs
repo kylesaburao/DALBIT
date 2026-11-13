@@ -14,13 +14,14 @@
 //! Run: `cargo test -p seoul-facades --test fitout_piece_console` (from `tools/rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod fitout_piece_support;
+
+use fitout_piece_support::{EPS, kit, source, turned_a_quarter};
 use geom::Vec3;
 use kit::{Kit, Value};
 use seoul_core::finishes::FinishKey;
 use seoul_core::rows::Shape;
 use seoul_facades::game::fitout::pieces::{ConsoleFinish, Frame, PieceOut, PieceValues, console};
-use seoul_facades::names::{Builder, Helper};
-use seoul_facades::study::PieceTag;
 
 /// `Kit.Plan.LOBBY_CONSOLE_D`: the house console's depth.
 const CONSOLE_D: [&str; 2] = ["Plan", "LOBBY_CONSOLE_D"];
@@ -44,23 +45,6 @@ const BACKING: &str = "P:Oak";
 const TOP: &str = "P:Concrete";
 const JAR_KEY: &str = "P:Ceramic";
 const MOUTH: &str = "P:Charcoal";
-/// Positions agree to this.
-const EPS: f64 = 1e-9;
-
-/// The checkout's root.
-fn repo() -> std::path::PathBuf {
-    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
-}
-
-/// The source tag the console's rows take.
-fn source() -> PieceTag {
-    PieceTag {
-        builder: Builder::Gust,
-        helper: Helper::Inline,
-        site: 1,
-        call: 10,
-    }
-}
 
 /// The numbers of the list at `path`.
 fn numbers(kit: &Kit, path: &[&str]) -> Vec<f64> {
@@ -76,7 +60,7 @@ fn numbers(kit: &Kit, path: &[&str]) -> Vec<f64> {
 
 /// The house values, the house consoles' lengths (upper and main lobbies), their depth and height.
 fn house() -> (PieceValues, [f64; 2], f64, f64) {
-    let kit = Kit::load(&repo()).unwrap();
+    let kit = kit();
     let (v, _) = PieceValues::read(&kit).unwrap();
     let door = numbers(&kit, &FIRE_DOOR);
     let lobby = numbers(&kit, &LOBBY);
@@ -180,20 +164,5 @@ fn turning_a_console_turns_its_parts_about_the_origin() {
     let size = [lengths[0], depth, height];
     let still = made(&Frame { origin, yaw: 0.0 }, size, &v);
     let turned = made(&Frame { origin, yaw: 90.0 }, size, &v);
-    assert_eq!(still.rows.len(), turned.rows.len());
-    for (a, b) in still.rows.iter().zip(&turned.rows) {
-        let d = a.part.centre - origin;
-        let quarter = origin + Vec3::new(-d.y, d.x, d.z);
-        assert!(
-            (b.part.centre - quarter).length() < EPS,
-            "{:?} to {:?}",
-            a.part.centre,
-            b.part.centre
-        );
-        assert!((a.part.size - b.part.size).length() < EPS);
-        assert_eq!(a.flags, b.flags);
-        assert_eq!(a.part.shape, b.part.shape);
-        assert_eq!(a.part.finish, b.part.finish);
-        assert_eq!(a.part.tag, b.part.tag);
-    }
+    turned_a_quarter(&still, &turned, origin);
 }
