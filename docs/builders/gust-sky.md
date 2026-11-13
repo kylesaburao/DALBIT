@@ -108,9 +108,25 @@ controls ok (`docs/ops/gates.md` "Walkability gate in Play mode"); release PASS.
 8 on a replay): parties arrive, seat and leave through G to HallRelease within 2 studs; a player's order lands in about
 70 s. The move is closed; the next pass waits for the user (the director's list: 7d95317bc).
 
+**The post-move pass (brief 66 answer 25, 2026-11-13; the third gust-sky, Opus).** gust-sky's items, in order: the NPC
+walks below, then the `Lifts.luau` and `Streets.server.luau` splits (sibling modules only; Rojo stays connected). Work
+in `k-bbq-roblox-gust-sky-walks` (branch `gust-sky-walks`). Ownership notes from the director (2026-11-13):
+- the building's bronze fins (answer 3, move plan F5) are not removed yet: gust-room's (dir1) wall design takes them;
+- the corridor-end balustrade opening (Systems.Portal SouthEnd/NorthEnd, `Facade.portalEnd`) is gust-room's; stay out
+  of it unless the director relays a request. gust-sky keeps the updraft edges' retirement (F6, when the court's work
+  lands; leave the edges as they are now) and the NPC and route side of answer 21.1's bridges;
+- studio/sky's rain carriers stay untouched (21.5's rain inside J is a dir1 builder's);
+- brief 67 resumed (skygate-sky): its reader fix lands first (SkyGarden:408's title, seat_facing, build_mock,
+  skyceiling, Build5o.rootNames), then `0cdc4e917` rebases on it and lands in 5b's turn. It must also set
+  `Kit.Lifts.Closed = {}` and fix `lifts/tests/closed.luau:80` (a Closed key that isn't a Floors key); the jeongja
+  gate is moot once 5b removes the old garden.
+
 Post-move open items (counts from MOONLIGHT's turn-3 Play unless marked):
-- Gather NoPath toward UMBRA from about plan (163 to 175, 8) on 150 and 151, 6 to 8 lines (`LifeLeave.gather` toward
-  the lobby wait spots; TestPlace2 showed 5 to 7).
+- Gather NoPath from about plan (163 to 175, 8) on 150 and 151, 6 to 8 lines (`LifeLeave.gather` toward the lobby wait
+  spots; TestPlace2 showed 5 to 7). Pinned: on 151 the garden lounge's south loungers (seat y 10 to 18 facing the
+  glass, front approach about y 8.5); on 150 UMBRA's back banquettes (front approach about y 7.5, between seat and
+  table). The guests stand at their seat's approach (warm start and forced seats set them there without a plan), and
+  nothing plans a walk's start off the navmesh (roomNear is a parts box test); the gate plans only arrival to target.
 - NpcWalk Stuck at plan (63, 127) on 150, 5 lines.
 - The club dancers' NoPath on 150 (TestPlace2: "Taemin NoPath", plan 200.8, 86 to 199, 178).
 - HallPulse: "no hall light fixtures found under the Building", so the hall lights don't pulse; check streaming against
