@@ -380,7 +380,7 @@ fn the_tablet_places_table_and_seats_are_rows_of_its_element_where_they_stood() 
     };
     assert_eq!(
         after.rows[&id].as_slice(),
-        [table.clone()],
+        std::slice::from_ref(table),
         "the table, as it stood, alone"
     );
     let kept: Vec<PartRow> = before.rows[&was].iter().filter(|r| !is_table(r)).cloned().collect();
