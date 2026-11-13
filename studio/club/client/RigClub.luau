@@ -117,6 +117,7 @@ local RoomShow = require("./Show/RoomShow")
 local RoomTypes = require("./Show/RoomTypes")
 local StadiumLightsCues = require("./StadiumLightsCues")
 local VenueAt = require("./VenueAt")
+local VenueFrame = require("./VenueFrame")
 local Kit = require("../DalbitShared/Kit")
 local Plan = require("../DalbitShared/Plan")
 local BuildingFrame = require("../DalbitShared/BuildingFrame")
@@ -176,7 +177,7 @@ local function engineOf(deps: Deps, parts: RigSession.Parts): EclipseLasers.Lase
 		values = values,
 		palette = RigStadiumSetup.paletteOf(),
 		roles = deps.bus.ROLE,
-		rootZ = Kit.Y0,
+		place = VenueFrame.place(BuildingFrame, Kit.Building),
 		cues = cues,
 		warn = deps.warn,
 	})

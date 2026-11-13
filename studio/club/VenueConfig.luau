@@ -21,11 +21,13 @@
 --       -- ShowBeatDancers, ShowBeatNpcs, ShowBeatEnergyStep and ShowBeatMaxLate from entry.Beat; ShakeClub, ShakePit and
 --       -- ShakeRim from entry.Crowd.Shake; CrowdFolder from entry.Names.Crowd
 --   VenueConfig.geometry(geometry, vectors, names) -> attributes
---       -- the geometry attributes clients read, by ClubNames.Geometry's names: ClubMin and ClubMax, the world box of
+--       -- the geometry attributes clients read, by ClubNames.Geometry's names, in the venue's plate terms (Vector3s of
+--       -- plan x, y and z, as ECLIPSE's ClubLife publishes them): a venue here is on the site, so its plate is the site's
+--       -- plan (Kit.Site, the frame VenueHere gives every venue but ECLIPSE). ClubMin and ClubMax, the box of
 --       -- geometry.Zone (VenueRun.geometry's, its z already raised by the entry's Base) ordered min to max; VestibuleMin
 --       -- and VestibuleMax, an inverted box (the club's corners swapped), so ClubZone.inside and DanceHudLayout.inBox are
---       -- false everywhere and the venue has no vestibule; PitCenter, the world point of geometry.Floor.Centre; PitRadii,
---       -- both axes its OuterR. vectors: { world (Kit.world), vector3 (Vector3.new), vector2 (Vector2.new) }
+--       -- false everywhere and the venue has no vestibule; PitCenter, geometry.Floor.Centre; PitRadii, both axes its
+--       -- OuterR. vectors: { vector3 (Vector3.new), vector2 (Vector2.new) }
 --   VenueConfig.attributes(venue, entry, geometry, vectors, deps) -> (attributes, warnings)
 --       -- the whole Configuration's attributes: every Kit.ClubLife.Client entry, then overrides, tracks, anims and geometry
 --       -- over them
@@ -59,7 +61,6 @@ export type Entry = {
 }
 -- the world's constructors: the place's in publish, plain tables offline
 export type Vectors = {
-	world: (x: number, y: number, z: number) -> Vector3,
 	vector3: (x: number, y: number, z: number) -> Vector3,
 	vector2: (x: number, y: number) -> Vector2,
 }
@@ -155,16 +156,15 @@ end
 
 function VenueConfig.geometry(geometry: VenueRun.Geometry, vectors: Vectors, names: GeometryNames): Attributes
 	local zone, floor = geometry.Zone, geometry.Floor
-	local a = vectors.world(zone.min.x, zone.min.y, zone.min.z)
-	local b = vectors.world(zone.max.x, zone.max.y, zone.max.z)
-	local lo = vectors.vector3(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z))
-	local hi = vectors.vector3(math.max(a.X, b.X), math.max(a.Y, b.Y), math.max(a.Z, b.Z))
+	local a, b = zone.min, zone.max
+	local lo = vectors.vector3(math.min(a.x, b.x), math.min(a.y, b.y), math.min(a.z, b.z))
+	local hi = vectors.vector3(math.max(a.x, b.x), math.max(a.y, b.y), math.max(a.z, b.z))
 	return {
 		[names.ClubMin] = lo,
 		[names.ClubMax] = hi,
 		[names.VestibuleMin] = hi,
 		[names.VestibuleMax] = lo,
-		[names.PitCenter] = vectors.world(floor.Centre.x, floor.Centre.y, floor.Centre.z),
+		[names.PitCenter] = vectors.vector3(floor.Centre.x, floor.Centre.y, floor.Centre.z),
 		[names.PitRadii] = vectors.vector2(floor.OuterR, floor.OuterR),
 	}
 end
@@ -205,7 +205,7 @@ function VenueConfig.publish(venue: Venue.Venue, geometry: VenueRun.Geometry, de
 		warn(MODULE .. venue.id .. " " .. REASON.NoConfig)
 		return nothing, nil
 	end
-	local vectors: Vectors = { world = deps.Kit.world, vector3 = Vector3.new, vector2 = Vector2.new }
+	local vectors: Vectors = { vector3 = Vector3.new, vector2 = Vector2.new }
 	local attributes, lines = VenueConfig.attributes(venue, entry, geometry, vectors, deps)
 	for _, line in lines do
 		warn(line)

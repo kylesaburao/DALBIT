@@ -4,8 +4,9 @@
 -- root is in (VenueHere.at, StickTone.source). In a venue with no ClubRig (the stadium) its own Configuration gives the
 -- box, the wash (VenueStickWash, RigStadium's) and a crowd folder scanned beside ECLIPSE's; anywhere else every value
 -- is ClubLife's, ECLIPSE's alone, as below. Inside the club (ClubLife's ClubMin..ClubMax, vestibule included,
--- the zone of the crowd) every glowstick, a player's or the crowd's, takes the wash colour of ClubRig on this client,
--- the Neon stick and its PointLight alike; outside it is the stick's own colour (StickColor, StickLightColor).
+-- the zone of the crowd: a plate box, each stick's position taken into the venue's plate by VenueHere.toPlate) every
+-- glowstick, a player's or the crowd's, takes the wash colour of ClubRig on this client, the Neon stick and its
+-- PointLight alike; outside it is the stick's own colour (StickColor, StickLightColor).
 -- The wash is ClubRig's one source: it writes it on ClubLife as the attribute StickWashAttribute names, on this client
 -- alone (so every client's sticks follow what its own ClubRig shows), and nothing here works it out; the sticks keep
 -- the last wash under the "Off" cue, and are their own colour until ClubRig has published one. Across the boundary the
@@ -129,7 +130,8 @@ local function paintNow(s: Stick)
 	local mix = mixOf[part]
 	local venue = venueConfig()
 	if mix == nil then
-		mix = StickTone.birth(StickTone.inside(part.Position, attrOf(venue, G.ClubMin), attrOf(venue, G.ClubMax)))
+		local x, y, z = VenueHere.toPlate(venue, part.Position)
+		mix = StickTone.birth(StickTone.insideAt(x, y, z, attrOf(venue, G.ClubMin), attrOf(venue, G.ClubMax)))
 		mixOf[part] = mix
 	end
 	paint(s, mix, attrOf(venue, cfg(C.StickWashAttribute)), cfg(C.StickColor), cfg(C.StickLightColor))
@@ -219,7 +221,8 @@ local rendered = RunService.RenderStepped:Connect(function(dt: number)
 	for _, s in sticks do
 		local part = s.part
 		if part.Parent ~= nil then
-			local inside = StickTone.inside(part.Position, lo, hi)
+			local x, y, z = VenueHere.toPlate(venue, part.Position)
+			local inside = StickTone.insideAt(x, y, z, lo, hi)
 			local last = mixOf[part]
 			local mix = if last ~= nil then StickTone.step(last, inside, dt, fade, calm) else StickTone.birth(inside)
 			mixOf[part] = mix

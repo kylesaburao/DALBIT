@@ -63,6 +63,7 @@ local VenueShows = require("../client/VenueShows")
 local VenueStep = require("../client/VenueStep")
 local VenueBeams = require("../client/VenueBeams")
 local VenueAt = require("../client/VenueAt")
+local VenueFrame = require("../client/VenueFrame")
 local LaserVenueInput = require("../client/Show/Laser/LaserVenueInput")
 local RoomShow = require("../client/Show/RoomShow")
 local ShowTypes = require("../client/Show/ShowTypes")
@@ -413,8 +414,9 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 			-- Kit's colours (the shim's plain tables) as the mock's Color3
 			data[life].attrs[k] = type(v) == "table" and v.R and color(v.R, v.G, v.B) or v
 		end
-		-- the club's box (ClubLife.server's), round the mock's pit, for the silhouette haze's field
-		data[life].attrs.ClubMin, data[life].attrs.ClubMax = v3(-60, -2, -80), v3(60, 18, 80)
+		-- the club's box (ClubLife.server's, in the plate's terms: X plan x, Y plan y, Z plan z), round the mock's pit, for
+		-- the silhouette haze's field
+		data[life].attrs.ClubMin, data[life].attrs.ClubMax = v3(-60, -80, -2), v3(60, 80, 18)
 		-- the cones' bus is the module's, shared by every world: none carried over from the last
 		ClubRave.bus.active = false
 		local busTables: { any } =
@@ -504,6 +506,8 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 				RigStadiumSetup = engineOnly("RigStadiumSetup"),
 				StadiumLightsCues = engineOnly("StadiumLightsCues"),
 				VenueAt = VenueAt,
+				-- a venue's frame as its lasers take it (RigClub hands ECLIPSE's in)
+				VenueFrame = VenueFrame,
 				-- the venue plan finder; no rig here names a Plan (every venue runs on the house Plan), so a lookup fails the test
 				VenuePlans = {
 					find = function()

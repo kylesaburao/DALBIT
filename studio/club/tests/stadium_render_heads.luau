@@ -974,6 +974,7 @@ local function checkHeadCap()
 		lasers = K.laserValues,
 		headCap = capValues,
 		plan = K.SeoulShowPlan,
+		place = K.place,
 		dryZone = K.DryZone,
 		bodies = { K.CROWD_ROOT },
 		warn = K.record,

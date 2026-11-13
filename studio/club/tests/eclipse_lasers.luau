@@ -39,6 +39,8 @@ local StadiumLightsRules = require("../client/StadiumLightsRules")
 local StadiumRigNames = require("../client/StadiumRigNames")
 local TrackData = require("../client/Show/TrackData")
 local VenueColours = require("../client/VenueColours")
+local VenueFrame = require("../client/VenueFrame")
+local BuildingFrame = require("../../build/BuildingFrame")
 local Scope = require("../../services/ReplicatedStorage/DalbitShared/Scope")
 local Kit, Plan = require("./KitShim")(kitSrc, stubsSrc)
 
@@ -122,6 +124,7 @@ local modules: { [string]: any } = {
 	StadiumLightsRules = StadiumLightsRules,
 	StadiumRigNames = StadiumRigNames,
 	VenueColours = VenueColours,
+	VenueFrame = VenueFrame,
 	["Show/BeatMap"] = BeatMap,
 	["Show/Laser/LaserDraw"] = LaserDraw,
 	["Show/Laser/LaserEngine"] = LaserEngine,
@@ -271,7 +274,7 @@ local deps = {
 		},
 	},
 	roles = RaveBuses.new().ROLE,
-	rootZ = ROOT_Z,
+	place = VenueFrame.place(BuildingFrame, Kit.Building),
 	cues = cues,
 	warn = function(message: string)
 		table.insert(warnings, message)

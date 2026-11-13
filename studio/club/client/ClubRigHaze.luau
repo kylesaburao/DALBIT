@@ -16,7 +16,8 @@
 -- LightEmission Emission, so it never stacks to white; with an accent in the haze's colour (one accent only), else its
 -- own white. Written only when one of those changes.
 -- The field (ClubRave.hazeField): the club's plan (ClubLife's ClubMin..ClubMax, less the vestibule's VestibuleMin..
--- VestibuleMax) in columns about Cell across, floor to ceiling, densest over the pit and thinning into the room over
+-- VestibuleMax: plate boxes, laid out in construction terms, Kit.world's X = plan x and Z = -plan y, and each column
+-- set on the building frame, BuildingFrame.cframe with Kit.Building) in columns about Cell across, floor to ceiling, densest over the pit and thinning into the room over
 -- Spread studs with no edge; each column a box with a copy of the pit column's emitter, its rate its share of the
 -- field's by weight times plan area. The accent's patches: Patches more, each PatchSize across and as tall as the pit's
 -- column, drifting over it on the shared clock at about PatchDrift times Billow studs a second, each on its own path;
@@ -29,6 +30,8 @@ local ClubRave = require("./ClubRave")
 local ClubRigHook = require("./ClubRigHook")
 local ClubRigNames = require("./ClubRigNames")
 local ClubRigState = require("./ClubRigState")
+local BuildingFrame = require("../DalbitShared/BuildingFrame")
+local Kit = require("../DalbitShared/Kit")
 
 type State = ClubRigState.State
 
@@ -133,7 +136,13 @@ local function pit(s: State, lk: Look)
 	end
 end
 
--- the field's columns and the accent's patches, made again from the values (shape) over the band's column
+-- a plate box's plan rect in construction terms { X0, Z0, X1, Z1 } (Kit.world's X = plan x, Z = -plan y), min to max
+local function constructionRect(lo: Vector3, hi: Vector3): { number }
+	return { lo.X, -hi.Y, hi.X, -lo.Y }
+end
+
+-- the field's columns and the accent's patches, made again from the values (shape) over the band's column; lo and hi
+-- the club's plate box (ClubLife's ClubMin..ClubMax)
 local function make(s: State, shape: string, band: BasePart, lo: Vector3, hi: Vector3)
 	local c, life, wash = s.cfg, s.life, s.fx.wash
 	local source = band:FindFirstChildOfClass(ClubRigNames.Class.ParticleEmitter)
@@ -145,17 +154,20 @@ local function make(s: State, shape: string, band: BasePart, lo: Vector3, hi: Ve
 		return
 	end
 	local vlo: Vector3?, vhi: Vector3? = h(s, G.VestibuleMin), h(s, G.VestibuleMax)
-	local skip = if vlo ~= nil and vhi ~= nil then { vlo.X, vlo.Z, vhi.X, vhi.Z } else nil
+	local skip = if vlo ~= nil and vhi ~= nil then constructionRect(vlo, vhi) else nil
 	local pitBox = { c.pitMin.X, c.pitMin.Z, c.pitMax.X, c.pitMax.Z }
-	local cells = ClubRave.hazeField(lo.X, lo.Z, hi.X, hi.Z, pitBox, h(s, H.Cell), h(s, H.Spread), skip)
+	local club = constructionRect(lo, hi)
+	local cells = ClubRave.hazeField(club[1], club[2], club[3], club[4], pitBox, h(s, H.Cell), h(s, H.Spread), skip)
+	local frame = Kit.Building
+	local onFrame = if BuildingFrame.isIdentity(frame) then nil else BuildingFrame.cframe(frame, Kit.Y0)
 	local sum = 0
 	for _, cell in cells do
 		sum += cell[5] * cell[3] * cell[4]
 	end
-	local function add(name: string, size: Vector3, at: Vector3, share: number, patch: boolean)
+	local function add(name: string, size: Vector3, at: CFrame, share: number, patch: boolean)
 		local box = Instance.new("Part")
 		box.Name, box.Anchored, box.CanCollide, box.CanQuery, box.CanTouch = name, true, false, false, false
-		box.Transparency, box.CastShadow, box.Size, box.CFrame = 1, false, size, CFrame.new(at)
+		box.Transparency, box.CastShadow, box.Size, box.CFrame = 1, false, size, at
 		local e = source:Clone()
 		e.Name, e.Rate = name, 0
 		e.Parent = box
@@ -164,14 +176,20 @@ local function make(s: State, shape: string, band: BasePart, lo: Vector3, hi: Ve
 		table.insert(s.field, entry)
 	end
 	for _, cell in cells do
-		local size = Vector3.new(cell[3], hi.Y - lo.Y, cell[4])
-		local at = Vector3.new(cell[1], (lo.Y + hi.Y) / 2, cell[2])
-		add(ClubRigNames.Rig.HazeField, size, at, cell[5] * cell[3] * cell[4] / sum, false)
+		local size = Vector3.new(cell[3], hi.Z - lo.Z, cell[4])
+		local at = CFrame.new(Vector3.new(cell[1], Kit.Y0 + (lo.Z + hi.Z) / 2, cell[2]))
+		add(
+			ClubRigNames.Rig.HazeField,
+			size,
+			if onFrame ~= nil then onFrame * at else at,
+			cell[5] * cell[3] * cell[4] / sum,
+			false
+		)
 	end
 	local size = h(s, H.PatchSize)
 	for _ = 1, h(s, H.Patches) do
 		local patchBox = Vector3.new(size, band.Size.Y, size)
-		add(ClubRigNames.Rig.HazePatch, patchBox, band.Position, 1 / h(s, H.Patches), true)
+		add(ClubRigNames.Rig.HazePatch, patchBox, CFrame.new(band.Position), 1 / h(s, H.Patches), true)
 	end
 end
 

@@ -15,8 +15,9 @@
 --     any blast and destroys what new made; the confetti's accent is spec.startAccent, then spec.accent() at each fall and
 --     at paintAccent(). While
 --     spec.calm() is true every rate, the jets' speed and a fog blast's rate run at spec.reduceShare
---   ClubBlasts.start()    -- makes ECLIPSE's handle (placed from Plan by ClubBlastsLayout); waits for
---                         -- ReplicatedStorage.ClubLife; a second call does nothing
+--   ClubBlasts.start()    -- makes ECLIPSE's handle (placed from Plan by ClubBlastsLayout, through the building
+--                         -- frame, BuildingFrame with Kit.Building: the nozzles' points, and the confetti box turned
+--                         -- with it); waits for ReplicatedStorage.ClubLife; a second call does nothing
 --   ClubBlasts.stop()     -- ends any blast, disconnects, destroys what start made
 --   ClubBlasts.co2()      -- one blast from every nozzle, Co2.Seconds long (a blast still running starts again)
 --   ClubBlasts.co2Nozzles(ids) -- one blast, Co2.Seconds long, from each named nozzle only (ids are
@@ -397,13 +398,15 @@ function ClubBlasts.new(spec: Spec): Handle
 	})
 end
 
--- ECLIPSE's spec, from Plan (ReplicatedStorage.DalbitShared) and ClubLife
+-- ECLIPSE's spec, from Plan (ReplicatedStorage.DalbitShared) and ClubLife, placed on the building frame
 local function eclipseSpec(life: Instance): Spec
 	local Kit = require(ReplicatedStorage.DalbitShared.Kit)
 	local Plan = require(ReplicatedStorage.DalbitShared.Plan)
+	local BuildingFrame = require(ReplicatedStorage.DalbitShared.BuildingFrame)
+	local frame = Kit.Building
 	local atPoint: { [string]: Vector3 } = {}
 	for i, p in Layout.nozzles(Plan.DJ_CLUB, Plan.Z_LOWER, Config.Co2) do
-		atPoint[Layout.nozzleId(N.Made.NozzlePrefix, i)] = Kit.world(p.x, p.y, p.z)
+		atPoint[Layout.nozzleId(N.Made.NozzlePrefix, i)] = BuildingFrame.toWorld(frame, p.x, p.y, p.z)
 	end
 	local nozzles: { Nozzle } = {}
 	for _, id in Layout.nozzleIds(N.Made.NozzlePrefix, Config.Co2) do
@@ -415,8 +418,9 @@ local function eclipseSpec(life: Instance): Spec
 		nozzles = nozzles,
 		falls = {
 			{
-				cframe = CFrame.new(Kit.world(box.x, box.y, box.z)),
-				size = Vector3.new(box.sizeX, box.sizeZ, box.sizeY), -- plan x, z, y in the world's X, Y, Z
+				cframe = CFrame.new(BuildingFrame.toWorld(frame, box.x, box.y, box.z))
+					* CFrame.Angles(0, BuildingFrame.yawRadians(frame), 0),
+				size = Vector3.new(box.sizeX, box.sizeZ, box.sizeY), -- plan x, z, y along the box's own X, Y, Z
 				rate = Config.Confetti.Rate,
 				life = box.life,
 			},

@@ -8,8 +8,8 @@
 --   EclipseLasers.new(deps) -> Lasers
 --     deps.host the room's LaserHost, deps.tracks each track's analysis by key (the show's), deps.values the lasers'
 --     values (LaserFan.Values, with their levels' looks: RigStadiumSetup.values over the venue), deps.palette and
---     deps.roles the colours' (VenueColours.new: RigStadiumSetup.paletteOf, the venue bus's ROLE), deps.rootZ the world
---     height of the plan's z 0 (Kit.Y0, ECLIPSE's plan frame), deps.cues the venue's staff LIGHTS cues
+--     deps.roles the colours' (VenueColours.new: RigStadiumSetup.paletteOf, the venue bus's ROLE), deps.place ECLIPSE's
+--     frame (VenueFrame.place over the building frame, Kit.Building: RigClub's), deps.cues the venue's staff LIGHTS cues
 --     (StadiumLightsCues over ECLIPSE's Configuration, RigClub's; nil: no staff force), deps.warn Roblox's warn (each
 --     reason once, ClubWarn)
 --   EclipseLasers.bind(l, rig)
@@ -53,6 +53,7 @@ local ShowTypes = require("./Show/ShowTypes")
 local StadiumLasers = require("./StadiumLasers")
 local StadiumLightsCues = require("./StadiumLightsCues")
 local VenueColours = require("./VenueColours")
+local VenueFrame = require("./VenueFrame")
 local Scope = require("../DalbitShared/Scope")
 
 type Laser = LaserFan.Laser
@@ -66,7 +67,7 @@ export type Deps = {
 	values: LaserFan.Values,
 	palette: VenueColours.Palette,
 	roles: RaveBuses.Roles,
-	rootZ: number,
+	place: VenueFrame.Place,
 	cues: StadiumLightsCues.Handle?,
 	warn: (message: string) -> (),
 }
@@ -137,7 +138,7 @@ end
 function EclipseLasers.new(deps: Deps): Lasers
 	local warnOnce = ClubWarn.new(MODULE, deps.warn)
 	local stops = EclipseLaserStops.new()
-	local pass = EngineLaserPass.new(deps.rootZ, warnOnce)
+	local pass = EngineLaserPass.new(deps.place, warnOnce)
 	local fan = LaserFan.new({
 		values = deps.values,
 		seq = seqMaker(),
@@ -146,7 +147,7 @@ function EclipseLasers.new(deps: Deps): Lasers
 		end,
 		limit = nil,
 		ringOf = nil,
-		plan = { Root = { z = deps.rootZ } },
+		place = deps.place,
 		warn = function(key: string, message: string)
 			warnOnce(message, key)
 		end,

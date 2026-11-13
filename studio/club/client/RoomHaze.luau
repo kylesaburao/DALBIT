@@ -9,8 +9,8 @@
 --   RoomHaze.Zone.Pit, RoomHaze.Zone.Field: the atmosphere zones' ids
 --   RoomHaze.zones(plan, haze) -> ({ AtmosphereZone }, number)
 --     the pit (Plan.DANCE inset by DANCE_STEP, the Build's PitMin..PitMax) at weight haze.Base, and the silhouette
---     field (RaveHaze.hazeField's columns over the club box, Kit.clubBox's, less the vestibule with its walls,
---     ClubLifeGeo's, at haze.Cell and haze.Spread) at weight haze.Density - haze.Base, each with bias 0, so a field
+--     field (RaveHaze.hazeField's columns over the club box, Kit.clubPlate's, less the vestibule with its walls,
+--     ClubLifeGeo's, laid out in construction terms as ClubRigHaze lays out its field, at haze.Cell and haze.Spread) at weight haze.Density - haze.Base, each with bias 0, so a field
 --     density of 1 is today's haze in each; and the field's column count. With no columns the field is left out
 --   RoomHaze.new(deps, bus) -> Handle
 --     the venue's atmosphere rows by SceneId (h.rows, deps.show.Rooms by ShowNames.SceneId field name; a SceneId
@@ -185,17 +185,19 @@ table.freeze(PRESETS)
 local SCENE_BY_NAME: { [string]: SceneId } = table.clone(ShowNames.SceneId)
 table.freeze(SCENE_BY_NAME)
 
--- a plan rect { x0, y0, x1, y1 } as world X and Z { minX, minZ, maxX, maxZ } (Kit.world: X = x, Z = -y)
-local function worldRect(x0: number, y0: number, x1: number, y1: number): { number }
+-- a plan rect { x0, y0, x1, y1 } in construction terms { minX, minZ, maxX, maxZ } (Kit.world's: X = x, Z = -y), the
+-- terms ClubRigHaze lays its field out in before it sets the field on the building frame
+local function constructionRect(x0: number, y0: number, x1: number, y1: number): { number }
 	return { math.min(x0, x1), math.min(-y0, -y1), math.max(x0, x1), math.max(-y0, -y1) }
 end
 
 function RoomHaze.zones(plan: PlanInput, haze: HazeInput): ({ AtmosphereZone }, number)
 	local d, s = plan.DANCE, plan.DANCE_STEP
-	local pit = worldRect(d[1] + s, d[2] + s, d[3] - s, d[4] - s)
-	local club = worldRect(plan.INT_X + plan.INT_WALL, plan.PARTITION_Y + plan.PARTITION_T, plan.PLATE, plan.PLATE)
+	local pit = constructionRect(d[1] + s, d[2] + s, d[3] - s, d[4] - s)
+	local club =
+		constructionRect(plan.INT_X + plan.INT_WALL, plan.PARTITION_Y + plan.PARTITION_T, plan.PLATE, plan.PLATE)
 	local v, vw = plan.VESTIBULE, plan.VESTIBULE_WALL
-	local vest = worldRect(v[1], v[2] - vw, v[3] + vw, v[4] + vw)
+	local vest = constructionRect(v[1], v[2] - vw, v[3] + vw, v[4] + vw)
 	local columns = RaveHaze.hazeField(club[1], club[2], club[3], club[4], pit, haze.Cell, haze.Spread, vest)
 	local zones: { AtmosphereZone } = { { id = ZONE.Pit, weight = haze.Base, bias = NO_BIAS } }
 	if #columns > 0 then

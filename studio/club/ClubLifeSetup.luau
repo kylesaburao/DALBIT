@@ -12,8 +12,10 @@
 --       -- MaxLate, its maps the CueMap_<key> on its Configuration); the old client values and crowd removed; the
 --       -- Configuration made with one attribute per Kit.ClubLife.Client entry (same name and value) but each of the
 --       -- venue's tracks' (S.venue.lists, its Kit.ShowVenues Lists) tempos and cue maps (VenueConfig.publishTracks over
---       -- them, each of its warning lines warned once); the club's geometry (S.geo: ClubMin and
---       -- ClubMax: the club box; VestibuleMin and VestibuleMax; PitCenter; PitRadii) and one Anim_<Name> per
+--       -- them, each of its warning lines warned once); the club's geometry in the plate's terms (S.geo, each a
+--       -- Vector3 of plan x, y and z: ClubMin and ClubMax, the club box; VestibuleMin and VestibuleMax; PitCenter; and
+--       -- PitRadii on plan x and y; the clients take a point into the plate through the building frame, VenueHere.frame)
+--       -- and one Anim_<Name> per
 --       -- Kit.ClubLife.Anim id; the crowd folder made; the thrown sticks' floor (ClubThrow.start)
 --   ClubLifeSetup.floorExclude(S)     -- S.cfg: Kit.ClubLife's values, with the floor raycast ignoring the crowd and
 --       -- the house's NPCs (the Life script's Workspace.DalbitHouse, whenever it exists), and Kit.Npc.WalkFail's, so a
@@ -51,6 +53,7 @@ local VenueConfig = require("./VenueConfig")
 local VenueSignals = require("./VenueSignals")
 local Hold = require("./ClubLifeHold")
 local Guest = require("./ClubLifeGuest")
+local Geo = require("./ClubLifeGeo")
 local MixLineNames = require(ReplicatedStorage.DalbitMix.MixLineNames)
 
 local Kit, Claims, ClubDance, NpcBody = D.Kit, D.Claims, D.ClubDance, D.NpcBody
@@ -84,6 +87,11 @@ local function beatSourceOf(S: S): State.BeatSource
 	})
 end
 
+-- a plate point as the attribute's Vector3 (X plan x, Y plan y, Z plan z)
+local function plateVector(p: Geo.Corner): Vector3
+	return Vector3.new(p.X, p.Y, p.Z)
+end
+
 function ClubLifeSetup.publish(S: S, owner: Script)
 	local names, geo = S.venue.names, S.geo
 	S.script = owner
@@ -97,11 +105,11 @@ function ClubLifeSetup.publish(S: S, owner: Script)
 		config:SetAttribute(name, value)
 	end
 	VenueConfig.publishTracks(config, S.venue.lists, D)
-	config:SetAttribute(GEOMETRY.ClubMin, geo.clubMin)
-	config:SetAttribute(GEOMETRY.ClubMax, geo.clubMax)
-	config:SetAttribute(GEOMETRY.VestibuleMin, geo.vestMin)
-	config:SetAttribute(GEOMETRY.VestibuleMax, geo.vestMax)
-	config:SetAttribute(GEOMETRY.PitCenter, geo.pitCenter)
+	config:SetAttribute(GEOMETRY.ClubMin, plateVector(geo.clubMin))
+	config:SetAttribute(GEOMETRY.ClubMax, plateVector(geo.clubMax))
+	config:SetAttribute(GEOMETRY.VestibuleMin, plateVector(geo.vestMin))
+	config:SetAttribute(GEOMETRY.VestibuleMax, plateVector(geo.vestMax))
+	config:SetAttribute(GEOMETRY.PitCenter, plateVector(geo.pitPlate))
 	config:SetAttribute(GEOMETRY.PitRadii, geo.pitRadii)
 	config.Parent = ReplicatedStorage
 	S.config = config

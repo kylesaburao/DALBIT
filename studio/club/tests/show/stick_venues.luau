@@ -195,6 +195,11 @@ local hereStub = {
 	config = function(_: string): any
 		return configHere
 	end,
+	-- each venue's frame at the identity (Kit.world's terms): plan x = X, plan y = -Z, plan z = Y; the boxes are the
+	-- test's own plate boxes, the same both ways round
+	toPlate = function(_: any, p: any): (number, number, number)
+		return p.X, -p.Z, p.Y
+	end,
 }
 
 local tone = loadInto(toneSrc, "StickTone", { ClubZone = ClubZone })

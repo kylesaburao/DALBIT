@@ -137,7 +137,17 @@ test("config: positive times and counts, a sane NPC range", function()
 end)
 
 test("venue box: a throw's zone is any show venue, the stadium's inverted vestibule refusing nobody", function()
-	local rows = VenueHereRules.rows({ club = {}, bowl = { Names = { Config = "BowlLife" } } }, "club", "ClubLife")
+	local rows = VenueHereRules.rows(
+		{ club = {}, bowl = { Names = { Config = "BowlLife" } } },
+		"club",
+		"ClubLife",
+		"house",
+		"site"
+	)
+	-- each row's frame keeps a point as it is: the boxes are the test's own, in the same terms as its points
+	local function same(_: string, x: number, y: number, z: number): (number, number, number)
+		return x, y, z
+	end
 	local boxes: { [string]: { ClubZone.Point } } = {
 		-- ECLIPSE's: a real vestibule at the box's corner
 		ClubLife = { vec(0, 0, 0), vec(10, 10, 10), vec(0, 0, 0), vec(2, 2, 2) },
@@ -151,14 +161,18 @@ test("venue box: a throw's zone is any show venue, the stadium's inverted vestib
 		end
 		return box[1], box[2], box[3], box[4]
 	end
-	eq(VenueHereRules.at(vec(5, 5, 5), rows, boxOf), "club", "in ECLIPSE")
-	eq(VenueHereRules.at(vec(1, 1, 1), rows, boxOf), nil, "ECLIPSE's vestibule: no throw")
-	eq(VenueHereRules.at(vec(150, 25, 150), rows, boxOf), "bowl", "in the stadium")
-	eq(VenueHereRules.at(vec(100, 0, 100), rows, boxOf), "bowl", "on the stadium's corner: its vestibule holds nothing")
-	eq(VenueHereRules.at(vec(50, 5, 50), rows, boxOf), nil, "between the venues: no throw")
+	eq(VenueHereRules.at(vec(5, 5, 5), rows, boxOf, same), "club", "in ECLIPSE")
+	eq(VenueHereRules.at(vec(1, 1, 1), rows, boxOf, same), nil, "ECLIPSE's vestibule: no throw")
+	eq(VenueHereRules.at(vec(150, 25, 150), rows, boxOf, same), "bowl", "in the stadium")
+	eq(
+		VenueHereRules.at(vec(100, 0, 100), rows, boxOf, same),
+		"bowl",
+		"on the stadium's corner: its vestibule holds nothing"
+	)
+	eq(VenueHereRules.at(vec(50, 5, 50), rows, boxOf, same), nil, "between the venues: no throw")
 	boxes.BowlLife = nil
-	eq(VenueHereRules.at(vec(150, 25, 150), rows, boxOf), nil, "a venue not published holds nobody")
-	eq(VenueHereRules.at(vec(5, 5, 5), rows, boxOf), "club", "ECLIPSE's throws go on without it")
+	eq(VenueHereRules.at(vec(150, 25, 150), rows, boxOf, same), nil, "a venue not published holds nobody")
+	eq(VenueHereRules.at(vec(5, 5, 5), rows, boxOf, same), "club", "ECLIPSE's throws go on without it")
 end)
 
 -- a crowd of n holders around (0, 0): each npc's position, and the throws made

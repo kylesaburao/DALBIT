@@ -1,16 +1,20 @@
 --!strict
 -- Offline tests of ECLIPSE's plan angles and the club life's plan-world mappings on the building frame
 -- (studio/build/BuildingFrame.luau): RigCache's loop angles (RigCache.build's plateDir), ClubRigFixtures.around (the
--- heads' angle round their middle) and ClubLifeGeo.mappings (djSpot, worldDir, planOf, routeFeet). At the identity frame
--- each gives today's numbers (Kit.world's axes) exactly; on a turned, raised frame each gives the plan's own angles and
--- points back, and planOf undoes djSpot and routeFeet. Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/club_frame.luau studio/club/client/ClubRigFixtures.luau studio/build/BuildingFrame.luau kit studio/npc/tests/kit.luau
--- The runner passes ClubRigFixtures' and BuildingFrame's sources, Kit's source and studio/npc/tests/kit.luau (the Roblox
--- stubs' host) in as `...`. BuildingFrame loads here with a test vector for Vector3 (its toWorld builders need one) and
+-- heads' angle round their middle), ClubLifeGeo.mappings (djSpot, worldDir, planOf, routeFeet) and ClubLifeGeo.new's
+-- frame-bound fields (the club and vestibule plate boxes, the pit's plate centre, world centre and dancing spots). At the
+-- identity frame each gives today's numbers (Kit.world's axes) exactly; on a turned, raised frame each gives the plan's
+-- own angles and points back, planOf undoes djSpot and routeFeet, and the plate boxes stay the plan's. Run from the repo
+-- root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/club_frame.luau studio/club/client/ClubRigFixtures.luau studio/build/BuildingFrame.luau kit studio/npc/tests/kit.luau studio/club/ClubLifeGeo.luau
+-- The runner passes ClubRigFixtures' and BuildingFrame's sources, Kit's source, studio/npc/tests/kit.luau (the Roblox
+-- stubs' host) and ClubLifeGeo's source in as `...`; ClubLifeGeo loads with a test Vector2 and its requires. BuildingFrame loads here with a test vector for Vector3 (its toWorld builders need one) and
 -- ClubRigFixtures behind its requires (its DalbitShared ones have no offline path). It prints one line per test and ends
 -- with the totals; it exits with an error when a test fails.
-local fixturesSrc, frameSrc, kitSrc, stubsHostSrc = ...
-local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
+local fixturesSrc, frameSrc, kitSrc, stubsHostSrc, geoSrc = ...
+local Kit, Plan = require("./KitShim")(kitSrc, stubsHostSrc)
+local ClubSpots = require("../../npc/ClubSpots")
+local HouseRules = require("../../npc/HouseRules")
 local BuildNames = require("../../build/BuildNames")
 local ClubLifeGeo = require("../ClubLifeGeo")
 local ClubRigNames = require("../client/ClubRigNames")
@@ -318,6 +322,111 @@ test(
 		local x, y = planOf(vec(TURNED.siteX, TURNED.y0, -TURNED.siteY) :: any)
 		near(x, TURNED.plateX, "the site point's plan x")
 		near(y, TURNED.plateY, "the site point's plan y")
+	end
+)
+
+-- ClubLifeGeo.new on frame f: its source with a test Vector2 and its own requires, Kit's frame f
+local GEO_REQUIRES: { [string]: any } = {
+	["./ClubLifeNames"] = require("../ClubLifeNames"),
+	["./ClubLifeRules"] = require("../ClubLifeRules"),
+	["./B2B"] = require("../B2B"),
+	["./ClubLifeVenue"] = require("../ClubLifeVenue"),
+}
+local GeoOnStubs = loadText(geoSrc, "ClubLifeGeo", {
+	require = function(path: string): any
+		return assert(GEO_REQUIRES[path], "club_frame: unexpected ClubLifeGeo require " .. path)
+	end,
+	Vector2 = {
+		new = function(x: number, y: number): any
+			return { X = x, Y = y }
+		end,
+	},
+})
+local function key(i: number): string
+	return "spot " .. i
+end
+local function geoOn(f: any): any
+	return GeoOnStubs.new({
+		Kit = setmetatable({ Building = f }, { __index = Kit }) :: any,
+		Plan = Plan,
+		BuildingFrame = BuildingFrame,
+		ClubSpots = ClubSpots,
+		HouseRules = HouseRules,
+		keys = { pit = key, vip = key },
+	})
+end
+
+-- the plate boxes and the pit's plate centre, which no frame moves
+local function plateFields(geo: any, what: string)
+	local lo, hi = Kit.clubPlate()
+	for _, axis in { "X", "Y", "Z" } do
+		eq(geo.clubMin[axis], lo[axis], what .. " clubMin " .. axis)
+		eq(geo.clubMax[axis], hi[axis], what .. " clubMax " .. axis)
+	end
+	local v, vw = Plan.VESTIBULE, Plan.VESTIBULE_WALL
+	eq(geo.vestMin.X, v[1], what .. " vestMin X")
+	eq(geo.vestMin.Y, v[2] - vw, what .. " vestMin Y")
+	eq(geo.vestMin.Z, Plan.Z_LOWER, what .. " vestMin Z")
+	eq(geo.vestMax.X, v[3] + vw, what .. " vestMax X")
+	eq(geo.vestMax.Y, v[4] + vw, what .. " vestMax Y")
+	eq(geo.vestMax.Z, Plan.Z_LOWER_CEIL, what .. " vestMax Z")
+	local pit = ClubSpots.pit(Plan)
+	eq(geo.pitPlate.X, pit.x, what .. " pit x")
+	eq(geo.pitPlate.Y, pit.y, what .. " pit y")
+	eq(geo.pitPlate.Z, pit.z, what .. " pit z")
+	local dn = Plan.DANCE
+	eq(geo.pitRadii.X, (dn[3] - dn[1]) / 2, what .. " pit radius x")
+	eq(geo.pitRadii.Y, (dn[4] - dn[2]) / 2, what .. " pit radius y")
+end
+
+test(
+	"ClubLifeGeo.new, identity frame: the plate boxes, and the pit's centre and spots at Kit.world's points",
+	function()
+		local geo = geoOn(IDENTITY)
+		plateFields(geo, "identity")
+		local pit = ClubSpots.pit(Plan)
+		local function kitWorld(x: number, y: number, z: number): Vec
+			return vec(x, Kit.Y0 + z, -y)
+		end
+		local c = kitWorld(pit.x, pit.y, pit.z)
+		eq(geo.pitCenter.X, c.X, "pit centre X")
+		eq(geo.pitCenter.Y, c.Y, "pit centre Y")
+		eq(geo.pitCenter.Z, c.Z, "pit centre Z")
+		local want = ClubSpots.spots(Plan, kitWorld, Kit.ClubLife)
+		eq(#geo.pitArea.spots, #want, "pit spots")
+		for i, w in want do
+			local p = geo.pitArea.spots[i]
+			eq(p.X, w.X, "pit spot " .. i .. " X")
+			eq(p.Y, w.Y, "pit spot " .. i .. " Y")
+			eq(p.Z, w.Z, "pit spot " .. i .. " Z")
+		end
+		local vip = ClubSpots.vipSpots(Plan, kitWorld)
+		for i, w in vip do
+			eq(geo.vipArea.spots[i].X, w.X, "VIP spot " .. i .. " X")
+			eq(geo.vipArea.spots[i].Z, w.Z, "VIP spot " .. i .. " Z")
+		end
+	end
+)
+
+test(
+	"ClubLifeGeo.new, turned frame: the plate boxes as the plan's, the pit's centre and spots through the frame",
+	function()
+		local geo = geoOn(TURNED)
+		plateFields(geo, "turned")
+		local pit = ClubSpots.pit(Plan)
+		local x, y, z = BuildingFrame.toPlate(TURNED, geo.pitCenter)
+		near(x, pit.x, "pit centre plan x")
+		near(y, pit.y, "pit centre plan y")
+		near(z, pit.z, "pit centre plan z")
+		local grid = ClubSpots.spots(Plan, function(px: number, py: number, pz: number): Vec
+			return vec(px, py, pz)
+		end, Kit.ClubLife)
+		for i, g in grid do
+			x, y, z = BuildingFrame.toPlate(TURNED, geo.pitArea.spots[i])
+			near(x, g.X, "pit spot " .. i .. " plan x")
+			near(y, g.Y, "pit spot " .. i .. " plan y")
+			near(z, g.Z, "pit spot " .. i .. " plan z")
+		end
 	end
 )
 

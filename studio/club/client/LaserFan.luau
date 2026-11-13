@@ -8,8 +8,9 @@
 --     deps.values the laser values (Values), deps.seq a beam's Transparency by full transparency and level step,
 --     deps.paramsFor a laser's raycast params by its model's name (StadiumLaserStops.paramsFor), deps.limit the streaming
 --     limit (BeamLimit; nil: none), wrapped here once as the Drive's Limit, deps.ringOf the plan ring a laser hangs on by
---     its model's name (StadiumLaserStops.ringOf; nil: none), deps.plan the venue's plan (its Root, the world height of
---     plan z 0; nil: a ring laser aims from its built mount, warned once); deps.warn says each reason once; deps.hit (nil:
+--     its model's name (StadiumLaserStops.ringOf; nil: none), deps.place the venue's frame (VenueFrame.Place, the venue
+--     hands it in: ECLIPSE's the building frame, the stadium's the site's at its plan's Root.z; nil: no plan, a ring laser
+--     aims from its built mount, warned once); deps.warn says each reason once; deps.hit (nil:
 --     none) hears each engine beam's cast (Hit: the laser, the beam's number, the ray's first hit, its world start and
 --     unit direction, the beam's length), the renderer's hit test (brief 51 item 92)
 --   LaserFan.looks(values, levels, widthScale) -> { [string]: Values }
@@ -31,9 +32,11 @@
 --     values.brightnessColour where set, as that cap is what keeps the colour; the level's Transparency fades it), its
 --     width values.width, its colour VenueColours.laser of its role and pair (the track's LaserNames.ColourPair; a
 --     ColorSequence made once per colour), with values.emission as its LightEmission where set. It aims along the beam's
---     plan direction (dx, dy, dz) as the world's (dx, dz, -dy); a laser on a ring (deps.ringOf) with a plan aims instead
---     from its built origin lowered by its ring's drop now (fan.drops) to the beam's target (x, y, z; world
---     (x, Root.z + z, -y)), so the beam still meets its shape, held under its ring's band (BeamLimit.under from the built origin, with deps.limit). It casts
+--     plan direction (dx, dy, dz) carried into the world by the venue's frame (VenueFrame.toWorldVector; with no place
+--     the world's (dx, dz, -dy)); a laser on a ring (deps.ringOf) with a place aims instead from its built origin lowered
+--     by its ring's drop now (fan.drops) to the beam's target (x, y, z, a plan point: VenueFrame.toWorld), so the beam
+--     still meets its shape, held under its ring's band (BeamLimit.under from the built origin, with deps.limit, in the
+--     world terms of the stadium's site, the one venue with a limit). It casts
 --     from the lens as it stands, at most BeamLimit.reach of deps.limit long (the bowl's longest line; with no limit as
 --     long as built), and stops at its first hit: it casts when the direction changed, values.refresh seconds (dt adds
 --     them up while lit; nil: only on a change) after its last cast, or on its first lit frame; a dark beam doesn't cast.
@@ -62,6 +65,7 @@ local LaserScan = require("./LaserScan")
 local LaserSystem = require("./LaserSystem")
 local StadiumRigNames = require("./StadiumRigNames")
 local VenueColours = require("./VenueColours")
+local VenueFrame = require("./VenueFrame")
 local LaserDraw = require("./Show/Laser/LaserDraw")
 local LaserNames = require("./Show/Laser/LaserNames")
 local ShowTypes = require("./Show/ShowTypes")
@@ -94,15 +98,13 @@ export type Warn = (key: string, message: string) -> ()
 -- an engine beam's cast: the laser, the beam's number, the ray's first hit (nil: none), its world start and unit
 -- direction, and the beam's length
 export type Hit = (l: Laser, k: number, result: RaycastResult?, from: Vector3, dir: Vector3, length: number) -> ()
--- the plan fields read here: the world height of plan z 0
-export type Plan = { Root: { z: number } }
 export type Deps = {
 	values: Values,
 	seq: Seq,
 	paramsFor: (name: string) -> RaycastParams,
 	limit: BeamLimit.Limit?,
 	ringOf: ((name: string) -> number?)?,
-	plan: Plan?,
+	place: VenueFrame.Place?,
 	warn: Warn,
 	hit: Hit?,
 }
@@ -132,8 +134,8 @@ export type Fan = {
 	base: Values,
 	-- counts the look's changes
 	era: number,
-	-- the world height of plan z 0 (nil: no plan)
-	rootZ: number?,
+	-- the venue's frame (nil: no plan)
+	place: VenueFrame.Place?,
 	aim: LaserSystem.Aim,
 	drive: LaserSystem.Drive,
 	-- the one unit drive runs over, and what the aim reads during LaserFan.writeEngine
@@ -176,16 +178,18 @@ end
 -- frame (the ripple's live mount, whatever order the ring's parts move in) to the beam's target, held under the band of
 -- its ring
 local function engineWorld(fan: Fan, l: Laser, b: LaserDraw.BeamOut): Vector3
-	local own = Vector3.new(b.dx, b.dz, -b.dy)
-	local ring, rootZ = l.ring, fan.rootZ
-	if ring == nil or rootZ == nil then
-		return own
+	local ring, place = l.ring, fan.place
+	if place == nil then
+		return Vector3.new(b.dx, b.dz, -b.dy)
+	end
+	if ring == nil then
+		return Vector3.new(VenueFrame.toWorldVector(place, b.dx, b.dy, b.dz))
 	end
 	local drops = fan.drops
 	local drop = if drops ~= nil then drops[ring] else 0
-	local d = Vector3.new(b.x, rootZ + b.z, -b.y) - (l.from - Vector3.new(0, drop, 0))
+	local d = Vector3.new(VenueFrame.toWorld(place, b.x, b.y, b.z)) - (l.from - Vector3.new(0, drop, 0))
 	if d.Magnitude == 0 then
-		return own
+		return Vector3.new(VenueFrame.toWorldVector(place, b.dx, b.dy, b.dz))
 	end
 	local world = d.Unit
 	local limit = fan.limit
@@ -273,13 +277,13 @@ local function lensKey(fan: Fan, lit: boolean, toned: boolean, anyToned: boolean
 end
 
 function LaserFan.new(deps: Deps): Fan
-	local values, seq, paramsFor, limit, plan = deps.values, deps.seq, deps.paramsFor, deps.limit, deps.plan
+	local values, seq, paramsFor, limit, place = deps.values, deps.seq, deps.paramsFor, deps.limit, deps.place
 	local onHit = deps.hit
 	local fan: Fan
 	local sequences: { [string]: ColorSequence } = {}
 	local lensColours: { [string]: Color3 } = {}
 	local step = values.step
-	if plan == nil then
+	if place == nil then
 		deps.warn("plan", "the lasers have no plan; a ring laser aims from its built mount")
 	end
 	fan = {
@@ -287,7 +291,7 @@ function LaserFan.new(deps: Deps): Fan
 		values = values,
 		base = values,
 		era = 0,
-		rootZ = if plan ~= nil then plan.Root.z else nil,
+		place = place,
 		aim = function(out: LaserSystem.Shot, _: number, u: LaserSystem.Unit, k: number, _: number)
 			shoot(fan, fan.values, seq, out, u, k)
 		end,
