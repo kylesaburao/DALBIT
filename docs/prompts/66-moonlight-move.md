@@ -169,6 +169,14 @@ dir1, which works under the main director dir-1 (the user: "The other director i
 - 21.11 **Name sign**: "No sign": MOONLIGHT's outside carries no wordmark.
 - 21.12 **The hall's ceiling**: "Beams on column lines": oak beams along the column grid with hidden light between
   them. gust-hall's.
+- 21.13 **The misty dawn** (the user, 2026-11-13: "when a storm or rain ends and day time starts, there is this extreme
+  haze/fog everywhere that is super hard to see through. It looks like a bug than intentional design"). It is brief
+  34's misty dawn (`studio/sky/client/WeatherConfig.luau` `Mist`, after every rain night). Answer: "Light mist, no
+  stacking": about a third of today's strength, and it no longer adds on top of rain staff hold past dawn. "The haze fix
+  still goes to a sonnet agent".
+- 21.14 **No haze indoors** (the user, the same day): "There should be no haze inside a building, in addition. It doesn't
+  make sense for atmospheric haze to penetrate into an interior". Atmosphere is one global look, so the client eases the
+  haze out while the camera is inside, read from 21.5's build-time cover data (no runtime raycasts).
 22. **Swap first** (the user, 2026-11-12, later): "Please just focus on the moonlight swap, and make the facade and park
     corrections later". Then, clarifying: "b7 gust facade is accepted. pause the interior hall for now". So turn 3 keeps b7's accepted J
     facade (answers 18 and 20) with gust-sky's building on the move's frame, the G arrival, b6's step 4 and the Sky Garden
