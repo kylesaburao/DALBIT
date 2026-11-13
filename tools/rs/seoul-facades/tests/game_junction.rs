@@ -3,7 +3,8 @@
 //! sample) with the switch off and on: off, the warm junction prism is lowered hollow; on, it is replaced by
 //! `JunctionGlazing` and writes no row, every other piece keeps its rows, and only J's mullions move, no longer set
 //! back from the warm panels. The package makes no row off, none on (no class makes a part yet), and with the switch on
-//! needs the building's plate.
+//! needs the building's plate. The clear finish (`game::junction::finish`) gives no look until the user chooses it:
+//! only a test's fixture with the switch on, and never a see-through material.
 //!
 //! Run: `cargo test -p seoul-facades --test game_junction` (from `tools/rs`).
 
@@ -18,10 +19,16 @@ use std::sync::OnceLock;
 use ground_support::{Built, built, repo};
 use kit::Kit;
 use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::finishes::swatch::SEE_THROUGH;
+use seoul_core::finishes::{FinishKey, FinishSource};
 use seoul_facades::FacadeError;
 use seoul_facades::game::elements::ElementMap;
 use seoul_facades::game::ground::check::is_junction_glow;
+use seoul_facades::game::junction::finish::{
+    CLEAR_GLASS, CLEAR_GLASS_AWAITS, CLEAR_GLASS_SEE_THROUGH, ClearGlassLook, clear_glass_look,
+};
 use seoul_facades::game::junction::{JunctionInputs, NO_PLATE, Switch, junction};
+use seoul_facades::game::planting::finish::STEEL;
 use seoul_facades::game::show::{ShowKit, ShowRole, chamfer_sample, show_sampled};
 use seoul_facades::keep::plate::PlateValues;
 use seoul_facades::lower::finish::finish;
@@ -161,4 +168,47 @@ fn the_package_makes_no_row_yet() {
         junction(&inputs(Switch::On, None)).unwrap_err(),
         FacadeError::Junction(NO_PLATE)
     );
+}
+
+/// A Kit table's finishes (`K:<table>.<entry>` is `Kit[table].Finish[entry]`).
+const FINISH: &str = "Finish";
+
+/// A clear look for the tests: b7's candidate B (`docs/detail-notes/66/facade-detail.md` section 10, a draft the user
+/// has not chosen), the fixture value the switch's tests stand in for Kit's entry.
+fn fixture_look() -> ClearGlassLook {
+    ClearGlassLook {
+        material: "SmoothPlastic".to_owned(),
+        colour: [169, 196, 204],
+        transparency: 0.85,
+        reflectance: 0.1,
+    }
+}
+
+#[test]
+fn the_clear_finish_awaits_the_users_look() {
+    let look = fixture_look();
+    let awaits = FacadeError::Junction(CLEAR_GLASS_AWAITS);
+    assert_eq!(clear_glass_look(Switch::Off, None).unwrap_err(), awaits);
+    assert_eq!(clear_glass_look(Switch::Off, Some(&look)).unwrap_err(), awaits);
+    assert_eq!(clear_glass_look(Switch::On, None).unwrap_err(), awaits);
+    assert_eq!(clear_glass_look(Switch::On, Some(&look)).unwrap(), look);
+    for material in SEE_THROUGH {
+        let glass = ClearGlassLook {
+            material: material.to_owned(),
+            ..fixture_look()
+        };
+        assert_eq!(
+            clear_glass_look(Switch::On, Some(&glass)).unwrap_err(),
+            FacadeError::Junction(CLEAR_GLASS_SEE_THROUGH)
+        );
+    }
+    let kit = Kit::load(&repo()).unwrap();
+    let in_kit = |key: &str| {
+        let FinishSource::Kit { table, entry } = FinishKey::parse(key).unwrap().source else {
+            panic!("{key} is a Kit key");
+        };
+        kit.value(&[table.as_str(), FINISH, entry.as_str()]).is_ok()
+    };
+    assert!(in_kit(STEEL), "{STEEL} is Kit's");
+    assert!(!in_kit(CLEAR_GLASS), "Kit has no {CLEAR_GLASS} until the user's look");
 }
