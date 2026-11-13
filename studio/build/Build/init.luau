@@ -2231,21 +2231,28 @@ local function stoolSeat(stool)
 	return assert(found, "stoolSeat: no Seat in " .. stool.Name)
 end
 
--- The communal trench's grill sections (6b1, brief 22 item 7; communalSections, Kit.Grills): per section an invisible
--- Part over the grate (Transparency 1, no collisions, touches, queries or shadow) from the grate bars' bottom to their
--- top (the cooking plane), the section's span along the trench and the trench's width across, named and keyed by its
--- key, tagged and sized as a trench grill; its tablet's place (TabletAt): on the first row's (the south's) counter edge,
--- the foot's south face on the edge, in the free span (communalGap) west of the section's last stool on that row,
--- between the places, clear of the trench and the slices on the grate; turned as the row's stools, so its screen tips
--- back toward the diners; and its seats: a Folder of ObjectValues, one per Seat of its stools on both rows, named by
--- the row's side and the stool's number, which the Part's Seats ObjectValue names. seats[row][stool]: the built Seats.
+-- The communal trench's grill sections (6b1, brief 22 item 7; communalSections, Kit.Grills): per section a Model named
+-- by its key in the Grills chunk, carrying the section's grill top as SizzleAt (as a grill table's model does:
+-- Kit.world of the section's mid x, the trench's mid y and the counter's top, the grate GRATE_DROP under it), so that
+-- Build.sizzle gives it a sizzle carrier and fader (no smoke: the trench has downdraft extraction only, F19); in it an
+-- invisible Part over the grate (Transparency 1, no collisions, touches, queries or shadow) from the grate bars' bottom
+-- to their top (the cooking plane), the section's span along the trench and the trench's width across, named and keyed
+-- by its key, tagged and sized as a trench grill; its tablet's place (TabletAt): on the first row's (the south's)
+-- counter edge, the foot's south face on the edge, in the free span (communalGap) west of the section's last stool on
+-- that row, between the places, clear of the trench and the slices on the grate; turned as the row's stools, so its
+-- screen tips back toward the diners; and its seats: a Folder of ObjectValues, one per Seat of its stools on both rows,
+-- named by the row's side and the stool's number, which the Part's Seats ObjectValue names. seats[row][stool]: the
+-- built Seats.
 local function communalGrills(f, C, seats)
 	local G = Kit.Grills
 	local t, zg = C.trench, C.zGrate
 	local first = C.rows[1]
 	local m, flush = Kit.chunk("Grills")
 	for _, s in communalSections(C) do
-		local grill = Kit.box(m, s.key, s.x0, t[2], zg - D.GRATE_BAR, s.x1, t[4], zg, P.Invisible, { decor = true })
+		local section = Kit.chunk(s.key)
+		section:SetAttribute(BuildNames.GrillTables.SizzleAt, Kit.world((s.x0 + s.x1) / 2, (t[2] + t[4]) / 2, C.zTop))
+		local grill =
+			Kit.box(section, s.key, s.x0, t[2], zg - D.GRATE_BAR, s.x1, t[4], zg, P.Invisible, { decor = true })
 		grill.CanQuery = false
 		grill:AddTag(G.Tag)
 		grill:SetAttribute(G.Key, s.key)
@@ -2274,6 +2281,7 @@ local function communalGrills(f, C, seats)
 		ref.Name = G.Seats
 		ref.Value = list
 		ref.Parent = grill
+		section.Parent = m
 	end
 	flush(f)
 end
@@ -5521,13 +5529,14 @@ function Build.motion(root)
 	return motion
 end
 
--- The grills' sizzle (README section 14, DECISIONS 5d-11), built once the zones are: every model under root with the
--- seating response carries its grill's top as SizzleAt (Furniture.seatResponse). Per floor (Main above the lower
--- ceiling, else Lower) a chunk Sizzle_<floor> in root's Sound folder holds one player per Kit.Sound.Sizzle loop and,
--- at each grill, a hidden carrier with an emitter and a fader, wired from the loop whose nearest grill already dealt
--- is farthest away (grills in plan order), so that neighbours play different loops; the table's ObjectValue Sizzle
--- names its fader, which its seating response sets. Run again after rebuilding a zone with grills: it replaces the
--- chunks and the references.
+-- The grills' sizzle (README section 14, DECISIONS 5d-11), built once the zones are: every model under root that
+-- carries its grill's top as SizzleAt (a grill table's, Furniture.seatResponse; a communal trench section's,
+-- communalGrills). Per floor (Main above the lower ceiling, else Lower) a chunk Sizzle_<floor> in root's Sound folder
+-- holds one player per Kit.Sound.Sizzle loop and, at each grill, a hidden carrier with an emitter and a fader (no
+-- smoke), wired from the loop whose nearest grill already dealt is farthest away (grills in plan order), so that
+-- neighbours play different loops; the model's ObjectValue Sizzle names its fader, which a grill table's seating
+-- response and the food client set. Run again after rebuilding a zone with grills: it replaces the chunks and the
+-- references.
 function Build.sizzle(root)
 	local Z = Kit.Sound.Sizzle
 	local sound = Kit.folder(root, BuildNames.Sound.Folder)
