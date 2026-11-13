@@ -846,6 +846,133 @@ do
 	check(#J.coplanar({ wall, sign }).overlaps == 0, "faces across a swing door's boundary are not compared")
 end
 
+-- 8g. One verdict on any building frame, and through Studio's float32 (Kit.Joint.rounding) ------------------------
+-- Designed values set exactly on a bound, built in plan terms and set on the world as the Building is: on the unturned
+-- frame and on the move's turned one (Kit.Building's fields; world (x', y0 + z, -y') for x', y' the plate point turned
+-- by yaw about the plate point onto the site point), each read as given and rounded through float32 as Studio keeps a
+-- part. The four readings give one verdict.
+do
+	local IDENTITY = table.freeze({ plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = 0 })
+	local TURNED =
+		table.freeze({ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 })
+	local F32 = buffer.create(4)
+	local function f32(x)
+		buffer.writef32(F32, 0, x)
+		return buffer.readf32(F32, 0)
+	end
+	local function as(v, rounded)
+		return rounded and { f32(v[1]), f32(v[2]), f32(v[3]) } or v
+	end
+	-- a plan record's world record on frame f
+	local function onFrame(r, f, rounded)
+		local c, s = math.cos(math.rad(f.yaw)), math.sin(math.rad(f.yaw))
+		local function vector(v)
+			return { c * v[1] - s * v[2], v[3], -(s * v[1] + c * v[2]) }
+		end
+		local x, y = r.pos[1] - f.plateX, r.pos[2] - f.plateY
+		local pos = { f.siteX + c * x - s * y, f.y0 + r.pos[3], -(f.siteY + s * x + c * y) }
+		local axes = {}
+		for i, a in r.axes do
+			axes[i] = as(vector(a), rounded)
+		end
+		return {
+			path = r.path,
+			shape = r.shape,
+			pos = as(pos, rounded),
+			axes = axes,
+			size = as(r.size, rounded),
+			key = r.key,
+		}
+	end
+	local WORLD_UP = { 0, 1, 0 }
+	-- what the gate reports for a plan record list on frame f: the coplanar pairs, and the joint counts and offenders
+	local function verdict(list, f, rounded)
+		local world = {}
+		for i, r in list do
+			world[i] = onFrame(r, f, rounded)
+		end
+		local shared = {}
+		for _, o in J.coplanar(world).overlaps do
+			table.insert(shared, o.a < o.b and (o.a .. "|" .. o.b) or (o.b .. "|" .. o.a))
+		end
+		table.sort(shared)
+		local res = J.audit(world, { up = WORLD_UP })
+		local j = res.joints
+		return string.format(
+			"coplanar [%s] members %d families %d corner %d tee %d end %d lap %d met %d offenders %d",
+			table.concat(shared, ", "),
+			res.members,
+			res.families,
+			j.corner,
+			j.tee,
+			j["end"],
+			j.lap,
+			res.met,
+			#res.offenders
+		)
+	end
+	local function box(path, c, size, key)
+		return { path = path, shape = "Block", pos = c, axes = { X, Y, Z }, size = size, key = key }
+	end
+	-- each fixture's verdict on the unturned frame as given, and every other reading's against it
+	local function oneVerdict(list, what)
+		local ref = verdict(list, IDENTITY, false)
+		for _, case in
+			{
+				{ IDENTITY, true, "unturned, float32" },
+				{ TURNED, false, "turned" },
+				{ TURNED, true, "turned, float32" },
+			}
+		do
+			local got = verdict(list, case[1], case[2])
+			check(
+				got == ref,
+				what .. ", " .. case[3] .. ": " .. got .. (got == ref and "" or (" (unturned: " .. ref .. ")"))
+			)
+		end
+		return ref
+	end
+	-- a buried-face probe on a part's side face: glass and the mullions through it stand on a ledge that ends at the
+	-- glass line, so the probe under each mullion's shared underside lies on the ledge's end face; a head buries their
+	-- tops. A south facade line's run of bays (its plan x, mullions a bay apart), where the turn rounds some probes off
+	-- the face and some onto it
+	local zG, hG, line, x0, x1, bay = 20, 3, 3, 60, 150, 6
+	local facade = {
+		box("Ledge", { (x0 + x1) / 2, line / 2, zG - 0.1 }, { x1 - x0, line, 0.2 }, "Stone"),
+		box("Glass", { (x0 + x1) / 2, line, zG + hG / 2 }, { x1 - x0, D.GLASS_T, hG }, "Glass"),
+		box("Head", { (x0 + x1) / 2, line, zG + hG + D.MULLION / 2 }, { x1 - x0, D.MULLION_D, D.MULLION }, "Metal"),
+	}
+	for x = x0 + bay / 2, x1, bay do
+		table.insert(facade, box("Mullion_" .. x, { x, line, zG + hG / 2 }, { D.MULLION, D.MULLION_D, hG }, "Metal"))
+	end
+	local probe = oneVerdict(facade, "glass and mullion undersides over a ledge's end face")
+	check(
+		string.find(probe, "coplanar [] ", 1, true) ~= nil,
+		"their shared undersides are buried: no overlap (" .. probe .. ")"
+	)
+	-- two faces COPLANAR_TOL apart: a sign standing in a plate, its top that far proud of the plate's
+	local tolC, zS = D.COPLANAR_TOL, 0.2
+	local proud = oneVerdict({
+		box("Plate", { 0, 0, 0.5 }, { 10, 10, 1 }, "Stone"),
+		box("Sign", { 0, 0, (zS + 1 + tolC) / 2 }, { 2, 2, 1 + tolC - zS }, "Metal"),
+	}, "a sign's top COPLANAR_TOL proud of a plate's")
+	check(
+		string.find(proud, "coplanar [Plate|Sign] ", 1, true) ~= nil,
+		"one plane within COPLANAR_TOL: one overlap (" .. proud .. ")"
+	)
+	-- ends JOINT_REACH off: a ring of bands 2 JOINT_REACH wide, the south and north running the room's width and the
+	-- west and east between them, so each long band runs JOINT_REACH past a short band's centre line and each short
+	-- band stops JOINT_REACH short of a long band's
+	local w, room, hB = 2 * D.JOINT_REACH, 40, 0.5
+	local ring = oneVerdict({
+		box("BandS", { room / 2, w / 2, hB / 2 }, { room, w, hB }, "Lacquer"),
+		box("BandN", { room / 2, room - w / 2, hB / 2 }, { room, w, hB }, "Lacquer"),
+		box("BandW", { w / 2, room / 2, hB / 2 }, { w, room - 2 * w, hB }, "Lacquer"),
+		box("BandE", { room - w / 2, room / 2, hB / 2 }, { w, room - 2 * w, hB }, "Lacquer"),
+	}, "a ring of bands, ends JOINT_REACH off")
+	check(string.find(ring, "members 4 ", 1, true) ~= nil, "the four bands are members (" .. ring .. ")")
+end
+
 -- 9. Kit's joint values are otherwise unchanged (the helper is opt-in) -----------------------------
 -- the Kit sections the base-Kit guard compares: the values the joint helper can affect
 local GUARDED = { "Detail", "Joint" }
