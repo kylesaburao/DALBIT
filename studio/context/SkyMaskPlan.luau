@@ -23,10 +23,23 @@
 --         Tiles count <tiles> bytes <tile bytes> checksum <sum>
 --       where faces is the glass faces' count (WetGlass.count over the glass strings), a bytes figure is the strings'
 --       total length and each checksum is sum (Snapshot.sum) over the lines "<index> <string>\n" in index order
+-- The glass rule (brief 66 answer 21.15), which parts the walk flags as glass (WetGlass then decides each face): a part
+-- of Material Glass, or one whose Material, Color and Transparency equal a glazing finish's
+-- (Kit.SeoulTowers.glazingFinishes). The materials and colours are the caller's values, compared by ==, and read
+-- through functions it passes once, so this module calls no Roblox API:
+--   SkyMaskPlan.glassMatch(glass, glazing, reads) -> GlassMatch
+--       the match set, built once per walk: glass the Glass material, glazing the finishes ({ material, color,
+--       transparency }), reads how a part and a colour are read (GlassReads). Each finish's colour is kept as 0 to 255
+--       integers and its transparency rounded to float32, as a part stores its Transparency
+--   SkyMaskPlan.isGlass(m, part) -> boolean
+--       whether part is glass under m: its material is m's glass, or its material, its transparency (as read) and its
+--       colour as 0 to 255 integers equal one finish's. It reads the colour only once the material and transparency
+--       match, and allocates nothing
 -- The stale check (spec section 5): the mask's Header stores a hash over the roots' swap stamps (SwapStamp), the
 -- Building's frame and the grid's settings, so "is the mask current?" reads a few attributes and walks nothing:
 --   SkyMaskPlan.Rule                      -- the mask's rule version (what blocks, how a cell is sampled, how a part is
---                                            hashed, which glass faces are wet); a new one makes every tile rebuild
+--                                            hashed, which parts are glass, which glass faces are wet); a new one makes
+--                                            every tile rebuild
 --   SkyMaskPlan.Unstamped                 -- the Header's Fingerprint when a root present at build time had no stamp:
 --                                            equal to no hash, so that mask always reads stale
 --   SkyMaskPlan.Absent                    -- a root's stamp text when it is not in the Workspace
@@ -126,6 +139,19 @@ export type Settings = {
 	windZ: number,
 }
 export type Frame = { plateX: number, plateY: number, siteX: number, siteY: number, yaw: number, y0: number }
+-- a finish the glass rule matches, as glassMatch takes it: its material, colour and transparency
+export type Glazing<M, C> = { material: M, color: C, transparency: number }
+-- how the glass rule reads a part P and a colour C: material, transparency and color are the part's, channels a
+-- colour's red, green and blue from 0 to 1
+export type GlassReads<P, M, C> = {
+	material: (P) -> M,
+	transparency: (P) -> number,
+	color: (P) -> C,
+	channels: (C) -> (number, number, number),
+}
+-- a glazing finish as isGlass compares it: its colour's channels as 0 to 255 integers, its transparency as float32
+type Glaze<M> = { material: M, r: number, g: number, b: number, transparency: number }
+export type GlassMatch<P, M, C> = { glass: M, glazes: { Glaze<M> }, reads: GlassReads<P, M, C> }
 export type HeaderFields = {
 	OriginX: number,
 	OriginZ: number,
@@ -146,8 +172,11 @@ local MOD32 = 2 ^ 32
 local SETTINGS = 0 -- the sums entries' index holding the settings line (tile indices start at 1)
 local MARKS = -1 -- the sums entries' index holding the roots' marks
 local NONE = "-" -- a mark's field with no value
+-- a colour channel's top as an integer: the 0 to 255 range Color3.fromRGB takes and a part stores, not a tunable
+local CHANNEL_TOP = 255
+local FLOAT32_BYTES = 4 -- a float32's size, the scratch buffer that rounds a number to one
 
-SkyMaskPlan.Rule = 2
+SkyMaskPlan.Rule = 3
 SkyMaskPlan.Unstamped = "unstamped"
 SkyMaskPlan.Absent = "absent"
 -- the spec's budget (section 6): 10 ms of work in each 16.7 ms frame keeps Studio drawing at 60 Hz
@@ -550,6 +579,45 @@ function SkyMaskPlan.rows(
 		count += 1
 	end
 	return row("Glass", glass, faces, sum) .. row("Tiles", tiles, count, sum)
+end
+
+-- a 0 to 1 colour channel as its 0 to 255 integer
+local function channel(v: number): number
+	return math.round(v * CHANNEL_TOP)
+end
+
+function SkyMaskPlan.glassMatch<P, M, C>(glass: M, glazing: { Glazing<M, C> }, reads: GlassReads<P, M, C>): GlassMatch<P, M, C>
+	local scratch = buffer.create(FLOAT32_BYTES)
+	local glazes: { Glaze<M> } = {}
+	for _, f in glazing do
+		local r, g, b = reads.channels(f.color)
+		buffer.writef32(scratch, 0, f.transparency)
+		table.insert(glazes, {
+			material = f.material,
+			r = channel(r),
+			g = channel(g),
+			b = channel(b),
+			transparency = buffer.readf32(scratch, 0),
+		})
+	end
+	return table.freeze({ glass = glass, glazes = table.freeze(glazes), reads = reads })
+end
+
+function SkyMaskPlan.isGlass<P, M, C>(m: GlassMatch<P, M, C>, part: P): boolean
+	local reads = m.reads
+	local material = reads.material(part)
+	if material == m.glass then
+		return true
+	end
+	for _, f in m.glazes do
+		if f.material == material and reads.transparency(part) == f.transparency then
+			local r, g, b = reads.channels(reads.color(part))
+			if channel(r) == f.r and channel(g) == f.g and channel(b) == f.b then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 return table.freeze(SkyMaskPlan)

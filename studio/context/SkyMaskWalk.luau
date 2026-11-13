@@ -19,15 +19,17 @@
 --       traffic, the lift cars, every NPC body folder present, and the players' characters
 --   SkyMaskWalk.new(hash) -> Walk
 --       an empty walk owned by its caller: its store (SkyMaskDriver.Store of the Ray parts' Instances), each root's
---       extent and top, and the counts. hash is SkyMaskGrid.hash (a mesh's salt)
+--       extent and top, the glass rule's match set (SkyMaskPlan.glassMatch over Kit.SeoulTowers.glazingFinishes, built
+--       once here) and the counts. hash is SkyMaskGrid.hash (a mesh's salt)
 --   SkyMaskWalk.world(w, only?, step, progress)
 --       every child of the Workspace by a GetChildren stack (never GetDescendants), less Terrain and the movers, pruned
 --       whole; with only ({ [root number] = true }), the roots outside it are pruned too (the parts under no root are
 --       always walked). step() every SkyMaskPlan.Stride instances read or children pushed, so a folder with tens of
 --       thousands of children is stepped through; its one GetChildren call is atomic. A BasePart blocks rain when it is Anchored, CanQuery and below Transparency 1 (today's ray rule);
 --       each blocking part is recorded (SkyMaskDriver.add) with its kind (its class and Shape), its root number, its
---       glass flag (Material Glass, under a root and outside its skip list) and, for a mesh, union or other Ray class, a
---       salt over its class, MeshId and CollisionFidelity, so its tiles' sums change with its asset. Every BasePart
+--       glass flag (SkyMaskPlan.isGlass: Material Glass or a glazing finish's Material, Color and Transparency; under a
+--       root and outside its skip list) and, for a mesh, union or other Ray class, a salt over its class, MeshId and
+--       CollisionFidelity, so its tiles' sums change with its asset. Every BasePart
 --       under a root and outside its skip list grows that root's extent; every blocking part its root's top.
 --       progress(seen) gets the instances read so far
 --   SkyMaskWalk.roots(w, numbers, step, progress)   as world, from the given roots' instances alone
@@ -63,6 +65,7 @@ export type Root = { path: { string }, skip: { string } }
 export type Walk = {
 	store: SkyMaskDriver.Store<Instance>,
 	hash: (b: buffer) -> number,
+	glass: SkyMaskPlan.GlassMatch<BasePart, Enum.Material, Color3>, -- the glass rule's match set
 	rootOf: { [Instance]: number }, -- the roots present, to their numbers
 	skipOf: { [number]: { [string]: boolean } },
 	extents: { [number]: { number } }, -- per root: minX, minY, minZ, maxX, maxY, maxZ (min above max while empty)
@@ -111,6 +114,22 @@ local SHAPES: { [Enum.PartType]: SkyMaskRaster.Kind } = {
 	[Enum.PartType.Ball] = SkyMaskRaster.Kind.Ball,
 	[Enum.PartType.Cylinder] = SkyMaskRaster.Kind.Cylinder,
 }
+
+-- how the glass rule reads a part and a colour (SkyMaskPlan.GlassReads)
+local GLASS_READS: SkyMaskPlan.GlassReads<BasePart, Enum.Material, Color3> = table.freeze({
+	material = function(part: BasePart): Enum.Material
+		return part.Material
+	end,
+	transparency = function(part: BasePart): number
+		return part.Transparency
+	end,
+	color = function(part: BasePart): Color3
+		return part.Color
+	end,
+	channels = function(c: Color3): (number, number, number)
+		return c.R, c.G, c.B
+	end,
+})
 
 function SkyMaskWalk.resolve(path: { string }): Instance?
 	local at: Instance? = workspace
@@ -164,6 +183,7 @@ function SkyMaskWalk.new(hash: (b: buffer) -> number): Walk
 	local w: Walk = {
 		store = SkyMaskDriver.newStore(),
 		hash = hash,
+		glass = SkyMaskPlan.glassMatch(Enum.Material.Glass, Kit.SeoulTowers.glazingFinishes(), GLASS_READS),
 		rootOf = {},
 		skipOf = {},
 		extents = {},
@@ -228,7 +248,7 @@ local function record(w: Walk, part: BasePart, root: number, skipped: boolean, g
 	end
 	local kind = kindOf(part)
 	local isRay = kind == SkyMaskRaster.Kind.Ray
-	local glass = inRoot and not skipped and part.Material == Enum.Material.Glass
+	local glass = inRoot and not skipped and SkyMaskPlan.isGlass(w.glass, part)
 	local salt = if isRay then meshSalt(w, part) else 0
 	SkyMaskDriver.add(w.store, kind, root, glass, salt, components, size.X, size.Y, size.Z, if isRay then part else nil)
 	if grow then

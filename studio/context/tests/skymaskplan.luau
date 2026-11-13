@@ -514,6 +514,72 @@ test("slicer: the longest slice keeps the phase it ended in, the last one's incl
 	eq(SkyMaskPlan.finish(last).maxPhase, P.Write, "the slice finish closes")
 end)
 
+-- The glass rule: the test's own materials (strings), colours ({ r, g, b } from 0 to 1) and parts. A part reads back
+-- what Roblox stores: its Transparency and colour channels as float32, so a finish's double values never equal them
+-- exactly. The failure it catches: J's facade panes (a glazing finish in SmoothPlastic, see-through, not Material
+-- Glass) were not counted as glass, so J never got wet glass.
+type Rgb = { r: number, g: number, b: number }
+type GlassPart = { material: string, transparency: number, color: Rgb }
+local F32 = buffer.create(4) -- one float32
+local function f32(v: number): number
+	buffer.writef32(F32, 0, v)
+	return buffer.readf32(F32, 0)
+end
+local function byte(r: number, g: number, b: number): Rgb
+	return { r = r / 255, g = g / 255, b = b / 255 } -- Color3.fromRGB's division, as a finish holds its colour
+end
+local function stored(c: Rgb): Rgb
+	return { r = f32(c.r), g = f32(c.g), b = f32(c.b) }
+end
+local GLASS, PLASTIC, METAL = "Glass", "SmoothPlastic", "Metal"
+local CLEAR = { material = PLASTIC, color = byte(101, 150, 203), transparency = 0.85 } -- a transparency f32 can't hold
+local GUARD = { material = GLASS, color = byte(40, 60, 80), transparency = 0.68 }
+local colourReads = 0
+local READS: SkyMaskPlan.GlassReads<GlassPart, string, Rgb> = {
+	material = function(p: GlassPart): string
+		return p.material
+	end,
+	transparency = function(p: GlassPart): number
+		return p.transparency
+	end,
+	color = function(p: GlassPart): Rgb
+		colourReads += 1
+		return p.color
+	end,
+	channels = function(c: Rgb): (number, number, number)
+		return c.r, c.g, c.b
+	end,
+}
+local function part(material: string, color: Rgb, transparency: number): GlassPart
+	return { material = material, transparency = f32(transparency), color = stored(color) }
+end
+
+test("glass: a part in a glazing finish is glass whatever its material, as Material Glass is", function()
+	check(f32(CLEAR.transparency) ~= CLEAR.transparency, "the finish's transparency is one float32 rounds")
+	check(stored(CLEAR.color).r ~= CLEAR.color.r, "the stored colour differs from the finish's as a double")
+	local m = SkyMaskPlan.glassMatch(GLASS, { CLEAR, GUARD }, READS)
+	check(SkyMaskPlan.isGlass(m, part(PLASTIC, CLEAR.color, CLEAR.transparency)), "J's pane finish counts as glass")
+	check(SkyMaskPlan.isGlass(m, part(GLASS, byte(1, 2, 3), 0)), "any Material Glass part counts")
+	check(SkyMaskPlan.isGlass(m, part(GLASS, GUARD.color, GUARD.transparency)), "the guard finish counts")
+	check(not SkyMaskPlan.isGlass(m, part(PLASTIC, byte(101, 150, 204), CLEAR.transparency)), "a colour a step off")
+	check(not SkyMaskPlan.isGlass(m, part(METAL, CLEAR.color, CLEAR.transparency)), "another material")
+	check(not SkyMaskPlan.isGlass(m, part(PLASTIC, CLEAR.color, GUARD.transparency)), "another finish's transparency")
+	check(not SkyMaskPlan.isGlass(m, part(PLASTIC, CLEAR.color, 0)), "an opaque part in the finish's colour")
+	local none = SkyMaskPlan.glassMatch(GLASS, {}, READS)
+	check(not SkyMaskPlan.isGlass(none, part(PLASTIC, CLEAR.color, CLEAR.transparency)), "no glazing: only Glass")
+end)
+
+test("glass: the colour is read only once the material and transparency match", function()
+	local m = SkyMaskPlan.glassMatch(GLASS, { CLEAR }, READS)
+	colourReads = 0
+	SkyMaskPlan.isGlass(m, part(METAL, CLEAR.color, CLEAR.transparency))
+	SkyMaskPlan.isGlass(m, part(PLASTIC, CLEAR.color, 0))
+	SkyMaskPlan.isGlass(m, part(GLASS, CLEAR.color, 0))
+	eq(colourReads, 0, "no colour read for a near miss or Material Glass")
+	SkyMaskPlan.isGlass(m, part(PLASTIC, CLEAR.color, CLEAR.transparency))
+	eq(colourReads, 1, "one colour read for a candidate")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("skymaskplan: " .. table.concat(failed, ", "))
