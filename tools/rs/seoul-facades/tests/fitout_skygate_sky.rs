@@ -47,7 +47,7 @@ use seoul_facades::game::fitout::skygate_sky::park_plan_at;
 use seoul_facades::game::fitout::skygate_sky::pavilion::pavilion;
 use seoul_facades::game::fitout::skygate_sky::route::names;
 use seoul_facades::game::fitout::skygate_sky::site::{Rect, Site, bottom, bounds, contains, rect, top};
-use seoul_facades::game::fitout::{FitoutInputs, Stop, model_name};
+use seoul_facades::game::fitout::{FitoutInputs, Stop, fitout, model_name, read_values};
 use seoul_facades::game::park::pieces::box_row;
 use seoul_facades::game::park::{OPEN_SITES, WALK_SITES};
 use seoul_facades::lower::Placement;
@@ -441,8 +441,17 @@ fn the_kiosk_sits_in_its_plan_rect_clear_of_the_routes() {
         stops: &[],
         walks: &[],
         pieces: &pieces,
+        values: None,
     };
     let out = kiosk_out(&inputs, &v).unwrap();
+    // Through the registry: the run's reader gives the package its values, and its build is the kiosk.
+    let all = read_values(&w.kit).unwrap();
+    assert_eq!(fitout(&inputs, &all).unwrap(), out, "the package's build is the kiosk");
+    assert_eq!(
+        all.prints[&TowerKey::SkyGate].len(),
+        1,
+        "its print joins SKY GATE's key only"
+    );
     let id = Stop::SkyFloor.element(TowerKey::SkyGate, zone::FORECOURT_B_SOUTH, KIOSK_ELEMENT);
     assert_eq!(
         out.rows.keys().collect::<Vec<_>>(),

@@ -19,6 +19,10 @@
 //!   the straight line. Each waypoint is a point of the tower's study frame (x, z), placed as the hall's own points
 //!   are.
 //! - **Pieces:** shared furniture comes from [`pieces`]; a piece one package alone uses stays in that package.
+//! - **A package's own values:** a package that reads Kit values no other package does registers a reader
+//!   ([`Package::values`], giving a [`PackageValues`]). The run reads every reader once ([`read_values`]), folds each
+//!   reader's fingerprint into its own tower's key only, and [`fitout`] hands each package its own values
+//!   ([`FitoutInputs::values`]); a package without a reader gets none.
 
 pub mod gust_lobby;
 pub mod needle_lobby;
@@ -27,6 +31,10 @@ pub mod pieces;
 pub mod skygate_lobby;
 pub mod skygate_sky;
 
+use std::collections::BTreeMap;
+
+use cache::Fingerprint;
+use kit::{Kit, KitError};
 use seoul_core::facts::tower_key::TowerKey;
 
 use crate::Result;
@@ -129,6 +137,40 @@ pub struct FitoutInputs<'a> {
     pub walks: &'a [Walk],
     /// The shared pieces' house values.
     pub pieces: &'a PieceValues,
+    /// The package's own values ([`Package::values`]), when it reads any: [`fitout`] sets it per package.
+    pub values: Option<&'a PackageValues>,
+}
+
+/// A package's own Kit values, one variant per package that reads any.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PackageValues {
+    /// [`skygate_sky`]'s: the tea kiosk's house values.
+    SkyGateSky(skygate_sky::kiosk::values::KioskValues),
+}
+
+/// A package's reader of its own Kit values, with the fingerprint of their text.
+pub type ValuesReader = fn(&Kit) -> std::result::Result<(PackageValues, Fingerprint), KitError>;
+
+/// Every package's own values by package name, and the fingerprints of each tower's packages' values.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AllValues {
+    /// The values, by [`Package::name`].
+    pub by_package: BTreeMap<&'static str, PackageValues>,
+    /// Each tower's packages' values' fingerprints, in [`PACKAGES`] order.
+    pub prints: BTreeMap<TowerKey, Vec<Fingerprint>>,
+}
+
+/// Reads every package's own values from `kit` ([`Package::values`]).
+pub fn read_values(kit: &Kit) -> std::result::Result<AllValues, KitError> {
+    let mut all = AllValues::default();
+    for package in &PACKAGES {
+        if let Some(read) = package.values {
+            let (values, print) = read(kit)?;
+            all.by_package.insert(package.name, values);
+            all.prints.entry(package.tower).or_default().push(print);
+        }
+    }
+    Ok(all)
 }
 
 /// One package's registration.
@@ -143,6 +185,8 @@ pub struct Package {
     /// The street lobby's primary walk's waypoints between the entrance and the lift hall's mouth, in the tower's study
     /// frame (x, z); empty for the straight line, and for a package without the street lobby.
     pub hall_via: &'static [[f64; 2]],
+    /// Its own Kit values' reader, when it reads any.
+    pub values: Option<ValuesReader>,
     /// Its rows, lights and signs by element.
     pub build: fn(&FitoutInputs<'_>) -> Result<GameOut>,
 }
@@ -156,12 +200,16 @@ pub const PACKAGES: [Package; 5] = [
     skygate_sky::PACKAGE,
 ];
 
-/// The fit-out of the inputs' tower: each of its packages' output, in [`PACKAGES`] order, each checked to lie in its
-/// own stops' `Fitout` elements.
-pub fn fitout(inputs: &FitoutInputs<'_>) -> Result<GameOut> {
+/// The fit-out of the inputs' tower: each of its packages' output, in [`PACKAGES`] order, each given its own values
+/// from `values` and checked to lie in its own stops' `Fitout` elements.
+pub fn fitout(inputs: &FitoutInputs<'_>, values: &AllValues) -> Result<GameOut> {
     let mut out = GameOut::default();
     for package in PACKAGES.iter().filter(|p| p.tower == inputs.place.tower) {
-        let made = (package.build)(inputs)?;
+        let mine = FitoutInputs {
+            values: values.by_package.get(package.name),
+            ..*inputs
+        };
+        let made = (package.build)(&mine)?;
         let ids = made.rows.keys().chain(made.lights.keys()).chain(made.signs.keys());
         for id in ids {
             if !owns(package, id) {
