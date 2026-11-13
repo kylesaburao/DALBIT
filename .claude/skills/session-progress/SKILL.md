@@ -47,6 +47,10 @@ WAITING ON YOU: <nothing right now | each item, action first>
 
 - **Rows:** one per MOONLIGHT write turn of the brief, live ones first and then in release order. The owner column is
   `director/builder`.
+- **Every active brief gets its own block with bars** (the user, 2026-11-13: "why did you draw the ascii for the car
+  without any progress bars"). A brief with no write turn yet has one row per workstream, design and build alike (each
+  design accepted, code built, landed), with the final row its MOONLIGHT turn at an empty bar. ALONGSIDE is only for
+  work outside any drawn brief.
 - **Bars:** 12 cells. A bar is a judgement of scope done, not time. LIVE + saved is full. A ready candidate waiting only
   on the user's release is 10 to 11.
 - **Percentages:** give a range, never a time estimate ("No time estimates; describe scope instead"). Use the other
