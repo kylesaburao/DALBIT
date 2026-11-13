@@ -290,6 +290,11 @@ dir1, which works under the main director dir-1 (the user: "The other director i
   2e7380d55: the mask squash 2155129ed and gust-sky's stale gate; 213 suites pass, the gate ALL PASS, ECLIPSE proofs and
   rave golden SAME): "Release it". dir-1 lands it, the writer stamps and swaps the mask built from the live Workspace,
   and a new playtest checks for rain on the street and none inside MOONLIGHT, J's hall or the GUST park. Owner: sky-rain.
+- 21.43 **The sky mask's slice budget** (the user, 2026-11-13, shown the writer's stop: MOONLIGHT's first mask build,
+  every count as planned, paused before the swap on `maxSliceMs 23.7 in walk` against twice the 10 ms budget peak):
+  "The 10ms budget is way too small and this rule is over optimizing for one tiny detail and missing the bigger
+  picture. Raise the budget to 50ms". SkyMaskPlan.Budget is 50 ms; the held build swaps in under the raised budget (its
+  slice is inside twice 50 ms). Owner: sky-rain.
 - 21.31 **Rain on J's glass** (sky-rain's TestPlace2 measure: GUST's storeys overhang J's facade 70 to 90 studs, so the
   vertical rule leaves J's glass dry against 21.15): "Slant with the wind": wet glass tests a ray slanted with the
   wind's lean, so glass under an overhang facing the weather gets drops; falling rain stays vertical, decided at build
