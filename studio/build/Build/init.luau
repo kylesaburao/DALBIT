@@ -36,6 +36,7 @@ local Build = {
 	Architecture = require(script.Architecture),
 	Ink = require(script.Ink),
 	OnFrame = require(script.OnFrame),
+	GroundHall = require(script.GroundHall),
 }
 
 -- Temporary bounds on the slice's cut edges and its spawn; removed as the rest of the
@@ -606,13 +607,12 @@ function Systems.Lighting(f)
 		D.CARRIER_T)
 end
 
+-- The player spawn (Build/GroundHall.spawn) where Kit.Arrival puts it: in the 151 lobby under Kit.ARRIVAL.Site; under
+-- Gust the G elevator hall in GUST's ground hall holds it (GroundHall.build, on its own frame, never in the Building)
 function Systems.Spawn(f)
-	local m, flush = Kit.chunk("Spawn")
-	local s = Plan.LOBBY_SPAWN
-	local spawn = Kit.boxAt(m, "LobbySpawn", s[1], s[2], Plan.Z_MAIN - D.FINISH_T / 2, D.SPAWN, D.SPAWN, D.FINISH_T,
-		Plan.LOBBY_SPAWN_YAW, P.Invisible, { className = "SpawnLocation", decor = true })
-	spawn.Duration = 0
-	flush(f)
+	if Kit.Arrival == Kit.ARRIVAL.Site then
+		Build.GroundHall.spawn(f, Plan.Z_MAIN)
+	end
 end
 
 -- HWA's sound points (Kit.Sound.Zones.Hwa, DECISIONS 5d-34), a regular spread over its open floor: the floor inside
