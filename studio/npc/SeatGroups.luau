@@ -61,6 +61,8 @@
 --   SeatGroups.approaches(seat, cfg, approaches) -- seat's approaches, with its opening's when it ends a curved or
 --       joined bench
 --   SeatGroups.clear(bench, humanoid)          -- no one but humanoid sits on its path
+--   SeatGroups.leaveTo(bench, slid, stored)    -- where a sitter steps off: once slid out to bench.from, that end seat's
+--       own approach (stored when one of bench.points, else points[1]), never one inside the bench; else stored
 --   SeatGroups.unseated(name, patterns)  -- whether a holder named name matches one of patterns (nil: none), so its
 --                                        -- seats are left to players
 -- Pure, on plain numbers (a point is { x, y }):
@@ -979,6 +981,13 @@ function SeatGroups.clear(bench, humanoid): boolean
 		end
 	end
 	return true
+end
+
+function SeatGroups.leaveTo<P>(bench: { points: { P } }?, slid: boolean, stored: P?): P?
+	if not slid or bench == nil or (stored ~= nil and table.find(bench.points, stored) ~= nil) then
+		return stored
+	end
+	return if bench.points[1] ~= nil then bench.points[1] else stored
 end
 
 return SeatGroups

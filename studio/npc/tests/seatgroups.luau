@@ -1,6 +1,6 @@
 -- Offline tests for SeatGroups' pure grouping (chunk, order, axis, around, nearest, rows, split, groups), its benches
--- (entry, a horseshoe's curved bench: ring, mouth, and line, a U booth's joined bench) and its view over stand-in seats
--- and players. Run from the repo root:
+-- (entry, a horseshoe's curved bench: ring, mouth, and line, a U booth's joined bench, and leaveTo, the step off it) and
+-- its view over stand-in seats and players. Run from the repo root:
 --     luau studio/npc/tests/seatgroups.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Every expected
 -- grouping below is written out by hand from the inputs, not computed by the code under test; the positions are the
@@ -611,6 +611,48 @@ test("split and entry: a U booth's 6 + 3 groups, each inner seat taken from its 
 	end
 	eq(SeatGroups.entry(middle, 4, 2), nil, "a middle group: none")
 	eq(SeatGroups.entry(middle, 2, 2), 1, "the first group's: its end")
+end)
+
+-- ---------------------------------------------------------------- leaving a joined bench (brief 66 answers 25, 27)
+-- Booth_168's bench for its j-th seat along the joined bench, as SeatGroups.bench makes it from line and entry: from
+-- (the recs index of the end seat it is taken from) and points (that end's approaches: its opening's first, then one
+-- beside it), and the seat's own first approach, in front of it inside the U (half its depth + ApproachGap along its
+-- look), the point a sitter set onto it holds
+local function leaving(j: number)
+	local recs = boothRecs()
+	local points = {}
+	for i, r in recs do
+		points[i] = r.p
+	end
+	local groups = SeatGroups.groups(points, 6)
+	local row = SeatGroups.line(recs, 2, BENCH_CFG)
+	for i, st in row do
+		st.g = groups[st.k]
+		st.near = i == 1 or i == #row
+	end
+	local i = SeatGroups.entry(row, j, 2)
+	local endRec, own = recs[row[i].k], recs[row[j].k]
+	local opening = { endRec.p[1] + row[i].extra[1][1], endRec.p[2] + row[i].extra[1][2] }
+	local reach = own.d / 2 + BENCH_CFG.ApproachGap
+	local beside = { endRec.p[1] + endRec.look[1] * reach, endRec.p[2] }
+	local inside = { own.p[1] + own.look[1] * reach, own.p[2] + own.look[2] * reach }
+	return { from = row[i].k, points = { opening, beside } }, inside
+end
+
+-- fails when a Life guest on a U's inner seat, slid out to its end, steps off to the approach stored as it sat (one
+-- inside the U, the guest's own seat's when it was set onto it): that point lies on the booth's navmesh island, so its
+-- next walk finds no path out (TestPlace2: Dahye NoPath at plan 194.2,88.0)
+test("leaveTo: a Life guest slid out of a U's inner seat steps off to the end seat's opening, not inside", function()
+	local bench, inside = leaving(7)
+	eq(bench.from, 6, "the west arm's inner seat is taken from the west end")
+	close(inside[1], 172.5, "the inner seat's own approach lies inside the U")
+	local off = SeatGroups.leaveTo(bench, true, inside)
+	eq(off, bench.points[1], "the end seat's opening")
+	close(off[1], 169.75, "the opening's x, out along the west arm")
+	close(off[2], 20.435, "the opening's y, past the U's mouth", DECIMALS_4)
+	eq(SeatGroups.leaveTo(bench, true, bench.points[2]), bench.points[2], "an end approach it walked up to is kept")
+	eq(SeatGroups.leaveTo(bench, false, inside), inside, "no slide: where it sat from")
+	eq(SeatGroups.leaveTo(nil, false, inside), inside, "a plain seat: where it sat from")
 end)
 
 -- ---------------------------------------------------------------- totals
