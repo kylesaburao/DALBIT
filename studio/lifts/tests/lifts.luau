@@ -365,7 +365,7 @@ end)
 test(
 	"onBuilding: the Building's two floors are in its frame's terms, the street, the Sky Garden and towers the site's",
 	function()
-		local cfg = { LOWER = "150", MAIN = "151" } -- Kit.Lifts' keys as typed here
+		local cfg = { BuildingFloors = { ["150"] = true, ["151"] = true } } -- Kit.Lifts' as typed here
 		eq(Lifts.onBuilding(cfg, "150"), true, "the lower floor")
 		eq(Lifts.onBuilding(cfg, "151"), true, "the main floor")
 		eq(Lifts.onBuilding(cfg, "G"), false, "the street")

@@ -22,6 +22,7 @@
 --   LiftNames.Role.<r>, LiftNames.Size.<s>  -- HudText's text roles and sizes the HUD uses
 --   LiftNames.Bind.<b>     -- the rumble's render step bindings
 --   LiftNames.Kit.<k>      -- Kit keys the build passes by name (Kit.light's)
+--   LiftNames.Type.<t>     -- value types an attribute is tested for (typeof's names)
 --   LiftNames.Separator    -- what joins a list attribute's keys (Floors, Calls, Halls, LiftServes)
 -- ModuleScript at ReplicatedStorage.DalbitLifts.LiftNames. Mirror of studio/lifts/client/LiftNames.luau in the project
 -- folder.
@@ -355,6 +356,10 @@ LiftNames.Bind = table.freeze({
 
 LiftNames.Kit = table.freeze({
 	Light = "LiftCar", -- Kit.Light.LiftCar, the cab's light (Kit.light)
+})
+
+LiftNames.Type = table.freeze({
+	Vector3 = "Vector3",
 })
 
 LiftNames.Separator = ","
