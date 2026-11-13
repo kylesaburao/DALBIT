@@ -323,6 +323,72 @@ test("PHONES with the hall copy stays at or under the hall path's level x 2 per 
 end)
 
 test(
+	"the DJ's hall copy ducks under PHONES: two cued decks on one track in phase never pass the hall alone's peak",
+	function()
+		-- both decks at full channel on one track (coherent), read through the runtime's rules: per deck the hall copy's gain
+		-- (Channel x crossfader gain) and its key-lock makeup
+		local function decks(level: number, tempo: number, crossfader: number): ({ number }, { number })
+			local state = MixState.empty()
+			state.crossfader = crossfader
+			local halls, makeups = {}, {}
+			for _, id in MixNames.Deck.Ids do
+				state.decks[id].tempo = tempo
+				state.channels[id].fader = MixConfig.Defaults.Fader
+			end
+			local targets = MixAudioRules.targets(state, 0, {})
+			for _, id in MixNames.Deck.Ids do
+				local target = targets[id]
+				local playback = MixAudioRules.playback(target, MixAudioRules.sync(target.position, target), level)
+				table.insert(halls, playback.volume * target.crossGain)
+				table.insert(makeups, playback.makeupGain)
+			end
+			return halls, makeups
+		end
+		expect(
+			DeckMath.hallDuck(nil) == 1,
+			"a copy with PHONES off was ducked: every listener but the DJ would lose the mix"
+		)
+		local top, steps = MixConfig.Audio.HeadphoneLevel, 8
+		for quarter = 1, 4 do
+			local level = quarter / 4 -- sample asset volumes across 0..1
+			for _, tempo in { MixConfig.Defaults.Tempo, MixConfig.Tempo.Range } do
+				local centreHalls, centreMakeups = decks(level, tempo, MixConfig.Defaults.Crossfader)
+				for k = 0, steps do -- per deck at the centre: the ducked hall copy plus the cue stay at the hall alone
+					local knob = top * k / steps
+					for i, hall in centreHalls do
+						local both = hall * DeckMath.hallDuck(knob) + DeckMath.phonesGain(level, centreMakeups[i], knob)
+						expect(both <= hall + 1e-9, `deck {i}: cue and hall {both} over the hall alone {hall}`)
+					end
+				end
+				local peak = 0 -- the hall alone's loudest coherent sum across the crossfader's travel
+				for x = 0, steps do
+					local halls = decks(level, tempo, x / steps)
+					peak = math.max(peak, halls[1] + halls[2])
+				end
+				for x = 0, steps do
+					local halls, makeups = decks(level, tempo, x / steps)
+					for k = 0, steps do
+						local knob = top * k / steps
+						local duck = DeckMath.hallDuck(knob)
+						local sum = 0
+						for i = 1, #halls do
+							local cue = DeckMath.phonesGain(level, makeups[i], knob)
+							sum += halls[i] * duck + cue
+						end
+						expect(
+							sum <= peak + 1e-9,
+							`two cued decks {sum} over the hall alone's peak {peak} at knob {knob}`
+						)
+					end
+				end
+			end
+		end
+		-- failure caught: PHONES on top of an unducked hall copy, the two adding at the device, so two cued decks on one track
+		-- in phase peak about 6 dB over the hall alone (+3 dBFS for masters at 0 dBFS)
+	end
+)
+
+test(
 	"the filter knob is flat in the dead zone, low-pass left, high-pass right, sweeping from open to closed (a dead zone leak would colour the sound)",
 	function()
 		local centre, dead = MixConfig.Defaults.Knob, MixConfig.Filter.DeadZone

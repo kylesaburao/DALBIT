@@ -34,6 +34,10 @@
 --                                            key-lock makeup the Channel applies) x the centre gain x Audio.PhonesShare, times the
 --                                            HEADPHONE LEVEL knob's share of its top (knob clamped to 0..Audio.HeadphoneLevel, over
 --                                            it). A pre-fader cue: the channel fader and the crossfader's position don't enter it
+--   hallDuck(knob?)                       -- the gain on the DJ's own local hall copy of a deck: 1 while PHONES is off for it (knob
+--                                            nil), else 1 minus PHONES' share of the hall path's gain (phonesGain over it), at least
+--                                            0. So ducked hall plus cue never pass the hall path's gain, coherent, and two cued decks
+--                                            stay at the hall alone's level. Every other listener's copy has no PHONES, so it's 1
 --   filter(knob)                          -- { mode = MixNames.Filter.*, cutoffHz? }: low-pass left of centre, high-pass right, Flat in the dead zone
 --   eqDb(knob), eqGain(knob)              -- the EQ knob as dB (MinDb..MaxDb, 0 dB at CentreKnob), and as a linear gain (0 at the kill)
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/deck_math.luau.
@@ -171,11 +175,22 @@ function DeckMath.crossfaderGains(x: number): (number, number)
 	return math.cos(angle), math.sin(angle)
 end
 
+-- PHONES' gain as a share of the hall path's gain (the channel full, the crossfader at its centre)
+local function cueShare(knob: number): number
+	local audio = MixConfig.Audio
+	return audio.PhonesShare * math.clamp(knob, 0, audio.HeadphoneLevel) / audio.HeadphoneLevel
+end
+
 function DeckMath.phonesGain(level: number, makeup: number, knob: number): number
 	local centre = DeckMath.crossfaderGains(MixConfig.Defaults.Crossfader)
-	local audio = MixConfig.Audio
-	local knobShare = math.clamp(knob, 0, audio.HeadphoneLevel) / audio.HeadphoneLevel
-	return level * makeup * centre * audio.PhonesShare * knobShare
+	return level * makeup * centre * cueShare(knob)
+end
+
+function DeckMath.hallDuck(knob: number?): number
+	if knob == nil then
+		return 1
+	end
+	return math.clamp(1 - cueShare(knob), 0, 1)
 end
 
 local function logSweep(fromHz: number, toHz: number, share: number): number
