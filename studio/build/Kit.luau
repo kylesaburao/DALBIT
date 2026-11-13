@@ -17983,10 +17983,13 @@ do
 	ST.AisleTread = ST.Run / ST.AisleSteps
 	-- aisle step j's top at Base + AisleRise * j and its front AisleFront0 - AisleTread * j
 	ST.AisleFront0 = ST.Run + ST.AisleTread
-	-- the runs the tiers fill, along each face: the west from the south kerb's back to the plate's north edge (its
-	-- north segment runs on over the corner), the north from the west face's back to the corridor (Plan.INT_X)
-	ST.WestRun = { R.CladIn, Plan.PLATE }
-	ST.NorthRun = { R.CladIn, Plan.INT_X }
+	-- the stepped stone cheek at each open end of the steps, the facade's corner-post section across
+	ST.CheekW = D.MULLION_D
+	-- the runs the tiers fill, along each face, outside the plate: the west from the south cheek's inner face to the
+	-- plate's north face line, the north from the west face line to the east cheek (Plan.INT_X); the corner square
+	-- between the two face lines produced is a piece of its own
+	ST.WestRun = { ST.CheekW, Plan.PLATE }
+	ST.NorthRun = { 0, Plan.INT_X }
 	local function aisles(rule)
 		local out = {}
 		for k = rule.K0, rule.K1 do
@@ -18033,9 +18036,9 @@ do
 	R.KeepOut = {
 		-- the plate, for gust-hall and b6: all cladding is inside it
 		Plate = { 0, 0, Plan.Z_DECK_BOT, P, P, Plan.Z_DECK_TOP },
-		-- the steps, for gust-hall (its floor butts the first riser) and b6's junction
+		-- the steps, for gust-hall (its floor butts the first riser and the north's east cheek) and b6's junction
 		StepsW = { -run, 0, ST.Base, 0, P + run, Plan.Z_LOWER },
-		StepsN = { 0, P, ST.Base, Plan.INT_X, P + run, Plan.Z_LOWER },
+		StepsN = { 0, P, ST.Base, ST.NorthRun[2] + ST.CheekW, P + run, Plan.Z_LOWER },
 		-- the deck pieces and the walk over them to the soffit, for gust-hall's bridges and tower
 		DeckS = { R.Gate[1], -K.Out, K.Frame[1], R.Gate[2], 0, Plan.Z_SOFFIT },
 		DeckN = { R.Gate[1], P, K.Frame[1], R.Gate[2], P + K.Out, Plan.Z_SOFFIT },
@@ -18048,6 +18051,25 @@ do
 		ShoeN = { Plan.INT_X, P - inset - D.SHOE_D / 2, slabTop, shoeX1, P - inset + D.SHOE_D / 2, slabTop + D.SHOE_H },
 	}
 	assert(R.CladIn < inset - D.SHOE_D / 2, "Kit.Room.CladIn: the slab's set-back reaches the balustrade's shoe")
+end
+-- steps
+-- The joins audit's pieces (design section 13): the cheeks, the NW corner blocks and the stone backing.
+do
+	local R, ST = Kit.Room, Kit.Room.Steps
+	-- the corner blocks' element (the design's room.steps.NW) and the three pieces' part names
+	R.Names.Model.StepsNW = "RoomStepsNW"
+	R.Names.Part.Cheek = "Cheek"
+	R.Names.Part.Corner = "Corner"
+	R.Names.Part.Back = "Backing"
+	-- a cheek block stands this much above its tier's top (the design's own: a kerb the tiers' ends stop on)
+	ST.CheekUp = 0.5
+	-- the backing: the stone behind the steps inside the plate, where the deck body is set back (d 0 to CladIn), from
+	-- the deck's underside up under the cap; along the west from the south kerb's back to the north edge, along the
+	-- north from the west backing to the north kerb's west end (Plan.INT_X)
+	ST.BackD = { 0, R.CladIn }
+	ST.BackZ = { R.Base.Kerb[1], R.Base.Cap[1] }
+	ST.BackW = { R.CladIn, Plan.PLATE }
+	ST.BackN = { R.CladIn, Plan.INT_X }
 end
 
 return Kit
