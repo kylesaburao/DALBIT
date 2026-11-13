@@ -8,7 +8,8 @@
 --   asks the server (Kit.Updraft.GustRequest) to announce its gust, which it does once its scan has seen the body out
 --   past the guard and then on the set-down row (the server announces every other gust itself). The carry lets go
 --   at its end, with the body just over the floor, or when the body is CarryBreak off the curve (moved by something
---   else: the server's set-down); a body still past the guard (caught on something) starts another.
+--   else: the server's set-down), keeping no more than the curve's own speed (UpdraftRules.release), so a broken carry
+--   never throws the body; a body still past the guard (caught on something) starts another.
 --   The gusts: the server marks every character whose carry starts (the attributes GustAttribute and KindAttribute),
 --   and this client plays each one at that character: the gust's sound (an AudioPlayer in its root, wired to an
 --   emitter there, so 3D and in the Mixer's Effects group as a character's sound; swelling over the rise, rising in
@@ -23,7 +24,8 @@
 -- through the building frame (Kit.Building, by DalbitShared.BuildingFrame), the Sky Garden's by Kit.world's mapping;
 -- the edges from ReplicatedStorage.DalbitPlayer.UpdraftConfig (Kit.Updraft.Config), which
 -- ServerScriptService.DalbitPlayer.Updraft publishes with NetBottom: one child Configuration per edge, its
--- LiveAttribute true while its owner is built, with a child Configuration per piece. The gust's sound is preloaded.
+-- LiveAttribute true while its owner is built, with a child Configuration per piece, spared box and court. The gust's
+-- sound is preloaded.
 -- LocalScript (RunContext Client) at ReplicatedStorage.DalbitPlayer.Updraft. Mirror of
 -- studio/player/client/Updraft.client.luau in the project folder.
 local ContentProvider = game:GetService("ContentProvider")
@@ -217,6 +219,8 @@ RunService.Heartbeat:Connect(function()
 			root.AssemblyLinearVelocity = vel
 		elseif off.Magnitude > K.CarryBreak then
 			stop()
+			local v = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = v * Rules.release(v.Magnitude, vel.Magnitude)
 		else
 			c.lv.VectorVelocity = vel + off * K.Gain
 		end

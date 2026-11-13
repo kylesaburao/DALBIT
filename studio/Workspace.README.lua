@@ -7078,9 +7078,13 @@ Edges         UpdraftRules.edges, from Plan, Kit.Detail, SkyGardenPlan and
               glass lines INT_X and PORTAL_X1, on Z_MAIN, open to the soffit;
               the lean rail on its inside). While Kit.Room.Built is on (the
               walls' corridor-end deck and sitting steps), they catch only a
-              body under the deck's top (Kit.Room.Deck.Boards) and never
-              inside the steps' boxes (Kit.Room.KeepOut.StepsW and StepsN);
-              with it off, they catch as before the walls. SkyGardenSouth, SkyGardenNorth,
+              body under the deck's top (Kit.Room.Deck.Boards), inside J
+              (Kit.Updraft.Court: GUST's block 2 less its offset about
+              Kit.Building's plate point) and never inside the steps' boxes
+              (Kit.Room.KeepOut.StepsW and StepsN), and they catch one
+              anywhere on the court round the plate (Kit.Room.KeepOut.Plate),
+              which has no way out; with it off, they catch as before the
+              walls. SkyGardenSouth, SkyGardenNorth,
               SkyGardenEast and ObservationDeck (west): the Sky Garden's guard
               ring (SkyGardenPlan.GUARD round its rect), open to the garden's
               ceiling, on the garden's floor, with the deck's span along a
@@ -7101,9 +7105,11 @@ Zones         In an edge's terms (along it, out past its guard's centre line,
               NetDepth under the floor down to where a body's feet are at the
               highest head the street reaches (DistrictPlan GROUND_Z + REACH:
               no one on the street or its deck, even on a prop a body tall, is
-              netted), out and along to NetOut. Pure tests on the root's
-              position, no parts. A band beats a net; among several zones, the
-              nearest set-down point wins. An edge is live while its owner is
+              netted), out and along to NetOut. The court (Kit.Room.Built):
+              anywhere else on it, a Direct set-down however near, as a gust
+              runs only from out past a guard. Pure tests on the root's
+              position, no parts. A band beats a net or the court; among
+              several zones, the nearest set-down point wins. An edge is live while its owner is
               built (Kit.Updraft.OwnerBuilding, Workspace.Dalbit.Building;
               OwnerSkyGarden, Workspace.DalbitContext.SkyGarden, which no build
               makes).
@@ -7125,7 +7131,8 @@ Carry         The client script ReplicatedStorage.DalbitPlayer.Updraft carries
               rail), then down to SetDrop over standing height on the floor
               there, where it lets go. About 2 s in all. A body still past the
               guard at the end starts another; a body CarryBreak off the curve
-              (moved by something else) is let go.
+              (moved or stopped by something else) is let go with no more than
+              the curve's own speed (UpdraftRules.release), never thrown.
 Net           A root in the net within GustReach of its set-down point gets
               the stronger gust (NetStrength; its rise at NetSpeed, from
               OutTime to NetRiseMax, standing off the slab's edge within
@@ -7146,7 +7153,8 @@ Gusts         The server alone announces each gust, once per carry
               DalbitShared.Limiter (one per GustRequestGap, a Direct gust's
               length, per player) and only marks the player; a scan plays its
               Direct gust only when a scan saw the root out past a live guard
-              (UpdraftRules.pastGuard) no earlier than SetDownWindow before
+              or on its court, the steps included, as a walk-off from them is
+              set down within a frame (UpdraftRules.pastGuard), no earlier than SetDownWindow before
               the request and a scan sees it on a set-down row
               (UpdraftRules.atRow, within RowSlack), both within NetLatency
               of the request (UpdraftRules.settle). Every announcement spends that record, so
@@ -7167,7 +7175,8 @@ Values        Kit.Updraft; the client reads it from its copy of Kit
               (ReplicatedStorage.DalbitShared.Kit). The server publishes
               ReplicatedStorage.DalbitPlayer.UpdraftConfig
               (Kit.Updraft.Config): NetBottom, and one Configuration per edge
-              with its fields, Live and a Configuration per piece. Offline
+              with its fields, Live and a Configuration per piece, spared box
+              and court. Offline
               tests: studio/player/tests/updraft.sh (the edges and pieces, the
               zones, the set-down points clear of every piece, the carry's
               peaks, clearances and continuity, the sound's envelope, the
