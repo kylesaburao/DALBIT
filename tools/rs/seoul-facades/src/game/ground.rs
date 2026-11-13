@@ -5,13 +5,14 @@
 //!   whole depth, so each pier bay is a closed alcove on the plinth's top: seen, not walked (b6's call, which the
 //!   director may revise), so the plinth's top carries no walk, stair or guard.
 //! - [`hall`]: the lobby hall inside block 0's glass, fresh and minimal: its floor at the street (open over the
-//!   below-street heads and round the lift shafts) under the collar's slab, the core bank's `LiftLobby` and the heads'
-//!   guard and shaft walls under `Lobby.Heads`.
+//!   below-street heads and round the lift shafts) under the collar's slab, the core bank's `LiftLobby` (GUST's: the
+//!   house elevator hall's place and core shell, [`house_hall`]) and the heads' guard and shaft walls under
+//!   `Lobby.Heads`.
 //! - [`stops`]: every stop's `LiftLobby`, the house lift lobby L5 ported ([`crate::game::park::lobby`], shared), laid
-//!   locally and turned square to its tower: the hall's, the sky stops' (GUST's junction, inside its warm prism lowered
-//!   hollow; NEEDLE's first crown tier), each of these in its core shell, and SKY GATE's six leg terraces and its legs'
-//!   park stops ([`legs`]); every lift row G5's banks read ([`LiftRow`]) and each stop's reserved volume
-//!   ([`StopVolume`]).
+//!   locally and turned square to its tower: the hall's, NEEDLE's sky stop on its first crown tier, each of these in
+//!   its core shell, and SKY GATE's six leg terraces and its legs' park stops ([`legs`]); every lift row G5's banks read
+//!   ([`LiftRow`]) and each stop's reserved volume ([`StopVolume`]), GUST's junction storey's among them (MOONLIGHT's
+//!   building's, inside its warm prism lowered hollow).
 //! - [`check`]: the walk and guard flood and the study-solid intrusion test the tests run, and the predicates that pick
 //!   the study prisms the ground level replaces ([`check::is_plinth`], [`check::is_junction_glow`]).
 //! - [`joint`]: the junction seat's game side: the tower doors through the bay glass with their leaves standing open,
@@ -27,6 +28,7 @@ mod band;
 pub mod check;
 mod geo;
 mod hall;
+pub mod house_hall;
 pub mod joint;
 mod legs;
 pub mod places;
@@ -42,7 +44,7 @@ use geom::{Vec2, Vec3};
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::FinishKey;
 
-pub use stops::{LiftRow, StopVolume};
+pub use stops::{JUNCTION, LOBBY, LiftRow, SKY_FLOOR, StopVolume};
 
 use crate::Result;
 use crate::game::park::LobbyValues;

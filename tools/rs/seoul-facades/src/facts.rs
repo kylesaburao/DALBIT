@@ -2,8 +2,9 @@
 //! `tools/rs/seoul-facades/facts/towers.json`, outside every Rojo tree, so it never becomes a ModuleScript. Per tower,
 //! in `TOWERS` order: its key and names, its placement, its grade footprint (its outer bound and the pieces whose union
 //! Site cuts to), its doorways into the hall (the junction seat's tower doors and the street entrance), its hall (floor
-//! outline, floor and ceiling), its ground lift core, the column casings and the passage's jambs, its terraces,
-//! its lift stops with their LiftLobby paths, its show runs and their ArchDomains.
+//! outline, floor and ceiling), its ground lift core (GUST's: the core shell round the house elevator hall), the column
+//! casings and the passage's jambs, its terraces, its lift stops (the floors with a `Lifts` row; GUST has none) with
+//! their LiftLobby paths, its show runs and their ArchDomains.
 //!
 //! The file is the run's: [`facts`] makes it from [`RunOut`] and [`to_json`] writes it (pretty, a newline at the end,
 //! keys in the structs' order, so a cold and a warm run write the same bytes). [`SCHEMA`] numbers its shape.
@@ -58,7 +59,8 @@ pub struct TowerFacts {
     pub doors: Vec<DoorFact>,
     /// The hall: its floor's outline (block 0's, counter-clockwise), floor and ceiling.
     pub hall: HallOutline,
-    /// The ground lift core's outline, after its turn, counter-clockwise.
+    /// The ground lift core's outline, after its turn, counter-clockwise: the core bank's street lobby and its shell, or
+    /// on GUST the core shell round the house elevator hall (`game::ground::house_hall`).
     pub core: Vec<[f64; 2]>,
     /// The column casings standing in or bounding the hall and the passage, each its outline and foot and top.
     pub columns: Vec<SolidFact>,
@@ -66,7 +68,7 @@ pub struct TowerFacts {
     pub jambs: Vec<SolidFact>,
     /// The terraces.
     pub terraces: Vec<TerraceFact>,
-    /// The lift stops.
+    /// The lift stops: each floor with a `Lifts` row, in floor order.
     pub lift_stops: Vec<LiftStopFact>,
     /// The show runs' ids, in run order.
     pub show_runs: Vec<String>,
@@ -139,6 +141,7 @@ pub fn facts(run: &RunOut) -> Result<TowersFacts> {
                 .iter()
                 .filter(|e| e.id.kind() == Some(ElementKind::Lobby))
                 .filter_map(|e| Floor::of_slot(&Slot::of_id(&e.id)))
+                .filter(|floor| t.index.lifts.iter().any(|l| l.floor == floor.as_str()))
                 .map(|floor| LiftStopFact {
                     floor: floor.as_str().to_owned(),
                     path: lift_path(key, floor),
