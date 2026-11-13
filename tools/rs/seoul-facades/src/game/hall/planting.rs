@@ -14,13 +14,10 @@
 //!   inside the bed it stands in, off the bed's edge stones and short of every other rock, moved the least way off the
 //!   foot where it can't be centred there, and none where that leaves it narrower than the rock's base, as
 //!   `garden_fit`'s rocks are.
-//! - **Tree** (a zelkova): `planting::tree` and `tree_extras` on a canopy `r` in radius whose trunk's foot is the
-//!   placement's and whose top is at `h`, with `garden_fit`'s soil ring and one understorey shrub of the canopy's green,
-//!   turned round the trunk by a turn drawn from the placement's row ([`SHRUB_SEED`] plus the row), so the build is
-//!   the same each run.
-//! - **Pine**, **Maple** (a maple or a low maple) and **Bamboo**: the page's own drawing of the kind, ported part for
-//!   part ([`super::plants`]): its trunk or culms and its crowns as `planting`'s pads, clumps and crowns, with their
-//!   branches, twigs, leader and node rings.
+//! - **Pine**, **Tree** (a zelkova), **Maple** (a maple or a low maple) and **Bamboo**: the page's own drawing of the
+//!   kind, ported part for part ([`super::plants`]): its trunk or culms and its crowns as `planting`'s pads, clumps,
+//!   crowns and canopy, with their branches, twigs, limbs, leader and node rings, and a zelkova's soil ring and
+//!   understorey shrub.
 //!
 //! Finishes are the kind's row's entries (`plantKinds[kind].finish`) in its order: a tree's, a pine's or a maple's wood
 //! then its green, a rock's stone then its moss, any other kind's one. What collides is the row's `collide`: every
@@ -29,25 +26,20 @@
 //! tree's, a rock's and the drawn kinds' pieces, soil and moss [`DetailLayer::Planting`] (a node ring too: the hall's
 //! ranking has no `NodeRing`).
 
-use std::f64::consts::TAU;
-
 use geom::Vec3;
 
 use super::keys::PlantKind as HallPlantKind;
-use super::plants::{Made, Part, bamboo, local, maple, moss, part_of, pine, rock as rock_fit};
+use super::plants::{Made, Part, bamboo, local, maple, moss, pine, rock as rock_fit, zelkova};
 use super::status::{PlantBuild, PlantStatus, plant_status};
 use super::table::{HallTable, Plant, data};
-use crate::game::garden_fit::plants::{MOSS_ROCK, SHRUB_SEED, moss_pad, shrub_discs, soil_ring, understorey_discs};
+use crate::game::garden_fit::plants::{MOSS_ROCK, moss_pad, shrub_discs};
 use crate::game::layers::DetailLayer;
 use crate::game::park::solids::Local;
 use crate::game::planting::plants::{Mass, Plant as Planting, PlantKind};
-use crate::game::planting::shapes::{
-    ROCK_RISE, ROCK_TALL, TREE_FOOT, ico_long, margin, pieces, rock_extras, tree_extras,
-};
+use crate::game::planting::shapes::{ROCK_RISE, ROCK_TALL, ico_long, margin, pieces, rock_extras};
 use crate::lower::Coplanar;
 use crate::names::Mat;
 use crate::study::PieceTag;
-use crate::study::rng::Lcg;
 use crate::{FacadeError, Result};
 
 /// A shrub's sizes are the placement's own: its spread and height at a scale of one.
@@ -115,7 +107,7 @@ pub fn placement(
         PlantBuild::Lens => lens(plant, tag)?,
         PlantBuild::Shrub => shrub(plant),
         PlantBuild::Rock => rock(t, row, plant, tag, coplanar)?,
-        PlantBuild::Tree => tree(row, plant, tag)?,
+        PlantBuild::Tree => zelkova::zelkova(row, plant, tag)?,
         PlantBuild::Pine => pine::pine(plant, tag)?,
         PlantBuild::Maple => maple::maple(plant, tag)?,
         PlantBuild::Bamboo => bamboo::clump(plant, &mut bamboo::draws(t, row), tag)?,
@@ -158,8 +150,8 @@ fn mass(plant: &Plant, mat: Mat, rise: f64, semi_y: f64, tag: PieceTag) -> Mass 
 
 /// An azalea: `planting`'s lens of the mass from the foot to `h`.
 fn lens(plant: &Plant, tag: PieceTag) -> Result<Vec<Made>> {
-    let half = plant.h / 2.0;
-    let m = mass(plant, Mat::Azalea, half, half, tag);
+    // The lens reaches `ico_long` of the semi-axis above and below the centre, so its caps meet the foot and `h`.
+    let m = mass(plant, Mat::Azalea, plant.h / 2.0, plant.h / (2.0 * ico_long()), tag);
     let made = pieces(&Planting {
         kind: PlantKind::Azalea,
         masses: vec![m],
@@ -219,33 +211,5 @@ fn rock(t: &HallTable, row: usize, plant: &Plant, tag: PieceTag, coplanar: Copla
     if let Some(pad) = moss::fit(t, plant, MOSS_ROCK * plant.r, others, ico_long() * plant.r, tol) {
         made.push((Part::Moss, moss_pad(pad.centre, pad.radius), DetailLayer::Planting));
     }
-    Ok(made)
-}
-
-/// A zelkova: `planting::tree` and `tree_extras`, its soil ring and understorey shrub (module doc).
-fn tree(row: usize, plant: &Plant, tag: PieceTag) -> Result<Vec<Made>> {
-    let a = plant.r;
-    let rise = TREE_FOOT * a;
-    let m = mass(plant, Mat::Green, rise, plant.h - rise, tag);
-    let tree = Planting {
-        kind: PlantKind::Tree,
-        masses: vec![m],
-        trunk: None,
-    };
-    let mut made: Vec<Made> = pieces(&tree)?
-        .iter()
-        .chain(&tree_extras(&m)?)
-        .map(|p| (part_of(p.role), local(p), DetailLayer::Planting))
-        .collect();
-    let [x, y, z] = plant.at;
-    let foot = Vec3::new(x, y, z);
-    made.push((Part::Wood, soil_ring(foot, a), DetailLayer::Planting));
-    let seed = SHRUB_SEED.wrapping_add(u32::try_from(row).unwrap_or(u32::MAX));
-    let turn = Lcg(seed).rnd() * TAU;
-    made.extend(
-        understorey_discs(a, foot, turn)
-            .into_iter()
-            .map(|d| (Part::Mass, d, DetailLayer::Shrub)),
-    );
     Ok(made)
 }

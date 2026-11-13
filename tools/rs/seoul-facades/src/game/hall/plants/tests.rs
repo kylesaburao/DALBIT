@@ -1,13 +1,15 @@
 //! The four drawn kinds' offline tests: every placement of a pine, a maple, a low maple and a bamboo clump makes
 //! exactly the parts its `plantKinds` row counts, stays inside its drawn crowns (grown by `planting`'s margin) across
 //! the ground and between its foot and its height, collides only in its trunk or culms, and a clump's culms stand where
-//! the page's seeded draws put them.
+//! the page's seeded draws put them. Every body of every placement, of every kind, stands on its foot.
 //!
 //! Run: `cargo test -p seoul-facades hall::plants` (from `tools/rs`).
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use geom::Vec3;
+use geom::gjk::distance;
+use geom::solid::{Ball, Block, Cylinder, Wedge};
+use geom::{Frame, Mat3, Solid, Vec3};
 use seoul_core::rows::Shape;
 
 use super::bamboo::{CROWN_RADIUS, CULMS, DRAW_SPAN, draws};
@@ -226,4 +228,82 @@ fn a_clumps_culms_stand_where_the_page_draws_them() {
         }
     }
     assert_eq!(draws(t, 0), crate::study::rng::Lcg(super::bamboo::SEED));
+}
+
+/// A part as its exact solid: a Ball round, a Cylinder its Roblox cylinder, a box or a wedge its own.
+fn solid(part: &Local) -> Solid {
+    let [u, v, w] = part.axes;
+    let frame = Frame {
+        position: part.centre,
+        rotation: Mat3::from_columns(u, v, w),
+    };
+    let [x, y, z] = part.size;
+    match part.shape {
+        Shape::Ball => Solid::Ball(Ball::new(part.centre, x / 2.0).unwrap()),
+        Shape::Cyl => Solid::Cylinder(Cylinder::new(frame, x, y.min(z) / 2.0).unwrap()),
+        Shape::Box => Solid::Block(Block::new(frame, Vec3::new(x, y, z)).unwrap()),
+        Shape::Wedge => Solid::Wedge(Wedge::new(frame, Vec3::new(x, y, z)).unwrap()),
+    }
+}
+
+/// The bodies `parts` make: each a set of parts, indices into `parts`, joined by parts that touch or overlap within
+/// `tol`.
+fn bodies(parts: &[Solid], tol: f64) -> Vec<Vec<usize>> {
+    let mut body: Vec<usize> = (0..parts.len()).collect();
+    for a in 0..parts.len() {
+        for b in a + 1..parts.len() {
+            if distance(&parts[a], &parts[b]).unwrap() <= tol {
+                let (from, to) = (body[b], body[a]);
+                for k in &mut body {
+                    if *k == from {
+                        *k = to;
+                    }
+                }
+            }
+        }
+    }
+    let mut out: Vec<Vec<usize>> = Vec::new();
+    for (part, &k) in body.iter().enumerate() {
+        match out.iter_mut().find(|b| body[b[0]] == k) {
+            Some(b) => b.push(part),
+            None => out.push(vec![part]),
+        }
+    }
+    out
+}
+
+/// Catches a floating crown or pad: in every placement of every kind, each body its parts make (parts touching or
+/// overlapping within the coplanar tolerance) reaches down to the foot's level. A plant is one body or, where it keeps
+/// a shrub beside it (a zelkova's understorey), one body per thing standing on the ground.
+#[test]
+fn every_body_of_a_placement_stands_on_its_foot() {
+    let (t, coplanar) = (t(), coplanar());
+    let mut kinds = std::collections::BTreeSet::new();
+    let mut apart = Vec::new();
+    for (row, plant) in t.plants.iter().enumerate() {
+        let parts: Vec<Solid> = placement(t, row, plant, tag(), coplanar)
+            .unwrap()
+            .iter()
+            .map(|p| solid(&p.local))
+            .collect();
+        if parts.is_empty() {
+            continue;
+        }
+        kinds.insert(plant.kind);
+        let found = bodies(&parts, coplanar.tol);
+        let low = |b: &Vec<usize>| {
+            b.iter()
+                .map(|&k| parts[k].support(-Vec3::Y).y)
+                .fold(f64::INFINITY, f64::min)
+        };
+        if found.iter().any(|b| low(b) > plant.at[1] + coplanar.tol) {
+            let lows: Vec<(usize, f64)> = found.iter().map(|b| (b.len(), low(b) - plant.at[1])).collect();
+            apart.push(format!(
+                "{} at row {row}: bodies (parts, lowest over the foot) {lows:?}",
+                plant.kind
+            ));
+        }
+    }
+    assert!(!kinds.is_empty());
+    assert_eq!(apart, Vec::<String>::new(), "the placements with a body off their foot");
 }

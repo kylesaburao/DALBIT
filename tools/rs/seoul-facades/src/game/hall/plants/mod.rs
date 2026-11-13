@@ -1,6 +1,6 @@
 //! The hall's trees and clumps that `planting`'s study constructors lay only from the study's blobs: the pine, the
-//! maple (and the low maple) and the bamboo clump, each laid from one placement (`HALL.plants`: foot, height `h` and
-//! spread `r`) as the accepted page draws it.
+//! zelkova, the maple (and the low maple) and the bamboo clump, each laid from one placement (`HALL.plants`: foot,
+//! height `h` and spread `r`) as the accepted page draws it.
 //!
 //! **The drawing is the spec**: the page's planting stand-ins (`docs/detail-notes/66/hall-park.html` at a5971150b,
 //! html lines 410 to 415), which the user accepted as the hall's look. Each module ports its kind's line: the drawn
@@ -12,7 +12,8 @@
 //! - a drawn crown is an ellipsoid, which no part is (a Ball is round): it is `planting`'s lens of three stacked discs
 //!   of the crown read as a study blob ([`crown`]), Cylinders for a pine's pad, Blocks for a maple's clump and a bamboo
 //!   crown, as `planting::shapes` builds the Sky Garden's;
-//! - a drawn trunk or culm is an upright Cylinder, as drawn.
+//! - a drawn trunk or culm is an upright Cylinder, as drawn;
+//! - a zelkova's drawn main crown is `planting::tree`'s canopy of limbs, lobes, spurs and a crown Ball ([`zelkova`]).
 //!
 //! Each kind also gets the joins its row's parts count: a pad or a clump off its trunk takes `planting`'s branch or
 //! twig, and a pine's top pad, which the drawing stands clear above the trunk's head, takes a leader ([`pine`]); a
@@ -27,6 +28,7 @@ pub mod pine;
 pub mod rock;
 #[cfg(test)]
 mod tests;
+pub mod zelkova;
 
 use geom::Vec3;
 
