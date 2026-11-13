@@ -239,6 +239,8 @@ dir1, which works under the main director dir-1 (the user: "The other director i
   defects are fixed as 21.28 corrections, with layout and proportions unchanged. The two east-court benches facing a
   column turn away from it, the 8 corner-stone discs sit on the paving, a 0.4 steel post takes both rails where each
   bridge meets its balcony head (4 parts), and the front guard runs through at the balcony corners.
+  Version 5 (ac9dc1f03, the director's call): two rocks, plants[267] and [282], move 0.8 into their beds so their moss
+  pads are placed and show (each pad otherwise lay wholly hidden under its rock); nothing else changes.
 22. **Swap first** (the user, 2026-11-12, later): "Please just focus on the moonlight swap, and make the facade and park
     corrections later". Then, clarifying: "b7 gust facade is accepted. pause the interior hall for now". So turn 3 keeps b7's accepted J
     facade (answers 18 and 20) with gust-sky's building on the move's frame, the G arrival, b6's step 4 and the Sky Garden
