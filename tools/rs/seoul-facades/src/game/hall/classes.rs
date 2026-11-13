@@ -43,13 +43,15 @@ pub const LAYERS: [(&str, DetailLayer); 16] = [
 
 /// The hall's ranking of the layers it places (`game::layers::place_ranked`), nearest the shared plane first: the
 /// cushions (the table's `Seat` class); the ground's thin build-up (floor, courses, beds, water), so it steps least,
-/// with the invisible Seats after the cushions and stone benches they lie flush in; then the columns, the corridor and
-/// the fittings; and the planting (`garden_fit`'s layers for the same parts) last.
-pub const RANKING: [DetailLayer; 20] = [
+/// with the invisible Seats after the cushions and stone benches they lie flush in, and the beds' edging
+/// (`super::detail::edging`) before the beds, which step behind it; then the columns, the corridor and the fittings;
+/// and the planting (`garden_fit`'s layers for the same parts) last.
+pub const RANKING: [DetailLayer; 21] = [
     DetailLayer::Seat,
     DetailLayer::HallFloor,
     DetailLayer::HallCourse,
     DetailLayer::HallSeat,
+    DetailLayer::HallEdging,
     DetailLayer::HallBed,
     DetailLayer::HallWater,
     DetailLayer::HallColumn,
