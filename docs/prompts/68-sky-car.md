@@ -224,6 +224,10 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     rendered boards, with 0 DOM hits): "Accept". The boards are the HUD's spec.
 74. **Shared house parts the fix round changed** (the pending outline in ink, a new Panel button width, the compact key
     style removed, the touch TAP moved 16 px in): "Keep them".
+75. **Thrusters that grow from the body** (the Lens car in unions with mirrored doors,
+    https://claude.ai/artifact/92y1mZVrrMn1qcTk8uegyr): "Still not accepted. Why are the thrusters so small? There is an
+    entire cutoff and it's populated by a tiny little sphere. The thrusters should read as a continuation of the body
+    which extends outwards in a natural manner, rather than this abrupt change".
 
 ## Next
 
