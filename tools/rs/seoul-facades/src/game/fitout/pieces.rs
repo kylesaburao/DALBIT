@@ -68,7 +68,7 @@
 //! | post lantern | GL SS | `StreetKit.luau` `lantern` | 8 to 15 |
 //! | sconce | NL SL | `Fitout.luau` `sconce` | 2 |
 //! | uplight | NS SL | none (NS prices it at 3) | 2 to 3 |
-//! | raft with hangers (ceiling raft) | GL NL NS SL SS | `Raft.luau` `raft` | 70 (40 to 220) |
+//! | raft with hangers ([`raft`], built; ceiling raft) | GL NL NS SL SS | `Raft.luau` `raft` | 70 (40 to 220) |
 //! | downlight | GL NL NS SL SS | `Fitout.luau` `downlight` | 5 |
 //! | cove | GL NL NS | `Fitout.luau` `cove` | 3 |
 //! | ceiling service group | GL NL SL | `Fitout.luau` `ceilingService` | 2 each, 7 to 24 a group |
@@ -106,6 +106,7 @@ use crate::study::PieceTag;
 mod hanji_lantern;
 mod lights;
 mod lounge_chair;
+mod raft;
 mod seokdeung;
 mod sofa;
 mod table_lamp;
@@ -113,6 +114,7 @@ mod table_lamp;
 pub use hanji_lantern::{HanjiHang, HanjiLanternFinish, HanjiLanternValues, hanji_lantern};
 pub use lights::KitLight;
 pub use lounge_chair::{LoungeFinish, LoungeValues};
+pub use raft::{RaftFinish, RaftHeights, RaftValues, raft};
 pub use seokdeung::{SeokdeungFinish, SeokdeungValues, seokdeung};
 pub use sofa::sofa;
 pub use table_lamp::{TableLampFinish, TableLampValues, table_lamp};
@@ -207,6 +209,8 @@ pub struct PieceValues {
     pub table_lamp: TableLampValues,
     /// The hanji lantern's values.
     pub hanji_lantern: HanjiLanternValues,
+    /// The raft's values.
+    pub raft: RaftValues,
 }
 
 /// The lobby bench's values (`Kit.LiftHall`), studs.
@@ -251,6 +255,7 @@ impl PieceValues {
         let (seokdeung, print) = SeokdeungValues::read(kit, print)?;
         let (table_lamp, print) = TableLampValues::read(kit, print)?;
         let (hanji_lantern, print) = HanjiLanternValues::read(kit, print)?;
+        let (raft, print) = RaftValues::read(kit, print)?;
         let values = Self {
             seat_z: kit.number(&SEAT_Z)?,
             seat_pitch: kit.number(&SEAT_PITCH)?,
@@ -272,6 +277,7 @@ impl PieceValues {
             seokdeung,
             table_lamp,
             hanji_lantern,
+            raft,
         };
         Ok((values, print.finish()))
     }
