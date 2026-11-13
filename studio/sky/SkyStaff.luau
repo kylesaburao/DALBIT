@@ -10,9 +10,9 @@
 --       client's sky panel. Yields while the group service answers; nil when it couldn't. Each joining player (and
 --       those already in) is checked at start, again every Staff.retry seconds while the service fails, while they
 --       stay and running() holds.
---     staff.teleport(key, player): to the target's landing, Kit.Lifts.Floors[key].teleport (that floor's lift lobby
---       floor just outside the west bank's doors), the Kit.Lifts.ExtraTeleports entry's teleport or extra's by its key, facing
---       Kit.Lifts.Teleport.toward. A key with no landing warns and is refused. Refused (nothing fired) while the player's
+--     staff.teleport(key, player): to the target's landing, a Moonlight floor's FloorLanding.teleport (that floor's lift
+--       lobby floor just outside the west bank's doors, facing Kit.Lifts.Teleport.toward through the floor's frame), the
+--       Kit.Lifts.ExtraTeleports entry's teleport or extra's by its key (on the site, facing Teleport.toward). A key with no landing warns and is refused. Refused (nothing fired) while the player's
 --       Kit.Lifts.PlayerAttribute (LiftCar) is set, while their Humanoid is seated (SeatPart), without a living
 --       character, or while their last teleport is still under way. Otherwise it fires `remote` back at the player
 --       with (Fade, Out) and their SkyPanel fades the screen to black over Panel.TeleportFadeOut; it waits that long,
@@ -34,6 +34,8 @@ local SkyTeleports = require("./SkyTeleports")
 
 -- Kit as passed in, typed from its fixed place (a type only; Sky requires it)
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
+-- a lift floor's landing through its frame (Kit's sibling)
+local FloorLanding = require(ServerStorage.DalbitBuild.FloorLanding)
 -- the part of GroupService:GetGroupInfoAsync's answer read here
 type GroupInfo = { Owner: { Id: number }? }
 
@@ -91,7 +93,8 @@ function SkyStaff.start(
 ): Staff
 	local A, L = Kit.Atmosphere, Kit.Lifts
 	local ownerId = readOwner()
-	local into: Vector3 = Kit.world(L.Teleport.toward, 0, 0) - Kit.world(0, 0, 0) -- the way a landed teleporter faces
+	-- the way a landed teleporter faces on the site (the extra targets'); a Moonlight floor's is its frame's (intos)
+	local into: Vector3 = Kit.world(L.Teleport.toward, 0, 0) - Kit.world(0, 0, 0)
 	-- each player's answer from the group service (true or false), kept for the session; none until it answers
 	local member: { [Player]: boolean } = {}
 	-- the players whose teleport is under way (from the fade out to the fade in)
@@ -165,9 +168,9 @@ function SkyStaff.start(
 	end
 
 	-- each target's landing by key: Moonlight's floors, the extra targets Kit placed and the Seoul plan's (extra)
-	local spots: { [string]: Vector3 } = {}
-	for key, f in L.Floors do
-		spots[key] = f.teleport
+	local spots: { [string]: Vector3 }, intos: { [string]: Vector3 } = {}, {}
+	for key in L.Floors do
+		spots[key], intos[key] = FloorLanding.teleport(FloorLanding.of(Kit, key), L.Teleport)
 	end
 	for _, t in L.ExtraTeleports do
 		if t.teleport ~= nil then
@@ -206,7 +209,8 @@ function SkyStaff.start(
 		local character = player.Character
 		if humanoid ~= nil and root ~= nil and character ~= nil and player.Parent ~= nil then
 			-- the root stands HipHeight and half its height over the floor; the model pivots so the root lands there
-			local at = CFrame.lookAt(spot, spot + into) + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+			local way = intos[key] or into
+			local at = CFrame.lookAt(spot, spot + way) + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
 			character:PivotTo(at * root.CFrame:ToObjectSpace(character:GetPivot()))
 			root.AssemblyLinearVelocity = Vector3.zero
 		end
