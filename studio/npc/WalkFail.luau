@@ -25,30 +25,18 @@
 -- path's count and its plan point; none for a walk that found no path, whose bodies are counted round the goal), how
 -- many bodies (NpcSense.bodies: tagged NPCs and walkers, or a cfg's CrowdFolders, and players, the walker itself left
 -- out) stood within reach of that point, how it
--- walked (Formation), the floor its feet stood on (HouseRules.floorNear over cfg.WalkFail.Floors and Band; "none" off
--- every one), how many times it was tried again and whether it stepped out of a pocket. report takes points into plan
--- through cfg.WalkFail.Frame (the building frame, Kit.Building, by BuildingFrame, Kit's sibling, required at the first
--- report) and counts the bodies on the level (within AgentHeight) of the waypoint the walker headed for (of the goal
+-- walked (Formation), the floor its feet stood on (HouseRules.floorNear of its feet's world height over
+-- cfg.WalkFail.Levels, each floor's world height, and Band; "none" off every one), how many times it was tried again and
+-- whether it stepped out of a pocket. report takes points into plan through cfg.WalkFail.Frame (the building frame,
+-- Kit.Building, or the site's, Kit.Site, by BuildingFrame, Kit's sibling, required at the first report: FrameLazy) and
+-- counts the bodies on the level (within AgentHeight) of the waypoint the walker headed for (of the goal
 -- when it found no path), within cfg.WalkFail.Near of it.
 -- Mirror of studio/npc/WalkFail.luau in the project folder.
+local FrameLazy = require("./FrameLazy")
 local HouseRules = require("./HouseRules")
 local NpcBody = require("./NpcBody")
 
 local WalkFail = {}
-
--- the building frame's conversions (ServerStorage.DalbitBuild.BuildingFrame), required at the first report, so the
--- module loads offline; its type from that fixed place (never run)
-type BuildingFrameApi = typeof(require(game:GetService("ServerStorage").DalbitBuild.BuildingFrame))
-local buildingFrame: BuildingFrameApi? = nil
-local function frameApi(): BuildingFrameApi
-	local cached = buildingFrame
-	if cached ~= nil then
-		return cached
-	end
-	local api = require(game:GetService("ServerStorage").DalbitBuild.BuildingFrame) :: BuildingFrameApi
-	buildingFrame = api
-	return api
-end
 
 export type Point = { number }
 
@@ -158,7 +146,7 @@ function WalkFail.report(
 		return
 	end
 	local fail = o.fail
-	local BuildingFrame = frameApi()
+	local BuildingFrame = FrameLazy.get()
 	local function toPlan(v: Vector3): Point
 		local x, y = BuildingFrame.toPlate(wf.Frame, v)
 		return { x, y }
@@ -171,7 +159,6 @@ function WalkFail.report(
 		end
 	end
 	local at = npc.root.Position
-	local _, _, atZ = BuildingFrame.toPlate(wf.Frame, at)
 	warn(WalkFail.line({
 		name = npc.model.Name,
 		why = o.why,
@@ -183,7 +170,7 @@ function WalkFail.report(
 		bodies = WalkFail.near(level, toPlan(around), wf.Near),
 		reach = wf.Near,
 		formation = fail.formation,
-		floor = HouseRules.floorNear(atZ - NpcBody.rootHeight(npc), wf.Floors, wf.Band),
+		floor = HouseRules.floorNear(at.Y - NpcBody.rootHeight(npc), wf.Levels, wf.Band),
 		retries = o.retries,
 		stepOut = o.stepOut,
 	}))

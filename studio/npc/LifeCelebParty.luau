@@ -63,6 +63,7 @@ local FLOORS = Kit.Lifts.Floors
 local Want, What, State, Event = N.Want, N.What, N.State, N.Event
 local hold, rootHeight, animate, setAction = NpcBody.hold, NpcBody.rootHeight, NpcBody.animate, NpcBody.setAction
 local planOf, planVector, floorPoint = LifeGeo.planOf, LifeGeo.planVector, LifeGeo.floorPoint
+local world, floorWorld = LifeGeo.world, LifeGeo.floorWorld
 local SNAP_ABOVE = LifeGeo.SNAP_ABOVE
 local celeb = LifeLinks.celeb
 local djAt = LifePlaces.djAt
@@ -189,7 +190,7 @@ function Visit.followWant(r: Member, want: WantRecord): boolean
 		local x, y, z = planOf(feet)
 		local lookX, lookY = planVector(root.CFrame.LookVector)
 		local pt = cm.follow(visit, want.slot, { x, y }, { lookX, lookY })
-		npc.humanoid:MoveTo(Kit.world(pt[1], pt[2], z))
+		npc.humanoid:MoveTo(world(pt[1], pt[2], z))
 		animate(npc)
 		task.wait(C.Tick)
 	end
@@ -238,7 +239,7 @@ function Visit.guardStep(m: Member, w: WantRecord): boolean
 			local x, y = planOf(r.Position)
 			local at = cm.sidestep({ px, py }, { sx, sy }, { x, y })
 			if at then
-				npc.humanoid:MoveTo(Kit.world(at[1], at[2], pz))
+				npc.humanoid:MoveTo(world(at[1], at[2], pz))
 				overlay(npc, SIDESTEP.anim)
 				m.stepBack, m.nextStep = now + SIDESTEP.hold, now + SIDESTEP.gap
 				return true
@@ -324,8 +325,7 @@ function Visit.standsAt(p: Party, group: any, venue: string?): { [number]: WantR
 		local x, y = planOf(seat.Position)
 		table.insert(pts, { x, y })
 	end
-	local _, _, z = planOf(group.centre)
-	local floor = HouseRules.floorAt(z, FLOORS)
+	local floor = LifeGeo.floorAt(group.centre)
 	local placed = {}
 	for k, st in cm.stands(p.visit, pts) do
 		local vm = p.visit.members[k]
@@ -360,7 +360,7 @@ function Visit.standsAt(p: Party, group: any, venue: string?): { [number]: WantR
 			points = { st.at },
 			reach = C.SpotReach,
 			reset = true,
-			face = Kit.world(st.face[1], st.face[2], FLOORS[floor].z),
+			face = floorWorld(st.face[1], st.face[2], floor),
 			to = venue,
 			stand = true,
 			what = What.Post,
@@ -494,7 +494,7 @@ function Visit.away(p: Party, starId: any, spot: any, floor: string, holds: { an
 			kind = Want.Walk,
 			points = { floorPoint(s.at, floor) },
 			reach = C.SpotReach,
-			face = s.face and Kit.world(s.face[1], s.face[2], F.z),
+			face = s.face and floorWorld(s.face[1], s.face[2], floor),
 			to = venue,
 			stand = stand,
 			epoch = p.epoch,
@@ -742,7 +742,7 @@ function Visit.stepBack(p: Party, back: number, stay: number): number
 			local x, y, z = planOf(home)
 			local to = cm.backOff({ x, y }, { fx, fy }, back)
 			if to ~= nil then
-				npc.humanoid:MoveTo(Kit.world(to[1], to[2], z))
+				npc.humanoid:MoveTo(world(to[1], to[2], z))
 				stepped += 1
 				task.delay(stay, function()
 					if npc.model.Parent ~= nil then

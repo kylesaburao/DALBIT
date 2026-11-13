@@ -266,7 +266,7 @@ local function stepMember(state: State, player: Player, room: string, now: numbe
 	if root == nil or feet == nil then
 		return
 	end
-	local low, high = Kit.world(0, 0, T.Floors[1]).Y, Kit.world(0, 0, T.Floors[2]).Y
+	local low, high = Kit.Building.y0 + T.Floors[1], Kit.Building.y0 + T.Floors[2] -- world heights on the frame
 	if not TrailRules.onFloors(feet.Y, low, high, T.FloorSlack) then
 		hide(state, player, view)
 	elseif not view.busy and TrailRules.redraw(view.trail, point(feet), now, CFG) then

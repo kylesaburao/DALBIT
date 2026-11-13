@@ -1,4 +1,5 @@
--- Offline tests for brief 24 items 3, 4, 5 and 7: NpcManners (keep right, the wall buffer, avoidance, crowd mode),
+-- Offline tests for brief 24 items 3, 4, 5 and 7: NpcManners (keep right, the wall buffer, avoidance, crowd mode and
+-- its zones, world boxes and plate boxes on the building frame),
 -- NpcFormation (a walking party's slots), NpcParty's pace (the members' own speeds), NpcWalk's pure walking rules (the sight-gated lookahead, progress, the
 -- room gate for a steered target) and its counts (WalkStats). Run from the repo root:
 --     luau studio/npc/tests/steer.luau
@@ -6,6 +7,7 @@
 -- are the tests' own (not Kit's), and every expected value is worked by hand, so the expectations don't move when Kit
 -- is tuned.
 local NpcManners = require("../NpcManners")
+local BuildingFrame = require("../../build/BuildingFrame")
 local NpcFormation = require("../NpcFormation")
 local NpcWalk = require("../NpcWalk")
 local WalkStats = require("../WalkStats")
@@ -146,8 +148,11 @@ test("avoid: head-on pair each sidestep right by half a pass, left shoulder to l
 	eq(a.kind, "sidestep", "A's kind")
 	eq(a.oncoming, true, "A sees B coming")
 	-- B at (0, -5) heading south (world +Z): its right is world -X; A is 5 ahead of it
-	local b = NpcManners.avoid({ x = 0, z = -5, dx = 0, dz = 1, speed = 8, carry = false },
-		{ { x = 0, z = 0, vx = 0, vz = -8 } }, M)
+	local b = NpcManners.avoid(
+		{ x = 0, z = -5, dx = 0, dz = 1, speed = 8, carry = false },
+		{ { x = 0, z = 0, vx = 0, vz = -8 } },
+		M
+	)
 	near(b.side, 1.5, "B steps its right (world -X)")
 	-- A ends at x +1.5, B at x -1.5: 3 apart (Pass), B on A's left (west)
 	local rx = NpcManners.right(0, 1)
@@ -234,13 +239,50 @@ test("crowd mode: no keep-right, no wide buffer; avoidance only keeps bodies apa
 	near(a.slow, 1, "no yield in a crowd")
 end)
 
-test("inZone: a point in a crowd zone's box names it; outside, nil", function()
-	local zones = { { name = "Eclipse", min = { X = 0, Y = -2, Z = -10 }, max = { X = 10, Y = 16, Z = 0 } } }
-	eq(NpcManners.inZone(zones, 5, 0, -5), "Eclipse", "inside")
-	eq(NpcManners.inZone(zones, 11, 0, -5), nil, "east of it")
-	eq(NpcManners.inZone(zones, 5, 20, -5), nil, "above it")
-	eq(NpcManners.inZone({}, 5, 0, -5), nil, "no zones")
+test("inZone: a point in a crowd zone's world box names it; outside, nil", function()
+	local zones = { { name = "Street", min = { X = 0, Y = -2, Z = -10 }, max = { X = 10, Y = 16, Z = 0 } } }
+	local function at(x: number, y: number, z: number)
+		return NpcManners.inZone(zones, { X = x, Y = y, Z = z }, { X = 1e9, Y = 1e9, Z = 1e9 })
+	end
+	eq(at(5, 0, -5), "Street", "inside")
+	eq(at(11, 0, -5), nil, "east of it")
+	eq(at(5, 20, -5), nil, "above it")
+	eq(NpcManners.inZone({}, { X = 5, Y = 0, Z = -5 }, { X = 5, Y = 0, Z = -5 }), nil, "no zones")
 end)
+
+-- a plate box (plan x 0..10, y 0..10, z -2..16) on the building frame: a world point is taken into the plate
+-- (BuildingFrame.worldToPlate) and tested there, so the box turns and rises with the frame
+test(
+	"inZone: a building zone's plate box holds a point by its plate terms, at the identity and a turned frame",
+	function()
+		local zones =
+			{ { name = "Eclipse", building = true, min = { X = 0, Y = 0, Z = -2 }, max = { X = 10, Y = 10, Z = 16 } } }
+		local IDENTITY = { plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = 0 }
+		local TURNED = { plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 }
+		local function zoneAt(frame, x: number, y: number, z: number): string?
+			local wx, wy, wz = BuildingFrame.plateToWorld(frame, x, y, z)
+			local px, py, pz = BuildingFrame.worldToPlate(frame, wx, wy, wz)
+			return NpcManners.inZone(zones, { X = wx, Y = wy, Z = wz }, { X = px, Y = py, Z = pz })
+		end
+		for _, frame in { IDENTITY, TURNED } do
+			eq(zoneAt(frame, 5, 5, 0), "Eclipse", "inside")
+			eq(zoneAt(frame, 9.9, 0.1, 15.9), "Eclipse", "inside, near a corner")
+			eq(zoneAt(frame, 11, 5, 0), nil, "east of it")
+			eq(zoneAt(frame, 5, -1, 0), nil, "south of it")
+			eq(zoneAt(frame, 5, 5, 17), nil, "above it")
+		end
+		-- at the identity the plate point is the world point's (x, -z) and its height: the world box Kit.world gave
+		local wx, wy, wz = BuildingFrame.plateToWorld(IDENTITY, 5, 5, 0)
+		eq(wx == 5 and wy == 0 and wz == -5, true, "the identity's world point")
+		-- the turned frame's world point of the plate's (5, 5) lies outside the plate box's own numbers
+		local tx, _, tz = BuildingFrame.plateToWorld(TURNED, 5, 5, 0)
+		eq(
+			NpcManners.inZone(zones, { X = tx, Y = 12, Z = tz }, { X = tx, Y = 12, Z = tz }),
+			nil,
+			"world numbers miss it"
+		)
+	end
+)
 
 -- ---------------------------------------------------------------- NpcFormation
 local F = {
@@ -456,8 +498,11 @@ end)
 -- well (no floor) south of y 92. World: X = plan x, Z = -plan y, the floor at Y 20
 local FLOOR_Y = 20
 local SOLIDS = {
-	{ 77, 94, 79, 96 }, { 81, 94, 83, 96 }, { 85, 94, 87, 96 },
-	{ 60, 92, 88.6, 92.6 }, { 88, 52, 88.6, 92.6 },
+	{ 77, 94, 79, 96 },
+	{ 81, 94, 83, 96 },
+	{ 85, 94, 87, 96 },
+	{ 60, 92, 88.6, 92.6 },
+	{ 88, 52, 88.6, 92.6 },
 }
 local TABLE = { 60, 100, 64, 104 } -- a table top 3 over the floor
 -- a steered target's room with manners (a body 2 wide and a quarter stud each side) and without (the path agent's 4)
@@ -491,14 +536,17 @@ local function fits(x, py, cfg)
 	return NpcWalk.fitsWith({ X = x, Y = FLOOR_Y, Z = -py }, FLOOR_Y, cfg or STEER, floorAt, roomAt)
 end
 
-test("fits: a step into a 2.0 gap between plinths, the strip behind them or the pocket by plinth 3 is refused", function()
-	eq(fits(80, 95), false, "the gap 79-81")
-	eq(fits(84, 95), false, "the gap 83-85")
-	eq(fits(82, 93.3), false, "the 1.4 strip to the shoe")
-	-- where the run's three stood still: 0.6 to 1 off plinth 3's east face, by the balustrade's corner
-	eq(fits(88, 94.5), false, "east of plinth 3")
-	eq(fits(89.5, 94.5), true, "1.25 east of plinth 3's face, clear of the shoe: open floor")
-end)
+test(
+	"fits: a step into a 2.0 gap between plinths, the strip behind them or the pocket by plinth 3 is refused",
+	function()
+		eq(fits(80, 95), false, "the gap 79-81")
+		eq(fits(84, 95), false, "the gap 83-85")
+		eq(fits(82, 93.3), false, "the 1.4 strip to the shoe")
+		-- where the run's three stood still: 0.6 to 1 off plinth 3's east face, by the balustrade's corner
+		eq(fits(88, 94.5), false, "east of plinth 3")
+		eq(fits(89.5, 94.5), true, "1.25 east of plinth 3's face, clear of the shoe: open floor")
+	end
+)
 
 test("fits: with manners a body's Room (2.5), not the path agent's 4: 1.3 off the plinths' face is taken", function()
 	-- the plinths' north face y 96: a 2.5 box from 97.3 clears it by 0.05; the agent's 4 needs 98.1
@@ -532,13 +580,16 @@ test("pocket: a path through the strip behind the plinths needs a wider plan; on
 	eq(NpcWalk.pocket(short, short[1].Position, short[#short].Position, STEER, fitsAt), false, "from the pocket")
 end)
 
-test("progressLegacy: the rule before brief 24: a new waypoint counts, as does ProgressMin closer to this one", function()
-	local st = {}
-	eq(NpcWalk.progressLegacy(st, 2, 8, WALK), false, "the first update sets the baseline")
-	eq(NpcWalk.progressLegacy(st, 3, 8, WALK), true, "a new waypoint")
-	eq(NpcWalk.progressLegacy(st, 3, 7.5, WALK), false, "half a stud")
-	eq(NpcWalk.progressLegacy(st, 3, 6.9, WALK), true, "1.1 closer")
-end)
+test(
+	"progressLegacy: the rule before brief 24: a new waypoint counts, as does ProgressMin closer to this one",
+	function()
+		local st = {}
+		eq(NpcWalk.progressLegacy(st, 2, 8, WALK), false, "the first update sets the baseline")
+		eq(NpcWalk.progressLegacy(st, 3, 8, WALK), true, "a new waypoint")
+		eq(NpcWalk.progressLegacy(st, 3, 7.5, WALK), false, "half a stud")
+		eq(NpcWalk.progressLegacy(st, 3, 6.9, WALK), true, "1.1 closer")
+	end
+)
 
 -- ---------------------------------------------------------------- NpcParty: the party's pace
 -- a body whose Humanoid reads live (a walk's slow-down still set), its own speed cfg (and set, when own is given)

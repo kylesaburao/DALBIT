@@ -19,7 +19,8 @@
 --                                  -- booth's own hold
 --   VipBooth.maySit(held, vip, staff) -- whether a player may sit on a seat of a booth: not held, or a VIP holder or staff
 --   VipBooth.reserved(held, vip, staff) -- whether a seat's prompt reads Reserved for the player (the same test, inverted)
---   VipBooth.inBox(point, min, max) -- whether a world point { X, Y, Z } is within the box (inclusive)
+--   VipBooth.inBox(point, min, max) -- whether a point { X, Y, Z } is within the box (inclusive), both in one space:
+--                                  -- the server's club box is a plate box (Kit.clubPlate), the point in plate terms
 -- ModuleScript at ReplicatedStorage.DalbitNpcs.VipBooth. Mirror of studio/npc/client/VipBooth.luau in the project folder.
 
 export type Seat = { occupied: boolean, disabled: boolean, owner: any?, ours: boolean }

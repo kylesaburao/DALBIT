@@ -1,0 +1,26 @@
+--!strict
+-- The building frame's conversions (ServerStorage.DalbitBuild.BuildingFrame, Kit's sibling) for the walking modules that
+-- load offline (WalkFail, NpcSense): required at the first call, never at load, so their offline tests need no
+-- DataModel. Owns one cache: the module once required.
+--
+--   FrameLazy.get() -> BuildingFrame   -- the module (required on the first call)
+-- ModuleScript at ServerScriptService.DalbitNpcs.FrameLazy. Mirror of studio/npc/FrameLazy.luau in the project folder.
+
+-- its type from its fixed place (never run)
+export type BuildingFrameApi = typeof(require(game:GetService("ServerStorage").DalbitBuild.BuildingFrame))
+
+local FrameLazy = {}
+
+local cached: BuildingFrameApi? = nil
+
+function FrameLazy.get(): BuildingFrameApi
+	local api = cached
+	if api ~= nil then
+		return api
+	end
+	local loaded = require(game:GetService("ServerStorage").DalbitBuild.BuildingFrame) :: BuildingFrameApi
+	cached = loaded
+	return loaded
+end
+
+return table.freeze(FrameLazy)

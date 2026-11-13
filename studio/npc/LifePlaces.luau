@@ -38,10 +38,12 @@
 --   LifePlaces.foodFloor(g) -- the floor a seat group's food rides the service lift to (nil on the main floor)
 --   LifePlaces.STAND, landing(floor), liftLoad() -- where a server stands at the service lift's door on a floor
 --                         -- (ServiceLift.stand, else the floor's pickup, else its lift lobby's teleport spot; S.landings)
---   LifePlaces.coreMin, coreMax -- the main lift core (the lobby and its door passage), where a player stepping out onto
---                         -- the hall gets a greeting
--- Kit values: Kit.Npc (AisleGap, CounterGap, GreetGap, StandRoom, AgentRadius, StreetFloor, Waiting), Kit.Celeb
--- (ClubStands, LobbyFloor, PhotoPost), Kit.Bars.Places, Kit.Lifts (Floors, MAIN, LOWER, Service.Floors).
+--   LifePlaces.coreMin, coreMax -- the main lift core (the lobby and its door passage) as a plate box (LifeGeo.box and
+--                         -- within), where a player stepping out onto the hall gets a greeting
+-- The places' world points stand on the Building through the building frame (LifeGeo.world), a floor's by its own
+-- (LifeGeo.floorWorld).
+-- Kit values: Kit.Npc (AisleGap, CounterGap, GreetGap, StandRoom, AgentRadius, StreetFloor, Waiting, FloorLevels),
+-- Kit.Celeb (ClubStands, LobbyFloor, PhotoPost), Kit.Bars.Places, Kit.Lifts (Floors, MAIN, LOWER, Service.Floors).
 -- Mirror of studio/npc/LifePlaces.luau in the project folder.
 local DalbitNpcs = script.Parent
 local D = require(DalbitNpcs.LifeDeps) :: any
@@ -55,7 +57,7 @@ local Kit, Plan, Circulation, ClubSpots, HouseRules, NpcWalk, Lifts =
 	D.Kit, D.Plan, D.Circulation, D.ClubSpots, D.HouseRules, D.NpcWalk, D.Lifts
 local C, CELEB = Kit.Npc, Kit.Celeb
 local FLOORS, MAIN, LOWER = Kit.Lifts.Floors, Kit.Lifts.MAIN, Kit.Lifts.LOWER
-local planOf, box, floorPoint = LifeGeo.planOf, LifeGeo.box, LifeGeo.floorPoint
+local box, floorPoint, floorWorld, world = LifeGeo.box, LifeGeo.floorPoint, LifeGeo.floorWorld, LifeGeo.world
 
 -- a party (Machine's record) and a guest: loose records many Life modules add fields to
 type Party = any
@@ -71,7 +73,7 @@ local LifePlaces = {}
 
 -- the club: its pit spots (shared with ClubLife), the DJ console the dancers face, and where a leaving party regroups:
 -- inside the club's flush door, half an aisle into the vestibule (HouseRules.regroupSpot)
-local spots = ClubSpots.spots(Plan, Kit.world, C)
+local spots = ClubSpots.spots(Plan, world, C)
 -- the dancing spot sets, each { spots, key (a spot's key in Claims) }: the pit's, and the VIP floor's (ClubSpots.vipSpots,
 -- the dance inlay's tile centres, shared with ClubLife's VIP dancers) for a VIP party (the club event's, a visit's);
 -- and the VIP ledge's standing places beside the inlay for a visit's party (Kit.Celeb.ClubStands, LifeCelebParty.clubSeek)
@@ -83,13 +85,13 @@ local PIT: SpotSet = {
 	end,
 }
 local VIP: SpotSet = {
-	spots = ClubSpots.vipSpots(Plan, Kit.world),
+	spots = ClubSpots.vipSpots(Plan, world),
 	key = function(i)
 		return ClubSpots.vipKey(CLUB_VENUE, i)
 	end,
 }
 local STANDS: SpotSet = {
-	spots = ClubSpots.vipSpots(Plan, Kit.world, CELEB.ClubStands.at),
+	spots = ClubSpots.vipSpots(Plan, world, CELEB.ClubStands.at),
 	key = function(i)
 		return CELEB.ClubStands.key .. i
 	end,
@@ -99,7 +101,7 @@ local function spotSet(p: Party, r: Member?): SpotSet
 	return if r and r.spotSet then r.spotSet elseif p.vip then VIP else PIT
 end
 local dj = Plan.DJ_CLUB
-local djAt = Kit.world((dj[1] + dj[3]) / 2, (dj[2] + dj[4]) / 2, Plan.Z_LOWER)
+local djAt = world((dj[1] + dj[3]) / 2, (dj[2] + dj[4]) / 2, Plan.Z_LOWER)
 local regroupAt, regroupDir = HouseRules.regroupSpot(Plan, C.AisleGap)
 -- where leaving parties wait in each floor's lift hall: spots per lift door (door i is car i's) from the hall's built
 -- geometry (HouseRules.liftHall, the pieces Circulation.lobbyPieces lays out; HouseRules.lobbySpots, Kit.Npc.Waiting)
@@ -116,14 +118,15 @@ local function assignedCar(floor: string, dir: number): string?
 	return if assigned then assigned(floor, dir) else nil
 end
 -- the way a leaving party's call goes from floor (Lifts.depart's): toward the street where there is one, else down,
--- or up from the lowest floor
+-- or up from the lowest floor (by the floors' world heights, Kit.Npc.FloorLevels)
+local LEVELS = C.FloorLevels
 local function leaveDir(floor: string): number
 	local to = C.StreetFloor
-	if to and FLOORS[to] and to ~= floor then
-		return if FLOORS[to].z > FLOORS[floor].z then 1 else -1
+	if to and LEVELS[to] and to ~= floor then
+		return if LEVELS[to].z > LEVELS[floor].z then 1 else -1
 	end
-	for _, f in FLOORS do
-		if f.z < FLOORS[floor].z then
+	for _, f in LEVELS do
+		if f.z < LEVELS[floor].z then
 			return -1
 		end
 	end
@@ -272,7 +275,7 @@ local function place(spec: PostSpec, k: number, n: number, taken: { { number } }
 		table.insert(taken, p.at)
 	end
 	local toward = spec.toward or p.toward
-	return { at = at, face = Kit.world(toward[1], toward[2], FLOORS[spec.floor].z), plan = p.at }
+	return { at = at, face = floorWorld(toward[1], toward[2], spec.floor), plan = p.at }
 end
 
 -- a visit's fans and photographer (49): their floor, the venue whose guests come up there (their itinerary), the
@@ -291,7 +294,7 @@ do
 		end
 	end
 end
-local greetFace = Kit.world(greetAt[1], greetAt[2], FLOORS[lobbyFloor].z)
+local greetFace = floorWorld(greetAt[1], greetAt[2], lobbyFloor)
 
 -- the places found on the floor at start (after LifeSetup.init): the host's post, a visit photographer's
 function LifePlaces.init()
@@ -305,16 +308,18 @@ function LifePlaces.init()
 	}, 1, 1, nil, N.Post.Photo)
 end
 
--- the service lift's floors (Kit.Lifts.Service.Floors) that Kit.Lifts.Floors knows, by key
+-- the service lift's floors (Kit.Lifts.Service.Floors) that Kit.Lifts.Floors knows, by key, and their world heights
+-- (Kit.Npc.FloorLevels)
 local SERVICE: { [string]: any } = {}
+local SERVICE_LEVELS: { [string]: { z: number } } = {}
 for _, key in Kit.Lifts.Service.Floors do
 	SERVICE[key] = FLOORS[key]
+	SERVICE_LEVELS[key] = C.FloorLevels[key]
 end
 -- the floor a seat group's food rides the service lift to, the service floor nearest its height (Kitchen's floor: nil
 -- on the main floor, the kitchen's)
 local function foodFloor(g: any): string?
-	local _, _, z = planOf(g.centre)
-	local key = HouseRules.floorAt(z, SERVICE)
+	local key = LifeGeo.floorAt(g.centre, SERVICE_LEVELS)
 	return if key ~= MAIN then key else nil
 end
 
@@ -341,7 +346,8 @@ local function liftLoad(): any
 	return landing(MAIN)
 end
 
--- the main lift core (the lobby and its door passage), where a player who steps out onto the hall gets a greeting
+-- the main lift core (the lobby and its door passage), where a player who steps out onto the hall gets a greeting: a
+-- plate box (LifeGeo.within)
 local coreMin, coreMax =
 	box(Plan.CORE[1], Plan.CORE[2], FLOORS[MAIN].z, Plan.CORE[3], Plan.CORE[4], FLOORS[MAIN].z + Plan.LOBBY_H)
 

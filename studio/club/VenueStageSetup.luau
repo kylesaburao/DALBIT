@@ -95,7 +95,7 @@ function VenueStageSetup.stageOf(owner: Script, entry: Entry, warner: Warner): S
 	local cfg = table.clone(C)
 	cfg.FloorExclude = { folder }
 	cfg.CrowdFolders = { folder } -- the bodies a failed walk's line counts (NpcSense.bodies)
-	cfg.WalkFail = Kit.Npc.WalkFail
+	cfg.WalkFail = Kit.Npc.WalkFailSite -- the stadium is on the site: its walk-failure line's points in Kit.world's terms
 	local function alive(): boolean
 		return owner.Parent ~= nil
 	end

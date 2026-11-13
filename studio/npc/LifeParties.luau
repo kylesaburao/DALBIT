@@ -48,7 +48,6 @@ local LifeWalk = require(DalbitNpcs.LifeWalk) :: any
 local Machine, Service, Staff, Claims, NpcBody, NpcWalk, HouseLooks, HouseRules, Clubbers, Kitchen =
 	D.Machine, D.Service, D.Staff, D.Claims, D.NpcBody, D.NpcWalk, D.HouseLooks, D.HouseRules, D.Clubbers, D.Kitchen
 local C = D.Kit.Npc
-local FLOORS = D.Kit.Lifts.Floors
 local Want, State = N.Want, N.State
 local setAction = NpcBody.setAction
 local planOf, floorPoint = LifeGeo.planOf, LifeGeo.floorPoint
@@ -338,8 +337,7 @@ end
 
 -- whether an entered guest's body is off every floor (further than FloorBand from each: fallen out of the house)
 local function offFloors(m: Member): boolean
-	local _, _, z = planOf(m.npc.root.Position)
-	return HouseRules.floorNear(z, FLOORS, C.FloorBand) == nil
+	return LifeGeo.floorNear(m.npc.root.Position, C.FloorBand) == nil
 end
 
 -- guests whose build failed (m.failed, the reason), whose body is gone or lost (lose), or off every floor, leave the
@@ -452,8 +450,7 @@ end
 local function floorOf(p: Party): string
 	for _, m in p.members do
 		if m.npc and m.npc.model.Parent and not m.lost then
-			local _, _, z = planOf(m.npc.root.Position)
-			local key = HouseRules.floorNear(z, FLOORS, C.FloorBand)
+			local key = LifeGeo.floorNear(m.npc.root.Position, C.FloorBand)
 			if key then
 				return key
 			end
