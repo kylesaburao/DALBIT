@@ -192,16 +192,22 @@ local function roomAt(p: P, room: number): boolean
 	return true
 end
 
--- LifeCelebParty's guardFloor over a clear check: the stand where it is clear for a body, else StandSearch's nearest
--- with the path agent's room, else with a body's
+-- clearStand's sight check (NpcWalk.sees from the table's nearest seat): the room's south wall runs the room's whole
+-- width, so a point south of its north face is out of sight of every seat
+local function seen(p: P): boolean
+	return p[2] >= SOUTH_WALL[4]
+end
+
+-- LifeCelebParty's guardFloor over clearStand's floor and room check (isClear) and its sight check: the stand where
+-- it is clear for a body, else StandSearch's nearest with the path agent's room, else with a body's
 local function guardFloor(at: P, face: P, isClear: (P, number) -> boolean): P?
-	if isClear(at, C.StandRoom) then
+	if isClear(at, C.StandRoom) and seen(at) then
 		return at
 	end
 	local out = { face[1] - at[1], face[2] - at[2] }
 	for _, room in { 2 * C.AgentRadius, C.StandRoom } do
 		local p = StandSearch.find(at, out, C.StandRoom, Kit.Celeb.StandSteps, function(q: P): boolean
-			return isClear(q, room)
+			return isClear(q, room) and seen(q)
 		end)
 		if p ~= nil then
 			return p
@@ -243,7 +249,11 @@ test("a bodyguard's stand moved off a table's end lands on the floor, never on t
 	assert(after ~= nil, "after: a stand was found")
 	eq(inside(after, TOP), false, "after: off the table's top")
 	eq(floorUnder(after), 0, "after: on the floor")
-	eq(roomAt(after, C.StandRoom), true, "after: a body's room")
+	-- by hand: out (south) meets the room's wall and across meets the top, so the nearest with the path agent's room is
+	-- four across (west) and one back: (12, 170.5), past the south west chair's back (x 14.7) by more than its half
+	near(after[1], TX - 4 * C.StandRoom, "after: x")
+	near(after[2], st.at[2] + C.StandRoom, "after: y")
+	eq(roomAt(after, 2 * C.AgentRadius), true, "after: the path agent's room")
 end)
 
 test("StandSearch.onLevel: within the step of the diners' level either way", function()
