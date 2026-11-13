@@ -280,7 +280,7 @@ seoul-facades. The kinds are read for their parts and sizes only; no row depends
 |---|---|---|---|---|---|
 | `pine` | A pine trunk of 3 lengths and 4 pads of 4 (lean: 2 pads) | 22 to 28 | 17 | 323 | 187 |
 | `zelkova` | `planting::tree` (8) with garden_fit's limbs, lobes, soil ring and understorey | 24 to 29 | 3 | 48 | 24 |
-| `maple` | A maple clump of 4 on a trunk, with soil ring and shrub | 12 to 16 | 17 | 136 | 85 |
+| `maple` | A trunk with a crown of 3 on it and a side crown of 4 | 12 to 16 | 17 | 136 | 85 |
 | `lowmaple` | As the maple, under the lower floor's level | 7 to 9.5 | 7 | 56 | 35 |
 | `bamboo` | 3 culms, each with a crown of 3 and 2 node rings | 18 to 26 | 65 | 1,170 | 780 |
 | `azalea` | An azalea of 3 discs | 1.6 to 2.4 | 144 | 432 | 432 |
