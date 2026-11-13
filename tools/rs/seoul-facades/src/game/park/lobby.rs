@@ -13,8 +13,8 @@
 //! back wall; a lobby that doesn't fit the shell's inside is an error.
 //!
 //! The house lobby itself ([`layout`], [`hall`], [`Frame`], [`Out`], [`Turn`]) and its core shell ([`Shell`]) are
-//! shared: the towers' ground level (G3) lays every other stop's `LiftLobby` with them, and walls its sky stops and its
-//! street hall's core with [`Shell::round`].
+//! shared: the towers' ground level (G3) lays every other stop's `LiftLobby` with them, walls its sky stop and its
+//! street halls' cores with [`Shell::round`], and GUST's house elevator hall with [`Shell::new`].
 
 pub mod hall;
 pub mod layout;
