@@ -59,9 +59,10 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      branch that touches a Kit file needs `prepared_freshness` (it hashes Kit's whole text), so it lands after the clear.
      `land.sh` prints which of the two applies and what it left out. A landing by hand stops on the rebase's exit code
      (`git rebase origin/main || exit`) before any check, so no check runs on a conflicted tree.
-  3a. **A Kit value change runs only its readers' suites** (the user, 2026-11-11, on a haze-colour change that pulled in
-     the Seoul suites: "That's idiotic you don't need a heavy compute test to change lighting"). `which_suites`
-     picks these by Kit section (the block a reader names); its `kit:` line says which rule applied.
+  3a. **A Kit value change or deletion runs only its readers' suites** (the user, 2026-11-11, on a haze-colour change
+     that pulled in the Seoul suites: "That's idiotic you don't need a heavy compute test to change lighting"; for a
+     deleted key, 2026-11-13: "Narrow the re-tests"). `which_suites` picks these by Kit section (the block a reader
+     names); a deletion adds its keys' namers and every reader Kit's names can't clear. Its `kit:` line names the rule.
      **A landing by hand pushes only when every step passed** (g2, 2026-11-11, after a push went out with its suites
      never run: the suite runner had moved and the chain checked only the rebase and the gate). Chain every step with
      `&&` (or `set -e`): rebase, `tools/rs/bin/run_suites --cache --only ...`, the gate, then `git push`; never `;` or a

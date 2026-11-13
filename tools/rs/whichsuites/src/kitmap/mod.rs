@@ -30,7 +30,8 @@
 //! Sections, for docs/BUILDER.md "Heavy runs" item 3a: [`sections`] places each changed line on its Kit paths
 //! ([`paths`]) and their sections (`Block.Key`, or a whole block), and derives the sections computed from them; a line
 //! it can't place is the change's `section_gap`. A hunk whose old side defines a key, section or local its new side
-//! doesn't deletes it (`deleted`).
+//! doesn't deletes it (`deleted`); the Kit paths its old side defines that the new text doesn't are `deleted_paths`.
+//! [`KitChange::section_blocks`] and [`KitChange::deleted_names`] are what a deletion's readers name.
 //!
 //! [`kit_change`] gives a side's [`KitChange`]; [`merge`] joins the old side's and the new side's, from
 //! [`KitChange::no_change`], and [`file_change`] does both and finds the deletions. [`palette_change`] spreads
@@ -83,6 +84,8 @@ pub struct KitChange {
     pub section_gap: Option<String>,
     /// The keys, sections and locals a hunk deletes.
     pub deleted: BTreeSet<String>,
+    /// The Kit paths a hunk deletes, dotted (`Updraft.CourtBlock`).
+    pub deleted_paths: BTreeSet<String>,
 }
 
 impl KitChange {
@@ -99,6 +102,7 @@ impl KitChange {
             derived_sections: BTreeSet::new(),
             section_gap: Some(NO_RANGES.to_owned()),
             deleted: BTreeSet::new(),
+            deleted_paths: BTreeSet::new(),
         }
     }
 
@@ -110,6 +114,31 @@ impl KitChange {
             section_gap: None,
             ..Self::every()
         }
+    }
+
+    /// The blocks of its touched and derived sections and of its deleted paths: a section's reader names its block.
+    pub fn section_blocks(&self) -> BTreeSet<String> {
+        let sections = self
+            .sections
+            .iter()
+            .chain(&self.derived_sections)
+            .chain(&self.deleted_paths);
+        sections
+            .filter_map(|s| s.split(sections::SECTION_DOT).next())
+            .filter(|block| !block.is_empty())
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// Whether a hunk deletes a key, section or local, or a Kit path.
+    pub fn deletes(&self) -> bool {
+        !self.deleted.is_empty() || !self.deleted_paths.is_empty()
+    }
+
+    /// Each deleted path's own name, its last.
+    pub fn deleted_names(&self) -> BTreeSet<String> {
+        let last = |path: &String| path.rsplit(sections::SECTION_DOT).next().map(str::to_owned);
+        self.deleted_paths.iter().filter_map(last).collect()
     }
 }
 
@@ -126,6 +155,7 @@ pub fn merge(a: &KitChange, b: &KitChange) -> KitChange {
         derived_sections: a.derived_sections.union(&b.derived_sections).cloned().collect(),
         section_gap: a.section_gap.clone().or_else(|| b.section_gap.clone()),
         deleted: a.deleted.union(&b.deleted).cloned().collect(),
+        deleted_paths: a.deleted_paths.union(&b.deleted_paths).cloned().collect(),
     }
 }
 
@@ -140,6 +170,7 @@ pub fn file_change(
 ) -> KitChange {
     let mut change = merge(&kit_change(p, old_text, old), &kit_change(p, new_text, new));
     change.deleted = deleted::deleted_keys(p, old_text, new_text, old, new);
+    change.deleted_paths = deleted::deleted_paths(p, old_text, new_text, old);
     change
 }
 
@@ -197,6 +228,7 @@ pub fn kit_change(p: &Patterns, text: &str, ranges: &[(usize, usize)]) -> KitCha
         derived_sections: placed.derived,
         section_gap: placed.gap,
         deleted: BTreeSet::new(),
+        deleted_paths: BTreeSet::new(),
     }
 }
 
@@ -220,5 +252,6 @@ pub fn palette_change(p: &Patterns, text: &str, swatches: &BTreeSet<String>) -> 
         derived_sections: BTreeSet::new(),
         section_gap: Some(PALETTE_GAP.to_owned()),
         deleted: BTreeSet::new(),
+        deleted_paths: BTreeSet::new(),
     }
 }
