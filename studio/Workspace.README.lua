@@ -5593,8 +5593,22 @@ Tower banks     Lift banks in other towers and below the street, declared
                 straight way to the doorway's middle clears both jambs
                 by the path agent's radius (Kit.Npc.AgentRadius; a
                 passenger door's first row stands deeper than Step); a
-                party coming in from the
-                street rides up from G and its car lands shut and stays
+                party's step through a doorway is a straight walk, never
+                a planned path (the navmesh's world-square voxels close a
+                5-wide lift door on a turned landing): ticket.stepOut(k)
+                and stepIn(k) give guest k's floor points through the
+                landing's frame, the doorway's middle on the cab's door
+                line, the front row's middle (Lifts.through) and the k-th
+                front point (Lifts.front). Life walks an arriving guest
+                out that way before any want (LifeWalk.carOut), a
+                boarding guest planned to its front point then straight
+                in (LifeWalk.stepInto), and the street walks a handed
+                guest's step out first (StreetGuests.stepOut); each leg
+                is its own straight walk, taken only when a body's box
+                passes it (NpcCast.stepClear), else the planned walk. Body boxes stand square to each lift floor
+                frame (Kit.Npc.StandFrames: the Building's, and the G
+                hall's over Kit.GroundHallRect). A party coming in from
+                the street rides up from G and its car lands shut and stays
                 shut (ticket.ready) while Life sets its guests in it,
                 idling; ticket.open then holds Kit.Lifts.SettleHold more
                 and opens, so no guest appears in an open car (b26-16; a
@@ -5628,9 +5642,11 @@ Tower banks     Lift banks in other towers and below the street, declared
                 Lifts.depart(floor, n, timeout, to, Service.Bank), floor
                 and to both service floors, a call on the service bank
                 toward to and the same ticket (holding, aboard, inDoor,
-                release, gone, close, landed, exits), its spots behind
-                the car's door at floor and its exits in front of the
-                door at to, each floor's own face (Lifts.serviceDoors).
+                release, gone, close, landed, exits, stepIn, stepOut), its
+                spots behind the car's door at floor and its exits in
+                front of the door at to, each floor's own face
+                (Lifts.serviceDoors); the server steps in and out
+                straight as the parties do (LifeWalkers.ride).
                 The trays ride the same car meanwhile; assignedCar never
                 answers for it.
 Gates           The offline tests (studio/lifts/tests/run.luau,

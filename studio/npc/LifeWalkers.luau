@@ -53,14 +53,31 @@ type WantRecord = any
 
 local LifeWalkers = {}
 
+-- a rider ticket's straight step for its one rider (stepIn or stepOut, k 1), its points snapped onto the floor; nil,
+-- warned, when it cannot be read
+local function liftStep(r: Walker, read: (number) -> { Vector3 }, way: string): { Vector3 }?
+	local ok, points = pcall(read, 1)
+	if not ok then
+		warn("Life: " .. tostring(r.name) .. "'s step " .. way .. " the service car: " .. tostring(points))
+		return nil
+	end
+	local out = {}
+	for i, at in points do
+		out[i] = snap(at)
+	end
+	return out
+end
+
 -- A Ride want (a ride-along server, Staff's Riding, and its way home): { from, to (Kit.Lifts floor keys), ticket (the
--- tray's Kitchen ticket id going up with a tray; nil going up for a bill and going home), landing (first the walk to the
--- landing on from: going up for a bill), home (going home: first the walk to the landing on from, last the walk to its
--- post) }. ride is the one riding step: a rider ticket on the service car (Lifts.depart with
--- Kit.Lifts.Service.Bank, one spot), the walk aboard, the tray let onto the car (Food.rideLoad; kitchenStep loads it
--- during the boarding hold), the doors closed, the ride, the step out at the exits. With no ticket (a floor not live, no
--- spot, a timeout, a boarding walk the hold ran out on) or no landing, the rider is set onto the landing on to and
--- the tray rides alone. True when r stands on to (going home: at its post)
+-- tray's Kitchen ticket id going up with a tray; nil going up for a bill and going home), landing (first the walk to
+-- the landing on from: going up for a bill), home (going home: first the walk to the landing on from, last the walk to
+-- its post) }. ride is the one riding step: a rider ticket on the service car (Lifts.depart with
+-- Kit.Lifts.Service.Bank, one spot), the walk aboard (in through the doorway straight: the ticket's stepIn,
+-- LifeWalk.stepInto), the tray let onto the car (Food.rideLoad; kitchenStep loads it during the boarding hold), the
+-- doors closed, the ride, the step out at the exits (straight: the ticket's stepOut, LifeWalk.step). Either step that
+-- cannot be walked straight is walked by its plan. With no ticket (a floor not live, no spot, a timeout, a
+-- boarding walk the hold ran out on) or no landing, the rider is set onto the landing on to and the tray rides alone.
+-- True when r stands on to (going home: at its post)
 local function ride(r: Walker, want: WantRecord): boolean
 	local from, to = want.from, want.to
 	local function keep()
@@ -97,10 +114,19 @@ local function ride(r: Walker, want: WantRecord): boolean
 		ticket = nil
 	end
 	if ticket then
-		local spot = ticket.spots[1]
-		go(r, snap(spot.Position), C.SpotReach, nil, function()
+		local spot = snap(ticket.spots[1].Position)
+		local function boarding()
 			return keep() and ticket.holding()
-		end)
+		end
+		-- in through the doorway straight (the ticket's stepIn), else by its plan
+		local stepped = nil
+		local into = liftStep(r, ticket.stepIn, "into")
+		if into ~= nil then
+			stepped = LifeWalk.stepInto(r, into, spot, C.SpotReach, boarding)
+		end
+		if stepped == nil then
+			go(r, spot, C.SpotReach, nil, boarding)
+		end
 		if ticket.aboard(r.npc.root.Position) then
 			-- aboard: the tray goes on during the hold, then the doors close on both
 			if want.ticket and S.toLoad[want.ticket] then
@@ -116,7 +142,12 @@ local function ride(r: Walker, want: WantRecord): boolean
 			local exit = rode and ticket.exits[1]
 			if exit then
 				local feet = snap(exit.Position)
-				go(r, feet, C.SpotReach, nil, ticket.exiting)
+				-- out through the doorway straight (the ticket's stepOut), else by its plan
+				local out = liftStep(r, ticket.stepOut, "out of")
+				local steppedOut = if out ~= nil then LifeWalk.step(r, out, C.SpotReach, ticket.exiting) else nil
+				if steppedOut ~= true then
+					go(r, feet, C.SpotReach, nil, ticket.exiting)
+				end
 				if ticket.aboard(r.npc.root.Position) then
 					setOnto(
 						r,
