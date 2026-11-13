@@ -28,11 +28,11 @@ pub const UPLIGHT_FACE: &str = "Top";
 /// The carriers' finish (`Kit.Palette.Invisible`).
 pub const CARRIER_FINISH: &str = "P:Invisible";
 /// A carrier's side: the crate's thinnest part.
-const CARRIER: f64 = MIN_THICKNESS;
+pub const CARRIER: f64 = MIN_THICKNESS;
 /// The lit pieces' material (html lines 1218 and 1219).
 const LAMP: Mat = Mat::Line;
 /// A carrier: no collision, no shadow.
-const CARRIER_FLAGS: RowFlags = RowFlags {
+pub const CARRIER_FLAGS: RowFlags = RowFlags {
     collide: false,
     seat: false,
     shadow: false,

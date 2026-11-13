@@ -5,7 +5,8 @@
 //! - [`stage1`]: the study's one random sequence, the lit-room textures, then each tower from its start seed;
 //! - [`floors`]: the ground level's lobby elements on the floors' model tree; [`lifts`]: the `Lifts` rows;
 //!   [`openings`]: the `LobbyOpenings` rows;
-//! - [`park`]: the park's house values from Kit;
+//! - [`park`]: the park's house values from Kit; [`park_runtime`]: the park's runtime hooks' values, behind
+//!   [`park_runtime::PARK_RUNTIME`]; [`park_hooks`]: those hooks laid on a tower's rows;
 //! - [`place`]: each tower's placed form (`seoul-towers`) and the study frame's placement from it;
 //! - [`tower`]: stage 2 and the game packages for one tower, by element;
 //! - [`band`]: each tower's interface band (G2), built every run;
@@ -24,6 +25,8 @@ pub mod floors;
 pub mod lifts;
 pub mod openings;
 pub mod park;
+pub mod park_hooks;
+pub mod park_runtime;
 pub mod place;
 pub mod stage1;
 pub mod tower;
@@ -60,6 +63,7 @@ use crate::study::{Prim, Tower};
 use entries::{
     CachedElement, IndexEntry, RunFact, TowerIndex, TowerKeyParts, element_fingerprint, index_item, tower_fingerprint,
 };
+use park_runtime::{PARK_RUNTIME, ParkRuntime};
 use tower::{Stage2, TowerGame, stage2};
 
 /// Kit's tower kit table, which holds the show switches.
@@ -163,6 +167,14 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
     } else {
         None
     };
+    // The park's runtime hooks (`park_runtime`): their values read only with them on.
+    let park_runtime = if PARK_RUNTIME {
+        let (values, runtime_fp) = ParkRuntime::read(&kit, inputs.repo)?;
+        kit_fp = kit_fp.fingerprint(&runtime_fp);
+        Some(values)
+    } else {
+        None
+    };
     let kit_fp = kit_fp.finish();
     let pages = inputs.repo.join(checks::PEER_PAGES);
     let mut site = SiteData::load()?;
@@ -252,6 +264,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         routes: inputs.checks,
                         glazing: GLAZING,
                         plate: plate.as_ref(),
+                        park_runtime: park_runtime.as_ref(),
                     },
                 )?;
                 let study = StudyTower::of_tower_key(key);

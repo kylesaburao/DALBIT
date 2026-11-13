@@ -162,6 +162,12 @@ fn g_z(x: f64) -> f64 {
     (PLAN_CENTRE - x) * PS
 }
 
+/// A garden-plan direction {x, y} as the study's ground direction {x, z}, through [`g_x`] and [`g_z`] (the reflection
+/// and scale they apply, without their offset).
+pub fn plan_direction(d: [f64; 2]) -> [f64; 2] {
+    [g_x(d[1]) - g_x(0.0), g_z(d[0]) - g_z(0.0)]
+}
+
 /// `T.boxW(mat, x, y, z, w, h, d)` at `site`.
 #[allow(clippy::too_many_arguments)]
 fn box_w(t: &mut Tower, site: u32, mat: Mat, x: f64, y: f64, z: f64, w: f64, h: f64, d: f64) -> Result<()> {

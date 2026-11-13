@@ -42,6 +42,10 @@ pub const FINIAL_TAPER: f64 = 0.7;
 /// The finial's lower length's share of its height (`ROOF["finial"]`'s first height over the first two).
 pub const FINIAL_FOOT: f64 = 0.4;
 
+/// The tea table's row name: the study's centre block, lowered as drawn, which the jeongja's tablet place stands on
+/// (`page::hooks::Hook::TabletPlace`, with the park's runtime hooks on).
+pub const TEA_TABLE: &str = "TeaTable";
+
 /// One rebuilt part: the part, the study piece it replaces and that piece's material.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rebuilt {

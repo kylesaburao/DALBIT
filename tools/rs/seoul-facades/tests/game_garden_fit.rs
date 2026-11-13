@@ -4,6 +4,8 @@
 //! - **Counts:** each item's parts, Seats and lights (`garden_fit::tally`), printed for the builder's report: the
 //!   park's items, the six terraces alike, and GUST's and NEEDLE's trees.
 //! - **Cushion names:** the jeongja's four cushion Seats are named `TEA_CUSHIONS`, each once, and no other row is.
+//! - **The tablet place:** the park's runtime hook (brief 67) names the tea table and stands its tablet place on the
+//!   table's top at the plan's side, its seats the cushions.
 //! - **Placement:** a turned and moved SKY GATE makes the same parts, item by item.
 //! - **Its own elements:** every row is in a `garden_fit` element, none in an element another package makes; the
 //!   Seats collide and are Seats; each light hangs on a row of its element.
@@ -45,7 +47,7 @@ use seoul_facades::game::garden_fit::stone::{COURSE_H, FACING_T, GROUND_SITES};
 use seoul_facades::game::garden_fit::terrace::gate_site;
 use seoul_facades::game::garden_fit::{PARK_BLOCK, Tally, garden_fit, tally};
 use seoul_facades::game::layers::DetailLayer;
-use seoul_facades::game::park::jeongja::Frame;
+use seoul_facades::game::park::jeongja::{Frame, TEA_TABLE};
 use seoul_facades::game::park::{ParkBox, ParkOut, WALK_SITES, lobby_element, park, park_boxes};
 use seoul_facades::game::planting::planting_against;
 use seoul_facades::game::planting::plants::{PlantKind, plants};
@@ -54,6 +56,9 @@ use seoul_facades::game::{DetailInputs, GameOut, GameRow};
 use seoul_facades::lower::finish::finish as lower_finish;
 use seoul_facades::lower::{Coplanar, PartRow, Placement, lower};
 use seoul_facades::names::{Builder, ElementId, ElementKind, Mat, StudyTower};
+use seoul_facades::page::hooks::Hook;
+use seoul_facades::run::park_hooks::tablet_place;
+use seoul_facades::run::park_runtime::ParkRuntime;
 use seoul_facades::run::stage1::{self, Stage1};
 use seoul_facades::study::park::{PY, site};
 use seoul_facades::study::site::SiteData;
@@ -247,6 +252,73 @@ fn the_jeongjas_cushions_are_named_in_order() {
         assert_eq!(rows.len(), 1, "{name} is on exactly one row");
         assert!(rows[0].flags.seat, "{name} is a Seat");
     }
+}
+
+/// Catches the jeongja's tablet place standing anywhere but on its tea table at the plan's side (brief 67, the park's
+/// runtime hooks): with their values read from Kit and SkyGardenPlan, `run::park_hooks::tablet_place` names exactly one
+/// row `TEA_TABLE`, the study's centre block; its seats are the four cushions in `TEA_CUSHIONS`' order; and its foot
+/// lies on the table's top, nearer the tablet side's cushion than any other, looking from that side across the table.
+#[test]
+fn the_tablet_place_stands_on_the_tea_table_at_its_side() {
+    let w = gate();
+    let mut out = w.made.clone();
+    out.merge(w.fit.clone());
+    let (rt, _) = ParkRuntime::read(kit(), &support::repo()).unwrap();
+    let t = tower(StudyTower::Gate);
+    let (id, hook) = tablet_place(t, &w.place, &mut out, &rt.tablet)
+        .unwrap()
+        .expect("SKY GATE's jeongja");
+    let Hook::TabletPlace(place) = hook else {
+        panic!("not a tablet place hook");
+    };
+    let named = out
+        .rows
+        .values()
+        .flatten()
+        .filter(|r| r.name == Some(TEA_TABLE))
+        .count();
+    assert_eq!(named, 1, "one {TEA_TABLE}");
+    let table = &out.rows[&id][place.table];
+    assert_eq!(table.name, Some(TEA_TABLE));
+    assert_eq!(table.part.tag, Frame::of(t).unwrap().block.tag, "the centre block");
+    let names: Vec<&str> = place.seats.iter().map(|s| s.name).collect();
+    assert_eq!(names, TEA_CUSHIONS);
+    let cushions: Vec<&GameRow> = place.seats.iter().map(|s| &out.rows[&s.element][s.row]).collect();
+    for (c, name) in cushions.iter().zip(TEA_CUSHIONS) {
+        assert_eq!(c.name, Some(name));
+    }
+    let p = &table.part;
+    let [yaw, pitch, roll] = p.angles;
+    let frame = GeomFrame::from_row(p.centre, RowAngles { yaw, pitch, roll });
+    let o = place.offset.0.map(|m| m.to_f64());
+    let local = Vec3::new(o[0], o[1], o[2]);
+    assert!(
+        local.x.abs() <= p.size.x / 2.0 && local.y.abs() <= p.size.y / 2.0,
+        "on the table's top"
+    );
+    assert!((local.z - p.size.z / 2.0).abs() < CLOSE, "at the top's height");
+    let foot = frame.compose(&GeomFrame::from_row(
+        local,
+        RowAngles {
+            yaw: o[3],
+            pitch: o[4],
+            roll: o[5],
+        },
+    ));
+    let look = foot.axes()[1];
+    let nearest = cushions
+        .iter()
+        .min_by(|a, b| {
+            let d = |r: &GameRow| (r.part.centre - foot.position).length();
+            d(a).total_cmp(&d(b))
+        })
+        .unwrap();
+    let toward = nearest.part.centre - p.centre;
+    let side = Vec3::new(toward.x, toward.y, 0.0).normalise().unwrap();
+    assert!(
+        (look + side).length() < 1e-3,
+        "looks from its side's cushion across the table"
+    );
 }
 
 #[test]

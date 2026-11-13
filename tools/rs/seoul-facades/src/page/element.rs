@@ -1,7 +1,9 @@
 //! One element's rows, written ([`write_element`]): its Models rows (the tower's container, a show run's Model or an
 //! element's, through L7's [`write_models`] and [`write_run_model`], and each door leaf's Model, [`leaf_models`]), one
 //! Meta row, its parts with their flags and
-//! names, its lights, its signs, a run's ShowDomain and ShowSample, and its hooks ([`super::hooks`]).
+//! names, its lights, its signs, a run's ShowDomain and ShowSample, and its hooks ([`super::hooks`]). A painting
+//! element with a [`Hook::SkyGlow`] has its Model in the glow Model instead of the container, and the glow's home
+//! element writes that Model first ([`glow_models`]).
 //!
 //! The element's `seoul_core` id is its [`ElementId::rows_id`] under [`ROWS_KIND`] in the Towers section, so page
 //! assembly writes a tower's container first. Every row is locked (`s`, brief 64 item 22); a row that doesn't collide
@@ -17,14 +19,14 @@
 use seoul_core::ElementRows;
 use seoul_core::decode::section_segment;
 use seoul_core::rows::names::{
-    ATTR_SHOW_DOMAIN, ATTR_SHOW_SAMPLE, FLAG_DECOR, FLAG_NO_SHADOW, FLAG_SEAT, FLAG_STRUCTURAL,
+    ATTR_SHOW_DOMAIN, ATTR_SHOW_SAMPLE, FLAG_DECOR, FLAG_NO_SHADOW, FLAG_SEAT, FLAG_STRUCTURAL, SCRIPTS_SKY_GLOW,
 };
 use seoul_core::rows::{AttrValue, ElementWriter, LightSpec, Ref, Stream, attr_number};
 
 use crate::game::RowFlags;
 use crate::game::elements::{ElementModels, Slot, Unwritten, write_models, write_run_model};
 use crate::names::{ATTR_ELEMENT_ID, ElementId, ElementPart, SHOW_KIND, doors};
-use crate::page::hooks::{Hook, HookValues};
+use crate::page::hooks::{GLOW_MODEL, GLOW_MODEL_ROW, Hook, HookValues, SkyGlowHook, TabletPlaceHook};
 use crate::run::error::{Result, RunError};
 use crate::run::tower::ElementGame;
 
@@ -83,11 +85,13 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
             write_run_model(&mut w, id, Ref::Foreign(container, 1))?,
             SHOW_KIND.to_owned(),
         ),
-        ElementPart::Element { kind, .. } => (
-            write_models(&mut w, &Slot::of_id(id), Ref::Foreign(container, 1), lift)?,
-            kind.to_string(),
-        ),
+        ElementPart::Element { kind, .. } => {
+            let parent = glow_models(&mut w, id, &game.hooks, Ref::Foreign(container, 1), values)?;
+            (write_models(&mut w, &Slot::of_id(id), parent, lift)?, kind.to_string())
+        }
     };
+    let glow = glow_of(&game.hooks);
+    let glow_model = Ref::Local(GLOW_MODEL_ROW);
     let meta = w.meta(&id.to_string(), META_GROUP, &component, id.tower.key())?;
     let in_lobby = lobby_rows(id, &game.hooks, &models)?;
     let in_heads = heads_rows(id, &game.hooks, &models)?;
@@ -95,6 +99,7 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
     for (i, row) in game.rows.iter().enumerate() {
         let leaf = in_leaves.iter().find(|(rows, _)| rows.contains(&i));
         let model = match (&in_lobby, &in_heads, leaf) {
+            _ if glow.is_some_and(|g| g.carriers.contains(&i)) => glow_model.clone(),
             (_, _, Some((_, leaf))) => leaf.clone(),
             (Some((rows, lobby)), _, _) if rows.contains(&i) => lobby.clone(),
             (_, Some((rows, heads)), _) if rows.contains(&i) => heads.clone(),
@@ -148,6 +153,15 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
             Hook::LiftLobby { zone, .. } => {
                 w.interior(part(*zone)?, &values.lift_hall)?;
             }
+            Hook::TabletPlace(place) => tablet_place(&mut w, id, place, &part)?,
+            Hook::SkyGlow(g) => {
+                for &i in &g.tagged {
+                    w.tag(part(i)?, &values.sky_art_tag)?;
+                }
+                if g.home == *id {
+                    w.script(glow_model.clone(), SCRIPTS_SKY_GLOW)?;
+                }
+            }
             Hook::Heads(_) | Hook::DoorLeaf(_) => {}
         }
     }
@@ -168,7 +182,7 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
 fn lobby_rows(id: &ElementId, hooks: &[Hook], models: &ElementModels) -> Result<Option<(Vec<usize>, Ref)>> {
     let Some(rows) = hooks.iter().find_map(|h| match h {
         Hook::LiftLobby { rows, .. } => Some(rows.clone()),
-        Hook::SkyArtTiles(_) | Hook::Heads(_) | Hook::DoorLeaf(_) => None,
+        Hook::SkyArtTiles(_) | Hook::Heads(_) | Hook::DoorLeaf(_) | Hook::TabletPlace(_) | Hook::SkyGlow(_) => None,
     }) else {
         return Ok(None);
     };
@@ -185,7 +199,9 @@ fn lobby_rows(id: &ElementId, hooks: &[Hook], models: &ElementModels) -> Result<
 fn heads_rows(id: &ElementId, hooks: &[Hook], models: &ElementModels) -> Result<Option<(Vec<usize>, Ref)>> {
     let Some(rows) = hooks.iter().find_map(|h| match h {
         Hook::Heads(rows) => Some(rows.clone()),
-        Hook::SkyArtTiles(_) | Hook::LiftLobby { .. } | Hook::DoorLeaf(_) => None,
+        Hook::SkyArtTiles(_) | Hook::LiftLobby { .. } | Hook::DoorLeaf(_) | Hook::TabletPlace(_) | Hook::SkyGlow(_) => {
+            None
+        }
     }) else {
         return Ok(None);
     };
@@ -194,6 +210,76 @@ fn heads_rows(id: &ElementId, hooks: &[Hook], models: &ElementModels) -> Result<
         .clone()
         .ok_or_else(|| RunError::Value(format!("{id}: a heads hook on an element that is no street lobby")))?;
     Ok(Some((rows, heads)))
+}
+
+/// An element's [`Hook::SkyGlow`], if it has one.
+fn glow_of(hooks: &[Hook]) -> Option<&SkyGlowHook> {
+    hooks.iter().find_map(|h| match h {
+        Hook::SkyGlow(g) => Some(g.as_ref()),
+        _ => None,
+    })
+}
+
+/// The parent of a painting element's Model: with a [`Hook::SkyGlow`], the glow Model, which the home element writes
+/// here as its first Models row ([`GLOW_MODEL_ROW`], in `container`, streaming nonatomic so each block streams as its
+/// own Model does, with `Kit.SkyArt`'s values as attributes) and every other element names in the home's rows;
+/// without one, `container`.
+fn glow_models(
+    w: &mut ElementWriter,
+    id: &ElementId,
+    hooks: &[Hook],
+    container: Ref,
+    values: &HookValues,
+) -> Result<Ref> {
+    let Some(SkyGlowHook { home, .. }) = glow_of(hooks) else {
+        return Ok(container);
+    };
+    if home != id {
+        return Ok(Ref::Foreign(rows_id(home)?, GLOW_MODEL_ROW));
+    }
+    let model = w.model(
+        GLOW_MODEL,
+        container,
+        Stream::Nonatomic,
+        values.sky_art_attrs.clone(),
+        Vec::new(),
+        None,
+    )?;
+    if model != Ref::Local(GLOW_MODEL_ROW) {
+        return Err(RunError::Value(format!(
+            "{id}: the glow Model is not its first Models row"
+        )));
+    }
+    Ok(model)
+}
+
+/// Writes a [`Hook::TabletPlace`]: its TabletPlaces row on the table at its offset, then a TabletSeats row per seat, a
+/// seat of another element named by that element's id (its part `row + 1`).
+fn tablet_place(
+    w: &mut ElementWriter,
+    id: &ElementId,
+    place: &TabletPlaceHook,
+    part: &dyn Fn(usize) -> Result<Ref>,
+) -> Result<()> {
+    let at = w.tablet_place_at(
+        part(place.table)?,
+        &place.place,
+        &place.key,
+        &place.title,
+        true,
+        place.offset.0.map(geom::Milli::to_f64),
+    )?;
+    for seat in &place.seats {
+        let r = if seat.element == *id {
+            part(seat.row)?
+        } else {
+            let row = u32::try_from(seat.row + 1)
+                .map_err(|_| RunError::Value(format!("{id}: seat row {} is past a u32", seat.row)))?;
+            Ref::Foreign(rows_id(&seat.element)?, row)
+        };
+        w.tablet_seat(Ref::Local(at), r, seat.name)?;
+    }
+    Ok(())
 }
 
 /// Writes each [`Hook::DoorLeaf`]'s Model in the element's Model (`names::doors`): named [`doors::LEAF`], streamed

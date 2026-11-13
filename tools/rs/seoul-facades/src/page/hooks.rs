@@ -11,7 +11,14 @@
 //! - the street lobby's heads: the rows in its `Heads` Model (Below's landing doors find it there);
 //! - a tower door's leaf: its rows in its own `DoorLeaf` Model under the element's, streamed atomic, tagged and given
 //!   its entrance, side, track and its open and closed pivots as CFrame attributes, its world pivot the open one
-//!   (`names::doors`, the stadium doors runtime's contract).
+//!   (`names::doors`, the stadium doors runtime's contract);
+//! - the jeongja's tablet place ([`Hook::TabletPlace`]): a TabletPlaces row on its tea table at the foot's offset from
+//!   the table (seoul-core's `tablet_place_at`), with its place, key and MENU title, and a TabletSeats row per cushion
+//!   Seat, each a row of this element or another's;
+//! - the painting's one night-glow Model ([`Hook::SkyGlow`], brief 67): every block's and the seams' element Model in
+//!   one Model ([`GLOW_MODEL`], the first block's element's first Models row, in the tower's container), which carries
+//!   `Kit.SkyArt`'s values as attributes (the blocks don't) and the Scripts row `SkyGlow` (the glow and its queue),
+//!   and holds the spill carriers; the tiles, the seams and the carriers tagged `Kit.SkyArt.Tag`.
 //!
 //! L5's ceiling and park rows are the first to need them; the run passes each element's hooks to the writer
 //! ([`super::element`]).
@@ -20,6 +27,7 @@ use cache::{Fingerprint, FingerprintBuilder};
 use kit::{Key, Kit, Value};
 use seoul_core::rows::{AttrValue, CFrame, attr_number};
 
+use crate::names::ElementId;
 use crate::run::error::{Result, RunError};
 
 /// Kit's table of the ceiling painting's values (`Kit.SkyArt`).
@@ -40,6 +48,14 @@ pub const LIFT_HALL: &str = "LiftHall";
 const HEADS_HOOK: &str = "heads";
 /// The door leaf hook's text in an element's key (it reads no Kit value).
 const DOOR_LEAF_HOOK: &str = "door-leaf";
+/// The tablet place hook's text in an element's key (its values are the tower's, in the tower's fingerprint).
+const TABLET_PLACE_HOOK: &str = "tablet-place";
+/// The glow hook's text in an element's key, beside `Kit.SkyArt`'s fingerprint.
+const SKY_GLOW_HOOK: &str = "sky-glow";
+/// The painting's glow Model's name.
+pub const GLOW_MODEL: &str = "SkyCeiling";
+/// The glow Model's row in its home element's Models rows (from 1): the first, before the element's own Model.
+pub const GLOW_MODEL_ROW: u32 = 1;
 /// The fingerprint domain of the hooks' Kit values.
 const HOOKS_DOMAIN: &str = "seoul-facades.page.hooks";
 
@@ -60,6 +76,49 @@ pub enum Hook {
     Heads(Vec<usize>),
     /// A tower door's leaf: its rows in its own `DoorLeaf` Model.
     DoorLeaf(Box<DoorLeafHook>),
+    /// The jeongja's tablet place, on its tea table's element.
+    TabletPlace(Box<TabletPlaceHook>),
+    /// The painting's glow Model, on each block's and the seams' element.
+    SkyGlow(Box<SkyGlowHook>),
+}
+
+/// The jeongja's tablet place as its rows write it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TabletPlaceHook {
+    /// The tea table's row: the place's part and parent.
+    pub table: usize,
+    /// The place's CFrame relative to the table, {x, y, z, yaw, pitch, roll} in the table's plan axes.
+    pub offset: CFrame,
+    /// Its menu place.
+    pub place: String,
+    /// Its key.
+    pub key: String,
+    /// Its MENU title.
+    pub title: String,
+    /// Its seats, in order.
+    pub seats: Vec<SeatRow>,
+}
+
+/// A tablet place's seat: a Seat row of an element, and its name in the place's seat list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SeatRow {
+    /// The element holding it.
+    pub element: ElementId,
+    /// Its row in that element's rows.
+    pub row: usize,
+    /// Its name in the seat list.
+    pub name: &'static str,
+}
+
+/// A painting element's part in the glow Model.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SkyGlowHook {
+    /// The element whose first Models row is the glow Model ([`GLOW_MODEL_ROW`]); on that element the hook writes it.
+    pub home: ElementId,
+    /// The rows tagged `Kit.SkyArt.Tag`: the tiles, the seams, the carriers.
+    pub tagged: Vec<usize>,
+    /// The spill carriers, in the glow Model itself (the home element's only).
+    pub carriers: Vec<usize>,
 }
 
 /// A tower door's leaf as its Model's row writes it (`names::doors`).
@@ -90,6 +149,10 @@ pub enum HookKind {
     Heads,
     /// [`Hook::DoorLeaf`]: no Kit value.
     DoorLeaf,
+    /// [`Hook::TabletPlace`]: no hook value (its values are in the tower's fingerprint).
+    TabletPlace,
+    /// [`Hook::SkyGlow`]: `Kit.SkyArt`.
+    SkyGlow,
 }
 
 impl Hook {
@@ -100,6 +163,8 @@ impl Hook {
             Self::LiftLobby { .. } => HookKind::LiftLobby,
             Self::Heads(_) => HookKind::Heads,
             Self::DoorLeaf(_) => HookKind::DoorLeaf,
+            Self::TabletPlace(_) => HookKind::TabletPlace,
+            Self::SkyGlow(_) => HookKind::SkyGlow,
         }
     }
 }
@@ -154,6 +219,8 @@ impl HookValues {
                 HookKind::LiftLobby => f.str(&self.lift_hall),
                 HookKind::Heads => f.str(HEADS_HOOK),
                 HookKind::DoorLeaf => f.str(DOOR_LEAF_HOOK),
+                HookKind::TabletPlace => f.str(TABLET_PLACE_HOOK),
+                HookKind::SkyGlow => f.str(SKY_GLOW_HOOK).fingerprint(&self.sky_art_fingerprint),
             };
         }
         f.finish()
