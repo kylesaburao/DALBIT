@@ -262,6 +262,12 @@ paragraph; the 11.2 clear is rejected). The posts stand outside the 12. Counts a
 | Telescope at x 192 | skipped, inside the opening (unchanged) |
 
 Every join of section 13 holds: shoe, glass, ledge and foot rail end wholly on the west post's face; the east post
-lies wholly on the end mullion. **gust-hall** (sent, its yes pending): its bridge deck becomes x 186.7 to 199.5, its
-guard lines 186.9 and 199.3, its west hanger rods x 186.5, all read from the same Kit values; its north tower and
-gallery, which met the bridge at x 187.5, lose or shift 0.8.
+lies wholly on the end mullion. **gust-hall agreed** (2026-11-13) and quotes the same Kit names: its bridge deck is x 186.7 to
+199.5 (frame 2,030.8 to 2,031.6, boards 2,031.6 to 2,032.0), its guard lines 186.9 and 199.3, its hanger rods' centres
+x 186.5 and 199.7 (first at y 248.5 and y -4). Its north tower and gallery shift 0.8 west, keeping their size: tower
+x 165.7 to 186.7, y 242 to 263; gallery x 180.7 to 186.7, its south guard along y 242 meeting our west guard's line at
+x 186.9. The head at J's glass and the balcony are unchanged.
+
+A variant gust-hall first sent gust-room (the gate kept at 187.5 to 199.5 as the clear, deck 187.1 to 199.9) was
+dropped by gust-hall: its east rail (199.5 to 199.9) and deck edge would run into the wing glass line's end mullion
+(199.7 to 200.3), so the east post could not stand on a clean face.

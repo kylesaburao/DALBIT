@@ -141,13 +141,13 @@ const DATA={
    "rail": 0.4
   },
   "tower": {
-   "x0": 166.5,
-   "x1": 187.5,
+   "x0": 165.7,
+   "x1": 186.7,
    "y0": 242,
    "y1": 263,
    "shaft": [
-    172.5,
-    181.5
+    171.7,
+    180.7
    ]
   }
  },
@@ -717,7 +717,7 @@ const DATA={
  "notes": [
   "The openings at the corridor's ends go live only after gust-sky splits or retires the two updraft edges there, or a player stepping onto a bridge would be carried back.",
   "Nothing of the Building becomes open to the sky. Rain indoors (21.5) has its own fix.",
-  "The opening is 12 clear by the director's ruling, so gust-hall's bridge widens to match: deck plate x 186.7 to 199.5, rails 12 apart. Sent to gust-hall; its yes is pending.",
+  "The opening is 12 clear by the director's ruling, so gust-hall's bridge widens to match: deck plate x 186.7 to 199.5, rails 12 apart. gust-hall has agreed, and reads the same Kit values; its lift and stair tower shifts 0.8 west to plate x 165.7 to 186.7.",
   "gust-hall owns the bridges, the balconies, the park lift and the stair. Its question on the balcony cut through GUST's glass is its own.",
   "From inside MOONLIGHT, see-through parts beyond its glass (the bridge's glass guards, GUST's panes) are not drawn by Roblox; their steel rails and frames are.",
   "The ceiling beam that rings the wall 2 studs off it (2,087 to 2,092) stays, and hides the top of the oak band and the warm line from most of the park."
@@ -841,7 +841,7 @@ const $=id=>document.getElementById(id);
  for(let z=2006;z<2041;z+=5)L(s,X(tw.shaft[1]),zy(z),X(tw.shaft[0]),zy(z),{stroke:V("--theirs")});
  const fl=[[tw.x0,2001,tw.shaft[0],2011],[tw.shaft[1],2011,tw.x1,2021],[tw.x0,2021,tw.shaft[0],2032]];
  fl.forEach(f=>{L(s,X(f[0]),zy(f[1]),X(f[2]),zy(f[3]),{stroke:V("--theirs"),"stroke-width":3});L(s,X(f[0]),zy(f[1]+3.5),X(f[2]),zy(f[3]+3.5),{stroke:V("--theirs")})});
- B(181.5,g.x0,2030.8,2032,V("--theirs"),{"fill-opacity":.7});
+ B(g.x0-6,g.x0,2030.8,2032,V("--theirs"),{"fill-opacity":.7});
  // bridge seen end on, coming toward the viewer
  B(g.x0,g.x1,2030.8,2032,V("--theirs"),{"fill-opacity":.8,stroke:V("--theirs")});
  [g.x0+.2,g.x1-.2].forEach(x=>{L(s,X(x),zy(2032),X(x),zy(2035.5),{stroke:V("--theirs"),"stroke-width":2.5});L(s,X(x),zy(2035.5),X(x),zy(2087),{stroke:V("--theirs"),"stroke-width":.7,"stroke-dasharray":"2 3"})});
