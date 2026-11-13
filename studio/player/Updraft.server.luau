@@ -81,7 +81,7 @@ local limiter: Limiter.Limiter<Player> = Limiter.new({ [U.GustRequest] = U.GustR
 local ORIGIN = Kit.world(0, 0, 0)
 local EAST, NORTH, UP = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN, Kit.world(0, 0, 1) - ORIGIN
 local NET_BOTTOM = DistrictPlan.GROUND_Z + DistrictPlan.REACH
-local edges = Rules.edges(Kit.Plan, Kit.Detail, SkyGardenPlan, U)
+local edges = Rules.edges(Kit.Plan, Kit.Detail, SkyGardenPlan, U, Kit.Room)
 
 -- a world point in an edge owner's plan terms: the Building's through the building frame (Kit.Building), the Sky
 -- Garden's by Kit.world's inverse (the site)
