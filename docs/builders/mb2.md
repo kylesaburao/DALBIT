@@ -146,7 +146,12 @@ director's grant). Worktrees in the session scratchpad: wt-postmove, wt-hallwarn
   path's level landed 9bd14b6e7. The DJ-local hall duck plus PhonesShare 0.5: origin/g2-phones-duck2 108b62717, to land
   only after turn A is live (before it, ECLIPSE's room copy is 17 dB hotter than the cue). The zone-fader follow for PHONES
   was withdrawn by the director. A Play check of the two-deck mix rides g2's next granted run.
-- Turn A also carries origin/g2-postmove-trench b266ecf65 (Sound/Sizzle_Lower +55, 6 carriers renumbered, no table changed).
+- Turn A (live, Play passed) carried the trench sizzle and ECLIPSE's level. After it: the PHONES duck and PhonesShare
+  0.5 landed 18d206d86; the Streets.server split (StreetState, StreetWalk, StreetKeepers, StreetGuestWalk) 9606d6e1e;
+  the Lifts split (LiftState, LiftCars, LiftLoop, LiftArrive, LiftDepart; runtime.py's bundle lists them) c459cb80b.
+  MOONLIGHT's console (Edit) showed no load or require error after each. Small follow-ups: Streets' warnings still say
+  "Streets:"; StreetNames.Key has no test; LiftState's requests typed by shape; LiftBanks comments name "Lifts'
+  loadRide" (now LiftCars). A two-deck Play check of the duck rides g2's next granted run.
 - Older queue (MOON round 3, g2-djplay, L2) waits until this pass ends.
 
 **State (builder g2, 2026-11-12 day session).** g2 owns this area plus the MOON panel, DalbitWork,
