@@ -7,6 +7,7 @@
 --   WeatherConfig.Storm       -- the storm: its cue, how often, the heavier rain, the flash plan and the bolts
 --   WeatherConfig.Flash       -- the sky's flash: its envelope and what a full flash changes
 --   WeatherConfig.Mist        -- the misty dawn: its window, by the sky's keys, and what full fog changes
+--   WeatherConfig.Indoor      -- the haze's factors under a roof
 --   WeatherConfig.Street      -- the rain at the street: where the street begins, its drops and splashes, and the
 --                             -- fade at the Seoul roof's dry zone
 --   WeatherConfig.Mask        -- the sky mask (SkyMaskGrid, SkyMaskLive): its grid's cell, tile and height step, and
@@ -76,6 +77,12 @@ WeatherConfig.Mist = table.freeze({
 	Toward = table.freeze({
 		Atmosphere = table.freeze({ Color = table.freeze({ 214, 216, 222 }), Decay = table.freeze({ 190, 194, 204 }) }),
 	}),
+})
+
+WeatherConfig.Indoor = table.freeze({
+	-- the atmosphere's factors with a roof overhead (the sky mask): no haze, the distance fade nearly gone, as a
+	-- bowl interior's
+	Scale = table.freeze({ Atmosphere = table.freeze({ Density = 0.1, Haze = 0 }) }),
 })
 
 WeatherConfig.Street = table.freeze({

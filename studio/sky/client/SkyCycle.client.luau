@@ -29,6 +29,9 @@
 -- WeatherConfig.Flash.calmScale while the local player's REDUCE MOTION is on, the attribute WeatherWorld's
 -- ReduceMotion names) and the rain's weight, takes the look by Flash.Shift and Flash.Toward and adds Flash.exposure to
 -- ExposureCompensation; it updates every frame while a flash lasts.
+-- No haze indoors: while the sky mask (SkyMaskLive) says something stands over the camera, the weight of the open air
+-- eases (IndoorHaze, at Interiors.EaseS) to 0 and the Atmosphere takes WeatherConfig.Indoor.Scale by it, so haze and
+-- mist ease out under a roof and back in outside; no mask, no change.
 -- Interiors (Kit.Atmosphere.Interiors): the parts tagged Interiors.Tag are zones, each naming its entry in its
 -- Interiors.Attribute, and an entry whose Shape is Interiors.Shapes.Bowl holds wherever the camera is in the
 -- Hanmadang stadium's bowl (DryZoneLive's bowl, from the Seoul plan). With the camera inside a zone (the darkest
@@ -62,10 +65,13 @@ local SkyProps = require("./SkyProps")
 local WeatherConfig = require("./WeatherConfig")
 local StormPlan = require("./StormPlan")
 local DawnMist = require("./DawnMist")
+local IndoorHaze = require("./IndoorHaze")
+local SkyMaskLive = require("./SkyMaskLive")
 local Outdoors = require("./Outdoors")
 local SkyClock = require("./SkyClock")
 
 local FLASH, MIST, STREET = WeatherConfig.Flash, WeatherConfig.Mist, WeatherConfig.Street
+local INDOOR = WeatherConfig.Indoor
 local player = Players.LocalPlayer
 
 local sync = ReplicatedStorage:WaitForChild(N.Inst.SkySync)
@@ -127,6 +133,7 @@ local function checkAllProps()
 	checkProps("WeatherConfig.Flash.Toward", propsOf(FLASH.Toward))
 	checkProps("WeatherConfig.Mist.Shift", propsOf(MIST.Shift))
 	checkProps("WeatherConfig.Mist.Toward", propsOf(MIST.Toward))
+	checkProps("WeatherConfig.Indoor.Scale", propsOf(INDOOR.Scale))
 	for name, entry in v.Interiors.Entries do
 		if entry.Scale ~= nil then
 			checkProps(`Interiors.Entries.{name}.Scale`, entry.Scale)
@@ -271,7 +278,7 @@ local function scaled(base: any, f: number): any
 end
 
 -- the weather's weights on the look: the rain (its level times its weight), the misty dawn's and the flash's
-type Weather = { rain: number, mist: number, flash: number }
+type Weather = { rain: number, mist: number, flash: number, outdoor: number }
 
 -- take out by a Shift (added) and a Toward (colours eased toward) at weight k
 local function shiftBy(
@@ -315,6 +322,10 @@ local function apply(look: Look, w: number, weather: Weather, indoor: Indoor)
 	end
 	shiftBy(out, MIST.Shift, mistToward, weather.mist)
 	shiftBy(out, FLASH.Shift, flashToward, weather.flash)
+	-- under a roof (the sky mask) the haze and the mist in it ease out
+	each(out, INDOOR.Scale, function(base: any, s: any): any
+		return scaled(base, IndoorHaze.factor(s, weather.outdoor))
+	end)
 	-- the interior, after the weather so its factors hold under it: both ambients scaled (Ambient from its own value,
 	-- as no key sets it), then its Scale's properties (from their own values where no key sets them)
 	local scale = indoor.scale
@@ -353,9 +364,11 @@ end
 
 -- the misty dawn's fog shown (before the floor's weight) and the server time it was last stepped (DawnMist.toward)
 local mistShown: number?, mistAt: number? = nil, nil
+local outdoorShown: number? = nil -- the outdoor weight shown (IndoorHaze.toward)
+local mask = SkyMaskLive.get()
 
 -- the weather's weights at server time `now`, the sky's place t and the floor's weight w
-local function weatherAt(now: number, t: number, w: number): Weather
+local function weatherAt(now: number, t: number, w: number, dt: number): Weather
 	local camera = workspace.CurrentCamera
 	local world = v[N.Inst.WeatherWorld]
 	local outside = w
@@ -378,7 +391,14 @@ local function weatherAt(now: number, t: number, w: number): Weather
 		local calm = world ~= nil and player ~= nil and player:GetAttribute(world.ReduceMotion) == true
 		flash = StormPlan.envelope(now - at, FLASH) * strength * (if calm then FLASH.calmScale else 1) * outside
 	end
-	return { rain = rainShown * outside, mist = mist, flash = flash }
+	local covered = false -- no mask yet (SkyMaskLive.ready false): the haze stays as it is
+	if camera ~= nil and mask.ready() then
+		local eye = camera.CFrame.Position
+		covered = mask.covered(eye.X, eye.Y, eye.Z)
+	end
+	local outdoor = IndoorHaze.toward(outdoorShown, covered, dt, v.Interiors.EaseS)
+	outdoorShown = outdoor
+	return { rain = rainShown * outside, mist = mist, flash = flash, outdoor = outdoor }
 end
 
 -- whether a flash is lighting the sky at `now`, so the update runs every frame
@@ -485,7 +505,7 @@ local function update(dt: number)
 			look = mix(easeFrom, look, k)
 			look.ClockTime = clock
 		end
-		apply(look, w, weatherAt(now, t, w), { scale = scale, exposure = exposure, scales = scales })
+		apply(look, w, weatherAt(now, t, w, dt), { scale = scale, exposure = exposure, scales = scales })
 		shown, lastW, lastAt = look, w, os.clock()
 		lastScale, lastExposure = scale, exposure
 	end
