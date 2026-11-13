@@ -37,7 +37,8 @@
 --   LifePlaces.SERVICE     -- the service lift's floors (Kit.Lifts.Service.Floors) that Kit.Lifts.Floors knows, by key
 --   LifePlaces.foodFloor(g) -- the floor a seat group's food rides the service lift to (nil on the main floor)
 --   LifePlaces.STAND, landing(floor), liftLoad() -- where a server stands at the service lift's door on a floor
---                         -- (ServiceLift.stand, else the floor's pickup, else its lift lobby's teleport spot; S.landings)
+--                         -- (ServiceLift.stand, else the floor's pickup, else its lift lobby's teleport spot,
+--                         -- FloorLanding.teleport; S.landings)
 --   LifePlaces.coreMin, coreMax -- the main lift core (the lobby and its door passage) as a plate box (LifeGeo.box and
 --                         -- within), where a player stepping out onto the hall gets a greeting
 -- The places' world points stand on the Building through the building frame (LifeGeo.world), a floor's by its own
@@ -52,6 +53,8 @@ local N = require(DalbitNpcs.LifeNames) :: any
 local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
 local LifeLinks = require(DalbitNpcs.LifeLinks) :: any
 local PostSlots = require("./PostSlots")
+-- a lift floor's landing through its frame (Kit's sibling): the teleport spot's world point
+local FloorLanding = require(game:GetService("ServerStorage").DalbitBuild.FloorLanding)
 
 local Kit, Plan, Circulation, ClubSpots, HouseRules, NpcWalk, Lifts =
 	D.Kit, D.Plan, D.Circulation, D.ClubSpots, D.HouseRules, D.NpcWalk, D.Lifts
@@ -338,7 +341,11 @@ local function landing(floor: string): any
 		S.landings[floor] = if ok and at
 			then at.Position
 			elseif own then place(own, 1, 1, nil, floor).at
-			else FLOORS[floor] and FLOORS[floor].teleport
+			elseif FLOORS[floor] ~= nil then (FloorLanding.teleport(
+				FloorLanding.of(Kit, floor),
+				Kit.Lifts.Teleport
+			))
+			else nil
 	end
 	return S.landings[floor]
 end

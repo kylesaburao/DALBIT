@@ -13,6 +13,8 @@ local StaffRules = require("../StaffRules")
 local SkyNames = require("../client/SkyNames")
 local ContextPlan = require("../../context/ContextPlan")
 local SeoulPlan = require("../../context/SeoulPlan")
+local BuildingFrame = require("../../build/BuildingFrame")
+local FloorLanding = require("../../build/FloorLanding")
 
 local planSrc: string?, kitSrc: string? = ...
 assert(planSrc ~= nil and kitSrc ~= nil, "pass Plan.luau and Kit.luau source (see the header)")
@@ -132,11 +134,15 @@ local function floorKeys(kit: any): { string }
 	end)
 	return keys
 end
--- the landings by key, as SkyStaff reads them: the floors' and the extra targets Kit placed
+-- the landings by key, as SkyStaff reads them: the floors' (FloorLanding.teleport's point, in numbers here, where no
+-- Vector3 is) and the extra targets Kit placed
 local function spotsOf(kit: any): { [string]: any }
 	local spots = {}
-	for key, f in kit.Lifts.Floors do
-		spots[key] = f.teleport
+	local t = kit.Lifts.Teleport
+	for key in kit.Lifts.Floors do
+		local l = FloorLanding.of(kit, key)
+		local x, y, z = BuildingFrame.plateToWorld(l.frame, t.x, t.y, l.z)
+		spots[key] = { X = x, Y = y, Z = z }
 	end
 	for _, t in kit.Lifts.ExtraTeleports do
 		if t.teleport ~= nil then
