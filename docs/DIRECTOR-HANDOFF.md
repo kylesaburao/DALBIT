@@ -38,7 +38,9 @@ and 151, Stuck at plan (63, 127) on 150, dancers' NoPath on 150; HallPulse "no h
 Building" (the hall lights don't pulse: streaming or a lookup on the moved Building); "FoodClient: Communal.Grills has
 no smoke emitter and no sizzle fader"; "WorkPropsParts: no MENU model for Banchan/MeatSet"; a player's grill pieces
 gone about 50 s after landing (check it is the eat timer); Lifts.luau and Streets.server.luau splits; kit crate's
-general loop case; set_back EPS and ridge rolls (b6); brief 61 item 194.2, the venue-wide audio level (g2). Then the
+general loop case; set_back EPS and ridge rolls (b6); brief 61 item 194.2, the venue-wide audio level (g2). Open from turn 3 (dir1, 2026-11-13): MOONLIGHT's bronze fins still build (brief 66 answer 3 "the building's fins go",
+move plan F5; Facade.mainLines sets no noFins, Systems.Envelope 816 parts); gust-room (dir1's) folds their removal into
+its wall design, so no one else fixes it. Then the
 paused GUST work: the interior hall and park (answer 21), MOONLIGHT's walls as a room, gust-lobby's fit-out, brief 67.
 
 **Places** (all connected): MOONLIGHT 34872 main; TestPlace2 34873 at 3b1cf3d08 (b5's look backups in ServerStorage);
