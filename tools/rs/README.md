@@ -219,13 +219,13 @@ its own checkout, with nothing on its stdout, which `tools/land.sh`'s coprocess 
     runs outside the hold (run_suites takes its own slots). The slots come before the tree lock, so nothing waits for
     that lock while holding slots that its holder waits for. `suites/tests/wrapper_tree_test.rs` gives its fixtures a
     stand-in holder; `hudicons/tests/wrapper_test.rs` gives hudicons' copy one that records its arguments.
-- **`land`** is `tools/land.sh`'s coprocess (step 3, after which_suites' plan and before the gate): it joins the
-  landing queue (`common::machine_lock::LandingQueue`) as `<land.sh's pid> <checkout> <branch>`, prints `landing queue:
-  position N of M, held by <pid> <checkout> <branch>` when it starts waiting and whenever that changes (another landing
+- **`land`** is `tools/land.sh`'s coprocess (step 4, after its checks and before its fetch, catch-up and push): it
+  joins the landing queue (`common::machine_lock::LandingQueue`) as `<land.sh's pid> <checkout> <branch>`, prints
+  `landing queue: position N of M, held by <pid> <checkout> <branch>` when it starts waiting and whenever that changes (another landing
   ahead ends; one that joins behind doesn't reprint it), then `landing lock taken` (`land::LANDING_TAKEN`), and holds the
   lock until its stdin ends. land.sh holds the other end of that pipe, so the lock lasts exactly as long as land.sh,
-  however it ends; a waiter whose stdin ends leaves at once. So at most one landing on the machine runs its gate,
-  suites and Rust check at a time.
+  however it ends; a waiter whose stdin ends leaves at once. So at most one landing on the machine catches up with
+  main and pushes at a time; the checks run before it, and only what main's new commits touch reruns under it.
 
 ### mjob
 
