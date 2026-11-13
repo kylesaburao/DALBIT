@@ -1,8 +1,10 @@
 --!strict
 -- Where a point is, for the weather sounds (brief 34 items 4 and 6): ProfileAreas' area for a world point, from the
 -- boxes the server publishes on ReplicatedStorage.SoundSync.Weather.Areas (ServerScriptService.DalbitSound
--- .WeatherSound), tried in their Order. The boxes are read once, on the first call that finds them; until the server
--- has published them every point is unplaced. Under the Seoul stadium's roof is the rain's own rule (the sky's
+-- .WeatherSound), tried in their Order: a Building box (its Building attribute true) holds the point by its plate
+-- terms, through the building frame (Kit.Building, the client's copy of Kit in ReplicatedStorage.DalbitShared). The
+-- boxes are read once, on the first call that finds them; until the server has published them every point is
+-- unplaced. Under the Seoul stadium's roof is the rain's own rule (the sky's
 -- DryZoneLive, brief 42 answer 129): no box, since the areas there also hold the site's open air.
 --   WeatherPlace.new(soundSync) -> Place
 --   place.areaAt(p) -> (area, ready)  the area's name (WeatherSoundNames.Area) or nil outside every box, and whether
@@ -13,6 +15,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DryZoneLive = require("../DalbitSky/DryZoneLive")
+local Kit = require("../DalbitShared/Kit")
 local N = require("./WeatherSoundNames")
 
 -- the profile's place helper's type from its static path; the runtime require below waits for it by name
@@ -20,7 +23,9 @@ type ProfileAreasT = typeof(require(ReplicatedStorage.DalbitProfile.ProfileAreas
 local ProfileAreas =
 	require(ReplicatedStorage:WaitForChild(N.Profile.Folder):WaitForChild(N.Profile.Areas)) :: ProfileAreasT
 
-export type Box = { area: string, min: Vector3, max: Vector3 }
+-- a published box as ProfileAreas.Box: its corners in plate terms when building, else world terms
+export type Point = { X: number, Y: number, Z: number }
+export type Box = { area: string, building: boolean, min: Point, max: Point }
 export type Place = {
 	areaAt: (p: Vector3) -> (string?, boolean),
 	roofedAt: (p: Vector3) -> boolean,
@@ -39,7 +44,9 @@ local function read(soundSync: Instance): { Box }?
 	for _, c in areas:GetChildren() do
 		local order, min, max = c:GetAttribute(N.Attr.Order), c:GetAttribute(N.Attr.Min), c:GetAttribute(N.Attr.Max)
 		if type(order) == "number" and typeof(min) == "Vector3" and typeof(max) == "Vector3" then
-			table.insert(list, { order = order, box = { area = c.Name, min = min, max = max } })
+			local building = c:GetAttribute(N.Attr.Building) == true
+			local lo, hi = { X = min.X, Y = min.Y, Z = min.Z }, { X = max.X, Y = max.Y, Z = max.Z }
+			table.insert(list, { order = order, box = { area = c.Name, building = building, min = lo, max = hi } })
 		else
 			warn("DalbitSound.WeatherPlace: area " .. c.Name .. " lacks its Order, Min or Max; it is left out")
 		end
@@ -63,7 +70,7 @@ function WeatherPlace.new(soundSync: Instance): Place
 				return nil, false
 			end
 		end
-		return ProfileAreas.areaOf(p, boxes), true
+		return ProfileAreas.areaOf({ X = p.X, Y = p.Y, Z = p.Z }, boxes, Kit.Building), true
 	end
 	local roof = DryZoneLive.new("DalbitSound.WeatherPlace")
 	local function roofedAt(p: Vector3): boolean

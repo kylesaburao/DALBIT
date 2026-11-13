@@ -5,7 +5,8 @@
 -- and a player whose award failed once gets it on the next visit) and a Sky Garden night (CLOUD WATCHER, once per dark
 -- night). The server owns the states and the grant function; this only decides who is where.
 --
---   ProfileAreaRun.start(d)   d: { K (Kit.Profile), states, boxes, Areas (ProfileAreas), Rules (ProfileRules), R, grant,
+--   ProfileAreaRun.start(d)   d: { K (Kit.Profile), states, boxes, frame (the building frame the boxes were made on,
+--                             Kit.Building), Areas (ProfileAreas), Rules (ProfileRules), R, grant,
 --                             night () -> (count, dark), now () -> seconds, serverId (game.JobId), badge (userId, badgeId) ->
 --                             (), enter (player, state, area) -> () }
 --                             enter is called each time a player's root comes into an area from outside any area or
@@ -23,6 +24,7 @@ export type Deps = {
 	K: any,
 	states: { [Player]: ProfileState.State },
 	boxes: any,
+	frame: any,
 	Areas: any,
 	Rules: any,
 	R: any,
@@ -68,7 +70,7 @@ function ProfileAreaRun.start(d: Deps)
 				local character = if s.ready and not s.leaving then player.Character else nil
 				local root = if character ~= nil then character:FindFirstChild(ROOT) else nil
 				local area = if root ~= nil and root:IsA("BasePart")
-					then d.Areas.areaOf(root.Position, d.boxes)
+					then d.Areas.areaOf(root.Position, d.boxes, d.frame)
 					else nil
 				if area ~= s.area then
 					s.area = area

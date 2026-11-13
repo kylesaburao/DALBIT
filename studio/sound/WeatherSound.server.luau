@@ -4,12 +4,15 @@
 -- (ServerStorage.DalbitContext's ContextPlan and SkyGardenPlan) only the server reaches, so at start this script
 -- publishes ReplicatedStorage.SoundSync.Weather, a Configuration:
 --   Areas  ProfileAreas' boxes (the profile's place helper, built from Kit, Plan, ContextPlan, SkyGardenPlan and
---          SeoulShowPlan as the profile server builds them): a Configuration per area, named by the area, with its Order (ProfileAreas
---          tries the boxes in that order, the first holding a point naming it) and its world Min and Max
+--          SeoulShowPlan as the profile server builds them, on the building frame Kit.Building): a Configuration per
+--          area, named by the area, with its Order (ProfileAreas tries the boxes in that order, the first holding a
+--          point naming it), its Min and Max and Building (true: a plate box, Min and Max in plan x, y, z, which the
+--          client tests a point against in the plate's terms; false: a world box on the site)
 --   Hum    the drone hum's points, a Configuration each (WeatherSoundNames.Hum) with its world At, an ear's height
 --          (Kit.Detail.SOUND_Z) over its floor: the portal's two open ends (the City zone's points, plan x midway
---          from Plan.INT_X to Plan.PORTAL_X1, plan y 0 and Plan.PLATE, at Plan.Z_MAIN) and the Sky Garden's south and
---          north guard lines (SkyGardenPlan.GUARD.rect's x middle, its y0 and y1, at SkyGardenPlan.Z)
+--          from Plan.INT_X to Plan.PORTAL_X1, plan y 0 and Plan.PLATE, at Plan.Z_MAIN, through the building frame)
+--          and the Sky Garden's south and north guard lines (SkyGardenPlan.GUARD.rect's x middle, its y0 and y1, at
+--          SkyGardenPlan.Z, on Kit.world: the site)
 -- An area ProfileAreas names that WeatherSoundNames.Area doesn't warns: the clients would treat it as outside.
 -- Nothing here changes while the place runs. Script at ServerScriptService.DalbitSound.WeatherSound. Mirror of
 -- studio/sound/WeatherSound.server.luau in the project folder.
@@ -18,6 +21,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 -- the modules' types from their static paths; the runtime requires below wait for them by name
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
+type BuildingFrameT = typeof(require(ServerStorage.DalbitBuild.BuildingFrame))
 type PlaceNamesT = typeof(require(ServerStorage.DalbitBuild.PlaceNames))
 type SoundNamesT = typeof(require(ReplicatedStorage.DalbitSound.SoundNames))
 type NamesT = typeof(require(ReplicatedStorage.DalbitSound.WeatherSoundNames))
@@ -40,6 +44,7 @@ local BOOT = table.freeze({
 local build = ServerStorage:WaitForChild(BOOT.Build)
 local P = require(build:WaitForChild(BOOT.PlaceNames)) :: PlaceNamesT
 local Kit = require(build:WaitForChild(P.Kit)) :: KitT
+local BuildingFrame = require(build:WaitForChild(P.BuildingFrame)) :: BuildingFrameT
 local sound = ReplicatedStorage:WaitForChild(BOOT.Sound)
 local SN = require(sound:WaitForChild(BOOT.SoundNames)) :: SoundNamesT
 local N = require(sound:WaitForChild(BOOT.Names)) :: NamesT
@@ -67,9 +72,10 @@ end
 
 -- ProfileAreas' boxes, each a Configuration in `parent`
 local function publishAreas(parent: Instance)
-	local clubMin, clubMax = Kit.clubBox()
-	local umbraMin, umbraMax = Kit.umbraBox()
+	local clubMin, clubMax = Kit.clubPlate()
+	local umbraMin, umbraMax = Kit.umbraPlate()
 	local boxes = ProfileAreas.boxes({
+		frame = Kit.Building,
 		world = Kit.world,
 		club = { min = clubMin, max = clubMax },
 		umbra = { min = umbraMin, max = umbraMax },
@@ -96,6 +102,7 @@ local function publishAreas(parent: Instance)
 		c:SetAttribute(N.Attr.Order, i)
 		c:SetAttribute(N.Attr.Min, vector(b.min))
 		c:SetAttribute(N.Attr.Max, vector(b.max))
+		c:SetAttribute(N.Attr.Building, b.building)
 		c.Parent = parent
 	end
 end
@@ -107,8 +114,8 @@ local function publishHum(parent: Instance)
 	local guard = SkyGardenPlan.GUARD.rect
 	local gardenX = (guard[1] + guard[3]) / 2
 	local points: { [string]: Vector3 } = {
-		[N.Hum.PortalSouth] = Kit.world(portalX, 0, Plan.Z_MAIN + ear),
-		[N.Hum.PortalNorth] = Kit.world(portalX, Plan.PLATE, Plan.Z_MAIN + ear),
+		[N.Hum.PortalSouth] = BuildingFrame.toWorld(Kit.Building, portalX, 0, Plan.Z_MAIN + ear),
+		[N.Hum.PortalNorth] = BuildingFrame.toWorld(Kit.Building, portalX, Plan.PLATE, Plan.Z_MAIN + ear),
 		[N.Hum.GardenSouth] = Kit.world(gardenX, guard[2], SkyGardenPlan.Z + ear),
 		[N.Hum.GardenNorth] = Kit.world(gardenX, guard[4], SkyGardenPlan.Z + ear),
 	}
