@@ -32,6 +32,7 @@ use seoul_facades::lower::limits::MIN_THICKNESS;
 use seoul_facades::lower::solid::{Solid, cuboid};
 use seoul_facades::lower::{Coplanar, PartRow, Placement};
 use seoul_facades::names::{Builder, ElementId, ElementKind, Helper, Mat};
+use seoul_facades::study::gust::sites::tier;
 use seoul_facades::study::pieces::{loggia, louvres, vline};
 use seoul_facades::study::poly::{Edge, F, edges, rect};
 use seoul_facades::study::prism::PrismOpt;
@@ -52,7 +53,7 @@ const SITE_GLASS: u32 = 1;
 const SITE_LOGGIA: u32 = 2;
 const SITE_LOUVRES: u32 = 3;
 /// GUST's chamfer lines' site, which the show plays (`game::show::play`), and where the made-up one stands on face 0.
-const SITE_PLAYED: u32 = 550;
+const SITE_PLAYED: u32 = tier::SLOT_LINES;
 const PLAYED_U: f64 = 60.0;
 /// The loggia's and the louvres' extents on face 0: along it, and in height.
 const LOGGIA_U: [f64; 2] = [150.0, 190.0];

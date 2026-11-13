@@ -1,7 +1,7 @@
 //! T8: joint bands on SKY GATE's corner masses and leg ends beside the park and the terraces: level strips of
 //! `TowerJoint` across each mass's outer face, one every [`PITCH`] up from [`FROM`] (or the mass's foot) to [`TO`],
 //! laid by [`strips`], the one owner of inset strips. A mass's outer face is the one its light line stands on (the
-//! show's chamfer line, html line 863): each band is split either side of the line, every piece more than the show's
+//! show's chamfer line, html line 1092): each band is split either side of the line, every piece more than the show's
 //! clearance (`game::played::SHOW_CLEAR`) from it along the face, and is cut the same way round any other row that
 //! stands in its way ([`strips::cut`]).
 
