@@ -1,8 +1,8 @@
 --!strict
 -- Offline tests for the rain's carriers on the building frame (studio/sky/SkyCarriers.luau, SkyCarriers.rain): with Kit
 -- as it is, every drop and portal carrier is its identity carrier carried by Kit.Building; at the identity frame every
--- drop and portal carrier stands where Kit.world's mapping puts its plan point; at a turned, raised frame (the move's
--- frame, raised) the rain is made without an assert (no streak falls over the plate above the deck bottom, each portal
+-- drop and portal carrier stands where Kit.world's mapping puts its plan point; at a turned, raised frame (the test's
+-- own) the rain is made without an assert (no streak falls over the plate above the deck bottom, each portal
 -- streak ends on the main floor or within its slab), and every drop and portal carrier is its identity carrier carried
 -- by the frame (its position, its axes turned, its Size, Rate, Speed and Lifetime unchanged), while the wind and the
 -- fall stay the site's. Kit, BuildingFrame and SkyCarriers load in a shim environment with plain Vector3 and CFrame
@@ -178,8 +178,9 @@ local function eq(actual: any, expected: any, what: string)
 	end
 end
 
--- the move's frame, raised (docs/detail-notes/66/move-plan.md section 8's test frame)
+-- the test's own turned, raised frame, kept apart from Kit so the turn is tested whatever Kit.Building holds
 local TURNED = table.freeze({ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 })
+-- the identity frame (every field 0: no turn, no offset), the test's own: BuildingFrame names no identity value
 local IDENTITY = table.freeze({ plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = 0 })
 local KIND = SkyNames.Kind
 
