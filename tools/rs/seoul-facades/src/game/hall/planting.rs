@@ -8,8 +8,9 @@
 //!
 //! - **Lens** (an azalea): `planting`'s three discs of the mass from the foot to `h`.
 //! - **Shrub** (a hedge shrub, a fern): `garden_fit`'s three stacked discs, `r` across at the foot and `h` high.
-//! - **Rock**: `planting`'s rock of two and `rock_extras`' two more, its base on the foot and its cap's top at `h`, and
-//!   `garden_fit`'s moss pad round its foot ([`MOSS_ROCK`] of its spread) fitted to its bed ([`super::plants::moss`]):
+//! - **Rock**: `planting`'s rock of two and `rock_extras`' two more, its base on the foot and its cap's top at `h`, the
+//!   base and the skirt kept off its bed's edge stones ([`super::plants::rock`]: the base cut back to them, the skirt
+//!   moved off them and, where it must be, made smaller within the rock's margin), and `garden_fit`'s moss pad round its foot ([`MOSS_ROCK`] of its spread) fitted to its bed ([`super::plants::moss`]):
 //!   inside the bed it stands in, off the bed's edge stones and short of every other rock, moved the least way off the
 //!   foot where it can't be centred there, and none where that leaves it narrower than the rock's base, as
 //!   `garden_fit`'s rocks are.
@@ -33,10 +34,9 @@ use std::f64::consts::TAU;
 use geom::Vec3;
 
 use super::keys::PlantKind as HallPlantKind;
-use super::plants::{Made, Part, bamboo, local, maple, moss, part_of, pine};
+use super::plants::{Made, Part, bamboo, local, maple, moss, part_of, pine, rock as rock_fit};
 use super::status::{PlantBuild, PlantStatus, plant_status};
 use super::table::{HallTable, Plant, data};
-use crate::Result;
 use crate::game::garden_fit::plants::{MOSS_ROCK, SHRUB_SEED, moss_pad, shrub_discs, soil_ring, understorey_discs};
 use crate::game::layers::DetailLayer;
 use crate::game::park::solids::Local;
@@ -44,9 +44,11 @@ use crate::game::planting::plants::{Mass, Plant as Planting, PlantKind};
 use crate::game::planting::shapes::{
     ROCK_RISE, ROCK_TALL, TREE_FOOT, ico_long, margin, pieces, rock_extras, tree_extras,
 };
+use crate::lower::Coplanar;
 use crate::names::Mat;
 use crate::study::PieceTag;
 use crate::study::rng::Lcg;
+use crate::{FacadeError, Result};
 
 /// A shrub's sizes are the placement's own: its spread and height at a scale of one.
 const UNSCALED: f64 = 1.0;
@@ -74,17 +76,25 @@ pub struct PlantPart {
     pub collide: bool,
 }
 
-/// The parts of every placement whose kind is built, in the table's order, each tagged `tag`.
-pub fn planting(t: &HallTable, tag: PieceTag, tol: f64) -> Result<Vec<PlantPart>> {
+/// The parts of every placement whose kind is built, in the table's order, each tagged `tag`, fitted by the coplanar
+/// values `coplanar`.
+pub fn planting(t: &HallTable, tag: PieceTag, coplanar: Coplanar) -> Result<Vec<PlantPart>> {
     let mut out = Vec::new();
     for (row, plant) in t.plants.iter().enumerate() {
-        out.extend(placement(t, row, plant, tag, tol)?);
+        out.extend(placement(t, row, plant, tag, coplanar)?);
     }
     Ok(out)
 }
 
-/// One placement's parts; none for a kind that waits. A bed's top holds a rock's foot within `tol`.
-pub fn placement(t: &HallTable, row: usize, plant: &Plant, tag: PieceTag, tol: f64) -> Result<Vec<PlantPart>> {
+/// One placement's parts; none for a kind that waits. A bed's top holds a rock's foot within `coplanar.tol`, and a
+/// rock's skirt stands `coplanar.set` off its bed's edge stones ([`rock_fit`]).
+pub fn placement(
+    t: &HallTable,
+    row: usize,
+    plant: &Plant,
+    tag: PieceTag,
+    coplanar: Coplanar,
+) -> Result<Vec<PlantPart>> {
     let PlantStatus::Built(build) = plant_status(plant.kind) else {
         return Ok(Vec::new());
     };
@@ -104,7 +114,7 @@ pub fn placement(t: &HallTable, row: usize, plant: &Plant, tag: PieceTag, tol: f
     let made: Vec<Made> = match build {
         PlantBuild::Lens => lens(plant, tag)?,
         PlantBuild::Shrub => shrub(plant),
-        PlantBuild::Rock => rock(t, row, plant, tag, tol)?,
+        PlantBuild::Rock => rock(t, row, plant, tag, coplanar)?,
         PlantBuild::Tree => tree(row, plant, tag)?,
         PlantBuild::Pine => pine::pine(plant, tag)?,
         PlantBuild::Maple => maple::maple(plant, tag)?,
@@ -170,8 +180,11 @@ fn shrub(plant: &Plant) -> Vec<Made> {
         .collect()
 }
 
-/// A rock: `planting`'s two, `rock_extras`' two and its moss pad (module doc).
-fn rock(t: &HallTable, row: usize, plant: &Plant, tag: PieceTag, tol: f64) -> Result<Vec<Made>> {
+/// Why [`rock_masses`] fails: `planting` and `rock_extras` made other than a rock's base, cap, skirt and crest.
+pub const ROCK_PARTS: &str = "a rock's constructors made other than its base, cap, skirt and crest";
+
+/// A rock's mass as `planting` and `rock_extras` make it, before its fit to its bed: its base, cap, skirt and crest.
+pub(super) fn rock_masses(plant: &Plant, tag: PieceTag) -> Result<[Local; 4]> {
     // The base stands `ROCK_RISE / ROCK_TALL` of the semi-axis under the centre; the cap reaches `ico_long` of it.
     let foot = ROCK_RISE / ROCK_TALL;
     let semi_y = plant.h / (foot + ico_long());
@@ -181,10 +194,19 @@ fn rock(t: &HallTable, row: usize, plant: &Plant, tag: PieceTag, tol: f64) -> Re
         masses: vec![m],
         trunk: None,
     };
-    let mut made: Vec<Made> = pieces(&rock)?
-        .iter()
-        .chain(&rock_extras(&m))
-        .map(|p| (Part::Mass, local(p), DetailLayer::Planting))
+    let parts: Vec<Local> = pieces(&rock)?.iter().chain(&rock_extras(&m)).map(local).collect();
+    parts.try_into().map_err(|_| FacadeError::Junction(ROCK_PARTS))
+}
+
+/// A rock: `planting`'s two and `rock_extras`' two, the base and the skirt fitted to its bed, and its moss pad (module
+/// doc).
+fn rock(t: &HallTable, row: usize, plant: &Plant, tag: PieceTag, coplanar: Coplanar) -> Result<Vec<Made>> {
+    let tol = coplanar.tol;
+    let [base, cap, skirt, crest] = rock_masses(plant, tag)?;
+    let (base, skirt) = rock_fit::fit(t, plant, &base, &skirt, coplanar)?;
+    let mut made: Vec<Made> = [base, cap, skirt, crest]
+        .into_iter()
+        .map(|p| (Part::Mass, p, DetailLayer::Planting))
         .collect();
     let [x, _, z] = plant.at;
     let others = t

@@ -19,7 +19,7 @@ use super::classes::RANKING;
 use super::keep::{IN_KEEP_OUT, Reader, clear};
 use super::keys::{ClassId, Group, HallKey, KeepId, LightKind, PlantKind};
 use super::lights::{Host, host};
-use super::planting::placement;
+use super::planting::{placement, rock_masses};
 use super::seats::{NO_FACING, seats};
 use super::status::{Package, PlantStatus, Status, plant_status, status};
 use super::table::{DATA_FILE, HallTable, parse, table};
@@ -49,8 +49,12 @@ fn kit() -> Kit {
     Kit::load(&repo()).unwrap()
 }
 
+fn coplanar() -> Coplanar {
+    Coplanar::read(&kit()).unwrap().0
+}
+
 fn tol() -> f64 {
-    Coplanar::read(&kit()).unwrap().0.tol
+    coplanar().tol
 }
 
 fn gust_place() -> Placement {
@@ -233,7 +237,7 @@ fn every_light_has_one_host_and_a_kit_kind() {
         };
         assert_eq!(t.pieces[row].key, l.key);
     }
-    let (_, lights) = parts_and_lights(t, &gust_place(), TowerKey::Gust, tag(), seat_t(), tol).unwrap();
+    let (_, lights) = parts_and_lights(t, &gust_place(), TowerKey::Gust, tag(), seat_t(), coplanar()).unwrap();
     assert_eq!(lights.values().map(Vec::len).sum::<usize>(), t.lights.len());
 }
 
@@ -293,11 +297,10 @@ fn a_seat_without_a_facing_is_refused() {
 /// `plantKinds[kind].parts`, exactly, and a kind that waits makes none.
 #[test]
 fn each_built_plant_kind_makes_its_rows_parts() {
-    let t = t();
-    let tol = tol();
+    let (t, coplanar) = (t(), coplanar());
     let mut differ = Vec::new();
     for (row, p) in t.plants.iter().enumerate() {
-        let parts = placement(t, row, p, tag(), tol).unwrap();
+        let parts = placement(t, row, p, tag(), coplanar).unwrap();
         let want = match plant_status(p.kind) {
             PlantStatus::Built(_) => t.plant_kind(p.kind).unwrap().parts,
             PlantStatus::NotYet => 0,
@@ -307,7 +310,7 @@ fn each_built_plant_kind_makes_its_rows_parts() {
         }
     }
     assert_eq!(differ, [], "the placements whose parts differ from their row's");
-    plant_parts(t, &gust_place(), TowerKey::Gust, tag(), tol).unwrap();
+    plant_parts(t, &gust_place(), TowerKey::Gust, tag(), coplanar).unwrap();
 }
 
 /// Catches a part the limits refuse or two parts the layers can't part: every part the package makes is a part, and
@@ -318,7 +321,7 @@ fn every_part_is_a_part_and_the_layers_place_them() {
     let kit = kit();
     let (coplanar, _) = Coplanar::read(&kit).unwrap();
     let place = gust_place();
-    let (parts, _) = parts_and_lights(t, &place, TowerKey::Gust, tag(), seat_t(), coplanar.tol).unwrap();
+    let (parts, _) = parts_and_lights(t, &place, TowerKey::Gust, tag(), seat_t(), coplanar).unwrap();
     // Each part its own call, so an error's tag names the part.
     let mut placed: Vec<Placed> = parts
         .iter()
@@ -383,7 +386,7 @@ fn every_key_has_its_own_element() {
         usize::try_from(last - first + 1).unwrap(),
         "the groups fill the hall's range"
     );
-    let (parts, _) = parts_and_lights(t(), &gust_place(), TowerKey::Gust, tag(), seat_t(), tol()).unwrap();
+    let (parts, _) = parts_and_lights(t(), &gust_place(), TowerKey::Gust, tag(), seat_t(), coplanar()).unwrap();
     for p in &parts {
         let ElementPart::Element { kind, b, .. } = p.element.part else {
             panic!("{:?}", p.element);
@@ -602,7 +605,7 @@ fn a_rocks_moss_pad_stays_off_its_beds_edge_stones() {
     let mut pads = 0;
     let rocks = t.plants.iter().filter(|p| p.kind == PlantKind::Rock).count();
     for (row, plant) in t.plants.iter().enumerate().filter(|(_, p)| p.kind == PlantKind::Rock) {
-        for pad in placement(t, row, plant, tag(), tol)
+        for pad in placement(t, row, plant, tag(), coplanar())
             .unwrap()
             .iter()
             .filter(|p| p.entry == moss)
@@ -628,4 +631,92 @@ fn a_rocks_moss_pad_stays_off_its_beds_edge_stones() {
         }
     }
     assert_eq!(pads, rocks);
+}
+
+/// The corners of the box `l`.
+fn box_corners(l: &Local) -> Vec<Vec3> {
+    let half = l.size.map(|s| s / 2.0);
+    let mut out = Vec::new();
+    for a in [-1.0, 1.0] {
+        for b in [-1.0, 1.0] {
+            for c in [-1.0, 1.0] {
+                out.push(l.centre + l.axes[0] * (a * half[0]) + l.axes[1] * (b * half[1]) + l.axes[2] * (c * half[2]));
+            }
+        }
+    }
+    out
+}
+
+/// How deep the boxes `a` and `b` run into each other: their least overlap along their separating axes (each one's
+/// three axes and the crossings of the two), none or less where they are apart.
+fn box_depth(a: &Local, b: &Local) -> f64 {
+    let (ca, cb) = (box_corners(a), box_corners(b));
+    let mut axes: Vec<Vec3> = a.axes.iter().chain(&b.axes).copied().collect();
+    for u in a.axes {
+        for v in b.axes {
+            if let Ok(n) = u.cross(v).normalise() {
+                axes.push(n);
+            }
+        }
+    }
+    axes.iter()
+        .map(|n| {
+            let span = |c: &[Vec3]| {
+                c.iter()
+                    .map(|p| p.dot(*n))
+                    .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), d| (lo.min(d), hi.max(d)))
+            };
+            let ((alo, ahi), (blo, bhi)) = (span(&ca), span(&cb));
+            ahi.min(bhi) - alo.max(blo)
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+
+/// Catches a rock run into its bed's edge stones: every part of every rock (its base, cap, skirt, crest and moss pad)
+/// runs no deeper than `tol` into any edge stone of its element, no part of its mass reaches farther from the foot than
+/// its base's corners as made (the rock's margin), and a rock whose parts as made are clear of the stones keeps them as made.
+#[test]
+fn a_rock_stays_off_its_beds_edge_stones() {
+    let (t, tol) = (t(), tol());
+    let (mut rocks, mut fitted) = (0, 0);
+    for (row, plant) in t.plants.iter().enumerate().filter(|(_, p)| p.kind == PlantKind::Rock) {
+        rocks += 1;
+        let stones: Vec<Local> = t
+            .pieces
+            .iter()
+            .filter(|p| p.key == plant.key && p.class == ClassId::BedEdge)
+            .map(super::frame::piece_local)
+            .collect();
+        let made = rock_masses(plant, tag()).unwrap();
+        let parts = placement(t, row, plant, tag(), coplanar()).unwrap();
+        let [x, _, z] = plant.at;
+        let reach = |l: &Local| {
+            box_corners(l)
+                .iter()
+                .map(|p| (p.x - x).hypot(p.z - z))
+                .fold(0.0, f64::max)
+        };
+        let most = reach(&made[0]);
+        for (k, part) in parts.iter().enumerate() {
+            for (s, stone) in stones.iter().enumerate() {
+                let depth = box_depth(&part.local, stone);
+                assert!(
+                    depth <= tol,
+                    "rock row {row}: its part {k} runs {depth} into edge stone {s}"
+                );
+            }
+        }
+        for (k, part) in parts.iter().take(made.len()).enumerate() {
+            let far = reach(&part.local);
+            assert!(
+                far <= most + tol,
+                "rock row {row}: its part {k} reaches {far}, its base {most}"
+            );
+        }
+        let crossed = made.iter().any(|m| stones.iter().any(|s| box_depth(m, s) > tol));
+        let kept = made.iter().zip(&parts).all(|(m, p)| *m == p.local);
+        assert!(crossed || kept, "rock row {row}: clear of its stones, yet fitted");
+        fitted += usize::from(crossed);
+    }
+    assert!(rocks > 0 && fitted < rocks, "{fitted} of {rocks} rocks fitted");
 }

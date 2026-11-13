@@ -171,7 +171,7 @@ fn every_detail_meets_its_host_and_clears_every_other_row() {
     let rows = built(t);
     let parts = all();
     let seat_t = kit().number(&["Detail", "SEAT_T"]).unwrap();
-    let (hall, _) = parts_and_lights(t, &gust_place(), TowerKey::Gust, tag(0), seat_t, tol).unwrap();
+    let (hall, _) = parts_and_lights(t, &gust_place(), TowerKey::Gust, tag(0), seat_t, coplanar()).unwrap();
     let mut others: Vec<Local> = hall
         .iter()
         .filter(|p| !matches!(p.source, Source::Piece(_)))
@@ -278,7 +278,7 @@ fn the_detail_places_against_the_halls_rows_unmoved() {
     let t = t();
     let (coplanar, place) = (coplanar(), gust_place());
     let seat_t = kit().number(&["Detail", "SEAT_T"]).unwrap();
-    let (mut parts, _) = parts_and_lights(t, &place, TowerKey::Gust, tag(0), seat_t, coplanar.tol).unwrap();
+    let (mut parts, _) = parts_and_lights(t, &place, TowerKey::Gust, tag(0), seat_t, coplanar).unwrap();
     let (with_rows, detail) = split(detail_parts(t, &place, TowerKey::Gust, &values(), coplanar).unwrap());
     let first = parts.len();
     parts.extend(with_rows);

@@ -19,14 +19,15 @@ pub struct Pad {
 }
 
 /// A piece's frame across the ground: its centre (x, z) and its yaw's sine and cosine.
-struct Ground {
+pub(super) struct Ground {
     at: [f64; 2],
     sin: f64,
     cos: f64,
 }
 
 impl Ground {
-    fn of(p: &Piece) -> Self {
+    /// The frame of `p`.
+    pub(super) fn of(p: &Piece) -> Self {
         let (sin, cos) = p.yaw.to_radians().sin_cos();
         Self {
             at: [p.centre[0], p.centre[2]],
@@ -36,18 +37,42 @@ impl Ground {
     }
 
     /// The point (x, z) in the frame: along the piece's length, then across it.
-    fn local(&self, x: f64, z: f64) -> [f64; 2] {
+    pub(super) fn local(&self, x: f64, z: f64) -> [f64; 2] {
         let (dx, dz) = (x - self.at[0], z - self.at[1]);
         [dx * self.cos + dz * self.sin, -dx * self.sin + dz * self.cos]
     }
 
     /// The frame's point (along, across) as (x, z).
-    fn world(&self, u: f64, w: f64) -> [f64; 2] {
+    pub(super) fn world(&self, u: f64, w: f64) -> [f64; 2] {
         [
             self.at[0] + u * self.cos - w * self.sin,
             self.at[1] + u * self.sin + w * self.cos,
         ]
     }
+
+    /// The frame's along and across directions, J's frame.
+    pub(super) fn axes(&self) -> [Vec3; 2] {
+        [Vec3::new(self.cos, 0.0, self.sin), Vec3::new(-self.sin, 0.0, self.cos)]
+    }
+}
+
+/// The bed or lawn of the rock `plant`'s element whose top holds its foot within `tol`.
+pub(super) fn bed<'a>(t: &'a HallTable, plant: &Plant, tol: f64) -> Option<&'a Piece> {
+    let [x, y, z] = plant.at;
+    t.pieces.iter().find(|p| {
+        p.key == plant.key
+            && matches!(p.class, ClassId::Moss | ClassId::Lawn)
+            && (p.centre[1] + p.size[1] / 2.0 - y).abs() <= tol
+            && gap(p, x, z) <= 0.0
+    })
+}
+
+/// The edge stones of the rock `plant`'s element.
+pub(super) fn edge_stones<'a>(t: &'a HallTable, plant: &Plant) -> Vec<&'a Piece> {
+    t.pieces
+        .iter()
+        .filter(|p| p.key == plant.key && p.class == ClassId::BedEdge)
+        .collect()
 }
 
 /// The distance across the ground from (x, z) to the footprint of `p`.
@@ -58,7 +83,7 @@ fn gap(p: &Piece, x: f64, z: f64) -> f64 {
 }
 
 /// The footprint of `p` in `frame`: its low and high corner, along then across.
-fn bounds(p: &Piece, frame: &Ground) -> [[f64; 2]; 2] {
+pub(super) fn bounds(p: &Piece, frame: &Ground) -> [[f64; 2]; 2] {
     let own = Ground::of(p);
     let (hu, hw) = (p.size[0] / 2.0, p.size[2] / 2.0);
     let mut lo = [f64::INFINITY; 2];
@@ -78,22 +103,12 @@ fn bounds(p: &Piece, frame: &Ground) -> [[f64; 2]; 2] {
 #[must_use]
 pub fn fit(t: &HallTable, plant: &Plant, want: f64, others: f64, least: f64, tol: f64) -> Option<Pad> {
     let [x, y, z] = plant.at;
-    let mine = |p: &&Piece| p.key == plant.key;
-    let bed = t.pieces.iter().filter(mine).find(|p| {
-        matches!(p.class, ClassId::Moss | ClassId::Lawn)
-            && (p.centre[1] + p.size[1] / 2.0 - y).abs() <= tol
-            && gap(p, x, z) <= 0.0
-    })?;
+    let bed = bed(t, plant, tol)?;
     let frame = Ground::of(bed);
     let foot = frame.local(x, z);
     let mut lo = [-bed.size[0] / 2.0, -bed.size[2] / 2.0];
     let mut hi = [bed.size[0] / 2.0, bed.size[2] / 2.0];
-    let edges: Vec<&Piece> = t
-        .pieces
-        .iter()
-        .filter(mine)
-        .filter(|p| p.class == ClassId::BedEdge)
-        .collect();
+    let edges = edge_stones(t, plant);
     for edge in &edges {
         let [elo, ehi] = bounds(edge, &frame);
         for k in 0..2 {

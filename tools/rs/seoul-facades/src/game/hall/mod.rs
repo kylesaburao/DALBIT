@@ -235,11 +235,11 @@ pub fn plant_parts(
     place: &Placement,
     tower: TowerKey,
     tag: PieceTag,
-    tol: f64,
+    coplanar: Coplanar,
 ) -> Result<Vec<HallPart>> {
     let mut out: Vec<HallPart> = Vec::new();
-    for p in planting::planting(t, tag, tol)? {
-        keep::clear(&p.local, Reader::Planting, &t.keep, tol)?;
+    for p in planting::planting(t, tag, coplanar)? {
+        keep::clear(&p.local, Reader::Planting, &t.keep, coplanar.tol)?;
         let k = out
             .iter()
             .filter(|q| matches!(q.source, Source::Plant(r, _) if r == p.row))
@@ -271,11 +271,12 @@ pub fn parts_and_lights(
     tower: TowerKey,
     tag: PieceTag,
     seat_t: f64,
-    tol: f64,
+    coplanar: Coplanar,
 ) -> Result<(Vec<HallPart>, Lights)> {
+    let tol = coplanar.tol;
     let mut parts = table_parts(t, place, tower, tol)?;
     parts.extend(seat_parts(t, place, tower, seat_t, tol)?);
-    parts.extend(plant_parts(t, place, tower, tag, tol)?);
+    parts.extend(plant_parts(t, place, tower, tag, coplanar)?);
     parts.sort_by_key(|p| (p.element, p.source));
     let mut out = Lights::new();
     for light in &t.lights {
@@ -309,7 +310,7 @@ pub fn hall(inputs: &HallInputs<'_>) -> Result<GameOut> {
     let tag = glow.tag();
     let tower = (inputs.element_of)(&tag).tower;
     let t = table::table()?;
-    let (mut parts, lights) = parts_and_lights(t, inputs.place, tower, tag, inputs.seat_t, inputs.coplanar.tol)?;
+    let (mut parts, lights) = parts_and_lights(t, inputs.place, tower, tag, inputs.seat_t, inputs.coplanar)?;
     let detail = detail::detail_parts(t, inputs.place, tower, &inputs.detail, inputs.coplanar)?;
     let (with_rows, after) = detail::split(detail);
     parts.extend(with_rows);

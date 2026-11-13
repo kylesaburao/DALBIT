@@ -60,9 +60,13 @@ fn t() -> &'static HallTable {
     table().unwrap()
 }
 
-fn tol() -> f64 {
+fn coplanar() -> Coplanar {
     let repo = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    Coplanar::read(&kit::Kit::load(&repo).unwrap()).unwrap().0.tol
+    Coplanar::read(&kit::Kit::load(&repo).unwrap()).unwrap().0
+}
+
+fn tol() -> f64 {
+    coplanar().tol
 }
 
 fn tag() -> PieceTag {
@@ -141,10 +145,10 @@ fn extent(part: &Local, foot: Vec3) -> (f64, f64, f64) {
 /// makes exactly its row's `parts`.
 #[test]
 fn every_placement_makes_its_rows_parts() {
-    let (t, tol) = (t(), tol());
+    let (t, coplanar) = (t(), coplanar());
     let mut seen = 0;
     for (row, plant) in placements() {
-        let made = placement(t, row, plant, tag(), tol).unwrap();
+        let made = placement(t, row, plant, tag(), coplanar).unwrap();
         assert_eq!(
             made.len(),
             t.plant_kind(plant.kind).unwrap().parts,
@@ -165,7 +169,7 @@ fn every_part_stays_inside_its_drawing_and_height() {
         let [x, y, z] = plant.at;
         let foot = Vec3::new(x, y, z);
         let bound = reach(plant);
-        for p in placement(t, row, plant, tag(), tol).unwrap() {
+        for p in placement(t, row, plant, tag(), coplanar()).unwrap() {
             let (far, low, high) = extent(&p.local, foot);
             assert!(
                 far <= bound + tol,
@@ -186,14 +190,14 @@ fn every_part_stays_inside_its_drawing_and_height() {
 /// Catches a canopy players walk into: only the trunks and culms collide, three a pine, one a maple, one a culm.
 #[test]
 fn only_trunks_and_culms_collide() {
-    let (t, tol) = (t(), tol());
+    let (t, coplanar) = (t(), coplanar());
     for (row, plant) in placements() {
         let want = match plant.kind {
             HallPlantKind::Pine => 3,
             HallPlantKind::Bamboo => CULMS,
             _ => 1,
         };
-        let made = placement(t, row, plant, tag(), tol).unwrap();
+        let made = placement(t, row, plant, tag(), coplanar).unwrap();
         assert_eq!(
             made.iter().filter(|p| p.collide).count(),
             want,
@@ -207,11 +211,11 @@ fn only_trunks_and_culms_collide() {
 /// script draws, and the generator before the first clump is the page's seed.
 #[test]
 fn a_clumps_culms_stand_where_the_page_draws_them() {
-    let (t, tol) = (t(), tol());
+    let (t, coplanar) = (t(), coplanar());
     for (row, feet) in DRAWN_FEET {
         let plant = &t.plants[row];
         assert_eq!(plant.kind, HallPlantKind::Bamboo);
-        let made = placement(t, row, plant, tag(), tol).unwrap();
+        let made = placement(t, row, plant, tag(), coplanar).unwrap();
         let culms: Vec<&Local> = made.iter().filter(|p| p.collide).map(|p| &p.local).collect();
         assert_eq!(culms.len(), feet.len());
         for (culm, [fx, fz]) in culms.iter().zip(feet) {

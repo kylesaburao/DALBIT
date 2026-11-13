@@ -18,12 +18,13 @@
 //! twig, and a pine's top pad, which the drawing stands clear above the trunk's head, takes a leader ([`pine`]); a
 //! culm takes `garden_fit`'s node rings ([`bamboo`]).
 //!
-//! [`moss`] fits a rock's moss pad to its bed.
+//! [`rock`] fits a rock's base and skirt to its bed, and [`moss`] its moss pad.
 
 pub mod bamboo;
 pub mod maple;
 pub mod moss;
 pub mod pine;
+pub mod rock;
 #[cfg(test)]
 mod tests;
 
