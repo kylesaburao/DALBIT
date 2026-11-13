@@ -82,9 +82,10 @@ suitable for orchestrator"; `.claude/agents/builder.md`). Implementers and build
 
 ## Handover state (2026-11-13, the fourth Opus gust-sky, replaced at about 400k tokens; read this first)
 
-Worktrees, all under `/Users/kyle/Documents/MOONLIGHT/`: `-gust-sky-docs` (docs landings), `-gust-sky-f6e` (branch
-`gust-sky-f6e`, F6e, in the director's landing queue); the rest landed and safe to remove (`-gust-sky-f6` on
-`gust-sky-f6c`, `-gust-sky-f6d`, `-gust-sky-stalls`, `-gust-sky-parklift`, `-gust-sky-spawn`, `-gust-sky-readme`).
+Worktrees, all under `/Users/kyle/Documents/MOONLIGHT/` (the fifth gust-sky removed every landed one, 2026-11-13):
+`-gust-sky-docs` (docs landings), `-gust-sky-f6e` (branch `gust-sky-f6e`, F6e, in the director's landing queue),
+`-gust-sky-kind` (branch `gust-sky-kind`, open item 3), `-gust-sky-h` (`gust-sky-1b-h`, kept: three commits not on main by
+patch, folded into step 1b's close).
 
 **Live on main (code reaches MOONLIGHT through Rojo):**
 - NPC walks: stalls 4cd8a6078 (NpcSteer split out of NpcWalk; an idle body counts as still, NpcSense.isStill; a still
@@ -135,9 +136,12 @@ rides in gust-hall's hall turn Play.
    at a face, a face end and a chamfer set down on the ring.
 2. The park lift goes live with gust-hall's hall turn; check in that Play: the leaves slide in the shaft glass, the
    displays and the HUD chip.
-3. The updraft's kind attribute is never cleared between gusts (logs only).
-4. Next pass: `UpdraftRules.luau` and `player/tests/updraft.luau` over the split rule; b6's `J_BLOCK_SIZE`
-   (51908bf0a) is moot once gust_court_kit.rs is gone.
+3. The updraft's kind attribute: `gust-sky-kind` 9536147ba (on F6e's tip) clears UpdraftKind each scan once the last
+   gust's carry has ended (UpdraftGust stays; README Gusts says so); gate ALL PASS. Rebased onto main once F6e lands;
+   lands on the director's word, after the hall turn's Play has passed (so the attribute doesn't change under it).
+4. Closed with no split (the director, 2026-11-13): after F6e `UpdraftRules.luau` is 544 lines with 10 top-level
+   locals and `player/tests/updraft.luau` 870 with 56, far under the split rule (about 1,000 lines, near 200
+   locals); b6's `J_BLOCK_SIZE` goes with gust_court_kit.rs in F6e.
 
 ## Handover state (2026-11-13, the third Opus gust-sky, replaced at about 400k tokens)
 
