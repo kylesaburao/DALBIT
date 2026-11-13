@@ -245,6 +245,12 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     (72, 90) standing on the walk to the bays' gate at x 74 to 86 in the guard at z 108.2): "Move the loungers". The
     gate stays as the bays page draws it; those loungers, the umbrella and the bin shift aside to keep a clear walk to
     the gate. Owner: skygate-sky (the park fit-out).
+82. **The HUD's word fade** (the accepted boards cross-fade the words between ride states; the build cut between them,
+    since a second text layer clips the buttons' focus outlines): "Build the fade". The shared HUD panel gains the
+    second layer without clipping the focus outlines.
+83. **A seated rider in a resting car** (a touch rider on a one-destination route got no panel and no prompt): "Yes,
+    always show it". Every seated rider in a resting car sees the panel with RIDE TO <name>, or the pick card when
+    there is more than one destination.
 
 ## Next
 
