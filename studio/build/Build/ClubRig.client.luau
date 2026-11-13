@@ -37,7 +37,7 @@
 -- ReplicatedStorage.ClubLife's ReduceMotion names; Kit.Settings), nothing flashes; read each frame, so it follows the
 -- setting at once (each part's header says what it does instead).
 -- Nothing it sets replicates. Values are attributes the build wrote on this script (Kit.Detail, Kit.Light, the colours,
--- and the pit and VIP boxes in world space). Template (RunContext Client, disabled): Build clones it into the Eclipse
+-- and the pit's box on the Building's frame). Template (RunContext Client, disabled): Build clones it into the Eclipse
 -- zone's Rig model. Mirror of studio/build/Build/ClubRig.client.luau in the project folder.
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

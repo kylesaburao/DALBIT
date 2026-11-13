@@ -2,9 +2,10 @@
 -- ECLIPSE's light rig: the moving heads, their lights and lenses, and their burst beams.
 --   ClubRigHeads.step(s)   -- each head's aim, ease and slew, its light and lens, then one BulkMoveTo of every head
 --   ClubRigHeads.beams(s)  -- each head's Core and Glow beams
--- The heads scan the dance pit (the box PitMin..PitMax) across the motion's spread and keep scanning through a drop and
--- under "Strobe": they flash where they are. The VIP heads (each with the part of the VIP ledge it can light as its VipLo
--- and VipHi attributes) sweep that part for half of each VipPeriod, always in reach; a pit target beyond a head's Range
+-- The heads scan the dance pit (its box PitBox and PitSize, in the box's own axes, so the scan turns with the Building)
+-- across the motion's spread and keep scanning through a drop and under "Strobe": they flash where they are. The VIP
+-- heads (each with the part of the VIP ledge it can light as its VipBox and VipSize attributes) sweep that part the same
+-- way for half of each VipPeriod, always in reach; a pit target beyond a head's Range
 -- (HeadRange) comes in along the floor toward the point under it, so every pool lands. Each head eases toward its
 -- target (HeadEase) under a speed cap per frame (its speed with the motion), taking whichever of the two equivalent pan
 -- and tilt pairs (pan a half turn round, tilt mirrored) is nearer, so a target passing under a head never whips the yoke
@@ -44,35 +45,42 @@ local function wrap(x: number): number
 	return (x + TURN / 2) % TURN - TURN / 2
 end
 
--- a head's scan target at time t in the box lo..hi (world), spread across `spread` of its half-size
-local function scan(s: State, lo: Vector3, hi: Vector3, t: number, phase: number, spread: number): Vector3
+-- a head's scan target at time t on the floor of the box (its centre and axes, and its size along them), spread across
+-- `spread` of its half-size along the box's own X and Z
+local function scan(s: State, box: CFrame, size: Vector3, t: number, phase: number, spread: number): Vector3
 	local scanPeriod, scanRatio = s.cfg.scanPeriod, s.cfg.scanRatio
-	local c, h = (lo + hi) / 2, (hi - lo) / 2
-	return Vector3.new(
-		c.X + h.X * spread * math.sin(TURN * t / scanPeriod + phase),
-		lo.Y,
-		c.Z + h.Z * spread * math.sin(TURN * t / (scanPeriod * scanRatio) + phase)
-	)
+	local h = size / 2
+	return box
+		* Vector3.new(
+			h.X * spread * math.sin(TURN * t / scanPeriod + phase),
+			-h.Y,
+			h.Z * spread * math.sin(TURN * t / (scanPeriod * scanRatio) + phase)
+		)
+end
+
+-- the world height of a box's floor: half its height under its centre
+local function floorOf(box: CFrame, size: Vector3): number
+	return box.Position.Y - size.Y / 2
 end
 
 -- head e's target this frame, in reach, and whether it sweeps the VIP ledge (its beams' floor set to match)
 local function target(s: State, e: Head, i: number, cones: Bus?): (Vector3, boolean)
 	local c, t = s.cfg, s.t
-	local pitMin, pitMax = c.pitMin, c.pitMax
+	local pitBox, pitSize = c.pitBox, c.pitSize
 	local phase = TURN * (i - 1) / #s.fx.heads
-	local vipLo, vipHi = e.vipLo, e.vipHi
-	local vip = vipLo ~= nil and vipHi ~= nil and t % c.vipPeriod < c.vipPeriod / 2
+	local vipBox, vipSize = e.vipBox, e.vipSize
+	local vip = vipBox ~= nil and vipSize ~= nil and t % c.vipPeriod < c.vipPeriod / 2
 	local aim
-	if vip and vipLo ~= nil and vipHi ~= nil then
-		e.floorY = vipLo.Y + c.beamClear
-		aim = scan(s, vipLo, vipHi, t, phase, s.spread)
+	if vip and vipBox ~= nil and vipSize ~= nil then
+		e.floorY = floorOf(vipBox, vipSize) + c.beamClear
+		aim = scan(s, vipBox, vipSize, t, phase, s.spread)
 	else
-		e.floorY = pitMin.Y + c.beamClear
-		aim = scan(s, pitMin, pitMax, t, phase, s.spread)
+		e.floorY = floorOf(pitBox, pitSize) + c.beamClear
+		aim = scan(s, pitBox, pitSize, t, phase, s.spread)
 	end
 	local busAim = if cones ~= nil then cones.aim[e.index] else nil
 	if cones ~= nil and busAim ~= nil then
-		aim, vip, e.floorY = aim:Lerp(busAim, cones.blend or 1), false, pitMin.Y + c.beamClear
+		aim, vip, e.floorY = aim:Lerp(busAim, cones.blend or 1), false, floorOf(pitBox, pitSize) + c.beamClear
 	end
 	-- a pit target beyond the light's Range comes in along the floor toward the point under the head, so its pool
 	-- always lands (a VIP target is in reach by its box)

@@ -37,6 +37,7 @@ type State = ClubRigState.State
 
 local TURN = 2 * math.pi -- a full turn, in radians
 local GOLDEN = (1 + math.sqrt(5)) / 2 -- the golden ratio: the haze patches' second axis, so a path never repeats
+local SIGNS = { -1, 1 } -- a box's corners: each half-size taken either way
 local H = ClubRigNames.Haze
 local G = ClubNames.Geometry
 
@@ -141,6 +142,22 @@ local function constructionRect(lo: Vector3, hi: Vector3): { number }
 	return { lo.X, -hi.Y, hi.X, -lo.Y }
 end
 
+-- the pit's footprint in construction terms { X0, Z0, X1, Z1 }, min to max: the extent of its box's corners (PitBox on
+-- the building frame, PitSize along its axes) taken back off the frame (onFrame, nil at the identity frame), so it lies
+-- in the field's grid as the club's and the vestibule's rects do
+local function pitFootprint(box: CFrame, size: Vector3, onFrame: CFrame?): { number }
+	local half = size / 2
+	local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge
+	for _, sx in SIGNS do
+		for _, sz in SIGNS do
+			local world = box * Vector3.new(sx * half.X, 0, sz * half.Z)
+			local p = if onFrame ~= nil then onFrame:PointToObjectSpace(world) else world
+			x0, z0, x1, z1 = math.min(x0, p.X), math.min(z0, p.Z), math.max(x1, p.X), math.max(z1, p.Z)
+		end
+	end
+	return { x0, z0, x1, z1 }
+end
+
 -- the field's columns and the accent's patches, made again from the values (shape) over the band's column; lo and hi
 -- the club's plate box (ClubLife's ClubMin..ClubMax)
 local function make(s: State, shape: string, band: BasePart, lo: Vector3, hi: Vector3)
@@ -155,11 +172,11 @@ local function make(s: State, shape: string, band: BasePart, lo: Vector3, hi: Ve
 	end
 	local vlo: Vector3?, vhi: Vector3? = h(s, G.VestibuleMin), h(s, G.VestibuleMax)
 	local skip = if vlo ~= nil and vhi ~= nil then constructionRect(vlo, vhi) else nil
-	local pitBox = { c.pitMin.X, c.pitMin.Z, c.pitMax.X, c.pitMax.Z }
-	local club = constructionRect(lo, hi)
-	local cells = ClubRave.hazeField(club[1], club[2], club[3], club[4], pitBox, h(s, H.Cell), h(s, H.Spread), skip)
 	local frame = Kit.Building
 	local onFrame = if BuildingFrame.isIdentity(frame) then nil else BuildingFrame.cframe(frame, Kit.Y0)
+	local pitBox = pitFootprint(c.pitBox, c.pitSize, onFrame)
+	local club = constructionRect(lo, hi)
+	local cells = ClubRave.hazeField(club[1], club[2], club[3], club[4], pitBox, h(s, H.Cell), h(s, H.Spread), skip)
 	local sum = 0
 	for _, cell in cells do
 		sum += cell[5] * cell[3] * cell[4]

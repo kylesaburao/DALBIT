@@ -128,8 +128,8 @@ local ClubRigNames = table.freeze({
 		BurstSwell = "BurstSwell",
 		BurstHold = "BurstHold",
 		BurstCool = "BurstCool",
-		PitMin = "PitMin",
-		PitMax = "PitMax",
+		PitBox = "PitBox",
+		PitSize = "PitSize",
 	}),
 	Rig = table.freeze({
 		LedWall = "LedWall",
