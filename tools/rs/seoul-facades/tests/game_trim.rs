@@ -117,6 +117,7 @@ fn world() -> &'static World {
                 finish: &finish,
                 finish_name: FINISH_NAME,
                 checks: false,
+                park: None,
                 rebuild: None,
             },
             &cache,

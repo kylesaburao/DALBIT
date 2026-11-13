@@ -11,9 +11,10 @@
 //! typed local `plan` and `return plan`. Its keys are in [`names::KEYS`] order; every table is keyed by
 //! [`names`]' field names, and a [`RouteStep`]'s `face` is absent when it has none.
 //!
-//! The run: [`files`] is the one place the page joins the `towers` run's file list. With [`PARK_RUNTIME`] false it
-//! gives nothing and calls neither the filler nor [`write`], so the run writes and checks the same files it does
-//! without this module.
+//! The run: [`plan`] is the one place the switch is read and the filler called, once per run, before the run's stage
+//! 2; its plan feeds both the run (`RunInputs::park`: the park's runtime hooks, the glow's spill points among them) and
+//! [`files`], the one place the page joins the `towers` run's file list. With [`PARK_RUNTIME`] false there is no plan:
+//! the filler and [`write`] are never called, so the run builds, writes and checks what it does without this module.
 
 use std::path::Path;
 
@@ -24,8 +25,9 @@ use seoul_core::assemble::headers::{MIRROR, MODULE_EXT};
 use crate::page::files::FileText;
 use crate::run::error::Result;
 
-/// The off switch: only when true does the page join the `towers` run's file list ([`files`]). Off until
-/// skygate-sky's filler exists.
+/// The off switch of the park's runtime (the page and the park's runtime hooks): only when true is there a plan
+/// ([`plan`]), so the page joins the `towers` run's file list and the run lays the hooks. Off until skygate-sky's
+/// filler exists.
 pub const PARK_RUNTIME: bool = false;
 /// The module's name (`studio/context/SkyGateParkPlan.luau`, `ServerStorage.DalbitContext.SkyGateParkPlan`).
 pub const MODULE: &str = "SkyGateParkPlan";
@@ -563,14 +565,19 @@ pub fn write(p: &ParkPlan) -> Result<ModuleText> {
     })
 }
 
-/// The page's file in the `towers` run's list, the one place the run wires it: with `on` (the run passes
-/// [`PARK_RUNTIME`]) the page `fill` gives (skygate-sky's filler) in `folder`, else nothing, with `fill` and [`write`]
-/// never called.
-pub fn files(folder: &Path, on: bool, fill: impl FnOnce() -> Result<ParkPlan>) -> Result<Vec<FileText>> {
-    if !on {
+/// The run's park plan, the one place the switch is read: with `on` (the run passes [`PARK_RUNTIME`]) the plan `fill`
+/// gives (skygate-sky's filler), called once, else none with `fill` never called.
+pub fn plan(on: bool, fill: impl FnOnce() -> Result<ParkPlan>) -> Result<Option<ParkPlan>> {
+    if on { fill().map(Some) } else { Ok(None) }
+}
+
+/// The page's file in the `towers` run's list, the one place the run wires it: `park`'s page (the run's [`plan`]) in
+/// `folder`, else nothing, with [`write`] never called.
+pub fn files(folder: &Path, park: Option<&ParkPlan>) -> Result<Vec<FileText>> {
+    let Some(park) = park else {
         return Ok(Vec::new());
-    }
-    let module = write(&fill()?)?;
+    };
+    let module = write(park)?;
     Ok(vec![FileText {
         path: folder.join(format!("{}{MODULE_EXT}", module.name)),
         text: module.text,

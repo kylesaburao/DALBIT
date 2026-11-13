@@ -337,9 +337,11 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
     if built.tower == StudyTower::Gate {
         let mut painting = ceiling(&ceiling_art(), place)?;
         if let Some(rt) = inputs.park_runtime {
-            let spill = rt.spill.as_ref().map(|s| (s, &rt.spill_values));
             let first = |id: &ElementId| out.rows.get(id).map_or(0, Vec::len);
-            park_hooks::add(&mut hooks, park_hooks::glow(&mut painting, spill, &first)?);
+            park_hooks::add(
+                &mut hooks,
+                park_hooks::glow(&mut painting, (&rt.spill, &rt.spill_values), &first)?,
+            );
         }
         for (id, rows) in painting.rows.iter().filter(|_| inputs.park_runtime.is_none()) {
             let ElementPart::Element { t: layer, .. } = id.part else {
