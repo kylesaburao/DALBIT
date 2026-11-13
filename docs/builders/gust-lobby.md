@@ -32,7 +32,7 @@ subagents (`.claude/agents/builder.md`), code to implementers with model "opus".
   rafts, lanterns, the wind mobile, the Wind bar, platforms, visible fittings, round booths), "Allow them" (house
   finishes for interiors; `TowerHanji` only as framed paper).
 - **Numbers:** 84,014 parts by count (ask 92,400, 26.3 percent of the headroom under 750,000), about 775 lights (60
-  shadowed), about 1,065 Seats, 45 signs.
+  shadowed), about 1,060 Seats, 45 signs.
 - **Judge record:** step 1 had five Sonnet rounds (0 blockers each; visible 4, 4, 1, 2, 2). The denser revision had
   the one round asked for (0 blockers, 4 visible, 12 minor); its fixes are in the plan and were not judged again.
 - **Judge record (step 3, the elevator hall's keep-outs):** one round on 1da4bf189, 0 blockers, 5 visible, 5 minor,
@@ -68,12 +68,12 @@ subagents (`.claude/agents/builder.md`), code to implementers with model "opus".
 
 ## Next steps (for the builder that takes this over)
 
-1. Wait for the director's release (b6's skeleton has landed). Start no implementer before it.
-2. Write the seam with b7; ask the move's orchestrator for the elevator hall's coordinates and core door side.
-3. Build zone by zone as separate elements (keep-outs first: routes, the reserved block, the heads, columns' 6), with
+1. The build is released (the director's task message to gust-lobby, 2026-11-12: reserve, judge, build offline, land):
+   offline in `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-gust-lobby-build`, branch `gust-lobby-64-build`.
+2. Build zone by zone as separate elements (keep-outs first: routes, the block's keep-outs, the heads, columns' 6), with
    a Fable design subagent detailing each zone's pieces to the restaurant's counterparts named in the plan's section
-   5, and Opus implementers writing them. The garden waits for b7's planting shapes; the block's margin waits for the
-   move's coordinates.
+   5, and Opus implementers writing them and the shared pieces (b6's terms above). The garden waits for b7's planting
+   shapes.
 4. The package's test: every route at 12 and every seat, counter and zone at 6 by the crate's walk flood; nothing in
    a keep-out. No other threshold.
 
