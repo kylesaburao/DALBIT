@@ -7,24 +7,32 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+use std::collections::{BTreeMap, BTreeSet};
+
+use geom::frame::RowAngles;
 use geom::gjk::distance;
 use geom::solid::{Ball, Block, Cylinder, Wedge};
 use geom::{Frame, Mat3, Solid, Vec3};
+use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::rows::Shape;
 
 use super::bamboo::{CROWN_RADIUS, CULMS, DRAW_SPAN, draws};
 use super::maple::CLUMPS;
 use super::pine::PADS;
+use crate::game::hall::detail::HallDetailValues;
 use crate::game::hall::keys::PlantKind as HallPlantKind;
 use crate::game::hall::planting::placement;
 use crate::game::hall::table::{HallTable, Plant, table};
+use crate::game::hall::tests::{gust_place, kit, seat_t};
+use crate::game::hall::{DOWN, HallInputs, NO_SUB, Source, hall_of, parts_and_lights};
+use crate::game::junction::{ELEMENT_KIND, ELEMENT_T, Switch, frame};
 use crate::game::park::solids::Local;
 use crate::game::planting::plants::PlantKind;
 use crate::game::planting::shapes::margin;
-use crate::lower::Coplanar;
-use crate::names::{Builder, Helper};
-use crate::study::PieceTag;
+use crate::lower::{Coplanar, PartRow};
+use crate::names::{Builder, ElementId, Helper};
 use crate::study::gust::sites::junction as sites;
+use crate::study::{PieceTag, Tower};
 
 /// The four kinds these modules build.
 const KINDS: [HallPlantKind; 4] = [
@@ -237,9 +245,21 @@ fn solid(part: &Local) -> Solid {
         position: part.centre,
         rotation: Mat3::from_columns(u, v, w),
     };
-    let [x, y, z] = part.size;
-    match part.shape {
-        Shape::Ball => Solid::Ball(Ball::new(part.centre, x / 2.0).unwrap()),
+    exact(part.shape, frame, part.size)
+}
+
+/// A placed row as its exact solid, as [`solid`] reads a part.
+fn row_solid(row: &PartRow) -> Solid {
+    let [yaw, pitch, roll] = row.angles;
+    let frame = Frame::from_row(row.centre, RowAngles { yaw, pitch, roll });
+    exact(row.shape, frame, [row.size.x, row.size.y, row.size.z])
+}
+
+/// The exact solid of `shape` in `frame`, `size` (a Cylinder along the frame's first axis).
+fn exact(shape: Shape, frame: Frame, size: [f64; 3]) -> Solid {
+    let [x, y, z] = size;
+    match shape {
+        Shape::Ball => Solid::Ball(Ball::new(frame.position, x / 2.0).unwrap()),
         Shape::Cyl => Solid::Cylinder(Cylinder::new(frame, x, y.min(z) / 2.0).unwrap()),
         Shape::Box => Solid::Block(Block::new(frame, Vec3::new(x, y, z)).unwrap()),
         Shape::Wedge => Solid::Wedge(Wedge::new(frame, Vec3::new(x, y, z)).unwrap()),
@@ -272,13 +292,28 @@ fn bodies(parts: &[Solid], tol: f64) -> Vec<Vec<usize>> {
     out
 }
 
+/// The bodies of `parts` (as [`bodies`] finds them, within `tol`) as their part counts and lowest points over the foot
+/// level `foot` along `up`, when one stands more than `tol` over it; `None` when every body reaches it.
+fn off_foot(parts: &[Solid], foot: f64, up: Vec3, tol: f64) -> Option<Vec<(usize, f64)>> {
+    let found = bodies(parts, tol);
+    let low = |b: &Vec<usize>| {
+        b.iter()
+            .map(|&k| parts[k].support(-up).dot(up))
+            .fold(f64::INFINITY, f64::min)
+    };
+    found
+        .iter()
+        .any(|b| low(b) > foot + tol)
+        .then(|| found.iter().map(|b| (b.len(), low(b) - foot)).collect())
+}
+
 /// Catches a floating crown or pad: in every placement of every kind, each body its parts make (parts touching or
 /// overlapping within the coplanar tolerance) reaches down to the foot's level. A plant is one body or, where it keeps
 /// a shrub beside it (a zelkova's understorey), one body per thing standing on the ground.
 #[test]
 fn every_body_of_a_placement_stands_on_its_foot() {
     let (t, coplanar) = (t(), coplanar());
-    let mut kinds = std::collections::BTreeSet::new();
+    let mut kinds = BTreeSet::new();
     let mut apart = Vec::new();
     for (row, plant) in t.plants.iter().enumerate() {
         let parts: Vec<Solid> = placement(t, row, plant, tag(), coplanar)
@@ -290,14 +325,7 @@ fn every_body_of_a_placement_stands_on_its_foot() {
             continue;
         }
         kinds.insert(plant.kind);
-        let found = bodies(&parts, coplanar.tol);
-        let low = |b: &Vec<usize>| {
-            b.iter()
-                .map(|&k| parts[k].support(-Vec3::Y).y)
-                .fold(f64::INFINITY, f64::min)
-        };
-        if found.iter().any(|b| low(b) > plant.at[1] + coplanar.tol) {
-            let lows: Vec<(usize, f64)> = found.iter().map(|b| (b.len(), low(b) - plant.at[1])).collect();
+        if let Some(lows) = off_foot(&parts, plant.at[1], Vec3::Y, coplanar.tol) {
             apart.push(format!(
                 "{} at row {row}: bodies (parts, lowest over the foot) {lows:?}",
                 plant.kind
@@ -306,4 +334,65 @@ fn every_body_of_a_placement_stands_on_its_foot() {
     }
     assert!(!kinds.is_empty());
     assert_eq!(apart, Vec::<String>::new(), "the placements with a body off their foot");
+}
+
+/// Catches a body the hall's placing parts: in the hall's placed rows (`hall` with its switch on, past the warm prism,
+/// against none of a tower's earlier rows), every body of every placement of every kind reaches its foot's level, as
+/// [`every_body_of_a_placement_stands_on_its_foot`] has it for the parts as made. A face's step that leaves the part it
+/// carries behind (an azalea's middle disc stepping its top back from its cap, where its box as the checks read it
+/// meets a hedge shrub's disc top in one plane) floats that part here while the parts as made pass. The rows map to
+/// the parts by place: each element's rows begin with its parts, in their order (`parts_and_lights`).
+#[test]
+fn every_body_of_a_placed_placement_stands_on_its_foot() {
+    let (t, coplanar, place) = (t(), coplanar(), gust_place());
+    let kit = kit();
+    let element_of = |_: &PieceTag| ElementId::new(TowerKey::Gust, ELEMENT_KIND, NO_SUB, NO_SUB, ELEMENT_T);
+    let inputs = HallInputs {
+        switch: Switch::On,
+        t: &Tower::new(),
+        place: &place,
+        element_of: &element_of,
+        fixed: &[],
+        coplanar,
+        seat_t: seat_t(),
+        detail: HallDetailValues::read(&kit).unwrap().0,
+    };
+    let out = hall_of(TowerKey::Gust, tag(), &inputs).unwrap();
+    let (parts, _) = parts_and_lights(t, &place, TowerKey::Gust, tag(), seat_t(), coplanar).unwrap();
+    let mut at: BTreeMap<ElementId, usize> = BTreeMap::new();
+    let mut placed: BTreeMap<usize, Vec<Solid>> = BTreeMap::new();
+    for part in &parts {
+        let k = at.entry(part.element).or_default();
+        let row = &out.rows[&part.element][*k].part;
+        *k += 1;
+        assert_eq!(
+            (row.shape, &row.finish),
+            (part.solid.shape, &part.finish),
+            "{:?}: its row",
+            part.source
+        );
+        if let Source::Plant(r, _) = part.source {
+            placed.entry(r).or_default().push(row_solid(row));
+        }
+    }
+    let up = -frame::vector(&place, DOWN);
+    let mut kinds = BTreeSet::new();
+    let mut apart = Vec::new();
+    for (row, solids) in &placed {
+        let plant = &t.plants[*row];
+        kinds.insert(plant.kind);
+        let foot = frame::point(&place, plant.at).dot(up);
+        if let Some(lows) = off_foot(solids, foot, up, coplanar.tol) {
+            apart.push(format!(
+                "{} at row {row}: placed bodies (parts, lowest over the foot) {lows:?}",
+                plant.kind
+            ));
+        }
+    }
+    assert!(!kinds.is_empty());
+    assert_eq!(
+        apart,
+        Vec::<String>::new(),
+        "the placed placements with a body off their foot"
+    );
 }

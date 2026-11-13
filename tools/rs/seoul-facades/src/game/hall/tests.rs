@@ -46,7 +46,7 @@ fn repo() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
-fn kit() -> Kit {
+pub(super) fn kit() -> Kit {
     Kit::load(&repo()).unwrap()
 }
 
@@ -58,7 +58,7 @@ fn tol() -> f64 {
     coplanar().tol
 }
 
-fn gust_place() -> Placement {
+pub(super) fn gust_place() -> Placement {
     let site = &SiteData::load().unwrap().sites[StudyTower::Gust.as_str()];
     Placement {
         tower: TowerKey::Gust,
@@ -242,7 +242,7 @@ fn every_light_has_one_host_and_a_kit_kind() {
     assert_eq!(lights.values().map(Vec::len).sum::<usize>(), t.lights.len());
 }
 
-fn seat_t() -> f64 {
+pub(super) fn seat_t() -> f64 {
     kit().number(&SEAT_T).unwrap()
 }
 
