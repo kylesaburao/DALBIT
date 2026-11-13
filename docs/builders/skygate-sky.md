@@ -18,6 +18,16 @@ fully detailed at the level of furniture and construction detail as the moonligh
   its lower sky storey), and revised for those answers (8f959d902). The director's calls are accepted; this file is the
   record (no HANDOFF.md).
 
+- **Files (once b6's skeleton lands):** `tools/rs/seoul-facades/src/game/fitout/skygate_sky.rs`, its folder and
+  `tests/fitout_skygate_sky.rs`.
+- **Brief and plan:** `docs/detail-notes/64/fitout-brief.md`; `docs/detail-notes/64/fitout/skygate-sky/plan.md` with
+  five renders beside it.
+- **Worktree and branch:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-skygate-sky`, `skygate-sky-64-plan`.
+- **Sibling:** skygate-lobby (the ground hall).
+- **Models** (`.claude/agents/builder.md` "Fable for fine physical design; Opus orchestrates and builds"): the
+  builder that orchestrates the build runs on Opus, as does every implementer and build helper; fine physical design
+  questions go to a Fable design subagent. The plan below was designed on Fable and judged on Sonnet.
+
 ## Brief 67: wound down (2026-11-12, the director: the user's priority is MOONLIGHT's floors into GUST)
 
 - **State:** no brief 67 code was written. Three Opus implementers stopped after reading only. Branch
@@ -63,16 +73,6 @@ fully detailed at the level of furniture and construction detail as the moonligh
   - The page is found with FindFirstChild on DalbitContext (one `PlaceNames` entry, added once).
   - SkyCeilingGlow dims every Garden* light under SKY GATE's container (b6). So the terrace fit-out uses other light
     kinds for any light that must not dim with the painting.
-- **Files (once b6's skeleton lands):** `tools/rs/seoul-facades/src/game/fitout/skygate_sky.rs`, its folder and
-  `tests/fitout_skygate_sky.rs`.
-- **Brief and plan:** `docs/detail-notes/64/fitout-brief.md`; `docs/detail-notes/64/fitout/skygate-sky/plan.md` with
-  five renders beside it.
-- **Worktree and branch:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-skygate-sky`, `skygate-sky-64-plan`.
-- **Sibling:** skygate-lobby (the ground hall).
-- **Models** (`.claude/agents/builder.md` "Fable for fine physical design; Opus orchestrates and builds"): the
-  builder that orchestrates the build runs on Opus, as does every implementer and build helper; fine physical design
-  questions go to a Fable design subagent. The plan below was designed on Fable and judged on Sonnet.
-
 ## State (2026-11-12, design done and handed over; no code)
 
 - **Live:** nothing of skygate-sky's. No implementer has been started; no worktree but the plan's.
