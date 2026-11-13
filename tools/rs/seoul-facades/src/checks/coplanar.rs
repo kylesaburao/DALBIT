@@ -18,7 +18,8 @@
 //!   part's foot on it: a plant standing in the bed ([`buried`]). Each overlapping face pair of the two parts is judged
 //!   on its own, so a buried underside never hides another shared face of the same parts.
 //! - **Seated:** the shared face lies in a floor a part's element is declared to stand on ([`Seat`]: the junction's
-//!   slab top, `game::junction::seats`; the hall's slab and floors, `game::hall::seats`), facing into it: it is on the
+//!   slab top, `game::junction::seats`; the hall's slab and floors, `game::hall::seats`; the planted steps under GUST's
+//!   terrace trees, `game::garden_fit::seats`), facing into it: it is on the
 //!   floor ([`seated`]). Judged face by face too. [`coplanar`] declares no seats; [`coplanar_seated`] takes them by
 //!   element, any number an element.
 //!
