@@ -4,7 +4,7 @@
 -- ServerScriptService.DalbitSky.Sky) and its Rain Configuration's inS and outS (Kit.Atmosphere.Rain), by
 -- RainFade.level: the level rises linearly over inS from RainStart and falls linearly over outS from RainEnd, the
 -- lower of the two; with no RainStart it is 0, and with no RainEnd (a staff shower) it never falls. The server
--- rewrites the two so the level never jumps. The one formula for every reader: the clients' rain (Weather), SkyCycle's
+-- rewrites the two so the level never jumps. The one formula for every reader: the clients' rain (StreetRain) and overcast (Weather), SkyCycle's
 -- rain look and the rain sounds.
 -- ModuleScript at ReplicatedStorage.DalbitSky.RainLevel. Mirror of studio/sky/client/RainLevel.luau in the project folder.
 local N = require("./SkyNames")
