@@ -1,5 +1,5 @@
 -- Offline tests for the updraft (brief 30: the pure module studio/player/client/UpdraftRules.luau and its names,
--- UpdraftNames, on the repo's Plan, Kit.Updraft and SKY GATE's park page's stand-in,
+-- UpdraftNames, on the repo's Plan, Kit.Updraft (GUST's ring, Kit.Updraft.Ring) and SKY GATE's park page's stand-in,
 -- studio/context/tests/skygatepark_fixture.luau). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/updraft.luau kit studio/npc/tests/kit.luau
 -- (Kit's source and the stubs' host are its arguments, loaded by kit_arg.luau beside this file with
@@ -7,7 +7,8 @@
 -- totals; it exits with an error when a test fails. Each owner has its frame, as the scripts give them: the Building
 -- on the site's own frame (Kit.Site, so its plan point is Kit.world's) except the frame's own test, which turns and
 -- raises it, and the park on the page's turned FRAME (studio/build/BuildingFrame.luau). A test point is a world point,
--- taken into every owner's terms as the scripts take a root's.
+-- taken into every owner's terms as the scripts take a root's. studio/player/tests/updraft_ring.luau has the ring's
+-- runs and sectors.
 -- The avatar's numbers are the tests' own: Roblox's defaults for an R15 (HipHeight 2 and a 2-stud root, so the root
 -- stands 3 over the feet; a 7.2-stud jump under 196.2 gravity; a 16 walk), the sprint Kit.Player's scale of it.
 local Kit = require("./kit_arg").load(...)
@@ -78,26 +79,35 @@ local function near(a: number, b: number, what: string, tol: number?)
 	end
 end
 
--- the edges as without the walls (Kit.Room not built: today's catch), which the tests run on, and with them (F6)
-local roomOff, roomOn = table.clone(Kit.Room), table.clone(Kit.Room)
-roomOff.Built = false
-roomOn.Built = true
-local edges = Rules.edges(Plan, Kit.Detail, Park, K, roomOff)
-local walled = Rules.edges(Plan, Kit.Detail, Park, K, roomOn)
-local pieces = Rules.pieces(Plan, Kit.Detail, Kit.Room)
+local edges = Rules.edges(Kit.Detail, Park, K)
 local byName = {}
 for _, e in edges do
 	byName[e.name] = e
 end
-local south, north = byName.PortalSouth, byName.PortalNorth
-local walledBy = {}
-for _, e in walled do
-	walledBy[e.name] = e
-end
-local wSouth, wNorth = walledBy.PortalSouth, walledBy.PortalNorth
 -- the park's guards: the page's EDGES in order (the fixture's south guard, out -y, then its north, out +y, whose
 -- side the deck reaches)
 local parkSouth, parkNorth = byName[Rules.ParkEdge .. 1], byName[Rules.ParkEdge .. 2]
+-- GUST's ring's runs, by Kit.Updraft.Ring's entries: a face's and a chamfer's, and the run (row pair) along it
+local RING = K.Ring
+local function entryOf(name: string)
+	for _, entry in RING.Edges do
+		if entry.Name == name then
+			return entry
+		end
+	end
+	error("no ring entry " .. name)
+end
+-- the run at a face's middle (the flat rail, its level eave), at its first end (lifted toward the corner) and a
+-- chamfer's first
+local function middleRun(name: string): number
+	return #entryOf(name).Rail // 2
+end
+local FACE_E, FACE_N, CHAMFER = "East", "North", "NorthEast"
+local east = byName[FACE_E .. middleRun(FACE_E)]
+local north = byName[FACE_N .. middleRun(FACE_N)]
+local corner = byName[FACE_E .. 1]
+local chamfer = byName[CHAMFER .. 1]
+local HUB = { x = RING.Hub[1], y = RING.Hub[2] }
 
 -- the world point in front of edge e (a along, o out, h up), through its owner's frame
 local function at(e, a, o, h)
@@ -106,82 +116,120 @@ end
 local function zone(wx, wy, wz)
 	return Rules.zoneOf(edges, K, placed(FRAMES, wx, wy, wz), NET_BOTTOMS, ROOT_UP)
 end
+local function past(wx, wy, wz): boolean
+	return Rules.pastGuard(edges, K, placed(FRAMES, wx, wy, wz), NET_BOTTOMS, ROOT_UP)
+end
 local function trigger(e)
 	return e.outer + K.BodyHalf
 end
+local function mid(e): number
+	return (e.a0 + e.a1) / 2
+end
 
 -- ---------------------------------------------------------------- the edges
-test("four edges: the portal's two ends and the park's two guards", function()
-	near(#edges, 4, "edges")
-	for _, n in { "PortalSouth", "PortalNorth", Rules.ParkEdge .. 1, Rules.ParkEdge .. 2 } do
-		truthy(byName[n], "no edge " .. n)
+-- Catches a lost source of edges: the park's guards dropped, or a ring run missing.
+test("the edges: the park's two guards and the ring's runs, one per straight run of its rail", function()
+	local runs = 0
+	for _, entry in RING.Edges do
+		runs += #entry.Rail - 1
 	end
-	near(#Rules.edges(Plan, Kit.Detail, nil, K, roomOff), 2, "no park page: the portal's two")
-end)
-
-test("the portal ends: the balustrade's line, outward, span, floor, guard, ceiling, lean rail", function()
-	near(south.line, Plan.BALUSTRADE_INSET, "south line")
-	near(north.line, Plan.PLATE - Plan.BALUSTRADE_INSET, "north line")
-	near(south.out, -1, "south outward is -y")
-	near(north.out, 1, "north outward is +y")
-	for _, e in { south, north } do
-		near(e.a0, Plan.INT_X, e.name .. " a0")
-		near(e.a1, Plan.PORTAL_X1, e.name .. " a1")
-		near(e.floor, Plan.Z_MAIN, e.name .. " floor")
-		near(e.guardTop - e.floor, Plan.BALUSTRADE_H, e.name .. " guard")
-		near(e.ceil, Plan.Z_SOFFIT, e.name .. " ceil")
-		near(e.outer, Kit.Detail.SHOE_D / 2, e.name .. " outer: the shoe's face")
-		local r = Plan.LEAN_RAILS[1]
-		near(e.inner, r[4] - r[2], e.name .. " inner: the lean rail's depth")
-		near(e.slab, Plan.BALUSTRADE_INSET, e.name .. " slab edge: the plate edge")
+	near(#edges, 2 + runs, "edges")
+	truthy(parkSouth and parkNorth, "the park's two guards")
+	near(#Rules.edges(Kit.Detail, nil, K), runs, "no park page: the ring's runs alone")
+	for _, e in { east, north, corner, chamfer } do
+		truthy(e ~= nil and e.owner == OWNER.Building, "a ring run, the Building's")
 	end
 end)
 
+-- Catches a ring run read off its row (its line, floor or guard from the wrong row or field).
+test("the ring's runs: on the rail's centre line, outward, the eave's floor, the rail's top, J's roof", function()
+	local rows = entryOf(FACE_E).Rail
+	local i = middleRun(FACE_E)
+	local p, q = rows[i], rows[i + 1]
+	near(east.x, p[1], "east x: its row's")
+	near(east.y, p[2], "east y: its row's")
+	local qx, qy = Rules.toPlan(east, east.a1, 0, 0)
+	near(qx, q[1], "east's end x: the next row's", 1e-6)
+	near(qy, q[2], "east's end y: the next row's", 1e-6)
+	truthy(east.nx > 0.99, "the east face's run leads out east")
+	near(east.floor, p[4], "east floor: the eave's top")
+	near(east.guardTop, math.max(p[3], q[3]), "east guard: the rail's top")
+	near(east.ceil, Plan.Z_DECK_TOP, "east ceil: J's roof")
+	near(east.outer, RING.RailT / 2, "east outer: the rail's face")
+	near(east.slab, RING.Slab, "east slab: the eave's edge")
+	near(Rules.floorAt(east, K, mid(east)), 0, "the face's middle eave is level")
+	truthy(corner.slope ~= 0, "the face's end eave rises toward the corner")
+	near(
+		corner.floor + Rules.floorAt(corner, K, corner.a1),
+		entryOf(FACE_E).Rail[2][4],
+		"a run's floor at its end",
+		1e-6
+	)
+end)
+
+-- Catches a park edge whose frame, step or fields stopped matching its page when edges became unit directions.
 test("the park: the page's edges, its guard's shoe and top, the deck a step on the side it reaches", function()
 	local g, D = Park.GUARD, Park.DECK
 	for i, e in { parkSouth, parkNorth } do
 		local pe = Park.EDGES[i]
-		truthy(e.owner == OWNER.Park and e.axis == pe.axis, e.name .. ": the park's, along the page's axis")
-		near(e.line, pe.line, e.name .. " line: the page's")
-		near(e.out, pe.out, e.name .. " out: the page's")
+		truthy(e.owner == OWNER.Park, e.name .. ": the park's")
+		local along = if pe.axis == Rules.Axis.X then { 1, 0 } else { 0, 1 }
+		near(e.ux, along[1], e.name .. " along x: the page's axis")
+		near(e.uy, along[2], e.name .. " along y: the page's axis")
+		local _, o = Rules.toLocal(
+			e,
+			if pe.axis == Rules.Axis.X then 0 else pe.line,
+			if pe.axis == Rules.Axis.X then pe.line else 0,
+			0
+		)
+		near(o, 0, e.name .. " line: the page's")
+		local _, out = Rules.vecLocal(
+			e,
+			if pe.axis == Rules.Axis.X then 0 else pe.out,
+			if pe.axis == Rules.Axis.X then pe.out else 0,
+			0
+		)
+		near(out, 1, e.name .. " out: the page's")
 		near(e.a0, pe.a0, e.name .. " a0")
 		near(e.a1, pe.a1, e.name .. " a1")
 		near(e.floor, 0, e.name .. " floor: the park's datum")
+		near(e.slope, 0, e.name .. ": level")
 		near(e.guardTop, g.top, e.name .. " guard top")
 		near(e.ceil, Park.BOX.z1, e.name .. " ceil: the visit box's top")
 		near(e.outer, g.shoe / 2, e.name .. " outer: the shoe's face")
 		near(e.inner, g.shoe / 2, e.name .. " inner")
-		near(e.line + e.out * e.slab, if e.out < 0 then g.rect.y0 else g.rect.y1, e.name .. " slab edge on the rect")
-		near(#e.pieces, 0, e.name .. ": nothing by it")
+		local _, sy = Rules.toPlan(e, 0, e.slab, 0)
+		near(sy, if pe.out < 0 then g.rect.y0 else g.rect.y1, e.name .. " slab edge on the rect")
+		truthy(e.cx == nil and #e.spared == 0, e.name .. ": no hub, nothing spared")
 	end
 	-- the floor under a set-down: the deck's top on the deck (by the north guard), the park's floor elsewhere
 	near(Rules.floorAt(parkNorth, K, (D.rect.x0 + D.rect.x1) / 2), D.rise, "the north side over the deck")
 	near(Rules.floorAt(parkNorth, K, 0), 0, "the north side on the paving")
 	near(Rules.floorAt(parkSouth, K, (D.rect.x0 + D.rect.x1) / 2), 0, "the deck doesn't reach the south side")
-	near(Rules.floorAt(south, K, 170), 0, "the portal has no step")
+	near(east.stepRise, 0, "the ring has no step")
 end)
 
-test("plan and edge terms round trip, points and vectors", function()
+-- Catches a frame that doesn't round trip, or an outward direction that leads inward.
+test("plan and edge terms round trip, points and vectors; outward leads away from each owner's middle", function()
 	for _, e in edges do
 		local x, y, z = Rules.toPlan(e, 37.5, -2.25, 4.5)
 		local a, o, h = Rules.toLocal(e, x, y, z)
-		near(a, 37.5, e.name .. " a")
-		near(o, -2.25, e.name .. " o")
-		near(h, 4.5, e.name .. " h")
+		near(a, 37.5, e.name .. " a", 1e-9)
+		near(o, -2.25, e.name .. " o", 1e-9)
+		near(h, 4.5, e.name .. " h", 1e-9)
 		local va, vo, vh = Rules.vecLocal(e, Rules.vecPlan(e, 1.5, -3, 7))
-		near(va, 1.5, e.name .. " va")
-		near(vo, -3, e.name .. " vo")
-		near(vh, 7, e.name .. " vh")
+		near(va, 1.5, e.name .. " va", 1e-9)
+		near(vo, -3, e.name .. " vo", 1e-9)
+		near(vh, 7, e.name .. " vh", 1e-9)
 	end
-	-- outward really is away from its owner's middle (the plate's, the park's visit box's)
 	local B = Park.BOX
 	local middle = {
-		[OWNER.Building] = { Plan.PLATE / 2, Plan.PLATE / 2 },
+		[OWNER.Building] = { HUB.x, HUB.y },
 		[OWNER.Park] = { (B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2 },
 	}
 	for _, e in edges do
-		local x0, y0 = Rules.toPlan(e, (e.a0 + e.a1) / 2, 0, 0)
-		local x1, y1 = Rules.toPlan(e, (e.a0 + e.a1) / 2, 10, 0)
+		local x0, y0 = Rules.toPlan(e, mid(e), 0, 0)
+		local x1, y1 = Rules.toPlan(e, mid(e), 10, 0)
 		local cx, cy = middle[e.owner][1], middle[e.owner][2]
 		truthy((x1 - cx) ^ 2 + (y1 - cy) ^ 2 > (x0 - cx) ^ 2 + (y0 - cy) ^ 2, e.name .. ": out leads inward")
 	end
@@ -194,137 +242,193 @@ local function childReader(q, kind: string)
 	end
 end
 
-test("published fields round trip (fromConfig): pieces, spared boxes and courts, without and with the walls", function()
+-- Catches a published field the client doesn't read back (a hub, a slope, a spared box lost on the way).
+test("published fields round trip (fromConfig): every edge, a hub's absence and a spared box", function()
 	local all = table.clone(edges)
-	table.move(walled, 1, #walled, #all + 1, all)
+	local boxed = table.clone(east)
+	boxed.spared = { { x0 = 1, y0 = 2, z0 = 3, x1 = 4, y1 = 5, z1 = 6 } }
+	table.insert(all, boxed)
 	for _, e in all do
 		local readers = {}
-		for _, q in e.pieces do
-			table.insert(readers, childReader(q, Rules.Child.Piece))
-		end
 		for _, b in e.spared do
 			table.insert(readers, childReader(b, Rules.Child.Spared))
-		end
-		for _, b in e.courts do
-			table.insert(readers, childReader(b, Rules.Child.Court))
 		end
 		local c = Rules.fromConfig(function(k)
 			return e[k]
 		end, readers)
-		near(#c.pieces, #e.pieces, e.name .. " pieces")
-		for i, q in e.pieces do
-			for _, k in Rules.PIECE do
-				near(c.pieces[i][k], q[k], e.name .. " piece " .. i .. " " .. k)
-			end
-		end
 		near(#c.spared, #e.spared, e.name .. " spared boxes")
 		for i, b in e.spared do
 			for _, k in Rules.SPARED do
 				near(c.spared[i][k], b[k], e.name .. " spared box " .. i .. " " .. k)
 			end
 		end
-		near(#c.courts, #e.courts, e.name .. " courts")
-		for i, b in e.courts do
-			for _, k in Rules.COURT do
-				near(c.courts[i][k], b[k], e.name .. " court " .. i .. " " .. k)
-			end
-		end
 		for _, k in Rules.STRINGS do
 			truthy(c[k] == e[k], e.name .. " " .. k)
 		end
 		for _, k in Rules.NUMBERS do
-			near(c[k], e[k], e.name .. " " .. k)
+			truthy(c[k] == e[k], e.name .. " " .. k)
 		end
 	end
+	truthy(not pcall(Rules.fromConfig, function(k)
+		return east[k]
+	end, { childReader({}, "Piece") }), "a child of another kind is an error")
 end)
 
 -- ---------------------------------------------------------------- the zones
-test("standing inside, on the rail top, or on the strip outside the glass: no zone", function()
-	truthy(not zone(at(south, 170, -4, ROOT_UP)), "standing inside")
-	truthy(not zone(at(south, 170, 0, Plan.BALUSTRADE_H + ROOT_UP)), "on the rail top")
-	truthy(not zone(at(south, 170, south.slab - 0.05, ROOT_UP)), "on the slab's strip outside the glass")
+-- Catches a body caught while it still stands inside a guard, on its top or on the eave inside it.
+test("standing inside, on the rail top or on the eave inside it: no zone", function()
+	for _, e in { east, corner, chamfer } do
+		truthy(not zone(at(e, mid(e), -K.ReturnInset, ROOT_UP)), e.name .. ": standing inside")
+		truthy(not zone(at(e, mid(e), 0, e.guardTop - e.floor + ROOT_UP)), e.name .. ": on the rail top")
+		truthy(not zone(at(e, mid(e), -e.outer - 0.05, ROOT_UP)), e.name .. ": on the eave against the rail")
+	end
 	truthy(not zone(at(parkNorth, 0, 0, Park.GUARD.top + ROOT_UP)), "on the park's rail")
 	truthy(not zone(at(parkSouth, 0, -4, ROOT_UP)), "standing inside the park")
 end)
 
+-- Catches a band that misses a body just past a guard, or one that takes it over the ceiling.
 test("past the guard by a body's half: the band, the edge's own", function()
-	local z = zone(at(south, 170, trigger(south) + 0.01, 8))
-	truthy(z and z.kind == "Band" and z.edge == south, "just past the south end")
-	z = zone(at(north, 199, 5, 12))
-	truthy(z and z.kind == "Band" and z.edge == north, "north end, at the glass line")
-	z = zone(at(south, south.a0 - K.BandSide + 0.5, 4, 8))
-	truthy(z and z.kind == "Band", "past the span's end by less than BandSide")
-	z = zone(at(parkNorth, -90, 3, 6))
+	for _, e in { east, north, corner, chamfer } do
+		local z = zone(at(e, mid(e), trigger(e) + 0.01, 8))
+		truthy(z and z.kind == "Band" and z.edge == e, e.name .. ": just past it")
+		truthy(not zone(at(e, mid(e), trigger(e) - 0.01, 8)), e.name .. ": not yet past")
+	end
+	local z = zone(at(parkNorth, -90, 3, 6))
 	truthy(z and z.kind == "Band" and z.edge == parkNorth, "off the park's deck")
 	z = zone(at(parkSouth, 60, 3, 2))
 	truthy(z and z.kind == "Band" and z.edge == parkSouth, "off the park's south guard")
-	truthy(not zone(at(south, 170, trigger(south) - 0.01, 8)), "not yet past")
-	z = zone(at(south, 170, 6, Plan.Z_SOFFIT - Plan.Z_MAIN + 1))
-	truthy(not z or z.kind ~= "Band", "over the ceiling: no band")
+	z = zone(at(east, mid(east), 6, east.ceil - east.floor + 1))
+	truthy(not z or z.kind ~= "Band", "over J's roof: no band")
 end)
 
+-- Catches a set-down off its span or outside its guard.
 test("the set-down point: ReturnInset inside the line, SetSide in from the span's ends", function()
-	local z = zone(at(south, south.a0 - 2, 5, 8))
-	near(z.ra, south.a0 + K.SetSide, "clamped along")
-	near(z.ro, -K.ReturnInset, "inside the line")
-	z = zone(at(parkSouth, parkSouth.a0 + 1, 3, 8)) -- by the park's west end
+	local z = zone(at(parkSouth, parkSouth.a0 + 1, 3, 8)) -- by the park's west end
 	truthy(z ~= nil and z.edge == parkSouth, "the park's end in a band")
 	near(z.ra, parkSouth.a0 + K.SetSide, "the park's set-down clamped along")
+	near(z.ro, -K.ReturnInset, "inside the line")
 	local x, y = Rules.toPlan(z.edge, z.ra, z.ro, 0)
 	local g = Park.GUARD
 	truthy(x > g.rect.x0 and y > g.rect.y0 + g.shoe, "the park's set-down inside its guard and its end")
+	z = zone(at(corner, 0.5, 3, 8)) -- by the ring's corner
+	truthy(z ~= nil and z.edge == corner, "the ring's corner run in a band")
+	near(z.ra, corner.a0 + K.SetSide, "the corner's set-down clamped along")
 end)
 
+-- Catches a net that misses a falling body under a guard, or a far one not set down directly.
 test("the net: under the floor by NetDepth, Net within GustReach, Direct beyond", function()
-	local z = zone(at(south, 170, 4, -K.NetDepth - 1))
-	truthy(z and z.kind == "Net" and z.edge == south, "just under the net's top")
-	z = zone(at(south, 170, 4, -K.NetDepth + 1))
+	local z = zone(at(east, mid(east), 4, -K.NetDepth - 1))
+	truthy(z and z.kind == "Net" and z.edge == east, "just under the net's top")
+	z = zone(at(east, mid(east), 4, -K.NetDepth + 1))
 	truthy(z and z.kind == "Band", "over the net's top the band holds")
-	z = zone(at(south, 170, 4, -K.GustReach - 10))
+	z = zone(at(east, mid(east), 4, -K.GustReach - 10))
 	truthy(z and z.kind == "Direct", "far under: direct")
-	z = zone(at(south, 170, K.NetOut + 1, -50))
-	truthy(not z or z.edge ~= south, "past NetOut out: not this net")
+	z = zone(at(east, mid(east), K.NetOut + 1, -50))
+	truthy(not z or z.edge ~= east, "past NetOut out: not this net")
 end)
 
-test("never inside the plate, never the street, never a dead edge", function()
-	for _, p in
-		{
-			{ 68, 138, Plan.Z_MAIN + ROOT_UP },
-			{ 82, 100, Plan.Z_LOWER + ROOT_UP },
-			{ 170, 120, -500 },
-			{ 1, 1, Plan.Z_LOWER + ROOT_UP },
-		}
-	do
-		local wx, wy, wz = building(p[1], p[2], p[3])
-		truthy(not zone(wx, wy, wz), "a zone inside the plate at " .. table.concat(p, ","))
-		local out = Rules.pastGuard(edges, K, placed(FRAMES, wx, wy, wz), NET_BOTTOMS, ROOT_UP)
-		truthy(not out, "out past a guard inside the plate at " .. table.concat(p, ","))
-	end
-	local px, py, pz = BuildingFrame.plateToWorld(Park.FRAME, 0, 0, ROOT_UP)
-	truthy(not zone(px, py, pz), "a zone in the park's middle")
-	truthy(not Rules.pastGuard(edges, K, placed(FRAMES, px, py, pz), NET_BOTTOMS, ROOT_UP), "past a guard there")
+-- Catches a catch of a body on the street or by a dead edge.
+test("never the street, never a dead edge", function()
 	-- the street's players: their feet never over the highest head the street reaches (a body tall prop on the deck,
 	-- jumping, puts the feet there); a body whose feet are over it, out there, is netted
-	truthy(not zone(building(170, -40, NET_BOTTOM + ROOT_UP)), "feet at the street's reach")
-	local z = zone(building(170, -40, NET_BOTTOM + ROOT_UP + 1))
-	truthy(z and z.kind == "Direct", "feet over the street's reach, far under the portal")
-	-- a dead edge is skipped
-	south.live = false
-	z = zone(at(south, 170, 4, 8))
-	south.live = nil
-	truthy(not z or z.edge ~= south, "a dead edge took a body")
+	local wx, _, wz = at(east, mid(east), 20, 0)
+	local _, street = building(0, 0, NET_BOTTOM + ROOT_UP)
+	truthy(not zone(wx, street, wz), "feet at the street's reach")
+	local z = zone(wx, street + 1, wz)
+	truthy(z and z.kind == "Direct", "feet over the street's reach, far under the ring")
+	east.live = false
+	z = zone(at(east, mid(east), 4, 8))
+	east.live = nil
+	truthy(not z or z.edge ~= east, "a dead edge took a body")
 end)
 
-test("a band beats a net: under the main floor's band, over its net", function()
-	local x, y, zz = at(south, 170, 4, -5)
-	local z = zone(x, y, zz)
-	truthy(z and z.kind == "Band" and z.edge == south, "the portal's band wins")
+-- Catches the net under a guard taking a body that is still in its band.
+test("a band beats a net: under the ring's floor, over its net", function()
+	local z = zone(at(east, mid(east), 4, -5))
+	truthy(z and z.kind == "Band" and z.edge == east, "the ring's band wins")
+end)
+
+-- ---------------------------------------------------------------- inside GUST's storey (brief 66 21.37)
+-- the distance from the ring's hub to its rail along direction (dx, dy), by the ray's crossing with each run of Kit's
+-- rows: the tests' own reading of "inside the rail", sharing nothing with the edges' sectors
+local function railAlong(dx: number, dy: number): number
+	local best = math.huge
+	for _, entry in RING.Edges do
+		for i = 1, #entry.Rail - 1 do
+			local a, b = entry.Rail[i], entry.Rail[i + 1]
+			local ex, ey = b[1] - a[1], b[2] - a[2]
+			local den = dx * ey - dy * ex
+			if den ~= 0 then
+				local wx, wy = a[1] - HUB.x, a[2] - HUB.y
+				local t = (wx * ey - wy * ex) / den
+				local s = (wx * dy - wy * dx) / den
+				if t > 0 and s >= 0 and s <= 1 then
+					best = math.min(best, t)
+				end
+			end
+		end
+	end
+	return best
+end
+local function insideRail(x: number, y: number): boolean
+	local dx, dy = x - HUB.x, y - HUB.y
+	local r = math.sqrt(dx * dx + dy * dy)
+	return r == 0 or r < railAlong(dx / r, dy / r) - K.BodyHalf
+end
+
+-- Catches any catch inside GUST's junction storey (the user: "just disable the safety lift inside gust skyfloor
+-- entirely"): a walker or a faller anywhere inside the ring's rail (the court, the hall's tower and its stair, the
+-- portal's deck, a fall off the main floor's corridor end, the ring's slab and eave), from under J's floor up to its
+-- roof, is in no zone and never seen out past a guard.
+test("a walker or faller anywhere inside the storey is never caught, never seen out", function()
+	local xs, ys = { math.huge, -math.huge }, { math.huge, -math.huge }
+	for _, entry in RING.Edges do
+		for _, r in entry.Rail do
+			xs = { math.min(xs[1], r[1]), math.max(xs[2], r[1]) }
+			ys = { math.min(ys[1], r[2]), math.max(ys[2], r[2]) }
+		end
+	end
+	local step = 7
+	local checked = 0
+	local z = Plan.Z_DECK_BOT - K.NetDepth * 2
+	while z <= Plan.Z_DECK_TOP do
+		local x = xs[1]
+		while x <= xs[2] do
+			local y = ys[1]
+			while y <= ys[2] do
+				if insideRail(x, y) then
+					local wx, wy, wz = building(x, y, z)
+					truthy(not zone(wx, wy, wz), "caught inside the storey at " .. x .. ", " .. y .. ", " .. z)
+					truthy(not past(wx, wy, wz), "seen out inside the storey at " .. x .. ", " .. y .. ", " .. z)
+					checked += 1
+				end
+				y += step
+			end
+			x += step
+		end
+		z += step
+	end
+	-- the portal's decks and the sitting steps (Kit.Room's keep-outs), standing on the main floor and falling from it
+	-- past each corridor end down to J's floor
+	local KO = Kit.Room.KeepOut
+	for name, b in { DeckN = KO.DeckN, DeckS = KO.DeckS, StepsW = KO.StepsW, StepsN = KO.StepsN } do
+		local cx, cy = (b[1] + b[4]) / 2, (b[2] + b[5]) / 2
+		local h = Plan.Z_MAIN + ROOT_UP
+		while h >= Plan.Z_DECK_BOT do
+			local wx, wy, wz = building(cx, cy, h)
+			truthy(not zone(wx, wy, wz) and not past(wx, wy, wz), name .. ": caught at plan z " .. h)
+			checked += 1
+			h -= 1
+		end
+	end
+	print(string.format("      %d points inside the storey checked", checked))
 end)
 
 -- ---------------------------------------------------------------- the carry
 -- the carry's peaks (out past the line, the root's height and the feet's), its time and its end; checks that the feet
 -- clear the guard wherever the body is over it, that the path is continuous with velocities that match its slope,
--- that it starts at the entry velocity and that it ends at rest on its set-down point
+-- that it starts at the entry velocity and that it ends at rest on its set-down point, inside its guard and in no
+-- zone
 local function run(label: string, e, a0: number, o0: number, h0: number, va: number, vo: number, vh: number, kindWant)
 	local x, y, z = at(e, a0, o0, h0)
 	local zn = zone(x, y, z)
@@ -341,7 +445,6 @@ local function run(label: string, e, a0: number, o0: number, h0: number, va: num
 	near(svo, vo, label .. " start vo", 1e-6)
 	near(svh, math.clamp(vh, -K.EntrySpeedMax, K.EntrySpeedMax), label .. " start vh", 1e-6)
 	local guard = e.guardTop - e.floor
-	local minClear = math.huge
 	local t = 0
 	while t <= path.duration do
 		local a, o, h, va1, vo1, vh1 = Rules.sample(path, t)
@@ -361,14 +464,6 @@ local function run(label: string, e, a0: number, o0: number, h0: number, va: num
 		if o < e.outer + K.BodyHalf and o > -(e.inner + K.BodyHalf) and t > 0 then
 			truthy(h - ROOT_UP >= guard, label .. ": feet at " .. (h - ROOT_UP) .. " over the guard at o " .. o)
 		end
-		-- over a piece (within a body's half of it) the feet clear its top
-		for _, q in e.pieces do
-			if a > q.a0 - K.BodyHalf and a < q.a1 + K.BodyHalf and o > q.o0 - K.BodyHalf and o < q.o1 + K.BodyHalf then
-				local c = e.floor + h - ROOT_UP - q.top
-				minClear = math.min(minClear, c)
-				truthy(c >= 0, label .. ": feet " .. c .. " into a piece at t " .. t)
-			end
-		end
 		pa, po, ph = a, o, h
 		t += dt
 	end
@@ -378,42 +473,67 @@ local function run(label: string, e, a0: number, o0: number, h0: number, va: num
 	near(h, path.rh + ROOT_UP + K.SetDrop, label .. " ends just over standing")
 	near(path.rh, Rules.floorAt(e, K, a), label .. " on the floor there")
 	near(va1 + vo1 + vh1, 0, label .. " ends at rest", 1e-9)
+	truthy(not zone(at(e, a, o, h)), label .. ": set down in a zone")
 	print(
 		string.format(
-			"      %-34s peak out %.2f past the line, root %.2f (feet %.2f) over the floor, %.2f s%s",
+			"      %-34s peak out %.2f past the line, root %.2f (feet %.2f) over the floor, %.2f s",
 			label,
 			peakO,
 			peakH,
 			peakH - ROOT_UP,
-			path.duration,
-			if minClear < math.huge then string.format(", feet %.2f over a piece at least", minClear) else ""
+			path.duration
 		)
 	)
 	return peakO, peakH, path.duration
 end
 
--- a running jump from the floor, crossing the trigger line at the top of its arc
-local function apexJump(e, v)
-	return trigger(e) + 0.01, ROOT_UP + JUMP_V ^ 2 / (2 * GRAVITY), v, 0
+-- a running jump from the floor at a over edge e's guard, crossing the trigger line at the top of its arc
+local function apexJump(e, v, a: number?)
+	local lift = Rules.floorAt(e, K, a or mid(e))
+	return trigger(e) + 0.01, lift + ROOT_UP + JUMP_V ^ 2 / (2 * GRAVITY), v, 0
 end
 
-test("a walking jump at the portal: out 4-6, lifted a few studs, about 2 s", function()
-	local o0, h0, vo, vh = apexJump(south, WALK)
-	local peakO, peakH, total = run("walk, portal south", south, 170, o0, h0, 0, vo, vh, "Band")
-	truthy(peakO >= 4 and peakO <= K.OutMax, "peak out " .. peakO)
-	truthy(peakH >= h0 + K.Lift - 1e-9, "lifted " .. (peakH - h0))
-	near(total, K.OutTime + K.HangTime + K.BackTime, "total")
+-- the furthest out a carry takes a body that entered nearer: OutMax (the user's "about 4-6 studs past the balustrade"),
+-- or clear of the floor's outer edge where it stands further out (the ring's eave, past its rail)
+local function reach(e): number
+	return math.max(K.OutMax, e.slab + K.BodyHalf + K.Clear)
+end
+
+-- Catches a face's carry that goes too far out, too high or too long (the user's "out 4-6, about 2 s").
+test(
+	"a walking jump over the ring's rail at a face: out 4-6 or clear of the eave, lifted a few studs, about 2 s",
+	function()
+		local o0, h0, vo, vh = apexJump(east, WALK)
+		local peakO, peakH, total = run("walk, ring east", east, mid(east), o0, h0, 0, vo, vh, "Band")
+		truthy(peakO >= 4 and peakO <= reach(east) + 1e-9, "peak out " .. peakO)
+		truthy(peakH >= h0 + K.Lift - 1e-9, "lifted " .. (peakH - h0))
+		near(total, K.OutTime + K.HangTime + K.BackTime, "total")
+	end
+)
+
+test("a sprinting jump: no further out than OutMax, or than clear of the eave", function()
+	local o0, h0, vo, vh = apexJump(north, SPRINT)
+	local peakO = run("sprint, ring north", north, mid(north), o0, h0, 0, vo, vh, "Band")
+	truthy(peakO >= 4 and peakO <= reach(north) + 1e-9, "peak out " .. peakO)
+	o0, h0, vo, vh = apexJump(parkSouth, SPRINT, 30)
+	peakO = run("sprint, park south", parkSouth, 30, o0, h0, 0, vo, vh, "Band")
+	truthy(peakO >= 4 and peakO <= K.OutMax + 1e-9, "the park's peak out " .. peakO)
 end)
 
-test("a sprinting jump: no further out than OutMax", function()
-	local o0, h0, vo, vh = apexJump(north, SPRINT)
-	local peakO = run("sprint, portal north", north, 160, o0, h0, 0, vo, vh, "Band")
-	truthy(peakO >= 4 and peakO <= K.OutMax + 1e-9, "peak out " .. peakO)
+-- Catches a lifted run (a face's end, a chamfer) whose sloped eave or high rail the carry lands in or clips: the
+-- outer edge's catch at every kind of run (brief 66 21.37, "a player cannot jump off gust tower").
+test("a running jump over the rail at a face's end and at a chamfer: caught and set down on the ring", function()
+	for _, e in { corner, chamfer } do
+		for _, a in { e.a0 + K.SetSide, mid(e), e.a1 - K.SetSide } do
+			local o0, h0, vo, vh = apexJump(e, SPRINT, a)
+			run("sprint, ring " .. e.name .. " at " .. string.format("%.1f", a), e, a, o0, h0, 0, vo, vh, "Band")
+		end
+	end
 end)
 
 test("a jump off the rail top, rising: caught, held under a few studs' lift", function()
-	local o0, h0 = trigger(south) + 0.01, Plan.BALUSTRADE_H + ROOT_UP
-	local _, peakH = run("rail top, rising, portal south", south, 150, o0, h0, 0, WALK, JUMP_V, "Band")
+	local o0, h0 = trigger(east) + 0.01, east.guardTop - east.floor + ROOT_UP
+	local _, peakH = run("rail top, rising, ring east", east, mid(east), o0, h0, 0, WALK, JUMP_V, "Band")
 	truthy(peakH - h0 < JUMP_V ^ 2 / (2 * GRAVITY), "lifted no higher than the jump would have gone")
 end)
 
@@ -423,124 +543,46 @@ test("a diagonal sprint off the park's deck and a falling body at its south guar
 	run("falling past, park south", parkSouth, 100, 3, -3, 0, 2, -40, "Band")
 end)
 
+-- Catches a net gust that drags a rising body through the floor's outer edge.
 test("the net's gust: up from under the floor, off the slab's edge, set down", function()
-	-- a body just past the trigger, falling, under the net's top: it must stand off the slab's edge before its head
-	-- reaches the floor's underside
-	local e = south
-	local o0, h0 = trigger(e) + 0.01, -K.NetDepth - 1
-	local x, y, z = at(e, 170, o0, h0)
-	local zn = zone(x, y, z)
-	truthy(zn and zn.kind == "Net", "in the net")
-	local path = Rules.carry(zn, K, ROOT_UP, 0, 0, -60)
-	local head = Plan.AVATAR_H - ROOT_UP
-	local slabBottom = Plan.Z_LOWER_CEIL - Plan.Z_MAIN
-	local t = 0
-	while t <= path.duration do
-		local _, o, h = Rules.sample(path, t)
-		if h + head > slabBottom and h - ROOT_UP < 0 then
-			truthy(o >= e.slab + K.BodyHalf, "into the slab at t " .. t .. ": o " .. o .. " h " .. h)
+	for _, e in { east, chamfer } do
+		local o0, h0 = trigger(e) + 0.01, -K.NetDepth - 1
+		local zn = zone(at(e, mid(e), o0, h0))
+		truthy(zn and zn.kind == "Net", e.name .. ": in the net")
+		local path = Rules.carry(zn, K, ROOT_UP, 0, 0, -60)
+		local head = Plan.AVATAR_H - ROOT_UP
+		local t = 0
+		while t <= path.duration do
+			local _, o, h = Rules.sample(path, t)
+			if h + head > 0 and h - ROOT_UP < 0 then
+				truthy(
+					o >= e.slab + K.BodyHalf,
+					e.name .. ": into the floor's edge at t " .. t .. ": o " .. o .. " h " .. h
+				)
+			end
+			t += 1 / 240
 		end
-		t += 1 / 240
+		truthy(path.duration <= K.NetRiseMax + K.NetHang + K.BackTime + 1e-9, "net gust's time")
+		run("net gust, ring " .. e.name, e, mid(e), trigger(e) + 3, -K.NetDepth - 20, 0, 5, -90, "Net")
 	end
-	truthy(path.duration <= K.NetRiseMax + K.NetHang + K.BackTime + 1e-9, "net gust's time")
-	run("net gust, portal south", e, 170, trigger(e) + 3, -K.NetDepth - 20, 0, 5, -90, "Net")
 end)
 
-test(
-	"the pieces by the edges: the portal's telescopes, not the loungers, and with the walls those outside the gate; "
-		.. "nothing by the park's guards",
-	function()
-		local function count(e)
-			return #e.pieces
-		end
-		near(count(south), 2, "the south end's telescopes")
-		near(count(north), 2, "the north end's telescopes")
-		near(count(wSouth), 1, "the walls: the south end's telescope outside the gate")
-		near(count(wNorth), 1, "the walls: the north end's telescope outside the gate")
-		near(count(parkSouth), 0, "nothing by the park's south guard")
-		near(count(parkNorth), 0, "nothing by the park's north guard")
-		for _, e in { south, north } do
-			truthy(e.clearTop > e.guardTop, e.name .. ": a telescope stands over the guard's top")
-		end
-	end
-)
-
-test("no set-down point puts a body in any piece, along every edge", function()
+-- Catches a set-down point that itself lies in a zone (a carry that sets down only to start another) or off its span.
+test("every set-down point along every edge is inside its guard and in no zone", function()
 	local checked = 0
 	for _, e in edges do
 		local a = e.a0 - K.BandSide
 		while a <= e.a1 + K.BandSide do
 			local ra, ro, rh = Rules.returnPoint(e, K, a)
 			truthy(ra >= e.a0 + K.SetSide - 1e-9 and ra <= e.a1 - K.SetSide + 1e-9, e.name .. ": off the span at " .. a)
-			local x0, y0 = Rules.toPlan(e, ra - K.BodyHalf, ro - K.BodyHalf, 0)
-			local x1, y1 = Rules.toPlan(e, ra + K.BodyHalf, ro + K.BodyHalf, 0)
-			local bx0, by0, bx1, by1 = math.min(x0, x1), math.min(y0, y1), math.max(x0, x1), math.max(y0, y1)
-			for _, p in pieces do
-				local hit = bx0 < p.x1 and bx1 > p.x0 and by0 < p.y1 and by1 > p.y0
-				truthy(not hit or p.owner ~= e.owner, e.name .. ": a body set down at " .. ra .. " stands in a piece")
-			end
 			near(rh, Rules.floorAt(e, K, ra), e.name .. ": the floor there")
+			local wx, wy, wz = at(e, ra, ro, rh + ROOT_UP)
+			truthy(not zone(wx, wy, wz) and not past(wx, wy, wz), e.name .. ": set down at " .. ra .. " in a zone")
 			checked += 1
-			a += 0.25
+			a += 0.5
 		end
 	end
 	print(string.format("      %d set-down points checked", checked))
-end)
-
-test("the corridor ends' opening: no telescope piece inside the gate, each lean rail ends at LeanRailEnd", function()
-	local R = Kit.Room
-	local want = 0
-	for _, t in Plan.TELESCOPES do
-		if not (R.Gate[1] <= t[1] and t[1] <= R.Gate[2]) then
-			want += 1
-		end
-	end
-	truthy(want < #Plan.TELESCOPES, "the plan has a telescope inside the gate")
-	local buildingPieces = 0
-	for _, p in pieces do
-		if p.owner == OWNER.Building then
-			buildingPieces += 1
-		end
-	end
-	local loungers = #Plan.LOUNGER_ROWS * #Plan.LOUNGER_X
-	near(buildingPieces - loungers, want, "telescope pieces: those outside the gate")
-	truthy(Rules.inGate(R, R.Gate[1]) and not Rules.inGate(R, R.Gate[1] - 1), "inGate's bounds")
-	for i, r in Rules.leanRails(Plan, R) do
-		near(r[3], math.min(Plan.LEAN_RAILS[i][3], R.LeanRailEnd), "rail " .. i .. " east end")
-		near(r[1], Plan.LEAN_RAILS[i][1], "rail " .. i .. " west end")
-	end
-	truthy(R.LeanRailEnd < Plan.LEAN_RAILS[1][3], "the rail is shortened")
-	local synthetic =
-		{ LEAN_RAILS = { { R.LeanRailEnd, 1, R.LeanRailEnd + 5, 2 }, { R.LeanRailEnd - 5, 3, R.LeanRailEnd + 5, 4 } } }
-	local kept = Rules.leanRails(synthetic, R)
-	near(#kept, 1, "a rail wholly east of LeanRailEnd is left out")
-	near(kept[1][3], R.LeanRailEnd, "the straddling rail is clamped")
-end)
-
-test("without the room's walls (Built false) the telescopes and the lean rails are uncut", function()
-	local open = table.clone(Kit.Room)
-	open.Built = false
-	truthy(not Rules.inGate(open, open.Gate[1]), "nothing is inside the gate")
-	local buildingPieces = 0
-	for _, p in Rules.pieces(Plan, Kit.Detail, open) do
-		if p.owner == OWNER.Building then
-			buildingPieces += 1
-		end
-	end
-	near(buildingPieces, #Plan.TELESCOPES + #Plan.LOUNGER_ROWS * #Plan.LOUNGER_X, "every telescope has its piece")
-	local rails = Rules.leanRails(Plan, open)
-	near(#rails, #Plan.LEAN_RAILS, "every lean rail is kept")
-	for i, r in rails do
-		for j = 1, 4 do
-			near(r[j], Plan.LEAN_RAILS[i][j], "rail " .. i .. " value " .. j, 0)
-		end
-	end
-end)
-
-test("a jump straight at a telescope is set down beside it, over it at a clear height", function()
-	local t = Plan.TELESCOPES[1]
-	local o0, h0, vo, vh = trigger(south) + 0.01, ROOT_UP + JUMP_V ^ 2 / (2 * GRAVITY), WALK, 0
-	run("walk at a telescope, portal south", south, t[1], o0, h0, 0, vo, vh, "Band")
 end)
 
 test(
@@ -550,9 +592,9 @@ test(
 	end
 )
 
-test("the descent starts inside the guard's inner pieces on every edge (ReturnInset past them)", function()
+test("the descent starts inside the guard's inner face on every edge (ReturnInset past it)", function()
 	for _, e in edges do
-		truthy(K.ReturnInset > e.inner + K.BodyHalf, e.name .. ": ReturnInset inside its pieces")
+		truthy(K.ReturnInset > e.inner + K.BodyHalf, e.name .. ": ReturnInset inside its guard")
 	end
 	truthy(K.BandOut > K.OutMax, "the band reaches past the carry's furthest out")
 	truthy(K.NetGrace > K.NetRiseMax, "the server waits past the gust's rise")
@@ -591,14 +633,14 @@ local function placeAt(e, a, o, h): Rules.Places
 	return placed(FRAMES, at(e, a, o, h))
 end
 local function outside(e)
-	return Rules.pastGuard(edges, K, placeAt(e, (e.a0 + e.a1) / 2, K.BandOut * 2, ROOT_UP), NET_BOTTOMS, ROOT_UP)
+	return Rules.pastGuard(edges, K, placeAt(e, mid(e), K.BandOut * 2, ROOT_UP), NET_BOTTOMS, ROOT_UP)
 end
 local function onRow(e)
-	local ra, ro, rh = Rules.returnPoint(e, K, (e.a0 + e.a1) / 2)
+	local ra, ro, rh = Rules.returnPoint(e, K, mid(e))
 	return Rules.atRow(edges, K, placeAt(e, ra, ro, rh + ROOT_UP), ROOT_UP)
 end
 local function inside(e)
-	local p = placeAt(e, (e.a0 + e.a1) / 2, -K.ReturnInset * 4, ROOT_UP)
+	local p = placeAt(e, mid(e), -K.ReturnInset * 4, ROOT_UP)
 	return Rules.pastGuard(edges, K, p, NET_BOTTOMS, ROOT_UP), Rules.atRow(edges, K, p, ROOT_UP)
 end
 
@@ -609,9 +651,9 @@ test("the request's places: out past every guard, on every set-down row, neither
 		local out, row = inside(e)
 		truthy(not out and not row, e.name .. ": well inside is neither")
 	end
-	local ra, ro, rh = Rules.returnPoint(south, K, (south.a0 + south.a1) / 2)
+	local ra, ro, rh = Rules.returnPoint(east, K, mid(east))
 	truthy(
-		not Rules.atRow(edges, K, placeAt(south, ra, ro, rh + ROOT_UP + K.RowSlack * 2), ROOT_UP),
+		not Rules.atRow(edges, K, placeAt(east, ra, ro, rh + ROOT_UP + K.RowSlack * 2), ROOT_UP),
 		"a body high over the row is not on it"
 	)
 end)
@@ -751,7 +793,6 @@ test(
 			truthy(type(K[key]) == "string", "Kit.Updraft." .. key .. " names an owner's path")
 		end
 		for _, e in edges do
-			truthy(table.find({ Rules.Axis.X, Rules.Axis.Y }, e.axis) ~= nil, e.name .. ": an Axis")
 			truthy(K[e.owner] ~= nil, e.name .. ": an Owner")
 		end
 	end
@@ -760,19 +801,19 @@ test(
 -- ---------------------------------------------------------------- the frames, turned and raised
 -- The scripts place a world point in each owner's terms through that owner's frame, and the net's bottom (a site
 -- height) likewise. With the building frame turned and raised (the move's: plate (68, 134) on site (1460.116, 231.491),
--- yaw -30.928, y0 12), a root past a portal end, given in the frame's world, still finds that end's zone; the park's
--- root is found on its own turned frame whatever the Building's.
+-- yaw -30.928, y0 12), a root past the ring, given in the frame's world, still finds its run's zone; the park's root is
+-- found on its own turned frame whatever the Building's.
 local MOVE: BuildingFrame.Frame =
 	{ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 }
 local MOVED: Frames = { [OWNER.Building] = MOVE, [OWNER.Park] = Park.FRAME }
 
 test("a turned, raised building frame: each edge reads its own owner's place", function()
-	local x, y, z = Rules.toPlan(south, (south.a0 + south.a1) / 2, trigger(south) + 1, ROOT_UP)
+	local x, y, z = Rules.toPlan(east, mid(east), trigger(east) + 1, ROOT_UP)
 	local want = Rules.zoneOf(edges, K, placed(FRAMES, building(x, y, z)), NET_BOTTOMS, ROOT_UP) :: Rules.Zone
-	truthy(want and want.edge == south and want.kind == "Band", "the plan point is in the south end's band")
+	truthy(want and want.edge == east and want.kind == "Band", "the plan point is in the east run's band")
 	local got =
 		Rules.zoneOf(edges, K, placed(MOVED, BuildingFrame.plateToWorld(MOVE, x, y, z)), bottoms(MOVED), ROOT_UP)
-	truthy(got and got.edge == south and got.kind == want.kind, "turned: the portal's world point finds its end")
+	truthy(got and got.edge == east and got.kind == want.kind, "turned: the ring's world point finds its run")
 	local g = got :: Rules.Zone
 	near(g.a, want.a, "along", 1e-9)
 	near(g.o, want.o, "out", 1e-9)
@@ -796,7 +837,7 @@ end)
 -- that guard's band and is carried back inside it; the same world point read on the site's axes (no park frame) is
 -- in no zone.
 test("an updraft edge in the park's frame turns back a jump past its guard", function()
-	local o0, h0, vo, vh = apexJump(parkSouth, WALK)
+	local o0, h0, vo, vh = apexJump(parkSouth, WALK, 30)
 	local wx, wy, wz = at(parkSouth, 30, o0, h0)
 	local z = zone(wx, wy, wz)
 	truthy(z and z.edge == parkSouth and z.kind == "Band", "the park's world point is in its guard's band")
@@ -808,173 +849,6 @@ test("an updraft edge in the park's frame turns back a jump past its guard", fun
 		"read on the site's axes, the same point is in no zone"
 	)
 end)
-
--- ---------------------------------------------------------------- the walls built (F6)
--- With the walls built (Kit.Room) a portal end catches only a root under the deck's top (Kit.Room.Deck.Boards') and
--- never one inside the sitting steps' boxes (Kit.Room.KeepOut.StepsW, StepsN, plate terms): a body on the deck, the
--- steps or over them stays where it is; one on the open slab past the steps, or falling past the deck, is carried
--- back as without the walls (the tests above).
-local R = Kit.Room
-local ST = R.Steps
-local DECK_TOP = R.Deck.Boards[2]
-local SEATED_UP = ROOT_UP / 2 -- a seated body's root over its seat: the tests' own, under a standing one's
--- the portal ends alone, with and without the walls, so no park edge takes part; a point is a world point (at,
--- building), placed in every owner's terms as the scripts place a root
-local ENDS, ENDS_TODAY = { wSouth, wNorth }, { south, north }
-local function zoneIn(list, wx: number, wy: number, wz: number, fall: Rules.Fall?)
-	return Rules.zoneOf(list, K, placed(FRAMES, wx, wy, wz), NET_BOTTOMS, ROOT_UP, fall)
-end
-local function pastIn(list, wx: number, wy: number, wz: number, fall: Rules.Fall?): boolean
-	return Rules.pastGuard(list, K, placed(FRAMES, wx, wy, wz), NET_BOTTOMS, ROOT_UP, fall)
-end
--- a body airborne in a fall that began with its feet on the main floor (UpdraftFall), in the Building's terms (only its
--- ends have a court, the one place a fall is read)
-local FROM_MAIN: Rules.Fall = { airborne = true, from = { [OWNER.Building] = Plan.Z_MAIN } }
-local function sameZone(got, want, what: string)
-	truthy(got ~= nil and want ~= nil, what .. ": caught both ways")
-	truthy(got.kind == want.kind and got.edge.name == want.edge.name, what .. ": the same kind and edge")
-	for _, k in { "a", "o", "h", "ra", "ro", "rh", "dist" } do
-		near(got[k], want[k], what .. " " .. k)
-	end
-end
--- a root standing (or seated, up) on tier i of a face's steps (0: the slab they stand on, past the first riser),
--- mid-tread, in the Building's plan terms: the north face mid-run, the west face past the portal's north end
-local function onTier(face: string, i: number, up: number): (number, number, number)
-	local d = (ST.Tiers + 0.5 - i) * ST.Tread
-	local z = ST.Base + ST.Rise * i + up
-	if face == "north" then
-		return (ST.NorthRun[1] + ST.NorthRun[2]) / 2, Plan.PLATE + d, z
-	end
-	return -d, Plan.PLATE + ST.Run / 2, z
-end
-
-test("the walls built: the portal ends catch under the deck's top and spare the steps' boxes; off, as today", function()
-	for _, e in { wSouth, wNorth } do
-		near(e.catchTop, DECK_TOP, e.name .. " catches under the deck's top")
-		near(#e.spared, 2, e.name .. " spares the two steps' boxes")
-		for i, b in { R.KeepOut.StepsW, R.KeepOut.StepsN } do
-			for j, k in Rules.SPARED do
-				near(e.spared[i][k], b[j], e.name .. " spared box " .. i .. " " .. k)
-			end
-		end
-	end
-	for _, e in { south, north } do
-		near(e.catchTop, e.ceil, e.name .. " without the walls: up to its ceiling")
-		near(#e.spared, 0, e.name .. " without the walls: spares nothing")
-		near(#e.courts, 0, e.name .. " without the walls: no court")
-	end
-end)
-
-test(
-	"on the deck past each portal end, standing, seated or walking on out at its level: caught only without the walls",
-	function()
-		local x = (R.Gate[1] + R.Gate[2]) / 2
-		for _, we in ENDS do
-			for _, o in { we.slab + R.Deck.Out / 2, K.BandOut / 2 } do
-				for _, up in { ROOT_UP, SEATED_UP } do
-					local px, py, pz = at(we, x, o, DECK_TOP + up - we.floor)
-					local what = we.name .. " o " .. o .. " up " .. up
-					truthy(zoneIn(ENDS, px, py, pz) == nil, what .. ": carried back off the deck")
-					truthy(not pastIn(ENDS, px, py, pz), what .. ": seen out past the guard")
-					truthy(zoneIn(ENDS_TODAY, px, py, pz) ~= nil, what .. ": without the walls the band takes it")
-				end
-			end
-		end
-	end
-)
-
--- Catches the steps or the slab past them read as a fall onto the court: a body standing there has its feet under
--- the court's level (its fz, UpdraftFall), so it is neither caught nor seen out; and the steps' boxes lost: in a fall from
--- the main floor a body over a tier is still spared, one over the slab past them caught as without the walls
--- (studio/player/tests/updraft_court.luau has the court's falls).
-test("on every tier of the steps and the slab past them, standing or seated: never caught, never seen out", function()
-	for _, face in { "north", "west" } do
-		for i = 0, ST.Tiers do
-			for _, up in { ROOT_UP, SEATED_UP } do
-				local x, y, z = building(onTier(face, i, up))
-				local what = face .. " tier " .. i .. " up " .. up
-				local standing = Rules.Fall.new()
-				Rules.Fall.step(standing, false, placed(FRAMES, x, y, z), up)
-				truthy(zoneIn(ENDS, x, y, z, standing) == nil, what .. ": carried back off the steps")
-				truthy(not pastIn(ENDS, x, y, z, standing), what .. ": seen out")
-				truthy(zoneIn(ENDS_TODAY, x, y, z) ~= nil, what .. ": without the walls the net takes it")
-				-- in a fall from the main floor the steps' boxes alone keep a body on a tier; past them, as today
-				if i == 0 then
-					sameZone(zoneIn(ENDS, x, y, z, FROM_MAIN), zoneIn(ENDS_TODAY, x, y, z), what .. " in a fall")
-				else
-					truthy(zoneIn(ENDS, x, y, z, FROM_MAIN) == nil, what .. ": in a fall, carried back off the steps")
-				end
-			end
-		end
-	end
-end)
-
-test("falling past either deck outside the steps' boxes: caught and set down as today", function()
-	-- just under the deck's top the band, under the net's top the net, far under a direct set-down; the body falls from
-	-- the main floor, as a court's net takes only a fall
-	local kinds =
-		{ { DECK_TOP - Plan.Z_MAIN - 1, "Band" }, { -K.NetDepth - 1, "Net" }, { -K.GustReach - 10, "Direct" } }
-	for _, we in ENDS do
-		for _, hk in kinds do
-			local x, y, z = at(we, (we.a0 + we.a1) / 2, trigger(we) + 1, hk[1])
-			local what = we.name .. " h " .. hk[1]
-			local got = zoneIn(ENDS, x, y, z, FROM_MAIN)
-			sameZone(got, zoneIn(ENDS_TODAY, x, y, z), what)
-			truthy(got.kind == hk[2] and got.edge == we, what .. ": " .. hk[2] .. " at its own end")
-			truthy(pastIn(ENDS, x, y, z, FROM_MAIN), what .. ": seen out past the guard")
-		end
-	end
-end)
-
-test("the walls change no other edge, and no portal field but its catch", function()
-	for _, e in edges do
-		local we = walledBy[e.name]
-		local portal = e == south or e == north
-		for _, k in Rules.NUMBERS do
-			if not (portal and k == "catchTop") then
-				near(we[k], e[k], e.name .. " " .. k)
-			end
-		end
-		if portal then
-			truthy(#we.pieces <= #e.pieces, e.name .. " pieces: the walls only leave out the telescopes in the gate")
-		else
-			near(#we.pieces, #e.pieces, e.name .. " pieces")
-		end
-		if not portal then
-			near(#we.spared, 0, e.name .. " spares nothing")
-			near(#we.courts, 0, e.name .. " has no court")
-		end
-	end
-	for _, pz in { { parkSouth, 6 }, { parkNorth, 2 }, { parkSouth, -K.NetDepth - 1 } } do
-		local e, h = pz[1], pz[2]
-		local wx, wy, wz = at(e, (e.a0 + e.a1) / 2, trigger(e) + 1, h)
-		sameZone(zoneIn(walled, wx, wy, wz), zoneIn(edges, wx, wy, wz), "the park's " .. e.name .. " at h " .. h)
-	end
-end)
-
-test(
-	"the steps' boxes are the plate's: a turned, raised frame spares a seated root on a tier, not one on the slab",
-	function()
-		-- a fall from the main floor (plate terms), so the slab past the steps is caught and the tiers' spared boxes
-		-- alone keep a body there
-		for _, i in { 0, 1, ST.Tiers } do
-			local x, y, z = onTier("north", i, SEATED_UP)
-			local got = Rules.zoneOf(
-				ENDS,
-				K,
-				placed(MOVED, BuildingFrame.plateToWorld(MOVE, x, y, z)),
-				bottoms(MOVED),
-				SEATED_UP,
-				FROM_MAIN
-			)
-			if i == 0 then
-				truthy(got ~= nil and got.edge.name == wNorth.name, "turned: the slab past the steps is caught")
-			else
-				truthy(got == nil, "turned: tier " .. i .. " is spared")
-			end
-		end
-	end
-)
 
 -- Catches a throw on a broken carry (the body CarryBreak off its curve, stopped or moved by something else): the body
 -- leaves at no more than the curve's speed, never the speed the force drove it to, up to Gain * CarryBreak over the

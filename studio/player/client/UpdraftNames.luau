@@ -9,9 +9,8 @@
 --                            -- PlayerNames.Roblox's (the player system's shared names)
 --   UpdraftNames.Instance.<i> -- the names the scripts give their own instances: the carry's attachment and its
 --                             -- LinearVelocity (Updraft), the gust's AudioPlayer and AudioEmitter, a streak, and the
---                             -- prefix of an edge's piece Configurations (Piece1, Piece2, ...), and the Folder of
---                             -- the owners' frames under the published Configuration (a Configuration per owner,
---                             -- named by its UpdraftRules.Owner key)
+--                             -- Folder of the owners' frames under the published Configuration (a Configuration per
+--                             -- owner, named by its UpdraftRules.Owner key)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.UpdraftNames. Mirror of studio/player/client/UpdraftNames.luau in the
 -- project folder.
 local PlayerNames = require("./PlayerNames")
@@ -32,7 +31,6 @@ UpdraftNames.Instance = table.freeze({
 	UpdraftGust = "UpdraftGust",
 	UpdraftGustEmitter = "UpdraftGustEmitter",
 	Streak = "Streak",
-	Piece = "Piece",
 	Frames = "Frames",
 })
 
