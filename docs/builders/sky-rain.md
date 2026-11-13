@@ -2,7 +2,7 @@
 
 Started 2026-11-13 by dir1 (working under the main director dir-1) on brief 66 answer 21.5
 (`docs/prompts/66-moonlight-move.md`, "The hall, park and walls interview"; then 21.13 to 21.15, 21.24 and 21.31).
-Reports to dir1 as `main`. This file is the handover state (the overlapped replacement, 2026-11-13).
+Reports to dir1 as `main`. Builder: sky-rain, the replacement builder, took over 2026-11-13 from main 257cbcc36.
 
 ## The area
 
@@ -28,6 +28,9 @@ Reports to dir1 as `main`. This file is the handover state (the overlapped repla
   under one tile), some cell is open at the read point's height. The walk stops at the first solid on the pane's own
   level (one horizontal build-time ray per face, sky-rain's call, so a room's inner glass or a wall before the street
   reads dry). Falling rain stays vertical.
+- Glazing (D1, dir1's call under 21.15): a pane counts as glass when its Material is Glass or it wears a finish on
+  `Kit.SeoulTowers.Glazing` (TowerClearGlass, TowerGuardGlass; `glazingFinishes()`), matched by Material, Color and
+  Transparency (`SkyMaskPlan.glassMatch`, `isGlass`). The list is in the settings line, so a change rebuilds the mask.
 - 21.24: the mask is painted top down (spec `docs/detail-notes/66/skymask-algorithm.md`, read it whole): closed-form
   shapes per 128-stud tile in 16-stud bands, rays only under meshes and unions, dirty tiles only, a 10 ms slice budget,
   Build5o jobs with cancel and a generation, staleness by swap stamps plus a deep check by tile sums.
@@ -40,16 +43,17 @@ Reports to dir1 as `main`. This file is the handover state (the overlapped repla
 
 | Worktree | Branch | Sha | What |
 |---|---|---|---|
-| `k-bbq-roblox-sky-rain-ta` | `sky-rain-mask-ta` | 72612acf9 (final checks running at handover) | The mask: SkyMaskRaster, SkyMaskDriver, SkyMaskWalk, SkyMask, SkyMaskPlan, WetGlass (windward rule), SkyMaskGrid's delta kind, the Build5o kind with cancel and generation, SwapStamp, Kit.windToward and Drop.reach, the build.md and writer steps, build_mock_test's KINDS |
-| same | `sky-rain-candidate` | 45e261acf (pushed) | Round 1's candidate: mask-ta at f27f17c2e merged with the client. Rebuild it from the final mask-ta for round 2 |
-| `k-bbq-roblox-sky-rain-client` | `sky-rain-client` | a0856f9d1 | The one client rain on RainPlan, SkyMaskLive and WetGlass (pooled carriers, glassCap 64), Weather.client clouds only, no server rain carriers, WeatherPlace on the mask, BowlRoof, README 9, 13, 14 and 33.6. Holds for the mask turn (no mask means no rain). StreetRain.fallOf should move to Kit.windToward |
-| `k-bbq-roblox-sky-rain-stamp` | `sky-rain-stamp` | b7c654e35 | SwapStamp plus the owners' stamp writes; rides turn B (dir-1 has the order) |
-| `k-bbq-roblox-sky-rain-glass` | `sky-rain-glass` | 38182afe7 | Folded into mask-ta (57c068c3f, 769225458, 38182afe7 cherry-picked); remove after round 2 |
-| `k-bbq-roblox-sky-rain` | `sky-rain-build` | 04bf09142 | Superseded by mask-ta; remove |
+| `k-bbq-roblox-sky-rain-turn` | `sky-rain-turn` | 656aa3d74 (pushed) | **The mask's turn candidate:** mask-ta 72612acf9 and the client a0856f9d1 merged onto main, plus StreetRain's fall on `Kit.windToward`, the glazing list `Kit.SeoulTowers.Glazing` with `glazingFinishes()`, `SkyMaskPlan.glassMatch`/`isGlass`, `SkyMaskPlan.Rule` 3 and the settings line `grid … rule … encoding … glass <reach> <windX> <windZ> glazing <finish>,…` |
+| `k-bbq-roblox-sky-rain-ta` | `sky-rain-mask-ta` | 72612acf9 | Folded into sky-rain-turn; keep until the turn |
+| `k-bbq-roblox-sky-rain-client` | `sky-rain-client` | a0856f9d1 | Folded into sky-rain-turn; keep until the turn |
+| `k-bbq-roblox-sky-rain-stamp` | `sky-rain-stamp` | b7c654e35 | SwapStamp plus the owners' stamp writes; rides turn B |
 | `k-bbq-roblox-sky-rain-plan` | docs branches | | Docs landings |
 
+sky-rain-turn holds merge commits, so it is squashed onto a fresh branch from origin/main before land.sh.
+`eclipse_proofs.sh` and `rave_golden.sh` run at that land.sh, because Kit.Atmosphere changed.
+
 On main: the skeleton (4c4ec9f71: SkyMaskGrid, SkyMaskLive, WeatherConfig.Mask), the planner (d53b5da65: RainPlan,
-maxIn, base64), this file and the spec's allowance.
+maxIn, base64), this file and the spec sync c7718cd8d.
 
 ## Patches and their owners
 
@@ -61,7 +65,8 @@ Scratchpad folder: `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bb
   Order: SwapStamp, then b5's skip, then the rest. Focused suites 23 of 23 pass. Rides turn B.
 - `build5o-cancel.patch` (skygate-sky, approved after its change: progress in the job record, the superseded-build
   header line) and `stale-gate.patch` (gust-sky, approved; clears its attribute after read-back). Both ride the mask's
-  turn and must be regenerated if mask-ta's Build5o or SkyMask API moved since.
+  turn. Both match the final mask: Build5o's cancel hunk is unchanged, and `SkyMask.stale()` and `check(job?)` keep
+  their signatures, so neither needs regenerating.
 - b5's notes for the next pass: SeoulFingerprint and SeoulGraft require `script.Parent.Parent.DalbitBuild.SwapStamp`
   (BuildRoot's fallback would be more robust); an attribute named `SwapStamp` in built output would be invisible to the
   fingerprints.
@@ -82,25 +87,50 @@ hall, the park and under the stadium roof covered; streets and beyond GUST open;
 overhangs it 70 to 90 studs). TestPlace2 holds the raster mask in ReplicatedStorage and SwapStamp attributes on the
 five roots; its checkout is at 45e261acf. Mesh rays and the fetch were not exercised (every mesh is under cover).
 
-## The turn order
+## TestPlace2 round 2 (2026-11-13; candidates 45b04a3d6, then aa6eedd53)
 
-1. Turn B carries the stamp chain (dir-1's order).
-2. The mask's first turn, after turn B is live: the first-stamp writer step (stamp each root `SkyMask.unstamped()`
-   lists, only after turn B's chain and b5's skip are live, never before), the mask branch, the client branch, the
-   cancel and gate patches. It may ride with gust-room's walls.
+| Case | Spec | Measured |
+|---|---|---|
+| Full build | 5 to 15 s | 6.5 s, and 6.1 s under Rule 3 |
+| Slices | | maxSliceMs 25.7 in the walk, accepted per the user (below) |
+| One root's swap, Box/Walk fetch | 1 to 4 s | 0.40/0.41 s, byte-identical |
+| Deep check | 2 to 4 s | 1.5 s |
+| Stale check | instant | 0.22 ms |
+| Size | about 1 MB | 1.06 MB, accepted by dir1 (D2): tiles 893,976 delta (plain 1,430,768), glass 111,760, sums about 58k; no 4-stud cells |
+| Mesh and union over open sky | rays | 169/169 and 289/289 cells match, ring middle open |
+| Height up 20 and back | | exact, tiles byte-equal |
+| Test 8 | | 37 tiles, 151,552 cells, 0 outside the allowance, 0 open/hit flips |
+| J's wet glass under Rule 3 | | 285 of 368 windward panes wet; 0 lee faces; 0 room-side; MOONLIGHT's 1,896 glass parts dry; glass faces 6,985 |
 
-## Next steps, in order
+The slice: round 2's 25.7 ms is one engine heap event of about 16 ms in a 0.8 to 1.3 GB heap, landing inside a single
+GetChildren or property read. The user, 2026-11-13: "please dont overengineer the slice time, it's fine". The measured
+slice stands, with no further slice work (brief 66 21.31; spec sections 6 and 9).
 
-1. Take `sky-rain-mask-ta`'s final hand-back (implementer a1fa9ebce3f66bf57: slicing, the encoding version and the
-   wind and reach in the settings line, the size stats, the windward glass wiring); check its gate and suites.
-2. Rebuild the candidate: rebase mask-ta and client on main, merge, move StreetRain.fallOf to Kit.windToward, push, run
-   the folder check against TestPlace2's checkout (45e261acf), ask dir1 for the move.
-3. Round 2 in TestPlace2 (sky-rain's): the `msizes snippet --digest` sync check (a Sonnet helper), then maxSliceMs by
-   phase, the delta and plain sizes (4-stud only if still over budget), a mesh and a union over open sky (rays and the
-   fetch), a height that changes and comes back, windward wet glass at J and a lee pane dry, the test-8 comparison
-   under the new allowance.
-4. A Play run by a new `playtest` agent: rain outside, none indoors, drops on windward glass, glassCap 64.
-5. Update the spec's section 8 and "The data and the readers do not change" (wet glass and the delta kind), then ask
-   dir1 for the mask turn.
-6. Later: the club moves off `DryZone.inside` to BowlRoof (raise through dir1), then the DryZone delete with the folder
-   check.
+The Play, by playtest agent aa7ffdb4ba2ba1ea3:
+
+- street: 285 streaks, 35 splashes, 64 drops, 0 boxes below the mask;
+- inside MOONLIGHT: 2 streaks, 0 over covered cells;
+- J's windward glass: 64 drops at glassCap 64, all windward;
+- the planner's designed cap warning, "dropped 277 boxes past WeatherConfig.Street.maxBoxes, the farthest first", on
+  the dense street. Left as is, pending the user's look; no tuning by metric.
+
+TestPlace2 ends at aa6eedd53 with the Rule 3 mask swapped in, swap stamps on the five roots (the district's moved by
+the probe), no DalbitSkyMask backups, and nothing saved. In Play, rain is cued with SkySync's `RainCue` "On" (the
+server clears a hand-set RainStart).
+
+## Decisions this round (dir1, recorded in brief 66 21.31)
+
+- D1: the glazing list (`Kit.SeoulTowers.Glazing`, "The rule");
+- D2: 1.06 MB accepted;
+- the slice: the user's word (round 2).
+
+## Next steps
+
+1. The mask's turn, after turn B is live. It carries the first-stamp writer step (stamp each root
+   `SkyMask.unstamped()` lists, only after turn B's chain and b5's skip are live, never before), sky-rain-turn
+   squashed, and the cancel and stale-gate patches. It may ride with gust-room's walls.
+2. Later, unordered:
+   - split SkyMask.luau's ray casters into their own module before the next addition (it is 934 lines);
+   - `Kit.Atmosphere.Rain.Drop.run`, `Streak.out` and `Streak.depth` have no reader (for the next pass);
+   - b5's two SwapStamp notes (under "Patches and their owners"; kept as they are);
+   - the club's move off `DryZone.inside` to BowlRoof, then the DryZone delete with the folder check.
