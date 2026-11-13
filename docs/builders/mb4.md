@@ -4,6 +4,13 @@
 into it). Never to the user. Test place: TestPlace3 (placeId 115358272845375, Rojo port 34875); the director moves its
 checkout.
 
+**Changed by g2 (2026-11-13, brief 61 item 194.2, the user: "Lower ECLIPSE only"):** ECLIPSE's house music plays at one
+level 16.3 dB down, in the room and through its doors (Kit.Sound.Muffle's `level`; Inside.volume = level, Open.volume =
+0.8 x level; origin/g2-eclipse-level, live with MOONLIGHT turn A). The reason: its nine emitters sum in step, and a Play
+measurement put the dance floor's ear at +13.3 dBFS (worst case +15.3). ClubRig and ClubShake tap before the fader, so
+the lights are unaffected. g2 is making the DJ's PHONES level and the DJ-local duck follow the deck's zone fader, so a
+cue in ECLIPSE keeps the hall's cue-to-room balance.
+
 **Area:** the player DJ at HANMADANG first, then ECLIPSE: DalbitMix extended per venue through the `MixVenues`
 registry (never forked), the per-venue mix routing and presence, the show-deck rule (the lights follow the deck carrying
 the bassline, switching on the next bar after the bass swap; item 146.1), the rigs' on-air seam, the NPC DJ hand-over
