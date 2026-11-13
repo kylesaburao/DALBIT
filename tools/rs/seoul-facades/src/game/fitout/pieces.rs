@@ -20,15 +20,15 @@
 //! **The merged list** from the five plans' asks (`docs/detail-notes/64/fitout/<package>/plan.md`: gust-lobby section
 //! 10 (GL), needle-lobby section 3 (NL), needle-sky section 9 (NS), skygate-lobby section 4 to the totem (SL) and
 //! skygate-sky section 7 (SS)). "Parts" is the plans' count of the house piece at its house size, from the offline
-//! mock build of `studio/build/Build`. Only [`bench`] is built so far.
+//! mock build of `studio/build/Build`. Rows marked built are built.
 //!
 //! | Piece | Packages | House constructor | Parts |
 //! |---|---|---|---|
-//! | bench (lobby bench; back rail, long and dining forms) | GL NL NS SL SS | `Circulation.luau` `hallBench` | 9 |
-//! | sofa | GL NL NS SL SS | `Hall.luau` `waitingLounge`, `Fitout.luau` `sofa` | 35 |
-//! | armchair | GL NL NS SL SS | `Hall.luau` `waitingLounge`, `Fitout.luau` `loungeChair` | 22 |
-//! | wing chair | GL NL NS | `Fitout.luau` `loungeChair` | 31 |
-//! | club lounge chair | GL NL | `Fitout.luau` `loungeChair` | 26 |
+//! | bench ([`bench`], built; lobby bench; back rail, long and dining forms) | GL NL NS SL SS | `Circulation.luau` `hallBench` | 9 |
+//! | sofa ([`sofa`], built) | GL NL NS SL SS | `Hall.luau` `waitingLounge`, `Fitout.luau` `loungeChair` (shared: `pieces/lounge_chair.rs`) | 35 |
+//! | armchair | GL NL NS SL SS | `Hall.luau` `waitingLounge`, `Fitout.luau` `loungeChair` (shared: `pieces/lounge_chair.rs`) | 22 |
+//! | wing chair | GL NL NS | `Fitout.luau` `loungeChair` (shared: `pieces/lounge_chair.rs`) | 31 |
+//! | club lounge chair | GL NL | `Fitout.luau` `loungeChair` (shared: `pieces/lounge_chair.rs`) | 26 |
 //! | dining chair | GL NS SL | `Furniture.luau` `chair`, `koreanChair` | 48 |
 //! | counter stool (backless; back and swivel) | GL NL NS SL SS | `Furniture.luau` `counterStool`, `stool` | 33, 38 |
 //! | round bar stool | GL NL | `Furniture.luau` `barStool` | 38 |
@@ -104,12 +104,16 @@ use crate::names::ElementId;
 use crate::study::PieceTag;
 
 mod console;
+mod lounge_chair;
 mod planter;
 mod slat_screen;
+mod sofa;
 
 pub use console::{ConsoleFinish, ConsoleValues, console};
+pub use lounge_chair::{LoungeFinish, LoungeValues};
 pub use planter::{PlanterFinish, PlanterTree, PlanterValues, planter};
 pub use slat_screen::{SlatScreenFinish, SlatScreenValues, slat_screen};
+pub use sofa::sofa;
 
 /// The fingerprint domain of the pieces' Kit values.
 const DOMAIN: &str = "seoul-facades.game.fitout.pieces";
@@ -150,6 +154,12 @@ const COPLANAR_SET: [&str; 2] = ["Detail", "COPLANAR_SET"];
 const LEDGE_T: [&str; 2] = ["Detail", "LEDGE_T"];
 /// `Kit.Detail.RECESS`.
 const RECESS: [&str; 2] = ["Detail", "RECESS"];
+/// `Kit.Detail.SABOT_H`.
+const SABOT_H: [&str; 2] = ["Detail", "SABOT_H"];
+/// `Kit.Detail.COLLAR_D`.
+const COLLAR_D: [&str; 2] = ["Detail", "COLLAR_D"];
+/// `Kit.Detail.STOOL_LEG_FOOT`.
+const STOOL_LEG_FOOT: [&str; 2] = ["Detail", "STOOL_LEG_FOOT"];
 /// `Kit.LiftHall.BENCH_SET`.
 const BENCH_SET: [&str; 2] = ["LiftHall", "BENCH_SET"];
 /// `Kit.LiftHall.BENCH_PLINTH_W`.
@@ -181,8 +191,16 @@ pub struct PieceValues {
     pub ledge_t: f64,
     /// `Kit.Detail.RECESS`: a shadow line's set-back, and a lip's stand proud.
     pub recess: f64,
+    /// `Kit.Detail.SABOT_H`: a brass sabot's height under a leg or base.
+    pub sabot_h: f64,
+    /// `Kit.Detail.COLLAR_D`: a collar's reach past its post.
+    pub collar_d: f64,
+    /// `Kit.Detail.STOOL_LEG_FOOT`: a slim leg's section at its foot.
+    pub stool_leg_foot: f64,
     /// The bench's values.
     pub bench: BenchValues,
+    /// The lounge chair's values (the sofa's and the armchair's).
+    pub lounge: LoungeValues,
     /// The slat screen's values.
     pub slat_screen: SlatScreenValues,
     /// The planter's values.
@@ -218,6 +236,9 @@ impl PieceValues {
             COPLANAR_SET,
             LEDGE_T,
             RECESS,
+            SABOT_H,
+            COLLAR_D,
+            STOOL_LEG_FOOT,
             BENCH_SET,
             BENCH_PLINTH_W,
             BENCH_BATTEN_H,
@@ -228,6 +249,7 @@ impl PieceValues {
         for path in &paths {
             print = print.fingerprint(&kit.fingerprint(path)?);
         }
+        let (lounge, print) = LoungeValues::read(kit, print)?;
         let (slat_screen, print) = SlatScreenValues::read(kit, print)?;
         let (planter, print) = PlanterValues::read(kit, print)?;
         let (console, print) = ConsoleValues::read(kit, print)?;
@@ -240,6 +262,9 @@ impl PieceValues {
             coplanar_set: kit.number(&COPLANAR_SET)?,
             ledge_t: kit.number(&LEDGE_T)?,
             recess: kit.number(&RECESS)?,
+            sabot_h: kit.number(&SABOT_H)?,
+            collar_d: kit.number(&COLLAR_D)?,
+            stool_leg_foot: kit.number(&STOOL_LEG_FOOT)?,
             bench: BenchValues {
                 set: kit.number(&BENCH_SET)?,
                 plinth_w: kit.number(&BENCH_PLINTH_W)?,
@@ -247,6 +272,7 @@ impl PieceValues {
                 slat_w: kit.number(&SLAT_W)?,
                 slat_gap: kit.number(&BENCH_SLAT_GAP)?,
             },
+            lounge,
             slat_screen,
             planter,
             console,
