@@ -6,7 +6,8 @@
 auto-pull (`places.sh serve 34872 34873 34874 34875`) and the user connected all four places. Checkouts: TestPlace2 c84f558ec (moved to main for gust-sky's diagnostic Play), TestPlace 437c09ff6, TestPlace3 cdfaaee59. Play slots: MOONLIGHT read-only diagnostic to g2, TestPlace2 to gust-sky; the user's level for 194.2: "Lower everything equally".
 **Post-move pass running** (brief 66 answer 25, the user: "Start the fix list"): fresh builders gust-sky (NPC walks,
 then the Lifts/Streets splits), g2 (HallPulse, the food/work errors, grill pieces, item 194.2), b5 (kit loop case), b6
-(set_back; "ridge rolls" unrecorded, b6 to identify), skygate-sky (brief 67 resumed, the user: "Start brief 67 now";
+(set_back; then the ridge rolls: 4 T7 rolls on GUST pushed out of line by the J roof-post shoes, the director's call
+one lane per edge, removing those 4, rides the next Towers turn), skygate-sky (brief 67 resumed, the user: "Start brief 67 now";
 offline, fixes the readers of gust-sky's held 0cdc4e917 first). **Two directors (2026-11-13):** this session is the main
 director (Rojo, checkouts, MOONLIGHT turns, the handoff, ROADMAP); dir1 (uds:/tmp/cc-socks/5287.sock) runs gust-hall
 (interior hall and park) and gust-room (MOONLIGHT's walls as a room), brief 66 answer 21, design first; it asks here
