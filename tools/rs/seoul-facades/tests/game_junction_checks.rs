@@ -178,11 +178,13 @@ fn glazed() -> &'static Glazed {
             fixed: &fixed,
             plate: Some(plate()),
             coplanar: g.coplanar,
+            hall: Switch::Off,
         };
         let out = junction(&inputs).unwrap();
         let elements = table()
             .unwrap()
-            .built()
+            .built_for(Switch::Off)
+            .unwrap()
             .map(|p| (p.key, element_of_key(g.b.place.tower, p.key).unwrap()))
             .collect();
         Glazed { out, elements }
@@ -221,7 +223,7 @@ impl Item {
 /// The table's built pieces of each key, in table order.
 fn pieces_by_key() -> BTreeMap<JunctionKey, Vec<&'static Piece>> {
     let mut by_key: BTreeMap<JunctionKey, Vec<&Piece>> = BTreeMap::new();
-    for p in table().unwrap().built() {
+    for p in table().unwrap().built_for(Switch::Off).unwrap() {
         by_key.entry(p.key).or_default().push(p);
     }
     by_key
@@ -377,7 +379,7 @@ fn no_same_way_coplanar_faces_of_different_finishes() {
         .collect();
     let sliver = sliver_area(tol());
     let g = gust();
-    let all_seats = seats(g.b.place.tower, &g.b.place).unwrap();
+    let all_seats = seats(g.b.place.tower, &g.b.place, Switch::Off).unwrap();
     let found: Vec<String> = pairs(items)
         .into_iter()
         .filter(|(i, j)| !accepted(&COPLANAR_ACCEPTED, items[*i].class, items[*j].class))
@@ -386,6 +388,7 @@ fn no_same_way_coplanar_faces_of_different_finishes() {
             let held: Vec<&Seat> = [items[*i].element, items[*j].element]
                 .iter()
                 .filter_map(|e| all_seats.get(e))
+                .flatten()
                 .collect();
             let hidden = |f: &Face| held.iter().any(|s| seated(f, s, tol()));
             a.faces()

@@ -51,6 +51,8 @@ use crate::game::fitout;
 use crate::game::fitout::pieces::PieceValues;
 use crate::game::ground::StoreyRule;
 use crate::game::ground::{hall_outline, places};
+use crate::game::hall::HALL;
+use crate::game::hall::detail::HallDetailValues;
 use crate::game::junction::GLAZING;
 use crate::game::show::{CHAMFER_SAMPLE_PATHS, ShowRole, chamfer_sample};
 use crate::keep::plate::PlateValues;
@@ -182,6 +184,17 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         }
         None => None,
     };
+    // The hall (`game::hall`), inside the move: its switch, read here once and carried to the build (`Stage2::hall`)
+    // and the checks (`checks::TowerCheck::hall`), and its fine detail's Kit values, read only with it and the glazing
+    // on.
+    let hall = HALL;
+    let hall_detail = if GLAZING.is_on() && hall.is_on() {
+        let (values, detail_fp) = HallDetailValues::read(&kit)?;
+        kit_fp = kit_fp.fingerprint(&detail_fp);
+        Some(values)
+    } else {
+        None
+    };
     let kit_fp = kit_fp.finish();
     let pages = inputs.repo.join(checks::PEER_PAGES);
     let mut site = SiteData::load()?;
@@ -280,6 +293,8 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         package_values: &package_values,
                         routes: inputs.checks,
                         glazing: GLAZING,
+                        hall,
+                        hall_detail,
                         plate: plate.as_ref(),
                         park_runtime: park_runtime.as_ref(),
                         park_plan: inputs.park,
@@ -308,6 +323,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         lifts: game.lifts.clone(),
                         intrusions: game.intrusions.clone(),
                         joint: game.joint.clone(),
+                        hall,
                     });
                 }
                 to_cache(cache, &fingerprint, game, &out.hooks)?

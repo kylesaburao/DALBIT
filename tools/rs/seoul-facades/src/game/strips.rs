@@ -16,8 +16,9 @@
 //!   it reaches [`StripSpec::sink`] into the host: its thickness is the sink plus the set.
 //! - **No overlap:** two strips of one call never overlap (they may touch).
 //!
-//! Nothing is clamped, moved or dropped: a strip thinner than the lowering's limit ([`MIN_THICKNESS`]) in thickness,
-//! width or run, one past the face, two that overlap, or a sink through the host is a [`StripError`].
+//! Nothing is clamped, moved or dropped: a strip thinner than the lowering's limit ([`MIN_THICKNESS`], or the caller's
+//! in [`strips_min`]) in thickness, width or run, one past the face, two that overlap, or a sink through the host is a
+//! [`StripError`].
 //!
 //! **Keep-outs** ([`cut`]): a caller gives the solids that stand in a strip's way on the face (a bench's leg let into a
 //! slab, a planter on a deck, a light line the show plays), each with the gap a strip keeps from it ([`Keep`]), and a
@@ -205,9 +206,9 @@ const WIDTH: &str = "width";
 /// See [`THICKNESS`].
 const RUN: &str = "run";
 
-/// `size` when it meets the lowering's limit.
-fn not_thin(what: &'static str, size: f64) -> Result<f64, StripError> {
-    if size.is_nan() || size < MIN_THICKNESS {
+/// `size` when it meets the thinnest part `min`.
+fn not_thin(what: &'static str, size: f64, min: f64) -> Result<f64, StripError> {
+    if size.is_nan() || size < min {
         return Err(StripError::Thin { what, size });
     }
     Ok(size)
@@ -250,6 +251,13 @@ fn offsets(lines: &Lines, width: f64, within: [f64; 2]) -> Result<Vec<f64>, Stri
 /// The inset strips of `spec` on `host` (module doc), in line order, each a box in the host's axes; `coplanar` gives
 /// the set they stand proud by and keep inside the face's edges.
 pub fn strips(host: &Host, spec: &StripSpec, coplanar: Coplanar) -> Result<Vec<Solid>, StripError> {
+    strips_min(host, spec, coplanar, MIN_THICKNESS)
+}
+
+/// [`strips`] with the caller's thinnest part `min` in place of [`MIN_THICKNESS`], as `PartRow::of_min` takes it: the
+/// hall's fit-out, whose minimum is `Kit.Detail.COPLANAR_SET`, read from Kit by the caller, so a joint can lie in its
+/// 0.1 paving. Every other caller goes through [`strips`], unchanged.
+pub fn strips_min(host: &Host, spec: &StripSpec, coplanar: Coplanar, min: f64) -> Result<Vec<Solid>, StripError> {
     let across = Axis::third(spec.face.normal, spec.run).ok_or(StripError::RunOffFace)?;
     let (n, r, a) = (spec.face.normal.index(), spec.run.index(), across.index());
     let set = coplanar.set;
@@ -259,9 +267,9 @@ pub fn strips(host: &Host, spec: &StripSpec, coplanar: Coplanar) -> Result<Vec<S
             depth: host.size[n],
         });
     }
-    let thickness = not_thin(THICKNESS, spec.sink + set)?;
-    let width = not_thin(WIDTH, spec.width)?;
-    let run = not_thin(RUN, host.size[r] - 2.0 * set)?;
+    let thickness = not_thin(THICKNESS, spec.sink + set, min)?;
+    let width = not_thin(WIDTH, spec.width, min)?;
+    let run = not_thin(RUN, host.size[r] - 2.0 * set, min)?;
     let within = [set + width / 2.0, host.size[a] - set - width / 2.0];
     let side = if spec.face.positive { 1.0 } else { -1.0 };
     // The strip's outer face stands the set outside the host's face.

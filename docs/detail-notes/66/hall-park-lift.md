@@ -45,11 +45,17 @@ landings); the shaft glass is the stair's inner guard.
   `Kit.Light.LiftCar`; the finishes `TowerClearGlass`, `TowerSteel`, `TowerHanji` (`Kit.SeoulTowers.Finish`).
   `K.LIFT_DOOR_W`, `K.CAB_H` and `K.SHAFT_Y1` are the table's own constants with no Kit key yet.
 - **Element:** every piece is in the `hall.tower` key's element.
-- **Instance names** (gust-sky's runtime; the hall emits them from one constant table, shared names read from Kit):
-  a Model `ParkLift` holding one Model per stop, `Stop151` and `StopPark`. In each stop Model: two door leaves named
-  `Kit.Lifts.DoorName` ("LiftDoor"), any seam `Kit.Lifts.Seam.name` ("LiftSeam"), left and right taken from position; one
-  Part `CabFloor`, whose top face is where a rider stands (the riding volume runs from it up the cab's 9.5); and three
-  Attachments with +Z facing the user: `CallPoint` on the landing side beside the door at hand height on a post,
-  `PanelPoint` inside the cab on the side wall by the door, `DisplayPoint` over the door facing the landing. The build
-  sets no lift attributes; DalbitLifts sets them and builds its panels and displays from `Kit.Lifts.Park` (gust-sky's).
-  The park stop's label is "PARK / 공원" (brief 66 21.33).
+- **Instance names** (gust-sky's, `Kit.Lifts.Park.Names`; the hall emits them from one constant table,
+  `game::hall::lift::NAMES`): plain named parts in the `hall.tower` element, each name unique in the place, with no
+  nested Models, Attachments or hooks.
+  - `ParkLiftDoor` on every door leaf of both stops; `ParkLiftSeam` on a seam (the table draws none).
+  - `ParkCabFloor151` and `ParkCabFloorPark` on the two cab floor plates; the top face is the rider's floor.
+  - Five markers: `ParkCall151` and `ParkCallPark` on the landing side beside each door (the landing face of the shaft
+    post beside it nearer the other stop's door), `ParkPanel` inside the 151 cab at the NE inside corner (that post's
+    face along the 151 door's wall), and `ParkDisplay151` and `ParkDisplayPark` over each door (its head's landing
+    face).
+  - The build emits each marker collide-off and without a shadow, centred on its mount wall, with its front face
+    (LookVector) toward the user. gust-sky's runtime sets Transparency 1 and turns CanQuery and CanTouch off at server
+    start; it reads only a marker's horizontal place and facing.
+  - The stop labels are the runtime's: the displays show the park stop's name and the HUD chip shows "PARK"
+    (brief 66 21.33).
