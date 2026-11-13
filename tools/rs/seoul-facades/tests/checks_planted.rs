@@ -258,6 +258,7 @@ fn junction_roofed_needs_the_whole_footprint_covered() {
         outline: square(Vec2::new(0.0, 0.0), 10.0),
         z0: 2000.0,
         z1: 2092.0,
+        growth: Vec::new(),
     };
     let g = elem(TowerKey::Gust, 2);
     let whole = [row(0, [0.0, 0.0, 2093.0], [24.0, 24.0, 2.0])];
