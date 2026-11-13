@@ -32,14 +32,14 @@
 #   4. --dry-run stops before this step. The machine's landing lock (one landing past its checks at a time, the rest
 #      queued in order; a waiting landing prints `landing queue: position N of M, held by <pid> <checkout> <branch>`
 #      as its place changes), held by tools/rs/bin/mhold land as land.sh's coprocess until land.sh ends, since its
-#      stdin is land.sh's pipe; a docs-only range takes none. Then, up to PUSH_RETRIES times: git fetch; when main
-#      moved past the tested main (catch_up), a rebase onto it that reruns only what its new commits touch: nothing
-#      when they change only DOCS_ONLY files; step 3's suites (not the gate; a docs-only range has none) when they
-#      change other files but none of this branch's; the gate and the baseline commit again, on a rebase without the
-#      landing's baseline commit, when they change the baseline that commit changed; any other shared file stops it.
-#      Then git push origin <branch>:main, a fast-forward or nothing (never forced). Once origin's main is the pushed
-#      sha, it deletes this worktree's own cargo target (OWN_TARGET, tools/rs/README.md "mtargets"); a dry run or a
-#      failed landing keeps it;
+#      stdin is land.sh's pipe; a docs-only range takes none. Then git fetch; when main moved past the tested main
+#      (catch_up), a rebase onto it that reruns only what its new commits touch: nothing when they change only
+#      DOCS_ONLY files; step 3's suites (not the gate; a docs-only range has none) when they change other files but none
+#      of this branch's; the gate and the baseline commit again, on a rebase without the landing's baseline commit,
+#      when they change the baseline that commit changed; any other shared file stops it. Then git push origin
+#      <branch>:main, a fast-forward or nothing (never forced); a rejected push repeats the fetch, the catch-up and the
+#      push, up to PUSH_RETRIES retries. Once origin's main is the pushed sha, it deletes this worktree's own cargo
+#      target (OWN_TARGET, tools/rs/README.md "mtargets"); a dry run or a failed landing keeps it;
 #   5. a five-line summary: suites (and the Rust check), gate (for a docs-only range, DOCS_SUITES_LINE and
 #      DOCS_GATE_LINE), main's sha, what the director must do; after a push of a range that deletes and adds in one
 #      folder, then the disk side of the Source-size check (msizes, run here at the landed sha, its TSV in the logs
