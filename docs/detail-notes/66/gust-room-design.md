@@ -119,3 +119,21 @@ sources, the hall's light washes it; F8 for its glass lift and guards.
   fallback inside 10 is four tiers of rise 2, tread 2.5 with a 3-high wall above.
 - Floor 2,001.1 from 2.0 off the plate; nothing tall within 10; no light aimed at the building; ceiling pieces
   unchanged, new beams stop at the trimmers.
+
+## 12. Agreed with gust-hall (its later messages, 2026-11-13; supersedes section 11's bridge, strip and promenade)
+
+- Bridges at both ends: plate x 187.5 to 199.5, 12 wide, deck 2,030.8 to 2,032.0, hung on 0.4 rods, starting at
+  plate y 242 and y -2. They do not touch the building. gust-room builds the first 2.0: a deck piece y 240 to 242
+  (and 0 to -2), top 2,032.0, 1.2 thick, with the balustrade's returns; gust-hall's deck butts its end face and its
+  guards (3.5 high, centre lines x 187.7 and 199.3) start there. No landing deck; no lounger is touched.
+- Steps: run 20 on W and on N west of x 144 with the NW wrap stands. The park floor (TowerPave, 2,001.1) meets the
+  first riser, and is carried to the plate edge on S, E and N east of x 144, butting the kerb's face. Promenade W at
+  x -32 to -20; N at y 263 to 275. Nearest columns: W line at x -44.84 (y 11.68, 42.26, 72.84, 103.42, 134, 164.58,
+  195.16, 225.74), N row at y 286.9. Its floor courses run to the first riser on those y lines; the steps' aisles
+  may be set on some of them (to settle with the element table).
+- North end: lift and stair tower at plate x 166.5 to 187.5, y 242 to 263, with a gallery at 2,032 joining the
+  bridge's west edge; the west return at x 187.5 ends at y 242 where gust-hall's gallery guard takes over. The
+  balustrade stays whole west of x 187.5.
+- The trimmer ring and every accepted ceiling piece stay; 21.12 adds cross beams no nearer the plate than the
+  trimmers.
+- Still the user's (gust-hall's question): each bridge's balcony through J's glass.
