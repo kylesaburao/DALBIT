@@ -22,10 +22,14 @@ hooks). b6's set_back proven byte-identical (0 of 16 differ), landing.
 
 **Status (2026-11-13, night):** LIVE AND SAVED today: turn A, walls, spawn (21.36), turn B, THE HALL AND PARK (21.39,
 50b9f54de), THE RAIN MASK (21.42, c9826f615; budget 50 ms 21.43; Play 6/6 PASS; Building_PreGustRoom deleted). Brief 66:
-7 of 7 turns live; left: the plant package (21.40/21.41). sky-rain-budget 5706bf5f5 landing after b5's pr13sq
-(scratchpad/dir-land/budget.log, pr13sq2.log; the seoul-below scratch race fixed 718acefbd). Brief 68 (b) reviewed OK
-at 9aa857ab3 (lands with the runtime). TestPlace2 lent to sky-car for one sky car trial build (move on dir1's sha,
-folder check first). g2: MOON round 6, the last (brief 61 196), then replace. F6e LIVE (1e79f1f5e, shipped without suites on the user's word; msizes 54/54; live Play PASS: no catch inside J,
+7 of 7 turns live, plus THE PLANT TURN (21.40/21.41 on the fast path 21.44, 0ce5505b0; Play PASS; backups deleted)
+LIVE AND SAVED. The rule it left: DIRECTOR.md "A patch stays a patch". b5's pr13sq landed 86223d9f8. Landing now:
+sky-rain-budget (budget2.log) and g2-moonr6 a78d4af96 (then g2's recapture Play on my "go", the last verifier, then
+replace g2). b6: its land.sh landing, then the test-speed task (unoptimized seoul-facades tests; game_ground 173 s),
+then the docs-only conflict follow-up; reviewing bays commit 1 a751c24fe. Brief 68: (b) and (c) reviewed OK (land with
+the runtime); bays reviews by b6 (crate), skygate-sky (park, replaced today) and gust-hall (hall). TestPlace2 lent to
+sky-car for one trial build (move on dir1's sha, folder check first). For the streets owner: Haewon's Stuck on G
+(gust-sky's line, 2026-11-13). F6e LIVE (1e79f1f5e, shipped without suites on the user's word; msizes 54/54; live Play PASS: no catch inside J,
 three rail jumps set back on the ring, the pond lap). gust-sky (5th, a0f3951210d7971c9, ~173k): F6e's after-the-fact
 suites + check.sh running (pid 43752, log scratchpad/gust-sky-f6echeck/run.log; covers seoul-facades, since my hall
 check.sh rerun lost its worktree); gust-sky-kind 6754b211d landing (pid 35252); NPC stand-in reviewer for brief 68 (b).
