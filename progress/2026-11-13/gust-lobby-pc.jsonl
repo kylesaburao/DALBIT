@@ -1,3 +1,4 @@
 {"id":"gust-lobby-pc:1","writer":"gust-lobby-pc","seq":1,"t":"2026-11-13T01:27:35.246Z","task":"gust-lobby-pc-lights","kind":"start","owner":"gust-lobby","title":"pc: lit fit-out pieces (seokdeung, table lamp, hanji lantern, raft, post lantern)","expect_s":5400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-gust-lobby-pc","branch":"gust-lobby-64-pieces-pc","host_pid":200}
 {"id":"gust-lobby-pc:2","writer":"gust-lobby-pc","seq":2,"t":"2026-11-13T01:27:35.272Z","task":"gust-lobby-pc-lights","kind":"step","stage":"seokdeung","n":1,"total":5}
 {"id":"gust-lobby-pc:3","writer":"gust-lobby-pc","seq":3,"t":"2026-11-13T01:32:52.538Z","task":"gust-lobby-pc-lights","kind":"step","stage":"table-lamp","n":2,"total":5}
+{"id":"gust-lobby-pc:4","writer":"gust-lobby-pc","seq":4,"t":"2026-11-13T01:35:15.067Z","task":"gust-lobby-pc-lights","kind":"step","stage":"gate","n":5,"total":5}
