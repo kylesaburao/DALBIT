@@ -4,3 +4,5 @@
 {"id":"gust-sky:8","writer":"gust-sky","seq":8,"t":"2026-11-13T18:13:42.071Z","task":"gust-sky:brief66-f6fix","kind":"done","result":"pass","sha":"4bd76dafd"}
 {"id":"gust-sky:9","writer":"gust-sky","seq":9,"t":"2026-11-13T21:31:20.154Z","task":"gust-sky:updraft-kind","kind":"start","owner":"gust-sky","title":"updraft: clear UpdraftKind when a gust's carry ends","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":35880}
 {"id":"gust-sky:10","writer":"gust-sky","seq":10,"t":"2026-11-13T21:32:08.496Z","task":"gust-sky:updraft-kind","kind":"step","stage":"suites","n":1,"total":2}
+{"id":"gust-sky:11","writer":"gust-sky","seq":11,"t":"2026-11-13T21:34:34.871Z","task":"gust-sky:updraft-kind","kind":"step","stage":"ready 9536147ba; waits for F6e on main, then cherry-pick and land","n":2,"total":2}
+{"id":"gust-sky:12","writer":"gust-sky","seq":12,"t":"2026-11-13T21:34:34.883Z","task":"gust-sky:updraft-kind","kind":"block","reason":"F6e on main (the director)"}
