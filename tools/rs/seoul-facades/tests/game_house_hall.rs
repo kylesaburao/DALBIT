@@ -17,7 +17,7 @@ use seoul_facades::game::GameRow;
 use seoul_facades::game::ground::check::corners;
 use seoul_facades::game::ground::house_hall::{HALL, at};
 use seoul_facades::game::ground::{
-    Ground, JUNCTION, LOBBY, M_CORE, M_LIFT, M_LOBBY, SKY_FLOOR, StudyChange, WALK_CORE,
+    Ground, JUNCTION, LOBBY, M_CORE, M_LIFT, M_LOBBY, SKY_FLOOR, StopRole, StudyChange, WALK_CORE,
 };
 use seoul_facades::lower::Placement;
 
@@ -281,4 +281,39 @@ fn gusts_lobby_volumes_and_walks_reach_the_core_door() {
             && (w.to.plan() - door).length() < NEAR),
         "no walk from the landing to the core door"
     );
+}
+
+/// Every reserved volume says what it is: the storeys (NEEDLE's crown tier, GUST's junction), the leg stops' shells on
+/// SKY GATE, and GUST's house elevator hall's shell and landing, the landing's outline the landing's rectangle.
+#[test]
+fn every_stop_volume_has_its_role() {
+    let roles =
+        |tower: TowerKey| -> Vec<(&str, StopRole)> { ground(tower).stops.iter().map(|s| (s.floor, s.role)).collect() };
+    assert_eq!(
+        roles(TowerKey::Gust),
+        [
+            (LOBBY, StopRole::Shell),
+            (LOBBY, StopRole::Landing),
+            (JUNCTION, StopRole::Storey)
+        ]
+    );
+    assert_eq!(roles(TowerKey::Needle), [(SKY_FLOOR, StopRole::Storey)]);
+    let gate = roles(TowerKey::SkyGate);
+    assert!(!gate.is_empty(), "SKY GATE: its leg stops' volumes");
+    assert!(gate.iter().all(|(_, r)| *r == StopRole::Shell), "SKY GATE: {gate:?}");
+    let (b, g) = &towers()[&TowerKey::Gust];
+    let landing = g.stops.iter().find(|s| s.role == StopRole::Landing).unwrap();
+    let rect = [
+        [HALL.landing_x[0], HALL.landing_z[0]],
+        [HALL.landing_x[1], HALL.landing_z[0]],
+        [HALL.landing_x[1], HALL.landing_z[1]],
+        [HALL.landing_x[0], HALL.landing_z[1]],
+    ];
+    for p in rect {
+        let q = frame(&b.place, p);
+        assert!(
+            landing.poly.iter().any(|c| (*c - q).length() < NEAR),
+            "{p:?}: no corner of the landing"
+        );
+    }
 }

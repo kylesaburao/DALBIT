@@ -75,11 +75,27 @@ pub(crate) const NO_PIT: f64 = 0.0;
 /// Half: a middle.
 const HALF: f64 = 2.0;
 
-/// A stop's reserved volume: its plan outline (convex) from its floor to its head, keyed by its floor key.
+/// What a reserved volume is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StopRole {
+    /// A whole storey's floor, from it to the storey's head: NEEDLE's crown tier round its sky stop, GUST's junction
+    /// storey (MOONLIGHT's building's).
+    Storey,
+    /// A core shell's outline round a stop's lift hall, from its floor to its head: SKY GATE's leg stops', GUST's round
+    /// the house elevator hall.
+    Shell,
+    /// The clear landing in front of a core door, from its floor to the hall's ceiling: GUST's house elevator hall's.
+    Landing,
+}
+
+/// A stop's reserved volume: its plan outline (convex) from its floor to its head, keyed by its floor key, and what it
+/// is.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StopVolume {
     /// The stop's floor key.
     pub floor: &'static str,
+    /// What it is.
+    pub role: StopRole,
     /// Its plan outline.
     pub poly: Vec<Vec2>,
     /// Its floor and head.
@@ -424,6 +440,7 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, place: Place, storey: &StoreyRule)
     }
     acc.g.stops.push(StopVolume {
         floor: if bank { SKY_FLOOR } else { JUNCTION },
+        role: StopRole::Storey,
         poly: poly.clone(),
         z: [z, z + head],
     });
