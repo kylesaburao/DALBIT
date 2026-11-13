@@ -17630,6 +17630,140 @@ Kit.Updraft = {
 	-- (docs/detail-notes/66/facade-detail.md); Luau has none, so they are read from here
 	CourtBlock = { 495, 385 }, -- block 2's plan size, along plate x and plate y
 	CourtOffset = 30, -- J's face this far inside the block's outline
+	-- GUST's ring (brief 66 21.37, the user: "Keep it so a player cannot jump off gust tower"; the move plan's answer
+	-- 7: "the band's guard is the fall edge"): the rail on block 2's band round the ring outside J, each face and
+	-- chamfer of block 2's outline an entry, one fall edge per straight run of its rail (UpdraftRing.edges, in plate
+	-- terms, owner the Building); a root inside the rail's line is never caught. Their home is the Rust study,
+	-- build_gust's band (tools/rs/seoul-facades/src/study/gust/block.rs, src/study/pieces/profiles.rs rail_prof and
+	-- eave_prof, src/study/ring.rs Tower::ring); Luau has none, so the values are copied here, and
+	-- tools/rs/seoul-facades/tests/gust_ring_kit.rs fails when they drift (its failure prints the list to paste)
+	Ring = {
+		RailT = 0.700, -- the rail's thickness
+		Slab = 5.350, -- the eave's outer edge, this far past the rail's centre line
+		-- each entry: Name (its compass side), Spared (plate boxes { x0, y0, z0, x1, y1, z1 }, a root inside which is
+		-- never caught: an opening through the rail) and Rail, its rows in turn round the ring, counter-clockwise:
+		-- { x, y, top, floor }, the rail's centre line in plate x and y, its top and the eave's top at its inner foot
+		-- (the highest the eave stands inside it: a set-down's floor) in plan z; a corner's row ends one entry and
+		-- starts the next
+		Edges = {
+			{
+				Name = "East",
+				Spared = {},
+				Rail = {
+					{ 357.150, -18.002, 15.500, 11.812 },
+					{ 349.511, 19.250, 8.625, 4.416 },
+					{ 343.261, 39.250, 3.000, -1.576 },
+					{ 338.400, 59.250, -1.375, -6.182 },
+					{ 334.928, 79.250, -4.500, -9.432 },
+					{ 332.844, 99.250, -6.375, -11.361 },
+					{ 332.150, 119.250, -7.000, -12.000 },
+					{ 332.150, 148.750, -7.000, -12.000 },
+					{ 332.844, 168.750, -6.375, -11.361 },
+					{ 334.928, 188.750, -4.500, -9.432 },
+					{ 338.400, 208.750, -1.375, -6.182 },
+					{ 343.261, 228.750, 3.000, -1.576 },
+					{ 349.511, 248.750, 8.625, 4.416 },
+					{ 357.150, 286.002, 15.500, 11.812 },
+				},
+			},
+			{
+				Name = "NorthEast",
+				Spared = {},
+				Rail = {
+					{ 357.150, 286.002, 15.500, 11.812 },
+					{ 322.263, 333.263, 23.375, 20.351 },
+					{ 275.002, 368.150, 15.500, 11.812 },
+				},
+			},
+			{
+				Name = "North",
+				Spared = {},
+				Rail = {
+					{ 275.002, 368.150, 15.500, 11.812 },
+					{ 237.750, 360.511, 8.625, 4.416 },
+					{ 217.750, 354.261, 3.000, -1.576 },
+					{ 197.750, 349.400, -1.375, -6.182 },
+					{ 177.750, 345.928, -4.500, -9.432 },
+					{ 157.750, 343.844, -6.375, -11.361 },
+					{ 137.750, 343.150, -7.000, -12.000 },
+					{ -1.750, 343.150, -7.000, -12.000 },
+					{ -21.750, 343.844, -6.375, -11.361 },
+					{ -41.750, 345.928, -4.500, -9.432 },
+					{ -61.750, 349.400, -1.375, -6.182 },
+					{ -81.750, 354.261, 3.000, -1.576 },
+					{ -101.750, 360.511, 8.625, 4.416 },
+					{ -139.002, 368.150, 15.500, 11.812 },
+				},
+			},
+			{
+				Name = "NorthWest",
+				Spared = {},
+				Rail = {
+					{ -139.002, 368.150, 15.500, 11.812 },
+					{ -186.263, 333.263, 23.375, 20.351 },
+					{ -221.150, 286.002, 15.500, 11.812 },
+				},
+			},
+			{
+				Name = "West",
+				Spared = {},
+				Rail = {
+					{ -221.150, 286.002, 15.500, 11.812 },
+					{ -213.511, 248.750, 8.625, 4.416 },
+					{ -207.261, 228.750, 3.000, -1.576 },
+					{ -202.400, 208.750, -1.375, -6.182 },
+					{ -198.928, 188.750, -4.500, -9.432 },
+					{ -196.844, 168.750, -6.375, -11.361 },
+					{ -196.150, 148.750, -7.000, -12.000 },
+					{ -196.150, 119.250, -7.000, -12.000 },
+					{ -196.844, 99.250, -6.375, -11.361 },
+					{ -198.928, 79.250, -4.500, -9.432 },
+					{ -202.400, 59.250, -1.375, -6.182 },
+					{ -207.261, 39.250, 3.000, -1.576 },
+					{ -213.511, 19.250, 8.625, 4.416 },
+					{ -221.150, -18.002, 15.500, 11.812 },
+				},
+			},
+			{
+				Name = "SouthWest",
+				Spared = {},
+				Rail = {
+					{ -221.150, -18.002, 15.500, 11.812 },
+					{ -186.263, -65.263, 23.375, 20.351 },
+					{ -139.002, -100.150, 15.500, 11.812 },
+				},
+			},
+			{
+				Name = "South",
+				Spared = {},
+				Rail = {
+					{ -139.002, -100.150, 15.500, 11.812 },
+					{ -101.750, -92.511, 8.625, 4.416 },
+					{ -81.750, -86.261, 3.000, -1.576 },
+					{ -61.750, -81.400, -1.375, -6.182 },
+					{ -41.750, -77.928, -4.500, -9.432 },
+					{ -21.750, -75.844, -6.375, -11.361 },
+					{ -1.750, -75.150, -7.000, -12.000 },
+					{ 137.750, -75.150, -7.000, -12.000 },
+					{ 157.750, -75.844, -6.375, -11.361 },
+					{ 177.750, -77.928, -4.500, -9.432 },
+					{ 197.750, -81.400, -1.375, -6.182 },
+					{ 217.750, -86.261, 3.000, -1.576 },
+					{ 237.750, -92.511, 8.625, 4.416 },
+					{ 275.002, -100.150, 15.500, 11.812 },
+				},
+			},
+			{
+				Name = "SouthEast",
+				Spared = {},
+				Rail = {
+					{ 275.002, -100.150, 15.500, 11.812 },
+					{ 322.263, -65.263, 23.375, 20.351 },
+					{ 357.150, -18.002, 15.500, 11.812 },
+				},
+			},
+		},
+	},
 	-- the carry (UpdraftRules.carry): out, hang, back, about 2 s in all (the user)
 	OutTime = 0.5,            -- s: the outward run braked to rest while the updraft lifts (a constant brake: a run at
 	                          -- v goes v * OutTime / 2 further, a walk's 16 about 4 and a sprint's about 5.6)
@@ -17723,6 +17857,9 @@ do
 	local hx, hy = U.CourtBlock[1] / 2 - U.CourtOffset, U.CourtBlock[2] / 2 - U.CourtOffset
 	local B = Kit.Building
 	U.Court = { B.plateX - hx, B.plateY - hy, B.plateX + hx, B.plateY + hy }
+	-- the ring's edges reach up to J's roof (blocks.rs JT, the storey's head: the building fills the storey, so its
+	-- deck top; gust_ring_kit.rs holds the two together)
+	U.Ring.Ceil = Plan.Z_DECK_TOP
 end
 
 -- The entrance hall booth's gear (brief 61 item 118; docs/detail-notes/61/cdj-booth.md): two players and a two-channel
