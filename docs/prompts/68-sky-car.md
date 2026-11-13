@@ -215,6 +215,11 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     instead of stepped blocks". The dome and the body's curves read as smooth: slices are blended with Wedge and
     CornerWedge facets, with no visible steps.
 
+72. **Unions** (the user, on how to make the top smooth): "Use Unions", then "Use unions for the entire car". The whole
+    car is built from Roblox unions (CSG solids made with UnionAsync and SubtractAsync at edit time), not stepped or
+    faceted primitives. This replaces 71's Wedge and CornerWedge blending. Every moving piece stays its own union or
+    part for the runtime: the doors, the swivelling pods and nozzles, the legs, the belts and the glow.
+
 ## Next
 
 1. The car prototype: a Fable agent builds it as Roblox primitive parts in an interactive artifact, for the user's
