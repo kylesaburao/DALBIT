@@ -1,8 +1,8 @@
 -- Offline tests for where the street floor's lift hall stands (Kit.Arrival, Kit.GroundHall; FloorLanding): Kit loaded
--- as it is (Site: G on the site at its z, its lobby the district's) and again with Kit.Arrival at Gust in its source (as
--- the test-place look and the move's turn set it), where G stands on Kit.GroundHall at its plate z 0 with its lobby
--- under Workspace.Dalbit's G hall, at the same world height as on the site (Kit.GroundHall's y0 is G's finished floor),
--- and stays a live floor and a staff TELEPORT chip. Plan.luau and Kit.luau are passed in as source text and loaded in a
+-- as it is (Gust, the move's switch: G stands on Kit.GroundHall at its plate z 0 with its lobby under Workspace.Dalbit's
+-- G hall, at the same world height as on the site, since Kit.GroundHall's y0 is G's finished floor, and stays a live
+-- floor and a staff TELEPORT chip) and again with Kit.Arrival at Site in its source (G on the site at its z, its lobby
+-- the district's). Plan.luau and Kit.luau are passed in as source text and loaded in a
 -- shim environment (LiftFixture's, as studio/lifts/tests/towerbanks.luau does). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/lifts/tests/arrival.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -14,16 +14,21 @@ assert(planSrc ~= nil and kitSrc ~= nil, "pass Plan.luau and Kit.luau source (se
 
 local TOL = 1e-9 -- studs: double rounding on heights of about 2,000
 
--- Kit's source with Kit.Arrival at Gust in place of today's Site
+-- Kit's source with Kit.Arrival at Site in place of the switch's Gust
 local SITE = "Kit.Arrival = Kit.ARRIVAL.Site\n"
 local GUST = "Kit.Arrival = Kit.ARRIVAL.Gust\n"
-local at = string.find(kitSrc, SITE, 1, true)
-assert(at ~= nil and string.find(kitSrc, SITE, at + 1, true) == nil, "Kit holds one Kit.Arrival line at Site")
-local gustSrc = string.sub(kitSrc, 1, at - 1) .. GUST .. string.sub(kitSrc, at + #SITE)
+local at = string.find(kitSrc, GUST, 1, true)
+assert(at ~= nil and string.find(kitSrc, GUST, at + 1, true) == nil, "Kit holds one Kit.Arrival line at Gust")
+local siteSrc = string.sub(kitSrc, 1, at - 1) .. SITE .. string.sub(kitSrc, at + #GUST)
 
-local site = LiftFixture.new(planSrc, kitSrc)
-local gust = LiftFixture.new(planSrc, gustSrc)
-local test, eq = site.test, site.eq
+local gust = LiftFixture.new(planSrc, kitSrc)
+local site = LiftFixture.new(planSrc, siteSrc)
+local test, eq = gust.test, gust.eq
+
+test("Kit holds the switch's arrival, Gust; the swapped source holds Site", function()
+	eq(gust.KIT.Arrival, gust.KIT.ARRIVAL.Gust, "Kit as it is")
+	eq(site.KIT.Arrival, site.KIT.ARRIVAL.Site, "the swapped source")
+end)
 
 test("site: G stands on the site at its z, its lobby the district's", function()
 	local K = site.KIT
@@ -57,4 +62,4 @@ test("gust: G stays a staff TELEPORT chip", function()
 	eq(table.find(keys, gust.KIT.Lifts.STREET) ~= nil, true, "G's chip")
 end)
 
-site.finish()
+gust.finish()
