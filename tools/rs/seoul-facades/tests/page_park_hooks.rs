@@ -15,7 +15,8 @@
 //!   attributes left on the blocks, or a carrier missing.
 //! - **Names in Kit:** the seams' role is a `Kit.SkyArt.NightNeon` role and the carriers' light a `Kit.Light` kind.
 //!
-//! With the switch (`page::park_plan::PARK_RUNTIME`) off the Towers pages are as before: `towers --check` shows it.
+//! No test here reads the switch (`page::park_plan::PARK_RUNTIME`, on): `towers --check` shows the Towers pages the
+//! run writes with it.
 //!
 //! Run: `cargo test -p seoul-facades --test page_park_hooks` (from `tools/rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
