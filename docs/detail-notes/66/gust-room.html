@@ -45,7 +45,7 @@ svg text{font:11px system-ui,sans-serif;fill:var(--ink)}svg .m{fill:var(--mute)}
 
 <h2>4. A stretch of wall, before and after</h2>
 <div class="fig"><svg id="elev" viewBox="0 0 900 560"></svg></div>
-<p class="cap">36 studs of the west wall seen from the park, with a walking aisle at the left. Nothing new stands in front of the view glass. The fins covered about a third of the view from inside; with them gone only the slim window frames remain. Not drawn here or in the next two pictures: the hall's oak ceiling beam that runs 2 studs off the wall at 2,087 to 2,092.</p>
+<p class="cap">The first 36 studs of the west wall from its south end, seen from the park, with the first walking aisle. Nothing new stands in front of the view glass. The fins covered about a third of the view from inside; with them gone only the slim window frames remain. Not drawn here or in the next two pictures: the hall's oak ceiling beam that runs 2 studs off the wall at 2,087 to 2,092.</p>
 
 <h2>5. From the park</h2>
 <div class="fig"><svg id="axo" viewBox="0 0 900 520"></svg></div>
@@ -53,7 +53,7 @@ svg text{font:11px system-ui,sans-serif;fill:var(--ink)}svg .m{fill:var(--mute)}
 
 <h2>6. The corridor's north end with its bridge</h2>
 <div class="fig"><svg id="end" viewBox="0 0 900 470"></svg></div>
-<p class="cap">The north end of the open-air corridor seen from the park, looking back at the wall, so east is on the left. The glass balustrade opens 12 wide beside the east wing, on the corridor's own walk, and turns out across a 2-stud piece of deck to meet gust-hall's bridge, which comes toward the viewer. gust-hall's lift and stair tower stands just west of the bridge, 2 studs off the wall. One telescope of the two is gone and the lean rail stops at the opening. The south end is the same without the tower. The south and east faces look like this picture's outer parts: stone base, tinted band, steel band, clear glass, oak band.</p>
+<p class="cap">The north end of the open-air corridor seen from the park, looking back at the wall, so east is on the left. The glass balustrade opens 12 wide beside the east wing, on the corridor's own walk, and turns out across a 2-stud piece of deck to meet gust-hall's bridge, which comes toward the viewer. gust-hall's lift and stair tower stands just west of the bridge, 2 studs off the wall. One telescope of the two is gone and the lean rail stops at the opening. The enlarged box shows gust-room's own pieces at the opening's foot: the two turns of the balustrade, the small post beside the east wing's end frame, and the 2-stud deck piece. The south end is the same without the tower. The south and east faces look like this picture's outer parts: stone base, tinted band, steel band, clear glass, oak band.</p>
 
 <h2>7. Which GUST finish goes where</h2>
 <div class="tw"><table id="fin"></table></div>
@@ -454,10 +454,10 @@ const DATA={
    "ctor": "Facade.portalEnd, new option gate (Kit.Room.Gate)",
    "finish": "house Fin (shoe), house Glass",
    "shape": "Kit.run: shoe and glass",
-   "place": "base z 19.8 (the slab's top, as today) throughout, top as today. West of the opening: from the interior glass line along the balustrade line (0.8 in) to centre line x 187.7, then out to 2.0 beyond the plate edge. East: a return on centre line x 199.3 from the plate edge out 2.0. The shoe is 0.6 wide (x 187.4 to 188.0 and 199.0 to 199.6). 6 members an end where 2 stand today",
+   "place": "base z 19.8 (the slab's top, as today) throughout, top as today. West of the opening: from the interior glass line along the balustrade line (0.8 in) to centre line x 187.7, then out to 2.0 beyond the plate edge. East: a return on centre line x 199.3 from 0.3 inside the plate edge (level with the end mullion's inner face) out to 2.0 beyond it, 2.3 long. The shoe is 0.6 wide (x 187.4 to 188.0 and 199.0 to 199.6). 6 members an end where 2 stand today",
    "n": 12,
    "layer": "as built",
-   "contact": "on the slab, then on the deck piece's frame at the same level (19.8); the boards lie between the shoes; gust-hall's guards start at the runs' outer ends; the east shoe stands 0.1 clear of the wing glass line's end mullion (a declared clearance)",
+   "contact": "on the slab, then on the deck piece's frame at the same level (19.8); the boards lie between the shoes; gust-hall's guards start at the runs' outer ends; the east shoe (x 199.0 to 199.6) stands 0.1 clear of the wing glass line's end mullion (x 199.7 to 200.3), a declared clearance",
    "shadow": "yes"
   },
   {
@@ -466,10 +466,10 @@ const DATA={
    "ctor": "Facade.portalEnd",
    "finish": "house Fin",
    "shape": "box",
-   "place": "x 199.45 to 199.7; y 0 to 0.3 at the south end (239.7 to 240 at the north); z 20.3 (the shoe's top) to 23.5 (the balustrade's top)",
+   "place": "x 199.45 to 199.6 (0.15 wide, wholly on the shoe); y 0 to 0.3 at the south end (239.7 to 240 at the north); z 20.3 (the shoe's top) to 23.5 (the balustrade's top)",
    "n": 2,
    "layer": "as built",
-   "contact": "bottom on the east return's shoe; west face on the return glass's east face; east face on the end mullion's west face",
+   "contact": "bottom on the east return's shoe, which runs under it; west face on the return glass's east face; east face flush with the shoe's, 0.1 clear of the end mullion (the same declared clearance)",
    "shadow": "yes"
   },
   {
@@ -665,13 +665,13 @@ const $=id=>document.getElementById(id);
   if(!after){B(0,W,2001,2012,V("--hconc"));B(0,W,2080,2092,V("--hconc"));for(let z=2002;z<2012;z+=2)L(s,X(0),zy(z),X(W),zy(z),{stroke:V("--joint")});for(let z=2082;z<2092;z+=2)L(s,X(0),zy(z),X(W),zy(z),{stroke:V("--joint")});
    L(s,X(0),zy(2006),X(W),zy(2006),{stroke:"#b59258","stroke-width":2});L(s,X(0),zy(2086),X(W),zy(2086),{stroke:"#b59258","stroke-width":2});
    B(0,W,2028,2032,V("--hconc"));for(let a=3;a<W;a+=6)B(a-.3,a+1.6,2012,2080,V("--bronze"));}
-  else{const st=K.step;for(let i=0;i<5;i++){B(0,W,2001+i*2,2003+i*2,V("--stone"),{stroke:V("--joint"),"stroke-width":.6});for(let a=15;a<W;a+=12)L(s,X(a),zy(2001+i*2),X(a),zy(2003+i*2),{stroke:V("--joint")})}
+  else{const st=K.step;for(let i=0;i<5;i++){B(0,W,2001+i*2,2003+i*2,V("--stone"),{stroke:V("--joint"),"stroke-width":.6});for(let a=3;a<W;a+=12)if(!K.step.wAisles.some(c=>Math.abs(a-c)<=3))L(s,X(a),zy(2001+i*2),X(a),zy(2003+i*2),{stroke:V("--joint"),"stroke-width":2})}
    B(0,W,2011,2012,V("--stone"),{stroke:V("--joint"),"stroke-width":.6});
-   for(let i=1;i<5;i++)for(let a=8;a<30;a+=5.5)B(a,a+4,2001+i*2+2,2001+i*2+2.3,V("--oak"));
-   B(0,6,2001,2011,V("--stone"));for(let z=2002;z<=2011;z++)L(s,X(0),zy(z),X(6),zy(z),{stroke:V("--joint")});
+   for(let i=1;i<5;i++)[2.54,16.72,22.22,27.72,33.22].forEach(a=>B(a,Math.min(a+4,W),2001+i*2+2,2001+i*2+2.4,V("--oak")));
+   const ac=K.step.wAisles[0];B(ac-3,ac+3,2001,2011,V("--stone"));for(let z=2002;z<=2011;z++)L(s,X(ac-3),zy(z),X(ac+3),zy(z),{stroke:V("--joint")});L(s,X(ac-3),zy(2001),X(ac-3),zy(2011),{stroke:V("--joint")});L(s,X(ac+3),zy(2001),X(ac+3),zy(2011),{stroke:V("--joint")});
    B(0,W,2028,2032,V("--steel"));for(let a=3;a<W;a+=6){B(a-.15,a+.15,2012,2028,V("--steel"));B(a-.15,a+.15,2032,2080,V("--steel"))}
    B(0,W,2080,2082,V("--steel"));B(0,W,2082,2090,V("--oak"));for(let a=3;a<W;a+=6)B(a-.3,a+.3,2082,2090,V("--oak"),{stroke:V("--steel"),"stroke-width":.5});B(0,W,2090,2090.4,V("--steel"));B(0,W,2090.4,2092,V("--glow"));
-   T(s,X(.4),zy(2012.6),"aisle",{class:"m"});}
+   T(s,X(ac-2.6),zy(2012.6),"aisle",{class:"m"});}
  }
  half(40,false);half(480,true);
  [2001,2012,2032,2080,2092].forEach(z=>T(s,418,zy(z)+4,z.toLocaleString(),{class:"m"}));
@@ -708,7 +708,7 @@ const $=id=>document.getElementById(id);
  B(120,144,2012,2028,V("--oak"));B(144,240,2012,2028,V("--tint"));for(let x=123;x<240;x+=6)B(x-.15,x+.15,2012,2028,V("--steel"));
  B(120,240,2028,2032,V("--steel"));
  B(120,144,2032,2080,V("--glass"));B(200,240,2032,2080,V("--glass"));for(let x=123;x<144;x+=6)B(x-.15,x+.15,2032,2080,V("--steel"));for(let x=201;x<240;x+=6)B(x-.15,x+.15,2032,2080,V("--steel"));
- B(144,200,2032,2080,V("--hall"));T(s,X(176),zy(2062),"open-air corridor",{class:"m"});
+ B(144,200,2032,2080,V("--hall"));
  B(120,240,2080,2082,V("--steel"));B(120,240,2082,2090,V("--oak"));for(let x=123;x<240;x+=6)B(x-.3,x+.3,2082,2090,V("--oak"),{stroke:V("--steel"),"stroke-width":.4});B(120,240,2090,2090.4,V("--steel"));B(120,240,2090.4,2092,V("--glow"));
  const g=K.gate,tw=K.tower;
  // balustrade on the wall line, west of the opening, and one telescope
@@ -725,9 +725,22 @@ const $=id=>document.getElementById(id);
  B(g.x0,g.x1,2030.8,2032,V("--theirs"),{"fill-opacity":.8,stroke:V("--theirs")});
  [g.x0+.2,g.x1-.2].forEach(x=>{L(s,X(x),zy(2032),X(x),zy(2035.5),{stroke:V("--theirs"),"stroke-width":2.5});L(s,X(x),zy(2035.5),X(x),zy(2087),{stroke:V("--theirs"),"stroke-width":.7,"stroke-dasharray":"2 3"})});
  T(s,X(g.x1)-6,zy(2037),"12 opening",{"text-anchor":"end"});T(s,X(g.x1)-6,zy(2030.4),"bridge, deck top 2,032",{class:"t","text-anchor":"end"});T(s,X(g.x1)-6,zy(2050),"rods to the ceiling",{class:"t","text-anchor":"end"});
- T(s,X(tw.x0)+6,zy(2040),"lift and stair tower (gust-hall)",{class:"t"});
+ T(s,X(tw.x0)+6,zy(2005),"lift and stair tower (gust-hall)",{class:"t"});
  T(s,X(143),zy(2013.5),"steps end at the corridor",{class:"m"});T(s,X(238),zy(2020),"tinted band stays",{style:"fill:#c9c4ba"});T(s,X(160),zy(2037),"balustrade, lean rail, one telescope",{class:"m"});
  T(s,X(238),zy(2056),"east wing",{class:"m"});T(s,X(142),zy(2056),"HWA side",{class:"m"});
+ // inset: the opening's foot, enlarged (plate x 186..201, 2,030 to 2,036.5), east still on the left
+ const iw=22,ix=x=>345+(201-x)*iw,iz=z=>248-(z-2030)*iw,I=(x0,x1,z0,z1,f,o)=>R(s,ix(x1),iz(z1),(x1-x0)*iw,(z1-z0)*iw,f,o);
+ R(s,ix(201)-4,iz(2036.5)-16,15*iw+8,6.5*iw+22,V("--card"),{stroke:V("--dim")});T(s,ix(201),iz(2036.5)-4,"the opening's foot, enlarged: gust-room's pieces",{class:"m"});
+ I(186,201,2030,2031.8,V("--steel"),{"fill-opacity":.45});                       // the wall's steel band behind
+ I(187.4,199.6,2030.8,2031.8,V("--steel"),{stroke:V("--ink"),"stroke-width":.6});  // deck piece: frame
+ I(188,199,2031.8,2032,V("--oak"));                                                // deck piece: boards
+ I(199.7,200.3,2031.8,2036.5,V("--bronze"));I(200.3,201,2032,2036.5,V("--glass")); // end mullion, wing glass
+ I(199,199.6,2031.8,2032.3,V("--bronze"));I(199.15,199.45,2032.3,2035.5,V("--glass"),{stroke:V("--steel"),"stroke-width":.5}); // east return
+ I(199.45,199.6,2032.3,2035.5,V("--bronze"));                                      // gatepost
+ I(187.4,188,2031.8,2032.3,V("--bronze"));I(187.55,187.85,2032.3,2035.5,V("--glass"),{stroke:V("--steel"),"stroke-width":.5}); // west return
+ I(186,187.4,2031.8,2032.3,V("--bronze"));I(186,187.55,2032.3,2035.5,V("--glass"),{"fill-opacity":.6});I(186,187.55,2035.25,2035.5,V("--oak")); // balustrade and lean ledge on the wall line
+ T(s,ix(194.6),iz(2033.4),"12 clear",{class:"m"});T(s,ix(198.9),iz(2032.5),"oak boards on a steel frame, 2 studs out to the bridge",{class:"m"});
+ T(s,ix(198.9),iz(2035.7),"east return, post and end mullion",{class:"m"});T(s,ix(188.3),iz(2034.6),"west return; lean rail ends",{class:"m","text-anchor":"end"});
  [2001,2012,2032,2080,2092].forEach(z=>T(s,8,zy(z)+4,z.toLocaleString(),{class:"m"}));
 })();
 
