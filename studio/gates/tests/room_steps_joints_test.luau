@@ -190,6 +190,38 @@ do
 	)
 end
 
+-- 1b. the declared contacts (RoomSteps.Declared, b6's ruling): each class's overreach is Kit.Detail.COPLANAR_SET, and
+-- no piece of it passes the steps' own keep-outs by more ------------------------------------------------------------
+do
+	local K, names = R.KeepOut, {}
+	for name in RoomSteps.Declared do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	for _, name in names do
+		local by, worst = RoomSteps.Declared[name].by, 0
+		for _, s in specs do
+			if s.name == name then
+				for _, b in Room.bounds(s) do
+					local least = math.huge
+					for _, v in { K.StepsW, K.StepsN, K.Plate } do
+						least = math.min(
+							least,
+							math.max(0, v[1] - b.x0, v[2] - b.y0, v[3] - b.z0, b.x1 - v[4], b.y1 - v[5], b.z1 - v[6])
+						)
+					end
+					worst = math.max(worst, least)
+				end
+			end
+		end
+		print(string.format("ACCEPTED %s overreach %.3f (measured %.3f)", name, by, worst))
+		check(
+			by == Kit.Detail.COPLANAR_SET and worst <= by + 1e-6,
+			string.format("%s: overreach %.3f is COPLANAR_SET, no piece past it", name, by)
+		)
+	end
+end
+
 -- 2. the pads: Seats, each facing out of its own element's face ------------------------------------------------
 do
 	local faceOf = { [MODEL.StepsW] = Room.Face.W, [MODEL.StepsN] = Room.Face.N }

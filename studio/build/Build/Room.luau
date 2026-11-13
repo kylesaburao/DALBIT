@@ -19,7 +19,8 @@
 -- against them clears by construction and Room.specs only asserts it (every piece inside the plate's volume and clear of
 -- the rest, by Room.overlaps). The declared contacts: the near-view detail's strips and plates that stand Kit.Room.Proud
 -- out of the plate's face (kjoint, capjoint's face strips, bandplate; design section 15 "Declared stand-outs") are
--- asserted less that stand-out, by part name (PAST); capjoint's face strips on W and N west stand in the steps'
+-- asserted less that stand-out, by part name (Room.Declared, b6's ruling: each class's exact overreach, so a piece
+-- past by more still fails); capjoint's face strips on W and N west stand in the steps'
 -- keep-out by the same stand-out.
 --   Room.Face, Room.Role                                -- the faces, and the finish roles (Kit.Room.Finish's keys)
 --   Room.LOOP_FACES                                     -- the faces of Room.loop's members, in order
@@ -34,6 +35,7 @@
 --   Room.overlaps(a, b) -> boolean                      -- two boxes share volume beyond float tolerance
 --   Room.outward(b, face, by) -> Box                    -- b with its side out of face moved out by `by` (in if < 0)
 --   Room.bounds(spec) -> {Box}                          -- a spec's box, or the bounds of each piece of its run
+--   Room.Declared: {[string]: number}                   -- the declared contacts: part name -> overreach past the plate
 --   Room.capsName(lineName) -> string                   -- a frame caps element's Model name (Facade line names)
 --   Room.elementNames() -> {[string]: boolean}          -- every Room element's Model name, for Snapshot.elements
 --   Room.elements(specs) -> {Element}                   -- the specs by element, in first-seen order
@@ -829,6 +831,7 @@ end
 -- The declared contacts past the plate's face (design section 15 "Declared stand-outs"), by part: how far such a piece
 -- stands out of its element's face. Its stand-out is the declared contact; the rest of it is asserted as any piece.
 local PAST: { [string]: number } = { [PART.KerbJoint] = R.Proud, [PART.CapJoint] = R.Proud, [PART.BandPlate] = R.Proud }
+Room.Declared = table.freeze(PAST)
 -- each detail element's face, which its declared contacts stand out of
 local FACE_OF: { [string]: Face } = {}
 for _, f: Face in LOOP_FACES do
