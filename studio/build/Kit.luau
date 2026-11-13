@@ -13702,6 +13702,10 @@ Kit.MoonPanel = {
 	-- the panel, px at ReferenceHeight under the HUD scale (the spacing system's grid): the HUD spec's MOON panel, its
 	-- tab track across the content
 	PanelWidth = 96 * Kit.Display.Unit,
+	-- SHOP's and OWNED's Cards on a phone (PhoneShop, PhoneOwned; EdgeSlot.phone), device px: the 2-across Card, its
+	-- picture over its name over its price (components.md "Card")
+	PhoneCardHeight = 32 * Kit.Display.Unit,
+	PhoneCardPicture = 16 * Kit.Display.Unit,
 	-- the shop's played items outside the panel (decision 25), which ServerScriptService.DalbitPlayer.Emotes adds after
 	-- Kit.Emotes' own: the dances (a Catalogue.Anims name in Kit.ClubLife.Anim) among the free ones on their style's
 	-- DANCE tab (Catalogue.Style; brief 25 answer 4), the emotes (one in Kit.Profile.Emotes) on an emote wheel page of
@@ -13920,10 +13924,6 @@ do
 	V.TileColumns = 3
 	-- SHOP's and OWNED's item tiles in a compact panel off a phone (the Tablet board): taller, the icon centred down them
 	V.CompactCardHeight = 21 * U
-	-- SHOP's and OWNED's Cards on a phone (PhoneShop, PhoneOwned; EdgeSlot.phone), device px: the 2-across Card, its
-	-- picture over its name over its price (components.md "Card")
-	V.PhoneCardHeight = 32 * U
-	V.PhoneCardPicture = 16 * U
 end
 -- The item pane, SHOP and OWNED (brief 61 S4; ReplicatedStorage.DalbitPlayer.MoonPane, MoonPaneRules, MoonShopRules,
 -- MoonShopTab and MoonOwnedTab; the boards Shop, Owned, States A to S and the Phone* item boards): the pane's words,
