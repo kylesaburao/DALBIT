@@ -7,14 +7,19 @@
 --     listener's height) and the lower floor's the rest;
 --   the zone: on that floor, the first zone whose rooms (its Room<i> rects) hold the point, else the floor's Rest zone.
 -- A point outside the Building's box is in no zone, since MusicRooms' floors run on without end above and below.
---   MixPresence.building(world, plan) -> Box   the Building's box: the plate, from the lower floor's dance pit (Z_LOWER less
---       PIT_DEPTH) to the deck's top (Z_DECK_TOP), as ProfileAreas' HwaLower and HwaMain span it; world is Kit.world
+--   MixPresence.building(toPlate, plan) -> Box   the Building's box, a plate region: the plate (x and y 0 to PLATE), from
+--       the lower floor's dance pit (Z_LOWER less PIT_DEPTH) to the deck's top (Z_DECK_TOP), as ProfileAreas' HwaLower and
+--       HwaMain span it; toPlate takes a world point to its plate x, y and z (BuildingFrame.toPlate in Kit.Building), so
+--       the test holds on a turned frame: the point is taken to the plate once and tested there
 --   MixPresence.zoneAt(rooms, inside, point) -> string?   the zone's name, nil outside the box or with no zone on the floor
--- Types: Point, Box, Zone, Rooms, Inside. ModuleScript at ServerScriptService.DalbitMix.MixPresence. Tested through
+-- Types: Point, Plate, ToPlate, Box, Zone, Rooms, Inside. ModuleScript at ServerScriptService.DalbitMix.MixPresence. Tested through
 -- tests/mix_presence.luau.
 
 export type Point = { X: number, Y: number, Z: number }
-export type Box = { min: Point, max: Point }
+-- a plate point (x east, y north, z up) and a world point's plate point
+export type Plate = { x: number, y: number, z: number }
+export type ToPlate = (p: Vector3) -> (number, number, number)
+export type Box = { min: Plate, max: Plate, toPlate: ToPlate }
 -- a music zone: its name (Zone_<name>), its floor (a BuildNames.MusicRooms.Floors value), whether it is that floor's
 -- Rest and its rooms
 export type Zone = { name: string, floor: string, rest: boolean, rooms: { Rect } }
@@ -26,18 +31,18 @@ export type Plan = { PLATE: number, Z_LOWER: number, PIT_DEPTH: number, Z_DECK_T
 
 local MixPresence = {}
 
-function MixPresence.building(world: (x: number, y: number, z: number) -> Point, plan: Plan): Box
-	local a = world(0, 0, plan.Z_LOWER - plan.PIT_DEPTH)
-	local b = world(plan.PLATE, plan.PLATE, plan.Z_DECK_TOP)
+function MixPresence.building(toPlate: ToPlate, plan: Plan): Box
 	return {
-		min = { X = math.min(a.X, b.X), Y = math.min(a.Y, b.Y), Z = math.min(a.Z, b.Z) },
-		max = { X = math.max(a.X, b.X), Y = math.max(a.Y, b.Y), Z = math.max(a.Z, b.Z) },
+		min = { x = 0, y = 0, z = plan.Z_LOWER - plan.PIT_DEPTH },
+		max = { x = plan.PLATE, y = plan.PLATE, z = plan.Z_DECK_TOP },
+		toPlate = toPlate,
 	}
 end
 
 local function within(box: Box, p: Vector3): boolean
+	local x, y, z = box.toPlate(p)
 	local lo, hi = box.min, box.max
-	return p.X >= lo.X and p.X <= hi.X and p.Y >= lo.Y and p.Y <= hi.Y and p.Z >= lo.Z and p.Z <= hi.Z
+	return x >= lo.x and x <= hi.x and y >= lo.y and y <= hi.y and z >= lo.z and z <= hi.z
 end
 
 function MixPresence.zoneAt(rooms: Rooms, inside: Inside, point: Vector3): string?

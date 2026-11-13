@@ -18,6 +18,9 @@
 --       - the crowd bus: every venue's crowd fires it with the rating word and the venue's zone (MixVenues.crowd);
 --       - the pause: entry.closed (the server's feed, Mix.server's; nil: open always) read by poll, which pauses or resumes the
 --         line (MixLine.setClosed) only when its answer changes (MixVenues.closedPoll);
+--       - the booth's points (stand, exit, prompt) mapped to the world by the venue's place: a Room venue (the hall, ECLIPSE: the
+--         Building's music rooms, MixVenueNames.Presence.Room) through the building frame (BuildingFrame.toWorld in
+--         Kit.Building), a show venue (HANMADANG, on the site) by Kit.world;
 --       - the stand: MixLineSpot.stand over the booth, a guest booth.side aside (else MixConfig.B2b.GuestOffsetStuds); a seat
 --         that ends (MixLine's carryOff) carries the player to booth.exit when the booth has one;
 --       - the players' own attributes: written only while shared.owns(venue, id) (MixLinePublish's owns), cleared by release,
@@ -33,6 +36,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
+
+local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame) -- Kit's sibling (shared.kit is DalbitBuild's)
 
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
@@ -213,11 +218,17 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 	config.Parent = ReplicatedStorage
 	scope:add(config)
 
-	local spot = Kit.world(booth.stand.DJ_SPOT[1], booth.stand.DJ_SPOT[2], booth.stand.Z_MAIN)
+	-- the booth's plan points to the world: a Room venue's on the Building, through its frame; a show venue's on the site
+	local world = if entry.presence == MixVenueNames.Presence.Room
+		then function(x: number, y: number, z: number): Vector3
+			return BuildingFrame.toWorld(Kit.Building, x, y, z)
+		end
+		else Kit.world
+	local spot = world(booth.stand.DJ_SPOT[1], booth.stand.DJ_SPOT[2], booth.stand.Z_MAIN)
 
 	-- a player who takes the decks stands at the booth's spot facing the decks, a back to back guest beside it, and at a
 	-- handover the outgoing pair steps back to the booth's rear (MixLineSpot.stand, MixLineStand)
-	local standAt = MixLineStand.new(Kit.world)
+	local standAt = MixLineStand.new(world)
 	local side = if booth.side ~= nil then booth.side else MixConfig.B2b.GuestOffsetStuds
 	local standOffsets = { side = side, rear = MixConfig.Handover.RearStuds }
 	local place: MixLineTypes.Place = function(id, slot)
@@ -408,18 +419,16 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 	line = guarded
 	local mixLine = guarded
 
-	-- the console prompt stands at the booth's prompt point; Kit.world maps it to the world
+	-- the console prompt stands at the booth's prompt point, mapped to the world as the venue's other points
 	local console = Instance.new("Folder")
 	console.Name = entry.names.console
 	console.Parent = workspace
 	scope:add(console)
-	scope:add(
-		MixLinePrompt.create(console, Kit.world(booth.prompt[1], booth.prompt[2], booth.prompt[3]), function(player)
-			if shared.limiter.allow(player, MixLineArgs.Act.JoinLeave, os.clock()) then
-				MixLineAct.prompt(mixLine, player.UserId)
-			end
-		end)
-	)
+	scope:add(MixLinePrompt.create(console, world(booth.prompt[1], booth.prompt[2], booth.prompt[3]), function(player)
+		if shared.limiter.allow(player, MixLineArgs.Act.JoinLeave, os.clock()) then
+			MixLineAct.prompt(mixLine, player.UserId)
+		end
+	end))
 
 	return {
 		id = entry.id,

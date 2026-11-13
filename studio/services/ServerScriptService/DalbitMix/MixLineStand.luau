@@ -6,8 +6,9 @@
 -- MixLineSpot's and the move is DalbitLifts' LiftBodies.place, the one shared step: the character is freed first from whatever
 -- holds it (a seat, a lift ride, a paired dance), then stood on the floor, still, the place streamed in (LiftBodies' header has
 -- its waits and warnings).
---   MixLineStand.new(world) -> (player, stand) -> ()   world: Kit.world (plan x, y, z to a world point). The returned call turns
---       the player's character to face stand.face and stands its feet on stand.at
+--   MixLineStand.new(world) -> (player, stand) -> ()   world: the venue's plan x, y, z to a world point (MixVenue's: the
+--       building frame's for a venue on the Building, Kit.world's on the site). The returned call turns the player's character
+--       to face stand.face and stands its feet on stand.at
 -- ModuleScript at ServerScriptService.DalbitMix.MixLineStand. Runtime only; the freeing step is DalbitLifts' LiftHolds
 -- (studio/lifts/tests/lift_holds.luau) and the maths ReplicatedStorage.DalbitMix's tests/mix_line_stand.luau.
 local ServerScriptService = game:GetService("ServerScriptService")
