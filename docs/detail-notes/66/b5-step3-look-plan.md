@@ -55,3 +55,23 @@ refuses an order with a visible message; (11) the console error gate. No capture
 The final shas of gust-sky-1b-h, gust-sky-g (implementer I), gust-sky-1b-j and b6-66-step4 (and b7's facade if built);
 the director's clearance for the checkout move, the build and the Play. Helpers: at most one at a time (the build helper,
 then the playtest).
+
+## 6. Results that carry into turn 3 (the TestPlace2 build at b5r-66-look cb38cbf17, 2026-11-12)
+- **The Building's expected snapshot diff** (`Snapshot.rows(Building, false, Kit.Building)` against
+  studio/snapshots/building.sums, the director's call): 8,349 lines differ, all explained, in three classes: 5,449 at
+  orientation +-180, 2,893 at 0.0005 position rounding and 7 at orientation rounding; plus the Spawn row removed (under
+  Kit.ARRIVAL.Gust the spawn is GroundHall's). Row counts match apart from Spawn (55,964 against 55,965). The writer
+  reads its diff against these classes, not against the plan's earlier estimate. Every live part equalled the frame
+  applied to its identity-built twin (0 error); the 188 place-holding attributes (Pit, Vip and Room boxes included)
+  carried exactly.
+- **Exactly one SpawnLocation** (the director's call): TestPlace2 held a stray enabled, invisible Workspace.SpawnLocation
+  at (68, -1999.75, -134.5) that no constructor makes (parked in ServerStorage as SpawnLocation_stray_look66). MOONLIGHT's
+  turn checks for any stray SpawnLocation; after the build exactly one remains, GroundHall's LobbySpawn.
+- **The coplanar gate on the turned frame:** the joints gate's coplanar check FAILs on 6 Glass|Mullion pairs in
+  Envelope.GlassWingSouth (Mullion_201 to 231 by 6, area 0.09 each) on the turned Building and on none at the identity
+  frame (offline joints_mock_test: PASS at 1eec373f7, 65 pairs at cb38cbf17). gust-sky's implementer N finds the cause
+  on gust-sky-joints; no tolerance change without the user. Turn 3 needs that fix.
+- **Counts:** Towers 86,668 (GUST 36,958, NEEDLE 22,547, SKY GATE 27,163; 1,176 changed chunks equal to
+  SeoulGraft.plan's paths), Below unchanged (23,757), Building 54,923, GroundHall 415 (CoreG, LobbySpawn, 12 LiftDoor
+  leaves; no keep-out warning), the place 373,392 parts. seoul_plan_diff.py can't decode the Rust Towers pages' Models
+  rows (b6's known gap): the expected list came from git log plus SeoulGraft.plan.
