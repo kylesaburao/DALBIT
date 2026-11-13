@@ -4695,6 +4695,10 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
    no two visible faces facing one way in one plane within COPLANAR_TOL may
    overlap; a decorative piece or a meeting member stands COPLANAR_SET off
    its host face (DECISIONS 5j-36 to 5j-47).
+   Both checks read every bound with Kit.Joint.rounding's slack (a float32
+   rounding of the records' largest coordinate, as Studio keeps parts): a
+   value set exactly on a bound reads as on it, so the Building gives one
+   verdict on any building frame (Kit.Building), turned or not.
    The geometry is pure (plain arrays, no Roblox types), so the offline tests
    in studio/gates/tests/ run it with the luau CLI: joints_test (the
    planner and the audit), joints_shell_test and joints_club_test (5j's
