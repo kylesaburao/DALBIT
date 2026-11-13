@@ -709,29 +709,30 @@ local function releaseGuest(wk: Walker)
 	StreetGuests.out()
 end
 
--- a handed-over guest's step out of its lift car (wk.out, given once): walked straight as a kept path, without
--- manners, when a body's box passes every leg; the ways out go on from wherever it ends
+-- a handed-over guest's step out of its lift car (wk.out, given once): each leg walked straight as a kept path of its
+-- two ends, without manners, when a body's box passes every leg; the ways out go on from wherever it ends
 local function stepOut(wk: Walker, npc: Npc, gen: number)
 	local out = wk.out
 	wk.out = nil
-	if out == nil or #out == 0 then
-		return
+	local function feet(): Vector3
+		return npc.root.Position - Vector3.new(0, NpcBody.rootHeight(npc), 0)
 	end
-	local feet = npc.root.Position - Vector3.new(0, NpcBody.rootHeight(npc), 0)
-	if not NpcWalk.stepClear(feet, out, cfg) then
+	if out == nil or #out == 0 or not NpcWalk.stepClear(feet(), out, cfg) then
 		return
-	end
-	local straight = { { Position = feet } }
-	for _, p in out do
-		table.insert(straight, { Position = p })
 	end
 	local function live(): boolean
 		return alive and wk.gen == gen and npc.model.Parent ~= nil
 	end
-	local ok, err =
-		pcall(NpcWalk.walkTo, npc, out[#out], S.Reach, false, straight, live, nil, { manners = false, quiet = true })
-	if not ok then
-		warn("Streets: guest " .. wk.name .. "'s step out of its lift car: " .. tostring(err))
+	for _, p in out do
+		local leg = { { Position = feet() }, { Position = p } }
+		local ok, arrived =
+			pcall(NpcWalk.walkTo, npc, p, S.Reach, false, leg, live, nil, { manners = false, quiet = true })
+		if not ok then
+			warn("Streets: guest " .. wk.name .. "'s step out of its lift car: " .. tostring(arrived))
+		end
+		if not ok or not arrived then
+			return
+		end
 	end
 end
 

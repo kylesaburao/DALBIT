@@ -6,7 +6,7 @@
 -- fans to their places). A visit's bodyguards stand in rows of their own behind the rest (HouseRules.guardsBehind), so
 -- none stands on another member's place; its star (Visit.leaderOf) takes the front row's centre and walks there last,
 -- holding where it stands in its car until the rest stand (or StarHold at most), so nobody walks past it. The party
--- carries arrival (its ticket), entered, greetWalk; each guest its carStep (LifeWalk.walkWant's step out of the car).
+-- carries arrival (its ticket), entered, greetWalk; each guest its carStep (LifeWalk.carOut's step out of the car).
 --
 --   LifeArrive.arriveThread(p)    -- the lift up (arrive) in a pcall: if it errors, every guest not yet in the house
 --                                 -- fails and the party goes on with the rest
@@ -125,7 +125,7 @@ local function placeGuests(p: Party, ready: { Member }, ticket: any)
 		local feet = NpcWalk.floorUnder(spot.Position, SNAP_ABOVE, S.cfg)
 		if feet then
 			m.enterAt = CFrame.new(feet) * spot.Rotation
-			-- its step out of the car while the party holds the arrival and it stands in the car (LifeWalk.walkWant
+			-- its step out of the car while the party holds the arrival and it stands in the car (LifeWalk.carOut
 			-- walks it first)
 			m.carStep = function(): { Vector3 }?
 				local npc = m.npc
