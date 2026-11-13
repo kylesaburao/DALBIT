@@ -20,7 +20,7 @@
 --   B (draw.back) steps back in the pane first (MoonPane.back: a confirm cancelled, GIFT TO closed), then from a compact
 --   open item to the grid; with neither, B closes the panel.
 --   The tab opens on the picked item's slot, else the slot last shown (remembered between opens, metric 12), else the
---   first; a shop request (state.scrollItem: a dimmed dance or emote, a ShopPrompt) opens on its item, scrolled to its
+--   first (on a phone, a slot chosen on the track drops a pick in another slot: MoonShopRules.keepPick); a shop request (state.scrollItem: a dimmed dance or emote, a ShopPrompt) opens on its item, scrolled to its
 --   row, and ends there. The gamepad's first body control (draw.focus.first) is the shown slot's first card.
 --   MoonShopTab.render(b, draw)          tab box b drawn from draw.state (b already cleared)
 --   MoonShopTab.lanes(b, draw, list, place)   the lanes for MoonShopRules sections `list` (OWNED's too), place a
@@ -287,12 +287,26 @@ local function grid(l: Lanes, laneFrame: Frame, compact: boolean, only: { Sectio
 	return scroller
 end
 
--- slot `index` shown and remembered: on a phone the grid drawn anew with its Cards alone, else the grid scrolled to its
--- heading
+-- the pick dropped: SHOP's (MoonHudState.pickItem on the picked item unpicks it) or OWNED's remembered one
+local function unpick(l: Lanes)
+	local was = l.picked
+	l.picked = nil
+	l.memo.picked[l.place] = nil
+	if l.place == PLACE.Shop and was ~= nil and l.draw.state.pickedItem == was then
+		MoonHudState.pickItem(l.draw.state, was)
+	end
+end
+
+-- slot `index` shown and remembered: on a phone the grid drawn anew with its Cards alone (a pick in another slot
+-- dropped), else the grid scrolled to its heading
 local function showSlot(l: Lanes, index: number)
 	local s = l.list[index]
 	if s ~= nil and l.perSlot then
 		l.memo.slot[l.place] = s.slot
+		-- a pick in another slot drops, so the slot chosen opens (MoonShopRules.keepPick)
+		if MoonShopRules.keepPick(l.list, index, l.picked) == nil and l.picked ~= nil then
+			unpick(l)
+		end
 		l.draw.render()
 		return
 	end
