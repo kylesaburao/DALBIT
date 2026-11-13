@@ -21,7 +21,7 @@
 --                                    -- tries again and warns one through reportFail once it gives up: LifeWalk.go)
 --                                    -- and legacy (true: walk as before brief 24, for an A/B Play run: no manners,
 --                                    -- no sight gate, no room gate on a player sidestep, a new waypoint counted as
---                                    -- progress, no wider plan, step out or step back)
+--                                    -- progress, no wider or narrower plan, step out or step back)
 --   NpcWalk.reportFail(npc, goal, arrived, why, fail, tries, stepOut) -- warn the failure line (WalkFail) for a walk
 --                                    -- that finally gave up after tries walkTo calls (WalkFail.outcome: nothing when
 --                                    -- the last arrived or halted); stepOut: whether the caller stepped it out of a
@@ -42,6 +42,8 @@
 --                                    -- ProgressMin closer to this one
 --   NpcWalk.pocket(points, from, goal, cfg, fits) -- whether a path has a waypoint without a body's room (pure), past
 --                                    -- WaypointLookahead from from and goal
+--   NpcWalk.retryRadius(cfg), NpcWalk.plan(radius, widen, narrow, compute, isPocket), NpcWalk.Plan -- a walk's plan
+--                                    -- past the cfg's radius (NpcPlan's, pure: its header)
 --   NpcWalk.stepBack(npc, p)         -- a plain walk onto a waypoint passed, StandTime at most
 --   NpcWalk.progress(st, index, d, g, cfg) -- whether a walk update made progress (pure; st is the walk's record):
 --                                    -- ProgressMin closer to its waypoint (d) since that waypoint's first update, or
@@ -102,7 +104,9 @@
 -- WaypointReach); only goal is reached within reach. A walker with no progress (NpcWalk.progress) for BlockedTime
 -- re-plans. A walk with manners whose plan passes through a pocket narrower than a body (NpcWalk.pocket: the strip
 -- behind the hall's vase plinths, which the navmesh's coarse voxels can pass) plans again with an agent Manners.Body
--- wider, kept when that finds a path (counted as widened). A re-plan that finds no path (the walker pushed or steered
+-- wider, kept when that finds a path (counted as widened). A plan that finds no path at the cfg's radius plans again
+-- at the narrow agent's (retryRadius: UMBRA's, a 3-wide aisle's), kept when that finds one (counted as narrowPlans);
+-- a cfg already that narrow does not. A re-plan that finds no path (the walker pushed or steered
 -- off the navmesh) first steps back onto the last waypoint it passed, once a walk, and plans again (stepBacks). It
 -- gives up only when it is truly stuck: no path (a direct walk walks straight instead), or no progress for StuckTime
 -- (one clock across its re-plans). However long a walk takes, a walker making progress keeps walking;
@@ -161,7 +165,7 @@
 -- manners' and parties' (each also per group): sidesteps, yields and follows (a walker starting to step round a body,
 -- to give way to a carrier, or to slow behind a slower walker), crowd (senses in a crowd zone), plain (steering dropped
 -- for the plain path), narrowed (a party's layout narrowing), released (members leaving the formation), stalls
--- (members wedged in the formation), widened and stepBacks (above), sightHolds (a waypoint held for want of sight of the next) and sidestepRefused
+-- (members wedged in the formation), widened, narrowPlans and stepBacks (above), sightHolds (a waypoint held for want of sight of the next) and sidestepRefused
 -- (steered targets turning to no room, a member's aim losing its way, player sidesteps without room).
 --
 -- cfg: AgentRadius, AgentHeight, WaypointSpacing, WaypointLookahead, StuckTime, WaypointReach (a step off a seat's
@@ -178,7 +182,7 @@
 -- Outside Roblox (the offline tests) there are no services: only the pure parts (count, choose, advance, progress,
 -- fitsWith, pocket, unplanned) run there. Built from WalkStats (the counts), NpcCast (the place queries), NpcSense (what
 -- a walker with manners senses), NpcApproach (where a body stands by a seat), NpcParty (a party's walk together),
--- NpcDrive (the MoveTo and WalkSpeed writes) and WalkFail (the failure line); the names below that they own are theirs,
+-- NpcDrive (the MoveTo and WalkSpeed writes), NpcPlan (a plan past the cfg's radius) and WalkFail (the failure line); the names below that they own are theirs,
 -- under NpcWalk's names.
 local PathfindingService = if game then game:GetService("PathfindingService") else nil
 local RunService = if game then game:GetService("RunService") else nil
@@ -189,6 +193,7 @@ local NpcCast = require("./NpcCast")
 local NpcDrive = require("./NpcDrive")
 local NpcManners = require("./NpcManners")
 local NpcParty = require("./NpcParty")
+local NpcPlan = require("./NpcPlan")
 local NpcSense = require("./NpcSense")
 local WalkFail = require("./WalkFail")
 local WalkStats = require("./WalkStats")
@@ -222,6 +227,9 @@ NpcWalk.sees = NpcCast.sees
 NpcWalk.fits = NpcCast.fits
 NpcWalk.fitsWith = NpcCast.fitsWith
 NpcWalk.floorBy = NpcApproach.floorBy
+NpcWalk.retryRadius = NpcPlan.retryRadius
+NpcWalk.plan = NpcPlan.plan
+NpcWalk.Plan = NpcPlan.Plan
 NpcWalk.choose = NpcApproach.choose
 NpcWalk.approaches = NpcApproach.approaches
 NpcWalk.wayOut = NpcApproach.wayOut
@@ -677,7 +685,28 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 		local from = npc.root.Position
 		return NpcCast.castFixed(from, p + up - from, cfg, true) == nil
 	end
-	local path, widePath = nil, nil
+	-- the walk's paths by agent radius, each planned again on a re-plan (NpcWalk.plan's): the cfg's, a wider one round
+	-- a pocket (a walk with manners) and the narrow agent's (not a legacy walk)
+	local paths = {}
+	local widen = if M then cfg.AgentRadius + M.Body else nil
+	local narrow = if legacy then nil else NpcWalk.retryRadius(cfg)
+	local function compute(radius: number)
+		local path = paths[radius] or NpcWalk.newPath(cfg, radius)
+		paths[radius] = path
+		NpcWalk.stats.paths += 1
+		local ok = pcall(path.ComputeAsync, path, npc.root.Position, goal)
+		if ok and path.Status == Enum.PathStatus.Success then
+			return path:GetWaypoints(), path
+		end
+		return nil, nil
+	end
+	-- a path through a pocket narrower than a body (the strip behind the hall's vase plinths, which the navmesh's
+	-- coarse voxels can pass) is planned again wider
+	local function isPocket(found): boolean
+		return NpcWalk.pocket(found, npc.root.Position, goal, cfg, function(p)
+			return NpcWalk.fits(p, p.Y, cfg)
+		end)
+	end
 	-- the stuck clock: the last progress, kept across re-plans
 	local progressed = os.clock()
 	-- the last waypoint passed (on the navmesh), and whether the walk has stepped back onto one after a re-plan found no
@@ -700,26 +729,11 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 		if points then
 			NpcWalk.stats.pathHits += 1
 		else
-			path = path or NpcWalk.newPath(cfg)
-			NpcWalk.stats.paths += 1
-			local ok = pcall(path.ComputeAsync, path, npc.root.Position, goal)
-			if ok and path.Status == Enum.PathStatus.Success then
-				points, planned = path:GetWaypoints(), path
-				-- a path through a pocket narrower than a body (the strip behind the hall's vase plinths, which the
-				-- navmesh's coarse voxels can pass) is planned again with a wider agent; kept when that finds one
-				if
-					M
-					and NpcWalk.pocket(points, npc.root.Position, goal, cfg, function(p)
-						return NpcWalk.fits(p, p.Y, cfg)
-					end)
-				then
-					widePath = widePath or NpcWalk.newPath(cfg, cfg.AgentRadius + M.Body)
-					NpcWalk.stats.paths += 1
-					local wideOk = pcall(widePath.ComputeAsync, widePath, npc.root.Position, goal)
-					if wideOk and widePath.Status == Enum.PathStatus.Success then
-						points, planned = widePath:GetWaypoints(), widePath
-						NpcWalk.count("widened", npc.group)
-					end
+			local found, foundPath, how = NpcWalk.plan(cfg.AgentRadius, widen, narrow, compute, isPocket)
+			if found ~= nil then
+				points, planned = found, foundPath
+				if how ~= nil then
+					NpcWalk.count(how, npc.group)
 				end
 			else
 				points = NpcWalk.unplanned(goal, direct)
