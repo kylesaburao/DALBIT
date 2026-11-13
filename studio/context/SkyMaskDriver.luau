@@ -41,8 +41,11 @@
 --   SkyMaskDriver.region(h, dirty) -> { [index] = true }   the dirty tiles and their 8 neighbours, inside the grid
 --   SkyMaskDriver.glass(h, store, region, old, rule, step) -> ({ [index] = string }, GlassStats)
 --       the wet glass: the faces (rule.facesOf with rule.heightAt, the new mask's) of every glass part whose tilesOf
---       reaches region, encoded (rule.encode); each region tile takes its new bucket (none when it has no faces), every
---       other tile keeps old's. step() after each pane
+--       reaches region, grouped by the tile holding each face's centre (rule.centre; SkyMaskGrid's floor rule, the
+--       one encode buckets by) and encoded one region tile at a time (rule.encode), so no single encode runs long;
+--       each region tile takes its new bucket (none when it has no faces), every other tile keeps old's. Raises when
+--       encode puts a face in a bucket other than its group's (an assertion: the two rules agree). step() after each
+--       pane and each tile's encode
 -- The module holds no state; each Store and Index is its caller's.
 -- Mirror of studio/context/SkyMaskDriver.luau in the project folder (ServerStorage.DalbitContext.SkyMaskDriver).
 local SkyMaskPlan = require("./SkyMaskPlan")
@@ -88,6 +91,7 @@ export type GlassRule<F> = {
 	) -> { F },
 	encode: (h: Header, faces: { F }) -> ({ [number]: string }, number),
 	heightAt: (x: number, z: number) -> number?,
+	centre: (face: F) -> (number, number), -- a face's world X and Z (what encode buckets it by)
 }
 export type GlassStats = { panes: number, dropped: number }
 
@@ -488,10 +492,40 @@ function SkyMaskDriver.glass<H, F>(
 		end
 		step()
 	end
-	local encoded, dropped = rule.encode(h, faces)
+	-- the faces by the tile holding their centre; one outside the grid is dropped, as encode drops it
+	local side = h.Cell * h.Tile
+	local groups: { [number]: { F } } = {}
+	local dropped = 0
+	for _, face in faces do
+		local x, z = rule.centre(face)
+		local tx, tz = math.floor((x - h.OriginX) / side), math.floor((z - h.OriginZ) / side)
+		if tx < 0 or tx >= h.TilesX or tz < 0 or tz >= h.TilesZ then
+			dropped += 1
+			continue
+		end
+		local tile = tz * h.TilesX + tx + 1
+		local list = groups[tile]
+		if list == nil then
+			list = {}
+			groups[tile] = list
+		end
+		table.insert(list, face)
+	end
 	local out = table.clone(old)
 	for tile in region do
+		local list = groups[tile]
+		if list == nil then
+			out[tile] = nil
+			continue
+		end
+		local encoded = rule.encode(h, list)
+		for index in encoded do
+			if index ~= tile then
+				error(`{WHO}: encode put a face of tile {tile} in bucket {index}`, 2)
+			end
+		end
 		out[tile] = encoded[tile]
+		step()
 	end
 	return out, table.freeze({ panes = panes, dropped = dropped })
 end

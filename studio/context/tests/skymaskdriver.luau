@@ -162,6 +162,9 @@ local function glassRule(tiles: { [number]: string }): SkyMaskDriver.GlassRule<W
 		heightAt = function(x: number, z: number): number?
 			return SkyMaskGrid.height(m, x, z)
 		end,
+		centre = function(face: WetGlass.Face): (number, number)
+			return face.center.x, face.center.z
+		end,
 	}
 end
 

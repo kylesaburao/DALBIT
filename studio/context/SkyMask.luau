@@ -746,6 +746,9 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?): (Folder, S
 			heightAt = function(x: number, z: number): number?
 				return SkyMaskGrid.height(m, x, z)
 			end,
+			centre = function(face): (number, number)
+				return face.center.x, face.center.z
+			end,
 		},
 		step
 	)
