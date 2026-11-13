@@ -11,9 +11,10 @@
 --       the grid over box: the origin floored and the far edges ceiled to world multiples of cell * tile, so every
 --       tile lands on the same world lattice whatever the box (tiles stay comparable between builds), at least one
 --       tile each way; Base, the box's lowest Y floored to a multiple of quantum. Raises on a box that isn't finite
---   SkyMaskPlan.pack(entries, cap) -> { string }
+--   SkyMaskPlan.pack(entries, cap, step?) -> { string }
 --       ModuleScript sources, each `return { [index] = "string", ... }`, holding entries in index order and each at
---       most cap characters long; equal entries give equal sources. Raises on an entry that alone passes cap
+--       most cap characters long; equal entries give equal sources. Raises on an entry that alone passes cap. step(),
+--       when given, after each entry (one %q of an entry, a tile's string at most)
 --   SkyMaskPlan.headerSource(fields) -> string
 --       a ModuleScript source returning the header's fields (SkyMaskGrid.Header's, numbers written to round-trip)
 --   SkyMaskPlan.rows(tiles, glass, faces, sum) -> string
@@ -46,14 +47,16 @@
 --   SkyMaskPlan.newPrint() -> Print       an empty accumulator, { count = 0, sum = 0 }, owned by its caller
 --   SkyMaskPlan.addValue(p, v)            adds a part's hash (an integer from 0 to 2^32 - 1) to p: the sum mod 2^32
 --                                         and the count, so the order parts are added in never matters
---   SkyMaskPlan.sumsEntries(settings, byRoot, marks?) -> { [index] = string }
+--   SkyMaskPlan.sumsEntries(settings, byRoot, marks?, step?) -> { [index] = string }
 --       the entries pack writes as the Sums<n> modules: [0] = settings (settingsLine then gridLine: stored tiles are
 --       reused only under equal settings), then per tile index a line "<root> <count> <sum>\n" for every root with a
 --       print there, by root name; with marks, [-1] = a line per root of marks, by root name: "<root> <stamp> <extent>
---       <top>\n", each field "-" for none, the extent its six numbers. Raises on a root name or stamp holding whitespace
---   SkyMaskPlan.readSums(entries) -> (string?, { [root] = { [index] = Print } }, { [root] = Mark })
+--       <top>\n", each field "-" for none, the extent its six numbers. Raises on a root name or stamp holding whitespace.
+--       step(), when given, after every Stride lines and every Stride entries joined
+--   SkyMaskPlan.readSums(entries, step?) -> (string?, { [root] = { [index] = Print } }, { [root] = Mark })
 --       sumsEntries read back; the marks empty when the entries hold none (sums written before marks existed), and a
---       mark line that doesn't parse left out (its root then reads as unmarked, so the next build walks every root)
+--       mark line that doesn't parse left out (its root then reads as unmarked, so the next build walks every root).
+--       step(), when given, after each entry (a tile's few lines)
 --   Mark = { stamp, extent, top }: what a build recorded of one root, so the next build can leave it unwalked when its
 --       stamp is unchanged: its stamp text (stampOf, nil for none), its extent (the box round its BaseParts outside its
 --       skip list, the grid's share; nil for none) and top (its highest blocking part's box top, skip list included;
@@ -63,17 +66,26 @@
 --   SkyMaskPlan.BudgetMax                 -- the most a throttled Studio raises the budget to
 --   SkyMaskPlan.SlowWait                  -- a yield longer than this reads as a throttled Studio
 --   SkyMaskPlan.Cancelled                 -- the error a stopped slicer raises (level 0: the text alone)
+--   SkyMaskPlan.Stride                    -- items of a cheap loop (a table read, a compare, a short line: about a µs
+--                                            or less each) between two steps; a loop whose items cost more steps after
+--                                            every item
+--   SkyMaskPlan.Phase                     -- the build's phases, the label a slice ends under: Read (the live mask read
+--                                            back), Walk, Fetch, Place (the tile sums), Dirty, Index, Paint, Rays,
+--                                            Encode, Glass, Write and Deep (the deep check's comparison)
 --   SkyMaskPlan.slicer(clock, wait, stopped, report?) -> Slicer
 --       a slicer over the given clock (os.clock in the place) and yield (task.wait); stopped() says the job was
---       cancelled or superseded; report(), when given, runs before each yield (the progress line). Owned by its caller
+--       cancelled or superseded; report(), when given, runs before each yield (the progress line). It starts in Phase
+--       Read (the build and the deep check both start by reading the live mask back). Owned by its caller
 --   SkyMaskPlan.step(s)
 --       called at every natural step of the work: once the slice has run Budget (or the raised budget), records the
---       slice's length, reports, yields, and raises Cancelled when stopped() reads true after the yield. A yield longer
---       than SlowWait doubles the budget up to BudgetMax; a short one puts it back to Budget. So a slice runs at most
---       its budget plus one step
+--       slice's length and, when it is the longest yet, its phase, reports, yields, and raises Cancelled when stopped()
+--       reads true after the yield. A yield longer than SlowWait doubles the budget up to BudgetMax; a short one puts
+--       it back to Budget. So a slice runs at most its budget plus one step
+--   SkyMaskPlan.enter(s, phase)
+--       a step (so a stretch ends under the phase that ran it), then phase is the label of what runs next
 --   SkyMaskPlan.finish(s) -> SliceStats
---       closes the last slice: { maxSlice, peakBudget, yields, waited } (seconds, seconds, count, seconds); a slice's
---       bound is its budget plus one step, so maxSlice is read against peakBudget
+--       closes the last slice: { maxSlice, maxPhase, peakBudget, yields, waited } (seconds, the longest slice's phase,
+--       seconds, count, seconds); a slice's bound is its budget plus one step, so maxSlice is read against peakBudget
 -- Mirror of studio/context/SkyMaskPlan.luau in the project folder (ServerStorage.DalbitContext.SkyMaskPlan).
 local SkyMaskPlan = {}
 
@@ -83,6 +95,7 @@ export type Print = { count: number, sum: number }
 export type Sums = { [number]: Print }
 export type Stamp = { root: string, present: boolean, stamp: string? }
 export type Mark = { stamp: string?, extent: Box?, top: number? }
+export type Phase = string
 export type Slicer = {
 	clock: () -> number,
 	wait: () -> (),
@@ -90,12 +103,14 @@ export type Slicer = {
 	report: (() -> ())?,
 	budget: number, -- seconds this slice may run
 	started: number, -- the clock at the slice's start
+	phase: Phase, -- what is running now
 	maxSlice: number,
+	maxPhase: Phase, -- the phase the longest slice ended in
 	peakBudget: number, -- the highest budget a slice ran under
 	yields: number,
 	waited: number, -- seconds spent in yields
 }
-export type SliceStats = { maxSlice: number, peakBudget: number, yields: number, waited: number }
+export type SliceStats = { maxSlice: number, maxPhase: Phase, peakBudget: number, yields: number, waited: number }
 export type Frame = { plateX: number, plateY: number, siteX: number, siteY: number, yaw: number, y0: number }
 export type HeaderFields = {
 	OriginX: number,
@@ -126,6 +141,23 @@ SkyMaskPlan.Budget = 0.010
 SkyMaskPlan.BudgetMax = 0.050
 SkyMaskPlan.SlowWait = 0.050
 SkyMaskPlan.Cancelled = "cancelled"
+-- a cheap item is a µs or less in Studio (the walk's dearest is about 5 µs a part: 1.8 s over 374,100 parts), so 64 of
+-- them are well under a 10th of Budget, and the step's clock read is a small share of their time
+SkyMaskPlan.Stride = 64
+SkyMaskPlan.Phase = table.freeze({
+	Read = "read",
+	Walk = "walk",
+	Fetch = "fetch",
+	Place = "place",
+	Dirty = "dirty",
+	Index = "index",
+	Paint = "paint",
+	Rays = "rays",
+	Encode = "encode",
+	Glass = "glass",
+	Write = "write",
+	Deep = "deep",
+})
 
 local function finite(v: number): boolean
 	return v == v and v > -math.huge and v < math.huge
@@ -189,7 +221,7 @@ local function sortedIndices(t: { [number]: string }): { number }
 	return out
 end
 
-function SkyMaskPlan.pack(entries: { [number]: string }, cap: number): { string }
+function SkyMaskPlan.pack(entries: { [number]: string }, cap: number, step: (() -> ())?): { string }
 	local sources: { string } = {}
 	local parts: { string } = {}
 	local length = 0
@@ -200,6 +232,7 @@ function SkyMaskPlan.pack(entries: { [number]: string }, cap: number): { string 
 			length = 0
 		end
 	end
+	-- the sort is over the entries' indices, one per tile at most (1,295 in the world): a fraction of a ms
 	for _, index in sortedIndices(entries) do
 		local line = string.format("[%d] = %q,\n", index, entries[index])
 		if #OPEN + #line + #CLOSE > cap then
@@ -210,6 +243,9 @@ function SkyMaskPlan.pack(entries: { [number]: string }, cap: number): { string 
 		end
 		table.insert(parts, line)
 		length += #line
+		if step ~= nil then
+			step()
+		end
 	end
 	flush()
 	return sources
@@ -333,9 +369,17 @@ end
 function SkyMaskPlan.sumsEntries(
 	settings: string,
 	byRoot: { [string]: Sums },
-	marks: { [string]: Mark }?
+	marks: { [string]: Mark }?,
+	step: (() -> ())?
 ): { [number]: string }
 	local lines: { [number]: { string } } = {}
+	local made = 0
+	local function tick()
+		made += 1
+		if step ~= nil and made % SkyMaskPlan.Stride == 0 then
+			step()
+		end
+	end
 	for _, root in sortedNames(byRoot) do
 		if hasSpace(root) then
 			error(`{WHO}: the root name "{root}" holds whitespace`, 2)
@@ -347,11 +391,13 @@ function SkyMaskPlan.sumsEntries(
 				lines[index] = list
 			end
 			table.insert(list, `{root} {p.count} {p.sum}\n`)
+			tick()
 		end
 	end
 	local out: { [number]: string } = { [SETTINGS] = settings }
 	for index, list in lines do
 		out[index] = table.concat(list)
+		tick()
 	end
 	if marks ~= nil then
 		local list: { string } = {}
@@ -366,10 +412,16 @@ function SkyMaskPlan.sumsEntries(
 	return out
 end
 
-function SkyMaskPlan.readSums(entries: { [number]: string }): (string?, { [string]: Sums }, { [string]: Mark })
+function SkyMaskPlan.readSums(
+	entries: { [number]: string },
+	step: (() -> ())?
+): (string?, { [string]: Sums }, { [string]: Mark })
 	local byRoot: { [string]: Sums } = {}
 	local marks: { [string]: Mark } = {}
 	for index, text in entries do
+		if step ~= nil then
+			step()
+		end
 		if index == SETTINGS then
 			continue
 		elseif index == MARKS then
@@ -401,11 +453,21 @@ function SkyMaskPlan.slicer(clock: () -> number, wait: () -> (), stopped: () -> 
 		report = report,
 		budget = SkyMaskPlan.Budget,
 		started = clock(),
+		phase = SkyMaskPlan.Phase.Read,
 		maxSlice = 0,
+		maxPhase = SkyMaskPlan.Phase.Read,
 		peakBudget = SkyMaskPlan.Budget,
 		yields = 0,
 		waited = 0,
 	}
+end
+
+-- a slice of length closed: the longest yet keeps its phase
+local function closed(s: Slicer, length: number)
+	if length > s.maxSlice then
+		s.maxSlice = length
+		s.maxPhase = s.phase
+	end
 end
 
 function SkyMaskPlan.step(s: Slicer)
@@ -414,7 +476,7 @@ function SkyMaskPlan.step(s: Slicer)
 	if length < s.budget then
 		return
 	end
-	s.maxSlice = math.max(s.maxSlice, length)
+	closed(s, length)
 	if s.report ~= nil then
 		s.report()
 	end
@@ -433,9 +495,20 @@ function SkyMaskPlan.step(s: Slicer)
 	s.started = after
 end
 
+function SkyMaskPlan.enter(s: Slicer, phase: Phase)
+	SkyMaskPlan.step(s)
+	s.phase = phase
+end
+
 function SkyMaskPlan.finish(s: Slicer): SliceStats
-	s.maxSlice = math.max(s.maxSlice, s.clock() - s.started)
-	return table.freeze({ maxSlice = s.maxSlice, peakBudget = s.peakBudget, yields = s.yields, waited = s.waited })
+	closed(s, s.clock() - s.started)
+	return table.freeze({
+		maxSlice = s.maxSlice,
+		maxPhase = s.maxPhase,
+		peakBudget = s.peakBudget,
+		yields = s.yields,
+		waited = s.waited,
+	})
 end
 
 -- one row over the strings of t: "<key> count <n> bytes <b> checksum <s>\n"

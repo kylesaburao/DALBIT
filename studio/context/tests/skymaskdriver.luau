@@ -584,6 +584,226 @@ test("add refuses a root out of range and a short CFrame", function()
 	eq(`{kind} {sx} {sy} {sz} {out[1]}`, `{K.Block} 1 2 3 {ROOF.c[1]}`, "the last record reads back")
 end)
 
+-- The world's counts (docs/detail-notes/66/skymask-algorithm.md sections 6 and 9 item 9): 364,000 blocking parts over
+-- 1,295 tiles (37 by 35, kept 8 cells a side so the offline run stays short: a tile's encode is charged its Studio
+-- time, not run at its Studio size). Each item's cost, from the Studio build's stats: a part 5 µs (the walk's 1.8 s over
+-- 374,100 parts, the dearest per-part cost measured), a tile's encode 0.39 ms (0.5 s over 1,295 tiles), a cheap item
+-- (a read, a compare, a short line) 1 µs, an entry packed or read back 50 µs (one %q of a tile's string, or a few lines
+-- parsed, at C speed)
+local WORLD_PARTS = 364000
+local WH = SkyMaskGrid.header(0, 0, 2, 8, 37, 35, 0, QUANTUM, "world")
+local WORLD_TILES = WH.TilesX * WH.TilesZ
+local PART = 5e-6
+local ENCODE = 0.5 / 1295
+local CHEAP = 1e-6
+local ENTRY = 50e-6
+
+-- a fake clock that charges per item: work(step, charge) runs the phase; each step charges per (the items one step
+-- closes) up to total (every item's cost), charge(c) charges a callback's item as it runs, and whatever was not charged
+-- ends the last slice, so a loop that steps too rarely, or never, runs its items' time in one slice. Returns the
+-- slicer's stats and the steps taken
+type Charge = (seconds: number) -> ()
+local function metered(
+	total: number,
+	per: number,
+	work: (step: () -> (), charge: Charge) -> ()
+): (SkyMaskPlan.SliceStats, number)
+	local t, charged, steps = 0, 0, 0
+	local s = SkyMaskPlan.slicer(function(): number
+		return t
+	end, function()
+		t += 1 / 60
+	end, function(): boolean
+		return false
+	end)
+	work(function()
+		steps += 1
+		local c = math.min(per, math.max(total - charged, 0))
+		t += c
+		charged += c
+		SkyMaskPlan.step(s)
+	end, function(c: number)
+		t += c
+		charged += c
+	end)
+	t += math.max(total - charged, 0)
+	return SkyMaskPlan.finish(s), steps
+end
+
+-- total seconds of work stayed within the budget plus one step (per), and yielded when it had to (spec 9 item 9: and
+-- within twice the budget)
+local function within(stats: SkyMaskPlan.SliceStats, total: number, per: number, what: string)
+	check(stats.yields > 0 or total < SkyMaskPlan.Budget, `{what}: it yields`)
+	check(stats.maxSlice <= SkyMaskPlan.Budget + per, `{what}: the longest slice {stats.maxSlice * 1000} ms`)
+	check(stats.maxSlice <= 2 * SkyMaskPlan.Budget, `{what}: within twice the budget`)
+end
+
+-- the world's grid functions, with a hash that costs nothing offline (the place charges its time) and an encode that
+-- charges a tile's Studio time
+local function worldGrid(charge: Charge?): SkyMaskRaster.Grid
+	return {
+		Centre = SkyMaskGrid.Centre,
+		codeOf = SkyMaskGrid.codeOf,
+		encodeCodes = function(h: SkyMaskRaster.Header, codes: buffer): string
+			if charge ~= nil then
+				charge(ENCODE)
+			end
+			return SkyMaskGrid.encodeCodes(h, codes)
+		end,
+		hash = function(_b: buffer): number
+			return 0
+		end,
+	}
+end
+
+-- WORLD_PARTS small blocks seeded over the grid and up to 600 studs, in two roots, every GLASS_EVERY-th glass
+local GLASS_EVERY = 300
+local worldStore: SkyMaskDriver.Store<string> = SkyMaskDriver.newStore()
+do
+	local seed = 4242
+	local function random(): number
+		seed = (seed * 1103515245 + 12345) % 2 ^ 31
+		return seed / 2 ^ 31
+	end
+	local c = { 0, 0, 0, table.unpack(IDENTITY) }
+	local spanX, spanZ = WH.TilesX * WH.Tile * WH.Cell, WH.TilesZ * WH.Tile * WH.Cell
+	for i = 1, WORLD_PARTS do
+		c[1], c[2], c[3] = f32(random() * spanX), f32(random() * 600), f32(random() * spanZ)
+		SkyMaskDriver.add(worldStore, K.Block, 1 + i % 2, i % GLASS_EVERY == 0, 0, c, 1, 1, 1)
+	end
+end
+local worldRaster = SkyMaskRaster.new(worldGrid(), WH)
+
+-- catches: a loop over the world's parts or tiles with no step in it (the sums, the counting sort's passes, the
+-- dirty tiles, the region), so its whole time runs in one slice
+test("slices at the world's counts: place, index, dirty and region stay within the budget plus one step", function()
+	local sums: { [string]: SkyMaskPlan.Sums } = {}
+	local stats = metered(WORLD_PARTS * PART, PART, function(step)
+		sums = SkyMaskDriver.place(worldRaster, worldStore, NAMES, step)
+	end)
+	within(stats, WORLD_PARTS * PART, PART, "place")
+	local index: SkyMaskDriver.Index? = nil
+	within((metered(2 * WORLD_PARTS * PART, PART, function(step)
+		index = SkyMaskDriver.index(WH, worldStore, step)
+	end)), 2 * WORLD_PARTS * PART, PART, "index")
+	check(index ~= nil, "indexed")
+	-- old: the same sums with one root's prints moved, so every tile compares and many differ
+	local old: { [string]: SkyMaskPlan.Sums } = { [NAMES[1]] = sums[NAMES[1]], [NAMES[2]] = {} }
+	for tile, p in sums[NAMES[2]] do
+		old[NAMES[2]][tile] = { count = p.count, sum = (p.sum + tile % 2) % 2 ^ 32 }
+	end
+	-- each pass reads every tile: one per root compared, then the collection; the world's is a few ms in all, so
+	-- its stride is checked by the steps it takes
+	local passes = #NAMES + 1
+	local cheap = SkyMaskPlan.Stride * CHEAP
+	local dirty: { number } = {}
+	local dirtyStats, dirtySteps = metered(passes * WORLD_TILES * CHEAP, cheap, function(step)
+		dirty = SkyMaskDriver.dirty(WH, old, sums, step)
+	end)
+	within(dirtyStats, passes * WORLD_TILES * CHEAP, cheap, "dirty")
+	eq(dirtySteps, passes * (WORLD_TILES // SkyMaskPlan.Stride), "dirty: a step every Stride tiles of each pass")
+	check(#dirty > 0, "tiles differ")
+	local _, regionSteps = metered(WORLD_TILES * CHEAP, cheap, function(step)
+		SkyMaskDriver.region(WH, SkyMaskDriver.dirty(WH, nil, sums, step), step)
+	end)
+	eq(regionSteps, 2 * (WORLD_TILES // SkyMaskPlan.Stride), "dirty from nothing and region: a step every Stride tiles")
+end)
+
+-- catches: a tile rebuilt or a glass pass run with no step between its parts, a dense tile the plane skips almost whole
+-- read in one stretch, or a tile's phases not told (the slicer's label)
+test("slices at the world's counts: rebuild and glass stay within the budget plus one step, phases told", function()
+	local index = SkyMaskDriver.index(WH, worldStore, function() end)
+	local placed = buffer.readu32(index.starts, WORLD_TILES * 4) -- the parts' places over every tile
+	local every = SkyMaskDriver.dirty(WH, nil, {})
+	local phases: { string } = {}
+	local tiles: { [number]: string } = {}
+	-- each place is two steps of a part's work (its shape made, then painted or skipped); each tile one encode
+	local total = 2 * placed * PART + WORLD_TILES * ENCODE
+	local per = math.max(PART, ENCODE)
+	within((metered(total, PART, function(step, charge)
+		local r = SkyMaskRaster.new(worldGrid(charge), WH)
+		tiles = SkyMaskDriver.rebuild(r, worldStore, index, every, {}, {
+			step = step,
+			clock = function(): number
+				return 0
+			end,
+			phase = function(phase: string)
+				if phases[#phases] ~= phase then
+					table.insert(phases, phase)
+				end
+			end,
+		})
+	end)), total, per, "rebuild")
+	local P = SkyMaskPlan.Phase
+	eq(table.concat(phases, " ", 1, 4), `{P.Paint} {P.Rays} {P.Encode} {P.Paint}`, "each tile's phases told in order")
+	-- the glass: every part looked at (a flag read, cheap), each pane's faces made and each region tile encoded at a
+	-- part's cost, through a fake rule of one face at the pane's centre
+	local panes = WORLD_PARTS // GLASS_EVERY
+	local side = WH.Cell * WH.Tile
+	local rule: SkyMaskDriver.GlassRule<{ x: number, z: number }> = {
+		facesOf = function(c: { number }): { { x: number, z: number } }
+			return { { x = c[1], z = c[3] } }
+		end,
+		encode = function(h: SkyMaskRaster.Header, faces: { { x: number, z: number } }): ({ [number]: string }, number)
+			local f = faces[1]
+			local tile = math.floor((f.z - h.OriginZ) / side) * h.TilesX + math.floor((f.x - h.OriginX) / side) + 1
+			return { [tile] = "g" }, 0
+		end,
+		heightAt = function(): number?
+			return nil
+		end,
+		centre = function(face: { x: number, z: number }): (number, number)
+			return face.x, face.z
+		end,
+	}
+	local glassTotal = WORLD_PARTS * CHEAP + (2 * panes + WORLD_TILES) * PART
+	within((metered(glassTotal, PART, function(step)
+		SkyMaskDriver.glass(WH, worldStore, SkyMaskDriver.region(WH, every), {}, rule, step)
+	end)), glassTotal, PART, "glass")
+	check(next(tiles) ~= nil, "tiles built")
+end)
+
+-- catches: the sums written, packed or read back in one stretch (the world's sums text is about 100 KB, its tiles' 1 MB)
+test("slices: sumsEntries, pack and readSums at the world's counts stay within the budget plus one step", function()
+	local byRoot: { [string]: SkyMaskPlan.Sums } = { a = {}, b = {} }
+	local prints = 0
+	for index = 1, WORLD_TILES do
+		local p = SkyMaskPlan.newPrint()
+		SkyMaskPlan.addValue(p, index)
+		byRoot.a[index] = p
+		prints += 1
+		if index % 2 == 0 then
+			byRoot.b[index] = p
+			prints += 1
+		end
+	end
+	local entries: { [number]: string } = {}
+	-- the world's sums text is a few ms in all, under one budget: its stride is checked by the steps it takes
+	local cheap = SkyMaskPlan.Stride * CHEAP
+	local lines = (prints + WORLD_TILES) * CHEAP
+	local sumsStats, steps = metered(lines, cheap, function(step)
+		entries = SkyMaskPlan.sumsEntries(SkyMaskPlan.settingsLine(WH.Cell, WH.Tile, QUANTUM), byRoot, nil, step)
+	end)
+	within(sumsStats, lines, cheap, "sumsEntries")
+	eq(steps, (prints + WORLD_TILES) // SkyMaskPlan.Stride, "a step every Stride lines and entries joined")
+	local tiles: { [number]: string } = {}
+	for index = 1, WORLD_TILES do
+		tiles[index] = string.rep("A", 800) -- the world's 1 MB of tiles, about 800 characters each
+	end
+	within((metered(WORLD_TILES * ENTRY, ENTRY, function(step)
+		SkyMaskPlan.pack(tiles, 100000, step)
+	end)), WORLD_TILES * ENTRY, ENTRY, "pack")
+	local count = 0
+	for _ in entries do
+		count += 1
+	end
+	local _, back = nil, nil :: { [string]: SkyMaskPlan.Sums }?
+	within((metered(count * ENTRY, ENTRY, function(step)
+		_, back = SkyMaskPlan.readSums(entries, step)
+	end)), count * ENTRY, ENTRY, "readSums")
+	eq((back :: { [string]: SkyMaskPlan.Sums }).b[2].sum, 2, "read back")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("skymaskdriver: " .. table.concat(failed, ", "))

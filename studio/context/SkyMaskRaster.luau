@@ -55,8 +55,9 @@
 --       keeping the highest: grouped by Band from the top of their world boxes, highest band first. After each band a
 --       block's lowest height is final against every lower band, so a part whose box top is at or below the lowest
 --       height of the blocks it overlaps is skipped, and the tile stops once its lowest height reaches the next band's
---       top. A part whose box top is below Base can't show and is skipped. step, when given, is called after every
---       painted part (SkyMask's time slice). plane = false paints every part with no skip or stop (the tests' check
+--       top. A part whose box top is below Base can't show and is skipped. step, when given, is called after every part
+--       looked at in the bands (painted, skipped or missing the tile) and every SkyMaskPlan.Stride parts grouped into
+--       bands (SkyMask's time slice): a dense tile the plane skips almost whole is still stepped. plane = false paints every part with no skip or stop (the tests' check
 --       that the plane changes nothing); omitted, true. r's heights must hold this tile's (fillTile resets them)
 --   SkyMaskRaster.heightAt(r, cx, cz) -> number?    the height painted so far at cell (cx, cz) of the tile, nil for none
 --   SkyMaskRaster.raise(r, cx, cz, y)                raises cell (cx, cz) to y when y is higher (a ray's hit)
@@ -523,11 +524,15 @@ end
 
 -- shapes grouped by band: the bands present, highest first, and each band's shapes. A shape whose box top is below
 -- base can't show and is left out (counted in the second result)
-local function byBand(shapes: { Shape }, base: number): ({ number }, { [number]: { Shape } }, number)
+local function byBand(shapes: { Shape }, base: number, step: (() -> ())?): ({ number }, { [number]: { Shape } }, number)
 	local groups: { [number]: { Shape } } = {}
 	local bands: { number } = {}
 	local below = 0
-	for _, s in shapes do
+	for i, s in shapes do
+		-- a shape here is a table read and an insert, a cheap item
+		if step ~= nil and i % SkyMaskPlan.Stride == 0 then
+			step()
+		end
 		if s.box.maxY < base then
 			below += 1
 			continue
@@ -557,7 +562,7 @@ function SkyMaskRaster.paintTile(
 ): PaintStats
 	checkTile(r, tx, tz)
 	local usePlane = plane ~= false
-	local bands, groups, skipped = byBand(shapes, r.header.Base)
+	local bands, groups, skipped = byBand(shapes, r.header.Base, step)
 	local low = refreshMins(r, true)
 	local painted, stopped = 0, false
 	for _, band in bands do
@@ -568,20 +573,19 @@ function SkyMaskRaster.paintTile(
 		local any = false
 		for _, s in groups[band] do
 			local range = tileCells(r, s.box, tx, tz)
-			if range == nil then
-				continue
-			elseif usePlane and s.box.maxY <= overBlocks(r, range, false) then
+			if range ~= nil and usePlane and s.box.maxY <= overBlocks(r, range, false) then
 				skipped += 1
-				continue
+			elseif range ~= nil then
+				-- one part clipped to the tile is at most Tile * Tile cells: the longest stretch between two steps
+				if s.flat ~= nil then
+					paintFlat(r, s, range, tx, tz)
+				else
+					paintCells(r, s, range, tx, tz, usePlane)
+				end
+				overBlocks(r, range, true)
+				painted += 1
+				any = true
 			end
-			if s.flat ~= nil then
-				paintFlat(r, s, range, tx, tz)
-			else
-				paintCells(r, s, range, tx, tz, usePlane)
-			end
-			overBlocks(r, range, true)
-			painted += 1
-			any = true
 			if step ~= nil then
 				step()
 			end

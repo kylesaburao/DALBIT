@@ -23,7 +23,8 @@
 --   SkyMaskWalk.world(w, only?, step, progress)
 --       every child of the Workspace by a GetChildren stack (never GetDescendants), less Terrain and the movers, pruned
 --       whole; with only ({ [root number] = true }), the roots outside it are pruned too (the parts under no root are
---       always walked). A BasePart blocks rain when it is Anchored, CanQuery and below Transparency 1 (today's ray rule);
+--       always walked). step() every SkyMaskPlan.Stride instances read or children pushed, so a folder with tens of
+--       thousands of children is stepped through; its one GetChildren call is atomic. A BasePart blocks rain when it is Anchored, CanQuery and below Transparency 1 (today's ray rule);
 --       each blocking part is recorded (SkyMaskDriver.add) with its kind (its class and Shape), its root number, its
 --       glass flag (Material Glass, under a root and outside its skip list) and, for a mesh, union or other Ray class, a
 --       salt over its class, MeshId and CollisionFidelity, so its tiles' sums change with its asset. Every BasePart
@@ -33,9 +34,9 @@
 --   SkyMaskWalk.mark(w, i, stamp) -> SkyMaskPlan.Mark   root i's mark from the walk: stamp, its extent and its top
 --   SkyMaskWalk.fetchBox(w, h, region, walked, top, step) -> number
 --       the Box fetch: for each tile of region, workspace:GetPartBoundsInBox over the tile widened by one Cell, from
---       h.Base up to top, the movers excluded; each blocking part found under a root not in walked
+--       h.Base up to top, the movers excluded, in FETCH_SPLIT by FETCH_SPLIT boxes; each blocking part found under a root not in walked
 --       ({ [root number] = true }) is recorded once, as world records it but with no extent or top (its root keeps its
---       stored mark). Returns the parts recorded. step() after each part found and each tile; each query is one
+--       stored mark). Returns the parts recorded. step() after each part found and each query; each query is one
 --       engine call, its time in Edit unmeasured. A part outside the Default collision group is not found, as a ray
 --       passes it (world counts and warns those)
 --   SkyMaskWalk.fetchRoots(w, numbers, step, progress) -> number
@@ -74,8 +75,10 @@ export type Walk = {
 	fetched: number,
 }
 
--- instances the walk reads between two looks at the clock: only spaces the clock reads, the clock decides (spec 6)
-local WALK_CLOCK = 64
+-- each tile's Box fetch query is split into FETCH_SPLIT by FETCH_SPLIT boxes, so one engine call returns about a
+-- quarter of a dense tile's parts (a tile under the Building holds tens of thousands); a part across a seam is found
+-- in each box it reaches and recorded once
+local FETCH_SPLIT = 2
 
 -- Names with no owner constant: other systems' files write them once as literals and export no name for them
 -- (Context.build's Skyline and Taxis, Traffic.build's Traffic), so they are named here until their owners export them
@@ -258,7 +261,15 @@ local function walkFrom(
 	for i, s in starts do
 		insts[i], roots[i], skips[i] = s.inst, s.root, false
 	end
-	local n, seen = #starts, 0
+	local n, seen, work = #starts, 0, 0
+	-- an instance read or a child pushed is one item: at most about 5 µs (1.8 s over 374,100 parts in Studio)
+	local function tick()
+		work += 1
+		if work % SkyMaskPlan.Stride == 0 then
+			progress(seen)
+			step()
+		end
+	end
 	while n > 0 do
 		-- the stack's slots above n keep stale entries until overwritten; they are only read below n
 		local inst, root, skipped = insts[n], roots[n], skips[n]
@@ -268,20 +279,19 @@ local function walkFrom(
 			record(w, inst, root, skipped, grow)
 		end
 		local isRoot = w.rootOf[inst] ~= nil
+		-- one engine call, atomic: the widest folder's tens of thousands of children are estimated at a few ms (about
+		-- 0.1 µs a child); the pushes after it are stepped
 		for _, child in inst:GetChildren() do
-			if w.pruned[child] or skip[child] then
-				continue
+			if not (w.pruned[child] or skip[child]) then
+				n += 1
+				insts[n] = child
+				roots[n] = w.rootOf[child] or root
+				skips[n] = skipped or (isRoot and w.skipOf[root][child.Name] == true)
 			end
-			n += 1
-			insts[n] = child
-			roots[n] = w.rootOf[child] or root
-			skips[n] = skipped or (isRoot and w.skipOf[root][child.Name] == true)
+			tick()
 		end
 		seen += 1
-		if seen % WALK_CLOCK == 0 then
-			progress(seen)
-			step()
-		end
+		tick()
 	end
 end
 
@@ -351,24 +361,32 @@ function SkyMaskWalk.fetchBox(
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = SkyMaskWalk.movers()
 	local side = h.Cell * h.Tile
-	local size = Vector3.new(side + 2 * h.Cell, math.max(top - h.Base, h.Cell), side + 2 * h.Cell)
+	local piece = (side + 2 * h.Cell) / FETCH_SPLIT -- a query box's side: the widened tile split
+	local size = Vector3.new(piece, math.max(top - h.Base, h.Cell), piece)
 	local seen: { [BasePart]: boolean } = {}
 	local before = w.fetched
-	for tile in region do
-		local tx, tz = (tile - 1) % h.TilesX, (tile - 1) // h.TilesX
-		local centre = Vector3.new(h.OriginX + (tx + 0.5) * side, h.Base + size.Y / 2, h.OriginZ + (tz + 0.5) * side)
-		for _, part in workspace:GetPartBoundsInBox(CFrame.new(centre), size, params) do
-			if seen[part] then
-				continue
-			end
-			seen[part] = true
-			local root, skipped = locate(w, part)
-			if root < OUTSIDE_ROOT and not walked[root] then
-				record(w, part, root, skipped, false)
+	-- one query box: each part found the first time is recorded when its root was left unwalked
+	local function query(x: number, z: number)
+		for _, part in workspace:GetPartBoundsInBox(CFrame.new(x, h.Base + size.Y / 2, z), size, params) do
+			if not seen[part] then
+				seen[part] = true
+				local root, skipped = locate(w, part)
+				if root < OUTSIDE_ROOT and not walked[root] then
+					record(w, part, root, skipped, false)
+				end
 			end
 			step()
 		end
 		step()
+	end
+	for tile in region do
+		local tx, tz = (tile - 1) % h.TilesX, (tile - 1) // h.TilesX
+		local x0, z0 = h.OriginX + tx * side - h.Cell, h.OriginZ + tz * side - h.Cell -- the widened tile's low corner
+		for qz = 0, FETCH_SPLIT - 1 do
+			for qx = 0, FETCH_SPLIT - 1 do
+				query(x0 + (qx + 0.5) * piece, z0 + (qz + 0.5) * piece)
+			end
+		end
 	end
 	return w.fetched - before
 end

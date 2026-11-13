@@ -742,6 +742,30 @@ test("eachRayCell: many wide mesh boxes never pass the budget plus one step", fu
 	eq(steps, #units, "a step after each box and each row")
 end)
 
+-- catches: a dense tile the plane skips almost whole, or parts that miss the tile, read with no step between them (the
+-- skip and the miss paths stepping nowhere), so a tile of thousands of parts runs in one slice
+test("paintTile steps after every part, painted, skipped or missing the tile", function()
+	local r = SkyMaskRaster.new(SkyMaskGrid, H)
+	-- over the west half of tile 0 (x -41 to -25) in the top band; the east half stays open, so the plane never stops
+	local roof = shapeOf(part(K.Block, -33, 40, -7, nil, 16, SLAB, 40))
+	local shapes: { SkyMaskRaster.Shape } = { roof }
+	for i = 1, 300 do
+		-- under the roof a band lower (skipped: its blocks are final) or past the grid (missing the tile)
+		local x = if i % 2 == 0 then -33 else 200
+		table.insert(shapes, shapeOf(part(K.Block, x, 40 - SkyMaskRaster.Band - 2, -7, nil, 2, 1, 2)))
+	end
+	local steps = 0
+	SkyMaskRaster.fillTile(r, 0, 0, function(rr, tx, tz)
+		local stats = SkyMaskRaster.paintTile(rr, tx, tz, shapes, function()
+			steps += 1
+		end)
+		eq(stats.painted, 1, "only the roof painted")
+		eq(stats.stopped, false, "the plane never stops the tile")
+		eq(stats.skipped, 150, "the parts under the roof skipped")
+	end)
+	eq(steps, #shapes + #shapes // SkyMaskPlan.Stride, "a step per part read and every Stride grouped")
+end)
+
 -- catches: bad parts read as something (a ray part painted, a wrong component count, a zero size)
 test("bad shapes and kinds raise errors", function()
 	local r = SkyMaskRaster.new(SkyMaskGrid, H)

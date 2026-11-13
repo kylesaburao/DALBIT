@@ -448,6 +448,38 @@ test("slicer: a cancel or a newer generation stops the job at its next slice, wi
 	eq(g.work, g.workAt[3], "no work after it was superseded")
 end)
 
+-- catches: a slice reported with no phase, the phase of the wrong slice, the last slice (closed by finish) left out, or
+-- a stretch with no step before a phase change labelled with the phase after it
+test("slicer: the longest slice keeps the phase it ended in, the last one's included", function()
+	local P = SkyMaskPlan.Phase
+	local t = 0
+	local function slicerAt(): SkyMaskPlan.Slicer
+		return SkyMaskPlan.slicer(function(): number
+			return t
+		end, function()
+			t += 1 / 60
+		end, never)
+	end
+	local s = slicerAt()
+	eq(s.phase, P.Read, "a slicer starts in Read")
+	SkyMaskPlan.enter(s, P.Walk)
+	t += SkyMaskPlan.Budget * 3 -- a long stretch with no step, then the phase changes
+	SkyMaskPlan.enter(s, P.Paint)
+	t += SkyMaskPlan.Budget * 1.5
+	SkyMaskPlan.step(s)
+	local stats = SkyMaskPlan.finish(s)
+	eq(stats.maxPhase, P.Walk, "the stretch before the change is the walk's")
+	check(math.abs(stats.maxSlice - SkyMaskPlan.Budget * 3) < 1e-9, "its length")
+	local last = slicerAt()
+	SkyMaskPlan.enter(last, P.Index)
+	t += SkyMaskPlan.Budget * 1.2
+	SkyMaskPlan.step(last)
+	SkyMaskPlan.enter(last, P.Write)
+	t += SkyMaskPlan.Budget * 0.9 -- under the budget: no step yields, finish closes it
+	t += SkyMaskPlan.Budget * 2
+	eq(SkyMaskPlan.finish(last).maxPhase, P.Write, "the slice finish closes")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("skymaskplan: " .. table.concat(failed, ", "))

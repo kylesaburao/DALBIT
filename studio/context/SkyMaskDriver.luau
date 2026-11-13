@@ -6,7 +6,8 @@
 -- SkyMask adds the parts the walk finds and passes the yield (a slicer's step), the mesh rays and the glass rule in;
 -- the offline test (studio/context/tests/skymaskdriver.luau) drives it with fakes.
 --   SkyMaskDriver.newStore() -> Store<H>
---       an empty store of blocking parts, owned by its caller. H is the caller's handle for a Ray part (the Instance)
+--       an empty store of blocking parts, owned by its caller, in pages of fixed size, so it grows a page at a time and
+--       never copies what it holds. H is the caller's handle for a Ray part (the Instance)
 --   SkyMaskDriver.add(store, kind, root, glass, salt, components, sx, sy, sz, handle?) -> number
 --       records one blocking part and returns its record number (from 1): its SkyMaskRaster.Kind, the number of the
 --       root it is under (an index into the names place takes), whether it is glass (its faces are wet glass), salt (a
@@ -25,10 +26,11 @@
 --       region from roots left unwalked, whose sums stay their stored ones. step() after each part
 --   SkyMaskDriver.index(h, store, step) -> Index
 --       the record numbers of each tile's parts, a counting sort over the places stored by place (no table.sort).
---       step() after each part, in each of its two passes
---   SkyMaskDriver.dirty(h, old, new) -> { number }
+--       step() after each part, in each of its two passes, and every SkyMaskPlan.Stride tiles of the running ends
+--   SkyMaskDriver.dirty(h, old, new, step?) -> { number }
 --       the tile indices, ascending, where any root's sums differ between old and new ({ [name] = Sums } each); every
---       tile when old is nil (a first build, or settings that differ)
+--       tile when old is nil (a first build, or settings that differ). step(), when given, every SkyMaskPlan.Stride
+--       tiles of each pass (one per root compared, then the collection)
 -- The changed-roots walk (spec section 4, "Walking only what changed"): a rebuild walks only the roots whose swap stamp
 -- moved since the stored mask, the parts under no root every time; every other root keeps its stored sums and mark
 -- (SkyMaskPlan.Mark), and its parts over the dirty tiles and their neighbours are fetched (reach) for the repaint and
@@ -42,9 +44,9 @@
 --       each root walked marks false (left unwalked); a stored root walked doesn't name (one no longer a root) is
 --       dropped. Raises on fresh sums for a root not walked
 --   SkyMaskDriver.extent(marks) -> SkyMaskPlan.Box?   the box round every mark's extent (the grid's), nil for none
---   SkyMaskDriver.touching(sums, region, walked) -> { root }
+--   SkyMaskDriver.touching(sums, region, walked, step?) -> { root }
 --       the roots walked marks false (left unwalked) whose sums hold a print in a tile of region (those with parts
---       there), by name: the ones the fallback walks whole
+--       there), by name: the ones the fallback walks whole. step(), when given, every SkyMaskPlan.Stride tiles read
 --   SkyMaskDriver.rebuild(r, store, index, dirty, old, options) -> ({ [index] = string }, RebuildStats)
 --       the tiles: each dirty tile filled again (SkyMaskRaster.fillTile), every other one old's. The raster filler
 --       builds each of the tile's painted parts' shapes, paints them (SkyMaskRaster.paintTile, step() after each part),
@@ -52,16 +54,19 @@
 --       its step the build's) through options.rays(the tile's Ray handles), raising each cell to the hit (step() after
 --       each ray). With options.fill, every dirty tile is filled by it instead (SkyMaskRaster.rayFiller: the ray
 --       oracle), its time counted as ray time. A tile no part reaches is the empty tile's string, encoded once.
---       options.clock times the phases: a clock that stops while the build yields. options.tileDone(filled), when
---       given, runs after each dirty tile (the progress line)
---   SkyMaskDriver.region(h, dirty) -> { [index] = true }   the dirty tiles and their 8 neighbours, inside the grid
+--       step() after each dirty tile too. options.clock times the phases: a clock that stops while the build yields.
+--       options.tileDone(filled), when given, runs after each dirty tile (the progress line). options.phase(phase),
+--       when given, is told each phase as it starts (SkyMaskPlan.Phase Paint, Rays, then Encode per tile; Rays, then
+--       Encode with options.fill), the slicer's label
+--   SkyMaskDriver.region(h, dirty, step?) -> { [index] = true }
+--       the dirty tiles and their 8 neighbours, inside the grid; step(), when given, every SkyMaskPlan.Stride dirty tiles
 --   SkyMaskDriver.glass(h, store, region, old, rule, step) -> ({ [index] = string }, GlassStats)
 --       the wet glass: the faces (rule.facesOf with rule.heightAt, the new mask's) of every glass part whose tiles
 --       reach region, grouped by the tile holding each face's centre (rule.centre; SkyMaskGrid's floor rule, the
 --       one encode buckets by) and encoded one region tile at a time (rule.encode), so no single encode runs long;
 --       each region tile takes its new bucket (none when it has no faces), every other tile keeps old's. Raises when
 --       encode puts a face in a bucket other than its group's (an assertion: the two rules agree). step() after each
---       pane and each tile's encode
+--       part looked at, each face grouped and each region tile
 -- The module holds no state; each Store and Index is its caller's.
 -- Mirror of studio/context/SkyMaskDriver.luau in the project folder (ServerStorage.DalbitContext.SkyMaskDriver).
 local SkyMaskPlan = require("./SkyMaskPlan")
@@ -74,7 +79,7 @@ type Range = SkyMaskRaster.Range
 type Sums = SkyMaskPlan.Sums
 type Mark = SkyMaskPlan.Mark
 export type Store<H> = {
-	data: buffer,
+	pages: { buffer }, -- PAGE records each
 	count: number,
 	handles: { [number]: H }, -- the Ray parts' handles, by record number
 }
@@ -88,6 +93,7 @@ export type Options<H> = {
 	rays: ((handles: { H }) -> (x: number, z: number, fromY: number, toY: number) -> number?)?,
 	fill: SkyMaskRaster.Filler?,
 	tileDone: ((filled: number) -> ())?,
+	phase: ((phase: SkyMaskPlan.Phase) -> ())?,
 }
 export type RebuildStats = {
 	tiles: number, -- tiles filled
@@ -132,10 +138,18 @@ local GLASS = 1 -- FLAGS' bit for a glass pane
 local GLASS_SALT = 0x9E3779B9
 local NO_RANGE = 0xFFFF -- x0 for a part that reaches no tile
 local MAX_ROOT = 255 -- ROOT is a u8
-local FIRST_CAPACITY = 1024 -- records the store holds before it first grows (it doubles)
+-- records in a page: the store grows a page (311 KB, zeroed in well under a ms) at a time, never by copying what it
+-- holds (a doubling buffer near the world's 364,000 parts makes 40 MB and copies 20 MB in one engine call)
+local PAGE = 4096
 
 function SkyMaskDriver.newStore<H>(): Store<H>
-	return { data = buffer.create(FIRST_CAPACITY * RECORD), count = 0, handles = {} }
+	return { pages = {}, count = 0, handles = {} }
+end
+
+-- record i's page and its offset there
+local function recordAt<H>(store: Store<H>, i: number): (buffer, number)
+	local k = i - 1
+	return store.pages[k // PAGE + 1], (k % PAGE) * RECORD
 end
 
 function SkyMaskDriver.count<H>(store: Store<H>): number
@@ -160,12 +174,10 @@ function SkyMaskDriver.add<H>(
 		error(`{WHO}: root {root} is not from 1 to {MAX_ROOT}`, 2)
 	end
 	local n = store.count + 1
-	if n * RECORD > buffer.len(store.data) then
-		local grown = buffer.create(buffer.len(store.data) * 2)
-		buffer.copy(grown, 0, store.data)
-		store.data = grown
+	if (n - 1) % PAGE == 0 then
+		table.insert(store.pages, buffer.create(PAGE * RECORD))
 	end
-	local b, at = store.data, (n - 1) * RECORD
+	local b, at = recordAt(store, n)
 	buffer.writeu8(b, at + KIND, kind)
 	buffer.writeu8(b, at + FLAGS, if glass then GLASS else 0)
 	buffer.writeu8(b, at + ROOT, root)
@@ -185,7 +197,7 @@ function SkyMaskDriver.add<H>(
 end
 
 function SkyMaskDriver.read<H>(store: Store<H>, i: number, out: { number }): (SkyMaskRaster.Kind, number, number, number)
-	local b, at = store.data, (i - 1) * RECORD
+	local b, at = recordAt(store, i)
 	for k = 1, COMPONENTS do
 		out[k] = buffer.readf32(b, at + NUMBERS + (k - 1) * F32)
 	end
@@ -196,12 +208,14 @@ function SkyMaskDriver.read<H>(store: Store<H>, i: number, out: { number }): (Sk
 end
 
 local function isGlass<H>(store: Store<H>, i: number): boolean
-	return bit32.band(buffer.readu8(store.data, (i - 1) * RECORD + FLAGS), GLASS) ~= 0
+	local b, at = recordAt(store, i)
+	return bit32.band(buffer.readu8(b, at + FLAGS), GLASS) ~= 0
 end
 
 -- record i's stored tile range (x0, x1, z0, z1), x0 NO_RANGE for none; no table, as every pass reads it per part
 local function rangeOf<H>(store: Store<H>, i: number): (number, number, number, number)
-	local b, at = store.data, (i - 1) * RECORD + RANGE
+	local b, record = recordAt(store, i)
+	local at = record + RANGE
 	return buffer.readu16(b, at),
 		buffer.readu16(b, at + U16),
 		buffer.readu16(b, at + 2 * U16),
@@ -219,7 +233,8 @@ local function storeRange<H>(
 	sz: number
 ): Range?
 	local range = SkyMaskRaster.tiles(r, SkyMaskPlan.box(components, sx, sy, sz))
-	local b, at = store.data, (i - 1) * RECORD + RANGE
+	local b, record = recordAt(store, i)
+	local at = record + RANGE
 	if range == nil then
 		buffer.writeu16(b, at, NO_RANGE)
 		return nil
@@ -240,11 +255,10 @@ function SkyMaskDriver.place<H>(
 	local h = r.header
 	local byRoot: { [string]: Sums } = {}
 	local scratch: { number } = table.create(COMPONENTS, 0)
-	local b = store.data
 	for i = 1, store.count do
 		local kind, sx, sy, sz = SkyMaskDriver.read(store, i, scratch)
 		local range = storeRange(r, store, i, scratch, sx, sy, sz)
-		local at = (i - 1) * RECORD
+		local b, at = recordAt(store, i)
 		if range ~= nil then
 			local name = names[buffer.readu8(b, at + ROOT)]
 			if name == nil then
@@ -259,6 +273,7 @@ function SkyMaskDriver.place<H>(
 			if bit32.band(buffer.readu8(b, at + FLAGS), GLASS) ~= 0 then
 				hash = bit32.bxor(hash, GLASS_SALT)
 			end
+			-- one part is one step: a ground plate across the whole grid is 1,295 adds, a fraction of a ms
 			for tz = range.z0, range.z1 do
 				for tx = range.x0, range.x1 do
 					local index = tz * h.TilesX + tx + 1
@@ -307,6 +322,9 @@ function SkyMaskDriver.index<H>(h: Header, store: Store<H>, step: () -> ()): Ind
 	for index = 1, tiles do
 		local at = index * U32
 		buffer.writeu32(starts, at, buffer.readu32(starts, at) + buffer.readu32(starts, at - U32))
+		if index % SkyMaskPlan.Stride == 0 then
+			step()
+		end
 	end
 	local items = buffer.create(math.max(total, 1) * U32)
 	local fill = buffer.create((tiles + 1) * U32)
@@ -328,12 +346,24 @@ function SkyMaskDriver.index<H>(h: Header, store: Store<H>, step: () -> ()): Ind
 	return { starts = starts, items = items }
 end
 
-function SkyMaskDriver.dirty(h: Header, old: { [string]: Sums }?, new: { [string]: Sums }): { number }
+function SkyMaskDriver.dirty(
+	h: Header,
+	old: { [string]: Sums }?,
+	new: { [string]: Sums },
+	step: (() -> ())?
+): { number }
 	local tiles = h.TilesX * h.TilesZ
 	local out: { number } = {}
+	-- a tile here is a read or a compare, a cheap item: a step every Stride of them
+	local function tick(index: number)
+		if step ~= nil and index % SkyMaskPlan.Stride == 0 then
+			step()
+		end
+	end
 	if old == nil then
 		for index = 1, tiles do
 			table.insert(out, index)
+			tick(index)
 		end
 		return out
 	end
@@ -346,6 +376,7 @@ function SkyMaskDriver.dirty(h: Header, old: { [string]: Sums }?, new: { [string
 			if not same then
 				changed[index] = true
 			end
+			tick(index)
 		end
 	end
 	for name, sums in new do
@@ -360,6 +391,7 @@ function SkyMaskDriver.dirty(h: Header, old: { [string]: Sums }?, new: { [string
 		if changed[index] then
 			table.insert(out, index)
 		end
+		tick(index)
 	end
 	return out
 end
@@ -413,9 +445,11 @@ end
 function SkyMaskDriver.touching(
 	sums: { [string]: Sums },
 	region: { [number]: boolean },
-	walked: { [string]: boolean }
+	walked: { [string]: boolean },
+	step: (() -> ())?
 ): { string }
 	local out: { string } = {}
+	local read = 0 -- tiles read, each a cheap item
 	for name, byTile in sums do
 		if walked[name] ~= false then
 			continue
@@ -424,6 +458,10 @@ function SkyMaskDriver.touching(
 			if byTile[tile] ~= nil then
 				table.insert(out, name)
 				break
+			end
+			read += 1
+			if step ~= nil and read % SkyMaskPlan.Stride == 0 then
+				step()
 			end
 		end
 	end
@@ -470,6 +508,11 @@ function SkyMaskDriver.rebuild<H>(
 	options: Options<H>
 ): ({ [number]: string }, RebuildStats)
 	local h, step, clock = r.header, options.step, options.clock
+	local function enter(phase: SkyMaskPlan.Phase)
+		if options.phase ~= nil then
+			options.phase(phase)
+		end
+	end
 	local tiles = table.clone(old)
 	local stats = {
 		tiles = 0,
@@ -493,17 +536,21 @@ function SkyMaskDriver.rebuild<H>(
 			if options.tileDone ~= nil then
 				options.tileDone(stats.tiles)
 			end
+			step()
 			continue
 		end
 		local paint, rays = 0, 0
 		local oracle = options.fill
 		local fill: SkyMaskRaster.Filler = if oracle ~= nil
 			then function(rr: SkyMaskRaster.Raster, x: number, z: number)
+				enter(SkyMaskPlan.Phase.Rays)
 				local p0 = clock()
 				oracle(rr, x, z)
 				rays += clock() - p0
+				enter(SkyMaskPlan.Phase.Encode)
 			end
 			else function(rr: SkyMaskRaster.Raster, x: number, z: number)
+				enter(SkyMaskPlan.Phase.Paint)
 				local p0 = clock()
 				local shapes, boxes, handles = tileParts(store, index, tile, step)
 				local painted = SkyMaskRaster.paintTile(rr, x, z, shapes, step)
@@ -513,6 +560,7 @@ function SkyMaskDriver.rebuild<H>(
 				stats.meshes += #boxes
 				local p1 = clock()
 				paint += p1 - p0
+				enter(SkyMaskPlan.Phase.Rays)
 				local factory = options.rays
 				if #boxes > 0 and factory ~= nil then
 					local cast = factory(handles)
@@ -526,7 +574,9 @@ function SkyMaskDriver.rebuild<H>(
 					end, step)
 				end
 				rays += clock() - p1
+				enter(SkyMaskPlan.Phase.Encode)
 			end
+		-- the encode after fill is one atomic stretch per tile: 0.39 ms on average in Studio (0.5 s over 1,295 tiles)
 		local s = SkyMaskRaster.fillTile(r, tx, tz, fill)
 		tiles[tile] = s
 		if options.fill == nil and not hasParts then
@@ -544,9 +594,13 @@ function SkyMaskDriver.rebuild<H>(
 	return tiles, table.freeze(stats)
 end
 
-function SkyMaskDriver.region(h: Header, dirty: { number }): { [number]: boolean }
+function SkyMaskDriver.region(h: Header, dirty: { number }, step: (() -> ())?): { [number]: boolean }
 	local out: { [number]: boolean } = {}
-	for _, tile in dirty do
+	for i, tile in dirty do
+		-- a dirty tile is 9 table writes, a cheap item
+		if step ~= nil and i % SkyMaskPlan.Stride == 0 then
+			step()
+		end
 		local tx, tz = (tile - 1) % h.TilesX, (tile - 1) // h.TilesX
 		for z = math.max(tz - 1, 0), math.min(tz + 1, h.TilesZ - 1) do
 			for x = math.max(tx - 1, 0), math.min(tx + 1, h.TilesX - 1) do
@@ -602,6 +656,7 @@ function SkyMaskDriver.glass<H, F>(
 		local tx, tz = math.floor((x - h.OriginX) / side), math.floor((z - h.OriginZ) / side)
 		if tx < 0 or tx >= h.TilesX or tz < 0 or tz >= h.TilesZ then
 			dropped += 1
+			step()
 			continue
 		end
 		local tile = tz * h.TilesX + tx + 1
@@ -618,8 +673,10 @@ function SkyMaskDriver.glass<H, F>(
 		local list = groups[tile]
 		if list == nil then
 			out[tile] = nil
+			step()
 			continue
 		end
+		-- one tile's encode is atomic: its faces sorted and packed (the glass phase is 0.1 s in all in Studio)
 		local encoded = rule.encode(h, list)
 		for index in encoded do
 			if index ~= tile then

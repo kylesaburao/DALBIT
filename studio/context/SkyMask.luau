@@ -41,12 +41,15 @@
 --         the world's top down to Base past invisible and unanchored hits, as the oracle (caster);
 --         the glass of the dirty tiles and their neighbours, from the new heights (SkyMaskDriver.glass, no walk);
 --         the modules, written into the new Folder.
---       It runs in slices (SkyMaskPlan.slicer on os.clock and task.wait): every step of every loop calls the slicer's
---       step, so no stretch passes its budget by more than one step, and Studio keeps drawing. job, when given, is the
+--       It runs in slices (SkyMaskPlan.slicer on os.clock and task.wait): every loop over parts, tiles, entries or
+--       children calls the slicer's step (after each item, or every SkyMaskPlan.Stride cheap ones), so no stretch passes
+--       its budget by more than one step, and Studio keeps drawing; the one-call steps left (a GetChildren, a query, a
+--       module's Source or require, one tile's encode) are each a few ms at most, commented where they run. Each phase
+--       is entered by SkyMaskPlan.enter, so a slice is labelled with the phase it ended in. job, when given, is the
 --       Build5o Context: its stopped() ends the build at the next slice (SkyMaskPlan.Cancelled) with nothing
 --       written into folder, and its progress(text) gets the phase, the work done of the total and the build's clock
---       at the last slice. Prints SkyMask.statsLine of the result (maxSliceMs with the peak budget it ran under: a
---       Studio in the background raises it, SkyMaskPlan.step), and warns on what it counted
+--       at the last slice. Prints SkyMask.statsLine of the result (maxSliceMs and its phase, with the peak budget it ran
+--       under: a Studio in the background raises it, SkyMaskPlan.step), and warns on what it counted
 --   SkyMask.stamps() -> { SkyMaskPlan.Stamp }
 --       each root of SkyMaskWalk.Roots, in order: its name (its path), whether it is in the Workspace and its swap
 --       stamp (SwapStamp.read)
@@ -66,14 +69,16 @@
 --   SkyMask.check(job?) -> (boolean, string)
 --       the deep check: the walk again with no raster, its tile sums against the live mask's stored ones under the
 --       live Header's grid. Passes when the live mask exists, the world's grid and settings equal the live ones and no
---       tile's sums differ; the text names the stale tiles (index and tile x, z), at most NAMED of them. It yields, so
---       it runs in a thread (a Build5o job or a gate's task.spawn)
+--       tile's sums differ; the text names the stale tiles (index and tile x, z), at most NAMED of them, and its
+--       maxSliceMs with the phase it ended in (the comparison is Phase Deep). It yields, so it runs in a thread (a
+--       Build5o job or a gate's task.spawn)
 --   SkyMask.liveFingerprint() -> string?
 --       the live ReplicatedStorage.DalbitSkyMask Header's Fingerprint, read from a clone of the module (require caches
 --       a module per instance), or nil when the folder or a readable Header is missing
 --   SkyMask.rows(mask) -> string
 --       a mask folder's snapshot rows (SkyMaskPlan.rows over its Tiles<n> and Glass<n> modules, with Snapshot.sum)
---   SkyMask.statsLine(stats) -> string     the stats on one line
+--   SkyMask.statsLine(stats) -> string
+--       the stats on one line, the longest slice as "maxSliceMs <ms> in <phase>" (the SkyMaskPlan.Phase it ended in)
 -- The sky modules (SkyNames, SkyMaskGrid, WetGlass, WeatherConfig) are required from a clone of
 -- ReplicatedStorage.DalbitSky made when this module loads, so a fresh Build5o tree reads the modules Rojo last synced
 -- (require caches a module per instance for the Edit session); the clone is destroyed once they are loaded, or
@@ -126,6 +131,7 @@ export type Stats = {
 	writeSeconds: number,
 	totalSeconds: number,
 	maxSliceMs: number,
+	maxSlicePhase: string, -- the SkyMaskPlan.Phase the longest slice ended in
 	peakBudgetMs: number,
 	yields: number,
 	parts: number,
@@ -281,6 +287,8 @@ type Live = {
 	marks: { [string]: SkyMaskPlan.Mark },
 }
 
+-- one engine call per module (stepped after each): a Clone and a require compiling a Source of up to SOURCE_CAP
+-- characters, estimated at a few ms (Luau compiles tens of MB a second)
 local function readLive(step: () -> (), stopped: () -> boolean): (Live?, string?)
 	local live = ReplicatedStorage:FindFirstChild(SkyMask.Name)
 	if live == nil then
@@ -302,7 +310,7 @@ local function readLive(step: () -> (), stopped: () -> boolean): (Live?, string?
 			t.Quantum,
 			t.Fingerprint
 		)
-		local settings, sums, marks = SkyMaskPlan.readSums(entries(live, SkyNames.Inst.Sums, step))
+		local settings, sums, marks = SkyMaskPlan.readSums(entries(live, SkyNames.Inst.Sums, step), step)
 		return {
 			header = h,
 			tiles = entries(live, SkyNames.Inst.Tiles, step),
@@ -376,13 +384,15 @@ end
 local function module(name: string, source: string, parent: Instance)
 	local m = Instance.new("ModuleScript")
 	m.Name = name
+	-- one engine call, atomic: a string of up to SOURCE_CAP characters copied into a script outside the DataModel,
+	-- estimated well under a ms
 	m.Source = source
 	m.Parent = parent
 end
 
--- packed modules prefix1, prefix2, ... into parent, stepping after each; returns how many
+-- packed modules prefix1, prefix2, ... into parent, stepping after each entry packed and each module; returns how many
 local function modules(prefix: string, t: { [number]: string }, parent: Instance, step: () -> ()): number
-	local sources = SkyMaskPlan.pack(t, SOURCE_CAP)
+	local sources = SkyMaskPlan.pack(t, SOURCE_CAP, step)
 	for i, source in sources do
 		module(prefix .. i, source, parent)
 		step()
@@ -390,19 +400,33 @@ local function modules(prefix: string, t: { [number]: string }, parent: Instance
 	return #sources
 end
 
-local function bytesOf(t: { [number]: string }): number
-	local n = 0
-	for _, s in t do
-		n += #s
+-- the stats line's counts over the tiles and the glass
+type Summary = { tiles: number, uniform: number, bytes: number, faces: number, glassBytes: number }
+
+-- a step after each tile and each glass bucket: SkyMaskGrid.stats decodes a whole tile to read its kind, up to about
+-- 22,000 characters (a tile of 64 rows of 64 runs) and 1 MB over the world's tiles, so it runs one tile at a time
+local function summary(tiles: { [number]: string }, glass: { [number]: string }, step: () -> ()): Summary
+	local out: Summary = { tiles = 0, uniform = 0, bytes = 0, faces = 0, glassBytes = 0 }
+	for index, s in tiles do
+		local one = SkyMaskGrid.stats({ [index] = s })
+		out.tiles += one.tiles
+		out.uniform += one.uniform
+		out.bytes += one.bytes
+		step()
 	end
-	return n
+	for _, bucket in glass do
+		out.faces += WetGlass.count(bucket)
+		out.glassBytes += #bucket
+		step()
+	end
+	return out
 end
 
 function SkyMask.statsLine(s: Stats): string
 	return string.format(
 		"%s (%s): walk %.1f s (%d parts, %d blocking, %d meshes and unions, %d outside the roots, %d off the "
 			.. "Default group; roots walked %d of %d, fetched %d (%s)), paint %.1f s, rays %.1f s (%d rays), encode %.1f s, glass %.1f s, write %.1f s, "
-			.. "total %.1f s; maxSliceMs %.1f (budget peak %.0f ms), yields %d; tiles %d dirty of %d (uniform %d) %d bytes in %d modules; "
+			.. "total %.1f s; maxSliceMs %.1f in %s (budget peak %.0f ms), yields %d; tiles %d dirty of %d (uniform %d) %d bytes in %d modules; "
 			.. "glass faces %d (%d outside the grid) %d bytes in %d modules; capped cells %d",
 		WHO,
 		s.filler,
@@ -424,6 +448,7 @@ function SkyMask.statsLine(s: Stats): string
 		s.writeSeconds,
 		s.totalSeconds,
 		s.maxSliceMs,
+		s.maxSlicePhase,
 		s.peakBudgetMs,
 		s.yields,
 		s.dirty,
@@ -439,7 +464,14 @@ function SkyMask.statsLine(s: Stats): string
 	)
 end
 
-type Progress = { phase: string, done: number, total: number }
+-- the progress line's counts; its phase is the slicer's
+type Progress = { slicer: SkyMaskPlan.Slicer, done: number, total: number }
+
+-- phase starts (SkyMaskPlan.enter: a step, then the slicer's label), with total items to do
+local function enter(progress: Progress, phase: SkyMaskPlan.Phase, total: number?)
+	SkyMaskPlan.enter(progress.slicer, phase)
+	progress.done, progress.total = 0, total or 0
+end
 type Walk = SkyMaskWalk.Walk
 type Mark = SkyMaskPlan.Mark
 
@@ -488,11 +520,11 @@ local function scan(
 	progress: Progress,
 	grid: Header
 ): { walk: Walk, header: Header, sums: { [string]: SkyMaskPlan.Sums } }
-	progress.phase = "walk"
+	enter(progress, SkyMaskPlan.Phase.Walk)
 	local w = SkyMaskWalk.new(SkyMaskGrid.hash)
 	SkyMaskWalk.world(w, nil, step, seenInto(progress))
 	local world = headerOver(SkyMaskDriver.extent(marksOf(w, SkyMask.stamps(), {}, nil)), grid.Fingerprint)
-	progress.phase, progress.done, progress.total = "sums", 0, SkyMaskDriver.count(w.store)
+	enter(progress, SkyMaskPlan.Phase.Place, SkyMaskDriver.count(w.store))
 	local sums = SkyMaskDriver.place(SkyMaskRaster.new(SkyMaskGrid, grid), w.store, SkyMaskWalk.names(), step)
 	return { walk = w, header = world, sums = sums }
 end
@@ -525,11 +557,11 @@ local function fetchInto(
 	progress: Progress
 )
 	local w, names = s.walk, SkyMaskWalk.names()
-	progress.phase, progress.done, progress.total = "fetch", 0, 0
+	enter(progress, SkyMaskPlan.Phase.Fetch)
 	local first = SkyMaskDriver.count(w.store) + 1
 	if fetch == SkyMaskWalk.Fetch.Walk then
 		local touching: { number } = {}
-		for _, name in SkyMaskDriver.touching(stored, s.region, byName) do
+		for _, name in SkyMaskDriver.touching(stored, s.region, byName, step) do
 			table.insert(touching, table.find(names, name) :: number)
 		end
 		SkyMaskWalk.fetchRoots(w, touching, step, seenInto(progress))
@@ -566,7 +598,7 @@ local function walkChanged(
 			table.insert(rest, i)
 		end
 	end
-	progress.phase = "walk"
+	enter(progress, SkyMaskPlan.Phase.Walk)
 	SkyMaskWalk.world(w, walked, step, seenInto(progress))
 	local marks = marksOf(w, stamps, walked, if live ~= nil then live.marks else nil)
 	local h = headerOver(SkyMaskDriver.extent(marks), fingerprint)
@@ -583,7 +615,7 @@ local function walkChanged(
 	end
 	local reuse = live ~= nil and live.settings == settings
 	local r = SkyMaskRaster.new(SkyMaskGrid, h)
-	progress.phase, progress.done, progress.total = "sums", 0, SkyMaskDriver.count(w.store)
+	enter(progress, SkyMaskPlan.Phase.Place, SkyMaskDriver.count(w.store))
 	local fresh = SkyMaskDriver.place(r, w.store, SkyMaskWalk.names(), step)
 	local byName: { [string]: boolean } = { [SkyMaskWalk.Outside] = true }
 	for i, s in stamps do
@@ -591,7 +623,8 @@ local function walkChanged(
 	end
 	local stored = if reuse and live ~= nil then live.sums else nil
 	local sums = SkyMaskDriver.merge(fresh, stored or {}, byName)
-	local dirty = SkyMaskDriver.dirty(h, stored, sums)
+	enter(progress, SkyMaskPlan.Phase.Dirty)
+	local dirty = SkyMaskDriver.dirty(h, stored, sums, step)
 	local out: Scanned = {
 		walk = w,
 		header = h,
@@ -601,7 +634,7 @@ local function walkChanged(
 		settings = settings,
 		reuse = reuse,
 		dirty = dirty,
-		region = SkyMaskDriver.region(h, dirty),
+		region = SkyMaskDriver.region(h, dirty, step),
 		walked = #stamps - #rest,
 	}
 	if #rest > 0 and stored ~= nil then
@@ -610,13 +643,18 @@ local function walkChanged(
 	return out
 end
 
--- a slicer over os.clock and task.wait for job, reporting the progress line
-local function slicerFor(job: Job, t0: number, progress: { phase: string, done: number, total: number })
-	return SkyMaskPlan.slicer(os.clock, task.wait, job.stopped, function()
-		job.progress(
-			string.format("%s %d of %d, at %.1f s", progress.phase, progress.done, progress.total, os.clock() - t0)
-		)
-	end)
+-- a slicer over os.clock and task.wait for job, in a Progress whose line it reports before each yield
+local function progressFor(job: Job, t0: number): Progress
+	local progress: Progress
+	progress = {
+		slicer = SkyMaskPlan.slicer(os.clock, task.wait, job.stopped, function()
+			local p = progress
+			job.progress(string.format("%s %d of %d, at %.1f s", p.slicer.phase, p.done, p.total, os.clock() - t0))
+		end),
+		done = 0,
+		total = 0,
+	}
+	return progress
 end
 
 local function warnCounts(w: Walk, stamps: { SkyMaskPlan.Stamp })
@@ -639,8 +677,8 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?, fetch: stri
 	local useRays = filler == SkyMask.Filler.Rays
 	local fetchBy = fetch or SkyMaskWalk.Fetch.Box
 	local t0 = os.clock()
-	local progress = { phase = "live mask", done = 0, total = 0 }
-	local slicer = slicerFor(context, t0, progress)
+	local progress = progressFor(context, t0)
+	local slicer = progress.slicer
 	local function step()
 		SkyMaskPlan.step(slicer)
 	end
@@ -661,9 +699,9 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?, fetch: stri
 	elseif live == nil then
 		print(`{WHO}: {why}, so every tile builds`)
 	end
-	progress.phase, progress.done, progress.total = "index", 0, SkyMaskDriver.count(w.store)
+	enter(progress, SkyMaskPlan.Phase.Index, SkyMaskDriver.count(w.store))
 	local index = SkyMaskDriver.index(h, w.store, step)
-	progress.phase, progress.done, progress.total = "tiles", 0, #dirty
+	enter(progress, if useRays then SkyMaskPlan.Phase.Rays else SkyMaskPlan.Phase.Paint, #dirty)
 	local counter = { capped = 0, rays = 0 }
 	local cast = if useRays then caster(w.top + ABOVE, h.Base, SkyMaskWalk.movers(), counter) else nil
 	local tiles, rebuilt =
@@ -681,11 +719,14 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?, fetch: stri
 			tileDone = function(filled: number)
 				progress.done = filled
 			end,
+			phase = function(phase: SkyMaskPlan.Phase)
+				SkyMaskPlan.enter(slicer, phase)
+			end,
 		})
 	if counter.capped > 0 then
 		warn(`{WHO}: {counter.capped} cells passed {MAX_CASTS} casts and read blocked at their last hit`)
 	end
-	progress.phase, progress.done, progress.total = "glass", 0, 0
+	enter(progress, SkyMaskPlan.Phase.Glass)
 	local g0 = busy()
 	local m = SkyMaskGrid.new(h, tiles)
 	local glass, glassStats =
@@ -700,18 +741,14 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?, fetch: stri
 			end,
 		}, step)
 	local w0 = busy()
-	progress.phase = "write"
+	enter(progress, SkyMaskPlan.Phase.Write)
 	local mask = Instance.new("Folder")
 	mask.Name = SkyMask.Name
 	module(SkyNames.Inst.Header, SkyMaskPlan.headerSource(h), mask)
 	local tileModules = modules(SkyNames.Inst.Tiles, tiles, mask, step)
 	local glassModules = modules(SkyNames.Inst.Glass, glass, mask, step)
-	modules(SkyNames.Inst.Sums, SkyMaskPlan.sumsEntries(s.settings, s.sums, s.marks), mask, step)
-	local faces = 0
-	for _, bucket in glass do
-		faces += WetGlass.count(bucket)
-	end
-	local gridStats = SkyMaskGrid.stats(tiles)
+	modules(SkyNames.Inst.Sums, SkyMaskPlan.sumsEntries(s.settings, s.sums, s.marks, step), mask, step)
+	local counts = summary(tiles, glass, step)
 	local sliced = SkyMaskPlan.finish(slicer)
 	local stats: Stats = table.freeze({
 		filler = if useRays then SkyMask.Filler.Rays else SkyMask.Filler.Raster,
@@ -723,6 +760,7 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?, fetch: stri
 		writeSeconds = busy() - w0,
 		totalSeconds = os.clock() - t0,
 		maxSliceMs = sliced.maxSlice * 1000,
+		maxSlicePhase = sliced.maxPhase,
 		peakBudgetMs = sliced.peakBudget * 1000,
 		yields = sliced.yields,
 		parts = w.parts,
@@ -736,12 +774,12 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?, fetch: stri
 		fetch = fetchBy,
 		fetched = w.fetched,
 		dirty = #dirty,
-		tiles = gridStats.tiles,
-		uniform = gridStats.uniform,
-		bytes = gridStats.bytes,
+		tiles = counts.tiles,
+		uniform = counts.uniform,
+		bytes = counts.bytes,
 		tileModules = tileModules,
-		faces = faces,
-		glassBytes = bytesOf(glass),
+		faces = counts.faces,
+		glassBytes = counts.glassBytes,
 		glassModules = glassModules,
 		dropped = glassStats.dropped,
 		capped = counter.capped,
@@ -755,23 +793,23 @@ end
 function SkyMask.check(job: Job?): (boolean, string)
 	local context = job or IDLE
 	local t0 = os.clock()
-	local progress = { phase = "live mask", done = 0, total = 0 }
-	local slicer = slicerFor(context, t0, progress)
-	local live, why = readLive(function()
+	local progress = progressFor(context, t0)
+	local slicer = progress.slicer
+	local function step()
 		SkyMaskPlan.step(slicer)
-	end, context.stopped)
+	end
+	local live, why = readLive(step, context.stopped)
 	if live == nil then
 		return false, `deep check: {why}`
 	end
-	local s = scan(function()
-		SkyMaskPlan.step(slicer)
-	end, progress, live.header)
+	local s = scan(step, progress, live.header)
 	local settings = settingsLine() .. SkyMaskPlan.gridLine(s.header)
 	if live.settings ~= settings then
 		return false,
 			`deep check: the world's grid and settings differ from the live mask's: world {settings}live {live.settings}`
 	end
-	local stale = SkyMaskDriver.dirty(live.header, live.sums, s.sums)
+	enter(progress, SkyMaskPlan.Phase.Deep)
+	local stale = SkyMaskDriver.dirty(live.header, live.sums, s.sums, step)
 	local sliced = SkyMaskPlan.finish(slicer)
 	local named: { string } = {}
 	for i = 1, math.min(#stale, NAMED) do
@@ -780,10 +818,11 @@ function SkyMask.check(job: Job?): (boolean, string)
 		table.insert(named, `{index} ({tx}, {tz})`)
 	end
 	local line = string.format(
-		"deep check: %d parts in %.1f s, maxSliceMs %.1f (budget peak %.0f ms), yields %d; %d stale tiles%s%s",
+		"deep check: %d parts in %.1f s, maxSliceMs %.1f in %s (budget peak %.0f ms), yields %d; %d stale tiles%s%s",
 		s.walk.parts,
 		os.clock() - t0,
 		sliced.maxSlice * 1000,
+		sliced.maxPhase,
 		sliced.peakBudget * 1000,
 		sliced.yields,
 		#stale,
