@@ -21,7 +21,7 @@
 -- Build5o.spawn(kind, folder) runs one of them in its own thread so each Studio call stays short, and
 -- Build5o.status(kind) reports it (the job lives in _G.Build5oJobs, which persists between execute_luau calls).
 -- Build5o.swap(kind, built) moves the live model to ServerStorage as a backup and parents the new one where it is
--- expected (the street lobby's path in Kit.Lifts.Floors for the district; for seoul, Workspace). Every kind moves through SwapMover, its limit its own plan's chunk plus Kit.SeoulSwap.overCap
+-- expected (Kit.WorldRoots.District for the district; for seoul, Workspace). Every kind moves through SwapMover, its limit its own plan's chunk plus Kit.SeoulSwap.overCap
 -- (limitOf below): no single write and no stretch between yields carries more, across every tree of the swap.
 -- Build5o.settings() sets Workspace.FallenPartsDestroyHeight from ContextPlan.FALL_Z.
 -- Nothing here runs long without a yield (the user's rule): the constructors yield after every chunk (Kit.chunk's
@@ -37,8 +37,9 @@ local Tree = Modules.Parent
 
 local Build5o = {}
 
--- The live roots. The context's folder is named as its kit folder (README section 20); the district's name is read
--- from the street lobby's path (Kit.Lifts.Floors), where the lifts look for the G lobby.
+-- The live roots. The context's folder is named as its kit folder (README section 20); the district's name is
+-- Kit.WorldRoots.District, whichever arrival Kit.Arrival holds (the street lobby's path lies under Dalbit's own root
+-- or the district's, so it names neither reliably).
 local CONTEXT = "DalbitContext"
 -- the backups' names: <root>_Pre<phase>, as the house's (Building_Pre5c2)
 local BACKUP = "_Pre5o"
@@ -63,10 +64,9 @@ local function kit()
 	return require(script.Parent.Parent.DalbitBuild.Kit)
 end
 
--- The district's root (the street lobby's path starts at it).
+-- The district's root.
 local function districtName(): string
-	local L = kit().Lifts
-	return string.split(L.Floors[L.STREET].lobby, ".")[1]
+	return kit().WorldRoots.District
 end
 
 -- Calls fn on every descendant of root, yielding (task.wait) after each SkyGardenPlan.CHUNK of them, so no Studio call

@@ -71,6 +71,9 @@ Kit.Arrival = Kit.ARRIVAL.Gust
 -- The G elevator hall's model names: Build/GroundHall's root Model under Workspace.Dalbit and the core in it
 -- (Core.floor's, holding the LiftLobby), as Kit.Lifts.Floors.G's lobby path names them under Gust
 Kit.GroundHallNames = table.freeze({ Root = "GroundHall", Core = "CoreG" })
+-- The roots the place's two Workspace folders are named: Dalbit (the Building and the G elevator hall under Gust) and
+-- the ground district (DalbitDistrict, the root Build5o.swap("district", ...) replaces). Neither depends on Kit.Arrival.
+Kit.WorldRoots = table.freeze({ Dalbit = "Dalbit", District = "DalbitDistrict" })
 -- The G elevator hall's plan rect {x0, y0, x1, y1} on Kit.GroundHall, walls included: the core's width (Plan.CORE) and
 -- the lobby's depth with the north core wall behind it (Build/GroundHall's RECT; Kit.Npc.StandFrames' G box)
 Kit.GroundHallRect = table.freeze({ Plan.CORE[1], Plan.CORE[2], Plan.CORE[3], Plan.LOBBY[4] + Plan.CORE_WALL })
@@ -10288,8 +10291,8 @@ if okContext then
 	Kit.Lifts.Floors.G = {
 		z = ContextPlan.GROUND_Z + Kit.Detail.FINISH_T,
 		lobby = if gust
-			then "Dalbit." .. GH.Root .. "." .. GH.Core .. ".LiftLobby"
-			else "DalbitDistrict.Block_DALBIT.CoreG.LiftLobby",
+			then Kit.WorldRoots.Dalbit .. "." .. GH.Root .. "." .. GH.Core .. ".LiftLobby"
+			else Kit.WorldRoots.District .. ".Block_DALBIT.CoreG.LiftLobby",
 		ko = "거리",
 		en = "STREET",
 	}
@@ -13276,7 +13279,7 @@ Kit.Seats = {
 	-- lobbies resolve under, Kit.Lifts.Floors), and the Seoul development (brief 42: its sky bars' stools and lounge
 	-- seats), which only some places build: SeatPrompts looks each root up every Tick, so a root a place lacks gets
 	-- prompts once it appears; DalbitContext (the towers, the air taxis, whose "Seat" parts are plain Parts) has no Seat
-	Roots = { "Dalbit.Building", "DalbitDistrict", "DalbitSeoul" },
+	Roots = { Kit.WorldRoots.Dalbit .. ".Building", Kit.WorldRoots.District, "DalbitSeoul" },
 	Name = "SitPrompt",         -- the prompt's name in its seat, and its CollectionService tag (the clients find the
 	                            -- prompts by it: SeatClient)
 	-- unread: SeatPrompts and SeatClient take this attribute's name from NpcNames.Attr.SitPromptName

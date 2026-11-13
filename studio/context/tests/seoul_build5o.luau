@@ -52,24 +52,18 @@ local seoulBuild = {
 	swap = SeoulBuild.swap,
 }
 -- The real Kit adds the street floor only with its context folder beside it, which this harness hasn't, so a fixture's
--- Kit names the street lobby's path Build5o reads the district's root from.
+-- The district's root name is Kit.WorldRoots.District, never the first segment of the street lobby's path: under
+-- Kit.Arrival = Gust that path starts at Dalbit's own root (the Building and the ground hall), which a district swap
+-- must leave alone.
 -- GARDEN_ROOT stands for the retired garden model a live context may still hold, and GARDEN_KIND for its retired kind.
-local DISTRICT_ROOT, GARDEN_ROOT, CONTEXT_ROOT = "FixtureDistrict", "FixtureGarden", "DalbitContext"
+local DISTRICT_ROOT, GARDEN_ROOT, CONTEXT_ROOT = seoulKit.Kit.WorldRoots.District, "FixtureGarden", "DalbitContext"
+local DALBIT_ROOT = seoulKit.Kit.WorldRoots.Dalbit
 local GARDEN_KIND = "garden"
-local STREET_FLOOR = "G"
-local fixtureKit = setmetatable({
-	Lifts = {
-		STREET = STREET_FLOOR,
-		Floors = {
-			[STREET_FLOOR] = { lobby = `{DISTRICT_ROOT}.Lobby` },
-		},
-	},
-}, { __index = seoulKit.Kit })
 local fixtureBuild = Mock.new("Folder")
 fixtureBuild[KIT] = KIT
 local Build5o = Mock.load(b5oSrc, "Build5o", {
 	BuildRoot = { [KIT] = KIT },
-	[KIT] = fixtureKit,
+	[KIT] = seoulKit.Kit,
 	SkyGardenPlan = SkyGardenPlan,
 	DistrictPlan = DistrictPlan,
 	SeoulNames = SeoulNames,
@@ -227,6 +221,8 @@ local PIECES = REGIONS * (1 + CHUNKS)
 local WRITES_PER_TREE = 2 * PIECES + 1
 
 do
+	check(DISTRICT_ROOT ~= DALBIT_ROOT, "the district's root name is not Dalbit's root name")
+	local live = make(MODEL, DALBIT_ROOT, Mock.workspace)
 	local firstRoot = regions(DISTRICT_LIMIT)
 	local want = signature(firstRoot, DISTRICT_ROOT)
 	local m = metered(function()
@@ -241,7 +237,11 @@ do
 	check(m.maxStretch <= DISTRICT_LIMIT, `district: no stretch over its limit ({m.maxStretch})`)
 	check(
 		firstRoot.Parent == Mock.workspace and signature(firstRoot) == want,
-		"district: the same tree, named from the lobby path"
+		"district: the same tree, named Kit.WorldRoots.District"
+	)
+	check(
+		live.Parent == Mock.workspace and Mock.ServerStorage:FindFirstChild(DALBIT_ROOT .. BACKUP_SUFFIX) == nil,
+		`district: under Arrival {seoulKit.Kit.Arrival} the swap leaves Dalbit's root in Workspace`
 	)
 
 	local districtRoot = regions(DISTRICT_LIMIT)
@@ -255,7 +255,10 @@ do
 		"district: the live root is the backup"
 	)
 	check(not pcall(Build5o.swap, DISTRICT, regions(DISTRICT_LIMIT)), "district: a standing backup is refused")
-	check(districtRoot.Parent == Mock.workspace and districtRoot.Name == DISTRICT_ROOT, "district: and the live root stays")
+	check(
+		districtRoot.Parent == Mock.workspace and districtRoot.Name == DISTRICT_ROOT,
+		"district: and the live root stays"
+	)
 	check(not pcall(Build5o.swap, DISTRICT, second), "district: a root already in the DataModel is refused")
 
 	local flat = Mock.new(FOLDER)
