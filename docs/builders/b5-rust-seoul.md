@@ -38,18 +38,16 @@ file at each step end and before the director stops or compacts. The lifts, sky 
   director's clearance.
 - **Brief 66 turn 3 prep (b5 owns it; the user: "please just start preparing for the building swap"; nothing writes to
   MOONLIGHT until the director releases it):**
-  - **Landing branch `turn3-66`**, worktree `../k-bbq-roblox-b5-turn3`, head 3b1cf3d08: origin/main 063b463f4 +
-    gust-sky-1b-close 6c2212b63, the switch 98084a39a (Kit.Building on the move's frame, Kit.Arrival Gust,
-    Kit.Lifts.Closed { GARDEN }), gust-sky-step3 92140d29e, switchtests 31d2ae6e1 and 8aca3c3e5, b6-66-on cd562adbd
-    (step 4, J facade, jrows, gust-lobby's lights, GLAZING On, Towers pages on the move's frame), gust-sky-liftexit
-    ffde8ae96, b5's kit fix 5536e458d (b5r-66-kitloop: a table.freeze'd table takes no loop mark), gust-sky-final
-    13d5648fd (a short path takes a straight leg in; runtime and gate share NpcPlan.way). All merged clean; folder check
-    from the merge base empty, no project or symlink change.
-  - **Still to stack:** b6's test fix (b6-66-on-fix, from b6's implementer: game_ground.rs's GLAZING On prism test);
-    then rerun the full check.sh, towers --check, which_suites/run_suites, mock_snapshot, numerics, GOLDEN, PROOFS, the
-    gate and the folder check, and send the director the final tip. At f72f7987c: 295 of 296 suites (only the towers
-    check, since fixed by 5536e458d: 0 blocking, 2,768 passed), mock_snapshot Building (the move) and GroundHall (new)
-    differ, numerics PASS, GOLDEN and PROOFS SAME, gate ALL PASS. Logs: scratchpad b5-turn3/.
+  - **Landing branch `turn3-66`**, worktree `../k-bbq-roblox-b5-turn3`, final tip e9f86fb6c (sent to the director):
+    origin/main 063b463f4 + gust-sky-1b-close 6c2212b63, the switch 98084a39a (Kit.Building on the move's frame,
+    Kit.Arrival Gust, Kit.Lifts.Closed { GARDEN }), gust-sky-step3 92140d29e, switchtests 31d2ae6e1 and 8aca3c3e5,
+    b6-66-on cd562adbd (step 4, J facade, jrows, gust-lobby's lights, GLAZING On, Towers pages on the move's frame),
+    gust-sky-liftexit ffde8ae96, b5's kit fix 5536e458d (b5r-66-kitloop: a table.freeze'd table takes no loop mark),
+    gust-sky-final 13d5648fd then its docs commit 97f9c9dad, b6-66-on-fix 6f4c1b668 (GLAZING On tests). All merged clean.
+  - **Verdicts at 93b45dd68** (the last code change): 296 of 296 suites; towers --check blocking 0, 2,768 passed;
+    check.sh PASS; gate ALL PASS; numerics PASS; GOLDEN and PROOFS SAME; mock_snapshot against main Building (the
+    move) and GroundHall (new) differ, the rest same. Folder check from the merge base empty, no project or symlink
+    change. Logs: scratchpad b5-turn3f/ and b5-turn3g/.
   - **Writer's brief:** `docs/detail-notes/66/turn3-writer-brief.md`. Open in it: the director's release line, the
     final tip, the Towers chunk list (from SeoulGraft.plan at the turn), new building.sums and GroundHall reference
     rows written after the turn.
@@ -59,12 +57,11 @@ file at each step end and before the director stops or compacts. The lifts, sky 
     89,135 parts), the Building turned (look66), GroundHall rebuilt at 02ae89abd (415 parts, one LobbySpawn). Backups
     in its ServerStorage: SeoulGraft_look66_Towers, SeoulGraft_look66f_Towers, Building_look66_old,
     Building_look66_identity, GroundHall_look66_old, SpawnLocation_stray_look66.
-  - **Replay bars (the director's):** the gate at the NPC radius, 0 FAIL beyond identity's 21, both negative controls
-    FAIL narrowed; the dining booth (128.5, 58) ok or leg; real NPC parties seated at #51 (40, 220.2) and the dining
-    booth through the host's seating; lift lines ("still in the car", "no lift took party", Greet NoPath) 0 (met at
-    02ae89abd); street guests reaching Kit.Streets.HallRelease (open: W suspects Streets' stream drop with no player
-    within 1,152 studs). The tables replay at 3b1cf3d08 is running (a Sonnet playtest; data in scratchpad
-    b5-look66/tables/). Turn-3 notes for the writer: `docs/detail-notes/66/b5-step3-look-plan.md` section 6.
+  - **Replays passed (TestPlace2, 3b1cf3d08):** gate 330 ok, 3 narrow, 1 leg, 0 FAIL, controls ok; street guests
+    reach HallRelease with a player at G (the earlier misses were Streets' stream drop); lift lines and Greet 0; no
+    Carry failure in 417 s. #51 and the booth accepted on the gate's evidence (the director). Post-move watch items in
+    the writer's brief: Gather NoPath (about (175, 8) on 151), a dancer's NoPath on 150. Turn-3 notes:
+    `docs/detail-notes/66/b5-step3-look-plan.md` section 6.
   - **Test-only branch `b5r-66-look`** (worktree `../k-bbq-roblox-b5r-doors`, c9173f20d) is superseded by turn3-66;
     never landed.
 - **b6's facts fix** is on main at 88ca3990d (hall outlines as grade parts): rebase Stage B onto it and rerun
