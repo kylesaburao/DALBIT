@@ -28,13 +28,26 @@ const PREFIX: &str = "var HALL = ";
 const SUFFIX: char = ';';
 /// The sections cut, in the file's order.
 const SECTIONS: [&str; 13] = [
-    "version", "frame", "K", "FIN", "classes", "plantKinds", "keep", "pieces", "plants", "seats", "lights", "perKey",
+    "version",
+    "frame",
+    "K",
+    "FIN",
+    "classes",
+    "plantKinds",
+    "keep",
+    "pieces",
+    "plants",
+    "seats",
+    "lights",
+    "perKey",
     "totals",
 ];
 /// The sections written one item to a line.
 const LISTS: [&str; 6] = ["classes", "keep", "pieces", "plants", "seats", "lights"];
 /// A class's fields the build reads; its prose (`rule`), drawing order (`sight`) and lean flag are the page's.
-const CLASS_FIELDS: [&str; 9] = ["id", "name", "fin", "group", "layer", "collide", "shadow", "count", "phase"];
+const CLASS_FIELDS: [&str; 9] = [
+    "id", "name", "fin", "group", "layer", "collide", "shadow", "count", "phase",
+];
 /// The file's first section: where it was cut from.
 const SOURCE: &str = "source";
 
@@ -64,7 +77,10 @@ fn cut(text: &str, commit: &str) -> Result<String, Box<dyn Error>> {
     let (Some(line), None) = (lines.next(), lines.next()) else {
         return Err(format!("the artifact has no single `{PREFIX}` line").into());
     };
-    let body = line.trim_end().strip_suffix(SUFFIX).ok_or("the HALL line has no closing `;`")?;
+    let body = line
+        .trim_end()
+        .strip_suffix(SUFFIX)
+        .ok_or("the HALL line has no closing `;`")?;
     let hall: Map<String, Value> = serde_json::from_str(body)?;
     let source = format!(
         "{ARTIFACT} at {commit}: its embedded HALL's {}, each value verbatim, the classes without their prose (gust-hall's \
@@ -74,7 +90,11 @@ fn cut(text: &str, commit: &str) -> Result<String, Box<dyn Error>> {
     let mut out = format!("{{{}:{}", Value::from(SOURCE), Value::from(source));
     for name in SECTIONS {
         let value = hall.get(name).ok_or_else(|| format!("the HALL table has no {name}"))?;
-        let value = if name == "classes" { classes(value)? } else { value.clone() };
+        let value = if name == "classes" {
+            classes(value)?
+        } else {
+            value.clone()
+        };
         write!(out, ",\n{}:", Value::from(name))?;
         match value {
             Value::Array(items) if LISTS.contains(&name) => {

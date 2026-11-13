@@ -12,16 +12,14 @@ use std::path::PathBuf;
 use geom::Vec3;
 use kit::Kit;
 use seoul_core::facts::tower_key::TowerKey;
-use seoul_core::rows::Shape;
 
 use super::{Bounds, DetailClass, DetailPart, HallDetailValues, RANKING, built, detail_parts, details, split};
 use crate::game::hall::classes::RANKING as HALL_RANKING;
+use crate::game::hall::detail::corridor::{ceilings, head_host, junction_local};
 use crate::game::hall::detail::joints::Grid;
 use crate::game::hall::keys::ClassId;
 use crate::game::hall::table::{HallTable, table};
 use crate::game::hall::{Source, parts_and_lights, seats_of};
-use crate::game::junction::frame as junction_frame;
-use crate::game::junction::keys::ClassId as JClass;
 use crate::game::junction::table as junction_table;
 use crate::game::layers::{self, DetailLayer};
 use crate::game::park::solids::Local;
@@ -160,20 +158,7 @@ fn each_class_makes_its_count() {
 
 /// The facade table's built rows as parts, J's frame (a round one as its square prism).
 fn junction_rows() -> Vec<Local> {
-    junction_table::table()
-        .unwrap()
-        .built()
-        .map(|p| {
-            let [along, up, across] = junction_frame::axes(p).map(|a| Vec3::new(a[0], a[1], a[2]));
-            let [x, y, z] = p.centre;
-            Local {
-                shape: Shape::Box,
-                centre: Vec3::new(x, y, z),
-                axes: [along, up, across],
-                size: p.size,
-            }
-        })
-        .collect()
+    junction_table::table().unwrap().built().map(junction_local).collect()
 }
 
 /// Catches a detail standing off what it fixes to, or in another row: every part meets its first host (touching or
@@ -246,45 +231,43 @@ fn every_detail_meets_its_host_and_clears_every_other_row() {
     }
 }
 
-/// Catches a rod head plate hung in the air or cut into the ceiling: each head plate's top meets the underside of a
-/// ceiling member of the facade (a rafter, trimmer or beam) or a cross beam of the hall, under it, or lies at the
-/// junction's top, the roof slab's underside (a study row, not in either table); and it enters none of those members.
+/// Catches a rod head plate hung in the air, cut into the ceiling or overhanging what it is fixed under: each head
+/// plate's top meets the underside of a facade rafter, trimmer or beam or a hall cross beam its rod's top meets and lies
+/// within that underside, the coplanar set inside its edges; or, where the rod reaches the junction's top (the roof slab,
+/// the study's row), lies there centred on its rod.
 #[test]
-fn every_rod_head_meets_what_its_rod_hangs_from() {
+fn every_rod_head_lies_within_what_its_rod_hangs_from() {
     let t = t();
-    let tol = coplanar().tol;
-    let jt = junction_table::table().unwrap();
-    let mut ceilings: Vec<Bounds> = jt
-        .built()
-        .filter(|p| matches!(p.class, JClass::Rafter | JClass::Trimmer | JClass::Beam))
-        .map(|p| {
-            let turned = (p.yaw / 90.0).round() as i64 % 2 != 0;
-            let [sx, sy, sz] = p.size;
-            let (sx, sz) = if turned { (sz, sx) } else { (sx, sz) };
-            let [cx, cy, cz] = p.centre;
-            Bounds {
-                lo: [cx - sx / 2.0, cy - sy / 2.0, cz - sz / 2.0],
-                hi: [cx + sx / 2.0, cy + sy / 2.0, cz + sz / 2.0],
-            }
-        })
-        .collect();
-    ceilings.extend(
-        built(t)
-            .iter()
-            .filter(|(r, _)| t.pieces[*r].class == ClassId::CrossBeam)
-            .map(|(_, l)| Bounds::of(l)),
-    );
+    let (tol, set) = (coplanar().tol, coplanar().set);
+    let v = values();
+    let ctx = super::Ctx {
+        t,
+        v: &v,
+        coplanar: coplanar(),
+        built: built(t),
+    };
+    let ceilings = ceilings(&ctx).unwrap();
     let roof = t.k(JT).unwrap();
+    let rods: Vec<Bounds> = ctx.of(ClassId::Rod).map(|(_, l)| Bounds::of(l)).collect();
     let heads: Vec<DetailPart> = all().into_iter().filter(|p| p.class == DetailClass::RodHead).collect();
-    assert!(!heads.is_empty());
-    for p in heads {
+    assert_eq!(heads.len(), rods.len());
+    let mut fitted = 0;
+    for (p, r) in heads.iter().zip(&rods) {
         let b = Bounds::of(&p.local);
-        let under = ceilings
-            .iter()
-            .any(|c| (c.lo[UP] - b.hi[UP]).abs() <= tol && c.overlaps_plan(&b, tol));
-        assert!(under || (b.hi[UP] - roof).abs() <= tol, "{b:?}");
+        assert!((b.hi[UP] - r.hi[UP]).abs() <= tol, "{b:?}");
         assert!(ceilings.iter().all(|c| !c.overlaps(&b, tol)), "{b:?}");
+        match head_host(&ceilings, r, tol) {
+            Some(c) => {
+                let within = [0, 2]
+                    .iter()
+                    .all(|&i| b.lo[i] >= c.lo[i] + set - tol && b.hi[i] <= c.hi[i] - set + tol);
+                assert!(within, "{b:?} past its host {c:?}");
+                fitted += 1;
+            }
+            None => assert!((b.hi[UP] - roof).abs() <= tol, "{b:?} under nothing"),
+        }
     }
+    assert!(fitted > 0);
 }
 
 /// Catches a detail face that shares a plane with another finish once placed, or a part the limits refuse: the hall's

@@ -101,7 +101,13 @@ pub fn sub_f(sub: Option<Sub>) -> u32 {
 /// The element of the key `key` on `tower` (module doc).
 pub fn element_of_key(tower: TowerKey, key: HallKey) -> Result<ElementId> {
     match key {
-        HallKey::Hall { group, sub } => Ok(ElementId::new(tower, ELEMENT_KIND, group_b(group), sub_f(sub), ELEMENT_T)),
+        HallKey::Hall { group, sub } => Ok(ElementId::new(
+            tower,
+            ELEMENT_KIND,
+            group_b(group),
+            sub_f(sub),
+            ELEMENT_T,
+        )),
         HallKey::Facade(k) => junction::element_of_key(tower, k),
     }
 }
@@ -207,11 +213,20 @@ pub fn seat_parts(t: &HallTable, place: &Placement, tower: TowerKey, seat_t: f64
 }
 
 /// The built planting kinds' parts, each tagged `tag`.
-pub fn plant_parts(t: &HallTable, place: &Placement, tower: TowerKey, tag: PieceTag, tol: f64) -> Result<Vec<HallPart>> {
+pub fn plant_parts(
+    t: &HallTable,
+    place: &Placement,
+    tower: TowerKey,
+    tag: PieceTag,
+    tol: f64,
+) -> Result<Vec<HallPart>> {
     let mut out: Vec<HallPart> = Vec::new();
     for p in planting::planting(t, tag, tol)? {
         keep::clear(&p.local, Reader::Planting, &t.keep, tol)?;
-        let k = out.iter().filter(|q| matches!(q.source, Source::Plant(r, _) if r == p.row)).count();
+        let k = out
+            .iter()
+            .filter(|q| matches!(q.source, Source::Plant(r, _) if r == p.row))
+            .count();
         out.push(HallPart {
             element: element_of_key(tower, t.plants[p.row].key)?,
             local: p.local,
