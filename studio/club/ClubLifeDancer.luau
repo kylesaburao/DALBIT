@@ -316,9 +316,9 @@ local function goSit(S: S, npc: State.Npc): boolean
 end
 
 -- sit for duration, or until the club event starts; a bench seat is left the way it was taken: once no one sits on the
--- way (Kit.Npc.RegroupWait past the longest slide the bench holds at most, NpcWalk.benchWait, as LifeWalk.standUp
--- waits), along the bench to its open end; then it steps off the seat onto the floor, so the next path starts there
--- (NpcWalk.stepOff)
+-- way (at most Kit.Npc.RegroupWait past the slides out of every seat on its way nearer the open end, each a sitter's
+-- who goes first: NpcWalk.queueWait, as LifeWalk.standUp waits), along the bench to its open end; then it steps off
+-- the seat onto the floor, so the next path starts there (NpcWalk.stepOff)
 local function sit(S: S, npc: State.Npc, duration: number)
 	local stop = os.clock() + duration
 	while os.clock() < stop and npc.humanoid.SeatPart ~= nil and not S.eventOn and staying(S, npc) do
@@ -330,7 +330,12 @@ local function sit(S: S, npc: State.Npc, duration: number)
 		then SeatGroups.bench(seat, S.cfg, NpcWalk.approaches, Kit.Npc.PartyMax)
 		else nil
 	if bench ~= nil then
-		local clearBy = os.clock() + NpcWalk.benchWait(bench.seats, Kit.Npc.RegroupWait, C.SlideTime)
+		-- a sitter on the way's seat i (from its open end) slides out past i - 1 seats
+		local passes = {}
+		for i = 1, #bench.path - 1 do
+			passes[i] = i - 1
+		end
+		local clearBy = os.clock() + NpcWalk.queueWait(Kit.Npc.RegroupWait, C.SlideTime, passes)
 		while not SeatGroups.clear(bench, npc.humanoid) and os.clock() < clearBy do
 			task.wait(C.Tick)
 		end
