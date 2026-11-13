@@ -20,7 +20,7 @@
 -- (MixLinePress). The gamepad's focus goes to the state's default control (MixLinePanel.focus) when the flow says. It
 -- redraws when an attribute changes (coalesced to once a frame) and at the model's next clock second; nothing runs per
 -- frame. The screen's size and whether it is touch are read through HudViewport (Studio's phone override), its GUI
--- confined to it. Every connection and instance is the script's scope's.
+-- confined to it; the disc re-places when the camera or its ViewportSize changes (HudViewport.watchCamera). Every connection and instance is the script's scope's.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.DjLine. Mirror of studio/player/client/DjLine.client.luau in
 -- the project folder.
 local ContextActionService = game:GetService("ContextActionService")
@@ -447,6 +447,14 @@ scope:add(gui:GetPropertyChangedSignal(ABSOLUTE_SIZE):Connect(function()
 end))
 for _, connection in
 	HudViewport.watch(function()
+		placeDisc()
+		schedule()
+	end)
+do
+	scope:add(connection)
+end
+for _, connection in
+	HudViewport.watchCamera(function()
 		placeDisc()
 		schedule()
 	end)

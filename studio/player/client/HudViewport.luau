@@ -20,6 +20,10 @@
 --   HudViewport.watchTopbar(callback) -> RBXScriptConnection   callback() when the topbar band changes; the caller keeps it
 --   HudViewport.watch(callback) -> { RBXScriptConnection }   callback() when the override changes (empty outside
 --                                            Studio); the caller keeps the connections for its lifetime
+--   HudViewport.watchCamera(callback) -> { RBXScriptConnection }   callback() when workspace.CurrentCamera changes and when the
+--                                            current camera's ViewportSize changes (the camera's own connection is swapped
+--                                            with the camera and ends with it); the caller keeps the returned connection
+--                                            for its lifetime. For a HUD that scales from HudViewport.height
 --   HudViewport.confine(gui)                  in Studio, from the first time the override is set, every GuiObject child of
 --                                            `gui` (and each one added) sits in one Frame (ROOT_NAME) at the GUI's top
 --                                            left, the size of HudViewport.area(gui) (under a UIScale on the GUI,
@@ -56,6 +60,7 @@ local ABSOLUTE_SIZE = "AbsoluteSize"
 local GUI_OBJECT = "GuiObject"
 local UI_SCALE, SCALE = "UIScale", "Scale" -- a GUI-wide UIScale and the property confine() follows
 local IS_STUDIO = RunService:IsStudio()
+local CURRENT_CAMERA, VIEWPORT_SIZE = "CurrentCamera", "ViewportSize" -- watchCamera's properties
 local TOPBAR_PROPERTY = "TopbarInset" -- GuiService's: the topbar's box in screen px
 
 local HudViewport = {}
@@ -135,6 +140,24 @@ function HudViewport.watch(callback: () -> ()): { RBXScriptConnection }
 		return {}
 	end
 	return { Players.LocalPlayer:GetAttributeChangedSignal(ATTRIBUTE):Connect(callback) }
+end
+
+function HudViewport.watchCamera(callback: () -> ()): { RBXScriptConnection }
+	local sizeWatch: RBXScriptConnection? = nil -- the current camera's, replaced with the camera
+	local function follow()
+		if sizeWatch ~= nil then
+			sizeWatch:Disconnect()
+			sizeWatch = nil
+		end
+		local camera = workspace.CurrentCamera
+		if camera ~= nil then
+			sizeWatch = camera:GetPropertyChangedSignal(VIEWPORT_SIZE):Connect(callback)
+		end
+		callback()
+	end
+	local connection = workspace:GetPropertyChangedSignal(CURRENT_CAMERA):Connect(follow)
+	follow()
+	return { connection }
 end
 
 -- a connection's end, when there is one

@@ -8,7 +8,7 @@
 -- Thin wiring: the state it draws, chooses verbs from and hands MixWave is the DJ's merged state, MixEngine.state of the
 -- venue's chain (names.audio), with MixEngine.flags; it reads them again on each MixEngine.changed of that chain and repaints
 -- at once, so a press shows the moment it is made (brief 61 item 193). It re-lays the panel out when the screen size or the
--- input kind (inputKind) changes (both through HudViewport), draws the state at MixConfig.Wave.StateHz while the panel is
+-- input kind (inputKind) changes (both through HudViewport; the DECKS disc also follows the camera, HudViewport.watchCamera), draws the state at MixConfig.Wave.StateHz while the panel is
 -- open, shows the rating word MixNames.Remote.Rated brings for MixConfig.Rating.ShowSeconds, and sends the DJ's requests
 -- through MixNames.Remote.Request: every deck verb through MixEngine.press (applied at once, sent stamped) and the continuous
 -- values through MixEngine.set and stamp; LEAVE and INVITE B2B as they are. The panel is one of the edge panels (MixPanelEdge over EdgeSlot.panel, one open
@@ -854,6 +854,14 @@ end)
 scope:add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout))
 for _, connection in
 	HudViewport.watch(function()
+		placeDisc()
+		relayout()
+	end)
+do
+	scope:add(connection)
+end
+for _, connection in
+	HudViewport.watchCamera(function()
 		placeDisc()
 		relayout()
 	end)
