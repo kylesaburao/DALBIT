@@ -356,9 +356,9 @@ local MixConfig: MixConfig = {
 		FilterTypes = table.freeze({ Lowpass = "Lowpass12dB", Highpass = "Highpass12dB" }), -- proposal: a 12 dB slope
 		EqMid = table.freeze({ Min = 400, Max = 4000 }), -- proposal: the mid band between the low and high shelves
 		HeadphoneLevel = 1, -- the HEADPHONE LEVEL knob's top, where it starts when the DJ turns PHONES on
-		-- PHONES at the knob's top is the deck's hall path level (brief 61 item 194.2: the cue and the hall copy add at the
-		-- device, so a hotter cue takes a HEADPHONE mix over full scale)
-		PhonesShare = 1,
+		-- at the knob's top the DJ hears half cue and half hall copy (the user, brief 61 item 194.2: "Headphones at most
+		-- half"); the hall copy ducks by the same share (DeckMath.hallDuck), so cue plus hall never pass the hall alone
+		PhonesShare = 0.5,
 	}),
 	Lights = table.freeze({
 		GateRadius = 120, -- studs from DJ_FRONT
