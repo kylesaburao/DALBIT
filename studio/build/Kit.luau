@@ -48,6 +48,35 @@ Kit.Site = table.freeze({
 	yaw = 0,
 	y0 = Kit.Y0,
 })
+-- The G elevator hall's frame in GUST's ground hall (brief 66; docs/builders/gust-sky.md "The G elevator hall in
+-- GUST's ground hall"): the lobby's middle (Plan.LOBBY's, plate 68, 134) on GUST's axis, turned square to the tower so
+-- the core door faces the ground hall's lobby mouth, and plate z = 0 on the house's finished floor, a floor finish over
+-- the street (ContextPlan.GROUND_Z plus Kit.Detail.FINISH_T; plain numbers, as Kit reads ContextPlan only where a
+-- DataModel holds it). Build/GroundHall builds the hall in construction space and sets it on this frame.
+Kit.GroundHall = table.freeze({
+	plateX = 68,
+	plateY = 134,
+	siteX = 1460.116,
+	siteY = 231.491,
+	yaw = -60.928,
+	y0 = -1999.8,
+})
+-- Where the street floor's lift hall (G) stands, the one switch: Site, the G lobby hall in the old megatall's district
+-- block (Shophouse.hall), on Kit.Site, with the player spawn in the 151 lobby; Gust, the G elevator hall in GUST's
+-- ground hall (Build/GroundHall), on Kit.GroundHall, with the player spawn in it. The test-place look and the move's
+-- turn set Gust, with Kit.Building on the move's frame.
+Kit.ARRIVAL = table.freeze({ Site = "Site", Gust = "Gust" })
+Kit.Arrival = Kit.ARRIVAL.Site
+-- The G elevator hall's model names: Build/GroundHall's root Model under Workspace.Dalbit and the core in it
+-- (Core.floor's, holding the LiftLobby), as Kit.Lifts.Floors.G's lobby path names them under Gust
+Kit.GroundHallNames = table.freeze({ Root = "GroundHall", Core = "CoreG" })
+-- The frames a lift floor stands on, by name (Kit.Lifts.Floors' frame; studio/build/FloorLanding.luau reads them)
+Kit.FRAME = table.freeze({ Building = "Building", GroundHall = "GroundHall", Site = "Site" })
+Kit.Frames = table.freeze({
+	[Kit.FRAME.Building] = Kit.Building,
+	[Kit.FRAME.GroundHall] = Kit.GroundHall,
+	[Kit.FRAME.Site] = Kit.Site,
+})
 
 -- Vertical-slice bay (plan coordinates). West edge: the east water channel's east
 -- face. North edge of the interior strip: the cruciform column's south tip. The
@@ -10161,11 +10190,20 @@ if okContext then
 	-- the street's slab, no floor finish on it: the top the stadium's floor and its entry plaza stand at (SeoulPlan's
 	-- Root.z), for ExtraTeleports' Hanmadang stops
 	Kit.Lifts.StreetLevel = ContextPlan.GROUND_Z
-	-- the street lobby at the ground: the G lift lobby in Dalbit's G hall (Shophouse.hall builds it with Core.floor
-	-- into the district's Block_DALBIT; the path resolves under Workspace), its tiles' top a floor finish above the
-	-- street's slab, as the other floors' z are their finished floors
-	Kit.Lifts.Floors.G = { z = ContextPlan.GROUND_Z + Kit.Detail.FINISH_T,
-		lobby = "DalbitDistrict.Block_DALBIT.CoreG.LiftLobby", ko = "거리", en = "STREET" }
+	-- the street lobby at the ground, its tiles' top a floor finish above the street's slab, as the other floors' z are
+	-- their finished floors: by Kit.Arrival, the G lift lobby in Dalbit's G hall (Site: Shophouse.hall builds it with
+	-- Core.floor into the district's Block_DALBIT) or in the G elevator hall in GUST's ground hall (Gust:
+	-- Build/GroundHall's, under Workspace.Dalbit); either path resolves under Workspace
+	local gust = Kit.Arrival == Kit.ARRIVAL.Gust
+	local GH = Kit.GroundHallNames
+	Kit.Lifts.Floors.G = {
+		z = ContextPlan.GROUND_Z + Kit.Detail.FINISH_T,
+		lobby = if gust
+			then "Dalbit." .. GH.Root .. "." .. GH.Core .. ".LiftLobby"
+			else "DalbitDistrict.Block_DALBIT.CoreG.LiftLobby",
+		ko = "거리",
+		en = "STREET",
+	}
 	-- the Sky Garden on JunctionAbove's deck: the sky junction repeats OWN.junction_gap above Dalbit's deck top
 	-- (Context.ownTower), its deck as thick as Dalbit's (Z_DECK_TOP - Z_SOFFIT), and its finished floor a floor finish
 	-- on the deck (SkyGardenPlan.Z). The 181 lift lobby: SkyGarden.build's Core181 (Core.floor) inside the SkyGarden
@@ -10176,24 +10214,33 @@ end
 -- the Building's floors, whose places are in the building frame's plate terms (Kit.Building); every other floor (the
 -- street's, the Sky Garden's) stands on the site, in Kit.world's terms
 Kit.Lifts.BuildingFloors = table.freeze({ [Kit.Lifts.LOWER] = true, [Kit.Lifts.MAIN] = true })
--- each floor's counter number: its key as a number, the street's GroundN
+-- each floor's counter number: its key as a number, the street's GroundN; and its landing
+-- (studio/build/FloorLanding.luau): frame, the Kit.FRAME name of the frame it stands on, and level, its finished floor's
+-- plate z on that frame. The Building's floors (BuildingFloors) stand on Kit.Building at their plan z; G on
+-- Kit.GroundHall under Kit.ARRIVAL.Gust, its finished floor that frame's plate z = 0 (its y0), else on the site at its
+-- z; every other floor on the site at its z
 for key, f in Kit.Lifts.Floors do
 	f.n = tonumber(key) or Kit.Lifts.GroundN
+	if Kit.Lifts.BuildingFloors[key] == true then
+		f.frame, f.level = Kit.FRAME.Building, f.z
+	elseif key == Kit.Lifts.STREET and Kit.Arrival == Kit.ARRIVAL.Gust then
+		f.frame, f.level = Kit.FRAME.GroundHall, 0
+	else
+		f.frame, f.level = Kit.FRAME.Site, f.z
+	end
 end
 -- The staff teleport's landing (the sky panel's TELEPORT chips and /tp; ServerScriptService.DalbitSky.Sky): one plan
 -- point for every floor, as the lobbies stack over one another (Lifts.start serves every floor through the same
 -- doors). The west bank's door line is the lobby's west face (Lifts.doors); the spot stands FrontStep into the lobby
 -- from it, where the NPC parties' first row stands (Lifts.front), at the lobby's middle along its length, in front of
--- the bank's middle door, and faces into the lobby, away from the doors. Each floor's teleport is that point on its
--- level (world space); the server stands the character's root on it by its Humanoid's HipHeight and half the root.
+-- the bank's middle door, and faces into the lobby, away from the doors. Each floor's landing is that point on its
+-- level through its frame, facing toward turned by it (FloorLanding.teleport); the server stands the character's root
+-- on it by its Humanoid's HipHeight and half the root.
 Kit.Lifts.Teleport = {
 	x = Plan.LOBBY[1] + Kit.Lifts.FrontStep,
 	y = (Plan.LOBBY[2] + Plan.LOBBY[4]) / 2,
 	toward = 1, -- along plan x: into the lobby from its west face
 }
-for _, f in Kit.Lifts.Floors do
-	f.teleport = Kit.world(Kit.Lifts.Teleport.x, Kit.Lifts.Teleport.y, f.z)
-end
 -- The TELEPORT section's groups (brief 42 answers 49 and 61), in the panel's order, each its id (what a target names)
 -- and its sub-heading, in capitals as the panel's labels: Moonlight's floors (Kit.Lifts.Floors), then the Seoul towers'
 -- lobby and sky-deck floors, then the stadium at street level (Hanmadang), then the stadium's levels below it (its stage
