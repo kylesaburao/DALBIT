@@ -134,6 +134,7 @@ subagent), as one design artifact for the user, then b6 builds it in seoul-facad
 on separable classes). The court (answer 6, "Garden court, later") becomes this park now. The ring's doorways (answer 7)
 stay as designed.
 22. **Swap first** (the user, 2026-11-12, later): "Please just focus on the moonlight swap, and make the facade and park
-    corrections later". Turn 3 ships without the J facade (answer 20, accepted, built later) and without the interior
-    hall and park (answer 21, later): it carries gust-sky's building on the move's frame and the G arrival, b6's step 4
-    and the Sky Garden stop closed. The facade build and the hall and park design follow the move.
+    corrections later". Then, clarifying: "b7 gust facade is accepted. pause the interior hall for now". So turn 3 keeps b7's accepted J
+    facade (answers 18 and 20) with gust-sky's building on the move's frame, the G arrival, b6's step 4 and the Sky Garden
+    stop closed; the interior hall and park (answer 21) are paused, and the "facade corrections" (MOONLIGHT's own walls
+    made into a room, answer 21's second pass) come later. The move no longer waits for the hall.
