@@ -26,15 +26,8 @@
 --   Clouds: ContextPlan.CLOUDS's look (the texture Kit.Detail.HAZE_TEXTURE, Colors as Color3 by key), and
 --     Carriers: each bank's world CFrame (its look vector along Kit.Atmosphere.Wind, the puffs' drift), Size and
 --     Rate.
---   Rain: Kit.Atmosphere.Rain (Drop's texture Kit.Detail.HAZE_TEXTURE), and Carriers derived from Plan, each with
---     its kind (Drop, Streak or Portal), world CFrame (its look vector the way its particles fly), Size and Rate at
---     full rain; a Portal carrier also its Speed and Lifetime. Drop: runs of Rain.Drop.run outside the main floor's
---     glass (the plate's edge Plan.GLASS_IN in, less the portal's span) and the lower floor's tinted runs
---     (Plan.TINTED_GLASS). Streak: strips round the plate's edge on Plan.Z_DECK_TOP, from Rain.Streak.out outside it
---     in to an inset on the sides the wind blows toward the plate, leaning Rain.Streak.lean toward the wind, so no
---     streak falls over the plate above Plan.Z_DECK_BOT (asserted). Portal: a strip outside each open end of the
---     portal under the soffit, slanting in so it lands Rain.Portal.reach in, its life the fall from Plan.Z_SOFFIT to
---     Plan.Z_MAIN, so each ends on the floor or within the main slab (asserted).
+--   Rain: Kit.Atmosphere.Rain (Drop's texture Kit.Detail.HAZE_TEXTURE), the level's fades and the clients' rain looks;
+--     where the rain falls is each client's own (ReplicatedStorage.DalbitSky.StreetRain, over the sky mask).
 --   DayNight: Kit.Atmosphere.DayNight (the outdoor lights on the day) with `off` as Off, its Material by name, its
 --     Color and its Reflectance; the street's hour is checked to be no earlier than City's full_by key, so the city wakes down to the
 --     street.
@@ -158,8 +151,8 @@
 -- a zone of a venue with its own event). The other staff requests and the chat commands (SkyCommands) are as above.
 -- Nothing the client sends is trusted. Setting Cue or RainCue in Studio's server view does the same for tests.
 -- Destroying this script removes SkySync (its RemoteEvent with it), the commands and the players' Staff.attribute.
--- The checks and derived values are ServerScriptService.DalbitSky.SkyValues', the carriers SkyCarriers', the staff
--- check and the teleport SkyStaff's, the Seoul teleports SkyTeleports', and every name SkyNames'.
+-- The checks and derived values are ServerScriptService.DalbitSky.SkyValues', the cloud carriers SkyCarriers', the
+-- staff check and the teleport SkyStaff's, the Seoul teleports SkyTeleports', and every name SkyNames'.
 -- Script at ServerScriptService.DalbitSky.Sky. Mirror of studio/sky/Sky.server.luau in the project folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -223,7 +216,6 @@ local keyAt, period, dusk, dawn = cycle.keyAt, cycle.period, cycle.dusk, cycle.d
 local clouds = SkyValues.clouds(Kit, CP)
 clouds.Carriers = SkyCarriers.clouds(Kit, Plan, CP)
 local rain = SkyValues.rain(Kit)
-rain.Carriers = SkyCarriers.rain(Kit, Plan)
 
 -- ---------------------------------------------------------------- SkySync
 local old = ReplicatedStorage:FindFirstChild(N.Inst.SkySync)

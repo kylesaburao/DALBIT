@@ -13,7 +13,7 @@
 --     values (StadiumCones.Values; nil: no drawn cones, the heads' built beams as they are), deps.bodies the NPC body
 --     folders' names, which no cone or laser ray stops on (with every character: BeamCast.characters), deps.warn Roblox's warn
 --     (each reason warned once). With cones, StadiumCones.new makes their folder now; each head bound gets its cone
---     (StadiumCones.bind) and a head dropped loses it. deps.plan and deps.dryZone give the lasers' stops
+--     (StadiumCones.bind) and a head dropped loses it. deps.plan and deps.bowlRoof give the lasers' stops
 --     (StadiumLaserStops.new, its extra folder the cones'), and deps.place the venue's frame (VenueFrame.Place: the
 --     site's at its plan's Root.z, RigStadium's; nil with no plan) their plan's terms (LaserFan.new, EngineLaserPass.new).
 --     deps.headCap (nil: none) the ring heads' cap's values (StadiumHeadCap); a manifest with no ring heads warns once and runs
@@ -103,7 +103,7 @@ export type Deps = {
 	headCap: StadiumHeadCap.Values?,
 	plan: Plan?,
 	place: VenueFrame.Place?,
-	dryZone: StadiumLaserStops.DryZone?,
+	bowlRoof: StadiumLaserStops.BowlRoof?,
 	bodies: { string },
 	warn: (message: string) -> (),
 }
@@ -175,7 +175,7 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 		root = root,
 		folder = if cones ~= nil then cones.folder else nil,
 		plan = deps.plan,
-		dryZone = deps.dryZone,
+		bowlRoof = deps.bowlRoof,
 		bodies = deps.bodies,
 		warn = warnOnce,
 	})

@@ -975,7 +975,7 @@ local function checkHeadCap()
 		headCap = capValues,
 		plan = K.SeoulShowPlan,
 		place = K.place,
-		dryZone = K.DryZone,
+		bowlRoof = K.BowlRoof,
 		bodies = { K.CROWD_ROOT },
 		warn = K.record,
 	})

@@ -2,27 +2,27 @@
 -- The Hanmadang stadium's bowl as an interior zone (brief 65 answer 2: "Yes, a stadium zone";
 -- Kit.Atmosphere.Interiors.Shapes.Bowl), for SkyCycle through DryZoneLive. Pure Luau, no Roblox API: the offline tests
 -- (studio/sky/tests/bowlzone.luau) drive it. The bowl is read from the clients' Seoul plan (SeoulShowPlan), with no
--- geometry of its own: under the roof (the roof's dry zone's polygons, DryZone), from the dry zone's ZMin up to its
--- ZTop (the roof shell's highest point, so a camera anywhere under the shell is in) and inside the drum's glazing (the
--- production's Stands band's outer radius about the floor's centre, which leaves out the plaza under the roof's
--- overhang and the towers' lobbies past the joints).
+-- geometry of its own: under the roof (the roof's polygons, which this module reads through BowlRoof, its own), from
+-- the roof's ZMin up to its ZTop (the roof shell's highest point, so a camera anywhere under the shell is in) and
+-- inside the drum's glazing (the production's Stands band's outer radius about the floor's centre, which leaves out the
+-- plaza under the roof's overhang and the towers' lobbies past the joints).
 -- The plan's fields it reads, as SeoulShowPlan types them (the anchors' names are Kit.LaserRigNames.Anchor's, the
--- rig data's, read by field as RigRows reads them): Production.Anchors.FloorCentre's x and y and
--- Production.Anchors.Stands.OuterR, and the roof's dry zone's ZTop (at DryZone.Keys' path).
---   BowlZone.fromPlan(plan, roof) -> (Zone?, string?)
---                                 -- the bowl from the plan and its roof's dry zone (DryZone.fromPlan's): nil and no
---                                 -- reason with no roof zone; nil and why when the plan's fields are missing or out of
---                                 -- range (a top not over ZMin, a radius not over 0)
+-- rig data's, read by field as RigRows reads them): the roof at BowlRoof.Keys' path (BowlRoof.fromPlan's fields and
+-- its ZTop), Production.Anchors.FloorCentre's x and y and Production.Anchors.Stands.OuterR.
+--   BowlZone.fromPlan(plan) -> (Zone?, string?)
+--                                 -- the bowl from the plan: nil and no reason when the plan has no roof; nil and why
+--                                 -- when the roof is malformed (BowlRoof.fromPlan's reason) or the plan's fields are
+--                                 -- missing or out of range (a top not over ZMin, a radius not over 0)
 --   BowlZone.inside(zone, x, y, z) -> boolean
 --                                 -- whether world (x, y, z) is in the bowl (its edges included); never with no zone
 -- ModuleScript at ReplicatedStorage.DalbitSky.BowlZone. Mirror of studio/sky/client/BowlZone.luau in the project
 -- folder.
-local DryZone = require("./DryZone")
+local BowlRoof = require("./BowlRoof")
 
 local BowlZone = {}
 
--- a bowl: the roof's dry zone, the height it reaches up to (plan studs above the street), and the drum's circle
-export type Zone = { roof: DryZone.Zone, top: number, cx: number, cy: number, radius: number }
+-- a bowl: the roof, the height it reaches up to (plan studs above the street), and the drum's circle
+export type Zone = { roof: BowlRoof.Zone, top: number, cx: number, cy: number, radius: number }
 
 local function finite(v: any): boolean
 	return type(v) == "number" and v == v and v > -math.huge and v < math.huge
@@ -33,16 +33,17 @@ local function tableOf(t: any): any
 	return if type(t) == "table" then t else nil
 end
 
-function BowlZone.fromPlan(plan: any, roof: DryZone.Zone?): (Zone?, string?)
+function BowlZone.fromPlan(plan: any): (Zone?, string?)
+	local roof, why = BowlRoof.fromPlan(plan)
 	if roof == nil then
-		return nil, nil
+		return nil, why
 	end
 	local p = tableOf(plan)
-	local section = tableOf(if p ~= nil then p[DryZone.Keys.Section] else nil)
-	local dry = tableOf(if section ~= nil then section[DryZone.Keys.Zone] else nil)
-	local top = if dry ~= nil then dry.ZTop else nil
+	local section = tableOf(if p ~= nil then p[BowlRoof.Keys.Section] else nil)
+	local data = tableOf(if section ~= nil then section[BowlRoof.Keys.Zone] else nil)
+	local top = if data ~= nil then data.ZTop else nil
 	if not finite(top) or top <= roof.zMin then
-		return nil, `{DryZone.Keys.Section}.{DryZone.Keys.Zone}.ZTop needs a number over its ZMin`
+		return nil, `{BowlRoof.Keys.Section}.{BowlRoof.Keys.Zone}.ZTop needs a number over its ZMin`
 	end
 	local production = tableOf(if p ~= nil then p.Production else nil)
 	local anchors = tableOf(if production ~= nil then production.Anchors else nil)
@@ -64,7 +65,7 @@ function BowlZone.inside(zone: Zone?, x: number, y: number, z: number): boolean
 		return false
 	end
 	local roof = zone.roof
-	local px, py, pz = DryZone.toPlan(roof.ground, x, y, z)
+	local px, py, pz = BowlRoof.toPlan(roof.ground, x, y, z)
 	if pz < roof.zMin or pz > zone.top then
 		return false
 	end
@@ -73,7 +74,7 @@ function BowlZone.inside(zone: Zone?, x: number, y: number, z: number): boolean
 		return false
 	end
 	for _, pts in roof.polygons do
-		if DryZone.inside(pts, px, py) then
+		if BowlRoof.inside(pts, px, py) then
 			return true
 		end
 	end

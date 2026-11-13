@@ -6,18 +6,20 @@
 -- as the server's ProfileAreas test does; a box with none is a world box. A box missing its Order, Min or Max, or with
 -- only part of a frame, is left out with a warning. Boxes on equal frames share one frame table, so a point is taken
 -- into each frame once. The boxes are read once, on the first call that finds them; until the server has published
--- them every point is unplaced. Under the Seoul stadium's roof is the rain's own rule (the sky's DryZoneLive, brief 42
--- answer 129): no box, since the areas there also hold the site's open air.
+-- them every point is unplaced. Cover is the rain's own rule (the sky mask, ReplicatedStorage.DalbitSky.SkyMaskLive,
+-- brief 66 answer 21.5), so sound and rain agree: no box, since an area can hold open air and roofed ground alike (the
+-- stadium's site).
 --   WeatherPlace.new(soundSync) -> Place
 --   place.areaAt(p) -> (area, ready)  the area's name (WeatherSoundNames.Area) or nil outside every box, and whether
 --                                     the boxes were there to ask (false: not published yet, the area is nil)
---   place.roofedAt(p) -> boolean      whether p is under the stadium's roof, where the rain doesn't fall
+--   place.roofedAt(p) -> boolean      whether something solid stands over p, so no rain falls on it (the sky mask's
+--                                     live.covered; false while the mask isn't read, or with none in the place)
 -- ModuleScript at ReplicatedStorage.DalbitSound.WeatherPlace. Mirror of studio/sound/client/WeatherPlace.luau in the
 -- project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local DryZoneLive = require("../DalbitSky/DryZoneLive")
 local FrameAttributes = require("../DalbitShared/FrameAttributes")
+local SkyMaskLive = require("../DalbitSky/SkyMaskLive")
 local N = require("./WeatherSoundNames")
 
 -- the profile's place helper's type from its static path; the runtime require below waits for it by name
@@ -102,9 +104,9 @@ function WeatherPlace.new(soundSync: Instance): Place
 		boxes = known
 		return ProfileAreas.areaOf({ X = p.X, Y = p.Y, Z = p.Z }, known), true
 	end
-	local roof = DryZoneLive.new("DalbitSound.WeatherPlace")
+	local mask = SkyMaskLive.get()
 	local function roofedAt(p: Vector3): boolean
-		return roof.dry(p.X, p.Y, p.Z)
+		return mask.covered(p.X, p.Y, p.Z)
 	end
 	return { areaAt = areaAt, roofedAt = roofedAt }
 end

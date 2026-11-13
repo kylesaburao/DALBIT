@@ -1844,11 +1844,19 @@ Kit.Atmosphere.Attributes = {
 -- from plan north (plan +y), as context_plan.py measures bearings. Seoul's prevailing westerlies.
 Kit.Atmosphere.Wind = { toward = 100 }
 
+-- The wind's level unit direction in the world, the way it blows: Kit.Atmosphere.Wind.toward through Kit.world. Read
+-- the bearing through it (the sky mask's wet glass, the cloud carriers, the clients' rain), never converted again
+function Kit.windToward()
+	local toward = math.rad(Kit.Atmosphere.Wind.toward)
+	return (Kit.world(math.sin(toward), math.cos(toward), 0) - Kit.world(0, 0, 0)).Unit
+end
+
 -- Night showers (DECISIONS 5d-15, 5d-29; time-of-day.md section 6). The server plans each cycle's shower (shared by
 -- everyone) and publishes it as RainStart and RainEnd; ReplicatedStorage.DalbitSky.RainLevel turns them into the
 -- level, 0..1 (linear: up over inS from RainStart, down over outS from RainEnd), which the clients' rain, SkyCycle's
--- rain look and the rain sounds all read. Published on SkySync as the Rain Configuration, with the carriers the
--- server derives from Plan (Carriers). The drops' texture is Kit.Detail.HAZE_TEXTURE, set by the server.
+-- rain look and the rain sounds all read. Published on SkySync as the Rain Configuration; where it falls is each
+-- client's own: ReplicatedStorage.DalbitSky.StreetRain, the one rain, over the sky mask. The drops' texture is
+-- Kit.Detail.HAZE_TEXTURE, set by the server.
 Kit.Atmosphere.Rain = {
 	chance = 0.35,                                   -- a shower in about one night in three (the user)
 	length = { min = 4 * MINUTE, max = 6 * MINUTE }, -- seconds from RainStart to RainEnd: about five of the night's
@@ -1884,6 +1892,11 @@ Kit.Atmosphere.Rain = {
 		off = 0.1,                                   -- studs outside the glass face
 		depth = 0.1,                                 -- the carrier's thickness
 		run = 24,                                    -- studs of glass per carrier, so only those near the camera emit
+		reach = 100,                                 -- studs out from a windward pane's top where open sky still wets
+		                                             -- it (WetGlass, brief 66 answer 21.31): past the deepest overhang
+		                                             -- over glass, GUST's 70 to 90 over J's facade, and within one mask
+		                                             -- tile (WeatherConfig.Mask's Cell * Tile) less the read's 1 stud
+		                                             -- out, so the build's glass region holds every cell it reads
 	},
 	-- rain falling past the facade, from strips round the plate's edge at the deck top (never over the plate:
 	-- particles pass through parts)
@@ -13274,7 +13287,22 @@ Kit.SeoulTowers = {
 		-- tunable colour, and Kit names no pure black
 		TowerCeilingSeam = { Kit.SkyArt.DayMaterial, rgb(0, 0, 0), Transparency = 1 - Kit.SkyArt.Seam },
 	},
+	-- the glazing (brief 66 answer 21.15): the finishes the sky mask's wet glass takes as glass whatever their
+	-- Material, as it takes Material Glass, by their names in Finish (glazingFinishes reads them)
+	Glazing = { "TowerClearGlass", "TowerGuardGlass" },
 }
+
+-- Kit.SeoulTowers.Glazing's finishes as the sky mask's walk matches a part on: each its Material, Color and
+-- Transparency (0 when the finish names none, as Kit.finish applies it). Raises on a name Finish doesn't hold
+function Kit.SeoulTowers.glazingFinishes(): { { material: Enum.Material, color: Color3, transparency: number } }
+	local out = {}
+	for _, name in Kit.SeoulTowers.Glazing do
+		local f = Kit.SeoulTowers.Finish[name]
+		assert(f ~= nil, `Kit.SeoulTowers.Glazing: no finish {name} in Kit.SeoulTowers.Finish`)
+		table.insert(out, { material = f[1], color = f[2], transparency = f.Transparency or 0 })
+	end
+	return out
+end
 
 -- Brief 60's shared tower kit (studio/context/seoul_towerkit_*.py; docs/detail-notes/60-towers/kit.md): its sizes in
 -- plan studs (counts and shares as noted), flat but for the per-tower CREST_SEAM switches, the sizes read by the

@@ -1,6 +1,6 @@
 --!strict
 -- The weather's own values (brief 34; docs/detail-notes/b5-features-design.md items 7-11 and 13): the thunderstorm,
--- the misty dawn and the rain at the street. Pure Luau, no Roblox API, so the server, the clients and the offline tests
+-- the misty dawn and the rain. Pure Luau, no Roblox API, so the server, the clients and the offline tests
 -- (studio/sky/tests/storm.luau) read one table. Colours are { r, g, b } (0-255); the clients make the Color3s.
 --   WeatherConfig.Attributes  -- SkySync's attributes the weather adds beside Kit.Atmosphere.Attributes, each with
 --                             -- what it holds (the server's `put` accepts these too)
@@ -8,8 +8,9 @@
 --   WeatherConfig.Flash       -- the sky's flash: its envelope and what a full flash changes
 --   WeatherConfig.Mist        -- the misty dawn: its window, by the sky's keys, and what full fog changes
 --   WeatherConfig.Indoor      -- the haze's factors under a roof
---   WeatherConfig.Street      -- the rain at the street: where the street begins, its drops and splashes, the
---                             -- fade at the Seoul roof's dry zone, and the emitter plan's rings (RainPlan)
+--   WeatherConfig.Street      -- the rain (StreetRain): its streaks, splashes and drops on wet glass, the emitter
+--                             -- plan's rings (RainPlan), and the band below the cloud deck SkyCycle's street look
+--                             -- fades in over
 --   WeatherConfig.Mask        -- the sky mask (SkyMaskGrid, SkyMaskLive): its grid's cell, tile and height step, and
 --                             -- how long a client looks for it
 -- ModuleScript at ReplicatedStorage.DalbitSky.WeatherConfig. Mirror of studio/sky/client/WeatherConfig.luau in the
@@ -85,27 +86,22 @@ WeatherConfig.Indoor = table.freeze({
 	Scale = table.freeze({ Atmosphere = table.freeze({ Density = 0.1, Haze = 0 }) }),
 })
 
-local STREAK_RATE = 0.02 -- drops a second per square stud at full rain (the facade streaks' density)
-
 WeatherConfig.Street = table.freeze({
-	band = 60, -- studs below the cloud deck's base over which the street's rain look fades in
-	width = 140, -- studs: the square of drops round the camera
-	above = 70, -- studs above the camera the drops start
-	rate = STREAK_RATE,
-	speed = 90, -- studs/s
-	splashWidth = 60, -- studs: the square of splashes round the camera
+	band = 60, -- studs below the cloud deck's base over which the street's rain look fades in (SkyCycle)
+	above = 70, -- studs above the camera the streaks start
+	speed = 90, -- studs/s: the streaks' fall
 	splashRate = 0.04, -- splashes a second per square stud at full rain
 	splashLife = table.freeze({ min = 0.2, max = 0.35 }), -- seconds
 	splashSize = table.freeze({ min = 0.3, max = 0.7 }), -- studs, grown to by the end of its life
 	splashSpeed = 2, -- studs/s up
-	splashLift = 0.1, -- studs above the ground the splashes start
-	dryFade = 8, -- studs past the edge of the Seoul roof's dry zone (DryZone) over which the rain fades back in
-	sharedWait = 10, -- seconds StreetRain waits for ReplicatedStorage.DalbitShared before it rains everywhere
+	splashLift = 0.1, -- studs above the surface the splashes start
+	sharedWait = 10, -- seconds DryZoneLive waits for ReplicatedStorage.DalbitShared before no camera is in the bowl
+	glassCap = 64, -- the wet glass faces nearest the camera that carry drops at most; past it the farthest go
 	-- the rain's emitter plan (RainPlan), which also reads above, speed, splashRate, splashLift and splashLife
 	near = table.freeze({ -- the near ring: dense streaks and splashes
 		cell = 4, -- studs: its cells' side
 		radius = 48, -- studs from the camera's far cell it reaches at least
-		rate = STREAK_RATE,
+		rate = 0.02, -- streaks a second per square stud at full rain
 	}),
 	far = table.freeze({ -- the far ring: sparse streaks only, so rain shows past a hall's glass
 		cell = 24, -- studs: its cells' side, a whole multiple of near.cell
