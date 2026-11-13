@@ -112,6 +112,9 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     any two pads is worked out at run time from the pads themselves (position and approach facing), with no baked route
     data. A new bay is a new pad, and its routes follow with no build step.
 
+46. **The arrival pad** (sky-car's question): "A third pad per bay". Each deck has three brass-ringed pads: two home
+    pads for its own cars, and one arrival pad kept free for visiting cars to drop off.
+
 ## Next
 
 1. The car prototype: a Fable agent builds it as Roblox primitive parts in an interactive artifact, for the user's
