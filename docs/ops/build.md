@@ -103,6 +103,18 @@ return S.rows(f, false)
 To rebuild one zone later, destroy its folder (props included) and run
 `Build.zone` and, where it has props, `Build.props`.
 
+**Rebuild the sky mask last.** In every turn that swaps built output (any
+Build5o kind, the Building, a Seoul or district chunk), after every other swap,
+build and swap the `skymask` kind from a fresh Build5o tree. It reads the live
+Workspace, so it goes after the other swaps. Check its stats line: the tiles,
+the glass faces, `capped cells 0` and no warning. Then record the rows that the
+swap returns (`SkyMask.rows`, the mask's tiles and glass):
+
+```lua
+_G.B5.spawn("skymask", Instance.new("Folder"))        -- then _G.B5.status("skymask") until done
+return _G.B5.swap("skymask", _G.Build5oJobs.skymask.folder)  -- the old one to ServerStorage.DalbitSkyMask_Pre5o
+```
+
 **Rebuilding the Sound system alone** (`Build.system(root, "Sound")`) leaves
 MusicRooms without UMBRA's bookcase door (the UMBRA zone adds it) and
 ClubRig's Music reference on the old player: rebuild the Lower/Eclipse and

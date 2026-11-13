@@ -17,12 +17,18 @@
 --   Build5o.seoul(folder)     SeoulBuild.build: the Seoul 2100 development's root model (Workspace.DalbitSeoul once
 --                             swapped), holding only what SeoulPlan's sections hold: a section whose plan table is
 --                             empty, or whose module is absent, is left empty with a warning (SeoulBuild's header)
--- Build5o.Kinds names the kinds (context, district, seoul): each is the name of its build function.
+--   Build5o.skymask(folder)   SkyMask.build: ReplicatedStorage.DalbitSkyMask, the sky mask and the wet glass read from
+--                             the live Workspace, left in folder; returns its stats line (SkyMask.statsLine). It reads
+--                             the world as it stands, so a turn builds and swaps it after every other swap
+-- Build5o.Kinds names the kinds (context, district, seoul, skymask): each is the name of its build function.
 -- Build5o.spawn(kind, folder) runs one of them in its own thread so each Studio call stays short, and
--- Build5o.status(kind) reports it (the job lives in _G.Build5oJobs, which persists between execute_luau calls).
+-- Build5o.status(kind) reports it (the job lives in _G.Build5oJobs, which persists between execute_luau calls); a
+-- running skymask job reports SkyMask.progress in place of a part count.
 -- Build5o.swap(kind, built) moves the live model to ServerStorage as a backup and parents the new one where it is
--- expected (Kit.WorldRoots.District for the district; for seoul, Workspace). Every kind moves through SwapMover, its limit its own plan's chunk plus Kit.SeoulSwap.overCap
--- (limitOf below): no single write and no stretch between yields carries more, across every tree of the swap.
+-- expected (Kit.WorldRoots.District for the district; for seoul, Workspace; for skymask, ReplicatedStorage). Every
+-- kind but skymask (a few ModuleScripts, one write) moves through SwapMover, its limit its own plan's chunk plus
+-- Kit.SeoulSwap.overCap (limitOf below): no single write and no stretch between yields carries more, across every tree
+-- of the swap.
 -- Build5o.settings() sets Workspace.FallenPartsDestroyHeight from ContextPlan.FALL_Z.
 -- Nothing here runs long without a yield (the user's rule): the constructors yield after every chunk (Kit.chunk's
 -- flush), the swap whenever a stretch would pass its limit (SwapMover), the counts after every chunk's worth of parts.
@@ -49,6 +55,7 @@ local KINDS = table.freeze({
 	context = "context",
 	district = "district",
 	seoul = "seoul",
+	skymask = "skymask",
 })
 Build5o.Kinds = KINDS
 
@@ -170,11 +177,19 @@ function Build5o.seoul(folder: Instance): string
 	return Build5o.counts(require(Modules.SeoulBuild).build(folder))
 end
 
+-- The sky mask SkyMask.build makes from the live Workspace, left in folder (run it after every other swap).
+function Build5o.skymask(folder: Instance): string
+	local SkyMask = require(Modules.SkyMask)
+	local _, stats = SkyMask.build(folder)
+	return SkyMask.statsLine(stats)
+end
+
 -- The build function of each kind.
 local BUILDS: { [string]: (Instance) -> string } = table.freeze({
 	[KINDS.context] = Build5o.context,
 	[KINDS.district] = Build5o.district,
 	[KINDS.seoul] = Build5o.seoul,
+	[KINDS.skymask] = Build5o.skymask,
 })
 
 -- One build in its own thread: Build5o.spawn("district", folder), then Build5o.status("district") until it reads done.
@@ -197,7 +212,10 @@ function Build5o.status(kind: string): string
 	if job == nil then
 		return kind .. ": no job"
 	end
-	if job.state == JOB.running then
+	if job.state == JOB.running and kind == KINDS.skymask then
+		local progress = require(Modules.SkyMask).progress(job.folder)
+		return string.format("%s: running %.0f s, %s", kind, os.clock() - job.t0, progress)
+	elseif job.state == JOB.running then
 		local parts = 0
 		walk(job.folder, function(d)
 			if d:IsA("BasePart") then
@@ -236,6 +254,28 @@ local function swapSeoul(built: Instance): string
 	return Build5o.counts(require("./SeoulBuild").swap(root))
 end
 
+-- The skymask swap: the live ReplicatedStorage.DalbitSkyMask to ServerStorage as <name>_Pre5o (refusing an existing
+-- backup), then built (the mask folder, or the folder Build5o.skymask built into) into ReplicatedStorage. Returns the
+-- new mask's rows (SkyMask.rows).
+local function swapSkyMask(built: Instance): string
+	local SkyMask = require(Modules.SkyMask)
+	local mask = builtModel(built, SkyMask.Name)
+	assert(not mask:IsDescendantOf(game), "Build5o.swap: the new " .. SkyMask.Name .. " must be outside the DataModel")
+	local replicated = game:GetService("ReplicatedStorage")
+	local old = replicated:FindFirstChild(SkyMask.Name)
+	if old ~= nil then
+		local backup = SkyMask.Name .. BACKUP
+		assert(
+			ServerStorage:FindFirstChild(backup) == nil,
+			"Build5o.swap: ServerStorage." .. backup .. " exists already: delete it or keep the live " .. SkyMask.Name
+		)
+		old.Name = backup
+		old.Parent = ServerStorage
+	end
+	mask.Parent = replicated
+	return SkyMask.rows(mask)
+end
+
 -- Where a kind's root goes: its parent and its name.
 local function placeOf(kind: string): (Instance, string)
 	if kind == KINDS.context then
@@ -254,10 +294,15 @@ end
 --   "seoul":    built (the root model, or the folder Build5o.seoul built into) becomes Workspace.DalbitSeoul through
 --               SeoulBuild.swap, which backs the live one up as ServerStorage.DalbitSeoul<SeoulNames.BackupSuffix>
 --               and refuses a Workspace holding more than one root
+--   "skymask":  built (the mask folder, or the folder Build5o.skymask built into) becomes
+--               ReplicatedStorage.DalbitSkyMask, the live one backed up as ServerStorage.DalbitSkyMask_Pre5o; returns
+--               the mask's rows (SkyMask.rows) in place of counts
 -- Returns the new root's counts.
 function Build5o.swap(kind: string, built: Instance): string
 	if kind == KINDS.seoul then
 		return swapSeoul(built)
+	elseif kind == KINDS.skymask then
+		return swapSkyMask(built)
 	end
 	local parent, name = placeOf(kind)
 	assert(
