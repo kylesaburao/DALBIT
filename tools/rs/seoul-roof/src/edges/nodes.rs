@@ -5,7 +5,7 @@ use graph::{BuildError, BuildInputs, Node, NodeId, SourceId};
 use seoul_core::consts::wall::{SHOE_END_REACH_ALONG, SHOE_REACH_ALONG, pier_bearings};
 use seoul_core::facts::shell::ShellData;
 use seoul_core::facts::tower_key::TowerKey;
-use seoul_core::facts::{EndFrame, LineBand, MouthPlan, SpineCurve};
+use seoul_core::facts::{EndFrame, LineBand, MouthPlan, MouthTrim, SpineCurve};
 use seoul_core::frames::PLAN_FROM_ARCHIVE;
 use seoul_core::rows::writer::ElementWriter;
 use seoul_core::sources::kit_path;
@@ -18,7 +18,7 @@ use crate::edges::emit::{Beam, beam_rows, model, sid, spine_rows, tower_rows};
 use crate::edges::error::{self, EdgesError};
 use crate::edges::frames::Role;
 use crate::edges::mouth::Mouth;
-use crate::edges::{arrival, checks, frames, lights, lineband, mouth, tower};
+use crate::edges::{arrival, checks, frames, lights, lineband, mouth, tower, trim};
 use crate::element::ElementOut;
 use crate::error::RoofError;
 use crate::names::ids::{self, MAIN};
@@ -142,8 +142,29 @@ fn mouth_checks(m: &Mouth) -> error::Result<()> {
     checks::uplight_window(m)
 }
 
-/// A mouth: its rows, `structure` keep-outs and plan.
-pub fn build_mouth(inputs: &BuildInputs, ab: [TowerKey; 2]) -> BuildResult<MouthPlan> {
+/// The output of a node laying mouth `m` (with any return) as `rows`: each part reserved as `structure`, then the
+/// mouth's trim as `mouth-trim` and `line-front` (`trim`), and the facts `facts` makes of its plan and trim.
+fn mouth_out<F>(
+    owner: &NodeId,
+    rows: ElementRows,
+    m: &Mouth,
+    kit: &EdgeKit,
+    facts: impl FnOnce(MouthPlan, MouthTrim) -> F,
+) -> BuildResult<F> {
+    let mut keep_outs = structure_keep_outs(owner, &rows)?;
+    let k = u32::try_from(m.k).map_err(|_| RoofError::from(EdgesError::Index("a mouth", m.k)))?;
+    let t = trim::trim(owner, &rows, &m.name, k, kit)?;
+    keep_outs.extend(t.keep_outs);
+    Ok(ElementOut {
+        rows,
+        keep_outs,
+        facts: facts(built(m.plan())?, t.trim),
+        layout: (),
+    })
+}
+
+/// A mouth: its rows, `structure`, `mouth-trim` and `line-front` keep-outs, its plan and its trim.
+pub fn build_mouth(inputs: &BuildInputs, ab: [TowerKey; 2]) -> BuildResult<(MouthPlan, MouthTrim)> {
     let (s, frames, kit) = (shell(inputs)?, frames_of(inputs)?, EdgeKit::from_inputs(inputs)?);
     let k = mouth_of(&s, ab)?;
     if s.return_edge(k).is_some() {
@@ -158,11 +179,12 @@ pub fn build_mouth(inputs: &BuildInputs, ab: [TowerKey; 2]) -> BuildResult<Mouth
         let at = model(&mut w, &m.name, id)?;
         beam_rows(&mut w, &at, &Beam::from(&m), &kit)
     }))?;
-    out(&ids::roof(MOUTH, &key)?, w.finish(), true, built(m.plan())?)
+    mouth_out(&ids::roof(MOUTH, &key)?, w.finish(), &m, &kit, |plan, t| (plan, t))
 }
 
-/// The arrival mouth and its return: rows, `structure` keep-outs, its plan and the return's light band.
-pub fn build_arrival(inputs: &BuildInputs, ab: [TowerKey; 2]) -> BuildResult<(MouthPlan, LineBand)> {
+/// The arrival mouth and its return: rows, `structure` keep-outs (the mouth's trim also `mouth-trim` and
+/// `line-front`), the mouth's plan, the return's light band and the mouth's trim.
+pub fn build_arrival(inputs: &BuildInputs, ab: [TowerKey; 2]) -> BuildResult<(MouthPlan, LineBand, MouthTrim)> {
     let (s, frames, kit) = (shell(inputs)?, frames_of(inputs)?, EdgeKit::from_inputs(inputs)?);
     let k = mouth_of(&s, ab)?;
     let (m, r) = built(arrival::arrival(&s, k, &wall_shoes(), &kit))?;
@@ -180,7 +202,9 @@ pub fn build_arrival(inputs: &BuildInputs, ab: [TowerKey; 2]) -> BuildResult<(Mo
     })();
     built(rows)?;
     let band = built(lineband::line_band(&r).and_then(|b| b.fact()))?;
-    out(&ids::roof(ARRIVAL, &key)?, w.finish(), true, (built(m.plan())?, band))
+    mouth_out(&ids::roof(ARRIVAL, &key)?, w.finish(), &m, &kit, |plan, t| {
+        (plan, band, t)
+    })
 }
 
 /// A tower edge: rows and `structure` keep-outs.

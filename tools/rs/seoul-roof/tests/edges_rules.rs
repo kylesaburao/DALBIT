@@ -3,7 +3,8 @@
 //! - rule A8: each springing length is the tangent from its station to the circle of radius `EDGE_H / 2` about the end
 //!   plate's top inner edge (the start half the depth under the top, square to the length; the station on its line);
 //! - the nodes: each edge kind built from encoded inputs, as the graph runs it, reserving every part it lays as
-//!   `structure` (the spine lights none), its facts the plan's.
+//!   `structure` (the spine lights none), its facts the plan's; a mouth (the arrival's too) then reserves its trim as
+//!   `mouth-trim` and the space under each line light as `line-front`, after its `structure` entries.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::float_cmp)]
 
 mod edges_dump;
@@ -19,7 +20,11 @@ use kit::Kit;
 use pysource::PySource;
 use seoul_core::consts::{PyValue, RoofDims};
 use seoul_core::facts::shell::ShellData;
-use seoul_core::facts::{EndFrame, LineBand, MouthPlan, SpineCurve};
+use seoul_core::facts::{EndFrame, LineBand, MouthPlan, MouthTrim, SpineCurve};
+use seoul_core::keepouts::{self, LINE_FRONT, MOUTH_TRIM};
+use seoul_core::rows::geometry::solid_of;
+use seoul_core::rows::schema::{Cell, RowKey};
+use seoul_core::rows::value::Ref;
 use seoul_core::sources::kit_path;
 use seoul_core::{ElementId, ElementRows};
 use seoul_roof::ElementOut;
@@ -27,8 +32,9 @@ use seoul_roof::edges::consts::{DATUMS, KIT_PATHS};
 use seoul_roof::edges::frames::{Role, tangent};
 use seoul_roof::edges::vecs::{dot, unit, up_of};
 use seoul_roof::edges::{self, end_frames_id};
-use seoul_roof::names::keepout::STRUCTURE;
+use seoul_roof::names::keepout::{STRUCTURE, structure_keep_outs};
 use seoul_roof::names::kinds::SPINE_CURVE;
+use seoul_roof::names::rows::{component, model};
 use seoul_roof::primaries::{shell_id, tower_kind_id};
 use seoul_roofshell::ShellEval;
 use serde::Serialize;
@@ -173,6 +179,83 @@ fn reserved_each_part<F>(o: &ElementOut<F>) {
     assert!(o.keep_outs.iter().all(|k| k.class().as_str() == STRUCTURE));
 }
 
+/// A mouth node's keep-outs: first its `structure` entries, exactly one a part at the part's index; then the mouth
+/// model's light line, fills and housings (in that order, each in row order) as `mouth-trim` grown by `LINE_REVEAL`;
+/// then each Soffit-lit strip's front as `line-front`, and nothing else. Its trim's beam is every other row of the
+/// mouth's model, so the two partition the model's rows.
+fn reserved_mouth<F>(o: &ElementOut<F>, t: &MouthTrim, k: usize) {
+    let kit = kit();
+    let n = o.rows.parts.len();
+    assert!(n > 0 && o.keep_outs.len() > n);
+    let owner = o.keep_outs[0].owner();
+    assert_eq!(o.keep_outs[..n], structure_keep_outs(owner, &o.rows).unwrap()[..]);
+    assert_eq!(t.k as usize, k);
+    let at = o
+        .rows
+        .models
+        .iter()
+        .position(|m| m.name.starts_with(model::MOUTH))
+        .unwrap();
+    let mine = Ref::Local(u32::try_from(at + 1).unwrap());
+    let lit: Vec<u32> = o
+        .rows
+        .rows(RowKey::Lights)
+        .iter()
+        .filter_map(|l| match (&l[0], &l[2]) {
+            (Cell::Ref(Ref::Local(i)), Cell::Str(face)) if face == edges::consts::LINE_LIGHT_FACE => Some(*i),
+            _ => None,
+        })
+        .collect();
+    let comp = |i: usize| o.rows.meta[o.rows.parts[i].meta as usize - 1].component.clone();
+    let rows: Vec<usize> = (0..n).filter(|&i| o.rows.parts[i].model == mine).collect();
+    let of = |c: &str| rows.iter().copied().filter(|&i| comp(i) == c).collect::<Vec<_>>();
+    let (line, fill, ups) = (
+        of(component::LIGHT_LINE),
+        of(component::LIGHT_FILL),
+        of(component::UPLIGHT),
+    );
+    let beam: Vec<usize> = rows
+        .iter()
+        .copied()
+        .filter(|&i| edges::trim::BEAM_COMPONENTS.contains(&comp(i).as_str()))
+        .collect();
+    assert_eq!(t.beam, beam);
+    assert_eq!(beam.len() + line.len() + fill.len() + ups.len(), rows.len());
+    assert_eq!(
+        (t.line.len(), t.line_fill.len(), t.housings.len()),
+        (line.len(), fill.len(), ups.len())
+    );
+    let lit_line: Vec<usize> = line
+        .iter()
+        .enumerate()
+        .filter(|(_, i)| lit.contains(&u32::try_from(**i + 1).unwrap()))
+        .map(|(q, _)| q)
+        .collect();
+    assert!(!lit_line.is_empty());
+    assert_eq!(t.soffit_lit, lit_line);
+    let rest = &o.keep_outs[n..];
+    let trim_rows: Vec<usize> = [line.clone(), fill, ups].concat();
+    assert_eq!(rest.len(), trim_rows.len() + lit_line.len());
+    for (e, &i) in rest.iter().zip(&trim_rows) {
+        assert_eq!(e.class().as_str(), MOUTH_TRIM);
+        let want = keepout::KeepOut::inflated(
+            owner.clone(),
+            e.class().clone(),
+            &solid_of(&o.rows.parts[i]).unwrap(),
+            keepout::Clearance::new(keepouts::row(MOUTH_TRIM).unwrap().clearance, kit.line_reveal()).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(*e, want);
+    }
+    for (e, &q) in rest[trim_rows.len()..].iter().zip(&lit_line) {
+        assert_eq!(e.class().as_str(), LINE_FRONT);
+        let front = edges::trim::front(&o.rows.parts[line[q]]).unwrap();
+        let built_swept = keepout::Clearance::new(keepouts::row(LINE_FRONT).unwrap().clearance, 0.0).unwrap();
+        let want = keepout::KeepOut::inflated(owner.clone(), e.class().clone(), &front, built_swept).unwrap();
+        assert_eq!(*e, want);
+    }
+}
+
 #[test]
 fn each_edge_node_builds_from_its_inputs() {
     let d = dump();
@@ -187,8 +270,8 @@ fn each_edge_node_builds_from_its_inputs() {
     for k in 0..n {
         let ab = [s.seats[k].key, s.seats[(k + 1) % n].key];
         if s.return_edge(k).is_some() {
-            let o: ElementOut<(MouthPlan, LineBand)> = edges::build_arrival(&all, ab).unwrap();
-            reserved_each_part(&o);
+            let o: ElementOut<(MouthPlan, LineBand, MouthTrim)> = edges::build_arrival(&all, ab).unwrap();
+            reserved_mouth(&o, &o.facts.2, k);
             assert_eq!(o.rows.models.len(), 2);
             assert_eq!(o.facts.0.stations.len(), o.facts.0.joints.len());
             assert_eq!(o.facts.1.polygon.len(), 4);
@@ -199,10 +282,11 @@ fn each_edge_node_builds_from_its_inputs() {
             arrivals += 1;
         } else {
             let o = edges::build_mouth(&all, ab).unwrap();
-            reserved_each_part(&o);
-            assert_eq!(o.facts.ends[0].side, seoul_core::facts::mouth::EndSide::Left);
-            assert_eq!(o.facts.stations.len(), o.facts.joints.len());
-            assert_eq!(o.facts.lengths.len(), o.facts.joints.len() + 1);
+            reserved_mouth(&o, &o.facts.1, k);
+            let plan = &o.facts.0;
+            assert_eq!(plan.ends[0].side, seoul_core::facts::mouth::EndSide::Left);
+            assert_eq!(plan.stations.len(), plan.joints.len());
+            assert_eq!(plan.lengths.len(), plan.joints.len() + 1);
         }
     }
     assert_eq!(arrivals, s.returns.len());

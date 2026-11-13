@@ -11,6 +11,7 @@ use seoul_roofshell::slides::{self, Shoes, Span};
 use seoul_roofshell::{ShellEval, Side};
 
 use crate::edges::consts::{CENTRE_STEPS, CORE_INSET, END_PLATE_T, EdgeKit, JOINT_REVEAL, LIGHT_PITCH};
+use crate::edges::ends::end_details;
 use crate::edges::error::{EdgesError, Result};
 use crate::edges::frames::{BeamEnd, Role, Wedge, end, end_face, seat_key};
 use crate::edges::line::strips;
@@ -53,7 +54,7 @@ pub struct Mouth {
 
 impl Mouth {
     /// The plan Stadium's forks read: the axis between the end faces, each station's place along the beam, the ends,
-    /// lengths and joints.
+    /// lengths and joints, and the ends as the forks read them ([`end_details`]).
     pub fn plan(&self) -> Result<MouthPlan> {
         let marks = slides::marks(&self.beam);
         let stations = (0..self.joints.len())
@@ -66,7 +67,7 @@ impl Mouth {
             ends: [self.ends[0].frame(), self.ends[1].frame()],
             lengths: self.lengths.clone(),
             joints: self.joints.clone(),
-            end_details: None,
+            end_details: Some(end_details(self)?),
         })
     }
 }
