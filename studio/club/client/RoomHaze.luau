@@ -8,7 +8,7 @@
 -- atmosphere config and rows.
 --   RoomHaze.Zone.Pit, RoomHaze.Zone.Field: the atmosphere zones' ids
 --   RoomHaze.zones(plan, haze) -> ({ AtmosphereZone }, number)
---     the pit (Plan.DANCE inset by DANCE_STEP, the Build's PitMin..PitMax) at weight haze.Base, and the silhouette
+--     the pit (Plan.DANCE inset by DANCE_STEP, the Build's PitBox and PitSize) at weight haze.Base, and the silhouette
 --     field (RaveHaze.hazeField's columns over the club box, Kit.clubPlate's, less the vestibule with its walls,
 --     ClubLifeGeo's, laid out in construction terms as ClubRigHaze lays out its field, at haze.Cell and haze.Spread) at weight haze.Density - haze.Base, each with bias 0, so a field
 --     density of 1 is today's haze in each; and the field's column count. With no columns the field is left out
