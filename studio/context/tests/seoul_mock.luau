@@ -9,6 +9,11 @@
 --   Mock.seoulKit(kitSrc) -> a SeoulKit record: { Kit = the real Kit, Finish = Context.Finish stand-ins (any key is a
 --     material and a colour) }.
 --   Mock.new(class) -> a stand-in Instance; Mock.game, Mock.workspace, Mock.ServerStorage: the DataModel's;
+--   Mock.script(class, name, source) -> a script template's stand-in, as SeoulRows' Scripts rows and Walls' DoorSwing
+--     find them: IsA("LuaSourceContainer") holds, a Script starts disabled as the templates sit, and Clone copies its
+--     class, Name, Source and Enabled.
+--   Mock.allowlistScripts(entry) -> a SeoulNames.Scripts entry's stand-ins in its order, as SkyGlow's sit: the first a
+--     ModuleScript (the queue), the rest Scripts, each Source naming it;
 --   Mock.warnings: every warn's message, in order (cleared by Mock.clearWarnings()); Mock.waits: the task.wait calls
 --     so far.
 -- A stand-in Instance keeps its properties, children (GetChildren, GetDescendants, FindFirstChild), attributes
@@ -27,8 +32,8 @@
 -- RaycastParams.new() is a plain table (a test stubs workspace's Raycast itself). Mock.Random stands in for Roblox's
 -- Random (a seeded draw: only its range matters to these tests), and the loaded module's global Random is it.
 -- A module's typeof answers Roblox's name for each of these values and for a stand-in Instance (each value's metatable
--- carries BRAND), and script.Parent answers a module that is a stand-in Instance as itself; script.Parent.Parent answers
--- as script.Parent does.
+-- carries BRAND), and script.Parent answers a module that is a stand-in Instance as itself, by index or by
+-- FindFirstChild (GetFullName names it as the module's parent); script.Parent.Parent answers as script.Parent does.
 local Plan = require("../../build/Plan")
 
 local Mock = {}
@@ -365,6 +370,37 @@ function Mock.new(class: string): any
 	return o
 end
 
+-- the script templates' classes, and what IsA answers for each
+local SCRIPT, MODULE_SCRIPT, SOURCE_CONTAINER = "Script", "ModuleScript", "LuaSourceContainer"
+
+function Mock.script(class: string, name: string, source: string): any
+	local o = Mock.new(class)
+	o.Name = name
+	o.Source = source
+	if class == SCRIPT then
+		o.Enabled = false
+	end
+	rawset(o, "IsA", function(self, c: string): boolean
+		return c == SOURCE_CONTAINER or self.ClassName == c
+	end)
+	rawset(o, "Clone", function(self): any
+		local copy = Mock.script(self.ClassName, self.Name, self.Source)
+		if self.ClassName == SCRIPT then
+			copy.Enabled = self.Enabled
+		end
+		return copy
+	end)
+	return o
+end
+
+function Mock.allowlistScripts(entry: { scripts: { string } }): { any }
+	local out = {}
+	for i, name in entry.scripts do
+		table.insert(out, Mock.script(if i == 1 then MODULE_SCRIPT else SCRIPT, name, `-- {name}`))
+	end
+	return out
+end
+
 -- the DataModel: game holding Workspace and ServerStorage, named as their services
 Mock.game = Mock.new("DataModel")
 Mock.workspace = Mock.new("Workspace")
@@ -532,14 +568,31 @@ function Mock.load(src: string, name: string, modules: { [string]: any }): any
 		assert(m ~= nil, `seoul_mock: {name} requires {tostring(x)}, which this test doesn't provide`)
 		return m
 	end
+	local function standIn(m: any): boolean
+		return type(m) == "table" and getmetatable(m) == Inst
+	end
+	-- what script.Parent answers as an Instance: the modules that are stand-in Instances, as its children
+	local folder = {
+		FindFirstChild = function(_, child: string): any
+			local m = modules[child]
+			return if standIn(m) then m else nil
+		end,
+		GetFullName = function(): string
+			return `{name}'s parent`
+		end,
+	}
 	local parent
 	parent = setmetatable({}, {
 		__index = function(_, k)
 			if k == "Parent" then
 				return parent
 			end
+			local method = folder[k]
+			if method ~= nil then
+				return method
+			end
 			local m = modules[k]
-			if type(m) == "table" and getmetatable(m) == Inst then
+			if standIn(m) then
 				return m
 			end
 			return if m ~= nil then k else nil
