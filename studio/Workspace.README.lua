@@ -8983,7 +8983,7 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               a player in the hall
               while their character stands in the hall's music zone, by
               MusicRooms' own rule (the louder floor, then its room zones'
-              Room<i> rects through RoomAt, else the floor's Rest, which for
+              Room<i> boxes through RoomAt, else the floor's Rest, which for
               the main floor is the hall), inside the Building only (DalbitMix
               MixPresence and MixLineProbe.presence, each tick): 60 s out of it
               drops a waiting player from the line, and only players in it
