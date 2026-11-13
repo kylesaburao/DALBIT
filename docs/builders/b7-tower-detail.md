@@ -17,7 +17,7 @@ Started 2026-11-12 by the director (session k-bbq-roblox). The user: "detail imp
   MOONLIGHT's move, and of J's interior hall and park (paused). b6 builds both in `tools/rs/seoul-facades`
   `game/junction/`.
 - **Worktrees and branches** (siblings of the main checkout, `k-bbq-roblox-<name>`): `b7-64-detail` (the detail pass),
-  `b7-66-facade` (the accepted facade design), `b7-66-hall` (the paused hall and park draft), `b7-docs` on `b7-64-docs`
+  `b7-66-facade` (the accepted facade design), `b7-docs` on `b7-64-docs`
   (this file).
 
 ## Live state (2026-11-12, the Opus b7)
@@ -48,14 +48,13 @@ outside face; nothing on the panes is stamped.
 
 **The interior hall and park** (brief 66 answer 21: "One tall interior hall, with a nice park in the remaining court
 area of the Gust sky floor"; then answer 22: "Please just focus on the moonlight swap, and make the facade and park
-corrections later"; the user: "pause the interior hall for now"): paused. A Fable designer's partial draft is on
-`b7-66-hall` (docs/detail-notes/66/hall-park.md and .html, if it committed any before the stop), not judged, not
-published. Its brief: the hall's ceiling, inner wall face and light; the park on the 2,001 slab with the portal stair
+corrections later"; the user: "pause the interior hall for now"): paused before any draft: the Fable designer was stopped
+while still reading, so nothing is written. Its brief, to restart from: the hall's ceiling, inner wall face and light; the park on the 2,001 slab with the portal stair
 (answer 6; the balustrade opening and the updraft edges' retirement are gust-sky's) and the four doorways (answer 7);
 how it meets the accepted facade; the part count; one artifact. MOONLIGHT's own walls are a later pass (answer 21).
 
 ## Next (when the director resumes the area)
-1. The hall and park design: resume from `b7-66-hall`, then the judge rounds and one artifact for the user.
+1. The hall and park design: a new Fable designer from the brief above (new branch off main), then the judge rounds and one artifact for the user.
 2. The T10 trim look (SKY GATE's lintel underside at 2,560, 4 parts): needs a test place built at the landed sha and
    one capture from the park; waits for the director.
 3. skygate-sky's ask (brief 67): stable names for the jeongja's tea table and its 4 cushion Seats (TeaTable,
