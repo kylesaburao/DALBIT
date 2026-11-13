@@ -108,11 +108,24 @@ pub enum DetailLayer {
     Rib,
     /// `trim`: an edge strip under the lintel.
     LintelStrip,
+    /// `junction`: a pane of the junction's glazing (b7's facade design, `docs/detail-notes/66/facade-detail.md`
+    /// section 6).
+    FacadePane,
+    /// `junction`: a steel frame member: a sub-mullion, transom, head, bead, closer, shoe, cap, collar or cove lip.
+    FacadeFrame,
+    /// `junction`: the stone kerb, its returns and the corner drums.
+    FacadeKerb,
+    /// `junction`: oak: the inner and corner posts and the court's ceiling members.
+    FacadeTimber,
+    /// `junction`: a node: a brace's gusset or pin, a roof post's shoe or cap.
+    FacadeNode,
+    /// `junction`: a recessed light line: the cove and the ceiling's glow strips.
+    FacadeCove,
 }
 
 impl DetailLayer {
     /// The table: every layer, nearest the shared plane first.
-    pub const ALL: [DetailLayer; 20] = [
+    pub const ALL: [DetailLayer; 26] = [
         DetailLayer::Blind,
         DetailLayer::Silhouette,
         DetailLayer::Loggia,
@@ -133,6 +146,12 @@ impl DetailLayer {
         DetailLayer::Roll,
         DetailLayer::Rib,
         DetailLayer::LintelStrip,
+        DetailLayer::FacadePane,
+        DetailLayer::FacadeFrame,
+        DetailLayer::FacadeKerb,
+        DetailLayer::FacadeTimber,
+        DetailLayer::FacadeNode,
+        DetailLayer::FacadeCove,
     ];
     /// The last layer's number: the table's length.
     pub const TOP: i64 = Self::ALL.len() as i64;
