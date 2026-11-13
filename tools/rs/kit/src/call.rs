@@ -3,7 +3,7 @@
 //! table). Any other call is traced and its value is unknown.
 
 use crate::ast::{Expr, ExprKind, Stmt, StmtKind};
-use crate::builtins::{self, TABLE_CLONE};
+use crate::builtins::{self, TABLE_CLONE, TABLE_FREEZE};
 use crate::env::{Env, bind, lookup};
 use crate::error::KitError;
 use crate::heap::{FuncId, Slot, Sources, Table, Val};
@@ -102,8 +102,14 @@ impl Machine<'_> {
         Ok(None)
     }
 
-    /// A builtin call's value: `table.clone` (a shallow copy, its entries shared as Luau's are) or `builtins::call`.
+    /// A builtin call's value: `table.clone` (a shallow copy, its entries shared as Luau's are, not frozen),
+    /// `table.freeze` (the table, frozen) or `builtins::call`.
     fn builtin(&mut self, path: &str, args: &[Val]) -> Option<Val> {
+        if path == TABLE_FREEZE
+            && let [Val::Table(t)] = args
+        {
+            self.heap.freeze(*t);
+        }
         if path != TABLE_CLONE {
             return builtins::call(path, args);
         }
@@ -113,6 +119,7 @@ impl Machine<'_> {
             entries: source.entries.clone(),
             taint: source.taint.clone(),
             fresh: source.fresh.clone(),
+            frozen: false,
         };
         self.heap.tables.push(copy);
         Some(Val::Table(self.heap.tables.len() - 1))

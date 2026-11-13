@@ -8,7 +8,8 @@
 //! - a called Luau function's body as traced too, its parameters standing for the arguments (or the arguments
 //!   escaping, on a second call in the same trace); a function literal as if called.
 //!
-//! A call or write through a value known only when Kit runs repeats the marks of the trace that made it.
+//! A call or write through a value known only when Kit runs repeats the marks of the trace that made it. A frozen
+//! table takes no mark (`crate::heap`), though the tables it holds do.
 
 use std::sync::Arc;
 

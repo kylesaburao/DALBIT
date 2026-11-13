@@ -36,7 +36,9 @@
 //!
 //! A `for`, `while`, `repeat` or `if` statement, a call kit doesn't compute, and the rest of a function after a loop
 //! or branch that may return are not run but traced: whatever they may change becomes unknown, so a value is never
-//! one Kit's run would change. A table they iterate is changed only where they write through its entries; a table
+//! one Kit's run would change. A table `table.freeze` froze before them is never changed by them, as Luau refuses
+//! every write to it (freezing is shallow: the tables it holds are changed as any other, and a `table.clone` of it
+//! isn't frozen). A table they iterate is changed only where they write through its entries; a table
 //! they pass to a function that may keep it, store, alias in a stored place or return is unknown throughout (with
 //! the tables it holds); a field or local they assign is unknown, and a table written with a key known only when Kit
 //! runs is unknown throughout, except a write keyed by a generic `for`'s key variable over a table whose keys are all
