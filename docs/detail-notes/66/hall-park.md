@@ -1,6 +1,8 @@
 # Brief 66: the junction storey's hall and park (gust-hall's design, for b6's build)
 
-**Status: a design for the user to accept.** Nothing here is built. The artifact the user judges is
+**Status: accepted by the user except the columns** (brief 66 answers 21.20 "Yes, go on with it" and 21.22 "Yes,
+cut the openings"). The columns are redrawn here to answer 21.21 ("There are way too many columns. Use fewer thick
+columns like in MOONLIGHT"); open questions 2 to 4 are the redraw's. Nothing here is built. The artifact the user judges is
 `docs/detail-notes/66/hall-park.html`; once accepted it is the spec and the build matches it piece for piece
 (`docs/ops/rules.md` "Building in the place"). This note is what b6 builds from in `tools/rs/seoul-facades`.
 
@@ -10,7 +12,8 @@ section prints it as JSON with each piece's class, element key, finish, shape, c
 the counts here and the checks in section 10 all come from that table. Where this note and the table disagree, the
 table governs. The accepted facade's table (`facade-detail.html`, `DATA.pieces`) is embedded beside it unchanged.
 
-**The user's words this answers:** brief 66 answers 6, 7, 20, 21, 21.1 to 21.3, 21.5 to 21.7, 21.10, 21.12 and 23
+**The user's words this answers:** brief 66 answers 6, 7, 20, 21, 21.1 to 21.3, 21.5 to 21.7, 21.10, 21.12,
+21.20 to 21.22 and 23
 (`docs/prompts/66-moonlight-move.md`).
 
 ## 0. The reading, and findings that change the brief's wording
@@ -22,34 +25,34 @@ table governs. The accepted facade's table (`facade-detail.html`, `DATA.pieces`)
    23), take ground from the park, and leave the rest of the volume the warehouse answer 20 describes. The first
    reading is recommended: answers 21.6 and 21.12 (a grid of columns "across the court and park", beams on the
    column lines) already treat the whole court as one room.
-2. **What makes it a hall.** Four things, none of them a wall: columns to the roof on J's own mullion lines; oak
-   beams over every column line; a paved floor with a stone course under every beam, so the floor repeats the
-   ceiling; and light from below on every column. The park lies in the fields those lines make.
+2. **What makes it a hall.** Four things, none of them a wall: five columns to the roof, the size of MOONLIGHT's
+   own, on J's mullion lines; oak beams over every column line; a paved floor with a stone course under every
+   beam, so the floor repeats the ceiling; and light from below on every column. The park lies in the fields those
+   lines make.
 3. **Nothing in the hall is open to the sky** (answer 21.5). Both balconies stand under the junction roof slab
    (underside 2,092, 30 past J's face). sky-rain has their footprints (section 12).
 4. **The balconies change the accepted facade**: two tier 2 panes and one sub-mullion out at each end, the
    sub-mullion kept below and above (section 5). That needs the user's word: open question 5.
    **The accepted transom does not collide**, so each balcony door gets a colliding steel sill set inside it; without
    it a player would drop through the 2.0 between the bridge and the balcony.
-   **The columns run through accepted oak**, which also needs the user's word (open question 2): each column goes
-   to the roof slab through the accepted beam on its line (48), the accepted rafters it meets (68 crossings) and,
-   in the north and south rows, the last 1.2 of an accepted bracket's upper arm (20), so 4 of each is hidden
-   inside a column. The three north-south cross beams end on the trimmers' centre lines, 2.0 inside the accepted
-   trimmers (6 ends, same oak, buried), and the six cross beams pass through the accepted beams (60 crossings)
-   and rafters (6) they cross. No accepted piece moves or is re-cut. No new beam or column meets an accepted glow
-   strip, cove or light: the cross beams fall between the strips, so none is buried and no shift is needed.
+   **Each column runs to the roof slab through the accepted ceiling over it**, which also needs the user's word
+   (open question 3): hidden inside each are 16 of the accepted beam on its line, the 5 accepted rafters that
+   cross it and 2 accepted glow strips (25 rafter crossings and 10 strips in all). The three north-south cross
+   beams end on the trimmers' centre lines, 2.0 inside the accepted trimmers (6 ends, same oak, buried), and pass
+   through the accepted beams (24 crossings) and rafters (3) they cross. No accepted piece moves or is re-cut; no
+   accepted light, bracket, cove or trimmer is met by a column.
 5. **The stair needs no change to `Plan.luau`.** It stands in the hall beside the lift, reached from the north
    bridge, and uses `Plan.STAIR_RISER` 1 and `Plan.STAIR_TREAD` 3 unchanged. The balustrade and lean-rail openings at
    the corridor's two ends are gust-room's (the director's call); the two portal updraft edges' retirement and the
    lift's runtime are gust-sky's.
 6. **The corner where the promenade meets J's south-east chamfer.** The plate's south-east corner stands 23.9 from
    J's face, so a square 12 wide corner does not fit; the promenade turns along the chamfer there (section 6).
-7. **The east court has no column.** A column is placed only 9.5 or more inside J's face, so it stands 3.5 clear
-   of the facade's oak inner posts and off the accepted brackets' lower arms. The east court's two lattice lines
-   fall in the promenade (x 177.32) and 7.9 from the glass (x 209.56), where a column would bury 2.9 of a
-   bracket's 4.0 arm and stand 1.8 from an oak post. Open question 4 offers that row.
+7. **The columns stand in the west court only.** It is the one court wide enough to need them (149.5; the others
+   are 28.5 to 56.5 and are spanned by the accepted beams from the facade's posts to the trimmer), and the only
+   one where a column 16 across fits clear of the promenade, gust-room's steps and the facade's posts. So no
+   column stands in front of the lower floor's tinted glass: the redraw settles the eight that did.
 8. **The move plan estimated about 23,000 parts for the court** at the Sky Garden's density. This design is
-   3,830: a hall floor with a garden in it. Open question 16 gives the lean alternative, 2,783.
+   3,609: a hall floor with a garden in it. The lean alternative is 2,599 (section 11).
 
 ## 1. Frame, levels and the seam with gust-room
 
@@ -73,56 +76,58 @@ plate is x -68 to 172, z -106 to 134. The corridor on 151 (the wind portal, `Pla
 | | gust-room's | gust-hall's |
 |---|---|---|
 | The plate and its faces | Everything in the plate; the stone kerb's face is the plate's edge, 2,000 to 2,002.5 | Nothing in the plate |
-| Stepped seating (21.8) | West face, x -88 to -68, and north face west of the corridor, x -68 to 76, z -126 to -106, with the north-west wrap; first risers at x -88 and z -126 | The hall floor butts the first risers at 2,001.1. Columns stay 6 clear of the risers (the nearest are 24.8 and 26.9 off) |
+| Stepped seating (21.8) | West face, x -88 to -68, and north face west of the corridor, x -68 to 76, z -126 to -106, with the north-west wrap; first risers at x -88 and z -126 | The hall floor butts the first risers at 2,001.1. Columns stay 6 clear of the risers (the nearest edge is 16.8 off the west riser; none stands north) |
 | Their walking aisles | 6 wide, on the floor courses' lines | Courses 3 wide run to the risers on z 122.32, 91.74, 61.16, 30.58, 0, -30.58, -61.16, -91.74 (west) and x -48.36, -16.12, 16.12, 48.36 (north) |
 | The 2.0 round the plate | The first 2.0 of each bridge's deck (a steel frame at plate x 187.4 to 199.6, 2,030.8 to 2,031.8, with oak boards to 2,032.0) with the balustrade returns on centre lines plate x 187.7 and 199.3; the balustrade and lean-rail opening, 12 wide at plate x 187.5 to 199.5, both ends | The hall floor only, carried to the plate's edge on the south, the east and the north east of x 76. The bridges and the gallery start 2.0 off, butting gust-room's deck pieces end to end; board tops level at 2,032.0 |
 | Ceiling | The upper band behind the trimmers | Every accepted piece stays; the new beams end on the trimmers' centre lines, 4 off the plate |
 | Light | No light sources on the wall | Nothing aimed at the wall |
 | Park entry (21.10) | No doorway from the park into MOONLIGHT | The park is reached by the lift, the stair and the four chamfer doorways |
 
-## 2. Columns (48) and cross beams (6): answers 21.6, 21.7, 21.12
+## 2. Columns (5) and cross beams (3): answers 21.6, 21.7, 21.12, 21.21
+
+**MOONLIGHT's own columns, quoted:** `Plan.COL_R = 8` (diameter 16) at `Plan.COLS`, eight on a 100 pitch (plate
+20, 120, 220), built by `Structure.megaColumn` (`studio/build/Build/Structure.luau`): board bands `Kit.Detail.BAND`
+2 high in `P.Concrete`, alternately toned by `Kit.Detail.TONE` 5, with a brass ring `RING_H` 0.3 high and `RECESS`
+0.15 proud at foot and capital. The hall's columns take the diameter and the round, uninterrupted shaft.
 
 **The lattice** is J's own: the north and south faces' mullion lines (x = 16.1203 + 32.2407 k) and the east and
-west faces' (z = 30.5809 k), each carried one line further (x to +/-209.56, z to +/-152.90). J's axes and the
-building's turned frame agree, so the choice was pitch and offset. On this lattice every accepted beam already
-runs over a column line; on the building's own grid or a uniform one, accepted beams would be moved or re-cut
-(open question 2).
+west faces' (z = 30.5809 k). J's axes and the building's turned frame agree. A column on a lattice crossing in the
+west court stands under an accepted beam, so no accepted beam moves.
 
-**A column stands at every lattice crossing** that is 9.5 or more inside J's face (3.5 clear of the oak inner
-posts) and clear of: the plate and its
-2.0; gust-room's steps and 6 beyond; the promenade; the bridges (1 clear); the tower and the 6 round its foot.
+**Five columns, a five on three lines by three** (x -177.32, -145.08, -112.84; z -91.74, 0, 91.74): four at the
+corners of a 64.5 by 183.5 rectangle and one at its middle, on the pond's island. Nearest neighbours are 97.2
+apart, against MOONLIGHT's 100. Each is 32.2 or more inside J's face, 16.8 from gust-room's first riser, 4.8
+from the promenade, and clear of the doorways' lanes, the bridges and the tower. Open question 2.
 
 | Class | What | Size | Finish | Layer | Touch | Shadow | Count |
 |---|---|---|---|---|---|---|---|
-| `column` | A plain round column, one part, from the hall floor to the roof slab. It runs through the oak over it | diameter 4, 2,001.1 to 2,092 | `TowerConcrete` | `HallColumn` (new) | yes | yes | 48 |
-| `xbeam` | An oak cross beam on each lattice line that carries columns and has no accepted beam, one part, the accepted beams' section. Ends on a trimmer's centre line or 5.2 clear of a face (`TRIM_END_CLEAR`) | 3 wide, 2,088 to 2,092 | `TowerOak` | `FacadeTimber` | no | yes | 6 |
+| `column` | A plain round column, one part, from the hall floor to the roof slab | diameter 16, 2,001.1 to 2,092 | `TowerConcrete` | `HallColumn` (new) | yes | yes | 5 |
+| `collar` | An oak collar round each column's head, 0.3 proud, under the beams | diameter 16.6, 2,087 to 2,088 | `TowerOak` | `FacadeTimber` | no | yes | 5 |
+| `colpad` | A stone in the floor at each column's foot, level with the courses; the fields are cut round it and the four uplights stand on it. The pond's column stands on the island instead | 20 square, 2,001.1 to 2,001.2 | `TowerConcrete` | `HallCourse` | yes | no | 4 |
+| `xbeam` | An oak cross beam on each of the three north-south column lines (the east-west lines have accepted beams), one part, the accepted beams' section, trimmer centre line to trimmer centre line (z -110 to 138) | 3 wide, 2,088 to 2,092 | `TowerOak` | `FacadeTimber` | no | yes | 3 |
 
-Columns by line: x -177.32: 9 (z -122.32 to 122.32); -145.08: 11; -112.84: 11; -80.60 to 112.84 (seven lines): 2
-each, in the north and south rows at z +/-152.90; 145.08: 3 (the third at z -122.32, north of the east wing). West
-court 31, north 9, south 8, east none.
+**The ceiling junction.** The column runs straight up to the roof slab (21.7). The oak collar sits just under the
+beams' undersides at 2,088, so the accepted east-west beam and the new north-south cross beam read as landing on
+the column's head and dying into it. What that hides is in section 0 item 4 and section 10's accepted list. The
+other way to do it, the column stopping at 2,087 under an oak bearing block with the beams passing over, touches
+no accepted piece but leaves the column short of the slab. Open question 3.
 
-Cross beams: north-south at x -177.32, -145.08 and -112.84 (z -110 to 138); east-west at z -152.90 and 152.90
-(x +/-178.05) and z -122.32 (x +/-208.6). Hidden light between them is the accepted glow strips and Soffit lights
-plus 56 more `kit:Soffit` under the new beams (section 8).
+**The dress.** One plain shaft in `TowerConcrete`, the oak collar, no foot ring, no brass, no new finish.
+MOONLIGHT's bands and brass rings would need a toned concrete and a brass tower finish, and Palette is frozen.
+Open question 4.
 
-**Answer 23.** Every column stands between MOONLIGHT's glass and J's; that is what 21.6 asks. Each is on a mullion
-line, so seen square from MOONLIGHT it stands in front of a 2.4 mullion and its 1.6 oak inner post; at 4 across it
-is 1.7 times the mullion. 8 of the 48 stand in front of the lower floor's tinted glass, in the north and south
-rows. For those 8, answer 23 (nothing opaque between MOONLIGHT and the outside) and answer 21.6 (a grid across the
-court) pull against each other; keeping them is a judgement call, made because each stands on a mullion line and
-a grid with a hole reads as a mistake. Open question 4 keeps the option to leave them out. Open questions 3 and 4.
+**Hidden light between the beams** is the accepted glow strips and Soffit lights plus 21 more `kit:Soffit` under the
+three cross beams, midway between lattice lines (section 8).
 
-**The north and south rows** (20 columns on z +/-152.90) stand 9.6 inside J's face, 3.5 from the oak inner posts,
-and take the last 1.2 of the 4.0 upper arm of the accepted bracket on their mullion line (an accepted overlap,
-section 10; one arm each, 20 pairs in the table). No column touches a bracket's lower arm, a post, a shoe or a
-cap.
+**Answer 23.** All five stand in the west court, in front of HWA's solid lower walls and gust-room's steps; none
+stands in front of tinted glass. From the main floor's west glass the nearest is 36.8 from the plate's edge.
 
-## 3. The floor (120)
+## 3. The floor (93)
 
 | Class | What | Size | Finish | Layer | Touch | Count |
 |---|---|---|---|---|---|---|
 | `floor` | One paved floor over the whole slab: 9 slabs that meet edge to edge, from 4.8 inside J's face (the facade's shoes) to gust-room's first risers on the west and north-west and to the plate's edge elsewhere, and a 15 square in each corner under its door court | 2,001 to 2,001.1 | `TowerPave` | `HallFloor` (new) | yes | 13 |
-| `course` | A stone course under every ceiling beam, accepted or new. East-west courses run through; north-south courses stop at them. Cut at the pond, the door courts, the tower, the steps and the park's fields | 3 wide, 2,001.1 to 2,001.2 | `TowerConcrete` | `HallCourse` (new) | yes | 95 |
+| `course` | A stone course under every ceiling beam, accepted or new. East-west courses run through; north-south courses stop at them. Cut at the pond, the door courts, the tower, the steps and the park's fields | 3 wide, 2,001.1 to 2,001.2 | `TowerConcrete` | `HallCourse` (new) | yes | 68 |
 | `court` | A stone door court at each chamfer, square to it, the chamfer's whole width (52.84), from 4.8 to 21 inside the face. It covers the floor's square edges in the corner; the promenade crosses it | 2,001 to 2,001.2 | `TowerConcrete` | `HallCourse` | yes | 4 |
 | `apron` | The 0.2 between each doorway's threshold and its court, 14 wide | 2,001 to 2,001.2 | `TowerConcrete` | `HallCourse` | yes | 4 |
 | `cornerbed` | A hedge bed on each court against the kerb, on the long side of the doorway's lane | 3.6 deep, 2,001.2 to 2,001.6 | `TowerLeaf` | `HallBed` (new) | yes | 4 |
@@ -224,21 +229,21 @@ A Korean garden on the hall's floor, in the fields the courses make. Its ground:
 
 | Class | What | Size | Finish | Layer | Touch | Count |
 |---|---|---|---|---|---|---|
-| `lawn` | Grass in a field between courses, walked on | 2,001.1 to 2,001.4 | `TowerLawn` | `HallBed` | yes | 18 |
-| `moss` | Moss ground in a field; the planting stands in it | 2,001.1 to 2,001.5 | `TowerLeaf` | `HallBed` | yes | 33 |
-| `bededge` | Four stone strips round each planted bed | 0.4 wide, 0.1 proud | `TowerConcrete` | `HallCourse` | yes | 132 |
+| `lawn` | Grass in a field between courses, walked on. A field that meets a column's stone is two boxes, the stone's corner cut out | 2,001.1 to 2,001.4 | `TowerLawn` | `HallBed` | yes | 22 |
+| `moss` | Moss ground in a field; the planting stands in it | 2,001.1 to 2,001.5 | `TowerLeaf` | `HallBed` | yes | 41 |
+| `bededge` | Stone strips round each planted bed (four; six where the bed is cut round a column's stone) | 0.4 wide, 0.1 proud | `TowerConcrete` | `HallCourse` | yes | 148 |
 | `pondfloor`, `water` | The pond's dark floor and one sheet of water 0.6 deep; players wade | 2,001.1 to 2,001.2; to 2,001.8 | `TowerGiwa`, `TowerWater` | `HallBed`, `HallWater` (new) | yes, no | 1, 1 |
 | `pondrim` | A stone rim round the pond, a seat | 1.5 wide, to 2,002.1 | `TowerConcrete` | `HallCourse` | yes | 4 |
-| `island` | A round stone island at the pond's middle, round the column there | diameter 14, to 2,002 | `TowerConcrete` | `HallCourse` | yes | 1 |
-| `stone` | Stepping stones on the two lattice lines that cross the pond, rim to island; two step stones at the maru | 3 square, 1.5 apart | `TowerConcrete` | `HallCourse` | yes | 18 |
+| `island` | A round stone island at the pond's middle, round the column there | diameter 26, to 2,002 | `TowerConcrete` | `HallCourse` | yes | 1 |
+| `stone` | Stepping stones on the two lattice lines that cross the pond, rim to island; two step stones at the maru | 3 square, 1.5 apart | `TowerConcrete` | `HallCourse` | yes | 14 |
 
 **The pond** is the square pond with a round island (x -175.82 to -114.34, z -29.08 to 29.08), two bays by two in
-the west court, with the lattice's column at its middle on the island and stepping stones on the lattice lines.
+the west court, with the middle column on its island and stepping stones on the lattice lines.
 
 **The west court** (x -212.7 to -100) holds the garden: pines and maples along the west glass, bamboo at the north
 and south ends, the pond, a maru deck on its north edge, two lawns with pyeongsang south of it, a zelkova grove,
 stone benches on the lawns beside the promenade. **The north strip** (z -151.4 to -141.5) alternates bamboo or
-azalea beds with bench lawns between the north row's columns. **The east court** (x 187.5 to 208.1) alternates low
+azalea beds with bench lawns. **The east court** (x 187.5 to 208.1) alternates low
 maple beds with bench lawns, all under 2,012. **The south strip** is a hedge bed against the kerb.
 
 **Planting** is placement rows (`HALL.plants`: kind, key, place, height, spread), each built as an existing kind
@@ -246,16 +251,18 @@ in seoul-facades. The kinds are read for their parts and sizes only; no row depe
 
 | Kind | Built as | Height | Placements | Parts | Lean |
 |---|---|---|---|---|---|
-| `pine` | A pine trunk of 3 lengths and 4 pads of 4 (lean: 2 pads) | 22 to 28 | 20 | 380 | 220 |
-| `zelkova` | `planting::tree` (8) with garden_fit's limbs, lobes, soil ring and understorey | 24 to 29 | 4 | 64 | 32 |
-| `maple` | A maple clump of 4 on a trunk, with soil ring and shrub | 12 to 16 | 18 | 144 | 90 |
+| `pine` | A pine trunk of 3 lengths and 4 pads of 4 (lean: 2 pads) | 22 to 28 | 17 | 323 | 187 |
+| `zelkova` | `planting::tree` (8) with garden_fit's limbs, lobes, soil ring and understorey | 24 to 29 | 3 | 48 | 24 |
+| `maple` | A maple clump of 4 on a trunk, with soil ring and shrub | 12 to 16 | 17 | 136 | 85 |
 | `lowmaple` | As the maple, under the lower floor's level | 7 to 9.5 | 18 | 144 | 90 |
-| `bamboo` | 3 culms, each with a crown of 3 and 2 node rings | 18 to 26 | 67 | 1,206 | 804 |
-| `azalea` | An azalea of 3 discs | 1.6 to 2.4 | 138 | 414 | 414 |
+| `bamboo` | 3 culms, each with a crown of 3 and 2 node rings | 18 to 26 | 65 | 1,170 | 780 |
+| `azalea` | An azalea of 3 discs | 1.6 to 2.4 | 128 | 384 | 384 |
 | `hedge` | A shrub of 3 discs | 1.8 to 2.2 | 114 | 342 | 342 |
 | `rock` | A rock of 2 with garden_fit's 2 extra pieces and moss pad | 1.5 to 3.5 | 16 | 80 | 32 |
-| `fern` | An understorey shrub of 3 discs | 1 to 1.6 | 47 | 141 | 0 |
-| | | | 442 | 2,915 | 2,024 |
+| `fern` | An understorey shrub of 3 discs | 1 to 1.6 | 45 | 135 | 0 |
+| | | | 423 | 2,762 | 1,924 |
+
+No plant stands on a column's stone; the 19 placements that fell there are left out.
 
 **Seats float in the room, off the walls** (83 parts, 42 Seats): four pyeongsang on the two lawns south of the
 pond (each 6 parts: a top 10 by 7 at 1.2, a frame and four legs, with two cushions and a floor lantern), a maru
@@ -269,9 +276,9 @@ own, as the crate's `Garden*` rows do.
 
 | Kind | Where | Count |
 |---|---|---|
-| `kit:GardenUplight` (SpotLight up, 1, range 36, 40 degrees) | A steel block (`uplight`, 1 square by 0.5) at each column's foot, 2.8 off its centre on a course, a court, the island or the floor; 15 more under tall trees | 63 |
+| `kit:GardenUplight` (SpotLight up, 1, range 36, 40 degrees) | A steel block (`uplight`, 1 square by 0.5): four round each column's foot, 9 off its centre on its stone or the island (20); 15 more under tall trees | 35 |
 | `kit:GardenBollard` (PointLight 0.6, range 10) | A steel bollard 0.5 square by 2.4 with a lit head (`bollard`, `bollardhead`) on the promenade's outer edge every half bay, where the edge is floor, course or court | 34 |
-| `kit:Soffit` (SurfaceLight down, 0.6, range 52) | Under the new cross beams, midway between lattice lines, so none meets a column | 56 |
+| `kit:Soffit` (SurfaceLight down, 0.6, range 52) | Under the new cross beams, midway between lattice lines, so none meets a column | 21 |
 | `kit:GardenLantern` (PointLight 0.8, range 14) | In each floor lantern (6) and under each bridge (2) | 8 |
 | `kit:GardenStep` (SurfaceLight 0.5, range 6) | Under the stair's landings (7) and at the pond's rim (4) | 11 |
 | `kit:LiftCar` (SurfaceLight 1.5, range 24) | In each lift cab's ceiling panel | 2 |
@@ -286,11 +293,11 @@ the house's warm colour.
 
 ## 9. Element keys, layers, keep-outs
 
-**Element keys** (proposed; b6 maps them onto `ElementId`): `hall.columns.W/N/S` (31, 9, 8);
-`hall.beams.W/N/S` (3, 2, 1); `hall.floor.N/S/W/E` (31, 22, 37, 14) and `hall.floor.NW/SW/NE/SE` (3 each);
-`hall.bridge.N/S` (27, 23); `hall.balcony.N/S` (22 each); `hall.tower` (167); `hall.park.pond` (23);
-`hall.park.W/N/E/S` (172, 33, 36, 45 pieces, plus their placements) and `hall.park.NW/SW/NE/SE` (1 each, plus
-9 placements); `hall.lights.columns` (48), `.trees` (15), `.promenade` (68). The four `fsub` rows join
+**Element keys** (proposed; b6 maps them onto `ElementId`): `hall.columns.W` (14: 5 columns, 5
+collars, 4 stones); `hall.beams.W` (3); `hall.floor.N/S/W/E` (14, 11, 41, 11) and `hall.floor.NW/SW/NE/SE` (3 each);
+`hall.bridge.N/S` (27, 23); `hall.balcony.N/S` (22 each); `hall.tower` (167); `hall.park.pond` (19);
+`hall.park.W/N/E/S` (200, 33, 36, 45 pieces, plus their placements) and `hall.park.NW/SW/NE/SE` (1 each, plus
+9 placements); `hall.lights.columns` (20), `.trees` (15), `.promenade` (68). The four `fsub` rows join
 `junction.bay.N` and `.S`. `HALL.perKey` has each key's class counts.
 
 **Layers.** Proposed `DetailLayer` classes, appended after `FacadeCove` so no existing class's step changes:
@@ -307,10 +314,10 @@ the house's warm colour.
 | The 2.0 round the plate | from 2,001.1 up | All but `floor` |
 | The accepted facade and ceiling | the facade's table, doorways in | All (the checks' fixed set) |
 | The four doorways' lanes | 14 wide, 12 high, 40 in | All but floor, course, court |
-| The promenade and its south-east turn | 12 wide, 10 high | All but floor, course, court; columns |
+| The promenade and its south-east turn | 12 wide, 10 high | All but floor, course, court |
 | The bridges and their headroom | x 119.5 to 136, 2,030.8 to 2,042 | Columns (1 clear), park, planting |
 | The tower and the 6 round its foot | x 92.5 to 125.5, z -135 to -108 | Columns, park, planting, lights |
-| Door courts, the pond, the fields | their footprints | Courses are cut against them |
+| Door courts, the pond, the columns' stones, the fields | their footprints | Courses are cut against them; fields and planting against the stones |
 | The height rule | section 10 | Park, seats, planting |
 
 ## 10. Checks run on the table
@@ -319,18 +326,18 @@ Run by the generator over every piece against every near piece of this table and
 the six cut rows out), through a grid index, boxes by separating axes and upright cylinders as cylinders. The
 generator is a scratch script, not in the repo; the embedded table is its output and the thing to check against.
 
-- **Solids of different finishes overlapping:** none outside the accepted list (1,516 near pairs tested).
-- **The accepted list, each with its reason:** (1) a column runs to the roof slab through the oak over it: beams
-  48, cross beams 48, rafters 68; the north and south rows take the last 1.2 of bracket upper arms (20 pairs). The
-  oak inside the column is buried.
-  (2) A door court lies over the hall floor's square edges in its corner (12). (3) The stepping stones, the island
-  and its column stand in the water (18); the pond's column runs through the pond floor under the island. (4) A
-  hanger rod passes through the stair landings and gallery it carries (9). (5) Same finish: each door sill lies
-  inside the accepted transom and the sub-mullions that run through it. (6) Same oak: the three north-south cross beams end 2.0
-  inside the accepted trimmers (6 ends), and the cross beams pass through the accepted beams (60) and rafters (6)
-  they cross (`checks.sameOakContacts`). Items (1) and (6) hide part of accepted ceiling pieces and need the
-  user's word (open question 2). No new piece overlaps an accepted glow strip, cove or light; the list carries
-  no entry for them.
+- **Solids of different finishes overlapping:** none outside the accepted list (1,196 near pairs tested).
+- **The accepted list, each with its reason:** (1) a column runs to the roof slab through the ceiling over it:
+  hidden inside the five are 16 of each accepted beam on their lines (5), the accepted rafters that cross them
+  (25), the accepted glow strips that cross them (10) and the new cross beams (5). (2) The oak collar is a disc
+  0.3 proud of its column; its middle is buried. (3) A door court lies over the hall floor's square edges in its
+  corner (12). (4) The stepping stones, the island and its column stand in the water (14); the pond's column
+  runs through the pond floor under the island. (5) A hanger rod passes through the stair landings and gallery it
+  carries (9). (6) Same finish: each door sill lies inside the accepted transom and the sub-mullions that run
+  through it. (7) Same oak: the three north-south cross beams end 2.0 inside the accepted trimmers (6 ends) and
+  pass through the accepted beams (24) and rafters (3) they cross (`checks.sameOakContacts`). Items (1) and (7)
+  hide part of accepted ceiling pieces and need the user's word (open question 3). No new piece overlaps an
+  accepted light, cove, bracket or post.
 - **Same-way coplanar faces of different finishes:** none. Faces against the slab, the floor or the roof slab are
   not seen and not counted.
 - **The plate, its 2.0 and gust-room's steps:** nothing in the plate or the steps; in the 2.0 only 4 floor slabs,
@@ -339,8 +346,8 @@ generator is a scratch script, not in the repo; the embedded table is its output
 - **The tower's foot and under the bridges:** nothing of the park.
 - **The height rule (answer 23):** no park piece or plant above 2,012 in front of the lower floor's tinted glass
   (the east court, and the north and south courts east of x 76 with a 45 degree splay west; tallest plant there
-  2,010.4), none above 2,032 anywhere (tallest 2,030.0). Above the limit stand only what the user's answers put
-  there: 48 columns and 6 beams (21.6, 21.12); the bridges, balconies, lift and stair (21.1 to 21.3) with their
+  2,011.0), none above 2,032 anywhere (tallest 2,029.1). Above the limit stand only what the user's answers put
+  there: 5 columns with their collars and 3 beams (21.6, 21.12, 21.21); the bridges, balconies, lift and stair (21.1 to 21.3) with their
   rods; the four `fsub`. The lift and stair stand wholly inside the corridor's width, where the main floor has no
   glass. The two bridge heads and their sills reach x 136, 4 past the corridor's east glass line (18 pieces): open
   question 5.
@@ -349,6 +356,8 @@ generator is a scratch script, not in the repo; the embedded table is its output
   within one riser, a 3.5 guard, the lift's glass, J's glass, or gust-room's deck piece at the corridor's end. The
   pond rim (1.0), the maru (1.0) and the pyeongsang (1.2) are under two risers: climbs, by design.
 - **Lights:** no accepted or new Soffit light stands in a column.
+- **The columns:** none in front of tinted glass; nearest J's face 32.2, gust-room's first riser 16.8, the
+  promenade 4.8; no seat or stepping stone on a column's stone.
 - **The balconies:** the lowest balcony piece is 9.4 over the nearest study tree's crown.
 - **Planting:** no two plants on one spot; no trunk in a column, a seat or a fitting.
 - **Counts:** the tables above are the table's own class counts.
@@ -361,59 +370,61 @@ generator is a scratch script, not in the repo; the embedded table is its output
 
 | | Detailed | Lean |
 |---|---|---|
-| Columns and cross beams | 54 | 54 |
-| The floor | 116 | 116 |
+| Columns, collars and cross beams | 13 | 13 |
+| The floor | 93 | 93 |
 | Bridges, balconies, lift and stair (265 rows: 261 pieces and the 4 `fsub`; less the 6 facade rows cut) | 259 | 259 |
-| Park ground and water | 212 | 80 |
+| Park ground and water | 236 | 88 |
 | Seats | 83 | 71 |
-| Light fittings | 149 | 137 |
-| Planting | 2,915 | 2,024 |
+| Light fittings | 121 | 109 |
+| Planting | 2,762 | 1,924 |
 | Seats (invisible) | 42 | 42 |
-| **Total** | **3,830** | **2,783** |
+| **Total** | **3,609** | **2,599** |
 
-The place stands at 414,397 of 750,000; with this, 418,227. The lean alternative drops the bed edges (132), the
+The place stands at 414,397 of 750,000; with this, 418,006. The lean alternative drops the bed edges (148), the
 cushions' and lanterns' small pieces (24), the ferns, the bamboo's node rings, half the pine pads and garden_fit's
-tree and rock extras (891). No part is drawn that changes nothing a player sees: a column, beam, floor slab and
+tree and rock extras (838). No part is drawn that changes nothing a player sees: a column, beam, floor slab and
 course are one part each along their length.
 
 ## 12. Open questions for the user
 
-These sixteen are the artifact's "What the user is asked", from one list (`questions` in the generator).
+These sixteen are the artifact's "What the user is asked", from one list (`questions` in the generator). The user
+answered all but the columns: 21.20 "Yes, go on with it" takes every recommendation; 21.22 "Yes, cut the openings"
+takes question 5 (a) as drawn. Questions 2 to 4 are the redraw's and are open.
 
 1. **What "one tall interior hall" means.** (a) The whole volume is the hall and the park is its floor, as drawn;
-   (b) a separate hall room on part of the court. Recommended: (a).
-2. **The column grid.** (a) J's mullion lattice, 32.24 by 30.58: 48 columns, every accepted ceiling piece stays, 6
-   cross beams added, and each column runs through the accepted oak over it (48 beams, 68 rafter crossings, the
-   last 1.2 of 20 bracket arms hidden inside columns), and the three north-south cross beams end 2.0 inside the
-   accepted trimmers (6 ends, same oak); no glow strip, cove or light is met. This needs the user's word; (b) the building's own grid: three columns, accepted beams re-cut; (c) a uniform 30 by 30:
-   accepted beams re-cut. Recommended: (a).
-3. **Column diameter.** (a) 4; (b) 6; (c) 8. Recommended: (a).
-4. **Columns, the view out and the east court.** (a) As drawn: 48, none in the east court, none nearer J's face
-   than 9.5; for the 8 in front of tinted glass answers 23 and 21.6 conflict and keeping them is a judgement
-   call; (b) add the rows 7.9 inside the east and west glass (14 columns, 2 beams), each burying 2.9 of a
-   bracket's 4.0 arm and standing 1.8 from an oak post; (c) as (a) and also leave out the 8 in front of tinted
-   glass. Recommended: (a).
+   (b) a separate hall room on part of the court. Answered (21.20): (a).
+2. **The redraw: five thick columns (21.21).** Five round columns 16 across (`Plan.COL_R` 8) in the west court, on
+   J's mullion lines, nearest neighbours 97.2 apart; none in front of tinted glass; three cross beams. (a) Five, as
+   drawn; (b) three, on the west court's middle line; (c) six, two rows of three, which narrows the pond by 16.
+   Open. Recommended: (a).
+3. **How a column meets the ceiling.** (a) Straight up to the roof slab with an oak collar under the beams: hides
+   16 of 5 accepted beams, 25 rafter crossings and 10 glow strips inside the columns, nothing moved or re-cut;
+   (b) the column stops at 2,087 under an oak bearing block: no accepted piece touched, but it does not reach the
+   slab. Open. Recommended: (a); it needs the user's word.
+4. **The columns' dress.** (a) One plain `TowerConcrete` shaft with the oak collar, no foot ring, no brass, no
+   new finish; (b) a foot ring as well, in oak or an existing tower metal (5 parts); (c) MOONLIGHT's bands and
+   brass rings: two new tower finishes and about 235 parts. Open. Recommended: (a).
 5. **The balconies cut the accepted facade.** (a) A 14.5 by 12.4 opening, two panes and one sub-mullion out per
    end; the bridge is not shifted, because gust-room's opening at the corridor's east walk fixes it at plate x
    187.5 to 199.5 and the only frame-clear bay starts 2.2 east of it, so its head widens 4.5 east, 4 past the
-   corridor's east glass line; a colliding sill in the accepted transom; (b) one pane, 6.9 wide, no frame cut; (c) no cut. Recommended: (a).
+   corridor's east glass line; a colliding sill in the accepted transom; (b) one pane, 6.9 wide, no frame cut; (c) no cut. Answered (21.22): (a), cut as drawn.
 6. **The sill at the balcony door.** (a) Keep the accepted transom, with the colliding sill in it, a 0.6 step;
    (b) cut it for a flush floor.
-   Recommended: (a).
+   Answered (21.20): (a).
 7. **The bridges' width, height and structure.** 12 wide at 2,032. (a) Hung on 0.4 rods; (b) on posts.
-   Recommended: (a).
-8. **Which end gets the lift and stair.** (a) North; (b) south; (c) both. Recommended: (a).
-9. **The stair's form.** (a) Round the lift; (b) three straight flights. Recommended: (a).
-10. **The glass lift.** (a) A fixed cab at each stop, a teleport ride; (b) a car seen to travel. Recommended: (a).
+   Answered (21.20): (a).
+8. **Which end gets the lift and stair.** (a) North; (b) south; (c) both. Answered (21.20): (a).
+9. **The stair's form.** (a) Round the lift; (b) three straight flights. Answered (21.20): (a).
+10. **The glass lift.** (a) A fixed cab at each stop, a teleport ride; (b) a car seen to travel. Answered (21.20): (a).
 11. **The balconies and the weather.** The answer to 21.5: no part of the hall is open to the sky; the balconies
-    are open air but dry under the 2,092 slab. (a) Dry, under the roof slab; (b) let them feel the weather. Recommended: (a).
+    are open air but dry under the 2,092 slab. (a) Dry, under the roof slab; (b) let them feel the weather. Answered (21.20): (a).
 12. **Over the balcony rail.** (a) Leave it: a player lands on the ring, or on the band, where answer 7's updraft
-    edges are the catch; (b) an updraft edge on each balcony as well. Recommended: (a).
+    edges are the catch; (b) an updraft edge on each balcony as well. Answered (21.20): (a).
 13. **The park's height rule.** (a) As drawn (2,012 before tinted glass, 2,032 elsewhere); (b) 2,012 everywhere.
-    Recommended: (a).
-14. **Water.** (a) The square pond; (b) a lawn in its place. Recommended: (a).
-15. **Light.** (a) 174 lights as drawn; (b) about 39 fewer uplights. Recommended: (a).
-16. **Detailed or lean.** 3,830 or 2,783. Recommended: detailed.
+    Answered (21.20): (a).
+14. **Water.** (a) The square pond; (b) a lawn in its place. Answered (21.20): (a).
+15. **Light.** (a) 111 lights as drawn; (b) 25 fewer uplights. Answered (21.20): (a).
+16. **Detailed or lean.** 3,609 or 2,599. Answered (21.20): detailed.
 
 ## 13. For b6, gust-sky, gust-room and sky-rain
 
@@ -430,7 +441,8 @@ These sixteen are the artifact's "What the user is asked", from one list (`quest
   two-stop lift: stops, floors and door places are `HALL.tower.cabs`. NPC routes do not use the park (21.10).
 - **gust-room.** Section 1's table. Messages sent: the seam numbers above (bridge x 119.5 to 131.5 from 2.0 off the
   plate, deck 2,030.8 to 2,032.0, guards' centre lines at plate x 187.7 and 199.3, the gallery's guard along
-  plate y 242, the floor at 2,001.1 to the risers and the plate's edge, the course lines, the nearest columns).
+  plate y 242, the floor at 2,001.1 to the risers and the plate's edge, the course lines, and the nearest column after the
+  redraw: 16 across at plate x -44.84, its edge 16.84 past the west steps' first riser).
 - **sky-rain.** The open-to-sky list is empty. Balcony footprints sent (J frame, n north): neck x 121.70 to
   136.22, platform x 118.96 to 138.96, n 162.5 to 176.1 north and -176.1 to -162.5 south, deck top 2,032, under
   the roof slab at 2,092.
