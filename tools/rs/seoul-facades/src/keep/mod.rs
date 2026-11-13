@@ -9,18 +9,20 @@
 //! | `stadium-roof-skin` | the Roof page's rows | 0; as above |
 //! | `stadium-rig-clearance` | Production's rings and fixtures (page), the rig envelopes (input) | `RING_CLEAR`, `FIXTURE_CLEAR`, `BEAM_GAP` ([`rig`]) |
 //! | `interface-band` | G2's rows (input) | 0; touching within `Kit.Detail.JOINT_TOL` |
-//! | `junction` | GUST's junction storey ([`Junction`]) | 0 |
+//! | `junction` | GUST's junction storey ([`Junction`]); under the move (`game::junction::GLAZING` on) the building's plate in it ([`plate`]) | 0 |
 //! | `lift-core`, `below-heads`, `walk` | the lobbies and cores, the landings below, the walks' headroom (inputs, sized by their owners) | 0 |
 //!
 //! The drum and roof keep-outs are the volume's solids for placement; the stadium check measures the whole volume,
 //! the bowl under the roof included, by [`Stadium::depth_in`].
 //!
 //! - [`peers`]: the pages read; [`stadium`]: the volume; [`rig`]: the rig's solids; [`column`]: vertical lines
-//!   through indexed solids; [`error`]: [`KeepError`].
+//!   through indexed solids; [`plate`]: the building's plate as the junction keep-out under the move; [`error`]:
+//!   [`KeepError`].
 
 pub mod column;
 pub mod error;
 pub mod peers;
+pub mod plate;
 pub mod rig;
 pub mod stadium;
 
@@ -56,7 +58,7 @@ pub const JUNCTION_INSET: f64 = 30.0;
 const OWNER_ROOT: &str = "seoul.towers";
 
 /// GUST's junction storey: its footprint (block 2's outline inset [`JUNCTION_INSET`], plan) from [`JUNCTION_FLOOR`]
-/// to [`JUNCTION_TOP`].
+/// to [`JUNCTION_TOP`]; under the move, the building's plate in it ([`plate::PlateValues::keep_out`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Junction {
     /// The footprint, convex and counter-clockwise.

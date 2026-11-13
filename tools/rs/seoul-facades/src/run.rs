@@ -47,7 +47,9 @@ use crate::CODE_HASH;
 use crate::game::fitout::pieces::PieceValues;
 use crate::game::ground::StoreyRule;
 use crate::game::ground::{hall_outline, places};
+use crate::game::junction::GLAZING;
 use crate::game::show::{CHAMFER_SAMPLE_PATHS, ShowRole, chamfer_sample};
+use crate::keep::plate::PlateValues;
 use crate::lower::section::hull;
 use crate::lower::{Coplanar, Placement};
 use crate::names::{ElementId, Mat, StudyTower};
@@ -147,13 +149,21 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
     let (heights, heights_fp) = lifts::LiftHeights::read(&kit)?;
     let (coplanar, coplanar_fp) = Coplanar::read(&kit)?;
     let (pieces, pieces_fp) = PieceValues::read(&kit)?;
-    let kit_fp = FingerprintBuilder::new(KIT_DOMAIN)
+    let mut kit_fp = FingerprintBuilder::new(KIT_DOMAIN)
         .fingerprint(&show_fp)
         .fingerprint(&park_fp)
         .fingerprint(&heights_fp)
         .fingerprint(&coplanar_fp)
-        .fingerprint(&pieces_fp)
-        .finish();
+        .fingerprint(&pieces_fp);
+    // The move's junction (`game::junction`): the building's plate is the storey's keep-out, read only with it on.
+    let plate = if GLAZING.is_on() {
+        let (values, plate_fp) = PlateValues::read(&kit)?;
+        kit_fp = kit_fp.fingerprint(&plate_fp);
+        Some(values.keep_out())
+    } else {
+        None
+    };
+    let kit_fp = kit_fp.finish();
     let pages = inputs.repo.join(checks::PEER_PAGES);
     let mut site = SiteData::load()?;
     let places = places::read_run(inputs.repo, &pages)?;
@@ -288,7 +298,15 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         });
     }
     if inputs.checks {
-        out.checks = checks::outcomes(inputs.repo, &kit, &joints, &checked, &band_solids, &out.elements)?;
+        out.checks = checks::outcomes(
+            inputs.repo,
+            &kit,
+            &joints,
+            &checked,
+            &band_solids,
+            &out.elements,
+            plate.as_ref(),
+        )?;
     }
     Ok(out)
 }
