@@ -225,15 +225,11 @@ end
 
 local Systems = {}
 
+-- The decks and the main slab stand behind the cladding's keep-out (Kit.Room.CladIn in from the plate's edge, clad by
+-- Systems.Room), with no edge bands of their own; the slab's ledge strips run on to the plate edge over the cladding.
 function Systems.Structure(f)
-	local r = D.RECESS
-	local inner = { r, r, PLATE - r, PLATE - r }
-	local edges = {
-		{ name = "EdgeSouth", axis = "x", c = 0, a0 = 0, a1 = PLATE, outward = -1, corners = "through" },
-		{ name = "EdgeNorth", axis = "x", c = PLATE, a0 = 0, a1 = PLATE, outward = 1, corners = "through" },
-		{ name = "EdgeWest", axis = "y", c = 0, a0 = r, a1 = PLATE - r, outward = -1, corners = "butt" },
-		{ name = "EdgeEast", axis = "y", c = PLATE, a0 = r, a1 = PLATE - r, outward = 1, corners = "butt" },
-	}
+	local inset = Kit.Room.CladIn
+	local inner = { inset, inset, PLATE - inset, PLATE - inset }
 	-- the deck below carries the finishes FINISH_T under the datum, and drops under the pit and the lounge
 	local below = {}
 	for _, b in Surfaces.minus(inner, { Plan.DANCE, Plan.CLUB_LOUNGE }) do
@@ -242,8 +238,8 @@ function Systems.Structure(f)
 	table.insert(below, { "BodyUnderPit", rect(Plan.DANCE), Plan.Z_LOWER - Plan.PIT_DEPTH - D.FINISH_T })
 	-- and under ECLIPSE's sunken sofa lounge
 	table.insert(below, { "BodyUnderLounge", rect(Plan.CLUB_LOUNGE), Plan.Z_LOWER - Plan.CLUB_LOUNGE_DROP - D.FINISH_T })
-	Build.Structure.deck(f, "MegaDeckBelow", below, Plan.Z_DECK_BOT, Plan.Z_LOWER, edges)
-	Build.Structure.deck(f, "MegaDeckAbove", { { "Body", inner } }, Plan.Z_SOFFIT, Plan.Z_DECK_TOP, edges)
+	Build.Structure.deck(f, "MegaDeckBelow", below, Plan.Z_DECK_BOT, Plan.Z_LOWER, {})
+	Build.Structure.deck(f, "MegaDeckAbove", { { "Body", inner } }, Plan.Z_SOFFIT, Plan.Z_DECK_TOP, {})
 	-- the slab stops at the stair void, and under each water channel it is recessed to the
 	-- bottom of the channel's basin
 	local holes = { Plan.VOID }
@@ -251,7 +247,7 @@ function Systems.Structure(f)
 		table.insert(holes, ch)
 	end
 	local bodies = {}
-	for _, b in Surfaces.minus({ 0, 0, PLATE, PLATE }, holes) do
+	for _, b in Surfaces.minus(inner, holes) do
 		table.insert(bodies, { "Slab", b })
 	end
 	local zBasin = Plan.Z_MAIN - Plan.CHANNEL_DROP - D.BASIN_D
@@ -300,22 +296,31 @@ function Systems.Stair(f)
 	Build.Stair.stair(f, "MonolithicStair")
 end
 
--- Both floors' facade on all four sides: main-floor bays with fins over both floors, the
--- lower floor's glass in front of its solid walls (house Glass) and along UMBRA and ECLIPSE, which
--- are open to it (Plan.TINTED_GLASS, in TintedGlass), fins under the open portal.
+-- Both floors' facade on all four sides, without fins (brief 66 answer 3): the main floor's bays, and the lower
+-- floor's along UMBRA and ECLIPSE, which are open to it (Plan.TINTED_GLASS, in TintedGlass), and in front of HWA's
+-- solid walls, every span the tints leave, in TowerOak panels (Kit.Room.Finish.Oak; answer 21.17).
 function Systems.Envelope(f)
 	local zM, zS, zL, zC = Plan.Z_MAIN, Plan.Z_SOFFIT, Plan.Z_LOWER, Plan.Z_LOWER_CEIL
 	for _, l in Facade.mainLines() do
-		Facade.facadeBays(f, "Glass" .. l.name, "Fins" .. l.name, l, zM, zS, zL, zS, l.opts)
+		l.opts.noFins = true
+		Facade.facadeBays(f, "Glass" .. l.name, nil, l, zM, zS, zL, zS, l.opts)
 	end
 	for _, l in Facade.lowerLines() do
-		l.opts.tints = {}
+		l.opts.noFins = true
+		local tinted = {}
 		for _, t in tintedLines() do
 			if t.axis == l.axis and t.c == l.c then
-				table.insert(l.opts.tints, { t.a0, t.a1, F.TintedGlass })
+				table.insert(tinted, { t.a0, t.a1 })
 			end
 		end
-		Facade.facadeBays(f, "Glass" .. l.name, "Fins" .. l.name, l, zL, zC, zL, zC, l.opts)
+		l.opts.tints = {}
+		for _, s in tinted do
+			table.insert(l.opts.tints, { s[1], s[2], F.TintedGlass })
+		end
+		for _, s in Build.Room.cut(l.a0, l.a1, tinted) do
+			table.insert(l.opts.tints, { s[1], s[2], Kit.Room.Finish.Oak })
+		end
+		Facade.facadeBays(f, "Glass" .. l.name, nil, l, zL, zC, zL, zC, l.opts)
 	end
 end
 
