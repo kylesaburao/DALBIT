@@ -154,6 +154,21 @@ dir1, which works under the main director dir-1 (the user: "The other director i
   raycast upwards that prevents the sky from being seen directly above). The rain system should not do runtime check
   but rather determine at build time". Today the rain carriers are placed by hand round the Building's plate and the
   portal's ends (`studio/sky/SkyCarriers.luau`), and the stadium has its own hand-made dry zone (`DryZone.luau`).
+  Owner: the new builder sky-rain under dir1 (dir-1: none of its builders owns studio/sky).
+- **Second round** (the user, 2026-11-13: "Interview me further on the moonlight walls and gust integration. I also want
+  concrete columns in the gust skyfloor because there currently are none and therefore are no load bearing supports").
+  J's only supports are the 32 roof posts 25 outside its glass (`docs/detail-notes/66/facade-detail.md`).
+- 21.6 **Columns**: "Grid across the park": a regular grid of concrete columns across the court and park, clear of
+  MOONLIGHT, the bridges, the park lift and the stair. gust-hall's.
+- 21.7 **Column look**: "Round, plain": plain round board-formed concrete, straight up to the ceiling.
+- 21.8 **MOONLIGHT's base** (the 11-stud band between the park at 2,001 and the lower floor): "Stepped seating": wide
+  stone steps along the base, sittable, facing the park. gust-room's, with gust-hall for the park side.
+- 21.9 **The lower floor's tinted glass**: "Keep it tinted": only the solid parts take GUST's finish (21.4).
+- 21.10 **Park entry**: "Lift and stair only": no doorway from the park into MOONLIGHT; its rooms, routes and NPC paths
+  stay as they are.
+- 21.11 **Name sign**: "No sign": MOONLIGHT's outside carries no wordmark.
+- 21.12 **The hall's ceiling**: "Beams on column lines": oak beams along the column grid with hidden light between
+  them. gust-hall's.
 22. **Swap first** (the user, 2026-11-12, later): "Please just focus on the moonlight swap, and make the facade and park
     corrections later". Then, clarifying: "b7 gust facade is accepted. pause the interior hall for now". So turn 3 keeps b7's accepted J
     facade (answers 18 and 20) with gust-sky's building on the move's frame, the G arrival, b6's step 4 and the Sky Garden
