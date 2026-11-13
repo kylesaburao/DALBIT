@@ -1,6 +1,6 @@
 # Director handoff
 
-## Live state (2026-11-12, about 20:00, before compaction)
+## Live state (2026-11-12, late evening)
 
 **DO NOT DISCONNECT ROJO** (the user, 2026-11-12): no `places.sh stop`, no serve restart, no checkout move that needs
 one, no landing where a folder vanishes (folder check from the merge base prints nothing); nothing asks for a reconnect.
@@ -14,28 +14,32 @@ Play, no captures (answer 19). Wind down outside the priority; half the stopped 
 11pm except the move. **Replace a builder at 400k subagent_tokens without waiting** (director skill, cdd2cae1a).
 Model rule: builders/implementers Opus, Fable design only, Sonnet playtests/reads/judges. Cap 750,000.
 
-**Places** (all connected): MOONLIGHT 34872 main (turn 1 live; 398,551 parts; Source sizes matched at 1864d7ba7, only
-DalbitDistrict_Pre5o extra); TestPlace2 34873 at aa7d8caa1 (b5's, for step 3); TestPlace 34874 g2's; TestPlace3 34875 g4's.
+**Places** (all connected): MOONLIGHT 34872 main (turn 1 live; 398,551 parts); TestPlace2 34873 at c9173f20d
+(b5r-66-look: gust-sky's close + step3 fixes, b6 step 4 + J facade with GLAZING On, test data; built: Building turned,
+GroundHall, Towers 89,135 with the facade, place 375,860 parts); TestPlace 34874 g2's; TestPlace3 34875 g4's.
 
-**On main today (move):** step 1 frame (turn 1 live, 11503b4aa sums), 1b E+F 3755b3110, J club runtime 3cc8fa045, g4's
-ECLIPSE playback in the frame d32d6d798 (proofs SAME), b7 trim f9b97bcd9 (Towers 86,668 on main pages, not yet live),
-facade spec ab0e278c6, hook diff by the user 34e2d0c4c.
+**On main today (move):** step 1 frame, 1b E+F 3755b3110, J club runtime 3cc8fa045, g4's ECLIPSE playback d32d6d798,
+b7 trim f9b97bcd9, facade spec ab0e278c6. Brief 66 answers 23 (MOONLIGHT's view out: nothing opaque on J's faces) and
+24 (judge NPC paths at the NPCs' real size; fix the few tables, never skip them) and the director's step 3 calls.
 
-**Running (message by name; the names below are the replacements):**
-- gust-sky a2f5f6ab5c60180c3: gust-sky-1b-close (H stamps + I G arrival, held 181 commit excluded) rebased at c1b2b9256
-  with the pitFootprint turned test; proofs at tip; then send b5 the tip, Kit.ARRIVAL.Gust, `Build.GroundHall.build(workspace.Dalbit)`.
-  H and I land only at turn 3.
-- g4 a4ba400510561dc59: its floorY/scan-target turned test (helper a4ea2e357d6beaac8) goes onto the close branch; E6 after reset.
-- b6 a836637d9c201d97d: step 4 rebase onto f9b97bcd9 (helper ad2c7390339178c75) -> b5; shared surface + facade build on
-  b6-66-turn3 (helper a8e5c162291d45f2a; GLAZING Off until the frame moves; find the 0.04 mullion rise); then fan-out,
-  gust-lobby takes the section 12 check test and 64 Soffit lights.
-- b5 a16684df59e8107ba: step 3 (docs/detail-notes/66/b5-step3-look-plan.md): assembles b5r-66-look when gust-sky's and
-  b6's shas arrive; folder check, checkout move, build and Play each on my clearance. Other b5 work held (area file).
-- Idle: b7 ac4b6969d791143a0 (T10 look, hall design paused), gust-lobby a68eebd4792a513b8, skygate-sky aba4b07bf20b82225,
-  g2, b4.
+**Turn 3's stack (all off main until the turn):** gust-sky-1b-close 6c2212b63 (H, I, tests); gust-sky-turn3-switch
+98084a39a (Kit.Building on the move's frame, Arrival Gust, Closed GARDEN); gust-sky-step3 92140d29e (joints float32
+rounding value, NPC G under Gust, NpcCast turned + 1.5 retry + step-in, path gate at the NPC radius + negative controls
+0e8fbc987); gust-sky-switchtests 31d2ae6e1 (the 15 switch suites pass; fixture rule: Kit.Site by name, the math
+identity by a named constant); b6-66-on cd562adbd (step 4, surface, jrows, gust-lobby's lights, GLAZING On, pages on the
+move's frame; ready). Expected snapshot diff: 5,449 ±180 orientation, 2,893 position 0.0005, 7 orientation rounding,
+Spawn row gone (b5's notes afc4ddf0f). MOONLIGHT check: exactly one SpawnLocation (LobbySpawn).
 
-**Next for me:** b5's head -> folder check from aa7d8caa1, clear the move, Source-size check, the build helper, the
-Sonnet playtest; then turn 3's release (writer: sibling build on the move's frame, Towers turn, gates, Play).
+**Running:** gust-sky a2f5f6ab5c60180c3: implementer V on the lift exit (riders still in the car as doors close: 13 of
+33 street guests stuck at G, 14 Greet NoPath from Lift5's car / the bare slab west of x 59; club vestibule #154 was the
+flush door shutting); then one sha to b5. b5 a16684df59e8107ba: merges it, folder check to me, then the final replay of
+checks 5 and 6 with scripted seating at #51, #85, #261 (bar: 0 NoPath at the NPC radius beyond identity's; the controls
+ok; lift, Greet, HallRelease lines clean). b6 a836637d9c201d97d: done for turn 3. Idle: g4 (E6 after reset), b7,
+gust-lobby, skygate-sky, g2, b4.
+
+**Next for me:** gust-sky's sha -> b5's folder check -> clear the move and the replay; on PASS release turn 3 to a
+moonlight-writer (land the stack from a worktree with the folder check from the merge base, sibling build on the move's
+frame, Towers, GroundHall, gates, snapshot against the expected diff, Play).
 
 **After the reset:** g4 E6; b5 Stage B (rebase on 88ca3990d), Scripts row (fix the build mock's typeof), PR2, P14b; b4's
 run_suites/apply items; paused GUST work per the priority list above.
