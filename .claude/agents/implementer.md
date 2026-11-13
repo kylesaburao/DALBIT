@@ -40,7 +40,7 @@ other sections:
 - **Heavy runs** (docs/BUILDER.md "Heavy runs" item 1): never run the full suite or `--rebaseline`. Before hand-back,
   run `tools/rs/bin/code_quality --check-new` once as a background job with `mwait`, fix any FAIL (a new file passes as
   `NEW <path>`; land.sh records it), and report its last three lines (the user, 2026-11-11). Run only the affected suites
-  (`tools/rs/bin/run_suites --cache --only <name>`) from the worktree's root (`--only` exits 1 on a name that matches no suite), and check each file you changed with
+  (`tools/rs/bin/run_suites --cache --only <a> --only <b>`, one `--only` per name) from the worktree's root (`--only` exits 1 on a name that matches no suite; a new suite file is listed only once committed), and check each file you changed with
   the gate's per-file tools: `luau-lsp analyze --formatter=plain --defs=<repo>/tools/luau/globalTypes.None.d.luau
   --sourcemap=<scratch>/sourcemap.json <file>` (the sourcemap made once with `rojo sourcemap default.project.json -o
   <scratch>/sourcemap.json`, a one-shot, not a serve; without it the check shows false "Unknown require" lines and misses
