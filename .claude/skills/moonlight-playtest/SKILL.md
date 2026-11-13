@@ -33,6 +33,9 @@ checklist in the brief that asked for this run. Then follow this list.
   (`os.clock` against wall time, an unfocused Studio) that the server is falling behind, physics is throttled or game
   time ran slow.
 - Force rare events from a server script (a visit, an order, a flare-up) rather than waiting for chance.
+- **Unseat before any teleport:** set `Humanoid.Sit = false` and wait a frame, or teleport only while
+  `Humanoid.SeatPart == nil`. A seated character's SeatWeld carries its Seat with a `PivotTo` or CFrame write, so an
+  anchored Seat gets moved (gust-hall's TestPlace Play, 2026-11-13: Bench_210's Seat followed the character).
 - A run that touches a screen captures every state the change affects, at desktop and phone (844 x 390), saved under `docs/*-captures/`, and says what each shows (`docs/ops/ui-loop.md` stage 4). Phone is always possible: on the Play client set `LocalPlayer:SetAttribute(Kit.Display.ViewportOverrideAttribute, Vector3.new(844, 390, 1))` and clear it before the stop (`docs/ops/ui-loop.md` "Phone captures in Studio"); never report a phone capture as impossible. Other captures only when the brief asks.
 - No FPS, frame-time or MicroProfiler checks.
 
