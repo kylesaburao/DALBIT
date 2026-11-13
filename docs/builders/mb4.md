@@ -26,7 +26,7 @@ director.
 **Worktrees and branches** (the old session's scratchpad, /private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/1055c968-e50e-4d66-9111-8524fb7efcf6/scratchpad/g4/,
 may be gone): no g4 branch is on origin and none holds unlanded work. Every g4-* branch is landed or folded and safe to
 remove (g4-docs to -docs7, -fix, -land, -loud, -venue, -wire, -e1, -e2, -hold, -onair, -showdeck, -venuevote,
--e1eclipse, -e2line, -e2feed, -e3club, -e4rig, -guestset, -e5enable, -stale, -housereaders, -193predict), with their
+-e1eclipse, -e2line, -e2feed, -e3club, -e4rig, -guestset, -e5enable, -stale, -housereaders, -193predict, -docs8, -66-frame; g4-66-onh once gust-sky has squashed its pitframe test onto gust-sky-1b-close), with their
 worktrees.
 
 **Decisions in force** (brief 61 items 146 to 148, 181, and the director): lights follow the deck carrying the bassline,
@@ -94,23 +94,18 @@ ended 135 s after LEAVE.
   DJ swap (DjSwaps) fires on the release's track change and its clock was frozen in the hold, so stand 2's DJ walks down
   at once and the incoming one sets off only then, leaving the stand empty for the walk.
 - The skip vote by stadium players only: not runnable live (one Play client); verified offline (6ca72ebfa).
-- **In flight: brief 66 answer 8, "Keep it in the building's frame"** (the director's priority, 2026-11-12;
-  docs/detail-notes/66/move-plan.md section 8's ECLIPSE show data row, about line 207, and section 10 item 8). ECLIPSE's
-  saved show data (EclipseManifest, PreparedNumerics) stays in the building's own frame; playback applies Kit.Building
-  through BuildingFrame (DalbitShared). No saved number changes. Split with gust-sky (agentId ac489864a5da2d422): its
-  implementer J converts the club runtime (ClubLifeGeo boxes and pit, ClubMin/Max, haze cells, lasers' rootZ as a venue
-  frame, ConePlaces, the pit/VIP stamp readers) on branch gust-sky-1b-j, with a "venue hands its frame in" API; g4 converts
-  prepared-show playback: EclipseManifest's fixture positions and yaws, its ShowTypes.Zone centre+halfExtents zones, the
-  ring ovals, vipReach's x/z spans and the PreparedNumerics consumers (points through the frame, the frame's yaw added to
-  yaws, zone tests with the query point carried into the building's frame). Accepted plan: (1) a read-only survey helper
-  (agentId ad40292a4b718b7d6, running at the hand-over; its report goes to the new g4) maps every playback read, hashed or
-  not, and whether unhashed seams suffice (the director prefers no hashed change, so no regeneration); (2) one Opus
-  implementer on J's sha (gust-sky sends it) puts the frame in at one seam (the venue frame handed into the show
-  session), with offline tests at a turned frame (yaw -30.928, y0 12: fixtures, aims and lights on the turned rig, zone
-  membership turned) and the identity byte-identical; (3) proofs by hand at today's place (ECLIPSE and rave golden SAME;
-  any hashed change goes through the director with --director and must regenerate byte-identical); (4) land.sh with the
-  folder check from the merge base, then send the head to b5 for step 3 (the test build and Play in TestPlace2, no
-  captures). Nothing written yet.
+- **Brief 66 answer 8, "Keep it in the building's frame": landed** (d63364515, main d32d6d798, 2026-11-12). ECLIPSE's
+  saved show data (EclipseManifest, PreparedNumerics) stays in construction terms. The show core consumes it there,
+  and the one place a saved point enters the world is RaveShow's deps.point. RigClub.driveOf builds one
+  VenueFrame.place(BuildingFrame, Kit.Building) (J's API) for the engine's lasers and RaveRigCones.new. The new pure
+  module SavedFrame.pointOf carries each point construction -> plate (x, -z, y - Kit.Y0) -> world; at the identity frame it
+  is Vector3.new itself, so the output is the same bit for bit. No hashed file or saved number changed. Suite savedframe
+  (turned frame 68,134 -> 1460.116,231.491, yaw -30.928, y0 12) passes 6/6; ECLIPSE PROOFS SAME (--plain) and GOLDEN
+  SAME against 3cc8fa045. The pit/VIP stamps (PitBox/VipBox world CFrames) and their readers (ClubRigHeads, RigCache,
+  RaveRigCones.aimHeads, ClubRigConfig, ClubRigFixtures, ClubRigHaze, ConePlaces) are gust-sky's H. g4's heads
+  floorY/scan-target test at the turned frame (pitframe.luau, g4-66-onh a23f67d3c, 4/4, no bug in H) is squashed onto
+  gust-sky-1b-close by gust-sky. b5 runs step 3 (the TestPlace2 build and Play, check 9) from main. Survey:
+  scratchpad g4/survey-66.md (may be gone).
 - E6 (the two-client ECLIPSE Play, prep section 7 slice 4), held until after the 11pm usage reset; the director sends the
   go. The director's decision: a Studio-only test seam injected into TestPlace3 for the run (never committed, removed and
   checked gone after), so the scripted participant B (a mock Player table; today MixVenue's playerOf is
