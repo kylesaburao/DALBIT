@@ -4,7 +4,9 @@
 
 **Session dir1 shut down (2026-11-13, the user: "Shutdown").** Nothing in flight; every builder idle with its area file
 current. The builder agent ids below are historical: a new director starts fresh builders from `docs/builders/<name>.md`.
-Rojo and the auto-pull were left running (DO NOT DISCONNECT ROJO); all four serves answered 200 at shutdown.
+The user saved MOONLIGHT after turn 3. On the user's word ("shutdown yours and have it start") dir1 stopped every serve
+and the auto-pull with `places.sh stop`; the new director starts them: `tools/director/places.sh serve 34872 34873 34874 34875`,
+then asks the user to reconnect each place. Checkouts: TestPlace2 3b1cf3d08, TestPlace 437c09ff6, TestPlace3 cdfaaee59.
 
 **DO NOT DISCONNECT ROJO** (the user, 2026-11-12): no `places.sh stop`, no serve restart, no checkout move that needs
 one, no landing where a folder vanishes (folder check from the merge base prints nothing); nothing asks for a reconnect.
@@ -25,7 +27,7 @@ LobbySpawn). Gates: locks, counts, joints/coplanar PASS; Workspace 414,397 parts
 PASS (gate 331 ok, 0 FAIL, controls ok; jeongja refuses "NOBODY SERVES HERE NOW"); replay of 6 and 8 PASS (parties
 arrive, seat and leave through G to HallRelease within 2 studs; a player's order lands in about 70 s). New sums on main
 10d21bd96 (building 55,964 lines, checksum 819009510; groundhall.sums new). Backups in MOONLIGHT's ServerStorage:
-SeoulGraft_turn3_Towers, Building_turn3 (delete only on the user's or b5's word). Not saved: the user saves.
+SeoulGraft_turn3_Towers, Building_turn3 (delete only on the user's or b5's word). Saved by the user.
 
 **Post-move list (the next pass, in this order):** NPC walks: Gather NoPath toward UMBRA from about (163-175, 8) on 150
 and 151, Stuck at plan (63, 127) on 150, dancers' NoPath on 150; HallPulse "no hall light fixtures found under the
