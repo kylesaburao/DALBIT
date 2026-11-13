@@ -4,8 +4,8 @@
 -- move's frame (plate (68, 134) on site (1460.116, 231.491), yaw -30.928, raised to 12) the anchor stands where it
 -- should, a plate step keeps its length, points and directions round-trip within float error, and the yaw comes back
 -- off an Orientation's Y without turning 180 into -180. The Vector3 and CFrame builders (toWorld, toWorldVector,
--- toPlate, cframe) need Roblox's types: studio/build/tests/on_frame.luau checks them on the build mock. Run from the
--- repo root:
+-- toPlate, cframe, setModel's move) need Roblox's types: studio/build/tests/on_frame.luau checks them on the build mock
+-- (setModel at the identity is checked here: it touches nothing). Run from the repo root:
 --   luau studio/build/tests/building_frame.luau
 -- Prints one line per check and "ALL PASS"; errors on a failure.
 local BuildingFrame = require("../BuildingFrame")
@@ -55,6 +55,17 @@ for _, deg in { -180, -179.5, -90, -0, 0, 45.25, 180 } do
 	yawsSame = yawsSame and BuildingFrame.worldYawToPlate(IDENTITY, deg) == deg
 end
 check(yawsSame, "identity: an Orientation's Y comes back as it is, -180 and 180 included")
+-- a stand-in model that fails on any move (a plain table: no Roblox types offline)
+local untouched = {
+	PivotTo = function()
+		error("FAIL identity: setModel moved the model")
+	end,
+	GetPivot = function()
+		error("FAIL identity: setModel read the pivot")
+	end,
+}
+BuildingFrame.setModel(IDENTITY, 0, untouched :: any)
+check(true, "identity: setModel touches nothing")
 
 local wx, wy, wz = BuildingFrame.plateToWorld(MOVE, 68, 134, 0)
 check(near(wx, 1460.116) and near(wy, 12) and near(wz, -231.491),

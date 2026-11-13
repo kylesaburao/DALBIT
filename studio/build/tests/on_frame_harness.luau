@@ -13,7 +13,7 @@
 --     name is set somewhere;
 -- (d) the identity build's Snapshot rows, lines and take in the building's frame equal its plain ones, and the turned
 --     build's in its frame equal the identity build's;
--- (e) BuildingFrame.cframe agrees with the number conversions.
+-- (e) BuildingFrame.cframe agrees with the number conversions, and setModel carries a model's pivot by it.
 -- The mock's CFrame has no VectorToWorldSpace and its GetPivot reads a Model's own CFrame: both are stood in for here,
 -- inside this run only (as studio/lifts/tests/runtime.luau does for PivotTo). Prints one line per check and errors on
 -- the first failure.
@@ -92,6 +92,17 @@ do
 	check(agree, "(e) cframe(f, Kit.Y0) * Kit.world(p) is toWorld(f, p), and its rotation of a direction is toWorldVector")
 	check(nearV(F * Vector3.new(0, 0, 0), BuildingFrame.toWorld(TURNED, 0, 0, -Kit.Y0)),
 		"(e) the construction origin is plate (0, 0, -Kit.Y0)")
+	-- setModel on a stand-in model (a plain table holding its pivot, this check only): its pivot goes to F * pivot
+	local built = CFrame.new(Kit.world(12.5, 40.25, 3)) * Kit.yaw(20)
+	local model = { pivot = built }
+	function model.GetPivot(self)
+		return self.pivot
+	end
+	function model.PivotTo(self, cf)
+		self.pivot = cf
+	end
+	BuildingFrame.setModel(TURNED, Kit.Y0, model)
+	check(nearCF(model.pivot, F * built), "(e) setModel sets a construction model's pivot on the frame: F * pivot")
 end
 
 -- ---------------------------------------------------------------- the turned build
