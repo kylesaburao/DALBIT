@@ -21,8 +21,11 @@ is live, g2 lands the DJ-local duck g2-phones-duck2 108b62717 (PhonesShare 0.5, 
 hooks). b6's set_back proven byte-identical (0 of 16 differ), landing.
 
 **Status (2026-11-13, night):** LIVE AND SAVED today: turn A, walls, spawn (21.36), turn B, THE HALL AND PARK (21.39,
-50b9f54de). Brief 66: 6 of 7; left: the RAIN MASK (dir1's sky-rain rebuilding with the hall's glass; ask the user to
-release). F6e LIVE (1e79f1f5e, shipped without suites on the user's word; msizes 54/54; live Play PASS: no catch inside J,
+50b9f54de), THE RAIN MASK (21.42, c9826f615; budget 50 ms 21.43; Play 6/6 PASS; Building_PreGustRoom deleted). Brief 66:
+7 of 7 turns live; left: the plant package (21.40/21.41). sky-rain-budget 5706bf5f5 landing after b5's pr13sq
+(scratchpad/dir-land/budget.log, pr13sq2.log; the seoul-below scratch race fixed 718acefbd). Brief 68 (b) reviewed OK
+at 9aa857ab3 (lands with the runtime). TestPlace2 lent to sky-car for one sky car trial build (move on dir1's sha,
+folder check first). g2: MOON round 6, the last (brief 61 196), then replace. F6e LIVE (1e79f1f5e, shipped without suites on the user's word; msizes 54/54; live Play PASS: no catch inside J,
 three rail jumps set back on the ring, the pond lap). gust-sky (5th, a0f3951210d7971c9, ~173k): F6e's after-the-fact
 suites + check.sh running (pid 43752, log scratchpad/gust-sky-f6echeck/run.log; covers seoul-facades, since my hall
 check.sh rerun lost its worktree); gust-sky-kind 6754b211d landing (pid 35252); NPC stand-in reviewer for brief 68 (b).
