@@ -177,6 +177,9 @@ dir1, which works under the main director dir-1 (the user: "The other director i
 - 21.14 **No haze indoors** (the user, the same day): "There should be no haze inside a building, in addition. It doesn't
   make sense for atmospheric haze to penetrate into an interior". Atmosphere is one global look, so the client eases the
   haze out while the camera is inside, read from 21.5's build-time cover data (no runtime raycasts).
+- 21.15 **Rain on glass** (sky-rain's plan, `docs/builders/sky-rain.md`): "Yes, on exposed glass": drops streak down any
+  glass whose outside faces open sky, so the view out reads as rainy (J's glass from inside the hall); sky-rain measures
+  the cost and reports it before building.
 22. **Swap first** (the user, 2026-11-12, later): "Please just focus on the moonlight swap, and make the facade and park
     corrections later". Then, clarifying: "b7 gust facade is accepted. pause the interior hall for now". So turn 3 keeps b7's accepted J
     facade (answers 18 and 20) with gust-sky's building on the move's frame, the G arrival, b6's step 4 and the Sky Garden
