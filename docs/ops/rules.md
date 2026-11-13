@@ -230,8 +230,9 @@ accepted, the game build MUST match it. I am approving what I see in the artifac
   it; a value the artifact does not fix is the builder's, recorded as such. The design is never laid onto existing forms
   or constraints (the user: "I am approving the artifact design, not an adaptation of the design onto existing
   constraints"): what exists changes to match it, or the conflict goes to the user (below). A study sets the floor, not the ceiling
-  (the user: "don't literally take it at face value because it is still a study"): the build keeps every element at
-  its detail and adds what the game needs, listing each addition.
+  (the user: "don't literally take it at face value because it is still a study"; 2026-11-13: "the plan/design is the
+  high level, the actual roblox build should have high detail"): the build keeps every element at its layout and adds
+  the fine detail a close look in the game needs (trims, joints, fixings, edges), listing each addition.
 - Acceptance compares the build with the artifact from the same named views (a capture of each beside the artifact's
   view); every visible difference is listed. A difference ships only with the user's word; otherwise the build is fixed.
 - A builder who finds the artifact can't be built as drawn (a part cap, a clearance, an engine limit) stops and brings it
