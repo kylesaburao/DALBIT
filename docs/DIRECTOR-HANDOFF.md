@@ -20,6 +20,14 @@ delete the turn-3 backups (b5's word). g2's items 1 (12db37073), 3 (5fab49e08), 
 is live, g2 lands the DJ-local duck g2-phones-duck2 108b62717 (PhonesShare 0.5, the user: "Headphones at most half"). Turn B later: brief 67 L3 (park runtime) + L4 (Rust park page, b6's
 hooks). b6's set_back proven byte-identical (0 of 16 differ), landing.
 
+**Status (2026-11-13, later):** turn A RELEASED by the user (brief 67 "Turn A released"); `land.sh --director turnA-67`
+queued (log scratchpad landA.log), then skygate-sky's moonlight-writer, Play, the user's save. b5's kit option A landed
+(2f7f0ad75). gust-sky's U-booth slide (answer 27) on gust-sky-walks lands after turn A, then a TestPlace2 Play (checkout
+move by the director). g2 lands the DJ duck after turn A. b6 builds turn B's pieces (park plan, hooks, stop), then the
+Junction keep-out growth for gust-room (dir1). gust-sky's F6 and UpdraftRules cut stack on gust-room-build 2f389224b.
+After turn A: route sky-rain's swap-stamp diffs (Build5o to skygate-sky, SeoulBuild/SeoulGraft to b5, the Building to
+gust-sky). Watch b6's tokens (about 276k).
+
 **DO NOT DISCONNECT ROJO** (the user, 2026-11-12): no `places.sh stop`, no serve restart, no checkout move that needs
 one, no landing where a folder vanishes (folder check from the merge base prints nothing); nothing asks for a reconnect.
 
