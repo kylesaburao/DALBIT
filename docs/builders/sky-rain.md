@@ -141,6 +141,21 @@ playtest; (f) the MOONLIGHT turn dir-1 releases.
 - Later: the club reads `DryZone.inside` (RigStadiumSetup, StadiumLaserStops, BeamLimit); its move to BowlRoof comes
   first, then the DryZone delete, through dir1 with the folder check.
 
+## TestPlace2, round 1 (2026-11-13, candidate 45e261acf)
+
+- Measured: full build 6.0 s (spec 5 to 15), after one root's swap 0.4 to 0.8 s (1 to 4), deep check 1.8 s (2 to 4),
+  stale check instant; size 1.58 MB (Tiles 1.43, 851 of 1,295 tiles uniform; Glass 0.11, 6,617 faces; Sums 0.04).
+- Failed: maxSliceMs 36 to 123 against a 20 ms limit (a fix is with an implementer, with per-phase labels).
+- Raster against rays: no open/hit disagreement; differences are f32 rounding at code steps and edges and long-ray
+  misses (the raster sides with short rays and the closed form). Spec section 9's in-place allowance updated (21.31).
+- J's glass sits 70 to 90 studs under GUST's overhang, so a vertical rule makes it dry: the user chose "Slant with the
+  wind" for wet glass (21.31); falling rain stays vertical.
+- Size order (21.31): a delta tile encoding first, then 4-stud cells as the fallback; measured in round 2.
+- Left in TestPlace2: the raster mask in ReplicatedStorage and SwapStamp attributes on the five roots.
+- Round 2 to do: maxSliceMs, the encoding sizes and the 4-stud size, a mesh and a union over open sky (rays and the
+  Walk fetch), a height that changes and comes back, slanted wet glass at J, and the Play run (a new playtest agent:
+  rain outside, none indoors, glassCap 64).
+
 ## Open items
 
 - None for the user. Q1 to Q4 are answered (brief 66 21.13 to 21.15; dir1's calls): wet glass yes; vertical rays;
