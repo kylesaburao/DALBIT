@@ -180,6 +180,9 @@ Start a new Sonnet `playtest` subagent on MOONLIGHT, after b5 clears it. It runs
     live through the same leg path at 02ae89abd. NPC parties choose tables themselves (LifeSeek, Seating.choose), so
     no seating is forced: watch for any party seated at #51 or the booth and report it with its walk;
   - no "no lift took party" line;
+  - watch list, recorded and not blocking (the director's call): any "Carry job failed 3 walks" (LifeStaff; none in
+    about 417 s at 3b1cf3d08 in TestPlace2), "(Gather): NoPath" (5 at 3b1cf3d08, from near plan (175, 8) on 151), and a
+    dancer's NoPath on 150 (Taemin, plan (200.8, 86) to (199, 178)); the last two are post-move items;
   - leaving street guests reach Kit.Streets.HallRelease.
 
 No captures (brief 66 answer 19).
