@@ -231,6 +231,15 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
 76. **The car accepted** (version 3 of https://claude.ai/artifact/92y1mZVrrMn1qcTk8uegyr: each thruster a fairing in
     the BellyShell union, swelling from the flank at ±7.83 to the full 11-stud width, a 3.0 nozzle ball swivelling
     beneath; the union's soft valley line where fairing meets hull stays): "Accept". The recipes are the spec.
+77. **MOONLIGHT's pad set** (the bays page, https://claude.ai/artifact/UeHKniHbkr9J2MKCvmLFSu, version 2; recommended
+    A, open sky): "U, under the overhang". The pads sit under GUST's overhang, so the cars come in beneath it rather
+    than straight from above (item 41's "come in from above" yields to this for MOONLIGHT's bay).
+78. **The Sky Garden site:** "Ledge deck". A raised stone deck on SKY GATE's existing ledge, with no brackets
+    (item 35's brackets yield to this).
+79. **The lobby's height:** "36 studs", its roof on GUST's upper transom line.
+80. **The rest as drawn:** "Accept as drawn". The brackets root on GUST's mullions below the floor, the mid ring carries
+    the door track, each pad has a 13.6 brass touchdown ring, and the stools are CognacLeather. The page with items
+    77 to 79 is the spec.
 
 ## Next
 
