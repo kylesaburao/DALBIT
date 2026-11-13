@@ -5,43 +5,29 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod game_park_support;
+mod ground_support;
 mod support;
 
-use seoul_facades::run::band::page_portal;
-use seoul_facades::run::fit::seat_fit;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use geom::frame::{Frame, RowAngles};
 use geom::{Vec2, Vec3};
+use ground_support::{Built, built, ground, places, repo, storey, towers};
 use kit::Kit;
-use pysource::PySource;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::FinishKey;
 use seoul_facades::checks::coplanar::{COUNT_TEXTURED_SAME_FINISH, Looks, coplanar};
 use seoul_facades::checks::{Values, row_solid};
 use seoul_facades::game::fitout::hall_via;
 use seoul_facades::game::ground::check::{self, is_junction_glow, is_plinth, walks};
-use seoul_facades::game::ground::places::{self, Places};
-use seoul_facades::game::ground::{
-    Ground, Inputs, M_LIFT, StoreyRule, StudyChange, WALK_CORE, WALK_LEG, WALK_PARK, Walk, layout,
-};
+use seoul_facades::game::ground::{Ground, Inputs, M_LIFT, StudyChange, WALK_CORE, WALK_LEG, WALK_PARK, Walk, layout};
 use seoul_facades::lower::finish::finish;
-use seoul_facades::lower::{Coplanar, PartRow, Placement, lower_sampled};
-use seoul_facades::names::{ElementId, ElementKind, Mat, StudyTower};
-use seoul_facades::study::gate::build_gate;
-use seoul_facades::study::gust::build_gust;
-use seoul_facades::study::needle::build_needle;
-use seoul_facades::study::rng::Lcg;
-use seoul_facades::study::site::{SiteData, StadiumBay};
-use seoul_facades::study::{PieceTag, Prim, Tagged, Tower};
-use support::{meta, parity, read_json, tower_fixture};
+use seoul_facades::lower::{Coplanar, PartRow, lower_sampled};
+use seoul_facades::names::{ElementId, ElementKind, Mat};
+use seoul_facades::study::{PieceTag, Prim, Tagged};
+use support::read_json;
 
-/// The context plan (M_PER_STUD, ALTITUDE_M) and the Towers pages' folder.
-const CONTEXT_PLAN: &str = "studio/context/context_plan.py";
-const CONTEXT: &str = "studio/context";
-/// `Kit.Lifts.LOWER`: the lower floor's key, its storey.
-const LOWER: [&str; 2] = ["Lifts", "LOWER"];
 /// `Kit.Lifts.TowerFloors.LegTerrace1` to `LegTerrace6`'s storeys (G5, 2e9261533, not on this stack's Kit).
 const LEG_STOREYS: [u32; 6] = [139, 147, 155, 163, 171, 179];
 /// The lift rows' path root.
@@ -59,91 +45,6 @@ const SHAFT: &str = seoul_facades::game::park::lobby::names::name::SHAFT;
 fn is_pit(r: &seoul_facades::game::GameRow) -> bool {
     let v = game_park_support::values().lobby;
     r.name == Some(SHAFT) && (r.part.centre.z + r.part.size.z / 2.0 + v.car_slab).abs() < NEAR
-}
-
-/// The checkout's root.
-fn repo() -> std::path::PathBuf {
-    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
-}
-
-/// The storey rule from its homes.
-fn storey() -> StoreyRule {
-    let py = PySource::load(&repo(), CONTEXT_PLAN).unwrap();
-    let kit = Kit::load(&repo()).unwrap();
-    StoreyRule {
-        m_per_stud: py.number("M_PER_STUD", &[]).unwrap(),
-        lower_storey: kit.str(&LOWER).unwrap().parse().unwrap(),
-        altitude_m: py.number("ALTITUDE_M", &[]).unwrap(),
-    }
-}
-
-/// The places kept from today's towers, read once.
-fn places() -> &'static BTreeMap<TowerKey, Places> {
-    static PLACES: OnceLock<BTreeMap<TowerKey, Places>> = OnceLock::new();
-    PLACES.get_or_init(|| places::read_run(&repo(), &repo().join(CONTEXT)).unwrap())
-}
-
-/// A tower as the port builds it: its pieces, its collar's bay and its placement on its site.
-struct Built {
-    t: Tower,
-    bay: StadiumBay,
-    place: Placement,
-}
-
-/// The tower built from its fixture's seed and placed on its site.
-fn built(tower: TowerKey) -> Built {
-    let study = StudyTower::of_tower_key(tower);
-    let fx = read_json(&tower_fixture(study.as_str()));
-    let mut rng = Lcg(parity::seed(&fx, meta::SEED_START));
-    let mut t = Tower::new();
-    // The run's stage 1: the junction seat fitted to the rig's real column tops (`run::fit`).
-    let mut data = SiteData::load().unwrap();
-    let portal = page_portal(&repo().join(CONTEXT)).unwrap();
-    data.seat_fit = seat_fit(&portal, &data).unwrap().0;
-    data.seat_fit.heads = seoul_facades::run::fit::heads(places());
-    let cx = seoul_towers::context::TowerContext::load(&repo()).unwrap();
-    let forms = seoul_facades::run::place::forms(&cx).unwrap();
-    let joints = seoul_facades::run::fit::joints(&cx, &forms).unwrap();
-    (data.seat_fit.openings, data.seat_fit.drum) = seoul_facades::run::fit::drum(&cx, &joints);
-    let bay = match study {
-        StudyTower::Gust => build_gust(&mut t, &mut rng, &data).unwrap(),
-        StudyTower::Needle => build_needle(&mut t, &mut rng, &data).unwrap().0,
-        StudyTower::Gate => build_gate(&mut t, &mut rng, &data).unwrap(),
-    };
-    let site = &data.sites[study.as_str()];
-    let place = Placement {
-        tower,
-        centre: site.c,
-        yaw_deg: site.yaw,
-    };
-    Built { t, bay, place }
-}
-
-/// The built towers and their ground levels, made once.
-fn towers() -> &'static BTreeMap<TowerKey, (Built, Ground)> {
-    static ALL: OnceLock<BTreeMap<TowerKey, (Built, Ground)>> = OnceLock::new();
-    ALL.get_or_init(|| {
-        let rule = storey();
-        let lobby = game_park_support::values().lobby;
-        TowerKey::ALL
-            .into_iter()
-            .map(|tower| {
-                let b = built(tower);
-                let inputs = Inputs {
-                    places: &places()[&tower],
-                    lobby: &lobby,
-                    storey: &rule,
-                };
-                let g = layout(&b.t, &b.bay, &b.place, &inputs).unwrap();
-                (tower, (b, g))
-            })
-            .collect()
-    })
-}
-
-/// The tower's ground level.
-fn ground(tower: TowerKey) -> &'static Ground {
-    &towers()[&tower].1
 }
 
 /// The towers' ground levels placed as the run places them (`run::place`: each on its slid pad, its yaw the pad's
@@ -1229,8 +1130,8 @@ fn the_grade_footprint_holds_the_plinth_and_needles_fin_strips() {
     for tower in TowerKey::ALL {
         let b = &towers()[&tower].0;
         let poly = |pts: Vec<[f64; 2]>| -> Vec<Vec2> { pts.into_iter().map(|p| Vec2::new(p[0], p[1])).collect() };
-        let fp = poly(seoul_facades::run::footprint(&b.t, &b.place).unwrap());
-        let parts: Vec<Vec<Vec2>> = seoul_facades::run::grade_parts(&b.t, &b.place)
+        let fp = poly(seoul_facades::run::footprint(&b.t, &b.bay, &b.place).unwrap());
+        let parts: Vec<Vec<Vec2>> = seoul_facades::run::grade_parts(&b.t, &b.bay, &b.place)
             .unwrap()
             .into_iter()
             .map(poly)

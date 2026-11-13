@@ -303,7 +303,7 @@ impl Ctx<'_> {
 
     /// Block 0's outline in plan, as drawn.
     pub fn outline(&self) -> Vec<Vec2> {
-        self.edges.iter().map(|e| geo::plan2(self.place, e.a)).collect()
+        hall_outline(self.bay, self.place)
     }
 
     /// The tower's finish of study material `mat` (`lower::finish`).
@@ -363,6 +363,11 @@ pub(crate) fn builder_of(tower: TowerKey) -> Builder {
         StudyTower::Needle => Builder::Needle,
         StudyTower::Gate => Builder::Gate,
     }
+}
+
+/// The hall's floor's outline in plan: block 0's outline ([`block0`]) as drawn, its edges' starts in order.
+pub fn hall_outline(bay: &StadiumBay, place: &Placement) -> Vec<Vec2> {
+    edges(&block0(bay)).iter().map(|e| geo::plan2(place, e.a)).collect()
 }
 
 /// Block 0's outline: the collar's outline (`bay.o`, block 0 moved [`band::PROUD`] out) moved back in.
