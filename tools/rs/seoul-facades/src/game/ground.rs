@@ -47,6 +47,7 @@ use seoul_core::finishes::FinishKey;
 pub use stops::{JUNCTION, LOBBY, LiftRow, SKY_FLOOR, StopRole, StopVolume};
 
 use crate::Result;
+use crate::game::junction::{GLAZING, Switch};
 use crate::game::park::LobbyValues;
 use crate::game::{GameOut, GameRow, RowFlags};
 use crate::lower::finish::finish;
@@ -295,6 +296,9 @@ pub(crate) struct Ctx<'a> {
     pub lobby: &'a LobbyValues,
     /// The study's pieces.
     pub study: &'a Tower,
+    /// The move's junction switch (`game::junction`): on, GUST's warm junction prism is the junction's glazing, not a
+    /// hollow study prism.
+    pub glazing: Switch,
 }
 
 impl Ctx<'_> {
@@ -390,8 +394,21 @@ pub struct Inputs<'a> {
 
 /// The ground level of the built tower `t` (its collar's `bay`, as its builder returns it, placed by `place`): its
 /// rows, models, lift rows, study changes, stop volumes and walks. Its rows are tested for intrusion into `t`'s pieces
-/// ([`check::intrusions`]); each is a [`StudyChange::Intrusion`].
+/// ([`check::intrusions`]); each is a [`StudyChange::Intrusion`]. The move's junction is the run's ([`GLAZING`]).
 pub fn layout(t: &Tower, bay: &StadiumBay, place: &Placement, inputs: &Inputs<'_>) -> Result<Ground> {
+    layout_switched(t, bay, place, inputs, GLAZING)
+}
+
+/// [`layout`] with the move's junction `glazing` given: on, GUST's warm junction prism is the junction's glazing, so
+/// it is no hollow study prism ([`StudyChange::Hollow`]) and no study solid the checks read; the junction storey keeps
+/// its reserved volume ([`stops::JUNCTION`]).
+pub fn layout_switched(
+    t: &Tower,
+    bay: &StadiumBay,
+    place: &Placement,
+    inputs: &Inputs<'_>,
+    glazing: Switch,
+) -> Result<Ground> {
     let tower = place.tower;
     let poly = block0(bay);
     let ctx = Ctx {
@@ -402,6 +419,7 @@ pub fn layout(t: &Tower, bay: &StadiumBay, place: &Placement, inputs: &Inputs<'_
         places: inputs.places,
         lobby: inputs.lobby,
         study: t,
+        glazing,
     };
     let mut acc = Acc {
         g: Ground::default(),
@@ -423,7 +441,7 @@ pub fn layout(t: &Tower, bay: &StadiumBay, place: &Placement, inputs: &Inputs<'_
         .filter(|(_, path)| path.as_slice() == [M_PLINTH])
         .map(|(id, _)| *id)
         .collect();
-    let hits = check::intrusions(&acc.g.out, t, place, &band, &acc.g.doors, inputs.lobby.set)?;
+    let hits = check::intrusions_switched(&acc.g.out, t, place, &band, &acc.g.doors, inputs.lobby.set, glazing)?;
     acc.g.changes.extend(hits);
     Ok(acc.g)
 }

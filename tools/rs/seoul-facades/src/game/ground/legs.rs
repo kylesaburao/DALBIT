@@ -389,7 +389,7 @@ fn threshold(
     } else {
         vec![([-d[0] - set, 0.0], [floor, z]), ([0.0, DECK[0] / HALF], [slab_top, z])]
     };
-    let solids = study_solids(ctx.study, ctx.place, &acc.g.doors, set)?;
+    let solids = study_solids(ctx.study, ctx.place, &acc.g.doors, set, ctx.glazing)?;
     for (dd, [z0, z1]) in parts {
         let tag = acc.tag(Helper::Inline, SITE_PORTAL);
         let (pieces, met) = open_floor(frame.rect(span, dd), [z0, z1], &solids);
