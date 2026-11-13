@@ -47,6 +47,18 @@ pub enum LowerError {
         /// Why no rule takes it.
         why: &'static str,
     },
+    /// A declared joint (`game::layers::place_joined`) that names no other part of its placing: a part standing on
+    /// itself or on an index past the parts, or a joint given for an index past the parts.
+    Joint {
+        /// The standing part's piece, or the placing's first part's for a joint past the parts.
+        tag: PieceTag,
+        /// The standing part's index.
+        part: usize,
+        /// The index it stands on.
+        on: usize,
+        /// How many parts the placing has.
+        parts: usize,
+    },
     /// The set-back's index of the placed parts failed (a part's bounds aren't finite).
     Index {
         /// The index's error.
@@ -75,6 +87,12 @@ impl fmt::Display for LowerError {
             Self::Long { tag, size } => write!(f, "{tag:?}: a lowered part {size} long"),
             Self::NotConvex { tag } => write!(f, "{tag:?}: the outline isn't convex"),
             Self::Unmapped { tag, why } => write!(f, "{tag:?}: unmapped ({why})"),
+            Self::Joint { tag, part, on, parts } => {
+                write!(
+                    f,
+                    "{tag:?}: part {part} stands on part {on}, not another of the placing's {parts} parts"
+                )
+            }
             Self::Index { why } => write!(f, "the set-back's index: {why}"),
             Self::Count { what, stage1, mapped } => {
                 write!(f, "{what}: stage 1 has {stage1}, the map {mapped}")
