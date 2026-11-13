@@ -6519,7 +6519,12 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               CompactTabPaddingX (8), else CompactTabPaddingXMin (4); a
               track still wider than its region scrolls across inside
               it (TrackScroll, StripFade at its ends), so nothing
-              overhangs the panel's edge. In Studio the LocalPlayer
+              overhangs the panel's edge; it scrolls the least that
+              shows the selected tab whole and clear of the fades, from
+              the track's model (MoonScrollRules.tabScroll), again when
+              the clip settles. A layout that turns the panel wide or
+              compact, or moves the compact body to the other room
+              (MoonPaneCompact.redraws), draws the tab anew. In Studio the LocalPlayer
               attribute MoonBalanceFixture (Kit.MoonPanel's
               BalanceFixtureAttribute, a whole MOON count) is the
               balance the panel shows, for captures (ProfileState,
@@ -6531,7 +6536,11 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               of DRAG TO TURN; LB and RB step through the tabs, B steps
               back or closes, Y toggles the preview's views. Under an edge line the tab's body scrolls when the
               screen cuts it short, its scroll bar (RingWidth, Rest) drawn
-              only then. Sections SectionGap apart with a rule
+              only then. A section title partly past the top or bottom
+              edge of any scroller holding it (the body, SHOP's and
+              OWNED's grids) shows nothing until it is whole in view
+              (MoonHeadings, MoonScrollRules.headingShows): no title is
+              cut through its letters. Sections SectionGap apart with a rule
               (HudLines.rule) across; headings Primary, a row's label
               Secondary, every value Primary. Every row action is a
               HudChips RowAction (RowActionWidth, 120 px) at its row's

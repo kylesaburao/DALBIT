@@ -21,12 +21,15 @@
 --   scroller.follow(gui) scrolls the least that shows gui (a descendant) with its pad to spare above and below; the
 --                        gamepad's selection is followed this way whenever it lands inside the scroller
 --   scroller.destroy()   its connections ended, its root destroyed
+-- A row's section title (MoonHeadings.words) partly past the window's top or bottom shows nothing until it is whole in
+-- view (MoonHeadings.watch), checked as its row is built.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonScroller. Mirror of studio/player/client/MoonScroller.luau in the
 -- project folder.
 local GuiService = game:GetService("GuiService")
 
 local HudLayout = require("./HudLayout")
 local HudLook = require("./HudLook")
+local MoonHeadings = require("./MoonHeadings")
 local MoonParts = require("./MoonParts")
 
 local N = HudLook.Name
@@ -172,7 +175,9 @@ function MoonScroller.new(parent: Instance, opts: Options): Scroller
 			end
 		end),
 	}
+	local stopHeadings = MoonHeadings.watch(frame)
 	function scroller.destroy()
+		stopHeadings()
 		for _, connection in held do
 			connection:Disconnect()
 		end
