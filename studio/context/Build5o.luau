@@ -21,9 +21,17 @@
 --                             the live Workspace, left in folder; returns its stats line (SkyMask.statsLine). It reads
 --                             the world as it stands, so a turn builds and swaps it after every other swap
 -- Build5o.Kinds names the kinds (context, district, seoul, skymask): each is the name of its build function.
--- Build5o.spawn(kind, folder) runs one of them in its own thread so each Studio call stays short, and
--- Build5o.status(kind) reports it (the job lives in _G.Build5oJobs, which persists between execute_luau calls); a
--- running skymask job reports SkyMask.progress in place of a part count.
+-- Build5o.spawn(kind, folder) runs one of them in its own thread so each Studio call stays short, and returns at once.
+-- The job lives in _G.Build5oJobs (it persists between execute_luau calls) with its kind's next generation number;
+-- a running job of the same kind is cancelled first, so a retry after an MCP timeout never leaves two builds running.
+-- Each build function gets the job's Context as its second argument: stopped(), true once the job is cancelled or a
+-- newer spawn of its kind supersedes it, and progress(text), which writes the job's progress line (Build5o.Progress on
+-- the job's folder). A build that reads stopped() at its yields stops at the next one, its pcall catching the error;
+-- one that doesn't runs to its end. Either way the job then reads cancelled, and everything it made stays in its own
+-- unparented folder, so a cancel leaves nothing half-swapped.
+-- Build5o.status(kind) reports the job: running (seconds, generation, "cancelling" once asked, then the progress line,
+-- or the parts built so far for a build that writes none), or done, failed or cancelled (seconds, generation, result).
+-- Build5o.cancel(kind) asks the running job of kind to stop and returns its status.
 -- Build5o.swap(kind, built) moves the live model to ServerStorage as a backup and parents the new one where it is
 -- expected (Kit.WorldRoots.District for the district; for seoul, Workspace; for skymask, ReplicatedStorage). Every
 -- kind but skymask (a few ModuleScripts, one write) moves through SwapMover, its limit its own plan's chunk plus
@@ -64,7 +72,27 @@ local JOB = table.freeze({
 	running = "running",
 	done = "done",
 	failed = "failed",
+	cancelled = "cancelled",
 })
+-- the attribute on a job's folder holding its progress line (a build writes it through its Context)
+Build5o.Progress = "Build5oProgress"
+
+-- what a build function gets from its job (header)
+export type Context = {
+	generation: number,
+	stopped: () -> boolean,
+	progress: (text: string) -> (),
+}
+-- a job in _G.Build5oJobs
+type Job = {
+	state: string,
+	folder: Instance,
+	t0: number,
+	generation: number,
+	cancel: boolean,
+	result: string?,
+	seconds: number?,
+}
 
 -- the Kit the constructors require, in the DalbitBuild beside this DalbitContext (BuildRoot's first choice)
 local function kit()
@@ -185,25 +213,63 @@ function Build5o.skymask(folder: Instance): string
 end
 
 -- The build function of each kind.
-local BUILDS: { [string]: (Instance) -> string } = table.freeze({
+local BUILDS: { [string]: (Instance, Context?) -> string } = table.freeze({
 	[KINDS.context] = Build5o.context,
 	[KINDS.district] = Build5o.district,
 	[KINDS.seoul] = Build5o.seoul,
 	[KINDS.skymask] = Build5o.skymask,
 })
 
+-- the jobs, by kind (header)
+local function jobs(): { [string]: Job }
+	if _G.Build5oJobs == nil then
+		_G.Build5oJobs = {}
+	end
+	return _G.Build5oJobs
+end
+
 -- One build in its own thread: Build5o.spawn("district", folder), then Build5o.status("district") until it reads done.
 function Build5o.spawn(kind: string, folder: Instance): string
-	assert(BUILDS[kind] ~= nil, "Build5o.spawn: no build " .. tostring(kind))
-	_G.Build5oJobs = _G.Build5oJobs or {}
-	local job = { state = JOB.running, folder = folder, t0 = os.clock() }
-	_G.Build5oJobs[kind] = job
+	local build = BUILDS[kind]
+	assert(build ~= nil, "Build5o.spawn: no build " .. tostring(kind))
+	local all = jobs()
+	local prev = all[kind]
+	if prev ~= nil and prev.state == JOB.running then
+		prev.cancel = true
+	end
+	local job: Job = {
+		state = JOB.running,
+		folder = folder,
+		t0 = os.clock(),
+		generation = (if prev ~= nil and prev.generation ~= nil then prev.generation else 0) + 1,
+		cancel = false,
+	}
+	all[kind] = job
+	folder:SetAttribute(Build5o.Progress, nil)
+	local context: Context = table.freeze({
+		generation = job.generation,
+		stopped = function(): boolean
+			local newest = jobs()[kind]
+			return job.cancel or newest == nil or newest.generation ~= job.generation
+		end,
+		progress = function(text: string)
+			folder:SetAttribute(Build5o.Progress, text)
+		end,
+	})
 	task.spawn(function()
-		local ok, res = pcall(BUILDS[kind], folder)
-		job.state = if ok then JOB.done else JOB.failed
-		job.result = res
+		local ok, res = pcall(build, folder, context)
+		job.state = if context.stopped() then JOB.cancelled elseif ok then JOB.done else JOB.failed
+		job.result = tostring(res)
 		job.seconds = os.clock() - job.t0
 	end)
+	return Build5o.status(kind)
+end
+
+function Build5o.cancel(kind: string): string
+	local job = jobs()[kind]
+	if job ~= nil and job.state == JOB.running then
+		job.cancel = true
+	end
 	return Build5o.status(kind)
 end
 
@@ -212,19 +278,38 @@ function Build5o.status(kind: string): string
 	if job == nil then
 		return kind .. ": no job"
 	end
-	if job.state == JOB.running and kind == KINDS.skymask then
-		local progress = require(Modules.SkyMask).progress(job.folder)
-		return string.format("%s: running %.0f s, %s", kind, os.clock() - job.t0, progress)
-	elseif job.state == JOB.running then
-		local parts = 0
-		walk(job.folder, function(d)
-			if d:IsA("BasePart") then
-				parts += 1
-			end
-		end)
-		return string.format("%s: running %.0f s, %d parts so far", kind, os.clock() - job.t0, parts)
+	local generation = job.generation or 0
+	if job.state == JOB.running then
+		local progress = job.folder:GetAttribute(Build5o.Progress)
+		local text: string
+		if type(progress) == "string" then
+			text = progress
+		else
+			local parts = 0
+			walk(job.folder, function(d)
+				if d:IsA("BasePart") then
+					parts += 1
+				end
+			end)
+			text = string.format("%d parts so far", parts)
+		end
+		return string.format(
+			"%s: running %.0f s, generation %d%s: %s",
+			kind,
+			os.clock() - job.t0,
+			generation,
+			if job.cancel then ", cancelling" else "",
+			text
+		)
 	end
-	return string.format("%s: %s in %.0f s: %s", kind, job.state, job.seconds, tostring(job.result))
+	return string.format(
+		"%s: %s in %.0f s, generation %d: %s",
+		kind,
+		job.state,
+		job.seconds or 0,
+		generation,
+		tostring(job.result)
+	)
 end
 
 -- ---------------------------------------------------------------- swap into the place
