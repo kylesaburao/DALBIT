@@ -11,6 +11,9 @@
 //!   only lowered row in one is the tea table; the Seats collide and are Seats; each light hangs on a row of its
 //!   element.
 //! - **Placement:** a turned and moved SKY GATE makes the same parts, item by item.
+//! - **On the step:** on GUST, another finish's foot on a planted step inside a shrub's foot leaves the shrub on the
+//!   step, unmoved; the shrub's element, its foot beside its soil ring's in the step's plane, passes `towers.coplanar`
+//!   standing on the package's floors (`garden_fit::seats`), and fails it standing on none.
 //! - **Inside the margins:** each rock's two more pieces stay within its blob's margin and each tree's spur lobes
 //!   within its blob (`planting::shapes::margin`).
 //! - **No shared planes:** on SKY GATE, the detail's rows with the rows they stand against share no face plane
@@ -36,11 +39,13 @@ use std::sync::OnceLock;
 use geom::frame::{Frame as GeomFrame, RowAngles};
 use geom::{Vec2, Vec3};
 use seoul_core::finishes::FinishKey;
+use seoul_core::rows::Shape;
 use seoul_facades::checks::Values;
-use seoul_facades::checks::coplanar::{COUNT_TEXTURED_SAME_FINISH, Looks, coplanar};
+use seoul_facades::checks::coplanar::{COUNT_TEXTURED_SAME_FINISH, Looks, coplanar, coplanar_seated};
 use seoul_facades::checks::grid::{
     Area, GRID, Grid as CheckGrid, Level, REACH_SLACK, START_REACH, Walk, distance2, inside,
 };
+use seoul_facades::checks::row_solid;
 use seoul_facades::checks::walks::flood;
 use seoul_facades::game::elements::ElementMap;
 use seoul_facades::game::garden_fit::fittings::{SeatingWall, WALL_LEN};
@@ -48,17 +53,17 @@ use seoul_facades::game::garden_fit::pavilion::host as cushion_host;
 use seoul_facades::game::garden_fit::stone::{COURSE_H, FACING_T, GROUND_SITES};
 use seoul_facades::game::garden_fit::terrace::gate_site;
 use seoul_facades::game::garden_fit::{PARK_BLOCK, Tally, garden_fit, tally};
-use seoul_facades::game::garden_fit::{TEA_CUSHIONS, element_of as fit_element};
-use seoul_facades::game::layers::DetailLayer;
+use seoul_facades::game::garden_fit::{TEA_CUSHIONS, element_of as fit_element, seats as fit_seats};
+use seoul_facades::game::layers::{DetailLayer, Seat};
 use seoul_facades::game::park::jeongja::{Frame, TEA_TABLE};
 use seoul_facades::game::park::{ParkBox, ParkOut, WALK_SITES, lobby_element, park, park_boxes};
 use seoul_facades::game::planting::planting_against;
 use seoul_facades::game::planting::plants::{PlantKind, plants};
-use seoul_facades::game::planting::shapes::{margin, rock_extras, tree_extras};
+use seoul_facades::game::planting::shapes::{TREE_FOOT, margin, rock_extras, tree_extras};
 use seoul_facades::game::{DetailInputs, GameOut, GameRow};
 use seoul_facades::lower::finish::finish as lower_finish;
 use seoul_facades::lower::{Coplanar, PartRow, Placement, lower};
-use seoul_facades::names::{Builder, ElementId, ElementKind, Mat, StudyTower};
+use seoul_facades::names::{Builder, ElementId, ElementKind, Helper, Mat, StudyTower};
 use seoul_facades::page::hooks::Hook;
 use seoul_facades::run::park_hooks::tablet_place;
 use seoul_facades::run::park_runtime::TabletValues;
@@ -430,6 +435,119 @@ fn gust_and_needle_gain_their_trees_detail_only() {
         assert_eq!(w.tally.iter().map(|t| t.seats + t.lights).sum::<usize>(), 0);
         check_elements(&w);
     }
+}
+
+/// The lowest point of a row, plan space (up is plan z).
+fn row_foot(r: &PartRow) -> f64 {
+    row_solid(r).unwrap().aabb().unwrap().min().z
+}
+
+/// Catches a shrub lifted off its step by another finish's foot in the step's plane (brief 66 21.41, "Seat plants on
+/// the floor"): on GUST, a column of another finish standing on the step inside the first azalea shrub's foot leaves
+/// the shrub as it was, its foot on its tree's foot, since the step's top is a floor the package stands on.
+#[test]
+fn a_shrub_stays_on_its_step_round_another_finishs_foot() {
+    let which = StudyTower::Gust;
+    let (t, key) = (tower(which), which.tower_key());
+    let w = world(which, false);
+    let azalea = lower_finish(Mat::Azalea, key);
+    let shrub_of = |fit: &GameOut, tag: PieceTag| -> Vec<PartRow> {
+        let rows = fit.rows.values().flatten().map(|r| &r.part);
+        rows.filter(|r| r.tag == tag && r.finish == azalea).cloned().collect()
+    };
+    let tag = w
+        .fit
+        .rows
+        .values()
+        .flatten()
+        .find(|r| r.part.finish == azalea)
+        .unwrap()
+        .part
+        .tag;
+    let shrub = shrub_of(&w.fit, tag);
+    let foot = shrub.iter().min_by(|a, b| row_foot(a).total_cmp(&row_foot(b))).unwrap();
+    let mass = plants(t)
+        .unwrap()
+        .into_iter()
+        .flat_map(|p| p.masses)
+        .find(|m| m.tag == tag)
+        .unwrap();
+    let step = mass.centre.y - TREE_FOOT * mass.semi.x;
+    assert!(
+        (row_foot(foot) - step).abs() < CLOSE,
+        "the shrub stands on its tree's step"
+    );
+    // The column: a quarter of the disc's width square and as tall as the disc is wide, its foot on the step.
+    let wide = foot.size.y.min(foot.size.z);
+    let column = PartRow {
+        shape: Shape::Box,
+        centre: Vec3::new(foot.centre.x, foot.centre.y, step + wide / 2.0),
+        size: Vec3::new(wide / 4.0, wide / 4.0, wide),
+        angles: [0.0; 3],
+        finish: lower_finish(Mat::Stone, key),
+        tag: PieceTag {
+            builder: Builder::Gust,
+            helper: Helper::Inline,
+            site: 0,
+            call: 0,
+        },
+    };
+    let map = ElementMap::of(key, t, &t.prims).unwrap();
+    let fixed: Vec<&PartRow> = w
+        .made
+        .rows
+        .values()
+        .flatten()
+        .map(|r| &r.part)
+        .chain([&column])
+        .collect();
+    let inputs = DetailInputs {
+        t,
+        place: &w.place,
+        map: &map,
+        fixed: &fixed,
+        stops: &[],
+        coplanar: coplanar_values(),
+    };
+    let with = garden_fit(&inputs).unwrap();
+    assert_eq!(
+        shrub_of(&with, tag),
+        shrub,
+        "the shrub is unmoved round the column's foot"
+    );
+}
+
+/// Catches a shrub's foot left unseated in the check: on GUST, the first azalea shrub's element, whose shrub stands on
+/// its step beside its tree's soil ring (their feet in the step's plane, as `towers.coplanar` reads round parts),
+/// counts a shared plane with no seats and passes `towers.coplanar` standing on the package's floors
+/// (`garden_fit::seats`).
+#[test]
+fn a_shrub_beside_its_soil_ring_passes_the_check_on_its_floor() {
+    let which = StudyTower::Gust;
+    let w = world(which, false);
+    let azalea = lower_finish(Mat::Azalea, which.tower_key());
+    let (id, rows) = w
+        .fit
+        .rows
+        .iter()
+        .find(|(_, rows)| rows.iter().any(|r| r.part.finish == azalea))
+        .unwrap();
+    let parts: Vec<PartRow> = rows.iter().map(|r| r.part.clone()).collect();
+    let rows = [(*id, &parts[..])];
+    let looks = Looks::load(&support::repo(), kit()).unwrap();
+    let look = |key: &FinishKey| looks.look(key);
+    let tol = Values::load(kit()).unwrap().coplanar_tol;
+    let failed = |seats: &BTreeMap<ElementId, Vec<Seat>>| {
+        let out = coplanar_seated(&rows, tol, &look, COUNT_TEXTURED_SAME_FINISH, seats).unwrap();
+        out.iter().any(|o| !o.passed)
+    };
+    let seats = fit_seats(tower(which), &w.place).unwrap();
+    assert!(seats.contains_key(id), "the shrub's element stands on the floors");
+    assert!(
+        failed(&BTreeMap::new()),
+        "the shrub's foot shares the step's plane with its soil ring's"
+    );
+    assert!(!failed(&seats), "on the floors, the check passes");
 }
 
 /// Every detail row is in a `garden_fit` element no other package writes; Seats collide; lights hang on rows.
