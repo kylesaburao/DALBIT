@@ -94,11 +94,12 @@ use cache::{Fingerprint, FingerprintBuilder};
 use geom::Vec3;
 use kit::Kit;
 use seoul_core::finishes::FinishKey;
+use seoul_core::rows::Shape;
 
 use crate::Result;
 use crate::game::{GameLight, GameOut, GameRow, RowFlags};
 use crate::lower::row::PartRow;
-use crate::lower::solid::cuboid;
+use crate::lower::solid::{Solid, cuboid};
 use crate::names::ElementId;
 use crate::study::PieceTag;
 
@@ -129,6 +130,8 @@ const SEAT_T: [&str; 2] = ["Detail", "SEAT_T"];
 const KICK_D: [&str; 2] = ["Detail", "KICK_D"];
 /// `Kit.Detail.KICK_H`.
 const KICK_H: [&str; 2] = ["Detail", "KICK_H"];
+/// `Kit.Detail.COPLANAR_SET`.
+const COPLANAR_SET: [&str; 2] = ["Detail", "COPLANAR_SET"];
 /// `Kit.LiftHall.BENCH_SET`.
 const BENCH_SET: [&str; 2] = ["LiftHall", "BENCH_SET"];
 /// `Kit.LiftHall.BENCH_PLINTH_W`.
@@ -153,6 +156,9 @@ pub struct PieceValues {
     pub kick_d: f64,
     /// `Kit.Detail.KICK_H`: a kick's height.
     pub kick_h: f64,
+    /// `Kit.Detail.COPLANAR_SET`: the set-back that keeps two faces off one plane, and so the thinnest part a piece
+    /// lays (its rows' floor; a thinner part would break the set-backs).
+    pub coplanar_set: f64,
     /// The bench's values.
     pub bench: BenchValues,
 }
@@ -181,6 +187,7 @@ impl PieceValues {
             SEAT_T,
             KICK_D,
             KICK_H,
+            COPLANAR_SET,
             BENCH_SET,
             BENCH_PLINTH_W,
             BENCH_BATTEN_H,
@@ -197,6 +204,7 @@ impl PieceValues {
             seat_t: kit.number(&SEAT_T)?,
             kick_d: kit.number(&KICK_D)?,
             kick_h: kit.number(&KICK_H)?,
+            coplanar_set: kit.number(&COPLANAR_SET)?,
             bench: BenchValues {
                 set: kit.number(&BENCH_SET)?,
                 plinth_w: kit.number(&BENCH_PLINTH_W)?,
@@ -234,7 +242,12 @@ impl Frame {
 
     /// The plan point of local `p`.
     pub fn at(&self, p: Vec3) -> Vec3 {
-        self.origin + self.x() * p.x + self.y() * p.y + Vec3::Z * p.z
+        self.origin + self.dir(p)
+    }
+
+    /// The plan direction of local direction `d` (turned by the yaw, not moved).
+    pub fn dir(&self, d: Vec3) -> Vec3 {
+        self.x() * d.x + self.y() * d.y + Vec3::Z * d.z
     }
 }
 
@@ -261,36 +274,70 @@ impl PieceOut {
     }
 }
 
-/// Lays a piece's boxes in its frame: each box from its local low corner to its high one, square to the frame, its
-/// sizes along local x, local y and up, so a Seat's look is local y; row `k` takes the source's call plus `k`. The
-/// shared pieces and a package's own pieces lay their boxes with it.
+/// Lays a piece's parts in its frame: a box from its local low corner to its high one, square to the frame, its
+/// sizes along local x, local y and up, so a Seat's look is local y ([`Layer::add`]), or any shape on local axes of
+/// its own ([`Layer::solid`]); row `k` takes the source's call plus `k`, and no part is thinner than
+/// [`PieceValues::coplanar_set`]. The shared pieces and a package's own pieces lay their parts with it.
 pub(super) struct Layer<'a> {
     frame: &'a Frame,
     source: PieceTag,
+    floor: f64,
     out: PieceOut,
 }
 
 impl<'a> Layer<'a> {
-    /// An empty piece in `frame`, its rows sourced from `source`.
-    pub(super) fn new(frame: &'a Frame, source: PieceTag) -> Self {
+    /// An empty piece in `frame`, its rows sourced from `source`, with the house values `v`.
+    pub(super) fn new(frame: &'a Frame, source: PieceTag, v: &PieceValues) -> Self {
         Self {
             frame,
             source,
+            floor: v.coplanar_set,
             out: PieceOut::default(),
         }
     }
 
     /// Adds the local box from `lo` to `hi` with `finish` and `flags`; returns its row's index.
     pub(super) fn add(&mut self, lo: Vec3, hi: Vec3, finish: &FinishKey, flags: RowFlags) -> Result<usize> {
+        let size = hi - lo;
+        let centre = self.frame.at((lo + hi) * HALF);
+        let solid = cuboid(centre, self.frame.x(), self.frame.y(), [size.x, size.y, size.z]);
+        self.push(&solid, finish, flags)
+    }
+
+    /// Adds a part of any `shape` (a Cyl's axis is its `u`) at local `centre`, its local unit `axes` `u`, `v`, `w`
+    /// (square, `u x v = w`) and its `size` along them, with `finish` and `flags`; the frame turns the centre and the
+    /// axes. Returns its row's index. The one path for a part that isn't a frame-square box (a tube, a disc, a tilted
+    /// box).
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "no piece lays a part off the frame's square yet")
+    )]
+    pub(super) fn solid(
+        &mut self,
+        shape: Shape,
+        centre: Vec3,
+        axes: [Vec3; 3],
+        size: [f64; 3],
+        finish: &FinishKey,
+        flags: RowFlags,
+    ) -> Result<usize> {
+        let solid = Solid {
+            shape,
+            centre: self.frame.at(centre),
+            axes: axes.map(|a| self.frame.dir(a)),
+            size,
+        };
+        self.push(&solid, finish, flags)
+    }
+
+    /// Adds `solid`, in plan, as the next row, sourced from the source's call plus its index; returns the index.
+    fn push(&mut self, solid: &Solid, finish: &FinishKey, flags: RowFlags) -> Result<usize> {
         let k = self.out.rows.len();
         let tag = PieceTag {
             call: self.source.call.saturating_add(u32::try_from(k).unwrap_or(u32::MAX)),
             ..self.source
         };
-        let size = hi - lo;
-        let centre = self.frame.at((lo + hi) * HALF);
-        let solid = cuboid(centre, self.frame.x(), self.frame.y(), [size.x, size.y, size.z]);
-        let part = PartRow::of(&solid, finish, tag)?;
+        let part = PartRow::with_floor(solid, finish, tag, self.floor)?;
         self.out.rows.push(GameRow {
             part,
             flags,
@@ -330,7 +377,7 @@ pub fn bench(
     source: PieceTag,
 ) -> Result<PieceOut> {
     let b = &v.bench;
-    let mut lay = Layer::new(frame, source);
+    let mut lay = Layer::new(frame, source, v);
     let (back, front) = (-depth * HALF, depth * HALF);
     let (left, right) = (-length * HALF, length * HALF);
     let z_seat = v.seat_z;
@@ -415,5 +462,124 @@ mod tests {
         let p = f.at(Vec3::new(1.0, 2.0, 3.0));
         assert!((p - Vec3::new(8.0, 21.0, 8.0)).length() < 1e-9, "{p:?}");
         assert!(f.x().cross(f.y()).dot(Vec3::Z) > 0.0);
+    }
+
+    /// Positions and directions agree to this.
+    const EPS: f64 = 1e-9;
+    /// A turned frame's yaw, degrees, off every quarter.
+    const YAW: f64 = 30.0;
+    /// A tilted box's tilt about its local x, radians.
+    const TILT: f64 = 0.3;
+    /// Below a floor by this.
+    const UNDER: f64 = 1e-3;
+
+    /// The house values from the checkout's Kit.
+    fn values() -> PieceValues {
+        let repo = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        PieceValues::read(&Kit::load(&repo).unwrap()).unwrap().0
+    }
+
+    fn source() -> PieceTag {
+        PieceTag {
+            builder: crate::names::Builder::Gust,
+            helper: crate::names::Helper::Inline,
+            site: 1,
+            call: 10,
+        }
+    }
+
+    /// Plan to Roblox world (`Kit.world` without its datum): (x, y, z) to (x, z, -y).
+    fn world(p: Vec3) -> Vec3 {
+        Vec3::new(p.x, p.z, -p.y)
+    }
+
+    /// The Roblox rotation a row's angles give (rows.md: yaw about Y, then pitch about Z, then roll about X).
+    fn roblox(angles: [f64; 3]) -> geom::Mat3 {
+        let [yaw, pitch, roll] = angles.map(f64::to_radians);
+        geom::Mat3::rotation_y(yaw) * geom::Mat3::rotation_z(pitch) * geom::Mat3::rotation_x(roll)
+    }
+
+    /// Local `p` turned by `deg` about plan z, by hand.
+    fn turned(p: Vec3, deg: f64) -> Vec3 {
+        let (s, c) = deg.to_radians().sin_cos();
+        Vec3::new(c * p.x - s * p.y, s * p.x + c * p.y, p.z)
+    }
+
+    /// Catches `Layer::solid` turning a part's centre or axes wrongly, or not the way Studio reads the row: a Cyl
+    /// along local y and a box tilted about its local x, in a frame turned off the quarters, each against the Roblox
+    /// CFrame built by hand (its X the part's `u`, its Y `w` and its Z `-v`, in world space); and the row's axes
+    /// orthonormal and right-handed.
+    #[test]
+    fn a_solid_turns_with_its_frame_as_studio_reads_it() {
+        let v = values();
+        let frame = Frame {
+            origin: Vec3::new(10.0, 20.0, 5.0),
+            yaw: YAW,
+        };
+        let finish = FinishKey::parse("P:Oak").unwrap();
+        let (s, c) = TILT.sin_cos();
+        let cyl = [Vec3::Y, -Vec3::X, Vec3::Z];
+        let tilted = [Vec3::X, Vec3::new(0.0, c, s), Vec3::new(0.0, -s, c)];
+        let centre = Vec3::new(1.0, 2.0, 3.0);
+        let mut lay = Layer::new(&frame, source(), &v);
+        lay.solid(Shape::Cyl, centre, cyl, [2.0, 0.5, 0.5], &finish, SOLID)
+            .unwrap();
+        lay.solid(Shape::Box, centre, tilted, [1.0, 0.25, 1.0], &finish, SOLID)
+            .unwrap();
+        let out = lay.finish();
+        for (row, axes) in out.rows.iter().zip([cyl, tilted]) {
+            let p = &row.part;
+            assert!((p.centre - (frame.origin + turned(centre, YAW))).length() < EPS);
+            let r = roblox(p.angles);
+            let [u, v, w] = axes.map(|a| world(turned(a, YAW)));
+            for (k, want) in [u, w, -v].into_iter().enumerate() {
+                assert!((r.column(k) - want).length() < EPS, "{:?} column {k}", p.shape);
+            }
+            let [x, y, z] = [r.column(0), r.column(1), r.column(2)];
+            for a in [x, y, z] {
+                assert!((a.length() - 1.0).abs() < EPS);
+            }
+            assert!(x.dot(y).abs() < EPS && y.dot(z).abs() < EPS && z.dot(x).abs() < EPS);
+            assert!((x.cross(y) - z).length() < EPS, "right-handed");
+        }
+    }
+
+    /// Catches `solid` sourcing its rows apart from `add`'s: rows laid by either count up from the source's call.
+    #[test]
+    fn solid_and_add_rows_count_up_from_the_source() {
+        let v = values();
+        let frame = Frame {
+            origin: Vec3::ZERO,
+            yaw: YAW,
+        };
+        let finish = FinishKey::parse("P:Oak").unwrap();
+        let mut lay = Layer::new(&frame, source(), &v);
+        let one = Vec3::new(1.0, 1.0, 1.0);
+        assert_eq!(lay.add(Vec3::ZERO, one, &finish, SOLID).unwrap(), 0);
+        let axes = [Vec3::X, Vec3::Y, Vec3::Z];
+        assert_eq!(lay.solid(Shape::Ball, one, axes, [1.0; 3], &finish, SOLID).unwrap(), 1);
+        assert_eq!(lay.add(one, one * 2.0, &finish, SOLID).unwrap(), 2);
+        for (k, r) in lay.finish().rows.iter().enumerate() {
+            assert_eq!(r.part.tag.call, source().call + u32::try_from(k).unwrap());
+        }
+    }
+
+    /// Catches a piece's rows taking the study's floor, or none: a part as thin as `Kit.Detail.COPLANAR_SET` lays, a
+    /// thinner one doesn't.
+    #[test]
+    fn a_pieces_floor_is_the_coplanar_set() {
+        let v = values();
+        let frame = Frame {
+            origin: Vec3::ZERO,
+            yaw: 0.0,
+        };
+        let finish = FinishKey::parse("P:Oak").unwrap();
+        let mut lay = Layer::new(&frame, source(), &v);
+        let top = |t: f64| Vec3::new(1.0, 1.0, t);
+        assert!(lay.add(Vec3::ZERO, top(v.coplanar_set), &finish, SOLID).is_ok());
+        assert!(
+            lay.add(Vec3::ZERO, top(v.coplanar_set - UNDER), &finish, SOLID)
+                .is_err()
+        );
     }
 }
