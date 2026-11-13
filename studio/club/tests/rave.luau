@@ -1909,11 +1909,7 @@ test(
 		for i, h in HEADS do
 			local tilt = new("Model", "Tilt", new("Model", "Pan", new("Model", "Head_" .. i, w.rig.Heads)))
 			data[tilt].attrs.Pivot = cframe(
-				v3(
-					mid.X + h.r * math.cos(2 * math.pi * h.a),
-					floor + HEAD_H,
-					mid.Z - h.r * math.sin(2 * math.pi * h.a)
-				)
+				v3(mid.X + h.r * math.cos(2 * math.pi * h.a), floor + HEAD_H, mid.Z - h.r * math.sin(2 * math.pi * h.a))
 			)
 		end
 		run(w, "RaveRig", raveSrc)
