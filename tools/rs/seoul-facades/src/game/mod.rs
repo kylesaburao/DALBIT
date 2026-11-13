@@ -29,19 +29,19 @@ pub mod show;
 pub mod strips;
 pub mod trim;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use geom::Vec3;
 use seoul_core::finishes::FinishKey;
 
-use crate::Result;
 use crate::game::elements::ElementMap;
 use crate::game::ground::StopVolume;
 use crate::lower::row::PartRow;
 use crate::lower::solid::Solid;
 use crate::lower::{Coplanar, Placed, Placement};
-use crate::names::{ElementId, ElementKind};
+use crate::names::{Builder, ElementId, ElementKind};
 use crate::study::{PieceTag, Tower};
+use crate::{FacadeError, Result};
 
 /// A row's role in play: whether it collides, whether it is a Seat and whether it casts a shadow. Every part under
 /// `DalbitSeoul` is locked (brief 64 item 22), so locking is not a flag here.
@@ -198,7 +198,14 @@ type Package = fn(&DetailInputs<'_>) -> Result<GameOut>;
 /// the inputs' fixed rows and the rows of the packages before it, which never move (the plan's section 1: "set back
 /// against every earlier row"). Each package is placed once, so a later package's part yields to an earlier
 /// package's as to any fixed row, and two packages' layers never meet in one placing.
+///
+/// First it checks that every study drawing call a package reads by site drew on the tower ([`drawn`]).
 pub fn detail_pass(inputs: &DetailInputs<'_>) -> Result<GameOut> {
+    let calls = glazing::CALLS
+        .into_iter()
+        .chain(garden_fit::terrace::gate_site::ALL.map(|site| (Builder::Gate, site)))
+        .chain(trim::names::SITES.map(|site| (site.builder, site.line)));
+    drawn(inputs.t, &calls.collect::<Vec<_>>())?;
     let mut out = GameOut::default();
     let packages: [Package; 3] = [glazing::glazing, garden_fit::garden_fit, trim::trim];
     for package in packages {
@@ -217,6 +224,21 @@ pub fn detail_pass(inputs: &DetailInputs<'_>) -> Result<GameOut> {
         out.merge(made);
     }
     Ok(out)
+}
+
+/// Checks that each study drawing call a detail package reads, by builder and html line, drew a piece in `t` when `t`
+/// holds any of its builder's pieces: [`FacadeError::Undrawn`] for the first that drew none, so a call the package
+/// names that the study no longer makes fails rather than leaving the package's parts out.
+pub(crate) fn drawn(t: &Tower, calls: &[(Builder, u32)]) -> Result<()> {
+    let tags: BTreeSet<(Builder, u32)> = t.pieces().map(|p| (p.tag.builder, p.tag.site)).collect();
+    let builders: BTreeSet<Builder> = tags.iter().map(|&(builder, _)| builder).collect();
+    match calls
+        .iter()
+        .find(|call| builders.contains(&call.0) && !tags.contains(*call))
+    {
+        Some(&(builder, site)) => Err(FacadeError::Undrawn { builder, site }),
+        None => Ok(()),
+    }
 }
 
 /// One part a detail package adds, before its placing by layer.
@@ -277,4 +299,39 @@ pub fn detail_rows(kind: DetailKind, parts: Vec<DetailPart>, inputs: &DetailInpu
         });
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::names::Mat;
+
+    /// The made-up call the tower draws at.
+    const SITE: u32 = 1;
+    /// A call it doesn't make.
+    const OTHER: u32 = 2;
+
+    /// A tower with one SKY GATE box at [`SITE`].
+    fn tower() -> Tower {
+        let mut t = Tower::new();
+        t.cursor.set_builder(Builder::Gate);
+        t.cursor.set_site(SITE);
+        t.box_w(Mat::Stone, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0).unwrap();
+        t
+    }
+
+    #[test]
+    fn a_call_that_drew_nothing_in_its_builders_tower_is_an_error() {
+        let t = tower();
+        assert_eq!(drawn(&t, &[(Builder::Gate, SITE)]), Ok(()));
+        assert_eq!(
+            drawn(&t, &[(Builder::Gate, SITE), (Builder::Gate, OTHER)]),
+            Err(FacadeError::Undrawn {
+                builder: Builder::Gate,
+                site: OTHER
+            })
+        );
+        // Another builder's calls aren't read in a tower it didn't draw.
+        assert_eq!(drawn(&t, &[(Builder::Gust, OTHER)]), Ok(()));
+    }
 }

@@ -45,6 +45,7 @@ pub mod walk;
 use super::park::DECOR;
 use super::{DetailInputs, DetailKind, DetailPart, GameOut, RowFlags, detail_rows};
 use crate::Result;
+use crate::names::Builder;
 pub use sink::{Counts, Item};
 
 /// The package's kind: the element kind its rows go in.
@@ -60,6 +61,9 @@ pub struct Glazed {
     /// The counts.
     pub counts: Counts,
 }
+
+/// The study's drawing calls the package reads by site, each of which draws on its tower ([`super::drawn`]).
+pub(crate) const CALLS: [(Builder, u32); 2] = [sill::BLADES, transom::MULLIONS];
 
 /// The window detail on the towers' glass faces of the inputs' tower as game rows, by element.
 pub fn glazing(inputs: &DetailInputs<'_>) -> Result<GameOut> {

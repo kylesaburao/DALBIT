@@ -15,9 +15,10 @@ use crate::game::elements::Slot;
 use crate::lower::finish::finish;
 use crate::lower::limits::EPS;
 use crate::names::{Builder, Mat};
+use crate::study::gust::sites::tier;
 
-/// GUST's blades: `fbox(T, 'bronze', f, u, yc, -rec / 2, b.bw, hl, rec - 3, sgn * 35 * D2R, lean)` (html line 583).
-const BLADES: (Builder, u32) = (Builder::Gust, 583);
+/// GUST's blades: `fbox(T, 'bronze', f, u, yc, -rec / 2, b.bw, hl, rec - 3, sgn * 35 * D2R, lean)`.
+pub(super) const BLADES: (Builder, u32) = (Builder::Gust, tier::BLADES);
 /// A sill's height, studs.
 const SILL_H: f64 = 1.5;
 /// A sill's front and back inside the recess's, studs.

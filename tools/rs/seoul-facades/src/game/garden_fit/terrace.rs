@@ -28,25 +28,39 @@ use crate::lower::boxes::{StudyBox, study_boxes};
 use crate::names::{Builder, Mat};
 use crate::study::PieceTag;
 
-/// The html lines of the terraces' drawing calls (`study::gate::terrace`'s and `study::gate::furniture`'s `SITE_*`,
-/// private to the study): the tag sites of their pieces.
+/// The terraces' drawing calls the detail reads, from the study's sites ([`crate::study::gate::sites`]): the tag sites
+/// of their pieces.
 pub mod gate_site {
+    use crate::study::gate::sites::{furniture, terrace};
+
     /// The deck.
-    pub const DECK: u32 = 819;
+    pub const DECK: u32 = terrace::DECK;
     /// The front balustrade's glass and rail.
-    pub const FRONT_GUARD: u32 = 821;
+    pub const FRONT_GUARD: u32 = terrace::FRONT_GUARD;
     /// The side balustrades' glass and rail.
-    pub const SIDE_GUARD: u32 = 823;
+    pub const SIDE_GUARD: u32 = terrace::SIDE_GUARD;
     /// The side planters.
-    pub const PLANTER: u32 = 824;
+    pub const PLANTER: u32 = terrace::PLANTER;
     /// The middle bed and its hedge.
-    pub const BED: u32 = 828;
+    pub const BED: u32 = terrace::BED;
     /// The tables' legs and tops.
-    pub const TABLE: u32 = 831;
+    pub const TABLE: u32 = furniture::TABLE;
     /// The stools beside and at the ends of a table.
-    pub const STOOLS: [u32; 2] = [832, 833];
+    pub const STOOLS: [u32; 2] = [furniture::SIDE_STOOLS, furniture::END_STOOLS];
     /// The benches.
-    pub const BENCH: u32 = 839;
+    pub const BENCH: u32 = terrace::BENCH;
+    /// Every call above, each of which draws on SKY GATE ([`crate::game::detail_pass`] checks that each draws).
+    pub const ALL: [u32; 9] = [
+        DECK,
+        FRONT_GUARD,
+        SIDE_GUARD,
+        PLANTER,
+        BED,
+        TABLE,
+        STOOLS[0],
+        STOOLS[1],
+        BENCH,
+    ];
 }
 
 /// A bench leg's length along the board, its inset from the board's end and from its long edges.
@@ -71,7 +85,7 @@ pub const SHRUB_AT: [[f64; 2]; 5] = [[-0.32, -0.25], [0.32, -0.25], [-0.32, 0.25
 pub const HEDGE_SHRUB: f64 = 2.0;
 pub const HEDGE_AT: [f64; 3] = [-0.3, 0.0, 0.3];
 pub const HEDGE_OVER: f64 = 0.3;
-/// Every third shrub flowers, from the first (the park's azaleas, html line 1005).
+/// Every third shrub flowers, from the first (the park's azaleas, html line 1235).
 pub const SHRUB_FLOWERS: usize = 3;
 /// The deck's joints' spacing both ways, and its border band's width.
 pub const DECK_JOINT: f64 = 10.0;
