@@ -17907,6 +17907,7 @@ Kit.Room = {
 			Band = "Band",
 			MullionCap = "MullionCap",
 			PostCap = "PostCap",
+			Quoin = "Quoin",
 			Lintel = "Lintel",
 			Frieze = "Frieze",
 			Batten = "Batten",
@@ -17944,12 +17945,14 @@ do
 		Lip = { lipZ0, lipZ0 + R.LipH },
 		Cove = { lipZ0 + R.LipH, Plan.Z_DECK_TOP },
 	}
-	-- the frame caps: on each mullion's and corner post's outer face, between the sill's top and the head's underside
+	-- the frame caps: on each mullion's and corner post's outer face, the mullion's whole height and on to a border at
+	-- each end: main, the ledge strip's top to the upper deck's underside; lower, the lower deck body's top (the floor
+	-- finish's underside) to the main slab's underside (Systems.Structure's levels)
 	local mullionFace = Plan.GLASS_IN - D.MULLION_D / 2
 	R.Caps = {
 		D = { mullionFace - R.CapT, mullionFace },
-		Main = { Plan.Z_MAIN + D.MULLION, Plan.Z_SOFFIT - D.MULLION },
-		Lower = { Plan.Z_LOWER + D.MULLION, Plan.Z_LOWER_CEIL - D.MULLION },
+		Main = { Plan.Z_MAIN, Plan.Z_SOFFIT },
+		Lower = { Plan.Z_LOWER - D.FINISH_T, Plan.Z_LOWER_CEIL + D.FINISH_T },
 	}
 	-- the steps: tier i's top at Base + Rise * i and its front Front0 - Tread * i outside the plate edge; the top
 	-- tier under the cap, so tier 1 stands on J's slab; the aisles' steps at the house riser, as many as reach the top
