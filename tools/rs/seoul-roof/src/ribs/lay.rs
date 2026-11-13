@@ -17,7 +17,7 @@ use crate::ribs::face::{Face, FaceKind, PlaneSolid, near};
 use crate::ribs::follow::{Turn, pitch_down_at};
 use crate::ribs::members::Members;
 use crate::ribs::rib::{RibLine, RibRules, TOP_PLANE_SHARE, TOP_STEPS, bend_back, frames_along};
-use crate::ribs::stations::{Run, past_end, stations};
+use crate::ribs::stations::{Back, Run, past_end, stations};
 use crate::ribs::stop::{Stop, stop};
 
 /// A face's kind and key, as a run's end records it.
@@ -189,7 +189,8 @@ fn end_at(
     high: bool,
 ) -> Result<Option<EndStop>, RoofError> {
     let near = |x: Vec3, radius: f64| near(&c.members.placed, x.plan(), radius).into_iter().cloned().collect();
-    cut_end(c.sh, c.rules, c.back, pieces, face, high, &near)
+    let back = |f: &RunFrame, s: &Stop, high: bool| (c.back)(c.sh, c.rules, f, s, high);
+    cut_end(c.rules, &back, pieces, face, high, &near)
 }
 
 /// The solids an end's corners may land on besides its face's: those reaching within a radius of the end's top
@@ -197,12 +198,11 @@ fn end_at(
 pub type NearFn<'a> = dyn Fn(Vec3, f64) -> Vec<PlaneSolid> + 'a;
 
 /// Cuts a run's end at a face (`end_at`): the end piece (or, when the face lies past it, the next one in) stops at its
-/// first corner's contact on the face or a solid `near` gives, less its fill's draw-back (`back`); a piece left under
-/// `COPLANAR_SET` is dropped.
+/// first corner's contact on the face or a solid `near` gives, less its fill's draw-back (`back`, which the caller
+/// makes 0 for a fill it doesn't lay); a piece left under `COPLANAR_SET` is dropped.
 pub fn cut_end(
-    sh: &ShellData,
     rules: &RibRules,
-    back: BackFn,
+    back: &Back<'_>,
     pieces: &mut [Option<Piece>],
     face: &Face,
     high: bool,
@@ -221,7 +221,7 @@ pub fn cut_end(
         let (got, landed) = stop(&pc.f, rules, face, &solids, high, if high { pc.lo } else { pc.hi });
         let Some(got) = got else { return Ok(None) };
         let back = if got.fill > rules.coplanar_set {
-            back(sh, rules, &pc.f, &got, high)?
+            back(&pc.f, &got, high)?
         } else {
             0.0
         };

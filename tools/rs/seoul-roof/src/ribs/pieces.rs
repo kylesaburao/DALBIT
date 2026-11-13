@@ -2,7 +2,9 @@
 //! `seoul_roof_ribs_layout.py`, `seoul_roof_ribs_wedge.caps` and `mitre`), over a run's frames:
 //!
 //! - the pieces: each frame's chord less its stations' draw-backs ([`backed`]), its ends cut where the run's faces
-//!   stop them ([`cut_ends`], `ribs::lay::cut_end` on the solids the caller gives: decision 7's real members);
+//!   stop them ([`cut_ends`], `ribs::lay::cut_end` on the solids the caller gives: decision 7's real members), an end
+//!   drawn back for its fill only when that fill is laid, so an end whose fill the keep-outs leave out stays at its
+//!   stop, touching what it landed on;
 //! - each end's fill wedge, turned tip down by the turn whose draw-back cut its piece ([`fill_part`]);
 //! - the stations' caps, laid in a fixed [`CAP_PASSES`] passes on the pieces as written (design row B4: never a loop
 //!   until none is added);
@@ -26,7 +28,9 @@ use crate::joint::wedge::{Piece, RunFrame, fill_wedge, live, mitre, piece_shape,
 use crate::names::rows::component;
 use crate::ribs::face::Face;
 use crate::ribs::lay::{EndStop, NearFn, cut_end, fill_back, fill_turn};
+use crate::ribs::reserve::{PlaceCounts, Placed, Reserve};
 use crate::ribs::rib::RibRules;
+use crate::ribs::stop::Stop;
 
 /// Cap passes over a run's stations (design row B4): the caps laid once per station on the pieces as written, then
 /// once more on the capped pieces as written, since rounding a capped piece's centre can move its far end.
@@ -158,17 +162,20 @@ pub fn backed(frames: &[RunFrame], backs: &[(f64, f64)]) -> Vec<Option<Piece>> {
 }
 
 /// The run's ends cut at its faces (start, then end), each on its face and the solids `near` gives
-/// (`ribs::lay::cut_end`); each end's stop and whether it is the high end.
-pub fn cut_ends(
+/// (`ribs::lay::cut_end`), drawn back for its fill only when `reserve` lays that fill ([`laid_back`]); each end's
+/// stop and whether it is the high end.
+pub fn cut_ends<S: KeepOutSource + ?Sized>(
     c: &PartCtx<'_>,
     pieces: &mut [Option<Piece>],
     faces: &[Option<Face>; 2],
     near: &NearFn<'_>,
+    reserve: &Reserve<'_, S>,
 ) -> Result<Vec<(EndStop, bool)>, RoofError> {
+    let back = |f: &RunFrame, stop: &Stop, high: bool| laid_back(c, reserve, f, stop, high);
     let mut out = Vec::new();
     for (face, high) in faces.iter().zip([false, true]) {
         if let Some(face) = face
-            && let Some(stop) = cut_end(c.sh, c.rules, fill_back, pieces, face, high, near)?
+            && let Some(stop) = cut_end(c.rules, &back, pieces, face, high, near)?
         {
             out.push((stop, high));
         }
@@ -176,20 +183,37 @@ pub fn cut_ends(
     Ok(out)
 }
 
+/// The draw-back of the fill at `stop` on frame `f` ([`fill_back`]) when `reserve` lays that fill ([`fill_part`],
+/// placed whole or cut), else 0: the fill's fate is decided before its piece's end is cut, and placing it again in
+/// `emit`'s order gives the same fate (`reserve` holds nothing of this run).
+pub fn laid_back<S: KeepOutSource + ?Sized>(
+    c: &PartCtx<'_>,
+    reserve: &Reserve<'_, S>,
+    f: &RunFrame,
+    stop: &Stop,
+    high: bool,
+) -> Result<f64, RoofError> {
+    let part = fill(fill_part(c, f, stop, high)?);
+    if reserve.place(&part, &mut PlaceCounts::default())? == Placed::Out {
+        return Ok(0.0);
+    }
+    fill_back(c.sh, c.rules, f, stop, high)
+}
+
 /// The fill wedge at an end's stop on frame `f` (`Builder.fill`): `seoul_roof_ribs_wedge.wedge`, turned tip down by
 /// [`fill_turn`], the turn whose draw-back cut the piece.
-pub fn fill_part(c: &PartCtx<'_>, f: &RunFrame, end: &EndStop, high: bool) -> Result<Shape, RoofError> {
-    let part = fill_wedge(f, c.rules.sec, &end.stop.fill_stop(), high);
-    let Some(turn) = fill_turn(c.sh, c.rules, f, &end.stop, high)? else {
+pub fn fill_part(c: &PartCtx<'_>, f: &RunFrame, stop: &Stop, high: bool) -> Result<Shape, RoofError> {
+    let part = fill_wedge(f, c.rules.sec, &stop.fill_stop(), high);
+    let Some(turn) = fill_turn(c.sh, c.rules, f, stop, high)? else {
         return Ok(part);
     };
-    let ey = if end.stop.across {
+    let ey = if stop.across {
         part.ey
     } else {
-        turn.up2() * if end.stop.far > 0.0 { 1.0 } else { -1.0 }
+        turn.up2() * if stop.far > 0.0 { 1.0 } else { -1.0 }
     };
     Ok(Shape {
-        c: turn.centre(end.stop.fill),
+        c: turn.centre(stop.fill),
         ex: ey.cross(turn.along2() * -1.0),
         ey,
         size: part.size,
@@ -216,7 +240,7 @@ pub fn lay_parts<S: KeepOutSource + ?Sized>(
     for (end, high) in ends {
         if end.stop.fill > c.rules.coplanar_set {
             let f = frames.get(end.piece).ok_or(RoofError::Rib("an end stop on no piece"))?;
-            extras.push(fill(fill_part(c, f, end, *high)?));
+            extras.push(fill(fill_part(c, f, &end.stop, *high)?));
         }
     }
     let mut pieces = full.to_vec();
