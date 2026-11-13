@@ -10,9 +10,30 @@
 --                                    -- cfg.AgentRadius, else nil (a cfg already that narrow, or without it)
 --   NpcPlan.plan(radius, widen, narrow, compute, isPocket) -- the plan (below): its points, path and how (a Plan
 --                                    -- value, nil at radius), or nil when no plan finds a path
+--   NpcPlan.ring(dirs, turn)         -- dirs flat unit directions { dx, dz } round a centre, the first along the +X
+--                                    -- of a frame turned turn (radians about world +Y, NpcCast.turnAt; world +X at 0)
+--   NpcPlan.legReach(cfg)            -- how far from a goal no plan reaches a final leg's stand point may be (below)
+--   NpcPlan.finalLeg(goal, cfg, turn, q) -- the final leg to a goal no plan reaches (below): its stand point, the
+--                                    -- path's points there and the path, or nil
+-- The final leg: a goal the navmesh misses (a table's approach on a turned Building, where the world-axis cells by the
+-- table hold no walkable floor while floor a stud or two off does) is reached by a path to the nearest stand point
+-- that one reaches within legReach, then a straight walk in, when that leg is clear. NpcWalk.walkTo takes it after
+-- every radius of plan finds no path; the pathfinding gate asks the same rule.
 -- Mirror of studio/npc/NpcPlan.luau in the project folder. Tested offline by studio/npc/tests/npcplan.luau.
 
 local NpcPlan = {}
+
+-- a point with X, Y and Z: a Vector3, or a plain table in the offline tests (NpcCast's Point)
+export type Point = Vector3 | { X: number, Y: number, Z: number }
+
+-- the final leg's queries (the caller's): floorOf(x, y, z), the floor point under (x, z) cast from over height y (the
+-- goal's floor height; the caller adds its lift), or nil; legClear(from, goal), whether the straight leg from floor
+-- point from to goal is clear; pathTo(to), a path's points (and the path) to floor point to, or nil
+export type LegQueries<W, P> = {
+	floorOf: (number, number, number) -> Point?,
+	legClear: (Point, Point) -> boolean,
+	pathTo: (Point) -> ({ W }?, P?),
+}
 
 local PLAN = table.freeze({ Widened = "widened", Narrowed = "narrowPlans" })
 NpcPlan.Plan = PLAN
@@ -50,6 +71,44 @@ function NpcPlan.plan<W, P>(
 		local slim, slimPath = compute(narrow)
 		if slim ~= nil then
 			return slim, slimPath, PLAN.Narrowed
+		end
+	end
+	return nil, nil, nil
+end
+
+function NpcPlan.ring(dirs: number, turn: number): { { number } }
+	local out = {}
+	for k = 0, dirs - 1 do
+		local angle = 2 * math.pi * k / dirs - turn
+		out[k + 1] = { math.cos(angle), math.sin(angle) }
+	end
+	return out
+end
+
+-- half a navmesh cell's diagonal (cfg.VoxelSize across): the farthest a point inside the cell that misses the goal
+-- lies from its middle, so a stand point this near is in the goal's cell or the next one, and the leg in from it short
+function NpcPlan.legReach(cfg: { [string]: any }): number
+	return cfg.VoxelSize * math.sqrt(2) / 2
+end
+
+-- the stand point: on StandRings rings legReach / StandRings apart, out to legReach, StandDirs points each (ring,
+-- turned by turn), nearest ring first; a candidate whose floor (floorOf, from over goal.Y) is within StandStep of the
+-- goal's height, whose leg in is clear (legClear) and to which a path is found (pathTo: asked for every such
+-- candidate, StandRings * StandDirs at most, since the nearest ring can lie wholly in the goal's own cell); nil when
+-- none is
+function NpcPlan.finalLeg<W, P>(goal: Point, cfg: { [string]: any }, turn: number, q: LegQueries<W, P>): (Point?, { W }?, P?)
+	local step = NpcPlan.legReach(cfg) / cfg.StandRings
+	local dirs = NpcPlan.ring(cfg.StandDirs, turn)
+	for i = 1, cfg.StandRings do
+		local r = i * step
+		for _, d in dirs do
+			local f = q.floorOf(goal.X + d[1] * r, goal.Y, goal.Z + d[2] * r)
+			if f ~= nil and math.abs(f.Y - goal.Y) <= cfg.StandStep and q.legClear(f, goal) then
+				local points, path = q.pathTo(f)
+				if points ~= nil then
+					return f, points, path
+				end
+			end
 		end
 	end
 	return nil, nil, nil

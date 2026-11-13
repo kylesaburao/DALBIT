@@ -36,6 +36,7 @@ local stats: Stats = {
 	stalls = 0,
 	widened = 0,
 	narrowPlans = 0,
+	finalLegs = 0,
 	stepBacks = 0,
 }
 WalkStats.stats = stats
