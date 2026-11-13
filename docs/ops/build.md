@@ -141,8 +141,9 @@ changing the template.
    **Stop** on a difference outside the expected list, a gap (`plan.gapUnits`) or
    an unanchored part in the kit's counts. Keep the kit's counts for step 6.
 4. **Route.** A plan with `plan.refused` lines, or a section that is itself the
-   changed unit, takes the whole-root route below. Tags and Locked alone take the
-   patch route below.
+   changed unit, takes the whole-root route below (GroundHall always does: its graft at
+   `SeoulGraft.BUILDING_CAP` refuses, since the section is itself the unit). Tags and Locked
+   alone take the patch route below.
 5. **Apply** (call 3). `result.equal` must be true. `apply` compares the section
    again after its moves and lists anything else in `result.differs`; it never
    reverts by itself. On anything else pause and report, keeping what was applied ("Keep, resolve, resume", the user,
