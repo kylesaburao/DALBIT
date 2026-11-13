@@ -27,7 +27,7 @@ use crate::game::fitout::pieces::PieceValues;
 use crate::game::fitout::{FitoutInputs, fitout};
 use crate::game::ground::check::walks;
 use crate::game::ground::places::Places;
-use crate::game::ground::{Ground, Inputs as GroundInputs, StoreyRule, StudyChange, layout};
+use crate::game::ground::{Ground, Inputs as GroundInputs, StoreyRule, StudyChange, layout_switched};
 use crate::game::junction::{JunctionInputs, Switch, junction};
 use crate::game::park::lobby::names::name::ZONE;
 use crate::game::park::{ParkOut, ParkValues, lobby_element, park, park_boxes};
@@ -226,7 +226,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
     let parked = park_of(t, place, inputs.park)?;
     let core = parked.as_ref().map_or(&[][..], |p| &p.replaced[..]);
     // The ground level first: the lowering cuts the glass at its stops' doors.
-    let ground = layout(
+    let ground = layout_switched(
         t,
         &built.bay,
         place,
@@ -235,6 +235,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
             lobby: &inputs.park.lobby,
             storey: inputs.storey,
         },
+        inputs.glazing,
     )?;
     let interface: Vec<&PartRow> = inputs.interface.rows.values().flatten().map(|r| &r.part).collect();
     let Lowered { rows: lowered, report } = lower_switched(
