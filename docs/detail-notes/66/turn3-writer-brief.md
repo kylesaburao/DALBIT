@@ -174,7 +174,11 @@ Start a new Sonnet `playtest` subagent on MOONLIGHT, after b5 clears it. It runs
   - the pathfinding gate at the NPC radius shows 0 FAIL beyond identity's 21;
   - both negative controls are ok: the main core door, and UMBRA's two doors (92140d29e).
 - Check 6 is judged at the replay's bar:
-  - NPC parties are seated, including scripted seating at #51, #85 and #261 through the host's own path;
+  - NPC parties are seated. #51 (the banquette, GrillTable_40_229) and the dining booth (GrillTable_137.5_58) are
+    accepted on the gate's evidence (the director's call): at 3b1cf3d08 the gate, walking the runtime's own
+    NpcPlan.way, read the booth ok at 0.00 and #51 ok (330 ok, 3 narrow, 1 leg, 0 FAIL), and #85 and #261 were seated
+    live through the same leg path at 02ae89abd. NPC parties choose tables themselves (LifeSeek, Seating.choose), so
+    no seating is forced: watch for any party seated at #51 or the booth and report it with its walk;
   - no "no lift took party" line;
   - leaving street guests reach Kit.Streets.HallRelease.
 
