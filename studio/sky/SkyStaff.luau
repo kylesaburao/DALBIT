@@ -12,12 +12,11 @@
 --       stay and running() holds.
 --     staff.teleport(key, player): to the target's landing, Kit.Lifts.Floors[key].teleport (that floor's lift lobby
 --       floor just outside the west bank's doors), the Kit.Lifts.ExtraTeleports entry's teleport or extra's by its key, facing
---       Kit.Lifts.Teleport.toward (along plan x: on the Building's floors through the building frame, Kit.Building;
---       elsewhere the site's, Kit.world). A key with no landing warns and is refused. Refused (nothing fired) while the
---       player's Kit.Lifts.PlayerAttribute (LiftCar) is set, while their Humanoid is seated (SeatPart), without a
---       living character, or while their last teleport is still under way. Otherwise it fires `remote` back at the
---       player with (Fade, Out) and their SkyPanel fades the screen to black over Panel.TeleportFadeOut; it waits that
---       long, checks again, streams the spot in (RequestStreamAroundAsync; a failure warns and goes on), stands the
+--       Kit.Lifts.Teleport.toward. A key with no landing warns and is refused. Refused (nothing fired) while the player's
+--       Kit.Lifts.PlayerAttribute (LiftCar) is set, while their Humanoid is seated (SeatPart), without a living
+--       character, or while their last teleport is still under way. Otherwise it fires `remote` back at the player
+--       with (Fade, Out) and their SkyPanel fades the screen to black over Panel.TeleportFadeOut; it waits that long,
+--       checks again, streams the spot in (RequestStreamAroundAsync; a failure warns and goes on), stands the
 --       character's root on it (PivotTo) and fires (Fade, In) whatever happened. Yields.
 --     staff.floors: the keys a teleport may name: Kit.Atmosphere.Panel.Teleports' and extra's with a landing
 --       (TeleportTargets.landable; one without warns at start and is left out).
@@ -26,12 +25,9 @@
 local GroupService = game:GetService("GroupService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local N = require(ReplicatedStorage.DalbitSky.SkyNames)
-local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame)
-local LiftGeometry = require(ServerScriptService.DalbitLifts.LiftGeometry)
 local TeleportTargets = require(ReplicatedStorage.DalbitSky.TeleportTargets)
 local StaffRules = require("./StaffRules")
 local SkyTeleports = require("./SkyTeleports")
@@ -95,13 +91,7 @@ function SkyStaff.start(
 ): Staff
 	local A, L = Kit.Atmosphere, Kit.Lifts
 	local ownerId = readOwner()
-	-- the way a teleporter landed at key faces (Teleport.toward along plan x): on the Building's floors
-	-- (LiftGeometry.onBuilding) through the building frame (Kit.Building), anywhere else the site's (Kit.world)
-	local houseInto: Vector3 = BuildingFrame.toWorldVector(Kit.Building, L.Teleport.toward, 0, 0)
-	local siteInto: Vector3 = Kit.world(L.Teleport.toward, 0, 0) - Kit.world(0, 0, 0)
-	local function into(key: string): Vector3
-		return if LiftGeometry.onBuilding(L, key) then houseInto else siteInto
-	end
+	local into: Vector3 = Kit.world(L.Teleport.toward, 0, 0) - Kit.world(0, 0, 0) -- the way a landed teleporter faces
 	-- each player's answer from the group service (true or false), kept for the session; none until it answers
 	local member: { [Player]: boolean } = {}
 	-- the players whose teleport is under way (from the fade out to the fade in)
@@ -216,7 +206,7 @@ function SkyStaff.start(
 		local character = player.Character
 		if humanoid ~= nil and root ~= nil and character ~= nil and player.Parent ~= nil then
 			-- the root stands HipHeight and half its height over the floor; the model pivots so the root lands there
-			local at = CFrame.lookAt(spot, spot + into(key)) + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+			local at = CFrame.lookAt(spot, spot + into) + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
 			character:PivotTo(at * root.CFrame:ToObjectSpace(character:GetPivot()))
 			root.AssemblyLinearVelocity = Vector3.zero
 		end
