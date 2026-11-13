@@ -14,7 +14,7 @@ use geom::{Vec2, Vec3};
 use planar::{coplanar_overlap, sliver_area};
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_facades::checks::row_solid;
-use seoul_facades::game::ground::StopVolume;
+use seoul_facades::game::ground::{StopRole, StopVolume};
 use seoul_facades::game::rooms::tone::{distinct_tones, tone_entry};
 use seoul_facades::game::rooms::{BACKING_SET, ROOM_SET, rooms};
 use seoul_facades::lower::Coplanar;
@@ -359,6 +359,7 @@ fn a_stop_volume_keeps_rooms_and_backings_out() {
     );
     let stop = StopVolume {
         floor: "SkyFloor",
+        role: StopRole::Storey,
         poly: vec![
             Vec2::new(lo.x - 1.0, lo.y - 1.0),
             Vec2::new(hi.x + 1.0, lo.y - 1.0),

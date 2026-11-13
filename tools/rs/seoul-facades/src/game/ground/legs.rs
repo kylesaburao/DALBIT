@@ -18,7 +18,7 @@ use seoul_core::facts::tower_key::TowerKey;
 use super::check::{RISER, StudySolid, study_solids};
 use super::geo::{self, plan, plan2, slab, upright};
 use super::hall::AISLE;
-use super::stops::{self, F_LIFT, F_SHELL, Place, Stop, StopVolume};
+use super::stops::{self, F_LIFT, F_SHELL, Place, Stop, StopRole, StopVolume};
 use super::{Acc, Ctx, M_LIFT, SOLID, StoreyRule, StudyChange, StudyFloor, StudyWall, Walk};
 use crate::Result;
 use crate::game::park::lobby::{SQUARE, Turn, in_floor};
@@ -290,6 +290,7 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, storey: &StoreyRule) -> Result<()>
         let poly = frame.rect(ud[0], ud[1]);
         acc.g.stops.push(StopVolume {
             floor: s.key,
+            role: StopRole::Shell,
             poly: poly.clone(),
             z: [s.z, s.z + head],
         });
