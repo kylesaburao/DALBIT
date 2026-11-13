@@ -232,3 +232,10 @@ dir1, which works under the main director dir-1 (the user: "The other director i
     (Lower.Communal) sizzles as a table grill does; still no smoke (DECISIONS F19, downdraft extraction). It changes
     the Building's built output (studio/build), so it lands only at a released MOONLIGHT turn. Owner: g2, with
     gust-sky told of the snapshot change.
+27. **U booths slide in from the ends** (the user, 2026-11-13, told that NPC guests get stuck in UMBRA's three
+    U booths and ECLIPSE's two VIP booths because the gap between bench and table is too tight on the turned
+    building, and asked whether each U should work as one continuous bench entered at its open ends: "Slide in from
+    the ends"). Booth_152/168/184 and VipBooth_174/190 (Fitout.booth): the U's three runs join into one bench; only
+    the two open-end seats are approached from the aisle; every inner seat is taken and left by the seated slide
+    from its own party's end, paced per seat passed, never through another party's seats; a player's Sit on an inner
+    seat slides in the same way. No built output changes. Owner: gust-sky.
