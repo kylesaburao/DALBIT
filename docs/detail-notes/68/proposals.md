@@ -1,9 +1,11 @@
 # Brief 68: the sky car's changes in other areas (proposals)
 
 sky-car's proposals for the sky car's runtime (brief 68; `runtime.md` beside this file) in files sky-car does not own.
-gust-sky owns (a) to (c) and OK'd them on 2026-11-13 (relayed by dir1). It makes these changes in its own area, after F6e
-(brief 66 21.37) lands. (d) waits for dir-1 to name an owner. Until each change lands, sky-car's modules are built
-offline against the interfaces below, with stand-ins.
+gust-sky owns (a) to (c) and OK'd them on 2026-11-13 with the terms in each section's "Owner's terms" (relayed by
+dir1). sky-car's implementers write them to those terms; gust-sky reviews each diff before it lands (relayed through
+dir1 and dir-1). Order: (a), with HostDesks.luau split out first; then (b), the LifeSkyCar seam; then (c), on main after
+F6e (brief 66 21.37). Nothing lands while the hall's turn builds. skygate-sky reviews (d). Until each change lands,
+sky-car's modules are built offline against the interfaces below, with stand-ins.
 
 Names shared across areas are values in Kit, so no area requires another's module. sky-car's own names live in its
 constant table, `ReplicatedStorage.DalbitSkyCar.SkyCarNames`. The cross-area ones are restated in `Kit.SkyCar.Names`.
@@ -48,6 +50,9 @@ Today HostDesk keeps one desk point (`deskPoint`, `HostDesk.luau:154`, `refreshD
   so a room booked at either desk is the same room.
 - **Tests:** `studio/npc/tests/hostdesk.luau` gains a two-desk case: a group at each desk, each led by its own
   desk's leader, and one booking seen from both desks.
+
+**Owner's terms (gust-sky):** OK as written. HostDesks.luau is split out first. Desks come from tags with one leader per
+desk; rooms and holds stay global.
 
 ## (b) NPC Life: the bay's staff and parties by car (owner gust-sky; files `LifeStaff`, `LifeHost`, `LifeArrive`, `LifeLeave`, `Kit.Npc`)
 
@@ -95,6 +100,12 @@ SkyCarTrips.finish(trip: Trip)                                   -- the party is
   that steps through its states), checking the guests' walk targets and that the party is removed only at a staff
   site.
 
+**Owner's terms (gust-sky):** OK with three changes.
+- The car branch lives in a new seam, `studio/npc/LifeSkyCar.luau`, which LifeArrive and LifeLeave call, so neither grows.
+- A party whose trip doesn't reach Landed within an existing Kit timeout (the lift ride's or the arrival's) falls back to
+  the lift path, so no party is stranded.
+- The Sky Garden staff sites are SKY GATE's park sites, named from turn B's data (live at 3920cadbd).
+
 ## (c) Updraft: riders and the bay's deck (owner gust-sky; files `studio/player` Updraft, `UpdraftRules`, `Kit.Updraft`)
 
 Written against F6e (brief 66 21.37): no catch inside GUST's junction storey, and GUST's outer edge still stops
@@ -117,7 +128,13 @@ everyone.
   caught; a body on a stand box is not caught; a body beyond the stand box's guard is caught and set down on the
   deck.
 
-## (d) Food: the bay bar's tablet place (owner to be named by dir-1; files `Kit.Food.Menu`, perhaps `studio/npc/Kitchen.luau`)
+**Owner's terms (gust-sky):** OK with four changes, built against main once F6e is in.
+- The tests go in a new sibling, `studio/player/tests/updraft_skycar.luau`.
+- Stand boxes are read once at server start, oriented by their own CFrame, with their faces as unit-direction edges.
+- Each stand box joins the Spared list of every ring entry it overlaps.
+- The rider exemption lives in UpdraftRules (pure) and is checked on both the client and the server.
+
+## (d) Food: the bay bar's tablet place (reviewer skygate-sky; drinks only, item 47; files `Kit.Food.Menu`, perhaps `studio/npc/Kitchen.luau`)
 
 Checked against `FoodRules.tabletPlace` (`DalbitFood/FoodRules.luau:231`). A second tablet place with `Place = "Cart"`
 and its own key is accepted. But a bar's lane is `Kit.Food.Menu.Bar.Prefix .. place` (`"Bar:Cart"`), and its jobs
