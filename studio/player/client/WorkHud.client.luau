@@ -21,7 +21,9 @@
 -- profile says Robux purchases are off (ProfileState's canBuy). While a skip's bar runs on the player (the LocalPlayer
 -- attribute MixLineNames.Mine.BarEndsAt), the line chip reads BACK IN with its clock (MixLineView.clock), unavailable,
 -- redrawn each second until the bar ends. CLOSE shuts it at once and sends (Close, Panel.Work); it stays shut until the
--- server's State has shut it too, so a State already on its way doesn't open it again.
+-- server's State has shut it too, so a State already on its way doesn't open it again. While it shows, HudModal frees the
+-- mouse (first person and shift-lock otherwise hold it at the centre, over the panel), so CLOSE and the chips take a click
+-- and the wheel zooms.
 -- Sizes are px at ReferenceHeight under a UIScale of the HUD scale. Nothing waits on the shift server: the HUD builds
 -- itself from the config at once, and the widths of its chips a moment later (HudText.width yields).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.WorkHud. Mirror of
@@ -33,6 +35,7 @@ local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
 local AmountRules = require("./AmountRules")
 local HudChips = require("./HudChips")
+local HudModal = require("./HudModal")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local MixConfig = require("../DalbitMix/MixConfig")
@@ -56,6 +59,11 @@ local T, rules = state.T, state.rules
 local scope = Scope.new()
 local ui = WorkUi.new(T, scope)
 local look = ui.look
+local modal = HudModal.new(scope)
+local MODAL_KEY = WorkClientNames.Gui.Work -- the WORK panel's hold on the free mouse
+scope:add(function()
+	modal.hold(MODAL_KEY, false)
+end)
 local gui = ui.gui(WorkClientNames.Gui.Work)
 local chipH: number = T.ChipHeight
 local ROLE, LEFT = HudText.Role, Enum.TextXAlignment.Left
@@ -248,6 +256,7 @@ end
 function renderWork(view: WorkView.View?)
 	local shown = view ~= nil and view.open and not dismissed and workW ~= nil
 	work.frame.Visible = shown
+	modal.hold(MODAL_KEY, shown)
 	if not shown then
 		asking = nil -- a confirm never outlives the panel: it opens again on UNLOCK
 		return
@@ -341,6 +350,7 @@ task.spawn(function()
 	scope:add(close.Activated:Connect(function()
 		dismissed = true
 		work.frame.Visible = false
+		modal.hold(MODAL_KEY, false)
 		state.send(WorkNames.Request.Close, WorkNames.Panel.Work)
 	end))
 	render()
