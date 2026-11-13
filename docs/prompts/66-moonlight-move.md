@@ -223,6 +223,12 @@ dir1, which works under the main director dir-1 (the user: "The other director i
 - 21.27 **Column dress**: "MOONLIGHT's dress": bands and brass rings like MOONLIGHT's columns (about 235 parts). The
   question stated it needs two new finishes, a palette change, and the user chose it: that is the user's yes to those two
   finishes, and to no other palette change.
+- 21.28 **Joins and the balconies** (the user, 2026-11-13, on gust-hall's page renders: the floor's stone courses crossing
+  and meeting the paving with overlaps and unmet ends; the bridge heads and balconies with glass guards and stub rails
+  passing GUST's mullions): "Make corrections to joined floor parts which are currently not handled to connect", "and
+  the balcony interfaces to the outside which are currently convoluted and look like forced additions rather than
+  natural integration to the gust facade". gust-hall redesigns both: every floor join resolved (mitres, crossings and
+  ends that meet), and each balcony made part of the facade's own grid and language, not an added box.
 22. **Swap first** (the user, 2026-11-12, later): "Please just focus on the moonlight swap, and make the facade and park
     corrections later". Then, clarifying: "b7 gust facade is accepted. pause the interior hall for now". So turn 3 keeps b7's accepted J
     facade (answers 18 and 20) with gust-sky's building on the move's frame, the G arrival, b6's step 4 and the Sky Garden
