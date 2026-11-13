@@ -1,9 +1,11 @@
 //! The lobby hall (the plan's section 8 items 1 and 7), fresh and minimal: inside block 0's glass a floor at the street
-//! (open over the below-street heads and round the lift shafts), under the collar's slab, which is its ceiling; the core
-//! bank's `LiftLobby` (the house lift lobby, [`super::stops::lay_lobby`]) in its core, the house's core walls round it
-//! from the floor to the slab, open at its mouth ([`super::stops::core`], in the `Lobby` Model), its feet reaching into
-//! the floor a set short of its foot and its sills a set under its top ([`in_own_floor`]), its shafts floored
-//! by their pit under the parked car (the street is the bank's lowest stop); and the heads Below lands in the hall,
+//! (open over the below-street heads and round the lift shafts), under the collar's slab, which is its ceiling; on a
+//! tower with a core bank ([`super::stops::has_core_bank`]) the bank's `LiftLobby` (the house lift lobby,
+//! [`super::stops::lay_lobby`]) in its core, the house's core walls round it from the floor to the slab, open at its
+//! mouth ([`super::stops::core`], in the `Lobby` Model), its feet reaching into the floor a set short of its foot and
+//! its sills a set under its top ([`in_own_floor`]), its shafts floored by their pit under the parked car (the street
+//! is the bank's lowest stop); on GUST, whose way up is the house's lifts, the core shell round the house elevator
+//! hall's box with its landing ([`super::house_hall`]), the floor running on under them; and the heads Below lands in the hall,
 //! open across the junction seat's passage, whose floor the seat draws ([`super::joint::floor_holes`]),
 //! under `Lobby.Heads` at today's places ([`super::places`]): a guard round the stair's opening but over the edge it
 //! arrives at, and the service lift's shaft walled to the slab but for its door, which the landing's leaves close
