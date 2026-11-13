@@ -60,14 +60,16 @@
 --                                             padding): the balance (`words`) first, SAVING OFF (while `saving` is
 --                                             given) in its own slot at the right end with its words, and the tab
 --                                             track's region all that is left, `gap` apart (item 188.1: the track
---                                             never reaches SAVING OFF's slot); the tabs keep the most padding that
---                                             fits the region, whole px from spacing.padX down to padXMin, so they
---                                             stay content-sized and as far apart as room allows, and a track wider
---                                             than its region at padXMin scrolls inside it (board-check R3-1: nothing
---                                             overhangs the panel; the worst-case PhoneStats and PhoneGoals: SAVING OFF
---                                             keeps its words while the track scrolls). HeaderFit: padX, track (the
---                                             track region's width, px: the room left), scrolls (the track at padX is
---                                             wider than its region), saving (nil: not shown)
+--                                             never reaches SAVING OFF's slot). The tabs keep spacing.padX however
+--                                             narrow the room (the boards' spacing at 667 x 375, PhoneStats' and
+--                                             PhoneGoals' worst cases); a track wider than its region scrolls inside it
+--                                             (MoonLayout.scrollTrack). HeaderFit: track (the region's width, px: the
+--                                             room left), scrolls (the track is wider than its region), saving (nil:
+--                                             not shown)
+--   MoonLayout.scrollTrack(spacing, region) -> (TrackSpacing, view)   a scrolling tab track's model: the region draws
+--                                             the track's fill, `spacing.line` line and round caps (HudTracks.frame),
+--                                             and the tabs scroll bare (no line of their own: the returned spacing's
+--                                             line 0) inside that line, in a view `region` less the line at each end
 --   MoonLayout.figure(n, T) -> words          the balance's figure: grouped ("9,999,999"), or from FigureCompactFrom
 --                                             in millions by FigureCompactFormat ("10.0M")
 --   MoonLayout.toastSlot(screenW, toast, open, topInset, s, D) -> (x, y)   the points toast's top centre in the
@@ -126,11 +128,10 @@ export type HeaderParts = {
 	texts: { number },
 	height: number,
 	spacing: TrackSpacing,
-	padXMin: number,
 	saving: SavingParts?,
 }
 export type Saving = "Words"
-export type HeaderFit = { padX: number, track: number, scrolls: boolean, saving: Saving? }
+export type HeaderFit = { track: number, scrolls: boolean, saving: Saving? }
 export type Mode = "Wide" | "Compact"
 export type Columns = { index: number, grid: number, pane: number }
 export type Insets = { top: number, left: number, right: number, bottom: number }
@@ -328,14 +329,13 @@ function MoonLayout.headerFit(parts: HeaderParts): HeaderFit
 	local show: Saving? = if parts.saving ~= nil then SAVING.Words else nil
 	local s = savingWidth(parts.saving)
 	local room = math.max(0, parts.room - parts.words - parts.gap - (if s > 0 then parts.gap + s else 0))
-	local least = math.min(parts.padXMin, parts.spacing.padX)
-	-- the most padding, whole px from the spacing's down to the least, at which the track fits its region
-	local padX = parts.spacing.padX
-	while padX > least and MoonLayout.trackWidth(parts.texts, parts.height, parts.spacing, padX) > room do
-		padX = math.max(least, padX - 1)
-	end
-	local width = MoonLayout.trackWidth(parts.texts, parts.height, parts.spacing, padX)
-	return { padX = padX, track = room, scrolls = width > room, saving = show }
+	local width = MoonLayout.trackWidth(parts.texts, parts.height, parts.spacing, parts.spacing.padX)
+	return { track = room, scrolls = width > room, saving = show }
+end
+
+function MoonLayout.scrollTrack(spacing: TrackSpacing, region: number): (TrackSpacing, number)
+	local bare: TrackSpacing = { padding = spacing.padding, gap = spacing.gap, line = 0, padX = spacing.padX }
+	return bare, math.max(0, region - 2 * spacing.line)
 end
 
 return table.freeze(MoonLayout)

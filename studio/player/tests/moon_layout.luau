@@ -389,7 +389,7 @@ end)
 -- native 1115 x 658; 844 x 390 also under Studio's phone override's insets), every disc present, touch over its jump
 -- button on the phones: the balance, the tab track
 -- and, while saving is off, SAVING OFF (its words, else its warn icon alone) stand inside the panel's padding, the
--- track narrowing its tabs' padding and then scrolling within its own region, never over the panel's edge. Widths are
+-- track keeping its tabs' padding and scrolling within its own region, never over the panel's edge. Widths are
 -- HudLayout's estimates at the tiers' sizes.
 type Screen = { W: number, h: number, insets: MoonLayout.Insets, touch: boolean }
 local STUDIO_TOP: MoonLayout.Insets = { top = V.TopbarReference, left = 0, right = 0, bottom = 0 }
@@ -445,7 +445,6 @@ test("R3-1: the compact header (words, track, SAVING OFF) stays inside the panel
 				texts = texts,
 				height = D.TargetHeight,
 				spacing = spacing,
-				padXMin = V.CompactTabPaddingXMin,
 				saving = if off then saving else nil,
 			})
 			local savingW = 0
@@ -461,24 +460,50 @@ test("R3-1: the compact header (words, track, SAVING OFF) stays inside the panel
 				math.abs(used - room) < 1e-6,
 				string.format("%s: the header takes %.1f of %.1f px, not the whole room", what, used, room)
 			)
-			local natural = MoonLayout.trackWidth(texts, D.TargetHeight, spacing, fit.padX)
+			local natural = MoonLayout.trackWidth(texts, D.TargetHeight, spacing, spacing.padX)
 			assert(
 				fit.scrolls or natural <= fit.track,
 				what .. ": the track is wider than its region but doesn't scroll"
 			)
-			assert(fit.padX >= V.CompactTabPaddingXMin, what .. ": the tabs' padding under its floor")
 			print(
 				string.format(
-					"      %s: room %.1f, padX %d, track %.1f%s",
+					"      %s: room %.1f, track %.1f%s",
 					what,
 					room,
-					fit.padX,
 					fit.track,
 					if fit.scrolls then " (scrolls)" else ""
 				)
 			)
 		end
 	end
+end)
+
+-- the g2 batch-E capture at 667 x 375: the tabs were squeezed (11 to 15 px text to text against the boards' 18) and
+-- the scrolling track's end was a flat cut through its line (EVENTS). The tabs keep CompactTabPaddingX at any room, and a
+-- scrolling track's model is the bare track inside its region's line: the region draws the line and round caps, the
+-- view is the region less the line at each end
+test("the compact tab track keeps its spacing in any room, scrolling bare inside its region's line", function()
+	local spacing = MoonLayout.trackSpacing(MODE.Compact, V, D)
+	local texts = { 30, 35, 44, 40, 32, 37, 42 }
+	local natural = MoonLayout.trackWidth(texts, D.TargetHeight, spacing, spacing.padX)
+	for _, room in { 10000, natural + 200, natural + 100, 300, 120 } do
+		local fit = MoonLayout.headerFit({
+			room = room,
+			words = 100,
+			gap = V.CompactHeaderGap,
+			texts = texts,
+			height = D.TargetHeight,
+			spacing = spacing,
+		})
+		eq(fit.track, room - 100 - V.CompactHeaderGap, room .. ": the region is the room left")
+		eq(fit.scrolls, natural > fit.track, room .. ": scrolls exactly when wider")
+		local bare, view = MoonLayout.scrollTrack(spacing, fit.track)
+		eq(bare.padX, V.CompactTabPaddingX, room .. ": the tabs keep their padding")
+		eq(bare.gap, spacing.gap, room .. ": and their gap")
+		eq(bare.line, 0, room .. ": bare: the region draws the line")
+		eq(view, fit.track - 2 * spacing.line, room .. ": the view inside the line")
+	end
+	eq(2 * V.CompactTabPaddingX + V.CompactTrackPadding, 18, "the boards' 18 px text to text")
 end)
 
 -- board-check R3-7: with the compact MOON panel open, nothing off the rail shows over it: the touch RUN disc (Sprint: ButtonSize

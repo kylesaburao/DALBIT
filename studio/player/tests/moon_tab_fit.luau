@@ -657,7 +657,6 @@ test("the compact header fits inside the panel; at 844 x 390 the whole tab track
 			texts = texts,
 			height = D.TargetHeight,
 			spacing = spacing,
-			padXMin = V.CompactTabPaddingXMin,
 			saving = saving,
 		})
 		eq(fit.saving, MoonLayout.Saving.Words, sc.name .. ": SAVING OFF shows its words (the boards' Tag)")
@@ -683,7 +682,6 @@ test("the compact header fits inside the panel; at 844 x 390 the whole tab track
 				texts = texts,
 				height = D.TargetHeight,
 				spacing = spacing,
-				padXMin = V.CompactTabPaddingXMin,
 			})
 			assert(not plain.scrolls, sc.name .. ": the tab track scrolls where the phone boards show it whole")
 		end
@@ -691,9 +689,11 @@ test("the compact header fits inside the panel; at 844 x 390 the whole tab track
 end)
 
 -- the g2 r3 captures at 667 x 375 (MOON's disc alone on a phone, item 186.1): SAVING OFF showed its warn ring alone
--- beside a track of equal slots; the boards' Tag (PhoneStats, PhoneGoals) keeps its words, and the tabs, content-sized,
--- keep the most padding that fits, whatever the balance and however many discs stand on the rail
-test("SAVING OFF keeps its words on every compact header; the tabs keep the most padding that fits", function()
+-- beside a track of equal slots; the boards' Tag (PhoneStats, PhoneGoals) keeps its words. The g2 batch-E capture at
+-- 667 x 375: the tabs squeezed to 11 to 15 px text to text where the boards keep 2 CompactTabPaddingX + the gap; the
+-- tabs keep their spacing whatever the balance and however many discs stand on the rail, and a track wider than its
+-- region scrolls
+test("SAVING OFF keeps its words on every compact header; the tabs keep the boards' spacing", function()
 	local spacing = MoonLayout.trackSpacing(MODE.Compact, V, D)
 	local texts: { number } = {}
 	for i, tab in string.split(V.Tabs, ",") do
@@ -722,22 +722,25 @@ test("SAVING OFF keeps its words on every compact header; the tabs keep the most
 					texts = texts,
 					height = D.TargetHeight,
 					spacing = spacing,
-					padXMin = V.CompactTabPaddingXMin,
 					saving = SAVING_TAG,
 				})
 				eq(fit.saving, MoonLayout.Saving.Words, what .. ": SAVING OFF's words")
-				assert(fit.padX >= V.CompactTabPaddingXMin, what .. ": the tabs' padding under its floor")
-				if fit.padX < spacing.padX then
-					local wider = MoonLayout.trackWidth(texts, D.TargetHeight, spacing, fit.padX + 1)
-					assert(wider > fit.track, what .. ": the tabs take less padding than fits")
-				end
+				local natural = MoonLayout.trackWidth(texts, D.TargetHeight, spacing, spacing.padX)
+				eq(
+					fit.scrolls,
+					natural > fit.track,
+					what .. ": the track scrolls exactly when it is wider than its region"
+				)
+				-- the drawn tabs keep CompactTabPaddingX and the gap however narrow the region (the boards' 18)
+				local bare = MoonLayout.scrollTrack(spacing, fit.track)
+				eq(bare.padX, V.CompactTabPaddingX, what .. ": the tabs' padding")
+				eq(bare.gap, spacing.gap, what .. ": the gap between tabs")
 				if count == 1 and balance == 135 then
 					print(
 						string.format(
-							"      %s: track %.1f, padX %d%s",
+							"      %s: track %.1f%s",
 							what,
 							fit.track,
-							fit.padX,
 							if fit.scrolls then " (scrolls)" else ""
 						)
 					)
@@ -799,13 +802,13 @@ test("the selected tab lies fully inside the track at 667 x 375", function()
 				texts = texts,
 				height = D.TargetHeight,
 				spacing = spacing,
-				padXMin = V.CompactTabPaddingXMin,
 				saving = saving,
 			})
-			local view = fit.track
-			local canvas = MoonLayout.trackWidth(texts, D.TargetHeight, spacing, fit.padX)
+			-- the drawn model: the bare track inside its region's line (MoonLayout.scrollTrack, as MoonPanel reads it)
+			local bare, view = MoonLayout.scrollTrack(spacing, fit.track)
+			local canvas = MoonLayout.trackWidth(texts, D.TargetHeight, bare, bare.padX)
 			for i in texts do
-				local left, right = MoonScrollRules.tabSpan(texts, D.TargetHeight, spacing, fit.padX, i)
+				local left, right = MoonScrollRules.tabSpan(texts, D.TargetHeight, bare, bare.padX, i)
 				for _, from in { 0, math.max(0, canvas - view) } do
 					local x = MoonScrollRules.tabScroll(from, left, right, view, canvas, V.StripFade)
 					local start, finish = MoonParts.fades(x, canvas, view)
