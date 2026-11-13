@@ -250,6 +250,8 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         coplanar,
                         pieces: &pieces,
                         routes: inputs.checks,
+                        glazing: GLAZING,
+                        plate: plate.as_ref(),
                     },
                 )?;
                 let study = StudyTower::of_tower_key(key);

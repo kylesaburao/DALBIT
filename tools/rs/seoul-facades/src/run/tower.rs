@@ -12,7 +12,8 @@
 //! elements, then L5's: the park as a place on a tower with a park (its core block
 //! replaced by the lift lobby, which the lowering leaves out; the lobby's `LiftLobby` model rows and zone as
 //! [`Hook::LiftLobby`]) and the ceiling painting under SKY GATE's lintel (each block's tiles as
-//! [`Hook::SkyArtTiles`]), then the detail pass and the fit-out (`game::fitout`, after it, in its own elements).
+//! [`Hook::SkyArtTiles`]), then the move's junction (`game::junction`, behind its switch, in GUST's junction element),
+//! the detail pass and the fit-out (`game::fitout`, after it, in its own elements).
 
 use std::collections::BTreeMap;
 
@@ -27,6 +28,7 @@ use crate::game::fitout::{FitoutInputs, fitout};
 use crate::game::ground::check::walks;
 use crate::game::ground::places::Places;
 use crate::game::ground::{Ground, Inputs as GroundInputs, StoreyRule, StudyChange, layout};
+use crate::game::junction::{JunctionInputs, Switch, junction};
 use crate::game::park::lobby::names::name::ZONE;
 use crate::game::park::{ParkOut, ParkValues, lobby_element, park, park_boxes};
 use crate::game::planting::planting_against;
@@ -34,7 +36,8 @@ use crate::game::rooms::rooms;
 use crate::game::seal::{SealBlock, seal};
 use crate::game::show::{ShowKit, ShowOut, ShowRole, show_sampled};
 use crate::game::{DetailInputs, GameLight, GameOut, GameRow, GameSign, detail_pass};
-use crate::lower::{Coplanar, Lowered, MapReport, PartRow, Placement, lower_against};
+use crate::keep::Junction;
+use crate::lower::{Coplanar, Lowered, MapReport, PartRow, Placement, lower_switched};
 use crate::names::{ElementId, ElementPart, Mat, StudyTower};
 use crate::page::hooks::Hook;
 use crate::run::error::{Result, RunError};
@@ -127,6 +130,10 @@ pub struct Stage2<'a> {
     pub pieces: &'a PieceValues,
     /// Whether to flood the primary walks for the checks (`checks::joint`).
     pub routes: bool,
+    /// The move's junction switch (`game::junction::GLAZING`).
+    pub glazing: Switch,
+    /// The building's plate, the junction's keep-out under the move (`keep::plate`); `None` with the switch off.
+    pub plate: Option<&'a Junction>,
 }
 
 /// The junction seat's and the hall's check data: the passage floor's samples, the named rows of `out` (the ground
@@ -230,7 +237,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         },
     )?;
     let interface: Vec<&PartRow> = inputs.interface.rows.values().flatten().map(|r| &r.part).collect();
-    let Lowered { rows: lowered, report } = lower_against(
+    let Lowered { rows: lowered, report } = lower_switched(
         t,
         &t.prims,
         place,
@@ -241,6 +248,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         show_kit.chamfer_cut(),
         &ground.doors,
         &interface,
+        inputs.glazing,
     )?;
     let mut out = GameOut::default();
     for (id, rows) in lowered {
@@ -333,6 +341,20 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         }
         out.merge(painting);
     }
+    // The move's junction: its glazing in GUST's junction element, placed against every row made so far.
+    let glazed = {
+        let fixed: Vec<&PartRow> = out.rows.values().flatten().map(|r| &r.part).collect();
+        junction(&JunctionInputs {
+            switch: inputs.glazing,
+            t,
+            place,
+            element_of: &element_of,
+            fixed: &fixed,
+            plate: inputs.plate,
+            coplanar: inputs.coplanar,
+        })?
+    };
+    out.merge(glazed);
     // The detail pass: each package's rows in elements of its own kind, placed against every row made before it.
     let detail = {
         let fixed: Vec<&PartRow> = out.rows.values().flatten().map(|r| &r.part).collect();

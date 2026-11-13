@@ -42,6 +42,8 @@ pub enum FacadeError {
         /// The call's html line.
         site: u32,
     },
+    /// The move's junction (`game::junction`, brief 66) missing what it needs: why.
+    Junction(&'static str),
 }
 
 /// The crate's result.
@@ -73,6 +75,7 @@ impl fmt::Display for FacadeError {
                 "{}'s html line {site} drew no piece, though a detail package reads its pieces",
                 builder.as_str()
             ),
+            Self::Junction(why) => write!(f, "the junction: {why}"),
         }
     }
 }

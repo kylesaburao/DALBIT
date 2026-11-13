@@ -216,7 +216,8 @@ fn kind_of(mat: Mat, tag: &PieceTag, peers: &BTreeMap<u32, Vec<PlantKind>>) -> R
         | GameObject::PineTrunk
         | GameObject::Culm
         | GameObject::SteppingStone
-        | GameObject::Jeongja => Err(unmapped("a blob no plant replaces")),
+        | GameObject::Jeongja
+        | GameObject::JunctionGlazing => Err(unmapped("a blob no plant replaces")),
     }
 }
 
