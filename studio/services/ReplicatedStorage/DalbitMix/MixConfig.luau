@@ -381,7 +381,7 @@ local MixConfig: MixConfig = {
 		HouseScale = 0.5, -- the house track's heights
 		WriteStep = 0.02, -- a value is written when it moved this share of its range
 		GateCheckSeconds = 0.5, -- how often the player's place is checked against the gate (it has no event)
-		StreamWarnSeconds = 30, -- without a fixture streamed in by then, one warning
+		StreamWarnSeconds = 30, -- one warning after this long inside the hall gate with no fixture streamed in
 	}),
 	houseFadeSeconds = houseFadeSeconds,
 	idleSeconds = idleSeconds,
