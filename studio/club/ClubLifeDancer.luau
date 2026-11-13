@@ -237,7 +237,7 @@ end
 local function trySeat(S: S, npc: State.Npc, seat: Seat): (boolean, boolean, string?)
 	Claims.claim(seat, npc)
 	npc.seat, npc.approach = seat, nil
-	local bench = SeatGroups.bench(seat, S.cfg, NpcWalk.approaches)
+	local bench = SeatGroups.bench(seat, S.cfg, NpcWalk.approaches, Kit.Npc.PartyMax)
 	local first = if bench ~= nil then bench.from else seat
 	local points = if bench ~= nil then bench.points else SeatGroups.approaches(seat, S.cfg, NpcWalk.approaches)
 	local failed, lastWhy = false, nil
@@ -315,8 +315,9 @@ local function goSit(S: S, npc: State.Npc): boolean
 	return false
 end
 
--- sit for duration, or until the club event starts; a bench seat is left the way it was taken: along the bench to its
--- open end, when no one sits on the way; then it steps off the seat onto the floor, so the next path starts there
+-- sit for duration, or until the club event starts; a bench seat is left the way it was taken: once no one sits on the
+-- way (Kit.Npc.RegroupWait past the longest slide the bench holds at most, NpcWalk.benchWait, as LifeWalk.standUp
+-- waits), along the bench to its open end; then it steps off the seat onto the floor, so the next path starts there
 -- (NpcWalk.stepOff)
 local function sit(S: S, npc: State.Npc, duration: number)
 	local stop = os.clock() + duration
@@ -326,10 +327,16 @@ local function sit(S: S, npc: State.Npc, duration: number)
 	end
 	local seat = npc.seat
 	local bench = if seat ~= nil and npc.humanoid.SeatPart == seat
-		then SeatGroups.bench(seat, S.cfg, NpcWalk.approaches)
+		then SeatGroups.bench(seat, S.cfg, NpcWalk.approaches, Kit.Npc.PartyMax)
 		else nil
-	if bench ~= nil and SeatGroups.clear(bench, npc.humanoid) and NpcWalk.slide(npc, seat, bench.from, bench.path) then
-		seat = bench.from
+	if bench ~= nil then
+		local clearBy = os.clock() + NpcWalk.benchWait(bench.seats, Kit.Npc.RegroupWait, C.SlideTime)
+		while not SeatGroups.clear(bench, npc.humanoid) and os.clock() < clearBy do
+			task.wait(C.Tick)
+		end
+		if SeatGroups.clear(bench, npc.humanoid) and NpcWalk.slide(npc, seat, bench.from, bench.path) then
+			seat = bench.from
+		end
 	end
 	Spots.standUp(npc)
 	if seat ~= nil and npc.approach ~= nil then
