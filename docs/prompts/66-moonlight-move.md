@@ -117,3 +117,19 @@ plate and world, not about 25):
     step 3's test-place look, turn 3.
 19. **Step 3** (the user, 2026-11-12): asked "is it just screenshots? if so, skip. not critical", then chose "Test only,
     no screenshots": the TestPlace2 build and Play test stay, the look's captures are dropped.
+20. **The J facade** (the user, 2026-11-12, on b7's design https://claude.ai/artifact/AJ4eMPEzH2QtwDqrE4R8SC,
+    `docs/detail-notes/66/facade-detail.md` on b7-66-facade bb94d9417): "I like the exterior facade"; the finish "Clear"
+    (TowerClearGlass: SmoothPlastic 169 196 204, transparency 0.85, reflectance 0.1, no test-place look); "Detailed, 2,476
+    parts"; "Accept": the design is the spec. Then: "however the original MOONLIGHT facade should be transitioned into
+    something else like its own room, rather than a building inside a building. The rest of the GUST sky floor needs an
+    interior because it reads like a large storage warehouse with a building segment inside - it should be an integrated
+    building".
+21. **The storey's interior** (the user, 2026-11-12): "One tall interior hall, with a nice park in the remaining court
+    area of the Gust sky floor. Follow up work in 2nd pass would be converting the moonlight walls into something more
+    integrated to the rest of Gust". **Timing:** "Move waits for it": turn 3 ships the interior hall and the park with
+    the facade. The MOONLIGHT walls' conversion is a second pass after the move.
+
+**The director's calls on answers 20 and 21** (2026-11-12): b7 designs the interior hall and its park (a Fable design
+subagent), as one design artifact for the user, then b6 builds it in seoul-facades with the facade (gust-lobby assists
+on separable classes). The court (answer 6, "Garden court, later") becomes this park now. The ring's doorways (answer 7)
+stay as designed.
