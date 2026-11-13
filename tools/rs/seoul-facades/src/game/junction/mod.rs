@@ -30,9 +30,10 @@
 //! at the slab, the corner drums and the head under the roof), [`posts`] (the inner and corner posts with their shoes
 //! and caps, and the roof posts' shoes and caps), [`braces`] (the braces' gussets and pins), [`ceiling`] (the court's
 //! ceiling and its lights) and [`doorways`] (the court's phase). Each makes its classes' rows of
-//! [`table::JunctionTable::built`] as the table has them ([`table_parts`]): the solid through [`frame::solid`], the
-//! finish, layer and flags its class's ([`classes::ClassInfo`]), in its key's element ([`Ctx::element`]). The table was
-//! drawn against the building's plate ([`Ctx::plate`]), so every part clears it by construction.
+//! [`table::JunctionTable::built_for`] the inputs' hall switch as the table has them ([`table_parts`]): the solid
+//! through [`frame::solid`], the finish, layer and flags its class's ([`classes::ClassInfo`]), in its key's element
+//! ([`Ctx::element`]). The table was drawn against the building's plate ([`Ctx::plate`]), so every part clears it by
+//! construction.
 //!
 //! **Elements:** each key `junction.<group>.<face>` is its own `Kind::Detail` element of GUST's, so one face's
 //! fingerprint changes alone: `b` the group's ([`group_b`], from [`ELEMENT_B0`], past every block's `b`), `f` the face's
@@ -66,7 +67,7 @@ use crate::game::{GameOut, GameRow, RowFlags};
 use crate::keep::Junction;
 use crate::lower::solid::Solid;
 use crate::lower::{Coplanar, PartRow, Placed, Placement};
-use crate::names::{ElementId, ElementKind};
+use crate::names::{DetailOwner, ElementId, ElementKind, detail_range};
 use crate::study::{PieceTag, Prim, Tower};
 use crate::{FacadeError, Result};
 use keys::{ClassId, Group, JunctionKey};
@@ -103,9 +104,9 @@ pub const UNPLAYED_CLASS: &str = "a built class of the junction table has no lay
 /// The junction elements' kind: decor of GUST's junction storey, streamed Atomic (`game::elements`'s rule for a
 /// Persistent kind's decor), whose keys mix colliding and non-colliding rows.
 pub const ELEMENT_KIND: ElementKind = ElementKind::Detail;
-/// The first group's element `b`: past every block's `b` on GUST (0 to 3), as trim's items' `b` start past them
-/// (`game::trim::names::Item::index`).
-pub const ELEMENT_B0: u32 = 10;
+/// The first group's element `b`: the first of the junction's range of GUST's Detail `b` (`names::DETAIL_B`), past every
+/// block's.
+pub const ELEMENT_B0: u32 = detail_range(DetailOwner::Junction)[0];
 /// Every junction element's `t`.
 pub const ELEMENT_T: u32 = 0;
 
@@ -121,6 +122,9 @@ pub const fn group_b(group: Group) -> u32 {
             Group::Door => 4,
         }
 }
+
+// The groups fill the junction's range of `b`: the last group's is its last.
+const _: () = assert!(group_b(Group::Door) == detail_range(DetailOwner::Junction)[1]);
 
 /// The submodule that makes a class's rows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -192,6 +196,9 @@ pub struct JunctionInputs<'a> {
     pub plate: Option<&'a Junction>,
     /// The coplanar set-back's Kit values.
     pub coplanar: Coplanar,
+    /// The hall's switch (`game::hall::HALL`): with it on, the rows and lights the hall takes out are not built
+    /// ([`table::JunctionTable::built_for`]) and the hall's sub-mullions are ([`bays`]).
+    pub hall: Switch,
 }
 
 /// What each class reads: the inputs, the warm prism the glazing replaces, its element and the plate it keeps out of.
@@ -223,23 +230,24 @@ pub fn element_of_key(tower: TowerKey, key: JunctionKey) -> Result<ElementId> {
     Ok(ElementId::new(tower, ELEMENT_KIND, group_b(group), edge, ELEMENT_T))
 }
 
-/// Every junction element of `tower` placed by `place`, each standing on the slab ([`slab_seat`]): the seats
-/// `towers.coplanar` reads (`checks::coplanar::coplanar_seated`).
-pub fn seats(tower: TowerKey, place: &Placement) -> Result<BTreeMap<ElementId, Seat>> {
+/// Every junction element of `tower` placed by `place` with the hall `hall`, each standing on the slab
+/// ([`slab_seat`]): the seats `towers.coplanar` reads (`checks::coplanar::coplanar_seated`).
+pub fn seats(tower: TowerKey, place: &Placement, hall: Switch) -> Result<BTreeMap<ElementId, Vec<Seat>>> {
     let seat = slab_seat(place)?;
     table::table()?
-        .built()
-        .map(|p| Ok((element_of_key(tower, p.key)?, seat)))
+        .built_for(hall)?
+        .map(|p| Ok((element_of_key(tower, p.key)?, vec![seat])))
         .collect()
 }
 
-/// The parts of `package`'s classes: every row of [`table::JunctionTable::built`] whose class it makes, in the
+/// The parts of `package`'s classes: every row of [`table::JunctionTable::built_for`] the inputs' hall switch whose
+/// class it makes, in the
 /// table's order, each its table row's solid placed by [`frame::solid`], with its class's finish, layer and flags, in
 /// its key's element, its source the warm prism's tag.
 pub fn table_parts(ctx: &Ctx<'_>, package: Package) -> Result<Vec<JunctionPart>> {
     let t = table::table()?;
     let tag = ctx.glow.tag();
-    let mut built = t.built().peekable();
+    let mut built = t.built_for(ctx.inputs.hall)?.peekable();
     let mut out = Vec::new();
     for (row, piece) in t.pieces.iter().enumerate() {
         if built.next_if(|b| std::ptr::eq(*b, piece)).is_none() || Package::of(piece.class) != Some(package) {
@@ -349,7 +357,7 @@ fn rows(parts: Vec<JunctionPart>, inputs: &JunctionInputs<'_>, seat: Seat) -> Re
         })
         .collect();
     let layers: Vec<DetailLayer> = parts.iter().map(|p| p.layer).collect();
-    layers::place_seated(&mut placed, &layers, inputs.fixed, inputs.coplanar, Some(seat))?;
+    layers::place_seated(&mut placed, &layers, inputs.fixed, inputs.coplanar, &[seat])?;
     for (stepped, part) in placed.iter().zip(&parts) {
         out.rows.entry(stepped.element).or_default().push(GameRow {
             part: PartRow::of(&stepped.solid, &stepped.finish, stepped.tag)?,

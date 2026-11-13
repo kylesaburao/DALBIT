@@ -11,8 +11,10 @@
 //! - [`check`], [`keep_out`], [`game_object`], [`question`]: the Towers check ids and keep-out classes (the plan's
 //!   section 9), the game objects that replace study pieces (section 6) and the user's questions (section 13b).
 //! - [`doors`]: the stadium door leaves' Model, tag and attributes (`SeoulNames.StadiumDoors`).
+//! - [`DETAIL_B`], [`DetailOwner`], [`detail_b`]: GUST's `Detail` element `b` ranges, one owner each.
 
 mod checks;
+mod detail;
 pub mod doors;
 mod element;
 mod mat;
@@ -20,6 +22,7 @@ mod source;
 mod tower;
 
 pub use checks::{check, game_object, keep_out, question};
+pub use detail::{DETAIL_B, DetailOwner, detail_b, detail_range};
 pub use element::{
     ATTR_ELEMENT_ID, ELEMENT_ROOT, ELEMENT_SEP, ElementId, ElementKind, ElementPart, SHOW_KIND, ShowRole,
 };
