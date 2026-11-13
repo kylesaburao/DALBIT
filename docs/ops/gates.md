@@ -485,6 +485,10 @@ NPCs that walk it (the user, brief 66 answer 24).
   bar behind and the club lounge sofa group. The leg: the private-room table
   at 2.12. A run's bar is 0 `FAIL` beyond this baseline, with both controls
   behaving.
+- **Runtime scripts off for speed** (gust-room, 2026-11-13: 179 of 334 targets in 40 minutes with NPCs and the
+  club running): the gate measures geometry, so a run may disable NPC Life and the club scripts from the start, provided
+  every door, lift and bookcase the targets or controls pass is set as the baseline had it. It writes partial counts as
+  it goes.
 - `ComputeAsync` can report `Success` for a goal it cannot reach, ending at
   the barrier in front of it (outside the façade glass, past a portal end).
   Count a target reached only when the last waypoint is within 1 stud of the
