@@ -3,9 +3,11 @@
 //! fix the layout, counts, finishes and proportions and never move. Each detail is its own class ([`DetailClass`]), in
 //! one of the hall's detail layers ([`RANKING`]), placed against the table's rows:
 //!
-//! - [`joints`]: inset joints in the hall's paving on the lattice's quarter lines (the facade's four panes a bay), across
-//!   the courses on the same lines, and across the kerb border on the facade kerb's own joint and shoe lines;
-//! - [`edging`]: each planted bed's edge stones set down to the bed's foot, so a bed reads as kerbed, not grass-sided;
+//! - [`joints`]: inset joints in the hall's paving on the grid its courses make (each span between courses parted into
+//!   flags near a quarter of the lattice's bay, the facade's four panes a bay), across the courses on the same lines,
+//!   and across the kerb border on the facade kerb's own joint and shoe lines;
+//! - [`edging`]: under each planted bed's edge stones, a stone down to the bed's foot, so a bed reads as kerbed, not
+//!   grass-sided;
 //! - [`corridor`]: a steel shoe along each glass guard's foot on its walking side, and a plate at each hanger rod's foot,
 //!   under the deck, landing or tread it carries, and at its head, under what it hangs from;
 //! - [`stair`]: a nosing on each stair step's front edge.
