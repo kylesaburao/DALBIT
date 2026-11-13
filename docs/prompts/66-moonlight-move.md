@@ -138,3 +138,5 @@ stay as designed.
     facade (answers 18 and 20) with gust-sky's building on the move's frame, the G arrival, b6's step 4 and the Sky Garden
     stop closed; the interior hall and park (answer 21) are paused, and the "facade corrections" (MOONLIGHT's own walls
     made into a room, answer 21's second pass) come later. The move no longer waits for the hall.
+    The accepted facade spec is on main at ab0e278c6 (`docs/detail-notes/66/facade-detail.md` and `.html`, question 8
+    as option (c), 2,475 parts).
