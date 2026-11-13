@@ -369,6 +369,18 @@ impl Shell {
         }
     }
 
+    /// The shell of outer extent `u` (its front at `u[1]`), `v` and `y`, its front's door across `door_v` up to
+    /// `door_top`.
+    pub(crate) fn new(u: [f64; 2], v: [f64; 2], y: [f64; 2], door_v: [f64; 2], door_top: f64) -> Self {
+        Self {
+            u,
+            v,
+            y,
+            door_v,
+            door_top,
+        }
+    }
+
     /// The back and side walls, the front's two piers and the head over the door, and the roof, each the house's
     /// core wall thick ([`LobbyValues::core_wall`]), the shell's outer faces its extent; into `out` in its frame.
     pub(crate) fn build(&self, out: &mut Out, v: &LobbyValues) -> Result<()> {

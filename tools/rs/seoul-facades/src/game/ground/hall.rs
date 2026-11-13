@@ -17,7 +17,7 @@ use super::check::{STEP, corners};
 use super::geo::{self, slab, subtract, upright};
 use super::places::Places;
 use super::stops::{self, F_CORE, LOBBY, Place, Stop};
-use super::{Acc, Ctx, M_CORE, M_HEADS, M_LIFT, M_LOBBY, M_SHELL, SOLID, Walk};
+use super::{Acc, Ctx, M_CORE, M_HEADS, M_LIFT, M_LOBBY, M_SHELL, SOLID, Walk, house_hall};
 use crate::Result;
 use crate::game::fitout;
 use crate::game::park::lobby::hall::landing_door;
@@ -53,6 +53,8 @@ const DECK_TOP: f64 = 2.6;
 /// The walks into the hall: the primary route is one walk per leg of its polyline.
 pub const WALK_CORE: &str = "the street through the entrance's cut to the lift hall's mouth (the primary route)";
 const WALK_LIFT: &str = "the lift hall's mouth to the lift";
+/// The walk from the house hall's landing through its core door (GUST's, [`house_hall`]).
+const WALK_DOOR: &str = "the house elevator hall's landing to its core door";
 /// The clearance standard's widths (README section 4): a primary route and an aisle.
 pub(crate) const PRIMARY: f64 = 12.0;
 pub(crate) const AISLE: f64 = 6.0;
@@ -330,13 +332,68 @@ fn service_door(ctx: &Ctx, acc: &mut Acc, h: &Places, panes: &[Pane], floor_t: f
     Ok(())
 }
 
-/// Builds the hall: the core bank's lobby at `core` and its lift row, the heads `h`, the floor round them, the lobby's
-/// core, and the walks in from the street: the primary route from the entrance through the street lobby package's
-/// waypoints ([`fitout::hall_via`], the tower's study frame, on the hall's floor) to the stand before the lift hall's
-/// mouth, one walk per leg (the straight line with none), then on to the lift.
+/// Builds the hall: the core bank's lobby at `core` and its lift row (on a tower with one, [`stops::has_core_bank`]),
+/// the heads `h`, the floor round them, the core shell (round the core bank's lobby, or round GUST's house elevator
+/// hall, [`house_hall`]), and the walks in from the street: the primary route from the entrance through the street
+/// lobby package's waypoints ([`fitout::hall_via`], the tower's study frame, on the hall's floor) to the stand before
+/// the lift hall's mouth (the house hall's landing), one walk per leg (the straight line with none), then on to the
+/// lift (the house hall's core door).
 pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: Place, h: &Places) -> Result<()> {
     let site = collar_site(ctx.tower);
     let floor_t = ctx.lobby.car_slab;
+    let lift = ctx.id(ElementKind::Lobby, B_HALL, F_LIFT);
+    let laid = if stops::has_core_bank(ctx.tower) {
+        Some(street_lobby(ctx, acc, core, site, floor_t)?)
+    } else {
+        None
+    };
+    heads(ctx, acc, h, floor_t)?;
+    let lift_hole = laid.as_ref().map(|_| {
+        geo::square_within(
+            &stops::under(acc, lift, 0.0),
+            geo::dir2(ctx.place, TOWER_X),
+            ctx.lobby.set,
+        )
+    });
+    floor(ctx, acc, h, lift_hole, floor_t)?;
+    let (stand, inner) = match &laid {
+        Some(l) => {
+            let stand = l.mouth() + l.out() * (PRIMARY / HALF);
+            let tp = l.teleport();
+            (stand, (WALK_LIFT, Vec2::new(tp.x, tp.y)))
+        }
+        None => {
+            let a = house_hall::arrival(ctx);
+            (a.stand, (WALK_DOOR, a.door))
+        }
+    };
+    walks(ctx, acc, ent, stand, inner);
+    let walls = ctx.id(ElementKind::Lobby, B_HALL, F_CORE);
+    acc.model(walls, &[M_LOBBY, M_CORE]);
+    match &laid {
+        Some(l) => stops::core(ctx, acc, walls, l, [0.0, SLAB_FOOT], site)?,
+        None => house_hall::shell(ctx, acc, walls, site)?,
+    }
+    let core: Vec<Vec2> = [walls, lift]
+        .iter()
+        .flat_map(|id| acc.g.out.rows.get(id).into_iter().flatten())
+        .flat_map(|r| corners(&r.part))
+        .map(|p| p.plan())
+        .collect();
+    let (columns, jambs) = super::joint::standing(ctx)?;
+    acc.g.changes.push(super::StudyChange::HallFacts {
+        outline: geo::ccw(ctx.outline()),
+        floor: 0.0,
+        ceiling: SLAB_FOOT,
+        core: geo::ccw(crate::lower::section::hull(&core)),
+        columns,
+        jambs,
+    });
+    Ok(())
+}
+
+/// The core bank's street lobby at `core`, set in the hall's floor (`floor_t` deep), and its lift row.
+fn street_lobby(ctx: &Ctx, acc: &mut Acc, core: Place, site: u32, floor_t: f64) -> Result<stops::Laid> {
     let lift = ctx.id(ElementKind::Lobby, B_HALL, F_LIFT);
     acc.model(lift, &[M_LOBBY, M_LIFT]);
     // The street is the core bank's lowest stop and the hall's floor is open round its shafts: their pit floors them,
@@ -353,7 +410,13 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: Place, h: &P
         storey: None,
     };
     acc.g.lifts.push(stops::row(ctx, stop, &laid));
-    heads(ctx, acc, h, floor_t)?;
+    Ok(laid)
+}
+
+/// The hall's floor (`floor_t` deep, its top at 0): block 0's outline less the junction seat's holes, the heads' (`h`)
+/// and the core bank's lobby's (`lift_hole`, none for the house hall, which stands on the floor).
+fn floor(ctx: &Ctx, acc: &mut Acc, h: &Places, lift_hole: Option<Vec<Vec2>>, floor_t: f64) -> Result<()> {
+    let site = collar_site(ctx.tower);
     let id = ctx.id(ElementKind::Lobby, B_HALL, F_SHELL);
     acc.model(id, &[M_LOBBY, M_SHELL]);
     let seat_holes = super::joint::floor_holes(ctx)?;
@@ -361,12 +424,10 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: Place, h: &P
     // tower as the floor's pieces are laid, its sides a set inside the lobby's: the floor runs that far into the lobby's
     // walls and sills, so no side of the floor lies in a face of the lobby's ("No z-fighting") and no seam opens
     // between them, and the cut lines run on the tower's axes, so the pieces meet without slivers.
-    let square = geo::dir2(ctx.place, TOWER_X);
-    let holes = [
-        geo::ccw(h.stair.clone()),
-        geo::ccw(h.shaft.clone()),
-        geo::square_within(&stops::under(acc, lift, 0.0), square, ctx.lobby.set),
-    ];
+    let holes: Vec<Vec<Vec2>> = [geo::ccw(h.stair.clone()), geo::ccw(h.shaft.clone())]
+        .into_iter()
+        .chain(lift_hole)
+        .collect();
     // The seat's holes first (they notch the outline's drum face), then the others; each hole cuts only the pieces it
     // meets (or touches), so its sides' lines don't split the rest of the hall into slivers too thin to build.
     let mut floor = vec![geo::ccw(ctx.outline())];
@@ -396,9 +457,14 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: Place, h: &P
             acc.push(id, row, SOLID, None);
         }
     }
+    Ok(())
+}
+
+/// The walks in: the primary route from the street entrance `ent` through the lobby package's waypoints to `stand`,
+/// one walk per leg, then the aisle walk `inner` (its name and end) from `stand`.
+fn walks(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, stand: Vec2, (name, end): (&'static str, Vec2)) {
     let f = ctx.edges[ent.edge];
     let street = geo::plan(ctx.place, fpt(&f, ent.uc, PROUD + reserve(PRIMARY) / HALF), 0.0);
-    let stand = laid.mouth() + laid.out() * (PRIMARY / HALF);
     let via = fitout::hall_via(ctx.tower)
         .iter()
         .map(|p| geo::plan(ctx.place, *p, 0.0));
@@ -414,30 +480,10 @@ pub(crate) fn build(ctx: &Ctx, acc: &mut Acc, ent: &Entrance, core: Place, h: &P
             width: PRIMARY,
         });
     }
-    let tp = laid.teleport();
     acc.g.walks.push(Walk {
-        name: WALK_LIFT,
+        name,
         from: stand.at_z(0.0),
-        to: Vec3::new(tp.x, tp.y, 0.0),
+        to: end.at_z(0.0),
         width: AISLE,
     });
-    let walls = ctx.id(ElementKind::Lobby, B_HALL, F_CORE);
-    acc.model(walls, &[M_LOBBY, M_CORE]);
-    stops::core(ctx, acc, walls, &laid, [0.0, SLAB_FOOT], site)?;
-    let core: Vec<Vec2> = [walls, lift]
-        .iter()
-        .flat_map(|id| acc.g.out.rows.get(id).into_iter().flatten())
-        .flat_map(|r| corners(&r.part))
-        .map(|p| p.plan())
-        .collect();
-    let (columns, jambs) = super::joint::standing(ctx)?;
-    acc.g.changes.push(super::StudyChange::HallFacts {
-        outline: geo::ccw(ctx.outline()),
-        floor: 0.0,
-        ceiling: SLAB_FOOT,
-        core: geo::ccw(crate::lower::section::hull(&core)),
-        columns,
-        jambs,
-    });
-    Ok(())
 }
