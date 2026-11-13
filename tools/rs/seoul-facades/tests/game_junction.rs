@@ -1,8 +1,7 @@
 //! The move's junction (`game::junction`, brief 66) on GUST as the port builds it (its fixture's `seedStart`, placed on
 //! its site), lowered as the run lowers it (the element map with the show's runs, the chamfer lines cut at Kit's
 //! sample) with the switch off and on: off, the warm junction prism is lowered hollow; on, it is replaced by
-//! `JunctionGlazing` and writes no row, every other piece keeps its rows, and only J's mullions move, no longer set
-//! back from the warm panels. The package makes no row off, none on (no class makes a part yet), and with the switch on
+//! `JunctionGlazing` and writes no row, every other piece keeps its rows, and only J's mullions move. The package makes no row off, none on (no class makes a part yet), and with the switch on
 //! needs the building's plate. The show is safe: with the switch on no row of a show run's element changes (GUST's
 //! junction roof lip, html 841, and its chamfer lines, html 777) and the package writes none there. The clear finish (`game::junction::finish`) gives no look until the user chooses it:
 //! only a test's fixture with the switch on, and never a see-through material.
@@ -113,13 +112,12 @@ fn on_the_warm_prism_is_replaced_and_writes_no_row() {
     assert!(!on.families.contains_key(&Family::Hollow));
 }
 
-/// J's mullions (html 850): the one study piece whose rows the warm panels set back (their ends share the panels'
-/// planes at the slab and the roof).
+/// J's mullions (html 850): the one study piece whose rows the switch moves (8 rows; the one inspected stands 0.04
+/// taller at its top on, 90.96 to 91.0, its foot unmoved), as `lower::set_back` steps only against what stands.
 const MULLIONS: u32 = 850;
 
 /// On, every other piece keeps its rows: the same pieces' rows in every element, in order, and only the mullions'
-/// moved, standing at their own size once the warm panels they were set back from are gone (`lower::set_back` steps
-/// only against what stands).
+/// moved ([`MULLIONS`]).
 #[test]
 fn on_every_other_piece_keeps_its_rows() {
     let glow = glow_tag();
@@ -133,10 +131,7 @@ fn on_every_other_piece_keeps_its_rows() {
         moved.extend(kept.iter().zip(&now).filter(|(a, b)| a != b).map(|(a, _)| a.tag));
     }
     assert!(on.rows.keys().all(|id| off.rows.contains_key(id)), "on adds no element");
-    assert!(
-        !moved.is_empty(),
-        "the mullions' ends stand in the warm panels' planes off"
-    );
+    assert!(!moved.is_empty(), "the mullions move with the warm panels gone");
     for tag in moved {
         assert_eq!(
             (tag.builder, tag.helper, tag.site),
@@ -196,6 +191,13 @@ fn on_no_show_row_changes() {
         .expect("a run plays the junction roof lip");
     assert!(!off.rows[&lip.element].is_empty(), "{}: the lip's rows", lip.id);
     for run in &g.show.runs {
+        let rows = off.rows.get(&run.element).map_or(0, Vec::len);
+        assert_eq!(
+            rows,
+            run.parts.len(),
+            "{}: the lowering writes the run's parts in its element",
+            run.id
+        );
         assert_eq!(
             off.rows.get(&run.element),
             on.rows.get(&run.element),
