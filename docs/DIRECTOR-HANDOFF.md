@@ -8,7 +8,7 @@ vanishes (folder check from the merge base must print nothing). Nothing may ask 
 
 **One director** (gameplay folded in). **Priority** (brief 66 answer 18): MOONLIGHT's floors into GUST first; the user: "start winding down things outside
 of the priority to conserve claude usage": only gust-sky, b6 (step 4, facade) and b7 (facade design, trim fix) work;
-gust-lobby, skygate-sky, b5 wind down to a safe point and idle. Then the user: "Redirect the resources stopped in the non-priority to assist in the MOONLIGHT move (if halted X units of work, assist priority with 0.5X units)": gust-lobby fixes b7-64-detail's terrace Seats failure (b7 keeps only the facade design); b5 prepares step 3's TestPlace2 look under gust-sky; skygate-sky stays idle. **Usage cut** until the 11pm reset, except the GUST move: turn 1 is live, and the
+gust-lobby, skygate-sky, b5 wind down to a safe point and idle. Then the user: "Redirect the resources stopped in the non-priority to assist in the MOONLIGHT move (if halted X units of work, assist priority with 0.5X units)": gust-lobby fixes b7-64-detail's terrace Seats failure (b7 keeps only the facade design); b5 prepared step 3's TestPlace2 look (scratchpad/b5/look66-plan.md; branch b5r-66-look, never landed); g4 resumed for ECLIPSE playback in the frame; skygate-sky stays idle. **Usage cut** until the 11pm reset, except the GUST move: turn 1 is live, and the
 user said "Proceed with the moonlight building swap" (brief 66 answer 14, d4da209c5): steps 1b, 2, 3 and step 4 offline run now. **GUST first** after the reset. **Model rule** (builder.md): builders and
 implementers on Opus; Fable only for fine physical design subagents; Sonnet for playtests, reads, judges. Cap 750,000.
 
@@ -25,8 +25,8 @@ expected, gates PASS; place 398,551; tower Play in MOONLIGHT 9/9 PASS). Item 193
 - gust-sky Opus ac489864a5da2d422: step 1b, then the G elevator hall, lifts and spawn. Brief 66 TURN 1 LIVE (step 1 1864d7ba7, sums 11503b4aa; trial diff only the 2
   MusicDj rows; gates PASS; smoke Play 6/6 PASS incl. spawn-to-stair path; backup deleted; MOONLIGHT released). Step 1b
   (incl. the BuildingFrame symlink as a regular forwarder) after the reset.
-- g4 ac98cf172ce659048: idle; E6 (TestPlace3, Studio-only seam, measures item 193) waits for my go after the reset;
-  its mb4.md entry for H, P and E6 lands at its next step.
+- g4 ac98cf172ce659048: CRITICAL PATH (redirect): ECLIPSE prepared-show playback through Kit.Building (answer 8;
+  move-plan.md:207), on gust-sky-1b-j's venue-frame API; proofs SAME at today's place. E6 still after the reset.
 - b5 af2b8aa1429b8c658: idle. Brief 67 Scripts row table on b5r-67-scripts 3dcbc6984, unlanded: skyceiling_test and seat_facing_test fail (the gates build mock's typeof doesn't answer "EnumItem"; my call on resume: fix the mock, not kitAttrs, then rerun both). Site Stage B integrated and green on b5r-64-site-s7 90226fd37 (page 7,338 parts, 0 blocking,
   UNEXPLAINED 0, 0 Site parts in halls); area file on b5-area-1112b b02cf46fc;
   land, TestPlace2 look (show user NEEDLE court 158.4 long, Concrete east ground) and MOONLIGHT turn after the reset and gust-sky.
