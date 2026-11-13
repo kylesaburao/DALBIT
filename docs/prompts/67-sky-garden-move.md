@@ -36,3 +36,13 @@
 **The director's calls** (2026-11-12): the plan's invisible decisions (section "director's calls") are accepted. The area
 file is the plan's record (no separate HANDOFF.md). skygate-sky builds offline now; the additive landing, turn 2 and the
 removal landing each wait for the director's release.
+
+## Resumed (2026-11-13)
+
+The user, asked whether to start brief 67 now beside brief 66's post-move fixes: "Start brief 67 now". The director's
+calls: skygate-sky builds offline from `docs/detail-notes/67/sky-garden-move.md` and its area file. Turn 2's order (item
+4: before brief 66 step 4's move) is overtaken: turn 3 is live with Kit.Lifts.Closed = { GARDEN }, so brief 67's MOONLIGHT
+turn comes after turn 3. Before gust-sky's held commit 0cdc4e917 (`gust-sky-g`, retiring floor 181 and the GARDEN
+stop) can land, skygate-sky fixes its readers: SkyGarden.luau:408, seat_facing, the build mock and the sky ceiling. The
+jeongja's stable names are in `docs/builders/b7-tower-detail.md` "Next" item 3. Answer 21's interior hall and park and
+MOONLIGHT's walls as a room belong to dir1's builders (gust-hall, gust-room), not to this brief.
