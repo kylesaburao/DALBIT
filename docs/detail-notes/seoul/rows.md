@@ -1,7 +1,8 @@
 # Seoul part rows (the shared section schema, v3)
 
 The contract between every section generator (`seoul_<area>.py`) and the one Luau row builder,
-`SeoulRows.build(sectionModel, tables, plan, kit)` (studio/context/SeoulRows.luau, which decodes and checks every row
+`SeoulRows.build(sectionModel, tables, plan, kit, sources?)` (studio/context/SeoulRows.luau, `sources` the folder the
+Scripts rows' scripts come from, ServerStorage.DalbitContext by default; which decodes and checks every row
 through SeoulRowsRead first, so a bad set errors whole, naming SeoulRows, the key and the row, before anything is
 built; it returns the counts { parts, lights, models }). Settled by s1 with s2 to s5, 2026-11-02. A section's table (in
 SeoulPlan, or built in memory by its constructor, as SeoulTowers derives the facade) holds any of the keys below, in
@@ -56,6 +57,18 @@ the encoding "Encoding" gives (the fields below are the decoded ones). Every ind
 - `TabletPlaces` {part, place, key, name, tablet} (Kit.tabletPlace at the part's own CFrame: the part is the tablet's
   anchor) and `TabletSeats` {list, seat, name}
   (Kit.tabletSeat), as Moonlight's bars.
+- `Scripts` {model, key} (Rust only: `ElementWriter::script(model, key)`): runtime scripts for a model, by an
+  allowlisted source key. `SeoulNames.Scripts` is the one allowlist (seoul-core's `rows::names::SCRIPT_KEYS` mirrors its
+  keys, and `tests/script_keys.rs` checks they agree): each key names the scripts, by name, to clone from
+  ServerStorage.DalbitContext, in order, and optionally a Kit table whose values the model takes as attributes
+  (`SeoulRowsRead.kitAttrs`, the rule SkyCeiling.build uses: a number, string, boolean or Color3 as it is, an EnumItem
+  by its Name, a list of strings joined by the table's ListSeparator). After the gates, the builder sets the
+  attributes on the row's model, then parents a clone of each script into it, a Script clone enabled (the templates
+  sit disabled), a ModuleScript clone as it is. A key outside the allowlist, or a script it names that isn't in the
+  source folder, errors before anything is built; nothing outside the allowlist is ever cloned. The row names no part:
+  the reader's split puts it with its model's element. Keys: `SkyGlow` (the Sky Garden ceiling's night glow: the
+  SkyCeilingQueue module, Kit.SkyArt.QueueModule, then the SkyCeilingGlow script, with Kit.SkyArt's values; the glow
+  reads the model's parent as the garden, whose GardenLights kinds it dims).
 - To come: a lift kind once b3's fields arrive through d2.
 
 Section-level keys the core reads: `Lowest` (lowest built z, for the FALL_Z line), `PlateOpenings` {x0, y0, x1, y1,

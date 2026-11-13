@@ -1,4 +1,4 @@
-//! The per-part keys (PartNames to TabletSeats, `seoul_rows.KEYS[3:]`), as one schema: each key's fields
+//! The per-part keys (PartNames to TabletSeats, `seoul_rows.KEYS[3:]`, then the Rust-only Scripts), as one schema: each key's fields
 //! (`FIELDS`) with what each holds ([`Col`]: a reference, a number, a string, a boolean or an attribute value), so
 //! one encoder, decoder and remapper serve them all. A row is a list of [`Cell`]s in its key's field order.
 
@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::rows::names::{
     KEY_ATTACHMENTS, KEY_BEAMS, KEY_EMITTERS, KEY_GATES, KEY_INTERIORS, KEY_LIGHTS, KEY_PART_ATTRS, KEY_PART_NAMES,
-    KEY_PART_TAGS, KEY_SIGNS, KEY_TABLET_PLACES, KEY_TABLET_SEATS,
+    KEY_PART_TAGS, KEY_SCRIPTS, KEY_SIGNS, KEY_TABLET_PLACES, KEY_TABLET_SEATS,
 };
 use crate::rows::value::{AttrValue, Ref, milli};
 
@@ -59,7 +59,7 @@ pub enum Cell {
 /// One per-part row: its cells in its key's field order.
 pub type Row = Vec<Cell>;
 
-/// The per-part keys, in `KEYS` order.
+/// The per-part keys, in `KEYS` order, then Scripts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum RowKey {
     /// `PartNames` {part, name}.
@@ -86,6 +86,8 @@ pub enum RowKey {
     TabletPlaces,
     /// `TabletSeats`.
     TabletSeats,
+    /// `Scripts` {model, key}: a model's allowlisted scripts (Rust only).
+    Scripts,
 }
 
 /// A part reference column.
@@ -172,10 +174,12 @@ const TABLET_SEATS: &[(&str, Col)] = &[
     ("seat", PART),
     ("name", Col::Str),
 ];
+/// Scripts' fields: the model the scripts go into and the source key, one of `SCRIPT_KEYS`.
+const SCRIPTS: &[(&str, Col)] = &[("model", Col::Ref(Target::Model)), ("key", Col::Str)];
 
 impl RowKey {
-    /// Every key, in `KEYS` order.
-    pub const ALL: [Self; 12] = [
+    /// Every key, in `KEYS` order, then Scripts (`ENCODED_KEYS`' order after Meta).
+    pub const ALL: [Self; 13] = [
         Self::PartNames,
         Self::PartTags,
         Self::PartAttrs,
@@ -188,6 +192,7 @@ impl RowKey {
         Self::Interiors,
         Self::TabletPlaces,
         Self::TabletSeats,
+        Self::Scripts,
     ];
 
     /// The key's name.
@@ -206,6 +211,7 @@ impl RowKey {
             Self::Interiors => KEY_INTERIORS,
             Self::TabletPlaces => KEY_TABLET_PLACES,
             Self::TabletSeats => KEY_TABLET_SEATS,
+            Self::Scripts => KEY_SCRIPTS,
         }
     }
 
@@ -231,6 +237,7 @@ impl RowKey {
             Self::Interiors => INTERIORS,
             Self::TabletPlaces => TABLET_PLACES,
             Self::TabletSeats => TABLET_SEATS,
+            Self::Scripts => SCRIPTS,
         }
     }
 
@@ -275,7 +282,7 @@ mod tests {
     #[test]
     fn widths_match_seoul_rows_columns() {
         let widths: Vec<usize> = RowKey::ALL.iter().map(|k| k.encoded_width()).collect();
-        assert_eq!(widths, [2, 2, 4, 9, 5, 12, 10, 3, 6, 2, 5, 3]);
+        assert_eq!(widths, [2, 2, 4, 9, 5, 12, 10, 3, 6, 2, 5, 3, 2]);
         assert_eq!(RowKey::parse("Beams"), Some(RowKey::Beams));
     }
 

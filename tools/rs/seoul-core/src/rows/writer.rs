@@ -12,7 +12,9 @@ use crate::error::{Result, row_error};
 use crate::finishes::FinishSet;
 use crate::rows::detail::LevelOfDetail;
 use crate::rows::geometry::member_frame;
-use crate::rows::names::{EMITTER_KINDS, FLAG_SEAT, LIGHT_CLASSES, LIGHT_KIT, MIDDLE_DOT, PIVOT_LEN, SIGN_STYLES};
+use crate::rows::names::{
+    EMITTER_KINDS, FLAG_SEAT, LIGHT_CLASSES, LIGHT_KIT, MIDDLE_DOT, PIVOT_LEN, SCRIPT_KEYS, SIGN_STYLES,
+};
 use crate::rows::part::{Meta, Model, Part, Pivot};
 use crate::rows::schema::{Cell, RowKey};
 use crate::rows::value::{AttrValue, CFrame, Finish, Flags, Ref, Shape, Stream};
@@ -516,6 +518,19 @@ impl ElementWriter {
             Cell::Str(text(what, "sound", g.sound)?),
         ];
         self.add(RowKey::Gates, row)
+    }
+
+    /// `script(model, key)`: the scripts the allowlist names for `key` (one of [`SCRIPT_KEYS`], SeoulNames.Scripts),
+    /// cloned into `model` by the builder; an error for a key the allowlist lacks.
+    pub fn script(&mut self, model: Ref, key: &str) -> Result<u32> {
+        let what = "script";
+        if !SCRIPT_KEYS.contains(&key) {
+            return Err(row_error(
+                what,
+                format!("key must be one of {SCRIPT_KEYS:?}, got {key:?}"),
+            ));
+        }
+        self.add(RowKey::Scripts, vec![Cell::Ref(model), Cell::Str(key.to_owned())])
     }
 }
 

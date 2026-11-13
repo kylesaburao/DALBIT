@@ -30,6 +30,9 @@ pub const KEY_INTERIORS: &str = "Interiors";
 pub const KEY_TABLET_PLACES: &str = "TabletPlaces";
 /// `KEY_TABLET_SEATS`.
 pub const KEY_TABLET_SEATS: &str = "TabletSeats";
+/// Scripts {model, key}: the allowlisted scripts cloned into a model (SeoulNames.Rows.Key.Scripts). Rust only (the
+/// Python pages never write it).
+pub const KEY_SCRIPTS: &str = "Scripts";
 /// `KEY_MODEL_ATTRS`: encoded only, a Models row's attrs.
 pub const KEY_MODEL_ATTRS: &str = "ModelAttrs";
 /// `KEY_MODEL_TAGS`: encoded only, a Models row's tags.
@@ -38,7 +41,7 @@ pub const KEY_MODEL_TAGS: &str = "ModelTags";
 pub const KEY_STRINGS: &str = "Strings";
 
 /// `ENCODED_KEYS`: the encoded keys in the order `tables()` writes them (Strings after them).
-pub const ENCODED_KEYS: [&str; 17] = [
+pub const ENCODED_KEYS: [&str; 18] = [
     KEY_MODELS,
     KEY_MODEL_ATTRS,
     KEY_MODEL_TAGS,
@@ -56,6 +59,7 @@ pub const ENCODED_KEYS: [&str; 17] = [
     KEY_INTERIORS,
     KEY_TABLET_PLACES,
     KEY_TABLET_SEATS,
+    KEY_SCRIPTS,
 ];
 
 /// The encoded Models columns (`COLUMNS[KEY_MODELS]`), every row's; [`MODEL_COLUMN_LEVEL_OF_DETAIL`] may follow.
@@ -195,6 +199,12 @@ pub const ATTR_SCALAR_LEN: usize = 1;
 /// levelOfDetail cell too, [`NO_STRING`] when the model sets no level of detail. Rust only (the Python pages never
 /// write them).
 pub const MODEL_COLUMNS_WORLD_PIVOT: [&str; PIVOT_LEN] = ["wx", "wy", "wz", "wyaw", "wpitch", "wroll"];
+
+/// A Scripts row's source key `SkyGlow`: mirrors SeoulNames.Scripts.SkyGlow (the Sky Garden ceiling's night glow and
+/// its recolour queue, with Kit.SkyArt's values on the model).
+pub const SCRIPTS_SKY_GLOW: &str = "SkyGlow";
+/// Every Scripts source key, SeoulNames.Scripts' keys (the allowlist; `tests/script_keys.rs` checks the two agree).
+pub const SCRIPT_KEYS: [&str; 1] = [SCRIPTS_SKY_GLOW];
 
 /// `ATTR_SHOW_DOMAIN`: mirrors SeoulNames.Attr.ShowDomain (a lit strip's show domain).
 pub const ATTR_SHOW_DOMAIN: &str = "ShowDomain";
