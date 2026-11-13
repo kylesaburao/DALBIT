@@ -17829,7 +17829,7 @@ Kit.Light.HallBoothWash =
 -- (Names.Model, prefixed Room so it is unique in the Building, as Snapshot.elements needs), its parts named from
 -- Names.Part.
 Kit.Room = {
-	Built = false, -- the room of GUST's one switch: the cladding, the steps and every change they make to the Building
+	Built = true, -- the room of GUST's one switch: the cladding, the steps and every change they make to the Building
 	CladIn = 0.4, -- the cladding's depth: its outer face on the plate edge, the deck bodies and slab edge set back to it
 	FieldIn = 0.2, -- the field (the stone courses and the oak frieze) stands this far in from the plate edge
 	JointSet = 0.05, -- a recessed joint's face behind the field's
