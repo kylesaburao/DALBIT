@@ -26,8 +26,8 @@
 --     `padding` (inside the line), `gap` (between options) and `line` (its width) px in place of TrackPadding,
 --     TrackPadding and RingWidth (the MOON panel's compact tab track). `widths` (px, by option: the words' widths from
 --     the caller's model, HudFontMetrics) sizes each option across at its words' width and padX each side, never
---     narrower than it is tall, its words centred in it, so the drawn track is its model's width (the MOON tab track;
---     options without pills). `bare`: across without its own fill and line, `padding` inside its edge, for a caller
+--     narrower than it is tall, its words centred in it, so the drawn track is its model's width (the MOON tab track,
+--     the MOON phone slot strip), widened by a pill. `bare`: across without its own fill and line, `padding` inside its edge, for a caller
 --     that draws them round a fixed frame (HudTracks.frame) the track scrolls inside (the MOON phone slot strip).
 --   HudTracks.frame(frame, line?): the track's fill and `line` px line (default RingWidth) inside `frame`'s edge, fully
 --     round: a bare track's frame.
@@ -423,9 +423,11 @@ local function optionButton(
 	button.LayoutOrder = index
 	HudLook.corner(button)
 	HudChips.focus(button, nil, picks.vertical)
-	local least = Instance.new("UISizeConstraint")
-	least.MinSize = Vector2.new(height, height)
-	least.Parent = button
+	if width == nil or picks.vertical then
+		local least = Instance.new("UISizeConstraint")
+		least.MinSize = Vector2.new(height, height)
+		least.Parent = button
+	end
 	local text: TextLabel = HudText.new("TextLabel", nil, { text = label, size = HudText.Size.Label })
 	text.AnchorPoint = Vector2.new(0, 0.5)
 	text.AutomaticSize = Enum.AutomaticSize.X
@@ -434,11 +436,16 @@ local function optionButton(
 		text.Position = UDim2.new(0, padX, 0.5, 0)
 		text.Size = UDim2.fromOffset(0, height)
 	elseif width ~= nil then
-		-- the model's width: the words and padX each side, never narrower than the option is tall
-		button.Size = UDim2.fromOffset(math.max(width + 2 * padX, height), height)
+		-- the model's width: the words (never less than the option's height inside its padding) and padX each side,
+		-- so the option is max(words + 2 padX, height) with no size floor of its own; a pill (HudTracks.pill) widens it
+		button.Size = UDim2.fromOffset(0, height)
+		button.AutomaticSize = Enum.AutomaticSize.X
+		local inset = Instance.new("UIPadding")
+		inset.PaddingLeft, inset.PaddingRight = UDim.new(0, padX), UDim.new(0, padX)
+		inset.Parent = button
 		text.AutomaticSize = Enum.AutomaticSize.None
 		text.Position = UDim2.fromScale(0, 0.5)
-		text.Size = UDim2.fromScale(1, 1)
+		text.Size = UDim2.new(0, math.max(width, height - 2 * padX), 1, 0)
 		text.TextXAlignment = Enum.TextXAlignment.Center
 	else
 		button.Size = UDim2.fromOffset(0, height)

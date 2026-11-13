@@ -20,6 +20,9 @@
 --       heading row (headH) then its cards `columns` across (cardH each row)
 --   MoonShopRules.strip(D) -> (height, taken)   the compact slot strip's height (a TargetHeight track in its
 --       TrackPadding and line) and the room the grid under it gives up (the strip and RowGap)
+--   MoonShopRules.stripPills(D) -> (padX, gap)   the slot strip's Pills (PhoneShop; components.md "Pill"): each its
+--       words' measured width (HudFontMetrics, the track's `widths`) with ChipPaddingX inside each side, never under
+--       TargetHeight, TrackPadding apart, so neighbouring slot words stand 2 ChipPaddingX + TrackPadding apart
 --   MoonShopRules.headingRow(rows, sectionIndex) -> number?   the lane row of a section's heading (the index's jump)
 --   MoonShopRules.cardRow(rows, key) -> number?   the lane row holding item `key` (a shop request's scroll)
 --   MoonShopRules.paneItem(card, look, spec, T, place) -> MoonPaneRules.PaneItem   a card as the pane shows it, with
@@ -287,6 +290,12 @@ export type StripDisplay = { TargetHeight: number, TrackPadding: number, RingWid
 function MoonShopRules.strip(D: StripDisplay): (number, number)
 	local h = D.TargetHeight + 2 * (D.TrackPadding + D.RingWidth)
 	return h, h + D.RowGap
+end
+
+export type PillDisplay = { ChipPaddingX: number, TrackPadding: number }
+
+function MoonShopRules.stripPills(D: PillDisplay): (number, number)
+	return D.ChipPaddingX, D.TrackPadding
 end
 
 function MoonShopRules.headingRow(rows: { LaneRow }, sectionIndex: number): number?
