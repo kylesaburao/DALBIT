@@ -33,3 +33,84 @@ Round 1 (2026-11-13, dir1's interview):
 3. **Seats:** "6 seats". Six seats per car, and the car leaves when a rider presses RIDE.
 4. **The bay's host:** "Full host desk". An NPC host at a small stand does everything the main host desk does: TABLE FOR N
    (holds a table and leads the party there, across the bridge) and private room booking.
+
+Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing before the brief was committed, then
+"Record now, draw after car"). The question numbers are the interview's.
+
+5. **Bay layout:** "Lobby plus open deck". Through the sliding door in GUST's facade is a glazed lobby room with the
+   host stand. Beyond it is an open landing deck for the cars.
+6. **Car look:** "Open-top lounge car". It is open, with a glass windscreen.
+7. **After a drop-off:** "Flies home empty". The car flies back to its home bay on its own, so each bay gets back to
+   two cars.
+8. **The Sky Garden bay:** "Bay with waiting bench". A landing deck at the park's edge with a bench and a sign. There
+   is no host there; the park's tea attendant stays at the pavilion.
+9. **The site:** "Replaces the south balcony". The south bridge's facade doorway gets the sliding door. The lobby takes
+   the balcony's place under GUST's roof, and the deck reaches out past GUST's roof posts into open sky. This changes
+   hall v3.2's south balcony, which was accepted in 21.29, by the user's word here.
+10. **Route:** "Direct glide, about 25 s". A smooth curve down from GUST to SKY GATE's park, banking gently. The two
+    bays are about 544 studs apart horizontally and 332 apart in height. Both figures are estimates, to be checked.
+11. **Leaving the seat in flight:** "Seated until landing". Riders can't leave their seat until the car docks. SKIP
+    still works.
+12. **NPC guests:** "Some parties arrive by car". A share of the NPC parties arrive by sky car, check in with the bay
+    host and are led across the bridge to their table.
+- **The camera** (the user, mid-interview): "Ensure the player's camera rotates and moves with the car's rotation
+  (first person and third person)".
+13. **The name:** "SKY CAR". The signs read SKY CAR, and the car's prompt reads RIDE TO SKY GARDEN or RIDE TO MOONLIGHT.
+14. **The door:** "Glass pair, opens on approach". Two tall glass leaves in GUST's titanium frames slide apart as
+    someone walks up, like the house's other sliding doors.
+15. **Boarding:** "Settles onto the deck". The car hovers over the deck, sinks to just above it for boarding, then lifts
+    off.
+16. **Night:** "Running lights + warm cabin". Small white running lights at the nose and tail, and a warm glow over the
+    seats; no neon.
+17. **Fare:** "Free".
+18. **The lobby:** "Lounge, board, and a small bar". The board was later dropped (38).
+19. **NPCs leaving:** "Arrive and leave by car". Some parties arrive by car, and some leave by car after their meal.
+20. **The Sky Garden bay's site:** "The edge facing GUST", to be checked on the model.
+21. **Seating:** "Two facing benches of three", across a low centre console.
+22. **The bar:** "Counter with tablet ordering". A short counter with three stools and a bartender. Guests order from
+    the counter's tablet, as at the terrace drinks cart.
+23. **Take-off:** "5 seconds". A countdown after RIDE. Anyone seated can press RIDE again to go at once.
+- **Detail** (the user): "The ground level cars are quite simple and are low poly. The existing flying cars are
+  extremely low detail. I want the sky car to be high detail just like MOONLIGHT". The user also asked: "Have a fable
+  agent handle prototyping the car design so it can be shown in an artifact as well".
+25. **Body:** the user asked for functional ideas ("This is a functional flying car, propose other ideas"), then chose
+    "Cabin tub on fan arms". A rounded, open cabin tub slung low between four ducted-fan rings on short structural arms,
+    like a car-sized eVTOL air taxi, with a low step-in sill and a roll-over arch carrying the running lights.
+26. **Lift:** "Four ducted fans", with modelled blades that spin, guard grilles, and vanes that tilt as the car turns
+    and slows.
+27. **Finish:** "MOONLIGHT black + brass".
+28. **Cabin:** "Charcoal leather + brass". Dark leather benches, brass trim and a black-stone console top.
+29. **Landing gear:** "Retracting legs". Four short legs with pads fold down from under the fans to land.
+30. **Safety:** "Lap belts + grab rails". Each lap belt buckles when the rider sits and unbuckles at landing. Brass grab
+    rails run along the sills, and a sill gate closes in flight.
+31. **The lobby's build:** "GUST's facade, extended". GUST's mullions, sub-mullions and glass form the lobby's walls,
+    with GUST's stone underfoot and an oak-slat ceiling. MOONLIGHT's black and brass appear only on the host stand and
+    the bar.
+32. **The lobby's height:** "Single height, own roof", about as tall as MOONLIGHT's main floor.
+33. **The deck's support:** "Steel brackets off the facade". Deep tapered steel brackets at GUST's mid ring hold the
+    deck, whose steel edge beam and soffit show from below.
+34. **The pads:** "Brass rings + edge lights". Each pad is a brass ring inlaid in the stone with its number, ringed by
+    small recessed warm lights that brighten while a car lands.
+35. **The Sky Garden bay's look:** "Matching deck in SKY GATE's style". The same pads and brackets in SKY GATE's stone
+    and brass, with the waiting bench and a SKY CAR sign.
+36. **Signs:** "Sign only". A SKY CAR sign on each side; no live board.
+37. **Sound:** "Fan hum + soft chimes". A fan hum that swells at take-off and landing, wind in flight, a chime at RIDE
+    and at docking, and the door's quiet slide.
+38. **No board:** "Sign only, no board". The lobby keeps the lounge and the bar.
+39. **NPC frequency:** "Now and then". About one party in five arrives or leaves by car.
+40. **The host stand:** "Smaller twin of the main desk", in black and brass with the brass-stand reservation tablet
+    and the house wordmark.
+41. **The deck's guard:** "Glass guard, steel rail", the same as the bridges', along the deck's full edge. The cars
+    come in from above.
+42. **The lobby's light:** "Like MOONLIGHT's". Warm recessed lines in the oak-slat ceiling, a glow under the bar top,
+    and a light over the host stand.
+43. **The bar's look:** "Mini drinks-cart style". A black counter with a black-stone top and a brass edge, a glass-front
+    fridge of soju and makgeolli, a tea urn, three leather stools and a bartender.
+
+## Next
+
+1. The car prototype: a Fable agent builds it as Roblox primitive parts in an interactive artifact, for the user's
+   acceptance.
+2. After the car is accepted, a designer draws the two bays (MOONLIGHT's lobby and deck, and the Sky Garden deck) as a
+   detailed design page, with the part cost as the user's choice.
+3. Building starts after brief 66's current plan is delivered.
