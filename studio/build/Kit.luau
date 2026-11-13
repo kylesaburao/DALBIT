@@ -18043,12 +18043,15 @@ do
 	local P, run, inset = Plan.PLATE, ST.Run, Plan.BALUSTRADE_INSET
 	local walkX1 = Plan.PORTAL_X1 - D.MULLION_D / 2
 	local shoeX1 = R.Post.West[2]
+	-- the steps' top: a seated player's height over the top tread (design section 3); Kit and Plan name no seated
+	-- height, so a standing avatar's (Plan.AVATAR_H), which covers it
+	local seatedTop = ST.Base + ST.Tiers * ST.Rise + Plan.AVATAR_H
 	R.KeepOut = {
 		-- the plate, for gust-hall and b6: all cladding is inside it
 		Plate = { 0, 0, Plan.Z_DECK_BOT, P, P, Plan.Z_DECK_TOP },
 		-- the steps, for gust-hall (its floor butts the first riser and the north's east cheek) and b6's junction
-		StepsW = { -run, 0, ST.Base, 0, P + run, Plan.Z_LOWER },
-		StepsN = { 0, P, ST.Base, ST.NorthRun[2] + ST.CheekW, P + run, Plan.Z_LOWER },
+		StepsW = { -run, 0, ST.Base, 0, P + run, seatedTop },
+		StepsN = { 0, P, ST.Base, ST.NorthRun[2] + ST.CheekW, P + run, seatedTop },
 		-- the deck pieces and the walk over them to the soffit, for gust-hall's bridges and tower
 		DeckS = { K.X[1], -K.Out, K.Frame[1], K.X[2], 0, Plan.Z_SOFFIT },
 		DeckN = { K.X[1], P, K.Frame[1], K.X[2], P + K.Out, Plan.Z_SOFFIT },
