@@ -15,8 +15,13 @@ running; this area owns it outright).
 - **The spec it meets:** the accepted J facade, `docs/detail-notes/66/facade-detail.md` and `.html` (on main, live since
   turn 3), including the court's ceiling (412 parts) and its 64 Soffit lights. No accepted piece moves or changes size
   without the user's word.
-- **Does not own:** the balustrade opening at the portal's north end, the portal's updraft edges' retirement and the
-  Building on the move's frame (gust-sky's); MOONLIGHT's own outer walls (gust-room's, answer 21's second pass);
+- **Also owns (brief 66 answers 21.1 to 21.3):** the bridges from the wind portal's two ends (plate y 0 and 240, x 144 to
+  200, main floor 2,032) across the court, from the 2.0 gap outward, to small open-air balconies cut through J's glass;
+  the two-stop glass park lift (151 to 2,001, a teleport ride) and the stair beside it at one corridor end. Open-to-sky
+  areas go to sky-rain (answer 21.5's owner).
+- **Does not own:** the portal ends and their balustrade openings (gust-room's, dir1's call), the portal's updraft
+  edges' retirement and the Building on the move's frame (gust-sky's); MOONLIGHT's own outer walls (gust-room's, answer
+  21.4);
   `tools/rs/seoul-facades` (b6's; any change to b6's files is agreed through the director first, b6 sits in dir-1's
   session); SKY GATE's park and the Sky Garden's move (brief 67, skygate-sky's).
 - **The build** goes in b6's `tools/rs/seoul-facades` `game/junction/`, after the user accepts the design.
@@ -34,6 +39,8 @@ Siblings of the main checkout:
 - gust-room (MOONLIGHT's walls as a room): `afcb409041d2800f6`. The seam: the hall's floor, ceiling and light against the
   building's outer walls, and the clearances. Working gap: nothing of the hall inside the plate or within 2.0 of its edge,
   as the ceiling's trimmers.
+- gust-room's Fable designer: `a309ed825c23fe0b3` (seam numbers designer to designer).
+- sky-rain (answer 21.5, rain decided at build time): `a71027aefb9ee7ec4`.
 - b6: through dir1.
 
 ## Live state (2026-11-13)
