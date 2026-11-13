@@ -10,7 +10,8 @@ then the Lifts/Streets splits), g2 (HallPulse, the food/work errors, grill piece
 offline, fixes the readers of gust-sky's held 0cdc4e917 first). **Two directors (2026-11-13):** this session is the main
 director (Rojo, checkouts, MOONLIGHT turns, the handoff, ROADMAP); dir1 (uds:/tmp/cc-socks/5287.sock) runs gust-hall
 (interior hall and park) and gust-room (MOONLIGHT's walls as a room), brief 66 answer 21, design first; it asks here
-for any place slot and relays seoul-facades changes to b6 through here. The Builders line below is historical.
+for any place slot and relays seoul-facades changes to b6 through here. Answer 21's interview is on main (5ed881cc4, 21.1-21.5); dir1's new
+builder owns 21.5's rain (build-time dry zones, studio/sky), agreeing sky-ceiling and SKY GATE park changes here. The Builders line below is historical.
 
 **DO NOT DISCONNECT ROJO** (the user, 2026-11-12): no `places.sh stop`, no serve restart, no checkout move that needs
 one, no landing where a folder vanishes (folder check from the merge base prints nothing); nothing asks for a reconnect.
