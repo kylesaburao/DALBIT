@@ -50,3 +50,4 @@
 {"id":"run_suites:1526","writer":"run_suites","seq":1526,"t":"2026-11-13T01:02:07.119Z","task":"suites:9171-1794531713","kind":"step","stage":"suites, last gates/tests/build_mock_test.py 10.4s, slot wait 0.0s","n":44,"total":48}
 {"id":"run_suites:1527","writer":"run_suites","seq":1527,"t":"2026-11-13T01:02:07.568Z","task":"suites:9171-1794531713","kind":"step","stage":"suites, last club/tests/stadium_render_fixtures.luau 13.7s, slot wait 0.0s","n":45,"total":48}
 {"id":"run_suites:1528","writer":"run_suites","seq":1528,"t":"2026-11-13T01:02:17.603Z","task":"suites:9171-1794531713","kind":"step","stage":"suites, last context/tests/seoul_fingerprint.luau 23.7s, slot wait 0.0s","n":46,"total":48}
+{"id":"run_suites:1529","writer":"run_suites","seq":1529,"t":"2026-11-13T01:02:36.184Z","task":"suites:9171-1794531713","kind":"step","stage":"suites, last context/tests/seoul_patch.luau 42.3s, slot wait 0.0s","n":47,"total":48}
