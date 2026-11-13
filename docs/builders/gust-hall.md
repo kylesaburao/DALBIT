@@ -77,6 +77,11 @@ updraft catch still carries walkers on the stair's upper flights (landing 20 up)
    (the hall's 1,322 declared joints and the placed-rows test `every_body_of_a_placed_placement_stands_on_its_foot`).
    Both in the session scratchpad `gust-hall-impl/` and applied uncommitted in the plants worktree; still to run with
    them: towers --check HALL on and off, and the gate.
+   **b6's review:** OK with one change: `place_joined` returns a `LowerError` naming the part when `stands_on[a]` is
+   `Some(b)` with `b >= parts.len()` or `b == a`, instead of panicking. Optional: a test of a foot stepping up when its
+   bearer grows. The user, brief 66 21.40 (5521b3d83): "Patch now, cause later": the patch ships in the hall's next pass
+   (one implementer: b6's change, the checks above, a package and a MOONLIGHT turn with a release question to the user),
+   and b6 later fixes the cause (round parts read as boxes) in its own pass, which restores azalea 402's design heights.
 2. After it: the CORNER_BED constant (gen.js K `CORNER_BED_T` 0.4 and `CORNER_BED_Y1`, COURSE_Y1 plus it at the table's
    rounding, 2,001.6; the cornerbed box and the 32 hedge and azalea placements read it; dir1's word; no position moves),
    and b6's two notes: seats merged per element in `run/checks.rs`; `detail::FACADE` read from `HallInputs.switch`.
