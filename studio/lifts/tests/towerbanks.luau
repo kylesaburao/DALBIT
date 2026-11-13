@@ -516,6 +516,41 @@ test("banks: every bank's plate lists the tower's every stop, lowest first, each
 	end
 end)
 
+-- SKY GATE's park role (brief 67 answer 2): the key its SkyFloor row's role field names, Kit.Lifts.TowerFloors' entry
+-- and the crate's SKY_GARDEN (tools/rs/seoul-facades src/game/ground/stops.rs)
+local GARDEN_ROLE = "SkyGarden"
+
+-- Catches SKY GATE's core park stop reading its floor key's names (전망대 SKY DECK) when its row names the park role,
+-- a park stop not reading Kit.SkyGarden.Name, the role field renaming the stop's floor key, and another tower's sky
+-- stop taking the park role's names.
+test(
+	"roles: SKY GATE's SkyFloor row's role gives its three park stops the Sky Garden's names; NEEDLE keeps SkyFloor's",
+	function()
+		local plan = legsPlan()
+		plan.Towers.Lifts.SkyGate.SkyFloor.role = GARDEN_ROLE
+		local towers, problems = LiftTowerRows.towers(plan, ROWS_CFG)
+		eq(table.concat(problems, "; "), "", "problems")
+		local name, roles = KIT.SkyGarden.Name, KIT.Lifts.TowerFloors
+		local park = { [3] = "SkyGate_SkyFloor", [4] = "SkyGate_LegPark1", [5] = "SkyGate_LegPark2" }
+		for i, key in park do
+			local f = towers[i].floors[key]
+			assert(f ~= nil, towers[i].id .. " serves " .. key)
+			eq(f.ko .. " " .. f.en, name.ko .. " " .. name.en, key .. "'s names, Kit.SkyGarden.Name")
+		end
+		local needle = towers[1].floors.Needle_SkyFloor
+		eq(
+			needle.ko .. " " .. needle.en,
+			roles.SkyFloor.ko .. " " .. roles.SkyFloor.en,
+			"NEEDLE's sky stop, SkyFloor's"
+		)
+		eq(
+			towers[3].floors.SkyGate_SkyFloor.label,
+			tostring(plan.Towers.Lifts.SkyGate.SkyFloor.storey),
+			"the row's storey"
+		)
+	end
+)
+
 test("banks: two walls in a bank, one stop alone, a bad wall or no role refuses that bank alone", function()
 	-- the row changed, its field and value (a number is added), the bank refused, the banks kept, the problem's words
 	local cases: { { any } } = {
@@ -523,6 +558,7 @@ test("banks: two walls in a bank, one stop alone, a bad wall or no role refuses 
 		{ "LegTerrace4", "wall", "LegC", "LegC", 2, "one stop alone" },
 		{ "LegTerrace4", "wall", "Leg-B", "Leg-B", 2, "letters and digits" },
 		{ "Foo", "wall", "LegA", "LegA", 1, "no role" },
+		{ "LegTerrace4", "role", "Foo", "LegB", 1, "no role" },
 	}
 	for _, case in cases do
 		local plan = legsPlan()

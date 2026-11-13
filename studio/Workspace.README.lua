@@ -5627,11 +5627,16 @@ Tower banks     Lift banks in other towers and below the street, declared
                 ServerStorage.DalbitContext holds it (SeoulBanks): the
                 towers' banks from SeoulPlan.Towers.Lifts
                 (LiftTowerRows; L LOBBY, an optional terrace stop (its
-                storey, 테라스 TERRACE) and the sky deck's storey on
-                NEEDLE and SKY GATE, and SKY GATE's legs' stops (brief
-                64 item 21): each leg's door onto the park (LegPark1, LegPark2)
-                and the six leg terraces (LegTerrace1 to LegTerrace6),
-                each figure its storey; names in Kit.Lifts.TowerFloors)
+                storey, 테라스 TERRACE) and the sky stop's storey
+                (SkyFloor) on NEEDLE and SKY GATE, and SKY GATE's legs'
+                stops (brief 64 item 21): each leg's door onto the park
+                (LegPark1, LegPark2) and the six leg terraces
+                (LegTerrace1 to LegTerrace6), each figure its storey;
+                names in Kit.Lifts.TowerFloors by the stop's role: its
+                row's role field, else its floor key. NEEDLE's sky stop
+                reads 전망대 SKY DECK; SKY GATE's three park stops (its
+                SkyFloor row, whose role is SkyGarden, and LegPark1 and
+                LegPark2) read the Sky Garden's names, Kit.SkyGarden.Name)
                 and the four lifts below the street from
                 SeoulPlan.Below.LiftFields (LiftFields); the staff
                 panel's B1 PIT stop on the pit floor is no lift's

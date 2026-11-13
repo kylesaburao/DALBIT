@@ -29,7 +29,7 @@ use crate::game::fitout::pieces::PieceValues;
 use crate::game::fitout::{FitoutInputs, fitout};
 use crate::game::ground::check::walks;
 use crate::game::ground::places::Places;
-use crate::game::ground::{Ground, Inputs as GroundInputs, StoreyRule, StudyChange, layout_switched};
+use crate::game::ground::{Ground, Inputs as GroundInputs, SKY_GARDEN, StoreyRule, StudyChange, layout_switched};
 use crate::game::junction::{JunctionInputs, Switch, junction};
 use crate::game::park::lobby::names::name::ZONE;
 use crate::game::park::{ParkOut, ParkValues, lobby_element, park, park_boxes};
@@ -300,6 +300,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
         let names = StopNames {
             floor: r.floor,
             wall: r.wall,
+            role: None,
             storey: r.storey,
             path: &r.path,
         };
@@ -311,6 +312,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
             let names = StopNames {
                 floor: Floor::SkyFloor.as_str(),
                 wall: None,
+                role: Some(SKY_GARDEN),
                 storey: Some(inputs.storey.storey(stop.z)),
                 path: &path,
             };

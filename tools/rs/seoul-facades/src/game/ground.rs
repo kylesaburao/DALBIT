@@ -44,7 +44,7 @@ use geom::{Vec2, Vec3};
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::FinishKey;
 
-pub use stops::{JUNCTION, LOBBY, LiftRow, SKY_FLOOR, StopRole, StopVolume};
+pub use stops::{JUNCTION, LOBBY, LiftRow, SKY_FLOOR, SKY_GARDEN, StopRole, StopVolume};
 
 use crate::Result;
 use crate::game::junction::{GLAZING, Switch};
