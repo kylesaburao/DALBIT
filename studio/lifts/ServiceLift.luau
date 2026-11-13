@@ -142,6 +142,9 @@ type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
 local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: KitApi
 local Dispatch = require("./Dispatch")
 local Lifts = require("./Lifts")
+local LiftBodies = require("./LiftBodies")
+-- the building frame (Kit's sibling, there with it before any server script runs)
+local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame)
 
 type Handle = Lifts.ServiceHandle
 
@@ -181,10 +184,13 @@ end
 
 function ServiceLift.stand(floor: string): CFrame
 	local door = assert(DOORS[floor], "ServiceLift.stand: the service lift does not stop at " .. tostring(floor))
-	local z = L.Floors[floor].z
+	local landing = LiftBodies.landing(floor, L.Floors[floor].z)
 	local p = Lifts.at(door, door.face + door.inward * Kit.Npc.AisleGap, door.mid)
 	local q = Lifts.at(door, door.face, door.mid)
-	return CFrame.lookAt(Kit.world(p[1], p[2], z), Kit.world(q[1], q[2], z))
+	return CFrame.lookAt(
+		BuildingFrame.toWorld(landing.frame, p[1], p[2], landing.z),
+		BuildingFrame.toWorld(landing.frame, q[1], q[2], landing.z)
+	)
 end
 
 function ServiceLift.load(from: string, to: string, tray: Model, ticketId: string): boolean

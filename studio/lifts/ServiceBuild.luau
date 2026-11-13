@@ -11,6 +11,8 @@ local ServerStorage = game:GetService("ServerStorage")
 local N = require(ReplicatedStorage.DalbitLifts.LiftNames)
 local LiftGeometry = require("./LiftGeometry")
 local LiftParts = require("./LiftParts")
+-- a lift floor's landing (Kit's sibling, there with it before any server script runs)
+local FloorLanding = require(ServerStorage.DalbitBuild.FloorLanding)
 -- Kit's type from its static path; the runtime require waits for it by name
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
 local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: KitApi
@@ -371,8 +373,8 @@ end
 
 -- The service lift's landing on floor (one of floors, the service bank's live floors, lowest first) at door (its
 -- Lifts.serviceDoors entry), into folder: its call panel on the landing wall beside the door (Service.Landings: on
--- side's side of it, CallGap clear of its trim, on the face of the wall's cladding clad deep). Returns { panel =
--- callPanel()'s }.
+-- side's side of it, CallGap clear of its trim, on the face of the wall's cladding clad deep), built at the floor's
+-- level and set on its landing (FloorLanding: LiftParts.onLanding). Returns { panel = callPanel()'s }.
 function ServiceBuild.serviceLanding(folder: Instance, floor: string, door: Door, floors: { string }): ServiceLanding
 	local S = L.Service
 	local m, flush = Kit.chunk(S.CarName .. N.Prefix.Landing .. floor)
@@ -380,6 +382,7 @@ function ServiceBuild.serviceLanding(folder: Instance, floor: string, door: Door
 	local cp = L.CallPanel
 	local edge = if spec.side > 0 then door.a1 else door.a0
 	local y = edge + spec.side * (spec.trim + S.CallGap + cp.w / 2)
+	local at = FloorLanding.of(Kit, floor)
 	local out = {
 		panel = callPanel(
 			m,
@@ -387,13 +390,14 @@ function ServiceBuild.serviceLanding(folder: Instance, floor: string, door: Door
 			door.face + door.inward * spec.clad,
 			door.inward,
 			y,
-			L.Floors[floor].z,
+			at.z,
 			waysAt(floors, floor),
 			S.Bank,
 			floor,
 			MOONLIGHT.numbers
 		),
 	}
+	LiftParts.onLanding(m, at)
 	flush(folder)
 	return out
 end
