@@ -255,9 +255,13 @@ fn shaft_samples(o: &[Vec2]) -> Vec<Vec2> {
         .collect()
 }
 
+/// What `towers.shaft-floors` says of a tower with no lift rows (GUST, whose way up is the house's lifts): no shaft to
+/// floor.
+const NO_BANK: &str = "no lift bank: no shaft to floor";
+
 /// `towers.shaft-floors` on `tower`'s stops `lifts` over its `rows` (module doc): each bank's lowest stop (its stops
 /// share the wall's plan) has every sample of each car's shaft standing on a floor's top at most a car slab under its
-/// floor.
+/// floor; a tower with no stops passes ([`NO_BANK`]).
 pub fn shaft_floors(tower: TowerKey, data: &JointData, lifts: &[LiftFact], rows: &[Floor<'_>]) -> Result<Outcome> {
     let tops: Vec<(Vec<Vec2>, f64)> = rows
         .iter()
@@ -303,8 +307,10 @@ pub fn shaft_floors(tower: TowerKey, data: &JointData, lifts: &[LiftFact], rows:
             ));
         }
     }
-    let passed = bare.is_empty() && !lowest.is_empty();
-    let message = if bare.is_empty() {
+    let passed = bare.is_empty();
+    let message = if lowest.is_empty() {
+        NO_BANK.to_owned()
+    } else if bare.is_empty() {
         format!(
             "{} banks' lowest stops: every shaft sample closed by a floor within a car slab under the stop",
             lowest.len()

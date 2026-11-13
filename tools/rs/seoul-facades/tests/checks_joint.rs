@@ -152,6 +152,13 @@ fn a_shaft_closes_only_over_a_whole_floor_at_its_level() {
     );
 }
 
+/// A tower with no lift rows (GUST's bank retired, brief 66 step 4) has no shaft to floor: the check passes.
+#[test]
+fn a_tower_with_no_bank_has_no_shaft_to_floor() {
+    let (data, _) = stop();
+    assert!(shaft_floors(TOWER, &data, &[], &floors(&[])).unwrap().passed);
+}
+
 #[test]
 fn a_part_that_doesnt_collide_or_is_seen_through_closes_no_floor() {
     let kit = Kit::load(&repo()).unwrap();
