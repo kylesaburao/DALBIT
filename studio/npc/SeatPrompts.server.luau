@@ -1,5 +1,5 @@
 -- Sit on any seat (phase 5q, brief 18 §1 item 4, README section 14 "HOUSE LIFE"): a ProximityPrompt ("Sit") on every
--- Seat under Kit.Seats.Roots (the Building, the ground district, the Sky Garden, the Seoul development), shown only
+-- Seat under Kit.Seats.Roots (the Building, the ground district, the Seoul development), shown only
 -- while the seat is free, and on a press the server sits the player there. Values come from Kit.Seats (Kit.Npc for the bench slide, Kit.Lifts
 -- for the call panels' tag); the rules are SeatPrompt's (pure, tested offline).
 --

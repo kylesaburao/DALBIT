@@ -9749,7 +9749,6 @@ Kit.Lifts = {
 	MAIN = "151",               -- the main floor's key: every car's home floor at server start
 	LOWER = "150",              -- the lower floor's key
 	STREET = "G",               -- the street floor's key: where the house's parties come in from and leave to by lift
-	GARDEN = "181",             -- floor 181's key, a closed sky storey: no lift, build or route uses it
 	DoorName = "LiftDoor",      -- the door leaves' name in each lobby (Build/Core.luau); each slides the half of the
 	                            -- door it shuts and COPLANAR_SET (LiftBuild.slide)
 	-- the seam between a lift door's two leaves, landing (Walls.door's seam option) and car (LiftBuild): the leaves

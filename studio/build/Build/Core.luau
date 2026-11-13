@@ -346,7 +346,7 @@ end
 --                         on the floors the service lift stops at (Kit.Lifts.Service.Floors, by key), with a sill
 --                         under its leaves to the wall's inner face; elsewhere it stays closed. None: no service door
 --   fire                  {face = "lobby"/"north", a0, a1}: the fire-stair door (closed). None: no fire door
--- seed: lobby floor tone seed. key: the floor's Kit.Lifts.Floors key (Kit.Lifts.MAIN, LOWER, STREET or GARDEN),
+-- seed: lobby floor tone seed. key: the floor's Kit.Lifts.Floors key (Kit.Lifts.MAIN, LOWER or STREET),
 -- required: it picks the hall's end wall (the moon on Kit.LiftHall.MoonFloors). opts (FloorOpts): the core's own rect,
 -- its north wall as the lobby's end wall and the floor's run-out, where the core is not the house's.
 function Core.floor(
