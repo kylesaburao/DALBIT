@@ -64,7 +64,8 @@
 --                                    -- there (NpcApproach.stageFor, each candidate planned from where npc stands), or nil
 --   NpcWalk.clear(p, cfg, room, pastPlayers) -- whether a body can stand at p (a floor point): no collidable part but
 --                                    -- the caller's NPCs (and players' characters when pastPlayers) in a box room wide
---                                    -- (StandRoom when nil) from StandStep over the floor to AgentHeight
+--                                    -- (StandRoom when nil) from StandStep over the floor to AgentHeight, square to
+--                                    -- the frame p stands on (NpcCast.bodyBox)
 --   NpcWalk.sees(seat, p, cfg)       -- whether nothing tall (a wall, glass, a column) stands between seat and p, at a
 --                                    -- standing body's middle (cfg.AgentHeight / 2) over each, against the fixed
 --                                    -- geometry (cfg.FloorExclude, the players' characters and every body passed)
@@ -171,7 +172,8 @@
 -- StandDirs (the rings searched for a place to stand by a seat), SlideTime (seconds a slide along a bench takes),
 -- SlidingAttribute (the body's mark while it slides), Tag (the NPCs' CollectionService tag, read by the manners),
 -- Manners (optional: Kit.Npc.Manners), WalkFail (optional: Kit.Npc.WalkFail, the failure line's Near, Gap and Frame),
--- and NpcBody's.
+-- StandFrame (optional: Kit.Npc.StandFrame, the frame the clearance boxes and rings stand square to on the Building's
+-- floors, NpcCast.turnAt; unturned when nil) and NpcBody's.
 -- Mirror of studio/npc/NpcWalk.luau in the project folder.
 -- Outside Roblox (the offline tests) there are no services: only the pure parts (count, choose, advance, progress,
 -- fitsWith, pocket, unplanned) run there. Built from WalkStats (the counts), NpcCast (the place queries), NpcSense (what

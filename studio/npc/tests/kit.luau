@@ -720,6 +720,17 @@ test("every NpcWalk caller's cfg starts from a Kit table with the path agent's h
 	truthy(N.AgentHeight > N.StandStep, "AgentHeight over StandStep (NpcWalk.clear's box height)")
 end)
 
+test("Kit.Npc.StandFrame: the building frame over the Building's floors alone, the club's the same", function()
+	local sf = N.StandFrame
+	eq(sf.Frame, Kit.Building, "StandFrame.Frame is Kit.Building")
+	eq(CL.StandFrame, sf, "Kit.ClubLife.StandFrame is Kit.Npc.StandFrame")
+	for key, level in N.FloorLevels do
+		local inBand = level.z >= sf.Low and level.z <= sf.High
+		eq(inBand, L.BuildingFloors[key] == true, "floor " .. key .. " in StandFrame's band")
+	end
+	eq(sf.Plate[1] < sf.Plate[3] and sf.Plate[2] < sf.Plate[4], true, "StandFrame.Plate is a box")
+end)
+
 test("SeatPrompts' bench cfg (SeatPrompt.benchCfg(Kit.Npc)) carries every field its bench path reads", function()
 	local cfg = SeatPrompt.benchCfg(N)
 	-- the cfg fields read on the press's bench path, by function: NpcWalk.approaches (AgentRadius, ApproachGap,

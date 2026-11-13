@@ -22,7 +22,9 @@
 -- seat, offset and cfg) and kept while the seat's CFrame and Size are unchanged; a moved seat's are found again, and a
 -- new Building's seats are new instances, found afresh. Their raycasts see the fixed geometry alone (NpcCast.castFixed):
 -- they pass cfg.FloorExclude, every player's character and any other body they meet, so nothing that moves is kept.
--- Bodies are checked live, by NpcCast.clear, each time.
+-- Bodies are checked live, by NpcCast.clear, each time. The rings round a seat or a point start along the +X of the
+-- frame their centre stands on, and the boxes stand square to it (NpcCast.turnAt and bodyBox: the Building's frame on
+-- its floors, else unturned), so on a turned Building they sample and measure as on an unturned one.
 --
 -- An approach point with room for the path agent is preferred to one with room for a body alone (StandRoom). The agent's
 -- 2 * AgentRadius box is measured from the point outward (wayOut), away from the seat, since a point ApproachGap off the
@@ -113,11 +115,12 @@ function NpcApproach.choose<C, P>(sides: { C }, rings: number, ring: (number) ->
 	return {}
 end
 
--- StandDirs points round a centre, radius out (flat offsets)
-local function ringAt(cfg: Cfg, radius: number): { Vector3 }
+-- StandDirs points round a centre, radius out (flat offsets), the first along the +X of the frame the centre stands
+-- on (turn, NpcCast.turnAt: radians about world +Y; world +X at 0), so on the Building's floors they run along its walls
+local function ringAt(cfg: Cfg, radius: number, turn: number): { Vector3 }
 	local out = {}
 	for k = 0, cfg.StandDirs - 1 do
-		local angle = 2 * math.pi * k / cfg.StandDirs
+		local angle = 2 * math.pi * k / cfg.StandDirs - turn
 		out[k + 1] = Vector3.new(math.cos(angle), 0, math.sin(angle)) * radius
 	end
 	return out
@@ -159,8 +162,9 @@ function NpcApproach.approaches(seat: BasePart, cfg: Cfg, extra: { Vector3 }?): 
 		end
 	end
 	local reach = math.max(size.X, size.Z) / 2 + cfg.ApproachGap
+	local turn = NpcCast.turnAt(seat.Position, cfg)
 	return NpcApproach.choose(sides, cfg.StandRings, function(i: number): { Vector3 }
-		return ringAt(cfg, reach + (i - 1) * cfg.StandRoom)
+		return ringAt(cfg, reach + (i - 1) * cfg.StandRoom, turn)
 	end, fit)
 end
 
@@ -190,8 +194,9 @@ function NpcApproach.roomNear(npc: Npc): Vector3?
 		end
 		return nil, ROOM.None
 	end
+	local turn = NpcCast.turnAt(feet, cfg)
 	return NpcApproach.choose({}, cfg.StandRings, function(i: number): { Vector3 }
-		return ringAt(cfg, i * cfg.StandRoom)
+		return ringAt(cfg, i * cfg.StandRoom, turn)
 	end, fit)[1]
 end
 
@@ -205,16 +210,17 @@ function NpcApproach.stageFor(goal: Vector3, cfg: Cfg, hasPath: (Vector3) -> boo
 	local above = cfg.AgentHeight / 2
 	local h = cfg.AgentHeight - cfg.StandStep
 	local body = Vector3.new(cfg.StandRoom, h, cfg.StandRoom)
+	local turn = NpcCast.turnAt(goal, cfg)
 	local asked = 0
 	for i = 1, cfg.StandRings do
-		for _, off in ringAt(cfg, i * cfg.VoxelSize) do
+		for _, off in ringAt(cfg, i * cfg.VoxelSize, turn) do
 			local p = NpcCast.floorUnder(goal + off, above, cfg)
 			if
 				p ~= nil
 				and math.abs(p.Y - goal.Y) <= cfg.StandStep
 				and NpcCast.clear(p, cfg, room)
 				and NpcCast.castBlock(
-						CFrame.new(p + Vector3.new(0, cfg.StandStep + h / 2, 0)),
+						NpcCast.bodyBox(p, cfg),
 						body,
 						goal - p - Vector3.new(0, goal.Y - p.Y, 0),
 						cfg
