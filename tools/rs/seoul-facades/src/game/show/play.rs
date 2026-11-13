@@ -21,13 +21,20 @@
 use super::ShowRole;
 use crate::names::{Builder, Helper, Mat};
 use crate::study::PieceTag;
+use crate::study::gate::sites as gate;
+use crate::study::gust::sites as gust;
+use crate::study::needle;
 
-/// GUST's junction roof lip: `T.ring('line', R3, JT - 2, lipProf(14, 10, 12, 10), 80)` (html line 841).
-const JUNCTION_LIP: (Builder, u32) = (Builder::Gust, 841);
+/// GUST's junction roof lip: `T.ring('line', R3, JT - 2, lipProf(14, 10, 12, 10), 80)`.
+const JUNCTION_LIP: (Builder, u32) = (Builder::Gust, gust::junction::ROOF_LIP);
 
-/// The chamfer lines' `vline` calls, by builder and html line: GUST's tier lines on a chamfer (777), NEEDLE's on the
-/// corner piers (894), SKY GATE's on the corner masses and leg ends (1092).
-const CHAMFER_LINES: [(Builder, u32); 3] = [(Builder::Gust, 777), (Builder::Needle, 894), (Builder::Gate, 1092)];
+/// The chamfer lines' `vline` calls, by builder and html line: GUST's tier lines on a chamfer, NEEDLE's on the corner
+/// piers, SKY GATE's on the corner masses and leg ends.
+const CHAMFER_LINES: [(Builder, u32); 3] = [
+    (Builder::Gust, gust::tier::SLOT_LINES),
+    (Builder::Needle, needle::sites::CORNER_LINE),
+    (Builder::Gate, gate::frames::MASS_LINE),
+];
 
 /// The role a ring segment of `mat` drawn at `tag` plays, or `None` when it stays steady.
 pub fn play_of_ring(mat: Mat, tag: &PieceTag) -> Option<ShowRole> {

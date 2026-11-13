@@ -3,6 +3,7 @@
 //! `JT`, and its levels follow `JT`.
 
 use super::blocks::{COLLAR_BLOCK, JT, JUNCTION_UNDER, Planned, TOP_BLOCK};
+use super::sites::junction as sites;
 use super::{EAVE_LIFT_LEN, HALVE, NO_TURN, SOLID, at, face_box, turned_box};
 use crate::names::{Mat, StudyTower};
 use crate::study::Tower;
@@ -78,23 +79,6 @@ const SEAL_S: f64 = 80.0;
 /// The table named when the top block's outline has no main face for the seal (html line 861).
 const SEAL_FACES: &str = "buildGust: the top block's main faces";
 
-/// The sites: the html line of each drawing call.
-const SITE_JUNCTION: u32 = 836;
-const SITE_ROOF: u32 = 839;
-const SITE_ROOF_EAVE: u32 = 840;
-const SITE_ROOF_LIP: u32 = 841;
-const SITE_POSTS: u32 = 844;
-const SITE_FLOOR: u32 = 846;
-const SITE_FLOOR_LINE: u32 = 847;
-const SITE_MULLIONS: u32 = 850;
-const SITE_X_BAR_A: u32 = 854;
-const SITE_X_BAR_B: u32 = 855;
-const SITE_X_LINE_A: u32 = 856;
-const SITE_X_LINE_B: u32 = 857;
-const SITE_COLLAR: u32 = 860;
-const SITE_SEAL: u32 = 862;
-const SITE_SEAT: u32 = 863;
-
 /// The junction storey on `junction`, its roof over block [`JUNCTION_UNDER`], the collar and the seal (html lines 836
 /// to 862).
 pub(super) fn build(
@@ -104,23 +88,23 @@ pub(super) fn build(
     blocks: &[Planned],
     junction: &Poly,
 ) -> Result<StadiumBay> {
-    at(t, SITE_JUNCTION);
+    at(t, sites::JUNCTION);
     t.prism(rng, Mat::Warm, junction, junction, JUNCTION_FOOT, JT, SOLID)?;
     let r3 = &blocks[JUNCTION_UNDER].poly;
     let jm = (JUNCTION_FOOT + JT) / HALVE;
-    at(t, SITE_ROOF);
+    at(t, sites::ROOF);
     t.prism(rng, Mat::Giwa, r3, r3, JT, JT + ROOF_SLAB, SOLID)?;
     let eave = eave_prof(ROOF_EAVE_P, ROOF_EAVE_T, ROOF_EAVE_LIFT, ROOF_EAVE_EXTRA, ROOF_EAVE_INN);
-    at(t, SITE_ROOF_EAVE);
+    at(t, sites::ROOF_EAVE);
     t.ring(Mat::Giwa, r3, JT - ROOF_EAVE_DROP, &eave, EAVE_LIFT_LEN)?;
     let lip = lip_prof(ROOF_EAVE_P, ROOF_EAVE_T, ROOF_EAVE_LIFT, ROOF_EAVE_EXTRA);
-    at(t, SITE_ROOF_LIP);
+    at(t, sites::ROOF_LIP);
     t.ring(Mat::Line, r3, JT - ROOF_EAVE_DROP, &lip, EAVE_LIFT_LEN)?;
     for f in &edges(r3) {
         let n = POST_MIN.max(js_round(f.l / POST_PITCH));
         let mut j = 0.0;
         while j <= n {
-            at(t, SITE_POSTS);
+            at(t, sites::POSTS);
             let u = (f.l - POST_END).min(POST_END.max(f.l * j / n));
             let c = [u, jm - POST_DROP, POST_D];
             face_box(t, Mat::SigBronze, f, c, [POST_W, JT - POST_FOOT, POST_T])?;
@@ -135,22 +119,22 @@ pub(super) fn build(
             [FLUSH, FLOOR_H],
         ]
     });
-    at(t, SITE_FLOOR);
+    at(t, sites::FLOOR);
     t.ring(Mat::Bronze, junction, jm - FLOOR_DROP, &floor, NO_LIFT)?;
     let (o0, o1, h) = (FLOOR_OUT, FLOOR_LINE_OUT, FLOOR_LINE_H);
     let floor_line: Profile = Box::new(move |_| [[o0, FLUSH], [o1, FLUSH], [o1, h], [o0, h]]);
-    at(t, SITE_FLOOR_LINE);
+    at(t, sites::FLOOR_LINE);
     t.ring(Mat::Line, junction, jm - FLOOR_LINE_DROP, &floor_line, NO_LIFT)?;
     for f in &edges(junction) {
         junction_face(t, f, jm)?;
     }
-    at(t, SITE_COLLAR);
+    at(t, sites::COLLAR);
     let base = &blocks[COLLAR_BLOCK];
     let bay = collar(t, rng, data, &base.poly, StudyTower::Gust, base.b.rec)?;
     let sf = seal_face(&blocks[TOP_BLOCK].poly)?;
-    at(t, SITE_SEAL);
+    at(t, sites::SEAL);
     seal(t, &sf, sf.l / HALVE, SEAL_Y, SEAL_D, SEAL_S)?;
-    at(t, SITE_SEAT);
+    at(t, sites::SEAT);
     t.collar_seat = Some(collar_seat(
         t,
         rng,
@@ -169,7 +153,7 @@ fn junction_face(t: &mut Tower, f: &Edge, jm: f64) -> Result<()> {
     let n = MULLION_MIN.max(js_round(f.l / MULLION_PITCH));
     let mut j = 0.0;
     while j <= n {
-        at(t, SITE_MULLIONS);
+        at(t, sites::MULLIONS);
         let s = [MULLION_W, JT - JUNCTION_FOOT, MULLION_T];
         face_box(t, Mat::Bronze, f, [f.l * j / n, jm, MULLION_D], s)?;
         j += 1.0;
@@ -185,13 +169,13 @@ fn junction_face(t: &mut Tower, f: &Edge, jm: f64) -> Result<()> {
         let u = f.l * (j + X_BAY_MID) / X_BAYS;
         let (bar, line) = ([X_BAR_W, len, X_BAR_T], [X_LINE_W, len - X_LINE_LESS, X_LINE_T]);
         let (lean, back) = ([NO_TURN, a, NO_TURN], [NO_TURN, -a, NO_TURN]);
-        at(t, SITE_X_BAR_A);
+        at(t, sites::X_BAR_A);
         turned_box(t, Mat::Bronze, f, [u, jm, X_BAR_D], bar, lean)?;
-        at(t, SITE_X_BAR_B);
+        at(t, sites::X_BAR_B);
         turned_box(t, Mat::Bronze, f, [u, jm, X_BAR_D], bar, back)?;
-        at(t, SITE_X_LINE_A);
+        at(t, sites::X_LINE_A);
         turned_box(t, Mat::Line, f, [u, jm, X_LINE_D], line, lean)?;
-        at(t, SITE_X_LINE_B);
+        at(t, sites::X_LINE_B);
         turned_box(t, Mat::Line, f, [u, jm, X_LINE_D], line, back)?;
         j += 1.0;
     }

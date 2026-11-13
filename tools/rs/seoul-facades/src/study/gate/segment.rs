@@ -2,6 +2,7 @@
 //! a corner mass or leg end, or a framed face), then its band and soffit.
 
 use super::segs::Seg;
+use super::sites::segment as sites;
 use super::{at, frames, terrace};
 use crate::Result;
 use crate::names::Mat;
@@ -30,10 +31,6 @@ pub(super) const BAND_LEN: f64 = 120.0;
 const BAND_INN_OVER_REC: f64 = 1.0;
 /// The soffit's half-thickness about the top (html line 1126, `top - 1` to `top + 1`).
 const SOFFIT_HALF: f64 = 1.0;
-
-/// The html lines of the segment's own drawing calls.
-const SITE_GLASS: u32 = 1039;
-const SITE_BAND: u32 = 1126;
 
 /// A segment's levels and tiers (html line 1038, with the plant floors under the band added at line 1040).
 pub(super) struct Levels {
@@ -74,7 +71,7 @@ pub(super) fn build(t: &mut Tower, rng: &mut Lcg, si: usize, spec: &Seg, poly: &
         .chain(st.tiers.iter().map(|tier| tier[1]))
         .chain(std::iter::once(top))
         .collect();
-    at(t, SITE_GLASS);
+    at(t, sites::GLASS);
     glass_slices(t, rng, &g, &ys)?;
     st.plants.push([plant_y, band_y]);
     let levels = Levels { band_y, plant_y, st };
@@ -91,7 +88,7 @@ pub(super) fn build(t: &mut Tower, rng: &mut Lcg, si: usize, spec: &Seg, poly: &
         }
     }
     if spec.band {
-        at(t, SITE_BAND);
+        at(t, sites::BAND);
         band(
             t,
             poly,

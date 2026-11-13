@@ -4,6 +4,7 @@
 
 use super::segment::{BAND_EXTRA, BAND_LEN, BAND_LIFT, BAND_P, BAND_T};
 use super::segs::{COLLAR_SEG, Outlines, SEAL_SEG, SEGS};
+use super::sites::lintel as sites;
 use super::{HALVE, at, face_box};
 use crate::Result;
 use crate::names::{Mat, StudyTower};
@@ -69,50 +70,37 @@ const SEAL_Y: f64 = 2400.0;
 const SEAL_D: f64 = 2.0;
 const SEAL_S: f64 = 44.0;
 
-/// The html lines of the drawing calls.
-const SITE_LINTEL: u32 = 1132;
-const SITE_UNDER: u32 = 1133;
-const SITE_LINES: u32 = 1135;
-const SITE_BAND: u32 = 1137;
-const SITE_SOFFIT: u32 = 1138;
-const SITE_HANJI: u32 = 1144;
-const SITE_GRID: u32 = 1145;
-const SITE_BRACKET: u32 = 1147;
-const SITE_COLLAR: u32 = 1149;
-const SITE_SEAL: u32 = 1151;
-const SITE_SEAT: u32 = 1152;
-
 /// Html lines 1130 to 1151, drawing from `rng` (the collar's glass), the collar on SKY GATE's site from `data`; returns
 /// the collar's bay.
 pub(super) fn build(t: &mut Tower, rng: &mut Lcg, data: &SiteData) -> Result<StadiumBay> {
     let outlines = Outlines::new();
     let bp = &outlines.bp;
-    at(t, SITE_LINTEL);
+    at(t, sites::LINTEL);
     t.prism(rng, Mat::Stone, bp, bp, LINTEL_Y0, LINTEL_Y1, PrismOpt::default())?;
-    at(t, SITE_UNDER);
+    at(t, sites::UNDER);
     t.box_w(Mat::GlassBox, AXIS, UNDER_Y, AXIS, UNDER_W, UNDER_H, UNDER_D)?;
     for zz in LINE_ZS {
-        at(t, SITE_LINES);
+        at(t, sites::LINES);
         t.box_w(Mat::Line, -JAMB_X, JAMB_Y, zz, LINE_W, JAMB_H, LINE_T)?;
         t.box_w(Mat::Line, JAMB_X, JAMB_Y, zz, LINE_W, JAMB_H, LINE_T)?;
         t.box_w(Mat::Line, AXIS, HEAD_Y, zz, HEAD_L, LINE_W, LINE_T)?;
     }
-    at(t, SITE_BAND);
+    at(t, sites::BAND);
     band(
         t, bp, LINTEL_Y1, BAND_P, BAND_T, BAND_LIFT, BAND_EXTRA, BAND_LEN, BAND_INN,
     )?;
-    at(t, SITE_SOFFIT);
+    at(t, sites::SOFFIT);
     t.prism(rng, Mat::Soffit, bp, bp, SOFFIT_Y0, SOFFIT_Y1, PrismOpt::default())?;
     for f in edges(bp).iter().filter(|f| f.tag == EdgeTag::Main) {
         screens(t, f)?;
     }
-    at(t, SITE_COLLAR);
+    at(t, sites::COLLAR);
     let bay = collar(t, rng, data, &outlines.a, StudyTower::Gate, SEGS[COLLAR_SEG].rec)?;
     if let Some(lf) = seal_face(&edges(&outlines.segs[SEAL_SEG])) {
-        at(t, SITE_SEAL);
+        at(t, sites::SEAL);
         seal(t, lf, lf.l / HALVE, SEAL_Y, SEAL_D, SEAL_S)?;
     }
-    at(t, SITE_SEAT);
+    at(t, sites::SEAT);
     let rec = SEGS[COLLAR_SEG].rec;
     t.collar_seat = Some(collar_seat(t, rng, data, &outlines.a, StudyTower::Gate, rec, &bay)?);
     Ok(bay)
@@ -127,13 +115,13 @@ fn screens(t: &mut Tower, f: &Edge) -> Result<()> {
         let um = f.l * (f64::from(j) + MID_SHARE) / n;
         face_box(
             t,
-            SITE_HANJI,
+            sites::HANJI,
             Mat::Hanji,
             f,
             [um, HANJI_Y, HANJI_D],
             [w, HANJI_H, HANJI_T],
         )?;
-        at(t, SITE_GRID);
+        at(t, sites::GRID);
         grid_bars(
             t,
             Mat::SigBronze,
@@ -149,7 +137,7 @@ fn screens(t: &mut Tower, f: &Edge) -> Result<()> {
         )?;
     }
     for j in 0..=count {
-        at(t, SITE_BRACKET);
+        at(t, sites::BRACKET);
         let u = (f.l - BRACKET_END).min(BRACKET_END.max(f.l * f64::from(j) / n));
         bracket(t, f, u, LINTEL_Y1, BRACKET_SCALE)?;
     }
