@@ -1203,3 +1203,17 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
         Frame turns, the way MixPanelJog's `arm` already carries the jog's notches. Every knob on the panel shares the
         code (EQ, filter, the rest), so each is fixed at once. Done when, at every value across the sweep, the bar's
         inner end stays at the dial's centre. Owner: g2 (the hall DJ panel), after the usage cut and the move.
+     2. **The mix clips and ducks** (the user, 2026-11-12: "when mixing, roblox seems to be ducking or distorting
+        audio. When I took a macos screen recording with audio, the playback was super distored on youtube and
+        discord"). The user's own analysis of that recording: the audio peaked about 12 dB above full scale. The
+        waveform was intact above the ceiling, so the client's output itself runs hot and clips downstream; turning
+        the file down 14 dB gave a clean −1.8 dB peak. In Play, the engine's own limiting on the hot output is heard as
+        ducking. What the director found in code: the hall mix has no headroom stage, limiter or compressor
+        anywhere in the chain. Both decks run at full level into an equal-power crossfader (about +3 dB at the centre
+        before any EQ boost), out through the hall's emitters, and nearby emitters add up at the listener. To do
+        (g2, after the move): measure the level at each stage (deck, EQ, channel fader, crossfader, master, emitters
+        heard at the booth and on the floor) with both decks playing and the crossfader at the centre, and name where
+        the 12 dB comes from before choosing a fix (gain staging, a master AudioCompressor as a limiter, or fewer or
+        quieter emitters at the booth). Done when a two-deck mix at full channel and centre crossfader peaks below
+        full scale in a client recording, with no audible ducking, at the hall's current loudness for a single
+        track. HEADPHONE's private path gets the same check.
