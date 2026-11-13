@@ -242,7 +242,11 @@ fn new_items() -> Vec<Item> {
     for (key, pieces) in pieces_by_key() {
         let id = g.elements[&key];
         let rows = g.out.rows.get(&id).map_or(&[][..], Vec::as_slice);
-        assert_eq!(rows.len(), pieces.len(), "{key} ({id}): its rows, the table's built pieces");
+        assert_eq!(
+            rows.len(),
+            pieces.len(),
+            "{key} ({id}): its rows, the table's built pieces"
+        );
         items.extend(rows.iter().zip(pieces).map(|(r, p)| Item {
             class: p.class,
             row: r.part.clone(),
@@ -256,7 +260,12 @@ fn new_items() -> Vec<Item> {
 /// The fixed set: J's study rows as the crate builds them with the switch on, wedges included.
 fn fixed_items() -> Vec<Item> {
     let mut items = Vec::new();
-    for r in lowered().rows.values().flatten().filter(|r| r.tag.builder == Builder::Gust) {
+    for r in lowered()
+        .rows
+        .values()
+        .flatten()
+        .filter(|r| r.tag.builder == Builder::Gust)
+    {
         if let Some((class, _)) = STUDY_SITES.iter().find(|(_, lines)| lines.contains(&r.tag.site)) {
             items.push(Item {
                 class: *class,
@@ -283,7 +292,8 @@ fn accepted(list: &[(ClassId, ClassId)], a: ClassId, b: ClassId) -> bool {
 fn pairs(items: &[Item]) -> Vec<(usize, usize)> {
     let mut grid = Grid3::new(INDEX_CELL).unwrap();
     for (i, item) in items.iter().enumerate() {
-        grid.insert(i, item.solid().aabb().unwrap().expand(tol()).unwrap()).unwrap();
+        grid.insert(i, item.solid().aabb().unwrap().expand(tol()).unwrap())
+            .unwrap();
     }
     grid.pairs()
         .into_iter()
@@ -359,7 +369,10 @@ fn no_different_finishes_overlap() {
 #[test]
 fn no_same_way_coplanar_faces_of_different_finishes() {
     let items = items();
-    let polys: Vec<_> = items.iter().map(|i| row_solid(&i.row).unwrap().polyhedron().unwrap()).collect();
+    let polys: Vec<_> = items
+        .iter()
+        .map(|i| row_solid(&i.row).unwrap().polyhedron().unwrap())
+        .collect();
     let sliver = sliver_area(tol());
     let found: Vec<String> = pairs(items)
         .into_iter()
