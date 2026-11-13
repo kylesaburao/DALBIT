@@ -1,7 +1,8 @@
 -- The harness studio/build/tests/ground_hall.luau hands to build_mock_test.luau's mock (its EXTRA.harness), run once the
 -- mock has built the Building. Not a suite: ground_hall.luau runs it. It sets the build beside a DalbitContext holding
 -- the context plan (the source the driver passes, as the place holds it, so Kit has its street floor), builds the G
--- elevator hall (Build/GroundHall.build) into a folder with Kit as it is, and checks:
+-- elevator hall (Build/GroundHall.build) into a folder with Kit as it is (Kit.ARRIVAL.Gust, the move's switch), and
+-- checks:
 -- (a) the hall is one Model named Kit.GroundHallNames.Root with its core (Kit.GroundHallNames.Core) holding the
 --     LiftLobby that Kit.Lifts.Floors.G's lobby path names under Kit.ARRIVAL.Gust, and how many parts it holds;
 -- (b) every part stands inside the hall's keep-out (GroundHall.keepOut) once taken back through Kit.GroundHall to
@@ -9,9 +10,10 @@
 -- (c) the hall is the existing one without the 150 and 151 cores' extras: six lift doors' leaves, the core door's
 --     pocket leaves, no service or fire door, no lobby back wall, no moon, the run-out's brass line;
 -- (d) no attribute that holds a place (OnFrame.CARRY) is stamped in it (setting the Model on the frame carries none);
--- (e) under Kit.ARRIVAL.Site the hall holds no spawn; the spawn (GroundHall.spawn) set on the G frame stands at plate
---     (68, 138) on the finished floor, world (1463.612, y0, -233.435), facing the core door (world yaw 119.072).
--- (f) under Kit.ARRIVAL.Gust (a second tree, its Kit's source at Gust) the hall holds the one spawn, at plate (68, 138).
+-- (e) under Kit.ARRIVAL.Site (a second tree, its Kit's source at Site) the hall holds no spawn; the spawn
+--     (GroundHall.spawn) set on the G frame stands at plate (68, 138) on the finished floor, world (1463.612, y0,
+--     -233.435), facing the core door (world yaw 119.072).
+-- (f) under Kit.ARRIVAL.Gust (Kit as it is) the hall holds the one spawn, at plate (68, 138).
 -- Its Snapshot rows in the frame are studio/gates/mock_snapshot.py's GroundHall root.
 -- The mock's Model pivot is a plain property: PivotTo moving every part under a Model (as in Roblox) is stood in for
 -- here, this run only, as studio/lifts/tests/runtime.luau does. Prints one line per check and errors on the first
@@ -71,7 +73,7 @@ local Build = req(kit.Build)
 local BuildingFrame = req(kit.BuildingFrame)
 local GroundHall = req(m.FindFirstChild(kit.Build, "GroundHall"))
 local Plan, F = Kit.Plan, Kit.GroundHall
-check(Kit.Arrival == Kit.ARRIVAL.Site, "Kit.Arrival is today's, Site")
+check(Kit.Arrival == Kit.ARRIVAL.Gust, "Kit.Arrival is the switch's, Gust")
 
 local folder = new("Folder")
 folder.Name = "Dalbit"
@@ -173,14 +175,31 @@ for _, d in m.GetDescendants(hall) do
 end
 check(carried == 0, "(d) no attribute that holds a place")
 
--- ---------------------------------------------------------------- (e) the spawn
-local spawns = 0
-for _, d in m.GetDescendants(hall) do
-	if d.ClassName == "SpawnLocation" then
-		spawns += 1
+-- ---------------------------------------------------------------- (e) the spawn, and under Kit.ARRIVAL.Site
+local function spawnsIn(root)
+	local found = {}
+	for _, d in m.GetDescendants(root) do
+		if d.ClassName == "SpawnLocation" then
+			table.insert(found, d)
+		end
 	end
+	return found
 end
-check(spawns == 0, "(e) under Site the hall holds no spawn")
+-- a second tree whose Kit's source has Kit.Arrival at Site in place of the switch's Gust: the hall holds no spawn
+local SITE_LINE, GUST_LINE = "Kit.Arrival = Kit.ARRIVAL.Site\n", "Kit.Arrival = Kit.ARRIVAL.Gust\n"
+local siteTree = new("Folder")
+local siteKit = m.Clone(ctx.kit)
+siteKit.Parent = siteTree
+local kitModule = m.FindFirstChild(siteKit, "Kit")
+local src = rawget(kitModule, "__source")
+local at = string.find(src, GUST_LINE, 1, true)
+check(at ~= nil, "(e) Kit's source holds its Arrival line at Gust")
+rawset(kitModule, "__source", string.sub(src, 1, at - 1) .. SITE_LINE .. string.sub(src, at + #GUST_LINE))
+m.Clone(dc).Parent = siteTree
+local SK = req(siteKit.Kit)
+check(SK.Arrival == SK.ARRIVAL.Site, "(e) the second Kit is at Site")
+local siteHall = req(m.FindFirstChild(siteKit.Build, "GroundHall")).build(new("Folder"))
+check(#spawnsIn(siteHall) == 0, "(e) under Site the hall holds no spawn")
 local pad = new("Model")
 local spawn = GroundHall.spawn(pad, 0)
 BuildingFrame.setModel(F, Kit.Y0, pad)
@@ -203,30 +222,11 @@ local dx, dy = BuildingFrame.worldVectorToPlate(F, look.X, look.Y, look.Z)
 check(near(dx, 0) and near(dy, -1), "(e) facing plate -y, the core door")
 
 -- ---------------------------------------------------------------- (f) under Kit.ARRIVAL.Gust
--- a second tree whose Kit's source has Kit.Arrival at Gust (as the test-place look sets it): the hall holds the one
--- spawn, at plate (68, 138) through the frame, and every part stays inside the keep-out
-local SITE_LINE, GUST_LINE = "Kit.Arrival = Kit.ARRIVAL.Site\n", "Kit.Arrival = Kit.ARRIVAL.Gust\n"
-local gustTree = new("Folder")
-local gustKit = m.Clone(ctx.kit)
-gustKit.Parent = gustTree
-local kitModule = m.FindFirstChild(gustKit, "Kit")
-local src = rawget(kitModule, "__source")
-local at = string.find(src, SITE_LINE, 1, true)
-check(at ~= nil, "(f) Kit's source holds its Arrival line")
-rawset(kitModule, "__source", string.sub(src, 1, at - 1) .. GUST_LINE .. string.sub(src, at + #SITE_LINE))
-m.Clone(dc).Parent = gustTree
-local GK = req(gustKit.Kit)
-check(GK.Arrival == GK.ARRIVAL.Gust, "(f) the second Kit is at Gust")
-local gustHall = req(m.FindFirstChild(gustKit.Build, "GroundHall")).build(new("Folder"))
-local found = {}
-for _, d in m.GetDescendants(gustHall) do
-	if d.ClassName == "SpawnLocation" then
-		table.insert(found, d)
-	end
-end
+-- Kit as it is: the hall holds the one spawn, at plate (68, 138) through the frame
+local found = spawnsIn(hall)
 check(#found == 1, "(f) under Gust the hall holds the one spawn")
 local gtop = found[1].CFrame * Vector3.new(0, found[1].Size.Y / 2, 0)
-local gx, gy, gz = BuildingFrame.toPlate(GK.GroundHall, gtop)
+local gx, gy, gz = BuildingFrame.toPlate(F, gtop)
 check(near(gx, Plan.LOBBY_SPAWN[1]) and near(gy, Plan.LOBBY_SPAWN[2]) and near(gz, 0), "(f) at plate (68, 138)")
 
 print("ALL PASS (" .. passed .. " checks)")
