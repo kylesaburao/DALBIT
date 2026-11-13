@@ -1255,4 +1255,7 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
           the headphones should never take more than half: "Headphones at most half"). So MixConfig.Audio.PhonesShare
           is 0.5: at the knob's top the DJ hears half cue, half hall copy. PHONES does not follow the zone fader: with
           turn A's ECLIPSE level, ECLIPSE's cue-to-room balance is within about 1 dB of the hall's (the emitter sum
-          cancels the cut). The duck lands after turn A.
+          cancels the cut). The duck landed at 18d206d86; g2's MOONLIGHT Play (2026-11-13) measured it at -6.02 dB, cue
+          plus ducked hall adding back to the hall level. With HEADPHONE off, the same track doubled in phase on both
+          decks peaks +1.3 dBFS at the ear (ambience included; two tracks about -2). Asked to trim the hall DJ 3 dB or
+          leave it, the user: "Leave it" (the hall stays as is, per "Lower ECLIPSE only").
