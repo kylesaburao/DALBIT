@@ -94,7 +94,7 @@
 --                                    -- near
 --   NpcWalk.stepOff(npc, seat, point) -- off seat to point, the approach it walked up from (its first approach when
 --                                    -- nil): walked for StandTime, else set onto it
---   NpcWalk.slide(npc, from, to, path), NpcWalk.benchWait(seats, regroupWait, slideTime) -- a sitter's slide along a
+--   NpcWalk.slide(npc, from, to, path), NpcWalk.queueWait(regroupWait, slideTime, passes) -- a sitter's slide along a
 --                                    -- bench and the wait for its way to clear (NpcSlide's, its header)
 --
 -- Walking uses PathfindingService (AgentRadius, AgentHeight and WaypointSpacing, no jumping). The walker heads for the
@@ -241,7 +241,7 @@ NpcWalk.wayOut = NpcApproach.wayOut
 NpcWalk.roomNear = NpcApproach.roomNear
 NpcWalk.party = NpcParty.party
 NpcWalk.slide = NpcSlide.slide
-NpcWalk.benchWait = NpcSlide.benchWait
+NpcWalk.queueWait = NpcSlide.queueWait
 
 local function flat(p)
 	return Vector3.new(p.X, 0, p.Z)

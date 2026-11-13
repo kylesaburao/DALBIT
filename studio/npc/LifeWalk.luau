@@ -36,8 +36,10 @@
 --                                -- when not walked
 --   LifeWalk.doorVenues(from, to) -- the venues whose swing doors a walk from `from` to `to` passes (nil within one)
 -- Kit values: Kit.Npc (DoorSettle, StandStep, NarrowVenues, AgentRadius, SpotReach, SitReach, TargetTries, RegroupWait,
--- SlideTime, Tick, WalkSpeed, BlockedTime, StuckTime). A wait for a bench's way to clear lasts RegroupWait past the
--- longest slide the bench holds (NpcSlide.benchWait), so a partymate behind a slide does not give up while it slides.
+-- SlideTime, Tick, WalkSpeed, BlockedTime, StuckTime). A wait for a bench's way lasts RegroupWait past every partymate
+-- slide queued ahead (NpcSlide.queueWait: taking a seat, the slides in through it, NpcSlide.through, counted again each
+-- tick as partymates reach theirs; leaving, the slides out of the seats on its way, NpcSlide.within), so no sitter, the
+-- open end's own included, gives up while its partymates slide.
 -- Mirror of studio/npc/LifeWalk.luau in the project folder.
 local DalbitNpcs = script.Parent
 local D = require(DalbitNpcs.LifeDeps) :: any
@@ -314,9 +316,15 @@ local function benchOf(r: Walker, seat: any, fresh: boolean, leaving: boolean?):
 	return BenchMemo.get(r.benchMemo, seat, find)
 end
 
--- how long a sitter waits for bench's way to clear (the header's bench wait); RegroupWait off a bench
-local function benchWait(bench: any): number
-	return if bench ~= nil then NpcSlide.benchWait(bench.seats, C.RegroupWait, C.SlideTime) else C.RegroupWait
+-- the bench paths of r's partymates' sittings (their slides in and out; the header's bench wait)
+local function slidesOf(r: Walker): { { any } }
+	local out = {}
+	for _, m in (r.party and r.party.members or {}) do
+		if m ~= r and m.bench ~= nil then
+			table.insert(out, m.bench.path)
+		end
+	end
+	return out
 end
 
 -- off its seat (a club seat's claim, the guest's own, given up), stepping back to where it walked up from, as
@@ -326,10 +334,12 @@ local function standUp(r: Walker)
 	overlay(npc, nil)
 	local seat = npc.humanoid.SeatPart
 	-- a bench seat is left the way it was taken: along the bench to the seat it is taken from, once no one sits in the
-	-- way (benchWait at most, else straight off it); the sitting's lookup (benchOf), taken as it stands from it
+	-- way (the header's bench wait at most, else straight off it); the sitting's lookup (benchOf), taken as it stands
+	-- from it
 	local bench = if seat ~= nil then benchOf(r, seat, false, true) else nil
 	if bench then
-		local stop = os.clock() + benchWait(bench)
+		local stop = os.clock()
+			+ NpcSlide.queueWait(C.RegroupWait, C.SlideTime, NpcSlide.within(bench.path, slidesOf(r)))
 		while not SeatGroups.clear(bench, npc.humanoid) and os.clock() < stop do
 			task.wait(C.Tick)
 		end
@@ -374,8 +384,8 @@ end
 -- walk to one of seat's approaches (TargetTries of them) and sit from there; force: set onto the first approach (onto
 -- the seat itself when it has none) when no walk got there; true when seated. A bench seat (SeatGroups.bench) is
 -- taken from its bench's seat with a near approach and slid into (NpcWalk.slide). Before sitting it waits its turn
--- (benchWait at most): a seat on a partymate's way further in waits for that one to slide past, and a slide waits
--- for no one to sit on its way; a forced guest whose way is still taken is sat straight in.
+-- (the header's bench wait at most): a seat on a partymate's way further in waits for that one to slide past, and a
+-- slide waits for no one to sit on its way; a forced guest whose way is still taken is sat straight in.
 local function sitAt(r: Walker, seat: any, force: boolean?, to: string?, opts: any): boolean
 	local npc = r.npc
 	if not seat.Parent then
@@ -411,8 +421,11 @@ local function sitAt(r: Walker, seat: any, force: boolean?, to: string?, opts: a
 	local function blocked()
 		return seat.Occupant ~= nil or (bench ~= nil and not SeatGroups.clear(bench, nil)) or behind(r, seat)
 	end
-	local stop = os.clock() + benchWait(bench)
-	while blocked() and os.clock() < stop do
+	local start = os.clock()
+	local function waiting(): boolean
+		return os.clock() < start + NpcSlide.queueWait(C.RegroupWait, C.SlideTime, NpcSlide.through(seat, slidesOf(r)))
+	end
+	while blocked() and waiting() do
 		task.wait(C.Tick)
 	end
 	if seat.Occupant then

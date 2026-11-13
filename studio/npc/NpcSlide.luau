@@ -11,9 +11,15 @@
 --                                       -- player's stand-in from SeatPrompts)
 -- Pure, on plain numbers:
 --   NpcSlide.duration(passes, slideTime) -- seconds a slide past passes seats takes: slideTime each
---   NpcSlide.benchWait(seats, regroupWait, slideTime) -- the longest a sitter waits for a bench's way to clear: regroupWait
---                                       -- plus the longest slide a bench of seats can hold (from one end to the other),
---                                       -- so a partymate behind a slide does not time out while it slides
+--   NpcSlide.queueWait(regroupWait, slideTime, passes) -- the longest a sitter waits for its bench's way: regroupWait
+--                                       -- (its partymates getting there) plus every slide queued ahead of it (passes:
+--                                       -- the seats each one passes, NpcSlide.through or NpcSlide.within)
+--   NpcSlide.through(seat, slides)      -- taking a seat: the passes of the partymates' slides in (slides: their bench
+--                                       -- paths, each from its open end to its seat) that pass seat on their way further
+--                                       -- in, so go first (the seat's own sitter's, at the open end, too)
+--   NpcSlide.within(path, slides)       -- leaving along path (from its open end to its seat): the passes of the
+--                                       -- partymates' slides out whose seats lie on path nearer its open end, so go
+--                                       -- first
 --
 -- The slide eases its seat weld's seat side along the seats' frames in turn (each relative to from: a straight bench's a
 -- shift, a curved or joined one's a turn too) at an even pace by distance over duration(#path - 1), so it stays seated
@@ -33,8 +39,33 @@ function NpcSlide.duration(passes: number, slideTime: number): number
 	return slideTime * passes
 end
 
-function NpcSlide.benchWait(seats: number, regroupWait: number, slideTime: number): number
-	return regroupWait + NpcSlide.duration(math.max(seats - 1, 0), slideTime)
+function NpcSlide.queueWait(regroupWait: number, slideTime: number, passes: { number }): number
+	local total = 0
+	for _, n in passes do
+		total += n
+	end
+	return regroupWait + NpcSlide.duration(total, slideTime)
+end
+
+function NpcSlide.through<T>(seat: T, slides: { { T } }): { number }
+	local out = {}
+	for _, path in slides do
+		if path[#path] ~= seat and table.find(path, seat) ~= nil then
+			table.insert(out, #path - 1)
+		end
+	end
+	return out
+end
+
+function NpcSlide.within<T>(path: { T }, slides: { { T } }): { number }
+	local out = {}
+	for _, other in slides do
+		local seat = other[#other]
+		if seat ~= path[#path] and table.find(path, seat) ~= nil then
+			table.insert(out, #other - 1)
+		end
+	end
+	return out
 end
 
 -- the seats from from to to (path either way, or the two alone)
