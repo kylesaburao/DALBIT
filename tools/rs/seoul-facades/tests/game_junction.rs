@@ -3,7 +3,8 @@
 //! sample) with the switch off and on: off, the warm junction prism is lowered hollow; on, it is replaced by
 //! `JunctionGlazing` and writes no row, every other piece keeps its rows, and only J's mullions move, no longer set
 //! back from the warm panels. The package makes no row off, none on (no class makes a part yet), and with the switch on
-//! needs the building's plate. The clear finish (`game::junction::finish`) gives no look until the user chooses it:
+//! needs the building's plate. The show is safe: with the switch on no row of a show run's element changes (GUST's
+//! junction roof lip, html 841, and its chamfer lines, html 777) and the package writes none there. The clear finish (`game::junction::finish`) gives no look until the user chooses it:
 //! only a test's fixture with the switch on, and never a see-through material.
 //!
 //! Run: `cargo test -p seoul-facades --test game_junction` (from `tools/rs`).
@@ -29,7 +30,7 @@ use seoul_facades::game::junction::finish::{
 };
 use seoul_facades::game::junction::{JunctionInputs, NO_PLATE, Switch, junction};
 use seoul_facades::game::planting::finish::STEEL;
-use seoul_facades::game::show::{ShowKit, ShowRole, chamfer_sample, show_sampled};
+use seoul_facades::game::show::{ShowKit, ShowOut, ShowRole, chamfer_sample, show_sampled};
 use seoul_facades::keep::plate::PlateValues;
 use seoul_facades::lower::finish::finish;
 use seoul_facades::lower::{Coplanar, Family, GameObject, Lowered, MapOutcome, PartRow, lower_switched};
@@ -40,6 +41,7 @@ use seoul_towerkit::values::face_kit;
 /// GUST built once, with its show and element map as the run makes them.
 struct Gust {
     b: Built,
+    show: ShowOut,
     map: ElementMap,
     coplanar: Coplanar,
 }
@@ -57,7 +59,7 @@ fn gust() -> &'static Gust {
         let mut map = ElementMap::of(b.place.tower, &b.t, &b.t.prims).unwrap();
         map.assign_runs(&show).unwrap();
         let coplanar = Coplanar::read(&kit).unwrap().0;
-        Gust { b, map, coplanar }
+        Gust { b, show, map, coplanar }
     })
 }
 
@@ -168,6 +170,60 @@ fn the_package_makes_no_row_yet() {
         junction(&inputs(Switch::On, None)).unwrap_err(),
         FacadeError::Junction(NO_PLATE)
     );
+}
+
+/// GUST's junction roof lip (`game::show::play`'s `JUNCTION_LIP`): `T.ring('line', ...)` at html 841.
+const JUNCTION_LIP: u32 = 841;
+
+/// Show safety: with the switch on, every show run's element (the junction roof lip's among them, and the chamfer
+/// lines') holds the same rows as with it off, and the package writes nothing there.
+#[test]
+fn on_no_show_row_changes() {
+    let g = gust();
+    let (off, on) = (lowered(Switch::Off), lowered(Switch::On));
+    for role in ShowRole::ALL {
+        assert!(g.show.runs.iter().any(|r| r.role == *role), "GUST has {role:?} runs");
+    }
+    let lip = g
+        .show
+        .runs
+        .iter()
+        .find(|r| {
+            r.parts
+                .iter()
+                .any(|p| p.tag.helper == Helper::Inline && p.tag.site == JUNCTION_LIP)
+        })
+        .expect("a run plays the junction roof lip");
+    assert!(!off.rows[&lip.element].is_empty(), "{}: the lip's rows", lip.id);
+    for run in &g.show.runs {
+        assert_eq!(
+            off.rows.get(&run.element),
+            on.rows.get(&run.element),
+            "{}: its rows",
+            run.id
+        );
+    }
+    let kit = Kit::load(&repo()).unwrap();
+    let plate = PlateValues::read(&kit).unwrap().0.keep_out();
+    let fixed: Vec<_> = on.rows.values().flatten().collect();
+    let element_of = |tag: &PieceTag| g.map.element_of(tag);
+    let glazed = junction(&JunctionInputs {
+        switch: Switch::On,
+        t: &g.b.t,
+        place: &g.b.place,
+        element_of: &element_of,
+        fixed: &fixed,
+        plate: Some(&plate),
+        coplanar: g.coplanar,
+    })
+    .unwrap();
+    for run in &g.show.runs {
+        assert!(
+            !glazed.rows.contains_key(&run.element),
+            "{}: the package writes no row",
+            run.id
+        );
+    }
 }
 
 /// A Kit table's finishes (`K:<table>.<entry>` is `Kit[table].Finish[entry]`).
