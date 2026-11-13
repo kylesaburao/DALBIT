@@ -61,7 +61,7 @@
 //! | tree | NL NS | `Fitout.luau` `tree` | 16 |
 //! | bamboo planter | GL NL NS SL SS | `Circulation.luau` `bamboo` | 32 |
 //! | seokdeung ([`seokdeung`], built; stone lantern) | GL NL NS SS | `Hall.luau` `seokdeung` | 11 |
-//! | hanji lantern (standing and hanging) | GL SL SS | `Hall.luau` `lantern` | 21 |
+//! | hanji lantern ([`hanji_lantern`], built; standing and hanging) | GL SL SS | `Hall.luau` `lantern` | 21 |
 //! | table lamp ([`table_lamp`], built; table lantern) | GL NL SL SS | `Fitout.luau` `lamp`, `detailedLamp` | 6 |
 //! | floor lamp | GL NL SL | `Fitout.luau` `floorLamp` | 6 |
 //! | pendant | GL NL NS | the stair's pendant (`Circulation.luau`) | 11 |
@@ -103,12 +103,14 @@ use crate::lower::solid::{Solid, cuboid};
 use crate::names::ElementId;
 use crate::study::PieceTag;
 
+mod hanji_lantern;
 mod lights;
 mod lounge_chair;
 mod seokdeung;
 mod sofa;
 mod table_lamp;
 
+pub use hanji_lantern::{HanjiHang, HanjiLanternFinish, HanjiLanternValues, hanji_lantern};
 pub use lights::KitLight;
 pub use lounge_chair::{LoungeFinish, LoungeValues};
 pub use seokdeung::{SeokdeungFinish, SeokdeungValues, seokdeung};
@@ -203,6 +205,8 @@ pub struct PieceValues {
     pub seokdeung: SeokdeungValues,
     /// The table lamp's values.
     pub table_lamp: TableLampValues,
+    /// The hanji lantern's values.
+    pub hanji_lantern: HanjiLanternValues,
 }
 
 /// The lobby bench's values (`Kit.LiftHall`), studs.
@@ -246,6 +250,7 @@ impl PieceValues {
         let (lounge, print) = LoungeValues::read(kit, print)?;
         let (seokdeung, print) = SeokdeungValues::read(kit, print)?;
         let (table_lamp, print) = TableLampValues::read(kit, print)?;
+        let (hanji_lantern, print) = HanjiLanternValues::read(kit, print)?;
         let values = Self {
             seat_z: kit.number(&SEAT_Z)?,
             seat_pitch: kit.number(&SEAT_PITCH)?,
@@ -266,6 +271,7 @@ impl PieceValues {
             lounge,
             seokdeung,
             table_lamp,
+            hanji_lantern,
         };
         Ok((values, print.finish()))
     }
