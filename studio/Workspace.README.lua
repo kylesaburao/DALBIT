@@ -6695,7 +6695,8 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               of DRAG TO TURN; LB and RB step through the tabs, B steps
               back or closes, Y toggles the preview's views. Under an edge line the tab's body scrolls when the
               screen cuts it short, its scroll bar (RingWidth, Rest) drawn
-              only then, in a RingWidth strip just outside its content and
+              only then, at the outer end of a strip past its content as
+              wide as a focus ring's reach (ButtonFocusGap and RingWidth),
               inside the panel's edge, as SHOP's scroller bar stands
               (MoonLayout.bodyEdge). A section title partly past the top or bottom
               edge of any scroller holding it (the body, SHOP's and

@@ -276,7 +276,8 @@ end
 local function trackTexts(V: any, D: any, tabs: { string }): { number }
 	local texts: { number } = {}
 	for i, name in tabs do
-		texts[i] = HudFontMetrics.width(HudText.upper(V[TAB_PREFIX .. name]), D.LabelTextSize)
+		-- whole px, as the engine's TextBounds: each tab's word box holds its text, and the drawn track is this model
+		texts[i] = math.ceil(HudFontMetrics.width(HudText.upper(V[TAB_PREFIX .. name]), D.LabelTextSize))
 	end
 	return texts
 end
@@ -556,7 +557,7 @@ function MoonPanel.new(
 		end
 		-- the body's frame stops short of the panel's right and pads its content the rest, its bar in that strip
 		-- (MoonLayout.bodyEdge)
-		local short, strip = MoonLayout.bodyEdge(pad, look.ringWidth)
+		local short, strip = MoonLayout.bodyEdge(pad, D.ButtonFocusGap + D.RingWidth)
 		bodyShort = short
 		local inner = body:FindFirstChildOfClass(CLASS.UIPadding) :: UIPadding?
 		if inner ~= nil then

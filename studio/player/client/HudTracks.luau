@@ -445,7 +445,8 @@ local function optionButton(
 		inset.Parent = button
 		text.AutomaticSize = Enum.AutomaticSize.None
 		text.Position = UDim2.fromScale(0, 0.5)
-		text.Size = UDim2.new(0, math.max(width, height - 2 * padX), 1, 0)
+		-- its word box in whole px (the engine's TextBounds are): a caller's model in whole px is drawn exactly
+		text.Size = UDim2.new(0, math.ceil(math.max(width, height - 2 * padX)), 1, 0)
 		text.TextXAlignment = Enum.TextXAlignment.Center
 	else
 		button.Size = UDim2.fromOffset(0, height)
