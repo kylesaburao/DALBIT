@@ -376,9 +376,8 @@ and a cylinder in `Room.PartSpec`; it is not drawn.
 - `kjoint` stands on gust-hall's paving top and 0.02 over its edge at the plate. gust-hall's designer confirmed
   the level (2,001.1 wherever the paving meets our kerb) and found one mismatch: its 16 floor courses that land on
   our kerb (7 east, 7 south, 2 north-east; 3 wide, 2,001.1 to 2,001.2) butt the kerb's face exactly, so a joint on a
-  line a course covers would sit 0.02 inside the course's end. **Asked, not yet agreed:** gust-hall stops those 16
-  ends 0.02 short, the set its `kerbfill` keeps at J's kerb. Its designer has put this to its director; it is not in
-  gust-hall's committed table (gust-hall-66-design 117cd1a73).
+  line a course covers would sit 0.02 inside the course's end. **Agreed in gust-hall's table** (gust-hall-66-design a5971150b, not yet landed): those 16
+  ends stop 0.02 short of the kerb's face, read from `Kit.Detail.COPLANAR_SET`, the key `kjoint` stands proud by.
 - `cheekjoint` stands 0.02 past x 144.6 and y 0, from z -8.6 up: above its paving, touching nothing of the hall.
 - `bandplate` stands 0.02 past the plate at z 16.6 to 19.2 on all four faces. The bridges' frames butt the band only
   between x 186.7 and 199.5, where the upper plates are left out; the gallery's guard on y 242 is 2.0 clear.
