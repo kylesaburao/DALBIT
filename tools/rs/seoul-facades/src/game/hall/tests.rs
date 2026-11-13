@@ -1,0 +1,516 @@
+//! The hall package's offline tests: the table loads and its own counts hold; every class of v3 is built, row for row;
+//! the built rows are the table's rows, clear their keep-outs, are parts the limits allow and are placed
+//! by their layers; every finish built is Kit's and looks as the table draws it; every light has one host and a Kit
+//! kind; the Seats are their hosts' share, face as the table says and are refused without a facing; each built
+//! planting kind makes the parts its row counts; and every key has its own element.
+//!
+//! Run: `cargo test -p seoul-facades hall` (from `tools/rs`).
+
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
+use geom::Vec3;
+use kit::{Key, Kit, Value};
+use seoul_core::facts::tower_key::TowerKey;
+
+use super::keep::{IN_KEEP_OUT, Reader, clear};
+use super::keys::{ClassId, HallKey, KeepId, LightKind, PlantKind};
+use super::lights::{Host, host};
+use super::planting::placement;
+use super::seats::{NO_FACING, seats};
+use super::status::{Package, PlantStatus, Status, plant_status, status};
+use super::table::{DATA_FILE, HallTable, parse, table};
+use super::classes::RANKING;
+use super::{Source, element_of_key, parts_and_lights, plant_parts, seat_parts, seats_of, table_parts};
+use crate::FacadeError;
+use crate::game::layers::{self, DetailLayer};
+use crate::game::park::solids::Local;
+use crate::lower::{Coplanar, PartRow, Placed, Placement};
+use crate::names::{Builder, Helper, StudyTower};
+use crate::study::PieceTag;
+use crate::study::gust::sites::junction as sites;
+use crate::study::site::SiteData;
+
+/// Kit's light table, a kind's class field and a Seat's thickness.
+const LIGHT: &str = "Light";
+const CLASS: &str = "class";
+const SEAT_T: [&str; 2] = ["Detail", "SEAT_T"];
+/// A swatch's material and colour items.
+const MATERIAL_ITEM: i64 = 1;
+const COLOUR_ITEM: i64 = 2;
+
+fn repo() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+fn kit() -> Kit {
+    Kit::load(&repo()).unwrap()
+}
+
+fn tol() -> f64 {
+    Coplanar::read(&kit()).unwrap().0.tol
+}
+
+fn gust_place() -> Placement {
+    let site = &SiteData::load().unwrap().sites[StudyTower::Gust.as_str()];
+    Placement {
+        tower: TowerKey::Gust,
+        centre: site.c,
+        yaw_deg: site.yaw,
+    }
+}
+
+fn tag() -> PieceTag {
+    PieceTag {
+        builder: Builder::Gust,
+        helper: Helper::Inline,
+        site: sites::JUNCTION,
+        call: 0,
+    }
+}
+
+fn t() -> &'static HallTable {
+    table().unwrap()
+}
+
+/// The table's text with `from` replaced by `to` once (`from` empty: as it is).
+fn edited(from: &str, to: &str) -> String {
+    let text = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(DATA_FILE)).unwrap();
+    assert!(from.is_empty() || text.contains(from), "{from}");
+    text.replacen(from, to, 1)
+}
+
+/// Catches a data file that drifts from the artifact: its pieces, placements, Seats and lights number the page's own
+/// totals, and every key's rows by class are the page's `perKey`.
+#[test]
+fn the_table_loads_and_its_counts_hold() {
+    let t = t();
+    assert_eq!(t.pieces.len(), t.totals.pieces);
+    assert_eq!(t.plants.len(), t.totals.plants);
+    assert_eq!(t.seats.len(), t.totals.seats);
+    assert_eq!(t.lights.len(), t.totals.lights);
+    for c in &t.classes {
+        assert_eq!(t.pieces.iter().filter(|p| p.class == c.id).count(), c.count, "{}", c.id);
+    }
+}
+
+/// Catches a loader that takes a miscounted class: a class whose `count` is not its rows' is refused.
+#[test]
+fn a_miscounted_class_is_refused() {
+    let first = &t().classes[0];
+    let from = format!("\"count\":{},\"fin\":\"{}\"", first.count, first.entry);
+    let to = format!("\"count\":{},\"fin\":\"{}\"", first.count + 1, first.entry);
+    assert!(matches!(parse(&edited(&from, &to)), Err(FacadeError::Data { .. })));
+}
+
+/// Catches a class left off or built by the wrong package: every class of the accepted v3 is built, the corridor's
+/// deck classes by the tower in its element and by the corridor elsewhere, so the built rows by class are the table's
+/// counts.
+#[test]
+fn every_class_is_built() {
+    use ClassId as C;
+    let t = t();
+    let deck = [C::Deck, C::Board, C::Rod, C::Guard, C::Rail];
+    for p in &t.pieces {
+        let Status::Built(package) = status(p.class, p.key) else {
+            panic!("{} in {} waits", p.class, p.key);
+        };
+        if deck.contains(&p.class) {
+            let tower = p.key.group() == Some(super::keys::Group::Tower);
+            assert_eq!(package == Package::Tower, tower, "{} in {}", p.class, p.key);
+        }
+    }
+    let parts = table_parts(t, &gust_place(), TowerKey::Gust, tol()).unwrap();
+    for c in &t.classes {
+        let built = parts
+            .iter()
+            .filter(|p| matches!(p.source, Source::Piece(r) if t.pieces[r].class == c.id))
+            .count();
+        assert_eq!(built, c.count, "{}", c.id);
+    }
+}
+
+/// Catches a built row the package drops, adds or moves to another element: the built parts are the built rows, each
+/// in its key's element, and every one clears the keep-outs it reads (an error otherwise).
+#[test]
+fn the_built_rows_are_the_tables_rows() {
+    let t = t();
+    let parts = table_parts(t, &gust_place(), TowerKey::Gust, tol()).unwrap();
+    let built: Vec<usize> = (0..t.pieces.len())
+        .filter(|r| matches!(status(t.pieces[*r].class, t.pieces[*r].key), Status::Built(_)))
+        .collect();
+    let made: Vec<usize> = parts
+        .iter()
+        .map(|p| match p.source {
+            Source::Piece(r) => r,
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(made, built);
+    for p in &parts {
+        let Source::Piece(r) = p.source else { continue };
+        assert_eq!(p.element, element_of_key(TowerKey::Gust, t.pieces[r].key).unwrap());
+    }
+}
+
+/// Catches a keep-out assertion that never fires: a part standing in the plate is refused, one touching it is not.
+#[test]
+fn a_part_in_a_keep_out_is_refused() {
+    let t = t();
+    let plate = t.keep.iter().find(|k| k.id == KeepId::Plate).unwrap();
+    let mid = Vec3::new(
+        (plate.lo[0] + plate.hi[0]) / 2.0,
+        (plate.lo[1] + plate.hi[1]) / 2.0,
+        (plate.lo[2] + plate.hi[2]) / 2.0,
+    );
+    let inside = Local::turned(mid, 0.0, [1.0, 1.0, 1.0]);
+    let refused = clear(&inside, Reader::Class(Package::Ground), &t.keep, tol());
+    assert!(matches!(refused, Err(FacadeError::Junction(IN_KEEP_OUT))));
+    let touching = Local::turned(Vec3::new(plate.lo[0] - 0.5, mid.y, mid.z), 0.0, [1.0, 1.0, 1.0]);
+    let below = Local::turned(Vec3::new(mid.x, plate.lo[1] - 0.5, mid.z), 0.0, [1.0, 1.0, 1.0]);
+    assert!(clear(&touching, Reader::Class(Package::Tower), &[*plate], tol()).is_ok());
+    assert!(clear(&below, Reader::Class(Package::Tower), &[*plate], tol()).is_ok());
+}
+
+/// Catches a finish the build reads that Kit lacks or draws otherwise: every built class's, every built planting
+/// kind's and the Seats' finish is a `Kit.SeoulTowers.Finish` swatch of the table's material and colour.
+#[test]
+fn every_built_finish_is_kits_and_looks_as_drawn() {
+    let t = t();
+    let kit = kit();
+    let mut entries: BTreeSet<String> = t
+        .pieces
+        .iter()
+        .filter(|p| matches!(status(p.class, p.key), Status::Built(_)))
+        .map(|p| t.class(p.class).unwrap().entry.clone())
+        .collect();
+    for k in PlantKind::ALL.iter().filter(|k| matches!(plant_status(**k), PlantStatus::Built(_))) {
+        entries.extend(t.plant_kind(*k).unwrap().finishes().into_iter().map(str::to_owned));
+    }
+    for entry in &entries {
+        let finish = crate::lower::finish::entry_finish(entry);
+        let Ok(Value::Table(swatch)) = kit.value(&finish.path()) else {
+            panic!("{entry} is no Kit swatch");
+        };
+        let drawn = &t.fin[entry];
+        let Some(Value::Enum(material)) = swatch.get(&Key::Index(MATERIAL_ITEM)) else {
+            panic!("{entry}'s material");
+        };
+        let Some(Value::Color3(colour)) = swatch.get(&Key::Index(COLOUR_ITEM)) else {
+            panic!("{entry}'s colour");
+        };
+        assert_eq!(material.name, drawn.material, "{entry}");
+        assert_eq!(colour.to_rgb8(), Some(drawn.colour), "{entry}");
+    }
+}
+
+/// Catches a light hung on nothing or on two pieces, and a kind Kit lacks: every light has one host in its element,
+/// every one is made, and every kind is a Kit.Light entry.
+#[test]
+fn every_light_has_one_host_and_a_kit_kind() {
+    let t = t();
+    let kit = kit();
+    for kind in LightKind::ALL {
+        // A kind's class is static where its colour may not be (`Kit.Light.LiftCar.Color` is Kit.Display's).
+        let found = kit.str(&[LIGHT, kind.as_str(), CLASS]);
+        assert!(found.is_ok(), "Kit.Light.{kind}: {found:?}");
+    }
+    let tol = tol();
+    for l in &t.lights {
+        let Host::Built(row) = host(t, l, tol).unwrap() else {
+            panic!("{} in {} waits", l.kind, l.key);
+        };
+        assert_eq!(t.pieces[row].key, l.key);
+    }
+    let (_, lights) = parts_and_lights(t, &gust_place(), TowerKey::Gust, tag(), seat_t(), tol).unwrap();
+    assert_eq!(lights.values().map(Vec::len).sum::<usize>(), t.lights.len());
+}
+
+fn seat_t() -> f64 {
+    kit().number(&SEAT_T).unwrap()
+}
+
+/// Catches a Seat sized or turned otherwise than its row and host say: each is its host's share, `SEAT_T` thick, its
+/// top the row's place and its look the row's facing.
+#[test]
+fn seats_are_their_hosts_share_and_face_as_the_table_says() {
+    let t = t();
+    let tol = tol();
+    let seat_t = seat_t();
+    let made = seats(t, seat_t, tol).unwrap();
+    assert_eq!(made.len(), t.seats.len(), "every Seat's host is built");
+    for s in &made {
+        let row = &t.seats[s.row];
+        let host = &t.pieces[s.host];
+        let on = made.iter().filter(|o| o.host == s.host).count() as f64;
+        let mut size = s.local.size;
+        size[..2].sort_by(f64::total_cmp);
+        let mut want = [host.size[0] / on, host.size[2]];
+        want.sort_by(f64::total_cmp);
+        assert!((size[0] - want[0]).abs() <= tol && (size[1] - want[1]).abs() <= tol, "{size:?}");
+        assert!((size[2] - seat_t).abs() <= tol);
+        assert!((s.local.centre.y + seat_t / 2.0 - row.at[1]).abs() <= tol);
+        let f = row.facing.unwrap().to_radians();
+        assert!((s.local.axes[1] - Vec3::new(f.cos(), 0.0, f.sin())).length() <= tol, "the look");
+    }
+    let parts = seat_parts(t, &gust_place(), TowerKey::Gust, seat_t, tol).unwrap();
+    assert!(parts.iter().all(|p| p.flags.seat && p.layer == DetailLayer::HallSeat));
+}
+
+/// Catches a guessed facing: a Seat row with no facing is an error.
+#[test]
+fn a_seat_without_a_facing_is_refused() {
+    let text = edited("", "");
+    let start = text.find(",\"facing\":").unwrap();
+    let end = start + 1 + text[start + 1..].find([',', '}']).unwrap();
+    let cut = format!("{}{}", &text[..start], &text[end..]);
+    let refused = parse(&cut).unwrap();
+    assert!(refused.seats.iter().any(|s| s.facing.is_none()));
+    assert!(matches!(
+        seats(&refused, seat_t(), tol()),
+        Err(FacadeError::Junction(NO_FACING))
+    ));
+}
+
+/// Catches a planting kind built with another part count than its row's: each built kind's placement makes its
+/// `plantKinds[kind].parts`, exactly, and a kind that waits makes none.
+#[test]
+fn each_built_plant_kind_makes_its_rows_parts() {
+    let t = t();
+    let tol = tol();
+    let mut differ = Vec::new();
+    for (row, p) in t.plants.iter().enumerate() {
+        let parts = placement(t, row, p, tag(), tol).unwrap();
+        let want = match plant_status(p.kind) {
+            PlantStatus::Built(_) => t.plant_kind(p.kind).unwrap().parts,
+            PlantStatus::NotYet => 0,
+        };
+        if parts.len() != want {
+            differ.push((row, parts.len()));
+        }
+    }
+    assert_eq!(differ, [], "the placements whose parts differ from their row's");
+    plant_parts(t, &gust_place(), TowerKey::Gust, tag(), tol).unwrap();
+}
+
+/// Catches a part the limits refuse or two parts the layers can't part: every part the package makes is a part, and
+/// the layers place them all against one another on the slab with no clash.
+#[test]
+fn every_part_is_a_part_and_the_layers_place_them() {
+    let t = t();
+    let kit = kit();
+    let (coplanar, _) = Coplanar::read(&kit).unwrap();
+    let place = gust_place();
+    let (parts, _) = parts_and_lights(t, &place, TowerKey::Gust, tag(), seat_t(), coplanar.tol).unwrap();
+    // Each part its own call, so an error's tag names the part.
+    let mut placed: Vec<Placed> = parts
+        .iter()
+        .enumerate()
+        .map(|(call, p)| Placed {
+            element: p.element,
+            solid: p.solid,
+            finish: p.finish.clone(),
+            tag: PieceTag {
+                call: u32::try_from(call).unwrap(),
+                ..tag()
+            },
+        })
+        .collect();
+    let layers: Vec<DetailLayer> = parts.iter().map(|p| p.layer).collect();
+    let seats = seats_of(t, &place).unwrap();
+    let laid = layers::place_ranked(&mut placed, &layers, &[], coplanar, &seats, &RANKING, coplanar.set);
+    match &laid {
+        Err(crate::lower::LowerError::Thin { tag, size }) => {
+            let part = &parts[tag.call as usize];
+            panic!("{:?} ({:?}, {:?}) left {size}", part.source, part.layer, part.solid.size);
+        }
+        Err(crate::lower::LowerError::Unmapped { tag, why }) => {
+            let part = &parts[tag.call as usize];
+            panic!("{:?} ({:?}, {:?}, {:?}): {why}", part.source, part.layer, part.finish, part.local);
+        }
+        _ => {}
+    }
+    laid.unwrap();
+    for (p, part) in placed.iter().zip(&parts) {
+        let row = PartRow::of_min(&p.solid, &p.finish, p.tag, coplanar.set);
+        assert!(row.is_ok(), "{:?} ({:?}): {:?} placed {:?}", part.source, part.layer, part.solid.size, p.solid.size);
+    }
+}
+
+/// Catches two keys sharing an element, or a hall element landing on a facade one: every key of the table has its own
+/// element, and only a facade key maps to the junction's.
+#[test]
+fn every_key_has_its_own_element() {
+    let keys: BTreeSet<HallKey> = t().pieces.iter().map(|p| p.key).collect();
+    let ids: BTreeSet<_> = keys.iter().map(|k| element_of_key(TowerKey::Gust, *k).unwrap()).collect();
+    assert_eq!(ids.len(), keys.len());
+    for k in &keys {
+        assert_eq!(HallKey::parse(&k.to_string()).unwrap(), *k, "{k} reads back");
+    }
+}
+
+/// A level box in plan space (up is plan z) from `lo` to `hi`, of `finish`.
+fn plan_box(lo: [f64; 3], hi: [f64; 3], finish: &str) -> Placed {
+    let centre = Vec3::new((lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0, (lo[2] + hi[2]) / 2.0);
+    Placed {
+        element: element_of_key(TowerKey::Gust, t().pieces[0].key).unwrap(),
+        solid: crate::lower::solid::Solid {
+            shape: seoul_core::rows::Shape::Box,
+            centre,
+            axes: [Vec3::X, Vec3::Y, Vec3::Z],
+            size: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]],
+        },
+        finish: crate::lower::finish::entry_finish(finish),
+        tag: tag(),
+    }
+}
+
+/// A plane in plan space at height `z`, facing down into it.
+fn floor_at(z: f64) -> layers::Seat {
+    layers::Seat {
+        normal: Vec3::new(0.0, 0.0, -1.0),
+        offset: -z,
+    }
+}
+
+/// Catches a hidden foot that steps or clashes: two parts of different finishes whose feet lie in one plane, on each
+/// of the hall's declared grounds (the slab's top and the floor's, the courses', the lawns' and the beds'), neither
+/// step nor fail; with no seat there, the later one's foot steps.
+#[test]
+fn a_foot_on_either_floor_neither_steps_nor_fails() {
+    let t = t();
+    let coplanar = Coplanar::read(&kit()).unwrap().0;
+    let place = gust_place();
+    let seats = seats_of(t, &place).unwrap();
+    for name in super::GROUND_TOPS {
+        let z = t.k(name).unwrap();
+        // The seat's plane, as the hall declares it, at this height.
+        assert!(seats.iter().any(|s| (s.offset - s.normal.dot(junction_point(&place, z))).abs() <= coplanar.tol));
+        let parts = || {
+            vec![
+                plan_box([0.0, 0.0, z], [4.0, 4.0, z + 1.0], "TowerPave"),
+                // Only its foot shares a plane with the first: its top and sides stand clear of the first's.
+                plan_box([2.0, 1.0, z], [6.0, 3.0, z + 0.5], "TowerLawn"),
+            ]
+        };
+        let order = [DetailLayer::HallFloor, DetailLayer::HallBed];
+        let mut seated = parts();
+        layers::place_ranked(&mut seated, &order, &[], coplanar, &[floor_at(z)], &order, coplanar.set).unwrap();
+        assert_eq!(seated, parts(), "{name}: nothing steps");
+        let mut bare = parts();
+        layers::place_ranked(&mut bare, &order, &[], coplanar, &[], &order, coplanar.set).unwrap();
+        assert_ne!(bare[1].solid, parts()[1].solid, "{name}: with no seat the later foot steps");
+    }
+}
+
+/// A point at height `y` of J's frame in plan space.
+fn junction_point(place: &Placement, y: f64) -> Vec3 {
+    crate::game::junction::frame::point(place, [0.0, y, 0.0])
+}
+
+/// Catches a step counted in the long default table: in a three-layer ranking, a face that shares a plane with a fixed
+/// row of another finish steps its layer's place in the ranking, 1 to 3 sets, not its place in `DetailLayer::ALL` (27
+/// and up for the hall's), and a layer the ranking lacks is an error.
+#[test]
+fn a_ranked_face_steps_its_place_in_the_ranking() {
+    let coplanar = Coplanar::read(&kit()).unwrap().0;
+    let ranking = [DetailLayer::HallFloor, DetailLayer::HallCourse, DetailLayer::HallBed];
+    let fixed = plan_box([0.0, 0.0, -1.0], [10.0, 10.0, 0.0], "TowerConcrete");
+    let fixed_row = PartRow::of(&fixed.solid, &fixed.finish, fixed.tag).unwrap();
+    for (k, layer) in ranking.iter().enumerate() {
+        let mut part = vec![plan_box([2.0, 2.0, -1.0], [4.0, 4.0, 0.0], "TowerLawn")];
+        layers::place_ranked(&mut part, &[*layer], &[&fixed_row], coplanar, &[], &ranking, coplanar.set).unwrap();
+        let top = part[0].solid.centre.z + part[0].solid.size[2] / 2.0;
+        let sets = (k + 1) as f64;
+        assert!((top + sets * coplanar.set).abs() <= coplanar.tol / 2.0, "{layer:?}: its top steps {sets} sets");
+    }
+    let mut part = vec![plan_box([2.0, 2.0, -1.0], [4.0, 4.0, 0.0], "TowerLawn")];
+    let unranked = layers::place_ranked(
+        &mut part,
+        &[DetailLayer::HallGlow],
+        &[&fixed_row],
+        coplanar,
+        &[],
+        &ranking,
+        coplanar.set,
+    );
+    assert!(matches!(
+        unranked,
+        Err(crate::lower::LowerError::Unmapped { why: layers::LAYER_UNRANKED, .. })
+    ));
+}
+
+/// `Kit.Detail.COPLANAR_SET`: the set-back of the course ends at MOONLIGHT's kerb. gust-room's `Kit.Room.Proud` is the
+/// same value from the same root; once gust-room-build's `Kit.Room` is on main this reads `Kit.Room.Proud` instead.
+const KERB_SET: [&str; 2] = ["Detail", "COPLANAR_SET"];
+
+/// Catches a course end that meets MOONLIGHT's kerb face, or stands off it by anything but one set: every course that
+/// ends within two sets of the plate ends exactly `Kit.Detail.COPLANAR_SET` from its face, and some do.
+#[test]
+fn the_course_ends_stand_one_set_off_the_kerb() {
+    let t = t();
+    let set = kit().number(&KERB_SET).unwrap();
+    let tol = tol();
+    let plate = t.keep.iter().find(|k| k.id == KeepId::Plate).unwrap();
+    let mut ends = 0;
+    for p in t.pieces.iter().filter(|p| p.class == ClassId::Course) {
+        let local = super::frame::piece_local(p);
+        let half = |k: usize| {
+            (0..3)
+                .map(|a| (local.axes[a].to_array()[k] * local.size[a]).abs() / 2.0)
+                .sum::<f64>()
+        };
+        let (lo, hi) = (
+            [0, 2].map(|k| p.centre[k] - half(k)),
+            [0, 2].map(|k| p.centre[k] + half(k)),
+        );
+        let (plo, phi) = ([plate.lo[0], plate.lo[2]], [plate.hi[0], plate.hi[2]]);
+        // The gap along each ground axis to the plate's faces, where the course lies across the other axis's span.
+        for (k, other) in [(0, 1), (1, 0)] {
+            if hi[other] <= plo[other] || lo[other] >= phi[other] {
+                continue;
+            }
+            for gap in [plo[k] - hi[k], lo[k] - phi[k]] {
+                if (0.0..2.0 * set).contains(&gap) {
+                    // Within the coplanar tolerance of one set back: off the kerb's plane, and no further.
+                    assert!((gap - set).abs() <= tol, "{} at {:?}: {gap}", p.key, p.centre);
+                    ends += 1;
+                }
+            }
+        }
+    }
+    assert!(ends > 0, "the courses that end at the kerb");
+}
+
+/// Catches a part limit that moves for the study or lets a hall part through it shouldn't: `PartRow::of` is `of_min` at
+/// the study's thinnest part, row for row, and still refuses the table's 0.1 rows; at the fit-out's minimum
+/// (`Kit.Detail.COPLANAR_SET`) a 0.1 course is a row and a course a tenth as thick is refused.
+#[test]
+fn the_part_limit_is_the_studys_but_for_the_fit_out() {
+    use crate::lower::limits::MIN_THICKNESS;
+    let set = Coplanar::read(&kit()).unwrap().0.set;
+    let place = gust_place();
+    let mut thin = 0;
+    for p in &t().pieces {
+        let s = super::frame::solid(&place, p);
+        let finish = crate::lower::finish::entry_finish(&t().class(p.class).unwrap().entry);
+        let study = PartRow::of(&s, &finish, tag());
+        assert_eq!(study, PartRow::of_min(&s, &finish, tag(), MIN_THICKNESS));
+        let under = s.size.iter().copied().fold(f64::INFINITY, f64::min) < MIN_THICKNESS;
+        assert_eq!(study.is_err(), under, "{} at {:?}", p.class, p.centre);
+        assert!(PartRow::of_min(&s, &finish, tag(), set).is_ok(), "{} at {:?}", p.class, p.centre);
+        thin += usize::from(under);
+    }
+    assert!(thin > 0, "some rows are under the study's thinnest part");
+    let course = t().pieces.iter().find(|p| p.class == ClassId::Course).unwrap();
+    let mut s = super::frame::solid(&place, course);
+    let finish = crate::lower::finish::entry_finish(&t().class(ClassId::Course).unwrap().entry);
+    let up = (0..3).min_by(|a, b| s.size[*a].total_cmp(&s.size[*b])).unwrap();
+    s.size[up] /= 10.0;
+    assert!(matches!(
+        PartRow::of_min(&s, &finish, tag(), set),
+        Err(crate::lower::LowerError::Thin { .. })
+    ));
+}

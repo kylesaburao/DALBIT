@@ -1,0 +1,324 @@
+//! J's interior hall and park (brief 66; gust-hall's design, `docs/detail-notes/66/hall-park.md`): the junction
+//! storey's whole inner volume between MOONLIGHT's plate and J's glass made one designed room, the park its floor. It
+//! stands with the junction's glazing behind the move's one switch (`game::junction::GLAZING`).
+//!
+//! **The spec** is the design artifact's table, piece for piece: [`table`] (`data/hall_pieces.json`, cut from the
+//! artifact by `src/bin/hall_table.rs`). Every class, placement, Seat and light is driven by the table's rows; a new
+//! design version replaces the data file and, where it adds classes, [`keys`] and [`status`].
+//!
+//! The shared surface:
+//!
+//! - [`table`]: the table parsed and checked ([`table::table`], [`table::HallTable`]);
+//! - [`keys`]: its names: [`keys::ClassId`], [`keys::PlantKind`], [`keys::LightKind`], [`keys::KeepId`] and the
+//!   element key [`keys::HallKey`] (`hall.<group>`, `hall.<group>.<sub>` or the facade's `junction.<group>.<face>`);
+//! - [`classes`]: the class map, [`classes::ClassInfo`]: each class's finish, `DetailLayer` (the `Hall*` layers) and
+//!   flags;
+//! - [`status`]: the one place a class or a planting kind is switched on; the rest are [`status::Status::NotYet`];
+//! - [`frame`]: J's frame to the plan, the facade table's (`game::junction::frame`);
+//! - [`keep`]: the keep-outs, reserved first, every built part asserted clear of the ones it reads;
+//! - [`lights`], [`seats`], [`planting`]: the lights on their host pieces, the Seats on theirs, the planting through
+//!   the crate's constructors.
+//!
+//! **What [`hall`] makes:** the built rows of the table as the table has them ([`table_parts`]: the solid through
+//! [`frame::solid`], its class's finish, layer and flags), the Seats on the built benches and cushions, the built
+//! planting kinds' parts, each asserted clear of its keep-outs ([`keep::clear`]), and the lights whose hosts are built.
+//! The parts are placed once by their layers, in the hall's own ranking ([`classes::RANKING`]), against every row made
+//! before the package and one another, standing on the slab and the ground's tops ([`seats_of`],
+//! `game::layers::place_ranked`); nothing moves twice.
+//!
+//! **Elements:** each key is its own `Kind::Detail` element of GUST's (the junction's kind), so one key's fingerprint
+//! changes alone: `b` the group's ([`group_b`], past the junction's groups), `f` the key's face or place ([`sub_f`]),
+//! `t` the junction's; a facade key is the facade's own element (`junction::element_of_key`). This mapping is the
+//! builder's to confirm (the note proposes the keys, not their ids). An element's rows are its table pieces in the
+//! table's order, then its Seats, then its planting, which the lights' part indices read.
+
+pub mod classes;
+pub mod frame;
+pub mod keep;
+pub mod keys;
+pub mod lights;
+pub mod planting;
+pub mod seats;
+pub mod status;
+pub mod table;
+#[cfg(test)]
+mod tests;
+
+use std::collections::BTreeMap;
+
+use seoul_core::facts::tower_key::TowerKey;
+use seoul_core::finishes::FinishKey;
+
+use crate::game::garden_fit::{SEAT, seat_finish};
+use crate::game::ground::check::is_junction_glow;
+use crate::game::junction::{self, ELEMENT_KIND, ELEMENT_T, Switch};
+use crate::game::layers::{self, DetailLayer, Seat};
+use crate::game::park::solids::Local;
+use crate::game::{GameLight, GameOut, GameRow, RowFlags};
+use crate::lower::finish::entry_finish;
+use crate::lower::solid::Solid;
+use crate::lower::{Coplanar, PartRow, Placed, Placement};
+use crate::names::ElementId;
+use crate::study::{PieceTag, Tower};
+use crate::{FacadeError, Result};
+use keep::Reader;
+use keys::{Group, HallKey, Sub};
+use lights::{Host, host, kit_light};
+use status::{Status, status};
+use table::HallTable;
+
+/// The first group's element `b`: past the junction's last group's.
+pub const HALL_B0: u32 = junction::group_b(junction::keys::Group::Door) + 1;
+/// A key's `f` with no face or place.
+pub const NO_SUB: u32 = 0;
+/// The table's constant for the slab's top.
+pub const FOOT: &str = "FOOT";
+/// The table's constant for the hall floor's top.
+pub const FLOOR_TOP: &str = "FLOOR_Y1";
+/// The table's constants for the planes the hall's parts stand on: the slab's top and the tops of the floor, the
+/// courses, the lawns and the planted beds.
+pub const GROUND_TOPS: [&str; 5] = [FOOT, FLOOR_TOP, "COURSE_Y1", "LAWN_Y1", "BED_Y1"];
+/// Down, J's frame.
+const DOWN: [f64; 3] = [0.0, -1.0, 0.0];
+
+/// A group's element `b`: [`HALL_B0`] and the group's place in [`Group::ALL`].
+#[must_use]
+pub fn group_b(group: Group) -> u32 {
+    let at = Group::ALL.iter().position(|g| *g == group).unwrap_or_default();
+    HALL_B0 + u32::try_from(at).unwrap_or_default()
+}
+
+/// A key's element `f`: [`NO_SUB`], or one past the sub's place in [`Sub::all`].
+#[must_use]
+pub fn sub_f(sub: Option<Sub>) -> u32 {
+    sub.and_then(|s| Sub::all().iter().position(|x| *x == s))
+        .map_or(NO_SUB, |at| NO_SUB + 1 + u32::try_from(at).unwrap_or_default())
+}
+
+/// The element of the key `key` on `tower` (module doc).
+pub fn element_of_key(tower: TowerKey, key: HallKey) -> Result<ElementId> {
+    match key {
+        HallKey::Hall { group, sub } => Ok(ElementId::new(tower, ELEMENT_KIND, group_b(group), sub_f(sub), ELEMENT_T)),
+        HallKey::Facade(k) => junction::element_of_key(tower, k),
+    }
+}
+
+/// What the package reads: one tower after the game packages before it, the junction's among them.
+#[derive(Clone, Copy)]
+pub struct HallInputs<'a> {
+    /// The move's switch.
+    pub switch: Switch,
+    /// The tower as the study built it.
+    pub t: &'a Tower,
+    /// The tower's placement.
+    pub place: &'a Placement,
+    /// Every study piece's element.
+    pub element_of: &'a dyn Fn(&PieceTag) -> ElementId,
+    /// Every row made before the package, which never moves.
+    pub fixed: &'a [&'a PartRow],
+    /// The coplanar set-back's Kit values; its tolerance is the one the hall's checks read.
+    pub coplanar: Coplanar,
+    /// `Kit.Detail.SEAT_T`: a Seat's thickness.
+    pub seat_t: f64,
+}
+
+/// Where a part comes from, in an element's order: a table piece, a Seat, a planting placement's part.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Source {
+    /// The piece's row in [`HallTable::pieces`].
+    Piece(usize),
+    /// The Seat's row in [`HallTable::seats`].
+    Seat(usize),
+    /// The placement's row in [`HallTable::plants`] and the part's place among its parts.
+    Plant(usize, usize),
+}
+
+/// One part the package makes, before its set-back.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HallPart {
+    /// Its element.
+    pub element: ElementId,
+    /// The part, J's frame.
+    pub local: Local,
+    /// The solid, plan space.
+    pub solid: Solid,
+    /// The finish.
+    pub finish: FinishKey,
+    /// Its layer.
+    pub layer: DetailLayer,
+    /// Its flags.
+    pub flags: RowFlags,
+    /// Where it comes from.
+    pub source: Source,
+}
+
+/// Every built row of the table as a part (module doc), in the table's order, asserted clear of its keep-outs.
+pub fn table_parts(t: &HallTable, place: &Placement, tower: TowerKey, tol: f64) -> Result<Vec<HallPart>> {
+    let mut out = Vec::new();
+    for (row, piece) in t.pieces.iter().enumerate() {
+        let Status::Built(package) = status(piece.class, piece.key) else {
+            continue;
+        };
+        let class = t.class(piece.class)?;
+        let local = frame::piece_local(piece);
+        keep::clear(&local, Reader::Class(package), &t.keep, tol)?;
+        out.push(HallPart {
+            element: element_of_key(tower, piece.key)?,
+            local,
+            solid: frame::solid(place, piece),
+            finish: class.finish.clone(),
+            layer: class.layer,
+            flags: class.flags,
+            source: Source::Piece(row),
+        });
+    }
+    Ok(out)
+}
+
+/// The Seats on the built hosts, `seat_t` thick, as parts.
+pub fn seat_parts(t: &HallTable, place: &Placement, tower: TowerKey, seat_t: f64, tol: f64) -> Result<Vec<HallPart>> {
+    let finish = seat_finish()?;
+    seats::seats(t, seat_t, tol)?
+        .into_iter()
+        .map(|s| {
+            let package = match status(t.pieces[s.host].class, t.pieces[s.host].key) {
+                Status::Built(p) => p,
+                Status::NotYet => return Err(FacadeError::Junction(seats::NO_SEAT_HOST)),
+            };
+            keep::clear(&s.local, Reader::Class(package), &t.keep, tol)?;
+            Ok(HallPart {
+                element: element_of_key(tower, t.seats[s.row].key)?,
+                local: s.local,
+                solid: frame::local(place, &s.local),
+                finish: finish.clone(),
+                layer: DetailLayer::HallSeat,
+                flags: SEAT,
+                source: Source::Seat(s.row),
+            })
+        })
+        .collect()
+}
+
+/// The built planting kinds' parts, each tagged `tag`.
+pub fn plant_parts(t: &HallTable, place: &Placement, tower: TowerKey, tag: PieceTag, tol: f64) -> Result<Vec<HallPart>> {
+    let mut out: Vec<HallPart> = Vec::new();
+    for p in planting::planting(t, tag, tol)? {
+        keep::clear(&p.local, Reader::Planting, &t.keep, tol)?;
+        let k = out.iter().filter(|q| matches!(q.source, Source::Plant(r, _) if r == p.row)).count();
+        out.push(HallPart {
+            element: element_of_key(tower, t.plants[p.row].key)?,
+            local: p.local,
+            solid: frame::local(place, &p.local),
+            finish: entry_finish(&p.entry),
+            layer: p.layer,
+            flags: RowFlags {
+                collide: p.collide,
+                seat: false,
+                shadow: true,
+            },
+            source: Source::Plant(p.row, k),
+        });
+    }
+    Ok(out)
+}
+
+/// Lights by element.
+pub type Lights = BTreeMap<ElementId, Vec<GameLight>>;
+
+/// Every part of the package (module doc) in each element's order, and its lights by element.
+pub fn parts_and_lights(
+    t: &HallTable,
+    place: &Placement,
+    tower: TowerKey,
+    tag: PieceTag,
+    seat_t: f64,
+    tol: f64,
+) -> Result<(Vec<HallPart>, Lights)> {
+    let mut parts = table_parts(t, place, tower, tol)?;
+    parts.extend(seat_parts(t, place, tower, seat_t, tol)?);
+    parts.extend(plant_parts(t, place, tower, tag, tol)?);
+    parts.sort_by_key(|p| (p.element, p.source));
+    let mut out = Lights::new();
+    for light in &t.lights {
+        let Host::Built(row) = host(t, light, tol)? else {
+            continue;
+        };
+        let element = element_of_key(tower, light.key)?;
+        let index = parts
+            .iter()
+            .filter(|p| p.element == element)
+            .position(|p| p.source == Source::Piece(row))
+            .ok_or(FacadeError::Junction(lights::NO_HOST))?;
+        out.entry(element)
+            .or_default()
+            .push(kit_light(light.kind, index, junction::frame::point(place, light.at)));
+    }
+    Ok((parts, out))
+}
+
+/// The hall of the inputs' tower as game rows, by element: none with the switch off or on a tower with no warm
+/// junction prism; with it on, every part and light (module doc), placed against the fixed rows.
+pub fn hall(inputs: &HallInputs<'_>) -> Result<GameOut> {
+    if !inputs.switch.is_on() {
+        return Ok(GameOut::default());
+    }
+    let Some(glow) = inputs.t.prims.iter().find(|p| is_junction_glow(p)) else {
+        return Ok(GameOut::default());
+    };
+    let tag = glow.tag();
+    let tower = (inputs.element_of)(&tag).tower;
+    let t = table::table()?;
+    let (parts, lights) = parts_and_lights(t, inputs.place, tower, tag, inputs.seat_t, inputs.coplanar.tol)?;
+    let mut out = rows(parts, tag, inputs)?;
+    out.lights = lights;
+    Ok(out)
+}
+
+/// The planes the hall's parts stand on, each a declared seat (`game::layers::Seat`): the slab's top and the ground's
+/// tops on it ([`GROUND_TOPS`]), from the table's constants. A face lying in one, facing down into it, stands on that
+/// ground, hidden.
+pub fn seats_of(t: &HallTable, place: &Placement) -> Result<Vec<Seat>> {
+    let normal = junction::frame::vector(place, DOWN);
+    GROUND_TOPS
+        .into_iter()
+        .map(|k| {
+            let y = t.k(k)?;
+            Ok(Seat {
+                normal,
+                offset: normal.dot(junction::frame::point(place, [0.0, y, 0.0])),
+            })
+        })
+        .collect()
+}
+
+/// The parts as game rows in their elements, placed against the inputs' fixed rows and one another by their layers in
+/// the hall's ranking ([`classes::RANKING`]), standing on its floors ([`seats_of`]), then checked against the part
+/// limits of GUST's interior fit-out (`PartRow::of_min` at `Kit.Detail.COPLANAR_SET`, the inputs' set): the
+/// accepted design draws the floor, courses and bed edges 0.1 thick, under the study's thinnest part.
+fn rows(parts: Vec<HallPart>, tag: PieceTag, inputs: &HallInputs<'_>) -> Result<GameOut> {
+    let mut out = GameOut::default();
+    if parts.is_empty() {
+        return Ok(out);
+    }
+    let mut placed: Vec<Placed> = parts
+        .iter()
+        .map(|p| Placed {
+            element: p.element,
+            solid: p.solid,
+            finish: p.finish.clone(),
+            tag,
+        })
+        .collect();
+    let layers: Vec<DetailLayer> = parts.iter().map(|p| p.layer).collect();
+    let seats = seats_of(table::table()?, inputs.place)?;
+    let (v, min) = (inputs.coplanar, inputs.coplanar.set);
+    layers::place_ranked(&mut placed, &layers, inputs.fixed, v, &seats, &classes::RANKING, min)?;
+    for (stepped, part) in placed.iter().zip(&parts) {
+        out.rows.entry(stepped.element).or_default().push(GameRow {
+            part: PartRow::of_min(&stepped.solid, &stepped.finish, stepped.tag, inputs.coplanar.set)?,
+            flags: part.flags,
+            name: None,
+        });
+    }
+    Ok(out)
+}
