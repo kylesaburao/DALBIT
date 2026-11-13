@@ -20,20 +20,21 @@ delete the turn-3 backups (b5's word). g2's items 1 (12db37073), 3 (5fab49e08), 
 is live, g2 lands the DJ-local duck g2-phones-duck2 108b62717 (PhonesShare 0.5, the user: "Headphones at most half"). Turn B later: brief 67 L3 (park runtime) + L4 (Rust park page, b6's
 hooks). b6's set_back proven byte-identical (0 of 16 differ), landing.
 
-**Status (2026-11-13, later):** TURN A LIVE in MOONLIGHT and SAVED by the user: main 5bd096d22, applied by skygate-sky's
-moonlight-writer (full-kit chunk graft of the Building, 67 chunks; context whole-root swap; Workspace 397,970; gates PASS;
-turn-3 and writer backups deleted, DalbitDistrict_Pre5o left for the user); Play smoke 5 of 5 PASS (server-side reads);
-sums on main 0dd53567c. MOONLIGHT is free (dir1 told). Landings open: g2 the PHONES duck 0059775e1, then the Streets
-split e119d2baf and the Lifts split; gust-sky gust-sky-walks after its dancer step-off fix (TestPlace2 at 4ccc65e88 for a
-re-Play if needed); the director lands b5's Site Stage B f1ea9327b (land.sh --director, log scratchpad landSiteB.log); b5 on
-PR2. TestPlace at gust-room b4c1ae60b with probe files ZzProbe.luau in studio/club/client and DalbitShared (delete them
-after gust-room's clean recheck). skygate-sky starts turn B offline (5a Luau, park_plan filler, tea kiosk).
-**Turn B** (one landing, then the swap): b6's integration branch (parkplan 62d702c63, hooks 100f6499c, stop 961a14448,
-rebased) plus sky-rain's swap-stamp chain: skygate-sky-67-turnB eb779684a, b95e403e1, ca43e1c93 (director-approved
-moonlight-writer.md line), then b5-66-stamp 57ef7948c and 6d2028007. The stamp chain lands as one unit before any swap
-(else district grafts refuse; sky-rain's focused suites 23 of 23). Next pass: in-place Building rebuilds and the
-GroundHall unstamped (gust-sky); the SkyGarden graft stamps DalbitContext.SkyGarden (skygate-sky, b5); seoul-below's
-towers.json copy (b5). Tokens: b6, gust-sky, skygate-sky about 295k; b5 about 220k.
+**Status (2026-11-13, evening):** turn A LIVE and SAVED (main 5bd096d22, sums 0dd53567c). Landed since: g2's PHONES duck
+18d206d86, Streets split 9606d6e1e, Lifts split c459cb80b (g2's Play smoke in MOONLIGHT running); gust-sky-walks 75d8898c4
+(console clean); b5's PR2 6905acfc5 and Site Stage B 3c185eefd (on main, NOT live; its TestPlace look and own turn later);
+msizes fixes ba0c5ce59, 1abe3f1f6 (`msizes snippet`, paged compare). Rules today: build.md full-kit chunk graft
+(07a0bb6bc); push a notification when a turn is ready to save (23cea531a); builders message a peer only while it runs
+(061204bd6). skygate-sky REPLACED at 400k: new skygate-sky (agent a5a2d037ffbd0b59b) holds the turn B candidate
+skygate-sky-67-turnB-cand (d9e098da6: SwapStamp + b5 chain, 5a-npc, 5a-amb, b6-67-turnB ce2c6c7e7 signed off by b6, park
+filler, PackageValues slot b6-OK); two implementers wiring PARK_RUNTIME on + kiosk (gated on the switch; b6 to review the
+park_runtime field) and the tidy (README 14/24/32); then towers --write, numerics, full suite, eclipse_proofs, rave_golden,
+gate, folder check, expected diff, then the user's release. Places: TestPlace at gust-room b4c1ae60b (clean), TestPlace2 at
+sky-rain 45e261acf, TestPlace3 g4's cdfaaee59. dir1's work: gust-hall's shared.patch (b6: part 5 objection, conditions;
+fsub via hall loader OK), gust-room's Junction keep-out (b6 OK with conditions; slab 826 question open), F6 option (c)
+(gust-sky building: net at the court slab minus the steps' boxes, reading Kit.Room.Built; lands in the walls turn).
+For the user: g2's older queue (MOON round 3, g2-djplay, L2, 194.1); the fridge-glass finish with turn B's release.
+Tokens: b6 ~354k, gust-sky ~330k, g2 ~280k, b5 ~230k.
 
 **DO NOT DISCONNECT ROJO** (the user, 2026-11-12): no `places.sh stop`, no serve restart, no checkout move that needs
 one, no landing where a folder vanishes (folder check from the merge base prints nothing); nothing asks for a reconnect.
