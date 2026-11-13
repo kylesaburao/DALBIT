@@ -9,8 +9,9 @@ scratchpad `sky-car/survey/` (`geo.luau`, `site.luau`, `b3e.luau`, `openmap.luau
 **Number rules.**
 - Every number names its source.
 - "(to be checked)" marks an inferred number; section 4 lists them all.
-- Every section 2 number, and every section 3 number on the Sky Garden side, comes from the turn-B candidate. Recheck
-  them when turn B lands. Section 2 tags each one (bc183c853).
+- Every section 2 number, and every section 3 number on the Sky Garden side, comes from the turn-B candidate. Section 2 tags
+  each one (bc183c853). Rechecked at turn B (live at 3920cadbd): every cited park source (tools/rs/seoul-facades,
+  studio/context, the updraft, sound and NPC park code) is unchanged between bc183c853 and main, so they stand.
 
 ## 0. Frames
 
@@ -199,7 +200,7 @@ Points are given in study coordinates (x, z), then world.
 | Ledge deck (pads (20, 160), (50, 160), (80, 160)) | (0, 108.65) (1521.6, -299.0, 521.3); (100, 108.65) (1434.2, -299.0, 472.8); (100, 187.5) (1472.4, -299.0, 403.9); (0, 187.5) (1559.9, -299.0, 452.4). Gate (74, 108.2) (1456.7, -299.0, 485.8) to (86, 108.2) (1446.2, -299.0, 480.0) | 79.3 / none (it stops at the face) | section 2.3; deck thickness to be checked |
 | Past-the-face bracket deck (pads (20, 228), (50, 228), (80, 228)) | (0, 187.5) (1559.9, -299.0, 452.4); (100, 187.5) (1472.4, -299.0, 403.9); (100, 248) (1501.8, -299.0, 351.0); (0, 248) (1589.2, -299.0, 399.5) | 139.8 / 60.5 (43.5 past the band's rail) | section 2.3. The bracket line on Bp's face is under the band, below 1,670 (to be checked) |
 
-## 2. The Sky Garden bay site (answers 8, 20, 35): turn-B candidate bc183c853, recheck when turn B lands
+## 2. The Sky Garden bay site (answers 8, 20, 35): turn B (bc183c853, unchanged on main at 3920cadbd)
 
 **2.1 The GUST-facing edge (bc183c853).**
 
@@ -496,5 +497,4 @@ pads, Climb 30 (`route.luau -a ease`):
 - **Moving HUM[1],** if the gate goes at x 0.
 - **The glide's pitch** against answer 10, for sky-car to take to the user.
 
-**The Sky Garden side:** every section 2 figure, and the section 3 figures at that end, are bc183c853. Recheck when
-turn B lands.
+**The Sky Garden side:** every section 2 figure, and the section 3 figures at that end, are bc183c853; they stand on main at turn B (3920cadbd), whose park sources are unchanged.
