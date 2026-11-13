@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 
 use geom::frame::{Frame, RowAngles};
 use geom::{Vec2, Vec3};
-use ground_support::{Built, built, ground, places, repo, storey, towers};
+use ground_support::{Built, built, ground, ground_switched, places, repo, storey, towers};
 use kit::Kit;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::finishes::FinishKey;
@@ -22,6 +22,7 @@ use seoul_facades::checks::{Values, row_solid};
 use seoul_facades::game::fitout::hall_via;
 use seoul_facades::game::ground::check::{self, is_junction_glow, is_plinth, walks};
 use seoul_facades::game::ground::{Ground, Inputs, M_LIFT, StudyChange, WALK_CORE, WALK_LEG, WALK_PARK, Walk, layout};
+use seoul_facades::game::junction::Switch;
 use seoul_facades::lower::finish::finish;
 use seoul_facades::lower::{Coplanar, PartRow, lower_sampled};
 use seoul_facades::names::{ElementId, ElementKind, Mat};
@@ -462,18 +463,23 @@ fn the_plinth_band_is_the_collar_outside_the_glass() {
     }
 }
 
+/// The warm junction prism is GUST's alone, and the ground records it hollow with the move's switch off only: each
+/// switch stated (`layout_switched`), not the shipped one's. Off, the lowering makes it hollow so a stop stands in it;
+/// on, the junction's glazing replaces it and no hollow prism is recorded. Catches a hollow change lost off or kept on.
 #[test]
 fn the_junction_prism_is_gusts_one_warm_storey() {
     for tower in TowerKey::ALL {
-        let (b, g) = &towers()[&tower];
+        let (b, _) = &towers()[&tower];
         let glows = b.t.prims.iter().filter(|p| is_junction_glow(p)).count();
         assert_eq!(glows, usize::from(tower == TowerKey::Gust), "{tower:?}");
-        let hollow = g
-            .changes
-            .iter()
-            .filter(|c| matches!(c, StudyChange::Hollow { .. }))
-            .count();
-        assert_eq!(hollow, glows, "{tower:?}: the hollow prism is recorded");
+        for (switch, want) in [(Switch::Off, glows), (Switch::On, 0)] {
+            let hollow = ground_switched(tower, switch)
+                .changes
+                .iter()
+                .filter(|c| matches!(c, StudyChange::Hollow { .. }))
+                .count();
+            assert_eq!(hollow, want, "{tower:?} {switch:?}: the hollow prism is recorded");
+        }
     }
 }
 

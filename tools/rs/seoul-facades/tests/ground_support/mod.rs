@@ -12,7 +12,8 @@ use kit::Kit;
 use pysource::PySource;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_facades::game::ground::places::{self, Places};
-use seoul_facades::game::ground::{Ground, Inputs, StoreyRule, layout};
+use seoul_facades::game::ground::{Ground, Inputs, StoreyRule, layout, layout_switched};
+use seoul_facades::game::junction::Switch;
 use seoul_facades::lower::Placement;
 use seoul_facades::names::StudyTower;
 use seoul_facades::run::band::page_portal;
@@ -115,4 +116,18 @@ pub fn towers() -> &'static BTreeMap<TowerKey, (Built, Ground)> {
 /// The tower's ground level.
 pub fn ground(tower: TowerKey) -> &'static Ground {
     &towers()[&tower].1
+}
+
+/// The tower's ground level with the move's junction `glazing` given (`layout_switched`), not the shipped switch's;
+/// made at each call.
+pub fn ground_switched(tower: TowerKey, glazing: Switch) -> Ground {
+    let (b, _) = &towers()[&tower];
+    let rule = storey();
+    let lobby = game_park_support::values().lobby;
+    let inputs = Inputs {
+        places: &places()[&tower],
+        lobby: &lobby,
+        storey: &rule,
+    };
+    layout_switched(&b.t, &b.bay, &b.place, &inputs, glazing).unwrap()
 }
