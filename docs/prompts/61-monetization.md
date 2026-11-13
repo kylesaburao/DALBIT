@@ -1262,3 +1262,7 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
      3. **Order after the post-move pass** (the user, 2026-11-13, asked what g2 does next: resume the old queue, CDJ bugs
         first, or stay idle: "CDJ bugs first"). g2 fixes 194.1 (the knob bar's swing) first, then MOON round 3, g2-djplay
         and L2 in that order.
+
+195. **MOON SHOP on a phone** (the user, 2026-11-13, after g2's stage-4 verifier found the Tablet board and BC-MOON-7 draw
+   84-tall row tiles under a slot heading at 844, while the PhoneShop board draws 128-tall cards with the picture above
+   the name and no heading): "Cards". The phone build matches PhoneShop.
