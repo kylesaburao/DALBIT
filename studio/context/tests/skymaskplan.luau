@@ -4,7 +4,8 @@
 --     luau studio/context/tests/skymaskplan.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The grid values
 -- are the tests' own, not WeatherConfig.Mask's. The sources are loaded back with loadstring, as require reads a
--- ModuleScript's Source in the place.
+-- ModuleScript's Source in the place. The slicer runs on a fake clock (docs/detail-notes/66/skymask-algorithm.md
+-- section 9 item 5): the work and the yields move it by known amounts.
 local SkyMaskPlan = require("../SkyMaskPlan")
 local Snapshot = require("../../build/Snapshot")
 local SkyMaskGrid = require("../../sky/client/SkyMaskGrid")
@@ -32,37 +33,16 @@ local function eq(actual: any, expected: any, what: string)
 	end
 end
 
+local function check(ok: boolean, what: string)
+	if not ok then
+		error(what, 2)
+	end
+end
+
 local function raises(fn: () -> (), what: string)
 	if pcall(fn) then
 		error(what .. ": expected an error", 2)
 	end
-end
-
--- the fingerprint of parts as SkyMask.fingerprint combines them: each part's line hashed, then added
-type Part = {
-	c: { number },
-	s: { number },
-	t: number,
-	anchored: boolean,
-	query: boolean,
-	excluded: boolean,
-}
-local function printOf(parts: { Part }): string
-	local p = SkyMaskPlan.newPrint()
-	for _, part in parts do
-		local line = SkyMaskPlan.partLine(
-			part.c,
-			part.s[1],
-			part.s[2],
-			part.s[3],
-			part.t,
-			part.anchored,
-			part.query,
-			part.excluded
-		)
-		SkyMaskPlan.add(p, SkyMaskGrid.fingerprint(line))
-	end
-	return SkyMaskPlan.printLine("root", p)
 end
 
 -- a source's returned table
@@ -207,77 +187,218 @@ end)
 
 local FRAME = { plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 }
 
-local function scene(): { Part }
-	return {
-		{ c = at(1, 2, 3, IDENTITY), s = { 4, 1, 4 }, t = 0, anchored = true, query = true, excluded = false },
-		{
-			c = at(-5, 20.5, 7, IDENTITY),
-			s = { 10, 0.5, 10 },
-			t = 0.4,
-			anchored = true,
-			query = true,
-			excluded = false,
-		},
-		{ c = at(0, 9, 0, IDENTITY), s = { 2, 2, 2 }, t = 1, anchored = true, query = true, excluded = false },
-		{ c = at(30, 1, -2, IDENTITY), s = { 6, 3, 12 }, t = 0, anchored = true, query = true, excluded = true },
-	}
+local STAMPS: { SkyMaskPlan.Stamp } = {
+	{ root = "Dalbit.Building", present = true, stamp = "A-1" },
+	{ root = "DalbitDistrict", present = true, stamp = "B-2" },
+	{ root = "DalbitSeoul", present = false, stamp = nil },
+}
+local SETTINGS = SkyMaskPlan.settingsLine(2, 64, 0.25)
+
+-- the Header's Fingerprint over stamps, frame and settings, nil when stampText is
+local function printOf(stamps: { SkyMaskPlan.Stamp }, frame: SkyMaskPlan.Frame, settings: string): string?
+	local text = SkyMaskPlan.stampText(stamps, frame, settings)
+	return if text ~= nil then SkyMaskGrid.fingerprint(text) else nil
 end
 
-test("fingerprint: part order never matters", function()
-	local parts = scene()
-	local reversed = {}
-	for i = #parts, 1, -1 do
-		table.insert(reversed, parts[i])
-	end
-	eq(printOf(reversed), printOf(parts), "reversed")
-	assert(string.match(printOf(parts), "^root count 4 sum %d+\n$") ~= nil, "the line's shape")
+local function withStamp(i: number, stamp: string?, present: boolean?): { SkyMaskPlan.Stamp }
+	local out = table.clone(STAMPS)
+	out[i] = { root = STAMPS[i].root, present = if present == nil then true else present, stamp = stamp }
+	return out
+end
+
+-- catches: a stale check that misses a swap (a stamp left out of the text), reads a root with no stamp as fresh (a
+-- mask built or checked with one missing), or ignores the Building's frame or the grid's settings
+test("stale check: a changed stamp, a missing stamp and a moved frame each read stale", function()
+	local stored = printOf(STAMPS, FRAME, SETTINGS)
+	assert(stored ~= nil, "every present root stamped")
+	eq(SkyMaskPlan.isStale(stored, printOf(STAMPS, FRAME, SETTINGS)), false, "nothing changed")
+	eq(SkyMaskPlan.isStale(stored, printOf(withStamp(1, "A-3"), FRAME, SETTINGS)), true, "a new stamp")
+	eq(printOf(withStamp(2, nil), FRAME, SETTINGS), nil, "a present root with no stamp has no fingerprint")
+	eq(SkyMaskPlan.isStale(stored, printOf(withStamp(2, nil), FRAME, SETTINGS)), true, "a missing stamp")
+	eq(SkyMaskPlan.isStale(stored, printOf(withStamp(3, "C-1"), FRAME, SETTINGS)), true, "an absent root swapped in")
+	eq(SkyMaskPlan.isStale(stored, printOf(withStamp(2, nil, false), FRAME, SETTINGS)), true, "a root removed")
+	local moved = table.clone(FRAME)
+	moved.yaw = -30.929
+	eq(SkyMaskPlan.isStale(stored, printOf(STAMPS, moved, SETTINGS)), true, "the Building's frame moved")
+	eq(SkyMaskPlan.isStale(stored, printOf(STAMPS, FRAME, SkyMaskPlan.settingsLine(1, 64, 0.25))), true, "a new cell")
+	-- a mask built while a root had no stamp, checked once it has one (or still has none)
+	eq(SkyMaskPlan.isStale(SkyMaskPlan.Unstamped, printOf(STAMPS, FRAME, SETTINGS)), true, "built unstamped")
+	eq(SkyMaskPlan.isStale(SkyMaskPlan.Unstamped, nil), true, "built and checked unstamped")
+	eq(SkyMaskPlan.isStale(nil, stored), true, "no live mask")
 end)
 
-test("fingerprint: a moved part, a changed Transparency or a changed flag changes it", function()
-	local base = printOf(scene())
-	local moved = scene()
-	moved[1].c = at(1.01, 2, 3, IDENTITY)
-	assert(printOf(moved) ~= base, "moved by 0.01")
-	local faded = scene()
-	faded[2].t = 0.5
-	assert(printOf(faded) ~= base, "Transparency")
-	local turned = scene()
-	turned[1].c = at(1, 2, 3, { 0, 0, 1, 0, 1, 0, -1, 0, 0 })
-	assert(printOf(turned) ~= base, "turned")
-	local loose = scene()
-	loose[1].anchored = false
-	assert(printOf(loose) ~= base, "unanchored")
-	local unseen = scene()
-	unseen[1].query = false
-	assert(printOf(unseen) ~= base, "CanQuery")
-	local freed = scene()
-	freed[4].excluded = false
-	assert(printOf(freed) ~= base, "no longer excluded")
-	local grown = scene()
-	grown[3].s = { 2, 3, 2 }
-	assert(printOf(grown) ~= base, "resized")
-	local fewer = scene()
-	table.remove(fewer)
-	assert(printOf(fewer) ~= base, "a part removed")
-end)
-
-test("fingerprint: below the rounding changes nothing, -0 reads as 0", function()
-	local base = printOf(scene())
-	local nudged = scene()
-	nudged[1].c = at(1.0001, 2, 3, IDENTITY)
-	eq(printOf(nudged), base, "a nudge under 0.001")
+test("stale check: the lines name every field", function()
+	eq(SkyMaskPlan.frameLine(FRAME), "frame 68 134 1460.116 231.491 -30.928 12\n", "frame line")
+	eq(SETTINGS, `grid 2 64 0.25 rule {SkyMaskPlan.Rule}\n`, "settings line")
+	local fields: SkyMaskPlan.HeaderFields = {
+		OriginX = -256,
+		OriginZ = 128,
+		Cell = 2,
+		Tile = 64,
+		TilesX = 3,
+		TilesZ = 2,
+		Base = -12.5,
+		Quantum = 0.25,
+		Fingerprint = "x",
+	}
+	eq(SkyMaskPlan.gridLine(fields), "origin -256 128 tiles 3 2 base -12.5\n", "grid line")
 	eq(
-		SkyMaskPlan.partLine(at(-0.0001, 0, 0, IDENTITY), 1, 1, 1, 0, true, true, false),
-		SkyMaskPlan.partLine(at(0, 0, 0, IDENTITY), 1, 1, 1, 0, true, true, false),
-		"-0 and 0"
+		SkyMaskPlan.stampText(STAMPS, FRAME, SETTINGS),
+		"Dalbit.Building A-1\nDalbitDistrict B-2\nDalbitSeoul absent\n" .. SkyMaskPlan.frameLine(FRAME) .. SETTINGS,
+		"stamp text"
 	)
 end)
 
-test("fingerprint: the frame line names every field, add refuses a non-hex hash", function()
-	eq(SkyMaskPlan.frameLine(FRAME), "frame 68 134 1460.116 231.491 -30.928 12\n", "frame line")
+-- catches: stored sums that read back different (a root or tile lost, the settings line missing), so every rebuild
+-- after the first would repaint the wrong tiles
+test("sums: entries round-trip through pack and the module sources, settings at index 0", function()
+	local p1, p2, p3 = SkyMaskPlan.newPrint(), SkyMaskPlan.newPrint(), SkyMaskPlan.newPrint()
+	SkyMaskPlan.addValue(p1, 7)
+	SkyMaskPlan.addValue(p1, 2 ^ 32 - 1)
+	SkyMaskPlan.addValue(p2, 12345)
+	SkyMaskPlan.addValue(p3, 99)
+	local byRoot = { ["Dalbit.Building"] = { [1] = p1, [6] = p2 }, other = { [6] = p3 } }
+	local entries = SkyMaskPlan.sumsEntries(SETTINGS, byRoot)
+	eq(entries[0], SETTINGS, "settings at 0")
+	local merged: { [number]: string } = {}
+	for _, source in SkyMaskPlan.pack(entries, 200) do
+		for index, text in load(source) do
+			merged[index] = text
+		end
+	end
+	local settings, back = SkyMaskPlan.readSums(merged)
+	eq(settings, SETTINGS, "settings back")
+	eq(back["Dalbit.Building"][1].count, 2, "count")
+	eq(back["Dalbit.Building"][1].sum, 6, "sum mod 2^32")
+	eq(back["Dalbit.Building"][6].sum, 12345, "a second tile")
+	eq(back.other[6].sum, 99, "a second root in the same tile")
+	eq(back.other[1], nil, "no print where the root has none")
 	raises(function()
-		SkyMaskPlan.add(SkyMaskPlan.newPrint(), "not hex")
-	end, "a bad hash")
+		SkyMaskPlan.sumsEntries(SETTINGS, { ["two words"] = { [1] = p1 } })
+	end, "a root name with a space")
+end)
+
+-- The slicer on a fake clock: work moves it by each step's cost, a yield by a frame
+type Run = {
+	slices: { number }, -- each slice's length, ended by yield k (the last, ended by the run's end, after them)
+	workAt: { number }, -- the steps of work done when yield k began
+	work: number,
+	raised: string?,
+}
+
+local function longest(r: Run, from: number?): number
+	local out = 0
+	for k = from or 1, #r.slices do
+		out = math.max(out, r.slices[k])
+	end
+	return out
+end
+
+-- steps of work (each a seeded cost up to stepMax) through a slicer until steps run out or it raises; frame(k) is the
+-- k-th yield's length, and onYield(k) runs inside the k-th yield (where a cancel lands: the job is suspended there)
+local function run(
+	steps: number,
+	stepMax: number,
+	frame: (number) -> number,
+	stopped: () -> boolean,
+	onYield: ((number) -> ())?
+): (Run, SkyMaskPlan.SliceStats?)
+	local t, sliceStart = 0, 0
+	local out: Run = { slices = {}, workAt = {}, work = 0, raised = nil }
+	local seed = 12345
+	local s = SkyMaskPlan.slicer(function(): number
+		return t
+	end, function()
+		table.insert(out.slices, t - sliceStart)
+		table.insert(out.workAt, out.work)
+		if onYield ~= nil then
+			onYield(#out.slices)
+		end
+		t += frame(#out.slices)
+		sliceStart = t
+	end, stopped)
+	local ok, err = pcall(function()
+		for _ = 1, steps do
+			seed = (seed * 1103515245 + 12345) % 2 ^ 31
+			t += seed / 2 ^ 31 * stepMax
+			out.work += 1
+			SkyMaskPlan.step(s)
+		end
+	end)
+	if not ok then
+		out.raised = tostring(err)
+		return out, nil
+	end
+	local stats = SkyMaskPlan.finish(s)
+	table.insert(out.slices, t - sliceStart)
+	return out, stats
+end
+
+local function never(): boolean
+	return false
+end
+
+local function everyFrame(): number
+	return 1 / 60
+end
+
+-- catches: a slice that runs on past its budget (the clock read too rarely, the start not reset after a yield), or a
+-- maxSlice that misreports it
+test("slicer: no slice passes the budget plus one step, and maxSlice says so", function()
+	local stepMax = 0.002
+	local r, stats = run(20000, stepMax, everyFrame, never)
+	assert(stats ~= nil, "it finishes")
+	check(#r.slices > 100, "it yields")
+	check(longest(r) <= SkyMaskPlan.Budget + stepMax, `the longest slice {longest(r)} s`)
+	check(math.abs(stats.maxSlice - longest(r)) < 1e-9, "maxSlice is the longest slice")
+	eq(stats.yields, #r.slices - 1, "yields counted")
+	check(math.abs(stats.waited - stats.yields / 60) < 1e-6, "the waits summed")
+end)
+
+-- catches: a throttled Studio (slow yields) left at the small budget, so the waits multiply, a budget raised past
+-- BudgetMax, or one that never comes back down
+test("slicer: slow yields raise the budget up to BudgetMax; fast ones bring it back", function()
+	local stepMax = 0.001
+	local slow = run(20000, stepMax, function(): number
+		return 0.2
+	end, never)
+	check(longest(slow) <= SkyMaskPlan.BudgetMax + stepMax, `the longest throttled slice {longest(slow)} s`)
+	check(longest(slow) > SkyMaskPlan.Budget * 2, "the budget rose")
+	-- slow for the first 10 yields, then fast: every slice after the first fast yield is back within Budget
+	local mixed = run(20000, stepMax, function(k: number): number
+		return if k <= 10 then 0.2 else 1 / 60
+	end, never)
+	check(#mixed.slices > 30, "it ran on after the slow stretch")
+	check(longest(mixed, 1) > SkyMaskPlan.Budget * 2, "raised while slow")
+	check(longest(mixed, 12) <= SkyMaskPlan.Budget + stepMax, "back to Budget once fast")
+end)
+
+-- catches: a cancel or a newer generation that the job ignores, or work done after it (a half-made output)
+test("slicer: a cancel or a newer generation stops the job at its next slice, with no work after", function()
+	local cancelled = false
+	local r, stats = run(20000, 0.002, everyFrame, function(): boolean
+		return cancelled
+	end, function(k: number)
+		if k == 5 then
+			cancelled = true
+		end
+	end)
+	eq(stats, nil, "it does not finish")
+	eq(r.raised, SkyMaskPlan.Cancelled, "the error is Cancelled, its text alone")
+	eq(#r.slices, 5, "it stopped in the yield the cancel landed in")
+	eq(r.work, r.workAt[5], "no work after the cancel")
+	-- a superseded generation: the job's own number against the newest
+	local newest, mine = 1, 1
+	local g = run(20000, 0.002, everyFrame, function(): boolean
+		return newest ~= mine
+	end, function(k: number)
+		if k == 3 then
+			newest += 1 -- a retry spawned the same kind
+		end
+	end)
+	eq(g.raised, SkyMaskPlan.Cancelled, "a superseded job stops")
+	eq(#g.slices, 3, "at its next slice")
+	eq(g.work, g.workAt[3], "no work after it was superseded")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

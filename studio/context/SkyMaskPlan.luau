@@ -22,24 +22,66 @@
 --         Tiles count <tiles> bytes <tile bytes> checksum <sum>
 --       where faces is the glass faces' count (WetGlass.count over the glass strings), a bytes figure is the strings'
 --       total length and each checksum is sum (Snapshot.sum) over the lines "<index> <string>\n" in index order
--- The fingerprint's parts (SkyMask.fingerprint walks the parts and hashes each line with SkyMaskGrid.fingerprint):
---   SkyMaskPlan.partLine(components, sx, sy, sz, transparency, anchored, canQuery, excluded) -> string
---       one part's line over what changes the rays: its CFrame's 12 components (position and orientation), its size
---       and Transparency, each to PLACES decimals (-0 written as 0), then Anchored, CanQuery and whether the rays exclude
---       it (under a mover), each 1 or 0
---   SkyMaskPlan.newPrint() -> Print       an empty accumulator, { count = 0, sum = 0 }, owned by its caller
---   SkyMaskPlan.add(p, hash)              adds one part's hash (8 hex digits, SkyMaskGrid.fingerprint's) to p: the sum
---                                         mod 2^32 and the count, so the order parts are added in never matters
---   SkyMaskPlan.addValue(p, v)            add's combine for a hash already a number (an integer from 0 to 2^32 - 1;
---                                         SkyMaskRaster's tile sums)
---   SkyMaskPlan.printLine(name, p) -> string   "<name> count <n> sum <s>\n"
+-- The stale check (spec section 5): the mask's Header stores a hash over the roots' swap stamps (SwapStamp), the
+-- Building's frame and the grid's settings, so "is the mask current?" reads a few attributes and walks nothing:
+--   SkyMaskPlan.Rule                      -- the mask's rule version (what blocks, how a cell is sampled, how a part is
+--                                            hashed); a new one makes every tile rebuild
+--   SkyMaskPlan.Unstamped                 -- the Header's Fingerprint when a root present at build time had no stamp:
+--                                            equal to no hash, so that mask always reads stale
+--   SkyMaskPlan.settingsLine(cell, tile, quantum) -> string   "grid <cell> <tile> <quantum> rule <Rule>\n"
+--   SkyMaskPlan.gridLine(h) -> string
+--       "origin <OriginX> <OriginZ> tiles <TilesX> <TilesZ> base <Base>\n": the Header's fields the walk decides
+--       (settingsLine has the rest)
 --   SkyMaskPlan.frameLine(frame) -> string     "frame <plateX> <plateY> <siteX> <siteY> <yaw> <y0>\n"
+--   SkyMaskPlan.stampText(stamps, frame, settings) -> string?
+--       the text the Fingerprint hashes: "<root> <stamp>\n" per stamp in the given order ("<root> absent\n" for a root
+--       not in the Workspace), then frameLine(frame) and settings; nil when a present root has no stamp (stale)
+--   SkyMaskPlan.isStale(stored, current) -> boolean
+--       whether a mask whose Header holds stored is out of date against current (stampText's hash now): true when
+--       either is nil, stored is Unstamped or they differ
+-- The tile sums (spec section 4), stored beside the tiles so a rebuild repaints only the tiles whose parts changed:
+--   SkyMaskPlan.newPrint() -> Print       an empty accumulator, { count = 0, sum = 0 }, owned by its caller
+--   SkyMaskPlan.addValue(p, v)            adds a part's hash (an integer from 0 to 2^32 - 1) to p: the sum mod 2^32
+--                                         and the count, so the order parts are added in never matters
+--   SkyMaskPlan.sumsEntries(settings, byRoot) -> { [index] = string }
+--       the entries pack writes as the Sums<n> modules: [0] = settings (settingsLine then gridLine: stored tiles are
+--       reused only under equal settings), then per tile index a line "<root> <count> <sum>\n" for every root with a
+--       print there, by root name. Raises on a root name holding whitespace
+--   SkyMaskPlan.readSums(entries) -> (string?, { [root] = { [index] = Print } })   sumsEntries read back
+-- The time slices (spec section 6): one clock decides when the build yields, never a count of parts:
+--   SkyMaskPlan.Budget                    -- seconds of work in a slice before it yields
+--   SkyMaskPlan.BudgetMax                 -- the most a throttled Studio raises the budget to
+--   SkyMaskPlan.SlowWait                  -- a yield longer than this reads as a throttled Studio
+--   SkyMaskPlan.Cancelled                 -- the error a stopped slicer raises (level 0: the text alone)
+--   SkyMaskPlan.slicer(clock, wait, stopped, report?) -> Slicer
+--       a slicer over the given clock (os.clock in the place) and yield (task.wait); stopped() says the job was
+--       cancelled or superseded; report(), when given, runs before each yield (the progress line). Owned by its caller
+--   SkyMaskPlan.step(s)
+--       called at every natural step of the work: once the slice has run Budget (or the raised budget), records the
+--       slice's length, reports, yields, and raises Cancelled when stopped() reads true after the yield. A yield longer
+--       than SlowWait doubles the budget up to BudgetMax; a short one puts it back to Budget. So a slice runs at most
+--       its budget plus one step
+--   SkyMaskPlan.finish(s) -> SliceStats   closes the last slice: { maxSlice, yields, waited } (seconds, count, seconds)
 -- Mirror of studio/context/SkyMaskPlan.luau in the project folder (ServerStorage.DalbitContext.SkyMaskPlan).
 local SkyMaskPlan = {}
 
 export type Box = { minX: number, minY: number, minZ: number, maxX: number, maxY: number, maxZ: number }
 export type Grid = { originX: number, originZ: number, tilesX: number, tilesZ: number, base: number }
 export type Print = { count: number, sum: number }
+export type Sums = { [number]: Print }
+export type Stamp = { root: string, present: boolean, stamp: string? }
+export type Slicer = {
+	clock: () -> number,
+	wait: () -> (),
+	stopped: () -> boolean,
+	report: (() -> ())?,
+	budget: number, -- seconds this slice may run
+	started: number, -- the clock at the slice's start
+	maxSlice: number,
+	yields: number,
+	waited: number, -- seconds spent in yields
+}
+export type SliceStats = { maxSlice: number, yields: number, waited: number }
 export type Frame = { plateX: number, plateY: number, siteX: number, siteY: number, yaw: number, y0: number }
 export type HeaderFields = {
 	OriginX: number,
@@ -57,11 +99,16 @@ local WHO = "SkyMaskPlan"
 local OPEN = "return {\n"
 local CLOSE = "}\n"
 local NUMBER = "%.17g" -- enough digits that a double reads back exactly
-local PLACES = "%.3f" -- a fingerprinted number's decimals: Snapshot's rounding, finer than any build moves a part
-local NEGATIVE_ZERO = string.format(PLACES, -0.0001)
-local ZERO = string.format(PLACES, 0)
-local HEX = 16
 local MOD32 = 2 ^ 32
+local SETTINGS = 0 -- the sums entries' index holding the settings line (tile indices start at 1)
+
+SkyMaskPlan.Rule = 1
+SkyMaskPlan.Unstamped = "unstamped"
+-- the spec's budget (section 6): 10 ms of work in each 16.7 ms frame keeps Studio drawing at 60 Hz
+SkyMaskPlan.Budget = 0.010
+SkyMaskPlan.BudgetMax = 0.050
+SkyMaskPlan.SlowWait = 0.050
+SkyMaskPlan.Cancelled = "cancelled"
 
 local function finite(v: number): boolean
 	return v == v and v > -math.huge and v < math.huge
@@ -168,39 +215,6 @@ function SkyMaskPlan.headerSource(f: HeaderFields): string
 		.. CLOSE
 end
 
-local function places(v: number): string
-	local text = string.format(PLACES, v)
-	return if text == NEGATIVE_ZERO then ZERO else text
-end
-
-local function flag(b: boolean): string
-	return if b then "1" else "0"
-end
-
-function SkyMaskPlan.partLine(
-	components: { number },
-	sx: number,
-	sy: number,
-	sz: number,
-	transparency: number,
-	anchored: boolean,
-	canQuery: boolean,
-	excluded: boolean
-): string
-	local out: { string } = {}
-	for _, v in components do
-		table.insert(out, places(v))
-	end
-	table.insert(out, places(sx))
-	table.insert(out, places(sy))
-	table.insert(out, places(sz))
-	table.insert(out, places(transparency))
-	table.insert(out, flag(anchored))
-	table.insert(out, flag(canQuery))
-	table.insert(out, flag(excluded))
-	return table.concat(out, " ")
-end
-
 function SkyMaskPlan.newPrint(): Print
 	return { count = 0, sum = 0 }
 end
@@ -210,20 +224,130 @@ function SkyMaskPlan.addValue(p: Print, v: number)
 	p.sum = (p.sum + v) % MOD32
 end
 
-function SkyMaskPlan.add(p: Print, hash: string)
-	local v = tonumber(hash, HEX)
-	if v == nil then
-		error(`{WHO}: the hash {hash} is not hex`, 2)
-	end
-	SkyMaskPlan.addValue(p, v)
-end
-
-function SkyMaskPlan.printLine(name: string, p: Print): string
-	return `{name} count {p.count} sum {p.sum}\n`
-end
-
 function SkyMaskPlan.frameLine(f: Frame): string
 	return `frame {f.plateX} {f.plateY} {f.siteX} {f.siteY} {f.yaw} {f.y0}\n`
+end
+
+function SkyMaskPlan.settingsLine(cell: number, tile: number, quantum: number): string
+	return `grid {string.format(NUMBER, cell)} {tile} {string.format(NUMBER, quantum)} rule {SkyMaskPlan.Rule}\n`
+end
+
+function SkyMaskPlan.gridLine(h: HeaderFields): string
+	return `origin {string.format(NUMBER, h.OriginX)} {string.format(NUMBER, h.OriginZ)} tiles {h.TilesX} {h.TilesZ} `
+		.. `base {string.format(NUMBER, h.Base)}\n`
+end
+
+function SkyMaskPlan.stampText(stamps: { Stamp }, frame: Frame, settings: string): string?
+	local lines: { string } = {}
+	for _, s in stamps do
+		if not s.present then
+			table.insert(lines, `{s.root} absent\n`)
+		elseif s.stamp == nil then
+			return nil
+		else
+			table.insert(lines, `{s.root} {s.stamp}\n`)
+		end
+	end
+	table.insert(lines, SkyMaskPlan.frameLine(frame))
+	table.insert(lines, settings)
+	return table.concat(lines)
+end
+
+function SkyMaskPlan.isStale(stored: string?, current: string?): boolean
+	return stored == nil or current == nil or stored == SkyMaskPlan.Unstamped or stored ~= current
+end
+
+-- the names of a table's keys, sorted (a few roots)
+local function sortedNames(t: { [string]: any }): { string }
+	local out: { string } = {}
+	for name in t do
+		table.insert(out, name)
+	end
+	table.sort(out)
+	return out
+end
+
+function SkyMaskPlan.sumsEntries(settings: string, byRoot: { [string]: Sums }): { [number]: string }
+	local lines: { [number]: { string } } = {}
+	for _, root in sortedNames(byRoot) do
+		if string.find(root, "%s") ~= nil then
+			error(`{WHO}: the root name "{root}" holds whitespace`, 2)
+		end
+		for index, p in byRoot[root] do
+			local list = lines[index]
+			if list == nil then
+				list = {}
+				lines[index] = list
+			end
+			table.insert(list, `{root} {p.count} {p.sum}\n`)
+		end
+	end
+	local out: { [number]: string } = { [SETTINGS] = settings }
+	for index, list in lines do
+		out[index] = table.concat(list)
+	end
+	return out
+end
+
+function SkyMaskPlan.readSums(entries: { [number]: string }): (string?, { [string]: Sums })
+	local byRoot: { [string]: Sums } = {}
+	for index, text in entries do
+		if index == SETTINGS then
+			continue
+		end
+		for root, count, sum in string.gmatch(text, "(%S+) (%d+) (%d+)\n") do
+			local sums = byRoot[root]
+			if sums == nil then
+				sums = {}
+				byRoot[root] = sums
+			end
+			sums[index] = { count = tonumber(count) :: number, sum = tonumber(sum) :: number }
+		end
+	end
+	return entries[SETTINGS], byRoot
+end
+
+function SkyMaskPlan.slicer(clock: () -> number, wait: () -> (), stopped: () -> boolean, report: (() -> ())?): Slicer
+	return {
+		clock = clock,
+		wait = wait,
+		stopped = stopped,
+		report = report,
+		budget = SkyMaskPlan.Budget,
+		started = clock(),
+		maxSlice = 0,
+		yields = 0,
+		waited = 0,
+	}
+end
+
+function SkyMaskPlan.step(s: Slicer)
+	local now = s.clock()
+	local length = now - s.started
+	if length < s.budget then
+		return
+	end
+	s.maxSlice = math.max(s.maxSlice, length)
+	if s.report ~= nil then
+		s.report()
+	end
+	s.wait()
+	local after = s.clock()
+	local waited = after - now
+	s.waited += waited
+	s.yields += 1
+	s.budget = if waited > SkyMaskPlan.SlowWait
+		then math.min(s.budget * 2, SkyMaskPlan.BudgetMax)
+		else SkyMaskPlan.Budget
+	if s.stopped() then
+		error(SkyMaskPlan.Cancelled, 0)
+	end
+	s.started = after
+end
+
+function SkyMaskPlan.finish(s: Slicer): SliceStats
+	s.maxSlice = math.max(s.maxSlice, s.clock() - s.started)
+	return table.freeze({ maxSlice = s.maxSlice, yields = s.yields, waited = s.waited })
 end
 
 -- one row over the strings of t: "<key> count <n> bytes <b> checksum <s>\n"
