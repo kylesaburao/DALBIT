@@ -10,7 +10,10 @@
 //!   with their mitre wedges, the braces and their lines, the roof posts: [`STUDY_SITES`]). Upright cylinders are
 //!   tested as cylinders (`geom::gjk::proximity`), every other part by separating axes as its box.
 //! - **No same-way coplanar faces** of different finishes outside the accepted list ([`COPLANAR_ACCEPTED`]), each part
-//!   read as `towers.coplanar` reads it (`planar::coplanar::face_overlap` over its sliver).
+//!   read as `towers.coplanar` reads it (`planar::coplanar::face_overlap` over its sliver), with its rule for hidden
+//!   faces: a face facing down in the slab's plane, held by its element's declared slab seat
+//!   (`game::junction::seats`, `checks::coplanar::seated`), stands on the slab and shows nowhere (b6's ruling: the
+//!   kerbs' and shoes' undersides meet at lattice slivers of touching edges).
 //! - **Nothing inside the plate** (`keep::plate`, the keep-out `junction` itself is given).
 //! - **Each collar seated**: every grid point of a corner collar's footprint stands on stone (a drum, kerb or return).
 //! - **Each corner closed**: no grid point inside a corner of J, within the kerb's depth of both its faces, is open
@@ -33,7 +36,7 @@ use std::sync::OnceLock;
 
 use geom::gjk::{Proximity, proximity};
 use geom::sat::overlap_solids;
-use geom::solid::Cylinder;
+use geom::solid::{Cylinder, Face};
 use geom::{Frame, RowAngles, Solid, Vec2};
 use ground_support::{Built, built, repo};
 use kit::Kit;
@@ -41,6 +44,7 @@ use planar::coplanar::face_overlap;
 use planar::sliver_area;
 use seoul_core::facts::tower_key::TowerKey;
 use seoul_core::rows::Shape;
+use seoul_facades::checks::coplanar::seated;
 use seoul_facades::checks::grid::GRID;
 use seoul_facades::checks::{LIST_MAX, row_solid};
 use seoul_facades::game::GameOut;
@@ -48,7 +52,8 @@ use seoul_facades::game::elements::ElementMap;
 use seoul_facades::game::ground::check::is_junction_glow;
 use seoul_facades::game::junction::keys::{ClassId, JunctionKey, PieceShape};
 use seoul_facades::game::junction::table::{Piece, table};
-use seoul_facades::game::junction::{Ctx, JunctionInputs, Switch, junction};
+use seoul_facades::game::junction::{JunctionInputs, Switch, element_of_key, junction, seats};
+use seoul_facades::game::layers::Seat;
 use seoul_facades::keep::Junction;
 use seoul_facades::keep::column::INDEX_CELL;
 use seoul_facades::keep::plate::PlateValues;
@@ -174,24 +179,19 @@ fn glazed() -> &'static Glazed {
             coplanar: g.coplanar,
         };
         let out = junction(&inputs).unwrap();
-        let ctx = Ctx {
-            inputs: &inputs,
-            glow: glow(),
-            home: element_of(&glow().tag()),
-            plate: plate(),
-        };
         let elements = table()
             .unwrap()
             .built()
-            .map(|p| (p.key, ctx.element(p.key).unwrap()))
+            .map(|p| (p.key, element_of_key(g.b.place.tower, p.key).unwrap()))
             .collect();
         Glazed { out, elements }
     })
 }
 
-/// A part the checks read: its class, its row, whether it is an upright cylinder and whether the package made it.
+/// A part the checks read: its class, its element, its row, whether it is an upright cylinder and whether the package made it.
 struct Item {
     class: ClassId,
+    element: ElementId,
     row: PartRow,
     upright: bool,
     new: bool,
@@ -249,6 +249,7 @@ fn new_items() -> Vec<Item> {
         );
         items.extend(rows.iter().zip(pieces).map(|(r, p)| Item {
             class: p.class,
+            element: id,
             row: r.part.clone(),
             upright: p.shape == PieceShape::CylY,
             new: true,
@@ -260,15 +261,15 @@ fn new_items() -> Vec<Item> {
 /// The fixed set: J's study rows as the crate builds them with the switch on, wedges included.
 fn fixed_items() -> Vec<Item> {
     let mut items = Vec::new();
-    for r in lowered()
+    let rows = lowered()
         .rows
-        .values()
-        .flatten()
-        .filter(|r| r.tag.builder == Builder::Gust)
-    {
+        .iter()
+        .flat_map(|(e, rs)| rs.iter().map(move |r| (*e, r)));
+    for (element, r) in rows.filter(|(_, r)| r.tag.builder == Builder::Gust) {
         if let Some((class, _)) = STUDY_SITES.iter().find(|(_, lines)| lines.contains(&r.tag.site)) {
             items.push(Item {
                 class: *class,
+                element,
                 row: r.clone(),
                 upright: false,
                 new: false,
@@ -374,13 +375,21 @@ fn no_same_way_coplanar_faces_of_different_finishes() {
         .map(|i| row_solid(&i.row).unwrap().polyhedron().unwrap())
         .collect();
     let sliver = sliver_area(tol());
+    let g = gust();
+    let all_seats = seats(g.b.place.tower, &g.b.place).unwrap();
     let found: Vec<String> = pairs(items)
         .into_iter()
         .filter(|(i, j)| !accepted(&COPLANAR_ACCEPTED, items[*i].class, items[*j].class))
         .filter(|(i, j)| {
             let (a, b) = (&polys[*i], &polys[*j]);
+            let held: Vec<&Seat> = [items[*i].element, items[*j].element]
+                .iter()
+                .filter_map(|e| all_seats.get(e))
+                .collect();
+            let hidden = |f: &Face| held.iter().any(|s| seated(f, s, tol()));
             a.faces()
                 .iter()
+                .filter(|fa| !hidden(fa))
                 .any(|fa| b.faces().iter().any(|fb| face_overlap(a, fa, b, fb, tol()) > sliver))
         })
         .map(|(i, j)| format!("{} with {}", items[i].name(), items[j].name()))
