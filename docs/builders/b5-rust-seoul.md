@@ -83,17 +83,22 @@ file at each step end and before the director stops or compacts. The lifts, sky 
   - **Test-only branch `b5r-66-look`** (worktree `../k-bbq-roblox-b5r-doors`, c9173f20d) is superseded by turn3-66;
     never landed.
 - **PR2 on main at 6905acfc5** (the lowered rig portal; seoul-towers' stone_spec oracle on the lowered portal).
-- **P14b in flight** (from main 9606d6e1e; notes `docs/detail-notes/62/b5-paused/p14b.md`): item 1, the lattice's loose rib
-  ends (12 fill-Out, 7 cross, 3 inner or cut), Opus implementer on `b5r-62-p14b-ends` (`../k-bbq-roblox-b5r-p14b-ends`);
-  item 2, the dedupes (FIT_TOL in seoul-core's RoofDims, MEMBER_DEPTH and structure_keep_outs in names::keepout, spines'
-  angles on edges::vecs) done at `b5r-62-p14b-dedupe` 31bacabe7, outputs unchanged. Out of P14b: `ElementWriter::new`
-  removal, P9's crown prism shared with the edges. Rust only: the Roof pages are still the frozen Python's. Then PR1, PR3,
-  ST1, ST2, ST10, RF per rust-production-stadium.md, on the director's word. Open: MEMBER_DEPTH cites
+- **P14b** (Rust only: the Roof pages are still the frozen Python's): item 2, the dedupes (FIT_TOL in seoul-core's
+  RoofDims, MEMBER_DEPTH and structure_keep_outs in names::keepout, spines' angles on edges::vecs), on main at 9a54d919d,
+  outputs unchanged; item 1, the lattice's loose rib ends, on main at d7de6dfdc (with rust-roof.md
+  decision 7): an end draws back for its end fill only when the fill is laid, closing the 12 fill-Out and 7 cross ends
+  (one class; the box-planes theory refuted). The Rust lattice differs from the Python there (rib_cap 495 against 496,
+  out_fills 311 against 309), accepted by the director 2026-11-13: the Roof pages' switch to Rust lists it in its expected
+  diff. Out of P14b: `ElementWriter::new` removal, P9's crown prism shared with the edges. Then PR1, PR3, ST1, ST2, ST10,
+  RF per rust-production-stadium.md, on the director's word. Open: MEMBER_DEPTH cites
   seoul_roof_deck_base.py:83 in names::keepout and :81 in tower_offset and deck, and tower_offset keeps its own copy.
 - **Open:** S8a's Lowest pin compares Stage A (site_plan --check guards the Stage B page's Lowest byte for byte). The
   "337/181/121 paving in the halls" figures aren't in docs/reviews/64-towers-review.md (its hall row is "no Site part under
   a hall slab"); the build has 0 Site parts in any hall. b6 fixes NEEDLE's gradeParts to cover its hall (0.5 at x 1977).
-- **Next pass:** seoul-below's fixture copy of towers.json against b6's current facts (the director: not now, needs a
+- **Next pass:** the 3 rib ends pinned at turns (`ribparts_lattice.rs` LOOSE_AT_TURNS; the director: kept, the joint rules
+  stay at Python parity, a design question for a later pass): l1.f0.021 run 0 piece 23 low and l1.f1.013 run 1 piece 6
+  high, where `joint::mitre::wedge` gives none (reach or run within JOINT_TOL); l1.f0.021 run 0 piece 30 high, whose 2.046
+  wedge on a 0.806 piece the closers drop ("no wedge longer than either piece"). seoul-below's fixture copy of towers.json against b6's current facts (the director: not now, needs a
   MOONLIGHT turn): hall corners differ by about 0.003 to 0.01 studs and NEEDLE's grade-part points are new, which may move
   the service lifts' door inputs and Below's page; or Below reads the facts path, now that b6's fact is on main. The Sky
   Garden graft stamps DalbitContext.SkyGarden, not DalbitContext (the director: check with skygate-sky). the SKY GATE step's skin fold or seam and the deck crease zones; P5 (beam 002's 1.267 against BEAM_GAP)
