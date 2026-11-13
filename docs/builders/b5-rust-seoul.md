@@ -94,9 +94,12 @@ file at each step end and before the director stops or compacts. The lifts, sky 
   (the pages were written by CPython 3.12 or later; 3.9's hypot misses a tie on one fence post). fmt, clippy and tests
   for seoul-production and geom pass. Register wiring notes in PR1's and PR3's reports: the floor node over-reads its
   compound's moving heads and lasers; register.rs comments still name the old riser and compound reads.
-- **RF in flight:** roof mouth ends, Opus implementer on `b5r-62-rf` (`../k-bbq-roblox-b5r-rf`): roof.mouth.<AB> emits
-  (MouthPlan, MouthTrim), roof.arrival.<AB> (MouthPlan, LineBand, MouthTrim); keep-outs structure first, then mouth-trim
-  and line-front.
+- **RF, done, not landed** (held with pr13 until turn B lands): `b5r-62-rf` ccfd15ed9 (code cec942ae3; worktree
+  `../k-bbq-roblox-b5r-rf`). All 3 mouths' rows equal the Roof page by component, nothing pinned; each end face on its end
+  plate's outer face or the Meet wedge's leg midpoint (max gap 6.39e-4, under FIT_TOL). New edges/ends.rs, edges/trim.rs,
+  tests/mouth_page.rs; roof.mouth.<AB> emits (MouthPlan, MouthTrim), roof.arrival.<AB> (MouthPlan, LineBand, MouthTrim);
+  keep-outs structure first, then mouth-trim and line-front (tests/edges_rules.rs asserts each exactly). fmt, clippy and the
+  seoul-roof tests pass. For ST10: at the Meet end MouthPlan.axis[1] is the station, so the forks read end_details.
 - **P14b** (Rust only: the Roof pages are still the frozen Python's): item 2, the dedupes (FIT_TOL in seoul-core's
   RoofDims, MEMBER_DEPTH and structure_keep_outs in names::keepout, spines' angles on edges::vecs), on main at 9a54d919d,
   outputs unchanged; item 1, the lattice's loose rib ends, on main at d7de6dfdc (with rust-roof.md
@@ -109,7 +112,10 @@ file at each step end and before the director stops or compacts. The lifts, sky 
 - **Open:** S8a's Lowest pin compares Stage A (site_plan --check guards the Stage B page's Lowest byte for byte). The
   "337/181/121 paving in the halls" figures aren't in docs/reviews/64-towers-review.md (its hall row is "no Site part under
   a hall slab"); the build has 0 Site parts in any hall. b6 fixes NEEDLE's gradeParts to cover its hall (0.5 at x 1977).
-- **Next pass:** switch geom::pymath's 3.9 hypot and dist callers to the 3.12 forms (parity at ties); refresh
+- **Next pass:** RF's three follow-ups: seoul-core's keep-out table (reserved_by) and rust-roof.md section 5 name
+  only roof.mouth.<AB> for mouth-trim and line-front, and roof.arrival.<AB> reserves both too; seoul-core's end_details doc
+  still says None until the mouth node fills them; FRONT_DEPTH's datum (seoul_stadium_wall_forks.py:176) isn't among the
+  mouth nodes' declared sources. switch geom::pymath's 3.9 hypot and dist callers to the 3.12 forms (parity at ties); refresh
   seoul-roof's spines.json fixture past 7b028a97f (seoul-production's hanger tests read it by path); narrow PR1's floor
   over-read and register.rs's stale comments. the 3 rib ends pinned at turns (`ribparts_lattice.rs` LOOSE_AT_TURNS; the director: kept, the joint rules
   stay at Python parity, a design question for a later pass): l1.f0.021 run 0 piece 23 low and l1.f1.013 run 1 piece 6
