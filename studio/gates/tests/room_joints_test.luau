@@ -199,6 +199,39 @@ do
 	end
 end
 
+-- 1b. the declared contacts (Room.Declared, b6's ruling): each class's overreach is Kit.Detail.COPLANAR_SET, and no
+-- piece of it passes the plate's keep-out by more ------------------------------------------------------------------
+do
+	local plate, names = R.KeepOut.Plate, {}
+	for name in Room.Declared do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	for _, name in names do
+		local by, worst = Room.Declared[name], 0
+		for _, s in specs do
+			if s.name == name then
+				for _, b in Room.bounds(s) do
+					worst = math.max(
+						worst,
+						plate[1] - b.x0,
+						plate[2] - b.y0,
+						plate[3] - b.z0,
+						b.x1 - plate[4],
+						b.y1 - plate[5],
+						b.z1 - plate[6]
+					)
+				end
+			end
+		end
+		print(string.format("ACCEPTED %s overreach %.3f (measured %.3f)", name, by, worst))
+		check(
+			by == Kit.Detail.COPLANAR_SET and worst <= by + EPS,
+			string.format("%s: overreach %.3f is COPLANAR_SET, no piece past it", name, by)
+		)
+	end
+end
+
 -- 2. each package alone, then the whole cladding together ----------------------------------------
 -- (the detail stands on its hosts' faces, which fill the gaps between its strips and plates, so it is audited with
 -- them, in the whole cladding)
