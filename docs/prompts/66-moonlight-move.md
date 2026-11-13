@@ -207,6 +207,13 @@ dir1, which works under the main director dir-1 (the user: "The other director i
 - 21.23 **MOONLIGHT's walls, final** (https://claude.ai/artifact/TZoY6q1SWzLpwyCWxnZL5T version 2, landed docs-only at
   6060e3460; +861 net, the Building 55,964 to 56,825): "Accept, build it": the page is the spec. The seat height: "5
   tiers, 2 high".
+- 21.24 **The sky mask's method** (the user: "Other short ideas for the algorithm for sky/rain detection: a plane which
+  works downwards from the highest part to determine intersection points and cast shadow"; "the mention of the game
+  stalling is suspect to me of an inefficient process"; "Ask a fable agent to elaborate the most efficient algorithm
+  (include yielding, etc to prevent total long stall)"). The Fable design is `docs/detail-notes/66/skymask-algorithm.md`:
+  top-down painting per 128-stud tile in height bands, exact closed forms for blocks, wedges, balls and cylinders, rays
+  only under meshes and unions, dirty-tile rebuilds, a 10 ms clock budget per slice, swap stamps for an instant stale
+  check plus a deep check. Answer: "Switch to it".
 22. **Swap first** (the user, 2026-11-12, later): "Please just focus on the moonlight swap, and make the facade and park
     corrections later". Then, clarifying: "b7 gust facade is accepted. pause the interior hall for now". So turn 3 keeps b7's accepted J
     facade (answers 18 and 20) with gust-sky's building on the move's frame, the G arrival, b6's step 4 and the Sky Garden
