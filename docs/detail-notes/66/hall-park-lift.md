@@ -9,8 +9,9 @@ runtime (the car, two stops, doors and a call, through DalbitLifts). The source 
 
 - **J frame** (the table's): x is the plate's east, z is the plate's south, y is studs above the street, origin on
   GUST's axis.
-- **Plate** (`Kit.Building`): plate x = J x + 68; plate y = 134 - J z. Turned and raised by `Kit.Building` (yaw -30.928,
-  y0 12), so world y = J y.
+- **Plate** (`Kit.Building`): plate x = J x + 68; plate y = 134 - J z, turned by `Kit.Building` (yaw -30.928).
+- **World height:** world y = J y less the street datum's 2,000 (`ContextPlan.GROUND_Z`), so the 151 cab floor at J
+  2,032 is world 32, level with 151.
 
 ## The shaft
 
@@ -44,5 +45,11 @@ landings); the shaft glass is the stair's inner guard.
   `Kit.Light.LiftCar`; the finishes `TowerClearGlass`, `TowerSteel`, `TowerHanji` (`Kit.SeoulTowers.Finish`).
   `K.LIFT_DOOR_W`, `K.CAB_H` and `K.SHAFT_Y1` are the table's own constants with no Kit key yet.
 - **Element:** every piece is in the `hall.tower` key's element.
-- **Instance names:** the built parts have no stable names yet. The runtime needs them for the leaves, the cab floors
-  and the call points; gust-hall emits them from one constant table in the hall package, to the names gust-sky asks for.
+- **Instance names** (gust-sky's runtime; the hall emits them from one constant table, shared names read from Kit):
+  a Model `ParkLift` holding one Model per stop, `Stop151` and `StopPark`. In each stop Model: two door leaves named
+  `Kit.Lifts.DoorName` ("LiftDoor"), any seam `Kit.Lifts.Seam.name` ("LiftSeam"), left and right taken from position; one
+  Part `CabFloor`, whose top face is where a rider stands (the riding volume runs from it up the cab's 9.5); and three
+  Attachments with +Z facing the user: `CallPoint` on the landing side beside the door at hand height on a post,
+  `PanelPoint` inside the cab on the side wall by the door, `DisplayPoint` over the door facing the landing. The build
+  sets no lift attributes; DalbitLifts sets them and builds its panels and displays from `Kit.Lifts.Park` (gust-sky's).
+  The park stop's label is "PARK / 공원" (brief 66 21.33).
