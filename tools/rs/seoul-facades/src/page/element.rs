@@ -153,7 +153,7 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
             Hook::LiftLobby { zone, .. } => {
                 w.interior(part(*zone)?, &values.lift_hall)?;
             }
-            Hook::TabletPlace(place) => tablet_place(&mut w, id, place, &part)?,
+            Hook::TabletPlace(place) => tablet_place(&mut w, place, &part)?,
             Hook::SkyGlow(g) => {
                 for &i in &g.tagged {
                     w.tag(part(i)?, &values.sky_art_tag)?;
@@ -253,14 +253,9 @@ fn glow_models(
     Ok(model)
 }
 
-/// Writes a [`Hook::TabletPlace`]: its TabletPlaces row on the table at its offset, then a TabletSeats row per seat, a
-/// seat of another element named by that element's id (its part `row + 1`).
-fn tablet_place(
-    w: &mut ElementWriter,
-    id: &ElementId,
-    place: &TabletPlaceHook,
-    part: &dyn Fn(usize) -> Result<Ref>,
-) -> Result<()> {
+/// Writes a [`Hook::TabletPlace`]: its TabletPlaces row on the table at its offset, then a TabletSeats row per seat,
+/// each a row of this element.
+fn tablet_place(w: &mut ElementWriter, place: &TabletPlaceHook, part: &dyn Fn(usize) -> Result<Ref>) -> Result<()> {
     let at = w.tablet_place_at(
         part(place.table)?,
         &place.place,
@@ -270,14 +265,7 @@ fn tablet_place(
         place.offset.0.map(geom::Milli::to_f64),
     )?;
     for seat in &place.seats {
-        let r = if seat.element == *id {
-            part(seat.row)?
-        } else {
-            let row = u32::try_from(seat.row + 1)
-                .map_err(|_| RunError::Value(format!("{id}: seat row {} is past a u32", seat.row)))?;
-            Ref::Foreign(rows_id(&seat.element)?, row)
-        };
-        w.tablet_seat(Ref::Local(at), r, seat.name)?;
+        w.tablet_seat(Ref::Local(at), part(seat.row)?, seat.name)?;
     }
     Ok(())
 }

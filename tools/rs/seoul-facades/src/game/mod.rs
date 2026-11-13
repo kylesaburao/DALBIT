@@ -264,7 +264,9 @@ pub struct DetailPart {
 }
 
 /// A detail package's parts as game rows, the one way they become rows: each in the element of `kind` at its
-/// [`DetailPart::at`] in the inputs' tower (so never in another package's element, a lowered one or a show run's),
+/// [`DetailPart::at`] in the inputs' tower (so never in another package's element, a lowered one or a show run's; the
+/// lowering writes one row in a package's element, the jeongja's tea table, by `elements::ElementMap`'s tea-table
+/// override),
 /// placed against the inputs' fixed rows and one another by its layer ([`layers::place`]), then checked against the
 /// part limits (`PartRow::of`). No parts give no elements.
 ///
