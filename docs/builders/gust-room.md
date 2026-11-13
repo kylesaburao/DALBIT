@@ -33,10 +33,8 @@ The second gust-room took the area over from the first on 2026-11-13 (dir1's ove
 
 All under `/Users/kyle/Documents/MOONLIGHT/`:
 - `k-bbq-roblox-gust-room` on `gust-room-design`: the design note and page. Docs only; lands through `tools/land.sh`.
-- `k-bbq-roblox-gust-room-build`: the build worktree. Its branches `gust-room-build`, `gust-room-turn` and
-  `gust-room-sums` are landed; `gust-room-record` holds the record step.
-- `k-bbq-roblox-gust-room-xjunction` (`gust-room-xjunction`): b6's approved Junction keep-out growth by the steps
-  (5438ba16b), being rebased on main with b6's checks (below).
+- `k-bbq-roblox-gust-room-build`: the build worktree. Every gust-room branch in it is landed; new work branches from
+  origin/main there.
 
 ## Live (MOONLIGHT, saved by the user 2026-11-13)
 
@@ -55,13 +53,11 @@ All under `/Users/kyle/Documents/MOONLIGHT/`:
 
 ## In flight
 
-- **The record step** (`gust-room-record`): Workspace.README sections 1, 3, 5, 13, 18 (and 32's walls cut if
-  missing), DECISIONS, STATE and this file; lands through land.sh.
-- **The Junction patch** (`gust-room-xjunction`): rebase on main, then b6's conditions: `towers --check` 0 of 16
-  files differ, `Kit.Room.KeepOut` reads Static under b5's option A, the crate's tests and clippy. Then land, with
-  no generated row changes (cache keys change once). b6's condition 4: soffit slab 826 (1,999 to 2,001) reaches 1 into
-  the plate keep-out's bottom, the move's declared contact (mass in mass, no face showing); MOONLIGHT's sibling
-  build showed nothing, so it stands as a known invisible overlap.
+Nothing. Landed after the turn: the record (main 156e84df3: Workspace.README sections 1, 3, 5, 18 and 32,
+DECISIONS b66r-1, STATE, this file) and b6's Junction keep-out growth by the steps (main 0fc4f76e4: `towers --check`
+0 blocking, graft 0 changed; check.sh PASS; no generated row changes). b6's condition 4, soffit slab 826 (1,999 to
+2,001) reaching 1 into the plate keep-out's bottom, is the move's declared contact (mass in mass, no face showing),
+recorded as a known invisible overlap.
 
 ## Open items
 
