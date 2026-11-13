@@ -17,13 +17,9 @@
 --   SkyMaskDriver.read(store, i, out) -> (kind, sx, sy, sz)
 --       record i's kind and size, its 12 components written into out (a caller's scratch table)
 --   SkyMaskDriver.place(r, store, names, step) -> { [name] = Sums }
---       each part's tiles (tilesOf of its world box), stored with it, and every root's tile sums: the part's hash
+--       each part's tiles (SkyMaskRaster.tiles of its world box), stored with it, and every root's tile sums: the part's hash
 --       (SkyMaskRaster.partHash, xor its salt, xor GLASS_SALT for a glass pane) added to every tile it reaches
 --       (SkyMaskPlan.addValue). step() after each part
---   SkyMaskDriver.tilesOf(h, box) -> SkyMaskRaster.Range?
---       the tiles holding any point of the box's X and Z span (by SkyMaskGrid's floor rule, widened by SLACK), clipped
---       to the grid; nil when it misses. A superset of the tiles the box can paint (SkyMaskRaster.tiles), and it holds
---       every face centre of a glass pane, however thin
 --   SkyMaskDriver.index(h, store, step) -> Index
 --       the record numbers of each tile's parts, a counting sort over the places stored by place (no table.sort).
 --       step() after each part, in each of its two passes
@@ -33,16 +29,16 @@
 --   SkyMaskDriver.rebuild(r, store, index, dirty, old, options) -> ({ [index] = string }, RebuildStats)
 --       the tiles: each dirty tile filled again (SkyMaskRaster.fillTile), every other one old's. The raster filler
 --       builds each of the tile's painted parts' shapes, paints them (SkyMaskRaster.paintTile, step() after each part),
---       then, when the tile holds Ray parts and options.rays is given, casts its ray cells (SkyMaskRaster.eachRayCell)
---       through options.rays(the tile's Ray handles), raising each cell to the hit (step() after each ray). With
---       options.fill, every dirty tile is filled by it instead (SkyMaskRaster.rayFiller: the ray oracle), its time
---       counted as ray time. A tile no
---       part reaches is the empty tile's string, encoded once. options.clock times the phases: a clock that stops
---       while the build yields. options.tileDone(filled), when given, runs after each dirty tile (the progress line)
+--       then, when the tile holds Ray parts and options.rays is given, casts its ray cells (SkyMaskRaster.eachRayCell,
+--       its step the build's) through options.rays(the tile's Ray handles), raising each cell to the hit (step() after
+--       each ray). With options.fill, every dirty tile is filled by it instead (SkyMaskRaster.rayFiller: the ray
+--       oracle), its time counted as ray time. A tile no part reaches is the empty tile's string, encoded once.
+--       options.clock times the phases: a clock that stops while the build yields. options.tileDone(filled), when
+--       given, runs after each dirty tile (the progress line)
 --   SkyMaskDriver.region(h, dirty) -> { [index] = true }   the dirty tiles and their 8 neighbours, inside the grid
 --   SkyMaskDriver.glass(h, store, region, old, rule, step) -> ({ [index] = string }, GlassStats)
---       the wet glass: the faces (rule.facesOf with rule.heightAt, the new mask's) of every glass part whose tilesOf
---       reaches region, grouped by the tile holding each face's centre (rule.centre; SkyMaskGrid's floor rule, the
+--       the wet glass: the faces (rule.facesOf with rule.heightAt, the new mask's) of every glass part whose tiles
+--       reach region, grouped by the tile holding each face's centre (rule.centre; SkyMaskGrid's floor rule, the
 --       one encode buckets by) and encoded one region tile at a time (rule.encode), so no single encode runs long;
 --       each region tile takes its new bucket (none when it has no faces), every other tile keeps old's. Raises when
 --       encode puts a face in a bucket other than its group's (an assertion: the two rules agree). step() after each
@@ -117,9 +113,6 @@ local GLASS_SALT = 0x9E3779B9
 local NO_RANGE = 0xFFFF -- x0 for a part that reaches no tile
 local MAX_ROOT = 255 -- ROOT is a u8
 local FIRST_CAPACITY = 1024 -- records the store holds before it first grows (it doubles)
--- studs a box is widened by on each side when finding its tiles: SkyMaskRaster's footprint slack, so tilesOf holds
--- every tile the raster's footprint reaches
-local SLACK = 1e-6
 
 function SkyMaskDriver.newStore<H>(): Store<H>
 	return { data = buffer.create(FIRST_CAPACITY * RECORD), count = 0, handles = {} }
@@ -195,18 +188,6 @@ local function rangeOf<H>(store: Store<H>, i: number): (number, number, number, 
 		buffer.readu16(b, at + 3 * U16)
 end
 
-function SkyMaskDriver.tilesOf(h: Header, box: SkyMaskPlan.Box): Range?
-	local side = h.Cell * h.Tile
-	local x0 = math.max(math.floor((box.minX - SLACK - h.OriginX) / side), 0)
-	local x1 = math.min(math.floor((box.maxX + SLACK - h.OriginX) / side), h.TilesX - 1)
-	local z0 = math.max(math.floor((box.minZ - SLACK - h.OriginZ) / side), 0)
-	local z1 = math.min(math.floor((box.maxZ + SLACK - h.OriginZ) / side), h.TilesZ - 1)
-	if x0 > x1 or z0 > z1 then
-		return nil
-	end
-	return { x0 = x0, x1 = x1, z0 = z0, z1 = z1 }
-end
-
 function SkyMaskDriver.place<H>(
 	r: SkyMaskRaster.Raster,
 	store: Store<H>,
@@ -219,7 +200,7 @@ function SkyMaskDriver.place<H>(
 	local b = store.data
 	for i = 1, store.count do
 		local kind, sx, sy, sz = SkyMaskDriver.read(store, i, scratch)
-		local range = SkyMaskDriver.tilesOf(h, SkyMaskPlan.box(scratch, sx, sy, sz))
+		local range = SkyMaskRaster.tiles(r, SkyMaskPlan.box(scratch, sx, sy, sz))
 		local at = (i - 1) * RECORD
 		if range ~= nil then
 			buffer.writeu16(b, at + RANGE, range.x0)
@@ -429,7 +410,7 @@ function SkyMaskDriver.rebuild<H>(
 						end
 						stats.rays += 1
 						step()
-					end)
+					end, step)
 				end
 				rays += clock() - p1
 			end

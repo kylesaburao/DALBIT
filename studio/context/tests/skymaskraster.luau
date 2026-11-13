@@ -1,6 +1,7 @@
 --!strict
 -- Offline tests for the sky mask's raster (brief 66 answer 21.24: the pure module studio/context/SkyMaskRaster.luau,
--- docs/detail-notes/66/skymask-algorithm.md section 9 items 1 to 4). Run from the repo root:
+-- docs/detail-notes/66/skymask-algorithm.md section 9 items 1 to 3; item 4, incremental equals full, is
+-- tests/skymaskdriver.luau's). Run from the repo root:
 --     luau studio/context/tests/skymaskraster.luau
 -- It prints one line per test, then the offline timings (printed, never asserted), and ends with the totals; it exits
 -- with an error when a test fails. Item 5 (slices, cancel, generations) is SkyMask's, not the raster's.
@@ -625,73 +626,8 @@ test("the plan's scenes equal the oracle, with the plane on and off", function()
 	local r = SkyMaskRaster.new(SkyMaskGrid, H)
 	local outside = shapeOf(PLAN_SCENES.outside[1])
 	eq(SkyMaskRaster.tiles(r, outside.box), nil, "outside: no tile")
-	eq(SkyMaskRaster.addSums(r, {}, outside.box, 1), 0, "outside: no sum")
 	local across = SkyMaskRaster.tiles(r, shapeOf(PLAN_SCENES.acrossFour[1]).box) :: SkyMaskRaster.Range
 	eq(`{across.x0} {across.x1} {across.z0} {across.z1}`, "0 1 0 1", "the corner wedge reaches four tiles")
-end)
-
--- Incremental rebuilds
-
-type Sums = SkyMaskRaster.Sums
-
-local function sumsOf(r: SkyMaskRaster.Raster, parts: { Part }): Sums
-	local sums: Sums = {}
-	for _, p in parts do
-		local hash = SkyMaskRaster.partHash(r, p.kind, p.c, p.s[1], p.s[2], p.s[3])
-		SkyMaskRaster.addSums(r, sums, SkyMaskPlan.box(p.c, p.s[1], p.s[2], p.s[3]), hash)
-	end
-	return sums
-end
-
--- tiles rebuilt only where dirty, from the earlier tiles
-local function incremental(old: { [number]: string }, dirty: { number }, parts: { Part }): { [number]: string }
-	local full = rasterize(H, parts).tiles -- the repaint of each dirty tile is the full build's tile at that index
-	local out = table.clone(old)
-	for _, index in dirty do
-		out[index] = full[index]
-	end
-	return out
-end
-
-local BASE_SCENE = {
-	part(K.Block, -25, 10, -7, nil, 10, SLAB, 10), -- tile 1 (tx 0, tz 0)
-	part(K.Wedge, 39, 14, -10, yaw(0.4), 6, 3, 8), -- tile 3
-	part(K.Ball, 0, 6, 15, nil, 4, 4, 4), -- tile 5
-}
-
--- catches: a change that leaves its tiles' sums equal (a field missing from the hash, the kind left out, a tile the
--- part reaches left out of its sums), a sum that depends on order, or a dirty tile list that misses a changed tile
-test("incremental equals full: move, add, remove and re-kind a part; only the expected tiles rebuild", function()
-	local r = SkyMaskRaster.new(SkyMaskGrid, H)
-	local old = rasterize(H, BASE_SCENE).tiles
-	local oldSums = sumsOf(r, BASE_SCENE)
-	local reversed = { BASE_SCENE[3], BASE_SCENE[2], BASE_SCENE[1] }
-	eq(#SkyMaskRaster.dirtyTiles(r, oldSums, sumsOf(r, reversed)), 0, "the order parts arrive in")
-	local moved = part(K.Block, 7, 10, -7, nil, 10, SLAB, 10) -- from tile 1 to tile 2
-	local cases = {
-		{ name = "move", parts = { moved, BASE_SCENE[2], BASE_SCENE[3] }, want = "1 2" },
-		{ name = "add", parts = { BASE_SCENE[1], BASE_SCENE[2], BASE_SCENE[3], moved }, want = "2" },
-		{ name = "remove", parts = { BASE_SCENE[1], BASE_SCENE[3] }, want = "3" },
-		{
-			name = "re-kind",
-			parts = { BASE_SCENE[1], BASE_SCENE[2], part(K.Block, 0, 6, 15, nil, 4, 4, 4) },
-			want = "5",
-		},
-		{
-			name = "lift",
-			parts = { BASE_SCENE[1], BASE_SCENE[2], part(K.Ball, 0, 6.001, 15, nil, 4, 4, 4) },
-			want = "5",
-		},
-	}
-	for _, case in cases do
-		local dirty = SkyMaskRaster.dirtyTiles(r, oldSums, sumsOf(r, case.parts))
-		eq(table.concat(dirty, " "), case.want, `{case.name}: the dirty tiles`)
-		local full = rasterize(H, case.parts).tiles
-		local rebuilt = incremental(old, dirty, case.parts)
-		for index, s in full do
-			eq(rebuilt[index], s, `{case.name}: tile {index}`)
-		end
-	end
 end)
 
 -- The driver and the ray cells
@@ -750,6 +686,60 @@ test("eachRayCell: one ray per open or lower cell under the highest mesh box, fr
 			end
 		end
 	end
+end)
+
+-- catches: an unsliced stretch in the ray cells (many wide mesh boxes read with no step between them, or a covered
+-- area walked with none), which would stall Studio past the slicer's budget. The work is charged to a fake clock as
+-- the header's steps close it: each box's cells in the tile, then each row of the boxes' area, at PER_CELL a cell;
+-- whatever no step closed lands in the last slice
+test("eachRayCell: many wide mesh boxes never pass the budget plus one step", function()
+	local r = SkyMaskRaster.new(SkyMaskGrid, H)
+	local cellsInTile = H.Tile * H.Tile
+	local perCell = SkyMaskPlan.Budget / (4 * cellsInTile) -- one box over the whole tile is a quarter of a budget
+	local wide = SkyMaskPlan.box({ -25, 10, -7, table.unpack(IDENTITY) }, 40, 4, 40) -- past tile 0 on every side
+	local boxes: { SkyMaskRaster.Box } = table.create(200, wide) -- 50 budgets of work in pass 1 alone
+	local roof = shapeOf(part(K.Block, -25, 30, -7, nil, 40, SLAB, 40)) -- over the boxes: no ray is cast
+	local units: { number } = table.create(#boxes, cellsInTile * perCell)
+	for _ = 1, H.Tile do
+		table.insert(units, H.Tile * perCell) -- the rows of the area
+	end
+	local total = 0
+	for _, u in units do
+		total += u
+	end
+	local t, sliceStart, charged, steps, rays = 0, 0, 0, 0, 0
+	local slices: { number } = {}
+	local slicer = SkyMaskPlan.slicer(function(): number
+		return t
+	end, function()
+		table.insert(slices, t - sliceStart)
+		t += 1 / 60
+		sliceStart = t
+	end, function(): boolean
+		return false
+	end)
+	SkyMaskRaster.fillTile(r, 0, 0, function(rr, tx, tz)
+		SkyMaskRaster.paintTile(rr, tx, tz, { roof })
+		SkyMaskRaster.eachRayCell(rr, tx, tz, boxes, function()
+			rays += 1
+		end, function()
+			steps += 1
+			local cost = units[steps] or 0
+			t += cost
+			charged += cost
+			SkyMaskPlan.step(slicer)
+		end)
+	end)
+	t += total - charged -- the work no step closed
+	table.insert(slices, t - sliceStart)
+	SkyMaskPlan.finish(slicer)
+	eq(rays, 0, "the roof covers every cell")
+	local longest = 0
+	for _, s in slices do
+		longest = math.max(longest, s)
+	end
+	check(longest <= SkyMaskPlan.Budget + cellsInTile * perCell, `the longest slice {longest} s`)
+	eq(steps, #units, "a step after each box and each row")
 end)
 
 -- catches: bad parts read as something (a ray part painted, a wrong component count, a zero size)

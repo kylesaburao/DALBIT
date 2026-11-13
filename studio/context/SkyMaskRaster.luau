@@ -2,7 +2,8 @@
 -- The sky mask's raster (brief 66 answer 21.24; docs/detail-notes/66/skymask-algorithm.md sections 1, 3 and 4), the
 -- pure arithmetic of the top-down build: each blocking part's solid in closed form, painted tile by tile from the top
 -- down into one height per cell, keeping the highest; the cells meshes and unions still need a ray for; the tile driver
--- that encodes either filler; and the per-part hashes and per-tile sums that find the dirty tiles. No Roblox API:
+-- that encodes either filler; the tiles a part reaches; and the per-part hashes the tile sums add up (SkyMaskDriver
+-- keeps the sums and finds the dirty tiles). No Roblox API:
 -- SkyMask (the Edit-time constructor) walks the Workspace, decides which parts block (the shared predicate: glass blocks,
 -- an invisible part or a mover never reaches here), casts the rays and yields; it passes plain numbers in and takes
 -- heights, codes and strings out. The offline test (studio/context/tests/skymaskraster.luau) checks it against an
@@ -42,9 +43,13 @@
 --       the raster of one build: the grid and header, and the tile buffers every tile reuses. Owned by its caller
 --   SkyMaskRaster.cells(r, box) -> Range?
 --       the grid cells whose centres lie in the box's X and Z span (a world box, SkyMaskPlan.Box), widened by SLACK and
---       clipped to the grid: x0..x1 for gx, z0..z1 for gz, inclusive. nil when none. The one footprint: painting and the
---       sums read it, so a part's sums cover every tile it can paint
---   SkyMaskRaster.tiles(r, box) -> Range?   the tiles holding cells(r, box) (x0..x1 for tx, z0..z1 for tz), or nil
+--       clipped to the grid: x0..x1 for gx, z0..z1 for gz, inclusive. nil when none. Painting's footprint: painting
+--       follows cell centres
+--   SkyMaskRaster.tiles(r, box) -> Range?
+--       the tiles holding any point of the box's X and Z span (SkyMaskGrid's floor rule, widened by SLACK), clipped to
+--       the grid: x0..x1 for tx, z0..z1 for tz. nil when the box misses the grid. The one tile range: the sums, the
+--       index and the glass read it. It holds every tile of cells(r, box), so a part's sums cover every tile it can
+--       paint, and every face centre of a glass pane however thin, so a pane between two centres still has its tile
 --   SkyMaskRaster.paintTile(r, tx, tz, shapes, step?, plane?) -> PaintStats
 --       paints shapes (the tile's painted parts, any order; one that misses the tile is passed over) into r's heights,
 --       keeping the highest: grouped by Band from the top of their world boxes, highest band first. After each band a
@@ -55,12 +60,14 @@
 --       that the plane changes nothing); omitted, true. r's heights must hold this tile's (fillTile resets them)
 --   SkyMaskRaster.heightAt(r, cx, cz) -> number?    the height painted so far at cell (cx, cz) of the tile, nil for none
 --   SkyMaskRaster.raise(r, cx, cz, y)                raises cell (cx, cz) to y when y is higher (a ray's hit)
---   SkyMaskRaster.eachRayCell(r, tx, tz, boxes, fn)
+--   SkyMaskRaster.eachRayCell(r, tx, tz, boxes, fn, step?)
 --       the cells meshes and unions still need: for every cell of the tile in cells() of one of boxes (the world boxes
 --       of the tile's Ray parts) whose height so far is below the highest such box's top over it, calls
 --       fn(cx, cz, x, z, fromY, toY): one ray per cell, straight down from fromY (that top plus RayAbove) to toY (the
 --       height so far, or Base where none). The caller casts it against an Include list of those parts and raises the
---       cell to the hit
+--       cell to the hit. step, when given, is called after each box and after each row of the cells the boxes reach
+--       (SkyMask's time slice): a box is at most a tile's cells, as a painted part is, and a row a tile's side, so no
+--       stretch between two steps is longer than one painted part's
 --   SkyMaskRaster.fillTile(r, tx, tz, fill) -> string
 --       the tile driver: resets r's heights to none, calls fill(r, tx, tz) (either filler: the raster's paintTile with
 --       its mesh rays, or rayFiller), turns each height into its code (grid.codeOf; a height below Base is no hit, as
@@ -74,12 +81,6 @@
 --       (Roblox stores CFrame and Size as f32, so nothing the place holds is lost), FNV-1a by grid.hash. Hash only the
 --       parts that block: a flag that matters (Transparency, Anchored, CanQuery, a mover) turns a part blocking or not,
 --       which adds or removes its hash. Raises an error on an unknown kind
---   SkyMaskRaster.addSums(r, sums, box, hash) -> number
---       adds hash to the sum of every tile in tiles(r, box) (SkyMaskPlan.addValue: mod 2^32 with a count, so the order
---       parts arrive in never matters) and returns how many tiles that was (0 for a part outside the grid). sums is the
---       caller's, one per root, { [tile index] = SkyMaskPlan.Print }
---   SkyMaskRaster.dirtyTiles(r, old, new) -> { number }
---       the tile indices, ascending, whose sums differ between old and new (count or sum, or present in one only)
 -- The module holds no state; each Raster is its caller's.
 -- Mirror of studio/context/SkyMaskRaster.luau in the project folder (ServerStorage.DalbitContext.SkyMaskRaster).
 local SkyMaskPlan = require("./SkyMaskPlan")
@@ -129,7 +130,6 @@ export type Raster = {
 	scratch: buffer, -- partHash's bytes
 }
 export type Filler = (r: Raster, tx: number, tz: number) -> ()
-export type Sums = { [number]: SkyMaskPlan.Print }
 
 local WHO = "SkyMaskRaster"
 
@@ -156,8 +156,9 @@ local F32 = 4 -- bytes in an f32
 local U16 = 2 -- bytes in a u16
 local NONE = -math.huge -- a height with no hit: below everything, so it never reads as final or wins a max
 local PLANE = 4 -- numbers per face in Shape.planes: a, ex, ez, d (planeOf)
--- studs a footprint is widened by: far above a world box's rounding (about 1e-13 of its size), far below a cell, so a
--- solid never reaches a centre its footprint left out; the shape's own test decides every cell inside
+-- studs a footprint (cells) and a tile range (tiles) are widened by: far above a world box's rounding (about 1e-13 of
+-- its size), far below a cell, so a solid never reaches a centre its footprint left out, nor a tile its range left out;
+-- the shape's own test decides every cell inside
 local SLACK = 1e-6
 local HASH_NUMBERS = COMPONENTS + 3 -- the components and the size
 local HASH_BYTES = 1 + HASH_NUMBERS * F32 -- the kind's byte, then the numbers
@@ -374,12 +375,16 @@ function SkyMaskRaster.cells(r: Raster, box: Box): Range?
 end
 
 function SkyMaskRaster.tiles(r: Raster, box: Box): Range?
-	local cells = SkyMaskRaster.cells(r, box)
-	if cells == nil then
+	local h = r.header
+	local side = h.Cell * h.Tile
+	local x0 = math.max(math.floor((box.minX - SLACK - h.OriginX) / side), 0)
+	local x1 = math.min(math.floor((box.maxX + SLACK - h.OriginX) / side), h.TilesX - 1)
+	local z0 = math.max(math.floor((box.minZ - SLACK - h.OriginZ) / side), 0)
+	local z1 = math.min(math.floor((box.maxZ + SLACK - h.OriginZ) / side), h.TilesZ - 1)
+	if x0 > x1 or z0 > z1 then
 		return nil
 	end
-	local t = r.header.Tile
-	return table.freeze({ x0 = cells.x0 // t, x1 = cells.x1 // t, z0 = cells.z0 // t, z1 = cells.z1 // t })
+	return table.freeze({ x0 = x0, x1 = x1, z0 = z0, z1 = z1 })
 end
 
 local function checkTile(r: Raster, tx: number, tz: number)
@@ -605,7 +610,8 @@ function SkyMaskRaster.eachRayCell(
 	tx: number,
 	tz: number,
 	boxes: { Box },
-	fn: (cx: number, cz: number, x: number, z: number, fromY: number, toY: number) -> ()
+	fn: (cx: number, cz: number, x: number, z: number, fromY: number, toY: number) -> (),
+	step: (() -> ())?
 )
 	checkTile(r, tx, tz)
 	local h, t, tops = r.header, r.header.Tile, r.rayTops
@@ -613,23 +619,26 @@ function SkyMaskRaster.eachRayCell(
 	local area: Range? = nil -- the cells any box reaches, so the walk below reads only those
 	for _, box in boxes do
 		local range = tileCells(r, box, tx, tz)
-		if range == nil then
-			continue
-		end
-		for cz = range.z0, range.z1 do
-			for cx = range.x0, range.x1 do
-				local at = (cz * t + cx) * F64
-				buffer.writef64(tops, at, math.max(buffer.readf64(tops, at), box.maxY))
+		if range ~= nil then
+			local boxTop = box.maxY
+			for cz = range.z0, range.z1 do
+				for cx = range.x0, range.x1 do
+					local at = (cz * t + cx) * F64
+					buffer.writef64(tops, at, math.max(buffer.readf64(tops, at), boxTop))
+				end
 			end
+			area = if area == nil
+				then range
+				else {
+					x0 = math.min(area.x0, range.x0),
+					x1 = math.max(area.x1, range.x1),
+					z0 = math.min(area.z0, range.z0),
+					z1 = math.max(area.z1, range.z1),
+				}
 		end
-		area = if area == nil
-			then range
-			else {
-				x0 = math.min(area.x0, range.x0),
-				x1 = math.max(area.x1, range.x1),
-				z0 = math.min(area.z0, range.z0),
-				z1 = math.max(area.z1, range.z1),
-			}
+		if step ~= nil then
+			step()
+		end
 	end
 	if area == nil then
 		return
@@ -648,6 +657,9 @@ function SkyMaskRaster.eachRayCell(
 					math.max(current, h.Base)
 				)
 			end
+		end
+		if step ~= nil then
+			step()
 		end
 	end
 end
@@ -706,38 +718,6 @@ function SkyMaskRaster.partHash(
 	buffer.writef32(b, 1 + (COMPONENTS + 1) * F32, sy)
 	buffer.writef32(b, 1 + (COMPONENTS + 2) * F32, sz)
 	return r.grid.hash(b)
-end
-
-function SkyMaskRaster.addSums(r: Raster, sums: Sums, box: Box, hash: number): number
-	local range = SkyMaskRaster.tiles(r, box)
-	if range == nil then
-		return 0
-	end
-	local tilesX = r.header.TilesX
-	for tz = range.z0, range.z1 do
-		for tx = range.x0, range.x1 do
-			local index = tz * tilesX + tx + 1
-			local p = sums[index]
-			if p == nil then
-				p = SkyMaskPlan.newPrint()
-				sums[index] = p
-			end
-			SkyMaskPlan.addValue(p, hash)
-		end
-	end
-	return (range.x1 - range.x0 + 1) * (range.z1 - range.z0 + 1)
-end
-
-function SkyMaskRaster.dirtyTiles(r: Raster, old: Sums, new: Sums): { number }
-	local out: { number } = {}
-	for index = 1, r.header.TilesX * r.header.TilesZ do
-		local a, b = old[index], new[index]
-		local same = if a == nil or b == nil then a == b else a.count == b.count and a.sum == b.sum
-		if not same then
-			table.insert(out, index)
-		end
-	end
-	return out
 end
 
 return table.freeze(SkyMaskRaster)

@@ -252,14 +252,15 @@ test("a first build equals the ray oracle tile for tile, rays cast only in the m
 end)
 
 -- catches: the index listing a part in a tile its box doesn't reach or missing one it does
-test("index: each tile lists exactly the parts whose tilesOf reaches it", function()
+test("index: each tile lists exactly the parts whose tiles reach it", function()
+	local r = SkyMaskRaster.new(SkyMaskGrid, H)
 	local b = build(BASE_SCENE)
 	local index = SkyMaskDriver.index(H, b.store, function() end)
 	for tile = 1, H.TilesX * H.TilesZ do
 		local tx, tz = (tile - 1) % H.TilesX, (tile - 1) // H.TilesX
 		local want: { string } = {}
 		for i, p in BASE_SCENE do
-			local range = SkyMaskDriver.tilesOf(H, SkyMaskPlan.box(p.c, p.s[1], p.s[2], p.s[3]))
+			local range = SkyMaskRaster.tiles(r, SkyMaskPlan.box(p.c, p.s[1], p.s[2], p.s[3]))
 			if range ~= nil and tx >= range.x0 and tx <= range.x1 and tz >= range.z0 and tz <= range.z1 then
 				table.insert(want, tostring(i))
 			end
@@ -276,59 +277,87 @@ test("index: each tile lists exactly the parts whose tilesOf reaches it", functi
 end)
 
 -- catches: a thin pane between two cell centres given no tile (so its changes and its glass are lost)
-test("tilesOf: a pane thinner than a cell, between centres, still has its tile", function()
+test("tiles: a pane thinner than a cell, between centres, still has its tile", function()
 	local r = SkyMaskRaster.new(SkyMaskGrid, H)
 	local between = SkyMaskPlan.box({ 1, 3, -5, table.unpack(IDENTITY) }, 0.2, 6, 8) -- centres are even: x 1 is between
 	eq(SkyMaskRaster.cells(r, between), nil, "the raster's footprint holds no centre")
-	local t = SkyMaskDriver.tilesOf(H, between) :: SkyMaskRaster.Range
-	eq(`{t.x0} {t.x1} {t.z0} {t.z1}`, "1 1 0 0", "tilesOf still gives its tile")
+	local t = SkyMaskRaster.tiles(r, between) :: SkyMaskRaster.Range
+	eq(`{t.x0} {t.x1} {t.z0} {t.z1}`, "1 1 0 0", "tiles still gives its tile")
 	local outside = SkyMaskPlan.box({ 500, 0, 0, table.unpack(IDENTITY) }, 2, 2, 2)
-	eq(SkyMaskDriver.tilesOf(H, outside), nil, "a part outside the grid has none")
+	eq(SkyMaskRaster.tiles(r, outside), nil, "a part outside the grid has none")
 end)
 
 -- catches: an incremental rebuild that differs from a full one (a stale tile kept, a dirty tile missed, glass not
--- redone round a changed tile, an old glass bucket kept where the faces went), or one that repaints more than it must
-test("incremental equals full: move, add, remove, a mesh's asset, a glass flag, a roof by the pane", function()
-	local first = build(BASE_SCENE)
-	local moved = with(ROOF, { c = { f32(7), ROOF.c[2], ROOF.c[3], table.unpack(IDENTITY) } }) -- tile 1 to tile 2
-	local roofByPane = part(K.Block, 30, 20, -5, 13, 1, 10) -- tile 3 only: shades the pane's +X face from there
-	local cases: { { name: string, parts: { Part }, want: string } } = {
-		{ name = "move", parts = { moved, WEDGE, BALL, SPAN, PANE, MESH, SLAB }, want = "1 2" },
-		{ name = "add", parts = { ROOF, WEDGE, BALL, SPAN, PANE, MESH, SLAB, moved }, want = "2" },
-		{ name = "remove", parts = { ROOF, BALL, SPAN, PANE, MESH, SLAB }, want = "3" },
-		{
-			name = "a mesh's asset (its salt)",
-			parts = { ROOF, WEDGE, BALL, SPAN, PANE, with(MESH, { salt = 77 }), SLAB },
-			want = "5",
-		},
-		{
-			name = "the pane no longer glass",
-			parts = { ROOF, WEDGE, BALL, SPAN, with(PANE, { glass = false }), MESH, SLAB },
-			want = "2",
-		},
-		{ name = "a roof by the pane", parts = { ROOF, WEDGE, BALL, SPAN, PANE, MESH, SLAB, roofByPane }, want = "3" },
-		{
-			name = "a part moved to the other root",
-			parts = { ROOF, WEDGE, with(BALL, { root = 1 }), SPAN, PANE, MESH, SLAB },
-			want = "5",
-		},
-	}
-	for _, case in cases do
-		local full = build(case.parts)
-		local incremental = build(case.parts, first)
-		eq(table.concat(incremental.dirty, " "), case.want, `{case.name}: the dirty tiles`)
-		eq(incremental.stats.tiles, #incremental.dirty, `{case.name}: only the dirty tiles filled`)
-		sameMaps(incremental.tiles, full.tiles, `{case.name}: tiles`)
-		sameMaps(incremental.glass, full.glass, `{case.name}: glass`)
+-- redone round a changed tile, an old glass bucket kept where the faces went), one that repaints more than it must, a
+-- change that leaves its tiles' sums equal (re-kind or lift: a field missing from the hash, the kind left out), or a
+-- sum that depends on the order parts arrive in
+test(
+	"incremental equals full: move, add, remove, re-kind, lift, a mesh's asset, a glass flag, a roof by the pane",
+	function()
+		local first = build(BASE_SCENE)
+		local moved = with(ROOF, { c = { f32(7), ROOF.c[2], ROOF.c[3], table.unpack(IDENTITY) } }) -- tile 1 to tile 2
+		local roofByPane = part(K.Block, 30, 20, -5, 13, 1, 10) -- tile 3 only: shades the pane's +X face from there
+		local cases: { { name: string, parts: { Part }, want: string } } = {
+			{ name = "move", parts = { moved, WEDGE, BALL, SPAN, PANE, MESH, SLAB }, want = "1 2" },
+			{ name = "add", parts = { ROOF, WEDGE, BALL, SPAN, PANE, MESH, SLAB, moved }, want = "2" },
+			{ name = "remove", parts = { ROOF, BALL, SPAN, PANE, MESH, SLAB }, want = "3" },
+			{
+				name = "re-kind",
+				parts = { ROOF, WEDGE, with(BALL, { kind = K.Block }), SPAN, PANE, MESH, SLAB },
+				want = "5",
+			},
+			{
+				name = "lift",
+				parts = {
+					ROOF,
+					WEDGE,
+					with(BALL, { c = { BALL.c[1], f32(6.001), BALL.c[3], table.unpack(IDENTITY) } }),
+					SPAN,
+					PANE,
+					MESH,
+					SLAB,
+				},
+				want = "5",
+			},
+			{ name = "the order parts arrive in", parts = { SLAB, MESH, PANE, SPAN, BALL, WEDGE, ROOF }, want = "" },
+			{
+				name = "a mesh's asset (its salt)",
+				parts = { ROOF, WEDGE, BALL, SPAN, PANE, with(MESH, { salt = 77 }), SLAB },
+				want = "5",
+			},
+			{
+				name = "the pane no longer glass",
+				parts = { ROOF, WEDGE, BALL, SPAN, with(PANE, { glass = false }), MESH, SLAB },
+				want = "2",
+			},
+			{
+				name = "a roof by the pane",
+				parts = { ROOF, WEDGE, BALL, SPAN, PANE, MESH, SLAB, roofByPane },
+				want = "3",
+			},
+			{
+				name = "a part moved to the other root",
+				parts = { ROOF, WEDGE, with(BALL, { root = 1 }), SPAN, PANE, MESH, SLAB },
+				want = "5",
+			},
+		}
+		for _, case in cases do
+			local full = build(case.parts)
+			local incremental = build(case.parts, first)
+			eq(table.concat(incremental.dirty, " "), case.want, `{case.name}: the dirty tiles`)
+			eq(incremental.stats.tiles, #incremental.dirty, `{case.name}: only the dirty tiles filled`)
+			sameMaps(incremental.tiles, full.tiles, `{case.name}: tiles`)
+			sameMaps(incremental.glass, full.glass, `{case.name}: glass`)
+		end
+		-- the roof by the pane dries the pane's +X face, a bucket of tile 2 that the roof's tile 3 doesn't hold
+		local shaded = build({ ROOF, WEDGE, BALL, SPAN, PANE, MESH, SLAB, roofByPane }, first)
+		check(first.glass[2] ~= nil and WetGlass.count(first.glass[2]) == 2, "both faces wet before")
+		eq(WetGlass.count(shaded.glass[2]), 1, "one face wet after")
+		-- with no glass left in tile 2, its bucket goes
+		local dry = build({ ROOF, WEDGE, BALL, SPAN, with(PANE, { glass = false }), MESH, SLAB }, first)
+		eq(dry.glass[2], nil, "no bucket where the faces went")
 	end
-	-- the roof by the pane dries the pane's +X face, a bucket of tile 2 that the roof's tile 3 doesn't hold
-	local shaded = build({ ROOF, WEDGE, BALL, SPAN, PANE, MESH, SLAB, roofByPane }, first)
-	check(first.glass[2] ~= nil and WetGlass.count(first.glass[2]) == 2, "both faces wet before")
-	eq(WetGlass.count(shaded.glass[2]), 1, "one face wet after")
-	-- with no glass left in tile 2, its bucket goes
-	local dry = build({ ROOF, WEDGE, BALL, SPAN, with(PANE, { glass = false }), MESH, SLAB }, first)
-	eq(dry.glass[2], nil, "no bucket where the faces went")
-end)
+)
 
 -- catches: a dirty test that misses a root present on one side only, or reads unchanged sums as dirty
 test("dirty: none for the same scene, every tile from nothing, a root gone dirties its tiles", function()
