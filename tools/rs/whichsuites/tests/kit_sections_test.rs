@@ -444,6 +444,16 @@ fn a_deletion_picks_by_the_sections_blocks_not_the_blocks_its_do_reads() {
         "a block the deleted lines only read kept its readers: {picked:?} {:?} {change:?}",
         result.kit_rule
     );
+    assert!(
+        names(&result.wider).contains("shape/tests/reads_shape.luau"),
+        "the wider line lost the readers of a block the deleted lines read: {:?}",
+        result.wider
+    );
+    let lines = report_lines(&result);
+    assert!(
+        lines[1].starts_with("wider, every reader of a block the deletion's lines reach: "),
+        "a deletion's wider line reads as the field rule's: {lines:?}"
+    );
 }
 
 #[test]

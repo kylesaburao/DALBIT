@@ -28,6 +28,10 @@ const KIT_NO_BLOCK: &str = "none";
 const KIT_FIELDS: &str = "Kit fields changed, derived ones included: ";
 /// The extras note's start.
 const EXTRA_NOTE: &str = "note: --only also matches ";
+/// The wider line's start: the set a field read generically would need.
+const WIDER_FIELD: &str = "wider, if the field is read generically: ";
+/// The wider line's start for a deletion ([`crate::kitrule::KitRule::Deletes`]): the set without the deletion rule.
+const WIDER_DELETION: &str = "wider, every reader of a block the deletion's lines reach: ";
 /// The wider extras note's start.
 const WIDER_EXTRA_NOTE: &str = "note: the wider line's --only also matches ";
 /// The list separator.
@@ -84,8 +88,12 @@ pub fn report_lines(result: &Analysis) -> Vec<String> {
         run_line(&result.picks)
     }];
     if !result.wider.is_empty() {
+        let lead = match result.kit_rule {
+            Some(crate::kitrule::KitRule::Deletes(_)) => WIDER_DELETION,
+            _ => WIDER_FIELD,
+        };
         lines.push(format!(
-            "wider, if the field is read generically: {} suites: {}",
+            "{lead}{} suites: {}",
             result.wider.len(),
             run_line(&result.wider)
         ));
