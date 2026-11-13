@@ -166,6 +166,9 @@ end
 -- the bar does not make it all)
 local function order(spec: any): { any }?
 	local g, area, floor, rides, place = Food.orderAt(spec.seat, spec.place)
+	if Food.closed(floor) then
+		return nil -- the lifts do not serve its floor: the player is told the house does not serve the table
+	end
 	for class in spec.items do
 		if not Kitchen.barMakes(Food.FOOD, place, class) and not (area and served[area]) and not rides then
 			return nil
