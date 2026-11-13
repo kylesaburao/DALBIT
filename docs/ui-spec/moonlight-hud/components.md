@@ -437,7 +437,9 @@ next slot. Examples: BOUGHT, GIFT SENT, BUY FAILED, ECLIPSE ONLY.
 
 A Track holds Pills. It is `HudTracks.tabs` and `HudTracks.track` as today: a `TrackFill` well with a `TrackBorder`
 line, `TrackPadding` 4 inside and between the pills, fully round on one row and `TrackRadius` on more. It is only as
-wide as its pills.
+wide as its pills. The MOON panel's tab track, where it is wider than its room on a phone, scrolls across inside it
+with a fade at each end where more lies past: the least that shows the selected pill whole and clear of those fades
+(`MoonScrollRules.tabScroll`); an unselected pill at an end may be cut, as the phone boards draw it.
 
 ### ListRow
 
@@ -469,7 +471,9 @@ out past them to hold a focus ring. Every row's name steps down a tier and then 
 (18, Primary), so it outranks the rows' 14 px names. Its META words or Amount stand at its right: at the content edge
 (STATS' and EVENTS' state; EVENT's ON or OFF is a Tag), or ending at the action column (GOALS' all-done bonus, as the
 Tabs board draws it). The title stands `RowGap` (8) over the first action or pick row and `SectionGap` (16) over the
-first fact row. Sections stand `BlockGap` (32) apart.
+first fact row. Sections stand `BlockGap` (32) apart. At a scroller's top or bottom edge a title is whole or not shown:
+a title row partly past the edge shows nothing until it scrolls whole into view (`MoonHeadings`), never cut through its
+letters; its row keeps its place.
 
 - **Pick (GIFT TO):** pressed whole, with no button inside. It is `ButtonHeight` tall and as wide as the list, its words
   `ChipPaddingX` in from its pill's ends. The name is VALUE, left; one META detail is right-aligned on the content edge.
