@@ -14,8 +14,9 @@
 //!   [`SiteError::Unported`].
 //! - [`register`]: one `register_*` per layer.
 //! - [`section`]: the run end to end ([`section::build_all`]) and the page it writes.
-//! - [`oracle`]: the committed Site page decoded into rows keyed by Meta and model family, the packages' shared
-//!   oracle and the diff report's reader; [`diff`]: the per-element diff report against the committed page.
+//! - [`oracle`]: the held Python Site page (and any written one) decoded into rows keyed by Meta and model family, the
+//!   packages' shared oracle and the diff report's reader; [`diff`]: the per-element diff report against the committed
+//!   page.
 
 pub mod checks;
 pub mod consts;

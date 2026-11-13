@@ -3,15 +3,19 @@
 //! facts are [`FillFacts`](crate::facts::FillFacts). Modules and packages (design section 8):
 //!
 //! - [`plaza`] (S4): `site.plaza.<course>`; [`entry`] (S4): `site.entry.<part>`.
+//! - [`apron`] (S7, Stage B): `site.apron.<T>`, the stone between a tower's hull and what stands at grade.
 //! - [`forecourt`], [`exit`], [`walk`], [`face_kerb`], [`footpath`] (S5).
 //! - [`yard`], [`service_head`], [`frames`], [`approach`] (S6).
+//! - [`entrance_court`] (S9, Stage B): `site.entrance_court.<T>`.
 //! - [`lawn`] (S4).
 //! - [`cut`]: `tower_cut`, the plaza's and the exits' cut against the towers (S4).
 //! - [`out`]: the part writer every fill writes through ([`out::Out`]) (S5).
 //! - [`path`]: the shared path and pad builders, with [`path::Paving`] (S5).
 
 pub mod approach;
+pub mod apron;
 pub mod cut;
+pub mod entrance_court;
 pub mod entry;
 pub mod exit;
 pub mod face_kerb;

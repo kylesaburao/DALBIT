@@ -1,4 +1,4 @@
-//! The page classes of a fill's comparison with the committed Site page (pull it in with
+//! The page classes of a fill's comparison with the held Python Site page (pull it in with
 //! `#[path = "support/page_classes.rs"] mod page_classes;`): an element's parts keyed by their own Meta and model family
 //! ([`keyed`]), and each difference from the page classed ([`check`]): a row one rounded input off ([`rounded`]), a
 //! built row the page hides inside another element's part ([`within`]), or unexplained.
@@ -8,10 +8,9 @@ use std::collections::BTreeMap;
 
 use geom::Milli;
 use seoul_core::ElementRows;
-use seoul_core::decode::read_section;
 use seoul_core::rows::{Cell, Part, Ref, RowKey};
 use seoul_site::names::rows::house_source;
-use seoul_site::oracle::{OracleKey, OracleRow, PAGES, SECTION, compare, family_of};
+use seoul_site::oracle::{OracleKey, OracleRow, compare, family_of, stage_a_section};
 
 use super::site_view::repo;
 
@@ -66,9 +65,9 @@ pub fn keyed(e: &ElementRows, role: &str) -> Keyed {
     out
 }
 
-/// The committed Site page's rows.
+/// The held Python Site page's rows (`oracle::stage_a_section`).
 pub fn page_rows() -> ElementRows {
-    read_section(&repo().join(PAGES), SECTION).unwrap().rows
+    stage_a_section(&repo()).unwrap().rows
 }
 
 /// Whether `inner` lies wholly inside the box `outer` (plan corners and z range).

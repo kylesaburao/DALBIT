@@ -59,14 +59,13 @@ impl<'a> Subject<'a> {
 
     /// Every placer's tops whose kind `keep` takes, as an index (`Index(o.surfaces ...)`).
     pub fn tops(&self, keep: impl Fn(Surface) -> bool) -> Result<RectIndex, SiteError> {
-        let rects: Vec<[f64; 5]> = self
-            .placed
-            .iter()
-            .flat_map(|(_, o)| o.facts.tops.iter())
-            .filter(|t| keep(t.surface))
-            .map(|t| t.rect)
-            .collect();
-        RectIndex::new(&rects)
+        RectIndex::with_tris(
+            self.placed
+                .iter()
+                .flat_map(|(_, o)| o.facts.tops.iter())
+                .filter(|t| keep(t.surface))
+                .map(|t| (t.rect, t.tri)),
+        )
     }
 
     /// Every placer's bases, as an index (`Index(o.bases)`).

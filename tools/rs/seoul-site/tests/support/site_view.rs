@@ -93,11 +93,15 @@ pub fn footprints(repo: &Path) -> Vec<Footprint> {
 
 /// The layer 1 and 2 facts of the repo, as the builds make them.
 pub fn view_inputs(repo: &Path) -> ViewInputs {
+    view_inputs_on(repo, footprints(repo))
+}
+
+/// The layer 1 and 2 facts of the repo on the footprints `footprints` (in `TOWER_NAMES` order).
+pub fn view_inputs_on(repo: &Path, footprints: Vec<Footprint>) -> ViewInputs {
     let district = inputs::district::from_repo(repo).unwrap();
     let block = inputs::district_block::from_repo(repo).unwrap();
     let archive = inputs::archive::from_repo(repo).unwrap();
     let below: Vec<PlateOpening> = inputs::openings::from_repo(repo).unwrap();
-    let footprints = footprints(repo);
     let openings: Vec<Option<PlateOpening>> = OPENINGS
         .into_iter()
         .map(|o| opening(o, &below, &archive, &district, &block, &footprints).unwrap())

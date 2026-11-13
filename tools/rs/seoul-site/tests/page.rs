@@ -1,5 +1,5 @@
-//! Whole-page parity (package S8a): the Site run's written page, decoded as the committed one is
-//! (`oracle::PageOracle`), against `studio/context/SeoulPlanSite.luau` at page precision, key by key (Meta plus
+//! Whole-page parity (package S8a): the Stage A Site run's written page, decoded as the held Python page is
+//! (`oracle::PageOracle`), against that page (`oracle::STAGE_A_PAGE`) at page precision, key by key (Meta plus
 //! family, as multisets), the Pieces in order and the tables after the rows. The page is written under the test's own
 //! target folder, never over the committed page. Every key that differs is pinned with its counts and its cause
 //! (s8-notes, rust-site.md section 9):
@@ -97,13 +97,16 @@ fn diffs(want: &PageOracle, got: &PageOracle) -> BTreeMap<Key, KeyDiff> {
         .collect()
 }
 
-/// The page of `build` written under `dir` and decoded, with the committed page.
+/// The page of `build` written under `dir` and decoded, with the held Python page.
 fn both(build: &SiteBuild, dir: &str) -> (PageOracle, PageOracle) {
     let repo = site_run::repo();
     let p = page(build, &Finishes::load(&repo).unwrap()).unwrap();
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(dir);
     write(&root.join(PAGES), &p).unwrap();
-    (PageOracle::load(&repo).unwrap(), PageOracle::load(&root).unwrap())
+    (
+        PageOracle::load(&repo).unwrap(),
+        PageOracle::read(&root.join(PAGES)).unwrap(),
+    )
 }
 
 /// The tables after the rows and the Pieces are the page's; the written page keys every part.

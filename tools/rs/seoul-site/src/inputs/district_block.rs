@@ -1,13 +1,14 @@
 //! `site.district_block.main` (layer 1, package S1): the District block (Boulevard, ServiceRoad, Yard, PlateCuts), read
-//! from the committed Site page and held: DistrictPlan is built from it and stays as it is (the director's answer
-//! (a)). [`read`] gives it from the page's table, as written (page precision).
+//! from the held Python Site page (`oracle::STAGE_A_PAGE`, the `page.Site` item) and held: DistrictPlan is built from
+//! it and stays as it is (the director's answer (a)). [`read`] gives it from the page's table, as written (page
+//! precision).
 
 use graph::{BuildInputs, Node, NodeId, SourceId};
 use seoul_core::peers::{At, PageTree};
 
 use crate::error::SiteError;
 use crate::facts::{DistrictBlock, ServiceRoad};
-use crate::inputs::read::{facts_out, page_tree, rect_map, repo_tree};
+use crate::inputs::read::{facts_out, page_tree, rect_map};
 use crate::names::ids::{self, PAGE_SITE};
 use crate::names::kinds::{DISTRICT_BLOCK, Layer};
 use crate::names::rows::key;
@@ -18,13 +19,13 @@ pub fn id() -> Result<NodeId, SiteError> {
     ids::main(DISTRICT_BLOCK)
 }
 
-/// The build: [`read`] on the committed Site page. It places no part and reserves no keep-out.
+/// The build: [`read`] on the held Python Site page. It places no part and reserves no keep-out.
 pub fn build(inputs: &BuildInputs) -> BuildResult<DistrictBlock> {
     let tree = page_tree(inputs, PAGE_SITE)?;
     facts_out(DISTRICT_BLOCK, read(&tree)?)
 }
 
-/// `seoul.site.district_block.main`: the committed Site pages (`page.Site`).
+/// `seoul.site.district_block.main`: the held Python Site page (`page.Site`).
 pub fn node(ctx: &NodeCtx, sources: &[SourceId]) -> Result<Node, SiteError> {
     element_node(
         ctx,
@@ -35,9 +36,9 @@ pub fn node(ctx: &NodeCtx, sources: &[SourceId]) -> Result<Node, SiteError> {
     )
 }
 
-/// The District block from the repo's committed Site page ([`read`], as the build).
+/// The District block from the repo's held Python Site page ([`read`], as the build).
 pub fn from_repo(repo: &std::path::Path) -> Result<DistrictBlock, SiteError> {
-    read(&repo_tree(repo, &seoul_core::assemble::section_module(PAGE_SITE))?)
+    read(&crate::oracle::stage_a_texts(repo)?.tree()?)
 }
 
 /// The District block from the Site page's table (`District`).

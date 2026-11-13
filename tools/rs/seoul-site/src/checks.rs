@@ -120,6 +120,7 @@ pub const CHECKS: [SiteCheck; 42] = [
             kinds::FORECOURT,
             kinds::WALK,
             kinds::FOOTPATH,
+            kinds::ENTRANCE_COURT,
             kinds::SERVICE_HEAD,
             kinds::APPROACH,
         ],

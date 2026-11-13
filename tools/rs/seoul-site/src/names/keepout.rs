@@ -60,7 +60,7 @@ pub struct KeepOutRow {
 
 /// The drum's disc (`Site.drum`, s2's outline at grade).
 pub const DRUM: &str = "drum";
-/// A tower's footprint, as its convex parts (`Site.solid_parts`).
+/// A tower's footprint, as what stands at grade (`Footprint::parts`, convex).
 pub const FOUNDATION: &str = "foundation";
 /// A portal column's outline (`Site.columns`).
 pub const COLUMN: &str = "column";
@@ -84,14 +84,16 @@ const PAGE_JOINT: ClearanceSource = ClearanceSource::Page {
 };
 
 /// The fills (layer 3).
-pub const FILLS: [&str; 12] = [
+pub const FILLS: [&str; 14] = [
     kinds::PLAZA,
+    kinds::APRON,
     kinds::ENTRY,
     kinds::FORECOURT,
     kinds::EXIT,
     kinds::WALK,
     kinds::FACE_KERB,
     kinds::FOOTPATH,
+    kinds::ENTRANCE_COURT,
     kinds::YARD,
     kinds::SERVICE_HEAD,
     kinds::FRAMES,
@@ -99,14 +101,16 @@ pub const FILLS: [&str; 12] = [
     kinds::LAWN,
 ];
 /// Every kind that places a part or piece: the fills and the pieces (layer 4).
-pub const PLACERS: [&str; 15] = [
+pub const PLACERS: [&str; 17] = [
     kinds::PLAZA,
+    kinds::APRON,
     kinds::ENTRY,
     kinds::FORECOURT,
     kinds::EXIT,
     kinds::WALK,
     kinds::FACE_KERB,
     kinds::FOOTPATH,
+    kinds::ENTRANCE_COURT,
     kinds::YARD,
     kinds::SERVICE_HEAD,
     kinds::FRAMES,
@@ -117,14 +121,16 @@ pub const PLACERS: [&str; 15] = [
     kinds::GROVES,
 ];
 /// The fills that lay walkable tops.
-const PAVERS: [&str; 11] = [
+const PAVERS: [&str; 13] = [
     kinds::PLAZA,
+    kinds::APRON,
     kinds::ENTRY,
     kinds::FORECOURT,
     kinds::EXIT,
     kinds::WALK,
     kinds::FACE_KERB,
     kinds::FOOTPATH,
+    kinds::ENTRANCE_COURT,
     kinds::YARD,
     kinds::SERVICE_HEAD,
     kinds::FRAMES,
