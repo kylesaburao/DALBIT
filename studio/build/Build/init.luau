@@ -296,7 +296,7 @@ function Systems.Stair(f)
 	Build.Stair.stair(f, "MonolithicStair")
 end
 
--- Both floors' facade on all four sides, without fins (brief 66 answer 3): the main floor's bays, and the lower
+-- Both floors' facade on all four sides, finless (brief 66 answers 3 and 21.4; every line passes noFins): the main floor's bays, and the lower
 -- floor's along UMBRA and ECLIPSE, which are open to it (Plan.TINTED_GLASS, in TintedGlass), and in front of HWA's
 -- solid walls, every span the tints leave, in TowerOak panels (Kit.Room.Finish.Oak; answer 21.17).
 function Systems.Envelope(f)
