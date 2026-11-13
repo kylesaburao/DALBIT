@@ -9,7 +9,7 @@
 //! | `stadium-roof-skin` | the Roof page's rows | 0; as above |
 //! | `stadium-rig-clearance` | Production's rings and fixtures (page), the rig envelopes (input) | `RING_CLEAR`, `FIXTURE_CLEAR`, `BEAM_GAP` ([`rig`]) |
 //! | `interface-band` | G2's rows (input) | 0; touching within `Kit.Detail.JOINT_TOL` |
-//! | `junction` | GUST's junction storey ([`Junction`]); under the move (`game::junction::GLAZING` on) the building's plate in it ([`plate`]) | 0 |
+//! | `junction` | GUST's junction storey ([`Junction`]); under the move (`game::junction::GLAZING` on) the building's plate in it and the sitting steps outside it ([`plate`]) | 0 |
 //! | `lift-core`, `below-heads`, `walk` | the lobbies and cores, the landings below, the walks' headroom (inputs, sized by their owners) | 0 |
 //!
 //! The drum and roof keep-outs are the volume's solids for placement; the stadium check measures the whole volume,
@@ -58,9 +58,23 @@ pub const JUNCTION_INSET: f64 = 30.0;
 const OWNER_ROOT: &str = "seoul.towers";
 
 /// GUST's junction storey: its footprint (block 2's outline inset [`JUNCTION_INSET`], plan) from [`JUNCTION_FLOOR`]
-/// to [`JUNCTION_TOP`]; under the move, the building's plate in it ([`plate::PlateValues::keep_out`]).
+/// to [`JUNCTION_TOP`]; under the move, the building's plate in it grown by the sitting steps
+/// ([`plate::PlateValues::keep_out`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Junction {
+    /// The footprint, convex and counter-clockwise.
+    pub outline: Vec<Vec2>,
+    /// The floor.
+    pub z0: f64,
+    /// The top.
+    pub z1: f64,
+    /// The volumes it grows by beside its footprint (under the move, the sitting steps); none for the storey.
+    pub growth: Vec<Growth>,
+}
+
+/// A volume the junction keep-out grows by beside its footprint: a footprint from a floor to a top.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Growth {
     /// The footprint, convex and counter-clockwise.
     pub outline: Vec<Vec2>,
     /// The floor.
@@ -76,12 +90,16 @@ impl Junction {
             outline: offset(block2, -JUNCTION_INSET)?,
             z0: JUNCTION_FLOOR,
             z1: JUNCTION_TOP,
+            growth: Vec::new(),
         })
     }
 
-    /// Its volume.
-    pub fn solid(&self) -> Result<Solid> {
-        Ok(Solid::Prism(Prism::new(&self.outline, self.z0, self.z1)?))
+    /// Its volume: its footprint's prism, then each growth's.
+    pub fn solids(&self) -> Result<Vec<Solid>> {
+        std::iter::once((&self.outline, self.z0, self.z1))
+            .chain(self.growth.iter().map(|g| (&g.outline, g.z0, g.z1)))
+            .map(|(outline, z0, z1)| Ok(Solid::Prism(Prism::new(outline, z0, z1)?)))
+            .collect()
     }
 }
 
@@ -172,7 +190,7 @@ pub fn reserve(peers: &PeerPages, inputs: &Inputs<'_>) -> Result<KeepOuts> {
             Ok(KeepOut::inflated(rig_o.clone(), rig_k.clone(), &r.solid, need)?)
         })
         .collect::<Result<Vec<_>>>()?;
-    let junction = inputs.junction.map(Junction::solid).transpose()?;
+    let junction = inputs.junction.map(Junction::solids).transpose()?.unwrap_or_default();
     let lists = [
         plain(Class::StadiumDrumWall, std::slice::from_ref(&drum))?,
         plain(Class::StadiumRoofSkin, &peers.roof)?,
