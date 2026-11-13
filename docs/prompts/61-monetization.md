@@ -1203,33 +1203,31 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
         Frame turns, the way MixPanelJog's `arm` already carries the jog's notches. Every knob on the panel shares the
         code (EQ, filter, the rest), so each is fixed at once. Done when, at every value across the sweep, the bar's
         inner end stays at the dial's centre. Owner: g2 (the hall DJ panel), after the usage cut and the move.
-     2. **The mix clips and ducks** (the user, 2026-11-12: "when mixing, roblox seems to be ducking or distorting
-        audio. When I took a macos screen recording with audio, the playback was super distored on youtube and
-        discord"). The user's own analysis of that recording: the audio peaked about 12 dB above full scale. The
-        waveform was intact above the ceiling, so the client's output itself runs hot and clips downstream; turning
-        the file down 14 dB gave a clean −1.8 dB peak. The user, clarifying: it sounds fine in game and is distorted
-        only in the recording; they suspect Roblox's or macOS's audio auto-ducks playback. The director's reading:
-        the recording kept the client's float samples above full scale. In game, something after the capture point
-        limits them before the ears (the Mac's speaker or output processing, or Roblox's own), so the overload is
-        masked live and heard on YouTube and Discord, which clip it. Either way, the client's output runs about 12 dB
-        over full scale, so the fix is the level, not the recorder. The user also: "I think that might have to do
-        with the playback during DJ'ing sounding off". A limiter working hard on a two-deck mix pumps and squashes
-        it, so the fix's check includes how the mix sounds live: after the level fix, a two-deck mix sounds clean in
-        Play as well as in a recording. What the director found in code: the hall mix has no headroom stage, limiter or compressor
-        anywhere in the chain. Both decks run at full level into an equal-power crossfader (about +3 dB at the centre
-        before any EQ boost), out through the hall's emitters, and nearby emitters add up at the listener. To do
-        (g2, after the move): measure the level at each stage (deck, EQ, channel fader, crossfader, master, emitters
-        heard at the booth and on the floor) with both decks playing and the crossfader at the centre, and name where
-        the 12 dB comes from before choosing a fix (gain staging, a master AudioCompressor as a limiter, or fewer or
-        quieter emitters at the booth). Done when a two-deck mix at full channel and centre crossfader peaks below
-        full scale in a client recording, with no audible ducking, at the hall's current loudness for a single
-        track. HEADPHONE's private path gets the same check.
-        The user suspects an audio system in the path. Three client systems rewire what reaches the ears, and each is
-        a suspect. (a) `Mixer.client` / `MixerGraph`: for every Wire into an AudioEmitter or AudioDeviceOutput it puts
-        a group fader in front and re-points the Wire. (b) `TipsyMuffle` / `TipsyMuffleChains`: a low-pass and echo
-        chain in front of every AudioDeviceOutput, the listener's included, with every Wire into the output
-        re-pointed. While tipsy, the echo and low-pass are heard as smearing or ducking. (c) `MixEngine`'s HEADPHONE
-        branch, its own AudioDeviceOutput (`Node.PhonesOut`). One lead to test first: four coherent copies of one
-        signal sum to exactly +12 dB. Check that each deck reaches each output once only: through the hall's
-        emitters to the listener, the phones branch, and any Wire left behind when the Mixer and the muffle re-point
-        it. Count the Wires into each AudioDeviceOutput and its chain inputs while mixing, sober and tipsy.
+     2. **The game's audio output runs about 12 dB over full scale, venue-wide** (the user, 2026-11-12: "when mixing,
+        roblox seems to be ducking or distorting audio. When I took a macos screen recording with audio, the playback
+        was super distored on youtube and discord"; then: "I suspect roblox's audio system or macos might be auto
+        ducking the playback which is why it sounds fine in game, but is totally distorted in a recording"; "I think
+        that might have to do with the playback during DJ'ing sounding off"; and: "the +12db audio you mention is not
+        specific to the dj feature, I observe it when just recording video inside ECLIPSE or HANMADANG").
+        - **What the recording shows** (the user's own analysis): it peaked about 12 dB over full scale, with the
+          waveform intact above the ceiling. Turning it down 14 dB gave a clean −1.8 dB peak. So the client's float
+          output is over full scale. Live, something after the capture point limits it (the Mac's output or speaker
+          processing, or Roblox's own), which masks the overload and squashes the sound. YouTube and Discord clip it.
+          The fix is the game's level, not the recorder.
+        - **Scope:** the house's own music in ECLIPSE and HANMADANG (the shows' playlists, the club tracks at asset
+          volume 0.8, their emitters and the listener), not only the hall DJ panel. The DJ mix may add to it: a Sonnet
+          read of MixEngine found HEADPHONE's branch taps each deck at level 1, before the track's asset volume (0.5),
+          the channel fader and the crossfader (MixEngine.luau:375-387; MixConfig.luau:356). That puts it about 6 dB
+          hotter than the hall path, on its own AudioDeviceOutput. In the code, the Mixer's group faders and the Tipsy
+          muffle re-point each Wire in series and leave no copies.
+        - **To do (g2, after the move):** in Play, in ECLIPSE and in HANMADANG with the house music and no DJ, then at
+          the hall booth with two decks at full channel and the crossfader at the centre (HEADPHONE off, then on):
+          tap AudioAnalyzer peak and RMS at each stage (the player, the zone and room faders, the group fader, the
+          emitters heard at the listener, the muffle input, PhonesOut) and count the Wires into each
+          AudioDeviceOutput. Name where the 12 dB comes from: how many emitters a listener in ECLIPSE hears at once,
+          the tracks' own mastering, the asset volumes, the zone faders. Then give the game one gain plan with
+          headroom (Kit.Sound's levels, and a limiter on the master only if gain staging can't do it). Palette and
+          Lighting stay frozen; the sound levels are Kit.Sound's and need no unfreeze.
+        - **Done when:** client recordings in ECLIPSE, HANMADANG, the dining rooms and a two-deck hall mix (HEADPHONE
+          on and off) peak below full scale, with each venue's loudness matched to today's as heard in game, and the
+          DJ mix sounds clean live.
