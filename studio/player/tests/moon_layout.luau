@@ -509,11 +509,13 @@ end)
 -- the g2 batch-E captures (STATS and GOALS at 667 x 375, desktop GOALS): the body's scroll bar drew on the panel's ring,
 -- while SHOP's scroller bar stands inside the edge. For both modes the body's bar (RingWidth, at its frame's right)
 -- stands outside the content box and clear of the panel's ring (compact: inside the rect; wide: outside the frame),
--- the content box keeps the padding, and a ring outside a box flush with the content's edge stays inside the body's clip
-test("the body's scroll bar stands inside the panel's edge, clear of the ring and the content", function()
+-- the content box keeps the padding, and a focus ring (ButtonFocusGap and RingWidth out) round a box flush with the
+-- content's edge stays inside the body's clip
+test("the body's scroll bar stands inside the panel's edge, clear of the ring, the content and a focus ring", function()
 	local W, ring = 600, D.RingWidth
+	local reach = D.ButtonFocusGap + D.RingWidth
 	for _, case in { { pad = V.CompactPadding, inner = true }, { pad = D.PanelPadding, inner = false } } do
-		local short, strip = MoonLayout.bodyEdge(case.pad, ring)
+		local short, strip = MoonLayout.bodyEdge(case.pad, reach)
 		local frameRight = W - short
 		local barFrom, barTo = frameRight - ring, frameRight
 		local contentRight = frameRight - strip
@@ -525,7 +527,7 @@ test("the body's scroll bar stands inside the panel's edge, clear of the ring an
 			barTo < ringFrom,
 			string.format("%s: the bar %.1f..%.1f meets the ring at %.1f", what, barFrom, barTo, ringFrom)
 		)
-		assert(frameRight >= contentRight + ring, what .. ": a ring outside a box at the content's edge is clipped")
+		assert(frameRight >= contentRight + reach, what .. ": a focus ring at the content's edge is clipped")
 	end
 end)
 
