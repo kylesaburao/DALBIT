@@ -19,7 +19,8 @@
 -- grid inside the pit floor's oval, SpotInset in from its edges) for DanceTime seconds, then walks to a free Seat in
 -- the ECLIPSE zone (Workspace.Dalbit.Building.Lower.Eclipse, the VIP ledge included, found again after a Building
 -- swap; a seat with an Occupant or one another NPC is heading for is skipped; a bench seat with no near place to stand
--- is taken from its bench's open end and slid into, and left the same way: SeatGroups.bench, NpcWalk.slide), sits for
+-- is taken from its bench's open end and slid into, and left the same way once its way is clear: SeatGroups.bench,
+-- NpcSlide), sits for
 -- SitTime seconds, and walks back to a free spot. At start about
 -- StartDancing of them dance and the rest sit, each part-way through its time, so they come and go one at a time.
 -- Walking uses PathfindingService (AgentRadius from Kit, no jumping; the pit is reached by its steps). A walker with
