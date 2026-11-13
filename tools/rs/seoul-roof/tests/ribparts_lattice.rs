@@ -5,8 +5,8 @@
 //! - no lattice part (rib or cross piece) meets a member's solid, the hub or a node past `JOINT_TOL`, and no node part
 //!   meets a member or the hub;
 //! - every piece end off a station touching a member or another lattice part within `JOINT_TOL` (`rib-end-touch`; the
-//!   hub's ends exempt): the ends that touch nothing are counted and printed by their face's kind (not asserted: the
-//!   rule's open figure is b5's).
+//!   hub's ends exempt), but for the inner ends [`LOOSE_AT_TURNS`] pins by identity: the ends that touch nothing are
+//!   asserted to be exactly those of the lobes built, and printed by their face's kind.
 //!
 //! The laid parts are checked as laid; their rows on the output lattice are counted apart (a pad at contact can pass
 //! `JOINT_TOL` by the lattice's rounding, `geom::cut`'s note).
@@ -30,12 +30,48 @@ use seoul_core::consts::RoofDims;
 use seoul_roof::joint::mitre::Shape;
 use seoul_roof::names::keepout::{HUB, LATTICE, NODE, STRUCTURE, class};
 use seoul_roof::names::rows::component;
+use seoul_roof::ribs::RibKey;
 use seoul_roof::ribs::cross::Try;
-use seoul_roof::ribs::parts::RibCounts;
+use seoul_roof::ribs::parts::{RibCounts, rib_id};
 use seoul_roof::ribs::pieces::PartKind;
 use seoul_roof::ribs::reads::REGISTRY_CELL;
 use seoul_roof::ribs::rib::STATION_REACH_SHARE;
 use serde_json::Value;
+
+/// A piece end by identity: its rib (lobe, family, index), its run, its piece's place in the run, and whether it is
+/// the piece's high end.
+type EndId = ((u32, u32, u32), usize, usize, bool);
+
+/// The inner piece ends at a turn that touch nothing, left by the turn's closer rules (`joint::mitre`, the Python's
+/// `seoul_roof_ribs_corner`): next to a station whose cap stands on the other piece, the turn's mitre wedge isn't
+/// laid, so the gap at this end stays open. Near SKY GATE's corner:
+/// - `l1.f0.021` piece 23's low end (station 22) and `l1.f1.013` run 1 piece 6's high end (station 6):
+///   `joint::mitre::wedge` gives none (its reach across or its run to N's end plane within `JOINT_TOL`);
+/// - `l1.f0.021` piece 30's high end (station 30): `joint::mitre::closers` lays no wedge longer than either piece, and
+///   the wedge is longer than piece 30.
+const LOOSE_AT_TURNS: [EndId; 3] = [
+    ((1, 0, 21), 0, 23, false),
+    ((1, 0, 21), 0, 30, true),
+    ((1, 1, 13), 1, 6, true),
+];
+
+/// An end's identity as printed.
+fn end_name(rib: &graph::NodeId, run: usize, k: usize, high: bool) -> String {
+    format!("{rib} run {run} piece {k} {}", if high { "high" } else { "low" })
+}
+
+/// [`LOOSE_AT_TURNS`] in lobes `lobes`, as printed.
+fn pinned(lobes: &[usize]) -> Vec<String> {
+    let mut out: Vec<String> = LOOSE_AT_TURNS
+        .iter()
+        .filter(|((lobe, ..), ..)| lobes.contains(&(*lobe as usize)))
+        .map(|&((lobe, family, index), run, k, high)| {
+            end_name(&rib_id(RibKey { lobe, family, index }).unwrap(), run, k, high)
+        })
+        .collect();
+    out.sort();
+    out
+}
 
 fn arr(v: &Value) -> &Vec<Value> {
     v.as_array().expect("an array")
@@ -73,6 +109,7 @@ struct Found {
     stations: usize,
     ends: usize,
     loose: BTreeMap<String, usize>,
+    loose_ends: Vec<String>,
     landed: BTreeMap<String, (usize, usize)>,
     moved: Vec<(f64, String)>,
     in_member: usize,
@@ -95,6 +132,16 @@ struct Pieces<'a> {
     list: Vec<(usize, Shape)>,
     /// Each piece's end kinds (low, high): its run's end face's kind and whether it landed, where it is a run's end.
     kinds: Vec<[String; 2]>,
+    /// Each piece's ends' identities (low, high).
+    names: Vec<[String; 2]>,
+}
+
+/// A rib's pieces' ends' identities (`Pieces::names`).
+fn end_names(id: &graph::NodeId, out: &seoul_roof::ribs::parts::RibOut) -> Vec<[String; 2]> {
+    out.pieces
+        .iter()
+        .map(|bp| [false, true].map(|high| end_name(id, bp.run, bp.k, high)))
+        .collect()
 }
 
 /// A rib's pieces' end kinds (`Pieces::kinds`).
@@ -157,6 +204,11 @@ fn ends_of(f: &mut Found, p: &Pieces<'_>, all: &Registry, tol: f64, reach: f64, 
             if !touches {
                 let kind = p.kinds.get(n).map_or("cross piece", |k| k[e].as_str());
                 *f.loose.entry(kind.to_owned()).or_insert(0) += 1;
+                let name = p.names.get(n).map_or_else(
+                    || format!("{} part {j} {}", p.owner, if high { "high" } else { "low" }),
+                    |k| k[e].clone(),
+                );
+                f.loose_ends.push(name);
             }
         }
     }
@@ -272,6 +324,7 @@ fn holds(lobes: &[usize]) {
                     .map(|(j, p)| (j, p.shape))
                     .collect(),
                 kinds: end_kinds(&r.facts),
+                names: end_names(&r.id, &r.facts),
             });
         }
         let cross = &lobe.cross;
@@ -304,6 +357,7 @@ fn holds(lobes: &[usize]) {
                     .map(|(j, p)| (offset + j, p.shape))
                     .collect(),
                 kinds: Vec::new(),
+                names: Vec::new(),
             });
             offset += parts.len();
         }
@@ -356,6 +410,13 @@ fn holds(lobes: &[usize]) {
         "no lattice part in a member, the hub or a node (decisions 7 and 8)"
     );
     assert_eq!(f.node_in_member, 0, "no node part in a member or the hub");
+    let mut loose = f.loose_ends.clone();
+    loose.sort();
+    assert_eq!(
+        loose,
+        pinned(lobes),
+        "every piece end off a station touches a member or a lattice part (rib-end-touch), but the pinned turns"
+    );
 }
 
 fn print(f: &Found, d: &Value) {
@@ -412,7 +473,7 @@ fn print(f: &Found, d: &Value) {
     );
     let loose: usize = f.loose.values().sum();
     println!(
-        "  piece ends off a station: {}, touching nothing within JOINT_TOL: {loose} {:?}",
-        f.ends, f.loose
+        "  piece ends off a station: {}, touching nothing within JOINT_TOL: {loose} {:?} {:?}",
+        f.ends, f.loose, f.loose_ends
     );
 }

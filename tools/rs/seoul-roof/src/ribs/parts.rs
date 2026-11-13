@@ -5,8 +5,9 @@
 //!
 //! Each of its runs ([`rib_parts`]) is laid on its frames (`ribs::pieces`): its ends stop again on what they land on
 //! (decision 7: a member's end on the members' real solids, a second family end on the first family rib's built
-//! parts, never the frames' stand-ins or planes), then its fills, caps, mitres and pads; each part is placed against
-//! the keep-outs once (`ribs::reserve`, design row B1).
+//! parts, never the frames' stand-ins or planes; an end draws back for its fill only when the keep-outs lay that
+//! fill), then its fills, caps, mitres and pads; each part is placed against the keep-outs in that fixed order, never
+//! in rounds (`ribs::reserve`, design row B1), an end's fill tried first for its piece's draw-back.
 
 use geom::Vec3;
 use graph::{BuildInputs, Node, NodeId};
@@ -125,7 +126,8 @@ pub struct RibOut {
     pub pieces: Vec<BuiltPiece>,
     /// How its runs' ends stopped.
     pub ends: Vec<EndLanded>,
-    /// Its built plan range along its line (`rib_extent`), from its runs as laid before the keep-outs.
+    /// Its built plan range along its line (`rib_extent`), from its runs' pieces as laid, before placing cuts them
+    /// against the keep-outs (an end's draw-back already follows its fill's placing).
     pub extent: Option<(f64, f64)>,
     /// What laying it counted.
     pub counts: RibCounts,
@@ -268,7 +270,7 @@ fn lay_run_parts<S: KeepOutSource + ?Sized>(
     };
     let near: &NearFn<'_> = &near;
     let standing = pieces.iter().flatten().count();
-    let stops = cut_ends(c, &mut pieces, &faces, near)?;
+    let stops = cut_ends(c, &mut pieces, &faces, near, reserve)?;
     if let Some(e) = failed.into_inner() {
         return Err(e);
     }
