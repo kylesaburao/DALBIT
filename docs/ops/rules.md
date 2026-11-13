@@ -433,6 +433,10 @@ acceptance are in `docs/prompts/62-rust-tooling.md` order item 3.
    changed, never a hand-written list.
 6. **No fix-up loops:** a generator never places a piece and then lifts, shifts or trims it in repeated rounds until a
    check passes; a conflict found that way is fixed at its source, in the keep-out or the placement rule.
+7. **A new package is one switch:** every change it makes to an existing element (a cut, a removed light, rows merged
+   into another package's element) is keyed to that package being built, and its "nothing moves with it off" proof
+   (`towers --check` or the sums) runs on the final branch as committed, with no restore script or scratch edit (b6,
+   2026-11-13: gust-hall's balcony cut sat in the live junction table, and a restore script hid it).
 
 **Now:** new building code follows it from its first commit, and a building script that a task changes beyond a fix
 moves to it in that task (a fix to a script whose Rust rewrite is scheduled stays a fix). **Existing scripts** move in
