@@ -44,6 +44,14 @@
 //! against the same list), and a part whose layer the list lacks is an error ([`LAYER_UNRANKED`]). The default ranking
 //! is [`DetailLayer::ALL`], with [`DetailLayer::TOP`] its length, so every package that passes none places exactly as
 //! before. The hall's layers are in the one class table but not in the default ranking: the hall ranks them itself.
+//!
+//! **Declared joints** ([`place_joined`]; `docs/ops/rules.md` "Construction architecture" point 3): a caller may say
+//! which part each part stands on, where the two butt face to face in one plane, as a planting's stacked discs do. A
+//! step of either face of such a joint moves the other face with it, by the same distance the same way, so the two
+//! stay butted: when a disc's top steps back from a plane it shares with another finish, the cap standing on it grows
+//! down to the disc's new top, and when the cap's foot steps up, the disc grows up to it. Each part's other faces stay
+//! where its own steps put them. Without joints, as [`place_ranked`] places, a step that moves a face carrying a part
+//! leaves that part behind, floating.
 
 use geom::frame::{Frame, RowAngles};
 use geom::solid::Polyhedron;
@@ -393,7 +401,7 @@ pub fn place_seated(
 /// [`place_seated`], the layers ranked in `ranking` (module doc, "A placing's own ranking"): a face steps its layer's
 /// number there ([`DetailLayer::sets_in`]) past the stack, and the stack's window is the ranking's length. A part whose
 /// layer the ranking lacks is an error ([`LAYER_UNRANKED`]). A step that leaves a part thinner than `min`, the
-/// thinnest part its rows are built with (`PartRow::of_min`), is an error.
+/// thinnest part its rows are built with (`PartRow::of_min`), is an error. No joint is declared.
 pub fn place_ranked(
     parts: &mut [Placed],
     layers: &[DetailLayer],
@@ -402,6 +410,22 @@ pub fn place_ranked(
     seats: &[Seat],
     ranking: &[DetailLayer],
     min: f64,
+) -> Result<()> {
+    place_joined(parts, layers, fixed, v, seats, ranking, min, &[])
+}
+
+/// [`place_ranked`], with each part standing on the part `stands_on` names at its index (none past its end), a
+/// declared joint whose two faces step together (module doc, "Declared joints").
+#[allow(clippy::too_many_arguments)]
+pub fn place_joined(
+    parts: &mut [Placed],
+    layers: &[DetailLayer],
+    fixed: &[&PartRow],
+    v: Coplanar,
+    seats: &[Seat],
+    ranking: &[DetailLayer],
+    min: f64,
+    stands_on: &[Option<usize>],
 ) -> Result<()> {
     let seated = |n: Vec3, offset: f64| seats.iter().any(|s| s.holds(n, offset, v.tol));
     let sliver = sliver_area(v.tol);
@@ -479,6 +503,8 @@ pub fn place_ranked(
             }
         }
     }
+    let carried = joined(parts, &steps, stands_on, v.tol);
+    steps.extend(carried);
     for (i, k, end, by) in steps {
         let p = &mut parts[i];
         let left = p.solid.size[k] - by;
@@ -514,6 +540,59 @@ pub fn place_ranked(
         }
     }
     Ok(())
+}
+
+/// The face of `solid` that faces against the outward normal `n` in the plane at `offset` along `n`, within `tol`: its
+/// axis and end.
+fn facing(solid: &Solid, n: Vec3, offset: f64, tol: f64) -> Option<(usize, f64)> {
+    (0..solid.axes.len())
+        .flat_map(|k| ENDS.map(|end| (k, end)))
+        .find(|&(k, end)| {
+            let m = solid.axes[k] * end;
+            m.dot(n) <= -NORMAL_DOT && (m.dot(solid.centre) + solid.size[k] / HALF + offset).abs() <= tol
+        })
+}
+
+/// Whether a face of `a` butts a face of `b`: the two face each other in one plane, within `tol`, and the centre of
+/// `a`'s face lies on `b`'s (as a box reads it), as a cap stands on its disc. A caller reads its joints with it.
+#[must_use]
+pub fn butts(a: &Solid, b: &Solid, tol: f64) -> bool {
+    (0..b.axes.len())
+        .flat_map(|k| ENDS.map(|end| (k, end)))
+        .any(|(k, end)| {
+            let n = b.axes[k] * end;
+            let Some((ka, ea)) = facing(a, n, n.dot(b.centre) + b.size[k] / HALF, tol) else {
+                return false;
+            };
+            let centre = a.centre + a.axes[ka] * (ea * a.size[ka] / HALF) - b.centre;
+            (0..b.axes.len())
+                .filter(|m| *m != k)
+                .all(|m| centre.dot(b.axes[m]).abs() <= b.size[m] / HALF + tol)
+        })
+}
+
+/// The steps a declared joint's faces take with the `steps` of the faces they butt (module doc, "Declared joints"):
+/// for each step of a face of a joint's part, the other part's face butting it in its plane moves the same distance
+/// the same way, out of that part where the step moves into it.
+fn joined(
+    parts: &[Placed],
+    steps: &[(usize, usize, f64, f64)],
+    stands_on: &[Option<usize>],
+    tol: f64,
+) -> Vec<(usize, usize, f64, f64)> {
+    let mut out = Vec::new();
+    for (a, b) in stands_on.iter().enumerate().filter_map(|(a, b)| b.map(|b| (a, b))) {
+        for &(i, k, end, by) in steps.iter().filter(|s| s.0 == a || s.0 == b) {
+            let other = if i == a { b } else { a };
+            let s = &parts[i].solid;
+            let n = s.axes[k] * end;
+            let offset = n.dot(s.centre) + s.size[k] / HALF;
+            if let Some((k2, end2)) = facing(&parts[other].solid, n, offset, tol) {
+                out.push((other, k2, end2, -by));
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -626,5 +705,41 @@ mod tests {
         let mut parts = [part()];
         let err = place_seated(&mut parts, &[layer], &[&inside[0], &inside[1]], v, &[]).unwrap_err();
         assert!(matches!(err, LowerError::Thin { .. }), "{err:?}");
+    }
+
+    /// Catches a joint left behind by its bearer's step: a cap standing on a disc of its own finish, where a fixed row
+    /// of another finish shares the disc's top plane beside the cap. Without the joint the disc's top steps back and
+    /// the cap stays, a gap between; with it the cap's foot moves down with the disc's top, its own top where it was.
+    #[test]
+    fn a_declared_joint_steps_with_its_bearer() {
+        let v = coplanar();
+        let (disc, cap) = (
+            plan_box([0.0, 0.0, 0.0], [4.0, 4.0, 1.0], FINISHES[0]),
+            plan_box([1.0, 1.0, 1.0], [3.0, 3.0, 2.0], FINISHES[0]),
+        );
+        let beside = plan_box([3.5, 1.0, 0.5], [6.0, 3.0, 1.0], FINISHES[1]);
+        let fixed = PartRow::of(&beside.solid, &beside.finish, beside.tag).unwrap();
+        let layers = [DetailLayer::Blind, DetailLayer::Blind];
+        let top = |p: &Placed| p.solid.centre.z + p.solid.size[2] / HALF;
+        let foot = |p: &Placed| p.solid.centre.z - p.solid.size[2] / HALF;
+        let mut apart = [disc.clone(), cap.clone()];
+        place_seated(&mut apart, &layers, &[&fixed], v, &[]).unwrap();
+        assert!(foot(&apart[1]) - top(&apart[0]) > v.tol, "without the joint, a gap");
+        let mut joined = [disc, cap];
+        let all = DetailLayer::ALL;
+        place_joined(
+            &mut joined,
+            &layers,
+            &[&fixed],
+            v,
+            &[],
+            &all,
+            MIN_THICKNESS,
+            &[None, Some(0)],
+        )
+        .unwrap();
+        assert!(top(&joined[0]) < 1.0 - v.tol, "the disc's top steps");
+        assert!((foot(&joined[1]) - top(&joined[0])).abs() < EPS, "the cap stands on it");
+        assert!((top(&joined[1]) - 2.0).abs() < EPS, "the cap's top stays");
     }
 }
