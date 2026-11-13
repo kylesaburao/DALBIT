@@ -417,7 +417,7 @@ end
 local function moonTaken(): LiftTowers.Taken
 	local banks = table.clone(L.Banks)
 	table.insert(banks, L.Service.Bank)
-	local cars, floors = {}, { L.MAIN, L.LOWER, L.STREET, L.GARDEN }
+	local cars, floors = {}, { L.MAIN, L.LOWER, L.STREET }
 	for name in L.Numbers do
 		table.insert(cars, name)
 	end

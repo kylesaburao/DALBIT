@@ -10,10 +10,10 @@
 -- The banks (Lifts.banks): each bank is its cars, the live floors it serves (lowest first), its own Dispatch on those
 -- floors, a call panel on each of them, and whether 6a's tickets ride it (arrive, and depart without a bank, choose
 -- among those). The passenger banks (West, East) serve every live floor and take tickets; the service bank serves
--- Kit.Lifts.Service.Floors that are live (150, 151 and 181) and takes only the rider tickets depart names it for. A
+-- Kit.Lifts.Service.Floors that are live (150 and 151) and takes only the rider tickets depart names it for. A
 -- car meets each of its floors' landings through a door: a passenger car through its one door
 -- (Lifts.doors) on every floor, the service car through the core face's service door its floor's landing names
--- (Lifts.serviceDoors: 150's north face, 151's and 181's west), a door wall of its own for each face.
+-- (Lifts.serviceDoors: 150's north face, 151's west), a door wall of its own for each face.
 -- The tower banks (Kit.Lifts.Towers, LiftTowers' records; brief 42): banks in other towers and below the street, each
 -- on its own floors (never Kit.Lifts.Floors'), doors, shafts, car names and numbers, home floor and cab size, its
 -- landings, call panels, displays and directory plate on its own floors only, its lobbies' leaves tagged to its own
@@ -23,7 +23,7 @@
 --
 -- The contract (agreed with phase 6a):
 --   - floors are strings, the keys of Kit.Lifts.Floors: "151" is the main floor (the spawn floor), "150" the lower
---     floor; "G" and "181" once their lobbies are built;
+--     floor; "G" once its lobby is built;
 --   - Lifts.arrive(floor, n, timeout, from?) -> ticket (or nil on timeout). Takes an idle empty car of either passenger
 --     bank (Dispatch summon: moved to floor at once, unseen, its doors shut, reserved). With from (a live floor other than
 --     floor: the street, where the party came in), the car is summoned to from instead and given a car call to floor,
@@ -71,7 +71,7 @@
 --     (Lifts.front), facing out, where the caller sets any guest still in the car once it no longer is;
 --     ticket.stepOut(k) is guest k's straight step out at to (arrive's, an error without a ride). The car then
 --     serves its car calls, any player's included, or stays idle.
---     With bank = Kit.Lifts.Service.Bank (a rider ticket: a server riding the service car, 6b2's 181), floor and to
+--     With bank = Kit.Lifts.Service.Bank (a rider ticket: a server riding the service car), floor and to
 --     must both be Kit.Lifts.Service.Floors (else an error; nil when either is not live): the call is the service
 --     bank's, way toward to, every rider leaving floor that way sharing it, and the ticket is the same, its spots
 --     inside the service car behind its landing door at floor (that floor's face: Lifts.serviceDoors) and its exits
