@@ -40,7 +40,14 @@
 --   BuildingFrame.cframe(f, constructionY0): CFrame               the CFrame taking construction space (datum
 --                                                                 constructionY0, which is Kit.Y0) onto the frame:
 --                                                                 F * Kit.world(x, y, z) == toWorld(f, x, y, z)
--- Values: none of its own; the live frame is Kit.Building. Pure Luau apart from the three Vector3/CFrame builders.
+--   BuildingFrame.setModel(f, constructionY0, model)              a model built at run time in construction space (with
+--                                                                 Kit's part helpers) set on the frame once:
+--                                                                 model:PivotTo(cframe(f, constructionY0) *
+--                                                                 model:GetPivot()); at the identity frame it returns at
+--                                                                 once and touches nothing. A model placed relative to a
+--                                                                 built part needs no call: the part stands on the frame
+-- Values: none of its own; the live frame is Kit.Building. Pure Luau apart from the three Vector3/CFrame builders and
+-- setModel.
 -- ModuleScript at ServerStorage.DalbitBuild.BuildingFrame (Kit's sibling) and, for the clients,
 -- ReplicatedStorage.DalbitShared.BuildingFrame. Mirror of studio/build/BuildingFrame.luau in the project folder.
 -- Tested offline by studio/build/tests/building_frame.luau.
@@ -127,6 +134,13 @@ function BuildingFrame.cframe(f: Frame, constructionY0: number): CFrame
 	return CFrame.new(f.siteX, f.y0, -f.siteY)
 		* CFrame.Angles(0, BuildingFrame.yawRadians(f), 0)
 		* CFrame.new(-f.plateX, -constructionY0, f.plateY)
+end
+
+function BuildingFrame.setModel(f: Frame, constructionY0: number, model: Model)
+	if BuildingFrame.isIdentity(f) then
+		return
+	end
+	model:PivotTo(BuildingFrame.cframe(f, constructionY0) * model:GetPivot())
 end
 
 return table.freeze(BuildingFrame)
