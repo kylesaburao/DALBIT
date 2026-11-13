@@ -63,9 +63,9 @@ Kit.GroundHall = table.freeze({
 	y0 = -1999.8,
 })
 -- Where the street floor's lift hall (G) stands, the one switch: Site, the G lobby hall in the old megatall's district
--- block (Shophouse.hall), on Kit.Site, with the player spawn in the 151 lobby; Gust, the G elevator hall in GUST's
--- ground hall (Build/GroundHall), on Kit.GroundHall, with the player spawn in it. The test-place look and the move's
--- turn set Gust, with Kit.Building on the move's frame.
+-- block (Shophouse.hall), on Kit.Site; Gust, the G elevator hall in GUST's ground hall (Build/GroundHall), on
+-- Kit.GroundHall. The test-place look and the move's turn set Gust, with Kit.Building on the move's frame. It does
+-- not place the player spawn: that stands in the 151 lobby under either (Build's Systems.Spawn).
 Kit.ARRIVAL = table.freeze({ Site = "Site", Gust = "Gust" })
 Kit.Arrival = Kit.ARRIVAL.Gust
 -- The G elevator hall's model names: Build/GroundHall's root Model under Workspace.Dalbit and the core in it
