@@ -4,9 +4,10 @@
 --   Real.builder(Mock, modules, sources) -> (sectionKey) -> Model: a function that builds that section (SeoulNames.Plan's
 --     key) into a new unparented Model named as the section, the way SeoulBuild.buildWith does.
 -- modules holds the tree's required values and sources its module text, so a caller can name any commit's tree.
--- Stadium, Towers and Roof are always available. Below, Production and Site need their optional sources and modules. With
--- sources.walls and modules.BuildNames, gates are the real Walls over a stand-in DoorSwing template; without them, a Walls
--- that does nothing, since a gate's swing moves nothing a patch reads. Site's StreetKit runs over a stand-in Fitout (its
+-- Stadium, Towers and Roof are always available. A Scripts row finds its scripts in SeoulRows' script.Parent, which holds
+-- a stand-in for each script SeoulNames.Scripts names (Mock.allowlistScripts). Below, Production and Site need their
+-- optional sources and modules. With sources.walls and modules.BuildNames, gates are the real Walls over a stand-in
+-- DoorSwing template (Mock.script); without them, a Walls that does nothing, since a gate's swing moves nothing a patch reads. Site's StreetKit runs over a stand-in Fitout (its
 -- planter: one anchored box part and the soil's height, as seoul_site.luau's) and an empty Hall, which it doesn't call.
 -- Not a suite: its callers are.
 export type Modules = {
@@ -51,17 +52,17 @@ local Real = {}
 
 local function nothing() end
 
-local function doorTemplate(Mock: any, name: string): any
-	local template = Mock.new(SCRIPT_CLASS)
-	template.Name = name
-	template.Source = TEMPLATE_SOURCE
-	rawset(template, "Clone", function()
-		local copy = Mock.new(SCRIPT_CLASS)
-		copy.Name = name
-		copy.Source = TEMPLATE_SOURCE
-		return copy
-	end)
-	return template
+-- SeoulRows' modules: base, and a stand-in for each script the Scripts allowlist names (Mock.allowlistScripts), which
+-- SeoulRows finds by name in script.Parent as it finds them in ServerStorage.DalbitContext
+local function rowsModules(Mock: any, SeoulNames: any, base: { [string]: any }): { [string]: any }
+	local modules = table.clone(base)
+	-- a tree from before the allowlist has no Scripts rows
+	for _, entry in SeoulNames.Scripts or {} do
+		for _, template in Mock.allowlistScripts(entry) do
+			modules[template.Name] = template
+		end
+	end
+	return modules
 end
 
 local function wallsOf(Mock: any, modules: Modules, sources: Sources, realKit: any): any
@@ -72,7 +73,7 @@ local function wallsOf(Mock: any, modules: Modules, sources: Sources, realKit: a
 	return Mock.load(sources.walls, "Walls", {
 		Kit = realKit,
 		BuildNames = modules.BuildNames,
-		[name] = doorTemplate(Mock, name),
+		[name] = Mock.script(SCRIPT_CLASS, name, TEMPLATE_SOURCE),
 	})
 end
 
@@ -101,7 +102,7 @@ function Real.builder(Mock: any, modules: Modules, sources: Sources): (string) -
 	local base: { [string]: any } = { SeoulNames = SeoulNames, SeoulPlan = SeoulPlan }
 	base.SeoulParts = Mock.load(sources.parts, "SeoulParts", base)
 	base.SeoulRowsRead = Mock.load(sources.read, "SeoulRowsRead", base)
-	base.SeoulRows = Mock.load(sources.rows, "SeoulRows", base)
+	base.SeoulRows = Mock.load(sources.rows, "SeoulRows", rowsModules(Mock, SeoulNames, base))
 	base.SeoulShow = Mock.load(sources.show, "SeoulShow", base)
 	base.SeoulTowersFacade = Mock.load(sources.facade, "SeoulTowersFacade", base)
 	local M, P = SeoulNames.Modules, SeoulNames.Plan

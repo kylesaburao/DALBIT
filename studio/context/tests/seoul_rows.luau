@@ -656,36 +656,18 @@ do
 end
 
 -- ---------------------------------------------------------------- Scripts rows
--- the allowlist's SkyGlow source, its scripts' stand-ins (cloned as Roblox clones, a Script disabled as the templates
--- sit) in a source folder, and a base set with a Scripts row on Deck
+-- the allowlist's SkyGlow source, its scripts' stand-ins (Mock.allowlistScripts) in a source folder, and a base set with
+-- a Scripts row on Deck
 local GLOW_KEY = "SkyGlow"
 local SKY_GLOW = SeoulNames.Scripts[GLOW_KEY]
 local ART = Kit.SkyArt
-local SCRIPT, MODULE_SCRIPT, SOURCE = "Script", "ModuleScript", "LuaSourceContainer"
-local function sourceScript(class: string, name: string): any
-	local o = Mock.new(class)
-	o.Name = name
-	if class == SCRIPT then
-		o.Enabled = false
-	end
-	rawset(o, "IsA", function(self, c: string): boolean
-		return c == SOURCE or self.ClassName == c
-	end)
-	rawset(o, "Clone", function(self): any
-		local copy = sourceScript(self.ClassName, self.Name)
-		if class == SCRIPT then
-			copy.Enabled = self.Enabled
-		end
-		return copy
-	end)
-	return o
-end
+local SCRIPT, MODULE_SCRIPT = "Script", "ModuleScript"
 -- a folder holding the SkyGlow scripts but `skip` (by name)
 local function sources(skip: string?): any
 	local folder = Mock.new("Folder")
-	for i, name in SKY_GLOW.scripts do
-		if name ~= skip then
-			sourceScript(if i == 1 then MODULE_SCRIPT else SCRIPT, name).Parent = folder
+	for _, template in Mock.allowlistScripts(SKY_GLOW) do
+		if template.Name ~= skip then
+			template.Parent = folder
 		end
 	end
 	return folder
