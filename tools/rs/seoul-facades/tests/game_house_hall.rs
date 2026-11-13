@@ -19,9 +19,10 @@ use seoul_facades::game::ground::house_hall::{HALL, at};
 use seoul_facades::game::ground::{
     Ground, JUNCTION, LOBBY, M_CORE, M_LIFT, M_LOBBY, SKY_FLOOR, StopRole, StudyChange, WALK_CORE,
 };
+use seoul_facades::game::junction::Switch;
 use seoul_facades::lower::Placement;
 
-use ground_support::{ground, towers};
+use ground_support::{ground, ground_switched, towers};
 
 /// Points closer than this are one.
 const NEAR: f64 = 1e-6;
@@ -135,8 +136,20 @@ fn the_house_halls_numbers_are_in_the_towers_study_frame() {
     }
 }
 
+/// GUST's bank is gone and its junction storey stays reserved under either switch of the move, each stated
+/// (`layout_switched`): off, the junction prism is lowered hollow; on, the junction's glazing replaces it, none hollow.
 #[test]
 fn gust_has_no_bank_and_its_junction_stays_reserved() {
+    for (switch, hollow) in [(Switch::Off, true), (Switch::On, false)] {
+        let g = ground_switched(TowerKey::Gust, switch);
+        let junction = g.stops.iter().filter(|s| s.floor == JUNCTION).count();
+        assert_eq!(junction, 1, "GUST {switch:?}: the junction storey's volume");
+        assert_eq!(
+            g.changes.iter().any(|c| matches!(c, StudyChange::Hollow { .. })),
+            hollow,
+            "GUST {switch:?}: the junction prism lowered hollow"
+        );
+    }
     let g = ground(TowerKey::Gust);
     assert!(g.lifts.is_empty(), "GUST: lift rows");
     assert!(
@@ -148,12 +161,6 @@ fn gust_has_no_bank_and_its_junction_stays_reserved() {
     assert!(
         g.stops.iter().all(|s| s.floor != SKY_FLOOR),
         "GUST: a sky stop's volume"
-    );
-    let junction: Vec<_> = g.stops.iter().filter(|s| s.floor == JUNCTION).collect();
-    assert_eq!(junction.len(), 1, "GUST: the junction storey's volume");
-    assert!(
-        g.changes.iter().any(|c| matches!(c, StudyChange::Hollow { .. })),
-        "GUST: the junction prism lowered hollow"
     );
     // NEEDLE's bank stops at its street lobby and its crown; SKY GATE's ground level gives its street lobby (its sky
     // stop is the park's, L5's).
