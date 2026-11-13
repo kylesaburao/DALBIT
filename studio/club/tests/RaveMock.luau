@@ -244,6 +244,10 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		LeakBrightness = 1,
 		PitBox = cframe(v3(0, -2, 0)),
 		PitSize = v3(38, 0, 72),
+		-- the same pit as its corners, under the names the one-file ClubRig revisions the tests run (rave.sh's BASE, PREV
+		-- and SPLIT) read
+		PitMin = v3(-19, -2, -36),
+		PitMax = v3(19, -2, 36),
 		GlowMin = Kit.Detail.HALO_GLOW_MIN,
 		LevelLo = 0.05,
 		LevelHi = 0.2,
