@@ -10,15 +10,17 @@
 --     drift), its Rate jittered by CP.CLOUDS.rate_jitter with a Random seeded by CP.CLOUDS.seed.
 --   SkyCarriers.rain(Kit, Plan) -> { Carrier }
 --     the rain's carriers, each with its kind (SkyNames.Kind) and Rate at full rain; a Portal carrier also its Speed
---     and Lifetime. Drop: runs of Rain.Drop.run outside the main floor's glass (the plate's edge Plan.GLASS_IN in,
+--     and Lifetime. Every rain carrier stands on the Building: its plan points and plan axes go to the world through
+--     the building frame (Kit.Building), while the wind and the fall stay the site's (Kit.world's: the wind is a
+--     compass bearing). Drop: runs of Rain.Drop.run outside the main floor's glass (the plate's edge Plan.GLASS_IN in,
 --     less the portal's span) and the lower floor's tinted runs (Plan.TINTED_GLASS). Streak: strips round the plate's
 --     edge on Plan.Z_DECK_TOP, from Rain.Streak.out outside it in to an inset on the sides the wind blows toward the
 --     plate, leaning Rain.Streak.lean toward the wind, so no streak falls over the plate above Plan.Z_DECK_BOT
---     (asserted). Portal: a strip outside each open end of the portal under the soffit, slanting in so it lands
---     Rain.Portal.reach in, its life the fall from Plan.Z_SOFFIT to Plan.Z_MAIN, so each ends on the floor or within
---     the main slab (asserted).
+--     (asserted in the plate's terms). Portal: a strip outside each open end of the portal under the soffit, slanting
+--     in so it lands Rain.Portal.reach in, its life the fall from Plan.Z_SOFFIT to Plan.Z_MAIN, so each ends on the
+--     floor or within the main slab (asserted).
 -- ModuleScript at ServerScriptService.DalbitSky.SkyCarriers. Mirror of studio/sky/SkyCarriers.luau in the project
--- folder.
+-- folder. Tested offline (rain at a turned, raised frame) by studio/sky/tests/carriers.luau.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -42,25 +44,36 @@ export type Carrier = {
 	Lifetime: number?,
 }
 
--- the world frame helpers on Kit.world: a plan direction's world unit vector, the wind and the fall
+-- the world frame helpers: on the Building (the building frame, Kit.Building) a plate point's world point, a plate
+-- direction's world unit vector and a plate height's world height; on the site (Kit.world) the wind and the fall
 type Frames = {
-	origin: Vector3,
+	at: (x: number, y: number, z: number) -> Vector3,
 	worldDir: (x: number, y: number, z: number) -> Vector3,
+	height: (z: number) -> number,
 	wind: Vector3,
 	down: Vector3,
 }
 
 local function frames(Kit: KitApi): Frames
+	local building = Kit.Building
 	local origin: Vector3 = Kit.world(0, 0, 0)
-	local function worldDir(x: number, y: number, z: number): Vector3
+	local function siteDir(x: number, y: number, z: number): Vector3
 		return (Kit.world(x, y, z) - origin).Unit
 	end
 	local toward = math.rad(Kit.Atmosphere.Wind.toward)
 	return {
-		origin = origin,
-		worldDir = worldDir,
-		wind = worldDir(math.sin(toward), math.cos(toward), 0), -- the way the wind blows, level
-		down = worldDir(0, 0, -1),
+		at = function(x: number, y: number, z: number): Vector3
+			return BuildingFrame.toWorld(building, x, y, z)
+		end,
+		worldDir = function(x: number, y: number, z: number): Vector3
+			return BuildingFrame.toWorldVector(building, x, y, z).Unit
+		end,
+		height = function(z: number): number
+			local _, y = BuildingFrame.plateToWorld(building, 0, 0, z)
+			return y
+		end,
+		wind = siteDir(math.sin(toward), math.cos(toward), 0), -- the way the wind blows, level
+		down = siteDir(0, 0, -1),
 	}
 end
 
@@ -146,7 +159,7 @@ local function drops(Kit: KitApi, Plan: PlanApi, f: Frames, out: { Carrier })
 		local outDir = if alongPlanX then f.worldDir(0, outward, 0) else f.worldDir(outward, 0, 0)
 		local along = if alongPlanX then alongX else alongY
 		pieces(a0, a1, Dr.run, function(a: number, len: number)
-			local pos = if alongPlanX then Kit.world(a, off, (z0 + z1) / 2) else Kit.world(off, a, (z0 + z1) / 2)
+			local pos = if alongPlanX then f.at(a, off, (z0 + z1) / 2) else f.at(off, a, (z0 + z1) / 2)
 			table.insert(out, {
 				kind = N.Kind.Drop,
 				CFrame = frame(pos, outDir, along),
@@ -207,9 +220,9 @@ local function solveEdge(name: string, e: Edge, St: Streak, Plan: PlanApi, f: Fr
 end
 
 -- no streak's start, nor where it reaches the deck bottom, is over the plate: on one side of it, both are outside
-local function assertStreaksClear(Kit: KitApi, Plan: PlanApi, out: { Carrier }, fall: Vector3)
+local function assertStreaksClear(Kit: KitApi, Plan: PlanApi, f: Frames, out: { Carrier }, fall: Vector3)
 	local PLATE = Plan.PLATE
-	local bottomY = Kit.world(0, 0, Plan.Z_DECK_BOT).Y
+	local bottomY = f.height(Plan.Z_DECK_BOT)
 	local function outside(p: Vector3): { number }
 		local x, y = BuildingFrame.toPlate(Kit.Building, p) -- plan x, y (the building frame)
 		return { -x, x - PLATE, -y, y - PLATE }
@@ -260,7 +273,7 @@ local function streaks(Kit: KitApi, Plan: PlanApi, f: Frames, out: { Carrier })
 		local width = if alongLong then s.y1 - s.y0 else s.x1 - s.x0
 		pieces(a0, a1, St.run, function(a: number, len: number)
 			local z = Plan.Z_DECK_TOP + e.rise
-			local pos = if alongLong then Kit.world(a, mid, z) else Kit.world(mid, a, z)
+			local pos = if alongLong then f.at(a, mid, z) else f.at(mid, a, z)
 			table.insert(out, {
 				kind = N.Kind.Streak,
 				CFrame = frame(pos, fall, e.along),
@@ -269,7 +282,7 @@ local function streaks(Kit: KitApi, Plan: PlanApi, f: Frames, out: { Carrier })
 			})
 		end)
 	end
-	assertStreaksClear(Kit, Plan, out, fall)
+	assertStreaksClear(Kit, Plan, f, out, fall)
 end
 
 -- A strip outside each open end of the portal, its box's top at the soffit, slanting in: a streak falling the
@@ -287,7 +300,7 @@ local function portals(Kit: KitApi, Plan: PlanApi, f: Frames, out: { Carrier })
 		local dir = (f.down * Po.speed + f.worldDir(0, inward, 0) * across)
 		local size = Vector3.new(spanX, Po.depth, St.depth)
 		local up = rise(frame(Vector3.zero, dir.Unit, alongX), size)
-		local pos = Kit.world((Plan.INT_X + Plan.PORTAL_X1) / 2, edge - inward * Po.depth / 2, Plan.Z_SOFFIT - up)
+		local pos = f.at((Plan.INT_X + Plan.PORTAL_X1) / 2, edge - inward * Po.depth / 2, Plan.Z_SOFFIT - up)
 		local c: Carrier = {
 			kind = N.Kind.Portal,
 			CFrame = frame(pos, dir.Unit, alongX),
@@ -297,7 +310,7 @@ local function portals(Kit: KitApi, Plan: PlanApi, f: Frames, out: { Carrier })
 			Lifetime = height / Po.speed,
 		}
 		for _, p in corners(c.CFrame, c.Size) do
-			local z = p.Y - f.origin.Y - height -- plan z at the end of its life
+			local z = p.Y - f.height(0) - height -- plan z at the end of its life
 			assert(
 				z <= Plan.Z_MAIN + EPS and z >= Plan.Z_LOWER_CEIL,
 				"DalbitSky: a portal streak ends above the floor or below the main slab"
