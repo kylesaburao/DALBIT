@@ -7290,8 +7290,9 @@ Gusts         The server alone announces each gust, once per carry
               (UpdraftRules.atRow, within RowSlack), both within NetLatency
               of the request (UpdraftRules.settle). Every announcement spends that record, so
               one set-down plays one gust; a refused request is warned once
-              per reason, as is a request whose body no scan saw airborne (the
-              Humanoid's state not reaching the server). Every client then
+              per reason, as is a request from a body no scan has seen
+              airborne (the Humanoid's state may not reach the server). Every
+              client then
               plays the gust at that
               character: its sound, Kit.Sound.Assets.Gusts (the portal's city
               gusts, preloaded) as a one-shot, an AudioPlayer in the root

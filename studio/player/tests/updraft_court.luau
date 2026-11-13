@@ -271,8 +271,9 @@ test("standing on a bench top on the court: never caught, never seen out", funct
 	end
 end)
 
--- Catches a jump read as a fall from its peak: a jump on the court floor or from a bench top rises well over the
--- floor but began on it, under Plan.Z_LOWER; standing, walking and running jumps, landing where they rise.
+-- Catches a jump on the court taken for a fall: a jump on the court floor or off a bench top is airborne but began
+-- under Plan.Z_LOWER, so neither the client nor the server takes it, standing or moving (the fall record's own test
+-- below catches a level read at a jump's peak).
 test("jumping on the court and off a bench: never caught, never seen out", function()
 	for _, base in { 0, Plan.SEAT_Z } do
 		for _, v in { 0, WALK } do
@@ -360,7 +361,7 @@ end)
 
 -- dir1's case (a body teleported to rest on the court at plate (190, 265), in the north opening's line, beside one at
 -- x 148): at rest it is not a fall, so neither is caught (the north end's net covers the court there). The same
--- points in a fall from the lower floor's level are the north end's Net gust, unchanged: it rises under the soffit,
+-- points in a fall from the lower floor's level are the north end's Net gust: it rises under the soffit,
 -- over the guard and the pieces, and ends on its set-down row on the floor, the same at both.
 test("dir1's (190, 265) and (148, 265): at rest not caught; in a fall the same Net gust, under the soffit", function()
 	local z0 = Plan.Z_DECK_BOT + ROOT_UP
