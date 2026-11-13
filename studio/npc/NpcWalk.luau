@@ -42,8 +42,9 @@
 --                                    -- ProgressMin closer to this one
 --   NpcWalk.pocket(points, from, goal, cfg, fits) -- whether a path has a waypoint without a body's room (pure), past
 --                                    -- WaypointLookahead from from and goal
---   NpcWalk.retryRadius(cfg), NpcWalk.plan(radius, widen, narrow, compute, isPocket), NpcWalk.Plan -- a walk's plan
---                                    -- past the cfg's radius (NpcPlan's, pure: its header)
+--   NpcWalk.retryRadius(cfg), NpcWalk.plan(radius, widen, narrow, compute, isPocket), NpcWalk.Plan,
+--   NpcWalk.finalLeg(goal, cfg, turn, q) -- a walk's plan past the cfg's radius, and the final leg to a goal no plan
+--                                    -- reaches (NpcPlan's, pure: its header)
 --   NpcWalk.stepBack(npc, p)         -- a plain walk onto a waypoint passed, StandTime at most
 --   NpcWalk.progress(st, index, d, g, cfg) -- whether a walk update made progress (pure; st is the walk's record):
 --                                    -- ProgressMin closer to its waypoint (d) since that waypoint's first update, or
@@ -106,7 +107,9 @@
 -- behind the hall's vase plinths, which the navmesh's coarse voxels can pass) plans again with an agent Manners.Body
 -- wider, kept when that finds a path (counted as widened). A plan that finds no path at the cfg's radius plans again
 -- at the narrow agent's (retryRadius: UMBRA's, a 3-wide aisle's), kept when that finds one (counted as narrowPlans);
--- a cfg already that narrow does not. A re-plan that finds no path (the walker pushed or steered
+-- a cfg already that narrow does not. A walk (not direct) that still finds none takes the final leg (NpcPlan.finalLeg:
+-- a path to the nearest stand point within legReach of goal whose straight leg in is clear, NpcCast.legClear, then goal
+-- as its last waypoint; counted as finalLegs). A re-plan that finds no path (the walker pushed or steered
 -- off the navmesh) first steps back onto the last waypoint it passed, once a walk, and plans again (stepBacks). It
 -- gives up only when it is truly stuck: no path (a direct walk walks straight instead), or no progress for StuckTime
 -- (one clock across its re-plans). However long a walk takes, a walker making progress keeps walking;
@@ -165,7 +168,7 @@
 -- manners' and parties' (each also per group): sidesteps, yields and follows (a walker starting to step round a body,
 -- to give way to a carrier, or to slow behind a slower walker), crowd (senses in a crowd zone), plain (steering dropped
 -- for the plain path), narrowed (a party's layout narrowing), released (members leaving the formation), stalls
--- (members wedged in the formation), widened, narrowPlans and stepBacks (above), sightHolds (a waypoint held for want of sight of the next) and sidestepRefused
+-- (members wedged in the formation), widened, narrowPlans, finalLegs and stepBacks (above), sightHolds (a waypoint held for want of sight of the next) and sidestepRefused
 -- (steered targets turning to no room, a member's aim losing its way, player sidesteps without room).
 --
 -- cfg: AgentRadius, AgentHeight, WaypointSpacing, WaypointLookahead, StuckTime, WaypointReach (a step off a seat's
@@ -205,6 +208,8 @@ local NAMES = table.freeze({ SeatWeld = "SeatWeld" })
 
 -- the count a step out of a pocket adds to (WalkStats.stats)
 local STEP_OUTS = "stepOuts"
+-- the count a walk on a final leg adds to (WalkStats.stats)
+local FINAL_LEGS = "finalLegs"
 
 -- walkTo's reasons (false and why); Halted and Arrived are also a formation member's ends (NpcParty.End)
 local WHY = table.freeze({
@@ -230,6 +235,7 @@ NpcWalk.floorBy = NpcApproach.floorBy
 NpcWalk.retryRadius = NpcPlan.retryRadius
 NpcWalk.plan = NpcPlan.plan
 NpcWalk.Plan = NpcPlan.Plan
+NpcWalk.finalLeg = NpcPlan.finalLeg
 NpcWalk.choose = NpcApproach.choose
 NpcWalk.approaches = NpcApproach.approaches
 NpcWalk.wayOut = NpcApproach.wayOut
@@ -690,11 +696,11 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 	local paths = {}
 	local widen = if M then cfg.AgentRadius + M.Body else nil
 	local narrow = if legacy then nil else NpcWalk.retryRadius(cfg)
-	local function compute(radius: number)
+	local function compute(radius: number, target)
 		local path = paths[radius] or NpcWalk.newPath(cfg, radius)
 		paths[radius] = path
 		NpcWalk.stats.paths += 1
-		local ok = pcall(path.ComputeAsync, path, npc.root.Position, goal)
+		local ok = pcall(path.ComputeAsync, path, npc.root.Position, target)
 		if ok and path.Status == Enum.PathStatus.Success then
 			return path:GetWaypoints(), path
 		end
@@ -706,6 +712,25 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 		return NpcWalk.pocket(found, npc.root.Position, goal, cfg, function(p)
 			return NpcWalk.fits(p, p.Y, cfg)
 		end)
+	end
+	local function toGoal(radius: number)
+		return compute(radius, goal)
+	end
+	-- the final leg to a goal no plan reaches (NpcPlan.finalLeg): a plan at the walk's radii to its stand point, then
+	-- goal as the last waypoint, walked straight; nil when there is none
+	local function finalLeg()
+		local q = NpcCast.legQueries(cfg, function(to)
+			local found, foundPath = NpcWalk.plan(cfg.AgentRadius, nil, narrow, function(radius: number)
+				return compute(radius, to)
+			end, isPocket)
+			return found, foundPath
+		end)
+		local stand, found, foundPath = NpcWalk.finalLeg(goal, cfg, NpcCast.turnAt(goal, cfg), q)
+		if stand == nil or found == nil then
+			return nil, nil
+		end
+		table.insert(found, { Position = goal })
+		return found, foundPath
 	end
 	-- the stuck clock: the last progress, kept across re-plans
 	local progressed = os.clock()
@@ -729,7 +754,11 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 		if points then
 			NpcWalk.stats.pathHits += 1
 		else
-			local found, foundPath, how = NpcWalk.plan(cfg.AgentRadius, widen, narrow, compute, isPocket)
+			local found, foundPath, how = NpcWalk.plan(cfg.AgentRadius, widen, narrow, toGoal, isPocket)
+			if found == nil and not legacy and not direct then
+				found, foundPath = finalLeg()
+				how = if found ~= nil then FINAL_LEGS else nil
+			end
 			if found ~= nil then
 				points, planned = found, foundPath
 				if how ~= nil then

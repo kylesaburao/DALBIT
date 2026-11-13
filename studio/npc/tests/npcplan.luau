@@ -1,6 +1,8 @@
 -- Offline tests for a walk's plan past the cfg's path agent (studio/npc/NpcPlan.luau, NpcWalk.walkTo's plan): the
 -- cfg's radius first, a path through a pocket planned again wider, no path planned again at the narrow agent's radius
--- (UMBRA's), and a first plan that finds a clear path planned once, as before the retry. Run from the repo root:
+-- (UMBRA's), and a first plan that finds a clear path planned once, as before the retry; and the final leg to a goal
+-- no plan reaches (the nearest stand point within legReach with a path to it and a clear leg in). Run from the repo
+-- root:
 --     luau studio/npc/tests/npcplan.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The radii below are
 -- the tests' own (not Kit's).
@@ -109,6 +111,87 @@ test("plan: none when neither finds a path, and no retry without a narrow radius
 	points = NpcPlan.plan(R, WIDE, nil, compute, always)
 	eq(points, nil, "no narrow radius: none")
 	eq(table.concat(asked, ","), tostring(R), "the radii planned without a narrow radius")
+end)
+
+-- ---------------------------------------------------------------- finalLeg
+-- the tests' walking values: 4-stud cells, 4 rings of 16 points, a 0.5 step
+local CFG = { VoxelSize = 4, StandRings = 4, StandDirs = 16, StandStep = 0.5 }
+local GOAL = { X = 10, Y = 3, Z = -20 }
+
+local function flatFrom(p: NpcPlan.Point, q: NpcPlan.Point): number
+	return math.sqrt((p.X - q.X) ^ 2 + (p.Z - q.Z) ^ 2)
+end
+
+-- the final leg's queries over a flat floor at the goal's height: a path reaches a point at least pathFrom from the
+-- goal, and every leg in is clear when isClear; asks records the points a path was asked to
+local function legWorld(pathFrom: number, isClear: boolean)
+	local asks: { NpcPlan.Point } = {}
+	local q: NpcPlan.LegQueries<string, string> = {
+		floorOf = function(x: number, y: number, z: number): NpcPlan.Point?
+			return { X = x, Y = y, Z = z }
+		end,
+		legClear = function(_: NpcPlan.Point, _: NpcPlan.Point): boolean
+			return isClear
+		end,
+		pathTo = function(to: NpcPlan.Point): ({ string }?, string?)
+			table.insert(asks, to)
+			if flatFrom(to, GOAL) >= pathFrom then
+				return { "stand" }, "standPath"
+			end
+			return nil, nil
+		end,
+	}
+	return q, asks
+end
+
+test("legReach: half a navmesh cell's diagonal", function()
+	eq(math.abs(NpcPlan.legReach(CFG) - CFG.VoxelSize * math.sqrt(2) / 2) < 1e-12, true, "the reach")
+end)
+
+test("finalLeg: a goal in a cell no path reaches, clear floor a stud or two off: the nearest ring's point", function()
+	local step = NpcPlan.legReach(CFG) / CFG.StandRings
+	local q, asks = legWorld(1, true)
+	local stand, points, path = NpcPlan.finalLeg(GOAL, CFG, 0, q)
+	eq(stand ~= nil, true, "a stand point")
+	local s = stand :: NpcPlan.Point
+	-- the first ring at least a stud out (the second, 2 * step), its first point along world +X at turn 0
+	eq(math.abs(flatFrom(s, GOAL) - 2 * step) < 1e-9, true, "on the second ring")
+	eq(math.abs(s.X - (GOAL.X + 2 * step)) < 1e-9 and math.abs(s.Z - GOAL.Z) < 1e-9, true, "along +X")
+	eq(points ~= nil and points[1], "stand", "the path's points")
+	eq(path, "standPath", "the path")
+	eq(#asks, CFG.StandDirs + 1, "asked the first ring's points, then the second's first")
+	eq(flatFrom(s, GOAL) <= NpcPlan.legReach(CFG) + 1e-9, true, "within legReach")
+end)
+
+test("finalLeg: a turned frame's ring starts along its +X", function()
+	local turn = math.rad(-30.928)
+	local q = legWorld(0, true)
+	local stand = NpcPlan.finalLeg(GOAL, CFG, turn, q) :: NpcPlan.Point
+	local r = NpcPlan.legReach(CFG) / CFG.StandRings
+	-- the frame's +X in world: (cos turn, 0, -sin turn)
+	eq(math.abs(stand.X - (GOAL.X + r * math.cos(turn))) < 1e-9, true, "x")
+	eq(math.abs(stand.Z - (GOAL.Z - r * math.sin(turn))) < 1e-9, true, "z")
+end)
+
+test("finalLeg: a goal behind a part (no clear leg in) gets none, and no path is asked", function()
+	local q, asks = legWorld(0, false)
+	local stand, points, path = NpcPlan.finalLeg(GOAL, CFG, 0, q)
+	eq(stand, nil, "the stand point")
+	eq(points, nil, "the points")
+	eq(path, nil, "the path")
+	eq(#asks, 0, "paths asked")
+end)
+
+test("finalLeg: no path to any point gets none after each is asked once; off the goal's floor none is asked", function()
+	local q, asks = legWorld(math.huge, true)
+	eq(NpcPlan.finalLeg(GOAL, CFG, 0, q), nil, "no path anywhere: none")
+	eq(#asks, CFG.StandRings * CFG.StandDirs, "asked every candidate once")
+	q, asks = legWorld(0, true)
+	q.floorOf = function(x: number, y: number, z: number): NpcPlan.Point?
+		return { X = x, Y = y + 2 * CFG.StandStep, Z = z }
+	end
+	eq(NpcPlan.finalLeg(GOAL, CFG, 0, q), nil, "a floor a step up: none")
+	eq(#asks, 0, "paths asked off the floor")
 end)
 
 -- ---------------------------------------------------------------- totals
