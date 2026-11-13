@@ -2,6 +2,7 @@
 //! bank's portal, its two lit leaves under their light lines, the tteulsal side screens square to the face with their
 //! posts, the waiting bench's sill between the doors, and the oak canopy with its light line.
 
+use super::sites::lift_stop as sites;
 use super::{HALVE, at, face_box};
 use crate::Result;
 use crate::names::Mat;
@@ -66,23 +67,13 @@ const CANOPY_LINE_Y: f64 = 21.4;
 const CANOPY_LINE_D: f64 = 17.3;
 const CANOPY_LINE_S: f64 = 0.6;
 
-/// The html lines of the stop's drawing calls.
-pub const SITE_PORTAL: u32 = 1076;
-const SITE_SILL: u32 = 1077;
-const SITE_LEAF: u32 = 1079;
-const SITE_LEAF_LINE: u32 = 1080;
-const SITE_SCREEN: u32 = 1082;
-const SITE_POST: u32 = 1083;
-const SITE_CANOPY: u32 = 1085;
-const SITE_CANOPY_LINE: u32 = 1086;
-
 /// The lift stop of the terrace at `ty` on the inner face `f` (html lines 1075 to 1086).
 pub(super) fn build(t: &mut Tower, f: &Edge, ty: f64) -> Result<()> {
     let um = f.l / HALVE;
     let vy = ty + FLOOR_RISE;
     face_box(
         t,
-        SITE_PORTAL,
+        sites::PORTAL,
         Mat::Dark,
         f,
         [um, vy + PORTAL_Y, PORTAL_D],
@@ -90,7 +81,7 @@ pub(super) fn build(t: &mut Tower, f: &Edge, ty: f64) -> Result<()> {
     )?;
     face_box(
         t,
-        SITE_SILL,
+        sites::SILL,
         Mat::Stone,
         f,
         [um, vy + SILL_Y, SILL_D],
@@ -101,7 +92,7 @@ pub(super) fn build(t: &mut Tower, f: &Edge, ty: f64) -> Result<()> {
     }
     face_box(
         t,
-        SITE_CANOPY,
+        sites::CANOPY,
         Mat::Oak,
         f,
         [um, vy + CANOPY_Y, CANOPY_D],
@@ -109,7 +100,7 @@ pub(super) fn build(t: &mut Tower, f: &Edge, ty: f64) -> Result<()> {
     )?;
     face_box(
         t,
-        SITE_CANOPY_LINE,
+        sites::CANOPY_LINE,
         Mat::Line,
         f,
         [um, vy + CANOPY_LINE_Y, CANOPY_LINE_D],
@@ -124,7 +115,7 @@ fn side(t: &mut Tower, f: &Edge, vy: f64, sd: f64) -> Result<()> {
     let lu = um + sd * LEAF_U;
     face_box(
         t,
-        SITE_LEAF,
+        sites::LEAF,
         Mat::Hanji,
         f,
         [lu, vy + LEAF_Y, LEAF_D],
@@ -132,7 +123,7 @@ fn side(t: &mut Tower, f: &Edge, vy: f64, sd: f64) -> Result<()> {
     )?;
     face_box(
         t,
-        SITE_LEAF_LINE,
+        sites::LEAF_LINE,
         Mat::Line,
         f,
         [lu, vy + LEAF_LINE_Y, LEAF_D],
@@ -147,7 +138,7 @@ fn side(t: &mut Tower, f: &Edge, vy: f64, sd: f64) -> Result<()> {
         n: [f.e[0] * sd, f.e[1] * sd],
         ..*f
     };
-    at(t, SITE_SCREEN);
+    at(t, sites::SCREEN);
     grid_bars(
         t,
         Mat::Bronze,
@@ -163,7 +154,7 @@ fn side(t: &mut Tower, f: &Edge, vy: f64, sd: f64) -> Result<()> {
     )?;
     face_box(
         t,
-        SITE_POST,
+        sites::POST,
         Mat::Dark,
         f,
         [su, vy + POST_Y, POST_D],

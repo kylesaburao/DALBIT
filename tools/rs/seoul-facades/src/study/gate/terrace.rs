@@ -5,6 +5,7 @@
 
 use super::furniture::{TABLES, TURNS, pergola, table};
 use super::segs::Seg;
+use super::sites::terrace as sites;
 use super::{HALVE, at, face_box, lift_stop};
 use crate::Result;
 use crate::names::Mat;
@@ -97,20 +98,6 @@ const BENCH_W: f64 = 18.0;
 const BENCH_H: f64 = 1.0;
 const BENCH_T: f64 = 4.0;
 
-/// The html lines of the inner face's drawing calls.
-const SITE_MULLION: u32 = 1043;
-const SITE_SLAB: u32 = 1046;
-const SITE_SLAB_BRACKET: u32 = 1047;
-const SITE_DECK: u32 = 1048;
-const SITE_NOSE: u32 = 1049;
-const SITE_FRONT_GUARD: u32 = 1050;
-const SITE_SIDE_GUARD: u32 = 1052;
-const SITE_PLANTER: u32 = 1053;
-const SITE_PLANTER_TREE: u32 = 1054;
-const SITE_BACK_TREE: u32 = 1055;
-const SITE_BED: u32 = 1057;
-const SITE_BENCH: u32 = 1068;
-
 /// The inner face `f` of segment `s` (html lines 1043 to 1087): the mullions, then the terraces from `s.ty` up.
 pub(super) fn inner_face(t: &mut Tower, rng: &mut Lcg, s: &Seg, f: &Edge) -> Result<()> {
     let top = s.y1;
@@ -118,7 +105,7 @@ pub(super) fn inner_face(t: &mut Tower, rng: &mut Lcg, s: &Seg, f: &Edge) -> Res
     while u < f.l {
         face_box(
             t,
-            SITE_MULLION,
+            sites::MULLION,
             Mat::Bronze,
             f,
             [u, (s.y0 + top) / HALVE, MULLION_D],
@@ -143,12 +130,12 @@ pub(super) fn inner_face(t: &mut Tower, rng: &mut Lcg, s: &Seg, f: &Edge) -> Res
 fn terrace(t: &mut Tower, rng: &mut Lcg, f: &Edge, ty: f64, tn: u32) -> Result<()> {
     let w = f.l - TERRACE_SHORT;
     let um = f.l / HALVE;
-    face_box(t, SITE_SLAB, Mat::Soffit, f, [um, ty, P / HALVE], [w, SLAB_H, P])?;
+    face_box(t, sites::SLAB, Mat::Soffit, f, [um, ty, P / HALVE], [w, SLAB_H, P])?;
     for q in 0..SLAB_BRACKETS {
         let bu = um + w * (f64::from(q) / SLAB_BRACKET_SPANS - CENTRED) * SLAB_BRACKET_SPREAD;
         face_box(
             t,
-            SITE_SLAB_BRACKET,
+            sites::SLAB_BRACKET,
             Mat::Dark,
             f,
             [bu, ty - SLAB_BRACKET_DROP, P / HALVE - SLAB_BRACKET_IN],
@@ -157,7 +144,7 @@ fn terrace(t: &mut Tower, rng: &mut Lcg, f: &Edge, ty: f64, tn: u32) -> Result<(
     }
     face_box(
         t,
-        SITE_DECK,
+        sites::DECK,
         Mat::Pave,
         f,
         [um, ty + DECK_RISE, P / HALVE],
@@ -165,7 +152,7 @@ fn terrace(t: &mut Tower, rng: &mut Lcg, f: &Edge, ty: f64, tn: u32) -> Result<(
     )?;
     face_box(
         t,
-        SITE_NOSE,
+        sites::NOSE,
         Mat::Line,
         f,
         [um, ty - NOSE_DROP, P + NOSE_OUT],
@@ -173,7 +160,7 @@ fn terrace(t: &mut Tower, rng: &mut Lcg, f: &Edge, ty: f64, tn: u32) -> Result<(
     )?;
     face_box(
         t,
-        SITE_FRONT_GUARD,
+        sites::FRONT_GUARD,
         Mat::Bglass,
         f,
         [um, ty + GUARD_Y, P - GUARD_IN],
@@ -181,7 +168,7 @@ fn terrace(t: &mut Tower, rng: &mut Lcg, f: &Edge, ty: f64, tn: u32) -> Result<(
     )?;
     face_box(
         t,
-        SITE_FRONT_GUARD,
+        sites::FRONT_GUARD,
         Mat::SigRail,
         f,
         [um, ty + RAIL_Y, P - GUARD_IN],
@@ -192,7 +179,7 @@ fn terrace(t: &mut Tower, rng: &mut Lcg, f: &Edge, ty: f64, tn: u32) -> Result<(
     }
     face_box(
         t,
-        SITE_BED,
+        sites::BED,
         Mat::Stone,
         f,
         [um, ty + BED_Y, P - BED_BACK],
@@ -200,7 +187,7 @@ fn terrace(t: &mut Tower, rng: &mut Lcg, f: &Edge, ty: f64, tn: u32) -> Result<(
     )?;
     face_box(
         t,
-        SITE_BED,
+        sites::BED,
         Mat::Green,
         f,
         [um, ty + BED_GREEN_Y, P - BED_BACK],
@@ -212,7 +199,7 @@ fn terrace(t: &mut Tower, rng: &mut Lcg, f: &Edge, ty: f64, tn: u32) -> Result<(
     for q in -BENCH_REACH..=BENCH_REACH {
         face_box(
             t,
-            SITE_BENCH,
+            sites::BENCH,
             Mat::Oak,
             f,
             [um + f64::from(q) * w * BENCH_SHARE, ty + BENCH_Y, BENCH_D],
@@ -232,7 +219,7 @@ fn side(t: &mut Tower, rng: &mut Lcg, f: &Edge, ty: f64, sd: f64) -> Result<()> 
     let gu = um + sd * (w / HALVE - GUARD_IN);
     face_box(
         t,
-        SITE_SIDE_GUARD,
+        sites::SIDE_GUARD,
         Mat::Bglass,
         f,
         [gu, ty + GUARD_Y, P / HALVE],
@@ -240,7 +227,7 @@ fn side(t: &mut Tower, rng: &mut Lcg, f: &Edge, ty: f64, sd: f64) -> Result<()> 
     )?;
     face_box(
         t,
-        SITE_SIDE_GUARD,
+        sites::SIDE_GUARD,
         Mat::SigRail,
         f,
         [gu, ty + RAIL_Y, P / HALVE],
@@ -249,7 +236,7 @@ fn side(t: &mut Tower, rng: &mut Lcg, f: &Edge, ty: f64, sd: f64) -> Result<()> 
     let pu = um + sd * (w / HALVE - PLANTER_IN);
     face_box(
         t,
-        SITE_PLANTER,
+        sites::PLANTER,
         Mat::Stone,
         f,
         [pu, ty + PLANTER_Y, P - PLANTER_BACK],
@@ -257,10 +244,10 @@ fn side(t: &mut Tower, rng: &mut Lcg, f: &Edge, ty: f64, sd: f64) -> Result<()> 
     )?;
     let tp = fpt(f, pu, P - PLANTER_BACK);
     let r = PLANTER_TREE_R + rng.rnd() * TREE_R_SPREAD;
-    at(t, SITE_PLANTER_TREE);
+    at(t, sites::PLANTER_TREE);
     t.tree(tp[0], ty + PLANTER_TREE_Y, tp[1], r)?;
     let tp = fpt(f, um + sd * (w / HALVE - BACK_TREE_IN), BACK_TREE_D);
     let r = BACK_TREE_R + rng.rnd() * TREE_R_SPREAD;
-    at(t, SITE_BACK_TREE);
+    at(t, sites::BACK_TREE);
     t.tree(tp[0], ty + BACK_TREE_Y, tp[1], r)
 }

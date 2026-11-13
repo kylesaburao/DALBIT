@@ -4,6 +4,7 @@
 //! and under a band its brackets and, on the lower block, the planter on its top.
 
 use super::segment::SegCtx;
+use super::sites::frames as sites;
 use super::{HALVE, at, face_box};
 use crate::Result;
 use crate::names::Mat;
@@ -69,25 +70,6 @@ const PLANTER_T: f64 = 5.0;
 /// The segment with the planter (html line 1123, `si === 0`).
 const PLANTER_SEG: usize = 0;
 
-/// The html lines of the faces' drawing calls.
-const SITE_MASS: u32 = 1091;
-const SITE_MASS_LINE: u32 = 1092;
-const SITE_BAY_LINE: u32 = 1096;
-const SITE_JAMB_A: u32 = 1103;
-const SITE_JAMB_B: u32 = 1104;
-const SITE_HEAD_A: u32 = 1105;
-const SITE_HEAD_B: u32 = 1106;
-const SITE_SILL: u32 = 1108;
-const SITE_HANJI: u32 = 1110;
-const SITE_GRID: u32 = 1111;
-const SITE_BLANK: u32 = 1113;
-const SITE_MULLION: u32 = 1114;
-const SITE_LOGGIA_HALF: u32 = 1115;
-const SITE_LOGGIA_WHOLE: u32 = 1116;
-const SITE_LOUVRES: u32 = 1120;
-const SITE_BRACKET: u32 = 1122;
-const SITE_PLANTER: u32 = 1123;
-
 /// Face `fi`, `f`, of the segment in `ctx` (html lines 1090 to 1124), any face but the opening's.
 pub(super) fn face(t: &mut Tower, rng: &mut Lcg, ctx: &SegCtx<'_>, fi: usize, f: &Edge) -> Result<()> {
     let s = ctx.spec;
@@ -95,13 +77,13 @@ pub(super) fn face(t: &mut Tower, rng: &mut Lcg, ctx: &SegCtx<'_>, fi: usize, f:
     if f.tag == EdgeTag::Chamfer || (s.ty.is_some() && f.l < LEG_END_MAX) {
         face_box(
             t,
-            SITE_MASS,
+            sites::MASS,
             Mat::Stone,
             f,
             [f.l / HALVE, (s.y0 + top) / HALVE, -rec / HALVE],
             [f.l, top - s.y0, rec],
         )?;
-        at(t, SITE_MASS_LINE);
+        at(t, sites::MASS_LINE);
         return vline(t, f, f.l / HALVE, s.y0, ctx.levels.band_y, MASS_LINE_D);
     }
     let n = MIN_BAYS.max(js_round(f.l / BAY_W));
@@ -109,26 +91,26 @@ pub(super) fn face(t: &mut Tower, rng: &mut Lcg, ctx: &SegCtx<'_>, fi: usize, f:
     // `n` is a whole count of at least one.
     let bays = n as usize;
     for li in 1..bays {
-        at(t, SITE_BAY_LINE);
+        at(t, sites::BAY_LINE);
         vline(t, f, li as f64 * cw, s.y0, ctx.levels.plant_y, BAY_LINE_D)?;
     }
     for ci in 0..bays {
         bay_column(t, rng, ctx, fi, f, ci, cw)?;
     }
     for p in &ctx.levels.st.plants {
-        at(t, SITE_LOUVRES);
+        at(t, sites::LOUVRES);
         louvres(t, f, p[0], p[1], rec, FACE_START, f.l)?;
     }
     if s.band && f.tag == EdgeTag::Main {
         for j in 0..=bays {
-            at(t, SITE_BRACKET);
+            at(t, sites::BRACKET);
             let u = (f.l - BRACKET_END).min(BRACKET_END.max(j as f64 * cw));
             bracket(t, f, u, ctx.levels.band_y, BRACKET_SCALE)?;
         }
         if ctx.si == PLANTER_SEG {
             face_box(
                 t,
-                SITE_PLANTER,
+                sites::PLANTER,
                 Mat::Green,
                 f,
                 [f.l / HALVE, top + PLANTER_Y, PLANTER_D],
@@ -157,15 +139,15 @@ fn bay_column(t: &mut Tower, rng: &mut Lcg, ctx: &SegCtx<'_>, fi: usize, f: &Edg
         let (u0, u1) = (ci as f64 * cw + GAP, (ci + 1) as f64 * cw - GAP);
         let um = (u0 + u1) / HALVE;
         let (d, fm) = (-rec / HALVE, s.fm);
-        face_box(t, SITE_JAMB_A, fm, f, [u0 + m / HALVE, yc, d], [m, y1 - y0, rec])?;
-        face_box(t, SITE_JAMB_B, fm, f, [u1 - m / HALVE, yc, d], [m, y1 - y0, rec])?;
-        face_box(t, SITE_HEAD_A, fm, f, [um, y0 + m / HALVE, d], [u1 - u0, m, rec])?;
-        face_box(t, SITE_HEAD_B, fm, f, [um, y1 - m / HALVE, d], [u1 - u0, m, rec])?;
+        face_box(t, sites::JAMB_A, fm, f, [u0 + m / HALVE, yc, d], [m, y1 - y0, rec])?;
+        face_box(t, sites::JAMB_B, fm, f, [u1 - m / HALVE, yc, d], [m, y1 - y0, rec])?;
+        face_box(t, sites::HEAD_A, fm, f, [um, y0 + m / HALVE, d], [u1 - u0, m, rec])?;
+        face_box(t, sites::HEAD_B, fm, f, [um, y1 - m / HALVE, d], [u1 - u0, m, rec])?;
         let (iu0, iu1, iy0, iy1) = (u0 + m, u1 - m, y0 + m + SILL_H, y1 - m);
         let w = iu1 - iu0;
         face_box(
             t,
-            SITE_SILL,
+            sites::SILL,
             Mat::Oak,
             f,
             [um, y0 + m + SILL_H / HALVE, -rec * INFILL_SHARE],
@@ -177,14 +159,14 @@ fn bay_column(t: &mut Tower, rng: &mut Lcg, ctx: &SegCtx<'_>, fi: usize, f: &Edg
             if rng.rnd() < HANJI_CHANCE {
                 face_box(
                     t,
-                    SITE_HANJI,
+                    sites::HANJI,
                     Mat::Hanji,
                     f,
                     [um, iyc, -rec + HANJI_BACK],
                     [w, iy1 - iy0, HANJI_T],
                 )?;
             }
-            at(t, SITE_GRID);
+            at(t, sites::GRID);
             grid_bars(
                 t,
                 Mat::Bronze,
@@ -202,7 +184,7 @@ fn bay_column(t: &mut Tower, rng: &mut Lcg, ctx: &SegCtx<'_>, fi: usize, f: &Edg
             if !dbl && rng.rnd() < s.blank {
                 face_box(
                     t,
-                    SITE_BLANK,
+                    sites::BLANK,
                     Mat::Stone,
                     f,
                     [um, iyc, -rec * INFILL_SHARE],
@@ -219,7 +201,7 @@ fn bay_column(t: &mut Tower, rng: &mut Lcg, ctx: &SegCtx<'_>, fi: usize, f: &Edg
             for q in 1..QUARTERS {
                 face_box(
                     t,
-                    SITE_MULLION,
+                    sites::MULLION,
                     mullion,
                     f,
                     [
@@ -232,11 +214,11 @@ fn bay_column(t: &mut Tower, rng: &mut Lcg, ctx: &SegCtx<'_>, fi: usize, f: &Edg
             }
             let quarters = f64::from(QUARTERS);
             if f.tag == EdgeTag::Main && w > LOGGIA_WHOLE_MAX && rng.rnd() < s.log {
-                at(t, SITE_LOGGIA_HALF);
+                at(t, sites::LOGGIA_HALF);
                 let (la, lb) = (iu0 + w / quarters * LOGGIA_FROM, iu0 + LOGGIA_TO * w / quarters);
                 loggia(t, rng, f, la, lb, iy0, iy1, rec)?;
             } else if f.tag == EdgeTag::Main && w <= LOGGIA_WHOLE_MAX && rng.rnd() < s.log {
-                at(t, SITE_LOGGIA_WHOLE);
+                at(t, sites::LOGGIA_WHOLE);
                 loggia(t, rng, f, iu0, iu1, iy0, iy1, rec)?;
             }
         }

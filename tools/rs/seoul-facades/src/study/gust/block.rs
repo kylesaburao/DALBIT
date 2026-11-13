@@ -3,6 +3,7 @@
 //! trees.
 
 use super::blocks::{JUNCTION_UNDER, PLANT_BAND, Planned, TOP_BLOCK, TOP_SLAB, levels};
+use super::sites::block as sites;
 use super::tier::{self, Tier};
 use super::{HALVE, SOLID, at, face_box};
 use crate::Result;
@@ -60,19 +61,6 @@ const GREEN_T: f64 = 6.0;
 /// The trees each terrace aims for (html line 833).
 const TERRACE_TREES: u32 = 46;
 
-/// The block's sites: the html line of each drawing call.
-const SITE_TOP_SLAB: u32 = 764;
-const SITE_GLASS: u32 = 766;
-const SITE_LOUVRES: u32 = 815;
-const SITE_CROWN: u32 = 818;
-const SITE_CROWN_HANJI: u32 = 821;
-const SITE_CROWN_BITSAL: u32 = 822;
-const SITE_BAND: u32 = 825;
-const SITE_SOFFIT: u32 = 826;
-const SITE_BRACKETS: u32 = 830;
-const SITE_GREEN: u32 = 831;
-const SITE_TERRACE: u32 = 833;
-
 /// Block `k` of `blocks`; `junction` is the junction storey's outline, which block [`JUNCTION_UNDER`]'s trees keep
 /// clear of (html lines 762 to 833).
 pub(super) fn build(t: &mut Tower, rng: &mut Lcg, blocks: &[Planned], junction: &Poly, k: usize) -> Result<()> {
@@ -82,14 +70,14 @@ pub(super) fn build(t: &mut Tower, rng: &mut Lcg, blocks: &[Planned], junction: 
     let g = offset(poly, Offset::Uniform(-rec));
     let lv = levels(b, k);
     if k == TOP_BLOCK {
-        at(t, SITE_TOP_SLAB);
+        at(t, sites::TOP_SLAB);
         t.prism(rng, Mat::Giwa, poly, poly, b.y0, b.y0 + TOP_SLAB, SOLID)?;
     }
     let st = stack(lv.yb, lv.plant_y, b.tf * F, b.mid);
     let mut ys = vec![lv.yb];
     ys.extend(st.tiers.iter().map(|tr| tr[1]));
     ys.push(lv.top);
-    at(t, SITE_GLASS);
+    at(t, sites::GLASS);
     glass_slices(t, rng, &g, &ys)?;
     for (ti, tr) in st.tiers.iter().enumerate() {
         tier::build(t, rng, b, poly, &fs, &Tier::new(*tr, k, ti))?;
@@ -98,14 +86,14 @@ pub(super) fn build(t: &mut Tower, rng: &mut Lcg, blocks: &[Planned], junction: 
     plants.push([lv.plant_y, lv.plant_y + PLANT_BAND]);
     for p in &plants {
         for f in &fs {
-            at(t, SITE_LOUVRES);
+            at(t, sites::LOUVRES);
             louvres(t, f, p[0], p[1], rec, LOUVRE_U0, f.l)?;
         }
     }
     if k == TOP_BLOCK {
         crown(t, rng, poly, &fs, lv.plant_y, lv.band_y)?;
     }
-    at(t, SITE_BAND);
+    at(t, sites::BAND);
     band(
         t,
         poly,
@@ -117,7 +105,7 @@ pub(super) fn build(t: &mut Tower, rng: &mut Lcg, blocks: &[Planned], junction: 
         BAND_LIFT_LEN,
         rec + BAND_INN,
     )?;
-    at(t, SITE_SOFFIT);
+    at(t, sites::SOFFIT);
     t.prism(
         rng,
         Mat::Soffit,
@@ -131,13 +119,13 @@ pub(super) fn build(t: &mut Tower, rng: &mut Lcg, blocks: &[Planned], junction: 
         let n = BRACKET_MIN.max(js_round(f.l / BRACKET_PITCH));
         let mut j = 0.0;
         while j <= n {
-            at(t, SITE_BRACKETS);
+            at(t, sites::BRACKETS);
             let u = (f.l - BRACKET_END).min(BRACKET_END.max(f.l * j / n));
             bracket(t, f, u, lv.band_y, BRACKET_SCALE)?;
             j += 1.0;
         }
         if k < TOP_BLOCK {
-            at(t, SITE_GREEN);
+            at(t, sites::GREEN);
             let c = [f.l / HALVE, lv.top + GREEN_Y, GREEN_D];
             face_box(t, Mat::Green, f, c, [f.l * GREEN_SHARE, GREEN_H, GREEN_T])?;
         }
@@ -148,7 +136,7 @@ pub(super) fn build(t: &mut Tower, rng: &mut Lcg, blocks: &[Planned], junction: 
         } else {
             junction
         };
-        at(t, SITE_TERRACE);
+        at(t, sites::TERRACE);
         plant_terrace(t, rng, poly, Some(above), lv.top + SOFFIT_HALF, TERRACE_TREES)?;
     }
     Ok(())
@@ -158,10 +146,10 @@ pub(super) fn build(t: &mut Tower, rng: &mut Lcg, blocks: &[Planned], junction: 
 /// main face (html lines 817 to 823).
 fn crown(t: &mut Tower, rng: &mut Lcg, poly: &Poly, fs: &[Edge], plant_y: f64, band_y: f64) -> Result<()> {
     let ins = offset(poly, Offset::Uniform(CROWN_INSET));
-    at(t, SITE_CROWN);
+    at(t, sites::CROWN);
     t.prism(rng, Mat::Stone, &ins, &ins, plant_y + PLANT_BAND, band_y, SOLID)?;
     for f in fs.iter().filter(|f| f.tag == EdgeTag::Main) {
-        at(t, SITE_CROWN_HANJI);
+        at(t, sites::CROWN_HANJI);
         let c = [f.l / HALVE, plant_y + CROWN_HANJI_Y, CROWN_HANJI_D];
         face_box(
             t,
@@ -170,7 +158,7 @@ fn crown(t: &mut Tower, rng: &mut Lcg, poly: &Poly, fs: &[Edge], plant_y: f64, b
             c,
             [f.l * CROWN_HANJI_SHARE, CROWN_HANJI_H, CROWN_HANJI_T],
         )?;
-        at(t, SITE_CROWN_BITSAL);
+        at(t, sites::CROWN_BITSAL);
         let (u0, u1) = (f.l * CROWN_BITSAL_U0, f.l * CROWN_BITSAL_U1);
         let (y0, y1) = (plant_y + CROWN_BITSAL_Y0, plant_y + CROWN_BITSAL_Y1);
         let (d, bw, bt) = (CROWN_BITSAL_D, CROWN_BITSAL_BW, CROWN_BITSAL_BT);

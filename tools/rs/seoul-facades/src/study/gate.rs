@@ -17,6 +17,7 @@
 //!   double frames, infill, hanji, blanks and loggias, the plant louvres, the band's brackets and the planter.
 //! - `lintel`: lines 1130 to 1151: the lintel, its glass and light lines, its band, soffit, screens and brackets, the
 //!   collar and the seal.
+//! - `sites`: the html line of each drawing call, for the pieces' tags.
 //!
 //! The study's `T.accent = 'brass'` (line 1027) is only ever set, never read by the geometry, so the port leaves it
 //! out.
@@ -27,9 +28,10 @@ mod lift_stop;
 mod lintel;
 mod segment;
 mod segs;
+pub mod sites;
 mod terrace;
 
-pub use lift_stop::SITE_PORTAL as LIFT_STOP_PORTAL;
+pub use sites::lift_stop::PORTAL as LIFT_STOP_PORTAL;
 
 use super::Tower;
 use super::fbox::fbox;
