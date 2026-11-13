@@ -7,7 +7,11 @@
 --       whose lobby is built: a path under Workspace.Dalbit.Building, else under Workspace), lowest first, and their
 --       lobbies; none (warned) when Workspace.Dalbit.Building is missing
 --   LiftBanks.moonlight(specs, built, doors, shafts, service, states, now) -> { Bank }   Moonlight's banks
---   LiftBanks.tagLandings(lobbies, doors, carOf, landings, frame), LiftBanks.tagServiceLandings(lobbies, spec, car)
+--   LiftBanks.tagLandings(lobbies, doors, carOf, landings, frame, names?), LiftBanks.tagServiceLandings(lobbies, spec,
+--       car); LiftBanks.tagLeaves(floor, parts, doors, carOf, landing, frame, names), one floor's leaves among parts
+--       (names: the leaves' and seam strips' names, LiftBanks.HOUSE_LEAVES for the house's and the tower banks')
+--   LiftBanks.bank(spec, setups, panels, served, frame, states, now) -> Bank   a bank started on cars and call panels
+--       already built (the tower and Moonlight banks', and the park lift's: ParkLift)
 --   LiftBanks.towers() -> { TowerRun }   the tower banks of Kit.Lifts.Towers and the Seoul plan's (SeoulBanks.read:
 --       none where no SeoulPlan is) that are valid (LiftTowers.check) and whose every lobby is in Workspace, each with
 --       its doors, shafts and floors (its frame's local plan numbers) and its frame (LiftTowers.frame); a bank or
@@ -113,7 +117,7 @@ export type Car = {
 	doorSince: { [Model]: number },
 }
 -- a car for bank: LiftBuild's record, its landing door on each floor and its shaft
-type CarSetup = { record: LiftBuild.CarRecord, doors: { [string]: Door }, shaft: LiftGeometry.Cab }
+export type CarSetup = { record: LiftBuild.CarRecord, doors: { [string]: Door }, shaft: LiftGeometry.Cab }
 -- a tower bank ready to start (LiftBanks.towers): its data, spec, floors and look, doors, shafts, lobbies and frame
 export type TowerRun = {
 	tower: LiftTowers.Tower,
@@ -210,7 +214,7 @@ end
 
 -- The bank of spec on served's floors in frame: its Dispatch (the ride times by served's counter numbers), its cars
 -- (setups, in spec's order) and its call panels (floor -> LiftBuild's), whose prompts make a player's hall call (now:
--- the server clock Lifts hands its dispatches)
+-- the server clock Lifts hands its dispatches); LiftBanks.bank, which the park lift (ParkLift) starts its bank by
 local function bank(
 	spec: LiftGeometry.BankSpec,
 	setups: { CarSetup },
@@ -336,52 +340,78 @@ function LiftBanks.moonlight(
 	return out
 end
 
--- The landing leaves and their seam strips: each lobby's DoorName and Seam.name parts (lobbies: floor -> its lobby),
--- each to the door of doors whose middle is nearest (carOf(i): door i's car), tagged for the clients, each sliding the
--- half of the door its leaf shuts; the leaves collide while the doors are shut (the strips are decor). levels: floor
--- -> its landing. Only a bank's own lobbies and doors are passed, so a leaf goes to a car of its own bank. The doors are in
--- frame's local plan numbers and the leaves stand in the world on their floor's landing, so each door's middle and the
--- wall's way (local plan +y) are frame's through that landing.
+-- The names a bank's landing leaves and seam strips go by (tagLeaves): the house's and the tower banks' are
+-- Kit.Lifts.DoorName and Seam.name (LiftBanks.HOUSE_LEAVES), the park lift's its own (Kit.Lifts.Park.Names)
+export type LeafNames = { door: string, seam: string }
+LiftBanks.HOUSE_LEAVES = table.freeze({ door = L.DoorName, seam = L.Seam.name }) :: LeafNames
+
+-- The landing leaves and seam strips among parts (names' door and seam) on floor, standing on its landing at, each to
+-- the door of doors whose middle is nearest (carOf(i): door i's car), tagged for the clients, each sliding the half of
+-- the door its leaf shuts along its door's wall; the leaves collide while the doors are shut (the strips are decor).
+-- The doors are in frame's local plan numbers (each its wall's middle x along its normal and its mid along the wall:
+-- LiftGeometry.at) and the leaves stand in the world on their floor's landing, so each door's middle and its wall's way
+-- are frame's through that landing.
+function LiftBanks.tagLeaves(
+	floor: string,
+	parts: { Instance },
+	doors: { Door },
+	carOf: (number) -> Car,
+	at: LiftBodies.Landing,
+	frame: LiftFrame.Frame,
+	names: LeafNames
+)
+	local world = LiftParts.onFloor
+	-- a door's middle in the world on the landing, and its wall's way there
+	local function middle(door: Door): Vector3
+		local p = LiftGeometry.at(door, door.x :: number, door.mid)
+		return world(frame, at, p[1], p[2])
+	end
+	local function along(door: Door): Vector3
+		local v = LiftGeometry.at(door, 0, 1)
+		return world(frame, at, v[1], v[2]) - world(frame, at, 0, 0)
+	end
+	for _, leaf in parts do
+		local isLeaf = leaf.Name == names.door
+		if (isLeaf or leaf.Name == names.seam) and leaf:IsA(N.Class.BasePart) then
+			local part = leaf :: BasePart
+			local best, bestD = 1, math.huge
+			for i, door in doors do
+				local d = (part.Position - middle(door)).Magnitude
+				if d < bestD then
+					best, bestD = i, d
+				end
+			end
+			local car, door = carOf(best), doors[best]
+			local leaves = car.landing[floor]
+			if leaves == nil then
+				leaves = {}
+				car.landing[floor] = leaves
+			end
+			if isLeaf then
+				table.insert(leaves, part)
+			end
+			part:SetAttribute(ATTR.LiftCar, car.name)
+			part:SetAttribute(ATTR.LiftFloor, floor)
+			part:SetAttribute(ATTR.LiftSlide, LiftBuild.slide(part, middle(door), along(door), (door.a1 - door.a0) / 2))
+			CollectionService:AddTag(part, L.LeafTag)
+		end
+	end
+end
+
+-- The landing leaves and their seam strips of each lobby (lobbies: floor -> its lobby; landings: floor -> its landing),
+-- found by names (HOUSE_LEAVES when nil) among its descendants and tagged by tagLeaves. Only a bank's own lobbies and
+-- doors are passed, so a leaf goes to a car of its own bank.
 function LiftBanks.tagLandings(
 	lobbies: { [string]: Instance },
 	doors: { Door },
 	carOf: (number) -> Car,
 	landings: { [string]: LiftBodies.Landing },
-	frame: LiftFrame.Frame
+	frame: LiftFrame.Frame,
+	names: LeafNames?
 )
-	local world = LiftParts.onFloor
+	local leafNames = if names ~= nil then names else LiftBanks.HOUSE_LEAVES
 	for floor, lobby in lobbies do
-		local at = landings[floor]
-		local axis = world(frame, at, 0, 1) - world(frame, at, 0, 0)
-		for _, leaf in lobby:GetDescendants() do
-			local isLeaf = leaf.Name == L.DoorName
-			if (isLeaf or leaf.Name == L.Seam.name) and leaf:IsA(N.Class.BasePart) then
-				local part = leaf :: BasePart
-				local best, bestD = 1, math.huge
-				for i, door in doors do
-					local d = (part.Position - world(frame, at, door.x :: number, door.mid)).Magnitude
-					if d < bestD then
-						best, bestD = i, d
-					end
-				end
-				local car, door = carOf(best), doors[best]
-				local leaves = car.landing[floor]
-				if leaves == nil then
-					leaves = {}
-					car.landing[floor] = leaves
-				end
-				if isLeaf then
-					table.insert(leaves, part)
-				end
-				part:SetAttribute(ATTR.LiftCar, car.name)
-				part:SetAttribute(ATTR.LiftFloor, floor)
-				part:SetAttribute(
-					ATTR.LiftSlide,
-					LiftBuild.slide(part, world(frame, at, door.x :: number, door.mid), axis, (door.a1 - door.a0) / 2)
-				)
-				CollectionService:AddTag(part, L.LeafTag)
-			end
-		end
+		LiftBanks.tagLeaves(floor, lobby:GetDescendants(), doors, carOf, landings[floor], frame, leafNames)
 	end
 end
 
@@ -413,15 +443,19 @@ function LiftBanks.tagServiceLandings(lobbies: { [string]: Instance }, spec: Lif
 end
 
 -- the names Moonlight's lifts hold, which no tower bank may take: its banks', its cars' and its floors' (every key
--- Kit.Lifts.Floors has or names)
+-- Kit.Lifts.Floors has or names), the park lift's among them
 local function moonTaken(): LiftTowers.Taken
 	local banks = table.clone(L.Banks)
 	table.insert(banks, L.Service.Bank)
-	local cars, floors = {}, { L.MAIN, L.LOWER, L.STREET }
+	table.insert(banks, L.Park.Bank)
+	local cars, floors = { L.Park.CarName }, { L.MAIN, L.LOWER, L.STREET }
 	for name in L.Numbers do
 		table.insert(cars, name)
 	end
 	for key in L.Floors do
+		table.insert(floors, key)
+	end
+	for key in L.Park.Stops do
 		table.insert(floors, key)
 	end
 	return LiftTowers.taken(banks, cars, floors)
@@ -511,5 +545,7 @@ function LiftBanks.tower(run: TowerRun, folder: Instance, states: Folder, now: (
 	end, b.landings, run.frame)
 	return b
 end
+
+LiftBanks.bank = bank
 
 return table.freeze(LiftBanks)
