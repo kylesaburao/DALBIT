@@ -20,12 +20,14 @@ delete the turn-3 backups (b5's word). g2's items 1 (12db37073), 3 (5fab49e08), 
 is live, g2 lands the DJ-local duck g2-phones-duck2 108b62717 (PhonesShare 0.5, the user: "Headphones at most half"). Turn B later: brief 67 L3 (park runtime) + L4 (Rust park page, b6's
 hooks). b6's set_back proven byte-identical (0 of 16 differ), landing.
 
-**Status (2026-11-13, later):** turn A LANDED on main 5bd096d22 (598 suites, check.sh, gate ALL PASS); the MOONLIGHT serve
-synced it (dfc225636). skygate-sky's moonlight-writer applies it now (brief in scratchpad turnA-writer-brief.md; it hands
-the retaken sums to skygate-sky, which lands them), then a Play smoke check, then a push asking the user to save (no step waits on it). Until the Play passes: landings
-docs-only, nothing under studio/. After the Play: tell dir1 MOONLIGHT is free; g2 lands the DJ duck 108b62717 then the
-Lifts/Streets splits; gust-sky lands gust-sky-walks, then the director moves TestPlace2 for its Play; b5 lands Site Stage B
-(b5r-64-site-s7 8a263b8ee, page byte-identical); TestPlace to gust-room (dir1 sends the rebased sha and folder check).
+**Status (2026-11-13, later):** TURN A LIVE in MOONLIGHT and SAVED by the user: main 5bd096d22, applied by skygate-sky's
+moonlight-writer (full-kit chunk graft of the Building, 67 chunks; context whole-root swap; Workspace 397,970; gates PASS;
+turn-3 and writer backups deleted, DalbitDistrict_Pre5o left for the user); Play smoke 5 of 5 PASS (server-side reads);
+sums on main 0dd53567c. MOONLIGHT is free (dir1 told). Landings open: g2 the PHONES duck 0059775e1, then the Streets
+split e119d2baf and the Lifts split; gust-sky gust-sky-walks after its dancer step-off fix (TestPlace2 at 4ccc65e88 for a
+re-Play if needed); the director lands b5's Site Stage B f1ea9327b (land.sh --director, log scratchpad landSiteB.log); b5 on
+PR2. TestPlace at gust-room b4c1ae60b with probe files ZzProbe.luau in studio/club/client and DalbitShared (delete them
+after gust-room's clean recheck). skygate-sky starts turn B offline (5a Luau, park_plan filler, tea kiosk).
 **Turn B** (one landing, then the swap): b6's integration branch (parkplan 62d702c63, hooks 100f6499c, stop 961a14448,
 rebased) plus sky-rain's swap-stamp chain: skygate-sky-67-turnB eb779684a, b95e403e1, ca43e1c93 (director-approved
 moonlight-writer.md line), then b5-66-stamp 57ef7948c and 6d2028007. The stamp chain lands as one unit before any swap
