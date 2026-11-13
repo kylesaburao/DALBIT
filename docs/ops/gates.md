@@ -455,17 +455,33 @@ and district ones into `studio/context/tests/`:
 ## Walkability gate in Play mode
 
 Pathfinding to every exported target, from the arrival point of its floor,
-with `AgentRadius = width / 2` and `AgentHeight = AVATAR_H`
-(`AgentCanJump = false`).
+at the NPCs' own walk radius with `AgentHeight = AVATAR_H`
+(`AgentCanJump = false`): the gate judges the building at the size of the
+NPCs that walk it (the user, brief 66 answer 24).
 
+- **The radius** is the runtime's rule, read from Kit and never copied:
+  `Kit.Npc.AgentRadiusUmbra` for a target in a narrow venue
+  (`Kit.Npc.NarrowVenues`; UMBRA, its room `Kit.umbraPlate()`, so every
+  UMBRA target, seats, bar, library and inside doors alike), and
+  `Kit.Npc.AgentRadius` everywhere else. Each row reports the radius probed
+  as its last field.
+- **Why not `width / 2`:** Roblox's navmesh is a world-axis grid of 4-stud
+  voxels. On a building turned off the world axes (Kit.Building's yaw) a
+  passage crosses the grid at an angle and loses about 2 to 3 studs of usable
+  width, so a radius of half the plan width measures the grid, not the room.
+  Each target's width (`Plan.TARGETS`) stays in the report as information;
+  the layout's widths are checked by `plans/render_plan.py`'s frame-invariant
+  checks. No target's NPC radius is larger than its half width, so the bar
+  holds on an unturned building too.
+- **Baseline on the turned building:** to be recorded from the step 3 replay.
 - `ComputeAsync` can report `Success` for a goal it cannot reach, ending at
   the barrier in front of it (outside the façade glass, past a portal end).
   Count a target reached only when the last waypoint is within 1 stud of the
   goal (horizontally).
 - The navmesh is built from 4-stud voxels, so a passage exactly 12 wide can
   fail at radius 6 (the cross-floor route at the stair turn passes at 5).
-  Run controls that must fail (a closed lift, a 6-wide door at radius 6, the
-  12-wide core door at radius 7) to show the gate discriminates.
+  Run controls that must fail (a closed lift, both UMBRA bookcases closed,
+  below) to show the gate discriminates at the NPC radius.
 - Targets are found on the floor by a downward ray from 4 above the floor
   level, so the pit (−2) and the VIP ledge (+1) need no z in the export.
 - **Swing doors** (the ECLIPSE flush door and the two UMBRA bookcases) close
@@ -474,10 +490,8 @@ with `AgentRadius = width / 2` and `AgentHeight = AVATAR_H`
   open. The control is **both bookcases closed**: UMBRA has two entrances,
   so closing one still leaves a route; with both closed every UMBRA target
   fails (phase 4: 0 of 40 reached).
-- The gate uses each target's own width: UMBRA's seat targets are width 3,
-  so radius 1.5 (README §4's UMBRA exception).
-- Probe a failure at radius 6 down to 1 and walk it with an avatar before
-  calling it a navmesh limit.
+- Probe a failure from the NPC radius down to 1 and walk it with an avatar
+  before calling it a navmesh limit.
 - The navmesh rounds some 4.8 gaps between channel cubes open and others
   shut, so a control path across a channel at radius 3 can detour through
   another gap. Avatars can step through every gap.
