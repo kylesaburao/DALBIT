@@ -415,7 +415,9 @@ pub fn place_ranked(
 }
 
 /// [`place_ranked`], with each part standing on the part `stands_on` names at its index (none past its end), a
-/// declared joint whose two faces step together (module doc, "Declared joints").
+/// declared joint whose two faces step together (module doc, "Declared joints"). A joint that names no other part,
+/// a part standing on itself or past the parts, or one given past the parts, is an error (`LowerError::Joint`),
+/// before any face steps.
 #[allow(clippy::too_many_arguments)]
 pub fn place_joined(
     parts: &mut [Placed],
@@ -427,6 +429,7 @@ pub fn place_joined(
     min: f64,
     stands_on: &[Option<usize>],
 ) -> Result<()> {
+    check_joints(parts, stands_on)?;
     let seated = |n: Vec3, offset: f64| seats.iter().any(|s| s.holds(n, offset, v.tol));
     let sliver = sliver_area(v.tol);
     let top = i64::try_from(ranking.len()).unwrap_or(i64::MAX);
@@ -540,6 +543,28 @@ pub fn place_joined(
         }
     }
     Ok(())
+}
+
+/// An error (`LowerError::Joint`) for the first joint of `stands_on` that names no other part of `parts`: one standing
+/// on itself or past the parts, or one given past the parts. With no parts there is nothing to join or step.
+fn check_joints(parts: &[Placed], stands_on: &[Option<usize>]) -> Result<()> {
+    let n = parts.len();
+    let bad = stands_on
+        .iter()
+        .enumerate()
+        .find_map(|(a, b)| b.filter(|&b| a >= n || b >= n || b == a).map(|b| (a, b)));
+    let Some((part, on)) = bad else {
+        return Ok(());
+    };
+    let Some(p) = parts.get(part).or(parts.first()) else {
+        return Ok(());
+    };
+    Err(LowerError::Joint {
+        tag: p.tag,
+        part,
+        on,
+        parts: n,
+    })
 }
 
 /// The face of `solid` that faces against the outward normal `n` in the plane at `offset` along `n`, within `tol`: its
@@ -741,5 +766,67 @@ mod tests {
         assert!(top(&joined[0]) < 1.0 - v.tol, "the disc's top steps");
         assert!((foot(&joined[1]) - top(&joined[0])).abs() < EPS, "the cap stands on it");
         assert!((top(&joined[1]) - 2.0).abs() < EPS, "the cap's top stays");
+    }
+
+    /// Catches a joint carried only from the bearer's side: a cap standing on a disc of its own finish, where a fixed
+    /// row of another finish has its underside in the cap's foot plane, over part of the foot. The foot steps up out of
+    /// that plane; without the joint the disc stays, a gap between; with it the disc's top grows up to the foot (the
+    /// carried half of the foot's step), the cap's top and the disc's foot where they were.
+    #[test]
+    fn a_declared_joint_grows_its_bearer_to_a_foot_that_steps() {
+        let v = coplanar();
+        let (disc, cap) = (
+            plan_box([0.0, 0.0, 0.0], [4.0, 4.0, 1.0], FINISHES[0]),
+            plan_box([1.0, 1.0, 1.0], [3.0, 3.0, 2.0], FINISHES[0]),
+        );
+        let over = plan_box([2.5, 1.0, 1.0], [5.0, 3.0, 1.5], FINISHES[1]);
+        let fixed = PartRow::of(&over.solid, &over.finish, over.tag).unwrap();
+        let layers = [DetailLayer::Blind, DetailLayer::Blind];
+        let top = |p: &Placed| p.solid.centre.z + p.solid.size[2] / HALF;
+        let foot = |p: &Placed| p.solid.centre.z - p.solid.size[2] / HALF;
+        let mut apart = [disc.clone(), cap.clone()];
+        place_seated(&mut apart, &layers, &[&fixed], v, &[]).unwrap();
+        assert!(foot(&apart[1]) - top(&apart[0]) > v.tol, "without the joint, a gap");
+        let mut joined = [disc, cap];
+        let all = DetailLayer::ALL;
+        place_joined(
+            &mut joined,
+            &layers,
+            &[&fixed],
+            v,
+            &[],
+            &all,
+            MIN_THICKNESS,
+            &[None, Some(0)],
+        )
+        .unwrap();
+        assert!(top(&joined[0]) > 1.0 + v.tol, "the disc's top grows");
+        assert!((foot(&joined[1]) - top(&joined[0])).abs() < EPS, "the cap stands on it");
+        assert!((top(&joined[1]) - 2.0).abs() < EPS, "the cap's top stays");
+        assert!(foot(&joined[0]).abs() < EPS, "the disc's foot stays");
+    }
+
+    /// Catches a joint that names no other part panicking on its index: a part standing on itself, one standing past
+    /// the parts, and one given past the parts are each an error naming the joint, and nothing steps.
+    #[test]
+    fn a_joint_naming_no_other_part_is_an_error() {
+        let v = coplanar();
+        let parts = parts();
+        let layers = [DetailLayer::Blind; 4];
+        let all = DetailLayer::ALL;
+        let n = parts.len();
+        for (joints, part, on) in [
+            (vec![None, Some(1)], 1, 1),
+            (vec![Some(n)], 0, n),
+            (vec![None; n].into_iter().chain([Some(0)]).collect(), n, 0),
+        ] {
+            let mut placed = parts.clone();
+            let err = place_joined(&mut placed, &layers, &[], v, &[], &all, MIN_THICKNESS, &joints).unwrap_err();
+            assert!(
+                matches!(err, LowerError::Joint { part: p, on: o, parts: m, .. } if p == part && o == on && m == n),
+                "{err:?}"
+            );
+            assert_eq!(placed, parts, "nothing steps");
+        }
     }
 }
