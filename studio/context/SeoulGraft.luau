@@ -1,10 +1,11 @@
 --!strict
 -- A chunk graft of one section (brief 47): swaps only the chunks that differ, moving a live section forward to a kit
 -- section built unparented from a fresh tree. A section is a Seoul section, the ground district's root or the Sky Garden
--- (docs/ops/build.md "The district and the Sky Garden"). Pure over its deps: it uses no service, so it runs on the offline
--- mocks as in Studio. Run in Edit through execute_luau from a fresh clone of DalbitContext, as Build5o's builds; nothing
--- requires it at server start and nothing runs at require time. Nothing Build reads changes. Apart from the caller's
--- stamp, it touches nothing outside the section.
+-- (docs/ops/build.md "The district and the Sky Garden"). Pure over its deps but for the swap stamp's token
+-- (DalbitBuild.SwapStamp, whose GUID comes from HttpService), so it runs on the offline mocks as in Studio. Run in Edit
+-- through execute_luau from a fresh clone of DalbitContext, as Build5o's builds; nothing requires it at server start and
+-- nothing runs at require time. Nothing Build reads changes. Apart from the caller's stamp and the swap stamp on
+-- SeoulGraft.swapRoot, it touches nothing outside the section.
 --   Deps { Snapshot, cap }: SeoulFingerprint's: studio/build/Snapshot.luau from the caller's fresh clone, and the chunk
 --     value of the plan the section is built from. ApplyDeps adds { storage, label, stamp }: ServerStorage, the graft's
 --     name, and the Stamp recording that the section matches its plan, nil for a root that records none.
@@ -28,9 +29,12 @@
 --     whole-section swap); and an unknownClasses name when no unit holds a gap, so it wouldn't merely change a unit.
 --   SeoulGraft.BUILDING_CAP: the cap of a graft of the Building, whose chunks have no plan to read one from
 --     (docs/ops/build.md "The Building").
+--   SeoulGraft.swapRoot(section) -> Instance: the root a graft of section changes, which takes the swap stamp: the Seoul
+--     root above a Seoul section (its parent named SeoulNames.Root), else the section itself, a root such as the
+--     district's or the Building.
 --   SeoulGraft.stamp(root, section, version): writes section's version attribute (SeoulNames.Attr.SectionVersion) on root,
 --     saying the section matches that plan. It errors on a name that isn't a section's.
---   SeoulGraft.apply(plan, deps) -> Result { plan, moves, backup, stamped, refused, failed, equal, differs }.
+--   SeoulGraft.apply(plan, deps) -> Result { plan, moves, backup, stamped, swapStamp, refused, failed, equal, differs }.
 --     It refuses, writing nothing and returning equal false, on a refused plan, an existing backup of the label, a plan
 --     gone stale (a unit no longer under its parent, a reference no longer as planned), or any of the stamp's refusals.
 --     Per unit the old unit moves out to the backup, then the kit's unit moves into the old unit's parent, so two copies
@@ -42,11 +46,16 @@
 --     { path, reason } with reason a SeoulFingerprint.Reason or a Names.Only value. It never reverts by itself; the caller
 --     stops. Only an equal result writes the stamp, and stamped keeps what it replaced. A plan with no units is that case
 --     too: apply moves nothing, takes no backup and writes the stamp alone.
---   SeoulGraft.revert(result, deps) -> Reverted { holder, failed, equal, differs }: undoes what result's moves did, last
---     first: each kit unit moves out to holder, a new unparented Folder, then the old unit returns to its parent, one write
+--     As its last step, when any unit moved (equal or not, a stopped graft too, since what moved stays live), it writes
+--     a new swap stamp on SeoulGraft.swapRoot(section) and keeps the token in swapStamp; a graft that moved nothing
+--     writes none.
+--   SeoulGraft.revert(result, deps) -> Reverted { holder, failed, equal, differs, swapStamp }: undoes what result's moves
+--     did, last first: each kit unit moves out to holder, a new unparented Folder, then the old unit returns to its parent, one write
 --     and task.wait() each. When all have moved, each rewritten reference gets its old value back, the emptied backup is
 --     destroyed and the stamp goes back to what it held. It then compares the section with the plan's live print. Moves
---     that haven't been undone stay recorded, so a failed revert can be run again.
+--     that haven't been undone stay recorded, so a failed revert can be run again. When it undid any move it writes a new
+--     swap stamp on SeoulGraft.swapRoot(section), never the old token back, so a reader that saw the graft's token sees a
+--     change again.
 -- The backup: storage holds a Folder named Names.BackupPrefix .. label, staying until after the user saves (brief 47,
 -- decision 3). Each old unit sits in a child Folder numbered by order, with its readable path as Names.Attr.Path, so nothing
 -- depends on a name staying unique.
@@ -55,6 +64,7 @@
 local SeoulFingerprint = require("./SeoulFingerprint")
 local SeoulNames = require("./SeoulNames")
 local SeoulRewire = require("./SeoulRewire")
+local SwapStamp = require(script.Parent.Parent.DalbitBuild.SwapStamp)
 
 export type Deps = SeoulFingerprint.Deps
 
@@ -119,6 +129,8 @@ export type Result = {
 	moves: { Move },
 	backup: Instance?,
 	stamped: Stamped?,
+	-- the swap stamp apply wrote on SeoulGraft.swapRoot, nil when no unit moved
+	swapStamp: string?,
 	refused: { string },
 	failed: string?,
 	equal: boolean,
@@ -130,6 +142,8 @@ export type Reverted = {
 	failed: string?,
 	equal: boolean,
 	differs: { Difference },
+	-- the swap stamp revert wrote on SeoulGraft.swapRoot, nil when it undid no move
+	swapStamp: string?,
 }
 
 local Names = table.freeze({
@@ -344,6 +358,23 @@ local function preflight(plan: Plan, deps: ApplyDeps): { string }
 	return out
 end
 
+function SeoulGraft.swapRoot(section: Instance): Instance
+	local parent = section.Parent
+	if parent ~= nil and parent.Name == SeoulNames.Root then
+		return parent
+	end
+	return section
+end
+
+-- How many unit moves, out and in, stand done in moves.
+local function movedCount(moves: { Move }): number
+	local n = 0
+	for _, move in moves do
+		n += (if move.movedOut then 1 else 0) + (if move.movedIn then 1 else 0)
+	end
+	return n
+end
+
 function SeoulGraft.stamp(root: Instance, section: Instance, version: string)
 	local attr = SectionVersion[section.Name]
 	assert(attr ~= nil, `SeoulGraft.stamp: {section.Name} isn't a section`)
@@ -416,6 +447,9 @@ function SeoulGraft.apply(plan: Plan, deps: ApplyDeps): Result
 			`SeoulGraft: {plan.section.Name} differs from the kit in {#result.differs} units after the graft, so it stays unstamped`
 		)
 	end
+	if movedCount(result.moves) > 0 then
+		result.swapStamp = SwapStamp.write(SeoulGraft.swapRoot(plan.section))
+	end
 	return result
 end
 
@@ -445,6 +479,7 @@ function SeoulGraft.revert(result: Result, deps: Deps): Reverted
 	local plan = result.plan
 	local holder = newFolder(Names.Holder, nil)
 	local failed: string? = nil
+	local movedBefore = movedCount(result.moves)
 	for i = #result.moves, 1, -1 do
 		local move = result.moves[i]
 		local err = backward(move, holder)
@@ -471,7 +506,12 @@ function SeoulGraft.revert(result: Result, deps: Deps): Reverted
 		result.stamped = nil
 	end
 	local c = SeoulFingerprint.compare(SeoulFingerprint.take(plan.section, deps), plan.livePrint)
-	return { holder = holder, failed = failed, equal = c.equal and failed == nil, differs = differencesOf(c) }
+	local reverted: Reverted =
+		{ holder = holder, failed = failed, equal = c.equal and failed == nil, differs = differencesOf(c) }
+	if movedCount(result.moves) < movedBefore then
+		reverted.swapStamp = SwapStamp.write(SeoulGraft.swapRoot(plan.section))
+	end
+	return reverted
 end
 
 return table.freeze(SeoulGraft)

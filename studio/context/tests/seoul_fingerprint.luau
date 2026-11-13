@@ -3,9 +3,9 @@
 -- - Fixtures: a tag, Locked, an attribute, Light.Enabled, an attachment move, a name change, a moved part, an unknown class
 --   (changed even against itself), an unreadable property, a value of an unknown type, a loose part under a descended
 --   container, repeated sibling names with one twin differing, sibling order swapped (equal), a chunk crossing the cap, a
---   descended container's own line, the fields of every class FIELDS names, real values of each constructor-set class and
---   property group (unions, spawns, sign frames, modules, sign text, emitters, beams, prompts, a part's pivot), references,
---   the yield pace.
+--   descended container's own line, the swap stamp (read by no print), the fields of every class FIELDS names, real
+--   values of each constructor-set class and property group (unions, spawns, sign frames, modules, sign text, emitters,
+--   beams, prompts, a part's pivot), references, the yield pace.
 -- - Real sections: the six built twice from this tree by the real constructors (seoul_patch_real.luau), the real Walls
 --   included: equal, 0 unknown classes and 0 cross-chunk references, printing each section's counts and the classes seen.
 -- - The partial-rebuilds report's claim, by running it: Snapshot.rows(BelowSection, true) errors on a name with "/" and
@@ -34,7 +34,16 @@ end
 
 local Snapshot = Mock.load(snapshotSrc, "Snapshot", {})
 local SeoulTree = Mock.load(treeSrc, "SeoulTree", {})
-local SeoulFingerprint = Mock.load(fingerprintSrc, "SeoulFingerprint", { SeoulTree = SeoulTree })
+-- the real swap stamp module: the fingerprint reads only its attribute's name
+local SwapStamp = require("../../build/SwapStamp")
+local STAMP = "SwapStamp"
+local dalbitBuild = Mock.new("Folder")
+dalbitBuild[STAMP] = STAMP
+local SeoulFingerprint = Mock.load(
+	fingerprintSrc,
+	"SeoulFingerprint",
+	{ SeoulTree = SeoulTree, DalbitBuild = dalbitBuild, [STAMP] = SwapStamp }
+)
 local Reason = SeoulFingerprint.Reason
 
 -- a fixture's cap: its section holds more, each of its chunks fewer
@@ -303,6 +312,10 @@ do
 		#c.changed == 1 and c.changed[1].path == SECTION and c.changed[1].reason == Reason.OwnLine,
 		"a descended container's own line makes it a changed unit"
 	)
+	local stamped = fixture()
+	SwapStamp.writeToken(stamped, "token")
+	SwapStamp.writeToken(firstOf(stamped), "token")
+	check(compared(stamped, fixture()).equal, "no print reads the swap stamp, on the section or below it")
 end
 
 -- ---------------------------------------------------------------- every class's fields count

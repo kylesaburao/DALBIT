@@ -36,7 +36,8 @@ root), the commits being deployed, the release from the director, and the gates 
   `SeoulProductionSound` commit. `SeoulGraft.plan`'s `paths` and the trial diff must both fit it. Then `SeoulGraft.apply`:
   `result.equal` must be true, or stop. Its gates run on the section, and old chunks (`SeoulGraft_<label>`) stay in
   ServerStorage until the gates pass (no save gate: the user, 2026-11-07, "Do not require me to save moonlight"). `plan.refused` or a section that is itself the unit goes to
-  `SeoulBuild.swap`, and tag or Locked changes with no geometry go to `SeoulPatch`.
+  `SeoulBuild.swap`, and tag or Locked changes with no geometry go to `SeoulPatch`. `SeoulGraft.apply` (any section,
+  the district and the Building included) and `SeoulBuild.swap` write the root's swap stamp (`SwapStamp`) themselves.
 - **The Building may take the chunk route** (`docs/ops/build.md` "The Building"): a kit unparented and named `Building`,
   `cap = SeoulGraft.BUILDING_CAP`, no stamp; units holding a union always list, and `plan.refused` goes to the whole swap.
 - Trial diff: `S.diff(live, kit, false)`. Compare it with the expected diff line by line. **Stop and report** on

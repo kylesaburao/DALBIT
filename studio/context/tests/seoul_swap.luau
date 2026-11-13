@@ -5,7 +5,8 @@
 -- it. It checks: a deep tree gets one out-and-back per piece with no doubling per level; a just-over container moves
 -- whole; flat, part-held and mixed over-limit containers are split with no write over the limit; between yields no more
 -- than the limit, across both trees of a swap; one scan per tree, before any write; a tree identical after the swap, as
--- the live root and as the backup; a split Model keeps its PrimaryPart; the refusals, each with nothing moved.
+-- the live root and as the backup; a split Model keeps its PrimaryPart; each swapped root's new swap stamp (SwapStamp,
+-- with a counter for its GUIDs), different from the one before; the refusals, each with nothing moved.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_swap.luau kit studio/context/SeoulParts.luau studio/context/SwapMover.luau studio/context/SeoulBuild.luau
 -- Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
@@ -25,8 +26,21 @@ end
 
 local KIT = "Kit"
 local Kit = Mock.kit(kitSrc)
+-- the swap stamp with a counter for HttpService's GUIDs (the real module's token needs Studio)
+local SwapStamp = require("../../build/SwapStamp")
+local STAMP = "SwapStamp"
+local tokens = 0
+local swapStamp = table.freeze({
+	Attr = SwapStamp.Attr,
+	read = SwapStamp.read,
+	write = function(root: Instance): string
+		tokens += 1
+		return SwapStamp.writeToken(root, `token {tokens}`)
+	end,
+})
 local dalbitBuild = Mock.new("Folder")
 dalbitBuild[KIT] = KIT
+dalbitBuild[STAMP] = STAMP
 local SeoulParts = Mock.load(partsSrc, "SeoulParts", { SeoulNames = SeoulNames, SeoulPlan = SeoulPlan })
 local SwapMover = Mock.load(moverSrc, "SwapMover", {})
 local SeoulBuild = Mock.load(buildSrc, "SeoulBuild", {
@@ -36,6 +50,7 @@ local SeoulBuild = Mock.load(buildSrc, "SeoulBuild", {
 	SeoulPlan = SeoulPlan,
 	DalbitBuild = dalbitBuild,
 	[KIT] = Kit,
+	[STAMP] = swapStamp,
 })
 
 local LIMIT: number = SeoulPlan.Root.chunk + Kit.SeoulSwap.overCap
@@ -242,6 +257,8 @@ do
 	check(m.maxStretchParts <= LIMIT, `built deep tree: no stretch over the limit ({m.maxStretchParts})`)
 	check(m.scans == 1 and m.scansAfterWrite == 0, `built deep tree: one scan, before the first write ({m.scans})`)
 	check(signature(top) == want and top.Parent == Mock.workspace, "built deep tree: the same tree, live in Workspace")
+	local firstStamp = SwapStamp.read(top)
+	check(firstStamp ~= nil, "built deep tree: the swapped root carries a swap stamp")
 
 	local second, secondDeepest = deepTree()
 	local wantBackup = signature(top, BACKUP)
@@ -257,6 +274,11 @@ do
 	local kept = Mock.ServerStorage:FindFirstChild(BACKUP)
 	check(kept == top and signature(kept) == wantBackup, "the live root is the backup, the same tree")
 	check(rootsInWorkspace() == 1 and second.Parent == Mock.workspace, "one root in Workspace after the swap")
+	local secondStamp = SwapStamp.read(second)
+	check(
+		secondStamp ~= nil and secondStamp ~= firstStamp,
+		"the swapped root carries a new stamp, different from before"
+	)
 	clearPlace()
 end
 
