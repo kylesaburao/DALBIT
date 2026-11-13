@@ -15,7 +15,8 @@
 -- S, E, N, W (Room.LOOP_FACES).
 -- Keep-outs (design section 3) are reserved first: Kit.Room.KeepOut's volumes and the view glass (the space between the
 -- plate edge and each pane of every facade line, between the sill's top and the head's underside), so a piece placed
--- against them clears by construction and Room.overlaps only asserts it.
+-- against them clears by construction and Room.specs only asserts it (every piece inside the plate's volume and clear of
+-- the rest, by Room.overlaps).
 --   Room.Face, Room.Role                                -- the faces, and the finish roles (Kit.Room.Finish's keys)
 --   Room.LOOP_FACES                                     -- the faces of Room.loop's members, in order
 --   Room.faceBox(face, a0, a1, d0, d1, z0, z1) -> Box   -- a plate box on a face
@@ -33,7 +34,7 @@
 --   Room.fingerprint(element) -> number                 -- the checksum of the element's sorted spec lines
 --   Room.write(f, specs) -> {Instance}                  -- builds specs into folder f, one chunk per element
 --   Room.base(), Room.band(), Room.caps(), Room.upper() -> {PartSpec}   -- the cladding, one package each
---   Room.specs() -> {PartSpec}                          -- the four, in that order
+--   Room.specs() -> {PartSpec}                          -- the four, in that order, asserted against the keep-outs
 --   Room.build(f) -> {Instance}                         -- Systems.Room: Room.write(f, Room.specs())
 -- Allocation: each call builds its tables. State: none. ModuleScript at ServerStorage.DalbitBuild.Build.Room. Mirror of
 -- studio/build/Build/Room.luau.
@@ -169,20 +170,39 @@ local function lineFace(line: Facade.BayLine): (Face, number)
 	return FACE.E, Plan.PLATE - line.c
 end
 
--- The view glass of one facade line built z0..z1: one volume per pane, between its posts (and the meeting line's corner
--- posts), from the plate edge to the glass's outer face, between the sill's top and the head's underside.
-local function linePanes(out: { Volume }, line: Facade.BayLine, z0: number, z1: number)
-	local o: Facade.BayOpts = if line.opts ~= nil then line.opts else {}
-	local bays = Facade.bayRuns(line, z0, z1, z0, z1, {
+-- A facade line's options, or none.
+local function optsOf(line: Facade.BayLine): Facade.BayOpts
+	return if line.opts ~= nil then line.opts else {}
+end
+
+-- A facade line's bays built z0..z1 as Envelope builds them (Facade.bayRuns with the line's corner options), no fins.
+local function lineBays(line: Facade.BayLine, z0: number, z1: number): Facade.Bays
+	local o = optsOf(line)
+	return Facade.bayRuns(line, z0, z1, z0, z1, {
 		noFins = true,
 		cornerA0 = o.cornerA0,
 		cornerA1 = o.cornerA1,
 		postA0 = o.postA0,
 		postA1 = o.postA1,
 	})
+end
+
+-- The facade's two sets of lines: each with the levels Envelope builds it between and its frame caps' levels.
+type FacadeSet = { lines: { Facade.BayLine }, z0: number, z1: number, caps: Span }
+local function facadeSets(): { FacadeSet }
+	return {
+		{ lines = Facade.mainLines(), z0 = Plan.Z_MAIN, z1 = Plan.Z_SOFFIT, caps = R.Caps.Main },
+		{ lines = Facade.lowerLines(), z0 = Plan.Z_LOWER, z1 = Plan.Z_LOWER_CEIL, caps = R.Caps.Lower },
+	}
+end
+
+-- The view glass of one facade line built z0..z1: one volume per pane, between its posts (and the meeting line's corner
+-- posts), from the plate edge to the glass's outer face, between the sill's top and the head's underside.
+local function linePanes(out: { Volume }, line: Facade.BayLine, z0: number, z1: number)
+	local o = optsOf(line)
 	local h = D.MULLION_D / 2
 	local gaps: { Span } = {}
-	for _, post in bays.posts do
+	for _, post in lineBays(line, z0, z1).posts do
 		local b = post.box
 		if line.axis == AXIS_X then
 			table.insert(gaps, { b[1], b[4] })
@@ -214,11 +234,10 @@ end
 
 function Room.viewGlass(): { Volume }
 	local out: { Volume } = {}
-	for _, l in Facade.mainLines() do
-		linePanes(out, l, Plan.Z_MAIN, Plan.Z_SOFFIT)
-	end
-	for _, l in Facade.lowerLines() do
-		linePanes(out, l, Plan.Z_LOWER, Plan.Z_LOWER_CEIL)
+	for _, set in facadeSets() do
+		for _, l in set.lines do
+			linePanes(out, l, set.z0, set.z1)
+		end
 	end
 	return out
 end
@@ -434,26 +453,276 @@ function Room.write(f: Instance, specs: { PartSpec }): { Instance }
 	return out
 end
 
--- The base: the kerb, the two stone courses with their joints, and the cap (design section 4: kerb, course,
--- vjoint, hjoint, cap). The cladding package fills it.
+local MODEL, PART = R.Names.Model, R.Names.Part
+-- each face's element of the cap, and of the upper band's battens
+local CAP_OF: { [Face]: string } =
+	{ [FACE.S] = MODEL.CapS, [FACE.N] = MODEL.CapN, [FACE.W] = MODEL.CapW, [FACE.E] = MODEL.CapE }
+local UPPER_OF: { [Face]: string } =
+	{ [FACE.S] = MODEL.UpperS, [FACE.N] = MODEL.UpperN, [FACE.W] = MODEL.UpperW, [FACE.E] = MODEL.UpperE }
+-- the index of plan x and of plan y in a plan point {x, y} and in a box's near corner {x0, y0, z0, x1, y1, z1}, and
+-- how far on the same axis's far side is
+local PX, PY, FAR = 1, 2, 3
+
+-- A box piece of the cladding (structure).
+local function boxPiece(element: string, name: string, role: Role, shadow: boolean, b: Box): PartSpec
+	return { element = element, name = name, role = role, shadow = shadow, structural = true, box = b }
+end
+
+-- A closed loop round the plate (Room.loop), d0..d1 in from the plate edge and z0..z1 high, its corners butted by
+-- Kit.Joint (structure); split names each member's element, in Room.LOOP_FACES order.
+local function loopPiece(
+	element: string,
+	name: string,
+	role: Role,
+	shadow: boolean,
+	d0: number,
+	d1: number,
+	z: Span,
+	split: { string }?
+): PartSpec
+	return {
+		element = element,
+		name = name,
+		role = role,
+		shadow = shadow,
+		structural = true,
+		run = {
+			points = Room.loop((d0 + d1) / 2),
+			section = { across = d1 - d0, z0 = z[1], z1 = z[2] },
+			opts = { closed = true },
+			split = split,
+		},
+	}
+end
+
+-- The faces with a stone base: each face's element, its kerb's span along the face and its field's (the courses and
+-- the horizontal joint). The south kerb runs through both corners and the north kerb through the north-east one, from
+-- the north steps' end; the east kerb stops on their backs. The fields stop on the quoins at the east corners.
+type BaseRun = { face: Face, element: string, kerb: Span, field: Span }
+local function baseRuns(): { BaseRun }
+	local p, c, n = Plan.PLATE, R.CladIn, R.Steps.NorthRun[2]
+	return {
+		{ face = FACE.S, element = MODEL.BaseS, kerb = { 0, p }, field = { 0, p - c } },
+		{ face = FACE.E, element = MODEL.BaseE, kerb = { c, p - c }, field = { c, p - c } },
+		{ face = FACE.N, element = MODEL.BaseN, kerb = { n, p }, field = { n, p - c } },
+	}
+end
+
+-- One face's base: the kerb, the two courses between the joint lines with a joint strip on each line in each course,
+-- and the horizontal joint between the courses.
+local function baseFace(out: { PartSpec }, r: BaseRun)
+	local f: Face = r.face
+	local B, e, c = R.Base, r.element, R.CladIn
+	local a0, a1 = r.field[1], r.field[2]
+	local joint, hw = R.FieldIn + R.JointSet, R.JointW / 2
+	table.insert(
+		out,
+		boxPiece(e, PART.Kerb, ROLE.Stone, true, Room.faceBox(f, r.kerb[1], r.kerb[2], 0, c, B.Kerb[1], B.Kerb[2]))
+	)
+	local lines = Room.lines(R.Joint.Origin, R.Joint.Pitch, a0, a1)
+	for _, z in B.Courses do
+		for _, s in Room.spans(a0, a1, lines, R.JointW) do
+			table.insert(
+				out,
+				boxPiece(e, PART.Course, ROLE.Stone, true, Room.faceBox(f, s[1], s[2], R.FieldIn, c, z[1], z[2]))
+			)
+		end
+		for _, a in lines do
+			table.insert(
+				out,
+				boxPiece(e, PART.VJoint, ROLE.Joint, false, Room.faceBox(f, a - hw, a + hw, joint, c, z[1], z[2]))
+			)
+		end
+	end
+	table.insert(
+		out,
+		boxPiece(e, PART.HJoint, ROLE.Joint, false, Room.faceBox(f, a0, a1, joint, c, B.HJoint[1], B.HJoint[2]))
+	)
+end
+
+-- The base: the kerb, the two stone courses with their joints on the south, east and north faces, the quoins at the
+-- east corners, and the cap round the plate (design section 4: kerb, course, vjoint, hjoint, quoin, cap).
 function Room.base(): { PartSpec }
-	return {}
+	local out: { PartSpec } = {}
+	for _, r in baseRuns() do
+		baseFace(out, r)
+	end
+	-- the quoins: CladIn square, filling each east corner to the plate edge on both faces, kerb to cap
+	local p, c, B = Plan.PLATE, R.CladIn, R.Base
+	local z0, z1 = B.Courses[1][1], B.Courses[#B.Courses][2]
+	for _, s in { { 0, c }, { p - c, p } } do
+		table.insert(
+			out,
+			boxPiece(MODEL.BaseE, PART.Quoin, ROLE.Stone, true, Room.faceBox(FACE.E, s[1], s[2], 0, c, z0, z1))
+		)
+	end
+	local split: { string } = {}
+	for _, f: Face in LOOP_FACES do
+		table.insert(split, CAP_OF[f])
+	end
+	table.insert(out, loopPiece(split[1], PART.Cap, ROLE.Stone, true, 0, c, B.Cap, split))
+	return out
 end
 
 -- The main slab's steel band (band).
 function Room.band(): { PartSpec }
-	return {}
+	return { loopPiece(MODEL.Band, PART.Band, ROLE.Steel, true, 0, R.CladIn, R.Band) }
 end
 
--- The frame caps on the facade lines' mullions and corner posts (mcap, pcap).
+-- A cap CapT thick on one side of a post's plan box {x0, y0, z0, x1, y1, z1}, over that side's whole width, z0..z1:
+-- the side across plan axis i (PX or PY), toward sign.
+local function capOn(b: { number }, i: number, sign: number, z: Span): Box
+	local lo, hi = { b[PX], b[PY] }, { b[PX + FAR], b[PY + FAR] }
+	if sign < 0 then
+		hi[i] = lo[i]
+		lo[i] -= R.CapT
+	else
+		lo[i] = hi[i]
+		hi[i] += R.CapT
+	end
+	return box(lo[PX], lo[PY], z[1], hi[PX], hi[PY], z[2])
+end
+
+-- The two caps of a corner post as one Kit.run round its corner arris: the cap on the line's outer face runs through
+-- the arris and the cap on the post's end face (toward sign along the line) stops on it.
+local function postCaps(element: string, line: Facade.BayLine, b: { number }, sign: number, z: Span): PartSpec
+	local across = if line.axis == AXIS_X then PY else PX
+	local along = if across == PX then PY else PX
+	local h = R.CapT / 2
+	local outer = if line.outward < 0 then b[across] else b[across + FAR]
+	local inner = if line.outward < 0 then b[across + FAR] else b[across]
+	local endFace = if sign < 0 then b[along] else b[along + FAR]
+	local farEnd = if sign < 0 then b[along + FAR] else b[along]
+	local co, ce = outer + line.outward * h, endFace + sign * h
+	local function point(a: number, c: number): Point
+		local q = { 0, 0 }
+		q[along], q[across] = a, c
+		return q
+	end
+	return {
+		element = element,
+		name = PART.PostCap,
+		role = ROLE.Steel,
+		shadow = true,
+		structural = true,
+		run = {
+			points = { point(farEnd, co), point(ce, co), point(ce, inner) },
+			section = { across = R.CapT, z0 = z[1], z1 = z[2] },
+			opts = {},
+		},
+	}
+end
+
+-- One facade line's frame caps, from its posts (Facade.bayRuns): a cap on each mullion's outer face, and on each corner
+-- post the line owns, its two caps round the corner.
+local function lineCaps(out: { PartSpec }, line: Facade.BayLine, set: FacadeSet)
+	local name = line.name
+	assert(name ~= nil, "Room.caps: a facade line has no name")
+	local element, o = Room.capsName(name), optsOf(line)
+	local across = if line.axis == AXIS_X then PY else PX
+	local along = if across == PX then PY else PX
+	for _, post in lineBays(line, set.z0, set.z1).posts do
+		local b = post.box
+		local a = (b[along] + b[along + FAR]) / 2
+		if o.postA0 == true and math.abs(a - line.a0) < EPS then
+			table.insert(out, postCaps(element, line, b, -1, set.caps))
+		elseif o.postA1 == true and math.abs(a - line.a1) < EPS then
+			table.insert(out, postCaps(element, line, b, 1, set.caps))
+		else
+			table.insert(
+				out,
+				boxPiece(element, PART.MullionCap, ROLE.Steel, true, capOn(b, across, line.outward, set.caps))
+			)
+		end
+	end
+end
+
+-- The frame caps on the facade lines' mullions and corner posts, the mullion's whole height (mcap, pcap).
 function Room.caps(): { PartSpec }
-	return {}
+	local out: { PartSpec } = {}
+	for _, set in facadeSets() do
+		for _, line in set.lines do
+			lineCaps(out, line, set)
+		end
+	end
+	return out
 end
 
 -- The upper band: the lintel, the oak frieze and battens, the lip and the warm line (lintel, frieze, batten, lip,
 -- cove).
 function Room.upper(): { PartSpec }
-	return {}
+	local U, c, field = R.Upper, R.CladIn, R.FieldIn
+	local out: { PartSpec } = {
+		loopPiece(MODEL.Upper, PART.Lintel, ROLE.Steel, true, 0, c, U.Lintel),
+		loopPiece(MODEL.Upper, PART.Frieze, ROLE.Oak, true, field, c, U.Frieze),
+	}
+	local hw = R.BattenW / 2
+	for _, f: Face in LOOP_FACES do
+		for _, a in Room.lines(R.Joint.Origin, R.Joint.Pitch, 0, Plan.PLATE) do
+			local b = Room.faceBox(f, a - hw, a + hw, 0, field, U.Frieze[1], U.Frieze[2])
+			table.insert(out, boxPiece(UPPER_OF[f], PART.Batten, ROLE.Oak, true, b))
+		end
+	end
+	table.insert(out, loopPiece(MODEL.Upper, PART.Lip, ROLE.Steel, true, 0, c, U.Lip))
+	table.insert(out, loopPiece(MODEL.Upper, PART.Cove, ROLE.Glow, false, c - R.CoveT, c, U.Cove))
+	return out
+end
+
+-- A spec's plan boxes: its box, or the bounds of each piece of its run (Kit.Joint.plan).
+local function boundsOf(s: PartSpec): { Box }
+	local b, run = s.box, s.run
+	if b ~= nil then
+		return { b }
+	end
+	assert(run ~= nil, "Room: spec " .. s.name .. " has neither a box nor a run")
+	local out: { Box } = {}
+	for _, p in Kit.Joint.plan(run.points, run.section, run.opts) do
+		local half = { 0, 0, 0 }
+		for i, axis in { p.x, p.y, p.z } do
+			for k = 1, 3 do
+				half[k] += math.abs(axis[k]) * p.size[i] / 2
+			end
+		end
+		local c = p.centre
+		table.insert(
+			out,
+			box(c[1] - half[1], c[2] - half[2], c[3] - half[3], c[1] + half[1], c[2] + half[2], c[3] + half[3])
+		)
+	end
+	return out
+end
+
+-- Asserts every piece stands inside the plate's keep-out and clear of every other keep-out (reserved first, so this
+-- never fires), and returns the specs.
+local function clear(specs: { PartSpec }): { PartSpec }
+	local plate = R.KeepOut.Plate
+	local inside = box(plate[1], plate[2], plate[3], plate[4], plate[5], plate[6])
+	local others: { Volume } = {}
+	for _, v in Room.keepOuts() do
+		if R.KeepOut[v.id] ~= plate then
+			table.insert(others, v)
+		end
+	end
+	for _, s in specs do
+		for _, b in boundsOf(s) do
+			assert(
+				b.x0 >= inside.x0 - EPS
+					and b.y0 >= inside.y0 - EPS
+					and b.z0 >= inside.z0 - EPS
+					and b.x1 <= inside.x1 + EPS
+					and b.y1 <= inside.y1 + EPS
+					and b.z1 <= inside.z1 + EPS,
+				"Room: " .. s.element .. "." .. s.name .. " leaves the plate"
+			)
+			for _, v in others do
+				assert(
+					not Room.overlaps(b, v),
+					"Room: " .. s.element .. "." .. s.name .. " enters the keep-out " .. v.id
+				)
+			end
+		end
+	end
+	return specs
 end
 
 function Room.specs(): { PartSpec }
@@ -461,7 +730,7 @@ function Room.specs(): { PartSpec }
 	for _, part in { Room.base(), Room.band(), Room.caps(), Room.upper() } do
 		table.move(part, 1, #part, #out + 1, out)
 	end
-	return out
+	return clear(out)
 end
 
 function Room.build(f: Instance): { Instance }
