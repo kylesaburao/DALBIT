@@ -27,7 +27,10 @@ Where this note and the table disagree, the table governs.
    assume which. Section 7.
 4. **No wedges.** `game/layers.rs` (on branch b7-64-detail) rejects a detail part that is a wedge. Every piece here is
    a box, an upright cylinder or a cylinder along a face's normal.
-5. **The part count came in under the estimate**: 1,395 built now and 144 more in the court's phase, 1,539 against
+5. **24 of the 32 roof posts stand in block 2's sloping band**, not on the slab: the study's band (html 825) lifts
+   toward the corners and reaches 13 inside block 2's outline, and the posts stand 5 inside it. A corner post's foot
+   is 12 to 14 under the band's top. The shoes follow the band (section 3, `rpshoe`).
+6. **The part count came in under the estimate**: 1,395 built now and 144 more in the court's phase, 1,539 against
    about 2,400. Beams, rafters and trimmers are one long part each, so the ceiling is 155 parts, not 800. Open
    question 7 lists what the spare parts could buy.
 
@@ -117,7 +120,7 @@ Finishes are `Kit.SeoulTowers.Finish` entries. Each piece takes the finish of th
 | `cap` | One on each inner post, under its beam or stub, 2,087.4 to 2,088 | 2.4 wide, -4.8 to -1.1 | `TowerSteel` | `FacadeFrame` | no | | 38 |
 | `gusset` | Main faces only. One at each bar end (8 a face): 5 wide, reaching 1.4 behind the bar's end and 3.6 along it, 5.5 high from the slab or down from the roof. One where each X crosses (2 a face): 12 wide by 8 high about 2,046.5, showing 2.5 above and below the mid ring. All in the bars' mid plane | 1.0 thick, +0.9 to +1.9 | `TowerSteel` | `FacadeNode` | yes | | 40 |
 | `pin` | Main faces only. One through each bar end and its gusset (8 a face), 0.9 along the bar from its end: a cylinder along the face's normal | diameter 1.0, +0.2 to +2.9 | `TowerSteel` | `FacadeNode` | no | | 32 |
-| `rpshoe` | One at the foot of each of the 32 roof posts, centred on the post | 4.4 square, 2,001 to 2,001.8 | `TowerAccentMetalGust` | `FacadeNode` | yes | | 32 |
+| `rpshoe` | One at the foot of each of the 32 roof posts, centred on the post. It stands on what its post stands in: from the lowest point under its footprint to 0.8 over the highest. 8 posts stand on the slab (the middle three of N and S, the middle one of E and W); 8 stand where block 2's band (html 825) has risen to about 2,003; the 16 at the corners stand 12 to 14 deep in it. Each shoe's levels are `DATA.shoeSeats` | 4.4 square; 0.8 high on the slab, 1.4 to 1.7 on the band at about 2,003, 2.2 to 2.4 at the corners | `TowerAccentMetalGust` | `FacadeNode` | yes | | 32 |
 | `rpcap` | One at the head of each roof post. The study's post stops at 2,091, a stud under the roof slab; the cap closes it | 4.4 square, 2,090.6 to 2,092 | `TowerAccentMetalGust` | `FacadeNode` | no | | 32 |
 
 Per face (element keys in section 5): N and S 264 each, E and W 192 each, each chamfer 48; the braces' nodes 18 a
@@ -147,7 +150,8 @@ None collides. The roof slab's own underside (`TowerGiwa`) shows dark between th
 **Hidden light.** `kit:Soffit` (`Kit.Light.Soffit`: a SurfaceLight on the Bottom face, brightness 0.6, range 52), on
 the beams' undersides, one for about every 40 of a beam's length, evenly spaced: N 12, S 12, W 32, E 8, 64 in all.
 Their places are `DATA.lights`. The kind exists in Kit and is used by the stadium, but no Rust tower package emits it
-yet (the towers' kinds today are the four `Garden*` ones). Open question 4.
+yet: `Soffit` names no light kind in `tools/rs/seoul-facades/src` on main or on b7-64-detail, where the kinds are the
+four `Garden*` ones. Open question 4.
 
 ## 5. Element keys
 
@@ -163,6 +167,24 @@ or strip's fingerprint changes alone.
 | `junction.ceiling.<NE, NW, SW, SE>` | A chamfer's 2 coves and its stub | 3 each |
 | `junction.door.<NE, NW, SW, SE>` (court phase) | A doorway's pieces | 42 each |
 
+**Counts by class in each key:**
+
+| Key | Parts | By class |
+|---|---|---|
+| `junction.bay.N`, `.S` | 264 each | pane 132, sub 33, transom 11, ringtransom 11, head 11, kerb 11, bead 22, closer 2, shoe 10, inpost 10, cap 10, drum 1 |
+| `junction.bay.E`, `.W` | 192 each | pane 96, sub 24, transom 8, ringtransom 8, head 8, kerb 8, bead 16, closer 2, shoe 7, inpost 7, cap 7, drum 1 |
+| `junction.bay.NE`, `.NW`, `.SW`, `.SE` | 48 each | pane 24, sub 6, transom 2, ringtransom 2, head 2, kerb 2, bead 4, closer 2, shoe 1, inpost 1, cap 1, drum 1 |
+| `junction.braces.N`, `.S`, `.E`, `.W` | 18 each | gusset 10, pin 8 |
+| `junction.posts.N`, `.S` | 14 each | rpshoe 7, rpcap 7 |
+| `junction.posts.E`, `.W` | 10 each | rpshoe 5, rpcap 5 |
+| `junction.posts.NE`, `.NW`, `.SW`, `.SE` | 4 each | rpshoe 2, rpcap 2 |
+| `junction.ceiling.N` | 36 | cove 11, trimmer 1, beam 12, rafter 12; 12 lights |
+| `junction.ceiling.S` | 29 | cove 11, trimmer 1, beam 12, rafter 5; 12 lights |
+| `junction.ceiling.W` | 52 | cove 8, trimmer 1, beam 8, rafter 35; 32 lights |
+| `junction.ceiling.E` | 26 | cove 8, trimmer 1, beam 8, rafter 9; 8 lights |
+| `junction.ceiling.NE`, `.NW`, `.SW`, `.SE` | 3 each | cove 2, stub 1 |
+| `junction.door.NE`, `.NW`, `.SW`, `.SE` (court phase) | 42 each, in place of 6 | d-pane 4, d-sub 1, d-kerb 2, d-thresh 1, d-head 1, d-leaf 2, d-leafline 2, d-bar 24, d-post 2, d-canopy 2, d-canopyline 1 |
+
 ## 6. Layers, coplanar faces and contacts
 
 - **Proposed `DetailLayer` classes, appended after `LintelStrip`** so no existing class's step changes:
@@ -171,9 +193,11 @@ or strip's fingerprint changes alone.
 - **By construction no two new pieces of different finish overlap or share a plane.** Kerb ends meet shoes face to
   face; panes meet kerbs, frames and flanks face to face; shoes and caps stand 0.2 proud of the kerb's and inner
   post's court faces; the cove sits on the head's face. The generator's check (section 8) found no overlap between
-  different finishes other than the one below. The layer step is then only needed where a new face meets a fixed row's
+  different finishes other than the drums below (the band is not in its fixed set; the shoes' seats were read from the
+  band's surface instead). The layer step is then only needed where a new face meets a fixed row's
   plane, which the design avoids, and it stays as the guard.
-- **One declared contact: the eight corner drums bury the feet of the 16 corner mullions** (the study crosses two
+- **Two declared contacts.** The 24 roof post shoes on the band sit in its slope as their posts do: the uphill part
+  of each is under the band's surface (titanium in giwa), by 0.6 to 1.6. And **the eight corner drums bury the feet of the 16 corner mullions** (the study crosses two
   mullions at every corner). The drum is stone and the mullions are steel, to a depth of 1.5 from 2,001. The drum's
   and the mullions' undersides are both at 2,001 on the slab; the layer rule or `buried` handles that plane. The
   alternative, a kerb cut exactly round two crossing boxes, needs wedges.
@@ -199,13 +223,16 @@ and shell retire separately (move plan F4).
 
 ## 8. Checks run on the table
 
-Run by the generator over every piece (boxes by separating axes; cylinders as their boxes):
+Run by the generator over every piece (boxes by separating axes; cylinders as their boxes). The generator is a
+scratch script, not in the repo; the artifact's embedded table is its output and the thing to check against:
 
 - **Different finishes overlapping:** none, built now or with the doorways in, except the 16 declared drum and corner
-  mullion pairs.
+  mullion pairs. The check's fixed set is J's own study pieces (mullions, ring, braces, their lines, posts).
 - **The plate:** no new piece enters x -68 to 172, north -134 to 106. The nearest are the trimmers, 2 clear.
-- **The ring's trees** (the study's 46 blobs, as ellipsoids): no bay or ceiling piece meets one. Five roof post
-  shoes stand inside a blob, as their posts already do in the study. The NE doorway's screen and canopy meet one
+- **The ring's trees** (the study's 46 blobs, as ellipsoids): no bay or ceiling piece meets one. Six roof post
+  shoes stand inside a blob, as their posts already do in the study.
+- **Block 2's band** (the study's own triangles from the harness's run): read under every roof post's shoe; no other
+  new piece stands within its 13 of block 2's outline. The NE doorway's screen and canopy meet one
   (section 9).
 - **Counts:** the tables above are the table's own class counts.
 - **Not checked here:** the built rows (b6's planting and b7's `garden_fit` parts as built, the slab's exact top on
@@ -264,7 +291,8 @@ the 2.4 mullions with their 1.6 oak inner posts every 28 to 32, the 0.8 sub-mull
 
 1. **Which pieces are "the posts".** Section 0 item 1. Options: (a) as drawn here: glaze the 46 mullion bays, beads
    and inner posts on the mullions, shoes and caps on the 32 ring posts; (b) the same without the ring posts' shoes
-   and caps (64 parts fewer). Recommended: (a).
+   and caps (64 parts fewer); (c) shoes only on the 8 posts that stand on the slab (24 fewer), since the other 24
+   rise out of the sloping band. Recommended: (a).
 2. **The clear finish**: A, B or C (section 10). Recommended: B, after the test-place look.
 3. **Oak on the court side.** Each mullion gets an oak inner post carrying an oak beam, so the court reads as a
    timber hall inside a steel and glass wall, and from the restaurant the facade is warm. Options: (a) oak; (b) the
