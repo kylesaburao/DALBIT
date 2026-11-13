@@ -252,7 +252,10 @@ dir1, which works under the main director dir-1 (the user: "The other director i
 - 21.31 **Rain on J's glass** (sky-rain's TestPlace2 measure: GUST's storeys overhang J's facade 70 to 90 studs, so the
   vertical rule leaves J's glass dry against 21.15): "Slant with the wind": wet glass tests a ray slanted with the
   wind's lean, so glass under an overhang facing the weather gets drops; falling rain stays vertical, decided at build
-  time. The director's calls the same day: the mask's oracle test (spec section 9) allows one code at a Quantum step and
+  time. Corrected the same day (the implementer: at Kit's 10 degree lean no slanted ray reaches panes under a 70 to 90
+  stud overhang on a ~91-tall hall; the director's framing was wrong): "Windward and near open sky": a pane is wet when
+  it faces into the wind and open sky lies within about the overhang's depth outward; the lee side stays dry; decided at
+  build time. The director's calls the same day: the mask's oracle test (spec section 9) allows one code at a Quantum step and
   0.002 at an edge, with short rays from 60 above (f32 hit rounding; the build is unchanged); the size budget is met by
   encoding first, with 4-stud cells only if encoding can't reach it.
 22. **Swap first** (the user, 2026-11-12, later): "Please just focus on the moonlight swap, and make the facade and park
