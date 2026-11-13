@@ -506,6 +506,29 @@ test("the compact tab track keeps its spacing in any room, scrolling bare inside
 	eq(2 * V.CompactTabPaddingX + V.CompactTrackPadding, 18, "the boards' 18 px text to text")
 end)
 
+-- the g2 batch-E captures (STATS and GOALS at 667 x 375, desktop GOALS): the body's scroll bar drew on the panel's ring,
+-- while SHOP's scroller bar stands inside the edge. For both modes the body's bar (RingWidth, at its frame's right)
+-- stands outside the content box and clear of the panel's ring (compact: inside the rect; wide: outside the frame),
+-- the content box keeps the padding, and a ring outside a box flush with the content's edge stays inside the body's clip
+test("the body's scroll bar stands inside the panel's edge, clear of the ring and the content", function()
+	local W, ring = 600, D.RingWidth
+	for _, case in { { pad = V.CompactPadding, inner = true }, { pad = D.PanelPadding, inner = false } } do
+		local short, strip = MoonLayout.bodyEdge(case.pad, ring)
+		local frameRight = W - short
+		local barFrom, barTo = frameRight - ring, frameRight
+		local contentRight = frameRight - strip
+		local what = if case.inner then "compact" else "wide"
+		eq(contentRight, W - case.pad, what .. ": the content box keeps the padding")
+		assert(barFrom >= contentRight, what .. ": the bar over the content")
+		local ringFrom = if case.inner then W - ring else W
+		assert(
+			barTo < ringFrom,
+			string.format("%s: the bar %.1f..%.1f meets the ring at %.1f", what, barFrom, barTo, ringFrom)
+		)
+		assert(frameRight >= contentRight + ring, what .. ": a ring outside a box at the content's edge is clipped")
+	end
+end)
+
 -- board-check R3-7: with the compact MOON panel open, nothing off the rail shows over it: the touch RUN disc (Sprint: ButtonSize
 -- at the HUD scale, SprintDiscGap of Roblox's small-screen jump button left of it, in a GUI over the whole screen) hides
 -- while the open panel's published box meets it (EdgeBox.meets), and the tools' hotbar (one slot and every slot; the

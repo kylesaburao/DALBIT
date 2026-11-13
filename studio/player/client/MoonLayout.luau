@@ -70,6 +70,14 @@
 --                                             the track's fill, `spacing.line` line and round caps (HudTracks.frame),
 --                                             and the tabs scroll bare (no line of their own: the returned spacing's
 --                                             line 0) inside that line, in a view `region` less the line at each end
+--   MoonLayout.bodyEdge(pad, ring) -> (short, strip)   the panel body's right edge, px, for its padding `pad` and its
+--                                             bar (`ring` px, RingWidth) inside the panel's edge, as SHOP's scroller
+--                                             bar stands: the body's frame (its clip, its bar at the frame's right)
+--                                             stops `short` (pad less ring) short of the panel's right, and the body
+--                                             pads its content `strip` (ring) in from there, so the content box keeps
+--                                             `pad`, a ring outside a box at its edge stays inside the clip, and the bar
+--                                             stands in that strip, outside the content and pad less ring clear of the
+--                                             panel's ring
 --   MoonLayout.figure(n, T) -> words          the balance's figure: grouped ("9,999,999"), or from FigureCompactFrom
 --                                             in millions by FigureCompactFormat ("10.0M")
 --   MoonLayout.toastSlot(screenW, toast, open, topInset, s, D) -> (x, y)   the points toast's top centre in the
@@ -257,6 +265,10 @@ function MoonLayout.tabSize(sizing: Sizing, content: Size, headerW: number, room
 	-- the header's width past HeaderMinWidth is the figure's extra width MoonContentRules.panelWidth allows for
 	local figureExtra = math.max(0, headerW - V.HeaderMinWidth)
 	return math.min(room.width, MoonContentRules.panelWidth(content.width, figureExtra, V)), h
+end
+
+function MoonLayout.bodyEdge(pad: number, ring: number): (number, number)
+	return pad - ring, ring
 end
 
 function MoonLayout.figure(n: number, T: FigureWords): string
