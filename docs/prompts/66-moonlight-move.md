@@ -249,6 +249,10 @@ dir1, which works under the main director dir-1 (the user: "The other director i
   plan/design is the high level, the actual roblox build should have high detail"): built detailed, 1,657 parts (the
   Building about 58,558). The 316 band fixing plates on the accepted steel band: "GUST's titanium" (TowerAccentMetalGust
   through `Kit.Room.Finish.Fixing`; no new finish).
+- 21.32 **The walls turn, released** (2026-11-13; gust-room-turn f22695bec: the walls as a room with the steps, the fins
+  off, F6 as fef92be4c; Building 56,019 to 58,558 rows, seats 678 to 870): "Release it". F6's W-court coverage and carry
+  velocity follow in gust-sky's own turn (rules.md "Building in the place": "we shouldn't be holding back the actual
+  physical build on the player safety mechanism"). Order in MOONLIGHT: after g2's read-only capture Play, before turn B.
 - 21.31 **Rain on J's glass** (sky-rain's TestPlace2 measure: GUST's storeys overhang J's facade 70 to 90 studs, so the
   vertical rule leaves J's glass dry against 21.15): "Slant with the wind": wet glass tests a ray slanted with the
   wind's lean, so glass under an overhang facing the weather gets drops; falling rain stays vertical, decided at build
