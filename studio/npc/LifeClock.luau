@@ -4,7 +4,9 @@
 -- and the hall DJ among them, leaves its work loop), it walks to its floor's service door and is parked in
 -- ServerStorage.DalbitHouseParked till the player clocks out, when it is entered again at the door and walks back to
 -- its post. Life owns the posts and pickups, so the places a player works are read here (postOf, liftLoad), and the
--- service car's trays (unload).
+-- service car's trays (unload). A main-floor post on the hall DJ booth's plinth strip is off the navmesh: the walk back
+-- to it ends by the booth's way in (DjWay.inward, from its service door: the want's path and hops), and the walk out
+-- starts by the way out (DjWay.outward) to the stand on the hall floor when the body stands at its post.
 --
 --   LifeClock.init()      -- at start: StaffBus.clockIn, clockOut, postOf, liftLoad, lowerPickup and unload filled (greet is
 --                         -- LifeHost's: it owns the host's queue)
@@ -14,20 +16,24 @@
 --                         -- at its post, its work loop's pause (r.returning) over and the host greeting again
 -- A staff record's fields this adds: retired (a player stands in for it), returning (a posted worker walking back to its
 -- post: its work loop waits for it), walker (its walker loop is running).
--- Kit values: Kit.Npc (SpotReach, Tick, BusyAttribute).
+-- Kit values: Kit.Npc (SpotReach, Tick, BusyAttribute, AgentRadius and VoxelSize: the booth's stand off the slot's
+-- mouth), Kit.Lifts.MAIN; Plan's booth (DjWay).
 -- Mirror of studio/npc/LifeClock.luau in the project folder.
 local D = require("./LifeDeps")
 local S = require("./LifeState")
 local N = require("./LifeNames")
 local LifeBodies = require("./LifeBodies")
+local LifeGeo = require("./LifeGeo")
+local LifeWalk = require("./LifeWalk")
 local LifeWalkers = require("./LifeWalkers")
 local LifeHost = require("./LifeHost")
 local LifePlaces = require("./LifePlaces")
 local Food = require("./LifeFood")
 local TrayCarry = require("./TrayCarry")
 local StaffBus = require("./StaffBus")
+local DjWay = require("./DjWay")
 
-local Kit, Service, NpcBody = D.Kit, D.Service, D.NpcBody
+local Kit, Plan, Service, NpcBody = D.Kit, D.Plan, D.Service, D.NpcBody
 local C = Kit.Npc
 local Want = N.Want
 local hold, facing, setAction = NpcBody.hold, NpcBody.facing, NpcBody.setAction
@@ -67,6 +73,28 @@ function LifeClock.repost(r: any, want: any)
 	end)
 end
 
+-- the way in to r's post when it stands on the hall DJ booth's plinth strip (DjWay.inward, from r's service door), else
+-- nil; and a way's plan points on the Building, the last one given (the post's own place, where its walk ends)
+local function boothWay(r: any): DjWay.Way?
+	local spec = LifePlaces.POSTS[r.entry.post]
+	if spec == nil or spec.floor ~= Kit.Lifts.MAIN then
+		return nil
+	end
+	local x, y = LifeGeo.planOf(Food.doorOf(r))
+	return DjWay.inward(Plan, r.post.plan, { x, y }, C.AgentRadius + C.VoxelSize)
+end
+
+local function onBuilding(points: { DjWay.Point }, last: Vector3?): { Vector3 }
+	local out: { Vector3 } = {}
+	for i, p in points do
+		out[i] = LifeGeo.world(p[1], p[2], p[3])
+	end
+	if last ~= nil then
+		out[#out] = last
+	end
+	return out
+end
+
 -- a staff record a player may stand in for: its body is in the house and no ride keeps it
 local function free(r: any): boolean
 	return r.npc ~= nil and r.retired ~= true and not (r.m ~= nil and r.m.away)
@@ -100,6 +128,11 @@ local function clockIn(taker: any, who: StaffBus.Who): string?
 		LifeClock.unpost(r)
 	end
 	local want: any = { kind = Want.Walk, points = { Food.doorOf(r) }, reach = C.SpotReach, reset = true }
+	local way = boothWay(r)
+	if way ~= nil and LifeWalk.placed(r, r.post.at) then
+		local out = DjWay.outward(way)
+		want.path, want.hops = onBuilding(out.points, nil), out.hops
+	end
 	r.want = want
 	task.spawn(function()
 		while r.retired == true and want.done ~= true and S.alive do
@@ -125,6 +158,10 @@ local function clockOut(taker: any)
 	hold(r.npc, false)
 	local want: any =
 		{ kind = Want.Walk, points = { r.post.at }, reach = C.SpotReach, reset = true, face = r.post.face }
+	local way = boothWay(r)
+	if way ~= nil then
+		want.path, want.hops = onBuilding(way.points, r.post.at), way.hops
+	end
 	r.want = want
 	if r.m ~= nil then
 		Food.freshMachine(r)
