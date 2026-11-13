@@ -153,7 +153,9 @@ mod tests {
     }
 
     /// Every table light hangs on a beam of its own key's element: as many lights in each element as the table gives
-    /// its key, each on the row of a beam, its place on that beam's underside in plan space.
+    /// its key, each on the row of a beam, its place on that beam's underside in plan space. A W beam carries several:
+    /// a SurfaceLight lights its part's whole face, so they give the same light per length as lights spaced along it,
+    /// and the count stays the table's.
     #[test]
     fn each_light_hangs_under_its_beam() {
         let t = table().unwrap();
