@@ -6616,9 +6616,11 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               RowGap, no edge line), so a phone's body is 239 px at
               844 x 390 and 229 at 667 x 375 (brief 61 item 168).
               Compact, the header's regions are MoonLayout.headerFit's
-              across the panel (board-check R3-1): SAVING OFF's words
-              where they fit, else its warn icon alone; the tabs at
-              CompactTabPaddingX (8), else CompactTabPaddingXMin (4); a
+              across the panel (board-check R3-1): SAVING OFF as the
+              boards' Tag (its warn icon and its words) in its own slot;
+              the tabs content-sized, at the most padding from
+              CompactTabPaddingX (8) down to CompactTabPaddingXMin (4)
+              that fits; a
               track still wider than its region scrolls across inside
               it (TrackScroll, StripFade at its ends), so nothing
               overhangs the panel's edge; it scrolls the least that
@@ -6715,7 +6717,10 @@ OWNED         The items the player may use by slot (owned, the VIP set
               yet: NOTHING YET on its own line and OPEN SHOP (the PRIMARY)
               across under it, the panel sized to that (MoonTabs opts.now,
               MoonOwnedTab.sizingNow). Compact item tiles are
-              CompactCardHeight (84) tall; SHOP and OWNED's grids keep a
+              CompactCardHeight (84) tall, but a phone's SHOP slot holds
+              Cards PhoneCardHeight (128) tall, the picture
+              (PhoneCardPicture, 64) above the name, two across with no
+              heading (brief 61 item 195); SHOP and OWNED's grids keep a
               CardGap spacer before each heading after the first (24 px
               from a section's last cards to the next heading). The slot
               index lane fades into the glass over its bottom IndexFade
