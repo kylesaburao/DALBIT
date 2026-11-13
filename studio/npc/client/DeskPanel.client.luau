@@ -9,7 +9,9 @@
 -- opens (EdgeSlot.panel under Kit.Party.EdgeSelf: one panel at a time, so it has no close button). It stands where the
 -- MENU panel does: centred on the right, clear of the column of edge discs (SettingsRules.panel). While it shows, its
 -- plate's box is published for the HUD that keeps clear of it (EdgeBox.publish under EdgeBox.name(Kit.Display.
--- EdgeBoxAttribute, Kit.Party.EdgeSelf): the tools' hotbar); the plate shows inside EdgeSlot.panel's apply callback.
+-- EdgeBoxAttribute, Kit.Party.EdgeSelf): the tools' hotbar); the plate shows inside EdgeSlot.panel's apply callback,
+-- which also holds the free mouse while it shows (HudModal.shared, under Kit.Party.EdgeSelf), so first person can
+-- click it.
 -- One glass plate PanelWidth wide (the Panel plate role), PanelPadding inside: the title PRIVATE ROOMS, HudLines' rule,
 -- then a row per room (Kit.Party.Rooms) RoomRowHeight tall: HudIcons' door glyph (IconSize.M), the room's name over its
 -- status, and a HudChips RowAction at the right, as DeskRows says: FREE with BOOK (unavailable while the player has a booking: one per player), BOOKED |
@@ -43,6 +45,7 @@ local HudNames = require(ReplicatedStorage.DalbitPlayer.HudNames)
 local HudChips = require(ReplicatedStorage.DalbitPlayer.HudChips)
 local HudIcons = require(ReplicatedStorage.DalbitPlayer.HudIcons)
 local HudLines = require(ReplicatedStorage.DalbitPlayer.HudLines)
+local HudModal = require(ReplicatedStorage.DalbitPlayer.HudModal)
 local DeskRows = require("./DeskRows")
 local PartyNames = require("./PartyNames")
 local PartyLayout = require("./PartyLayout")
@@ -274,6 +277,7 @@ local function watchWalk()
 end
 edge = EdgeSlot.panel(player, D.EdgeOpenAttribute, D.EdgePresence, P.EdgeSelf, function(on: boolean)
 	panel.Visible = on
+	HudModal.shared().hold(P.EdgeSelf, on)
 	if on then
 		render()
 		watchWalk()
@@ -294,6 +298,9 @@ session:add(remote.OnClientEvent:Connect(function(verb: unknown)
 		edge.toggle()
 	end
 end))
+session:add(function()
+	HudModal.shared().hold(P.EdgeSelf, false)
+end)
 session:add(gui.Destroying:Connect(function()
 	session:clean()
 end))

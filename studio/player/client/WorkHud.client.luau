@@ -21,9 +21,9 @@
 -- profile says Robux purchases are off (ProfileState's canBuy). While a skip's bar runs on the player (the LocalPlayer
 -- attribute MixLineNames.Mine.BarEndsAt), the line chip reads BACK IN with its clock (MixLineView.clock), unavailable,
 -- redrawn each second until the bar ends. CLOSE shuts it at once and sends (Close, Panel.Work); it stays shut until the
--- server's State has shut it too, so a State already on its way doesn't open it again. While it shows, HudModal frees the
--- mouse (first person and shift-lock otherwise hold it at the centre, over the panel), so CLOSE and the chips take a click
--- and the wheel zooms.
+-- server's State has shut it too, so a State already on its way doesn't open it again. While it shows it holds the free
+-- mouse (HudModal.shared, under WorkClientNames.Gui.Work; first person and shift-lock otherwise hold it at the centre,
+-- over the panel), so CLOSE and the chips take a click and the wheel zooms.
 -- Sizes are px at ReferenceHeight under a UIScale of the HUD scale. Nothing waits on the shift server: the HUD builds
 -- itself from the config at once, and the widths of its chips a moment later (HudText.width yields).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.WorkHud. Mirror of
@@ -59,7 +59,7 @@ local T, rules = state.T, state.rules
 local scope = Scope.new()
 local ui = WorkUi.new(T, scope)
 local look = ui.look
-local modal = HudModal.new(scope)
+local modal = HudModal.shared()
 local MODAL_KEY = WorkClientNames.Gui.Work -- the WORK panel's hold on the free mouse
 scope:add(function()
 	modal.hold(MODAL_KEY, false)
