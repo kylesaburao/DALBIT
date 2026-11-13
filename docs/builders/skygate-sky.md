@@ -13,8 +13,10 @@ fully detailed at the level of furniture and construction detail as the moonligh
 - **Also owns (brief 67, 2026-11-12):** the Sky Garden's move from floor 181 to SKY GATE's park, which is brief 66 step
   2: the garden's runtime at the park (the tea service and its route, the sound, the painting's glow wiring, the
   updraft and the visit area there) and floor 181's retirement, except the house lifts' lines (gust-sky's). The plan
-  is `docs/detail-notes/67/sky-garden-move.md`: surveyed, judged by three Sonnet rounds (the round 3 fixes not re-read by a judge), and it waits for the
-  user's answers to its section 10. Nothing is built. gust-sky (Opus, agentId ac489864a5da2d422) agreed to hold its
+  is `docs/detail-notes/67/sky-garden-move.md`: surveyed, judged by three Sonnet rounds, answered by the user on
+  2026-11-12 (brief 67, e96a0f55a: a park tea attendant, SKY GARDEN stop names, nine hidden tinted spill lights, floor
+  181 like its lower sky storey) and revised for those answers. Building offline; each landing waits for the
+  director's release. b6 builds the hooks, the page writer and the stop role; b7 names the tea table and cushions. gust-sky (Opus, agentId ac489864a5da2d422) agreed to hold its
   181/GARDEN lift commit on `gust-sky-g` and land it in turn 2 together with this brief's removal landing (5b).
   Survey sources: the helpers' notes in the scratchpad, condensed into the plan's sections 2 and 3; the live counts
   come from a studio-reader read of MOONLIGHT on 2026-11-12. Branch `skygate-sky-67-plan` in this worktree.
