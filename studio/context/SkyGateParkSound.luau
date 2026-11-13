@@ -28,8 +28,8 @@ local PlaceNames = require(DalbitBuild.PlaceNames)
 local O = Kit.Sound.Outdoor
 local DN = Kit.Atmosphere.DayNight
 local EAR = Kit.Detail.SOUND_Z
--- the values a DayNight fader's sound attribute takes (SkyNames.DaySound's, in ReplicatedStorage, which a constructor
--- doesn't reach)
+-- the values a DayNight fader's sound attribute takes: SkyNames.DaySound's, copied since ReplicatedStorage.DalbitSky is
+-- not in the offline context build (build_mock_test's mock ReplicatedStorage holds only DalbitShared and DalbitFood)
 local DAY_SOUND = table.freeze({ day = "day", night = "night" })
 
 local SkyGateParkSound = {}
@@ -47,7 +47,8 @@ export type Park = {
 	STONES: { { c: { x: number, y: number } } },
 	EDGES: { { axis: string, line: number, a0: number, a1: number } },
 }
--- an edge along plan y (its line a plan x): the page's axis value (UpdraftRules.Axis.Y's)
+-- an edge along plan y (its line a plan x): the page's axis value, UpdraftRules.Axis.Y's, copied since
+-- ReplicatedStorage.DalbitPlayer is not in the offline context build (build_mock_test's mock, as DAY_SOUND)
 local AXIS_Y = "y"
 
 local function list(r: Rect): { number }

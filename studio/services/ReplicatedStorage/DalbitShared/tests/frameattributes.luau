@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for FrameAttributes (ReplicatedStorage.DalbitShared.FrameAttributes), on a stand-in instance holding
--- attributes in a table. Run from the repo root:
---     luau studio/services/ReplicatedStorage/DalbitShared/tests/frameattributes.luau
+-- attributes in a table. Run from the repo root (the bundle resolves the BuildingFrame symlink beside FrameAttributes):
+--     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitShared/tests/frameattributes.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The frame is the
 -- tests' own, turned by a yaw no float32 holds exactly.
 local FrameAttributes = require("../FrameAttributes")
