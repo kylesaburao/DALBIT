@@ -16,7 +16,8 @@
 --                                 -- thing or trays in hand count as carrying)
 --   LifeStaff.jobGroup(job)       -- the seat group a job is at: its party's, a player's ticket's or the visited one's
 --   LifeStaff.serverWant(s, goal), serverAnim(s) -- a server's walk for its state's goal (a table job's: nearest its
---                                 -- spot first, LifeJobs.spotAt; a seatless group's stands), and its animation
+--                                 -- spot first, LifeJobs.spotAt; a seatless group's stands; on a floor or site with a
+--                                 -- route, FoodBus.route's way to the table, the pickup and the post), and its animation
 --                                 -- (CarryTray with a table job's thing in hand, StaffAct[kind] acting)
 --   LifeStaff.workLoop(r), staffMain(r, look), zoneSet(list) -- a posted worker's loop, a staff member's thread, a set
 -- Kit values: Kit.Npc (Staff, Work, Errands, JobRoles, StaffAct, ActTime, CarryAttribute, BusyAttribute, Once,
@@ -108,7 +109,14 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 	-- a job that JobGiveUp walks failed to reach (Staff.mustReach): a walk to its pickup, the lift or its table that
 	-- gives up too sets the server onto the place, so the job is served
 	local mustReach = s.m.job ~= nil and Staff.mustReach(s.m.job, C)
+	-- where it stands (a floor, or a staff site: the park's) and, there, the route's way to a point (FoodBus.route:
+	-- the park's over the stepping stones, never through the pool), else nil for pathfinding
+	local here = LifeGeo.floorAt(s.npc.root.Position)
+	local function routeTo(to: Vector3): (any, any)
+		return FoodBus.route(here, s.npc, s.npc.root.Position, to)
+	end
 	if goal == N.Goal.Pickup then
+		local path, hops = routeTo(s.pickup)
 		return {
 			kind = Want.Walk,
 			points = { s.pickup },
@@ -116,6 +124,8 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 			what = What.Pickup,
 			halt = true,
 			reset = mustReach or nil,
+			path = path,
+			hops = hops,
 		}
 	elseif goal == N.Goal.Ride then
 		-- up from the kitchen's floor: with a ride-along tray (s.m.ride its ticket) from the lift, where it loaded, to the
@@ -129,10 +139,11 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 			ticket = s.m.ride,
 			landing = s.m.ride == nil,
 		}
-	elseif goal == N.Goal.Post and s.m.away and LifeGeo.floorAt(s.npc.root.Position) ~= postFloor then
+	elseif goal == N.Goal.Post and s.m.away and here ~= postFloor then
 		-- home from the floor it rode to
-		return { kind = Want.Ride, from = LifeGeo.floorAt(s.npc.root.Position), to = postFloor, home = true }
+		return { kind = Want.Ride, from = here, to = postFloor, home = true }
 	elseif goal == N.Goal.Post then
+		local path, hops = routeTo(s.post.at)
 		return {
 			kind = Want.Walk,
 			points = { s.post.at },
@@ -141,6 +152,8 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 			face = s.post.face,
 			what = What.Post,
 			halt = true,
+			path = path,
+			hops = hops,
 		}
 	elseif goal == N.Goal.Lift then
 		return {
@@ -219,10 +232,9 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 	end
 	-- on a floor with a route (FoodBus.setRoute) the walk follows it; off its post's floor (a rider), or on a job that
 	-- must be reached, a walk that gives up is set onto its first point, so a ridden tray or that job is always served
-	local here = LifeGeo.floorAt(s.npc.root.Position)
 	local path, hops = nil, nil
 	if points[1] then
-		path, hops = FoodBus.route(here, s.npc, s.npc.root.Position, points[1])
+		path, hops = routeTo(points[1])
 	end
 	return {
 		kind = Want.Walk,

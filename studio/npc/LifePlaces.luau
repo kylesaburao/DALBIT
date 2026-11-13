@@ -27,10 +27,15 @@
 --   LifePlaces.greetFrom   -- where they come out: the core door's middle on the core's south face (FillOrder's from)
 --   LifePlaces.POSTS, PICKUPS -- the staff posts (Kit.Npc.Staff's post keys) and the servers' pickups: each { rect, side,
 --                         -- gap } beside a counter or desk, or { at, toward }, with its floor; the cart's where Plan
---                         -- has CART_BAR_POST and CART_BAR_PICKUP, the lower bars' pickups (Kit.Bars.Places)
+--                         -- has CART_BAR_POST and CART_BAR_PICKUP, the lower bars' pickups (Kit.Bars.Places); and each
+--                         -- staff site's (LifeGeo.SITES: the park's, keyed Kit.Npc.ParkSite) post and pickup, { site
+--                         -- = { at, face, plan } } with the site's key as its floor, where the site's page is: without
+--                         -- it the site's post is missing and a roster entry on it is skipped (warned)
 --   LifePlaces.place(spec, k, n, taken, who) -- a post's place: { at (on the floor), face (the world point it faces),
 --                         -- plan, out }; one that falls back to its unchecked slot warns, once per who and slot; out
---                         -- (beside a counter, in a row of stands: inRow): where a walker leaving it steps first (rowOut)
+--                         -- (beside a counter, in a row of stands: inRow): where a walker leaving it steps first (rowOut);
+--                         -- a site's is its page's point snapped onto the floor (LifeGeo.snap), facing its page's way,
+--                         -- with no out
 --   LifePlaces.init()      -- the places found on the floor at start: S.hostPost (the host's), S.photoPost (a visit's
 --                         -- photographer's, beside the host desk, Kit.Celeb.PhotoPost)
 --   LifePlaces.lobbyFloor, lobbyVenue, greetFace -- a visit's fans' floor (Kit.Celeb.LobbyFloor), the venue whose guests
@@ -43,7 +48,7 @@
 --   LifePlaces.coreMin, coreMax -- the main lift core (the lobby and its door passage) as a plate box (LifeGeo.box and
 --                         -- within), where a player stepping out onto the hall gets a greeting
 -- The places' world points stand on the Building through the building frame (LifeGeo.world), a floor's by its own
--- (LifeGeo.floorWorld).
+-- (LifeGeo.floorWorld), a staff site's by the site's (StaffSites).
 -- Kit values: Kit.Npc (AisleGap, CounterGap, GreetGap, StandRoom, AgentRadius, StreetFloor, Waiting, FloorLevels,
 -- Manners.Pass and Manners.Room),
 -- Kit.Celeb (ClubStands, LobbyFloor, PhotoPost), Kit.Bars.Places, Kit.Lifts (Floors, MAIN, LOWER, Service.Floors).
@@ -71,7 +76,8 @@ type Party = any
 type Member = any
 -- a dancing spot set: its spots (world points) and a spot's key in Claims
 export type SpotSet = { spots: { any }, key: (number) -> any }
--- a post or pickup: beside a counter (rect, side, gap) or at a plan point (at), facing toward, on floor
+-- a post or pickup: beside a counter (rect, side, gap) or at a plan point (at), facing toward, on floor; or a staff
+-- site's (site: its world point, the world point it faces and its plan point), its floor the site's key
 export type PostSpec = { [string]: any }
 -- a post's place: on the floor, the world point it faces, its plan point
 export type Place = { at: any, face: any, plan: { number }, out: any? }
@@ -195,6 +201,19 @@ for _, bar in Kit.Bars.Places do
 	PICKUPS[bar.post] =
 		{ at = bar.pickup, toward = { (r[1] + r[3]) / 2, (r[2] + r[4]) / 2 }, floor = POSTS[bar.post].floor }
 end
+-- each staff site's post and pickup (the park's, brief 67), keyed by the site's key, which is also their floor: the
+-- post facing its page's way, the pickup facing the post
+for _, site in LifeGeo.SITES do
+	local post = Vector3.new(site.post.X, site.post.Y, site.post.Z)
+	POSTS[site.key] = {
+		site = { at = post, face = Vector3.new(site.face.X, site.face.Y, site.face.Z), plan = site.plan },
+		floor = site.key,
+	}
+	PICKUPS[site.key] = {
+		site = { at = Vector3.new(site.pickup.X, site.pickup.Y, site.pickup.Z), face = post, plan = site.pickupPlan },
+		floor = site.key,
+	}
+end
 
 -- the nearest spot along spec's side (spec.rect, length long) to slot base (PostSlots.pick: StandRoom steps from it,
 -- and the room left between the places given before), whose place is clear for room (NpcWalk.clear: a box room
@@ -295,7 +314,8 @@ local function inRow(spec: PostSpec, n: number): boolean
 	return PostSlots.sharesLine(own[1], own[2], others, C.Manners.Pass)
 end
 
--- a post's place: { at (on the floor), face (the world point it faces), plan (its plan point) }; slot k of n along it
+-- a post's place: { at (on the floor), face (the world point it faces), plan (its plan point) }; a staff site's, its
+-- page's point snapped onto the floor (LifeGeo.snap), facing its page's way; else slot k of n along it
 -- (HouseRules.slotApart: places at least the path agent's room apart where the side is long enough, else in equal
 -- shares). On a side (spec.rect) it is the nearest spot along that side to the slot (PostSlots.pick: StandRoom steps
 -- from it, and the room left between the places given before), with room for
@@ -306,6 +326,13 @@ end
 -- warned unless no spaced spot is left. Never within StandRoom of a place given out before on the same post key (taken:
 -- their plan points, the new one added)
 local function place(spec: PostSpec, k: number, n: number, taken: { { number } }?, who: string?): Place
+	local site = spec.site
+	if site ~= nil then
+		if taken then
+			table.insert(taken, site.plan)
+		end
+		return { at = LifeGeo.snap(site.at), face = site.face, plan = site.plan }
+	end
 	local p: { at: { number }, toward: { number } } = { at = spec.at, toward = spec.toward }
 	local at = nil
 	if spec.rect then

@@ -83,7 +83,13 @@
 -- their work, looping it (Kit.Npc.Work). The terrace cart's bartender works the cart's bar lane (Bar:Cart), making at
 -- the cart and carrying each order to the seat it came from (the cart's stools, the loungers, the hall lounge: the
 -- cart's tablet places' seats, Kit.Cart); its errand (Kit.Npc.Errands.CartDrinks, a walk not tied to an order) is off, since the
--- lane's carries are the real ones. A player sitting at a free table gets a server's visit once per sitting.
+-- lane's carries are the real ones. The park's tea attendant (brief 67) works SKY GATE's park, a staff site (a key that
+-- is no lift floor's, Kit.Npc.ParkSite; LifeGeo.SITES from the park's page, absent: no post, warned): at its post by the
+-- tea kiosk it makes every jeongja order (the jeongja's bar lane, Bar:Jeongja) and carries it over the stepping stones
+-- by the park's route (FoodBus.setRoute on the site, Bars'), walking back to its pickup and post the same way, brings
+-- the CHECK and tidies at the jeongja, with no restaurant staff and no lift; nobody clocks in for it (LifeClock), and
+-- no ticket moves between the park and the restaurant (LifeFood's move). A player sitting at a free table gets a
+-- server's visit once per sitting.
 --
 -- The crowd level (phase 5q): ReplicatedStorage.<Kit.Npc.Crowd.folder>.<Crowd.name>'s Level attribute (made with
 -- the default when missing; servers write it) scales the customer ceiling by Kit.Npc.CrowdScale (Population), read at
@@ -133,23 +139,23 @@
 -- Staff workers on Kit.Food.Kitchen.Zone (with the runners), animated by what they act on, their Work loop the idle
 -- fill; a Lift job walks to the service lift on 151 (ServerScriptService.DalbitLifts.ServiceLift when it exists); the
 -- tray's Carry is posted as it boards the car (Kitchen.boarded), so a lower server walks to the pickup on 150 during the
--- ride, waits there (Staff's AtPickup) and asks the tray off when the car opens. A ride-along floor's tray (Kitchen.ride:
--- the Sky Garden's) is loaded by a main-floor server (its Lift is in Kit.Food.Kitchen.RideZone) who then rides with it
+-- ride, waits there (Staff's AtPickup) and asks the tray off when the car opens. A ride-along floor's tray (Kitchen.ride;
+-- no floor has one now) is loaded by a main-floor server (its Lift is in Kit.Food.Kitchen.RideZone) who then rides with it
 -- (Staff's Riding; LifeWalkers.ride, the one riding step: a rider ticket on the service car, Lifts.depart with the service
 -- bank, the tray loaded during its boarding hold; with no car, set onto the floor's landing), carries it from the
 -- landing to the table and comes home the same way (its Returning while away: walk to the landing, ride to its post's
 -- floor, walk to its post). A player's CHECK at a table on that floor no server there covers (FoodBus.bill) is a
 -- Bill in RideZone with the floor to ride to: its taker walks to the landing, rides up with no tray, walks to the
--- table and comes home the same way. On a floor with a route (FoodBus.setRoute) the walks to a table and back to the
--- landing follow it. A seat in no seat group (the jeongja's cushions) orders and asks for the check as a one-seat
--- table, its area its place. An order from a place with a bar (FoodBus.order's place, FoodBus.placeOf for a party)
+-- table and comes home the same way. On a floor or staff site with a route (FoodBus.setRoute) the walks to a table, to
+-- the pickup, to the post and back to the landing follow it. A seat in no seat group (the jeongja's cushions) orders and
+-- asks for the check as a one-seat table, its area its place. An order from a place with a bar (FoodBus.order's place, FoodBus.placeOf for a party)
 -- sends its drinks to that bar's lane (Kitchen.lane) while a bartender's roster zones cover it: the bartender makes
 -- them at its post and walks them to the seat, its Work loop the idle fill; the cart's post and pickup come from Plan
 -- (CART_BAR_POST, CART_BAR_PICKUP) where it has them, and with none the cart's lane has no bartender, so its drinks go
--- the kitchen's way. A party at a grill grills through FoodBus.npcGrill, a server acting at one sometimes helps
+-- the kitchen's way; a staff site's post and pickup come from its page. A party at a grill grills through FoodBus.npcGrill, a server acting at one sometimes helps
 -- (FoodBus.help), and a guest eats only with food on its table. StaffBus (LifeClock: clockIn
 -- by role or by roster names, clockOut, postOf, liftLoad, unload; LifeHost: greet) lets a clocked-in player stand in for
--- an NPC: any staff NPC, the posted ones and the host too, which leaves its post (a queue worker's jobs go back open)
+-- an NPC: any staff NPC on a lift floor, the posted ones and the host too, which leaves its post (a queue worker's jobs go back open)
 -- and walks to its floor's service door, parked till clock-out, then walks back; while a player stands in for the host,
 -- StaffBus.greet is the greeting, and StaffBus.unload takes a lower-floor tray off the service car for a player at its
 -- pickup.

@@ -6,7 +6,9 @@
 -- its post. Life owns the posts and pickups, so the places a player works are read here (postOf, liftLoad), and the
 -- service car's trays (unload). A main-floor post on the hall DJ booth's plinth strip is off the navmesh: the walk back
 -- to it ends by the booth's way in (DjWay.inward, from its service door: the want's path and hops), and the walk out
--- starts by the way out (DjWay.outward) to the stand on the hall floor when the body stands at its post.
+-- starts by the way out (DjWay.outward) to the stand on the hall floor when the body stands at its post. A staff site's
+-- worker (a post off the lift floors: the park's tea attendant) is never clocked in for: it has no service door to walk
+-- to.
 --
 --   LifeClock.init()      -- at start: StaffBus.clockIn, clockOut, postOf, liftLoad, lowerPickup and unload filled (greet is
 --                         -- LifeHost's: it owns the host's queue)
@@ -17,7 +19,7 @@
 -- A staff record's fields this adds: retired (a player stands in for it), returning (a posted worker walking back to its
 -- post: its work loop waits for it), walker (its walker loop is running).
 -- Kit values: Kit.Npc (SpotReach, Tick, BusyAttribute, AgentRadius and VoxelSize: the booth's stand off the slot's
--- mouth), Kit.Lifts.MAIN; Plan's booth (DjWay).
+-- mouth), Kit.Lifts (MAIN, Floors); Plan's booth (DjWay).
 -- Mirror of studio/npc/LifeClock.luau in the project folder.
 local D = require("./LifeDeps")
 local S = require("./LifeState")
@@ -95,9 +97,16 @@ local function onBuilding(points: { DjWay.Point }, last: Vector3?): { Vector3 }
 	return out
 end
 
--- a staff record a player may stand in for: its body is in the house and no ride keeps it
+-- a staff record a player may stand in for: its body is in the house, no ride keeps it, and its post is on a lift
+-- floor, since a stand-in walks to its floor's service door (Food.doorOf); a staff site's worker (the park's tea
+-- attendant, LifePlaces' site posts) has none, so no player stands in for it
 local function free(r: any): boolean
-	return r.npc ~= nil and r.retired ~= true and not (r.m ~= nil and r.m.away)
+	local post = LifePlaces.POSTS[r.entry.post]
+	return r.npc ~= nil
+		and r.retired ~= true
+		and not (r.m ~= nil and r.m.away)
+		and post ~= nil
+		and Kit.Lifts.Floors[post.floor] ~= nil
 end
 
 local function clockIn(taker: any, who: StaffBus.Who): string?
