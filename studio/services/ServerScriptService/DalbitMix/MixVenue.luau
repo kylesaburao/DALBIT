@@ -219,11 +219,13 @@ function MixVenue.build(entry: MixVenues.Entry, shared: Shared, chip: WorkConfig
 	scope:add(config)
 
 	-- the booth's plan points to the world: a Room venue's on the Building, through its frame; a show venue's on the site
-	local world = if entry.presence == MixVenueNames.Presence.Room
-		then function(x: number, y: number, z: number): Vector3
+	local onBuilding = entry.presence == MixVenueNames.Presence.Room
+	local function world(x: number, y: number, z: number): Vector3
+		if onBuilding then
 			return BuildingFrame.toWorld(Kit.Building, x, y, z)
 		end
-		else Kit.world
+		return Kit.world(x, y, z)
+	end
 	local spot = world(booth.stand.DJ_SPOT[1], booth.stand.DJ_SPOT[2], booth.stand.Z_MAIN)
 
 	-- a player who takes the decks stands at the booth's spot facing the decks, a back to back guest beside it, and at a
