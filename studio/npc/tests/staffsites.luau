@@ -4,7 +4,7 @@
 -- no right angle): the site's post, pickup and box in the park's frame; where a point is (a site's key inside its box,
 -- else a floor); a pavilion order made and carried by the attendant alone; the CHECK and the tidying at the pavilion
 -- going to it in the park's key; its walk back to its post by the park's route (FoodBus.route on the site's key); and a
--- bar ticket's move refused between the park and the restaurant. Kit loads offline behind studio/npc/tests/kit.luau's
+-- ticket's move refused between the park and the restaurant. Kit loads offline behind studio/npc/tests/kit.luau's
 -- stubs (kitload). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/npc/tests/staffsites.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -112,93 +112,106 @@ local function crew(): { [string]: Staff.Server }
 	}
 end
 
-test("the park's site: its post, the point it faces and its pickup are the page's points in the park's frame", function()
-	eq(site.key, SITE, "its key")
-	local p = world(Park.POST.x, Park.POST.y, Park.POST.z)
-	near(site.post.X, p.X, "post X")
-	near(site.post.Y, p.Y, "post Y")
-	near(site.post.Z, p.Z, "post Z")
-	local f = world(Park.POST.x + Park.POST.face.dx, Park.POST.y + Park.POST.face.dy, Park.POST.z)
-	near(site.face.X, f.X, "the faced point's X")
-	near(site.face.Z, f.Z, "the faced point's Z")
-	local q = world(Park.PICKUP.x, Park.PICKUP.y, Park.PICKUP.z)
-	near(site.pickup.X, q.X, "pickup X")
-	near(site.pickup.Z, q.Z, "pickup Z")
-	local _, outside = StaffSites.of(SITE, Park, BuildingFrame)
-	eq(#outside, 0, "the page's post and pickup lie in its box")
-	local off = table.clone(Park)
-	off.POST = { x = Park.BOX.x1 + 1, y = 0, z = 0, face = Park.POST.face }
-	local _, named = StaffSites.of(SITE, off, BuildingFrame)
-	eq(named[1], "POST", "a post outside the box is named")
-end)
+test(
+	"the park's site: its post, the point it faces and its pickup are the page's points in the park's frame",
+	function()
+		eq(site.key, SITE, "its key")
+		local p = world(Park.POST.x, Park.POST.y, Park.POST.z)
+		near(site.post.X, p.X, "post X")
+		near(site.post.Y, p.Y, "post Y")
+		near(site.post.Z, p.Z, "post Z")
+		local f = world(Park.POST.x + Park.POST.face.dx, Park.POST.y + Park.POST.face.dy, Park.POST.z)
+		near(site.face.X, f.X, "the faced point's X")
+		near(site.face.Z, f.Z, "the faced point's Z")
+		local q = world(Park.PICKUP.x, Park.PICKUP.y, Park.PICKUP.z)
+		near(site.pickup.X, q.X, "pickup X")
+		near(site.pickup.Z, q.Z, "pickup Z")
+		local _, outside = StaffSites.of(SITE, Park, BuildingFrame)
+		eq(#outside, 0, "the page's post and pickup lie in its box")
+		local off = table.clone(Park)
+		off.POST = { x = Park.BOX.x1 + 1, y = 0, z = 0, face = Park.POST.face }
+		local _, named = StaffSites.of(SITE, off, BuildingFrame)
+		eq(named[1], "POST", "a post outside the box is named")
+	end
+)
 
 -- catches the park read as the nearest floor by height (the silent "150"), so no route or post walk finds it
-test("floorAt inside the park's box returns the site key, in the park's frame, whatever floors it is asked among", function()
-	eq(floorAt(seat), SITE, "the pavilion's seat")
-	eq(floorAt(seat, SERVICE_LEVELS), SITE, "the pavilion's seat among the service floors")
-	eq(floorAt(site.post), SITE, "the post")
-	eq(floorAt(site.pickup), SITE, "the pickup")
-	for _, p in route do
-		eq(floorAt(world(p.x, p.y, p.level + STAND)), SITE, p.name .. ", a standing root's height over it")
+test(
+	"floorAt inside the park's box returns the site key, in the park's frame, whatever floors it is asked among",
+	function()
+		eq(floorAt(seat), SITE, "the pavilion's seat")
+		eq(floorAt(seat, SERVICE_LEVELS), SITE, "the pavilion's seat among the service floors")
+		eq(floorAt(site.post), SITE, "the post")
+		eq(floorAt(site.pickup), SITE, "the pickup")
+		for _, p in route do
+			eq(floorAt(world(p.x, p.y, p.level + STAND)), SITE, p.name .. ", a standing root's height over it")
+		end
+		eq(
+			StaffSites.floorAt({}, seat.X, seat.Y, seat.Z, C.FloorLevels, BuildingFrame) ~= SITE,
+			true,
+			"no site, no key"
+		)
+		-- just past the box's x1 side by its y0 corner, in the park's own axes: off the site, though a box in world axes round
+		-- the turned park would hold it
+		local b = Park.BOX
+		local out = world(b.x1 + 1, b.y0 + 1, 0)
+		eq(floorAt(out) ~= SITE, true, "past the box in the park's frame")
+		eq(floorAt(out), HouseRules.floorAt(out.Y, C.FloorLevels), "a floor by height there")
 	end
-	eq(StaffSites.floorAt({}, seat.X, seat.Y, seat.Z, C.FloorLevels, BuildingFrame) ~= SITE, true, "no site, no key")
-	-- just past the box's x1 side by its y0 corner, in the park's own axes: off the site, though a box in world axes round
-	-- the turned park would hold it
-	local b = Park.BOX
-	local out = world(b.x1 + 1, b.y0 + 1, 0)
-	eq(floorAt(out) ~= SITE, true, "past the box in the park's frame")
-	eq(floorAt(out), HouseRules.floorAt(out.Y, C.FloorLevels), "a floor by height there")
-end)
+)
 
 -- catches the order falling back to the kitchen (the jeongja not a bar place, or its bar not making everything)
-test("a pavilion order is a Bar:Jeongja ticket plated and carried by the attendant, with no kitchen ticket and no ride", function()
-	local q = Service.new()
-	local k = Kitchen.new(q, K)
-	local floor = floorAt(seat, SERVICE_LEVELS)
-	eq(floor, SITE, "its floor is the park's")
-	eq(Kitchen.ride(K, floor), nil, "no ride to the park")
-	local KC = Kit.Food.Table.KitchenClass
-	local items = { [KC.Drink] = 1, [KC.Dessert] = 1 }
-	local tickets = Kitchen.order(k, {
-		owner = "pl",
-		key = G.Key,
-		zone = G.Place,
-		floor = floor,
-		items = items,
-		isPlayer = true,
-		place = G.Place,
-		seat = "Cushion",
-	}, 0)
-	eq(#tickets, 1, "one ticket")
-	local t = tickets[1]
-	eq(t.lane, LANE, "the jeongja's bar lane")
-	eq(t.lift, false, "no lift stage")
-	eq(t.rideAlong, nil, "no ride")
-	local w = crew()
-	local arrive: { [any]: number } = {}
-	local delivered = {}
-	for now = 0, 600 do
-		for _, name in { "tea", "server", "pass" } do
-			local s = w[name]
-			if Staff.goal(s) ~= nil and arrive[s] == nil then
-				arrive[s] = now + WALK
-			elseif Staff.goal(s) ~= nil and now >= arrive[s] then
-				arrive[s] = nil
-				Staff.handle(s, EVENT.Arrived, now, q, C)
+test(
+	"a pavilion order is a Bar:Jeongja ticket plated and carried by the attendant, with no kitchen ticket and no ride",
+	function()
+		local q = Service.new()
+		local k = Kitchen.new(q, K)
+		local floor = floorAt(seat, SERVICE_LEVELS)
+		eq(floor, SITE, "its floor is the park's")
+		eq(Kitchen.ride(K, floor), nil, "no ride to the park")
+		local KC = Kit.Food.Table.KitchenClass
+		local items = { [KC.Drink] = 1, [KC.Dessert] = 1 }
+		local tickets = Kitchen.order(k, {
+			owner = "pl",
+			key = G.Key,
+			zone = G.Place,
+			floor = floor,
+			items = items,
+			isPlayer = true,
+			place = G.Place,
+			seat = "Cushion",
+		}, 0)
+		eq(#tickets, 1, "one ticket")
+		local t = tickets[1]
+		eq(t.lane, LANE, "the jeongja's bar lane")
+		eq(t.lift, false, "no lift stage")
+		eq(t.rideAlong, nil, "no ride")
+		local w = crew()
+		local arrive: { [any]: number } = {}
+		local delivered = {}
+		for now = 0, 600 do
+			for _, name in { "tea", "server", "pass" } do
+				local s = w[name]
+				if Staff.goal(s) ~= nil and arrive[s] == nil then
+					arrive[s] = now + WALK
+				elseif Staff.goal(s) ~= nil and now >= arrive[s] then
+					arrive[s] = nil
+					Staff.handle(s, EVENT.Arrived, now, q, C)
+				end
+				Staff.update(s, q, now, C)
 			end
-			Staff.update(s, q, now, C)
+			eq(w.server.job, nil, "a restaurant server took a job at " .. now)
+			eq(w.pass.job, nil, "the pass took a job at " .. now)
+			for _, d in Kitchen.update(k, now) do
+				table.insert(delivered, d)
+			end
 		end
-		eq(w.server.job, nil, "a restaurant server took a job at " .. now)
-		eq(w.pass.job, nil, "the pass took a job at " .. now)
-		for _, d in Kitchen.update(k, now) do
-			table.insert(delivered, d)
-		end
+		eq(#delivered, 1, "delivered")
+		eq(delivered[1].lane, LANE)
+		eq(delivered[1].times.cooked, nil, "no kitchen cook stage")
+		eq(delivered[1].times.loaded, nil, "never in the service car")
 	end
-	eq(#delivered, 1, "delivered")
-	eq(delivered[1].lane, LANE)
-	eq(delivered[1].times.cooked, nil, "no kitchen cook stage")
-	eq(delivered[1].times.loaded, nil, "never in the service car")
-end)
+)
 
 -- catches the CHECK or the tidying at the pavilion going to nobody once no ride serves the park
 test("the CHECK and a tidy job at the pavilion go to the attendant", function()
@@ -258,16 +271,24 @@ test("the attendant's walk back to its post follows the park's route (FoodBus.ro
 end)
 
 -- catches staff teleported between towers: a stuck carry sets its taker onto the table it walks to
-test("moving a pavilion ticket to a restaurant table is refused, and back; a move inside the restaurant is not", function()
-	local main, lower = nil, Kit.Lifts.LOWER
-	local glass = K.Bar.Prefix .. Kit.Bars.Places[1].place
-	eq(StaffSites.barMove(SITE, LANE, main, nil), false, "the park to a main-floor grill table")
-	eq(StaffSites.barMove(SITE, LANE, lower, glass), false, "the park to the glass bar")
-	eq(StaffSites.barMove(lower, glass, SITE, LANE), false, "the glass bar to the jeongja")
-	eq(StaffSites.barMove(SITE, LANE, SITE, LANE), true, "within the jeongja")
-	eq(StaffSites.barMove(lower, glass, lower, nil), true, "the glass bar to a lower grill table")
-	eq(StaffSites.barMove(lower, glass, lower, glass), true, "the glass bar's own places")
-end)
+test(
+	"moving a pavilion ticket to a restaurant table is refused, and back; a move inside the restaurant is not",
+	function()
+		local main, lower = nil, Kit.Lifts.LOWER
+		eq(StaffSites.mayMove(SITES, SITE, main), false, "the park to a main-floor table")
+		eq(StaffSites.mayMove(SITES, SITE, lower), false, "the park to a lower-floor table")
+		eq(StaffSites.mayMove(SITES, lower, SITE), false, "a lower-floor ticket to the jeongja")
+		eq(StaffSites.mayMove(SITES, main, SITE), false, "a main-floor ticket to the jeongja")
+		eq(StaffSites.mayMove(SITES, SITE, SITE), true, "within the park")
+		eq(
+			StaffSites.mayMove(SITES, lower, lower),
+			true,
+			"the glass bar to UMBRA, or to a grill table, on the lower floor"
+		)
+		eq(StaffSites.mayMove(SITES, main, lower), true, "the cart to a lower-floor table, as before")
+		eq(StaffSites.mayMove({}, SITE, main), true, "no site, no edge")
+	end
+)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
