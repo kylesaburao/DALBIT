@@ -4,6 +4,7 @@
 --     luau studio/services/ReplicatedStorage/DalbitMix/tests/deck_math.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails.
 local DeckMath = require("../DeckMath")
+local MixAudioRules = require("../MixAudioRules")
 local MixConfig = require("../MixConfig")
 local MixNames = require("../MixNames")
 local MixState = require("../MixState")
@@ -279,6 +280,47 @@ test(
 		expect(near(lo, 1))
 	end
 )
+
+test("PHONES with the hall copy stays at or under the hall path's level x 2 per deck, never the +9 dB tap", function()
+	-- the hall path's gain for a deck: its Channel (fader x key-lock makeup x the track's asset volume) x its crossfader gain,
+	-- with the channel full and the crossfader at its centre, read through the runtime's own rules
+	local function hallPath(level: number, tempo: number, fader: number, crossfader: number): (number, number)
+		local state = MixState.empty()
+		state.crossfader = crossfader
+		state.decks.A.tempo = tempo
+		state.channels.A.fader = fader
+		local target = MixAudioRules.targets(state, 0, {}).A
+		local playback = MixAudioRules.playback(target, MixAudioRules.sync(target.position, target), level)
+		return playback.volume * target.crossGain, playback.makeupGain
+	end
+	local top, steps = MixConfig.Audio.HeadphoneLevel, 8
+	for quarter = 1, 4 do
+		local level = quarter / 4 -- sample asset volumes across 0..1
+		for _, tempo in { MixConfig.Defaults.Tempo, MixConfig.Tempo.Range } do
+			local hall, makeup = hallPath(level, tempo, MixConfig.Defaults.Fader, MixConfig.Defaults.Crossfader)
+			for i = 0, steps do
+				local phones = DeckMath.phonesGain(level, makeup, top * i / steps)
+				expect(
+					phones + hall <= 2 * hall + 1e-9,
+					`PHONES {phones} over the hall path {hall} at asset volume {level}`
+				)
+			end
+			local full = DeckMath.phonesGain(level, makeup, top)
+			expect(
+				near(full, hall * MixConfig.Audio.PhonesShare),
+				`PHONES at the knob's top {full} is not the hall share`
+			)
+			expect(DeckMath.phonesGain(level, makeup, top * 2) == full, "the knob past its top raised PHONES")
+			-- a pre-fader cue: the channel fader down or the crossfader across changes the hall path, never PHONES
+			local _, closedMakeup = hallPath(level, tempo, 0, MixConfig.Defaults.Crossfader)
+			local _, acrossMakeup = hallPath(level, tempo, MixConfig.Defaults.Fader, 1)
+			expect(DeckMath.phonesGain(level, closedMakeup, top) == full, "the channel fader moved PHONES")
+			expect(DeckMath.phonesGain(level, acrossMakeup, top) == full, "the crossfader moved PHONES")
+		end
+	end
+	-- failure caught: the PHONES branch tapped at the knob's level alone (before the asset volume and the crossfader), about
+	-- 9 dB over the hall copy, which adds to it coherently at the device and takes a HEADPHONE mix over full scale
+end)
 
 test(
 	"the filter knob is flat in the dead zone, low-pass left, high-pass right, sweeping from open to closed (a dead zone leak would colour the sound)",

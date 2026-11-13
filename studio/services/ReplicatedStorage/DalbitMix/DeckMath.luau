@@ -29,6 +29,11 @@
 --   loopCount(loop, beats)                -- Loop.Short or Loop.Long: the beats an active loop spans on this grid, nil when none or neither
 --   nearestBeat(beats, seconds)           -- (index, time) of the beat nearest seconds, or nil when there are none
 --   crossfaderGains(x)                    -- (gain A, gain B), equal power: cos and sin of x x pi/2
+--   phonesGain(level, makeup, knob)       -- PHONES' gain for a deck: the hall path's gain with the channel full and the crossfader
+--                                            at its centre (Defaults.Crossfader): level (the track's asset volume) x makeup (the
+--                                            key-lock makeup the Channel applies) x the centre gain x Audio.PhonesShare, times the
+--                                            HEADPHONE LEVEL knob's share of its top (knob clamped to 0..Audio.HeadphoneLevel, over
+--                                            it). A pre-fader cue: the channel fader and the crossfader's position don't enter it
 --   filter(knob)                          -- { mode = MixNames.Filter.*, cutoffHz? }: low-pass left of centre, high-pass right, Flat in the dead zone
 --   eqDb(knob), eqGain(knob)              -- the EQ knob as dB (MinDb..MaxDb, 0 dB at CentreKnob), and as a linear gain (0 at the kill)
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/deck_math.luau.
@@ -164,6 +169,13 @@ end
 function DeckMath.crossfaderGains(x: number): (number, number)
 	local angle = math.clamp(x, 0, 1) * math.pi / 2
 	return math.cos(angle), math.sin(angle)
+end
+
+function DeckMath.phonesGain(level: number, makeup: number, knob: number): number
+	local centre = DeckMath.crossfaderGains(MixConfig.Defaults.Crossfader)
+	local audio = MixConfig.Audio
+	local knobShare = math.clamp(knob, 0, audio.HeadphoneLevel) / audio.HeadphoneLevel
+	return level * makeup * centre * audio.PhonesShare * knobShare
 end
 
 local function logSweep(fromHz: number, toHz: number, share: number): number
