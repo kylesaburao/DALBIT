@@ -37,6 +37,7 @@ local Food = require("./LifeFood")
 local LifeJobs = require("./LifeJobs")
 local TableJobs = require("./TableJobs")
 local LifeSpeech = require("./LifeSpeech")
+local ServeSpot = require("./ServeSpot")
 
 local Kit, Machine, Staff, HouseLooks = D.Kit, D.Machine, D.Staff, D.HouseLooks
 local NpcBody, NpcWalk, HouseRules = D.NpcBody, D.NpcWalk, D.HouseRules
@@ -151,9 +152,9 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 			reset = mustReach or nil,
 		}
 	end
-	-- the table, the job's party's or the visited one: behind its seats (ServeGap past each back edge, where a body
-	-- fits: NpcWalk.floorBy and clear), by turns with the seats' own approaches (a wall-backed booth or bench has no
-	-- floor behind), each kind nearest first; those with room for the walk's path agent (a 2 * AgentRadius box clear, so
+	-- the table, the job's party's or the visited one: behind its seats (ServeGap past the back of each seat's chair,
+	-- ServeSpot.backOf, where a body fits: NpcWalk.floorBy and clear), by turns with the seats' own approaches (a
+	-- wall-backed booth or bench has no floor behind), each kind nearest first; those with room for the walk's path agent (a 2 * AgentRadius box clear, so
 	-- the walk on from there finds a path) before those with room for a body alone. Every point is on the diners' own
 	-- level: none more than StandStep below the highest of the seat's approaches (behind a raised platform's seats, the
 	-- jeongja's maru, the floor below its railing is not a place to serve from). A table job at a spot (C6) takes the
@@ -175,7 +176,7 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 				local function onLevel(p)
 					return p.Y >= level - C.StandStep
 				end
-				local p = NpcWalk.floorBy(seat, -back.Unit * (seat.Size.Z / 2 + C.ServeGap), S.cfg)
+				local p = NpcWalk.floorBy(seat, -back.Unit * (ServeSpot.backOf(seat) + C.ServeGap), S.cfg)
 				if p and onLevel(p) and NpcWalk.clear(p, S.cfg) then
 					table.insert(behind, p)
 				end
