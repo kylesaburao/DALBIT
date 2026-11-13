@@ -29,8 +29,9 @@ Companion files (outside the place, in the project folder k-bbq-roblox/):
 Experience   A hangout with light roleplay and working Korean BBQ tables that
              players order from.
 Setting      Seoul, year 2100. The restaurant fills a two-floor structural
-             "sky junction": it stands in junction storey J of GUST, a 900 m
-             megatall, 2,000 to 2,092 studs above the street. Other
+             "sky junction": it stands in junction storey J of the megatall
+             GUST, 2,000 to 2,092 studs above the street
+             (docs/detail-notes/64/rust-facades.md item 8, "Full 92"). Other
              megatalls stand at eye level.
 Tone         Quiet future. Technology is invisible; the future shows through
              structural scale, impossible spans, bronze facade fins,
