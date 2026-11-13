@@ -180,6 +180,19 @@ dir1, which works under the main director dir-1 (the user: "The other director i
 - 21.15 **Rain on glass** (sky-rain's plan, `docs/builders/sky-rain.md`): "Yes, on exposed glass": drops streak down any
   glass whose outside faces open sky, so the view out reads as rainy (J's glass from inside the hall); sky-rain measures
   the cost and reports it before building.
+- **gust-room's first-look draft** (https://claude.ai/artifact/TZoY6q1SWzLpwyCWxnZL5T, `gust-room-design` a451daa7f; the
+  user asked to see it "before committing build effort"): MOONLIGHT's outside as the hall's inner wall in GUST's court-side
+  finishes: a TowerConcrete stone base stepping into the park, a TowerSteel band at 2,032, a TowerOak upper band with a
+  warm line under the ceiling.
+- 21.16 **Direction**: "Yes, go on with it": judge rounds, then the final design for the user's yes; nothing built before.
+- 21.17 **Blank panes**: "Oak panels there": lower-floor panes standing on blank inside walls become TowerOak panels (no
+  parts added); every other pane stays clear glass.
+- 21.18 **Steps**: "West and north-west corner": five tiers on the west face wrapping onto the north face to the corridor;
+  south and east get the plain stone base.
+- 21.19 **Corridor ends**: "Yes, drop and shorten": one coin telescope per end goes and the lean rail is cut back for the
+  12-wide bridge opening (a frozen-Plan change, on the user's word).
+  The director's call: the draft's other recommendations (TowerConcrete stone, the oak upper band, rise 2 / tread 4,
+  player-only seat pads, Detailed, MOONLIGHT's glass material unchanged) stand unless the user says otherwise.
 22. **Swap first** (the user, 2026-11-12, later): "Please just focus on the moonlight swap, and make the facade and park
     corrections later". Then, clarifying: "b7 gust facade is accepted. pause the interior hall for now". So turn 3 keeps b7's accepted J
     facade (answers 18 and 20) with gust-sky's building on the move's frame, the G arrival, b6's step 4 and the Sky Garden
