@@ -69,8 +69,10 @@ pub fn seats(t: &HallTable, seat_t: f64, tol: f64) -> Result<Vec<SeatPart>> {
     let mut out = Vec::new();
     for (row, (s, &host)) in t.seats.iter().zip(&hosts).enumerate() {
         let piece = &t.pieces[host];
-        if status(piece.class, piece.key) == Status::NotYet {
-            continue;
+        match status(piece.class, piece.key) {
+            Status::Built(_) => {}
+            Status::NotYet => continue,
+            Status::Junction => return Err(FacadeError::Junction(NO_SEAT_HOST)),
         }
         let on_host = hosts.iter().filter(|h| **h == host).count();
         out.push(SeatPart {

@@ -1,7 +1,9 @@
 //! Which of the table's rows are built now: the one place a class is switched on ([`status`]).
 //!
 //! A class's rows are built by one [`Package`], or not yet ([`Status::NotYet`]): declared in the table and loaded,
-//! but making no part, no light and no Seat. The user accepted v3 (brief 66 answer 21.29), so every class of it is
+//! but making no part, no light and no Seat. The facade's sub-mullions at the balcony openings stand in the junction's
+//! bay elements, so the junction package makes them (`game::junction::bays::hall_subs`, [`Status::Junction`]): one
+//! writer an element. The user accepted v3 (brief 66 answer 21.29), so every class of it is
 //! built; a class a later version adds waits here until it is switched on. The corridor's deck classes stand both in the
 //! tower and on the bridges and balconies, so the status reads a row's key as well as its class. A light or a Seat
 //! takes its host piece's status.
@@ -22,7 +24,8 @@ pub enum Package {
     /// The bridges, their heads and the balconies: decks, boards, rods, guards, rails, guard posts, the doors' sills
     /// and jambs, and the bridges' hung lanterns.
     Corridor,
-    /// The sub-mullions at the balcony openings, in the facade's elements.
+    /// The sub-mullions at the balcony openings, in the facade's elements: made by the junction package
+    /// ([`Status::Junction`]), which asserts them clear of the keep-outs this package reads.
     Facade,
     /// The park's ground: lawns, beds and their edges, the pond and its stones.
     Ground,
@@ -41,6 +44,8 @@ pub enum Status {
     Built(Package),
     /// Declared but not built yet (module doc).
     NotYet,
+    /// Built by the junction package in the facade's own elements, with the hall on (module doc); the hall makes none.
+    Junction,
 }
 
 /// The status of a row of class `class` in the element `key` (module doc).
@@ -64,7 +69,7 @@ pub fn status(class: ClassId, key: HallKey) -> Status {
             _ => Built(Package::Corridor),
         },
         C::Jamb | C::Sill | C::HungLantern | C::HungCap | C::GuardPost => Built(Package::Corridor),
-        C::FacadeSub => Built(Package::Facade),
+        C::FacadeSub => Status::Junction,
         C::Tread
         | C::Landing
         | C::ShaftPost

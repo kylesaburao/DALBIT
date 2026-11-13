@@ -13,7 +13,8 @@
 //!   element key [`keys::HallKey`] (`hall.<group>`, `hall.<group>.<sub>` or the facade's `junction.<group>.<face>`);
 //! - [`classes`]: the class map, [`classes::ClassInfo`]: each class's finish, `DetailLayer` (the `Hall*` layers) and
 //!   flags;
-//! - [`status`]: the one place a class or a planting kind is switched on; the rest are [`status::Status::NotYet`];
+//! - [`status`]: the one place a class or a planting kind is switched on; the rest are [`status::Status::NotYet`], and
+//!   the facade's sub-mullions are the junction package's ([`status::Status::Junction`]);
 //! - [`frame`]: J's frame to the plan, the facade table's (`game::junction::frame`);
 //! - [`keep`]: the keep-outs, reserved first, every built part asserted clear of the ones it reads;
 //! - [`lights`], [`seats`], [`planting`]: the lights on their host pieces, the Seats on theirs, the planting through
@@ -27,7 +28,8 @@
 //! `game::layers::place_ranked`); nothing moves twice.
 //!
 //! **Elements:** each key is its own `Kind::Detail` element of GUST's (the junction's kind), so one key's fingerprint
-//! changes alone: `b` the group's ([`group_b`], past the junction's groups), `f` the key's face or place ([`sub_f`]),
+//! changes alone: `b` the group's ([`group_b`], in the hall's range of GUST's Detail `b`, `names::DETAIL_B`), `f` the
+//! key's face or place ([`sub_f`]),
 //! `t` the junction's; a facade key is the facade's own element (`junction::element_of_key`). This mapping is the
 //! builder's to confirm (the note proposes the keys, not their ids). An element's rows are its table pieces in the
 //! table's order, then its Seats, then its planting, which the lights' part indices read.
@@ -59,7 +61,7 @@ use crate::game::{GameLight, GameOut, GameRow, RowFlags};
 use crate::lower::finish::entry_finish;
 use crate::lower::solid::Solid;
 use crate::lower::{Coplanar, PartRow, Placed, Placement};
-use crate::names::ElementId;
+use crate::names::{DetailOwner, ElementId, detail_b};
 use crate::study::{PieceTag, Tower};
 use crate::{FacadeError, Result};
 use keep::Reader;
@@ -70,8 +72,6 @@ use table::HallTable;
 
 /// The run's hall switch: whether the towers run builds the hall (with the move's glazing on).
 pub const HALL: Switch = Switch::Off;
-/// The first group's element `b`: past the junction's last group's.
-pub const HALL_B0: u32 = junction::group_b(junction::keys::Group::Door) + 1;
 /// A key's `f` with no face or place.
 pub const NO_SUB: u32 = 0;
 /// The table's constant for the slab's top.
@@ -84,24 +84,38 @@ pub const GROUND_TOPS: [&str; 5] = [FOOT, FLOOR_TOP, "COURSE_Y1", "LAWN_Y1", "BE
 /// Down, J's frame.
 const DOWN: [f64; 3] = [0.0, -1.0, 0.0];
 
-/// A group's element `b`: [`HALL_B0`] and the group's place in [`Group::ALL`].
-#[must_use]
-pub fn group_b(group: Group) -> u32 {
-    let at = Group::ALL.iter().position(|g| *g == group).unwrap_or_default();
-    HALL_B0 + u32::try_from(at).unwrap_or_default()
+/// Why [`group_b`] or [`sub_f`] fails: a group or a sub their lists lack, or a group past the hall's range of `b`.
+pub const UNLISTED_KEY: &str = "a hall key's group or sub is unlisted, or past the hall's range of element b";
+
+/// A group's element `b`: the hall's range's first (`names::DETAIL_B`) and the group's place in [`Group::ALL`]; an
+/// error ([`UNLISTED_KEY`]) for a group the list lacks or past the range.
+pub fn group_b(group: Group) -> Result<u32> {
+    Group::ALL
+        .iter()
+        .position(|g| *g == group)
+        .and_then(|at| u32::try_from(at).ok())
+        .and_then(|at| detail_b(DetailOwner::Hall, at))
+        .ok_or(FacadeError::Junction(UNLISTED_KEY))
 }
 
-/// A key's element `f`: [`NO_SUB`], or one past the sub's place in [`Sub::all`].
-#[must_use]
-pub fn sub_f(sub: Option<Sub>) -> u32 {
-    sub.and_then(|s| Sub::all().iter().position(|x| *x == s))
-        .map_or(NO_SUB, |at| NO_SUB + 1 + u32::try_from(at).unwrap_or_default())
+/// A key's element `f`: [`NO_SUB`], or one past the sub's place in [`Sub::all`]; an error ([`UNLISTED_KEY`]) for a
+/// sub the list lacks.
+pub fn sub_f(sub: Option<Sub>) -> Result<u32> {
+    let Some(sub) = sub else {
+        return Ok(NO_SUB);
+    };
+    Sub::all()
+        .iter()
+        .position(|x| *x == sub)
+        .and_then(|at| u32::try_from(at).ok())
+        .map(|at| NO_SUB + 1 + at)
+        .ok_or(FacadeError::Junction(UNLISTED_KEY))
 }
 
 /// The element of the key `key` on `tower` (module doc).
 pub fn element_of_key(tower: TowerKey, key: HallKey) -> Result<ElementId> {
     match key {
-        HallKey::Hall { group, sub } => Ok(ElementId::new(tower, ELEMENT_KIND, group_b(group), sub_f(sub), ELEMENT_T)),
+        HallKey::Hall { group, sub } => Ok(ElementId::new(tower, ELEMENT_KIND, group_b(group)?, sub_f(sub)?, ELEMENT_T)),
         HallKey::Facade(k) => junction::element_of_key(tower, k),
     }
 }
@@ -186,7 +200,7 @@ pub fn seat_parts(t: &HallTable, place: &Placement, tower: TowerKey, seat_t: f64
         .map(|s| {
             let package = match status(t.pieces[s.host].class, t.pieces[s.host].key) {
                 Status::Built(p) => p,
-                Status::NotYet => return Err(FacadeError::Junction(seats::NO_SEAT_HOST)),
+                Status::NotYet | Status::Junction => return Err(FacadeError::Junction(seats::NO_SEAT_HOST)),
             };
             keep::clear(&s.local, Reader::Class(package), &t.keep, tol)?;
             Ok(HallPart {
@@ -275,6 +289,20 @@ pub fn hall(inputs: &HallInputs<'_>) -> Result<GameOut> {
     let mut out = rows(parts, tag, inputs)?;
     out.lights = lights;
     Ok(out)
+}
+
+/// Every hall element of `tower` placed by `place`, each standing on the hall's floors ([`seats_of`]): the seats
+/// `towers.coplanar` reads (`checks::coplanar::coplanar_seated`), as the junction's (`junction::seats`).
+pub fn seats(tower: TowerKey, place: &Placement) -> Result<BTreeMap<ElementId, Vec<Seat>>> {
+    let t = table::table()?;
+    let floors = seats_of(t, place)?;
+    t.pieces
+        .iter()
+        .filter(|p| matches!(status(p.class, p.key), Status::Built(_)))
+        .map(|p| p.key)
+        .chain(t.plants.iter().map(|p| p.key))
+        .map(|k| Ok((element_of_key(tower, k)?, floors.clone())))
+        .collect()
 }
 
 /// The planes the hall's parts stand on, each a declared seat (`game::layers::Seat`): the slab's top and the ground's

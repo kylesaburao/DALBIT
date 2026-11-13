@@ -7,8 +7,10 @@
 //!
 //! `<html>` is the artifact (`docs/detail-notes/66/hall-park.html`) as committed at `<commit>`, for example written by
 //! `git show <commit>:docs/detail-notes/66/hall-park.html`; `<out>` the data file. The tool finds the artifact's one
-//! embedded `var HALL = {...};` line and writes its sections the build reads ([`SECTIONS`]), each value as the
-//! artifact holds it, a class without its prose, every list one item to a line. The same artifact always gives the
+//! embedded `var HALL = {...};` line and writes its sections the build reads ([`SECTIONS`]), then the two of its checks
+//! the junction's build reads ([`CHECKS`]: the facade rows the hall's balcony openings cut and the Soffit lights its
+//! east columns take out), each value as the artifact holds it, a class without its prose, every list one item to a
+//! line. The same artifact always gives the
 //! same bytes, so a rerun followed by `git diff --exit-code` proves the committed file is the artifact's.
 //!
 //! Run: `cargo run -p seoul-facades --bin hall_table -- <html> <commit> tools/rs/seoul-facades/data/hall_pieces.json`
@@ -31,8 +33,22 @@ const SECTIONS: [&str; 13] = [
     "version", "frame", "K", "FIN", "classes", "plantKinds", "keep", "pieces", "plants", "seats", "lights", "perKey",
     "totals",
 ];
+/// The checks cut from the table's `checks`, each written as a section of its own name, in the file's order after
+/// [`SECTIONS`].
+const CHECKS: [&str; 2] = ["facadeCut", "acceptedLightsInColumns"];
+/// The table's checks.
+const CHECKS_KEY: &str = "checks";
 /// The sections written one item to a line.
-const LISTS: [&str; 6] = ["classes", "keep", "pieces", "plants", "seats", "lights"];
+const LISTS: [&str; 8] = [
+    "classes",
+    "keep",
+    "pieces",
+    "plants",
+    "seats",
+    "lights",
+    "facadeCut",
+    "acceptedLightsInColumns",
+];
 /// A class's fields the build reads; its prose (`rule`), drawing order (`sight`) and lean flag are the page's.
 const CLASS_FIELDS: [&str; 9] = ["id", "name", "fin", "group", "layer", "collide", "shadow", "count", "phase"];
 /// The file's first section: where it was cut from.
@@ -67,13 +83,22 @@ fn cut(text: &str, commit: &str) -> Result<String, Box<dyn Error>> {
     let body = line.trim_end().strip_suffix(SUFFIX).ok_or("the HALL line has no closing `;`")?;
     let hall: Map<String, Value> = serde_json::from_str(body)?;
     let source = format!(
-        "{ARTIFACT} at {commit}: its embedded HALL's {}, each value verbatim, the classes without their prose (gust-hall's \
-         design; made by src/bin/hall_table.rs)",
-        SECTIONS.join(", ")
+        "{ARTIFACT} at {commit}: its embedded HALL's {} and its checks' {}, each value verbatim, the classes without \
+         their prose (gust-hall's design; made by src/bin/hall_table.rs)",
+        SECTIONS.join(", "),
+        CHECKS.join(", ")
     );
     let mut out = format!("{{{}:{}", Value::from(SOURCE), Value::from(source));
-    for name in SECTIONS {
-        let value = hall.get(name).ok_or_else(|| format!("the HALL table has no {name}"))?;
+    let checks = hall
+        .get(CHECKS_KEY)
+        .and_then(Value::as_object)
+        .ok_or_else(|| format!("the HALL table has no {CHECKS_KEY}"))?;
+    let sections = SECTIONS
+        .iter()
+        .map(|name| (*name, hall.get(*name)))
+        .chain(CHECKS.iter().map(|name| (*name, checks.get(*name))));
+    for (name, value) in sections {
+        let value = value.ok_or_else(|| format!("the HALL table has no {name}"))?;
         let value = if name == "classes" { classes(value)? } else { value.clone() };
         write!(out, ",\n{}:", Value::from(name))?;
         match value {

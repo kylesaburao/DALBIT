@@ -2,7 +2,7 @@
 //! the built rows are the table's rows, clear their keep-outs, are parts the limits allow and are placed
 //! by their layers; every finish built is Kit's and looks as the table draws it; every light has one host and a Kit
 //! kind; the Seats are their hosts' share, face as the table says and are refused without a facing; each built
-//! planting kind makes the parts its row counts; and every key has its own element.
+//! planting kind makes the parts its row counts; and every key has its own element, its `b` in the hall's range.
 //!
 //! Run: `cargo test -p seoul-facades hall` (from `tools/rs`).
 
@@ -16,7 +16,7 @@ use kit::{Key, Kit, Value};
 use seoul_core::facts::tower_key::TowerKey;
 
 use super::keep::{IN_KEEP_OUT, Reader, clear};
-use super::keys::{ClassId, HallKey, KeepId, LightKind, PlantKind};
+use super::keys::{ClassId, Group, HallKey, KeepId, LightKind, PlantKind};
 use super::lights::{Host, host};
 use super::planting::placement;
 use super::seats::{NO_FACING, seats};
@@ -28,7 +28,7 @@ use crate::FacadeError;
 use crate::game::layers::{self, DetailLayer};
 use crate::game::park::solids::Local;
 use crate::lower::{Coplanar, PartRow, Placed, Placement};
-use crate::names::{Builder, Helper, StudyTower};
+use crate::names::{Builder, DetailOwner, ElementKind, ElementPart, Helper, StudyTower, detail_range};
 use crate::study::PieceTag;
 use crate::study::gust::sites::junction as sites;
 use crate::study::site::SiteData;
@@ -106,16 +106,21 @@ fn a_miscounted_class_is_refused() {
 }
 
 /// Catches a class left off or built by the wrong package: every class of the accepted v3 is built, the corridor's
-/// deck classes by the tower in its element and by the corridor elsewhere, so the built rows by class are the table's
-/// counts.
+/// deck classes by the tower in its element and by the corridor elsewhere, the facade's sub-mullions by the junction
+/// package alone, so the hall's built rows by class are the table's counts, and none of the sub-mullions.
 #[test]
 fn every_class_is_built() {
     use ClassId as C;
     let t = t();
     let deck = [C::Deck, C::Board, C::Rod, C::Guard, C::Rail];
     for p in &t.pieces {
-        let Status::Built(package) = status(p.class, p.key) else {
-            panic!("{} in {} waits", p.class, p.key);
+        let package = match status(p.class, p.key) {
+            Status::Built(package) => package,
+            Status::Junction => {
+                assert!(matches!(p.key, HallKey::Facade(_)), "{} in {}", p.class, p.key);
+                continue;
+            }
+            Status::NotYet => panic!("{} in {} waits", p.class, p.key),
         };
         if deck.contains(&p.class) {
             let tower = p.key.group() == Some(super::keys::Group::Tower);
@@ -128,7 +133,8 @@ fn every_class_is_built() {
             .iter()
             .filter(|p| matches!(p.source, Source::Piece(r) if t.pieces[r].class == c.id))
             .count();
-        assert_eq!(built, c.count, "{}", c.id);
+        let want = if c.id == C::FacadeSub { 0 } else { c.count };
+        assert_eq!(built, want, "{}", c.id);
     }
 }
 
@@ -346,6 +352,16 @@ fn every_key_has_its_own_element() {
     let keys: BTreeSet<HallKey> = t().pieces.iter().map(|p| p.key).collect();
     let ids: BTreeSet<_> = keys.iter().map(|k| element_of_key(TowerKey::Gust, *k).unwrap()).collect();
     assert_eq!(ids.len(), keys.len());
+    let [first, last] = detail_range(DetailOwner::Hall);
+    assert_eq!(Group::ALL.len(), usize::try_from(last - first + 1).unwrap(), "the groups fill the hall's range");
+    let (parts, _) = parts_and_lights(t(), &gust_place(), TowerKey::Gust, tag(), seat_t(), tol()).unwrap();
+    for p in &parts {
+        let ElementPart::Element { kind, b, .. } = p.element.part else {
+            panic!("{:?}", p.element);
+        };
+        assert_eq!(kind, ElementKind::Detail);
+        assert!((first..=last).contains(&b), "{:?}: b {b} outside the hall's {first} to {last}", p.element);
+    }
     for k in &keys {
         assert_eq!(HallKey::parse(&k.to_string()).unwrap(), *k, "{k} reads back");
     }
@@ -513,4 +529,31 @@ fn the_part_limit_is_the_studys_but_for_the_fit_out() {
         PartRow::of_min(&s, &finish, tag(), set),
         Err(crate::lower::LowerError::Thin { .. })
     ));
+}
+
+/// Catches a rock's moss pad run over its bed's edge stones: every pad (a square turned an eighth of a turn, its
+/// corners its radius from its centre) stands no nearer any edge stone of its element than its radius, across the
+/// ground, and every rock keeps its pad.
+#[test]
+fn a_rocks_moss_pad_stays_off_its_beds_edge_stones() {
+    let (t, tol) = (t(), tol());
+    let moss = t.plant_kind(PlantKind::Rock).unwrap().finishes()[1].to_owned();
+    let mut pads = 0;
+    let rocks = t.plants.iter().filter(|p| p.kind == PlantKind::Rock).count();
+    for (row, plant) in t.plants.iter().enumerate().filter(|(_, p)| p.kind == PlantKind::Rock) {
+        for pad in placement(t, row, plant, tag(), tol).unwrap().iter().filter(|p| p.entry == moss) {
+            pads += 1;
+            let (x, z) = (pad.local.centre.x, pad.local.centre.z);
+            let radius = pad.local.size[0] / std::f64::consts::SQRT_2;
+            for edge in t.pieces.iter().filter(|p| p.key == plant.key && p.class == ClassId::BedEdge) {
+                let (s, c) = edge.yaw.to_radians().sin_cos();
+                let (dx, dz) = (x - edge.centre[0], z - edge.centre[2]);
+                let (u, w) = (dx * c + dz * s, -dx * s + dz * c);
+                let out = |along: f64, size: f64| (along.abs() - size / 2.0).max(0.0);
+                let gap = out(u, edge.size[0]).hypot(out(w, edge.size[2]));
+                assert!(gap >= radius - tol, "rock row {row}: its pad reaches {radius}, an edge stone {gap} off");
+            }
+        }
+    }
+    assert_eq!(pads, rocks);
 }

@@ -76,6 +76,7 @@ pub fn host(t: &HallTable, light: &TableLight, tol: f64) -> Result<Host> {
         (Some((row, p)), None) => Ok(match status(p.class, p.key) {
             Status::Built(_) => Host::Built(row),
             Status::NotYet => Host::NotYet,
+            Status::Junction => return Err(FacadeError::Junction(NO_HOST)),
         }),
         (None, _) if t.pieces.iter().all(|p| p.key != light.key || status(p.class, p.key) == Status::NotYet) => {
             Ok(Host::NotYet)
