@@ -12049,8 +12049,8 @@ Kit.Npc = {
 	                            -- half a rig stud ahead of the root, at NpcScale); tuned in Play
 	AisleGap = Plan.CLEAR_AISLE / 2, -- at a pickup or a server's station: half an aisle out, where the plan's
 	                            -- walkability targets stand
-	ServeGap = 2.5,             -- behind a seat's back edge, where a server stands at a table: past the chair's back
-	                            -- into the aisle
+	ServeGap = 2.5,             -- where a server stands at a table: this far past the back of a seat's chair (the
+	                            -- furthest of its furniture behind the seat, ServeSpot.backOf), into the aisle
 	-- the service areas: Main.Dining split at the core's north face into the south and core-side tables and the north
 	-- ones (the user's round 2 roster); every other zone is its own area
 	Areas = { ["Main.Dining"] = { y = Plan.CORE[4], south = "DiningSouth", north = "DiningNorth" } },
