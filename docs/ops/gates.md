@@ -476,12 +476,22 @@ NPCs that walk it (the user, brief 66 answer 24).
 - **Judged as the NPCs walk:** each target goes through the walks' own rule
   (required read-only from DalbitNpcs): a plan at its radius, then the
   narrow retry at `Kit.Npc.AgentRadiusUmbra` (`NpcPlan.plan`,
-  `NpcPlan.retryRadius`), then, with no path at either, the final leg
-  (`NpcPlan.finalLeg` with `NpcCast.legQueries`): a stand point within half a
-  voxel's diagonal of the goal that a plan reaches, with a clear straight leg
-  in. A plan that ends short of its goal fails, since the walk follows it.
+  `NpcPlan.retryRadius`), then the way (`NpcPlan.way` at `END_TOLERANCE`,
+  with `NpcCast.legQueries`). A plan ending within `END_TOLERANCE` of the goal
+  is `ok` (or `narrow` at the retry's radius). A short plan whose end is a
+  stand point (on the goal's floor, within the leg's reach, its leg in clear)
+  reads `leg`. Otherwise the stand search runs (`NpcPlan.finalLeg`): a stand
+  point within half a voxel's diagonal of the goal that a plan reaches within
+  `END_TOLERANCE`, with a clear straight leg in, reads `leg`. With none, the
+  target is a `FAIL`: the walk follows the short path as far as it goes.
   Rows read `ok`, `narrow`, `leg` or `FAIL`, each class counted and listed.
-- **Baseline on the turned building:** to be recorded from the step 3 replay.
+- **Baseline on the turned building** (`Kit.Building` on the move's frame;
+  TestPlace2's step 3 replay, 2026-11-12): 334 targets give 330 `ok`,
+  3 `narrow`, 1 `leg` and 0 `FAIL`, with both negative controls passing (open
+  `ok`, narrowed `FAIL`). The narrow ones: the restroom S vanity, the service
+  bar behind and the club lounge sofa group. The leg: the private-room table
+  at 2.12. A run's bar is 0 `FAIL` beyond this baseline, with both controls
+  behaving.
 - `ComputeAsync` can report `Success` for a goal it cannot reach, ending at
   the barrier in front of it (outside the façade glass, past a portal end).
   Count a target reached only when the last waypoint is within 1 stud of the
