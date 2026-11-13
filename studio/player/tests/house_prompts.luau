@@ -4,7 +4,8 @@
 -- cap shows per input, the sub-line, the billboard's offset, the pill's size from its parts, which released input
 -- ends the pill's hold, and the pill's fit on every screen of studio/player/tests/screen_matrix.luau: on a phone every
 -- pill (a tap word or a key cap, with and without a sub-line) draws its text at Kit.Display.LabelTextSize device px or
--- more and stands Kit.Display.TargetHeight device px tall or more; off a phone it keeps the HUD scale and its size.
+-- more and stands Kit.Display.TargetHeight device px tall or more; a touch tablet keeps the HUD scale and stands as
+-- tall; a screen without touch keeps the HUD scale and its size.
 -- The KeyCode names are Roblox's Enum.KeyCode names; the tap word stands for Kit's, and the px values passed to keyCap
 -- and size before the fit tests are plain stand-ins for Kit.Display's; the fit tests read Kit's. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/house_prompts.luau kit studio/npc/tests/kit.luau
@@ -282,13 +283,51 @@ test("fit on a phone: the floor is no taller than the target needs", function()
 	eq(minH * s < D.TargetHeight + s, true, "within one unscaled px of the target")
 end)
 
-test("fit off a phone: the HUD scale, no floor, the size unchanged", function()
-	local others = 0
+test("fit on a touch tablet: the HUD scale, every pill TargetHeight tall or more", function()
+	local tablets = 0
 	for _, screen in ScreenMatrix.Screens do
-		if not screen.phone then
-			others += 1
+		if screen.touch and not screen.phone then
+			tablets += 1
 			local hud = SettingsRules.scale(screen.h, D)
-			local s, minH = HousePromptRules.fit(screen.w, screen.h, screen.touch, hud, D.LabelTextSize, D)
+			local s, minH = HousePromptRules.fit(screen.w, screen.h, true, hud, D.LabelTextSize, D)
+			eq(s, hud, screen.name .. ": the HUD scale, text unchanged")
+			for _, shape in SHAPES do
+				local _, h = HousePromptRules.size(drawn(shape[1], shape[2], s, minH))
+				local what =
+					string.format("%s, key %s, sub-line %s", screen.name, tostring(shape[1]), tostring(shape[2]))
+				eq(h >= D.TargetHeight, true, what .. ": " .. h .. " px tall")
+			end
+		end
+	end
+	eq(tablets > 0, true, "the matrix has touch tablets")
+end)
+
+local TABLET = "1024x768 touch" -- the matrix's screen of that name
+
+test("fit on the 1024x768 touch tablet: a tap word with no sub-line reaches TargetHeight", function()
+	local tablet: ScreenMatrix.Screen? = nil
+	for _, screen in ScreenMatrix.Screens do
+		if screen.name == TABLET then
+			tablet = screen
+		end
+	end
+	assert(tablet ~= nil, "the matrix has " .. TABLET)
+	local hud = SettingsRules.scale(tablet.h, D)
+	local s, minH = HousePromptRules.fit(tablet.w, tablet.h, tablet.touch, hud, D.LabelTextSize, D)
+	eq(s, hud, "the HUD scale")
+	local _, bare = HousePromptRules.size(drawn(false, false, s, 0))
+	eq(bare < D.TargetHeight, true, "short of the target without the floor: " .. bare .. " px")
+	local _, h = HousePromptRules.size(drawn(false, false, s, minH))
+	eq(h >= D.TargetHeight, true, "with the floor: " .. h .. " px")
+end)
+
+test("fit without touch: the HUD scale, no floor, the size unchanged", function()
+	local desks = 0
+	for _, screen in ScreenMatrix.Screens do
+		if not screen.touch then
+			desks += 1
+			local hud = SettingsRules.scale(screen.h, D)
+			local s, minH = HousePromptRules.fit(screen.w, screen.h, false, hud, D.LabelTextSize, D)
 			eq(s, hud, screen.name .. ": the HUD scale")
 			eq(minH, 0, screen.name .. ": no floor")
 			for _, shape in SHAPES do
@@ -299,7 +338,7 @@ test("fit off a phone: the HUD scale, no floor, the size unchanged", function()
 			end
 		end
 	end
-	eq(others > 0, true, "the matrix has desktops and tablets")
+	eq(desks > 0, true, "the matrix has screens without touch")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

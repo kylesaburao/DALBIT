@@ -6621,7 +6621,9 @@ Phone capture In Studio only, the LocalPlayer attribute ViewportOverride
               height px, touch 1 or 0), makes the HUD lay out for that screen
               in its top-left corner (ReplicatedStorage.DalbitPlayer.
               HudViewport, whose header lists what it covers); outside Studio
-              it is never read.
+              it is never read. House prompts read its height and touch for
+              their touch and phone sizes; their width is the camera's (the
+              real window's), as HudViewport has no width reading.
 
 30. THE MOON PANEL (phase 6c1; brief 25 item 2 and Answers 1; brief 36)
 -----------------------------------------------------------------------
