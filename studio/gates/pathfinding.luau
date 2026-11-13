@@ -6,18 +6,19 @@
 -- Kit.umbraPlate), and Kit.Npc.AgentRadius everywhere else. A target's place is its first point's. Its width (Plan.TARGETS)
 -- is reported as information only: the layout's widths are render_plan.py's checks, while the navmesh is a world-axis
 -- voxel grid that a turned building's passages cross at an angle.
--- A target is reached when a path's last waypoint lies within END_TOLERANCE of a goal (horizontally): ComputeAsync can
--- report Success for a path that stops at a barrier. A target no path reaches is judged as the NPCs' walks are: it is
--- reached by the final leg when NpcPlan.finalLeg (ServerScriptService.DalbitNpcs, required read-only) finds a stand
--- point near a goal that a path at the target's radius reaches and whose straight leg in is clear (NpcCast.legQueries),
--- and those rows are their own class so they stay visible.
+-- A target is judged as the NPCs' walks are (below, from DalbitNpcs): a plan at its radius, then the narrow retry, then
+-- the final leg. A plan reaches only when its last waypoint lies within END_TOLERANCE of the goal (horizontally):
+-- ComputeAsync can report Success for a path that stops at a barrier, and a walk follows that path, so a short plan
+-- fails. Each class is counted and listed apart, so the narrow retries and the final legs stay visible.
 -- Plan's points are plate points: they stand in the world through the building frame (Kit.Building, converted by
 -- BuildingFrame), so the gate follows the Building wherever it stands.
--- Returns the counts, the failures and the final legs; the full table is left in _G.walkRows. A row:
--- level|name|width|class (PASS, LEG or FAIL)|the flat distance from the goal of the path's end (or its status), or of
--- the final leg's stand point|the first point's x,y|the radius probed.
+-- Returns each class's count and its rows (FAIL, narrow, leg); the full table is left in _G.walkRows. A row:
+-- level|name|width|class (ok, narrow, leg or FAIL)|the flat distance from the goal of the plan's end, or of the final
+-- leg's stand point, or the path status at the target's radius|the first point's x,y|the radius probed.
 local END_TOLERANCE = 1 -- studs; a reached goal ends on the target
-local PASS, LEG, FAIL = "ok", "leg", "FAIL" -- a row's class: pathed at the NPC radius, by the final leg, neither
+-- a row's class, best first: a path at the target's radius, a path at the narrow retry's, the final leg, none
+local PASS, NARROW, LEG, FAIL = "ok", "narrow", "leg", "FAIL"
+local CLASSES = { PASS, NARROW, LEG, FAIL }
 local PROBE_UP, PROBE_DOWN = 4, 8 -- studs; the floor under a target is found by a ray from above
 -- Kit requires its sibling Plan, so copy the whole kit folder (fresh, as clearances.luau)
 local kit = game.ServerStorage.DalbitBuild:Clone()
@@ -63,76 +64,96 @@ local function radiusAt(x, y, z)
 	end
 	return Kit.Npc.AgentRadius
 end
--- the final leg (the NPCs' runtime rule, read-only from DalbitNpcs): NpcPlan.finalLeg over NpcCast's queries and turn,
--- on a clone of Kit.Npc at the target's radius (as LifeSetup's narrowCfg is for UMBRA's); its casts see past the NPC
--- body folders (Kit.Npc.BodyFolders) and the players' characters (CastFilter)
+-- the NPCs' walk rule (NpcWalk.walkTo's plan, required read-only from DalbitNpcs): a plan at the target's radius, then the
+-- narrow retry (NpcPlan.plan with NpcPlan.retryRadius), each keeping any path ComputeAsync calls a Success; with neither,
+-- the final leg (NpcPlan.finalLeg over NpcCast.legQueries and NpcCast.turnAt). The walks' cfg is a clone of Kit.Npc at
+-- the target's radius (as LifeSetup's narrowCfg is for UMBRA's), its floor casts past the NPC body folders
+-- (Kit.Npc.BodyFolders) as the house's are past its own
 local Npcs = game.ServerScriptService.DalbitNpcs
 local NpcPlan = require(Npcs.NpcPlan)
 local NpcCast = require(Npcs.NpcCast)
+local bodies = {}
+for _, name in Kit.Npc.BodyFolders do
+	local folder = workspace:FindFirstChild(name)
+	if folder ~= nil then
+		table.insert(bodies, folder)
+	end
+end
 local cfgs = {}
 local function cfgAt(radius)
 	local cfg = cfgs[radius]
 	if cfg == nil then
 		cfg = table.clone(Kit.Npc)
 		cfg.AgentRadius = radius
-		cfg.FloorExclude = {}
+		cfg.FloorExclude = bodies
 		cfgs[radius] = cfg
 	end
 	return cfg
 end
--- a path from `from` at radius to floor point `to`: its waypoints when it ends within END_TOLERANCE of `to` (flat), else
--- nil; the path; and how far (flat) it ended from `to`, math.huge without one
+-- a path from `from` at radius to floor point `to`: its waypoints and the path on a Success, else nil and the path
 local function pathTo(from, to, radius)
 	local path = PFS:CreatePath({ AgentRadius = radius, AgentHeight = Plan.AVATAR_H, AgentCanJump = false })
 	pcall(function()
 		path:ComputeAsync(from, to + lift)
 	end)
 	if path.Status ~= Enum.PathStatus.Success then
-		return nil, path, math.huge
+		return nil, path
 	end
-	local w = path:GetWaypoints()
-	local e = w[#w].Position
-	local d = Vector2.new(e.X - to.X, e.Z - to.Z).Magnitude
-	return if d <= END_TOLERANCE then w else nil, path, d
+	return path:GetWaypoints(), path
 end
--- the final leg to the first of goals it reaches: how far (flat) its stand point lies from that goal, or nil
-local function legTo(from, goals, radius)
-	local cfg = cfgAt(radius)
-	local q = NpcCast.legQueries(cfg, function(to)
-		local w, path = pathTo(from, to, radius)
-		return w, path
+-- how far (flat) point p lies from point q
+local function flat(p, q)
+	return Vector2.new(p.X - q.X, p.Z - q.Z).Magnitude
+end
+-- the walks' plan to floor point `to`: its waypoints, the path and how (nil at the cfg's radius, else a NpcPlan.Plan
+-- value), or nil and nil when neither radius finds a path. No widening: the gate has no pockets to step round
+local function planTo(from, to, cfg)
+	return NpcPlan.plan(cfg.AgentRadius, nil, NpcPlan.retryRadius(cfg), function(r)
+		return pathTo(from, to, r)
+	end, function()
+		return false
 	end)
-	for _, goal in goals do
-		local stand = NpcPlan.finalLeg(goal, cfg, NpcCast.turnAt(goal, cfg), q)
-		if stand ~= nil then
-			return Vector2.new(stand.X - goal.X, stand.Z - goal.Z).Magnitude
-		end
+end
+-- one goal's class and what its row shows: the plan's end distance (PASS or NARROW within END_TOLERANCE, else FAIL: the
+-- walk follows the short path), else the final leg's stand distance (LEG, when its path ends on the stand point), else
+-- FAIL with the path status at the target's radius
+local function judge(from, goal, cfg)
+	local w, _, how = planTo(from, goal, cfg)
+	if w ~= nil then
+		local d = flat(w[#w].Position, goal)
+		local class = if d > END_TOLERANCE then FAIL elseif how == nil then PASS else NARROW
+		return class, string.format("%.2f", d)
 	end
-	return nil
+	local q = NpcCast.legQueries(cfg, function(to)
+		local lw, lp = planTo(from, to, cfg)
+		return lw, lp
+	end)
+	local stand, lw = NpcPlan.finalLeg(goal, cfg, NpcCast.turnAt(goal, cfg), q)
+	if stand ~= nil and lw ~= nil and flat(lw[#lw].Position, stand) <= END_TOLERANCE then
+		return LEG, string.format("%.2f", flat(stand, goal))
+	end
+	local _, path = pathTo(from, goal, cfg.AgentRadius)
+	return FAIL, path.Status.Name
 end
 local levels = { main = Plan.Z_MAIN, lower = Plan.Z_LOWER }
 local arrivals = { main = Plan.ARRIVAL_MAIN, lower = Plan.ARRIVAL_LOWER }
-local rows, fails, legs = {}, {}, {}
+local rows = {}
+local listed = { [NARROW] = {}, [LEG] = {}, [FAIL] = {} }
 for i, t in Plan.TARGETS do
 	local a = arrivals[t.level]
 	local from = floorAt(a[1], a[2], levels[t.level]) + lift
-	local best, status = math.huge, ""
 	local radius = radiusAt(t.points[1][1], t.points[1][2], levels[t.level])
-	local goals = {}
+	local cfg = cfgAt(radius)
+	-- the target's class: its best point's (CLASSES' order), the first point of that class shown
+	local class, shown = nil, ""
 	for _, pt in t.points do
-		local goal = floorAt(pt[1], pt[2], levels[t.level])
-		table.insert(goals, goal)
-		local _, path, d = pathTo(from, goal, radius)
-		best = math.min(best, d)
-		if best == math.huge then
-			status = path.Status.Name
+		local c, s = judge(from, floorAt(pt[1], pt[2], levels[t.level]), cfg)
+		if class == nil or table.find(CLASSES, c) < table.find(CLASSES, class) then
+			class, shown = c, s
 		end
-	end
-	local class, shown = PASS, best < math.huge and string.format("%.2f", best) or status
-	if best > END_TOLERANCE then
-		local leg = legTo(from, goals, radius)
-		class = if leg ~= nil then LEG else FAIL
-		shown = if leg ~= nil then string.format("%.2f", leg) else shown
+		if class == PASS then
+			break
+		end
 	end
 	local line = string.format(
 		"%s|%s|%d|%s|%s|%s,%s|%g",
@@ -146,17 +167,17 @@ for i, t in Plan.TARGETS do
 		radius
 	)
 	table.insert(rows, line)
-	if class == FAIL then
-		table.insert(fails, line)
-	elseif class == LEG then
-		table.insert(legs, line)
+	if listed[class] ~= nil then
+		table.insert(listed[class], line)
 	end
 	if i % 20 == 0 then
 		task.wait()
 	end
 end
 _G.walkRows = rows
-return string.format("%d targets, %d by the final leg, %d failed\n", #rows, #legs, #fails)
-	.. table.concat(fails, "\n")
-	.. "\nby the final leg:\n"
-	.. table.concat(legs, "\n")
+local out = { string.format("%d targets, %d ok", #rows, #rows - #listed[NARROW] - #listed[LEG] - #listed[FAIL]) }
+for _, class in { FAIL, NARROW, LEG } do
+	table.insert(out, string.format("%s: %d", class, #listed[class]))
+	table.insert(out, table.concat(listed[class], "\n"))
+end
+return table.concat(out, "\n")
