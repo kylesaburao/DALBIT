@@ -122,6 +122,21 @@ plinth's pier bays are closed alcoves, no colonnade walk; GUST's junction warm p
 **Branches:** `b6-64-turn` (full history), `b6-64-land` (the landed squash), the package branches `b6-64-*` (folded;
 their worktrees `k-bbq-roblox-b6-*` can go at the close-out). `b6-64-d1a` 346ae3d7c is parked WIP (Folders and Models).
 
+**Brief 66 step 4 (MOONLIGHT's floors into GUST, the user's priority, answer 18):**
+- `b6-66-step4` (worktree k-bbq-roblox-b6-turn): GUST's lifts retired; the house G hall's core shell (const block in
+  game/ground/house_hall.rs; box x -18..18, z -24..24 in GUST.Lobby's frame; shell outer x -20.02..20.02,
+  z -26.02..26.02; door on -x, z -6..6, head 10.2; roof 86..88); StopVolume roles; no-bank towers in studio/lifts. Off
+  main until turn 3 (the director).
+- `b6-66-facade` (worktree k-bbq-roblox-b6-fitout): the J facade's skeleton behind an off switch. The Junction keep-out
+  narrows to the building's plate from Kit's BuildingFrame; the warm prism is replaced by JunctionGlazing; an empty
+  game/junction package awaits b7's design and the user's acceptance; TowerClearGlass is a placeholder for the user's look.
+- The facts fix (the hall as a grade part) landed at 88ca3990d.
+- **Deferred (the user: wind down outside the priority):**
+  - skygate-sky's four brief 67 asks (TabletPlace hook, glow model M with the Scripts row SkyGlow, the
+    SkyGateParkPlan page writer to skygate-sky's struct, SKY GATE's SKY GARDEN stop role): WIP on `b6-67-park`
+    (worktree k-bbq-roblox-b6-facts);
+  - gust-lobby's piece-batch reviews (its package lands in a later turn; FitoutInputs fa4624f84 approved).
+
 **Item 30 live (2026-11-12):** main a8927c925 (the squash of b5r-64-tp2 as b6-64-turn30) is live in MOONLIGHT for
 Towers, Below and Stadium (moonlight-writer, labels b6w30_<Section>).
 - Diffs: expected equals trial (Towers 118 elements, Stadium 9, Below 3).
