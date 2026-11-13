@@ -17,12 +17,15 @@
 //! (the court's ceiling) and [`doorways`] (the court's phase). Each places against [`Ctx::plate`], the building's plate,
 //! so it clears it by construction. None makes a part yet.
 //!
+//! The panes' finish is new and waits on the user's look: [`finish`].
+//!
 //! [`GameObject::JunctionGlazing`]: crate::lower::GameObject::JunctionGlazing
 
 pub mod bays;
 pub mod braces;
 pub mod ceiling;
 pub mod doorways;
+pub mod finish;
 pub mod kerb_head;
 pub mod posts;
 
