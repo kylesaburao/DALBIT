@@ -14,6 +14,11 @@ director (Rojo, checkouts, MOONLIGHT turns, the handoff, ROADMAP); dir1 (uds:/tm
 for any place slot and relays seoul-facades changes to b6 through here. Answer 21's interview is on main (5ed881cc4, 21.1-21.5); dir1's new
 builder owns 21.5's rain (build-time dry zones, studio/sky), agreeing sky-ceiling and SKY GATE park changes here. The Builders line below is historical.
 
+**Next MOONLIGHT turn A (forming, not released):** brief 67 L1+L2 (skygate-sky's Kit.SkyGarden reader fix + gust-sky's
+0cdc4e917 + 5b: the garden out, floor 181 the closed storey), g2's trench sizzle (answer 26, Building), b6's 4 ridge rolls
+(Towers); delete the turn-3 backups (b5's word). Turn B later: brief 67 L3 (park runtime) + L4 (Rust park page, b6's
+hooks). b6's set_back proven byte-identical (0 of 16 differ), landing.
+
 **DO NOT DISCONNECT ROJO** (the user, 2026-11-12): no `places.sh stop`, no serve restart, no checkout move that needs
 one, no landing where a folder vanishes (folder check from the merge base prints nothing); nothing asks for a reconnect.
 
