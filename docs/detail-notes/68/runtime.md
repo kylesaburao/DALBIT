@@ -29,7 +29,7 @@ Arrival pad (item 46).
 | `Bay` (string) | the bay key; every pad with the same key is one bay |
 | `BayName` (string, upper case) | the bay's name in the prompt and the HUD: `MOONLIGHT`, `SKY GARDEN`. All of a bay's pads must agree |
 | `Role` | `Home` (a car lives here) or `Arrival` (kept free for visiting cars) |
-| `Climb` (number, optional) | the height of the vertical leg above the pad. When missing it is `Kit.SkyCar.Climb`. It is the only per-pad route value, and `site-and-route.md` section 3 says whether today's pads need it |
+| `Climb` (number, optional) | the height of the vertical leg above the pad. When missing it is `Kit.SkyCar.Climb`. It is the only per-pad route value; today's pads need none (`site-and-route.md` section 3) |
 
 There is no route table and no build step (item 45): adding a bay means placing three pads. The server reads the pads
 once at start (`SkyCarWorld`). With no pad in the place, the runtime stays off and says nothing, as the park lift
