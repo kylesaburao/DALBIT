@@ -53,15 +53,17 @@
 //! Kit, by section (docs/BUILDER.md "Heavy runs" item 3a, [`kitrule`]): a branch whose Kit edits only change or add
 //! values in named sections runs its own suites, the kit-field readers above, `prepared_freshness` and the gate. When
 //! every changed Kit line is placed on a section ([`kitmap::sections`] says how and what can't be placed: a function's
-//! code, a whole block's opening, a statement that writes no Kit value, a local that reaches none, a line past Kit's last
-//! statement), no hunk deletes a key, section or local, Kit.Palette is unchanged and the diff has line ranges, the
-//! sections the change touches and the ones Kit computes from them are checked against what the build reads
-//! ([`buildread`]: the Seoul generators, the constructors and the show data, each with what it reads). When none of them
-//! is build-read, the run command leaves out the kit-field picks whose reason is generic (a whole tree, Kit indexed or
-//! iterated, no block named: the wide set) and the Seoul suites (SEOUL_SUITES_PREFIX); `prepared_freshness`
-//! (EVERY_KIT_FIELD) and every direct, closure and folder pick stay, and the set without the rule follows on the
-//! `wider` line. A `kit:` line says which part of the rule applied: the sections and that they aren't build-read, the
-//! build-read section and what reads it, or why every Kit reader stays.
+//! code, a whole block's opening, a statement that writes no Kit value, a local that reaches none, a line past Kit's
+//! last statement), Kit.Palette is unchanged and the diff has line ranges, the sections the change touches and the ones
+//! Kit computes from them are checked against what the build reads ([`buildread`]: the Seoul generators, the
+//! constructors and the show data, each with what it reads). When none of them is build-read, the run command leaves
+//! out the kit-field picks whose reason is generic (a whole tree, Kit indexed or iterated, no block named: the wide
+//! set) and the Seoul suites (SEOUL_SUITES_PREFIX); `prepared_freshness` (EVERY_KIT_FIELD) and every direct, closure
+//! and folder pick stay, and the set without the rule follows on the `wider` line. A change that deletes a key,
+//! section, local or Kit path and isn't build-read runs instead the readers of its sections' blocks or of a deleted
+//! path's own name and every generic pick, Seoul ones included ([`kitreaders::deletion_hit`]); its `wider` line is
+//! every reader of a block its lines reach. A `kit:` line says which part of the rule applied: the sections and that
+//! they aren't build-read, the deletion, the build-read section and what reads it, or why every Kit reader stays.
 //!
 //! Shared test infrastructure (FULL_SUITE_FILES) means the full suite, and so does a changed code or data file no suite
 //! is found to read, since that can't be attributed. Other docs and assets say nothing. A changed file counts as read
