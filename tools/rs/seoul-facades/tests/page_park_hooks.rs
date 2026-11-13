@@ -15,7 +15,7 @@
 //!   attributes left on the blocks, or a carrier missing.
 //! - **Names in Kit:** the seams' role is a `Kit.SkyArt.NightNeon` role and the carriers' light a `Kit.Light` kind.
 //!
-//! With the switch (`run::park_runtime::PARK_RUNTIME`) off the Towers pages are as before: `towers --check` shows it.
+//! With the switch (`page::park_plan::PARK_RUNTIME`) off the Towers pages are as before: `towers --check` shows it.
 //!
 //! Run: `cargo test -p seoul-facades --test page_park_hooks` (from `tools/rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -256,7 +256,7 @@ fn the_glow_model_holds_the_blocks_the_seams_and_the_carriers() {
         },
         points: std::array::from_fn(|k| [(k % 3) as f64 * 10.0, (k / 3) as f64 * 10.0]),
     };
-    let hooks = glow(&mut painting, Some((&spill, &spill_values)), &|_| 0).unwrap();
+    let hooks = glow(&mut painting, (&spill, &spill_values), &|_| 0).unwrap();
     assert_eq!(hooks.len(), BLOCKS * BLOCKS + 1, "every block and the seams");
     let mut written = Vec::new();
     for (id, hook) in hooks {

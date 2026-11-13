@@ -58,7 +58,7 @@ use seoul_facades::lower::{Coplanar, PartRow, Placement, lower};
 use seoul_facades::names::{Builder, ElementId, ElementKind, Mat, StudyTower};
 use seoul_facades::page::hooks::Hook;
 use seoul_facades::run::park_hooks::tablet_place;
-use seoul_facades::run::park_runtime::ParkRuntime;
+use seoul_facades::run::park_runtime::TabletValues;
 use seoul_facades::run::stage1::{self, Stage1};
 use seoul_facades::study::park::{PY, site};
 use seoul_facades::study::site::SiteData;
@@ -263,9 +263,9 @@ fn the_tablet_place_stands_on_the_tea_table_at_its_side() {
     let w = gate();
     let mut out = w.made.clone();
     out.merge(w.fit.clone());
-    let (rt, _) = ParkRuntime::read(kit(), &support::repo()).unwrap();
+    let tablet = TabletValues::read(kit(), &support::repo()).unwrap();
     let t = tower(StudyTower::Gate);
-    let (id, hook) = tablet_place(t, &w.place, &mut out, &rt.tablet)
+    let (id, hook) = tablet_place(t, &w.place, &mut out, &tablet)
         .unwrap()
         .expect("SKY GATE's jeongja");
     let Hook::TabletPlace(place) = hook else {

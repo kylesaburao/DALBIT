@@ -4,25 +4,48 @@
 //!   written to the wrong field, a `face` written when it has none, and a type that doesn't match the value's shape);
 //! - lattice: a value off the 3-decimal lattice is written rounded to 3 places, as the other pages write it (catches a
 //!   writer that writes raw f64 text);
-//! - off switch: with `PARK_RUNTIME` false the run's park files are none and the filler is never called, and with the
-//!   switch on they are exactly `SkyGateParkPlan.luau` with the writer's text (catches the page joining the run while
-//!   off, so turning the switch on is the one change that adds it).
+//! - off switch: with `PARK_RUNTIME` false the run's park plan is none, the filler is never called and the run's park
+//!   files are none; with the switch on the filler is called once, and the files are exactly `SkyGateParkPlan.luau`
+//!   with the writer's text for its plan (catches the page joining the run while off, or a second filler call, so
+//!   turning the switch on is the one change that adds it);
+//! - the spill from the plan: with the switch logic on (`plan(true, ..)`, not the const), the plan's runtime
+//!   (`ParkRuntime::read`) and the glow laid from it as stage 2 lays it (`run::park_hooks::glow`) carry
+//!   `SPILL_POINTS` carriers on the glow's home element, each at the plan's point through the plan's frame and
+//!   `Kit.Detail.SKY_SPILL_REACH` of `Kit.Light.SkySpill.Range` over the park's floor, and the runtime's fingerprint moves
+//!   with a point (catches carriers off the plan's points, a frame field read wrong, or cached elements kept when the
+//!   points move).
 //!
 //! Run: `cargo test -p seoul-facades --test page_park_plan` (from `tools/rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use geom::Vec3;
+use kit::Kit;
 use luaupage::{Map, TypeExpr, Value, parse_page};
+use seoul_core::facts::tower_key::TowerKey;
+use seoul_facades::game::ceiling::ceiling;
+use seoul_facades::game::ceiling::glow::SPILL_POINTS;
+use seoul_facades::lower::Placement;
+use seoul_facades::page::hooks::Hook;
 use seoul_facades::page::park_plan::{
     Axis, Box3, Deck, Edge, Frame, Guard, MODULE, PARK_RUNTIME, PLAN_LOCAL, PLAN_TYPE, ParkPlan, Pavilion, Point3,
-    Pool, Post, Rect, RouteStep, Side, Stone, files, names, write,
+    Pool, Post, Rect, RouteStep, Side, Stone, files, names, plan, write,
 };
+use seoul_facades::run::park_hooks::glow;
+use seoul_facades::run::park_runtime::ParkRuntime;
+use seoul_facades::study::ceiling::ceiling_art;
 
 /// The fixture route's names (the filler's constant table stands in here).
 const STEP_NAMES: [&str; 3] = ["kiosk", "landing", "stand"];
 /// A folder the switch test names (nothing is written there).
 const FOLDER: &str = "studio/context";
+/// The repo's root: three folders above the crate.
+const REPO: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../..");
+/// How far under the painting's lowest tile the spill test's carriers hang, studs.
+const UNDER: f64 = 10.0;
+/// Two lengths computed two ways agree this closely.
+const CLOSE: f64 = 1e-9;
 
 fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> Rect {
     Rect { x0, y0, x1, y1 }
@@ -385,11 +408,88 @@ fn off_switch() {
     // The switch state this test expects (OFF): flipping it fails this build until the test is updated with it.
     const { assert!(!PARK_RUNTIME, "this test expects the park page's switch OFF") };
     let folder = Path::new(FOLDER);
-    let off = files(folder, PARK_RUNTIME, || panic!("the off switch calls no filler")).unwrap();
-    assert!(off.is_empty(), "off: the run's file list gains nothing");
-    let plan = fixture();
-    let on = files(folder, true, || Ok(plan.clone())).unwrap();
-    assert_eq!(on.len(), 1);
-    assert_eq!(on[0].path, folder.join(format!("{MODULE}.luau")));
-    assert_eq!(on[0].text, write(&plan).unwrap().text);
+    let off = plan(PARK_RUNTIME, || panic!("the off switch calls no filler")).unwrap();
+    assert!(off.is_none(), "off: no park plan");
+    assert!(
+        files(folder, off.as_ref()).unwrap().is_empty(),
+        "off: the run's file list gains nothing"
+    );
+    let mut calls = 0;
+    let on = plan(true, || {
+        calls += 1;
+        Ok(fixture())
+    })
+    .unwrap();
+    assert_eq!(calls, 1, "on: the filler is called once");
+    let on_files = files(folder, on.as_ref()).unwrap();
+    assert_eq!(on_files.len(), 1);
+    assert_eq!(on_files[0].path, folder.join(format!("{MODULE}.luau")));
+    assert_eq!(on_files[0].text, write(&fixture()).unwrap().text);
+}
+
+/// SKY GATE turned and moved, as it stands.
+fn gate_place() -> Placement {
+    Placement {
+        tower: TowerKey::SkyGate,
+        centre: [1468.864, -616.338],
+        yaw_deg: -209.037,
+    }
+}
+
+#[test]
+fn the_glow_hangs_the_spill_at_the_plans_points() {
+    let repo = PathBuf::from(REPO);
+    let kit = Kit::load(&repo).unwrap();
+    let mut painting = ceiling(&ceiling_art(), &gate_place()).unwrap();
+    let lowest = painting
+        .rows
+        .values()
+        .flatten()
+        .map(|r| r.part.centre.z - r.part.size.z / 2.0)
+        .fold(f64::INFINITY, f64::min);
+    let (probe, _) = ParkRuntime::read(&kit, &repo, &fixture()).unwrap();
+    let hang = probe.spill_values.range * probe.spill_values.reach;
+    let mut given = fixture();
+    // The park's floor UNDER below the carriers' height, so they hang under the tiles.
+    given.frame.y0 = datum::GROUND_Z + lowest - UNDER - hang;
+    let mut calls = 0;
+    let park = plan(true, || {
+        calls += 1;
+        Ok(given.clone())
+    })
+    .unwrap()
+    .expect("on: a plan");
+    assert_eq!(calls, 1, "one filler call");
+    let (rt, print) = ParkRuntime::read(&kit, &repo, &park).unwrap();
+    let hooks = glow(&mut painting, (&rt.spill, &rt.spill_values), &|_| 0).unwrap();
+    let homes: Vec<_> = hooks
+        .iter()
+        .filter_map(|(id, h)| match h {
+            Hook::SkyGlow(g) if !g.carriers.is_empty() => Some((*id, g.carriers.clone())),
+            _ => None,
+        })
+        .collect();
+    let [(home, carriers)] = homes.as_slice() else {
+        panic!("{} elements hold carriers, not one", homes.len());
+    };
+    assert_eq!(carriers.len(), SPILL_POINTS, "a carrier per spill point");
+    let f = &park.frame;
+    let (s, c) = f.yaw.to_radians().sin_cos();
+    for (row, p) in carriers.iter().zip(park.spill) {
+        let (dx, dy) = (p[0] - f.plate_x, p[1] - f.plate_y);
+        let want = Vec3::new(
+            f.site_x + c * dx - s * dy,
+            f.site_y + s * dx + c * dy,
+            f.y0 + hang - datum::GROUND_Z,
+        );
+        let got = painting.rows[home][*row].part.centre;
+        assert!(
+            (got - want).length() < CLOSE,
+            "carrier at {got:?}, the plan's point at {want:?}"
+        );
+    }
+    let mut moved = park.clone();
+    moved.spill[0][0] += 1.0;
+    let (_, moved_print) = ParkRuntime::read(&kit, &repo, &moved).unwrap();
+    assert_ne!(print, moved_print, "the runtime's fingerprint moves with a spill point");
 }

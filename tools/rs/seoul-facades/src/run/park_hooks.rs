@@ -1,5 +1,5 @@
 //! The park's runtime hooks laid on a tower's game rows (brief 67, `docs/detail-notes/67/sky-garden-move.md` section 4),
-//! with [`super::park_runtime::PARK_RUNTIME`] on:
+//! when the run has the park's plan (`RunInputs::park`):
 //!
 //! - [`tablet_place`], after the detail pass: the jeongja's tea table (the study's centre block, its one lowered row:
 //!   the fit-out's tea set, hosted on the block, is in `garden_fit` elements) named [`TEA_TABLE`], and a
@@ -115,12 +115,12 @@ pub fn foot_offset(table: &GameRow, out: Vec3, inset: f64) -> Result<[f64; 6]> {
     Ok([rel.position.x, rel.position.y, rel.position.z, a.yaw, a.pitch, a.roll])
 }
 
-/// The painting's glow on its rows `painting` (module doc): names the seams, adds the carriers when `spill` is given,
-/// and returns each painting element's hook, its rows counted from `first(id)` (the rows its element holds before
+/// The painting's glow on its rows `painting` (module doc): names the seams, adds the carriers at `spill`'s points, and
+/// returns each painting element's hook, its rows counted from `first(id)` (the rows its element holds before
 /// the painting's merge). No painting element is an error.
 pub fn glow(
     painting: &mut GameOut,
-    spill: Option<(&Spill, &SpillValues)>,
+    spill: (&Spill, &SpillValues),
     first: &dyn Fn(&ElementId) -> usize,
 ) -> Result<Vec<(ElementId, Hook)>> {
     let layer = |id: &ElementId| match id.part {
@@ -146,27 +146,25 @@ pub fn glow(
             }
         }
     }
-    let mut carriers = Vec::new();
-    if let Some((s, v)) = spill {
-        let under = painting
-            .rows
-            .values()
-            .flatten()
-            .map(|r| r.part.centre.z - r.part.size.z / 2.0)
-            .fold(f64::INFINITY, f64::min);
-        let input = SpillInput {
-            frame: &s.frame,
-            points: &s.points,
-            range: v.range,
-            reach: v.reach,
-            under,
-        };
-        let at = painting.rows.get(&home).map_or(0, Vec::len);
-        let (rows, lights) = spill_carriers(&input, at, tiles)?;
-        carriers = (at..at + rows.len()).collect();
-        painting.rows.entry(home).or_default().extend(rows);
-        painting.lights.entry(home).or_default().extend(lights);
-    }
+    let (s, v) = spill;
+    let under = painting
+        .rows
+        .values()
+        .flatten()
+        .map(|r| r.part.centre.z - r.part.size.z / 2.0)
+        .fold(f64::INFINITY, f64::min);
+    let input = SpillInput {
+        frame: &s.frame,
+        points: &s.points,
+        range: v.range,
+        reach: v.reach,
+        under,
+    };
+    let at = painting.rows.get(&home).map_or(0, Vec::len);
+    let (rows, lights) = spill_carriers(&input, at, tiles)?;
+    let carriers: Vec<usize> = (at..at + rows.len()).collect();
+    painting.rows.entry(home).or_default().extend(rows);
+    painting.lights.entry(home).or_default().extend(lights);
     let mut hooks = Vec::new();
     for (id, rows) in &painting.rows {
         let from = first(id);

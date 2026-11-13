@@ -12,7 +12,8 @@
 //!   empty table), with `--facts` the facts (`tools/rs/seoul-facades/facts/towers.json`, which nothing reads: off by
 //!   default, so a run leaves no untracked file), and the clients' plan with the run's
 //!   `Towers` table (`page::show_plan`, every other byte of the file kept), and, only with `page::park_plan`'s switch
-//!   `PARK_RUNTIME` on, the SKY GATE park's page (`studio/context/SkyGateParkPlan.luau`); compares each with the file
+//!   `PARK_RUNTIME` on, the SKY GATE park's page (`studio/context/SkyGateParkPlan.luau`, from the park's plan, which the
+//!   filler gives once before the run and the run's park hooks share); compares each with the file
 //!   on disk and exits 1 when any differs; it runs the Towers checks on every tower's stage 2 built afresh (`run::checks`), prints
 //!   every check line (`PASS`, `FAIL`, `WARN`, `EXCEPTED`), each check it doesn't run (`NOT RUN`) or runs in part
 //!   (`PARTIAL`) and the summary, and exits 4 on a blocking `FAIL`;
@@ -128,6 +129,7 @@ fn go(args: &Args) -> Result<u8, RunError> {
     let here = std::env::current_dir().map_err(|e| RunError::io(".", e))?;
     let root = PathBuf::from(git(&here, &["rev-parse", "--show-toplevel"])?.trim());
     let cache = Cache::open_shared(&root, TOOL)?;
+    let park = park_plan::plan(PARK_RUNTIME, park_filler)?;
     let out = run(
         &RunInputs {
             repo: &root,
@@ -135,6 +137,7 @@ fn go(args: &Args) -> Result<u8, RunError> {
             finish_name: FINISH_NAME,
             rebuild: args.element.map(|e| e.tower),
             checks: !args.write,
+            park: park.as_ref(),
         },
         &cache,
     )?;
@@ -148,7 +151,7 @@ fn go(args: &Args) -> Result<u8, RunError> {
         });
     }
     files.push(seoul_facades::page::show_plan::file(&root, &out)?);
-    files.extend(park_plan::files(&root.join(PAGES_DIR), PARK_RUNTIME, park_filler)?);
+    files.extend(park_plan::files(&root.join(PAGES_DIR), park.as_ref())?);
     let code = if args.write {
         for path in write(&files)? {
             println!("towers: wrote {}", shown(&root, &path));

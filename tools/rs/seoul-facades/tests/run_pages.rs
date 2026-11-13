@@ -121,6 +121,7 @@ fn run_on(cache: &Cache) -> RunOut {
             finish: &finish,
             finish_name: CRATE_FINISH,
             checks: false,
+            park: None,
             rebuild: None,
         },
         cache,
