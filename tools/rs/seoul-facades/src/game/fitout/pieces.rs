@@ -34,7 +34,7 @@
 //! | round bar stool | GL NL | `Furniture.luau` `barStool` | 38 |
 //! | floor seat | NL NS | `Fitout.luau` `bench` at one seat | 8 |
 //! | low table ([`low_table`], built; A7; inlaid) | GL NL NS SL SS | `Hall.luau` `waitingLounge`, `Fitout.luau` `loungeTable` | 36 |
-//! | side table | GL NL SL SS | `Fitout.luau` `roundTable` (SS's: the lounger side table, `Service.luau`, 33) | 12 |
+//! | side table ([`side_table`], built) | GL NL SL SS | `Fitout.luau` `roundTable` (SS's: the lounger side table, `Service.luau`, 33) | 12 (13 with its rim) |
 //! | cafe table (table for four) | GL NS SL | the dining table (SL's count) | 20 |
 //! | long table | GL SL | the dining table, long (GL 30, SL 40) | 30 to 40 |
 //! | standing table | GL NL NS SL | `Fitout.luau` `standingTable` | 3 |
@@ -106,11 +106,13 @@ use crate::study::PieceTag;
 mod armchair;
 mod lounge_chair;
 mod low_table;
+mod side_table;
 mod sofa;
 
 pub use armchair::armchair;
 pub use lounge_chair::{LoungeFinish, LoungeValues};
 pub use low_table::{LowTableFinish, LowTableValues, low_table};
+pub use side_table::{SideTableFinish, SideTableValues, side_table};
 pub use sofa::sofa;
 
 /// The fingerprint domain of the pieces' Kit values.
@@ -205,6 +207,8 @@ pub struct PieceValues {
     pub lounge: LoungeValues,
     /// The low table's values.
     pub low_table: LowTableValues,
+    /// The side table's values.
+    pub side_table: SideTableValues,
 }
 
 /// The lobby bench's values (`Kit.LiftHall`), studs.
@@ -250,6 +254,7 @@ impl PieceValues {
         }
         let (lounge, print) = LoungeValues::read(kit, print)?;
         let (low_table, print) = LowTableValues::read(kit, print)?;
+        let (side_table, print) = SideTableValues::read(kit, print)?;
         let values = Self {
             seat_z: kit.number(&SEAT_Z)?,
             seat_pitch: kit.number(&SEAT_PITCH)?,
@@ -272,6 +277,7 @@ impl PieceValues {
             },
             lounge,
             low_table,
+            side_table,
         };
         Ok((values, print.finish()))
     }
