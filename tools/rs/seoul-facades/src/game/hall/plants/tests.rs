@@ -110,7 +110,11 @@ fn extent(part: &Local, foot: Vec3) -> (f64, f64, f64) {
             let high = ends.iter().map(|e| e.y + side).fold(f64::NEG_INFINITY, f64::max);
             (far, low, high)
         }
-        Shape::Ball => (across(part.centre) + half[0], part.centre.y - half[0], part.centre.y + half[0]),
+        Shape::Ball => (
+            across(part.centre) + half[0],
+            part.centre.y - half[0],
+            part.centre.y + half[0],
+        ),
         _ => {
             let mut corners = Vec::new();
             for a in [-1.0, 1.0] {
@@ -141,7 +145,12 @@ fn every_placement_makes_its_rows_parts() {
     let mut seen = 0;
     for (row, plant) in placements() {
         let made = placement(t, row, plant, tag(), tol).unwrap();
-        assert_eq!(made.len(), t.plant_kind(plant.kind).unwrap().parts, "{} at row {row}", plant.kind);
+        assert_eq!(
+            made.len(),
+            t.plant_kind(plant.kind).unwrap().parts,
+            "{} at row {row}",
+            plant.kind
+        );
         seen += 1;
     }
     assert!(seen > 0);
@@ -158,9 +167,18 @@ fn every_part_stays_inside_its_drawing_and_height() {
         let bound = reach(plant);
         for p in placement(t, row, plant, tag(), tol).unwrap() {
             let (far, low, high) = extent(&p.local, foot);
-            assert!(far <= bound + tol, "{} at row {row}: {far} across, {bound} drawn", plant.kind);
+            assert!(
+                far <= bound + tol,
+                "{} at row {row}: {far} across, {bound} drawn",
+                plant.kind
+            );
             assert!(low >= y - tol, "{} at row {row}: {low} under its foot {y}", plant.kind);
-            assert!(high <= y + plant.h + tol, "{} at row {row}: {high} over {}", plant.kind, y + plant.h);
+            assert!(
+                high <= y + plant.h + tol,
+                "{} at row {row}: {high} over {}",
+                plant.kind,
+                y + plant.h
+            );
         }
     }
 }
@@ -176,7 +194,12 @@ fn only_trunks_and_culms_collide() {
             _ => 1,
         };
         let made = placement(t, row, plant, tag(), tol).unwrap();
-        assert_eq!(made.iter().filter(|p| p.collide).count(), want, "{} at row {row}", plant.kind);
+        assert_eq!(
+            made.iter().filter(|p| p.collide).count(),
+            want,
+            "{} at row {row}",
+            plant.kind
+        );
     }
 }
 
@@ -192,7 +215,10 @@ fn a_clumps_culms_stand_where_the_page_draws_them() {
         let culms: Vec<&Local> = made.iter().filter(|p| p.collide).map(|p| &p.local).collect();
         assert_eq!(culms.len(), feet.len());
         for (culm, [fx, fz]) in culms.iter().zip(feet) {
-            assert!((culm.centre.x - fx).abs() < SAME && (culm.centre.z - fz).abs() < SAME, "row {row}");
+            assert!(
+                (culm.centre.x - fx).abs() < SAME && (culm.centre.z - fz).abs() < SAME,
+                "row {row}"
+            );
         }
     }
     assert_eq!(draws(t, 0), crate::study::rng::Lcg(super::bamboo::SEED));

@@ -18,7 +18,9 @@
 //! - [`frame`]: J's frame to the plan, the facade table's (`game::junction::frame`);
 //! - [`keep`]: the keep-outs, reserved first, every built part asserted clear of the ones it reads;
 //! - [`lights`], [`seats`], [`planting`]: the lights on their host pieces, the Seats on theirs, the planting through
-//!   the crate's constructors.
+//!   the crate's constructors;
+//! - [`detail`]: the fine detail a close look needs beside the rows (joints, bed edging, guard shoes, rod plates,
+//!   nosings), placed after them.
 //!
 //! **What [`hall`] makes:** the built rows of the table as the table has them ([`table_parts`]: the solid through
 //! [`frame::solid`], its class's finish, layer and flags), the Seats on the built benches and cushions, the built
@@ -32,9 +34,10 @@
 //! key's face or place ([`sub_f`]),
 //! `t` the junction's; a facade key is the facade's own element (`junction::element_of_key`). This mapping is the
 //! builder's to confirm (the note proposes the keys, not their ids). An element's rows are its table pieces in the
-//! table's order, then its Seats, then its planting, which the lights' part indices read.
+//! table's order, then its Seats, then its planting, which the lights' part indices read, then its detail.
 
 pub mod classes;
+pub mod detail;
 pub mod frame;
 pub mod keep;
 pub mod keys;
@@ -115,7 +118,13 @@ pub fn sub_f(sub: Option<Sub>) -> Result<u32> {
 /// The element of the key `key` on `tower` (module doc).
 pub fn element_of_key(tower: TowerKey, key: HallKey) -> Result<ElementId> {
     match key {
-        HallKey::Hall { group, sub } => Ok(ElementId::new(tower, ELEMENT_KIND, group_b(group)?, sub_f(sub)?, ELEMENT_T)),
+        HallKey::Hall { group, sub } => Ok(ElementId::new(
+            tower,
+            ELEMENT_KIND,
+            group_b(group)?,
+            sub_f(sub)?,
+            ELEMENT_T,
+        )),
         HallKey::Facade(k) => junction::element_of_key(tower, k),
     }
 }
@@ -137,6 +146,8 @@ pub struct HallInputs<'a> {
     pub coplanar: Coplanar,
     /// `Kit.Detail.SEAT_T`: a Seat's thickness.
     pub seat_t: f64,
+    /// The fine detail's Kit values ([`detail::HallDetailValues::read`]).
+    pub detail: detail::HallDetailValues,
 }
 
 /// Where a part comes from, in an element's order: a table piece, a Seat, a planting placement's part.
@@ -148,6 +159,8 @@ pub enum Source {
     Seat(usize),
     /// The placement's row in [`HallTable::plants`] and the part's place among its parts.
     Plant(usize, usize),
+    /// The detail part's place in [`detail::details`].
+    Detail(usize),
 }
 
 /// One part the package makes, before its set-back.
@@ -217,11 +230,20 @@ pub fn seat_parts(t: &HallTable, place: &Placement, tower: TowerKey, seat_t: f64
 }
 
 /// The built planting kinds' parts, each tagged `tag`.
-pub fn plant_parts(t: &HallTable, place: &Placement, tower: TowerKey, tag: PieceTag, tol: f64) -> Result<Vec<HallPart>> {
+pub fn plant_parts(
+    t: &HallTable,
+    place: &Placement,
+    tower: TowerKey,
+    tag: PieceTag,
+    tol: f64,
+) -> Result<Vec<HallPart>> {
     let mut out: Vec<HallPart> = Vec::new();
     for p in planting::planting(t, tag, tol)? {
         keep::clear(&p.local, Reader::Planting, &t.keep, tol)?;
-        let k = out.iter().filter(|q| matches!(q.source, Source::Plant(r, _) if r == p.row)).count();
+        let k = out
+            .iter()
+            .filter(|q| matches!(q.source, Source::Plant(r, _) if r == p.row))
+            .count();
         out.push(HallPart {
             element: element_of_key(tower, t.plants[p.row].key)?,
             local: p.local,
@@ -274,7 +296,9 @@ pub fn parts_and_lights(
 }
 
 /// The hall of the inputs' tower as game rows, by element: none with the switch off or on a tower with no warm
-/// junction prism; with it on, every part and light (module doc), placed against the fixed rows.
+/// junction prism; with it on, every part and light (module doc), placed against the fixed rows with the beds' edging,
+/// then the rest of its fine detail ([`detail`]) placed against those and the hall's rows, after them in their
+/// elements.
 pub fn hall(inputs: &HallInputs<'_>) -> Result<GameOut> {
     if !inputs.switch.is_on() {
         return Ok(GameOut::default());
@@ -285,8 +309,12 @@ pub fn hall(inputs: &HallInputs<'_>) -> Result<GameOut> {
     let tag = glow.tag();
     let tower = (inputs.element_of)(&tag).tower;
     let t = table::table()?;
-    let (parts, lights) = parts_and_lights(t, inputs.place, tower, tag, inputs.seat_t, inputs.coplanar.tol)?;
+    let (mut parts, lights) = parts_and_lights(t, inputs.place, tower, tag, inputs.seat_t, inputs.coplanar.tol)?;
+    let detail = detail::detail_parts(t, inputs.place, tower, &inputs.detail, inputs.coplanar)?;
+    let (with_rows, after) = detail::split(detail);
+    parts.extend(with_rows);
     let mut out = rows(parts, tag, inputs)?;
+    detail::add(&mut out, after, tag, inputs)?;
     out.lights = lights;
     Ok(out)
 }
