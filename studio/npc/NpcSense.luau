@@ -14,7 +14,7 @@
 --   NpcSense.folderBodies(folders, self) -- where each model with a root in folders stands, self left out
 --   NpcSense.crowdZones(M)               -- the crowd zones' boxes (NpcSense.Zone), at most ZoneRefresh old
 --   NpcSense.crowdAt(M, p) -> string?    -- the first crowd zone holding world point p (NpcManners.inZone), p taken
---                                        -- into the plate once (BuildingFrame.toPlate with M.Frame) for the plate boxes
+--                                        -- into each plate box's frame once (BuildingFrame.toPlate)
 --   NpcSense.probe(feet, dir, cfg, M)    -- the free distance from feet along dir (flat, unit) to the first solid
 --                                        -- within Probe, past bodies; nil when none
 --   NpcSense.clearLine(a, b, cfg, M)     -- whether a body's straight way from feet a to b is clear at Low over them
@@ -23,7 +23,7 @@
 -- The bodies: every model tagged cfg.Tag and every walker in a walkTo, bucketed by Cell once per SenseTick for all
 -- walkers, so each walker reads its own cell and the eight round it. Seated bodies (Humanoid.Sit) and those with
 -- cfg.BusyAttribute set stand still; cfg.CarryAttribute marks a carrier. The crowd zones (Manners.Crowd) are a box
--- function's box (a plate box on the Building where the zone says building, else a world box) or a lift lobby's
+-- function's box (a plate box on the zone's frame, the Building's, a lift floor's landing frame) or a lift lobby's
 -- model's world box (found under Dalbit.Building first, as Lifts.start finds it, else under Workspace), re-read every
 -- ZoneRefresh; a zone not built yet is left out until the next read. The building frame's module is required at the
 -- first crowdAt (FrameLazy), so this module loads offline.
@@ -53,9 +53,10 @@ export type Body = {
 	carry: boolean,
 }
 
--- a crowd zone's box: its corners { X, Y, Z } in plate terms (plan x, y, z) when building, else in world terms
+-- a crowd zone's box: its corners { X, Y, Z } in plate terms (plan x, y, z) on frame (a BuildingFrame.Frame) when it
+-- has one, else in world terms
 export type Corner = { X: number, Y: number, Z: number }
-export type Zone = { name: string, building: boolean, min: Corner, max: Corner }
+export type Zone = { name: string, frame: FrameLazy.Frame?, min: Corner, max: Corner }
 
 local NAMES = table.freeze({
 	CollectionService = "CollectionService",
@@ -264,7 +265,7 @@ function NpcSense.crowdZones(M: Manners): { Zone }
 	for _, z in M.Crowd do
 		local ok, lo, hi = pcall(zoneBox, z)
 		if ok and lo ~= nil and hi ~= nil then
-			table.insert(list, { name = z.name, building = z.box ~= nil and z.building == true, min = lo, max = hi })
+			table.insert(list, { name = z.name, frame = if z.box ~= nil then z.frame else nil, min = lo, max = hi })
 		end
 	end
 	zones.list = list
@@ -272,8 +273,17 @@ function NpcSense.crowdZones(M: Manners): { Zone }
 end
 
 function NpcSense.crowdAt(M: Manners, p: Vector3): string?
-	local x, y, z = FrameLazy.get().toPlate(M.Frame, p)
-	return NpcManners.inZone(NpcSense.crowdZones(M), corner(p), { X = x, Y = y, Z = z })
+	local frames = FrameLazy.get()
+	local plates: { [FrameLazy.Frame]: Corner } = {}
+	return NpcManners.inZone(NpcSense.crowdZones(M), corner(p), function(frame: FrameLazy.Frame): Corner
+		local c = plates[frame]
+		if c == nil then
+			local x, y, z = frames.toPlate(frame, p)
+			c = { X = x, Y = y, Z = z }
+			plates[frame] = c
+		end
+		return c
+	end)
 end
 
 -- the free distance from feet (a body's floor point) along dir (flat, unit) to the first solid within Probe, past

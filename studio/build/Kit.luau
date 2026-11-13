@@ -12475,20 +12475,19 @@ Kit.Npc.Manners = {
 	TrailStep = 0.5,            -- studs a party leader walks between the points of the trail its members follow
 	-- crowd mode (the user: "Obvious walking exception for crowded locations like clubbing (ECLIPSE)"): inside these
 	-- no keep-right, no wide buffer and no formation; avoidance only keeps bodies apart. Each is a name and how its
-	-- box comes from Plan or Kit: box, a function giving the box (min, max): a plate box (building true, as clubPlate)
-	-- or a world box; or lobby, a lift lobby's path as Kit.Lifts.Floors gives it, whose model's world bounding box it
-	-- is, found at run time as Lifts finds it (under Workspace.Dalbit.Building, else under Workspace)
+	-- box comes from Plan or Kit: box, a function giving the plate box (min, max) on frame (a BuildingFrame.Frame: a
+	-- point is tested against it in that frame's plate terms, BuildingFrame.toPlate), as clubPlate on Kit.Building; or
+	-- lobby, a lift lobby's path as Kit.Lifts.Floors gives it, whose model's world bounding box it is, found at run time
+	-- as Lifts finds it (under Workspace.Dalbit.Building, else under Workspace)
 	Crowd = {
 		{
 			name = "Eclipse",
-			building = true,
+			frame = Kit.Building,
 			box = function()
 				return Kit.clubPlate()
 			end,
 		},
 	},
-	-- the building frame a plate box stands on: a point is tested against one in plate terms (BuildingFrame.toPlate)
-	Frame = Kit.Building,
 	-- a walking party (NpcFormation; slots across and behind the leader)
 	Formation = {
 		Cols = 3,               -- at most this many abreast (the user: "3: abreast in open space")
@@ -12542,23 +12541,18 @@ do
 	M.Formation.Release = 2 * C.WaypointSpacing
 	-- the lift halls' waiting strips (Kit.Npc.Waiting.Zones: the door walls' strips out to the waiting row and its
 	-- clearance), on every floor of Kit.Lifts.Floors (G and 181 exist only with the context, in Studio), floor to the
-	-- hall's ceiling; the hall's middle walking line keeps its manners
-	-- (a plate box on the Building's floors, Kit.Lifts.BuildingFloors; a world box on the site's)
+	-- hall's ceiling; the hall's middle walking line keeps its manners. Each is a plate box on its floor's landing
+	-- frame (Kit.Lifts.Floors' frame, a Kit.Frames name), from its finished floor's level on that frame (level): the
+	-- Building's floors on Kit.Building, G on the G hall's frame or the site's by Kit.Arrival, 181 on the site's
 	for key, floor in Kit.Lifts.Floors do
-		local building = Kit.Lifts.BuildingFloors[key] == true
 		for i, r in Kit.Npc.Waiting.Zones do
 			table.insert(M.Crowd, {
 				name = "Lobby" .. key .. "_" .. i,
-				building = building,
+				frame = Kit.Frames[floor.frame],
 				box = function()
-					if building then
-						local lo = { X = math.min(r[1], r[3]), Y = math.min(r[2], r[4]), Z = floor.z }
-						local hi = { X = math.max(r[1], r[3]), Y = math.max(r[2], r[4]), Z = floor.z + Plan.LOBBY_H }
-						return lo, hi
-					end
-					local a = Kit.world(r[1], r[2], floor.z)
-					local b = Kit.world(r[3], r[4], floor.z + Plan.LOBBY_H)
-					return a:Min(b), a:Max(b)
+					local lo = { X = math.min(r[1], r[3]), Y = math.min(r[2], r[4]), Z = floor.level }
+					local hi = { X = math.max(r[1], r[3]), Y = math.max(r[2], r[4]), Z = floor.level + Plan.LOBBY_H }
+					return lo, hi
 				end,
 			})
 		end
@@ -12569,7 +12563,7 @@ do
 	for name, r in { BarHwa = Plan.BAR_COUNTER, BarUmbra = Plan.UMBRA_BAR } do
 		table.insert(M.Crowd, {
 			name = name,
-			building = true,
+			frame = Kit.Building,
 			box = function()
 				local lo = { X = math.min(r[1], r[3]) - reach, Y = math.min(r[2], r[4]) - reach, Z = Plan.Z_LOWER }
 				local hi = { X = math.max(r[1], r[3]) + reach, Y = math.max(r[2], r[4]) + reach, Z = Plan.Z_LOWER_CEIL }
@@ -12647,14 +12641,13 @@ Kit.Npc.WalkBackReach = Kit.ClubLife.WalkBackReach
 Kit.Npc.DriftTimeout = Kit.ClubLife.DriftTimeout
 Kit.Npc.SettleTime = Kit.ClubLife.SettleTime
 Kit.Npc.FaceJitter = Kit.ClubLife.FaceJitter
--- each of Kit.Lifts.Floors' world height, { z = height }: a Building floor's (Kit.Lifts.BuildingFloors) on the building
--- frame (its y0 plus the floor's z), the site's floors' on Kit.world's datum (Kit.Y0 plus z). A world height is
--- matched to a floor against these (HouseRules.floorAt and floorNear), so a site floor's z is never read through the
--- building frame
+-- each of Kit.Lifts.Floors' world height, { z = height }: its landing's height (studio/build/FloorLanding.luau's
+-- height, the landing frame's y0 plus the floor's level on it, from Kit.Lifts.Floors' frame and level: Kit requires no
+-- sibling but Plan and KitPalette). A world height is matched to a floor against these (HouseRules.floorAt and
+-- floorNear), so no floor's level is read through another floor's frame
 Kit.Npc.FloorLevels = {}
 for key, f in Kit.Lifts.Floors do
-	local y0 = if Kit.Lifts.BuildingFloors[key] then Kit.Building.y0 else Kit.Y0
-	Kit.Npc.FloorLevels[key] = { z = y0 + f.z }
+	Kit.Npc.FloorLevels[key] = { z = Kit.Frames[f.frame].y0 + f.level }
 end
 -- a walk that finally gives up Stuck or NoPath (NpcWalk.walkTo, or LifeWalk.go after its tries; WalkFail) warns one
 -- line for the Play run: the bodies counted within Near of the waypoint it headed for (two standing bodies' widths), at
@@ -12864,6 +12857,20 @@ Kit.Streets = {
 -- studs between the lanes across a crossing (StreetRoute.lanes): a standing body's width, so bodies waiting at one curb
 -- stand side by side
 Kit.Streets.LaneStep = Kit.Npc.StandRoom
+-- where the house's leaving guests are released when the street floor's lift hall stands off the site (Kit.ARRIVAL.Gust:
+-- the G elevator hall on Kit.GroundHall): walked out of its core door to this plate point on the hall's frame, at its
+-- finished floor's level, and removed there, counted out (StreetRoute.hallRelease, Streets). The middle of
+-- gust-lobby's landing in front of the core door (its numbers: GUST.Lobby local x LandingX, z 0; local x is plate y
+-- less Kit.GroundHall.plateY, local z plate x less its plateX). The exit through GUST's street portal and on along a
+-- street route follows gust-lobby's fit-out and the street route's Rust rewrite (docs/detail-notes/66/move-plan.md
+-- section 8, the Streets row)
+do
+	local LandingX = { -30, -18 } -- gust-lobby's landing's local x range
+	Kit.Streets.HallRelease = {
+		x = Kit.GroundHall.plateX,
+		y = Kit.GroundHall.plateY + (LandingX[1] + LandingX[2]) / 2,
+	}
+end
 
 -- ======== phase 5g: the Sky Garden's lit ceiling art (brief 16; docs/detail-notes/5g/ink-research.md) ========
 -- The painting's palette: a Korean ink landscape in Jeong Seon's manner, a mosaic of single-colour tiles on the
