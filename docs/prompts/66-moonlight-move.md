@@ -261,6 +261,9 @@ dir1, which works under the main director dir-1 (the user: "The other director i
 - 21.35 **MOONLIGHT turn order** (2026-11-13, after asking why the park isn't in the game yet): the user: "rain mask can
   happen last". The order is turn B, then the hall and park, then the rain mask. The mask is built from the geometry, so
   running it last means it is computed with the hall's glass in place.
+- 21.36 **Spawn back on 151** (the user, 2026-11-13): "Move the player spawn back into Moonlight 151 elevator lobby, just
+  like how it was before moonlight itself was moved to Gust. I don't want the player to spawn at Gust ground lobby."
+  The only spawn is MOONLIGHT's 151 lift lobby; the G arrival hall keeps no spawn. Owner gust-sky.
 - 21.31 **Rain on J's glass** (sky-rain's TestPlace2 measure: GUST's storeys overhang J's facade 70 to 90 studs, so the
   vertical rule leaves J's glass dry against 21.15): "Slant with the wind": wet glass tests a ray slanted with the
   wind's lean, so glass under an overhang facing the weather gets drops; falling rain stays vertical, decided at build
