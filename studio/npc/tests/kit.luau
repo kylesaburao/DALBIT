@@ -110,15 +110,17 @@ end
 
 local N, L, CL = Kit.Npc, Kit.Lifts, Kit.ClubLife
 
--- the posts LifePlaces.luau resolves (its POSTS table) and the pickups (its PICKUPS), by hand
+-- the posts LifePlaces.luau resolves (its POSTS table) and the pickups (its PICKUPS), by hand; the park's staff site
+-- (Kit.Npc.ParkSite) is its post and pickup both, from the park's page (LifeGeo.SITES)
 local LIFE_POSTS = {
 	HostDesk = true, KitchenLine = true, Pass = true, GlassBar = true, UmbraBar = true, ServiceBar = true,
 	HallDj = true, CoatCheck = true, Podium = true, VipStand = true, Station = true, ServiceLift = true, Cart = true,
+	[N.ParkSite] = true,
 }
-local LIFE_PICKUPS = { Pass = true, ServiceLift = true, Cart = true }
--- the roster's size (the user's round 2, brief 14 §5 item 8, brief 22 item 12 and the terrace cart's bartender,
--- brief 23 item 2)
-local ROSTER = 24
+local LIFE_PICKUPS = { Pass = true, ServiceLift = true, Cart = true, [N.ParkSite] = true }
+-- the roster's size (the user's round 2, brief 14 §5 item 8, brief 22 item 12, the terrace cart's bartender, brief 23
+-- item 2, and the park's tea attendant, brief 67)
+local ROSTER = 25
 -- the 6a restaurant animations
 local RESTAURANT_ANIMS = { "Eat", "Drink", "Chat", "Laugh", "Toast", "Grill", "Bow", "Cook", "Pour", "CarryTray", "Tablet" }
 -- Garments' kinds -> the Kit.Npc.Garments colour entries each reads (Garments.luau: cfg.<entry>), by hand; Cloth is
@@ -460,6 +462,33 @@ test("the cart's bartender covers the cart's bar lane from the cart's pickup; it
 	truthy(table.find(string.split(Kit.Food.Menu.BarPlaces, ","), Kit.Cart.Place) ~= nil,
 		"the cart's place has no bar (Kit.Food.Menu.BarPlaces)")
 	eq(N.Errands.CartDrinks.on, false, "CartDrinks is on")
+end)
+
+-- catches the attendant missing its lane (the pavilion's orders falling back to the kitchen) or the CHECK and tidying
+-- at the pavilion going to nobody
+test("the park's tea attendant covers the jeongja's bar lane and the jeongja from the park's site; its jobs are a bartender's", function()
+	local B, G, n = Kit.Food.Kitchen.Bar, Kit.SkyGarden, 0
+	for _, e in N.Staff do
+		if e.post == N.ParkSite then
+			n += 1
+			eq(e.role, B.Role, e.name .. ": role")
+			eq(e.pickup, N.ParkSite, e.name .. ": pickup")
+			truthy(e.zones and #e.zones == 2 and e.zones[1] == B.Prefix .. G.Place and e.zones[2] == G.Place,
+				e.name .. ": zones are not { " .. B.Prefix .. G.Place .. ", " .. G.Place .. " }")
+			eq(N.Staff[#N.Staff], e, e.name .. " is the roster's last entry")
+			for _, other in N.Staff do
+				if other.post == "Cart" then
+					eq(e.look, other.look, e.name .. ": the cart bartender's look")
+				end
+			end
+		end
+	end
+	eq(n, 1, "staff posted at the park's site")
+	eq(L.Floors[N.ParkSite], nil, "the park's site key is a lift floor's")
+	truthy(B.Places[G.Place] and B.All[G.Place], "the jeongja's bar does not make everything on its menu")
+	for _, kind in { "Plate", "Carry", "Bill", "CollectEmpties", "WipeSpill", "ClearOpenTable" } do
+		truthy(N.JobRoles[kind][B.Role], B.Role .. " may not take " .. kind)
+	end
 end)
 
 test("the lower bars' bartenders (two glass, one UMBRA, two ECLIPSE) cover their bar's lane from its pickup", function()
