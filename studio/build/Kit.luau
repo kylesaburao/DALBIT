@@ -18081,5 +18081,61 @@ do
 	ST.BackW = { R.CladIn, Plan.PLATE }
 	ST.BackN = { R.CladIn, Plan.INT_X }
 end
+-- near-view detail
+-- The build's additions for a close look (design section 15, brief 66 21.30; the user: "the plan/design is the high
+-- level, the actual roblox build should have high detail"): joints, lines and fixings on the cladding, the steps and
+-- the corridor ends. Build/Room (kjoint, capjoint, bandplate), Build/RoomSteps (anose, tnose, tjoint, cheekjoint,
+-- padcleat, padline) and Facade.portalEnd's gate (postcap, guardclamp, threshold) read these.
+do
+	local R, D = Kit.Room, Kit.Detail
+	-- the depth every joint strip, line and fixing stands proud of its host; gust-hall stops its floor courses' ends
+	-- this short of the kerb's face
+	R.Proud = D.COPLANAR_SET
+	-- the fixings' finish: GUST's titanium, J's roof posts' shoes and caps (the user, 21.30)
+	R.Finish.Fixing = Kit.SeoulTowers.Finish.TowerAccentMetalGust
+	R.Detail = {
+		HallPave = 0.1, -- gust-hall's paving top over J's slab (Steps.Base), as its designer confirmed: a kjoint's foot
+		NoseBack = 0.2, -- a nosing line's front back from its edge; the line is JointW wide
+		PlateIn = 0.8, -- a band plate's centre in from the band's top and bottom edges; the plate is CladIn square
+		CleatT = 0.1, -- a pad cleat along the tier, against the pad's end
+		CleatH = 0.3, -- its height over the tread, under the pad's top
+		CleatIn = 0.2, -- its ends in from the pad's front and back
+		Boards = 3, -- the boards a pad reads as: a line SEAM_W wide between each two
+		ClampL = 0.3, -- a guard clamp along the guard from its post's face
+		ClampH = 0.3, -- its height, on the pane's foot and under the rail
+		PostCapH = 0.1, -- a gate post's cap plate
+		ThresholdW = 0.2, -- the threshold strip out from the plate edge, on the deck piece's boards
+	}
+	local M, P = R.Names.Model, R.Names.Part
+	-- the elements: the design's room.detail.base.S, .E, .N; room.detail.cap.S, .N, .W, .E; room.detail.band.S, .N,
+	-- .W, .E; room.steps.detail.W, .N, .NW
+	M.DetailBaseS = "RoomDetailBaseS"
+	M.DetailBaseE = "RoomDetailBaseE"
+	M.DetailBaseN = "RoomDetailBaseN"
+	M.DetailCapS = "RoomDetailCapS"
+	M.DetailCapN = "RoomDetailCapN"
+	M.DetailCapW = "RoomDetailCapW"
+	M.DetailCapE = "RoomDetailCapE"
+	M.DetailBandS = "RoomDetailBandS"
+	M.DetailBandN = "RoomDetailBandN"
+	M.DetailBandW = "RoomDetailBandW"
+	M.DetailBandE = "RoomDetailBandE"
+	M.StepsDetailW = "RoomStepsDetailW"
+	M.StepsDetailN = "RoomStepsDetailN"
+	M.StepsDetailNW = "RoomStepsDetailNW"
+	P.KerbJoint = "KerbJoint"
+	P.CapJoint = "CapJoint"
+	P.BandPlate = "BandPlate"
+	P.AisleNose = "AisleNosing"
+	P.TierNose = "TierNosing"
+	P.TreadJoint = "TreadJoint"
+	P.CheekJoint = "CheekJoint"
+	P.PadCleat = "PadCleat"
+	P.PadLine = "PadLine"
+	local E = R.EndParts
+	E.PostCap = "GatePostCap"
+	E.Clamp = "GuardClamp"
+	E.Threshold = "DeckThreshold"
+end
 
 return Kit

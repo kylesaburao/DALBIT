@@ -1,9 +1,12 @@
--- Offline joints test of the room of GUST's sitting steps (Build/RoomSteps, brief 66 answer 21.23; design sections 4
--- and 13): RoomSteps.steps()' boxes, read as the joints gate reads parts (each finish role's material and colour its
--- family key), audited by Kit.Joint.audit and Kit.Joint.coplanar, the gate's own geometry: 0 offenders and 0 coplanar
--- overlaps. Also: the pieces per class against the design's counts (tier 70, corner 5, back 2, cheek 10, astep 120,
--- sjoint 135, pad 192: Room/Steps 534), no two pieces sharing volume (Room.overlaps), and every pad a Seat facing out
--- of its own face. No Roblox runtime: Plan.luau, Kit.luau, Build/Facade.luau, Snapshot.luau, Build/Room.luau and
+-- Offline joints test of the room of GUST's sitting steps (Build/RoomSteps, brief 66 answer 21.23; design sections 4,
+-- 13 and 15): RoomSteps.steps()' boxes and runs (planned by Kit.Joint.plan as Kit.run builds them), read as the joints
+-- gate reads parts (each finish role's material and colour its family key), audited by Kit.Joint.audit and
+-- Kit.Joint.coplanar, the gate's own geometry, in the gate's scope (Kit.Joint.member: the structure; the pads and their
+-- decor cleats and lines close joints as solids): 0 offenders and 0 coplanar overlaps. Also: the parts per class against
+-- the design's counts (tier 70, corner 5, back 2, cheek 10, astep 120, sjoint 135, pad 192; the near-view detail's
+-- anose 120, tnose 80, tjoint 135 of which 68 start behind a pad, cheekjoint 8, padcleat 384, padline 384: Room/Steps
+-- 1,645), no two parts sharing volume (Room.overlaps), every pad a Seat facing out of its own face, and only the pads'
+-- cleats and lines decor and not structure. No Roblox runtime: Plan.luau, Kit.luau, Build/Facade.luau, Snapshot.luau, Build/Room.luau and
 -- Build/RoomSteps.luau are passed in as source text and loaded in a shim environment (as hall_joints_test.luau).
 -- Run from the repo root:
 --   python3 studio/gates/luau_bundle.py studio/gates/tests/room_steps_joints_test.luau studio/build/Plan.luau kit \
@@ -73,7 +76,7 @@ local Snapshot = load(snapshotSrc, "Snapshot", {})
 local Room = load(roomSrc, "Room", { ["../Kit"] = Kit, ["./Facade"] = Facade, ["../Snapshot"] = Snapshot })
 local RoomSteps = load(stepsSrc, "RoomSteps", { ["../Kit"] = Kit, ["./Room"] = Room })
 local J, R = Kit.Joint, Kit.Room
-local PART, MODEL = R.Names.Part, R.Names.Model
+local PART, MODEL, ST = R.Names.Part, R.Names.Model, R.Steps
 
 -- checks ----------------------------------------------------------------------------------------
 local failures, checks = {}, 0
@@ -91,19 +94,43 @@ local function key(finish)
 	return string.format("%s|%.4f|%.4f|%.4f", tostring(finish[1]), c.R, c.G, c.B)
 end
 
-local function boxRecord(s, i)
+-- a spec's gate records: its box, or its run's pieces as Kit.run builds them
+local function records(list, s, i)
+	local k = key(R.Finish[s.role])
 	local b = s.box
-	return {
-		path = s.element .. "." .. s.name .. i,
-		shape = "Block",
-		pos = { (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2 },
-		axes = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } },
-		size = { b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0 },
-		key = key(R.Finish[s.role]),
-	}
+	if b ~= nil then
+		table.insert(list, {
+			path = s.element .. "." .. s.name .. i,
+			shape = "Block",
+			pos = { (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2 },
+			axes = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } },
+			size = { b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0 },
+			key = k,
+			structural = s.structural,
+		})
+		return
+	end
+	for n, p in J.plan(s.run.points, s.run.section, s.run.opts) do
+		table.insert(list, {
+			path = s.element .. "." .. s.name .. i .. "." .. p.role .. n,
+			shape = p.shape,
+			pos = p.centre,
+			axes = { p.x, p.y, p.z },
+			size = p.size,
+			key = k,
+			structural = s.structural,
+		})
+	end
 end
 
 local specs = RoomSteps.steps()
+-- every part's plan box, with its spec's place and name
+local parts = {}
+for i, s in specs do
+	for _, b in Room.bounds(s) do
+		table.insert(parts, { box = b, where = s.element .. "." .. s.name .. i })
+	end
+end
 
 -- 1. the pieces per class, against the design's counts ---------------------------------------
 do
@@ -115,16 +142,36 @@ do
 		[PART.AisleStep] = 120,
 		[PART.StepJoint] = 135,
 		[PART.Pad] = 192,
+		[PART.AisleNose] = 120,
+		[PART.TierNose] = 80,
+		[PART.TreadJoint] = 135,
+		[PART.CheekJoint] = 8,
+		[PART.PadCleat] = 384,
+		[PART.PadLine] = 384,
 	}
 	local got, total = {}, 0
 	for _, s in specs do
-		got[s.name] = (got[s.name] or 0) + 1
+		got[s.name] = (got[s.name] or 0) + #Room.bounds(s)
 	end
 	for name, n in want do
 		total += n
-		check(got[name] == n, string.format("%s: %d pieces (want %d)", name, got[name] or 0, n))
+		check(got[name] == n, string.format("%s: %d parts (want %d)", name, got[name] or 0, n))
 	end
-	check(#specs == total, string.format("Room/Steps: %d pieces (want %d)", #specs, total))
+	check(#parts == total, string.format("Room/Steps: %d parts (want %d)", #parts, total))
+	-- the tread joints that start behind a pad: shorter than the plain ones
+	local short, long = 0, 0
+	for _, s in specs do
+		if s.name == PART.TreadJoint then
+			local b = s.box
+			local len = math.max(b.x1 - b.x0, b.y1 - b.y0)
+			if len < ST.Tread / 2 then
+				short += 1
+			else
+				long += 1
+			end
+		end
+	end
+	check(short == 68, string.format("tread joints: %d behind a pad (want 68), %d from the edge line", short, long))
 	local elements = {}
 	for _, e in Room.elements(specs) do
 		elements[e.name] = #e.pieces
@@ -158,22 +205,30 @@ do
 		end
 	end
 	check(seats == 192 and wrong == 0, string.format("pads: %d Seats, %d not a pad facing its face", seats, wrong))
+	local decor, off = 0, 0
+	for _, s in specs do
+		local isDecor = s.name == PART.PadCleat or s.name == PART.PadLine
+		if s.decor == true then
+			decor += 1
+		end
+		if (s.decor == true) ~= isDecor or (isDecor and s.structural) then
+			off += 1
+		end
+	end
+	check(decor == 768 and off == 0, string.format("decor: %d cleats and lines, %d others wrong", decor, off))
 end
 
 -- 3. no two pieces share volume -----------------------------------------------------------------------------------
 do
 	local pairsOf = {}
-	for i = 1, #specs do
-		for j = i + 1, #specs do
-			if Room.overlaps(specs[i].box, specs[j].box) then
-				table.insert(
-					pairsOf,
-					specs[i].element .. "." .. specs[i].name .. " / " .. specs[j].element .. "." .. specs[j].name
-				)
+	for i = 1, #parts do
+		for j = i + 1, #parts do
+			if Room.overlaps(parts[i].box, parts[j].box) then
+				table.insert(pairsOf, parts[i].where .. " / " .. parts[j].where)
 			end
 		end
 	end
-	check(#pairsOf == 0, string.format("%d pieces, %d overlapping pairs", #specs, #pairsOf))
+	check(#pairsOf == 0, string.format("%d parts, %d overlapping pairs", #parts, #pairsOf))
 	for k, p in pairsOf do
 		if k > 10 then
 			break
@@ -186,9 +241,14 @@ end
 do
 	local list = {}
 	for i, s in specs do
-		table.insert(list, boxRecord(s, i))
+		records(list, s, i)
 	end
-	local res = J.audit(list, { up = J.UP })
+	local res = J.audit(list, {
+		up = J.UP,
+		skip = function(r)
+			return not J.member(r)
+		end,
+	})
 	check(
 		#res.offenders == 0,
 		string.format(
