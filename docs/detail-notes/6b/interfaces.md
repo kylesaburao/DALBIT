@@ -356,7 +356,8 @@ ScanSeconds, ClientFolder, Attr (every attribute name below), SeatRef, SlabT, Si
   read(entry) -> attrs (with Seat when it has one); entries(folder); seat(entry, seat); find(key, id) -> entry?;
   table(parent, key, centre?) -> the table folder with Centre (Vector3) and Floor (parent the root, or the table folder
   itself); with centre nil both are cleared and the table is judged per entry (below); floorOf(position) -> the Kit.Lifts floor nearest by height; pivot(x, y, z, yaw) -> CFrame;
-  planOf(pivot) -> x, y, z, yaw; nearestFloor(floors, y0, height) (pure).
+  planOf(pivot, frame?) -> x, y, z, yaw; nearestFloor(floors, datum, height) with datum(key) a floor's datum
+  (TableItems.datumOf builds it) (pure).
 - TableDetail (ReplicatedStorage.DalbitFood.TableDetail; pure at require):
   define(recipe, { full = fn(parent, attrs, entry) -> Model, simple = fn(parent, attrs, entry) -> Model? (nil or
   returning nil: nothing far off), update = fn(model, attrs, changedName) -> boolean (true: shown on the full model;
