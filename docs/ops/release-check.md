@@ -398,7 +398,7 @@ Test > Clients and Servers with 2 players and the holder reads the server and cl
   task.wait(require(game.ServerStorage.DalbitBuild:Clone().Kit).Detail.SWING_TIME + 1)
   return "held"
   ```
-  Pass: the NoPath targets are DECISIONS 5c3-26's accepted set (the lift leaves stand shut and collide while a car is away).
+  Pass: 0 `FAIL` beyond the baseline recorded in `docs/ops/gates.md` "Walkability gate in Play mode", and both negative controls behave (open `ok`, narrowed `FAIL`).
 
 The checks (each: the call, then the server's attributes `ReplicatedStorage.DalbitLifts.Cars.<car>` Floor, DoorState,
 Calls and the characters' root Y read back):
