@@ -8,12 +8,14 @@
 -- (Client.Methods), which send (WorkNames.Request.Mix, taps, method) and start the taps afresh; they are dimmed and take
 -- no tap before the first tap. Any taps and any method make a drink (no failing): the server works out how it looks.
 -- CLOSE shuts it at once and sends (Close, Panel.Mix); it stays shut until the State's mix has gone, and the taps
--- start afresh with each new mix.
+-- start afresh with each new mix. While it shows it holds the free mouse (HudModal.shared, under
+-- WorkClientNames.Gui.Bar), so first person can click it.
 -- Sizes are px at ReferenceHeight under a UIScale of the HUD scale. Nothing waits on the shift server.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.BarHud. Mirror of
 -- studio/player/client/BarHud.client.luau in the project folder.
 local WorkNames = require("../DalbitWork/WorkNames")
 local Scope = require("../DalbitShared/Scope")
+local HudModal = require("./HudModal")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local WorkClientNames = require("./WorkClientNames")
@@ -26,6 +28,10 @@ local scope = Scope.new()
 local ui = WorkUi.new(T, scope)
 local look = ui.look
 local gui = ui.gui(WorkClientNames.Gui.Bar)
+local modal = HudModal.shared()
+scope:add(function()
+	modal.hold(WorkClientNames.Gui.Bar, false)
+end)
 local STATE, ROLE = HudNames.State, HudText.Role
 local chipH: number = T.ChipHeight
 local backBar, methods = rules.list(T.BackBar), rules.list(T.Methods)
@@ -129,6 +135,7 @@ render = function()
 	end
 	local cell = cellW
 	panel.frame.Visible = mix ~= nil and not dismissed and cell ~= nil
+	modal.hold(WorkClientNames.Gui.Bar, panel.frame.Visible)
 	if not panel.frame.Visible or mix == nil or cell == nil then
 		return
 	end
@@ -162,6 +169,7 @@ task.spawn(function()
 	scope:add(close.Activated:Connect(function()
 		dismissed = true
 		panel.frame.Visible = false
+		modal.hold(WorkClientNames.Gui.Bar, false)
 		state.send(WorkNames.Request.Close, WorkNames.Panel.Mix)
 	end))
 	render()

@@ -13,7 +13,8 @@
 -- the venue it is bound to (MixBound; a change of venue drops the last venue's and is an Answer) and the player's Mine and
 -- PanelMine attributes; any change is the flow's Answer and draws again. On a phone, while it is the open edge panel, it covers the rail
 -- (Kit.Display.EdgeCoverAttribute names the DJ LINE disc, so the other discs hide and Sprint hides the jump button and RUN;
--- MixLineDisc.phoneHides, item 165.4). While it shows it publishes its box (EdgeBox, under its disc's name). The flow's sends
+-- MixLineDisc.phoneHides, item 165.4). While it shows it publishes its box (EdgeBox, under its disc's name) and holds
+-- the free mouse (HudModal.shared, under Kit.DjLine.EdgeName), so first person can click it. The flow's sends
 -- go to MixNames.Remote.Request (the server checks them); UNLOCK's CONFIRM and DJ PASS go through the profile server as the
 -- WORK chip's do (WorkState.profile: UnlockRole, BuyRobux of the Dj pass). A waiting press pulses its button
 -- (MixLinePress). The gamepad's focus goes to the state's default control (MixLinePanel.focus) when the flow says. It
@@ -47,6 +48,7 @@ local EdgeBox = require("./EdgeBox")
 local EdgeDisc = require("./EdgeDisc")
 local EdgeSlot = require("./EdgeSlot")
 local HudIcons = require("./HudIcons")
+local HudModal = require("./HudModal")
 local HudNames = require("./HudNames")
 local LineWhenChild = require("./LineWhenChild")
 local MixBound = require("./MixBound")
@@ -273,6 +275,7 @@ local function draw(model: MixLinePanel.Model, now: number)
 	local open = flow.phase == Phase.Open or flow.phase == Phase.Asking
 	local r = rail(phone)
 	view.frame.Visible = open and r.slot ~= nil
+	HudModal.shared().hold(NAME, view.frame.Visible)
 	if not view.frame.Visible then
 		return
 	end
@@ -409,6 +412,7 @@ panel = EdgeSlot.panel(player, D.EdgeOpenAttribute, D.EdgePresence, NAME, functi
 end)
 scope:add(function()
 	ContextActionService:UnbindAction(BACK_ACTION)
+	HudModal.shared().hold(NAME, false)
 	if player:GetAttribute(D.EdgeCoverAttribute) == NAME then
 		player:SetAttribute(D.EdgeCoverAttribute, nil)
 	end
