@@ -282,6 +282,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         glazing: GLAZING,
                         plate: plate.as_ref(),
                         park_runtime: park_runtime.as_ref(),
+                        park_plan: inputs.park,
                     },
                 )?;
                 let study = StudyTower::of_tower_key(key);

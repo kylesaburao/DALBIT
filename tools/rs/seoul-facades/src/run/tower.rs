@@ -42,6 +42,7 @@ use crate::keep::Junction;
 use crate::lower::{Coplanar, Lowered, MapReport, PartRow, Placement, lower_switched};
 use crate::names::{ElementId, ElementPart, Mat, StudyTower};
 use crate::page::hooks::Hook;
+use crate::page::park_plan::ParkPlan;
 use crate::run::error::{Result, RunError};
 use crate::run::floors::merge_ground;
 use crate::run::lifts::{LiftFact, LiftHeights, StopNames, check_banks};
@@ -142,6 +143,8 @@ pub struct Stage2<'a> {
     pub plate: Option<&'a Junction>,
     /// The park's runtime hooks' values (`run::park_runtime`); `None` with their switch off.
     pub park_runtime: Option<&'a ParkRuntime>,
+    /// The SKY GATE park's plan (`RunInputs::park`), for the fit-out; `None` with its switch off.
+    pub park_plan: Option<&'a ParkPlan>,
 }
 
 /// The junction seat's and the hall's check data: the passage floor's samples, the named rows of `out` (the ground
@@ -396,6 +399,7 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
             walks: &ground.walks,
             pieces: inputs.pieces,
             values: None,
+            park: inputs.park_plan,
         },
         inputs.package_values,
     )?);

@@ -13,7 +13,8 @@
 //!   lobby element, which the pages write after every fit-out element (ids order as text, and a parent Model must be
 //!   an earlier row), so no fit-out Model sits inside it.
 //! - **Inputs** ([`FitoutInputs`]): the tower, its placement, the ground level's stop volumes and walks as keep-outs
-//!   (reserved first, `docs/ops/rules.md` "Construction architecture"), and the shared pieces' house values.
+//!   (reserved first, `docs/ops/rules.md` "Construction architecture"), the shared pieces' house values, and the
+//!   SKY GATE park's plan when the run has it (`RunInputs::park`); a package that doesn't need the plan ignores it.
 //! - **Hall walks:** the street lobby's primary walk runs from the street entrance through its lobby package's
 //!   [`Package::hall_via`] waypoints to the lift hall's mouth (`game::ground`'s hall, [`hall_via`]); with none it is
 //!   the straight line. Each waypoint is a point of the tower's study frame (x, z), placed as the hall's own points
@@ -43,6 +44,7 @@ use crate::game::elements::{ElementError, Floor, Kind, Slot};
 use crate::game::ground::{StopVolume, Walk};
 use crate::lower::Placement;
 use crate::names::{ElementId, ElementKind, ElementPart};
+use crate::page::park_plan::ParkPlan;
 use crate::study::Tower;
 use pieces::PieceValues;
 
@@ -139,6 +141,9 @@ pub struct FitoutInputs<'a> {
     pub pieces: &'a PieceValues,
     /// The package's own values ([`Package::values`]), when it reads any: [`fitout`] sets it per package.
     pub values: Option<&'a PackageValues>,
+    /// The SKY GATE park's plan, the run's (`RunInputs::park`, which `page::park_plan::plan` gives only with its switch
+    /// `PARK_RUNTIME` on): skygate-sky's tea kiosk builds only with it.
+    pub park: Option<&'a ParkPlan>,
 }
 
 /// A package's own Kit values, one variant per package that reads any.
