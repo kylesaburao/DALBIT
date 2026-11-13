@@ -17,24 +17,47 @@ button{font-family:inherit;font-weight:500;text-transform:uppercase;cursor:defau
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>
 </helmet>
-<div style="width: 4456px; height: 7960px; box-sizing: border-box; padding: 40px; overflow: hidden; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 40px;">
-<div style="display: flex; flex-direction: column; gap: 8px; height: 120px;">
+<div style="width: 4456px; min-height: 7840px; box-sizing: border-box; padding: 40px; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 40px;">
+<div style="display: flex; flex-direction: column; gap: 8px;">
 <div style="font-size: 24px; line-height: 32px;">THE 16 STATES ON SCREEN</div>
-<div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; max-width: 4300px; line-height: 18px;">Each state at desktop 1280 x 720 (keyboard and mouse: the E key cap) and phone 844 x 390 (touch; safe insets: the topbar's 44 on top, 47 px sides, 21 px bottom), then a tablet (1024 x 768, touch) and a small phone (667 x 375, touch). Every box is computed by this board's script from Kit.Display (Unit, RowGap, SectionGap, ButtonHeight, ButtonCompactHeight, ChipPaddingX, KeyCapSize, PanelPadding, StackWidth, PaneWidth, ScreenMargin), HudFontMetrics' measured widths, and the screen geometry of the Emergency board (docs/detail-notes/61/dj-ui/EmergencyAction.dc.html: the hotbar, the rail, Roblox's jump button and thumbstick from Kit.Player and Kit.Display). Dashed: Roblox's topbar, chat, thumbstick area and jump button, and hidden controls. The world prompt is drawn as designed, at max(PanelMinScale, s) (question Q1 on the Main board); each phone note gives what HousePrompts renders today. It is a BillboardGui on the car's RideAt, so its place on screen follows the camera: the places drawn here are illustrative, and its clearances from the thumbstick area and the card are the sketch's, not guaranteed. On touch, a touch that starts on the prompt presses it, since the thumbstick ignores touches a GUI takes. The phone pick card's place is a proposal (Q5). The car is the enclosed car of items 59 to 62: its door is up while Docked, Boarding or Landed and shut while Holding, Flying or Returning. The scene behind is only a sketch of the camera's view: in flight the horizon banks with the car (item 54) and the HUD never does.</div>
+<div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; max-width: 4300px; line-height: 18px;">Each state at desktop 1280 x 720 (keyboard and mouse: the E key cap) and phone 844 x 390 (touch; safe insets: the topbar's 44 on top, 47 px sides, 21 px bottom), then a tablet (1024 x 768, touch) and a small phone (667 x 375, touch). The seated rider's panel stands in the lift HUD's slot (Workspace.README section 22, HUD; LiftHudLayout.place): ScreenMargin in from the safe area's left, centred in the usable height under the topbar's inset; under Kit.Lifts.Hud.SmallBelow (420 px of usable height: a phone) its bottom Kit.Lifts.Hud.SmallBottom (0.35) of the usable height up, or ScreenMargin under the inset where the screen is too short for both. It lays out at max(PanelMinScale, s), so its text is 12 px or more and its Button 44 px on every screen. The world prompt is drawn at max(PanelMinScale, s) too (item 64); it is a BillboardGui on the car's RideAt, so its place on screen follows the camera, and the places drawn are illustrative. Furniture, dashed or ringed: Roblox's topbar, chat, the safe insets, the right-edge discs, the hotbar, the jump button, RUN, and the thumbstick's resting ring (its top 93 px up, as Kit.Lifts.Hud.SmallBottom measures it). The thumbstick area (Kit.Display's lower 2/3 of the left 0.4) is drawn dashed and marked inert while seated: the panel shows only to a seated rider, whose thumbstick moves nothing, as in the lift HUD (dir1, 2026-11-13). The car is the enclosed car of items 59 to 62: its door is up while Docked, Boarding or Landed and shut while Holding, Flying or Returning. The scene behind is only a sketch of the camera's view: in flight the horizon banks with the car (item 54) and the HUD never does.</div>
 </div>
-<div style="display: grid; grid-template-columns: repeat(2, 2148px); column-gap: 80px; row-gap: 40px;">
-<sc-for list="{{cells}}" as="c" hint-placeholder-count="16">
+<div style="display: grid; grid-template-columns: repeat(2, 2148px); column-gap: 80px; row-gap: 48px;">
+<sc-for list="{{cells}}" as="c" hint-placeholder-count="18">
 <div style="display: flex; flex-direction: column; gap: 8px; width: 2148px;">
-<div style="display: flex; align-items: baseline; gap: 16px; height: 24px;"><span style="font-size: 14px; line-height: 20px; white-space: nowrap;">{{c.title}}</span><span style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{c.desc}}</span></div>
+<div style="font-size: 14px; line-height: 20px; white-space: nowrap;">{{c.title}}</div>
+<div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; line-height: 16px;">{{c.desc}}</div>
 <div style="display: flex; gap: 24px; align-items: flex-start;">
 <sc-for list="{{c.frames}}" as="f" hint-placeholder-count="2">
 <div style="display: flex; flex-direction: column; gap: 8px; width: {{f.w}}px;">
-<div aria-label="{{f.label}}" style="position: relative; width: {{f.w}}px; height: {{f.h}}px; flex: none; overflow: hidden; border-radius: 4px; outline: 1px solid rgba(222,228,236,.12);">
+<div data-frame="{{f.label}}" aria-label="{{f.label}}" style="position: relative; width: {{f.w}}px; height: {{f.h}}px; flex: none; overflow: hidden; border-radius: 4px; outline: 1px solid rgba(222,228,236,.12);">
 <sc-for list="{{f.els}}" as="e" hint-placeholder-count="20">
 <sc-if value="{{e.isBox}}" hint-placeholder-val="{{true}}"><div aria-hidden="true" style="{{e.style}}">{{e.text}}</div></sc-if>
-<sc-if value="{{e.isPrompt}}" hint-placeholder-val="{{false}}"><div role="group" aria-label="Prompt" style="{{e.style}}"><span style="{{e.capStyle}}">{{e.cap}}</span><span style="display: inline-flex; flex-direction: column; gap: 4px;"><span style="font-size: 14px; line-height: 14px; white-space: nowrap; color: #DEE4EC;">{{e.action}}</span><span style="font-size: 12px; line-height: 12px; white-space: nowrap; color: rgba(222,228,236,.55);">{{e.sub}}</span></span></div></sc-if>
-<sc-if value="{{e.isPill}}" hint-placeholder-val="{{false}}"><div role="group" aria-label="Sky car pill" style="{{e.style}}"><sc-for list="{{e.parts}}" as="p" hint-placeholder-count="8"><sc-if value="{{p.isBtn}}" hint-placeholder-val="{{false}}"><button type="button" style="{{p.style}}">{{p.text}}<sc-if value="{{p.pending}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="{{p.pendStyle}}"></span></sc-if></button></sc-if><sc-if value="{{p.isSpan}}" hint-placeholder-val="{{true}}"><span style="{{p.style}}">{{p.text}}</span></sc-if></sc-for></div></sc-if>
-<sc-if value="{{e.isCard}}" hint-placeholder-val="{{false}}"><section aria-label="Pick card" style="{{e.style}}"><div style="height: 44px; display: flex; align-items: center;"><span style="font-size: 18px; line-height: 24px; white-space: nowrap;">SKY CAR</span></div><div style="display: flex; flex-direction: column; gap: 8px;"><sc-for list="{{e.rows}}" as="r" hint-placeholder-count="2"><button type="button" style="{{r.style}}">{{r.text}}<sc-if value="{{r.pending}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="{{r.pendStyle}}"></span></sc-if></button></sc-for></div></section></sc-if>
+<sc-if value="{{e.isFurn}}" hint-placeholder-val="{{false}}"><div aria-hidden="true" data-furniture="{{e.furn}}" style="{{e.style}}">{{e.text}}</div></sc-if>
+<sc-if value="{{e.isPrompt}}" hint-placeholder-val="{{false}}"><div data-hud="prompt" data-pad="16" role="group" aria-label="Prompt" style="{{e.style}}"><span style="{{e.capStyle}}">{{e.cap}}</span><span style="display: inline-flex; flex-direction: column; gap: 4px;"><span style="font-size: 14px; line-height: 14px; white-space: nowrap; color: #DEE4EC;">{{e.action}}</span><span style="font-size: 12px; line-height: 12px; white-space: nowrap; color: rgba(222,228,236,.55);">{{e.sub}}</span></span></div></sc-if>
+<sc-if value="{{e.isPanel}}" hint-placeholder-val="{{false}}">
+<section data-hud="sky car panel" data-seated="" data-pad="20" aria-label="Sky car" style="{{e.panel.style}}">
+<sc-if value="{{e.panel.isRide}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+<div style="{{e.panel.titleStyle}}">{{e.panel.title}}</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 20px;">
+<span style="display: grid; flex: 1 0 auto;"><span style="{{e.panel.labelStyle}}">{{e.panel.label}}</span><sc-for list="{{e.panel.labelGhosts}}" as="g" hint-placeholder-count="6"><span aria-hidden="true" style="grid-area: 1 / 1; visibility: hidden; white-space: nowrap; font-size: 12px; line-height: 16px;">{{g}}</span></sc-for></span>
+<span style="display: grid; flex: none; justify-items: end; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; color: #DEE4EC;"><span style="grid-area: 1 / 1; white-space: nowrap;">{{e.panel.clock}}</span><span aria-hidden="true" style="grid-area: 1 / 1; visibility: hidden; white-space: nowrap;">0:00</span></span>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{e.panel.isPick}}" hint-placeholder-val="{{false}}"><div style="font-size: 18px; line-height: 24px; white-space: nowrap; color: #DEE4EC;">SKY CAR</div></sc-if>
+<div style="height: 1px; flex: none; background: rgba(222,228,236,.18);"></div>
+<div style="display: flex; flex-direction: column; gap: 8px;">
+<sc-for list="{{e.panel.rows}}" as="r" hint-placeholder-count="1">
+<div style="display: grid;">
+<sc-if value="{{r.isBtn}}" hint-placeholder-val="{{true}}"><button type="button" data-target="" data-pad="12" style="{{r.style}}"><span style="{{r.wordsStyle}}">{{r.text}}</span><sc-if value="{{r.key}}" hint-placeholder-val="{{true}}"><span data-box="" style="{{r.keyStyle}}">{{r.key}}</span></sc-if><sc-if value="{{r.pending}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="{{r.pendStyle}}"></span></sc-if></button></sc-if>
+<sc-for list="{{r.ghosts}}" as="g" hint-placeholder-count="3"><div aria-hidden="true" style="{{r.ghostStyle}}"><span style="white-space: nowrap;">{{g}}</span><sc-if value="{{r.key}}" hint-placeholder-val="{{true}}"><span style="width: 28px; height: 28px; flex: none;"></span></sc-if></div></sc-for>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-if>
 </sc-for>
 </div>
 <div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; line-height: 16px; width: {{f.w}}px;">{{f.note}}</div>
@@ -46,50 +69,99 @@ button{font-family:inherit;font-weight:500;text-transform:uppercase;cursor:defau
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":4456,"height":7960}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":4456,"height":7840}}'>
 class Component extends DCLogic {
   renderVals() {
-    // Kit.Display, px at ReferenceHeight 720 (studio/build/Kit.luau): Unit 4, RowGap 8, SectionGap 16, ButtonHeight 44,
-    // ButtonCompactHeight 28, ChipPaddingX 12, KeyCapSize 28, KeyCapRadius 6, PanelPadding 20, StackWidth 280,
-    // PaneWidth 320, TargetSpacing 8, PanelMinScale 1.
-    const K = { U: 4, Row: 8, Sec: 16, Btn: 44, Face: 28, ChipPadX: 12, Key: 28, Pad: 20, Stack: 280, Pane: 320, Spacing: 8, MinScale: 1 };
-    // HudFontMetrics.width (studio/player/client/HudFontMetrics.luau), px at the size given
-    const W = {
-      '12|LEAVING IN': 61.6, '12|RIDE NOW': 57.2, '12|SKIP': 24.2, '12|SKY GARDEN': 69.8, '12|WAITING FOR PAD': 99.6,
-      '12|SKIP FAILED': 65.7, '12|LANDED': 45.7, '12|RIDE TO MOONLIGHT': 113.1, '12|TAP': 21.1, '12|SKY CAR': 45.6,
-      '12|LEAVING IN 0:04': 87.2, '12|RIDE FAILED': 67.4, '14|RIDE TO SKY GARDEN': 134.8, '14|RIDE TO MOONLIGHT': 131.4, '14|RIDE': 30.2, '14|0:00': 26.7
+    // ---- the sky car panel (the same model on the Main, Parts and Screens boards) ----
+    // Kit.Display, px at ReferenceHeight 720 (studio/build/Kit.luau), and Kit.Lifts.Hud.Width. No text width is given
+    // anywhere: every box sizes to its words plus the house padding, and a slot that must not move (the status word,
+    // the clock, the action) stacks its widest content as an invisible ghost in the same grid cell.
+    const K = { Row: 8, Sec: 16, Btn: 44, ChipPadX: 12, Key: 28, KeyR: 6, Pad: 20, Ring: 2, Corner: 12, LiftW: 232, PaneW: 320 };
+    const LED = '#DEE4EC', INK = '#121212', S55 = 'rgba(222,228,236,.55)', EDGE = 'rgba(222,228,236,.3)';
+    const glass = (day) => day ? 'rgba(20,22,24,.95)' : 'rgba(20,22,24,.85)';
+    const STATUS = ['LEAVING IN', 'WAITING FOR PAD', 'ARRIVING IN', 'SKIP FAILED', 'LANDED', 'RIDE FAILED'];
+    const RESULT = { 'SKIP FAILED': true, 'RIDE FAILED': true };
+    const btnStyle = (role, state) => {
+      let s = `grid-area:1/1;position:relative;width:100%;height:${K.Btn}px;box-sizing:border-box;border-radius:${K.Btn / 2}px;padding:0 ${K.ChipPadX}px;display:flex;align-items:center;justify-content:center;gap:${K.Row}px;font-size:12px;line-height:16px;letter-spacing:.04em;white-space:nowrap;min-width:0;`;
+      if (role === 'Primary') {
+        const fill = state === 'hover' ? '#CED3DA' : state === 'pressed' ? '#C2C7CD' : LED;
+        s += `border:${K.Ring}px solid ${fill};background:${fill};color:${INK};`;
+      } else {
+        const ring = state === 'hover' ? 'rgba(222,228,236,.75)' : state === 'unavailable' ? 'rgba(222,228,236,.2)' : 'rgba(222,228,236,.4)';
+        const bg = state === 'hover' ? 'rgba(222,228,236,.08)' : state === 'pressed' ? 'rgba(222,228,236,.14)' : 'transparent';
+        const ink = state === 'unavailable' ? 'rgba(222,228,236,.2)' : S55;
+        s += `border:${K.Ring}px solid ${ring};background:${bg};color:${ink};`;
+      }
+      if (state === 'focus') s += `outline:${K.Ring}px solid ${LED};outline-offset:4px;`;
+      return s;
     };
-    const ceilU = (v) => Math.ceil(v / K.U) * K.U;
-    const r1 = (v) => Math.round(v * 10) / 10;
-    const CLOCK = ceilU(W['14|0:00']);
-    const LED = '#DEE4EC', INK = '#121212', S55 = 'rgba(222,228,236,.55)';
-    const GLASS = (day) => day ? 'rgba(20,22,24,.95)' : 'rgba(20,22,24,.85)';
-    const EDGE = 'rgba(222,228,236,.3)';
+    const keyStyle = (role) => `width:${K.Key}px;height:${K.Key}px;flex:none;box-sizing:border-box;border:${K.Ring}px solid ${role === 'Primary' ? 'rgba(18,18,18,.5)' : 'rgba(222,228,236,.5)'};border-radius:${K.KeyR}px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:12px;color:${role === 'Primary' ? INK : LED};`;
+    const pendStyle = (steady) => `position:absolute;inset:-${K.Ring}px;border-radius:${K.Btn / 2}px;border:${K.Ring}px solid ${LED};${steady ? '' : 'animation:pend .5s ease-in-out infinite alternate;'}`;
+    const ghostStyle = `grid-area:1/1;visibility:hidden;display:flex;align-items:center;gap:${K.Row}px;height:${K.Btn}px;box-sizing:border-box;padding:0 ${K.ChipPadX + K.Ring}px;font-size:12px;line-height:16px;letter-spacing:.04em;`;
+    const panelStyle = (day, extra) => `display:inline-flex;flex-direction:column;gap:${K.Sec}px;box-sizing:border-box;min-width:${K.LiftW}px;padding:${K.Pad}px;background:${glass(day)};border:${K.Ring}px solid ${EDGE};border-radius:${K.Corner}px;color:${LED};text-align:left;${extra || ''}`;
+    const other = (bay) => bay === 'SKY GARDEN' ? 'MOONLIGHT' : 'SKY GARDEN';
+    const ridePanel = (spec, key, day, extra) => {
+      const role = spec.role || 'Secondary';
+      const st = spec.state || 'rest';
+      return {
+        isRide: true, isPick: false, title: spec.to, label: spec.label, clock: spec.clock || '',
+        style: panelStyle(day, extra),
+        titleStyle: `font-size:18px;line-height:24px;white-space:nowrap;color:${LED};`,
+        labelStyle: `grid-area:1/1;white-space:nowrap;font-size:12px;line-height:16px;color:${RESULT[spec.label] ? LED : S55};`,
+        labelGhosts: STATUS,
+        rows: [{ isBtn: true, text: spec.act, key, style: btnStyle(role, st), keyStyle: keyStyle(role), wordsStyle: 'white-space:nowrap;',
+          pending: st === 'pending', pendStyle: pendStyle(spec.steady), ghosts: ['RIDE NOW', 'SKIP', 'RIDE TO ' + other(spec.to)], ghostStyle }]
+      };
+    };
+    const pickPanel = (rows, day, extra) => ({
+      isRide: false, isPick: true, style: panelStyle(day, extra),
+      rows: rows.map((r) => ({ isBtn: true, text: r[0], key: null, style: btnStyle('Secondary', r[1]), wordsStyle: 'white-space:nowrap;', pending: false, pendStyle: '', ghosts: [], ghostStyle }))
+    });
+    // the panel's height, from the same tokens: edge, padding, TITLE line 24, TightGap 4, the status row 20,
+    // SectionGap, the Rule, SectionGap, then the rows (ButtonHeight, RowGap apart)
+    const Tight = 4, TitleLine = 24, StatusRow = 20, Rule = 1;
+    const panelH = (rows, ride) => 2 * K.Ring + 2 * K.Pad + TitleLine + (ride ? Tight + StatusRow : 0) + 2 * K.Sec + Rule + rows * K.Btn + (rows - 1) * K.Row;
+    // ---- end of the panel model ----
 
-    // the screens: the Emergency board's geometry (hotbar, rail, touch controls), the HUD scale s = h / 720 clamped 0.7..1.4
+    // the lift HUD's slot (LiftHudLayout.place): Kit.Display.ScreenMargin, Kit.Lifts.Hud.SmallBelow and SmallBottom,
+    // the HUD scale s = h / ReferenceHeight in MinScale..MaxScale, the panel at max(PanelMinScale, s)
+    const L = { Margin: 16, SmallBelow: 420, SmallBottom: 0.35, Ref: 720, MinScale: 0.7, MaxScale: 1.4, PanelMin: 1, Spacing: 8, RingUp: 93 };
+    const r1 = (v) => Math.round(v * 10) / 10;
+    const place = (scr, H) => {
+      const ps = Math.max(L.PanelMin, scr.s);
+      const usable = scr.h - scr.topbar;
+      const small = usable < L.SmallBelow;
+      const hs = H * ps, m = L.Margin * ps;
+      let top = small ? usable * (1 - L.SmallBottom) - hs : (usable - hs) / 2;
+      top = Math.max(m, Math.min(top, usable - m - hs));
+      return { ps, small, x: (scr.side || 0) + m, y: scr.topbar + top, h: hs };
+    };
+
+    // the screens: the Emergency board's geometry (hotbar, rail, touch controls); the thumbstick's resting ring 70
+    // across (the small-screen touch control, Kit.Player.SprintJumpSize) mirroring the jump button, its top RingUp
+    // over the bottom on a phone; on the tablet it mirrors the tablet's jump button
     const SCR = {
-      desk: { name: 'Desktop 1280 x 720', w: 1280, h: 720, s: 1, touch: false, topbar: 58, pillBottom: 613.3, centre: 640, minX: 16, maxX: 1200 - 8,
+      desk: { name: 'Desktop 1280 x 720', w: 1280, h: 720, s: 1, touch: false, topbar: 58,
         rail: [[1200, 237], [1200, 317], [1200, 397], [1200, 477], [1200, 557]], disc: 64, hot: { x: [555.4, 614.3, 673.1], y: 653.8, size: 51.5, r: 11 },
-        prompt: { cx: 640, top: 286 }, card: { x: 864, y: 291 }, chat: [16, 58, 360, 200] },
-      phone: { name: 'Phone 844 x 390', w: 844, h: 390, s: 0.7, touch: true, topbar: 44, side: 47, bottom: 21, pillBottom: 287.8, centre: 422, minX: 345.6, maxX: 677,
+        prompt: { cx: 640, top: 286 }, chat: [16, 58, 360, 200] },
+      phone: { name: 'Phone 844 x 390', w: 844, h: 390, s: 0.7, touch: true, topbar: 44, side: 47, bottom: 21,
         rail: [[741, 128.1], [741, 184.1], [741, 240.1], [685, 184.1], [685, 240.1]], disc: 44.8, hot: { x: [357.6, 402.4, 447.2], y: 318.6, size: 39.2, r: 8.4 },
-        thumb: [0, 130, 337.6, 260], jump: [749, 300, 70], run: [690.2, 312.6, 44.8], prompt: { cx: 440, top: 150 }, card: { x: 465.8, y: 92.8 }, chatDotted: [55, 48, 340, 140] },
-      tablet: { name: 'Tablet 1024 x 768, touch', w: 1024, h: 768, s: 1.0667, touch: true, topbar: 58, pillBottom: 653.6, centre: 512, minX: 417.6, maxX: 930.6,
+        thumb: [0, 130, 337.6, 260], ring: [25, 390 - 93, 70], jump: [749, 300, 70], run: [690.2, 312.6, 44.8], prompt: { cx: 440, top: 150 } },
+      tablet: { name: 'Tablet 1024 x 768, touch', w: 1024, h: 768, s: 768 / 720, touch: true, topbar: 58,
         rail: [[938.6, 201], [938.6, 286.4], [938.6, 371.8], [938.6, 457.2], [938.6, 542.6]], disc: 68.3, hot: { x: [421.3, 484.4, 547.5], y: 697, size: 55.2, r: 11.8 },
-        thumb: [0, 256, 409.6, 512], jump: [854, 628, 120], run: [761.7, 653.9, 68.3], prompt: { cx: 512, top: 300 } },
-      small: { name: 'Phone 667 x 375, touch', w: 667, h: 375, s: 0.7, touch: true, topbar: 44, pillBottom: 293.8, centre: 333.5, minX: 274.8, maxX: 547,
+        thumb: [0, 256, 409.6, 512], ring: [50, 628, 120], jump: [854, 628, 120], run: [761.7, 653.9, 68.3], prompt: { cx: 512, top: 300 } },
+      small: { name: 'Phone 667 x 375, touch', w: 667, h: 375, s: 0.7, touch: true, topbar: 44,
         rail: [[611, 117], [611, 173], [611, 229], [555, 173], [555, 229]], disc: 44.8, hot: { x: [268.9, 313.7, 358.5], y: 324.6, size: 39.2, r: 8.4 },
-        thumb: [0, 125, 266.8, 250], jump: [572, 285, 70], run: [513.2, 297.6, 44.8], prompt: { cx: 250, top: 140 }, card: { x: 335.8, y: 77.8 } }
+        thumb: [0, 125, 266.8, 250], ring: [25, 375 - 93, 70], jump: [572, 285, 70], run: [513.2, 297.6, 44.8], prompt: { cx: 250, top: 140 } }
     };
 
     const box = (style, text) => ({ isBox: true, style, text: text || '' });
+    const furn = (kind, style, text) => ({ isFurn: true, furn: kind, style, text: text || '' });
     const P = (l, t, w, h, extra) => `position:absolute;left:${l};top:${t};width:${w};height:${h};box-sizing:border-box;${extra || ''}`;
     const px = (v) => `${r1(v)}px`;
-    const dash = (x, y, w, h, label, round) => box(P(px(x), px(y), px(w), px(h), `border:1px dashed rgba(222,228,236,.35);border-radius:${round ? '50%' : '8px'};display:flex;align-items:center;justify-content:center;color:rgba(222,228,236,.35);font-size:12px;text-align:center;`), label);
+    const dashStyle = (round, align) => `border:1px dashed rgba(222,228,236,.35);border-radius:${round ? '50%' : '8px'};display:flex;align-items:${align || 'center'};justify-content:${align ? 'flex-end' : 'center'};${align ? 'padding:8px;' : ''}color:rgba(222,228,236,.4);font-size:12px;line-height:16px;text-align:center;`;
 
     // a sketch of the camera's view
-    // the enclosed car (items 59 to 62): a long capsule with a glass canopy; its door lifts while Docked, Boarding or
-    // Landed and is shut while Holding, Flying or Returning; thruster pods glow blue-white in flight
     const car = (l, t, w, h, glow, open) => {
       const out = [
         box(P(l, t, w, h, 'background:#0D0E10;border-radius:46% 46% 24% 24% / 70% 70% 30% 30%;box-shadow:inset 0 0 0 1px rgba(222,228,236,.18);')),
@@ -132,172 +204,106 @@ class Component extends DCLogic {
       ].concat(car('34%', '66%', '32%', '17%', true, false));
     };
 
+    // the screen's furniture
     const env = (scr, locked) => {
       const out = [];
-      out.push(box(P('0', '0', '100%', px(scr.topbar), 'background:rgba(11,12,13,.35);display:flex;align-items:center;padding-left:60px;color:rgba(222,228,236,.3);'), 'ROBLOX TOPBAR'));
+      out.push(furn('topbar', P('0', '0', '100%', px(scr.topbar), 'background:rgba(11,12,13,.35);display:flex;align-items:center;padding-left:60px;color:rgba(222,228,236,.4);'), 'ROBLOX TOPBAR'));
       if (scr.side) {
-        out.push(box(P('0', px(scr.topbar), px(scr.side), `calc(100% - ${scr.topbar}px)`, 'background:rgba(11,12,13,.35);')));
-        out.push(box(P(`calc(100% - ${scr.side}px)`, px(scr.topbar), px(scr.side), `calc(100% - ${scr.topbar}px)`, 'background:rgba(11,12,13,.35);')));
-        out.push(box(P(px(scr.side), `calc(100% - ${scr.bottom}px)`, `calc(100% - ${2 * scr.side}px)`, px(scr.bottom), 'background:rgba(11,12,13,.35);')));
+        out.push(furn('inset', P('0', px(scr.topbar), px(scr.side), `calc(100% - ${scr.topbar}px)`, 'background:rgba(11,12,13,.35);')));
+        out.push(furn('inset', P(`calc(100% - ${scr.side}px)`, px(scr.topbar), px(scr.side), `calc(100% - ${scr.topbar}px)`, 'background:rgba(11,12,13,.35);')));
+        out.push(furn('inset', P(px(scr.side), `calc(100% - ${scr.bottom}px)`, `calc(100% - ${2 * scr.side}px)`, px(scr.bottom), 'background:rgba(11,12,13,.35);')));
       }
-      if (scr.chat) out.push(dash(scr.chat[0], scr.chat[1], scr.chat[2], scr.chat[3], 'CHAT'));
-      if (scr.chatDotted) out.push(dash(scr.chatDotted[0], scr.chatDotted[1], scr.chatDotted[2], scr.chatDotted[3], 'CHAT, WHEN OPENED'));
-      if (scr.thumb) out.push(dash(scr.thumb[0], scr.thumb[1], scr.thumb[2], scr.thumb[3], 'THUMBSTICK AREA'));
-      for (const d of scr.rail) out.push(box(P(px(d[0]), px(d[1]), px(scr.disc), px(scr.disc), 'border-radius:50%;background:rgba(20,22,24,.85);border:2px solid rgba(222,228,236,.4);')));
-      for (const x of scr.hot.x) out.push(box(P(px(x), px(scr.hot.y), px(scr.hot.size), px(scr.hot.size), `border-radius:${scr.hot.r}px;background:rgba(20,22,24,.85);border:2px solid rgba(222,228,236,.4);`)));
+      if (scr.chat) out.push(furn('chat', P(px(scr.chat[0]), px(scr.chat[1]), px(scr.chat[2]), px(scr.chat[3]), dashStyle(false)), 'CHAT'));
+      if (scr.thumb) out.push(furn('thumbarea', P(px(scr.thumb[0]), px(scr.thumb[1]), px(scr.thumb[2]), px(scr.thumb[3]), dashStyle(false, 'flex-end')), 'THUMBSTICK AREA: INERT WHILE SEATED'));
+      if (scr.ring) out.push(furn('thumbstick', P(px(scr.ring[0]), px(scr.ring[1]), px(scr.ring[2]), px(scr.ring[2]), 'border-radius:50%;border:2px solid rgba(222,228,236,.35);background:rgba(20,22,24,.3);')));
+      for (const d of scr.rail) out.push(furn('rail', P(px(d[0]), px(d[1]), px(scr.disc), px(scr.disc), 'border-radius:50%;background:rgba(20,22,24,.85);border:2px solid rgba(222,228,236,.4);')));
+      for (const x of scr.hot.x) out.push(furn('hotbar', P(px(x), px(scr.hot.y), px(scr.hot.size), px(scr.hot.size), `border-radius:${scr.hot.r}px;background:rgba(20,22,24,.85);border:2px solid rgba(222,228,236,.4);`)));
       if (scr.jump) {
         const j = scr.jump, r = scr.run;
         if (locked) {
-          out.push(dash(j[0], j[1], j[2], j[2], 'JUMP HIDDEN', true));
-          out.push(dash(r[0], r[1], r[2], r[2], 'RUN', true));
+          out.push(furn('jump', P(px(j[0]), px(j[1]), px(j[2]), px(j[2]), dashStyle(true)), 'JUMP HIDDEN'));
+          out.push(furn('run', P(px(r[0]), px(r[1]), px(r[2]), px(r[2]), dashStyle(true))));
         } else {
-          out.push(box(P(px(j[0]), px(j[1]), px(j[2]), px(j[2]), 'border-radius:50%;background:rgba(20,22,24,.55);border:2px dashed rgba(222,228,236,.6);display:flex;align-items:center;justify-content:center;color:rgba(222,228,236,.7);'), 'JUMP'));
-          out.push(box(P(px(r[0]), px(r[1]), px(r[2]), px(r[2]), 'border-radius:50%;background:rgba(20,22,24,.85);border:2px solid rgba(222,228,236,.4);')));
+          out.push(furn('jump', P(px(j[0]), px(j[1]), px(j[2]), px(j[2]), 'border-radius:50%;background:rgba(20,22,24,.55);border:2px dashed rgba(222,228,236,.6);display:flex;align-items:center;justify-content:center;color:rgba(222,228,236,.7);'), 'JUMP'));
+          out.push(furn('run', P(px(r[0]), px(r[1]), px(r[2]), px(r[2]), 'border-radius:50%;background:rgba(20,22,24,.85);border:2px solid rgba(222,228,236,.4);')));
         }
       }
       return out;
     };
 
-    // the compact Button's face and states (components.md 3, Button; Compact)
-    const face = (role, state, w) => {
-      let s = `width:${w}px;height:${K.Face}px;flex:none;box-sizing:border-box;border-radius:14px;padding:0;font-size:12px;line-height:16px;letter-spacing:.04em;white-space:nowrap;position:relative;`;
-      if (role === 'Primary') {
-        const fill = state === 'hover' ? '#CED3DA' : state === 'pressed' ? '#C2C7CD' : LED;
-        s += `border:2px solid ${fill};background:${fill};color:${INK};`;
-      } else {
-        const ring = state === 'hover' ? 'rgba(222,228,236,.75)' : state === 'unavailable' ? 'rgba(222,228,236,.2)' : 'rgba(222,228,236,.4)';
-        const bg = state === 'hover' ? 'rgba(222,228,236,.08)' : state === 'pressed' ? 'rgba(222,228,236,.14)' : 'transparent';
-        const ink = state === 'unavailable' ? 'rgba(222,228,236,.2)' : S55;
-        s += `border:2px solid ${ring};background:${bg};color:${ink};`;
-      }
-      if (state === 'focus') s += `outline:2px solid ${LED};outline-offset:4px;`;
-      return s;
-    };
-    const pendStyle = (steady) => `position:absolute;inset:-2px;border-radius:14px;border:2px solid ${LED};${steady ? '' : 'animation:pend .5s ease-in-out infinite alternate;'}`;
-    const keyStyle = `width:${K.Key}px;height:${K.Key}px;flex:none;box-sizing:border-box;border:2px solid rgba(222,228,236,.5);border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:12px;color:${LED};`;
-    const gap = (w) => ({ isSpan: true, style: `width:${w}px;flex:none;`, text: '' });
-
-    // the pills (HudSlotPillRules.row: SectionGap in, RowGap between a label and its value, SectionGap before the action, the face's nest after)
-    const PILL = {
-      boarding: { words: [['LEAVING IN', W['12|LEAVING IN']]], clock: '0:04', act: { t: 'RIDE NOW', role: 'Primary' } },
-      holding: { words: [['WAITING FOR PAD', Math.max(W['12|WAITING FOR PAD'], Math.max(W['12|SKY GARDEN'], W['12|SKIP FAILED']) + K.Row + CLOCK)]], act: { t: 'SKIP', role: 'Secondary' } },
-      flying: { words: [['SKY GARDEN', Math.max(W['12|SKY GARDEN'], W['12|SKIP FAILED'])]], clock: '0:18', act: { t: 'SKIP', role: 'Secondary' } },
-      pending: { words: [['SKY GARDEN', Math.max(W['12|SKY GARDEN'], W['12|SKIP FAILED'])]], clock: '0:16', act: { t: 'SKIP', role: 'Secondary', state: 'pending' } },
-      steady: { words: [['SKY GARDEN', Math.max(W['12|SKY GARDEN'], W['12|SKIP FAILED'])]], clock: '0:16', act: { t: 'SKIP', role: 'Secondary', state: 'pending', steady: true } },
-      failed: { words: [['SKIP FAILED', Math.max(W['12|SKY GARDEN'], W['12|SKIP FAILED'])]], clock: '0:15', act: { t: 'SKIP', role: 'Secondary' } },
-      docking: { words: [['SKY GARDEN', Math.max(W['12|SKY GARDEN'], W['12|SKIP FAILED'])]], clock: '0:02', act: { t: 'SKIP', role: 'Secondary' } },
-      landed: { words: [['LANDED', Math.max(W['12|LANDED'], W['12|RIDE FAILED'])]], act: { t: 'RIDE TO MOONLIGHT', role: 'Secondary' } }
-    };
-    const ACTW = { 'RIDE NOW': W['12|RIDE NOW'], 'SKIP': W['12|SKIP'], 'RIDE TO MOONLIGHT': W['12|RIDE TO MOONLIGHT'] };
-    const pillWidth = (spec, key) => {
-      const words = spec.words.reduce((a, w) => a + w[1], 0) + (spec.words.length - 1) * K.Row;
-      const fw = Math.max(K.Btn, ceilU(ACTW[spec.act.t] + 2 * K.ChipPadX));
-      return { w: K.Sec + words + (spec.clock ? K.Row + CLOCK : 0) + K.Sec + (key ? K.Key + K.Row : 0) + fw + (K.Btn - K.Face) / 2, fw };
-    };
-    const pillEl = (spec, scr, day, keyText) => {
-      const key = keyText || (scr.touch ? null : 'E');
-      const { w, fw } = pillWidth(spec, key);
-      const ps = Math.max(K.MinScale, scr.s);
-      const wide = w * ps, hgt = K.Btn * ps;
-      let x = scr.centre - wide / 2;
-      if (x < scr.minX) x = scr.minX;
-      const top = scr.pillBottom - hgt;
-      const parts = [gap(K.Sec - 2)];
-      spec.words.forEach((wd, i) => {
-        if (i > 0) parts.push(gap(K.Row));
-        parts.push({ isSpan: true, style: `width:${wd[1]}px;flex:none;font-size:12px;line-height:16px;white-space:nowrap;color:${LED};`, text: wd[0] });
-      });
-      if (spec.clock) { parts.push(gap(K.Row)); parts.push({ isSpan: true, style: `width:${CLOCK}px;flex:none;font-size:14px;line-height:20px;white-space:nowrap;color:${LED};`, text: spec.clock }); }
-      parts.push(gap(K.Sec));
-      if (key) { parts.push({ isSpan: true, style: keyStyle, text: key }); parts.push(gap(K.Row)); }
-      const st = spec.act.state || 'rest';
-      parts.push({ isBtn: true, style: face(spec.act.role, st, fw), text: spec.act.t, pending: st === 'pending', pendStyle: pendStyle(spec.act.steady) });
-      parts.push(gap((K.Btn - K.Face) / 2 - 2));
-      const style = P(px(x), px(top), `${r1(w)}px`, `${K.Btn}px`, `display:inline-flex;align-items:center;background:${GLASS(day)};border:2px solid ${EDGE};border-radius:22px;transform:scale(${ps});transform-origin:0 0;`);
-      return { el: { isPill: true, style, parts }, x, top, w: wide, h: hgt, ps };
+    // the world prompt, at max(PanelMinScale, s) (item 64); the sketch keeps it TargetSpacing clear of the thumbstick
+    // area (the player isn't seated, so the thumbstick is live)
+    const PROMPT_REACH = 100; // the sketch's offset left of the screen point the camera puts RideAt on
+    const promptEl = (pr, scr, day) => {
+      const s = Math.max(L.PanelMin, scr.s);
+      let x = scr.prompt.cx - PROMPT_REACH * s;
+      if (scr.thumb) x = Math.max(x, scr.thumb[2] + L.Spacing);
+      const touch = scr.touch;
+      const capStyle = touch ? `font-size:12px;line-height:12px;color:${S55};white-space:nowrap;` : `width:${K.Key}px;height:${K.Key}px;flex:none;box-sizing:border-box;border:${K.Ring}px solid rgba(222,228,236,.5);border-radius:${K.KeyR}px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:12px;color:${LED};`;
+      const style = P(px(x), px(scr.prompt.top), 'max-content', '46px', `padding:6px 16px 6px ${touch ? 16 : 8}px;display:inline-flex;align-items:center;gap:${K.Row}px;background:${glass(day)};border:${K.Ring}px solid ${EDGE};border-radius:23px;transform:scale(${s});transform-origin:0 0;`);
+      return { el: { isPrompt: true, style, cap: touch ? 'TAP' : 'E', capStyle, action: pr.action, sub: pr.sub }, x, s };
     };
 
-    const promptEl = (pr, scr, day, withCard) => {
-      const capW = scr.touch ? W['12|TAP'] : K.Key;
-      const aw = W['14|' + pr.action], sw = W['12|' + pr.sub];
-      const w = K.Row + capW + K.Row + Math.max(aw, sw) + 16, h = 46;
-      // the design: the prompt lays out at max(PanelMinScale, s), as the pill does (question Q1; today it is s)
-      const s = Math.max(K.MinScale, scr.s);
-      // the world places it at the car's RideAt; the sketch keeps it TargetSpacing clear of the thumbstick area and,
-      // with the pick card open, SectionGap left of the card
-      let x = scr.prompt.cx - (w * s) / 2;
-      const y = scr.prompt.top;
-      if (scr.thumb) x = Math.max(x, scr.thumb[2] + K.Spacing);
-      if (withCard && scr.card) x = Math.min(x, scr.card.x - 16 - w * s);
-      const capStyle = scr.touch ? `font-size:12px;line-height:12px;color:${S55};white-space:nowrap;` : keyStyle;
-      const style = P(px(x), px(y), 'max-content', `${h}px`, `padding:6px 14px 6px 6px;display:inline-flex;align-items:center;gap:8px;background:${GLASS(day)};border:2px solid ${EDGE};border-radius:23px;transform:scale(${s});transform-origin:0 0;`);
-      const out = [{ isPrompt: true, style, cap: scr.touch ? 'TAP' : 'E', capStyle, action: pr.action, sub: pr.sub }];
-      return { els: out, x, y, w: w * s, h: h * s, s, aw, sw };
+    const RIDE = {
+      boarding: { to: 'SKY GARDEN', label: 'LEAVING IN', clock: '0:04', act: 'RIDE NOW', role: 'Primary' },
+      holding: { to: 'SKY GARDEN', label: 'WAITING FOR PAD', act: 'SKIP' },
+      flying: { to: 'SKY GARDEN', label: 'ARRIVING IN', clock: '0:18', act: 'SKIP' },
+      pending: { to: 'SKY GARDEN', label: 'ARRIVING IN', clock: '0:16', act: 'SKIP', state: 'pending' },
+      steady: { to: 'SKY GARDEN', label: 'ARRIVING IN', clock: '0:16', act: 'SKIP', state: 'pending', steady: true },
+      failed: { to: 'SKY GARDEN', label: 'SKIP FAILED', clock: '0:15', act: 'SKIP' },
+      docking: { to: 'SKY GARDEN', label: 'ARRIVING IN', clock: '0:02', act: 'SKIP' },
+      landed: { to: 'SKY GARDEN', label: 'LANDED', act: 'RIDE TO MOONLIGHT' }
     };
+    const PICK = [['SKY GARDEN', 'rest'], ['BAY 3', 'rest']];
 
-    const cardEl = (scr, st) => {
-      const rows = [['SKY GARDEN', st === 'focus' ? 'focus' : st === 'pending' ? 'pending' : 'rest'], ['BAY 3', st === 'pending' ? 'unavailable' : 'rest']];
-      const style = P(px(scr.card.x), px(scr.card.y), `${K.Pane}px`, 'auto', `padding:${K.Pad}px;display:flex;flex-direction:column;gap:${K.Sec}px;background:rgba(20,22,24,.85);border:2px solid ${EDGE};border-radius:12px;`);
-      return { isCard: true, style, rows: rows.map((r) => {
-        let s = face('Secondary', r[1], K.Stack).replace(`height:${K.Face}px`, `height:${K.Btn}px`).replace('border-radius:14px', 'border-radius:22px');
-        return { text: r[0], style: s, pending: r[1] === 'pending', pendStyle: pendStyle(false).replace('border-radius:14px', 'border-radius:22px') };
-      }) };
-    };
-
-    // the states
     const S = [
-      { n: 1, title: '1. DOCKED, IN REACH', desc: 'The prompt on the car\'s RideAt; nothing on the screen.', scene: 'deck', prompt: { action: 'RIDE TO SKY GARDEN', sub: 'SKY CAR' } },
-      { n: 2, title: '2. DOCKED, FULL OR OUT OF REACH', desc: 'Nothing: no prompt on a full car or out of its reach, no pill.', scene: 'deck' },
-      { n: 3, title: '3. PICK CARD (MORE THAN TWO BAYS; FUTURE)', desc: 'RIDE opens the card; BAY 3 is a placeholder name. Never opens with today\'s two bays.', scene: 'deck', prompt: { action: 'RIDE', sub: 'SKY CAR' }, card: 'rest' },
-      { n: 4, title: '4. BOARDING, NEAR, NOT SEATED', desc: 'The prompt joins the flight that is leaving; its ObjectText counts down. By day: day glass.', scene: 'deckDay', day: true, prompt: { action: 'RIDE TO SKY GARDEN', sub: 'LEAVING IN 0:04' } },
-      { n: 5, title: '5. BOARDING, SEATED', desc: 'One PRIMARY: RIDE NOW. No world prompt shows while seated (R2). Jump stands up. By day on the open deck: day glass (R11).', scene: 'deckDay', pill: 'boarding', day: true },
-      { n: 6, title: '6. BOARDING, EVERYONE STOOD UP', desc: 'The countdown is cancelled: at home the car is Docked (state 1); at an arrival pad it is Landed again (state 14).', scene: 'deck', prompt: { action: 'RIDE TO SKY GARDEN', sub: 'SKY CAR' } },
-      { n: 7, title: '7. HOLDING', desc: 'On the departure deck: the arrival pad is taken; doors shut, seat locked. SKIP here is proposed (Q2).', scene: 'deckDay', pill: 'holding', day: true, locked: true },
-      { n: 8, title: '8. FLYING', desc: 'Destination, time to touchdown, SKIP. The camera banks with the car; the pill doesn\'t.', scene: 'flight', pill: 'flying', day: true, locked: true },
-      { n: 9, title: '9. SKIP PENDING', desc: 'After PendingDelay 0.3 s the outline pulses every 0.5 s; no press; the clock runs on.', scene: 'flight', pill: 'pending', day: true, locked: true },
-      { n: 10, title: '10. SKIP FAILED', desc: 'SKIP FAILED in the word\'s place for 3 s; SKIP is back at rest; nothing moves.', scene: 'flight', pill: 'failed', day: true, locked: true },
-      { n: 11, title: '11. SKIP DONE', desc: 'The rider stands on the Sky Garden deck; the car flies on. Nothing shows.', scene: 'gardenEmpty' },
-      { n: 12, title: '12. DOCKING', desc: 'The descent onto the pad: SKIP stays live until touchdown; doors shut.', scene: 'descent', pill: 'docking', day: true, locked: true },
-      { n: 13, title: '13. LANDED, STILL SEATED', desc: 'The docking chime; the doors open, the seat unlocks. RIDE TO MOONLIGHT is SECONDARY; jump stands up. At home it reads RIDE TO SKY GARDEN.', scene: 'garden', pill: 'landed', day: true },
-      { n: 14, title: '14. LANDED AT THE ARRIVAL PAD, SOMEONE NEAR', desc: 'The prompt names the car\'s home bay.', scene: 'garden', prompt: { action: 'RIDE TO MOONLIGHT', sub: 'SKY CAR' }, day: true },
-      { n: 15, title: '15. RETURNING', desc: 'The car flies home empty: no prompt, no pill.', scene: 'gardenEmpty' },
-      { n: 16, title: '16. REDUCE MOTION', desc: 'Desktop: Flying with the horizon level (item 57). Phone: SKIP pending with a steady outline. The HUD is the same.', scene: 'flightLevel', pill: 'flying', phonePill: 'steady', day: true, locked: true }
+      { title: '1. DOCKED, IN REACH', desc: 'The prompt on the car\'s RideAt; nothing on the screen.', scene: 'deck', prompt: { action: 'RIDE TO SKY GARDEN', sub: 'SKY CAR' } },
+      { title: '2. DOCKED, FULL OR OUT OF REACH', desc: 'Nothing: no prompt on a full car or out of its reach, no panel.', scene: 'deck' },
+      { title: '3. PICK VIEW (MORE THAN TWO BAYS; FUTURE)', desc: 'The RIDE prompt seats the rider and the panel opens on the pick view (BAY 3 is a placeholder name). It never shows with today\'s two bays.', scene: 'deck', pick: true },
+      { title: '4. BOARDING, NEAR, NOT SEATED', desc: 'The prompt joins the flight that is leaving; its ObjectText counts down. By day: day glass.', scene: 'deckDay', day: true, prompt: { action: 'RIDE TO SKY GARDEN', sub: 'LEAVING IN 0:04' } },
+      { title: '5. BOARDING, SEATED', desc: 'One PRIMARY: RIDE NOW. No world prompt shows while seated (R2). Jump stands up. By day on the open deck: day glass (R11).', scene: 'deckDay', ride: 'boarding', day: true },
+      { title: '6. BOARDING, EVERYONE STOOD UP', desc: 'The countdown is cancelled: at home the car is Docked (state 1); at an arrival pad it is Landed again (state 14).', scene: 'deck', prompt: { action: 'RIDE TO SKY GARDEN', sub: 'SKY CAR' } },
+      { title: '7. HOLDING', desc: 'On the departure deck: the arrival pad is taken; doors shut, seat locked. SKIP stays (the director\'s call).', scene: 'deckDay', ride: 'holding', day: true, locked: true },
+      { title: '8. FLYING', desc: 'The destination, the time to touchdown, SKIP. The camera banks with the car; the panel doesn\'t.', scene: 'flight', ride: 'flying', day: true, locked: true },
+      { title: '9. SKIP PENDING', desc: 'After PendingDelay 0.3 s the outline pulses every 0.5 s; no press; the clock runs on.', scene: 'flight', ride: 'pending', day: true, locked: true },
+      { title: '10. SKIP FAILED', desc: 'SKIP FAILED in the label\'s place for 3 s; SKIP is back at rest; nothing moves.', scene: 'flight', ride: 'failed', day: true, locked: true },
+      { title: '11. SKIP DONE', desc: 'The rider stands on the Sky Garden deck; the car flies on. Nothing shows.', scene: 'gardenEmpty' },
+      { title: '12. DOCKING', desc: 'The descent onto the pad: SKIP stays live until touchdown; doors shut.', scene: 'descent', ride: 'docking', day: true, locked: true },
+      { title: '13. LANDED, STILL SEATED', desc: 'The docking chime; the doors open, the seat unlocks. RIDE TO MOONLIGHT is SECONDARY; jump stands up. At home it reads RIDE TO SKY GARDEN.', scene: 'garden', ride: 'landed', day: true },
+      { title: '14. LANDED AT THE ARRIVAL PAD, SOMEONE NEAR', desc: 'The prompt names the car\'s home bay.', scene: 'garden', prompt: { action: 'RIDE TO MOONLIGHT', sub: 'SKY CAR' }, day: true },
+      { title: '15. RETURNING', desc: 'The car flies home empty: no prompt, no panel.', scene: 'gardenEmpty' },
+      { title: '16. REDUCE MOTION', desc: 'Desktop: Flying with the horizon level (item 57). Phone: SKIP pending with a steady outline. The HUD is the same.', scene: 'flightLevel', ride: 'flying', phoneRide: 'steady', day: true, locked: true }
     ];
 
-    const frame = (st, scrKey, pillKey) => {
+    const frame = (st, scrKey, rideKey) => {
       const scr = SCR[scrKey];
       const els = [].concat(scene(st.scene, !st.locked), env(scr, !!st.locked));
       const notes = [];
       if (st.prompt) {
-        const pr = promptEl(st.prompt, scr, !!st.day, !!st.card);
-        els.push(...pr.els);
-        const today = scr.s < 1 ? ` Today (at s ${scr.s.toFixed(2)}) it renders ${r1(14 * scr.s)} and ${r1(12 * scr.s)} px text and a ${r1(46 * scr.s)} px target: Q1, Parts 4.` : '';
-        const over = scr.thumb && pr.x < scr.thumb[2] ? ' Here it stands over the thumbstick area (its place follows the camera): a touch that starts on it presses the prompt, since the thumbstick ignores touches a GUI takes.' : '';
-        notes.push(`Prompt ${r1(pr.x)} to ${r1(pr.x + pr.w)} across, ${r1(pr.y)} to ${r1(pr.y + pr.h)} down, at max(PanelMinScale, s) = ${pr.s.toFixed(2)}: ActionText ${r1(14 * pr.s)} px, ObjectText ${r1(12 * pr.s)} px.${today}${over}`);
+        const pr = promptEl(st.prompt, scr, !!st.day);
+        els.push(pr.el);
+        notes.push(`Prompt from ${r1(pr.x)} across, ${r1(scr.prompt.top)} down, at max(PanelMinScale, s) = ${pr.s.toFixed(2)}: ActionText ${r1(14 * pr.s)} px, ObjectText ${r1(12 * pr.s)} px, ${r1(46 * pr.s)} tall.` + (scr.thumb ? ` ${r1(pr.x - scr.thumb[2])} right of the thumbstick area, which is live while standing.` : ''));
       }
-      if (st.card && scr.card) {
-        els.push(cardEl(scr, st.card));
-        const ch = K.Pad * 2 + K.Btn + K.Sec + 2 * K.Btn + K.Row;
-        notes.push(`Card ${r1(scr.card.x)} to ${r1(scr.card.x + K.Pane)} across, ${r1(scr.card.y)} to ${r1(scr.card.y + ch)} down (${K.Pane} x ${ch}, scale 1).` + (scr.jump ? ` Proposed top right (Q5): its bottom ${r1(scr.jump[1] - (scr.card.y + ch))} (ButtonGap x s) over the jump button; ${r1(scr.card.x - scr.thumb[2])} right of the thumbstick area; the rail hides.` : ` ${r1(1200 - (scr.card.x + K.Pane))} left of the rail.`));
-      }
-      const pk = pillKey || st.pill;
-      if (pk) {
-        const p = pillEl(PILL[pk], scr, !!st.day);
-        els.push(p.el);
-        let n = `Pill ${r1(p.x)} to ${r1(p.x + p.w)} across (${r1(p.w)}), ${r1(p.top)} to ${r1(p.top + p.h)} down, scale ${p.ps.toFixed(2)}; ${r1(scr.hot.y - (p.top + p.h))} over the hotbar.`;
-        if (scr.touch) n += ` ${r1(p.x - scr.thumb[2])} right of the thumbstick area; ${r1(scr.maxX + 8 - (p.x + p.w))} left of the rail.`;
-        else n += ` ${r1(1200 - (p.x + p.w))} left of the rail.`;
+      const rk = rideKey || st.ride;
+      if (rk || st.pick) {
+        const H = st.pick ? panelH(PICK.length, false) : panelH(1, true);
+        const pl = place(scr, H);
+        const extra = `position:absolute;left:${px(pl.x)};top:${px(pl.y)};transform:scale(${pl.ps});transform-origin:0 0;`;
+        const panel = st.pick ? pickPanel(PICK, !!st.day, extra) : ridePanel(RIDE[rk], scr.touch ? null : 'E', !!st.day, extra);
+        els.push({ isPanel: true, panel });
+        let n = `Panel ${r1(pl.x)} across, ${r1(pl.y)} to ${r1(pl.y + pl.h)} down (${r1(pl.h)} tall at scale ${pl.ps.toFixed(2)}; ${pl.small ? 'small: its bottom 0.35 of the usable height up' : 'centred in the usable height'}); as wide as its words, 232 or more.`;
+        if (scr.ring) n += ` ${r1(scr.ring[1] - (pl.y + pl.h))} over the thumbstick's resting ring.`;
+        if (scr.chat) n += ` ${r1(pl.y - (scr.chat[1] + scr.chat[3]))} under the chat.`;
         notes.push(n);
       }
-      if (!st.prompt && !pk) notes.push('Nothing shown.');
+      if (!st.prompt && !rk && !st.pick) notes.push('Nothing shown.');
       if (scr.jump) notes.push(st.locked ? 'Jump and RUN hidden: the seat is locked.' : 'Jump and RUN shown.');
       return { w: scr.w, h: scr.h, label: `${scr.name}: ${st.title}`, els, note: `${scr.name}. ` + notes.join(' ') };
     };
 
-    const cells = S.map((st) => ({ title: st.title, desc: st.desc, frames: [frame(st, 'desk'), frame(st, 'phone', st.phonePill)] }));
-    const s5 = S[4], s13 = S[12], s3 = S[2];
-    cells.push({ title: 'TABLET AND SMALL PHONE', desc: 'Tablet 1024 x 768 (s 1.07): state 5. Phone 667 x 375 (s 0.70, no notch): state 13, the widest pill.', frames: [frame(s5, 'tablet'), frame(s13, 'small')] });
-    cells.push({ title: 'SMALL PHONE: PICK CARD', desc: '667 x 375: the card above the jump button and RUN, clear of the thumbstick area.', frames: [frame(s3, 'small')] });
+    const cells = S.map((st) => ({ title: st.title, desc: st.desc, frames: [frame(st, 'desk'), frame(st, 'phone', st.phoneRide)] }));
+    cells.push({ title: 'TABLET AND SMALL PHONE', desc: 'Tablet 1024 x 768 (s 1.07): state 5, the desktop layout centred in the height. Phone 667 x 375 (s 0.70, no notch): state 13, the widest action.', frames: [frame(S[4], 'tablet'), frame(S[12], 'small')] });
+    cells.push({ title: 'SMALL PHONE: PICK VIEW AND FLYING', desc: '667 x 375: the pick view (the panel\'s tallest state) and state 8.', frames: [frame(S[2], 'small'), frame(S[7], 'small')] });
     return { cells };
   }
 }

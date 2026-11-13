@@ -15,15 +15,15 @@ a{color:#DEE4EC}a:hover{color:#ffffff}
 button{font-family:inherit;font-weight:500;text-transform:uppercase;cursor:default}
 </style>
 </helmet>
-<div style="width: 1440px; min-height: 3700px; box-sizing: border-box; padding: 40px 48px 64px; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 40px;">
+<div style="width: 1440px; min-height: 3600px; box-sizing: border-box; padding: 40px 48px 64px; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 40px;">
 <div style="display: flex; flex-direction: column; gap: 8px;">
 <div style="font-size: 24px; line-height: 32px;">SKY CAR HUD</div>
-<div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; max-width: 1300px; line-height: 18px;">Brief 68 items 1, 11, 13, 23, 45, 54 and 57 and the director's HUD calls under 57; docs/detail-notes/68/runtime.md (the rider flow and the states Docked, Boarding, Holding, Flying, Landed, Returning); the stage 1 research's 16 states. Built only from the house components (docs/ui-spec/moonlight-hud/components.md): the house prompt pill (HousePrompts) in the world, and one SlotPill in the Emergency slot on the screen, holding one compact Button. The one new need, a key cap beside a compact Button, is added to Components.dc.html and components.md first (Button, Compact). Sizes are px at Kit.Display.ReferenceHeight 720 on the 4 px Unit; text widths are HudFontMetrics' Studio-measured advances. The game text is states, names, numbers and actions; every rule is in these annotations, never on screen.</div>
+<div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; max-width: 1300px; line-height: 18px;">Brief 68 items 1, 11, 13, 23, 45, 54, 57 and 59 to 64, and the director's HUD calls; docs/detail-notes/68/runtime.md (the rider flow and the states Docked, Boarding, Holding, Flying, Landed, Returning). Built only from the house components (docs/ui-spec/moonlight-hud/components.md): the house prompt pill (HousePrompts) in the world, and on the screen one Pane in the lift HUD's slot, with the lift HUD's look and width rules (the director's call on the user's fault: "It should've been where the elevator HUD is"). Every box sizes to its words plus the house padding; a slot that must not move (the status word, the clock, the action) is as wide as the widest it can show, never a typed number. Sizes are px at Kit.Display.ReferenceHeight 720 on the 4 px Unit. The game text is states, names, numbers and actions; every rule is in these annotations, never on screen.</div>
 </div>
 
-<section style="display: flex; flex-direction: column; gap: 16px; padding-top: 32px; border-top: 1px solid rgba(222,228,236,.18);">
+<section data-section="1 THE FLOW" style="display: flex; flex-direction: column; gap: 16px; padding-top: 32px; border-top: 1px solid rgba(222,228,236,.18);">
 <div style="font-size: 18px; line-height: 24px;">1 THE FLOW</div>
-<div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; max-width: 1300px; line-height: 18px;">What a rider sees in each state of the car, and the input that moves it on. The numbers match the Screens board. Primary task first: from the deck the prompt is the only thing shown; once seated the pill is the only thing shown, with one action.</div>
+<div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; max-width: 1300px; line-height: 18px;">What a rider sees in each state of the car, and the input that moves it on. The numbers match the Screens board. Primary task first: from the deck the prompt is the only thing shown; once seated the panel is the only thing shown, with one action.</div>
 <table style="border-collapse: collapse; font-size: 12px; text-transform: none; letter-spacing: 0.02em; width: 1344px;">
 <tr>
 <th style="text-align: left; font-weight: 500; color: rgba(222,228,236,.55); padding: 8px 16px 8px 0; border-bottom: 1px solid rgba(222,228,236,.18); width: 40px;">#</th>
@@ -44,14 +44,35 @@ button{font-family:inherit;font-weight:500;text-transform:uppercase;cursor:defau
 </table>
 </section>
 
-<section style="display: flex; flex-direction: column; gap: 24px; padding-top: 32px; border-top: 1px solid rgba(222,228,236,.18);">
-<div style="font-size: 18px; line-height: 24px;">2 ANATOMY AT 3X</div>
+<section data-section="2 ANATOMY AT 2X" style="display: flex; flex-direction: column; gap: 24px; padding-top: 32px; border-top: 1px solid rgba(222,228,236,.18);">
+<div style="font-size: 18px; line-height: 24px;">2 ANATOMY AT 2X</div>
 <div style="display: flex; gap: 48px; align-items: flex-start;">
-<div style="display: flex; flex-direction: column; gap: 12px;">
-<div style="padding: 24px; background: #101214; border-radius: 4px; width: 680px; height: 186px; box-sizing: border-box;">
-<div style="transform: scale(3); transform-origin: 0 0; width: max-content;">
-<div role="group" aria-label="House prompt pill" style="height: 46px; box-sizing: border-box; padding: 6px 14px 6px 6px; display: inline-flex; align-items: center; gap: 8px; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 23px;">
-<span style="width: 28px; height: 28px; box-sizing: border-box; border: 2px solid rgba(222,228,236,.5); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; line-height: 12px;">E</span>
+<div style="display: flex; flex-direction: column; gap: 12px; width: 560px;">
+<div data-shot="anatomy panel" style="padding: 24px; background: #3A3F45; border-radius: 4px; width: 560px; height: 392px; box-sizing: border-box;">
+<div style="transform: scale(2); transform-origin: 0 0; width: max-content;">
+<section data-hud="sky car panel" data-pad="20" aria-label="Sky car" style="display: inline-flex; flex-direction: column; gap: 16px; box-sizing: border-box; min-width: 232px; padding: 20px; background: rgba(20,22,24,.95); border: 2px solid rgba(222,228,236,.3); border-radius: 12px; color: #DEE4EC;">
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+<div style="font-size: 18px; line-height: 24px; white-space: nowrap;">SKY GARDEN</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 20px;">
+<span style="display: grid; flex: 1 0 auto;"><span style="grid-area: 1 / 1; white-space: nowrap; font-size: 12px; line-height: 16px; color: rgba(222,228,236,.55);">LEAVING IN</span><sc-for list="{{status}}" as="g" hint-placeholder-count="6"><span aria-hidden="true" style="grid-area: 1 / 1; visibility: hidden; white-space: nowrap; font-size: 12px; line-height: 16px;">{{g}}</span></sc-for></span>
+<span style="display: grid; flex: none; justify-items: end; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums;"><span style="grid-area: 1 / 1; white-space: nowrap;">0:04</span><span aria-hidden="true" style="grid-area: 1 / 1; visibility: hidden; white-space: nowrap;">0:00</span></span>
+</div>
+</div>
+<div style="height: 1px; flex: none; background: rgba(222,228,236,.18);"></div>
+<div style="display: grid;">
+<button type="button" data-target="" data-pad="12" style="grid-area: 1 / 1; width: 100%; height: 44px; box-sizing: border-box; border-radius: 22px; padding: 0 12px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12px; line-height: 16px; letter-spacing: .04em; white-space: nowrap; border: 2px solid #DEE4EC; background: #DEE4EC; color: #121212;"><span style="white-space: nowrap;">RIDE NOW</span><span data-box="" style="width: 28px; height: 28px; flex: none; box-sizing: border-box; border: 2px solid rgba(18,18,18,.5); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; line-height: 12px; color: #121212;">E</span></button>
+<sc-for list="{{acts}}" as="g" hint-placeholder-count="3"><div aria-hidden="true" style="grid-area: 1 / 1; visibility: hidden; display: flex; align-items: center; gap: 8px; height: 44px; box-sizing: border-box; padding: 0 14px; font-size: 12px; line-height: 16px; letter-spacing: .04em;"><span style="white-space: nowrap;">{{g}}</span><span style="width: 28px; height: 28px; flex: none;"></span></div></sc-for>
+</div>
+</section>
+</div>
+</div>
+<div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; line-height: 18px;">The panel (Boarding, keyboard, day glass). A Pane in the lift HUD's slot: glass with its 2 px edge at 30 %, CornerRadius 12, PanelPadding 20; Kit.Lifts.Hud.Width 232 wide with its edge line, so its content is 188, wider only when the ride's widest words need it (here RIDE TO MOONLIGHT and its key cap: 248). Top to bottom: the destination (TITLE 18, a 24 line); TightGap 4; the status row (20 tall): the label (META 12, 55 %; a result at 100 %) left in a slot as wide as the widest status word, the clock (VALUE 14, tabular digits) right in a slot as wide as 0:00; SectionGap 16, the Rule (Hairline at 18 %), SectionGap 16; the Button, ButtonHeight 44, the content's full width, its words and KeyCap (28, RowGap 8 after the words) centred as one group with ChipPaddingX 12 or more clear of the ring. 169 tall in every state.</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px; width: 560px;">
+<div data-shot="anatomy prompt" style="padding: 24px; background: #3A3F45; border-radius: 4px; width: 560px; height: 148px; box-sizing: border-box;">
+<div style="transform: scale(2); transform-origin: 0 0; width: max-content;">
+<div data-hud="prompt" data-pad="16" role="group" aria-label="House prompt pill" style="height: 46px; box-sizing: border-box; padding: 6px 16px 6px 8px; display: inline-flex; align-items: center; gap: 8px; background: rgba(20,22,24,.95); border: 2px solid rgba(222,228,236,.3); border-radius: 23px;">
+<span data-box="" style="width: 28px; height: 28px; flex: none; box-sizing: border-box; border: 2px solid rgba(222,228,236,.5); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; line-height: 12px;">E</span>
 <span style="display: inline-flex; flex-direction: column; gap: 4px;">
 <span style="font-size: 14px; line-height: 14px; white-space: nowrap;">RIDE TO SKY GARDEN</span>
 <span style="font-size: 12px; line-height: 12px; color: rgba(222,228,236,.55); white-space: nowrap;">SKY CAR</span>
@@ -59,31 +80,12 @@ button{font-family:inherit;font-weight:500;text-transform:uppercase;cursor:defau
 </div>
 </div>
 </div>
-<div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; max-width: 680px; line-height: 18px;">The world prompt: the house prompt pill (HousePrompts, HousePromptRules.size) on the car's RideAt attachment, laid out at max(PanelMinScale, HUD scale): the design, which needs HousePrompts to change (Q1). 194.8 x 46 at scale 1: RowGap 8 in on the left, top and bottom, PillLargePaddingX 16 on the right; the KeyCap 28 (KeyCapSize, KeyCapRadius 6), RowGap 8, then the ActionText (14, Primary, 134.8) over the ObjectText (12, Secondary, 45.6) Unit 4 apart. ActionText is Kit.SkyCar.Words (item 13: RIDE TO SKY GARDEN or RIDE TO MOONLIGHT, the user's words, so the two-word label metric yields to them); ObjectText is SKY CAR, or LEAVING IN and the clock while Boarding. On touch the cap is the word TAP (Kit.Player.PromptTapWord, 12, Secondary); on a gamepad it is X.</div>
-</div>
-<div style="display: flex; flex-direction: column; gap: 12px;">
-<div style="padding: 24px; background: #101214; border-radius: 4px; width: 820px; height: 186px; box-sizing: border-box;">
-<div style="transform: scale(3); transform-origin: 0 0; width: max-content; position: relative;">
-<div role="group" aria-label="Sky car pill" style="height: 44px; box-sizing: border-box; display: inline-flex; align-items: center; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 22px;">
-<span style="width: 14px; flex: none;"></span>
-<span style="font-size: 12px; line-height: 16px; white-space: nowrap; width: 61.6px; flex: none;">LEAVING IN</span>
-<span style="width: 8px; flex: none;"></span>
-<span style="font-size: 14px; line-height: 20px; white-space: nowrap; width: 28px; flex: none;">0:04</span>
-<span style="width: 16px; flex: none;"></span>
-<span style="width: 28px; height: 28px; flex: none; box-sizing: border-box; border: 2px solid rgba(222,228,236,.5); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; line-height: 12px;">E</span>
-<span style="width: 8px; flex: none;"></span>
-<button type="button" style="width: 84px; height: 28px; flex: none; box-sizing: border-box; border-radius: 14px; border: 2px solid #DEE4EC; background: #DEE4EC; color: #121212; font-size: 12px; line-height: 16px; letter-spacing: 0.04em; padding: 0;">RIDE NOW</button>
-<span style="width: 6px; flex: none;"></span>
-</div>
-<div aria-hidden="true" style="position: absolute; left: 129.6px; top: 0; width: 128px; height: 44px; outline: 1px dashed rgba(210,74,58,.7); outline-offset: -1px; border-radius: 0 22px 22px 0;"></div>
-</div>
-</div>
-<div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; max-width: 820px; line-height: 18px;">The screen pill: the house SlotPill, slot Emergency (HudSlotPillRules.row), 257.6 x 44 at scale 1 with a keyboard (221.6 on touch, no cap). SectionGap 16 before the words; LEAVING IN (HEADING 12, Primary, 61.6), RowGap 8, the clock (VALUE 14, Primary) in a fixed 28 box; SectionGap 16; the compact Button: its KeyCap 28, RowGap 8, then its 28 face (words + 2 ChipPaddingX, up to the Unit: RIDE NOW 84, SKIP 52, RIDE TO MOONLIGHT 140), concentric in the round end with an 8 nest. The red dashed box is the Button's hit box: cap, gap and face, the pill's full 44 tall, so touch keeps 44. Glass and its 30 % edge as every plate (day glass 95 % in daylight).</div>
+<div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; line-height: 18px;">The world prompt: the house prompt pill (HousePrompts, HousePromptRules.size) on the car's RideAt attachment, laid out at max(PanelMinScale, HUD scale) on every screen (item 64), so its text is 12 px or more and the pill, the touch target, 46 tall. The KeyCap 28 stands RowGap 8 in from the round end; the ActionText (14, Primary) over the ObjectText (12, Secondary) TightGap 4 apart, PillLargePaddingX 16 clear of the right end. On touch the cap is the word TAP (Kit.Player.PromptTapWord, 12, Secondary), which stands PillLargePaddingX 16 in, as words do. ActionText is Kit.SkyCar.Words (item 13: RIDE TO SKY GARDEN or RIDE TO MOONLIGHT); ObjectText is SKY CAR, or LEAVING IN and the clock while Boarding.</div>
 </div>
 </div>
 </section>
 
-<section style="display: flex; flex-direction: column; gap: 16px; padding-top: 32px; border-top: 1px solid rgba(222,228,236,.18);">
+<section data-section="3 INPUTS" style="display: flex; flex-direction: column; gap: 16px; padding-top: 32px; border-top: 1px solid rgba(222,228,236,.18);">
 <div style="font-size: 18px; line-height: 24px;">3 INPUTS</div>
 <table style="border-collapse: collapse; font-size: 12px; text-transform: none; letter-spacing: 0.02em; width: 1344px;">
 <tr>
@@ -105,10 +107,10 @@ button{font-family:inherit;font-weight:500;text-transform:uppercase;cursor:defau
 </table>
 </section>
 
-<section style="display: flex; flex-direction: column; gap: 16px; padding-top: 32px; border-top: 1px solid rgba(222,228,236,.18);">
+<section data-section="4 RULES FOR THE BUILD" style="display: flex; flex-direction: column; gap: 16px; padding-top: 32px; border-top: 1px solid rgba(222,228,236,.18);">
 <div style="font-size: 18px; line-height: 24px;">4 RULES FOR THE BUILD</div>
 <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 48px;">
-<sc-for list="{{rules}}" as="r" hint-placeholder-count="10">
+<sc-for list="{{rules}}" as="r" hint-placeholder-count="12">
 <div style="display: flex; gap: 12px; align-items: flex-start;">
 <span style="color: rgba(222,228,236,.55); width: 28px; flex: none;">{{r.n}}</span>
 <span style="color: rgba(222,228,236,.75); text-transform: none; letter-spacing: 0.02em; line-height: 18px;">{{r.t}}</span>
@@ -117,7 +119,7 @@ button{font-family:inherit;font-weight:500;text-transform:uppercase;cursor:defau
 </div>
 </section>
 
-<section style="display: flex; flex-direction: column; gap: 16px; padding-top: 32px; border-top: 1px solid rgba(222,228,236,.18);">
+<section data-section="5 OPEN FOR DIR1" style="display: flex; flex-direction: column; gap: 16px; padding-top: 32px; border-top: 1px solid rgba(222,228,236,.18);">
 <div style="font-size: 18px; line-height: 24px;">5 OPEN FOR DIR1</div>
 <div style="display: flex; flex-direction: column; gap: 12px; max-width: 1300px;">
 <sc-for list="{{open}}" as="r" hint-placeholder-count="2">
@@ -130,61 +132,60 @@ button{font-family:inherit;font-weight:500;text-transform:uppercase;cursor:defau
 </section>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3700}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3600}}'>
 class Component extends DCLogic {
   renderVals() {
+    const status = ['LEAVING IN', 'WAITING FOR PAD', 'ARRIVING IN', 'SKIP FAILED', 'LANDED', 'RIDE FAILED'];
+    const acts = ['RIDE NOW', 'SKIP', 'RIDE TO MOONLIGHT'];
     const f = (n, state, car, shows, input) => ({ n, state, car, shows, input });
     const flow = [
       f('1', 'Docked, in reach', 'Docked', 'Prompt: RIDE TO SKY GARDEN over SKY CAR', 'E, X or TAP on the prompt seats the rider in the nearest free seat, starts the 5 s countdown (item 23) and plays the RIDE chime: state 5.'),
       f('2', 'Docked, car full or out of reach', 'Docked', 'Nothing', 'The prompt shows only on a car with a free seat, within its MaxActivationDistance.'),
-      f('3', 'Pick card (more than two bays; future)', 'Docked', 'Prompt: RIDE over SKY CAR; its press opens the card: SKY CAR over one SECONDARY button per bay', 'A bay button seats the rider and starts the countdown (Pending while the server answers; RIDE FAILED as a Notice if refused). The prompt again, walking past its reach, B, or another panel closes the card. With today\'s two bays it never opens (the director\'s call: more than two bays).'),
+      f('3', 'Pick view (more than two bays; future)', 'Docked', 'Panel: SKY CAR, then one SECONDARY button per other bay', 'The prompt reads RIDE; its press seats the rider and the panel opens on this view (rule R1: the panel shows only while seated). A bay button starts the countdown: state 5 (Pending while the server answers; RIDE FAILED as a Notice if refused). Jump stands up and the panel goes. With today\'s two bays it never shows (the director\'s call: more than two bays).'),
       f('4', 'Boarding, near, not seated', 'Boarding', 'Prompt: RIDE TO SKY GARDEN over LEAVING IN 0:04', 'The prompt seats a newcomer on that flight: state 5. It goes when the car fills or the countdown ends.'),
-      f('5', 'Boarding, seated', 'Boarding', 'Pill: LEAVING IN 0:04 | E RIDE NOW (no world prompt while seated)', 'Any seated rider\'s RIDE NOW (E, X, click, tap) goes at once (item 23). Jump stands the rider up and the pill goes. The countdown\'s end goes on to 7 or 8.'),
+      f('5', 'Boarding, seated', 'Boarding', 'Panel: SKY GARDEN; LEAVING IN 0:04; RIDE NOW E (no world prompt while seated)', 'Any seated rider\'s RIDE NOW (E, X, click, tap) goes at once (item 23). Jump stands the rider up and the panel goes. The countdown\'s end goes on to 7 or 8.'),
       f('6', 'Boarding, everyone stood up', 'Docked or Landed', 'As state 1 at home; as state 14 at an arrival pad', 'The countdown is cancelled; no message. At an arrival pad the car is Landed again and its dwell restarts (runtime.md).'),
-      f('7', 'Holding (on the departure deck)', 'Holding', 'Pill: WAITING FOR PAD | E SKIP (SKIP proposed: question 2)', 'The doors are shut and the seat locked. The pad freed: state 8.'),
-      f('8', 'Flying', 'Flying', 'Pill: SKY GARDEN 0:18 | E SKIP', 'The clock is the time to touchdown. SKIP moves just this rider to the destination deck (item 1).'),
-      f('9', 'SKIP pending', 'Flying', 'Pill: SKIP pending (outline pulses after PendingDelay 0.3 s)', 'No press while pending. The server streams the deck in (bounded wait), then moves the rider: state 11.'),
-      f('10', 'SKIP failed', 'Flying', 'Pill: SKIP FAILED 0:15 | E SKIP', 'SKIP FAILED takes the word\'s place for Kit.SkyCar.SkipFailHold (3 s, new), then SKY GARDEN is back. SKIP is at rest at once, so the rider can try again; the clock never stops.'),
-      f('11', 'SKIP done', 'Flying on', 'Nothing: the rider stands on the destination deck facing the lobby', 'The pill clears as the seat frees the rider.'),
-      f('12', 'Docking (the descent)', 'Flying', 'Pill: SKY GARDEN 0:02 | E SKIP', 'SKIP stays live till touchdown. At touchdown the docking chime plays and the pill becomes state 13.'),
-      f('13', 'Landed, still seated', 'Landed, or Docked after a ride home', 'Pill: LANDED | E RIDE TO MOONLIGHT (at home: RIDE TO SKY GARDEN)', 'RIDE TO starts a ride to the other bay: state 5 with that destination. Jump stands up and the pill goes. At an arrival pad, riders still seated at Kit.SkyCar.StrandTimeout are stood up with no countdown and no message (the director\'s call). A ride home ends Docked on the home pad (runtime.md): the same pill shows, with no timer, until the rider stands or rides. With more than two bays the action reads RIDE and opens the pick card.'),
+      f('7', 'Holding (on the departure deck)', 'Holding', 'Panel: SKY GARDEN; WAITING FOR PAD; SKIP E', 'The doors are shut and the seat locked. SKIP stays (the director\'s call; item 11). The pad freed: state 8.'),
+      f('8', 'Flying', 'Flying', 'Panel: SKY GARDEN; ARRIVING IN 0:18; SKIP E', 'The clock is the time to touchdown. SKIP moves just this rider to the destination deck (item 1).'),
+      f('9', 'SKIP pending', 'Flying', 'Panel: SKIP pending (its outline pulses after PendingDelay 0.3 s)', 'No press while pending. The server streams the deck in (bounded wait), then moves the rider: state 11.'),
+      f('10', 'SKIP failed', 'Flying', 'Panel: SKY GARDEN; SKIP FAILED 0:15; SKIP E', 'SKIP FAILED takes the label\'s place for Kit.SkyCar.SkipFailHold (3 s, new), then ARRIVING IN is back. SKIP is at rest at once, so the rider can try again; the clock never stops.'),
+      f('11', 'SKIP done', 'Flying on', 'Nothing: the rider stands on the destination deck facing the lobby', 'The panel goes as the seat frees the rider.'),
+      f('12', 'Docking (the descent)', 'Flying', 'Panel: SKY GARDEN; ARRIVING IN 0:02; SKIP E', 'SKIP stays live till touchdown. At touchdown the docking chime plays and the panel becomes state 13.'),
+      f('13', 'Landed, still seated', 'Landed, or Docked after a ride home', 'Panel: SKY GARDEN; LANDED; RIDE TO MOONLIGHT E (at home: MOONLIGHT; LANDED; RIDE TO SKY GARDEN)', 'RIDE TO starts a ride to the other bay: state 5 with that destination. Jump stands up and the panel goes. At an arrival pad, riders still seated at Kit.SkyCar.StrandTimeout are stood up with no countdown and no message (the director\'s call). A ride home ends Docked on the home pad (runtime.md): the same panel shows, with no clock, until the rider stands or rides. With more than two bays the action reads RIDE and opens the pick view.'),
       f('14', 'Landed at the arrival pad, someone near', 'Landed', 'Prompt: RIDE TO MOONLIGHT over SKY CAR', 'As state 1, toward the car\'s home bay.'),
-      f('15', 'Returning', 'Returning', 'Nothing: no prompt, no pill', 'The car flies home empty (answer 7).'),
-      f('16', 'REDUCE MOTION', 'Flying', 'The same pill; the horizon stays level', 'Item 57: the camera keeps the car\'s heading and position, not its bank and pitch. The HUD has no tweens; Pending holds a steady outline.')
+      f('15', 'Returning', 'Returning', 'Nothing: no prompt, no panel', 'The car flies home empty (answer 7).'),
+      f('16', 'REDUCE MOTION', 'Flying', 'The same panel; the horizon stays level', 'Item 57: the camera keeps the car\'s heading and position, not its bank and pitch. The HUD has no tweens; Pending holds a steady outline.')
     ];
     const i = (a, k, g, t, n) => ({ a, k, g, t, n });
     const inputs = [
-      i('RIDE TO (the prompt)', 'E (the prompt\'s KeyboardKeyCode)', 'X (its GamepadKeyCode)', 'TAP the pill', 'HoldDuration 0: boarding is undone by standing up before the countdown ends.'),
-      i('RIDE NOW', 'E, or click', 'X; or Select to the pill, then A', 'Tap the button', 'The director\'s call: RIDE NOW works from the prompt\'s key as well as the button (item 23).'),
+      i('RIDE TO (the prompt)', 'E (the prompt\'s KeyboardKeyCode)', 'X (its GamepadKeyCode)', 'TAP the prompt', 'HoldDuration 0: boarding is undone by standing up before the countdown ends.'),
+      i('RIDE NOW', 'E, or click', 'X; or Select to the panel, then A', 'Tap the button', 'The director\'s call: RIDE NOW works from the prompt\'s key as well as the button (item 23).'),
       i('SKIP', 'E, or click', 'X; or Select, then A', 'Tap', 'ConfirmGuard 0.4 s after SKIP appears: a double press of RIDE NOW can\'t skip.'),
       i('RIDE TO (landed)', 'E, or click', 'X; or Select, then A', 'Tap', 'ConfirmGuard 0.4 s after it appears: a late SKIP press at touchdown can\'t ride home; a ride is undone by standing up in the countdown.'),
-      i('Stand up', 'Space', 'A', 'The jump button', 'Boarding and Landed only. Locked in Holding and Flying (item 11): the jump button and RUN hide on touch.'),
-      i('Pick a bay (future)', 'Click a row', 'Focus starts on the first row; D-pad, A', 'Tap a row', 'B closes the card, as the prompt again does.'),
-      i('Leave the pill\'s focus', '', 'B', '', 'Focus goes back to the game; the pill stays.')
+      i('Stand up', 'Space', 'A', 'The jump button', 'Boarding, Landed and the pick view only. Locked in Holding and Flying (item 11): the jump button and RUN hide on touch.'),
+      i('Pick a bay (future)', 'Click a row', 'Focus starts on the first row; D-pad, A', 'Tap a row', 'Standing up leaves the view, as it leaves the seat.'),
+      i('Leave the panel\'s focus', '', 'B', '', 'Focus goes back to the game; the panel stays.')
     ];
     const r = (n, t) => ({ n, t });
     const rules = [
-      r('R1', 'The pill is the house SlotPill in the Emergency slot (HudRegions Action region), laid out at max(PanelMinScale, HUD scale). It shows only while the local Humanoid sits in a sky car seat (SeatPart tagged SeatTag) and the car is Boarding, Holding, Flying or Landed, or Docked after a ride home with the rider still seated; HudSlotPill.clear when the rider stands or the car leaves those states.'),
-      r('R2', 'No world prompt while seated: while the local rider sits in any sky car seat, no ProximityPrompt is enabled on that client. So no other car\'s RIDE prompt (each bay has three pads) and no other prompt can take E or X from the pill, and a RIDE press can never move a seated rider to another car. ProximityPromptService.Enabled already has a writer, photo mode (PhotoCamera saves it, sets it false and restores the saved value), so a second writer could leave every prompt off: a rider who opens photo mode in flight and stands before closing it. The switch needs one owner: a reason-counted prompt gate in the player area that photo mode and the sky car both go through, prompts on only while no reason holds them off (question Q4). Off the seat, the car\'s own prompt shows only on a Docked, Boarding or Landed car with a free seat.'),
-      r('R3', 'One key for the pill\'s one action: the prompt\'s own KeyboardKeyCode and GamepadKeyCode (E and X), read from the car\'s prompt, never copied, bound with ContextActionService above the default priority and sunk. Never Space, A or B. Each new action ignores that key for ConfirmGuard (0.4 s) after it appears.'),
-      r('R4', 'No focus on arrival, unlike the other Emergency pills (takesFocus): in Boarding and Landed A is jump, which stands the rider up, and focus on the pill would turn that A into RIDE NOW. X does the action; the gamepad\'s Select still reaches the pill as any house GUI, and B gives focus back.'),
-      r('R5', 'The clock is m:ss to the second, counted from the server time (the car\'s Start attribute, the path\'s duration and GetServerTimeNow), in a VALUE box as wide as the widest clock (0:00, 26.7 at 14, to 28 on the Unit), so a tick never resizes the pill. The locked states share one word group as wide as the widest they show (SKY GARDEN or SKIP FAILED, 69.8, plus RowGap and the clock: 105.8; WAITING FOR PAD is 99.6), so SKIP never moves from Holding through touchdown.'),
+      r('R1', 'The panel shows only while the local Humanoid sits in a sky car seat (SeatPart tagged SeatTag), and the car is Boarding, Holding, Flying or Landed, or Docked after a ride home with the rider still seated, or Docked with more than two bays (the pick view). It never shows to a player who isn\'t seated (dir1, 2026-11-13). It goes as the rider stands or the car leaves those states. It is a Pane in the lift HUD\'s slot, laid out at max(PanelMinScale, HUD scale), with the lift HUD\'s look: glass, its edge line, CornerRadius, PanelPadding.'),
+      r('R2', 'No world prompt while seated: while the local rider sits in any sky car seat, no ProximityPrompt is enabled on that client, so no other car\'s RIDE prompt and no other prompt can take E or X from the panel. The switch goes through the reason-counted prompt gate in the player area that photo mode also uses (the director\'s call, Q4, routed to the player area). Off the seat, the car\'s own prompt shows only on a Docked, Boarding or Landed car with a free seat.'),
+      r('R3', 'One key for the panel\'s one action: the prompt\'s own KeyboardKeyCode and GamepadKeyCode (E and X), read from the car\'s prompt, never copied, bound with ContextActionService above the default priority and sunk. Never Space, A or B. Each new action ignores that key for ConfirmGuard (0.4 s) after it appears.'),
+      r('R4', 'No focus on arrival: in Boarding and Landed A is jump, which stands the rider up, and focus on the panel would turn that A into RIDE NOW. X does the action; the gamepad\'s Select still reaches the panel as any house GUI, and B gives focus back. The pick view is the exception: it takes focus on its first row.'),
+      r('R5', 'Fixed slots, never typed widths. The clock is m:ss to the second, from the server time (the car\'s Start attribute, the path\'s duration and GetServerTimeNow), in tabular digits, right-aligned in a slot as wide as the widest clock (0:00, measured); the status label stands left in a slot as wide as the widest status word (measured: LEAVING IN, WAITING FOR PAD, ARRIVING IN, SKIP FAILED, LANDED, RIDE FAILED), RowGap or more from the clock. Neither moves on a tick or a state change. In Holding and Landed the clock slot stays, empty.'),
       r('R6', 'The HUD stays still: no roll, pitch, bob, shake or slide, in any state, with or without REDUCE MOTION. The camera rolls and pitches with the car by default (item 54); REDUCE MOTION levels the horizon (item 57).'),
-      r('R7', 'Room: a pill that doesn\'t fit its room drops its first word group (the Emergency pill\'s compact form); past that, the action\'s words fit by HudTypeRules.fit (whole words, then ...). Today\'s bay names fit every screen with room to spare (Metrics 2). A face is its words plus 2 ChipPaddingX, up to the Unit, with the width rounded to 0.1 px first, so float noise never adds a Unit (RIDE TO SKY GARDEN: 116.0 + 24 = 140, not 144).'),
-      r('R8', 'Touch: the jump button and RUN hide while the seat is locked (Holding, Flying, docking) and show again at touchdown. In Boarding they show, since jump is how a rider stands up.'),
-      r('R9', 'Pick card (future): a Pane opened by the prompt as the DESK panel is (DECISIONS b29-13): PaneHeader SKY CAR, then an ActionStack of SECONDARY Stack buttons, one per destination bay, BayName as words. No close button. Desktop: the Panel region beside the rail. Phone, as drawn: top right, its bottom ButtonGap x s over the jump button, the rail hidden. That is a proposal, not a pin around the screen\'s owner: HudRegions.solve (tested, not yet wired) slides the card down beside RUN on 844 x 390 and hides it on 667 x 375 for lack of room, so the Panel region needs a phone rule first (question Q5). It is a future state: it never opens with two bays.'),
-      r('R10', 'Sounds are the runtime\'s (answer 37): the RIDE chime on the prompt\'s press and on RIDE TO, the docking chime at touchdown. The pill adds no sound of its own.'),
-      r('R11', 'Glass by day (metric 4): a rider seated in a sky car counts as outdoors for the daylight glass, and both decks are outdoor areas, so the pill and prompt stand on day glass (95 %) by day. This needs GlassDaylight.isOutdoors to take the seat (SeatPart tagged SeatTag on a sky car) and Kit.Display.GlassDayAreas to name the decks\' areas (question Q3). By night the night glass passes on the dark sky.'),
-      r('R12', 'Results: a pill shows a result in its word slot, as SKIP FAILED; a refused RIDE TO reads RIDE FAILED there for SkipFailHold, its action back at rest. A refused RIDE NOW needs no words: the pending outline stops and the countdown runs on. A refused prompt press (the last seat taken at the same moment) changes nothing: the car is full, so its prompt hides. The pick card, a Pane, shows its result as a Notice in the row\'s slot, the house pattern for a stack; the pill has no Notice slot, so words carry it.')
+      r('R7', 'Width: the panel is Kit.Lifts.Hud.Width (232) with its edge line, or wider when the ride\'s widest content needs it: its widest action\'s words, RowGap and the KeyCap (keyboard and gamepad), plus 2 ChipPaddingX, or its status slot, RowGap and clock slot, each plus 2 (RingWidth + PanelPadding), measured with HudText.width and rounded up to the Unit. It is fixed for the ride, so it never changes width between states. Past PaneWidth (320) the words fit by HudTypeRules.fit (the next tier, then whole words before ...).'),
+      r('R8', 'Place: the lift HUD\'s (LiftHudLayout.place, Kit.Lifts.Hud): ScreenMargin in from the safe area\'s left, centred in the usable height under the topbar\'s inset; under SmallBelow (420 px of usable height: a phone) its bottom SmallBottom (0.35) of the usable height up, or ScreenMargin under the inset where the screen is too short. It keeps clear of the thumbstick\'s resting ring (its top 93 px up on a phone); the thumbstick area is inert while seated, so the panel may stand over it. The lift HUD and the sky car panel never show together. One height in every ride state: 169 at scale 1 (the pick view, 197 with two rows, is the tallest when there are more than two bays, and then the panel keeps that height for the ride).'),
+      r('R9', 'Touch: the jump button and RUN hide while the seat is locked (Holding, Flying, docking) and show again at touchdown. In Boarding, Landed and the pick view they show, since jump is how a rider stands up.'),
+      r('R10', 'Sounds are the runtime\'s (answer 37): the RIDE chime on the prompt\'s press and on RIDE TO, the docking chime at touchdown. The panel adds no sound of its own.'),
+      r('R11', 'Glass by day (metric 4): a rider seated in a sky car counts as outdoors for the daylight glass, and both decks are outdoor areas, so the panel and prompt stand on day glass (95 %) by day (the director\'s call, Q3, routed to the player area). By night the night glass passes on the dark sky.'),
+      r('R12', 'Results: the panel shows a result in the label\'s place at full strength, as SKIP FAILED; a refused RIDE TO reads RIDE FAILED there for SkipFailHold, its action back at rest. A refused RIDE NOW needs no words: the pending outline stops and the countdown runs on. A refused prompt press (the last seat taken at the same moment) changes nothing: the car is full, so its prompt hides. In the pick view a refused bay shows a Notice (Failed) in that row\'s slot, the house pattern for a stack.')
     ];
     const open = [
-      r('Q1', 'House prompts drop under 12 px today. HousePrompts lays the prompt out at the HUD scale (SettingsRules.scale): on a phone (s 0.7) the ActionText is 9.8 px, the ObjectText 8.4 px and the pill, which is the touch target, 32.2 px tall; at 1280 x 600 (s 0.83) the text is 11.7 and 10.0 px. Every house prompt does this. The boards draw the design: the prompt at max(PanelMinScale, s), as the panels and pills are, 187.9 x 46 on touch. That is a change to HousePrompts for every prompt (the player area). Approve it?'),
-      r('Q2', 'SKIP in Holding. The boards draw SKIP in the Holding pill: the doors are shut, the seat is locked and the wait for the pad has no end time, so without it the rider has no way out. runtime.md lists SKIP for Flying only. Keep SKIP in Holding?'),
-      r('Q3', 'Day glass for riders (rule R11). By day a rider in flight is in no outdoor area, so today the HUD would use the night glass over a bright sky, where the 55 % words fall to 4.12 : 1 and the resting ring to 2.90 : 1. The fix is in the player area: GlassDaylight counts a sky car seat as outdoors, and GlassDayAreas names the two decks\' areas once the bays are built. Route it to that area\'s builder?'),
-      r('Q4', 'One owner for the prompt switch (rule R2). Photo mode writes ProximityPromptService.Enabled today, and the sky car needs prompts off while seated. A reason-counted prompt gate in the player area, used by both, keeps one owner; until it exists the sky car can\'t turn prompts off safely. Route it to the player area\'s builder?'),
-      r('Q5', 'The pick card on a phone (rule R9; future, three or more bays). HudRegions.solve puts a Panel bottom right, sliding left: on 844 x 390 that is beside RUN with the hotbar pushed up, and on 667 x 375 there is no room, so the card hides. The boards draw it top right above the jump button. Should the Panel region take the top right on a phone, or should the card get a compact form? This can wait until a third bay is planned.')
+      r('Q1', 'The pick view now seats the rider first. dir1\'s rule that the panel never shows to a player who isn\'t seated means the RIDE prompt (more than two bays) seats the rider, and the panel then shows the pick view; standing up leaves it. Before, the prompt opened a card for a standing player. It is a future state (more than two bays). Keep it?'),
+      r('Q2', 'The lift HUD itself lays out at the HUD scale s, not max(PanelMinScale, s): on a phone (s 0.7) its 14 px chip words draw 9.8 px and its 44 px chips 30.8. The sky car panel lays out at max(PanelMinScale, s), so it is a little larger than the lift HUD on a phone. Route the lift HUD to the same floor (the lifts area)?')
     ];
-    return { flow, inputs, rules, open };
+    return { status, acts, flow, inputs, rules, open };
   }
 }
 </script>

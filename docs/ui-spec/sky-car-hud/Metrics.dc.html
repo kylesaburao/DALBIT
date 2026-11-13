@@ -14,13 +14,13 @@ body{margin:0}
 a{color:#DEE4EC}a:hover{color:#ffffff}
 </style>
 </helmet>
-<div style="width: 1440px; min-height: 5200px; box-sizing: border-box; padding: 40px 48px 64px; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 40px;">
+<div style="width: 1440px; min-height: 5040px; box-sizing: border-box; padding: 40px 48px 64px; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 40px;">
 <div style="display: flex; flex-direction: column; gap: 8px;">
 <div style="font-size: 24px; line-height: 32px;">PRODUCTION METRICS</div>
-<div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; max-width: 1300px; line-height: 18px;">The twelve metrics of docs/ops/ui-loop.md stage 2, measured from the same numbers the Screens board computes: Kit.Display, HudFontMetrics and the Emergency board's screen geometry. HUD scale s = height / 720 clamped to 0.7..1.4; the pill lays out at max(PanelMinScale, s); the prompt at s (the house prompt today).</div>
+<div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; max-width: 1300px; line-height: 18px;">The twelve metrics of docs/ops/ui-loop.md stage 2, computed by this board's script from Kit.Display, Kit.Lifts.Hud and the Emergency board's screen geometry (the same numbers as the Screens board). HUD scale s = height / 720 clamped to 0.7..1.4; the panel and the prompt lay out at max(PanelMinScale, s). Widths are not modelled here: every box on these boards sizes to its words, measured by the renderer (the board's browser Montserrat; in the game, HudText.width).</div>
 </div>
 <sc-for list="{{tables}}" as="tb" hint-placeholder-count="12">
-<section style="display: flex; flex-direction: column; gap: 16px; padding-top: 32px; border-top: 1px solid rgba(222,228,236,.18);">
+<section data-section="{{tb.title}}" style="display: flex; flex-direction: column; gap: 16px; padding-top: 32px; border-top: 1px solid rgba(222,228,236,.18);">
 <div style="display: flex; align-items: baseline; gap: 16px;"><span style="font-size: 18px; line-height: 24px;">{{tb.title}}</span><span style="color: rgba(222,228,236,.55);">{{tb.grade}}</span></div>
 <div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; max-width: 1300px; line-height: 18px;">{{tb.note}}</div>
 <table style="border-collapse: collapse; font-size: 12px; text-transform: none; letter-spacing: 0.02em; width: 1344px;">
@@ -33,7 +33,7 @@ a{color:#DEE4EC}a:hover{color:#ffffff}
 </sc-for>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":5200}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":5040}}'>
 class Component extends DCLogic {
   renderVals() {
     const OK = '#DEE4EC', DIM = 'rgba(222,228,236,.62)', BAD = '#E8806F';
@@ -42,54 +42,59 @@ class Component extends DCLogic {
       const ink = /^FAIL/.test(s) ? BAD : /^(PASS|FITS|N\/A)/.test(s) ? OK : DIM;
       return { t: s, ink };
     }) });
-    const r1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
-    // screens: w, h, touch; s clamped; pill at max(1, s); widest pill: Landed (261.7 keyed, 225.7 touch); the pill's room
+    const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
+    // Kit.Display, Kit.Lifts.Hud (the lift HUD's slot) and the panel's height from the same tokens as the Screens board
+    const D = { Ref: 720, MinScale: 0.7, MaxScale: 1.4, PanelMin: 1, Margin: 16, SmallBelow: 420, SmallBottom: 0.35, Btn: 44, Label: 12, Value: 14, Title: 18, Prompt: 46, RingUp: 93 };
+    const H = 2 * 2 + 2 * 20 + 24 + 4 + 20 + 2 * 16 + 1 + 44;
+    // [name, w, h, topbar inset, safe side, touch, thumbstick ring top (touch), chat bottom (desktop)]
     const screens = [
-      ['1280 x 720', 720, false, '16 to 1192 (1176.0)'], ['1280 x 600', 600, false, '16 to 1192 (1176.0)'], ['1366 x 768', 768, false, '17.1 to 1272.1 (1255.0)'],
-      ['1920 x 1080', 1080, false, '22.4 to 1796.8 (1774.4)'], ['1024 x 768 touch', 768, true, '417.6 to 930.6 (513.0)'],
-      ['844 x 390 touch', 390, true, '345.6 to 677 (331.4)'], ['667 x 375 touch', 375, true, '274.8 to 547 (272.2)']
+      ['1280 x 720', 1280, 720, 58, 0, false, null, 258], ['1280 x 600', 1280, 600, 58, 0, false, null, 258],
+      ['1366 x 768', 1366, 768, 58, 0, false, null, 258], ['1920 x 1080', 1920, 1080, 58, 0, false, null, 258],
+      ['1024 x 768 touch', 1024, 768, 58, 0, true, 628, null], ['844 x 390 touch', 844, 390, 44, 47, true, 390 - 93, null],
+      ['667 x 375 touch', 667, 375, 44, 0, true, 375 - 93, null]
     ];
     const sizeRows = screens.map((sc) => {
-      const s = Math.min(1.4, Math.max(0.7, sc[1] / 720));
-      const ps = Math.max(1, s);
-      const wide = (sc[2] ? 247.4 : 283.4) * ps;
-      const pa = 14 * s, pb = 12 * s;
-      const today = pb >= 12 ? 'PASS' : `FAIL ${r1(pa)} / ${r1(pb)}, target ${r1(46 * s)}`;
-      return row(sc[0], s.toFixed(2), ps.toFixed(2), r1(44 * ps), `${r1(12 * ps)} / ${r1(14 * ps)}`, `${r1(44 * ps)} PASS`, r1(wide), sc[3],
-        `PASS ${r1(14 * ps)} / ${r1(12 * ps)}, target ${r1(46 * ps)}`, today);
+      const s = Math.min(D.MaxScale, Math.max(D.MinScale, sc[2] / D.Ref));
+      const ps = Math.max(D.PanelMin, s);
+      const usable = sc[2] - sc[3], small = usable < D.SmallBelow, hs = H * ps, m = D.Margin * ps;
+      let top = small ? usable * (1 - D.SmallBottom) - hs : (usable - hs) / 2;
+      top = Math.max(m, Math.min(top, usable - m - hs));
+      const y = sc[3] + top, x = sc[4] + m;
+      const clear = sc[6] != null ? `${f1(sc[6] - (y + hs))} over the thumbstick ring` : `${f1(y - sc[7])} under the chat`;
+      return row(sc[0], s.toFixed(2), ps.toFixed(2), small ? 'small' : 'centred', `${f1(D.Label * ps)} / ${f1(D.Value * ps)} / ${f1(D.Title * ps)}`, `PASS ${f1(D.Btn * ps)}`,
+        `${f1(x)}, ${f1(y)} to ${f1(y + hs)}`, `PASS ${clear}`, `PASS ${f1(14 * ps)} / ${f1(12 * ps)}, ${f1(D.Prompt * ps)} tall`);
     });
     const tables = [
-      { title: '1 SCREEN-SIZE MATRIX', grade: 'must', note: 'Pill and prompt text and targets pass everywhere, since both lay out at max(PanelMinScale, s): the design. The last column is HousePrompts today, at s: under 12 px text and a 32.2 px touch target wherever s < 1 (1280 x 600 and both phones), a house-wide issue, question Q1. Breakpoints: there is one layout. Touch drops the key cap (36 px narrower); a pill wider than its room drops its first word group (rule R7), which no real name needs on any of these screens. The tablet and 667 x 375 frames are on the Screens board.',
-        head: ['Screen', 'HUD scale s', 'Pill scale', 'Pill height', 'Pill text HEADING / VALUE px', 'Target px', 'Widest pill (LANDED) px', 'Pill room across', 'Prompt, the design: text px, target', 'Prompt today (at s)'],
+      { title: '1 SCREEN-SIZE MATRIX', grade: 'must', note: 'The panel and the prompt lay out at max(PanelMinScale, s), so text stays 12 px or more and targets 44 or more on every screen (the prompt by item 64). Breakpoint: the lift HUD\'s, Kit.Lifts.Hud.SmallBelow (420 px of usable height): under it the panel stands with its bottom 0.35 of the usable height up, else centred. Touch drops the key cap. The tablet and 667 x 375 frames are on the Screens board.',
+        head: ['Screen', 'HUD scale s', 'Panel scale', 'Layout', 'Text META / VALUE / TITLE px', 'Target px', 'Panel left, top to bottom', 'Clearance', 'Prompt: text px, height'],
         rows: sizeRows },
-      { title: '2 WORST-CASE CONTENT', grade: 'must', note: 'No player names, balances or prices appear (the ride is free). The variable strings are the bay names (Pad BayName attributes) and the clock.',
-        head: ['String', 'Where', 'Width', 'Room', 'Result'],
+      { title: '2 WORST-CASE CONTENT', grade: 'must', note: 'No player names, balances or prices appear (the ride is free). The variable strings are the bay names (Pad BayName attributes), the status words and the clock. Every slot is as wide as the widest it can show, so no real string is cut. The board\'s browser Montserrat at CSS px draws a little wider than Studio does at the same TextSize (Studio\'s TextSize is the line, 1219/1000 of the em), so the board\'s keyboard panel is 248 wide where the game\'s, from HudFontMetrics (RIDE TO MOONLIGHT 113.1 at 12), is 232; each sizes from its own measure, so neither overlaps.',
+        head: ['String', 'Where', 'Rule', 'Result'],
         rows: [
-          row('SKY GARDEN, MOONLIGHT', 'flight pill word', '69.8, 66.9 at 12', 'word slot 69.8', 'FITS: the slot is the widest of SKY GARDEN and SKIP FAILED'),
-          row('RIDE TO MOONLIGHT', 'landed pill action, touch', 'face 140; pill 247.4', '844: 331.4; 667: 272.2', 'FITS with 84.0 and 24.8 to spare'),
-          row('RIDE TO SKY GARDEN (a Sky Garden car at MOONLIGHT)', 'landed pill action', '116.0 at 12 exactly; face 140 (116.0 + 24, on the Unit)', 'as above', 'FITS: the same 247.4; rule R7 rounds the width to 0.1 px before the Unit, so float noise never gives 144'),
-          row('RIDE FAILED over LANDED', 'landed word slot', '67.4 over 45.7', 'slot 67.4', 'FITS: the slot is the wider'),
-          row('20 x W (232 at 12)', 'flight pill word, touch', 'pill 360.0', '844: 331.4', 'FITS by rule R7: the word drops; the pill reads 0:18 and SKIP (120.0)'),
-          row('RIDE TO + 20 x W (278.2 at 12)', 'landed pill action, touch', 'face 304; pill 411.4', '844: 331.4; 667: 272.2', 'FITS by rule R7: LANDED drops (320.0 on 844); on 667 the words fit by HudTypeRules.fit into a 256 face'),
-          row('RIDE TO + 20 x W (321.7 at 14)', 'prompt', '381.7 at scale 1', 'world billboard', 'FITS: a billboard has no room limit'),
-          row('20 x W', 'pick card row', '232 at 12', '256 (280 less 2 x 12)', 'FITS'),
-          row('Clock', 'pills, prompt', 'm:ss, box 28 (0:00 = 26.7)', 'fixed box', 'FITS: up to 9:59; flights are about 25 s; Holding shows no clock')
+          row('SKY GARDEN, MOONLIGHT', 'panel title (TITLE 18)', 'the content width', 'FITS in 188'),
+          row('WAITING FOR PAD (the widest status word)', 'status label slot', 'the slot is as wide as the widest status word', 'FITS: it sets the slot; the clock slot keeps its place'),
+          row('RIDE TO MOONLIGHT and its key cap', 'panel action', 'rule R7: the panel widens to its widest action, for the whole ride', 'FITS: the panel is one width in every state of the ride'),
+          row('RIDE FAILED, SKIP FAILED', 'status label slot', 'in the slot\'s ghosts', 'FITS'),
+          row('20 x W', 'panel title and action', 'rule R7: up to PaneWidth 320, then HudTypeRules.fit (next tier, then whole words before ...)', 'FITS by rule (Parts 5 draws it)'),
+          row('20 x W', 'pick view row', 'the row is the content\'s width; HudTypeRules.fit past it', 'FITS by rule'),
+          row('Clock', 'panel, prompt', 'm:ss in tabular digits; the slot is as wide as 0:00', 'FITS: up to 9:59; flights are about 25 s; Holding and Landed show none')
         ] },
       { title: '3 PURCHASE INTEGRITY', grade: 'must', note: 'The ride is free (brief 68 item 17). Nothing on these boards spends MOON or Robux.',
         head: ['Check', 'Result'],
         rows: [row('Price beside every spend; no upsell; free path as visible; irreversibility; honest timers; policy-hidden states', 'N/A: no spend. The clocks are honest: computed from the server\'s Start and the path\'s duration.')] },
-      { title: '4 CONTRAST ON THE REAL BACKGROUND', grade: 'must', note: 'Glass #141618 at 85 % by night and 95 % by day (Kit.Display GlassTransparency, GlassTransparencyDay). By day the pill and prompt stand on day glass under rule R11 (a seated rider and both decks count as outdoors; question Q3), over the brightest daylight sky the flight crosses (#CFE3F5), white cloud and mid grey; by night on night glass over the night sky and the lit deck at dusk (#3A4251). WCAG relative luminance. Text needs 4.5 : 1, rings and focus 3 : 1. Unavailable (20 %) is exempt.',
+      { title: '4 CONTRAST ON THE REAL BACKGROUND', grade: 'must', note: 'Glass #141618 at 85 % by night and 95 % by day (Kit.Display GlassTransparency, GlassTransparencyDay). By day the panel and prompt stand on day glass under rule R11, over the brightest daylight sky the flight crosses (#CFE3F5), white cloud and mid grey; by night on night glass over the night sky and the lit deck at dusk (#3A4251). WCAG relative luminance. Text needs 4.5 : 1, rings and focus 3 : 1. Unavailable (20 %) is exempt.',
         head: ['Element', 'Night sky, night glass', 'Dusk deck, night glass', 'Mid grey, day glass', 'Noon sky, day glass', 'White cloud, day glass', 'Needs', 'Result'],
         rows: [
-          row('Words, clock, ActionText (Led 100 %)', '14.28', '13.28', '13.46', '12.76', '12.53', '4.5', 'PASS'),
-          row('SECONDARY words at rest, ObjectText, TAP (Led 55 %)', '5.05', '4.90', '4.93', '4.81', '4.77', '4.5', 'PASS'),
-          row('PRIMARY ink on the Led face', '14.64', '14.64', '14.64', '14.64', '14.64', '4.5', 'PASS'),
-          row('KeyCap ring and its letter\'s frame (Led 50 %)', '4.39', '4.29', '4.31', '4.22', '4.19', '3.0', 'PASS'),
+          row('Title, clock, ActionText (Led 100 %)', '14.28', '13.28', '13.46', '12.76', '12.53', '4.5', 'PASS'),
+          row('Status label, SECONDARY words at rest, ObjectText, TAP (Led 55 %)', '5.05', '4.90', '4.93', '4.81', '4.77', '4.5', 'PASS'),
+          row('PRIMARY ink and its key letter on the Led face', '14.64', '14.64', '14.64', '14.64', '14.64', '4.5', 'PASS'),
+          row('Key cap ring on the Led face (ink 50 %)', '3.32', '3.32', '3.32', '3.32', '3.32', '3.0', 'PASS'),
+          row('Key cap ring on glass (Led 50 %)', '4.39', '4.29', '4.31', '4.22', '4.19', '3.0', 'PASS'),
           row('SECONDARY ring at rest (Led 40 %)', '3.25', '3.23', '3.24', '3.20', '3.19', '3.0', 'PASS'),
           row('Focus ring and pending outline (Led 100 %)', '14.28', '13.28', '13.46', '12.76', '12.53', '3.0', 'PASS'),
-          row('Without R11: night glass by day', '', '', '', '55 % 4.12; ring 2.90; key 3.68', '55 % 3.95; ring 2.82; key 3.54', '4.5 / 3.0', 'FAIL: why R11 is needed (Q3)')
+          row('Without R11: night glass by day', '', '', '', '55 % 4.12; ring 2.90; key 3.68', '55 % 3.95; ring 2.82; key 3.54', '4.5 / 3.0', 'FAIL: why R11 is needed')
         ] },
-      { title: '5 FOCUS GRAPH', grade: 'should at design', note: 'Gamepad and keyboard. No trap: B always gives focus back to the game, and X or E always does the pill\'s one action without focus.',
+      { title: '5 FOCUS GRAPH', grade: 'should at design', note: 'Gamepad and keyboard. No trap: B always gives focus back to the game, and X or E always does the panel\'s one action without focus.',
         head: ['State', 'Focus on arrival', 'Moves', 'A', 'B', 'X or E'],
         rows: [
           row('5 Boarding, seated', 'none (R4: A is jump)', 'Select: to RIDE NOW', 'presses RIDE NOW when focused; else stands up', 'focus back to the game', 'RIDE NOW'),
@@ -97,48 +102,48 @@ class Component extends DCLogic {
           row('9 SKIP pending', 'stays on SKIP', 'none', 'nothing (no press while pending)', 'focus back', 'nothing'),
           row('10 SKIP failed', 'stays on SKIP', 'none', 'presses SKIP', 'focus back', 'SKIP'),
           row('13 Landed, seated', 'none; a held focus moves to RIDE TO MOONLIGHT', 'Select: to it', 'presses it when focused; else stands up', 'focus back', 'RIDE TO MOONLIGHT, after ConfirmGuard'),
-          row('Pill clears (stand, skip done, strand)', 'focus back to the game', '', '', '', ''),
-          row('3 Pick card (future)', 'the first row (opened by X)', 'D-pad up and down', 'picks the row', 'closes the card', 'closes the card (the prompt again)')
+          row('The panel goes (stand, skip done, strand)', 'focus back to the game', '', '', '', ''),
+          row('3 Pick view (future)', 'the first row', 'D-pad up and down', 'picks the row', 'focus back to the game', 'nothing')
         ] },
-      { title: '6 TOUCH SPACING AND REACH', grade: 'should', note: 'At 844 x 390. Adjacent targets stay 8 px or more apart (TargetSpacing).',
+      { title: '6 TOUCH SPACING AND REACH', grade: 'should', note: 'At 844 x 390 and 667 x 375. Adjacent targets stay 8 px or more apart (TargetSpacing).',
         head: ['Pair', 'Distance', 'Result'],
         rows: [
-          row('Pill and the thumbstick area', '8.0 (the pill slides right to keep it)', 'PASS'),
-          row('Pill and the rail', '92.0 or more (the landed pill)', 'PASS'),
-          row('RIDE NOW face and the jump button (Boarding)', 'face ends at 559.2; jump starts at 749.0: 189.8', 'PASS: no mis-tap between go and stand up'),
-          row('Pill and the hotbar', '30.8', 'PASS'),
-          row('Pick card and the jump button, RUN', '11.2 (ButtonGap x s) over the jump button; RUN further below', 'PASS'),
-          row('Reach', 'the action is bottom centre, within the right thumb\'s arc; nothing needs the left thumb', 'PASS')
+          row('Panel and the thumbstick\'s resting ring', '28.1 (844 x 390), 22.8 (667 x 375)', 'PASS'),
+          row('Panel and the thumbstick area', 'over it: the area is inert while seated, and the panel never shows unseated (dir1)', 'PASS by rule R1'),
+          row('Panel and the rail, jump, RUN', 'the panel is at the left edge; they are at the right: 265 or more apart (667 x 375, RUN)', 'PASS'),
+          row('Pick view rows', 'RowGap 8', 'PASS'),
+          row('Reach', 'the action is under the left thumb, which has nothing else to do while seated; the right thumb keeps jump', 'PASS')
         ] },
-      { title: '7 COEXISTENCE', grade: 'should', note: 'The pill is in HudRegions\' Action region, the one region allowed over an open edge panel.',
+      { title: '7 COEXISTENCE', grade: 'should', note: 'The panel takes the lift HUD\'s slot, which nothing else uses while seated in a sky car.',
         head: ['Neighbour', 'Rule'],
         rows: [
-          row('Roblox topbar, chat', 'Far: the pill is bottom centre, the chat top left.'),
+          row('Roblox topbar', 'ScreenMargin under its inset at least.'),
+          row('Roblox chat', 'Desktop: the panel stands 46.5 or more under the chat window. Phone: chat is closed by default; an opened chat window covers the panel until closed, as it covers the lift HUD.'),
           row('Roblox purchase prompt', 'N/A: nothing is bought here.'),
-          row('Other world prompts (another car\'s RIDE, any prompt on E or X)', 'None while seated: no prompt is enabled on the rider\'s client until they stand, through one reason-counted prompt gate shared with photo mode (rule R2, Q4), so E and X belong to the pill.'),
-          row('House toasts and banner (Band, top centre)', 'They keep their place; the pill doesn\'t move for them.'),
-          row('An open edge panel', 'The pill stays on top of it (the Action region\'s one overlay); the panel keeps its focus.'),
-          row('Another Emergency pill', 'None can arrive while seated outside the hall; if one does, the sky car pill keeps the slot until the rider stands, as the slot holds one at a time.'),
-          row('The tools\' hotbar', 'The pill stands over it (30.8 to 40.5 above).'),
-          row('Movement while shown', 'The rider is seated; jump stands up in Boarding and Landed; Holding and Flying lock the seat.')
+          row('Other world prompts', 'None while seated: no prompt is enabled on the rider\'s client until they stand (rule R2), so E and X belong to the panel.'),
+          row('The lift HUD', 'Never together: a player is in a lift car or a sky car seat, not both.'),
+          row('House toasts and banner (top centre), Emergency and Status pills (bottom)', 'Different slots: they keep their places, and the sky car takes no SlotPill.'),
+          row('An open edge panel', 'On desktop it stands at the right edge, clear of the left slot. On a phone a wide one (MOON) may cover the left slot while open; the sky car panel is under it until it closes, as the lift HUD is.'),
+          row('The tools\' hotbar', 'Bottom centre; the panel is at the left edge.'),
+          row('Movement while shown', 'The rider is seated; jump stands up in Boarding, Landed and the pick view; Holding and Flying lock the seat.')
         ] },
       { title: '8 MOTION AND TIMING', grade: 'should', note: 'Every change in 100 to 250 ms. With REDUCE MOTION on, every tween is a cut and Pending holds steady (components.md 1.6). The HUD never moves with the car.',
         head: ['Change', 'Motion', 'REDUCE MOTION'],
         rows: [
-          row('The pill appears (sit down)', 'Fade in over InvertFade 0.25 s', 'Cut'),
-          row('Same shape: the clock ticks; SKIP FAILED in the word\'s place', 'Cut (digits cut; the box is fixed)', 'Cut'),
-          row('New shape: Boarding to Holding to Flying to Landed', 'Cross-fade and width tween over 0.25 s, centred', 'Cut'),
+          row('The panel appears (sit down)', 'Fade in over InvertFade 0.25 s', 'Cut'),
+          row('The clock ticks; a result in the label\'s place', 'Cut (digits cut; the slots are fixed)', 'Cut'),
+          row('Boarding to Holding to Flying to Landed', 'The words and the action cross-fade over 0.25 s; the panel\'s size never changes in a ride', 'Cut'),
           row('A press', 'The pressed tint at once; Pending after PendingDelay 0.3 s; the pulse every PendingPulsePeriod 0.5 s', 'Steady outline'),
-          row('SKIP FAILED', 'Holds Kit.SkyCar.SkipFailHold (3 s, new), then cuts back to the destination', 'The same'),
-          row('The pill leaves (stand, skip done, strand)', 'Fade out over 0.25 s', 'Cut'),
-          row('The prompt and the pick card', 'The house prompt\'s and the DESK panel\'s own', 'Theirs'),
+          row('SKIP FAILED, RIDE FAILED', 'Holds Kit.SkyCar.SkipFailHold (3 s, new), then cuts back', 'The same'),
+          row('The panel leaves (stand, skip done, strand)', 'Fade out over 0.25 s', 'Cut'),
+          row('The prompt', 'The house prompt\'s own', 'Its own'),
           row('A new action after a state change', 'Ignores its key for ConfirmGuard 0.4 s', 'The same')
         ] },
       { title: '9 PERFORMANCE BUDGET', grade: 'should at design', note: 'Nothing live is drawn.',
         head: ['Item', 'Budget'],
         rows: [
           row('ViewportFrames, looping rigs', '0'),
-          row('Instances', 'One SlotPill (about 10 GuiObjects); one prompt billboard per car in reach (the house prompt\'s)'),
+          row('Instances', 'One Pane (about 12 GuiObjects); one prompt billboard per car in reach (the house prompt\'s)'),
           row('Updates', 'The clock writes its text once a second, on a whole-second change; the pulse is one tween')
         ] },
       { title: '10 STEPS PER TASK', grade: 'should', note: 'From standing at the car.',
@@ -153,18 +158,19 @@ class Component extends DCLogic {
       { title: '11 ONE WORD PER THING', grade: 'should', note: 'Labels of more than two words are the user\'s or the director\'s words.',
         head: ['Thing', 'Word', 'Where', 'Note'],
         rows: [
-          row('The vehicle', 'SKY CAR', 'prompt ObjectText, pick card title', 'item 13'),
-          row('Boarding a car', 'RIDE TO <BAY>', 'prompt; the landed pill', 'item 13 (four words: the user\'s)'),
-          row('Leaving at once', 'RIDE NOW', 'boarding pill', 'research; item 23'),
-          row('The countdown', 'LEAVING IN', 'boarding pill, prompt ObjectText', ''),
-          row('The wait for the pad', 'WAITING FOR PAD', 'holding pill', 'the director\'s call (three words)'),
-          row('Arriving at once', 'SKIP', 'flight pill', 'item 1'),
-          row('Results', 'SKIP FAILED, RIDE FAILED, LANDED', 'pill, pick card', 'house result words (BUY FAILED)')
+          row('The vehicle', 'SKY CAR', 'prompt ObjectText, pick view title', 'item 13'),
+          row('Boarding a car', 'RIDE TO <BAY>', 'prompt; the landed panel', 'item 13 (four words: the user\'s)'),
+          row('Leaving at once', 'RIDE NOW', 'boarding panel', 'research; item 23'),
+          row('The countdown', 'LEAVING IN', 'boarding panel, prompt ObjectText', ''),
+          row('The time to touchdown', 'ARRIVING IN', 'flight panel', 'the clock\'s label (two words)'),
+          row('The wait for the pad', 'WAITING FOR PAD', 'holding panel', 'the director\'s call (three words)'),
+          row('Arriving at once', 'SKIP', 'flight panel', 'item 1'),
+          row('Results', 'SKIP FAILED, RIDE FAILED, LANDED', 'panel, pick view', 'house result words (BUY FAILED)')
         ] },
-      { title: '12 DENSITY, SOUND, MEMORY', grade: 'nice', note: '',
+      { title: '12 DENSITY, SOUND, MEMORY', grade: 'nice', note: 'The extras.',
         head: ['Metric', 'Result'],
         rows: [
-          row('Density', 'N/A: no lists; the pick card shows two rows on a phone and scrolls past them'),
+          row('Density', 'N/A: no lists; the pick view shows one row per other bay'),
           row('Sound', 'The runtime\'s chimes at RIDE and at docking (answer 37); no haptics'),
           row('Memory', 'N/A: nothing to remember between rides')
         ] }
