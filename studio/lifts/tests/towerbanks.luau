@@ -3,7 +3,8 @@
 -- wall: SKY GATE's core and its two legs, each leg's park stop and terraces, a rider's route from the lobby to every leg
 -- terrace, every bank's plate listing the tower's stops with their banks' names (Kit.Lifts.TowerBanks) and the
 -- refusals a bank meets alone; a bank's frame (brief 64 item 30.3: its turn and pivot, a turned bank's teleports, the
--- frame's refusals). The fixtures are LiftFixture.luau's (s4's rows and names, the lifts below).
+-- frame's refusals); a tower with no rows (brief 66 step 4: GUST's bank retired) has no bank and no problem line. The
+-- fixtures are LiftFixture.luau's (s4's rows and names, the lifts below).
 -- Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as studio/lifts/tests/hud.luau
 -- does). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/lifts/tests/towerbanks.luau studio/build/Plan.luau kit
@@ -642,5 +643,44 @@ test("frame: LiftTowers.check refuses a tower whose frame is not a turn and a pi
 		"names the frame: " .. table.concat(problems, "; ")
 	)
 end)
+
+-- ---------------------------------------------------------------- a tower with no bank (brief 66 step 4)
+-- GUST's tower bank retired: the house's lifts are its way up, so the Seoul plan gives it no Lifts rows
+local NO_BANK = "Gust"
+
+test(
+	"no rows: a tower with no Lifts rows (absent or empty) has no bank, chip or problem; the others' are kept",
+	function()
+		local all = LiftTowerRows.towers(towersPlan(true), ROWS_CFG)
+		for _, rows in { false, true } do
+			local plan = towersPlan(true)
+			plan.Towers.Lifts[NO_BANK] = if rows then {} else nil
+			local what = if rows then "empty" else "absent"
+			local towers, chips, problems = LiftTowerRows.seoul(plan, SEOUL_CFG)
+			eq(table.concat(problems, "; "), "", what .. ": problems")
+			eq(#towers, #FIX - 1 + #IDS, what .. ": the other towers' banks, then the lifts below")
+			for _, t in towers do
+				assert(t.id ~= NO_BANK, what .. ": a bank for " .. NO_BANK)
+			end
+			for _, t in all do
+				if t.id ~= NO_BANK then
+					local kept = bankOf(towers, t.id)
+					eq(
+						table.concat(LiftTowers.keys(kept), ","),
+						table.concat(LiftTowers.keys(t), ","),
+						what .. ": " .. t.id
+					)
+				end
+			end
+			local valid, found = LiftTowers.check(towers, moonTaken(), CHECK)
+			eq(table.concat(found, "; "), "", what .. ": check's problems")
+			eq(#valid, #FIX - 1 + #IDS, what .. ": valid banks")
+			for _, chip in chips do
+				assert(chip.tower == nil or chip.tower.id ~= NO_BANK, what .. ": a chip under " .. NO_BANK)
+			end
+			eq(#chips, 2 * (#FIX - 1) + #BELOW_CHIPS, what .. ": two chips a tower, then the three below")
+		end
+	end
+)
 
 finish()
