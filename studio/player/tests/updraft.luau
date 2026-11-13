@@ -58,14 +58,22 @@ local function near(a: number, b: number, what: string, tol: number?)
 end
 
 -- the edges as without the walls (Kit.Room not built: today's catch), which the tests run on, and with them (F6)
-local edges = Rules.edges(Plan, Kit.Detail, SkyGardenPlan, K, Kit.Room, false)
-local walled = Rules.edges(Plan, Kit.Detail, SkyGardenPlan, K, Kit.Room, true)
+local roomOff, roomOn = table.clone(Kit.Room), table.clone(Kit.Room)
+roomOff.Built = false
+roomOn.Built = true
+local edges = Rules.edges(Plan, Kit.Detail, SkyGardenPlan, K, roomOff)
+local walled = Rules.edges(Plan, Kit.Detail, SkyGardenPlan, K, roomOn)
 local pieces = Rules.pieces(Plan, Kit.Detail, SkyGardenPlan, Kit.Room)
 local byName = {}
 for _, e in edges do
 	byName[e.name] = e
 end
 local south, north = byName.PortalSouth, byName.PortalNorth
+local walledBy = {}
+for _, e in walled do
+	walledBy[e.name] = e
+end
+local wSouth, wNorth = walledBy.PortalSouth, walledBy.PortalNorth
 local deck, sgSouth, sgEast = byName.ObservationDeck, byName.SkyGardenSouth, byName.SkyGardenEast
 
 -- a plan point in front of edge e: a along, o out, h up
@@ -404,8 +412,8 @@ test(
 		local function count(e)
 			return #e.pieces
 		end
-		near(count(south), 1, "the south end's telescope outside the gate")
-		near(count(north), 1, "the north end's telescope outside the gate")
+		near(count(wSouth), 1, "the south end's telescope outside the gate")
+		near(count(wNorth), 1, "the north end's telescope outside the gate")
 		near(count(deck), #SkyGardenPlan.SCOPES + #SkyGardenPlan.PLATES, "the deck's telescopes and plates")
 		near(count(sgEast), 0, "nothing by the east side")
 		for _, e in { south, north } do
@@ -744,11 +752,6 @@ local R = Kit.Room
 local ST = R.Steps
 local DECK_TOP = R.Deck.Boards[2]
 local SEATED_UP = ROOT_UP / 2 -- a seated body's root over its seat: the tests' own, under a standing one's
-local walledBy = {}
-for _, e in walled do
-	walledBy[e.name] = e
-end
-local wSouth, wNorth = walledBy.PortalSouth, walledBy.PortalNorth
 -- the portal ends alone, with and without the walls: the tests give one plan point to both owners, so a point by
 -- the portal also stands under the Sky Garden, whose net is not the portal's
 local ENDS, ENDS_TODAY = { wSouth, wNorth }, { south, north }
@@ -852,7 +855,11 @@ test("the walls change no other edge, and no portal field but its catch", functi
 				near(we[k], e[k], e.name .. " " .. k)
 			end
 		end
-		near(#we.pieces, #e.pieces, e.name .. " pieces")
+		if portal then
+			truthy(#we.pieces <= #e.pieces, e.name .. " pieces: the walls only leave out the telescopes in the gate")
+		else
+			near(#we.pieces, #e.pieces, e.name .. " pieces")
+		end
 		if not portal then
 			near(#we.spared, 0, e.name .. " spares nothing")
 		end
