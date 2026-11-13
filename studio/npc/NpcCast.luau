@@ -37,9 +37,10 @@
 -- What the casts and a box query past players see past is CastFilter's: one players' snapshot shared by every walker
 -- and one filter per cfg and snapshot, so a cast builds no filter of its own and, with the body folders excluded up
 -- front, a cast past bodies is one cast unless it meets a body outside them (a character newer than the snapshot).
--- Each raycast counts as raycasts and each box query as overlaps (WalkStats). Outside Roblox (the offline tests) only
--- fitsWith and turnWith run: the services are got when a query runs, and the building frame's module at the first
--- turnAt with a StandFrame (FrameLazy), never at load.
+-- Each raycast counts as raycasts and each box query as overlaps (WalkStats). Outside Roblox (the offline tests)
+-- fitsWith and turnWith run as they are, and bodyBox and castBlock only over stand-ins for the Roblox API
+-- (studio/npc/tests/castturn.luau's): the services are got when a query runs, and the building frame's module at the
+-- first turnAt with a StandFrame (FrameLazy), never at load.
 -- Mirror of studio/npc/NpcCast.luau in the project folder.
 local CastFilter = require("./CastFilter")
 local FrameLazy = require("./FrameLazy")
