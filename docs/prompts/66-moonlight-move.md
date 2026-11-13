@@ -103,3 +103,5 @@ plate and world, not about 25):
     entrance to the house lifts' doors and on to the stair down (gust-lobby's plan section 4, 5cbd2dac9).
 16. **First sight on spawning** (the user, 2026-11-12): "Concierge + sign": the concierge desk faces the lift doors
     across the walk, with the 달빛 MOONLIGHT sign (20 by 4) on the wall behind it.
+17. **The hall's sign metal** (the user, 2026-11-12): "GUST titanium, MOONLIGHT brass": 바람 GUST in GUST's titanium
+    accent (TowerAccentMetalGust); 달빛 MOONLIGHT on the concierge wall in the house's own brass, as its brand mark.
