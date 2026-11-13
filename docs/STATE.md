@@ -28,9 +28,9 @@ design is in the place's `Workspace.README` (sections cited as §).
   walkability (exact Euclidean, per seated side) main 141/141, lower 176/176.
   `Plan.luau` 506 constants, 317 targets. Brief 21 (2026-10-31): column wraps 4,032 pairs, 0 below 6;
   walkability main 141/141, lower 180/180; `Plan.luau` 549 constants, 321 targets.
-- **Part cap**: about 500,000 for the whole place (`Workspace.Dalbit`,
+- **Part cap**: for the whole place (`Workspace.Dalbit`,
   `Workspace.DalbitContext` with the Sky Garden, `Workspace.DalbitDistrict`),
-  with streaming ([`ops/rules.md`](ops/rules.md)).
+  with streaming: [`ops/rules.md`](ops/rules.md) "The part cap".
 
 ## The place
 

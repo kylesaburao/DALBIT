@@ -29,7 +29,8 @@ Companion files (outside the place, in the project folder k-bbq-roblox/):
 Experience   A hangout with light roleplay and working Korean BBQ tables that
              players order from.
 Setting      Seoul, year 2100. The restaurant fills a two-floor structural
-             "sky junction" about 600 m up a ~1,200 m megatall. Other
+             "sky junction": it stands in junction storey J of GUST, a 900 m
+             megatall, 2,000 to 2,092 studs above the street. Other
              megatalls stand at eye level.
 Tone         Quiet future. Technology is invisible; the future shows through
              structural scale, impossible spans, bronze facade fins,
@@ -75,11 +76,18 @@ Plan frame   Origin at the south-west corner of the floor plate.
              plan x = east, plan y = north, z = height above the lower floor's
              finished floor (the single height datum: every "+n" in the
              plans and this README is measured from it).
-World        plan x -> world +X, plan y (north) -> world -Z, plan z -> world
-             +Y. The plate's south-west corner is at world (0, 0, 0), so the
-             datum is world Y = 0 and world Y equals plan z. The origin is
-             one constant (Kit.Y0, section 17); moving the building later is
-             one PivotTo of Workspace.Dalbit.
+World        The Build constructs in Kit.world's space (plan x -> +X, plan y
+             (north) -> -Z, plan z -> Kit.Y0 + z, Kit.Y0 = 0; section 17) and
+             its last step sets the Building on the building frame
+             (Kit.Building, studio/build/BuildingFrame.luau): plate point
+             (68, 134), on GUST's axis, stands at site (1460.116, 231.491),
+             turned yaw -30.928 degrees (counter-clockwise from plan +x, a
+             positive turn about world +Y), with plate z = 0 at world Y 12.
+             The street is world Y -2,000, so the lower floor (the datum) is
+             2,012 above it and the main floor 2,032, inside storey J
+             (2,000 to 2,092). Plate terms (x east, y north, z up) stay the
+             plate's own; world coordinates come through the frame
+             (BuildingFrame.toWorld).
 Doors        All 10 high (DOOR_H) but the lift doors, 8.5 (LIFT_DOOR_H,
              landing and car; the lobby wall fills their openings over it).
              Widths: 14 sliding openings (portal, east wing),
@@ -4731,9 +4739,9 @@ main 116e9ef (phases 5c3, 5d, 5o's lift leaves, the ECLIPSE cue reader, the
 lift halls' lighting and the lobby lift hardware removed): 50,559 parts, 415
 lights (252 shadowed), 5,881 structural parts (all locked), 0 unanchored, 650 seats; the 24 lift
 landing leaves are unlocked and not structural (section 22); the slice 536
-parts, vertical-slice.sums 545 / 227674723. The cap is about 250,000 parts for the
-whole place (Moonlight, the context, the Sky Garden and the ground district),
-with streaming (phase 5o). Its root also holds Ambient, the client motion
+parts, vertical-slice.sums 545 / 227674723. The part cap is in docs/ops/rules.md
+"The part cap" (the whole place: Moonlight, the context, the Sky Garden and the
+ground district, with streaming). Its root also holds Ambient, the client motion
 script (section 13). One folder per system; the fit-out sits in zone folders
 inside them, props in each zone's Props folder:
   Structure  Mega-decks below (-12..0, dropped under the dance pit and the
