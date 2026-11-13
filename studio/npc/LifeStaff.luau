@@ -509,7 +509,8 @@ local function staffMain(r: Staffer, look: any)
 		)
 		r.since = r.m.since
 		local pickup = PICKUPS[e.pickup]
-		r.pickup = if pickup then place(pickup, 1, 1, nil, r.name).at else r.post.at
+		local pickupPlace = if pickup then place(pickup, 1, 1, nil, r.name) else r.post
+		r.pickup, r.pickupOut = pickupPlace.at, pickupPlace.out
 		table.insert(S.servers, r)
 		walkerLoop(r, animateOnly)
 	else

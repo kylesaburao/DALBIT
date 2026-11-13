@@ -27,7 +27,9 @@
 --   LifeWalk.walkOpts(want)      -- a want's NpcWalk.walkTo opts: its manners and its party's walk handle
 --   LifeWalk.followRoute(r, points, hops, keep) -- a route with scripted steps (FoodBus.route's hops)
 --   LifeWalk.walkWant(r, want)   -- carry out a Walk want (its fields below); true when r got there. A want's stepIn
---                                -- is walked straight into a lift car (step)
+--                                -- is walked straight into a lift car (step); a walker standing on one of its row
+--                                -- places (r.post, r.pickup) walking elsewhere first steps straight out of the row to
+--                                -- the place's out point (LifePlaces.place's out, r.pickupOut)
 --   LifeWalk.carOut(r, want)     -- out of a lift car straight first, before any walk (r.carStep(): its arrival's,
 --                                -- LifeArrive); false when want's walk halted meanwhile
 --   LifeWalk.step(r, points, reach, keep) -> (arrived?, why) -- a lift car's straight step through points (Lifts'
@@ -625,6 +627,39 @@ local function holdFirst(r: Walker, want: WantRecord): boolean
 	return true
 end
 
+-- the point r steps to first when it stands on one of its row places (its post's, its pickup's: LifePlaces.place's out,
+-- r.pickupOut) and walks to goal elsewhere, else nil
+local function rowOut(r: Walker, goal: any): any?
+	local post = r.post
+	local stands = {
+		{ at = if post ~= nil then post.at else nil, out = if post ~= nil then post.out else nil },
+		{ at = r.pickup, out = r.pickupOut },
+	}
+	for _, stand in stands do
+		if stand.out ~= nil and placed(r, stand.at) and (flat(goal) - flat(stand.at)).Magnitude > C.SpotReach then
+			return stand.out
+		end
+	end
+	return nil
+end
+
+-- out of a row of stands before a walk to goal (rowOut): straight across the row to its out point, without manners,
+-- walking on through it, so the way planned from there starts clear of the neighbours on the row; a step that does not
+-- get there leaves the walk to plan from where it stands
+local function stepOutOfRow(r: Walker, goal: any, keep: (() -> boolean)?)
+	local out = rowOut(r, goal)
+	if out == nil then
+		return
+	end
+	local npc = r.npc
+	local feet = npc.root.Position - Vector3.new(0, rootHeight(npc), 0)
+	local straight = { { Position = feet }, { Position = out } }
+	local ok, err = pcall(NpcWalk.walkTo, npc, out, C.SpotReach, true, straight, keep, nil, quiet({ manners = false }))
+	if not ok then
+		warn("Life: " .. tostring(r.name) .. " could not step out of its row: " .. tostring(err))
+	end
+end
+
 local function walkWant(r: Walker, want: WantRecord): boolean
 	if want.hold ~= nil and not holdFirst(r, want) then
 		return false
@@ -652,6 +687,9 @@ local function walkWant(r: Walker, want: WantRecord): boolean
 		elseif stepWhy ~= nil then
 			why = stepWhy
 		end
+	end
+	if not stepped and why ~= N.Why.Halted and want.points[1] ~= nil then
+		stepOutOfRow(r, want.points[1], keep)
 	end
 	for k = 1, if stepped or why == N.Why.Halted then 0 else math.min(#want.points, C.TargetTries) do
 		ok, why = go(r, want.points[k], want.reach, want.to, keep, opts, if k == 1 then path else nil)

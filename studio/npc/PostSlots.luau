@@ -7,6 +7,9 @@
 --                         -- apart from every plan point in given, and isClear(p) true there; nil when none is
 --   PostSlots.candidates(a, b, base, apart, step, given) -- the places pick tries, nearest base first (below)
 --   PostSlots.pointAt(a, b, t)  -- the plan point at t along the side
+--   PostSlots.out(at, toward, d) -- the plan point d further out from a stand at at, which faces toward (its counter's
+--                         -- face) across the side: where a walker leaving a row of stands steps first, clear of its
+--                         -- neighbours on the row; nil when at is on toward
 --
 -- The places tried: base and the steps (step, in t) either side of it along the side; the middle of every gap between
 -- the given points that lie along the side (and between the side's ends and the nearest of them); and each point
@@ -110,6 +113,15 @@ function PostSlots.pick(
 		end
 	end
 	return nil
+end
+
+function PostSlots.out(at: Point, toward: Point, d: number): Point?
+	local dx, dy = at[1] - toward[1], at[2] - toward[2]
+	local len = math.sqrt(dx * dx + dy * dy)
+	if len <= 0 then
+		return nil
+	end
+	return { at[1] + dx / len * d, at[2] + dy / len * d }
 end
 
 PostSlots.pointAt = pointAt

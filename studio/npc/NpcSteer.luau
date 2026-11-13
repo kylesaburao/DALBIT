@@ -11,6 +11,10 @@
 --                                          -- walker's WalkSpeed; a walk through its goal (a piece of a longer way) keeps
 --                                          -- its lane to the end
 --
+-- A target is the waypoint moved across the path's line to the lane plus how the walker gives way (NpcManners.pass,
+-- inside the band a body of Manners.Room has, the room NpcCast.fits checks): round a still body a pass from where it
+-- stands, on the side with room (keeping right where both have it), and wait short of a body that does not walk with
+-- room on neither side.
 -- The state's fields NpcWalk reads: crowd (the walker stood in a crowd zone at its last sense) and plainIndex (the
 -- waypoint it follows its plain path to, NpcWalk's PlainTime rule, which sets it).
 -- It counts into WalkStats (sidesteps, yields and follows as a walker starts each kind; crowd; sidestepRefused).
@@ -29,7 +33,7 @@ type Npc = NpcBody.Npc
 type Manners = { [string]: any }
 
 -- how the walker gives way to the bodies near it (NpcManners.avoid's answer)
-export type Avoid = { side: number, slow: number, kind: string?, oncoming: boolean }
+export type Avoid = { side: number, slow: number, kind: string?, oncoming: boolean, round: NpcManners.Round? }
 
 -- a walk's steering state (owner: this module; NpcWalk reads crowd and sets plainIndex)
 export type State = {
@@ -173,8 +177,9 @@ function NpcSteer.target(
 	end
 	local span = if sv.leads and party ~= nil and not sv.crowd then party.span else 0
 	local lane = NpcManners.lane(s, sv.left, sv.right, M, sv.crowd, span)
-	local lo, hi = NpcManners.band(s, sv.left, sv.right, M, false)
-	local t = NpcManners.steer(lane, sv.avoid.side, lo, hi)
+	-- the band a steered target has room in (fits' Room box), so the side pass takes is one the room check keeps
+	local lo, hi = NpcManners.band(s, sv.left, sv.right, M, false, M.Room / 2)
+	local t, slow = NpcManners.pass(s, lane, sv.avoid, lo, hi, M)
 	-- straight for the goal over the last FadeNear
 	if not through then
 		t *= math.clamp(((flat(pos) - flat(goal)).Magnitude - reach) / M.FadeNear, 0, 1)
@@ -191,7 +196,7 @@ function NpcSteer.target(
 			target = wp + across * t
 		end
 	end
-	local speed = base * sv.avoid.slow
+	local speed = base * slow
 	if sv.leads and party ~= nil and not sv.crowd then
 		local F = M.Formation
 		speed = math.min(speed, party.pace * (if next(party.lagging) then F.LeaderWait else F.LeaderPace))

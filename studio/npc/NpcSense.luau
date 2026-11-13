@@ -19,10 +19,14 @@
 --                                        -- within Probe, past bodies, its box NpcCast.bodyBox's; nil when none
 --   NpcSense.clearLine(a, b, cfg, M)     -- whether a body's straight way from feet a to b is clear at Low over them
 --   NpcSense.feetOf(npc)                 -- the walker's feet (its floor point)
+--   NpcSense.isStill(sat, busy, walking) -- whether a body stands still for the manners (pure): seated, busy, or not a
+--                                        -- walker in a walkTo
 --
 -- The bodies: every model tagged cfg.Tag and every walker in a walkTo, bucketed by Cell once per SenseTick for all
--- walkers, so each walker reads its own cell and the eight round it. Seated bodies (Humanoid.Sit) and those with
--- cfg.BusyAttribute set stand still; cfg.CarryAttribute marks a carrier. The crowd zones (Manners.Crowd) are a box
+-- walkers, so each walker reads its own cell and the eight round it. Seated bodies (Humanoid.Sit), those with
+-- cfg.BusyAttribute set and every body not in a walkTo (a queuer, staff idle on their slots) stand still: such a body
+-- does not walk away from a walker, so the manners round it or wait for it, and never follow it when a shove moves it
+-- (isStill); cfg.CarryAttribute marks a carrier. The crowd zones (Manners.Crowd) are a box
 -- function's box (a plate box on the zone's frame, the Building's, a lift floor's landing frame) or a lift lobby's
 -- model's world box (found under Dalbit.Building first, as Lifts.start finds it, else under Workspace), re-read every
 -- ZoneRefresh; a zone not built yet is left out until the next read. The building frame's module is required at the
@@ -91,6 +95,10 @@ function NpcSense.setWalking(model: Model, on: boolean)
 	end
 end
 
+function NpcSense.isStill(sat: boolean, busy: boolean, isWalking: boolean): boolean
+	return sat or busy or not isWalking
+end
+
 local function cellKey(cx: number, cz: number): string
 	return cx .. "," .. cz
 end
@@ -127,7 +135,11 @@ local function addBody(
 		z = p.Z,
 		vx = v.X,
 		vz = v.Z,
-		still = (h :: Humanoid).Sit or model:GetAttribute(cfg.BusyAttribute) == true,
+		still = NpcSense.isStill(
+			(h :: Humanoid).Sit,
+			model:GetAttribute(cfg.BusyAttribute) == true,
+			walking[model :: Model] == true
+		),
 		carry = model:GetAttribute(cfg.CarryAttribute) == true,
 	})
 end

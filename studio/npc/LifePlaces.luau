@@ -29,7 +29,8 @@
 --                         -- gap } beside a counter or desk, or { at, toward }, with its floor; the cart's where Plan
 --                         -- has CART_BAR_POST and CART_BAR_PICKUP, the lower bars' pickups (Kit.Bars.Places)
 --   LifePlaces.place(spec, k, n, taken, who) -- a post's place: { at (on the floor), face (the world point it faces),
---                         -- plan }; one that falls back to its unchecked slot warns, once per who and slot
+--                         -- plan, out }; one that falls back to its unchecked slot warns, once per who and slot; out
+--                         -- (beside a counter): where a walker leaving it steps first (rowOut)
 --   LifePlaces.init()      -- the places found on the floor at start: S.hostPost (the host's), S.photoPost (a visit's
 --                         -- photographer's, beside the host desk, Kit.Celeb.PhotoPost)
 --   LifePlaces.lobbyFloor, lobbyVenue, greetFace -- a visit's fans' floor (Kit.Celeb.LobbyFloor), the venue whose guests
@@ -43,7 +44,8 @@
 --                         -- within), where a player stepping out onto the hall gets a greeting
 -- The places' world points stand on the Building through the building frame (LifeGeo.world), a floor's by its own
 -- (LifeGeo.floorWorld).
--- Kit values: Kit.Npc (AisleGap, CounterGap, GreetGap, StandRoom, AgentRadius, StreetFloor, Waiting, FloorLevels),
+-- Kit values: Kit.Npc (AisleGap, CounterGap, GreetGap, StandRoom, AgentRadius, StreetFloor, Waiting, FloorLevels,
+-- Manners.Pass and Manners.Room),
 -- Kit.Celeb (ClubStands, LobbyFloor, PhotoPost), Kit.Bars.Places, Kit.Lifts (Floors, MAIN, LOWER, Service.Floors).
 -- Mirror of studio/npc/LifePlaces.luau in the project folder.
 local DalbitNpcs = script.Parent
@@ -53,6 +55,9 @@ local N = require(DalbitNpcs.LifeNames) :: any
 local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
 local LifeLinks = require(DalbitNpcs.LifeLinks) :: any
 local PostSlots = require("./PostSlots")
+
+-- the place warnings' key part for a stand with no room to step out of its row (rowOut)
+local ROW_OUT = "out"
 
 local Kit, Plan, Circulation, ClubSpots, HouseRules, NpcWalk, Lifts =
 	D.Kit, D.Plan, D.Circulation, D.ClubSpots, D.HouseRules, D.NpcWalk, D.Lifts
@@ -69,7 +74,7 @@ export type SpotSet = { spots: { any }, key: (number) -> any }
 -- a post or pickup: beside a counter (rect, side, gap) or at a plan point (at), facing toward, on floor
 export type PostSpec = { [string]: any }
 -- a post's place: on the floor, the world point it faces, its plan point
-export type Place = { at: any, face: any, plan: { number } }
+export type Place = { at: any, face: any, plan: { number }, out: any? }
 
 local LifePlaces = {}
 
@@ -233,6 +238,34 @@ local function warnUnchecked(slot: { number }, k: number, n: number, who: string
 	)
 end
 
+-- where a walker leaving a stand beside a counter (p: HouseRules.post's, at and the counter's face toward) steps first:
+-- Manners.Pass further out across the side (PostSlots.out), so its neighbours on the row are a pass to its side and the
+-- way it walks on starts clear of them, on floor, when a steered body's room (Manners.Room) is clear there; else nil
+-- (it walks off from its stand), warned once per who
+local function rowOut(p: { at: { number }, toward: { number } }, floor: string, who: string?): any?
+	local M = C.Manners
+	local plan = PostSlots.out(p.at, p.toward, M.Pass)
+	if plan ~= nil then
+		local q = floorPoint(plan, floor)
+		if NpcWalk.clear(q, S.cfg, M.Room) then
+			return q
+		end
+	end
+	local key = tostring(who) .. N.Key.Sep .. p.at[1] .. N.Key.Sep .. p.at[2] .. N.Key.Sep .. ROW_OUT
+	if not S.placeWarned[key] then
+		S.placeWarned[key] = true
+		warn(
+			string.format(
+				"LifePlaces: %s's place has no room to step out of its row; it walks off from its stand (plan %.1f,%.1f)",
+				tostring(who),
+				p.at[1],
+				p.at[2]
+			)
+		)
+	end
+	return nil
+end
+
 -- a post's place: { at (on the floor), face (the world point it faces), plan (its plan point) }; slot k of n along it
 -- (HouseRules.slotApart: places at least the path agent's room apart where the side is long enough, else in equal
 -- shares). On a side (spec.rect) it is the nearest spot along that side to the slot (PostSlots.pick: StandRoom steps
@@ -277,7 +310,12 @@ local function place(spec: PostSpec, k: number, n: number, taken: { { number } }
 		table.insert(taken, p.at)
 	end
 	local toward = spec.toward or p.toward
-	return { at = at, face = floorWorld(toward[1], toward[2], spec.floor), plan = p.at }
+	return {
+		at = at,
+		face = floorWorld(toward[1], toward[2], spec.floor),
+		plan = p.at,
+		out = if spec.rect then rowOut(p, spec.floor, who) else nil,
+	}
 end
 
 -- a visit's fans and photographer (49): their floor, the venue whose guests come up there (their itinerary), the
