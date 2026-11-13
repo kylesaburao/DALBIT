@@ -24,7 +24,10 @@
 --     att1 isn't on its part0 or part1, or whose transparency is outside 0..1; a sign font that is neither a
 --     Kit.Display font family (LabelFont) nor an Enum.Font, or a face too short for its style's margins; an interior
 --     entry that isn't Kit.Atmosphere.Interiors'; a tablet seat that isn't flagged a Seat; a gate whose sound isn't a
---     Kit.Sound.Doors kind, or any gate when the kit has no Walls. A Parts row whose sx, sy or sz isn't positive (still
+--     Kit.Sound.Doors kind, or any gate when the kit has no Walls; a Scripts key that isn't a SeoulNames.Scripts source
+--     (the allowlist), or one whose Kit table isn't a table kitAttrs can write. A Scripts row reads as its model, its
+--     key, the allowlist's script names for it and the attributes kitAttrs makes of its Kit table (none without one).
+--     A Parts row whose sx, sy or sz isn't positive (still
 --     finite) keeps its row and index, that size read as PartSize.Least, and the read warns once, naming SeoulRows, how
 --     many Parts rows had one and the first.
 --   SeoulRowsRead.PartSize: { Least }, the engine's least part size in studs.
@@ -39,10 +42,15 @@
 --     house sign's, (height - 2 SIGN_MARGIN) / SIGN_LEADING; "exit", Circulation's exit sign's, EXIT_SIGN_TEXT /
 --     EXIT_SIGN_H of the height.
 --   SeoulRowsRead.hasFlag(flags, flag) -> boolean; SeoulRowsRead.fail(where, why) errors as the reader does.
+--   SeoulRowsRead.kitAttrs(values, where) -> { [string]: AttrValue }: a Kit table's values as a model's attributes, the
+--     one rule SkyCeiling.build and the Scripts rows share: a number, string, boolean or Color3 as it is, an EnumItem by
+--     its Name, a list of strings joined by the table's own ListSeparator (a string). Any other value, a key that isn't
+--     a string, or a list without a ListSeparator errors, naming SeoulRows and `where`.
 --   SeoulRowsRead.lookup(t: unknown, k: string) -> unknown: t[k] when t is a table, else nil; a typed read of a kit or
 --     plan table whose shape isn't known here, for any module that needs one.
--- Types: Row ({ number }), Strings ({ string }), Tables, AttrValue, Set and one decoded record per row kind (ModelRow, PartRow, MetaRow, NameRow, TagRow, AttrRow,
--- LightRow, AttachmentRow, BeamRow, GateRow, EmitterRow, SignRow, InteriorRow, TabletPlaceRow, TabletSeatRow).
+-- Types: Row ({ number }), Strings ({ string }), Tables, AttrValue, Set and one decoded record per row kind (ModelRow,
+-- PartRow, MetaRow, NameRow, TagRow, AttrRow, LightRow, AttachmentRow, BeamRow, GateRow, EmitterRow, SignRow,
+-- InteriorRow, TabletPlaceRow, TabletSeatRow, ScriptRow).
 -- ModuleScript at ServerStorage.DalbitContext.SeoulRowsRead. Mirror of studio/context/SeoulRowsRead.luau in the
 -- project folder.
 local SeoulNames = require("./SeoulNames")
@@ -133,6 +141,9 @@ export type SignRow = { part: number, face: string, text: string, font: string, 
 export type InteriorRow = { part: number, entry: string }
 export type TabletPlaceRow = { part: number, place: string, key: string, name: string, tablet: boolean }
 export type TabletSeatRow = { list: number, seat: number, name: string }
+-- a Scripts row: its model, its source key, the allowlist's script names (cloned in this order) and the attributes the
+-- model takes (kitAttrs of the source's Kit table; empty without one)
+export type ScriptRow = { model: number, key: string, scripts: { string }, attrs: { [string]: AttrValue } }
 
 -- every row of a table set, read and checked, with the swatches and faces it names
 export type Set = {
@@ -151,6 +162,7 @@ export type Set = {
 	interiors: { InteriorRow },
 	tabletPlaces: { TabletPlaceRow },
 	tabletSeats: { TabletSeatRow },
+	scripts: { ScriptRow },
 	swatches: { [string]: Swatch },
 	faces: { [string]: Enum.NormalId },
 	strings: Strings,
@@ -171,6 +183,9 @@ local TRANSPARENCY = table.freeze({ Opaque = 0, Clear = 1 })
 local PART_SIZE = table.freeze({ Least = 0.001 })
 -- a tone step after ToneSeparator: a signed integer (a Lua pattern)
 local TONE_STEP = "^%-?%d+$"
+-- the field of a Kit table whose string joins a list's entries in its attribute (Kit.SkyArt's, which SkyCeilingGlow
+-- splits by)
+local LIST_SEPARATOR = "ListSeparator"
 
 local SeoulRowsRead = {}
 SeoulRowsRead.PartSize = PART_SIZE
@@ -386,6 +401,59 @@ function SeoulRowsRead.lookup(t: unknown, k: string): unknown
 	return nil
 end
 local lookup = SeoulRowsRead.lookup
+
+-- a list of strings joined by sep, or nil when v isn't a non-empty list of strings only
+local function joined(v: { [unknown]: unknown }, sep: unknown, where: string, k: string): string?
+	local n = 0
+	for _ in v do
+		n += 1
+	end
+	if n == 0 or n ~= #v then
+		return nil
+	end
+	local items: { string } = {}
+	for i = 1, n do
+		local item = v[i]
+		if type(item) ~= "string" then
+			return nil
+		end
+		items[i] = item
+	end
+	if type(sep) ~= "string" then
+		return fail(where, `{k} is a list, but the table has no {LIST_SEPARATOR} string to join it`)
+	end
+	return table.concat(items, sep)
+end
+
+function SeoulRowsRead.kitAttrs(values: unknown, where: string): { [string]: AttrValue }
+	if type(values) ~= "table" then
+		return fail(where, "isn't a Kit table")
+	end
+	local t = values :: { [unknown]: unknown }
+	local out: { [string]: AttrValue } = {}
+	for k, v in t do
+		if type(k) ~= "string" then
+			return fail(where, `key {tostring(k)} isn't an attribute name`)
+		end
+		local kind = typeof(v)
+		if type(v) == "number" or type(v) == "string" or type(v) == "boolean" then
+			out[k] = v
+		elseif kind == "Color3" then
+			out[k] = v :: Color3
+		elseif kind == "EnumItem" then
+			out[k] = (v :: EnumItem).Name
+		else
+			local list = if type(v) == "table"
+				then joined(v :: { [unknown]: unknown }, t[LIST_SEPARATOR], where, k)
+				else nil
+			if list == nil then
+				return fail(where, `{k} is a {kind}, which no attribute holds`)
+			end
+			out[k] = list
+		end
+	end
+	return out
+end
 
 local function startsWith(s: string, prefix: string): boolean
 	return string.sub(s, 1, #prefix) == prefix
@@ -739,6 +807,29 @@ local function readGates(set: Set, tables: { [string]: unknown }, kit: SeoulKit)
 	end
 end
 
+local function readScripts(set: Set, tables: { [string]: unknown }, kit: SeoulKit)
+	local P = C.Scripts
+	for _, c in rowsOf(tables, K.Scripts, set.strings) do
+		local key = str(c, P.key, false)
+		local source: SeoulNames.ScriptSource? = SeoulNames.Scripts[key]
+		if source == nil then
+			fail(c.where, `key {key} isn't a SeoulNames.Scripts source`)
+			continue
+		end
+		local attrs: { [string]: AttrValue } = {}
+		local kitTable = source.kit
+		if kitTable ~= nil then
+			attrs = SeoulRowsRead.kitAttrs(lookup(kit.Kit, kitTable), `{c.where}: Kit.{kitTable}`)
+		end
+		table.insert(set.scripts, {
+			model = index(c, P.model, #set.models, false),
+			key = key,
+			scripts = source.scripts,
+			attrs = attrs,
+		})
+	end
+end
+
 -- the table set's Strings: a list of non-empty strings (none when absent)
 local function stringsOf(tables: { [string]: unknown }): Strings
 	local list = tables[K.Strings]
@@ -776,6 +867,7 @@ function SeoulRowsRead.read(tables: { [string]: unknown }, kit: SeoulKit, plan: 
 		interiors = {},
 		tabletPlaces = {},
 		tabletSeats = {},
+		scripts = {},
 		swatches = {},
 		faces = {},
 		strings = strings,
@@ -789,6 +881,7 @@ function SeoulRowsRead.read(tables: { [string]: unknown }, kit: SeoulKit, plan: 
 	readSigns(set, tables, kit)
 	readFixtures(set, tables, kit)
 	readGates(set, tables, kit)
+	readScripts(set, tables, kit)
 	return set
 end
 

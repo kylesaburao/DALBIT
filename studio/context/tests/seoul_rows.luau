@@ -15,6 +15,10 @@
 -- gate's width of 0, a gate with no Walls, an unknown attribute kind, an attribute row shorter or longer than its
 -- kind's width, a Color3 cell past Rgb.Most or not whole, a Models row wider than 11 cells but not 17) error naming
 -- SeoulRows and the row, building nothing.
+-- Scripts rows: a SkyGlow row clones the allowlist's scripts into its model in order (the Script enabled, the templates
+-- left as they are) and puts Kit.SkyArt's values on it as attributes; SeoulRowsRead.kitAttrs gives SkyCeiling.build's
+-- old attribute set exactly; a set without Scripts rows never reads the source folder and builds as before; an unknown
+-- key, a model past Models or a missing source script errors naming SeoulRows, building nothing.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_rows.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau
 -- Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
@@ -648,6 +652,146 @@ do
 		"10 and 11-cell Models rows leave WorldPivot unset"
 	)
 end
+
+-- ---------------------------------------------------------------- Scripts rows
+-- the allowlist's SkyGlow source, its scripts' stand-ins (cloned as Roblox clones, a Script disabled as the templates
+-- sit) in a source folder, and a base set with a Scripts row on Deck
+local GLOW_KEY = "SkyGlow"
+local SKY_GLOW = SeoulNames.Scripts[GLOW_KEY]
+local ART = Kit.SkyArt
+local SCRIPT, MODULE_SCRIPT, SOURCE = "Script", "ModuleScript", "LuaSourceContainer"
+local function sourceScript(class: string, name: string): any
+	local o = Mock.new(class)
+	o.Name = name
+	if class == SCRIPT then
+		o.Enabled = false
+	end
+	rawset(o, "IsA", function(self, c: string): boolean
+		return c == SOURCE or self.ClassName == c
+	end)
+	rawset(o, "Clone", function(self): any
+		local copy = sourceScript(self.ClassName, self.Name)
+		if class == SCRIPT then
+			copy.Enabled = self.Enabled
+		end
+		return copy
+	end)
+	return o
+end
+-- a folder holding the SkyGlow scripts but `skip` (by name)
+local function sources(skip: string?): any
+	local folder = Mock.new("Folder")
+	for i, name in SKY_GLOW.scripts do
+		if name ~= skip then
+			sourceScript(if i == 1 then MODULE_SCRIPT else SCRIPT, name).Parent = folder
+		end
+	end
+	return folder
+end
+local function withScripts(key: string, model: number): Set
+	local t = base()
+	t[K.Scripts] = { row(K.Scripts, { model = model, key = s(key) }) }
+	t[K.Strings] = strings
+	return t
+end
+check(SKY_GLOW ~= nil and SKY_GLOW.kit == "SkyArt", "SkyGlow is in the allowlist, with Kit.SkyArt's values")
+check(SKY_GLOW.scripts[1] == ART.QueueModule, "SkyGlow's first script is the glow queue, Kit.SkyArt.QueueModule")
+do
+	local folder = sources(nil)
+	local target = Mock.new("Model")
+	SeoulRows.build(target, withScripts(GLOW_KEY, 1), SeoulPlan, kit, folder)
+	local garden = target:FindFirstChild("Deck")
+	local names, classes, enabled = {}, {}, true
+	for _, c in garden:GetChildren() do
+		if c.ClassName == SCRIPT or c.ClassName == MODULE_SCRIPT then
+			table.insert(names, c.Name)
+			table.insert(classes, c.ClassName)
+			if c.ClassName == SCRIPT then
+				enabled = enabled and c.Enabled == true
+			end
+		end
+	end
+	check(
+		table.concat(names, ",") == table.concat(SKY_GLOW.scripts, ","),
+		`a Scripts row clones its key's scripts into its model, in the allowlist's order ({table.concat(names, ",")})`
+	)
+	check(classes[1] == MODULE_SCRIPT and classes[2] == SCRIPT and enabled, "the Script clone is enabled")
+	local templates = folder:GetChildren()
+	check(
+		#templates == #SKY_GLOW.scripts and templates[2].Enabled == false,
+		"the templates stay in the source folder, disabled"
+	)
+	local attrs = SeoulRowsRead.kitAttrs(ART, "Kit.SkyArt")
+	local same, count = true, 0
+	for k, v in attrs do
+		count += 1
+		same = same and garden:GetAttribute(k) == v
+	end
+	check(same and count > 0, `the row's model takes Kit.SkyArt's values as attributes ({count})`)
+	check(
+		garden:GetAttribute("DayMaterial") == ART.DayMaterial.Name
+			and garden:GetAttribute("NightNeon") == table.concat(ART.NightNeon, ART.ListSeparator)
+			and garden:GetAttribute("Paper") == ART.Paper,
+		"an EnumItem by its Name, a list joined by ListSeparator, a Color3 as it is"
+	)
+end
+-- SkyCeiling.build's attribute set (its own rule before it read SeoulRowsRead.kitAttrs): every number, string and
+-- Color3 as it is, the two materials by name and the two lists joined by ListSeparator
+do
+	local materials = { DayMaterial = true, NightMaterial = true }
+	local lists = { NightNeon = true, GardenLights = true }
+	local colour = getmetatable(ART.Paper)
+	local old = {}
+	for k, v in ART do
+		if materials[k] then
+			old[k] = v.Name
+		elseif lists[k] then
+			old[k] = table.concat(v, ART.ListSeparator)
+		elseif type(v) == "number" or type(v) == "string" or getmetatable(v) == colour then
+			old[k] = v
+		end
+	end
+	local new = SeoulRowsRead.kitAttrs(ART, "Kit.SkyArt")
+	local same = true
+	for k, v in old do
+		same = same and new[k] == v
+	end
+	for k, v in new do
+		same = same and old[k] == v
+	end
+	check(same, "kitAttrs gives SkyCeiling.build's Kit.SkyArt attributes, the same set")
+end
+do
+	local folder = Mock.new("Folder")
+	rawset(folder, "FindFirstChild", function()
+		error("a set with no Scripts rows read the source folder")
+	end)
+	local target = Mock.new("Model")
+	local ok, err = pcall(SeoulRows.build, target, base(), SeoulPlan, kit, folder)
+	check(ok, `a set with no Scripts rows builds without reading the sources{if ok then "" else `: {err}`}`)
+	local deck2 = target:FindFirstChild("Deck")
+	local function attrCount(m: any): number
+		local n = 0
+		for _ in m:GetAttributes() do
+			n += 1
+		end
+		return n
+	end
+	check(
+		deck2 ~= nil and #deck2:GetChildren() == #deck:GetChildren() and attrCount(deck2) == attrCount(deck),
+		"a set with no Scripts rows builds as before: no clones, no more attributes"
+	)
+end
+-- a Scripts row that can't build: it errors naming SeoulRows and builds nothing
+local function scriptFails(what: string, t: Set, folder: any)
+	local target = Mock.new("Model")
+	local ok, err = pcall(SeoulRows.build, target, t, SeoulPlan, kit, folder)
+	local named = not ok and string.find(tostring(err), "SeoulRows", 1, true) ~= nil
+	check(named and #target:GetChildren() == 0, `{what} errors naming SeoulRows, building nothing: {tostring(err)}`)
+end
+scriptFails("a Scripts key outside the allowlist", withScripts("Unlisted", 1), sources(nil))
+scriptFails("a Scripts model past Models", withScripts(GLOW_KEY, 3), sources(nil))
+scriptFails("a missing source script", withScripts(GLOW_KEY, 1), sources(SKY_GLOW.scripts[2]))
 
 -- ---------------------------------------------------------------- bad rows
 -- a base set changed by edit
