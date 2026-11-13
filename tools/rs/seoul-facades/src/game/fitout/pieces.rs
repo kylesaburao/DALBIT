@@ -65,7 +65,7 @@
 //! | table lamp ([`table_lamp`], built; table lantern) | GL NL SL SS | `Fitout.luau` `lamp`, `detailedLamp` | 6 |
 //! | floor lamp | GL NL SL | `Fitout.luau` `floorLamp` | 6 |
 //! | pendant | GL NL NS | the stair's pendant (`Circulation.luau`) | 11 |
-//! | post lantern | GL SS | `StreetKit.luau` `lantern` | 8 to 15 |
+//! | post lantern ([`post_lantern`], built; its pedestal's values from `DistrictPlan`) | GL SS | `StreetKit.luau` `lantern` | 8 to 15 |
 //! | sconce | NL SL | `Fitout.luau` `sconce` | 2 |
 //! | uplight | NS SL | none (NS prices it at 3) | 2 to 3 |
 //! | raft with hangers ([`raft`], built; ceiling raft) | GL NL NS SL SS | `Raft.luau` `raft` | 70 (40 to 220) |
@@ -106,6 +106,7 @@ use crate::study::PieceTag;
 mod hanji_lantern;
 mod lights;
 mod lounge_chair;
+mod post_lantern;
 mod raft;
 mod seokdeung;
 mod sofa;
@@ -114,6 +115,7 @@ mod table_lamp;
 pub use hanji_lantern::{HanjiHang, HanjiLanternFinish, HanjiLanternValues, hanji_lantern};
 pub use lights::KitLight;
 pub use lounge_chair::{LoungeFinish, LoungeValues};
+pub use post_lantern::{DISTRICT_NAME, DISTRICT_PATH, PostLanternFinish, PostLanternValues, cap_top, post_lantern};
 pub use raft::{RaftFinish, RaftHeights, RaftValues, raft};
 pub use seokdeung::{SeokdeungFinish, SeokdeungValues, seokdeung};
 pub use sofa::sofa;
