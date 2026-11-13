@@ -8,8 +8,11 @@
 //!   proud of the face it lies on (an oak strip set in concrete keeps its face; the concrete steps back); a glass
 //!   panel's end, its full height behind a slab's soffit, steps back off the soffit. At equal depth the finish whose
 //!   key sorts later yields.
-//! - **How far:** a face that yields to a face that itself yields steps back one set more, so every finish in one plane
-//!   ends in its own plane.
+//! - **How far:** a yielding face steps past every face it yields to, as each stands once stepped: its floor is one set
+//!   more than the most any of them steps (a row already made counts as unstepped). From the floor it takes the first
+//!   whole number of sets where no fixed row of another finish has an overlapping face in its plane (the same
+//!   predicate, read on the part stepped there): rows already made have stepped in their own lowering, so such a face
+//!   can stand a set or more behind the shared plane. Every finish in one plane ends in its own plane.
 //! - **How:** a face square to one of the part's axes moves by shortening the part along that axis (its far face
 //!   stays); a wedge's sloped face moves with the whole wedge. A round part keeps its shape (the check reads it by its
 //!   box, `crate::keep::peers::shaped`): a Ball shrinks by the set every way, and a Cylinder's side shrinks its
@@ -17,8 +20,11 @@
 //!
 //! One pass over the tower's parts as placed, before they become rows; parts of one finish never move for each other.
 //! A game package placing its parts against rows already made ([`set_back_against`]: the lit rooms against the lowered
-//! glass and slabs) takes the same rule among its own parts, and its parts always yield to those rows. No stepped part
-//! ends thinner than the study's thinnest part ([`MIN_THICKNESS`]) unless it was already.
+//! glass and slabs) takes the same rule among its own parts, and its parts always yield to those rows. Each face's step
+//! is worked out once, in the order of the faces it yields to, from where every part stands before any moves; the pass
+//! ends by asserting that no stepped face lies in a plane with an overlapping face of a fixed row of another finish
+//! ([`SET_BACK_CLASH`], an error that should never fire). No stepped part ends thinner than the study's thinnest part
+//! ([`MIN_THICKNESS`]) unless it was already.
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -50,6 +56,9 @@ const BALL_SIZES: [usize; 3] = [0, 1, 2];
 /// A Cylinder's axis (local `u`, its length) and its two sizes across (its diameter).
 const CYL_AXIS: usize = 0;
 const CYL_ACROSS: [usize; 2] = [1, 2];
+
+/// Why [`set_back_against`] fails when a stepped face still lies in a plane with a fixed row of a different finish.
+pub const SET_BACK_CLASH: &str = "a stepped face lies in a plane with a fixed row of a different finish";
 
 /// The fingerprint domain of the set-back's Kit values.
 const DOMAIN: &str = "seoul-facades.lower.set-back";
@@ -119,15 +128,20 @@ fn polyhedron(shape: Shape, frame: Frame, size: [f64; 3], tag: PieceTag) -> Resu
     .map_err(degenerate)
 }
 
-/// A placed part as the rule reads it.
-fn placed_part(p: &Placed) -> Result<Part<'_>> {
-    let [u, v, w] = p.solid.axes;
+/// The polyhedron of a placed part's `solid` (the piece `tag`), as the rule reads it.
+fn solid_poly(solid: &Solid, tag: PieceTag) -> Result<Polyhedron> {
+    let [u, v, w] = solid.axes;
     let frame = Frame {
-        position: p.solid.centre,
+        position: solid.centre,
         rotation: Mat3::from_columns(u, v, w),
     };
+    polyhedron(solid.shape, frame, solid.size, tag)
+}
+
+/// A placed part as the rule reads it.
+fn placed_part(p: &Placed) -> Result<Part<'_>> {
     Ok(Part {
-        poly: polyhedron(p.solid.shape, frame, p.solid.size, p.tag)?,
+        poly: solid_poly(&p.solid, p.tag)?,
         finish: &p.finish,
         fixed: false,
     })
@@ -165,22 +179,27 @@ fn yields(da: f64, ka: &FinishKey, db: f64, kb: &FinishKey) -> bool {
     }
 }
 
+/// The set-back's index error.
+fn index_error(why: impl ToString) -> LowerError {
+    LowerError::Index { why: why.to_string() }
+}
+
+/// The index of `parts` by their bounds, grown by `tol`.
+fn index(parts: &[&Part<'_>], tol: f64) -> Result<Grid3<usize>> {
+    let mut grid = Grid3::new(INDEX_CELL).map_err(index_error)?;
+    for (i, part) in parts.iter().enumerate() {
+        let aabb = part.poly.aabb().and_then(|b| b.expand(tol)).map_err(index_error)?;
+        grid.insert(i, aabb).map_err(index_error)?;
+    }
+    Ok(grid)
+}
+
 /// Every different-finish overlapping face pair among `parts`, each yielding face with the faces it yields to: a part
 /// that moves always yields to a fixed one, and two fixed parts are left as they are.
-fn yielding(parts: &[Part<'_>], v: Coplanar) -> Result<BTreeMap<FaceId, Vec<FaceId>>> {
+fn yielding(parts: &[&Part<'_>], v: Coplanar) -> Result<BTreeMap<FaceId, Vec<FaceId>>> {
     let sliver = sliver_area(v.tol);
-    let index = |why: String| LowerError::Index { why };
-    let mut grid = Grid3::new(INDEX_CELL).map_err(|e| index(e.to_string()))?;
-    for (i, part) in parts.iter().enumerate() {
-        let aabb = part
-            .poly
-            .aabb()
-            .and_then(|b| b.expand(v.tol))
-            .map_err(|e| index(e.to_string()))?;
-        grid.insert(i, aabb).map_err(|e| index(e.to_string()))?;
-    }
     let mut out: BTreeMap<FaceId, Vec<FaceId>> = BTreeMap::new();
-    for (i, j) in grid.pairs() {
+    for (i, j) in index(parts, v.tol)?.pairs() {
         let (Some(a), Some(b)) = (parts.get(i), parts.get(j)) else {
             continue;
         };
@@ -208,27 +227,6 @@ fn yielding(parts: &[Part<'_>], v: Coplanar) -> Result<BTreeMap<FaceId, Vec<Face
         }
     }
     Ok(out)
-}
-
-/// How many sets each yielding face steps back: one more than the most any face it yields to steps.
-fn steps(edges: &BTreeMap<FaceId, Vec<FaceId>>) -> BTreeMap<FaceId, u32> {
-    fn walk(f: FaceId, edges: &BTreeMap<FaceId, Vec<FaceId>>, memo: &mut BTreeMap<FaceId, u32>) -> u32 {
-        if let Some(n) = memo.get(&f) {
-            return *n;
-        }
-        // The order is strict (deeper, or later key at equal depth), so the walk ends.
-        let n = edges.get(&f).map_or(0, |keep| {
-            1 + keep.iter().map(|k| walk(*k, edges, memo)).max().unwrap_or(0)
-        });
-        memo.insert(f, n);
-        n
-    }
-    let mut memo = BTreeMap::new();
-    for f in edges.keys() {
-        walk(*f, edges, &mut memo);
-    }
-    memo.retain(|_, n| *n > 0);
-    memo
 }
 
 /// Moves the face with outward unit `normal` of a part (its `shape`, `axes`, `size` and `centre`) back by `by` (the
@@ -264,13 +262,133 @@ fn step_back(
     Ok(())
 }
 
-/// Each yielding face's part index, outward normal and steps, over `read` (parts, then fixed rows).
-fn moves(read: &[Part<'_>], v: Coplanar) -> Result<Vec<(usize, Vec3, u32)>> {
-    let steps = steps(&yielding(read, v)?);
-    Ok(steps
-        .iter()
-        .filter_map(|((i, f), n)| Some((*i, read.get(*i)?.poly.faces().get(*f)?.normal, *n)))
-        .collect())
+/// The fixed rows as the rule reads them, with their index, and the set-back's values: what each yielding face steps
+/// past (module doc, "How far").
+struct Ground<'a> {
+    /// The fixed rows.
+    fixed: Vec<Part<'a>>,
+    /// Their index by their bounds, grown by the tolerance.
+    grid: Grid3<usize>,
+    /// The set-back's values.
+    v: Coplanar,
+}
+
+impl Ground<'_> {
+    /// Whether the face of `poly` (a part of `finish`) with outward `normal` lies in one plane with an overlapping face
+    /// of a fixed row of another finish (the rule's predicate). A part with no such face is an error.
+    fn meets(&self, poly: &Polyhedron, normal: Vec3, finish: &FinishKey, tag: PieceTag) -> Result<bool> {
+        let Some(fa) = poly.faces().iter().find(|f| f.normal.dot(normal) >= NORMAL_DOT) else {
+            return Err(LowerError::Degenerate {
+                tag,
+                what: "a stepped part's face",
+            });
+        };
+        let (tol, sliver) = (self.v.tol, sliver_area(self.v.tol));
+        let bounds = poly.aabb().and_then(|b| b.expand(tol)).map_err(index_error)?;
+        for j in self.grid.query(&bounds).map_err(index_error)? {
+            let Some(o) = self.fixed.get(j).filter(|o| o.finish != finish) else {
+                continue;
+            };
+            let pb = &o.poly;
+            let shared = |fb: &Face| face_overlap(poly, fa, pb, fb, tol).max(face_overlap(pb, fb, poly, fa, tol));
+            if pb.faces().iter().any(|fb| shared(fb) > sliver) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// The first slot from `floor` (a count of sets) where `p`'s face with outward `normal`, stepped back that far as
+    /// [`set_back_against`] steps it, meets no fixed row of another finish. A slot where it meets one holds that row's
+    /// face, so the next candidate is one past it: the walk takes only the floor and the slots one past a fixed face, in
+    /// order, and ends, as each slot it passes holds a different fixed face.
+    fn clear(&self, p: &Placed, normal: Vec3, floor: u32) -> Result<u32> {
+        if self.fixed.is_empty() {
+            return Ok(floor);
+        }
+        let mut slot = floor;
+        loop {
+            let mut s = p.solid;
+            let by = f64::from(slot) * self.v.set;
+            step_back(s.shape, s.axes, &mut s.size, &mut s.centre, normal, by, p.tag)?;
+            if !self.meets(&solid_poly(&s, p.tag)?, normal, &p.finish, p.tag)? {
+                return Ok(slot);
+            }
+            slot += 1;
+        }
+    }
+}
+
+/// The slot walk's reading: the yielding faces with the faces each yields to, `read`'s faces (the parts, then the fixed
+/// rows), the parts' solids and the fixed rows.
+struct Walk<'a, 'b> {
+    /// Each yielding face with the faces it yields to.
+    edges: &'a BTreeMap<FaceId, Vec<FaceId>>,
+    /// The parts, then the fixed rows, as the rule reads them.
+    read: &'a [&'a Part<'b>],
+    /// The parts' solids.
+    placed: &'a [Placed],
+    /// The fixed rows.
+    ground: &'a Ground<'b>,
+}
+
+impl Walk<'_, '_> {
+    /// Face `f`'s slot (module doc, "How far"), memoised in `memo`: its floor is one more than the most any face it
+    /// yields to steps (a fixed row's face, and a face that yields to none, step none), and its slot is the first clear
+    /// one from there ([`Ground::clear`]).
+    fn slot(&self, f: FaceId, memo: &mut BTreeMap<FaceId, u32>) -> Result<u32> {
+        if let Some(n) = memo.get(&f) {
+            return Ok(*n);
+        }
+        let Some(keep) = self.edges.get(&f) else {
+            return Ok(0);
+        };
+        // The order is strict (deeper, or later key at equal depth), so the walk ends.
+        let mut floor = 0;
+        for k in keep {
+            floor = floor.max(self.slot(*k, memo)?);
+        }
+        floor += 1;
+        let (i, fi) = f;
+        let n = match (
+            self.placed.get(i),
+            self.read.get(i).and_then(|r| r.poly.faces().get(fi)),
+        ) {
+            (Some(p), Some(face)) => self.ground.clear(p, face.normal, floor)?,
+            _ => floor,
+        };
+        memo.insert(f, n);
+        Ok(n)
+    }
+
+    /// Every yielding face's slot.
+    fn slots(&self) -> Result<BTreeMap<FaceId, u32>> {
+        let mut memo = BTreeMap::new();
+        for f in self.edges.keys() {
+            self.slot(*f, &mut memo)?;
+        }
+        Ok(memo)
+    }
+}
+
+/// The assertion (module doc): no stepped face of `parts` (`moves`' part index and outward normal) lies in a plane with
+/// a fixed row of another finish.
+fn assert_clear(parts: &[Placed], moves: &[(usize, Vec3, u32)], ground: &Ground<'_>) -> Result<()> {
+    if ground.fixed.is_empty() {
+        return Ok(());
+    }
+    for (i, normal, _) in moves {
+        let Some(p) = parts.get(*i) else {
+            continue;
+        };
+        if ground.meets(&solid_poly(&p.solid, p.tag)?, *normal, &p.finish, p.tag)? {
+            return Err(LowerError::Unmapped {
+                tag: p.tag,
+                why: SET_BACK_CLASH,
+            });
+        }
+    }
+    Ok(())
 }
 
 /// Applies the set-back to `parts` (module doc), returning how many faces stepped back.
@@ -281,12 +399,25 @@ pub fn set_back(parts: &mut [Placed], v: Coplanar) -> Result<usize> {
 /// Applies the set-back to `parts` placed against the rows `fixed`, which never move (module doc), returning how many
 /// of `parts`' faces stepped back.
 pub fn set_back_against(parts: &mut [Placed], fixed: &[&PartRow], v: Coplanar) -> Result<usize> {
-    let read = parts
-        .iter()
-        .map(placed_part)
-        .chain(fixed.iter().map(|r| row_part(r, true)))
-        .collect::<Result<Vec<_>>>()?;
-    let moves = moves(&read, v)?;
+    let fixed = fixed.iter().map(|r| row_part(r, true)).collect::<Result<Vec<_>>>()?;
+    let grid = index(&fixed.iter().collect::<Vec<_>>(), v.tol)?;
+    let ground = Ground { fixed, grid, v };
+    // Each yielding face's part index, outward normal and slot, from where every part stands before any moves.
+    let moves: Vec<(usize, Vec3, u32)> = {
+        let own = parts.iter().map(placed_part).collect::<Result<Vec<_>>>()?;
+        let read: Vec<&Part<'_>> = own.iter().chain(&ground.fixed).collect();
+        let edges = yielding(&read, v)?;
+        let walk = Walk {
+            edges: &edges,
+            read: &read,
+            placed: parts,
+            ground: &ground,
+        };
+        walk.slots()?
+            .iter()
+            .filter_map(|((i, f), n)| Some((*i, read.get(*i)?.poly.faces().get(*f)?.normal, *n)))
+            .collect()
+    };
     for (i, normal, n) in &moves {
         if let Some(p) = parts.get_mut(*i) {
             let s = &mut p.solid;
@@ -301,5 +432,6 @@ pub fn set_back_against(parts: &mut [Placed], fixed: &[&PartRow], v: Coplanar) -
             )?;
         }
     }
+    assert_clear(parts, &moves, &ground)?;
     Ok(moves.len())
 }
