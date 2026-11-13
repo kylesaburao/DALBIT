@@ -38,6 +38,16 @@ Kit.Building = table.freeze({
 	yaw = 0,
 	y0 = 0,
 })
+-- The site's own mapping as a frame (Kit.world's: unturned on the site's origin, its y0 the datum Kit.Y0), for a
+-- reader that takes a frame and serves a place on the site (the Seoul stadium's walk-failure line, Kit.Npc.WalkFailSite)
+Kit.Site = table.freeze({
+	plateX = 0,
+	plateY = 0,
+	siteX = 0,
+	siteY = 0,
+	yaw = 0,
+	y0 = Kit.Y0,
+})
 
 -- Vertical-slice bay (plan coordinates). West edge: the east water channel's east
 -- face. North edge of the interior strip: the cruciform column's south tip. The
@@ -1472,6 +1482,22 @@ function Kit.umbraBox()
 	local a = Kit.world(Plan.INT_X + Plan.INT_WALL, 0, Plan.Z_LOWER)
 	local b = Kit.world(Plan.PLATE, Plan.PARTITION_Y + Plan.PARTITION_T, Plan.Z_LOWER_CEIL)
 	return a:Min(b), a:Max(b)
+end
+
+-- ECLIPSE with its vestibule (Kit.clubBox's room) and UMBRA (Kit.umbraBox's) as plate boxes: each its min and max
+-- corner { X = plan x, Y = plan y, Z = plan z } in the plate's own terms (X east, Y north, Z up), plain numbers. A
+-- runtime reader tests a world point against one by taking the point into the plate first (BuildingFrame.toPlate with
+-- Kit.Building), so the box turns and moves with the Building.
+function Kit.clubPlate()
+	local lo =
+		{ X = Plan.INT_X + Plan.INT_WALL, Y = Plan.PARTITION_Y + Plan.PARTITION_T, Z = Plan.Z_LOWER - Plan.PIT_DEPTH }
+	local hi = { X = Plan.PLATE, Y = Plan.PLATE, Z = Plan.Z_LOWER_CEIL }
+	return lo, hi
+end
+function Kit.umbraPlate()
+	local lo = { X = Plan.INT_X + Plan.INT_WALL, Y = 0, Z = Plan.Z_LOWER }
+	local hi = { X = Plan.PLATE, Y = Plan.PARTITION_Y + Plan.PARTITION_T, Z = Plan.Z_LOWER_CEIL }
+	return lo, hi
 end
 
 -- The plan rectangle x0..x1, y0..y1 as a world Rect over X (its X) and Z (its Y): a room MusicRooms places the
@@ -10147,6 +10173,9 @@ if okContext then
 	Kit.Lifts.Floors["181"] = { z = Plan.Z_DECK_TOP + ContextPlan.OWN.junction_gap + Plan.Z_DECK_TOP - Plan.Z_SOFFIT
 		+ Kit.Detail.FINISH_T, lobby = "DalbitContext.SkyGarden.Core181.LiftLobby", ko = "하늘정원", en = "SKY GARDEN" }
 end
+-- the Building's floors, whose places are in the building frame's plate terms (Kit.Building); every other floor (the
+-- street's, the Sky Garden's) stands on the site, in Kit.world's terms
+Kit.Lifts.BuildingFloors = table.freeze({ [Kit.Lifts.LOWER] = true, [Kit.Lifts.MAIN] = true })
 -- each floor's counter number: its key as a number, the street's GroundN
 for key, f in Kit.Lifts.Floors do
 	f.n = tonumber(key) or Kit.Lifts.GroundN
@@ -12317,14 +12346,20 @@ Kit.Npc.Manners = {
 	TrailStep = 0.5,            -- studs a party leader walks between the points of the trail its members follow
 	-- crowd mode (the user: "Obvious walking exception for crowded locations like clubbing (ECLIPSE)"): inside these
 	-- no keep-right, no wide buffer and no formation; avoidance only keeps bodies apart. Each is a name and how its
-	-- box comes from Plan or Kit: box, a function giving the world box (min, max); or lobby, a lift lobby's path as
-	-- Kit.Lifts.Floors gives it, whose model's bounding box it is, found at run time as Lifts finds it (under
-	-- Workspace.Dalbit.Building, else under Workspace)
+	-- box comes from Plan or Kit: box, a function giving the box (min, max): a plate box (building true, as clubPlate)
+	-- or a world box; or lobby, a lift lobby's path as Kit.Lifts.Floors gives it, whose model's world bounding box it
+	-- is, found at run time as Lifts finds it (under Workspace.Dalbit.Building, else under Workspace)
 	Crowd = {
-		{ name = "Eclipse", box = function()
-			return Kit.clubBox()
-		end },
+		{
+			name = "Eclipse",
+			building = true,
+			box = function()
+				return Kit.clubPlate()
+			end,
+		},
 	},
+	-- the building frame a plate box stands on: a point is tested against one in plate terms (BuildingFrame.toPlate)
+	Frame = Kit.Building,
 	-- a walking party (NpcFormation; slots across and behind the leader)
 	Formation = {
 		Cols = 3,               -- at most this many abreast (the user: "3: abreast in open space")
@@ -12379,24 +12414,39 @@ do
 	-- the lift halls' waiting strips (Kit.Npc.Waiting.Zones: the door walls' strips out to the waiting row and its
 	-- clearance), on every floor of Kit.Lifts.Floors (G and 181 exist only with the context, in Studio), floor to the
 	-- hall's ceiling; the hall's middle walking line keeps its manners
+	-- (a plate box on the Building's floors, Kit.Lifts.BuildingFloors; a world box on the site's)
 	for key, floor in Kit.Lifts.Floors do
+		local building = Kit.Lifts.BuildingFloors[key] == true
 		for i, r in Kit.Npc.Waiting.Zones do
-			table.insert(M.Crowd, { name = "Lobby" .. key .. "_" .. i, box = function()
-				local a = Kit.world(r[1], r[2], floor.z)
-				local b = Kit.world(r[3], r[4], floor.z + Plan.LOBBY_H)
-				return a:Min(b), a:Max(b)
-			end })
+			table.insert(M.Crowd, {
+				name = "Lobby" .. key .. "_" .. i,
+				building = building,
+				box = function()
+					if building then
+						local lo = { X = math.min(r[1], r[3]), Y = math.min(r[2], r[4]), Z = floor.z }
+						local hi = { X = math.max(r[1], r[3]), Y = math.max(r[2], r[4]), Z = floor.z + Plan.LOBBY_H }
+						return lo, hi
+					end
+					local a = Kit.world(r[1], r[2], floor.z)
+					local b = Kit.world(r[3], r[4], floor.z + Plan.LOBBY_H)
+					return a:Min(b), a:Max(b)
+				end,
+			})
 		end
 	end
 	-- the bar queues on the lower floor: each counter with its stools' row (BAR_STOOL_SET out) and a standing body
-	-- behind them (StandRoom), on both sides (the bartenders' too, so no front needs naming), floor to ceiling
+	-- behind them (StandRoom), on both sides (the bartenders' too, so no front needs naming), floor to ceiling (plates)
 	local reach = Plan.BAR_STOOL_SET + C.StandRoom
 	for name, r in { BarHwa = Plan.BAR_COUNTER, BarUmbra = Plan.UMBRA_BAR } do
-		table.insert(M.Crowd, { name = name, box = function()
-			local a = Kit.world(r[1] - reach, r[2] - reach, Plan.Z_LOWER)
-			local b = Kit.world(r[3] + reach, r[4] + reach, Plan.Z_LOWER_CEIL)
-			return a:Min(b), a:Max(b)
-		end })
+		table.insert(M.Crowd, {
+			name = name,
+			building = true,
+			box = function()
+				local lo = { X = math.min(r[1], r[3]) - reach, Y = math.min(r[2], r[4]) - reach, Z = Plan.Z_LOWER }
+				local hi = { X = math.max(r[1], r[3]) + reach, Y = math.max(r[2], r[4]) + reach, Z = Plan.Z_LOWER_CEIL }
+				return lo, hi
+			end,
+		})
 	end
 end
 -- (section end: NPC walking manners and party formations)
@@ -12468,18 +12518,31 @@ Kit.Npc.WalkBackReach = Kit.ClubLife.WalkBackReach
 Kit.Npc.DriftTimeout = Kit.ClubLife.DriftTimeout
 Kit.Npc.SettleTime = Kit.ClubLife.SettleTime
 Kit.Npc.FaceJitter = Kit.ClubLife.FaceJitter
+-- each of Kit.Lifts.Floors' world height, { z = height }: a Building floor's (Kit.Lifts.BuildingFloors) on the building
+-- frame (its y0 plus the floor's z), the site's floors' on Kit.world's datum (Kit.Y0 plus z). A world height is
+-- matched to a floor against these (HouseRules.floorAt and floorNear), so a site floor's z is never read through the
+-- building frame
+Kit.Npc.FloorLevels = {}
+for key, f in Kit.Lifts.Floors do
+	local y0 = if Kit.Lifts.BuildingFloors[key] then Kit.Building.y0 else Kit.Y0
+	Kit.Npc.FloorLevels[key] = { z = y0 + f.z }
+end
 -- a walk that finally gives up Stuck or NoPath (NpcWalk.walkTo, or LifeWalk.go after its tries; WalkFail) warns one
 -- line for the Play run: the bodies counted within Near of the waypoint it headed for (two standing bodies' widths), at
 -- most one line per walker a Gap (a walk gives up no sooner than StuckTime), its points in plan through Frame (the
--- building frame, Kit.Building), and the floor it stood on: the Floors key whose z lies within Band of its height
--- (FloorBand)
+-- building frame, Kit.Building), and the floor it stood on: the Levels key (Kit.Npc.FloorLevels, world heights) within
+-- Band of its feet's world height (FloorBand)
 Kit.Npc.WalkFail = {
 	Near = 2 * Kit.Npc.StandRoom,
 	Gap = Kit.Npc.StuckTime,
 	Frame = Kit.Building,
-	Floors = Kit.Lifts.Floors,
+	Levels = Kit.Npc.FloorLevels,
 	Band = Kit.Npc.FloorBand,
 }
+-- the same line for a walker on the site (the Seoul stadium's crowd, VenueStageSetup): its points in the site's plan
+-- terms (Frame Kit.Site, Kit.world's mapping)
+Kit.Npc.WalkFailSite = table.clone(Kit.Npc.WalkFail)
+Kit.Npc.WalkFailSite.Frame = Kit.Site
 -- the house's club guests dance every move but the crowd's own (Kit.ClubLife.ClubOnly)
 Kit.Npc.Dances = {}
 for _, name in Kit.ClubLife.Dances do
