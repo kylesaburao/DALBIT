@@ -1,9 +1,11 @@
 -- The harness studio/build/tests/on_frame.luau hands to build_mock_test.luau's mock (its EXTRA.harness), run once the
--- mock has built the Building at today's frame (Kit.Building, the identity). Not a suite: on_frame.luau runs it.
--- It builds the Building again with Kit.Building turned and raised (TURNED below, the move's frame with a raise), so
--- Build.building's last step (Build.onFrame, studio/build/Build/OnFrame.luau) sets it on that frame, and checks:
--- (a) every part of the turned build stands at F * its identity build's CFrame, and every Model's pivot at F * its
---     identity pivot (F = BuildingFrame.cframe(TURNED, Kit.Y0));
+-- mock has built the Building with Kit as it is (on Kit.Building, whatever frame that is). Not a suite: on_frame.luau
+-- runs it. It builds the Building again with Kit.Building set to the identity (IDENTITY below, the harness's own) and
+-- to a turned and raised frame (TURNED below, the move's frame with a raise), so Build.building's last step
+-- (Build.onFrame, studio/build/Build/OnFrame.luau) sets each on its frame, and checks, for Kit.Building's build and for
+-- TURNED's (F = BuildingFrame.cframe(frame, Kit.Y0), the identity build the reference):
+-- (a) every part of the build stands at F * its identity build's CFrame, and every Model's pivot at F * its identity
+--     pivot;
 -- (b) every carried attribute (OnFrame.kind: CARRY and CARRY_PREFIXES) is its identity value carried by F (a CFrame
 --     F * v, a point F * v, a direction F's rotation of v, a height raised by F's rise) and keeps its value relative to
 --     its own part (itself, its Model's PrimaryPart or its first BasePart, where it has one); the boxes (OnFrame.box's
@@ -14,15 +16,14 @@
 -- (d) the identity build's Snapshot rows, lines and take in the building's frame equal its plain ones, and the turned
 --     build's in its frame equal the identity build's;
 -- (e) BuildingFrame.cframe agrees with the number conversions, and setModel carries a model's pivot by it.
--- The mock's CFrame has no VectorToWorldSpace and its GetPivot reads a Model's own CFrame: both are stood in for here,
--- inside this run only (as studio/lifts/tests/runtime.luau does for PivotTo). Prints one line per check and errors on
--- the first failure.
+-- Prints one line per check and errors on the first failure.
 local ctx = ...
 local env, m, req = ctx.env, ctx.methods, ctx.requireModule
 local Vector3, CFrame, Color3 = env.Vector3, env.CFrame, env.Color3
 
 local TOL = 1e-6 -- studs: the frame's float error on a plate about 400 across, far under the snapshot's 0.001
 local TURNED = table.freeze({ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 })
+local IDENTITY = table.freeze({ plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = 0 })
 local ANCHOR = { 68, 134, 0 } -- the move's anchor on the plate, and its world point
 local ANCHOR_WORLD = { 1460.116, 12, -231.491 }
 
@@ -35,36 +36,12 @@ local function check(ok, what)
 	passed += 1
 end
 
--- ---------------------------------------------------------------- the mock's stand-ins, this run only
-local CF = getmetatable(CFrame.new())
-local function rotate(c, v)
-	return c.rx * v.X + c.ry * v.Y + c.rz * v.Z
-end
-CF.VectorToWorldSpace = rotate
-CF.VectorToObjectSpace = function(c, v)
-	return rotate(c:Inverse(), v)
-end
-local mockGetPivot = m.GetPivot
-m.GetPivot = function(o)
-	if o.ClassName == "Model" then
-		local props = rawget(o, "__props")
-		if props.WorldPivot ~= nil then
-			return props.WorldPivot
-		elseif props.PrimaryPart ~= nil then
-			return props.PrimaryPart.CFrame
-		end
-	end
-	return mockGetPivot(o)
-end
-
 local Kit = req(ctx.kit.Kit)
 local Build = req(ctx.kit.Build)
 local Snapshot = req(ctx.kit.Snapshot)
 local BuildingFrame = req(ctx.kit.BuildingFrame)
 local BuildNames = req(ctx.kit.BuildNames)
 local OnFrame = Build.OnFrame
-local identityRoot = ctx.root
-check(BuildingFrame.isIdentity(Kit.Building), "Kit.Building is today's frame, the identity")
 
 local function near(a, b)
 	return math.abs(a - b) <= TOL
@@ -80,8 +57,10 @@ end
 local F = BuildingFrame.cframe(TURNED, Kit.Y0)
 do
 	local wx, wy, wz = BuildingFrame.plateToWorld(TURNED, ANCHOR[1], ANCHOR[2], ANCHOR[3])
-	check(near(wx, ANCHOR_WORLD[1]) and near(wy, ANCHOR_WORLD[2]) and near(wz, ANCHOR_WORLD[3]),
-		"(e) the anchor (68, 134, 0) stands at world (1460.116, 12, -231.491)")
+	check(
+		near(wx, ANCHOR_WORLD[1]) and near(wy, ANCHOR_WORLD[2]) and near(wz, ANCHOR_WORLD[3]),
+		"(e) the anchor (68, 134, 0) stands at world (1460.116, 12, -231.491)"
+	)
 	local agree = true
 	for _, p in { { 0, 0, 0 }, { 68, 134, 0 }, { 240, 0, 24 }, { -10, 300, -5 }, { 123.4, 56.7, 8.9 } } do
 		local viaF = F * Kit.world(p[1], p[2], p[3])
@@ -90,9 +69,14 @@ do
 		local dirNumbers = BuildingFrame.toWorldVector(TURNED, p[1], p[2], p[3])
 		agree = agree and nearV(viaF, viaNumbers) and nearV(dir, dirNumbers)
 	end
-	check(agree, "(e) cframe(f, Kit.Y0) * Kit.world(p) is toWorld(f, p), and its rotation of a direction is toWorldVector")
-	check(nearV(F * Vector3.new(0, 0, 0), BuildingFrame.toWorld(TURNED, 0, 0, -Kit.Y0)),
-		"(e) the construction origin is plate (0, 0, -Kit.Y0)")
+	check(
+		agree,
+		"(e) cframe(f, Kit.Y0) * Kit.world(p) is toWorld(f, p), and its rotation of a direction is toWorldVector"
+	)
+	check(
+		nearV(F * Vector3.new(0, 0, 0), BuildingFrame.toWorld(TURNED, 0, 0, -Kit.Y0)),
+		"(e) the construction origin is plate (0, 0, -Kit.Y0)"
+	)
 	-- setModel on a stand-in model (a plain table holding its pivot, this check only): its pivot goes to F * pivot
 	local built = CFrame.new(Kit.world(12.5, 40.25, 3)) * Kit.yaw(20)
 	local model = { pivot = built }
@@ -106,40 +90,22 @@ do
 	check(nearCF(model.pivot, F * built), "(e) setModel sets a construction model's pivot on the frame: F * pivot")
 end
 
--- ---------------------------------------------------------------- the turned build
-local saved = Kit.Building
-Kit.Building = TURNED
-local turnedRoot = env.Instance.new("Folder")
-turnedRoot.Name = identityRoot.Name
-local ok, err = xpcall(Build.building, debug.traceback, turnedRoot)
-Kit.Building = saved
-check(ok, "Build.building on the turned frame: " .. tostring(err))
-
-local a, b = m.GetDescendants(identityRoot), m.GetDescendants(turnedRoot)
-check(#a == #b, string.format("the two builds have the same instances (%d, %d)", #a, #b))
-local same = true
-for i, d in a do
-	same = same and d.ClassName == b[i].ClassName and d.Name == b[i].Name
+-- ---------------------------------------------------------------- the builds on IDENTITY and TURNED
+-- the Building built with Kit.Building set to frame, under a root named as the mock's
+local function buildOn(frame, what)
+	local saved = Kit.Building
+	Kit.Building = frame
+	local root = env.Instance.new("Folder")
+	root.Name = ctx.root.Name
+	local ok, err = xpcall(Build.building, debug.traceback, root)
+	Kit.Building = saved
+	check(ok, "Build.building on " .. what .. ": " .. tostring(err))
+	return root
 end
-check(same, "the two builds' instances pair one to one, in order")
+local identityRoot = buildOn(IDENTITY, "the identity frame")
+local turnedRoot = buildOn(TURNED, "the turned frame")
+local a = m.GetDescendants(identityRoot)
 
--- ---------------------------------------------------------------- (a) parts and pivots
-local parts, models, partsOk, modelsOk = 0, 0, true, true
-local pivotsA = {}
-for i, d in a do
-	if ctx.BASEPART[d.ClassName] then
-		parts += 1
-		partsOk = partsOk and nearCF(b[i].CFrame, F * d.CFrame)
-	elseif d.ClassName == "Model" then
-		models += 1
-		pivotsA[i] = m.GetPivot(d)
-		modelsOk = modelsOk and nearCF(m.GetPivot(b[i]), F * pivotsA[i])
-	end
-end
-check(parts > 0 and partsOk, string.format("(a) all %d parts stand at F * their identity CFrame", parts))
-check(models > 0 and modelsOk, string.format("(a) all %d Models' pivots are F * their identity pivot", models))
-
--- ---------------------------------------------------------------- (b) carried attributes and boxes
 local function refPart(o)
 	if ctx.BASEPART[o.ClassName] then
 		return o
@@ -153,15 +119,15 @@ local function refPart(o)
 	end
 	return nil
 end
-local function carriedOk(kind, v, w)
+local function carriedOk(onF, kind, v, w)
 	if kind == "CFrame" then
-		return nearCF(w, F * v)
+		return nearCF(w, onF * v)
 	elseif kind == "point" then
-		return nearV(w, F * v)
+		return nearV(w, onF * v)
 	elseif kind == "direction" then
-		return nearV(w, F:VectorToWorldSpace(v))
+		return nearV(w, onF:VectorToWorldSpace(v))
 	end
-	return near(w, (F * Vector3.new(0, v, 0)).Y)
+	return near(w, (onF * Vector3.new(0, v, 0)).Y)
 end
 local function relativeOk(kind, v, w, pa, pb)
 	if kind == "CFrame" then
@@ -187,38 +153,84 @@ for prefix in OnFrame.CARRY_PREFIXES do
 	table.insert(carryPrefixes, prefix)
 end
 local BOX_NAMES = { BuildNames.Rig.VipBox, BuildNames.Rig.PitBox }
-local seen, carriedCount, carryOk, relOk, boxCount = {}, 0, true, true, 0
-local function attributes(i, d, e)
+-- every attribute name the identity build sets, with the types it holds
+local seen = {}
+local function see(d)
 	for name, v in m.GetAttributes(d) do
 		seen[name] = seen[name] or {}
 		seen[name][env.typeof(v)] = true
-		local w = m.GetAttribute(e, name)
-		local kind = OnFrame.kind(name)
-		if kind ~= nil then
-			carriedCount += 1
-			if table.find(BOX_NAMES, name) ~= nil or numbered(name, carryPrefixes) then
-				boxCount += 1
-			end
-			local ok1 = carriedOk(kind, v, w)
-			if not ok1 then
-				print("  not carried: " .. m.GetFullName(e) .. " " .. name)
-			end
-			carryOk = carryOk and ok1
-			local pa, pb = refPart(d), refPart(e)
-			if pa ~= nil then
-				relOk = relOk and relativeOk(kind, v, w, pa, pb)
+	end
+end
+see(identityRoot)
+for _, d in a do
+	see(d)
+end
+
+-- (a) and (b) for root, built on frame (what names it), against the identity build
+local function onFrameChecks(root, frame, what)
+	local onF = BuildingFrame.cframe(frame, Kit.Y0)
+	local b = m.GetDescendants(root)
+	check(#a == #b, string.format("%s and the identity build have the same instances (%d, %d)", what, #b, #a))
+	local same = true
+	for i, d in a do
+		same = same and d.ClassName == b[i].ClassName and d.Name == b[i].Name
+	end
+	check(same, what .. " and the identity build's instances pair one to one, in order")
+
+	local parts, models, partsOk, modelsOk = 0, 0, true, true
+	for i, d in a do
+		if ctx.BASEPART[d.ClassName] then
+			parts += 1
+			partsOk = partsOk and nearCF(b[i].CFrame, onF * d.CFrame)
+		elseif d.ClassName == "Model" then
+			models += 1
+			modelsOk = modelsOk and nearCF(m.GetPivot(b[i]), onF * m.GetPivot(d))
+		end
+	end
+	check(parts > 0 and partsOk, string.format("(a) %s: all %d parts stand at F * their identity CFrame", what, parts))
+	check(
+		models > 0 and modelsOk,
+		string.format("(a) %s: all %d Models' pivots are F * their identity pivot", what, models)
+	)
+
+	local carriedCount, carryOk, relOk, boxCount = 0, true, true, 0
+	local function attributes(d, e)
+		for name, v in m.GetAttributes(d) do
+			local w = m.GetAttribute(e, name)
+			local kind = OnFrame.kind(name)
+			if kind ~= nil then
+				carriedCount += 1
+				if table.find(BOX_NAMES, name) ~= nil or numbered(name, carryPrefixes) then
+					boxCount += 1
+				end
+				local ok1 = carriedOk(onF, kind, v, w)
+				if not ok1 then
+					print("  not carried: " .. m.GetFullName(e) .. " " .. name)
+				end
+				carryOk = carryOk and ok1
+				local pa, pb = refPart(d), refPart(e)
+				if pa ~= nil then
+					relOk = relOk and relativeOk(kind, v, w, pa, pb)
+				end
 			end
 		end
 	end
+	attributes(identityRoot, root)
+	for i, d in a do
+		attributes(d, b[i])
+	end
+	check(
+		carriedCount > 0 and carryOk,
+		string.format("(b) %s: all %d carried attributes are their identity value carried by F", what, carriedCount)
+	)
+	check(relOk, "(b) " .. what .. ": each carried attribute keeps its value relative to its own part")
+	check(
+		boxCount > 0,
+		string.format("(b) %s: the %d box centres (VipBox, PitBox, Room<i>) are carried", what, boxCount)
+	)
 end
-attributes(0, identityRoot, turnedRoot)
-for i, d in a do
-	attributes(i, d, b[i])
-end
-check(carriedCount > 0 and carryOk, string.format("(b) all %d carried attributes are their identity value carried by F",
-	carriedCount))
-check(relOk, "(b) each carried attribute keeps its value relative to its own part")
-check(boxCount > 0, string.format("(b) the %d box centres (VipBox, PitBox, Room<i>) are carried", boxCount))
+onFrameChecks(ctx.root, Kit.Building, "the build on Kit.Building")
+onFrameChecks(turnedRoot, TURNED, "the turned build")
 
 -- ---------------------------------------------------------------- (c) every attribute in exactly one list
 local placeless = {}
@@ -269,7 +281,10 @@ for name, kinds in seen do
 	end
 end
 table.sort(placed)
-print("  placeless names holding a Vector3 or CFrame (sizes and colours in their own axes): " .. table.concat(placed, ", "))
+print(
+	"  placeless names holding a Vector3 or CFrame (sizes and colours in their own axes): "
+		.. table.concat(placed, ", ")
+)
 
 -- ---------------------------------------------------------------- (d) the snapshot in the building's frame
 -- A small tree of its own (the mock has no Orientation, and Snapshot reads lights' and emitters' properties the
@@ -386,14 +401,18 @@ local small = smallTree(true)
 local plain = smallTree(false)
 local framed = smallTree(false)
 OnFrame.set(framed, TURNED, Kit.Y0)
-check(Snapshot.rows(small, false, Kit.Building) == Snapshot.rows(small, false)
-	and Snapshot.take(small, Kit.Building) == Snapshot.take(small)
-	and table.concat(Snapshot.lines(small, Kit.Building), "\n") == table.concat(Snapshot.lines(small), "\n")
-	and Snapshot.diff(small, framed, false, nil, Kit.Building) == Snapshot.diff(small, framed, false)
-	and Snapshot.elements(small, { Fixture = true }, Kit.Building) == Snapshot.elements(small, { Fixture = true }),
-	"(d) at the identity frame, rows, take, lines, diff and elements in the frame are the plain ones")
-check(Snapshot.take(framed, TURNED) == Snapshot.take(plain),
-	"(d) a tree set on the turned frame reads in that frame as it did before: " .. Snapshot.take(framed, TURNED))
+check(
+	Snapshot.rows(small, false, IDENTITY) == Snapshot.rows(small, false)
+		and Snapshot.take(small, IDENTITY) == Snapshot.take(small)
+		and table.concat(Snapshot.lines(small, IDENTITY), "\n") == table.concat(Snapshot.lines(small), "\n")
+		and Snapshot.diff(small, framed, false, nil, IDENTITY) == Snapshot.diff(small, framed, false)
+		and Snapshot.elements(small, { Fixture = true }, IDENTITY) == Snapshot.elements(small, { Fixture = true }),
+	"(d) at the identity frame, rows, take, lines, diff and elements in the frame are the plain ones"
+)
+check(
+	Snapshot.take(framed, TURNED) == Snapshot.take(plain),
+	"(d) a tree set on the turned frame reads in that frame as it did before: " .. Snapshot.take(framed, TURNED)
+)
 check(Snapshot.take(framed) ~= Snapshot.take(plain), "(d) and differs without the frame")
 -- a yaw of -180 is the same turn as 180, and after a turn there and back it may read as either: the rows that differ
 -- only by how a turned orientation is written are settled at the test-place look (move-plan section 8), so this is
@@ -412,12 +431,16 @@ for _, l in Snapshot.lines(back, TURNED) do
 end
 local moved = smallTree(false)
 OnFrame.set(moved, TURNED, Kit.Y0)
-check(string.match(Snapshot.diff(framed, moved, false, nil, TURNED), "rows changed 0 removed 0 added 0") ~= nil,
-	"(d) diff in the frame of two trees on it finds no change")
+check(
+	string.match(Snapshot.diff(framed, moved, false, nil, TURNED), "rows changed 0 removed 0 added 0") ~= nil,
+	"(d) diff in the frame of two trees on it finds no change"
+)
 -- the whole Building: at the identity frame its rows in the frame are its plain rows; on the turned frame, the lines
 -- written otherwise than the identity build's are counted (settled at the test-place look, move-plan section 8)
-check(Snapshot.rows(identityRoot, false, Kit.Building) == Snapshot.rows(identityRoot, false),
-	"(d) the Building's rows in today's frame are its plain rows")
+check(
+	Snapshot.rows(identityRoot, false, IDENTITY) == Snapshot.rows(identityRoot, false),
+	"(d) the identity build's rows in the identity frame are its plain rows"
+)
 local identityLines = {}
 for _, l in Snapshot.lines(identityRoot) do
 	identityLines[l] = (identityLines[l] or 0) + 1
@@ -434,7 +457,9 @@ for _, l in turnedLines do
 		end
 	end
 end
-print(string.format("  the turned Building, read in its frame: %d of %d lines written otherwise", otherwise, #turnedLines))
+print(
+	string.format("  the turned Building, read in its frame: %d of %d lines written otherwise", otherwise, #turnedLines)
+)
 Inst.__index = mockIndex
 
 print(string.format("ALL PASS (%d checks)", passed))

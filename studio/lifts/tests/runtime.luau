@@ -206,14 +206,38 @@ for _, d in methods.GetDescendants(svcModel) do
 end
 local SL = req({ __module = "ServiceLift" })
 local s150, s151 = SL.stand("150"), SL.stand("151")
+-- a CFrame's point and facing (x, y, look x, look y) in its floor's plan terms, through the frame Kit names for the
+-- floor (Kit.Frames)
+local BuildingFrame = requireModule(kit.BuildingFrame)
+local function planOf(c, floor)
+	local frame = Kit.Frames[L.Floors[floor].frame]
+	local x, y = BuildingFrame.toPlate(frame, c.Position)
+	local look = c.LookVector
+	local lx, ly = BuildingFrame.worldVectorToPlate(frame, look.X, look.Y, look.Z)
+	return x, y, lx, ly
+end
+-- a floor's world height, on the frame Kit names for it
+local function floorY(floor)
+	local f = L.Floors[floor]
+	local _, y = BuildingFrame.plateToWorld(Kit.Frames[f.frame], 0, 0, f.level)
+	return y
+end
 local lower = Kit.Plan.SVC_DOOR_LOWER
-check(math.abs(s150.Position.X - (lower[1] + lower[2]) / 2) < 1e-9
-	and math.abs(-s150.Position.Z - Kit.Plan.CORE[4] - Kit.Npc.AisleGap) < 1e-9 and s150.LookVector.Z > 0,
-	"stand 150: the lower servers' pickup, AisleGap out of the door's middle, facing it")
+local x150, y150, _, ly150 = planOf(s150, "150")
+check(
+	math.abs(x150 - (lower[1] + lower[2]) / 2) < 1e-9
+		and math.abs(y150 - Kit.Plan.CORE[4] - Kit.Npc.AisleGap) < 1e-9
+		and ly150 < 0,
+	"stand 150: the lower servers' pickup, AisleGap out of the door's middle, facing it"
+)
 local main = Kit.Plan.SVC_DOOR_MAIN
-check(math.abs(-s151.Position.Z - (main[1] + main[2]) / 2) < 1e-9
-	and math.abs(s151.Position.X - Kit.Plan.CORE[1] + Kit.Npc.AisleGap) < 1e-9 and s151.LookVector.X > 0,
-	"stand 151: AisleGap out of the west door's middle, facing it")
+local x151, y151, lx151 = planOf(s151, "151")
+check(
+	math.abs(y151 - (main[1] + main[2]) / 2) < 1e-9
+		and math.abs(x151 - Kit.Plan.CORE[1] + Kit.Npc.AisleGap) < 1e-9
+		and lx151 > 0,
+	"stand 151: AisleGap out of the west door's middle, facing it"
+)
 local function tray(name)
 	local m = realNew("Model"); m.Name = name
 	local p = realNew("Part"); p.Name = "Base"; p.Size = env.Vector3.new(2, 0.2, 1.4); p.CFrame = env.CFrame.new(0, 50, 0); p.Parent = m
@@ -322,9 +346,11 @@ check(ok and type(ticket) == "table" and ticket.car == S.CarName and #ticket.spo
 check(st:GetAttribute("Floor") == "151" and st:GetAttribute("DoorState") == "Open" and ticket.holding(),
 	"the car open at 151, its doors held for the step in")
 local spot = ticket.spots[1]
-check(math.abs(spot.Position.X - (svcCab[1] + L.Step)) < 1e-6
-	and math.abs(-spot.Position.Z - svcDoors["151"].mid) < 1e-6 and spot.LookVector.X > 0.99,
-	"the spot inside the cab, Step past the west door line, on the door's middle, facing in (east)")
+local spotX, spotY, spotLX = planOf(spot, "151")
+check(
+	math.abs(spotX - (svcCab[1] + L.Step)) < 1e-6 and math.abs(spotY - svcDoors["151"].mid) < 1e-6 and spotLX > 0.99,
+	"the spot inside the cab, Step past the west door line, on the door's middle, facing in (east)"
+)
 check(ticket.aboard(spot.Position) and not ticket.gone(), "the spot is aboard; the car not gone")
 local t2 = tray("T2")
 check(SL.load("151", "150", t2, "t2") == true, "a tray loaded at the same stop")
@@ -337,9 +363,14 @@ check(ticket.gone() and not ticket.holding(), "close: the hold ended, the doors 
 check(drive("landed", limit, ticket.landed, limit) == true, "landed at 150")
 check(st:GetAttribute("Floor") == "150" and ticket.exiting(), "the car standing open at 150")
 local exit = ticket.exits[1]
-check(#ticket.exits == 1 and math.abs(exit.Position.X - svcDoors["150"].mid) < 1e-6
-	and math.abs(-exit.Position.Z - (Kit.Plan.CORE[4] + L.FrontStep)) < 1e-6 and exit.LookVector.Z < -0.99,
-	"the exit in front of 150's north door, FrontStep out, facing the hall (north)")
+local exitX, exitY, _, exitLY = planOf(exit, "150")
+check(
+	#ticket.exits == 1
+		and math.abs(exitX - svcDoors["150"].mid) < 1e-6
+		and math.abs(exitY - (Kit.Plan.CORE[4] + L.FrontStep)) < 1e-6
+		and exitLY > 0.99,
+	"the exit in front of 150's north door, FrontStep out, facing the hall (north)"
+)
 step(L.SlideTime + L.Scan)
 check(table.find(arrivedLog, "t2@150") ~= nil, "Arrived t2 at 150")
 check(SL.unload("t2") == t2 and t2.Parent == nil, "unload t2 at 150")
@@ -367,11 +398,10 @@ local function body(name, spot)
 	table.insert(bodies, root)
 	return m, root
 end
--- whether a stand-in's root is in the car's Cab with its feet on floor's level
+-- whether a stand-in's root is in the car's Cab with its feet on floor's level (floorY)
 local function standsIn(carName, root, floor)
 	local feet = root.Position.Y - HIP - ROOT_H / 2
-	return inBox(cabOf(carName).CFrame, cabOf(carName).Size, root.Position)
-		and math.abs(feet - Kit.world(0, 0, L.Floors[floor].z).Y) < 1e-6
+	return inBox(cabOf(carName).CFrame, cabOf(carName).Size, root.Position) and math.abs(feet - floorY(floor)) < 1e-6
 end
 -- watches car carName every Heartbeat: endAt (the clock as a ride ends: Riding goes false), and then whether every root
 -- given stands in the cab at to and the doors are Closed, the car Loading; openAt (the doors first not Closed after it)
@@ -490,7 +520,7 @@ local home = riderCar:GetAttribute("Floor")
 local away = if home == "150" then "151" else "150"
 local streamed = 0
 local character, charRoot = body("Player", env.CFrame.new(cabOf("Lift1").Position - env.Vector3.new(0,
-	cabOf("Lift1").Position.Y - Kit.world(0, 0, L.Floors[home].z).Y, 0)))
+	cabOf("Lift1").Position.Y - floorY(home), 0)))
 local attrs, foci = {}, {}
 local fake = { Character = character, Name = "Rider", Parent = PlayersS,
 	GetAttribute = function(_, k) return attrs[k] end, SetAttribute = function(_, k, v) attrs[k] = v end,

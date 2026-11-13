@@ -2,17 +2,19 @@
 -- Offline test of ECLIPSE's lasers on the laser engine (studio/club/client/EclipseLasers.luau, drawn by EngineLaserPass,
 -- framed by StadiumLasers, forced by StadiumLightsCues) on the real Plan and a Kit with ECLIPSE's Booth and Walls sets
 -- live, under seoul_mock's instances with a stubbed workspace:Raycast and server clock. The lasers are the test's own
--- models, one per engine emitter, named its id. One rule per check:
+-- models, one per engine emitter, named its id, each lens set on Kit.Building's frame as the Build sets the rig
+-- (BuildingFrame.cframe times its construction CFrame), and the stubbed hits read in the plate through that frame. One
+-- rule per check:
 --   the engine's frame lights the bound lasers, each lit beam drawn to its stubbed first hit and ending there;
 --   a drawn beam that dips under the crowd clearance darkens its laser and its mirror partner until the next shape;
 --   the STAFF LASERS press (ClubLife's LaserLevel and LaserAt) plays from the next downbeat, not before;
 --   LIGHTS LASER SWEEP (ClubLife's LIGHTS cue Sweep and its At) plays the venue's sweep from the next downbeat;
 --   ClubRig's Hold writes no laser and casts nothing, so every beam stays as it stands, and the show goes on after it.
 -- Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/eclipse_lasers.luau kit studio/npc/tests/kit.luau studio/club/client/EclipseLasers.luau studio/club/client/EclipseLaserStops.luau studio/club/client/StadiumLasers.luau studio/club/client/StadiumLightsCues.luau studio/club/client/LaserFan.luau studio/club/client/LaserSystem.luau studio/club/client/BeamCast.luau
+--     python3 studio/gates/luau_bundle.py studio/club/tests/eclipse_lasers.luau kit studio/npc/tests/kit.luau studio/club/client/EclipseLasers.luau studio/club/client/EclipseLaserStops.luau studio/club/client/StadiumLasers.luau studio/club/client/StadiumLightsCues.luau studio/club/client/LaserFan.luau studio/club/client/LaserSystem.luau studio/club/client/BeamCast.luau studio/build/BuildingFrame.luau
 -- Prints PASS or FAIL per check, INFO lines with what it found, then "DONE ALL PASS"; errors on a failure.
-local kitSrc, stubsSrc, eclipseSrc, stopsSrc, stadiumSrc, cuesSrc, fanSrc, systemSrc, castSrc = ...
-assert(castSrc ~= nil, "pass the sources the header lists")
+local kitSrc, stubsSrc, eclipseSrc, stopsSrc, stadiumSrc, cuesSrc, fanSrc, systemSrc, castSrc, frameSrc = ...
+assert(frameSrc ~= nil, "pass the sources the header lists")
 local Mock = require("../../context/tests/seoul_mock")
 local BeamLimit = require("../client/BeamLimit")
 local BeatMap = require("../client/Show/BeatMap")
@@ -148,6 +150,8 @@ local EclipseLasers = Mock.load(eclipseSrc, "EclipseLasers", modules)
 local StadiumLightsCues = modules.StadiumLightsCues
 local Vec = Mock.load("return Vector3", "Vector3", {})
 local CF = Mock.load("return CFrame", "CFrame", {})
+-- BuildingFrame under the mock's CFrame (which keeps its turn), for the frame's CFrame
+local FrameCF = Mock.load(frameSrc, "BuildingFrame", {})
 
 -- ---------------------------------------------------------------- ECLIPSE live: its room's LaserHost and a track
 local names = Kit.LaserRigNames
@@ -203,8 +207,10 @@ local rigModel = Mock.new("Model")
 rigModel.Parent = Mock.workspace
 local lensOf: { [string]: any } = {}
 local beamsOf: { [string]: { [number]: any } } = {}
+-- the construction space carried onto Kit.Building's frame (Build/OnFrame's last step)
+local ON_FRAME = FrameCF.cframe(Kit.Building, ROOT_Z)
 local function placeLens(id: string, x: number, y: number, z: number)
-	lensOf[id].CFrame = CF.new(x, ROOT_Z + z, -y)
+	lensOf[id].CFrame = ON_FRAME * CF.new(x, ROOT_Z + z, -y)
 end
 for _, e in layout.emitters do
 	local model = Mock.new("Model")
@@ -418,12 +424,13 @@ hitFn = function(origin: any, dir: any): any
 		return nil
 	end
 	local u = dir.Unit
-	local px, py, pz, dz = origin.X, -origin.Z, origin.Y - ROOT_Z, u.Y
+	local px, py, pz = BuildingFrame.worldToPlate(Kit.Building, origin.X, origin.Y, origin.Z)
+	local ux, uy, dz = BuildingFrame.worldVectorToPlate(Kit.Building, u.X, u.Y, u.Z)
 	if dz >= 0 then
 		return nil
 	end
 	local t = (pz - (bounds.low - DIP_UNDER)) / -dz
-	local ex, ey = px + u.X * t, py - u.Z * t
+	local ex, ey = px + ux * t, py + uy * t
 	if ((ex - bounds.cx) / bounds.rx) ^ 2 + ((ey - bounds.cy) / bounds.ry) ^ 2 >= 1 then
 		return nil
 	end

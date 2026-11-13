@@ -123,11 +123,14 @@ local SEP = SkyNames.ListSeparator
 local function split(list: string): { string }
 	return string.split(list, SEP)
 end
--- Moonlight's floors lowest first, as the lifts' Floors
+-- Moonlight's open floors lowest first, as the lifts' Floors less those Kit.Lifts.isClosed names (a closed floor has no
+-- chip)
 local function floorKeys(kit: any): { string }
 	local keys = {}
 	for key in kit.Lifts.Floors do
-		table.insert(keys, key)
+		if not kit.Lifts.isClosed(key) then
+			table.insert(keys, key)
+		end
 	end
 	table.sort(keys, function(a, b)
 		return kit.Lifts.Floors[a].z < kit.Lifts.Floors[b].z
@@ -161,8 +164,8 @@ local function groupsOf(panel: any): ({ TeleportTargets.Group }, { string })
 	)
 end
 
--- ---------------------------------------------------------------- Kit as it is: today's chips
-test("Kit: today's chips are Moonlight's floors lowest first, each its key and English name, all Moonlight", function()
+-- ---------------------------------------------------------------- Kit as it is: the chips
+test("Kit: the chips are Moonlight's open floors lowest first, each its key and English name, all Moonlight", function()
 	local P, G = Kit.Atmosphere.Panel, Kit.Lifts.TeleportGroup
 	local keys = floorKeys(Kit)
 	local labels, groupOf = {}, {}
@@ -190,7 +193,7 @@ test("the panel: Moonlight alone draws one group with no sub-heading", function(
 	local groups, skipped = groupsOf(Kit.Atmosphere.Panel)
 	eq(#groups, 1, "one group")
 	eq(groups[1].id, Kit.Lifts.TeleportGroup.Moonlight, "Moonlight")
-	eq(#groups[1].chips, #floorKeys(Kit), "a chip per floor")
+	eq(#groups[1].chips, #floorKeys(Kit), "a chip per open floor")
 	eq(#skipped, 0, "nothing left out")
 	eq(TeleportTargets.headed(groups), false, "no sub-heading")
 end)
@@ -276,13 +279,13 @@ local function stopOf(key: string): any
 	error("no stop " .. key)
 end
 
-test("Kit, live: the HANMADANG group after Moonlight's floors, its two chips in order, under sub-headings", function()
+test("Kit, live: the HANMADANG group after the open floors, its two chips in order, under sub-headings", function()
 	eq(#liveWarned, 0, "no warning")
 	local groups, skipped = groupsOf(live.Atmosphere.Panel)
 	eq(#skipped, 0, "nothing left out")
 	eq(#groups, 2, "two groups")
 	eq(groups[1].id, live.Lifts.TeleportGroup.Moonlight, "Moonlight first")
-	eq(#groups[1].chips, #floorKeys(live), "a chip per floor")
+	eq(#groups[1].chips, #floorKeys(live), "a chip per open floor")
 	local stadium = groups[2]
 	eq(stadium.id, live.Lifts.TeleportGroup.Hanmadang, "Hanmadang second")
 	eq(stadium.label, "HANMADANG", "its sub-heading")

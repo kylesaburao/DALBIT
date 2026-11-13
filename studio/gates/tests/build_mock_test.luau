@@ -161,6 +161,13 @@ end
 function CF.PointToObjectSpace(a, v)
 	return CF.Inverse(a) * v
 end
+-- a direction turned by the frame's rotation alone (no translation), and back
+function CF.VectorToWorldSpace(a, v)
+	return rot(a, v)
+end
+function CF.VectorToObjectSpace(a, v)
+	return rot(CF.Inverse(a), v)
+end
 function CF.GetComponents(c)
 	return c.p.X, c.p.Y, c.p.Z, c.rx.X, c.ry.X, c.rz.X, c.rx.Y, c.ry.Y, c.rz.Y, c.rx.Z, c.ry.Z, c.rz.Z
 end
@@ -473,8 +480,17 @@ end
 function methods.UnionAsync(o, others)
 	return methods.SubtractAsync(o, others)
 end
+-- a Model's pivot is its PrimaryPart's CFrame, else its WorldPivot (as Roblox's, PivotOffset aside); else the CFrame
 function methods.GetPivot(o)
-	return o.__props.CFrame or CFrame.new()
+	local props = o.__props
+	if o.ClassName == "Model" then
+		if props.PrimaryPart ~= nil then
+			return props.PrimaryPart.CFrame
+		elseif props.WorldPivot ~= nil then
+			return props.WorldPivot
+		end
+	end
+	return props.CFrame or CFrame.new()
 end
 function methods.PivotTo(o, c)
 	o.__props.CFrame = c
@@ -658,7 +674,15 @@ end
 
 local root = new("Folder")
 root.Name = "Building"
+-- the construction checks below read world space as construction space, so their build stands on Kit.Site (Kit.world's
+-- mapping); on_frame proves the build on Kit.Building is exactly F times that one. A harness (EXTRA) gets Kit.Building's
+local siteKit = requireModule(methods.FindFirstChild(kit, "Kit"))
+local liveFrame = siteKit.Building
+if not EXTRA then
+	siteKit.Building = siteKit.Site
+end
 local ok, err = xpcall(Build.building, debug.traceback, root)
+siteKit.Building = liveFrame
 if not ok then
 	table.insert(failures, "Build.building: " .. tostring(err))
 end
