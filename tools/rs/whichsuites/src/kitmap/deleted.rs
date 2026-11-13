@@ -1,9 +1,11 @@
-//! What a Kit diff's hunks delete ([`deleted_keys`]), for docs/BUILDER.md "Heavy runs" item 3a: a deleted key, section
-//! or local keeps every Kit reader.
+//! What a Kit diff's hunks delete, for docs/BUILDER.md "Heavy runs" item 3a: the names ([`deleted_keys`]), which put
+//! a change under the deletion rule, and the Kit paths ([`deleted_paths`]), whose readers that rule keeps.
 
 use std::collections::BTreeSet;
 
-use super::parse::{code_of, is_comment_or_blank, line_keys, write_key};
+use super::parse::{code_of, is_comment_or_blank, line_keys, parse, write_key};
+use super::paths::{Path, Paths};
+use super::sections::SECTION_DOT;
 use crate::patterns::Patterns;
 use crate::py::re::group;
 
@@ -48,4 +50,34 @@ pub fn deleted_keys(
         gone.extend(defined_names(p, &old_lines, range).difference(&kept).cloned());
     }
     gone
+}
+
+/// The Kit paths the old side's lines in `old` define ([`Paths::defined`]) that no line of the new text defines,
+/// dotted (`Updraft.CourtBlock`). A new line is read only when it holds a candidate's last name, so a path a new line
+/// defines without naming it (a call's write) counts as deleted, which keeps more readers, never fewer.
+pub fn deleted_paths(p: &Patterns, old_text: &str, new_text: &str, old: &[(usize, usize)]) -> BTreeSet<String> {
+    let old_parsed = parse(p, old_text);
+    let old_paths = Paths::new(p, &old_parsed);
+    let mut candidates: BTreeSet<Path> = BTreeSet::new();
+    for &(first, count) in old {
+        let start = first.saturating_sub(1);
+        let end = (start + count).min(old_parsed.lines.len());
+        for i in (start..end).filter(|&i| !is_comment_or_blank(old_parsed.lines[i])) {
+            candidates.extend(old_paths.defined(i).into_iter().filter(|path| !path.is_empty()));
+        }
+    }
+    if candidates.is_empty() {
+        return BTreeSet::new();
+    }
+    let new_parsed = parse(p, new_text);
+    let new_paths = Paths::new(p, &new_parsed);
+    let last_names: BTreeSet<&str> = candidates.iter().filter_map(|c| c.last()).map(String::as_str).collect();
+    let mut kept: BTreeSet<Path> = BTreeSet::new();
+    for (i, line) in new_parsed.lines.iter().enumerate() {
+        if last_names.iter().any(|name| line.contains(name)) {
+            kept.extend(new_paths.defined(i));
+        }
+    }
+    let dot = SECTION_DOT.to_string();
+    candidates.difference(&kept).map(|path| path.join(&dot)).collect()
 }

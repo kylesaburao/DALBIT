@@ -1,6 +1,6 @@
 //! The pure core (`analyze`): the suites for a set of changed paths, at their tiers, with the wider set
-//! when a Kit change narrows, by key or by section ([`crate::kitrule`]), and the process scripts' and the dashboard's
-//! own suites ([`crate::process`]).
+//! when a Kit change narrows, by key or by section, or deletes, by the deletion's readers ([`crate::kitrule`]), and the
+//! process scripts' and the dashboard's own suites ([`crate::process`]).
 
 use std::collections::BTreeSet;
 
@@ -9,7 +9,7 @@ use crate::consts::{
     is_process_script, is_rust_tool, is_seoul_suite,
 };
 use crate::kitmap::{self, KitChange};
-use crate::kitreaders::{KitReaders, field_hit, kit_hit};
+use crate::kitreaders::{KitReaders, deletion_hit, field_hit, kit_hit};
 use crate::kitrule::{self, KitRule};
 use crate::patterns::Patterns;
 use crate::process::{dash_picks, is_dash_suite, process_picks};
@@ -129,6 +129,11 @@ pub fn analyze(
     let all_blocks = kitmap::block_names(p, &tree.text(KIT_ENTRY));
     let mut readers = KitReaders::new(tree, p);
     let narrow = kit_touched && kitmap::narrows(change);
+    let kit_rule = kit_touched.then(|| kitrule::decide(tree, p, &mut reader, change));
+    let deletion = match &kit_rule {
+        Some(KitRule::Deletes(d)) => Some(d),
+        _ => None,
+    };
     let mut picks = Vec::new();
     let mut wide_picks = Vec::new();
     let mut generic: BTreeSet<&str> = BTreeSet::new();
@@ -142,10 +147,10 @@ pub fn analyze(
                 generic.insert(&suite.name);
             }
             wide_reason = hit.map(|h| h.reason);
-            main_reason = if narrow {
-                field_hit(suite, &mut readers, change)
-            } else {
-                wide_reason.clone()
+            main_reason = match deletion {
+                Some(d) => deletion_hit(suite, &mut readers, &d.blocks, &d.names, &all_blocks).map(|h| h.reason),
+                None if narrow => field_hit(suite, &mut readers, change),
+                None => wide_reason.clone(),
             };
         }
         let changed = Changed {
@@ -170,7 +175,6 @@ pub fn analyze(
     } else {
         Vec::new()
     };
-    let kit_rule = kit_touched.then(|| kitrule::decide(tree, p, &mut reader, change));
     if kit_rule.as_ref().is_some_and(KitRule::narrows) {
         let (left_out, kept): (Vec<Pick>, Vec<Pick>) = picks
             .iter()

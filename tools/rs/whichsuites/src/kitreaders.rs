@@ -1,5 +1,5 @@
 //! Which Kit block names each file's text gives, and why a Kit-taking suite is listed for a Kit change
-//! (`KitReaders`, `kit_hit` with its [`KitHit`], and `field_hit`).
+//! (`KitReaders`, `kit_hit` with its [`KitHit`], `field_hit`, and [`deletion_hit`] for a deletion's readers).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
@@ -23,6 +23,10 @@ const WHOLE_TREE: &str = "reads a whole tree that holds Kit";
 const NAMES_NO_BLOCK: &str = "takes Kit and names no block";
 /// Joins Kit block names in a reason.
 const KIT_JOIN: &str = ", Kit.";
+/// [`deletion_hit`]'s reason for a suite naming a deleted path's own name.
+const NAMES_DELETED: &str = "names the deleted ";
+/// `kit_hit`'s reason for a text reader naming a changed key.
+const TEXT_NAMES: &str = "reads Kit's text and names ";
 /// `field_hit`'s note for a comment-only hunk.
 const COMMENT_ONLY: &str = " (a comment-only hunk)";
 
@@ -189,6 +193,14 @@ impl KitHit {
     }
 }
 
+/// Which of a suite's files a key must be named in to list it: one that reads Kit's text (a value change), or any (a
+/// deleted name).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum KeyNamer {
+    Text,
+    Any,
+}
+
 /// Why this Kit-taking suite is listed for `change`, or None (`kit_hit`).
 pub fn kit_hit(
     suite: &Suite,
@@ -202,6 +214,40 @@ pub fn kit_hit(
     if change.every {
         return Some(KitHit::named(NO_ONE_BLOCK.to_owned()));
     }
+    named_hit(
+        suite,
+        readers,
+        (&change.blocks, &change.keys),
+        KeyNamer::Text,
+        all_blocks,
+    )
+}
+
+/// Why this Kit-taking suite is listed for a deleting change ([`crate::kitrule::KitRule::Deletes`]), or None: it reads
+/// every field, names one of `blocks` (the touched sections' blocks) or one of `names` (the deleted paths' own names)
+/// in any file, or reads Kit by no name (a whole tree, Kit indexed or iterated, no block named).
+pub fn deletion_hit(
+    suite: &Suite,
+    readers: &mut KitReaders<'_, '_>,
+    blocks: &BTreeSet<String>,
+    names: &BTreeSet<String>,
+    all_blocks: &BTreeSet<String>,
+) -> Option<KitHit> {
+    if is_every_kit_field(suite) {
+        return Some(KitHit::named(READS_EVERY_FIELD.to_owned()));
+    }
+    named_hit(suite, readers, (blocks, names), KeyNamer::Any, all_blocks)
+}
+
+/// `kit_hit` past its whole-change reasons: a generic read, a named block, a key named in a `namer` file, or no
+/// block named.
+fn named_hit(
+    suite: &Suite,
+    readers: &mut KitReaders<'_, '_>,
+    (blocks, keys): (&BTreeSet<String>, &BTreeSet<String>),
+    namer: KeyNamer,
+    all_blocks: &BTreeSet<String>,
+) -> Option<KitHit> {
     if suite.reach_folders.iter().any(|(_, recursive)| *recursive) {
         return Some(KitHit::generic(WHOLE_TREE.to_owned()));
     }
@@ -209,18 +255,25 @@ pub fn kit_hit(
     if let Some(whole) = &found.whole_path {
         return Some(KitHit::generic(format!("indexes or iterates Kit ({whole})")));
     }
-    let hits: Vec<&String> = change.blocks.iter().filter(|b| found.names(b)).collect();
+    let hits: Vec<&String> = blocks.iter().filter(|b| found.names(b)).collect();
     if !hits.is_empty() {
         return Some(KitHit::named(kit_names(&hits)));
     }
-    let keys: Vec<&str> = change
-        .keys
+    let named = |k: &str| match namer {
+        KeyNamer::Text => found.regex_names(k),
+        KeyNamer::Any => found.names(k),
+    };
+    let keys: Vec<&str> = keys
         .iter()
-        .filter(|k| found.regex_names(k) && char_len(k) >= SHORTEST_KEY)
+        .filter(|k| named(k) && char_len(k) >= SHORTEST_KEY)
         .map(String::as_str)
         .collect();
     if !keys.is_empty() {
-        return Some(KitHit::named(format!("reads Kit's text and names {}", keys.join(", "))));
+        let lead = match namer {
+            KeyNamer::Text => TEXT_NAMES,
+            KeyNamer::Any => NAMES_DELETED,
+        };
+        return Some(KitHit::named(format!("{lead}{}", keys.join(", "))));
     }
     if !found.reads_text && !readers.names_a_block(&found, all_blocks) {
         return Some(KitHit::generic(NAMES_NO_BLOCK.to_owned()));

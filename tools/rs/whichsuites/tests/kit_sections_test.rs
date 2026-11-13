@@ -1,9 +1,11 @@
 //! docs/BUILDER.md "Heavy runs" item 3a on a small fixture tree: a Kit value change in a section nothing in the build
 //! reads runs its readers and prepared_freshness without the wide set or the Seoul suites; a build-read section (read
-//! directly, or computed into one the build reads), an unattributable hunk and a deleted key keep everything. A block
-//! the Seoul rows index by a row's value (ROW_KEYED_READS) is build-read only at the keys it names and the names a row
-//! can hold; a block iterated stays whole; a quoted block name on another object in a generator names no block. Each
-//! test is named for the failure it catches.
+//! directly, or computed into one the build reads) and an unattributable hunk keep everything. A deleted key keeps the
+//! readers of its section's block or its own name and every reader Kit's names can't clear, Seoul ones too, and leaves
+//! out the rest, while a value change in the same lines keeps the value rule's picks. A block the Seoul rows index by a
+//! row's value (ROW_KEYED_READS) is build-read only at the keys it names and the names a row can hold; a block iterated
+//! stays whole; a quoted block name on another object in a generator names no block. Each test is named for the
+//! failure it catches.
 //! Run: tools/rs/check.sh (cargo test -p whichsuites --test kit_sections_test)
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -168,10 +170,21 @@ fn edit(p: &Patterns, needles: &[&str]) -> KitChange {
 }
 
 fn run(memory: &Memory, change: &KitChange) -> Analysis {
+    run_with(memory, change, &[])
+}
+
+/// [`run`] with `extra` suites, each (name, test file).
+fn run_with(memory: &Memory, change: &KitChange, extra: &[(&str, &str)]) -> Analysis {
     let p = Patterns::new().unwrap();
     let paths: Vec<String> = memory.0.keys().cloned().collect();
     let tree = Tree::new(memory, &paths);
-    analyze(&tree, &p, &suites(), &[KIT_ENTRY.to_owned()], Some(change))
+    let mut list = suites();
+    list.extend(
+        extra
+            .iter()
+            .map(|(name, path)| ((*name).to_owned(), format!("{BUNDLE}{path} kit"))),
+    );
+    analyze(&tree, &p, &list, &[KIT_ENTRY.to_owned()], Some(change))
 }
 
 /// The row-keyed reads, a page whose rows name the font RowFont, and a generator whose docstring mentions Kit.Display.
@@ -313,25 +326,169 @@ fn an_unattributable_hunk_keeps_every_reader() {
     }
 }
 
+/// A suite naming another block and the deleted key's own name, one iterating Kit, and their files.
+const NAMES_CLOCK: &str = "studio/c/tests/names_clock.luau";
+const ITERATES_KIT: &str = "studio/d/tests/iterates_kit.luau";
+const DELETION_SUITES: [(&str, &str); 2] = [
+    ("c/tests/names_clock.luau", NAMES_CLOCK),
+    ("d/tests/iterates_kit.luau", ITERATES_KIT),
+];
+const DELETION_FILES: [(&str, &str); 2] = [
+    (
+        NAMES_CLOCK,
+        "local Kit = ...\nlocal cfg = Kit.Shape\nprint(cfg.Width, cfg.ClockTime)\n",
+    ),
+    (
+        ITERATES_KIT,
+        "local Kit = ...\nfor name in pairs(Kit) do print(name) end\nprint(Kit.Shape.Width)\n",
+    ),
+];
+/// Kit with a `do` that reads Kit.Shape on a line that writes nothing, as Kit.Updraft's `do` reads Kit.Building.
+const SPAN_DO: &str = "do\n\tlocal S = Kit.Sky\n\tlocal wide = Kit.Shape.Width\n\tS.Span = 2\n\tS.Old = wide\nend\n";
+
+/// The change deleting the lines holding `needles` from `old`, each its own hunk, and the new text.
+fn delete(p: &Patterns, old: &str, needles: &[&str]) -> (String, KitChange) {
+    let ats: Vec<usize> = needles.iter().map(|n| line_of(old, n)).collect();
+    let kept: Vec<&str> = old
+        .split('\n')
+        .enumerate()
+        .filter(|(i, _)| !ats.contains(&(i + 1)))
+        .map(|(_, l)| l)
+        .collect();
+    let new_text = kept.join("\n");
+    let old_ranges: Vec<(usize, usize)> = ats.iter().map(|&at| (at, 1)).collect();
+    let new_ranges: Vec<(usize, usize)> = ats.iter().enumerate().map(|(n, &at)| (at - 1 - n, 0)).collect();
+    let change = kitmap::file_change(p, old, &new_text, &old_ranges, &new_ranges);
+    (new_text, change)
+}
+
+fn kit_with_span() -> String {
+    KIT.replacen("Kit.Shape = {", &format!("{SPAN_DO}Kit.Shape = {{"), 1)
+}
+
 #[test]
-fn a_deleted_key_keeps_every_reader() {
+fn a_deleted_key_keeps_its_readers_by_section_and_by_name_and_leaves_out_the_rest() {
     let p = Patterns::new().unwrap();
-    let new_text = KIT.replacen("\t\tClockTime = 12,\n", "", 1);
-    let at = line_of(KIT, "ClockTime = 12");
-    let change = kitmap::file_change(&p, KIT, &new_text, &[(at, 1)], &[(at - 1, 0)]);
-    assert_eq!(change.deleted, BTreeSet::from(["ClockTime".to_owned()]));
-    let memory = files(&[(KIT_ENTRY, new_text.as_str())]);
-    let result = run(&memory, &change);
+    let (new_text, change) = delete(&p, KIT, &["ClockTime = 12"]);
+    assert_eq!(
+        change.deleted_paths,
+        BTreeSet::from(["Sky.Keys.Noon.ClockTime".to_owned()])
+    );
+    let mut extra = DELETION_FILES.to_vec();
+    extra.push((KIT_ENTRY, new_text.as_str()));
+    let result = run_with(&files(&extra), &change, &DELETION_SUITES);
+    let picked = names(&result.picks);
+    for (suite, why) in [
+        (
+            "sky/tests/reads_sky.luau",
+            "a reader of the deleted key's block was dropped",
+        ),
+        (
+            seoul_name().as_str(),
+            "a Seoul reader of the deleted key's block was dropped",
+        ),
+        (
+            "c/tests/names_clock.luau",
+            "a reader naming the deleted key was dropped",
+        ),
+        (EVERY_KIT_FIELD[0], "prepared_freshness was dropped"),
+    ] {
+        assert!(picked.contains(suite), "{why}: {picked:?}");
+    }
     assert!(
-        matches!(&result.kit_rule, Some(KitRule::Full(why)) if why.contains("deletes ClockTime")),
-        "{:?}",
-        result.kit_rule
+        !picked.contains("shape/tests/reads_shape.luau"),
+        "a reader of an unrelated block was kept: {picked:?}"
     );
     let edited = edit(&p, &["ClockTime = 12"]);
     assert!(
-        edited.deleted.is_empty(),
+        edited.deleted.is_empty() && edited.deleted_paths.is_empty(),
         "a value edited in place reads as a deletion: {edited:?}"
     );
+}
+
+#[test]
+fn a_deletion_keeps_every_reader_kit_names_cant_clear() {
+    let p = Patterns::new().unwrap();
+    let (new_text, change) = delete(&p, KIT, &["ClockTime = 12"]);
+    let mut extra = DELETION_FILES.to_vec();
+    extra.push((KIT_ENTRY, new_text.as_str()));
+    let result = run_with(&files(&extra), &change, &DELETION_SUITES);
+    let reason = |name: &str| result.picks.iter().find(|p| p.name == name).map(|p| p.reason.clone());
+    assert!(
+        reason("d/tests/iterates_kit.luau").is_some_and(|r| r.starts_with("indexes or iterates Kit")),
+        "a suite iterating Kit was cleared by name: {:?}",
+        result.picks
+    );
+    assert_eq!(
+        reason("a/tests/names_nothing.luau").as_deref(),
+        Some("takes Kit and names no block"),
+        "a suite naming no block was cleared by name"
+    );
+}
+
+#[test]
+fn a_deletion_picks_by_the_sections_blocks_not_the_blocks_its_do_reads() {
+    let p = Patterns::new().unwrap();
+    let kit = kit_with_span();
+    let (new_text, change) = delete(&p, &kit, &["local wide", "S.Old = wide"]);
+    assert!(
+        change.blocks.contains("Shape"),
+        "the fixture's do no longer reads Kit.Shape: {change:?}"
+    );
+    assert_eq!(change.deleted_paths, BTreeSet::from(["Sky.Old".to_owned()]));
+    let memory = files(&[(KIT_ENTRY, new_text.as_str())]);
+    let result = run_with(&memory, &change, &[]);
+    let picked = names(&result.picks);
+    assert!(
+        picked.contains("sky/tests/reads_sky.luau") && !picked.contains("shape/tests/reads_shape.luau"),
+        "a block the deleted lines only read kept its readers: {picked:?} {:?} {change:?}",
+        result.kit_rule
+    );
+}
+
+#[test]
+fn a_value_change_in_the_same_lines_keeps_the_value_rules_picks() {
+    let p = Patterns::new().unwrap();
+    let kit = kit_with_span();
+    let at = line_of(&kit, "local wide");
+    let new_text = kit.replacen("Kit.Shape.Width\n", "Kit.Shape.Width + 0\n", 1);
+    let change = kitmap::file_change(&p, &kit, &new_text, &[(at, 1)], &[(at, 1)]);
+    assert!(
+        change.deleted.is_empty(),
+        "an edit in place reads as a deletion: {change:?}"
+    );
+    let result = run(&files(&[(KIT_ENTRY, new_text.as_str())]), &change);
+    assert!(
+        matches!(result.kit_rule, Some(KitRule::Narrow(_))),
+        "{:?}",
+        result.kit_rule
+    );
+    let expected = BTreeSet::from([
+        "sky/tests/reads_sky.luau".to_owned(),
+        "shape/tests/reads_shape.luau".to_owned(),
+        EVERY_KIT_FIELD[0].to_owned(),
+    ]);
+    assert_eq!(
+        names(&result.picks),
+        expected,
+        "a value change's picks moved: they follow the blocks its lines reach, Seoul and the wide set left out"
+    );
+}
+
+#[test]
+fn the_kit_line_names_the_deletion_rule() {
+    let p = Patterns::new().unwrap();
+    let (new_text, change) = delete(&p, KIT, &["ClockTime = 12"]);
+    let result = run(&files(&[(KIT_ENTRY, new_text.as_str())]), &change);
+    assert!(
+        matches!(&result.kit_rule, Some(KitRule::Deletes(d)) if d.blocks == BTreeSet::from(["Sky".to_owned()])),
+        "{:?}",
+        result.kit_rule
+    );
+    let lines = report_lines(&result);
+    let expected = "kit: a Kit hunk deletes Sky.Keys.Noon.ClockTime; sections Sky.Keys; not build-read: only readers \
+                    of Kit.Sky or a deleted name, and every generic Kit reader, kept (BUILDER.md 3a deletions)";
+    assert!(lines.iter().any(|l| l == expected), "{lines:?}");
 }
 
 #[test]
