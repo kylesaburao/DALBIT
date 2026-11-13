@@ -138,11 +138,15 @@ director's grant). Worktrees in the session scratchpad: wt-postmove, wt-hallwarn
   (WorkProps.partsOf resolves a class to its first menu item; JobRules.dish unchanged by contract).
 - Item 4, grill pieces gone at about 50 s: closed as "not reproduced at a player-only table (130 s); NPC and staff takes
   near 45 s are by design" (6b design decisions 6 and 17; the director's call, pending dir1's note on how it was seen).
-- Item 194.2 (audio over full scale): measured in MOONLIGHT. One listener and one AudioDeviceOutput, every emitter on one
-  Wire path. Ear peaks: ECLIPSE dance floor +13.3 dBFS (player -3.9; 9 in-step emitters summing coherently), HANMADANG
-  floor -8.1 (LevelLimit at -1 as designed), hall DJ_FRONT -4.2, north dining raft -41. Hall DJ decks not measured (idle);
-  by code PHONES adds +2.6 to +8.6 dBFS. Waiting on the user's word on the gain plan (the director has options a, b, c;
-  g2 recommends lowering ECLIPSE only, by about 14 dB, and bringing PHONES to the hall path's level).
+- Item 194.2 (audio over full scale): measured in MOONLIGHT (one listener, one AudioDeviceOutput, one Wire path per
+  emitter). Ear peaks: ECLIPSE dance floor +13.3 dBFS (9 in-step emitters), HANMADANG -8.1, hall -4.2, dining raft -41.
+  The user: "Lower ECLIPSE only" and "Headphones at most half". ECLIPSE: origin/g2-eclipse-level a6b298535 (Kit.Sound.Muffle
+  level 10^(-16.3/20) for Inside and 0.8 x level for Open; README 14), held for MOONLIGHT turn A (digest-only: InsideVolume
+  1.000 -> 0.153, OpenVolume 0.800 -> 0.122; eclipse_proofs then rave_golden on the final candidate). PHONES at the hall
+  path's level landed 9bd14b6e7. The DJ-local hall duck plus PhonesShare 0.5: origin/g2-phones-duck2 108b62717, to land
+  only after turn A is live (before it, ECLIPSE's room copy is 17 dB hotter than the cue). The zone-fader follow for PHONES
+  was withdrawn by the director. A Play check of the two-deck mix rides g2's next granted run.
+- Turn A also carries origin/g2-postmove-trench b266ecf65 (Sound/Sizzle_Lower +55, 6 carriers renumbered, no table changed).
 - Older queue (MOON round 3, g2-djplay, L2) waits until this pass ends.
 
 **State (builder g2, 2026-11-12 day session).** g2 owns this area plus the MOON panel, DalbitWork,
