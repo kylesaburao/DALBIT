@@ -15,6 +15,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame) -- Kit's sibling (ctx.Kit is DalbitBuild's)
 local PlaceNames = require(ReplicatedStorage.DalbitShared.PlaceNames)
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
 local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
@@ -50,8 +51,12 @@ end
 
 function JobStations.new(ctx: Ctx): Stations
 	local W, Plan = ctx.W, ctx.Plan
-	local kitchenCentre =
-		ctx.Kit.world((Plan.KITCHEN[1] + Plan.KITCHEN[3]) / 2, (Plan.KITCHEN[2] + Plan.KITCHEN[4]) / 2, Plan.Z_MAIN)
+	local kitchenCentre = BuildingFrame.toWorld(
+		ctx.Kit.Building,
+		(Plan.KITCHEN[1] + Plan.KITCHEN[3]) / 2,
+		(Plan.KITCHEN[2] + Plan.KITCHEN[4]) / 2,
+		Plan.Z_MAIN
+	)
 	local found: { [string]: BasePart }? = nil
 
 	-- every station part by its key: the part nearest the kitchen's centre of each name

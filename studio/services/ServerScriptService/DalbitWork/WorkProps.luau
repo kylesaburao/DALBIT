@@ -25,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
+local BuildingFrame = require(ServerStorage.DalbitBuild.BuildingFrame) -- Kit's sibling (deps.Kit is DalbitBuild's)
 local LineNames = require(ReplicatedStorage.DalbitLine.LineNames)
 local MenuCardFood = require(ReplicatedStorage.DalbitFood.MenuCardFood)
 local MenuData = require(ReplicatedStorage.DalbitFood.MenuData)
@@ -99,8 +100,14 @@ end
 
 local function places(deps: Deps, stations: JobStations.Stations, snap: WorkPropsRules.Snapshot)
 	local Kit, Plan = deps.Kit, deps.Plan
-	local centre =
-		Kit.world((Plan.KITCHEN[1] + Plan.KITCHEN[3]) * HALF, (Plan.KITCHEN[2] + Plan.KITCHEN[4]) * HALF, Plan.Z_MAIN)
+	-- the kitchen's plate points and the pass's run on the Building, through its frame
+	local frame = Kit.Building
+	local centre = BuildingFrame.toWorld(
+		frame,
+		(Plan.KITCHEN[1] + Plan.KITCHEN[3]) * HALF,
+		(Plan.KITCHEN[2] + Plan.KITCHEN[4]) * HALF,
+		Plan.Z_MAIN
+	)
 	local rail = stations.station(WorkPaths.Station.Rail)
 	if rail ~= nil then
 		local facing, along = facingOf(rail, centre)
@@ -128,13 +135,13 @@ local function places(deps: Deps, stations: JobStations.Stations, snap: WorkProp
 	local pass, z = Plan.KITCHEN_PASS, Plan.Z_MAIN + Plan.COUNTER_Z
 	local depth = pass[4] - pass[2]
 	snap.plates = {
-		from = vec(Kit.world(pass[1], pass[2] + depth * QUARTER, z)),
-		along = { 1, 0, 0 },
+		from = vec(BuildingFrame.toWorld(frame, pass[1], pass[2] + depth * QUARTER, z)),
+		along = { BuildingFrame.plateVectorToWorld(frame, 1, 0, 0) },
 		length = pass[3] - pass[1],
 	}
 	snap.trays = {
-		from = vec(Kit.world(pass[3], pass[4] - depth * QUARTER, z)),
-		along = { -1, 0, 0 },
+		from = vec(BuildingFrame.toWorld(frame, pass[3], pass[4] - depth * QUARTER, z)),
+		along = { BuildingFrame.plateVectorToWorld(frame, -1, 0, 0) },
 		length = pass[3] - pass[1],
 	}
 	snap.trayPitch = Kit.Food.Models.Tray.L + C.Tray.Gap
