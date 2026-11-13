@@ -149,9 +149,12 @@ director's grant). Worktrees in the session scratchpad: wt-postmove, wt-hallwarn
 - Turn A (live, Play passed) carried the trench sizzle and ECLIPSE's level. After it: the PHONES duck and PhonesShare
   0.5 landed 18d206d86; the Streets.server split (StreetState, StreetWalk, StreetKeepers, StreetGuestWalk) 9606d6e1e;
   the Lifts split (LiftState, LiftCars, LiftLoop, LiftArrive, LiftDepart; runtime.py's bundle lists them) c459cb80b.
-  MOONLIGHT's console (Edit) showed no load or require error after each. Small follow-ups: Streets' warnings still say
-  "Streets:"; StreetNames.Key has no test; LiftState's requests typed by shape; LiftBanks comments name "Lifts'
-  loadRide" (now LiftCars). A two-deck Play check of the duck rides g2's next granted run.
+  MOONLIGHT's console (Edit) showed no load or require error after each. The Play smoke after them passed (streets 6 of
+  8 walking, Lift4 G to 150 and back 9.0 s each way, the service lift 4.1 s, the duck exactly -6.02 dB with cue plus
+  ducked hall equal to the hall alone). The hall booth reads +1.3 dBFS at the ear for the same track doubled in phase
+  with HEADPHONE off; the user: "Leave it". Item 194.2 is done.
+- Next-pass list (small): Streets' warnings still say "Streets:"; StreetNames.Key has no test; LiftState's requests is
+  typed by its shape; LiftBanks' comments name "Lifts' loadRide" (now LiftCars).
 - Older queue (MOON round 3, g2-djplay, L2) waits until this pass ends.
 
 **State (builder g2, 2026-11-12 day session).** g2 owns this area plus the MOON panel, DalbitWork,
