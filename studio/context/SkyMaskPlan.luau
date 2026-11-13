@@ -181,8 +181,8 @@ local FLOAT32_BYTES = 4 -- a float32's size, the scratch buffer that rounds a nu
 SkyMaskPlan.Rule = 3
 SkyMaskPlan.Unstamped = "unstamped"
 SkyMaskPlan.Absent = "absent"
--- the spec's budget (section 6): 10 ms of work in each 16.7 ms frame keeps Studio drawing at 60 Hz
-SkyMaskPlan.Budget = 0.010
+-- the slice budget: 50 ms of work before a slice yields (the user, brief 66 21.43)
+SkyMaskPlan.Budget = 0.050
 SkyMaskPlan.BudgetMax = 0.050
 SkyMaskPlan.SlowWait = 0.050
 SkyMaskPlan.Cancelled = "cancelled"
