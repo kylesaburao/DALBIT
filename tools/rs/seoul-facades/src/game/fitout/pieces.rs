@@ -26,7 +26,7 @@
 //! |---|---|---|---|
 //! | bench ([`bench`], built; lobby bench; back rail, long and dining forms) | GL NL NS SL SS | `Circulation.luau` `hallBench` | 9 |
 //! | sofa ([`sofa`], built) | GL NL NS SL SS | `Hall.luau` `waitingLounge`, `Fitout.luau` `loungeChair` (shared: `pieces/lounge_chair.rs`) | 35 |
-//! | armchair | GL NL NS SL SS | `Hall.luau` `waitingLounge`, `Fitout.luau` `loungeChair` (shared: `pieces/lounge_chair.rs`) | 22 |
+//! | armchair ([`armchair`], built) | GL NL NS SL SS | `Hall.luau` `waitingLounge`, `Fitout.luau` `loungeChair` (shared: `pieces/lounge_chair.rs`) | 22 |
 //! | wing chair | GL NL NS | `Fitout.luau` `loungeChair` (shared: `pieces/lounge_chair.rs`) | 31 |
 //! | club lounge chair | GL NL | `Fitout.luau` `loungeChair` (shared: `pieces/lounge_chair.rs`) | 26 |
 //! | dining chair | GL NS SL | `Furniture.luau` `chair`, `koreanChair` | 48 |
@@ -103,9 +103,11 @@ use crate::lower::solid::{Solid, cuboid};
 use crate::names::ElementId;
 use crate::study::PieceTag;
 
+mod armchair;
 mod lounge_chair;
 mod sofa;
 
+pub use armchair::armchair;
 pub use lounge_chair::{LoungeFinish, LoungeValues};
 pub use sofa::sofa;
 
