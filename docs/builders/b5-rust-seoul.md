@@ -21,13 +21,15 @@ file at each step end and before the director stops or compacts. The lifts, sky 
   glass: CLOSURE_GLASS, one constant to swap), the Luau world-pivot fix, NEEDLE's (14.06 east) and GUST's (re-placed 35 W
   25.333 N by the seoul-below rule, Below's corridor fit-out ported) service lifts, b3's doors runtime (brief 65 B only;
   65 A stays b3's) and Kit.StadiumDoors). TestPlace2's build and Plays passed; the user accepted the openings.
-- **Site Stage B, integrated, not landed:** `b5r-64-site-s7` 90226fd37 (worktree `../k-bbq-roblox-b5r-site-s7`): S7 b6's
+- **Site Stage B, integrated, not landed:** `b5r-64-site-s7` 8a263b8ee (main merged in at 531d36f91, b6's facts fix
+  88ca3990d included; site_plan --check exit 0, the same page; seoul-site tests pass; rust-site.md current at 8bc99b40f;
+  the lawn's keep_out reads the view's solid_parts at 8a263b8ee, page unchanged) (worktree `../k-bbq-roblox-b5r-site-s7`): S7 b6's
   footprints (facts schema 3) and the `apron.<T>` fill (hull less grade parts and hall, exact rects plus flat wedges, 565
   parts), S9 the 12-wide walks and `entrance_court.<T>` (NEEDLE's court 158.4 long, 29.8 wide), S10 the Site's own ground
   east to NEEDLE's fin (P:Charcoal Concrete where the district plate is Asphalt: `F:Road` isn't a Kit finish). The written
   SeoulPlanSite.luau: 7,338 parts, 0 blocking (220 pass), no holes, fixed point; diff UNEXPLAINED 0. Stage A's parity tests
-  and held inputs read the Python page fixture (tests/fixtures/stage_a). Waits on: the usage reset and gust-sky's writer
-  turn, then code_quality and land.sh (regenerated page: the director), a TestPlace2 look (the director shows the user
+  and held inputs read the Python page fixture (tests/fixtures/stage_a). Waits on: turn A live (the director's word), then
+  code_quality and land.sh (regenerated page: the director), a TestPlace2 look (the director shows the user
   NEEDLE's court and the Concrete east ground), and a MOONLIGHT turn.
 - **Staged for the next MOONLIGHT turn (b5's owner OK, 2026-11-13):** sky-rain's swap stamp in b5's Seoul files,
   `sky-rain-stamp` 3129e903b (on SwapStamp cc3932d5c and skygate-sky's Build5o patch c6bc2deeb, applied after it; both
@@ -82,16 +84,16 @@ file at each step end and before the director stops or compacts. The lifts, sky 
     `docs/detail-notes/66/b5-step3-look-plan.md` section 6.
   - **Test-only branch `b5r-66-look`** (worktree `../k-bbq-roblox-b5r-doors`, c9173f20d) is superseded by turn3-66;
     never landed.
-- **b6's facts fix** is on main at 88ca3990d (hall outlines as grade parts): rebase Stage B onto it and rerun
-  site_plan --check before landing (expect the same page); refresh seoul-below's fixture copy of towers.json.
 - **Held until after the reset:** PR2 (b5r-62-pr2 3b28f45c2: the lowered rig portal and seoul-towers' stone_spec oracle
   re-derived from the Python and the towerfix2 page; rerun land.sh, main moved); then P14b (`docs/detail-notes/62/
   b5-paused/p14b.md`; `ElementWriter::new` removal now possible), PR1, PR3, ST1, ST2, ST10, RF per rust-production-stadium.md.
-- **Open:** rust-site.md is behind (29 kinds, the apron, ground.rs, plates_east, the held page); S8a's Lowest pin still
-  compares Stage A; lawn/strips.rs `keep_out` recomputes the footprints' convex parts (view.solid_parts holds them). The
+- **Open:** S8a's Lowest pin compares Stage A (site_plan --check guards the Stage B page's Lowest byte for byte). The
   "337/181/121 paving in the halls" figures aren't in docs/reviews/64-towers-review.md (its hall row is "no Site part under
   a hall slab"); the build has 0 Site parts in any hall. b6 fixes NEEDLE's gradeParts to cover its hall (0.5 at x 1977).
-- **Next pass:** the SKY GATE step's skin fold or seam and the deck crease zones; P5 (beam 002's 1.267 against BEAM_GAP)
+- **Next pass:** seoul-below's fixture copy of towers.json against b6's current facts (the director: not now, needs a
+  MOONLIGHT turn): hall corners differ by about 0.003 to 0.01 studs and NEEDLE's grade-part points are new, which may move
+  the service lifts' door inputs and Below's page; or Below reads the facts path, now that b6's fact is on main. The Sky
+  Garden graft stamps DalbitContext.SkyGarden, not DalbitContext (the director: check with skygate-sky). the SKY GATE step's skin fold or seam and the deck crease zones; P5 (beam 002's 1.267 against BEAM_GAP)
   in the check that measures it; towerkit's face_query.json re-derived from pages; the rest of Below; Gallery B's corridor
   port difference (pinned in seoul-below's sweep test); seoul-below tests/paging.rs still reads `git show 5f404cdc9`; Luau
   never applies a Models row's levelOfDetail; seoul-core's assembler should assert a parent Models row comes earlier (b6);
