@@ -6,8 +6,7 @@
 auto-pull (`places.sh serve 34872 34873 34874 34875`) and the user connected all four places. Checkouts: TestPlace2 c84f558ec (moved to main for gust-sky's diagnostic Play), TestPlace 437c09ff6, TestPlace3 cdfaaee59. Play slots: MOONLIGHT read-only diagnostic to g2, TestPlace2 to gust-sky; the user's level for 194.2: "Lower everything equally".
 **Post-move pass running** (brief 66 answer 25, the user: "Start the fix list"): fresh builders gust-sky (NPC walks,
 then the Lifts/Streets splits), g2 (HallPulse, the food/work errors, grill pieces, item 194.2), b5 (kit loop case), b6
-(set_back; then the ridge rolls: 4 T7 rolls on GUST pushed out of line by the J roof-post shoes, the director's call
-one lane per edge, removing those 4, rides the next Towers turn), skygate-sky (brief 67 resumed, the user: "Start brief 67 now";
+(set_back proven byte-identical; the ridge rolls closed with no change: the moved roll joined its edge's main line), skygate-sky (brief 67 resumed, the user: "Start brief 67 now";
 offline, fixes the readers of gust-sky's held 0cdc4e917 first). **Two directors (2026-11-13):** this session is the main
 director (Rojo, checkouts, MOONLIGHT turns, the handoff, ROADMAP); dir1 (uds:/tmp/cc-socks/5287.sock) runs gust-hall
 (interior hall and park) and gust-room (MOONLIGHT's walls as a room), brief 66 answer 21, design first; it asks here
@@ -15,8 +14,8 @@ for any place slot and relays seoul-facades changes to b6 through here. Answer 2
 builder owns 21.5's rain (build-time dry zones, studio/sky), agreeing sky-ceiling and SKY GATE park changes here. The Builders line below is historical.
 
 **Next MOONLIGHT turn A (forming, not released; holder skygate-sky, candidate `turnA-67`):** brief 67 L1+L2 (skygate-sky's Kit.SkyGarden reader fix + gust-sky's
-0cdc4e917 + 5b: the garden out, floor 181 the closed storey), g2's trench sizzle (answer 26, Building), b6's 4 ridge rolls
-(Towers), ECLIPSE's music level down about 14 dB (Kit.Sound Music Inside.volume; 194.2, the user: "Lower ECLIPSE only");
+0cdc4e917 + 5b: the garden out, floor 181 the closed storey), g2's trench sizzle (answer 26, Building),
+ ECLIPSE's music level down about 14 dB (Kit.Sound Music Inside.volume; 194.2, the user: "Lower ECLIPSE only");
 delete the turn-3 backups (b5's word). g2's items 1 (12db37073), 3 (5fab49e08), PHONES at hall level (9bd14b6e7) landed; item 4 closed by design; after turn A
 is live, g2 lands the DJ-local duck g2-phones-duck2 108b62717 (PhonesShare 0.5, the user: "Headphones at most half"). Turn B later: brief 67 L3 (park runtime) + L4 (Rust park page, b6's
 hooks). b6's set_back proven byte-identical (0 of 16 differ), landing.
