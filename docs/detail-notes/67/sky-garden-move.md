@@ -1,7 +1,7 @@
 # The Sky Garden's move to SKY GATE's park: the plan (brief 67)
 
 Owner: skygate-sky (Opus builder; `docs/builders/skygate-sky.md`). Brief: `docs/prompts/67-sky-garden-move.md`, which is
-brief 66 step 2 (`docs/detail-notes/66/move-plan.md` sections 7 to 9). Written on main de6b098c4 (the park's crate
+brief 66 step 2 (`docs/detail-notes/66/move-plan.md` sections 7 to 9). Written on main de6b098c4 and its citations current to main 1810b5e72 (the park's crate
 re-read on 611ca0fe5; no `tools/rs/seoul-facades` change between them).
 
 **Status:** the user answered section 10 on 2026-11-12 (brief 67 "The user's answers", e96a0f55a) and the director
@@ -33,31 +33,31 @@ Non-goals: SKY GATE's park geometry and planting (b6's and b7's, brief 64); skyg
 floors (brief 64 item 32, unchanged here except the points in section 5); the building's move (brief 66); the old
 site's tidy-up (brief 66 step 6); interactive telescopes (neither garden has them).
 
-## 2. How the pieces work today (from the surveys; file and line on main de6b098c4)
+## 2. How the pieces work today (from the surveys; file and line on main 1810b5e72)
 
 - **The lifts** (README section 22) are teleport rides between landings, not cars in shafts. Floor 181 is a house
-  floor: `Kit.Lifts.Floors["181"]` (`studio/build/Kit.luau:10141-10148`, lobby
-  `DalbitContext.SkyGarden.Core181.LiftLobby`) and the service lift's GARDEN stop (`Kit.Lifts.GARDEN = "181"`, 9617;
-  `Service.Floors` and `Service.Landings`, 9974 to 9997). SKY GATE's park is reached by SKY GATE's own banks: the core
-  bank's `SkyFloor` (z 1701, storey 128, two doors, named 전망대 SKY DECK like every tower's sky floor, `Kit.luau:10105`)
+  floor: `Kit.Lifts.Floors["181"]` (`studio/build/Kit.luau:10291-10296`, lobby
+  `DalbitContext.SkyGarden.Core181.LiftLobby`) and the service lift's GARDEN stop (`Kit.Lifts.GARDEN = "181"`, 9746;
+  `Service.Floors` and `Service.Landings`, 10110 to 10137). SKY GATE's park is reached by SKY GATE's own banks: the core
+  bank's `SkyFloor` (z 1701, storey 128, two doors, named 전망대 SKY DECK like every tower's sky floor, `Kit.luau:10244`)
   and the legs' `LegPark1` and `LegPark2` (공원 PARK) (`studio/context/SeoulPlanTowers.luau:23694-23826`). Tower banks
   carry no NPCs (`tickets = false`, `LiftTowers.luau:448`) and their floors never enter `Kit.Lifts.Floors`.
 - **The tea at the jeongja** (README section 24 "Jeongja route" and "Tablet place"): a player sits on a cushion; the
   tea table's `TabletPlace` Attachment (tag `DalbitTabletPlace`, attributes Place `Jeongja`, Key `Jeongja_1`, Name
   `SKY GARDEN`, built at `studio/context/SkyGarden.luau:408`) gives the MENU, whose PINE CLOUD TEA SET is the
   pavilion's only (`MenuData.luau:354-359`). The order is carried by a restaurant server: `LifePlaces.foodFloor`
-  (`studio/npc/LifePlaces.luau:309-338`) picks the nearest service floor by height ("181"), `Kitchen.LiftRide["181"]`
-  (set at `Kit.luau:15312-15326` only while GARDEN is a service floor) makes it a ride-along, the server rides the
-  service car from 151 to 181 (`LifeWalkers.luau:55-160`), and walks `JeongjaRoute` (`studio/context/JeongjaRoute.luau`,
-  registered by `DalbitBars/Bars.server.luau:408-428` as `FoodBus.setRoute(Kit.Lifts.GARDEN, ...)`) from the service
+  (`studio/npc/LifePlaces.luau:316-353`) picks the nearest service floor by height ("181"), `Kitchen.LiftRide["181"]`
+  (set at `Kit.luau:15558-15566` only while GARDEN is a service floor) makes it a ride-along, the server rides the
+  service car from 151 to 181 (`LifeWalkers.luau:81-190`), and walks `JeongjaRoute` (`studio/context/JeongjaRoute.luau`,
+  registered by `DalbitBars/Bars.server.luau:411-431` as `FoodBus.setRoute(Kit.Lifts.GARDEN, ...)`) from the service
   door over the 11 stepping stones to the stand by the table. A CHECK is the same trip with no tray. NPC parties never
   sit at the jeongja: their seat groups are scanned from the Building only (`LifeBuilding.luau:36`, `SeatGroups.scan`)
-  and `Kit.Venues` gives 181 no venue (`Kit.luau:6954`).
+  and `Kit.Venues` gives 181 no venue (`Kit.luau:7083`).
 - **The only NPC move between places without a lift** is `LifeWalkers`' fallback: `ride` departs on the service bank
   only when both ends are service floors, else it sets the walker onto `LifePlaces.landing(to)`
-  (`LifeWalkers.luau:55-160`). `landing` resolves only `Kit.Lifts` floors (`LifePlaces.luau:309-338`: the service stand,
-  the pickup, else `Floors[f].teleport`), and where a walker is comes from `LifeGeo.floorAt`, the nearest Kit floor by
-  height (`LifeGeo.luau:64-73`), which `LifeStaff` uses for the ride home (`LifeStaff.luau:119-134, 215-232`).
+  (`LifeWalkers.luau:81-190`). `landing` resolves only `Kit.Lifts` floors (`LifePlaces.luau:316-353`: the service stand,
+  the pickup, else `FloorLanding.teleport`, `LifePlaces.luau:343-346`), and where a walker is comes from `LifeGeo.floorAt`, the nearest Kit floor by
+  height (`LifeGeo.luau:99-102`), which `LifeStaff` uses for the ride home (`LifeStaff.luau:119-134, 215-232`).
 - **Sound** (`studio/context/SkyGardenSound.luau:24-66`): Wind, Water and Garden zones (birds by day, insects at night)
   placed from `SkyGardenPlan` (DECK, POOL, STONES, GUARD), faders tagged `DayNight`. **Weather**
   (`studio/sound/WeatherSound.server.luau:48, 105-113`): two drone hum points on the garden's guards and the
@@ -68,7 +68,7 @@ site's tidy-up (brief 66 step 6); interactive telescopes (neither garden has the
   the Model's parent dim with the wake (437-461). Only `SkyCeiling.build` clones the script.
 - **The updraft** (README section 32; `studio/player/client/UpdraftRules.luau:155-254`): edges from Plan, Kit.Detail
   and `SkyGardenPlan`, through the axis-aligned `Kit.world`; owners `Dalbit.Building` and `DalbitContext.SkyGarden`
-  (`Kit.luau:17363-17364`).
+  (`Kit.luau:17609-17610`).
 - **Saved player data** names the garden: `visits.SkyGarden` and `stats.skyGardenNights` in the Profile DataStore
   (`ProfileRules.luau:52, 67, 810-823`), and the TONIGHT goal id `TonightSkyGarden`, "SEE THE SKY GARDEN AT NIGHT"
   (`GoalsConfig.luau:141, 170`). The area is a box from `SkyGardenPlan` (`ProfileAreas.luau:14, 34, 48`), tried before
@@ -131,9 +131,9 @@ pool landing (`park.json` `stones`, `pool` landing [62, 74, 74, 82] in garden-pl
     has the house's readers work in plate coordinates through the building frame (`docs/builders/gust-sky.md`
     "Step 1b": world boxes re-encoded as a centre CFrame and a size). The readers convert with `BuildingFrame`'s
     `worldToPlate` and `plateToWorld`, not a new helper. That covers `ProfileAreas`: its boxes become framed (a centre CFrame and a size; `areaOf` today is a
-    min and max test, `ProfileAreas.luau:55-62`), so the `SkyGarden` area round the turned park is exact for all three
-    of its readers (`Profile.server.luau:133`, `WeatherSound.server.luau:72`, the client's `WeatherPlace.luau:66`).
-    `JeongjaRoute.path` (which tests `plan.PAVILION.plinth`) and Bars' `planOf` (`Bars.server.luau:413-424`) take the
+    min and max test, `ProfileAreas.luau:80-100`), so the `SkyGarden` area round the turned park is exact for all three
+    of its readers (`Profile.server.luau:134`, `WeatherSound.server.luau:77`, the client's `WeatherPlace.luau:72`).
+    `JeongjaRoute.path` (which tests `plan.PAVILION.plinth`) and Bars' `planOf` (`Bars.server.luau:416-418`) take the
     park's frame the same way.
   - **The updraft** keeps its axis-aligned edges (`UpdraftRules.luau:20-26, 236-254`: an axis, a line, an outward
     side, a span) and gains a frame per owner: the building's edges in its frame (step 1b), the park's two guards in
@@ -142,27 +142,27 @@ pool landing (`park.json` `stones`, `pool` landing [62, 74, 74, 82] in garden-pl
     `Updraft.client.luau`, `Updraft.server.luau`, `Kit.Updraft`; the new owner is the park's element.
   - **The tea attendant** (the user's answer 1) is a second lane worker in the shape of the terrace cart's bartender
     (`studio/npc/Kitchen.luau:274-315`: a "Bar:<Place>" lane plates the place's items at its post and carries them,
-    with no kitchen stage and no lift; `Kit.luau:15142`). So:
-    - `Kit.Food.Menu`'s `BarPlaces` and `BarAllPlaces` (`Kit.luau:14262, 14266`) gain `Jeongja`, so every pavilion
-      item (the tea set is a Dessert, `Kit.luau:14458`) is a "Bar:Jeongja" ticket made at the attendant's post.
+    with no kitchen stage and no lift; `Kit.luau:15388`). So:
+    - `Kit.Food.Menu`'s `BarPlaces` and `BarAllPlaces` (`Kit.luau:14508, 14512`) gain `Jeongja`, so every pavilion
+      item (the tea set is a Dessert, `Kit.luau:14704`) is a "Bar:Jeongja" ticket made at the attendant's post.
     - `Kit.Npc.Staff` gains a last roster entry, the tea attendant, role Bartender, zones "Bar:Jeongja" and "Jeongja",
       its post and pickup the park's tea kiosk. Its look is the cart bartender's (a decision for the director).
     - `Kit.Npc.JobRoles` grants Bartender Bill, CollectEmpties, WipeSpill and ClearOpenTable, so the attendant takes
       the pavilion's CHECK and tidying through the paths that already send them to the place's area
-      (`LifeFood.luau:222-241`, `LifeJobs.luau:242-256`, `LifeTidy`). Today's bartenders cover only their lanes, so
+      (`LifeFood.luau:237-261`, `LifeJobs.luau:242-256`, `LifeTidy`). Today's bartenders cover only their lanes, so
       nothing changes for them in practice (a decision for the director; the alternative, a new role, reworks
       `LifeStaff`'s kitchen-role test at 86-93).
     - **A staff site** is the one new concept, owned by `LifePlaces`: a key that is not a `Kit.Lifts` floor (a named
       constant in `Kit.Npc`), with its frame, its box, its post and pickup from the park page. A site post and pickup
-      are world points snapped by `LifeGeo.snap`, never through `FLOORS` (`LifePlaces.luau:241-276` today errors on a
+      are world points snapped by `LifeGeo.snap`, never through `FLOORS` (`LifePlaces.luau:246-282` today errors on a
       key that is not a floor). With no park page it warns and skips the post, as the cart does without its plan
-      point (`LifePlaces.luau:174-180`).
+      point (`LifePlaces.luau:179-186`).
     - `LifeGeo.floorAt` checks the sites' boxes before the nearest height (today the park reads as "150"), so the
       route lookup and `LifeStaff`'s return-to-post check (`LifeStaff.luau:216-230`) see the park's key.
     - `LifeStaff.serverWant` asks `FoodBus.route` for the Post and Pickup walks too (today only the table walk does,
       `LifeStaff.luau:134-143, 216-221`), so the attendant walks back over the stones instead of planning through
       the pool.
-    - `Food.move` (`LifeFood.luau:183-215`) refuses a bar ticket moving to another lane's place, since `Kitchen.rekey`
+    - `Food.move` (`LifeFood.luau:198-236`) refuses a bar ticket moving to another lane's place, since `Kitchen.rekey`
       keeps a ticket's lane (`Kitchen.luau:541-555`) and a stuck job sets its taker onto the table: no move between the
       park and the restaurant.
     - The attendant gets no WORK clock-in chip, since a retired stand-in walks to a house floor's door
@@ -188,7 +188,7 @@ pool landing (`park.json` `stones`, `pool` landing [62, 74, 74, 82] in garden-pl
     the cushions' Seats on b7's tea table, replacing `Kit.tabletPlace` in `SkyGarden.luau:408`. Its values (the tag,
     Place, Key, the park's name) are read from Kit through the crate's Kit reader (`tools/rs/kit`),
     never written as literals in Rust. Tables' `syncPlaces` already finds every tagged place anywhere
-    (`Tables.luau:658-690`).
+    (`Tables.luau:662-700`).
 - **Kept separate:** the house's passenger lifts and the tower banks stay as they are; no NPC rides any lift to or
   from the park. `SkyGardenPlan` and `SkyCeilingPlan` stay as the crate's inputs.
 
@@ -200,11 +200,11 @@ pool landing (`park.json` `stones`, `pool` landing [62, 74, 74, 82] in garden-pl
 | The tea attendant: `Kit` (BarPlaces, BarAllPlaces, the roster entry, JobRoles, the site key), the staff site in `LifePlaces`, `floorAt`'s site boxes in `LifeGeo`, `serverWant`'s route walks in `LifeStaff`, `Food.move`'s refusal in `LifeFood`; `JeongjaRoute` and Bars' registration on the park page, keyed by the site; `Life.server`'s header | skygate-sky's implementers, one commit per area, each told to the area's owner (npc: gust-sky; food and bars: no builder, each file reported to the director) | `studio/npc` (LifePlaces, LifeGeo, LifeStaff, LifeFood, Life.server), `JeongjaRoute.luau`, `Bars.server.luau`, `Kit.luau` Food, Npc and Kitchen sections |
 | The garden's sound at the park, the hum points, the SkyGarden area box, the updraft at the park | skygate-sky's implementers (told to gust-sky, brief 66's owner for sound, player and sky) | a park sound constructor beside `SkyGardenSound.luau` (5a; the old one retires in 5b), `WeatherSound.server.luau`, `ProfileAreas.luau`, `UpdraftRules.luau`, `Updraft.client.luau`, `Updraft.server.luau`, `Kit.Updraft` |
 | Readers that keep the garden's names and need no change: `ProfileAreaRun`, `Profile.server`, `ProfileRules`, `WeatherSoundConfig`, `WeatherSoundNames`, `GoalsConfig`, `GoalsNames`, the ad text in `ScreenConfig.luau:57` | - | - |
-| `Kit.Seats.Roots` loses `DalbitContext.SkyGarden` (`Kit.luau:13036`; DalbitSeoul is already a root); `PlaceNames.luau:32, 54` and `BuildNames` entries for the garden's models retire where nothing else reads them; the glow's names stay (the park uses them) | skygate-sky's implementer | `Kit.luau`, `PlaceNames.luau`, `BuildNames.luau` |
+| `Kit.Seats.Roots` loses `DalbitContext.SkyGarden` (`Kit.luau:13282`; DalbitSeoul is already a root); `PlaceNames.luau:32, 54` and `BuildNames` entries for the garden's models retire where nothing else reads them; the glow's names stay (the park uses them) | skygate-sky's implementer | `Kit.luau`, `PlaceNames.luau`, `BuildNames.luau` |
 | Floor 181 closed (section 8, answer 4) | skygate-sky's implementer | `studio/context/Context.luau` (JunctionAbove) |
-| The house lifts losing 181 and the service lift its GARDEN stop (with `LiftHall.MoonFloors`' entry, `Kit.luau:10556`, the tablet-title check's `Floors[Lifts.GARDEN]` at `Kit.luau:17018`, `LiftBanks.luau:399` and the comments naming 181 in `Lifts.luau` and `ServiceLift.luau`); the lift tests; not `Build5o` | gust-sky (one held commit on `gust-sky-g`, agreed 2026-11-12) | `studio/lifts`, `Kit.Lifts` |
-| `Build5o`: the garden kind, the swap's garden carry-over (`Build5o.luau:306-321`) and `rootNames` (`:71-84`) lose the garden, so `rootNames` returns the context's and district's names with no garden root and no lobby assert; the context build gains the park's sound model; `Kit.luau:15312-15326` (`Kitchen.LiftRide[GARDEN]`) deleted | skygate-sky (5b; one owner for the whole file's change, landing with gust-sky's lift commit) | `studio/context/Build5o.luau`, `Kit.luau` |
-| The park's stop name (answer 2): the legs' `LegPark1` and `LegPark2` are SKY GATE's own roles and are renamed in `Kit.Lifts.TowerFloors`; the core's stop uses the shared `SkyFloor` role (every tower's deck, `Kit.luau:10094-10106`, `LiftTowerRows.luau:11`), so it gets a SKY GATE-only role of its own in TowerFloors and on its Seoul row | b6 (the crate's row and the TowerFloors entry; the tower banks' rows are b6's per brief 66's section 8) | `tools/rs/seoul-facades`, `Kit.Lifts.TowerFloors` |
+| The house lifts losing 181 and the service lift its GARDEN stop (with `LiftHall.MoonFloors`' entry, `Kit.luau:10718`, the tablet-title check's `Floors[Lifts.GARDEN]` at `Kit.luau:17264`, `LiftBanks.luau:420` and the comments naming 181 in `Lifts.luau` and `ServiceLift.luau`); the lift tests; not `Build5o` | gust-sky (one held commit on `gust-sky-g`, agreed 2026-11-12) | `studio/lifts`, `Kit.Lifts` |
+| `Build5o`: the garden kind, the swap's garden carry-over (`Build5o.luau:306-321`) and `rootNames` (`:71-84`) lose the garden, so `rootNames` returns the context's and district's names with no garden root and no lobby assert; the context build gains the park's sound model; `Kit.luau:15558-15566` (`Kitchen.LiftRide[GARDEN]`) deleted | skygate-sky (5b; one owner for the whole file's change, landing with gust-sky's lift commit) | `studio/context/Build5o.luau`, `Kit.luau` |
+| The park's stop name (answer 2): the legs' `LegPark1` and `LegPark2` are SKY GATE's own roles and are renamed in `Kit.Lifts.TowerFloors`; the core's stop uses the shared `SkyFloor` role (every tower's deck, `Kit.luau:10233-10245`, `LiftTowerRows.luau:11`), so it gets a SKY GATE-only role of its own in TowerFloors and on its Seoul row | b6 (the crate's row and the TowerFloors entry; the tower banks' rows are b6's per brief 66's section 8) | `tools/rs/seoul-facades`, `Kit.Lifts.TowerFloors` |
 | README sections 14, 24, 25, 27, 32; `docs/ops` build, gates, plan, release-check | skygate-sky (gust-sky for section 25's floor table) | `studio/readme`, `docs/ops` |
 
 ## 5. What moves and what retires
@@ -240,9 +240,9 @@ pool landing (`park.json` `stones`, `pool` landing [62, 74, 74, 82] in garden-pl
 
 Steps 1 to 4 run in parallel; the landings wait for the director's release.
 
-0. **gust-sky's step 1b on main** (`docs/builders/gust-sky.md` "Step 1b"): it changes `LifeGeo`'s boxes and
-   `floorAt` and `LifePlaces`' forward lines, which step 5a also touches. `BuildingFrame` is already on main. Step 5a
-   rebases onto 1b's npc commit when gust-sky sends its sha.
+0. **gust-sky's step 1b is on main** (`docs/builders/gust-sky.md` "Step 1b"): it changed `LifeGeo`'s boxes and
+   `floorAt` and `LifePlaces`' forward lines, which step 5a also touches. `BuildingFrame` is on main. Step 5a
+   works against 1b's `LifeGeo` and `LifePlaces`.
 
 1. **b7 lands `b7-64-detail`** (already the director's call on answer 14): the pavilion's cushions, tea table, railing
    and lanterns. Steps 4 and 5 read its Seats.

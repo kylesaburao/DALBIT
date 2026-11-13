@@ -22,28 +22,63 @@ fully detailed at the level of furniture and construction detail as the moonligh
   `tests/fitout_skygate_sky.rs`.
 - **Brief and plan:** `docs/detail-notes/64/fitout-brief.md`; `docs/detail-notes/64/fitout/skygate-sky/plan.md` with
   five renders beside it.
-- **Worktree and branch:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-skygate-sky`, `skygate-sky-64-plan`.
+- **Worktrees:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-skygate-sky` (brief 67's turn A branches),
+  `-skygate-sky-tea` (`skygate-sky-67-teanames`), `-skygate-sky-docs` (this record). The fit-out plan's branch is
+  `skygate-sky-64-plan`.
 - **Sibling:** skygate-lobby (the ground hall).
 - **Models** (`.claude/agents/builder.md` "Fable for fine physical design; Opus orchestrates and builds"): the
   builder that orchestrates the build runs on Opus, as does every implementer and build helper; fine physical design
   questions go to a Fable design subagent. The plan below was designed on Fable and judged on Sonnet.
 
-## Brief 67: wound down (2026-11-12, the director: the user's priority is MOONLIGHT's floors into GUST)
+## Brief 67: resumed (2026-11-13, the user: "Start brief 67 now")
 
-- **State:** no brief 67 code was written. Three Opus implementers stopped after reading only. Branch
-  `skygate-sky-67-npc` is on origin at main 20b405705, with no commits. The park and ambience branches and all three
-  worktrees are removed. Nothing is live.
-- **Peers' held work:**
-  - b6 deferred its four asks: the TabletPlace hook, the glow Model M holding the 16 blocks and nine spill carriers,
-    the park page writer, and the SKY GATE-only stop role (all three park stops read 하늘정원 SKY GARDEN). Its
-    implementer a078fc62232638127 committed its WIP on `b6-67-park`. The agreed `ParkPlan` struct, b5's Scripts row
-    (SkyGlow) and the glow placement are in b6's area file (3d1078b8e).
-  - b7 names the tea table `TeaTable` and the cushion Seats `TeaCushion1` to `TeaCushion4` in a follow-up after
-    `b7-64-detail` lands.
-  - gust-sky holds its 181/GARDEN retire commit for turn 2 (with my 5b). Its `Kit.Lifts.Closed` commit, with the
-    jeongja order gate for players and NPCs, is pending on `gust-sky-g`. If turn 3 comes first it closes 181 and GARDEN
-    without removing anything. It is the one switch, so build no second one. Turn 2 empties Closed. My review of it is
-    still owed when its sha comes.
+- **Turns** (the director's decisions, brief 67, main 2fe76a426):
+  - **Turn A** carries L1 and L2 as one landing, beside g2's trench sizzle and b6's ridge rolls, with one
+    moonlight-writer for every section. L1 is the reader fix. L2 is gust-sky's lift commit plus my 5b.
+    - L1 waits for the turn, because Build5o and SkyGarden read `Kit.SkyGarden`.
+    - L2 is a context swap: the live `DalbitContext.SkyGarden` (about 16.5k parts) goes, OwnTower's JunctionAbove
+      becomes the full closed storey (answer 4), and context.sums is retaken.
+  - **Turn B** carries L3 and L4. L3 is the park runtime (5a, Luau). L4 is the Rust work: `park_plan` and the tea
+    kiosk on b6's page writer and hooks, then b6's Seoul page regeneration.
+  - The old garden is closed and refuses orders from turn 3 on, so retiring it before the park runtime loses no play.
+- **Branches** (all local, none landed):
+  - `skygate-sky-67-readers` (4efa5c290; worktree k-bbq-roblox-skygate-sky): L1.
+    - It adds `Kit.SkyGarden = { Name = { ko, en }, Model }`, defined just above `Kit.Lifts`.
+    - SkyGarden.luau:408's jeongja title, `garden.Name`, `Build5o.rootNames` and `Floors["181"]`'s ko, en and lobby
+      read it.
+    - skyceiling_test check 4 follows `Service.Floors`; build_mock_test and seoul_build5o follow Kit.
+    - Suites pass on main (42) and with gust-sky's commit on top (skyceiling, seat_facing, build_mock, seoul_build5o,
+      district). The gate passes (ALL PASS).
+  - `skygate-sky-67-turnA` (same worktree): L1, a stand-in cherry-pick of gust-sky's 0cdc4e917 (d1c38dcc5), then the
+    5b implementer's commits.
+    - gust-sky rebases 0cdc4e917 onto 4efa5c290. Its commit takes `lifts/tests/closed.luau:80` and
+      `Kit.Lifts.Closed = {}`, and its rebased version replaces the stand-in.
+    - Its one conflict with L1 is the Kit `Floors["181"]` hunk; take the deletion.
+  - `skygate-sky-67-teanames` (5c8f976ac; worktree k-bbq-roblox-skygate-sky-tea): b7's item 3, done by my
+    implementer at the director's word.
+    - `garden_fit::TEA_CUSHIONS` names the four cushion Seats TeaCushion1..4, ordered +x, -x, +z, -z of the centre block.
+    - It changes the Seoul page (SeoulPlanTowers and SeoulPlanTowers14), so it lands at turn B with b6's regeneration.
+    - `TeaTable` names b6's centre block (study/park/jeongja.rs:83) and comes with b6's TabletPlace hook (agreed with b6).
+  - `skygate-sky-67-probe`: main plus the held commit, a test bed only, never landed.
+- **Found on the resume:**
+  - `Build5o.rootNames` asserted that a Floors lobby lies under DalbitContext. Every swap would have asserted once 181 left
+    Kit, and no offline test caught it, so L1 fixed it.
+  - With GARDEN out of `Service.Floors`, `LifePlaces.foodFloor` returns nil at the garden, and `Food.closed` stops
+    refusing jeongja orders. So gust-sky's commit never lands before 5b while the garden stands.
+  - `gates/mock_snapshot.py` compares against a git ref, not context.sums, and is no suite.
+- **What turn 3 changed for 5a** (survey of main 9d60a6fb5):
+  - The updraft's owners are hard-coded to two (`Updraft.client`, `Updraft.server`); the park needs a third owner or a
+    frame lookup.
+  - ProfileAreas carries a `building` flag and one frame, which WeatherSound publishes; the park needs a frame per box.
+  - LifeGeo and LifePlaces resolve every point through landings keyed by Lifts floor, and `floorAt` takes world levels.
+    The staff site is designed against that code.
+  - `Kit.Npc.StandFrames` (NpcCast) is a reader the spec didn't list.
+  - JeongjaRoute's `onPlinth` and Bars' `planOf` are still world-axis.
+  - OwnTower stays a skyline tower (brief 66 move-plan :155, :260), so answer 4 stands.
+- **Peers:**
+  - b6 starts the four park asks after its set_back and ridge rolls, on the director's word.
+  - Send b6 `Kit.SkyGarden`'s path and sha once L1 and L2 land: its SKY GARDEN stop role reads `Name`.
+  - b5's Scripts row SkyGlow is on `b5r-67-scripts`.
 - **The page** `studio/context/SkyGateParkPlan.luau` (b6's writer; filled by my package's
   `skygate_sky::park_plan(inputs) -> Result<ParkPlan>`) has these keys, in park-local studs:
   - FRAME {plateX, plateY, siteX, siteY, yaw, y0} (a BuildingFrame Frame);
@@ -52,12 +87,12 @@ fully detailed at the level of furniture and construction detail as the moonligh
   - EDGES {{axis, line, out, a0, a1}}, BOX {x0, y0, z0, x1, y1, z1};
   - POST {x, y, z, face = {dx, dy}}, PICKUP {x, y, z}, HUM (two points), SPILL (nine {x, y}).
   The f64 values sit on a 3-decimal lattice.
-- **Next steps, when the director releases brief 67 again** (plan section 6). Three implementers:
+- **Turn B work** (plan section 6), after turn A. Three implementers:
   - npc and Kit: the attendant, the staff site, floorAt, serverWant, Food.move and the route registration.
   - Ambience: framed ProfileAreas boxes, WeatherSound hum, the updraft frame per owner, and the park sound
     constructor.
   - Rust: park_plan, the tea kiosk at tower-local x 140 to 153, z -52 to -41, and its tests.
-  Then the 5b removal branch, the two landings in turn 2, and the Play in plan section 9.
+  Then the Play in plan section 9, at turn B.
 - **What the implementers found (for the restart):**
   - The study maps garden (x, y) to study (x, z) = 0.9 (120 - y, 120 - x), which is a reflection. So FRAME's yaw is
     derived through the tower's Placement, which also flips study z to plan -y. That combined mapping is unchecked.
