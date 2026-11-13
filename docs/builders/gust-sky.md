@@ -104,10 +104,18 @@ carries only the spawn, the elevator hall and the six lifts' G landing in GUST's
 Proofs: GOLDEN SAME and ECLIPSE PROOFS SAME at each step; the gate replay 330 ok, 3 narrow, 1 leg, 0 FAIL with both
 controls ok (`docs/ops/gates.md` "Walkability gate in Play mode"); release PASS.
 
-Post-move open items:
-- Gather NoPath x5 from about plan (175, 8) on 151 (`LifeLeave.gather` toward the lobby wait spots).
-- The club dancer "Taemin NoPath" on 150 (plan 200.8, 86 to 199, 178).
-- Watch for "Carry job failed" in the MOONLIGHT Play (none seen in 417 s on the turned building in TestPlace2).
+**Turn 3 live (2026-11-13):** MOONLIGHT main db062da69, building sums 10d21bd96, gates PASS, Play 1 to 11 PASS (6 and
+8 on a replay): parties arrive, seat and leave through G to HallRelease within 2 studs; a player's order lands in about
+70 s. The move is closed; the next pass waits for the user (the director's list: 7d95317bc).
+
+Post-move open items (counts from MOONLIGHT's turn-3 Play unless marked):
+- Gather NoPath toward UMBRA from about plan (163 to 175, 8) on 150 and 151, 6 to 8 lines (`LifeLeave.gather` toward
+  the lobby wait spots; TestPlace2 showed 5 to 7).
+- NpcWalk Stuck at plan (63, 127) on 150, 5 lines.
+- The club dancers' NoPath on 150 (TestPlace2: "Taemin NoPath", plan 200.8, 86 to 199, 178).
+- HallPulse: "no hall light fixtures found under the Building", so the hall lights don't pulse; check streaming against
+  the fixture lookup on the moved Building.
+- Watch for "Carry job failed" in MOONLIGHT's Play (none in 417 s on the turned building in TestPlace2).
 - The street release at `Kit.Streets.HallRelease` is the interim until gust-lobby's fit-out and the street route's Rust
   rewrite (move plan section 8, Streets row).
 - `Lifts.luau` (1,425 lines), `Streets.server.luau` (999) and `NpcWalk.luau` (989) are near or over the split rule.
