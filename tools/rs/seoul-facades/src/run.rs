@@ -47,6 +47,7 @@ use seoul_towers::context::TowerContext;
 pub use error::{Result, RunError};
 
 use crate::CODE_HASH;
+use crate::game::fitout;
 use crate::game::fitout::pieces::PieceValues;
 use crate::game::ground::StoreyRule;
 use crate::game::ground::{hall_outline, places};
@@ -157,6 +158,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
     let (heights, heights_fp) = lifts::LiftHeights::read(&kit)?;
     let (coplanar, coplanar_fp) = Coplanar::read(&kit)?;
     let (pieces, pieces_fp) = PieceValues::read(&kit)?;
+    let package_values = fitout::read_values(&kit)?;
     let mut kit_fp = FingerprintBuilder::new(KIT_DOMAIN)
         .fingerprint(&show_fp)
         .fingerprint(&park_fp)
@@ -226,10 +228,19 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
         let tower_places = places
             .get(&key)
             .ok_or_else(|| RunError::Value(format!("no ground places for {}", key.key())))?;
-        let tower_kit = FingerprintBuilder::new(KIT_DOMAIN)
-            .fingerprint(&kit_fp)
-            .fingerprint(&band_fp)
-            .str(&format!("{tower_places:?} {storey:?} {:?}", site.seat_fit))
+        // The tower's fit-out packages' own values join its key only (`fitout::read_values`).
+        let tower_kit = package_values
+            .prints
+            .get(&key)
+            .into_iter()
+            .flatten()
+            .fold(
+                FingerprintBuilder::new(KIT_DOMAIN)
+                    .fingerprint(&kit_fp)
+                    .fingerprint(&band_fp)
+                    .str(&format!("{tower_places:?} {storey:?} {:?}", site.seat_fit)),
+                |b, print| b.fingerprint(print),
+            )
             .finish();
         let container = ElementId::container(key);
         let fingerprint = tower_fingerprint(
@@ -266,6 +277,7 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
                         heights: &heights,
                         coplanar,
                         pieces: &pieces,
+                        package_values: &package_values,
                         routes: inputs.checks,
                         glazing: GLAZING,
                         plate: plate.as_ref(),

@@ -13,6 +13,7 @@ pub const PACKAGE: Package = Package {
     tower: TowerKey::Needle,
     stops: &[Stop::SkyFloor],
     hall_via: &[],
+    values: None,
     build,
 };
 

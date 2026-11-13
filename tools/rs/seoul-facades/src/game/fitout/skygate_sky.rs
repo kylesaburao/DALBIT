@@ -21,7 +21,7 @@ pub mod site;
 
 use seoul_core::facts::tower_key::TowerKey;
 
-use super::{FitoutInputs, Package, Stop};
+use super::{FitoutInputs, Package, PackageValues, Stop};
 use crate::Result;
 use crate::game::GameOut;
 use crate::game::park::park_boxes;
@@ -48,12 +48,38 @@ pub const PACKAGE: Package = Package {
         Stop::LegTerrace6,
     ],
     hall_via: &[],
+    values: Some(read_values),
     build,
 };
 
-/// The package's rows, lights and signs by element. It makes none yet.
-fn build(_inputs: &FitoutInputs<'_>) -> Result<GameOut> {
-    Ok(GameOut::default())
+/// Why the package can't build: the run gave it no values of its own.
+const NO_VALUES: &str = "skygate_sky's own Kit values didn't reach its build";
+
+/// The package's own values: the tea kiosk's house values.
+fn read_values(kit: &kit::Kit) -> std::result::Result<(PackageValues, cache::Fingerprint), kit::KitError> {
+    KioskValues::read(kit).map(|(v, print)| (PackageValues::SkyGateSky(v), print))
+}
+
+/// The package's rows, lights and signs by element: the tea kiosk.
+fn build(inputs: &FitoutInputs<'_>) -> Result<GameOut> {
+    match inputs.values {
+        Some(PackageValues::SkyGateSky(v)) => kiosk_out(inputs, v),
+        None => Err(LowerError::Unmapped {
+            tag: kiosk_source(),
+            why: NO_VALUES,
+        }
+        .into()),
+    }
+}
+
+/// The kiosk's rows' first source tag.
+fn kiosk_source() -> PieceTag {
+    PieceTag {
+        builder: Builder::Gate,
+        helper: Helper::Inline,
+        site: KIOSK_SITE,
+        call: 0,
+    }
 }
 
 /// Why the kiosk can't be made: its footprint stands on no walk surface of the tower's park.
@@ -63,12 +89,7 @@ const NO_FLOOR: &str = "the tea kiosk's footprint stands on no walk surface of t
 /// the park `inputs.t` holds, placed by `inputs.place`, with the house values `v`.
 pub fn kiosk_out(inputs: &FitoutInputs<'_>, v: &KioskValues) -> Result<GameOut> {
     let fp = kiosk::footprint();
-    let source = PieceTag {
-        builder: Builder::Gate,
-        helper: Helper::Inline,
-        site: KIOSK_SITE,
-        call: 0,
-    };
+    let source = kiosk_source();
     let floor = site::level(&park_boxes(inputs.t), (fp[0] + fp[2]) / 2.0, (fp[1] + fp[3]) / 2.0).ok_or(
         LowerError::Unmapped {
             tag: source,

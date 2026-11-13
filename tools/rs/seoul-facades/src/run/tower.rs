@@ -26,7 +26,7 @@ use crate::checks::joint::{JointData, Route};
 use crate::game::ceiling::{SEAM_LAYER, ceiling};
 use crate::game::elements::{ElementMap, Floor, lift_path};
 use crate::game::fitout::pieces::PieceValues;
-use crate::game::fitout::{FitoutInputs, fitout};
+use crate::game::fitout::{AllValues, FitoutInputs, fitout};
 use crate::game::ground::check::walks;
 use crate::game::ground::places::Places;
 use crate::game::ground::{Ground, Inputs as GroundInputs, SKY_GARDEN, StoreyRule, StudyChange, layout_switched};
@@ -132,6 +132,8 @@ pub struct Stage2<'a> {
     pub coplanar: Coplanar,
     /// The fit-out's shared pieces' house values.
     pub pieces: &'a PieceValues,
+    /// The fit-out packages' own values (`fitout::read_values`).
+    pub package_values: &'a AllValues,
     /// Whether to flood the primary walks for the checks (`checks::joint`).
     pub routes: bool,
     /// The move's junction switch (`game::junction::GLAZING`).
@@ -386,13 +388,17 @@ pub fn stage2(built: &Built, inputs: &Stage2<'_>) -> Result<TowerGame> {
     };
     out.merge(detail);
     // The fit-out: each of the tower's packages' rows in its own stops' Fitout elements.
-    out.merge(fitout(&FitoutInputs {
-        t,
-        place,
-        stops: &ground.stops,
-        walks: &ground.walks,
-        pieces: inputs.pieces,
-    })?);
+    out.merge(fitout(
+        &FitoutInputs {
+            t,
+            place,
+            stops: &ground.stops,
+            walks: &ground.walks,
+            pieces: inputs.pieces,
+            values: None,
+        },
+        inputs.package_values,
+    )?);
     // The park's tablet place, on the tea table, its seats the fit-out's cushions.
     if let Some(rt) = inputs.park_runtime {
         park_hooks::add(&mut hooks, park_hooks::tablet_place(t, place, &mut out, &rt.tablet)?);
