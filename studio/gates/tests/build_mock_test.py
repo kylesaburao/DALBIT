@@ -69,7 +69,7 @@ def entries(repo=REPO):
     # the dance pit's spots, checked against the built pit floor (keyed ../npc/ClubSpots.luau, not a kit module); the
     # NPCs' seat grouping, its claims and what a player hold is (HostRules), which the communal counter's grill sections
     # are built from
-    for name in ("ClubSpots", "SeatGroups", "Claims", "HostRules"):
+    for name in ("ClubSpots", "SeatGroups", "SeatBench", "SeatOrder", "Claims", "HostRules"):
         paths.append(os.path.join(repo, "studio", "npc", name + ".luau"))
     # the tablets' facing check: the runtime's tablet model (keyed ../services/ReplicatedStorage/DalbitFood/...; FoodModels
     # and the modules it composes, FOOD_MODELS); and the context constructors, whose build the context check runs through

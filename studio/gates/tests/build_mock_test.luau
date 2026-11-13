@@ -653,6 +653,8 @@ npcs.Name = "DalbitNpcs"
 npcs.Parent = methods.GetService(game, "ServerScriptService")
 module("Claims", "../npc/Claims.luau", npcs)
 module("HostRules", "../npc/HostRules.luau", npcs)
+module("SeatOrder", "../npc/SeatOrder.luau", npcs)
+module("SeatBench", "../npc/SeatBench.luau", npcs)
 local seatGroups = module("SeatGroups", "../npc/SeatGroups.luau", npcs)
 
 -- ---------------------------------------------------------------- the build and its counts
