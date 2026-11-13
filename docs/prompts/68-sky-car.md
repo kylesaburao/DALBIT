@@ -174,12 +174,12 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     thrusters". The four lift thrusters are wheel-scale pods in the four wheel positions. They swivel and glow as in 55
     and 56, and the two rear cruise thrusters stay. A new Fable agent draws the enclosed car, per the user's request.
 
-62. **The SKY CAR HUD boards** (https://claude.ai/artifact/CDqqDBTuYN82nMxoGNdDdg, a3510d46e; the judge graded A-): not
+63. **The SKY CAR HUD boards** (https://claude.ai/artifact/CDqqDBTuYN82nMxoGNdDdg, a3510d46e; the judge graded A-): not
     accepted. The user: "For some reason, the reviewer missed this bad text UI design and overlap and spacing". The
     user's captures (not committed) show two faults. In the Landed pill, RIDE TO MOONLIGHT's text runs past its button
     outline, with no padding. In the countdown pill, "LEAVING IN" overlaps "0:04". The boards go to a fresh fix round,
     and the judge now grades from rendered boards with a DOM overlap check (ui-loop.md).
-63. **Prompt size on phones** (the HUD designer's finding: house prompts draw 9.8 px text and a 32 px target on phones):
+64. **Prompt size on phones** (the HUD designer's finding: house prompts draw 9.8 px text and a 32 px target on phones):
     "Fix all prompts". Every house prompt scales up on phones to the house's 12 px text and 44 px target minimum.
 - **The director's calls on the HUD designer's questions:** SKIP stays in Holding (11: "SKIP still works"). Two changes
   go to the player area's owner through dir-1: a seated sky car rider counts as outdoors for the day glass (Q3), and a
