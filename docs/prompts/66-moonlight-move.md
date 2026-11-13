@@ -263,9 +263,9 @@ dir1, which works under the main director dir-1 (the user: "The other director i
   0.002 at an edge, with short rays from 60 above (f32 hit rounding; the build is unchanged); the size budget is met by
   encoding first, with 4-stud cells only if encoding can't reach it.
   Round 2's calls (the director, 2026-11-13): 1.06 MB is "about 1 MB" (no 4-stud cells); wet glass counts Material
-  Glass or a finish on Kit's glazing list (TowerClearGlass, TowerGuardGlass); a slice over twice the budget passes when
-  its excess is one engine heap event the stats line shows (the spec's "budget plus one atomic step"; the walk's own
-  steps measured under 2.1 ms, the user's concern being a stall, which a single 26 to 40 ms Edit-time frame is not).
+  Glass or a finish on Kit's glazing list (TowerClearGlass, TowerGuardGlass). The slice time (round 2 measured 25.7 ms,
+  the overrun being engine heap events): the user, "please dont overengineer the slice time, it's fine"; it stands as
+  measured, with no further slice work or bar.
 22. **Swap first** (the user, 2026-11-12, later): "Please just focus on the moonlight swap, and make the facade and park
     corrections later". Then, clarifying: "b7 gust facade is accepted. pause the interior hall for now". So turn 3 keeps b7's accepted J
     facade (answers 18 and 20) with gust-sky's building on the move's frame, the G arrival, b6's step 4 and the Sky Garden
