@@ -26,9 +26,12 @@
 -- The job lives in _G.Build5oJobs (it persists between execute_luau calls) with its kind's next generation number;
 -- a running job of the same kind is cancelled first, so a retry after an MCP timeout leaves one build running for a
 -- build that reads stopped(); one that doesn't (context, district, seoul today) runs on to its end beside the new one.
+-- A superseded context or district build still holds a full, valid build; the writer swaps only the newest done job's
+-- folder.
 -- Each build function gets the job's Context as its second argument: stopped(), true once the job is cancelled or a
--- newer spawn of its kind supersedes it, and progress(text), which writes the job's progress line (Build5o.Progress on
--- the job's folder). A build that reads stopped() at its yields stops at the next one, its pcall catching the error;
+-- newer spawn of its kind supersedes it, and progress(text), which sets the job's progress line in its record in
+-- _G.Build5oJobs. Nothing is written on the job's folder, which for context, district and seoul becomes the live root
+-- at the swap. A build that reads stopped() at its yields stops at the next one, its pcall catching the error;
 -- one that doesn't runs to its end. Either way the job then reads cancelled, and everything it made stays in its own
 -- unparented folder, so a cancel leaves nothing half-swapped.
 -- Build5o.status(kind) reports the job: running (seconds, generation, "cancelling" once asked, then the progress line,
@@ -76,8 +79,6 @@ local JOB = table.freeze({
 	failed = "failed",
 	cancelled = "cancelled",
 })
--- the attribute on a job's folder holding its progress line (a build writes it through its Context)
-Build5o.Progress = "Build5oProgress"
 
 -- what a build function gets from its job (header)
 export type Context = {
@@ -92,6 +93,7 @@ type Job = {
 	t0: number,
 	generation: number,
 	cancel: boolean,
+	progress: string?, -- the progress line its build last set (Context.progress)
 	result: string?,
 	seconds: number?,
 }
@@ -248,7 +250,6 @@ function Build5o.spawn(kind: string, folder: Instance): string
 		cancel = false,
 	}
 	all[kind] = job
-	folder:SetAttribute(Build5o.Progress, nil)
 	local context: Context = table.freeze({
 		generation = job.generation,
 		stopped = function(): boolean
@@ -256,7 +257,7 @@ function Build5o.spawn(kind: string, folder: Instance): string
 			return job.cancel or newest == nil or newest.generation ~= job.generation
 		end,
 		progress = function(text: string)
-			folder:SetAttribute(Build5o.Progress, text)
+			job.progress = text
 		end,
 	})
 	task.spawn(function()
@@ -283,9 +284,9 @@ function Build5o.status(kind: string): string
 	end
 	local generation = job.generation or 0
 	if job.state == JOB.running then
-		local progress = job.folder:GetAttribute(Build5o.Progress)
+		local progress = job.progress
 		local text: string
-		if type(progress) == "string" then
+		if progress ~= nil then
 			text = progress
 		else
 			local parts = 0
