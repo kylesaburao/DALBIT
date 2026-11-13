@@ -23,8 +23,8 @@
 --   Stadium    the Seoul stadium's venue zone (SeoulShowPlan.Production.Spots.Zone, the box VenueAt reads: plan x = X,
 --              plan y = -Z, plan z = Y - Root.z), tried before the street it stands on
 --   Street     everything under Moonlight's deck (its bottom Z_DECK_BOT as a world height on the building frame) down to
---              the fall height (ContextPlan.FALL_Z): the ground district and SKY GATE's park's open air are the places
---              there a player can be (the lifts are teleport rides)
+--              the fall height (ContextPlan.FALL_Z) that no box before it holds: the ground district, and the open air
+--              beside SKY GATE's park
 --
 --   ProfileAreas.boxes(from: From) -> { Box }   from: frame (the building frame, Kit.Building), world (Kit.world),
 --                                         club and umbra ({ min, max }: Kit.clubPlate() and Kit.umbraPlate()), Plan,
