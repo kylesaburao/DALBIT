@@ -125,7 +125,27 @@ attempt, superseded. mb2-line, mb2-perfect, mb2-shop, mb2-retention, mb2-debtfix
   - HallPulse, the hall lights client driven by the mix (e5a3eaa53): HallPulseRules, HallPulseFixtures, MixConfig.Lights.
 - Not verified in Studio or Play: the DJ stack, HallPulse (the user play-tests, item 137).
 
-**State (builder g2, 2026-11-12 day session). Start here.** g2 owns this area plus the MOON panel, DalbitWork,
+**Post-move pass (builder g2, fresh, 2026-11-13; brief 66 answer 25). Start here, then the State below.** Test place
+TestPlace (34874, checkout 437c09ff6; its place does not carry the turned Building, so diagnostics run in MOONLIGHT on the
+director's grant). Worktrees in the session scratchpad: wt-postmove, wt-hallwarn, wt-trench.
+- Item 1, HallPulse "no hall light fixtures": the 30 s join timer fired at G (LobbySpawn about 2,030 studs below the hall,
+  StreamRadius 1024). Verified live in MOONLIGHT: at DJ_FRONT 6 HallCan, 2 HallBoothWash and 16 HallKerbStrip streamed in
+  and pulsed with the music. Fix landed 12db37073 (the warning only after StreamWarnSeconds inside the hall gate).
+- Item 2, Communal.Grills no smoke or sizzle (predates the move): the user, answer 26, "Add a sizzle". Branch
+  origin/g2-postmove-trench (studio/build: each trench section its own Model with SizzleAt, Build.sizzle gives the fader;
+  no smoke, F19). It lands only at a MOONLIGHT turn the director releases; gust-sky owns the Building's snapshot.
+- Item 3, WorkPropsParts "no MENU model for Banchan/MeatSet": NPC tickets carry kitchen classes; landed 5fab49e08
+  (WorkProps.partsOf resolves a class to its first menu item; JobRules.dish unchanged by contract).
+- Item 4, grill pieces gone at about 50 s: closed as "not reproduced at a player-only table (130 s); NPC and staff takes
+  near 45 s are by design" (6b design decisions 6 and 17; the director's call, pending dir1's note on how it was seen).
+- Item 194.2 (audio over full scale): measured in MOONLIGHT. One listener and one AudioDeviceOutput, every emitter on one
+  Wire path. Ear peaks: ECLIPSE dance floor +13.3 dBFS (player -3.9; 9 in-step emitters summing coherently), HANMADANG
+  floor -8.1 (LevelLimit at -1 as designed), hall DJ_FRONT -4.2, north dining raft -41. Hall DJ decks not measured (idle);
+  by code PHONES adds +2.6 to +8.6 dBFS. Waiting on the user's word on the gain plan (the director has options a, b, c;
+  g2 recommends lowering ECLIPSE only, by about 14 dB, and bringing PHONES to the hall path's level).
+- Older queue (MOON round 3, g2-djplay, L2) waits until this pass ends.
+
+**State (builder g2, 2026-11-12 day session).** g2 owns this area plus the MOON panel, DalbitWork,
 DalbitProfile, the tool-job files and the house UI components (Hud*, components.md). It reports to the director (session
 k-bbq-roblox; the gameplay session is folded into it), never to the user. Test place: TestPlace (placeId 135283198056591,
 Rojo port 34874; the director moves its checkout). g4 owns the venue DJ (MixVenues, MixVenueNames, MixVenue*,
