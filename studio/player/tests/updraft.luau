@@ -858,8 +858,9 @@ test(
 )
 
 -- Catches the steps or the slab past them read as a fall onto the court: a body standing there has its feet under
--- Plan.Z_LOWER (UpdraftFall's level), so it is neither caught nor seen out (studio/player/tests/updraft_court.luau has
--- the court's falls).
+-- Plan.Z_LOWER (UpdraftFall's level), so it is neither caught nor seen out; and the steps' boxes lost: in a fall from
+-- the main floor a body over a tier is still spared, one over the slab past them caught as without the walls
+-- (studio/player/tests/updraft_court.luau has the court's falls).
 test("on every tier of the steps and the slab past them, standing or seated: never caught, never seen out", function()
 	for _, face in { "north", "west" } do
 		for i = 0, ST.Tiers do
@@ -871,6 +872,12 @@ test("on every tier of the steps and the slab past them, standing or seated: nev
 				truthy(zoneIn(ENDS, x, y, z, standing) == nil, what .. ": carried back off the steps")
 				truthy(not pastIn(ENDS, x, y, z, standing), what .. ": seen out")
 				truthy(zoneIn(ENDS_TODAY, x, y, z) ~= nil, what .. ": without the walls the net takes it")
+				-- in a fall from the main floor the steps' boxes alone keep a body on a tier; past them, as today
+				if i == 0 then
+					sameZone(zoneIn(ENDS, x, y, z, FROM_MAIN), zoneIn(ENDS_TODAY, x, y, z), what .. " in a fall")
+				else
+					truthy(zoneIn(ENDS, x, y, z, FROM_MAIN) == nil, what .. ": in a fall, carried back off the steps")
+				end
 			end
 		end
 	end
