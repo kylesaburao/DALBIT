@@ -7,7 +7,8 @@
 -- turned, raised one. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitMix/tests/mix_presence.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails. The coordinates are the tests'
--- own: points and rects are plain tables shaped as Vector3 (X, Y, Z) and Rect (Min and Max, X and Y).
+-- own: points are plain tables shaped as Vector3 (X, Y, Z), and a room is a centre CFrame stand-in (Position and the
+-- PointToObjectSpace RoomAt calls, unturned) with a size, as the Build stamps Room<i> and RoomSize<i>.
 local BuildingFrame = require("../../../../build/BuildingFrame")
 local BuildNames = require("../../../../build/BuildNames")
 local PlaceNames = require("../../../../build/PlaceNames")
@@ -48,8 +49,16 @@ end
 local function vec(x, y, z)
 	return { X = x, Y = y, Z = z }
 end
-local function rect(x0, z0, x1, z1)
-	return { Min = { X = x0, Y = z0 }, Max = { X = x1, Y = z1 } }
+-- the room over world X x0..x1 and Z z0..z1: its centre CFrame (unturned) and its size, height not tested
+local function room(x0, z0, x1, z1)
+	local c = vec((x0 + x1) / 2, 0, (z0 + z1) / 2)
+	local cframe = {
+		Position = c,
+		PointToObjectSpace = function(_self, p)
+			return vec(p.X - c.X, p.Y - c.Y, p.Z - c.Z)
+		end,
+	}
+	return { cframe = cframe, size = vec(x1 - x0, 0, z1 - z0) }
 end
 
 -- a stub instance: its name, class, attributes and children, with the methods the probe calls
@@ -89,8 +98,8 @@ end
 local LOW, HIGH = 16, 20
 local BOX = { min = { x = 0, y = 0, z = -10 }, max = { x = 100, y = 100, z = 60 }, toPlate = toPlateIn(IDENTITY) }
 local MAIN_Y, LOWER_Y = 25, 5
-local DINING_ROOM = rect(60, -100, 100, -60)
-local CLUB_ROOM = rect(0, -30, 30, 0)
+local DINING_ROOM = room(60, -100, 100, -60)
+local CLUB_ROOM = room(0, -30, 30, 0)
 
 -- the Workspace's path to MusicRooms, as Mix.server hands it in
 local PATH = { PlaceNames.Root, PlaceNames.Building, BuildNames.Sound.Folder, BuildNames.Templates.MusicRooms }
@@ -98,7 +107,8 @@ local PATH = { PlaceNames.Root, PlaceNames.Building, BuildNames.Sound.Folder, Bu
 local function zoneRef(name, floor, rest, rooms)
 	local attrs = { [N.Floor] = floor, [N.Rest] = rest }
 	for i, r in rooms do
-		attrs[N.RoomPrefix .. i] = r
+		attrs[N.RoomPrefix .. i] = r.cframe
+		attrs[N.RoomSizePrefix .. i] = r.size
 	end
 	return inst(N.ZonePrefix .. name, "ObjectValue", attrs, {})
 end
@@ -127,7 +137,7 @@ local function presence(world)
 	local said = {}
 	local inZone = MixLineProbe.presence(world, function(reason, message)
 		table.insert(said, reason .. ": " .. message)
-	end, { inside = RoomAt.inside, box = BOX, path = PATH, names = N })
+	end, { inside = RoomAt.inside, rooms = RoomAt.rooms, box = BOX, path = PATH, names = N })
 	return inZone, said
 end
 

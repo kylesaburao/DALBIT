@@ -309,6 +309,7 @@ for _, entry in entries do
 end
 local venueAt = MixVenueProbe.new(builtEntries, workspace, say, {
 	inside = RoomAt.inside,
+	rooms = RoomAt.rooms,
 	box = MixPresence.building(function(p: Vector3): (number, number, number)
 		return BuildingFrame.toPlate(Kit.Building, p)
 	end, Plan),
