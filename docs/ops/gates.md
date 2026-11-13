@@ -473,6 +473,12 @@ NPCs that walk it (the user, brief 66 answer 24).
   the layout's widths are checked by `plans/render_plan.py`'s frame-invariant
   checks. No target's NPC radius is larger than its half width, so the bar
   holds on an unturned building too.
+- **The final leg:** a target no path reaches at its radius is judged as an
+  NPC's walk is: it counts as reached when `NpcPlan.finalLeg` (with
+  `NpcCast.legQueries`, required read-only from DalbitNpcs) finds a stand
+  point within half a voxel's diagonal of a goal that a path at the target's
+  radius reaches, with a clear straight leg in. Those rows are their own
+  class (`leg`), counted and listed apart from `ok` and `FAIL`.
 - **Baseline on the turned building:** to be recorded from the step 3 replay.
 - `ComputeAsync` can report `Success` for a goal it cannot reach, ending at
   the barrier in front of it (outside the façade glass, past a portal end).
