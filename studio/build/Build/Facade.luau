@@ -167,8 +167,8 @@ function Facade.mainLines(): { BayLine }
 	}
 end
 
--- The lower floor's facade lines, as Facade.mainLines (no fins: the main floor's fins run over both
--- floors, except under the open portal). Systems.Envelope adds each line's tints.
+-- The lower floor's facade lines, as Facade.mainLines, each with noFins (the lower bays are glass and
+-- mullions only). Systems.Envelope adds each line's tints.
 function Facade.lowerLines(): { BayLine }
 	local G, w = Plan.GLASS_IN, Plan.PLATE - Plan.GLASS_IN
 	local x0, x1 = Plan.INT_X, Plan.PORTAL_X1
@@ -199,7 +199,8 @@ end
 -- only): full-height glass with sill, head and mullions from z0 to z1, and a kinetic fin outside
 -- each mullion running finZ0..finZ1. Mullions and fins stand every FIN_STEP from line.origin.
 -- Options:
---   noFins      glass and mullions only (the fins come from the other floor's bays)
+--   noFins      glass and mullions only, no fins (MOONLIGHT's Building passes it on every line; the
+--               vertical slice builds fins)
 --   cornerA0/1  a0 / a1 is a corner whose post belongs to the meeting line: leave the mullion
 --               out, stop the glass on the post's face and the sill and head on the meeting
 --               line's (keep the fin, which lands on the post)
