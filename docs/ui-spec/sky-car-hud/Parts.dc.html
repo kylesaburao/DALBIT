@@ -107,7 +107,7 @@ class Component extends DCLogic {
       const acts = ['RIDE NOW', 'SKIP', 'RIDE TO ' + other(spec.to)];
       return {
         isRide: true, isPick: false, title: spec.to, label: spec.label, clock: spec.clock || '',
-        style: panelStyle(day, o.minH ? `min-height:${o.minH}px;` : ''),
+        style: panelStyle(day, (o.minH ? `min-height:${o.minH}px;` : '') + (o.cap ? `max-width:${K.PaneW}px;` : '')),
         // a name too wide for TITLE steps down a tier at a time (HudTypeRules.fit); its 24 line box stays
         titleStyle: `font-size:${o.titleSize || 18}px;line-height:24px;white-space:nowrap;color:${LED};`,
         labelStyle: `grid-area:1/1;white-space:nowrap;font-size:12px;line-height:16px;color:${RESULT[spec.label] ? LED : S55};`,
@@ -196,8 +196,8 @@ class Component extends DCLogic {
     ];
 
     const worst = [
-      tile('WORST CASE: A 20-LETTER DESTINATION', ridePanel({ to: 'WWWWWWWWWWWWWWWWWWWW', label: 'ARRIVING IN', clock: '0:18', act: 'SKIP' }, 'E', true, { titleSize: 12, ghosts: ['RIDE NOW', 'SKIP', 'RIDE'] }),
-        'By rule R7 and HudTypeRules.fit: the panel may widen to PaneWidth 320. The name doesn\'t fit at TITLE 18 or VALUE 14, so it steps down to HEADING 12 and fits whole, and the panel widens to it. Today\'s names, SKY GARDEN and MOONLIGHT, fit 232 with room to spare.'),
+      tile('WORST CASE: A 20-LETTER DESTINATION', ridePanel({ to: 'WWWWWWWWWWWWWWWWW...', label: 'ARRIVING IN', clock: '0:18', act: 'SKIP' }, 'E', true, { titleSize: 12, cap: true, ghosts: ['RIDE NOW', 'SKIP', 'RIDE'] }),
+        'By rule R7 and HudTypeRules.fit: the panel widens to PaneWidth 320 at most. Twenty Ws don\'t fit at TITLE 18 or VALUE 14, nor at HEADING 12 in 320, so the name, one word, is cut to whole characters before ... at HEADING 12. Today\'s names, SKY GARDEN and MOONLIGHT, fit 232 at TITLE with room to spare.'),
       tile('WORST CASE: A 20-LETTER HOME BAY', ridePanel({ to: 'SKY GARDEN', label: 'LANDED', act: 'RIDE' }, 'E', true, { ghosts: ['RIDE NOW', 'SKIP', 'RIDE'] }),
         'RIDE TO and a 20-letter name don\'t fit at ACTION 12, the lowest tier, even at PaneWidth 320, and a cut that left RIDE TO ... would hide where the button goes. So the action falls back to the house word RIDE (the action word the pick flow uses); the prompt outside the car still names the bay.'),
       tile('NIGHT GLASS', ridePanel({ to: 'SKY GARDEN', label: 'ARRIVING IN', clock: '0:18', act: 'SKIP' }, 'E', false), 'Glass 85 % by night; 95 % by day (rule R11).'),
