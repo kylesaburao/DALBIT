@@ -45,9 +45,10 @@ root), the commits being deployed, the release from the director, and the gates 
 - **Keep, resolve, resume** (the user, 2026-11-11: "Don't abort and revert if issue, keep and resolve then resume"): an issue during a MOONLIGHT turn pauses it; it never undoes what is already applied. Keep every applied section and its backups, leave a built but unapplied kit where it is, report the issue with the place's state, and wait. The builder (through the director when it needs a decision) resolves it, and the turn resumes from where it paused. No `SeoulGraft.revert`, no backup swapped back, unless the user asks for it.
 - Swap, for a root-level swap: move the old root to ServerStorage as `<Root>_<turn name>` (the backup), then rename the kit to the live
   name, so two copies never overlap in Workspace.
-- Sky mask, last: after every other swap of the turn, build and swap the `skymask` kind from a fresh Build5o tree
-  (`docs/ops/build.md` "Rebuild the sky mask last"). Report its stats line and rows. Stop on a warning or on
-  `capped cells` above 0.
+- Sky mask, last: after every other swap of the turn, from a fresh Build5o tree, run the instant stale check, then
+  spawn the `skymask` kind, poll its status, and swap (`docs/ops/build.md` "Rebuild the sky mask last"); cancel it
+  only to stop. Report its stats line and rows. Stop on a warning, on `capped cells` above 0 or on `maxSliceMs` above
+  twice the budget.
 - Gates, by route. A root-level swap of the Building or the context: the snapshot rows against `studio/snapshots/`
   (`building.sums`, `context.sums`), the locks and joints gates, anchoring, nothing stray in Workspace, and the console
   clean. A chunk-route section (Seoul, the district, the Sky Garden): the locks gate on the section,
