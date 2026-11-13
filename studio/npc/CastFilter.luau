@@ -23,7 +23,8 @@
 -- A character or folder newer than the snapshot is not in it; NpcCast.castFixed casts again past any body its ray
 -- meets, so it still sees the fixed geometry alone. Roots are kept as parts: a caller reads their live Position.
 -- Shared state (owner: this module): the players' snapshot, and each cfg's lists and params (weak-keyed by cfg).
--- Outside Roblox (the offline tests) only ageOf, fresh and join run: the services are got when a query runs.
+-- Outside Roblox (the offline tests) ageOf, fresh and join run as they are, and rayParams only over stand-ins for the
+-- Roblox API (studio/npc/tests/castturn.luau's): the services are got when a query runs.
 local NpcBody = require("./NpcBody")
 
 local CastFilter = {}
