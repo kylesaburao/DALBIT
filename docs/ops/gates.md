@@ -4,8 +4,11 @@ Open when you run a gate (at the phase start and end, after a swap, in a
 review) or read a gate result. The gate scripts are in `studio/gates/`:
 `pathfinding.luau` (Play mode, every exported target; hold the swing doors
 open with `HoldOpen` first), `clearances.luau` (built clearances, Edit mode),
-`locks.luau` (the structural lock, Edit mode) and `joints.luau` (joints and
-coplanar faces, Edit mode). Offline tests are in `studio/gates/tests/`, each
+`locks.luau` (the structural lock, Edit mode), `joints.luau` (joints and
+coplanar faces, Edit mode) and `skymask.luau` (the sky mask is current: the
+roots' swap stamps against the live Header, then the deep check's tile sums
+against the live mask's, Edit mode, run after the turn's skymask swap, in two
+calls as its header says). Offline tests are in `studio/gates/tests/`, each
 described in its header; `python3 studio/gates/tests/build_mock_test.py`
 (from the repo root) is the offline smoke build of `Build.building` and
 `Build.slice` on a mock of the Roblox API, and
