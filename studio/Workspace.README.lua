@@ -34,8 +34,9 @@ Setting      Seoul, year 2100. The restaurant fills a two-floor structural
              (docs/detail-notes/64/rust-facades.md item 8, "Full 92"). Other
              megatalls stand at eye level.
 Tone         Quiet future. Technology is invisible; the future shows through
-             structural scale, impossible spans, bronze facade fins,
-             the 2100 skyline and distant air traffic. No neon, no holograms,
+             structural scale, impossible spans, walls clad in GUST's own
+             stone, steel and oak, the 2100 skyline and distant air
+             traffic. No neon, no holograms,
              no sci-fi surfaces. One exception (phase 5g, the user): the
              Sky Garden's lit ceiling art, a mosaic in many colours, matte
              by day and Neon at night only (section 27), for that ceiling
@@ -65,6 +66,15 @@ References   Contemporary Seoul hospitality interiors (concrete, pale oak,
              stainless, terrazzo, hidden light), Pan Pacific Orchard's sky
              garden for the portal, and transfer-slab towers with massive
              round columns for the structure.
+Walls        MOONLIGHT's outside is a room of GUST's junction storey (brief
+             66; docs/detail-notes/66/gust-room-design.md): the inner wall
+             of GUST's hall, made of what GUST's court-side glass wall is
+             made of at its levels: a stone base that steps down into the
+             park as sitting steps on the west and north-west, a steel band
+             at the main floor, an oak upper band with a warm line under
+             the ceiling. The view glass stays clear, with nothing in front
+             of it but steel caps on its mullions; the corridor's two ends
+             open onto gust-hall's bridges (sections 3, 5, 18).
 
 
 2. COORDINATES AND SCALE
@@ -118,17 +128,21 @@ Core              48 x 48 at x 44-92, y 116-164, walls 2 thick in board-formed
                   (north-west, opens west to the kitchen on the main floor
                   and north on the lower floor). No other columns in the
                   plate.
-Mega-decks        12 deep, above and below the junction. Their edges are
-                  exposed board-formed concrete bands with one recessed brass
-                  line. Tower floors continue above and below.
+Mega-decks        12 deep, above and below the junction. Their bodies and
+                  the main slab's edge stand Kit.Room.CladIn in from the
+                  plate edge, behind the walls' cladding (section 18,
+                  Room), with no edge bands. Tower floors continue above
+                  and below.
 Heights (z)       -12 deck bottom | 0 lower floor | 16 lower ceiling |
                   20 main floor | 44 oak rafts | 68 soffit | 80 deck top.
 Main floor        One 48-stud volume under the soffit. Dining zones are
                   defined by floating oak-slat rafts at +44 (24 above the
                   main floor).
 Lower floor       16 clear. HWA has solid perimeter walls inside the facade:
-                  no views. ECLIPSE (north and east facades) and UMBRA (east
-                  and south) have no wall behind the facade: their glass is
+                  no views; the facade's panes in front of them are TowerOak
+                  panels (Kit.Room.Finish.Oak). ECLIPSE (north and east
+                  facades) and UMBRA (east and south) have no wall behind
+                  the facade: their glass is
                   black-tinted EclipseGlass (section 7), so the city shows
                   dimly through it.
 
@@ -545,11 +559,25 @@ Wind portal       Open-air passage x 144-200, open at the north and south
                   both ends five oak loungers with cream cushions, an
                   upholstered back and a rolled towel, two square umbrellas
                   in the gaps between them, and a long dark-stone bench,
-                  facing out to the open ends; an oak lean rail on the
-                  inside of each end's balustrade and two telescopes
-                  against it (TELESCOPES). The open ends get a glass
-                  balustrade, nothing over it: the updraft carries a
-                  player who jumps it back inside (section 32).
+                  facing out to the open ends. At each end a glass
+                  balustrade, nothing over it, runs from the interior
+                  glass to a steel gate post, with an oak lean rail on its
+                  inside that ends on the post's face
+                  (Kit.Room.LeanRailEnd) and one telescope against it (the
+                  TELESCOPES outside Kit.Room.Gate). East of that post the
+                  corridor's end is open Kit.Room.GateClear clear (the
+                  primary-route width) to a second post on the end
+                  mullion: Kit.Room.Gate, the main floor's way out onto
+                  gust-hall's bridge. Under the opening a deck piece
+                  (Kit.Room.Deck: oak boards on a steel frame, in the
+                  bridge's own sections) runs Kit.Room.Deck.Out out from
+                  the plate edge, between two guards in the bridge
+                  guard's section (Kit.Room.Guard: a clear pane under a
+                  steel rail), and the bridge's deck and guards butt
+                  them. Titanium cap plates on the posts, titanium clamps
+                  where the panes meet them and a steel threshold on the
+                  boards (Kit.Room.Detail). The updraft catches a player
+                  who falls past the ends under the deck (section 32).
                   The terrace drinks cart (phase 6b2, decisions 25, 29,
                   59; Plan CART_*, x 178.4-191, y 36-46): just north of
                   the south bench, an aisle off it, its back to the
@@ -588,7 +616,8 @@ East wing         Glass dining pavilion x 200-240, entered from the portal
                   window bar, two walnut ledges broken round C1-C3 with 34
                   stools facing the city; the service station at the north
                   end.
-Facade            Full-height glass between static vertical fins. Inside
+Facade            Full-height glass between mullions, each capped outside
+                  in steel (section 18, Room), with no fins. Inside
                   each bay (I10) a black-stone sill at the glass's foot,
                   stopping where a piece stands against the glass, and
                   under the soffit a dark bronze shade pocket with a rolled
@@ -4735,20 +4764,24 @@ the lower floor (phase 4), lit and with sound (phase 5b), with ECLIPSE in full
 detail (phase 5c1), HWA lower and UMBRA in full detail (phase 5c2), every
 joint built by the joint rule (phase 5j) and the main floor, portal and east
 wing in detail with the restrooms, lobbies and stair (phase 5c3), and its
-sound for phase 5d (section 14). The place's live Building is built from
-main 116e9ef (phases 5c3, 5d, 5o's lift leaves, the ECLIPSE cue reader, the
-lift halls' lighting and the lobby lift hardware removed): 50,559 parts, 415
-lights (252 shadowed), 5,881 structural parts (all locked), 0 unanchored, 650 seats; the 24 lift
-landing leaves are unlocked and not structural (section 22); the slice 536
-parts, vertical-slice.sums 545 / 227674723. The part cap is in docs/ops/rules.md
+sound for phase 5d (section 14), and its walls as a room of GUST (brief 66,
+the Room system below). The place's live Building is built from main
+596512cb2 (brief 66's walls turn, 2026-11-13): building.sums 58,558 rows
+(checksum 461340516), 57,473 parts, 459 lights, 7,904 structural parts (all
+locked), 0 unanchored, 870 seats; the 24 lift landing leaves are unlocked
+and not structural (section 22); Workspace holds 400,508 parts.
+ServerStorage.Building_PreGustRoom holds the Building as it stood before
+the walls turn, until brief 66's phase gate. The slice 536 parts,
+vertical-slice.sums 545 / 227674723 (Build.slice builds no Room). The part cap is in docs/ops/rules.md
 "The part cap" (the whole place: Moonlight, the context, the Sky Garden and the
 ground district, with streaming). Its root also holds Ambient, the client motion
 script (section 13). One folder per system; the fit-out sits in zone folders
 inside them, props in each zone's Props folder:
   Structure  Mega-decks below (-12..0, dropped under the dance pit and the
              sunken lounge) and
-             above (68..80) with board-formed edge bands and the recessed
-             brass line on all four faces; main slab (16.2..19.8) with the
+             above (68..80), their bodies and the main slab's edge
+             Kit.Room.CladIn in from the plate edge behind Room's cladding,
+             with no edge bands; main slab (16.2..19.8) with the
              stair void, a shallow recess under each water channel
              (Slab_ChannelRecess, top 18.7) and bare-slab ledges outside the
              facade glass; eight mega-columns and the cruciform B2, 0..68,
@@ -4771,19 +4804,50 @@ inside them, props in each zone's Props folder:
              the one owner of the shoe and glass specs, as for the pit and
              VIP rails).
   Envelope   Main-floor facade bays on all six facade runs (glass 20..68,
-             fins 0..68 every 6, turned 25 deg toward the west on the south
-             face and parallel on the others; at each plate corner a square
-             MULLION_D post owned by the west or east line, the meeting
-             line's glass, sill and head stopping on it; each fin seated
-             within its mullion's or corner post's outer face, its root
-             narrowed onto it by two wedges, Kit.run);
-             the lower floor's glass and
-             mullions (0..16) all round, with fins 0..16 under the open
-             portal: house Glass in front of HWA's solid walls, EclipseGlass
+             no fins; at each plate corner a square MULLION_D post owned by
+             the west or east line, the meeting line's glass, sill and head
+             stopping on it); the lower floor's glass and mullions (0..16)
+             all round, no fins: TowerOak panels (Kit.Room.Finish.Oak) in
+             front of HWA's solid walls, EclipseGlass
              (TintedGlass) on the five panes along ECLIPSE and UMBRA
              (LowerNorthPortal, LowerNorthWing, LowerEast, LowerSouthPortal,
              LowerSouthWing; Plan.TINTED_GLASS), the south glass split at
              x 144.
+  Room       MOONLIGHT's walls as a room of GUST (brief 66; Build/Room and
+             Build/RoomSteps; docs/detail-notes/66/gust-room-design.md
+             sections 3 to 6 and 13 to 15), built after Envelope, its
+             Steps zone last. Kit.Room.Built is the one switch: off, the
+             Building has no Room folder, and the fins, the deck edge
+             bands, the closed corridor ends and the uncut lean rails and
+             telescopes come back. Every value is Kit.Room's, every finish
+             a Kit.Room.Finish role naming a Kit.SeoulTowers.Finish entry
+             (Stone TowerConcrete, Joint, Steel TowerSteel, Oak TowerOak,
+             Glow, Fixing TowerAccentMetalGust: GUST's titanium). The
+             keep-outs (Kit.Room.KeepOut) are reserved first: every piece
+             stands inside the plate but the steps and the corridor ends'
+             deck pieces; the near-view strips and plates that stand
+             Kit.Room.Proud past a keep-out face are exact declared
+             entries (Room.Declared, RoomSteps' PAST). building.sums rows:
+             Room 1,408, Room/Steps 1,645.
+             Room: the stone base on the S and E faces and the N face east
+             of the steps (a kerb, two courses jointed on the mullion
+             lines, quoins at the SE and NE corners), a stone cap round all
+             four under the lower floor; the steel band at the main floor
+             with two titanium fixing plates on each mullion line; steel
+             caps on every mullion and corner post, their full height; the
+             upper band (a steel lintel over the glass head, the oak frieze
+             and battens, a steel lip, the warm line in TowerGlow under the
+             roof deck); the joints on the kerb and the cap
+             (Kit.Room.Detail).
+             Room/Steps (Kit.Room.Steps): five sitting steps, Tiers, Rise
+             and Tread, on the W face and the N face to its east cheek
+             (Kit.Room.KeepOut.StepsW, StepsN), facing the park; a stepped
+             stone cheek at each open end, one corner block a tier at NW,
+             the stone backing behind them; walking aisles at the house
+             riser, steel nosing lines on every tread, joints on the risers,
+             treads and cheeks; and 192 oak seat pads (Seats, the house's
+             Sit prompt, players only: no NPC seat group) with steel cleats
+             and board lines.
   Main       8 x 8 stone floor (the slice bay's field unchanged plus the rest
              of the interior, its tiles trimmed to the channels), the south
              oak raft (every raft with brass slat caps and turnbuckled
@@ -4814,9 +4878,11 @@ inside them, props in each zone's Props folder:
              sliding openings (panels parked); paving (the slice strip's
              field plus the north field); LawnBed, the full lawn with kerbs;
              the slice cabana and terrace grill (with the seating response
-             and its ember light); the balustrade at both open ends (no
-             wall over it: the updraft, section 32); the oak-slat soffit
-             for the full length. Zones (offline): Terrace 2,546 + Props
+             and its ember light); at both open ends the balustrade to the
+             west gate post and the Kit.Room.Gate opening with its two
+             posts, guards and deck piece (section 5; Facade.portalEnd's
+             gate; no wall over it: the updraft, section 32); the oak-slat
+             soffit for the full length. Zones (offline): Terrace 2,546 + Props
              430 (five more terrace grills, six heaters, six light
              strings, the drinks cart's 156 parts (its body and canopy
              frame structural; its fridges, fittings, stools and lights
@@ -4825,7 +4891,8 @@ inside them, props in each zone's Props folder:
              Lawn 340
              (two more cabanas with their dressing, the game table),
              Garden 600 (11 planters with trees, pines and the herb box, 10
-             loungers, 4 umbrellas, 2 benches, 2 lean rails, 4 telescopes).
+             loungers, 4 umbrellas, 2 benches, 2 lean rails ending on the
+             west gate posts, 2 telescopes, none inside Kit.Room.Gate).
   EastWing   8 x 8 stone floor (its envelope is the x 200 glass line and the
              facade). Zone (offline): Dining 6,426 + Props 741 (the wing
              raft round C1-C3, the banquette and its eight 6-tops, eight
@@ -7109,8 +7176,11 @@ Edges         UpdraftRules.edges, from Plan, Kit.Detail, SkyGardenPlan and
               side a step DECK.rise up (UpdraftRules.floorAt). Each edge
               carries its pieces (UpdraftRules.pieces): the furniture in its
               sweep, the portal's telescopes and the deck's telescopes and
-              plates (the loungers stand clear of it). Not fall edges: the
-              lower floor under the portal (glazed: Facade.lowerLines'
+              plates (the loungers stand clear of it); while Kit.Room.Built
+              is on they take the walls' cut, with no telescope inside
+              Kit.Room.Gate (UpdraftRules.inGate) and each lean rail ending
+              at Kit.Room.LeanRailEnd (UpdraftRules.leanRails). Not fall
+              edges: the lower floor under the portal (glazed: Facade.lowerLines'
               LowerSouthPortal and LowerNorthPortal), the stair void (it lands
               on the lower floor), the lift shafts (section 22, Void net), the
               district's deck and sunken market (guarded; a fall lands on the
