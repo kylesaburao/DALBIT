@@ -46,20 +46,24 @@ runtime warns once naming the bay, and that bay stays off.
   accepted, a stand-in made of named parts does the job, so the tests and the runtime work against the names alone.
 - **The car's names** (in `SkyCarNames.Part`, frozen): `Root` (the PrimaryPart, invisible, at the floor centre facing
   the nose), `Seat1` to `Seat6` (Seats tagged `SeatTag`; 1 to 3 on the left bench and 4 to 6 on the right, answer 21),
-  `Belt1` to `Belt6`, `SillGate`, `Leg1` to `Leg4`, `Fan1` to `Fan4` (each with its `Blades` and `Vane` children),
-  `RideAt` (the Attachment carrying the RIDE prompt, at the sill), `HumAt` (the hum's emitter). The pad's lights
-  belong to the bay, not the car (below).
-- **Animated parts are generic.** Every belt, the gate, every leg and every vane carries two CFrame attributes
-  relative to `Root`: `PoseOff` and `PoseOn`. The client sets each one to `PoseOff:Lerp(PoseOn, p)`, where `p` comes
-  from `SkyCarPose` for the car's state and time:
+  `Belt1` to `Belt6`, `SillGate`, `Leg1` to `Leg4`, `Nozzle1` to `Nozzle4` (the swivelling vectoring nozzles flush in
+  the underside, items 55-56), `Thruster1` and `Thruster2` (the rear cruise thrusters), each nozzle and thruster with
+  its `Glow` child (the blue-white exhaust glow, which may hold a Light), `RideAt` (the Attachment carrying the RIDE
+  prompt, at the sill) and `ThrustAt` (the thruster sound's emitter). The pad's lights belong to the bay, not the car
+  (below).
+- **Animated parts are generic.** Every belt, the gate and every leg carries two CFrame attributes relative to
+  `Root`: `PoseOff` and `PoseOn`. The client sets each one to `PoseOff:Lerp(PoseOn, p)`, where `p` comes from
+  `SkyCarPose` for the car's state and time:
   - a belt is On while its seat holds a rider, with a buckle time `Kit.SkyCar.BeltTime`;
   - the gate is On from lift-off to touchdown (answer 30);
-  - the legs are On while the car is within `Kit.SkyCar.LegsBelow` of its pad (answer 29);
-  - a vane's tilt follows the path's turn and deceleration (answer 26), signed, up to `Kit.SkyCar.VaneMax`.
+  - the legs are On while the car is within `Kit.SkyCar.LegsBelow` of its pad (answer 29).
 
-  Each `Blades` part spins about its `SpinAxis` attribute at a rate from `SkyCarPose.fanRate`: idle while docked,
-  swelling at lift-off and touchdown, and cruising in between. Only clients animate, since it is cosmetic; the
-  server's car carries only `Root`'s path.
+  Each nozzle swivels about its `SwivelAxis` attribute by `SkyCarPose.swivel`, signed and up to
+  `Kit.SkyCar.SwivelMax`. The swivel follows the path's turn and its acceleration or braking, and is straight down
+  in the vertical legs. Each `Glow` takes a level from 0 to 1 from `SkyCarPose.glow` for the nozzles (`GlowIdle`
+  while docked, `GlowSwell` at lift-off and touchdown, `GlowCruise` between) and `SkyCarPose.thrust` for the rear
+  thrusters (`ThrustIdle`, `ThrustSwell`, `ThrustCruise`). The level sets the glow's transparency and its Light's
+  brightness. Only clients animate these, since they are cosmetic; the server's car carries only `Root`'s path.
 
 ## The car's states (`SkyCarMachine`, pure)
 
@@ -145,9 +149,10 @@ a focus, is tested offline.
 
 ## Sound (answer 37) and lights (answers 16, 34)
 
-- **The fan hum** follows the style of `Kit.Sound.TaxiHum`: a looping AudioPlayer on the car's `HumAt`, wired to an
-  emitter. It uses the TaxiHum takes, with no new uploads. `SkyCarPose.hum` gives its volume and pitch, swelling at
-  lift-off and touchdown.
+- **The thruster sound** follows the style of `Kit.Sound.TaxiHum`: a looping AudioPlayer on the car's `ThrustAt`,
+  wired to an emitter. It reuses the TaxiHum takes, the air taxis' drive sound, so the city's flying craft sound
+  alike and nothing new is uploaded (this reuse is proposed to dir1). `SkyCarPose.thrustSound` gives its volume and
+  pitch, which rise with the glow at lift-off and touchdown.
 - **The wind** plays in flight, for riders only, from an existing wind take in `Kit.Sound.Assets`.
 - **The chime** plays at RIDE and at docking, from an existing soft chime in `Kit.Sound.Assets`. All of them are
   character sounds under the Mixer's Effects.
@@ -178,7 +183,7 @@ Each pure module gets one test, and the test states the failure it catches:
 - **machine:** every state and event once, from the table;
 - **pads:** the bays from pad records; a malformed bay left out with its reason; each car's destinations; the prompt's
   words for one destination and for several; Arrival reservations;
-- **pose:** the belts, gate, legs and fans per state;
+- **pose:** the belts, gate, legs, nozzle swivel and glow levels per state;
 - **rider flow:** prompt, countdown, RIDE NOW, the lock, SKIP and landing, with an injected clock.
 
 The glue is checked by one Play run on the main path, once the geometry exists.
@@ -186,8 +191,11 @@ The glue is checked by one Play run on the main path, once the geometry exists.
 ## The user's answers since the first draft
 
 - Item 48: the camera takes the full rotation, bank included (above).
-- Items 49 to 53: the car is being redrawn as a "Sleek concept car": one smooth body, fans flush in it, brass accent
-  lines only, no exposed arms (it replaces answer 25's fan arms). The named parts (legs, belts, the sill closure,
-  fans, vanes) still apply; only their shapes change.
+- Items 49 to 53: the car is being redrawn as a "Sleek concept car": one smooth body, brass accent lines only, no exposed
+  arms (it replaces answer 25's fan arms). The named parts (legs, belts, the sill closure) still apply; only their
+  shapes change.
+- Items 55 and 56: the fans are replaced by thrusters: four swivelling vectoring nozzles flush in the underside, two
+  rear cruise thrusters and a blue-white exhaust glow that brightens at take-off and landing (the car's names, the
+  pose and the sound above).
 - The HUD (LEAVING IN N, RIDE NOW, SKIP and the destination pick card) goes through `docs/ops/ui-loop.md`, whose
   stages the director started. Meanwhile the rider flow's view model is built and tested offline.
