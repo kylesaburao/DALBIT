@@ -37,7 +37,7 @@
 --       through options.rays(the tile's Ray handles), raising each cell to the hit (step() after each ray). With
 --       options.fill, every dirty tile is filled by it instead (SkyMaskRaster.rayFiller: the ray oracle). A tile no
 --       part reaches is the empty tile's string, encoded once. options.clock times the phases: a clock that stops
---       while the build yields
+--       while the build yields. options.tileDone(filled), when given, runs after each dirty tile (the progress line)
 --   SkyMaskDriver.region(h, dirty) -> { [index] = true }   the dirty tiles and their 8 neighbours, inside the grid
 --   SkyMaskDriver.glass(h, store, region, old, rule, step) -> ({ [index] = string }, GlassStats)
 --       the wet glass: the faces (rule.facesOf with rule.heightAt, the new mask's) of every glass part whose tilesOf
@@ -67,6 +67,7 @@ export type Options<H> = {
 	clock: () -> number,
 	rays: ((handles: { H }) -> (x: number, z: number, fromY: number, toY: number) -> number?)?,
 	fill: SkyMaskRaster.Filler?,
+	tileDone: ((filled: number) -> ())?,
 }
 export type RebuildStats = {
 	tiles: number, -- tiles filled
@@ -390,6 +391,9 @@ function SkyMaskDriver.rebuild<H>(
 		if options.fill == nil and not hasParts and emptyTile ~= nil then
 			tiles[tile] = emptyTile
 			stats.tiles += 1
+			if options.tileDone ~= nil then
+				options.tileDone(stats.tiles)
+			end
 			continue
 		end
 		local paint, rays = 0, 0
@@ -427,6 +431,9 @@ function SkyMaskDriver.rebuild<H>(
 		stats.paintSeconds += paint
 		stats.raySeconds += rays
 		stats.encodeSeconds += clock() - t0 - paint - rays
+		if options.tileDone ~= nil then
+			options.tileDone(stats.tiles)
+		end
 		step()
 	end
 	return tiles, table.freeze(stats)

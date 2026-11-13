@@ -19,7 +19,8 @@
 --                             empty, or whose module is absent, is left empty with a warning (SeoulBuild's header)
 --   Build5o.skymask(folder)   SkyMask.build: ReplicatedStorage.DalbitSkyMask, the sky mask and the wet glass read from
 --                             the live Workspace, left in folder; returns its stats line (SkyMask.statsLine). It reads
---                             the world as it stands, so a turn builds and swaps it after every other swap
+--                             the world as it stands, so a turn builds and swaps it after every other swap; it reads
+--                             its job's stopped() at every slice
 -- Build5o.Kinds names the kinds (context, district, seoul, skymask): each is the name of its build function.
 -- Build5o.spawn(kind, folder) runs one of them in its own thread so each Studio call stays short, and returns at once.
 -- The job lives in _G.Build5oJobs (it persists between execute_luau calls) with its kind's next generation number;
@@ -205,10 +206,11 @@ function Build5o.seoul(folder: Instance): string
 	return Build5o.counts(require(Modules.SeoulBuild).build(folder))
 end
 
--- The sky mask SkyMask.build makes from the live Workspace, left in folder (run it after every other swap).
-function Build5o.skymask(folder: Instance): string
+-- The sky mask SkyMask.build makes from the live Workspace, left in folder (run it after every other swap); it reads
+-- the job's Context, so a cancel stops it at its next slice.
+function Build5o.skymask(folder: Instance, context: Context?): string
 	local SkyMask = require(Modules.SkyMask)
-	local _, stats = SkyMask.build(folder)
+	local _, stats = SkyMask.build(folder, context)
 	return SkyMask.statsLine(stats)
 end
 
