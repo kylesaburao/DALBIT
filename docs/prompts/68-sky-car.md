@@ -154,6 +154,12 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     with no countdown shown.
   - "More than two pads" in the pick card's rule means more than two bays.
 
+58. **The glide** (sky-car's survey: the bays are 332 apart in height but only about 384 to 427 apart in plan, not
+    10's estimated 544): "Steady descent, about 40°". A slightly wider curve on which height follows the distance flown,
+    with a constant descent and eased ends. The steepest part is 41 to 42°, turns are at most 22°/s, and the flight takes
+    about 25 s. The body stays level apart from the bank. Only the run-time rule changes (item 45); there is no per-pad
+    data beyond Climb.
+
 ## Next
 
 1. The car prototype: a Fable agent builds it as Roblox primitive parts in an interactive artifact, for the user's
