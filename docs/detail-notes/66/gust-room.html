@@ -3,7 +3,7 @@
 <style>
 :root{
   --bg:#f4f1ec;--card:#fffdf9;--ink:#23211e;--mute:#6a655d;--line:#d8d2c7;--accent:#8a5a2b;
-  --stone:#a6a9aa;--joint:#8d887f;--oak:#96683a;--steel:#343a41;--glow:#806a52;--glass:#bfd3d8;
+  --stone:#a6a9aa;--joint:#969187;--oak:#96683a;--steel:#343a41;--glow:#806a52;--glass:#bfd3d8;
   --tint:#101013;--hconc:#9e9991;--bronze:#5c544a;--char:#56524e;--giwa:#292f36;--park:#7f9a68;
   --hall:#e9e4da;--theirs:#3f7fb5;--dim:#8b867d;
 }
@@ -270,10 +270,10 @@ const DATA={
    "ctor": "Room.base (new, Build/Room.luau)",
    "finish": "TowerJoint",
    "shape": "box strip on each joint line",
-   "place": "0.2 wide; d 0.25 to 0.4 (0.05 behind the field); z -9.5 to -1. S 40, E 40, N 16",
-   "n": 96,
+   "place": "0.2 wide; d 0.25 to 0.4 (0.05 behind the field); two on each line, one a course: z -9.5 to -5.35 and -5.15 to -1, so none crosses the hjoint. S 80, E 80, N 32",
+   "n": 192,
    "layer": "recessed",
-   "contact": "between two panels' ends, back on the deck body",
+   "contact": "between two panels' ends, back on the deck body; its end on the hjoint's edge",
    "shadow": "no"
   },
   {
@@ -282,7 +282,7 @@ const DATA={
    "ctor": "Room.base (new, Build/Room.luau)",
    "finish": "TowerJoint",
    "shape": "box strip, one a run",
-   "place": "0.2 high; d 0.25 to 0.4; z -5.35 to -5.15",
+   "place": "0.2 high; d 0.25 to 0.4; z -5.35 to -5.15; the full run, passing between the vjoints' ends",
    "n": 3,
    "layer": "recessed",
    "contact": "between the two courses",
@@ -321,7 +321,7 @@ const DATA={
    "place": "0.3 wide (Kit.Detail.MULLION); d 2.5 to 2.7; main lines z 20.3 to 67.7 (134), lower lines z 0.3 to 15.7 (152)",
    "n": 286,
    "layer": "0.2 proud of the mullion",
-   "contact": "back on the mullion's outer face; ends on the sill's and head's faces",
+   "contact": "back on the mullion's outer face; ends level with the sill's top and the head's underside (it does not rest on them: their outer faces are at d 2.7, behind it)",
    "shadow": "yes"
   },
   {
@@ -402,7 +402,7 @@ const DATA={
    "ctor": "Room.steps (new, Build/Room.luau)",
    "finish": "TowerConcrete",
    "shape": "box, one a tier in each segment between aisles",
-   "place": "tier i = 1..5: top z -11 + 2i (2,003 to 2,011), front 24 - 4i outside the plate edge, running in to d 0.4; each sits on the tier below. W: x -20 to 0.4, y 0 to 240, the north segment carried on to y 260 for the corner. N: y 239.6 to 260, x 0.4 to 144",
+   "place": "tier i = 1..5: top z -11 + 2i (2,003 to 2,011); its front stands f = 24 - 4i outside the plate edge (20, 16, 12, 8, 4); it runs in to d 0.4 and sits on the tier below. W boxes: x -f to 0.4, y from 0.4 (clear of the south kerb, which runs through the corner) to 240; the north segment runs on to y 240 + f, so tier i fills its own corner square and the corner steps square, each tier's corner 4 inside the one below. N boxes: y 239.6 to 240 + f, x 0.4 to 144, butting the W box's east face at x 0.4",
    "n": 70,
    "layer": "outside the plate (21.8)",
    "contact": "tier 1 on J's slab at 2,001; each tier on the one below; top tier under the cap; back on the deck body; gust-hall's floor (2,001.1) butts the first riser",
@@ -438,8 +438,8 @@ const DATA={
    "ctor": "Room.steps (new, Build/Room.luau)",
    "finish": "TowerOak",
    "shape": "box, a Seat (Kit.boxAt className Seat)",
-   "place": "4 along, 2 deep, Kit.Detail.SEAT_T thick, on tiers 2 to 5, 0.5 back from the riser's edge, facing the park; 1.5 apart, centred in each segment. W 31 a tier (124), N 19 a tier (76)",
-   "n": 200,
+   "place": "4 along, 2 deep (0.5 to 2.5 back from the riser's edge), Kit.Detail.SEAT_T thick, on tiers 2 to 5, facing the park. In each segment of length L: n = floor((L - 8) / 5.5) + 1 pads at 5.5 centres (1.5 apart), the row centred, so at least 2 clear at each end. No pad on the corner squares: W pads stop 2 short of y 240, N pads start 2 past x 0.4. W segments 8.28, seven of 24.58, 11.26: 1 + 28 + 1 = 30 a tier (120). N segments 16.24, 26.24, 26.24, 26.24, 24.64: 2 + 4 + 4 + 4 + 4 = 18 a tier (72)",
+   "n": 192,
    "layer": "on the tread",
    "contact": "on its tier's top",
    "shadow": "yes"
@@ -531,14 +531,14 @@ const DATA={
   {
    "row": "Room (new)",
    "now": 0,
-   "then": 786,
-   "why": "base 304, band 4, frame caps 302, upper band 176"
+   "then": 882,
+   "why": "base 400, band 4, frame caps 302, upper band 176"
   },
   {
    "row": "Room/Steps (new)",
    "now": 0,
-   "then": 525,
-   "why": "tiers 70, aisle steps 120, joints 135, seat pads 200"
+   "then": 517,
+   "why": "tiers 70, aisle steps 120, joints 135, seat pads 192"
   },
   {
    "row": "Portal",
@@ -554,13 +554,13 @@ const DATA={
   }
  ],
  "totals": {
-  "added": 1325,
+  "added": 1413,
   "removed": -552,
-  "net": 773,
+  "net": 861,
   "building": 55964
  },
  "checks": [
-  "The fins stand 0.327 outside the plate on all four sides today (the Building built on the offline mock: fin boxes span -0.327 to 240.327 in plate x and y). With them gone nothing of the Building is outside the plate but the steps and the two 2-stud deck pieces.",
+  "The fins stand 0.327 outside the plate on all four sides today (the Building built on the offline mock: fin boxes span -0.327 to 240.327 in plate x and y). With them gone the only parts of the Building outside the plate are the steps and, at each corridor end, the 2-stud deck piece with the balustrade's turns on it.",
   "The deck edge bands are 56 parts: 7 on each of 8 edges (6 board bands and a brass line).",
   "The lean rails (9 parts each) and the four telescopes (6 each) are in the Portal/Garden row.",
   "The fins are 480 parts: 160 fins of a box and two root wedges. Envelope's other 336 parts stay.",
@@ -574,7 +574,7 @@ const DATA={
   },
   {
    "t": "How high a seat is.",
-   "b": "A tier is 2 high, and the house's chairs seat a player 1.2 above the floor, so a player sitting on a pad has feet off the tier below, as on a wall. Options: (a) keep 2, as drawn; (b) make the tiers 1.5 high and 3 deep: seven tiers in the same 20 studs, feet down, 96 more parts.",
+   "b": "A tier is 2 high, and the house's chairs seat a player 1.2 above the floor, so a player sitting on a pad has feet off the tier below, as on a wall. Options: (a) keep 2, as drawn; (b) eight tiers 1.25 high and 2.5 deep in the same 20 studs and the same 10 of height: a seat at chair height with feet down, but no room to walk behind someone sitting; about 240 more parts",
    "r": "(a)"
   }
  ],
@@ -627,7 +627,7 @@ const $=id=>document.getElementById(id);
   if(!after){B(0,.5,2001,2012,V("--hconc"),{stroke:V("--ink"),"stroke-width":.5});B(0,.5,2080,2092,V("--hconc"),{stroke:V("--ink"),"stroke-width":.5});
    B(-.3,2.7,2012,2080,V("--bronze"),{"fill-opacity":.6});}
   else{const st=K.step;for(let i=0;i<st.tiers;i++)B(-st.run+i*st.tread,0.5,2001,2003+i*2,V("--stone"),{stroke:V("--joint"),"stroke-width":.5});
-   B(0,.5,2011,2012,V("--stone"));for(let i=1;i<5;i++)B(-st.run+i*4+1,-st.run+i*4+3,2003+i*2,2003+i*2+.4,V("--oak"));
+   B(0,.5,2011,2012,V("--stone"));for(let i=1;i<5;i++)B(-st.run+i*4+.5,-st.run+i*4+2.5,2003+i*2,2003+i*2+.4,V("--oak"));
    B(0,.4,2028,2031.8,V("--steel"));B(0,.5,2080,2082,V("--steel"));B(.2,.5,2082,2090,V("--oak"));B(0,.5,2090,2090.4,V("--steel"));B(.3,.5,2090.4,2092,V("--glow"));
    const px=dx(-18),py=zy(2003);R(s,px-3,py-5.5*sc,6,5.5*sc,V("--ink"),{rx:3});}
   T(s,dx(-24),zy(2096.5),after?"The design":"Today",{style:"font-weight:600;font-size:13px"});
@@ -672,8 +672,8 @@ const $=id=>document.getElementById(id);
   quad([[-r,Y0,z],[-r,240+r,z],[X1,240+r,z],[X1,240,z],[0,240,z],[0,Y0,z]],V("--stone"));
   quad([[-r,Y0,z-2],[-r,240+r,z-2],[-r,240+r,z],[-r,Y0,z]],V("--stone"),{"fill-opacity":.85});
   quad([[-r,240+r,z-2],[X1,240+r,z-2],[X1,240+r,z],[-r,240+r,z]],V("--stone"),{"fill-opacity":.7});
-  if(i>0){for(let y=Y0+6;y<236;y+=5.5)quad([[-r+1,y,z+.1],[-r+1,y+4,z+.1],[-r+3,y+4,z+.1],[-r+3,y,z+.1]],V("--oak"),{stroke:"none"});
-          for(let x=6;x<X1-4;x+=5.5)quad([[x,240+r-1,z+.1],[x+4,240+r-1,z+.1],[x+4,240+r-3,z+.1],[x,240+r-3,z+.1]],V("--oak"),{stroke:"none"})}}
+  if(i>0){for(let y=Y0+6;y<236;y+=5.5)quad([[-r+.5,y,z+.1],[-r+.5,y+4,z+.1],[-r+2.5,y+4,z+.1],[-r+2.5,y,z+.1]],V("--oak"),{stroke:"none"});
+          for(let x=6;x<X1-4;x+=5.5)quad([[x,240+r-.5,z+.1],[x+4,240+r-.5,z+.1],[x+4,240+r-2.5,z+.1],[x,240+r-2.5,z+.1]],V("--oak"),{stroke:"none"})}}
  [west,north].forEach((F,k)=>{const a0=k?0:Y0,a1=k?X1:240;
   F(a0,a1,10,11,V("--stone"));F(a0,a1,11,27,V("--oak"));F(a0,a1,27,31.6,V("--steel"),{stroke:"none"});F(a0,a1,31.6,79,V("--glass"),{"fill-opacity":.85});
   F(a0,a1,79,81,V("--steel"),{stroke:"none"});F(a0,a1,81,89,V("--oak"));F(a0,a1,89,89.4,V("--steel"),{stroke:"none"});F(a0,a1,89.4,91,V("--glow"),{stroke:"none"});
@@ -720,7 +720,7 @@ const sg=n=>(n>0?"+":"")+n.toLocaleString(),TT=DATA.totals;
 $("dec").innerHTML=DATA.decisions.map(d=>`<li><b>${d.t}.</b> ${d.q?`The user: "${d.q}". `:""}${d.b}</li>`).join("");
 $("fin").innerHTML="<tr><th>Part</th><th>Today</th><th>Becomes</th></tr>"+DATA.finishes.map(f=>`<tr><td>${f.part}</td><td>${f.now}</td><td><span class="sw" style="background:var(${f.c})"></span>${f.to}</td></tr>`).join("");
 const groups={};DATA.elements.forEach(e=>{const k=e.key.split(".").slice(0,2).join(".");groups[k]=(groups[k]||0)+e.n});
-const gname={"room.base":"Stone base on the south, east and north-east (kerb, panels, joints)","room.cap":"Stone cap round the wall","room.band":"Steel band at the main floor","room.caps":"Steel caps on the window frames","room.upper":"Upper band (lintel, oak boards and battens, lip, warm line)","room.steps":"Sitting steps (tiers, aisle steps, joints, 200 seat pads)","portal.end":"Corridor ends (balustrade turns, posts, deck pieces; 4 parts stand there today)"};
+const gname={"room.base":"Stone base on the south, east and north-east (kerb, panels, joints)","room.cap":"Stone cap round the wall","room.band":"Steel band at the main floor","room.caps":"Steel caps on the window frames","room.upper":"Upper band (lintel, oak boards and battens, lip, warm line)","room.steps":"Sitting steps (tiers, aisle steps, joints, 192 seat pads)","portal.end":"Corridor ends (balustrade turns, posts, deck pieces; 4 parts stand there today)"};
 $("cnt").innerHTML="<tr><th>Piece</th><th>Parts</th></tr>"+DATA.removed.map(r=>`<tr><td>${r.what}</td><td>${sg(r.n)}</td></tr>`).join("")+Object.keys(groups).map(k=>`<tr><td>${gname[k]||k}</td><td>${sg(groups[k]-(k=="portal.end"?4:0))}</td></tr>`).join("")+`<tr><th>Net change</th><th>${sg(TT.net)}</th></tr>`;
 $("cntcap").textContent=`${TT.added.toLocaleString()} parts added and ${(-TT.removed).toLocaleString()} removed. The Building goes from ${TT.building.toLocaleString()} to ${(TT.building+TT.net).toLocaleString()} parts; the place stands near 400,000 of its 750,000 cap. The rows of the Building's snapshot that change:`;
 $("rows").innerHTML="<tr><th>Snapshot row</th><th>Today</th><th>After</th><th>Why</th></tr>"+DATA.rows.map(r=>`<tr><td>${r.row}</td><td>${r.now}</td><td>${r.then}</td><td>${r.why}</td></tr>`).join("");
