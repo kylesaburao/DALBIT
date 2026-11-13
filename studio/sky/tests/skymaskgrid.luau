@@ -425,6 +425,91 @@ test("fingerprint is FNV-1a 32, stable, and differs for different text", functio
 	)
 end)
 
+-- a seeded generator of integers, the tests' own (xorshift32), so a failure repeats
+local function seeded(seed: number): (number, number) -> number
+	local state = seed
+	return function(low: number, high: number): number
+		state = bit32.bxor(state, bit32.lshift(state, 13))
+		state = bit32.bxor(state, bit32.rshift(state, 17))
+		state = bit32.bxor(state, bit32.lshift(state, 5))
+		return low + state % (high - low + 1)
+	end
+end
+
+-- the heightAt that gives back codes (a filled buffer of TILE * TILE codes for tile (tx, tz)) by the contract's formula
+local function heightsOf(codes: buffer, tx: number, tz: number): (number, number) -> number?
+	return function(x: number, z: number): number?
+		local gx, gz = cellOf(x, z)
+		local code = buffer.readu16(codes, ((gz - tz * TILE) * TILE + gx - tx * TILE) * 2)
+		return if code == 0 then nil else BASE + (code - 1) * QUANTUM
+	end
+end
+
+-- catches: encodeCodes drifting from buildTile (a second encoder, a missed uniform or repeat case, a transposed
+-- layout), or its output not decoding to the buffer it was given
+test("encodeCodes equals buildTile over random and structured buffers, and decodes back", function()
+	local roll = seeded(7)
+	local cases: { buffer } = {}
+	for case = 1, 200 do
+		local codes = buffer.create(TILE * TILE * 2)
+		-- few distinct codes in some cases, so runs, repeats and uniform tiles all appear; the top code in others
+		local high = if case % 3 == 0 then 1 elseif case % 3 == 1 then 3 else 65535
+		for i = 0, TILE * TILE - 1 do
+			buffer.writeu16(codes, i * 2, roll(0, high))
+		end
+		table.insert(cases, codes)
+	end
+	local stripes = buffer.create(TILE * TILE * 2) -- every row alike: a first row of runs, then repeat markers
+	local uniform = buffer.create(TILE * TILE * 2) -- every cell code 0: the uniform kind
+	for i = 0, TILE * TILE - 1 do
+		buffer.writeu16(stripes, i * 2, (i % TILE) // 2 + 1)
+	end
+	table.insert(cases, stripes)
+	table.insert(cases, uniform)
+	for n, codes in cases do
+		local tx, tz = n % TILES_X, n % TILES_Z
+		local s = SkyMaskGrid.encodeCodes(H, codes)
+		eq(s, SkyMaskGrid.buildTile(H, tx, tz, heightsOf(codes, tx, tz)), `case {n}: buildTile`)
+		local tile = SkyMaskGrid.decodeTile(H, s)
+		for cz = 0, TILE - 1 do
+			for cx = 0, TILE - 1 do
+				eq(SkyMaskGrid.codeAt(H, tile, cx, cz), buffer.readu16(codes, (cz * TILE + cx) * 2), `case {n} cell`)
+			end
+		end
+	end
+	eq(SkyMaskGrid.stats({ SkyMaskGrid.encodeCodes(H, uniform) }).uniform, 1, "a uniform buffer is the uniform kind")
+	raises(function()
+		SkyMaskGrid.encodeCodes(H, buffer.create(TILE * TILE * 2 - 2))
+	end, "a buffer shorter than a tile")
+end)
+
+-- catches: codeOf differing from the contract's formula, or accepting a height the format can't hold
+test("codeOf is the contract's code, nil is code 0, and bad heights raise errors", function()
+	for _, top in { BASE, BASE + 0.01, -4.1, 7.3, 12.6, 5.05, BASE + QUANTUM } do
+		eq(SkyMaskGrid.codeOf(H, top, 0, 0), codeFor(top), `the code of {top}`)
+	end
+	eq(SkyMaskGrid.codeOf(H, nil, 0, 0), 0, "no hit")
+	raises(function()
+		SkyMaskGrid.codeOf(H, BASE - 0.01, 0, 0)
+	end, "below Base")
+	raises(function()
+		SkyMaskGrid.codeOf(H, BASE + 65535 * QUANTUM, 0, 0)
+	end, "past the top code")
+	raises(function()
+		SkyMaskGrid.codeOf(H, 0 / 0, 0, 0)
+	end, "not finite")
+end)
+
+-- catches: hash differing from fingerprint's FNV-1a 32 over the same bytes
+test("hash is fingerprint's FNV-1a 32 as a number", function()
+	eq(SkyMaskGrid.hash(buffer.fromstring("")), 0x811c9dc5, "empty")
+	eq(SkyMaskGrid.hash(buffer.fromstring("foobar")), 0xbf9cf968, "foobar")
+	local b = buffer.create(5)
+	buffer.writeu8(b, 0, 255)
+	buffer.writef32(b, 1, -1.5)
+	eq(string.format("%08x", SkyMaskGrid.hash(b)), SkyMaskGrid.fingerprint(buffer.tostring(b)), "binary bytes")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))

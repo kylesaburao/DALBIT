@@ -11,6 +11,14 @@
 --       samples heightAt(x, z) at every cell centre of tile (tx, tz) and returns the encoded tile. heightAt gives the
 --       world Y of the highest blocking surface there, or nil for no hit. Raises an error on a tile outside the grid,
 --       or a height that is not finite, below Base or past the top code: the constructor reports it, nothing clamps
+--   SkyMaskGrid.encodeCodes(h, codes) -> string
+--       the encoded tile of a filled code buffer: codes holds Tile * Tile u16 codes, cell (cx, cz)'s at
+--       (cz * Tile + cx) * 2 (Tile's layout below), and the result is the canonical string buildTile gives for the
+--       same codes (buildTile is codeOf at every cell centre, then this). Raises an error on a buffer of another length
+--   SkyMaskGrid.codeOf(h, y, x, z) -> number
+--       the height code of a surface at world height y (nil: no hit, code 0) over world (x, z), which only name the
+--       place in an error: raises one on a height that is not finite, below Base or past the top code
+--   SkyMaskGrid.Centre                    -- a cell's centre, in cells from its low edge (where every sample is taken)
 --   SkyMaskGrid.decodeTile(h, s) -> Tile
 --       an encoded tile, decoded; raises an error on bad base64, an unknown kind, a wrong length, a row whose counts
 --       don't sum to Tile or a repeat marker on the first row. Tile is opaque: read it only through codeAt
@@ -44,12 +52,14 @@
 --   SkyMaskGrid.fingerprint(text) -> string
 --       FNV-1a 32 over text's bytes, as 8 lower-case hex digits: the header's fingerprint of the Snapshot rows the
 --       build read. Deterministic; not a security hash
+--   SkyMaskGrid.hash(b) -> number
+--       FNV-1a 32 over b's bytes, as a number from 0 to 2^32 - 1 (fingerprint's hash, for a caller's scratch buffer)
 -- The data:
 --   The grid is aligned to the world's X and Z. Cell (gx, gz), integers from 0, spans world X from
 --   OriginX + gx * Cell to OriginX + (gx + 1) * Cell (Z alike, from OriginZ); a point on a shared edge belongs to the
---   cell above it (floor). Its centre, where buildTile samples, is OriginX + (gx + 0.5) * Cell. Tile (tx, tz) holds the
---   cells gx = tx * Tile + cx and gz = tz * Tile + cz for cx and cz from 0 to Tile - 1; the grid is TilesX by TilesZ
---   tiles, and tile (tx, tz) is at index tz * TilesX + tx + 1. The build places the origin on a world multiple of
+--   cell above it (floor). Its centre, where every height is sampled, is OriginX + (gx + Centre) * Cell. Tile (tx, tz)
+--   holds the cells gx = tx * Tile + cx and gz = tz * Tile + cz for cx and cz from 0 to Tile - 1; the grid is TilesX by
+--   TilesZ tiles, and tile (tx, tz) is at index tz * TilesX + tx + 1. The build places the origin on a world multiple of
 --   Cell * Tile; the grid itself accepts any origin.
 --   A cell's height code is a u16. Code 0: no hit, nothing above down to the bottom. Code k >= 1: the height
 --   Base + (k - 1) * Quantum, where k = ceil((Y - Base) / Quantum) + 1 for the surface's world Y. The height is
@@ -60,9 +70,9 @@
 --     kind 1, runs: the kind byte, then Tile rows, cz = 0 first. A row is either the repeat marker, a single u16 0,
 --       meaning the same codes as the row before (never on row 0), or (count u16 >= 1, code u16) pairs running along
 --       cx from 0, their counts summing to Tile.
---   buildTile's output is canonical, so equal data gives the same string (tiles are the build's diff elements): a tile
---   whose cells all share a code is uniform, a row equal to the row before is the repeat marker, and runs are maximal
---   (two adjacent runs never share a code).
+--   buildTile's and encodeCodes' output is canonical, so equal data gives the same string (tiles are the build's diff
+--   elements): a tile whose cells all share a code is uniform, a row equal to the row before is the repeat marker, and
+--   runs are maximal (two adjacent runs never share a code).
 -- Each Mask owns its decoded tiles; the module holds no state. ModuleScript at ReplicatedStorage.DalbitSky.SkyMaskGrid.
 -- Mirror of studio/sky/client/SkyMaskGrid.luau in the project folder.
 local N = require("./SkyNames")
@@ -104,7 +114,6 @@ local U16_MAX = 65535
 local U16 = 2 -- bytes in a u16
 local UNIFORM_BYTES = 1 + U16 -- the kind byte and the code
 local PAIR = 2 * U16 -- bytes in a (count, code) pair
-local CENTRE = 0.5 -- a cell's centre, in cells from its low edge
 
 local FNV_OFFSET = 2166136261 -- FNV-1a 32's offset basis
 -- FNV-1a 32's prime 16777619 is 2^24 + 403: the multiply is a 24-bit shift plus a small product, each exact in a double
@@ -129,6 +138,8 @@ local EMPTY: Tile = table.freeze({ code = NO_HIT, codes = nil })
 
 -- cells along a side of maxIn's blocks by default: 8 studs at a 2-stud Cell, two of the rain's 4-stud near cells
 SkyMaskGrid.Block = 4
+-- a cell's centre, in cells from its low edge: every sampler (buildTile, the raster) reads the height there
+SkyMaskGrid.Centre = 0.5
 
 local function finite(v: any): boolean
 	return type(v) == "number" and v == v and v > -math.huge and v < math.huge
@@ -236,7 +247,7 @@ function SkyMaskGrid.header(
 	})
 end
 
--- the code for a surface at world height y over (x, z), or nil for no hit
+-- the code for a surface at world height y over (x, z), or nil for no hit (SkyMaskGrid.codeOf)
 local function codeOf(h: Header, y: number?, x: number, z: number): number
 	if y == nil then
 		return NO_HIT
@@ -251,6 +262,8 @@ local function codeOf(h: Header, y: number?, x: number, z: number): number
 	end
 	return k
 end
+
+SkyMaskGrid.codeOf = codeOf
 
 -- whether row cz of codes equals row cz - 1
 local function sameAsAbove(codes: buffer, t: number, cz: number): boolean
@@ -293,34 +306,45 @@ local function encodeRuns(codes: buffer, t: number): buffer
 	return exact
 end
 
+-- whether every cell of codes (Tile * Tile u16s) holds the same code as the first
+local function isUniform(codes: buffer, t: number): boolean
+	local first = buffer.readu16(codes, 0)
+	for i = U16, (t * t - 1) * U16, U16 do
+		if buffer.readu16(codes, i) ~= first then
+			return false
+		end
+	end
+	return true
+end
+
+function SkyMaskGrid.encodeCodes(h: Header, codes: buffer): string
+	local t = h.Tile
+	if buffer.len(codes) ~= t * t * U16 then
+		error(`{WHO}: a code buffer of {buffer.len(codes)} bytes is not a tile's {t * t * U16}`, 2)
+	end
+	if isUniform(codes, t) then
+		local out = buffer.create(UNIFORM_BYTES)
+		buffer.writeu8(out, 0, KIND_UNIFORM)
+		buffer.writeu16(out, 1, buffer.readu16(codes, 0))
+		return encode64(out)
+	end
+	return encode64(encodeRuns(codes, t))
+end
+
 function SkyMaskGrid.buildTile(h: Header, tx: number, tz: number, heightAt: (x: number, z: number) -> number?): string
 	if not (integer(tx, 0, h.TilesX - 1) and integer(tz, 0, h.TilesZ - 1)) then
 		error(`{WHO}: tile ({tx}, {tz}) is outside the {h.TilesX} by {h.TilesZ} grid`, 2)
 	end
 	local t = h.Tile
 	local codes = buffer.create(t * t * U16)
-	local first: number? = nil
-	local uniform = true
 	for cz = 0, t - 1 do
-		local z = h.OriginZ + (tz * t + cz + CENTRE) * h.Cell
+		local z = h.OriginZ + (tz * t + cz + SkyMaskGrid.Centre) * h.Cell
 		for cx = 0, t - 1 do
-			local x = h.OriginX + (tx * t + cx + CENTRE) * h.Cell
-			local code = codeOf(h, heightAt(x, z), x, z)
-			buffer.writeu16(codes, (cz * t + cx) * U16, code)
-			if first == nil then
-				first = code
-			elseif code ~= first then
-				uniform = false
-			end
+			local x = h.OriginX + (tx * t + cx + SkyMaskGrid.Centre) * h.Cell
+			buffer.writeu16(codes, (cz * t + cx) * U16, codeOf(h, heightAt(x, z), x, z))
 		end
 	end
-	if uniform then
-		local out = buffer.create(UNIFORM_BYTES)
-		buffer.writeu8(out, 0, KIND_UNIFORM)
-		buffer.writeu16(out, 1, first :: number)
-		return encode64(out)
-	end
-	return encode64(encodeRuns(codes, t))
+	return SkyMaskGrid.encodeCodes(h, codes)
 end
 
 -- the runs kind's payload in bytes, decoded into a code per cell
@@ -563,13 +587,17 @@ end
 SkyMaskGrid.base64Encode = encode64
 SkyMaskGrid.base64Decode = decode64
 
-function SkyMaskGrid.fingerprint(text: string): string
+function SkyMaskGrid.hash(b: buffer): number
 	local h = FNV_OFFSET
-	for i = 1, #text do
-		h = bit32.bxor(h, string.byte(text, i))
+	for i = 0, buffer.len(b) - 1 do
+		h = bit32.bxor(h, buffer.readu8(b, i))
 		h = (bit32.lshift(h, FNV_SHIFT) + h * FNV_LOW) % MOD32
 	end
-	return string.format("%08x", h)
+	return h
+end
+
+function SkyMaskGrid.fingerprint(text: string): string
+	return string.format("%08x", SkyMaskGrid.hash(buffer.fromstring(text)))
 end
 
 return table.freeze(SkyMaskGrid)

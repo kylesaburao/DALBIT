@@ -30,6 +30,8 @@
 --   SkyMaskPlan.newPrint() -> Print       an empty accumulator, { count = 0, sum = 0 }, owned by its caller
 --   SkyMaskPlan.add(p, hash)              adds one part's hash (8 hex digits, SkyMaskGrid.fingerprint's) to p: the sum
 --                                         mod 2^32 and the count, so the order parts are added in never matters
+--   SkyMaskPlan.addValue(p, v)            add's combine for a hash already a number (an integer from 0 to 2^32 - 1;
+--                                         SkyMaskRaster's tile sums)
 --   SkyMaskPlan.printLine(name, p) -> string   "<name> count <n> sum <s>\n"
 --   SkyMaskPlan.frameLine(frame) -> string     "frame <plateX> <plateY> <siteX> <siteY> <yaw> <y0>\n"
 -- Mirror of studio/context/SkyMaskPlan.luau in the project folder (ServerStorage.DalbitContext.SkyMaskPlan).
@@ -203,13 +205,17 @@ function SkyMaskPlan.newPrint(): Print
 	return { count = 0, sum = 0 }
 end
 
+function SkyMaskPlan.addValue(p: Print, v: number)
+	p.count += 1
+	p.sum = (p.sum + v) % MOD32
+end
+
 function SkyMaskPlan.add(p: Print, hash: string)
 	local v = tonumber(hash, HEX)
 	if v == nil then
 		error(`{WHO}: the hash {hash} is not hex`, 2)
 	end
-	p.count += 1
-	p.sum = (p.sum + v) % MOD32
+	SkyMaskPlan.addValue(p, v)
 end
 
 function SkyMaskPlan.printLine(name: string, p: Print): string
