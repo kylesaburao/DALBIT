@@ -160,6 +160,7 @@ folder.Parent = workspace
 local cfg: { [string]: any } = table.clone(Kit.Npc)
 cfg.WalkSpeed = SPEED
 cfg.FloorExclude = { folder }
+cfg.WalkFail = Kit.Npc.WalkFailSite -- the streets are on the site: a walk-failure line's points in the site's plan terms
 
 -- a street walk's NpcWalk.walkTo opts: with manners or without (manners), or as before brief 24 (legacy) while the
 -- A/B knob Kit.Streets.MannersOff is true on the NPCs' stats folder (ServerStorage.<Kit.Npc.StatsFolder>, Life's),
