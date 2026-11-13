@@ -1246,3 +1246,7 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
           to about −1 dBFS, the user: "Lower ECLIPSE only". So ECLIPSE comes down about 14 dB to about −1 dBFS at the
           dance floor's loudest spot; the other venues stay as they are; the hall DJ's PHONES branch is brought to the
           hall path's level so a mix with HEADPHONE on stays under full scale. This replaces "The level" above.
+          The director's call (2026-11-13): the hall and cue copies sum at one device output, so the hall-level PHONES
+          rule alone leaves a two-deck mix with HEADPHONE on at about 0 dBFS (+3 for one track on both decks); it lands
+          first, then, while HEADPHONE is on, the DJ's own client ducks its hall copy by the cue's share so cue plus
+          hall never exceeds the hall alone (DJ-local; listeners unchanged).

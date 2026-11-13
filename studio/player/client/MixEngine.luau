@@ -21,7 +21,10 @@
 --   MixEngine.start(scope)                  follow the bound venue (MixBound.watch) and its Configuration for the scope's life
 --   MixEngine.setHeadphone(deck, on, level) PHONES for a deck, local to this client: it is heard only while this player
 --                                           owns the deck and it is on, as a branch from the shifter's output (after the
---                                           key-lock shifter, before the equalizer) to an AudioDeviceOutput at level 0..1
+--                                           key-lock shifter, before the equalizer) to an AudioDeviceOutput. level is the
+--                                           HEADPHONE LEVEL knob (0..1); the branch's gain is DeckMath.phonesGain of the deck's
+--                                           track's asset volume, its key-lock makeup and the knob (the hall path's level at
+--                                           the knob's top, whatever the channel fader and crossfader), set again on each apply
 --   MixEngine.loadAttribute(deck)           the attribute on the local Player holding that deck's MixNames.LoadStatus (Loading while a set
 --                                           track is not ready, Failed for MixConfig.Load.FailedSeconds after it timed out or has no asset),
 --                                           nil otherwise: what the panel's LOADING and LOAD FAILED read
@@ -53,6 +56,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
+local DeckMath = require("../DalbitMix/DeckMath")
 local Kit = require("../DalbitShared/Kit")
 local MixAudioRules = require("../DalbitMix/MixAudioRules")
 local MixBeat = require("../DalbitMix/MixBeat")
@@ -368,7 +372,8 @@ function MixEngine.start(scope: Scope.Scope)
 				end
 			end
 		end
-		local function phones(id: string, chain: Chain, owned: boolean)
+		-- makeup: the key-lock makeup gain the deck's Channel applies this pass (MixAudioRules.playback)
+		local function phones(id: string, chain: Chain, owned: boolean, makeup: number)
 			local local_ = Players.LocalPlayer
 			local on = owned and local_:GetAttribute(phonesAttribute(id)) == true
 			if on and chain.phones == nil then
@@ -384,7 +389,8 @@ function MixEngine.start(scope: Scope.Scope)
 			end
 			local level = local_:GetAttribute(phonesLevelAttribute(id))
 			if chain.phones ~= nil then
-				chain.phones.fader.Volume = if type(level) == "number" then level else MixConfig.Audio.HeadphoneLevel
+				local knob = if type(level) == "number" then level else MixConfig.Audio.HeadphoneLevel
+				chain.phones.fader.Volume = DeckMath.phonesGain(chain.level, makeup, knob)
 			end
 		end
 		-- one deck: its track, its transport against the target, its nodes, its error
@@ -416,8 +422,9 @@ function MixEngine.start(scope: Scope.Scope)
 				end
 			end
 			local decision = MixAudioRules.sync(chain.player.TimePosition, target)
-			setNodes(chain, target, MixAudioRules.playback(target, decision, chain.level))
-			phones(id, chain, owned)
+			local playback = MixAudioRules.playback(target, decision, chain.level)
+			setNodes(chain, target, playback)
+			phones(id, chain, owned, playback.makeupGain)
 			local ready = chain.player.IsReady and chain.player.TimeLength > 0
 			local clock = os.clock()
 			if ready then

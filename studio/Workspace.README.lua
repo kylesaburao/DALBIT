@@ -32,7 +32,7 @@ Setting      Seoul, year 2100. The restaurant fills a two-floor structural
              "sky junction" about 600 m up a ~1,200 m megatall. Other
              megatalls stand at eye level.
 Tone         Quiet future. Technology is invisible; the future shows through
-             structural scale, impossible spans, slowly moving facade fins,
+             structural scale, impossible spans, bronze facade fins,
              the 2100 skyline and distant air traffic. No neon, no holograms,
              no sci-fi surfaces. One exception (phase 5g, the user): the
              Sky Garden's lit ceiling art, a mosaic in many colours, matte
@@ -579,7 +579,7 @@ East wing         Glass dining pavilion x 200-240, entered from the portal
                   window bar, two walnut ledges broken round C1-C3 with 34
                   stools facing the city; the service station at the north
                   end.
-Facade            Full-height glass between kinetic vertical fins. Inside
+Facade            Full-height glass between static vertical fins. Inside
                   each bay (I10) a black-stone sill at the glass's foot,
                   stopping where a piece stands against the glass, and
                   under the soffit a dark bronze shade pocket with a rolled
@@ -1666,7 +1666,7 @@ black frames with brass sabots, no backs, at its counter's guest side.
 
 13. MOTION
 ----------
-Always slow and small: facade fins drift with the sun, cabana fabric sways,
+Always slow and small: cabana fabric sways,
 hoods and vents respond to seating, air taxis glide on fixed routes, and on
 the lower floor fans turn, potted trees sway, the fire flickers and stone
 pots steam, and on the main floor and portal the water ripples, grills smoke,
