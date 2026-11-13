@@ -13,7 +13,7 @@ usage:
       in bytes, served file. Prints the TSV's path, the roots for the place snippet, the place TSV's path and the
       compare command.
   msizes compare <disk.tsv> <place.tsv>
-      Compare with the place's rows (the studio-reader's snippet): size or class differences, scripts missing in the
+      Compare with the place's rows (a Sonnet general-purpose helper's snippet): size or class differences, scripts missing in the
       place, full names more often in the place than on disk, unmapped copies, the folders to probe, then one verdict
       line. Exits 0 when all match, 1 when any differ.
   msizes --help

@@ -4,7 +4,7 @@
 //! - `#root<TAB><full name>`, one line per topmost mapped root (the snippet's roots);
 //! - `<full name><TAB><class><TAB><size><TAB><file>`, one line per script Rojo maps.
 //!
-//! The place TSV, from the studio-reader's snippet: `<full name><TAB><class><TAB><size>` per script, in any order,
+//! The place TSV, from a Sonnet general-purpose helper's snippet: `<full name><TAB><class><TAB><size>` per script, in any order,
 //! pages concatenated. In both, an empty line and any other line starting with `#` is skipped, and a CR before a line's
 //! LF is dropped. A place page's `# <total> rows` line is checked against the row count ([`parse_place`]).
 
