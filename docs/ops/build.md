@@ -208,22 +208,19 @@ return tostring(result.equal) .. " moves " .. #result.moves .. " differs " .. #r
   .. " refused " .. table.concat(result.refused, " | ") .. " failed " .. tostring(result.failed)
 ```
 
-**The district and the Sky Garden: the same chunk route.** Steps 1 and 3 to 6 and 8
+**The district: the same chunk route.** Steps 1 and 3 to 6 and 8
 above hold, with these differences. The section is `Workspace.<district root>` (the
-first name in the street lobby's path, `Kit.Lifts`) or `Workspace.DalbitContext.SkyGarden`,
-built by `Build5o.spawn` into a folder (wait for `Build5o.status` to read done). `cap` is
-that plan's chunk: `DistrictPlan.GROUND.D.chunk` or `SkyGardenPlan.CHUNK`. Neither root
-has a version attribute, so `apply` takes no `stamp` and writes nothing outside the
+first name in the street lobby's path, `Kit.Lifts`), built by `Build5o.spawn` into a folder (wait for `Build5o.status` to read done). `cap` is
+the plan's chunk, `DistrictPlan.GROUND.D.chunk`. The root
+has no version attribute, so `apply` takes no `stamp` and writes nothing outside the
 section. The kit root must have the live root's name: a differently named district folder
 lists as one changed unit, the whole root. The expected list is `git log <last-live-sha>..main -- studio/build studio/context`;
 `Traffic` holds a clone of `DistrictPlan`, so any plan change also lists
 `Traffic > DistrictPlan`. A root-level refusal goes to `Build5o.swap`, as the Seoul route's
 goes to `SeoulBuild.swap`.
 
-The context's root is not a section: Skyline, OwnTower and the garden are separate things
-under it, so the garden never lists as `onlyLive`. The rest of the context stays a
-whole-root `Build5o.swap("context", built)`, which keeps the live garden, until it is
-sectioned.
+The context's root is not a section: it stays a whole-root
+`Build5o.swap("context", built)` until it is sectioned.
 
 ```lua
 -- call 2, in place of Seoul's: the district; spawn first, then this once status reads done
@@ -235,8 +232,6 @@ local name = string.split(L.Floors[L.STREET].lobby, ".")[1]
 local kit, live = _G.kit, workspace[name]
 local plan = require(ctx.SeoulGraft).plan(live, kit,
   { Snapshot = S, cap = require(ctx.DistrictPlan).GROUND.D.chunk })
--- the garden: spawn("garden", folder), kit = folder.SkyGarden, live = workspace.DalbitContext.SkyGarden,
--- cap = require(ctx.SkyGardenPlan).CHUNK
 
 -- call 3: as Seoul's, with no stamp
 local result = require(ctx.SeoulGraft).apply(plan,
@@ -393,9 +388,8 @@ README sections 21 to 26; DECISIONS "5o"; the place's steps in order are
 [`docs/detail-notes/5o/place-runbook.md`](../detail-notes/5o/place-runbook.md).
 The plans are in [plan.md](plan.md); the offline harnesses in
 [gates.md](gates.md). In `ServerStorage.DalbitContext` beside the context's
-modules: `DistrictPlan` and `SkyGardenPlan` (generated), `District`,
-`StreetKit` (every street piece), `BuildRoot` (the kit a build uses), `Shophouse`, `Shops`, `Traffic`, `CarModel`, `DistrictSound`, `SkyGarden`,
-`SkyGardenSound`, the client templates `CarMotion` and `StreetSound`, and
+modules: `DistrictPlan`, `SkyGardenPlan` and `SkyCeilingPlan` (generated), `District`,
+`StreetKit` (every street piece), `BuildRoot` (the kit a build uses), `Shophouse`, `Shops`, `Traffic`, `CarModel`, `DistrictSound`, the client templates `CarMotion` and `StreetSound`, and
 `Build5o`.
 
 ### The build order in the place
@@ -411,10 +405,8 @@ sync (the runbook's §1.7, `Build5o`'s header; `Build5o.kit()` reads
    `Build5o.swap("context", folder)` (the old one to
    `ServerStorage.DalbitContext_Pre5o`);
 3. the same for `"district"` (`Workspace.DalbitDistrict`);
-4. `Build5o.garden(folder)` and `Build5o.swap("garden", folder)` into the new
-   `Workspace.DalbitContext` (after the context);
-5. `Build5o.settings()` (FallenPartsDestroyHeight);
-6. the locks gate with `_G.gateRoots` the Building, the Context and the
+4. `Build5o.settings()` (FallenPartsDestroyHeight);
+5. the locks gate with `_G.gateRoots` the Building, the Context and the
    District, and the part counts per root against the cap; the Building's
    joints and coplanar gate offline. No snapshot rows or `.sums` for the new
    roots (DECISIONS 5o-29).

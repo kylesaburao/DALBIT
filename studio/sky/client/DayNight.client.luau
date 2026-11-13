@@ -7,7 +7,7 @@
 -- lit all day) is lit from its hour to that hour's dawn mirror: its
 -- DayNight.attribute when set, else the hour of its light's kind (a child named in DayNight.kinds). Lit, its lights
 -- are on and a Neon part shows its own finish, read when it is found; off, its lights are off and a Neon part shows
--- DayNight.Off (the dark lens). Sounds: every AudioFader tagged DayNight.tag (SkyGardenSound) whose DayNight.sound
+-- DayNight.Off (the dark lens). Sounds: every AudioFader tagged DayNight.tag whose DayNight.sound
 -- attribute is "day" or "night" runs at its own volume, read when it is found, while the sun is up (day) or from
 -- sunset to sunrise (night), else 0, easing over its DayNight.fade attribute's seconds when the hour crosses Sun.set or
 -- its mirror. Parts and faders are

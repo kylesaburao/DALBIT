@@ -5,8 +5,8 @@
 -- When the last item is popped, head and tail go back to the start in place (no new table).
 -- It holds whatever it is given, duplicates included: the caller keeps its own record of what is waiting.
 -- Pure Luau, no Roblox API; tested offline by studio/context/tests/skyceilingqueue.luau.
--- ModuleScript at ServerStorage.DalbitContext.SkyCeilingQueue; SkyCeiling.build clones it into the SkyCeiling model
--- beside the glow, which finds it by Kit.SkyArt.QueueModule. Mirror of studio/context/SkyCeilingQueue.luau in the
+-- ModuleScript at ServerStorage.DalbitContext.SkyCeilingQueue; nothing in the place clones it yet; it stays
+-- for the park's glow, where it sits beside the glow, which finds it by Kit.SkyArt.QueueModule. Mirror of studio/context/SkyCeilingQueue.luau in the
 -- project folder.
 
 -- items[head..tail] wait, in order; empty when head > tail
