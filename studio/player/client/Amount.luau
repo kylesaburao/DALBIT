@@ -5,7 +5,8 @@
 -- with MOON written out. The run's screen space is AmountRules.layout's: every piece stands at its x, the run as
 -- wide as the layout claims, each word measured at the size it is drawn at (its look's size times its scale) on the HUD
 -- face's measured advances (HudFontMetrics, the one measure every column of amounts is sized from) and its box that
--- width rounded up to the whole px, so the engine's text fits it at any scale (the compact header's figure).
+-- width in the house's whole-px rule (HudTypeRules.boxOf), so the engine's text fits it at any scale (the compact
+-- header's figure).
 --   Amount.new(parent?, words, look) -> Amount   a run at look.size (a HudText.Size name) in look.role (a
 --       HudText.Role name), scaled by look.scale (HudText.scale's; default 1); its root a clear Frame the run's width
 --       and one line tall (you set Position, AnchorPoint and LayoutOrder; the root's Size is the run's)

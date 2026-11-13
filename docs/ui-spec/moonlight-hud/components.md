@@ -446,10 +446,12 @@ track sizes each pill from its words' measured width (`HudFontMetrics`, the trac
 the one its fit reads: compact, the pills keep `CompactTabPaddingX` however narrow the room beside the balance and
 SAVING OFF's Tag, which always shows its words (`MoonLayout.headerFit`; PhoneStats, PhoneGoals). Where the track is
 wider than its room it scrolls across inside it: the room keeps the track's well, line and round caps
-(`HudTracks.frame`) and the pills scroll inside the line (a `bare` track, `MoonLayout.scrollTrack`) with a fade at each
-end where more lies past, the least that shows the selected pill whole and clear of those fades
-(`MoonScrollRules.tabScroll`); an unselected pill at an end may be cut, as the phone boards draw it, never the track's
-own ends. The phone slot Track (PhoneShop) keeps its well, line and round caps on a fixed strip (`HudTracks.frame`) and
+(`HudTracks.frame`) and the pills scroll inside the line (a `bare` track, `MoonLayout.scrollTrack`, its canvas the
+model's width) with a `ScrollFade` (24) fade at each end where more lies past, the least that shows the selected pill
+whole and clear of those fades (`MoonScrollRules.tabScroll`). Each faded end cuts an unselected pill's words by half the
+fade or more, as the phone boards draw it (PhoneItem at 667, PhoneStats), so the next pill always shows: the room is
+narrowed where it would cut none (`MoonScrollRules.trackView`, one width for every selected tab) and the scroll moves to
+the nearest that cuts so (`MoonScrollRules.trackScroll`); never the track's own ends. The phone slot Track (PhoneShop) keeps its well, line and round caps on a fixed strip (`HudTracks.frame`) and
 scrolls its pills inside the line (a `bare` track), the fades inside the caps, the chosen slot in view; each slot Pill
 is its words' measured width and `ChipPaddingX` each side, `TrackPadding` apart (`MoonShopRules.stripPills`).
 
@@ -579,7 +581,9 @@ slot and the grid holds that slot's Cards alone, two across with no heading, eac
 `PhoneCardPicture` 64 preview over its name and Amount (`MoonCard.new`). Off a phone a compact grid keeps the Tablet
 board's 84-tall tiles (`CompactCardHeight`) under each slot's heading.
 
-It is glass at `TrackFillTransparency` with `CornerRadius` corners and `RowGap` padding. The name (VALUE) and the
+It is glass at `TrackFillTransparency` (Led, the boards' .06 fill) with `CornerRadius` corners, its `RingWidth` ring
+inside its box (border-box: a grid's gap shows whole between two rings; MOON's Card is 128 on a phone and its tile 84
+off one, rings included) and `RowGap` padding. The name (VALUE) and the
 Amount (META, Rest) sit `TightGap` apart under the preview. States: rest (40 % ring), hover (75 %), pressed (14 %
 tint), selected (lit), focus (outside) and unavailable (20 %). A Card has no pending state; its actions pend in its
 Pane.

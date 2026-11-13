@@ -12,7 +12,8 @@
 --       - spec.state     Rest, Selected or Unavailable (HudNames.PickState);
 --       - spec.onActivated   run on a press in a state that takes one (Rest, Selected);
 --       - props.size     the grid's cell, px at ReferenceHeight, the same for every card (MOON: CardHeight tall).
---       The card is glass at TrackFillTransparency with CornerRadius corners, a RingWidth ring and RowGap padding;
+--       The card is glass at TrackFillTransparency with CornerRadius corners, a RingWidth ring inside its box (the
+--       boards' border-box: a grid's gap shows whole between two rings) and RowGap padding;
 --       hover lifts its ring, a press tints its face (SelectedFillTransparency), Selected lights its ring, Unavailable
 --       dims it and takes no press; gamepad focus is the Led ring outside, its corners concentric with the card's
 --       (HudChips.focus with CornerRadius). It has no pending state.
@@ -229,6 +230,7 @@ local function Card(scope: Scope, props: HudProps.CardProps): TextButton
 		},
 	})
 	local ring = HudText.ring(root, HudText.RingRole.Rest)
+	ring.BorderStrokePosition = Enum.BorderStrokePosition.Inner
 	scope:Hydrate(ring)({
 		Transparency = scope:Computed(function(use): number
 			return use(look).ring

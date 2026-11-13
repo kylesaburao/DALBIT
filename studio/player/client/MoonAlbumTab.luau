@@ -449,7 +449,9 @@ local function layout(
 	else
 		cards.clearPane()
 		local root = stack(look, b, look.rowGap, false, false)
-		drawGrid(b, root, state.panelW - 2 * look.panelPad - V.ScrollPad - V.ScrollLane, album, ctx)
+		-- the panel's content box (MoonLayout.inset) less the scroller's pad and bar lane
+		local inset = MoonLayout.inset(state.mode, V, draw.D)
+		drawGrid(b, root, state.panelW - 2 * inset - V.ScrollPad - V.ScrollLane, album, ctx)
 	end
 end
 

@@ -10,6 +10,7 @@
 local Kit = require("./kit_arg").load(...)
 local AmountRules = require("../client/AmountRules")
 local HudFontMetrics = require("../client/HudFontMetrics")
+local HudTypeRules = require("../client/HudTypeRules")
 
 local D = Kit.Display
 local KIND = AmountRules.Kind
@@ -115,12 +116,16 @@ test("layout: every tier claims its width, items side by side from 0", function(
 		end
 		eq(coin.width, math.ceil(x), size .. ": the run's width")
 		eq(coin.height, px, size .. ": one line")
-		local want = math.ceil(measure("CONFIRM")) + m.space + m.icon + m.gap + math.ceil(measure(FIGURE))
-		eq(coin.width, math.ceil(want), size .. ": words, space, coin, gap, figure (each word its whole px)")
+		local want = HudTypeRules.boxOf(measure("CONFIRM"))
+			+ m.space
+			+ m.icon
+			+ m.gap
+			+ HudTypeRules.boxOf(measure(FIGURE))
+		eq(coin.width, math.ceil(want), size .. ": words, space, coin, gap, figure (each word its whole-px box)")
 		local word = AmountRules.layout(text, false, measure, m)
 		eq(#word.items, 1, size .. ": the word form is one text")
 		eq(word.items[1].text, "CONFIRM MOON " .. FIGURE, size .. ": its words")
-		eq(word.width, math.ceil(measure("CONFIRM MOON " .. FIGURE)), size .. ": its width")
+		eq(word.width, HudTypeRules.boxOf(measure("CONFIRM MOON " .. FIGURE)), size .. ": its width")
 	end
 end)
 
@@ -133,34 +138,37 @@ end)
 
 -- the g2 batch-E capture at 667 x 375: the compact header's 9,999,999 (the Figure tier scaled to CompactFigureSize) had
 -- a 95 px word box (a measure at the Figure size, scaled) while the engine's TextBounds was 96, so hud_overlap read
--- fits=false. A Word's box is its measure at the drawn size rounded up to the whole px, never under the engine's whole
--- px TextBounds
-test(
-	"layout: a word's box is its measure at the drawn size, rounded up to the whole px (667 header, 9,999,999)",
-	function()
-		local px = Kit.MoonPanel.CompactFigureSize
-		local m = AmountRules.metrics(px, D)
-		local figure = "9,999,999"
-		local measure = function(words: string): number
-			return HudFontMetrics.width(words, px)
-		end
-		local l = AmountRules.layout(AmountRules.amount(figure, figure), true, measure, m)
-		local word = l.items[#l.items]
-		eq(word.kind, KIND.Word, "the figure last")
-		eq(
-			word.w,
-			math.ceil(HudFontMetrics.width(figure, px)),
-			"the figure's box: its width at the drawn px, rounded up"
-		)
-		truthy(word.w >= HudFontMetrics.width(figure, px), "the box holds the text")
-		truthy(word.w == math.floor(word.w), "a whole px")
-		for _, size in SIZES do
-			local at = D[size .. "TextSize"]
-			local w = AmountRules.layout("ODD WORDS 1.5", false, measureAt(at), AmountRules.metrics(at, D)).items[1].w
-			eq(w, math.ceil(measureAt(at)("ODD WORDS 1.5")), size .. ": a word box in whole px")
-		end
+-- fits=false. The g2 r5 capture at 844 x 390: a phone slot word's box was its measure rounded up, exactly its width
+-- (68 in 68), and TextFits read false. A Word's box is its measure at the drawn size in the house's whole-px rule
+-- (HudTypeRules.boxOf: up to the whole px and its slack), wider than the text even where the measure is a whole px
+test("layout: a word's box is its measure at the drawn size in the whole-px rule (667 header, 9,999,999)", function()
+	local px = Kit.MoonPanel.CompactFigureSize
+	local m = AmountRules.metrics(px, D)
+	local figure = "9,999,999"
+	local measure = function(words: string): number
+		return HudFontMetrics.width(words, px)
 	end
-)
+	local l = AmountRules.layout(AmountRules.amount(figure, figure), true, measure, m)
+	local word = l.items[#l.items]
+	eq(word.kind, KIND.Word, "the figure last")
+	eq(
+		word.w,
+		HudTypeRules.boxOf(HudFontMetrics.width(figure, px)),
+		"the figure's box: its width at the drawn px, in the whole-px rule"
+	)
+	truthy(word.w > HudFontMetrics.width(figure, px), "the box is wider than the text")
+	truthy(word.w == math.floor(word.w), "a whole px")
+	for _, size in SIZES do
+		local at = D[size .. "TextSize"]
+		local w = AmountRules.layout("ODD WORDS 1.5", false, measureAt(at), AmountRules.metrics(at, D)).items[1].w
+		eq(w, HudTypeRules.boxOf(measureAt(at)("ODD WORDS 1.5")), size .. ": a word box in whole px")
+	end
+	-- a measure that is a whole px already (the slot strip's 68) still gets a box wider than it
+	local whole = AmountRules.layout("WORD", false, function(): number
+		return 68
+	end, AmountRules.metrics(D.LabelTextSize, D)).items[1].w
+	truthy(whole > 68, "a whole-px measure's box is wider than the text")
+end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

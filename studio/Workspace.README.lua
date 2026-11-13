@@ -6608,8 +6608,10 @@ Amounts       Every MOON amount on every screen (brief 61 item 171: the
               a marked run inside a screen's words carrying both forms,
               AmountRules.amount; its layout claims the run's width at every
               text tier, each word's box its HudFontMetrics width at the
-              drawn size rounded up to the whole px, so the engine's text
-              always fits it) and Amount (the thin view: a run, or
+              drawn size in the house's whole-px rule (HudTypeRules.boxOf:
+              up to the whole px and one px more), so the engine's text
+              always fits it; the MOON tab track's and phone slot strip's
+              words take the same rule) and Amount (the thin view: a run, or
               Amount.into on a text HudText made). No screen builds an amount by hand
               (studio/player/tests/amount_scan.sh); offline test
               studio/player/tests/amount.luau.
@@ -6674,7 +6676,9 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               HudTracks.track's padding, gap and line; BC-MOON-22). The
               compact frame is the phone boards' CompactChrome (86 px:
               CompactPadding inside the edge, the 50 px header, one
-              RowGap, no edge line), so a phone's body is 239 px at
+              RowGap, no edge line), its content inset at every edge
+              CompactPadding inside the ring (MoonLayout.inset: a 698 px
+              panel's content 670 across), so a phone's body is 239 px at
               844 x 390 and 229 at 667 x 375 (brief 61 item 168). The
               compact panel's ring lies inside its rect (the boards'
               border), so flush with the topbar's inset it is never cut;
@@ -6688,13 +6692,18 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               667 x 375); a track wider than its region scrolls across
               inside it: the region (TrackRegion) draws the track's fill,
               line and round caps (TrackCap) and the tabs scroll bare in
-              the clip inside its line (TrackWindow, TrackScroll,
-              StripFade at its ends; MoonLayout.scrollTrack), so nothing
-              overhangs the panel's edge and no end is cut flat; it
-              scrolls the least that
-              shows the selected tab whole and clear of the fades, from
-              the track's model (MoonScrollRules.tabScroll), again when
-              the clip settles. A layout that turns the panel wide or
+              the clip inside its line (TrackWindow, TrackScroll, its
+              canvas the model's width, ScrollFade (24 px) at its ends;
+              MoonLayout.scrollTrack), so nothing overhangs the panel's
+              edge and no end is cut flat. Each faded end cuts a tab's
+              words by half the fade or more, so the next tab always
+              shows cut (brief 61 item 196.1): the region is the room
+              left, or the widest narrower one at which every tab can
+              be shown so (MoonScrollRules.trackView, one width for every
+              selected tab); it scrolls to show the selected tab whole
+              and clear of the fades, the least that does, or the
+              nearest that also cuts so (MoonScrollRules.trackScroll),
+              again when the clip settles. A layout that turns the panel wide or
               compact, or moves the compact body to the other room
               (MoonPaneCompact.redraws), draws the tab anew. In Studio the LocalPlayer
               attribute MoonBalanceFixture (Kit.MoonPanel's
@@ -6707,11 +6716,17 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               preview's hint reads RS TURN and Y ON ME OR ON SHOW in place
               of DRAG TO TURN; LB and RB step through the tabs, B steps
               back or closes, Y toggles the preview's views. Under an edge line the tab's body scrolls when the
-              screen cuts it short, its scroll bar (RingWidth, Rest) drawn
-              only then, at the outer end of a strip past its content as
-              wide as a focus ring's reach (ButtonFocusGap and RingWidth),
-              inside the panel's edge, as SHOP's scroller bar stands
-              (MoonLayout.bodyEdge). A section title partly past the top or bottom
+              screen cuts it short, its clip reaching a focus ring's
+              reach (ButtonFocusGap and RingWidth) past its content,
+              inside the panel's edge (MoonLayout.bodyEdge). Every MOON
+              scroller (the body, SHOP's, OWNED's and STORE's grids) has
+              the one bar (MoonFade.bar): ScrollBarWidth (2 px), Led at
+              RingTransparency (.4), its right edge ScrollBarWidth in from
+              its content box's right (MoonLayout.barInset; the boards'
+              bar, 14 px in from a phone panel's ring), shown while it
+              scrolls; on a phone each also fades into the glass over its
+              bottom ScrollFade (24 px) while more lies under it
+              (MoonLayout.scrollFade). A section title partly past the top or bottom
               edge of any scroller holding it (the body, SHOP's and
               OWNED's grids) shows nothing until it is whole in view
               (MoonHeadings, MoonScrollRules.headingShows): no title is
@@ -6791,7 +6806,10 @@ OWNED         The items the player may use by slot (owned, the VIP set
               CompactCardHeight (84) tall, but a phone's SHOP slot holds
               Cards PhoneCardHeight (128) tall, the picture
               (PhoneCardPicture, 64) above the name, two across with no
-              heading (brief 61 item 195); SHOP and OWNED's grids keep a
+              heading (brief 61 item 195). Every card and tile is the
+              house Card's glass (Led at TrackFillTransparency, the
+              boards' .06) with its ring inside its box, so CardGap (8)
+              shows whole between two rings; SHOP and OWNED's grids keep a
               CardGap spacer before each heading after the first (24 px
               from a section's last cards to the next heading). The slot
               index lane fades into the glass over its bottom IndexFade

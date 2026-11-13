@@ -52,7 +52,7 @@ local Children = Fusion.Children
 local TIER = HudListRules.Tier
 local HEIGHTS: MoonContentRules.Heights = D
 local WIDTHS: MoonContentRules.Widths = D
-local ROOM = MoonTabFit.roomTokens(V)
+local ROOM = MoonTabFit.roomTokens(V, D)
 local MEASURE = MoonTabFit.measure(D)
 local CLEAR = 1 -- a fully clear frame (Roblox's transparency scale)
 local CLASS = table.freeze({ Frame = "Frame", List = "UIListLayout", Flex = "UIFlexItem" })

@@ -11,6 +11,7 @@
 local HudLayout = require("../client/HudLayout")
 local HudNames = require("../client/HudNames")
 local KitArg = require("./kit_arg")
+local MoonLayout = require("../client/MoonLayout")
 local MoonParts = require("../client/MoonParts")
 local MoonType = require("../client/MoonType")
 
@@ -219,13 +220,14 @@ test("scroll fades: 48 and 40 px, each shown while more lies past its edge", fun
 end)
 
 -- board-check R3-2: a compact tile's name ends RowGap before its NEW pill and truncates there, at the phones' and the
--- native compact panel's widths (two tiles across the panel inside CompactPadding, CardGap apart)
+-- native compact panel's widths (two tiles across the panel's content box, MoonLayout.inset, CardGap apart)
 test("R3-2: a compact tile's name keeps clear of its NEW pill and truncates before it", function()
 	local pillW = MoonParts.indexPillWidth(width(V.New, D.LabelTextSize), V)
 	-- the compact panels' widths (MoonLayout.compact beside every disc, moon_layout's matrix): 667 x 375 and 844 x 390
 	-- on touch, 1115 x 658 with a mouse
 	for _, panelW in { 471.8, 570.8, 1011.3 } do
-		local tileW = MoonParts.cells(panelW - 2 * V.CompactPadding, V.CardColumns, V.CardGap)
+		local inset = MoonLayout.inset(MoonLayout.Mode.Compact, V, D)
+		local tileW = MoonParts.cells(panelW - 2 * inset, V.CardColumns, V.CardGap)
 		local textRoom = MoonParts.tileTextRoom(tileW, D, V)
 		local nameRoom = MoonParts.tileNameRoom(textRoom, pillW, D)
 		eq(
