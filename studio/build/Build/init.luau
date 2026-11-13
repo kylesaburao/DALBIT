@@ -225,11 +225,22 @@ end
 
 local Systems = {}
 
--- The decks and the main slab stand behind the cladding's keep-out (Kit.Room.CladIn in from the plate's edge, clad by
--- Systems.Room), with no edge bands of their own; the slab's ledge strips run on to the plate edge over the cladding.
+-- With Kit.Room.Built the decks and the main slab stand behind the cladding's keep-out (Kit.Room.CladIn in from the
+-- plate's edge, clad by Systems.Room), with no edge bands of their own, and the slab's ledge strips run on to the plate
+-- edge over the cladding; without it the decks' bodies stand RECESS in from banded edges and the slab runs to the edge.
 function Systems.Structure(f)
-	local inset = Kit.Room.CladIn
+	local built = Kit.Room.Built
+	local r = D.RECESS
+	local inset = if built then Kit.Room.CladIn else r
 	local inner = { inset, inset, PLATE - inset, PLATE - inset }
+	local edges = if built
+		then {}
+		else {
+			{ name = "EdgeSouth", axis = "x", c = 0, a0 = 0, a1 = PLATE, outward = -1, corners = "through" },
+			{ name = "EdgeNorth", axis = "x", c = PLATE, a0 = 0, a1 = PLATE, outward = 1, corners = "through" },
+			{ name = "EdgeWest", axis = "y", c = 0, a0 = r, a1 = PLATE - r, outward = -1, corners = "butt" },
+			{ name = "EdgeEast", axis = "y", c = PLATE, a0 = r, a1 = PLATE - r, outward = 1, corners = "butt" },
+		}
 	-- the deck below carries the finishes FINISH_T under the datum, and drops under the pit and the lounge
 	local below = {}
 	for _, b in Surfaces.minus(inner, { Plan.DANCE, Plan.CLUB_LOUNGE }) do
@@ -238,8 +249,8 @@ function Systems.Structure(f)
 	table.insert(below, { "BodyUnderPit", rect(Plan.DANCE), Plan.Z_LOWER - Plan.PIT_DEPTH - D.FINISH_T })
 	-- and under ECLIPSE's sunken sofa lounge
 	table.insert(below, { "BodyUnderLounge", rect(Plan.CLUB_LOUNGE), Plan.Z_LOWER - Plan.CLUB_LOUNGE_DROP - D.FINISH_T })
-	Build.Structure.deck(f, "MegaDeckBelow", below, Plan.Z_DECK_BOT, Plan.Z_LOWER, {})
-	Build.Structure.deck(f, "MegaDeckAbove", { { "Body", inner } }, Plan.Z_SOFFIT, Plan.Z_DECK_TOP, {})
+	Build.Structure.deck(f, "MegaDeckBelow", below, Plan.Z_DECK_BOT, Plan.Z_LOWER, edges)
+	Build.Structure.deck(f, "MegaDeckAbove", { { "Body", inner } }, Plan.Z_SOFFIT, Plan.Z_DECK_TOP, edges)
 	-- the slab stops at the stair void, and under each water channel it is recessed to the
 	-- bottom of the channel's basin
 	local holes = { Plan.VOID }
@@ -247,7 +258,7 @@ function Systems.Structure(f)
 		table.insert(holes, ch)
 	end
 	local bodies = {}
-	for _, b in Surfaces.minus(inner, holes) do
+	for _, b in Surfaces.minus(if built then inner else { 0, 0, PLATE, PLATE }, holes) do
 		table.insert(bodies, { "Slab", b })
 	end
 	local zBasin = Plan.Z_MAIN - Plan.CHANNEL_DROP - D.BASIN_D
@@ -296,17 +307,24 @@ function Systems.Stair(f)
 	Build.Stair.stair(f, "MonolithicStair")
 end
 
--- Both floors' facade on all four sides, finless (brief 66 answers 3 and 21.4; every line passes noFins): the main floor's bays, and the lower
--- floor's along UMBRA and ECLIPSE, which are open to it (Plan.TINTED_GLASS, in TintedGlass), and in front of HWA's
--- solid walls, every span the tints leave, in TowerOak panels (Kit.Room.Finish.Oak; answer 21.17).
+-- Both floors' facade on all four sides: the main floor's bays, and the lower floor's in front of its solid walls (house
+-- Glass) and along UMBRA and ECLIPSE, which are open to it (Plan.TINTED_GLASS, in TintedGlass). Without Kit.Room.Built
+-- the main floor's fins run over both floors, with fins under the open portal; with it every line is finless (brief 66
+-- answers 3 and 21.4; every line passes noFins), and in front of HWA's solid walls every span the tints leave is in
+-- TowerOak panels (Kit.Room.Finish.Oak; answer 21.17).
 function Systems.Envelope(f)
+	local built = Kit.Room.Built
 	local zM, zS, zL, zC = Plan.Z_MAIN, Plan.Z_SOFFIT, Plan.Z_LOWER, Plan.Z_LOWER_CEIL
 	for _, l in Facade.mainLines() do
-		l.opts.noFins = true
-		Facade.facadeBays(f, "Glass" .. l.name, nil, l, zM, zS, zL, zS, l.opts)
+		if built then
+			l.opts.noFins = true
+		end
+		Facade.facadeBays(f, "Glass" .. l.name, if built then nil else "Fins" .. l.name, l, zM, zS, zL, zS, l.opts)
 	end
 	for _, l in Facade.lowerLines() do
-		l.opts.noFins = true
+		if built then
+			l.opts.noFins = true
+		end
 		local tinted = {}
 		for _, t in tintedLines() do
 			if t.axis == l.axis and t.c == l.c then
@@ -317,14 +335,17 @@ function Systems.Envelope(f)
 		for _, s in tinted do
 			table.insert(l.opts.tints, { s[1], s[2], F.TintedGlass })
 		end
-		for _, s in Build.Room.cut(l.a0, l.a1, tinted) do
-			table.insert(l.opts.tints, { s[1], s[2], Kit.Room.Finish.Oak })
+		if built then
+			for _, s in Build.Room.cut(l.a0, l.a1, tinted) do
+				table.insert(l.opts.tints, { s[1], s[2], Kit.Room.Finish.Oak })
+			end
 		end
-		Facade.facadeBays(f, "Glass" .. l.name, nil, l, zL, zC, zL, zC, l.opts)
+		Facade.facadeBays(f, "Glass" .. l.name, if built then nil else "Fins" .. l.name, l, zL, zC, zL, zC, l.opts)
 	end
 end
 
--- MOONLIGHT's walls as a room of GUST (brief 66 answer 21.23): the cladding, Build/Room's elements
+-- MOONLIGHT's walls as a room of GUST (brief 66 answer 21.23): the cladding, Build/Room's elements; in Build.SYSTEMS
+-- only with Kit.Room.Built
 function Systems.Room(f)
 	Build.Room.build(f)
 end
@@ -413,9 +434,10 @@ function Systems.Portal(f)
 	Surfaces.lawn(f, "LawnBed", rect(L), zSlab, zLawn, {})
 	cabana(f, Plan.CABANA_Y[1])
 	terraceGrill(f, Plan.TERRACE_Y[1])
-	-- each end opens onto gust-hall's bridge (answer 21.19; Kit.Room.Gate)
-	Facade.portalEnd(f, "SouthEnd", x0, x1, 0, 1, zSlab, Plan.Z_MAIN, Kit.Room.Gate)
-	Facade.portalEnd(f, "NorthEnd", x0, x1, PLATE, -1, zSlab, Plan.Z_MAIN, Kit.Room.Gate)
+	-- with Kit.Room.Built each end opens onto gust-hall's bridge (answer 21.19; Kit.Room.Gate), else a balustrade closes it
+	local gate = if Kit.Room.Built then Kit.Room.Gate else nil
+	Facade.portalEnd(f, "SouthEnd", x0, x1, 0, 1, zSlab, Plan.Z_MAIN, gate)
+	Facade.portalEnd(f, "NorthEnd", x0, x1, PLATE, -1, zSlab, Plan.Z_MAIN, gate)
 	Build.Raft.soffit(f, "Soffit", { x0, 0, x1, PLATE }, Plan.Z_SOFFIT)
 end
 
@@ -869,8 +891,7 @@ function Systems.Sound(f)
 end
 
 Build.SYSTEMS = {
-	"Structure", "Core", "Stair", "Envelope", "Room", "Main", "Portal", "EastWing", "Lower", "Lighting", "Spawn",
-	"Sound",
+	"Structure", "Core", "Stair", "Envelope", "Main", "Portal", "EastWing", "Lower", "Lighting", "Spawn", "Sound",
 }
 
 function Build.system(root, name)
@@ -1289,8 +1310,9 @@ end
 -- (Plan.PINE_BAYS), which grow a pine, and the herb bay (Plan.HERB_BAY), which keeps its tree in an
 -- oak-edged herb box; at each open end a row of very rich oak loungers (Build.Service.lounger) with
 -- two umbrellas in the gaps after the UMBRELLA_GAPS loungers and a long dark-stone bench, their backs
--- toward the portal's middle, facing out; on each end's balustrade a lean rail, up to the opening's west gate post; and
--- the telescopes (Plan.TELESCOPES) outside the opening, looking out of the nearer end.
+-- toward the portal's middle, facing out; on each end's balustrade a lean rail (with Kit.Room.Built up to the opening's
+-- west gate post); and the telescopes (Plan.TELESCOPES; with Kit.Room.Built those outside the opening), looking out of
+-- the nearer end.
 function Zones.Portal.Garden(f)
 	local Service = Build.Service
 	local zM = Plan.Z_MAIN
@@ -1363,19 +1385,19 @@ function Zones.Portal.Garden(f)
 		Fitout.bench(m, { bx[1], row[1], bx[2], row[2] }, zM, zM + Plan.SEAT_Z, yaw, P.BlackStone)
 		flush(f)
 	end
-	-- the corridor ends' opening (the user, 21.19: "Yes, drop and shorten"; Kit.Room.Gate, a frozen-Plan change on the
-	-- user's word): a lean rail stops on the west gate post (Kit.Room.LeanRailEnd), one lying wholly east of it is not
-	-- built, and a telescope standing inside the opening is not built
-	local gate, railEnd = Kit.Room.Gate, Kit.Room.LeanRailEnd
+	-- with Kit.Room.Built, the corridor ends' opening (the user, 21.19: "Yes, drop and shorten"; Kit.Room.Gate, a
+	-- frozen-Plan change on the user's word): a lean rail stops on the west gate post (Kit.Room.LeanRailEnd), one lying
+	-- wholly east of it is not built, and a telescope standing inside the opening is not built
+	local built, gate, railEnd = Kit.Room.Built, Kit.Room.Gate, Kit.Room.LeanRailEnd
 	for _, r in Plan.LEAN_RAILS do
-		if r[1] < railEnd then
+		if not built or r[1] < railEnd then
 			local m, flush = Kit.chunk("LeanRail_" .. r[2])
-			Service.leanRail(m, { r[1], r[2], math.min(r[3], railEnd), r[4] }, zM)
+			Service.leanRail(m, if built then { r[1], r[2], math.min(r[3], railEnd), r[4] } else r, zM)
 			flush(f)
 		end
 	end
 	for _, t in Plan.TELESCOPES do
-		if t[1] <= gate[1] or t[1] >= gate[2] then
+		if not built or t[1] <= gate[1] or t[1] >= gate[2] then
 			local m, flush = Kit.chunk("Telescope_" .. t[1] .. "_" .. t[2])
 			Service.telescope(m, t[1], t[2], zM, if t[2] < PLATE / 2 then -1 else 1)
 			flush(f)
@@ -4439,7 +4461,8 @@ end
 function Zones.Main.Architecture(f)
 	Build.Architecture.main(f)
 end
--- the room of GUST's sitting steps on the west face and the north-west corner (Build/RoomSteps)
+-- the room of GUST's sitting steps on the west face and the north-west corner (Build/RoomSteps); in Build.ZONES only
+-- with Kit.Room.Built
 function Zones.Room.Steps(f)
 	Build.RoomSteps.build(f)
 end
@@ -4454,8 +4477,15 @@ Build.ZONES = {
 	{ "Main", "Restrooms" }, { "Lower", "Restrooms" }, { "Main", "Lobby" }, { "Lower", "Lobby" }, { "Main", "Stair" },
 	{ "Main", "Architecture" },
 	{ "Main", "Water" },
-	{ "Room", "Steps" },
 }
+
+-- The room of GUST (Systems.Room after Systems.Envelope, and its zone Zones.Room.Steps last) is listed only with
+-- Kit.Room.Built, so without it the Building has no Room folder.
+if Kit.Room.Built then
+	local envelope = assert(table.find(Build.SYSTEMS, "Envelope"), "Build.SYSTEMS: no Envelope")
+	table.insert(Build.SYSTEMS, envelope + 1, "Room")
+	table.insert(Build.ZONES, { "Room", "Steps" })
+end
 
 function Build.zone(root, system, name)
 	local build = Zones[system] and Zones[system][name]
