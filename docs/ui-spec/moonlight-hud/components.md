@@ -18,7 +18,7 @@ single source of its number; the px beside it is only a reading aid. Names marke
 ```
 tokens          Kit.Display: colours, text tiers, the spacing ladder, heights, widths, radii, motion
 └─ primitives   Text (on a tier) · Icon · Amount (coin or R$ and number) · Tag · KeyCap · Rule
-   └─ controls  Button (6 roles, 1 height, 4 widths) · Toggle · Pill · Disc · Stepper · Slider · Field
+   └─ controls  Button (6 roles, 1 height, 5 widths) · Toggle · Pill · Disc · Stepper · Slider · Field
       └─ groups ActionStack · PriceBlock · PaneHeader · Notice · Track · ListRow
          └─ containers  Pane · EdgePanel · Card · SlotPill (Emergency, Status, Toast, Bar) · Strip
             └─ screens  compose containers; own only their listed instruments (section 6)
@@ -220,7 +220,7 @@ There is one button. Every pressable word or icon in a HUD panel is a Button.
 
 ```luau
 export type Role = "Primary" | "Secondary" | "Tertiary" | "Spend" | "Robux" | "Danger"
-export type Width = "Stack" | "Half" | "Row" | "Fit"
+export type Width = "Stack" | "Half" | "Row" | "Fit" | "Panel"
 export type State = "Rest" | "Lit" | "Unavailable" | "Pending"
 export type ButtonSpec = {
 	role: Role,
@@ -278,12 +278,10 @@ Widths:
 | Half | (`StackWidth` − `RowGap`) / 2 = 136 | ActionStack's pair row |
 | Row | `RowActionWidth` 120 | a wide list's own action column (GOALS CLAIM); the Bar. Never in a 320 Pane |
 | Fit | its words + 2 `ChipPaddingX`, at least `ButtonHeight` | PaneHeader (BACK, MORE); SlotPill (compact) |
+| Panel | the lift-slot Pane's content width: `Kit.Lifts.Hud.Width` less 2 (`RingWidth` + `PanelPadding`), 188, or the Pane's wider content | the lift HUD's floor chips; the sky car panel (brief 68) |
 
 **Compact** is for SlotPill only (item 173). The face is `PillSmallHeight` 28 tall with `ChipPaddingX` 12 each side
-and ACTION words in the role's colours. The hit box is the SlotPill's full `ButtonHeight`. A compact face can't hold a
-KeyCap (`KeyCapSize` 28), so a compact Button's `key` stands `RowGap` before its face, inside its hit box, on keyboard
-and gamepad only; the focus ring wraps the face alone (brief 68, the sky car pill:
-`docs/ui-spec/sky-car-hud/Parts.dc.html` section 1).
+and ACTION words in the role's colours. The hit box is the SlotPill's full `ButtonHeight`.
 
 States:
 
@@ -550,6 +548,12 @@ content, such as the DJ panel's LOAD list, its MORE menu and the LEAVE THE DECKS
 
 A Pane also stands alone in a fixed screen slot for a screen's card: the job card and the PASS card (`WorkCard`), and
 the DJ moments (rating, set end, B2B). The same rules apply.
+
+**The lift slot.** A Pane for a ride stands in the lift HUD's slot (`LiftHudLayout.place`): `ScreenMargin` in from the
+safe area's left, centred in the usable height, or under `Kit.Lifts.Hud.SmallBelow` its bottom `SmallBottom` of the
+usable height up. It is `Kit.Lifts.Hud.Width` (232) wide with its edge line, wider only when its widest content needs
+it, and its Buttons are Panel wide. The lift HUD and the sky car panel (brief 68,
+`docs/ui-spec/sky-car-hud/Parts.dc.html`) use it; they never show together.
 
 ### EdgePanel
 
