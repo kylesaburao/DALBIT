@@ -5,3 +5,4 @@
 {"id":"sky-rain:5","writer":"sky-rain","seq":5,"t":"2026-11-13T17:46:58.486Z","task":"sky-rain:cand-r2","kind":"step","stage":"merge mask-ta clean; merging client","n":1,"total":5}
 {"id":"sky-rain:6","writer":"sky-rain","seq":6,"t":"2026-11-13T17:47:24.855Z","task":"sky-rain:spec-sync","kind":"step","stage":"sources read; consulting advisor before edits","n":3,"total":5}
 {"id":"sky-rain:7","writer":"sky-rain","seq":7,"t":"2026-11-13T17:48:27.124Z","task":"sky-rain:cand-r2","kind":"step","stage":"merged (4 conflicts resolved) and fallOf on Kit.windToward; running which_suites","n":2,"total":5}
+{"id":"sky-rain:8","writer":"sky-rain","seq":8,"t":"2026-11-13T17:49:00.888Z","task":"sky-rain:cand-r2","kind":"step","stage":"176 suites running (pid 98334)","n":3,"total":5}
