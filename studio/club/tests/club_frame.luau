@@ -1,17 +1,21 @@
 --!strict
 -- Offline tests of ECLIPSE's plan angles and the club life's plan-world mappings on the building frame
 -- (studio/build/BuildingFrame.luau): RigCache's loop angles (RigCache.build's plateDir), ClubRigFixtures.around (the
--- heads' angle round their middle), ClubLifeGeo.mappings (djSpot, worldDir, planOf, routeFeet) and ClubLifeGeo.new's
--- frame-bound fields (the club and vestibule plate boxes, the pit's plate centre, world centre and dancing spots). At the
--- identity frame each gives today's numbers (Kit.world's axes) exactly; on a turned, raised frame each gives the plan's
--- own angles and points back, planOf undoes djSpot and routeFeet, and the plate boxes stay the plan's. Run from the repo
--- root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/club_frame.luau studio/club/client/ClubRigFixtures.luau studio/build/BuildingFrame.luau kit studio/npc/tests/kit.luau studio/club/ClubLifeGeo.luau
+-- heads' angle round their middle), ClubLifeGeo.mappings (djSpot, worldDir, planOf, routeFeet), ClubLifeGeo.new's
+-- frame-bound fields (the club and vestibule plate boxes, the pit's plate centre, world centre and dancing spots) and
+-- ClubRigHaze's pit footprint (the construction rect its field's make hands ClubRave.hazeField, from the PitBox the Build
+-- stamps with Build/OnFrame.luau's box and sets on the frame). At the identity frame each gives today's numbers
+-- (Kit.world's axes) exactly; on a turned, raised frame each gives the plan's own angles and points back, planOf undoes
+-- djSpot and routeFeet, the plate boxes stay the plan's and the pit footprint stays its box's construction rect. Run
+-- from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/club_frame.luau studio/club/client/ClubRigFixtures.luau studio/build/BuildingFrame.luau kit studio/npc/tests/kit.luau studio/club/ClubLifeGeo.luau studio/club/client/ClubRigHaze.luau studio/build/Build/OnFrame.luau
 -- The runner passes ClubRigFixtures' and BuildingFrame's sources, Kit's source, studio/npc/tests/kit.luau (the Roblox
--- stubs' host) and ClubLifeGeo's source in as `...`; ClubLifeGeo loads with a test Vector2 and its requires. BuildingFrame loads here with a test vector for Vector3 (its toWorld builders need one) and
--- ClubRigFixtures behind its requires (its DalbitShared ones have no offline path). It prints one line per test and ends
--- with the totals; it exits with an error when a test fails.
-local fixturesSrc, frameSrc, kitSrc, stubsHostSrc, geoSrc = ...
+-- stubs' host), ClubLifeGeo's, ClubRigHaze's and OnFrame's sources in as `...`; ClubLifeGeo loads with a test Vector2
+-- and its requires. BuildingFrame loads here with a test vector for Vector3 (its toWorld builders need one) and
+-- ClubRigFixtures behind its requires (its DalbitShared ones have no offline path); ClubRigHaze, OnFrame and a second
+-- BuildingFrame load under studio/context/tests/seoul_mock.luau's stand-ins, whose CFrame turns. It prints one line per
+-- test and ends with the totals; it exits with an error when a test fails.
+local fixturesSrc, frameSrc, kitSrc, stubsHostSrc, geoSrc, hazeSrc, onFrameSrc = ...
 local Kit, Plan = require("./KitShim")(kitSrc, stubsHostSrc)
 local ClubSpots = require("../../npc/ClubSpots")
 local HouseRules = require("../../npc/HouseRules")
@@ -40,7 +44,10 @@ local function eq(a: unknown, b: unknown, what: string)
 		error(string.format("%s: expected %s, got %s", what, tostring(b), tostring(a)), 2)
 	end
 end
-local NEAR = 1e-9 -- the turned frame's round-off allowance
+-- the turned frame's round-off allowance: its world coordinates reach about 1.5e3 studs, where a double's spacing is
+-- about 2.3e-13, so the frame's few products and sums stay near 1e-12; 1e-9 is a thousandfold over that and still far
+-- under any distance the club is built to
+local NEAR = 1e-9
 local function near(a: number, b: number, what: string)
 	if math.abs(a - b) > NEAR then
 		error(string.format("%s: expected %.12g, got %.12g", what, b, a), 2)
@@ -429,6 +436,132 @@ test(
 		end
 	end
 )
+
+-- ClubRigHaze's pit footprint: ClubRigHaze exports only step, so the footprint is read where its field's make hands it
+-- on, through a ClubRave whose hazeField keeps its pit argument and gives no columns. ClubRigHaze, OnFrame and a second
+-- BuildingFrame run under seoul_mock's stand-ins, whose CFrame turns (the test vector above has no CFrame); Kit's frame
+-- is set per case, so the identity case takes ClubRigHaze's own identity path.
+local Mock = require("../../context/tests/seoul_mock")
+local ClubNames = require("../client/ClubNames")
+local MockVector3: any = Mock.load("return Vector3", "Vector3", {})
+local MockFrame: any = Mock.load(frameSrc, "BuildingFrame", {})
+local OnFrame: any = Mock.load(onFrameSrc, "OnFrame", {
+	["../BuildNames"] = BuildNames,
+	["../Kit"] = Kit,
+	["../BuildingFrame"] = MockFrame,
+})
+local HAZE, GEO, CLASS = ClubRigNames.Haze, ClubNames.Geometry, ClubRigNames.Class
+
+-- the pit's box in construction space (Kit.world's X = plan x, Z = -plan y): Plan.DANCE's rect, off the frame's anchor
+-- and longer north to south than east to west, from the lower floor to its ceiling; and its construction rect
+local DANCE = Plan.DANCE
+local PIT_LO = MockVector3.new(DANCE[1], Kit.Y0 + Plan.Z_LOWER, -DANCE[4])
+local PIT_HI = MockVector3.new(DANCE[3], Kit.Y0 + Plan.Z_LOWER_CEIL, -DANCE[2])
+local PIT_RECT = { DANCE[1], -DANCE[4], DANCE[3], -DANCE[2] }
+
+-- the pit rects ClubRigHaze's make hands ClubRave.hazeField in one step on frame f, with PitBox box and PitSize size
+local function pitRects(f: any, box: any, size: any): { { number } }
+	local rects: { { number } } = {}
+	local frameKit: any = setmetatable({ Building = f }, { __index = Kit })
+	local ClubRigHaze: any = Mock.load(hazeSrc, "ClubRigHaze", {
+		ClubNames = ClubNames,
+		ClubRave = {
+			hazeField = function(_x0: number, _z0: number, _x1: number, _z1: number, pit: { number }): { any }
+				table.insert(rects, pit)
+				return {}
+			end,
+		},
+		ClubRigHook = {
+			warnOnce = function(_: any, message: string)
+				error("ClubRigHaze warned: " .. message)
+			end,
+		},
+		ClubRigNames = ClubRigNames,
+		ClubRigState = {},
+		["../DalbitShared/BuildingFrame"] = MockFrame,
+		["../DalbitShared/Kit"] = frameKit,
+	})
+	-- ClubLife's haze values at Kit's, with no patches (a patch is an Instance, and the footprint is all this reads)
+	local attrs: { [string]: any } = {}
+	local hazeNames: { [string]: string } = HAZE
+	for hazeKey, name in hazeNames do
+		attrs[name] = Kit.ClubLife.Rave.Haze[hazeKey]
+	end
+	attrs[HAZE.Patches] = 0
+	attrs[GEO.ClubMin], attrs[GEO.ClubMax] = Kit.clubPlate()
+	local emitter = {
+		IsA = function(_: any, class: string): boolean
+			return class == CLASS.ParticleEmitter
+		end,
+	}
+	local state: any = {
+		cfg = { pitBox = box, pitSize = size, hazeBright = 1, hazeBurst = 0 },
+		life = {
+			GetAttribute = function(_: any, name: string): any
+				return attrs[name]
+			end,
+		},
+		fx = {
+			hazes = {},
+			mists = {},
+			hazeBand = {
+				FindFirstChildOfClass = function(_: any, class: string): any
+					return if class == CLASS.ParticleEmitter then emitter else nil
+				end,
+			},
+		},
+		field = {},
+		hazeFrame = {},
+		open = 0,
+		breath = 1,
+		off = false,
+		t = 0,
+	}
+	ClubRigHaze.step(state)
+	return rects
+end
+
+-- the one pit rect of a step is the pit box's construction rect
+local function footprintIs(rects: { { number } }, what: string)
+	eq(#rects, 1, what .. ": hazeField's calls")
+	for i, v in PIT_RECT do
+		near(rects[1][i], v, what .. " footprint " .. i)
+	end
+end
+
+test("ClubRigHaze's pit footprint, identity frame: the pit box's construction rect", function()
+	local box, size = OnFrame.box(PIT_LO, PIT_HI)
+	footprintIs(pitRects(IDENTITY, box, size), "identity")
+end)
+
+test("ClubRigHaze's pit footprint, turned frame: the stamped box (F * its box) gives the same rect back", function()
+	local F = MockFrame.cframe(TURNED, Kit.Y0)
+	-- F carries each floor corner of the box to where BuildingFrame's numbers put its plate point, and the corners'
+	-- world extent is not the construction rect, so the footprint below has the frame to undo
+	local wx0, wz0, wx1, wz1 = math.huge, math.huge, -math.huge, -math.huge
+	for _, cx in { PIT_LO.X, PIT_HI.X } do
+		for _, cz in { PIT_LO.Z, PIT_HI.Z } do
+			local w = F * MockVector3.new(cx, PIT_LO.Y, cz)
+			local x, y, z = MockFrame.plateToWorld(TURNED, cx, -cz, PIT_LO.Y - Kit.Y0)
+			local at = cx .. ", " .. cz
+			near(w.X, x, "F's corner X " .. at)
+			near(w.Y, y, "F's corner Y " .. at)
+			near(w.Z, z, "F's corner Z " .. at)
+			wx0, wz0, wx1, wz1 = math.min(wx0, w.X), math.min(wz0, w.Z), math.max(wx1, w.X), math.max(wz1, w.Z)
+		end
+	end
+	local moved = math.max(
+		math.abs(wx0 - PIT_RECT[1]),
+		math.abs(wz0 - PIT_RECT[2]),
+		math.abs(wx1 - PIT_RECT[3]),
+		math.abs(wz1 - PIT_RECT[4])
+	)
+	if moved <= NEAR then
+		error("the turned box's world extent is its construction rect: the frame moves nothing")
+	end
+	local box, size = OnFrame.box(PIT_LO, PIT_HI)
+	footprintIs(pitRects(TURNED, F * box, size), "turned")
+end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
