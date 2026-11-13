@@ -16,8 +16,14 @@ Started 2026-11-13 by dir1 (working under the main director dir-1) on brief 66 a
   branch `fog-after-storm`: message it before touching them).
 - **Peers:** gust-hall (aec024fe3999b7edd: J's hall, park and the open-air balconies), gust-room (afcb409041d2800f6:
   MOONLIGHT's outer walls).
-- **Worktree:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-sky-rain`, branch `sky-rain-plan` (docs).
-- **Live:** nothing of this area changed yet.
+- **Worktrees:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-sky-rain` (branch `sky-rain-build`: the constructor, held
+  for a MOONLIGHT turn) and `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-sky-rain-plan` (the planner, landed squashed).
+- **Live on main (no place has a mask yet, so the client rain and haze behave as before):** the sky mask's pure grid
+  `client/SkyMaskGrid.luau` (format, lookup, `maxIn`, base64) and the client reader `client/SkyMaskLive.luau`
+  (`get()`, `ready`, `covered`, `height`, `maxIn`), `WeatherConfig.Mask`, the emitter planner `client/RainPlan.luau`
+  (wind-frame cells, the leaning-path rule, `topBand`, `maxBoxes`) and its `WeatherConfig.Street` values; tests
+  `tests/skymaskgrid.luau` and `tests/rainplan.luau`. The haze implementer's no-haze-indoors (21.14) reads
+  `live.covered`.
 
 ## The survey (2026-11-13, from the module headers and README sections 9 and 13)
 
@@ -33,10 +39,9 @@ Started 2026-11-13 by dir1 (working under the main director dir-1) on brief 66 a
 - **Why it fails now:** the whole plate is under J's roof slab (underside 2,092) and the portal opens only into J's hall
   (gust-room); J is roofed over its whole footprint (gust-hall). All three junction kinds now fall inside J's glass.
 
-## The plan (brief 66 answer 21.5; sent to dir1 2026-11-13, awaiting answers)
+## The plan (brief 66 answer 21.5; approved by dir1 2026-11-13, with the user's answers 21.13 to 21.15)
 
-Planning only: nothing below is authorized to build until dir1 answers. Handoff workflow: unconfirmed (assessed
-applicable: six ordered steps a to f, each fit for a fresh helper); the question goes to dir1.
+Approved; step 3 under way (below).
 
 1. **Where it runs: an Edit-time Studio build step**, a new Build5o kind `skymask`, run after every swap of any kind or
    of the Building, raycasting the live Workspace. It is not an offline Rust tool, because no offline source holds the
@@ -87,17 +92,28 @@ Order of work: (a) SkyMaskGrid and its tests; (b) the SkyMask constructor and th
 the WeatherPlace switch; (d) retiring `SkyCarriers.rain` and DryZone's rain role; (e) a test-place build, a reader and a
 playtest; (f) the MOONLIGHT turn dir-1 releases.
 
+## Step 3 (2026-11-13)
+
+- Done: (a) the mask grid and reader (main 4c4ec9f71); the planner (this landing). Measured offline: a plan is 2.5 to
+  3.1 ms warm on a dense synthetic street, 320 boxes at most.
+- Measured read-only in MOONLIGHT: the playable extent without the skyline is X -1863..3121, Z -2243..2146 (about
+  5.5M cells at 2 studs); a ray costs 1.5 to 5.5 us; 15,323 Glass parts, about 11,000 vertical faces with open sky
+  outside (98% in the district).
+- In flight: (b) `studio/context/SkyMask.luau`, the Build5o `skymask` kind, the Snapshot row, `client/WetGlass.luau`
+  (drops on exposed glass, 21.15), the ops/build.md and moonlight-writer steps (branch `sky-rain-build`, held for a
+  turn); the stale check is a patch for gust-sky's gates, sent through dir1. Then (c) the client rain: StreetRain
+  becomes the one rain on RainPlan, SkyMaskLive and WetGlass; Weather.client and the server stop the hand-placed
+  carriers; WeatherPlace reads the mask; BowlZone takes the roof polygons. Then (e) a test-place build that times the
+  mask step and measures its size (over about 1 MB: bring dir1 the cell choice with numbers), and (f) the turn.
+- Decisions: the mask's origin sits on a world multiple of Cell * Tile; the planner's grid is in the wind frame and
+  merges runs crosswind; a cell's floor covers its first path step (a kerb ends the rain at its height, never removes
+  it); the cap drops far streaks, then splashes, then near streaks. SkyMask never uses Build5o's rootNames() (the
+  hazard dir1 passed to dir-1).
+- The balconies (gust-hall's designer, J frame x 118.96..138.96, n +-166.1..176.1, deck 2,032) are under the junction
+  slab at 2,092: dry by the rule.
+
 ## Open items
 
-- Q1 (the user): seen from MOONLIGHT, rain is now only beyond J's glass (the far ring), and MOONLIGHT's own glass gets
-  no drops. Recommended: yes, as the rule gives. Option, cost unknown: drops on every glass face open to the rain (J's
-  outer glass and the towers'), found by the same build step. A height field alone can't give them, so they stay out
-  of the core plan unless the user asks.
-- Q2 (the user): the rays are vertical, as the user worded it, so a balcony with anything overhead stays dry.
-  Recommended: vertical. gust-hall sends the balconies' footprints and what stands above them once they are designed.
-- Q3 (dir1 and dir-1): the mask decides the stadium and SKY GATE's park by their geometry. If the stadium roof has an
-  opening, rain falls through it (answer 129 said dry under the roof). Rain over SKY GATE's park needs dir-1's word.
-  Recommended: follow the geometry.
-- Q4 (dir1): may sky-rain add the `skymask` kind to `Build5o.luau`, its rows to `Snapshot.luau` and the stale-mask
-  check to the gates (gust-sky's), and the step to `docs/ops/build.md`'s swap recipe and the moonlight-writer role?
-  It runs in every turn that swaps built output, in the test places too; its time is unmeasured until step b.
+- None for the user. Q1 to Q4 are answered (brief 66 21.13 to 21.15; dir1's calls): wet glass yes; vertical rays;
+  geometry decides the stadium and SKY GATE's park (changes there go to dir-1 first); the Build5o kind, Snapshot rows,
+  ops/build.md and the writer step are mine at a turn, the gate's stale check is gust-sky's.

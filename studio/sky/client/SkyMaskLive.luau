@@ -9,8 +9,10 @@
 --   live.ready() -> boolean               whether the mask is read and usable
 --   live.covered(x, y, z) -> boolean      SkyMaskGrid.covered at world (x, y, z); false while not ready
 --   live.height(x, z) -> number?          SkyMaskGrid.height at world (x, z); nil while not ready
--- A lookup is O(1) and allocates nothing once its tile is decoded (on the first lookup that reaches it), so the
--- readers call it every frame. The folder holds the ModuleScript Header (SkyNames.Inst.Header), returning the Header
+--   live.maxIn(x0, z0, x1, z1) -> number? SkyMaskGrid.maxIn over the world rect; nil while not ready
+-- covered and height are O(1) and allocate nothing once their tile is decoded (on the first lookup that reaches it),
+-- so the readers call them every frame; maxIn reads the tiles, blocks and cells its rect reaches (SkyMaskGrid.new's
+-- default block), each tile's maxima found once. The folder holds the ModuleScript Header (SkyNames.Inst.Header), returning the Header
 -- fields SkyMaskGrid.header takes, and any number of ModuleScripts Tiles<n> (SkyNames.Inst.Tiles then digits), each
 -- returning { [index] = encoded tile } over distinct indices from 1 to TilesX * TilesZ; other children are not read.
 -- When the folder is missing or its data is malformed (a module that fails to load, a header SkyMaskGrid.header
@@ -29,6 +31,7 @@ export type Live = {
 	ready: () -> boolean,
 	covered: (x: number, y: number, z: number) -> boolean,
 	height: (x: number, z: number) -> number?,
+	maxIn: (x0: number, z0: number, x1: number, z1: number) -> number?,
 }
 
 local SkyMaskLive = {}
@@ -174,12 +177,25 @@ local function height(x: number, z: number): number?
 	return result
 end
 
+local function maxIn(x0: number, z0: number, x1: number, z1: number): number?
+	local m = mask
+	if m == nil then
+		return nil
+	end
+	local ok, result = pcall(SkyMaskGrid.maxIn, m, x0, z0, x1, z1)
+	if not ok then
+		broken(result)
+		return nil
+	end
+	return result
+end
+
 function SkyMaskLive.get(): Live
 	local existing = live
 	if existing ~= nil then
 		return existing
 	end
-	local made: Live = table.freeze({ ready = ready, covered = covered, height = height })
+	local made: Live = table.freeze({ ready = ready, covered = covered, height = height, maxIn = maxIn })
 	live = made
 	task.spawn(function()
 		mask = load()
