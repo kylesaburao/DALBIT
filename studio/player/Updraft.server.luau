@@ -11,7 +11,8 @@
 --   park page in the context it warns, and the park has no edges and no frame. The clients read Kit.Updraft from
 --   their own Kit.
 --   Gusts: the server alone announces them, through UpdraftRules.announce (one per carry): the character's
---   KindAttribute and GustAttribute (the server's time), from which every client plays the sound and the streaks.
+--   KindAttribute and GustAttribute (the server's time), from which every client plays the sound and the streaks;
+--   the kind is cleared once its gust's carry ends (the gust attribute stays).
 --   Every Scan each player's root is placed among the zones (UpdraftRules.zoneOf, as the client does: its place in
 --   each edge owner's plan terms, through that owner's frame), and a root that enters one is announced; the server's
 --   own set-downs (their points and facing back in the world through the same frame) announce theirs. A client that
@@ -271,6 +272,9 @@ local function scan()
 			continue
 		end
 		local s = stateOf(p)
+		if now >= s.busyUntil and model:GetAttribute(U.KindAttribute) ~= nil then
+			model:SetAttribute(U.KindAttribute, nil)
+		end
 		local at = placeOf(root.Position)
 		local up = humanoid.HipHeight + root.Size.Y / 2
 		settleRequest(p, model, s, at, up, now)
