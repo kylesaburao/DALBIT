@@ -17,9 +17,11 @@
 -- A point spot's Size is its piece's footprint (FoodModels.footprint, SettingModels.half); capacities are
 -- Kit.Food.Spot.Capacity's. Spot ids: <Kind> for a table's one, <Kind>_<the place's plate entry id> for a place's.
 --
---   SettingSpots.table(m, key, centre, reach)   the extent and the Grill spot; m is Setting's modules (Kit, Tables,
---                                               TableItems, FoodModels, SettingModels), and offline Spots (the
---                                               shared module) and Geom (stand-ins for the Roblox constructors)
+--   SettingSpots.table(m, key, centre, reach)   the extent and the Grill spot; m is Setting's modules (Kit, BuildingFrame,
+--                                               Tables, TableItems, FoodModels, SettingModels), and offline Spots (the
+--                                               shared module) and Geom (stand-ins for the Roblox constructors). The
+--                                               extent is square on the plate's axes (its right plate x through
+--                                               Kit.Building's frame)
 --   SettingSpots.open(m, key) -> (ok, why?)     an Open table's extent (Tables.boxOf, anchorOf, classOf); false and
 --                                               why when Tables has no surface for key
 --   SettingSpots.centre(m, key, laid)           laid { ToolRest?, Basket? }: Setting's centre entries
@@ -143,7 +145,8 @@ function SettingSpots.table(m: Mods, key: string, centre: any, reach: number)
 	local K = spotsOf(m).KIND
 	local plane, _, half = m.Tables.plane(key)
 	local G = geomOf(m)
-	local top = G.frame(centre, G.vec(1, 0, 0), G.vec(0, 1, 0))
+	local rx, ry, rz = m.BuildingFrame.plateVectorToWorld(m.Kit.Building, 1, 0, 0)
+	local top = G.frame(centre, G.vec(rx, ry, rz), G.vec(0, 1, 0))
 	m.TableItems.spotsExtent(key, top, square(m, reach), classFor(m, key))
 	if plane == nil or half == nil then
 		say(key .. " has no cooking plane; its Grill spot is left out")

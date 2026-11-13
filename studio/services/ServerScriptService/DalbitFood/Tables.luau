@@ -699,17 +699,13 @@ function Tables.syncPlaces()
 	end
 end
 
-local function serverStorage(): ServerStorage
-	return game:GetService("ServerStorage")
-end
-
 local function kit(): KitT
-	return require(serverStorage():WaitForChild(MODULE.Build):WaitForChild(MODULE.Kit)) :: KitT
+	return require(game:GetService("ServerStorage"):WaitForChild(MODULE.Build):WaitForChild(MODULE.Kit)) :: KitT
 end
 
 -- the frame's yaw as a turn about world +Y, nil at the identity frame (BuildingFrame, Kit's sibling)
 local function frameTurn(Kit: KitT): CFrame?
-	local BuildingFrame = require(serverStorage().DalbitBuild.BuildingFrame)
+	local BuildingFrame = require(game:GetService("ServerStorage").DalbitBuild.BuildingFrame)
 	if BuildingFrame.isIdentity(Kit.Building) then
 		return nil
 	end
