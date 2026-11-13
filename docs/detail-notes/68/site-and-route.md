@@ -162,6 +162,43 @@ Pads 30 apart; car about 12 by 20 (to be checked).
 `w` is world (X, Y, Z). The arrival pad M3 is on the SKY GATE side (east), so a visiting car's descent ends nearest
 its approach. Pad LookVector (J's south normal) is world (-0.5140, 0, 0.8578).
 
+## 1b. Options to draw
+
+Points are given as J (x, z), then world (X, Y, Z). The deck at MOONLIGHT is at 2,032.6 and the Sky Garden at 1,701.
+
+Two rules apply to every deck below:
+
+- **Deck edges:** each deck reaches 20 past the pad centres (a 12 pad ring plus the guard and a walk), to be checked.
+- **Inner edges:** the MOONLIGHT decks start on the roof-post line, z 187.5 (section 1.4), where the lobby's front
+  stands.
+
+| Item | Corners or line | Depth past J's face / past the post line | Source |
+|---|---|---|---|
+| Lobby box (every MOONLIGHT option) | (65.45, 166.7) (1430.6, 32.6, -54.9); (177.32, 166.7) (1526.5, 32.6, 2.6); (177.32, 185.3) (1517.0, 32.6, 18.6); (65.45, 185.3) (1421.0, 32.6, -38.9). Floor 2,032.6; top about 2,080.6 (to be checked) | 4.2 to 22.8 / inside it | section 1.3 |
+| Set A deck (pads (129, 256), (159, 250), (189, 244)) | (109, 187.5) (1457.3, 32.6, -14.6); (209, 187.5) (1543.0, 32.6, 36.8); (209, 276) (1497.5, 32.6, 112.7); (109, 276) (1411.8, 32.6, 61.3) | 113.5 / 88.5 | section 1.9; edge rule to be checked |
+| Set U deck (pads (99, 226), (129, 226), (159, 226)) | (79, 187.5) (1431.5, 32.6, -30.0); (179, 187.5) (1517.3, 32.6, 21.3); (179, 246) (1487.2, 32.6, 71.5); (79, 246) (1401.4, 32.6, 20.1) | 83.5 / 58.5 | section 1.9; edge rule to be checked |
+| Set B deck (pads (170, 232), (200, 232), (230, 232)) | (150, 187.5) (1492.4, 32.6, 6.4); (250, 187.5) (1578.2, 32.6, 57.8); (250, 252) (1545.1, 32.6, 113.2); (150, 252) (1459.3, 32.6, 61.8) | 89.5 / 64.5 for x ≤ 177.32; past x 189.75 the inner edge stands off J's SE chamfer and block 2's corner (to be checked) | section 1.9; edge rule to be checked |
+| Bracket line on the mid ring (every MOONLIGHT option) | The ring's front face at z 166.1, levels 2,045 to 2,048, across the lobby's width: (65.45, 166.1) (1430.9, 45.0, -55.4) to (177.32, 166.1) (1526.9, 45.0, 2.1). It is 12.4 over the deck floor and 21.4 inside the deck's inner edge, so how it carries the deck is the designer's call (to be checked) | — | `facade-detail.md:78`; section 1.6 |
+| Roof post at x 126.5 | Section 3 by 3: (125, 186) (1471.7, 32.6, -7.7); (128, 186) (1474.3, 32.6, -6.2); (128, 189) (1472.8, 32.6, -3.6); (125, 189) (1470.2, 32.6, -5.1). Runs 2,001 to 2,091. Shoe 4.4 square (x 124.3 to 128.7, z 185.3 to 189.7) at 2,003.1 to 2,004.6. Cap 2,090.6 to 2,092 | — | section 1.4 |
+
+Where the post at x 126.5 lands in each option:
+
+- **A:** at the lobby front, on the deck's inner edge near its west end.
+- **U:** at the lobby front, at the deck's inner edge, 47.5 from its west end.
+- **B:** at the lobby front only. The deck starts at x 150.
+
+Every option has a post at x 186.75: (1523.9, 32.6, 25.3). It stands on the inner edge of decks A and B and just east
+of deck U's inner edge.
+
+### The Sky Garden decks
+
+Points are given in study coordinates (x, z), then world.
+
+| Item | Corners or line | Depth past the guard / past Bp's face | Source |
+|---|---|---|---|
+| Ledge deck (pads (20, 160), (50, 160), (80, 160)) | (0, 108.65) (1521.6, -299.0, 521.3); (100, 108.65) (1434.2, -299.0, 472.8); (100, 187.5) (1472.4, -299.0, 403.9); (0, 187.5) (1559.9, -299.0, 452.4). Gate (74, 108.2) (1456.7, -299.0, 485.8) to (86, 108.2) (1446.2, -299.0, 480.0) | 79.3 / none (it stops at the face) | section 2.3; deck thickness to be checked |
+| Past-the-face bracket deck (pads (20, 228), (50, 228), (80, 228)) | (0, 187.5) (1559.9, -299.0, 452.4); (100, 187.5) (1472.4, -299.0, 403.9); (100, 248) (1501.8, -299.0, 351.0); (0, 248) (1589.2, -299.0, 399.5) | 139.8 / 60.5 (43.5 past the band's rail) | section 2.3. The bracket line on Bp's face is under the band, below 1,670 (to be checked) |
+
 ## 2. The Sky Garden bay site (answers 8, 20, 35): turn-B candidate bc183c853, recheck when turn B lands
 
 **2.1 The GUST-facing edge (bc183c853).**
@@ -350,7 +387,59 @@ Other obstacles, least clearance over every pair above:
   - Today's routes meet no zone, so this does not bite. Any future pad path or deck edge whose zone meets a car would
     need a seated skip on the server (a proposal).
 
-## 4. Open items: every "to be checked" (19)
+## 3b. Flattening the glide (sky-car's follow-up)
+
+These runs use the recommended pads (set A and the ledge pads), Climb 30, F the pads' normals and the four
+home-to-arrival pairs. They come from `route.luau -a k2`, `-a hb`, `-a face` and `-a lin`.
+
+**Turn rate:** the turn-rate column assumes the glide takes 18 s, at its length divided by 18.
+
+| k | Glide length | Mean descent | Steepest | Largest turn rate (at speed) | Least clearance (beyond R), where |
+|---|---|---|---|---|---|
+| 0.35 | 533 to 550 | 38.6 to 40.3 | 51.3 to 53.9 | 11.7 deg/s (about 30 studs/s) | 26.5 (14.5), over Bp's band rail at SKY GATE's mouth, world (1481.4, -268.6, 428.4) |
+| 0.6 | 580 to 600 | 36.1 to 37.9 | 56.0 to 59.6 | 19.7 deg/s (about 33) | 26.2 (14.2), the same rail |
+| 0.8 | 632 to 654 | 33.0 to 34.7 | 56.6 to 60.3 | 36.5 deg/s (about 36) | 26.1 (14.1), the same rail |
+| 1.0 | 697 to 721 | 29.6 to 31.1 | 56.9 to 60.7 | 64.3 deg/s (about 39) | 26.1 (14.1), the same rail |
+| 1.3 | 814 to 842 | 24.7 to 25.8 | 57.5 to 61.3 | 124.9 deg/s (about 46) | 26.0 (14.0), the same rail |
+
+**Why a larger k does not flatten the glide.** In the rule, height is a Bezier of (T_A, T_A, T_B, T_B), so it falls
+along t as a smoothstep, whatever k is. A larger k swings the plan curve out at the ends, so more of its length
+lies there. That leaves less horizontal ground under the middle of t, where the height falls fastest. The mean
+descent drops, but the steepest pitch rises and the turn at the ends sharpens.
+
+**No k brings the steepest descent under 30 degrees.** The k = 1.0 sweep also shows these other fixes do not help:
+
+- **Changing a pad's out-facing:** turning the MOONLIGHT pads' F by -90 to +90 degrees gives a steepest of 51.1 to
+  65.4 degrees at k 0.35, and 60.7 to 88.3 at k 1.0. At k 1.0 with F at -90, the least clearance is -9.9: a hit.
+- **More Climb at MOONLIGHT:** this adds to the drop. Set A at Climb 60 gives 56.7 degrees, and at Climb 100 gives
+  60.0. It also brings the car beside block 3's eaves: 2.9 and 1.9 beyond R.
+- **A rule that holds the pitch constant:** with height linear in horizontal distance, the pitch is still 40.8
+  degrees at k 0.35 and 35.6 at k 1.0. The drop of 331.6 over a run of 384 to 427 sets the chord, at 38 to 43
+  degrees.
+
+**What does work: a higher Climb on the Sky Garden pads, which cuts the drop.** These are steepest descents at k 0.35
+for each Sky Garden Climb:
+
+| Sky Garden Climb | Steepest descent |
+|---|---|
+| 150 | 39.5 |
+| 200 | 31.7 |
+| 205 | 30.8 |
+| 210 | 30.0 |
+| 215 | 29.1 |
+| 220 | 28.2 |
+| 250 | 22.7 |
+
+- At Climb 210 the glide reaches about 30 degrees.
+- At Climb 215 or more it is under 30. The least clearance is then 35.5 (23.5 beyond R), at block 2's band beside M3.
+  The largest turn rate is 21.7 deg/s.
+- The car then descends about 215 vertically inside SKY GATE's opening, from 1,916 to the ledge.
+- That descent stays clear of the leg terraces: the west one is 1,839 to 1,875 at x ≤ -62 and the east one 1,944 to 1,980 at x ≥ 62, both at z ≤ 132.5, and the pads are at z 160.
+- The descent clears everything at 27.5 or more. The nearest is the east terrace at 1,955, from S3 at Climb 250.
+- This is per-pad data on the Sky Garden pads, which the brief wanted unchanged. It is the smallest change found.
+  The other option is a rule change in which the glide runs level and the car descends at the low end.
+
+## 4. Open items: every "to be checked" (21)
 
 1. The car's envelope radius R 12 and its size, about 12 by 20 (the car is not accepted).
 2. The south bridge head's span, z about 153.3 to 162.5 (from "the last 9.2").
@@ -376,6 +465,8 @@ Other obstacles, least clearance over every pair above:
 17. The cloud deck's centre after the move (`SkyCarriers.clouds` uses `Kit.world` about the plate's centre).
 18. Megaframes: confirm no separate object near the line.
 19. Answer 7's band updraft edges on GUST's band, once designed: whether their zones reach the MOONLIGHT legs or deck.
+20. The decks reach 20 past the pad centres, and the deck thicknesses (section 1b).
+21. The bracket lines: the MOONLIGHT mid ring 12.4 over the deck, and Bp's face under its band (section 1b).
 
 **Proposals for the director (not open checks).** Brief 67's owners hold the files for the first two.
 - **ParkEdge1:** a gate gap or a spared box, and the bay's outer guard as a park edge.
