@@ -163,7 +163,8 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   taken only before the tray is plated, else refused (nil: the tray rides where it was going); the batch's key
   follows once all its tickets have. Kitchen.split: a ticket and batch of their own at the old ticket's step, its job
   posted (none while held; a riding part arrives by the ride timer).
-  Routes: FoodBus.setRoute(floor, fn), FoodBus.route(floor, npc, from, to) (Jobs, "Routes").
+  Routes: FoodBus.setRoute(where, fn), FoodBus.route(where, npc, from, to), where a floor or a staff site (Jobs,
+  "Routes").
   Gifts: FoodBus.setGiftRule(fn(from, toKey, itemKey) -> ok, reason?); FoodBus.gift(from, toKey, itemKey) -> ok,
   reason? ("NoRule" without a rule); a player-priority ticket for a table with a seated party, payload {giftFrom,
   giftName, basket}; delivered models get GiftFrom and GiftName; ServerStorage.DalbitFood.GiftDelivered (BindableEvent):
@@ -253,10 +254,8 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 - A Lift's load: Kitchen.loaded(k, ticketId, now); the car's arrival: Kitchen.arrive(k, ticketId, now).
 - The service lift's floors (Kit.Food.Kitchen.LiftRide, read only through Kitchen.ride(cfg, floor) -> seconds?,
   rideAlong): an entry is a number (the ride's seconds: the lower floor, a lower server unloads at the pickup) or
-  { Seconds = n, RideAlong = true } (the Sky Garden, decision 27; 6b2 interfaces item 4). Kit sets
-  LiftRide[Kit.Lifts.GARDEN] = { Seconds = Lifts.Dwell + the ride (RideNear within NearFloors, else RideFar: 14),
-  RideAlong = true } only while Kit.Lifts.Service.Floors holds GARDEN and Kit.Lifts.Floors knows it (builder4's
-  23-builder4 data); on main without it no ticket rides to 181. Nobody else sets it.
+  { Seconds = n, RideAlong = true } (a floor a server rides up to with the tray; decision 27, 6b2 interfaces item 4).
+  Kit sets only the lower floor's entry, so no floor is a ride-along floor and no ticket rides along.
 - Riding along (Kitchen, Staff, Life): a ride-along ticket's Lift job is posted in Kit.Food.Kitchen.RideZone =
   Kit.Npc.Areas["Main.Dining"].south ("DiningSouth", covered by ServerSouth, ServerFloater and ServerDining; Kit asserts
   some roster entry that may take a Lift covers it), so a main-floor server takes it and the pass never does. Its taker
@@ -285,9 +284,10 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   bill's: job.ride, with no tray, by the main landing);
   home: from the floor the rider stands on to its post's floor. A rider's table walk off its post's floor is set onto
   its first point when it gives up, so a ridden tray is always served.
-- Routes (6b2's JeongjaRoute; FoodBus): FoodBus.setRoute(floor, fn) with fn(npc, from: Vector3, to: Vector3) ->
-  { Vector3 }?, hops? (nil clears the floor's route). On the floor a server stands on, its walk to a table and its walk
-  back to the landing ask FoodBus.route(floor, npc, from, to) first: fn's waypoints are followed in order to to, the
+- Routes (6b2's JeongjaRoute; FoodBus): FoodBus.setRoute(where, fn), where a floor (a Kit.Lifts floor key) or a staff
+  site (a StaffSites key: Kit.Npc.ParkSite, SKY GATE's park), with fn(npc, from: Vector3, to: Vector3) -> { Vector3 }?,
+  hops? (nil clears its route). On the floor or staff site a server stands on (LifeGeo.floorAt), its walks there (to a
+  table, its pickup and its post, and back to the landing) ask FoodBus.route(where, npc, from, to) first: fn's waypoints are followed in order to to, the
   walk's goal; hops, a set { [index] = true }, marks the waypoints reached by a scripted step (JeongjaRoute's walk =
   false points: the stepping stones, the plinth, the maru), each a scripted leg: the body moved every Heartbeat in a
   straight line to it, height included (a riser is climbed, not jumped), over the time a stroll takes (its length /
@@ -295,9 +295,10 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   it is; the runs between them are walked as NpcWalk paths (Life's Food.followRoute). Without hops every waypoint is walked (NpcWalk.walkTo's points, no planning). The points are bare
   feet-height Vector3s, not waypoint records: Life's go makes them NpcWalk.walkTo's kept waypoints (the walker's feet
   first, the goal last). nil, an empty list
-  or an error is the normal pathfinding. builder4 calls FoodBus.setRoute(Kit.Lifts.GARDEN, fn), fn built on
-  JeongjaRoute: world points (Kit.world(x, y, JeongjaRoute.planZ(SkyGardenPlan, point))), inward when to is the
-  table's side, reversed going back, hops the scripted points' indices.
+  or an error is the normal pathfinding. DalbitBars' Bars calls FoodBus.setRoute(Kit.Npc.ParkSite, fn) for the park's
+  tea attendant, fn built on JeongjaRoute.path over SKY GATE's park page (SkyGateParkPlan's JEONGJA_ROUTE): its plan
+  points taken into and out of the park's frame (the page's FRAME, BuildingFrame), hops the scripted points' indices
+  (the stepping stones onward); nil, so pathfinding, where the walk does not cross the water.
 - The chef at the pass (6b2, decision 74): Kitchen.claimPlate(k, key, taker, now) -> ticket? takes the Plate job of
   the oldest Ready ticket for that table key for taker and marks it chefPlate; the taker ends it with Service.finish
   (update moves it on to the carry) or hands it back with Kitchen.unclaim(k, ticket). The MENU panel shows the
