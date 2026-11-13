@@ -5,7 +5,8 @@
 -- (the second swap keeps the first root as the backup); Build5o.status reads "no job" before a spawn; spawn and swap
 -- refuse a kind Build5o.Kinds doesn't name, the retired garden kind among them. The district and context kinds go
 -- through SwapMover under a meter of every Parent write: the write count of a known tree, no write or stretch over that
--- kind's limit (its plan chunk plus Kit.SeoulSwap.overCap), the backups and refusals, a split Model's PrimaryPart, and a
+-- kind's limit (its plan chunk plus Kit.SeoulSwap.overCap), the backups and refusals, a split Model's PrimaryPart, each
+-- swapped root's new swap stamp (SwapStamp, with a counter for its GUIDs), different from the one before, and a
 -- context rebuild sending a garden model left in the live context to the backup with the rest (the context build makes
 -- no garden: README section 24). SeoulBuild runs with the real SeoulPlan and Kit and no section modules
 -- (SeoulBuild.deps needs Studio, so the stand-in's build is buildWith with no sections).
@@ -59,11 +60,25 @@ local seoulBuild = {
 local DISTRICT_ROOT, GARDEN_ROOT, CONTEXT_ROOT = seoulKit.Kit.WorldRoots.District, "FixtureGarden", "DalbitContext"
 local DALBIT_ROOT = seoulKit.Kit.WorldRoots.Dalbit
 local GARDEN_KIND = "garden"
+-- the swap stamp with a counter for HttpService's GUIDs (the real module's token needs Studio)
+local SwapStamp = require("../../build/SwapStamp")
+local STAMP = "SwapStamp"
+local tokens = 0
+local swapStamp = table.freeze({
+	Attr = SwapStamp.Attr,
+	read = SwapStamp.read,
+	write = function(root: Instance): string
+		tokens += 1
+		return SwapStamp.writeToken(root, `token {tokens}`)
+	end,
+})
 local fixtureBuild = Mock.new("Folder")
 fixtureBuild[KIT] = KIT
+fixtureBuild[STAMP] = STAMP
 local Build5o = Mock.load(b5oSrc, "Build5o", {
 	BuildRoot = { [KIT] = KIT },
 	[KIT] = seoulKit.Kit,
+	[STAMP] = swapStamp,
 	SkyGardenPlan = SkyGardenPlan,
 	DistrictPlan = DistrictPlan,
 	SeoulNames = SeoulNames,
@@ -239,6 +254,8 @@ do
 		firstRoot.Parent == Mock.workspace and signature(firstRoot) == want,
 		"district: the same tree, named Kit.WorldRoots.District"
 	)
+	local firstStamp = SwapStamp.read(firstRoot)
+	check(firstStamp ~= nil, "district: the swapped root carries a swap stamp")
 	check(
 		live.Parent == Mock.workspace and Mock.ServerStorage:FindFirstChild(DALBIT_ROOT .. BACKUP_SUFFIX) == nil,
 		`district: under Arrival {seoulKit.Kit.Arrival} the swap leaves Dalbit's root in Workspace`
@@ -253,6 +270,11 @@ do
 	check(
 		Mock.ServerStorage:FindFirstChild(DISTRICT_ROOT .. BACKUP_SUFFIX) == firstRoot,
 		"district: the live root is the backup"
+	)
+	local newStamp = SwapStamp.read(districtRoot)
+	check(
+		newStamp ~= nil and newStamp ~= firstStamp,
+		"district: the swapped root carries a new stamp, different from before"
 	)
 	check(not pcall(Build5o.swap, DISTRICT, regions(DISTRICT_LIMIT)), "district: a standing backup is refused")
 	check(
@@ -276,6 +298,8 @@ do
 	local context = regions(CONTEXT_LIMIT)
 	Build5o.swap(CONTEXT, context)
 	check(context.Name == CONTEXT_ROOT and context.Parent == Mock.workspace, "context: the root is in Workspace")
+	local contextStamp = SwapStamp.read(context)
+	check(contextStamp ~= nil, "context: the swapped root carries a swap stamp")
 
 	-- a garden model in the live context (Workspace.DalbitContext.SkyGarden, which no build makes)
 	local garden = make(MODEL, GARDEN_ROOT, context)
@@ -289,6 +313,11 @@ do
 	end)
 	check(newContext.Name == CONTEXT_ROOT and newContext.Parent == Mock.workspace, "context: the new root is live")
 	check(newContext:FindFirstChild(GARDEN_ROOT) == nil, "context: the new context carries no garden across")
+	local newContextStamp = SwapStamp.read(newContext)
+	check(
+		newContextStamp ~= nil and newContextStamp ~= contextStamp,
+		"context: the swapped root carries a new stamp, different from before"
+	)
 	local kept = Mock.ServerStorage:FindFirstChild(CONTEXT_ROOT .. BACKUP_SUFFIX)
 	check(
 		kept == context and garden.Parent == context and signature(garden) == wantGarden,
