@@ -38,7 +38,8 @@ use seoul_facades::game::ground::places;
 use seoul_facades::game::{GameRow, GameSign, RowFlags};
 use seoul_facades::ground::interface::Class;
 use seoul_facades::lower::PartRow;
-use seoul_facades::names::{ATTR_ELEMENT_ID, Builder, ElementId, ElementKind, Helper, Mat, StudyTower};
+use seoul_facades::lower::finish::finish;
+use seoul_facades::names::{ATTR_ELEMENT_ID, Builder, ElementId, ElementKind, Helper, StudyTower};
 use seoul_facades::page::diff::{modules_of, read_modules};
 use seoul_facades::page::element::{flags_text, rows_id, write_element};
 use seoul_facades::page::expected::{ROUTE_GRAFT, ROUTE_SWAP, expected, to_json as expected_json};
@@ -60,8 +61,10 @@ use support::{meta, parity, read_json, tower_fixture};
 const REPO: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../..");
 /// The test's own cache and folders, under the target's temp dir.
 const TMP: &str = env!("CARGO_TARGET_TMPDIR");
-/// One finish for every material in these tests (the finish map is L2's).
+/// One finish for the test's own rows (the finish map is L2's).
 const ANY_FINISH: &str = "P:Hood";
+/// The name of the run's finish map, the crate's own (`lower::finish::finish`), which keys the test cache's elements.
+const CRATE_FINISH: &str = "lower::finish";
 /// The Python's unused-module form: the section, the module name and the text of `SeoulPlanRoof9.luau` as the frozen
 /// Python wrote it before towerfix2 made that page real (`tests/fixtures/python_unused_page.txt`).
 const PYTHON_UNUSED: (&str, &str, &str) = (
@@ -107,15 +110,15 @@ fn fresh(name: &str) -> PathBuf {
     dir
 }
 
-/// A run on `cache` with one finish for every material.
+/// A run on `cache` with the crate's own finish map, as the `towers` binary runs. Not one finish for every material:
+/// the junction's layers step a face only against a different finish, and one finish would part the study's mullion
+/// from the TowerSteel bead set against it, which the crate's map never does, stepping the bead below the part limit.
 fn run_on(cache: &Cache) -> RunOut {
-    let finish = FinishKey::parse(ANY_FINISH).unwrap();
-    let finish_of = |_: Mat, _: TowerKey| finish.clone();
     run(
         &RunInputs {
             repo: &repo(),
-            finish: &finish_of,
-            finish_name: ANY_FINISH,
+            finish: &finish,
+            finish_name: CRATE_FINISH,
             checks: false,
             rebuild: None,
         },
