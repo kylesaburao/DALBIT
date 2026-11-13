@@ -107,6 +107,11 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
 43. **The bar's look:** "Mini drinks-cart style". A black counter with a black-stone top and a brass edge, a glass-front
     fridge of soju and makgeolli, a tea urn, three leather stools and a bartender.
 
+45. **Routes from pads** (the user, after the interview): "Ideally the flight route does not require build time
+    compute, so flight routes can be trivially added by adding a \"landing pad\" wherever we want". The flight path between
+    any two pads is worked out at run time from the pads themselves (position and approach facing), with no baked route
+    data. A new bay is a new pad, and its routes follow with no build step.
+
 ## Next
 
 1. The car prototype: a Fable agent builds it as Roblox primitive parts in an interactive artifact, for the user's
