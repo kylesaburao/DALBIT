@@ -75,6 +75,7 @@ pub fn values(kit: &Kit) -> Result<(ParkValues, Fingerprint)> {
             core_wall,
             lobby_h: r.plan("LOBBY_H")?,
             door_h: r.plan("DOOR_H")?,
+            finish_t: r.detail("FINISH_T")?,
             car_slab: r.detail("LOBBY_CEILING_T")?,
             leaf_t: r.detail("LEAF_T")?,
             seam_w: r.detail("SEAM_W")?,

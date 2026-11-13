@@ -2,7 +2,8 @@
 //! Luau builder's, not rows); each tower is one container Model named by its key, directly in the Towers section, so
 //! CityLights' outermost Model under `DalbitSeoul.Towers` is still the tower; each element is a Model inside it. A lift
 //! stop's lobby element keeps the paths the lifts read: `Workspace.DalbitSeoul.Towers.<Key>.<Floor>.LiftLobby`, with
-//! the street lobby's `Heads` beside its `LiftLobby` (Below's `<Key>.Lobby.Heads`).
+//! the street lobby's `Heads` beside its `LiftLobby` (Below's `<Key>.Lobby.Heads`); a lobby element with no lift (GUST's
+//! street hall) has no `LiftLobby`.
 //!
 //! An element's Model name is its id's kind and indices joined by [`NAME_SEP`] (`slice-2-5-11`): stable, derived from
 //! the id (its Meta sourceId), and free of `/`, `|`, newlines, a leading `(` and the paths' `.`. A lobby is named by
@@ -127,8 +128,9 @@ pub fn model_name(slot: &Slot) -> Result<String> {
 }
 
 /// Writes `slot`'s Models rows into its element's writer `w`: its Model (in `container`, the tower's container Model's
-/// reference, or in the section for the container itself), and a lobby's `LiftLobby` and the street lobby's `Heads`.
-pub fn write_models(w: &mut ElementWriter, slot: &Slot, container: Ref) -> Result<ElementModels> {
+/// reference, or in the section for the container itself), a lobby's `LiftLobby` when it has a lift (`lift`: a lift
+/// stop's lobby, not GUST's street hall, whose way up is the house's lifts) and the street lobby's `Heads`.
+pub fn write_models(w: &mut ElementWriter, slot: &Slot, container: Ref, lift: bool) -> Result<ElementModels> {
     let streaming = slot.kind.streaming();
     let stream = match streaming.mode {
         StreamMode::Persistent => Stream::Persistent,
@@ -140,8 +142,8 @@ pub fn write_models(w: &mut ElementWriter, slot: &Slot, container: Ref) -> Resul
     let element = model(w, &model_name(slot)?, parent, stream)?;
     let floor = Floor::of_slot(slot);
     let lift_lobby = match floor {
-        Some(_) => Some(model(w, LIFT_LOBBY, element.clone(), stream)?),
-        None => None,
+        Some(_) if lift => Some(model(w, LIFT_LOBBY, element.clone(), stream)?),
+        _ => None,
     };
     let heads = match floor {
         Some(Floor::Lobby) => Some(model(w, HEADS, element.clone(), stream)?),

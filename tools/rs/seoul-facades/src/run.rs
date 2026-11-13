@@ -46,14 +46,14 @@ pub use error::{Result, RunError};
 use crate::CODE_HASH;
 use crate::game::fitout::pieces::PieceValues;
 use crate::game::ground::StoreyRule;
-use crate::game::ground::places;
+use crate::game::ground::{hall_outline, places};
 use crate::game::show::{CHAMFER_SAMPLE_PATHS, ShowRole, chamfer_sample};
 use crate::lower::section::hull;
 use crate::lower::{Coplanar, Placement};
 use crate::names::{ElementId, Mat, StudyTower};
 use crate::page::element::write_element;
 use crate::page::hooks::{Hook, HookValues};
-use crate::study::site::SiteData;
+use crate::study::site::{SiteData, StadiumBay};
 use crate::study::{Prim, Tower};
 use entries::{
     CachedElement, IndexEntry, RunFact, TowerIndex, TowerKeyParts, element_fingerprint, index_item, tower_fingerprint,
@@ -278,8 +278,8 @@ pub fn run(inputs: &RunInputs<'_>, cache: &Cache) -> Result<RunOut> {
             tower: key,
             seed: built.seed,
             form: form.form.clone(),
-            footprint: footprint(&built.t, &placement)?,
-            grade_parts: grade_parts(&built.t, &placement)?,
+            footprint: footprint(&built.t, &built.bay, &placement)?,
+            grade_parts: grade_parts(&built.t, &built.bay, &placement)?,
             placement,
             index,
             fingerprint,
@@ -378,10 +378,11 @@ fn to_cache(
     Ok((graph::decode(&bytes)?, elements))
 }
 
-/// The plan points of every piece the study stands at grade, one list per piece: each prism's outline drawn from the
-/// street, and the corners of every other piece (a box, a ring segment, a quad) reaching down to the street (NEEDLE's
-/// fins' strips, html lines 967 to 973, which run to the street proud of the fins' prisms).
-fn grade_points(t: &Tower, place: &Placement) -> Vec<Vec<Vec2>> {
+/// The plan points of every piece the tower stands at grade, one list per piece: the hall's floor's outline (block 0's,
+/// `game::ground::hall_outline`, its collar's `bay`'s), each study prism's outline drawn from the street, and the
+/// corners of every other study piece (a box, a ring segment, a quad) reaching down to the street (NEEDLE's fins'
+/// strips, html lines 967 to 973, which run to the street proud of the fins' prisms).
+fn grade_points(t: &Tower, bay: &StadiumBay, place: &Placement) -> Vec<Vec<Vec2>> {
     let plan = |pts: &[[f64; 3]]| -> Vec<Vec2> {
         pts.iter()
             .map(|p| {
@@ -391,7 +392,7 @@ fn grade_points(t: &Tower, place: &Placement) -> Vec<Vec<Vec2>> {
             .collect()
     };
     let at_grade = |pts: &[[f64; 3]]| pts.iter().any(|p| p[1] <= GRADE_Y + GRADE_EPS);
-    let mut out = Vec::new();
+    let mut out = vec![hall_outline(bay, place)];
     for prim in &t.prims {
         match prim {
             Prim::Prism { pb, y0, .. } => {
@@ -427,16 +428,17 @@ fn on_lattice(points: Vec<Vec2>) -> Result<Vec<[f64; 2]>> {
 /// The grade footprint's outer bound: the hull, counter-clockwise in plan and on the lattice, of every piece the study
 /// stands at grade ([`grade_points`]). It bridges the hollows between pieces (the drum face's open run, the gaps beside
 /// NEEDLE's fins); the outline Site cuts to is the union of [`grade_parts`].
-pub fn footprint(t: &Tower, place: &Placement) -> Result<Vec<[f64; 2]>> {
-    let all: Vec<Vec2> = grade_points(t, place).into_iter().flatten().collect();
+pub fn footprint(t: &Tower, bay: &StadiumBay, place: &Placement) -> Result<Vec<[f64; 2]>> {
+    let all: Vec<Vec2> = grade_points(t, bay, place).into_iter().flatten().collect();
     on_lattice(hull(&all))
 }
 
-/// The pieces the study stands at grade, each as its plan outline (the hull of its points, counter-clockwise, on the
-/// lattice); a piece whose outline has no area (an upright quad seen from above, which stands on a piece's edge) is
-/// left out. Their union is the outline Site cuts to.
-pub fn grade_parts(t: &Tower, place: &Placement) -> Result<Vec<Vec<[f64; 2]>>> {
-    grade_points(t, place)
+/// The pieces the tower stands at grade ([`grade_points`]), each as its plan outline (the hull of its points,
+/// counter-clockwise, on the lattice); a piece whose outline has no area (an upright quad seen from above, which stands
+/// on a piece's edge) is left out. Their union is the outline Site cuts to, and it holds the hall's floor: block 0's
+/// outline is convex, so its hull is itself, and it is one of the pieces.
+pub fn grade_parts(t: &Tower, bay: &StadiumBay, place: &Placement) -> Result<Vec<Vec<[f64; 2]>>> {
+    grade_points(t, bay, place)
         .into_iter()
         .map(|pts| hull(&pts))
         .filter(|h| h.len() >= 3)

@@ -101,6 +101,7 @@ pub fn values() -> ParkValues {
             core_wall,
             lobby_h: plan(&["LOBBY_H"]),
             door_h: plan(&["DOOR_H"]),
+            finish_t: detail("FINISH_T"),
             car_slab: detail("LOBBY_CEILING_T"),
             leaf_t: detail("LEAF_T"),
             seam_w: detail("SEAM_W"),

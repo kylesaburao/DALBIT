@@ -5,6 +5,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod game_park_support;
+mod ground_support;
 mod support;
 
 use seoul_facades::run::band::page_portal;
@@ -14,6 +15,7 @@ use std::sync::OnceLock;
 
 use geom::frame::{Frame, RowAngles};
 use geom::{Vec2, Vec3};
+use ground_support::{Built, CONTEXT, built, ground, places, repo, storey, towers};
 use kit::Kit;
 use pysource::PySource;
 use seoul_core::facts::tower_key::TowerKey;
@@ -37,11 +39,6 @@ use seoul_facades::study::site::{SiteData, StadiumBay};
 use seoul_facades::study::{PieceTag, Prim, Tagged, Tower};
 use support::{meta, parity, read_json, tower_fixture};
 
-/// The context plan (M_PER_STUD, ALTITUDE_M) and the Towers pages' folder.
-const CONTEXT_PLAN: &str = "studio/context/context_plan.py";
-const CONTEXT: &str = "studio/context";
-/// `Kit.Lifts.LOWER`: the lower floor's key, its storey.
-const LOWER: [&str; 2] = ["Lifts", "LOWER"];
 /// `Kit.Lifts.TowerFloors.LegTerrace1` to `LegTerrace6`'s storeys (G5, 2e9261533, not on this stack's Kit).
 const LEG_STOREYS: [u32; 6] = [139, 147, 155, 163, 171, 179];
 /// The lift rows' path root.
@@ -59,91 +56,6 @@ const SHAFT: &str = seoul_facades::game::park::lobby::names::name::SHAFT;
 fn is_pit(r: &seoul_facades::game::GameRow) -> bool {
     let v = game_park_support::values().lobby;
     r.name == Some(SHAFT) && (r.part.centre.z + r.part.size.z / 2.0 + v.car_slab).abs() < NEAR
-}
-
-/// The checkout's root.
-fn repo() -> std::path::PathBuf {
-    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
-}
-
-/// The storey rule from its homes.
-fn storey() -> StoreyRule {
-    let py = PySource::load(&repo(), CONTEXT_PLAN).unwrap();
-    let kit = Kit::load(&repo()).unwrap();
-    StoreyRule {
-        m_per_stud: py.number("M_PER_STUD", &[]).unwrap(),
-        lower_storey: kit.str(&LOWER).unwrap().parse().unwrap(),
-        altitude_m: py.number("ALTITUDE_M", &[]).unwrap(),
-    }
-}
-
-/// The places kept from today's towers, read once.
-fn places() -> &'static BTreeMap<TowerKey, Places> {
-    static PLACES: OnceLock<BTreeMap<TowerKey, Places>> = OnceLock::new();
-    PLACES.get_or_init(|| places::read_run(&repo(), &repo().join(CONTEXT)).unwrap())
-}
-
-/// A tower as the port builds it: its pieces, its collar's bay and its placement on its site.
-struct Built {
-    t: Tower,
-    bay: StadiumBay,
-    place: Placement,
-}
-
-/// The tower built from its fixture's seed and placed on its site.
-fn built(tower: TowerKey) -> Built {
-    let study = StudyTower::of_tower_key(tower);
-    let fx = read_json(&tower_fixture(study.as_str()));
-    let mut rng = Lcg(parity::seed(&fx, meta::SEED_START));
-    let mut t = Tower::new();
-    // The run's stage 1: the junction seat fitted to the rig's real column tops (`run::fit`).
-    let mut data = SiteData::load().unwrap();
-    let portal = page_portal(&repo().join(CONTEXT)).unwrap();
-    data.seat_fit = seat_fit(&portal, &data).unwrap().0;
-    data.seat_fit.heads = seoul_facades::run::fit::heads(places());
-    let cx = seoul_towers::context::TowerContext::load(&repo()).unwrap();
-    let forms = seoul_facades::run::place::forms(&cx).unwrap();
-    let joints = seoul_facades::run::fit::joints(&cx, &forms).unwrap();
-    (data.seat_fit.openings, data.seat_fit.drum) = seoul_facades::run::fit::drum(&cx, &joints);
-    let bay = match study {
-        StudyTower::Gust => build_gust(&mut t, &mut rng, &data).unwrap(),
-        StudyTower::Needle => build_needle(&mut t, &mut rng, &data).unwrap().0,
-        StudyTower::Gate => build_gate(&mut t, &mut rng, &data).unwrap(),
-    };
-    let site = &data.sites[study.as_str()];
-    let place = Placement {
-        tower,
-        centre: site.c,
-        yaw_deg: site.yaw,
-    };
-    Built { t, bay, place }
-}
-
-/// The built towers and their ground levels, made once.
-fn towers() -> &'static BTreeMap<TowerKey, (Built, Ground)> {
-    static ALL: OnceLock<BTreeMap<TowerKey, (Built, Ground)>> = OnceLock::new();
-    ALL.get_or_init(|| {
-        let rule = storey();
-        let lobby = game_park_support::values().lobby;
-        TowerKey::ALL
-            .into_iter()
-            .map(|tower| {
-                let b = built(tower);
-                let inputs = Inputs {
-                    places: &places()[&tower],
-                    lobby: &lobby,
-                    storey: &rule,
-                };
-                let g = layout(&b.t, &b.bay, &b.place, &inputs).unwrap();
-                (tower, (b, g))
-            })
-            .collect()
-    })
-}
-
-/// The tower's ground level.
-fn ground(tower: TowerKey) -> &'static Ground {
-    &towers()[&tower].1
 }
 
 /// The towers' ground levels placed as the run places them (`run::place`: each on its slid pad, its yaw the pad's
@@ -194,7 +106,8 @@ fn the_places_are_read_from_the_towers_pages() {
 fn every_lift_path_resolves_to_a_lift_lobby_model() {
     for tower in TowerKey::ALL {
         let g = ground(tower);
-        assert!(!g.lifts.is_empty(), "{tower:?}");
+        // GUST's way up is the house's lifts: it has no bank of its own (brief 66 step 4).
+        assert_eq!(g.lifts.is_empty(), tower == TowerKey::Gust, "{tower:?}");
         for row in &g.lifts {
             let found = g.models.iter().any(|(id, path)| {
                 path.last() == Some(&M_LIFT)
@@ -787,6 +700,11 @@ fn each_rows_local_fields_are_todays() {
     for tower in TowerKey::ALL {
         let (b, g) = &towers()[&tower];
         let was = today()[tower.key()]["stops"].as_array().unwrap();
+        // GUST's bank retired (brief 66 step 4): its rows are gone, the others' are today's.
+        if tower == TowerKey::Gust {
+            assert!(g.lifts.is_empty(), "GUST has no bank");
+            continue;
+        }
         assert_eq!(was.len(), g.lifts.len(), "{tower:?}");
         for r in &g.lifts {
             let s = &r.stop;
@@ -937,15 +855,16 @@ fn a_turned_rows_points_land_on_its_parts() {
 }
 
 /// Each core bank stop stands in its core shell, turned with it: the street lobby's (`Lobby.Core`) from the hall's
-/// floor to its ceiling, GUST's and NEEDLE's sky stops' (in `SkyFloor`) from the floor to the storey's head; the shell's
-/// plan outline holds the lobby, and the hall's mouth is open.
+/// floor to its ceiling, NEEDLE's sky stop's (in `SkyFloor`) from the floor to the storey's head; the shell's plan
+/// outline holds the lobby, and the hall's mouth is open. GUST has no core bank (its shell is the house hall's,
+/// `game_house_hall.rs`).
 #[test]
 fn each_core_bank_stop_stands_in_its_shell() {
     let v = game_park_support::values().lobby;
-    for tower in TowerKey::ALL {
+    for tower in [TowerKey::Needle, TowerKey::SkyGate] {
         let g = ground(tower);
         let mut stops = vec![("Lobby", &CORE_MODEL[..], [0.0, HALL_CEILING])];
-        if tower != TowerKey::SkyGate {
+        if tower == TowerKey::Needle {
             let head = g.stops.iter().find(|s| s.floor == "SkyFloor").unwrap().z;
             stops.push(("SkyFloor", &SKY_MODEL[..], head));
         }
@@ -1082,6 +1001,10 @@ fn a_bank_in_two_frames_is_refused() {
                 LiftFact::of(names, &r.stop, &heights).unwrap()
             })
             .collect();
+        // GUST has no bank (brief 66 step 4).
+        if facts.is_empty() {
+            continue;
+        }
         check_banks(&facts).unwrap();
         let mut turned = facts.clone();
         let last = turned.len() - 1;
@@ -1229,8 +1152,8 @@ fn the_grade_footprint_holds_the_plinth_and_needles_fin_strips() {
     for tower in TowerKey::ALL {
         let b = &towers()[&tower].0;
         let poly = |pts: Vec<[f64; 2]>| -> Vec<Vec2> { pts.into_iter().map(|p| Vec2::new(p[0], p[1])).collect() };
-        let fp = poly(seoul_facades::run::footprint(&b.t, &b.place).unwrap());
-        let parts: Vec<Vec<Vec2>> = seoul_facades::run::grade_parts(&b.t, &b.place)
+        let fp = poly(seoul_facades::run::footprint(&b.t, &b.bay, &b.place).unwrap());
+        let parts: Vec<Vec<Vec2>> = seoul_facades::run::grade_parts(&b.t, &b.bay, &b.place)
             .unwrap()
             .into_iter()
             .map(poly)
@@ -1375,7 +1298,12 @@ fn each_service_lift_landing_is_closed_by_leaves_the_runtime_slides() {
 #[test]
 fn the_street_lobbys_shafts_stand_on_their_pit() {
     let v = game_park_support::values().lobby;
-    for tower in TowerKey::ALL {
+    // GUST has no street lobby, so no pit (brief 66 step 4).
+    assert!(
+        ground(TowerKey::Gust).out.rows.values().flatten().all(|r| !is_pit(r)),
+        "GUST has a pit"
+    );
+    for tower in [TowerKey::Needle, TowerKey::SkyGate] {
         let g = ground(tower);
         let id = ElementId::new(tower, ElementKind::Lobby, HALL, HALL_LIFT, 0);
         let pits: Vec<_> = g.out.rows[&id].iter().filter(|r| is_pit(r)).collect();

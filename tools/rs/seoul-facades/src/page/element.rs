@@ -73,9 +73,10 @@ pub fn flags_text(flags: RowFlags) -> String {
 pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) -> Result<Written> {
     let container = rows_id(&ElementId::container(id.tower))?;
     let mut w = ElementWriter::new(rows_id(id)?);
+    let lift = game.hooks.iter().any(|h| matches!(h, Hook::LiftLobby { .. }));
     let (models, component) = match id.part {
         ElementPart::Container => (
-            write_models(&mut w, &Slot::container(id.tower), Ref::None)?,
+            write_models(&mut w, &Slot::container(id.tower), Ref::None, false)?,
             COMPONENT_TOWER.to_owned(),
         ),
         ElementPart::ShowRun { .. } => (
@@ -83,7 +84,7 @@ pub fn write_element(id: &ElementId, game: &ElementGame, values: &HookValues) ->
             SHOW_KIND.to_owned(),
         ),
         ElementPart::Element { kind, .. } => (
-            write_models(&mut w, &Slot::of_id(id), Ref::Foreign(container, 1))?,
+            write_models(&mut w, &Slot::of_id(id), Ref::Foreign(container, 1), lift)?,
             kind.to_string(),
         ),
     };
