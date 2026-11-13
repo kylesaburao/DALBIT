@@ -154,7 +154,13 @@ director's grant). Worktrees in the session scratchpad: wt-postmove, wt-hallwarn
   ducked hall equal to the hall alone). The hall booth reads +1.3 dBFS at the ear for the same track doubled in phase
   with HEADPHONE off; the user: "Leave it". Item 194.2 is done.
 - Next-pass list (small): Streets' warnings still say "Streets:"; StreetNames.Key has no test; LiftState's requests is
-  typed by its shape; LiftBanks' comments name "Lifts' loadRide" (now LiftCars).
+  typed by its shape; LiftBanks' comments name "Lifts' loadRide" (now LiftCars); an offline test of the knob swing's
+  geometry (194.1's fix 8003cb591 came without one); msizes --digest (b4, dispatched by the director).
+- Item 194.1 (the knob bar's swing): fixed on main by 8003cb591 before this pass; its capture run for the reviewer is in
+  MOONLIGHT (the user's error-gate rule allows no exception, and TestPlace3 fails it). Then MOON round 3, g2-djplay, L2.
+- TestPlace3 place state (not a code bug): its built ECLIPSE rig predates the ClubRig PitSize build attribute, so
+  RigCache:133 (`a(R.PitSize) / 2`) errors there once the hall decks are taken. Its stale DalbitClub leftovers
+  (RaveRigLasers, TowerShapes, StadiumBaseLasers) and DalbitSky.PanelWidth were deleted in the place (unsaved).
 - Older queue (MOON round 3, g2-djplay, L2) waits until this pass ends.
 
 **State (builder g2, 2026-11-12 day session).** g2 owns this area plus the MOON panel, DalbitWork,
