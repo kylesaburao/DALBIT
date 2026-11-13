@@ -36,17 +36,18 @@ file at each step end and before the director stops or compacts. The lifts, sky 
   answering "EnumItem" for its Enum proxies), rerun those two suites, then the folder check and land.sh. b6 has the API
   and uses it for the SKY GATE park page (the glow treats model.Parent as the garden); its TestPlace run waits for the
   director's clearance.
-- **Brief 66 step 3, the TestPlace2 look (the next b5 runs it; gust-sky directs the content):** the plan is
-  `docs/detail-notes/66/b5-step3-look-plan.md` (accepted by the director; no captures, the user's answer 19). Branch
-  `b5r-66-look`, test only and never landed, off main (step 1 and gust-sky-1b-e at 3755b3110): merge gust-sky-1b-h
-  (cb92bfd6b), gust-sky-g (revert its held commit "the house lifts lose 181 and the service lift its GARDEN stop"),
-  gust-sky-1b-j, b6-66-step4, g4's ECLIPSE frame-playback branch (head from g4), b7's facade only if b6 built it; then one
-  test-only data commit (Kit.Building = the move's frame, Kit.Arrival = Gust, Kit.Lifts.Closed = {181, GARDEN}). Waiting
-  on: the final shas of gust-sky-g, gust-sky-1b-j, b6-66-step4 and g4's branch, gust-sky's exact Kit.Arrival name and
-  implementer I's Build.GroundHall call. Then the offline suites, the head to the director for the folder check from
-  TestPlace2's aa7d8caa1 and the checkout move, one Opus build helper (Towers, Below, the Building with Build.onFrame
-  last, Build.GroundHall, gates and the snapshot compare), one Sonnet playtest (the plan's checks), each on the
-  director's clearance. Conflict hunks go to gust-sky and b6, never resolved by taste.
+- **Brief 66 step 3, the TestPlace2 test build and Play (no captures, answer 19):** plan and turn-3 results in
+  `docs/detail-notes/66/b5-step3-look-plan.md` (section 6). Branch `b5r-66-look` (test only, never landed; worktree
+  `../k-bbq-roblox-b5r-doors`): main d32d6d798 (J and g4's playback) + gust-sky-1b-close 6c2212b63 (H, I without the
+  held 181/GARDEN commit) + b6-66-step4 160612ed4, merged clean (1eec373f7), + the TEST ONLY data commit cb38cbf17
+  (Kit.Building the move's frame, Kit.Arrival = Kit.ARRIVAL.Gust, Kit.Lifts.Closed = { Kit.Lifts.GARDEN }, "181").
+  Offline: 240 suites pass on 1eec373f7; at cb38cbf17 18 fail only on the test data (tests pinning today's Site and
+  identity frame); numerics --check PASS. TestPlace2's checkout is at cb38cbf17; built: Towers, Below, the Building
+  with onFrame last, GroundHall; every gate passes but coplanar (6 Glass|Mullion pairs the turn causes: gust-sky's
+  implementer N on gust-sky-joints; on its sha: gate-only fix, rerun the gate; geometry, rebuild the Building, rerun the
+  gate, replay only what it touches). Backups in TestPlace2's ServerStorage: SeoulGraft_look66_Towers,
+  Building_look66_old, SpawnLocation_stray_look66. The Sonnet Play (the plan's 11 checks, 9 live in the turned club)
+  ran after the build.
 - **b6's facts fix** is on main at 88ca3990d (hall outlines as grade parts): rebase Stage B onto it and rerun
   site_plan --check before landing (expect the same page); refresh seoul-below's fixture copy of towers.json.
 - **Held until after the reset:** PR2 (b5r-62-pr2 3b28f45c2: the lowered rig portal and seoul-towers' stone_spec oracle
