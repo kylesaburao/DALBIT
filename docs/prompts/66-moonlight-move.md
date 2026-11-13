@@ -229,6 +229,12 @@ dir1, which works under the main director dir-1 (the user: "The other director i
   the balcony interfaces to the outside which are currently convoluted and look like forced additions rather than
   natural integration to the gust facade". gust-hall redesigns both: every floor join resolved (mitres, crossings and
   ends that meet), and each balcony made part of the facade's own grid and language, not an added box.
+- 21.29 **The hall and park, final** (https://claude.ai/artifact/CANDUs7E5Z9PX8DyqSHAxo version 3, `gust-hall-66-design`
+  34337d6a7; about 4,065 parts): "Accept, build it": the page is the spec. It holds 8 columns in MOONLIGHT's dress up to
+  the roof with an oak collar, every floor join ending on a stone, border or kerb, the balconies on GUST's bay lines, and
+  bridges 12 clear on `Kit.Room.GateClear`. The finishes: "Two concretes, existing brass": the two new finishes from 21.27
+  are TowerBoardConcreteLight and TowerBoardConcreteDark (toned from `Kit.Palette.Concrete`), and the rings take the
+  existing TowerAccentMetalSkyGate brass. The three accepted Soffit lights inside the east columns: "Remove the three".
 22. **Swap first** (the user, 2026-11-12, later): "Please just focus on the moonlight swap, and make the facade and park
     corrections later". Then, clarifying: "b7 gust facade is accepted. pause the interior hall for now". So turn 3 keeps b7's accepted J
     facade (answers 18 and 20) with gust-sky's building on the move's frame, the G arrival, b6's step 4 and the Sky Garden
