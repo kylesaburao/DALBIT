@@ -220,6 +220,11 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     faceted primitives. This replaces 71's Wedge and CornerWedge blending. Every moving piece stays its own union or
     part for the runtime: the doors, the swivelling pods and nozzles, the legs, the belts and the glow.
 
+73. **The fixed SKY CAR HUD boards** (https://claude.ai/artifact/3QgxHMSN6yrdy2hCjqVcgG, 95d629d87; the judge graded
+    rendered boards, with 0 DOM hits): "Accept". The boards are the HUD's spec.
+74. **Shared house parts the fix round changed** (the pending outline in ink, a new Panel button width, the compact key
+    style removed, the touch TAP moved 16 px in): "Keep them".
+
 ## Next
 
 1. The car prototype: a Fable agent builds it as Roblox primitive parts in an interactive artifact, for the user's
