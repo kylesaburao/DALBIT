@@ -1207,8 +1207,12 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
         audio. When I took a macos screen recording with audio, the playback was super distored on youtube and
         discord"). The user's own analysis of that recording: the audio peaked about 12 dB above full scale. The
         waveform was intact above the ceiling, so the client's output itself runs hot and clips downstream; turning
-        the file down 14 dB gave a clean −1.8 dB peak. In Play, the engine's own limiting on the hot output is heard as
-        ducking. What the director found in code: the hall mix has no headroom stage, limiter or compressor
+        the file down 14 dB gave a clean −1.8 dB peak. The user, clarifying: it sounds fine in game and is distorted
+        only in the recording; they suspect Roblox's or macOS's audio auto-ducks playback. The director's reading:
+        the recording kept the client's float samples above full scale. In game, something after the capture point
+        limits them before the ears (the Mac's speaker or output processing, or Roblox's own), so the overload is
+        masked live and heard on YouTube and Discord, which clip it. Either way, the client's output runs about 12 dB
+        over full scale, so the fix is the level, not the recorder. What the director found in code: the hall mix has no headroom stage, limiter or compressor
         anywhere in the chain. Both decks run at full level into an equal-power crossfader (about +3 dB at the centre
         before any EQ boost), out through the hall's emitters, and nearby emitters add up at the listener. To do
         (g2, after the move): measure the level at each stage (deck, EQ, channel fader, crossfader, master, emitters
