@@ -315,11 +315,13 @@ fn cold_and_warm_runs_write_the_same_bytes() {
         panic!("Show.Runs is not a list");
     };
     assert_eq!(rows.len(), runs);
-    // Every tower's stops in Lifts, each row's path a LiftLobby the pages build.
+    // Every tower with a bank has its stops in Lifts, each row's path a LiftLobby the pages build; GUST has no bank (its
+    // way up is the house's lifts, brief 66 step 4), so no entry.
     let Value::Map(lifts) = &section.after[1].1 else {
         panic!("Lifts is not a table");
     };
-    for tower in TowerKey::ALL {
+    assert!(lifts.get(TowerKey::Gust.key()).is_none(), "GUST has Lifts rows");
+    for tower in [TowerKey::Needle, TowerKey::SkyGate] {
         let Some(Value::Map(stops)) = lifts.get(tower.key()) else {
             panic!("{} has no Lifts rows", tower.key());
         };
