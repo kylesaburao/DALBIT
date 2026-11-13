@@ -17,7 +17,7 @@ button{font-family:inherit;font-weight:500;text-transform:uppercase;cursor:defau
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>
 </helmet>
-<div style="width: 4456px; min-height: 8380px; box-sizing: border-box; padding: 40px; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 40px;">
+<div style="width: 4456px; min-height: 7840px; box-sizing: border-box; padding: 40px; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; line-height: 16px; display: flex; flex-direction: column; gap: 40px;">
 <div style="display: flex; flex-direction: column; gap: 8px;">
 <div style="font-size: 24px; line-height: 32px;">THE 16 STATES ON SCREEN</div>
 <div style="color: rgba(222,228,236,.62); text-transform: none; letter-spacing: 0.02em; max-width: 4300px; line-height: 18px;">Each state at desktop 1280 x 720 (keyboard and mouse: the E key cap) and phone 844 x 390 (touch; safe insets: the topbar's 44 on top, 47 px sides, 21 px bottom), then a short desktop (1280 x 600), a tablet (1024 x 768, touch) and a small phone (667 x 375, touch). The seated rider's panel stands in the lift HUD's slot (Workspace.README section 22, HUD; LiftHudLayout.place): ScreenMargin in from the safe area's left, centred in the usable height under the topbar's inset; under Kit.Lifts.Hud.SmallBelow (420 px of usable height: a phone) its bottom Kit.Lifts.Hud.SmallBottom (0.35) of the usable height up, or ScreenMargin under the inset where the screen is too short for both; on a desktop never nearer the chat window's box than ScreenMargin, open or not (rule R8). It lays out at max(PanelMinScale, s), so its text is 12 px or more and its Button 44 px on every screen. The world prompt is drawn at max(PanelMinScale, s) too (item 64); it is a BillboardGui on the car's RideAt, so its place on screen follows the camera, and the places drawn are illustrative. Furniture, dashed or ringed: Roblox's topbar, chat, the safe insets, the right-edge discs, the hotbar, the jump button, RUN, and the thumbstick's resting ring (its top 93 px up, as Kit.Lifts.Hud.SmallBottom measures it). The thumbstick area (Kit.Display's lower 2/3 of the left 0.4) is the dashed box at the lower left, inert while seated: the panel shows only to a seated rider, whose thumbstick moves nothing, as in the lift HUD (dir1, 2026-11-13). The car is the enclosed car of items 59 to 62: its door is up while Docked, Boarding or Landed and shut while Holding, Flying or Returning. The scene behind is only a sketch of the camera's view: in flight the horizon banks with the car (item 54) and the HUD never does.</div>
@@ -69,7 +69,7 @@ button{font-family:inherit;font-weight:500;text-transform:uppercase;cursor:defau
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":4456,"height":8380}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":4456,"height":7840}}'>
 class Component extends DCLogic {
   renderVals() {
     // ---- the sky car panel (the same model on the Main, Parts and Screens boards) ----
@@ -311,8 +311,7 @@ class Component extends DCLogic {
 
     const cells = S.map((st) => ({ title: st.title, desc: st.desc, frames: [frame(st, 'desk'), frame(st, 'phone', st.phoneRide)] }));
     cells.push({ title: 'TABLET AND SMALL PHONE', desc: 'Tablet 1024 x 768 (s 1.07): state 5, the desktop layout centred in the height. Phone 667 x 375 (s 0.70, no notch): state 13, the widest action.', frames: [frame(S[4], 'tablet'), frame(S[12], 'small')] });
-    cells.push({ title: 'SHORT DESKTOP: 1280 X 600', desc: 'State 8 at 1280 x 600 (s 0.83, the panel at scale 1): centred in the usable height it would reach the chat window, so it stands ScreenMargin under the chat (rule R8).', frames: [frame(S[7], 'short')] });
-    cells.push({ title: 'SMALL PHONE: PICK VIEW AND FLYING', desc: '667 x 375: the pick view (the panel\'s tallest state) and state 8.', frames: [frame(S[2], 'small'), frame(S[7], 'small')] });
+    cells.push({ title: 'SHORT DESKTOP AND SMALL PHONE: 1280 X 600, 667 X 375', desc: '1280 x 600 (s 0.83, the panel at scale 1): state 8; centred in the usable height the panel would reach the chat window, so it stands ScreenMargin under the chat\'s box (rule R8). 667 x 375: the pick view, the panel\'s tallest state.', frames: [frame(S[7], 'short'), frame(S[2], 'small')] });
     return { cells };
   }
 }
