@@ -185,6 +185,11 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
   go to the player area's owner through dir-1: a seated sky car rider counts as outdoors for the day glass (Q3), and a
   reason-counted prompt gate (Q4). The pick card's phone placement waits for a third bay (Q5).
 
+65. **The sky car HUD's place** (the user, on the phone board's pick card over the right menu): "Why is the UI overlaping
+    the right menu? It should've been where the elevator HUD is". The in-car HUD (the pick card, the countdown, RIDE
+    NOW, SKIP and the flight views) sits in the lift HUD's slot: a panel ScreenMargin in from the left, centred in the
+    usable height, with the lift HUD's small layout on phones (Workspace.README section 22, "HUD"; LiftHudLayout).
+
 ## Next
 
 1. The car prototype: a Fable agent builds it as Roblox primitive parts in an interactive artifact, for the user's
