@@ -8,7 +8,7 @@ one, no landing where a folder vanishes (folder check from the merge base prints
 **Priority** (brief 66 answers 18 and 22): MOONLIGHT's floors into GUST first ("Please just focus on the moonlight
 swap"). Turn 3 carries: gust-sky's building on the move's frame plus the G arrival (spawn, elevator hall, landing in an
 otherwise empty ground hall), b6's step 4 (GUST's lifts out, house hall shell), b7's accepted J facade (spec on main
-ab0e278c6, 2,475 parts, TowerClearGlass), Kit.Lifts.Closed = {181, GARDEN}. PAUSED: the interior hall and park (answer
+ab0e278c6, 2,475 parts, TowerClearGlass), Kit.Lifts.Closed = { Kit.Lifts.GARDEN } (the garden stop on 181, answer "Floors don't wait"). PAUSED: the interior hall and park (answer
 21), MOONLIGHT walls as a room (2nd pass), gust-lobby's fit-out, brief 67 (Sky Garden). Step 3 = TestPlace2 test build +
 Play, no captures (answer 19). Wind down outside the priority; half the stopped capacity assists it. **Usage cut** until
 11pm except the move. **Replace a builder at 400k subagent_tokens without waiting** (director skill, cdd2cae1a).
