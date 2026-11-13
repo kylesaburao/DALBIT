@@ -153,8 +153,9 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 		}
 	end
 	-- the table, the job's party's or the visited one: behind its seats (ServeGap past the back of each seat's chair,
-	-- ServeSpot.backOf, where a body fits: NpcWalk.floorBy and clear), by turns with the seats' own approaches (a
-	-- wall-backed booth or bench has no floor behind), each kind nearest first; those with room for the walk's path agent (a 2 * AgentRadius box clear, so
+	-- else past its Seat's own back face where only that has room: ServeSpot.reaches, the first where a body fits,
+	-- NpcWalk.floorBy and clear), by turns with the seats' own approaches (a wall-backed booth or bench has no floor
+	-- behind), each kind nearest first; those with room for the walk's path agent (a 2 * AgentRadius box clear, so
 	-- the walk on from there finds a path) before those with room for a body alone. Every point is on the diners' own
 	-- level: none more than StandStep below the highest of the seat's approaches (behind a raised platform's seats, the
 	-- jeongja's maru, the floor below its railing is not a place to serve from). A table job at a spot (C6) takes the
@@ -176,9 +177,12 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 				local function onLevel(p)
 					return p.Y >= level - C.StandStep
 				end
-				local p = NpcWalk.floorBy(seat, -back.Unit * (ServeSpot.backOf(seat) + C.ServeGap), S.cfg)
-				if p and onLevel(p) and NpcWalk.clear(p, S.cfg) then
-					table.insert(behind, p)
+				for _, reach in ServeSpot.reaches(seat) do
+					local p = NpcWalk.floorBy(seat, -back.Unit * (reach + C.ServeGap), S.cfg)
+					if p and onLevel(p) and NpcWalk.clear(p, S.cfg) then
+						table.insert(behind, p)
+						break
+					end
 				end
 				for _, a in near do
 					if onLevel(a) then
