@@ -340,16 +340,25 @@ local function partsOf(
 ): WorkPropsParts.Parts
 	local card = MenuCardFood.new(Kit)
 	local T = Kit.Food.Table
+	local reps = WorkPropsRules.representatives(menu.classOf, T.KitchenClass)
+	-- the menu item a dish names: a menu key, or an NPC ticket's kitchen class as its representative item
+	local function itemOf(dish: string?): MenuData.Item?
+		if dish == nil then
+			return nil
+		end
+		local key = if menu.items[dish] ~= nil then dish else reps[dish]
+		return if key ~= nil then menu.items[key] else nil
+	end
 	return WorkPropsParts.new({
 		Kit = Kit,
 		cues = cues,
 		say = say,
 		food = function(dish: string?): Model?
-			local item = if dish ~= nil then menu.items[dish] else nil
+			local item = itemOf(dish)
 			return if item ~= nil then card(item) else nil
 		end,
 		cut = function(dish: string?): string
-			local item = if dish ~= nil then menu.items[dish] else nil
+			local item = itemOf(dish)
 			local grill = if item ~= nil then T.GrillClass[item.class] else nil
 			local cut = if grill ~= nil then T.CutKind[grill] else nil
 			return if cut ~= nil then cut else T.CutKind.Thick
