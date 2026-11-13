@@ -110,7 +110,7 @@ Zones (local x, z; the chamfers clip the corner zones):
 | Arrival lounge | x -12 to 56, z -200 to -66 | 10 seating groups under rafts, for people being met; 6 clear of the east channel |
 | Wind lounge | x -276 to -80, z -211 to -66 | 23 seating groups (4 raised oak platforms among them), 12 pairs of wing chairs, 8 baduk tables, planters and slat screens between; 3 ledge counters on the side glass |
 | Tea house | x 60 to 276, z -211 to -66 | 64 tables with 256 chairs, two reeded counters with back bars and stools, service stations, a pantry; 3 ledge counters on the side glass; the restrooms block (x 70 to 126, z -207 to -191) in its south-west corner with 6 clear round it |
-| Reserved block | x -60 to 48, z -50 to 34 | The space between the four walks round the tower's axis. In it stands MOONLIGHT's elevator hall, moved into GUST (brief 66): a 48 x 36 box 14 high inside (a 20 x 32 lift lobby, three lift doors in each long wall, a 12-wide core door in one short face), the lobby's middle on GUST's axis at local (0, 0), inside b6's ground core shell to the 88 slab, with a 12 x 12 landing in front of the core door and the player spawn inside (gust-sky's seam, 2026-11-12; the door faces the way b6's lobby mouth faces, local -x provisionally; exact coordinates come from the move's orchestrator). The box, the shell and the landing are the move's and b6's. The margin round them is mine and is laid out when the coordinates are fixed: the concierge desk, the 달빛 MOONLIGHT and 바람 GUST wordmarks, benches and planters at the landing, and the lining of the shell's outer faces (1,600 parts) |
+| Reserved block | x -60 to 48, z -50 to 34 | The space between the four walks round the tower's axis. MOONLIGHT's elevator hall moves here (brief 66 answer 5), and the block is laid out round it as the keep-outs below. The move's (gust-sky's planner, 2026-11-12, design values the Opus gust-sky confirms at the build's release): the hall box x -18 to 18, z -24 to 24 (the 48 across the door's face, 2-thick walls, 14 high inside: the 32 x 20 lobby x -16 to 16, z -10 to 10, and a bank of three shafts each side), the core door on the x = -18 face at z -6 to 6 (12 wide, 10 high), the 12 x 12 landing x -30 to -18, z -6 to 6, the player spawn inside at (4, 0) facing -x. b6's: the ground core shell, 2 thick, 0.02 outside the box, to the 88 slab: outer x -20.02 to 20.02, z -26.02 to 26.02, open at the core door (b6, 2026-11-12, provisional). The door's side follows b6's lobby mouth (-x, b6 confirming); if it moves, the box, landing and every keep-out here turn with it about the axis. Mine, laid out in section 4's "The block's layout" below: the landing walk, the concierge, the wordmarks, the landing benches and the shell's lining (1,600 parts) |
 | Reading room | x -276 to -76, z -50 to 34 | 10 bookcase walls, 9 long tables with 8 chairs each, 12 carrels, wing chairs with lamps, a coffered ceiling; 1 ledge counter |
 | Gallery | x 62 to 276, z -50 to 34 | Three scale models on stone plinths (the three towers and the stadium; the stadium; GUST's junction), 66 vitrines, 30 hanging scrolls on freestanding walls, benches; 2 ledge counters |
 | Garden court | x -276 to -88, z 50 to 211 | Indoor garden: 16 coursed-stone beds with maples, bamboo and pines, paving, pools, stepping stones, three plain oak tea shelters with low tables and cushions, benches, seokdeung |
@@ -126,14 +126,30 @@ cross aisle; the south cross aisle (z -64 to -52) and the north cross aisle (z 3
 west link (x -74 to -62) and the east link (x 50 to 62) between the two cross aisles, either side of the reserved
 block; the stadium door south along x 0 to 12 to the north cross aisle; the Below walk (x -46 to -34, z 48 to 138) to
 the stair's arrival edge; the service walk (x -86 to -74, z 48 to 190) to the service lift's landing, the open floor
-at the landing's west corner in its keep-out. The elevator hall's landing joins the nearest of the four walks round
-the block by a 12-wide spur, placed with its coordinates; so the spawn has 12-wide routes to the portal, the stadium
-door and the Below heads, as gust-sky's seam asks.
+at the landing's west corner in its keep-out; and the landing walk (x -42 to -30, z -52 to 36) through the reserved
+block from the south cross aisle to the north one, in line with the portal's route, with the elevator hall's landing
+opening off its east edge. So the spawn has 12-wide routes straight south to the portal, north to the Below walk
+(x -46 to -34, which overlaps it 8) and along the north cross aisle to the stadium door, as gust-sky's seam asks.
+
+**The block's layout** (my margin round the move's box; keep-outs first, then the pieces, each 6 clear of the walk
+and the landing):
+
+| Keep-out or piece | Rect (local x, z) | What |
+|---|---|---|
+| The box and the shell (the move's and b6's) | x -20.02 to 20.02, z -26.02 to 26.02 | Nothing of mine inside or on the door face |
+| The landing (the move's) | x -30 to -18, z -6 to 6 | Kept clear, 14 high to the shell's head |
+| The landing walk (route, mine) | x -42 to -30, z -50 to 34 inside the block | Tile field, kept clear; post lanterns on its edges as the other walks |
+| Concierge | x -60 to -42, z -18 to 18 | A desk 4 deep facing east at x -52 to -48, z -12 to 12, its guests' 6 at x -48 to -42 off the walk; staff behind; a lined back wall at x -60 to -58 whose east face carries the 달빛 MOONLIGHT wordmark over hanji panels, so it is the first thing a spawned player sees through the core door; its raft over the desk |
+| West strip, either side of the concierge | x -60 to -42, z -50 to -24 and z 24 to 34 | A console with a jar, a bench and planters |
+| Landing flanks | x -30 to -20.02, z -50 to -6 and z 6 to 34 | Freestanding benches facing the walk and trough planters behind them, clear of the shell's door face |
+| South strip | x -20.02 to 48, z -50 to -26.02 | The shell's south face lined, with the 바람 GUST wordmark toward the south cross aisle and the arrival lounge; a bench row with planters at z -48 to -44, open floor between |
+| East strip | x 20.02 to 48, z -26.02 to 26.02 | The east face lined with hanji panels; a waiting group (benches and consoles) under the landing raft, for people meeting arrivals |
+| North strip | x -20.02 to 48, z 26.02 to 34 | The north face lined, facing the stadium door's walk; otherwise open |
 
 Inside a zone, aisles between pieces are at least 6 (the render's pitches: seating groups 28 by 24, tea tables 14 by
 19, long tables 28 by 20, booths 21, chair groups 20), every piece stands at least 6 from a column, and seating stands
-at least 8 inside the glass and 6 clear of the ledge counters' stools. Kept clear: the reserved block until its
-coordinates are fixed, the Below stair's opening and arrival edge, the service lift's landing, the stadium door's
+at least 8 inside the glass and 6 clear of the ledge counters' stools. Kept clear: the elevator hall's box, shell and
+landing (the block's layout above), the Below stair's opening and arrival edge, the service lift's landing, the stadium door's
 leaves. The pantries' and the cloakroom room's doors are closed staff doors with static leaves (no Gates row, not a
 target); the restrooms' doors stand open, so the rooms are reached at 6. Seating groups float; only the ledge
 counters, the back bars, the bookcases, the lockers and the linings stand on a wall or are walls. Level changes use
@@ -155,7 +171,7 @@ and reserved block). A figure in brackets is parts per piece unless it says "in 
 | Stadium concourse | event desk with props (90); 3 locker walls (about 200); merchandise counter and 6 shelving bays (420 in all); 8 kiosks (25); 24 benches (9); 16 standing tables (3); 30 rails (4); 4 totems (6); 12 bamboo planters (32); 2 rafts (150); tile field (160); linings and props (about 650 in all) | `hostDesk`, `Fitout.standingTable`, `hallBench`, the wine wall's shelving | 3,212 |
 | Arrival lounge | 10 seating groups (161); 3 rafts (150); 12 planters (25); 8 screens (17); tile field (100) | `Hall.waitingLounge`, `Raft.raft` | 2,596 |
 | Transit and cloakroom | Transit: 8 kiosks, 14 benches, 2 totems, 12 bamboo planters, raft, tile field (about 1,000 in all). Cloakroom: counter, a lined room with a door, 16 coat racks, shelves, raft (about 900 in all) | `hallBench`, `Circulation` bamboo, `hostDesk`, `Architecture` panelled, `Walls.door` | 1,900 |
-| Reserved block's margin (built after the move's coordinates) | Concierge desk, props, lined wall and hanji panels (900 in all); benches, consoles, planters and a raft at the landing (350 in all); lining on the core shell's outer faces (about 350) | `hostDesk`, `Core` cladWall and hanjiPanel, `Circulation` | 1,600 |
+| Reserved block's margin (section 4's layout) | Concierge desk, props, lined wall and hanji panels (900 in all); benches, consoles, planters and a raft at the landing (350 in all); lining on the core shell's outer faces (about 350) | `hostDesk`, `Core` cladWall and hanjiPanel, `Circulation` | 1,600 |
 | Arrival axis | 2 channels with kerbs and cubes (28 in all); 12 hanji lanterns (21); 24 tree planters (25); 16 benches (9); kerbs and inlays (about 176) | Hall's channels, `Hall.lantern`, `Fitout.planter`, `hallBench` | 1,200 |
 | Open floor | 12 bamboo planters (32) and 6 benches (9) round the column bay | `Circulation` bamboo, `hallBench` | 438 |
 | Threshold | 2 slat screens, 4 planters, wordmark plate, mat inlay (inside the glass; the portal's frame, sill and lit head are b7's T1) | `Fitout.slatScreen`, `Fitout.wordmark` | 250 |
@@ -295,9 +311,11 @@ touching an edge, and no middle dot.
   reserved block.
 - **Below (the heads):** the stair, its guard, the service shaft and its landing stay clear and untouched.
 - **The reserved block (b6 and the move):** the elevator hall's box, its landing and the spawn are the move's; the
-  core shell round the box, to the 88 slab, is b6's. I build nothing inside the box, the shell or the landing. The
-  margin round them is mine, as my own elements standing proud of the shell (b6 agreed the lining of its plain core
-  faces, 2026-11-12), laid out when the move's orchestrator sends the coordinates and the core door's side.
+  core shell round the box, to the 88 slab, is b6's. I build nothing inside the box, the shell or the landing, nor on
+  the shell's door face. The margin round them is mine (section 4's "The block's layout"), as my own elements
+  standing proud of the shell's north, east and south faces (b6 agreed the lining, 2026-11-12). The rects are the
+  move's and b6's design values; my package reads the shell's and the landing's boxes from b6's rows at build time and
+  places the margin relative to them, so a confirmed value moves the margin with it.
 - **Model paths (b6, 2026-11-12):** Fitout models go flat in the tower's container, named `Fitout-<Stop>-<zone>`
   (for example `Gust.Fitout-Lobby-3`), from the skeleton's one naming function; ids stay
   `fitout.<stop>.<zone>.<n>`.
@@ -315,6 +333,8 @@ touching an edge, and no middle dot.
 Mine (after b6's skeleton lands the `Fitout` kind and the stub):
 - `tools/rs/seoul-facades/src/game/fitout/gust_lobby.rs`: the entry; reserves the keep-outs first (routes, the reserved block,
   heads, landing, door swings, columns' 6), then lays each zone as its own element.
+  Its `hall_via` (b6's skeleton) runs from the portal north along the portal's route and the landing walk (x -36) to
+  the landing's middle, (-24, 0), not to b6's retired lobby mouth.
 - `tools/rs/seoul-facades/src/game/fitout/gust_lobby/`: `layout.rs` (zones, routes and keep-outs as data read from
   b6's rows), one file per zone (`threshold`, `axis`, `arrival`, `concierge`, `forecourt`, `lounge`, `reading`,
   `garden`, `tea_house`, `gallery`, `bar`, `concourse`, `ledges`, `open_floor`, `margin`, `structure`, `ceiling`, `floor`, `signs`, `transit`, `cloakroom`, `restrooms`, `route_lights`), `model.rs`
@@ -335,8 +355,9 @@ lined wall with skirting, door with frame and hardware, coat rack, kiosk, bin, r
 ## 11. Open questions for the director
 
 1. Section 8's seven items: answered (item 36).
-2. The reserved block: the elevator hall's coordinates and core door side come from the move's orchestrator; my
-   1,600 parts round it are laid out then. The stadium door's x is b6's 30.1 value.
+2. The reserved block: laid out from gust-sky's and b6's design values (section 4); the core door's side (-x) and
+   the shell's outer rect are confirmed by b6, the box by the Opus gust-sky at the build's release. The stadium door's
+   x is b6's 30.1 value.
 3. House Palette entries in a tower hall: answered, "Allow them" (item 36).
 4. Korean identity (README section 1: abstracted, no literal motifs): the hall follows the restaurant's own precedent
    (its Hall has hanji lanterns and seokdeung); the garden is stone, maple, bamboo and water, and its tea shelter is a
