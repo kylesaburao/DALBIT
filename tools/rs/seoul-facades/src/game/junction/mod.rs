@@ -44,6 +44,7 @@
 pub mod bays;
 pub mod braces;
 pub mod ceiling;
+pub mod ceiling_lights;
 pub mod classes;
 pub mod doorways;
 pub mod finish;
