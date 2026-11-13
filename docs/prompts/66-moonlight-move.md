@@ -295,6 +295,12 @@ dir1, which works under the main director dir-1 (the user: "The other director i
   "The 10ms budget is way too small and this rule is over optimizing for one tiny detail and missing the bigger
   picture. Raise the budget to 50ms". SkyMaskPlan.Budget is 50 ms; the held build swaps in under the raised budget (its
   slice is inside twice 50 ms). Owner: sky-rain.
+- 21.44 **The plant turn on the fast path** (the user, 2026-11-13, "why is this plant work taking over an hour, this is
+  getting insane"; shown why: the patch grew into two tooling changes and two page regenerations, five hand-offs, the
+  full Rust tests run twice, and a busy landing lock): "Fast path, released". The plant turn (21.40 + 21.41, b6's OK in)
+  is released now: it lands as soon as gust-hall's towers --check passes, ahead of the sky-rain budget change, with
+  land.sh's suites, gate and check.sh as the only full check (no separate check.sh before packaging); then the writer
+  and a short Play. Owner: gust-hall.
 - 21.31 **Rain on J's glass** (sky-rain's TestPlace2 measure: GUST's storeys overhang J's facade 70 to 90 studs, so the
   vertical rule leaves J's glass dry against 21.15): "Slant with the wind": wet glass tests a ray slanted with the
   wind's lean, so glass under an overhang facing the weather gets drops; falling rain stays vertical, decided at build
