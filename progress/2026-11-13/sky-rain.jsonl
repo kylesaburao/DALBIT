@@ -2,3 +2,5 @@
 {"id":"sky-rain:2","writer":"sky-rain","seq":2,"t":"2026-11-13T17:45:56.087Z","task":"sky-rain:spec-sync","kind":"start","owner":"sky-rain","title":"skymask-algorithm.md sections 6, 8 and the readers note to match mask-ta and 21.31","expect_s":2400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":91926}
 {"id":"sky-rain:3","writer":"sky-rain","seq":3,"t":"2026-11-13T17:46:37.235Z","task":"sky-rain:spec-sync","kind":"step","stage":"reading sources","n":1,"total":5}
 {"id":"sky-rain:4","writer":"sky-rain","seq":4,"t":"2026-11-13T17:46:55.550Z","task":"sky-rain:spec-sync","kind":"step","stage":"reading code headers","n":2,"total":5}
+{"id":"sky-rain:5","writer":"sky-rain","seq":5,"t":"2026-11-13T17:46:58.486Z","task":"sky-rain:cand-r2","kind":"step","stage":"merge mask-ta clean; merging client","n":1,"total":5}
+{"id":"sky-rain:6","writer":"sky-rain","seq":6,"t":"2026-11-13T17:47:24.855Z","task":"sky-rain:spec-sync","kind":"step","stage":"sources read; consulting advisor before edits","n":3,"total":5}
