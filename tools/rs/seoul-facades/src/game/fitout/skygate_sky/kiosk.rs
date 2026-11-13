@@ -162,6 +162,7 @@ fn pitch_row(a0: f64, a1: f64, pitch: f64) -> Vec<f64> {
 }
 
 /// The kiosk's park-local footprint (fit-out plan section 4).
+/// Its frame: park-local (x0, y0, x1, y1), study x and -study z ([`local_rect`]), the park plan's POST and PICKUP's.
 pub fn footprint() -> Rect {
     local_rect(KIOSK_XZ)
 }
