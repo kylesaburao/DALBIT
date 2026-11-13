@@ -4,9 +4,11 @@
 //! `JunctionGlazing` and writes no row, every other piece keeps its rows, and only J's mullions move. The package
 //! makes no row off and with the switch on needs the building's plate; on, it makes every built row of the table
 //! (section 5's counts by key, each key its own element), each with its class's finish, flags and layer, and each its
-//! table row through `game::junction::frame`. The show is safe: with the switch on no row of a show run's element
-//! changes (GUST's junction roof lip, html 841, and its chamfer lines, html 777) and the package writes none there. The ground level reads the switch too: on, the warm
-//! prism is no hollow study prism, and the junction storey keeps its reserved volume.
+//! table row through `game::junction::frame`, standing on the slab's declared seat, whose faces `towers.coplanar` hides
+//! and no other; and no lit room or window detail stands in J's band (brief 66 answer 23). The show is safe: with the
+//! switch on no row of a show run's element changes (GUST's junction roof lip, html 841, and its chamfer lines, html
+//! 777) and the package writes none there. The ground level reads the switch too: on, the warm prism is no hollow study
+//! prism, and the junction storey keeps its reserved volume.
 //!
 //! **The frame proof:** with the switch on, the table's 134 study rows (`game::junction::table`, phase `fixed`) taken
 //! to the plan through `game::junction::frame` are tiled by the crate's own lowered boxes of those study pieces within
@@ -35,9 +37,11 @@ use seoul_core::rows::Shape;
 use seoul_facades::FacadeError;
 use seoul_facades::checks::coplanar::{COUNT_TEXTURED_SAME_FINISH, Looks, coplanar_seated};
 use seoul_facades::checks::{Values, element as check_element};
-use seoul_facades::game::GameOut;
 use seoul_facades::game::elements::{ElementMap, Slot, model_name};
+use seoul_facades::game::glazing::glazed as window_detail;
 use seoul_facades::game::ground::check::{corners, is_junction_glow};
+use seoul_facades::game::rooms::rooms;
+use seoul_facades::game::{DetailInputs, GameOut};
 
 use seoul_facades::game::ground::{Ground, Inputs, JUNCTION, StudyChange, layout_switched};
 use seoul_facades::game::junction::keys::{ClassId, Face, Group, JunctionKey, Phase};
@@ -55,6 +59,8 @@ use seoul_facades::lower::{Coplanar, Family, GameObject, Lowered, MapOutcome, Pa
 use seoul_facades::names::{Builder, ElementId, Helper, Mat};
 use seoul_facades::study::PieceTag;
 use seoul_facades::study::gust::sites::junction as sites;
+use seoul_facades::study::rng::Lcg;
+use seoul_facades::study::rooms::lit_textures;
 use seoul_towerkit::values::face_kit;
 
 /// GUST built once, with its show and element map as the run makes them.
@@ -613,4 +619,60 @@ fn on_the_ground_level_reads_no_hollow_prism() {
     let reserved = |gr: &Ground| gr.stops.iter().find(|s| s.floor == JUNCTION).cloned();
     assert!(reserved(&on).is_some(), "on: the storey's reserved volume");
     assert_eq!(reserved(&off), reserved(&on), "the same volume");
+}
+
+/// The table's constants for the storey's floor and roof.
+const BAND: [&str; 2] = ["PLATE_Y0", "PLATE_Y1"];
+
+/// Catches anything opaque behind J's glass (brief 66 answer 23, "Remove the blinds"): with the switch on, no lit room
+/// (`game::rooms`, its panels and backings) and no window detail part (`game::glazing`: blinds, silhouettes, sills,
+/// closers, louvres, loggias) of GUST's reaches into J's storey band, on any face. The band is the Building's height
+/// as it stands in J (the table's plate band, the same span as Kit's decks, asserted).
+#[test]
+fn on_nothing_of_the_windows_stands_in_js_band() {
+    let g = gust();
+    let t = table().unwrap();
+    let [floor, roof] = BAND.map(|k| t.k(k).unwrap());
+    let building = PlateValues::read(&Kit::load(&repo()).unwrap()).unwrap().0;
+    assert!(
+        ((roof - floor) - (building.deck_top - building.deck_bot)).abs() <= LATTICE,
+        "J's band is the Building's height (Kit.Plan.Z_DECK_BOT to Z_DECK_TOP)"
+    );
+    let fixed: Vec<&PartRow> = lowered(Switch::On).rows.values().flatten().collect();
+    let in_band = |r: &PartRow| {
+        let z = corners(r).iter().map(|p| p.z).collect::<Vec<_>>();
+        let (lo, hi) = z.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), z| {
+            (lo.min(*z), hi.max(*z))
+        });
+        hi > floor + LATTICE && lo < roof - LATTICE
+    };
+    let lit = rooms(
+        &g.b.t.prims,
+        &lit_textures(&mut Lcg::new()),
+        &g.b.place,
+        &|tag, side| g.map.rooms(tag, side),
+        &[],
+        &fixed,
+        g.coplanar,
+    )
+    .unwrap();
+    let lit_in: Vec<_> = lit.out.rows.values().flatten().filter(|r| in_band(&r.part)).collect();
+    assert!(lit_in.is_empty(), "lit rooms in J's band: {lit_in:#?}");
+    let inputs = DetailInputs {
+        t: &g.b.t,
+        place: &g.b.place,
+        map: &g.map,
+        fixed: &fixed,
+        stops: &[],
+        coplanar: g.coplanar,
+    };
+    let windows = window_detail(&inputs).unwrap();
+    assert!(!windows.parts.is_empty(), "GUST has window detail");
+    let detail_in: Vec<_> = windows
+        .parts
+        .iter()
+        .filter(|(_, p)| in_band(&PartRow::of(&p.solid, &p.finish, p.tag).unwrap()))
+        .map(|(item, _)| item)
+        .collect();
+    assert!(detail_in.is_empty(), "window detail in J's band: {detail_in:?}");
 }
