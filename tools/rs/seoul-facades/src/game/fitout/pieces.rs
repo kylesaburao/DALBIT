@@ -33,7 +33,7 @@
 //! | counter stool (backless; back and swivel) | GL NL NS SL SS | `Furniture.luau` `counterStool`, `stool` | 33, 38 |
 //! | round bar stool | GL NL | `Furniture.luau` `barStool` | 38 |
 //! | floor seat | NL NS | `Fitout.luau` `bench` at one seat | 8 |
-//! | low table (A7; inlaid) | GL NL NS SL SS | `Hall.luau` `waitingLounge`, `Fitout.luau` `loungeTable` | 36 |
+//! | low table ([`low_table`], built; A7; inlaid) | GL NL NS SL SS | `Hall.luau` `waitingLounge`, `Fitout.luau` `loungeTable` | 36 |
 //! | side table | GL NL SL SS | `Fitout.luau` `roundTable` (SS's: the lounger side table, `Service.luau`, 33) | 12 |
 //! | cafe table (table for four) | GL NS SL | the dining table (SL's count) | 20 |
 //! | long table | GL SL | the dining table, long (GL 30, SL 40) | 30 to 40 |
@@ -105,10 +105,12 @@ use crate::study::PieceTag;
 
 mod armchair;
 mod lounge_chair;
+mod low_table;
 mod sofa;
 
 pub use armchair::armchair;
 pub use lounge_chair::{LoungeFinish, LoungeValues};
+pub use low_table::{LowTableFinish, LowTableValues, low_table};
 pub use sofa::sofa;
 
 /// The fingerprint domain of the pieces' Kit values.
@@ -152,6 +154,12 @@ const SABOT_H: [&str; 2] = ["Detail", "SABOT_H"];
 const COLLAR_D: [&str; 2] = ["Detail", "COLLAR_D"];
 /// `Kit.Detail.STOOL_LEG_FOOT`.
 const STOOL_LEG_FOOT: [&str; 2] = ["Detail", "STOOL_LEG_FOOT"];
+/// `Kit.Detail.STOOL_POST_SEGS`.
+const STOOL_POST_SEGS: [&str; 2] = ["Detail", "STOOL_POST_SEGS"];
+/// `Kit.Detail.LOUNGE_TOP_T`.
+const LOUNGE_TOP_T: [&str; 2] = ["Detail", "LOUNGE_TOP_T"];
+/// `Kit.Plan.LOUNGE_TABLE_H`.
+const LOUNGE_TABLE_H: [&str; 2] = ["Plan", "LOUNGE_TABLE_H"];
 /// `Kit.LiftHall.BENCH_SET`.
 const BENCH_SET: [&str; 2] = ["LiftHall", "BENCH_SET"];
 /// `Kit.LiftHall.BENCH_PLINTH_W`.
@@ -185,10 +193,18 @@ pub struct PieceValues {
     pub collar_d: f64,
     /// `Kit.Detail.STOOL_LEG_FOOT`: a slim leg's section at its foot.
     pub stool_leg_foot: f64,
+    /// `Kit.Detail.STOOL_POST_SEGS`: a slim leg's or turned post's sections.
+    pub post_segs: u32,
+    /// `Kit.Detail.LOUNGE_TOP_T`: a lounge table's top thickness.
+    pub table_top_t: f64,
+    /// `Kit.Plan.LOUNGE_TABLE_H`: a lounge table's top over its floor.
+    pub table_z: f64,
     /// The bench's values.
     pub bench: BenchValues,
     /// The lounge chair's values (the sofa's and the armchair's).
     pub lounge: LoungeValues,
+    /// The low table's values.
+    pub low_table: LowTableValues,
 }
 
 /// The lobby bench's values (`Kit.LiftHall`), studs.
@@ -219,6 +235,9 @@ impl PieceValues {
             SABOT_H,
             COLLAR_D,
             STOOL_LEG_FOOT,
+            STOOL_POST_SEGS,
+            LOUNGE_TOP_T,
+            LOUNGE_TABLE_H,
             BENCH_SET,
             BENCH_PLINTH_W,
             BENCH_BATTEN_H,
@@ -230,6 +249,7 @@ impl PieceValues {
             print = print.fingerprint(&kit.fingerprint(path)?);
         }
         let (lounge, print) = LoungeValues::read(kit, print)?;
+        let (low_table, print) = LowTableValues::read(kit, print)?;
         let values = Self {
             seat_z: kit.number(&SEAT_Z)?,
             seat_pitch: kit.number(&SEAT_PITCH)?,
@@ -240,6 +260,9 @@ impl PieceValues {
             sabot_h: kit.number(&SABOT_H)?,
             collar_d: kit.number(&COLLAR_D)?,
             stool_leg_foot: kit.number(&STOOL_LEG_FOOT)?,
+            post_segs: kit.number(&STOOL_POST_SEGS)? as u32,
+            table_top_t: kit.number(&LOUNGE_TOP_T)?,
+            table_z: kit.number(&LOUNGE_TABLE_H)?,
             bench: BenchValues {
                 set: kit.number(&BENCH_SET)?,
                 plinth_w: kit.number(&BENCH_PLINTH_W)?,
@@ -248,6 +271,7 @@ impl PieceValues {
                 slat_gap: kit.number(&BENCH_SLAT_GAP)?,
             },
             lounge,
+            low_table,
         };
         Ok((values, print.finish()))
     }
