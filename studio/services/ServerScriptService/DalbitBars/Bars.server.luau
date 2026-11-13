@@ -39,6 +39,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
+local BuildingFrame = require(ReplicatedStorage.DalbitShared.BuildingFrame)
 local here = script.Parent
 local BarRules = require(here:WaitForChild("BarRules"))
 local BarModels = require(here:WaitForChild("BarModels"))
@@ -169,8 +170,9 @@ local function holderOf(seat: Seat): Model?
 	return holder
 end
 
--- a seat as BarRules takes it: its plan point, its top and the way its sitter faces; and its cast, which says whether
--- the surface it meets is the seat's own furniture's
+-- a seat as BarRules takes it: its plate point, its top and the way its sitter faces (in the building frame's plate
+-- terms, there and back the same way, so the jeongja's seat off the Building lands where it was); and its cast, which
+-- says whether the surface it meets is the seat's own furniture's
 local function seatOf(seat: Seat)
 	local cf = seat.CFrame
 	local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z).Unit
@@ -183,12 +185,12 @@ local function seatOf(seat: Seat)
 	refreshCast(seat)
 	local holder = holderOf(seat)
 	local function cast(x: number, y: number): (number?, boolean?)
-		local from = Kit.world(x, y, top + L.Over)
+		local from = BuildingFrame.toWorld(Kit.Building, x, y, top + L.Over)
 		local hit = workspace:Raycast(from, Vector3.new(0, -(top + L.Over), 0), castParams)
 		if not hit then
 			return nil, nil
 		end
-		return hit.Position.Y - Kit.Y0, holder ~= nil and hit.Instance:IsDescendantOf(holder)
+		return hit.Position.Y - Kit.Building.y0, holder ~= nil and hit.Instance:IsDescendantOf(holder)
 	end
 	return s, cast
 end
@@ -253,7 +255,7 @@ local function boothOf(seat: Seat)
 	if not (key and spot) then
 		return nil
 	end
-	local at = Kit.world(spot.x, spot.y, spot.z)
+	local at = BuildingFrame.toWorld(Kit.Building, spot.x, spot.y, spot.z)
 	local seats = {}
 	for _, other in Tables.seatsOf(key) or {} do
 		if (other.Position - at).Magnitude <= E.Reach then
