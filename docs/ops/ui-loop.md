@@ -26,7 +26,11 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
   upper case, no middle dot).
 - The judge grades each round A to F on spec coverage, house look, usability for the game's adult players, layout and
   legibility (sizes computed from the source), mobile and inputs, and production UI principles, and sends numbered
-  fixes, blocking first.
+  fixes, blocking first. **The judge grades from the rendered boards, not only the source** (the user, 2026-11-13,
+  on the sky car HUD graded A-: "the reviewer missed this bad text UI design and overlap and spacing"). Each round it
+  renders every state at desktop and phone and looks at each screenshot. It also runs a DOM check on each board: no
+  text box overflows its container or overlaps another element, and inner padding is at least the house margin. Any
+  hit is a blocking fix, and a board with a hit can't grade above C on layout.
 - Production UI principles (the user, 2026-11-11: "Ensure the UI still complies to UI design principles: progressive
   disclosure, spacing, etc, whatever is required for a production UI"), each graded from the boards:
   - progressive disclosure: the primary task and action first, details and rare actions one step in, nothing shown
