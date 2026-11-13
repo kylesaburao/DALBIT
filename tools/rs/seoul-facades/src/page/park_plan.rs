@@ -1,6 +1,6 @@
 //! The SKY GATE park's runtime page, `studio/context/SkyGateParkPlan.luau` ([`MODULE`]), read by the park's readers
 //! (JeongjaRoute, Bars, the park's sound, the updraft, ProfileAreas) the way they read SkyGardenPlan: the schema
-//! ([`ParkPlan`]) and its writer ([`write`]), behind the off switch [`PARK_RUNTIME`].
+//! ([`ParkPlan`]) and its writer ([`write`]), behind the switch [`PARK_RUNTIME`].
 //!
 //! The filler is skygate-sky's (`game::fitout::skygate_sky::park_plan(inputs) -> Result<ParkPlan>`, brief 67); this
 //! module only writes what it gives. Every value is in studs in the park's own frame ([`Frame`], a BuildingFrame Frame
@@ -12,9 +12,10 @@
 //! [`names`]' field names, and a [`RouteStep`]'s `face` is absent when it has none.
 //!
 //! The run: [`plan`] is the one place the switch is read and the filler called, once per run, before the run's stage
-//! 2; its plan feeds both the run (`RunInputs::park`: the park's runtime hooks, the glow's spill points among them) and
-//! [`files`], the one place the page joins the `towers` run's file list. With [`PARK_RUNTIME`] false there is no plan:
-//! the filler and [`write`] are never called, so the run builds, writes and checks what it does without this module.
+//! 2; its plan feeds both the run (`RunInputs::park`: the park's runtime hooks, the glow's spill points among them,
+//! and skygate-sky's tea kiosk) and [`files`], the one place the page joins the `towers` run's file list. With
+//! [`PARK_RUNTIME`] false there is no plan: the filler and [`write`] are never called, so the run builds, writes and
+//! checks what it does without this module.
 
 use std::path::Path;
 
@@ -25,10 +26,10 @@ use seoul_core::assemble::headers::{MIRROR, MODULE_EXT};
 use crate::page::files::FileText;
 use crate::run::error::Result;
 
-/// The off switch of the park's runtime (the page and the park's runtime hooks): only when true is there a plan
-/// ([`plan`]), so the page joins the `towers` run's file list and the run lays the hooks. Off until skygate-sky's
-/// filler exists.
-pub const PARK_RUNTIME: bool = false;
+/// The switch of the park's runtime (the page, the park's runtime hooks and the tea kiosk): only when true is there a
+/// plan ([`plan`], from skygate-sky's filler), so the page joins the `towers` run's file list, the run lays the hooks
+/// and skygate-sky's package builds the kiosk.
+pub const PARK_RUNTIME: bool = true;
 /// The module's name (`studio/context/SkyGateParkPlan.luau`, `ServerStorage.DalbitContext.SkyGateParkPlan`).
 pub const MODULE: &str = "SkyGateParkPlan";
 /// The exported type of the returned table.

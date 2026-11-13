@@ -11,6 +11,9 @@
 //! its ElementId; a fit-out element's sign as a Signs row on its plate; the expected diff's route and lists from two
 //! Elements tables.
 //!
+//! The run is the binary's, with the park's switch (`page::park_plan::PARK_RUNTIME`) expected ON: the park's plan from
+//! skygate-sky's filler (`park_plan_at`), so SKY GATE's tea kiosk element is among the elements.
+//!
 //! Run: `cargo test -p seoul-facades --test run_pages` (from `tools/rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -19,6 +22,7 @@ mod support;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use cache::Cache;
 use geom::{Vec2, Vec3};
@@ -35,6 +39,8 @@ use seoul_facades::game::ceiling::rects::BLOCKS;
 use seoul_facades::game::elements::models::{HEADS, LIFT_LOBBY};
 use seoul_facades::game::elements::{Floor, ceiling_panel};
 use seoul_facades::game::fitout::Stop;
+use seoul_facades::game::fitout::skygate_sky::layout::{KIOSK_ELEMENT, zone};
+use seoul_facades::game::fitout::skygate_sky::park_plan_at;
 use seoul_facades::game::ground::{SKY_GARDEN, places};
 use seoul_facades::game::{GameRow, GameSign, RowFlags};
 use seoul_facades::ground::interface::Class;
@@ -50,6 +56,7 @@ use seoul_facades::page::extras::{
 use seoul_facades::page::files::{Compare, FileText, check, is_section_file, section_files, unused_text, write};
 use seoul_facades::page::hooks::{Hook, HookValues, LIFT_HALL};
 use seoul_facades::page::pages;
+use seoul_facades::page::park_plan::{PARK_RUNTIME, ParkPlan, plan};
 use seoul_facades::run::entries::TOOL;
 use seoul_facades::run::stage1;
 use seoul_facades::run::tower::ElementGame;
@@ -115,13 +122,17 @@ fn fresh(name: &str) -> PathBuf {
 /// the junction's layers step a face only against a different finish, and one finish would part the study's mullion
 /// from the TowerSteel bead set against it, which the crate's map never does, stepping the bead below the part limit.
 fn run_on(cache: &Cache) -> RunOut {
+    // The switch state this test expects (ON): flipping it fails this build until the test is updated with it.
+    const { assert!(PARK_RUNTIME, "this test expects the park page's switch ON") };
+    static PARK: OnceLock<Option<ParkPlan>> = OnceLock::new();
+    let park = PARK.get_or_init(|| plan(PARK_RUNTIME, || park_plan_at(&repo())).unwrap());
     run(
         &RunInputs {
             repo: &repo(),
             finish: &finish,
             finish_name: CRATE_FINISH,
             checks: false,
-            park: None,
+            park: park.as_ref(),
             rebuild: None,
         },
         cache,
@@ -208,6 +219,10 @@ fn cold_and_warm_runs_write_the_same_bytes() {
     assert!(
         written(ElementId::new(gate, ElementKind::Ceiling, 0, 0, SEAM_LAYER)).is_some(),
         "the seams"
+    );
+    assert!(
+        written(Stop::SkyFloor.element(gate, zone::FORECOURT_B_SOUTH, KIOSK_ELEMENT)).is_some(),
+        "the tea kiosk, with the park's plan"
     );
     // Each tower's interface band (G2) among its elements.
     for tower in TowerKey::ALL {

@@ -1,13 +1,13 @@
-//! The SKY GATE park's page (`page::park_plan`), with its switch `PARK_RUNTIME` expected OFF:
+//! The SKY GATE park's page (`page::park_plan`), with its switch `PARK_RUNTIME` expected ON:
 //! - round trip: a made-up plan renders to a page that reads back (luaupage's reader) as the same plan, its keys and
 //!   its exported type's keys in the agreed order (catches a dropped, renamed or reordered key or field, a value
 //!   written to the wrong field, a `face` written when it has none, and a type that doesn't match the value's shape);
 //! - lattice: a value off the 3-decimal lattice is written rounded to 3 places, as the other pages write it (catches a
 //!   writer that writes raw f64 text);
-//! - off switch: with `PARK_RUNTIME` false the run's park plan is none, the filler is never called and the run's park
-//!   files are none; with the switch on the filler is called once, and the files are exactly `SkyGateParkPlan.luau`
-//!   with the writer's text for its plan (catches the page joining the run while off, or a second filler call, so
-//!   turning the switch on is the one change that adds it);
+//! - the switch: with `PARK_RUNTIME` (on) the filler is called once, and the files are exactly `SkyGateParkPlan.luau`
+//!   with the writer's text for its plan; with the switch logic off (`plan(false, ..)`) the run's park plan is none,
+//!   the filler is never called and the run's park files are none (catches the page missing from the run while on,
+//!   joining it while off, or a second filler call, so the switch is the one change that adds or drops it);
 //! - the spill from the plan: with the switch logic on (`plan(true, ..)`, not the const), the plan's runtime
 //!   (`ParkRuntime::read`) and the glow laid from it as stage 2 lays it (`run::park_hooks::glow`) carry
 //!   `SPILL_POINTS` carriers on the glow's home element, each at the plan's point through the plan's frame and
@@ -404,18 +404,18 @@ fn lattice() {
 }
 
 #[test]
-fn off_switch() {
-    // The switch state this test expects (OFF): flipping it fails this build until the test is updated with it.
-    const { assert!(!PARK_RUNTIME, "this test expects the park page's switch OFF") };
+fn the_switch() {
+    // The switch state this test expects (ON): flipping it fails this build until the test is updated with it.
+    const { assert!(PARK_RUNTIME, "this test expects the park page's switch ON") };
     let folder = Path::new(FOLDER);
-    let off = plan(PARK_RUNTIME, || panic!("the off switch calls no filler")).unwrap();
+    let off = plan(false, || panic!("the off switch calls no filler")).unwrap();
     assert!(off.is_none(), "off: no park plan");
     assert!(
         files(folder, off.as_ref()).unwrap().is_empty(),
         "off: the run's file list gains nothing"
     );
     let mut calls = 0;
-    let on = plan(true, || {
+    let on = plan(PARK_RUNTIME, || {
         calls += 1;
         Ok(fixture())
     })

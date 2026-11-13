@@ -10,7 +10,7 @@
 //! - [`expected`]: `--diff`'s expected diff for the deploy driver, from the two Elements tables;
 //! - [`show_plan`]: the clients' plan's `Towers` table (`SeoulShowPlan.luau`'s ArchDomains), spliced into that file;
 //! - [`park_plan`]: the SKY GATE park's runtime page (`SkyGateParkPlan.luau`), filled by skygate-sky's package and in
-//!   the run's file list only behind its off switch, `park_plan::PARK_RUNTIME`.
+//!   the run's file list only behind its switch, `park_plan::PARK_RUNTIME`.
 //!
 //! [`pages`] assembles the section (`seoul_core`'s [`Assembly`]: elements in id order, the row lists paged under the
 //! module cap at element boundaries, the Elements table) with the extras after its rows. The row lists the Towers

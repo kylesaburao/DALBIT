@@ -11,9 +11,10 @@
 //! - `--check` makes the pages (`studio/context/SeoulPlanTowers*.luau`, an earlier page this run doesn't need as an
 //!   empty table), with `--facts` the facts (`tools/rs/seoul-facades/facts/towers.json`, which nothing reads: off by
 //!   default, so a run leaves no untracked file), and the clients' plan with the run's
-//!   `Towers` table (`page::show_plan`, every other byte of the file kept), and, only with `page::park_plan`'s switch
-//!   `PARK_RUNTIME` on, the SKY GATE park's page (`studio/context/SkyGateParkPlan.luau`, from the park's plan, which the
-//!   filler gives once before the run and the run's park hooks share); compares each with the file
+//!   `Towers` table (`page::show_plan`, every other byte of the file kept), and, with `page::park_plan`'s switch
+//!   `PARK_RUNTIME` on, the SKY GATE park's page (`studio/context/SkyGateParkPlan.luau`, from the park's plan, which
+//!   skygate-sky's filler `game::fitout::skygate_sky::park_plan_at` gives once before the run and the run's park hooks
+//!   share); compares each with the file
 //!   on disk and exits 1 when any differs; it runs the Towers checks on every tower's stage 2 built afresh (`run::checks`), prints
 //!   every check line (`PASS`, `FAIL`, `WARN`, `EXCEPTED`), each check it doesn't run (`NOT RUN`) or runs in part
 //!   (`PARTIAL`) and the summary, and exits 4 on a blocking `FAIL`;
@@ -33,6 +34,7 @@ use cache::Cache;
 use checks::{PASS_EXIT, TierTable};
 use seoul_facades::checks::{TIER_TABLE, report as checks_report};
 use seoul_facades::facts::{FACTS_PATH, facts, to_json};
+use seoul_facades::game::fitout::skygate_sky;
 use seoul_facades::lower::finish::finish;
 use seoul_facades::names::ElementId;
 use seoul_facades::page::diff::{git, modules_at, modules_of, read_table, report};
@@ -40,7 +42,7 @@ use seoul_facades::page::element::{SECTION, rows_id};
 use seoul_facades::page::expected::{EXPECTED_PATH, element_hashes, expected, to_json as expected_json};
 use seoul_facades::page::files::{Compare, FileText, PAGES_DIR, check, section_files, write};
 use seoul_facades::page::pages;
-use seoul_facades::page::park_plan::{self, PARK_RUNTIME, ParkPlan};
+use seoul_facades::page::park_plan::{self, PARK_RUNTIME};
 use seoul_facades::run::checks::{NOT_RUN, PARTIAL};
 use seoul_facades::run::entries::TOOL;
 use seoul_facades::run::{RunError, RunInputs, RunOut, run};
@@ -59,9 +61,6 @@ const EXIT_FAILED: u8 = 3;
 const EXIT_CHECK_FAILED: u8 = 4;
 /// The finish map's name in the cache keys: L2's map, [`finish`].
 const FINISH_NAME: &str = "lower::finish";
-/// Why the park page has no content yet: its filler is skygate-sky's.
-const NO_PARK_FILLER: &str =
-    "the park page's filler is skygate-sky's game::fitout::skygate_sky::park_plan, which isn't written yet";
 
 /// What the command line asks.
 struct Args {
@@ -129,7 +128,7 @@ fn go(args: &Args) -> Result<u8, RunError> {
     let here = std::env::current_dir().map_err(|e| RunError::io(".", e))?;
     let root = PathBuf::from(git(&here, &["rev-parse", "--show-toplevel"])?.trim());
     let cache = Cache::open_shared(&root, TOOL)?;
-    let park = park_plan::plan(PARK_RUNTIME, park_filler)?;
+    let park = park_plan::plan(PARK_RUNTIME, || skygate_sky::park_plan_at(&root))?;
     let out = run(
         &RunInputs {
             repo: &root,
@@ -216,11 +215,6 @@ fn go(args: &Args) -> Result<u8, RunError> {
     }
     println!("towers: {:.2} s", started.elapsed().as_secs_f64());
     Ok(code)
-}
-
-/// The park page's content: skygate-sky's filler goes here when it exists (never called while `PARK_RUNTIME` is off).
-fn park_filler() -> Result<ParkPlan, RunError> {
-    Err(RunError::Value(NO_PARK_FILLER.to_owned()))
 }
 
 /// Prints each tower's line, the total and the asked element's line.
