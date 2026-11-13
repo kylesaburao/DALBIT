@@ -28,8 +28,8 @@
 --                                    disc column EdgeSlot places (MoonLayout.discColumn). A new size tweens over
 --                                    ResizeSeconds (ease out) with the top edge and header still, or is set at once when
 --                                    `still` (reduce motion, the panel closed) or the mode or screen changed. It writes
---                                    state's mode, phone, p, hudScale, panelW, bodyH, lanes and topInset; false when the disc
---                                    has no slot (hidden)
+--                                    state's mode, phone, p, hudScale, panelW, bodyH, roomH, lanes and topInset; false
+--                                    when the disc has no slot (hidden)
 --   panel.contentChanged(state, sizing) -> boolean   whether the shown box's size, as far as its sizing reads it, moved
 --                                    since the last layout (a Full tab's never does); for a fit tab, whether its fit for
 --                                    the room last laid out gives a new size
@@ -770,9 +770,11 @@ function MoonPanel.new(
 			local widest
 			fitHeader(false, 0)
 			x, y, w, h, widest = wideRect(state, sizing, view, insets)
+			state.roomH = 0
 			state.lanes = MoonLayout.columns(widest, V)
 		else
 			x, y, w, h = compactRect(state, insets, s, jumpTop, standing)
+			state.roomH = math.max(0, h - chrome)
 			fitHeader(true, w)
 			state.lanes = MoonLayout.columns(w, V)
 			if state.shown ~= nil then

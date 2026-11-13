@@ -1,12 +1,12 @@
 --!strict
 -- The MOON panel's section titles at its scrollers' edges (README section 30; components.md "Section titles";
--- board-check's capture run 4, "no heading cut at a scroll edge"): a title shows its words only while its row lies whole
--- inside the window of every ScrollingFrame holding it (MoonScrollRules.headingShows); a row partly past either edge
--- shows nothing until it scrolls whole into view, so no title is cut through its letters. Only the words' frame hides:
--- the row keeps its place, so no list moves and no canvas changes.
+-- board-check's capture run 4, "no heading cut at a scroll edge"): a title shows its words only while its row lies
+-- whole inside the window of every ScrollingFrame holding it (MoonScrollRules.headingShows); a row partly past either
+-- edge shows nothing until it scrolls whole into view, so no title is cut through its letters. Only the words' frame
+-- hides: the row keeps its place, so no list moves and no canvas changes.
 --   MoonHeadings.words(row) -> Frame   a clear frame filling `row` (a title's row, fixed in its list), named
---       MoonNames.Gui.Heading, for the title's words and state; a Fusion title names its own frame filling its row
---       MoonNames.Gui.Heading the same way
+--       MoonNames.Gui.SectionWords, for the title's words and state; a Fusion title names its own frame filling its row
+--       MoonNames.Gui.SectionWords the same way
 --   MoonHeadings.watch(frame) -> stop   the ScrollingFrame `frame` hides and shows the titles whose nearest scroller it
 --       is, on events only: each title's row's AbsolutePosition and AbsoluteSize and the frame's own position, window
 --       and scroll; a title is checked as it arrives (a MoonScroller row built as it comes near) and let go as it
@@ -30,7 +30,7 @@ local MoonHeadings = {}
 
 function MoonHeadings.words(row: GuiObject): Frame
 	local f = Instance.new("Frame")
-	f.Name = GUI.Heading
+	f.Name = GUI.SectionWords
 	f.BackgroundTransparency = CLEAR
 	f.BorderSizePixel = 0
 	f.Size = UDim2.fromScale(1, 1)
@@ -91,7 +91,7 @@ function MoonHeadings.watch(frame: ScrollingFrame): () -> ()
 		end
 	end
 	local function track(d: Instance)
-		if tracked[d] ~= nil or d.Name ~= GUI.Heading or not d:IsA(CLASS.GuiObject) or scrollerOf(d) ~= frame then
+		if tracked[d] ~= nil or d.Name ~= GUI.SectionWords or not d:IsA(CLASS.GuiObject) or scrollerOf(d) ~= frame then
 			return
 		end
 		local h = d :: GuiObject

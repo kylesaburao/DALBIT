@@ -75,7 +75,7 @@ test("a room change re-renders the open pane; a layout in the same room or mode 
 	eq(MoonPaneCompact.room(desk, T, D), ROOM.Tablet, "the 1115 x 658 capture viewport's body")
 	eq(MoonPaneCompact.room(phone, T, D), ROOM.Phone, "844 x 390's body")
 	local function laid(compact: boolean, bodyH: number): MoonPaneCompact.Laid
-		return { compact = compact, bodyH = bodyH }
+		return { compact = compact, roomH = bodyH }
 	end
 	eq(MoonPaneCompact.redraws(laid(true, desk), laid(true, phone), T, D), true, "Tablet to Phone")
 	eq(MoonPaneCompact.redraws(laid(true, phone), laid(true, desk), T, D), true, "Phone to Tablet")

@@ -434,7 +434,7 @@ local function compactView(l: Lanes, b: Frame, root: Frame, slot: number?)
 			l.pane.stepBack()
 			return true
 		end
-		local tablet = MoonPaneCompact.room(draw.state.bodyH, draw.V, draw.D) == MoonPaneCompact.Room.Tablet
+		local tablet = MoonPaneCompact.room(draw.state.roomH, draw.V, draw.D) == MoonPaneCompact.Room.Tablet
 		local holder = clearFrame()
 		holder.Size = if tablet then UDim2.fromScale(1, 0) else UDim2.fromScale(1, 1)
 		holder.AutomaticSize = if tablet then Enum.AutomaticSize.Y else Enum.AutomaticSize.None
