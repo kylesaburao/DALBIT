@@ -57,10 +57,23 @@ Kit.G[mystery()] = Kit.U
 for _, g in Kit.G do
 \tg.x = 9
 end";
-    let kit = kit("rewalk-taint", body);
+    let kit_keyed = kit("rewalk-taint", body);
     assert!(
-        not_static(kit.number(&["U", "x"])),
+        not_static(kit_keyed.number(&["U", "x"])),
         "G holds U under a key known only when Kit runs"
+    );
+    let looped = "Kit.T = {}
+for _, k in Kit.SIG do
+\tKit.T[k] = Kit.U
+end
+Kit.U.x = 1
+for _, f in Kit.T do
+\tf.x = 9
+end";
+    let kit_looped = kit("rewalk-taint-loop", looped);
+    assert!(
+        not_static(kit_looped.number(&["U", "x"])),
+        "a loop stored U in T, and U.x assigned again after it is still written through T"
     );
 }
 
