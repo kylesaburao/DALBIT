@@ -20,13 +20,14 @@
 -- Connections: the carry's Heartbeat, the streaks' RenderStepped and each edge's LiveAttribute last the script's lifetime
 -- (the published edges never change); each character's gust watch is replaced with its character and ends when its
 -- player leaves.
--- Values from Kit.Updraft (the client's copy of Kit, ReplicatedStorage.DalbitShared.Kit); a root's place in each edge
--- owner's plan terms, and the carry's and the set-down's plan points and directions back in the world: the Building's
--- through the building frame (Kit.Building, by DalbitShared.BuildingFrame), the Sky Garden's by Kit.world's mapping;
--- the edges from ReplicatedStorage.DalbitPlayer.UpdraftConfig (Kit.Updraft.Config), which
--- ServerScriptService.DalbitPlayer.Updraft publishes with NetBottom: one child Configuration per edge, its
--- LiveAttribute true while its owner is built, with a child Configuration per piece, spared box and court. The gust's
--- sound is preloaded.
+-- Values from Kit.Updraft (the client's copy of Kit, ReplicatedStorage.DalbitShared.Kit); the edges from
+-- ReplicatedStorage.DalbitPlayer.UpdraftConfig (Kit.Updraft.Config), which ServerScriptService.DalbitPlayer.Updraft
+-- publishes with NetBottom: one child Configuration per edge, its LiveAttribute true while its owner is built, with a
+-- child Configuration per piece, spared box and court, and each owner's frame (UpdraftNames.Instance.Frames: a
+-- Configuration per owner, the frame as DalbitShared.FrameAttributes). A root's place in each edge owner's plan terms,
+-- and the carry's and the set-down's plan points and directions back in the world, go through that owner's frame
+-- (DalbitShared.BuildingFrame). An owner whose frame isn't whole, or an edge whose owner has no frame, is left out with
+-- a warning. The gust's sound is preloaded.
 -- LocalScript (RunContext Client) at ReplicatedStorage.DalbitPlayer.Updraft. Mirror of
 -- studio/player/client/Updraft.client.luau in the project folder.
 local ContentProvider = game:GetService("ContentProvider")
@@ -52,9 +53,10 @@ local Kit = require(shared:WaitForChild(P.Kit)) :: KitT
 local BuildingFrame = require(shared:WaitForChild(P.BuildingFrame)) :: BuildingFrameT
 local K = Kit.Updraft
 local KIND = Rules.Kind
-local OWNER = Rules.Owner
+local FrameAttributes = require("../DalbitShared/FrameAttributes")
 local config = folder:WaitForChild(K.Config)
 local NET_BOTTOM: number = config:GetAttribute(Names.Attr.NetBottom) :: number
+-- the site's axes (Kit.world's), round which a streak stands and along which it rises
 local ORIGIN = Kit.world(0, 0, 0)
 local EAST, NORTH, UP = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN, Kit.world(0, 0, 1) - ORIGIN
 local player = Players.LocalPlayer
@@ -77,6 +79,17 @@ local function reader(inst: Instance): (string) -> any
 	end
 end
 
+-- each edge owner's frame, as the server published it
+local frames: { [string]: FrameAttributes.Frame } = {}
+for _, c in config:WaitForChild(INSTANCE.Frames):GetChildren() do
+	local whole, f = FrameAttributes.read(c)
+	if whole and f ~= nil then
+		frames[c.Name] = f
+	else
+		warn("Updraft: owner " .. c.Name .. "'s published frame isn't whole; its edges are left out")
+	end
+end
+
 -- the edges, each live while the server says its owner is built
 local edges: { Rules.Edge } = {}
 for _, c in config:GetChildren() do
@@ -88,6 +101,10 @@ for _, c in config:GetChildren() do
 			end
 		end
 		local e = Rules.fromConfig(reader(c), pieces)
+		if frames[e.owner] == nil then
+			warn("Updraft: edge " .. c.Name .. "'s owner has no frame; it is left out")
+			continue
+		end
 		e.live = c:GetAttribute(K.LiveAttribute) == true
 		-- for the script's lifetime: the published edges never change
 		c:GetAttributeChangedSignal(K.LiveAttribute):Connect(function()
@@ -97,23 +114,18 @@ for _, c in config:GetChildren() do
 	end
 end
 
--- a world point and a world direction in an edge owner's plan terms: the Building's through the building frame
--- (Kit.Building), the Sky Garden's by Kit.world's inverse (the site)
+-- a world point and a world direction in an edge owner's plan terms, by its frame
 local function planOf(owner: string, v: Vector3): (number, number, number)
-	if owner == OWNER.Building then
-		return BuildingFrame.toPlate(Kit.Building, v)
-	end
-	local d = v - ORIGIN
-	return d:Dot(EAST), d:Dot(NORTH), d:Dot(UP)
+	return BuildingFrame.toPlate(frames[owner], v)
 end
 local function planVec(owner: string, v: Vector3): (number, number, number)
-	if owner == OWNER.Building then
-		return BuildingFrame.worldVectorToPlate(Kit.Building, v.X, v.Y, v.Z)
-	end
-	return v:Dot(EAST), v:Dot(NORTH), v:Dot(UP)
+	return BuildingFrame.worldVectorToPlate(frames[owner], v.X, v.Y, v.Z)
 end
 -- a root's place in each owner's terms (UpdraftRules.Places, refilled by placeOf), and the net's bottom in each
-local places: Rules.Places = { [OWNER.Building] = { 0, 0, 0 }, [OWNER.SkyGarden] = { 0, 0, 0 } }
+local places: Rules.Places = {}
+for owner in frames do
+	places[owner] = { 0, 0, 0 }
+end
 local function placeOf(v: Vector3): Rules.Places
 	for owner, p in places do
 		p[1], p[2], p[3] = planOf(owner, v)
@@ -121,23 +133,17 @@ local function placeOf(v: Vector3): Rules.Places
 	return places
 end
 local netBottoms: Rules.Heights = {}
-for owner in places do
+for owner in frames do
 	local _, _, z = planOf(owner, Kit.world(0, 0, NET_BOTTOM))
 	netBottoms[owner] = z
 end
 -- an edge owner's plan point as a world point, and a plan direction as a world direction: planOf's and planVec's
--- forward side (the Building's through the building frame, the Sky Garden's on Kit.world's axes)
+-- forward side
 local function world(owner: string, x: number, y: number, z: number): Vector3
-	if owner == OWNER.Building then
-		return BuildingFrame.toWorld(Kit.Building, x, y, z)
-	end
-	return ORIGIN + EAST * x + NORTH * y + UP * z
+	return BuildingFrame.toWorld(frames[owner], x, y, z)
 end
 local function worldVec(owner: string, x: number, y: number, z: number): Vector3
-	if owner == OWNER.Building then
-		return BuildingFrame.toWorldVector(Kit.Building, x, y, z)
-	end
-	return EAST * x + NORTH * y + UP * z
+	return BuildingFrame.toWorldVector(frames[owner], x, y, z)
 end
 
 -- the root's height over the feet when standing

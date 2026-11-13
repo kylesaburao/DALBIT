@@ -7,28 +7,30 @@
 -- along plan y (axis "y", its line a plan x), `out` (+1 or -1) is the plan direction across it that leads outward.
 -- In an edge's own terms a point is (a, o, h): a along the edge, o out past the guard's centre line (negative inside),
 -- h up from the edge's floor.
--- Fields: name, owner (OwnerBuilding or OwnerSkyGarden: the model whose presence makes it live), axis, line, out, a0
+-- Fields: name, owner (OwnerBuilding or OwnerPark: the model whose presence makes it live), axis, line, out, a0
 -- and a1 (the open span along it), floor (the plan z of its lowest walking level inside), guardTop (the plan z of its
 -- top), clearTop (the plan z the carry clears: the guard's top or a taller piece by it), ceil (the plan z the band
 -- reaches up to: the opening's head), outer (o of the guard's outer face), inner (how far inside the line pieces at
 -- the guard's height stand: the shoe, the portal's lean rail), slab (o of the floor slab's outer edge), stepA0, stepA1
--- and stepRise (a raised floor along the edge from stepA0 to stepA1, stepRise over floor: the Sky Garden's deck; 0
--- where none), pieces (the furniture inside it a set-down keeps clear of: { a0, a1, o0, o1, top }), catchTop (the
--- plan z a root is caught at or under), spared (boxes in its owner's plan terms, { x0, y0, z0, x1, y1, z1 }, a root
--- inside which is never caught) and courts (the court round a plate, in its owner's plan terms: { x0, y0, x1, y1 } the
+-- and stepRise (a raised floor along the edge from stepA0 to stepA1, stepRise over floor: the park's deck; 0 where
+-- none), pieces (the furniture inside it a set-down keeps clear of: { a0, a1, o0, o1, top }), catchTop (the plan z a
+-- root is caught at or under), spared (boxes in its owner's plan terms, { x0, y0, z0, x1, y1, z1 }, a root inside
+-- which is never caught) and courts (the court round a plate, in its owner's plan terms: { x0, y0, x1, y1 } the
 -- room's interior, which bounds the edge's catch, { px0, py0, px1, py1 } the plate inside it, UpdraftRules.onCourt, and
 -- fz, the plan z the feet must last have stood at or above for a fall onto it to be caught).
 -- With the walls built (Kit.Room.Built), each portal end catches only a root inside J (the court's outer bound) under
 -- the deck's top, never one inside the sitting steps' boxes; on the court round the plate it catches only a fall (its
 -- net and its Direct set-down, UpdraftFall.takes: the user, "Catch falls only"), and nowhere else on it; otherwise each
 -- edge catches up to its ceil, sparing nothing, with no court.
--- A root's place is given in each owner's plan terms (Places: Owner key -> { x, y, z }; the Building's through the
--- building frame, the Sky Garden's on the site's), and so is the net's bottom (Heights: Owner key -> a plan z): each
--- edge reads its own owner's. The callers keep one Places table and refill it, so a frame allocates nothing. A body's
--- fall (UpdraftRules.Fall, the sibling UpdraftFall, re-exported for the server) is the callers' too.
+-- Each owner has its own frame (a BuildingFrame Frame): the Building's is the building frame, the park's SKY GATE's
+-- park page's FRAME, in which the park's guards run along plan x. A root's place is given in each owner's plan terms
+-- (Places: Owner key -> { x, y, z }, the world point taken into the owner's frame), and so is the net's bottom
+-- (Heights: Owner key -> a plan z): each edge reads its own owner's, so zoneOf, pastGuard and atRow test it in its
+-- owner's frame. The callers keep one Places table and refill it, so a frame allocates nothing. A body's fall
+-- (UpdraftRules.Fall, the sibling UpdraftFall, re-exported for the server) is the callers' too.
 -- UpdraftRules.Kind names the zones (Band, Net, Direct: UpdraftRules.zoneOf's kinds), UpdraftRules.Owner the Kit.Updraft
--- keys an edge's owner is (OwnerBuilding, OwnerSkyGarden), UpdraftRules.Axis an edge's axis (x, y), UpdraftRules.Child
--- its published children's kinds (Piece, Spared, Court) and UpdraftRules.Verdict the server's verdicts on a client's Direct
+-- keys an edge's owner is (OwnerBuilding, OwnerPark), UpdraftRules.Axis an edge's axis (x, y), UpdraftRules.Child its
+-- published children's kinds (Piece, Spared, Court) and UpdraftRules.Verdict the server's verdicts on a client's Direct
 -- request (UpdraftRules.settle).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.UpdraftRules. Mirror of studio/player/client/UpdraftRules.luau in the
 -- project folder.
@@ -38,12 +40,22 @@ local UpdraftRules = {}
 UpdraftRules.Fall = UpdraftFall
 export type Fall = UpdraftFall.Fall
 
--- Kit.Updraft (or a test's own table of its shape), read by name; the plans (Plan, Kit.Detail, SkyGardenPlan) the same
+-- Kit.Updraft (or a test's own table of its shape), read by name; the plans (Plan, Kit.Detail) the same
 export type Tuning = { [string]: any }
 export type PlanData = { [string]: any }
+-- the part of SKY GATE's park page the edges are made from (SkyGateParkPlan's GUARD, DECK, EDGES and BOX), park-local
+export type Rect = { x0: number, y0: number, x1: number, y1: number }
+export type Park = {
+	GUARD: { rect: Rect, shoe: number, top: number },
+	DECK: { rect: Rect, rise: number },
+	EDGES: { { axis: string, line: number, out: number, a0: number, a1: number } },
+	BOX: { x0: number, y0: number, z0: number, x1: number, y1: number, z1: number },
+}
 
 UpdraftRules.Kind = table.freeze({ Band = "Band", Net = "Net", Direct = "Direct" })
-UpdraftRules.Owner = table.freeze({ Building = "OwnerBuilding", SkyGarden = "OwnerSkyGarden" })
+UpdraftRules.Owner = table.freeze({ Building = "OwnerBuilding", Park = "OwnerPark" })
+-- the park's edges' names: this then the edge's place in the page's EDGES (ParkEdge1, ParkEdge2)
+UpdraftRules.ParkEdge = "ParkEdge"
 UpdraftRules.Axis = table.freeze({ X = "x", Y = "y" })
 -- an edge's published child Configurations by kind, in their CHILD field (UpdraftRules.fromConfig): a piece, a spared
 -- box or a court; a spared box's or a court's Configuration is named its kind and its number
@@ -167,13 +179,13 @@ function UpdraftRules.leanRails(plan: PlanData, room: PlanData): { { number } }
 end
 
 -- The furniture standing by the fall edges, as plan boxes { owner, x0, y0, x1, y1, top (plan z) }: plan = Plan,
--- detail = Kit.Detail, sky = SkyGardenPlan, room = Kit.Room.
---   The portal's telescopes (Plan.TELESCOPES, Service.telescope; none inside room.Gate while room.Built): the PEDESTAL_W base and the barrel tilted
---   TELESCOPE_TILT up along y toward the nearer end, its eyepiece behind; its top the barrel's raised end.
+-- detail = Kit.Detail, room = Kit.Room.
+--   The portal's telescopes (Plan.TELESCOPES, Service.telescope; none inside room.Gate while room.Built): the PEDESTAL_W
+--   base and the barrel tilted TELESCOPE_TILT up along y toward the nearer end, its eyepiece behind; its top the
+--   barrel's raised end.
 --   The portal's loungers (Plan.LOUNGER_X across Plan.LOUNGER_ROWS, LOUNGER_HALF either side), LOUNGER_BACK_H high.
---   The Sky Garden's telescopes (SG.SCOPES, SkyGarden.observatory): the base and the tube along SG.AIM with its
---   eyepiece and objective, on the deck; and its tower plates (SG.PLATES), the panel's width along y.
-function UpdraftRules.pieces(plan: PlanData, detail: PlanData, sky: PlanData, room: PlanData): { Box }
+-- The park has none by its guards.
+function UpdraftRules.pieces(plan: PlanData, detail: PlanData, room: PlanData): { Box }
 	local list: { Box } = {}
 	local function add(owner: string, xs: { number }, ys: { number }, pad: number, top: number)
 		table.insert(list, {
@@ -215,30 +227,55 @@ function UpdraftRules.pieces(plan: PlanData, detail: PlanData, sky: PlanData, ro
 			)
 		end
 	end
-	local S, A = sky.SCOPE, sky.AIM
-	local deck = sky.Z + sky.DECK.rise
-	local h = S.tube_l / 2
-	for _, sc in sky.SCOPES do
-		local x: number, y: number = sc[1], sc[2]
-		local back, front = h + S.eye_l, h
-		add(
-			OWNER.SkyGarden,
-			{ x - S.base / 2, x + S.base / 2, x - A[1] * back, x + A[1] * front },
-			{ y - S.base / 2, y + S.base / 2, y - A[2] * back, y + A[2] * front },
-			S.ring_r,
-			deck + S.post_h + S.lift + math.abs(A[3]) * back + S.ring_r
-		)
-	end
-	local PP = sky.PLATE_PANEL
-	local deep = math.cos(math.rad(PP.tilt)) * PP.h / 2 + PP.t
-	for _, pl in sky.PLATES do
-		add(OWNER.SkyGarden, { pl.x - deep, pl.x + deep }, { pl.y - PP.w / 2, pl.y + PP.w / 2 }, 0, deck + PP.top)
+	return list
+end
+
+-- SKY GATE's park's fall edges, from its page (park-local terms): one per EDGES entry, its axis, line (the guard's
+-- centre line), outward side and open span the page's; its floor the park's datum (z 0), its guard GUARD.top high on a
+-- GUARD.shoe-deep shoe (outer, inner and slab half the shoe), open up to the visit box's top (BOX.z1). Where the deck
+-- (DECK.rect) reaches the guard, within the shoe and the kit's joint tolerance (detail.JOINT), the deck's span along
+-- the edge is a step DECK.rise up. Each catches up to its ceiling (catchTop BOX.z1), spares nothing and has no court.
+function UpdraftRules.parkEdges(park: Park, detail: PlanData): { Edge }
+	local list: { Edge } = {}
+	local tol = detail.JOINT -- page values meet within the kit's joint tolerance
+	local g, d = park.GUARD, park.DECK
+	local half = g.shoe / 2
+	for i, pe in park.EDGES do
+		-- the deck's span along the edge and across it
+		local along0, along1, across0, across1 = d.rect.x0, d.rect.x1, d.rect.y0, d.rect.y1
+		if pe.axis == AXIS.Y then
+			along0, along1, across0, across1 = d.rect.y0, d.rect.y1, d.rect.x0, d.rect.x1
+		end
+		local reaches = if pe.out > 0 then across1 >= pe.line - half - tol else across0 <= pe.line + half + tol
+		table.insert(list, {
+			name = UpdraftRules.ParkEdge .. i,
+			owner = OWNER.Park,
+			axis = pe.axis,
+			line = pe.line,
+			out = pe.out,
+			a0 = pe.a0,
+			a1 = pe.a1,
+			floor = 0,
+			guardTop = g.top,
+			ceil = park.BOX.z1,
+			outer = half,
+			inner = half,
+			slab = half,
+			stepA0 = along0,
+			stepA1 = if reaches then along1 else along0,
+			stepRise = d.rise,
+			catchTop = park.BOX.z1,
+			clearTop = g.top,
+			pieces = {},
+			spared = {},
+			courts = {},
+		})
 	end
 	return list
 end
 
--- The fall edges, from the plans: plan = Plan, detail = Kit.Detail, sky = SkyGardenPlan, K = Kit.Updraft,
--- room = Kit.Room, whose Built says whether the walls are built.
+-- The fall edges, from the plans: plan = Plan, detail = Kit.Detail, park = SKY GATE's park page (nil without one),
+-- K = Kit.Updraft, room = Kit.Room, whose Built says whether the walls are built.
 --   The main floor's portal ends (Systems.Portal's two Facade.portalEnd): the glass balustrade on its shoe
 --   BALUSTRADE_INSET in from the plate edge, between the portal's glass lines (INT_X, PORTAL_X1), on the main floor,
 --   open up to the soffit; the lean rail (Plan.LEAN_RAILS) on its inside. With the walls built each catches only a
@@ -246,13 +283,11 @@ end
 --   in plate terms), so no one on the deck or over it, or on the steps, is carried back; and its court is J's
 --   interior (K.Court) round the plate (room.KeepOut.Plate), where it catches only a fall that began with the feet at
 --   or above its fz, and none outside J. Without them it catches up to the soffit, spares nothing and has no court.
---   The Sky Garden's guard ring (SkyGarden.guards: SG.GUARD round SG.GUARD.rect, the shoe inside the rect's edge, the
---   glass on its centre line), one edge a side, open up to the garden's ceiling (SG.CEIL): the west side is the
---   observation deck; on a side the deck (SG.DECK) reaches, the deck's span along it is a step DECK.rise up. Each
---   catches up to its ceiling and spares nothing.
+--   SKY GATE's park's open edges (UpdraftRules.parkEdges), in the park's own frame; each catches up to its ceiling,
+--   spares nothing and has no court.
 -- Each edge takes the pieces (UpdraftRules.pieces) of its owner that stand in its sweep: from its guard's outer face
 -- in to a body's half past its set-down row, along its span and BandSide past it.
-function UpdraftRules.edges(plan: PlanData, detail: PlanData, sky: PlanData, K: Tuning, room: PlanData): { Edge }
+function UpdraftRules.edges(plan: PlanData, detail: PlanData, park: Park?, K: Tuning, room: PlanData): { Edge }
 	local list: { Edge } = {}
 	local function box(b: { number }): Spared
 		return { x0 = b[1], y0 = b[2], z0 = b[3], x1 = b[4], y1 = b[5], z1 = b[6] }
@@ -313,48 +348,12 @@ function UpdraftRules.edges(plan: PlanData, detail: PlanData, sky: PlanData, K: 
 			courts = if room.Built then { table.clone(court) } else {},
 		})
 	end
-	local g = sky.GUARD
-	local r = g.rect
-	local half = g.shoe / 2
-	local deck = sky.DECK.rect
-	-- a side: its name, axis, the rect's edge on it, outward, whether the deck reaches its guard, the deck's span along it
-	local sides: { { any } } = {
-		{ "SkyGardenSouth", AXIS.X, r[2], -1, deck[2] <= r[2] + g.shoe + tol, deck[1], deck[3] },
-		{ "SkyGardenNorth", AXIS.X, r[4], 1, deck[4] >= r[4] - g.shoe - tol, deck[1], deck[3] },
-		{ "ObservationDeck", AXIS.Y, r[1], -1, deck[1] <= r[1] + g.shoe + tol, deck[2], deck[4] },
-		{ "SkyGardenEast", AXIS.Y, r[3], 1, deck[3] >= r[3] - g.shoe - tol, deck[2], deck[4] },
-	}
-	for _, s in sides do
-		local a0: number, a1: number = r[1], r[3]
-		if s[2] == AXIS.Y then
-			a0, a1 = r[2], r[4]
+	if park ~= nil then
+		for _, e in UpdraftRules.parkEdges(park, detail) do
+			table.insert(list, e)
 		end
-		local guardTop = sky.Z + g.top
-		table.insert(list, {
-			name = s[1],
-			owner = OWNER.SkyGarden,
-			axis = s[2],
-			line = s[3] - s[4] * half,
-			out = s[4],
-			a0 = a0,
-			a1 = a1,
-			floor = sky.Z,
-			guardTop = guardTop,
-			ceil = sky.CEIL,
-			outer = half,
-			inner = half,
-			slab = half,
-			stepA0 = s[6],
-			stepA1 = if s[5] then s[7] else s[6],
-			stepRise = sky.DECK.rise,
-			catchTop = sky.CEIL,
-			clearTop = guardTop, -- the guard's top until a taller piece raises it (below)
-			pieces = {},
-			spared = {},
-			courts = {},
-		})
 	end
-	local pieces = UpdraftRules.pieces(plan, detail, sky, room)
+	local pieces = UpdraftRules.pieces(plan, detail, room)
 	for _, e in list do
 		for _, p in pieces do
 			if p.owner ~= e.owner then

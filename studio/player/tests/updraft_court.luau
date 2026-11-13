@@ -14,7 +14,6 @@
 -- The avatar's numbers are the tests' own, as updraft.luau's: Roblox's R15 defaults (the root 3 over the feet, a
 -- 7.2-stud jump under 196.2 gravity, a 16 walk) and a 240 Hz frame.
 local Kit = require("./kit_arg").load(...)
-local SkyGardenPlan = require("../../context/SkyGardenPlan")
 local DistrictPlan = require("../../context/DistrictPlan")
 local Rules = require("../client/UpdraftRules")
 local Fall = require("../client/UpdraftFall")
@@ -33,16 +32,16 @@ local OWNER = Rules.Owner
 local KIND = Rules.Kind
 local VERDICT = Rules.Verdict
 local NET_BOTTOM = DistrictPlan.GROUND_Z + DistrictPlan.REACH -- the server's: the district's reach over the street
-local NET_BOTTOMS = { [OWNER.Building] = NET_BOTTOM, [OWNER.SkyGarden] = NET_BOTTOM }
+local NET_BOTTOMS = { [OWNER.Building] = NET_BOTTOM }
 -- the court's floor: J's slab, the steps' tier 0 (tier 1 stands on it)
 local FLOOR = ST.Base
 -- the steps' top tier's top: the highest a body stands on the court (Kit.Room's own derivation)
 local TOP_TIER = ST.Base + ST.Tiers * ST.Rise
 local J = K.Court
 local PLATE = Plan.PLATE
--- a root's place in both owners' terms (the building frame at the identity, as updraft.luau's tests give it)
+-- a root's place in the Building's plan terms, the one owner with a court (the building frame at the identity)
 local function both(x: number, y: number, z: number): Rules.Places
-	return { [OWNER.Building] = { x, y, z }, [OWNER.SkyGarden] = { x, y, z } }
+	return { [OWNER.Building] = { x, y, z } }
 end
 
 local passed, failed = 0, {}
@@ -71,13 +70,12 @@ end
 
 local room = table.clone(R)
 room.Built = true
-local walled = Rules.edges(Plan, Kit.Detail, SkyGardenPlan, K, room)
+local walled = Rules.edges(Plan, Kit.Detail, nil, K, room)
 local byName: { [string]: Rules.Edge } = {}
 for _, e in walled do
 	byName[e.name] = e
 end
--- the portal ends alone: the tests give one plan point to both owners, so a point by the portal also stands under the
--- Sky Garden, whose net is not the portal's
+-- the portal ends alone, with no park page, so every edge is the Building's
 local wSouth, wNorth = byName.PortalSouth, byName.PortalNorth
 local ENDS = { wSouth, wNorth }
 -- a point beside the plate nearer each end, along plan y, and that end
@@ -341,7 +339,7 @@ test(
 			{ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 }
 		local function turned(x: number, y: number, z: number): Rules.Places
 			local bx, by, bz = BuildingFrame.worldToPlate(frame, BuildingFrame.plateToWorld(frame, x, y, z))
-			return { [OWNER.Building] = { bx, by, bz }, [OWNER.SkyGarden] = { bx, by, bz } }
+			return { [OWNER.Building] = { bx, by, bz } }
 		end
 		local fz = wSouth.courts[1].fz
 		type Case = { feet: number, caught: boolean, what: string }

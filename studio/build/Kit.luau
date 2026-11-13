@@ -17601,8 +17601,8 @@ Kit.Party.Trail = {
 
 -- The updraft (brief 30, README section 32; DECISIONS b30): the wind that carries a player back from every fall edge,
 -- the one jump-prevention measure in the building. ServerScriptService.DalbitPlayer.Updraft derives the edges from
--- Plan and SkyGardenPlan (UpdraftRules.edges) and publishes them as ReplicatedStorage.DalbitPlayer.UpdraftConfig (a
--- Configuration, one child per edge); the client script Updraft reads these values from its copy of Kit
+-- Plan and SKY GATE's park page (UpdraftRules.edges) and publishes them as ReplicatedStorage.DalbitPlayer.UpdraftConfig
+-- (a Configuration, one child per edge); the client script Updraft reads these values from its copy of Kit
 -- (ReplicatedStorage.DalbitShared.Kit) and carries its own player, and the server nets anyone the client doesn't. Distances are in an edge's
 -- terms (UpdraftRules): along it, out past its guard's centre line, up from its floor. Starting values, to confirm in
 -- Play.
@@ -17692,10 +17692,15 @@ Kit.Updraft = {
 	LiveAttribute = "Live",   -- an edge's Configuration's: true while its owner is built
 	GustRequest = "GustRequest", -- the RemoteEvent under the published Configuration by which a client that sets
 	                          -- itself down (Direct) asks the server to announce that gust
-	-- each edge's owner: the model under Workspace, by path, whose presence makes its zones live (a place without the
-	-- Sky Garden has no Sky Garden edges)
+	-- each edge's owner: the model under Workspace, by path, whose presence makes its zones live (a place without SKY
+	-- GATE's park has no park edges). The park's is its game garden element under the Seoul root's towers model: SKY
+	-- GATE's container (its tower key) and the Model tools/rs/seoul-facades names for element towers.SkyGate.garden.0.0.0
+	-- (game::elements::models::model_name)
 	OwnerBuilding = "Dalbit.Building",
-	OwnerSkyGarden = "DalbitContext.SkyGarden",
+	OwnerPark = table.concat(
+		{ Kit.Atmosphere.Client.SeoulRoot, Kit.Atmosphere.Client.SeoulTowers, "SkyGate", "garden-0-0-0" },
+		"."
+	),
 	ReduceMotion = Kit.House.ReduceMotion, -- the viewer's reduce motion attribute (Kit.House, set with Kit.Settings)
 }
 do

@@ -2,19 +2,22 @@
 -- The updraft (brief 30, README section 32), on the server. It publishes the fall edges and Kit.Updraft for the
 -- clients, announces every carry's gust, and keeps the net.
 --   Publish: ReplicatedStorage.DalbitPlayer.UpdraftConfig (Kit.Updraft.Config), a Configuration with NetBottom (the
---   highest head the street reaches, DistrictPlan GROUND_Z + REACH, which the net keeps a body's feet over) and one
---   child Configuration per edge (UpdraftRules.edges from Plan, Kit.Detail, SkyGardenPlan and Kit.Room, whether the
---   walls are built), its LiveAttribute true while its owner (Kit.Updraft.OwnerBuilding or OwnerSkyGarden, a path
---   under Workspace) is built, checked every Scan, and a child Configuration per piece, per spared box and per court
---   (its kind in its UpdraftRules.CHILD attribute). The clients read Kit.Updraft from their own Kit.
+--   highest head the street reaches, DistrictPlan GROUND_Z + REACH, which the net keeps a body's feet over), one
+--   child Configuration per edge (UpdraftRules.edges from Plan, Kit.Detail, SKY GATE's park page,
+--   DalbitContext.SkyGateParkPlan, and Kit.Room, whether the walls are built), its LiveAttribute true while its owner
+--   (Kit.Updraft.OwnerBuilding or OwnerPark, a path under Workspace) is built, checked every Scan, and a child
+--   Configuration per piece, per spared box and per court (its kind in its UpdraftRules.CHILD attribute), and the
+--   Folder UpdraftNames.Instance.Frames holding each owner's frame (a Configuration named by its UpdraftRules.Owner
+--   key, the frame as DalbitShared.FrameAttributes): the Building's Kit.Building, the park's the page's FRAME. With no
+--   park page in the context it warns, and the park has no edges and no frame. The clients read Kit.Updraft from
+--   their own Kit.
 --   Gusts: the server alone announces them, through UpdraftRules.announce (one per carry): the character's
 --   KindAttribute and GustAttribute (the server's time), from which every client plays the sound and the streaks.
 --   Every Scan each player's body steps its fall (UpdraftFall, through UpdraftRules.Fall: airborne by its Humanoid's
 --   state, which replicates from its client, else where its feet stand) and its root is placed among the zones
---   (UpdraftRules.zoneOf with that fall, as the client does: its place in each edge owner's plan terms, the Building's
---   through the building frame, Kit.Building, and the Sky Garden's by Kit.world's), so a court catches only a fall onto
---   it, and a root that enters one is announced; the server's own set-downs (their points and facing back in
---   the world the same way per owner) announce theirs. A client that
+--   (UpdraftRules.zoneOf with that fall, as the client does: its place in each edge owner's plan terms, through that
+--   owner's frame), so a court catches only a fall onto it, and a root that enters one is announced; the server's own
+--   set-downs (their points and facing back in the world through the same frame) announce theirs. A client that
 --   sets itself down directly (usually before any scan sees it in the net) fires the RemoteEvent
 --   Kit.Updraft.GustRequest under the Configuration. The request is trusted for nothing: it passes
 --   DalbitShared.Limiter (act GustRequest, gap GustRequestGap, per player, forgotten when the player leaves) and only
@@ -44,7 +47,6 @@ local ServerStorage = game:GetService("ServerStorage")
 -- Limiter and SayOnce, required by their static paths, keep their own types)
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
 type BuildingFrameT = typeof(require(ServerStorage.DalbitBuild.BuildingFrame))
-type SkyGardenPlanT = typeof(require(ServerStorage.DalbitContext.SkyGardenPlan))
 type DistrictPlanT = typeof(require(ServerStorage.DalbitContext.DistrictPlan))
 type PlayerNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.PlayerNames))
 type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
@@ -61,18 +63,21 @@ local build = ServerStorage:WaitForChild(P.Build)
 local Kit = require(build:WaitForChild(P.Kit)) :: KitT
 local BuildingFrame = require(build:WaitForChild(P.BuildingFrame)) :: BuildingFrameT
 local context = ServerStorage:WaitForChild(P.Context)
-local SkyGardenPlan = require(context:WaitForChild(P.SkyGardenPlan)) :: SkyGardenPlanT
 local DistrictPlan = require(context:WaitForChild(P.DistrictPlan)) :: DistrictPlanT
 local Names = require(folder:WaitForChild(MODULE.UpdraftNames)) :: UpdraftNamesT
 local Rules = require(folder:WaitForChild("UpdraftRules"))
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
+local FrameAttributes = require(ReplicatedStorage.DalbitShared.FrameAttributes)
 -- the lifts' shared place step, by its static path (the server has the place's tree at start)
 local LiftBodies = require(ServerScriptService.DalbitLifts.LiftBodies)
 local U = Kit.Updraft
 local KIND = Rules.Kind
 local VERDICT = Rules.Verdict
 local OWNER = Rules.Owner
+type Frame = typeof(Kit.Building)
+-- the park page's part read here: UpdraftRules.Park's fields and its FRAME, in park-local studs
+type ParkT = Rules.Park & { FRAME: Frame }
 
 -- the reasons a GustRequest is refused, each warned once (SayOnce's keys)
 local REASON = table.freeze({
@@ -85,33 +90,38 @@ local REASON = table.freeze({
 local say = SayOnce.new(warn)
 local limiter: Limiter.Limiter<Player> = Limiter.new({ [U.GustRequest] = U.GustRequestGap }, say)
 
-local ORIGIN = Kit.world(0, 0, 0)
-local EAST, NORTH, UP = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN, Kit.world(0, 0, 1) - ORIGIN
 local NET_BOTTOM = DistrictPlan.GROUND_Z + DistrictPlan.REACH
-local edges = Rules.edges(Kit.Plan, Kit.Detail, SkyGardenPlan, U, Kit.Room)
 
--- a world point in an edge owner's plan terms: the Building's through the building frame (Kit.Building), the Sky
--- Garden's by Kit.world's inverse (the site)
-local function planOf(owner: string, v: Vector3): (number, number, number)
-	if owner == OWNER.Building then
-		return BuildingFrame.toPlate(Kit.Building, v)
-	end
-	local d = v - ORIGIN
-	return d:Dot(EAST), d:Dot(NORTH), d:Dot(UP)
+-- SKY GATE's park page (the park's edges and its frame), when the context holds one
+local parkPage = context:FindFirstChild(P.SkyGateParkPlan)
+local park: ParkT? = if parkPage ~= nil and parkPage:IsA("ModuleScript") then require(parkPage) :: ParkT else nil
+if park == nil then
+	warn("Updraft: no " .. P.SkyGateParkPlan .. " in " .. P.Context .. ", so SKY GATE's park has no updraft")
+end
+local edges = Rules.edges(Kit.Plan, Kit.Detail, park, U, Kit.Room)
+
+-- each edge owner's frame: the Building's (Kit.Building) and, with its page, the park's (its FRAME)
+local frames: { [string]: Frame } = { [OWNER.Building] = Kit.Building }
+if park ~= nil then
+	frames[OWNER.Park] = park.FRAME
 end
 
--- an edge owner's plan point as a world point, and a plan direction as a world direction: planOf's forward side
+-- a world point in an edge owner's plan terms, and back, and a plan direction as a world direction, by its frame
+local function planOf(owner: string, v: Vector3): (number, number, number)
+	return BuildingFrame.toPlate(frames[owner], v)
+end
 local function worldOf(owner: string, x: number, y: number, z: number): Vector3
-	return if owner == OWNER.Building then BuildingFrame.toWorld(Kit.Building, x, y, z) else Kit.world(x, y, z)
+	return BuildingFrame.toWorld(frames[owner], x, y, z)
 end
 local function worldVecOf(owner: string, x: number, y: number, z: number): Vector3
-	return if owner == OWNER.Building
-		then BuildingFrame.toWorldVector(Kit.Building, x, y, z)
-		else Kit.world(x, y, z) - ORIGIN
+	return BuildingFrame.toWorldVector(frames[owner], x, y, z)
 end
 
 -- a root's place in each owner's terms (UpdraftRules.Places, refilled by placeOf), and the net's bottom in each
-local places: Rules.Places = { [OWNER.Building] = { 0, 0, 0 }, [OWNER.SkyGarden] = { 0, 0, 0 } }
+local places: Rules.Places = {}
+for owner in frames do
+	places[owner] = { 0, 0, 0 }
+end
 local function placeOf(v: Vector3): Rules.Places
 	for owner, p in places do
 		p[1], p[2], p[3] = planOf(owner, v)
@@ -119,7 +129,7 @@ local function placeOf(v: Vector3): Rules.Places
 	return places
 end
 local netBottoms: Rules.Heights = {}
-for owner in places do
+for owner in frames do
 	local _, _, z = planOf(owner, Kit.world(0, 0, NET_BOTTOM))
 	netBottoms[owner] = z
 end
@@ -132,6 +142,15 @@ end
 local config = Instance.new("Configuration")
 config.Name = U.Config
 config:SetAttribute(Names.Attr.NetBottom, NET_BOTTOM)
+local frameFolder = Instance.new("Folder")
+frameFolder.Name = Names.Instance.Frames
+for owner, f in frames do
+	local c = Instance.new("Configuration")
+	c.Name = owner
+	FrameAttributes.write(c, f)
+	c.Parent = frameFolder
+end
+frameFolder.Parent = config
 local edgeConfigs = {}
 -- a spared box's or a court's child Configuration under edge Configuration c: named its kind and number i, its fields
 -- and its kind (UpdraftRules.CHILD) as attributes
