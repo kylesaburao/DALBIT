@@ -148,6 +148,8 @@ export type Stats = {
 	tiles: number,
 	uniform: number,
 	bytes: number,
+	plainBytes: number, -- the tiles' base64 length with the runs kind only (SkyMaskGrid.tileSizes' plain)
+	deltaBytes: number, -- and with the delta kind allowed, what encodeCodes writes (tileSizes' delta)
 	tileModules: number,
 	faces: number,
 	glassBytes: number,
@@ -179,7 +181,7 @@ local IDLE: Job = table.freeze({
 })
 
 local function settingsLine(): string
-	return SkyMaskPlan.settingsLine(Mask.Cell, Mask.Tile, Mask.Quantum)
+	return SkyMaskPlan.settingsLine(Mask.Cell, Mask.Tile, Mask.Quantum, SkyMaskGrid.Encoding)
 end
 
 function SkyMask.stamps(): { SkyMaskPlan.Stamp }
@@ -401,17 +403,29 @@ local function modules(prefix: string, t: { [number]: string }, parent: Instance
 end
 
 -- the stats line's counts over the tiles and the glass
-type Summary = { tiles: number, uniform: number, bytes: number, faces: number, glassBytes: number }
+type Summary = {
+	tiles: number,
+	uniform: number,
+	bytes: number,
+	plain: number,
+	delta: number,
+	faces: number,
+	glassBytes: number,
+}
 
--- a step after each tile and each glass bucket: SkyMaskGrid.stats decodes a whole tile to read its kind, up to about
--- 22,000 characters (a tile of 64 rows of 64 runs) and 1 MB over the world's tiles, so it runs one tile at a time
-local function summary(tiles: { [number]: string }, glass: { [number]: string }, step: () -> ()): Summary
-	local out: Summary = { tiles = 0, uniform = 0, bytes = 0, faces = 0, glassBytes = 0 }
+-- a step after each tile and each glass bucket: SkyMaskGrid.tileSizes decodes a tile and encodes its codes twice
+-- (about three encodes, about a ms in Studio at 0.39 ms an encode), so it runs one tile at a time, with the tile's
+-- SkyMaskGrid.stats
+local function summary(h: Header, tiles: { [number]: string }, glass: { [number]: string }, step: () -> ()): Summary
+	local out: Summary = { tiles = 0, uniform = 0, bytes = 0, plain = 0, delta = 0, faces = 0, glassBytes = 0 }
 	for index, s in tiles do
 		local one = SkyMaskGrid.stats({ [index] = s })
 		out.tiles += one.tiles
 		out.uniform += one.uniform
 		out.bytes += one.bytes
+		local sizes = SkyMaskGrid.tileSizes(h, s)
+		out.plain += sizes.plain
+		out.delta += sizes.delta
 		step()
 	end
 	for _, bucket in glass do
@@ -427,6 +441,7 @@ function SkyMask.statsLine(s: Stats): string
 		"%s (%s): walk %.1f s (%d parts, %d blocking, %d meshes and unions, %d outside the roots, %d off the "
 			.. "Default group; roots walked %d of %d, fetched %d (%s)), paint %.1f s, rays %.1f s (%d rays), encode %.1f s, glass %.1f s, write %.1f s, "
 			.. "total %.1f s; maxSliceMs %.1f in %s (budget peak %.0f ms), yields %d; tiles %d dirty of %d (uniform %d) %d bytes in %d modules; "
+			.. "tiles plain %d delta %d; "
 			.. "glass faces %d (%d outside the grid) %d bytes in %d modules; capped cells %d",
 		WHO,
 		s.filler,
@@ -456,6 +471,8 @@ function SkyMask.statsLine(s: Stats): string
 		s.uniform,
 		s.bytes,
 		s.tileModules,
+		s.plainBytes,
+		s.deltaBytes,
 		s.faces,
 		s.dropped,
 		s.glassBytes,
@@ -729,9 +746,19 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?, fetch: stri
 	enter(progress, SkyMaskPlan.Phase.Glass)
 	local g0 = busy()
 	local m = SkyMaskGrid.new(h, tiles)
+	-- the glass reads open sky up to reach out from each pane, inside one tile (Kit's reach notes it), so the glass
+	-- region (the dirty tiles and their neighbours) holds every cell a pane in it reads
+	local wind: Vector3 = Kit.windToward()
+	local exposure = { wind = { x = wind.X, z = wind.Z }, reach = Kit.Atmosphere.Rain.Drop.reach, step = h.Cell }
 	local glass, glassStats =
 		SkyMaskDriver.glass(h, w.store, s.region, if reuse and live ~= nil then live.glass else {}, {
-			facesOf = WetGlass.facesOf,
+			facesOf = function(
+				components: { number },
+				size: { x: number, y: number, z: number },
+				heightAt: (number, number) -> number?
+			)
+				return WetGlass.facesOf(components, size, heightAt, exposure)
+			end,
 			encode = WetGlass.encode,
 			heightAt = function(x: number, z: number): number?
 				return SkyMaskGrid.height(m, x, z)
@@ -748,7 +775,7 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?, fetch: stri
 	local tileModules = modules(SkyNames.Inst.Tiles, tiles, mask, step)
 	local glassModules = modules(SkyNames.Inst.Glass, glass, mask, step)
 	modules(SkyNames.Inst.Sums, SkyMaskPlan.sumsEntries(s.settings, s.sums, s.marks, step), mask, step)
-	local counts = summary(tiles, glass, step)
+	local counts = summary(h, tiles, glass, step)
 	local sliced = SkyMaskPlan.finish(slicer)
 	local stats: Stats = table.freeze({
 		filler = if useRays then SkyMask.Filler.Rays else SkyMask.Filler.Raster,
@@ -777,6 +804,8 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?, fetch: stri
 		tiles = counts.tiles,
 		uniform = counts.uniform,
 		bytes = counts.bytes,
+		plainBytes = counts.plain,
+		deltaBytes = counts.delta,
 		tileModules = tileModules,
 		faces = counts.faces,
 		glassBytes = counts.glassBytes,

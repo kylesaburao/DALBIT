@@ -156,10 +156,21 @@ type Build = {
 	casts: Casts,
 }
 
+-- the wind blows toward -X, so the pane's +X face is windward and its -X face lee; the reach (within the glass region's
+-- bound, a tile's side less the read's 1 stud out) ends under the roof by the pane, which spans 13 studs out from the
+-- face, so that roof shades every read; the reads a Cell apart, as SkyMask passes them
+local EXPOSURE: WetGlass.Exposure = { wind = { x = -1, z = 0 }, reach = 12, step = H.Cell }
+
 local function glassRule(tiles: { [number]: string }): SkyMaskDriver.GlassRule<WetGlass.Face>
 	local m = SkyMaskGrid.new(H, tiles)
 	return {
-		facesOf = WetGlass.facesOf,
+		facesOf = function(
+			components: { number },
+			size: { x: number, y: number, z: number },
+			heightAt: (number, number) -> number?
+		): { WetGlass.Face }
+			return WetGlass.facesOf(components, size, heightAt, EXPOSURE)
+		end,
 		encode = WetGlass.encode,
 		heightAt = function(x: number, z: number): number?
 			return SkyMaskGrid.height(m, x, z)
@@ -453,10 +464,11 @@ test(
 			sameMaps(incremental.tiles, full.tiles, `{case.name}: tiles`)
 			sameMaps(incremental.glass, full.glass, `{case.name}: glass`)
 		end
-		-- the roof by the pane dries the pane's +X face, a bucket of tile 2 that the roof's tile 3 doesn't hold
+		-- the roof by the pane dries the pane's +X face (its windward one, the -X face lee), a bucket of tile 2 that the
+		-- roof's tile 3 doesn't hold
 		local shaded = build({ ROOF, WEDGE, BALL, SPAN, PANE, MESH, SLAB, roofByPane }, first)
-		check(first.glass[2] ~= nil and WetGlass.count(first.glass[2]) == 2, "both faces wet before")
-		eq(WetGlass.count(shaded.glass[2]), 1, "one face wet after")
+		check(first.glass[2] ~= nil and WetGlass.count(first.glass[2]) == 1, "the windward face wet before")
+		eq(shaded.glass[2], nil, "no face wet after")
 		-- with no glass left in tile 2, its bucket goes
 		local dry = build({ ROOF, WEDGE, BALL, SPAN, with(PANE, { glass = false }), MESH, SLAB }, first)
 		eq(dry.glass[2], nil, "no bucket where the faces went")
@@ -523,9 +535,11 @@ test(
 				eq(next(still.walks), nil, `{what}: nothing walked when no stamp moved`)
 			end
 		end
-		-- the pane's faces read the roof's shade: the fetched pane really was in the glass pass
+		-- the pane's windward face reads the roof's shade: the fetched pane really was in the glass pass (a pane left out
+		-- would keep its stored wet face)
 		local shaded = build(cases[2].parts, first, nil, runOf("A2", "B1", FETCH.Box))
-		eq(WetGlass.count(shaded.glass[2]), 1, "one face wet after the roof by the pane")
+		check(first.glass[2] ~= nil and WetGlass.count(first.glass[2]) == 1, "the windward face wet before")
+		eq(shaded.glass[2], nil, "no face wet after the roof by the pane")
 	end
 )
 
@@ -782,7 +796,12 @@ test("slices: sumsEntries, pack and readSums at the world's counts stay within t
 	local cheap = SkyMaskPlan.Stride * CHEAP
 	local lines = (prints + WORLD_TILES) * CHEAP
 	local sumsStats, steps = metered(lines, cheap, function(step)
-		entries = SkyMaskPlan.sumsEntries(SkyMaskPlan.settingsLine(WH.Cell, WH.Tile, QUANTUM), byRoot, nil, step)
+		entries = SkyMaskPlan.sumsEntries(
+			SkyMaskPlan.settingsLine(WH.Cell, WH.Tile, QUANTUM, SkyMaskGrid.Encoding),
+			byRoot,
+			nil,
+			step
+		)
 	end)
 	within(sumsStats, lines, cheap, "sumsEntries")
 	eq(steps, (prints + WORLD_TILES) // SkyMaskPlan.Stride, "a step every Stride lines and entries joined")

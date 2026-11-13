@@ -26,13 +26,16 @@
 -- The stale check (spec section 5): the mask's Header stores a hash over the roots' swap stamps (SwapStamp), the
 -- Building's frame and the grid's settings, so "is the mask current?" reads a few attributes and walks nothing:
 --   SkyMaskPlan.Rule                      -- the mask's rule version (what blocks, how a cell is sampled, how a part is
---                                            hashed); a new one makes every tile rebuild
+--                                            hashed, which glass faces are wet); a new one makes every tile rebuild
 --   SkyMaskPlan.Unstamped                 -- the Header's Fingerprint when a root present at build time had no stamp:
 --                                            equal to no hash, so that mask always reads stale
 --   SkyMaskPlan.Absent                    -- a root's stamp text when it is not in the Workspace
 --   SkyMaskPlan.stampOf(stamp) -> string?  a Stamp's text: Absent for a root not in the Workspace, else its stamp
 --                                          (nil for a present root with none)
---   SkyMaskPlan.settingsLine(cell, tile, quantum) -> string   "grid <cell> <tile> <quantum> rule <Rule>\n"
+--   SkyMaskPlan.settingsLine(cell, tile, quantum, encoding) -> string
+--       "grid <cell> <tile> <quantum> rule <Rule> encoding <encoding>\n", encoding the tile encoder's version
+--       (SkyMaskGrid.Encoding, passed in: this module can't require the sky modules in the place), so a stored mask
+--       under another encoder reads stale and builds whole, as one under another Cell does
 --   SkyMaskPlan.gridLine(h) -> string
 --       "origin <OriginX> <OriginZ> tiles <TilesX> <TilesZ> base <Base>\n": the Header's fields the walk decides
 --       (settingsLine has the rest)
@@ -133,7 +136,7 @@ local SETTINGS = 0 -- the sums entries' index holding the settings line (tile in
 local MARKS = -1 -- the sums entries' index holding the roots' marks
 local NONE = "-" -- a mark's field with no value
 
-SkyMaskPlan.Rule = 1
+SkyMaskPlan.Rule = 2
 SkyMaskPlan.Unstamped = "unstamped"
 SkyMaskPlan.Absent = "absent"
 -- the spec's budget (section 6): 10 ms of work in each 16.7 ms frame keeps Studio drawing at 60 Hz
@@ -281,8 +284,9 @@ function SkyMaskPlan.frameLine(f: Frame): string
 	return `frame {f.plateX} {f.plateY} {f.siteX} {f.siteY} {f.yaw} {f.y0}\n`
 end
 
-function SkyMaskPlan.settingsLine(cell: number, tile: number, quantum: number): string
-	return `grid {string.format(NUMBER, cell)} {tile} {string.format(NUMBER, quantum)} rule {SkyMaskPlan.Rule}\n`
+function SkyMaskPlan.settingsLine(cell: number, tile: number, quantum: number, encoding: number): string
+	return `grid {string.format(NUMBER, cell)} {tile} {string.format(NUMBER, quantum)} rule {SkyMaskPlan.Rule} `
+		.. `encoding {encoding}\n`
 end
 
 function SkyMaskPlan.gridLine(h: HeaderFields): string

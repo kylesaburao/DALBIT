@@ -192,7 +192,7 @@ local STAMPS: { SkyMaskPlan.Stamp } = {
 	{ root = "DalbitDistrict", present = true, stamp = "B-2" },
 	{ root = "DalbitSeoul", present = false, stamp = nil },
 }
-local SETTINGS = SkyMaskPlan.settingsLine(2, 64, 0.25)
+local SETTINGS = SkyMaskPlan.settingsLine(2, 64, 0.25, SkyMaskGrid.Encoding)
 
 -- the Header's Fingerprint over stamps, frame and settings, nil when stampText is
 local function printOf(stamps: { SkyMaskPlan.Stamp }, frame: SkyMaskPlan.Frame, settings: string): string?
@@ -220,7 +220,14 @@ test("stale check: a changed stamp, a missing stamp and a moved frame each read 
 	local moved = table.clone(FRAME)
 	moved.yaw = -30.929
 	eq(SkyMaskPlan.isStale(stored, printOf(STAMPS, moved, SETTINGS)), true, "the Building's frame moved")
-	eq(SkyMaskPlan.isStale(stored, printOf(STAMPS, FRAME, SkyMaskPlan.settingsLine(1, 64, 0.25))), true, "a new cell")
+	eq(
+		SkyMaskPlan.isStale(stored, printOf(STAMPS, FRAME, SkyMaskPlan.settingsLine(1, 64, 0.25, SkyMaskGrid.Encoding))),
+		true,
+		"a new cell"
+	)
+	local encoder = SkyMaskPlan.settingsLine(2, 64, 0.25, SkyMaskGrid.Encoding + 1)
+	check(encoder ~= SETTINGS, "another encoder's settings differ, so the build reuses no stored tile")
+	eq(SkyMaskPlan.isStale(stored, printOf(STAMPS, FRAME, encoder)), true, "another tile encoder")
 	-- a mask built while a root had no stamp, checked once it has one (or still has none)
 	eq(SkyMaskPlan.isStale(SkyMaskPlan.Unstamped, printOf(STAMPS, FRAME, SETTINGS)), true, "built unstamped")
 	eq(SkyMaskPlan.isStale(SkyMaskPlan.Unstamped, nil), true, "built and checked unstamped")
@@ -229,7 +236,7 @@ end)
 
 test("stale check: the lines name every field", function()
 	eq(SkyMaskPlan.frameLine(FRAME), "frame 68 134 1460.116 231.491 -30.928 12\n", "frame line")
-	eq(SETTINGS, `grid 2 64 0.25 rule {SkyMaskPlan.Rule}\n`, "settings line")
+	eq(SETTINGS, `grid 2 64 0.25 rule {SkyMaskPlan.Rule} encoding {SkyMaskGrid.Encoding}\n`, "settings line")
 	local fields: SkyMaskPlan.HeaderFields = {
 		OriginX = -256,
 		OriginZ = 128,
