@@ -17,10 +17,11 @@
 -- motion on (the player attribute ClubLife's ReduceMotion names) they glow steady at VipDanceStill instead of pulsing.
 -- A glow g shows as Transparency Dim * (1 - g), as the rig's other LED parts. The values come from
 -- ReplicatedStorage.ClubLife (Kit.ClubLife.Client); until they are here the tiles stay as built. The bus's tile levels
--- (RaveBus.vip, ClubRigHook's s.vipLevels, by the Build's tile number: InlayTiles.index on the part's position over
--- Plan.CLUB_VIP_DANCE's grid, worked out once per part, so the parts' child order and the tiles not streamed in don't
--- matter) take a tile's place: a rise steeper than a cfg.rampGap's ramp (the floor, whatever the cap) is a flash; a
--- rise the tile's limit holds back ramps over a rampGap instead. A tile the bus drives asks for no own flash. A tile
+-- (RaveBus.vip, ClubRigHook's s.vipLevels, by the Build's tile number: InlayTiles.index on the part's position, taken
+-- into the plate through the building frame (BuildingFrame.toPlate with Kit.Building), over Plan.CLUB_VIP_DANCE's grid,
+-- worked out once per part, so the parts' child order and the tiles not streamed in don't matter) take a tile's place:
+-- a rise steeper than a cfg.rampGap's ramp (the floor, whatever the cap) is a flash; a rise the tile's limit holds back
+-- ramps over a rampGap instead. A tile the bus drives asks for no own flash. A tile
 -- whose position is off the grid takes no bus level (it keeps the inlay's own glow), warned once.
 -- Each tile is one lamp with its own flash limit (brief 55 items 6, 7 and 23): FlashGuard.emitter on ClubRig's
 -- s.emitters under the tile's key (RoomFamily.Architecture, Rig.DanceTile and its number; the off-grid tiles share
@@ -39,6 +40,8 @@ local InlayTiles = require("./InlayTiles")
 local FlashGuard = require("./Show/FlashGuard")
 local RoomNames = require("./Show/RoomNames")
 local BuildNames = require("../DalbitShared/BuildNames")
+local BuildingFrame = require("../DalbitShared/BuildingFrame")
+local Kit = require("../DalbitShared/Kit")
 local Plan = require("../DalbitShared/Plan")
 
 type State = ClubRigState.State
@@ -125,8 +128,8 @@ local function tileOf(inlay: Inlay, s: State, p: BasePart): number?
 	elseif known == false then
 		return nil
 	end
-	local at = p.Position
-	local tile = InlayTiles.index(Plan, at.X, at.Z)
+	local x, y = BuildingFrame.toPlate(Kit.Building, p.Position)
+	local tile = InlayTiles.index(Plan, x, y)
 	if tile ~= nil then
 		inlay.tiles[p] = tile
 	else

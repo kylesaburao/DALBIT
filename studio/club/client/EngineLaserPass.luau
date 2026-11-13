@@ -3,14 +3,16 @@
 -- and the show pass that StadiumRig (the stadium's lasers) and EclipseLasers (ECLIPSE's) both draw with. Pure: no Roblox
 -- API runs here. The caller hands in its lasers by emitter id and the three writers over them (LaserFan's castEngine,
 -- showEngine and dark, bound to its fan), and routes its fan's cast hook (LaserFan's deps.hit) to hit.
---   EngineLaserPass.new(rootZ, warnLayer) -> Pass
---     rootZ the world height of plan z 0 (nil: no plan, so the hit test reads no clearance and darkens nothing);
---     warnLayer the renderer's ClubWarn, which a dark layer warns through
+--   EngineLaserPass.new(place, warnLayer) -> Pass
+--     place the venue's frame (VenueFrame.Place, the venue hands it in: ECLIPSE's the building frame, the stadium's the
+--     site's at its plan's Root.z; nil: no plan, so the hit test reads no clearance and darkens nothing); warnLayer the
+--     renderer's ClubWarn, which a dark layer warns through
 --   EngineLaserPass.hit(p, from, dir, length)
 --     one engine beam's cast heard: the beam is drawn to its first hit, whatever it is. A drawn beam, the lens to its end
---     in the plan frame, that dips under the crowd clearance (LaserHeadroom.dips by the frame's bounds and the emitter's
---     stage flag) darkens the laser being cast and its mirror partner (the frame's partner) in the latch (LaserLatch)
---     until Out.epoch changes. Outside draw's casts it does nothing
+--     taken into the plan's terms through the venue's frame (VenueFrame.toPlan), that dips under the crowd clearance
+--     (LaserHeadroom.dips by the frame's bounds and the emitter's stage flag) darkens the laser being cast and its mirror
+--     partner (the frame's partner) in the latch (LaserLatch) until Out.epoch changes. Outside draw's casts it does
+--     nothing
 --   EngineLaserPass.draw(p, lasers, frame, writers, colours, dt)
 --     the engine's frame on the lasers its emitters name (lasers by emitter id; frame.ids[i] is emitter i's), every cast
 --     before any beam shows: each lit beam's layer recorded (LaserLatch.lights), every laser not dark casts
@@ -31,6 +33,7 @@ local LaserHeadroom = require("./Show/Laser/LaserHeadroom")
 local LaserLatch = require("./LaserLatch")
 local LaserNames = require("./Show/Laser/LaserNames")
 local RigTypes = require("./RigTypes")
+local VenueFrame = require("./VenueFrame")
 
 local LAYERS = LaserEngine.Layers
 -- the layers whose all-dark state warns (BeamOut.layer's lit values)
@@ -60,7 +63,7 @@ export type Pass = {
 	casting: Frame?,
 	castIndex: number,
 	lens: RigTypes.Point,
-	rootZ: number?,
+	place: VenueFrame.Place?,
 	-- the frame count each laser was last written at, by emitter id
 	written: { [string]: number },
 	renders: number,
@@ -70,13 +73,13 @@ export type Pass = {
 
 local EngineLaserPass = {}
 
-function EngineLaserPass.new(rootZ: number?, warnLayer: ClubWarn.Warner): Pass
+function EngineLaserPass.new(place: VenueFrame.Place?, warnLayer: ClubWarn.Warner): Pass
 	return {
 		latch = LaserLatch.new(),
 		casting = nil,
 		castIndex = 0,
 		lens = { x = 0, y = 0, z = 0 },
-		rootZ = rootZ,
+		place = place,
 		written = {},
 		renders = 0,
 		lit = false,
@@ -85,13 +88,14 @@ function EngineLaserPass.new(rootZ: number?, warnLayer: ClubWarn.Warner): Pass
 end
 
 function EngineLaserPass.hit(p: Pass, from: Vector3, dir: Vector3, length: number)
-	local frame, i, rootZ = p.casting, p.castIndex, p.rootZ
-	if frame == nil or rootZ == nil then
+	local frame, i, place = p.casting, p.castIndex, p.place
+	if frame == nil or place == nil then
 		return
 	end
 	local lens = p.lens
-	lens.x, lens.y, lens.z = from.X, -from.Z, from.Y - rootZ
-	local tx, ty, tz = from.X + dir.X * length, -(from.Z + dir.Z * length), from.Y + dir.Y * length - rootZ
+	lens.x, lens.y, lens.z = VenueFrame.toPlan(place, from.X, from.Y, from.Z)
+	local tx, ty, tz =
+		VenueFrame.toPlan(place, from.X + dir.X * length, from.Y + dir.Y * length, from.Z + dir.Z * length)
 	if LaserHeadroom.dips(frame.bounds, lens, tx, ty, tz, frame.emitters[i].stage) then
 		LaserLatch.dip(p.latch, i, frame.partner[i])
 	end

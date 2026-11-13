@@ -75,6 +75,12 @@ test("inside: the faces and corners count as in, a hair past them does not", fun
 	eq(StickTone.inside(vec(-10, -0.001, 0), LO, HI), false, "past min Y")
 end)
 
+test("insideAt: a point's three numbers answer as the point does", function()
+	eq(StickTone.insideAt(0, 4, 0, LO, HI), true, "middle")
+	eq(StickTone.insideAt(10, 8, 20, LO, HI), true, "max corner")
+	eq(StickTone.insideAt(10.001, 4, 0, LO, HI), false, "past max X")
+end)
+
 -- ---------------------------------------------------------------- the mix
 test("step: fading in from 0 inside reaches 1 after the fade, never overshoots", function()
 	local fade, dt = 0.6, 0.1

@@ -5,7 +5,8 @@
 -- frame: ShakeAngle degrees and ShakeMove studs at full, along a wandering direction (noise at ShakeFreq per second),
 -- scaled by the strength and the pulse.
 -- The strength is ShakeClub across the venue, rising to ShakePit inside the dance pit's oval (PitCenter, semi-axes
--- PitRadii) and easing back over ShakeRim of the radii outside it; seated, it is ShakeClub. The pulse is the Beat
+-- PitRadii, in the venue's plate terms: the root taken into its plate by VenueHere.toPlate) and easing back over
+-- ShakeRim of the radii outside it; seated, it is ShakeClub. The pulse is the Beat
 -- envelope, scaled from ShakeSwellMin at no swell to 1 at full swell, plus a jolt of ShakeDrop on each Drop that
 -- falls over ShakeDropDecay seconds. The whole shake, beat pulse and drop jolt, is multiplied by the player's own
 -- scale: the local player's ClubShakeScale attribute (a number the HUD's shake slider sets; unset, it is
@@ -319,8 +320,10 @@ RunService:BindToRenderStep(N.Bind.Apply, AFTER_CAMERA, function(dt: number)
 	end
 	local humanoid = (character :: Model):FindFirstChildOfClass(N.Class.Humanoid) :: Humanoid?
 	local seated = humanoid ~= nil and humanoid.SeatPart ~= nil
+	local px, py = VenueHere.toPlate(config, p)
 	local strength = ShakeMath.strength(
-		p,
+		px,
+		py,
 		seated,
 		attr(config, G.PitCenter),
 		attr(config, G.PitRadii),

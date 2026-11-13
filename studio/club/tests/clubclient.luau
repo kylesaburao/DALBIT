@@ -94,6 +94,17 @@ test("inClub: in the club box and out of the vestibule", function()
 	eq(ClubZone.inClub(vec(30, 4, 0), CLUB_LO, CLUB_HI, VEST_LO, VEST_HI), false, "outside the club")
 end)
 
+test("insideAt and inClubAt: a point's three numbers answer as the point does", function()
+	for _, p in { vec(0, 4, 0), vec(10, 8, 20), vec(10.001, 4, 0), vec(-6, 4, 18), vec(-3.999, 4, 18), vec(30, 4, 0) } do
+		eq(ClubZone.insideAt(p.X, p.Y, p.Z, CLUB_LO, CLUB_HI), ClubZone.inside(p, CLUB_LO, CLUB_HI), "insideAt")
+		eq(
+			ClubZone.inClubAt(p.X, p.Y, p.Z, CLUB_LO, CLUB_HI, VEST_LO, VEST_HI),
+			ClubZone.inClub(p, CLUB_LO, CLUB_HI, VEST_LO, VEST_HI),
+			"inClubAt"
+		)
+	end
+end)
+
 -- ---------------------------------------------------------------- the warnings
 test("warn: once per reason and detail, named by the module", function()
 	local said = {}
@@ -118,22 +129,18 @@ local CENTRE, RADII = vec(0, 0, 0), { X = 4, Y = 2 }
 local CLUB, PIT, RIM = 0.25, 1, 0.5
 
 test("strength: the pit's strength inside the oval, the club's past its rim, the club's seated", function()
-	near(ShakeMath.strength(vec(0, 0, 0), false, CENTRE, RADII, CLUB, PIT, RIM), PIT, "the centre")
-	near(ShakeMath.strength(vec(4, 0, 0), false, CENTRE, RADII, CLUB, PIT, RIM), PIT, "on the oval's x edge")
-	near(ShakeMath.strength(vec(0, 0, 2), false, CENTRE, RADII, CLUB, PIT, RIM), PIT, "on its z edge")
-	near(ShakeMath.strength(vec(6, 0, 0), false, CENTRE, RADII, CLUB, PIT, RIM), CLUB, "rim past the x edge")
-	near(ShakeMath.strength(vec(40, 0, 0), false, CENTRE, RADII, CLUB, PIT, RIM), CLUB, "far off")
-	near(ShakeMath.strength(vec(0, 0, 0), true, CENTRE, RADII, CLUB, PIT, RIM), CLUB, "seated in the pit")
+	near(ShakeMath.strength(0, 0, false, CENTRE, RADII, CLUB, PIT, RIM), PIT, "the centre")
+	near(ShakeMath.strength(4, 0, false, CENTRE, RADII, CLUB, PIT, RIM), PIT, "on the oval's x edge")
+	near(ShakeMath.strength(0, 2, false, CENTRE, RADII, CLUB, PIT, RIM), PIT, "on its plan y edge")
+	near(ShakeMath.strength(6, 0, false, CENTRE, RADII, CLUB, PIT, RIM), CLUB, "rim past the x edge")
+	near(ShakeMath.strength(40, 0, false, CENTRE, RADII, CLUB, PIT, RIM), CLUB, "far off")
+	near(ShakeMath.strength(0, 0, true, CENTRE, RADII, CLUB, PIT, RIM), CLUB, "seated in the pit")
 end)
 
 test("strength: half way across the rim is half way between (smoothstep)", function()
-	near(ShakeMath.strength(vec(5, 0, 0), false, CENTRE, RADII, CLUB, PIT, RIM), (CLUB + PIT) / 2, "half the rim")
+	near(ShakeMath.strength(5, 0, false, CENTRE, RADII, CLUB, PIT, RIM), (CLUB + PIT) / 2, "half the rim")
 	-- a quarter of the rim: smoothstep(0.25) = 0.15625, so the weight on the pit is 0.84375
-	near(
-		ShakeMath.strength(vec(4.5, 0, 0), false, CENTRE, RADII, CLUB, PIT, RIM),
-		CLUB + (PIT - CLUB) * 0.84375,
-		"a quarter"
-	)
+	near(ShakeMath.strength(4.5, 0, false, CENTRE, RADII, CLUB, PIT, RIM), CLUB + (PIT - CLUB) * 0.84375, "a quarter")
 end)
 
 test("pulse: the beat scaled by the swell from swellMin, plus the drop's jolt", function()

@@ -6,8 +6,9 @@
 --                                       while ClubLife's Configuration isn't there. It runs beside the cue running
 --   ClubMoments.confettiSeconds         how long a burst lasts: ClubBlastsConfig.Confetti.Seconds
 --   ClubMoments.inEclipse(player) -> boolean   the player's root part is inside ECLIPSE with its vestibule
---                                       (ClubZone.inside over Kit.clubBox, the box VipBooths and the profile's Eclipse
---                                       area read); false with no character
+--                                       (ClubZone.inside over Kit.clubPlate, the plate box VipBooths and the profile's
+--                                       Eclipse area read, the root taken into the plate through the building frame,
+--                                       Kit.Building); false with no character
 -- ModuleScript at ServerScriptService.DalbitClub.ClubMoments. Mirror of studio/club/ClubMoments.luau in the project
 -- folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +22,7 @@ type ClubBlastsConfig = typeof(require(ReplicatedStorage.DalbitClub.ClubBlastsCo
 type ClubClientNames = typeof(require(ReplicatedStorage.DalbitClub.ClubClientNames))
 type ClubZoneApi = typeof(require(ReplicatedStorage.DalbitClub.ClubZone))
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
+type BuildingFrameApi = typeof(require(ServerStorage.DalbitBuild.BuildingFrame))
 
 local M = LifeNames.Module
 local Shared = ReplicatedStorage:WaitForChild(M.DalbitClub)
@@ -28,10 +30,12 @@ local Names = require(Shared:WaitForChild(M.ClubLightsNames)) :: ClubLightsNames
 local BlastsConfig = require(Shared:WaitForChild(M.ClubBlastsConfig)) :: ClubBlastsConfig
 local ClientNames = require(Shared:WaitForChild(Names.Module.ClubClientNames)) :: ClubClientNames
 local ClubZone = require(Shared:WaitForChild(M.ClubZone)) :: ClubZoneApi
-local Kit = require(ServerStorage:WaitForChild(M.DalbitBuild):WaitForChild(M.Kit)) :: KitApi
+local DalbitBuild = ServerStorage:WaitForChild(M.DalbitBuild)
+local Kit = require(DalbitBuild:WaitForChild(M.Kit)) :: KitApi
+local BuildingFrame = require(DalbitBuild:WaitForChild(M.BuildingFrame)) :: BuildingFrameApi
 
--- ECLIPSE with its vestibule, fixed by the build
-local CLUB_MIN, CLUB_MAX = Kit.clubBox()
+-- ECLIPSE with its vestibule, fixed by the build, as a plate box
+local CLUB_MIN, CLUB_MAX = Kit.clubPlate()
 
 local ClubMoments = {}
 
@@ -47,7 +51,8 @@ function ClubMoments.inEclipse(player: Player): boolean
 	if root == nil or not root:IsA(Names.Class.BasePart) then
 		return false
 	end
-	return ClubZone.inside((root :: BasePart).Position, CLUB_MIN, CLUB_MAX)
+	local x, y, z = BuildingFrame.toPlate(Kit.Building, (root :: BasePart).Position)
+	return ClubZone.insideAt(x, y, z, CLUB_MIN, CLUB_MAX)
 end
 
 return table.freeze(ClubMoments)

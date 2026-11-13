@@ -11,10 +11,14 @@
 --                                 -- through BuildingFrame, zL the lower floor's height and zDj the plinth's
 --   ClubLifeGeo.point(p) -> { x, z } -- p's floor point, for ClubLifeRules
 --   ClubLifeGeo.flat(p) -> Vector3 -- p on the world's y = 0 plane
--- A Geo:
---   clubMin, clubMax          -- the club box with its vestibule (Kit.clubBox), pit floor to ceiling
---   vestMin, vestMax          -- the vestibule with its walls
---   pitCenter, pitRadii       -- the pit floor's centre, and its x and z half-extents (its oval's semi-axes)
+-- A Geo (its boxes and the pit's oval in the plate's terms, Plan's: a world point is taken into the plate through the
+-- building frame, BuildingFrame.toPlate with Kit.Building, before it is tested against them):
+--   clubMin, clubMax          -- the club box with its vestibule (Kit.clubPlate), pit floor to ceiling, as plate corners
+--   vestMin, vestMax          -- the vestibule with its walls, as plate corners
+--   pitPlate, pitRadii        -- the pit floor's centre as a plate point, and its plan x and y half-extents (its oval's
+--                             -- semi-axes)
+--   pitCenter                 -- the pit floor's centre in the world (BuildingFrame.toWorld): what dancers face and
+--                             -- throw toward
 --   zLower, zDj               -- the lower floor's height and the DJ plinth's
 --   djFeet, boothFacing       -- the deck's centre (Hina's spot, Kit.ClubLife.B2B.Deck) and the way the booth faces
 --                             -- (B2B.Facing, the crowd's, as a world direction)
@@ -22,7 +26,8 @@
 --       -- and points (their { x, z }, for ClubLifeRules.freeSpots), key (a spot's key in Claims: the venue's pit or
 --       -- VIP key), first (the spot indices taken before the rest, or nil), near (the spots a clubber takes first, or
 --       -- nil): the pit (ClubSpots.spots, near the ClubberBooth share nearest the booth), the VIP floor (the dance
---       -- inlay's tile centres, VipPreferred first) and the lounge (the VIP floor's spots, no preference)
+--       -- inlay's tile centres, VipPreferred first) and the lounge (the VIP floor's spots, no preference); ClubSpots
+--       -- places them through the building frame (BuildingFrame.toWorld)
 --   liftDoor                  -- the lower service lift's door line as a plan rect { x0, y0, x1, y1 } (its width along
 --                             -- the core's north face)
 --   liftFront                 -- the B2B DJs' way in: the plan point in front of the lower service lift's door
@@ -65,13 +70,16 @@ export type Opts = {
 	HouseRules: HouseRules,
 	keys: Venue.Keys,
 }
+-- a plate box's corner or a plate point: plan x, y and z (Kit.clubPlate's)
+export type Corner = { X: number, Y: number, Z: number }
 export type Geo = {
-	clubMin: Vector3,
-	clubMax: Vector3,
-	vestMin: Vector3,
-	vestMax: Vector3,
-	pitCenter: Vector3,
+	clubMin: Corner,
+	clubMax: Corner,
+	vestMin: Corner,
+	vestMax: Corner,
+	pitPlate: Corner,
 	pitRadii: Vector2,
+	pitCenter: Vector3,
 	zLower: number,
 	zDj: number,
 	djFeet: Vector3,
@@ -139,6 +147,13 @@ function ClubLifeGeo.mappings(
 	return djSpot, worldDir, planOf, routeFeet
 end
 
+-- the plate box between two plate points as its min and max corners
+local function corners(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): (Corner, Corner)
+	local lo = { X = math.min(x0, x1), Y = math.min(y0, y1), Z = math.min(z0, z1) }
+	local hi = { X = math.max(x0, x1), Y = math.max(y0, y1), Z = math.max(z0, z1) }
+	return table.freeze(lo), table.freeze(hi)
+end
+
 -- the B2B route's points: the lounge is reached from the vestibule (its third) and left for the DJ's front (its
 -- fourth); the hand-over point is its last navmesh point
 local function routePoints(route: (number) -> { B2B.Point }): { Vestibule: number, Front: number, Handover: number }
@@ -157,26 +172,30 @@ function ClubLifeGeo.new(o: Opts): Geo
 	local dn = Plan.DANCE
 	local pit = ClubSpots.pit(Plan)
 	local zDj = zL + Plan.DJ_PLINTH
-	local clubMin, clubMax = Kit.clubBox()
+	local clubMin, clubMax = Kit.clubPlate()
 	local v, vw = Plan.VESTIBULE, Plan.VESTIBULE_WALL
-	local a: Vector3, b: Vector3 = Kit.world(v[1], v[2] - vw, zL), Kit.world(v[3] + vw, v[4] + vw, Plan.Z_LOWER_CEIL)
+	local vestMin, vestMax = corners(v[1], v[2] - vw, zL, v[3] + vw, v[4] + vw, Plan.Z_LOWER_CEIL)
 	local djSpot, worldDir, planOf, routeFeet = ClubLifeGeo.mappings(Kit, o.BuildingFrame, zL, zDj)
+	local frame, BuildingFrame = Kit.Building, o.BuildingFrame
+	local function world(x: number, y: number, z: number): Vector3
+		return BuildingFrame.toWorld(frame, x, y, z)
+	end
 	local liftDoor = { Plan.SVC_DOOR_LOWER[1], Plan.CORE[4], Plan.SVC_DOOR_LOWER[2], Plan.CORE[4] }
 	local liftFront = o.HouseRules.post(liftDoor, N.Side.North, Kit.Npc.AisleGap).at
 	local function route(side: number): { B2B.Point }
 		return B2B.route(liftFront, side, Plan, B)
 	end
-	local pitArea =
-		area(ClubSpots.spots(Plan, Kit.world, C), o.keys.pit, nil, ClubSpots.nearBooth(Plan, C, C.ClubberBooth))
-	local vipArea = area(ClubSpots.vipSpots(Plan, Kit.world), o.keys.vip, C.VipPreferred, nil)
+	local pitArea = area(ClubSpots.spots(Plan, world, C), o.keys.pit, nil, ClubSpots.nearBooth(Plan, C, C.ClubberBooth))
+	local vipArea = area(ClubSpots.vipSpots(Plan, world), o.keys.vip, C.VipPreferred, nil)
 	local northSide = 2
 	local geo: Geo = {
 		clubMin = clubMin,
 		clubMax = clubMax,
-		vestMin = a:Min(b),
-		vestMax = a:Max(b),
-		pitCenter = Kit.world(pit.x, pit.y, pit.z) :: Vector3,
+		vestMin = vestMin,
+		vestMax = vestMax,
+		pitPlate = table.freeze({ X = pit.x, Y = pit.y, Z = pit.z }),
 		pitRadii = Vector2.new((dn[3] - dn[1]) / 2, (dn[4] - dn[2]) / 2),
+		pitCenter = world(pit.x, pit.y, pit.z),
 		zLower = zL,
 		zDj = zDj,
 		djFeet = djSpot(B.Deck),

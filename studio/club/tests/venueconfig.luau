@@ -8,15 +8,19 @@
 --     entry's own values come through; each override is a Kit.ClubLife.Client key named in ClubClientNames.Config;
 --   - tracks: ECLIPSE's are CueMaps.resolve's maps and a tempo only where Kit has none, a track with no beat knots warned;
 --   - attributes for the stadium: every Client entry, the overrides, its tracks' and its geometry, printed;
---   - geometry: the Zone's world box ordered min to max and its inverted vestibule, which ClubZone.inClub and
---     DanceHudLayout.inClub treat as no vestibule; the floor's centre and outer radius;
---   - VenueHereRules: ECLIPSE first and then by id, a venue without a Config left out, a box not arrived yet is not in
---     that venue, overlapping boxes answer ECLIPSE, each venue's real box answers its own id.
+--   - geometry: the Zone's plate box on the site ordered min to max and its inverted vestibule, which ClubZone.inClub and
+--     DanceHudLayout.inClub treat as no vestibule; the floor's centre and outer radius; a site point back through
+--     Kit.Site exactly;
+--   - VenueHereRules: ECLIPSE first and then by id, a venue without a Config left out, each row's frame (ECLIPSE the
+--     building's, the rest the site's), a box not arrived yet is not in that venue, overlapping boxes answer ECLIPSE,
+--     the point taken into each row's frame (identity and a turned, raised frame, where a world-corner mix is outside),
+--     each venue's real box answers its own id.
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsHostSrc = ...
 local Kit, Plan = require("./KitShim")(kitSrc, stubsHostSrc)
 local SeoulPlan = require("../../context/SeoulPlan")
 local BeatMap = require("../client/Show/BeatMap")
+local BuildingFrame = require("../../build/BuildingFrame")
 local ClubClientNames = require("../client/ClubClientNames")
 local ClubNames = require("../client/ClubNames")
 local ClubSpots = require("../../npc/ClubSpots")
@@ -68,7 +72,6 @@ local DEPS: any = {
 	BeatMap = BeatMap,
 }
 local VECTORS: any = {
-	world = Kit.world,
 	vector3 = function(x: number, y: number, z: number): any
 		return { X = x, Y = y, Z = z }
 	end,
@@ -256,26 +259,26 @@ test("DjGear: every value it reads is on the stadium's Configuration, the same a
 	eq(table.concat(DjGearConfig.players(reader(attributes)), ","), C.Client.DjPlayers, "the players")
 end)
 
-test("geometry: the Zone's world box, ordered, with no vestibule; the floor's centre and radius", function()
+test("geometry: the Zone's plate box on the site, ordered, with no vestibule; the floor's centre and radius", function()
 	local geometry = stadiumGeometry()
 	local out: any = VenueConfig.geometry(geometry, VECTORS, G)
 	local lo, hi, vLo, vHi = out[G.ClubMin], out[G.ClubMax], out[G.VestibuleMin], out[G.VestibuleMax]
 	check(lo.X < hi.X and lo.Y < hi.Y and lo.Z < hi.Z, "ordered min to max")
 	local floor = geometry.Floor
 	local centre = out[G.PitCenter]
-	local world = Kit.world(floor.Centre.x, floor.Centre.y, floor.Centre.z)
-	eq(centre.X, world.X, "centre X")
-	eq(centre.Y, world.Y, "centre Y")
-	eq(centre.Z, world.Z, "centre Z")
+	eq(centre.X, floor.Centre.x, "centre plan x")
+	eq(centre.Y, floor.Centre.y, "centre plan y")
+	eq(centre.Z, floor.Centre.z, "centre plan z")
 	eq(out[G.PitRadii].X, floor.OuterR, "radius X")
 	eq(out[G.PitRadii].Y, floor.OuterR, "radius Y")
-	print("INFO  Zone world " .. show(lo) .. " .. " .. show(hi))
-	local where = "INFO  Floor world centre %s, outer radius %.3f, inner %.3f"
+	print("INFO  Zone plate " .. show(lo) .. " .. " .. show(hi))
+	local where = "INFO  Floor plate centre %s, outer radius %.3f, inner %.3f"
 	print(string.format(where, show(centre), floor.OuterR, floor.InnerR))
-	-- the floor's whole disc, feet on it, and every DJ's stand are in the club
+	-- the floor's whole disc, feet on it, and every DJ's stand are in the club (plate points)
 	local inClub = function(x: number, y: number, z: number): boolean
 		local p = { X = x, Y = y, Z = z }
 		local a = ClubZone.inClub(p, lo, hi, vLo, vHi)
+		eq(ClubZone.inClubAt(x, y, z, lo, hi, vLo, vHi), a, "the number form")
 		eq(
 			DanceHudLayout.inClub(x, y, z, { clubMin = lo, clubMax = hi, vestMin = vLo, vestMax = vHi }),
 			a,
@@ -285,21 +288,26 @@ test("geometry: the Zone's world box, ordered, with no vestibule; the floor's ce
 	end
 	local up = 1 -- studs: a point stood on a surface, the test's own
 	for _, d in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
-		local x, z = centre.X + d[1] * floor.OuterR, centre.Z + d[2] * floor.OuterR
-		check(inClub(x, centre.Y + up, z), "the floor's edge is in the club")
+		local x, y = centre.X + d[1] * floor.OuterR, centre.Y + d[2] * floor.OuterR
+		check(inClub(x, y, centre.Z + up), "the floor's edge is in the club")
 	end
-	check(inClub(centre.X, centre.Y + up, centre.Z), "the floor's centre is in the club")
+	check(inClub(centre.X, centre.Y, centre.Z + up), "the floor's centre is in the club")
 	for _, set in geometry.Sets do
 		for _, p in set.Stands do
-			local stand = Kit.world(p.x, p.y, p.z)
-			check(inClub(stand.X, stand.Y + up, stand.Z), "a DJ's stand is in the club")
+			check(inClub(p.x, p.y, p.z + up), "a DJ's stand is in the club")
 		end
 	end
 	-- outside the box is outside; corners and faces are inside, so nothing is cut out by the inverted vestibule
-	check(not inClub(hi.X + up, centre.Y + up, centre.Z), "past the box")
-	check(not inClub(centre.X, lo.Y - up, centre.Z), "under the floor")
+	check(not inClub(hi.X + up, centre.Y, centre.Z + up), "past the box")
+	check(not inClub(centre.X, centre.Y, lo.Z - up), "under the floor")
 	check(inClub(lo.X, lo.Y, lo.Z), "the low corner")
 	check(inClub(hi.X, hi.Y, hi.Z), "the high corner")
+	-- a world point on the site (Kit.world) comes back into these terms exactly through the site's frame
+	local stand = Kit.world(centre.X, centre.Y, centre.Z + up)
+	local x, y, z = BuildingFrame.worldToPlate(Kit.Site, stand.X, stand.Y, stand.Z)
+	eq(x, centre.X, "the site frame's plan x")
+	eq(y, centre.Y, "the site frame's plan y")
+	eq(z, centre.Z + up, "the site frame's plan z")
 end)
 
 -- ---------------------------------------------------------------- VenueHereRules
@@ -307,32 +315,47 @@ local function point(x: number, y: number, z: number): any
 	return { X = x, Y = y, Z = z }
 end
 
-test("rows: ECLIPSE first, then by id; a venue without a Config is left out", function()
+-- a frame's own conversion that keeps a point as it is, for the synthetic boxes, and a turned, raised frame
+local function same(_: string, x: number, y: number, z: number): (number, number, number)
+	return x, y, z
+end
+local TURNED: BuildingFrame.Frame =
+	{ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 }
+
+test("rows: ECLIPSE first, then by id; a venue without a Config is left out; each row's frame", function()
 	local rows = VenueHereRules.rows({
 		zeta = { Names = { Config = "ZetaLife" } },
 		alpha = { Names = { Config = "AlphaLife" } },
 		none = { Names = {} },
 		bare = {},
 		home = { Names = {} },
-	}, "home", "HomeLife")
+	}, "home", "HomeLife", "building", "site")
 	eq(#rows, 3, "rows")
 	eq(rows[1].id, "home", "first")
 	eq(rows[1].config, "HomeLife", "first's Configuration")
+	eq(rows[1].frame, "building", "first's frame: the building's")
 	eq(rows[2].id, "alpha", "second")
+	eq(rows[2].frame, "site", "second's frame: the site's")
 	eq(rows[3].id, "zeta", "third")
 	eq(VenueHereRules.configName(rows, "alpha"), "AlphaLife", "alpha's name")
 	eq(VenueHereRules.configName(rows, "none"), nil, "no name")
+	eq(VenueHereRules.frameOf(rows, "HomeLife"), "building", "the frame by Configuration")
+	eq(VenueHereRules.frameOf(rows, "ZetaLife"), "site", "another's")
+	eq(VenueHereRules.frameOf(rows, "NoLife"), nil, "no such Configuration")
 end)
 
 test("rows: Kit's venues give ClubLife to ECLIPSE and Names.Config to the stadium", function()
-	local rows = VenueHereRules.rows(Kit.ShowVenues, VenueNames.Default, ClubNames.Inst.ClubLife)
+	local rows =
+		VenueHereRules.rows(Kit.ShowVenues, VenueNames.Default, ClubNames.Inst.ClubLife, Kit.Building, Kit.Site)
 	eq(rows[1].id, VenueNames.Default, "ECLIPSE first")
 	eq(rows[1].config, ClubNames.Inst.ClubLife, "ECLIPSE's")
+	eq(rows[1].frame, Kit.Building, "ECLIPSE on the building frame")
 	eq(VenueHereRules.configName(rows, STADIUM.Id), STADIUM.Names.Config, "the stadium's")
+	eq(VenueHereRules.frameOf(rows, STADIUM.Names.Config), Kit.Site, "the stadium on the site's frame")
 end)
 
 test("at: the first box holding the point, a Configuration not arrived yet never", function()
-	local rows = VenueHereRules.rows({ other = { Names = { Config = "B" } }, home = {} }, "home", "A")
+	local rows = VenueHereRules.rows({ other = { Names = { Config = "B" } }, home = {} }, "home", "A", "a", "b")
 	local boxes: { [string]: { any }? } = {
 		A = { point(0, 0, 0), point(10, 10, 10), point(0, 0, 0), point(1, 1, 1) },
 		B = { point(5, 5, 5), point(20, 20, 20), point(20, 20, 20), point(5, 5, 5) },
@@ -344,17 +367,50 @@ test("at: the first box holding the point, a Configuration not arrived yet never
 		end
 		return box[1], box[2], box[3], box[4]
 	end
-	eq(VenueHereRules.at(point(3, 3, 3), rows, boxOf), "home", "only A")
-	eq(VenueHereRules.at(point(7, 7, 7), rows, boxOf), "home", "both: ECLIPSE's box first")
-	eq(VenueHereRules.at(point(15, 15, 15), rows, boxOf), "other", "only B")
-	eq(VenueHereRules.at(point(0.5, 0.5, 0.5), rows, boxOf), nil, "in A's vestibule, outside B")
-	eq(VenueHereRules.at(point(50, 50, 50), rows, boxOf), nil, "outside")
+	eq(VenueHereRules.at(point(3, 3, 3), rows, boxOf, same), "home", "only A")
+	eq(VenueHereRules.at(point(7, 7, 7), rows, boxOf, same), "home", "both: ECLIPSE's box first")
+	eq(VenueHereRules.at(point(15, 15, 15), rows, boxOf, same), "other", "only B")
+	eq(VenueHereRules.at(point(0.5, 0.5, 0.5), rows, boxOf, same), nil, "in A's vestibule, outside B")
+	eq(VenueHereRules.at(point(50, 50, 50), rows, boxOf, same), nil, "outside")
 	boxes.B = nil
-	eq(VenueHereRules.at(point(15, 15, 15), rows, boxOf), nil, "B not arrived")
+	eq(VenueHereRules.at(point(15, 15, 15), rows, boxOf, same), nil, "B not arrived")
+end)
+
+test("at: each row's point taken into its own frame (identity and a turned, raised frame)", function()
+	local lo, hi = point(10, 20, 0), point(40, 30, 8)
+	local none = point(1, 1, 1) -- an inverted vestibule: none
+	local function boxOf(_: string): (any, any, any, any)
+		return lo, hi, none, point(0, 0, 0)
+	end
+	local identity = BuildingFrame.worldToPlate
+	for _, f in { Kit.Building, TURNED } do
+		local rows = VenueHereRules.rows({}, "home", "A", f, f)
+		local function at(x: number, y: number, z: number): string?
+			local wx, wy, wz = BuildingFrame.plateToWorld(f, x, y, z)
+			return VenueHereRules.at(point(wx, wy, wz), rows, boxOf, identity)
+		end
+		local what = if f == TURNED then "turned: " else "identity: "
+		eq(at(25, 25, 4), "home", what .. "the box's middle")
+		eq(at(10.1, 20.1, 0.1), "home", what .. "near its low corner")
+		eq(at(39.9, 29.9, 7.9), "home", what .. "near its high corner")
+		eq(at(41, 25, 4), nil, what .. "past plan x")
+		eq(at(25, 19, 4), nil, what .. "before plan y")
+		eq(at(25, 25, 9), nil, what .. "above it")
+	end
+	-- the turned frame's box is no world box: a world point inside the world corners' span but off the plate's box
+	local rows = VenueHereRules.rows({}, "home", "A", TURNED, TURNED)
+	local ax = BuildingFrame.plateToWorld(TURNED, 10, 20, 0)
+	local bx, _, bz = BuildingFrame.plateToWorld(TURNED, 40, 30, 0)
+	local _, wy = BuildingFrame.plateToWorld(TURNED, 0, 0, 4)
+	local x, y = BuildingFrame.worldToPlate(TURNED, ax, wy, bz)
+	check(x < 10 or x > 40 or y < 20 or y > 30, "the mixed corner is off the plate's box")
+	eq(VenueHereRules.at(point(ax, wy, bz), rows, boxOf, identity), nil, "a world corner mix is outside")
+	check(bx ~= ax, "the corners differ in world X")
 end)
 
 test("at: the floor's centre is in the stadium, whose box lies below all of ECLIPSE's", function()
-	local rows = VenueHereRules.rows(Kit.ShowVenues, VenueNames.Default, ClubNames.Inst.ClubLife)
+	local rows =
+		VenueHereRules.rows(Kit.ShowVenues, VenueNames.Default, ClubNames.Inst.ClubLife, Kit.Building, Kit.Site)
 	local out: any = VenueConfig.geometry(stadiumGeometry(), VECTORS, G)
 	local function boxOf(name: string): (any, any, any, any)
 		if name == STADIUM.Names.Config then
@@ -362,9 +418,12 @@ test("at: the floor's centre is in the stadium, whose box lies below all of ECLI
 		end
 		return nil, nil, nil, nil
 	end
-	eq(VenueHereRules.at(out[G.PitCenter], rows, boxOf), STADIUM.Id, "the floor's centre")
-	local eclipseFloor = Kit.world(0, 0, Plan.Z_LOWER - Plan.PIT_DEPTH)
-	check(out[G.ClubMax].Y < eclipseFloor.Y, "the stadium's box is under ECLIPSE's pit floor")
+	local c = out[G.PitCenter]
+	local cx, cy, cz = BuildingFrame.plateToWorld(Kit.Site, c.X, c.Y, c.Z)
+	eq(VenueHereRules.at(point(cx, cy, cz), rows, boxOf, BuildingFrame.worldToPlate), STADIUM.Id, "the floor's centre")
+	local _, eclipseFloor = BuildingFrame.plateToWorld(Kit.Building, 0, 0, Plan.Z_LOWER - Plan.PIT_DEPTH)
+	local _, stadiumTop = BuildingFrame.plateToWorld(Kit.Site, 0, 0, out[G.ClubMax].Z)
+	check(stadiumTop < eclipseFloor, "the stadium's box is under ECLIPSE's pit floor")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

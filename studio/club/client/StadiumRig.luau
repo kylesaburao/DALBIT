@@ -14,7 +14,8 @@
 --     folders' names, which no cone or laser ray stops on (with every character: BeamCast.characters), deps.warn Roblox's warn
 --     (each reason warned once). With cones, StadiumCones.new makes their folder now; each head bound gets its cone
 --     (StadiumCones.bind) and a head dropped loses it. deps.plan and deps.dryZone give the lasers' stops
---     (StadiumLaserStops.new, its extra folder the cones'), and deps.plan their plan Root (LaserFan.new).
+--     (StadiumLaserStops.new, its extra folder the cones'), and deps.place the venue's frame (VenueFrame.Place: the
+--     site's at its plan's Root.z, RigStadium's; nil with no plan) their plan's terms (LaserFan.new, EngineLaserPass.new).
 --     deps.headCap (nil: none) the ring heads' cap's values (StadiumHeadCap); a manifest with no ring heads warns once and runs
 --     none
 --   StadiumRig.watch(rig, scope)
@@ -81,6 +82,7 @@ local StadiumHeads = require("./StadiumHeads")
 local StadiumLaserStops = require("./StadiumLaserStops")
 local StadiumRigNames = require("./StadiumRigNames")
 local VenueColours = require("./VenueColours")
+local VenueFrame = require("./VenueFrame")
 local VenueShow = require("./VenueShow")
 local ShowTypes = require("./Show/ShowTypes")
 local Scope = require("../DalbitShared/Scope")
@@ -100,6 +102,7 @@ export type Deps = {
 	cones: StadiumCones.Values?,
 	headCap: StadiumHeadCap.Values?,
 	plan: Plan?,
+	place: VenueFrame.Place?,
 	dryZone: StadiumLaserStops.DryZone?,
 	bodies: { string },
 	warn: (message: string) -> (),
@@ -190,8 +193,7 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 		byLevel[level] = made
 		return made
 	end
-	local pass =
-		EngineLaserPass.new(if deps.plan ~= nil then deps.plan.Root.z else nil, ClubWarn.new(MODULE, deps.warn))
+	local pass = EngineLaserPass.new(deps.place, ClubWarn.new(MODULE, deps.warn))
 	local function onHit(_: Laser, _: number, _: RaycastResult?, from: Vector3, dir: Vector3, length: number)
 		EngineLaserPass.hit(pass, from, dir, length)
 	end
@@ -205,7 +207,7 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 		ringOf = function(name: string): number?
 			return StadiumLaserStops.ringOf(stops, name)
 		end,
-		plan = deps.plan,
+		place = deps.place,
 		warn = warnOnce,
 		hit = onHit,
 	})

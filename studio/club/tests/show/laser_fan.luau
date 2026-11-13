@@ -26,6 +26,8 @@ local RoomTypes = require("../../client/Show/RoomTypes")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local StadiumRigNames = require("../../client/StadiumRigNames")
 local VenueColours = require("../../client/VenueColours")
+local VenueFrame = require("../../client/VenueFrame")
+local BuildingFrame = require("../../../build/BuildingFrame")
 
 local modules: { [string]: any } = {
 	BeamLimit = BeamLimit,
@@ -33,6 +35,7 @@ local modules: { [string]: any } = {
 	LaserScan = LaserScan,
 	StadiumRigNames = StadiumRigNames,
 	VenueColours = VenueColours,
+	VenueFrame = VenueFrame,
 	["Show/Laser/LaserDraw"] = LaserDraw,
 	["Show/Laser/LaserNames"] = LaserNames,
 	["Show/ShowTypes"] = ShowTypes,
@@ -131,7 +134,8 @@ local VALUES = {
 local function seq(t: number, level: number): any
 	return { t = t, level = level }
 end
-local ROOT = { Root = { z = 0 } }
+-- the venue's frame: the site's at a plan z 0 of world height 0 (the identity)
+local PLACE = VenueFrame.place(BuildingFrame, { plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = 0 })
 local function newFan(limit: BeamLimit.Limit?, ringOf: ((string) -> number?)?, values: any?): any
 	return LaserFan.new({
 		values = if values ~= nil then values else VALUES,
@@ -142,7 +146,7 @@ local function newFan(limit: BeamLimit.Limit?, ringOf: ((string) -> number?)?, v
 		end,
 		limit = limit,
 		ringOf = ringOf,
-		plan = ROOT,
+		place = PLACE,
 		warn = warnOnce,
 	})
 end

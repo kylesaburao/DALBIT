@@ -50,6 +50,7 @@ export type World = {
 	BEAMS: any,
 	BLUE: any,
 	BuildNames: any,
+	BuildingFrame: any,
 	COLOURED: any,
 	COLUMNS_CHUNK: any,
 	CFrameMock: any,
@@ -326,6 +327,8 @@ export type World = {
 	washedFrame: any,
 	watchSrc: any,
 	workspaceAdded: any,
+	VenueFrame: any,
+	place: any,
 }
 
 local function loadModules(K: World)
@@ -335,6 +338,8 @@ local function loadModules(K: World)
 	K.SeoulShowPlan = require("../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 	K.Scope = require("../../services/ReplicatedStorage/DalbitShared/Scope")
 	K.BuildNames = require("../../build/BuildNames")
+	K.BuildingFrame = require("../../build/BuildingFrame")
+	K.VenueFrame = require("../client/VenueFrame")
 	K.PlaceNames = require("../../build/PlaceNames")
 	K.SoundNames = require("../../sound/client/SoundNames")
 	K.SkyNames = require("../../sky/client/SkyNames")
@@ -540,10 +545,14 @@ local function loadRenderer(K: World)
 		LaserLatch = require("../client/LaserLatch"),
 		EngineLaserPass = require("../client/EngineLaserPass"),
 		RigTypes = require("../client/RigTypes"),
+		VenueFrame = K.VenueFrame,
 		["../DalbitShared/BuildNames"] = K.BuildNames,
+		["../DalbitShared/BuildingFrame"] = K.BuildingFrame,
 		["../DalbitShared/Scope"] = K.Scope,
 		["../DalbitShared/Kit"] = K.Kit,
 	}
+	-- the stadium's frame, as RigStadium hands it in: the site's (Kit.Site) at its plan's Root.z
+	K.place = K.VenueFrame.place(K.BuildingFrame, K.VenueFrame.raised(K.Kit.Site, K.SeoulShowPlan.Root.z))
 	K.modules.StadiumHeads = K.Mock.load(K.headsSrc, "StadiumHeads", K.modules)
 	K.modules.BeamCast = K.Mock.load(K.castSrc, "BeamCast", K.modules)
 	K.modules.StadiumCones = K.Mock.load(K.conesSrc, "StadiumCones", K.modules)
@@ -906,6 +915,7 @@ function StadiumRenderKit.directRig(K: World)
 		heads = K.headValues,
 		lasers = K.laserValues,
 		plan = K.SeoulShowPlan,
+		place = K.place,
 		dryZone = K.DryZone,
 		bodies = { K.CROWD_ROOT },
 		warn = K.record,
