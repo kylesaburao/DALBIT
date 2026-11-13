@@ -22,7 +22,7 @@ use seoul_facades::game::glazing::silhouette::{CHANCE, free_depth};
 use seoul_facades::game::glazing::transom::lines;
 use seoul_facades::game::glazing::walk::{CORNER, HEAD};
 use seoul_facades::game::glazing::{FLAGS, Glazed, Item, KIND, glazed};
-use seoul_facades::game::ground::StopVolume;
+use seoul_facades::game::ground::{StopRole, StopVolume};
 use seoul_facades::game::layers::DetailLayer;
 use seoul_facades::game::played::SHOW_CLEAR;
 use seoul_facades::game::rooms::{BACKING_FINISH, ROOM_SET};
@@ -464,6 +464,7 @@ fn no_part_reaches_into_a_stops_volume() {
     let (u, depth) = ([LOGGIA_U[0] - 20.0, LOGGIA_U[1] + 20.0], -SIDE / 2.0);
     let stop = StopVolume {
         floor: "SkyFloor",
+        role: StopRole::Storey,
         poly: vec![at(u[0], 1.0), at(u[1], 1.0), at(u[1], depth), at(u[0], depth)],
         z: [LOGGIA_Y[0], (LOGGIA_Y[0] + LOGGIA_Y[1]) / 2.0],
     };
