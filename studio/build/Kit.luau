@@ -1174,13 +1174,20 @@ Kit.Sound.Footsteps = {
 -- club (with the vestibule), and through an open door: Open's at the door's opening, falling evenly to nothing `reach`
 -- studs from it, and only in the room that door opens onto (the flush door HWA, UMBRA's bookcase UMBRA). With the doors
 -- shut nothing of the club is heard outside it, and on the main floor nothing at all (Kit.Sound.Rooms).
-Kit.Sound.Muffle = {
-	filter = Enum.AudioFilterType.Lowpass24dB,
-	Inside = { frequency = 20000, volume = 1 },
-	-- reach: a short spill by the door, none deep in the room: HWA's nearest seats to the flush door (its open grill
-	-- table at Plan.HWA_OPEN_TABLES' (137, 150), about 21 off) hear it faintly, the bar lounge not at all
-	Open = { frequency = 2500, volume = 0.8, reach = 24 },
-}
+-- Both volumes carry the club's one gain, `level`: the set's nine emitters play in step, so at the dance floor's
+-- loudest spot (plate (195, 170)) they sum 17.2 dB over the player, and the loudest track, at its asset volume
+-- (Kit.Sound.Assets.MusicEclipse.volume), would peak at the ear about 15 dB over full scale. The level, 16.3 dB down,
+-- brings that peak to about -1 dBFS. Inside the club the set plays at the level; through an open door, at a share of it.
+do
+	local level = 10 ^ (-16.3 / 20)
+	Kit.Sound.Muffle = {
+		filter = Enum.AudioFilterType.Lowpass24dB,
+		Inside = { frequency = 20000, volume = level },
+		-- reach: a short spill by the door, none deep in the room: HWA's nearest seats to the flush door (its open grill
+		-- table at Plan.HWA_OPEN_TABLES' (137, 150), about 21 off) hear it faintly, the bar lounge not at all
+		Open = { frequency = 2500, volume = 0.8 * level, reach = 24 },
+	}
+end
 
 -- The music each client hears (MusicRooms; DECISIONS 5d-35): one music zone at each spot. Each floor lists its music
 -- zones; a zone plays in its rooms (Systems.Sound derives them from Plan: on the main floor Dining's are the north and
