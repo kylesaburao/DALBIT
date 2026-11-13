@@ -136,6 +136,52 @@ Nothing of this area's build is live. The design is on main: the note, the page 
   - Then one Opus implementer package on `gust-room-build`, then the final TestPlace build, route gate and count,
     then the MOONLIGHT slot.
 
+## Hand-over state (2026-11-13, the first gust-room at about 424k tokens; dir1's overlapped replacement)
+
+- **Integration:** `gust-room-build` is rebased on main after turn A: b4c1ae60b, plus the Facade comments in
+  52af4b39c.
+  - The near-view **detail package** is in flight in that worktree. Its implementer is the Opus `ad1d43558f3dd2eda`.
+    It builds all 1,657 parts (the user, 21.30: "GUST's titanium" bandplates via `Kit.Room.Finish.Fixing`, Detailed)
+    with `Kit.Room.Proud` = `Kit.Detail.COPLANAR_SET`.
+  - Expected Building: live 56,019 (sums 0dd53567c) + 882 + 1,657 = 58,558.
+  - Read its hand-back, then merge `gust-room-xjunction`'s Kit commit **79dff28d4** (the steps' keep-out z1 = top
+    tread + `Plan.AVATAR_H`) into `gust-room-build`.
+- **b6's four conditions** (approved gust-room-xjunction 5438ba16b and 79dff28d4):
+  1. The overreach entries live on the Building side (`Room.clear` and `RoomSteps`'s `PAST`): an exact per-part
+     table, each entry equal to `Kit.Detail.COPLANAR_SET`, printing ACCEPTED and failing beyond it. The detail
+     package was told to add them for kjoint, capjoint and cheekjoint.
+  2. Before landing, run `towers --check` on the rebased base: 0 files differ. Land with or after gust-room-build's
+     Kit.Room, never before.
+  3. `Kit.Room.KeepOut` must read Static under b5's option A (main 2f7f0ad75). Test it on a base that includes that.
+  4. Soffit slab 826 (1,999 to 2,001) reaches 1 into the plate keep-out's bottom. My reading: this is the move's
+     declared contact, the lower deck's bottom stud buried in J's 2-thick slab (move plan F3). That is mass inside
+     mass with no face showing, so it should be recorded as a known invisible overlap. Confirm in MOONLIGHT's sibling
+     build. If a face shows, it's gust-sky's fix.
+  - The patch is `<scratchpad>/gust-room-xjunction.patch`. Its deploy lines: no generated row changes (cache keys
+    change once, rows identical).
+- **UpdraftRules patch** (`<scratchpad>/gust-room-xupdraft.patch`, gust-sky approved): gust-sky stacks **F6** (the
+  PortalSouth and PortalNorth edges retired) on it. **F6 ships in the same turn as the walls.** TestPlace proved
+  it's required: the PortalNorth net carries players off the NW and north steps, and off the decks' outer edges.
+- **TestPlace (port 34874, placeId 135283198056591, Building only):**
+  - The first proof of b4c1ae60b is built and swapped; the backup `ServerStorage.Building_PreGustRoom` is kept.
+  - Sync is clean (cmp3).
+  - Play, run by the Sonnet `playtest` a1d398c681f568a46:
+    - west steps PASS: aisle, a pad seats facing west, tread;
+    - NW and north steps FAIL, from the updraft only (F6);
+    - both corridor ends PASS through the 12-clear openings (x 197.7 north stops 1.4 short beside the post; not a
+      gate target);
+    - court not testable (no slab); no errors.
+  - The route gate didn't finish with NPC and club scripts running (179 of 334 targets in about 40 minutes).
+- **Next, on the final candidate** (detail merged + 79dff28d4), ask dir1 for TestPlace's move, then:
+  1. the folder check and the Source-size check;
+  2. the sibling build and count;
+  3. the route gate on a new playtest **with NPC Life and the club scripts disabled from the start**, every door,
+     lift and bookcase set as the baseline had them (gates.md rule; partial counts written as it goes). The bar is 0
+     FAIL beyond the 334-target baseline, with both controls behaving;
+  4. then ask dir1 for the MOONLIGHT slot. The turn may share with sky-rain's mask and turn B, if all are proven
+     together. Its expected diff lists every studio/build and studio/context commit since building.sums' last live
+     build.
+
 ## Open items
 
 - **For dir-1's builders:**
