@@ -240,6 +240,11 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
 80. **The rest as drawn:** "Accept as drawn". The brackets root on GUST's mullions below the floor, the mid ring carries
     the door track, each pad has a 13.6 brass touchdown ring, and the stools are CognacLeather. The page with items
     77 to 79 is the spec.
+81. **The park gate against the park's loungers** (the user, 2026-11-13, asked by dir-1 after skygate-sky found the
+    accepted park fit-out plan's +x deck lounger pair (x 80 and 86, z 88 to 96.2), their umbrella and the bin at
+    (72, 90) standing on the walk to the bays' gate at x 74 to 86 in the guard at z 108.2): "Move the loungers". The
+    gate stays as the bays page draws it; those loungers, the umbrella and the bin shift aside to keep a clear walk to
+    the gate. Owner: skygate-sky (the park fit-out).
 
 ## Next
 
