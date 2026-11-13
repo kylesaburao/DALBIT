@@ -3,8 +3,8 @@
 //! other entries stay static. A value such a write stores (a name or field read, through `and`, `or`, parentheses or
 //! an if-expression, beside literals, comparisons and `not`) doesn't escape: it stays reachable only through the fields marked, so the trace records the
 //! tables it may be, and a later call or write through one of those fields marks them ([`Machine::store_narrowed`]).
-//! When the trace ends ([`Machine::settle`]), a walked table that a later write in the same trace gave another key, or
-//! marked throughout, makes the narrowed write mark its whole target after all.
+//! When each pass of the trace ends ([`Machine::settle`]), a walked table that a later write in the trace gave
+//! another key, or marked throughout, makes the narrowed write mark its whole target after all.
 
 use std::collections::BTreeSet;
 
@@ -35,8 +35,8 @@ impl Machine<'_> {
         trace.narrowed.push(Narrowed { target, walked, keys });
     }
 
-    /// Ends trace `trace`: each narrowed write whose walked table's keys have changed since it was marked marks its
-    /// whole target, until no more change (marking one target may change the keys another write walked).
+    /// Ends a pass of trace `trace`: each narrowed write whose walked table's keys have changed since it was marked
+    /// marks its whole target, until no more change (marking one target may change the keys another write walked).
     pub(crate) fn settle(&mut self, trace: &mut Trace) {
         let mut pending = std::mem::take(&mut trace.narrowed);
         loop {
