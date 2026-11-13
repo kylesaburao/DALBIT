@@ -15,10 +15,20 @@
 --   NpcPlan.legReach(cfg)            -- how far from a goal no plan reaches a final leg's stand point may be (below)
 --   NpcPlan.finalLeg(goal, cfg, turn, q) -- the final leg to a goal no plan reaches (below): its stand point, the
 --                                    -- path's points there and the path, or nil
+--   NpcPlan.Way                      -- how a way reaches its goal past a plan (NpcPlan.way): Leg, Short; each value is
+--                                    -- also the count it adds to (WalkStats.stats: finalLegs, shortPaths)
+--   NpcPlan.way(goal, tolerance, cfg, turn, at, plan, q) -- a walk's way to goal (below): its points, path, how (a
+--                                    -- Plan or Way value, nil at radius) and the leg's start (a Leg's), or nil
 -- The final leg: a goal the navmesh misses (a table's approach on a turned Building, where the world-axis cells by the
 -- table hold no walkable floor while floor a stud or two off does) is reached by a path to the nearest stand point
--- that one reaches within legReach, then a straight walk in, when that leg is clear. NpcWalk.walkTo takes it after
--- every radius of plan finds no path; the pathfinding gate asks the same rule.
+-- that one reaches within legReach, then a straight walk in, when that leg is clear. NpcWalk.walkTo and the
+-- pathfinding gate take it through the way (below), after every radius of plan finds no path or a short one.
+-- The way: plan() (the caller's NpcPlan.plan to goal) is kept when its path ends within tolerance (flat) of goal (the
+-- walk's reach; the gate's END_TOLERANCE), since a walk arrives there. A path ending short of goal (PathfindingService
+-- reports Success for a path that stops a voxel off a goal its cells miss) takes the leg in from its end when that end
+-- is a stand point (on goal's floor within StandStep, within legReach, its leg in clear: Leg); else, as with no path,
+-- finalLeg's stand search, each stand's path held to end within tolerance of it (Leg); else the short path itself
+-- (Short: the walk follows it as far as it goes, the gate fails it).
 -- Mirror of studio/npc/NpcPlan.luau in the project folder. Tested offline by studio/npc/tests/npcplan.luau.
 
 local NpcPlan = {}
@@ -112,6 +122,57 @@ function NpcPlan.finalLeg<W, P>(goal: Point, cfg: { [string]: any }, turn: numbe
 		end
 	end
 	return nil, nil, nil
+end
+
+local WAY = table.freeze({ Leg = "finalLegs", Short = "shortPaths" })
+NpcPlan.Way = WAY
+
+local function gap(p: Point, q: Point): number
+	return math.sqrt((p.X - q.X) ^ 2 + (p.Z - q.Z) ^ 2)
+end
+
+-- at(w) is a waypoint's point; plan() the plan to goal (its points, path and how, NpcPlan.plan's); q the final leg's
+-- queries (pathTo the plan to a stand point)
+function NpcPlan.way<W, P>(
+	goal: Point,
+	tolerance: number,
+	cfg: { [string]: any },
+	turn: number,
+	at: (W) -> Point,
+	plan: () -> ({ W }?, P?, string?),
+	q: LegQueries<W, P>
+): ({ W }?, P?, string?, Point?)
+	local points, path, how = plan()
+	if points ~= nil then
+		local last = at(points[#points])
+		if gap(last, goal) <= tolerance then
+			return points, path, how, nil
+		end
+		local f = q.floorOf(last.X, goal.Y, last.Z)
+		local onFloor = f ~= nil and math.abs(f.Y - goal.Y) <= cfg.StandStep
+		if f ~= nil and onFloor and gap(f, goal) <= NpcPlan.legReach(cfg) and q.legClear(f, goal) then
+			return points, path, WAY.Leg, f
+		end
+	end
+	local held: LegQueries<W, P> = {
+		floorOf = q.floorOf,
+		legClear = q.legClear,
+		pathTo = function(to: Point): ({ W }?, P?)
+			local found, foundPath = q.pathTo(to)
+			if found ~= nil and gap(at(found[#found]), to) <= tolerance then
+				return found, foundPath
+			end
+			return nil, nil
+		end,
+	}
+	local stand, found, foundPath = NpcPlan.finalLeg(goal, cfg, turn, held)
+	if stand ~= nil and found ~= nil then
+		return found, foundPath, WAY.Leg, stand
+	end
+	if points ~= nil then
+		return points, path, WAY.Short, nil
+	end
+	return nil, nil, nil, nil
 end
 
 return table.freeze(NpcPlan)

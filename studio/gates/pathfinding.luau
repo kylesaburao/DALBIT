@@ -6,16 +6,17 @@
 -- Kit.umbraPlate), and Kit.Npc.AgentRadius everywhere else. A target's place is its first point's. Its width (Plan.TARGETS)
 -- is reported as information only: the layout's widths are render_plan.py's checks, while the navmesh is a world-axis
 -- voxel grid that a turned building's passages cross at an angle.
--- A target is judged as the NPCs' walks are (below, from DalbitNpcs): a plan at its radius, then the narrow retry, then
--- the final leg. A plan reaches only when its last waypoint lies within END_TOLERANCE of the goal (horizontally):
--- ComputeAsync can report Success for a path that stops at a barrier, and a walk follows that path, so a short plan
--- fails. Each class is counted and listed apart, so the narrow retries and the final legs stay visible.
+-- A target is judged as the NPCs' walks are (below, from DalbitNpcs): NpcPlan.way at END_TOLERANCE, a plan at its
+-- radius, then the narrow retry, then the leg in. A plan reaches when its last waypoint lies within END_TOLERANCE of the
+-- goal (horizontally); ComputeAsync can report Success for a path that stops short, which reaches by the leg in from
+-- its end or a stand point (leg) and else fails. Each class is counted and listed apart, so the narrow retries and the
+-- legs stay visible.
 -- Plan's points are plate points: they stand in the world through the building frame (Kit.Building, converted by
 -- BuildingFrame), so the gate follows the Building wherever it stands.
 -- Then the negative controls (CONTROLS below): doorways the gate must find shut once narrowed for the probe alone.
 -- Returns each class's count and its rows (FAIL, narrow, leg; a failed control counts and is listed as a FAIL), then
 -- the controls; the full table is left in _G.walkRows. A target's row: level|name|width|class (ok, narrow, leg or
--- FAIL)|the flat distance from the goal of the plan's end, or of the final leg's stand point, or the path status at the
+-- FAIL)|the flat distance from the goal of the plan's end, or of the leg's start, or the path status at the
 -- target's radius|the first point's x,y|the radius probed. A control's row: level|name|open <class>|narrowed
 -- <class>|ok or FAIL|the radius probed.
 local END_TOLERANCE = 1 -- studs; a reached goal ends on the target
@@ -67,9 +68,9 @@ local function radiusAt(x, y, z)
 	end
 	return Kit.Npc.AgentRadius
 end
--- the NPCs' walk rule (NpcWalk.walkTo's plan, required read-only from DalbitNpcs): a plan at the target's radius, then the
--- narrow retry (NpcPlan.plan with NpcPlan.retryRadius), each keeping any path ComputeAsync calls a Success; with neither,
--- the final leg (NpcPlan.finalLeg over NpcCast.legQueries and NpcCast.turnAt). The walks' cfg is a clone of Kit.Npc at
+-- the NPCs' walk rule (NpcWalk.walkTo's way, required read-only from DalbitNpcs): NpcPlan.way over a plan at the
+-- target's radius, then the narrow retry (NpcPlan.plan with NpcPlan.retryRadius), each keeping any path ComputeAsync
+-- calls a Success, and the leg in (NpcCast.legQueries and NpcCast.turnAt). The walks' cfg is a clone of Kit.Npc at
 -- the target's radius (as LifeSetup's narrowCfg is for UMBRA's), its floor casts past the NPC body folders
 -- (Kit.Npc.BodyFolders) as the house's are past its own
 local Npcs = game.ServerScriptService.DalbitNpcs
@@ -117,26 +118,28 @@ local function planTo(from, to, cfg)
 		return false
 	end)
 end
--- one goal's class and what its row shows: the plan's end distance (PASS or NARROW within END_TOLERANCE, else FAIL: the
--- walk follows the short path), else the final leg's stand distance (LEG, when its path ends on the stand point), else
--- FAIL with the path status at the target's radius
+-- a path waypoint's point (NpcPlan.way's at)
+local function waypointAt(w)
+	return w.Position
+end
+-- one goal's class (NpcPlan.way at END_TOLERANCE) and what its row shows: the plan's end distance (PASS or NARROW), the
+-- leg's start distance (LEG), a short plan's end distance (FAIL), else FAIL with the path status at the target's radius
 local function judge(from, goal, cfg)
-	local w, _, how = planTo(from, goal, cfg)
-	if w ~= nil then
-		local d = flat(w[#w].Position, goal)
-		local class = if d > END_TOLERANCE then FAIL elseif how == nil then PASS else NARROW
-		return class, string.format("%.2f", d)
-	end
 	local q = NpcCast.legQueries(cfg, function(to)
 		local lw, lp = planTo(from, to, cfg)
 		return lw, lp
 	end)
-	local stand, lw = NpcPlan.finalLeg(goal, cfg, NpcCast.turnAt(goal, cfg), q)
-	if stand ~= nil and lw ~= nil and flat(lw[#lw].Position, stand) <= END_TOLERANCE then
-		return LEG, string.format("%.2f", flat(stand, goal))
+	local w, _, how, start = NpcPlan.way(goal, END_TOLERANCE, cfg, NpcCast.turnAt(goal, cfg), waypointAt, function()
+		return planTo(from, goal, cfg)
+	end, q)
+	if w == nil then
+		local _, path = pathTo(from, goal, cfg.AgentRadius)
+		return FAIL, path.Status.Name
+	elseif how == NpcPlan.Way.Leg then
+		return LEG, string.format("%.2f", flat(start, goal))
 	end
-	local _, path = pathTo(from, goal, cfg.AgentRadius)
-	return FAIL, path.Status.Name
+	local class = if how == NpcPlan.Way.Short then FAIL elseif how == nil then PASS else NARROW
+	return class, string.format("%.2f", flat(w[#w].Position, goal))
 end
 local levels = { main = Plan.Z_MAIN, lower = Plan.Z_LOWER }
 local arrivals = { main = Plan.ARRIVAL_MAIN, lower = Plan.ARRIVAL_LOWER }
