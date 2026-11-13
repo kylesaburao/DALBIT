@@ -34,7 +34,8 @@
 -- Kit.Emotes.SheetDisplayOrder, one step under the house HUDs, and the EMOTE disc in the HUDs' (Kit.Emotes.DisplayOrder):
 -- every other HUD stands over the sheet and takes its own press (another disc's panel opening closes the wheel), and a
 -- press on empty screen reaches the sheet and closes it. While the wheel shows it publishes the wheel's disc's box
--- (EdgeBox; not the full-screen sheet's), so the tools' hotbar keeps clear of it.
+-- (EdgeBox; not the full-screen sheet's), so the tools' hotbar keeps clear of it, and holds the free mouse
+-- (HudModal.shared, under its EdgeSelf), so first person can point at a slot.
 -- Disc. An EdgeDisc (Kit.Emotes.ButtonIcon, its hover label ButtonLabel) at the right edge, at its place in
 -- Kit.Display.EdgeButtons among the discs the player has (EdgeSlot: above SETTINGS, STAFF when present, and DANCE),
 -- sized in screen px with the viewport as the dance HUD's; lit while the wheel is open.
@@ -96,6 +97,7 @@ local EmotePages = require("./EmotePages")
 local ProfileState = require("./ProfileState")
 local DancePlay = require("./DancePlay")
 local SeatPosePlayer = require("./SeatPosePlayer")
+local HudModal = require("./HudModal")
 
 local E = Kit.Emotes
 local LOOK, STATE, ROLE, RING = HudLook.Name, HudNames.State, HudText.Role, HudText.RingRole
@@ -777,6 +779,7 @@ end
 
 local function setOpen(open: boolean)
 	sheet.Visible = open
+	HudModal.shared().hold(SELF, open)
 	disc.Visible = open
 	EdgeDisc.lit(edgeDisc, open)
 	if open then
@@ -909,6 +912,7 @@ keep(script.Destroying:Connect(function()
 	end
 	table.clear(scriptConnections)
 	ContextActionService:UnbindAction(N.Action.Page)
+	HudModal.shared().hold(SELF, false)
 	unbind()
 	poses.destroy()
 end))

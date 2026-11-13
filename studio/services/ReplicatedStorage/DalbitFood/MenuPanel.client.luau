@@ -22,7 +22,8 @@
 -- keepEnd), when another edge panel opens (it is one of the edge panels of which one is open at a time: EdgeSlot.panel, by
 -- Kit.Display.EdgeOpenAttribute, under its own name, Kit.Food.Menu's EdgeSelf), and when the server sends the key it is
 -- open at again (the prompt pressed twice: no edge panel has a close button). It has no disc. While it shows it publishes
--- its plate's box (ReplicatedStorage.DalbitPlayer.EdgeBox), so the tools' hotbar keeps clear of it.
+-- its plate's box (ReplicatedStorage.DalbitPlayer.EdgeBox), so the tools' hotbar keeps clear of it, and holds the free
+-- mouse (ReplicatedStorage.DalbitPlayer.HudModal.shared, under its EdgeSelf), so first person can click it.
 -- What it shows:
 --   the title row (MenuSend.title): MENU, and SEND as a row action at its right while gift orders are on (the server's
 --   Gifts); right-aligned on the same row, left of SEND when it shows, in the Secondary role, where the player sits (brief
@@ -69,6 +70,7 @@ local NAMES = table.freeze({
 	Humanoid = "Humanoid",
 	EdgeSlot = "EdgeSlot",
 	EdgeBox = "EdgeBox",
+	HudModal = "HudModal",
 	HudText = "HudText",
 	SettingsRules = "SettingsRules",
 	MenuData = "MenuData",
@@ -121,6 +123,7 @@ local TablesideNames =
 	require(ReplicatedStorage:WaitForChild(NAMES.Tableside):WaitForChild(NAMES.TablesideNames)) :: TablesideNamesT
 type EdgeSlotT = typeof(require(game.ReplicatedStorage.DalbitPlayer.EdgeSlot))
 type EdgeBoxT = typeof(require(game.ReplicatedStorage.DalbitPlayer.EdgeBox))
+type HudModalT = typeof(require(game.ReplicatedStorage.DalbitPlayer.HudModal))
 type HudTextT = typeof(require(game.ReplicatedStorage.DalbitPlayer.HudText))
 type SettingsRulesT = typeof(require(game.ReplicatedStorage.DalbitPlayer.SettingsRules))
 type KitT = typeof(require(game.ReplicatedStorage.DalbitShared.Kit))
@@ -129,6 +132,7 @@ type MenuPartsT = typeof(require(game.ReplicatedStorage.DalbitFood.MenuParts))
 type JoinModuleT = { openJoin: () -> () }
 local EdgeSlot = require(playerFolder:WaitForChild(NAMES.EdgeSlot)) :: EdgeSlotT
 local EdgeBox = require(playerFolder:WaitForChild(NAMES.EdgeBox)) :: EdgeBoxT
+local HudModal = require(playerFolder:WaitForChild(NAMES.HudModal)) :: HudModalT
 local HudText = require(playerFolder:WaitForChild(NAMES.HudText)) :: HudTextT
 local SettingsRules = require(playerFolder:WaitForChild(NAMES.SettingsRules)) :: SettingsRulesT
 local Kit = require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: KitT
@@ -431,6 +435,7 @@ end
 -- ---------------------------------------------------------------- open and close
 local function showPanel(on: boolean)
 	panel.Visible = on
+	HudModal.shared().hold(SELF, on)
 	if on then
 		render()
 		showOrders()

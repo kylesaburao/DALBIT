@@ -5,12 +5,14 @@
 -- each pending party in arrival order: its name and its size (TABLE FOR 4), over its free tables as chips TableColumns
 -- across (TABLE and its number where the server gives one, else the table's key; NO TABLE FREE when none is). A tap on
 -- a table sends (WorkNames.Request.Assign, party, key): the party walks there itself. NO PARTIES WAITING when none is.
--- CLOSE shuts it at once and sends (Close, Panel.Host); it stays shut until the State's host.open has gone false.
+-- CLOSE shuts it at once and sends (Close, Panel.Host); it stays shut until the State's host.open has gone false. While
+-- it shows it holds the free mouse (HudModal.shared, under WorkClientNames.Gui.Host), so first person can click it.
 -- Sizes are px at ReferenceHeight under a UIScale of the HUD scale. Nothing waits on the shift server.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.HostHud. Mirror of
 -- studio/player/client/HostHud.client.luau in the project folder.
 local WorkNames = require("../DalbitWork/WorkNames")
 local Scope = require("../DalbitShared/Scope")
+local HudModal = require("./HudModal")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local WorkClientNames = require("./WorkClientNames")
@@ -24,6 +26,10 @@ local scope = Scope.new()
 local ui = WorkUi.new(T, scope)
 local look = ui.look
 local gui = ui.gui(WorkClientNames.Gui.Host)
+local modal = HudModal.shared()
+scope:add(function()
+	modal.hold(WorkClientNames.Gui.Host, false)
+end)
 local ROLE, STATE = HudText.Role, HudNames.State
 local chipH: number = T.ChipHeight
 local cols: number = T.TableColumns
@@ -91,6 +97,7 @@ render = function()
 	end
 	local cell = cellW
 	panel.frame.Visible = host ~= nil and host.open and not dismissed and cell ~= nil
+	modal.hold(WorkClientNames.Gui.Host, panel.frame.Visible)
 	if not panel.frame.Visible or host == nil or view == nil or view.shift == nil or cell == nil then
 		return
 	end
@@ -119,6 +126,7 @@ task.spawn(function()
 	scope:add(close.Activated:Connect(function()
 		dismissed = true
 		panel.frame.Visible = false
+		modal.hold(WorkClientNames.Gui.Host, false)
 		state.send(WorkNames.Request.Close, WorkNames.Panel.Host)
 	end))
 	render()

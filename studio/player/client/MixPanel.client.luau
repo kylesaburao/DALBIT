@@ -18,7 +18,8 @@
 -- right-edge discs by EdgeSlot, in a GUI of its own under the topbar's inset as theirs are, present while the LocalPlayer
 -- attribute Kit.Display.EdgeDecksAttribute is true, which this script sets locally while the player owns a deck and the
 -- layout draws no DECKS disc of its own. While the panel shows it publishes the Panel frame's box (EdgeBox, under
--- Kit.Display.EdgeDecks), and the tools' hotbar hides under it. The panel's pieces are built once, hidden
+-- Kit.Display.EdgeDecks), and the tools' hotbar hides under it; it holds the free mouse meanwhile (HudModal.shared,
+-- under the same name), so first person can play it. The panel's pieces are built once, hidden
 -- (MixPanelView.build), on the first closed relayout with a real screen, so the first open shows a Panel frame that has
 -- its size already. The header's title row is laid out for the title it shows (MixPanelView.rowWidth). The layout
 -- keeps the rail clear and the device's safe insets (MixPanelFit, from discGui's area inside the panel's GUI and EdgeSlot.extent); while the panel is open on a
@@ -52,6 +53,7 @@ local EdgeDisc = require("./EdgeDisc")
 local EdgeSlot = require("./EdgeSlot")
 local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
+local HudModal = require("./HudModal")
 local HudText = require("./HudText")
 local HudViewport = require("./HudViewport")
 local Kit = require("../DalbitShared/Kit")
@@ -677,6 +679,7 @@ end
 relayout = function()
 	local size = HudViewport.area(gui)
 	open = hasPanel() and edge.isOpen() and size.X > 0 and size.Y > 0
+	HudModal.shared().hold(D.EdgeDecks, open)
 	if not open then
 		listDeck, pickerOpen, moreOpen = nil, false, false
 		confirm.close()
@@ -870,5 +873,6 @@ scope:add(function()
 	if current ~= nil then
 		current.destroy()
 	end
+	HudModal.shared().hold(D.EdgeDecks, false)
 end)
 relayout()

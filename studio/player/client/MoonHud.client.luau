@@ -38,7 +38,7 @@
 -- tagged Kit.MoonPanel.ShopPromptTag) opens SHOP the same way, at the item its ShopPromptItemAttribute names. ALBUM,
 -- while shown, redraws when the character's held-item attributes change (HOLD); no other tab does (the pane's GIFT TO
 -- follows the players itself). While the panel shows it publishes its box (EdgeBox), so the tools' hotbar keeps clear
--- of it.
+-- of it, and holds the free mouse (HudModal.shared, under Kit.MoonPanel.EdgeSelf), so first person can click it.
 -- The profile. ReplicatedStorage.<Folder> (Kit.Profile.Client) is the profile server's: its Config (the catalogue and
 -- the star roster, each JSON, by Kit.MoonPanel's CatalogueAttribute and StarsAttribute), State (the player's view as
 -- JSON), Toast (finished words) and Request. State's one listener is ReplicatedStorage.DalbitPlayer.ProfileState, which
@@ -83,6 +83,12 @@ for _, name in MoonNames.Module do
 end
 local EDGE_BOX = "EdgeBox" -- the module beside this script that publishes the panel's box
 folder:WaitForChild(EDGE_BOX)
+-- the free mouse's modules beside this script (HudModal), waited for as EdgeBox is
+local FREE_MOUSE = table.freeze({ "HudModal", "HudModalRules" })
+for _, name in FREE_MOUSE do
+	folder:WaitForChild(name)
+end
+local HudModal = require("./HudModal")
 local EdgeBox = require("./EdgeBox")
 local EdgeSlot = require("./EdgeSlot")
 local FlashNotice = require("./FlashNotice")
@@ -379,6 +385,7 @@ end)
 local function showPanel(on: boolean)
 	MoonHudState.setOpen(state, on)
 	panel.frame.Visible = on
+	HudModal.shared().hold(V.EdgeSelf, on)
 	render()
 	placeAll()
 	glass.setOpen(on)
@@ -547,6 +554,7 @@ panel.gui.Destroying:Once(function()
 	glass.destroy()
 	input.destroy()
 	TopStack.hide(false)
+	HudModal.shared().hold(V.EdgeSelf, false)
 	EdgeSlot.cover(player, D.EdgeCoverAttribute, V.EdgeSelf, false) -- the rail back, should the HUD go while open
 	panel.probe:Destroy()
 end)
