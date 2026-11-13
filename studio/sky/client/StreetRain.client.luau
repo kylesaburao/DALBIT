@@ -4,7 +4,7 @@
 -- outside faces open sky. Every UpdateInterval seconds, while it rains (RainLevel, the one level) and the mask is read:
 --   when the camera has moved (RainPlan.moved), it plans the rain round the camera (RainPlan.plan over the mask's
 --   live.maxIn, with WeatherConfig.Street and the fall: straight down leaning Kit.Atmosphere.Rain.Streak.lean toward
---   Kit.Atmosphere.Wind, RainPool.fall), takes the wet glass faces within Rain.range of it (live.glassNear, at most
+--   Kit.windToward, RainPool.fall), takes the wet glass faces within Rain.range of it (live.glassNear, at most
 --   Street.glassCap) and puts the streaks, splashes and drops on its pool of carriers (RainPool.reconcile): it reuses
 --   each carrier part, setting its CFrame, Size and Lifetime, makes one only past the most it has needed, and hides the
 --   rest (Rate 0). Streaks take Rain.Streak's look falling at Street.speed, splashes Rain.Drop's texture rising
@@ -49,10 +49,9 @@ table.insert(
 	end)
 )
 
--- the fall: Kit.Atmosphere.Wind's compass bearing (clockwise from plan north) turned to the world through Kit.world
+-- the fall: straight down leaning toward the wind's world direction (Kit.windToward)
 local function fallOf(): RainPool.Vec3
-	local toward = math.rad(Kit.Atmosphere.Wind.toward)
-	local wind: Vector3 = (Kit.world(math.sin(toward), math.cos(toward), 0) - Kit.world(0, 0, 0)).Unit
+	local wind: Vector3 = Kit.windToward()
 	return RainPool.fall({ X = wind.X, Y = wind.Y, Z = wind.Z }, Kit.Atmosphere.Rain.Streak.lean)
 end
 local FALL = fallOf()
