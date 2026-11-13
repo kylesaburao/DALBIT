@@ -172,17 +172,19 @@ do
 		"walk-in frame", 2)
 end
 
--- 5. the lean ledges, cut at the corridor ends' opening as Zones.Portal.Garden cuts them (answer 21.19:
--- Kit.Room.LeanRailEnd; a rail wholly east of it is not built) ---------------------------------------
-local railEnd, westPost = Kit.Room.LeanRailEnd, Kit.Room.Post.West
+-- 5. the lean ledges, as Zones.Portal.Garden builds them: with Kit.Room.Built cut at the corridor ends' opening (answer
+-- 21.19: Kit.Room.LeanRailEnd; a rail wholly east of it is not built), else from glass line to glass line ---------
+local built, railEnd, westPost = Kit.Room.Built, Kit.Room.LeanRailEnd, Kit.Room.Post.West
 for i, r in Plan.LEAN_RAILS do
-	if r[1] < railEnd then
-		local spec = R.leanLedge({ r[1], r[2], math.min(r[3], railEnd), r[4] }, zM)
+	if not built or r[1] < railEnd then
+		local spec = R.leanLedge(if built then { r[1], r[2], math.min(r[3], railEnd), r[4] } else r, zM)
 		local list = runRecords(spec, "Oak", nil, "LeanLedge")
 		local g = D.GLASS_T / 2
+		local x1 = if built then westPost[1] else Plan.PORTAL_X1 - g
+		local to = if built then "the west gate post's face" else "the glass line"
 		check(
-			math.abs(spec.points[1][1] - (Plan.INT_X + g)) < 1e-9 and math.abs(spec.points[2][1] - westPost[1]) < 1e-9,
-			"lean ledge " .. i .. ": runs from the glass line to the west gate post's face"
+			math.abs(spec.points[1][1] - (Plan.INT_X + g)) < 1e-9 and math.abs(spec.points[2][1] - x1) < 1e-9,
+			"lean ledge " .. i .. ": runs from the glass line to " .. to
 		)
 		clean(list, "lean ledge " .. i)
 	end
