@@ -64,7 +64,7 @@ fn run_disk(project: &str, out: &Path, checkout: Option<PathBuf>) -> i32 {
             "msizes disk: {} scripts that {project} maps in {}\n\
              disk tsv: {out_text}\n\
              roots: {roots}\n\
-             place tsv: {place} (the studio-reader saves the snippet's rows here)\n\
+             place tsv: {place} (a Sonnet general-purpose helper runs the snippet and saves its rows here)\n\
              compare: {PROGRAM} {COMPARE} {out_text} {place}\n",
             found.table.rows.len(),
             checkout.display(),
