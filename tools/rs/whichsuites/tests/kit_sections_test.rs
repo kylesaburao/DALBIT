@@ -476,6 +476,26 @@ fn a_value_change_in_the_same_lines_keeps_the_value_rules_picks() {
 }
 
 #[test]
+fn a_write_whose_line_never_names_its_key_edited_in_place_is_no_deletion() {
+    let p = Patterns::new().unwrap();
+    let writes = "function Kit.grow(n)\n\tKit.Shape.Tall = n\nend\nKit.grow(4)\nKit.Names = { \"Alpha\", \"Beta\" }\n\
+                  for _, v in Kit.Names do\n\tKit.Display[v] = 1\nend\n";
+    let kit = KIT.replacen("return Kit", &format!("{writes}return Kit"), 1);
+    for (old_line, new_line) in [
+        ("Kit.grow(4)", "Kit.grow(5)"),
+        ("\tKit.Display[v] = 1", "\tKit.Display[v] = 2"),
+    ] {
+        let at = line_of(&kit, old_line);
+        let new_text = kit.replacen(old_line, new_line, 1);
+        let change = kitmap::file_change(&p, &kit, &new_text, &[(at, 1)], &[(at, 1)]);
+        assert!(
+            change.deleted_paths.is_empty() && !change.deletes(),
+            "{old_line}: an edit in place reads as a deletion, so a value change leaves the value rule: {change:?}"
+        );
+    }
+}
+
+#[test]
 fn the_kit_line_names_the_deletion_rule() {
     let p = Patterns::new().unwrap();
     let (new_text, change) = delete(&p, KIT, &["ClockTime = 12"]);

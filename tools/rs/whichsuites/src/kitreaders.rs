@@ -7,6 +7,7 @@ use std::rc::Rc;
 use crate::consts::{EVERY_KIT_FIELD, LUAU_EXT, PY_EXT, SH_EXT, SHORTEST_KEY, is_not_walked};
 use crate::kitmap::KitChange;
 use crate::kitmap::sections::reads_kit_whole;
+use crate::kitrule::Deletion;
 use crate::patterns::Patterns;
 use crate::py::re::sub;
 use crate::py::text::char_len;
@@ -224,19 +225,29 @@ pub fn kit_hit(
 }
 
 /// Why this Kit-taking suite is listed for a deleting change ([`crate::kitrule::KitRule::Deletes`]), or None: it reads
-/// every field, names one of `blocks` (the touched sections' blocks) or one of `names` (the deleted paths' own names)
-/// in any file, or reads Kit by no name (a whole tree, Kit indexed or iterated, no block named).
+/// every field, names one of the touched sections' blocks or a deleted path's own name in any file, reads Kit by no
+/// name (a whole tree, Kit indexed or iterated, no block named), or reads Kit's text and names a key `change` reaches,
+/// as [`kit_hit`] lists it.
 pub fn deletion_hit(
     suite: &Suite,
     readers: &mut KitReaders<'_, '_>,
-    blocks: &BTreeSet<String>,
-    names: &BTreeSet<String>,
+    deletion: &Deletion,
+    change: &KitChange,
     all_blocks: &BTreeSet<String>,
 ) -> Option<KitHit> {
     if is_every_kit_field(suite) {
         return Some(KitHit::named(READS_EVERY_FIELD.to_owned()));
     }
-    named_hit(suite, readers, (blocks, names), KeyNamer::Any, all_blocks)
+    let own = (&deletion.blocks, &deletion.names);
+    named_hit(suite, readers, own, KeyNamer::Any, all_blocks).or_else(|| {
+        named_hit(
+            suite,
+            readers,
+            (&BTreeSet::new(), &change.keys),
+            KeyNamer::Text,
+            all_blocks,
+        )
+    })
 }
 
 /// `kit_hit` past its whole-change reasons: a generic read, a named block, a key named in a `namer` file, or no

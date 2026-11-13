@@ -148,7 +148,9 @@ pub fn analyze(
             }
             wide_reason = hit.map(|h| h.reason);
             main_reason = match deletion {
-                Some(d) => deletion_hit(suite, &mut readers, &d.blocks, &d.names, &all_blocks).map(|h| h.reason),
+                Some(d) => deletion_hit(suite, &mut readers, d, change, &all_blocks)
+                    .map(|h| h.reason)
+                    .or_else(|| narrow.then(|| field_hit(suite, &mut readers, change)).flatten()),
                 None if narrow => field_hit(suite, &mut readers, change),
                 None => wide_reason.clone(),
             };
