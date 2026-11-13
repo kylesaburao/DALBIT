@@ -235,10 +235,10 @@ dir1, which works under the main director dir-1 (the user: "The other director i
   bridges 12 clear on `Kit.Room.GateClear`. The finishes: "Two concretes, existing brass": the two new finishes from 21.27
   are TowerBoardConcreteLight and TowerBoardConcreteDark (toned from `Kit.Palette.Concrete`), and the rings take the
   existing TowerAccentMetalSkyGate brass. The three accepted Soffit lights inside the east columns: "Remove the three".
-  The director's call (v3.1, on judge round 5): its join defects are fixed as 21.28 corrections, with layout, counts and
-  proportions unchanged. The two east-court benches facing a column turn away from it, the 8 corner-stone discs sit on
-  the paving, and the balcony head rails ramp down over their last 2.3 to meet the bridge rails, clearing the 0.1
-  overlaps.
+  The director's call (v3.1, on judge round 5; the page's version 4, on main at 117cd1a73, 4,069 parts): its join
+  defects are fixed as 21.28 corrections, with layout and proportions unchanged. The two east-court benches facing a
+  column turn away from it, the 8 corner-stone discs sit on the paving, a 0.4 steel post takes both rails where each
+  bridge meets its balcony head (4 parts), and the front guard runs through at the balcony corners.
 22. **Swap first** (the user, 2026-11-12, later): "Please just focus on the moonlight swap, and make the facade and park
     corrections later". Then, clarifying: "b7 gust facade is accepted. pause the interior hall for now". So turn 3 keeps b7's accepted J
     facade (answers 18 and 20) with gust-sky's building on the move's frame, the G arrival, b6's step 4 and the Sky Garden
