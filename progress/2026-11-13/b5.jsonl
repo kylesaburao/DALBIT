@@ -2,3 +2,5 @@
 {"id":"b5:182","writer":"b5","seq":182,"t":"2026-11-13T01:58:11.096Z","task":"b5:brief66-step3","kind":"block","reason":"waits on gust-sky's final shas and Kit.Arrival name and GroundHall call, b6-66-step4's sha, g4's playback head"}
 {"id":"b5:183","writer":"b5","seq":183,"t":"2026-11-13T01:58:50.491Z","task":"b5:brief66-step3","kind":"block","reason":"waits on gust-sky's final shas, Kit.Arrival name and GroundHall call, and b6-66-step4's sha; g4's head only if ready by then"}
 {"id":"b5:184","writer":"b5","seq":184,"t":"2026-11-13T02:46:42.832Z","task":"b5:brief66-step3","kind":"step","stage":"assembling: main+gust-sky-1b-close merged, waits b6 sha","n":1,"total":4}
+{"id":"b5:185","writer":"b5","seq":185,"t":"2026-11-13T02:52:00.533Z","task":"b5:brief66-step3","kind":"step","stage":"assembled cb38cbf17; suites done; waits director clearance for move","n":2,"total":4}
+{"id":"b5:186","writer":"b5","seq":186,"t":"2026-11-13T02:52:00.547Z","task":"b5:brief66-step3","kind":"block","reason":"director's clearance for TestPlace2's checkout move to cb38cbf17"}
