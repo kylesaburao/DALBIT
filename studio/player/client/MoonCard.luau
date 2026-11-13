@@ -7,7 +7,8 @@
 --   MoonCard.new(parent?, opts) -> Card   a card CardHeight tall (opts.height; a phone's Card PhoneCardHeight) and its
 --     parent's width (root.Size is the caller's to change, a grid's cell): the picture slot (`card.picture`, a Frame
 --     CardPicture tall (opts.picture; a phone's Card PhoneCardPicture) that the preview or icon fills,
---     CardGap in from the top and sides, the track's faint face), the NEW pill (HudChips.pill Small, Kit.MoonPanel.New)
+--     CardGap in from the top and sides of the ring's inner edge (RingWidth + CardGap from the box's: the boards'
+--     border 2 and padding 8), the track's faint face), the NEW pill (HudChips.pill Small, Kit.MoonPanel.New)
 --     at the picture's top left when opts.isNew, the name (ITEM tier, one line) under it, then the price (VALUE at Rest)
 --     at the left and the mark (TAG) at the right. The house Card's glass face (Led at TrackFillTransparency, HudCard's
 --     resting face: the boards' .06 fill on Shop, PhoneShop and Tablet), a RingWidth ring inside its box (the boards'

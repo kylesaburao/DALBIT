@@ -124,11 +124,16 @@ test("a phone's Card: PhoneShop's 128 tall, its 64 picture over the name and pri
 	eq(V.PhoneCardPicture, 64, "PhoneShop's picture height")
 	local rows = MoonParts.cardRows(D, V, V.PhoneCardPicture)
 	eq(rows.picture, V.PhoneCardPicture, "the picture's height")
+	eq(
+		rows.inset,
+		D.RingWidth + V.CardGap,
+		"the picture sits CardGap inside the ring: the boards' border 2 and padding 8"
+	)
 	truthy(rows.nameTop >= rows.inset + rows.picture, "the name overlaps the picture")
 	truthy(rows.priceTop >= rows.nameTop + rows.nameHeight, "the price overlaps the name")
 	truthy(
-		rows.bottom + rows.inset <= V.PhoneCardHeight,
-		"the rows end at " .. rows.bottom .. ", past PhoneCardHeight less the inset"
+		rows.bottom + D.RingWidth <= V.PhoneCardHeight,
+		"the rows end at " .. rows.bottom .. ", past PhoneCardHeight less the ring"
 	)
 end)
 
