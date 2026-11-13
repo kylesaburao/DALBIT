@@ -47,14 +47,25 @@ Siblings of the main checkout:
 
 **Live in MOONLIGHT:** nothing of gust-hall's. The J facade (b7's, accepted) is live from turn 3.
 
-**In flight:** the hall and park design: a Fable design subagent on `gust-hall-66-design`; then Sonnet judge rounds (at
-most 5, brief 64 item 33); then one artifact for the user through the director.
+**Waiting on the user:** the hall and park design, `docs/detail-notes/66/hall-park.md` and `.html` on
+`gust-hall-66-design` at 5b414f6ce (pushed; not on main until accepted), artifact
+https://claude.ai/artifact/CANDUs7E5Z9PX8DyqSHAxo. Two Sonnet judge rounds (round 2: 0 blockers; its issue and nits fixed
+at 5b414f6ce). 3,830 parts detailed, 2,783 lean (place 414,397 to 418,227). 48 round TowerConcrete columns (diameter 4)
+on J's mullion lattice, 6 new oak cross beams, every accepted ceiling piece kept; the park in the fields round a 12-wide
+promenade; bridges at plate x 187.5 to 199.5 hung on rods to a balcony at each end; the glass lift with the stair round it
+at the north end; nothing open to the sky (sky-rain told). 16 questions, each with a recommendation; 2, 4, 5 and 6 touch
+the accepted facade or answer 23 and need the user's word. The seam with gust-room is agreed at gust-room-design
+81fb3dafd. The generator is a scratch script in the session scratchpad (`gust-hall-design/`), not committed.
 
 ## Next
 
-1. The design, judge rounds and the artifact; the open questions go to dir1 with recommended answers.
-2. On the user's acceptance: agree the package with b6 through dir1, then the build in `game/junction/`.
+1. The user's answers to the 16 questions; then the design lands on main (it holds an .html, so not land.sh's docs-only path: ask dir1).
+2. On acceptance: agree the package with b6 through dir1: new `src/game/hall/` and `data/hall_pieces.json`; touched
+   `src/game/mod.rs`, `src/game/layers.rs` (12 `Hall*` layers), `data/junction_pieces.json` with
+   `src/game/junction/table.rs` or `bays.rs` (6 rows out, 4 `fsub` in, after question 5), `src/keep/` (gust-room's steps),
+   `seoul-core/src/consts/kit_refs.rs` (`LiftCar`). The park lift's runtime and the portal updraft edges are gust-sky's.
 
 ## Open items
 
-- None yet.
+- The building's bronze fins are still built (gust-room's read), though answer 3 and 21.4 say they go; gust-room's 21.4
+  pass removes them.
