@@ -638,6 +638,37 @@ test("a request too long after the fall, or never set down, is refused; one the 
 	truthy(c.requested == nil, "and spent")
 end)
 
+-- Catches a row seen only before the request lands (TestPlace's walk-off from the W steps: the set-down replicated
+-- before the GustRequest, and the body walked on off the row before the next scan), which was refused NotSetDown.
+test("a set-down row seen just before the request lands plays; one before the fall, or too early, does not", function()
+	local s: Rules.Announcements = { busyUntil = 0 }
+	Rules.settle(s, true, false, 10, K)
+	truthy(Rules.settle(s, false, true, 10 + K.Scan, K) == nil, "the row seen with no request yet")
+	s.requested = 10 + K.Scan * 1.5
+	truthy(Rules.settle(s, false, false, 10 + K.Scan * 2, K) == VERDICT.Play, "walked on off the row: still Play")
+	-- a row seen before the body went out is not this set-down's
+	local b: Rules.Announcements = { busyUntil = 0 }
+	Rules.settle(b, false, true, 20, K)
+	Rules.settle(b, true, false, 20 + K.Scan, K)
+	b.requested = 20 + K.Scan * 1.5
+	truthy(Rules.settle(b, false, false, 20 + K.Scan * 2, K) == nil, "a row before the fall: waits")
+	truthy(
+		Rules.settle(b, false, false, 20 + K.Scan * 2 + K.NetLatency * 2, K) == VERDICT.NotSetDown,
+		"a row before the fall: NotSetDown"
+	)
+	-- a row seen more than NetLatency before the request is not its set-down's (the fall still inside SetDownWindow)
+	local e: Rules.Announcements = { busyUntil = 0 }
+	Rules.settle(e, true, false, 30, K)
+	Rules.settle(e, false, true, 30 + K.Scan / 4, K)
+	local asked = 30 + K.NetLatency + K.Scan / 2
+	e.requested = asked
+	truthy(Rules.settle(e, false, false, asked, K) == nil, "a row long before the request: waits")
+	truthy(
+		Rules.settle(e, false, false, asked + K.NetLatency * 2, K) == VERDICT.NotSetDown,
+		"a row long before the request: NotSetDown"
+	)
+end)
+
 test(
 	"the request's limiter: one per GustRequestGap per player, the gap a Direct gust's length; forget clears",
 	function()

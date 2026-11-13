@@ -106,9 +106,10 @@ export type Move = { p0: number, m0: number, p1: number, from: number, to: numbe
 export type Phase = { T: number, t0: number, a: Move, o: Move, h: Move }
 export type Path = { phases: { Phase }, duration: number, kind: string, ra: number, ro: number, rh: number }
 export type Gust = { rise: number, total: number, fade: number }
--- a player's announcement record on the server: its last gust's end, the last scan time it was seen out past a live
--- guard while no gust ran (UpdraftRules.pastGuard), and the time of its client's pending Direct request
-export type Announcements = { busyUntil: number, outAt: number?, requested: number? }
+-- a player's announcement record on the server: its last gust's end, the last scan times it was seen out past a live
+-- guard (UpdraftRules.pastGuard) and on a set-down row (UpdraftRules.atRow) while no gust ran, and the time of its
+-- client's pending Direct request
+export type Announcements = { busyUntil: number, outAt: number?, rowAt: number?, requested: number? }
 
 -- the published fields of an edge, by type, and of each of its pieces (UpdraftRules.fromConfig)
 UpdraftRules.STRINGS = { "name", "owner", "axis" }
@@ -714,15 +715,15 @@ function UpdraftRules.gust(kind: string, K: Tuning): Gust
 end
 
 -- Whether a gust of `kind` is announced now for a player whose announcement record is s: one per carry, so not while
--- the last one's carry still runs; when it is, s holds this one's end and its set-down record (outAt, requested) is
--- spent, so no request replays it. The server's one gate for every announcement, across its sources: a carry its scan
+-- the last one's carry still runs; when it is, s holds this one's end and its set-down record (outAt, rowAt,
+-- requested) is spent, so no request replays it. The server's one gate for every announcement, across its sources: a carry its scan
 -- sees start, a set-down it makes, and a client's Direct set-down the scan has corroborated (UpdraftRules.settle).
 function UpdraftRules.announce(s: Announcements, kind: string, now: number, K: Tuning): boolean
 	if now < s.busyUntil then
 		return false
 	end
 	s.busyUntil = now + UpdraftRules.gust(kind, K).total
-	s.outAt, s.requested = nil, nil
+	s.outAt, s.rowAt, s.requested = nil, nil, nil
 	return true
 end
 
@@ -780,12 +781,14 @@ end
 
 -- One server scan's look at a player's set-down record s (UpdraftRules.announce's), its root out past a guard
 -- (UpdraftRules.pastGuard) or on a set-down row (UpdraftRules.atRow) at time now. A root out while no gust runs marks
--- s.outAt. A pending client request (s.requested) is then settled, once:
+-- s.outAt, and one on a row s.rowAt. A pending client request (s.requested) is then settled, once:
 --   Covered:    a gust already runs (the scan announced the same fall itself); the request is dropped;
---   Play:       a scan saw the body out within SetDownWindow before the request (or since) and it stands on a set-down
---               row: the caller announces its Direct gust (which spends the record);
+--   Play:       a scan saw the body out within SetDownWindow before the request (or since) and on a set-down row since
+--               then, no earlier than NetLatency before the request (the set-down can replicate before the request
+--               lands, and a body still walking leaves the row within a scan or two): the caller announces its Direct
+--               gust (which spends the record);
 --   Unseen:     NetLatency after the request no scan has seen the body out; refused;
---   NotSetDown: NetLatency after the request it was seen out but never on a row; refused.
+--   NotSetDown: NetLatency after the request it was seen out but never on a row after that; refused.
 -- Returns nil while the request still waits (a request can arrive before the scans see its body's last moves), or
 -- when there is none.
 function UpdraftRules.settle(s: Announcements, out: boolean, row: boolean, now: number, K: Tuning): string?
@@ -793,16 +796,20 @@ function UpdraftRules.settle(s: Announcements, out: boolean, row: boolean, now: 
 	if out and now >= s.busyUntil then
 		s.outAt = now
 	end
+	if row and now >= s.busyUntil then
+		s.rowAt = now
+	end
 	local requested = s.requested
 	if requested == nil then
 		return nil
 	end
-	local outAt = s.outAt
+	local outAt, rowAt = s.outAt, s.rowAt
 	local seen = outAt ~= nil and requested - outAt <= K.SetDownWindow
+	local setDown = seen and rowAt ~= nil and rowAt >= (outAt :: number) and requested - rowAt <= K.NetLatency
 	local verdict: string? = nil
 	if now < s.busyUntil then
 		verdict = VERDICT.Covered
-	elseif seen and row then
+	elseif setDown then
 		return VERDICT.Play
 	elseif now - requested > K.NetLatency then
 		verdict = if seen then VERDICT.NotSetDown else VERDICT.Unseen
