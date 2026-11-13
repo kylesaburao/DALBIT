@@ -21,3 +21,18 @@
    the park's geometry and planting are b6's and b7's (brief 64); skygate-sky's fit-out is unchanged by this brief
    except where the runtime needs room.
 4. **Turn 2** in MOONLIGHT, before brief 66 step 4's move.
+
+## The user's answers on skygate-sky's plan (2026-11-12; `docs/detail-notes/67/sky-garden-move.md` section 10, aed1b627e)
+
+1. **The park's tea:** "Park tea attendant": a tea attendant stays in the park and serves the pavilion; no restaurant
+   staff come up (not the plan's recommendation).
+2. **The stop name:** "하늘정원 SKY GARDEN": SKY GATE's three park stops read 하늘정원 SKY GARDEN; the visit, its night
+   goal and the menu title keep their words, so saved progress carries over.
+3. **The painting's glow:** "Hidden tinted lights": nine hidden low lights in the park, tinted with the painting's
+   colours, give its spill on the ground (not the plan's recommendation).
+4. **The old storey:** "Like its lower sky storey": a glass rail, a lawn with trees and a glass room with a lit ceiling,
+   seen from outside only.
+
+**The director's calls** (2026-11-12): the plan's invisible decisions (section "director's calls") are accepted. The area
+file is the plan's record (no separate HANDOFF.md). skygate-sky builds offline now; the additive landing, turn 2 and the
+removal landing each wait for the director's release.

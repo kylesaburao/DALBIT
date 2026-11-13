@@ -19,7 +19,7 @@ service lifts incl. GUST's rebuilt group, Below openings accepted by the user fr
 expected, gates PASS; place 398,551; tower Play in MOONLIGHT 9/9 PASS). Item 193 DJ local-first: g2's side on main
 (ee2dcba8f, cbd74b79e, 64067dcf3); g4's house readers (ba7b58d9a) and show-deck prediction P (8cfb4066a; proofs SAME) on main; E6 two-client Play held to after the reset.
 
-**Running (message by name or id):**
+**Running (message by name or id):** gust-sky only by id ac489864a5da2d422 (the name resumes the retired Fable planner).
 - gust-sky Opus ac489864a5da2d422: step 1b, then the G elevator hall, lifts and spawn. Brief 66 TURN 1 LIVE (step 1 1864d7ba7, sums 11503b4aa; trial diff only the 2
   MusicDj rows; gates PASS; smoke Play 6/6 PASS incl. spawn-to-stair path; backup deleted; MOONLIGHT released). Step 1b
   (incl. the BuildingFrame symlink as a regular forwarder) after the reset.
@@ -31,7 +31,7 @@ expected, gates PASS; place 398,551; tower Play in MOONLIGHT 9/9 PASS). Item 193
 - Idle: b6 ab5ce2de653d4d6f3 (next-pass list in its area file), g2 ae09cc290e56c466a, b4 afb40a92f627a59af; b7's merged
   branch b7-64-detail 01ce094a7 waits for the new Opus b7 (now unblocked by item 30); fit-out designs done (area files).
 
-- skygate-sky Opus aba4b07bf20b82225: brief 67 (the Sky Garden to SKY GATE's park) plan only, questions to me.
+- skygate-sky Opus aba4b07bf20b82225: brief 67 plan aed1b627e answered by the user (park tea attendant, 하늘정원 SKY GARDEN, hidden tinted lights, storey like the lower one); builds offline; turn 2 on my release.
 - gust-lobby Opus a68eebd4792a513b8: the hall keep-out for the elevator hall and spawn, judge round, offline build.
 - b6 ab5ce2de653d4d6f3: step 4 offline (GUST sky lobby out, J facade build, NEEDLE gradeParts fix).
 - b7 Opus ac4b6969d791143a0: land b7-64-detail, then the J facade near-view design (Fable) for the user.
