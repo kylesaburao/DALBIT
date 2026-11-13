@@ -674,15 +674,14 @@ end
 
 local root = new("Folder")
 root.Name = "Building"
--- the construction checks below read world space as construction space, so their build stands on Kit.Site (Kit.world's
--- mapping); on_frame proves the build on Kit.Building is exactly F times that one. A harness (EXTRA) gets Kit.Building's
-local siteKit = requireModule(methods.FindFirstChild(kit, "Kit"))
-local liveFrame = siteKit.Building
+-- the construction checks below read world space as construction space, so their run stands on Kit.Site (Kit.world's
+-- mapping) to its end; on_frame proves the build on Kit.Building is exactly F times that one. A harness (EXTRA) gets
+-- Kit.Building's
 if not EXTRA then
+	local siteKit = requireModule(methods.FindFirstChild(kit, "Kit"))
 	siteKit.Building = siteKit.Site
 end
 local ok, err = xpcall(Build.building, debug.traceback, root)
-siteKit.Building = liveFrame
 if not ok then
 	table.insert(failures, "Build.building: " .. tostring(err))
 end

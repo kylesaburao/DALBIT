@@ -177,7 +177,9 @@ local function onFrameChecks(root, frame, what)
 	end
 	check(same, what .. " and the identity build's instances pair one to one, in order")
 
-	local parts, models, partsOk, modelsOk = 0, 0, true, true
+	-- off the identity, OnFrame.set writes every Model's WorldPivot (F * its pivot before the move), PrimaryPart or not
+	local framed = not BuildingFrame.isIdentity(frame)
+	local parts, models, partsOk, modelsOk, worldOk = 0, 0, true, true, true
 	for i, d in a do
 		if ctx.BASEPART[d.ClassName] then
 			parts += 1
@@ -185,6 +187,8 @@ local function onFrameChecks(root, frame, what)
 		elseif d.ClassName == "Model" then
 			models += 1
 			modelsOk = modelsOk and nearCF(m.GetPivot(b[i]), onF * m.GetPivot(d))
+			local worldPivot = rawget(b[i], "__props").WorldPivot
+			worldOk = worldOk and (not framed or (worldPivot ~= nil and nearCF(worldPivot, onF * m.GetPivot(d))))
 		end
 	end
 	check(parts > 0 and partsOk, string.format("(a) %s: all %d parts stand at F * their identity CFrame", what, parts))
@@ -192,6 +196,7 @@ local function onFrameChecks(root, frame, what)
 		models > 0 and modelsOk,
 		string.format("(a) %s: all %d Models' pivots are F * their identity pivot", what, models)
 	)
+	check(worldOk, string.format("(a) %s: off the identity, every Model's WorldPivot is F * its identity pivot", what))
 
 	local carriedCount, carryOk, relOk, boxCount = 0, true, true, 0
 	local function attributes(d, e)
