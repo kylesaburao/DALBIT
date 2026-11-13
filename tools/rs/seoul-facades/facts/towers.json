@@ -4415,32 +4415,28 @@
       },
       "core": [
         [
-          1441.586,
-          240.64
+          1429.975,
+          244.505
         ],
         [
-          1443.578,
-          237.056
+          1455.261,
+          199.021
         ],
         [
-          1457.135,
-          212.671
+          1457.009,
+          199.993
         ],
         [
-          1458.107,
-          210.923
+          1490.257,
+          218.476
         ],
         [
-          1480.394,
-          223.314
+          1464.97,
+          263.96
         ],
         [
-          1463.873,
-          253.03
-        ],
-        [
-          1443.334,
-          241.612
+          1431.723,
+          245.476
         ]
       ],
       "columns": [
@@ -4544,16 +4540,7 @@
         }
       ],
       "terraces": [],
-      "liftStops": [
-        {
-          "floor": "Lobby",
-          "path": "Workspace.DalbitSeoul.Towers.Gust.Lobby.LiftLobby"
-        },
-        {
-          "floor": "SkyFloor",
-          "path": "Workspace.DalbitSeoul.Towers.Gust.SkyFloor.LiftLobby"
-        }
-      ],
+      "liftStops": [],
       "showRuns": [
         "house.Gust.eave_line.001",
         "house.Gust.eave_line.002",
