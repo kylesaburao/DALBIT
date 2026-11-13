@@ -1500,7 +1500,7 @@ end
 -- it). The kinds Build5o swaps are the context, district and seoul only.
 do
 	local GARDEN = "SkyGarden" -- the retired garden model's name (Workspace.DalbitContext.SkyGarden), which no build makes
-	local KINDS = { "context", "district", "seoul" }
+	local KINDS = { "context", "district", "seoul", "skymask" }
 	local function fail(what)
 		table.insert(failures, "context build: " .. what)
 	end

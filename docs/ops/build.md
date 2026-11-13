@@ -104,6 +104,35 @@ A change to the live Building goes in as a chunk graft of a full kit (below), ne
 section or zone rebuilt in place: on the move's turned frame a section built alone lands
 unturned (skygate-sky's turn A writer, 2026-11-13).
 
+**Rebuild the sky mask last.** In every turn that swaps built output (any
+Build5o kind, the Building, a Seoul or district chunk), after every other swap,
+bring the sky mask up to date from a fresh Build5o tree. It reads the live
+Workspace, so it goes after the other swaps. On the mask's first turn only,
+before its first build, stamp each root it lists that has no stamp yet
+(`SkyMask.unstamped()`, the present roots whose `SwapStamp.read` is nil) with
+`SwapStamp.write`, which writes one attribute and nothing else. That step runs
+ONLY once turn B's stamp chain is live in MOONLIGHT (SwapStamp in the swap code
+and b5's SeoulFingerprint skip of `SwapStamp.Attr`), never before. First the instant check, which
+reads the roots' swap stamps and walks nothing (`SkyMask.stale`); when it reads
+stale, spawn the build, poll its status (each call returns at once with the
+phase, the work done and the build's clock), cancel it if it must stop (it
+stops at its next slice and leaves the live mask untouched), then swap. Only
+the tiles whose parts changed repaint. Check its stats line: `maxSliceMs` at
+most twice the budget peak it names, the dirty tiles, the glass faces,
+`capped cells 0` and no warning (an unstamped root, parts outside the roots or
+off the Default group). Then record the rows the swap returns (`SkyMask.rows`,
+the mask's tiles and glass):
+
+```lua
+-- the mask's first turn only, once turn B's stamp chain is live: stamp the roots that have none
+local SwapStamp = require(_G.B5tree.DalbitBuild.SwapStamp)
+for _, root in require(_G.B5tree.DalbitContext.SkyMask).unstamped() do SwapStamp.write(root) end
+return require(_G.B5tree.DalbitContext.SkyMask).stale()  -- true and its line: rebuild; false: the mask is current
+_G.B5.spawn("skymask", Instance.new("Folder"))        -- then _G.B5.status("skymask") until done
+_G.B5.cancel("skymask")                               -- only to stop it; status then reads cancelled
+return _G.B5.swap("skymask", _G.Build5oJobs.skymask.folder)  -- the old one to ServerStorage.DalbitSkyMask_Pre5o
+```
+
 **Rebuilding the Sound system alone** (`Build.system(root, "Sound")`) leaves
 MusicRooms without UMBRA's bookcase door (the UMBRA zone adds it) and
 ClubRig's Music reference on the old player: rebuild the Lower/Eclipse and
