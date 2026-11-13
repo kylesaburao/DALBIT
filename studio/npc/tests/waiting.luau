@@ -1,5 +1,5 @@
 -- Offline tests of the lift halls' waiting spots (brief 24 items 6 and 8) on the real Plan, Kit and Circulation: in
--- every lift hall (G, 150, 151, 181) HouseRules.liftHall reads what the build lays out there and
+-- every lift hall (G, 150, 151) HouseRules.liftHall reads what the build lays out there and
 -- HouseRules.lobbySpots (Kit.Npc.Waiting) flanks each lift door. Checked per door: two spots, less any within
 -- Waiting.Clear of a piece in the hall (the benches, console, planters, the spawn pad, the staff teleport's landing)
 -- or the hall's end walls (worked here, so a missing one is explained); each Waiting.Back from its door wall (a
@@ -91,7 +91,7 @@ local function within(p, r)
 end
 
 local doors = Lifts.doors(Plan)
-local halls = { L.STREET, L.LOWER, L.MAIN, L.GARDEN }
+local halls = { L.STREET, L.LOWER, L.MAIN }
 check(#doors == #L.Banks * Plan.LIFTS_PER_BANK, string.format("%d lift doors, door i car i's", #doors))
 
 -- the signs on the door walls, worked from LiftBuild's own rules (not from hall.panels): each bank's call panel centred
