@@ -37,8 +37,10 @@ local LiftParts = require("./LiftParts")
 local LiftRules = require("./LiftRules")
 local LiftTowers = require("./LiftTowers")
 local LiftTypes = require("./LiftTypes")
--- a lift floor's landing (Kit's sibling, there with it before any server script runs)
-local FloorLanding = require(ServerStorage.DalbitBuild.FloorLanding)
+-- a lift floor's landing (Kit's sibling), waited for by name
+type FloorLandingApi = typeof(require(ServerStorage.DalbitBuild.FloorLanding))
+local FloorLanding =
+	require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.FloorLanding)) :: FloorLandingApi
 local SeoulBanks = require("./SeoulBanks")
 
 local L = Kit.Lifts

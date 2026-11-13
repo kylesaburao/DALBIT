@@ -35,7 +35,9 @@ local SkyTeleports = require("./SkyTeleports")
 -- Kit as passed in, typed from its fixed place (a type only; Sky requires it)
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
 -- a lift floor's landing through its frame (Kit's sibling)
-local FloorLanding = require(ServerStorage.DalbitBuild.FloorLanding)
+type FloorLandingApi = typeof(require(ServerStorage.DalbitBuild.FloorLanding))
+local FloorLanding =
+	require(ServerStorage:WaitForChild(N.Other.DalbitBuild):WaitForChild(N.Other.FloorLanding)) :: FloorLandingApi
 -- the part of GroupService:GetGroupInfoAsync's answer read here
 type GroupInfo = { Owner: { Id: number }? }
 

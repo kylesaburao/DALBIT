@@ -121,8 +121,10 @@ local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Mo
 local Plan, D, F = Kit.Plan, Kit.Detail, Kit.Finish
 local L = Kit.Lifts
 local LiftParts = require("./LiftParts")
--- a lift floor's landing (Kit's sibling, there with it before any server script runs)
-local FloorLanding = require(ServerStorage.DalbitBuild.FloorLanding)
+-- a lift floor's landing (Kit's sibling), waited for by name
+type FloorLandingApi = typeof(require(ServerStorage.DalbitBuild.FloorLanding))
+local FloorLanding =
+	require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.FloorLanding)) :: FloorLandingApi
 local ServiceBuild = require("./ServiceBuild")
 
 local LiftBuild = {}
@@ -504,6 +506,7 @@ end
 local function doorFittings(
 	m: Instance,
 	floor: string,
+	z: number,
 	door: Door,
 	carName: string,
 	bank: string,
@@ -511,7 +514,6 @@ local function doorFittings(
 	floors: { string },
 	served: LiftGeometry.Served
 )
-	local z = served.floors[floor].z
 	local screen = display(
 		m,
 		PART.Display,
@@ -558,7 +560,7 @@ function LiftBuild.landing(folder: Instance, floor: string, doors: { Door }, flo
 	end
 	for i, door in doors do
 		local bank = L.Banks[(i - 1) // Plan.LIFTS_PER_BANK + 1]
-		doorFittings(m, floor, door, L.CarName .. i, bank, ways, floors, MOONLIGHT)
+		doorFittings(m, floor, z, door, L.CarName .. i, bank, ways, floors, MOONLIGHT)
 	end
 	-- the board on the hall's wall cladding (Kit.LiftHall), between its door Between and the next, clear of their
 	-- architraves
@@ -582,7 +584,7 @@ function LiftBuild.towerLanding(folder: Instance, floor: string, t: TowerBuild):
 	local d1 = t.doors[1]
 	local panel = callPanel(m, Axis.X, d1.face, d1.inward, t.panel, z, ways, t.bank, floor, t.served.numbers)
 	for k, door in t.doors do
-		doorFittings(m, floor, door, t.cars[k], t.bank, ways, t.floors, t.served)
+		doorFittings(m, floor, z, door, t.cars[k], t.bank, ways, t.floors, t.served)
 	end
 	local board: BasePart? = nil
 	local dir = t.directory

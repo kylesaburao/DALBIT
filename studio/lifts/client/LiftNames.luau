@@ -35,6 +35,7 @@ LiftNames.Module = table.freeze({
 	Build = "DalbitBuild",
 	Kit = "Kit",
 	BuildingFrame = "BuildingFrame",
+	FloorLanding = "FloorLanding",
 	-- the context folder in ServerStorage and its Seoul plan, which the server reads for the Seoul banks (SeoulBanks)
 	Context = "DalbitContext",
 	SeoulPlan = "SeoulPlan",

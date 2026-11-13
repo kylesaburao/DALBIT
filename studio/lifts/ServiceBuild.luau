@@ -11,8 +11,10 @@ local ServerStorage = game:GetService("ServerStorage")
 local N = require(ReplicatedStorage.DalbitLifts.LiftNames)
 local LiftGeometry = require("./LiftGeometry")
 local LiftParts = require("./LiftParts")
--- a lift floor's landing (Kit's sibling, there with it before any server script runs)
-local FloorLanding = require(ServerStorage.DalbitBuild.FloorLanding)
+-- a lift floor's landing (Kit's sibling), waited for by name
+type FloorLandingApi = typeof(require(ServerStorage.DalbitBuild.FloorLanding))
+local FloorLanding =
+	require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.FloorLanding)) :: FloorLandingApi
 -- Kit's type from its static path; the runtime require waits for it by name
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
 local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: KitApi

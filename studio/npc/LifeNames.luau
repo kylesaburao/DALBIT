@@ -101,6 +101,7 @@ LifeNames.Module = keyed({
 	"DalbitBuild",
 	"Kit",
 	"BuildingFrame",
+	"FloorLanding",
 	"Plan",
 	"Build",
 	"Circulation",
