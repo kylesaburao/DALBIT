@@ -67,8 +67,9 @@ local FACING_TOL = 1e-3 -- two seats' looks within this (1 - their dot product) 
 -- (along the bench) and its depth
 -- the Kit.Npc values a bench reads (PartyMax: nil for a cfg without it, ClubLife's)
 export type Cfg = { ApproachGap: number, StandRoom: number, SitReach: number, PartyMax: number? }
--- NpcWalk.approaches: a seat's approach points, the extra offsets tried first
-export type Approaches = (Seat, Cfg, { Vector3 }?) -> { Vector3 }
+-- NpcWalk.approaches (its cfg is the caller's own, so it is typed there): a seat's approach points, the extra offsets
+-- tried first
+export type Approaches = (Seat, any, { Vector3 }?) -> { Vector3? }
 export type Rec = { p: { number }, look: { number }, w: number, d: number }
 -- one seat of a bench in order along it (SeatBench.line): its index among the Recs, where it lies along the bench, its
 -- width, its edges' gap to the seat before it (a joined bench's), the offsets { x, y } its opening is approached from
@@ -358,7 +359,7 @@ end
 
 -- whether a seat's first approach (points[1]) is near it: within its longest half-side + ApproachGap + SitReach
 -- (flat), so sitting from there is a step, not a pull across the furniture
-local function near(seat: Seat, points: { Vector3 }, cfg: Cfg): boolean
+local function near(seat: Seat, points: { Vector3? }, cfg: Cfg): boolean
 	local p: Vector3? = points[1]
 	return p ~= nil
 		and math.sqrt((p.X - seat.Position.X) ^ 2 + (p.Z - seat.Position.Z) ^ 2)
@@ -404,7 +405,7 @@ local function indexIn(row, seat): number
 	error("SeatGroups: a seat missing from its own bench: " .. seat:GetFullName())
 end
 
-function SeatBench.approaches(seat: Seat, cfg: Cfg, approaches: Approaches): { Vector3 }
+function SeatBench.approaches(seat: Seat, cfg: Cfg, approaches: Approaches): { Vector3? }
 	local row = benchRow(seat, cfg)
 	return approaches(seat, cfg, row[indexIn(row, seat)].extra)
 end
