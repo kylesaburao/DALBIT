@@ -10,7 +10,8 @@
 --   KindAttribute and GustAttribute (the server's time), from which every client plays the sound and the streaks.
 --   Every Scan each player's root is placed among the zones (UpdraftRules.zoneOf, as the client does: its place in
 --   each edge owner's plan terms, the Building's through the building frame, Kit.Building, and the Sky Garden's by
---   Kit.world's) and a root that enters one is announced; the server's own set-downs announce theirs. A client that
+--   Kit.world's) and a root that enters one is announced; the server's own set-downs (their points and facing back in
+--   the world the same way per owner) announce theirs. A client that
 --   sets itself down directly (usually before any scan sees it in the net) fires the RemoteEvent
 --   Kit.Updraft.GustRequest under the Configuration. The request is trusted for nothing: it passes
 --   DalbitShared.Limiter (act GustRequest, gap GustRequestGap, per player, forgotten when the player leaves) and only
@@ -90,6 +91,16 @@ local function planOf(owner: string, v: Vector3): (number, number, number)
 	end
 	local d = v - ORIGIN
 	return d:Dot(EAST), d:Dot(NORTH), d:Dot(UP)
+end
+
+-- an edge owner's plan point as a world point, and a plan direction as a world direction: planOf's forward side
+local function worldOf(owner: string, x: number, y: number, z: number): Vector3
+	return if owner == OWNER.Building then BuildingFrame.toWorld(Kit.Building, x, y, z) else Kit.world(x, y, z)
+end
+local function worldVecOf(owner: string, x: number, y: number, z: number): Vector3
+	return if owner == OWNER.Building
+		then BuildingFrame.toWorldVector(Kit.Building, x, y, z)
+		else Kit.world(x, y, z) - ORIGIN
 end
 
 -- a root's place in each owner's terms (UpdraftRules.Places, refilled by placeOf), and the net's bottom in each
@@ -172,8 +183,8 @@ end
 -- the server's set-down: standing on zone z's set-down point, facing in (as the client's Direct), by LiftBodies.place
 local function stand(p: Player, z: Rules.Zone)
 	local e = z.edge
-	local at = Kit.world(Rules.toPlan(e, z.ra, z.ro, z.rh))
-	local inward = Kit.world(Rules.vecPlan(e, 0, -1, 0)) - ORIGIN
+	local at = worldOf(e.owner, Rules.toPlan(e, z.ra, z.ro, z.rh))
+	local inward = worldVecOf(e.owner, Rules.vecPlan(e, 0, -1, 0))
 	LiftBodies.place(p, CFrame.lookAt(at, at + inward))
 end
 
