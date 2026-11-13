@@ -292,9 +292,7 @@ one line:
    waiting one prints its position; none for a docs-only range), then fetches
    and pushes `<branch>:main`, a fast-forward or nothing, never forced. If main
    moved since the checks it rebases first and reruns only what main's new
-   commits touch: nothing for docs, the suites for other code, the gate and the
-   baseline commit again when main changed the baseline; it stops for a rerun
-   when main changed another of the branch's files;
+   commits touch (the land.sh header's step 4 says what reruns and what stops);
 5. prints five lines: what happened, the suites, the gate, main's sha and
    what the director must do.
 

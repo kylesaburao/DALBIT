@@ -30,6 +30,11 @@
 //! - `an_earlier_dry_runs_baseline_commit_is_redone`: a dry run leaves the landing's baseline commit on the branch; the
 //!   landing after it finds the baseline unchanged, and when main then moves the baseline it still drops that commit
 //!   and redoes it. Catches a baseline commit recognised only when this run made it, which stops as a shared file.
+//! - `main_moved_a_shared_doc_rebases_and_lands`: main edits a docs/ .md the branch also edits, in another hunk, so
+//!   land.sh rebases (the two edits merge) and pushes with no rerun. Catches a stop, or a rerun, on a shared file no
+//!   check reads.
+//! - `main_moved_a_shared_code_file_stops`: main adds the branch's own code file, so the landing stops at step 4
+//!   naming it, with nothing pushed. Catches a docs exemption that lets a shared file a check reads through.
 //! - `main_moved_with_docs_only_reruns_nothing`: main gains a docs/ .md commit, so land.sh rebases and pushes with no
 //!   gate or suite rerun. Catches a rerun for prose.
 //! - `a_new_file_at_zero_commits_the_baseline_and_lands`: the rebaseline adds a file at 0 and lowers a count, so one
@@ -78,6 +83,13 @@ const MOVE_AT_ENV: &str = "FIXTURE_MOVE_AT";
 const MOVE_DOCS: &str = "docs";
 const MOVE_CODE: &str = "code";
 const MOVE_BASELINE: &str = "baseline";
+const MOVE_SHARED_DOC: &str = "shared-doc";
+const MOVE_SHARED_CODE: &str = "shared-code";
+/// A docs/ .md on main that the branch and main's MOVE_SHARED_DOC commit each edit in one line, far apart.
+const SHARED_DOC: &str = "docs/shared.md";
+const SHARED_DOC_TEXT: &str = "a\nb\nc\nd\ne\nf\ng\n";
+const BRANCH_DOC_TEXT: &str = "a branch\nb\nc\nd\ne\nf\ng\n";
+const MERGED_DOC_TEXT: &str = "a branch\nb\nc\nd\ne\nf\ng main";
 /// main's own file in MOVE_CODE and MOVE_BASELINE, and the subject of its moving commit (`main: <move>`).
 const MAIN_FILE: &str = "studio/y/Main.luau";
 const MOVE_SUBJECT: &str = "main: ";
@@ -180,6 +192,8 @@ print -r -- move >> $root/order
 cd $root/main
 case $FIXTURE_MOVE in
   docs) mkdir -p docs; print -r -- notes > docs/notes.md ;;
+  shared-doc) print -l a b c d e f "g main" > docs/shared.md ;;
+  shared-code) print -r -- "return 9" > studio/x/New.luau ;;
   code) mkdir -p studio/y; print -r -- "return 3" > studio/y/Main.luau ;;
   baseline)
     mkdir -p studio/y; print -r -- "return 3" > studio/y/Main.luau
@@ -653,5 +667,62 @@ fn an_earlier_dry_runs_baseline_commit_is_redone() {
         format!("{{\"{NEW_FILE}\": 0, \"{OLD_FILE}\": 1, \"{MAIN_FILE}\": 0}}"),
         "main's entry and the branch's"
     );
+    f.done();
+}
+
+/// A fixture whose main holds SHARED_DOC and whose branch edits its first line in a second commit.
+fn shared_doc_fixture(name: &str) -> Fixture {
+    let mut f = fixture(name);
+    let main = f.dir.join("main");
+    write(&main.join(SHARED_DOC), SHARED_DOC_TEXT);
+    git(&main, &["add", "-A"]);
+    git(&main, &["commit", "-q", "-m", "base: shared doc"]);
+    git(&main, &["push", "-q", "origin", "main"]);
+    f.base = git(&main, &["rev-parse", "HEAD"]);
+    git(&f.wt, &["rebase", "-q", "main"]);
+    write(&f.wt.join(SHARED_DOC), BRANCH_DOC_TEXT);
+    git(&f.wt, &["add", "-A"]);
+    git(&f.wt, &["commit", "-q", "-m", "feature: doc"]);
+    f
+}
+
+#[test]
+fn main_moved_a_shared_doc_rebases_and_lands() {
+    let f = shared_doc_fixture("moved-shared-doc");
+    let landing = f.land_moving("same", MOVE_SHARED_DOC, "holder", &[BRANCH]);
+    assert_landed_on_the_moved_main(&f, &landing, MOVE_SHARED_DOC);
+    assert_eq!(
+        f.order(),
+        ["which", "gate", "suites", &f.holder_line(), "move"],
+        "no rerun: {}",
+        landing.out
+    );
+    assert_eq!(
+        git(&f.origin, &["show", &format!("main:{SHARED_DOC}")]),
+        MERGED_DOC_TEXT,
+        "both edits"
+    );
+    f.done();
+}
+
+#[test]
+fn main_moved_a_shared_code_file_stops() {
+    let f = fixture("moved-shared-code");
+    let landing = f.land_moving("same", MOVE_SHARED_CODE, "holder", &[BRANCH]);
+    assert_eq!(landing.code, 1, "{}", landing.out);
+    let stop = format!("STOPPED at step 4: origin/main moved and changed this branch's {NEW_FILE}; ");
+    assert!(landing.out.lines().any(|l| l.starts_with(&stop)), "{}", landing.out);
+    assert_eq!(
+        f.order(),
+        ["which", "gate", "suites", &f.holder_line(), "move"],
+        "{}",
+        landing.out
+    );
+    assert_eq!(
+        git(&f.origin, &["log", "-1", "--format=%s", "main"]),
+        format!("{MOVE_SUBJECT}{MOVE_SHARED_CODE}"),
+        "nothing pushed after main's commit"
+    );
+    assert!(f.clean());
     f.done();
 }
