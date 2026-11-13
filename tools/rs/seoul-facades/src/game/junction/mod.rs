@@ -88,9 +88,9 @@ impl Switch {
     }
 }
 
-/// The run's switch: off until gust-sky moves Kit's building frame to the move's site, where the plate keep-out stands
-/// (`keep::plate`).
-pub const GLAZING: Switch = Switch::Off;
+/// The run's switch: on for turn 3, standing on gust-sky's `Kit.Building` frame (the move's site, where the plate
+/// keep-out stands, `keep::plate`).
+pub const GLAZING: Switch = Switch::On;
 /// Why [`junction`] fails with the switch on and no plate.
 pub const NO_PLATE: &str = "the move's junction has no building plate to keep out";
 /// Why [`Ctx::element`] fails for the study's own key.
