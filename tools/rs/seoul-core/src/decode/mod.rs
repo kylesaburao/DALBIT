@@ -432,9 +432,13 @@ impl<'t> Reader<'t> {
     }
 
     fn cells(&self, key: RowKey, row: &[Number], place: &str) -> Result<Vec<Cell>> {
-        let mut out = Vec::with_capacity(key.fields().len());
+        let mut out = Vec::with_capacity(key.fields().len() + key.tail().len());
         let mut at = 0;
-        for (_, col) in key.fields() {
+        let tail = key.tail();
+        // A row as wide as its fields and its tail together holds the tail (no tail column is an attribute).
+        let with_tail = !tail.is_empty() && row.len() == key.encoded_width() + tail.len();
+        let cols = key.fields().len() + if with_tail { tail.len() } else { 0 };
+        for (_, col) in key.fields().iter().chain(tail).take(cols) {
             let rest = row
                 .get(at..)
                 .filter(|r| !r.is_empty())

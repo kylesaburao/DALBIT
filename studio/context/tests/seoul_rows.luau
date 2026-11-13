@@ -13,8 +13,10 @@
 -- composition into the read record and the built model's WorldPivot, while 10 and 11-cell rows set none; and that bad
 -- rows (an index, a shape, a finish, a tone, a Strings index, a boolean, a face, a beam's attachment or transparency, a
 -- gate's width of 0, a gate with no Walls, an unknown attribute kind, an attribute row shorter or longer than its
--- kind's width, a Color3 cell past Rgb.Most or not whole, a Models row wider than 11 cells but not 17) error naming
--- SeoulRows and the row, building nothing.
+-- kind's width, a Color3 cell past Rgb.Most or not whole, a Models row wider than 11 cells but not 17, a TabletPlaces
+-- row with part of its offset) error naming SeoulRows and the row, building nothing; that a tablet place without an
+-- offset stands at its part's CFrame and one with TabletPlaceTail's offset at it, in the part's plan axes, both parented
+-- to the part, the posed one tagged with its Place, Key, title and four seats.
 -- Scripts rows: a SkyGlow row clones the allowlist's scripts into its model in order (the Script enabled, the templates
 -- left as they are) and puts Kit.SkyArt's values on it as attributes; SeoulRowsRead.kitAttrs gives SkyCeiling.build's
 -- old attribute set exactly; a set without Scripts rows never reads the source folder and builds as before; an unknown
@@ -793,6 +795,76 @@ scriptFails("a Scripts key outside the allowlist", withScripts("Unlisted", 1), s
 scriptFails("a Scripts model past Models", withScripts(GLOW_KEY, 3), sources(nil))
 scriptFails("a missing source script", withScripts(GLOW_KEY, 1), sources(SKY_GLOW.scripts[2]))
 
+-- ---------------------------------------------------------------- a tablet place's offset
+-- a table (a yawed box) with four Seats round it, a tablet place on it without an offset and one with
+-- (TabletPlaceTail's offset cells), its seats the four Seats: the place without stands at the table's own CFrame, the
+-- one with at the offset composed in the table's plan axes (independently: position (ox, oz, -oy), its axes by rot()),
+-- both with the table as their Parent; the second is tagged, carries Place, Key and its title and lists four seats
+local OFFSET: { number } = { 1.25, -0.5, 0.5, 180, 20, 10 }
+do
+	local t: Set = {}
+	t[K.Models] = { row(K.Models, { name = s("Pavilion"), stream = s(ST.Atomic) }) }
+	t[K.Parts] = {
+		part(P.Box, { cx = 3, cy = 4, cz = 2, sx = 3, sy = 3, sz = 1, yaw = 30, model = 1 }, STONE, "s"),
+	}
+	for i = 1, 4 do
+		table.insert(
+			t[K.Parts] :: { { number } },
+			part(P.Box, { cx = i, sx = 2, sy = 2, sz = 1, model = 1 }, STONE, R.Flag.Seat)
+		)
+	end
+	local plain =
+		row(K.TabletPlaces, { part = 1, place = s("bar"), key = s("plain.1"), name = s("PLAIN"), tablet = B.True })
+	local posed =
+		row(K.TabletPlaces, { part = 1, place = s("tea"), key = s("tea.1"), name = s("TEA"), tablet = B.True })
+	for i, v in OFFSET do
+		posed[R.TabletPlaceTail.offset + i - 1] = v
+	end
+	t[K.TabletPlaces] = { plain, posed }
+	t[K.TabletSeats] = {}
+	for i = 1, 4 do
+		table.insert(
+			t[K.TabletSeats] :: { { number } },
+			row(K.TabletSeats, { list = 2, seat = 1 + i, name = s(tostring(i)) })
+		)
+	end
+	t[K.Strings] = strings
+	local set = SeoulRowsRead.read(t, kit, SeoulPlan)
+	check(set.tabletPlaces[1].offset == nil and set.tabletPlaces[2].offset ~= nil, "a TabletPlaces row's offset reads")
+	local target = Mock.new("Model")
+	SeoulRows.build(target, t, SeoulPlan, kit)
+	local TPn = Kit.Food.Table
+	local table_ = target:FindFirstChild("Pavilion"):GetChildren()[1]
+	local places = {}
+	for _, a in table_:GetChildren() do
+		if a.Name == TPn.TabletPlaceName then
+			places[a:GetAttribute(TPn.TabletPlaceKeyAttribute)] = a
+		end
+	end
+	local p0, p1 = places["plain.1"], places["tea.1"]
+	check(
+		p0 ~= nil and p0.Parent == table_ and vnear(p0.CFrame.Position, 0, 0, 0) and axesMatch(p0.CFrame, 0, 0, 0),
+		"without an offset: the table's own CFrame"
+	)
+	local o = OFFSET
+	check(
+		p1 ~= nil
+			and p1.Parent == table_
+			and vnear(p1.CFrame.Position, o[1], o[3], -o[2])
+			and axesMatch(p1.CFrame, o[4], o[5], o[6]),
+		"with an offset: at it in the table's plan axes, on the table"
+	)
+	check(
+		p1 ~= nil
+			and p1:HasTag(TPn.TabletPlaceTag)
+			and p1:GetAttribute(TPn.TabletPlaceAttribute) == "tea"
+			and p1:GetAttribute(TPn.TabletPlaceTitleAttribute) == "TEA",
+		"the posed place is tagged with its Place, Key and title"
+	)
+	local seats = p1 ~= nil and p1:FindFirstChild(Kit.Grills.SeatList) or nil
+	check(seats ~= nil and #seats:GetChildren() == 4, "the posed place lists its four seats")
+end
+
 -- ---------------------------------------------------------------- bad rows
 -- a base set changed by edit
 local function failsAfter(what: string, edit: (Set) -> ())
@@ -849,6 +921,9 @@ failsAfter("a Models row a cell short of its world pivot", function(t: Set)
 	for _ = 1, R.ModelTail.worldPivot + R.PivotLength - 2 - #m do
 		table.insert(m, 0)
 	end
+end)
+failsAfter("a TabletPlaces row with part of its offset", function(t: Set)
+	table.insert((t[K.TabletPlaces] :: { { number } })[1], 0)
 end)
 failsAfter("a Color3 cell that isn't whole", function(t: Set)
 	lastRow(t, K.PartAttrs)[C.PartAttrs.value + 1] = 0.5

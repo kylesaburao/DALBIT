@@ -204,8 +204,8 @@ fn encode_row(
     if !key.fits(row) {
         return Err(crate::error::row_error(place, "the row doesn't fit its key's fields"));
     }
-    let mut out = Vec::with_capacity(key.encoded_width());
-    for ((_, col), cell) in key.fields().iter().zip(row) {
+    let mut out = Vec::with_capacity(key.encoded_width() + key.tail().len());
+    for ((_, col), cell) in key.fields().iter().chain(key.tail()).zip(row) {
         match (col, cell) {
             (Col::Ref(t), Cell::Ref(r)) => out.push(int(n.resolve(pos, *t, r, place)?)?),
             (Col::Num, Cell::Num(m)) => out.push(lat(*m)),

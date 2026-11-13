@@ -177,7 +177,7 @@ pub fn split(section: &str, whole: &ElementRows, grouping: Grouping) -> Result<V
             let place = format!("{section} {} row {}", key.name(), i + 1);
             let at = anchor(key, row, &target_homes, &place)?;
             let mut cells = Vec::with_capacity(row.len());
-            for ((_, col), cell) in key.fields().iter().zip(row) {
+            for ((_, col), cell) in key.fields().iter().chain(key.tail()).zip(row) {
                 cells.push(match (col, cell) {
                     (Col::Ref(t), Cell::Ref(Ref::Local(g))) => {
                         let list = target_homes.get(t).map_or(&[][..], Vec::as_slice);

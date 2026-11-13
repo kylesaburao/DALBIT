@@ -9,11 +9,14 @@
 --     yaw, pitch, roll}, composed by SeoulRowsRead.frame at plan.Root.z) or a Color3 (Rgb.Length cells {r, g, b},
 --     Color3.fromRGB's scale), so an attribute row's width follows its kind; a Models row is Columns.Models, then
 --     optionally ModelTail's levelOfDetail (not read here), then optionally ModelTail's world pivot (PivotLength cells,
---     composed by SeoulRowsRead.frame into the ModelRow's worldPivot, nil without them); other keys are left alone)
+--     composed by SeoulRowsRead.frame into the ModelRow's worldPivot, nil without them); a TabletPlaces row is
+--     Columns.TabletPlaces, then optionally TabletPlaceTail's offset (PivotLength cells, composed by
+--     SeoulRowsRead.localFrame into the TabletPlaceRow's offset, nil without them); other keys are left alone)
 --     decoded into the Set's lists, with the swatches its finish keys name and the Enum.NormalId of each face it
 --     names. It errors, naming SeoulRows, the key and the row, on: a cell that isn't a finite number; a Strings index
 --     that names no string (or 0 where the string is required); a boolean that isn't 0 or 1; a Models row wider than
---     its levelOfDetail cell but not exactly as wide as its world pivot; an attribute kind that isn't an AttrKind, an
+--     its levelOfDetail cell but not exactly as wide as its world pivot; a TabletPlaces row neither as wide as its
+--     columns nor as its offset; an attribute kind that isn't an AttrKind, an
 --     attribute row whose width isn't its kind's, or a Color3 cell that isn't a whole number in Rgb's
 --     range; a gate width that isn't positive; an index that names no row (1-based; 0 for none only in Parts' meta and
 --     model and Models' parent, which must name an earlier row); an unknown shape, stream, flag (or a repeated one),
@@ -35,6 +38,9 @@
 --     p = {x, y, z, yaw, pitch, roll}, z above the street: CFrame.new(Kit.world(x, y, plan.Root.z + z)) * Kit.yaw(yaw)
 --     * CFrame.Angles(0, 0, rad(pitch)) * CFrame.Angles(rad(roll), 0, 0); a part's CFrame, a model's pivot attribute,
 --     a model's world pivot and a CFrame attribute alike.
+--   SeoulRowsRead.localFrame(kit, p) -> CFrame: p = {x, y, z, yaw, pitch, roll} in a part's own plan axes (x along sx,
+--     y along sy, z up) as a CFrame in the part's space, composed as frame composes: CFrame.new(x, z, -y) *
+--     Kit.yaw(yaw) * CFrame.Angles(0, 0, rad(pitch)) * CFrame.Angles(rad(roll), 0, 0); a tablet place's offset.
 --   SeoulRowsRead.sizeOf(part) -> Vector3: a Parts row's Size: (sx, sz, sy), a cyl's (sx, d, d) with d = min(sy, sz),
 --     a ball's (sx, sx, sx).
 --   SeoulRowsRead.faceSize(size, face) -> (width, height): a face's size in studs.
@@ -43,9 +49,10 @@
 --     EXIT_SIGN_H of the height.
 --   SeoulRowsRead.hasFlag(flags, flag) -> boolean; SeoulRowsRead.fail(where, why) errors as the reader does.
 --   SeoulRowsRead.kitAttrs(values, where) -> { [string]: AttrValue }: a Kit table's values as a model's attributes, the
---     one rule SkyCeiling.build and the Scripts rows share: a number, string, boolean or Color3 as it is, an EnumItem by
---     its Name, a list of strings joined by the table's own ListSeparator (a string). Any other value, a key that isn't
---     a string, or a list without a ListSeparator errors, naming SeoulRows and `where`.
+--     rule the Scripts rows use (SeoulNames.Scripts.SkyGlow: the night glow's Model, which the crate's page hooks write
+--     and SeoulRows builds): a number, string, boolean or Color3 as it is, an EnumItem by its Name, a list of strings
+--     joined by the table's own ListSeparator (a string). Any other value, a key that isn't a string, or a list without
+--     a ListSeparator errors, naming SeoulRows and `where`.
 --   SeoulRowsRead.lookup(t: unknown, k: string) -> unknown: t[k] when t is a table, else nil; a typed read of a kit or
 --     plan table whose shape isn't known here, for any module that needs one.
 -- Types: Row ({ number }), Strings ({ string }), Tables, AttrValue, Set and one decoded record per row kind (ModelRow,
@@ -139,7 +146,16 @@ export type GateRow = {
 export type EmitterRow = { part: number, kind: string, enabled: boolean }
 export type SignRow = { part: number, face: string, text: string, font: string, colour: string, style: string }
 export type InteriorRow = { part: number, entry: string }
-export type TabletPlaceRow = { part: number, place: string, key: string, name: string, tablet: boolean }
+export type TabletPlaceRow = {
+	part: number,
+	place: string,
+	key: string,
+	name: string,
+	tablet: boolean,
+	-- the place's CFrame relative to its part (TabletPlaceTail's offset cells, SeoulRowsRead.localFrame), nil when the
+	-- row has none: the place stands at its part's own CFrame
+	offset: CFrame?,
+}
 export type TabletSeatRow = { list: number, seat: number, name: string }
 -- a Scripts row: its model, its source key, the allowlist's script names (cloned in this order) and the attributes the
 -- model takes (kitAttrs of the source's Kit table; empty without one)
@@ -204,6 +220,13 @@ function SeoulRowsRead.frame(kit: SeoulKit, plan: SeoulPlan, p: { number }): CFr
 	local Kt = kit.Kit
 	return CFrame.new(Kt.world(p[1], p[2], plan.Root.z + p[3]))
 		* Kt.yaw(p[4])
+		* CFrame.Angles(0, 0, math.rad(p[5]))
+		* CFrame.Angles(math.rad(p[6]), 0, 0)
+end
+
+function SeoulRowsRead.localFrame(kit: SeoulKit, p: { number }): CFrame
+	return CFrame.new(p[1], p[3], -p[2])
+		* kit.Kit.yaw(p[4])
 		* CFrame.Angles(0, 0, math.rad(p[5]))
 		* CFrame.Angles(math.rad(p[6]), 0, 0)
 end
@@ -749,6 +772,19 @@ local function readSigns(set: Set, tables: { [string]: unknown }, kit: SeoulKit)
 	end
 end
 
+-- a TabletPlaces row's offset: SeoulRowsRead.localFrame of its TabletPlaceTail offset cells when the row is that wide,
+-- nil when it ends at its last column; any other width errors
+local function placeOffsetOf(c: Cell, kit: SeoulKit): CFrame?
+	local at, n = R.TabletPlaceTail.offset, #c.row
+	local full = at - 1 + R.PivotLength
+	if n == full then
+		return SeoulRowsRead.localFrame(kit, numsFrom(c, at, R.PivotLength))
+	elseif n ~= at - 1 then
+		return fail(c.where, `{n} cells, but a TabletPlaces row takes {at - 1}, or {full} with its offset`)
+	end
+	return nil
+end
+
 local function readFixtures(set: Set, tables: { [string]: unknown }, kit: SeoulKit)
 	local n = #set.parts
 	local E, I, TP, TS = C.Emitters, C.Interiors, C.TabletPlaces, C.TabletSeats
@@ -770,6 +806,7 @@ local function readFixtures(set: Set, tables: { [string]: unknown }, kit: SeoulK
 			key = str(c, TP.key, false),
 			name = str(c, TP.name, false),
 			tablet = bool(c, TP.tablet),
+			offset = placeOffsetOf(c, kit),
 		})
 	end
 	for _, c in rowsOf(tables, K.TabletSeats, set.strings) do

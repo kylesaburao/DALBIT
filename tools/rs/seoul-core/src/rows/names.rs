@@ -200,6 +200,12 @@ pub const ATTR_SCALAR_LEN: usize = 1;
 /// write them).
 pub const MODEL_COLUMNS_WORLD_PIVOT: [&str; PIVOT_LEN] = ["wx", "wy", "wz", "wyaw", "wpitch", "wroll"];
 
+/// The TabletPlaces columns after its fields, optional (SeoulNames.Rows.TabletPlaceTail.offset): the place's CFrame
+/// relative to its part, {x, y, z, yaw, pitch, roll} in the part's own plan axes (x along sx, y along sy, z up) and
+/// composed as rows.md's transform composes a part; a row without them puts the place at its part's own CFrame. Rust
+/// only (the Python pages never write them).
+pub const TABLET_PLACE_COLUMNS_OFFSET: [&str; PIVOT_LEN] = ["ox", "oy", "oz", "oyaw", "opitch", "oroll"];
+
 /// A Scripts row's source key `SkyGlow`: mirrors SeoulNames.Scripts.SkyGlow (the Sky Garden ceiling's night glow and
 /// its recolour queue, with Kit.SkyArt's values on the model).
 pub const SCRIPTS_SKY_GLOW: &str = "SkyGlow";
