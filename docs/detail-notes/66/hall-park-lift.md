@@ -9,8 +9,9 @@ runtime (the car, two stops, doors and a call, through DalbitLifts). The source 
 
 - **J frame** (the table's): x is the plate's east, z is the plate's south, y is studs above the street, origin on
   GUST's axis.
-- **Plate** (`Kit.Building`): plate x = J x + 68; plate y = 134 - J z. Turned and raised by `Kit.Building` (yaw -30.928,
-  y0 12), so world y = J y.
+- **Plate** (`Kit.Building`): plate x = J x + 68; plate y = 134 - J z, turned by `Kit.Building` (yaw -30.928).
+- **World height:** world y = J y less the street datum's 2,000 (`ContextPlan.GROUND_Z`), so the 151 cab floor at J
+  2,032 is world 32, level with 151.
 
 ## The shaft
 
@@ -56,3 +57,5 @@ landings); the shaft glass is the stair's inner guard.
   - The build emits each marker collide-off and without a shadow, centred on its mount wall, with its front face
     (LookVector) toward the user. gust-sky's runtime sets Transparency 1 and turns CanQuery and CanTouch off at server
     start; it reads only a marker's horizontal place and facing.
+  - The stop labels are the runtime's: the displays show the park stop's name and the HUD chip shows "PARK"
+    (brief 66 21.33).

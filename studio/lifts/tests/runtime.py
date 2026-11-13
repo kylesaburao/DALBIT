@@ -60,13 +60,15 @@ def source(path):
 
 
 def main(harness_file="runtime.luau"):
-    """Runs harness_file (beside this driver) after PROLOGUE on the bundle; towerrun.py runs its own through here."""
+    """Runs harness_file (beside this driver) after PROLOGUE on the bundle; towerrun.py runs towerrun.luau and
+    parkrun.luau through here."""
     with open(os.path.join(HERE, harness_file), encoding="utf-8") as f:
         harness = PROLOGUE + f.read()
     paths = {name: "studio/lifts/" + name + ".luau"
              for name in ("Lifts", "LiftGeometry", "LiftBodies", "LiftHolds", "LiftConfig", "LiftBuild", "LiftParts", "ServiceBuild", "Dispatch",
                          "ServiceLift", "LiftRules", "LiftTypes", "LiftTowers", "LiftFrame", "LiftBanks", "SeoulBanks",
-                         "LiftTowerRows", "LiftFields", "LiftState", "LiftCars", "LiftLoop", "LiftArrive", "LiftDepart")}
+                         "LiftTowerRows", "LiftFields", "LiftState", "LiftCars", "LiftLoop", "LiftArrive", "LiftDepart", "ParkLift",
+                         "ParkGeometry")}
     paths.update({name: "studio/lifts/client/" + name + ".luau"
                   for name in ("LiftGui", "LiftNames", "Rumble", "LiftRead", "LiftWorld", "LiftDoors", "LiftDisplays",
                                "LiftHud", "LiftHudLayout", "LiftRide", "LiftPrompts", "LiftLoad")})

@@ -1,14 +1,16 @@
 --!strict
 -- The updraft (brief 30, README section 32), on each client. Two jobs:
---   The carry: the local player owns their character, so this client carries it. Every frame, a root past a live fall
---   edge's guard (UpdraftRules.zoneOf: its band, or the net under it) starts a carry (UpdraftRules.carry: out, hang,
---   back) driven by a LinearVelocity on the root, capped at Strength (NetStrength for the net's gust) body weights, its
---   velocity the curve's plus Gain times the distance off it: a force, so the body is carried, never stopped by a
---   wall. A body in the net too far for a gust (Direct) is set down at once on its set-down point, and the client
+--   The carry: the local player owns their character, so this client carries it. Every frame it steps its body's fall
+--   (UpdraftFall: airborne by the Humanoid's state, else where the feet stand), so a court catches only a fall onto
+--   it; a root past a live fall edge's guard (UpdraftRules.zoneOf: its band, or the net under it) starts a carry
+--   (UpdraftRules.carry: out, hang, back) driven by a LinearVelocity on the root, capped at Strength (NetStrength for
+--   the net's gust) body weights, its velocity the curve's plus Gain times the distance off it: a force, so the body
+--   is carried, never stopped by a wall. A body in the net too far for a gust (Direct) is set down at once on its set-down point, and the client
 --   asks the server (Kit.Updraft.GustRequest) to announce its gust, which it does once its scan has seen the body out
 --   past the guard and then on the set-down row (the server announces every other gust itself). The carry lets go
 --   at its end, with the body just over the floor, or when the body is CarryBreak off the curve (moved by something
---   else: the server's set-down); a body still past the guard (caught on something) starts another.
+--   else: the server's set-down), keeping no more than the curve's own speed (UpdraftRules.release), so a broken carry
+--   never throws the body; a body still past the guard (caught on something) starts another.
 --   The gusts: the server marks every character whose carry starts (the attributes GustAttribute and KindAttribute),
 --   and this client plays each one at that character: the gust's sound (an AudioPlayer in its root, wired to an
 --   emitter there, so 3D and in the Mixer's Effects group as a character's sound; swelling over the rise, rising in
@@ -23,7 +25,8 @@
 -- through the building frame (Kit.Building, by DalbitShared.BuildingFrame), the Sky Garden's by Kit.world's mapping;
 -- the edges from ReplicatedStorage.DalbitPlayer.UpdraftConfig (Kit.Updraft.Config), which
 -- ServerScriptService.DalbitPlayer.Updraft publishes with NetBottom: one child Configuration per edge, its
--- LiveAttribute true while its owner is built, with a child Configuration per piece. The gust's sound is preloaded.
+-- LiveAttribute true while its owner is built, with a child Configuration per piece, spared box and court. The gust's
+-- sound is preloaded.
 -- LocalScript (RunContext Client) at ReplicatedStorage.DalbitPlayer.Updraft. Mirror of
 -- studio/player/client/Updraft.client.luau in the project folder.
 local ContentProvider = game:GetService("ContentProvider")
@@ -40,6 +43,7 @@ local folder = script.Parent
 local PlayerNames = require("./PlayerNames")
 local Names = require("./UpdraftNames")
 local Rules = require("./UpdraftRules")
+local Fall = Rules.Fall
 local INSTANCE = Names.Instance
 local SHARED = PlayerNames.Shared
 local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
@@ -151,6 +155,9 @@ type Carry = {
 	root: BasePart,
 }
 local carry: Carry? = nil
+-- the local body's fall (UpdraftFall), and the root it is for: a new root starts it again
+local fall = Fall.new()
+local fallRoot: BasePart? = nil
 
 local function stop()
 	local c = carry
@@ -205,6 +212,13 @@ RunService.Heartbeat:Connect(function()
 	if carry ~= nil and carry.root ~= root then
 		stop()
 	end
+	if fallRoot ~= root then
+		Fall.reset(fall)
+		fallRoot = root
+	end
+	local up = rootUp(humanoid, root)
+	local at = placeOf(root.Position)
+	Fall.step(fall, Fall.isAirborne(humanoid:GetState().Name), at, up)
 	local c = carry
 	if c ~= nil then
 		local t = os.clock() - c.t0
@@ -217,6 +231,8 @@ RunService.Heartbeat:Connect(function()
 			root.AssemblyLinearVelocity = vel
 		elseif off.Magnitude > K.CarryBreak then
 			stop()
+			local v = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = v * Rules.release(v.Magnitude, vel.Magnitude)
 		else
 			c.lv.VectorVelocity = vel + off * K.Gain
 		end
@@ -225,7 +241,7 @@ RunService.Heartbeat:Connect(function()
 	if root.Anchored or humanoid.SeatPart ~= nil then
 		return
 	end
-	local zone = Rules.zoneOf(edges, K, placeOf(root.Position), netBottoms, rootUp(humanoid, root))
+	local zone = Rules.zoneOf(edges, K, at, netBottoms, up, fall)
 	if zone ~= nil then
 		begin(model, humanoid, root, zone)
 	end

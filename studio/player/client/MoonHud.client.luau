@@ -50,8 +50,9 @@
 -- Sizes are px at ReferenceHeight under the panel's UIScale p while wide (MoonLayout.panelScale), device px while compact.
 -- The layout is worked anew on a change of the screen, the discs present, the header's width, the shown tab, or the
 -- shown box's size as far as its sizing reads it (MoonPanel.contentChanged), and the tab is drawn anew when the mode
--- flips. While the panel is open the toast stands in the topbar strip above it. Each draw hands the tab its mode, p,
--- MoonType and a fresh focus record; a switch by the track or LB/RB then lands the gamepad on its focus.first.
+-- flips or the compact body moves to the other room (MoonPaneCompact.redraws: a phone turning, a window resized).
+-- While the panel is open the toast stands in the topbar strip above it. Each draw hands the tab its mode, p, MoonType
+-- and a fresh focus record; a switch by the track or LB/RB then lands the gamepad on its focus.first.
 -- Connections: the ones this script makes for its own lifetime are held in `connections`, the camera's and the
 -- character's replaced with them, and all of them (the modules' too) end when the HUD's GUI is destroyed (it never
 -- resets); a tab's rows' are MoonLook's, ended when the tab is drawn anew.
@@ -94,6 +95,7 @@ local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
 local MoonOwnedTab = require("./MoonOwnedTab")
 local MoonPane = require("./MoonPane")
+local MoonPaneCompact = require("./MoonPaneCompact")
 local MoonPaneRules = require("./MoonPaneRules")
 local MoonPanel = require("./MoonPanel")
 local MoonPreview = require("./MoonPreview")
@@ -289,13 +291,17 @@ local function sizing(): MoonLayout.Sizing
 end
 function placeAll()
 	local mode = state.mode
+	local before: MoonPaneCompact.Laid = { compact = mode == MoonLayout.Mode.Compact, roomH = state.roomH }
 	local still = not state.open or player:GetAttribute(REDUCE_MOTION) == true
 	if panel.layout(player, state, sizing(), still) then
 		toast.place()
 	end
 	if state.mode ~= mode then
 		preview.setMode(state.mode) -- the live budget for the mode
-		render() -- the tab drawn for the other mode, the figure at its size
+	end
+	local after: MoonPaneCompact.Laid = { compact = state.mode == MoonLayout.Mode.Compact, roomH = state.roomH }
+	if MoonPaneCompact.redraws(before, after, V, D) then
+		render() -- the tab drawn for the other mode or compact room, the figure at its size
 	end
 end
 for _, c in EdgeSlot.watch(player, D.EdgePresence, placeAll, D.EdgeJumpAttribute, D.EdgeCoverAttribute) do

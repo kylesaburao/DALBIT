@@ -168,7 +168,7 @@ local function childReader(q, kind: string)
 	end
 end
 
-test("published fields round trip (fromConfig): pieces and spared boxes, without and with the walls", function()
+test("published fields round trip (fromConfig): pieces, spared boxes and courts, without and with the walls", function()
 	local all = table.clone(edges)
 	table.move(walled, 1, #walled, #all + 1, all)
 	for _, e in all do
@@ -178,6 +178,9 @@ test("published fields round trip (fromConfig): pieces and spared boxes, without
 		end
 		for _, b in e.spared do
 			table.insert(readers, childReader(b, Rules.Child.Spared))
+		end
+		for _, b in e.courts do
+			table.insert(readers, childReader(b, Rules.Child.Court))
 		end
 		local c = Rules.fromConfig(function(k)
 			return e[k]
@@ -192,6 +195,12 @@ test("published fields round trip (fromConfig): pieces and spared boxes, without
 		for i, b in e.spared do
 			for _, k in Rules.SPARED do
 				near(c.spared[i][k], b[k], e.name .. " spared box " .. i .. " " .. k)
+			end
+		end
+		near(#c.courts, #e.courts, e.name .. " courts")
+		for i, b in e.courts do
+			for _, k in Rules.COURT do
+				near(c.courts[i][k], b[k], e.name .. " court " .. i .. " " .. k)
 			end
 		end
 		for _, k in Rules.STRINGS do
@@ -629,6 +638,37 @@ test("a request too long after the fall, or never set down, is refused; one the 
 	truthy(c.requested == nil, "and spent")
 end)
 
+-- Catches a row seen only before the request lands (TestPlace's walk-off from the W steps: the set-down replicated
+-- before the GustRequest, and the body walked on off the row before the next scan), which was refused NotSetDown.
+test("a set-down row seen just before the request lands plays; one before the fall, or too early, does not", function()
+	local s: Rules.Announcements = { busyUntil = 0 }
+	Rules.settle(s, true, false, 10, K)
+	truthy(Rules.settle(s, false, true, 10 + K.Scan, K) == nil, "the row seen with no request yet")
+	s.requested = 10 + K.Scan * 1.5
+	truthy(Rules.settle(s, false, false, 10 + K.Scan * 2, K) == VERDICT.Play, "walked on off the row: still Play")
+	-- a row seen before the body went out is not this set-down's
+	local b: Rules.Announcements = { busyUntil = 0 }
+	Rules.settle(b, false, true, 20, K)
+	Rules.settle(b, true, false, 20 + K.Scan, K)
+	b.requested = 20 + K.Scan * 1.5
+	truthy(Rules.settle(b, false, false, 20 + K.Scan * 2, K) == nil, "a row before the fall: waits")
+	truthy(
+		Rules.settle(b, false, false, 20 + K.Scan * 2 + K.NetLatency * 2, K) == VERDICT.NotSetDown,
+		"a row before the fall: NotSetDown"
+	)
+	-- a row seen more than NetLatency before the request is not its set-down's (the fall still inside SetDownWindow)
+	local e: Rules.Announcements = { busyUntil = 0 }
+	Rules.settle(e, true, false, 30, K)
+	Rules.settle(e, false, true, 30 + K.Scan / 4, K)
+	local asked = 30 + K.NetLatency + K.Scan / 2
+	e.requested = asked
+	truthy(Rules.settle(e, false, false, asked, K) == nil, "a row long before the request: waits")
+	truthy(
+		Rules.settle(e, false, false, asked + K.NetLatency * 2, K) == VERDICT.NotSetDown,
+		"a row long before the request: NotSetDown"
+	)
+end)
+
 test(
 	"the request's limiter: one per GustRequestGap per player, the gap a Direct gust's length; forget clears",
 	function()
@@ -755,12 +795,15 @@ local SEATED_UP = ROOT_UP / 2 -- a seated body's root over its seat: the tests' 
 -- the portal ends alone, with and without the walls: the tests give one plan point to both owners, so a point by
 -- the portal also stands under the Sky Garden, whose net is not the portal's
 local ENDS, ENDS_TODAY = { wSouth, wNorth }, { south, north }
-local function zoneIn(list, x: number, y: number, z: number)
-	return Rules.zoneOf(list, K, both(x, y, z), NET_BOTTOMS, ROOT_UP)
+local function zoneIn(list, x: number, y: number, z: number, fall: Rules.Fall?)
+	return Rules.zoneOf(list, K, both(x, y, z), NET_BOTTOMS, ROOT_UP, fall)
 end
-local function pastIn(list, x: number, y: number, z: number): boolean
-	return Rules.pastGuard(list, K, both(x, y, z), NET_BOTTOMS, ROOT_UP)
+local function pastIn(list, x: number, y: number, z: number, fall: Rules.Fall?): boolean
+	return Rules.pastGuard(list, K, both(x, y, z), NET_BOTTOMS, ROOT_UP, fall)
 end
+-- a body airborne in a fall that began with its feet on the main floor (UpdraftFall), in both owners' terms
+local FROM_MAIN: Rules.Fall =
+	{ airborne = true, from = { [OWNER.Building] = Plan.Z_MAIN, [OWNER.SkyGarden] = Plan.Z_MAIN } }
 local function sameZone(got, want, what: string)
 	truthy(got ~= nil and want ~= nil, what .. ": caught both ways")
 	truthy(got.kind == want.kind and got.edge.name == want.edge.name, what .. ": the same kind and edge")
@@ -792,6 +835,7 @@ test("the walls built: the portal ends catch under the deck's top and spare the 
 	for _, e in { south, north } do
 		near(e.catchTop, e.ceil, e.name .. " without the walls: up to its ceiling")
 		near(#e.spared, 0, e.name .. " without the walls: spares nothing")
+		near(#e.courts, 0, e.name .. " without the walls: no court")
 	end
 end)
 
@@ -813,35 +857,45 @@ test(
 	end
 )
 
-test("on every tier of the steps, standing or seated: never caught; on the slab past them: caught as today", function()
+-- Catches the steps or the slab past them read as a fall onto the court: a body standing there has its feet under
+-- the court's level (its fz, UpdraftFall), so it is neither caught nor seen out; and the steps' boxes lost: in a fall from
+-- the main floor a body over a tier is still spared, one over the slab past them caught as without the walls
+-- (studio/player/tests/updraft_court.luau has the court's falls).
+test("on every tier of the steps and the slab past them, standing or seated: never caught, never seen out", function()
 	for _, face in { "north", "west" } do
-		for i = 1, ST.Tiers do
+		for i = 0, ST.Tiers do
 			for _, up in { ROOT_UP, SEATED_UP } do
 				local x, y, z = onTier(face, i, up)
 				local what = face .. " tier " .. i .. " up " .. up
-				truthy(zoneIn(ENDS, x, y, z) == nil, what .. ": carried back off the steps")
-				truthy(not pastIn(ENDS, x, y, z), what .. ": seen out past the guard")
+				local standing = Rules.Fall.new()
+				Rules.Fall.step(standing, false, both(x, y, z), up)
+				truthy(zoneIn(ENDS, x, y, z, standing) == nil, what .. ": carried back off the steps")
+				truthy(not pastIn(ENDS, x, y, z, standing), what .. ": seen out")
 				truthy(zoneIn(ENDS_TODAY, x, y, z) ~= nil, what .. ": without the walls the net takes it")
+				-- in a fall from the main floor the steps' boxes alone keep a body on a tier; past them, as today
+				if i == 0 then
+					sameZone(zoneIn(ENDS, x, y, z, FROM_MAIN), zoneIn(ENDS_TODAY, x, y, z), what .. " in a fall")
+				else
+					truthy(zoneIn(ENDS, x, y, z, FROM_MAIN) == nil, what .. ": in a fall, carried back off the steps")
+				end
 			end
 		end
-		local x, y, z = onTier(face, 0, ROOT_UP)
-		sameZone(zoneIn(ENDS, x, y, z), zoneIn(ENDS_TODAY, x, y, z), face .. " slab")
-		truthy(pastIn(ENDS, x, y, z), face .. " slab: seen out past the guard")
 	end
 end)
 
 test("falling past either deck outside the steps' boxes: caught and set down as today", function()
-	-- just under the deck's top the band, under the net's top the net, far under a direct set-down
+	-- just under the deck's top the band, under the net's top the net, far under a direct set-down; the body falls from
+	-- the main floor, as a court's net takes only a fall
 	local kinds =
 		{ { DECK_TOP - Plan.Z_MAIN - 1, "Band" }, { -K.NetDepth - 1, "Net" }, { -K.GustReach - 10, "Direct" } }
 	for _, we in ENDS do
 		for _, hk in kinds do
 			local x, y, z = Rules.toPlan(we, (we.a0 + we.a1) / 2, trigger(we) + 1, hk[1])
 			local what = we.name .. " h " .. hk[1]
-			local got = zoneIn(ENDS, x, y, z)
+			local got = zoneIn(ENDS, x, y, z, FROM_MAIN)
 			sameZone(got, zoneIn(ENDS_TODAY, x, y, z), what)
 			truthy(got.kind == hk[2] and got.edge == we, what .. ": " .. hk[2] .. " at its own end")
-			truthy(pastIn(ENDS, x, y, z), what .. ": seen out past the guard")
+			truthy(pastIn(ENDS, x, y, z, FROM_MAIN), what .. ": seen out past the guard")
 		end
 	end
 end)
@@ -862,6 +916,7 @@ test("the walls change no other edge, and no portal field but its catch", functi
 		end
 		if not portal then
 			near(#we.spared, 0, e.name .. " spares nothing")
+			near(#we.courts, 0, e.name .. " has no court")
 		end
 	end
 	for _, p in { { at(deck, 120, 3, 6) }, { at(sgEast, 60, 3, 2) }, { at(sgSouth, 120, 4, -K.NetDepth - 1) } } do
@@ -872,16 +927,32 @@ end)
 test(
 	"the steps' boxes are the plate's: a turned, raised frame spares a seated root on a tier, not one on the slab",
 	function()
+		-- a fall from the main floor (plate terms), so the slab past the steps is caught and the tiers' spared boxes
+		-- alone keep a body there
 		for _, i in { 0, 1, ST.Tiers } do
 			local x, y, z = onTier("north", i, SEATED_UP)
-			local got =
-				Rules.zoneOf(ENDS, K, placed(MOVE, BuildingFrame.plateToWorld(MOVE, x, y, z)), bottoms(MOVE), SEATED_UP)
+			local wx, wy, wz = BuildingFrame.plateToWorld(MOVE, x, y, z)
+			local got = Rules.zoneOf(ENDS, K, placed(MOVE, wx, wy, wz), bottoms(MOVE), SEATED_UP, FROM_MAIN)
 			if i == 0 then
 				truthy(got ~= nil and got.edge.name == wNorth.name, "turned: the slab past the steps is caught")
 			else
 				truthy(got == nil, "turned: tier " .. i .. " is spared")
 			end
 		end
+	end
+)
+
+-- Catches a throw on a broken carry (the body CarryBreak off its curve, stopped or moved by something else): the body
+-- leaves at no more than the curve's speed, never the speed the force drove it to, up to Gain * CarryBreak over the
+-- curve's (dir1's case: a body lifted to plate z 77 and falling, over and over).
+test(
+	"a broken carry never throws: the body keeps no more than the curve's speed, at rest where the curve is",
+	function()
+		local thrown = K.Gain * K.CarryBreak + K.NetSpeed
+		near(thrown * Rules.release(thrown, K.NetSpeed), K.NetSpeed, "a throw cut to the curve's speed")
+		near(thrown * Rules.release(thrown, 0), 0, "at rest where the curve is")
+		near(Rules.release(K.NetSpeed / 2, K.NetSpeed), 1, "a slower body keeps its speed")
+		near(Rules.release(0, 0), 1, "a body at rest stays at rest")
 	end
 )
 

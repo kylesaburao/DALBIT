@@ -14,7 +14,8 @@
 //!   faces: a face facing down in the slab's plane, held by its element's declared slab seat
 //!   (`game::junction::seats`, `checks::coplanar::seated`), stands on the slab and shows nowhere (b6's ruling: the
 //!   kerbs' and shoes' undersides meet at lattice slivers of touching edges).
-//! - **Nothing inside the plate** (`keep::plate`, the keep-out `junction` itself is given).
+//! - **Nothing inside the plate** or the sitting steps outside it (`keep::plate`, the keep-out `junction` itself is
+//!   given).
 //! - **Each collar seated**: every grid point of a corner collar's footprint stands on stone (a drum, kerb or return).
 //! - **Each corner closed**: no grid point inside a corner of J, within the kerb's depth of both its faces, is open
 //!   slab: a part stands over it below the kerb's top.
@@ -400,13 +401,13 @@ fn no_same_way_coplanar_faces_of_different_finishes() {
     none("same-way coplanar faces of different finishes", &found);
 }
 
-/// No new part enters the building's plate.
+/// No new part enters the building's plate or the sitting steps outside it.
 #[test]
 fn nothing_enters_the_plate() {
-    let keep = plate().solid().unwrap();
+    let keep = plate().solids().unwrap();
     let found: Vec<String> = items()
         .iter()
-        .filter(|i| i.new && overlap(&i.solid(), &keep))
+        .filter(|i| i.new && keep.iter().any(|k| overlap(&i.solid(), k)))
         .map(Item::name)
         .collect();
     none("parts in the plate", &found);

@@ -29,11 +29,14 @@ Companion files (outside the place, in the project folder k-bbq-roblox/):
 Experience   A hangout with light roleplay and working Korean BBQ tables that
              players order from.
 Setting      Seoul, year 2100. The restaurant fills a two-floor structural
-             "sky junction" about 600 m up a ~1,200 m megatall. Other
+             "sky junction": it stands in junction storey J of the megatall
+             GUST, 2,000 to 2,092 studs above the street
+             (docs/detail-notes/64/rust-facades.md item 8, "Full 92"). Other
              megatalls stand at eye level.
 Tone         Quiet future. Technology is invisible; the future shows through
-             structural scale, impossible spans, bronze facade fins,
-             the 2100 skyline and distant air traffic. No neon, no holograms,
+             structural scale, impossible spans, walls clad in GUST's own
+             stone, steel and oak, the 2100 skyline and distant air
+             traffic. No neon, no holograms,
              no sci-fi surfaces. One exception (phase 5g, the user): the
              Sky Garden's lit ceiling art, a mosaic in many colours, matte
              by day and Neon at night only (section 27), for that ceiling
@@ -63,6 +66,15 @@ References   Contemporary Seoul hospitality interiors (concrete, pale oak,
              stainless, terrazzo, hidden light), Pan Pacific Orchard's sky
              garden for the portal, and transfer-slab towers with massive
              round columns for the structure.
+Walls        MOONLIGHT's outside is a room of GUST's junction storey (brief
+             66; docs/detail-notes/66/gust-room-design.md): the inner wall
+             of GUST's hall, made of what GUST's court-side glass wall is
+             made of at its levels: a stone base that steps down into the
+             park as sitting steps on the west and north-west, a steel band
+             at the main floor, an oak upper band with a warm line under
+             the ceiling. The view glass stays clear, with nothing in front
+             of it but steel caps on its mullions; the corridor's two ends
+             open onto gust-hall's bridges (sections 3, 5, 18).
 
 
 2. COORDINATES AND SCALE
@@ -75,11 +87,18 @@ Plan frame   Origin at the south-west corner of the floor plate.
              plan x = east, plan y = north, z = height above the lower floor's
              finished floor (the single height datum: every "+n" in the
              plans and this README is measured from it).
-World        plan x -> world +X, plan y (north) -> world -Z, plan z -> world
-             +Y. The plate's south-west corner is at world (0, 0, 0), so the
-             datum is world Y = 0 and world Y equals plan z. The origin is
-             one constant (Kit.Y0, section 17); moving the building later is
-             one PivotTo of Workspace.Dalbit.
+World        The Build constructs in Kit.world's space (plan x -> +X, plan y
+             (north) -> -Z, plan z -> Kit.Y0 + z, Kit.Y0 = 0; section 17) and
+             its last step sets the Building on the building frame
+             (Kit.Building, studio/build/BuildingFrame.luau): plate point
+             (68, 134), on GUST's axis, stands at site (1460.116, 231.491),
+             turned yaw -30.928 degrees (counter-clockwise from plan +x, a
+             positive turn about world +Y), with plate z = 0 at world Y 12.
+             The street is world Y -2,000, so the lower floor (the datum) is
+             2,012 above it and the main floor 2,032, inside storey J
+             (2,000 to 2,092). Plate terms (x east, y north, z up) stay the
+             plate's own; world coordinates come through the frame
+             (BuildingFrame.toWorld).
 Doors        All 10 high (DOOR_H) but the lift doors, 8.5 (LIFT_DOOR_H,
              landing and car; the lobby wall fills their openings over it).
              Widths: 14 sliding openings (portal, east wing),
@@ -109,17 +128,21 @@ Core              48 x 48 at x 44-92, y 116-164, walls 2 thick in board-formed
                   (north-west, opens west to the kitchen on the main floor
                   and north on the lower floor). No other columns in the
                   plate.
-Mega-decks        12 deep, above and below the junction. Their edges are
-                  exposed board-formed concrete bands with one recessed brass
-                  line. Tower floors continue above and below.
+Mega-decks        12 deep, above and below the junction. Their bodies and
+                  the main slab's edge stand Kit.Room.CladIn in from the
+                  plate edge, behind the walls' cladding (section 18,
+                  Room), with no edge bands. Tower floors continue above
+                  and below.
 Heights (z)       -12 deck bottom | 0 lower floor | 16 lower ceiling |
                   20 main floor | 44 oak rafts | 68 soffit | 80 deck top.
 Main floor        One 48-stud volume under the soffit. Dining zones are
                   defined by floating oak-slat rafts at +44 (24 above the
                   main floor).
 Lower floor       16 clear. HWA has solid perimeter walls inside the facade:
-                  no views. ECLIPSE (north and east facades) and UMBRA (east
-                  and south) have no wall behind the facade: their glass is
+                  no views; the facade's panes in front of them are TowerOak
+                  panels (Kit.Room.Finish.Oak). ECLIPSE (north and east
+                  facades) and UMBRA (east and south) have no wall behind
+                  the facade: their glass is
                   black-tinted EclipseGlass (section 7), so the city shows
                   dimly through it.
 
@@ -536,11 +559,25 @@ Wind portal       Open-air passage x 144-200, open at the north and south
                   both ends five oak loungers with cream cushions, an
                   upholstered back and a rolled towel, two square umbrellas
                   in the gaps between them, and a long dark-stone bench,
-                  facing out to the open ends; an oak lean rail on the
-                  inside of each end's balustrade and two telescopes
-                  against it (TELESCOPES). The open ends get a glass
-                  balustrade, nothing over it: the updraft carries a
-                  player who jumps it back inside (section 32).
+                  facing out to the open ends. At each end a glass
+                  balustrade, nothing over it, runs from the interior
+                  glass to a steel gate post, with an oak lean rail on its
+                  inside that ends on the post's face
+                  (Kit.Room.LeanRailEnd) and one telescope against it (the
+                  TELESCOPES outside Kit.Room.Gate). East of that post the
+                  corridor's end is open Kit.Room.GateClear clear (the
+                  primary-route width) to a second post on the end
+                  mullion: Kit.Room.Gate, the main floor's way out onto
+                  gust-hall's bridge. Under the opening a deck piece
+                  (Kit.Room.Deck: oak boards on a steel frame, in the
+                  bridge's own sections) runs Kit.Room.Deck.Out out from
+                  the plate edge, between two guards in the bridge
+                  guard's section (Kit.Room.Guard: a clear pane under a
+                  steel rail), and the bridge's deck and guards butt
+                  them. Titanium cap plates on the posts, titanium clamps
+                  where the panes meet them and a steel threshold on the
+                  boards (Kit.Room.Detail). The updraft catches a player
+                  who falls past the ends under the deck (section 32).
                   The terrace drinks cart (phase 6b2, decisions 25, 29,
                   59; Plan CART_*, x 178.4-191, y 36-46): just north of
                   the south bench, an aisle off it, its back to the
@@ -579,7 +616,8 @@ East wing         Glass dining pavilion x 200-240, entered from the portal
                   window bar, two walnut ledges broken round C1-C3 with 34
                   stools facing the city; the service station at the north
                   end.
-Facade            Full-height glass between static vertical fins. Inside
+Facade            Full-height glass between mullions, each capped outside
+                  in steel (section 18, Room), with no fins. Inside
                   each bay (I10) a black-stone sill at the glass's foot,
                   stopping where a piece stands against the glass, and
                   under the soffit a dark bronze shade pocket with a rolled
@@ -4726,20 +4764,25 @@ the lower floor (phase 4), lit and with sound (phase 5b), with ECLIPSE in full
 detail (phase 5c1), HWA lower and UMBRA in full detail (phase 5c2), every
 joint built by the joint rule (phase 5j) and the main floor, portal and east
 wing in detail with the restrooms, lobbies and stair (phase 5c3), and its
-sound for phase 5d (section 14). The place's live Building is built from
-main 116e9ef (phases 5c3, 5d, 5o's lift leaves, the ECLIPSE cue reader, the
-lift halls' lighting and the lobby lift hardware removed): 50,559 parts, 415
-lights (252 shadowed), 5,881 structural parts (all locked), 0 unanchored, 650 seats; the 24 lift
-landing leaves are unlocked and not structural (section 22); the slice 536
-parts, vertical-slice.sums 545 / 227674723. The cap is about 250,000 parts for the
-whole place (Moonlight, the context, the Sky Garden and the ground district),
-with streaming (phase 5o). Its root also holds Ambient, the client motion
-script (section 13). One folder per system; the fit-out sits in zone folders
-inside them, props in each zone's Props folder:
+sound for phase 5d (section 14), and its walls as a room of GUST (brief 66,
+the Room system below). The place's live Building is built from main
+596512cb2 (brief 66's walls turn, 2026-11-13): building.sums 58,558 rows
+(checksum 461340516), 57,473 parts, 459 lights, 7,904 structural parts (all
+locked), 0 unanchored, 870 seats; the 24 lift landing leaves are unlocked
+and not structural (section 22); Workspace holds 400,508 parts.
+ServerStorage.Building_PreGustRoom holds the Building as it stood before
+the walls turn, until brief 66's phase gate. The slice 536 parts,
+vertical-slice.sums 545 / 227674723 (Build.slice builds no Room). The part
+cap is in docs/ops/rules.md "The part cap" (the whole place: Moonlight, the
+context, the Sky Garden and the ground district, with streaming). Its root
+also holds Ambient, the client motion script (section 13). One folder per
+system; the fit-out sits in zone folders inside them, props in each zone's
+Props folder:
   Structure  Mega-decks below (-12..0, dropped under the dance pit and the
              sunken lounge) and
-             above (68..80) with board-formed edge bands and the recessed
-             brass line on all four faces; main slab (16.2..19.8) with the
+             above (68..80), their bodies and the main slab's edge
+             Kit.Room.CladIn in from the plate edge behind Room's cladding,
+             with no edge bands; main slab (16.2..19.8) with the
              stair void, a shallow recess under each water channel
              (Slab_ChannelRecess, top 18.7) and bare-slab ledges outside the
              facade glass; eight mega-columns and the cruciform B2, 0..68,
@@ -4762,19 +4805,50 @@ inside them, props in each zone's Props folder:
              the one owner of the shoe and glass specs, as for the pit and
              VIP rails).
   Envelope   Main-floor facade bays on all six facade runs (glass 20..68,
-             fins 0..68 every 6, turned 25 deg toward the west on the south
-             face and parallel on the others; at each plate corner a square
-             MULLION_D post owned by the west or east line, the meeting
-             line's glass, sill and head stopping on it; each fin seated
-             within its mullion's or corner post's outer face, its root
-             narrowed onto it by two wedges, Kit.run);
-             the lower floor's glass and
-             mullions (0..16) all round, with fins 0..16 under the open
-             portal: house Glass in front of HWA's solid walls, EclipseGlass
+             no fins; at each plate corner a square MULLION_D post owned by
+             the west or east line, the meeting line's glass, sill and head
+             stopping on it); the lower floor's glass and mullions (0..16)
+             all round, no fins: TowerOak panels (Kit.Room.Finish.Oak) in
+             front of HWA's solid walls, EclipseGlass
              (TintedGlass) on the five panes along ECLIPSE and UMBRA
              (LowerNorthPortal, LowerNorthWing, LowerEast, LowerSouthPortal,
              LowerSouthWing; Plan.TINTED_GLASS), the south glass split at
              x 144.
+  Room       MOONLIGHT's walls as a room of GUST (brief 66; Build/Room and
+             Build/RoomSteps; docs/detail-notes/66/gust-room-design.md
+             sections 3 to 6 and 13 to 15), built after Envelope, its
+             Steps zone last. Kit.Room.Built is the one switch: off, the
+             Building has no Room folder, and the fins, the deck edge
+             bands, the closed corridor ends and the uncut lean rails and
+             telescopes come back. Every value is Kit.Room's, every finish
+             a Kit.Room.Finish role naming a Kit.SeoulTowers.Finish entry
+             (Stone TowerConcrete, Joint, Steel TowerSteel, Oak TowerOak,
+             Glow, Fixing TowerAccentMetalGust: GUST's titanium). The
+             keep-outs (Kit.Room.KeepOut) are reserved first: every piece
+             stands inside the plate but the steps and the corridor ends'
+             deck pieces; the near-view strips and plates that stand
+             Kit.Room.Proud past a keep-out face are exact declared
+             entries (Room.Declared, RoomSteps' PAST). building.sums rows:
+             Room 1,408, Room/Steps 1,645.
+             Room: the stone base on the S and E faces and the N face east
+             of the steps (a kerb, two courses jointed on the mullion
+             lines, quoins at the SE and NE corners), a stone cap round all
+             four under the lower floor; the steel band at the main floor
+             with two titanium fixing plates on each mullion line; steel
+             caps on every mullion and corner post, their full height; the
+             upper band (a steel lintel over the glass head, the oak frieze
+             and battens, a steel lip, the warm line in TowerGlow under the
+             roof deck); the joints on the kerb and the cap
+             (Kit.Room.Detail).
+             Room/Steps (Kit.Room.Steps): five sitting steps, Tiers, Rise
+             and Tread, on the W face and the N face to its east cheek
+             (Kit.Room.KeepOut.StepsW, StepsN), facing the park; a stepped
+             stone cheek at each open end, one corner block a tier at NW,
+             the stone backing behind them; walking aisles at the house
+             riser, steel nosing lines on every tread, joints on the risers,
+             treads and cheeks; and 192 oak seat pads (Seats, the house's
+             Sit prompt, players only: no NPC seat group) with steel cleats
+             and board lines.
   Main       8 x 8 stone floor (the slice bay's field unchanged plus the rest
              of the interior, its tiles trimmed to the channels), the south
              oak raft (every raft with brass slat caps and turnbuckled
@@ -4805,9 +4879,11 @@ inside them, props in each zone's Props folder:
              sliding openings (panels parked); paving (the slice strip's
              field plus the north field); LawnBed, the full lawn with kerbs;
              the slice cabana and terrace grill (with the seating response
-             and its ember light); the balustrade at both open ends (no
-             wall over it: the updraft, section 32); the oak-slat soffit
-             for the full length. Zones (offline): Terrace 2,546 + Props
+             and its ember light); at both open ends the balustrade to the
+             west gate post and the Kit.Room.Gate opening with its two
+             posts, guards and deck piece (section 5; Facade.portalEnd's
+             gate; no wall over it: the updraft, section 32); the oak-slat
+             soffit for the full length. Zones (offline): Terrace 2,546 + Props
              430 (five more terrace grills, six heaters, six light
              strings, the drinks cart's 156 parts (its body and canopy
              frame structural; its fridges, fittings, stools and lights
@@ -4816,7 +4892,8 @@ inside them, props in each zone's Props folder:
              Lawn 340
              (two more cabanas with their dressing, the game table),
              Garden 600 (11 planters with trees, pines and the herb box, 10
-             loungers, 4 umbrellas, 2 benches, 2 lean rails, 4 telescopes).
+             loungers, 4 umbrellas, 2 benches, 2 lean rails ending on the
+             west gate posts, 2 telescopes, none inside Kit.Room.Gate).
   EastWing   8 x 8 stone floor (its envelope is the x 200 glass line and the
              facade). Zone (offline): Dining 6,426 + Props 741 (the wing
              raft round C1-C3, the banquette and its eight 6-tops, eight
@@ -5509,6 +5586,39 @@ Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 cars'. Trays: ServiceLift (stand, load, Arrived, unload,
                 rackFree, call): a tray welded to a rack slot rides under the
                 car; load calls the car to its floor when it is not open there.
+Park lift       Kit.Lifts.Park (brief 66 items 21.2 and 21.33): a bank of
+                one car (ParkCar, number 7: the house's seventh lift)
+                between the two fixed glass cabs of the hall's tower, its
+                own dispatch, call panels and displays, no NPC tickets.
+                Its stops are keys of its own, never Kit.Lifts.Floors
+                (no passenger bank, NPC or teleport chip reaches them):
+                ParkMain on 151 at the corridor's north end (door east;
+                its figure 151 with 달빛 MOONLIGHT) and ParkCourt on J's
+                court (door north; its figure PARK with 공원, the HUD chip
+                PARK), published to the clients as a bank group (Towers,
+                Tower_Park, each stop's Fig_). gust-hall's hall build
+                makes the shaft, the cabs and plain named parts
+                (Kit.Lifts.Park.Names): both stops' leaves (ParkLiftDoor)
+                and seam strips (ParkLiftSeam), the cab floors
+                (ParkCabFloor151, ParkCabFloorPark) and the fittings'
+                markers (ParkCall151, ParkCallPark, ParkDisplay151,
+                ParkDisplayPark, ParkPanel: each centred on the wall face
+                its fitting mounts on, its LookVector toward the user).
+                ServerScriptService.DalbitLifts.ParkLift finds them by
+                name at server start (under the Building, then
+                Workspace), hides the markers (Transparency 1, CanQuery
+                and CanTouch off), and builds the car (an invisible Cab
+                on the 151 cab floor, CabH tall, with the hum and chime,
+                and the operating panel at ParkPanel in the cabs' corner
+                by both doors) and each stop's call panel and display on
+                its markers, at Kit's heights over its cab floor. Each
+                stop's leaves slide along their own wall. The ride is
+                the house's, a near one (RideNear): the car and everyone
+                aboard move straight between the two cabs. With no park
+                part in the place the bank stays off silently; with some
+                found and one missing or found twice it warns and stays
+                off. Offline tests: studio/lifts/tests/parkgeometry.luau
+                and parkrun.luau (towerrun.py's second case).
 Tower banks     Lift banks in other towers and below the street, declared
                 by data: Tower records (ServerScriptService.DalbitLifts.
                 LiftTowers, pure Luau: its header and types give the
@@ -6511,7 +6621,12 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               CompactTabPaddingX (8), else CompactTabPaddingXMin (4); a
               track still wider than its region scrolls across inside
               it (TrackScroll, StripFade at its ends), so nothing
-              overhangs the panel's edge. In Studio the LocalPlayer
+              overhangs the panel's edge; it scrolls the least that
+              shows the selected tab whole and clear of the fades, from
+              the track's model (MoonScrollRules.tabScroll), again when
+              the clip settles. A layout that turns the panel wide or
+              compact, or moves the compact body to the other room
+              (MoonPaneCompact.redraws), draws the tab anew. In Studio the LocalPlayer
               attribute MoonBalanceFixture (Kit.MoonPanel's
               BalanceFixtureAttribute, a whole MOON count) is the
               balance the panel shows, for captures (ProfileState,
@@ -6523,7 +6638,11 @@ Panel         One glass plate in the Panel plate role (CornerRadius),
               of DRAG TO TURN; LB and RB step through the tabs, B steps
               back or closes, Y toggles the preview's views. Under an edge line the tab's body scrolls when the
               screen cuts it short, its scroll bar (RingWidth, Rest) drawn
-              only then. Sections SectionGap apart with a rule
+              only then. A section title partly past the top or bottom
+              edge of any scroller holding it (the body, SHOP's and
+              OWNED's grids) shows nothing until it is whole in view
+              (MoonHeadings, MoonScrollRules.headingShows): no title is
+              cut through its letters. Sections SectionGap apart with a rule
               (HudLines.rule) across; headings Primary, a row's label
               Secondary, every value Primary. Every row action is a
               HudChips RowAction (RowActionWidth, 120 px) at its row's
@@ -7078,21 +7197,34 @@ Edges         UpdraftRules.edges, from Plan, Kit.Detail, SkyGardenPlan and
               glass lines INT_X and PORTAL_X1, on Z_MAIN, open to the soffit;
               the lean rail on its inside). While Kit.Room.Built is on (the
               walls' corridor-end deck and sitting steps), they catch only a
-              body under the deck's top (Kit.Room.Deck.Boards) and never
-              inside the steps' boxes (Kit.Room.KeepOut.StepsW and StepsN);
-              with it off, they catch as before the walls. SkyGardenSouth, SkyGardenNorth,
+              body under the deck's top (Kit.Room.Deck.Boards), inside J
+              (Kit.Updraft.Court: GUST's block 2 less its offset about
+              Kit.Building's plate point) and never inside the steps' boxes
+              (Kit.Room.KeepOut.StepsW and StepsN); on the court round the
+              plate (Kit.Room.KeepOut.Plate) they catch only a fall (brief 66
+              answer 21.34, the user: "Catch falls only"): a body airborne
+              (its Humanoid Jumping or Freefall) whose feet last stood at or
+              above the court's level, midway between the steps' top tier and
+              the lowest floor (Plan.Z_LOWER), half the cap's height (CapH)
+              from each (UpdraftFall). Standing, walking or jumping on the
+              court, its benches or the steps is left alone, and a body that walks off
+              the steps onto the court stays there. With it off, they catch as
+              before the walls. SkyGardenSouth, SkyGardenNorth,
               SkyGardenEast and ObservationDeck (west): the Sky Garden's guard
               ring (SkyGardenPlan.GUARD round its rect), open to the garden's
               ceiling, on the garden's floor, with the deck's span along a
               side a step DECK.rise up (UpdraftRules.floorAt). Each edge
               carries its pieces (UpdraftRules.pieces): the furniture in its
               sweep, the portal's telescopes and the deck's telescopes and
-              plates (the loungers stand clear of it). Not fall edges: the
-              lower floor under the portal (glazed: Facade.lowerLines'
-              LowerSouthPortal and LowerNorthPortal), the stair void (it lands
-              on the lower floor), the lift shafts (section 22, Void net), the
-              district's deck and sunken market (guarded; a fall lands on the
-              street).
+              plates (the loungers stand clear of it); while Kit.Room.Built
+              is on they take the walls' cut, with no telescope inside
+              Kit.Room.Gate (UpdraftRules.inGate) and each lean rail ending
+              at Kit.Room.LeanRailEnd (UpdraftRules.leanRails). Not fall
+              edges: the lower floor under the portal (glazed:
+              Facade.lowerLines' LowerSouthPortal and LowerNorthPortal),
+              the stair void (it lands on the lower floor), the lift shafts
+              (section 22, Void net), the district's deck and sunken market
+              (guarded; a fall lands on the street).
 Zones         In an edge's terms (along it, out past its guard's centre line,
               up from its floor). The band: from BodyHalf past the guard's
               outer face (a player on the rail top is left alone) out to
@@ -7101,9 +7233,14 @@ Zones         In an edge's terms (along it, out past its guard's centre line,
               NetDepth under the floor down to where a body's feet are at the
               highest head the street reaches (DistrictPlan GROUND_Z + REACH:
               no one on the street or its deck, even on a prop a body tall, is
-              netted), out and along to NetOut. Pure tests on the root's
-              position, no parts. A band beats a net; among several zones, the
-              nearest set-down point wins. An edge is live while its owner is
+              netted), out and along to NetOut. The court (Kit.Room.Built):
+              anywhere else on it, a Direct set-down however near, as a gust
+              runs only from out past a guard; on the court the net and the
+              court take only a fall (above), the band the same either way.
+              Client and server each keep the body's fall, stepped every frame
+              or scan. Pure tests on the root's
+              position, no parts. A band beats a net or the court; among
+              several zones, the nearest set-down point wins. An edge is live while its owner is
               built (Kit.Updraft.OwnerBuilding, Workspace.Dalbit.Building;
               OwnerSkyGarden, Workspace.DalbitContext.SkyGarden, which no build
               makes).
@@ -7125,7 +7262,8 @@ Carry         The client script ReplicatedStorage.DalbitPlayer.Updraft carries
               rail), then down to SetDrop over standing height on the floor
               there, where it lets go. About 2 s in all. A body still past the
               guard at the end starts another; a body CarryBreak off the curve
-              (moved by something else) is let go.
+              (moved or stopped by something else) is let go with no more than
+              the curve's own speed (UpdraftRules.release), never thrown.
 Net           A root in the net within GustReach of its set-down point gets
               the stronger gust (NetStrength; its rise at NetSpeed, from
               OutTime to NetRiseMax, standing off the slab's edge within
@@ -7145,13 +7283,18 @@ Gusts         The server alone announces each gust, once per carry
               UpdraftConfig. The request is trusted for nothing: it passes
               DalbitShared.Limiter (one per GustRequestGap, a Direct gust's
               length, per player) and only marks the player; a scan plays its
-              Direct gust only when a scan saw the root out past a live guard
-              (UpdraftRules.pastGuard) no earlier than SetDownWindow before
+              Direct gust only when a scan saw the root out past a live guard,
+              or over its court with its feet last standing at or above the
+              court's level, as a fall onto the court is set down within a frame of
+              its catch (UpdraftRules.pastGuard), no earlier than SetDownWindow before
               the request and a scan sees it on a set-down row
               (UpdraftRules.atRow, within RowSlack), both within NetLatency
               of the request (UpdraftRules.settle). Every announcement spends that record, so
               one set-down plays one gust; a refused request is warned once
-              per reason. Every client then plays the gust at that
+              per reason, as is a request from a body no scan has seen
+              airborne (the Humanoid's state may not reach the server). Every
+              client then
+              plays the gust at that
               character: its sound, Kit.Sound.Assets.Gusts (the portal's city
               gusts, preloaded) as a one-shot, an AudioPlayer in the root
               wired to an emitter there (InverseTapered, SoundNear to
@@ -7167,11 +7310,14 @@ Values        Kit.Updraft; the client reads it from its copy of Kit
               (ReplicatedStorage.DalbitShared.Kit). The server publishes
               ReplicatedStorage.DalbitPlayer.UpdraftConfig
               (Kit.Updraft.Config): NetBottom, and one Configuration per edge
-              with its fields, Live and a Configuration per piece. Offline
+              with its fields, Live and a Configuration per piece, spared box
+              and court. Offline
               tests: studio/player/tests/updraft.sh (the edges and pieces, the
               zones, the set-down points clear of every piece, the carry's
               peaks, clearances and continuity, the sound's envelope, the
-              streaks, a client's Direct request and its limiter).
+              streaks, a client's Direct request and its limiter) and
+              studio/player/tests/updraft_court.luau (the court's falls, as
+              the client's frames and the server's scans sample them).
 Build         Facade.portalEnd builds the balustrade's shoe and glass, with
               nothing over them. The zones are script-made, with no parts. The live Portal is rebuilt from this kit
               at builder1's MOONLIGHT turn (brief 30).

@@ -1,44 +1,48 @@
 # b6: the Rust tower facades (brief 64)
 
-## Post-move pass and turn B (brief 66 answer 25, brief 67; 2026-11-13, the new b6)
-- **set_back: landed at main c4f3d9242** (no turn: `towers --check` 0 of 16 differ). `lower/set_back.rs`
-  `set_back_against` keeps the yield rule and the chain; a face's slot is the least s at least 1 + every yielded-to
-  face's slot with no fixed face of another finish in the plane s sets back over the moved face, worked out once, with
-  the end assertion `SET_BACK_CLASH`. A face pushed onto a part thinner than MIN_THICKNESS fails with Thin (never on
-  today's towers).
-- **Ridge rolls: closed, no change** (the director). Turn 3 moved one roll on each of GUST's edges 0, 2, 4, 6
-  (trim-7-{0,2,4,6}-0) outboard because the J roof-post shoes narrowed the inner gap; per-station data showed most
-  stations already use the outer stretch, so the moved roll joined its edge's main line. WIP of a per-edge lane rule
-  parked on `b6-66-rolls` 32c2f3b05 (no worktree).
-- **Doc comments** off the Luau files turn A deletes: `b6-66-docrefs` e25079fb3, landing through land.sh.
-- **Turn B (brief 67 L4, b6's four park asks):**
-  - `b6-67-parkplan` head 62d702c63 (worktree k-bbq-roblox-b6-parkplan): `page::park_plan` (ParkPlan and its
-    types, keyed tables in the agreed key order, `write`, `files(folder, on, fill)`, `PARK_RUNTIME` off, a stub filler
-    in towers.rs). skygate-sky said yes to the types. Pages unchanged; lands after turn A (the director).
-  - `b6-67-hooks` head 100f6499c (worktree k-bbq-roblox-b6-hooks, on old turnA-67 84bbc97cd): b5's Scripts row
-    300f13435 (cherry-pick of 3dcbc6984 without SkyCeiling.luau), the build mock's typeof EnumItem ec99a8a9c,
-    skygate-sky's TeaCushion names 3f95facf3, b5's TabletPlaces offset cells dabcb5c23 (b5's word), and 2cdb3e017:
-    `Hook::TabletPlace` (TeaTable on the study's centre block, Attachment on its top at the E side, seats the four
-    TeaCushions by Ref::Foreign; place and key from SkyGardenPlan's PAVILION.tablet, title Kit.SkyGarden.Name.en) and
-    `Hook::SkyGlow` (the 16 blocks and the seams, named Seam and tagged, in one `SkyCeiling` Model in SKY GATE's
-    container with Kit.SkyArt's attributes and the SkyGlow Scripts row, plus nine spill carriers). Its switch is a
-    local `run::park_runtime::PARK_RUNTIME`; spill is `None` until wired.
-  - `b6-67-stop` head 961a14448 (worktree k-bbq-roblox-b6-stop): role `SkyGarden` in `Kit.Lifts.TowerFloors`
-    (names from Kit.SkyGarden.Name), LegPark1 and LegPark2 the same; SKY GATE's SkyFloor row keeps its key and gains
-    an optional `role` (LIFT_ROLE), read by LiftTowerRows; pages regenerated (one line).
-  - **Left for the turn-B branch** (after turn A lands): rebase the three onto main; one switch
-    (`page::park_plan::PARK_RUNTIME`, dropping the local one) and `ParkRuntime.spill` from ParkPlan.frame and spill;
-    regenerate the pages once after the merge; README ~3830 (the staff chips' "SKY DECK" on SKY GATE); check the
-    crate's Kit reads against b5's option A (main 2f7f0ad75; Kit.Food.Menu is NotStatic, so the place isn't checked
-    against Kit, FoodRules.tabletPlace checks it); tell the director of any read option A broke before working round it.
-    skygate-sky's filler and the switch flip (its L3/L4) build on that branch.
-  - Turn B's expected diff names the seams' visible change: recoloured by the glow, Neon at night (the plan's spec;
-    the director: no need to ask).
-- **Reviews (the director, 2026-11-13):** dir1's gust-hall builds the interior hall in seoul-facades (src/game/hall/,
-  data/hall_pieces.json) and gust-room's implementer grows the Junction keep-out to its corridor-end steps (building
-  frame: West x -20..0, y 0..260; North x 0..144, y 240..260; z -11..0, plus a seated player's headroom). Their diffs
-  to shared crate files (mod.rs, layers.rs, junction rows, keep/, kit_refs) and the keep-out change come to b6 through
-  the director; nothing shared lands without b6's OK.
+## Handover record (2026-11-13, form: replacement at 400k; the director)
+- **Area:** unchanged (below): tools/rs/seoul-facades, studio/lifts' tower banks, Kit.SeoulTowers finishes, the
+  fit-out registry. Reviews of other builders' shared-crate diffs come to b6 through the director; nothing shared lands
+  without b6's OK.
+- **Landed (2026-11-13):** set_back c4f3d9242 (slot walk past fixed faces, `SET_BACK_CLASH`; byte-identical, no turn);
+  doc comments off turn A's deleted Luau 47051547d; this file.
+- **Closed:** the ridge rolls, no change (turn 3's moved roll joined its edge's main outer line; WIP parked on
+  `b6-66-rolls` 32c2f3b05, no worktree).
+- **Turn B (brief 67 L4, the user released it):** b6's part is `b6-67-turnB` (worktree k-bbq-roblox-b6-turnB),
+  signed off at ce2c6c7e7 and folded by skygate-sky into `skygate-sky-67-turnB-cand`:
+  - `page::park_plan` (ParkPlan, keyed tables, `write`, `plan(on, fill)` read once in src/bin/towers.rs, `files`);
+    `PARK_RUNTIME` is the one switch (skygate-sky's 30abef291 turns it on with its filler `park_plan_at`);
+  - b5's Scripts row and TabletPlaces offset cells (b5's word), the build mock's typeof EnumItem, TeaCushion names;
+  - `Hook::TabletPlace` (TeaTable, place/key from Kit.SkyGarden.Place/Key, title Kit.SkyGarden.Name.en, side from
+    SkyGardenPlan) and `Hook::SkyGlow` (the 16 blocks and seams, named Seam and tagged, in one SkyCeiling Model with
+    Kit.SkyArt's attributes, the SkyGlow Scripts row and nine spill carriers from ParkPlan.spill);
+  - role `SkyGarden` in Kit.Lifts.TowerFloors (LegPark1/2 the same names), SKY GATE's SkyFloor row's optional role;
+  - README's staff-chip sentence.
+  - **In flight at handover:** one commit on top of ce2c6c7e7 so the TabletPlace's SeatList and the four TeaCushion
+    Seats share one element (the Seoul fingerprint gate's "no cross-chunk reference" failed with 8 crosses:
+    park-4-1-0's TabletPlace pointing at garden_fit-1004-1-0's Seats). See "Turn B fix" below for its sha.
+  - Reviewed and OK on the candidate: skygate-sky's PackageValues slot (per-package reader, fingerprint in that
+    tower's key), the kiosk gate b52ec3b8d (`FitoutInputs.park: Option<&ParkPlan>`), the switch flip 30abef291, the
+    frame comment 7893c80b3.
+  - Turn B's expected diff names the seams' visible change (recoloured by the glow, Neon at night; the accepted plan).
+- **Reviews in progress (through the director, for dir1's builders):**
+  - gust-hall's shared.patch (d95addba, branch gust-hall-plants d75d6b23a): parts 1-4, 6, 8-10 OK; part 5 OK with
+    `mark_hall` (junction/table.rs:225) gated on HALL and one digest commit named; **part 7 blocks**: HALL must be read
+    once in run.rs and carried (Stage2.hall into checks::outcomes, gated on GLAZING && hall; `built_for(switch)` at
+    every caller; hall-off tests `built_for(Switch::Off)`). Then: re-review the changed hunks, `towers --check` HALL off
+    0 of 16 differ with no restore script, HALL on 0 blocking. Rulings given: layers ranking/seats shape, `of_min` at
+    Kit.Detail.COPLANAR_SET, the slot-scan bound `back > size - v.tol` (with the tol/2 and 2*tol tests), fsub rows
+    written by the junction package from hall_pieces.json through the hall's loader.
+  - gust-room's Junction keep-out growth (gust-room-xjunction 5438ba16b, 79dff28d4): OK with conditions (exact
+    COPLANAR_SET overreach entries on the Building side; towers --check 0 differing; lands with or after Kit.Room;
+    Kit.Room.KeepOut Static). Open: soffit slab 826's 1-stud overlap of the plate keep-out's bottom (visible or not).
+- **Next pass:** land `b6-67-jsize` 51908bf0a (`study::gust::J_BLOCK_SIZE` for gust-sky's court guard test, which then
+  imports it and `keep::JUNCTION_INSET` and reads Kit through tools/rs/kit); the queue under "Live state" below.
+- **Worktrees:** b6-turnB (turn B), b6-jsize (next pass), b6-docs2 (this file); removable: b6-setback, b6-docrefs,
+  b6-parkplan, b6-hooks, b6-stop.
+- **Rules learned:** a builder's message to an idle peer resumes it with the sender as caller, so its hand-back comes
+  to the sender (BUILDER.md: message an idle peer through the director); an extracted Kit copy of crate values wants a
+  guard test reading the crate's constants, not its source text.
 
 ## Handover record (2026-11-12, form: replacement; the user, for context size)
 - **Area:** the Rust Towers section (tools/rs/seoul-facades: GUST, NEEDLE and SKY GATE, their ground level, the

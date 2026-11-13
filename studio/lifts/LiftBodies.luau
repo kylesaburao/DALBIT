@@ -6,8 +6,9 @@
 -- MixLineStand, the updraft's set-down, the paired dance's joiner).
 --   LiftBodies.landing(floor, level)             -- floor `floor`'s landing (FloorLanding.Landing): a Kit.Lifts floor's
 --                                                -- own (FloorLanding.of: the Building's floors on Kit.Building, G on
---                                                -- Kit.GroundHall or the site by Kit.Arrival), any other (a tower
---                                                -- bank's) on the site at its level
+--                                                -- Kit.GroundHall or the site by Kit.Arrival), a park lift stop's
+--                                                -- (Kit.Lifts.Park.Stops) on Park.Frame at its level, any other (a
+--                                                -- tower bank's) on the site at its level
 --   LiftBodies.planXY(v, floor), planZ(v, floor) -- a world point's plan x and y, and its plan z, on floor `floor`:
 --                                                -- through its landing's frame
 --   LiftBodies.carry(from, to, cf)               -- cf, on landing from's floor, carried to landing to's: the same place
@@ -81,16 +82,22 @@ for key in L.Floors do
 	LANDINGS[key] = FloorLanding.of(Kit, key)
 end
 table.freeze(LANDINGS)
+-- the frame the park lift's stops stand on (Kit.Lifts.Park: each stop's level is its built cab floor's, passed in)
+local PARK_FRAME = Kit.Frames[L.Park.Frame]
 
 function LiftBodies.landing(floor: string, level: number): Landing
 	local own = LANDINGS[floor]
-	return if own ~= nil then own else FloorLanding.site(Kit, level)
+	if own ~= nil then
+		return own
+	end
+	return if L.Park.Stops[floor] ~= nil then { frame = PARK_FRAME, z = level } else FloorLanding.site(Kit, level)
 end
 
 -- plan x, y and z of a world point on floor `floor`, through its landing's frame
 local function planOf(v: Vector3, floor: string): (number, number, number)
 	local own = LANDINGS[floor]
-	return BuildingFrame.toPlate(if own ~= nil then own.frame else Kit.Site, v)
+	local frame = if own ~= nil then own.frame elseif L.Park.Stops[floor] ~= nil then PARK_FRAME else Kit.Site
+	return BuildingFrame.toPlate(frame, v)
 end
 
 function LiftBodies.turnOf(from: Landing, to: Landing): CFrame?

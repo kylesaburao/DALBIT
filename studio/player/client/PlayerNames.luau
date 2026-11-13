@@ -136,6 +136,8 @@ local PlayerNames = table.freeze({
 		MoonAlbumPane = "MoonAlbumPane",
 		MoonPreviewRules = "MoonPreviewRules",
 		MoonPreview = "MoonPreview",
+		MoonScrollRules = "MoonScrollRules",
+		MoonHeadings = "MoonHeadings",
 	}),
 	Shared = table.freeze({
 		Folder = "DalbitShared",

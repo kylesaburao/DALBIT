@@ -125,43 +125,62 @@ attempt, superseded. mb2-line, mb2-perfect, mb2-shop, mb2-retention, mb2-debtfix
   - HallPulse, the hall lights client driven by the mix (e5a3eaa53): HallPulseRules, HallPulseFixtures, MixConfig.Lights.
 - Not verified in Studio or Play: the DJ stack, HallPulse (the user play-tests, item 137).
 
-**Post-move pass (builder g2, fresh, 2026-11-13; brief 66 answer 25). Start here, then the State below.** Test place
-TestPlace (34874, checkout 437c09ff6; its place does not carry the turned Building, so diagnostics run in MOONLIGHT on the
-director's grant). Worktrees in the session scratchpad: wt-postmove, wt-hallwarn, wt-trench.
-- Item 1, HallPulse "no hall light fixtures": the 30 s join timer fired at G (LobbySpawn about 2,030 studs below the hall,
-  StreamRadius 1024). Verified live in MOONLIGHT: at DJ_FRONT 6 HallCan, 2 HallBoothWash and 16 HallKerbStrip streamed in
-  and pulsed with the music. Fix landed 12db37073 (the warning only after StreamWarnSeconds inside the hall gate).
-- Item 2, Communal.Grills no smoke or sizzle (predates the move): the user, answer 26, "Add a sizzle". Branch
-  origin/g2-postmove-trench (studio/build: each trench section its own Model with SizzleAt, Build.sizzle gives the fader;
-  no smoke, F19). It lands only at a MOONLIGHT turn the director releases; gust-sky owns the Building's snapshot.
-- Item 3, WorkPropsParts "no MENU model for Banchan/MeatSet": NPC tickets carry kitchen classes; landed 5fab49e08
-  (WorkProps.partsOf resolves a class to its first menu item; JobRules.dish unchanged by contract).
-- Item 4, grill pieces gone at about 50 s: closed as "not reproduced at a player-only table (130 s); NPC and staff takes
-  near 45 s are by design" (6b design decisions 6 and 17; the director's call, pending dir1's note on how it was seen).
-- Item 194.2 (audio over full scale): measured in MOONLIGHT (one listener, one AudioDeviceOutput, one Wire path per
-  emitter). Ear peaks: ECLIPSE dance floor +13.3 dBFS (9 in-step emitters), HANMADANG -8.1, hall -4.2, dining raft -41.
-  The user: "Lower ECLIPSE only" and "Headphones at most half". ECLIPSE: origin/g2-eclipse-level a6b298535 (Kit.Sound.Muffle
-  level 10^(-16.3/20) for Inside and 0.8 x level for Open; README 14), held for MOONLIGHT turn A (digest-only: InsideVolume
-  1.000 -> 0.153, OpenVolume 0.800 -> 0.122; eclipse_proofs then rave_golden on the final candidate). PHONES at the hall
-  path's level landed 9bd14b6e7. The DJ-local hall duck plus PhonesShare 0.5: origin/g2-phones-duck2 108b62717, to land
-  only after turn A is live (before it, ECLIPSE's room copy is 17 dB hotter than the cue). The zone-fader follow for PHONES
-  was withdrawn by the director. A Play check of the two-deck mix rides g2's next granted run.
-- Turn A (live, Play passed) carried the trench sizzle and ECLIPSE's level. After it: the PHONES duck and PhonesShare
-  0.5 landed 18d206d86; the Streets.server split (StreetState, StreetWalk, StreetKeepers, StreetGuestWalk) 9606d6e1e;
-  the Lifts split (LiftState, LiftCars, LiftLoop, LiftArrive, LiftDepart; runtime.py's bundle lists them) c459cb80b.
-  MOONLIGHT's console (Edit) showed no load or require error after each. The Play smoke after them passed (streets 6 of
-  8 walking, Lift4 G to 150 and back 9.0 s each way, the service lift 4.1 s, the duck exactly -6.02 dB with cue plus
-  ducked hall equal to the hall alone). The hall booth reads +1.3 dBFS at the ear for the same track doubled in phase
-  with HEADPHONE off; the user: "Leave it". Item 194.2 is done.
-- Next-pass list (small): Streets' warnings still say "Streets:"; StreetNames.Key has no test; LiftState's requests is
-  typed by its shape; LiftBanks' comments name "Lifts' loadRide" (now LiftCars); an offline test of the knob swing's
-  geometry (194.1's fix 8003cb591 came without one); msizes --digest (b4, dispatched by the director).
-- Item 194.1 (the knob bar's swing): fixed on main by 8003cb591 before this pass; its capture run for the reviewer is in
-  MOONLIGHT (the user's error-gate rule allows no exception, and TestPlace3 fails it). Then MOON round 3, g2-djplay, L2.
+**Hand-over (builder g2, 2026-11-13, at a safe point; the next g2 starts here, then the State below).** Nothing
+running. Test places: TestPlace is gust-room's; TestPlace3 (34875) is at main 35d8b526f but fails the error gate once the
+hall decks are taken (place state, below), so g2's Play runs are in MOONLIGHT on the director's grant. Phone layouts
+are forced with the client's ViewportOverride attribute (the playtest skill; docs/ops/ui-loop.md "Phone captures in
+Studio" also has the turned-GuiObject end-point formula). Sync checks use `msizes snippet --digest` first.
+
+**NEXT: the queued MOONLIGHT run (granted; the director says when MOONLIGHT is free, after gust-sky's combined Play,
+with turn B ahead if ready).** One new Sonnet `playtest`. Terms: error gate first (Client and Server at Play start and
+after taking the decks; any game-script error stops the run), client-only runtime edits in Play, no Edit writes, no
+save, never HttpEnabled, no code over HTTP, Play stopped before the report, Edit confirmed. Taking the decks: teleport
+near Workspace.MixLineConsole.ConsoleFront, then from the Client fire ReplicatedStorage.DalbitMix.MixRequest
+{verb="JoinLine"}, then {verb="TakeDecks"} about 1.5 s later; open the MIXER tab. Two parts:
+1. Item 194.1's phone bug, a bisect. At the phone layout (ViewportOverride 844x390), a knob pointer at swing.Rotation
+   +135 is not drawn (deck A's four knobs and HEADPHONE LEVEL at max), though the mark Frame exists, visible, sized and
+   placed right; it draws at -135, 0, 90 and at desktop. An Opus investigator found no cause in the code (integer layout
+   at scale 1, nothing covers that quadrant, nothing clips, HudViewport's root a plain Frame). On ChannelA.High at +135,
+   one change at a time, each with a capture and the mark's AbsolutePosition, AbsoluteSize and AbsoluteRotation:
+   a. the dial ring's UIStroke back to Outer; b. the mark 4 px wide; c. the old anchoring (AnchorPoint (0.5,1) at the
+   swing's centre) at 2x14; d. the mark's Position nudged 0.5 px; e. a swing.Rotation sweep 100, 115, 125, 130, 135,
+   145, then -45; then the same at a 1280x720 override (scale 1 in the full layout, to tell scale from tabs mode).
+   Fix by what works: (a) a sibling pointer frame drawn above the dial, the ring stays Inner; (c or d) pivot anchoring or
+   a half-pixel offset in MixPanelPieces.knobMark / MixPanelView.arrangeKnob; only (b) breaks the board's 2 px, so that
+   goes to the director for the user. Fold in the verifier's two tidy-ups: knobMark rounds each end (desktop inner end
+   2.5, not 3.5) and the centre-click mark centred exactly (about 1 px left at desktop now). Then recapture the knobs at
+   desktop and phone and send them to a stage-4 verifier.
+2. MOON round 3's captures (stage 4), through ViewportOverride: STATS and GOALS at 667x375, a SHOP item at 844x390, and
+   desktop. Then a stage-4 verifier against docs/detail-notes/61/moon-ui/ and components.md.
+
+Results this session (main shas):
+- Brief 66 answer 25 (post-move): item 1 HallPulse's warning only after time in the hall gate 12db37073 (the pulse
+  verified live); item 2 the communal trench sizzles (answer 26) live with turn A; item 3 NPC class tickets show a menu
+  item 5fab49e08; item 4 closed ("not reproduced at a player-only table; NPC and staff takes near 45 s are by design").
+- Brief 61 item 194.2, done: ECLIPSE's set 16.3 dB down (Kit.Sound.Muffle, live with turn A; the user "Lower ECLIPSE
+  only"); PHONES at the hall level 9bd14b6e7; the DJ-local hall duck with PhonesShare 0.5 18d206d86 (the user
+  "Headphones at most half"); the hall booth's +1.3 dBFS for one track doubled in phase, the user "Leave it".
+- The Streets.server split 9606d6e1e and the Lifts split c459cb80b (gust-sky's queue, done here).
+- Item 194.1, the knob bar's swing: 8003cb591 (before this session) puts the mark on a dial-sized swing; 8ec09cef7 makes
+  the knob match the boards (pointer 2 board px wide, from 2 px out to radius - ring - unit, the director's ruling that
+  the board's 2 px start wins; the dial ring and every fader cap's ring Inner strokes; 8 px from the knob grid to the
+  fader; suite mix_panel_knob). Desktop PASS (verifier, round 2). Phone: PASS but the +135 bug above.
+- MOON round 3 (board-check run 4's open MOON faults) 5dda94958: a heading partly past a scroll edge hides whole
+  (MoonScrollRules.headingShows, MoonHeadings); the selected tab scrolls whole into view clear of the fade
+  (MoonScrollRules.tabScroll); MoonHud redraws when the compact room changes (MoonPaneCompact.redraws; the 844 SHOP cut
+  was a stale room). Offline only so far: its captures are part 2 above.
 - TestPlace3 place state (not a code bug): its built ECLIPSE rig predates the ClubRig PitSize build attribute, so
   RigCache:133 (`a(R.PitSize) / 2`) errors there once the hall decks are taken. Its stale DalbitClub leftovers
   (RaveRigLasers, TowerShapes, StadiumBaseLasers) and DalbitSky.PanelWidth were deleted in the place (unsaved).
-- Older queue (MOON round 3, g2-djplay, L2) waits until this pass ends.
+
+After the queued run, in order: g2-djplay, then L2 (both in the State below; ask the director for g2-djplay's current
+scope before starting).
+
+Next-pass list (small): Streets' warnings still say "Streets:"; StreetNames.Key has no test; LiftState's requests is
+typed by its shape; LiftBanks' comments name "Lifts' loadRide" (now LiftCars); MixLayoutTabs.luau:226 and
+mix_panel_layout.luau:1015 measure KnobClickRise from the dial's outer edge (now 2 px over, the safe side);
+mix_panel_layout.luau is 1,408 lines (split); MoonTabFit is missing from MoonNames.Module's wait list.
+
 
 **State (builder g2, 2026-11-12 day session).** g2 owns this area plus the MOON panel, DalbitWork,
 DalbitProfile, the tool-job files and the house UI components (Hud*, components.md). It reports to the director (session

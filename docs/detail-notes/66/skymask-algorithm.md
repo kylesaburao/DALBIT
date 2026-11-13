@@ -1,10 +1,8 @@
 # The sky mask: the most efficient build, with no stall
 
-Design only (2026-11-13, for dir1). Nothing here is built, run or measured. Every time below is an estimate with
-its sum shown; the first job of the build step is to measure them. Read from: `docs/builders/sky-rain.md` "The plan",
-`studio/sky/client/SkyMaskGrid.luau` and `SkyMaskLive.luau` on main, and `studio/context/SkyMask.luau`,
-`SkyMaskPlan.luau` and `studio/sky/client/WetGlass.luau` on branch `sky-rain-build` (081dec661). `RainPlan.luau` is
-not on main.
+The accepted design (brief 66 21.24, 2026-11-13, for dir1). It is built on `sky-rain-turn`, and TestPlace2's
+round 1 and round 2 measured it (`docs/builders/sky-rain.md`). Every time below is the design's estimate with its sum
+shown; the measured times are in that file.
 
 ## In plain words
 
@@ -24,8 +22,9 @@ not on main.
   cancelled, and each MCP call returns at once with a progress line.
 - **Real rays stay only where they are needed:** meshes and unions, whose true shape Luau cannot read. They are cast
   only over those parts' own footprints.
-- **Fingerprints:** only Seoul carries build stamps in the place today. The other roots have none, so a no-walk
-  staleness check needs one small new stamp written by each swap (section 5).
+- **Fingerprints:** Seoul's own build stamps are per section, and the other roots have none, so the no-walk
+  staleness check reads a swap stamp that each swap writes on its root (section 5). The stamp is built
+  (`studio/build/SwapStamp.luau`; the swap code's writes are on `sky-rain-stamp`, riding turn B).
 
 ## The data and the readers
 
@@ -208,7 +207,8 @@ is live. The seoul binary's `--element` and `--diff` are not built yet (`tools/r
 P19's"), and the `SeoulPlan*` modules carry one hash of the whole plan (`Root.version`), none per element. **So: no,
 a walk-free staleness check cannot be assembled from what exists. Only Seoul has stamps, per section.**
 
-**Proposed (needs dir1's and dir-1's word; it touches the swap code, not sky-rain's files):**
+**Built** (`studio/build/SwapStamp.luau`; the swap code's writes are on `sky-rain-stamp` and ride turn B; it
+touches the swap code, not sky-rain's files):
 
 - **A swap stamp per root.** Built output enters the Workspace by: `Build5o.swap` (context, district, garden: the
   old model goes to ServerStorage as a backup and a new model takes its place), `SeoulBuild.swap` for a whole Seoul
@@ -247,6 +247,10 @@ when the time since the slice began passes the budget, it writes progress, check
   widest folder or one module's `Source` (capped at 100,000 characters): a few ms.
 - **Guarantee, and its proof:** the longest slice is the budget plus one atomic step. The build records
   `maxSliceMs` and the yield count in its stats line, and a test fails above twice the budget (section 9).
+- **The measured slice stands** (brief 66 21.31). TestPlace2's round 2 measured a `maxSliceMs` of 25.7 in the walk
+  against the 10 ms budget. The excess is one engine heap event of about 16 ms in a 0.8 to 1.3 GB heap, landing inside
+  a single `GetChildren` or property read. The user, 2026-11-13: "please dont overengineer the slice time, it's
+  fine". No further slice work.
 - **A throttled Studio.** When Studio is in the background, a `task.wait()` can take far longer than a frame. The
   helper measures each wait; when waits run past 50 ms it raises the budget, up to 50 ms, so the count of waits falls
   (600 waits at 10 Hz would otherwise add a minute). It drops back when frames are fast again.
@@ -308,8 +312,11 @@ when the time since the slice began passes the budget, it writes progress, check
 
 ## 8. Wet glass, the same way
 
-- **No second walk.** The one walk flags each blocking part whose Material is Glass, under a root and outside its
+- **No second walk.** The one walk flags each blocking part that counts as glass, under a root and outside its
   skip list, and notes its tiles; no separate walk over every instance finds the glass.
+- **What counts as glass:** Material Glass, or a finish on `Kit.SeoulTowers.Glazing` (TowerClearGlass,
+  TowerGuardGlass; dir1's call under 21.15), matched by Material, Color and Transparency (`SkyMaskPlan.glassMatch`).
+  The list is in the settings line.
 - **The plane's early stop does not lose the glass:** the stop skips painting, not the walk, so every facade pane
   under a roof edge is still listed.
 - **The rule: windward and near open sky** (brief 66 21.31; `WetGlass.facesOf`, `SkyMaskPlan.Rule`'s current
@@ -330,8 +337,8 @@ when the time since the slice began passes the budget, it writes progress, check
   window in a lee facade faces into the wind, and its walk ends at the room's far wall, so it stays dry.
 - **Falling rain stays vertical.** Its cover is the mask's vertical decision, made at build time; the visible streaks
   keep Kit's lean (`Kit.Atmosphere.Rain.Streak.lean`).
-- **The settings line** carries the reach and the wind's world X and Z (`SkyMaskPlan.settingsLine`), so a change to
-  either, or to the rule, rebuilds the whole mask with its glass.
+- **The settings line** carries the reach, the wind's world X and Z and the glazing finishes
+  (`SkyMaskPlan.settingsLine`), so a change to any of them, or to the rule, rebuilds the whole mask with its glass.
 - It runs per tile once that tile and its 8 neighbours have final heights, reading the just-built mask; its only rays
   are the level rays. Buckets are per tile, so glass is incremental with the heights (section 4).
 - Cost: per face, the reads out to the reach (one per Cell) and at most one level ray (at most `MAX_CASTS` casts,
@@ -372,7 +379,8 @@ short rays and the closed form both hit). A cell open on one side and hit on the
    the allowance is a blocking FAIL with its coordinates and both heights.
 8. **The real world, whole, once** before the first MOONLIGHT turn: every tile both ways (about a minute, yielding).
 9. **No stall:** the stats line's `maxSliceMs` is at most twice the budget, and the yield count and wall time are
-   recorded.
+   recorded. Round 2's 25.7 ms in the walk (one engine heap event inside a single step) stands by the user's word
+   (section 6, brief 66 21.31).
 10. The reader's sample points and the playtest, as the plan already has.
 
 ## Ownership (who holds what)
@@ -416,5 +424,5 @@ short rays and the closed form both hit). A cell open on one side and hit on the
 count and footprint of meshes and unions (if large, their rays dominate, and the time moves toward the ray figure for
 those tiles only); `GetPartBoundsInBox` in Edit (fallback: the full walk); `--!native` and Actors (not counted on).
 
-**Decisions this needs from outside sky-rain:** the swap stamp (dir-1, the swap code's owners), `Build5o.cancel`
-(the context's owner), `SkyMaskGrid.encodeCodes` (sky-rain's own), and dropping the 16-stud first pass from the plan.
+**Decisions from outside sky-rain, settled:** the swap stamp rides turn B; `Build5o.cancel` is skygate-sky's
+approved patch; `SkyMaskGrid.encodeCodes` is built; the 16-stud first pass is dropped from the plan.

@@ -6,20 +6,20 @@ design is in the place's `Workspace.README` (sections cited as §).
 
 ## The live numbers
 
-- **Building** `Workspace.Dalbit.Building`: 55,917 parts (the joints gate's count), 6,263 structural (all
-  locked), 50,380 not structural (none locked), 0 unanchored; brief 21 (main 9367c83) swapped in Lower's
-  GlassBar (smoked bronze), HwaExtras (the moved aging cabinet and soju fridge), HwaDetail (the glass bar's
-  portal) and the new HwaDecor (DECISIONS b21-1 to b21-12), the rest as before;
-  `studio/snapshots/building.sums` 57712 / 293417370.
+- **Building** `Workspace.Dalbit.Building`: `studio/snapshots/building.sums` 58558 / 461340516 after brief 66's
+  walls turn (gust-room, main 596512cb2, sums 5d0c97dab, 2026-11-13; DECISIONS b66r-1; README §18 "Room"): the
+  walls as a room of GUST, `Kit.Room.Built` on. Rows Structure 387, Envelope 336, Portal 842, Portal/Garden 848,
+  Room 1,408, Room/Steps 1,645; 870 seats (192 of them player-only pads in Room/Steps). The backup
+  `ServerStorage.Building_PreGustRoom` stays until brief 66's phase gate. Counted at the walls turn: 57,473
+  parts, 459 lights, 0 unanchored; 7,904 structural (all locked and anchored), no other part locked.
 - **Context** `Workspace.DalbitContext`: 38,645 parts with the Sky Garden (16,573 of them; 50 lights),
   32,755 structural (all locked), 5,890 not structural (none locked). No `.sums` for the 5o context.
 - **District** `Workspace.DalbitDistrict`: 103,232 parts, 484 lights, 65,201 structural (all locked),
   38,031 not structural (none locked), 0 unanchored, 570 seats, 2 scripts, 63 audio players, built
   from main 4bae7f7 (walk-room-2's street pieces and market tables, G's moon bezel, the MOONLIGHT
   signs).
-- **Whole place**: 404,612 parts after brief 60's turn (2026-11-11; the turn log named in
-  [`builders/b2.md`](builders/b2.md)), under the part cap below. The per-root numbers above are brief 21's
-  (2026-10-31).
+- **Whole place**: Workspace 400,508 parts after brief 66's walls turn (2026-11-13), under the part cap below.
+  The per-root part counts above are brief 21's (2026-10-31).
 - **Slice** (`Build.slice`, unparented): 545 / 227674723, 536 parts
   (`studio/snapshots/vertical-slice.sums`).
 - **Plan checks** (`render_plan.py`, 2026-10-30): column clearance 2637 pairs,
@@ -28,9 +28,9 @@ design is in the place's `Workspace.README` (sections cited as §).
   walkability (exact Euclidean, per seated side) main 141/141, lower 176/176.
   `Plan.luau` 506 constants, 317 targets. Brief 21 (2026-10-31): column wraps 4,032 pairs, 0 below 6;
   walkability main 141/141, lower 180/180; `Plan.luau` 549 constants, 321 targets.
-- **Part cap**: about 500,000 for the whole place (`Workspace.Dalbit`,
+- **Part cap**: for the whole place (`Workspace.Dalbit`,
   `Workspace.DalbitContext` with the Sky Garden, `Workspace.DalbitDistrict`),
-  with streaming ([`ops/rules.md`](ops/rules.md)).
+  with streaming: [`ops/rules.md`](ops/rules.md) "The part cap".
 
 ## The place
 

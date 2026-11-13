@@ -14,20 +14,29 @@
 -- the guard's height stand: the shoe, the portal's lean rail), slab (o of the floor slab's outer edge), stepA0, stepA1
 -- and stepRise (a raised floor along the edge from stepA0 to stepA1, stepRise over floor: the Sky Garden's deck; 0
 -- where none), pieces (the furniture inside it a set-down keeps clear of: { a0, a1, o0, o1, top }), catchTop (the
--- plan z a root is caught at or under) and spared (boxes in its owner's plan terms, { x0, y0, z0, x1, y1, z1 }, a root
--- inside which is never caught). With the walls built (Kit.Room.Built), past each portal end only a root under the deck's
--- top is caught, and never one inside the sitting steps' boxes; otherwise each edge catches up to its ceil, sparing
--- nothing.
+-- plan z a root is caught at or under), spared (boxes in its owner's plan terms, { x0, y0, z0, x1, y1, z1 }, a root
+-- inside which is never caught) and courts (the court round a plate, in its owner's plan terms: { x0, y0, x1, y1 } the
+-- room's interior, which bounds the edge's catch, { px0, py0, px1, py1 } the plate inside it, UpdraftRules.onCourt, and
+-- fz, the plan z the feet must last have stood at or above for a fall onto it to be caught).
+-- With the walls built (Kit.Room.Built), each portal end catches only a root inside J (the court's outer bound) under
+-- the deck's top, never one inside the sitting steps' boxes; on the court round the plate it catches only a fall (its
+-- net and its Direct set-down, UpdraftFall.takes: the user, "Catch falls only"), and nowhere else on it; otherwise each
+-- edge catches up to its ceil, sparing nothing, with no court.
 -- A root's place is given in each owner's plan terms (Places: Owner key -> { x, y, z }; the Building's through the
 -- building frame, the Sky Garden's on the site's), and so is the net's bottom (Heights: Owner key -> a plan z): each
--- edge reads its own owner's. The callers keep one Places table and refill it, so a frame allocates nothing.
+-- edge reads its own owner's. The callers keep one Places table and refill it, so a frame allocates nothing. A body's
+-- fall (UpdraftRules.Fall, the sibling UpdraftFall, re-exported for the server) is the callers' too.
 -- UpdraftRules.Kind names the zones (Band, Net, Direct: UpdraftRules.zoneOf's kinds), UpdraftRules.Owner the Kit.Updraft
 -- keys an edge's owner is (OwnerBuilding, OwnerSkyGarden), UpdraftRules.Axis an edge's axis (x, y), UpdraftRules.Child
--- its published children's kinds (Piece, Spared) and UpdraftRules.Verdict the server's verdicts on a client's Direct
+-- its published children's kinds (Piece, Spared, Court) and UpdraftRules.Verdict the server's verdicts on a client's Direct
 -- request (UpdraftRules.settle).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.UpdraftRules. Mirror of studio/player/client/UpdraftRules.luau in the
 -- project folder.
+local UpdraftFall = require("./UpdraftFall")
+
 local UpdraftRules = {}
+UpdraftRules.Fall = UpdraftFall
+export type Fall = UpdraftFall.Fall
 
 -- Kit.Updraft (or a test's own table of its shape), read by name; the plans (Plan, Kit.Detail, SkyGardenPlan) the same
 export type Tuning = { [string]: any }
@@ -36,9 +45,9 @@ export type PlanData = { [string]: any }
 UpdraftRules.Kind = table.freeze({ Band = "Band", Net = "Net", Direct = "Direct" })
 UpdraftRules.Owner = table.freeze({ Building = "OwnerBuilding", SkyGarden = "OwnerSkyGarden" })
 UpdraftRules.Axis = table.freeze({ X = "x", Y = "y" })
--- an edge's published child Configurations by kind, in their CHILD field (UpdraftRules.fromConfig): a piece or a
--- spared box; a spared box's Configuration is named Spared and its number
-UpdraftRules.Child = table.freeze({ Piece = "Piece", Spared = "Spared" })
+-- an edge's published child Configurations by kind, in their CHILD field (UpdraftRules.fromConfig): a piece, a spared
+-- box or a court; a spared box's or a court's Configuration is named its kind and its number
+UpdraftRules.Child = table.freeze({ Piece = "Piece", Spared = "Spared", Court = "Court" })
 UpdraftRules.CHILD = "child"
 -- UpdraftRules.settle's verdicts on a client's pending Direct request
 UpdraftRules.Verdict = table.freeze({
@@ -51,6 +60,17 @@ local KIND, OWNER, AXIS = UpdraftRules.Kind, UpdraftRules.Owner, UpdraftRules.Ax
 
 export type Piece = { a0: number, a1: number, o0: number, o1: number, top: number }
 export type Spared = { x0: number, y0: number, z0: number, x1: number, y1: number, z1: number }
+export type Court = {
+	x0: number,
+	y0: number,
+	x1: number,
+	y1: number,
+	px0: number,
+	py0: number,
+	px1: number,
+	py1: number,
+	fz: number,
+}
 -- a root's place, and a height, in each owner's plan terms (UpdraftRules.Owner key -> { x, y, z }, -> a plan z)
 export type Places = { [string]: { number } }
 export type Heights = { [string]: number }
@@ -76,6 +96,7 @@ export type Edge = {
 	catchTop: number,
 	pieces: { Piece },
 	spared: { Spared },
+	courts: { Court },
 	live: boolean?,
 }
 export type Zone = {
@@ -93,9 +114,10 @@ export type Move = { p0: number, m0: number, p1: number, from: number, to: numbe
 export type Phase = { T: number, t0: number, a: Move, o: Move, h: Move }
 export type Path = { phases: { Phase }, duration: number, kind: string, ra: number, ro: number, rh: number }
 export type Gust = { rise: number, total: number, fade: number }
--- a player's announcement record on the server: its last gust's end, the last scan time it was seen out past a live
--- guard while no gust ran (UpdraftRules.pastGuard), and the time of its client's pending Direct request
-export type Announcements = { busyUntil: number, outAt: number?, requested: number? }
+-- a player's announcement record on the server: its last gust's end, the last scan times it was seen out past a live
+-- guard (UpdraftRules.pastGuard) and on a set-down row (UpdraftRules.atRow) while no gust ran, and the time of its
+-- client's pending Direct request
+export type Announcements = { busyUntil: number, outAt: number?, rowAt: number?, requested: number? }
 
 -- the published fields of an edge, by type, and of each of its pieces (UpdraftRules.fromConfig)
 UpdraftRules.STRINGS = { "name", "owner", "axis" }
@@ -118,6 +140,7 @@ UpdraftRules.NUMBERS = {
 }
 UpdraftRules.PIECE = { "a0", "a1", "o0", "o1", "top" }
 UpdraftRules.SPARED = { "x0", "y0", "z0", "x1", "y1", "z1" }
+UpdraftRules.COURT = { "x0", "y0", "x1", "y1", "px0", "py0", "px1", "py1", "fz" }
 
 -- The corridor ends' opening (room = Kit.Room, answer 21.19), which exists only while the room's walls do
 -- (room.Built): a telescope whose x is inside room.Gate is not built, and a lean rail's east end stops at
@@ -220,8 +243,9 @@ end
 --   BALUSTRADE_INSET in from the plate edge, between the portal's glass lines (INT_X, PORTAL_X1), on the main floor,
 --   open up to the soffit; the lean rail (Plan.LEAN_RAILS) on its inside. With the walls built each catches only a
 --   root under the deck's top (room.Deck.Boards') and spares the sitting steps' boxes (room.KeepOut.StepsW, StepsN,
---   in plate terms), so no one on the deck or over it, or on the steps, is carried back; without them it catches up
---   to the soffit and spares nothing.
+--   in plate terms), so no one on the deck or over it, or on the steps, is carried back; and its court is J's
+--   interior (K.Court) round the plate (room.KeepOut.Plate), where it catches only a fall that began with the feet at
+--   or above its fz, and none outside J. Without them it catches up to the soffit, spares nothing and has no court.
 --   The Sky Garden's guard ring (SkyGarden.guards: SG.GUARD round SG.GUARD.rect, the shoe inside the rect's edge, the
 --   glass on its centre line), one edge a side, open up to the garden's ceiling (SG.CEIL): the west side is the
 --   observation deck; on a side the deck (SG.DECK) reaches, the deck's span along it is a step DECK.rise up. Each
@@ -234,6 +258,23 @@ function UpdraftRules.edges(plan: PlanData, detail: PlanData, sky: PlanData, K: 
 		return { x0 = b[1], y0 = b[2], z0 = b[3], x1 = b[4], y1 = b[5], z1 = b[6] }
 	end
 	local portalTop = if room.Built then room.Deck.Boards[2] else plan.Z_SOFFIT
+	local J, plate = K.Court, room.KeepOut.Plate
+	-- the court's fz: the midpoint between the two levels it separates, the steps' top tier's top (room.Steps, the
+	-- highest a body stands on the court) and the house's lowest floor (plan.Z_LOWER, the lowest a fall onto it begins
+	-- from), so each side keeps half the gap (room.CapH) against a world position's float noise
+	local ST = room.Steps
+	local fz = (ST.Base + ST.Tiers * ST.Rise + plan.Z_LOWER) / 2
+	local court: Court = {
+		x0 = J[1],
+		y0 = J[2],
+		x1 = J[3],
+		y1 = J[4],
+		px0 = plate[1],
+		py0 = plate[2],
+		px1 = plate[4],
+		py1 = plate[5],
+		fz = fz,
+	}
 	local rails = UpdraftRules.leanRails(plan, room)
 	local tol = detail.JOINT -- plan values meet within the kit's joint tolerance
 	local shoeHalf = detail.SHOE_D / 2
@@ -269,6 +310,7 @@ function UpdraftRules.edges(plan: PlanData, detail: PlanData, sky: PlanData, K: 
 			clearTop = guardTop, -- the guard's top until a taller piece raises it (below)
 			pieces = {},
 			spared = if room.Built then { box(room.KeepOut.StepsW), box(room.KeepOut.StepsN) } else {},
+			courts = if room.Built then { table.clone(court) } else {},
 		})
 	end
 	local g = sky.GUARD
@@ -309,6 +351,7 @@ function UpdraftRules.edges(plan: PlanData, detail: PlanData, sky: PlanData, K: 
 			clearTop = guardTop, -- the guard's top until a taller piece raises it (below)
 			pieces = {},
 			spared = {},
+			courts = {},
 		})
 	end
 	local pieces = UpdraftRules.pieces(plan, detail, sky, room)
@@ -341,24 +384,30 @@ function UpdraftRules.edges(plan: PlanData, detail: PlanData, sky: PlanData, K: 
 end
 
 -- An edge from `get`, which reads its published fields by name (an attribute reader of its Configuration), and
--- `children`, a reader per child Configuration: a spared box's (its CHILD field Child.Spared) of the SPARED fields,
--- any other a piece's of the PIECE fields.
+-- `children`, a reader per child Configuration: a spared box's (its CHILD field Child.Spared) of the SPARED fields, a
+-- court's (Child.Court) of the COURT fields, any other a piece's of the PIECE fields.
 function UpdraftRules.fromConfig(get: (string) -> any, children: { (string) -> any }): Edge
-	local e: { [string]: any } = { pieces = {}, spared = {} }
+	local e: { [string]: any } = { pieces = {}, spared = {}, courts = {} }
 	for _, k in UpdraftRules.STRINGS do
 		e[k] = get(k)
 	end
 	for _, k in UpdraftRules.NUMBERS do
 		e[k] = get(k)
 	end
+	local CHILD = UpdraftRules.Child
 	for _, cget in children do
-		local isSpared = cget(UpdraftRules.CHILD) == UpdraftRules.Child.Spared
-		local fields: { string } = if isSpared then UpdraftRules.SPARED else UpdraftRules.PIECE
+		local kind = cget(UpdraftRules.CHILD)
+		local fields: { string }, list: { any } = UpdraftRules.PIECE, e.pieces
+		if kind == CHILD.Spared then
+			fields, list = UpdraftRules.SPARED, e.spared
+		elseif kind == CHILD.Court then
+			fields, list = UpdraftRules.COURT, e.courts
+		end
 		local q: { [string]: any } = {}
 		for _, k in fields do
 			q[k] = cget(k)
 		end
-		table.insert(if isSpared then e.spared else e.pieces, q)
+		table.insert(list, q)
 	end
 	return e :: Edge
 end
@@ -441,8 +490,13 @@ function UpdraftRules.returnPoint(e: Edge, K: Tuning, a: number): (number, numbe
 	return best, -K.ReturnInset, UpdraftRules.floorAt(e, K, best)
 end
 
--- Whether edge e catches a root at p (its place in e's owner's plan terms) by height and box: at or under its catchTop
--- and inside none of its spared boxes.
+-- whether plan point p is inside court c's outer bound (the room's interior)
+local function inRoom(c: Court, p: { number }): boolean
+	return c.x0 <= p[1] and p[1] <= c.x1 and c.y0 <= p[2] and p[2] <= c.y1
+end
+
+-- Whether edge e catches a root at p (its place in e's owner's plan terms) by height and box: at or under its catchTop,
+-- inside none of its spared boxes, and inside its courts' outer bound when it has a court.
 function UpdraftRules.catches(e: Edge, p: { number }): boolean
 	if p[3] > e.catchTop then
 		return false
@@ -452,20 +506,56 @@ function UpdraftRules.catches(e: Edge, p: { number }): boolean
 			return false
 		end
 	end
-	return true
+	if #e.courts == 0 then
+		return true
+	end
+	for _, c in e.courts do
+		if inRoom(c, p) then
+			return true
+		end
+	end
+	return false
 end
 
--- The zone a root at `at` (its place in each owner's terms), standing rootUp over its feet, is in, of the live edges
--- (an edge whose `live` is false is skipped; each reads the place and netBottom in its owner's terms; a root the edge
--- doesn't catch, UpdraftRules.catches, is never in its zones), or nil:
+-- the court of edge e a root at p (its place in e's owner's plan terms) is on by plan, or nil
+local function courtAt(e: Edge, p: { number }): Court?
+	for _, c in e.courts do
+		if inRoom(c, p) and (p[1] < c.px0 or p[1] > c.px1 or p[2] < c.py0 or p[2] > c.py1) then
+			return c
+		end
+	end
+	return nil
+end
+
+-- Whether a root at p (its place in e's owner's plan terms) is on one of edge e's courts by plan: inside its outer bound
+-- and outside the plate inside it. Height and the spared boxes are UpdraftRules.catches'.
+function UpdraftRules.onCourt(e: Edge, p: { number }): boolean
+	return courtAt(e, p) ~= nil
+end
+
+-- The zone a root at `at` (its place in each owner's terms), standing rootUp over its feet, in fall `fall` (the body's
+-- record, UpdraftFall; nil: none known), is in, of the live edges (an edge whose `live` is false is skipped; each reads
+-- the place and netBottom in its owner's terms; a root the edge doesn't catch, UpdraftRules.catches, is never in its
+-- zones), or nil. A root on a court (UpdraftRules.onCourt) is in its edge's net or court only in a fall the court takes
+-- (UpdraftFall.takes: airborne, begun at or above its fz), so a body standing, walking or jumping on the court or its
+-- furniture is left alone; the band is the same either way:
 --   Band: past the guard's outer face by BodyHalf, out to BandOut, along the span and BandSide past its ends, from
 --         NetDepth under the floor up to the edge's ceil;
 --   Net:  as far out as NetOut, along the span and NetOut past its ends, from NetDepth under the floor down to where
 --         the feet are over netBottom (the highest head the street reaches: no one on the street or its deck, even
---         on a prop a body tall, is netted); Direct instead when the set-down point is further than GustReach.
--- A band beats a net; among several, the nearest set-down point wins. Returns { kind, edge, a, o, h (the root in the
--- edge's terms), ra, ro, rh (its set-down point), dist (to it) }.
-function UpdraftRules.zoneOf(edges: { Edge }, K: Tuning, at: Places, netBottom: Heights, rootUp: number): Zone?
+--         on a prop a body tall, is netted); Direct instead when the set-down point is further than GustReach;
+--   Direct: anywhere else on its court with the feet over netBottom, however near: a gust runs only from out past the
+--         guard, and the way back from beside the plate crosses the house.
+-- A band beats a net or a court; among several, the nearest set-down point wins. Returns { kind, edge, a, o, h (the
+-- root in the edge's terms), ra, ro, rh (its set-down point), dist (to it) }.
+function UpdraftRules.zoneOf(
+	edges: { Edge },
+	K: Tuning,
+	at: Places,
+	netBottom: Heights,
+	rootUp: number,
+	fall: Fall?
+): Zone?
 	local best: Zone? = nil
 	for _, e in edges do
 		if e.live == false then
@@ -473,29 +563,36 @@ function UpdraftRules.zoneOf(edges: { Edge }, K: Tuning, at: Places, netBottom: 
 		end
 		local p = at[e.owner]
 		local z = p[3]
-		local a, o, h = UpdraftRules.toLocal(e, p[1], p[2], z)
-		if o < e.outer + K.BodyHalf or not UpdraftRules.catches(e, p) then
+		if not UpdraftRules.catches(e, p) then
 			continue
 		end
-		local band = a >= e.a0 - K.BandSide
+		local a, o, h = UpdraftRules.toLocal(e, p[1], p[2], z)
+		local past = o >= e.outer + K.BodyHalf
+		local band = past
+			and a >= e.a0 - K.BandSide
 			and a <= e.a1 + K.BandSide
 			and o <= K.BandOut
 			and h >= -K.NetDepth
 			and z <= e.ceil
-		local net = not band
+		local c = courtAt(e, p)
+		local taken = c == nil or UpdraftFall.takes(fall, e.owner, c.fz)
+		local net = past
+			and not band
+			and taken
 			and h < -K.NetDepth
 			and z - rootUp > netBottom[e.owner]
 			and o <= K.NetOut
 			and a >= e.a0 - K.NetOut
 			and a <= e.a1 + K.NetOut
-		if band or net then
+		local court = c ~= nil and taken and not band and not net and z - rootUp > netBottom[e.owner]
+		if band or net or court then
 			local ra, ro, rh = UpdraftRules.returnPoint(e, K, a)
 			local dist = math.sqrt((a - ra) ^ 2 + (o - ro) ^ 2 + (h - rh) ^ 2)
 			local better = best == nil
 				or (band and best.kind ~= KIND.Band)
 				or ((band == (best.kind == KIND.Band)) and dist < best.dist)
 			if better then
-				local kind = if band then KIND.Band elseif dist <= K.GustReach then KIND.Net else KIND.Direct
+				local kind = if band then KIND.Band elseif net and dist <= K.GustReach then KIND.Net else KIND.Direct
 				local zone: Zone =
 					{ kind = kind, edge = e, a = a, o = o, h = h, ra = ra, ro = ro, rh = rh, dist = dist }
 				best = zone
@@ -628,6 +725,16 @@ function UpdraftRules.sample(path: Path, t: number): (number, number, number, nu
 	return a, o, h, va, vo, vh
 end
 
+-- A broken carry's release (the body CarryBreak off its curve, moved or stopped by something else): the share of its
+-- speed the body keeps, so it leaves at no more than the curve's own speed there (at rest where the curve is) and the
+-- force that pulled it toward the curve never throws it.
+function UpdraftRules.release(speed: number, curveSpeed: number): number
+	if speed <= curveSpeed then
+		return 1
+	end
+	return curveSpeed / speed
+end
+
 -- A gust's sound and streak times by kind (a Band carry's, a Net gust's at its longest, a Direct set-down's): its
 -- rise (the sound swells over it), its total and its fade (over the set-down).
 function UpdraftRules.gust(kind: string, K: Tuning): Gust
@@ -640,39 +747,57 @@ function UpdraftRules.gust(kind: string, K: Tuning): Gust
 end
 
 -- Whether a gust of `kind` is announced now for a player whose announcement record is s: one per carry, so not while
--- the last one's carry still runs; when it is, s holds this one's end and its set-down record (outAt, requested) is
--- spent, so no request replays it. The server's one gate for every announcement, across its sources: a carry its scan
+-- the last one's carry still runs; when it is, s holds this one's end and its set-down record (outAt, rowAt,
+-- requested) is spent, so no request replays it. The server's one gate for every announcement, across its sources: a carry its scan
 -- sees start, a set-down it makes, and a client's Direct set-down the scan has corroborated (UpdraftRules.settle).
 function UpdraftRules.announce(s: Announcements, kind: string, now: number, K: Tuning): boolean
 	if now < s.busyUntil then
 		return false
 	end
 	s.busyUntil = now + UpdraftRules.gust(kind, K).total
-	s.outAt, s.requested = nil, nil
+	s.outAt, s.rowAt, s.requested = nil, nil, nil
 	return true
 end
 
--- Whether a root at `at` (its place in each owner's terms), standing rootUp over its feet, is out past a live edge's
--- guard (each edge in its owner's terms, netBottom too): past its outer face by BodyHalf, out to NetOut and along its
--- span NetOut past its ends, from where its feet are over netBottom up to the edge's ceil (the band, the net and the
--- open air beside the band between them), where the edge catches it (UpdraftRules.catches).
-function UpdraftRules.pastGuard(edges: { Edge }, K: Tuning, at: Places, netBottom: Heights, rootUp: number): boolean
+-- Whether a root at `at` (its place in each owner's terms), standing rootUp over its feet, in fall `fall` (as zoneOf's),
+-- is out past a live edge's guard (each edge in its owner's terms, netBottom too), with its feet over netBottom and at
+-- most at the edge's ceil: off a court, past its outer face by BodyHalf, out to NetOut and along its span NetOut past
+-- its ends (the band, the net and the open air beside the band between them), where the edge catches it
+-- (UpdraftRules.catches); on a court, wherever its feet last stood at or above the court's fz (UpdraftFall.from,
+-- airborne or not): a fall onto the court is set down by its client within a frame of its catch, so the scans count
+-- where it ran or began (the deck, the air over the court), and never a body that has only stood on the court.
+function UpdraftRules.pastGuard(
+	edges: { Edge },
+	K: Tuning,
+	at: Places,
+	netBottom: Heights,
+	rootUp: number,
+	fall: Fall?
+): boolean
 	for _, e in edges do
 		if e.live == false then
 			continue
 		end
 		local p = at[e.owner]
 		local z = p[3]
+		if z - rootUp <= netBottom[e.owner] then
+			continue
+		end
+		local c = courtAt(e, p)
+		if c ~= nil then
+			if z <= e.ceil and UpdraftFall.from(fall, e.owner, c.fz) then
+				return true
+			end
+			continue
+		end
 		local a, o = UpdraftRules.toLocal(e, p[1], p[2], z)
-		if
-			o >= e.outer + K.BodyHalf
+		local past = o >= e.outer + K.BodyHalf
 			and o <= K.NetOut
 			and a >= e.a0 - K.NetOut
 			and a <= e.a1 + K.NetOut
 			and z <= e.ceil
-			and z - rootUp > netBottom[e.owner]
 			and UpdraftRules.catches(e, p)
-		then
+		if past then
 			return true
 		end
 	end
@@ -703,12 +828,14 @@ end
 
 -- One server scan's look at a player's set-down record s (UpdraftRules.announce's), its root out past a guard
 -- (UpdraftRules.pastGuard) or on a set-down row (UpdraftRules.atRow) at time now. A root out while no gust runs marks
--- s.outAt. A pending client request (s.requested) is then settled, once:
+-- s.outAt, and one on a row s.rowAt. A pending client request (s.requested) is then settled, once:
 --   Covered:    a gust already runs (the scan announced the same fall itself); the request is dropped;
---   Play:       a scan saw the body out within SetDownWindow before the request (or since) and it stands on a set-down
---               row: the caller announces its Direct gust (which spends the record);
+--   Play:       a scan saw the body out within SetDownWindow before the request (or since) and on a set-down row since
+--               then, no earlier than NetLatency before the request (the set-down can replicate before the request
+--               lands, and a body still walking leaves the row within a scan or two): the caller announces its Direct
+--               gust (which spends the record);
 --   Unseen:     NetLatency after the request no scan has seen the body out; refused;
---   NotSetDown: NetLatency after the request it was seen out but never on a row; refused.
+--   NotSetDown: NetLatency after the request it was seen out but never on a row after that; refused.
 -- Returns nil while the request still waits (a request can arrive before the scans see its body's last moves), or
 -- when there is none.
 function UpdraftRules.settle(s: Announcements, out: boolean, row: boolean, now: number, K: Tuning): string?
@@ -716,16 +843,20 @@ function UpdraftRules.settle(s: Announcements, out: boolean, row: boolean, now: 
 	if out and now >= s.busyUntil then
 		s.outAt = now
 	end
+	if row and now >= s.busyUntil then
+		s.rowAt = now
+	end
 	local requested = s.requested
 	if requested == nil then
 		return nil
 	end
-	local outAt = s.outAt
+	local outAt, rowAt = s.outAt, s.rowAt
 	local seen = outAt ~= nil and requested - outAt <= K.SetDownWindow
+	local setDown = seen and rowAt ~= nil and rowAt >= (outAt :: number) and requested - rowAt <= K.NetLatency
 	local verdict: string? = nil
 	if now < s.busyUntil then
 		verdict = VERDICT.Covered
-	elseif seen and row then
+	elseif setDown then
 		return VERDICT.Play
 	elseif now - requested > K.NetLatency then
 		verdict = if seen then VERDICT.NotSetDown else VERDICT.Unseen

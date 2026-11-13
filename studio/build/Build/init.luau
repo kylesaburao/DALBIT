@@ -642,12 +642,9 @@ function Systems.Lighting(f)
 		D.CARRIER_T)
 end
 
--- The player spawn (Build/GroundHall.spawn) where Kit.Arrival puts it: in the 151 lobby under Kit.ARRIVAL.Site; under
--- Gust the G elevator hall in GUST's ground hall holds it (GroundHall.build, on its own frame, never in the Building)
+-- The player spawn (Build/GroundHall.spawn) in the 151 lobby, whichever hall Kit.Arrival stands the G lift hall in
 function Systems.Spawn(f)
-	if Kit.Arrival == Kit.ARRIVAL.Site then
-		Build.GroundHall.spawn(f, Plan.Z_MAIN)
-	end
+	Build.GroundHall.spawn(f, Plan.Z_MAIN)
 end
 
 -- HWA's sound points (Kit.Sound.Zones.Hwa, DECISIONS 5d-34), a regular spread over its open floor: the floor inside

@@ -304,6 +304,7 @@ fn junction(towers: &[TowerCheck<'_>]) -> Result<Option<Junction>> {
         outline,
         z0: JUNCTION_FLOOR,
         z1: JUNCTION_TOP,
+        growth: Vec::new(),
     }))
 }
 

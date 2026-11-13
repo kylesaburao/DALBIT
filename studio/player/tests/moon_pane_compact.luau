@@ -3,7 +3,8 @@
 -- studio/player/client/MoonPaneCompact.luau on Kit's values. They fail when a phone's panel body counts as the Tablet's
 -- room (the open item's slot under its pane would push the pane off the body) or the Tablet board's 912 x 694 panel
 -- doesn't, or when the room's threshold stops being the Compact item pane, the slot's heading and a row of its tiles,
--- RowGap apart. Run from the repo root:
+-- RowGap apart, or when a layout that moves the body to the other room doesn't draw the tab anew. Run from the repo
+-- root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/moon_pane_compact.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`. It prints one line
 -- per test and ends with the totals; it exits with an error when a test fails.
@@ -65,6 +66,24 @@ test("the threshold: the Compact item pane, the slot's heading and a row of its 
 	local pane = MoonItemPaneRules.height(HudNames.PaneLayout.Compact, px, D, T)
 	eq(pane, 212, "the PhoneItem board's pane")
 	eq(MoonPaneCompact.tallFrom(T, D), pane + D.RowGap + D.ListLineHeight + D.RowGap + T.CompactCardHeight, "tallFrom")
+end)
+
+-- board-check's capture run 4 (SHOP at 844 x 390 drawn in the Tablet room it was first laid out in at 1115 x 658, its
+-- slot heading cut at the panel's edge): a layout that moves the compact body to the other room draws the tab anew
+test("a room change re-renders the open pane; a layout in the same room or mode doesn't", function()
+	local desk, phone = bodyOf(658, TABLET), bodyOf(390, PHONE)
+	eq(MoonPaneCompact.room(desk, T, D), ROOM.Tablet, "the 1115 x 658 capture viewport's body")
+	eq(MoonPaneCompact.room(phone, T, D), ROOM.Phone, "844 x 390's body")
+	local function laid(compact: boolean, bodyH: number): MoonPaneCompact.Laid
+		return { compact = compact, roomH = bodyH }
+	end
+	eq(MoonPaneCompact.redraws(laid(true, desk), laid(true, phone), T, D), true, "Tablet to Phone")
+	eq(MoonPaneCompact.redraws(laid(true, phone), laid(true, desk), T, D), true, "Phone to Tablet")
+	eq(MoonPaneCompact.redraws(laid(true, phone), laid(true, bodyOf(375, SMALL)), T, D), false, "Phone to Phone")
+	eq(MoonPaneCompact.redraws(laid(true, desk), laid(true, desk + D.RowGap), T, D), false, "Tablet to Tablet")
+	eq(MoonPaneCompact.redraws(laid(false, desk), laid(true, desk), T, D), true, "wide to compact")
+	eq(MoonPaneCompact.redraws(laid(true, phone), laid(false, desk), T, D), true, "compact to wide")
+	eq(MoonPaneCompact.redraws(laid(false, desk), laid(false, phone), T, D), false, "wide stays wide")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
