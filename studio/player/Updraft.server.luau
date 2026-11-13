@@ -17,8 +17,9 @@
 --   Kit.Updraft.GustRequest under the Configuration. The request is trusted for nothing: it passes
 --   DalbitShared.Limiter (act GustRequest, gap GustRequestGap, per player, forgotten when the player leaves) and only
 --   marks the player's record; a later scan plays its Direct gust only when a scan saw the root out past a live guard
---   (UpdraftRules.pastGuard) no earlier than SetDownWindow before the request and a scan sees it on a set-down row
---   (UpdraftRules.atRow), both within NetLatency of the request (UpdraftRules.settle). Every announcement spends the
+--   (UpdraftRules.pastGuard) no earlier than SetDownWindow before the request and a scan since saw it on a set-down
+--   row (UpdraftRules.atRow) no earlier than NetLatency before the request, both within NetLatency after it
+--   (UpdraftRules.settle). Every announcement spends the
 --   record, so one set-down plays one gust. A refused request is warned once per reason (DalbitShared.SayOnce).
 --   The net: a root still in the net NetGrace after it got there (NetLatency for one too far for a gust: Direct),
 --   which its client would have lifted out by then, and NetLatency past the end of its gust's carry (never while
@@ -208,8 +209,16 @@ local function stand(p: Player, z: Rules.Zone)
 end
 
 -- a player's scan state: inside a zone, since when it is in the net, and its announcement record
--- (UpdraftRules.Announcements: its gust's end, when it was last seen out past a guard, its pending request)
-type Scan = { inZone: boolean, busyUntil: number, netSince: number?, outAt: number?, requested: number? }
+-- (UpdraftRules.Announcements: its gust's end, when it was last seen out past a guard and on a set-down row, its
+-- pending request)
+type Scan = {
+	inZone: boolean,
+	busyUntil: number,
+	netSince: number?,
+	outAt: number?,
+	rowAt: number?,
+	requested: number?,
+}
 local state: { [Player]: Scan } = {}
 
 local function stateOf(p: Player): Scan
