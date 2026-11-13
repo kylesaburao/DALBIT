@@ -135,11 +135,15 @@ do
 	local stops = table.find(S.Floors, key) ~= nil
 	local landing, span = S.Landings[key], S.Doors.west
 	if stops then
-		check(landing ~= nil and landing.face == "west",
-			"Kit.Lifts.Service stops at " .. key .. ", its landing on the core's west face")
+		check(
+			landing ~= nil and landing.face == "west",
+			"Kit.Lifts.Service stops at " .. key .. ", its landing on the core's west face"
+		)
 	end
-	check(span ~= nil and span[1] == SG.CORE181.service[1] and span[2] == SG.CORE181.service[2],
-		"the west service door's span is the garden's (SkyGardenPlan.CORE181.service)")
+	check(
+		span ~= nil and span[1] == SG.CORE181.service[1] and span[2] == SG.CORE181.service[2],
+		"the west service door's span is the garden's (SkyGardenPlan.CORE181.service)"
+	)
 	local core = okGarden and methods.FindFirstChild(garden, "Core181", true)
 	local sills, leaves, casing, casingBad = 0, 0, 0, 0
 	-- the casing's front: west of the core's west face
@@ -157,8 +161,9 @@ do
 				for _, sx in { -1, 1 } do
 					for _, sy in { -1, 1 } do
 						for _, sz in { -1, 1 } do
-							local x = toPlan((p.CFrame * CFrame.new(sx * p.Size.X / 2, sy * p.Size.Y / 2,
-								sz * p.Size.Z / 2)).Position)
+							local x = toPlan(
+								(p.CFrame * CFrame.new(sx * p.Size.X / 2, sy * p.Size.Y / 2, sz * p.Size.Z / 2)).Position
+							)
 							west = math.min(west, x)
 						end
 					end
@@ -170,13 +175,28 @@ do
 		end
 	end
 	if stops then
-		check(sills == 1 and leaves == 2 and casing >= 3 and casingBad == 0, string.format(
-			"Core181's service door opens: %d sill, %d leaves, %d casing members (%d with a front off %.2f)",
-			sills, leaves, casing, casingBad, front or 0))
+		check(
+			sills == 1 and leaves == 2 and casing >= 3 and casingBad == 0,
+			string.format(
+				"Core181's service door opens: %d sill, %d leaves, %d casing members (%d with a front off %.2f)",
+				sills,
+				leaves,
+				casing,
+				casingBad,
+				front or 0
+			)
+		)
 	else
-		check(sills == 0 and leaves == 2 and casing == 0, string.format(
-			"Core181's service door stays closed (no stop at %s): %d sill, %d leaves, %d casing members",
-			key, sills, leaves, casing))
+		check(
+			sills == 0 and leaves == 2 and casing == 0,
+			string.format(
+				"Core181's service door stays closed (no stop at %s): %d sill, %d leaves, %d casing members",
+				key,
+				sills,
+				leaves,
+				casing
+			)
+		)
 	end
 end
 
