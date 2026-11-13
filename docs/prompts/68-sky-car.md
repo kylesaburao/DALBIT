@@ -117,6 +117,24 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
 
 47. **The bay bar's menu** (sky-car's question): "Drinks only". Soju, makgeolli and tea, matching its fridge and urn.
 
+48. **The first car prototype** (Fable, https://claude.ai/artifact/5DkurpXktk2fm3S8KwCqR3): rejected. The user: "This is
+    literally not what I wanted. I wanted a futuristic flying car, not a steampunk machine". dir1's brief had read
+    "high detail" as rivets, bolts, straps, exposed arms and brass fittings. The car is redrawn under items 52 and 53.
+49. **Detail:** "Full". High detail. In the new style, that means crisp seams, vents, sensors and light lines, not bolts
+    (52).
+50. **Leather:** "Use club leather here too". ECLIPSE's ClubLeather is allowed on the sky car's benches, a palette-use
+    exception by the user's word.
+51. **Running lights:** "Allow the white LED here". LedWhite is allowed for the car's running-light lenses, by the
+    user's word.
+52. **Style:** "Sleek concept car". One smooth, sculpted body like a high-end electric concept car: flowing surfaces,
+    the four fans set flush into the body under clean covers, a wraparound glass screen, thin light lines and tight
+    panel seams. This replaces 25's exposed fan arms. The fans stay four ducted fans (26), and 21, 29 and 30 stay, drawn
+    in the new style.
+53. **Brass:** "Thin accent lines only". A deep gloss black body with a few fine brass lines along its shoulders and
+    round the cabin. No brass rails, gates or fittings; 30's grab rails and sill gate are drawn in the body's style.
+54. **The camera** (sky-car's question): "Full rotation, bank included". The camera rolls and pitches with the car, in
+    first and third person.
+
 ## Next
 
 1. The car prototype: a Fable agent builds it as Roblox primitive parts in an interactive artifact, for the user's
