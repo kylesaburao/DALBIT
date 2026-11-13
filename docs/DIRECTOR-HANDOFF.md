@@ -12,7 +12,7 @@ ab0e278c6, 2,475 parts, TowerClearGlass), Kit.Lifts.Closed = { Kit.Lifts.GARDEN 
 21), MOONLIGHT walls as a room (2nd pass), gust-lobby's fit-out, brief 67 (Sky Garden). Step 3 = TestPlace2 test build +
 Play, no captures (answer 19). Wind down outside the priority; half the stopped capacity assists it. **Usage cut** until
 11pm except the move. **Replace a builder at 400k subagent_tokens without waiting** (director skill, cdd2cae1a).
-Model rule: builders/implementers Opus, Fable design only, Sonnet playtests/reads/judges. Cap 750,000.
+Model rule (.claude/agents/builder.md): builders and implementers Opus, simple or mechanical code changes Sonnet implementers, Fable design only, Sonnet playtests/reads/judges. Cap 750,000.
 
 **Places** (all connected): MOONLIGHT 34872 main (turn 1 live; 398,551 parts); TestPlace2 34873 at c9173f20d
 (b5r-66-look: gust-sky's close + step3 fixes, b6 step 4 + J facade with GLAZING On, test data; built: Building turned,
