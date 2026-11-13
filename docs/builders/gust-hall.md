@@ -29,43 +29,41 @@ running; this area owns it outright).
 ## Worktrees and branches
 
 Siblings of the main checkout:
-- `k-bbq-roblox-gust-hall` on `gust-hall-66-design`: the design note and artifact
-  (`docs/detail-notes/66/hall-park.md` and `.html`).
+- `k-bbq-roblox-gust-hall` on `gust-hall-66-design`: the design note and page (`docs/detail-notes/66/hall-park.md`
+  and `.html`); the generator is a scratch script in the session scratchpad (`gust-hall-design/gen.js`, `build.js`).
+- `k-bbq-roblox-gust-hall-build` on `gust-hall-build`: the hall package in `tools/rs/seoul-facades`.
+- `k-bbq-roblox-gust-hall-plants` on `gust-hall-plants` and `k-bbq-roblox-gust-hall-detail` on `gust-hall-detail`: two
+  implementers off `gust-hall-build`.
 - `k-bbq-roblox-gust-hall-docs` on `gust-hall-docs`: this file.
 
 ## Contacts
 
-- Director: dir1 (`main`). Places, Rojo and MOONLIGHT turns are dir-1's; ask dir1 for a slot with the folder check result.
-- gust-room (MOONLIGHT's walls as a room): `afcb409041d2800f6`. The seam: the hall's floor, ceiling and light against the
-  building's outer walls, and the clearances. Working gap: nothing of the hall inside the plate or within 2.0 of its edge,
-  as the ceiling's trimmers.
-- gust-room's Fable designer: `a309ed825c23fe0b3` (seam numbers designer to designer).
-- sky-rain (answer 21.5, rain decided at build time): `a71027aefb9ee7ec4`.
-- b6: through dir1.
+- Director: dir1 (`main`). Places, Rojo and MOONLIGHT turns are dir-1's; b6 is reached through dir1.
+- gust-room: `afcb409041d2800f6`. sky-rain (answer 21.5): `a71027aefb9ee7ec4`.
 
 ## Live state (2026-11-13)
 
-**Live in MOONLIGHT:** nothing of gust-hall's. The J facade (b7's, accepted) is live from turn 3.
+**The design (accepted, brief 66 answer 21.29):** https://claude.ai/artifact/CANDUs7E5Z9PX8DyqSHAxo. v3 accepted at 21.29,
+then the director's join corrections: v3.1 (117cd1a73), two rocks into their beds (ac9dc1f03), v3.2 (a5971150b: 16
+course ends set back `Kit.Detail.COPLANAR_SET` at MOONLIGHT's kerb, every upright piece from rounded shared edges).
+4,069 parts, 130 lights, 42 Seats. 8 columns 16 across in megaColumn's dress, two new finishes TowerBoardConcreteLight
+and Dark (`Kit.tone(Kit.Palette.Concrete, ±Kit.Detail.TONE)`), rings in TowerAccentMetalSkyGate; the three east Soffit
+lights removed; balcony openings 14.5 by 12.4; bridges 12 clear on gust-room's `Kit.Room.GateClear`. Any change to the
+accepted table waits for dir1's word; build fixes that match the table don't.
 
-**Waiting on the user:** the hall and park design, `docs/detail-notes/66/hall-park.md` and `.html` on
-`gust-hall-66-design` at 5b414f6ce (pushed; not on main until accepted), artifact
-https://claude.ai/artifact/CANDUs7E5Z9PX8DyqSHAxo. Two Sonnet judge rounds (round 2: 0 blockers; its issue and nits fixed
-at 5b414f6ce). 3,830 parts detailed, 2,783 lean (place 414,397 to 418,227). 48 round TowerConcrete columns (diameter 4)
-on J's mullion lattice, 6 new oak cross beams, every accepted ceiling piece kept; the park in the fields round a 12-wide
-promenade; bridges at plate x 187.5 to 199.5 hung on rods to a balcony at each end; the glass lift with the stair round it
-at the north end; nothing open to the sky (sky-rain told). 16 questions, each with a recommendation; 2, 4, 5 and 6 touch
-the accepted facade or answer 23 and need the user's word. The seam with gust-room is agreed at gust-room-design
-81fb3dafd. The generator is a scratch script in the session scratchpad (`gust-hall-design/`), not committed.
-
-## Next
-
-1. The user's answers to the 16 questions; then the design lands on main (it holds an .html, so not land.sh's docs-only path: ask dir1).
-2. On acceptance: agree the package with b6 through dir1: new `src/game/hall/` and `data/hall_pieces.json`; touched
-   `src/game/mod.rs`, `src/game/layers.rs` (12 `Hall*` layers), `data/junction_pieces.json` with
-   `src/game/junction/table.rs` or `bays.rs` (6 rows out, 4 `fsub` in, after question 5), `src/keep/` (gust-room's steps),
-   `seoul-core/src/consts/kit_refs.rs` (`LiftCar`). The park lift's runtime and the portal updraft edges are gust-sky's.
+**The build:** `gust-hall-build` 4ba20a23f (pushed): `src/game/hall/`, `data/hall_pieces.json` (extracted by
+`src/bin/hall_table.rs`), every table class at its count, 16 hall tests green with the patch; junction rows
+byte-identical; `towers --check` hall off 0 of 16 differing. Shared-file edits are b6's, sent through dir1 as
+`scratchpad/gust-hall-impl/shared.patch` with `split/1` to `6` (wiring; layers seats and ranking, b6's shape;
+`PartRow::of_min` at COPLANAR_SET, b6's shape; garden_fit helpers; junction balcony cut and 3 Soffit lights; Kit board
+concretes). In flight: implementer A (pine, maple, lowmaple, bamboo ported from the page's drawing; the towers-run
+wiring, `split/7`), implementer B (the high-detail classes, the user's rule "the plan/design is the high level, the actual
+roblox build should have high detail", new Kit sizes in `split/8`).
 
 ## Open items
 
-- The building's bronze fins are still built (gust-room's read), though answer 3 and 21.4 say they go; gust-room's 21.4
-  pass removes them.
+- Element ids `HALL_B0`/`sub_f` are provisional for b6.
+- 32 placements stand at 2,001.6, a ground height the table names no K constant for.
+- The building's bronze fins are gust-room's 21.4 pass.
+- After A and B: land `gust-hall-build` (with b6's reviewed patch), a test-place build (folder check to dir1), then the
+  hall rides a MOONLIGHT turn with the walls and the rain map.
