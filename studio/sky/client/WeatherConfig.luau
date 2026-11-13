@@ -56,12 +56,21 @@ WeatherConfig.Flash = table.freeze({
 	Toward = table.freeze({ Lighting = table.freeze({ OutdoorAmbient = table.freeze({ 200, 210, 255 }) }) }),
 })
 
+local MIST_STRENGTH = 1 / 3 -- the share of Full the fog takes (a light mist, the user)
+local MIST_FULL: { [string]: number } = table.freeze({ Density = 0.3, Haze = 3, Offset = 0.25 }) -- what a full-strength fog adds
+local mistShift: { [string]: number } = {}
+for prop, full in MIST_FULL do
+	mistShift[prop] = full * MIST_STRENGTH
+end
+
 WeatherConfig.Mist = table.freeze({
 	riseFrom = "Dawn", -- the key the fog starts rising at (the night's showers are dry by then)
 	fullAt = "Sunrise", -- the key it is full at; the segment from it is the morning
 	hold = 0.15, -- the share of the morning it stays full
 	clearBy = 0.5, -- the share of the morning by which it has cleared (mid-morning)
-	Shift = table.freeze({ Atmosphere = table.freeze({ Density = 0.3, Haze = 3, Offset = 0.25 }) }),
+	strength = MIST_STRENGTH,
+	Full = MIST_FULL,
+	Shift = table.freeze({ Atmosphere = table.freeze(mistShift) }),
 	Toward = table.freeze({
 		Atmosphere = table.freeze({ Color = table.freeze({ 214, 216, 222 }), Decay = table.freeze({ 190, 194, 204 }) }),
 	}),

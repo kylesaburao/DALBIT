@@ -17,6 +17,8 @@
 --                                         -- in or out on the weather's timing; `target` itself with no `shown` (a
 --                                         -- client's first look). The dawn's own rise and clear are slower than
 --                                         -- these, so they pass unchanged
+--   DawnMist.clearOf(fog, rain)           -- the fog with the rain's level `rain` (0..1) taken out, fog * (1 - rain): the
+--                                         -- mist never adds to a shower still falling
 -- ModuleScript at ReplicatedStorage.DalbitSky.DawnMist. Mirror of studio/sky/client/DawnMist.luau in the project
 -- folder.
 local DawnMist = {}
@@ -59,6 +61,10 @@ function DawnMist.toward(shown: number?, target: number, dt: number, inS: number
 		return math.min(target, shown + math.max(dt, 0) / inS)
 	end
 	return math.max(target, shown - math.max(dt, 0) / outS)
+end
+
+function DawnMist.clearOf(fog: number, rain: number): number
+	return fog * (1 - math.clamp(rain, 0, 1))
 end
 
 return table.freeze(DawnMist)

@@ -370,14 +370,15 @@ local function weatherAt(now: number, t: number, w: number): Weather
 	local mistDt = if mistAt ~= nil then now - mistAt else 0
 	local fog = if rain ~= nil then DawnMist.toward(mistShown, mistTarget, mistDt, rain.inS, rain.outS) else mistTarget
 	mistShown, mistAt = fog, now
-	local mist = fog * w
+	local rainShown = rainLevel(sync, now)
+	local mist = DawnMist.clearOf(fog, rainShown) * w
 	local flash = 0
 	local at, strength = v[N.Attr.FlashAt], v[N.Attr.FlashStrength]
 	if type(at) == "number" and type(strength) == "number" then
 		local calm = world ~= nil and player ~= nil and player:GetAttribute(world.ReduceMotion) == true
 		flash = StormPlan.envelope(now - at, FLASH) * strength * (if calm then FLASH.calmScale else 1) * outside
 	end
-	return { rain = rainLevel(sync, now) * outside, mist = mist, flash = flash }
+	return { rain = rainShown * outside, mist = mist, flash = flash }
 end
 
 -- whether a flash is lighting the sky at `now`, so the update runs every frame
