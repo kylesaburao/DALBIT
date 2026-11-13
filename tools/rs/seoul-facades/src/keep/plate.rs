@@ -11,8 +11,9 @@
 //! | the decks' bottom and top (README section 3) | `Kit.Plan.Z_DECK_BOT`, `Kit.Plan.Z_DECK_TOP` |
 //!
 //! The upper deck's edge band (`Build/init.luau` `Systems.Structure`, `Build/Structure.luau` `edgeBand`) runs from
-//! the plate's edge inward by `Kit.Detail.RECESS`: it stands flush with the plate's outline, never proud of it, so
-//! the keep-out's outline is the plate's own square.
+//! the plate's edge inward by `Kit.Detail.RECESS`, its brass line centred on the band's back face
+//! (`Kit.Detail.BRASS_LINE_D` deep, under twice `RECESS`): it stands flush with the plate's outline, never proud of
+//! it, so the keep-out's outline is the plate's own square.
 //!
 //! [`PlateValues::keep_out`] carries the square onto the site by the frame (`BuildingFrame.plateToWorld`'s plan
 //! mapping, whose site plan is the towers' plan: x east, y north) and stands it from the lower deck's bottom to the
