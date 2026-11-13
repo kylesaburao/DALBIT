@@ -80,6 +80,61 @@ suitable for orchestrator"; `.claude/agents/builder.md`). Implementers and build
   `Snapshot.luau` before the move's turn; a lone `Build.zone`, props or sizzle rerun is not set on the frame; the
   identity early return assumes the frame's y0 equals Kit.Y0; the WorldPivot carry is tested only on the mock.
 
+## Handover state (2026-11-13, the third Opus gust-sky, replaced at about 400k tokens; read this first)
+
+The post-move pass (brief 66 answers 24, 25 and 27) is mostly done. The new gust-sky starts with F6 (below), then the
+NPC walk leftovers. Its worktrees (all under `/Users/kyle/Documents/MOONLIGHT/`): `k-bbq-roblox-gust-sky-f6` (branch
+`gust-sky-f6`, live work), `-gust-sky-docs` (docs landings); landed and safe to remove: `-gust-sky-walks`,
+`-gust-sky-split`, `-gust-sky-djway`, `-gust-sky-g` (`gust-sky-67-lifts` landed with turn A).
+
+**Live on main (all code only, no built output):**
+- 75d8898c4: the U-booths (UMBRA Booth_152/168/184, ECLIPSE VipBooth_174/190) are one joined bench each; only the open
+  ends are approached from the aisle; inner seats are slid to and from their party group's end (NpcSlide: per-seat
+  pace, queueWait); after a slide out the step-off goes to the end seat's opening approach (SeatGroups.leaveTo);
+  LifeHost, LifeWarm and ClubLifeSpawn.seatAt place by the bench (answer 27: "Slide in from the ends").
+- b0cf6fa3f: SeatGroups split into SeatGroups (420 lines), SeatBench (bench rules) and SeatOrder (ordering); names
+  re-exported; the build mock bundles both (a build_mock_test.py change regenerates PreparedNumerics, hash only).
+- ec70f57fa: the main floor's HallDj (Junseo) walks to a stand at about plan (57, 21) north of the DJ booth's west
+  speaker slot, then scripted hops (LifeWalk.followRoute) through the slot onto the plinth to its post (68, 7), and the
+  reverse at clock-in (studio/npc/DjWay.luau, LifeClock). MOONLIGHT's read-only Play (2026-11-13) traced both walks
+  through the slot with no NoPath, Stuck or set-onto.
+- Turn A (brief 67, live): the house lifts lose 181 and the service lift its GARDEN stop; Kit.Lifts.Closed = {}.
+
+**F6, the new gust-sky's first work (for gust-room's walls turn; dir1's TestPlace Play of fef92be4c, 2026-11-13).**
+`gust-sky-f6` fef92be4c on gust-room-xupdraft afc5192b8 (gust-room-build 3568b9ecc, Kit.Room.Built on). Rule (c), the
+director's call: with Kit.Room.Built on, the portal nets catch a body under the deck's top (Kit.Room.Deck.Boards)
+except inside Kit.Room.KeepOut.StepsW/StepsN (plate terms); with it off, today's catch (UpdraftRules.edges reads
+room.Built; README section 32 current). The walls themselves passed; F6 failed twice:
+1. A lift loop: a player on the court slab at plate (190, 265), in the north opening's line, is lifted to z 77, falls
+   and is lifted again for over 35 s, never landing; the same catch from x 148 lands. The set-down point, or the lift's
+   top in the opening's line, drops the player back into the net.
+2. Coverage: a player who walks off the W steps onto the court at x -39 is never picked up (TestPlace's court floor was
+   a scratch part at plate z -12). The court has no way out until gust-hall's stair and lift exist (no doorway into
+   MOONLIGHT, the decks about 30 over it, no GUST core at J), so (c) must cover the whole court round MOONLIGHT except
+   the steps' boxes, not only the portal-end strips.
+The fixed sha goes to the director, who passes it to dir1 (folder range) and moves TestPlace for a short re-Play of
+these cases. Full retirement of the portal edges waits for the court's stair and doorways (move plan F6).
+
+**NPC walk leftovers (offline first; a Play only when offline can't show it; MOONLIGHT read-only on the director's
+grant):**
+- Crowd stalls are real stalls, not false reports: a walker presses into standing bodies when no sidestep fits
+  (NpcManners/NpcSense; NpcSense.luau ~:130 counts a body as still only when seated or Busy, so idle queuers read as
+  walkers). Cases: Seojin by the main floor's waiting lounge (plan 56.5, 113.5; TestPlace2), Seoa in UMBRA's 3-wide
+  aisle (169.1, 19.8 on 150; MOONLIGHT), and, from MOONLIGHT's 2026-11-13 Play, Yejin at the kitchen pass's staff
+  row: "NpcWalk: Yejin Stuck at plan 24.8,172.0 to 229.9,160.0: waypoint 3 of 101 at plan 32.5,172.1, 2 bodies
+  within 4.0 of it" with Dongwook (28.2, 170.9) and Minho (26.3, 171.4) standing idle (not seated, not walking) on
+  their station slots (LifePlaces' station row on the pass's north side, slots 2 studs apart at y 171). The staff
+  Stuck lines (Jungwoo at (33, 171), ServerDining, ServerFloater) are this class at the pass row. The director held
+  the fix until a Play named the bodies; it now has: idle staff on adjacent station slots, idle queuers in the lounge.
+  Fix at the cause (a walker leaving a slot row steps out of the row first, or slots spaced for a body to pass; idle
+  bodies as obstacles to plan or step round), never in NpcWalk.luau (917 lines).
+- Amara's NoPath ("at plan 91.0,9.5 to 235.3,74.8" on 151; no full line kept, none in the last Play): the start is the
+  hall's east window-ledge stool approach (open floor); the goal is likely the east wing ledge stool at (233.5, 75)'s
+  glass-side approach in a band about 1.4 wide (inferred). Fix in NpcApproach/SeatBench: prefer the side away from
+  what the seat faces and return no point without a body's room.
+- "NpcWalk: Dongwook NoPath at plan 58.4,167.0 to 27.4,171.0 ... floor 150" at startup (a 151 station goal from 150?).
+- B (Stuck at plan (63, 127) on 150): closed, not reproduced in three runs.
+
 ## Handover state (2026-11-12, the second Opus gust-sky; step 1b closed; read this first)
 
 The user's priority is answer 18 (MOONLIGHT's floors move into GUST first): the critical path is b7's design and b6's
