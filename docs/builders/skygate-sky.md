@@ -49,6 +49,14 @@ fully detailed at the level of furniture and construction detail as the moonligh
   skyceiling_test. The full suite (598 PASS), eclipse_proofs, rave_golden (SAME), the gate (ALL PASS, 3 STALE baseline
   rows) and the folder check (empty) all pass. land.sh stops at "needs the director: show data" (the numerics).
   The writer moves the live SkyGarden to ServerStorage as SkyGarden_Pre67 and deletes the turn-3 backups.
+- **Turn B branch:** `skygate-sky-67-turnB` (worktree k-bbq-roblox-skygate-sky-turnB, on turnA-67 b0e6e2d3c;
+  rebased once turn A lands): eb779684a SwapStamp, b95e403e1 Build5o.swap stamps the new root (context, district),
+  ca43e1c93 the moonlight-writer sentence (director-approved). sky-rain's focused suites pass (23 of 23).
+  **Landing rule:** these three land in one landing with b5's SeoulFingerprint skip (57ef7948c, and seoul_core's
+  stand-in fcdc1de2b on top), and the turn's swap runs only after it. Stamping without the skip makes every later
+  district graft refuse with "the section DalbitDistrict is itself the unit". Next pass, with b5: a Sky Garden graft
+  stamps DalbitContext.SkyGarden instead of DalbitContext; after turn A no SkyGarden model is built, so check whether
+  that route still exists. Nit for the next pass: Build5o's inline SwapStamp require beside `kit()`.
 - **Branches** (all local, none landed):
   - `skygate-sky-67-readers` (4efa5c290; worktree k-bbq-roblox-skygate-sky): L1.
     - It adds `Kit.SkyGarden = { Name = { ko, en }, Model }`, defined just above `Kit.Lifts`.
