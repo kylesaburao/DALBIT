@@ -130,6 +130,17 @@ test("the slot the tab opens on: the picked item's, else the remembered one, els
 	eq(MoonShopRules.slotFor({}, nil, nil), nil, "no sections")
 end)
 
+-- a phone's slot track (PhoneShop: the grid holds the chosen slot alone): with an item picked (a shop request, a pick
+-- made wide), a slot chosen on the track must open, not the picked item's slot again
+test("a phone's slot track: the chosen slot opens though an item in another slot is picked", function()
+	local list = MoonShopRules.shop(CAT, viewOf({}), T, STORE, isNew)
+	local kept = MoonShopRules.keepPick(list, 3, "cup_r")
+	eq(kept, nil, "the pick in CUP drops when MOVE is chosen")
+	eq(MoonShopRules.slotFor(list, kept, list[3].slot), 3, "MOVE opens")
+	eq(MoonShopRules.keepPick(list, 2, "cup_r"), "cup_r", "the pick stays in its own slot")
+	eq(MoonShopRules.keepPick(list, 9, "cup_r"), nil, "no such slot")
+end)
+
 test("the grid lane: a heading row then the cards two across; the index's jumps and a request's row", function()
 	local list = MoonShopRules.shop(CAT, viewOf({}), T, STORE, isNew)
 	local rows = MoonShopRules.lane(list, T.CardColumns, T.CardHeight, D.ListLineHeight, T.CardGap)

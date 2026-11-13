@@ -12,6 +12,9 @@
 --   MoonShopRules.index(sections) -> (labels, pills)   the slot index's words in order and the slots with a NEW item
 --   MoonShopRules.slotFor(sections, picked?, remembered?) -> number?   the section the tab opens on: the picked item's
 --       slot, else the remembered slot (metric 12: the panel reopens where it was), else the first
+--   MoonShopRules.keepPick(sections, index, picked?) -> string?   the pick that stands once slot `index` is chosen on a
+--       phone's slot track (the grid holds that slot alone): `picked` while it is in that slot, else nil, so slotFor
+--       opens on the slot chosen rather than the picked item's
 --   MoonShopRules.lane(sections, columns, cardH, headH, spacer) -> { LaneRow }   the grid's rows top to bottom (a
 --       `spacer` row, no heading or cards, before each heading after the first: the Shop board's 24 px); each section's
 --       heading row (headH) then its cards `columns` across (cardH each row)
@@ -238,6 +241,19 @@ function MoonShopRules.slotFor(list: { Section }, picked: string?, remembered: s
 		return bySlot
 	end
 	return if #list > 0 then 1 else nil
+end
+
+function MoonShopRules.keepPick(list: { Section }, index: number, picked: string?): string?
+	local s = list[index]
+	if s == nil or picked == nil then
+		return nil
+	end
+	for _, c in s.cards do
+		if c.key == picked then
+			return picked
+		end
+	end
+	return nil
 end
 
 function MoonShopRules.lane(
