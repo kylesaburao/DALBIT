@@ -318,7 +318,8 @@ end
 -- sit for duration, or until the club event starts; a bench seat is left the way it was taken: once no one sits on the
 -- way (at most Kit.Npc.RegroupWait past the slides out of every seat on its way nearer the open end, each a sitter's
 -- who goes first: NpcWalk.queueWait, as LifeWalk.standUp waits), along the bench to its open end; then it steps off
--- the seat onto the floor, so the next path starts there (NpcWalk.stepOff)
+-- the seat onto the floor, so the next path starts there (NpcWalk.stepOff): slid out, to the end seat's own approach
+-- (SeatGroups.leaveTo; a dancer placed on an inner seat holds one inside the bench), else to npc.approach
 local function sit(S: S, npc: State.Npc, duration: number)
 	local stop = os.clock() + duration
 	while os.clock() < stop and npc.humanoid.SeatPart ~= nil and not S.eventOn and staying(S, npc) do
@@ -329,6 +330,7 @@ local function sit(S: S, npc: State.Npc, duration: number)
 	local bench = if seat ~= nil and npc.humanoid.SeatPart == seat
 		then SeatGroups.bench(seat, S.cfg, NpcWalk.approaches, Kit.Npc.PartyMax)
 		else nil
+	local slid = false
 	if bench ~= nil then
 		-- a sitter on the way's seat i (from its open end) slides out past i - 1 seats
 		local passes = {}
@@ -340,13 +342,14 @@ local function sit(S: S, npc: State.Npc, duration: number)
 			task.wait(C.Tick)
 		end
 		if SeatGroups.clear(bench, npc.humanoid) and NpcWalk.slide(npc, seat, bench.from, bench.path) then
-			seat = bench.from
+			seat, slid = bench.from, true
 		end
 	end
 	Spots.standUp(npc)
-	if seat ~= nil and npc.approach ~= nil then
-		NpcWalk.stepOff(npc, seat, npc.approach)
-		npc.approach = nil
+	local off = SeatGroups.leaveTo(bench, slid, npc.approach)
+	npc.approach = nil
+	if seat ~= nil and off ~= nil then
+		NpcWalk.stepOff(npc, seat, off)
 	end
 	task.wait(C.Tick)
 	NpcBody.animate(npc)

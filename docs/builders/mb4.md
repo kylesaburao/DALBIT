@@ -101,9 +101,12 @@ ended 135 s after LEAVE.
   DJ swap (DjSwaps) fires on the release's track change and its clock was frozen in the hold, so stand 2's DJ walks down
   at once and the incoming one sets off only then, leaving the stand empty for the walk.
 - The skip vote by stadium players only: not runnable live (one Play client); verified offline (6ca72ebfa).
-- gust-sky changed ClubLifeDancer's stand-up for the booth bench rule (brief 66 answer 25): a dancer on a VipBooth bench
-  seat waits for its way to clear (Kit.Npc.RegroupWait past the slides out of the seats on its way, NpcWalk.queueWait),
-  slides back to its open end, then steps off; its bench lookups pass Kit.Npc.PartyMax (the club's cfg has none).
+- gust-sky changed ClubLifeDancer's stand-up for the booth bench rule (brief 66 answers 25 and 27): a dancer on a
+  VipBooth bench seat waits for its way to clear (Kit.Npc.RegroupWait past the slides out of the seats on its way,
+  NpcWalk.queueWait), slides back to its open end, then steps off; its bench lookups pass Kit.Npc.PartyMax (the club's
+  cfg has none).
+- Slid out to a bench's end, a dancer steps off to that end seat's own approach (SeatGroups.leaveTo), never the
+  npc.approach ClubLifeSpawn.seatAt stored inside the booth; npc.approach is cleared at every stand-up.
 - **Brief 66 answer 8, "Keep it in the building's frame": landed** (d63364515, main d32d6d798, 2026-11-12). ECLIPSE's
   saved show data (EclipseManifest, PreparedNumerics) stays in construction terms. The show core consumes it there,
   and the one place a saved point enters the world is RaveShow's deps.point. RigClub.driveOf builds one
