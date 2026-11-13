@@ -122,7 +122,7 @@
 -- Manners (brief 24 item 5; cfg.Manners, Kit.Npc.Manners, its values; NpcManners, the rules): a walk with manners
 -- (opts.manners not false, and a cfg carrying Manners) senses every SenseTick (NpcSense: two probes across its heading
 -- for the free width, whether it stands in a crowd zone, and the bodies near it); cfg.CarryAttribute marks a carrier,
--- read on the walker's own model too. It then steers: its target is its waypoint moved across the path's line to NpcManners.lane plus
+-- read on the walker's own model too. It then steers (NpcSteer): its target is its waypoint moved across the path's line to NpcManners.lane plus
 -- NpcManners.avoid's side (NpcManners.steer; faded to the line within FadeNear of goal, unless through), at avoid's
 -- slow share of its WalkSpeed; a target off the line is taken only when it fits (Manners.Room, against the floor under
 -- the waypoint) and the straight way to it is clear at Low over the floor, else the waypoint (counted as
@@ -184,19 +184,19 @@
 -- Outside Roblox (the offline tests) there are no services: only the pure parts (count, choose, advance, progress,
 -- fitsWith, pocket, unplanned) run there. Built from WalkStats (the counts), NpcCast (the place queries), NpcSense (what
 -- a walker with manners senses), NpcApproach (where a body stands by a seat), NpcParty (a party's walk together),
--- NpcDrive (the MoveTo and WalkSpeed writes), NpcPlan (a plan past the cfg's radius), NpcSlide (a bench slide) and
--- WalkFail (the failure line); the names below that they own are theirs, under NpcWalk's names.
+-- NpcDrive (the MoveTo and WalkSpeed writes), NpcPlan (a plan past the cfg's radius), NpcSlide (a bench slide),
+-- NpcSteer (a walk update's steering with manners) and WalkFail (the failure line); the names below that they own are theirs, under NpcWalk's names.
 local PathfindingService = if game then game:GetService("PathfindingService") else nil
 
 local NpcApproach = require("./NpcApproach")
 local NpcBody = require("./NpcBody")
 local NpcCast = require("./NpcCast")
 local NpcDrive = require("./NpcDrive")
-local NpcManners = require("./NpcManners")
 local NpcParty = require("./NpcParty")
 local NpcPlan = require("./NpcPlan")
 local NpcSense = require("./NpcSense")
 local NpcSlide = require("./NpcSlide")
+local NpcSteer = require("./NpcSteer")
 local WalkFail = require("./WalkFail")
 local WalkStats = require("./WalkStats")
 
@@ -414,114 +414,7 @@ function NpcWalk.stepBack(npc, p)
 	end
 end
 
--- ---------------------------------------------------------------- manners
-
--- the stats a new avoidance kind counts
-local KIND_STAT = { sidestep = "sidesteps", yield = "yields", follow = "follows" }
--- no avoidance: before a walker's first sense
-local NO_AVOID = { side = 0, slow = 1, kind = nil, oncoming = false }
-
 -- ---------------------------------------------------------------- the walk
-
--- a walk update's target and speed with manners (the header's Manners): from is the path's line's start (the last
--- waypoint, or where the plan began), wp the waypoint, base the walker's WalkSpeed; a walk through its goal (a piece of
--- a longer way) keeps its lane to the end
-local function steer(sv, npc, from, wp, index, goal, reach, through, base)
-	local cfg, M = npc.cfg, sv.M
-	local pos = npc.root.Position
-	local line = flat(wp) - flat(from)
-	if line.Magnitude < 1e-3 then
-		line = flat(wp) - flat(pos)
-	end
-	if line.Magnitude < 1e-3 then
-		return wp, base
-	end
-	local dir = line.Unit
-	local rx, rz = NpcManners.right(dir.X, dir.Z)
-	local across = Vector3.new(rx, 0, rz)
-	local s = (flat(pos) - flat(from)):Dot(across)
-	local party = sv.party
-	local now = os.clock()
-	local budget = M.Rays
-	local sensed = now >= sv.next
-	if sensed then
-		sv.next = now + M.SenseTick
-		local feet = NpcSense.feetOf(npc)
-		sv.left, sv.right = NpcSense.probe(feet, -across, cfg, M), NpcSense.probe(feet, across, cfg, M)
-		budget -= 2
-		sv.crowd = NpcSense.crowdAt(M, pos) ~= nil
-		if sv.crowd then
-			NpcWalk.count("crowd", npc.group)
-		end
-		local me = {
-			x = pos.X,
-			z = pos.Z,
-			dx = dir.X,
-			dz = dir.Z,
-			speed = base,
-			carry = npc.model:GetAttribute(cfg.CarryAttribute) == true,
-		}
-		sv.avoid = NpcManners.avoid(me, NpcSense.nearBodies(cfg, M, npc.model, pos), M, sv.crowd)
-		local kind = sv.avoid.kind
-		if kind and kind ~= sv.kind then
-			NpcWalk.count(KIND_STAT[kind], npc.group)
-		end
-		sv.kind = kind
-		if sv.leads then
-			NpcParty.lay(
-				party,
-				npc,
-				dir,
-				M,
-				{ left = sv.left, right = sv.right, crowd = sv.crowd, oncoming = sv.avoid.oncoming }
-			)
-		end
-	end
-	if sv.leads then
-		NpcParty.mark(party, npc, M)
-	end
-	local span = if sv.leads and not sv.crowd then party.span else 0
-	local lane = NpcManners.lane(s, sv.left, sv.right, M, sv.crowd, span)
-	local lo, hi = NpcManners.band(s, sv.left, sv.right, M, false)
-	local t = NpcManners.steer(lane, sv.avoid.side, lo, hi)
-	-- straight for the goal over the last FadeNear
-	if not through then
-		t *= math.clamp(((flat(pos) - flat(goal)).Magnitude - reach) / M.FadeNear, 0, 1)
-	end
-	if sv.plainIndex == index then
-		t = 0
-	end
-	local target = wp
-	if math.abs(t) > 1e-3 then
-		if sensed or sv.checked ~= index then
-			if sv.checked ~= index then
-				-- the waypoint's own floor (a path's waypoint may stand off the floor's top): once per waypoint
-				local f = NpcWalk.floorUnder(wp, cfg.AgentHeight / 2, cfg)
-				sv.floorY = if f then f.Y else wp.Y
-				budget -= 1
-			end
-			sv.checked = index
-			local was = sv.fit
-			local cand = wp + across * t
-			sv.fit = budget >= 3
-				and NpcWalk.fits(cand, sv.floorY, cfg)
-				and NpcSense.clearLine(NpcSense.feetOf(npc), cand, cfg, M)
-			-- counted once as a target turns to no room (not at every check while it stays so)
-			if not sv.fit and was ~= false then
-				NpcWalk.count("sidestepRefused", npc.group)
-			end
-		end
-		if sv.fit then
-			target = wp + across * t
-		end
-	end
-	local speed = base * sv.avoid.slow
-	if sv.leads and not sv.crowd then
-		local F = M.Formation
-		speed = math.min(speed, party.pace * (if next(party.lagging) then F.LeaderWait else F.LeaderPace))
-	end
-	return target, speed
-end
 
 -- Walk to goal (a floor point) along a path; true on arrival within reach. Re-plans when blocked; false and "NoPath"
 -- when no path is found, false and "Stuck" after StuckTime without progress. It never moves the walker without
@@ -611,9 +504,7 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 		then WalkFail.Formation.Leader
 		elseif member then WalkFail.Formation.Released
 		else WalkFail.Formation.Alone
-	local sv = if M
-		then { M = M, next = -math.huge, party = if leads then party else nil, leads = leads, avoid = NO_AVOID }
-		else nil
+	local sv = if M then NpcSteer.new(M, if leads then party else nil, leads) else nil
 	local up = Vector3.new(0, NpcBody.rootHeight(npc), 0)
 	-- the next waypoint is in sight from the root at the same height over it, past bodies, respecting CanCollide (a
 	-- legacy walk moves on by distance alone)
@@ -775,7 +666,7 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 			local target = wp
 			if sv then
 				local speed
-				target, speed = steer(
+				target, speed = NpcSteer.target(
 					sv,
 					npc,
 					if index > 1 then points[index - 1].Position else start,
