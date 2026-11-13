@@ -1235,3 +1235,8 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
         - **Done when:** client recordings in ECLIPSE, HANMADANG, the dining rooms and a two-deck hall mix (HEADPHONE
           on and off) peak below full scale, with each venue's loudness matched to today's as heard in game, and the
           DJ mix sounds clean live.
+        - **The level** (the user, 2026-11-13, asked whether to lower every venue equally to just under full scale,
+          keeping their balance and sounding somewhat quieter than today, or keep today's loudness with a master
+          limiter: "Lower everything equally"). So every venue's measured output peaks at about −1 dBFS, with the same
+          reduction everywhere; "matched to today's as heard" above means the venues' balance against each other, not
+          today's live loudness. No master limiter.
