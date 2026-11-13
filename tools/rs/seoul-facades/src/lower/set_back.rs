@@ -301,7 +301,7 @@ impl Ground<'_> {
     /// The first slot from `floor` (a count of sets) where `p`'s face with outward `normal`, stepped back that far as
     /// [`set_back_against`] steps it, meets no fixed row of another finish. A slot where it meets one holds that row's
     /// face, so the next candidate is one past it: the walk takes only the floor and the slots one past a fixed face, in
-    /// order, and ends, as each slot it passes holds a different fixed face.
+    /// order, and ends, as a fixed face's plane lies in at most the two slots either side of it.
     fn clear(&self, p: &Placed, normal: Vec3, floor: u32) -> Result<u32> {
         if self.fixed.is_empty() {
             return Ok(floor);
