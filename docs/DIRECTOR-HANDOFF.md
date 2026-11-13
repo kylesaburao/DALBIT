@@ -20,21 +20,21 @@ delete the turn-3 backups (b5's word). g2's items 1 (12db37073), 3 (5fab49e08), 
 is live, g2 lands the DJ-local duck g2-phones-duck2 108b62717 (PhonesShare 0.5, the user: "Headphones at most half"). Turn B later: brief 67 L3 (park runtime) + L4 (Rust park page, b6's
 hooks). b6's set_back proven byte-identical (0 of 16 differ), landing.
 
-**Status (2026-11-13, evening):** turn A LIVE and SAVED (main 5bd096d22, sums 0dd53567c). Landed since: g2's PHONES duck
-18d206d86, Streets split 9606d6e1e, Lifts split c459cb80b (g2's Play smoke in MOONLIGHT running); gust-sky-walks 75d8898c4
-(console clean); b5's PR2 6905acfc5 and Site Stage B 3c185eefd (on main, NOT live; its TestPlace look and own turn later);
-msizes fixes ba0c5ce59, 1abe3f1f6 (`msizes snippet`, paged compare). Rules today: build.md full-kit chunk graft
-(07a0bb6bc); push a notification when a turn is ready to save (23cea531a); builders message a peer only while it runs
-(061204bd6). skygate-sky REPLACED at 400k: new skygate-sky (agent a5a2d037ffbd0b59b) holds the turn B candidate
-skygate-sky-67-turnB-cand (d9e098da6: SwapStamp + b5 chain, 5a-npc, 5a-amb, b6-67-turnB ce2c6c7e7 signed off by b6, park
-filler, PackageValues slot b6-OK); two implementers wiring PARK_RUNTIME on + kiosk (gated on the switch; b6 to review the
-park_runtime field) and the tidy (README 14/24/32); then towers --write, numerics, full suite, eclipse_proofs, rave_golden,
-gate, folder check, expected diff, then the user's release. Places: TestPlace at gust-room b4c1ae60b (clean), TestPlace2 at
-sky-rain 45e261acf, TestPlace3 g4's cdfaaee59. dir1's work: gust-hall's shared.patch (b6: part 5 objection, conditions;
-fsub via hall loader OK), gust-room's Junction keep-out (b6 OK with conditions; slab 826 question open), F6 option (c)
-(gust-sky building: net at the court slab minus the steps' boxes, reading Kit.Room.Built; lands in the walls turn).
-For the user: g2's older queue (MOON round 3, g2-djplay, L2, 194.1); the fridge-glass finish with turn B's release.
-Tokens: b6 ~354k, gust-sky ~330k, g2 ~280k, b5 ~230k.
+**Status (2026-11-13, late):** turn A live and saved. TURN B (critical path): new skygate-sky (agent a5a2d037ffbd0b59b)
+holds skygate-sky-67-turnB-cand d9e098da6 (SwapStamp + b5 chain, 5a-npc, 5a-amb, b6-67-turnB ce2c6c7e7 signed off, park
+filler, PackageValues b6-OK); waits on implementer a8c3840 (kiosk gate FitoutInputs.park, filler wiring, PARK_RUNTIME on;
+b6 reviews the gate commit); then cherry-pick tidy 460389a0b..16a62c75c, rebase on main (after gust-sky's split), towers
+--write, numerics, full suite, eclipse_proofs, rave_golden, gate, folder check, expected diff (Site Stage B "on main, not
+applied"; kiosk ~214 parts; seams Neon at night) and Play checklist, then the user's release. Director landing now:
+gust-sky-split da36b326c (`land.sh --director`, log scratchpad/dir-land/split.log; numerics regenerated). gust-sky
+(~392k, REPLACE at 400k): DJ route 46f03ac3a landing, then a MOONLIGHT read-only Play (queue jams, Amara's line, DJ route);
+F6 (c) fef92be4c waits for gust-room's walls turn. g2: 194.1 done (8003cb591, 0.00 px desktop and phone); board round
+g2-knob-board (2 px wide, 21.5 reach, 8 px phone gap, board's 2 px start gap wins); then MOON round 3, g2-djplay, L2.
+b5: P14b ends ef02e5559 (Rust may differ from Python; 3 ends pinned), dedupe landed. msizes: --digest plus place-total
+paging (agent a5afde02607c48459) landing. Places: TestPlace fef92be4c (gust-room walls + F6, clean), TestPlace2
+45e261acf (sky-rain), TestPlace3 35d8b526f (g2; its club rig is stale, no PitSize). Today's rules: 07a0bb6bc,
+23cea531a, 061204bd6, ffe97fc19; logs under per-agent scratchpad folders (BUILDER.md). Users's answers today: hall DJ
+"Leave it"; g2 "CDJ bugs first" (brief 61 194.3).
 
 **DO NOT DISCONNECT ROJO** (the user, 2026-11-12): no `places.sh stop`, no serve restart, no checkout move that needs
 one, no landing where a folder vanishes (folder check from the merge base prints nothing); nothing asks for a reconnect.
