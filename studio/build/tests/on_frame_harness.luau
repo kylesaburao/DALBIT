@@ -1,7 +1,7 @@
 -- The harness studio/build/tests/on_frame.luau hands to build_mock_test.luau's mock (its EXTRA.harness), run once the
 -- mock has built the Building with Kit as it is (on Kit.Building, whatever frame that is). Not a suite: on_frame.luau
 -- runs it. It builds the Building again with Kit.Building set to the identity (IDENTITY below, the harness's own) and
--- to a turned and raised frame (TURNED below, the move's frame with a raise), so Build.building's last step
+-- to a turned and raised frame (TURNED below, the harness's own), so Build.building's last step
 -- (Build.onFrame, studio/build/Build/OnFrame.luau) sets each on its frame, and checks, for Kit.Building's build and for
 -- TURNED's (F = BuildingFrame.cframe(frame, Kit.Y0), the identity build the reference):
 -- (a) every part of the build stands at F * its identity build's CFrame, and every Model's pivot at F * its identity
@@ -22,10 +22,10 @@ local env, m, req = ctx.env, ctx.methods, ctx.requireModule
 local Vector3, CFrame, Color3 = env.Vector3, env.CFrame, env.Color3
 
 local TOL = 1e-6 -- studs: the frame's float error on a plate about 400 across, far under the snapshot's 0.001
+-- the test's own turned, raised frame, kept apart from Kit so the turn is tested whatever Kit.Building holds
 local TURNED = table.freeze({ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 })
+-- the identity frame (every field 0: no turn, no offset), the test's own: BuildingFrame names no identity value
 local IDENTITY = table.freeze({ plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = 0 })
-local ANCHOR = { 68, 134, 0 } -- the move's anchor on the plate, and its world point
-local ANCHOR_WORLD = { 1460.116, 12, -231.491 }
 
 local passed = 0
 local function check(ok, what)
@@ -56,13 +56,24 @@ end
 -- ---------------------------------------------------------------- (e) cframe against the number conversions
 local F = BuildingFrame.cframe(TURNED, Kit.Y0)
 do
-	local wx, wy, wz = BuildingFrame.plateToWorld(TURNED, ANCHOR[1], ANCHOR[2], ANCHOR[3])
+	-- the move's anchor: Kit.Building's plate point stands on its site point at its y0
+	local move = Kit.Building
+	local wx, wy, wz = BuildingFrame.plateToWorld(move, move.plateX, move.plateY, 0)
 	check(
-		near(wx, ANCHOR_WORLD[1]) and near(wy, ANCHOR_WORLD[2]) and near(wz, ANCHOR_WORLD[3]),
-		"(e) the anchor (68, 134, 0) stands at world (1460.116, 12, -231.491)"
+		near(wx, move.siteX) and near(wy, move.y0) and near(wz, -move.siteY),
+		string.format(
+			"(e) Kit.Building's anchor (%g, %g, 0) stands at world (%g, %g, %g)",
+			move.plateX,
+			move.plateY,
+			move.siteX,
+			move.y0,
+			-move.siteY
+		)
 	)
 	local agree = true
-	for _, p in { { 0, 0, 0 }, { 68, 134, 0 }, { 240, 0, 24 }, { -10, 300, -5 }, { 123.4, 56.7, 8.9 } } do
+	for _, p in
+		{ { 0, 0, 0 }, { TURNED.plateX, TURNED.plateY, 0 }, { 240, 0, 24 }, { -10, 300, -5 }, { 123.4, 56.7, 8.9 } }
+	do
 		local viaF = F * Kit.world(p[1], p[2], p[3])
 		local viaNumbers = BuildingFrame.toWorld(TURNED, p[1], p[2], p[3])
 		local dir = F:VectorToWorldSpace(Vector3.new(p[1], p[3], -p[2]))

@@ -104,6 +104,7 @@ local function boxesOn(frame)
 		SeoulShowPlan = SeoulShowPlan,
 	})
 end
+-- the identity frame (every field 0: no turn, no offset), the test's own: BuildingFrame names no identity value
 local IDENTITY = table.freeze({ plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = 0 })
 local boxes = boxesOn(IDENTITY)
 
@@ -227,7 +228,7 @@ test("Street: the ground district under the deck", function()
 end)
 
 -- ---------------------------------------------------------------- a turned, raised building frame
--- the move's frame, raised (docs/detail-notes/66/move-plan.md section 8's test frame), passed as a value
+-- the test's own turned, raised frame, kept apart from Kit so the turn is tested whatever Kit.Building holds
 local TURNED = table.freeze({ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 })
 local turned = boxesOn(TURNED)
 -- the area at the Building's plan (x, y, z) on frame, its boxes made on it

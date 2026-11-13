@@ -75,7 +75,9 @@ local function nearV(a: Vec3, b: Vec3, what: string)
 	near(a.z, b.z, what .. " z")
 end
 
+-- the identity frame (every field 0: no turn, no offset), the test's own: BuildingFrame names no identity value
 local IDENTITY: VenueFrame.Frame = { plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = 0 }
+-- the test's own turned, raised frame, kept apart from Kit so the turn is tested whatever Kit.Building holds
 local TURNED: VenueFrame.Frame =
 	{ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 }
 local turnedPlace = VenueFrame.place(BuildingFrame, TURNED)
