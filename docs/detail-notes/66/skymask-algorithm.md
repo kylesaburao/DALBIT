@@ -305,7 +305,12 @@ Offline (`luau`, the pure raster module):
 5. **Slices:** with a fake clock, no slice passes the budget plus one step; cancel stops at the next slice and
    leaves no output; a superseded generation stops.
 
-In a test place (Edit):
+In a test place (Edit). **The in-place allowance** (brief 66 21.31, the director's call after TestPlace2's first run,
+where Roblox's f32 data put surfaces on cell centres and code steps): a cell may differ by one code where the surface
+lies within 0.001 studs of a Quantum step, and by any amount where the cell centre lies within 0.002 studs of a face;
+the ray side is a short ray cast from 60 studs above the raster's height (the 2,600-stud oracle rays missed parts that
+short rays and the closed form both hit). A cell open on one side and hit on the other is never allowed.
+
 
 6. **The shape fixture.** One of every class at several rotations, in the Workspace. Raster tiles against ray tiles
    (the existing `caster`), byte for byte outside the edge allowance. This settles Roblox's wedge, cylinder and ball
