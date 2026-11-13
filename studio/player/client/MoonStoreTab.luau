@@ -40,6 +40,7 @@ local HudIcons = require("./HudIcons")
 local PhotoExtrasRules = require("./PhotoExtrasRules")
 local HudText = require("./HudText")
 local MoonCard = require("./MoonCard")
+local MoonHeadings = require("./MoonHeadings")
 local MoonHudState = require("./MoonHudState")
 local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
@@ -226,9 +227,11 @@ local function atLeft(label: TextLabel)
 	label.AnchorPoint, label.Position = Vector2.new(0, 0.5), UDim2.fromScale(0, 0.5)
 end
 
--- a group's heading: its word on the TITLE tier; at the right its TAG, or NOW and the moment on show
-local function heading(l: Lanes, into: Frame, g: MoonStoreRules.Group)
+-- a group's heading: its word on the TITLE tier; at the right its TAG, or NOW and the moment on show; in the row's
+-- words frame (MoonHeadings: hidden while the row is partly past a scroll edge)
+local function heading(l: Lanes, row: Frame, g: MoonStoreRules.Group)
 	local look, D = l.draw.look, l.draw.D
+	local into = MoonHeadings.words(row)
 	atLeft(look.text(into, TIER.Title, g.heading))
 	if g.tag == nil then
 		return

@@ -65,8 +65,8 @@ local function clear(scope: Scope, props: { [any]: any }): Frame
 end
 
 -- a group's title row: its words filling the left (HudType.Label's fit), its state at the right content edge, RowGap
--- after the words: META words at Rest, or a Tag pill; all in the row's words frame (MoonNames.Gui.Heading: MoonHeadings
--- hides it while the row is partly past a scroll edge)
+-- after the words: META words at Rest, or a Tag pill; all in the row's words frame (MoonNames.Gui.SectionWords:
+-- MoonHeadings hides it while the row is partly past a scroll edge)
 local function title(scope: Scope, g: Group, state: Fusion.Value<string>): Frame
 	local words = HudType.Label(scope, { spec = { tier = TIER.Title, text = g.heading }, fit = {} })
 	scope:Hydrate(words)({
@@ -103,7 +103,7 @@ local function title(scope: Scope, g: Group, state: Fusion.Value<string>): Frame
 		label.LayoutOrder = 2
 		table.insert(kids, label)
 	end
-	local held = clear(scope, { Name = MoonNames.Gui.Heading, Size = UDim2.fromScale(1, 1), [Children] = kids })
+	local held = clear(scope, { Name = MoonNames.Gui.SectionWords, Size = UDim2.fromScale(1, 1), [Children] = kids })
 	return clear(
 		scope,
 		{ LayoutOrder = 1, Size = UDim2.new(1, 0, 0, HudListRules.titleHeight(HEIGHTS)), [Children] = { held } }

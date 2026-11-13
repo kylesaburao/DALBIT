@@ -127,7 +127,7 @@ end
 
 -- a section's title row: its words filling the left (HudType.Label's fit: a tier down, then cut, never past their box),
 -- then columnGap and its bonus's words and Amount RowGap apart, ending at the action column (`columns`); all in the
--- row's words frame (MoonNames.Gui.Heading: MoonHeadings hides it while the row is partly past a scroll edge)
+-- row's words frame (MoonNames.Gui.SectionWords: MoonHeadings hides it while the row is partly past a scroll edge)
 local function heading(
 	scope: Scope,
 	section: MoonGoalsGrid.Section,
@@ -167,7 +167,9 @@ local function heading(
 	return clear(scope, {
 		LayoutOrder = order,
 		Size = UDim2.new(1, 0, 0, HudListRules.titleHeight(HEIGHTS)),
-		[Children] = { clear(scope, { Name = MoonNames.Gui.Heading, Size = UDim2.fromScale(1, 1), [Children] = kids }) },
+		[Children] = {
+			clear(scope, { Name = MoonNames.Gui.SectionWords, Size = UDim2.fromScale(1, 1), [Children] = kids }),
+		},
 	})
 end
 

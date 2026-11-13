@@ -12,7 +12,7 @@
 --   MoonNames.Roblox.<n>   -- Roblox's own child names MoonHud waits for (the player's PlayerGui; PlayerNames.Roblox)
 --   MoonNames.Gui.<n>      -- the names the panel gives its own instances: the ScreenGui and its whole-screen probe,
 --                          -- each one's Area frame, the panel, its header's frames, its body, the toast and a
---                          -- section title's words frame (Heading, MoonHeadings) (the disc is named by its
+--                          -- section title's words frame (SectionWords, MoonHeadings) (the disc is named by its
 --                          -- EdgeButtons name, Kit.MoonPanel.EdgeSelf)
 --   MoonNames.Class.<c>    -- the Roblox class names the panel looks up among its instances (UIPadding; the
 --                          -- ScrollingFrame, GuiObject and LayerCollector MoonHeadings walks up through)
@@ -55,7 +55,7 @@ MoonNames.Gui = table.freeze({
 	SavingOff = "SavingOff",
 	Body = "Body",
 	Toast = "Toast",
-	Heading = "Heading",
+	SectionWords = "SectionWords",
 })
 
 MoonNames.Class = table.freeze({
