@@ -1,9 +1,9 @@
 -- Offline tests for the profile's areas (phase 6c1): the pure module
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileAreas.luau on the real plans (Plan, ContextPlan,
 -- SkyGardenPlan) and Kit's world mapping, Kit.clubPlate and Kit.umbraPlate (and Kit.umbraBox, MusicRooms' rect), at the
--- identity building frame (Kit.Building) and at a turned, raised one passed as a value: there the Building's areas turn
--- and rise with it and the site's stay. Plan.luau and Kit.luau are passed in as source text and loaded in a shim
--- environment (as tests/profile.luau's). Run from the repo root:
+-- identity building frame (the test's own), on Kit.Building as it is, and at a turned, raised one passed as a value:
+-- there the Building's areas turn and rise with it and the site's stay. Plan.luau and Kit.luau are passed in as source
+-- text and loaded in a shim environment (as tests/profile.luau's). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitProfile/tests/areas.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Each point is
 -- worked by hand in plan coordinates (x east, y north, z above the lower floor) from the plan values named beside it,
@@ -104,11 +104,12 @@ local function boxesOn(frame)
 		SeoulShowPlan = SeoulShowPlan,
 	})
 end
-local boxes = boxesOn(Kit.Building)
+local IDENTITY = table.freeze({ plateX = 0, plateY = 0, siteX = 0, siteY = 0, yaw = 0, y0 = 0 })
+local boxes = boxesOn(IDENTITY)
 
--- the area at plan (x, y, z) (world = (x, z, -y): Kit.Building is the identity)
+-- the area at plan (x, y, z) on the identity frame (world = (x, z, -y))
 local function at(x, y, z)
-	return ProfileAreas.areaOf({ X = x, Y = z, Z = -y }, boxes, Kit.Building)
+	return ProfileAreas.areaOf({ X = x, Y = z, Z = -y }, boxes, IDENTITY)
 end
 local function is(area, x, y, z, what)
 	eq(at(x, y, z), area, what .. string.format(" (plan %g, %g, %g)", x, y, z))
@@ -229,28 +230,36 @@ end)
 -- the move's frame, raised (docs/detail-notes/66/move-plan.md section 8's test frame), passed as a value
 local TURNED = table.freeze({ plateX = 68, plateY = 134, siteX = 1460.116, siteY = 231.491, yaw = -30.928, y0 = 12 })
 local turned = boxesOn(TURNED)
--- the area at the Building's plan (x, y, z) on the turned frame, and at a site point (world x, y, z)
-local function onTurned(x, y, z)
-	local wx, wy, wz = BuildingFrame.plateToWorld(TURNED, x, y, z)
-	return ProfileAreas.areaOf({ X = wx, Y = wy, Z = wz }, turned, TURNED)
+-- the area at the Building's plan (x, y, z) on frame, its boxes made on it
+local function onFrame(frame, frameBoxes, x, y, z)
+	local wx, wy, wz = BuildingFrame.plateToWorld(frame, x, y, z)
+	return ProfileAreas.areaOf({ X = wx, Y = wy, Z = wz }, frameBoxes, frame)
 end
 
-test("identity: Kit.Building is the identity frame", function()
-	eq(BuildingFrame.isIdentity(Kit.Building), true, "Kit.Building")
+-- each Building area holds its own plan points through frame (what names it)
+local function holdsOwn(frame, frameBoxes, what)
+	local function on(x, y, z)
+		return onFrame(frame, frameBoxes, x, y, z)
+	end
+	eq(on(190, 150, 3), "Eclipse", what .. ": the dance floor")
+	eq(on(190, 150, -1.5), "Eclipse", what .. ": in the pit")
+	eq(on(190, 40, 3), "Umbra", what .. ": the bar room")
+	eq(on(146.5, 30, 3), "Umbra", what .. ": just inside the bookcase door")
+	eq(on(170, 120, 23), "Terrace", what .. ": the portal")
+	eq(on(60, 120, 23), "HwaMain", what .. ": the hall")
+	eq(on(60, 120, 79.5), "HwaMain", what .. ": under the deck top")
+	eq(on(60, 120, 3), "HwaLower", what .. ": the lower dining")
+	eq(on(145.5, 150, 3), "HwaLower", what .. ": inside the club's west wall")
+	eq(on(60, 240.5, 23), nil, what .. ": off the plate's north edge")
+	eq(on(120, 120, -11.5), nil, what .. ": in Moonlight's deck (raised with the frame)")
+end
+
+test("Kit as it is: each Building area holds its own plan points through Kit.Building", function()
+	holdsOwn(Kit.Building, boxesOn(Kit.Building), "Kit.Building")
 end)
 
 test("turned and raised: each Building area holds its own plan points through the frame", function()
-	eq(onTurned(190, 150, 3), "Eclipse", "the dance floor")
-	eq(onTurned(190, 150, -1.5), "Eclipse", "in the pit")
-	eq(onTurned(190, 40, 3), "Umbra", "the bar room")
-	eq(onTurned(146.5, 30, 3), "Umbra", "just inside the bookcase door")
-	eq(onTurned(170, 120, 23), "Terrace", "the portal")
-	eq(onTurned(60, 120, 23), "HwaMain", "the hall")
-	eq(onTurned(60, 120, 79.5), "HwaMain", "under the deck top")
-	eq(onTurned(60, 120, 3), "HwaLower", "the lower dining")
-	eq(onTurned(145.5, 150, 3), "HwaLower", "inside the club's west wall")
-	eq(onTurned(60, 240.5, 23), nil, "off the plate's north edge")
-	eq(onTurned(120, 120, -11.5), nil, "in Moonlight's deck (raised with the frame)")
+	holdsOwn(TURNED, turned, "turned")
 end)
 
 test("turned and raised: the hall's world point at the identity is no longer the hall", function()

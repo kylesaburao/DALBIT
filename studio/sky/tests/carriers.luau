@@ -1,12 +1,12 @@
 --!strict
--- Offline tests for the rain's carriers on the building frame (studio/sky/SkyCarriers.luau, SkyCarriers.rain): at the
--- identity frame (Kit.Building today) every drop and portal carrier stands where Kit.world's mapping puts its plan
--- point; at a turned, raised frame (the move's frame, raised) the rain is made without an assert (no streak falls over
--- the plate above the deck bottom, each portal streak ends on the main floor or within its slab), and every drop and
--- portal carrier is its identity carrier carried by the frame (its position, its axes turned, its Size, Rate, Speed and
--- Lifetime unchanged), while the wind and the fall stay the site's. Kit, BuildingFrame and SkyCarriers load in a shim
--- environment with plain Vector3 and CFrame arithmetic (no Roblox); the frame is passed in on a view of Kit, never
--- written into it. Run from the repo root:
+-- Offline tests for the rain's carriers on the building frame (studio/sky/SkyCarriers.luau, SkyCarriers.rain): with Kit
+-- as it is, every drop and portal carrier is its identity carrier carried by Kit.Building; at the identity frame every
+-- drop and portal carrier stands where Kit.world's mapping puts its plan point; at a turned, raised frame (the move's
+-- frame, raised) the rain is made without an assert (no streak falls over the plate above the deck bottom, each portal
+-- streak ends on the main floor or within its slab), and every drop and portal carrier is its identity carrier carried
+-- by the frame (its position, its axes turned, its Size, Rate, Speed and Lifetime unchanged), while the wind and the
+-- fall stay the site's. Kit, BuildingFrame and SkyCarriers load in a shim environment with plain Vector3 and CFrame
+-- arithmetic (no Roblox); the frame is passed in on a view of Kit, never written into it. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/sky/tests/carriers.luau studio/build/Plan.luau kit studio/build/BuildingFrame.luau studio/sky/SkyCarriers.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local SkyNames = require("../client/SkyNames")
@@ -205,13 +205,19 @@ end
 
 local identity = SkyCarriers.rain(kitOn(IDENTITY), Plan)
 
-test("identity: Kit.Building is the identity, and its rain is today's (Kit.world's mapping)", function()
-	eq(BuildingFrame.isIdentity(Kit.Building), true, "Kit.Building")
-	local today = SkyCarriers.rain(Kit, Plan)
-	eq(#today, #identity, "carriers")
-	for i, c in today do
-		nearV(c.CFrame.Position, identity[i].CFrame.Position, "carrier " .. i)
+test("Kit as it is: the rain is made on Kit.Building, each drop and portal carrier the identity one carried", function()
+	local live = SkyCarriers.rain(Kit, Plan)
+	eq(#live, #identity, "carriers")
+	for _, kind in { KIND.Drop, KIND.Portal } do
+		local a, b = ofKind(identity, kind), ofKind(live, kind)
+		eq(#b, #a, kind .. " count")
+		for i, c in a do
+			nearV(b[i].CFrame.Position, carry(Kit.Building, c.CFrame.Position), kind .. " " .. i .. " position")
+		end
 	end
+end)
+
+test("identity: the rain at the identity frame stands on Kit.world's mapping", function()
 	for _, kind in { KIND.Drop, KIND.Portal } do
 		for i, c in ofKind(identity, kind) do
 			local x, y, z = BuildingFrame.toPlate(IDENTITY, c.CFrame.Position)
