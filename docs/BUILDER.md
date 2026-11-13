@@ -166,8 +166,9 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
 - **Reporting** (one rule: the user, 2026-10-31, after a builder went idle without reporting and the user had to prompt it; the user, 2026-11-06: "What other process improvements can be made? Implement them", report results, not waiting).
   - **Never go idle silently.** Every turn ends with a final message, your step report: what finished (shas, suite and gate results), what waits and on what, then `helpers N/8; pool runs: <which>` and your live background jobs in one line (`jobs`, pids). A wait with nothing new ends the turn with one line.
   - **SendMessage the director (`main`)** only for a sha, a decision, a question, a block, a move or release request, or a delivery's milestone: five lines at most, everything for one event in one message, since each message wakes the receiver's whole context. Never "still running", never the director's or the user's words echoed back; a forced hand-back says only what changed. When a peer woke you, your final message goes to that peer, so send the director what it must know. Message a peer
-    only with something it acts on, never an acknowledgement: a message resumes an idle peer and its hand-back comes to
-    you (b4 and b6, 2026-11-11, each relaying b5's hand-backs after a one-line ack).
+    only with something it acts on, never an acknowledgement, and only while it is running (ListAgents shows it busy);
+    an idle peer gets it through the director, since a message resumes an idle peer and its hand-back comes to you
+    (b4 and b6, 2026-11-11; skygate-sky, 2026-11-13, relaying b5's and b6's hand-backs).
   - **Check in with `mcheck`** (brief 63; the dashboard at http://127.0.0.1:34900/): every task starts with `mcheck
     start <owner>:<id> --owner <you> --title <text> [--pid N] [--log path] [--expect 40m]` and ends with `mcheck done
     <task> pass|fail [--sha X]`, with `mcheck step` at each stage and `mcheck block` when it waits on someone. Task ids
