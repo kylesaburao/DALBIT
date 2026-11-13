@@ -20,6 +20,8 @@
 --   StreetNames.Prop.<p>   -- the names of the props' models and parts (the umbrella, the guitar, the spatula, the food)
 --   StreetNames.Face.<f>   -- DistrictPlan's facing letters for a market stall (PLACES.market.faces)
 --   StreetNames.Speech.<s> -- the action a street line is said as through StaffSpeech.say (the text is the street's own)
+--   StreetNames.Key.<k>    -- the separators in keys the street builds: LaneSep (a piece's kept-path key in a lane: its
+--                          -- place in the leg's stops, LaneSep, then the lane's index; StreetWalk)
 -- ModuleScript at ServerScriptService.DalbitStreets.StreetNames. Mirror of studio/streets/StreetNames.luau in the
 -- project folder.
 local StreetNames = {}
@@ -113,6 +115,10 @@ StreetNames.Face = table.freeze({
 
 StreetNames.Speech = table.freeze({
 	Vendor = "MarketVendor",
+})
+
+StreetNames.Key = table.freeze({
+	LaneSep = "@",
 })
 
 return table.freeze(StreetNames)
