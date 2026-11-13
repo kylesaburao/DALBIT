@@ -9,9 +9,11 @@
 --   (its kind in its UpdraftRules.CHILD attribute). The clients read Kit.Updraft from their own Kit.
 --   Gusts: the server alone announces them, through UpdraftRules.announce (one per carry): the character's
 --   KindAttribute and GustAttribute (the server's time), from which every client plays the sound and the streaks.
---   Every Scan each player's root is placed among the zones (UpdraftRules.zoneOf, as the client does: its place in
---   each edge owner's plan terms, the Building's through the building frame, Kit.Building, and the Sky Garden's by
---   Kit.world's) and a root that enters one is announced; the server's own set-downs (their points and facing back in
+--   Every Scan each player's body steps its fall (UpdraftFall, through UpdraftRules.Fall: airborne by its Humanoid's
+--   state, which replicates from its client, else where its feet stand) and its root is placed among the zones
+--   (UpdraftRules.zoneOf with that fall, as the client does: its place in each edge owner's plan terms, the Building's
+--   through the building frame, Kit.Building, and the Sky Garden's by Kit.world's), so a court catches only a fall onto
+--   it, and a root that enters one is announced; the server's own set-downs (their points and facing back in
 --   the world the same way per owner) announce theirs. A client that
 --   sets itself down directly (usually before any scan sees it in the net) fires the RemoteEvent
 --   Kit.Updraft.GustRequest under the Configuration. The request is trusted for nothing: it passes
@@ -20,7 +22,9 @@
 --   (UpdraftRules.pastGuard) no earlier than SetDownWindow before the request and a scan since saw it on a set-down
 --   row (UpdraftRules.atRow) no earlier than NetLatency before the request, both within NetLatency after it
 --   (UpdraftRules.settle). Every announcement spends the
---   record, so one set-down plays one gust. A refused request is warned once per reason (DalbitShared.SayOnce).
+--   record, so one set-down plays one gust. A refused request is warned once per reason (DalbitShared.SayOnce), and so
+--   is a settled request whose body no scan saw airborne within SetDownWindow before it (every Direct set-down follows
+--   a fall, so the Humanoid's state is not reaching the server: its court catches and their gusts are lost).
 --   The net: a root still in the net NetGrace after it got there (NetLatency for one too far for a gust: Direct),
 --   which its client would have lifted out by then, and NetLatency past the end of its gust's carry (never while
 --   its client may still carry it), is set down by the server at its set-down point, standing and facing in, with a
@@ -76,6 +80,7 @@ local REASON = table.freeze({
 	NoBody = "Updraft.request.noBody",
 	Unseen = "Updraft.request.unseen",
 	NotSetDown = "Updraft.request.notSetDown",
+	Grounded = "Updraft.request.grounded",
 })
 local say = SayOnce.new(warn)
 local limiter: Limiter.Limiter<Player> = Limiter.new({ [U.GustRequest] = U.GustRequestGap }, say)
@@ -208,10 +213,13 @@ local function stand(p: Player, z: Rules.Zone)
 	LiftBodies.place(p, CFrame.lookAt(at, at + inward))
 end
 
--- a player's scan state: inside a zone, since when it is in the net, and its announcement record
--- (UpdraftRules.Announcements: its gust's end, when it was last seen out past a guard and on a set-down row, its
--- pending request)
+-- a player's scan state: its body's fall (UpdraftFall) and the root it is for, when a scan last saw it airborne,
+-- inside a zone, since when it is in the net, and its announcement record (UpdraftRules.Announcements: its gust's end,
+-- when it was last seen out past a guard and on a set-down row, its pending request)
 type Scan = {
+	fall: Rules.Fall,
+	root: BasePart?,
+	airAt: number?,
 	inZone: boolean,
 	busyUntil: number,
 	netSince: number?,
@@ -224,7 +232,7 @@ local state: { [Player]: Scan } = {}
 local function stateOf(p: Player): Scan
 	local s = state[p]
 	if s == nil then
-		s = { inZone = false, busyUntil = 0 }
+		s = { fall = Rules.Fall.new(), inZone = false, busyUntil = 0 }
 		state[p] = s
 	end
 	return s
@@ -233,9 +241,22 @@ end
 -- a scan's look at p's pending Direct request (UpdraftRules.settle): its gust once the set-down is seen, else a
 -- refusal warned once per reason
 local function settleRequest(p: Player, model: Model, s: Scan, at: Rules.Places, up: number, now: number)
-	local out = Rules.pastGuard(edges, U, at, netBottoms, up)
+	local out = Rules.pastGuard(edges, U, at, netBottoms, up, s.fall)
 	local row = Rules.atRow(edges, U, at, up)
+	local requested = s.requested
 	local verdict = Rules.settle(s, out, row, now, U)
+	if
+		verdict ~= nil
+		and requested ~= nil
+		and (s.airAt == nil or requested - (s.airAt :: number) > U.SetDownWindow)
+	then
+		say(
+			REASON.Grounded,
+			"Updraft: a GustRequest from "
+				.. p.Name
+				.. " came with no scan seeing the body airborne before it (does the Humanoid's state reach the server?)"
+		)
+	end
 	if verdict == VERDICT.Play then
 		if Rules.announce(s, KIND.Direct, now, U) then
 			gust(model, KIND.Direct)
@@ -267,8 +288,16 @@ local function scan()
 		local s = stateOf(p)
 		local at = placeOf(root.Position)
 		local up = humanoid.HipHeight + root.Size.Y / 2
+		if s.root ~= root then
+			Rules.Fall.reset(s.fall)
+			s.root = root
+		end
+		Rules.Fall.step(s.fall, Rules.Fall.isAirborne(humanoid:GetState().Name), at, up)
+		if s.fall.airborne then
+			s.airAt = now
+		end
 		settleRequest(p, model, s, at, up, now)
-		local zone = Rules.zoneOf(edges, U, at, netBottoms, up)
+		local zone = Rules.zoneOf(edges, U, at, netBottoms, up, s.fall)
 		if zone == nil then
 			s.inZone, s.netSince = false, nil
 			continue

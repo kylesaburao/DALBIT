@@ -7200,10 +7200,15 @@ Edges         UpdraftRules.edges, from Plan, Kit.Detail, SkyGardenPlan and
               body under the deck's top (Kit.Room.Deck.Boards), inside J
               (Kit.Updraft.Court: GUST's block 2 less its offset about
               Kit.Building's plate point) and never inside the steps' boxes
-              (Kit.Room.KeepOut.StepsW and StepsN), and they catch one
-              anywhere on the court round the plate (Kit.Room.KeepOut.Plate),
-              which has no way out; with it off, they catch as before the
-              walls. SkyGardenSouth, SkyGardenNorth,
+              (Kit.Room.KeepOut.StepsW and StepsN); on the court round the
+              plate (Kit.Room.KeepOut.Plate) they catch only a fall (brief 66
+              answer 21.34, the user: "Catch falls only"): a body airborne
+              (its Humanoid Jumping or Freefall) whose feet last stood at or
+              above the lowest floor (Plan.Z_LOWER; UpdraftFall). Standing,
+              walking or jumping on the court, its benches or the steps (their
+              tops are under Z_LOWER) is left alone, and a body that walks off
+              the steps onto the court stays there. With it off, they catch as
+              before the walls. SkyGardenSouth, SkyGardenNorth,
               SkyGardenEast and ObservationDeck (west): the Sky Garden's guard
               ring (SkyGardenPlan.GUARD round its rect), open to the garden's
               ceiling, on the garden's floor, with the deck's span along a
@@ -7229,7 +7234,10 @@ Zones         In an edge's terms (along it, out past its guard's centre line,
               no one on the street or its deck, even on a prop a body tall, is
               netted), out and along to NetOut. The court (Kit.Room.Built):
               anywhere else on it, a Direct set-down however near, as a gust
-              runs only from out past a guard. Pure tests on the root's
+              runs only from out past a guard; on the court the net and the
+              court take only a fall (above), the band the same either way.
+              Client and server each keep the body's fall, stepped every frame
+              or scan. Pure tests on the root's
               position, no parts. A band beats a net or the court; among
               several zones, the nearest set-down point wins. An edge is live while its owner is
               built (Kit.Updraft.OwnerBuilding, Workspace.Dalbit.Building;
@@ -7274,14 +7282,17 @@ Gusts         The server alone announces each gust, once per carry
               UpdraftConfig. The request is trusted for nothing: it passes
               DalbitShared.Limiter (one per GustRequestGap, a Direct gust's
               length, per player) and only marks the player; a scan plays its
-              Direct gust only when a scan saw the root out past a live guard
-              or on its court, the steps included, as a walk-off from them is
-              set down within a frame (UpdraftRules.pastGuard), no earlier than SetDownWindow before
+              Direct gust only when a scan saw the root out past a live guard,
+              or over its court with its feet last standing at or above
+              Z_LOWER, as a fall onto the court is set down within a frame of
+              its catch (UpdraftRules.pastGuard), no earlier than SetDownWindow before
               the request and a scan sees it on a set-down row
               (UpdraftRules.atRow, within RowSlack), both within NetLatency
               of the request (UpdraftRules.settle). Every announcement spends that record, so
               one set-down plays one gust; a refused request is warned once
-              per reason. Every client then plays the gust at that
+              per reason, as is a request whose body no scan saw airborne (the
+              Humanoid's state not reaching the server). Every client then
+              plays the gust at that
               character: its sound, Kit.Sound.Assets.Gusts (the portal's city
               gusts, preloaded) as a one-shot, an AudioPlayer in the root
               wired to an emitter there (InverseTapered, SoundNear to
@@ -7302,7 +7313,9 @@ Values        Kit.Updraft; the client reads it from its copy of Kit
               tests: studio/player/tests/updraft.sh (the edges and pieces, the
               zones, the set-down points clear of every piece, the carry's
               peaks, clearances and continuity, the sound's envelope, the
-              streaks, a client's Direct request and its limiter).
+              streaks, a client's Direct request and its limiter) and
+              studio/player/tests/updraft_court.luau (the court's falls, as
+              the client's frames and the server's scans sample them).
 Build         Facade.portalEnd builds the balustrade's shoe and glass, with
               nothing over them. The zones are script-made, with no parts. The live Portal is rebuilt from this kit
               at builder1's MOONLIGHT turn (brief 30).
