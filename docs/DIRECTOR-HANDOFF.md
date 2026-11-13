@@ -20,21 +20,21 @@ delete the turn-3 backups (b5's word). g2's items 1 (12db37073), 3 (5fab49e08), 
 is live, g2 lands the DJ-local duck g2-phones-duck2 108b62717 (PhonesShare 0.5, the user: "Headphones at most half"). Turn B later: brief 67 L3 (park runtime) + L4 (Rust park page, b6's
 hooks). b6's set_back proven byte-identical (0 of 16 differ), landing.
 
-**Status (2026-11-13, afternoon):** turn A live and saved. WALLS TURN LIVE (gust-room, dir1's): main 596512cb2,
-sums 5d0c97dab (Building 58,558 rows, seats 870), Play PASS (playtest a8bb8e5489b914294), the user released it
-(brief 66 21.32) and was notified to save; backup Building_PreGustRoom until the phase gate. User rule 3e04a391f: the
-build doesn't wait on player safety. MOONLIGHT queue: gust-sky lands F6b (gust-sky-f6b eea2d5d60: whole-court catch,
-no-throw carry, gust row timing, Kit drift test) + stalls 4cd8a6078, ONE combined read-only Play (6 F6b cases, the N-steps
-walk-off snap from the walls Play, stalls); then g2's knob +135 phone bisect Play (client-only); then TURN B (critical
-path): skygate-sky (a5a2d037ffbd0b59b) candidate skygate-sky-67-turnB-cand 7893c80b3, all Rust b6-OK, a8c3840 checks
-PASS; running its list (tidy picks, rebase on walls main, towers --write/--check, numerics, suite, proofs, gate,
-folder check), then expected diff (kiosk 194 parts, route 20 points; finish gap P:Glass/Glow/Stainless/Ceramic to the
-user) and Play checklist, then the user's release. gust-sky NEW (a2b07b008564746a8, from b02b193a1): after F6b, the
-park lift runtime (21.2/21.3; geometry docs/detail-notes/66/hall-park-lift.md; names relayed to gust-hall via dir1).
-b5 (~307k): PR1, PR3, RF offline, crate-scoped checks only until turn B lands. b6 (~371k): gust-hall shared.patch
-re-review (d95addba) for dir1. g2 (~380k, replace at 400k): MOON round 3 offline. Places: TestPlace 4bd76dafd
-(F6b re-Play PASS), TestPlace2 aa6eedd53 (sky-rain wet glass), TestPlace3 35d8b526f (stale rig). Landed today:
-gust-sky split b0cf6fa3f, DJ route ec70f57fa, msizes --digest ac2f44bfd, b5 PR2 6905acfc5 and P14b, g2 knob board 8ec09cef7.
+**Status (2026-11-13, evening):** LIVE AND SAVED today: turn A, gust-room's walls (596512cb2), the spawn turn
+(21.36: only spawn in MOONLIGHT's 151 lift lobby, sums c8fa48172), TURN B (3920cadbd, SKY GATE's park runtime, sums
+09f081928). Brief 66: 5 of 7 turns; left: the HALL AND PARK (dir1's gust-hall: user "TestPlace is GOOD" 21.38; package
+coming: shared.patch squashed with the hall HALL-off as b6 asked, then HALL-on pages, one azalea fix; then my release
+question and land.sh --director), then the RAIN MASK (2de573bc6, last per 21.35). In flight: F6e (21.37 no catch inside
+GUST, ring-rail catch; gust-sky-f6e 0d9c9463d) in my `land.sh --director` (log scratchpad/dir-land/f6e.log; after it,
+run the msizes Source-size check on MOONLIGHT), queued behind b5's PR1/PR3 (b5r-62-pr13) and RF (b5r-62-rf) landings I
+started (scratchpad/dir-land/pr13.log, rf.log). g2 (a48bb8f6972ebe594) batched read-only MOONLIGHT Play running (WORK and
+HudModal panels in first person, DJ disc 5f6d59cfa, MOON round 4 aab453929 incl. the user's phone "Cards" brief 61 item
+195); then verifier, then g2-djplay (ask scope). gust-sky (a2b07b008564746a8, ~386k: REPLACE at 400k): after F6e,
+reviews sky-car's code for brief 68 (a)-(c) (verdicts relayed to dir1). b6 new (a4ab39648ea00bc92, ~176k): next pass
+jsize, TeaTable assert. skygate-sky (~373k, idle; next-pass list in its file; SkyBar (d) review done). b5 handed over (no
+new b5 for now). Brief 68 sky car (dir1's sky-car): proposals 8c5499364; sky-car writes, owners review through me. User
+rules today: 3e04a391f (build doesn't wait on safety), 21.34/21.37 (no catch inside GUST's sky floor), spawn turn no Play.
+Places: TestPlace bbc274f05 (gust-hall TEST, user-approved), TestPlace2 aa6eedd53 (sky-rain), TestPlace3 35d8b526f.
 
 **DO NOT DISCONNECT ROJO** (the user, 2026-11-12): no `places.sh stop`, no serve restart, no checkout move that needs
 one, no landing where a folder vanishes (folder check from the merge base prints nothing); nothing asks for a reconnect.
