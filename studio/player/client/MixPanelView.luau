@@ -380,13 +380,13 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		})
 		local dial = piece.frame:FindFirstChild(PIECE_CHILD.Dial) :: Frame
 		rect(dial, parts.dial)
-		local mark = piece.mark :: Frame
-		mark.Size = UDim2.fromOffset(MixPanelClientConfig.Look.MarkUnits * unit, parts.dial.w / 2 - unit)
-		mark.Position = UDim2.fromScale(HALF, HALF)
-		local look, click = MixPanelClientConfig.Look, piece.click
+		-- the pointer in its swing and the centre-click mark over the dial (MixPanelPieces.knobMark)
+		local marks =
+			MixPanelPieces.knobMark(parts.dial.w, { ring = HudLook.number(Name.RingWidth), unit = unit, scale = scale })
+		rect(piece.mark :: Frame, marks.mark)
+		local click = piece.click
 		if click ~= nil then
-			click.Size = UDim2.fromOffset(look.KnobClickWidth * scale, look.KnobClickHeight * scale)
-			click.Position = UDim2.new(HALF, 0, 0, -look.KnobClickRise * scale)
+			rect(click, marks.click)
 		end
 		local label = piece.label :: TextLabel
 		rect(label, parts.label)

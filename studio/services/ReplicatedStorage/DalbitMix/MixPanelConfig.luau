@@ -8,7 +8,7 @@
 --   Tabs      Width, Height, MinHeight, Top, Pad, Tablet and Compact (the cluster's sizes at 750 wide and under it), PlayWidth, MinWidth
 --   List      Width, Rows (the LOAD list and the guest picker)
 --   Chat      Width, Top (the hall chat window, top left under the topbar)
---   Units     Overview, Meter, Phase, Lane, LaneTag, KeyRow (multiples of Kit.Display.Unit)
+--   Units     Overview, Meter, Phase, Lane, LaneTag, KeyRow, KnobFader (multiples of Kit.Display.Unit)
 --   Count     MeterCells, KnobColumns, PhaseCells
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelConfig. Tested by tests/mix_panel_layout.luau.
 return table.freeze({
@@ -49,6 +49,9 @@ return table.freeze({
 		Lane = 8, -- a full panel waveform lane's height
 		LaneTag = 5, -- the A, B or A B tag at a lane's left
 		KeyRow = 10, -- the key hint row above the panel
+		-- from a channel knob's dial to its fader: the Main and Phone boards' 4 px inset of the 44 px dial in its 52 px
+		-- grid cell plus the strip's 4 px gap
+		KnobFader = 2,
 	}),
 	Count = table.freeze({
 		MeterCells = 15, -- a channel's level meter has this many cells (the user's boards)

@@ -217,8 +217,14 @@ local function meterThickness(m: Metrics): number
 	return MixPanelConfig.Units.Meter * m.unit
 end
 
+-- From the knob grid's edge to the fader column: the dial (centred in its cell) keeps Units.KnobFader from the fader, and
+-- the cell's label keeps the strip's Unit gap
+local function knobFaderGap(m: Metrics): number
+	return math.max(m.unit, MixPanelConfig.Units.KnobFader * m.unit - (knobCellW(m) - m.knob) / 2)
+end
+
 local function stripWidth(m: Metrics): number
-	return knobsWidth(m) + m.unit + m.knob + m.unit + meterThickness(m)
+	return knobsWidth(m) + knobFaderGap(m) + m.knob + m.unit + meterThickness(m)
 end
 
 local function stripMinHeight(m: Metrics): number
@@ -234,7 +240,8 @@ local function addStrip(ctx: Ctx, id: string, x: number, y: number, h: number)
 	local mirrored = id == Deck.B
 	local knobsW = knobsWidth(m)
 	local meterW = meterThickness(m)
-	local knobsX, faderX, meterX = x, x + knobsW + m.unit, x + knobsW + m.unit + m.knob + m.unit
+	local faderGap = knobFaderGap(m)
+	local knobsX, faderX, meterX = x, x + knobsW + faderGap, x + knobsW + faderGap + m.knob + m.unit
 	if mirrored then
 		knobsX = x + stripWidth(m) - knobsW
 		faderX = x + meterW + m.unit

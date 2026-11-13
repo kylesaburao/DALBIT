@@ -1,6 +1,7 @@
 --!strict
 -- MixPanelMake: makes each piece of the hall DJ panel once, by its laid out kind (MixPanelLayout's Entry): a knob (its glass
--- dial, ring, mark on its turning swing, centre-click mark and Secondary label), a fader (its rail, its glass cap ringed Lit and its centre mark),
+-- dial, ring inside its edge, mark on its turning swing, centre-click mark and Secondary label), a fader (its rail, its glass
+-- cap ringed Lit inside its edge, and its centre mark),
 -- a meter's cells, a graphic (a lane in a track well, a hairline rule), a button (its ring inside its edge, HudChips.ring; a
 -- hot cue pad with MixPanelPads' inside, the DECKS disc with its note), a jog (MixPanelJog), a text row on its tone's tier
 -- (MixPanelMake.RowText) in its alignment, or a plate (the panel's glass; an overlay, the Opaque plate; the tab track's
@@ -94,10 +95,10 @@ local function makeKnob(entry: MixPanelLayout.Entry): Piece
 	glass(dial)
 	HudLook.corner(dial)
 	local ring = HudText.ring(dial, ringRole.Rest)
+	ring.BorderStrokePosition = Enum.BorderStrokePosition.Inner -- inside the dial, as the boards draw it
 	local mark = Instance.new("Frame")
 	mark.BackgroundColor3 = HudLook.color(Name.Led)
 	mark.BorderSizePixel = 0
-	mark.AnchorPoint = Vector2.new(HALF, 1)
 	-- a GuiObject turns about its own centre, so the mark rides a clear Frame the dial's size that turns about the dial's centre
 	local swing = Instance.new("Frame")
 	swing.AnchorPoint = Vector2.new(HALF, HALF)
@@ -111,7 +112,6 @@ local function makeKnob(entry: MixPanelLayout.Entry): Piece
 	local click = Instance.new("Frame")
 	click.BackgroundColor3 = HudLook.color(Name.Led)
 	click.BorderSizePixel = 0
-	click.AnchorPoint = Vector2.new(HALF, 0)
 	click.Visible = false
 	click.Parent = dial
 	dial.Name = PIECE_CHILD.Dial
@@ -144,6 +144,7 @@ local function makeFader(): Piece
 	glass(handle)
 	local corner = HudLook.corner(handle)
 	local handleRing = HudText.ring(handle, ringRole.Lit)
+	handleRing.BorderStrokePosition = Enum.BorderStrokePosition.Inner -- inside the cap, as the boards draw it
 	handle.Name = PIECE_CHILD.Handle
 	handle.Parent = frame
 	handle.ZIndex = HANDLE_LAYER
