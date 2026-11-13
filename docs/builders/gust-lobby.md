@@ -31,17 +31,19 @@ subagents (`.claude/agents/builder.md`), code to implementers with model "opus".
 - **The user's answers (brief 64 item 36):** "Denser" (zones to the glass, 12-wide walks only), "Accept all" (columns,
   rafts, lanterns, the wind mobile, the Wind bar, platforms, visible fittings, round booths), "Allow them" (house
   finishes for interiors; `TowerHanji` only as framed paper).
-- **Numbers:** 83,652 parts by count (ask 92,000, 26.1 percent of the headroom under 750,000), about 770 lights (60
-  shadowed), about 1,050 Seats, 45 signs.
+- **Numbers:** 84,014 parts by count (ask 92,400, 26.3 percent of the headroom under 750,000), about 775 lights (60
+  shadowed), about 1,065 Seats, 45 signs.
 - **Judge record:** step 1 had five Sonnet rounds (0 blockers each; visible 4, 4, 1, 2, 2). The denser revision had
   the one round asked for (0 blockers, 4 visible, 12 minor); its fixes are in the plan and were not judged again.
-- **The reserved block** (local x -60 to 48, z -50 to 34, between the four walks round the tower's axis): MOONLIGHT's
-  elevator hall moves here (the user, brief 66: "I want the 6 lift, player spawn, and existing elevator hall moved into
-  gust"). gust-sky's seam: a 48 x 36 box with the lobby's middle on GUST's axis, inside b6's core shell to the 88
-  slab, a 12 x 12 landing at the core door (facing the way b6's lobby mouth faces; provisional), the spawn inside,
-  12-wide routes from the landing to the portal, the stadium door and the Below heads. b6's two-door lobby and GUST's
-  tower-bank rows retire at the move's turn. The margin round the box (concierge, wordmarks, landing benches, the
-  shell's lining; 1,600 parts) is gust-lobby's and is laid out only when the move's orchestrator sends coordinates.
+- **Judge record (step 3, the elevator hall's keep-outs):** one round on 1da4bf189, 0 blockers, 5 visible, 5 minor,
+  all fixed.
+- **The reserved block** (local x -60 to 48, z -50 to 34): MOONLIGHT's G elevator hall (brief 66 answer 5), laid out
+  in plan section 4 "The block's layout". The move's box x -18 to 18, z -24 to 24, core door on the -x face at z -6
+  to 6, landing x -30 to -18, z -6 to 6, spawn (4, 0) facing -x (gust-sky's design values; its Opus design pass may
+  refine them and will say so); b6's shell outer x -20.02 to 20.02, z -26.02 to 26.02, 0 to 88, door side confirmed
+  (b6). Mine: the landing walk x -42 to -30 through the block, the concierge facing the door with 달빛 MOONLIGHT on
+  its back wall, the strips' benches and planters, the lining of the shell's N, E and S faces (1,910 parts). b6 moves
+  the hall walk's end to the landing; `hall_via` is (-36, 0).
 
 ## Agreed seams
 
@@ -57,8 +59,12 @@ subagents (`.claude/agents/builder.md`), code to implementers with model "opus".
   (`bench()` is the one worked piece, the rest declared and still to be filled in); signs are `GameSign` rows in
   `GameOut.signs`. Change only the package's own file and folder. Starting builds is the director's call.
 - **gust-sky / the move:** the reserved block above.
-- **b7:** not yet written. The proposal: b7 keeps T1 (the portal's frame, threshold, lit head) and the glass;
-  gust-lobby starts 2 inside the glass (the floor cove and trough planters along it included).
+- **b6, shared pieces (2026-11-12):** gust-lobby's Opus implementers write the shared pieces it needs, one file each
+  in `src/game/fitout/pieces/<piece>.rs` re-exported from `pieces.rs`, one commit per piece, the house constructor's
+  port at its part count in the landed API with a test of makeup, footprint and yaw, the table's status updated; shas
+  to b6 for review before landing. gust-lobby is the only writer of `pieces/` until the other lobby builders start.
+- **b7 (2026-11-12, agreed):** T1 and everything at or outside the glass are b7's; gust-lobby starts 2 inside the
+  glass. The garden takes b7's planting shapes (`src/game/planting/stems.rs`, on `b7-64-detail` until it lands).
 
 ## Next steps (for the builder that takes this over)
 
