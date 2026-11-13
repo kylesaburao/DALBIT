@@ -115,3 +115,5 @@ plate and world, not about 25):
       build of it.
     The critical path is therefore: gust-sky's step 1b and G arrival, b7's facade design, b6's step 4 with the facade,
     step 3's test-place look, turn 3.
+19. **Step 3** (the user, 2026-11-12): asked "is it just screenshots? if so, skip. not critical", then chose "Test only,
+    no screenshots": the TestPlace2 build and Play test stay, the look's captures are dropped.
