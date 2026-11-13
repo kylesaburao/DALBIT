@@ -8,7 +8,9 @@
 -- Run only from Build5o or a gate in Edit (execute_luau); nothing requires it at server start.
 --   SkyMask.Name                           the folder's name (SkyNames.Inst.DalbitSkyMask)
 --   SkyMask.Filler                         the fillers: Raster (the top-down raster with mesh rays) and Rays (one
---                                          ray per cell, the oracle)
+--                                          ray per cell, the oracle). Build5o's skymask kind builds with Raster; a
+--                                          benchmark runs Rays by task.spawn of SkyMask.build(folder, nil,
+--                                          SkyMask.Filler.Rays) from a fresh tree, its stats line printed
 --   SkyMask.build(folder, job?, filler?) -> (Folder, Stats)
 --       a new Folder named SkyMask.Name, built outside the DataModel and parented into folder (the caller's unparented
 --       job folder) last, holding:
@@ -40,7 +42,8 @@
 --       step, so no stretch passes its budget by more than one step, and Studio keeps drawing. job, when given, is the
 --       Build5o Context: its stopped() ends the build at the next slice (SkyMaskPlan.Cancelled) with nothing
 --       written into folder, and its progress(text) gets the phase, the work done of the total and the build's clock
---       at the last slice. Prints SkyMask.statsLine of the result, and warns on what it counted
+--       at the last slice. Prints SkyMask.statsLine of the result (maxSliceMs with the peak budget it ran under: a
+--       Studio in the background raises it, SkyMaskPlan.step), and warns on what it counted
 --   SkyMask.stamps() -> { SkyMaskPlan.Stamp }
 --       each root of ROOTS, in order: its name (its path), whether it is in the Workspace and its swap stamp
 --       (SwapStamp.read)
@@ -118,6 +121,7 @@ export type Stats = {
 	writeSeconds: number,
 	totalSeconds: number,
 	maxSliceMs: number,
+	peakBudgetMs: number,
 	yields: number,
 	parts: number,
 	blocking: number,
@@ -342,7 +346,7 @@ type Live = {
 	sums: { [string]: SkyMaskPlan.Sums },
 }
 
-local function readLive(step: () -> ()): (Live?, string?)
+local function readLive(step: () -> (), stopped: () -> boolean): (Live?, string?)
 	local live = ReplicatedStorage:FindFirstChild(SkyMask.Name)
 	if live == nil then
 		return nil, "no live mask"
@@ -373,6 +377,9 @@ local function readLive(step: () -> ()): (Live?, string?)
 		}
 	end)
 	if not ok then
+		if stopped() then
+			error(SkyMaskPlan.Cancelled, 0) -- the cancel landed in a step inside the pcall
+		end
 		warn(`{WHO}: the live mask doesn't read back ({res}), so every tile builds`)
 		return nil, tostring(res)
 	end
@@ -589,7 +596,7 @@ function SkyMask.statsLine(s: Stats): string
 	return string.format(
 		"%s (%s): walk %.1f s (%d parts, %d blocking, %d meshes and unions, %d outside the roots, %d off the "
 			.. "Default group), paint %.1f s, rays %.1f s (%d rays), encode %.1f s, glass %.1f s, write %.1f s, "
-			.. "total %.1f s; maxSliceMs %.1f, yields %d; tiles %d dirty of %d (uniform %d) %d bytes in %d modules; "
+			.. "total %.1f s; maxSliceMs %.1f (budget peak %.0f ms), yields %d; tiles %d dirty of %d (uniform %d) %d bytes in %d modules; "
 			.. "glass faces %d (%d outside the grid) %d bytes in %d modules; capped cells %d",
 		WHO,
 		s.filler,
@@ -607,6 +614,7 @@ function SkyMask.statsLine(s: Stats): string
 		s.writeSeconds,
 		s.totalSeconds,
 		s.maxSliceMs,
+		s.peakBudgetMs,
 		s.yields,
 		s.dirty,
 		s.tiles,
@@ -694,7 +702,7 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?): (Folder, S
 	end
 	local stamps = SkyMask.stamps()
 	local fingerprint = SkyMask.fingerprint() or SkyMaskPlan.Unstamped
-	local live, why = readLive(step)
+	local live, why = readLive(step, context.stopped)
 	local b0 = busy()
 	local s = scan(slicer, progress, fingerprint, nil)
 	local h, r, w = s.header, s.raster, s.walk
@@ -776,6 +784,7 @@ function SkyMask.build(folder: Instance, job: Job?, filler: string?): (Folder, S
 		writeSeconds = busy() - w0,
 		totalSeconds = os.clock() - t0,
 		maxSliceMs = sliced.maxSlice * 1000,
+		peakBudgetMs = sliced.peakBudget * 1000,
 		yields = sliced.yields,
 		parts = w.parts,
 		blocking = SkyMaskDriver.count(w.store),
@@ -807,7 +816,7 @@ function SkyMask.check(job: Job?): (boolean, string)
 	local slicer = slicerFor(context, t0, progress)
 	local live, why = readLive(function()
 		SkyMaskPlan.step(slicer)
-	end)
+	end, context.stopped)
 	if live == nil then
 		return false, `deep check: {why}`
 	end
@@ -826,10 +835,11 @@ function SkyMask.check(job: Job?): (boolean, string)
 		table.insert(named, `{index} ({tx}, {tz})`)
 	end
 	local line = string.format(
-		"deep check: %d parts in %.1f s, maxSliceMs %.1f, yields %d; %d stale tiles%s%s",
+		"deep check: %d parts in %.1f s, maxSliceMs %.1f (budget peak %.0f ms), yields %d; %d stale tiles%s%s",
 		s.walk.parts,
 		os.clock() - t0,
 		sliced.maxSlice * 1000,
+		sliced.peakBudget * 1000,
 		sliced.yields,
 		#stale,
 		if #named > 0 then ": " else "",

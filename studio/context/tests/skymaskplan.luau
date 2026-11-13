@@ -352,6 +352,7 @@ test("slicer: no slice passes the budget plus one step, and maxSlice says so", f
 	check(longest(r) <= SkyMaskPlan.Budget + stepMax, `the longest slice {longest(r)} s`)
 	check(math.abs(stats.maxSlice - longest(r)) < 1e-9, "maxSlice is the longest slice")
 	eq(stats.yields, #r.slices - 1, "yields counted")
+	eq(stats.peakBudget, SkyMaskPlan.Budget, "the budget never rose")
 	check(math.abs(stats.waited - stats.yields / 60) < 1e-6, "the waits summed")
 end)
 
@@ -359,9 +360,10 @@ end)
 -- BudgetMax, or one that never comes back down
 test("slicer: slow yields raise the budget up to BudgetMax; fast ones bring it back", function()
 	local stepMax = 0.001
-	local slow = run(20000, stepMax, function(): number
+	local slow, slowStats = run(20000, stepMax, function(): number
 		return 0.2
 	end, never)
+	eq((slowStats :: SkyMaskPlan.SliceStats).peakBudget, SkyMaskPlan.BudgetMax, "the peak budget reported")
 	check(longest(slow) <= SkyMaskPlan.BudgetMax + stepMax, `the longest throttled slice {longest(slow)} s`)
 	check(longest(slow) > SkyMaskPlan.Budget * 2, "the budget rose")
 	-- slow for the first 10 yields, then fast: every slice after the first fast yield is back within Budget

@@ -61,7 +61,9 @@
 --       slice's length, reports, yields, and raises Cancelled when stopped() reads true after the yield. A yield longer
 --       than SlowWait doubles the budget up to BudgetMax; a short one puts it back to Budget. So a slice runs at most
 --       its budget plus one step
---   SkyMaskPlan.finish(s) -> SliceStats   closes the last slice: { maxSlice, yields, waited } (seconds, count, seconds)
+--   SkyMaskPlan.finish(s) -> SliceStats
+--       closes the last slice: { maxSlice, peakBudget, yields, waited } (seconds, seconds, count, seconds); a slice's
+--       bound is its budget plus one step, so maxSlice is read against peakBudget
 -- Mirror of studio/context/SkyMaskPlan.luau in the project folder (ServerStorage.DalbitContext.SkyMaskPlan).
 local SkyMaskPlan = {}
 
@@ -78,10 +80,11 @@ export type Slicer = {
 	budget: number, -- seconds this slice may run
 	started: number, -- the clock at the slice's start
 	maxSlice: number,
+	peakBudget: number, -- the highest budget a slice ran under
 	yields: number,
 	waited: number, -- seconds spent in yields
 }
-export type SliceStats = { maxSlice: number, yields: number, waited: number }
+export type SliceStats = { maxSlice: number, peakBudget: number, yields: number, waited: number }
 export type Frame = { plateX: number, plateY: number, siteX: number, siteY: number, yaw: number, y0: number }
 export type HeaderFields = {
 	OriginX: number,
@@ -316,6 +319,7 @@ function SkyMaskPlan.slicer(clock: () -> number, wait: () -> (), stopped: () -> 
 		budget = SkyMaskPlan.Budget,
 		started = clock(),
 		maxSlice = 0,
+		peakBudget = SkyMaskPlan.Budget,
 		yields = 0,
 		waited = 0,
 	}
@@ -339,6 +343,7 @@ function SkyMaskPlan.step(s: Slicer)
 	s.budget = if waited > SkyMaskPlan.SlowWait
 		then math.min(s.budget * 2, SkyMaskPlan.BudgetMax)
 		else SkyMaskPlan.Budget
+	s.peakBudget = math.max(s.peakBudget, s.budget)
 	if s.stopped() then
 		error(SkyMaskPlan.Cancelled, 0)
 	end
@@ -347,7 +352,7 @@ end
 
 function SkyMaskPlan.finish(s: Slicer): SliceStats
 	s.maxSlice = math.max(s.maxSlice, s.clock() - s.started)
-	return table.freeze({ maxSlice = s.maxSlice, yields = s.yields, waited = s.waited })
+	return table.freeze({ maxSlice = s.maxSlice, peakBudget = s.peakBudget, yields = s.yields, waited = s.waited })
 end
 
 -- one row over the strings of t: "<key> count <n> bytes <b> checksum <s>\n"

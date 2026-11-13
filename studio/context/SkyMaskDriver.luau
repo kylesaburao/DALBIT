@@ -35,7 +35,8 @@
 --       builds each of the tile's painted parts' shapes, paints them (SkyMaskRaster.paintTile, step() after each part),
 --       then, when the tile holds Ray parts and options.rays is given, casts its ray cells (SkyMaskRaster.eachRayCell)
 --       through options.rays(the tile's Ray handles), raising each cell to the hit (step() after each ray). With
---       options.fill, every dirty tile is filled by it instead (SkyMaskRaster.rayFiller: the ray oracle). A tile no
+--       options.fill, every dirty tile is filled by it instead (SkyMaskRaster.rayFiller: the ray oracle), its time
+--       counted as ray time. A tile no
 --       part reaches is the empty tile's string, encoded once. options.clock times the phases: a clock that stops
 --       while the build yields. options.tileDone(filled), when given, runs after each dirty tile (the progress line)
 --   SkyMaskDriver.region(h, dirty) -> { [index] = true }   the dirty tiles and their 8 neighbours, inside the grid
@@ -401,8 +402,14 @@ function SkyMaskDriver.rebuild<H>(
 			continue
 		end
 		local paint, rays = 0, 0
-		local fill: SkyMaskRaster.Filler = options.fill
-			or function(rr: SkyMaskRaster.Raster, x: number, z: number)
+		local oracle = options.fill
+		local fill: SkyMaskRaster.Filler = if oracle ~= nil
+			then function(rr: SkyMaskRaster.Raster, x: number, z: number)
+				local p0 = clock()
+				oracle(rr, x, z)
+				rays += clock() - p0
+			end
+			else function(rr: SkyMaskRaster.Raster, x: number, z: number)
 				local p0 = clock()
 				local shapes, boxes, handles = tileParts(store, index, tile, step)
 				local painted = SkyMaskRaster.paintTile(rr, x, z, shapes, step)
@@ -510,6 +517,7 @@ function SkyMaskDriver.glass<H, F>(
 			groups[tile] = list
 		end
 		table.insert(list, face)
+		step()
 	end
 	local out = table.clone(old)
 	for tile in region do
