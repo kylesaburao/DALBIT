@@ -5,6 +5,7 @@
 //! - [`frame`]: the one conversion from the plan's study frame to plan coordinates and a piece's
 //!   [`super::pieces::Frame`].
 //! - [`layout`]: the zones, routes, columns and the reserved block's layout as data, and the keep-outs, reserved first.
+//! - [`north`]: the north side's walks and zones, placed round the stadium doors, the Below stair and the service shaft.
 //! - `columns` and `tiles`: the twelve columns' cladding and the routes' tile fields, each zone its own elements.
 //!
 //! The hall is built only with [`BUILT`] on (the package's switch); off, the package makes nothing, so the pages don't
@@ -14,6 +15,7 @@
 mod columns;
 pub mod frame;
 pub mod layout;
+pub mod north;
 mod tiles;
 pub mod values;
 

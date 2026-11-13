@@ -17,6 +17,8 @@ pub const FLOOR: f64 = 0.0;
 pub const STUDY_X: [f64; 2] = [1.0, 0.0];
 /// Study -z: with study +x, a right-handed pair in plan (the placement is a reflection), so up is their cross.
 pub const STUDY_MINUS_Z: [f64; 2] = [0.0, -1.0];
+/// Study +z.
+const STUDY_Z: [f64; 2] = [0.0, 1.0];
 /// Half: a middle.
 const HALF: f64 = 0.5;
 
@@ -43,12 +45,13 @@ impl<'a> StudyFrame<'a> {
         self.place.vector([d[0], 0.0, d[1]])
     }
 
-    /// The study point (x, z) and height of plan point `p`. The placement's turn is its own inverse (a reflection), so
-    /// it maps a plan offset back to the study frame.
+    /// The study point (x, z) and height of plan point `p` ([`Self::point`]'s inverse): its offset from the tower's
+    /// axis along the plan directions of study x and z, which the placement keeps square and unit.
     pub fn study(&self, p: Vec3) -> ([f64; 2], f64) {
         let [cx, cy] = self.place.centre;
-        let back = self.place.vector([p.x - cx, 0.0, p.y - cy]);
-        ([back.x, back.y], p.z)
+        let offset = Vec3::new(p.x - cx, p.y - cy, 0.0);
+        let along = |d: [f64; 2]| offset.dot(self.dir(d));
+        ([along(STUDY_X), along(STUDY_Z)], p.z)
     }
 
     /// A piece's frame at study (x, z) on the floor at height `h`, its front (local y) facing the study direction

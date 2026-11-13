@@ -9,11 +9,12 @@
 //! stair's opening, the stadium doors' leaf tracks, the routes and each column's clearance. What b6's rows give is read
 //! from the inputs, never copied here.
 
-use geom::Vec3;
+use geom::{Vec2, Vec3};
 
 use crate::game::GameRow;
 use crate::game::fitout::FitoutInputs;
 use crate::game::fitout::gust_lobby::frame::{FLOOR, StudyFrame};
+use crate::game::fitout::gust_lobby::north::{Door, Fixed, north};
 use crate::game::fitout::gust_lobby::values::HallValues;
 use crate::game::ground::check::corners;
 use crate::game::ground::joint::{DOOR_STADIUM, DOOR_STREET};
@@ -154,8 +155,9 @@ pub struct ZonePlace {
     pub reach: [f64; 2],
 }
 
-/// The plan's zones (section 4's table), each with its reach point.
-pub const ZONES: [ZonePlace; 14] = [
+/// The plan's zones south of the north cross aisle and either side of the north side (section 4's table), each with its
+/// reach point; the north side's are placed from the inputs ([`super::north`]).
+pub const ZONES: [ZonePlace; 10] = [
     zone(
         Zone::Threshold,
         &[Rect::new([-76.0, 6.0], [-213.0, -200.0])],
@@ -194,30 +196,22 @@ pub const ZONES: [ZonePlace; 14] = [
         [-150.0, 150.0],
     ),
     zone(
-        Zone::Cloakroom,
-        &[Rect::new([-72.0, -48.0], [52.0, 150.0])],
-        [-60.0, 101.0],
-    ),
-    zone(Zone::Transit, &[Rect::new([-32.0, -2.0], [52.0, 132.0])], [-17.0, 92.0]),
-    zone(
-        Zone::Concourse,
-        &[Rect::new([14.0, 84.0], [50.0, 195.0])],
-        [49.0, 122.0],
-    ),
-    zone(
         Zone::WindBar,
         &[Rect::new([110.0, 276.0], [50.0, 211.0])],
         [150.0, 150.0],
     ),
-    zone(
-        Zone::OpenFloor,
-        &[
-            Rect::new([84.0, 110.0], [50.0, 197.0]),
-            Rect::new([-34.0, 0.0], [132.0, 197.0]),
-        ],
-        [97.0, 160.0],
-    ),
 ];
+
+/// A zone's rects as laid, with the point a walker reaches it at.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Zoned {
+    /// The zone.
+    pub zone: Zone,
+    /// Its rects.
+    pub rects: Vec<Rect>,
+    /// A point inside it a walker reaches it at.
+    pub reach: [f64; 2],
+}
 
 /// A zone's place.
 const fn zone(zone: Zone, rects: &'static [Rect], reach: [f64; 2]) -> ZonePlace {
@@ -249,27 +243,26 @@ impl Route {
     }
 }
 
-/// The routes drawn as data (section 4's "Routes"): the cross aisles, the links either side of the reserved block,
-/// the Below walk and the service walk. The routes keyed to b6's rows are placed from the inputs ([`KeepOuts::reserve`]):
-/// the portal's route on the street doorway, a stadium walk on each stadium doorway and the landing walk beside the
+/// The routes drawn as data (section 4's "Routes"): the cross aisles, the links either side of the reserved block and
+/// the service walk. The routes keyed to b6's rows are placed from the inputs ([`KeepOuts::reserve`]):
+/// the portal's route on the street doorway, the north side's walks ([`super::north`]) and the landing walk beside the
 /// landing.
-pub const FIXED_ROUTES: [Route; 6] = [
+pub const FIXED_ROUTES: [Route; 5] = [
     route("the south cross aisle", [-276.0, 276.0], [-64.0, -52.0]),
     route("the north cross aisle", NORTH_AISLE_X, [36.0, NORTH_AISLE_Z1]),
     route("the west link", [-74.0, -62.0], [-52.0, 36.0]),
     route("the east link", [50.0, 62.0], [-52.0, 36.0]),
-    route("the Below walk", [-46.0, -34.0], [NORTH_AISLE_Z1, 138.0]),
     route("the service walk", [-86.0, -74.0], [NORTH_AISLE_Z1, 190.0]),
 ];
 /// The north cross aisle's x span, glass to glass.
 const NORTH_AISLE_X: [f64; 2] = [-276.0, 276.0];
 /// The north cross aisle's north side, where the walks north of it start.
-const NORTH_AISLE_Z1: f64 = 48.0;
+pub const NORTH_AISLE_Z1: f64 = 48.0;
+/// The service walk's index in [`FIXED_ROUTES`].
+const SERVICE_WALK: usize = 4;
 /// The portal's route: from 2 inside the glass, where the zones start (b7 holds that strip), to the south cross aisle.
 pub const STREET_ROUTE: &str = "the street portal's route";
 const STREET_Z: [f64; 2] = [-213.0, -64.0];
-/// A stadium walk: from the north cross aisle to its door's leaf tracks.
-pub const STADIUM_ROUTE: &str = "a stadium walk";
 /// The landing walk: between the cross aisles, west of the landing.
 pub const LANDING_ROUTE: &str = "the landing walk";
 const LANDING_Z: [f64; 2] = [-52.0, 36.0];
@@ -392,9 +385,10 @@ pub struct KeepOuts {
     pub shell: Option<Rect>,
     /// The landing's rect, when the inputs have one.
     pub landing: Option<Rect>,
-    /// The routes: the portal's route, [`FIXED_ROUTES`], a stadium walk per stadium doorway (along x) and the landing
-    /// walk, in that order.
+    /// The routes: the portal's route, [`FIXED_ROUTES`], the north side's walks and the landing walk, in that order.
     pub routes: Vec<Route>,
+    /// The north side's zones.
+    pub north: Vec<Zoned>,
 }
 
 impl KeepOuts {
@@ -407,6 +401,7 @@ impl KeepOuts {
             shell: None,
             landing: None,
             routes: Vec::new(),
+            north: Vec::new(),
         };
         out.stops(inputs, frame);
         let ground = &inputs.ground.out.rows;
@@ -428,7 +423,10 @@ impl KeepOuts {
                 rect: *rect,
             });
         }
-        out.routes = routes(inputs, frame, v, &tracks, out.landing)?;
+        let fixed = out.fixed(inputs, frame, &tracks)?;
+        let north = north(&fixed, v)?;
+        out.north = north.zones;
+        out.routes = routes(inputs, frame, v, north.routes, out.landing)?;
         for (i, r) in out.routes.iter().enumerate() {
             out.all.push(KeepOut {
                 kind: KeepKind::Route(i),
@@ -474,18 +472,72 @@ impl KeepOuts {
         self.routes.iter().find(|r| r.what == LANDING_ROUTE)
     }
 
-    /// The zones' rects, each less the routes that cross it, with their reach points.
-    pub fn zones(&self) -> Vec<(ZonePlace, Vec<Rect>)> {
-        ZONES
-            .iter()
-            .map(|z| {
-                let mut rects = z.rects.to_vec();
+    /// Every zone's rects, each less the routes that cross it, with their reach points.
+    pub fn zones(&self) -> Vec<Zoned> {
+        let fixed = ZONES.iter().map(|z| Zoned {
+            zone: z.zone,
+            rects: z.rects.to_vec(),
+            reach: z.reach,
+        });
+        fixed
+            .chain(self.north.iter().cloned())
+            .map(|mut z| {
                 for r in &self.routes {
-                    rects = rects.iter().flat_map(|p| p.minus(&r.rect)).collect();
+                    z.rects = z.rects.iter().flat_map(|p| p.minus(&r.rect)).collect();
                 }
-                (*z, rects)
+                z
             })
             .collect()
+    }
+
+    /// What the north side is placed from: the stadium doorways with their tracks, the stair's arrival edge and guard
+    /// (the heads' rows clear of the shaft), the shaft, the service walk, the garden court's edge and the floor's
+    /// keep-outs reserved so far.
+    fn fixed(&self, inputs: &FitoutInputs<'_>, frame: &StudyFrame<'_>, tracks: &[Rect]) -> Result<Fixed> {
+        let study = |pts: &[Vec2]| Rect::bounds(pts.iter().map(|p| frame.study(p.at_z(FLOOR)).0));
+        let places = inputs.places;
+        let shaft = study(&places.shaft).ok_or_else(|| missing(SHAFT))?;
+        let arrival = study(&places.arrival).ok_or_else(|| missing(ARRIVAL))?;
+        let guard = self
+            .all
+            .iter()
+            .filter(|k| k.kind == KeepKind::Heads && !k.rect.overlaps(&shaft))
+            .flat_map(|k| [[k.rect.x[0], k.rect.z[0]], [k.rect.x[1], k.rect.z[1]]]);
+        let guard = Rect::bounds(guard).ok_or_else(|| missing(GUARD))?;
+        let mut xs: Vec<f64> = doorways(inputs, frame)
+            .into_iter()
+            .filter(|d| d.0 == DOOR_STADIUM)
+            .map(|d| d.1)
+            .collect();
+        xs.sort_by(f64::total_cmp);
+        // A track is its nearest stadium doorway's.
+        let nearest = |t: &Rect| {
+            let x = t.centre()[0];
+            xs.iter()
+                .copied()
+                .min_by(|a, b| (a - x).abs().total_cmp(&(b - x).abs()))
+        };
+        let mut doors = Vec::new();
+        for &x in &xs {
+            let mine = tracks
+                .iter()
+                .filter(|t| nearest(t) == Some(x))
+                .flat_map(|t| [[t.x[0], t.z[0]], [t.x[1], t.z[1]]]);
+            let tracks = Rect::bounds(mine).ok_or_else(|| missing(DOOR_STADIUM))?;
+            doors.push(Door { x, tracks });
+        }
+        let garden = ZONES.iter().find(|z| z.zone == Zone::GardenCourt);
+        Ok(Fixed {
+            doors,
+            arrival: arrival.x,
+            guard,
+            shaft,
+            service: FIXED_ROUTES[SERVICE_WALK].rect,
+            garden_x1: garden
+                .and_then(|z| z.rects.first())
+                .map_or(f64::NEG_INFINITY, |r| r.x[1]),
+            holes: self.floor_holes(),
+        })
     }
 
     /// Reserves `row`'s footprint as a keep-out of `kind`.
@@ -538,18 +590,9 @@ fn tracks(inputs: &FitoutInputs<'_>, frame: &StudyFrame<'_>) -> Vec<Rect> {
     out
 }
 
-/// The routes keyed to b6's rows, round [`FIXED_ROUTES`]: the portal's route centred on the street doorway; a stadium
-/// walk centred on each stadium doorway, from the north cross aisle to its door's tracks; the landing walk beside the
-/// landing, when there is one. Each is `Plan.CLEAR_PRIMARY` wide.
-fn routes(
-    inputs: &FitoutInputs<'_>,
-    frame: &StudyFrame<'_>,
-    v: &HallValues,
-    tracks: &[Rect],
-    landing: Option<Rect>,
-) -> Result<Vec<Route>> {
-    let half = v.clear_primary * HALF;
-    let mut doors: Vec<(&str, f64)> = inputs
+/// The street lobby's doorways: each one's kind and its centre's study x.
+fn doorways(inputs: &FitoutInputs<'_>, frame: &StudyFrame<'_>) -> Vec<(&'static str, f64)> {
+    inputs
         .ground
         .changes
         .iter()
@@ -557,34 +600,27 @@ fn routes(
             StudyChange::Doorway { kind, centre, .. } => Some((*kind, frame.study(centre.at_z(FLOOR)).0[0])),
             _ => None,
         })
-        .collect();
-    doors.sort_by(|a, b| a.1.total_cmp(&b.1));
+        .collect()
+}
+
+/// The routes: the portal's route centred on the street doorway, [`FIXED_ROUTES`], the north side's `north` walks and
+/// the landing walk beside the landing, when there is one. Each is `Plan.CLEAR_PRIMARY` wide.
+fn routes(
+    inputs: &FitoutInputs<'_>,
+    frame: &StudyFrame<'_>,
+    v: &HallValues,
+    north: Vec<Route>,
+    landing: Option<Rect>,
+) -> Result<Vec<Route>> {
+    let half = v.clear_primary * HALF;
+    let doors = doorways(inputs, frame);
     let street = doors
         .iter()
         .find(|d| d.0 == DOOR_STREET)
         .ok_or_else(|| missing(DOOR_STREET))?;
     let mut out = vec![route(STREET_ROUTE, [street.1 - half, street.1 + half], STREET_Z)];
     out.extend(FIXED_ROUTES);
-    let stadium: Vec<f64> = doors.iter().filter(|d| d.0 == DOOR_STADIUM).map(|d| d.1).collect();
-    // A track is its nearest stadium doorway's.
-    let nearest = |t: &Rect| {
-        let x = t.centre()[0];
-        stadium
-            .iter()
-            .copied()
-            .min_by(|a, b| (a - x).abs().total_cmp(&(b - x).abs()))
-    };
-    for &x in &stadium {
-        let line = tracks
-            .iter()
-            .filter(|t| nearest(t) == Some(x))
-            .map(|t| t.z[0])
-            .fold(f64::INFINITY, f64::min);
-        if !line.is_finite() {
-            return Err(missing(DOOR_STADIUM));
-        }
-        out.push(route(STADIUM_ROUTE, [x - half, x + half], [NORTH_AISLE_Z1, line]));
-    }
+    out.extend(north);
     if let Some(l) = landing {
         out.push(route(LANDING_ROUTE, [l.x[0] - v.clear_primary, l.x[0]], LANDING_Z));
     }
@@ -599,8 +635,14 @@ fn missing(what: &str) -> FacadeError {
     }
 }
 
-/// The table [`missing`] names: the ground level's doorways and their leaves.
-const GROUND_DOORS: &str = "the ground level's doorways";
+/// The table [`missing`] names: the ground level's doorways, leaves and heads.
+const GROUND_DOORS: &str = "the ground level's doorways and heads";
+/// The service shaft (`Places::shaft`).
+const SHAFT: &str = "the service shaft";
+/// The Below stair's arrival edge (`Places::arrival`).
+const ARRIVAL: &str = "the Below stair's arrival edge";
+/// The Below stair's guard (the heads' rows clear of the shaft).
+const GUARD: &str = "the Below stair's guard";
 
 /// The plan rect a column at `c` takes: its rings, `Detail.RECESS` proud of its radius.
 pub fn column_rect(c: [f64; 2], v: &HallValues) -> Rect {

@@ -289,13 +289,13 @@ fn every_route_and_zone_is_reached_at_its_clear_width() {
         })
         .collect();
     let zones = keep.zones();
-    let reach: Vec<Vec3> = zones.iter().map(|(z, _)| at(z.reach)).collect();
+    let reach: Vec<Vec3> = zones.iter().map(|z| at(z.reach)).collect();
     let r = walks(&g, street, h.v.clear_aisle, &reach);
     let zones_unreached: Vec<_> = zones
         .iter()
         .zip(&r.reached)
         .filter(|(_, reached)| !**reached)
-        .map(|((z, _), _)| z.zone)
+        .map(|(z, _)| z.zone)
         .collect();
     assert!(
         routes_unreached.is_empty() && zones_unreached.is_empty(),
@@ -304,8 +304,40 @@ fn every_route_and_zone_is_reached_at_its_clear_width() {
         h.v.clear_aisle
     );
     // Each reach point lies in its zone, the routes crossing it trimmed away.
-    for (z, rects) in &zones {
+    for z in &zones {
         let point = Rect::new([z.reach[0]; 2], [z.reach[1]; 2]).grown(NEAR);
-        assert!(rects.iter().any(|r| r.overlaps(&point)), "{:?}", z.zone);
+        assert!(z.rects.iter().any(|r| r.overlaps(&point)), "{:?}", z.zone);
+    }
+}
+
+/// Every route is clear on its whole rect: none crosses a keep-out the floor's finish stays out of (the shell, the
+/// heads, the stair's opening, a door's tracks), as the plan's 12-clear routes are.
+#[test]
+fn no_route_crosses_a_fixed_element() {
+    let h = hall();
+    let keep = KeepOuts::reserve(&inputs(h), &StudyFrame::new(&h.b.place), &h.v).unwrap();
+    let holes = keep.floor_holes();
+    let crossing: Vec<String> = keep
+        .routes
+        .iter()
+        .filter(|r| holes.iter().any(|k| k.overlaps(&r.rect)))
+        .map(|r| format!("{} {:?}", r.what, r.rect))
+        .collect();
+    assert!(crossing.is_empty(), "{crossing:?}");
+}
+
+#[test]
+fn study_inverts_the_placement() {
+    let h = hall();
+    let frame = StudyFrame::new(&h.b.place);
+    for p in [[0.0, 0.0], [-36.0, 0.0], [276.0, -211.0], [-68.25, 197.0]] {
+        for z in [FLOOR, h.v.finish_t] {
+            let (back, height) = frame.study(h.b.place.point([p[0], z, p[1]]));
+            assert!(
+                (back[0] - p[0]).abs() < NEAR && (back[1] - p[1]).abs() < NEAR,
+                "{p:?}: {back:?}"
+            );
+            assert!((height - z).abs() < NEAR);
+        }
     }
 }
