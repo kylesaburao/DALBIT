@@ -170,6 +170,10 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
     inside the thruster nozzles and their exhaust.
 61. **The body's black:** "Allow UMBRA's lacquer". UMBRA's Lacquer is allowed on the sky car's body.
 
+62. **Thruster placement** (the user): "Instead of where the wheels in a car would go, there are moderately sized
+    thrusters". The four lift thrusters are wheel-scale pods in the four wheel positions. They swivel and glow as in 55
+    and 56, and the two rear cruise thrusters stay. A new Fable agent draws the enclosed car, per the user's request.
+
 ## Next
 
 1. The car prototype: a Fable agent builds it as Roblox primitive parts in an interactive artifact, for the user's
