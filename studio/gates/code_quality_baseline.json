@@ -797,6 +797,8 @@
   "studio/player/client/HudList.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/player/client/HudListRules.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/player/client/HudLook.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
+  "studio/player/client/HudModal.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
+  "studio/player/client/HudModalRules.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/player/client/HudNames.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/player/client/HudNotice.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/player/client/HudNoticeRules.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
