@@ -18,7 +18,7 @@ suitable for orchestrator"; `.claude/agents/builder.md`). Implementers and build
   anything else: sections 4 (the fit), 7 (arrival and lifts), 8 (every system, with owners) and 9 (order and turns).
 - **Withdrawn, kept as a record:** `docs/detail-notes/64/fitout/gust-sky/plan.md`.
 - **Worktrees (2026-11-12, step 1b closed):** all under `/Users/kyle/Documents/MOONLIGHT/`: `k-bbq-roblox-gust-sky-close`
-  (`gust-sky-1b-close`, lands at turn 3), the turn-3 branches `-close`, `-switch`, `-joints`, `-npcg`,
+  (`gust-sky-1b-close`, lands at turn 3), the turn-3 branches `-switch`, `-joints`, `-npcg`,
   `-npccast`, `-pathgate`, `-step3`, `-switchtests`, `-liftexit` and `-final`, `-g` (`gust-sky-g`, holds the held commit 0cdc4e917 at its tip), `-docs`
   (docs-only landings). Landed or folded into the close branch, safe to remove: `-e` (`gust-sky-1b-e`), `-f`
   (`gust-sky-1b-f`), `-h` (`gust-sky-1b-h` 516fefb82, backup `gust-sky-1b-h-orig`), `-j` (`gust-sky-1b-j`, landed at
@@ -89,13 +89,17 @@ carries only the spawn, the elevator hall and the six lifts' G landing in GUST's
 (gust-lobby's fit-out follows later), and the facade.
 
 **Step 3 closed (2026-11-12).** The turn-3 chain b5 stacks on `turn3-66`, in order:
-- `6c2212b63` (1b close): joints rounding.
-- `98084a39a` (the switch): NPC G places.
-- `92140d29e` (`gust-sky-step3`): NpcCast boxes per landing frame; the UMBRA retry and the final leg; the gate at the NPC
-  radius with negative controls.
-- `31d2ae6e1` and `8aca3c3e5` (`gust-sky-switchtests`): the switch's tests.
-- `ffde8ae96` (`gust-sky-liftexit`): the lift doorway steps (the house banks and the service car).
-- `13d5648fd` (`gust-sky-final`): short paths taking the leg.
+- `6c2212b63` (`gust-sky-1b-close`): H's box stamps, I's G arrival (without the held 181/GARDEN commit), the turned
+  pitFootprint and pitframe tests.
+- `98084a39a` (`gust-sky-turn3-switch`): the switch (Kit.Building on the move's frame, Kit.Arrival Gust, Kit.Lifts.Closed
+  { GARDEN }).
+- `92140d29e` (`gust-sky-step3`): joints rounding; NPC G places; NpcCast boxes on the frame; the UMBRA retry and the final
+  leg; the gate at the NPC radius with negative controls; the arrival test, NpcSense.probe, Streets on WalkFailSite.
+- `31d2ae6e1` and `8aca3c3e5` (`gust-sky-switchtests`): the switch's tests and mocks, fixtures by name.
+- `ffde8ae96` (`gust-sky-liftexit`): NpcCast boxes per landing frame; the lift doorway steps (the house banks and the
+  service car).
+- `97f9c9dad` (`gust-sky-final`): short paths taking the leg (13d5648fd); gates.md's turned baseline and release-check's
+  bar.
 
 Proofs: GOLDEN SAME and ECLIPSE PROOFS SAME at each step; the gate replay 330 ok, 3 narrow, 1 leg, 0 FAIL with both
 controls ok (`docs/ops/gates.md` "Walkability gate in Play mode"); release PASS.
