@@ -279,7 +279,10 @@ Widths:
 | Fit | its words + 2 `ChipPaddingX`, at least `ButtonHeight` | PaneHeader (BACK, MORE); SlotPill (compact) |
 
 **Compact** is for SlotPill only (item 173). The face is `PillSmallHeight` 28 tall with `ChipPaddingX` 12 each side
-and ACTION words in the role's colours. The hit box is the SlotPill's full `ButtonHeight`.
+and ACTION words in the role's colours. The hit box is the SlotPill's full `ButtonHeight`. A compact face can't hold a
+KeyCap (`KeyCapSize` 28), so a compact Button's `key` stands `RowGap` before its face, inside its hit box, on keyboard
+and gamepad only; the focus ring wraps the face alone (brief 68, the sky car pill:
+`docs/ui-spec/sky-car-hud/Parts.dc.html` section 1).
 
 States:
 
