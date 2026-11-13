@@ -4,8 +4,8 @@
 -- a warning) and with one stand-in section, whose build stamps a part and fills two chunks through SeoulParts; with
 -- every section's table non-empty and a stand-in for each but Roof (the five build in order, Roof warns that its module
 -- is absent), then with Roof's stand-in present and its table empty (it isn't run and warns); then SeoulBuild.swap
--- twice into the mock Workspace (the second keeps the first as the backup) and a third, refused. The root carries all
--- six section versions and no section model carries an attribute.
+-- twice into the mock Workspace (the second keeps the first as the backup, each root a new swap stamp) and a third,
+-- refused. The root carries all six section versions and no section model carries an attribute.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_core.luau kit studio/context/SeoulParts.luau studio/context/SwapMover.luau studio/context/SeoulBuild.luau
 -- Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
@@ -27,8 +27,21 @@ local SeoulParts = Mock.load(partsSrc, "SeoulParts", { SeoulNames = SeoulNames, 
 local kit = Mock.seoulKit(kitSrc)
 -- SeoulBuild's DalbitBuild holds Kit, which require answers by name
 local KIT = "Kit"
+-- the swap stamp with a counter for HttpService's GUIDs (the real module's token needs Studio)
+local SwapStamp = require("../../build/SwapStamp")
+local STAMP = "SwapStamp"
+local tokens = 0
+local swapStamp = table.freeze({
+	Attr = SwapStamp.Attr,
+	read = SwapStamp.read,
+	write = function(root: Instance): string
+		tokens += 1
+		return SwapStamp.writeToken(root, `token {tokens}`)
+	end,
+})
 local dalbitBuild = Mock.new("Folder")
 dalbitBuild[KIT] = KIT
+dalbitBuild[STAMP] = STAMP
 local SwapMover = Mock.load(moverSrc, "SwapMover", {})
 local SeoulBuild = Mock.load(buildSrc, "SeoulBuild", {
 	SeoulNames = SeoulNames,
@@ -37,6 +50,7 @@ local SeoulBuild = Mock.load(buildSrc, "SeoulBuild", {
 	SeoulPlan = SeoulPlan,
 	DalbitBuild = dalbitBuild,
 	[KIT] = kit.Kit,
+	[STAMP] = swapStamp,
 })
 local M = SeoulNames.Models
 local ORDER = { M.Site, M.Stadium, M.Production, M.Towers, M.Below, M.Roof }
@@ -193,6 +207,11 @@ check(first.Parent == Mock.workspace and first.Name == SeoulNames.Root, "a first
 local second = SeoulBuild.swap(built)
 local kept = Mock.ServerStorage:FindFirstChild(backup)
 check(second.Parent == Mock.workspace and kept == first, "a second swap keeps the live root as " .. backup)
+local firstStamp, secondStamp = SwapStamp.read(first), SwapStamp.read(second)
+check(
+	firstStamp ~= nil and secondStamp ~= nil and secondStamp ~= firstStamp,
+	"each swapped root carries a new swap stamp, different from before"
+)
 local roots = 0
 for _, c in Mock.workspace:GetChildren() do
 	if c.Name == SeoulNames.Root then
