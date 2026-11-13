@@ -9721,8 +9721,8 @@ assert(Kit.DjScreens.Top < 1, "Kit.DjScreens.Top: a pulse may not fill the meter
 Kit.ClubLife.GuestSet.RailKey = Kit.ClubLife.Venue .. ":Rail:"
 
 -- The Sky Garden (phase 5o; studio/context/SkyGarden.luau): its Korean and English names (the user's round 2: place
--- names; the jeongja tablet place's MENU title and the garden's lift stop read them) and the name of the model
--- SkyGarden.build makes, which Workspace.DalbitContext holds once swapped (Build5o.swap)
+-- names; the English is the jeongja tablet place's MENU title) and the name of the model SkyGarden.build makes, which
+-- Workspace.DalbitContext holds once swapped (Build5o.swap)
 Kit.SkyGarden = table.freeze({
 	Name = table.freeze({ ko = "하늘정원", en = "SKY GARDEN" }),
 	Model = "SkyGarden",
