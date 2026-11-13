@@ -53,7 +53,7 @@ svg text{font:11px system-ui,sans-serif;fill:var(--ink)}svg .m{fill:var(--mute)}
 
 <h2>6. The corridor's north end with its bridge</h2>
 <div class="fig"><svg id="end" viewBox="0 0 900 470"></svg></div>
-<p class="cap">The north end of the open-air corridor seen from the park, looking back at the wall, so east is on the left. The glass balustrade opens 12 wide beside the east wing, on the corridor's own walk, and turns out across a 2-stud piece of deck to meet gust-hall's bridge, which comes toward the viewer. gust-hall's lift and stair tower stands just west of the bridge, 2 studs off the wall. One telescope of the two is gone and the lean rail stops at the opening. The enlarged box shows gust-room's own pieces at the opening's foot: the two turns of the balustrade, the small post beside the east wing's end frame, and the 2-stud deck piece. The south end is the same without the tower. The south and east faces look like this picture's outer parts: stone base, tinted band, steel band, clear glass, oak band.</p>
+<p class="cap">The north end of the open-air corridor seen from the park, looking back at the wall, so east is on the left. The glass balustrade opens 12 wide beside the east wing, on the corridor's own walk, and a 2-stud piece of deck meets gust-hall's bridge, which comes toward the viewer. gust-hall's lift and stair tower stands just west of the bridge, 2 studs off the wall. One telescope of the two is gone and the lean rail stops at the opening. The enlarged box shows gust-room's own pieces at the opening's foot: a steel post each side, which the house balustrade and lean rail stop on and from which the bridge's own guard runs out toward the viewer, and the 2-stud deck piece in the bridge's own boards and frame. The south end is the same without the tower. The south and east faces look like this picture's outer parts: stone base, tinted band, steel band, clear glass, oak band.</p>
 
 <h2>7. Which GUST finish goes where</h2>
 <div class="tw"><table id="fin"></table></div>
@@ -72,10 +72,14 @@ svg text{font:11px system-ui,sans-serif;fill:var(--ink)}svg .m{fill:var(--mute)}
 <h2>11. To know</h2>
 <ul id="notes"></ul>
 
-<h2>12. Every piece</h2>
+<h2>12. Every join, checked</h2>
+<p class="cap">Checked against the rule that every join is designed: ends stop on a border, corners are one piece, and an addition takes its host's grid and language. "New piece" is an addition; "Changed" alters a piece of the accepted design and needs the user's word.</p>
+<div class="tw"><table id="joins"></table></div>
+
+<h2>13. Every piece</h2>
 <p class="cap">Plate coordinates: x east, y north, 0 to 240. d is the depth in from the plate's edge. z is height above the lower floor; add 2,012 for the height in the world.</p>
 <div class="tw"><table id="els"></table></div>
-<h2>13. Existing pieces that change</h2>
+<h2>14. Existing pieces that change</h2>
 <div class="tw"><table id="chg"></table></div>
 </div>
 <script>
@@ -262,7 +266,7 @@ const DATA={
    "ctor": "Room.base (new, Build/Room.luau)",
    "finish": "TowerConcrete",
    "shape": "box, one a bay in two courses",
-   "place": "5.8 wide between joint lines a = 3 + 6k (end pieces 2.9; 2.5 on E, whose run is 0.4 to 239.6); d 0.2 to 0.4; z -9.5 to -5.35 and -5.15 to -1. S 82, E 82, N 34",
+   "place": "5.8 wide between joint lines a = 3 + 6k (end pieces 2.9; on E 2.5; a course stops 0.4 short of the SE and NE corners, on the quoin); d 0.2 to 0.4; z -9.5 to -5.35 and -5.15 to -1. S 82, E 82, N 34",
    "n": 198,
    "layer": "field (0.2 back)",
    "contact": "back on the deck body; bottom on the kerb; top under the cap",
@@ -291,6 +295,18 @@ const DATA={
    "layer": "recessed",
    "contact": "between the two courses",
    "shadow": "no"
+  },
+  {
+   "cls": "quoin",
+   "key": "room.base.E",
+   "ctor": "Room.base (new, Build/Room.luau)",
+   "finish": "TowerConcrete",
+   "shape": "box, one at the SE and NE corners [added for the joins rule]",
+   "place": "0.4 by 0.4 in plan, filling the corner to the plate edge on both faces; z -9.5 to -1. It closes the two faces' 0.2 recesses where they would run out through the corner; the hjoints stop on it",
+   "n": 2,
+   "layer": "proud (plate edge)",
+   "contact": "on the two kerbs' crossing; under the cap; the S, N and E courses' ends on its faces",
+   "shadow": "yes"
   },
   {
    "cls": "cap",
@@ -322,10 +338,10 @@ const DATA={
    "ctor": "Room.caps (new), from Facade.bayRuns' posts",
    "finish": "TowerSteel",
    "shape": "box on each mullion's outer face",
-   "place": "0.3 wide (Kit.Detail.MULLION); d 2.5 to 2.7; main lines z 20.3 to 67.7 (134), lower lines z 0.3 to 15.7 (152)",
+   "place": "0.3 wide (Kit.Detail.MULLION); d 2.5 to 2.7; the mullion's whole height and on to a border at each end [changed for the joins rule; was sill to head]: main lines z 20 to 68, ledge to soffit (134); lower lines z -0.2 to 16.2, deck top to slab underside (152)",
    "n": 286,
    "layer": "0.2 proud of the mullion",
-   "contact": "back on the mullion's outer face; ends level with the sill's top and the head's underside (it does not rest on them: their outer faces are at d 2.7, behind it)",
+   "contact": "back on the mullion's, sill's and head's outer faces (d 2.7); foot on the ledge strip (main) or the deck's top (lower); head under the upper deck (main) or the main slab (lower)",
    "shadow": "yes"
   },
   {
@@ -334,7 +350,7 @@ const DATA={
    "ctor": "Room.caps (new)",
    "finish": "TowerSteel",
    "shape": "box, two on each corner post",
-   "place": "0.6 wide (Kit.Detail.MULLION_D), 0.2 thick, on the post's two outer faces; same levels as mcap",
+   "place": "0.6 wide (Kit.Detail.MULLION_D), 0.2 thick, on the post's two outer faces, meeting on the corner's arris as a butt (one through, one stopping on it); same levels as mcap",
    "n": 16,
    "layer": "0.2 proud of the post",
    "contact": "back on the corner post",
@@ -406,10 +422,46 @@ const DATA={
    "ctor": "Room.steps (new, Build/Room.luau)",
    "finish": "TowerConcrete",
    "shape": "box, one a tier in each segment between aisles",
-   "place": "tier i = 1..5: top z -11 + 2i (2,003 to 2,011); its front stands f = 24 - 4i outside the plate edge (20, 16, 12, 8, 4); it runs in to d 0.4 and sits on the tier below. W boxes: x -f to 0.4, y from 0.4 (clear of the south kerb, which runs through the corner) to 240; the north segment runs on to y 240 + f, so tier i fills its own corner square and the corner steps square, each tier's corner 4 inside the one below. N boxes: y 239.6 to 240 + f, x 0.4 to 144, butting the W box's east face at x 0.4",
+   "place": "tier i = 1..5: top z -11 + 2i (2,003 to 2,011); its front stands f = 24 - 4i outside the plate edge (20, 16, 12, 8, 4); it runs in to the plate edge and sits on the tier below [changed for the joins rule: the boxes stop on the plate's face lines; they ran 0.4 into the plate]. W boxes: x -f to 0, y 0.6 (the south cheek) to 240. N boxes: y 240 to 240 + f, x 0 to 144 (the east cheek)",
    "n": 70,
    "layer": "outside the plate (21.8)",
    "contact": "tier 1 on J's slab at 2,001; each tier on the one below; top tier under the cap; back on the deck body; gust-hall's floor (2,001.1) butts the first riser",
+   "shadow": "yes"
+  },
+  {
+   "cls": "corner",
+   "key": "room.steps.NW",
+   "ctor": "Room.steps (new, Build/Room.luau)",
+   "finish": "TowerConcrete",
+   "shape": "box, one a tier [added for the joins rule]",
+   "place": "the corner square of tier i: x -f to 0, y 240 to 240 + f, same levels as its tier. One piece turns the corner, so each riser's outer corner is one block's arris and the two joints on each tread lie on the plate's two face lines produced (x = 0 and y = 240), not 0.4 off them",
+   "n": 5,
+   "layer": "outside the plate (21.8)",
+   "contact": "on the corner piece below; south face on the W tier's end; east face on the N tier's end (same finish, declared)",
+   "shadow": "yes"
+  },
+  {
+   "cls": "back",
+   "key": "room.steps.W, .N",
+   "ctor": "Room.steps (new, Build/Room.luau)",
+   "finish": "TowerConcrete",
+   "shape": "box, one a face [added for the joins rule]",
+   "place": "the stone behind the steps inside the plate, where the deck body is set back: W x 0 to 0.4, y 0.4 to 240; N y 239.6 to 240, x 0.4 to 144; z -12 to -1. Hidden behind the top tier",
+   "n": 2,
+   "layer": "proud (plate edge)",
+   "contact": "back on the deck body; the tiers' backs on its face; under the cap; its ends on the S kerb's and the N kerb's and courses' ends",
+   "shadow": "yes"
+  },
+  {
+   "cls": "cheek",
+   "key": "room.steps.W (south end), room.steps.N (east end)",
+   "ctor": "Room.steps (new, Build/Room.luau)",
+   "finish": "TowerConcrete",
+   "shape": "box, one a tier at each open end [added for the joins rule]",
+   "place": "a stepped stone kerb 0.6 wide (Kit.Detail.MULLION_D) that the tiers' ends stop on, each block 0.5 higher than its tier (tops z -8.5, -6.5, -4.5, -2.5, -0.5), stacked as the tiers are. South end of W: x -f to 0, y 0 to 0.6, its south face in the S base's plane. East end of N: x 144 to 144.6, y 240 to 240 + f, standing in front of the N kerb's west end; gust-hall's floor butts it at x 144.6",
+   "n": 10,
+   "layer": "outside the plate (21.8)",
+   "contact": "on the cheek block below; inner face on the tier's end; W cheek's east end on the S kerb's end at x 0; N cheek's south end on the N kerb's face at y 240",
    "shadow": "yes"
   },
   {
@@ -421,7 +473,7 @@ const DATA={
    "place": "aisle 6 wide; step j = 1..10: top z -11 + j, front 22 - 2j outside the plate edge (rise 1, tread 2: Plan's 1-stud riser). W aisles centred on y 11.68, 42.26, 72.84, 103.42, 134, 164.58, 195.16, 225.74 (gust-hall's floor courses); N on x 19.64, 51.88, 84.12, 116.36 (J's lattice lines)",
    "n": 120,
    "layer": "outside the plate (21.8)",
-   "contact": "each on the step below; sides against the tier segments' ends (same finish)",
+   "contact": "each on the step below; sides against the tier segments' ends, which are its border on both sides (same finish, declared); the top step level with tier 5, the bottom riser in tier 1's riser plane",
    "shadow": "yes"
   },
   {
@@ -442,7 +494,7 @@ const DATA={
    "ctor": "Room.steps (new, Build/Room.luau)",
    "finish": "TowerOak",
    "shape": "box, a Seat (Kit.boxAt className Seat)",
-   "place": "4 along, 2 deep (0.5 to 2.5 back from the riser's edge), Kit.Detail.SEAT_T thick, on tiers 2 to 5, facing the park. In each segment of length L: n = floor((L - 8) / 5.5) + 1 pads at 5.5 centres (1.5 apart), the row centred, so at least 2 clear at each end. No pad on the corner squares: W pads stop 2 short of y 240, N pads start 2 past x 0.4. W segments 8.28, seven of 24.58, 11.26: 1 + 28 + 1 = 30 a tier (120). N segments 16.24, 26.24, 26.24, 26.24, 24.64: 2 + 4 + 4 + 4 + 4 = 18 a tier (72)",
+   "place": "4 along, 2 deep (0.5 to 2.5 back from the riser's edge), Kit.Detail.SEAT_T thick, on tiers 2 to 5, facing the park. In each segment of length L: n = floor((L - 8) / 5.5) + 1 pads at 5.5 centres (1.5 apart), the row centred, so at least 2 clear at each end. No pad on the corner squares: W pads stop 2 short of y 240, N pads start 2 past x 0. W segments 8.08 (from the cheek), seven of 24.58, 11.26: 1 + 28 + 1 = 30 a tier (120). N segments 16.64, 26.24, 26.24, 26.24, 24.64: 2 + 4 + 4 + 4 + 4 = 18 a tier (72)",
    "n": 192,
    "layer": "on the tread",
    "contact": "on its tier's top",
@@ -453,23 +505,35 @@ const DATA={
    "key": "portal.end.S, .N",
    "ctor": "Facade.portalEnd, new option gate (Kit.Room.Gate)",
    "finish": "house Fin (shoe), house Glass",
-   "shape": "Kit.run: shoe and glass",
-   "place": "base z 19.8 (the slab's top, as today) throughout, top as today. West of the opening: from the interior glass line along the balustrade line (0.8 in) to centre line x 187.7, then out to 2.0 beyond the plate edge. East: a return on centre line x 199.3 from 0.3 inside the plate edge (level with the end mullion's inner face) out to 2.0 beyond it, 2.3 long. The shoe is 0.6 wide (x 187.4 to 188.0 and 199.0 to 199.6). 6 members an end where 2 stand today",
-   "n": 12,
+   "shape": "Kit.run: shoe and glass, as today but shorter",
+   "place": "on the balustrade line (0.8 in) from the interior glass line to the west post's face at x 187.4; base and top as today. 2 members an end, as today [changed for the joins rule: no turns out over the deck; the house balustrade stops on a post inside the plate]",
+   "n": 4,
    "layer": "as built",
-   "contact": "on the slab, then on the deck piece's frame at the same level (19.8); the boards lie between the shoes; gust-hall's guards start at the runs' outer ends; the east shoe (x 199.0 to 199.6) stands 0.1 clear of the wing glass line's end mullion (x 199.7 to 200.3), a declared clearance",
+   "contact": "east end abuts the west gate post (Kit.run's abut)",
    "shadow": "yes"
   },
   {
    "cls": "gatepost",
    "key": "portal.end.S, .N",
    "ctor": "Facade.portalEnd",
-   "finish": "house Fin",
-   "shape": "box",
-   "place": "x 199.45 to 199.6 (0.15 wide, wholly on the shoe); y 0 to 0.3 at the south end (239.7 to 240 at the north); z 20.3 (the shoe's top) to 23.5 (the balustrade's top)",
-   "n": 2,
+   "finish": "TowerSteel",
+   "shape": "box, two an end [changed for the joins rule: was one house-Fin filler]",
+   "place": "0.6 square (Kit.Detail.MULLION_D, the facade's corner-post section), z 19.8 to 23.5 (slab to the balustrade's top). West post on the balustrade line: x 187.4 to 188.0, 0.5 to 1.1 in from the plate edge (centre 0.8 in). East post against the wing glass line's end mullion: x 199.1 to 199.7, 0 to 0.6 in",
+   "n": 4,
    "layer": "as built",
-   "contact": "bottom on the east return's shoe, which runs under it; west face on the return glass's east face; east face flush with the shoe's, 0.1 clear of the end mullion (the same declared clearance)",
+   "contact": "on the slab; the balustrade's shoe and glass and the lean rail's ledge abut the west post; the east post's east face on the end mullion's west face; each carries a guard",
+   "shadow": "yes"
+  },
+  {
+   "cls": "gateguard",
+   "key": "portal.end.S, .N",
+   "ctor": "Facade.portalEnd",
+   "finish": "TowerClearGlass pane under a TowerSteel rail (gust-hall's bridge guard's section)",
+   "shape": "box: a pane and a rail each side [changed for the joins rule: was the house balustrade turned out]",
+   "place": "on gust-hall's guard lines, centre x 187.7 and 199.3, from its post out to 2.0 beyond the plate edge (west 2.5 long, east 2.0): pane 0.2 thick, z 20 to 23.2; rail z 23.2 to 23.5",
+   "n": 8,
+   "layer": "as gust-hall's guard",
+   "contact": "inner end on its post; foot on the paving, then on the deck piece's boards; outer end butts gust-hall's guard, same section, so the guard reads as one run from the post to GUST's glass",
    "shadow": "yes"
   },
   {
@@ -477,11 +541,11 @@ const DATA={
    "key": "portal.end.S, .N",
    "ctor": "Facade.portalEnd",
    "finish": "TowerSteel",
-   "shape": "box",
-   "place": "the deck piece's frame: x 187.4 to 199.6 (0.1 wider each side than gust-hall's deck, so the shoes stand wholly on it), from the plate edge out 2.0, z 18.8 to 19.8 (2,030.8 to 2,031.8: its top level with the slab's)",
+   "shape": "box [changed for the joins rule: gust-hall's frame section exactly]",
+   "place": "the deck piece's frame: x 187.5 to 199.5, from the plate edge out 2.0, z 18.8 to 19.6 (2,030.8 to 2,031.6)",
    "n": 2,
    "layer": "outside the plate (dir1's ruling)",
-   "contact": "inner face on the band; outer face butts gust-hall's bridge frame (2,030.8 to 2,031.6) and the lower half of its boards",
+   "contact": "inner face on the band; outer face butts gust-hall's bridge frame, same section",
    "shadow": "yes"
   },
   {
@@ -489,11 +553,11 @@ const DATA={
    "key": "portal.end.S, .N",
    "ctor": "Facade.portalEnd",
    "finish": "TowerOak",
-   "shape": "box",
-   "place": "the deck piece's boards: x 188.0 to 199.0 (between the two shoes), from the plate edge out 2.0, z 19.8 to 20 (2,031.8 to 2,032.0: the paving's thickness)",
+   "shape": "box [changed for the joins rule: gust-hall's board section exactly]",
+   "place": "the deck piece's boards: x 187.5 to 199.5, from the plate edge out 2.0, z 19.6 to 20 (2,031.6 to 2,032.0)",
    "n": 2,
    "layer": "outside the plate (dir1's ruling)",
-   "contact": "on the frame; sides against the shoes; inner edge against the paving's nosing; outer edge butts gust-hall's boards, tops level",
+   "contact": "on the frame; inner edge against the band's top and the paving's nosing; outer edge butts gust-hall's boards, same section",
    "shadow": "yes"
   }
  ],
@@ -535,20 +599,20 @@ const DATA={
   {
    "row": "Room (new)",
    "now": 0,
-   "then": 882,
-   "why": "base 400, band 4, frame caps 302, upper band 176"
+   "then": 884,
+   "why": "base 402, band 4, frame caps 302, upper band 176"
   },
   {
    "row": "Room/Steps (new)",
    "now": 0,
-   "then": 517,
-   "why": "tiers 70, aisle steps 120, joints 135, seat pads 192"
+   "then": 534,
+   "why": "tiers 70, corner pieces 5, backing 2, cheeks 10, aisle steps 120, joints 135, seat pads 192"
   },
   {
    "row": "Portal",
    "now": 804,
-   "then": 818,
-   "why": "the two ends: 18 parts where 4 stand"
+   "then": 820,
+   "why": "the two ends: 20 parts where 4 stand"
   },
   {
    "row": "Portal/Garden",
@@ -561,7 +625,7 @@ const DATA={
   {
    "what": "LeanRail_0.8, LeanRail_238.4",
    "ctor": "Service.leanRail, its rect's east end from Kit.Room.Gate",
-   "how": "The rect's east end moves from x 200 to 187.7, so the oak ledge ends at x 187.55 on the west return's glass face. Ledge 1, posts 5 (was 7), foot rail 1: 7 parts each (was 9)"
+   "how": "The rect's east end moves from x 200 to 187.55, so the oak ledge and the foot rail end at x 187.4 on the west gate post's face, as they end on the glass lines today. Ledge 1, posts 5 (was 7), foot rail 1: 7 parts each (was 9)"
   },
   {
    "what": "Telescope_192_2.4, Telescope_192_237.6",
@@ -570,13 +634,13 @@ const DATA={
   }
  ],
  "totals": {
-  "added": 1413,
+  "added": 1434,
   "removed": -552,
-  "net": 861,
+  "net": 882,
   "building": 55964
  },
  "checks": [
-  "The fins stand 0.327 outside the plate on all four sides today (the Building built on the offline mock: fin boxes span -0.327 to 240.327 in plate x and y). With them gone the only parts of the Building outside the plate are the steps and, at each corridor end, the 2-stud deck piece with the balustrade's turns on it.",
+  "The fins stand 0.327 outside the plate on all four sides today (the Building built on the offline mock: fin boxes span -0.327 to 240.327 in plate x and y). With them gone the only parts of the Building outside the plate are the steps and, at each corridor end, the 2-stud deck piece with its two guards.",
   "The deck edge bands are 56 parts: 7 on each of 8 edges (6 board bands and a brass line).",
   "The lean rails (9 parts each) and the four telescopes (6 each) are in the Portal/Garden row.",
   "The fins are 480 parts: 160 fins of a box and two root wedges. Envelope's other 336 parts stay.",
@@ -594,9 +658,64 @@ const DATA={
    "r": "(a)"
   }
  ],
+ "joins": [
+  {
+   "j": "W steps' south end",
+   "v": "New piece: a stepped stone cheek (5) the tiers stop on, its face in the south base's plane."
+  },
+  {
+   "j": "N steps' east end at x 144",
+   "v": "New piece: the same cheek (5), in front of the north kerb's end."
+  },
+  {
+   "j": "NW corner of the steps",
+   "v": "New piece: one corner block a tier (5); tier boxes now stop on the plate's face lines; a hidden stone backing (2) fills the set-back behind them."
+  },
+  {
+   "j": "Aisle steps against the tiers",
+   "v": "Resolved as designed: the tier segments' ends are the aisle's border on both sides; top and bottom steps are level and flush with the tiers."
+  },
+  {
+   "j": "Steps against the park floor and the cap",
+   "v": "Resolved as designed: gust-hall's floor butts the first riser on its course lines; the top tier meets the cap one riser below the lower floor."
+  },
+  {
+   "j": "Base at the SE and NE corners",
+   "v": "New piece: a corner quoin (2). Without it each face's 0.2 recess ran out through the corner."
+  },
+  {
+   "j": "N base's west end at x 144",
+   "v": "Resolved by the cheek in front and the stone backing behind."
+  },
+  {
+   "j": "Cap, band, lintel, frieze, lip and warm line at the plate's corners",
+   "v": "Resolved as designed: closed Kit.run loops, corners made by Kit.Joint (the house's joints rule)."
+  },
+  {
+   "j": "Frame caps' ends",
+   "v": "Changed: the caps run the mullion's whole height onto the ledge and soffit (main) and the deck top and slab (lower); they stopped in the air at the sill and head."
+  },
+  {
+   "j": "Band and nosing at the corridor's ends",
+   "v": "Resolved as designed: the nosing changes from ledge to paving on the glass lines' end mullions; the deck piece's boards butt the nosing."
+  },
+  {
+   "j": "Deck piece against gust-hall's bridge",
+   "v": "Changed: the piece takes the bridge's exact frame and board sections and width, so frame and boards run through the butt. Was 0.1 wider with thinner boards."
+  },
+  {
+   "j": "Balustrade against the bridge's guards",
+   "v": "Changed: the house balustrade stops on a steel post inside the plate; from the two posts the bridge's own guard section runs out. Was the bronze-shoed balustrade turned out over the deck, with a filler post."
+  },
+  {
+   "j": "Lean rail's cut end",
+   "v": "Resolved: ledge and foot rail end on the west post's face, as they end on the glass lines today."
+  }
+ ],
  "notes": [
   "The openings at the corridor's ends go live only after gust-sky splits or retires the two updraft edges there, or a player stepping onto a bridge would be carried back.",
   "Nothing of the Building becomes open to the sky. Rain indoors (21.5) has its own fix.",
+  "The corridor-end pieces above are drawn for bridges at plate x 187.5 to 199.5. gust-hall is redesigning its balconies and has been asked whether that line stays; if it moves, the opening, the rail cut and the deck pieces move with it.",
   "gust-hall owns the bridges, the balconies, the park lift and the stair. Its question on the balcony cut through GUST's glass is its own.",
   "From inside MOONLIGHT, see-through parts beyond its glass (the bridge's glass guards, GUST's panes) are not drawn by Roblox; their steel rails and frames are.",
   "The ceiling beam that rings the wall 2 studs off it (2,087 to 2,092) stays, and hides the top of the oak band and the warm line from most of the park."
@@ -671,7 +790,7 @@ const $=id=>document.getElementById(id);
    const ac=K.step.wAisles[0];B(ac-3,ac+3,2001,2011,V("--stone"));for(let z=2002;z<=2011;z++)L(s,X(ac-3),zy(z),X(ac+3),zy(z),{stroke:V("--joint")});L(s,X(ac-3),zy(2001),X(ac-3),zy(2011),{stroke:V("--joint")});L(s,X(ac+3),zy(2001),X(ac+3),zy(2011),{stroke:V("--joint")});
    B(0,W,2028,2032,V("--steel"));for(let a=3;a<W;a+=6){B(a-.15,a+.15,2012,2028,V("--steel"));B(a-.15,a+.15,2032,2080,V("--steel"))}
    B(0,W,2080,2082,V("--steel"));B(0,W,2082,2090,V("--oak"));for(let a=3;a<W;a+=6)B(a-.3,a+.3,2082,2090,V("--oak"),{stroke:V("--steel"),"stroke-width":.5});B(0,W,2090,2090.4,V("--steel"));B(0,W,2090.4,2092,V("--glow"));
-   T(s,X(ac-2.6),zy(2012.6),"aisle",{class:"m"});}
+   T(s,X(ac-2.6),zy(2012.6),"aisle",{class:"m"});for(let i=0;i<5;i++)B(0,.6,2001+i*2,2003.5+i*2,V("--stone"),{stroke:V("--joint"),"stroke-width":.6});}
  }
  half(40,false);half(480,true);
  [2001,2012,2032,2080,2092].forEach(z=>T(s,418,zy(z)+4,z.toLocaleString(),{class:"m"}));
@@ -732,15 +851,13 @@ const $=id=>document.getElementById(id);
  const iw=22,ix=x=>345+(201-x)*iw,iz=z=>248-(z-2030)*iw,I=(x0,x1,z0,z1,f,o)=>R(s,ix(x1),iz(z1),(x1-x0)*iw,(z1-z0)*iw,f,o);
  R(s,ix(201)-4,iz(2036.5)-16,15*iw+8,6.5*iw+22,V("--card"),{stroke:V("--dim")});T(s,ix(201),iz(2036.5)-4,"the opening's foot, enlarged: gust-room's pieces",{class:"m"});
  I(186,201,2030,2031.8,V("--steel"),{"fill-opacity":.45});                       // the wall's steel band behind
- I(187.4,199.6,2030.8,2031.8,V("--steel"),{stroke:V("--ink"),"stroke-width":.6});  // deck piece: frame
- I(188,199,2031.8,2032,V("--oak"));                                                // deck piece: boards
+ I(187.5,199.5,2030.8,2031.6,V("--steel"),{stroke:V("--ink"),"stroke-width":.6});  // deck piece: frame
+ I(187.5,199.5,2031.6,2032,V("--oak"));                                            // deck piece: boards
  I(199.7,200.3,2031.8,2036.5,V("--bronze"));I(200.3,201,2032,2036.5,V("--glass")); // end mullion, wing glass
- I(199,199.6,2031.8,2032.3,V("--bronze"));I(199.15,199.45,2032.3,2035.5,V("--glass"),{stroke:V("--steel"),"stroke-width":.5}); // east return
- I(199.45,199.6,2032.3,2035.5,V("--bronze"));                                      // gatepost
- I(187.4,188,2031.8,2032.3,V("--bronze"));I(187.55,187.85,2032.3,2035.5,V("--glass"),{stroke:V("--steel"),"stroke-width":.5}); // west return
- I(186,187.4,2031.8,2032.3,V("--bronze"));I(186,187.55,2032.3,2035.5,V("--glass"),{"fill-opacity":.6});I(186,187.55,2035.25,2035.5,V("--oak")); // balustrade and lean ledge on the wall line
+ I(199.1,199.7,2032,2035.5,V("--steel"));I(187.4,188,2032,2035.5,V("--steel"));    // the two gate posts
+ I(186,187.4,2031.8,2032.3,V("--bronze"));I(186,187.4,2032.3,2035.5,V("--glass"),{"fill-opacity":.6});I(186,187.4,2035.25,2035.5,V("--oak")); // balustrade and lean ledge stop on the west post
  T(s,ix(194.6),iz(2033.4),"12 clear",{class:"m"});T(s,ix(198.9),iz(2032.5),"oak boards on a steel frame, 2 studs out to the bridge",{class:"m"});
- T(s,ix(198.9),iz(2035.7),"east return, post and end mullion",{class:"m"});T(s,ix(188.3),iz(2034.6),"west return; lean rail ends",{class:"m","text-anchor":"end"});
+ T(s,ix(198.9),iz(2035.7),"east post on the end frame",{class:"m"});T(s,ix(188.3),iz(2034.6),"west post; balustrade and lean rail stop on it",{class:"m","text-anchor":"end"});
  [2001,2012,2032,2080,2092].forEach(z=>T(s,8,zy(z)+4,z.toLocaleString(),{class:"m"}));
 })();
 
@@ -749,13 +866,14 @@ const sg=n=>(n>0?"+":"")+n.toLocaleString(),TT=DATA.totals;
 $("dec").innerHTML=DATA.decisions.map(d=>`<li><b>${d.t}.</b> ${d.q?`The user: "${d.q}". `:""}${d.b}</li>`).join("");
 $("fin").innerHTML="<tr><th>Part</th><th>Today</th><th>Becomes</th></tr>"+DATA.finishes.map(f=>`<tr><td>${f.part}</td><td>${f.now}</td><td><span class="sw" style="background:var(${f.c})"></span>${f.to}</td></tr>`).join("");
 const groups={};DATA.elements.forEach(e=>{const k=e.key.split(".").slice(0,2).join(".");groups[k]=(groups[k]||0)+e.n});
-const gname={"room.base":"Stone base on the south, east and north-east (kerb, panels, joints)","room.cap":"Stone cap round the wall","room.band":"Steel band at the main floor","room.caps":"Steel caps on the window frames","room.upper":"Upper band (lintel, oak boards and battens, lip, warm line)","room.steps":"Sitting steps (tiers, aisle steps, joints, 192 seat pads)","portal.end":"Corridor ends (balustrade turns, posts, deck pieces; 4 parts stand there today)"};
+const gname={"room.base":"Stone base on the south, east and north-east (kerb, panels, joints, corner quoins)","room.cap":"Stone cap round the wall","room.band":"Steel band at the main floor","room.caps":"Steel caps on the window frames","room.upper":"Upper band (lintel, oak boards and battens, lip, warm line)","room.steps":"Sitting steps (tiers, corner pieces, cheeks, backing, aisle steps, joints, 192 seat pads)","portal.end":"Corridor ends (balustrade, gate posts, guards, deck pieces; 4 parts stand there today)"};
 $("cnt").innerHTML="<tr><th>Piece</th><th>Parts</th></tr>"+DATA.removed.map(r=>`<tr><td>${r.what}</td><td>${sg(r.n)}</td></tr>`).join("")+Object.keys(groups).map(k=>`<tr><td>${gname[k]||k}</td><td>${sg(groups[k]-(k=="portal.end"?4:0))}</td></tr>`).join("")+`<tr><th>Net change</th><th>${sg(TT.net)}</th></tr>`;
 $("cntcap").textContent=`${TT.added.toLocaleString()} parts added and ${(-TT.removed).toLocaleString()} removed. The Building goes from ${TT.building.toLocaleString()} to ${(TT.building+TT.net).toLocaleString()} parts; the place stands near 400,000 of its 750,000 cap. The rows of the Building's snapshot that change:`;
 $("rows").innerHTML="<tr><th>Snapshot row</th><th>Today</th><th>After</th><th>Why</th></tr>"+DATA.rows.map(r=>`<tr><td>${r.row}</td><td>${r.now}</td><td>${r.then}</td><td>${r.why}</td></tr>`).join("");
 $("checks").innerHTML=DATA.checks.map(n=>`<li>${n}</li>`).join("");
 $("qs").innerHTML=DATA.questions.map(q=>`<li><b>${q.t}</b> ${q.b} <span class="rec">Recommended: ${q.r}.</span></li>`).join("");
 $("notes").innerHTML=DATA.notes.map(n=>`<li>${n}</li>`).join("");
+$("joins").innerHTML="<tr><th>Join</th><th>Verdict</th></tr>"+DATA.joins.map(j=>`<tr><td>${j.j}</td><td>${j.v}</td></tr>`).join("");
 $("chg").innerHTML="<tr><th>Piece</th><th>Built by</th><th>What changes</th></tr>"+DATA.changed.map(c=>`<tr><td>${c.what}</td><td>${c.ctor}</td><td>${c.how}</td></tr>`).join("");
 $("els").innerHTML="<tr><th>Class</th><th>Element</th><th>Built by</th><th>Finish</th><th>Shape</th><th>Place and size</th><th>Count</th><th>Layer</th><th>Declared contacts</th><th>Shadow</th></tr>"+DATA.elements.map(e=>`<tr><td>${e.cls}</td><td>${e.key}</td><td>${e.ctor}</td><td>${e.finish}</td><td>${e.shape}</td><td>${e.place}</td><td>${e.n}</td><td>${e.layer}</td><td>${e.contact}</td><td>${e.shadow}</td></tr>`).join("");
 </script>
