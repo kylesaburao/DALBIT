@@ -13,11 +13,13 @@
 -- marker facing its way (a fitting built on the wrong wall or facing into it); the Cab on 151's cab floor; a call at
 -- each stop locked to the car and answered there, its Cab on that stop's cab floor (a stop the car cannot reach, or a
 -- ride that misses the fixed cab); and a rider in the park's cab pressing 151 (the HUD's request) carried with the car
--- to 151's cab (a ride that leaves the rider behind). Prints one line per check and errors on the first failure. The
--- values (the cab floor, the leaves, the markers) are the tests' own, laid out as
--- docs/detail-notes/66/hall-park-lift.md's geometry.
+-- to 151's cab (a ride that leaves the rider behind); then the read alone, silent with no park part in the place and
+-- warned with one part missing among the rest or one found twice (the bank's warnings before the hall build lands, or a
+-- part it left out or doubled). Prints one line per check and errors on the first failure. The values (the cab floor,
+-- the leaves, the markers) are the tests' own, laid out as docs/detail-notes/66/hall-park-lift.md's geometry. It runs
+-- as the second case of towerrun.py's suite, through runtime.py's driver.
 -- Run from the repo root:
---     python3 studio/lifts/tests/parkrun.py
+--     python3 studio/lifts/tests/towerrun.py
 local ctx, SRC = ...
 local env, methods, requireModule, kit, root = ctx.env, ctx.methods, ctx.requireModule, ctx.kit, ctx.root
 local srcs = assert(loadstring(SRC))()
@@ -494,4 +496,27 @@ check(
 check(close(cab.Position, cab0), "its Cab is back on 151's cab floor")
 check(close(riderRoot.Position, from + DROP), "the rider rode with it, from the park's cab to 151's")
 check(attrs[L.PlayerAttribute] == P.CarName, "the rider is still aboard at 151")
+-- the read alone, after the run: silent with no park part in the place (before the hall build lands); warned with
+-- one missing among the rest, or one name found twice (a part the hall build left out or doubled)
+local ParkLift = req({ __module = "ParkLift" })
+local function parkWarnings()
+	local n = 0
+	for _, w in warned do
+		if string.find(w, "ParkLift", 1, true) ~= nil then
+			n += 1
+		end
+	end
+	return n
+end
+hall.Parent = nil
+local before = parkWarnings()
+check(ParkLift.read() == nil and parkWarnings() == before, "no park part in the place: off, with no warning")
+hall.Parent = workspace
+panelMarker.Parent = nil
+check(ParkLift.read() == nil and parkWarnings() == before + 1, "the panel's marker missing among the rest: off, warned")
+panelMarker.Parent = hall
+local twin = marker(hall, P.Names.Panel, 179.9, 255.6, MAIN_Z + 4, -1, 0)
+check(ParkLift.read() == nil and parkWarnings() == before + 2, "the panel's marker found twice: off, warned")
+twin.Parent = nil
+check(ParkLift.read() ~= nil and parkWarnings() == before + 2, "the whole lift again: read, with no warning")
 print("parkrun: every check passed")
