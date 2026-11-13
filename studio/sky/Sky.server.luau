@@ -7,10 +7,11 @@
 --
 -- Published: SkySync carries Kit.Atmosphere.Client as attributes (same names and values), and Keys, Segments and
 -- Sun as child Configurations of the same names: a nested table is a nested Configuration (a list's entries named
--- by their index) and each value an attribute of its own name. It also carries the floor heights from Plan in world
--- space, LowerTop (Plan.Z_LOWER_CEIL) and MainEye (Plan.Z_MAIN + Plan.AVATAR_H, a standing avatar's top, as Plan
--- has no eye height), between which SkyCycle blends the lower floor's exposure into the main floor's. Every value is
--- set before SkySync is parented, and every key is checked to carry Golden's groups and properties.
+-- by their index) and each value an attribute of its own name. It also carries the floor heights from Plan as world
+-- heights on the building frame (Kit.Building), LowerTop (Plan.Z_LOWER_CEIL) and MainEye (Plan.Z_MAIN +
+-- Plan.AVATAR_H, a standing avatar's top, as Plan has no eye height), between which SkyCycle blends the lower floor's
+-- exposure into the main floor's. Every value is set before SkySync is parented, and every key is checked to carry
+-- Golden's groups and properties.
 -- Moonrise (Kit.Atmosphere.Moonrise) and Moonset (its mirror about noon, by Sun) are child Configurations of early,
 -- late and fade, all ClockTimes: the server turns fadeS into ClockTime at the pace of the segment each bracket falls
 -- in. Cues (Kit.Atmosphere.Cues) and Panel
@@ -276,9 +277,9 @@ local function put(name: string, value: any)
 	)
 	config:SetAttribute(name, value)
 end
--- world heights: only the plan z matters, so the plan x and y are the origin's
-put(ATTR.LowerTop, Kit.world(0, 0, Plan.Z_LOWER_CEIL).Y)
-put(ATTR.MainEye, Kit.world(0, 0, Plan.Z_MAIN + Plan.AVATAR_H).Y)
+-- world heights on the Building: a plan z on the building frame (Kit.Building) stands at its y0 plus z
+put(ATTR.LowerTop, Kit.Building.y0 + Plan.Z_LOWER_CEIL)
+put(ATTR.MainEye, Kit.Building.y0 + (Plan.Z_MAIN + Plan.AVATAR_H))
 
 -- ---------------------------------------------------------------- the clock and the cues
 local seed = workspace:GetServerTimeNow() -- fixed: the shower and storm plans' seed, the first CycleStart
