@@ -29,7 +29,7 @@ export type Thunder = {
 	late: number, -- seconds past its time a thunder may still start (a late join or a hitch plays none)
 	reach: { [string]: Reach }, -- by WeatherSoundNames.Reach
 	places: { [string]: string }, -- each area's reach
-	roofed: string, -- the reach under the stadium's roof, whatever the area (WeatherPlace.roofedAt)
+	roofed: string, -- the loudest reach under cover, whatever the area (WeatherPlace.roofedAt)
 	outside: string, -- the reach outside every area
 }
 
@@ -51,8 +51,8 @@ export type Wet = {
 	speed: number, -- and of its speed
 	places: { [string]: boolean }, -- the areas whose floors are outdoor
 	outside: boolean, -- whether a floor outside every area is outdoor
-	roof: number, -- studs a ray reaches up from a character's root for a roof over it (a roofed floor stays dry; the
-	-- stadium's roof stands far above this, so it is the rain's dry zone instead: WeatherPlace.roofedAt)
+	roof: number, -- studs a ray reaches up from a character's root for a roof over it (a roofed floor stays dry; a roof
+	-- far above it, as the stadium's, is the sky mask's instead: WeatherPlace.roofedAt)
 	roofEvery: number, -- seconds between one character's roof checks
 	layer: { asset: number, volume: number, roll: Roll }, -- the splash bed that plays under a wet step
 	reach: number, -- studs from the listener within which a character's splash bed plays at all
@@ -74,8 +74,8 @@ local Config: Config = {
 	PublishWait = 10,
 
 	-- Thunder (b5 note item 9, "Club stays sealed"): after each flash, full in the main floor's open areas (the wind
-	-- portal, the terrace), the Sky Garden, the street and the stadium's open air; muffled inside the main floor and under the stadium's roof;
-	-- faint on the lower floor; not heard in the club
+	-- portal, the terrace), the Sky Garden, the street and the stadium's open air; muffled inside the main floor and
+	-- anywhere else under cover (the stadium's roof, an awning); faint on the lower floor; not heard in the club
 	Thunder = {
 		near = 72113341430811, -- WX_Thunder_Rolling_01: a long close roll
 		far = 138412364654043, -- WX_Thunder_Muffled_02: thunder through walls, for a far or muffled roll

@@ -1,11 +1,18 @@
 --!strict
--- The weather's particle carriers (phase 5d; brief 34), shared by the cloud deck and the rain (Weather) and the rain
--- at the street (StreetRain): client-made parts that nothing replicates.
+-- The weather's particle carriers (phase 5d; brief 34), shared by the cloud deck (Weather) and the rain (StreetRain):
+-- client-made parts that nothing replicates, and the rain's three looks on their emitters.
 --   RainParts.carrier(folder, c, name)  -- an invisible, anchored, non-colliding part at c.CFrame of c.Size under
 --                                       -- `folder`, with a Box ParticleEmitter filling it that flies its particles
 --                                       -- along the part's look vector (EmissionDirection Front) and emits nothing yet
 --   RainParts.streaks(e, streak)        -- a rain streak's look on emitter e (Kit.Atmosphere.Rain.Streak's texture,
 --                                       -- size, squash, transparency, light and colour), stretched along its fall
+--   RainParts.splashes(e, splash, streak)
+--                                       -- a splash's look: small drops (splash.Texture, Rain.Drop's) rising
+--                                       -- splash.speed and growing from splash.size.min to .max as they fade out from
+--                                       -- the streak's transparency, in the streak's light and colour
+--   RainParts.drops(e, drop)            -- a drop on glass (Kit.Atmosphere.Rain.Drop): it lands and sits (Speed 0),
+--                                       -- then slides down the glass under drop.fall (world up is +Y, Kit.world),
+--                                       -- slowed by drop.Drag, stretched by drop.squash over its life of drop.life
 --   RainParts.range(r)                  -- a { min, max } as a NumberRange
 --   RainParts.spread(r)                 -- a { min, max } as a size that varies between them per particle
 -- ModuleScript at ReplicatedStorage.DalbitSky.RainParts. Mirror of studio/sky/client/RainParts.luau in the project
@@ -17,6 +24,18 @@ export type Frame = { CFrame: CFrame, Size: Vector3 }
 export type Streak = {
 	Texture: string,
 	size: Range,
+	squash: number,
+	Transparency: number,
+	LightInfluence: number,
+	Color: Color3,
+}
+export type Splash = { Texture: string, speed: number, size: Range }
+export type Drop = {
+	Texture: string,
+	size: Range,
+	life: Range,
+	fall: number,
+	Drag: number,
 	squash: number,
 	Transparency: number,
 	LightInfluence: number,
@@ -60,6 +79,32 @@ function RainParts.streaks(e: ParticleEmitter, streak: Streak)
 	e.Transparency = NumberSequence.new(streak.Transparency)
 	e.LightInfluence = streak.LightInfluence
 	e.Color = ColorSequence.new(streak.Color)
+	e.Orientation = Enum.ParticleOrientation.VelocityParallel
+end
+
+function RainParts.splashes(e: ParticleEmitter, splash: Splash, streak: Streak)
+	e.Texture = splash.Texture
+	e.Speed = NumberRange.new(splash.speed)
+	e.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, splash.size.min),
+		NumberSequenceKeypoint.new(1, splash.size.max),
+	})
+	e.Transparency = NumberSequence.new(streak.Transparency, 1)
+	e.LightInfluence = streak.LightInfluence
+	e.Color = ColorSequence.new(streak.Color)
+end
+
+function RainParts.drops(e: ParticleEmitter, drop: Drop)
+	e.Texture = drop.Texture
+	e.Size = RainParts.spread(drop.size)
+	e.Lifetime = RainParts.range(drop.life)
+	e.Speed = NumberRange.new(0) -- a drop lands and sits; only the fall moves it
+	e.Acceleration = Vector3.new(0, -drop.fall, 0) -- down the glass: world up is +Y (Kit.world)
+	e.Drag = drop.Drag
+	e.Squash = NumberSequence.new(0, drop.squash) -- round when it lands, stretched as it slides
+	e.Transparency = NumberSequence.new(drop.Transparency)
+	e.LightInfluence = drop.LightInfluence
+	e.Color = ColorSequence.new(drop.Color)
 	e.Orientation = Enum.ParticleOrientation.VelocityParallel
 end
 

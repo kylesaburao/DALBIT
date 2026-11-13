@@ -1518,9 +1518,9 @@ Rain              Occasional showers at night (DECISIONS 5d-15, 5d-18;
                   fading in and out with the rain; the lower floor and
                   the club are untouched. Below the cloud deck the
                   street's sky greys and dims with it (Outdoors, by the
-                  camera's height; WeatherConfig.Street). The drops and
-                  streaks are in section 13, the rain's sounds in
-                  section 14.
+                  camera's height; WeatherConfig.Street). Where the rain
+                  falls (the sky mask), its streaks, splashes and drops
+                  are in section 13, the rain's sounds in section 14.
 Storm             (brief 34; ReplicatedStorage.DalbitSky.WeatherConfig and
                   StormPlan, pure; ServerScriptService.DalbitSky.SkyStorm.)
                   A share of the automatic showers are thunderstorms
@@ -1529,8 +1529,8 @@ Storm             (brief 34; ReplicatedStorage.DalbitSky.WeatherConfig and
                   gets the same storm; staff call one with the STORM rain
                   cue (section 15). SkySync's Storm is true once a storm
                   shower has started and stays while it fades out: the
-                  rain carriers emit Storm.rainScale times their rate and
-                  the overcast thickens (Storm.cover). The server plans
+                  rain's carriers emit Storm.rainScale times their rate
+                  and the overcast thickens (Storm.cover). The server plans
                   the flashes from the same clock a few seconds ahead and,
                   at each, writes FlashStrength (the plan's strength times
                   the rain's level) and then FlashAt in one frame; none
@@ -1672,8 +1672,9 @@ the lower floor fans turn, potted trees sway, the fire flickers and stone
 pots steam, and on the main floor and portal the water ripples, grills smoke,
 fires flicker, plants sway and fans turn (below). Through the evening the
 city's lights wake floor by floor and warm at night, a deck of cloud drifts
-below the junction, and in a shower rain runs down the glass and blows into
-the portal (phase 5d, below), all on each client.
+below the junction, and in a shower rain falls wherever the sky is open and
+drops run down the glass that faces it (phase 5d and brief 66, below), all on
+each client.
 Air taxis         8 craft on 3 fixed closed routes (ContextPlan.ROUTES:
                   north 3 craft, east 3, south 2 below the datum), each a
                   Catmull-Rom loop through its route's waypoints at the
@@ -2186,27 +2187,35 @@ Cloud deck        Weather (ReplicatedStorage.DalbitSky, RunContext Client;
                   they drift on Kit.Atmosphere.Wind (toward bearing 100,
                   Seoul's westerlies) and take the hour's colour. Each
                   bank is filled at join.
-Rain              Weather, while it rains (section 9), on each client:
-(phase 5d)        drops on the outside of the facade glass (the main
-                  floor's, and UMBRA's and ECLIPSE's tinted runs), only
-                  within Range of the camera, that sit, then slide and
-                  stretch down the glass into streaks; streaks falling
-                  past the facade from strips round the plate's edge at
-                  the deck top, 10 degrees off the vertical with the
-                  wind and never over the plate; and rain blowing into
-                  the portal's open ends, about 12 degrees off the
-                  vertical, landing about 6-10 studs in, the middle
-                  under the soffit dry. Every rain particle is
-                  VelocityParallel with a negative Squash, which
-                  stretches it along its fall (a positive one stretches
-                  it across). Values in Kit.Atmosphere.Rain (Drop,
-                  Streak, Portal; DECISIONS 5d-30).
-Sky carriers      The deck's banks and the rain's emitters are made on
-                  each client from frames the server derives from Plan
-                  and publishes on SkySync, so the Building's and the
-                  context's snapshots never change. RainParts
-                  (ReplicatedStorage.DalbitSky) makes the carriers for the
-                  deck, the facade rain and the street rain alike.
+Rain              One rain everywhere, StreetRain's (Street rain below),
+(phase 5d;        while it rains (section 9): streaks falling Rain.Streak's
+brief 66)         lean (10 degrees off the vertical) with the wind,
+                  splashes where they land, and drops on the outside of
+                  every glass pane whose outside faces open sky, only
+                  near the camera, that sit, then slide and stretch down
+                  the glass. Every rain particle is VelocityParallel with
+                  a negative Squash, which stretches it along its fall (a
+                  positive one stretches it across). Values in
+                  Kit.Atmosphere.Rain (Drop, Streak; DECISIONS 5d-30) and
+                  WeatherConfig.Street.
+Sky mask          ReplicatedStorage.DalbitSkyMask, made at Edit time by the
+(brief 66)        skymask build (ServerStorage.DalbitContext.SkyMask): the
+                  height of the highest solid surface over every 2-stud
+                  cell (SkyMaskGrid, pure; test
+                  studio/sky/tests/skymaskgrid.luau) and the glass faces
+                  whose outside has open sky (WetGlass, pure; test
+                  studio/sky/tests/wetglass.luau). Each client reads it
+                  once (SkyMaskLive): a point is covered when something
+                  solid stands over it. The rain falls only where the mask
+                  is open and the rain sounds read the same cover, so
+                  sound and rain agree; no mask in the place means no
+                  rain, warned once.
+Sky carriers      The deck's banks are made on each client from frames the
+                  server derives from Plan and publishes on SkySync, so the
+                  Building's and the context's snapshots never change.
+                  RainParts (ReplicatedStorage.DalbitSky) makes the
+                  carriers for the deck and the rain alike, and the rain's
+                  three looks.
 Lightning         Lightning (ReplicatedStorage.DalbitSky, RunContext Client;
 (brief 34)        WeatherConfig.Storm.Bolt): at each change of SkySync's
                   FlashAt (section 9) the flash's bolt (StormPlan.bolt from
@@ -2216,20 +2225,24 @@ Lightning         Lightning (ReplicatedStorage.DalbitSky, RunContext Client;
                   with a dark flicker between; with the player's REDUCE
                   MOTION on it holds lit without the flicker.
 Street rain       StreetRain (ReplicatedStorage.DalbitSky, RunContext
-(brief 34)        Client; WeatherConfig.Street): while it rains (RainLevel)
-                  and the camera is below the cloud deck (Outdoors.street
-                  on SkySync's WeatherWorld StreetTop), streaks fall round
-                  the camera to the ground and small splashes rise from it,
-                  two carriers under the camera, their rates scaled by the
-                  level, the street's share and, in a storm,
-                  Storm.rainScale. Under the Seoul stadium roof's dry zone
-                  (SeoulShowPlan's Roof DryZone, read by DryZone, pure;
-                  test studio/sky/tests/dryzone.luau) no rain falls; it
-                  fades back in over Street.dryFade studs past the roof's
-                  mouths. DryZone reads the plan's polygons as generated:
-                  a rounding dent up to DryZone.DentTolerance still reads
-                  as convex, and a point's test is a ray crossing. With no
-                  dry zone in the plan it rains everywhere.
+(brief 34;        Client; WeatherConfig.Street), the one rain: while it
+brief 66)         rains (RainLevel) and the sky mask is read, each time the
+                  camera has moved Street.replan studs it plans the rain
+                  round it (RainPlan, pure; test
+                  studio/sky/tests/rainplan.luau): a dense near ring of
+                  streaks with splashes where they land and a sparse far
+                  ring, so rain shows past a hall's glass, each streak
+                  box only where every leaning path from its top to its
+                  landing stays above the mask. It adds a drop carrier
+                  on each wet glass face within Rain.range (at most
+                  Street.glassCap) and puts them all on a pool of
+                  carriers it reuses (RainPool, pure; test
+                  studio/sky/tests/rainpool.luau): about 30 near and 20
+                  far streaks and 30 splashes over open ground. Their
+                  rates are scaled by the level and, in a storm,
+                  Storm.rainScale. Under the Seoul stadium's roof, inside
+                  the Building and every other roofed place no rain falls,
+                  because the mask covers them.
                   The walkers' umbrellas are section 23.
 Drones            ReplicatedStorage.DalbitSky's DroneConfig, DroneShow and
 (brief 34)        DroneFlight (pure), Drones (RunContext Client) and
@@ -2498,16 +2511,16 @@ WeatherSound wires four parts, all under AMBIENCE. ThunderSound plays thunder on
 SkySync FlashAt and FlashStrength, its reach by place: full in the portal, the
 SkyGarden area (still floor 181's box from SkyGardenPlan until brief 67's next
 turn moves it to SKY GATE's park), the street, the stadium's open air and the open air; muffled on
-the main floor and under the stadium's roof; faint on the lower floor and in
-UMBRA; none in ECLIPSE. Under the roof is the rain's own rule: the sky's
-DryZoneLive over SeoulShowPlan.Roof.DryZone (WeatherPlace.roofedAt), so sound
-and rain agree. DroneHum hums at the portal's
+the main floor and anywhere else under cover, no louder than muffled; faint on
+the lower floor and in UMBRA; none in ECLIPSE. Cover is the rain's own rule:
+the sky mask (SkyMaskLive.covered, WeatherPlace.roofedAt), so sound and rain
+agree. DroneHum hums at the portal's
 two open ends and on SkyGardenPlan's guard lines at floor 181 (they move to the
 park with the area) from DronesStart to DronesEnd.
 BuskerSound plays the guitar on parts tagged DalbitBusker while their Playing
 attribute is true. WetSteps (the Footsteps script's) gives steps on outdoor
-floors with no roof overhead, and not under the stadium's roof, the wet group
-while it rains.
+floors with no roof overhead, and not under the sky mask's cover, the wet
+group while it rains.
 Runtime scripts, not building geometry (Rojo maps them from studio/sound/):
   ServerScriptService.DalbitSound  Playlists (ModuleScript: the shuffle;
         skip, pick, pause, resume and setList for the staff and a phase 6
@@ -8704,10 +8717,12 @@ Arrival        Brief 59 item 4 (the user): the arrival mouth (GUST to SKY
                strip between the
                return and SKY GATE is open sky; the wall's forks land on the
                mouths only.
-Rain           studio/sky's DryZone reads SeoulShowPlan.Roof.DryZone and
-               StreetRain scales its rate to zero under it (b1-dryroof), through
-               DryZoneLive, which the weather sounds read too: muffled thunder
-               and dry steps under the roof.
+Rain           The sky mask covers the roof as built, so no rain falls under
+               it and the weather sounds give muffled thunder and dry steps
+               there (section 13, Sky mask). studio/sky's BowlRoof reads
+               SeoulShowPlan.Roof.DryZone for the bowl's interior zone
+               (BowlZone, through DryZoneLive) and DryZone is BowlRoof under
+               the name the club's beam limit reads.
 
 34. THE STORE (brief 61)
 ------------------------
