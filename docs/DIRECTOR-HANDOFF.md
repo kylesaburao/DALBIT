@@ -2,11 +2,10 @@
 
 ## Live state (2026-11-13, turn 3 live)
 
-**Session dir1 shut down (2026-11-13, the user: "Shutdown").** Nothing in flight; every builder idle with its area file
-current. The builder agent ids below are historical: a new director starts fresh builders from `docs/builders/<name>.md`.
-The user saved MOONLIGHT after turn 3. On the user's word ("shutdown yours and have it start") dir1 stopped every serve
-and the auto-pull with `places.sh stop`; the new director starts them: `tools/director/places.sh serve 34872 34873 34874 34875`,
-then asks the user to reconnect each place. Checkouts: TestPlace2 3b1cf3d08, TestPlace 437c09ff6, TestPlace3 cdfaaee59.
+**Director handed over (2026-11-13):** dir1 shut down (the user: "Shutdown"); the new director restarted every serve and the
+auto-pull (`places.sh serve 34872 34873 34874 34875`) and the user connected all four places. Nothing in flight; no builders
+running (the ids below are historical: start fresh builders from `docs/builders/<name>.md`). Checkouts: TestPlace2
+3b1cf3d08, TestPlace 437c09ff6, TestPlace3 cdfaaee59. The post-move list waits for the user's word.
 
 **DO NOT DISCONNECT ROJO** (the user, 2026-11-12): no `places.sh stop`, no serve restart, no checkout move that needs
 one, no landing where a folder vanishes (folder check from the merge base prints nothing); nothing asks for a reconnect.
