@@ -282,21 +282,23 @@ one line:
    in one folder. Send that line to the director;
    a docs-only range (every file a `docs/` .md, .svg or .png) then skips step 3 and goes
    straight to the push;
-3. runs the gate, then the suites: `tools/rs/bin/which_suites`'s list for the
-   range and the hold's verdict first, then the machine's landing queue (one
-   landing past its plan at a time; a waiting one prints its position), then
-   the code-quality gate once (a gate
-   failure stops it before minutes of suites), then the listed suites (the full
-   suite when `which_suites` says so) through `run_suites` and its machine
-   lock, and `tools/rs/check.sh` when the range touches `tools/rs/`;
-4. pushes `<branch>:main`, a fast-forward or nothing, never forced; if main
-   moved meanwhile it rebases and retries (rerunning the suites when main's new
-   commits hold code), and stops for a rerun only when main changed one of the
-   branch's files;
+3. runs the checks outside the landing lock, on the rebased tip:
+   `tools/rs/bin/which_suites`'s list for the range and the hold's verdict
+   first, then the code-quality gate once (a gate failure stops it before
+   minutes of suites), then the listed suites (the full suite when
+   `which_suites` says so) through `run_suites` and its machine lock, and
+   `tools/rs/check.sh` when the range touches `tools/rs/`;
+4. takes the machine's landing queue (one landing past its checks at a time; a
+   waiting one prints its position; none for a docs-only range), then fetches
+   and pushes `<branch>:main`, a fast-forward or nothing, never forced. If main
+   moved since the checks it rebases first and reruns only what main's new
+   commits touch: nothing for docs, the suites for other code, the gate and the
+   baseline commit again when main changed the baseline; it stops for a rerun
+   when main changed another of the branch's files;
 5. prints five lines: what happened, the suites, the gate, main's sha and
    what the director must do.
 
-`--dry-run` stops before the push; its gate step still commits a changed baseline on the branch ("Heavy runs" item 2).
+`--dry-run` stops before step 4, so it takes no lock; its gate step still commits a changed baseline on the branch ("Heavy runs" item 2).
 
 ## Open when needed
 
