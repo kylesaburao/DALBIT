@@ -223,9 +223,17 @@ local function extent(out: { Instance }): (SkyMaskPlan.Box, number)
 		end
 	end
 	assert(box ~= nil, `{WHO}: none of the roots is in the Workspace`)
+	-- the Workspace's children one by one (the Workspace is itself a Model, whose box would take in everything)
 	local terrain: Instance = workspace.Terrain
-	local world = boxOf(workspace, skipper(table.move(out, 1, #out, 2, { terrain }), nil, {}))
-	return box, if world ~= nil then world.maxY else box.maxY
+	local skip = skipper(table.move(out, 1, #out, 2, { terrain }), nil, {})
+	local top = box.maxY
+	for _, child in workspace:GetChildren() do
+		local b = boxOf(child, skip)
+		if b ~= nil then
+			top = math.max(top, b.maxY)
+		end
+	end
+	return box, top
 end
 
 function SkyMask.fingerprint(): string

@@ -52,9 +52,9 @@ local WHO = N.Module.WetGlass
 -- the user's rule as briefed (answer 21.15): a pane counts as vertical while its thinnest axis is within this many
 -- degrees of horizontal
 local MAX_TILT = 45
--- studs out from a face where its sky is read: past the glass and its frame, inside the next 2-stud mask cell
+-- studs out from a face where its sky is read: past the glass and its frame, into the mask's next cell
 local OUTSIDE = 1
-local POS_STEP = 1 / 64 -- studs per step of a centre's X and Z within its tile: a 128-stud tile spans 8192 steps
+local POS_STEP = 1 / 64 -- studs per step of a centre's X and Z within its tile (Cell * Tile studs; encode raises past the u16)
 local Y_STEP = 1 / 8 -- studs per step of a centre's height above Base: the u16 reaches 8192 studs
 local SIZE_STEP = 1 / 16 -- studs per step of a width or height: the u16 reaches 4096 studs
 local HEADING_STEPS = 65536 -- a heading's steps in one turn, the u16's whole range
