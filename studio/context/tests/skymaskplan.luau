@@ -445,22 +445,20 @@ test("slicer: no slice passes the budget plus one step, and maxSlice says so", f
 	check(math.abs(stats.waited - stats.yields / 60) < 1e-6, "the waits summed")
 end)
 
--- catches: a throttled Studio (slow yields) left at the small budget, so the waits multiply, a budget raised past
--- BudgetMax, or one that never comes back down
-test("slicer: slow yields raise the budget up to BudgetMax; fast ones bring it back", function()
+-- catches: a budget raised past BudgetMax by slow yields, or one that never comes back down (Budget is BudgetMax, so a
+-- slow Studio has no rise left)
+test("slicer: slow yields never raise the budget past BudgetMax; fast ones leave it at Budget", function()
 	local stepMax = 0.001
 	local slow, slowStats = run(20000, stepMax, function(): number
 		return 0.2
 	end, never)
 	eq((slowStats :: SkyMaskPlan.SliceStats).peakBudget, SkyMaskPlan.BudgetMax, "the peak budget reported")
 	check(longest(slow) <= SkyMaskPlan.BudgetMax + stepMax, `the longest throttled slice {longest(slow)} s`)
-	check(longest(slow) > SkyMaskPlan.Budget * 2, "the budget rose")
 	-- slow for the first 10 yields, then fast: every slice after the first fast yield is back within Budget
 	local mixed = run(20000, stepMax, function(k: number): number
 		return if k <= 10 then 0.2 else 1 / 60
 	end, never)
 	check(#mixed.slices > 30, "it ran on after the slow stretch")
-	check(longest(mixed, 1) > SkyMaskPlan.Budget * 2, "raised while slow")
 	check(longest(mixed, 12) <= SkyMaskPlan.Budget + stepMax, "back to Budget once fast")
 end)
 

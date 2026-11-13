@@ -149,8 +149,8 @@ buffer cell write with its compare 0.05 to 0.1 µs, a ray 1.5 to 5.5 µs (measur
 - Encoding 1,365 tiles (runs and base64 over 5.47 M codes; uniform tiles are 3 bytes): 0.5 to 1 s.
 - Glass faces (section 8): 0.1 to 0.3 s.
 
-Sum: **2.9 to 8.2 s of work.** With the slices of section 6 the wall time is about 1.7 times that at 60 Hz (10 ms
-of work in each 16.7 ms frame): about 5 to 14 s. Rays with only the waiting fixed and the fingerprint walk dropped would be about 13 to 45 s.
+Sum: **2.9 to 8.2 s of work.** With the slices of section 6 the wall time is about 1.7 times that at the 10 ms
+budget round 1 measured (10 ms of work in each 16.7 ms frame): about 5 to 14 s; the budget is now 50 ms (section 6). Rays with only the waiting fixed and the fingerprint walk dropped would be about 13 to 45 s.
 
 ## 3. Coarse to fine
 
@@ -235,9 +235,9 @@ touches the swap code, not sky-rain's files):
 **One rule: the clock decides.** A single helper (`slice()`) is called at every natural step. It reads `os.clock()`;
 when the time since the slice began passes the budget, it writes progress, checks for cancel and calls `task.wait()`.
 
-- **Budget: 10 ms** (one named value). At 60 Hz Studio keeps drawing every frame and the wall time is about 1.7
-  times the work; a larger budget trades smoothness for time (15 ms: about 1.3 times, a little under 40 frames a
-  second).
+- **Budget: 50 ms** (one named value, `SkyMaskPlan.Budget`; the user, brief 66 21.43). Round 1 measured a 10 ms
+  budget keeping Studio at 60 Hz with a wall time about 1.7 times the work; a larger budget trades smoothness for
+  time (15 ms: about 1.3 times, a little under 40 frames a second).
 - **Where it is called:** after every part in the raster (a part clipped to a tile is at most 4,096 cells, about
   0.4 ms), after every row of a ray-filled footprint, after every 64 instances in the walk (the 64 only spaces the
   clock reads; the clock still decides), after every tile's encode and every module written.
@@ -248,12 +248,13 @@ when the time since the slice began passes the budget, it writes progress, check
 - **Guarantee, and its proof:** the longest slice is the budget plus one atomic step. The build records
   `maxSliceMs` and the yield count in its stats line, and a test fails above twice the budget (section 9).
 - **The measured slice stands** (brief 66 21.31). TestPlace2's round 2 measured a `maxSliceMs` of 25.7 in the walk
-  against the 10 ms budget. The excess is one engine heap event of about 16 ms in a 0.8 to 1.3 GB heap, landing inside
+  against the 10 ms budget then in force. The excess is one engine heap event of about 16 ms in a 0.8 to 1.3 GB heap, landing inside
   a single `GetChildren` or property read. The user, 2026-11-13: "please dont overengineer the slice time, it's
   fine". No further slice work.
 - **A throttled Studio.** When Studio is in the background, a `task.wait()` can take far longer than a frame. The
-  helper measures each wait; when waits run past 50 ms it raises the budget, up to 50 ms, so the count of waits falls
-  (600 waits at 10 Hz would otherwise add a minute). It drops back when frames are fast again.
+  helper measures each wait; when waits run past 50 ms it raises the budget, up to `BudgetMax`, so the count of waits falls
+  (600 waits at 10 Hz would otherwise add a minute). `BudgetMax` equals the budget (50 ms), so there is no rise
+  left. It drops back when frames are fast again.
 - **Each MCP call returns fast.** The existing mechanism is the right one and is kept: `Build5o.spawn(kind, folder)`
   starts the job in `task.spawn` and returns, the job lives in `_G.Build5oJobs`, `Build5o.status(kind)` reports it,
   and the job's progress line lives in its `_G.Build5oJobs` record, never an attribute on the job's folder (that folder
