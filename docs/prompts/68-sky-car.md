@@ -135,6 +135,14 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
 54. **The camera** (sky-car's question): "Full rotation, bank included". The camera rolls and pitches with the car, in
     first and third person.
 
+55. **Thrusters, not fans** (the user: "Perhaps pivot away from fan and more towards thrusters", "that way its more
+    futuristic and lean"): "Vectoring thrusters". Four slim thruster nozzles sit flush in the body's underside at the
+    corners and swivel to lift, turn and brake, with two small rear thrusters for cruise. There are no visible blades.
+    This replaces 26's ducted fans and 52's flush fans.
+56. **Thruster glow:** "Clear blue-white glow because the exhaust is hot". A visible blue-white glow from each nozzle in
+    flight, brighter at take-off and landing. It is the exhaust's heat, not neon trim. This is a palette or light use
+    by the user's word.
+
 ## Next
 
 1. The car prototype: a Fable agent builds it as Roblox primitive parts in an interactive artifact, for the user's
