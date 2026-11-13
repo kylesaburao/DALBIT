@@ -130,6 +130,10 @@ block from the south cross aisle to the north one, in line with the portal's rou
 opening off its east edge. So the spawn has 12-wide routes straight south to the portal, north to the Below walk
 (x -46 to -34, which overlaps it 8) and along the north cross aisle to the stadium door, as gust-sky's seam asks.
 
+The user, 2026-11-12 (brief 66 answers 15 and 16): "Straight walk" (the 12-wide walk from the portal to the core door and on
+to the Below stair) and "Concierge + sign" (the concierge faces the core door, 달빛 MOONLIGHT 20 x 4 on its back wall);
+the ask of 92,400 accepted. The zones' fine design: `design/margin-threshold-axis.md`.
+
 **The block's layout** (my margin round the move's box; keep-outs first, then the pieces). The rects are zones. Seating
 stands 6 clear of the landing walk's edges and of the landing's open sides (the west strip's benches at x -48 or
 less); planters and post lanterns may stand 2 outside the walk's edge, as along every route, and 6 clear of the
