@@ -193,6 +193,17 @@ dir1, which works under the main director dir-1 (the user: "The other director i
   12-wide bridge opening (a frozen-Plan change, on the user's word).
   The director's call: the draft's other recommendations (TowerConcrete stone, the oak upper band, rise 2 / tread 4,
   player-only seat pads, Detailed, MOONLIGHT's glass material unchanged) stand unless the user says otherwise.
+- **gust-hall's hall and park design** (https://claude.ai/artifact/CANDUs7E5Z9PX8DyqSHAxo, `gust-hall-66-design`
+  5b414f6ce): J's whole volume as one hall, a column grid, a paved walk round MOONLIGHT, a park with a wading pond and
+  island, lawns, wooden platforms and planting, two hung bridges to the balconies, the glass lift at the north end with
+  the stair wound round it; about 3,830 parts.
+- 21.20 **Direction**: "Yes, go on with it"; the page's recommended answers stand on the choices not asked.
+- 21.21 **Columns** (asked whether the 48 columns on J's mullion grid may meet the accepted oak): "There are way too many
+  columns. Use fewer thick columns like in MOONLIGHT". The grid is redrawn with fewer, thicker columns sized like
+  MOONLIGHT's own; 21.6's "Grid across the park" and 21.7's "Round, plain" stand. The 8 in front of the tinted glass:
+  "See my column answer" (settled by the redraw).
+- 21.22 **Facade cut**: "Yes, cut the openings": a 14.5 by 12.4 opening per balcony in the accepted J facade (two panes and
+  one sub-mullion), each bridge head widening 4.5 past the corridor's glass line.
 22. **Swap first** (the user, 2026-11-12, later): "Please just focus on the moonlight swap, and make the facade and park
     corrections later". Then, clarifying: "b7 gust facade is accepted. pause the interior hall for now". So turn 3 keeps b7's accepted J
     facade (answers 18 and 20) with gust-sky's building on the move's frame, the G arrival, b6's step 4 and the Sky Garden
