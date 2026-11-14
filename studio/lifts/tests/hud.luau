@@ -11,6 +11,7 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local LiftGui = require("../client/LiftGui")
 local LiftHudLayout = require("../client/LiftHudLayout")
+local HudViewportRules = require("../../player/client/HudViewportRules")
 
 local planSrc, kitSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
@@ -194,6 +195,44 @@ test("1920 x 1080: the spec's panel, Width wide, one column, centred, at the lef
 	near(l.panelW * a.scale, HUD.Width * D.MaxScale, 6, "the panel's width (px)")
 	near(a.left, D.ScreenMargin, 9, "ScreenMargin from the left edge (units)")
 	near(a.top + l.panelH / 2, a.screenH / 2, 9, "centred in the usable height (units)")
+end)
+
+-- The screen override (HudViewport): a window's real screen, the override's screen and the area the HUD lays out in.
+-- LiftHud reads the height and the area through HudViewport, so the panel is placed as at(screen) with the override's
+-- height and its area less the topbar's inset: inside the override's top left corner, as a real phone of that size.
+local REAL_WINDOW = { width = 1920, height = 1080, touch = false }
+local function overridden(width, height)
+	local override = HudViewportRules.override(width, height, 1)
+	local screen = HudViewportRules.screen(REAL_WINDOW, override, true)
+	local areaW, areaH = HudViewportRules.area(REAL_WINDOW.width, REAL_WINDOW.height - TOPBAR, REAL_WINDOW, screen)
+	return LiftHudLayout.place(screen.height, areaH, areaW, FLOORS, LABEL_W, FIGURE_W, SPEC, D), areaW, areaH
+end
+
+test("a screen override: the panel's box lies inside the override's area and is the real phone's layout", function()
+	for _, phone in { PHONE, { width = 667, view = 375 } } do
+		local a, areaW, areaH = overridden(phone.width, phone.view)
+		eq(areaW, phone.width, "the area's width")
+		eq(areaH, phone.view - TOPBAR, "the area's height")
+		local l = a.layout
+		truthy(a.left >= 0 and a.top >= 0, "the panel's top left inside the area")
+		truthy((a.left + l.panelW) * a.scale <= areaW + 1e-9, phone.width .. ": the panel's right edge inside the area")
+		truthy((a.top + l.panelH) * a.scale <= areaH + 1e-9, phone.width .. ": the panel's bottom inside the area")
+		local real = at(phone)
+		eq(a.left, real.left, "the same left as a real screen of that size")
+		eq(a.top, real.top, "the same top")
+		eq(a.scale, real.scale, "the same scale")
+	end
+end)
+
+test("no override: the real screen's layout is unchanged", function()
+	local screen = HudViewportRules.screen(REAL_WINDOW, nil, true)
+	local areaW, areaH = HudViewportRules.area(REAL_WINDOW.width, REAL_WINDOW.height - TOPBAR, REAL_WINDOW, screen)
+	local a = LiftHudLayout.place(screen.height, areaH, areaW, FLOORS, LABEL_W, FIGURE_W, SPEC, D)
+	local real = at(DESKTOP)
+	eq(a.left, real.left, "left")
+	eq(a.top, real.top, "top")
+	eq(a.scale, real.scale, "scale")
+	eq(a.layout.panelH, real.layout.panelH, "panel height")
 end)
 
 test("844 x 390: the 2-column small layout, standing on its bottom reserve or held ScreenMargin under the top", function()
