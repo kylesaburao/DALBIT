@@ -32,9 +32,10 @@
 -- (i) Door1 opens outward by the runtime's maths: the stand-in's Door1.Panel point (the mock's CSG leaves a union at
 --     its first block, the car's centre line), turned by SkyCarRig.turn about the template's RigPoint and RigAxis by
 --     its RigOpenDeg as SkyCarMotion applies it, rises and moves away from the centre line;
--- (l) each union of the collision hull (SkyCarNames.Hull) takes CollisionFidelity PreciseConvexDecomposition and every
---     other union keeps the default (none set); the mock records the property only, so the collision shape itself,
---     and whether it seals an opening, is Play's to see;
+-- (l) each union of the collision hull (SkyCarNames.Hull) is made by a CSG call given CollisionFidelity
+--     PreciseConvexDecomposition, and every other union by one given Default (the argument the call takes, read from
+--     the recorded calls; no union's CollisionFidelity property is written); the mock records the arguments only, so
+--     the collision shape itself, and whether it seals an opening, is Play's to see;
 -- (j) SkyCarBuild.car assembles a car from the template (SkyCarBuild.assemble): only Root anchored; every other part
 --     Part1 of exactly one joint in the car's SkyCarNames.Joint.Folder, its chain reaching Root; each body part on a
 --     Weld from Root; each rig on one Motor6D from Root named SkyCarNames.joint(rig), C0 at its RigPoint unturned (the
@@ -224,17 +225,18 @@ m.JSONDecode = function(_, text)
 	return decode(text)
 end
 
--- each CSG call's result, its kind, its base and its other parts, beside the mock's own
+-- each CSG call's result, its kind, its base and its other parts and the collision fidelity it was made with, beside
+-- the mock's own
 local made = {}
 local subtract = m.SubtractAsync
-m.SubtractAsync = function(o, others)
+m.SubtractAsync = function(o, others, fidelity)
 	local u = subtract(o, others)
-	made[u] = { cut = true, base = o, others = table.clone(others) }
+	made[u] = { cut = true, base = o, others = table.clone(others), fidelity = fidelity }
 	return u
 end
-m.UnionAsync = function(o, others)
+m.UnionAsync = function(o, others, fidelity)
 	local u = subtract(o, others)
-	made[u] = { cut = false, base = o, others = table.clone(others) }
+	made[u] = { cut = false, base = o, others = table.clone(others), fidelity = fidelity }
 	return u
 end
 
@@ -640,12 +642,15 @@ do
 	for _, d in descendants do
 		if d.ClassName == CLASS.Union then
 			unions += 1
-			local fidelity = d.__props.CollisionFidelity
-			local want = if isHull[d.Name] then Enum.CollisionFidelity.PreciseConvexDecomposition else nil
+			local call = made[d]
+			local fidelity = if call ~= nil then call.fidelity else nil
+			local want = if isHull[d.Name]
+				then Enum.CollisionFidelity.PreciseConvexDecomposition
+				else Enum.CollisionFidelity.Default
 			if isHull[d.Name] then
 				hullUnions += 1
 			end
-			if fidelity ~= want then
+			if fidelity ~= want or d.__props.CollisionFidelity ~= nil then
 				table.insert(wrong, d.Name)
 			end
 		end
@@ -653,7 +658,7 @@ do
 	check(
 		#wrong == 0 and hullUnions > 0,
 		string.format(
-			"(l) the %d hull unions of %d are PreciseConvexDecomposition, the rest the default (bad: %s)",
+			"(l) the %d hull unions of %d are made PreciseConvexDecomposition, the rest Default (bad: %s)",
 			hullUnions,
 			unions,
 			table.concat(wrong, ", ")
