@@ -11,7 +11,10 @@ session? That's not how claude works"). Every builder named below is history. A 
 turn64-37_Site) and the sky car (brief 68, turn68_Towers + DalbitSkyCarTemplate). ServerStorage holds DalbitBuild,
 DalbitContext, DalbitAnims, DalbitSkyCarTemplate, DalbitDistrict_Pre5o (the user's optional removal) and
 __Rojo_SessionLock; no backups. Checkouts at the stop: MOONLIGHT main, TestPlace2 bba709526, TestPlace bbc274f05,
-TestPlace3 afa67a72c (its ECLIPSE rig lacks PitSize: RigCache:133 at Play start; rebuild before its next Play).
+TestPlace3 afa67a72c (its ECLIPSE rig lacks PitSize: RigCache:133 at Play start; rebuild before its next Play). TestPlace2 holds an
+unsaved rebuilt DalbitSkyCarTemplate. Leftovers: 33 older worktrees from earlier builders (g2, g4, b5) under dir1's
+session scratchpad (on refs, outside the main checkout; remove next session after a look), and b6's k-bbq-roblox-b6-*
+package worktrees (its record lists the removable ones). sky-car's record: d6b6907ae.
 
 **dir-1's areas (area files hold each pause record and first action):**
 - **MOON and HUD** (`docs/builders/mb2.md`, dc313babb): brief 61 item 197 (six board gaps, accepted for now), then
