@@ -638,11 +638,12 @@ test("flight: other stats and a delta of nothing pay nothing", function()
 	expect(#a == 0 and #b == 0 and next(done) == nil, "nothing")
 end)
 test("flight: decode keeps known done goals only", function()
-	local done = FlightRules.decode({
+	local saved: { [string]: any } = {
 		[GoalsNames.Flight.FirstFlight] = true,
 		junk = true,
 		[GoalsNames.Flight.CarriedFive] = "yes",
-	})
+	}
+	local done = FlightRules.decode(saved)
 	expect(
 		done[GoalsNames.Flight.FirstFlight] == true and done.junk == nil and done[GoalsNames.Flight.CarriedFive] == nil,
 		"kept"
