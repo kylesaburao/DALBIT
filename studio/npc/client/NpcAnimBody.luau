@@ -5,9 +5,10 @@
 -- loop into the base track (NpcAnimBase) and the Path slot into the body's walk (NpcAnimPathRun), and loads every track
 -- once on the body's own Humanoid.Animator (so AnimationPlayed fires there for the scripts that watch it: the bounce, the
 -- thrown stick).
---   NpcAnimBody.new(model, kit, beat, warnOnce) -> Body? -- the body's runner; nil (warned) when the model has no
---                                         -- Humanoid, Animator or root. kit: Kit.Npc (Default, Fade, Drive and the
---                                         -- gait's values); beat: the beat lock (NpcAnimLock) or nil
+--   NpcAnimBody.new(model, env) -> Body?  -- the body's runner; nil (warned) when the model has no Humanoid, Animator
+--                                         -- or root. env: kit (Kit.Npc: Default, Fade, Drive and the gait's values),
+--                                         -- beat (the beat lock, NpcAnimLock, or nil), jump (NpcAnimSlotRun's deps.jump)
+--                                         -- and warnOnce (a ClubWarn)
 --   NpcAnimBody.step(body, now)           -- each frame (Heartbeat): the slots on now (NpcAnimSlotRun.Now: server,
 --                                         -- ListenerClock.now(), and heard, the music of the body's venue as
 --                                         -- VenueHeard reads it; the caller's, reused), then the base track:
@@ -20,7 +21,9 @@
 --   NpcAnimBody.venue(body) -> string?    -- the body's NpcAnimNames.Attr.Venue (whose music its Music records are on)
 --   NpcAnimBody.destroy(body)             -- the body streamed out or the runner stopped: its watches go, its tracks
 --                                         -- stop and are destroyed
--- A malformed record warns once per slot (warnOnce, a ClubWarn) and stops that slot; a track that does not load warns
+-- A malformed record warns once per slot (warnOnce, a ClubWarn) and stops that slot; a Music record on a body with no
+-- venue (it waits for a song it can't hear) and a Path not on the Server clock (left to the server) warn once; a track
+-- that does not load warns
 -- once per id and plays nothing in its place.
 -- ModuleScript at ReplicatedStorage.DalbitNpcs.NpcAnimBody.
 local NpcAnimNames = require("./NpcAnimNames")
@@ -47,6 +50,8 @@ local PLAYED = table.freeze({ SLOT.Act, SLOT.Over, SLOT.Pose, SLOT.Shot })
 local MOVING = table.freeze({ [NpcGait.Track.Walk] = true, [NpcGait.Track.Run] = true })
 
 export type Warn = (reason: string, detail: string?) -> ()
+
+export type Env = { kit: NpcAnimBase.Cfg, beat: NpcAnimLock.Lock?, jump: number, warnOnce: Warn }
 
 export type Body = {
 	model: Model,
@@ -117,6 +122,8 @@ local function recordOf(body: Body, slot: string): NpcAnimRecord.Record?
 	local rec = NpcAnimRecord.decode(text)
 	if rec == nil then
 		body.warnOnce("a malformed record: the slot stops", slot .. ": " .. text)
+	elseif rec.clock == NpcAnimNames.Clock.Music and body.venueName == nil then
+		body.warnOnce("a Music record on a body with no venue waits for a song it can't hear", body.model.Name)
 	end
 	return rec
 end
@@ -129,6 +136,9 @@ local function pathOf(body: Body): NpcAnimRecord.PathRecord?
 	local path = NpcAnimRecord.decodePath(text)
 	if path == nil then
 		body.warnOnce("a malformed path: the body stays where the server put it", text)
+	elseif path.clock ~= NpcAnimNames.Clock.Server then
+		body.warnOnce("a path not on the Server clock: the body stays where the server put it", text)
+		return nil
 	end
 	return path
 end
@@ -146,6 +156,7 @@ end
 -- reads every slot now and again on each change, the watches in the body's scope
 local function watch(body: Body)
 	local model, watches = body.model, body.watches
+	readVenue(body)
 	for _, slot in PLAYED do
 		local run = body.slots[slot]
 		local function read()
@@ -159,7 +170,6 @@ local function watch(body: Body)
 	end
 	readWalk(body)
 	readPath()
-	readVenue(body)
 	table.insert(
 		watches,
 		model:GetAttributeChangedSignal(ATTR[SLOT.Walk]):Connect(function()
@@ -175,15 +185,16 @@ local function watch(body: Body)
 	)
 end
 
-local function slotsOf(load: Load, kit: NpcAnimBase.Cfg, beat: NpcAnimLock.Lock?): { [string]: NpcAnimSlotRun.Run }
+local function slotsOf(load: Load, env: Env): { [string]: NpcAnimSlotRun.Run }
 	local deps: NpcAnimSlotRun.Deps = {
 		startsIn = NpcAnimPlace.startsIn,
 		at = NpcAnimPlace.at,
 		music = NpcAnimNames.Clock.Music,
 		load = load,
 		setup = setup,
-		lock = beat,
-		fade = kit.Fade,
+		lock = env.beat,
+		fade = env.kit.Fade,
+		jump = env.jump,
 	}
 	local slots = {}
 	for _, slot in PLAYED do
@@ -208,7 +219,8 @@ local function baseOf(load: Load, kit: NpcAnimBase.Cfg): NpcAnimBase.Base
 	})
 end
 
-function NpcAnimBody.new(model: Model, kit: NpcAnimBase.Cfg, beat: NpcAnimLock.Lock?, warnOnce: Warn): Body?
+function NpcAnimBody.new(model: Model, env: Env): Body?
+	local kit, warnOnce = env.kit, env.warnOnce
 	local humanoid = model:FindFirstChildOfClass(NAMES.Humanoid) :: Humanoid?
 	local animator = if humanoid ~= nil then humanoid:FindFirstChildOfClass(NAMES.Animator) :: Animator? else nil
 	local root = model:FindFirstChild(NAMES.Root)
@@ -225,7 +237,7 @@ function NpcAnimBody.new(model: Model, kit: NpcAnimBase.Cfg, beat: NpcAnimLock.L
 		animator = animator,
 		tracks = tracks,
 		failed = failed,
-		slots = slotsOf(load, kit, beat),
+		slots = slotsOf(load, env),
 		base = baseOf(load, kit),
 		walkId = nil,
 		path = NpcAnimPathRun.new(NpcAnimPlace.pathAt),
