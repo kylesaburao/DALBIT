@@ -118,6 +118,14 @@ function StreetUmbrellas.sync(self: Umbrellas, now: number)
 	end
 end
 
+-- whether the body's Over slot holds this walk (a house guest handed over may carry a Life overlay there, which is not
+-- the umbrella's to stop)
+local function overIsMine(npc: Npc, d: Dressed): boolean
+	local body = NpcAnimSlots.forModel(npc.model)
+	local rec = if body ~= nil then NpcAnimSlots.record(body, NpcAnimNames.Slot.Over) else nil
+	return rec ~= nil and rec.id == d.id and rec.looped
+end
+
 local function undress(self: Umbrellas, npc: Npc, d: Dressed)
 	local track = d.track
 	if track ~= nil then
@@ -125,7 +133,7 @@ local function undress(self: Umbrellas, npc: Npc, d: Dressed)
 	end
 	if d.slotted then
 		local body = NpcAnimSlots.forModel(npc.model)
-		if body ~= nil then
+		if body ~= nil and overIsMine(npc, d) then
 			NpcAnimSlots.stop(body, NpcAnimNames.Slot.Over, Kit.Npc.Fade)
 		end
 	end
@@ -174,7 +182,8 @@ function StreetUmbrellas.apply(self: Umbrellas, npc: Npc, pick: number, carries:
 	local moving = Vector3.new(v.X, 0, v.Z).Magnitude > Kit.Npc.MovingSpeed
 	if body ~= nil then
 		local over = NpcAnimNames.Slot.Over
-		if moving and not NpcAnimSlots.isPlaying(body, over) then
+		local mine = overIsMine(npc, d)
+		if moving and not mine then
 			NpcAnimSlots.play(body, over, {
 				id = d.id,
 				clock = NpcAnimNames.Clock.Server,
@@ -184,7 +193,7 @@ function StreetUmbrellas.apply(self: Umbrellas, npc: Npc, pick: number, carries:
 				priority = NpcAnimNames.Priority.Action,
 				fade = Kit.Npc.Fade,
 			})
-		elseif not moving and NpcAnimSlots.isPlaying(body, over) then
+		elseif not moving and mine then
 			NpcAnimSlots.stop(body, over, Kit.Npc.Fade)
 		end
 	elseif track ~= nil then
