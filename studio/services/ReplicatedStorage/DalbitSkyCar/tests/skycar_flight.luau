@@ -8,7 +8,8 @@
 -- car that can't push a still car; a hover at the landing line that touches down again and again; an exit allowed
 -- high up or refused low; a bench sign that doesn't flip the forward, the pitch and the roll while keeping the turn's
 -- way; a lean away from the turn; flew and touchdown edges that miss or repeat, a landing that strikes the ground,
--- and a rooftop read from the street; and the cruise and limits derivations. Kit comes in as source text with the
+-- and a rooftop read from the street; the cruise and limits derivations; and the low and stopped classification a
+-- passenger's HUD shares. Kit comes in as source text with the
 -- stubs' host (studio/npc/tests/kitload.luau loads it). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitSkyCar/tests/skycar_flight.luau \
 --       kit studio/npc/tests/kit.luau
@@ -328,6 +329,13 @@ test("cruise is the fleet's mean glide speed; limits widen the city", function()
 	check(lim.minX == -20 - F.EdgeBeyond and lim.maxX == 10 + F.EdgeBeyond, "the X edge")
 	check(lim.minZ == -5 - F.EdgeBeyond and lim.maxZ == 30 + F.EdgeBeyond, "the Z edge")
 	check(SkyCarFlight.limits({}, { 1 }, F) == nil, "limits with no footprint")
+end)
+
+test("classify's low and stopped are the one classification a passenger's HUD shares: ExitDrop and StillSpeed, edges included", function()
+	local lowAt, stoppedAt = SkyCarFlight.classify(F.StillSpeed, F.ExitDrop, false, F)
+	local lowOver, stoppedOver = SkyCarFlight.classify(F.StillSpeed + 0.01, F.ExitDrop + 0.01, false, F)
+	check(lowAt and not lowOver, "low at ExitDrop")
+	check(stoppedAt and not stoppedOver, "stopped at StillSpeed")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

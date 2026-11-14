@@ -11,6 +11,7 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local Kit = require("../../../../player/tests/kit_arg").load(...)
 local SkyCarPilotNames = require("../SkyCarPilotNames")
+local SkyCarPilotRemote = require("../SkyCarPilotRemote")
 local SkyCarPilotRules = require("../SkyCarPilotRules")
 local SkyCarVipFlow = require("../SkyCarVipFlow")
 
@@ -18,13 +19,16 @@ local SCREEN = Kit.SkyCar.Screen
 local W = SCREEN.Words
 local REASON = SkyCarPilotNames.Reason
 local VERB = SkyCarPilotNames.Verb
-local Phase, Press, Look, Kind, Role = SkyCarVipFlow.Phase, SkyCarVipFlow.Press, SkyCarVipFlow.Look, SkyCarVipFlow.Kind, SkyCarVipFlow.Role
+local Phase, Press, Look, Kind, Role =
+	SkyCarVipFlow.Phase, SkyCarVipFlow.Press, SkyCarVipFlow.Look, SkyCarVipFlow.Kind, SkyCarVipFlow.Role
 local HOLD = SCREEN.ResultHold
 local NOW = 1000
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function()
+		fn()
+	end)
 	if ok then
 		passed += 1
 		print("ok    " .. name)
@@ -53,12 +57,13 @@ local function flow(plate: SkyCarPilotRules.Plate?): SkyCarVipFlow.Flow
 	return f
 end
 
-local function section(over: { [string]: any }): SkyCarVipFlow.Flow | any
-	local s = { summon = "Ready", wait = 0, readyAt = 0, getVip = false, sendAway = false, car = nil }
+local function section(over: { [string]: any }): SkyCarPilotRemote.Section
+	local s: { [string]: any } =
+		{ summon = "Ready", wait = 0, readyAt = 0, getVip = false, sendAway = false, car = nil }
 	for k, v in over do
 		s[k] = v
 	end
-	return s
+	return s :: any
 end
 
 test("no car out: SUMMON is the one live primary, slot 2 empty, the plate says VIP or STAFF", function()
@@ -83,18 +88,31 @@ test("SUMMON sends once: pending until the server's Section, no second press", f
 	check(f.phase == Phase.Rest, "still pending after the Section")
 end)
 
-test("car out and between summons: SEND AWAY live, SUMMON Unavailable with the clock counting to the ready time", function()
-	local f = flow("Vip")
-	SkyCarVipFlow.section(f, section({ summon = "Wait", wait = 24, readyAt = NOW + 24, sendAway = true, car = 4 }), NOW)
-	local s = SkyCarVipFlow.show(f, NOW)
-	check(s.first.look == Look.Unavailable and s.first.clock == "0:24", "clock " .. tostring(s.first.clock))
-	check(s.second.text == W.SendAway and s.second.role == Role.Secondary and s.second.look == Look.Rest, "SEND AWAY isn't live")
-	check(SkyCarVipFlow.show(f, NOW + 10).first.clock == "0:14", "the clock doesn't count down")
-	check(SkyCarVipFlow.waiting(f, NOW + 10) and not SkyCarVipFlow.waiting(f, NOW + 24), "waiting doesn't end with the wait")
-	check(SkyCarVipFlow.press(f, Press.Summon, NOW) == nil, "SUMMON pressed in the cooldown")
-	local after = SkyCarVipFlow.show(f, NOW + 24)
-	check(after.first.look == Look.Rest and after.first.clock == nil, "SUMMON stays Unavailable after the wait")
-end)
+test(
+	"car out and between summons: SEND AWAY live, SUMMON Unavailable with the clock counting to the ready time",
+	function()
+		local f = flow("Vip")
+		SkyCarVipFlow.section(
+			f,
+			section({ summon = "Wait", wait = 24, readyAt = NOW + 24, sendAway = true, car = 4 }),
+			NOW
+		)
+		local s = SkyCarVipFlow.show(f, NOW)
+		check(s.first.look == Look.Unavailable and s.first.clock == "0:24", "clock " .. tostring(s.first.clock))
+		check(
+			s.second.text == W.SendAway and s.second.role == Role.Secondary and s.second.look == Look.Rest,
+			"SEND AWAY isn't live"
+		)
+		check(SkyCarVipFlow.show(f, NOW + 10).first.clock == "0:14", "the clock doesn't count down")
+		check(
+			SkyCarVipFlow.waiting(f, NOW + 10) and not SkyCarVipFlow.waiting(f, NOW + 24),
+			"waiting doesn't end with the wait"
+		)
+		check(SkyCarVipFlow.press(f, Press.Summon, NOW) == nil, "SUMMON pressed in the cooldown")
+		local after = SkyCarVipFlow.show(f, NOW + 24)
+		check(after.first.look == Look.Rest and after.first.clock == nil, "SUMMON stays Unavailable after the wait")
+	end
+)
 
 test("SEND AWAY is instant: one press, pending, then CAR SENT AWAY for its hold, then slot 2 is empty", function()
 	local f = flow("Vip")
@@ -104,11 +122,20 @@ test("SEND AWAY is instant: one press, pending, then CAR SENT AWAY for its hold,
 	check(SkyCarVipFlow.press(f, Press.SendAway, NOW) == nil, "a second send")
 	SkyCarVipFlow.section(f, section({}), NOW + 1)
 	local sent = SkyCarVipFlow.show(f, NOW + 1)
-	check(f.phase == Phase.Sent and sent.second.kind == Kind.Notice and sent.second.text == W.CarSentAway and not sent.second.failed, "no notice")
+	check(
+		f.phase == Phase.Sent
+			and sent.second.kind == Kind.Notice
+			and sent.second.text == W.CarSentAway
+			and not sent.second.failed,
+		"no notice"
+	)
 	SkyCarVipFlow.tick(f, NOW + 1 + HOLD - 0.1)
 	check(f.phase == Phase.Sent, "the notice ended early")
 	SkyCarVipFlow.tick(f, NOW + 1 + HOLD)
-	check(f.phase == Phase.Rest and SkyCarVipFlow.show(f, NOW + 1 + HOLD).second.kind == Kind.Empty, "the notice stayed")
+	check(
+		f.phase == Phase.Rest and SkyCarVipFlow.show(f, NOW + 1 + HOLD).second.kind == Kind.Empty,
+		"the notice stayed"
+	)
 end)
 
 test("a refused summon shows its words in slot 1 and SUMMON as slot 2's primary, then returns", function()
@@ -131,19 +158,25 @@ test("a refused send-away ends its pending without a notice", function()
 	check(f.phase == Phase.Rest, "still pending")
 end)
 
-test("not VIP: the plate says VIP ONLY, SUMMON is Unavailable, GET VIP is the Robux button with the pass's price", function()
-	local f = flow(nil)
-	SkyCarVipFlow.section(f, section({ summon = "Locked", getVip = true }), NOW)
-	local s = SkyCarVipFlow.show(f, NOW)
-	check(s.plate == W.VipOnly, "plate " .. s.plate)
-	check(s.first.look == Look.Unavailable and s.first.clock == nil, "SUMMON looks live or counts down")
-	check(s.second.text == W.GetVip and s.second.role == Role.Robux and s.second.price == Kit.Store.Passes.Vip.Robux, "GET VIP")
-	check(SkyCarVipFlow.press(f, Press.Summon, NOW) == nil, "SUMMON pressed without VIP")
-	check(SkyCarVipFlow.press(f, Press.GetVip, NOW) == "GetVip", "GET VIP sends nothing")
-	local vip = flow("Vip")
-	SkyCarVipFlow.section(vip, section({}), NOW)
-	check(SkyCarVipFlow.press(vip, Press.GetVip, NOW) == nil, "GET VIP pressed by a VIP")
-end)
+test(
+	"not VIP: the plate says VIP ONLY, SUMMON is Unavailable, GET VIP is the Robux button with the pass's price",
+	function()
+		local f = flow(nil)
+		SkyCarVipFlow.section(f, section({ summon = "Locked", getVip = true }), NOW)
+		local s = SkyCarVipFlow.show(f, NOW)
+		check(s.plate == W.VipOnly, "plate " .. s.plate)
+		check(s.first.look == Look.Unavailable and s.first.clock == nil, "SUMMON looks live or counts down")
+		check(
+			s.second.text == W.GetVip and s.second.role == Role.Robux and s.second.price == Kit.Store.Passes.Vip.Robux,
+			"GET VIP"
+		)
+		check(SkyCarVipFlow.press(f, Press.Summon, NOW) == nil, "SUMMON pressed without VIP")
+		check(SkyCarVipFlow.press(f, Press.GetVip, NOW) == "GetVip", "GET VIP sends nothing")
+		local vip = flow("Vip")
+		SkyCarVipFlow.section(vip, section({}), NOW)
+		check(SkyCarVipFlow.press(vip, Press.GetVip, NOW) == nil, "GET VIP pressed by a VIP")
+	end
+)
 
 test("a press before the first Section does nothing; a pending press gives up at its limit", function()
 	local f = flow("Vip")

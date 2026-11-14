@@ -32,7 +32,9 @@ local TWENTY = string.rep("W", 20)
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function()
+		fn()
+	end)
 	if ok then
 		passed += 1
 		print("ok    " .. name)
@@ -94,29 +96,41 @@ test("the sheet's height is the boards' anatomy: 188 for the pilot, 148 for a pa
 	eq(PILOT.panelH, PILOT.sheetH + 2 * D.RingWidth, "the edge line outside the sheet")
 end)
 
-test("the width holds every state's words: the title row, a 20-letter name, the facts, each Half's words and cap", function()
-	local b = S.base
-	local frame = 2 * (b.RingWidth + b.PanelPadding)
-	for _, size in { PILOT, PASSENGER } do
-		check(size.panelW >= Kit.Lifts.Hud.Width and size.panelW <= D.PaneWidth, size.mode .. " width " .. size.panelW)
-		eq(size.contentW, size.panelW - frame, size.mode .. " content")
+test(
+	"the width holds every state's words: the title row, a 20-letter name, the facts, each Half's words and cap",
+	function()
+		local b = S.base
+		local frame = 2 * (b.RingWidth + b.PanelPadding)
+		for _, size in { PILOT, PASSENGER } do
+			check(
+				size.panelW >= Kit.Lifts.Hud.Width and size.panelW <= D.PaneWidth,
+				size.mode .. " width " .. size.panelW
+			)
+			eq(size.contentW, size.panelW - frame, size.mode .. " content")
+		end
+		local titleRow = measure(W.Title, PX.title) + b.RowGap
+		for _, w in TEXTS.states do
+			check(titleRow + measure(w, PX.meta) <= PILOT.contentW, "the title row can't hold " .. w)
+		end
+		check(measure(TWENTY, PX.meta) <= PASSENGER.contentW, "the 20-letter name is cut")
+		for _, label in TEXTS.labels do
+			check(
+				measure(label, PX.meta) + b.RowGap + measure(TEXTS.values[2], PX.value) <= PILOT.contentW,
+				"facts row, " .. label
+			)
+		end
+		for _, half in TEXTS.halves do
+			local cap = half.cap :: string
+			local capW = math.max(b.KeyCapSize, math.ceil(measure(cap, PX.meta)) + 2 * S.KeyPaddingX)
+			local need = measure(half.text, PX.action) + b.RowGap + capW + 2 * b.ChipPaddingX
+			check(
+				need <= PILOT.half,
+				half.text .. " with its " .. cap .. " cap needs " .. need .. " in a " .. PILOT.half .. " Half"
+			)
+		end
+		eq(PILOT.panelW, PASSENGER.panelW, "the panel's width differs between a pilot's and a passenger's")
 	end
-	local titleRow = measure(W.Title, PX.title) + b.RowGap
-	for _, w in TEXTS.states do
-		check(titleRow + measure(w, PX.meta) <= PILOT.contentW, "the title row can't hold " .. w)
-	end
-	check(measure(TWENTY, PX.meta) <= PASSENGER.contentW, "the 20-letter name is cut")
-	for _, label in TEXTS.labels do
-		check(measure(label, PX.meta) + b.RowGap + measure(TEXTS.values[2], PX.value) <= PILOT.contentW, "facts row, " .. label)
-	end
-	for _, half in TEXTS.halves do
-		local cap = half.cap :: string
-		local capW = math.max(b.KeyCapSize, math.ceil(measure(cap, PX.meta)) + 2 * S.KeyPaddingX)
-		local need = measure(half.text, PX.action) + b.RowGap + capW + 2 * b.ChipPaddingX
-		check(need <= PILOT.half, half.text .. " with its " .. cap .. " cap needs " .. need .. " in a " .. PILOT.half .. " Half")
-	end
-	eq(PILOT.panelW, PASSENGER.panelW, "the panel's width differs between a pilot's and a passenger's")
-end)
+)
 
 -- each matrix screen's GUI
 type Case = { name: string, screen: SkyCarHudLayout.Screen, m: ScreenMatrix.Screen, safe: ScreenMatrix.Insets }
@@ -144,22 +158,25 @@ for _, m in ScreenMatrix.Screens do
 	end
 end
 
-test("desktop: the lift HUD's slot, ScreenMargin in from the left, inside the GUI, under the chat where there is room", function()
-	for _, c in DESK do
-		for _, size in { PILOT, PASSENGER } do
-			local p = SkyCarPilotHudLayout.place(c.screen, size, S, LiftHudLayout.panelSlot)
-			local k = SkyCarPilotHudLayout.scale(c.screen.viewH, S)
-			local m = D.ScreenMargin * k
-			near(p.x, m, c.name .. ": ScreenMargin in from the left")
-			near(p.w, size.panelW * k, c.name .. " width")
-			check(p.y >= m - 1e-6 and p.y + p.h <= c.screen.guiH - m + 1e-6, c.name .. ": inside the GUI")
-			local chat = c.screen.chatBottom
-			if chat ~= nil and chat + m + p.h <= c.screen.guiH - m then
-				check(p.y >= chat + m - 1e-6, c.name .. ": ScreenMargin under the chat")
+test(
+	"desktop: the lift HUD's slot, ScreenMargin in from the left, inside the GUI, under the chat where there is room",
+	function()
+		for _, c in DESK do
+			for _, size in { PILOT, PASSENGER } do
+				local p = SkyCarPilotHudLayout.place(c.screen, size, S, LiftHudLayout.panelSlot)
+				local k = SkyCarPilotHudLayout.scale(c.screen.viewH, S)
+				local m = D.ScreenMargin * k
+				near(p.x, m, c.name .. ": ScreenMargin in from the left")
+				near(p.w, size.panelW * k, c.name .. " width")
+				check(p.y >= m - 1e-6 and p.y + p.h <= c.screen.guiH - m + 1e-6, c.name .. ": inside the GUI")
+				local chat = c.screen.chatBottom
+				if chat ~= nil and chat + m + p.h <= c.screen.guiH - m then
+					check(p.y >= chat + m - 1e-6, c.name .. ": ScreenMargin under the chat")
+				end
 			end
 		end
 	end
-end)
+)
 
 local function overlaps(a: SkyCarPilotHudLayout.Rect, b: SkyCarPilotHudLayout.Rect): boolean
 	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
@@ -179,82 +196,111 @@ local function placement(c: Case): SkyCarPilotHudLayout.TouchPlacement
 	return SkyCarPilotHudLayout.touch(touch, pillW, toastW, S)
 end
 
-test("touch: every control inside the GUI, none over another or over the thumbstick zone, targets 44 or more", function()
-	for _, c in TOUCH do
-		local t = placement(c)
-		local named: { [string]: SkyCarPilotHudLayout.Rect } =
-			{ pill = t.pill, lock = t.lock, exit = t.exit, up = t.up, down = t.down, boost = t.boost, toast = t.toast }
-		local thumb = SkyCarPilotHudLayout.thumbArea(c.m.w, c.m.h, c.safe, S)
-		local names = {}
-		for name in named do
-			table.insert(names, name)
-		end
-		table.sort(names)
-		for i, a in names do
-			local r = named[a]
-			check(r.x >= -1e-6 and r.y >= -1e-6, c.name .. ": " .. a .. " off the GUI's top left")
-			check(r.x + r.w <= c.screen.guiW + 1e-6 and r.y + r.h <= c.screen.guiH + 1e-6, c.name .. ": " .. a .. " off the GUI")
-			if a ~= "toast" and a ~= "pill" then
-				check(r.h >= D.TargetHeight - 1e-6, c.name .. ": " .. a .. " under the target")
+test(
+	"touch: every control inside the GUI, none over another or over the thumbstick zone, targets 44 or more",
+	function()
+		for _, c in TOUCH do
+			local t = placement(c)
+			local named: { [string]: SkyCarPilotHudLayout.Rect } = {
+				pill = t.pill,
+				lock = t.lock,
+				exit = t.exit,
+				up = t.up,
+				down = t.down,
+				boost = t.boost,
+				toast = t.toast,
+			}
+			local thumb = SkyCarPilotHudLayout.thumbArea(c.m.w, c.m.h, c.safe, S)
+			local names = {}
+			for name in named do
+				table.insert(names, name)
 			end
-			if a ~= "pill" and a ~= "toast" and a ~= "lock" and a ~= "exit" then
-				check(not overlaps(r, thumb), c.name .. ": " .. a .. " over the thumbstick zone")
+			table.sort(names)
+			for i, a in names do
+				local r = named[a]
+				check(r.x >= -1e-6 and r.y >= -1e-6, c.name .. ": " .. a .. " off the GUI's top left")
+				check(
+					r.x + r.w <= c.screen.guiW + 1e-6 and r.y + r.h <= c.screen.guiH + 1e-6,
+					c.name .. ": " .. a .. " off the GUI"
+				)
+				if a ~= "toast" and a ~= "pill" then
+					check(r.h >= D.TargetHeight - 1e-6, c.name .. ": " .. a .. " under the target")
+				end
+				if a ~= "pill" and a ~= "toast" and a ~= "lock" and a ~= "exit" then
+					check(not overlaps(r, thumb), c.name .. ": " .. a .. " over the thumbstick zone")
+				end
+				for j = i + 1, #names do
+					local b = names[j]
+					check(not overlaps(r, named[b]), c.name .. ": " .. a .. " overlaps " .. b)
+				end
 			end
-			for j = i + 1, #names do
-				local b = names[j]
-				check(not overlaps(r, named[b]), c.name .. ": " .. a .. " overlaps " .. b)
+			check(not overlaps(t.toast, thumb), c.name .. ": the toast over the thumbstick zone")
+		end
+	end
+)
+
+test(
+	"touch: BOOST stands on the GUI's bottom, UP and DOWN above it RowGap apart, the column RowGap off the RUN disc",
+	function()
+		for _, c in TOUCH do
+			local t = placement(c)
+			local k = t.scale
+			near(t.boost.y + t.boost.h, c.screen.guiH, c.name .. ": BOOST on the GUI's bottom")
+			near(t.down.y + t.down.h + D.RowGap * k, t.boost.y, c.name .. ": DOWN over BOOST")
+			near(t.up.y + t.up.h + D.RowGap * k, t.down.y, c.name .. ": UP over DOWN")
+			near(t.up.w, Kit.SkyCar.Screen.ColumnWidth * k, c.name .. ": the column's width")
+			local jump = EdgeSlot.jumpRule(c.m.w, c.m.h, Kit.Player)
+			local hud = math.clamp(c.m.h / D.ReferenceHeight, D.MinScale, D.MaxScale)
+			local runLeft = jump.x - c.safe.left - Kit.Player.SprintDiscGap * jump.size - D.ButtonSize * hud
+			near(t.boost.x + t.boost.w + D.RowGap * k, runLeft, c.name .. ": RowGap left of the RUN disc")
+		end
+	end
+)
+
+test(
+	"touch: the pill and the pair stand in the top corners; they join the column only where the pill would crowd them",
+	function()
+		for _, c in TOUCH do
+			local t = placement(c)
+			local k = t.scale
+			near(t.pill.x, D.ScreenMargin * k, c.name .. ": the pill ScreenMargin from the left")
+			near(t.pill.y, D.ScreenMargin * k, c.name .. ": the pill ScreenMargin from the top")
+			near(t.pill.h, D.ButtonHeight * k, c.name .. ": the pill's height")
+			if t.joined then
+				near(t.exit.x, t.up.x, c.name .. ": EXIT joins the column")
+				near(t.exit.y + t.exit.h + D.RowGap * k, t.up.y, c.name .. ": EXIT over UP")
+				near(t.lock.y + t.lock.h + D.RowGap * k, t.exit.y, c.name .. ": LOCK over EXIT")
+			else
+				near(
+					t.exit.x + t.exit.w + D.ScreenMargin * k,
+					c.screen.guiW,
+					c.name .. ": EXIT ScreenMargin from the right"
+				)
+				near(t.lock.y, D.ScreenMargin * k, c.name .. ": LOCK on the top row")
+				check(
+					t.lock.x >= t.pill.x + t.pill.w + D.ButtonHeight * k - 1e-6,
+					c.name .. ": the pair crowds the pill"
+				)
 			end
 		end
-		check(not overlaps(t.toast, thumb), c.name .. ": the toast over the thumbstick zone")
 	end
-end)
+)
 
-test("touch: BOOST stands on the GUI's bottom, UP and DOWN above it RowGap apart, the column RowGap off the RUN disc", function()
-	for _, c in TOUCH do
-		local t = placement(c)
-		local k = t.scale
-		near(t.boost.y + t.boost.h, c.screen.guiH, c.name .. ": BOOST on the GUI's bottom")
-		near(t.down.y + t.down.h + D.RowGap * k, t.boost.y, c.name .. ": DOWN over BOOST")
-		near(t.up.y + t.up.h + D.RowGap * k, t.down.y, c.name .. ": UP over DOWN")
-		near(t.up.w, Kit.SkyCar.Screen.ColumnWidth * k, c.name .. ": the column's width")
-		local jump = EdgeSlot.jumpRule(c.m.w, c.m.h, Kit.Player)
-		local hud = math.clamp(c.m.h / D.ReferenceHeight, D.MinScale, D.MaxScale)
-		local runLeft = jump.x - c.safe.left - Kit.Player.SprintDiscGap * jump.size - D.ButtonSize * hud
-		near(t.boost.x + t.boost.w + D.RowGap * k, runLeft, c.name .. ": RowGap left of the RUN disc")
-	end
-end)
-
-test("touch: the pill and the pair stand in the top corners; they join the column only where the pill would crowd them", function()
-	for _, c in TOUCH do
-		local t = placement(c)
-		local k = t.scale
-		near(t.pill.x, D.ScreenMargin * k, c.name .. ": the pill ScreenMargin from the left")
-		near(t.pill.y, D.ScreenMargin * k, c.name .. ": the pill ScreenMargin from the top")
-		near(t.pill.h, D.ButtonHeight * k, c.name .. ": the pill's height")
-		if t.joined then
-			near(t.exit.x, t.up.x, c.name .. ": EXIT joins the column")
-			near(t.exit.y + t.exit.h + D.RowGap * k, t.up.y, c.name .. ": EXIT over UP")
-			near(t.lock.y + t.lock.h + D.RowGap * k, t.exit.y, c.name .. ": LOCK over EXIT")
-		else
-			near(t.exit.x + t.exit.w + D.ScreenMargin * k, c.screen.guiW, c.name .. ": EXIT ScreenMargin from the right")
-			near(t.lock.y, D.ScreenMargin * k, c.name .. ": LOCK on the top row")
-			check(t.lock.x >= t.pill.x + t.pill.w + D.ButtonHeight * k - 1e-6, c.name .. ": the pair crowds the pill")
+test(
+	"touch: the toast sits RowGap under the pill, centred between the thumbstick zone and the column where it fits",
+	function()
+		for _, c in TOUCH do
+			local t = placement(c)
+			local k = t.scale
+			near(t.toast.y, t.pill.y + t.pill.h + D.RowGap * k, c.name .. ": under the pill")
+			local thumb = SkyCarPilotHudLayout.thumbArea(c.m.w, c.m.h, c.safe, S)
+			local mid = (thumb.x + thumb.w + t.up.x) / 2
+			if t.toast.x > D.ScreenMargin * k + 1e-6 then
+				near(t.toast.x + t.toast.w / 2, mid, c.name .. ": the toast's centre")
+			end
 		end
 	end
-end)
-
-test("touch: the toast sits RowGap under the pill, centred between the thumbstick zone and the column where it fits", function()
-	for _, c in TOUCH do
-		local t = placement(c)
-		local k = t.scale
-		near(t.toast.y, t.pill.y + t.pill.h + D.RowGap * k, c.name .. ": under the pill")
-		local thumb = SkyCarPilotHudLayout.thumbArea(c.m.w, c.m.h, c.safe, S)
-		local mid = (thumb.x + thumb.w + t.up.x) / 2
-		if t.toast.x > D.ScreenMargin * k + 1e-6 then
-			near(t.toast.x + t.toast.w / 2, mid, c.name .. ": the toast's centre")
-		end
-	end
-end)
+)
 
 -- the boards' phones: 844 x 390 and 667 x 375 with the notch phone's safe insets (47 each side, 21 below, the topbar 44)
 local function boardPhone(w: number, h: number): Case
@@ -270,19 +316,22 @@ local function boardPhone(w: number, h: number): Case
 	return { name = m.name, screen = screen, m = m, safe = safe }
 end
 
-test("the boards' 844 x 390 phone: the pill and the pair on the top row, the column's rows where the board draws them", function()
-	local c = boardPhone(844, 390)
-	local t = placement(c)
-	check(not t.joined, "the pair joined the column")
-	-- the board's screen px less the insets (47 across, 44 down): pill (63, 60), pair 597, UP 221, DOWN 273, BOOST 325
-	near(t.pill.x, 63 - c.safe.left, "pill x")
-	near(t.pill.y, 60 - c.safe.top, "pill y")
-	near(t.lock.x, 597 - c.safe.left - (597 - c.safe.left - t.lock.x), "lock x")
-	near(t.boost.y, 325 - c.safe.top, "BOOST y")
-	near(t.down.y, 273 - c.safe.top, "DOWN y")
-	near(t.up.y, 221 - c.safe.top, "UP y")
-	near(t.exit.x + t.exit.w, 781 - c.safe.left, "EXIT's right edge: ScreenMargin in from the safe area's right")
-end)
+test(
+	"the boards' 844 x 390 phone: the pill and the pair on the top row, the column's rows where the board draws them",
+	function()
+		local c = boardPhone(844, 390)
+		local t = placement(c)
+		check(not t.joined, "the pair joined the column")
+		-- the board's screen px less the insets (47 across, 44 down): pill (63, 60), pair 597, UP 221, DOWN 273, BOOST 325
+		near(t.pill.x, 63 - c.safe.left, "pill x")
+		near(t.pill.y, 60 - c.safe.top, "pill y")
+		near(t.lock.x, 597 - c.safe.left - (597 - c.safe.left - t.lock.x), "lock x")
+		near(t.boost.y, 325 - c.safe.top, "BOOST y")
+		near(t.down.y, 273 - c.safe.top, "DOWN y")
+		near(t.up.y, 221 - c.safe.top, "UP y")
+		near(t.exit.x + t.exit.w, 781 - c.safe.left, "EXIT's right edge: ScreenMargin in from the safe area's right")
+	end
+)
 
 test("the boards' 667 x 375 phone joins LOCK and EXIT to the column", function()
 	local t = placement(boardPhone(667, 375))

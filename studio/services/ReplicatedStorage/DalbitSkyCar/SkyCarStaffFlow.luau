@@ -27,7 +27,15 @@ local SkyCarPilotRemote = require("./SkyCarPilotRemote")
 export type Phase = "Rest" | "Confirm" | "Sending" | "Sent"
 export type Press = "Send" | "No" | "Yes"
 export type Cfg = {
-	words: { OutFormat: string, SendAwayAsk: string, SendAway: string, No: string, Yes: string, Sent: string, RidersFormat: string },
+	words: {
+		OutFormat: string,
+		SendAwayAsk: string,
+		SendAway: string,
+		No: string,
+		Yes: string,
+		Sent: string,
+		RidersFormat: string,
+	},
 	seats: number,
 	hold: number,
 	pending: number,

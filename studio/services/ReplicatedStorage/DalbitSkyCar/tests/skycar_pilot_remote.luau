@@ -13,7 +13,9 @@ local VERB, REPLY = SkyCarPilotNames.Verb, SkyCarPilotNames.Reply
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function()
+		fn()
+	end)
 	if ok then
 		passed += 1
 		print("ok    " .. name)
@@ -64,7 +66,8 @@ test("each client call fires its verb, SEND AWAY with the car only when staff se
 	client.exit()
 	client.askSection()
 	client.askRows()
-	local want = { VERB.Summon, VERB.SendAway, VERB.SendAway, VERB.Lock, VERB.Unlock, VERB.Exit, VERB.Section, VERB.Rows }
+	local want =
+		{ VERB.Summon, VERB.SendAway, VERB.SendAway, VERB.Lock, VERB.Unlock, VERB.Exit, VERB.Section, VERB.Rows }
 	check(#sent == #want, "sent " .. #sent)
 	for i, verb in want do
 		check(sent[i].verb == verb, "call " .. i .. " sent " .. sent[i].verb)
@@ -81,23 +84,26 @@ test("a Section reply reaches its listener typed, and a car of nil is allowed", 
 	end)
 	reply(REPLY.Section, { summon = "Wait", wait = 24, readyAt = 100.5, getVip = false, sendAway = true }, nil)
 	local s = got
-	check(s ~= nil and s.summon == "Wait" and s.wait == 24 and s.readyAt == 100.5 and s.sendAway and s.car == nil, "section lost")
+	check(
+		s ~= nil and s.summon == "Wait" and s.wait == 24 and s.readyAt == 100.5 and s.sendAway and s.car == nil,
+		"section lost"
+	)
 end)
 
 test("Rows and Failed replies reach their listeners", function()
 	local w, _, reply = wire()
 	local client = SkyCarPilotRemote.link(w)
 	local rows: { SkyCarPilotRemote.Row }? = nil
-	local failed: SkyCarPilotRemote.Failed? = nil
+	local refusal: SkyCarPilotRemote.Failed? = nil
 	client.onRows(function(r)
 		rows = r
 	end)
 	client.onFailed(function(f)
-		failed = f
+		refusal = f
 	end)
 	reply(REPLY.Rows, { { car = 3, plate = "VIP", pilot = "Sora", riders = 2 } }, nil)
 	reply(REPLY.Failed, VERB.Summon, SkyCarPilotNames.Reason.NoSpot)
-	local r, f = rows, failed
+	local r, f = rows, refusal
 	check(r ~= nil and #r == 1 and r[1].car == 3 and r[1].pilot == "Sora" and r[1].riders == 2, "rows lost")
 	check(f ~= nil and f.what == VERB.Summon and f.reason == SkyCarPilotNames.Reason.NoSpot, "failed lost")
 end)
