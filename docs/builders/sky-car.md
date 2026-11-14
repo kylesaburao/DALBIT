@@ -10,10 +10,11 @@ was lent for the car's playtest; it is dir-1's to move.
 - Transient changes left in the place: none from sky-car (the TestPlace2 stand-in pads and probes were removed).
 - Done this phase: items 82-84 (the HUD's fade, the resting panel, BOARDING); the stage-4 key cap fix; the bays package
   (items 77-80, 87, 88) with `BAYS` on; the landing and the turn.
-- Half done: none.
+- Half done: `sky-car-68-prompts` (items 64 and 66) is built and OK'd but not landed; it needs its touch captures
+  (Branches below).
 - Waiting on: nothing.
 - Resume: (1) the next-session Play below on MOONLIGHT, one `playtest` subagent; (2) the follow-ups in brief 68
-  "Follow-ups"; (3) remove `sky-car-68-final`'s worktree once the turn is confirmed live.
+  "Follow-ups"; (3) land `sky-car-68-prompts` with its touch captures.
 
 ## Area
 
@@ -48,8 +49,12 @@ Sky Garden bay on SKY GATE's park:
 
 ## Branches
 
-Every sky car branch is in the landed squash. `sky-car-68-final` (worktree `scratchpad/sky-car/turn`) stays until the
-turn is live; the other `sky-car-68-*` worktrees and branches are removed after it.
+- Every sky car branch but one is in the landed squash. Their worktrees are removed, and the branches stay as refs.
+- Not landed: `sky-car-68-prompts` (dee0b478b, worktree `scratchpad/sky-car/p-prompts`), items 64 and 66. It gives
+  house prompts a 44 px tap target and 12 px text on every touch device. g2 OK'd it. It lands on its own, with three
+  touch captures (a seat prompt, a lift call panel, the POUR hold) in a Play slot.
+- `sky-car-68-final` (worktree `scratchpad/sky-car/turn`) and `p-bays` (it holds `expected-Towers.json` for the
+  writer) stay until the turn is live.
 
 ## Next session
 
