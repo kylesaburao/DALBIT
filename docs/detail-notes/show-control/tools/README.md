@@ -28,21 +28,28 @@ After regenerating, check the fixtures from the repo root:
     stylua --check studio/club/tests/show/fixtures
     luau-lsp analyze --formatter=plain --defs=tools/luau/globalTypes.None.d.luau studio/club/tests/show/fixtures/<name>.luau
 
-## track_analysis.py
+## track_analysis.py (the Rust trackanalysis)
+
+The analysis is the Rust crate `tools/rs/trackanalysis` (its crate docs are its contract), a whole port of
+`track_analysis.py` with byte-identical outputs and report at each output's hop. Run it from the repo root:
+
+    cargo run -q --release --manifest-path tools/rs/Cargo.toml -p trackanalysis -- docs/detail-notes/eclipse-cues/bands docs/detail-notes/eclipse-cues/hall-bands
+
+The second folder, the hall's band logs, adds `studio/club/client/HallTrackData.luau`. `--check` writes nothing and
+prints `PASS` or `FAIL` per output against the committed file (exit 1 on a FAIL); `--gaps` adds each track's gap-bin
+counts. Each output's hop and gap-fill span are its entry in `tools/rs/trackanalysis/src/config.rs`. The Python script
+stays until its deletion is scheduled, since `register_songs.py` still runs it.
 
 Derives each listed track's analysis (brief 41 item 9: beats, downbeats, 32-beat phrases, sections, band energy and
 confidence) from its band log and writes `studio/club/client/Show/TrackData.luau`, decoded by
 `studio/club/client/Show/TrackCodec.luau`, with an analysis for every listed key that has a log. The listed keys are
 every show venue's lists (Kit.ShowVenues[*].Lists, ordered by `studio/club/client/VenueLists.luau`: the default venue
 first, then the others by id). It reads the keys by evaluating Kit through `studio/club/tests/show/venuekeys.luau`
-(luau_bundle), because some lists (Playlists.Hanmadang) are built in code. TrackData is generated, never hand-edited.
+(run by `luau` as luau_bundle runs a test), because some lists (Playlists.Hanmadang) are built in code. TrackData is generated, never hand-edited.
 The input is a folder of band logs, one `<key>.csv` per track
 (`docs/detail-notes/eclipse-cues/tools/recv.py`'s output from the band logger).
 The committed TrackData comes from the committed logs in `docs/detail-notes/eclipse-cues/bands`, and its header
-records the folder and command of the run that wrote it. Run from the repo root in Python's isolated mode (standard
-library only):
-
-    python3 -I docs/detail-notes/show-control/tools/track_analysis.py docs/detail-notes/eclipse-cues/bands
+records the folder and command of the run that wrote it. Run as above.
 
 It prints, per track, its rows and skipped lines, then the comparison report: the derived BPM against
 `Kit.ClubLife.Tempo` (where the track has one) with the fold (half, same or double), the band lag, bar phase, phrase

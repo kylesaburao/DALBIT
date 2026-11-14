@@ -43,7 +43,10 @@ a `Kit.Sound.Playlists` key; `Hard`, a `Kit.Sound.Party` key), ECLIPSE's first a
 
 The path: the asset in `Kit.Sound.Assets` and its key on its list (section 2), then one command on this machine and
 the band logger in TestPlace2. The tools are `docs/detail-notes/show-control/tools/register_songs.py` (the command),
-`track_analysis.py` beside it, and `docs/detail-notes/eclipse-cues/tools/` (`recv.py`, `log_relay.server.luau`,
+`track_analysis.py` beside it (which the command runs; to regenerate by hand, run its Rust port from the repo root:
+`cargo run -q --release --manifest-path tools/rs/Cargo.toml -p trackanalysis -- docs/detail-notes/eclipse-cues/bands
+docs/detail-notes/eclipse-cues/hall-bands`, whose outputs are the same byte for byte; the tools' README,
+"track_analysis.py"), and `docs/detail-notes/eclipse-cues/tools/` (`recv.py`, `log_relay.server.luau`,
 `log_tracks.client.luau`), each with a header on how it runs.
 
 1. **Check what will be logged**, from the repo root:
@@ -113,7 +116,8 @@ has its audition row and the user's yes.
 The reverse: its key from the playlist or party list (if it is the playlist's first key, the next one becomes the built player: a rebuild),
 its `Kit.Sound.Assets` entry unless another zone uses it (search Kit for the key), and its audition row. For ECLIPSE
 also its `Kit.ClubLife.Cues` and `Kit.ClubLife.Tempo` entries if it has them and its cues.md section; then rerun
-`track_analysis.py` (its README, `docs/detail-notes/show-control/tools/`) so TrackData drops it. Its band log may
+the analysis (`cargo run -q --release --manifest-path tools/rs/Cargo.toml -p trackanalysis -- <the bands folders>`,
+section 3; its README, `docs/detail-notes/show-control/tools/`) so TrackData drops it. Its band log may
 stay: the analysis reads only listed keys. Kit asserts at load that every cue map and tempo is on the playlist or
 party list, so a map left behind stops every script that requires Kit; the gate catches it offline. Then the tests
 and the merge as above.

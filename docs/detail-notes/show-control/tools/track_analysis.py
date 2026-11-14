@@ -7,6 +7,10 @@ from the committed logs in docs/detail-notes/eclipse-cues/bands, by exactly this
 
     python3 -I docs/detail-notes/show-control/tools/track_analysis.py docs/detail-notes/eclipse-cues/bands
 
+Its Rust port, tools/rs/trackanalysis, writes the same files and report byte for byte and is the one to run by hand:
+
+    cargo run -q --release --manifest-path tools/rs/Cargo.toml -p trackanalysis -- docs/detail-notes/eclipse-cues/bands
+
 The hall's logs are kept outside the repo (about 7 MB): they are re-logged by the band logger with its KEYS set to
 the hall's Dj keys (hallkeys.luau lists them), received by recv.py into a folder of <key>.csv files, and this runs as
 
