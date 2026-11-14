@@ -1831,3 +1831,5 @@
 {"id":"run_suites:8274","writer":"run_suites","seq":8274,"t":"2026-11-14T07:25:34.516Z","task":"suites:24369-1794641122","kind":"step","stage":"suites, last gates/tests/joints_mock_test.py 10.4s, slot wait 0.0s","n":118,"total":121}
 {"id":"run_suites:8275","writer":"run_suites","seq":8275,"t":"2026-11-14T07:25:34.693Z","task":"suites:24369-1794641122","kind":"step","stage":"suites, last build/tests/on_frame.luau 11.1s, slot wait 0.0s","n":119,"total":121}
 {"id":"run_suites:8276","writer":"run_suites","seq":8276,"t":"2026-11-14T07:25:35.075Z","task":"suites:24369-1794641122","kind":"step","stage":"suites, last gates/tests/build_mock_test.py 11.4s, slot wait 0.0s","n":120,"total":121}
+{"id":"run_suites:8277","writer":"run_suites","seq":8277,"t":"2026-11-14T07:26:01.046Z","task":"suites:24369-1794641122","kind":"step","stage":"suites, last club/tests/show/flash_cap.luau 37.5s, slot wait 0.0s","n":121,"total":121}
+{"id":"run_suites:8278","writer":"run_suites","seq":8278,"t":"2026-11-14T07:26:01.053Z","task":"suites:24369-1794641122","kind":"done","result":"pass","sha":"8474ff2e411d34b54cf3c49b1660d4077d2ac69e"}
