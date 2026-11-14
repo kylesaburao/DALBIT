@@ -1458,9 +1458,11 @@ waveforms with a phase meter)".
      the strip's bar pool.
      *Choices taken as the recommended option under the session b9 rule (b6, 2026-11-14):* the generated headers keep
      the Python's text as constants beside the per-output hop config, and mb2's regeneration commit flips the hop, the
-     fill span and the header text together. The frozen `track_analysis.py` gets no docstring edit. When the Python is
-     deleted after the regeneration, its caller `register_songs.py` changes in the same commit to call the
-     `trackanalysis` crate, as a one-line call swap with no new Python logic.
+     fill span and the header text together. The frozen `track_analysis.py` gets no docstring edit. `track_analysis.py` stays
+     on main, because `register_songs.py` imports its `read`, `OUT_PATH` and `kit_values` (b6). Both are deleted
+     together when `register_songs.py` gets its own Rust port (ROADMAP, next session). In mb2's regeneration commit,
+     `register_songs.py`'s analysis run swaps to the `trackanalysis` crate, as a one-line call swap with no new Python
+     logic, so registering a song can't rewrite TrackData at the old hop.
 236. **The hall band-log run** (the permission system refused the playtest that turns HttpEnabled on): "Yes, run it"
      (the user, 2026-11-14). One TestPlace2 Play records the six hall tracks with the band logger as item 235 says:
      the receiver on 127.0.0.1:8791, the relay script added before Play and deleted after, HttpEnabled on for this run
