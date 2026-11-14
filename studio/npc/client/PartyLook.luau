@@ -2,7 +2,7 @@
 -- The party marker's own drawing (PartyHud): the two pieces the shared HUD components (docs/detail-notes/36/
 -- hud-components.md) have no counterpart for. The chips, icons and rule the party HUD and the DESK panel show are
 -- HudChips', HudIcons' and HudLines'.
---   PartyLook.brassLabel(parent, words, icon, height) -> Label   (root, edge and its words' text) the in-world label (design-system 5.17): glass at
+--   PartyLook.brassLabel(parent, words, icon?, height) -> Label   (root, edge and its words' text) the in-world label (design-system 5.17): glass at
 --       LabelGlassTransparency in a Hairline brass frame (LabelFrame; label.edge, its UIStroke), CornerRadius, the
 --       HudIcons glyph `icon` at IconSize.S then the words in the world face (HudText.Face.World), centred; height
 --       design px tall, as wide as its parent
@@ -92,7 +92,7 @@ function PartyLook.weigh(label: Label, chevron: Chevron, scale: number)
 	end
 end
 
-function PartyLook.brassLabel(parent: Instance, words: string, icon: string, height: number): Label
+function PartyLook.brassLabel(parent: Instance, words: string, icon: string?, height: number): Label
 	local box = clear(parent, INST.Canvas, UDim2.new(1, 0, 0, height))
 	local edge = HudText.plate(box, HudText.PlateRole.Panel)
 	box.BackgroundTransparency = D.LabelGlassTransparency
@@ -108,7 +108,9 @@ function PartyLook.brassLabel(parent: Instance, words: string, icon: string, hei
 	row.SortOrder = Enum.SortOrder.LayoutOrder
 	row.Padding = UDim.new(0, D.RowGap)
 	row.Parent = box
-	HudIcons.new(box, icon, { size = HudNames.IconSize.S, role = HudText.Role.Primary }).LayoutOrder = 1
+	if icon ~= nil then
+		HudIcons.new(box, icon, { size = HudNames.IconSize.S, role = HudText.Role.Primary }).LayoutOrder = 1
+	end
 	local face: HudText.Face = HudText.Face.World
 	local text: TextLabel = HudText.new("TextLabel", box, { text = words, size = HudText.Size.Chip, face = face })
 	text.LayoutOrder = 2

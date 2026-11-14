@@ -30,6 +30,7 @@ local HudActionStack = require("../DalbitPlayer/HudActionStack")
 local HudChips = require("../DalbitPlayer/HudChips")
 local HudNames = require("../DalbitPlayer/HudNames")
 local HudProps = require("../DalbitPlayer/HudProps")
+local HudText = require("../DalbitPlayer/HudText")
 local HudType = require("../DalbitPlayer/HudType")
 local HudTypes = require("../DalbitPlayer/HudTypes")
 local Kit = require("../DalbitShared/Kit")
@@ -117,7 +118,7 @@ function SkyCarVipTab.new(deps: Deps): Tab
 	local flow = deps.flow
 	local slots = 2
 	local stackH = slots * D.ButtonHeight + (slots - 1) * D.RowGap
-	local height = D.ListLineHeight + D.SectionGap + stackH
+	local height = D.ListLineHeight + D.RowGap + stackH
 	local rows: Fusion.Value<{ HudTypes.StackRow }>? = nil
 	local shown: Draw? = nil
 	local drawnPlate = ""
@@ -184,7 +185,12 @@ function SkyCarVipTab.new(deps: Deps): Tab
 			Size = UDim2.new(1, 0, 0, D.ListLineHeight),
 			[Children] = headerParts,
 		}) :: Frame
-		local tag = HudChips.tag(header, show.plate)
+		-- a held plate (VIP, STAFF) in full Led with its ring; VIP ONLY at the rest strength with no ring (Menu 1 to 9)
+		local tag = HudChips.tag(
+			header,
+			show.plate,
+			if show.held then { role = HudText.Role.Primary } else { ring = false }
+		)
 		tag.root.Name = NAME.Tag
 		tag.root.AnchorPoint = Vector2.new(1, 0.5)
 		tag.root.Position = UDim2.fromScale(1, 0.5)
@@ -194,7 +200,7 @@ function SkyCarVipTab.new(deps: Deps): Tab
 			scope:New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Vertical,
 				SortOrder = Enum.SortOrder.LayoutOrder,
-				Padding = UDim.new(0, D.SectionGap),
+				Padding = UDim.new(0, D.RowGap),
 			}),
 			header,
 			stack,

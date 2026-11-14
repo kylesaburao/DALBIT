@@ -5,13 +5,14 @@
 -- Staff send another player's car away, so it is asked first (item 47). Each row has a phase:
 --   Rest      SEND AWAY
 --   Confirm   NO and YES (focus on NO); the section's count reads SEND AWAY? while any row asks. One row asks at a time:
---             SEND AWAY on another row moves the question
+--             SEND AWAY on another row moves the question. YES takes no press for `guard` seconds after the pair
+--             appears, so a double press on SEND AWAY never lands on YES (Parts section 6)
 --   Sending   YES pressed: the row's button pending until the car is gone from the server's Rows (or Kit.SkyCar.Hud.PendingMax)
 --   Sent      SENT for ResultHold seconds, then the row leaves the list
 -- Each row keeps the car's plate, the pilot's name and the riders aboard of the car's seats, so it says whose car.
 --   SkyCarStaffFlow.new(cfg) -> Flow
 --       cfg: words (Kit.SkyCar.Screen.Words), seats (Kit.SkyCar.Seats), hold (Kit.SkyCar.Screen.ResultHold), pending
---       (Kit.SkyCar.Hud.PendingMax)
+--       (Kit.SkyCar.Hud.PendingMax), guard (Kit.Display.ConfirmGuard)
 --   SkyCarStaffFlow.rows(flow, rows, now)   the server's Rows reply: new cars join, a car that is gone ends its Sending in
 --                                           Sent and leaves otherwise, a car's riders and name update in place
 --   SkyCarStaffFlow.press(flow, press, car, now) -> Effect?   Send (SEND AWAY), No, Yes on `car`'s row; the Effect is the
@@ -39,8 +40,10 @@ export type Cfg = {
 	seats: number,
 	hold: number,
 	pending: number,
+	guard: number,
 }
-export type Entry = { row: SkyCarPilotRemote.Row, phase: Phase, endsAt: number }
+-- endsAt: when a Sending or Sent phase ends; guardUntil: until when a Confirm pair takes no YES
+export type Entry = { row: SkyCarPilotRemote.Row, phase: Phase, endsAt: number, guardUntil: number }
 export type Flow = { cfg: Cfg, entries: { Entry } }
 -- a row as shown: the pilot's name, the plate, the riders text and its action(s): one SEND AWAY, a NO | YES pair, or the
 -- result word (SENT)
@@ -90,7 +93,7 @@ function SkyCarStaffFlow.rows(flow: Flow, rows: { SkyCarPilotRemote.Row }, now: 
 		if entry ~= nil then
 			entry.row = row
 		else
-			table.insert(flow.entries, { row = row, phase = Phase.Rest, endsAt = 0 })
+			table.insert(flow.entries, { row = row, phase = Phase.Rest, endsAt = 0, guardUntil = 0 })
 		end
 	end
 	local kept: { Entry } = {}
@@ -119,10 +122,10 @@ function SkyCarStaffFlow.press(flow: Flow, press: Press, car: number, now: numbe
 				e.phase = Phase.Rest
 			end
 		end
-		entry.phase = Phase.Confirm
+		entry.phase, entry.guardUntil = Phase.Confirm, now + flow.cfg.guard
 	elseif press == Press.No and entry.phase == Phase.Confirm then
 		entry.phase = Phase.Rest
-	elseif press == Press.Yes and entry.phase == Phase.Confirm then
+	elseif press == Press.Yes and entry.phase == Phase.Confirm and now >= entry.guardUntil then
 		entry.phase, entry.endsAt = Phase.Sending, now + flow.cfg.pending
 		return car
 	end

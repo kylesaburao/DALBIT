@@ -71,6 +71,7 @@ test("no car out: SUMMON is the one live primary, slot 2 empty, the plate says V
 	SkyCarVipFlow.section(f, section({}), NOW)
 	local s = SkyCarVipFlow.show(f, NOW)
 	check(s.plate == Kit.SkyCar.Pilot.Plates.Vip, "plate " .. s.plate)
+	check(s.held, "a VIP plate isn't held: its tag would draw as VIP ONLY, quiet with no ring")
 	check(s.first.text == W.Summon and s.first.role == Role.Primary and s.first.look == Look.Rest, "SUMMON isn't live")
 	check(s.second.kind == Kind.Empty, "slot 2 isn't empty")
 	local staff = flow("Staff")
@@ -165,6 +166,7 @@ test(
 		SkyCarVipFlow.section(f, section({ summon = "Locked", getVip = true }), NOW)
 		local s = SkyCarVipFlow.show(f, NOW)
 		check(s.plate == W.VipOnly, "plate " .. s.plate)
+		check(not s.held, "VIP ONLY is held: its tag would draw as a plate, full Led with a ring")
 		check(s.first.look == Look.Unavailable and s.first.clock == nil, "SUMMON looks live or counts down")
 		check(
 			s.second.text == W.GetVip and s.second.role == Role.Robux and s.second.price == Kit.Store.Passes.Vip.Robux,

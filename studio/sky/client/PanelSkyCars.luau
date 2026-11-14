@@ -16,6 +16,8 @@
 --     (ui.spawn), so the panel never waits on them; its connections and its one-second clock are in ui.scope
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelSkyCars. Mirror of studio/sky/client/PanelSkyCars.luau in the project
 -- folder.
+local GuiService = game:GetService("GuiService")
+
 local N = require("./SkyNames")
 local PanelControls = require("./PanelControls")
 local PanelUi = require("./PanelUi")
@@ -30,6 +32,7 @@ local PendingRules = require("./PendingRules")
 local PanelSkyCars = {}
 
 local SCREEN = Kit.SkyCar.Screen
+local STAFF = SCREEN.Staff
 local WORDS = SCREEN.Words
 local Phase, Press = SkyCarStaffFlow.Phase, SkyCarStaffFlow.Press
 local VERB = SkyCarPilotNames.Verb
@@ -65,16 +68,22 @@ local function placeLabel(
 	return l
 end
 
--- a chip of `kind` (and `role`, if given) in `parent`, filling `box`
+-- a ringed chip (the Secondary look: glass face, the rest ring and words; `role` for another) in `parent`, filling `box`
 local function placeChip(
 	ui: PanelUi.Ui,
 	parent: Frame,
 	text: string,
-	kind: PanelControls.Kind,
 	box: SkyCarRowLayout.Rect,
-	onPress: () -> ()
+	onPress: () -> (),
+	role: string?
 ): PanelUi.Chip
-	local chip = PanelControls.chips(ui, parent, { text }, kind, onPress)[1]
+	local chip = ui.hudChips.chip(parent, {
+		text = text,
+		kind = ui.names.ChipKind.Chip,
+		role = role,
+		maxWidth = box.w,
+		onActivated = onPress,
+	})
 	chip.root.AutomaticSize = Enum.AutomaticSize.None
 	chip.root.Size = UDim2.fromOffset(box.w, box.h)
 	chip.root.Position = UDim2.fromOffset(box.x, box.y)
@@ -94,44 +103,50 @@ local function carRow(
 	local asking = row.phase == Phase.Confirm
 	local box = SkyCarRowLayout.compute(m, asking)
 	local line = frame(ui, holder, UDim2.new(1, 0, 0, box.height))
-	placeLabel(ui, line, row.pilot, box.name, N.Role.Primary, Enum.TextXAlignment.Left, ui.hud.Keep.Typed).TextTruncate =
-		Enum.TextTruncate.AtEnd
+	-- the pilot's name at the Chip size (the boards' 14 px), in its own case
+	local name: TextLabel = ui.hud.new(
+		N.Class.TextLabel,
+		line,
+		{ text = row.pilot, size = N.Size.Chip, role = N.Role.Primary, keep = ui.hud.Keep.Typed }
+	)
+	name.Size = UDim2.fromOffset(box.name.w, box.name.h)
+	name.Position = UDim2.fromOffset(box.name.x, box.name.y)
+	name.TextXAlignment = Enum.TextXAlignment.Left
+	name.TextTruncate = Enum.TextTruncate.AtEnd
 	placeLabel(ui, line, row.riders, box.riders, N.Role.Secondary, Enum.TextXAlignment.Right, nil)
-	local tag = ui.hudChips.tag(line, row.plate)
+	-- the plate in full Led with its ring (VIP, STAFF)
+	local tag = ui.hudChips.tag(line, row.plate, { role = N.Role.Primary })
 	tag.root.AnchorPoint = Vector2.new(1, 0.5)
 	tag.root.Position = UDim2.fromOffset(box.plate.x + box.plate.w, box.plate.y + box.plate.h * HALF)
 	if asking then
-		-- NO | YES: NO is chosen first (the SKIP DJ pattern); YES, the commit, is the danger role's
+		-- NO | YES: NO is the focus (the SKIP DJ pattern, B is NO); YES, the commit, is the danger role's
 		local halves = box.pair :: { SkyCarRowLayout.Rect }
-		local no = placeChip(ui, line, row.no, PanelControls.Kind.Setting, halves[1], function()
+		local no = placeChip(ui, line, row.no, halves[1], function()
 			press(Press.No)
-		end)
-		PanelControls.setting(ui, no, true)
-		local yes = ui.hudChips.chip(line, {
-			text = row.yes,
-			kind = ui.names.ChipKind.Chip,
-			role = ui.names.ButtonRole.Danger,
-			maxWidth = halves[2].w,
-			onActivated = function()
-				press(Press.Yes)
-			end,
-		})
-		yes.root.AutomaticSize = Enum.AutomaticSize.None
-		yes.root.Size = UDim2.fromOffset(halves[2].w, halves[2].h)
-		yes.root.Position = UDim2.fromOffset(halves[2].x, halves[2].y)
+		end, nil)
+		GuiService.SelectedObject = no.root
+		placeChip(ui, line, row.yes, halves[2], function()
+			press(Press.Yes)
+		end, ui.names.ButtonRole.Danger)
 		return
 	end
-	local action = placeChip(
-		ui,
-		line,
-		row.action,
-		PanelControls.Kind.Action,
-		box.action :: SkyCarRowLayout.Rect,
-		function()
-			press(Press.Send)
-		end
-	)
-	PanelControls.action(ui, action, row.phase ~= Phase.Rest)
+	local at = box.action :: SkyCarRowLayout.Rect
+	if row.phase == Phase.Sent then
+		-- SENT: plain META words where the button stood, no button
+		placeLabel(
+			ui,
+			line,
+			row.action,
+			{ x = at.x, y = box.riders.y, w = at.w, h = box.riders.h },
+			N.Role.Secondary,
+			Enum.TextXAlignment.Right,
+			nil
+		)
+		return
+	end
+	local action = placeChip(ui, line, row.action, at, function()
+		press(Press.Send)
+	end, nil)
 	if row.phase == Phase.Sending then
 		pending(action)
 	end
@@ -143,12 +158,13 @@ function PanelSkyCars.new(ui: PanelUi.Ui, page: Frame, root: Instance, refresh: 
 		seats = Kit.SkyCar.Seats,
 		hold = SCREEN.ResultHold,
 		pending = Kit.SkyCar.Hud.PendingMax,
+		guard = Kit.Display.ConfirmGuard,
 	})
 	local remote: SkyCarPilotRemote.Client? = nil -- once the pilot remote is there
 	local isOpen = false
 	local group = PanelControls.group(ui, page)
 	-- the header: SKY CARS at the left, the count (3 OUT, or SEND AWAY? while a row asks) at the right edge
-	local head = frame(ui, group, UDim2.new(1, 0, 0, ui.values.LabelHeight))
+	local head = frame(ui, group, UDim2.new(1, 0, 0, STAFF.LineHeight))
 	local title = ui.label(head, WORDS.SkyCars, UDim2.fromScale(0.5, 1), N.Role.Primary)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	local count = ui.label(head, "", UDim2.fromScale(0.5, 1), N.Role.Secondary)
@@ -164,31 +180,28 @@ function PanelSkyCars.new(ui: PanelUi.Ui, page: Frame, root: Instance, refresh: 
 	list.Padding = UDim.new(0, ui.values.RowGap)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = holder
+	-- SectionGap under the header: the group's RowGap and this padding
+	local under = Instance.new("UIPadding")
+	under.PaddingTop = UDim.new(0, ui.values.SectionGap - ui.values.RowGap)
+	under.Parent = holder
 	holder.Parent = group
 	local drawn = "" -- what the group shows now
 	local clock: thread? = nil
 	local changed: () -> () = function() end
 
-	-- the section's measures for SkyCarRowLayout: phone mode, the widest of each column, in the pane's content width
-	local function measure(rows: { SkyCarStaffFlow.ShowRow }): SkyCarRowLayout.Measure
+	-- the section's measures for SkyCarRowLayout: phone mode and the boards' fixed columns, in the pane's content width
+	local function measure(): SkyCarRowLayout.Measure
 		local v = ui.values
-		local pad = 2 * v.ChipPaddingX
-		local plate, riders = 0, 0
-		for _, r in rows do
-			plate = math.max(plate, ui.width(r.plate) + pad)
-			riders = math.max(riders, ui.width(r.riders, N.Size.Label))
-		end
 		return {
 			phone = ui.phone(),
 			width = ui.paneW,
-			plate = plate,
-			riders = riders,
-			single = math.max(ui.width(WORDS.SendAway), ui.width(WORDS.Sent)) + pad,
-			half = math.max(ui.width(WORDS.No), ui.width(WORDS.Yes)) + pad,
+			plate = STAFF.PlateWidth,
+			riders = STAFF.RidersWidth,
+			action = Kit.Display.RowActionWidth,
 			gap = v.SectionGap,
 			tight = v.RowGap,
 			chip = v.ChipHeight,
-			line = v.LabelHeight,
+			line = STAFF.LineHeight,
 		}
 	end
 
@@ -211,12 +224,12 @@ function PanelSkyCars.new(ui: PanelUi.Ui, page: Frame, root: Instance, refresh: 
 			end
 		end
 		if show.empty then
-			local none = ui.label(holder, WORDS.NoCarsOut, UDim2.new(1, 0, 0, ui.values.LabelHeight), N.Role.Secondary)
+			local none = ui.label(holder, WORDS.NoCarsOut, UDim2.new(1, 0, 0, ui.values.ChipHeight), N.Role.Secondary)
 			none.TextXAlignment = Enum.TextXAlignment.Left
 			none.LayoutOrder = ui.nextOrder()
 			return
 		end
-		local m = measure(show.rows)
+		local m = measure()
 		for _, row in show.rows do
 			local function phaseOf(): string
 				for _, e in flow.entries do

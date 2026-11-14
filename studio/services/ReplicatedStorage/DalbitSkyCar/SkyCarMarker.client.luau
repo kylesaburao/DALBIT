@@ -1,7 +1,7 @@
 --!strict
 -- The indoor summon marker (brief 69 item 9; the boards' Menu 10): a car summoned from indoors waits at the nearest open
 -- spot outside, and the house world marker (PartyMarker, the YOUR TABLE marker's builder) stands over it, reading the car's
--- distance (SKY CAR 42 M, SkyCarPilotHudView.marker) with the pin glyph. Script (RunContext Client by its meta file) at
+-- distance (SKY CAR 42 M, SkyCarPilotHudView.marker), its words alone as the board draws it. Script (RunContext Client by its meta file) at
 -- ReplicatedStorage.DalbitSkyCar.SkyCarMarker.
 --   The car: a Model in Workspace[Kit.SkyCar.Names.CarFolder] whose Owner attribute (SkyCarPilotNames.Attr.Owner) is the
 --   local player's UserId and whose Outside attribute (SkyCarPilotNames.Attr.Outside) is true; the marker stands over its
@@ -13,7 +13,6 @@ local RunService = game:GetService("RunService")
 
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
-local HudIcons = require("../DalbitPlayer/HudIcons")
 local PlayerNames = require("../DalbitPlayer/PlayerNames")
 local PartyMarker = require("../DalbitNpcs/PartyMarker")
 local SkyCarPilotHudView = require("./SkyCarPilotHudView")
@@ -50,7 +49,6 @@ local function show(car: Model, root: BasePart)
 		gui = gui,
 		adornee = root,
 		words = words,
-		icon = HudIcons.Name.pin,
 		photo = Kit.PhotoMode.Attribute,
 	})
 	local lastMetres = SkyCarPilotHudView.metres(distance(root) or 0, SCREEN.MetersPerStud)

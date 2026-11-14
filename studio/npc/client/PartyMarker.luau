@@ -30,7 +30,7 @@ export type Deps = {
 	gui: Instance,
 	adornee: Instance,
 	words: string,
-	icon: string,
+	icon: string?, -- nil: the words alone
 	photo: string,
 }
 export type Marker = { setWords: (words: string) -> () }

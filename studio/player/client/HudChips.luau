@@ -65,13 +65,16 @@
 --     Secondary. `opts.keep?` (a HudText.Keep reason, as a pill's) lets a tag holding a player's name keep its case;
 --     `opts.padX?` (px) sets its words' inset from its round ends (default TagPaddingX; the MOON index's NEW pill);
 --     `opts.icon?` (a HudIcons name) draws that glyph at the words' size (LabelTextSize) in their role, TightGap before
---     them (the MOON header's SAVING OFF); `tag.icon` is it, and hiding the words (tag.label.Visible) leaves it alone.
+--     them (the MOON header's SAVING OFF); `tag.icon` is it, and hiding the words (tag.label.Visible) leaves it alone;
+--     `opts.role?` (a HudText.Role) sets the words' role (default Secondary; the sky car's plate in Primary); `opts.ring`
+--     false draws no ring (the sky car's VIP ONLY).
 --   HudChips.key(parent, key, opts?) -> Key: a key cap, its box HousePromptRules.keyCap's (KeyCapSize square, wider
 --     only for words past KeyPaddingX each side, by the HUD face's measured advances, HudFontMetrics), KeyCapRadius
 --     corners, a ring at KeyRingTransparency drawn inside the box's edge, so the drawn cap is its box (`strong`: the
 --     Strong ring role, over a busy scene), the label size in Primary, centred.
 --   HudChips.keyFace(key, role, state, tween?): repaints a key cap for the face of a button in `role` and `state`: its
---     words in ButtonRoles.keyRole's text role (on a solid face the face's own, ink on the Led face; else Primary) and
+--     words in ButtonRoles.keyRole's text role (on a solid face the face's own, ink on the Led face; else Primary; an
+--     Unavailable face's own dim role, so the cap dims with its button) and
 --     its ring that role's colour at KeyRingTransparency; HudButton calls it with every paint.
 --   HudChips.destroy(handle).
 -- Icons are HudIcons' at IconSize.S, before the label, in the label's text role (a pill's fades with it).
@@ -149,7 +152,7 @@ export type Pill = {
 
 export type Tag = { root: Frame, label: TextLabel, ring: UIStroke, icon: Frame? }
 
-export type TagOptions = { keep: string?, padX: number?, icon: string? }
+export type TagOptions = { keep: string?, padX: number?, icon: string?, role: string?, ring: boolean? }
 
 export type KeyOptions = { strong: boolean? }
 
@@ -628,7 +631,11 @@ function HudChips.tag(parent: Instance?, text: string, opts: TagOptions?): Tag
 	local ring =
 		HudLook.stroke(root, HudLook.color(N.Led), HudLook.number(N.RingTransparency), HudLook.number(N.Hairline))
 	local keep = if opts ~= nil then opts.keep else nil
-	local words = label(root, { text = text, size = HudText.Size.Label, role = HudText.Role.Secondary, keep = keep })
+	local role = if opts ~= nil and opts.role ~= nil then opts.role else HudText.Role.Secondary
+	if opts ~= nil and opts.ring == false then
+		ring.Enabled = false
+	end
+	local words = label(root, { text = text, size = HudText.Size.Label, role = role, keep = keep })
 	words.LayoutOrder = 2
 	local glyph = if opts ~= nil then opts.icon else nil
 	local icon: Frame? = nil
@@ -670,10 +677,15 @@ function HudChips.key(parent: Instance?, key: string, opts: KeyOptions?): Key
 end
 
 function HudChips.keyFace(key: Key, role: HudNames.ButtonRole, state: HudNames.State, tween: TweenInfo?)
-	local textRole = ButtonRoles.keyRole(rolePaint(role, state), HudText.Role.Primary)
+	local paint = rolePaint(role, state)
+	-- an Unavailable face dims its key cap with it (its paint's own text role); a solid face's cap takes the face's
+	local textRole = if state == State.Unavailable
+		then paint.text
+		else ButtonRoles.keyRole(paint, HudText.Role.Primary)
 	HudText.role(key.label, textRole, tween)
-	local colour = HudLook.textLook(textRole)
-	paintRing(key.ring, colour, HudLook.number(N.KeyRingTransparency), tween)
+	local colour, dim = HudLook.textLook(textRole)
+	local ring = HudLook.number(N.KeyRingTransparency)
+	paintRing(key.ring, colour, if state == State.Unavailable then math.max(ring, dim) else ring, tween)
 end
 
 function HudChips.destroy(handle: Chip | Pill | Tag | Key)
