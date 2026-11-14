@@ -3,3 +3,4 @@
 {"id":"sky-car:3","writer":"sky-car","seq":3,"t":"2026-11-14T00:49:09.186Z","task":"sky-car:turn:brief68-prep","kind":"start","owner":"sky-car","title":"brief 68 sky car turn prep (squash, folder check, numerics, land dry-run, expected diff)","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":50474}
 {"id":"sky-car:4","writer":"sky-car","seq":4,"t":"2026-11-14T00:50:11.308Z","task":"sky-car:turn:brief68-prep","kind":"step","stage":"squash","n":1,"total":5}
 {"id":"sky-car:5","writer":"sky-car","seq":5,"t":"2026-11-14T00:50:29.161Z","task":"sky-car:turn:brief68-prep","kind":"step","stage":"numerics","n":2,"total":5}
+{"id":"sky-car:6","writer":"sky-car","seq":6,"t":"2026-11-14T00:51:57.500Z","task":"sky-car:turn:brief68-prep","kind":"step","stage":"land-dry-run","n":3,"total":5}
