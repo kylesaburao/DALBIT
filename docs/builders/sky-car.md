@@ -25,8 +25,11 @@ Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's te
 - `sky-car-69-assembly` c4c83032e, ready: `SkyCarBuild` Mode {Anchored, Piloted}, `setMode`, `setPilot` (Piloted
   attribute = the pilot's UserId), `riderMass`; mass `Kit.SkyCar.Piloted.Mass` on the hull plus Root; Root massive with
   RootPriority 127 so it stays the assembly root. Lands first.
-- `sky-car-69-flight` (8b790da82 plus a fix round, running): pure `SkyCarFlight`, `SkyCarCity` limits published as car
-  folder attributes, pilot input and controller, camera, `SkyCarMotion` skips Root for a Piloted car; merged assembly in.
+- `sky-car-69-flight` 59b4b00b8, ready (assembly merged in; lands after assembly): pure `SkyCarFlight`,
+  `SkyCarPilotState` (the HUD's API: readout, press, lock, exit with onTooHigh), `SkyCarPilotInput`, `SkyCarPilot`
+  (LinearVelocity plus AlignOrientation at the centre of mass), `SkyCarCity` and `SkyCarLimits` (folder attributes),
+  `Kit.SkyCar.Flight`. Open: no camera code (SkyCarCamera turns with the car; a chase start belongs there if Play needs
+  it); EXIT's B outranks MoonInput's B while the MOON panel is open; runtime.md's module map lacks the new files.
 - `sky-car-69-rules` 3d434ead7, ready: `SkyCarPilotRules` (stateless) and `SkyCarPilots` (state, events, effects incl.
   goal effects FirstFlight, RooftopLanding, CarriedFive); Fleet input has `booked`; `Kit.SkyCar.Pilot`.
 - `sky-car-69-streets` a9b7b0325, ready: item 15, pedestrians step aside from a moving low car and route round a still
