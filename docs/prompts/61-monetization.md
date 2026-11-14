@@ -1427,3 +1427,15 @@ waveforms with a phase meter)".
      (`docs/detail-notes/61/dj-ui/WaveStrip.dc.html` and its regenerated Main, Phone, PhoneDeck and PhoneCompact), is
      the spec for the stacked strip, the slim overviews, the deck face and the TOOLS page (`docs/ops/rules.md`
      "Building in the place").
+227. **Click a knob to set it** (the user, 2026-11-14, with a drawing of the mixer: the cursor just outside deck B's
+     LOW knob and a dashed green line from it to the knob's centre): "I would also like to be able to click on a stem
+     position to immediately jump the stem to that angle. There should be a preview with some semi transparent angle
+     indicator that shows what would be activated if clicked at that point". It covers the HIGH, MID, LOW and FILTER knobs
+     on both decks. While the pointer is over a knob or just around its ring, a semi-transparent ghost of the knob's stem
+     points at it. A press snaps the knob to that angle at once.
+228. **Press and drag:** "Jump, then drag on (Rec)". The press jumps, and holding and dragging keeps turning from there
+     the way item 207's knobs turn.
+229. **Past the ends of the travel:** "Snap to the nearest end (Rec)". Pointing below the knob, outside its travel,
+     puts the ghost at the nearest end, and a press sets the knob there.
+230. **Touch:** "Tap jumps (Rec)". The ghost shows while the finger is down, a tap sets the knob there, and dragging
+     works as it does now.
