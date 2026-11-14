@@ -707,7 +707,7 @@ HudText.RingRole = { Rest = "Rest" }
 HudText.PlateRole = { Panel = "Panel" }
 HudText.plate = noop
 HudText.ring = noop
--- the shared HUD components (DalbitPlayer's HudChips, HudLines, HudIcons, HudNames): a chip is a TextButton in its
+-- the shared HUD components (DalbitPlayer's HudChips, HudLines, HudIcons, HudNames, HudViewport): a chip is a TextButton in its
 -- cell, a rule and an icon a Frame
 local hudShared = {
 	HudText = HudText,
@@ -725,6 +725,9 @@ local hudShared = {
 		return clientNew("Frame", parent)
 	end },
 	HudNames = { State = { Rest = "Rest", Lit = "Lit" }, ChipKind = { Footer = "Footer" }, IconSize = { Default = "Default" } },
+	-- the real screen: no override
+	HudViewport = { height = function(fallback) return fallback end, area = function(gui) return gui.AbsoluteSize end,
+		confine = noop },
 }
 local fired = {} -- the client's LiftRequest sends, each packed
 local clientFolder = { WaitForChild = function(_, name)

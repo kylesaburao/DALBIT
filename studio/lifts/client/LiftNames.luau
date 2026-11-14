@@ -5,7 +5,7 @@
 -- (LiftClient) and the offline tests (studio/lifts/tests/liftnames.luau) read one table. Kit.Lifts keeps the names it
 -- already owns (Folder, CarName, DoorName, the tags, PlayerAttribute, HeldAttribute, HallsName, Ways).
 --   LiftNames.Module.<m>   -- the modules and the folders they are found in (another system's where the lifts read it:
---                          -- DalbitBuild.Kit, DalbitPlayer's HudText, HudChips, HudLines, HudIcons and HudNames, DalbitDisplay, DalbitShared.Scope, Limiter and
+--                          -- DalbitBuild.Kit, DalbitPlayer's HudText, HudChips, HudLines, HudIcons, HudNames and HudViewport, DalbitDisplay, DalbitShared.Scope, Limiter and
 --                          -- SayOnce), and the client's parts beside LiftClient
 --   LiftNames.Inst.<i>     -- instances found or made by name: ReplicatedStorage.DalbitLifts' Config, Cars and
 --                          -- LiftRequest, Workspace.Dalbit.Building, a core's Doors model, the HUD's frames
@@ -45,6 +45,7 @@ LiftNames.Module = table.freeze({
 	HudLines = "HudLines",
 	HudIcons = "HudIcons",
 	HudNames = "HudNames",
+	HudViewport = "HudViewport",
 	Display = "DalbitDisplay",
 	Shared = "DalbitShared",
 	Scope = "Scope",

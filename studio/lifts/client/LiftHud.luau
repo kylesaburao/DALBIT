@@ -48,6 +48,7 @@ type HudChipsApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudChips))
 type HudLinesApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudLines))
 type HudIconsApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudIcons))
 type HudNamesApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudNames))
+type HudViewportApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudViewport))
 type SayOnceApi = typeof(require(ReplicatedStorage.DalbitShared.SayOnce))
 -- SayOnce's Say: warns a reason's first message only
 type Say = (reason: string, message: string) -> ()
@@ -60,7 +61,14 @@ export type Hud = { step: (current: string?, s: Instance?, t: number, still: boo
 type World = LiftWorld.World
 
 -- the shared HUD modules (ReplicatedStorage.DalbitPlayer)
-type Shared = { text: HudTextApi, chips: HudChipsApi, lines: HudLinesApi, icons: HudIconsApi, names: HudNamesApi }
+type Shared = {
+	text: HudTextApi,
+	chips: HudChipsApi,
+	lines: HudLinesApi,
+	icons: HudIconsApi,
+	names: HudNamesApi,
+	viewport: HudViewportApi,
+}
 -- a floor's chip: its cell (the chip fills it), its state setter, whether it is lit, and its slot (from 1, the highest
 -- shown; 0 while hidden)
 type FloorButton = { cell: Frame, setLit: (boolean) -> (), lit: boolean, slot: number }
@@ -132,6 +140,7 @@ local function shared(): Shared
 		lines = require(folder:WaitForChild(M.HudLines)) :: HudLinesApi,
 		icons = require(folder:WaitForChild(M.HudIcons)) :: HudIconsApi,
 		names = require(folder:WaitForChild(M.HudNames)) :: HudNamesApi,
+		viewport = require(folder:WaitForChild(M.HudViewport)) :: HudViewportApi,
 	}
 end
 
@@ -445,13 +454,12 @@ local function placeParts(p: Parts, l: LiftHudLayout.Layout)
 	end
 end
 
--- Lays the HUD out for the viewport's height (its scale), the usable screen (the ScreenGui's size, under the topbar's
--- inset) and the served floors (serve), by LiftHudLayout.place; only when one of them changes.
+-- Lays the HUD out for the viewport's height (its scale), the usable screen (the ScreenGui's area, under the topbar's
+-- inset; under Studio's screen override, HudViewport's: the override's screen) and the served floors (serve), by LiftHudLayout.place; only when one of them changes.
 local function fit(p: Parts)
 	local D = p.w.look
-	local camera = workspace.CurrentCamera
-	local viewH = if camera ~= nil then camera.ViewportSize.Y else D.ReferenceHeight
-	local size = p.gui.AbsoluteSize
+	local viewH = p.ui.viewport.height(D.ReferenceHeight)
+	local size = p.ui.viewport.area(p.gui)
 	local key = string.format(FIT_KEY, viewH, size.Y, size.X, tostring(p.served))
 	if key == p.laidFor then
 		return
@@ -579,6 +587,7 @@ function LiftHud.new(w: World): Hud
 	measure(p) -- at build, outside the frame
 	serve(p, floors)
 	doorButtonsOf(p)
+	ui.viewport.confine(gui)
 	gui.Parent = w.player:WaitForChild(N.Inst.PlayerGui)
 	return {
 		step = function(current: string?, s: Instance?, t: number, still: boolean)
