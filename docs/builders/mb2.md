@@ -11,15 +11,19 @@
 - Half done: none. HallPulse d5ccf81d5 on `g2-postmove-hallwarn` is the same patch as 12db37073, already on main (identical
   git patch-id), so nothing is left to land from that branch.
 - Waiting on: nothing.
-- Resume (mb2, 2026-11-14, after the MOON and HUD session): landed d062cd08a (FIRST NIGHT pill clears the lift slot's strip via
-  GoalsPillRules.centreX's Strip; HudChips.key stays math.ceil, commented, the boxOf nit dropped by the director: boxOf's slack
-  widens "W" past the KeyCapSize square). Item 198 played in TestPlace and reviewed against the boards: PASS (DECKS rail disc
-  with turntable glyph, MixPanelReopen prompt `DecksReopenPrompt` enabled while the panel is closed, reopens, off on leave).
-  Not captured: the OPEN DECKS prompt's look, the rail disc at the full desktop layout (Studio viewport was under 1200), the sky
-  car HUD with the pill. Open for others: ON SHIFT bar overlaps the open DANCE panel's top-left corner by about 12x27 px; the lift
-  HUD ignores ViewportOverride (LiftHud gate FAIL 4 at phone sizes); DanceHud's overlap FAIL is a label against itself. The
-  pill's strip is always reserved on narrow screens and sized at the lift HUD's minimum width. Item 197's six board gaps stay
-  accepted. Next: (1) L2 once the sky owner gives its word; (2) the next-pass list below.
+- Resume (mb2, after items 199-203): landed d062cd08a, d6c1e2c3c (item 199: ON SHIFT/work pills clear an open panel via
+  EdgeBox.openLeft + MoonRules.toastX; the lift HUD reads HudViewport), 17d438ede (items 200 FIRST NIGHT hides when the strip
+  left of an open panel can't fit it, GoalsPillRules.fits; 201 an open DANCE panel covers the rail on a phone, its disc alone).
+  Played in TestPlace and reviewed: 199, 200, 201, 203 (rail at 1298 wide, DECKS disc with turntable glyph) PASS. OPEN: item
+  202, the OPEN DECKS prompt never draws: DecksReopenPrompt Enabled, one HousePrompt BillboardGui adorned to
+  Workspace.HanmadangMixConsole.ConsoleDeck (AlwaysOnTop, 125x40 pill bgT 0.15 visible, adornee on screen), LinePrompt
+  disabled, still nothing in the captures; no ordinary house prompt compared yet. Next probe: inspect the billboard's
+  descendants (transparency, AbsoluteSize, ZIndex) live, and check an ordinary house prompt draws in a capture (HousePrompts.client.luau
+  build/fit, lines 352-473). Lows: phone tools slot about 39 px and phone panel label size to check against Kit.Display; DanceHud
+  gate FAIL is the SPEED label against its 1X readout boxes (text clear); a bright light bar crosses bare HIDE; 2-column rail
+  non-phone case (1280x600, 1000x585) untested. TestPlace lacks a floor at HanmadangMixConsole (the character falls). Orphan
+  DalbitClub.SeoulLookData in TestPlace left alone. Item 197's six board gaps stay accepted. After 202: L2 once the sky owner
+  gives its word; the next-pass list below.
 
 **Area:** brief 61 items 39 and 45 to 57 (`docs/prompts/61-monetization.md`). Reports to m1 (the monetization director),
 never to the user or director-1. Every helper runs on Sonnet. No test place: offline only, focused suites and the gate,
