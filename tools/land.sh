@@ -95,6 +95,7 @@ PROVED_STAMPS="moonlight-proved"  # the stamps' folder in the git common dir, on
 PROVED_AT="proved at "            # the summary's text for a skipped check, before the tree and the stamp's sha
 RUST_PASS="check.sh: PASS"        # check.sh's last line on a pass, which --prove needs in the log
 RUST_FAIL="check.sh: FAIL"        # the start of check.sh's line on a failure, which --prove refuses
+RUST_TESTED="test result: "      # cargo test's summary line: a stamp needs a run that tested at least one crate
 OWN_TARGET=tools/rs/target  # this worktree's cargo target, deleted after a push (a real folder, never a link)
 DELETE_ADD_REASON="deletes and adds in "  # director_reasons' reason that calls for the Source-size check
 SIZES=msizes                              # the Source-size check, on PATH (tools/rs/README.md "msizes")
@@ -284,13 +285,15 @@ proved_dir() {  # the stamps' folder, shared by every worktree of this repositor
 }
 
 stamp_tree() {  # a stamp for $RUST_TOOLS at commit $1, which a check.sh pass logged at $2 proves, when this checkout's
-                # HEAD has the same tree and it's clean (untracked files included): `<sha> <date> <log>`, written atomically
+                # HEAD has the same tree and it's clean (untracked files included) and the run tested a crate (RUST_TESTED):
+                # `<sha> <date> <log>`, written atomically
   local sha tree head dir tmp log=${2:A}
   sha=$(git rev-parse -q --verify "$1^{commit}") || { print -r -- "not a commit: $1"; return 1 }
   tree=$(git rev-parse -q --verify "$sha:${RUST_TOOLS%/}") || { print -r -- "$sha has no ${RUST_TOOLS%/}"; return 1 }
   head=$(git rev-parse -q --verify "HEAD:${RUST_TOOLS%/}") || { print -r -- "HEAD has no ${RUST_TOOLS%/}"; return 1 }
   [[ $head == $tree ]] || { print -r -- "$sha's ${RUST_TOOLS%/} tree $tree isn't HEAD's $head"; return 1 }
   [[ -z $(git status --porcelain -- $RUST_TOOLS) ]] || { print -r -- "$RUST_TOOLS has uncommitted or untracked files"; return 1 }
+  grep -qF -- "$RUST_TESTED" $log || { print -r -- "$log tested no crate"; return 1 }
   dir=$(proved_dir) && mkdir -p $dir && tmp=$(mktemp $dir/.$tree.XXXXXX) || { print -r -- "can't write in $dir"; return 1 }
   if ! print -r -- "$sha $(date -u +%Y-%m-%dT%H:%M:%SZ) $log" > $tmp || ! mv -f $tmp $dir/$tree; then
     rm -f -- $tmp
