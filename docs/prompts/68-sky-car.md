@@ -256,6 +256,8 @@ Rounds 2 to 9 (2026-11-13, dir1's interview; the user asked to keep interviewing
 85. **The bays' own Play waits** (the user, 2026-11-13): "Skip the playtest for the landing pads for now, that can
     happen in the next claude session". The bays' graft Play in TestPlace2 moves to the next session; the bays still
     build, check and land with the car at the sky car turn, whose own short smoke Play runs as usual.
+86. **BOARDING gets no Play of its own** (the user, 2026-11-13): "Skip the BOARDING playtest if that is it's own
+    playtest - that's a waste of resources". The offline view test covers it; the turn's smoke Play shows it.
 
 ## Next
 

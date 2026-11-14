@@ -117,6 +117,11 @@ design"). A screen isn't done until this stage passes against its boards. Every 
 a phase review, a fix round) checks it element by element against its approved boards, and lists each board element
 as built, built differently or missing; spec items and code alone never count as covering the look.
 
+**A word change gets no Play of its own** (the user, 2026-11-13: "Skip the BOARDING playtest if that is it's own
+playtest - that's a waste of resources"). A new or changed word in an existing state, covered by the screen's offline
+view test, is captured at the next Play that already runs (the MOONLIGHT turn's smoke check at the latest), never in a
+Play or test-place move started for it.
+
 - A fresh Sonnet `playtest` in the area's test place opens the screen in each state the boards show, at desktop size
   and in the phone layout (forced through the layout module's mode when Studio can't emulate the device), and saves a
   capture of each under `docs/*-captures/` (local only, `ops/captures.md`).
