@@ -6,13 +6,17 @@
 // part drawn just before it, its plate) added as `plate`. The bays the user accepted: MOONLIGHT's pad set U with the
 // 36-tall lobby (SkyBays.moonlight('U', false)), the Sky Garden's ledge deck (SkyBays.skyGarden('ledge')).
 // The same model always gives the same bytes, so a rerun followed by `git diff --exit-code` proves the committed file.
+// `source` names the page by its git blob id (SHA-1 over "blob <byte length>\0" and the bytes, as `git hash-object`
+// gives it), which a rebase leaves alone; tests/game_skycar_table.rs hashes the page on disk and asks for that id.
 // Usage, from a scratch folder outside the repo:
-//   git -C <repo> show b73955f53:docs/detail-notes/68/bays/bays.js > <scratch>/bays.js
-//   node <crate>/oracle/skycar_bays.js <scratch>/bays.js b73955f53 <crate>/data/skycar_pieces.json
+//   cp <repo>/docs/detail-notes/68/bays/bays.js <scratch>/bays.js
+//   node <crate>/oracle/skycar_bays.js <scratch>/bays.js <crate>/data/skycar_pieces.json
 'use strict';
-const fs = require('fs'), path = require('path');
-const [SRC, COMMIT, OUT] = process.argv.slice(2);
-if (!SRC || !COMMIT || !OUT) throw new Error('usage: node skycar_bays.js <bays.js> <commit> <out>');
+const crypto = require('crypto'), fs = require('fs'), path = require('path');
+const [SRC, OUT] = process.argv.slice(2);
+if (!SRC || !OUT) throw new Error('usage: node skycar_bays.js <bays.js> <out>');
+const PAGE = fs.readFileSync(SRC);
+const BLOB = crypto.createHash('sha1').update('blob ' + PAGE.length + '\0').update(PAGE).digest('hex');
 const B = require(path.resolve(SRC));
 // The accepted options (brief 68 items 77 to 79).
 const ML_KEY = 'U', ML_TALL = false, SG_KEY = 'ledge';
@@ -32,7 +36,7 @@ function bay(opt, m) { return { opt: opt, info: m.info, parts: partsOf(m) }; }
 
 const ml = B.moonlight(ML_KEY, ML_TALL), sg = B.skyGarden(SG_KEY);
 const head = {
-  source: 'docs/detail-notes/68/bays/bays.js at ' + COMMIT + ": SkyBays.moonlight('" + ML_KEY + "', " + ML_TALL +
+  source: 'docs/detail-notes/68/bays/bays.js blob ' + BLOB + ": SkyBays.moonlight('" + ML_KEY + "', " + ML_TALL +
     ") and SkyBays.skyGarden('" + SG_KEY + "'), every counted part as the model gives it (made by oracle/skycar_bays.js)",
   CAR: B.CAR, PAD: B.PAD, K: B.K,
 };
