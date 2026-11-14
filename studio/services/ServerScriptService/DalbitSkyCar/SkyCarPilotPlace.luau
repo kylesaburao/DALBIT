@@ -30,16 +30,18 @@
 --       a fleet replacement's flight in to its Home pad home (items 6 and 68): the sky point over it (skyPad, away
 --       along home.out) and the SkyCarPath plan from there to home with the fleet's cfg, its start heading the sky
 --       point's out, the heading SkyCarFleet.replace rests the new car with: the flight fleet.replace flies
---   SkyCarPilotPlace.corridor(plan, since, step) -> { Vec }
+--   SkyCarPilotPlace.corridor(plan, since, size) -> { Vec }
 --       the Root's points along the rest of plan, from since seconds after its Start to its end (item 68): the
 --       straight lift and descent by their ends, the glide at times so close that no chord between neighbours is
---       longer than step studs (its minimum-jerk ease's peak speed is PEAK times its mean)
---   SkyCarPilotPlace.pathClear(points, cars, size) -> boolean
---       no car's centre (cars: the player cars' Root positions) lies within a car's room of the path through points
---       (item 68): the round tube about each chord whose half-width is the car's longer flat side and whose half-height
---       is its height (size: a car's extents), so a fleet replacement flies in only while no player car is anywhere on
---       its approach, on its Home pad or beside it under the descent included, and a car on the deck under the glide,
---       more than a car's height below it, never holds it. One point is the pad's own room
+--       longer than the car's longer flat side (size: a car's extents; its minimum-jerk ease's peak speed is PEAK
+--       times its mean)
+--   SkyCarPilotPlace.pathClear(points, cars, size, margin) -> boolean
+--       no car's centre (cars: the player cars' Root positions) lies within two cars' room of the path through points
+--       (item 68): the round tube about each chord whose half-width is the car's footprint diagonal (size: a car's
+--       extents; two hulls meeting corner to corner) plus margin (Kit.SkyCar.Pilot.ApproachMargin) and whose
+--       half-height is its height plus margin, so a fleet replacement flies in only while no player car is anywhere on
+--       its approach, on its Home pad, beside it on the deck or under the descent included, and a car on the deck
+--       under the glide, clear below it, never holds it. One point is the pad's own room
 --   SkyCarPilotPlace.heldStart(start, pausedAt, t) -> number
 --       a paused flight's Start at t (item 68: SkyCarFleet.pause): start moved on by the time since pausedAt, so the
 --       seconds since Start, and the car's pose, stay as they were at pausedAt
@@ -168,7 +170,8 @@ function SkyCarPilotPlace.approach(home: Pad, cfg: SkyCarTypes.Config & Config):
 	return sky, SkyCarPath.plan(sky, home, cfg, sky.out)
 end
 
-function SkyCarPilotPlace.corridor(plan: Plan, since: number, step: number): { Vec }
+function SkyCarPilotPlace.corridor(plan: Plan, since: number, size: Vec): { Vec }
+	local step = math.max(size.x, size.z)
 	local glideFrom, glideTo = plan.liftTime, plan.liftTime + plan.glideTime
 	local n = math.max(1, math.ceil(PEAK * SkyCarPath.length(plan) / step))
 	local times = { since }
@@ -189,7 +192,7 @@ function SkyCarPilotPlace.corridor(plan: Plan, since: number, step: number): { V
 	return points
 end
 
--- a point in the space where a car's room is the unit ball: flat by the longer flat side, up by the height
+-- a point in the space where two cars' room is the unit ball: flat by its half-width, up by its half-height
 local function squash(v: Vec, across: number, high: number): Vec
 	return V.new(v.x / across, v.y / high, v.z / across)
 end
@@ -202,8 +205,8 @@ local function nearChord(a: Vec, b: Vec, c: Vec): boolean
 	return V.len(V.sub(c, V.add(a, V.scale(ab, u)))) < 1
 end
 
-function SkyCarPilotPlace.pathClear(points: { Vec }, cars: { Vec }, size: Vec): boolean
-	local across, high = math.max(size.x, size.z), size.y
+function SkyCarPilotPlace.pathClear(points: { Vec }, cars: { Vec }, size: Vec, margin: number): boolean
+	local across, high = math.sqrt(size.x * size.x + size.z * size.z) + margin, size.y + margin
 	for _, at in cars do
 		local c = squash(at, across, high)
 		for i, p in points do

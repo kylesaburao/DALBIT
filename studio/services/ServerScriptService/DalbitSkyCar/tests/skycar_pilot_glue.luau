@@ -19,11 +19,11 @@
 --     never past SpotReach; the sky point not SkyHeight up and SkyOut out, or not facing the spot; a drop-in or set-down
 --     plan SkyCarPath refuses or poses off its pads; the pilot's seat not a bench's centre, or a passenger allowed the
 --     last free centre seat; a rider set out inside the car rather than past its boarding point;
---   - items 6 and 68's replacement: a pad called clear while a player car still stands on or beside it (the
---     replacement settling into the taken car), or still held once that car has flown off the pad, climbed clear above
---     it or gone; an approach not fleet.replace's flight, or a corridor whose glide chords are longer than a car's
+--   - items 6 and 68's replacement: a pad called clear while a player car still stands on it or rests on the deck
+--     beside it within two cars' room and Kit.SkyCar.Pilot.ApproachMargin (the jolt the user saw), or still held once
+--     that car has flown clear, climbed clear above it or gone; an approach not fleet.replace's flight, or a corridor whose glide chords are longer than a car's
 --     room, or that misses the start or the touchdown; a car hovering in the descent's column or crossing the glide let
---     through (the jolt the user saw), a car parked on the deck under the glide or far off holding it forever; a
+--     through, a car parked on the deck under the glide or far off holding it forever; a
 --     descending replacement held for a car behind it on the glide, or let down onto a car on its pad; a paused
 --     flight's pose moving while paused, or jumping or restarting on resume (SkyCarFleet.pause's Start shift);
 --   - item 59's prompts: FLY and RIDE left off once a sink rests the car, or once its flight is refused or dropped (the
@@ -359,86 +359,80 @@ test("exit poses: each boarding point pushed out and facing away; one with no wa
 	near(poses[2].pos, V.new(0, 0, 0), "a point at the centre moved")
 end)
 
--- a synthetic car's extents (x, y, z): the rules read only the longer flat side and the height
+-- a synthetic car's extents (x, y, z): the rules read its footprint and its height
 local CAR_SIZE = V.new(8, 4, 12)
 local ACROSS = math.max(CAR_SIZE.x, CAR_SIZE.z)
+local MARGIN = P.ApproachMargin
+-- two cars' room on the flat and up (pathClear's tube): the footprint's diagonal and the height, each past MARGIN
+local ROOM = math.sqrt(CAR_SIZE.x * CAR_SIZE.x + CAR_SIZE.z * CAR_SIZE.z) + MARGIN
+local ROOM_UP = CAR_SIZE.y + MARGIN
 -- a Home pad on a deck, facing out along +x
 local HOME = SkyCarPilotPlace.spotPad(V.new(100, 30, -50), V.new(1, 0, 0), C)
 
-test(
-	"pathClear at one point: a Home pad is held while a player car stands in its room, clear once it leaves",
-	function()
-		local pad = { HOME.pos }
-		check(SkyCarPilotPlace.pathClear(pad, {}, CAR_SIZE), "a pad with no player car held")
-		local parked = V.add(HOME.pos, V.new(0, CAR_SIZE.y / 2, 0))
-		check(not SkyCarPilotPlace.pathClear(pad, { parked }, CAR_SIZE), "the taken car still on the pad called clear")
-		local nudged = V.add(HOME.pos, V.new(ACROSS - 1, 0, 0))
-		check(not SkyCarPilotPlace.pathClear(pad, { nudged }, CAR_SIZE), "a car still beside the pad called clear")
-		local away = V.add(HOME.pos, V.new(ACROSS + 1, 0, 0))
-		check(SkyCarPilotPlace.pathClear(pad, { away }, CAR_SIZE), "a car flown off the pad still holds it")
-		local above = V.add(HOME.pos, V.new(0, CAR_SIZE.y + 1, 0))
-		check(SkyCarPilotPlace.pathClear(pad, { above }, CAR_SIZE), "a car climbed clear above still holds it")
-		check(not SkyCarPilotPlace.pathClear(pad, { away, parked }, CAR_SIZE), "one car on the pad among others missed")
+test("pathClear at a pad: held while a player car is in two cars' room of it", function()
+	local pad = { HOME.pos }
+	local function clear(at: Vec): boolean
+		return SkyCarPilotPlace.pathClear(pad, { at }, CAR_SIZE, MARGIN)
 	end
-)
+	check(SkyCarPilotPlace.pathClear(pad, {}, CAR_SIZE, MARGIN), "a pad with no player car held")
+	check(not clear(V.add(HOME.pos, V.new(0, CAR_SIZE.y / 2, 0))), "the taken car still on the pad called clear")
+	-- the jolt the user saw: their car resting on the deck next to the pad, past the longer side the old rule allowed
+	check(not clear(V.add(HOME.pos, V.new(ACROSS + 1, 0, 0))), "a car on the deck beside the pad called clear")
+	check(not clear(V.add(HOME.pos, V.new(ROOM - 1, 0, 0))), "a car inside the margin called clear")
+	check(clear(V.add(HOME.pos, V.new(ROOM + 1, 0, 0))), "a car flown clear of the pad still holds it")
+	check(clear(V.add(HOME.pos, V.new(0, ROOM_UP + 1, 0))), "a car climbed clear above still holds it")
+	local away = V.add(HOME.pos, V.new(ROOM + 1, 0, 0))
+	check(not SkyCarPilotPlace.pathClear(pad, { away, HOME.pos }, CAR_SIZE, MARGIN), "one car on the pad missed")
+end)
 
-test(
-	"approach: the replacement's flight is fleet.replace's, from the sky point over its Home pad down onto it",
-	function()
-		local sky, plan = SkyCarPilotPlace.approach(HOME, C)
-		near(sky.pos, SkyCarPilotPlace.skyPad(HOME.pos, HOME.out, C).pos, "not the sky point fleet.replace starts from")
-		near(SkyCarPath.pose(plan, 0).pos, SkyCarPath.plan(sky, HOME, C, sky.out).liftFrom, "a different plan's start")
-		local last = SkyCarPath.pose(plan, SkyCarPath.duration(plan)).pos
-		near(V.flat(last), V.flat(HOME.pos), "the flight does not end over its Home pad")
-	end
-)
+test("approach: fleet.replace's flight, from the sky point over its Home pad onto it", function()
+	local sky, plan = SkyCarPilotPlace.approach(HOME, C)
+	near(sky.pos, SkyCarPilotPlace.skyPad(HOME.pos, HOME.out, C).pos, "not the sky point fleet.replace starts from")
+	near(SkyCarPath.pose(plan, 0).pos, SkyCarPath.plan(sky, HOME, C, sky.out).liftFrom, "a different plan's start")
+	local last = SkyCarPath.pose(plan, SkyCarPath.duration(plan)).pos
+	near(V.flat(last), V.flat(HOME.pos), "the flight does not end over its Home pad")
+end)
 
-test("corridor: the whole approach in chords no longer than the step, so no car slips between two points", function()
+test("corridor: the whole approach in chords no longer than a car", function()
 	local _, plan = SkyCarPilotPlace.approach(HOME, C)
-	local points = SkyCarPilotPlace.corridor(plan, 0, ACROSS)
+	local points = SkyCarPilotPlace.corridor(plan, 0, CAR_SIZE)
 	near(points[1], SkyCarPath.pose(plan, 0).pos, "the corridor misses the flight's start")
 	near(points[#points], SkyCarPath.pose(plan, SkyCarPath.duration(plan)).pos, "the corridor misses the touchdown")
 	for i = 2, #points do
 		local a, b = points[i - 1], points[i]
 		-- the lift and the descent are straight up and down: only the glide's chords must stay short
 		if V.len(V.flat(V.sub(b, a))) > 1e-6 then
-			check(V.len(V.sub(b, a)) <= ACROSS + 1e-6, "a glide chord longer than the step at point " .. i)
+			check(V.len(V.sub(b, a)) <= ACROSS + 1e-6, "a glide chord longer than a car at point " .. i)
 		end
 	end
 end)
 
-test(
-	"the approach's corridor holds the replacement for a player car anywhere on its path, never one below it",
-	function()
-		local _, plan = SkyCarPilotPlace.approach(HOME, C)
-		local whole = SkyCarPilotPlace.corridor(plan, 0, ACROSS)
-		local function clear(at: Vec): boolean
-			return SkyCarPilotPlace.pathClear(whole, { at }, CAR_SIZE)
-		end
-		check(not clear(V.add(HOME.pos, V.new(ACROSS / 2, CAR_SIZE.y / 2, 0))), "a car on the deck beside the pad")
-		-- the jolt the user saw: a car in the descent's column over the pad, which the pad's own room never covered
-		check(not clear(V.add(HOME.pos, V.new(0, HOME.climb / 2, 0))), "a car hovering over the pad under the descent")
-		local midGlide = SkyCarPath.pose(plan, plan.liftTime + plan.glideTime / 2).pos
-		check(not clear(midGlide), "a car flying across the glide")
-		local underGlide = V.new(midGlide.x, HOME.pos.y + CAR_SIZE.y / 2, midGlide.z)
-		check(midGlide.y - underGlide.y > CAR_SIZE.y, "the glide is not above the deck at its middle (the case below)")
-		check(clear(underGlide), "a car parked on the deck under the glide held it forever")
-		check(clear(V.add(HOME.pos, V.new(-2 * ACROSS, 0, 0))), "a car far off the approach held it")
+test("the corridor holds for a car anywhere on the approach, never one below it", function()
+	local _, plan = SkyCarPilotPlace.approach(HOME, C)
+	local whole = SkyCarPilotPlace.corridor(plan, 0, CAR_SIZE)
+	local function clear(at: Vec): boolean
+		return SkyCarPilotPlace.pathClear(whole, { at }, CAR_SIZE, MARGIN)
 	end
-)
+	check(not clear(V.add(HOME.pos, V.new(ACROSS / 2, CAR_SIZE.y / 2, 0))), "a car on the deck beside the pad")
+	-- a car hovering in the descent's column over the pad, which the pad's own room never covered
+	check(not clear(V.add(HOME.pos, V.new(0, HOME.climb / 2, 0))), "a car hovering over the pad under the descent")
+	local midGlide = SkyCarPath.pose(plan, plan.liftTime + plan.glideTime / 2).pos
+	check(not clear(midGlide), "a car flying across the glide")
+	local underGlide = V.new(midGlide.x, HOME.pos.y + CAR_SIZE.y / 2, midGlide.z)
+	check(midGlide.y - underGlide.y > ROOM_UP, "the glide is not above the deck at its middle (the case below)")
+	check(clear(underGlide), "a car parked on the deck under the glide held it forever")
+	check(clear(V.add(HOME.pos, V.new(-2 * ROOM, 0, 0))), "a car far off the approach held it")
+end)
 
-test(
-	"the rest of the corridor: a descending replacement is not held for a car on the glide it has already flown",
-	function()
-		local _, plan = SkyCarPilotPlace.approach(HOME, C)
-		local descending = SkyCarPath.duration(plan) - plan.descentTime / 2
-		local rest = SkyCarPilotPlace.corridor(plan, descending, ACROSS)
-		near(rest[1], SkyCarPath.pose(plan, descending).pos, "the rest starts somewhere other than where the car is")
-		local midGlide = SkyCarPath.pose(plan, plan.liftTime + plan.glideTime / 2).pos
-		check(SkyCarPilotPlace.pathClear(rest, { midGlide }, CAR_SIZE), "a car behind it on the glide held it")
-		check(not SkyCarPilotPlace.pathClear(rest, { HOME.pos }, CAR_SIZE), "a car on the pad below it let it descend")
-	end
-)
+test("the rest of the corridor: a descending car is not held for one it has flown past", function()
+	local _, plan = SkyCarPilotPlace.approach(HOME, C)
+	local descending = SkyCarPath.duration(plan) - plan.descentTime / 2
+	local rest = SkyCarPilotPlace.corridor(plan, descending, CAR_SIZE)
+	near(rest[1], SkyCarPath.pose(plan, descending).pos, "the rest starts somewhere other than where the car is")
+	local midGlide = SkyCarPath.pose(plan, plan.liftTime + plan.glideTime / 2).pos
+	check(SkyCarPilotPlace.pathClear(rest, { midGlide }, CAR_SIZE, MARGIN), "a car behind it on the glide held it")
+	check(not SkyCarPilotPlace.pathClear(rest, { HOME.pos }, CAR_SIZE, MARGIN), "a car on the pad let it descend")
+end)
 
 test("heldStart: a paused flight keeps its pose while paused and goes on from it on resume", function()
 	local _, plan = SkyCarPilotPlace.approach(HOME, C)

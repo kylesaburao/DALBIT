@@ -11,8 +11,8 @@
 --   Adopt          the fleet car leaves the fleet (SkyCarFleet.release) with its FLY prompts, takes the player car's
 --                  name, Owner and Plate, rests where it stands (SkyCarPilotFlights.hold) and gets the player car's
 --                  prompts and seats (items 5, 7)
---   Replace        held in glue.replacing with its Home pad (from the fleet's bays) and the flight in to it
---                  (SkyCarPilotPlace.approach) until no player car is on that flight's path; SkyCarPilotServer's tick
+--   Replace        held in glue.replacing with its Home pad (from the fleet's bays), the flight in to it
+--                  (SkyCarPilotPlace.approach) and that flight's corridor (SkyCarPilotPlace.corridor) until no player car is on that flight's path; SkyCarPilotServer's tick
 --                  then has SkyCarFleet.replace fly a new fleet car in to it, and it gets its FLY prompts (items 6 and
 --                  68). A pad the fleet's bays do not name goes to SkyCarFleet.replace at once, which warns
 --   SeatPilot      SkyCarPilotBoard.seatPilot (item 29)
@@ -270,7 +270,8 @@ local function holdReplace(glue: Glue, bay: string, pad: string)
 		return
 	end
 	local _, plan = SkyCarPilotPlace.approach(home, C)
-	table.insert(glue.replacing, { bay = bay, pad = pad, home = home, plan = plan, car = nil })
+	local path = SkyCarPilotPlace.corridor(plan, 0, vec(glue.state.size))
+	table.insert(glue.replacing, { bay = bay, pad = pad, home = home, plan = plan, path = path, car = nil })
 end
 
 -- the car an effect names, or nil (warned) when it is gone

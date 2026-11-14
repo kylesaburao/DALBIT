@@ -18934,6 +18934,9 @@ do
 			IndoorsProbe = 60,
 			-- studs between the car's side and the player it settles beside (answer 9: "settles next to the player")
 			BesideMargin = 3,
+			-- studs of air kept round a player car by a fleet replacement's approach (item 68: it never pushes one),
+			-- past the two hulls' own room (their footprint's diagonal, their height): the doors swung open and a stride
+			ApproachMargin = 4,
 			-- the open-spot search round a point (answer 9: "the nearest open spot outside"): rings SpotStep studs
 			-- apart out to SpotReach
 			SpotStep = 12,
