@@ -2,6 +2,10 @@
 //! back, so an element's local row i is its list's offset plus i; Meta rows are de-duplicated by their tuple, numbered
 //! as first met (element order, then the element's own Meta order, its unused rows included), as `RowWriter.meta`
 //! returns the same index for the same tuple.
+//!
+//! A numbering of some of a section's elements (a page of them, [`super::grouped`]) made [`Numbering::with_links`]
+//! takes a reference to an element it doesn't number as a link ([`Index::Link`]) for the page to carry; the section's
+//! whole numbering has checked it names a row.
 
 use std::collections::BTreeMap;
 
@@ -26,6 +30,18 @@ pub struct Numbering {
     meta_rows: Vec<(Meta, usize)>,
     /// The lengths of each element's lists, for checking references.
     lens: Vec<Lens>,
+    /// Whether a reference to an element not numbered here is a link ([`Numbering::locate`]); else an error.
+    links: bool,
+}
+
+/// Where a reference points: a row of the numbered elements (its index, 0 for none), or row `index` (from 1) of an
+/// element they don't hold.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Index {
+    /// A row here.
+    Row(u32),
+    /// A row of another element.
+    Link(ElementId, u32),
 }
 
 /// One element's list lengths.
@@ -62,6 +78,7 @@ impl Numbering {
             meta: Vec::with_capacity(elements.len()),
             meta_rows: Vec::new(),
             lens: Vec::with_capacity(elements.len()),
+            links: false,
         };
         let (mut models, mut parts) = (0usize, 0usize);
         let mut rows: BTreeMap<RowKey, usize> = RowKey::ALL.iter().map(|k| (*k, 0)).collect();
@@ -99,6 +116,25 @@ impl Numbering {
             });
         }
         Ok(n)
+    }
+
+    /// This numbering with a reference to an element it doesn't number taken as a link (module doc).
+    #[must_use]
+    pub fn with_links(mut self) -> Self {
+        self.links = true;
+        self
+    }
+
+    /// A reference from element `pos` into list `target`: [`Numbering::resolve`]'s row, or a link to an element not
+    /// numbered here when the numbering takes links.
+    pub fn locate(&self, pos: usize, target: Target, r: &Ref, place: &str) -> Result<Index> {
+        if let Ref::Foreign(id, i) = r
+            && self.links
+            && self.position(id).is_none()
+        {
+            return Ok(Index::Link(id.clone(), *i));
+        }
+        self.resolve(pos, target, r, place).map(Index::Row)
     }
 
     /// The position of an element, by id.

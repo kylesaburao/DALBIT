@@ -5,12 +5,13 @@
 //! - a flat list (no tables) is inline, `{ a, b }`, while its line fits the context's limit ([`crate::text`]), else one
 //!   value a line;
 //! - an empty table is `{}`; the paging join is `join({ Page1.Key, Page2.Key })` inline under the same limit, else one
-//!   slice a line.
+//!   slice a line; a rebasing join's call (`rejoin("Key")`, `joinStrings()`, `anchor("id", "Key", 1)`) is always inline.
 //!
 //! An inline table is written, measured, and taken back if its line is too wide, so a row is formatted once.
 
 use crate::error::{Error, Result};
 use crate::number::Number;
+use crate::rejoin::{ANCHOR_FN, JOIN_STRINGS_FN, REJOIN_FN};
 use crate::text::{self, LIMIT_ITEM, LIMIT_KEYED, push_indent, push_key_measured, push_string, push_string_measured};
 use crate::value::{Expr, Map, Row, Slice, Value};
 
@@ -200,8 +201,46 @@ fn write_expr(out: &mut String, e: &Expr, depth: usize, line_start: usize, ctx: 
             out.push(')');
         }
         Expr::Join(slices) => write_join(out, slices, depth, line_start, ctx)?,
+        Expr::Rejoin(key) => write_call(out, REJOIN_FN, &[Arg::Str(key)], depth, line_start, ctx)?,
+        Expr::JoinStrings => write_call(out, JOIN_STRINGS_FN, &[], depth, line_start, ctx)?,
+        Expr::Anchor(a) => {
+            let index = Number::int(a.index)?;
+            let args = [Arg::Str(&a.element), Arg::Str(&a.list), Arg::Number(index)];
+            write_call(out, ANCHOR_FN, &args, depth, line_start, ctx)?;
+        }
     }
     Ok(())
+}
+
+/// One argument of a rebasing join's call.
+enum Arg<'a> {
+    /// A string.
+    Str(&'a str),
+    /// A number.
+    Number(Number),
+}
+
+/// Appends `name(arg, ...)` on one line; a call too wide for its line is an error, since StyLua would break it.
+fn write_call(out: &mut String, name: &str, args: &[Arg<'_>], depth: usize, line_start: usize, ctx: Ctx) -> Result<()> {
+    out.push_str(name);
+    out.push('(');
+    for (i, a) in args.iter().enumerate() {
+        if i > 0 {
+            out.push_str(", ");
+        }
+        match a {
+            Arg::Str(s) => push_string(out, s),
+            Arg::Number(n) => n.write(out),
+        }
+    }
+    out.push(')');
+    if text::fits(depth, out.len() - line_start, 0, ctx.suffix, text::COLUMN_WIDTH) {
+        Ok(())
+    } else {
+        Err(Error::Unsupported {
+            what: "a rebasing join's call too wide for its line",
+        })
+    }
 }
 
 /// Appends the paging join over `slices`: `join({ A.k, B.k })`, or one slice a line when too wide.

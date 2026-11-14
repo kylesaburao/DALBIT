@@ -2,7 +2,7 @@
 //!
 //! - [`Value`]: `nil`, a boolean, a [`Number`], a string, a list, a [`Map`] (string keys in their written order), a
 //!   list of flat numeric rows ([`Value::Rows`], the compact form of the row tables), or an [`Expr`] (a local, a
-//!   `require`, or the paging join), which only a page's own text gives meaning to.
+//!   `require`, the paging join, or the rebasing join's calls), which only a page's own text gives meaning to.
 //! - Every empty table is the same value (`{}` can't say whether it was a list or a map); [`Value::Rows`] and a
 //!   [`Value::List`] of flat numeric lists are the same value too. Equality ([`PartialEq`]) follows that, and numbers
 //!   compare by value ([`Number`]'s equality).
@@ -45,6 +45,23 @@ pub enum Expr {
     Require(String),
     /// The paging join over page slices, `join({ Page1.Key, Page2.Key })`.
     Join(Vec<Slice>),
+    /// The rebasing join of one row list over self-contained pages, `rejoin("Key")` ([`crate::rejoin`]).
+    Rejoin(String),
+    /// The self-contained pages' Strings joined, `joinStrings()` ([`crate::rejoin`]).
+    JoinStrings,
+    /// An element's row in a joined list, `anchor("<element id>", "<list>", <index>)` ([`crate::rejoin`]).
+    Anchor(Anchor),
+}
+
+/// A row named by its element: row `index` (from 1) of element `element`'s rows in list `list`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Anchor {
+    /// The element's id, as its Elements row names it.
+    pub element: String,
+    /// The list.
+    pub list: String,
+    /// The row, from 1, among the element's rows of the list.
+    pub index: i64,
 }
 
 /// One page's slice of a row list: `<local>.<key>`.

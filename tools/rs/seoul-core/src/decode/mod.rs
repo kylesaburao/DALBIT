@@ -70,18 +70,20 @@ pub fn read_section(folder: &Path, section: &str) -> Result<DecodedSection> {
         crate::assemble::headers::MODULE_EXT
     ));
     let page = read_page_file(&path)?;
+    let value = read_tree(&path)?;
+    let Value::Map(table) = value else {
+        return Err(page_error(section, "the section module doesn't return a table of keys"));
+    };
+    // A typed key is a typed local the table holds under its type's name; the rebasing join's locals are none.
     let typed: Vec<TypedKey> = page
         .typed
         .iter()
+        .filter(|t| table.get(&t.type_name).is_some())
         .map(|t| TypedKey {
             key: t.type_name.clone(),
             ty: t.ty.clone(),
         })
         .collect();
-    let value = read_tree(&path)?;
-    let Value::Map(table) = value else {
-        return Err(page_error(section, "the section module doesn't return a table of keys"));
-    };
     let mut out = decode_section(section, &table)?;
     out.typed = typed;
     Ok(out)

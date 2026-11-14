@@ -29,6 +29,14 @@ pub const PAGE_SUMMARY: &str = "page {n} of SeoulPlan.{key}'s row lists, which {
 {ranges}. ";
 /// `PAGE_RANGE`, with `{list}`, `{first}` and `{last}` (the numbers with thousands separators).
 pub const PAGE_RANGE: &str = "{list} rows {first} to {last}";
+/// The section module's summary after [`SECTION_SUMMARY`] when its pages are grouped ([`super::grouped`]), with
+/// `{pages}`.
+pub const SECTION_GROUPED: &str = "Its elements' rows are on its {pages} pages, one group of elements each (each \
+page's header names its group's first element), each page numbering its own rows and Strings; rejoin puts each list \
+back together in page order. ";
+/// A grouped page's summary, with `{n}`, `{key}`, `{start}`, `{count}` and `{section}`.
+pub const PAGE_GROUPED: &str = "page {n} of SeoulPlan.{key}: its group of elements from {start}, {count} elements, \
+their rows numbered on this page alone; {section} rejoins the pages in order. ";
 /// Joins page ranges (`"; ".join`).
 const RANGE_JOIN: &str = "; ";
 /// Joins moved lists (`", ".join`).
@@ -80,6 +88,43 @@ pub fn header(key: &str, name: &str, which: HeaderFor<'_>) -> Result<Header> {
             .replace("{key}", key)
             .replace("{section}", &section_module(key))
             .replace("{ranges}", &page_ranges(ranges)),
+    };
+    let first = format!("{GENERATED_BY}{summary}{HAND_EDIT}");
+    let mirror = MIRROR.replace("{name}", name);
+    Ok(Header::wrapped(true, &[&first, &mirror])?)
+}
+
+/// Which module of a grouped section a header is for.
+#[derive(Clone, Copy, Debug)]
+pub enum Grouped<'a> {
+    /// The section module, with its pages.
+    Section {
+        /// The number of pages.
+        pages: usize,
+    },
+    /// Page `n` (from 1).
+    Page {
+        /// The page's number.
+        n: usize,
+        /// Its group's start.
+        start: &'a str,
+        /// Its elements.
+        count: usize,
+    },
+}
+
+/// The header of module `name` of grouped section `key`.
+pub fn grouped_header(key: &str, name: &str, which: Grouped<'_>) -> Result<Header> {
+    let summary = match which {
+        Grouped::Section { pages } => {
+            SECTION_SUMMARY.replace("{key}", key) + &SECTION_GROUPED.replace("{pages}", &pages.to_string())
+        }
+        Grouped::Page { n, start, count } => PAGE_GROUPED
+            .replace("{n}", &n.to_string())
+            .replace("{key}", key)
+            .replace("{start}", start)
+            .replace("{count}", &thousands(count))
+            .replace("{section}", &section_module(key)),
     };
     let first = format!("{GENERATED_BY}{summary}{HAND_EDIT}");
     let mirror = MIRROR.replace("{name}", name);

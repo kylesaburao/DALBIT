@@ -129,6 +129,11 @@ pub fn raw_value(out: &mut String, v: &Value, ind: usize) {
             let parts: Vec<String> = slices.iter().map(|s| format!("{}.{}", s.local, s.key)).collect();
             out.push_str(&format!("join({{{}}})", parts.join(", ")));
         }
+        Value::Expr(Expr::Rejoin(key)) => out.push_str(&format!("rejoin(\"{key}\")")),
+        Value::Expr(Expr::JoinStrings) => out.push_str("joinStrings()"),
+        Value::Expr(Expr::Anchor(a)) => {
+            out.push_str(&format!("anchor(\"{}\", \"{}\", {})", a.element, a.list, a.index))
+        }
         Value::Map(m) if !m.is_empty() => {
             out.push_str("{\n");
             for (k, x) in m.iter() {
