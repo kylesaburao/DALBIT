@@ -5,7 +5,8 @@
 --   Full panel (a deck column w wide): the face is the hot cue pads 1 to 4 and TOOLS in one row of five equal slots, over
 --     the pad grid by column, LOAD, CUE, PLAY then SYNC, LOOP, BRAKE. The page keeps the row's five slots and the grid's two
 --     columns and swaps what is in them: JUMP BACK, SIZE, JUMP FORWARD, HALVE, DOUBLE over BACK (where LOAD stood), CUE, PLAY
---     then BRAKE length, KEY, QUANTIZE. A control's width is its words and a label's padding either side, never under a
+--     then BRAKE length, KEY, QUANTIZE. The two jump pads are equal and narrow (a target and a unit, drawn as the strip's
+--     arrows). A control's width is its words and a label's padding either side, never under a
 --     target; the five slots share what is left equally, and the grid's right column takes what its words need.
 --   Tabs (the cluster's grid and hot cue footprint): the face is LOAD, BRAKE, LOOP over CUE (two cells) and SYNC beside the
 --     hot cue pads; the page is five columns across the same footprint, JUMP BACK, SIZE, JUMP FORWARD, HALVE, DOUBLE over CUE,
@@ -61,6 +62,30 @@ local function columnLeast(m: Metrics, parts: { string }): number
 		least = math.max(least, leastWidth(m, part))
 	end
 	return least
+end
+
+-- The page row's widths: the two jump pads equal and narrow (a target and a unit, the board's 48 px, or what the words
+-- under them in `below` need), the other columns taking their words and sharing what is left (fit); over-full they shrink
+-- as fit does.
+local function pageWidths(m: Metrics, mins: { number }, total: number, jumpW: number): { number }
+	local rest = {}
+	for index, least in mins do
+		if PAGE_ROW[index] ~= DeckPart.JumpBack and PAGE_ROW[index] ~= DeckPart.JumpFwd then
+			table.insert(rest, least)
+		end
+	end
+	local shared = MixLayoutDeck.fit(rest, total - 2 * jumpW - 2 * m.gap, m.gap, m.rowH)
+	local widths: { number } = {}
+	local next = 1
+	for index, part in PAGE_ROW do
+		if part == DeckPart.JumpBack or part == DeckPart.JumpFwd then
+			widths[index] = jumpW
+		else
+			widths[index] = shared[next]
+			next += 1
+		end
+	end
+	return widths
 end
 
 function MixLayoutDeck.fit(mins: { number }, total: number, gap: number, floor: number): { number }
@@ -127,7 +152,7 @@ function MixLayoutDeck.addFullControls(
 		addTransport(ctx, id, MixPanelNames.TransportFull, x, gridY, cell, true)
 		return
 	end
-	putRun(ctx, id, PAGE_ROW, x, rowY, MixLayoutDeck.fit(rowMins(m), w, m.gap, m.rowH))
+	putRun(ctx, id, PAGE_ROW, x, rowY, pageWidths(m, rowMins(m), w, m.rowH + m.unit))
 	-- the grid's right column takes what its words need, the left the rest
 	local right = columnLeast(m, PAGE_FULL_RIGHT)
 	local left = math.max(columnLeast(m, PAGE_FULL_LEFT), gridW - m.gap - right)
@@ -156,7 +181,13 @@ function MixLayoutDeck.addTabsControls(
 	for index, above in PAGE_ROW do
 		table.insert(mins, math.max(leastWidth(m, above), leastWidth(m, PAGE_TABS_BELOW[index])))
 	end
-	local widths = MixLayoutDeck.fit(mins, hot.x + hot.w - grid.x, m.gap, m.rowH)
+	local jumpW = m.rowH + m.unit
+	for index, above in PAGE_ROW do
+		if above == DeckPart.JumpBack or above == DeckPart.JumpFwd then
+			jumpW = math.max(jumpW, mins[index]) -- the words under a jump pad fit its column
+		end
+	end
+	local widths = pageWidths(m, mins, hot.x + hot.w - grid.x, jumpW)
 	putRun(ctx, id, PAGE_ROW, grid.x, grid.y, widths)
 	putRun(ctx, id, PAGE_TABS_BELOW, grid.x, grid.y + m.rowH + m.gap, widths)
 end

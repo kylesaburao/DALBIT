@@ -8,6 +8,7 @@
 --   Names.deck(id, part), Names.channel(id, part)   an element's name for one deck or channel
 --   Names.displayTitle(name)   a library track's name without its trailing parenthesised library and artist credit
 --   Words       format words: the BRAKE length's (BrakePart, BrakeOne, BrakeMany) and the LOOP pad's (Loop)
+--   JumpArrow   the jump pads by part: true when the arrow drawn on it points left
 --   Text        the longest words each element holds (upper case, no middle dot), what the layout sizes against
 --   TransportFull, TransportTabs   a deck's transport pads by column (full, six) or by row (tabs, five); TransportTabsSpan the
 --               cells a tabs pad spans (CUE two); KnobOrder the knobs' order
@@ -224,7 +225,7 @@ local Text: { [string]: string } = table.freeze({
 	[DeckPart.Halve] = "HALVE",
 	[DeckPart.Double] = "DOUBLE",
 	[DeckPart.Quantize] = "QUANTIZE",
-	[DeckPart.JumpBack] = "<", -- the jump arrows (no arrow glyph is among the HUD icons)
+	[DeckPart.JumpBack] = "<", -- the jump pads' words (their name and the layout's sizing); the panel draws JumpArrow instead
 	[DeckPart.JumpFwd] = ">",
 	[DeckPart.Brake] = "BRAKE",
 	[DeckPart.BrakeLength] = "1/2 BEAT", -- the widest of the BRAKE length's words (MixPanelInputRules.brakeLengthWord)
@@ -404,8 +405,15 @@ local function focusGraph(here: Present): Graph
 	return graph
 end
 
+-- the jump pads draw MixStripArrow's triangle, not their words: true points left (the strip's drawn arrow, WaveStrip board)
+local JumpArrow: { [string]: boolean } = table.freeze({
+	[DeckPart.JumpBack] = true,
+	[DeckPart.JumpFwd] = false,
+})
+
 return table.freeze({
 	Element = Element,
+	JumpArrow = JumpArrow,
 	DeckPart = DeckPart,
 	ChannelPart = ChannelPart,
 	PadParts = PadParts,

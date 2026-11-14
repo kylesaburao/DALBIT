@@ -270,6 +270,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 				MixPanelStack.role(piece.stack, textRole)
 			end
 		end
+		MixPanelMake.tintArrow(piece, scale)
 	end
 
 	local function setLit(name: string, on: boolean)
@@ -500,7 +501,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 
 	-- a button's words: what render gave it (a LOOP's number, a SIZE) else the layout's (TOOLS or BACK on the same button)
 	local function showButtonWords(name: string, piece: Piece, entry: MixPanelLayout.Entry)
-		if entry.kind ~= Kind.Button or piece.pad ~= nil then
+		if entry.kind ~= Kind.Button or piece.pad ~= nil or piece.arrow ~= nil then
 			return
 		end
 		local words = if rowWords[name] ~= nil then rowWords[name] else entry.text

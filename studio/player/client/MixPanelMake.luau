@@ -9,6 +9,7 @@
 -- HudText's. MixPanelView places and paints what it returns, and fits each text row's words to its row.
 --   MixPanelMake.piece(name, entry, deps) -> Piece   deps: scope (a jog's), shown() (the panel shows), warn(reason) (once)
 --   MixPanelMake.radii() -> MixPanelPieces.Radii     the corner radii MixPanelPieces.corner reads (Kit.Display's, scale 1)
+--   MixPanelMake.tintArrow(piece, scale)             a jump pad's arrow sized at the scale, in its button's text colour
 --   MixPanelMake.align(label, entry)                 a text row's alignment for its entry, set again on each layout
 --   MixPanelMake.Child                               the named parts a control piece keeps (Dial, Rail, Handle)
 --   MixPanelMake.RowText                             the text rows' tiers and fit (MixPanelText over MixPanelNames.Tone)
@@ -21,6 +22,8 @@ local HudLook = require("./HudLook")
 local HudText = require("./HudText")
 local MixPanelClientConfig = require("../DalbitMix/MixPanelClientConfig")
 local MixPanelFocus = require("./MixPanelFocus")
+local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
+local MixWaveArrow = require("./MixWaveArrow")
 local MixPanelJog = require("./MixPanelJog")
 local MixPanelLayout = require("../DalbitMix/MixPanelLayout")
 local MixPanelNames = require("../DalbitMix/MixPanelNames")
@@ -61,6 +64,7 @@ export type Piece = {
 	centre: Frame?, -- a fader's centre mark
 	click: Frame?, -- a knob's centre-click mark
 	pad: MixPanelPads.Pad?, -- a hot cue pad's words and clear line
+	arrow: Frame?, -- a jump pad's drawn arrow (MixWaveArrow), in place of its words
 	stack: MixPanelStack.Stack?, -- a two-line button's hint over its value (SIZE, the BRAKE length)
 	tone: string?, -- a text row's tone when it was made (its size and role follow it)
 	handleRing: UIStroke?, -- a fader handle's ring (its Lit ring, Disabled while the fader is unavailable)
@@ -244,7 +248,13 @@ local function makeGraphic(name: string, entry: MixPanelLayout.Entry): Piece
 end
 
 local function makeButton(name: string, entry: MixPanelLayout.Entry): Piece
-	local button = HudText.new("TextButton", nil, { text = entry.text, size = HudText.Size.Label })
+	local target = MixPanelInputRules.target(name)
+	local pointsLeft = if target ~= nil and target.part ~= nil then MixPanelNames.JumpArrow[target.part] else nil
+	local button = HudText.new(
+		"TextButton",
+		nil,
+		{ text = if pointsLeft ~= nil then "" else entry.text, size = HudText.Size.Label }
+	)
 	glass(button)
 	HudLook.corner(button)
 	-- the house button ring, inside the face's edge (HudChips.ring), so a pad's ring never reaches past its box
@@ -254,12 +264,37 @@ local function makeButton(name: string, entry: MixPanelLayout.Entry): Piece
 	elseif entry.hint ~= nil then
 		piece.stack = MixPanelStack.new(button, entry.hint, if entry.text ~= nil then entry.text else "")
 	end
+	if pointsLeft ~= nil then
+		-- the jump pads' arrow is the strip's triangle (MixStripArrow), tinted with the button's words by tintArrow
+		local arrow = MixWaveArrow.new(button, pointsLeft, HudLook.color(Name.Led), {})
+		arrow.AnchorPoint = Vector2.new(HALF, HALF)
+		arrow.Position = UDim2.fromScale(HALF, HALF)
+		arrow.Size = MixWaveArrow.size(1)
+		arrow.Active = false
+		piece.arrow = arrow
+	end
 	if name == Element.DecksDisc then
 		local icon = HudIcons.new(button, EdgeIcons.Decks)
 		icon.AnchorPoint = Vector2.new(HALF, HALF)
 		icon.Position = UDim2.fromScale(HALF, HALF)
 	end
 	return piece
+end
+
+-- A jump pad's arrow at the panel's scale, in the colour and transparency its button's words have now.
+function MixPanelMake.tintArrow(piece: Piece, scale: number)
+	local arrow = piece.arrow
+	local button = piece.frame :: TextButton
+	if arrow == nil then
+		return
+	end
+	arrow.Size = MixWaveArrow.size(scale)
+	for _, band in arrow:GetChildren() do
+		if band:IsA("Frame") then
+			band.BackgroundColor3 = button.TextColor3
+			band.BackgroundTransparency = button.TextTransparency
+		end
+	end
 end
 
 function MixPanelMake.piece(name: string, entry: MixPanelLayout.Entry, deps: Deps): Piece

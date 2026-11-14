@@ -1028,6 +1028,38 @@ test(
 	end
 )
 
+test(
+	"tools page: the two jump pads are equal and narrower than SIZE, HALVE and DOUBLE, at every size (the WaveStrip board)",
+	function()
+		local checked = 0
+		eachState(false, function(case, result)
+			for _, id in Deck.Ids do
+				local back = result.elements[MixPanelNames.deck(id, DeckPart.JumpBack)]
+				local fwd = result.elements[MixPanelNames.deck(id, DeckPart.JumpFwd)]
+				if back == nil or fwd == nil then
+					continue
+				end
+				checked += 1
+				expect(math.abs(back.rect.w - fwd.rect.w) < EPS, `{label(case, result)}: the jump pads differ in width`)
+				if result.mode == Mode.Full then
+					for _, part in { DeckPart.Size, DeckPart.Halve, DeckPart.Double } do
+						local other = result.elements[MixPanelNames.deck(id, part)]
+						expect(
+							back.rect.w < other.rect.w,
+							`{label(case, result)}: the jump pads {back.rect.w / result.scale} are not narrower than {part} {other.rect.w / result.scale}`
+						)
+					end
+				end
+				expect(
+					back.rect.w >= MixConfig.Input.TouchTarget * result.scale - EPS,
+					`{label(case, result)}: under a target`
+				)
+			end
+		end)
+		expect(checked > 0, "no size shows a TOOLS page")
+	end
+)
+
 test("track list: it starts under the strip, which stays whole (brief 61 item 231)", function()
 	for _, case in CASES do
 		for _, id in Deck.Ids do
