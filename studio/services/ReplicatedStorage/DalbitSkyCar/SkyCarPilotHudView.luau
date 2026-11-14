@@ -17,6 +17,8 @@
 --       UP, DOWN and BOOST buttons (Lit while held); never on a gamepad or keyboard
 --   SkyCarPilotHudView.toast(limit, tooHigh, words) -> string?   TOO HIGH while EXIT's answer shows, else TURN BACK
 --       while the car is at a limit, else nil
+--   SkyCarPilotHudView.marker(studs, words, metersPerStud) -> string   the indoor summon marker's label (item 9): "SKY CAR 42 M",
+--       the car's distance in whole metres
 --   SkyCarPilotHudView.passenger(r, name, words, metersPerStud) -> Passenger   the passenger panel's words: title, the
 --       pilot's name in its own case, speed and height; no state word, no controls (Parts section 7)
 -- Names: Input, Look. Types: Look, Input, Readout, Words, Keys, Caps, Controls, Control, Passenger.
@@ -55,6 +57,7 @@ export type Words = {
 	Lock: string,
 	Locked: string,
 	Exit: string,
+	MarkerFormat: string,
 	TooHigh: string,
 	TurnBack: string,
 }
@@ -159,6 +162,10 @@ function SkyCarPilotHudView.toast(limit: boolean, tooHigh: boolean, words: Words
 		return words.TurnBack
 	end
 	return nil
+end
+
+function SkyCarPilotHudView.marker(studs: number, words: Words, metersPerStud: number): string
+	return string.format(words.MarkerFormat, metres(studs, metersPerStud))
 end
 
 function SkyCarPilotHudView.passenger(r: Readout, name: string, words: Words, metersPerStud: number): Passenger

@@ -2,7 +2,7 @@
 -- The party marker's own drawing (PartyHud): the two pieces the shared HUD components (docs/detail-notes/36/
 -- hud-components.md) have no counterpart for. The chips, icons and rule the party HUD and the DESK panel show are
 -- HudChips', HudIcons' and HudLines'.
---   PartyLook.brassLabel(parent, words, icon, height) -> Label   the in-world label (design-system 5.17): glass at
+--   PartyLook.brassLabel(parent, words, icon, height) -> Label   (root, edge and its words' text) the in-world label (design-system 5.17): glass at
 --       LabelGlassTransparency in a Hairline brass frame (LabelFrame; label.edge, its UIStroke), CornerRadius, the
 --       HudIcons glyph `icon` at IconSize.S then the words in the world face (HudText.Face.World), centred; height
 --       design px tall, as wide as its parent
@@ -32,7 +32,7 @@ local INST = PartyNames.Inst
 
 local PartyLook = {}
 
-export type Label = { root: Frame, edge: UIStroke }
+export type Label = { root: Frame, edge: UIStroke, text: TextLabel }
 export type Chevron = { root: Frame, bars: { { frame: Frame, length: number } } }
 
 -- the chevron: two strokes on its own ChevronWidth by ChevronHeight grid, a stroke's half in from its edges
@@ -113,7 +113,7 @@ function PartyLook.brassLabel(parent: Instance, words: string, icon: string, hei
 	local text: TextLabel = HudText.new("TextLabel", box, { text = words, size = HudText.Size.Chip, face = face })
 	text.LayoutOrder = 2
 	text.Size = UDim2.new(0, math.ceil(HudText.width(words, HudText.Size.Chip, nil, face)), 1, 0)
-	return { root = box, edge = edge }
+	return { root = box, edge = edge, text = text }
 end
 
 return table.freeze(PartyLook)
