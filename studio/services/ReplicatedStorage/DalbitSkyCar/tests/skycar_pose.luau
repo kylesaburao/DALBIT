@@ -422,6 +422,77 @@ test("the pad lights rise over the descent onto the pad and fall after touchdown
 	near(SkyCarPose.settled(look(State.Returning, descent(0.25), {}, false, 0), C).padGlow, 0.25, "settled mid-descent")
 end)
 
+-- ---------------------------------------------------------------- lamps
+local END_A, END_B = SkyCarNames.thrusterEnd(1), SkyCarNames.thrusterEnd(2)
+
+local function targets(lamp: SkyCarPose.Lamp): SkyCarPose.LampTargets
+	local into: SkyCarPose.LampTargets = {
+		head = { [END_A] = 0, [END_B] = 0 },
+		tail = { [END_A] = 0, [END_B] = 0 },
+		plate = { [END_A] = false, [END_B] = false },
+		landing = 0,
+	}
+	SkyCarPose.lampTargets(into, lamp, C)
+	return into
+end
+
+local function lampIn(player: boolean, piloted: boolean, moving: boolean, tail: number, height: number): SkyCarPose.Lamp
+	return { player = player, piloted = piloted, moving = moving, tail = tail, height = height }
+end
+
+test("lamps: a seated pilot lights the head at the far end and the tail at the tail end", function()
+	local t = targets(lampIn(true, true, false, END_A, C.Landing.Light.Range + 1))
+	near(t.head[END_B], C.Lamps.HeadLevel, "head at the end the pilot faces")
+	near(t.head[END_A], 0, "no head at the tail end")
+	near(t.tail[END_A], C.Lamps.TailLevel, "tail at the tail end")
+	near(t.tail[END_B], 0, "no tail at the head end")
+	local u = targets(lampIn(true, true, false, END_B, 0))
+	near(u.head[END_A], C.Lamps.HeadLevel, "swapped: head at A")
+	near(u.tail[END_B], C.Lamps.TailLevel, "swapped: tail at B")
+end)
+
+test("lamps: a parked empty player car and every fleet car stay dark, a drop-in or fly-off lights", function()
+	local parked = targets(lampIn(true, false, false, END_A, 0))
+	local fleet = targets(lampIn(false, true, true, END_A, 0))
+	for _, e in { END_A, END_B } do
+		near(parked.head[e] + parked.tail[e], 0, "parked empty is dark")
+		near(fleet.head[e] + fleet.tail[e], 0, "a fleet car is dark")
+		check(not fleet.plate[e], "a fleet car's plate is off")
+	end
+	near(parked.landing + fleet.landing, 0, "no landing light when dark")
+	local flying = targets(lampIn(true, false, true, END_B, 0))
+	near(flying.head[END_A], C.Lamps.HeadLevel, "a scripted flight lights the head")
+end)
+
+test("lamps: the plate is lit at the tail end of any player car, even parked", function()
+	local t = targets(lampIn(true, false, false, END_A, 0))
+	check(t.plate[END_A] and not t.plate[END_B], "parked: only the tail end's plate")
+	local u = targets(lampIn(true, true, false, END_B, 0))
+	check(u.plate[END_B] and not u.plate[END_A], "the tail follows the pilot's bench")
+end)
+
+test("lamps: the landing light is on only within its reach", function()
+	near(targets(lampIn(true, true, false, END_A, C.Landing.Light.Range)).landing, 1, "at the reach")
+	near(targets(lampIn(true, true, false, END_A, C.Landing.Light.Range + 0.5)).landing, 0, "beyond the reach")
+end)
+
+test("lamps: levels cross-fade over GlowTime and a car with no lamps is dark", function()
+	local lit = look(State.Docked, nil, {}, false, 0)
+	check(SkyCarPose.settled(lit, C).lamps.landing == 0, "no lamp input: dark")
+	lit.lamp = lampIn(true, true, false, END_A, 0)
+	local L = SkyCarPose.settled(look(State.Docked, nil, {}, false, 0), C)
+	SkyCarPose.step(L, lit, C)
+	near(L.lamps.head[END_B], 0, "no jump at the first frame's clock")
+	lit.now = C.GlowTime / 2
+	SkyCarPose.step(L, lit, C)
+	near(L.lamps.head[END_B], C.Lamps.HeadLevel / 2, "half way")
+	lit.now = C.GlowTime * 2
+	SkyCarPose.step(L, lit, C)
+	near(L.lamps.head[END_B], C.Lamps.HeadLevel, "head up")
+	near(L.lamps.tail[END_A], C.Lamps.TailLevel, "tail up")
+	check(L.lamps.plate[END_A], "plate lit")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

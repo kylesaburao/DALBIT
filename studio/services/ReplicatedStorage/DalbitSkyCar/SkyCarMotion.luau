@@ -41,6 +41,13 @@
 --     chosen in the descent (SkyCarPadLights.nearest To, taken only when its lights' centre is nearer To than From, so
 --     lights not yet streamed in never light the pad the car left; tried each frame of the descent until one is taken),
 --     and let go once the glow is back at 0 after the descent, so a later car landing there has it alone.
+--   - the trim (brief 69 items 36, 37, 64, 72): each lamp's Head and Tail and the landing light's Lens fade between
+--     transparency 1 and their LitTransparency attribute by levels.lamps (SkyCarPose.lampTargets), their light's
+--     Brightness level times its built one and Enabled above level 0, no colour written; look.lamp is read from the
+--     car's attributes each frame (Owner marks a player's car, Piloted its seated pilot, Tail the plate end, a
+--     scripted flight of a player car its drop-in or fly-off, the height SkyCarProbe's while piloted else the path's).
+--     Each plate's Gui is Enabled while its end is lit; its Word is the Plate attribute and its Pilot the Owner's
+--     DisplayName in its own case (PilotFit shrinks a long one)
 --   - Start may lie ahead of the server clock (the server waits for the parked car to settle at HoverLow): until then
 --     the car keeps its rest pose, with no motion.
 -- A part or joint a frame would leave where it is is not written. The per-car records, the Look and the Levels are made
@@ -61,7 +68,9 @@
 -- Types: Car.
 -- ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarMotion. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarMotion.luau.
+local Players = game:GetService("Players")
 local Scope = require("../DalbitShared/Scope")
+local SkyCarPilotNames = require("./SkyCarPilotNames")
 local SkyCarFlight = require("./SkyCarFlight")
 local SkyCarFlown = require("./SkyCarFlown")
 local SkyCarNames = require("./SkyCarNames")
@@ -80,7 +89,12 @@ type CarState = SkyCarTypes.CarState
 type Pad = SkyCarTypes.Pad
 
 -- a part a level fades: its built Transparency at level 1, unseen at 0; its Light's brightness with it
-type Fade = { part: BasePart, built: number, light: Light?, bright: number }
+-- (switches: its light's Enabled follows the level above 0)
+type Fade = { part: BasePart, built: number, light: Light?, bright: number, switches: boolean }
+-- a lamp: its end (SkyCarNames.thrusterEnd's) and the fades of its Head and Tail
+type LampFade = { end_: number, head: Fade?, tail: Fade? }
+-- a plate at an end: its Gui and the labels it shows the plate's word and the pilot's name on
+type PlateGui = { end_: number, gui: SurfaceGui, word: TextLabel, pilot: TextLabel }
 -- a door's gas strut: its part and Motor6D from Root, its two ends in Root's frame (to at the door's level 0), its built
 -- thickness, and the door level it was last aimed at (nil: not yet aimed)
 type Strut = { part: BasePart, joint: Motor6D, from: Vector3, to: Vector3, built: Vector3, aimed: number? }
@@ -111,6 +125,12 @@ export type Car = {
 	pods: { [number]: Rig },
 	podGlows: { Fade },
 	cruiseGlows: { [number]: Fade },
+	lamps: { LampFade },
+	landing: Fade?,
+	plates: { PlateGui },
+	-- the lamp inputs (look.lamp), made once, and the plate's texts as last set (nil: not yet set)
+	lamp: SkyCarPose.Lamp,
+	texts: { word: string?, pilot: string? },
 	look: SkyCarPose.Look,
 	levels: SkyCarPose.Levels,
 	plan: SkyCarPath.Plan?,
@@ -140,6 +160,9 @@ local MODULE = "SkyCarMotion"
 local ATTR, PART, CLASS, STATE = SkyCarNames.Attr, SkyCarNames.Part, SkyCarNames.Class, SkyCarNames.State
 local JOINT = SkyCarNames.Joint
 local OCCUPANT = "Occupant" -- the Seat property followed
+local GUI, LABEL = "SurfaceGui", "TextLabel" -- the plate's classes (SkyCarNames.Class names neither)
+local OWNER, PLATE, TAIL = SkyCarPilotNames.Attr.Owner, SkyCarPilotNames.Attr.Plate, SkyCarPilotNames.Attr.Tail
+local TAIL_DEFAULT = SkyCarNames.thrusterEnd(#PART.Cruise) -- the tail end before the server writes one
 -- the car states that fly a path
 local FLIES: { [string]: boolean } = { [STATE.Flying] = true, [STATE.Returning] = true }
 local KNOWN: { [string]: CarState } = {
@@ -189,7 +212,57 @@ local function fadeOf(car: Car, name: string): Fade?
 	end
 	local p = part :: BasePart
 	local light = p:FindFirstChildWhichIsA(CLASS.Light) :: Light?
-	return { part = p, built = p.Transparency, light = light, bright = if light ~= nil then light.Brightness else 0 }
+	return {
+		part = p,
+		built = p.Transparency,
+		light = light,
+		bright = if light ~= nil then light.Brightness else 0,
+		switches = false,
+	}
+end
+
+-- the fade of a lamp part built unlit: its level 1 is the transparency its LitTransparency attribute holds, its light
+-- switched on above level 0
+local function litFadeOf(car: Car, name: string): Fade?
+	local fade = fadeOf(car, name)
+	if fade == nil then
+		return nil
+	end
+	local lit = numberAttr(fade.part, ATTR.LitTransparency)
+	if lit == nil then
+		warnOnce(car, name .. " has no " .. ATTR.LitTransparency)
+		return nil
+	end
+	fade.built, fade.switches = lit, true
+	return fade
+end
+
+-- the car's plates (their Guis and labels), left out (warned) where the car lacks one: a template built before the trim
+local function readPlates(car: Car)
+	for i, names in PART.Plates do
+		local gui, word, pilot = find(car.model, names.Gui), find(car.model, names.Word), find(car.model, names.Pilot)
+		if gui ~= nil and gui:IsA(GUI) and word ~= nil and word:IsA(LABEL) and pilot ~= nil and pilot:IsA(LABEL) then
+			table.insert(car.plates, {
+				end_ = SkyCarNames.thrusterEnd(i),
+				gui = gui :: SurfaceGui,
+				word = word :: TextLabel,
+				pilot = pilot :: TextLabel,
+			})
+		else
+			warnOnce(car, "has no " .. names.name .. " screen")
+		end
+	end
+end
+
+local function readLamps(car: Car)
+	for _, names in PART.Lamps do
+		table.insert(
+			car.lamps,
+			{ end_ = names.End, head = litFadeOf(car, names.Head), tail = litFadeOf(car, names.Tail) }
+		)
+	end
+	local landing = PART.Landing
+	car.landing = litFadeOf(car, landing.Lens)
 end
 
 -- the Motor6D named for the rig or strut name in the car's joints, or nil (warned) where the car lacks it
@@ -309,6 +382,11 @@ local function readParts(car: Car)
 			car.cruiseGlows[i] = glow
 		end
 	end
+	-- a template built before the trim has none of it: nothing to follow, and no warning
+	if find(car.model, PART.Landing.name) ~= nil then
+		readLamps(car)
+		readPlates(car)
+	end
 end
 
 -- a pad record for SkyCarPath from a flight attribute's CFrame (its touchdown point and out direction) and climb
@@ -409,6 +487,9 @@ local function onAttribute(car: Car, name: string)
 		car.flown.landed = false
 	elseif name == ATTR.SteerAt then
 		readSteer(car)
+	elseif name == OWNER or name == PLATE then
+		car.lamp.player = car.model:GetAttribute(OWNER) ~= nil
+		car.texts = {}
 	end
 end
 
@@ -448,6 +529,19 @@ local function readFlown(car: Car)
 	car.look.flown, car.look.motion = car.flown, nil
 end
 
+-- look.lamp for this frame: a player's car (Owner), its pilot seated (Piloted), a scripted drop-in or fly-off (a player
+-- car flying a path unpiloted), the tail end and the height over the ground below
+local function readLamp(car: Car)
+	local lamp, model = car.lamp, car.model
+	local tail = model:GetAttribute(TAIL)
+	lamp.piloted = car.piloted
+	lamp.moving = not car.piloted and FLIES[car.look.state] == true
+	lamp.tail = if type(tail) == "number" then tail else TAIL_DEFAULT
+	local motion = car.look.motion
+	lamp.height = if car.piloted then car.flown.height elseif motion ~= nil then motion.height else 0
+	car.look.lamp = lamp
+end
+
 function SkyCarMotion.track(model: Model, cfg: Config, lights: SkyCarPadLights.Lights, now: number): Car?
 	local root = model.PrimaryPart
 	if root == nil then
@@ -479,6 +573,17 @@ function SkyCarMotion.track(model: Model, cfg: Config, lights: SkyCarPadLights.L
 		pods = {},
 		podGlows = {},
 		cruiseGlows = {},
+		lamps = {},
+		landing = nil,
+		plates = {},
+		lamp = {
+			player = model:GetAttribute(OWNER) ~= nil,
+			piloted = model:GetAttribute(ATTR.Piloted) ~= nil,
+			moving = false,
+			tail = TAIL_DEFAULT,
+			height = 0,
+		},
+		texts = {},
 		look = look,
 		levels = SkyCarPose.settled(look, cfg),
 		plan = nil,
@@ -508,6 +613,7 @@ function SkyCarMotion.track(model: Model, cfg: Config, lights: SkyCarPadLights.L
 		readFlown(car)
 	end
 	-- settled again now the parts, state and seats are read
+	readLamp(car)
 	car.levels = SkyCarPose.settled(look, cfg)
 	scope:add(model.AttributeChanged:Connect(function(name: string)
 		onAttribute(car, name)
@@ -529,6 +635,9 @@ local function setFade(fade: Fade, level: number)
 	local light = fade.light
 	if light ~= nil and math.abs(light.Brightness - fade.bright * level) > STILL then
 		light.Brightness = fade.bright * level
+	end
+	if light ~= nil and fade.switches and light.Enabled ~= (level > 0) then
+		light.Enabled = level > 0
 	end
 end
 
@@ -601,6 +710,56 @@ local function restPose(car: Car): CFrame
 	return CFrame.lookAt(at, at + flat)
 end
 
+-- a label's text, written when it differs
+local function setText(label: TextLabel, text: string)
+	if label.Text ~= text then
+		label.Text = text
+	end
+end
+
+-- the plates' Word (the Plate attribute) and Pilot (the Owner's DisplayName, its own case), set again until the owner
+-- is known (their Player may not have replicated yet), and each Gui enabled while its end is lit
+local function updatePlates(car: Car)
+	local word, owner = car.model:GetAttribute(PLATE), car.model:GetAttribute(OWNER)
+	local player = if type(owner) == "number" then Players:GetPlayerByUserId(owner) else nil
+	local name = if player ~= nil then player.DisplayName else nil
+	local texts = car.texts
+	if type(word) == "string" and texts.word ~= word then
+		texts.word = word
+		for _, plate in car.plates do
+			setText(plate.word, word)
+		end
+	end
+	if name ~= nil and texts.pilot ~= name then
+		texts.pilot = name
+		for _, plate in car.plates do
+			setText(plate.pilot, name)
+		end
+	end
+	local lit = car.levels.lamps.plate
+	for _, plate in car.plates do
+		local on = lit[plate.end_] == true
+		if plate.gui.Enabled ~= on then
+			plate.gui.Enabled = on
+		end
+	end
+end
+
+local function applyLamps(car: Car)
+	local lamps = car.levels.lamps
+	for _, lamp in car.lamps do
+		if lamp.head ~= nil then
+			setFade(lamp.head, lamps.head[lamp.end_])
+		end
+		if lamp.tail ~= nil then
+			setFade(lamp.tail, lamps.tail[lamp.end_])
+		end
+	end
+	if car.landing ~= nil then
+		setFade(car.landing, lamps.landing)
+	end
+end
+
 local function applyParts(car: Car)
 	local levels = car.levels
 	for i, fades in car.belts do
@@ -624,6 +783,8 @@ local function applyParts(car: Car)
 	for i, glow in car.cruiseGlows do
 		setFade(glow, levels.thrust[i])
 	end
+	applyLamps(car)
+	updatePlates(car)
 end
 
 -- the landing pad's lights: chosen in the descent, at padGlow, let go once back at 0 after it
@@ -662,6 +823,7 @@ function SkyCarMotion.step(car: Car, now: number)
 		look.flown = nil
 		flight = flightPose(car, now)
 	end
+	readLamp(car)
 	SkyCarPose.step(car.levels, look, car.cfg)
 	local root = car.root
 	if car.piloted then

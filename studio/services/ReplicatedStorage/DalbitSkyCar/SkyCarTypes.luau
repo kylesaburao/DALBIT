@@ -72,6 +72,9 @@ export type SteerRound = {
 	EaseSettle: number,
 }
 
+export type Lamps = { HeadLevel: number, TailLevel: number }
+export type Landing = { Light: { Range: number } }
+
 export type Config = {
 	Names: Names,
 	Seats: number,
@@ -112,6 +115,8 @@ export type Config = {
 	PitchLow: number,
 	PitchHigh: number,
 	PadGlowTime: number,
+	Lamps: Lamps,
+	Landing: Landing,
 	ExitBack: number,
 	ExitGap: number,
 	Words: Words,
