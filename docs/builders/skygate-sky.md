@@ -1,5 +1,44 @@
 # skygate-sky: SKY GATE's sky floors, fitted out (brief 64 item 32)
 
+## Pause record (2026-11-13, form: pause; the user closing out after the sky car save)
+
+- **Phase / step:** brief 67 is done through turn B, live (below). Brief 68 (the SKY CAR, dir1's sky-car): skygate-sky
+  is the park's owner reviewer only, and every review it was sent is answered OK. Nothing of mine is building.
+- **HEAD:** this record's landing on main (the PAUSED reply names it). Nothing uncommitted. Worktree kept:
+  `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-skygate-sky-mask` (`skygate-sky-mask-cancel` 0ba8f5259, not landed, open item
+  below). Worktrees removed at the takeover: `-skygate-sky` and `-skygate-sky-docs`, both landed. The old
+  `skygate-sky-67-*` branches stay (the director: leave them).
+- **Place:** nothing of mine changed since turn B. Its live sums are context.sums 09f081928 (22,338 / 130148377) and
+  the Building's at 0dd53567c. No transient changes, no backups, no half-built folders.
+- **Brief 68 park reviews**, all read-only and all OK, read on `sky-car-68-bays` (not on main at the pause):
+  - Updraft stand boxes `sky-car-68-updraft` 6a8d596a6: a stand box joins ParkEdge1's Spared, so the gate and the
+    ledge deck aren't caught, and nothing else in the park changes. Test nit sent: the park case in
+    `studio/player/tests/updraft_skycar.luau:339-370` exercises ParkEdge2 against the fixture; the bay is on ParkEdge1.
+  - The gate dd6675603 (the director listed it as a751c24fe, which is b6's shared-surface commit): runs either side of
+    x 74 to 86; the study, its closers and SkyGateParkPlan.luau unchanged.
+  - Kit 16a8335d8: `Kit.SkyCar.Bar.Name`, read by PlaceNames. It's MOONLIGHT's bay bar, and it merges at the bays'
+    turn, since the Rust build reads it.
+  - The runs 0b407c4e1 and 6b3c63d82: `gate_split` parts the lowered rows. The glass ends at the post centres, the
+    rail a set short, the kerb at the gate's blocks.
+  - The fill 7de1ba20c (item 87): the gate's stone reaches back level to the oak deck at 0.9. `GATE_PAST_RUN` and the
+    split-order comment in `run/tower.rs` are mine, asked for and done.
+  - The walk test 98ba24b8a: obstacles grown G/2 (0.25), a fair model, since it only closes gaps under about one
+    0.5 step and no player fits those; all three cases pass (dir1).
+- **Brief 68 answers that change my files:** item 81, "Move the loungers". The fit-out plan's +x deck lounger pair
+  (x 80, 86, z 88 to 96.2), its umbrella and the bin at (72, 90) move aside to keep a clear walk to the gate at
+  x 74 to 86. This is a doc edit to `docs/detail-notes/64/fitout/skygate-sky/plan.md` (Park section), not yet made;
+  nothing is built. East of the gate the four loungers and the side table don't fit (x 86 to 107.1), and west of it
+  the telescope at x 67.5 and the bench at x 51.75 to 60.75 are near, so the new spots are a fine design question
+  (Fable).
+- **Brief 67 state:** turns A and B are live (below). The "Next pass" list below is the work left, none of it
+  started; each item waits for the director.
+- **Waiting on:** the director's pick from the next pass; the bays' MOONLIGHT turn (dir1's) for any re-read it asks.
+- **Resume:**
+  1. Read this file, then `docs/prompts/68-sky-car.md` items 77 to 89.
+  2. Make item 81's plan edit, the loungers moved clear of the gate, once the director agrees the spots.
+  3. Ask the director which next-pass item to start. Start with the Somin warn and the second Somin, which need only
+     code reads, then the mask rebase onto turn B's Build5o.
+
 Started 2026-11-12 by the director (session k-bbq-roblox). The user: "Every floor accessible by the elevators should be
 fully detailed at the level of furniture and construction detail as the moonlight bbq floor".
 
@@ -22,9 +61,8 @@ fully detailed at the level of furniture and construction detail as the moonligh
   `tests/fitout_skygate_sky.rs`.
 - **Brief and plan:** `docs/detail-notes/64/fitout-brief.md`; `docs/detail-notes/64/fitout/skygate-sky/plan.md` with
   five renders beside it.
-- **Worktrees:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-skygate-sky` (brief 67's turn A branches),
-  `-skygate-sky-tea` (`skygate-sky-67-teanames`), `-skygate-sky-docs` (this record). The fit-out plan's branch is
-  `skygate-sky-64-plan`.
+- **Worktrees:** `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-skygate-sky-mask` (`skygate-sky-mask-cancel`) only. The
+  fit-out plan's branch is `skygate-sky-64-plan`.
 - **Sibling:** skygate-lobby (the ground hall).
 - **Models** (`.claude/agents/builder.md` "Fable for fine physical design; Opus orchestrates and builds"): the
   builder that orchestrates the build runs on Opus, as does every implementer and build helper; fine physical design
@@ -81,8 +119,6 @@ fully detailed at the level of furniture and construction detail as the moonligh
   - The mask's first turn: `skygate-sky-mask-cancel` 0ba8f5259 (sky-rain's Build5o.cancel) rebases onto turn B's
     Build5o; dir1's first stamps (SwapStamp.write on each root without one) are now due only on roots turn B did not
     swap.
-- **Worktrees to remove** once the director agrees (all merged): -skygate-sky-5a-npc, -5a-amb, -park, -turnB, -tea,
-  -tidy, -cand.
 - **Found on the resume:**
   - `Build5o.rootNames` asserted that a Floors lobby lies under DalbitContext. Every swap would have asserted once 181 left
     Kit, and no offline test caught it, so L1 fixed it.
