@@ -22,7 +22,10 @@
 -- The jog (brief 61 items 205 and 209): a press inside the top (Rules.jogPoint) holds the deck (ScrubHold) and the track follows the
 -- hand's turn (Scrub, a continuous target time, then ScrubRelease on lift); a press on the edge nudges the tempo from the
 -- accumulated turn (Rules.jogNudge). A knob drag turns it by up or right, and past the knob's edge its mark follows the
--- pointer's angle (Rules.knobAngleValue).
+-- pointer's angle (Rules.knobAngleValue). Click to set (items 227 to 230, MixKnobAimRules and MixPanelKnobAim): over a knob or
+-- its ring margin a ghost stem shows; a mouse press jumps the knob to that angle (fine held: no jump) and the drag carries on
+-- from it; a touch shows the ghost while the finger is down and a lift inside the tap slop sets the knob there. Presses are
+-- taken at the panel level, since a ring margin lies outside the knob's frame.
 -- Keys work only while no TextBox has focus and are bound above the house prompts (the emote wheel's page keys bind one
 -- above Roblox's High; these bind two) returning Sink. Continuous controls (knobs, faders, the crossfader, the tempo fader)
 -- apply at once and send at MixConfig.Rate.ControlHz, the latest value only. HEADPHONE and HEADPHONE LEVEL never leave the
@@ -37,6 +40,8 @@ local DeckMath = require("../DalbitMix/DeckMath")
 local HudLook = require("./HudLook")
 local MixConfig = require("../DalbitMix/MixConfig")
 local MixJogRules = require("../DalbitMix/MixJogRules")
+local MixKnobAimRules = require("../DalbitMix/MixKnobAimRules")
+local MixPanelKnobAim = require("./MixPanelKnobAim")
 local MixScrubRules = require("../DalbitMix/MixScrubRules")
 local MixNames = require("../DalbitMix/MixNames")
 local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
@@ -51,6 +56,7 @@ local Element, DeckPart, ChannelPart = MixPanelNames.Element, MixPanelNames.Deck
 local Kind, Tab = MixPanelNames.Kind, MixPanelNames.Tab
 local TargetKind, JogZone = Rules.Kind, Rules.JogZone
 local Verb, Deck = MixNames.Verb, MixNames.Deck
+local InputKind = MixPanelNames.InputKind
 local MODULE = "MixPanelInput"
 local ACTION_PREFIX = "MixPanel"
 local PRIORITY = Enum.ContextActionPriority.High.Value + 2 -- over the emote wheel's page keys, which sit one over High
@@ -113,6 +119,7 @@ type Drag = {
 	turn: MixPanelInputRules.JogTurn?, -- a jog drag's hand angle and nudge
 	zone: string?, -- a jog drag's zone at the press (JogZone)
 	angular: boolean, -- a knob drag past the knob's edge: its mark follows the pointer's angle
+	aim: number?, -- a touch on a knob: the value a tap sets (a drag past the tap slop drops it)
 	padTimer: thread?,
 	cleared: boolean,
 	touch: boolean,
@@ -154,6 +161,14 @@ local function newInput(deps: Deps): Input
 	local present: { [string]: boolean } = {}
 	local entries: { [string]: MixPanelLayout.Entry } = {}
 	local clickState: MixPanelInputRules.DoubleClick? = nil
+	local knobAim = MixPanelKnobAim.new({
+		view = view,
+		entries = function()
+			return entries
+		end,
+		available = deps.available,
+		isOpen = deps.panel.isOpen,
+	})
 	local phonesOn: { [string]: boolean } = { [Deck.A] = false, [Deck.B] = false }
 	local level = MixConfig.Audio.HeadphoneLevel
 	local focus: string? = nil
@@ -419,6 +434,13 @@ local function newInput(deps: Deps): Input
 			local abs, size = drag.frame.AbsolutePosition, drag.frame.AbsoluteSize
 			local centre = abs + size / 2
 			local radius = math.min(size.X, size.Y) / 2
+			if drag.aim ~= nil then
+				if MixKnobAimRules.isTap(radius, (pos - drag.start).Magnitude) then
+					return -- a finger still inside the tap slop: the ghost stays and a lift jumps
+				end
+				drag.aim = nil
+				knobAim.hide()
+			end
 			drag.angular = drag.angular or Rules.knobOutside(centre.X, centre.Y, pos.X, pos.Y, radius)
 			if drag.angular then
 				apply(drag.name, Rules.knobAngleValue(centre.X, centre.Y, pos.X, pos.Y), false)
@@ -458,6 +480,12 @@ local function newInput(deps: Deps): Input
 			return
 		end
 		drags[input] = nil
+		if drag.entry.kind == Kind.Knob and drag.touch then
+			knobAim.hide()
+			if drag.aim ~= nil then
+				apply(drag.name, drag.aim, false) -- a tap sets the knob where the ghost showed
+			end
+		end
 		if drag.padTimer ~= nil then
 			task.cancel(drag.padTimer :: thread)
 		end
@@ -487,6 +515,43 @@ local function newInput(deps: Deps): Input
 			apply(name, MixConfig.Defaults.Knob, false)
 		end
 		return hit
+	end
+
+	-- a press where a knob aims: a touch shows the ghost and waits for its lift or a drag; a mouse jumps the knob to the aimed
+	-- value (not with fine held) and the drag carries on from there (MixKnobAimRules.drag is knobDrag from the jumped value)
+	local function knobPress(hit: MixPanelKnobAim.Hit, input: InputObject, pos: Vector2)
+		local name = hit.name
+		local entry, target, dial = entries[name], Rules.target(name), view.dial(name)
+		if entry == nil or target == nil or dial == nil or resetValue(name, entry) then
+			return
+		end
+		local touch = input.UserInputType == Enum.UserInputType.Touch
+		local drag: Drag = {
+			name = name,
+			target = target,
+			entry = entry,
+			frame = dial,
+			start = pos,
+			startValue = view.value(name),
+			turn = nil,
+			zone = nil,
+			angular = false,
+			aim = if touch then hit.value else nil,
+			padTimer = nil,
+			cleared = false,
+			touch = touch,
+		}
+		if touch then
+			knobAim.ghost(InputKind.Touch, hit, true)
+		else
+			knobAim.hide()
+			local jump = MixKnobAimRules.pressValue(hit.value, fineHeld())
+			if jump ~= nil then
+				apply(name, jump, false)
+				drag.startValue = view.value(name)
+			end
+		end
+		drags[input] = drag
 	end
 
 	local function onPointer(name: string, frame: GuiObject, entry: MixPanelLayout.Entry, input: InputObject)
@@ -535,11 +600,22 @@ local function newInput(deps: Deps): Input
 			}
 			return
 		end
+		if drags[input] ~= nil then
+			return -- the panel-level press (below) already took it
+		end
+		local pos = Vector2.new(input.Position.X, input.Position.Y)
+		if entry.kind == Kind.Knob then
+			local hit = knobAim.at(pos)
+			if hit ~= nil then
+				knobPress(hit, input, pos)
+				return
+			end
+			frame = view.dial(name) or frame -- a press on a knob's label turns it from the dial's centre
+		end
 		if resetValue(name, entry) then
 			return
 		end
 		local abs, size = frame.AbsolutePosition, frame.AbsoluteSize
-		local pos = Vector2.new(input.Position.X, input.Position.Y)
 		local drag: Drag = {
 			name = name,
 			target = target,
@@ -577,7 +653,20 @@ local function newInput(deps: Deps): Input
 		end))
 	end
 
+	scope:add(UserInputService.InputBegan:Connect(function(input: InputObject)
+		if not isPointer(input) or drags[input] ~= nil then
+			return
+		end
+		local pos = Vector2.new(input.Position.X, input.Position.Y)
+		local hit = knobAim.at(pos) -- a press in a knob's ring margin lands outside its frame
+		if hit ~= nil then
+			knobPress(hit, input, pos)
+		end
+	end))
 	scope:add(UserInputService.InputChanged:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseMovement and next(drags) == nil then
+			knobAim.ghost(InputKind.Mouse, knobAim.at(Vector2.new(input.Position.X, input.Position.Y)), false)
+		end
 		for owner, drag in drags do
 			local moves = input.UserInputType == Enum.UserInputType.MouseMovement
 				and owner.UserInputType == Enum.UserInputType.MouseButton1
@@ -852,6 +941,7 @@ local function newInput(deps: Deps): Input
 		open = now
 		unbindAll()
 		if not open then
+			knobAim.hide()
 			releaseAll()
 			view.setFocus(nil)
 			focus, jogSide = nil, nil
