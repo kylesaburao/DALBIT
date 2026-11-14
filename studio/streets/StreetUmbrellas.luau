@@ -6,9 +6,8 @@
 -- HandOverHeadWalk while they move and walk at StreetLifeConfig.Rain.Hurry times the plan's pace. Both walks play over
 -- the body's own walk (Action priority, not NpcBody's action, so the legs keep NpcBody's stride); an empty id leaves
 -- the plain walk, the umbrella still shown (its pole then up beside the arm). When the rain stops the umbrellas go
--- and the walks stop. With the clients playing the NPCs' animation (NpcAnimSlots.enabled) the walk is a looped record
--- on the body's Over slot, published while the walker moves and stopped when it stands or the rain ends, and the
--- server loads no track for it; with the switch off the walk is a track on the body's Animator, as always.
+-- and the walks stop. The walk is a looped record on the body's Over slot (NpcAnimSlots), published while the walker
+-- moves and stopped when it stands or the rain ends; each client plays it.
 --
 --   StreetUmbrellas.new()          -- the rain's state for the Streets script, which owns it:
 --     :sync(now)                   -- read the rain level at server time now (once each pass)
@@ -30,20 +29,17 @@ local StreetProps = require("./StreetProps")
 local StreetGuests = require("./StreetGuests")
 -- other systems' modules, found at run time by StreetNames' names and typed from their static paths
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
-type NpcBodyApi = typeof(require(ServerScriptService.DalbitNpcs.NpcBody))
 type RainLevelApi = typeof(require(ReplicatedStorage.DalbitSky.RainLevel))
 type NpcAnimSlotsApi = typeof(require(ServerScriptService.DalbitNpcs.NpcAnimSlots))
 type NpcAnimNamesApi = typeof(require(ServerScriptService.DalbitNpcs.NpcAnimNames))
 local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: KitApi
 local DalbitNpcs = ServerScriptService:WaitForChild(N.Module.Npcs)
-local NpcBody = require(DalbitNpcs:WaitForChild(N.Module.NpcBody)) :: NpcBodyApi
 local NpcAnimSlots = require(DalbitNpcs:WaitForChild(N.Module.NpcAnimSlots)) :: NpcAnimSlotsApi
 local NpcAnimNames = require(DalbitNpcs:WaitForChild(N.Module.NpcAnimNames)) :: NpcAnimNamesApi
 
 type Npc = StreetGuests.Guest
--- a dressed body: its rain walk (a track, nil with no upload or when the Over slot carries it) and its umbrella (nil
--- for one that hurries); id is the walk's animation id, slotted whether the Over slot plays it
-type Dressed = { id: number, slotted: boolean, track: AnimationTrack?, prop: Model? }
+-- a dressed body: its rain walk's animation id (0 with no upload) and its umbrella (nil for one that hurries)
+type Dressed = { id: number, prop: Model? }
 
 local StreetUmbrellas = {}
 StreetUmbrellas.__index = StreetUmbrellas
@@ -127,15 +123,9 @@ local function overIsMine(npc: Npc, d: Dressed): boolean
 end
 
 local function undress(self: Umbrellas, npc: Npc, d: Dressed)
-	local track = d.track
-	if track ~= nil then
-		track:Stop()
-	end
-	if d.slotted then
-		local body = NpcAnimSlots.forModel(npc.model)
-		if body ~= nil and overIsMine(npc, d) then
-			NpcAnimSlots.stop(body, NpcAnimNames.Slot.Over, Kit.Npc.Fade)
-		end
+	local body = NpcAnimSlots.forModel(npc.model)
+	if body ~= nil and overIsMine(npc, d) then
+		NpcAnimSlots.stop(body, NpcAnimNames.Slot.Over, Kit.Npc.Fade)
 	end
 	local prop = d.prop
 	if prop ~= nil then
@@ -146,13 +136,9 @@ end
 
 local function dress(self: Umbrellas, npc: Npc, pick: number, carries: boolean): Dressed
 	local id = if carries then C.Anim.UmbrellaWalk else C.Anim.HandOverHeadWalk
-	local slotted = NpcAnimSlots.enabled() and NpcAnimSlots.forModel(npc.model) ~= nil
-	local track: AnimationTrack? = if slotted
-		then nil
-		else NpcBody.loadTrack(npc.animator, id, Enum.AnimationPriority.Action, true)
-	local d: Dressed = { id = id, slotted = slotted, track = track }
+	local d: Dressed = { id = id }
 	if carries then
-		local prop, why = StreetProps.umbrella(npc.model, pick, if slotted then id ~= 0 else track ~= nil)
+		local prop, why = StreetProps.umbrella(npc.model, pick, id ~= 0)
 		if prop == nil then
 			warnOnce(self, "Umbrella", "a walker has no umbrella: " .. tostring(why))
 		end
@@ -173,35 +159,26 @@ function StreetUmbrellas.apply(self: Umbrellas, npc: Npc, pick: number, carries:
 	if d == nil then
 		d = dress(self, npc, pick, carries)
 	end
-	local track = d.track
-	local body = if d.slotted then NpcAnimSlots.forModel(npc.model) else nil
-	if track == nil and (body == nil or d.id == 0) then
+	local body = NpcAnimSlots.forModel(npc.model)
+	if body == nil or d.id == 0 then
 		return
 	end
 	local v = npc.root.AssemblyLinearVelocity
 	local moving = Vector3.new(v.X, 0, v.Z).Magnitude > Kit.Npc.MovingSpeed
-	if body ~= nil then
-		local over = NpcAnimNames.Slot.Over
-		local mine = overIsMine(npc, d)
-		if moving and not mine then
-			NpcAnimSlots.play(body, over, {
-				id = d.id,
-				clock = NpcAnimNames.Clock.Server,
-				start = workspace:GetServerTimeNow(),
-				rate = 1,
-				looped = true,
-				priority = NpcAnimNames.Priority.Action,
-				fade = Kit.Npc.Fade,
-			})
-		elseif not moving and mine then
-			NpcAnimSlots.stop(body, over, Kit.Npc.Fade)
-		end
-	elseif track ~= nil then
-		if moving and not track.IsPlaying then
-			track:Play(Kit.Npc.Fade)
-		elseif not moving and track.IsPlaying then
-			track:Stop(Kit.Npc.Fade)
-		end
+	local over = NpcAnimNames.Slot.Over
+	local mine = overIsMine(npc, d)
+	if moving and not mine then
+		NpcAnimSlots.play(body, over, {
+			id = d.id,
+			clock = NpcAnimNames.Clock.Server,
+			start = workspace:GetServerTimeNow(),
+			rate = 1,
+			looped = true,
+			priority = NpcAnimNames.Priority.Action,
+			fade = Kit.Npc.Fade,
+		})
+	elseif not moving and mine then
+		NpcAnimSlots.stop(body, over, Kit.Npc.Fade)
 	end
 end
 
