@@ -15,9 +15,10 @@
 -- Every write (0 included) also calls TipsyLook.apply, so the cheeks replicate to every client. While the level shows
 -- the hiccups (Tipsy.effects' Hiccups) the model hiccups every Tipsy.hiccupGap seconds: HiccupHop at Action priority on
 -- its Animator (an NPC's through NpcAnimSlots' Shot slot) and the hiccup sound from its head (a legacy Sound named
--- Hiccup.SoundName there, which the Mixer puts in its LegacyGroup). An animation or sound id of 0 (a stand-in until the user's upload) is
--- skipped with a warning at most every Kit.Food.Tipsy.WarnGap seconds. NPCs fire the same DrinkEvent with their model;
--- the wobbly walk is each walker's own (TipsyWalk for the local player, the NPC side for NPCs).
+-- Hiccup.SoundName there, which the Mixer puts in its LegacyGroup). An animation or sound id of 0 (a stand-in until
+-- the user's upload) is skipped with a warning at most every Kit.Food.Tipsy.WarnGap seconds. NPCs fire the same
+-- DrinkEvent with their model; the wobbly walk is each walker's own (TipsyWalk for the local player, the NPC side for
+-- NPCs).
 -- A model's state, timers and connections go when it is destroyed or leaves the DataModel (a player leaving or
 -- respawning); a respawned character starts sober. The clock is workspace:GetServerTimeNow(), the drink events' time.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitPlayer.TipsyTracker. Mirror of
