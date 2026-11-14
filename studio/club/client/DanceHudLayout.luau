@@ -36,8 +36,8 @@
 --                                                       sliders and rule, `gap` under the tabs) and the list (its grids
 --                                                       `gridsH` and `pads`). The dock stays in the head (true) while
 --                                                       the list keeps at least `minBody` under it, else it scrolls at
---                                                       the top of the list (false), which gets all the room left under
---                                                       the tabs; and the list's height (bodyHeight's)
+--                                                       the list's end (false), the list getting all the room left
+--                                                       under the tabs; and the list's height (bodyHeight's)
 --   DanceHudLayout.panelRise(screenH, margin, panelH, rise) -> number
 --                                                       the panel's rise off the screen's middle: the disc's, kept so
 --                                                       the panel stays ScreenMargin inside the top and bottom
