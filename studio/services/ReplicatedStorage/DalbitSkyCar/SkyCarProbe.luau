@@ -10,8 +10,9 @@
 --   SkyCarProbe.height(params, root, cfg) -> number   studs from Root down to the surface below, at most
 --                                              cfg.HeightProbe (Config: Kit.SkyCar.Flight's two probe values)
 --   SkyCarProbe.under(params, root, offset, cfg) -> (number, number)   the same ray from the point offset (in Root's
---                                              frame; a leg pad's, item 68): the world height of the surface below and
---                                              its normal's up component, or (-math.huge, 0) with none
+--                                              frame; a leg pad's, item 68, or a belly point's, item 69): the world
+--                                              height of the surface below and its normal's up component, or
+--                                              (-math.huge, 0) with none
 -- Types: Config.
 -- ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarProbe. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarProbe.luau.
