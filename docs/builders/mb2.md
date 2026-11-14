@@ -1,5 +1,20 @@
 # mb2: retention, NEW IN SHOP, the DJ and chef game systems, TABLESIDE GRILL (brief 61)
 
+## Pause record (2026-11-14T02:07Z, form: pause)
+- Phase / step: brief 61, g2's queue after MOON round 6 and g2-djplay; nothing mid-step.
+- HEAD: main (this record's commit, pushed); uncommitted on purpose: none. No g2 worktrees, helpers or jobs.
+- Place: no g2 write in MOONLIGHT this session (read-only Plays only); no siblings, backups or half-built folders of g2's.
+- Transient changes left in the place: none (every Play stopped, Edit confirmed, nothing saved).
+- Done this phase: the Hand-over block below (HudModal, the DJ disc, MOON rounds 4 to 6, g2-djplay, 194.1 closed).
+  Brief 61 item 198 is landed (the reopen prompt 859f7afbb and 8be453531, the DECKS icon 5be04dc6c and 219001ca5; owner
+  reads OK) but not yet played: its Play items are on brief 68's next-session list.
+- Half done: none. HallPulse d5ccf81d5 on `g2-postmove-hallwarn` is the same patch as 12db37073, already on main (identical
+  git patch-id), so nothing is left to land from that branch.
+- Waiting on: nothing.
+- Resume: (1) brief 61 item 197 (the open MOON and DJ panel gaps; the user accepted them for now); (2) the next-pass list
+  below, including HudChips.key's width through HudTypeRules.boxOf (2df105291) and the FIRST NIGHT pill's 4 px overlap of
+  the sky car panel at 667; (3) L2 once the sky owner gives its word.
+
 **Area:** brief 61 items 39 and 45 to 57 (`docs/prompts/61-monetization.md`). Reports to m1 (the monetization director),
 never to the user or director-1. Every helper runs on Sonnet. No test place: offline only, focused suites and the gate,
 add-only merges to main. Designs: `docs/detail-notes/61/strategy.md` (item 39; the user took every recommendation but
