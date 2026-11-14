@@ -11,6 +11,8 @@
 --   StreetWalk      -- a body's walk along its route: pieces, kept paths, the crossings' lanes and the walk signal
 --   StreetKeepers   -- the shopkeepers and the street life's posts, streamed in and out, and their work
 --   StreetGuestWalk -- the house's leaving guests (StreetGuests): their step out, their way out, then on as pedestrians
+--   StreetDodgePass -- every Tick, the street bodies' orders to step aside from a sky car low over them (StreetDodge's
+--                   -- rule; brief 69 item 15, which sky-car maintains until the streets have an owner)
 --
 -- Every walker is a position on the server (StreetRoute's walker: a route, a leg and the studs along it), spread evenly
 -- round its route at start, WALK.per_route a route. Every Tick the walkers without bodies move on (StreetRoute.advance:
@@ -43,6 +45,7 @@ local StreetState = require("./StreetState")
 local StreetWalk = require("./StreetWalk")
 local StreetKeepers = require("./StreetKeepers")
 local StreetGuestWalk = require("./StreetGuestWalk")
+local StreetDodgePass = require("./StreetDodgePass")
 -- other systems' modules, found at run time by StreetNames' names and typed from their static paths
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
 type NpcBodyApi = typeof(require(ServerScriptService.DalbitNpcs.NpcBody))
@@ -66,6 +69,7 @@ local walkBody = walk.body
 local streamKeepers = StreetKeepers.new(st).stream
 local guestWalk = StreetGuestWalk.new(st, walk)
 local takeGuests, dropGuests = guestWalk.take, guestWalk.drop
+local dodgePass = StreetDodgePass.new(st).pass
 
 -- ---------------------------------------------------------------- bodies in and out
 -- remove the body; the walker carries on from the point of its leg nearest where the body stood
@@ -185,6 +189,7 @@ while st.alive do
 		local from = last
 		last = now
 		takeGuests()
+		dodgePass(now)
 		umbrellas:sync(now)
 		for k, wk in walkers do
 			local npc = wk.npc
