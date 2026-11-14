@@ -8,6 +8,20 @@ were: MOONLIGHT "Release for the Play only" (sky-car's read-only Play over brief
 deferred work started: "b6: register_songs port" and "Dancers and NPC animation: design notes" (questions for the user,
 not built). The plate and end lamps turn waits. The user saved MOONLIGHT after b10 began (it serves main 0256ff605: brief 69 items 59-69 and brief 61 through 238 as runtime code).
 
+**Session b10 end state (2026-11-14, about 9:10; builder area files hold the detail):**
+- **sky-car** (`docs/builders/sky-car.md`, f6a6550e2): brief 69 items 68 and 69 are on main. MOONLIGHT read-only Play: replacement,
+  summon on the deck and indoors, chase camera and centre rail pass. **FAIL:** at the deck's outer and side Guard the car rests
+  on the top rail (item 68), held for next session because main serves MOONLIGHT live. Not run: the prompts on screen,
+  camera occlusion, the indoor failure toast, the phone set. Key cap padding read 6 px against item 66's 8 px; check at
+  the next capture. Then the plate and end lamps turn (item 64).
+- **mb2** (`docs/builders/mb2.md`): brief 61 items 234-241 are on main, apart from item 241 (drop Esc, DECKS disc under covers),
+  which is landing. The light-lag question is closed with no cue offset (item 239). TestPlace has a leftover
+  `DalbitClub.SeoulLookData` to clear.
+- **b6** (`docs/builders/b6.md`): register_songs and track_analysis are Rust (`registersongs`, `trackanalysis`), and both
+  Python scripts are deleted (accb21303). which_suites skips docs tools no suite reads (f78c3d576). Queued: the numerics
+  digest should ignore comment-only edits (ROADMAP).
+- **Waiting on the user:** the eight NPC listener-clock questions (`docs/detail-notes/npc-listener-clock/questions.md`).
+
 ## Pause (2026-11-13 to 14, full stop; the user: "begin coordinating close out after I save the car feature")
 
 **No builder survives its session** (the user: "are you assuming that your builders will come back in the next
