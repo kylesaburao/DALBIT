@@ -33,3 +33,15 @@ Round 2 (2026-11-13):
 7. **When a fleet car can be taken:** "Parked and empty (Rec)". Only while it sits at its pad with nobody aboard.
 8. **Collisions:** "Bump and slow (Rec)". It bounces off and loses speed, with a jolt and a sound. There is no
    damage and nobody falls out. It can't go inside buildings.
+
+Round 3 (2026-11-13):
+
+9. **Where a summoned car arrives:** "Flies in beside you (Rec)". It flies down from the sky and settles next to the
+   player, hovering at step-in height. If the player is indoors, it waits at the nearest open spot outside (a balcony,
+   deck or street), and an on-screen marker points to it.
+10. **Cars per player:** "One at a time (Rec)". Summoning or taking another car sends the player's last one flying off.
+11. **A car its pilot leaves:** "Waits then flies off, but no one else can take it. That controlled car is reserved for
+    them". It hovers where it was left, reserved for its pilot, and after two minutes empty it flies off into the sky
+    and disappears.
+12. **Speed:** "Cruise plus boost (Rec)". It cruises at about the fleet's speed, and holding the run key (BOOST on
+    phone) roughly doubles it.
