@@ -18,7 +18,11 @@
 --   - the places: the summoned car not tried beside the player first, both sides, then outward rings nearest first and
 --     never past SpotReach; the sky point not SkyHeight up and SkyOut out, or not facing the spot; a drop-in or set-down
 --     plan SkyCarPath refuses or poses off its pads; the pilot's seat not a bench's centre, or a passenger allowed the
---     last free centre seat; a rider set out inside the car rather than past its boarding point.
+--     last free centre seat; a rider set out inside the car rather than past its boarding point;
+--   - item 6's held replacement: a pad called clear while a player car still stands on it (the replacement settling
+--     into the taken car), or still held once that car has flown off the pad, climbed clear above it or gone;
+--   - item 59's prompts: FLY and RIDE left off once a sink rests the car, or once its flight is refused or dropped (the
+--     pilot retaking it mid-sink), or shown while a scripted flight is under way or the car is leaving.
 -- Kit comes in as source text with the stubs' host (studio/npc/tests/kitload.luau loads it). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitSkyCar/tests/skycar_pilot_glue.luau \
 --       kit studio/npc/tests/kit.luau
@@ -348,6 +352,29 @@ test("exit poses: each boarding point pushed out and facing away; one with no wa
 	near(poses[1].pos, V.new(3 + P.ExitOut, 0, 0), "the pushed spot")
 	near(poses[1].look, V.new(1, 0, 0), "facing away")
 	near(poses[2].pos, V.new(0, 0, 0), "a point at the centre moved")
+end)
+
+test("padClear: a Home pad is held while a player car stands in its volume, clear once it leaves", function()
+	-- a synthetic car's extents (x, y, z): the rule reads only the longer flat side and the height
+	local size = V.new(8, 4, 12)
+	local pad = V.new(100, 30, -50)
+	check(SkyCarPilotPlace.padClear(pad, {}, size), "a pad with no player car held")
+	local parked = V.add(pad, V.new(0, size.y / 2, 0))
+	check(not SkyCarPilotPlace.padClear(pad, { parked }, size), "the taken car still on the pad called clear")
+	local nudged = V.add(parked, V.new(size.z - 1, 0, 0))
+	check(not SkyCarPilotPlace.padClear(pad, { nudged }, size), "a car still overlapping the pad called clear")
+	local away = V.add(pad, V.new(size.z + 1, 0, 0))
+	check(SkyCarPilotPlace.padClear(pad, { away }, size), "a car flown off the pad still holds it")
+	local above = V.add(pad, V.new(0, size.y + 1, 0))
+	check(SkyCarPilotPlace.padClear(pad, { above }, size), "a car climbed clear above still holds it")
+	check(not SkyCarPilotPlace.padClear(pad, { away, parked }, size), "one car on the pad among others missed")
+end)
+
+test("promptsOn: FLY and RIDE live exactly while no scripted flight runs and the car is not leaving", function()
+	check(SkyCarPilotCheck.promptsOn(false, false), "the prompts left off once the sink rests or its flight drops")
+	check(not SkyCarPilotCheck.promptsOn(true, false), "the prompts shown during a sink or a drop-in")
+	check(not SkyCarPilotCheck.promptsOn(false, true), "the prompts shown on a car being sent off")
+	check(not SkyCarPilotCheck.promptsOn(true, true), "the prompts shown on a car flying off")
 end)
 
 -- ---------------------------------------------------------------- totals

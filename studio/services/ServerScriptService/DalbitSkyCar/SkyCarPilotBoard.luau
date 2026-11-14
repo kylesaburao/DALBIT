@@ -12,6 +12,10 @@
 --   SkyCarPilotBoard.exit(glue, player)      the pilot's EXIT (item 18): low by the server's ray, they are placed on the
 --                                            exit spot nearest them; else Failed TooHigh
 --   SkyCarPilotBoard.pilotCar(glue, player) -> PilotCar?   the car the player sits in at the controls
+--   SkyCarPilotBoard.settle(glue, car)       the car's FLY and RIDE prompts by the one rule, SkyCarPilotCheck.promptsOn:
+--                                            shown exactly while it has no scripted flight and its record is not Leaving
+--                                            (or gone); SkyCarPilotApply settles after each effect that moves or sends
+--                                            off a car, and the pilot taking the controls mid-sink settles here
 -- The presses: FLY on a fleet car fires Take with the fleet car as SkyCarPilots reads it (Docked on its Home pad,
 -- booked by an NPC trip as SkyCarTrips' hold marks it, everyone aboard counted) and on a player car Take of that car;
 -- RIDE on a player car asks SkyCarPilotRules.canRide (stopped by the server's speed, the LOCK, the owner's friends by
@@ -217,6 +221,7 @@ local function sat(glue: Glue, car: PilotCar, i: number, h: Humanoid)
 	if player ~= nil and player.UserId == car.owner and i == car.pilotSeat and piloted and flying == nil then
 		car.pilot = h
 		car.flight = nil -- a sink under way ends: the pilot flies the car
+		SkyCarPilotBoard.settle(glue, car)
 		car.model:SetAttribute(ATTR.Outside, nil)
 		SkyCarBuild.setMode(car.built, SkyCarBuild.Mode.Piloted)
 		SkyCarBuild.setPilot(car.built, player)
@@ -261,6 +266,12 @@ function SkyCarPilotBoard.attach(glue: Glue, car: PilotCar)
 			end
 		end,
 	})
+end
+
+function SkyCarPilotBoard.settle(glue: Glue, car: PilotCar)
+	local record = SkyCarPilots.car(glue.state.reg, car.id)
+	local leaving = record == nil or record.state == CARSTATE.Leaving
+	SkyCarPilotSeats.prompts(car, SkyCarPilotCheck.promptsOn(car.flight ~= nil, leaving))
 end
 
 function SkyCarPilotBoard.pilotCar(glue: Glue, player: Player): PilotCar?

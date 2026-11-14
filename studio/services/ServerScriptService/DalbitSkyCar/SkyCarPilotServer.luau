@@ -22,7 +22,9 @@
 -- the player down to Kit.SkyCar.Flight.HeightProbe) and room for the car under open sky (SkyCarPilotProbe.open); the
 -- first that passes. Indoors the beside spots fail open sky, so the same search finds the nearest open spot outside.
 -- The tick (RunService.Heartbeat): ReserveEnd for each car SkyCarPilots.due names, then each scripted flight
--- (SkyCarPilotFlights.tick). A leaving player fires OwnerLeft (item 31) and is forgotten by the probe; a VIP or staff
+-- (SkyCarPilotFlights.tick), then each held fleet replacement (glue.replacing, item 6) whose Home pad is clear of every
+-- player car (SkyCarPilotPlace.padClear over the cars' Roots and the template's extents; a car gone is no longer
+-- there) handed to SkyCarFleet.replace, the new car given its FLY prompts. A leaving player fires OwnerLeft (item 31) and is forgotten by the probe; a VIP or staff
 -- attribute change pushes their Section. A goal's stat goes to ProfileApi.bump (the DalbitProfile owner API).
 -- ModuleScript at ServerScriptService.DalbitSkyCar.SkyCarPilotServer. Mirror of
 -- studio/services/ServerScriptService/DalbitSkyCar/SkyCarPilotServer.luau.
@@ -222,6 +224,7 @@ local function newGlue(fleet: SkyCarFleet.Fleet, remote: RemoteEvent, folder: In
 	glue.dirty = {}
 	glue.spots = {}
 	glue.fleetPrompts = {}
+	glue.replacing = {}
 	glue.access = access
 	function glue.failed(player: Player, what: string, reason: SkyCarPilotNames.Reason)
 		SkyCarPilotRemotes.failed(remote, player, what, reason)
@@ -256,6 +259,29 @@ local function newGlue(fleet: SkyCarFleet.Fleet, remote: RemoteEvent, folder: In
 	return glue
 end
 
+-- item 6: each held replacement flies in once no player car stands on its Home pad
+local function replaceWhenClear(glue: Glue)
+	local held = glue.replacing
+	if #held == 0 then
+		return
+	end
+	local cars: { Vec } = {}
+	for _, car in glue.state.cars do
+		table.insert(cars, vec(car.root.Position))
+	end
+	local size = vec(glue.state.size)
+	for i = #held, 1, -1 do
+		local r = held[i]
+		if SkyCarPilotPlace.padClear(r.at, cars, size) then
+			table.remove(held, i)
+			local fresh = glue.fleet.replace(r.bay, r.pad)
+			if fresh ~= nil then
+				glue.fleetFly(fresh)
+			end
+		end
+	end
+end
+
 local function tick(glue: Glue)
 	local t = now()
 	local reg = glue.state.reg
@@ -268,6 +294,7 @@ local function tick(glue: Glue)
 	for _, car in glue.state.cars do
 		SkyCarPilotFlights.tick(car, t)
 	end
+	replaceWhenClear(glue)
 end
 
 function SkyCarPilotServer.start(fleet: SkyCarFleet.Fleet, remoteFolder: Instance): () -> ()

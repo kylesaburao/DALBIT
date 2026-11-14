@@ -16,6 +16,9 @@
 --   SkyCarPilotCheck.touchdown(claim, roof, low) -> boolean?
 --       a Touchdown report checked: nil (refused) unless the car is low by the server's own ray; else the rooftop goal
 --       only where the client's claim and the server's roof agree
+--   SkyCarPilotCheck.promptsOn(flying, leaving) -> boolean
+--       a player car's FLY and RIDE prompts show exactly while it has no scripted flight under way and is not Leaving
+--       (items 13, 31 and 59: after a sink or a drop-in rests it, or a pilot retakes it mid-sink, they are live again)
 --   SkyCarPilotCheck.reason(refusal) -> Reason
 --       the Failed reply's reason (SkyCarPilotNames.Reason) for a SkyCarPilots or SkyCarPilotRules refusal: the
 --       machine's sentence never reaches a client. A refusal with no reason of its own (no row in the car's state, no
@@ -125,6 +128,10 @@ function SkyCarPilotCheck.touchdown(claim: boolean, roof: boolean, low: boolean)
 		return nil
 	end
 	return claim and roof
+end
+
+function SkyCarPilotCheck.promptsOn(flying: boolean, leaving: boolean): boolean
+	return not flying and not leaving
 end
 
 function SkyCarPilotCheck.reason(refusal: string): Reason
