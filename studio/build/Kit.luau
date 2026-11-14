@@ -13060,8 +13060,14 @@ Kit.Streets.SkyCarDodge = {
 	-- seconds ahead a moving car's footprint is projected: four of the street's ticks (Kit.Streets.Tick, the scan's
 	-- period), so a car is seen coming several scans before it arrives, at any speed
 	AheadTime = 4 * Kit.Streets.Tick,
-	-- studs a second: a car slower than this is still (parked, landed or hovering in place) and orders no one aside
+	-- studs a second: a car slower than this is still (parked, landed or hovering in place) and orders no one aside;
+	-- a walking body is routed round it instead
 	StillUnder = 1,
+	-- studs: a still car's Root this far over a body's feet, at most, is in its way: under a standing body's head (the
+	-- path agent's height); a body walks under one hovering higher
+	StillOver = Kit.Npc.AgentHeight,
+	-- studs a routed body passes clear of a still car's footprint radius: the path agent's radius
+	PassRoom = Kit.Npc.AgentRadius,
 	-- seconds a body stands on where it stepped once its order ends (it is off the car's projected footprint), before
 	-- it walks on; a body that walks back into the footprint is ordered aside again
 	AsideHold = 1.5,
