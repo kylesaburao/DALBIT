@@ -1294,3 +1294,6 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
    rest). The DECKS edge disc (MixPanel.client.luau's header) is meant to reopen it too, but the user: "The DJ disc
    disappears when I become the DJ" (their capture: ON SHIFT HALL DJ, panel closed, no DECKS disc on the rail). So the
    fix also keeps the DECKS disc on the rail while the player is the DJ, and says why it vanished. Runtime only.
+   Found (dj-stadium): the disc that hides on the decks is DJ LINE (MixLineDisc.luau, by design); the DECKS disc stays,
+   but with HudIcons' note, the same as DANCE's. The user, asked through dir1: "Own icon": the DECKS disc gets a
+   turntable or deck glyph of its own, tested to differ from DANCE's, landing with the reopen prompt (75c200c4a).
