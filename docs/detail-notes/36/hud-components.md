@@ -40,11 +40,12 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
   character JOIN prompt sets it).
 
 ### HudIcons: the drawn icon set (answer 4)
-- `HudIcons.Name.<glyph>`: all 43 of the spec's ICONS (`source/generator/kit.py`): gear, badge, note, wave, moon,
+- `HudIcons.Name.<glyph>`: all 44 of the spec's ICONS (`source/generator/kit.py`): gear, badge, note, wave, moon,
   camera, minus, plus, meat, bottle, glass, bowl, cloche, bingsu, star, check, lock, toast, bow, point, cheer, laugh,
   heart, sparkle, chopsticks, cup, gift, dooropen, doorclose, user, run, jump, door, table, seat, pin, shuffle, glow,
   warn, eye, queue (the DJ LINE disc, brief 61 item 159), cross and info (the circled i; a Failed and an Info Notice,
-  `docs/ui-spec/moonlight-hud/components.md` section 4). No chevron in the spec: draw it locally (b1).
+  `docs/ui-spec/moonlight-hud/components.md` section 4), and deck (the DECKS disc, a turntable seen from above, brief 61
+  item 198; `EdgeIcons` holds DECKS's and DANCE's glyphs apart). No chevron in the spec: draw it locally (b1).
 - `HudIcons.new(parent, name, opts?) -> Frame`: opts `size` (an `IconSize` name or px; default `Default`),
   `role` (a HudText role; default Primary) or `color` + `transparency`. A square Frame of that size, the glyph's
   strokes (1.6 on the 24 grid, scaled; round caps) as child Frames.

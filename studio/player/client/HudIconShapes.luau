@@ -72,6 +72,7 @@ local NAME = table.freeze({
 	queue = "queue",
 	cross = "cross",
 	info = "info",
+	deck = "deck",
 })
 
 local GLYPHS: { [string]: Glyph } = {
@@ -874,6 +875,12 @@ local GLYPHS: { [string]: Glyph } = {
 	},
 	cross = { rings = {}, rects = {}, lines = { { 6, 6, 18, 18 }, { 18, 6, 6, 18 } }, dots = {} },
 	info = { rings = { { 12, 12, 9 } }, rects = {}, lines = { { 12, 11, 12, 17 } }, dots = { { 12, 7.5 } } },
+	deck = {
+		rings = { { 10, 12, 4.6 }, { 17.5, 7.5, 1.5 } },
+		rects = { { 3, 4, 18, 16, 2.5, 0 } },
+		lines = { { 17.5, 9, 17.5, 13.6 }, { 17.5, 13.6, 13.2, 14.8 } },
+		dots = { { 10, 12 } },
+	},
 }
 
 for _, glyph in GLYPHS do

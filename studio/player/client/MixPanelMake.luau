@@ -3,8 +3,8 @@
 -- dial, ring inside its edge, mark on its turning swing, centre-click mark and Secondary label), a fader (its rail, its glass
 -- cap ringed Lit inside its edge, and its centre mark),
 -- a meter's cells, a graphic (a lane in a track well, a hairline rule), a button (its ring inside its edge, HudChips.ring; a
--- hot cue pad with MixPanelPads' inside, the DECKS disc with its note), a jog (MixPanelJog), a text row on its tone's tier
--- (MixPanelMake.RowText) in its alignment, or a plate (the panel's glass; an overlay, the Opaque plate; the tab track's
+-- hot cue pad with MixPanelPads' inside, the DECKS disc with its turntable, EdgeIcons.Decks), a jog (MixPanelJog), a text
+-- row on its tone's tier (MixPanelMake.RowText) in its alignment, or a plate (the panel's glass; an overlay, the Opaque plate; the tab track's
 -- well). Roblox glue; every look value is Kit.Display's through HudLook, every text
 -- HudText's. MixPanelView places and paints what it returns, and fits each text row's words to its row.
 --   MixPanelMake.piece(name, entry, deps) -> Piece   deps: scope (a jog's), shown() (the panel shows), warn(reason) (once)
@@ -14,6 +14,7 @@
 --   MixPanelMake.RowText                             the text rows' tiers and fit (MixPanelText over MixPanelNames.Tone)
 -- Types: Piece, Deps. ModuleScript at ReplicatedStorage.DalbitPlayer.MixPanelMake. Mirror of
 -- studio/player/client/MixPanelMake.luau.
+local EdgeIcons = require("./EdgeIcons")
 local HudChips = require("./HudChips")
 local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
@@ -226,7 +227,7 @@ local function makeButton(name: string, entry: MixPanelLayout.Entry): Piece
 		piece.pad = MixPanelPads.new(button)
 	end
 	if name == Element.DecksDisc then
-		local icon = HudIcons.new(button, HudIcons.Name.note)
+		local icon = HudIcons.new(button, EdgeIcons.Decks)
 		icon.AnchorPoint = Vector2.new(HALF, HALF)
 		icon.Position = UDim2.fromScale(HALF, HALF)
 	end
