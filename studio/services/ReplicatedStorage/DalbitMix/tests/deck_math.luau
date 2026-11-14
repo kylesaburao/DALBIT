@@ -729,6 +729,21 @@ test(
 	end
 )
 
+test(
+	"a beat jump during a brake ramp ends the ramp and braked, as a hot cue recall does (the deck would keep winding down from a new place)",
+	function()
+		local playing = deck({ playing = true, anchor = 0, pos = 3.2 })
+		local braked = DeckMath.reanchor(playing, 0, change(Verb.Brake, { brakeSeconds = 1 }))
+		expect(braked.braked == true, "the brake did not start")
+		local jumped = DeckMath.reanchor(
+			braked,
+			0.2,
+			change(Verb.JumpFwd, { beats = BEATS, size = 2, quantize = true, duration = 100 })
+		)
+		expect(jumped.braked == false and not jumped.playing, "the jump left the deck braked")
+	end
+)
+
 test("a held jog refuses the grid verbs (a loop or a jump would leave the hold)", function()
 	local held = deck({ held = true })
 	local verbs: { MixNames.VerbName } = { Verb.Loop, Verb.LoopHalve, Verb.LoopDouble, Verb.JumpBack, Verb.JumpFwd }
