@@ -25,21 +25,24 @@
 --            LegLevel of it (a pad half on a rail or half over an edge doesn't). The deck is the level a level leg
 --            within reach stands on nearest the surface under Root (reach: SettleEase plus HoldAbove under Root; a tie
 --            goes to the level more level legs share), so a rail some pads straddle never outvotes the deck the car's
---            centre is over, and a leg is over deck when it stands level within LegLevel of it. While a leg
---            within reach is not over deck (a rail, glass, an edge, nothing below), the car never lands: a floor
---            HoldAbove over the highest surface under any leg eases its descent to a stop as the settle does and draws
---            it back up from below. DOWN within reach of that floor latches: hands off the stick (DOWN held or let go),
---            the car eases toward the legs over deck at EaseSpeed (away from the others when none is), and once all
---            its legs are over deck the hold drops onto the deck so it touches down. The stick or UP ends the latch.
+--            centre is over, and a leg is over deck when it stands level within LegLevel of it.
 --            Car.belly (item 69), the highest surface under each of the hull's cells (SkyCarFlight.cells), which tile
---            its footprint so nothing under the hull slips between them: a cell whose surface stands within reach and
---            more than LegLevel over the deck (a rail or guard the car straddles) blocks like a leg off the deck. It
---            never votes for the deck, it raises the floor, and the ease leaves it behind: away from the blocked
---            cells, toward the legs over deck; where that has no way (a rail centred under the hull) it eases across
+--            its footprint so nothing under the hull slips between them: a cell is over deck when its surface is
+--            within LegLevel of it, and blocks when it stands within reach and more than LegLevel over it (a rail or
+--            guard the car straddles). With no level leg within reach the deck is the hull's (item 73): the lowest
+--            surface under a cell within reach, as a cell over the deck behind a rail reads lower than one over it.
+--            While any leg or cell is not over deck (a rail, glass, a lower surface, nothing within reach), the car
+--            never lands: a floor HoldAbove over the highest surface under any leg or cell within reach eases its
+--            descent to a stop as the settle does and draws it back up from below. DOWN within reach of that floor
+--            latches: hands off the stick (DOWN held or let go), the car eases at EaseSpeed from the points off the
+--            deck toward the legs and cells over it, so a car whose pads are all past a guard eases back over the
+--            deck behind it, never outward; where that has no way (a rail centred under the hull) it eases across
 --            the blocked cells' line (along the hull when they spread across it or sit at one spot, across it when
---            they spread along it), to the pilot's forward side, or right where that is square. A landed car (at rest
---            wherever it was set down) skips the footing until it rises off
-----   gusts    (item 39) from GustFrom studs above the surface below, full by GustFull, times Env.weather (0 dry to 1,
+--            they spread along it), to the pilot's forward side, or right where that is square. Once every leg and
+--            cell is over deck the hold drops onto the deck so it touches down. The stick or UP ends the latch. With
+--            nothing within reach under any leg or cell (open air) there is no floor and the car descends freely. A
+--            landed car (at rest wherever it was set down) skips the footing until it rises off
+--   gusts    (item 39) from GustFrom studs above the surface below, full by GustFull, times Env.weather (0 dry to 1,
 --            the rain's level, a storm full): a sideways push of GustSpeed and a rock of GustRock degrees, as two slow
 --            sine waves of the clock (GustPeriod and GustPeriod times the golden ratio), so it is the same on every
 --            replay and never random. Low down it is calm. The place publishes no wind strength; one would feed
@@ -179,7 +182,7 @@ export type State = {
 	want: Vec,
 	stopped: boolean,
 	landed: boolean,
-	-- the footing's floor (world height) while a leg within reach is off the deck, else nil; the deck's level, nil
+	-- the footing's floor (world height) while a leg or hull cell is off the deck, else nil; the deck's level, nil
 	-- with none; the unit flat way toward open deck (0, 0 with none); and the latch of a descent that met the floor
 	floor: number?,
 	deck: number?,
@@ -521,54 +524,77 @@ local function across(car: Car, deck: number?, reach: number, cfg: Config): (num
 	return fx, fz
 end
 
--- the footing (items 68 and 69) into state: the deck, and while a leg within reach is not over it or a hull cell
--- blocks, the floor and the unit way toward open deck: from the mean of the legs off the deck and the blocked cells
--- toward the legs over deck's (away from the former when no leg is over deck, across the blocked cells' line when
--- that has no way)
+-- whether a surface at y stands on the deck: within LegLevel of it
+local function onDeck(y: number, deck: number?, cfg: Config): boolean
+	return deck ~= nil and math.abs(y - deck) <= cfg.LegLevel
+end
+
+-- the deck the hull reads when no leg stands level within reach (item 73): the lowest surface under a cell within
+-- reach, as a cell over the deck behind a rail reads lower than one over the rail; nil with none
+local function hullDeck(car: Car, reach: number): number?
+	local deck: number? = nil
+	for _, b in car.belly do
+		if b.y >= reach and (deck == nil or b.y < deck) then
+			deck = b.y
+		end
+	end
+	return deck
+end
+
+-- the footing (items 68, 69 and 73) into state: the deck (the legs', else the hull's), and while any leg or hull cell is
+-- not over it (a rail, a lower surface or nothing within reach), the floor over the highest surface within reach and
+-- the unit way from the mean of those points toward the mean of the legs and cells over deck (across the blocked
+-- cells' line when that has no way; none with nothing over deck). Nothing within reach is open air: no floor
 local function footing(state: State, car: Car, cfg: Config)
 	state.floor, state.deck, state.easeX, state.easeZ = nil, nil, 0, 0
 	if state.landed or #car.legs == 0 then
 		-- a car at rest stays put wherever it was set down, until it rises off it; no legs, no footing
 		return
 	end
-	local deck, top = deckOf(car, cfg)
-	state.deck = deck
 	local reach = car.pos.y - reachOf(cfg)
+	local deck, top = deckOf(car, cfg)
+	if deck == nil then
+		deck = hullDeck(car, reach)
+	end
+	state.deck = deck
 	local gx, gz, bx, bz, good, bad, blocked = 0, 0, 0, 0, 0, 0, 0
 	for _, leg in car.legs do
-		if deck ~= nil and level(leg, cfg) and math.abs(leg.y - deck) <= cfg.LegLevel then
+		if level(leg, cfg) and onDeck(leg.y, deck, cfg) then
 			gx, gz, good = gx + leg.x, gz + leg.z, good + 1
 		else
 			bx, bz, bad = bx + leg.x, bz + leg.z, bad + 1
 		end
 	end
 	for _, b in car.belly do
-		if blocks(b, deck, reach, cfg) then
-			bx, bz, bad, blocked = bx + b.x, bz + b.z, bad + 1, blocked + 1
+		if b.y >= reach then
 			top = math.max(top, b.y)
 		end
+		if onDeck(b.y, deck, cfg) then
+			gx, gz, good = gx + b.x, gz + b.z, good + 1
+		else
+			bx, bz, bad = bx + b.x, bz + b.z, bad + 1
+			blocked += if blocks(b, deck, reach, cfg) then 1 else 0
+		end
 	end
-	if top == -math.huge or (good == #car.legs and blocked == 0) then
+	if top == -math.huge or bad == 0 then
 		return
 	end
 	state.floor = top + cfg.HoldAbove
-	local dx, dz = -bx / math.max(bad, 1), -bz / math.max(bad, 1)
+	local dx, dz = 0, 0
 	if good > 0 then
-		dx, dz = dx + gx / good, dz + gz / good
+		dx, dz = gx / good - bx / bad, gz / good - bz / bad
 	end
 	local n = math.sqrt(dx * dx + dz * dz)
 	if n >= TINY then
 		dx, dz = dx / n, dz / n
 	elseif blocked > 0 then
 		dx, dz = across(car, deck, reach, cfg)
-	else
-		dx, dz = 0, 0
 	end
 	state.easeX, state.easeZ = dx, dz
 end
 
--- the footing's latch: DOWN with the stick at rest while the floor holds sets it; once all the legs are over deck after
--- it, the hold drops onto the deck so the car touches down, DOWN held or not. The stick or UP ends it
+-- the footing's latch: DOWN with the stick at rest while the floor holds sets it; once every leg and hull cell is over
+-- deck after it, the hold drops onto the deck so the car touches down, DOWN held or not. The stick or UP ends it
 local function latch(state: State, input: Input)
 	local up = input.up and not input.down
 	local floor, held = state.floor, state.holdY
