@@ -324,3 +324,14 @@ flight, because the server's per-part moves reach a client split across frames (
     replaces about 150, and each client poses Root and the rig joints. No rebuild or MOONLIGHT turn is needed. Brief
     69's piloted car is the same assembly, unanchored, with massless decor, a collision hull and the pilot as network
     owner. Item 91's per-part stamps are dropped (WIP sky-car-91-place stays unlanded).
+
+## The user's Play findings (2026-11-13, MOONLIGHT)
+
+93. **The lobby bar's stools** (the user: "the seat for the bar at the sky car lobby are positioned incorrectly"). In
+    the user's capture (local only, in this session's scratchpad as images/1.png), the three stools' seat cushions sit
+    off their poles, shifted diagonally toward the counter, while the bases and foot rings stand in a row along the
+    counter. Diagnose before fixing: either the constructor places them wrong (a Build fix and a MOONLIGHT turn), or
+    something at runtime moves the Seats.
+94. **Idle cars touch down** (the user: "the sky cars are hovering in idle state. I expected them to be touch down
+    when not operating"). A car that isn't flying or boarding rests on its pad on its four legs, with the legs down.
+    It lifts off only to depart. This changes item 15's hover for a parked car.
