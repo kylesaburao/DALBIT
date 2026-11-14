@@ -17,7 +17,7 @@
 --       StrutFrom and StrutTo, the boarding points), so a car is the template as built, joined into one assembly.
 --   SkyCarBuild.hull(model) -> { BasePart }
 --       the car's collision hull: the parts named in SkyCarNames.Hull (item 96), in its order; a name the car lacks, or
---       one that is no part, is left out, warned. Brief 69's piloted car takes the same hull
+--       one that is no part, is left out, warned. It collides and carries the car's mass in every mode
 --   SkyCarBuild.assemble(model, root, mode)
 --       joins the car into one assembly on root, in the pose the parts hold now (call it before moving the car), its
 --       joints in a Folder named SkyCarNames.Joint.Folder in the car:
@@ -30,14 +30,37 @@
 --         - every other part (the body, the seats and their pieces) is welded to root by a Weld named
 --           SkyCarNames.Joint.Weld, C0 its built pose in root's frame. A Weld, not a WeldConstraint: its offset is the
 --           explicit C0 written here, never one captured when the constraint becomes active;
---         - every part but root unanchored, root anchored (Mode.Anchored). Seats stay Seats; a rider's SeatWeld joins
---           the assembly. A rig with no parts, or a gas strut missing or inside a rig, gets no Motor6D, warned (a strut
---           inside a rig rides that rig).
---         - the collision hull (SkyCarBuild.hull) collides; every other piece keeps the template's decor finish (no
---           collision). CanQuery is left as built (off).
---       Mode.Anchored is the sky car's: root anchored, moved by the server's PivotTo on its exact path. Brief 69's
---       piloted car is to take another Mode (root unanchored, massless decor, a collision hull, the pilot as network
---       owner); only Mode.Anchored is built, and any other mode errors.
+--         - every part but root unanchored, and root anchored by the mode (below). Seats stay Seats; a rider's SeatWeld
+--           joins the assembly. A rig with no parts, or a gas strut missing or inside a rig, gets no Motor6D, warned (a
+--           strut inside a rig rides that rig).
+--         - the collision hull (SkyCarBuild.hull) collides and carries the car's whole mass, Kit.SkyCar.Piloted.Mass:
+--           each hull part not Massless, with one CustomPhysicalProperties density (SkyCarMass.density over the hull
+--           parts' volumes, each its Mass over its CurrentPhysicalProperties' Density; friction and elasticity kept;
+--           a density outside the engine's range is warned, and the engine clamps it). Every other part, root
+--           included, is Massless and keeps the template's decor finish (no collision). Root being Massless, the
+--           engine's AssemblyRootPart is a hull part: the car's mass and centre of mass are Root.AssemblyMass and
+--           Root.AssemblyCenterOfMass, and the centre moves a little as the rigs move (door panels, nozzles and leg
+--           pads are hull). CanQuery is left as built (off). The mass is the same in both modes.
+--       The Mode: Anchored, the sky car's: root anchored, moved by the server's PivotTo on its exact path. Piloted
+--       (brief 69): nothing anchored, the assembly moved by physics, its network owner the pilot (setPilot).
+--   SkyCarBuild.setMode(built, mode)
+--       switches a built car between the modes in its current pose (Root's CFrame as the server holds it): it sets
+--       root's Anchored and zeroes root's AssemblyLinearVelocity and AssemblyAngularVelocity, so the car starts or
+--       stops at rest; going to Anchored hands the car back to the server first (setPilot nil). The joints and the
+--       mass stay as assemble made them.
+--   SkyCarBuild.setPilot(built, player?)
+--       root:SetNetworkOwner(player), nil for the server, and the car's SkyCarNames.Attr.Piloted the pilot's UserId
+--       while a player pilots it (removed for nil): every client leaves a car with it to physics, and the pilot's
+--       client knows its car by it (a client can't read network ownership). Clearing the pilot leaves the car
+--       unanchored; setMode(built, Mode.Anchored) holds it where it is. It needs Mode.Piloted and
+--       the car in Workspace (root:CanSetNetworkOwnership): otherwise it warns and sets no owner, and nil still
+--       removes Piloted. It is safe to call again (the same owner set afresh), for when a rider's SeatWeld joins.
+--   SkyCarBuild.riderMass(character, seated)
+--       a rider's mass: seated true makes each of the character's parts that has mass Massless and marks it
+--       SkyCarNames.Attr.RiderMassless; false makes exactly the marked parts massive again and removes the mark. So a
+--       seated rider adds nothing to the car's mass or its balance, and a part massless before (an accessory's
+--       handle) stays so. The seat's glue calls it when a seat's Occupant comes and goes (a part the character gains
+--       while seated keeps its mass).
 -- Types: Built, Mode.
 -- Built: model, root, seats (SkyCarNames.Part.Seats' order), rideAts (the boarding points' Attachments, the RIDE
 -- prompts' places, in SkyCarNames.Part.Doors' order).
@@ -48,17 +71,18 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Kit = require("../../ReplicatedStorage/DalbitShared/Kit")
 local SkyCarNames = require("../../ReplicatedStorage/DalbitSkyCar/SkyCarNames")
+local SkyCarMass = require("./SkyCarMass")
 
 export type Built = { model: Model, root: BasePart, seats: { Seat }, rideAts: { Attachment } }
--- how the car's assembly holds Root (header); brief 69 adds its piloted mode here
-export type Mode = "Anchored"
+-- how the car's assembly holds Root (header)
+export type Mode = "Anchored" | "Piloted"
 
 local C = Kit.SkyCar
 local P, CLASS, ATTR, JOINT = SkyCarNames.Part, SkyCarNames.Class, SkyCarNames.Attr, SkyCarNames.Joint
 local MODULE = "SkyCarBuild"
 
 local SkyCarBuild = {}
-SkyCarBuild.Mode = table.freeze({ Anchored = "Anchored" :: Mode })
+SkyCarBuild.Mode = table.freeze({ Anchored = "Anchored" :: Mode, Piloted = "Piloted" :: Mode })
 
 function SkyCarBuild.template(): Model?
 	local found = ServerStorage:FindFirstChild(C.Names.Template)
@@ -204,10 +228,45 @@ function SkyCarBuild.hull(model: Model): { BasePart }
 	return out
 end
 
-function SkyCarBuild.assemble(model: Model, root: BasePart, mode: Mode)
-	if mode ~= SkyCarBuild.Mode.Anchored then
-		error(MODULE .. ": assemble has no " .. tostring(mode) .. " mode")
+local function checkMode(mode: Mode)
+	if mode ~= SkyCarBuild.Mode.Anchored and mode ~= SkyCarBuild.Mode.Piloted then
+		error(MODULE .. ": there is no " .. tostring(mode) .. " mode")
 	end
+end
+
+-- the hull collides and carries the car's whole mass at one density; every other part is massless
+local function weigh(model: Model)
+	local hull = SkyCarBuild.hull(model)
+	local inHull: { [BasePart]: boolean } = {}
+	local volumes: { number } = {}
+	for _, part in hull do
+		inHull[part] = true
+		part.CanCollide = true
+		part.Massless = false
+		table.insert(volumes, part.Mass / part.CurrentPhysicalProperties.Density)
+	end
+	for _, part in partsIn(model) do
+		if not inHull[part] then
+			part.Massless = true
+		end
+	end
+	if #hull == 0 then
+		warn(MODULE .. ": " .. model.Name .. " has no hull part; it has no mass")
+		return
+	end
+	local density, inRange = SkyCarMass.density(C.Piloted.Mass, volumes)
+	if not inRange then
+		warn(MODULE .. ": " .. model.Name .. "'s hull density " .. density .. " is outside the engine's range")
+	end
+	for _, part in hull do
+		local was = part.CurrentPhysicalProperties
+		part.CustomPhysicalProperties =
+			PhysicalProperties.new(density, was.Friction, was.Elasticity, was.FrictionWeight, was.ElasticityWeight)
+	end
+end
+
+function SkyCarBuild.assemble(model: Model, root: BasePart, mode: Mode)
+	checkMode(mode)
 	local joints = Instance.new(CLASS.Folder) :: Folder
 	joints.Name = JOINT.Folder
 	local joined: { [BasePart]: boolean } = { [root] = true }
@@ -231,12 +290,46 @@ function SkyCarBuild.assemble(model: Model, root: BasePart, mode: Mode)
 		if not joined[part] then
 			joint(CLASS.Weld, JOINT.Weld, root, part, root.CFrame:ToObjectSpace(part.CFrame), CFrame.identity, joints)
 		end
-		part.Anchored = part == root
+		part.Anchored = part == root and mode == SkyCarBuild.Mode.Anchored
 	end
-	for _, part in SkyCarBuild.hull(model) do
-		part.CanCollide = true
-	end
+	weigh(model)
 	joints.Parent = model
+end
+
+function SkyCarBuild.setPilot(built: Built, player: Player?)
+	local model, root = built.model, built.root
+	local can, why = root:CanSetNetworkOwnership()
+	if can then
+		root:SetNetworkOwner(player)
+	elseif player ~= nil then
+		warn(MODULE .. ": " .. model.Name .. " can't be piloted (" .. tostring(why) .. "); it keeps its owner")
+		return
+	end
+	model:SetAttribute(ATTR.Piloted, if player ~= nil then player.UserId else nil)
+end
+
+function SkyCarBuild.setMode(built: Built, mode: Mode)
+	checkMode(mode)
+	local root = built.root
+	local anchored = mode == SkyCarBuild.Mode.Anchored
+	if anchored then
+		SkyCarBuild.setPilot(built, nil)
+	end
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+	root.Anchored = anchored
+end
+
+function SkyCarBuild.riderMass(character: Model, seated: boolean)
+	for _, part in partsIn(character) do
+		if seated and not part.Massless then
+			part.Massless = true
+			part:SetAttribute(ATTR.RiderMassless, true)
+		elseif not seated and part:GetAttribute(ATTR.RiderMassless) == true then
+			part.Massless = false
+			part:SetAttribute(ATTR.RiderMassless, nil)
+		end
+	end
 end
 
 function SkyCarBuild.car(folder: Instance, name: string, template: Model, rest: CFrame): Built

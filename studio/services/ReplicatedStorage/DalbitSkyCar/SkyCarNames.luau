@@ -79,7 +79,10 @@
 --                                 written at the build and at each touchdown, so through a flight it holds the heading
 --                                 the flight started with, SkyCarPath.plan's startLook on the server and every client)
 --                                 and Dests (its destinations as one string: key Pair name, each Entry apart, by
---                                 SkyCarNames.Dests)
+--                                 SkyCarNames.Dests); on a piloted car (brief 69) Piloted (the pilot's UserId while a
+--                                 player pilots it, SkyCarBuild.setPilot; clients leave its Root to physics); on a
+--                                 seated rider's part RiderMassless (true where SkyCarBuild.riderMass made it Massless,
+--                                 so leaving the seat restores exactly those)
 --   SkyCarNames.Dests.<s>         the Dests attribute's separators: Entry between destinations, Pair between a bay key
 --                                 and its name
 --   SkyCarNames.Bind.<b>          the client's render steps and action: Motion (the cars' pose), CameraUndo and
@@ -259,6 +262,8 @@ local SkyCarNames = table.freeze({
 		Near = "Near",
 		RestAt = "RestAt",
 		Dests = "Dests",
+		Piloted = "Piloted",
+		RiderMassless = "RiderMassless",
 	}),
 	Dests = table.freeze({
 		Entry = ",",

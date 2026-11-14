@@ -18673,6 +18673,13 @@ do
 		-- the bay bar (sky-car-bar; brief 68 item 47, proposals (d)): the bay's tablet place, its key and the one bay whose
 		-- bartender works its lane (Kit.Npc.Staff's zones)
 		Bar = SKY_CAR_BAR,
+		-- the car's mass (brief 69 item 92's note; SkyCarBuild.assemble): the collision hull carries it all at one
+		-- density, every other part and a seated rider massless, so a pilot's flight sees the same assembly mass
+		-- whoever rides. Roblox mass units (sky-car-69-assembly's choice; Play confirms the hull's density stays inside
+		-- the engine's range)
+		Piloted = table.freeze({
+			Mass = 600,
+		}),
 	})
 	assert(
 		Kit.SkyCar.FlightTime > Kit.SkyCar.LiftTime + Kit.SkyCar.DescentTime,
