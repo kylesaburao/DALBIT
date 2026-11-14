@@ -30,6 +30,10 @@ distance through walls. Only `SkyCycle` (studio/sky/client) writes Lighting.
    louvre band closes too; no moving parts on the roof band.
 6. **The glass waits for the Rust Stadium** ("Wait for Rust"): the zone and the sliding doors are built now (game code,
    owner b3); the black glass in the fork band and behind the louvres comes with b5's Rust Stadium section (brief 62).
+7. **A bit lighter** (the user, 2026-11-13: "Increase the lighting in the HANMADANG stadium... it's way too dark or
+   pitch black now, and it compounds worse at night. Just lighten it up a bit"; answer "A bit lighter"): the Stadium
+   entry keeps a quarter of the ambient (LiftHall's 0.25) with no exposure drop; no Play ("simple task with no
+   playtest required, just get it in").
 
 ## Build state (b3, 2026-11-11)
 

@@ -2023,15 +2023,16 @@ Kit.Atmosphere.Interiors = {
 		-- (Kit.Display.Led, 1.5) keeps it bright inside
 		LiftHall = { AmbientScale = 0.25, Exposure = 0 },
 		-- Hanmadang (brief 65, the user: "an enclosed dark stadium fit for a rave"; answer 2, "Yes, a stadium
-		-- zone"): dark and clear of haze inside by day and night, so the rig's light carries the room. First values,
-		-- to tune in a test place. AmbientScale and Exposure work as LiftHall's (the street's exposure is the
+		-- zone"): dark and clear of haze inside by day and night, so the rig's light carries the room; a quarter of the
+		-- ambient, as LiftHall's, with no exposure drop (brief 65 item 7: "A bit lighter"), so the seats, aisles and
+		-- floor still read at night. AmbientScale and Exposure work as LiftHall's (the street's exposure is the
 		-- lower floor's, Client.LowerExposure). Scale: the Atmosphere's Density (the haze drawn by distance through walls,
 		-- the pale veil across the bowl) and Haze (its milkiness); Lighting's EnvironmentDiffuseScale and
 		-- EnvironmentSpecularScale (the sky's light and its reflection on the bowl's metal, which no roof stops).
 		-- Its Shape is set below, from Shapes
 		Stadium = {
-			AmbientScale = 0.12,
-			Exposure = -0.2,
+			AmbientScale = 0.25,
+			Exposure = 0,
 			Scale = {
 				Atmosphere = { Density = 0.1, Haze = 0 },
 				Lighting = { EnvironmentDiffuseScale = 0.25, EnvironmentSpecularScale = 0.25 },
