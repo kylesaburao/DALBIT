@@ -23,8 +23,9 @@
 --       each finished from its palette name (Kit.Palette, else Kit.Finish) in its recipe material, decor (it neither
 --       collides, is touched nor is queried), with its Fingerprint. A union of the collision hull (SkyCarNames.Hull,
 --       whose collision the runtime turns on at spawn, item 96) takes CollisionFidelity PreciseConvexDecomposition,
---       set on the finished union, so it collides as its final shape (item 97); the other unions keep the default
---       fidelity, and parts collide as their own shapes. A piece of a moving rig (a hinge, swivel or
+--       passed to every CSG call that makes it (the fidelity a union is made with is the one it keeps; a write to a
+--       finished union's CollisionFidelity does not stick), so it collides as its final shape (item 97); the other
+--       unions are made with the default fidelity, and parts collide as their own shapes. A piece of a moving rig (a hinge, swivel or
 --       slide) goes in the rig's Model, named its group (Door1, PodAR, LegAR), which carries the rig's values in
 --       Root's frame: RigPoint and RigAxis (SkyCarModel.fromRecipe and axisFromRecipe), a hinge's RigOpenDeg and a
 --       swivel's RigRangeDeg, the recipes' openDeg and rangeDeg turned by SkyCarModel.turnFromRecipe (SkyCarNames'
@@ -92,6 +93,10 @@ export type Recipes = {
 local RECIPES: Recipes = HttpService:JSONDecode(SkyCarRecipes)
 local C = Kit.SkyCar
 local P, ATTR = SkyCarNames.Part, SkyCarNames.Attr
+-- the collision fidelity a hull union is made with, and every other union
+local PRECISE, DEFAULT = Enum.CollisionFidelity.PreciseConvexDecomposition, Enum.CollisionFidelity.Default
+-- the render fidelity every union is made with, the CSG calls' default
+local RENDER = Enum.RenderFidelity.Automatic
 -- the collision hull's names (SkyCarNames.Hull), as a set
 local HULL: { [string]: boolean } = {}
 for _, name in SkyCarNames.Hull do
@@ -174,10 +179,11 @@ function SkyCar.fingerprint(entry: Union | Part): number
 end
 
 -- base joined with others (UnionAsync) or cut by them (SubtractAsync); CSG needs one part in the DataModel, so base
--- waits in ServerStorage while it runs, as Kit.subtract's does; the inputs are destroyed after
-local function join(base: BasePart, others: { BasePart }, cut: boolean): BasePart
+-- waits in ServerStorage while it runs, as Kit.subtract's does; the inputs are destroyed after. The result is made with
+-- the collision fidelity given
+local function join(base: BasePart, others: { BasePart }, cut: boolean, fidelity: Enum.CollisionFidelity): BasePart
 	base.Parent = ServerStorage
-	local u = if cut then base:SubtractAsync(others) else base:UnionAsync(others)
+	local u = if cut then base:SubtractAsync(others, fidelity, RENDER) else base:UnionAsync(others, fidelity, RENDER)
 	base:Destroy()
 	for _, o in others do
 		o:Destroy()
@@ -195,8 +201,8 @@ end
 
 type Placed = { shape: string, size: Triple, pos: Triple, rot: Triple }
 
--- one primitive or part: a Part of its shape at its place, or the one-part union resized
-local function primitive(p: Placed): BasePart
+-- one primitive or part: a Part of its shape at its place, or the one-part union resized, made with fidelity
+local function primitive(p: Placed, fidelity: Enum.CollisionFidelity): BasePart
 	local size = Vector3.new(p.size[1], p.size[2], p.size[3])
 	local cf = FRAME * CFrame.new(p.pos[1], p.pos[2], p.pos[3]) * turned(p.rot)
 	local part = Instance.new("Part")
@@ -208,33 +214,34 @@ local function primitive(p: Placed): BasePart
 	end
 	local most = math.max(size.X, size.Y, size.Z)
 	part.Size = Vector3.new(most, most, most)
-	local resized = join(part, {}, false)
+	local resized = join(part, {}, false, fidelity)
 	resized.Size = size
 	resized.CFrame = cf
 	return resized
 end
 
--- the solid the adds make, less the negates
-local function solid(adds: { BasePart }, negates: { BasePart }): BasePart
+-- the solid the adds make, less the negates, made with fidelity
+local function solid(adds: { BasePart }, negates: { BasePart }, fidelity: Enum.CollisionFidelity): BasePart
 	local base = table.remove(adds, 1)
 	assert(base ~= nil, MODULE .. "a union with nothing to add")
 	if #adds > 0 then
-		base = join(base, adds, false)
+		base = join(base, adds, false, fidelity)
 	end
-	return if #negates > 0 then join(base, negates, true) else base
+	return if #negates > 0 then join(base, negates, true, fidelity) else base
 end
 
-local function unionOf(u: Union): BasePart
+-- the union, its every CSG call made with fidelity
+local function unionOf(u: Union, fidelity: Enum.CollisionFidelity): BasePart
 	local stages: { [string]: { BasePart } } =
 		{ [OP.Add] = {}, [OP.Negate] = {}, [OP.ToolAdd] = {}, [OP.ToolNegate] = {} }
 	for _, p in u.prims do
 		local list = stages[p.op]
 		assert(list ~= nil, MODULE .. u.name .. " has an op the build doesn't know: " .. p.op)
-		table.insert(list, primitive(p))
+		table.insert(list, primitive(p, fidelity))
 	end
-	local body = solid(stages[OP.Add], stages[OP.Negate])
+	local body = solid(stages[OP.Add], stages[OP.Negate], fidelity)
 	if #stages[OP.ToolAdd] > 0 then
-		body = join(body, { solid(stages[OP.ToolAdd], stages[OP.ToolNegate]) }, true)
+		body = join(body, { solid(stages[OP.ToolAdd], stages[OP.ToolNegate], fidelity) }, true, fidelity)
 	end
 	return body
 end
@@ -266,11 +273,7 @@ end
 local function finish(p: BasePart, entry: Union | Part, name: string)
 	local material = assert(Enum.Material:FromName(entry.material), MODULE .. "no material " .. entry.material)
 	if p:IsA("UnionOperation") then
-		local u = p :: UnionOperation
-		u.UsePartColor = true
-		if HULL[name] then
-			u.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition
-		end
+		(p :: UnionOperation).UsePartColor = true
 	end
 	Kit.finish(p, swatchOf(entry.palette), { material = material, decor = DECOR.decor })
 	p.CanQuery = false
@@ -424,14 +427,16 @@ function SkyCar.template(parent: Instance): Model
 	local h = homes(model)
 	for _, u in RECIPES.unions do
 		local into, name = place(h, u)
-		local built = unionOf(u)
+		local built = unionOf(u, if HULL[name] then PRECISE else DEFAULT)
 		finish(built, u, name)
 		built.Parent = into
 		task.wait()
 	end
 	for _, p in RECIPES.parts do
 		local into, name = place(h, p)
-		local built = if p.strut ~= nil then strutOf(p, p.strut) else primitive(p)
+		local built = if p.strut ~= nil
+			then strutOf(p, p.strut)
+			else primitive(p, if HULL[name] then PRECISE else DEFAULT)
 		finish(built, p, name)
 		built.Parent = into
 		task.wait()
