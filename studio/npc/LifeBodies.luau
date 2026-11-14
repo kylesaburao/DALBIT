@@ -1,13 +1,21 @@
 --!strict
 -- The house life's bodies and their animations (6b3-L, the Life split): a body built for a look (NpcBody.spawn), tagged
 -- and counted, and the animations played over its base track. A body is NpcBody's record; this module adds overlays,
--- wholeTracks, overlay, overlayName, overlayFade, assetTracks (track -> AssetTrack), overlayEnded, fadingName,
--- fadingUntil and group to it.
+-- wholeTracks, overlay, overlayName, overlayFade, assetTracks (track -> AssetTrack), assetIds (asset overlay ids),
+-- overlayEnded, fadingName, fadingUntil and group to it. npc.overlay is the overlay playing: its track with the switch
+-- off, its NpcAnimSlots record (the Over slot's, an identity to compare) with the switch on.
 -- An asset overlay (a seated pose) is one track at a time and gives way to any other action: each track the body's
 -- Animator starts is sorted by DinerPoses.Track and handled by DinerPoses.played (a second pose stops at once; any
 -- other action, the slot's own or one played outside it, such as DalbitFood's NPC sips and toasts, stops the pose).
 -- Every stop of the slot also sweeps the body's asset tracks (stopStrays), so a pose track whose Stop did not take is
 -- stopped again however the slot was cleared.
+-- The switch (NpcAnimSlots.enabled, Kit.Npc.ClientAnim): off, all of the above plays here on the body's Animator. On,
+-- the server plays nothing: an overlay and an asset overlay are the Over slot's records (NpcAnimSlots), a whole-body
+-- loop is the Act slot's (NpcBody.setAction), and each start on any of the body's slots (NpcAnimSlots.onPlayed) is
+-- handled as AnimationPlayed's was, deferred to the same point (task.defer: AnimationPlayed fires deferred, so the
+-- handler sees the state the caller's code leaves, as the off path does). A start is sorted by its slot and record
+-- (DinerPoses.slotKind). busy reads the slots' isPlaying, and nothing plays outside a slot, so there are no strays
+-- (stopStrays finds none).
 --
 --   LifeBodies.makeBody(look, name, group, build) -- a body for look (a plain one named name when nil; built by build,
 --                                      -- HouseLooks.build when nil), tagged Kit.Npc.Tag and counted in NpcWalk.stats
@@ -22,6 +30,7 @@
 --                                      -- path; while it fades out, fading() names it
 --   LifeBodies.busy(npc) -> boolean    -- an action plays on the body (DinerPoses.busy): the slot's once-off, or any
 --                                      -- track played outside the slot that is no base track and no asset overlay
+--   LifeBodies.overlayPlaying(npc) -> boolean -- the overlay slot holds a track (or record) that still plays
 --   LifeBodies.stopStrays(npc) -> number -- stops each asset track still playing outside the slot past its last stop's
 --                                      -- fade (DinerPoses.stray) at its own fade, warning once per track per play;
 --                                      -- the count stopped
@@ -43,12 +52,20 @@ local CollectionService = game:GetService("CollectionService")
 local D = require("./LifeDeps")
 local S = require("./LifeState")
 local DinerPoses = require("./DinerPoses")
+local NpcAnimNames = require("./NpcAnimNames")
+local NpcAnimRecord = require("./NpcAnimRecord")
+local NpcAnimSlots = require("./NpcAnimSlots")
 
 local NpcBody, NpcLooks, HouseLooks = D.NpcBody, D.NpcLooks, D.HouseLooks
 local Tipsy, SprintRules = D.Tipsy, D.SprintRules
 local C = D.Kit.Npc
 local TIPSY = D.Kit.Food.Tipsy
 local TRACK, REACTION = DinerPoses.Track, DinerPoses.Reaction
+local SLOT = NpcAnimNames.Slot
+-- the slots busy reads with the switch on (every slot a record plays on)
+local PLAYED_SLOTS = table.freeze({ SLOT.Act, SLOT.Over, SLOT.Shot, SLOT.Walk, SLOT.Pose })
+
+type Record = NpcAnimRecord.Record
 
 -- a body (NpcBody's record) with the overlays this module adds
 export type Npc = any
@@ -98,6 +115,11 @@ local function kindOf(npc: Npc, track: AnimationTrack): string
 	return TRACK.Action
 end
 
+-- switch on: the kind of a record just started on one of the body's slots (the header)
+local function kindOfSlot(npc: Npc, slot: string, rec: Record): string
+	return DinerPoses.slotKind(slot, rec == npc.overlay, npc.assetIds[rec.id] ~= nil)
+end
+
 -- an asset track stops over fade seconds, its stop's fade end kept (DinerPoses.stray)
 local function stopAsset(t: AnimationTrack, rec: AssetTrack, fade: number)
 	t:Stop(fade)
@@ -128,7 +150,26 @@ end
 
 -- the overlay playing stops, at its own fade (overlayAsset's) or Kit.Npc.Fade; an asset overlay is named by fading()
 -- till its fade ends, and its ended runs. Then any stray asset track stops too (stopStrays)
+local function stopOverlayOn(npc: Npc)
+	local rec: Record?, ended = npc.overlay, npc.overlayEnded
+	if rec ~= nil then
+		local fade = if npc.overlayFade ~= nil then npc.overlayFade else C.Fade
+		if npc.assetIds[rec.id] ~= nil then
+			npc.fadingName, npc.fadingUntil = npc.overlayName, os.clock() + fade
+		end
+		NpcAnimSlots.stop(npc, SLOT.Over, fade)
+	end
+	npc.overlay, npc.overlayFade, npc.overlayEnded = nil, nil, nil
+	if ended ~= nil then
+		ended()
+	end
+end
+
 local function stopOverlay(npc: Npc)
+	if NpcAnimSlots.enabled() then
+		stopOverlayOn(npc)
+		return
+	end
 	local t, ended = npc.overlay, npc.overlayEnded
 	if t ~= nil then
 		local fade = if npc.overlayFade ~= nil then npc.overlayFade else C.Fade
@@ -164,7 +205,19 @@ local function onPlayed(npc: Npc, track: AnimationTrack)
 	end
 end
 
--- tipsyWalk now and on each change of the level, and onPlayed on each track started, until the model is destroyed
+-- switch on: a record started on one of the body's slots, handled at the deferred point (the header). A Pose kind's
+-- StopTrack needs nothing: the client plays only each slot's current record, so a replaced pose is already gone
+local function onSlotPlayed(npc: Npc, slot: string, rec: Record)
+	local current: Record? = npc.overlay
+	local posing = current ~= nil and npc.assetIds[current.id] ~= nil
+	if DinerPoses.played(kindOfSlot(npc, slot, rec), posing) == REACTION.StopPose then
+		stopOverlay(npc)
+		npc.overlayName = nil
+	end
+end
+
+-- tipsyWalk now and on each change of the level, and onPlayed on each track started (with the switch on, on each
+-- slot's start, NpcAnimSlots.onPlayed, dropped with the body), until the model is destroyed
 local function watch(npc: Npc)
 	local model = npc.model
 	local changed = model:GetAttributeChangedSignal(TIPSY.LevelAttribute):Connect(function()
@@ -172,6 +225,11 @@ local function watch(npc: Npc)
 	end)
 	local played = npc.animator.AnimationPlayed:Connect(function(track: AnimationTrack)
 		onPlayed(npc, track)
+	end)
+	NpcAnimSlots.onPlayed(npc, function(slot: string, rec: Record)
+		if NpcAnimSlots.enabled() then
+			task.defer(onSlotPlayed, npc, slot, rec)
+		end
 	end)
 	local ending
 	ending = model.Destroying:Connect(function()
@@ -202,6 +260,7 @@ local function makeBody(look: any, name: string?, group: string, build: any): Np
 	npc.overlays = {}
 	npc.wholeTracks = {}
 	npc.assetTracks = {}
+	npc.assetIds = {}
 	watch(npc)
 	return npc
 end
@@ -217,10 +276,54 @@ local function overlayTrack(npc: Npc, name: string): AnimationTrack?
 	return if t == false then nil else t
 end
 
+-- switch on: an Over record of id now (rate 1, on the server clock)
+local function overRecord(
+	id: number,
+	looped: boolean,
+	priority: string,
+	fade: number,
+	weight: number?,
+	name: string
+): Record
+	return {
+		id = id,
+		clock = NpcAnimNames.Clock.Server,
+		start = workspace:GetServerTimeNow(),
+		rate = 1,
+		looped = looped,
+		name = name,
+		weight = weight,
+		priority = priority,
+		fade = fade,
+	}
+end
+
+-- switch on: the Over slot starts rec, which is the overlay (the record the slot keeps, a one-shot's with its seq)
+local function playOver(npc: Npc, rec: Record)
+	npc.overlay = rec
+	NpcAnimSlots.play(npc, SLOT.Over, rec)
+	npc.overlay = NpcAnimSlots.record(npc, SLOT.Over)
+end
+
+-- switch on: overlay's (below), on the Over slot
+local function overlayOn(npc: Npc, name: string?, weight: number?)
+	stopOverlay(npc)
+	npc.overlayName = name
+	local id = if name ~= nil then C.Anim[name] else nil
+	if name ~= nil and id ~= nil and id ~= 0 then
+		local priority = NpcAnimNames.Priority.Action
+		playOver(npc, overRecord(id, C.Once[name] ~= true, priority, C.Fade, weight, name))
+	end
+end
+
 -- plays name over the base (nil: none) at weight (0..1, whole where nil); a looping one already playing goes on, a
 -- once-off one plays again
 local function overlay(npc: Npc, name: string?, weight: number?)
 	if npc.overlayName == name and not (name ~= nil and C.Once[name] == true) then
+		return
+	end
+	if NpcAnimSlots.enabled() then
+		overlayOn(npc, name, weight)
 		return
 	end
 	stopOverlay(npc)
@@ -250,6 +353,15 @@ local function overlayAsset(
 	end
 	stopOverlay(npc)
 	npc.overlayName = nil
+	if NpcAnimSlots.enabled() then
+		if id == 0 then
+			return false -- no animation (the client loads the track)
+		end
+		npc.assetIds[id] = true
+		npc.overlayName, npc.overlayFade, npc.overlayEnded = name, fade, ended
+		playOver(npc, overRecord(id, true, priority.Name, fade, nil, name))
+		return true
+	end
 	local t = npc.overlays[name]
 	if t == nil then
 		local loaded = NpcBody.loadTrack(npc.animator, id, priority, true)
@@ -271,13 +383,33 @@ local function overlayAsset(
 	return true
 end
 
+-- the overlay slot holds a track (switch on: its record, still the Over slot's) that still plays
+local function overlayPlaying(npc: Npc): boolean
+	local current = npc.overlay
+	if current == nil then
+		return false
+	elseif NpcAnimSlots.enabled() then
+		return NpcAnimSlots.record(npc, SLOT.Over) == current and NpcAnimSlots.isPlaying(npc, SLOT.Over)
+	end
+	return current.IsPlaying
+end
+
 -- an action plays on the body: the slot's once-off, or a track outside the slot (DinerPoses.busy)
 local function busy(npc: Npc): boolean
-	local name, t = npc.overlayName, npc.overlay
-	local slotOnce = name ~= nil and C.Once[name] == true and t ~= nil and t.IsPlaying
+	local name = npc.overlayName
+	local slotOnce = name ~= nil and C.Once[name] == true and overlayPlaying(npc)
 	local kinds: { string } = {}
-	for _, track in npc.animator:GetPlayingAnimationTracks() do
-		table.insert(kinds, kindOf(npc, track))
+	if NpcAnimSlots.enabled() then
+		for _, slot in PLAYED_SLOTS do
+			local rec = NpcAnimSlots.record(npc, slot)
+			if rec ~= nil and NpcAnimSlots.isPlaying(npc, slot) then
+				table.insert(kinds, kindOfSlot(npc, slot, rec))
+			end
+		end
+	else
+		for _, track in npc.animator:GetPlayingAnimationTracks() do
+			table.insert(kinds, kindOf(npc, track))
+		end
 	end
 	return DinerPoses.busy(slotOnce, kinds)
 end
@@ -301,6 +433,7 @@ LifeBodies.makeBody = makeBody
 LifeBodies.overlay = overlay
 LifeBodies.overlayAsset = overlayAsset
 LifeBodies.busy = busy
+LifeBodies.overlayPlaying = overlayPlaying
 LifeBodies.stopStrays = stopStrays
 LifeBodies.fading = fading
 LifeBodies.wholeTrack = wholeTrack

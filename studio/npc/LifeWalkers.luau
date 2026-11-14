@@ -278,7 +278,7 @@ local function guestIdle(m: Member)
 		end
 	elseif m.walkAnim and not npc.humanoid.SeatPart then
 		overlay(npc, m.walkAnim)
-	elseif npc.overlayName and not (C.Once[npc.overlayName] and npc.overlay and npc.overlay.IsPlaying) then
+	elseif npc.overlayName and not (C.Once[npc.overlayName] and LifeBodies.overlayPlaying(npc)) then
 		overlay(npc, nil)
 	end
 	animate(npc)

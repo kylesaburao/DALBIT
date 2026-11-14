@@ -55,6 +55,8 @@ local LifeClub = require(DalbitNpcs.LifeClub) :: any
 local LifeParties = require(DalbitNpcs.LifeParties) :: any
 local StandSearch = require("./StandSearch")
 local GuardExits = require("./GuardExits")
+local NpcAnimNames = require("./NpcAnimNames")
+local NpcAnimSlots = require("./NpcAnimSlots")
 
 local Kit, Machine, Claims, NpcBody, HouseRules = D.Kit, D.Machine, D.Claims, D.NpcBody, D.HouseRules
 local NpcWalk, Lifts = D.NpcWalk, D.Lifts
@@ -68,6 +70,7 @@ local SNAP_ABOVE = LifeGeo.SNAP_ABOVE
 local celeb = LifeLinks.celeb
 local djAt = LifePlaces.djAt
 local overlay = LifeBodies.overlay
+local POSE_SLOT = NpcAnimNames.Slot.Pose
 local walkWant, go = LifeWalk.walkWant, LifeWalk.go
 local takeSpot = LifeClub.takeSpot
 local setWants, lobbyPoints = LifeParties.setWants, LifeParties.lobbyPoints
@@ -403,28 +406,74 @@ function Visit.gesture(p: Party, name: string, starId: any?, weight: number?)
 	end
 end
 
+-- a star's pose track for name, loaded once (nil: no id, or it did not load)
+local function poseTrack(npc: any, name: string): AnimationTrack?
+	local poses: { [string]: AnimationTrack } = npc.poses or {}
+	local missing: { [string]: true } = npc.posesMissing or {}
+	npc.poses, npc.posesMissing = poses, missing
+	local t: AnimationTrack? = poses[name]
+	if t == nil and missing[name] == nil then
+		t = NpcBody.loadTrack(npc.animator, C.Anim[name], Enum.AnimationPriority.Action, true)
+		if t ~= nil then
+			poses[name] = t
+		else
+			missing[name] = true
+		end
+	end
+	return t
+end
+
+-- switch on: the star's Pose slot holds name looped (as Visit.pose, below; a pose with no id plays nothing)
+local function poseOn(npc: any, name: string, seconds: number)
+	if seconds <= 0 then
+		npc.poseUntil = nil
+		NpcAnimSlots.stop(npc, POSE_SLOT, C.Fade)
+		return
+	end
+	local id = C.Anim[name]
+	if id == nil or id == 0 then
+		return
+	end
+	NpcAnimSlots.play(npc, POSE_SLOT, {
+		id = id,
+		clock = NpcAnimNames.Clock.Server,
+		start = workspace:GetServerTimeNow(),
+		rate = 1,
+		looped = true,
+		name = name,
+		priority = NpcAnimNames.Priority.Action,
+		fade = C.Fade,
+	})
+	npc.poseUntil = os.clock() + seconds
+	task.delay(seconds, function()
+		if os.clock() >= (npc.poseUntil or 0) then
+			NpcAnimSlots.stop(npc, POSE_SLOT, C.Fade)
+		end
+	end)
+end
+
 -- a star holding a pose (a player's photo, Kit.Celeb.PhotoHold; the chef's plating): name looped over the base for
--- seconds, then off; seconds 0 stops it now
+-- seconds, then off; seconds 0 stops it now. Switch on: on the Pose slot (NpcAnimNames.Slot.Pose), which holds one
+-- pose at a time beside the base and the overlay
 function Visit.pose(p: Party, starId: any, name: string, seconds: number)
 	for _, m in p.members do
 		local npc = m.npc
 		if m.star == starId and npc and npc.model.Parent then
-			npc.poses = npc.poses or {}
-			local t: any = npc.poses[name]
-			if t == nil then
-				t = NpcBody.loadTrack(npc.animator, C.Anim[name], Enum.AnimationPriority.Action, true) or false
-				npc.poses[name] = t
+			if NpcAnimSlots.enabled() then
+				poseOn(npc, name, seconds)
+				continue
 			end
-			-- the track is an AnimationTrack (or false: no id), called through any (the analyzer has no Roblox types)
-			if t and seconds <= 0 then
+			local t = poseTrack(npc, name)
+			if t ~= nil and seconds <= 0 then
 				npc.poseUntil = nil
-				(t :: any):Stop(C.Fade)
-			elseif t then
-				(t :: any):Play(C.Fade)
+				t:Stop(C.Fade)
+			elseif t ~= nil then
+				local track: AnimationTrack = t
+				track:Play(C.Fade)
 				npc.poseUntil = os.clock() + seconds
 				task.delay(seconds, function()
 					if os.clock() >= (npc.poseUntil or 0) then
-						(t :: any):Stop(C.Fade)
+						track:Stop(C.Fade)
 					end
 				end)
 			end

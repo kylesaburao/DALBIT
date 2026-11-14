@@ -1,6 +1,7 @@
 --!strict
 -- The server's model of every NPC body's animation slots (brief 61 item 242): the one way server code starts, stops and
--- reads a body's Act, Over, Shot and Walk animations (NpcAnimNames.Slot), and the publisher of a body's Path and Seed.
+-- reads a body's Act, Over, Shot, Walk and Pose animations (NpcAnimNames.Slot), and the publisher of a body's Path and
+-- Seed.
 -- Behind the switch (NpcAnimSwitch, mirroring Kit.Npc.ClientAnim): off, it plays each track on the body's Animator as
 -- the callers always did; on, it plays nothing and publishes each slot's packed record (NpcAnimRecord) on the model's
 -- NpcAnimNames.SlotAttr attribute, which each client's runner plays. Either way it keeps the record each slot started
@@ -29,11 +30,14 @@
 --   NpcAnimSlots.path(npc, path) / NpcAnimSlots.clearPath(npc) -- on: publishes or removes an anchored body's walk
 --                                       -- (NpcAnimRecord path); off: nothing (the server moves the body)
 --   NpcAnimSlots.seed(npc, name)        -- on: publishes the body's lag seed name; off: nothing
---   NpcAnimSlots.enabled() -> boolean   -- the switch (NpcAnimSwitch.enabled)
--- State: the model -> npc lookup, each animation id's Length (read from a track the server loads, played or not)
--- and the switch and priority lookups, made on first use, are this module's own; a body's book, loaded tracks and listeners live on its record under `animSlots`.
+--   NpcAnimSlots.enabled() -> boolean   -- the switch (NpcAnimSwitch.enabled, or the reader useSwitch set)
+--   NpcAnimSlots.useSwitch(read)        -- the switch's reader in place of NpcAnimSwitch.enabled: the offline tests'
+--                                       -- (ReplicatedStorage is not there offline); the game never calls it
+-- State: the model -> npc lookup, each animation id's Length (read from a track the server loads, played or not, for
+-- one-shots only) and the switch and priority lookups, made on first use, are this module's own; a body's book, loaded
+-- tracks and listeners live on its record under `animSlots`.
 -- Roblox API is touched only inside the functions, so the offline tests can require NpcBody, which requires this.
--- ModuleScript at ServerScriptService.DalbitNpcs.NpcAnimSlots. Its pure part, NpcAnimSlotBook, is tested by
+-- ModuleScript at ServerScriptService.DalbitNpcs.NpcAnimSlots. Tested, with its pure part NpcAnimSlotBook, by
 -- studio/npc/tests/npcanimslots.luau.
 local NpcAnimNames = require("./NpcAnimNames")
 local NpcAnimRecord = require("./NpcAnimRecord")
@@ -52,11 +56,13 @@ export type Npc = {
 	[string]: any,
 }
 
--- a body's slot state: its book, the track each slot plays (off), its loaded tracks by id and its listeners
+-- a body's slot state: its book, the track each slot plays (off), its loaded tracks by id, the ids that did not load
+-- (warned once) and its listeners
 export type State = {
 	book: NpcAnimSlotBook.Book,
-	tracks: { [string]: AnimationTrack },
-	loaded: { [number]: AnimationTrack | false },
+	tracks: { [string]: AnimationTrack? },
+	loaded: { [number]: AnimationTrack? },
+	failed: { [number]: true },
 	listeners: { [number]: (string, Record) -> () },
 	nextListener: number,
 }
@@ -88,10 +94,15 @@ function NpcAnimSlots.enabled(): boolean
 	local fn = switchOn
 	if fn == nil then
 		local ReplicatedStorage = game:GetService("ReplicatedStorage")
-		fn = require(ReplicatedStorage.DalbitNpcs.NpcAnimSwitch).enabled
-		switchOn = fn
+		local read: () -> boolean = require(ReplicatedStorage.DalbitNpcs.NpcAnimSwitch).enabled
+		switchOn = read
+		return read()
 	end
-	return (fn :: () -> boolean)()
+	return fn()
+end
+
+function NpcAnimSlots.useSwitch(read: () -> boolean)
+	switchOn = read
 end
 
 local function now(): number
@@ -101,7 +112,7 @@ end
 local function state(npc: Npc): State
 	local s = npc.animSlots
 	if s == nil then
-		s = { book = NpcAnimSlotBook.new(), tracks = {}, loaded = {}, listeners = {}, nextListener = 0 }
+		s = { book = NpcAnimSlotBook.new(), tracks = {}, loaded = {}, failed = {}, listeners = {}, nextListener = 0 }
 		npc.animSlots = s
 	end
 	return s :: State
@@ -127,23 +138,24 @@ function NpcAnimSlots.forModel(model: Model): Npc?
 end
 
 -- ---------------------------------------------------------------- tracks
--- the body's track for id, loaded once (false: it did not load, warned once)
+-- the body's track for id, loaded once (nil when it did not load: warned once)
 local function trackFor(npc: Npc, id: number): AnimationTrack?
 	local s = state(npc)
-	local t = s.loaded[id]
-	if t == nil then
-		local anim = Instance.new("Animation")
-		anim.AnimationId = NAMES.AssetPrefix .. id
-		local ok, loaded = pcall(npc.animator.LoadAnimation, npc.animator, anim)
-		if ok then
-			t = loaded
-		else
-			warn(MODULE .. ": cannot load animation " .. id .. ": " .. tostring(loaded))
-			t = false
-		end
-		s.loaded[id] = t
+	local kept = s.loaded[id]
+	if kept ~= nil or s.failed[id] ~= nil then
+		return kept
 	end
-	return if t == false then nil else t :: AnimationTrack
+	local anim = Instance.new("Animation")
+	anim.AnimationId = NAMES.AssetPrefix .. id
+	local ok, loaded = pcall(npc.animator.LoadAnimation, npc.animator, anim)
+	if not ok then
+		warn(MODULE .. ": cannot load animation " .. id .. ": " .. tostring(loaded))
+		s.failed[id] = true
+		return nil
+	end
+	local track: AnimationTrack = loaded
+	s.loaded[id] = track
+	return track
 end
 
 -- id's Length, cached once known (an AnimationTrack's Length reads 0 until it loads)
@@ -222,7 +234,9 @@ function NpcAnimSlots.play(npc: Npc, slot: string, rec: Record)
 	end
 	NpcAnimSlotBook.start(s.book, slot, rec)
 	if NpcAnimSlots.enabled() then
-		lengthOf(npc, rec.id)
+		if not rec.looped then
+			lengthOf(npc, rec.id) -- loaded now, so isPlaying and endsAt know when it ends
+		end
 		publish(npc, slot, text)
 	else
 		playTrack(npc, slot, rec)
