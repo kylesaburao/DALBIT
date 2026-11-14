@@ -56,3 +56,15 @@ Round 4 (2026-11-13):
     comes low, and it can't hit or harm anyone.
 16. **Look:** "Same car, VIP plate (Rec)". It is the same black and brass sky car, with a small lit VIP (or STAFF)
     plate at the tail.
+
+Round 5 (2026-11-13):
+
+17. **A fleet car meeting a player's car:** "Fleet steers around (Rec)". The scheduled car eases up or down to pass
+    clear, then rejoins its route, so its riders' trip stays smooth.
+18. **Stepping out mid-air:** "Only when low (Rec)". Riders and the pilot can step out only when the car is landed or
+    hovering within a short drop of the ground. Higher up, the seats stay locked, as on the scheduled ride.
+19. **The pilot's camera:** "Chase cam + seat view (Rec)". In third person the camera follows behind the car and turns
+    with it. Zooming in gives the pilot's seat view, which leans with the car, as on the ride.
+20. **Screens:** "Lean set (Rec)". In flight, speed and height readouts, with UP, DOWN, BOOST, LOCK and EXIT buttons
+    on phone and key caps on desktop. The MOON menu's VIP section (staff can view it) has SUMMON SKY CAR, plus SEND
+    AWAY while the player has a car out.
