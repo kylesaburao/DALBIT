@@ -2,7 +2,7 @@
 -- MixLayoutFull: the hall player DJ panel's full mode at its design size (the Main board, docs/detail-notes/61/dj-ui/):
 -- the header (title, HYPE, MORE), the centre wave strip (lanes A and B, their phrase counts and the phase meter), the two decks (screen, hot cue row, pads,
 -- jog, tempo fader) either side of the mixer (headphone level, the two strips, the crossfader), and an open LOAD list
--- under the strip over its deck's column. Pure numbers, no Roblox API; requires MixLayoutCtx, MixLayoutOverlays,
+-- under the strip over its deck's column. Pure numbers, no Roblox API; requires MixLayoutCtx, MixLayoutDeck, MixLayoutOverlays,
 -- MixLayoutParts, MixNames, MixPanelConfig, MixPanelNames and MixStripConfig.
 --   buildFull(ctx) -> height   the panel from the origin at scale 1, MixPanelConfig.Full.Width by Full.Height (taller only
 --                              if its columns need it); sets the panel's height. The header's title row is the Main
@@ -11,6 +11,7 @@
 --                              gap apart); past that the view cuts its words (MixPanelText)
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutFull. Tested through tests/mix_panel_layout.luau.
 local MixLayoutCtx = require("./MixLayoutCtx")
+local MixLayoutDeck = require("./MixLayoutDeck")
 local MixLayoutOverlays = require("./MixLayoutOverlays")
 local MixLayoutParts = require("./MixLayoutParts")
 local MixNames = require("./MixNames")
@@ -28,9 +29,9 @@ local addHype, addMore, addAir = MixLayoutParts.addHype, MixLayoutParts.addMore,
 local addTrackAndNotice, addStrip = MixLayoutParts.addTrackAndNotice, MixLayoutParts.addStrip
 local stripWidth, stripMinHeight = MixLayoutParts.stripWidth, MixLayoutParts.stripMinHeight
 local addHeadphoneLevel, headphoneLevelWidth = MixLayoutParts.addHeadphoneLevel, MixLayoutParts.headphoneLevelWidth
-local addTaggedCrossfader, addTempoColumn, addTransport =
-	MixLayoutParts.addTaggedCrossfader, MixLayoutParts.addTempoColumn, MixLayoutParts.addTransport
-local addHotPads, addJog = MixLayoutParts.addHotPads, MixLayoutParts.addJog
+local addTaggedCrossfader, addTempoColumn = MixLayoutParts.addTaggedCrossfader, MixLayoutParts.addTempoColumn
+local addJog = MixLayoutParts.addJog
+local addDeckControls = MixLayoutDeck.addFullControls
 local addReading, addDeckReadings = MixLayoutParts.addReading, MixLayoutParts.addDeckReadings
 local readingWidth = MixLayoutParts.readingWidth
 local addWaveStrip = MixLayoutParts.addWaveStrip
@@ -99,20 +100,10 @@ local function addFullDeck(ctx: Ctx, id: string, x: number, y: number, w: number
 		{ parent = screen }
 	)
 	local hotY = y + screenH + m.gap
-	local hotW = (w - (#MixPanelNames.PadParts - 1) * m.gap) / #MixPanelNames.PadParts
-	addHotPads(ctx, id, x, hotY, hotW, #MixPanelNames.PadParts)
 	local clusterY = hotY + m.rowH + m.gap
 	local clusterH = y + h - clusterY
 	local gridW, gridH = transportFullWidth(m), transportFullHeight(m)
-	addTransport(
-		ctx,
-		id,
-		MixPanelNames.TransportFull,
-		x,
-		clusterY + (clusterH - gridH) / 2,
-		MixPanelConfig.Full.TransportCell,
-		true
-	)
+	addDeckControls(ctx, id, x, hotY, w, clusterY + (clusterH - gridH) / 2, MixPanelConfig.Full.TransportCell)
 	local jog = math.min(w - gridW - m.knob - 2 * m.gap, clusterH)
 	addJog(ctx, id, x + gridW + m.gap, clusterY + (clusterH - jog) / 2, jog)
 	addTempoColumn(ctx, id, x + w - m.knob, clusterY, clusterH)

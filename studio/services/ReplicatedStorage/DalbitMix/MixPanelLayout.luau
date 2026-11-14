@@ -2,14 +2,15 @@
 -- MixPanelLayout: where every element of the hall player DJ panel sits, as pure numbers (brief 61 items 89 to 93 and 114
 -- to 129; the final boards in docs/detail-notes/61/dj-ui/: Main, Tablet, PhoneCompact and Metrics). No Roblox API. The
 -- facade over its build: MixLayoutCtx (types, context, primitives), MixLayoutParts (the pieces both modes draw),
--- MixLayoutOverlays (lists and the MORE menu), MixLayoutFull and MixLayoutTabs (each mode at scale 1) and MixLayoutPlace
+-- MixLayoutOverlays (lists and the MORE menu), MixLayoutDeck (a deck's face and TOOLS page), MixLayoutFull and MixLayoutTabs (each mode at scale 1) and MixLayoutPlace
 -- (check, mode test, placing, clearance); it also requires MixPanelConfig, MixPanelFit and MixPanelNames. A thin client
 -- script reads the result and places the GUI.
 --   MixPanelLayout.compute(input): Result
 --     input    viewport (px), kind (InputKind: mouse, touch, gamepad), display (the Kit.Display values it reads), open,
 --              tab (Tab: which tab shows in the tabs mode), moreOpen (the MORE menu is open), listDeck (the deck whose LOAD list is
 --              open: DeckN.TrackList under the wave strip over the deck's column, or its tab's body), pickerOpen (the INVITE B2B
---              guest picker beside the MORE menu); both optional; rail and safe (MixPanelFit's: the right-edge rail's width
+--              guest picker beside the MORE menu); both optional; tools (each deck whose TOOLS page is open, MixLayoutDeck: the page
+--              replaces the deck's hot cue row and the grid's right column), optional; rail and safe (MixPanelFit's: the right-edge rail's width
 --              and the device's safe insets), optional; topbar (the device's topbar band in px, HudViewport.topbar: the
 --              tabs panel starts under the larger of it and MixPanelConfig.Tabs.Top), optional; hud (the HUD scale,
 --              SettingsRules.scale: MixPanelFit's gap to the rail scales by it, brief 61 item 183.1), optional; padHints (a gamepad's key hint row is kept clear as a keyboard's), optional;
@@ -68,6 +69,7 @@ local function computeFull(input: Input): Result
 	local d, view = input.display, input.viewport
 	local ctx = newCtx(d, input.kind == InputKind.Touch, input.listDeck, input.measure)
 	ctx.pickerOpen = input.pickerOpen == true
+	ctx.tools = input.tools or {}
 	ctx.title = input.title
 	local height = buildFull(ctx)
 	local full = MixPanelConfig.Full
@@ -90,6 +92,7 @@ local function computeTabs(input: Input): Result
 	local d, view, tabs = input.display, input.viewport, MixPanelConfig.Tabs
 	local ctx = newCtx(d, input.kind == InputKind.Touch, input.listDeck, input.measure)
 	ctx.pickerOpen = input.pickerOpen == true
+	ctx.tools = input.tools or {}
 	local left, room = MixPanelFit.tabsRoom(view.w, d, input.rail, input.safe, input.hud)
 	local panelW = math.min(tabs.Width, room)
 	local height = buildTabs(ctx, input.tab, panelW, (MixPanelFit.tabsHeight(view.h, d, input.safe, input.topbar)))

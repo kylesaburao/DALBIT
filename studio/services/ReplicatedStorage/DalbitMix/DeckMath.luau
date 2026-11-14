@@ -17,9 +17,8 @@
 --                                            Scrub moves a held deck to { value = the target song time } clamped to 0..duration and counts a
 --                                            backward Backspin or Chop step (MixScrubRules.kind of the step over the time since the deck's
 --                                            anchor) in scrubSerial and scrubKind; ScrubRelease plays on from there when `resume`. A held
---                                            deck refuses Play, Pause, Cue, CueHold, CueRelease, NudgeDown, NudgeUp, Loop4, Loop8 and
---                                            HotCueJump; a Load clears the hold) | Loop4, Loop8 ({ beats = the track's beat
---                                            times }) | Loop ({ beats, size = a MixConfig.Grid size, quantize }: size beats from the nearest beat when quantize, else from the playhead) | LoopHalve, LoopDouble ({ beats }: the active loop's length halved or doubled within MixConfig.Grid's limits; no loop or a limit changes nothing, no refusal) | JumpBack, JumpFwd ({ beats, size, quantize, duration? }: the playhead size beats back or on, from the nearest beat when quantize, else keeping its place in the beat; leaves any loop, keeps playing or paused, ends a brake ramp like HotCueJump, refused during a CUE preview) | LoopExit | HotCueSet, HotCueJump, HotCueClear, HotCueErase ({ pad = 1..HotCue.Count, duration? = the
+--                                            deck refuses Play, Pause, Cue, CueHold, CueRelease, NudgeDown, NudgeUp, Loop and
+--                                            HotCueJump; a Load clears the hold) | Loop ({ beats, size = a MixConfig.Grid size, quantize }: size beats from the nearest beat when quantize, else from the playhead) | LoopHalve, LoopDouble ({ beats }: the active loop's length halved or doubled within MixConfig.Grid's limits; no loop or a limit changes nothing, no refusal) | JumpBack, JumpFwd ({ beats, size, quantize, duration? }: the playhead size beats back or on, from the nearest beat when quantize, else keeping its place in the beat; leaves any loop, keeps playing or paused, ends a brake ramp like HotCueJump, refused during a CUE preview) | LoopExit | HotCueSet, HotCueJump, HotCueClear, HotCueErase ({ pad = 1..HotCue.Count, duration? = the
 --                                            track length, which clamps a set }) | Brake, Play ({ brakeSeconds = DeckMath.brakeSeconds }) | KeyLock
 --                                            ({ value = 1 or 0 }), BrakeLength ({ value = one of MixConfig.Brake.Beats }). Brake stops a playing deck by
 --                                            winding it down over its brake length (playing false, braked true; a stopped deck or a CUE preview
@@ -43,7 +42,6 @@
 --                                            the DJ's client both call it
 --   stepTempo(tempo, direction, size)     -- one fader step up (1) or down (-1) of Tempo.Step or FineStep, on the step grid, clamped
 --   keyLockPitch(speed)                   -- 1 / speed: the pitch shifter's setting that keeps the key
---   loopCount(loop, beats)                -- Loop.Short or Loop.Long: the beats an active loop spans on this grid, nil when none or neither
 --   nearestBeat(beats, seconds)           -- (index, time) of the beat nearest seconds, or nil when there are none
 --   crossfaderGains(x)                    -- (gain A, gain B), equal power: cos and sin of x x pi/2
 --   phonesGain(level, makeup, knob)       -- PHONES' gain for a deck: the hall path's gain with the channel full and the crossfader
@@ -103,7 +101,6 @@ export type FilterSetting = { mode: MixNames.FilterMode, cutoffHz: number? }
 local DeckMath = {}
 
 local DB_PER_BEL = 20 -- amplitude ratio from dB
-local LOOP_EPSILON = 1e-6 -- seconds: a loop of the grid's own spacing is this close to a fresh one
 
 -- the speed a tempo fraction and a held nudge (-1, 0 or 1) play at, one rule for speed and effectiveBpm
 local function rate(tempo: number, nudge: number): number
@@ -319,30 +316,6 @@ local function moved(deck: DeckState, t: number, pos: number, patch: Patch, drop
 	}
 end
 
--- The loop of `beats` beats from the beat nearest `pos`: its length is the track's own beat spacing there.
-local function loopFrom(beats: { number }, pos: number, count: number): MixState.Loop?
-	local index = DeckMath.nearestBeat(beats, pos)
-	if index == nil then
-		return nil
-	end
-	return MixGridRules.loopOf(beats, index, pos, count, true)
-end
-
--- How many beats (Loop.Short or Loop.Long) an active loop spans on this beat grid: the one whose length a LOOP verb at the loop's own
--- start would set. nil when the deck has no loop or it matches neither.
-function DeckMath.loopCount(loop: MixState.Loop?, beats: { number }): number?
-	if loop == nil then
-		return nil
-	end
-	for _, count in { MixConfig.Loop.Short, MixConfig.Loop.Long } do
-		local made = loopFrom(beats, loop.start, count)
-		if made ~= nil and math.abs(made.length - loop.length) <= LOOP_EPSILON then
-			return count
-		end
-	end
-	return nil
-end
-
 -- PLAY: a deck a BRAKE stopped spins back up over its brake length from where the wind-down left it; any other starts at once
 local function play(deck: DeckState, t: number, pos: number, change: Change): DeckState
 	local length = change.brakeSeconds
@@ -507,8 +480,6 @@ local HELD_REFUSES: { [string]: boolean } = {
 	[Verb.CueRelease] = true,
 	[Verb.NudgeDown] = true,
 	[Verb.NudgeUp] = true,
-	[Verb.Loop4] = true,
-	[Verb.Loop8] = true,
 	[Verb.Loop] = true,
 	[Verb.LoopHalve] = true,
 	[Verb.LoopDouble] = true,
@@ -581,13 +552,6 @@ function DeckMath.reanchor(deck: DeckState, t: number, change: Change): (DeckSta
 		elseif verb == Verb.NudgeDown or verb == Verb.NudgeUp or verb == Verb.NudgeRelease then
 			local direction = if verb == Verb.NudgeDown then -1 elseif verb == Verb.NudgeUp then 1 else 0
 			result = moved(deck, t, pos, { nudge = direction })
-		elseif verb == Verb.Loop4 or verb == Verb.Loop8 then
-			local count = if verb == Verb.Loop4 then MixConfig.Loop.Short else MixConfig.Loop.Long
-			local loop = if change.beats ~= nil then loopFrom(change.beats, pos, count) else nil
-			if loop == nil then
-				return deck, verb .. " without a beat list"
-			end
-			result = moved(deck, t, pos, { loop = loop })
 		elseif GRID_VERBS[verb] == true then
 			result, refusal = gridVerb(deck, t, pos, change)
 		elseif verb == Verb.LoopExit then

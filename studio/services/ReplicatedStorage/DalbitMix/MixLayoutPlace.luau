@@ -60,6 +60,7 @@ local function place(ctx: Ctx, scale: number, ox: number, oy: number): { [string
 			interactive = entry.interactive,
 			parent = entry.parent,
 			text = entry.text,
+			hint = entry.hint,
 			textSize = if entry.textSize ~= nil then entry.textSize * scale else nil,
 			cells = entry.cells,
 			tone = entry.tone,

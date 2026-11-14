@@ -13,6 +13,7 @@ local DeckMath = require("../DeckMath")
 local MixAudioRules = require("../MixAudioRules")
 local MixBeat = require("../MixBeat")
 local MixConfig = require("../MixConfig")
+local MixGridRules = require("../MixGridRules")
 local MixJudge = require("../MixJudge")
 local MixLocalSession = require("../MixLocalSession")
 local MixNames = require("../MixNames")
@@ -53,6 +54,7 @@ local BEATS, LEVEL = 600, 0.8
 local T0 = 100 -- the published decks' anchor
 local AT = T0 + 5 -- the first press
 local GAP = 0.05 -- between two presses inside one round trip
+local GRID = MixGridRules.new() -- the LOOP pad's size and QUANTIZE (the defaults)
 local POS_A = 10 -- deck A's song position at T0
 local REV = 4 -- the state's revision as first published
 
@@ -115,8 +117,14 @@ local function deck(s: MixLocalSession.Session, id: string): MixState.DeckState
 	return merged(s).decks[id]
 end
 -- a deck button pressed as MixPanelInput presses it: built from the merged deck, kept and stamped by the session
-local function button(s: MixLocalSession.Session, part: string, id: string, now: number): MixPanelInputRules.Request
-	local request = Rules.deckPress(part, id, deck(s, id), now)
+local function button(
+	s: MixLocalSession.Session,
+	part: string,
+	id: string,
+	now: number,
+	grid: MixGridRules.Settings?
+): MixPanelInputRules.Request
+	local request = Rules.deckPress(part, id, deck(s, id), now, grid)
 	expect(request ~= nil, part .. " built no request")
 	local sent, why = MixLocalSession.press(s, request :: MixPanelInputRules.Request, now)
 	expect(sent ~= nil, part .. " was refused: " .. tostring(why))
@@ -192,17 +200,17 @@ test("SYNC, the tempo fader and a fine step change the speed at once", function(
 	expect(targets(s, AT + GAP)[Deck.A].speed < 1, "the speed is not the fader's")
 end)
 
-test("LOOP 4 then its exit wraps and lets go at once", function()
+test("LOOP then its exit wraps and lets go at once", function()
 	local s = session()
-	button(s, DeckPart.Loop4, Deck.A, AT)
+	button(s, DeckPart.Loop, Deck.A, AT, GRID)
 	local loop = deck(s, Deck.A).loop
-	expect(loop ~= nil, "LOOP 4 set no loop")
+	expect(loop ~= nil, "LOOP set no loop")
 	local length = (loop :: MixState.Loop).length
 	expect(
 		targets(s, AT + length * 1.5)[Deck.A].position < (loop :: MixState.Loop).start + length,
 		"the loop did not wrap"
 	)
-	button(s, DeckPart.Loop4, Deck.A, AT + GAP)
+	button(s, DeckPart.Loop, Deck.A, AT + GAP, GRID)
 	expect(deck(s, Deck.A).loop == nil, "the second press did not exit")
 end)
 
@@ -256,8 +264,8 @@ test(
 		pad(s, Deck.A, 2, false, AT)
 		local jump = Rules.padPress(Deck.A, 2, deck(s, Deck.A), false, AT + GAP)
 		expect(jump[Field.Verb] == Verb.HotCueJump, "the second pad press set again")
-		button(s, DeckPart.Loop8, Deck.A, AT)
-		local exit = button(s, DeckPart.Loop8, Deck.A, AT + GAP)
+		button(s, DeckPart.Loop, Deck.A, AT, GRID)
+		local exit = button(s, DeckPart.Loop, Deck.A, AT + GAP, GRID)
 		expect(exit[Field.Verb] == Verb.LoopExit and deck(s, Deck.A).loop == nil, "the second loop press looped again")
 	end
 )
@@ -265,7 +273,7 @@ test(
 test(
 	"an echo ahead of its state keeps PLAY, a loop and a jump; the state at its Rev settles them; a refusal rolls back at once",
 	function()
-		for _, part in { DeckPart.Play, DeckPart.Loop4, MixPanelNames.PadParts[1] } do
+		for _, part in { DeckPart.Play, DeckPart.Loop, MixPanelNames.PadParts[1] } do
 			local s, pub = session()
 			local id = if part == DeckPart.Play then Deck.B else Deck.A
 			if part == MixPanelNames.PadParts[1] then
@@ -274,7 +282,7 @@ test(
 				pad(s, id, 1, false, AT)
 				expect(near(DeckMath.position(deck(s, id), AT, nil), POS_A / 2), "the jump did not land")
 			else
-				button(s, part, id, AT)
+				button(s, part, id, AT, GRID)
 			end
 			local shown = MixState.encode(merged(s))
 			MixLocalSession.publish(s, attributes(pub, REV, echoOf(1, REV + 1)), AT + GAP)

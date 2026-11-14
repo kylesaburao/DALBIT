@@ -9,7 +9,7 @@
 --   Fade        Seconds (MixFadeRules: the micro-fade around each discontinuity of a deck)
 --   Tempo       Range, Step, FineStep, TouchStep; Nudge: Bend, MaxSeconds; Sync: Multipliers (tried in order)
 --   Grid        Sizes, DefaultSize (the size picker, beats), MinLoopBeats, MaxLoopBeats (HALVE and DOUBLE's limits), Quantize (its default)
---   Loop        Short, Long (beats); HotCue: Count (pads per deck), ClearHoldSeconds; Load: ReplaceSeconds, GapSeconds, TimeoutSeconds, FailedSeconds
+--   HotCue: Count (pads per deck), ClearHoldSeconds; Load: ReplaceSeconds, GapSeconds, TimeoutSeconds, FailedSeconds
 --   Eq          MinDb, MaxDb, CentreKnob, CutExponent, Bands (centre Hz of low, mid, high)
 --   Filter      DeadZone, Lowpass and Highpass (OpenHz, ClosedHz)
 --   Defaults    Knob, Fader, Crossfader, Tempo
@@ -70,7 +70,6 @@ export type MixConfig = {
 	Nudge: { Bend: number, MaxSeconds: number },
 	Sync: { Multipliers: { number } },
 	Grid: { Sizes: { number }, DefaultSize: number, MinLoopBeats: number, MaxLoopBeats: number, Quantize: boolean },
-	Loop: { Short: number, Long: number },
 	Brake: { Beats: { number }, DefaultBeats: number, MinRate: number, StepSeconds: number },
 	HotCue: { Count: number, ClearHoldSeconds: number },
 	Load: { ReplaceSeconds: number, GapSeconds: number, TimeoutSeconds: number, FailedSeconds: number },
@@ -261,7 +260,6 @@ local MixConfig: MixConfig = {
 		MaxLoopBeats = 32,
 		Quantize = true,
 	}),
-	Loop = table.freeze({ Short = 4, Long = 8 }), -- LOOP 4 and LOOP 8, in beats
 	-- BRAKE (brief 61 item 213): the lengths it winds a deck down over, and PLAY spins it back up over, in beats of the deck's
 	-- effective BPM. MinRate keeps PlaybackSpeed off 0 while a deck winds; StepSeconds is how often the engine re-sets the rate
 	-- then (proposal: about two frames at 60 Hz)

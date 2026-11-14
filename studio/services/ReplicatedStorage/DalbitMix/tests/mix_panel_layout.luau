@@ -73,10 +73,20 @@ local CASES: { Case } = {
 	{ name = "1115x658 capture 4", w = 1115, h = 658, kind = InputKind.Mouse },
 }
 local TABS = { Tab.DeckA, Tab.Mixer, Tab.DeckB }
+local PAGES_OPEN: { [string]: boolean } = { [Deck.A] = true, [Deck.B] = true }
 
-local function layout(w: number, h: number, kind: string, tab: string?, more: boolean?, safe: MixPanelFit.Safe?): Result
+local function layout(
+	w: number,
+	h: number,
+	kind: string,
+	tab: string?,
+	more: boolean?,
+	safe: MixPanelFit.Safe?,
+	tools: { [string]: boolean }?
+): Result
 	return MixPanelLayout.compute({
 		safe = safe,
+		tools = tools,
 		viewport = { w = w, h = h },
 		kind = kind,
 		display = DISPLAY,
@@ -87,22 +97,24 @@ local function layout(w: number, h: number, kind: string, tab: string?, more: bo
 	})
 end
 
--- Every state a case shows: the full modes once, the tabs mode once per tab.
-local function states(case: Case, more: boolean?): { Result }
-	local first = layout(case.w, case.h, case.kind, Tab.DeckA, more, case.safe)
-	if first.mode ~= Mode.Tabs then
-		return { first }
-	end
+-- Every state a case shows: the full modes once, the tabs mode once per tab; with pages, each of them with both decks' TOOLS
+-- pages open too (brief 61 item 225).
+local function states(case: Case, more: boolean?, pages: boolean?): { Result }
 	local out: { Result } = {}
-	for _, tab in TABS do
+	local first = layout(case.w, case.h, case.kind, Tab.DeckA, more, case.safe)
+	local tabs: { string } = if first.mode == Mode.Tabs then TABS else { Tab.DeckA }
+	for _, tab in tabs do
 		table.insert(out, layout(case.w, case.h, case.kind, tab, more, case.safe))
+		if pages == true then
+			table.insert(out, layout(case.w, case.h, case.kind, tab, more, case.safe, PAGES_OPEN))
+		end
 	end
 	return out
 end
 
 local function eachState(more: boolean?, fn: (Case, Result) -> ())
 	for _, case in CASES do
-		for _, result in states(case, more) do
+		for _, result in states(case, more, true) do
 			fn(case, result)
 		end
 	end
@@ -398,31 +410,25 @@ test(
 )
 
 -- BC-DJ-22: the Main board's panel at 1280 x 720 is 1152 x 484 from x 24; the tabs' CUE spans two pads under LOAD and
--- LOOP 4, SYNC under LOOP 8 (the Tablet and PhoneCompact boards)
-test(
-	"geometry: the Main board's 24 px left and 484 px height; the tabs' CUE two pads wide, SYNC under LOOP 8",
-	function()
-		local full = layout(1280, 720, InputKind.Mouse)
-		expect(full.scale == 1, "1280 x 720 is not scale 1")
-		expect(math.abs(full.panel.x - MixPanelConfig.Full.Left) < EPS, `the panel's left is {full.panel.x}`)
-		expect(math.abs(full.panel.h - MixPanelConfig.Full.Height) < EPS, `the panel is {full.panel.h} tall`)
-		for _, r in { layout(1024, 768, InputKind.Mouse), layout(667, 375, InputKind.Touch) } do
-			local function at(part: string): MixPanelLayout.Rect
-				return r.elements[MixPanelNames.deck(Deck.A, part)].rect
-			end
-			local load, loop4, loop8, cue, sync =
-				at(DeckPart.Load), at(DeckPart.Loop4), at(DeckPart.Loop8), at(DeckPart.Cue), at(DeckPart.Sync)
-			expect(
-				math.abs(cue.x - load.x) < EPS and math.abs(cue.x + cue.w - (loop4.x + loop4.w)) < EPS,
-				`{r.mode}: CUE's span`
-			)
-			expect(
-				math.abs(sync.x - loop8.x) < EPS and math.abs(sync.w - loop8.w) < EPS,
-				`{r.mode}: SYNC is not under LOOP 8`
-			)
+-- BRAKE, SYNC under LOOP (the PhoneDeck and PhoneCompact boards)
+test("geometry: the Main board's 24 px left and 484 px height; the tabs' CUE two pads wide, SYNC under LOOP", function()
+	local full = layout(1280, 720, InputKind.Mouse)
+	expect(full.scale == 1, "1280 x 720 is not scale 1")
+	expect(math.abs(full.panel.x - MixPanelConfig.Full.Left) < EPS, `the panel's left is {full.panel.x}`)
+	expect(math.abs(full.panel.h - MixPanelConfig.Full.Height) < EPS, `the panel is {full.panel.h} tall`)
+	for _, r in { layout(1024, 768, InputKind.Mouse), layout(667, 375, InputKind.Touch) } do
+		local function at(part: string): MixPanelLayout.Rect
+			return r.elements[MixPanelNames.deck(Deck.A, part)].rect
 		end
+		local load, brake, loop, cue, sync =
+			at(DeckPart.Load), at(DeckPart.Brake), at(DeckPart.Loop), at(DeckPart.Cue), at(DeckPart.Sync)
+		expect(
+			math.abs(cue.x - load.x) < EPS and math.abs(cue.x + cue.w - (brake.x + brake.w)) < EPS,
+			`{r.mode}: CUE's span`
+		)
+		expect(math.abs(sync.x - loop.x) < EPS and math.abs(sync.w - loop.w) < EPS, `{r.mode}: SYNC is not under LOOP`)
 	end
-)
+end)
 
 -- BC-DJ-22: the left scales with the panel (the Metrics board's 1920 x 1080 row: left 34 at 1.4), and a scaled panel keeps
 -- clear of the rail
@@ -809,8 +815,7 @@ end)
 
 test("focus: the columns run deck A, channel A, the crossfader, channel B, deck B, left to right", function()
 	local graph = MixPanelNames.focusGraph(interactiveNames(layout(1920, 1080, InputKind.Mouse)))
-	local lastPad = MixPanelNames.PadParts[#MixPanelNames.PadParts]
-	local padRight = graph[MixPanelNames.deck(Deck.A, lastPad)].Right
+	local padRight = graph[MixPanelNames.deck(Deck.A, DeckPart.Tools)].Right
 	expect(
 		padRight == MixPanelNames.channel(Deck.A, ChannelPart.High),
 		`deck A's pads continue into channel A, got {padRight}`
@@ -950,7 +955,10 @@ test(
 			end
 			local id = if result.tab == Tab.DeckA then Deck.A else Deck.B
 			local panel, pad = result.panel, MixPanelConfig.Tabs.Pad * result.scale
-			local load = result.elements[MixPanelNames.deck(id, DeckPart.Load)].rect
+			-- LOAD on the face, JUMP BACK where the TOOLS page starts the same grid
+			local first = result.elements[MixPanelNames.deck(id, DeckPart.Load)]
+				or result.elements[MixPanelNames.deck(id, DeckPart.JumpBack)]
+			local load = first.rect
 			local fader = result.elements[MixPanelNames.deck(id, DeckPart.TempoFader)].rect
 			expect(math.abs(load.x - (panel.x + pad)) < 1e-3, `{label(case, result)}: LOAD at {load.x - panel.x}`)
 			local right = panel.x + panel.w - pad
@@ -1076,7 +1084,7 @@ test("nothing empty is drawn: the chat window and key row are regions with no su
 end)
 
 test(
-	"pad corners: hot cue pads and LOOP 4 and LOOP 8 take the boards' pad radius at the scale; the rest stay round",
+	"pad corners: hot cue pads, TOOLS and LOOP take the boards' pad radius at the scale; the rest stay round",
 	function()
 		local radii = {
 			CornerRadius = DISPLAY.CornerRadius,
@@ -1086,7 +1094,7 @@ test(
 		}
 		local padR = MixPanelClientConfig.Look.PadRadius
 		for _, id in Deck.Ids do
-			for _, part in { MixPanelNames.PadParts[1], DeckPart.Loop4, DeckPart.Loop8 } do
+			for _, part in { MixPanelNames.PadParts[1], DeckPart.Tools, DeckPart.Loop } do
 				expect(
 					MixPanelPieces.corner(MixPanelNames.deck(id, part), Kind.Button, radii, 2) == 2 * padR,
 					`{part} is not a pad`

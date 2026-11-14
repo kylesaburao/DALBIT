@@ -25,6 +25,7 @@ local MixPanelJog = require("./MixPanelJog")
 local MixPanelLayout = require("../DalbitMix/MixPanelLayout")
 local MixPanelNames = require("../DalbitMix/MixPanelNames")
 local MixPanelPads = require("./MixPanelPads")
+local MixPanelStack = require("./MixPanelStack")
 local MixPanelPieces = require("../DalbitMix/MixPanelPieces")
 local MixPanelText = require("./MixPanelText")
 local Scope = require("../DalbitShared/Scope")
@@ -60,6 +61,7 @@ export type Piece = {
 	centre: Frame?, -- a fader's centre mark
 	click: Frame?, -- a knob's centre-click mark
 	pad: MixPanelPads.Pad?, -- a hot cue pad's words and clear line
+	stack: MixPanelStack.Stack?, -- a two-line button's hint over its value (SIZE, the BRAKE length)
 	tone: string?, -- a text row's tone when it was made (its size and role follow it)
 	handleRing: UIStroke?, -- a fader handle's ring (its Lit ring, Disabled while the fader is unavailable)
 }
@@ -249,6 +251,8 @@ local function makeButton(name: string, entry: MixPanelLayout.Entry): Piece
 	local piece: Piece = { frame = button, ring = HudChips.ring(button) }
 	if entry.role == Role.Pad then
 		piece.pad = MixPanelPads.new(button)
+	elseif entry.hint ~= nil then
+		piece.stack = MixPanelStack.new(button, entry.hint, if entry.text ~= nil then entry.text else "")
 	end
 	if name == Element.DecksDisc then
 		local icon = HudIcons.new(button, EdgeIcons.Decks)

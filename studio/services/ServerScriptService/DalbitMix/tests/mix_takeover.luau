@@ -275,6 +275,20 @@ local function press(rig: Rig, id: number, verb: string, deck: string)
 	local request: { [string]: unknown } = { [Field.Verb] = verb, [Field.Deck] = deck, [Field.At] = rig.clock.now }
 	rig.handler(rig.people[id], request)
 end
+-- LOOP at a size, as the panel's LOOP pad sends it (the shared SIZE and QUANTIZE)
+local function loopPress(rig: Rig, id: number, deck: string, size: number)
+	local request: { [string]: unknown } = {
+		[Field.Verb] = Verb.Loop,
+		[Field.Deck] = deck,
+		[Field.Size] = size,
+		[Field.Quantize] = true,
+		[Field.At] = rig.clock.now,
+	}
+	rig.handler(rig.people[id], request)
+end
+local LOOP_SHORT = MixConfig.Grid.DefaultSize
+local LOOP_LONG = MixConfig.Grid.Sizes[#MixConfig.Grid.Sizes - 1] -- a size longer than the default
+
 local function owner(rig: Rig, deck: string): MixState.AttrValue?
 	return rig.attrs[Attr.key(deck, Attr.Deck.Owner)]
 end
@@ -568,9 +582,9 @@ test(
 	"a solo DJ who leaves on a loop: the loop exits as the strip goes flat and the house is released at the deck's end after it, not at once (the loop played forever under the house music)",
 	function()
 		local rig = soloOnAir()
-		press(rig, DJ, Verb.Loop4, Deck.A)
+		loopPress(rig, DJ, Deck.A, LOOP_SHORT)
 		local loopLength = rig.attrs[Attr.key(Deck.A, Attr.Deck.LoopLength)]
-		expect(type(loopLength) == "number" and loopLength ~= MixNames.Encoding.NoLoop, "LOOP 4 set no loop")
+		expect(type(loopLength) == "number" and loopLength ~= MixNames.Encoding.NoLoop, "LOOP set no loop")
 		lineOf(rig).leaveDecks(DJ)
 		local leftAt = rig.clock.now
 		expect(#rig.releases == 1 and rig.releases[1] > leftAt + LINE_TICK, "the house was released at once")
@@ -608,7 +622,7 @@ test(
 			[Field.Value] = 0,
 		})
 		send(rig, DJ, { [Field.Verb] = Verb.Crossfader, [Field.Value] = MixDecksFade.crossfaderToward(Deck.A) })
-		press(rig, DJ, Verb.Loop4, Deck.A)
+		loopPress(rig, DJ, Deck.A, LOOP_SHORT)
 		local waited = 0
 		while rig.louder ~= nil and waited < UNTIL_QUIET_SECONDS do
 			run(rig, OFF_PHASE)
@@ -794,9 +808,9 @@ test(
 		send(rig, GUEST, { [Field.Verb] = Verb.Crossfader, [Field.Value] = MixDecksFade.crossfaderToward(guestDeck) })
 		run(rig, MixConfig.Judge.HoldSeconds * 2)
 		expect(rig.louder == guestDeck, "the guest's deck is not on air")
-		press(rig, GUEST, Verb.Loop8, guestDeck)
+		loopPress(rig, GUEST, guestDeck, LOOP_LONG)
 		local loopLength = rig.attrs[Attr.key(guestDeck, Attr.Deck.LoopLength)]
-		expect(loopLength ~= MixNames.Encoding.NoLoop, "the guest's LOOP 8 before the cap was refused")
+		expect(loopLength ~= MixNames.Encoding.NoLoop, "the guest's LOOP before the cap was refused")
 		-- the cap on the line's clock alone; the presses land before the next server tick, so the loop still holds the deck
 		rig.clock.now += MixConfig.Turn.CapFallbackTrackSeconds * MixConfig.Turn.Songs + MixConfig.Turn.CapExtraSeconds
 		lineOf(rig).tick()

@@ -223,6 +223,18 @@ end
 local function press(h: Harness, player: P, verb: string, deck: string)
 	send(h, player, { [Field.Verb] = verb, [Field.Deck] = deck })
 end
+-- LOOP at a size, as the panel's LOOP pad sends it (the shared SIZE and QUANTIZE)
+local function loopPress(h: Harness, player: P, deck: string, size: number)
+	send(h, player, {
+		[Field.Verb] = Verb.Loop,
+		[Field.Deck] = deck,
+		[Field.Size] = size,
+		[Field.Quantize] = true,
+		[Field.At] = h.clock.now,
+	})
+end
+local LOOP_SHORT = MixConfig.Grid.DefaultSize
+local LOOP_LONG = MixConfig.Grid.Sizes[#MixConfig.Grid.Sizes - 1] -- a size longer than the default
 local function load(h: Harness, player: P, deck: string, track: string)
 	send(h, player, { [Field.Verb] = Verb.Load, [Field.Deck] = deck, [Field.Track] = track })
 end
@@ -759,7 +771,7 @@ test(
 	"a cap lock refuses an owner's transport and loop-in, keeps the mixer and HYPE, and frees a held loop at its end (an endless loop would hold the room while the line waits)",
 	function()
 		local h = started()
-		press(h, DJ, Verb.Loop4, Deck.A)
+		loopPress(h, DJ, Deck.A, LOOP_SHORT)
 		expect(
 			type(attr(h, Deck.A, Attr.Deck.LoopLength)) == "number"
 				and attr(h, Deck.A, Attr.Deck.LoopLength) ~= MixNames.Encoding.NoLoop,
@@ -767,7 +779,7 @@ test(
 		)
 		own(h, DJ, DJ, nil, { DJ })
 		advance(h, 0.2)
-		press(h, DJ, Verb.Loop8, Deck.B)
+		loopPress(h, DJ, Deck.B, LOOP_LONG)
 		press(h, DJ, Verb.Pause, Deck.A)
 		expect(attr(h, Deck.A, Attr.Deck.Playing) == true, "a capped owner paused")
 		send(
@@ -778,7 +790,7 @@ test(
 		expect(attr(h, Deck.A, Control.Low) == 0.3, "the mixer was locked with the transport")
 		advance(h, 0.2)
 		press(h, DJ, Verb.Hype, "")
-		tickFor(h, MixConfig.Takeback.HandLeadSeconds + MixConfig.Loop.Short * SPACING + 1)
+		tickFor(h, MixConfig.Takeback.HandLeadSeconds + LOOP_SHORT * SPACING + 1)
 		expect(
 			attr(h, Deck.A, Attr.Deck.LoopLength) == MixNames.Encoding.NoLoop,
 			"the held loop was not released at its end"
@@ -876,10 +888,11 @@ test(
 		for _, who in { DJ, GUEST } do
 			for _, deck in Deck.Ids do
 				advance(h, 1)
-				local verbs: { string } = { Verb.Pause, Verb.Cue, Verb.Loop4, Verb.Sync, Verb.NudgeUp }
+				local verbs: { string } = { Verb.Pause, Verb.Cue, Verb.Sync, Verb.NudgeUp }
 				for _, verb in verbs do
 					press(h, who, verb, deck)
 				end
+				loopPress(h, who, deck, LOOP_SHORT)
 				load(h, who, deck, "t2")
 				send(h, who, { [Field.Verb] = Verb.HotCueSet, [Field.Deck] = deck, [Field.Pad] = 1 })
 				send(h, who, { [Field.Verb] = Verb.Tempo, [Field.Deck] = deck, [Field.Value] = 0.05 })

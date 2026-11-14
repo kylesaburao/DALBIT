@@ -205,12 +205,6 @@ test(
 			near(field(twice, Field.Value) :: number, 2 * MixConfig.Tempo.TouchStep),
 			"the second step did not step on"
 		)
-		expect(field(Rules.deckPress(DeckPart.Loop4, Deck.A, deck, 1), Field.Verb) == Verb.Loop4)
-		deck.loop = { start = 0, length = 1 }
-		expect(
-			field(Rules.deckPress(DeckPart.Loop4, Deck.A, deck, 1), Field.Verb) == Verb.LoopExit,
-			"a loop did not exit"
-		)
 		expect(field(Rules.padPress(Deck.A, 1, deck, false, 1), Field.Verb) == Verb.HotCueSet)
 		deck.hotCues[1] = 3
 		expect(

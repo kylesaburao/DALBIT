@@ -4,7 +4,7 @@
 --   MixNames.Deck        -- the two decks: A, B; Deck.Ids lists them in order
 --   MixNames.Control     -- a channel strip's controls: Low, Mid, High, Filter, Fader (each a knob 0..1)
 --   MixNames.Verb        -- every request the client sends: the transport (Load, Play, Pause, Cue, CueHold, CueRelease, Tempo,
---                           Sync, NudgeDown, NudgeUp, NudgeRelease, ScrubHold, ScrubRelease, Scrub, Loop4, Loop8, Loop, LoopHalve, LoopDouble, JumpBack, JumpFwd, LoopExit, HotCueSet, HotCueJump, HotCueClear, HotCueErase, CueClear, Brake, BrakeLength, KeyLock), the mixer (Channel, Crossfader,
+--                           Sync, NudgeDown, NudgeUp, NudgeRelease, ScrubHold, ScrubRelease, Scrub, Loop, LoopHalve, LoopDouble, JumpBack, JumpFwd, LoopExit, HotCueSet, HotCueJump, HotCueClear, HotCueErase, CueClear, Brake, BrakeLength, KeyLock), the mixer (Channel, Crossfader,
 --                           Hype), and the line and the turn (Leave, Invite, Accept, Decline, JoinLine, LeaveLine, TakeDecks,
 --                           VoteStart, VoteYes, VoteNo)
 --   MixNames.Remote      -- the RemoteEvents under ReplicatedStorage[Remote.Parent]: Request (client to server, every verb) and Rated
@@ -71,8 +71,6 @@ export type VerbName =
 	| "ScrubHold"
 	| "ScrubRelease"
 	| "Scrub"
-	| "Loop4"
-	| "Loop8"
 	| "Loop"
 	| "LoopHalve"
 	| "LoopDouble"
@@ -135,8 +133,6 @@ local Verb = table.freeze({
 	ScrubHold = "ScrubHold" :: "ScrubHold",
 	ScrubRelease = "ScrubRelease" :: "ScrubRelease",
 	Scrub = "Scrub" :: "Scrub",
-	Loop4 = "Loop4" :: "Loop4",
-	Loop8 = "Loop8" :: "Loop8",
 	Loop = "Loop" :: "Loop",
 	LoopHalve = "LoopHalve" :: "LoopHalve",
 	LoopDouble = "LoopDouble" :: "LoopDouble",
@@ -365,8 +361,6 @@ local Words = table.freeze({
 	NudgeUp = "NUDGE +",
 	TempoDown = "TEMPO -",
 	TempoUp = "TEMPO +",
-	Loop4 = "LOOP 4",
-	Loop8 = "LOOP 8",
 	HotCue = "HOT CUE",
 	HotCueClear = "CLEAR",
 	Reach = "REACH",

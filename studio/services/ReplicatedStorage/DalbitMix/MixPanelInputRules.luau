@@ -31,8 +31,7 @@
 --   nextBrakeBeats(beats), brakeLengthWord(beats)    the BRAKE length a press of its button picks next (MixConfig.Brake.Beats in order, wrapping),
 --                                                    and the words on that button (MixPanelNames.Words.BrakePart, BrakeOne, BrakeMany)
 --   deckPress(part, deck, state, now) -> Request?   the request a deck button's press makes on that deck's state: PLAY or
---                                                    PAUSE, CUE (or CueHold at the cue), SYNC, LOOP 4 or 8 (LoopExit while
---                                                    looping), BRAKE (refused while the jog is held), the BRAKE length's next
+--                                                    PAUSE, CUE (or CueHold at the cue), SYNC, BRAKE (refused while the jog is held), the BRAKE length's next
 --                                                    value, KEY toggled, a fine tempo step of Tempo.TouchStep; nil for any other part
 --   grid(verb, deck, settings, at)                   a Loop, JumpBack or JumpFwd with the picked size and QUANTIZE; deckPress(..., grid?) makes LOOP
 --                                                    (LoopExit while looping), HALVE, DOUBLE and the jump arrows when given the settings
@@ -414,8 +413,6 @@ function MixPanelInputRules.deckPress(
 		and (
 			part == DeckPart.Play
 			or part == DeckPart.Cue
-			or part == DeckPart.Loop4
-			or part == DeckPart.Loop8
 			or part == DeckPart.Brake
 			or part == DeckPart.Loop
 			or part == DeckPart.Halve
@@ -432,9 +429,6 @@ function MixPanelInputRules.deckPress(
 		return Rules.press(Rules.cueVerb(deck.playing, DeckMath.position(deck, now, nil), deck.cue), id, now)
 	elseif part == DeckPart.Sync then
 		return Rules.press(Verb.Sync, id, now)
-	elseif part == DeckPart.Loop4 or part == DeckPart.Loop8 then
-		local verb = if part == DeckPart.Loop4 then Verb.Loop4 else Verb.Loop8
-		return Rules.press(if deck.loop ~= nil then Verb.LoopExit else verb, id, now)
 	elseif part == DeckPart.Brake then
 		return Rules.press(Verb.Brake, id, now)
 	elseif part == DeckPart.BrakeLength then

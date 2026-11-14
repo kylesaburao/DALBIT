@@ -13,7 +13,9 @@
 --     deps.getState(), deps.setHeadphone(deck, on, level), deps.available(name) (MixPanelAccess.available as the client binds
 --     it: a control it refuses takes no press, key, stick or focus; the client also refuses every one while the LEAVE
 --     confirm is up),
---     deps.panel (PanelHooks: close, toggle, toggleMore, toggleList, toggleInvite, listOpen, setTab, leave, isOpen)
+--     deps.panel (PanelHooks: close, toggle, toggleMore, toggleList, toggleInvite, listOpen, setTab, leave, isOpen),
+--     deps.page (MixPanelPage: a deck button's press goes to it first, for TOOLS, BACK, SIZE and QUANTIZE; LOOP, HALVE, DOUBLE
+--     and the jump arrows then send at its deck's shared size and QUANTIZE)
 --   input.onFrame(name, frame, entry)    pass to MixPanelView.new as onCreate: connects a frame's pointer input once
 --   input.setLayout(result)              the elements now on screen (the focus grid follows them)
 --   input.setOpen(open)                  binds the keys while the panel is open (and releases every held control on close)
@@ -47,6 +49,7 @@ local MixNames = require("../DalbitMix/MixNames")
 local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
 local MixPanelLayout = require("../DalbitMix/MixPanelLayout")
 local MixPanelNames = require("../DalbitMix/MixPanelNames")
+local MixPanelPage = require("./MixPanelPage")
 local MixPanelView = require("./MixPanelView")
 local MixState = require("../DalbitMix/MixState")
 local Scope = require("../DalbitShared/Scope")
@@ -97,6 +100,7 @@ export type Deps = {
 	setHeadphone: (string, boolean, number) -> (),
 	available: (string) -> boolean,
 	panel: PanelHooks,
+	page: MixPanelPage.Page, -- the TOOLS page's state and the decks' shared size and QUANTIZE
 }
 export type Input = {
 	onFrame: (string, GuiObject, MixPanelLayout.Entry) -> (),
@@ -299,7 +303,19 @@ local function newInput(deps: Deps): Input
 			deps.panel.toggleList(id)
 			return
 		end
-		local request = Rules.deckPress(target.part, id, deck, deps.now())
+		-- the page's own buttons act on the panel alone; a flip moves a gamepad's focus to where the page puts it
+		local hadFocus = focus ~= nil
+		local flip = deps.page.press(target.part, id)
+		if flip ~= nil then
+			local to = flip.focus
+			if hadFocus and to ~= nil and present[to] == true then
+				focus = to
+				jogSide = nil
+				view.setFocus(focus, nil)
+			end
+			return
+		end
+		local request = Rules.deckPress(target.part, id, deck, deps.now(), deps.page.settings(id))
 		if request == nil then
 			return
 		end

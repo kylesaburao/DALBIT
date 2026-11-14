@@ -7,7 +7,7 @@
 --   Tab, Mode, InputKind, Kind   the tab, layout mode, input kind and element kind names
 --   Names.deck(id, part), Names.channel(id, part)   an element's name for one deck or channel
 --   Names.displayTitle(name)   a library track's name without its trailing parenthesised library and artist credit
---   Words       the BRAKE length's format words (BrakePart, BrakeOne, BrakeMany)
+--   Words       format words: the BRAKE length's (BrakePart, BrakeOne, BrakeMany) and the LOOP pad's (Loop)
 --   Text        the longest words each element holds (upper case, no middle dot), what the layout sizes against
 --   TransportFull, TransportTabs   a deck's transport pads by column (full, six) or by row (tabs, five); TransportTabsSpan the
 --               cells a tabs pad spans (CUE two); KnobOrder the knobs' order
@@ -87,11 +87,11 @@ local DeckPart = table.freeze({
 	Cue = "Cue",
 	Play = "Play",
 	Sync = "Sync",
-	Loop4 = "Loop4",
-	Loop8 = "Loop8",
-	-- the beat grid's controls (MixGridRules): not placed in a layout yet, so no element carries them
-	Size = "Size",
-	Loop = "Loop",
+	-- the beat grid's controls (MixGridRules): LOOP is on the deck face, the rest on its TOOLS page
+	Size = "Size", -- cycles the deck's shared size (MixConfig.Grid.Sizes); LOOP and the jump arrows use it
+	Loop = "Loop", -- LOOP at the shared size: its words carry the number
+	Tools = "Tools", -- opens the deck's TOOLS page; reads BACK while it is open on a phone
+	Back = "Back", -- closes the TOOLS page, where LOAD stands on the full panel
 	Halve = "Halve",
 	Double = "Double",
 	JumpBack = "JumpBack",
@@ -172,6 +172,16 @@ local function channel(id: string, part: string): string
 	return CHANNEL_PREFIX .. id .. SEPARATOR .. part
 end
 
+-- the BRAKE length's words (MixPanelInputRules.brakeLengthWord): 1/%d BEAT for a part of a beat, %d BEAT, %d BEATS
+local Words = table.freeze({
+	BrakePart = "1/%d BEAT",
+	BrakeOne = "%d BEAT",
+	BrakeMany = "%d BEATS",
+	Loop = "LOOP %d", -- the LOOP pad at the shared size
+})
+
+local WIDEST_SIZE = MixConfig.Grid.Sizes[#MixConfig.Grid.Sizes] -- the longest number the shared size shows
+
 -- The longest words each element holds, so the layout gives it room (upper case, one row each).
 local Text: { [string]: string } = table.freeze({
 	[Element.Title] = "HALL DECKS",
@@ -207,8 +217,15 @@ local Text: { [string]: string } = table.freeze({
 	[DeckPart.Cue] = "CUE",
 	[DeckPart.Play] = "PLAY",
 	[DeckPart.Sync] = "SYNC",
-	[DeckPart.Loop4] = "LOOP 4",
-	[DeckPart.Loop8] = "LOOP 8",
+	[DeckPart.Loop] = string.format(Words.Loop, WIDEST_SIZE),
+	[DeckPart.Size] = tostring(WIDEST_SIZE), -- SIZE's value; its hint is Text.SizeHint
+	[DeckPart.Tools] = "TOOLS",
+	[DeckPart.Back] = "BACK",
+	[DeckPart.Halve] = "HALVE",
+	[DeckPart.Double] = "DOUBLE",
+	[DeckPart.Quantize] = "QUANTIZE",
+	[DeckPart.JumpBack] = "<", -- the jump arrows (no arrow glyph is among the HUD icons)
+	[DeckPart.JumpFwd] = ">",
 	[DeckPart.Brake] = "BRAKE",
 	[DeckPart.BrakeLength] = "1/2 BEAT", -- the widest of the BRAKE length's words (MixPanelInputRules.brakeLengthWord)
 	[DeckPart.Key] = "KEY",
@@ -219,6 +236,8 @@ local Text: { [string]: string } = table.freeze({
 	[ChannelPart.Low] = "LOW",
 	[ChannelPart.Filter] = "FILTER",
 	[ChannelPart.Headphone] = "HEADPHONE",
+	-- the two-line SIZE button's hint over its value (BRAKE's hint is its own word)
+	SizeHint = "SIZE",
 	-- the stacked fine buttons in the full panel's 44 px tempo column
 	FineDownShort = "-",
 	FineUpShort = "+",
@@ -228,9 +247,6 @@ local Text: { [string]: string } = table.freeze({
 	-- a readout's value while its deck has no track (BPM --)
 	EmptyReadout = "--",
 })
-
--- the BRAKE length's words (MixPanelInputRules.brakeLengthWord): 1/%d BEAT for a part of a beat, %d BEAT, %d BEATS
-local Words = table.freeze({ BrakePart = "1/%d BEAT", BrakeOne = "%d BEAT", BrakeMany = "%d BEATS" })
 
 -- A library track's name ends in its credit, the library and the artist in brackets ("Terrace After Dark (Soulful Mix)
 -- (DistroKid, Deep Vocallo)"); the deck shows the title before it. Only the last group goes, so a mix's own name stays;
@@ -247,14 +263,14 @@ end
 -- two (PLAY is pinned along the bottom), row by row. CUE sits bottom left, nearest the jog (the boards).
 local TransportFull: { { string } } = table.freeze({
 	table.freeze({ DeckPart.Load, DeckPart.Cue, DeckPart.Play }),
-	table.freeze({ DeckPart.Sync, DeckPart.Loop4, DeckPart.Loop8 }),
+	table.freeze({ DeckPart.Sync, DeckPart.Loop, DeckPart.Brake }),
 })
 local TransportTabs: { { string } } = table.freeze({
-	table.freeze({ DeckPart.Load, DeckPart.Loop4, DeckPart.Loop8 }),
+	table.freeze({ DeckPart.Load, DeckPart.Brake, DeckPart.Loop }),
 	table.freeze({ DeckPart.Cue, DeckPart.Sync }),
 })
 
--- a transport pad that spans more than one of the tabs' cells: CUE under LOAD and LOOP 4 (the Tablet board)
+-- a transport pad that spans more than one of the tabs' cells: CUE under LOAD and BRAKE (the PhoneDeck board)
 local TransportTabsSpan: { [string]: number } = table.freeze({ [DeckPart.Cue] = 2 })
 
 local KnobOrder: { string } = table.freeze({ ChannelPart.High, ChannelPart.Mid, ChannelPart.Low, ChannelPart.Filter })
@@ -271,20 +287,22 @@ local function deckColumn(id: string): { { string } }
 	for _, part in pads do
 		table.insert(padRow, deck(id, part))
 	end
-	local function pair(left: string, right: string): { string }
-		return { deck(id, left), deck(id, right) }
+	table.insert(padRow, deck(id, DeckPart.Tools))
+	local function row(parts: { string }): { string }
+		local names: { string } = {}
+		for _, part in parts do
+			table.insert(names, deck(id, part))
+		end
+		return names
 	end
+	-- the face and the TOOLS page share these rows, a name present only on one of them (the graph keeps what is on screen)
 	return freezeRows({
 		padRow,
-		pair(DeckPart.Load, DeckPart.Sync),
-		pair(DeckPart.Cue, DeckPart.Loop4),
-		pair(DeckPart.Play, DeckPart.Loop8),
-		{
-			deck(id, DeckPart.Jog),
-			deck(id, DeckPart.TempoFineDown),
-			deck(id, DeckPart.TempoFader),
-			deck(id, DeckPart.TempoFineUp),
-		},
+		row({ DeckPart.JumpBack, DeckPart.Size, DeckPart.JumpFwd, DeckPart.Halve, DeckPart.Double }),
+		row({ DeckPart.Load, DeckPart.Back, DeckPart.Sync, DeckPart.BrakeLength }),
+		row({ DeckPart.Cue, DeckPart.Loop, DeckPart.Key }),
+		row({ DeckPart.Play, DeckPart.Brake, DeckPart.Quantize }),
+		row({ DeckPart.Jog, DeckPart.TempoFineDown, DeckPart.TempoFader, DeckPart.TempoFineUp }),
 	})
 end
 

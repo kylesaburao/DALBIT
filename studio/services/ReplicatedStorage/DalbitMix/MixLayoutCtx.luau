@@ -14,6 +14,7 @@
 --                                               header button's (its word, the chip's side padding, never under a target)
 --   toneSize(m, tone)                           a text's px for its MixPanelNames.Tone (a Value ChipTextSize)
 --   deckName(id, part), channelName(id, part)   MixPanelNames' element names
+-- put's extra.hint is a two-line button's small word over its text (Entry.hint).
 -- Types: Rect, Rgb, Display, Input, Measure, Title, Entry, Colors, Result (MixPanelLayout's public ones), Metrics, Ctx,
 -- Extra, Profile.
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLayoutCtx. Tested through tests/mix_panel_layout.luau.
@@ -53,6 +54,7 @@ export type Input = {
 	moreOpen: boolean,
 	listDeck: string?, -- the deck whose LOAD list is open, nil for none
 	pickerOpen: boolean?, -- the INVITE B2B guest picker is open
+	tools: { [string]: boolean }?, -- each deck whose TOOLS page is open (MixPanelDeckView), nil for none
 	rail: number?, -- MixPanelFit's rail: px from the screen's right edge to the rail's left edge
 	safe: MixPanelFit.Safe?, -- the device's safe insets
 	topbar: number?, -- the device's topbar band, px from the screen's top (HudViewport.topbar)
@@ -74,6 +76,7 @@ export type Entry = {
 	interactive: boolean,
 	parent: string?,
 	text: string?,
+	hint: string?, -- a two-line button's small word over its text (SIZE over its number)
 	textSize: number?,
 	cells: number?,
 	tone: string?, -- MixPanelNames.Tone: Value (ChipTextSize, Primary), Label (Secondary); nil plain
@@ -114,11 +117,13 @@ export type Ctx = {
 	order: { string },
 	listDeck: string?,
 	pickerOpen: boolean,
+	tools: { [string]: boolean }, -- the decks whose TOOLS page is open
 	title: Title?, -- the input's title, for the full header
 }
 export type Extra = {
 	parent: string?,
 	text: string?,
+	hint: string?,
 	cells: number?,
 	role: string?,
 	root: boolean?,
@@ -172,6 +177,7 @@ local function newCtx(display: Display, fine: boolean, listDeck: string?, measur
 		order = {},
 		listDeck = listDeck,
 		pickerOpen = false,
+		tools = {},
 	}
 end
 
@@ -181,6 +187,7 @@ local function put(ctx: Ctx, name: string, kind: string, x: number, y: number, w
 	local cells: number? = nil
 	local role = Role.Plain
 	local tone: string?, align: string? = nil, nil
+	local hint: string? = nil
 	if extra ~= nil then
 		if extra.parent ~= nil then
 			parent = extra.parent
@@ -189,6 +196,7 @@ local function put(ctx: Ctx, name: string, kind: string, x: number, y: number, w
 			parent = nil
 		end
 		text = extra.text
+		hint = extra.hint
 		cells = extra.cells
 		if extra.role ~= nil then
 			role = extra.role
@@ -205,6 +213,7 @@ local function put(ctx: Ctx, name: string, kind: string, x: number, y: number, w
 		interactive = INTERACTIVE[kind] == true,
 		parent = parent,
 		text = text,
+		hint = hint,
 		textSize = if text ~= nil then toneSize(ctx.m, tone) else nil,
 		cells = cells,
 		tone = tone,
