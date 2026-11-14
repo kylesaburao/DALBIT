@@ -20,3 +20,4 @@
 {"id":"sky-car:20","writer":"sky-car","seq":20,"t":"2026-11-14T02:17:33.007Z","task":"sky-car:land:brief68-prompts","kind":"step","stage":"land","n":3,"total":3}
 {"id":"sky-car:21","writer":"sky-car","seq":21,"t":"2026-11-14T02:17:58.478Z","task":"sky-car:land:brief68-prompts","kind":"done","result":"pass","sha":"1a3d0a0e0"}
 {"id":"sky-car:22","writer":"sky-car","seq":22,"t":"2026-11-14T07:22:57.764Z","task":"sky-car:brief69-int","kind":"start","owner":"sky-car","title":"brief 69 integration stack","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-sky-car-69-int","branch":"sky-car-69-int","host_pid":10579}
+{"id":"sky-car:23","writer":"sky-car","seq":23,"t":"2026-11-14T07:25:33.831Z","task":"sky-car:turn-68-93-97","kind":"start","owner":"sky-car","title":"MOONLIGHT turn: Towers 93 + template 97","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":25866}
