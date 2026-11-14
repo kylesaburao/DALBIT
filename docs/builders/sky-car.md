@@ -45,6 +45,14 @@ Live state only. TestPlace2 (placeId 72231162201649, port 34873) is sky-car's te
   later turn with its own note.
 
 ## Follow-ups
+- Known older issue, no work unless the user asks (the user, 2026-11-14: "Yejin always had problems walking"): the
+  sky car lobby bartender (Yejin, post SkyCarBartender) gets NoPath from her post; drinks arrive through the
+  set-onto-place fallback. Cause (from skycar_pieces.json): her post sits in a slot about 1.7 studs wide between the
+  counter's back (x 172.1) and the fridge glass (x 173.84), and the path agent needs 4 (Kit.House.AgentRadius 2). Item 93
+  narrowed the stool-to-counter gap from 1.45 to 0.8 studs; neither was ever passable.
+- `SkyCarPilotInput` reads PlayerModule's ControlModule for the stick; mb2 found PlayerModule absent in a TestPlace
+  Play (2026-11-14). Check it in brief 69's Play; if absent, read the stick another way (mb2's DJ hold uses a
+  ContextActionService sink).
 - Kit.SkyCar.HoverHigh is unused after item 94. Cut the server's per-frame writes in flight. The server's hover snaps
   at the first park after landing (levels aren't stepped in flight). Stale comments: SkyCarTrips header lines 16-17,
   Kit's SinkTime and BoardReach answer-15 notes. `docs/detail-notes/68/bays/check.js` uses the old stool edge 166.6
