@@ -85,7 +85,6 @@ end
 
 function MixWaveMarks.size(marks: Marks, profile: MixStripConfig.Profile, scale: number)
 	marks.cue.Size = UDim2.fromOffset(Line.Hot, profile.CueNotch * scale)
-	marks.cue.Position = UDim2.fromScale(0, if marks.outerBottom then 1 else 0)
 	local cap = UDim2.fromOffset(Line.LoopCap * scale, Line.LoopEdge)
 	for _, frame in marks.caps do
 		frame.Size = cap

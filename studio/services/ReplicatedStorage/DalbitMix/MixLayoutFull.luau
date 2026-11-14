@@ -3,7 +3,7 @@
 -- the header (title, HYPE, MORE), the centre wave strip (lanes A and B, their phrase counts and the phase meter), the two decks (screen, hot cue row, pads,
 -- jog, tempo fader) either side of the mixer (headphone level, the two strips, the crossfader), and an open LOAD list
 -- under the strip over its deck's column. Pure numbers, no Roblox API; requires MixLayoutCtx, MixLayoutOverlays,
--- MixLayoutParts, MixNames, MixPanelConfig and MixPanelNames.
+-- MixLayoutParts, MixNames, MixPanelConfig, MixPanelNames and MixStripConfig.
 --   buildFull(ctx) -> height   the panel from the origin at scale 1, MixPanelConfig.Full.Width by Full.Height (taller only
 --                              if its columns need it); sets the panel's height. The header's title row is the Main
 --                              board's slot (Text[Element.Title] at its estimate), grown to ctx.title's measured width

@@ -126,6 +126,12 @@ local function edgeY(input: Input, h: number, outer: boolean, inset: number): nu
 	return input.ring + inset
 end
 
+-- A song time's x in the lane (px at scale 1): the strip scrolls inside the clip, inset by the ring, so a share of the clip's
+-- width from the ring.
+local function xOf(input: Input, time: number): number
+	return input.ring + (input.laneW - 2 * input.ring) * MixStripAxis.laneShare(time, input.pos, input.speed)
+end
+
 local function chipWidth(input: Input, chars: number): number
 	return math.ceil(chars * input.textSize * input.advance) + 2 * Chip.EdgePad
 end
@@ -139,7 +145,7 @@ local function readCues(input: Input, placed: Placed, left: number, right: numbe
 		flag.visible = false
 		local at = input.hotCues[index]
 		if at ~= nil and input.duration > 0 then
-			local x = input.laneW * MixStripAxis.laneShare(at, input.pos, input.speed)
+			local x = xOf(input, at)
 			if x < left then
 				placed.before.mask = bit32.bor(placed.before.mask, bitOf(index))
 			elseif x > right then
@@ -202,8 +208,8 @@ local function placeLoop(input: Input, placed: Placed, left: number, right: numb
 	if not input.profile.LoopChip or loop == nil or input.duration <= 0 then
 		return
 	end
-	local from = input.laneW * MixStripAxis.laneShare(loop.start, input.pos, input.speed)
-	local to = input.laneW * MixStripAxis.laneShare(loop.start + loop.length, input.pos, input.speed)
+	local from = xOf(input, loop.start)
+	local to = xOf(input, loop.start + loop.length)
 	local a, b = math.max(from, left), math.min(to, right)
 	local w = chipWidth(input, #Words.Loop)
 	if b - a < w + 2 * Chip.EdgeInset then

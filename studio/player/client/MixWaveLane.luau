@@ -180,7 +180,7 @@ function MixWaveLane.new(frame: Frame, make: Make, outerBottom: boolean): Lane
 		duration = 0,
 		profile = emptyProfile(),
 		phraseStarts = {},
-		scale = 1,
+		scale = 0, -- no look drawn yet: the first style writes every length
 		sizes = MixStripConfig.Profile.Phone,
 		shown = nil,
 		size = nil,

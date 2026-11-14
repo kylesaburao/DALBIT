@@ -118,7 +118,9 @@ local function placed(
 end
 
 local function lineX(v: Variant, time: number, pos: number): number
-	return v.laneW * MixStripAxis.laneShare(time, pos, MixStripAxis.speed(1))
+	-- the strip scrolls inside the lane's clip, inset by the ring
+	return DISPLAY.RingWidth
+		+ (v.laneW - 2 * DISPLAY.RingWidth) * MixStripAxis.laneShare(time, pos, MixStripAxis.speed(1))
 end
 
 test(
