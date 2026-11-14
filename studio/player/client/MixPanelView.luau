@@ -82,6 +82,7 @@ local MODULE = "MixPanelView"
 local SIZE_SUFFIX = "TextSize" -- Kit.Display's <size>TextSize, the way HudText names a text size
 local PIECE_CHILD = MixPanelMake.Child
 local CLEAR = 1
+local JUMP_PARTS = table.freeze({ DeckPart.JumpBack, DeckPart.JumpFwd })
 local HALF = 0.5
 
 export type Tracks = { [string]: ShowTypes.TrackAnalysis }
@@ -719,6 +720,14 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		local onAir = MixPanelAir.onAir(air)
 		renderAir(MixPanelNames.deck(id, DeckPart.Air), MixPanelAir.word(air), onAir)
 		renderJog(id, deck, pos, duration, onAir)
+		for _, part in JUMP_PARTS do
+			local name = MixPanelNames.deck(id, part)
+			local blocked = MixPanelDeckView.jumpBlocked(part, pos, duration)
+			if unavailable[name] ~= blocked then
+				unavailable[name] = blocked
+				paintRing(name)
+			end
+		end
 		local notice = MixPanelNames.deck(id, DeckPart.Notice)
 		local noticeWord = MixPanelAir.notice(load, flags ~= nil and flags.loadAgainUntil > now)
 		if noticeWord ~= nil then

@@ -23,6 +23,7 @@ local MixWaveLane = require("./MixWaveLane")
 
 local Name, Chip, Words = HudLook.Name, MixStripConfig.Chip, MixStripConfig.Words
 local LAYER = MixWaveLane.Layer.Labels
+local CLEAR = 1 -- the status plate's fill when it shows no plate (EMPTY, or hidden)
 local CORNER = 2 -- the LOOP chip's corner radius, px
 local SQUARE, FULL = UDim.new(0, 0), UDim.new(0.5, 0) -- the status plate's corners
 
@@ -191,14 +192,14 @@ local function rescale(self: Labels, scale: number)
 	end
 end
 
--- EMPTY: an opaque dark plate with square corners, the crescent at its left and the word after it; PAUSED: the word on a
--- full-round plate in a ring.
+-- EMPTY: the crescent and the word after it, bare on the lane (no plate, no ring); PAUSED: the word on a full-round plate in a
+-- ring.
 local function updateStatus(self: Labels, box: MixStripMarks.Box, word: string)
 	local status, label = self.status, self.status.label
 	local empty = word == Words.Empty
 	putRect(self, status, box.x, box.y, box.w, box.h, box.visible)
 	self.ring.Enabled = box.visible and not empty
-	local fill = if not box.visible then 1 elseif empty then 0 else HudLook.number(Name.PlateSolidTransparency)
+	local fill = if not box.visible or empty then CLEAR else HudLook.number(Name.PlateSolidTransparency)
 	if label.BackgroundTransparency ~= fill then
 		label.BackgroundTransparency = fill
 	end
