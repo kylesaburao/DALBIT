@@ -1286,3 +1286,10 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
    6. The desktop tile's picture is 4 px from the edge; the board has 6.
    Also open: no board for the EVENT OFF state or the phase readout's empty space while deck B is empty; the 670 width
    needs real phone insets.
+198. **A closed DJ panel reopens at the deck** (the user, 2026-11-13: "If the CDJ UI is closed like opening another
+   menu, there is no way to reopen the CDJ controls other than cancelling the current DJ turn and rejoining. There
+   should be a prompt that appears in the CDJ terminal to reopen if closed"). While a player owns a deck and the DJ
+   panel is closed (another edge panel opened, or its own close), a prompt at the deck they own opens it again; it
+   shows only to that player and only while the panel is closed, at every player-DJ venue (ECLIPSE, HANMADANG and the
+   rest). The DECKS edge disc (MixPanel.client.luau's header) is meant to reopen it too; the fix also finds why the
+   user had no way back (the disc hidden or missing in that state) and says so. Runtime only.
