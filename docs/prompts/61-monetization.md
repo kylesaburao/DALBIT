@@ -1528,3 +1528,12 @@ waveforms with a phase meter)".
      (Rec)": a round X button at the right end of the list's header row in the house button style, with the note text
      moved to its left. Esc and the gamepad back button also close the list. "Build now, check in Play next session
      (Rec)": it lands this session, tested offline, and the next Play checks it with MENU and DESK.
+241. **Short TestPlace Play at 5d45efec6** (session b10). The following passed: MENU and DESK cover the rail at 844 x 390,
+     the LOAD list's glass, the close X, the playhead hidden on an empty lane, and reduced motion. The user's answers on
+     the findings:
+     - **Esc:** Roblox's own menu takes Esc first, so Esc never closes the list. "Drop Esc, keep X and B (Rec)": the
+       list closes with the X, the gamepad back button or LOAD again. Item 240's Esc binding is removed.
+     - **The DECKS rail disc at 844 x 390** stays visible beside MENU and DESK. "Hide it like the others (Rec)": it
+       follows the same EdgeCover rule as every other rail disc.
+     - **The glass list over hidden controls:** "Keep as is (Rec)". The covered controls stay hidden, so they can't be
+       pressed through the list.
