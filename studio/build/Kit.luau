@@ -18716,14 +18716,22 @@ do
 			ForceAccel = 60, -- studs/s/s of drive force beyond gravity: the drive's MaxForce per unit of mass
 			AlignResponse = 25, -- the orientation drive's AlignOrientation.Responsiveness
 			-- the pilot's keys and gamepad buttons, Enum.KeyCode names (answers 33, 34, 44, 45): E and RT climb, Q and LT
-			-- descend, Shift and the left stick's click boost, L locks, Space and B exit; the stick and WASD or the arrows
-			-- move and turn through the player's own controls
+			-- descend, Shift and the left stick's click boost, L locks, Space and B exit; W and S or the up and down arrows
+			-- move forward and back, A and D or the left and right arrows turn, and the left stick (Stick) does both,
+			-- resting under StickDeadzone (the house's pad rest, photo mode's). Runtime only: no Build or context
+			-- constructor reads them (SkyCarPilotInput)
 			Keys = table.freeze({
 				Up = table.freeze({ "E", "ButtonR2" }),
 				Down = table.freeze({ "Q", "ButtonL2" }),
 				Boost = table.freeze({ "LeftShift", "RightShift", "ButtonL3" }),
 				Lock = table.freeze({ "L" }),
 				Exit = table.freeze({ "Space", "ButtonB" }),
+				Forward = table.freeze({ "W", "Up" }),
+				Back = table.freeze({ "S", "Down" }),
+				Left = table.freeze({ "A", "Left" }),
+				Right = table.freeze({ "D", "Right" }),
+				Stick = table.freeze({ "Thumbstick1" }),
+				StickDeadzone = Kit.PhotoMode.PadDeadzone,
 			}),
 		}),
 		-- a piloted car's moving parts on every client (brief 69 item 14; SkyCarFlown and SkyCarPose, read from its Root
