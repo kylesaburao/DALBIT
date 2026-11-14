@@ -31,6 +31,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ClubLightsNames = require("./ClubLightsNames")
 local ClubWarn = require("./ClubWarn")
+local ListenerClock = require("../DalbitMix/ListenerClock")
 local LaserForce = require("./Show/Laser/LaserForce")
 local LaserNames = require("./Show/Laser/LaserNames")
 local StadiumLightsRules = require("./StadiumLightsRules")
@@ -160,7 +161,7 @@ function StadiumLightsCues.step(h: Handle, key: string?, pos: number, calm: bool
 	if h.rules.published.kind == nil and h.running == nil then
 		return nil
 	end
-	local over, kind = StadiumLightsRules.step(h.rules, key, pos, calm, workspace:GetServerTimeNow(), h.read)
+	local over, kind = StadiumLightsRules.step(h.rules, key, pos, calm, ListenerClock.now(), h.read)
 	running(h, kind)
 	return over
 end

@@ -11,8 +11,8 @@
 --                                        -- values (any type; a wrong type reads as absent), the player's TimeLength
 --                                        -- and the server time now; nil unless track is a string. Written into
 --                                        -- `into` when given (no allocation), else a new record
---   MusicState.read(player, now, into)   -- decode over the player's own attributes and TimeLength; now defaults to
---                                        -- workspace:GetServerTimeNow()
+--   MusicState.read(player, now, into)   -- decode over the player's own attributes and TimeLength; now is the reader's
+--                                        -- music clock (a client's ListenerClock.now(), the server's own clock on the server)
 --   MusicState.zone(player)              -- the player's zone name (its Zone attribute), or nil
 --   MusicState.tag()                     -- the playlist tag, or nil before SoundSync is there
 --   MusicState.find(zone)                -- the zone's player now, or nil (no SoundSync yet, or not streamed in): one
@@ -45,7 +45,7 @@ export type Music = {
 
 export type Watch = {
 	player: () -> AudioPlayer?,
-	read: (now: number?, into: Music?) -> Music?,
+	read: (now: number, into: Music?) -> Music?,
 	destroy: () -> (),
 }
 
@@ -86,14 +86,14 @@ function MusicState.decode(
 	return into
 end
 
-function MusicState.read(player: AudioPlayer, now: number?, into: Music?): Music?
+function MusicState.read(player: AudioPlayer, now: number, into: Music?): Music?
 	return MusicState.decode(
 		player:GetAttribute(N.Attr.Track),
 		player:GetAttribute(N.Attr.TrackStart),
 		player:GetAttribute(N.Attr.PausedAt),
 		player:GetAttribute(N.Attr.NextStart),
 		player.TimeLength,
-		if now ~= nil then now else workspace:GetServerTimeNow(),
+		now,
 		into
 	)
 end
@@ -181,7 +181,7 @@ function MusicState.watch(zone: string): Watch
 	end
 	return table.freeze({
 		player = player,
-		read = function(now: number?, into: Music?): Music?
+		read = function(now: number, into: Music?): Music?
 			local p = player()
 			return if p ~= nil then MusicState.read(p, now, into) else nil
 		end,

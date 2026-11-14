@@ -20,7 +20,7 @@
 --   MixLocalSession.flags(s) -> PanelFlags       per deck: MixLocal.flags over the published LoadAgainUntil and SyncRefusedAt,
 --       with the published NextDj
 --   MixLocalSession.pending(s) -> number         the presses and values kept, sent or not
---   MixLocalSession.targets(s, now, durations) -> { [deck]: DeckTarget }?   refresh, then MixAudioRules.targets of the merged
+--   MixLocalSession.targets(s, now, durations, listener?) -> { [deck]: DeckTarget }?   refresh, then MixAudioRules.targets of the merged
 --       state: what the engine plays (nil before any publish)
 --   MixLocalSession.owns(state, userId) -> boolean   the player owns a deck of the state
 --   MixLocalSession.lights(merged, published, userId) -> MixState?   the state a venue's lights follow on this client: the
@@ -182,14 +182,15 @@ end
 function MixLocalSession.targets(
 	s: Session,
 	now: number,
-	durations: { [string]: number }
+	durations: { [string]: number },
+	listener: boolean?
 ): { [string]: MixAudioRules.DeckTarget }?
 	MixLocalSession.refresh(s, now)
 	local merged = s.merged
 	if merged == nil then
 		return nil
 	end
-	return MixAudioRules.targets(merged, now, durations)
+	return MixAudioRules.targets(merged, now, durations, listener)
 end
 
 return table.freeze(MixLocalSession)

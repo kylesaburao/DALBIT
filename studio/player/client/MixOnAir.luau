@@ -30,6 +30,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LineWhenChild = require("./LineWhenChild")
 local MixBound = require("./MixBound")
+local ListenerClock = require("../DalbitMix/ListenerClock")
 local MixEngine = require("./MixEngine")
 local MixNames = require("../DalbitMix/MixNames")
 local MixJudge = require("../DalbitMix/MixJudge")
@@ -121,7 +122,7 @@ function MixOnAir.new(zone: string, scope: Scope.Scope, engine: Engine?): OnAir?
 			showAt = if config ~= nil then config:GetAttribute(SHOW.ShowAt) else nil,
 			tracks = tracks,
 		}
-		MixOnAirLocal.update(view, published, workspace:GetServerTimeNow(), prepare)
+		MixOnAirLocal.update(view, published, ListenerClock.now(), prepare)
 	end
 
 	LineWhenChild(ReplicatedStorage, SoundNames.Inst.SoundSync, scope, function(sync: Instance)
@@ -187,7 +188,7 @@ function MixOnAir.new(zone: string, scope: Scope.Scope, engine: Engine?): OnAir?
 			if not handed then
 				return house()
 			end
-			local deck = MixOnAirLocal.lit(view, showDeck, showAt, workspace:GetServerTimeNow())
+			local deck = MixOnAirLocal.lit(view, showDeck, showAt, ListenerClock.now())
 			local player = if here and deck ~= nil then playerOf(deck) else nil
 			local pick = MixOnAirRules.pick(handed, here and (deck == nil or player ~= nil), deck)
 			if pick == Pick.Deck and deck ~= nil then

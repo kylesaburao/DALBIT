@@ -34,6 +34,7 @@ local BlastsPeakStep = require("./BlastsPeakStep")
 local ClubBlasts = require("./ClubBlasts")
 local ClubBlastsConfig = require("./ClubBlastsConfig")
 local ClubBlastsNames = require("./ClubBlastsNames")
+local ListenerClock = require("../DalbitMix/ListenerClock")
 local ClubLightsConfig = require("./ClubLightsConfig")
 local ClubLightsNames = require("./ClubLightsNames")
 local ClubLightsRules = require("./ClubLightsRules")
@@ -192,7 +193,7 @@ local function hookConfig(h: Handle, config: Instance)
 	h.config = config
 	local seen: number? = nil
 	local function serverNow(): number
-		return workspace:GetServerTimeNow()
+		return ListenerClock.now()
 	end
 	local function stamp(name: string): number?
 		local at = config:GetAttribute(name)

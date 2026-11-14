@@ -31,6 +31,7 @@ local BuildNames = require("../DalbitShared/BuildNames")
 local DeckMath = require("../DalbitMix/DeckMath")
 local HallPulseFixtures = require("./HallPulseFixtures")
 local HallPulseRules = require("../DalbitMix/HallPulseRules")
+local ListenerClock = require("../DalbitMix/ListenerClock")
 local HallTrackData = require("../DalbitClub/HallTrackData")
 local Kit = require("../DalbitShared/Kit")
 local MixBeat = require("../DalbitMix/MixBeat")
@@ -250,7 +251,11 @@ local function selectFeeds(now: number)
 			end
 			feed.track, feed.gaps, feed.duration, feed.bpm = entry.track, entry.gaps, entry.duration, entry.bpm
 			feed.speed = DeckMath.speed(deck)
-			feed.pos = DeckMath.position(deck, now, entry.duration)
+			feed.pos = DeckMath.position(
+				deck,
+				ListenerClock.floorAtAnchor(now, deck.anchor, ListenerClock.isListener()),
+				entry.duration
+			)
 		end
 		return
 	end
@@ -393,7 +398,7 @@ local function step(dt: number)
 	if current == nil then
 		return
 	end
-	local now = workspace:GetServerTimeNow()
+	local now = ListenerClock.now()
 	local changed = dirty
 	if changed then
 		decodeState()

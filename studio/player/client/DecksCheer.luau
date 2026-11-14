@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DeckRules = require("../DalbitWork/DeckRules")
 local Kit = require("../DalbitShared/Kit")
+local ListenerClock = require("../DalbitMix/ListenerClock")
 local Scope = require("../DalbitShared/Scope")
 local MusicFade = require("../DalbitSound/MusicFade")
 local MusicState = require("../DalbitSound/MusicState")
@@ -74,7 +75,7 @@ function DecksCheer.new(state: WorkState.State, scope: Scope.Scope)
 			local name: string = T.HypeAttribute .. zone
 			scope:add(sync:GetAttributeChangedSignal(name):Connect(function()
 				local at = sync:GetAttribute(name)
-				if DeckRules.fired(at, workspace:GetServerTimeNow(), T.HypeGap) ~= nil then
+				if DeckRules.fired(at, ListenerClock.now(), T.HypeGap) ~= nil then
 					play(zone)
 				end
 			end))

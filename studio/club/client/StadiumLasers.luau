@@ -28,6 +28,7 @@ local Players = game:GetService("Players")
 local BeatMap = require("./Show/BeatMap")
 local ClubLightsNames = require("./ClubLightsNames")
 local ClubWarn = require("./ClubWarn")
+local ListenerClock = require("../DalbitMix/ListenerClock")
 local EngineLaserPass = require("./EngineLaserPass")
 local LaserEngine = require("./Show/Laser/LaserEngine")
 local LaserForce = require("./Show/Laser/LaserForce")
@@ -159,7 +160,7 @@ function StadiumLasers.step(
 		s.warnOnce("the song's place has no beat on the track's beat map; the lasers stay dark", key)
 		return nil
 	end
-	s.pos, s.now = pos, workspace:GetServerTimeNow()
+	s.pos, s.now = pos, ListenerClock.now()
 	local ctx = s.ctx
 	ctx.beat, ctx.songTime, ctx.reduceMotion = beat, pos, calm
 	local force = s.force
