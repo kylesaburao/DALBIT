@@ -272,6 +272,7 @@ local Words = table.freeze({
 	JoinLine = "JOIN DJ LINE",
 	LeaveLine = "LEAVE DJ LINE",
 	TakeDecks = "TAKE THE DECKS",
+	OpenDecks = "OPEN DECKS", -- the reopen prompt at the console while the DJ's panel is closed (MixPanelReopen)
 	CalledUp = "YOU'RE UP, TAKE THE DECKS",
 	YourPlace = "YOU ARE %s", -- the place as an ordinal: 3RD
 	LeftLine = "LEFT THE DJ LINE",

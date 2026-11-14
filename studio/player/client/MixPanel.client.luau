@@ -42,6 +42,9 @@
 -- no panel control acts, a pad's A and D-pad drive its buttons (STAY selected first) and B is STAY. The key hint row
 -- (MixKeyRow, MixKeyHints' tokens; BC-DJ-19) fills the layout's KeyRow rect: the keyboard row with a mouse, the gamepad row
 -- with a pad (padHints).
+-- While the player has the panel and it is closed, a prompt at the bound venue's console that only they see opens it again
+-- (MixPanelReopenPrompt, its rules MixPanelReopen's; brief 61 item 198): the deck part where the venue has one, else the
+-- JOIN point's, which the DJ's stand reaches.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.MixPanel. Mirror of studio/player/client/MixPanel.client.luau.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -77,6 +80,7 @@ local MixTrackList = require("../DalbitMix/MixTrackList")
 local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
 local MixPanelLayout = require("../DalbitMix/MixPanelLayout")
 local MixPanelNames = require("../DalbitMix/MixPanelNames")
+local MixPanelReopenPrompt = require("./MixPanelReopenPrompt")
 local MixPanelText = require("./MixPanelText")
 local MixPanelView = require("./MixPanelView")
 local MixState = require("../DalbitMix/MixState")
@@ -304,6 +308,12 @@ end)
 for _, connection in edge.connections do
 	scope:add(connection)
 end
+-- the reopen prompt at the console, bound with the venue (MixBound.watch below); a press opens the closed panel
+local reopen = MixPanelReopenPrompt.new(function()
+	if not edge.isOpen() then
+		edge.toggle()
+	end
+end)
 local panelHooks: MixPanelInput.PanelHooks = {
 	close = function()
 		if confirm.isOpen() then
@@ -758,6 +768,7 @@ relayout = function()
 		placeDisc()
 		player:SetAttribute(D.EdgeDecksAttribute, if shown then true else nil)
 	end
+	reopen.show(hasPanel(), open)
 end
 
 -- the merged state and flags read again (MixEngine.changed of the bound chain): the panel opens on a take, closes when the
@@ -794,6 +805,7 @@ MixBound.watch(scope, function(entry: MixBound.Entry, bound: Scope.Scope)
 	extras.title = panelTitle
 	container = entry.names.audio
 	played, capEndsAt, extras.song = {}, nil, nil
+	reopen.bind(entry, bound)
 	-- MixWave mounts again over the venue's analyses
 	mountKey = ""
 	local waves = mount
