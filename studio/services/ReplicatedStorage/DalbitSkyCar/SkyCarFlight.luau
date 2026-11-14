@@ -45,6 +45,10 @@
 --   SkyCarFlight.cruise(lengths, glide) -> number?    the fleet's mean glide speed: the routes' glide lengths' mean
 --                                           over the glide's seconds; nil with no route or no glide time
 --   SkyCarFlight.forward(look, sign) -> (x, z)        the pilot's flat forward: sign times look made flat and unit
+--   SkyCarFlight.classify(speed, height, wasLanded, cfg) -> (low, stopped, landed)   the readout's three flags from
+--                                           a speed (studs/s), a height over the surface below and whether it was
+--                                           landed the step before; every client reads a piloted car's look by it too
+--                                           (SkyCarFlown)
 -- Types: Config, Limits, Box, Input, Car, Env, Out, State.
 -- Test: tests/skycar_flight.luau. ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarFlight. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarFlight.luau.
@@ -372,15 +376,20 @@ local function drive(
 	return aFwd
 end
 
+function SkyCarFlight.classify(speed: number, height: number, wasLanded: boolean, cfg: Config): (boolean, boolean, boolean)
+	local stopped = speed <= cfg.StillSpeed
+	-- once landed it stays landed until it rises past a bob over LandHeight, so a hover at the line fires one touchdown
+	local landed = stopped and height <= cfg.LandHeight + (if wasLanded then 2 * cfg.BobHeight else 0)
+	return height <= cfg.ExitDrop, stopped, landed
+end
+
 local function readout(state: State, input: Input, car: Car, env: Env, cfg: Config, out: Out)
 	local v = car.vel
 	local speed = math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
-	local stopped = speed <= cfg.StillSpeed
-	-- once landed it stays landed until it rises past a bob over LandHeight, so a hover at the line fires one touchdown
-	local landed = stopped and car.height <= cfg.LandHeight + (if state.landed then 2 * cfg.BobHeight else 0)
+	local low, stopped, landed = SkyCarFlight.classify(speed, car.height, state.landed, cfg)
 	local active = input.move ~= 0 or input.up ~= input.down
 	out.speed, out.height = speed, car.height
-	out.low = car.height <= cfg.ExitDrop
+	out.low = low
 	out.stopped, out.landed = stopped, landed
 	out.flew = state.stopped and not stopped and active
 	out.touchdown = landed and not state.landed

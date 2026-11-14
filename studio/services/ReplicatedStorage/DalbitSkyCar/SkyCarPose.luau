@@ -47,9 +47,16 @@
 --             .along) while a flight is in its Descent, 0 otherwise, slewed over cfg.PadGlowTime, so it rises over the
 --             descent and falls after touchdown. The glue applies it to the pad of the car's latest descent only, until
 --             it is back at 0, so the pad the car leaves never brightens
--- Motion and its Phase are SkyCarPath's.
+-- A piloted car (look.flown set, brief 69: SkyCarFlown's reading of its Root; its state is ignored) has its own targets:
+-- belts on unless landed; doors open while down (landed, or stopped within ExitDrop); legs down under cfg.LegsBelow
+-- over the surface below; no hover (its run held at 0, since physics places Root, so the car let go at a resting state
+-- is drawn at RestAt with no jump); swivels and padGlow 0; glow cfg.GlowIdle landed, else from cfg.GlowCruise at a
+-- hover to cfg.GlowSwell at cfg.Flown.GlowSpeed; thrust cfg.ThrustIdle landed and at the leading end (flown.lead),
+-- the trailing end (both at lead 0) from cfg.ThrustIdle at a hover to cfg.ThrustCruise at cfg.Flown.GlowSpeed.
+-- Motion and its Phase are SkyCarPath's; Flown is SkyCarFlown's.
 -- Test: tests/skycar_pose.luau. ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarPose. Mirror of
 -- studio/services/ReplicatedStorage/DalbitSkyCar/SkyCarPose.luau.
+local SkyCarFlown = require("./SkyCarFlown")
 local SkyCarNames = require("./SkyCarNames")
 local SkyCarPath = require("./SkyCarPath")
 local SkyCarTypes = require("./SkyCarTypes")
@@ -68,6 +75,7 @@ export type Look = {
 	axes: { Vec }, -- each pod's RigAxis, in Root's frame
 	ranges: { number }, -- each pod's RigRangeDeg
 	now: number, -- the clock (seconds)
+	flown: SkyCarFlown.Flown?, -- a piloted car's reading (SkyCarFlown), nil otherwise
 }
 
 export type Sound = { volume: number, pitch: number }
@@ -130,7 +138,12 @@ local function range(a: number, b: number, c: number): number
 end
 
 -- the exhaust level for the look: idle parked, cruise in the glide, swell in the lift and the descent
-local function exhaust(look: Look, idle: number, cruise: number, swell: number): number
+local function exhaust(look: Look, idle: number, cruise: number, swell: number, cfg: Config): number
+	local flown = look.flown
+	if flown ~= nil then
+		local s = math.clamp(flown.speed / cfg.Flown.GlowSpeed, 0, 1)
+		return if flown.landed then idle else cruise + (swell - cruise) * s
+	end
 	if not RULE[look.state].inFlight then
 		return idle
 	end
@@ -145,7 +158,8 @@ local function swivelTarget(look: Look, i: number, cfg: Config): number
 	local motion = look.motion
 	local axis, rangeDeg = look.axes[i], look.ranges[i]
 	if
-		not RULE[look.state].inFlight
+		look.flown ~= nil
+		or not RULE[look.state].inFlight
 		or motion == nil
 		or motion.phase ~= PHASE.Glide
 		or axis == nil
@@ -164,35 +178,45 @@ end
 -- cruise thruster i's level: its end pushes in the glide while the other end leads, both swell in the lift and the
 -- descent
 local function thrustTarget(look: Look, i: number, cfg: Config): number
+	local flown = look.flown
+	if flown ~= nil then
+		local pushes = not flown.landed and SkyCarNames.thrusterEnd(i) ~= flown.lead
+		local s = if pushes then math.clamp(flown.speed / cfg.Flown.GlowSpeed, 0, 1) else 0
+		return cfg.ThrustIdle + (cfg.ThrustCruise - cfg.ThrustIdle) * s
+	end
 	local motion = look.motion
 	local leads = motion ~= nil and SkyCarNames.thrusterEnd(i) == motion.lead
-	return exhaust(look, cfg.ThrustIdle, if leads then cfg.ThrustIdle else cfg.ThrustCruise, cfg.ThrustSwell)
+	return exhaust(look, cfg.ThrustIdle, if leads then cfg.ThrustIdle else cfg.ThrustCruise, cfg.ThrustSwell, cfg)
 end
 
 -- the landing pad's lights: the descent's run, 0 outside a flight's descent
 local function padGlowTarget(look: Look): number
 	local motion = look.motion
-	if not RULE[look.state].inFlight or motion == nil or motion.phase ~= PHASE.Descent then
+	if look.flown ~= nil or not RULE[look.state].inFlight or motion == nil or motion.phase ~= PHASE.Descent then
 		return 0
 	end
 	return math.clamp(motion.along, 0, 1)
 end
 
 local function beltTarget(look: Look, i: number): number
-	return flag(RULE[look.state].belted and look.seated[i] ~= nil)
+	local flown = look.flown
+	local belted = if flown ~= nil then not flown.landed else RULE[look.state].belted
+	return flag(belted and look.seated[i] ~= nil)
 end
 
 local function legsUpTarget(look: Look, cfg: Config): number
-	local height = if look.motion ~= nil then look.motion.height else 0
+	local flown, motion = look.flown, look.motion
+	local height = if flown ~= nil then flown.height elseif motion ~= nil then motion.height else 0
 	return flag(height >= cfg.LegsBelow)
 end
 
 local function doorOpenTarget(look: Look): number
-	return flag(not RULE[look.state].closed)
+	local flown = look.flown
+	return flag(if flown ~= nil then flown.down else not RULE[look.state].closed)
 end
 
 local function hoverTarget(look: Look): number
-	return flag(RULE[look.state].hovers)
+	return flag(look.flown == nil and RULE[look.state].hovers)
 end
 
 -- the outputs read from the runs, the glow's sound included
@@ -229,7 +253,7 @@ function SkyCarPose.settled(look: Look, cfg: Config): Levels
 		legsUp = 0,
 		hover = 0,
 		swivels = swivels,
-		glow = exhaust(look, cfg.GlowIdle, cfg.GlowCruise, cfg.GlowSwell),
+		glow = exhaust(look, cfg.GlowIdle, cfg.GlowCruise, cfg.GlowSwell, cfg),
 		thrust = thrust,
 		sound = { volume = 0, pitch = 0 },
 		padGlow = padGlowTarget(look),
@@ -254,12 +278,13 @@ function SkyCarPose.step(levels: Levels, look: Look, cfg: Config)
 	end
 	runs.doorOpen = approach(runs.doorOpen, doorOpenTarget(look), 1, cfg.DoorTime, dt)
 	runs.legsUp = approach(runs.legsUp, legsUpTarget(look, cfg), 1, cfg.LegTime, dt)
-	runs.hover = approach(runs.hover, hoverTarget(look), 1, cfg.SinkTime, dt)
+	-- a piloted car's hover is held at 0 at once: physics places it, and its release draws it at RestAt as it was left
+	runs.hover = if look.flown ~= nil then 0 else approach(runs.hover, hoverTarget(look), 1, cfg.SinkTime, dt)
 	for i = 1, cfg.Nozzles do
 		local target = swivelTarget(look, i, cfg)
 		levels.swivels[i] = approach(levels.swivels[i], target, 1, cfg.SwivelTime, dt)
 	end
-	local glow = exhaust(look, cfg.GlowIdle, cfg.GlowCruise, cfg.GlowSwell)
+	local glow = exhaust(look, cfg.GlowIdle, cfg.GlowCruise, cfg.GlowSwell, cfg)
 	local glowSpan = range(cfg.GlowIdle, cfg.GlowCruise, cfg.GlowSwell)
 	levels.glow = approach(levels.glow, glow, glowSpan, cfg.GlowTime, dt)
 	local thrustSpan = range(cfg.ThrustIdle, cfg.ThrustCruise, cfg.ThrustSwell)

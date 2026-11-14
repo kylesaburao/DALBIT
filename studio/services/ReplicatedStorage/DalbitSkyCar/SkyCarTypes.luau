@@ -8,6 +8,8 @@
 --             role (a SkyCarNames.Role value), touchdown point, flat out direction and climb height
 --   Flight    a departure: the two pads and its Start (the server clock, workspace:GetServerTimeNow())
 --   CarState  a SkyCarNames.State value; CarEvent a SkyCarNames.Event value; Verb a SkyCarNames.Verb value
+--   Flown     Kit.SkyCar.Flown's shape: a piloted car's look on every client (SkyCarFlown, SkyCarPose)
+--   Steer     Kit.SkyCar.Steer's shape: a fleet car steering round a player's car (SkyCarSteer)
 --   Config    the shape of Kit.SkyCar (studio/build/Kit.luau, whose comments give each value's source), which the
 --             pure modules take as an argument
 -- ModuleScript at ReplicatedStorage.DalbitSkyCar.SkyCarTypes. Mirror of
@@ -54,6 +56,21 @@ export type Words = {
 }
 
 export type Limits = { Pick: number, Go: number, Skip: number }
+
+export type Flown = { GlowSpeed: number }
+
+export type Steer = {
+	Every: number,
+	Ahead: number,
+	Sample: number,
+	Reach: number,
+	Clear: number,
+	Most: number,
+	Floor: number,
+	Ease: number,
+	Lead: number,
+	Settle: number,
+}
 
 export type Config = {
 	Names: Names,
@@ -102,6 +119,8 @@ export type Config = {
 	Chime: string,
 	Wind: string,
 	Limits: Limits,
+	Flown: Flown,
+	Steer: Steer,
 }
 
 return table.freeze({})
