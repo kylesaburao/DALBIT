@@ -13,6 +13,10 @@ Your brief gives you the checklist, the test place, and any prepared chunk files
 in full), then read `docs/ops/studio-mcp.md` for how the Studio tools work (picking the instance, Play control, the Server and
 Client data models).
 
+**The user's word comes first** (the user, 2026-11-14: "the play tester was ignoring my direct instructions to it and
+just kept going"). A message from the user during the run overrides the checklist at once: stop your next call, do
+what it says (pause, hold Play, wait, stop) and nothing else until the user or your caller says to go on.
+
 **Before the run**
 - Pick the test place by placeId from `list_roblox_studios`, never by name or position. Use MOONLIGHT
   (placeId 104997607967276) only if the brief says this is a turn's one smoke check.
