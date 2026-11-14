@@ -5,7 +5,7 @@ was lent for the car's playtest; it is dir-1's to move.
 
 ## Pause record (2026-11-13, form: pause, the session's close-out)
 - Phase / step: brief 68 delivered: the sky car's MOONLIGHT turn (the car, the HUD and both bays).
-- HEAD: 2033e11c8 (the squash on main); this record lands after it. Uncommitted on purpose: none.
+- HEAD: d7eb2a5f3 (the squash on main; 2033e11c8 is the code-quality rebaseline after it); this record lands after it. Uncommitted on purpose: none.
 - Place: MOONLIGHT has the sky car live (turn68_Towers, main 2033e11c8; Towers 95,554 parts; sky mask sums 1fbeac90a),
   saved by the user. TestPlace2 holds a rebuilt `DalbitSkyCarTemplate` in ServerStorage, unsaved.
 - Transient changes left in the place: none from sky-car (the TestPlace2 stand-in pads and probes were removed).
@@ -38,7 +38,7 @@ Sky Garden bay on SKY GATE's park:
 
 ## Live
 
-- Landed on main as 2033e11c8 (one squash of `sky-car-68-final`: the runtime, the HUD, gust-sky's (a) (b) (d), the
+- Landed on main as d7eb2a5f3 (one squash of `sky-car-68-final`: the runtime, the HUD, gust-sky's (a) (b) (d), the
   player changes, the updraft (c), the template constructor, and the bays package with `BAYS` on and its 16 Towers
   pages, plus the regenerated numerics). check.sh proof: c19dd7eac, tools/rs tree 897ec90a3.
 - The MOONLIGHT turn (turn68_Towers, run by dir-1's writer, 2026-11-13): live.
@@ -54,7 +54,7 @@ Sky Garden bay on SKY GATE's park:
 
 ## Branches
 
-- Every sky car branch is on main: the squash 2033e11c8, and `sky-car-68-prompts` (items 64 and 66: house prompts get a
+- Every sky car branch is on main: the squash d7eb2a5f3, and `sky-car-68-prompts` (items 64 and 66: house prompts get a
   44 px tap target on every touch device and 12 px text on phones), rebased over the key cap fix and landed at
   1a3d0a0e0. Their worktrees are removed, and the branches stay as refs.
 - No sky car worktree is left.
@@ -77,3 +77,11 @@ The Play checks deferred by items 85 and 90, in one Play on MOONLIGHT:
 ## Open items (brief 68 "Follow-ups")
 
 The list is in the brief; each item there names its file.
+
+## In flight (2026-11-13)
+
+- Bug: the car's parts come apart in flight (ROADMAP "Queued"). Confirmed in TestPlace2 at e91007ba0 by a Sonnet
+  playtest with stand-in pads (removed). In two flights (lag 0 and 0.15 s), the whole body was off Root by 11 studs
+  at about 75 studs/s for single frames, then whole again; rig parts held. Fix proposed to the director: the client
+  places every part absolutely each frame (one BulkMoveTo per car) from built offsets the server stamps at spawn
+  (`SkyCarBuild.car`). Waiting on the user's pick.
