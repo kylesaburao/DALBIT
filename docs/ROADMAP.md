@@ -89,8 +89,8 @@ starts. Binding rules are in `HANDOFF.md` and `Workspace.README`.
   JOIN DJ LINE always joins the hall's line, Mix.server's DeckHooks.bind), and whether the deck prompt reaches players
   on the floor at the stage's edge.
 - **Player-controllable sky cars** (the user, 2026-11-13): sky cars a player flies themselves. This is separate from
-  brief 68's fleet, which flies a fixed route between the Sky Garden and GUST. The user will elaborate next session,
-  and it needs its own brief.
+  brief 68's fleet, which flies a fixed route between the Sky Garden and GUST. Designed 2026-11-13 as brief 69
+  (`docs/prompts/69-player-sky-car.md`, items 1-42); sky-car builds it after brief 68 item 91.
 - **Bug: the sky car's parts come apart in flight** (the user, 2026-11-13, on mobile and desktop: "when the ridable
   sky car flies, it's parts seem to spaz out occasionally as if different parts of it are flying at different rates
   but occasionally the car comes back together as one unit"). The director's code review is below. It is a hypothesis
