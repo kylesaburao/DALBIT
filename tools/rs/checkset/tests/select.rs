@@ -7,7 +7,8 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use checkset::metadata::{self, Workspace};
+use checkset::data::Readers;
+use checkset::metadata::{self, Crate, Workspace};
 use checkset::select::{EVERYTHING_FILES, Selection, select, wrapper_crate};
 
 const FIXTURE: &str = include_str!("fixtures/metadata.json");
@@ -191,4 +192,121 @@ fn wrapper_crate_reads_the_value() {
     );
     assert_eq!(wrapper_crate("CRATE=gate# comment\n").as_deref(), Some("gate"));
     assert_eq!(wrapper_crate("XCRATE=gate\nCRATE=\n"), None);
+}
+
+/// Brief 68 item 93's range (2842d3554) without its test edit: the sky car table and the oracle script that writes it.
+const ITEM_93_DATA: [&str; 2] = [
+    "seoul-facades/data/skycar_pieces.json",
+    "seoul-facades/oracle/skycar_bays.js",
+];
+/// The test file that range also edited.
+const ITEM_93_TEST: &str = "seoul-facades/tests/game_skycar_table.rs";
+/// The bays page that table is made from, outside the workspace.
+const BAYS_PAGE: &str = "../../docs/detail-notes/68/bays/bays.js";
+/// The crate those files belong to.
+const FACADES: &str = "seoul-facades";
+
+/// The fixture workspace with seoul-facades added (a leaf on seoul-core, as in the workspace), for the data map's paths.
+fn pick_data(paths: &[&str]) -> Selection {
+    let mut workspace = workspace();
+    workspace.crates.push(Crate {
+        name: FACADES.to_owned(),
+        dir: FACADES.to_owned(),
+        deps: vec!["seoul-core".to_owned()],
+    });
+    let paths: Vec<String> = paths.iter().map(|path| (*path).to_owned()).collect();
+    select(&workspace, &paths, wrappers, |_| None)
+}
+
+/// The data map's programs for `paths`, with the data map's programs of their entries.
+fn programs_of(paths: &[&str]) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    for path in paths {
+        let Readers::Programs(list) = checkset::data::entry(path).unwrap().readers else {
+            panic!("{path} is tested whole")
+        };
+        names.extend(list.iter().map(|name| (*name).to_owned()));
+    }
+    names
+}
+
+#[test]
+fn item_93s_data_tests_the_skycar_programs_and_the_towers_check() {
+    let selection = pick_data(&ITEM_93_DATA);
+    let Selection::Programs {
+        krate,
+        programs,
+        files,
+        towers,
+    } = &selection
+    else {
+        panic!("{selection:?}")
+    };
+    assert_eq!(krate, FACADES);
+    assert_eq!(programs, &programs_of(&ITEM_93_DATA));
+    assert!(programs.contains("game_skycar_table"));
+    assert_eq!(files, &set(&ITEM_93_DATA));
+    assert!(towers);
+    let args = selection.test_args();
+    assert_eq!(args[..2], ["-p", FACADES]);
+    assert_eq!(args.len(), 2 + 2 * programs.len());
+    assert!(args[2..].chunks(2).all(|pair| pair[0] == "--test"));
+    assert_eq!(selection.run_args(), checkset::data::TOWERS_RUN);
+    assert!(
+        selection
+            .line()
+            .ends_with(&format!(", then cargo run {}", checkset::data::TOWERS_RUN.join(" ")))
+    );
+}
+
+#[test]
+fn item_93s_real_range_escalates_for_its_test_file() {
+    let mut paths = ITEM_93_DATA.to_vec();
+    paths.push(ITEM_93_TEST);
+    assert_eq!(pick_data(&paths), crates(&[FACADES], &[]));
+}
+
+#[test]
+fn data_with_a_source_file_escalates() {
+    let mut paths = ITEM_93_DATA.to_vec();
+    paths.push("seoul-facades/src/game/skycar/table.rs");
+    assert_eq!(pick_data(&paths), crates(&[FACADES], &[]));
+}
+
+#[test]
+fn the_bays_page_alone_tests_its_programs_without_the_towers_check() {
+    let selection = pick_data(&[BAYS_PAGE]);
+    let Selection::Programs { programs, towers, .. } = &selection else {
+        panic!("{selection:?}")
+    };
+    assert_eq!(programs, &programs_of(&[BAYS_PAGE]));
+    assert!(!towers);
+    assert!(selection.run_args().is_empty());
+    assert!(checkset::data::outside_sources().any(|path| path == BAYS_PAGE));
+}
+
+#[test]
+fn whole_crate_data_unmapped_files_two_crates_and_wide_files_escalate() {
+    // Data the map tests whole.
+    assert_eq!(pick_data(&["seoul-facades/data/site.json"]), crates(&[FACADES], &[]));
+    // A file in a data folder with no entry.
+    assert_eq!(pick_data(&["seoul-facades/data/new.json"]), crates(&[FACADES], &[]));
+    // Two crates' oracles (seoul-core's reverse dependents come with it).
+    let Selection::Crates { changed, .. } = pick_data(&["seoul-core/oracle/dump_finishes.py", ITEM_93_DATA[0]]) else {
+        panic!("two crates' data didn't escalate")
+    };
+    assert_eq!(changed, set(&["seoul-core", FACADES]));
+    // A manifest or check.sh with the data.
+    assert!(matches!(
+        pick_data(&[ITEM_93_DATA[0], "check.sh"]),
+        Selection::Everything { .. }
+    ));
+    assert_eq!(
+        pick_data(&[ITEM_93_DATA[0], "seoul-facades/Cargo.toml"]),
+        crates(&[FACADES], &[])
+    );
+    // An oracle script alone runs its own programs, with no towers check.
+    let selection = pick_data(&["seoul-core/oracle/dump_finishes.py"]);
+    assert_eq!(selection.test_args(), ["-p", "seoul-core", "--test", "finishes_oracle"]);
+    assert!(selection.run_args().is_empty());
 }

@@ -7,10 +7,15 @@
 //! - A wrapper in [`WRAPPERS_DIR`] changes the crate its [`CRATE_KEY`] line names, when that is a workspace crate.
 //! - Any other path (the README, a wrapper naming no crate) changes nothing.
 //! - Every crate that depends on a changed crate, transitively by path dependencies of any kind, is tested with it.
+//! - **Data only:** when every changed path is a file in [`crate::data::MAP`] that names its programs, all of one
+//!   crate, only those programs are tested (`--test` each), and the towers check runs once when any of the files is
+//!   towers data. A Rust source, a manifest or lock, `check.sh`, an unmapped file, a file the map tests whole, files of
+//!   two crates, or data mixed with code take the rules above.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::additive::{self, LOCK_FILE, MANIFEST_FILE, Versions};
+use crate::data::{self, Readers, TOWERS_RUN};
 use crate::metadata::Workspace;
 
 /// The workspace-wide files, relative to the workspace root: a change to any of them tests everything, except a change
@@ -53,6 +58,16 @@ const NONE: &str = "none";
 const WORKSPACE_ARG: &str = "--workspace";
 /// `cargo test`'s argument before one crate's name.
 const PACKAGE_ARG: &str = "-p";
+/// `cargo test`'s argument before one test program's name.
+const TEST_ARG: &str = "--test";
+/// The line's words before the data-only files.
+const DATA_ONLY: &str = "data only";
+/// The line's words before the run that follows the tests.
+const THEN_RUN: &str = "then cargo run";
+/// Starts the binary's line for a `cargo run` after the tests: `check.sh` runs `cargo run` with the words after it.
+pub const RUN_MARK: &str = "+run ";
+/// Joins the run's arguments in the line and after [`RUN_MARK`] (none holds a space).
+pub const RUN_SEPARATOR: &str = " ";
 
 /// What to test.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,6 +86,17 @@ pub enum Selection {
         /// The crates that depend on a changed crate, transitively, and didn't change themselves.
         dependents: BTreeSet<String>,
     },
+    /// A data-only change ([`crate::data`]): one crate's programs that read the changed files.
+    Programs {
+        /// The crate.
+        krate: String,
+        /// The test programs, sorted.
+        programs: BTreeSet<String>,
+        /// The changed files, sorted.
+        files: BTreeSet<String>,
+        /// Whether the towers check runs after the tests.
+        towers: bool,
+    },
 }
 
 impl Selection {
@@ -85,6 +111,28 @@ impl Selection {
                 list(changed),
                 list(dependents)
             ),
+            Selection::Programs {
+                krate, programs, files, ..
+            } => {
+                let mut line = format!(
+                    "{TESTING} {krate} {TEST_ARG} {} ({DATA_ONLY}: {})",
+                    list(programs),
+                    list(files)
+                );
+                let run = self.run_args();
+                if !run.is_empty() {
+                    line.push_str(&format!(", {THEN_RUN} {}", run.join(RUN_SEPARATOR)));
+                }
+                line
+            }
+        }
+    }
+
+    /// The arguments after `cargo run` for the run after the tests: the towers check, or none.
+    pub fn run_args(&self) -> Vec<String> {
+        match self {
+            Selection::Programs { towers: true, .. } => TOWERS_RUN.map(str::to_owned).to_vec(),
+            _ => Vec::new(),
         }
     }
 
@@ -97,6 +145,10 @@ impl Selection {
                 .crates()
                 .iter()
                 .flat_map(|name| [PACKAGE_ARG.to_owned(), name.clone()])
+                .collect(),
+            Selection::Programs { krate, programs, .. } => [PACKAGE_ARG.to_owned(), krate.clone()]
+                .into_iter()
+                .chain(programs.iter().flat_map(|name| [TEST_ARG.to_owned(), name.clone()]))
                 .collect(),
         }
     }
@@ -128,6 +180,9 @@ pub fn select(
     wrapper_text: impl Fn(&str) -> Option<String>,
     versions: impl Fn(&str) -> Option<Versions>,
 ) -> Selection {
+    if let Some(selection) = data_only(changed) {
+        return selection;
+    }
     let mut wide: Vec<&str> = changed
         .iter()
         .map(String::as_str)
@@ -169,6 +224,31 @@ pub fn select(
         changed: hit,
         dependents,
     }
+}
+
+/// The data-only selection when every path is a mapped file naming its programs, all of one crate (module doc).
+fn data_only(changed: &[String]) -> Option<Selection> {
+    let mut krate: Option<&str> = None;
+    let mut programs = BTreeSet::new();
+    let mut towers = false;
+    for path in changed {
+        let entry = data::entry(path)?;
+        let Readers::Programs(names) = entry.readers else {
+            return None;
+        };
+        if krate.is_some_and(|name| name != entry.krate) {
+            return None;
+        }
+        krate = Some(entry.krate);
+        programs.extend(names.iter().map(|name| (*name).to_owned()));
+        towers |= entry.towers;
+    }
+    Some(Selection::Programs {
+        krate: krate?.to_owned(),
+        programs,
+        files: changed.iter().cloned().collect(),
+        towers,
+    })
 }
 
 /// The crate whose folder holds `path`, the deepest when folders nest.
