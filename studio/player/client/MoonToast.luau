@@ -42,6 +42,8 @@ local HudIcons = require("./HudIcons")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
+local HudToastStack = require("./HudToastStack")
+local HudToastStackHost = require("./HudToastStackHost")
 local MoonHudState = require("./MoonHudState")
 local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
@@ -78,6 +80,8 @@ type Shown = {
 	words: string,
 	small: boolean,
 	sight: Sight?,
+	fit: boolean, -- a notice's words fit the room (always, for a points toast)
+	boxed: boolean, -- the stack gave it a place (always, while the panel is open: it stands in the topbar strip)
 }
 
 -- MoonToastRules' glyphs as the drawn icon set's names
@@ -145,6 +149,27 @@ function MoonToast.new(gui: ScreenGui, look: MoonLook.Look, state: MoonHudState.
 	local spilled = false
 
 	local toast = {} :: Toast
+	local stack = HudToastStack.shared().claim(HudToastStack.Name.Toast, { w = 0, h = 0 })
+	HudToastStackHost.start()
+
+	local function setVisible(now: Shown)
+		now.group.Visible = now.fit and now.boxed
+	end
+
+	-- the stack's box for the toast on screen (the panel closed): its pill placed there, hidden where there is none
+	local function applyBox(box: HudToastStack.Rect?)
+		local now = shown
+		if now == nil or state.open then
+			return
+		end
+		now.boxed = box ~= nil
+		if box ~= nil then
+			now.group.Position =
+				UDim2.fromOffset(box.x + box.w / 2 - gui.AbsolutePosition.X, box.y - gui.AbsolutePosition.Y)
+		end
+		setVisible(now)
+	end
+	stack.onBox(applyBox)
 
 	-- the words' one-row width at a size, kept in that size's table; yields the first time for a text
 	local function measure(kept: { [string]: number }, words: string, size: string)
@@ -197,7 +222,8 @@ function MoonToast.new(gui: ScreenGui, look: MoonLook.Look, state: MoonHudState.
 	-- a notice's words and size for the room there is now: another form or size swapped in, hidden while neither fits
 	local function fitNotice(now: Shown, forms: FlashNoticeRules.Forms)
 		local words, small = pick(forms)
-		now.group.Visible = words ~= nil
+		now.fit = words ~= nil
+		setVisible(now)
 		if words ~= nil then
 			if words ~= now.words then
 				now.words = words
@@ -211,8 +237,8 @@ function MoonToast.new(gui: ScreenGui, look: MoonLook.Look, state: MoonHudState.
 		watchSight(now)
 	end
 
-	-- ScreenMargin under the top bar, centred on the screen, or centred in the topbar strip over the open panel
-	-- (MoonLayout.toastSlot)
+	-- the stack's box (HudToastStack: under the top bar, centred, below the pilot's pill when it shows), or centred in the
+	-- topbar strip over the open panel (MoonLayout.toastSlot)
 	function toast.place()
 		local now = shown
 		if now == nil then
@@ -222,17 +248,27 @@ function MoonToast.new(gui: ScreenGui, look: MoonLook.Look, state: MoonHudState.
 			fitNotice(now, now.forms)
 		end
 		local p = now.group
-		local s = state.hudScale
 		local size = p.AbsoluteSize -- the wrapper's size on screen, its UIScale applied
-		local x, y = MoonLayout.toastSlot(
-			gui.AbsoluteSize.X,
-			{ width = size.X, height = size.Y },
-			state.open,
-			state.topInset,
-			s,
-			V
-		)
-		p.Position = UDim2.fromOffset(x, y)
+		if state.open then
+			-- centred in the topbar strip over the open panel (MoonLayout.toastSlot), out of the stack
+			stack.hide()
+			now.boxed = true
+			setVisible(now)
+			local x, y = MoonLayout.toastSlot(
+				gui.AbsoluteSize.X,
+				{ width = size.X, height = size.Y },
+				true,
+				state.topInset,
+				state.hudScale,
+				V
+			)
+			p.Position = UDim2.fromOffset(x, y)
+		elseif now.fit then
+			stack.show({ w = size.X, h = size.Y })
+			applyBox(stack.box())
+		else
+			stack.hide()
+		end
 	end
 
 	local function play(t: MoonRules.Toast, now: number, forms: FlashNoticeRules.Forms?, sight: Sight?)
@@ -244,7 +280,16 @@ function MoonToast.new(gui: ScreenGui, look: MoonLook.Look, state: MoonHudState.
 		end
 		-- the pill's width settles with its layout: placed anew as it does
 		local resized = p:GetPropertyChangedSignal("AbsoluteSize"):Connect(toast.place)
-		local record: Shown = { group = p, pill = pill, forms = forms, words = t.words, small = false, sight = sight }
+		local record: Shown = {
+			group = p,
+			pill = pill,
+			forms = forms,
+			words = t.words,
+			small = false,
+			sight = sight,
+			fit = true,
+			boxed = true,
+		}
 		shown = record
 		toast.place() -- a notice's form and whether it shows, before it can be seen
 		p.Parent = gui
@@ -258,6 +303,7 @@ function MoonToast.new(gui: ScreenGui, look: MoonLook.Look, state: MoonHudState.
 		task.wait(math.max(0, t.gone - workspace:GetServerTimeNow()))
 		if shown == record then
 			shown = nil
+			stack.hide()
 		end
 		resized:Disconnect()
 		p:Destroy()
