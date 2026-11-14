@@ -81,6 +81,7 @@ export type Entry = {
 	cells: number?,
 	tone: string?, -- MixPanelNames.Tone: Value (ChipTextSize, Primary), Label (Secondary); nil plain
 	align: string?, -- MixPanelNames.Align; nil left
+	covered: boolean?, -- a LOAD list is open over it (MixLayoutOverlays.coverUnder): the view hides it while the list shows
 }
 export type Colors = { Low: Rgb, Mid: Rgb, High: Color3 }
 export type Result = {

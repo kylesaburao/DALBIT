@@ -35,7 +35,7 @@ local addDeckControls = MixLayoutDeck.addFullControls
 local addReading, addDeckReadings = MixLayoutParts.addReading, MixLayoutParts.addDeckReadings
 local readingWidth = MixLayoutParts.readingWidth
 local addWaveStrip = MixLayoutParts.addWaveStrip
-local addList = MixLayoutOverlays.addList
+local addList, coverUnder = MixLayoutOverlays.addList, MixLayoutOverlays.coverUnder
 local FULL_TRANSPORT_ROWS = 3 -- the full panel's transport pads: two columns of three
 
 type Ctx = MixLayoutCtx.Ctx
@@ -178,7 +178,9 @@ local function buildFull(ctx: Ctx): number
 	local open = ctx.listDeck
 	if open ~= nil then
 		-- over the deck's whole column (the States board's 358 px deck column), under the strip, which stays whole
-		addList(ctx, deckName(open, DeckPart.TrackList), { x = deckX[open], y = bodyY, w = deckW, h = 0 }, bodyH)
+		local list = deckName(open, DeckPart.TrackList)
+		addList(ctx, list, { x = deckX[open], y = bodyY, w = deckW, h = 0 }, bodyH)
+		coverUnder(ctx, list)
 	end
 	local height = bodyY + bodyH + pad
 	ctx.entries[Element.Panel].rect.h = height

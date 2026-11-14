@@ -39,7 +39,7 @@ local addReading, addDeckReadings = MixLayoutParts.addReading, MixLayoutParts.ad
 local readingWidth = MixLayoutParts.readingWidth
 local addWaveStrip, addTempoFader = MixLayoutParts.addWaveStrip, MixLayoutParts.addTempoFader
 local deckReadingsWidth = MixLayoutParts.deckReadingsWidth
-local addList = MixLayoutOverlays.addList
+local addList, coverUnder = MixLayoutOverlays.addList, MixLayoutOverlays.coverUnder
 local HOT_TABS_COLUMNS = 2 -- the tabs' hot cues: two columns of two
 local TRANSPORT_TABS_COLUMNS = 3 -- the tabs' transport pads: three columns (CUE spans two)
 
@@ -282,7 +282,9 @@ local function buildTabs(ctx: Ctx, tab: string, panelW: number, panelH: number):
 					break
 				end
 			end
-			addList(ctx, deckName(id, DeckPart.TrackList), { x = pad, y = bodyY, w = right - pad, h = 0 }, bodyH)
+			local list = deckName(id, DeckPart.TrackList)
+			addList(ctx, list, { x = pad, y = bodyY, w = right - pad, h = 0 }, bodyH)
+			coverUnder(ctx, list)
 		end
 	end
 	addPinned(ctx, pad, pinnedY, inner)
