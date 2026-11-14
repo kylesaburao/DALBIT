@@ -16,8 +16,9 @@ Run from the repo root in Python's isolated mode (standard library only), before
 3. Each key the summary names with no lost batch has its <key>.csv copied into LOGS (replacing an earlier log of that
    key). A key with lost batches after the logger's re-logs, one that never loaded, or one whose file didn't arrive is
    left out with a WARN, keeps its earlier log if it had one, and is selected again by the next run.
-4. It runs track_analysis.py on LOGS, which writes TrackData for every listed key that has a log (the existing
-   tracks' output byte-identical while their logs don't change), and prints the checks to run after it.
+4. It runs the Rust trackanalysis crate on LOGS and HALL_LOGS, which writes TrackData for every listed key that has a
+   log (the existing tracks' output byte-identical while their logs don't change) and HallTrackData for the hall's,
+   and prints the checks to run after it.
 --port is recv.py's (default its PORT); a different one must also be set as the relay's PORT. The scratch folder is
 kept and its path printed, so a lost log can be looked at.
 """
@@ -38,7 +39,6 @@ import track_analysis  # noqa: E402
 
 TOOL = "docs/detail-notes/show-control/tools/register_songs.py"
 RECV = os.path.join(REPO, "docs", "detail-notes", "eclipse-cues", "tools", "recv.py")
-ANALYSIS = os.path.join(HERE, "track_analysis.py")
 LOGS = os.path.join(REPO, "docs", "detail-notes", "eclipse-cues", "bands")  # the committed band logs
 HALL_LOGS = os.path.join(REPO, "docs", "detail-notes", "eclipse-cues", "hall-bands")  # the hall's committed band logs
 DONE_FILE = "ALL-DONE.txt"  # log_tracks.client.luau's DONE_FILE
@@ -51,6 +51,7 @@ CHECKS = (
     "python3 studio/gates/luau_bundle.py studio/club/tests/show/trackdata.luau kit studio/npc/tests/kit.luau",
     "luau studio/club/tests/show/trackcodec.luau",
     "stylua --check studio/club/client/Show/TrackData.luau",
+    "stylua --check studio/club/client/HallTrackData.luau",
 )
 
 
