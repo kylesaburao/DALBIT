@@ -81,7 +81,8 @@ starts. Binding rules are in `HANDOFF.md` and `Workspace.README`.
   session (not this one)"; deferred again with the plate turn, "Defer (Plate + end lamps, 224 dancers on the
   listener clock) to next session"). The club dancers and server crowd moments follow the 0.2 s listener buffer: each client
   plays the NPC tracks on its own ListenerClock from the server's published dance, start stamp and speed. Spec and
-  file list: brief 61 items 221 and 224. Start it in the next session.
+  file list: brief 61 items 221 and 224. Eight design questions for the user, recommended options first:
+  `docs/detail-notes/npc-listener-clock/questions.md` (32d6a6d51); ask them before any build.
 - **Rust port of `register_songs.py`** (brief 62 "Tooling is Rust"; brief 61 item 235). It imports `track_analysis.py`,
   so both Python files are deleted together when it lands; owner b6. With it, trackanalysis's hall header names the
   folder actually passed, not the constant `HALL_FOLDER_ARG`.
